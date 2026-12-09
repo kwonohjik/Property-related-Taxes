@@ -172,11 +172,11 @@ describe("ⓑ·⑫b = (⑪ + *4) 기준 — §28② 후단 「각자가 납부�
   const heirs = [SP, CH, GS];
   const r = calcInheritanceTax(mk(heirs, [cash("a", "sp", 3e9), cash("b", "ch", 2e9), cash("c", "gs", 1e9)], [G_GS]));
 
-  it("카드: ⓑ 산식에 산출세액 배부 + 세대생략 할증 · ⓑ 426,292,109", () => {
+  it("카드: ⓑ 산식에 산출세액 배부 + 세대생략 할증 · ⓑ 426,292,110", () => {
     const card = txt(show(HeirGiftCreditDetailCard, { result: r, heirs }));
     expect(card).toContain("(산출세액 배부 506,350,517 + 세대생략 할증 110,436,025)");
     expect(card).toContain("과세표준상당액 1,374,520,433");
-    expect(card).toContain("손자 ⓑ 공제 한도 426,292,109");
+    expect(card).toContain("손자 ⓑ 공제 한도 426,292,110");
   });
 
   it("집계표 ⑫b 라벨 = (⑪ + *4) 기준", () => {

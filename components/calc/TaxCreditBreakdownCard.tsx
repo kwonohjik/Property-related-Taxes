@@ -318,6 +318,7 @@ function buildSection69Formula(
   corporateExemption: number,
   farmlandReduction: number,
   culturalDeferral: number,
+  isInheritance: boolean,
 ): React.ReactNode {
   const base = credit.filingCreditBase ?? 0;
   const totalWithSurcharge = credit.totalComputedTaxWithSurcharge ?? 0;
@@ -375,8 +376,13 @@ function buildSection69Formula(
         {dividend > 0 && <> − <Amt val={dividend} /></>}
         {" "}= <Amt val={base} />
       </div>
+      {/* 끝수 처리는 세목별로 다르다 — 상속세는 총액 반올림 + 상속인별 최대잔여법, 증여세 §69②는 엔진 기본 절사(calcGiftTaxCredits) */}
       <div className="text-micro text-gray-600 dark:text-gray-400">
-        ※ 상속인별 신고분 세액에 각각 {filingRatePct}% 적용 후 합산 (원 미만 반올림)
+        {isInheritance ? (
+          <>※ 신고분 세액 × {filingRatePct}%(원 미만 반올림) — 상속인별 금액은 합계가 같도록 나머지가 큰 상속인부터 1원씩 배분</>
+        ) : (
+          <>※ 신고분 세액 × {filingRatePct}%(원 미만 절사)</>
+        )}
       </div>
       {allOthersZero && corp === 0 && (
         <div className="text-micro text-gray-600 dark:text-gray-400">
@@ -496,6 +502,8 @@ export interface TaxCreditBreakdownCardProps {
    * 상속세 전용. 미전달(0) 시 항 미표시 — 이 차감 전에 저장된 옛 이력은 echo가 없어 종전 등식 그대로다.
    */
   culturalDeferral?: number;
+  /** 상속세 결과 카드 여부 — §69 fine-print 끝수 문구(상속세 총액 반올림·상속인별 배분 / 증여세 절사)를 고른다. 미전달 시 증여세 문구. */
+  isInheritance?: boolean;
 }
 
 export function TaxCreditBreakdownCard({
@@ -506,6 +514,7 @@ export function TaxCreditBreakdownCard({
   corporateExemption = 0,
   farmlandReduction = 0,
   culturalDeferral = 0,
+  isInheritance = false,
 }: TaxCreditBreakdownCardProps) {
   if (credit.totalCredit === 0) return null;
 
@@ -541,7 +550,7 @@ export function TaxCreditBreakdownCard({
   const section69Formula =
     credit.filingCreditBase !== undefined &&
     credit.totalComputedTaxWithSurcharge !== undefined
-      ? buildSection69Formula(credit, corporateExemption, farmlandReduction, culturalDeferral)
+      ? buildSection69Formula(credit, corporateExemption, farmlandReduction, culturalDeferral, isInheritance)
       : undefined;
 
   return (

@@ -22,6 +22,30 @@ export function bigIntRoundDiv(numer: bigint, denom: bigint): number {
   return r * 2n >= denom ? Number(q) + 1 : Number(q);
 }
 
+/**
+ * §28② 후단 상속인별 증여세액공제 한도 (⑫b) — 배부표·흡수자 재계산·요약 §28이 함께 쓴다.
+ *   한도 = round-half-up(((배부대상 산출세액 × 과세표준상당액 / 분모) + 할증) × 일반 증여 과세표준 / 과세표준상당액)
+ * ⑪(산출세액 배부)을 반올림 전 유리수로 두고 한 번만 반올림한다. 반올림한 ⑪로 다시 반올림하면 1원 어긋난다
+ * (집행기준 28-20의4-2 사례: 9,500,000 × 7천만 / 9,500만 = 7,000,000인데 이중 반올림은 6,999,999).
+ * ⑪ 표시값은 그대로 반올림값이다. 2001.1.1. 전 상속개시분(재산가액 비율)은 heirValueRatioLimit — 이 함수를 쓰지 않는다.
+ */
+export function heirPriorGiftCreditLimit(p: {
+  distributableTax: number;
+  computedTaxShareDenominator: number;
+  taxBaseShare: number;
+  surcharge: number;
+  giftTaxBase: number;
+}): number {
+  if (p.taxBaseShare <= 0 || p.giftTaxBase <= 0) return 0;
+  const hasTax = p.computedTaxShareDenominator > 0; // 분모 0이면 ⑪ = 0 (배부 엔진과 같다)
+  const den = hasTax ? BigInt(p.computedTaxShareDenominator) : 1n;
+  const taxNumer = hasTax ? BigInt(p.distributableTax) * BigInt(p.taxBaseShare) : 0n;
+  return bigIntRoundDiv(
+    (taxNumer + BigInt(p.surcharge) * den) * BigInt(p.giftTaxBase),
+    den * BigInt(p.taxBaseShare),
+  );
+}
+
 export interface CorporateRowInput {
   heirId: string;
   categoryBreakdown: CategoryBreakdown;
@@ -210,10 +234,13 @@ export function balanceAllocationTotals(b: BalanceInput): number {
     const generalAb =
       (b.creditTaxBaseByDonee.get(absorberId) ?? 0) - (b.specialTaxBaseByDonee?.get(absorberId) ?? 0);
     if (!b.giftCreditValueRatio && !b.giftCreditExcludedByThreshold && ab.taxBaseShare > 0 && generalAb > 0) {
-      const newLimit = bigIntRoundDiv(
-        BigInt(ab.computedTaxShare + ab.generationSkipSurcharge) * BigInt(generalAb),
-        BigInt(ab.taxBaseShare),
-      );
+      const newLimit = heirPriorGiftCreditLimit({
+        distributableTax: b.distributableTax,
+        computedTaxShareDenominator: b.computedTaxShareDenominator,
+        taxBaseShare: ab.taxBaseShare,
+        surcharge: ab.generationSkipSurcharge,
+        giftTaxBase: generalAb,
+      });
       ab.priorGiftCreditLimit = newLimit;
       const specialAb = b.specialTaxByDonee?.get(absorberId) ?? 0;
       const giftTaxPaidAb = (b.computedTaxByDonee.get(absorberId) ?? 0) - specialAb;

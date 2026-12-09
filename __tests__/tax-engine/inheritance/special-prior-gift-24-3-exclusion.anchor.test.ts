@@ -18,10 +18,10 @@
  *   수정 전: §24 3호 차감 3,000,000,000 → 한도 95,000,000 → 과세표준 3,000,000,000 → 결정세액 766,300,000
  *   수정 후: §24 3호 차감 0 → 한도 3,095,000,000 → 공제 1,000,000,000(배우자 5억 + 일괄 5억)
  *            → 과세표준 2,095,000,000 → 산출 678,000,000(× 40% − 1.6억) − 특례 2.5억 = 428,000,000
- *            → 신고세액공제 12,840,000 → 결정세액 415,160,000(요약 floor)
- *   ⚠️ 요약 결정세액은 415,159,999 — reconcileSummaryWithAllocation이 §69를 상속인별 반올림 합으로 바꾸는데
- *      (Σ⑬ = 요약 §69 기준이면 채택), 가목 음수로 배우자 ⑬이 음수(−133,828,563)라 그 반올림이 1원을 더 공제한다.
- *      배분 계산은 바꾸지 않기로 했으므로(사용자 결정) 실측값을 그대로 고정하고 이 1원을 보고한다.
+ *            → 신고세액공제 12,840,000 → 결정세액 415,160,000
+ *   §69는 총액 × 3% 원 미만 반올림(RO2612 별건 1)이라 12,840,000 · 결정세액 415,160,000이다. 종전에는 §69를
+ *      상속인별 반올림 합으로 바꿔 배우자 음수 ⑬(−133,828,563)의 0 쪽 절사 때문에 1원 더 공제했다(415,159,999).
+ *      배우자 ⑭는 음수 그대로(−4,014,857 — −∞ 방향 내림)이고 Σ⑭ = 요약 §69이다(filing-credit-69-total-round anchor).
  */
 import { describe, it, expect } from "vitest";
 import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
@@ -105,15 +105,15 @@ describe("§30의5⑨ 후단 — 창업자금 특례 증여는 §24 3호 「가�
     expect(limit(r).specialPriorGiftExcluded).toBe(3_000_000_000);
   });
 
-  it("공제 1,000,000,000 · 과세표준 2,095,000,000 · 산출 678,000,000 · 결정세액 415,159,999 (수정 전 766,300,000)", () => {
+  it("공제 1,000,000,000 · 과세표준 2,095,000,000 · 산출 678,000,000 · 결정세액 415,160,000 (수정 전 766,300,000)", () => {
     expect(r.totalDeduction).toBe(1_000_000_000);
     expect(r.taxBase).toBe(2_095_000_000);
     expect(r.computedTax).toBe(678_000_000);
     expect(r.creditDetail!.specialTreatmentCredit).toBe(250_000_000);
     expect(r.creditDetail!.filingCreditBase).toBe(428_000_000);
-    // 요약 floor 12,840,000 대신 상속인별 반올림 합 12,840,001(배우자 음수 ⑬ 포함) — 머리말 ⚠️
-    expect(r.creditDetail!.filingCredit).toBe(12_840_001);
-    expect(r.finalTax).toBe(415_159_999);
+    // §69 = 428,000,000 × 3% = 12,840,000(총액 반올림) — 머리말
+    expect(r.creditDetail!.filingCredit).toBe(12_840_000);
+    expect(r.finalTax).toBe(415_160_000);
     // Σ⑮ = 결정세액은 유지된다
     const sumFinal = Object.values(r.heirAllocationResult!.perHeir).reduce((s, h) => s + h.finalTax, 0);
     expect(sumFinal).toBe(r.finalTax);
@@ -126,11 +126,11 @@ describe("§30의5⑨ 후단 — 창업자금 특례 증여는 §24 3호 「가�
 });
 
 describe("§30의6⑤ 준용 — 가업승계 특례 증여도 같은 값", () => {
-  it("family_business: 한도 3,095,000,000 · 결정세액 415,159,999", () => {
+  it("family_business: 한도 3,095,000,000 · 결정세액 415,160,000", () => {
     const r = calcInheritanceTax(mk({ gifts: [SPECIAL("family_business")] }));
     expect(limit(r).netPriorGiftDeducted).toBe(0);
     expect(limit(r).ceiling).toBe(3_095_000_000);
-    expect(r.finalTax).toBe(415_159_999);
+    expect(r.finalTax).toBe(415_160_000);
   });
 });
 

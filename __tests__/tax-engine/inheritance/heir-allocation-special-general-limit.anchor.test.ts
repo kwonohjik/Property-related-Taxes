@@ -81,13 +81,14 @@ describe("흡수자 = 특례 수증 장남 (balanceAllocationTotals 재계산 �
     expect(per(r, "sp").priorGiftSpecialTaxBase).toBeUndefined();
   });
 
-  it("⑫b 일반분 = 요약 §28 공제 · Σ⑬ = 요약 §69 기준(가드 통과 → §69 상속인별 round 합) · Σ⑮ = 결정세액", () => {
+  it("⑫b 일반분 = 요약 §28 공제 · Σ⑬ = 요약 §69 기준(가드 통과 → Σ⑭ = 요약 §69 총액) · Σ⑮ = 결정세액", () => {
     expect(r.creditDetail!.giftTaxCredit).toBe(433_361_124);
     const s = sums(r);
     expect(s.s13).toBe(r.creditDetail!.filingCreditBase);
-    // §69 = round(1,928,228,919 × 3%) + round(2,175,909,957 × 3%) = 57,846,868 + 65,277,299
-    expect(r.creditDetail!.filingCredit).toBe(123_124_167);
-    expect(r.finalTax).toBe(3_981_014_709); // 종전 요약 floor 123,124,166 → 1원 차(배부표 정밀화)
+    // §69 = round((1,928,228,919 + 2,175,909,957) × 3%) = round(123,124,166.28) = 123,124,166 — 총액 반올림(RO2612 별건 1).
+    //   종전 상속인별 반올림 합 57,846,868 + 65,277,299 = 123,124,167 · 결정세액 3,981,014,709
+    expect(r.creditDetail!.filingCredit).toBe(123_124_166);
+    expect(r.finalTax).toBe(3_981_014_710);
     expect(s.s15).toBe(r.finalTax);
   });
 

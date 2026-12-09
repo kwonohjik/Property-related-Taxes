@@ -172,9 +172,9 @@ export function buildFilingForm9Data(
   //    상속인별 배부표에는 납부비율 안분 행(row-other-credit-alloc)이 있지만 이 칸의 값은 안분 전 합계다.
   const b32 = result.creditDetail.foreignTaxCredit;
   const b33 = result.creditDetail.shortTermReinheritCredit;
-  // ㉞ §69 신고세액공제 — 엔진이 결정세액에서 뺀 값(creditDetail). 배부표 ⑭는 §29·§30(납부비율 안분)·조특 특례 공제를
-  //    뺀 ⑬에 3%를 곱한다. 두 기준(Σ⑬ = 요약 §69 기준)이 같으면 엔진이 배부표 상속인별 합으로 맞춰 두고
-  //    (inheritance-summary-reconcile), 다르면 요약 값을 유지한다(RO2612 pdf-besshi-inheritance-02).
+  // ㉞ §69 신고세액공제 — 엔진이 결정세액에서 뺀 값(creditDetail) = 총액 × 율 원 미만 반올림(교재 책 1867).
+  //    배부표 ⑭는 같은 총액을 상속인별로 1원 단위 배분한 값이라, 두 기준(Σ⑬ = 요약 §69 기준)이 같으면 Σ⑭ = ㉞이다
+  //    (inheritance-summary-reconcile). 다르면 요약 값을 유지한다(RO2612 pdf-besshi-inheritance-02).
   const b34 = result.creditDetail.filingCredit;
   // ㉟ 그 밖의 공제 = 영리법인 유증분 §3의2② 면제(⑩d) — ㊲ 산식상 면제세액이 빠지는 유일한 칸(V-4)
   const b35 = rowTotal("row-10d-corpBequest");

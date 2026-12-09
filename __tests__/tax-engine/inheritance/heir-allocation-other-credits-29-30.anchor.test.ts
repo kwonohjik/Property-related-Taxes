@@ -182,7 +182,8 @@ describe("§29 안분 — 영리법인 유증 수유자 포함 (영리법인 몫
     expect(s.share).toBe(300_000_000);
     expect(s.s13).toBe(1_929_721_111);
     expect(s.s13).toBe(r.creditDetail!.filingCreditBase);
-    expect(s.s15).toBe(1_871_829_477);
+    // §69 = round(1,929,721,111 × 3%) = round(57,891,633.33) = 57,891,633(총액 반올림 — RO2612 별건 1, 종전 상속인별 반올림 합 …634)
+    expect(s.s15).toBe(1_871_829_478);
     expect(s.s15).toBe(r.finalTax);
     expect(per(r, "corp").finalTax).toBe(0);
   });

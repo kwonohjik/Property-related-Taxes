@@ -79,6 +79,8 @@ export function buildFinalRows({ result, sumByHeirNoCorp, perHeirOf, get }: Fina
 
   // ⑭ 신고세액공제
   // §69 율은 상속개시일별(10·7·5·3%) — 엔진 연도율 echo를 쓴다 (RO2612 view-inheritance-12, IG-158 형제)
+  // 합계 = 총액(Σ기준) × 율 원 미만 반올림, 상속인별 값은 그 총액을 1원 단위로 나눈 몫(inheritance-allocation-filing-credit.ts
+  //   최대잔여법) — 상속인별 「⑬ × 율」과 1원 다를 수 있다. 라벨은 산식의 뜻(⑬에 율)만 적는다.
   const filingRate = `${ratePercent(result.creditDetail?.filingCreditRate ?? 0.03)}%`;
   rows.push({
     rowId: "row-14-filingCredit",

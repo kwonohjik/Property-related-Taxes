@@ -16,6 +16,8 @@
 
 import { TAX_CREDIT } from "../legal-codes";
 import { applyRate } from "../tax-utils";
+import { ratePercent } from "../tax-utils";
+import { bigIntRoundDiv } from "../inheritance-allocation-corporate";
 import type { CalculationStep } from "../types/inheritance-gift.types";
 
 // ============================================================
@@ -65,6 +67,13 @@ export interface FilingCreditInput {
   taxBeforeFilingCredit: number;
   /** 상속개시일/증여일 — 연도별 공제율 결정. 미전달 시 현행 3%. */
   referenceDate?: string;
+  /**
+   * 원 미만 반올림(round-half-up) — 상속세(§69①)만 켠다. 기본은 절사(증여세 §69②·다른 세목 불변).
+   * 엔진 「세법은 floor」 원칙의 예외: §69①은 총액 × 율만 정하고 원 미만 끝수 처리 명문 규정이 없다
+   * (국고금 관리법 §47은 과세표준·수입 단계만). 교재(상속세 계산 사례, 피상속인 문00) 책 1867쪽이
+   * 「(1,507,732,198원 − 442,000,000원) × 3% = 31,971,966원」(31,971,965.94 반올림)으로 계산한다 — 사용자 결정 2026-12-09.
+   */
+  roundHalfUp?: boolean;
 }
 
 export interface FilingCreditResult {
@@ -80,7 +89,7 @@ export interface FilingCreditResult {
  * @param input 신고세액공제 입력
  */
 export function calcFilingCredit(input: FilingCreditInput): FilingCreditResult {
-  const { isFiledOnTime, taxBeforeFilingCredit, referenceDate } = input;
+  const { isFiledOnTime, taxBeforeFilingCredit, referenceDate, roundHalfUp } = input;
   const appliedRate = resolveFilingCreditRate(referenceDate);
   const ratePct = appliedRate * 100;
 
@@ -100,7 +109,9 @@ export function calcFilingCredit(input: FilingCreditInput): FilingCreditResult {
     };
   }
 
-  const creditAmount = applyRate(taxBeforeFilingCredit, appliedRate);
+  const creditAmount = roundHalfUp
+    ? bigIntRoundDiv(BigInt(taxBeforeFilingCredit) * BigInt(ratePercent(appliedRate)), 100n)
+    : applyRate(taxBeforeFilingCredit, appliedRate);
 
   return {
     creditAmount,

@@ -78,8 +78,9 @@ describe("P1 영리법인 유증 + 합산 채무 3억 — 결정세액·면제�
   const legacy = calcInheritanceTax(mk(heirs, items, [], 300_000_000, { legatee: 500_000_000 }));
   const viaItems = calcInheritanceTax(mk(heirs, items, [], 300_000_000, { legatee: 500_000_000, debtItems: debtItem(300_000_000) }));
 
-  it("결정세액 83,775,125 (수정 전 119,937,050) = debtItems 동치", () => {
-    expect(viaItems.finalTax).toBe(83_775_125);
+  it("결정세액 83,775,126 (수정 전 119,937,050) = debtItems 동치", () => {
+    // §69 총액 원 미만 반올림(RO2612 별건 1) — 종전 상속인별 반올림 합 기준 83,775,125보다 1원 많다
+    expect(viaItems.finalTax).toBe(83_775_126);
     expect(legacy.finalTax).toBe(viaItems.finalTax);
   });
 

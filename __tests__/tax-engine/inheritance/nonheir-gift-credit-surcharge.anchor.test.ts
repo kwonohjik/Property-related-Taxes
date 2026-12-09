@@ -81,10 +81,11 @@ describe("S1 세대생략 수유자 + 며느리 증여세 4억(전단 한도 걸
     expect(per(r, "dl").nonHeirGiftCredit).toBe(364_699_570);
   });
 
-  it("§69 기준 978,018,442 = Σ⑬ · 결정세액 948,677,888 = Σ⑮ (종전 933,505,970)", () => {
+  it("§69 기준 978,018,442 = Σ⑬ · 결정세액 948,677,889 = Σ⑮ (종전 933,505,970)", () => {
     expect(r.creditDetail!.filingCreditBase).toBe(978_018_442);
     expect(s13(r)).toBe(978_018_442);
-    expect(r.finalTax).toBe(948_677_888);
+    // §69 = round(978,018,442 × 3%) = round(29,340,553.26) = 29,340,553 — 총액 반올림(RO2612 별건 1, 종전 상속인별 합 기준 948,677,888)
+    expect(r.finalTax).toBe(948_677_889);
     expect(s15(r)).toBe(r.finalTax);
     expect(gapWarnings(r)).toEqual([]);
   });
@@ -92,7 +93,7 @@ describe("S1 세대생략 수유자 + 며느리 증여세 4억(전단 한도 걸
   it("별지 제9호 ㉚ = 요약 §28 · ㊲ = 결정세액", () => {
     const v = buildFilingForm9Data(r, [SP, CH, GC, DL], "2020-06-01").values;
     expect(v["㉚"]).toBe(364_699_570);
-    expect(v["㊲"]).toBe(948_677_888);
+    expect(v["㊲"]).toBe(948_677_889);
   });
 
   it("요약 breakdown 전단 한도 라벨에 「세대생략 할증 제외」", () => {
@@ -151,11 +152,13 @@ describe("N1 수증자 미지정 상속인 증여(전단 경로) + 세대생략 
     expect(r.finalTax).toBe(902_085_100);
   });
 
-  it("배부표 ⑮ 합계 1,053,366,234 ≠ 결정세액 → 차이 151,281,134원 경고 1줄", () => {
-    expect(s15(r)).toBe(1_053_366_234);
+  it("배부표 ⑮ 합계 1,053,366,235 ≠ 결정세액 → 차이 151,281,135원 경고 1줄", () => {
+    // 가드 불일치 경로 — 요약은 그대로, 상속인별 ⑭는 배부표 기준 총액 반올림의 최대잔여법 배분이라
+    //   종전 상속인별 반올림 합보다 Σ⑭가 1원 적어 Σ⑮·차이가 1원 커졌다(RO2612 별건 1)
+    expect(s15(r)).toBe(1_053_366_235);
     const w = gapWarnings(r);
     expect(w).toHaveLength(1);
-    expect(w[0]).toContain("151,281,134원 많습니다");
+    expect(w[0]).toContain("151,281,135원 많습니다");
     expect(w[0]).toContain("확인 필요");
   });
 });

@@ -206,6 +206,7 @@ export function InheritanceTaxResultView({
             computedTax={result.computedTax}
             corporateExemption={result.corporateExemption?.amount ?? 0}
             culturalDeferral={result.creditDetail.filingCreditCulturalDeferral ?? 0}
+            isInheritance
           />
         </PrintSection>
       )}
