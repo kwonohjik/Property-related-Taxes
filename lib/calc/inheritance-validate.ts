@@ -380,6 +380,15 @@ export function validateInheritanceTaxInput(
 export function validateListedStockBesshi(item: EstateItem, evaluationDate?: string): string | null {
   if (item.category !== "listed_stock") return null;
 
+  // ⑫ listedStockItemSchema 필수 두 칸 — 종전에는 ⑧을 통과하고 서버에서 400(SV-B3)
+  if (!(item.listedStockAvgPrice != null && item.listedStockAvgPrice > 0)) {
+    return `자산 "${item.name}" — 전후 2개월 종가 단순평균(원/주) 입력 필요`;
+  }
+  const shares = item.listedStockShares;
+  if (!(shares != null && Number.isInteger(shares) && shares > 0)) {
+    return `자산 "${item.name}" — 보유 주식 수 입력 필요 (1주 이상 정수)`;
+  }
+
   // §63②3호 분기 활성 시 액면가·배당률·배당기산일 필수
   if (item.isCapitalIncreaseUnlistedShare) {
     if (!item.faceValuePerShare || item.faceValuePerShare <= 0) {

@@ -66,11 +66,12 @@ describe("주식 부담부증여 validateStep ⑧ — 채무>평가액 경고", 
     expect(msg).toContain("초과");
   });
 
-  it("주식 입력 미완성(주식수 0) + 채무 → 평가액 0 → 경고 없음 (엔진 위임)", () => {
-    // 평가 불가 시 try/catch → 0 fallback, 0 > 0 거짓 → 경고 미발생
-    expect(
-      validateStep(STEP1, form([listedStock("a", 50_000, 0, 80_000_000)])),
-    ).toBeNull();
+  it("주식 입력 미완성(주식수 0) + 채무 → 채무 초과 경고 대신 주식수 입력 요구", () => {
+    // 평가 불가 시 try/catch → 0 fallback, 0 > 0 거짓 → 채무 초과 경고는 여전히 미발생.
+    // 주식수 0은 ⑫ listedStockItemSchema가 400으로 막으므로 ⑧도 막는다(SV-B3, 2026-12-09).
+    const msg = validateStep(STEP1, form([listedStock("a", 50_000, 0, 80_000_000)]));
+    expect(msg).toContain("보유 주식 수 입력 필요");
+    expect(msg).not.toContain("초과");
   });
 
   it("비상장 marketValue 평가 · 채무 > 평가액 → 경고", () => {
