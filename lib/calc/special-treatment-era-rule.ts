@@ -107,21 +107,25 @@ export function familyBusinessYearsHint(giftDate: string | undefined): string {
 }
 
 /**
- * ⑦ 결과 카드 특례 스트림 세액 줄 — 증여일 구간의 공제·세율을 한국어로 풀어 쓴다. 증여일·특례 종류를 모르면(이전 저장 결과) null.
+ * ⑦ 결과 카드 특례 스트림 세액 줄 — 증여일 구간의 공제·세율을 한국어로 풀어 쓴다.
+ * 엔진 산식(gift-special-stream.ts) 그대로: (한도 안 과세가액 − 공제) × 세율 − 종전 특례 기납부세액(0 미만이면 0).
+ * 증여일·특례 종류·한도 안 과세가액 echo가 없으면(이전 저장 결과) null — 산식 대신 종전 표기.
  */
 export function specialStreamFormulaLabel(
   type: SpecialTreatmentKind | undefined,
   giftDate: string | undefined,
+  echo: { eligibleValue?: number; priorTaxPaid?: number },
 ): string | null {
   const d = isoOrNull(giftDate);
-  if (!d || !type) return null;
+  if (!d || !type || echo.eligibleValue === undefined) return null;
+  const prior = (echo.priorTaxPaid ?? 0) > 0 ? " − 종전 특례 기납부세액 (0 미만이면 0)" : "";
   if (type === "startup") {
     const era = startupFundEraAt(d);
-    return `(창업자금 과세가액 − 공제 ${eok(era.deduction)}) × ${era.rate * 100}%`;
+    return `(창업자금 한도 안 과세가액 − 공제 ${eok(era.deduction)}) × ${era.rate * 100}%${prior}`;
   }
   const era = familyBusinessEraAt(d);
-  const base = `(가업승계 과세가액 − 공제 ${eok(era.deduction)}) × ${era.lowRate * 100}%`;
+  const base = `(가업승계 한도 안 과세가액 − 공제 ${eok(era.deduction)}) × ${era.lowRate * 100}%`;
   return era.highRateThreshold !== undefined && era.highRate !== undefined
-    ? `${base}, 과세표준 ${eok(era.highRateThreshold)} 초과분은 ${era.highRate * 100}%`
-    : base;
+    ? `${base}, 과세표준 ${eok(era.highRateThreshold)} 초과분은 ${era.highRate * 100}%${prior}`
+    : `${base}${prior}`;
 }

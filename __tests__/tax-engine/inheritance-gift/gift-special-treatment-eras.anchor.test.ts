@@ -18,6 +18,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
+import { detectGiftPenaltyStreamKeys } from "@/lib/tax-engine/gift-penalty-streams";
 import type { GiftTaxInput, EstateItem, GiftTaxCreditInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 function run(giftDate: string, item: EstateItem, credit: GiftTaxCreditInput) {
@@ -155,5 +156,28 @@ describe("§30의5 창업자금 — 증여일 구간별 한도·고용 분기", 
   it("2024-06-01 이후 불변 — 40억 · 10명 미만 350,000,000 / 60억 · 10명 미만 한도 50억", () => {
     expect(run("2024-06-01", cash(4_000_000_000), STARTUP(false)).finalTax).toBe(350_000_000);
     expect(run("2024-06-01", cash(6_000_000_000), STARTUP(false)).specialStreamTax).toBe(450_000_000);
+  });
+});
+
+/**
+ * 가산세·분납 서식 판정(⑧·⑩ — gift-penalty-stream-gate)이 읽는 스트림 구성도 증여일 구간 한도를 따른다
+ * (gift-special-stream-spill → calcSpecialTreatmentStream에 증여일을 넘긴다). 날짜를 빼거나 다른 날짜를 넘기면
+ * 2012 가업 50억(한도 30억 초과)이 특례 하나로 판정돼 엔진(일반 스트림 세액 > 0)과 어긋난다. (RO2612 별건 4-2 리뷰)
+ */
+describe("가산세 서식 판정 — 특례·일반 스트림 병존도 증여일 구간 한도", () => {
+  const keysOf = (giftDate: string, item: EstateItem, credit: GiftTaxCreditInput) =>
+    detectGiftPenaltyStreamKeys({ giftDate, giftItems: [item], specialTreatment: credit.specialTreatment, creditInput: credit });
+
+  it("2012-06-01 가업 50억 → [ordinary, special] (엔진 일반 스트림 세액 > 0) · 2024-06-01 같은 입력 → [special]", () => {
+    const item = fbStock(5_000_000_000);
+    expect(keysOf("2012-06-01", item, FB(15))).toEqual(["ordinary", "special"]);
+    expect(run("2012-06-01", item, FB(15)).ordinaryStreamTax ?? 0).toBeGreaterThan(0);
+    expect(keysOf("2024-06-01", item, FB(15))).toEqual(["special"]);
+    expect(run("2024-06-01", item, FB(15)).ordinaryStreamTax ?? 0).toBe(0);
+  });
+
+  it("2010-06-01 창업 40억 → [ordinary, special] · 2024-06-01 → [special]", () => {
+    expect(keysOf("2010-06-01", cash(4_000_000_000), STARTUP(false))).toEqual(["ordinary", "special"]);
+    expect(keysOf("2024-06-01", cash(4_000_000_000), STARTUP(false))).toEqual(["special"]);
   });
 });

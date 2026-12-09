@@ -38,6 +38,10 @@ export function GiftTwoStreamDetailSection({ result, giftDate }: { result: GiftT
   const fbDetail = result.familyBusinessAssetEquivalentDetail;
   if (!hasGiftTwoStreamDetail(result)) return null;
   const specialStreamTax = result.specialStreamTax ?? 0;
+  const specialTaxLabel = specialStreamFormulaLabel(result.specialTreatmentType, giftDate, {
+    eligibleValue: result.specialStreamEligibleValue,
+    priorTaxPaid: result.specialStreamPriorTaxPaid,
+  });
   return (
     <div className="space-y-2">
       {/* 일반 스트림 */}
@@ -131,9 +135,25 @@ export function GiftTwoStreamDetailSection({ result, giftDate }: { result: GiftT
               value={formatKRW(result.specialStreamAggregatedValue ?? 0)}
             />
           )}
-          {/* 공제·세율은 증여일 시행본(엔진과 같은 연혁표 — special-treatment-eras.ts). 증여일을 모르면 종전 표기 */}
+          {/* 한도는 증여일 시행본(§30의5①·§30의6①) — 넘는 신규 증여분은 엔진이 일반 스트림으로 옮긴다(excessToOrdinary) */}
+          {result.specialStreamEligibleValue !== undefined &&
+            result.specialStreamEligibleValue < (result.specialStreamAggregatedValue ?? 0) && (
+              <Row
+                label="특례 한도 안 과세가액 (증여일 시행본 한도 — 넘는 신규 증여분은 일반 증여 스트림에 합산)"
+                value={formatKRW(result.specialStreamEligibleValue)}
+              />
+            )}
+          {(result.specialStreamPriorTaxPaid ?? 0) > 0 && (
+            <Row
+              label="종전 특례 기납부세액 차감 (기간 무관 합산분)"
+              value={`- ${formatKRW(result.specialStreamPriorTaxPaid ?? 0)}`}
+              sub
+              deduction
+            />
+          )}
+          {/* 공제·세율은 증여일 시행본(엔진과 같은 연혁표 — special-treatment-eras.ts). 증여일·echo를 모르면 종전 표기 */}
           <Row
-            label={`특례 스트림 세액 ${specialStreamFormulaLabel(result.specialTreatmentType, giftDate) ? `= ${specialStreamFormulaLabel(result.specialTreatmentType, giftDate)}` : "(10% 또는 20%)"}`}
+            label={`특례 스트림 세액 ${specialTaxLabel ? `= ${specialTaxLabel}` : "(10% 또는 20%)"}`}
             value={formatKRW(specialStreamTax)}
             highlight
           />

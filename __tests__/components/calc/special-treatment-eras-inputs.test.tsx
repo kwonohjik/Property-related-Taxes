@@ -63,14 +63,20 @@ describe("가업승계 — 가업자산상당액 칸 · 영위기간 안내", ()
 });
 
 describe("⑦ 결과 카드 — 특례 스트림 세액 줄", () => {
-  const result = (type: "startup" | "family_business") =>
-    ({ specialStreamTax: 150_000_000, ordinaryStreamTax: 0, finalTax: 150_000_000, specialTreatmentType: type }) as GiftTaxResult;
+  const result = (type: "startup" | "family_business", echo = true) =>
+    ({
+      specialStreamTax: 150_000_000,
+      ordinaryStreamTax: 0,
+      finalTax: 150_000_000,
+      specialTreatmentType: type,
+      ...(echo ? { specialStreamEligibleValue: 2_000_000_000 } : {}),
+    }) as GiftTaxResult;
   it.each([
-    ["family_business", "2020-06-01", "(가업승계 과세가액 − 공제 5억원) × 10%, 과세표준 30억원 초과분은 20%"],
-    ["family_business", "2012-06-01", "(가업승계 과세가액 − 공제 5억원) × 10%"],
-    ["family_business", "2023-06-01", "(가업승계 과세가액 − 공제 10억원) × 10%, 과세표준 60억원 초과분은 20%"],
-    ["family_business", "2024-06-01", "(가업승계 과세가액 − 공제 10억원) × 10%, 과세표준 120억원 초과분은 20%"],
-    ["startup", "2010-06-01", "(창업자금 과세가액 − 공제 5억원) × 10%"],
+    ["family_business", "2020-06-01", "(가업승계 한도 안 과세가액 − 공제 5억원) × 10%, 과세표준 30억원 초과분은 20%"],
+    ["family_business", "2012-06-01", "(가업승계 한도 안 과세가액 − 공제 5억원) × 10%"],
+    ["family_business", "2023-06-01", "(가업승계 한도 안 과세가액 − 공제 10억원) × 10%, 과세표준 60억원 초과분은 20%"],
+    ["family_business", "2024-06-01", "(가업승계 한도 안 과세가액 − 공제 10억원) × 10%, 과세표준 120억원 초과분은 20%"],
+    ["startup", "2010-06-01", "(창업자금 한도 안 과세가액 − 공제 5억원) × 10%"],
   ] as const)("%s %s → %s", (type, giftDate, label) => {
     const { container } = render(<GiftTwoStreamDetailSection result={result(type)} giftDate={giftDate} />);
     expect(container.textContent).toContain(`특례 스트림 세액 = ${label}`);
@@ -78,6 +84,10 @@ describe("⑦ 결과 카드 — 특례 스트림 세액 줄", () => {
   });
   it("증여일 모르면 종전 표기", () => {
     const { container } = render(<GiftTwoStreamDetailSection result={result("startup")} />);
+    expect(container.textContent).toContain("특례 스트림 세액 (10% 또는 20%)");
+  });
+  it("한도 안 과세가액 echo가 없는 이전 저장 결과도 종전 표기(손계산이 안 맞는 산식을 보이지 않는다)", () => {
+    const { container } = render(<GiftTwoStreamDetailSection result={result("startup", false)} giftDate="2010-06-01" />);
     expect(container.textContent).toContain("특례 스트림 세액 (10% 또는 20%)");
   });
 });

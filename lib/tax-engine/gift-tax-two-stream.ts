@@ -576,6 +576,9 @@ export function calcGiftTaxTwoStream(
     specialStreamTax: specialStream.finalTax,
     ordinaryStreamTax: ordinaryFinalTax,
     specialStreamAggregatedValue: specialStream.aggregatedValue,
+    // 결과 ⑦ 특례 세액 산식 줄 — 한도 안 과세가액·종전 특례 기납부세액(엔진 산식 그대로 echo)
+    specialStreamEligibleValue: specialStream.eligibleValue,
+    specialStreamPriorTaxPaid: specialStream.priorSpecialTaxPaid || undefined,
     // 특례 자산 §47① 인수 채무 (한도 차감분) — 2-스트림 카드 표시용
     specialStreamDebt: Math.min(specialItemsDebt, specialItemsValue) || undefined,
     // 특례 과세가액을 넘어 일반 스트림에서 뺀 인수 채무 (§47① 전액 차감 — 적격일 때만)

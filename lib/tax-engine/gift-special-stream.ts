@@ -192,7 +192,9 @@ export const SPECIAL_TREATMENT_CATEGORY_BLOCK_REASON: Record<
 export interface SpecialStreamResult {
   /** 특례 스트림 합산 과세가액 = 신규 특례가액 + 과거 특례 prior 가액(기간무관) */
   aggregatedValue: number;
-  /** 특례 과세표준 = aggregatedValue - 법정공제(5억/10억) */
+  /** 한도 안 과세가액 = min(aggregatedValue, 증여일 구간 한도) — 결과 ⑦ 산식 표시용(미적격 0) */
+  eligibleValue: number;
+  /** 특례 과세표준 = eligibleValue - 법정공제(5억/10억) */
   taxBase: number;
   /** 특례 산출세액(합산 기준) */
   grossSpecialTax: number;
@@ -241,6 +243,7 @@ function calcStartupStream(
     );
     return {
       aggregatedValue: 0,
+      eligibleValue: 0,
       taxBase: 0,
       grossSpecialTax: 0,
       priorSpecialTaxPaid: 0,
@@ -341,6 +344,7 @@ function calcStartupStream(
 
   return {
     aggregatedValue,
+    eligibleValue: eligibleAmount,
     taxBase,
     grossSpecialTax,
     priorSpecialTaxPaid,
@@ -379,6 +383,7 @@ function calcFamilyBusinessStream(
     warnings.push("가업승계 특례 불가 — 가업 영위기간 10년 미만 (§30의6①)");
     return {
       aggregatedValue: 0,
+      eligibleValue: 0,
       taxBase: 0,
       grossSpecialTax: 0,
       priorSpecialTaxPaid: 0,
@@ -500,6 +505,7 @@ function calcFamilyBusinessStream(
 
   return {
     aggregatedValue,
+    eligibleValue: eligibleAmount,
     taxBase,
     grossSpecialTax,
     priorSpecialTaxPaid,
@@ -529,6 +535,7 @@ export function calcSpecialTreatmentStream(
     // specialTreatment 미선택: 이 함수에 도달하면 안 됨 (방어 코드)
     return {
       aggregatedValue: 0,
+      eligibleValue: 0,
       taxBase: 0,
       grossSpecialTax: 0,
       priorSpecialTaxPaid: 0,
