@@ -43,6 +43,7 @@ import {
   DONOR_LABELS,
   formatGiftApiError,
   validateStep,
+  earlierStepError,
   Step0,
   Step1,
   Step2,
@@ -126,6 +127,15 @@ export function GiftTaxForm() {
     if (err) {
       setError(err);
       return;
+    }
+    if (step === STEPS.length - 1) {
+      // SV-B4 — 단계 표시줄로 건너뛴 앞 단계를 계산 전에 다시 검사하고, 걸린 단계로 옮겨 안내한다
+      const earlier = earlierStepError(form, step);
+      if (earlier) {
+        setStep(earlier.step);
+        setError(earlier.message);
+        return;
+      }
     }
     setError(null);
     if (step < STEPS.length - 1) {

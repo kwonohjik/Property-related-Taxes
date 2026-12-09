@@ -13,6 +13,7 @@ import { giftBgSelfBuiltHousingError } from "@/lib/calc/gift-burdened-self-built
 import { giftBgSelfBuiltHousingScope } from "@/lib/calc/gift-burdened-self-built-housing";
 import type { FormState } from "@/components/calc/gift-tax-form-shared";
 import { DONOR_LABELS } from "@/components/calc/gift-tax-form-shared";
+import { STEPS } from "@/components/calc/gift-tax-form-shared";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { validateLatePaymentFields } from "@/lib/calc/inheritance-gift-filing-penalty-input";
 import { giftPenaltyStreamFormIssue } from "@/lib/calc/gift-penalty-stream-gate";
@@ -735,6 +736,22 @@ export function validateStep(step: number, form: FormState): string | null {
         return "세대생략 할증 대상 증여와 대납(代納)은 현재 함께 계산할 수 없습니다.";
       }
     }
+  }
+  return null;
+}
+
+/**
+ * SV-B4 — 단계 표시줄(onStepClick)은 검사 없이 단계를 옮겨, 건너뛴 앞 단계의 ⑧이 실행되지 않는다
+ * (증여 폼에는 상속 `validateInheritanceTaxInput` 같은 제출 전 전체 검증이 없다). 계산 직전에
+ * `step` 앞 단계를 순서대로 다시 검사해 처음 걸린 단계와 「단계 이름 — 문구」를 돌려준다.
+ */
+export function earlierStepError(
+  form: FormState,
+  step: number,
+): { step: number; message: string } | null {
+  for (let i = 0; i < step; i++) {
+    const err = validateStep(i, form);
+    if (err) return { step: i, message: `「${STEPS[i]}」 단계 입력을 확인하세요 — ${err}` };
   }
   return null;
 }
