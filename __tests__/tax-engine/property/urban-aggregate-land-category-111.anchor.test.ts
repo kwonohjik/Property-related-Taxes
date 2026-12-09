@@ -21,6 +21,7 @@ import {
   urbanExclusion1123Notice,
   urbanLandCategoryBasisText,
   urbanLandCategoryUnknownNotice,
+  urbanLowRateLandNotice,
 } from "@/lib/tax-engine/property-tax-urban-cap";
 import { PROPERTY } from "@/lib/tax-engine/legal-codes";
 
@@ -174,5 +175,68 @@ describe("§112③ 도시지역분 제외 토지 안내 — 입력 없이 과세
   it("2010년 이전(도시계획세 시기) — 안내하지 않는다", () => {
     const r = calc({ ...COMP, targetDate: "2010-06-01", publishedPrice: 1_000_000_000, urbanExcludedLandCategory: "no" });
     expect(r.warnings.some((w) => w.includes("공공시설"))).toBe(false);
+  });
+});
+
+/**
+ * 2010년분까지(도시계획세 시기) — 시행령 §111·§119는 2011.1.1. 시행본(대통령령 제22586호, MST 109669)부터다.
+ * 2010.5.31. 시행본(MST 105542) 실독: 구 시행령 §119 「삭제 <1976.12.31>」, 현황부과는 §143 「재산세의 과세대상 물건이 공부상 등재현황과
+ * 사실상의 현황이 상이한 경우에는 사실상의 현황에 의하여 재산세를 부과한다」, 도시계획세 대상 토지는 §195 1호 「토지이 법에 의한
+ * 재산세과세대상토지중 전ㆍ답ㆍ과수원ㆍ목장용지ㆍ임야를 제외한 토지와 … 환지처분의 공고가 된 모든 토지」(2005.4.22. 시행본 MST 69236도 같은 문언).
+ * → 「예」 = 도시지역분 0은 2010년분까지도 같은 결과(근거만 구 시행령 §195 1호). 세액 불변 — 인용 조문만 연도별로 바뀐다.
+ */
+describe("2010년분(도시계획세 시기) vs 2011년분 — 인용 조문", () => {
+  const at = (year: number, answer?: string) =>
+    calc({ ...COMP, targetDate: `${year}-06-01`, publishedPrice: 1_000_000_000, urbanExcludedLandCategory: answer });
+
+  it("2011년분 — 판정 기준 구 시행령 §119 · 모름 고지 시행령 §111 제1호", () => {
+    expect(urbanLandCategoryBasisText(2011)).toContain(PROPERTY.ACTUAL_STATUS_TAXATION_PRE_2022);
+    expect(urbanLandCategoryBasisText(2011)).not.toContain(PROPERTY.ACTUAL_STATUS_TAXATION_PRE_2011);
+    expect(urbanLandCategoryUnknownNotice(2011)).toContain(`${PROPERTY.URBAN_AREA_TAX_SCOPE} 제1호`);
+    expect(at(2011, "unknown").warnings).toContain(urbanLandCategoryUnknownNotice(2011));
+  });
+
+  it.each([2005, 2010])("%i년분 — 판정 기준 구 시행령 §143(확인 필요) · 모름 고지 구 시행령 §195 제1호 · 시행령 §111·구 §119 인용 없음", (year) => {
+    const t = urbanLandCategoryBasisText(year);
+    expect(t).toContain(PROPERTY.ACTUAL_STATUS_TAXATION_PRE_2011);
+    expect(t).toContain("확인 필요");
+    expect(t).not.toContain(PROPERTY.ACTUAL_STATUS_TAXATION_PRE_2022);
+    const n = urbanLandCategoryUnknownNotice(year);
+    expect(n).toContain(`${PROPERTY.URBAN_PLANNING_TAX_SCOPE_PRE_2011} 제1호`);
+    expect(n).not.toContain(PROPERTY.URBAN_AREA_TAX_SCOPE);
+    expect(n).not.toContain(PROPERTY.ACTUAL_STATUS_TAXATION_PRE_2022);
+    const r = at(year, "unknown");
+    expect(r.surtax.urbanAreaTax).toBe(980_000);
+    expect(r.warnings).toContain(n);
+    expect(r.warnings.some((w) => w.includes(PROPERTY.URBAN_AREA_TAX_SCOPE))).toBe(false);
+  });
+
+  it("2010년분 「예」 — 도시지역분 980,000 → 0 · 총 4,880,000 → 3,900,000(구 시행령 §195 1호) · 고지에 시행령 §111·지방세법 §112③ 인용 없음", () => {
+    expect(at(2010, "no").totalPayable).toBe(4_880_000);
+    const r = at(2010, "yes");
+    expect(r.surtax.urbanAreaTax).toBe(0);
+    expect(r.totalPayable).toBe(3_900_000);
+    expect(r.warnings).toContain(urbanLowRateLandNotice(2010));
+    expect(r.warnings).not.toContain(URBAN_AREA_TAX_LOW_RATE_LAND_NOTICE);
+    expect(urbanLowRateLandNotice(2010)).toContain(`${PROPERTY.URBAN_PLANNING_TAX_SCOPE_PRE_2011} 제1호`);
+    expect(urbanLowRateLandNotice(2010)).toContain("환지처분의 공고가 된 토지는 지목과 관계없이");
+    expect(urbanLowRateLandNotice(2010)).toContain("확인 필요");
+    expect(r.warnings.some((w) => w.includes(PROPERTY.URBAN_AREA_TAX_SCOPE) || w.includes(PROPERTY.URBAN_AREA_TAX))).toBe(false);
+  });
+
+  it("2011년분 「예」 — 종전 저율 토지 고지(시행령 §111 1호) 그대로", () => {
+    expect(urbanLowRateLandNotice(2011)).toBe(URBAN_AREA_TAX_LOW_RATE_LAND_NOTICE);
+    const r = at(2011, "yes");
+    expect(r.surtax.urbanAreaTax).toBe(0);
+    expect(r.warnings).toContain(URBAN_AREA_TAX_LOW_RATE_LAND_NOTICE);
+  });
+
+  it("2010년분 분리과세 농지 — 같은 고지 경로(구 시행령 §195 1호)", () => {
+    const r = calc({
+      objectType: "land", landTaxType: "separated", targetDate: "2010-06-01", publishedPrice: 1_000_000_000,
+      isUrbanArea: true, separateTaxationItem: { isFarmland: true },
+    });
+    expect(r.surtax.urbanAreaTax).toBe(0);
+    expect(r.warnings).toContain(urbanLowRateLandNotice(2010));
   });
 });

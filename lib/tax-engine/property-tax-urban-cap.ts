@@ -68,13 +68,41 @@ export const URBAN_AREA_TAX_LOW_RATE_LAND_NOTICE =
   `(${PROPERTY.URBAN_AREA_TAX} 제3항에 따라 과세대상에서 제외되는 토지는 제외) — 확인 필요.`;
 
 /**
+ * 시행령 §111·§112③은 2011년분부터다(지방세법 전부개정 — 2011.1.1. 시행). 2010년분까지는 도시계획세(별도 세목)이고
+ * 대상 토지 범위는 구 시행령 §195 1호(같은 제외 지목·환지처분 공고 토지 포함 — MST 69236·105542 실독)다.
+ */
+const isUrbanPlanningTaxEra = (taxYear: number): boolean => taxYear < PROPERTY_CONST.NON_HOUSING_URBAN_TAX_CAP_FROM_YEAR;
+
+/** 제외 지목 근거 조항 — 2011년분부터 시행령 §111 1호, 2010년분까지 구 시행령 §195 1호 */
+function urbanLandScopeCitation(taxYear: number): string {
+  return `${isUrbanPlanningTaxEra(taxYear) ? PROPERTY.URBAN_PLANNING_TAX_SCOPE_PRE_2011 : PROPERTY.URBAN_AREA_TAX_SCOPE} 제1호`;
+}
+
+/** 제외 지목 토지(분리과세 저율 토지·지목 질문 「예」) 고지 — 2011년분부터 `URBAN_AREA_TAX_LOW_RATE_LAND_NOTICE`, 2010년분까지 구 시행령 §195 1호 */
+export function urbanLowRateLandNotice(taxYear: number): string {
+  if (!isUrbanPlanningTaxEra(taxYear)) return URBAN_AREA_TAX_LOW_RATE_LAND_NOTICE;
+  return (
+    `전·답·과수원·목장용지·임야는 2010년분까지의 도시계획세 대상 토지에서 제외되어 도시지역분을 계산하지 않았습니다(${urbanLandScopeCitation(taxYear)}). ` +
+    "다만 「도시개발법」에 따라 환지 방식으로 시행하는 도시개발구역의 토지로서 환지처분의 공고가 된 토지는 지목과 관계없이 대상이 될 수 있습니다 — 확인 필요."
+  );
+}
+
+/**
  * 「사실상 지목」 판정 기준 — 과세연도별(⑤ Step1 질문 안내·「모름」 고지 공용).
  * 2022년분부터 지방세법 §106③ 본문(사실상의 현황) + 단서·시행령 §105의2(무허가 이용으로 부담이 낮아지는 경우·일시적 사용은 공부상 지목),
- * 2021년분까지 구 시행령 §119(사실상 현황, 단서 없음 — 2021.6.1. 시행본 MST 225573 실독).
+ * 2011~2021년분 구 시행령 §119(사실상 현황, 단서 없음 — 2021.6.1. 시행본 MST 225573 실독),
+ * 2010년분까지 구 시행령 §143(재산세의 현황부과 — 그 시기 §119는 「삭제 <1976.12.31>」). §143은 재산세 조문이라 도시계획세 대상 토지
+ * (구 시행령 §195 1호 「재산세과세대상토지중」)의 지목 판정에 그대로 쓰이는지는 확인 필요로 안내한다.
  * 지목 구분은 「공간정보의 구축 및 관리 등에 관한 법률 시행령」 §58을 현황에 적용한 것이며(조심2019지2126), 실제 영농 여부와는 다르다
  * (조심2016지0499 — 도시개발구역 안 공부상 전·답, 영농 여부와 무관하게 제외). 성토·야적 등으로 현황이 잡종지가 된 토지는 과세(조심2015지0141).
  */
 export function urbanLandCategoryBasisText(taxYear: number): string {
+  if (isUrbanPlanningTaxEra(taxYear)) {
+    return (
+      `공부상 지목과 실제 현황이 다르면 과세기준일 현재 실제 현황으로 판단합니다(${PROPERTY.ACTUAL_STATUS_TAXATION_PRE_2011} — 재산세의 현황부과 조문이어서 ` +
+      "도시계획세 대상 토지의 지목 판정에도 같은 기준인지는 확인 필요)."
+    );
+  }
   if (taxYear < PROPERTY_CONST.ACTUAL_STATUS_TAXATION_FROM_YEAR) {
     return `공부상 지목과 실제 현황이 다르면 과세기준일 현재 실제 현황으로 판단합니다(${PROPERTY.ACTUAL_STATUS_TAXATION_PRE_2022}).`;
   }
@@ -89,7 +117,7 @@ export function urbanLandCategoryBasisText(taxYear: number): string {
 export function urbanLandCategoryUnknownNotice(taxYear: number): string {
   return (
     "과세기준일 현재 사실상 지목이 전·답·과수원·목장용지·임야인지 확인되지 않아 도시지역분을 계산했습니다 — " +
-    `해당하면 도시지역분 대상이 아닙니다(${PROPERTY.URBAN_AREA_TAX_SCOPE} 제1호). ${urbanLandCategoryBasisText(taxYear)} 확인 필요.`
+    `해당하면 도시지역분 대상이 아닙니다(${urbanLandScopeCitation(taxYear)}). ${urbanLandCategoryBasisText(taxYear)} 확인 필요.`
   );
 }
 
@@ -122,7 +150,7 @@ export function resolveUrbanAreaTaxScope(input: PropertyTaxInput, taxYear: numbe
   }
   const applies = isUrbanAreaTaxTarget(input);
   if (input.objectType !== "land") return { applies, warnings: [] };
-  if (!applies) return { applies, warnings: [URBAN_AREA_TAX_LOW_RATE_LAND_NOTICE] };
+  if (!applies) return { applies, warnings: [urbanLowRateLandNotice(taxYear)] };
   const aggregate = input.landTaxType === "comprehensive_aggregate" || input.landTaxType === "separate_aggregate";
   const warnings: string[] = [];
   if (aggregate && input.urbanExcludedLandCategory !== "no") warnings.push(urbanLandCategoryUnknownNotice(taxYear));
