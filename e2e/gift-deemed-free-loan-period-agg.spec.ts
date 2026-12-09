@@ -25,7 +25,7 @@ async function fillDate(page: Page, wrapTestId: string, y: string, m: string, d:
 const confirm = (page: Page) => page.getByTestId("deemed-detail-confirm").click();
 
 test.describe("금전무상대출 §41의4② 다년 + §43² 합산", () => {
-  test("[PERIOD-1] 사례1 10억·2022.1.2~2023.12.31·연3% → 1년차 16,000,000 + 2년차 15,956,164", async ({ page }) => {
+  test("[PERIOD-1] 사례1 10억·2022.1.2~2023.12.31·연3% → 1년차 16,000,000 + 2년차 15,912,328(363일)", async ({ page }) => {
     await openLoan(page);
     await page.getByLabel("대출금액", { exact: true }).fill("1000000000");
     await page.getByPlaceholder("실제 지급이자 (무이자면 빈칸)").fill("30000000");
@@ -36,7 +36,7 @@ test.describe("금전무상대출 §41의4② 다년 + §43² 합산", () => {
     const period = page.getByTestId("deemed-period-breakdown");
     await expect(period).toBeVisible();
     await expect(period).toContainText("16,000,000");
-    await expect(period).toContainText("15,956,164");
+    await expect(period).toContainText("15,912,328");
   });
 
   test("[AGG-1] 사례2 ㉮3억3%·㉯1억무상·㉰5억2.6% → 합계 19,400,000 · 증여시기 2023-04-25", async ({ page }) => {

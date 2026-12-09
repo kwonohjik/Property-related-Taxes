@@ -1,5 +1,5 @@
 /** (6) 금전 무상대출 등에 따른 이익의 증여 (상증법 §41의4) + 다년 분할(§41의4②) */
-import { addDays, addYears, differenceInCalendarDays, format, parseISO } from "../utc-date";
+import { addYears, differenceInCalendarDays, format, parseISO } from "../utc-date";
 import { GIFT } from "../legal-codes";
 import { applyRateFraction, safeMultiplyThenDivide } from "../tax-utils";
 import type { CalculationStep } from "../types/inheritance-gift.types";
@@ -69,7 +69,8 @@ export function calcFreeLoanGift(input: FreeLoanInput): DeemedGiftResult {
  * 적정이자율 = window 개시일(= 그 해 새로 대출받은 날) 기준 시기별 율(`resolveFreeLoanRate`) — 영 §31의4③
  *   「대출받은 날을 기준으로 계산」. 입력 `appropriateRate`(증여일 기준)는 이 경로에서 쓰지 않는다
  *   (증여일 ≠ 대출 시작일이거나 기간이 율 변경일을 걸치면 첫 해 율이 뒤 해에 그대로 번졌다).
- * ⚠️ 일수/365 명문 조항 없음 — §41의4② 의제에서 도출, 교재 기준 분모 365 고정(윤년 366 미지원).
+ * ⚠️ 일수/365 명문 조항 없음 — §41의4② 의제에서 도출, 집행기준 41의4-31의4-3 사례 기준 분모 365 고정(윤년 366 미지원).
+ *    일수는 첫날·끝날 중 한쪽만 산입(같은 사례 244일) — 1.1.~12.31.도 364일로 안분된다.
  * 날짜는 parseISO(로컬 자정)·differenceInCalendarDays(시각·DST 불변)·format로 통일 — 타임존 혼용 off-by-one 방지.
  */
 function _calcFreeLoanMultiPeriod(
@@ -87,8 +88,9 @@ function _calcFreeLoanMultiPeriod(
   for (let index = 0; index < 100; index++) {
     const windowStart = addYears(start, index);
     if (windowStart > end) break;
-    const windowEndIdeal = addDays(addYears(windowStart, 1), -1); // 1년째 (365일)
-    const isLast = end <= windowEndIdeal;
+    // 1년 되는 날의 다음 날 = 다음 해 새 대출일 (집행기준 41의4-31의4-3: 2022.5.1. 대출 → 2023.5.1. 새 대출)
+    const nextWindowStart = addYears(windowStart, 1);
+    const isLast = end <= nextWindowStart;
     const windowDate = format(windowStart, "yyyy-MM-dd");
     const rate = resolveFreeLoanRate(windowDate);
     const annualBenefit = calcAnnualBenefit(loanAmount, rate, actualInterestPaid);
@@ -97,8 +99,10 @@ function _calcFreeLoanMultiPeriod(
     let benefit: number;
     let dayCount: number;
     if (isLast) {
-      // 마지막 window — 1년 미만이면 일수 안분 floor(연이익 × 일수/365)
-      const actualDays = differenceInCalendarDays(end, windowStart) + 1;
+      // 마지막 window — 1년 미만이면 일수 안분 floor(연이익 × 일수/365).
+      // 일수 = 종료일 − 그 해 대출일 (첫날·끝날 중 한쪽만 산입) — 집행기준 41의4-31의4-3
+      //   「2023.5.1.~2023.12.31. → 244/365」. 양끝을 모두 넣으면 245일로 하루 많다.
+      const actualDays = differenceInCalendarDays(end, windowStart);
       dayCount = actualDays;
       benefit = actualDays >= 365 ? annualBenefit : safeMultiplyThenDivide(annualBenefit, actualDays, 365);
     } else {
