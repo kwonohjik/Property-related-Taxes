@@ -92,7 +92,7 @@ export function ciSharesHint(direction: "low" | "high", subType: DeemedFormState
 export function ciRelatedPerDonorHint(direction: "low" | "high", subType: DeemedFormState["ciSubType"]): string | undefined {
   if (subType !== "no_realloc") return undefined;
   return direction === "high"
-    ? "이익을 준 특수관계인(신주를 인수한 사람) 1명이 인수한 신주수입니다. 3억 금액기준은 증여자·수증자별로 판정하므로 인수한 특수관계인이 여럿이면 1명씩 따로 계산하세요. 실권주를 재배정받아 인수한 신주는 빼세요(«실권주 재배정 (가목)»으로 따로 계산)"
+    ? "이익을 준 특수관계인(신주를 인수한 사람) 1명이 인수한 신주수입니다. 금액기준(3억원 — 2004.1.1. 전 증여는 1억원)은 증여자·수증자별로 판정하므로 인수한 특수관계인이 여럿이면 1명씩 따로 계산하세요. 실권주를 재배정받아 인수한 신주는 빼세요(«실권주 재배정 (가목)»으로 따로 계산)"
     : "다목 = 실권주 총수 × 증자후 신주인수자의 지분비율 × (특수관계인 실권주수를 실권주 총수로 나눈 비율). 신주인수를 포기한 특수관계인 1명의 실권주수를 넣으세요 — 3억 금액기준은 증여자·수증자별로 판정하므로 포기한 특수관계인이 여럿이면 1명씩 따로 계산합니다. 소액주주 증여자 2명 이상은 1명으로 보므로 합쳐 넣습니다(상증법 §39②)";
 }
 

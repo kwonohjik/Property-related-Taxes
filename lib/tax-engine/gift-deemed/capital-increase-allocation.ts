@@ -15,6 +15,8 @@ import { capTableShareholderOfTaxedCorpExcluded } from "./taxpayer-gate";
 import { jointLiabilityExemptForDeemedType } from "./taxpayer-gate";
 import { deemedOfferingKeepsExclusion } from "./capital-increase";
 import { capitalIncreaseLawDateEcho } from "./capital-increase";
+import { capitalIncreaseAbsoluteThreshold } from "./capital-increase";
+import { belowThresholdReason } from "./capital-increase";
 import { dupExclusionAppliesToDeemedType } from "./dup-exclusion";
 import { safeMultiply, safeMultiplyThenDivide } from "../tax-utils";
 import type {
@@ -24,8 +26,9 @@ import type {
   DonationSplit,
 } from "./types";
 
-const ABSOLUTE_THRESHOLD = 300_000_000; // §29②2·4 3억원
-const PER_PAIR_THRESHOLD_NOTICE = `기준금액(3억원)은 증여자·수증자별로 판정했습니다 (${GIFT.CI_THRESHOLD_PER_PAIR})`;
+// §29②2·4 금액기준 — 증여일 2004.1.1. 전 1억원·그 뒤 3억원(`capitalIncreaseAbsoluteThreshold` 단일 소스)
+const perPairThresholdNotice = (threshold: number) =>
+  `기준금액(${threshold === 300_000_000 ? "3억원" : "1억원"})은 증여자·수증자별로 판정했습니다 (${GIFT.CI_THRESHOLD_PER_PAIR})`;
 
 /** 주주의 실권주수 = max(0, 당초배정 − 본인 당초배정분 인수) */
 function forfeitedBy(s: CapShareholder): number {
@@ -117,6 +120,7 @@ export function calcCapitalIncreaseAllocation(
   //      단, §29③ 신설(2016.2.5.) 전 증여일이면 제외가 **유지**된다(#37 · 단건 #5와 같은 술어).
   //      종전에는 cap-table에 증여일이 없어 이 시기 축이 걸리지 않았다(2016.2.4. 사안 300,000,000 과세 실측).
   const keepsDeemedExclusion = deemedOfferingKeepsExclusion(input.giftDate);
+  const absoluteThreshold = capitalIncreaseAbsoluteThreshold(input.giftDate);
   const publicOfferingIds = new Set(
     input.isListed === true
       ? shareholders
@@ -298,7 +302,7 @@ export function calcCapitalIncreaseAllocation(
     // 특수관계가 없는 증여자 쌍은 기준금액을 따질 대상이 아니다 — 사유는 「특수관계 부재」가 맞다
     //   (종전 수증자 합산에서는 관계 있는 몫이 3억을 넘으면 게이트가 열려 이 행이 「특수관계 부재」로 표시됐다).
     const gatedOutFor = (donorId: string) =>
-      hasForfeitProcessing && !ratioMet && isRelatedTo(donorId) && unitAmount(unitOf(donorId)) < ABSOLUTE_THRESHOLD;
+      hasForfeitProcessing && !ratioMet && isRelatedTo(donorId) && unitAmount(unitOf(donorId)) < absoluteThreshold;
 
     const byDonor: DonationSplit[] = donors.map((d, i) => {
       // §39① 적용 제외 — 제외 대상은 **배정 행위**이므로 「배정받은 자」 행으로 판정한다.
@@ -331,7 +335,7 @@ export function calcCapitalIncreaseAllocation(
         : value > 0
           ? undefined
           : gatedOut
-            ? "이익이 기준금액(증자후가 30%·3억) 미만"
+            ? belowThresholdReason(absoluteThreshold, "증자후가 30%")
             : relationExcluded
               ? direction === "high"
                 ? "특수관계 부재(§39①2호)"
@@ -356,7 +360,7 @@ export function calcCapitalIncreaseAllocation(
     donorJointLiabilityExempt: jointLiabilityExemptForDeemedType("capital_increase_allocation"),
     dupExclusionApplies: dupExclusionAppliesToDeemedType("capital_increase_allocation"),
     splits,
-    ...(hasForfeitProcessing && !ratioMet ? { thresholdPerPairNotice: PER_PAIR_THRESHOLD_NOTICE } : {}),
+    ...(hasForfeitProcessing && !ratioMet ? { thresholdPerPairNotice: perPairThresholdNotice(absoluteThreshold) } : {}),
     ...capitalIncreaseLawDateEcho(input.giftDate),
   };
 }

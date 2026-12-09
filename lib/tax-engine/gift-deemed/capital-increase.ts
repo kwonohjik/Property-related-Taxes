@@ -16,7 +16,23 @@ function aggregate43(input: CapitalIncreaseInput, current: number): { total: num
   return sameClauseAggregate(input.giftDate, input.priorSameClauseGains, current);
 }
 
-const ABSOLUTE_THRESHOLD = 300_000_000;
+/**
+ * 「상증령」§29②2호·4호 금액기준 — 증여일 2004.1.1. 전은 **1억원**.
+ * 2001.1.1. 시행본(MST 60434)·2003.10.1. 시행본(MST 60433) §29③2호·4호 「1억원 이상」 →
+ * 대통령령 제18177호(2003.12.30. 공포·2004.1.1. 시행, MST 58826)부터 3억원. 그 부칙 §2
+ * 「이 영 시행후 … 증여하는 분부터 적용」(2026-12-09 KoreanLaw 실독). 증여일 미입력은 현행(3억)으로 둔다.
+ * 단건·cap-table 공용(시기 축 단일 소스).
+ */
+const THRESHOLD_3EOK_FROM = Date.UTC(2004, 0, 1);
+export function capitalIncreaseAbsoluteThreshold(giftDate: Date | undefined): number {
+  return giftDate != null && giftDate.getTime() < THRESHOLD_3EOK_FROM ? 100_000_000 : 300_000_000;
+}
+/** 기준금액 미달 사유 — 3억은 종전 문구 그대로, 1억은 시기 근거를 붙인다 */
+export function belowThresholdReason(threshold: number, ratioLabel: string): string {
+  return threshold === 300_000_000
+    ? `이익이 기준금액(${ratioLabel}·3억) 미만`
+    : `이익이 기준금액(${ratioLabel}·1억) 미만 — 2004.1.1. 전 증여는 1억원 (${GIFT.CI_THRESHOLD_1EOK_PRE2004_ADDENDA})`;
+}
 
 /**
  * 「상증령」§29② 본문 단서 — 증자 전·후 1주당 가액이 **모두** 영 이하이면 이익이 없는 것으로 본다.
@@ -83,11 +99,23 @@ export function capitalIncreaseLawDateEcho(giftDate: Date | undefined): { applie
   if (giftDate == null || isNaN(giftDate.getTime())) return {};
   const appliedLawDate = giftDate.toISOString().slice(0, 10);
   if (giftDate.getTime() >= S39_UNCHANGED_SINCE) return { appliedLawDate };
-  return {
-    appliedLawDate,
-    eraNotice:
-      "증여일이 2017.2.7. 전입니다 — 상증법 §39·상증령 §29는 그 뒤로 개정되지 않았지만 이 계산은 현행 산식으로 했습니다. 이 증여일에 시행되던 조문을 확인하십시오.",
-  };
+  const base =
+    "증여일이 2017.2.7. 전입니다 — 상증법 §39·상증령 §29는 그 뒤로 개정되지 않았지만 이 계산은 현행 산식으로 했습니다. 이 증여일에 시행되던 조문을 확인하십시오.";
+  return { appliedLawDate, eraNotice: base + preThresholdEraNote(giftDate) };
+}
+
+/**
+ * 2004.1.1. 전 — 금액기준만 당시 1억원으로 판정했음을 밝힌다(`capitalIncreaseAbsoluteThreshold`).
+ * 2001.1.1. 전 — 당시 §29(대통령령 제17039호 전문개정 전, MST 60435 실독)는 저가 초과배정·실권주 재배정만 두고
+ * 고가 증자 규정이 없었다 ⇒ 현행 산식 결과를 그대로 쓰면 안 된다는 점을 따로 적는다.
+ */
+const S29_RESTRUCTURED_FROM = Date.UTC(2001, 0, 1);
+function preThresholdEraNote(giftDate: Date): string {
+  if (capitalIncreaseAbsoluteThreshold(giftDate) === 300_000_000) return "";
+  const amount = ` 기준금액(30% 요건과 함께 보는 금액)은 당시 1억원으로 판정했습니다 (${GIFT.CI_THRESHOLD_1EOK_PRE2004_ADDENDA}).`;
+  return giftDate.getTime() < S29_RESTRUCTURED_FROM
+    ? amount + " 2001.1.1. 전 증여는 당시 상증령 §29에 고가 증자 규정이 없었고 저가도 과세 범위가 달랐습니다 — 이 계산 결과를 그대로 쓰지 마십시오."
+    : amount;
 }
 
 /**
@@ -255,8 +283,9 @@ function increaseLow(input: CapitalIncreaseInput): DeemedGiftResult {
     const ratioMet = meetsRatioThreshold(perShareGain, perShareAfter);
     const agg = aggregate43(input, base);
     agg43Row = agg.row;
-    applied = base > 0 && (ratioMet || agg.total >= ABSOLUTE_THRESHOLD);
-    exclusionReason = applied ? undefined : "이익이 기준금액(증자후가 30%·3억) 미만";
+    const threshold = capitalIncreaseAbsoluteThreshold(input.giftDate);
+    applied = base > 0 && (ratioMet || agg.total >= threshold);
+    exclusionReason = applied ? undefined : belowThresholdReason(threshold, "증자후가 30%");
     if (!applied && base > 0) gateBlockedGain = base;
   } else {
     // §29②1 가·다·라목: 기준금액 없음
@@ -363,8 +392,9 @@ function increaseHigh(input: CapitalIncreaseInput): DeemedGiftResult {
       const ratioMet = meetsRatioThreshold(perShareGain, perShareAfter);
       const agg = aggregate43(input, weighted);
       agg43Row = agg.row;
-      applied = weighted > 0 && (ratioMet || agg.total >= ABSOLUTE_THRESHOLD);
-      exclusionReason = applied ? undefined : "이익이 기준금액(증자후가 30%·3억) 미만";
+      const threshold = capitalIncreaseAbsoluteThreshold(input.giftDate);
+      applied = weighted > 0 && (ratioMet || agg.total >= threshold);
+      exclusionReason = applied ? undefined : belowThresholdReason(threshold, "증자후가 30%");
       if (!applied && weighted > 0) gateBlockedGain = weighted;
     } else {
       // §29②5 다·라목: 기준금액 없음
