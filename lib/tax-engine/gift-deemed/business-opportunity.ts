@@ -17,23 +17,51 @@ import { safeMultiplyThenDivide } from "../tax-utils";
 import type { CalculationStep } from "../types/inheritance-gift.types";
 import type { BusinessOpportunityInput, DeemedGiftResult } from "./types";
 
-/** 영 §34의4③④(2017.2.7. 개정)·상증칙 §10의9②(2017.3.10. 신설)가 모두 시행 중인 종료일부터 계산한다 */
-export const BO_FISCAL_END_FROM = "2017-03-10";
-/** 법 §45의4① 제외 법인(수혜법인 50% 이상 보유 법인·대통령령 중소기업)은 2016.12.20. 개정 문언이다 */
-export const BO_FISCAL_START_FROM = "2017-01-01";
+/**
+ * 시기 구간 — 2016 시행본(영 §34의3·상증칙 §10의8)과 현행을 대조한 결과(2026-12-10).
+ * 계산식(법 ①)·법인세 상당액(영 ④)·배당소득 공제(영 ⑤)·부문 영업이익(영 ③ 본문)은 2016.2.5.부터 문언이 같다.
+ */
+/** 법률 제13557호 부칙 §4 — 2016.1.1. 이후 개시하는 사업연도에 제공받은 사업기회부터 */
+export const BO_FISCAL_START_FROM = "2016-01-01";
+/** 상증칙 §10의8(사업기회 제공방법, 2016.3.21. 신설 · 부칙 §2 시행 이후 증여받는 경우부터) — 위임 방법이 생긴 날 */
+export const BO_FISCAL_END_FROM = "2016-03-21";
+/** 상증칙 §10의9②(매출액 비율 안분, 2017.3.10. 신설 · 부칙 §2 시행 이후 증여받는 분부터) */
+export const BO_SALES_RATIO_END_FROM = "2017-03-10";
+/** 영 §34의3⑦(현행 §34의4⑧ — 수혜법인 50% 이상 보유 법인 제외, 2017.2.7. 신설) */
+export const BO_OWNED50_END_FROM = "2017-02-07";
+
+export interface BusinessOpportunityEraArgs {
+  fiscalYearEndDate: string | undefined;
+  months: number;
+  profitMode: "division" | "sales_ratio";
+  providerOwnedByBeneficiary50: boolean;
+}
 
 /**
- * 시기 차단 — ⑧(`gift-deemed-validate-phase3.ts`)과 엔진이 같은 술어를 쓴다.
+ * 시기 차단 — ⑧(`gift-deemed-validate-phase3.ts`)·⑫(`gift-deemed-input-required-refines.ts`)와 엔진이 같은 술어를 쓴다.
  * 개시사업연도 시작일은 종료일과 월 수로 구한다(종료일 다음 날에서 월 수만큼 거슬러 올라간 날).
  * 날짜를 넣지 않으면 판정하지 않는다(⑧이 날짜를 강제한다).
  */
-export function businessOpportunityEraBlock(fiscalYearEndDate: string | undefined, months: number): string | undefined {
+export function businessOpportunityEraBlock(args: BusinessOpportunityEraArgs): string | undefined {
+  const { fiscalYearEndDate, months } = args;
   if (!fiscalYearEndDate || !/^\d{4}-\d{2}-\d{2}/.test(fiscalYearEndDate)) return undefined;
   const end = fiscalYearEndDate.slice(0, 10);
   const m = Number.isInteger(months) && months >= 1 && months <= 12 ? months : 12;
   const start = format(addMonths(addDays(parseISO(end), 1), -m), "yyyy-MM-dd");
-  if (end >= BO_FISCAL_END_FROM && start >= BO_FISCAL_START_FROM) return undefined;
-  return `개시사업연도(${start}~${end})가 2017.1.1. 전에 시작했거나 2017.3.10. 전에 끝나 계산하지 않습니다 — 이 화면은 현행 문언(법 §45의4①의 제외 법인, 영 §34의4③④ 2017.2.7. 개정, 상증칙 §10의9② 2017.3.10. 신설)만 구현합니다. 그 전 사업연도는 당시 문언으로 계산해야 하며 적용 시기는 확인이 필요합니다`;
+  if (start < BO_FISCAL_START_FROM)
+    return `개시사업연도(${start}~${end})가 2016.1.1. 전에 시작해 계산하지 않습니다 — 법 §45의4는 2016.1.1. 이후 개시하는 사업연도에 제공받은 사업기회부터 적용합니다(법률 제13557호 부칙 §4)`;
+  if (end < BO_FISCAL_END_FROM)
+    return `개시사업연도 종료일(${end})이 2016.3.21. 전이라 계산하지 않습니다 — 사업기회 제공방법을 정한 상증칙 §10의8이 2016.3.21. 이후 증여분부터 적용되어 그 전 종료분은 위임 규정이 없습니다(확인 필요)`;
+  if (args.profitMode === "sales_ratio" && end < BO_SALES_RATIO_END_FROM)
+    return `매출액 비율 안분(상증칙 §10의9②)은 2017.3.10. 이후 증여분부터 적용되어 종료일 ${end}에는 쓸 수 없습니다 — 사업부문 영업이익을 직접 입력하세요(영 §34의4③ 본문)`;
+  if (args.providerOwnedByBeneficiary50 && end < BO_OWNED50_END_FROM)
+    return `종료일(${end})이 2017.2.7. 전이라 「수혜법인이 50% 이상 보유한 법인」 제외를 판정하지 않습니다 — 이 제외는 법 §45의4① 2016.12.20. 개정(신고기한이 2017.1.1. 이후 오는 분부터)과 영 §34의3⑦ 2017.2.7. 신설로 생겼고, 그 전 증여일에 적용되는지는 확인이 필요합니다`;
+  return undefined;
+}
+
+/** 증여일이 영 §34의3⑥(2017.2.7. 신설) 전이면 중소기업 제외 근거는 법 §45의4① 괄호(조특법 §5①)다 */
+function smeExclusionCite(end: string | undefined): string {
+  return end && end.slice(0, 10) < BO_OWNED50_END_FROM ? "법 §45의4① 괄호 — 조특법 §5①" : "영 §34의4⑦";
 }
 
 function ratioAtLeast30(r: { numer: number; denom: number }): boolean {
@@ -89,13 +117,18 @@ export function calcBusinessOpportunityGift(input: BusinessOpportunityInput): De
   const computed = preDividendValue - dividendDeduction;
 
   const exclusion =
-    businessOpportunityEraBlock(input.fiscalYearEndDate, months) ??
+    businessOpportunityEraBlock({
+      fiscalYearEndDate: input.fiscalYearEndDate,
+      months,
+      profitMode: input.profitMode,
+      providerOwnedByBeneficiary50: input.providerOwnedByBeneficiary50,
+    }) ??
     (!ratioAtLeast30(input.groupRatio)
       ? "지배주주등의 주식보유비율이 30% 미만 — 수혜법인이 아닙니다 (법 §45의4①)"
       : !input.providerRelated
         ? "사업기회를 제공한 법인이 지배주주와 영 §2의2①3호~8호 관계에 있는 법인이 아닙니다 (영 §34의4①)"
         : input.providerIsSme
-          ? "사업기회를 제공한 법인이 조특법상 중소기업 — 과세 제외 (영 §34의4⑦)"
+          ? `사업기회를 제공한 법인이 조특법상 중소기업 — 과세 제외 (${smeExclusionCite(input.fiscalYearEndDate)})`
           : input.providerOwnedByBeneficiary50
             ? "수혜법인이 사업기회를 제공한 법인의 주식을 50% 이상 보유 — 과세 제외 (영 §34의4⑧)"
             : !input.provisionMethodMet

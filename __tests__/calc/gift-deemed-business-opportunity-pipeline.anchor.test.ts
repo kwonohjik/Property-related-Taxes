@@ -62,7 +62,9 @@ describe("§45의4 ⑧ ↔ ⑫ 같은 판정", () => {
   it.each([
     // 빈 날짜는 유형 분기 전 공통 검사가 먼저 막는다(모달 라벨이 「증여시기 — 개시사업연도 종료일」)
     ["날짜 없음", { giftDate: "" }, "증여일을 입력하세요"],
-    ["시기 차단 2016.12.31.", { giftDate: "2016-12-31" }, "계산하지 않습니다"],
+    ["시기 차단 2016.6.30.(2016.1.1. 전 시작)", { giftDate: "2016-06-30" }, "계산하지 않습니다"],
+    ["매출액 비율 2017.3.10. 전", { giftDate: "2016-12-31", boProfitMode: "sales_ratio", boTotalOperatingProfit: "1", boDivisionSales: "5", boTotalSales: "10" }, "상증칙 §10의9②"],
+    ["50% 보유 2017.2.7. 전", { giftDate: "2016-12-31", boProviderOwnedByBeneficiary50: true }, "확인이 필요합니다"],
     ["수증자 > 합계", { boDoneeRatioPct: "50" }, "합계 비율보다 클 수 없습니다"],
     ["합계 100% 초과", { boGroupRatioPct: "101", boDoneeRatioPct: "40" }, "100%를 넘을 수 없습니다"],
     ["배당가능이익 없음", { boShowDividend: true, boDividendIncome: "50000000", boDistributableProfit: "" }, "배당가능이익"],

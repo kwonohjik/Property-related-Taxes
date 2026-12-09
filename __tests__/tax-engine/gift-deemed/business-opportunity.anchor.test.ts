@@ -109,19 +109,47 @@ describe("§45의4 과세요건·제외", () => {
   });
 });
 
-describe("§45의4 시기 차단", () => {
-  it("2017.3.10. 전 종료 → 차단", () => {
-    expect(businessOpportunityEraBlock("2017-03-09", 2)).toContain("계산하지 않습니다");
-    expect(calcBusinessOpportunityGift(base({ fiscalYearEndDate: "2016-12-31" })).deemedGiftValue).toBe(0);
+describe("§45의4 시기 구간 (2016 시행본 영 §34의3·상증칙 §10의8 대조)", () => {
+  const era = (end: string | undefined, months = 12, over: { profitMode?: "division" | "sales_ratio"; owned50?: boolean } = {}) =>
+    businessOpportunityEraBlock({
+      fiscalYearEndDate: end,
+      months,
+      profitMode: over.profitMode ?? "division",
+      providerOwnedByBeneficiary50: over.owned50 ?? false,
+    });
+
+  it("2015.7.1.~2016.6.30.(2016.1.1. 전 시작) → 차단 — 법률 제13557호 부칙 §4", () => {
+    expect(era("2016-06-30")).toContain("2016.1.1. 전에 시작");
+    expect(era("2016-06-30")).toContain("2015-07-01~2016-06-30");
   });
-  it("2017.1.1. 전 시작(2016.7.1.~2017.6.30.) → 차단", () => {
-    expect(businessOpportunityEraBlock("2017-06-30", 12)).toContain("2016-07-01~2017-06-30");
+  it("2016.1.1.~2016.2.29.(상증칙 §10의8 시행 전 종료) → 차단 / 2016.1.1.~3.31. → 계산", () => {
+    expect(era("2016-02-29", 2)).toContain("2016.3.21. 전");
+    expect(era("2016-03-31", 3)).toBeUndefined();
   });
-  it("2017.1.1.~2017.12.31. → 계산", () => {
-    expect(businessOpportunityEraBlock("2017-12-31", 12)).toBeUndefined();
-    expect(calcBusinessOpportunityGift(base({ fiscalYearEndDate: "2017-12-31" })).deemedGiftValue).toBe(900_000_000);
+  it("2016.1.1.~2016.12.31. 부문 영업이익 → 현행과 같은 9억", () => {
+    expect(era("2016-12-31")).toBeUndefined();
+    const r = calcBusinessOpportunityGift(base({ fiscalYearEndDate: "2016-12-31" }));
+    expect(r.applied).toBe(true);
+    expect(r.deemedGiftValue).toBe(900_000_000);
+  });
+  it("매출액 비율 안분은 2017.3.10. 전 종료면 차단 · 이후 계산", () => {
+    expect(era("2017-03-09", 3, { profitMode: "sales_ratio" })).toContain("상증칙 §10의9②");
+    expect(era("2017-03-10", 3, { profitMode: "sales_ratio" })).toBeUndefined();
+    expect(era("2017-03-09", 3, { profitMode: "division" })).toBeUndefined();
+  });
+  it("50% 보유 법인 토글은 2017.2.7. 전 종료면 확인 필요 차단 · 이후는 과세 제외", () => {
+    expect(era("2016-12-31", 12, { owned50: true })).toContain("확인이 필요합니다");
+    expect(era("2017-02-07", 2, { owned50: true })).toBeUndefined();
+    const r = calcBusinessOpportunityGift(base({ fiscalYearEndDate: "2017-12-31", providerOwnedByBeneficiary50: true }));
+    expect(r.exclusionReason).toContain("50% 이상 보유");
+  });
+  it("중소기업 제외 인용 — 2017.2.7. 전 종료는 법 §45의4① 괄호", () => {
+    expect(calcBusinessOpportunityGift(base({ fiscalYearEndDate: "2016-12-31", providerIsSme: true })).exclusionReason).toContain(
+      "조특법 §5①",
+    );
+    expect(calcBusinessOpportunityGift(base({ providerIsSme: true })).exclusionReason).toContain("영 §34의4⑦");
   });
   it("날짜 없음 → 판정 안 함(⑧이 강제)", () => {
-    expect(businessOpportunityEraBlock(undefined, 12)).toBeUndefined();
+    expect(era(undefined)).toBeUndefined();
   });
 });
