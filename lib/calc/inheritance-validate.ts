@@ -16,6 +16,7 @@ import { PRE_2001_CORPORATE_DONEE_GIFT_MESSAGE } from "./inheritance-required-in
 import { inheritancePre2000GiftsOver30B } from "./pre-2000-gift-rate-transition";
 import { PRE_2000_GIFTS_OVER_30B_MESSAGE } from "./pre-2000-gift-rate-transition";
 import { familyBusinessMultiDoneeAutoTaxBase } from "./inheritance-required-inputs";
+import { priorGiftsSpecialTreatmentLimitError } from "./special-treatment-era-rule";
 import { FAMILY_BUSINESS_MULTI_DONEE_MESSAGE } from "./inheritance-required-inputs";
 import { presumedEraIssue } from "@/lib/tax-engine/presumed-inheritance";
 import type {
@@ -244,6 +245,11 @@ export function validateInheritanceTaxInput(
     const e = validatePriorGift(gift);
     if (e) return e;
   }
+  // 조특법 §30의5①·§30의6① 한도 초과 특례 행 — ⑫ refineInheritanceRequiredInputs와 같은 술어 (결정 2-1 ①)
+  const specialLimitErr =
+    priorGiftsSpecialTreatmentLimitError(input.preGiftsWithin10Years) ??
+    priorGiftsSpecialTreatmentLimitError(input.creditInput?.priorGifts ?? []);
+  if (specialLimitErr) return specialLimitErr;
   // 비상장주식 V2 입력 검증 (Phase 5-A)
   // ctx.evaluationDateFallback = deathDate — UI display fallback과 동일 fallback 인식 (CLAUDE.md ⑧)
   const evalCtx = { evaluationDateFallback: input.deathDate, requireEvaluationDateMatch: true }; // U-25

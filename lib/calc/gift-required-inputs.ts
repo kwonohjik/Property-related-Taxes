@@ -29,6 +29,7 @@ import { giftPre2000GiftsOver30B } from "@/lib/calc/pre-2000-gift-rate-transitio
 import { PRE_2000_GIFTS_OVER_30B_MESSAGE } from "@/lib/calc/pre-2000-gift-rate-transition";
 import { specialTreatmentEraMessage } from "@/lib/calc/special-treatment-era-rule";
 import { priorGiftsSpecialTreatmentEraError } from "@/lib/calc/special-treatment-era-rule";
+import { priorGiftsSpecialTreatmentLimitError } from "@/lib/calc/special-treatment-era-rule";
 
 /** 사전증여 회차에서 누락을 판정하는 필드 — 반환 순서가 ⑧ 메시지 우선순위다. */
 export type PriorRoundRequiredField =
@@ -287,6 +288,8 @@ export function giftDeductionEraError(form: GiftSubFormState): string | undefine
   if (specialEra) return specialEra;
   const priorSpecialEra = priorGiftsSpecialTreatmentEraError(form.priorGifts);
   if (priorSpecialEra) return priorSpecialEra;
+  const priorSpecialLimit = priorGiftsSpecialTreatmentLimitError(form.priorGifts, true);
+  if (priorSpecialLimit) return priorSpecialLimit;
   if (!form.donor) return undefined;
   // 법률 제6048호 부칙 §5 1호 — ⑫ `refineGiftDateEraInputs`와 같은 술어
   if (giftPre2000GiftsOver30B(form.giftDate, form.donor, form.priorGifts)) return PRE_2000_GIFTS_OVER_30B_MESSAGE;

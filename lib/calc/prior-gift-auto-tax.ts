@@ -27,6 +27,10 @@ import { giftTaxBaseMinimum } from "@/lib/tax-engine/gift-tax-helpers";
 import { TAX_BASE_MIN } from "@/lib/tax-engine/gift-tax-helpers";
 import { toGiftDeductionDonorRelation } from "@/lib/calc/prior-gift-deduction-perspective";
 import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
+import { calcSpecialTreatmentStream } from "@/lib/tax-engine/gift-special-stream";
+import { earlierSameDoneeSpecialIndices } from "@/lib/calc/special-treatment-era-rule";
+import { specialTreatmentBeforeEnactment } from "@/lib/calc/special-treatment-era-rule";
+import { familyBusinessMultiDonee } from "@/lib/calc/inheritance-required-inputs";
 import type {
   DonorRelation,
   GiftDonorRelation,
@@ -138,6 +142,8 @@ function isAggregatable(g: PriorGift): boolean {
  */
 export function autoComputePriorGiftTaxInList(gifts: PriorGift[], index: number): number {
   const target = gifts[index];
+  // 조특법 특례 행 — 일반 산식(§53·§56)이 아니라 증여일 시행본 특례 공제·세율 (RO2612 확인 필요 2)
+  if (target.specialTreatmentType && target.beneficiaryType !== "corporate") return specialPriorGiftTaxAt(gifts, index);
   const single = autoComputePriorGiftTax(target.giftAmount ?? 0, target.doneeRelation, target.giftDate);
   if (!isAggregatable(target)) return single;
 
@@ -199,12 +205,97 @@ export function autoComputePriorGiftTaxInList(gifts: PriorGift[], index: number)
 }
 
 /** 그 행의 기납부 증여세가 자동값(합산값 또는 어느 시기의 단순 1건 추정값)인가 */
-function isAutoPriorGiftTax(gifts: PriorGift[], index: number): boolean {
+export function isAutoPriorGiftTax(gifts: PriorGift[], index: number): boolean {
   const g = gifts[index];
   return (
     g.giftTaxPaid === autoComputePriorGiftTaxInList(gifts, index) ||
-    isReplaceablePriorGiftTax(g.giftTaxPaid, g.giftAmount ?? 0, g.doneeRelation)
+    isReplaceablePriorGiftTax(g.giftTaxPaid, g.giftAmount ?? 0, g.doneeRelation) ||
+    (isSpecialAutoRow(g) && isLegacyGeneralAutoTax(g))
   );
+}
+
+// ─── 조특법 §30의5(창업자금)·§30의6(가업승계) 특례 행 (RO2612 확인 필요 2) ───
+
+/** 특례 산식 자동값 대상 — 특례 표시이고 영리법인이 아닌 행 */
+function isSpecialAutoRow(g: PriorGift): boolean {
+  return Boolean(g.specialTreatmentType) && g.beneficiaryType !== "corporate";
+}
+
+/**
+ * 특례 행 자동값을 계산할 수 있는가 — 증여일이 있고 신설 후이며, §30의6②(가업승계 수증자 2명 이상: 1인이 모두 받은 것으로
+ * 보아 과세하고 각자 세액은 대통령령으로 정하는 방법)에 걸리지 않는 행. 다수 수증자 각자 세액은 계산하지 않는다(확인 필요).
+ */
+export function specialPriorGiftAutoTaxApplies(gifts: readonly PriorGift[], index: number): boolean {
+  const g = gifts[index];
+  if (!isSpecialAutoRow(g) || !g.giftDate || specialTreatmentBeforeEnactment(g.specialTreatmentType, g.giftDate)) return false;
+  return !(g.specialTreatmentType === "family_business" && familyBusinessMultiDonee(gifts));
+}
+
+/**
+ * 상속세 사전증여 특례 행의 기납부 증여세 자동값 — 상증법 §28① 「증여 당시의 그 증여재산에 대한 증여세산출세액」.
+ *
+ * 증여세 계산기와 같은 산식(gift-special-stream.ts calcSpecialTreatmentStream · 연혁표 special-treatment-eras.ts)을
+ * 그 행 증여일로 부른다. 같은 수증자·같은 유형 앞 회차(증여일 순, 같은 날이면 입력 순)는 합산하고 그 행에 입력된
+ * 기납부 증여세를 기납부 특례세액으로 뺀다(창업자금 §30의5① 후단. 가업승계 합산 근거는 확인 필요 —
+ * `earlierSameDoneeSpecialIndices`).
+ * 한도는 증여일 구간에서 가능한 가장 큰 한도(10명 이상 신규 고용·영위 30년)로 둔다 — 그보다 큰 금액은 ⑧·⑫가 막고
+ * (`checkSpecialTreatmentLimitRule`), 가장 작은 한도와 가장 큰 한도 사이 금액은 특례 세율 산식이 한도와 무관하므로
+ * 최소 한도로 자르면 자동값이 과소해진다.
+ * 증여일이 비었거나 신설 전, §30의6② 다수 수증자면 0.
+ */
+export function specialPriorGiftTaxAt(gifts: readonly PriorGift[], index: number): number {
+  if (!specialPriorGiftAutoTaxApplies(gifts, index)) return 0;
+  const t = gifts[index];
+  const priors = earlierSameDoneeSpecialIndices(gifts, index).map((i) => ({
+    ...gifts[i],
+    priorSpecialTaxPaid: gifts[i].giftTaxPaid ?? 0,
+  }));
+  return calcSpecialTreatmentStream(
+    t.giftAmount ?? 0,
+    priors,
+    {
+      isFiledOnTime: false, // 특례 스트림은 읽지 않는다(§69는 §30의5⑪로 배제)
+      specialTreatment: t.specialTreatmentType,
+      startupNewHiresAtLeast10: true,
+      familyBusinessYears: 30,
+      // 사전증여 행은 「특례로 과세된 회차」의 기록이다 — 스트림에 적격 요건(연령 등) 게이트가 생기면 여기서는 충족으로 넘긴다.
+    },
+    t.giftDate,
+  ).finalTax;
+}
+
+/**
+ * 특례 행에 남은 예전 자동값인가 — 이 수정 전에는 특례 행도 일반 산식(§53 공제 + §56 세율, 그 행 증여일 또는 시기 표본)으로
+ * 채웠다. 이력에서 불러온 행(sourceCalculationId)·0은 아니다.
+ */
+function isLegacyGeneralAutoTax(g: PriorGift): boolean {
+  const v = g.giftTaxPaid;
+  if (!v || g.sourceCalculationId) return false;
+  const amount = g.giftAmount ?? 0;
+  return v === autoComputePriorGiftTax(amount, g.doneeRelation, g.giftDate) || isReplaceablePriorGiftTax(v, amount, g.doneeRelation);
+}
+
+/**
+ * 저장된 특례 행의 예전 일반 산식 자동값을 특례 자동값으로 바꾼다 (사용자 결정 2-2 ② — ④ API 변환·화면 표시 공용).
+ * 그 행 뒤 같은 수증자 특례 행이 자동값이면 함께 다시 계산한다(앞 회차 세액을 빼므로). 직접 입력한 값은 그대로 둔다.
+ * store는 바꾸지 않는다(엔진 전달·표시용). 바꿀 것이 없으면 같은 배열을 돌려준다.
+ */
+export function applySpecialPriorGiftTaxMigration(gifts: PriorGift[]): PriorGift[] {
+  if (!gifts.some((g, i) => specialPriorGiftAutoTaxApplies(gifts, i) && isLegacyGeneralAutoTax(g))) return gifts;
+  const order = gifts
+    .map((_, i) => i)
+    .filter(
+      (i) =>
+        specialPriorGiftAutoTaxApplies(gifts, i) &&
+        (isLegacyGeneralAutoTax(gifts[i]) || gifts[i].giftTaxPaid === specialPriorGiftTaxAt(gifts, i)),
+    )
+    .sort((a, b) => gifts[a].giftDate.localeCompare(gifts[b].giftDate) || a - b);
+  const out = [...gifts];
+  for (const i of order) {
+    const tax = specialPriorGiftTaxAt(out, i);
+    if (tax !== out[i].giftTaxPaid) out[i] = { ...out[i], giftTaxPaid: tax };
+  }
+  return out;
 }
 
 /**
@@ -216,7 +307,10 @@ function isAutoPriorGiftTax(gifts: PriorGift[], index: number): boolean {
  * 앞 회차 값이 뒤 회차 계산에 쓰이므로 증여일 순서로 갱신한다.
  */
 export function refreshAggregatedPriorGiftTaxes(prev: PriorGift[], next: PriorGift[]): PriorGift[] {
-  const wasAuto = new Set(prev.filter((_, i) => isAggregatable(prev[i]) && isAutoPriorGiftTax(prev, i)));
+  // 특례 행도 — 앞 회차 특례 증여가 바뀌면 같은 수증자 뒤 회차 특례 자동값이 달라진다(§30의5① 후단 합산)
+  const wasAuto = new Set(
+    prev.filter((_, i) => (isAggregatable(prev[i]) || isSpecialAutoRow(prev[i])) && isAutoPriorGiftTax(prev, i)),
+  );
   const order = next
     .map((_, i) => i)
     .filter((i) => wasAuto.has(next[i]))
