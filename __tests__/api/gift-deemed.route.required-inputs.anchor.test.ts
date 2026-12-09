@@ -89,7 +89,7 @@ const ED_SH = [
 ];
 const ED = { type: "excess_dividend", shareholders: ED_SH, dividendDate: "2024-06-01", incomeTaxMode: "comprehensive", comprehensiveTaxBase: 2e9 };
 
-const SC = { type: "specific_corp", transactionBenefit: 1e9, corporateTax: 0, ownershipRatio: { numer: 5000, denom: 10000 }, counterparty: "ruling_shareholder", transactionType: "gratuitous", transactionDate: "2024-06-01" };
+const SC = { type: "specific_corp", transactionBenefit: 1e9, corporateTax: 0, ownershipRatio: { numer: 5000, denom: 10000 }, counterparty: "ruling_related", transactionType: "gratuitous", transactionDate: "2024-06-01" };
 const SC_AUTO = { ...w(SC, "corporateTax"), annualIncome: 5e9, corporateTaxComputed: 1e9 };
 const SC_PRICE = { ...SC, transactionType: "low_price", marketValue: 2e9, consideration: 1e9, transactionBenefit: 0 };
 const scSh = (id: string, shares: number, isDonor: boolean, relation: string) => ({ id, name: id, relation, shares, totalShares: 10000, isDonor, isRelated: true });
