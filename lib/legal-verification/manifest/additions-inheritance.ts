@@ -355,6 +355,16 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
     keywords: ["초과배당금액", "균등하지 아니한 조건으로 배당등을 받은", "정산증여재산가액"],
     keywordMode: "ALL",
   },
+  // §41의2③ — 정산 신고기한 (KoreanLaw 시행 2026.1.2. 본문 실독 2026-12-09)
+  {
+    id: "INH.GIFT_DEEMED_EXCESS_DIVIDEND_FILING",
+    citation: "상증법 §41의2",
+    keywords: [
+      "초과배당금액이 발생한 연도의 다음 연도 5월 1일부터 5월 31일",
+      "성실신고확인대상사업자의 경우에는 6월 30일로 한다",
+    ],
+    keywordMode: "ALL",
+  },
   // §68① 단서 — §41의3·§41의5 정산 신고기한 (KoreanLaw 시행 2026.1.2. 본문 실독 2026-12-05)
   {
     id: "INH.GIFT_FILING_SEC68_PROVISO_SETTLEMENT",

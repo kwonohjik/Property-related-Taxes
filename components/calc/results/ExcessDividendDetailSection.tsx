@@ -6,6 +6,7 @@ import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggl
 import type { ExcessDividendDetail } from "@/lib/tax-engine/gift-deemed/types";
 import { EXCESS_DIVIDEND_PRE2018_SURCHARGE_CHECK } from "@/lib/tax-engine/excess-dividend-gift-tax-credit";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
+import { GIFT } from "@/lib/tax-engine/legal-codes/inheritance-gift";
 
 // ─────────────────────────────────────────────────────────────
 // §41의2 초과배당 상세 섹션 (ExcessDividendDetail echo)
@@ -390,6 +391,11 @@ export function ExcessDividendDetailSection({ detail }: { detail: ExcessDividend
               </tr>
             </tbody>
           </table>
+          <p className="mt-2 text-xs text-muted-foreground" data-testid="ed-settlement-deadline-notice">
+            정산증여재산가액의 증여세 과세표준 신고기한은 초과배당금액이 발생한 연도의 다음 연도 5월 1일부터 5월 31일까지입니다.
+            「소득세법」 제70조의2제2항에 따라 성실신고확인서를 제출한 성실신고확인대상사업자는 6월 30일까지입니다
+            ({GIFT.EXCESS_DIVIDEND_SETTLEMENT_FILING}).
+          </p>
           <p className="mt-2 text-xs text-amber-700 dark:text-amber-300" data-testid="ed-settlement-prior-notice">
             {!detail.settlement.priorAggregation
               ? "사전증여를 입력하지 않아 10년 합산(§47②) 없이 계산했습니다. 같은 증여자의 10년 이내 증여가 있으면 입력하세요 — 세액이 달라집니다."
