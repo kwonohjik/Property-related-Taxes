@@ -18,6 +18,7 @@ import { describe, it, expect } from "vitest";
 import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
 import { buildSummaryTable } from "@/lib/calc/heir-allocation-summary";
 import { buildAllocationNotices } from "@/lib/calc/heir-allocation-notices";
+import { buildBuppyo2Data } from "@/lib/calc/besshi-buppyo-2-data";
 import type {
   DebtItem,
   EstateItem,
@@ -175,6 +176,14 @@ describe("B 채무 2억 · 자산 20억 협의분할 안 함 · 배우자 + 자�
     expect(none.heirAllocationResult!.usedLegalShareFallback).toBe(false);
     expect(aggRow(none, heirs)).toBeUndefined();
   });
+
+  it("부표2 「협의분할 미입력 자산은 명세(나)에서 생략」 안내는 자산 기준 — 자산 전부 분할 + 합산 채무면 없음 · 미분할 자산이 있으면 있음", () => {
+    const splitItems = [toHeir("a", "sp", 1_000_000_000), toHeir("b", "ch", 1_000_000_000)];
+    const split = calcInheritanceTax(mk(heirs, splitItems, [], 200_000_000));
+    expect(buildBuppyo2Data(split, heirs, splitItems, []).every((d) => !d.usedLegalShareFallback)).toBe(true);
+    const unsplitItems = [unsplit("e", 2_000_000_000)];
+    expect(buildBuppyo2Data(legacy, heirs, unsplitItems, []).every((d) => d.usedLegalShareFallback)).toBe(true);
+  });
 });
 
 describe("B3 채무 8억 + 장남 증여 5억 — 장남 ⑮ 음수 해소", () => {
@@ -225,5 +234,62 @@ describe("비거주자 합산 채무 — §14② 배제라 배부 대상 아님"
     expect(r.heirAllocationResult!.aggregateDebtTotal).toBeUndefined();
     expect(aggRow(r, heirs)).toBeUndefined();
     for (const id of ["sp", "ch", "c2"]) expect(per(r)[id].aggregateDebtShare ?? 0).toBe(0);
+  });
+});
+
+describe("C2 순재산 음수 — 장남 단독 상속인(1억 협의분할) + 영리법인 유증 9억 + 합산 채무 3억", () => {
+  // 채무 3억이 법정상속분(장남 단독 100%)으로 귀속(97다8809)되어 장남 ④가 음수 → 0 하한, 넘는 몫은
+  //   영리법인 유증 몫 깎기(비율 상한 100%) 규칙으로 처리된다. 순재산이 음수인 경우를 직접 다룬 해석례는 없어
+  //   엔진이 「확인 필요」 경고를 낸다(inheritance-corporate-exemption-step.ts corporateBequestOverflowCapped).
+  //   수정 전(합산 채무 미배분) 결정세액 19,689,604 · 장남 ④ 95,000,000 · 영리법인 면제 128,201,439.
+  const heirs = [CH, CORP];
+  const items = [toHeir("a", "ch", 100_000_000), toHeir("cp", "corp", 900_000_000)];
+  const legacy = calcInheritanceTax(mk(heirs, items, [], 300_000_000, { legatee: 900_000_000 }));
+  const viaItems = calcInheritanceTax(mk(heirs, items, [], 300_000_000, { legatee: 900_000_000, debtItems: debtItem(300_000_000) }));
+
+  it("결정세액 0 (수정 전 19,689,604) = debtItems 동치 · 영리법인 면제 = 산출세액 전액 148,500,000", () => {
+    expect(legacy.finalTax).toBe(0);
+    expect(legacy.finalTax).toBe(viaItems.finalTax);
+    expect(per(legacy).corp.corporateBequestExemption).toBe(148_500_000);
+    expect(per(legacy).corp.corporateBequestExemption).toBe(per(viaItems).corp.corporateBequestExemption);
+  });
+
+  it("장남 ④ 0 (수정 전 95,000,000) · 합산 채무 3억 전부 장남 분담", () => {
+    expect(per(legacy).ch.taxableValueShare).toBe(0);
+    expect(per(legacy).ch.aggregateDebtShare).toBe(300_000_000);
+    expect(per(legacy).ch.taxableValueShare).toBe(per(viaItems).ch.taxableValueShare);
+  });
+
+  it("영리법인 유증 몫 깎기 43,802,158원 + 「확인 필요」 경고 = debtItems 동치", () => {
+    expect(legacy.heirAllocationResult!.corporateBequestOverflowCapped).toBe(43_802_158);
+    expect(viaItems.heirAllocationResult!.corporateBequestOverflowCapped).toBe(43_802_158);
+    const w = legacy.warnings.find((x) => x.includes("영리법인 유증 몫을"));
+    expect(w).toContain("43,802,158원 줄여");
+    expect(w).toContain("확인 필요");
+  });
+});
+
+describe("법정상속인 없음(영리법인 유증 + 수유자) + 합산 채무 — 배분 대상이 없어 echo·행·고지 없음", () => {
+  const CORP_X = {
+    id: "corp", relation: "corporate", name: "법인", isHeir: false, isForProfit: true,
+    shareholders: [],
+  } as Heir;
+  const LEG = { id: "leg", relation: "legatee", name: "수유자", isHeir: false } as Heir;
+  const heirs = [CORP_X, LEG];
+  const items = [toHeir("cp", "corp", 900_000_000), toHeir("l", "leg", 500_000_000)];
+  const legacy = calcInheritanceTax(mk(heirs, items, [], 300_000_000, { legatee: 1_400_000_000 }));
+  const viaItems = calcInheritanceTax(mk(heirs, items, [], 300_000_000, { legatee: 1_400_000_000, debtItems: debtItem(300_000_000) }));
+
+  it("aggregateDebtTotal 없음 · 상속인별 분담 0 · 결정세액 = debtItems 동치", () => {
+    expect(legacy.heirAllocationResult).toBeDefined();
+    expect(legacy.heirAllocationResult!.aggregateDebtTotal).toBeUndefined();
+    for (const id of ["corp", "leg"]) expect(per(legacy)[id].aggregateDebtShare ?? 0).toBe(0);
+    expect(legacy.finalTax).toBe(viaItems.finalTax);
+  });
+
+  it("배부표 「공과금·채무 합산 입력」 행·법정상속분 배분 고지 없음", () => {
+    expect(aggRow(legacy, heirs)).toBeUndefined();
+    const keys = buildAllocationNotices(buildSummaryTable(legacy, heirs), legacy.finalTax).map((n) => n.key);
+    expect(keys).not.toContain("aggregate-debt-legal-share-note");
   });
 });
