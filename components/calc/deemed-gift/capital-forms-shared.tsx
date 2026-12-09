@@ -33,6 +33,14 @@ export type Props = { form: DeemedFormState; set: SetFn };
  *    30,000주를 넣으면 225,000,000 · 법정 75,000,000). ⑧이 고가의 분자·분모를 필수로 받는다.
  * ⚠️ 저가는 네 목 전부 종전 그대로다.
  */
+/**
+ * §39 증자 후 1주당 평가가액(상장) 기간 — 교재: 「권리락일 이후 2월간의 종가평균가액」.
+ * 자동조회 기본은 전후 2개월이라, 사유발생일 칸에 평가기준일을 넣어야 「상증령」§52의2②1호대로
+ * 다음날부터 2개월로 줄어든다(`resolveOverridePeriod` — 기준일 당일 사유=이전 사유).
+ */
+export const CI_POST_PRICE_HINT =
+  "상장주식은 권리락일(평가기준일) 이후 2개월간 종가평균 — 자동조회 때는 위 사유발생일 칸에 평가기준일을 넣으면 그 다음날부터 2개월로 조회합니다.";
+
 export const CI_SHARES_LABEL: Record<"low" | "high", Record<DeemedFormState["ciSubType"], string>> = {
   low: {
     forfeited_realloc: "배정받은 실권주수",
