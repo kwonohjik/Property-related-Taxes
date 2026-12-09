@@ -93,9 +93,10 @@ describe("상속세 — 자동 도출 결과가 직접 입력(일반 9.5억·창
     expect(per(auto).priorGiftSpecialTaxBase).toBe(2_500_000_000);
   });
 
-  it("요약 §28 = 433,361,124 · 결정세액 3,981,014,709 (종전 자동 도출 456,169,605 · 3,958,890,483)", () => {
+  it("요약 §28 = 433,361,124 · 결정세액 3,981,014,710 (종전 자동 도출 456,169,605 · 3,958,890,483)", () => {
     expect(auto.creditDetail!.giftTaxCredit).toBe(433_361_124);
-    expect(auto.finalTax).toBe(3_981_014_709);
+    // §69 총액 원 미만 반올림(RO2612 별건 1) — 종전 상속인별 반올림 합 기준 3,981,014,709보다 1원 많다
+    expect(auto.finalTax).toBe(3_981_014_710);
     const ph = Object.values(auto.heirAllocationResult!.perHeir);
     expect(ph.reduce((s, h) => s + h.preFilingCreditTax, 0)).toBe(auto.creditDetail!.filingCreditBase);
     expect(ph.reduce((s, h) => s + h.finalTax, 0)).toBe(auto.finalTax);

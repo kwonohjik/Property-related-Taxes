@@ -414,6 +414,8 @@ export function calcInheritanceTaxCredits(
     isFiledOnTime: creditInput.isFiledOnTime,
     taxBeforeFilingCredit: filingCreditBaseAmount,
     referenceDate: deathDate,
+    // 상속세는 총액 × 율 원 미만 반올림(filing-credit.ts roundHalfUp 주석) — 상속인별 ⑭는 최대잔여법으로 이 총액을 나눈다
+    roundHalfUp: true,
   });
   const filingCredit = filingResult.creditAmount;
   allBreakdown.push(...filingResult.breakdown);

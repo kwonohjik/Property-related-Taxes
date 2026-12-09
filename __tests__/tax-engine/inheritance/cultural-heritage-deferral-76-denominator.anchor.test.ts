@@ -182,7 +182,7 @@ describe("세대생략 할증 중 문화유산 몫 (서면4팀-1746 둘째 문�
     expect(r.heirAllocationResult!.perHeir.g1.filingCredit).toBe(12_568_836);
   });
 
-  it("S3c 미성년 손자 25억(40%): 할증 322,277,847 중 문화유산 몫 128,911,138 · 징수유예 451,188,985 · 결정세액 1,575,020,182", () => {
+  it("S3c 미성년 손자 25억(40%): 할증 322,277,847 중 문화유산 몫 128,911,138 · 징수유예 451,188,985 · 결정세액 1,575,020,181", () => {
     const minor = { ...GRANDSON, birthDate: "2015-01-01" } as Heir;
     const r = calcInheritanceTax(input("2026-06-01", [CHILD, minor], [
       land("e1", 1_500_000_000, [["c1", 1_500_000_000]]),
@@ -193,8 +193,9 @@ describe("세대생략 할증 중 문화유산 몫 (서면4팀-1746 둘째 문�
     expect(r.generationSkipSurcharge).toBe(322_277_847);
     expect(r.culturalHeritageDeferralDetail?.surchargeShares?.[0].share).toBe(128_911_138);
     expect(r.culturalHeritageDeferredTax).toBe(451_188_985);
-    expect(r.finalTax).toBe(1_575_020_182);
-    expect(f9(r, [CHILD, minor], "2026-06-01")["㊶"]).toBe(1_123_831_197);
+    // §69 총액 원 미만 반올림(RO2612 별건 1)으로 종전 상속인별 반올림 합보다 1원 더 공제 — 결정세액·㊶ −1
+    expect(r.finalTax).toBe(1_575_020_181);
+    expect(f9(r, [CHILD, minor], "2026-06-01")["㊶"]).toBe(1_123_831_196);
   });
 
   it("넘침 — 손자 ⑬이 0(특례 증여세액 공제)이면 할증 몫을 포함한 징수유예 전액이 배우자에게 다시 배부된다(종전 2단계 규칙 그대로 — 확인 필요)", () => {

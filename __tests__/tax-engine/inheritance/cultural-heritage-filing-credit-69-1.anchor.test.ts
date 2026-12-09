@@ -64,19 +64,20 @@ describe("§69①1호 — 신고세액공제 기준에서 §74 징수유예액 �
     expect(sumPerHeir(r, (h) => h.finalTax)).toBe(r.finalTax);
   });
 
-  it("P2 배우자 + 자녀, 문화유산 10억은 자녀 수령: 요약 공제 6,252,390 = Σ⑭ · 자녀 ⑭ 3,127,239 · 배우자 ⑭ 3,125,151", () => {
+  it("P2 배우자 + 자녀, 문화유산 10억은 자녀 수령: 요약 공제 6,252,391 = Σ⑭ · 자녀 ⑭ 3,127,239 · 배우자 ⑭ 3,125,152", () => {
     const r = calcInheritanceTax(input("2026-06-01", [SPOUSE, CHILD], [
       land("e1", 3_000_000_000, [["s1", 1_500_000_000], ["c1", 1_500_000_000]]),
       heritage("e2", 1_000_000_000, "designated", [["c1", 1_000_000_000]]),
     ]));
     expect(r.culturalHeritageDeferredTax).toBe(69_586_983);
-    expect(r.creditDetail.filingCredit).toBe(6_252_390);
-    expect(r.finalTax).toBe(271_747_610);
+    // 총액 원 미만 반올림(RO2612 별건 1) — 종전 상속인별 반올림 합 6,252,390 · 결정세액 271,747,610
+    expect(r.creditDetail.filingCredit).toBe(6_252_391);
+    expect(r.finalTax).toBe(271_747_609);
     const ph = r.heirAllocationResult!.perHeir;
     expect(ph.c1.culturalDeferralShare).toBe(69_586_983);
     expect(ph.s1.culturalDeferralShare ?? 0).toBe(0);
     expect(ph.c1.filingCredit).toBe(3_127_239);
-    expect(ph.s1.filingCredit).toBe(3_125_151);
+    expect(ph.s1.filingCredit).toBe(3_125_152); // 총액 6,252,391의 최대잔여법 배분
     expect(ph.c1.finalTax).toBe(ph.c1.preFilingCreditTax - ph.c1.filingCredit); // ⑮ = ⑬ − ⑭ 유지
     expect(sumPerHeir(r, (h) => h.filingCredit)).toBe(r.creditDetail.filingCredit);
     expect(sumPerHeir(r, (h) => h.finalTax)).toBe(r.finalTax);

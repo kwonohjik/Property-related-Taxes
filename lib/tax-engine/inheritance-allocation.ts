@@ -15,7 +15,7 @@
  *   13-9: 세대생략 수유자 할증 가산 (분리 가산 — distributableTax는 할증 미포함)
  *   13-10: 사전증여세액공제 (§28 안분 한도)
  *   13-11: 차가감세액 = ⑪ + 할증 − ⑫c − §29·§30 납부비율 안분액 (inheritance-allocation-other-credits.ts)
- *   13-12: 신고세액공제 (§69 상속개시일 연도율 — 2016이전 10·2017 7·2018 5·2019~ 3%)
+ *   13-12: 신고세액공제 (§69 상속개시일 연도율 — 2016이전 10·2017 7·2018 5·2019~ 3%) — 총액 반올림·최대잔여법 배분
  *   13-13: 자진납부세액
  *
  * Pure Engine.
@@ -36,6 +36,7 @@ import {
 } from "./inheritance-allocation-corporate";
 import { allocateOtherCredits } from "./inheritance-allocation-other-credits";
 import { allocateCulturalDeferral } from "./inheritance-allocation-cultural-deferral";
+import { allocateFilingCreditByLargestRemainder } from "./inheritance-allocation-filing-credit";
 import { sumPriorGiftsByDonee } from "./inheritance-allocation-aggregate";
 import { filterCreditableGifts } from "./inheritance-gift-credit-proviso";
 import { heirValueRatioLimit } from "./inheritance-gift-credit-value-ratio";
@@ -547,7 +548,8 @@ export function calcHeirAllocation(
     // 13-11: 차가감세액 = (산출세액상당액 + 할증) − 사전증여세액공제
     const preFilingCreditTax = computedTaxShare + surchargeForHeir - priorGiftCredit;
 
-    // 13-12: 신고세액공제 = round(차가감 × §69 연도율) — PDF 책 1867 안분 round 적용.
+    // 13-12: 신고세액공제 중간값 = round(차가감 × §69 연도율). 최종 ⑭는 끝에서 allocateFilingCreditByLargestRemainder가
+    //   총액(책 1867 = 총액 × 3% 반올림)을 최대잔여법으로 나눠 덮어쓴다(책 1859 표 ⑭ = 상속인별 배분).
     //   율은 상속개시일 연도별(filingRatePct). 3% 고정 시 2019년 이전 상속 과다과세.
     const filingCredit = isFiledOnTime
       ? bigIntRoundDiv(BigInt(preFilingCreditTax) * BigInt(filingRatePct), 100n)
@@ -666,6 +668,10 @@ export function calcHeirAllocation(
     isFiledOnTime,
     filingRatePct,
   });
+
+  // 13-12 최종: §69① 총액(round-half-up(Σ(⑬ − 징수유예 몫) × 율))을 납세의무자에게 최대잔여법으로 배분 — Σ⑭ = 총액
+  const filingPayerIds = heirs.filter((h) => perHeir[h.id]?.isTaxPayer).map((h) => h.id);
+  allocateFilingCreditByLargestRemainder({ perHeir, payerIds: filingPayerIds, isFiledOnTime, filingRatePct });
 
   // Phase B4: categoryBreakdown · grossInheritance를 heir 분기에 후입력
   for (const heir of heirs) {

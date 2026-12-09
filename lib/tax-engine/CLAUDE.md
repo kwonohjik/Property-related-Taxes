@@ -76,6 +76,8 @@ lib/tax-engine/
 
 **절대 금지**: `Math.round()` (세법은 floor), 부동소수 누적 (`0.1+0.2=0.30000000000000004`).
 
+**floor 원칙 예외 — 상속세 §69① 신고세액공제**: 총액 × 율에서 원 미만 반올림(`calcFilingCredit({ roundHalfUp: true })`, bigIntRoundDiv), 상속인별 ⑭는 최대잔여법 배분(`inheritance-allocation-filing-credit.ts`). 근거: §69①에 끝수 명문 규정 없음(국고금 관리법 §47은 과세표준·수입 단계만) · 교재 문00 책 1867 「× 3% = 31,971,966원」(…965.94 반올림) · 사용자 결정 2026-12-09. 증여세 §69②는 절사 유지(교재 대조 전). floor로 되돌리지 말 것.
+
 ### 면적 안분 — `area-utils.ts` (전 세목 공통, 강제)
 
 **금액(원)은 floor 절사지만 면적(㎡)은 반올림**이다. 무의존 leaf `area-utils.ts` 제공 (UI `use client`도 직접 import — `tax-utils.ts`는 date-fns 의존이라 면적 유틸을 두지 않음):

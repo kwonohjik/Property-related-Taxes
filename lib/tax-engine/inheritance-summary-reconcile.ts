@@ -3,15 +3,17 @@
  *
  * docs/00-pm/inheritance-filing-credit-corporate-exemption.plan.md
  *
- * 목적: §69 신고세액공제를 배부표(상속인별 `Math.round` 합, PDF 책 1867)와 정확히 일치시킨다.
+ * §69①은 신고 1건의 총액 × 율이다. 교재(상속세 계산 사례, 피상속인 문00) 책 1867쪽 = 총액 × 3% 원 미만 반올림,
+ *   책 1859쪽 표 ⑭ = 그 총액의 상속인별 배분. 요약(calcFilingCredit roundHalfUp)과 배부표(inheritance-allocation-filing-credit.ts
+ *   최대잔여법)가 같은 방식으로 같은 기준의 총액을 내므로, 가드 충족 시 Σ⑭ = 요약 §69이고 보정액(filingDelta)은 0이다
+ *   (2026-12-09 이전에는 상속인별 반올림 합을 채택해 요약 §69가 총액 반올림과 ±1~2원 달랐다 — RO2612 별건 1).
  *
- * **가드 — 배부표 §69 기준 합이 요약 §69 기준과 일치할 때만** per-heir round 합을 채택한다.
+ * **가드 — 배부표 §69 기준 합이 요약 §69 기준과 일치할 때만** 배부표 Σ⑭를 채택한다.
  *   요약 §69 기준 = (산출세액 + 할증) − §28 − §29 − §30 − 영리법인 면제(§3의2②) − §74 징수유예(§69①1호)
  *   배부표 §69 기준 = Σ (perHeir.preFilingCreditTax − culturalDeferralShare)
  *     (= 산출세액상당액 + 할증 − §28 − §29·§30 납부비율 안분 − 징수유예 상속인별 몫)
  *     §29·§30은 inheritance-allocation-other-credits.ts가 납세의무자 ⑬에서 빼므로 두 기준이 같다(2026-12-08 이전엔
- *     §29·§30이 있으면 항상 불일치해 요약 floor 값을 유지했다).
- *   두 기준이 같으면 차이는 floor(요약 단일) ↔ round 합(배부표)의 ±N원 정밀도뿐 → 배부표가 더 정밀.
+ *     §29·§30이 있으면 항상 불일치해 요약 값을 유지했다).
  *   다르면 배부표가 §28(doneeId 누락)·할증(수유자 미플래그)·§29·§30을 요약과 다르게 모델링한 것이므로
  *   요약 단일값을 그대로 유지한다(회귀 방지). 이때 Σ⑮(납부의무자 행) ≠ 결정세액이면 경고 1줄(warning)을 낸다.
  *
@@ -41,7 +43,7 @@ function allocationFinalTaxGapWarning(gap: number): string {
 }
 
 /**
- * 배부표 per-heir round 합으로 요약 §69·결정세액 정밀화 (가드 충족 시).
+ * 배부표 Σ⑭로 요약 §69·결정세액 정합 (가드 충족 시 — 같은 총액이라 보정액 0).
  *
  * @param allocation calcHeirAllocation 결과 (per-heir ⑬⑭ 포함)
  * @param credit     요약 credit 엔진 산출값 (§28·§29·§30·§69·기준·합계)
@@ -72,7 +74,7 @@ export function reconcileSummaryWithAllocation(
 
   const allocFilingCredit = ph.reduce((s, h) => s + h.filingCredit, 0);
   const otherCredits = credit.foreignTaxCredit + credit.shortTermReinheritCredit;
-  // §69만 per-heir round 합으로 교체, 결정세액은 그 차액(filingDelta)만 보정.
+  // §69만 배부표 Σ⑭로 교체, 결정세액은 그 차액(filingDelta — 가드 충족 시 0)만 보정.
   const filingDelta = allocFilingCredit - credit.filingCredit;
 
   return {

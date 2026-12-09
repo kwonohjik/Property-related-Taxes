@@ -130,7 +130,8 @@ describe("§30③ 상한 — 상속세 산출세액(§26) − 증여세액공제
   it("A3' 상한 안 걸림(전의 산출 5억) → 공제 5억 · 결정세액 그대로", () => {
     const r = run(SKIP_ITEMS, shortTerm(500_000_000));
     expect(r.creditDetail!.shortTermReinheritCredit).toBe(500_000_000);
-    expect(r.finalTax).toBe(4_173_189_656);
+    // §69 총액 원 미만 반올림(RO2612 별건 1) — 종전 상속인별 반올림 합보다 1원 적게 공제(4,173,189,656 → 657)
+    expect(r.finalTax).toBe(4_173_189_657);
     expectReconciled(r);
   });
 

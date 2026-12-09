@@ -86,7 +86,7 @@ test.describe("영리법인 면제 요약 반영 + §69 산식 정합", () => {
     ).toBeVisible();
     await expect(page.getByText("영리법인 면제 (§3의2②)", { exact: true })).toHaveCount(0);
 
-    // ② §69 신고세액공제 산출근거 펼침 → "영리법인 면제" 차감 항 + 상속인별 합산 fine-print
+    // ② §69 신고세액공제 산출근거 펼침 → "영리법인 면제" 차감 항 + 총액 반올림·상속인별 배분 fine-print
     const filingExpandBtn = page.getByRole("button", {
       name: /신고세액공제 \(3%\) 산출근거 펼치기/,
     });
@@ -95,7 +95,7 @@ test.describe("영리법인 면제 요약 반영 + §69 산식 정합", () => {
     // 펼침 영역(fine-print 포함 div) 스코프 → 면제 항 포함 확인 (텍스트 노드 분할·−문자 무관)
     const filingFormula = page
       .locator("div.space-y-1")
-      .filter({ hasText: "상속인별 신고분 세액에 각각 3% 적용 후 합산" })
+      .filter({ hasText: "상속인별 금액은 합계가 같도록 나머지가 큰 상속인부터 1원씩 배분" })
       .last();
     await expect(filingFormula).toBeVisible();
     await expect(filingFormula).toContainText("영리법인 공제·면제");

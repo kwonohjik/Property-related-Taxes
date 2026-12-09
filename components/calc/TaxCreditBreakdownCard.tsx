@@ -376,7 +376,7 @@ function buildSection69Formula(
         {" "}= <Amt val={base} />
       </div>
       <div className="text-micro text-gray-600 dark:text-gray-400">
-        ※ 상속인별 신고분 세액에 각각 {filingRatePct}% 적용 후 합산 (원 미만 반올림)
+        ※ 신고분 세액 × {filingRatePct}%(원 미만 반올림) — 상속인별 금액은 합계가 같도록 나머지가 큰 상속인부터 1원씩 배분
       </div>
       {allOthersZero && corp === 0 && (
         <div className="text-micro text-gray-600 dark:text-gray-400">

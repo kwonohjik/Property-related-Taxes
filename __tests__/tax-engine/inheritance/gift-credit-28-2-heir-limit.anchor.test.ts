@@ -76,14 +76,14 @@ describe("상속인 2명 수증 — 요약 §28 = 상속인별 후단 한도 합
     expect(per(r, "ch2").priorGiftCredit).toBe(90_000_000);
   });
 
-  it("Σ⑬ = 요약 §69 기준 → §69 상속인별 round 합 · 결정세액 3,895,735,204 · Σ⑮ = 결정세액", () => {
+  it("Σ⑬ = 요약 §69 기준 → §69 총액 반올림 = Σ⑭ · 결정세액 3,895,735,205 · Σ⑮ = 결정세액", () => {
     const s = sums(r);
     expect(r.creditDetail!.filingCreditBase).toBe(4_016_221_861); // 4,537,500,000 − 521,278,139
     expect(s.s13).toBe(4_016_221_861);
-    // round(1,951,082,285 × 3%) + round(1,300,721,524 × 3%) + round(764,418,052 × 3%)
-    //   = 58,532,469 + 39,021,646 + 22,932,542
-    expect(r.creditDetail!.filingCredit).toBe(120_486_657);
-    expect(r.finalTax).toBe(3_895_735_204);
+    // §69 = round-half-up(4,016,221,861 × 3%) = round(120,486,655.83) = 120,486,656 (RO2612 별건 1 — 총액 반올림).
+    //   종전 상속인별 반올림 합 58,532,469 + 39,021,646 + 22,932,542 = 120,486,657 · 결정세액 3,895,735,204
+    expect(r.creditDetail!.filingCredit).toBe(120_486_656);
+    expect(r.finalTax).toBe(3_895_735_205);
     expect(s.s15).toBe(r.finalTax);
   });
 

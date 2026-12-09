@@ -447,7 +447,7 @@ export function calcInheritanceTax(
     }
   }
 
-  // STEP 13.5: §69 신고세액공제를 배부표 per-heir round 합과 일치 (가드 충족 시).
+  // STEP 13.5: §69 신고세액공제를 배부표 Σ⑭와 일치 (가드 충족 시 — 같은 총액 반올림이라 보정 0).
   //   상세 근거·가드: inheritance-summary-reconcile.ts
   if (heirAllocationResult) {
     const r = reconcileSummaryWithAllocation(heirAllocationResult, creditResult, finalTax);

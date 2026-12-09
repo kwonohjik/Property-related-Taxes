@@ -199,9 +199,9 @@ describe("집행기준 28-20의4-2 — 증여세액공제 계산사례", () => {
     // §28② 후단 상속인별 한도 = 7,000,000 — 공식 사례값 · 배부표 ⑫c와 같은 값
     expect(r.creditDetail?.giftTaxCredit).toBe(7_000_000);
     expect(r.creditDetail?.foreignTaxCredit).toBe(0);
-    // 결정세액 2,249,999 — §69가 아직 상속인별 반올림 합(250,001)이라 공식값 2,250,000보다 1원 적다
-    //   (§69 총액 반올림 커밋에서 2,250,000으로 돌아간다)
-    expect(r.finalTax).toBe(2_249_999);
+    // 결정세액 2,250,000 — 공식 사례값: §69 = (9,500,000 − 7,000,000) × 10% = 250,000(총액 반올림 — RO2612 별건 1)
+    expect(r.creditDetail?.filingCredit).toBe(250_000);
+    expect(r.finalTax).toBe(2_250_000);
     const per = Object.values(r.heirAllocationResult!.perHeir);
     expect(per.reduce((s, h) => s + h.finalTax, 0)).toBe(r.finalTax);
     expect(r.heirAllocationResult!.perHeir.s1.priorGiftCredit).toBe(7_000_000);

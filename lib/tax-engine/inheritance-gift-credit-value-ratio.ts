@@ -70,7 +70,7 @@ export interface HeirValueRatioBasis {
 /**
  * 구 §28② 후단 상속인별 한도 = Min(round(산출세액 × G ÷ 상속인 분모) + round(할증 × G ÷ 그 상속인 과세가액 상당액),
  * 각자가 납부할 상속세액). G가 상속인 분모 이상이면(비율 1 이상) 각자가 납부할 상속세액.
- * 반올림은 현행 ⑫b와 같이 round-half-up(PDF 책 1867) — 요약·배부·흡수자 재계산이 같은 함수를 써 Σ⑬ = 요약.
+ * 반올림은 현행 ⑫b와 같이 round-half-up — 요약·배부·흡수자 재계산이 같은 함수를 써 Σ⑬ = 요약.
  * cappedAtPayable = 상한(각자가 납부할 상속세액)에 걸렸다 — 결과 카드 표시용.
  */
 export function heirValueRatioLimitDetail(
