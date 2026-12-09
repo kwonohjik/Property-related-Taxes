@@ -13,7 +13,7 @@
  *     §29·§30이 있으면 항상 불일치해 요약 floor 값을 유지했다).
  *   두 기준이 같으면 차이는 floor(요약 단일) ↔ round 합(배부표)의 ±N원 정밀도뿐 → 배부표가 더 정밀.
  *   다르면 배부표가 §28(doneeId 누락)·할증(수유자 미플래그)·§29·§30을 요약과 다르게 모델링한 것이므로
- *   요약 단일값을 그대로 유지한다(회귀 방지).
+ *   요약 단일값을 그대로 유지한다(회귀 방지). 이때 Σ⑮(납부의무자 행) ≠ 결정세액이면 경고 1줄(warning)을 낸다.
  *
  * finalTax는 요약 구성요소에서 §69만 교체해 재도출(배부표 computedTaxShare 분기 미사용).
  *
@@ -28,6 +28,16 @@ export interface SummaryCreditReconciliation {
   filingCreditBase: number;
   totalCredit: number;
   finalTax: number;
+  /** 가드 미충족 시 화면 경고 1줄 — 배부표 ⑮(납부의무자 행) 합계 − 결정세액이 0이 아닐 때만 */
+  warning?: string;
+}
+
+/** 가드 미충족 경고 — 금액은 Σ⑮ − 결정세액 직접 계산(§69 기준 차이가 아니다). */
+function allocationFinalTaxGapWarning(gap: number): string {
+  return (
+    `상속인별 배부표 ⑮ 차감자진납부세액 합계가 결정세액보다 ${Math.abs(gap).toLocaleString("ko-KR")}원 ` +
+    `${gap > 0 ? "많습니다" : "적습니다"} — 사전증여 수증자 지정·세대생략 대상 지정 등 원인 확인 필요(결정세액은 요약 계산 기준)`
+  );
 }
 
 /**
@@ -54,8 +64,11 @@ export function reconcileSummaryWithAllocation(
     totalCredit: credit.totalCredit,
     finalTax,
   };
-  // 가드: 배부표 §69 기준 ≠ 요약 §69 기준 → 배부표 미채택(요약 유지·회귀 방지).
-  if (allocBase !== summaryBase) return kept;
+  // 가드: 배부표 §69 기준 ≠ 요약 §69 기준 → 배부표 미채택(요약 유지·회귀 방지). 조용히 두지 않고 Σ⑮ 차이를 알린다.
+  if (allocBase !== summaryBase) {
+    const gap = ph.filter((h) => h.isTaxPayer !== false).reduce((s, h) => s + h.finalTax, 0) - finalTax;
+    return gap !== 0 ? { ...kept, warning: allocationFinalTaxGapWarning(gap) } : kept;
+  }
 
   const allocFilingCredit = ph.reduce((s, h) => s + h.filingCredit, 0);
   const otherCredits = credit.foreignTaxCredit + credit.shortTermReinheritCredit;

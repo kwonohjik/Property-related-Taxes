@@ -447,6 +447,7 @@ export function calcInheritanceTax(
     creditResult.totalCredit = r.totalCredit;
     totalTaxCredit = r.totalCredit;
     finalTax = r.finalTax;
+    if (r.warning) allWarnings.push(r.warning);
   }
 
   allBreakdown.push({

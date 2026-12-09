@@ -69,7 +69,7 @@ import { giftPriorTaxCreditLimit } from "./inheritance-gift-credit-value-ratio";
  * 분자에서 제외(§13 상속재산 가산은 유지). giftTaxTimeBarred 미설정=현행(무회귀).
  *
  * @param priorGifts §13 기간 필터 적용 후 사전증여 내역
- * @param computedTax 상속세 산출세액 (세대생략 할증 포함)
+ * @param computedTax §26 상속세산출세액(§27 세대생략 할증 제외) — §28② 전단 한도 기준
  * @param taxBase 상속세 과세표준 (§28 ① 안분 분모, 법령 준수)
  * @param taxableEstateValue 상속세 과세가액 (taxBase 미제공 시 fallback용 + §28① 단서 임계 비교)
  * @param heirLimitBasis §28② 후단 — 상속인·수유자별 (⑪ + §27 할증)·과세표준 상당액(배부 엔진 산출). 주면 그 수증자의 증여는
@@ -200,8 +200,8 @@ export function calcGiftTaxCredit(
     const [num, den] = valueRatio ? ["사전증여재산가액", "상속세 과세가액"] : ["사전증여 과세표준", "상속세 과세표준"];
     breakdown.push({
       label: valueRatio
-        ? `${TAX_CREDIT.GIFT_TAX_CREDIT_PRE2001} 한도 (산출세액 × (가산한 증여재산가액) ÷ (상속세 과세가액) — 2001.1.1. 전 상속개시분, 분모 구성 확인 필요)`
-        : `${TAX_CREDIT.GIFT_TAX_CREDIT} ① 안분 한도 (산출세액 × (증여세 과세표준) ÷ (상속세 과세표준))`,
+        ? `${TAX_CREDIT.GIFT_TAX_CREDIT_PRE2001} 한도 (산출세액(세대생략 할증 제외)에 상속세 과세가액 중 가산한 증여재산가액이 차지하는 비율을 곱한 금액 — 2001.1.1. 전 상속개시분, 분모 구성 확인 필요)`
+        : `${TAX_CREDIT.GIFT_TAX_CREDIT} ① 안분 한도 (산출세액(세대생략 할증 제외)에 상속세 과세표준 중 증여세 과세표준이 차지하는 비율을 곱한 금액)`,
       amount: ratioLimit,
       ...(valueRatio ? { lawRef: TAX_CREDIT.GIFT_TAX_CREDIT_PRE2001 } : {}),
       note: `${num} ${totalGiftTaxBase.toLocaleString("ko-KR")} / ${den} ${denominator.toLocaleString("ko-KR")}`,
@@ -318,7 +318,9 @@ export function calcInheritanceTaxCredits(
   const { creditAmount: giftTaxCredit, breakdown: giftBreakdown } =
     calcGiftTaxCredit(
       normalPriorGifts,
-      totalComputedTax,
+      // §28② 전단 「상속세산출세액」= §26 정의어(§27 할증 제외 — §69①은 할증을 괄호로 따로 넣는다, 교재 1866). 대법원
+      //   2016두54275(공제 대상 증여세액에 §57 할증 포함)는 대습상속 한정 목적론 예외라 이 한도에 미치지 않는다. 후단은 heirGiftCreditBasis.
+      computedTax,
       taxBase ?? 0,          // §28 ① 분모: 과세표준 우선
       taxableEstateValue,    // 과세표준 0이면 과세가액 fallback
       heirGiftCreditBasis,   // §28② 후단 상속인별 한도 (배부 후 재계산)
