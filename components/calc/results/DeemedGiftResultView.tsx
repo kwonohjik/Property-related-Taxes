@@ -542,7 +542,7 @@ export function DeemedGiftResultView({
           </p>
           {result.type === "free_loan" && (
             <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
-              ※ §41의4② 의제 도출 — 일수/365 명문 조항 없음, 분모 365 고정(교재 기준)
+              ※ §41의4② 의제 도출 — 일수/365 명문 조항 없음, 분모 365 고정 · 일수는 첫날·끝날 중 한쪽만 산입(집행기준 41의4-31의4-3)
             </p>
           )}
         </div>

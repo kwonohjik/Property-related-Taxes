@@ -45,29 +45,29 @@ async function viaRoute(patch: Partial<DeemedFormState>) {
 const benefits = (r: { periods: Period[] }) => r.periods.map((p) => p.benefit);
 
 describe("§41의4② 다년 — 해마다 개시일 기준 적정 이자율", () => {
-  it("[FLR-1] 2015-01-01~2018-12-31 → 85M·85M·46M·46M (2016-03-21 이후 개시 해부터 4.6%)", async () => {
+  it("[FLR-1] 2015-01-01~2018-12-31 → 85M·85M·46M·46M×364/365 (2016-03-21 이후 개시 해부터 4.6% · 1.1.~12.31.=364일)", async () => {
     const r = await viaRoute({ giftDate: "2015-01-01", loanStartDate: "2015-01-01", loanEndDate: "2018-12-31" });
     expect(r.status).toBe(200);
-    expect(benefits(r)).toEqual([85_000_000, 85_000_000, 46_000_000, 46_000_000]);
+    expect(benefits(r)).toEqual([85_000_000, 85_000_000, 46_000_000, 45_873_972]);
     expect(r.value).toBe(85_000_000); // 첫 해(현재 증여)만
   });
 
   it("[FLR-2] 경계 — 개시 2015-03-21: 2016-03-21 개시 해부터 4.6% (그 전날까지 8.5%)", async () => {
-    const r = await viaRoute({ giftDate: "2015-03-21", loanStartDate: "2015-03-21", loanEndDate: "2017-03-20" });
+    const r = await viaRoute({ giftDate: "2015-03-21", loanStartDate: "2015-03-21", loanEndDate: "2017-03-21" });
     expect(r.periods.map((p) => p.giftDate)).toEqual(["2015-03-21", "2016-03-21"]);
     expect(benefits(r)).toEqual([85_000_000, 46_000_000]);
   });
 
   it("[FLR-3] 증여일 ≠ 대출 시작일 — 첫 해 율은 대출 시작일 기준(증여일 2018 → 4.6% 아님)", async () => {
     const r = await viaRoute({ giftDate: "2018-06-01", loanStartDate: "2016-01-01", loanEndDate: "2018-12-31" });
-    expect(benefits(r)).toEqual([85_000_000, 46_000_000, 46_000_000]);
+    expect(benefits(r)).toEqual([85_000_000, 46_000_000, 45_873_972]);
     expect(r.value).toBe(85_000_000);
   });
 
-  it("[FLR-4] 마지막 해 일수 안분은 그 해 율로 — 2015-07-01~2016-12-31 → 85M · floor(46M×184/365)", async () => {
+  it("[FLR-4] 마지막 해 일수 안분은 그 해 율로 — 2015-07-01~2016-12-31 → 85M · floor(46M×183/365)", async () => {
     const r = await viaRoute({ giftDate: "2015-07-01", loanStartDate: "2015-07-01", loanEndDate: "2016-12-31" });
-    expect(r.periods.map((p) => p.dayCount)).toEqual([365, 184]);
-    expect(benefits(r)).toEqual([85_000_000, 23_189_041]);
+    expect(r.periods.map((p) => p.dayCount)).toEqual([365, 183]);
+    expect(benefits(r)).toEqual([85_000_000, 23_063_013]);
   });
 
   it("[FLR-5] 율이 바뀌는 기간 — 산출 근거에 해마다 적정이자율 표시", async () => {
@@ -84,7 +84,7 @@ describe("§41의4② 다년 — 해마다 개시일 기준 적정 이자율", (
       loanEndDate: "2023-12-31",
       loanInterest: "30,000,000",
     });
-    expect(benefits(r)).toEqual([16_000_000, 15_956_164]);
+    expect(benefits(r)).toEqual([16_000_000, 15_912_328]);
     expect(r.steps.some((s) => s.label.includes("적정이자율(4.6%) 적용 연 증여이익"))).toBe(true);
   });
 

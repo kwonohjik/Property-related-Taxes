@@ -6,7 +6,7 @@ import { calcFreeLoanAggregatedGift } from "@/lib/tax-engine/gift-deemed/free-lo
 const RATE = { numer: 46, denom: 1000 };
 
 describe("§41의4② 다년 분할 (PERIOD)", () => {
-  it("[PERIOD-1] 사례1: 10억·2022.1.2~2023.12.31·연3% → 1년차 16,000,000 + 2년차 15,956,164(364일 안분)", () => {
+  it("[PERIOD-1] 사례1: 10억·2022.1.2~2023.12.31·연3% → 1년차 16,000,000 + 2년차 15,912,328(363일 안분 — 집행기준 41의4-31의4-3 일수 셈)", () => {
     const r = calcFreeLoanGift({
       loanAmount: 1_000_000_000,
       actualInterestPaid: 30_000_000, // 10억 × 3% 연이자
@@ -19,9 +19,9 @@ describe("§41의4② 다년 분할 (PERIOD)", () => {
     expect(r.periodBreakdown![0].benefit).toBe(16_000_000);
     expect(r.periodBreakdown![0].giftDate).toBe("2022-01-02");
     expect(r.periodBreakdown![0].dayCount).toBe(365);
-    expect(r.periodBreakdown![1].benefit).toBe(15_956_164);
+    expect(r.periodBreakdown![1].benefit).toBe(15_912_328);
     expect(r.periodBreakdown![1].giftDate).toBe("2023-01-02");
-    expect(r.periodBreakdown![1].dayCount).toBe(364);
+    expect(r.periodBreakdown![1].dayCount).toBe(363);
     expect(r.deemedGiftValue).toBe(16_000_000); // 첫 window (합산 금지)
     expect(r.applied).toBe(true);
   });
@@ -33,12 +33,39 @@ describe("§41의4② 다년 분할 (PERIOD)", () => {
       appropriateRate: RATE,
       isRelatedParty: true,
       loanStartDate: "2022-01-02",
-      loanEndDate: "2024-01-01",
+      loanEndDate: "2024-01-02",
     });
     expect(r.periodBreakdown).toHaveLength(2);
     expect(r.periodBreakdown![0].benefit).toBe(16_000_000);
     expect(r.periodBreakdown![1].benefit).toBe(16_000_000);
     expect(r.periodBreakdown![1].dayCount).toBe(365);
+  });
+
+  it("[PERIOD-EXEC] 집행기준 41의4-31의4-3: 10억·2022.5.1.~2023.12.31.·연2% → 26,000,000 + 17,380,821(244/365)", () => {
+    const r = calcFreeLoanGift({
+      loanAmount: 1_000_000_000,
+      actualInterestPaid: 20_000_000, // 10억 × 2% 연이자
+      appropriateRate: RATE,
+      isRelatedParty: true,
+      loanStartDate: "2022-05-01",
+      loanEndDate: "2023-12-31",
+    });
+    expect(r.periodBreakdown!.map((p) => p.giftDate)).toEqual(["2022-05-01", "2023-05-01"]);
+    expect(r.periodBreakdown!.map((p) => p.dayCount)).toEqual([365, 244]);
+    expect(r.periodBreakdown!.map((p) => p.benefit)).toEqual([26_000_000, 17_380_821]);
+    expect(r.deemedGiftValue).toBe(26_000_000);
+  });
+
+  it("[PERIOD-EXEC-2] 마지막 해만 따로 계산(2023.5.1.~2023.12.31.) → 증여재산가액 17,380,821", () => {
+    const r = calcFreeLoanGift({
+      loanAmount: 1_000_000_000,
+      actualInterestPaid: 20_000_000,
+      appropriateRate: RATE,
+      isRelatedParty: true,
+      loanStartDate: "2023-05-01",
+      loanEndDate: "2023-12-31",
+    });
+    expect(r.deemedGiftValue).toBe(17_380_821);
   });
 
   it("[PERIOD-3] 기간 미입력 → 단건 경로 (회귀, periodBreakdown 없음)", () => {
