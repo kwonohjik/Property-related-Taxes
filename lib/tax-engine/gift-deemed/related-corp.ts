@@ -65,6 +65,16 @@ const LARGE_RELATED_SALES_THRESHOLD = 100_000_000_000;
 const RATIO_DENOM = 100;
 
 /**
+ * 지배주주 후보가 둘 이상일 때의 표시 문구 — 영 §34의3① 후단이 상증칙 §10의7로 위임한 **판정 순서**를
+ * 그대로 싣는다(①본인+친족 보유비율 합 → ②특수관계법인 매출액 → ③최근 대표이사). 이 엔진은 후보별
+ * 친족 묶음·대표이사 이력을 입력받지 않아 순서를 적용하지 않는다. 지배주주 표시는 세액에 쓰이지 않는다
+ * (세액 경로 `rulingGroupIds`는 입력한 관계로 정한다).
+ */
+const RULING_TIE_MESSAGE =
+  `동점 — 판정 불가 (${GIFT.RELATED_CORP_RULING_RULE} 순서: ①본인+친족 주식보유비율 합 → ` +
+  "②특수관계법인 매출액 → ③최근 대표이사)";
+
+/**
  * 과세요건 미충족 사유 — **어느 갈래가 왜 막혔는지**까지 적는다.
  *
  * 종전에는 규모와 무관하게 「특수관계법인거래비율이 정상거래비율 이하」 하나였다.
@@ -162,14 +172,14 @@ export function calcRelatedCorpGift(input: RelatedCorpInput): DeemedGiftResult {
       const tiedTop = shareholders.filter(
         (s) => toDecimal(s.directRatio) === toDecimal(topDirect.directRatio),
       );
-      if (tiedTop.length > 1) return "동점 — 판정 불가 (상증칙 §10의7 순서 필요)";
+      if (tiedTop.length > 1) return RULING_TIE_MESSAGE;
       return topDirect.name.trim() || "지배주주";
     }
     // 2호 — 최고 직접보유자가 법인이면 직접+간접 합계가 가장 높은 «개인»이다.
     const top = rulingRanked[0];
     if (!top) return "지배주주";
     if (rulingRanked.filter((r) => r.decimal === top.decimal).length > 1)
-      return "동점 — 판정 불가 (상증칙 §10의7 순서 필요)";
+      return RULING_TIE_MESSAGE;
     return top.name.trim() || "지배주주";
   })();
   // 지배주주등 = 지배주주 후보(self) + 친족(relative)

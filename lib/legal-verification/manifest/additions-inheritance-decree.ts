@@ -362,6 +362,21 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
       "1천억원",
       // ⑮ 배당공제 단서 — `related-corp.ts` 단계9의 클램프가 이 문언 그대로다.
       "공제 후의 금액이 음수(陰數)인 경우에는 영으로 본다",
+      // 화면 안내(`related-corp-form.tsx` 미반영 규정 카드·세후영업이익 hint)가 인용하는 문언.
+      "사업부문별로 회계를 구분하여 기록하는 등 대통령령으로 정하는 요건을 갖춘 경우",
+      "둘 이상의 거래를 거치는 방법으로 발생한 수혜법인의 매출액",
+      "토지등 양도소득에 대한 법인세액은 제외한다",
+      "제23조ㆍ제33조ㆍ제34조ㆍ제40조ㆍ제41조 및 같은 법 시행령 제44조의2ㆍ제74조에 따른 세무조정사항을 반영한 가액",
+    ],
+    keywordMode: "ALL",
+  },
+  {
+    // GIFT.RELATED_CORP_RULING_RULE — 지배주주 2인 이상일 때의 판정 순서(영 §34의3① 후단 위임).
+    id: "INH_RULE.RELATED_CORP_RULING",
+    citation: "상증칙 §10의7",
+    keywords: [
+      "본인과 그 친족의 수혜법인에 대한 주식보유비율",
+      "사업연도 종료일을 기준으로 가장 최근에 수혜법인의 대표이사였던 자",
     ],
     keywordMode: "ALL",
   },
