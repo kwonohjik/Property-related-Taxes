@@ -36,7 +36,30 @@ function convertibleStockEraExclusion(input: ConvertibleStockInput): string | un
   return undefined;
 }
 
-type LegOutcome = Pick<DeemedGiftResult, "deemedGiftValue" | "exclusionReason">;
+type LegOutcome = Pick<DeemedGiftResult, "deemedGiftValue" | "exclusionReason" | "thresholdEcho">;
+
+/**
+ * 집행기준 39-29-10·11 「이익규모 요건：해당없음」과 엔진(§29②6호 → §29②2호·4호 기준금액 준용)이 갈리는
+ * 사안에만 붙이는 고지 — 세액은 바꾸지 않는다(사용자 결정 2026-12-09). 기준금액에 걸린 시점과
+ * 그 시점의 기준금액 적용 전 이익(`thresholdEcho.gateBlockedGain`)을 함께 보인다.
+ */
+function convertibleGateNotice(conversion: LegOutcome, issuance: LegOutcome): string | undefined {
+  const parts = (
+    [
+      ["전환 시점", conversion],
+      ["발행 당시", issuance],
+    ] as const
+  ).flatMap(([label, leg]) => {
+    const gain = leg.thresholdEcho?.gateBlockedGain;
+    return typeof gain === "number" && gain > 0 ? [`${label} ${gain.toLocaleString("ko-KR")}원`] : [];
+  });
+  if (parts.length === 0) return undefined;
+  return (
+    "집행기준 39-29-10·11은 전환주식 증여이익의 과세요건에서 이익규모 요건을 「해당없음」으로 적고 있습니다. " +
+    `이 계산은 각 시점 이익을 제1호부터 제5호까지에 따라 계산하도록 한 상증령 §29②6호 문언대로 ${GIFT.CI_THRESHOLD_PER_PAIR}의 ` +
+    `기준금액(차액비율 30% 또는 3억원)을 적용해 그 시점 이익을 0원으로 보았습니다(기준금액 적용 전 이익: ${parts.join(" · ")}). 확인이 필요합니다.`
+  );
+}
 
 /**
  * 시점별 특수관계 「없음」(사용자 결정 2026-12-03 · 계획서 convertible-stock-leg-relation-toggle).
@@ -126,6 +149,7 @@ export function calcConvertibleStockGift(input: ConvertibleStockInput): DeemedGi
     doneeIsForProfitCorp: false, // 위 주석 — leg에 남기면 산출근거가 0으로 소실된다
     issuerGainCorporateTaxed: false, // 위 주석 — 차감항에서 게이트가 발동하면 기준선이 소멸한다
   });
+  const gateNotice = convertibleGateNotice(conversion, issuance);
   const raw = conversion.deemedGiftValue - issuance.deemedGiftValue;
   const value = raw > 0 ? raw : 0; // 시행령 §29②6 단서: 영 이하면 이익 없음
   const applied = value > 0;
@@ -202,6 +226,7 @@ export function calcConvertibleStockGift(input: ConvertibleStockInput): DeemedGi
     // §4의2⑥ 단서 — §39①3호도 「제35조부터 제39조까지」에 든다
     donorJointLiabilityExempt: jointLiabilityExemptForDeemedType("convertible_stock"),
     thresholdEcho: { gain: value },
+    ...(gateNotice ? { convertibleGateNotice: gateNotice } : {}),
     ...appliedLawDate,
   };
 }

@@ -246,6 +246,7 @@ function increaseLow(input: CapitalIncreaseInput): DeemedGiftResult {
   let applied: boolean;
   let exclusionReason: string | undefined;
   let agg43Row: CalculationStep | undefined;
+  let gateBlockedGain: number | undefined;
   if (subType === "no_realloc") {
     // §29②2: 차액 ≥ 증자후가 100분의 30 또는 「그 가액에 **다목의 규정에 의한 실권주수**를
     //         곱하여 계산한 가액」 ≥ 3억 ⇒ 3억 arm은 **가중 후** base로 판정한다.
@@ -256,6 +257,7 @@ function increaseLow(input: CapitalIncreaseInput): DeemedGiftResult {
     agg43Row = agg.row;
     applied = base > 0 && (ratioMet || agg.total >= ABSOLUTE_THRESHOLD);
     exclusionReason = applied ? undefined : "이익이 기준금액(증자후가 30%·3억) 미만";
+    if (!applied && base > 0) gateBlockedGain = base;
   } else {
     // §29②1 가·다·라목: 기준금액 없음
     applied = base > 0;
@@ -264,6 +266,7 @@ function increaseLow(input: CapitalIncreaseInput): DeemedGiftResult {
   if (nonPositiveProviso(preIssuePrice, perShareAfter)) {
     applied = false;
     exclusionReason = NON_POSITIVE_REASON;
+    gateBlockedGain = undefined;
   }
   const value = applied ? base : 0;
 
@@ -302,7 +305,11 @@ function increaseLow(input: CapitalIncreaseInput): DeemedGiftResult {
     breakdown,
     exclusionReason,
     legalBasis: GIFT.CAPITAL_INCREASE,
-    thresholdEcho: { gain: value, smallShareholderImputation: imputation },
+    thresholdEcho: {
+      gain: value,
+      smallShareholderImputation: imputation,
+      ...(gateBlockedGain != null ? { gateBlockedGain } : {}),
+    },
   };
 }
 
@@ -320,6 +327,7 @@ function increaseHigh(input: CapitalIncreaseInput): DeemedGiftResult {
   let applied: boolean;
   let exclusionReason: string | undefined;
   let agg43Row: CalculationStep | undefined;
+  let gateBlockedGain: number | undefined;
   // 5-B — 「상증령」§29②3·4·5호의 비율 가중을 **화면에 드러낸다**. 종전 breakdown은
   //   「1주당 차액 → 이익 귀속 주식수 → 증여재산가액」이라 산술이 맞지 않았다
   //   (8,334 × 30,000 = 250,020,000인데 결론은 75,006,000). 그 사이 단계가 가중이다.
@@ -357,6 +365,7 @@ function increaseHigh(input: CapitalIncreaseInput): DeemedGiftResult {
       agg43Row = agg.row;
       applied = weighted > 0 && (ratioMet || agg.total >= ABSOLUTE_THRESHOLD);
       exclusionReason = applied ? undefined : "이익이 기준금액(증자후가 30%·3억) 미만";
+      if (!applied && weighted > 0) gateBlockedGain = weighted;
     } else {
       // §29②5 다·라목: 기준금액 없음
       applied = weighted > 0;
@@ -368,6 +377,7 @@ function increaseHigh(input: CapitalIncreaseInput): DeemedGiftResult {
     applied = false;
     value = 0;
     exclusionReason = NON_POSITIVE_REASON;
+    gateBlockedGain = undefined;
   }
 
   const breakdown: CalculationStep[] = [
@@ -395,6 +405,6 @@ function increaseHigh(input: CapitalIncreaseInput): DeemedGiftResult {
     breakdown,
     exclusionReason,
     legalBasis: GIFT.CAPITAL_INCREASE,
-    thresholdEcho: { gain: value },
+    thresholdEcho: { gain: value, ...(gateBlockedGain != null ? { gateBlockedGain } : {}) },
   };
 }

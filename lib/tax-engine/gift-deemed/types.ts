@@ -436,6 +436,12 @@ export interface DeemedGiftResult {
   thresholdEcho?: Record<string, number | boolean>;
   /** §35 — 상증법 §43② 1년 내 동일 거래 합산 «확인 필요» 고지(1건 기준 계산). 차액이 있을 때만. 세액 불변 */
   annualAggregationNotice?: string;
+  /**
+   * §39①3호 전환주식 — 어느 시점 이익이 「상증령」§29②2호·4호 기준금액(30%·3억)에 걸려 0원이 됐을 때의
+   * 「확인 필요」 고지. 집행기준 39-29-10·11은 이익규모 요건을 「해당없음」으로 적지만 엔진은 §29②6호 문언대로
+   * 기준금액을 적용한다(사용자 결정 2026-12-09 — 세액 불변, 안내만).
+   */
+  convertibleGateNotice?: string;
   /** §45 증여추정 배제기준(사무처리규정 §42) 판정 echo */
   fundExclusion?: import("./acquisition-fund-exclusion").FundExclusionJudgment;
   /** §41의3 정산 방향 — taxation(과세)/refund(평가손실 환급)/none(기준미달). 미설정 시 일반 의제 */
