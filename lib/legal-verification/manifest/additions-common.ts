@@ -57,6 +57,13 @@ export const COMMON_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // inheritance-gift.ts INH.LOCAL_TAX_SUCCESSION_SHARE — 지방세 승계 비율(2026.10.2. 시행본 실독 2026-12-09)
+    id: "LOCAL_TAX_BASIC.TAX_SUCCESSION_SHARE",
+    citation: "지방세기본법 §42",
+    keywords: ["상속으로 인한 납세의무의 승계", "제1009조ㆍ제1010조ㆍ제1012조 및 제1013조에 따른 상속분"],
+    keywordMode: "ALL",
+  },
+  {
     // common.ts NATIONAL_TAX_DEADLINE_SPECIAL_5(신고·납부 기한 연장 — civil-period nationalTaxDeadlineEnd) · comprehensive.ts COMPREHENSIVE_EXCL.RECAPTURE_DEADLINE_CARRY_BASIS·RECAPTURE_HOLIDAY_TABLE_*_NOTICE 가 인용 — 납부 기한이 토요일·일요일·공휴일이면 그 다음날(종부세 추징 이자 기산일 · 2026-11-17 현행 본문 실독)
     // 연혁(2009.2.6.·2018.4.1. 시행본)은 「공휴일, 토요일」 문언이라 12월 기한에는 같은 결과다.
     id: "NTBL.DEADLINE_SPECIAL",
