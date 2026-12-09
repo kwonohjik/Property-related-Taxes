@@ -44,6 +44,8 @@ import { unassignedSpecialItemsMessage } from "@/components/calc/gift-tax-form-v
 import { specialTreatmentAgeMissingMessage } from "@/components/calc/gift-tax-form-validate-items";
 import { giftInstallmentError } from "@/lib/calc/gift-installment";
 import { giftFormSpecialExclusionPriors } from "@/lib/calc/gift-special-treatment-facts";
+import { simultaneousSpecialTypeConflictIndex } from "@/lib/calc/special-treatment-exclusion-rule";
+import { SIMULTANEOUS_SPECIAL_TYPE_CONFLICT_MESSAGE } from "@/lib/calc/special-treatment-exclusion-rule";
 import { isLateFilingWithinDeadline } from "@/lib/tax-engine/late-filing-reduction";
 import { lateFilingWithinDeadlineMessage } from "@/lib/tax-engine/late-filing-reduction";
 import { resolveGiftStatutoryDeadline } from "@/lib/calc/gift-api";
@@ -133,7 +135,7 @@ export function validateStep(step: number, form: FormState): string | null {
     }
   }
   if (step === 2) {
-    const priorRowError = priorGiftRowsError(form);
+    const priorRowError = priorGiftRowsError(form, giftFormSpecialExclusionPriors(form));
     if (priorRowError) return priorRowError;
     // ⑤·⑦ 자동 채움(단독·현행 한도 추정) 그대로인데 앞 회차 합산·과거 한도·미성년 회차면 신고서 값 요구
     const prefillIssue = firstPrefilledPriorRoundIssue(form);
@@ -275,6 +277,11 @@ export function validateStep(step: number, form: FormState): string | null {
 
     // D-2: 동시증여 다중 건 검증 (⑧ 지점) — 3-state: undefined skip, [] skip, [...] 전수 검증
     if (form.simultaneousGiftForms && form.simultaneousGiftForms.length > 0) {
+      // 조특법 §30의5⑭·§30의6⑦ — 주 건·추가 건이 서로 다른 특례를 고름(⑫ giftSimultaneousRequestSchema와 같은 술어, 0 = 주 건)
+      const specialConflictAt = simultaneousSpecialTypeConflictIndex([
+        form.specialTreatment,
+        ...form.simultaneousGiftForms.map((s) => s.specialTreatment),
+      ]);
       for (let i = 0; i < form.simultaneousGiftForms.length; i++) {
         // 증여일은 첫 번째 건의 것(④와 동일) — 추가 건에 남은 날짜로 검사하지 않는다
         const sub = { ...form.simultaneousGiftForms[i], giftDate: form.giftDate };
@@ -299,11 +306,12 @@ export function validateStep(step: number, form: FormState): string | null {
         if (sub.giftItems.length + sub.stockItems.length === 0) {
           return `동시증여 건 ${i + 1}(${DONOR_LABELS[sub.donor]}): 증여재산을 1개 이상 입력하세요.`;
         }
+        if (specialConflictAt === i + 1) return `동시증여 건 ${i + 1}: ${SIMULTANEOUS_SPECIAL_TYPE_CONFLICT_MESSAGE}`;
         // 추가 건도 ⑩(giftSubFormSchema = giftTaxInputSchema)이 재산 종류·총자산을 같은 술어로 막는다 — UI 통과 ↔ API 400 방지
         const subStockGateErr = stockValuationGateError(sub);
         if (subStockGateErr) return `동시증여 건 ${i + 1}: ${subStockGateErr}`;
         // 추가 건의 사전증여 — 주 건(2·4단계)과 같은 검사. ⑫는 추가 건에도 같은 필수 칸을 요구한다
-        const subPriorRowError = priorGiftRowsError(sub);
+        const subPriorRowError = priorGiftRowsError(sub, giftFormSpecialExclusionPriors(form));
         if (subPriorRowError) return `동시증여 건 ${i + 1}: ${subPriorRowError}`;
         const subPrefillIssue = firstPrefilledPriorRoundIssue(sub);
         if (subPrefillIssue) return `동시증여 건 ${i + 1}: ${subPrefillIssue}`;

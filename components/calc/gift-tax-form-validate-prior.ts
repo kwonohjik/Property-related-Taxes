@@ -13,9 +13,14 @@ import { deceasedDonorPriorNeedsUsedDeduction } from "@/lib/calc/gift-required-i
 import { isNomineeGeneralStreamFiling } from "@/lib/tax-engine/gift-nominee-trust-era";
 import { checkSpecialTreatmentEraRule } from "@/lib/calc/special-treatment-era-rule";
 import { giftPriorSpecialDonorIssue } from "@/lib/calc/special-treatment-relation-rule";
+import { giftPriorSpecialExclusionIssue } from "@/lib/calc/special-treatment-exclusion-rule";
+import type { SpecialExclusionPrior } from "@/lib/tax-engine/gift-special-exclusion-gate";
 
-/** 사전증여 회차별 필수 입력·값 범위. 문제가 없으면 null. */
-export function priorGiftRowsError(form: GiftSubFormState): string | null {
+/**
+ * 사전증여 회차별 필수 입력·값 범위. 문제가 없으면 null.
+ * @param exclusionPriors §30의5⑭·§30의6⑦ 기록 행 공존 판정 대상 — 주 건·추가 건 모두 `giftFormSpecialExclusionPriors(form)`(모든 건 합집합)
+ */
+export function priorGiftRowsError(form: GiftSubFormState, exclusionPriors: ReadonlyArray<SpecialExclusionPrior>): string | null {
   // 사전증여 입력 시 동일인 그룹·⑤·⑦ 필수 (UI ↔ validate 모순 방지)
   // G-M4: isSameDonorGroup 엔진 헬퍼 재사용 — 그룹 C~G 포함 전수 적용
   // 누락 판정은 ⑫와 같은 술어(`missingPriorRoundInputs`) — 동일인 합산 회차의 ⑤·⑦·⑫는
@@ -29,6 +34,9 @@ export function priorGiftRowsError(form: GiftSubFormState): string | null {
     // 조특법 §30의5①·§30의6① 특례 증여자 요건 — 부·모·조부모 외 특례 행 차단(⑫ refineGiftRequiredInputs와 같은 술어)
     const specialDonor = giftPriorSpecialDonorIssue(p);
     if (specialDonor) return `사전증여 ${i + 1}: ${specialDonor}`;
+    // 조특법 §30의5⑭·§30의6⑦ 창업자금·가업승계 특례 행 공존 — ⑫ refineGiftRequiredInputs와 같은 술어
+    const specialExclusion = giftPriorSpecialExclusionIssue(p, exclusionPriors);
+    if (specialExclusion) return `사전증여 ${i + 1}: ${specialExclusion}`;
     const missing = missingPriorRoundInputs(p, form.donor, form.giftDate);
     if (missing.includes("donor")) {
       return `사전증여 ${i + 1}: 증여자를 선택하세요 (§47 합산 그룹 판정).`;

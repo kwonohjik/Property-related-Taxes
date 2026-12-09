@@ -13,6 +13,7 @@ import type { SpecialTreatmentDonorFacts } from "@/lib/tax-engine/gift-special-d
 import { specialTreatmentDonorIssue } from "@/lib/tax-engine/gift-special-donor-gate";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { specialExclusionPriorsUnion } from "@/lib/tax-engine/gift-special-exclusion-gate";
+import { specialTreatmentExclusionIssue } from "@/lib/tax-engine/gift-special-exclusion-gate";
 import type { SpecialExclusionPrior } from "@/lib/tax-engine/gift-special-exclusion-gate";
 
 interface SpecialTreatmentFormSlice {
@@ -99,4 +100,18 @@ export function giftFormSpecialExclusionPriors(form: {
   simultaneousGiftForms?: ReadonlyArray<{ priorGifts: ReadonlyArray<SpecialExclusionPrior> }>;
 }): SpecialExclusionPrior[] {
   return specialExclusionPriorsUnion([form.priorGifts, ...(form.simultaneousGiftForms ?? []).map((s) => s.priorGifts)]);
+}
+
+/**
+ * ⑤ 본 증여 특례 선택 아래 amber 안내 — §30의5⑭·§30의6⑦ 다른 유형 특례 기록이 있어 이 특례가 서지 않으면 엔진 경고와 같은 판정·문구
+ * (`specialTreatmentExclusionIssue` — 막지 않고 일반 증여세로 계산). 특례 미선택·배제 없음이면 null.
+ * @param exclusionPriors `giftFormSpecialExclusionPriors(주 건 form)` — 동시증여 추가 건도 같은 합집합
+ */
+export function specialTreatmentExclusionNotice(
+  form: { specialTreatment: "" | "startup" | "family_business"; giftDate: string },
+  exclusionPriors: ReadonlyArray<SpecialExclusionPrior>,
+): string | null {
+  if (!form.specialTreatment) return null;
+  const issue = specialTreatmentExclusionIssue(form.specialTreatment, exclusionPriors, form.giftDate);
+  return issue ? `이미 다른 특례를 받은 수증자 — 이 특례는 적용되지 않아 일반 증여세로 계산합니다. ${issue.warning}` : null;
 }

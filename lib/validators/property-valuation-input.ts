@@ -12,6 +12,8 @@ import { refineInheritanceRequiredInputs } from "./inheritance-gift-required-ref
 import { refineGiftTaxInput } from "./gift-tax-input-refine";
 import { prefixedRefinementCtx } from "./gift-tax-input-refine";
 import { specialExclusionPriorsUnion } from "@/lib/tax-engine/gift-special-exclusion-gate";
+import { simultaneousSpecialTypeConflictIndex } from "@/lib/calc/special-treatment-exclusion-rule";
+import { SIMULTANEOUS_SPECIAL_TYPE_CONFLICT_MESSAGE } from "@/lib/calc/special-treatment-exclusion-rule";
 import { isLateFilingWithinDeadline } from "@/lib/tax-engine/late-filing-reduction";
 import { lateFilingWithinDeadlineMessage } from "@/lib/tax-engine/late-filing-reduction";
 // 영농상속공제 사후관리 스키마 — 800줄 정책으로 sibling 분리(2026-06-07)
@@ -682,6 +684,10 @@ export const giftSimultaneousRequestSchema = giftTaxInputObjectSchema
     const exclusionPriors = specialExclusionPriorsUnion([main.priorGiftsWithin10Years, ...subs.map((s) => s.priorGiftsWithin10Years)]);
     refineGiftTaxInput(main, ctx, exclusionPriors);
     subs.forEach((sub, i) => refineGiftTaxInput(sub, prefixedRefinementCtx(ctx, ["simultaneousGiftForms", i]), exclusionPriors));
+    // 주 건·추가 건이 서로 다른 특례 선택(§30의5⑭·§30의6⑦) — ⑧ validateStep(3)과 같은 술어(0 = 주 건)
+    const conflictAt = simultaneousSpecialTypeConflictIndex([main.creditInput?.specialTreatment, ...subs.map((s) => s.creditInput?.specialTreatment)]);
+    if (conflictAt > 0)
+      ctx.addIssue({ code: "custom", path: ["simultaneousGiftForms", conflictAt - 1, "creditInput", "specialTreatment"], message: SIMULTANEOUS_SPECIAL_TYPE_CONFLICT_MESSAGE });
     // 다건 경로 차단 조합 — calcSimultaneousGifts는 calcGiftTax(대납 미지원) 호출.
     // simultaneousGiftForms 있을 때 건 0 또는 추가 건의 donorPaysGiftTax=true 차단.
     if (data.simultaneousGiftForms && data.simultaneousGiftForms.length > 0) {

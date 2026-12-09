@@ -37,7 +37,7 @@ export function refineGiftTaxInput(
 ): void {
   // 사전증여(§47② 합산)·외국납부세액 필수 입력 — ⑧ `gift-tax-form-validate.ts`와 같은 술어(2026-09-30).
   // 비우면 증여자 없는 회차는 합산에서 빠지고 동일 그룹 회차는 §58 한도가 0이 됐다(동일인 회차는 존재만 요구).
-  refineGiftRequiredInputs(data, ctx);
+  refineGiftRequiredInputs(data, ctx, exclusionPriors);
 
   // 일반분 + 합산배제·명의신탁·특례분 병존 — 가산세·분납은 서식(신고)별. 서식별로 나눌 수 없는 입력은 안분하지 않고 거부한다.
   //   ⑧ `gift-tax-form-validate.ts`(giftPenaltyStreamFormIssue)·엔진과 같은 술어 — UI 통과 ↔ API 거부 모순 금지.

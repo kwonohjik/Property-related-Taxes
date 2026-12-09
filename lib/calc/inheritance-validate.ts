@@ -18,6 +18,7 @@ import { PRE_2000_GIFTS_OVER_30B_MESSAGE } from "./pre-2000-gift-rate-transition
 import { familyBusinessMultiDoneeAutoTaxBase } from "./inheritance-required-inputs";
 import { priorGiftsSpecialTreatmentLimitError } from "./special-treatment-era-rule";
 import { priorGiftsSpecialTreatmentDoneeError } from "./special-treatment-era-rule";
+import { inheritancePriorGiftsSpecialExclusionError } from "./special-treatment-exclusion-rule";
 import { inheritancePriorGiftsSpecialDoneeError } from "./special-treatment-relation-rule";
 import { priorGiftsSpecialDirectTaxError } from "./prior-gift-auto-tax";
 import { FAMILY_BUSINESS_MULTI_DONEE_MESSAGE } from "./inheritance-required-inputs";
@@ -126,6 +127,11 @@ export function validateInheritanceTaxInput(
     priorGiftsSpecialTreatmentDoneeError(input.preGiftsWithin10Years) ??
     priorGiftsSpecialTreatmentDoneeError(input.creditInput?.priorGifts);
   if (specialDoneeRequiredErr) return specialDoneeRequiredErr;
+  // 조특법 §30의5⑭·§30의6⑦ 같은 수증자(doneeId)의 창업자금·가업승계 특례 행 공존 — ⑫와 같은 술어(수증자를 고른 뒤라 수증자 필수 다음)
+  const specialExclusionErr =
+    inheritancePriorGiftsSpecialExclusionError(input.preGiftsWithin10Years) ??
+    inheritancePriorGiftsSpecialExclusionError(input.creditInput?.priorGifts);
+  if (specialExclusionErr) return specialExclusionErr;
   // 조특법 §30의6② — ⑫와 같은 술어 (사전증여 목록·세액공제 목록 어느 쪽이든)
   if (
     familyBusinessMultiDoneeAutoTaxBase(input.preGiftsWithin10Years) ||

@@ -14,6 +14,7 @@ import { SPECIAL_PRIOR_MULTI_DONEE_NOTE } from "@/lib/calc/special-treatment-era
 import { SPECIAL_PRIOR_NO_DONEE_NOTE } from "@/lib/calc/special-treatment-era-rule";
 import { checkSpecialTreatmentDoneeRule } from "@/lib/calc/special-treatment-era-rule";
 import { specialTreatmentNonHeirLimitNotice } from "@/lib/calc/special-treatment-era-rule";
+import { inheritancePriorSpecialNoDoneeExclusionNotice } from "@/lib/calc/special-treatment-exclusion-rule";
 import { inheritancePriorSpecialDoneeIssue } from "@/lib/calc/special-treatment-relation-rule";
 import { inheritancePriorSpecialGrandchildNotice } from "@/lib/calc/special-treatment-relation-rule";
 import { giftPriorSpecialDonorIssue } from "@/lib/calc/special-treatment-relation-rule";
@@ -39,6 +40,8 @@ export function GiftRowSpecialNotices({ gift, heirs, showGiftPhaseA, showSpecial
   // 「상속인에게 증여」 켜진 특례 행의 수증자 미선택(⑧·⑫ 차단을 미리 알림) / 꺼진 행은 막지 않고 한도 누적 한계만 알림
   const doneeRequired = showGiftPhaseA ? null : checkSpecialTreatmentDoneeRule(gift);
   const nonHeirLimitNotice = showGiftPhaseA ? null : specialTreatmentNonHeirLimitNotice(gift);
+  // 수증자 미선택 행은 같은 수증자의 창업자금·가업승계 특례 공존(§30의5⑭·§30의6⑦) 차단 규칙 밖 — 한계만 알림
+  const noDoneeExclusionNotice = showGiftPhaseA ? null : inheritancePriorSpecialNoDoneeExclusionNotice(gift);
   return (
     <>
       {/* 신설 전 증여일 + 특례 — ⑧·⑫가 막는 조합을 미리 알린다(값은 그대로 둔다) */}
@@ -102,6 +105,11 @@ export function GiftRowSpecialNotices({ gift, heirs, showGiftPhaseA, showSpecial
       {nonHeirLimitNotice && (
         <p data-testid="prior-gift-special-non-heir-limit" className="text-caption text-amber-700 dark:text-amber-400">
           ⚠️ {nonHeirLimitNotice}
+        </p>
+      )}
+      {noDoneeExclusionNotice && (
+        <p data-testid="prior-gift-special-no-donee-exclusion" className="text-caption text-amber-700 dark:text-amber-400">
+          ⚠️ {noDoneeExclusionNotice}
         </p>
       )}
     </>
