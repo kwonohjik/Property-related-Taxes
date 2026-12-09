@@ -27,6 +27,20 @@ const THRESHOLD_3EOK_FROM = Date.UTC(2004, 0, 1);
 export function capitalIncreaseAbsoluteThreshold(giftDate: Date | undefined): number {
   return giftDate != null && giftDate.getTime() < THRESHOLD_3EOK_FROM ? 100_000_000 : 300_000_000;
 }
+/**
+ * 2001.1.1. 전 증여 차단 — ⑧(`gift-deemed-validate.ts`)·⑫(`gift-deemed-input.ts`) 공용 leaf(사용자 결정 2026-12-09).
+ * 당시 「상증령」§29(대통령령 제17039호 전문개정 전, MST 60435 실독)는 저가 초과배정·실권주 재배정만 두고
+ * 고가 증자 규정이 없었다 ⇒ 현행 산식으로 계산하면 당시 법에 없던 세금이 나온다.
+ * 입력은 화면의 `YYYY-MM-DD` 문자열이거나 Zod가 만든 UTC 자정 Date다. 미입력은 막지 않는다(공통 필수 검사 몫).
+ */
+export const CI_PRE2001_BLOCK_MESSAGE =
+  "증여일이 2001.1.1. 전인 증자는 계산하지 않습니다 — 당시 상증령 §29에는 고가 증자 규정이 없었고 저가도 과세 범위가 달라 현행 산식을 쓸 수 없습니다";
+export function capitalIncreasePre2001Blocked(giftDate: Date | string | undefined): boolean {
+  if (giftDate == null || giftDate === "") return false;
+  if (typeof giftDate === "string") return /^\d{4}-\d{2}-\d{2}/.test(giftDate) && giftDate.slice(0, 10) < "2001-01-01";
+  return giftDate.getTime() < S29_RESTRUCTURED_FROM;
+}
+
 /** 기준금액 미달 사유 — 3억은 종전 문구 그대로, 1억은 시기 근거를 붙인다 */
 export function belowThresholdReason(threshold: number, ratioLabel: string): string {
   return threshold === 300_000_000

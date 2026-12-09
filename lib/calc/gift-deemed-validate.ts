@@ -6,6 +6,8 @@ import { parseDecimal } from "@/lib/calc/number-parse";
 import { CI_SHARES_LABEL } from "@/components/calc/deemed-gift/capital-forms-shared";
 import type { DeemedFormState } from "@/components/calc/deemed-gift/shared";
 import { validateDeemedPhase3 } from "./gift-deemed-validate-phase3";
+import { capitalIncreasePre2001Blocked } from "@/lib/tax-engine/gift-deemed/capital-increase";
+import { CI_PRE2001_BLOCK_MESSAGE } from "@/lib/tax-engine/gift-deemed/capital-increase";
 import { validateActiveSameClauseRows } from "./gift-deemed-43-2";
 import {
   bondNeedsConversionInputs,
@@ -234,6 +236,8 @@ export function validateDeemedInput(form: DeemedFormState): string | null {
       break;
     }
     case "capital_increase":
+      // 2001.1.1. 전 증여 차단 — ⑫ Zod와 같은 leaf(사용자 결정 2026-12-09)
+      if (capitalIncreasePre2001Blocked(form.giftDate)) return CI_PRE2001_BLOCK_MESSAGE;
       // 「상증령」§29② 단서 축 — 증자 전 1주당 가액 **0은 정당한 평가액**이다(결손법인: 「상증령」§55①
       //   순자산 0원 하한 · §56① 순손익 음수→영). 0을 막으면 결손법인 고가증자가 계산되지 않는다
       //   (실측 1,800,000,000). 3-A 인수가와 같이 **원문자열로** 공란만 막는다.
@@ -307,6 +311,7 @@ export function validateDeemedInput(form: DeemedFormState): string | null {
         return "증자 후 1주당 평가가액(상증법 §63①1가 종가평균)을 입력하세요";
       break;
     case "capital_increase_allocation": {
+      if (capitalIncreasePre2001Blocked(form.giftDate)) return CI_PRE2001_BLOCK_MESSAGE;
       // 단건(`capital_increase`)과 같다 — 증자 전 가액 0(결손법인)·인수가 0(무상 배정)은 법령상 성립한다.
       if (form.ciAllocPrePrice.trim() === "") return "증자 전 1주당 평가가액을 입력하세요";
       if (form.ciAllocNewPrice.trim() === "") return "신주 1주당 인수가액을 입력하세요";
