@@ -70,7 +70,7 @@ const TYPE_OPTIONS: RadioCardOption<DeemedGiftType>[] = [
   { value: "bargain_transfer", label: "저가양수·고가양도", description: "상증법 §35 — 특수/비특수 30%·3억 공제", testId: "deemed-type-bargain_transfer" },
   { value: "debt_forgiveness", label: "채무면제 등", description: "상증법 §36 — 면제·인수·변제 이익", testId: "deemed-type-debt_forgiveness" },
   { value: "free_realestate", label: "부동산 무상사용", description: "상증법 §37 — 무상사용(5년 현가합)·무상담보", testId: "deemed-type-free_realestate" },
-  { value: "free_loan", label: "금전 무상대출", description: "상증법 §41의4 — 적정이자율 4.6% 차액", testId: "deemed-type-free_loan" },
+  { value: "free_loan", label: "금전 무상대출", description: "상증법 §41의4 — 적정이자율(대출받은 날 기준) 차액", testId: "deemed-type-free_loan" },
   { value: "merger", label: "합병에 따른 이익", description: "상증법 §38 — 주식교부·주식 외 재산교부", testId: "deemed-type-merger" },
   { value: "capital_increase", label: "증자에 따른 이익", description: "상증법 §39 — 저가/고가발행 (실권주·제3자·초과)", testId: "deemed-type-capital_increase" },
   { value: "capital_increase_allocation", label: "증자에 따른 이익 — 주주별(cap-table)", description: "상증법 §39 — 자본구성표 기반 다수증자·다증여자·검증내역", testId: "deemed-type-capital_increase_allocation" },
@@ -423,7 +423,7 @@ function FreeLoanFields({ form, set }: { form: DeemedFormState; set: SetFn }) {
 
       {!isMulti && (
         <>
-          <CurrencyInput label="대출금액" value={form.loanAmount} onChange={(v) => set({ loanAmount: v })} hint="증여이익(대출금×4.6%−실제이자)이 1천만 이상이면 과세" />
+          <CurrencyInput label="대출금액" value={form.loanAmount} onChange={(v) => set({ loanAmount: v })} hint="증여이익(대출금×적정이자율−실제이자)이 1천만 이상이면 과세" />
           <CurrencyInput label="실제 지급이자" value={form.loanInterest} onChange={(v) => set({ loanInterest: v })} hint="다년 기간 입력 시 연간 실제이자" placeholder="실제 지급이자 (무이자면 빈칸)" />
           <ToneCard tone="amber" title="대출 기간 (선택 — 입력 시 §41의4② 매년 별개 증여로 분할)" bodyClassName="space-y-2">
             <div className="grid grid-cols-2 gap-2">
@@ -476,7 +476,7 @@ function FreeLoanFields({ form, set }: { form: DeemedFormState; set: SetFn }) {
         </div>
       )}
 
-      <p className="text-xs text-muted-foreground">적정이자율은 증여일 기준 자동 적용 (2016.3.21.~ 연 4.6%)</p>
+      <p className="text-xs text-muted-foreground">적정이자율은 대출받은 날 기준 자동 적용 — 기간을 입력하면 매년 새로 대출받은 날 기준 (2016.3.21.~ 연 4.6%, 2010.11.5.~2016.3.20. 연 8.5%)</p>
       <ToggleCard
         lawLinks="상증법"
         tone="violet"

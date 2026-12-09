@@ -4,7 +4,7 @@ import { GIFT } from "../legal-codes";
 import { applyRateFraction, safeMultiplyThenDivide } from "../tax-utils";
 import type { CalculationStep } from "../types/inheritance-gift.types";
 import type { DeemedGiftResult, FreeLoanInput } from "./types";
-import { FREE_LOAN_THRESHOLD } from "../data/gift-deemed-rates";
+import { FREE_LOAN_THRESHOLD, resolveFreeLoanRate } from "../data/gift-deemed-rates";
 
 /** 연간 증여이익 = floor(대출금 × 적정이자율) − 실제이자(연간). max(0,) */
 function calcAnnualBenefit(
@@ -66,6 +66,9 @@ export function calcFreeLoanGift(input: FreeLoanInput): DeemedGiftResult {
 /**
  * §41의4② 다년 분할 — "1년 되는 날의 다음 날에 매년 새로 대출받은 것으로 본다".
  * 각 연도 별개 증여(합산 금지, deemedGiftValue=첫 window). 마지막 해 1년 미만 시 일수 안분.
+ * 적정이자율 = window 개시일(= 그 해 새로 대출받은 날) 기준 시기별 율(`resolveFreeLoanRate`) — 영 §31의4③
+ *   「대출받은 날을 기준으로 계산」. 입력 `appropriateRate`(증여일 기준)는 이 경로에서 쓰지 않는다
+ *   (증여일 ≠ 대출 시작일이거나 기간이 율 변경일을 걸치면 첫 해 율이 뒤 해에 그대로 번졌다).
  * ⚠️ 일수/365 명문 조항 없음 — §41의4② 의제에서 도출, 교재 기준 분모 365 고정(윤년 366 미지원).
  * 날짜는 parseISO(로컬 자정)·differenceInCalendarDays(시각·DST 불변)·format로 통일 — 타임존 혼용 off-by-one 방지.
  */
@@ -74,17 +77,23 @@ function _calcFreeLoanMultiPeriod(
   loanStartDate: string,
   loanEndDate: string,
 ): DeemedGiftResult {
-  const { loanAmount, actualInterestPaid, appropriateRate } = input;
-  const annualBenefit = calcAnnualBenefit(loanAmount, appropriateRate, actualInterestPaid);
+  const { loanAmount, actualInterestPaid } = input;
   const start = parseISO(loanStartDate);
   const end = parseISO(loanEndDate);
 
   const periodBreakdown: NonNullable<DeemedGiftResult["periodBreakdown"]> = [];
+  const rates: { numer: number; denom: number }[] = [];
+  const annualBenefits: number[] = [];
   for (let index = 0; index < 100; index++) {
     const windowStart = addYears(start, index);
     if (windowStart > end) break;
     const windowEndIdeal = addDays(addYears(windowStart, 1), -1); // 1년째 (365일)
     const isLast = end <= windowEndIdeal;
+    const windowDate = format(windowStart, "yyyy-MM-dd");
+    const rate = resolveFreeLoanRate(windowDate);
+    const annualBenefit = calcAnnualBenefit(loanAmount, rate, actualInterestPaid);
+    rates.push(rate);
+    annualBenefits.push(annualBenefit);
     let benefit: number;
     let dayCount: number;
     if (isLast) {
@@ -98,7 +107,7 @@ function _calcFreeLoanMultiPeriod(
     }
     periodBreakdown.push({
       index,
-      giftDate: format(windowStart, "yyyy-MM-dd"),
+      giftDate: windowDate,
       baseValue: loanAmount,
       benefit,
       applied: benefit >= FREE_LOAN_THRESHOLD,
@@ -109,15 +118,18 @@ function _calcFreeLoanMultiPeriod(
 
   const first = periodBreakdown[0];
   const deemedGiftValue = first?.applied ? first.benefit : 0;
-  const ratePct = (appropriateRate.numer * 100) / appropriateRate.denom;
-  const steps: CalculationStep[] = [
-    { label: "대출금액", amount: loanAmount, lawRef: GIFT.FREE_LOAN },
-    { label: `적정이자율(${ratePct}%) 적용 연 증여이익`, amount: annualBenefit, lawRef: GIFT.FREE_LOAN },
-  ];
-  periodBreakdown.forEach((p) => {
+  const pctOf = (r: { numer: number; denom: number }) => (r.numer * 100) / r.denom;
+  const uniform = rates.every((r) => r.numer * rates[0].denom === rates[0].numer * r.denom);
+  const steps: CalculationStep[] = [{ label: "대출금액", amount: loanAmount, lawRef: GIFT.FREE_LOAN }];
+  // 율이 해마다 같으면 종전 한 줄 그대로, 율이 바뀌는 기간이면 해마다 그 해 율을 표시
+  if (uniform && rates.length > 0) {
+    steps.push({ label: `적정이자율(${pctOf(rates[0])}%) 적용 연 증여이익`, amount: annualBenefits[0], lawRef: GIFT.FREE_LOAN });
+  }
+  periodBreakdown.forEach((p, i) => {
     const dayNote = p.dayCount !== undefined && p.dayCount < 365 ? `, ${p.dayCount}일 안분` : "";
+    const rateNote = uniform ? "" : `, 적정이자율 ${pctOf(rates[i])}%`;
     steps.push({
-      label: `${p.giftDate} (${p.index + 1}년차${dayNote})${p.applied ? "" : " — 1천만 미만"}`,
+      label: `${p.giftDate} (${p.index + 1}년차${rateNote}${dayNote})${p.applied ? "" : " — 1천만 미만"}`,
       amount: p.benefit,
     });
   });
