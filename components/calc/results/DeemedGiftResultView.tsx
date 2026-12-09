@@ -104,6 +104,11 @@ export function DeemedGiftResultView({
             {result.annualAggregationNotice}
           </p>
         )}
+        {result.convertibleGateNotice && (
+          <p className="mt-2 text-xs text-amber-800 dark:text-amber-200" data-testid="deemed-convertible-gate-notice">
+            {result.convertibleGateNotice}
+          </p>
+        )}
 
         <div className={open ? "mt-3 block" : "mt-3 hidden print:block"}>
           <table className="w-full text-sm">
