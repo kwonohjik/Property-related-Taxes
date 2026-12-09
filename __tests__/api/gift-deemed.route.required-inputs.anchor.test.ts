@@ -72,6 +72,8 @@ const CD_HIGH = { type: "capital_decrease", caseType: "high", sharePrice: 3000, 
 const CD_R1 = { id: "a", name: "a", preShares: 60000, redeemedShares: 0, relationGroup: "g1" };
 const CD_R2 = { id: "b", name: "b", preShares: 40000, redeemedShares: 20000, redemptionPricePerShare: 5000, relationGroup: "g1" };
 const CD_MULTI = { type: "capital_decrease", sharePrice: 20000, preTotalShares: 100000, shareholders: [CD_R1, CD_R2] };
+// 손계산: b 20,000주 무상 소각 → 감자 후 1주 = 100,000×20,000 ÷ 80,000 = 25,000 · 이익 = a 60,000주 × (25,000−20,000) = 300,000,000
+const FREE_REDEMPTION_VALUE = 300_000_000;
 
 const CB_CONV = { type: "convertible_bond", caseType: "conversion", bondMarketValue: 1e9, preConvPrice: 20000, preConvShares: 100000, conversionPrice: 5000, increasedShares: 50000, creditedShares: 50000, interestLoss: 0, acquisitionGainPrior: 0 };
 const CB_REV = { type: "convertible_bond", caseType: "conversion_reverse", bondMarketValue: 1e9, preConvPrice: 5000, preConvShares: 100000, conversionPrice: 20000, increasedShares: 50000, relatedPreRatio: { numer: 5000, denom: 10000 } };
@@ -412,6 +414,15 @@ describe("증여의제 ⑫ — 엔진이 필요로 하는 값 (2차 #19~#32)", (
     const r = await post(w(TB, "incomeAnnuityType", "installments"));
     expect(r.status).toBe(400);
     expect(paths(r.json)).toContain("installments");
+  });
+
+  // 무상감자(집행기준 39의2-29의2-5) — 소각대가 0은 정당한 값이다. 필드가 **없는** 것만 미입력(위 「감자주주 소각대가 없음」).
+  it("감자 불균등 명부 — 소각대가 0(무상감자)은 200, 음수는 400", async () => {
+    const free = await post({ ...CD_MULTI, shareholders: [CD_R1, { ...CD_R2, redemptionPricePerShare: 0 }] });
+    expect(free.status, JSON.stringify(free.json).slice(0, 300)).toBe(200);
+    expect(free.json.result.deemedGiftValue).toBe(FREE_REDEMPTION_VALUE);
+    const neg = await post({ ...CD_MULTI, shareholders: [CD_R1, { ...CD_R2, redemptionPricePerShare: -1 }] });
+    expect(neg.status).toBe(400);
   });
 
   it("동일 조항 합산 — 증여일 없는 합병은 합산 전 값 0이었다 (종전 부재 시 윈도 미정)", async () => {

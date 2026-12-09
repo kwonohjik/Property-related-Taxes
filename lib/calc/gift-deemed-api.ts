@@ -436,7 +436,8 @@ function buildDeemedGiftInputByType(form: DeemedFormState): DeemedGiftInput {
             name: row.name,
             preShares: parseAmount(row.preShares),
             redeemedShares: parseAmount(row.redeemedShares),
-            redemptionPricePerShare: parseAmount(row.redemptionPrice) || undefined,
+            // 빈 칸만 미입력. 0은 무상감자(대가 없는 소각)다 — `|| undefined`로 0을 지우면 ⑫가 막는다
+            redemptionPricePerShare: row.redemptionPrice.trim() === "" ? undefined : parseAmount(row.redemptionPrice),
             // 고가소각 의제배당 차감(§4의2③) — 빈 칸만 미입력. 0은 취득가액 0(전액 의제배당)이다
             acquisitionPricePerShare: (row.acquisitionPrice ?? "").trim() === "" ? undefined : parseAmount(row.acquisitionPrice ?? ""),
             relationGroup: row.relationGroup || undefined,

@@ -343,8 +343,9 @@ export function validateDeemedInput(form: DeemedFormState): string | null {
           const n = i + 1;
           if (!row.name.trim()) return `${n}번째 주주 이름을 입력하세요`;
           if (parseAmount(row.preShares) <= 0) return `${n}번째 주주의 감자 전 주식수를 입력하세요`;
-          if (parseAmount(row.redeemedShares) > 0 && parseAmount(row.redemptionPrice) <= 0)
-            return `${n}번째 주주는 감자주주이므로 소각대가를 입력하세요`;
+          // 0은 막지 않는다 — 무상감자(대가 없는 소각)는 정당한 입력이다(집행기준 39의2-29의2-5). 공란만 막는다.
+          if (parseAmount(row.redeemedShares) > 0 && row.redemptionPrice.trim() === "")
+            return `${n}번째 주주는 감자주주이므로 소각대가를 입력하세요 (무상감자면 0)`;
           // 자동 안분 fallback 금지: 특수관계 그룹 미입력 차단
           if (!row.relationGroup.trim())
             return `${n}번째 주주의 특수관계 그룹을 입력하세요 (비특수관계면 별도 구분값 입력)`;
