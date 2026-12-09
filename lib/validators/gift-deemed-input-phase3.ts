@@ -154,6 +154,8 @@ export const propertyServiceUseSchema = z.object({
   subType: z.enum(["free_use", "low_price", "high_price"]),
   marketValue: z.number().nonnegative(),
   consideration: z.number().nonnegative().optional(),
+  // 영 §32①1호 가목 — 무상담보 금전 차입(무상에서만). 있으면 marketValue는 읽지 않는다
+  collateralLoan: z.object({ loanAmount: z.number().nonnegative(), actualInterest: z.number().nonnegative() }).optional(),
   isRelatedParty: z.boolean().optional(),
   hasJustifiableReason: z.boolean().optional(),
   ...sameClausePriorShape,

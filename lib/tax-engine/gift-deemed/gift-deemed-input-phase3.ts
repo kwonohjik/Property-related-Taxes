@@ -261,6 +261,12 @@ export interface PropertyServiceUseInput {
   subType: "free_use" | "low_price" | "high_price"; // §32① 1·2·3호
   marketValue: number; // 시가 (무상=시가상당액, 저가/고가=시가)
   consideration?: number; // 대가 (저가·고가)
+  /**
+   * 영 §32①1호 가목 — 타인의 재산을 무상으로 담보로 제공하고 금전 등을 차입한 경우(무상 `free_use`에서만).
+   * 있으면 이익 = 차입금 × 증여일(=차입일)의 적정 이자율(영 §31의4① 본문) − 실제 지급하였거나 지급할 이자이고
+   * `marketValue`는 읽지 않는다. 증여일(`giftDate`)이 필수다(자동 fallback 없음).
+   */
+  collateralLoan?: { loanAmount: number; actualInterest: number };
   /** 증여일 — §43² 소급 1년 윈도의 기준일. 없으면 합산하지 않는다 */
   giftDate?: Date;
   /** §43²·영 §32의4 10호 — 1년 이내 같은 호 선행 이익. 무상(1천만원 기준)에서만 읽는다 */

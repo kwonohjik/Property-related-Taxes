@@ -338,6 +338,13 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
       break;
     // #32 기타
     case "property_service_use":
+      if (data.collateralLoan) {
+        // 영 §32①1호 가목 — 무상에서만. 차입일(증여일)의 적정 이자율이 필요하다(⑧·엔진과 같은 요건)
+        need(data.subType === "free_use", ["collateralLoan"], "무상담보 차입은 무상 사용·용역제공에서만 입력합니다 (영 §32①1호 가목)");
+        need(data.collateralLoan.loanAmount > 0, ["collateralLoan", "loanAmount"], "차입금이 필요합니다 (영 §32①1호 가목)");
+        need(!!data.giftDate, ["giftDate"], "차입일(증여일)이 필요합니다 (영 §32①1호 가목)");
+        break;
+      }
       need(data.marketValue > 0, ["marketValue"], "시가(시가 상당액)가 필요합니다 (§42)");
       break;
     case "value_increase":

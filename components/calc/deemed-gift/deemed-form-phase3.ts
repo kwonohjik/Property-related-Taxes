@@ -104,6 +104,12 @@ export interface DeemedPhase3Fields {
   psuSubType: "free_use" | "low_price" | "high_price";
   psuMarketValue: string;
   psuConsideration: string;
+  /** 영 §32①1호 — 무상: "market"=나목(시가 상당액) / "collateral"=가목(무상담보 금전 차입). 그 밖의 값(옛 저장본 포함)은 나목 */
+  psuFreeKind: "market" | "collateral";
+  /** 영 §32①1호 가목 — 차입금 */
+  psuLoanAmount: string;
+  /** 영 §32①1호 가목 — 실제 지급하였거나 지급할 이자(없으면 0을 입력 — 빈칸은 ⑧이 막는다) */
+  psuActualInterest: string;
   /** §43²·영 §32의4 10호 — 무상(1천만원 기준)에서만 쓰는 1년 이내 같은 호 선행 이익 표 */
   psuPriorSameClauseRows?: ScPriorTxRow[];
   /** §42③ — 특수관계인 간 거래(기본 true). 끄면 «거래관행상 정당한 사유» 칸 */
@@ -283,6 +289,9 @@ export const INITIAL_DEEMED_PHASE3: DeemedPhase3Fields = {
   psuSubType: "free_use",
   psuMarketValue: "",
   psuConsideration: "",
+  psuFreeKind: "market",
+  psuLoanAmount: "",
+  psuActualInterest: "",
   psuPriorSameClauseRows: undefined,
   psuRelated: true,
   psuJustifiable: false,
