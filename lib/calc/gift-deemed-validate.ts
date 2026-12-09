@@ -23,6 +23,7 @@ import {
 } from "@/lib/validators/gift-deemed-required-gates";
 import { trustLifetimeTableGapMessage } from "@/lib/validators/gift-deemed-required-gates";
 import { buildMergerShareholders } from "./gift-deemed-api";
+import { freeJointUse } from "./gift-deemed-api";
 import { judgeMergerRecipientMajor } from "@/lib/tax-engine/gift-deemed/merger-valuation";
 import { capitalBranchNeedsRelatedParty } from "@/lib/tax-engine/gift-deemed/capital-helpers";
 
@@ -127,6 +128,25 @@ export function validateDeemedInput(form: DeemedFormState): string | null {
           return "부동산 가액을 입력하세요";
         if (form.freeSubType === "collateral" && parseAmount(form.freeLoanAmount) <= 0)
           return "차입금을 입력하세요";
+      }
+      {
+        // 시기 — 엔진(`free-realestate-use.ts` assertEra)과 같은 경계. 다기간은 기간마다, 단일은 증여일(=개시일)
+        const starts = form.freePeriods !== undefined ? form.freePeriods.map((p) => p.startDate) : [form.giftDate];
+        if (form.freeSubType === "collateral" && starts.some((d) => d && d < "2016-01-01"))
+          return "부동산 무상담보(상증법 §37②)는 2016.1.1. 이후 담보 이용을 개시한 분부터 적용합니다 — 그 전 개시분은 이 계산 범위 밖입니다";
+        const joint = freeJointUse(form);
+        if (joint) {
+          if (starts.some((d) => d && d < "2019-02-12"))
+            return "2019.2.12. 전 무상사용 개시분은 실지사용자 한 사람이 부동산 전체를 무상사용한 것으로 봅니다(구 상증령 §27①) — 「여러 명이 함께 사용」을 끄세요";
+          if (joint.basis === "area") {
+            if (joint.ownArea <= 0 || joint.totalArea <= 0) return "여러 명이 함께 사용: 이 사람의 사용면적과 부동산 전체 면적을 입력하세요";
+            if (joint.ownArea > joint.totalArea) return "여러 명이 함께 사용: 이 사람의 사용면적이 전체 면적보다 클 수 없습니다";
+          } else {
+            if (joint.userCount < 2) return "여러 명이 함께 사용: 함께 쓰는 사람 수를 2명 이상으로 입력하세요";
+            if (joint.ownCount < 1) return "여러 명이 함께 사용: 이 사람 몫으로 보는 인원을 1명 이상으로 입력하세요";
+            if (joint.ownCount > joint.userCount) return "여러 명이 함께 사용: 이 사람 몫 인원이 함께 쓰는 사람 수보다 클 수 없습니다";
+          }
+        }
       }
       // 경정청구(무상사용·담보 공통) — 필수값
       if (form.freeRectOn) {

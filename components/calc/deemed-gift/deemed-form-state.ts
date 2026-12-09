@@ -63,6 +63,15 @@ export interface DeemedFormState extends DeemedPhase3Fields {
   freeInterest: string;
   freeRelated: boolean;
   freeJustifiable: boolean;
+  /** §37① 괄호 — 소유자와 함께 거주하는 주택·딸린 토지(②에도 미침) */
+  freeCohabit: boolean;
+  /** 영 §27② 여러 명이 함께 무상사용(free_use · 2019.2.12. 이후 개시분) */
+  freeJointOn: boolean;
+  freeJointBasis: "area" | "equal";
+  freeJointOwnArea: string;
+  freeJointTotalArea: string;
+  freeJointOwnCount: string;
+  freeJointUserCount: string;
   // §37 다기간(G2/G3) — 3-state: undefined=단일 / []=다기간ON빈 / [...]=다기간
   freePeriods?: { startDate: string; value: string; interest: string }[];
   /** §43²·영 §32의4 2호·2의2호 — 1년 이내 같은 유형 선행 이익 표(단일·다기간 공통). 활성 조건은 `lib/calc/gift-deemed-43-2.ts` */
@@ -328,6 +337,13 @@ export const INITIAL_DEEMED: DeemedFormState = {
   freeInterest: "",
   freeRelated: true,
   freeJustifiable: false,
+  freeCohabit: false,
+  freeJointOn: false,
+  freeJointBasis: "equal",
+  freeJointOwnArea: "",
+  freeJointTotalArea: "",
+  freeJointOwnCount: "",
+  freeJointUserCount: "",
   freePeriods: undefined,
   freePriorSameClauseRows: undefined,
   freeRectOn: false,
