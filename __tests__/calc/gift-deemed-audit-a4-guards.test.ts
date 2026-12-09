@@ -151,7 +151,7 @@ const scBase = {
   transactionBenefit: 1_000_000_000,
   // ⑧이 요구하는 거래상대방·거래일·법인세(직접) — 2026-09-30 ⑫ 필수화(#20·#21·#22) 후
   // 이 값이 없으면 아래 부정 단언이 «지분율»이 아닌 다른 이유로 거부돼 구별력을 잃는다.
-  counterparty: "ruling_shareholder" as const,
+  counterparty: "ruling_related" as const,
   transactionDate: "2025-12-31",
   corporateTax: 0,
 };
@@ -206,7 +206,7 @@ describe("SC-6-h — single 지분율 미입력의 조용한 0과 틀린 사유"
     //    사용자는 «지분율을 안 넣었다»가 아니라 «금액이 작다»로 읽는다.
     const r = calcSpecificCorpGift({
       transactionDate: "2025-12-31",
-      counterparty: "ruling_shareholder",
+      counterparty: "ruling_related",
       transactionType: "gratuitous",
       transactionBenefit: 3_000_000_000,
       corporateTax: 0,
@@ -220,7 +220,7 @@ describe("SC-6-h — single 지분율 미입력의 조용한 0과 틀린 사유"
   it("[A3-4] 긍정 짝 — 지분율이 있으면 사유가 조문 임계로 돌아간다", () => {
     const r = calcSpecificCorpGift({
       transactionDate: "2025-12-31",
-      counterparty: "ruling_shareholder",
+      counterparty: "ruling_related",
       transactionType: "gratuitous",
       transactionBenefit: 100_000_000,
       corporateTax: 0,
@@ -237,7 +237,7 @@ describe("SC-6-h — single 지분율 미입력의 조용한 0과 틀린 사유"
 describe("SC-5-c — 개인주주 제외 3종은 모두 안분액을 보존한다 (세액은 isTaxable이 가른다)", () => {
   const SC = {
     transactionDate: "2025-12-31",
-    counterparty: "ruling_shareholder",
+    counterparty: "ruling_related",
     transactionType: "gratuitous",
     transactionBenefit: 3_000_000_000,
     corporateTaxComputed: 780_000_000,

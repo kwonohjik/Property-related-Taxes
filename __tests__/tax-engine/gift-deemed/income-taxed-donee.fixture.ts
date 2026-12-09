@@ -29,7 +29,7 @@ export const INCOME_TAXED_APPLIED: Record<string, DeemedGiftInput> = {
   } as unknown as DeemedGiftInput,
   // §45의5 단일(지분율 직접) — 1,449,000,000 (gift-deemed-45-5-limit-tax-path SINGLE)
   specific_corp_single: {
-    type: "specific_corp", counterparty: "ruling_shareholder", transactionType: "gratuitous", transactionDate: "2025-06-01",
+    type: "specific_corp", counterparty: "ruling_related", transactionType: "gratuitous", transactionDate: "2025-06-01",
     transactionBenefit: 3_000_000_000, annualIncome: 4_000_000_000, corporateTaxComputed: 780_000_000,
     giftDeduction: 50_000_000, ownershipRatio: { numer: 6_000, denom: 10_000 },
   } as unknown as DeemedGiftInput,

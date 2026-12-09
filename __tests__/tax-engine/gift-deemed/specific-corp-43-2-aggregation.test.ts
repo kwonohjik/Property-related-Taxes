@@ -38,7 +38,7 @@ import type { SpecificCorpInput } from "@/lib/tax-engine/gift-deemed/types";
 /** 1인 주주·지분 100% · 법인세 0(이월결손금) — 임계 판정만 남긴다 */
 const ONE = {
   type: "specific_corp",
-  counterparty: "ruling_shareholder",
+  counterparty: "ruling_related",
   transactionType: "gratuitous",
   corporateTax: 0,
   annualIncome: 0,
@@ -142,7 +142,7 @@ describe("§43² 1년 합산 — 쪼갠 거래가 조용히 비과세로 빠지�
     const roster = (priors?: unknown[]) =>
       calcSpecificCorpGiftMulti({
         type: "specific_corp",
-        counterparty: "ruling_shareholder",
+        counterparty: "ruling_related",
         transactionType: "gratuitous",
         transactionDate: "2026-03-02",
         transactionBenefit: 70_000_000,
@@ -219,7 +219,7 @@ const FORM: DeemedFormState = {
   giftDate: "2026-03-02",
   scMode: "single",
   scCorporateTaxMode: "direct",
-  scCounterparty: "ruling_shareholder",
+  scCounterparty: "ruling_related",
   scTransactionType: "gratuitous",
   scTransactionBenefit: "70000000",
   scCorporateTax: "0",

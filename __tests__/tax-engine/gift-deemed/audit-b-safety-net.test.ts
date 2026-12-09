@@ -17,7 +17,7 @@ import type { SpecificCorpInput, RelatedCorpInput } from "@/lib/tax-engine/gift-
 
 const SC_TX = {
   transactionDate: "2025-12-31",
-  counterparty: "ruling_shareholder" as const,
+  counterparty: "ruling_related" as const,
   transactionType: "gratuitous" as const,
 };
 

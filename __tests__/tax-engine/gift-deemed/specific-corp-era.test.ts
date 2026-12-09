@@ -43,7 +43,7 @@ import type { SpecificCorpInput } from "@/lib/tax-engine/gift-deemed/types";
 const ROSTER = (date?: string) =>
   ({
     type: "specific_corp",
-    counterparty: "ruling_shareholder",
+    counterparty: "ruling_related",
     transactionType: "gratuitous",
     ...(date ? { transactionDate: date } : {}),
     transactionBenefit: 3_000_000_000,
@@ -165,7 +165,7 @@ const FORM: DeemedFormState = {
   giftDate: "2021-06-01",
   scMode: "single",
   scCorporateTaxMode: "auto",
-  scCounterparty: "ruling_shareholder",
+  scCounterparty: "ruling_related",
   scTransactionType: "gratuitous",
   scTransactionBenefit: "3000000000",
   scCorpTaxAssessed: "500000000",
