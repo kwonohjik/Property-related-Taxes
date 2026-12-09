@@ -89,6 +89,14 @@ const freeRealEstateSchema = z.object({
   actualInterestPaid: z.number().nonnegative().optional(),
   isRelatedParty: z.boolean(),
   hasJustifiableReason: z.boolean().optional(),
+  // §37① 괄호 — 소유자와 함께 거주하는 주택 제외 / 영 §27② 여러 명이 함께 무상사용(이 사람 몫)
+  cohabitsWithOwner: z.boolean().optional(),
+  jointUse: z
+    .discriminatedUnion("basis", [
+      z.object({ basis: z.literal("area"), ownArea: z.number().positive(), totalArea: z.number().positive() }),
+      z.object({ basis: z.literal("equal"), ownCount: z.number().int().positive(), userCount: z.number().int().positive() }),
+    ])
+    .optional(),
   // 다기간 (G2/G3) — undefined=단일 / [...]=다기간 (빈 []은 superRefine 차단)
   periods: z
     .array(
@@ -685,6 +693,11 @@ export const deemedGiftInputSchema = deemedGiftUnionSchema
         if (data.subType === "collateral" && !data.loanAmount) {
           ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["loanAmount"], message: "무상담보는 차입금 입력이 필요합니다 (§37②)" });
         }
+      }
+      // 영 §27② — 이 사람 몫은 전체를 넘을 수 없다
+      const j = data.jointUse;
+      if (j && (j.basis === "area" ? j.ownArea > j.totalArea : j.ownCount > j.userCount)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["jointUse"], message: "여러 명이 함께 사용: 이 사람 몫이 전체보다 클 수 없습니다 (상증령 §27②)" });
       }
     }
   });

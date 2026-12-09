@@ -253,7 +253,32 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
       "이란 1억원을 말한다",
       "이란 1천만원을 말한다",
       "1년이 되는 날의 다음 날에 새로 해당 부동산의 담보 이용을 개시한 것으로 본다",
+      // ② 여러 명이 함께 무상사용(이 사람 몫) · ⑤ 적정 이자율 위임 · ⑦ 점포 섞인 주택 판정
+      "해당 부동산사용자들이 각각 동일한 면적을 사용한 것으로 본다",
+      "제31조의4제1항 본문에 따른 적정 이자율",
+      "주택의 면적이 주택외의 면적을 초과하는 경우에 한하여",
     ],
+    keywordMode: "ALL",
+  },
+  {
+    id: "INH_DECREE.FREE_REALESTATE_RULE_10",
+    citation: "상증칙 §10",
+    // `free-realestate-use.ts` — 영 §27② 대표사용자(최근친·최연장자)와 연 2% 이익률(영 §27③).
+    keywords: ["부동산소유자와 최근친인 사람", "최연장자", "연간 100분의 2"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "INH_DECREE.FREE_LOAN_APPROPRIATE_RATE",
+    citation: "상증령 §31의4",
+    // `free-realestate-use.ts` — §37② 무상담보 적정 이자율(영 §27⑤가 ① 본문을 끌어 쓴다 · 단서 법인 대출 율은 아님).
+    keywords: ["당좌대출이자율을 고려하여", "법인으로부터 대출받은 경우에는"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "INH_DECREE.RELATED_PARTY_KIN",
+    citation: "상증령 §2의2",
+    // `gift-deemed-input-types.ts` — 영 §27② 대표사용자 판정의 「제2조의2제1항제1호의 관계」(친족 등).
+    keywords: ["특수관계인의 범위", "직계비속의 배우자의 2촌 이내의 혈족과 그 배우자"],
     keywordMode: "ALL",
   },
   {

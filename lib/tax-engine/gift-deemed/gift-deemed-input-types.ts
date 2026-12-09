@@ -63,6 +63,10 @@ export interface FreeRealEstateInput {
   actualInterestPaid?: number; // collateral 실제지급이자
   isRelatedParty: boolean;
   hasJustifiableReason?: boolean; // §37③
+  /** §37① 괄호(「이하 이 조에서 같다」 — ②에도 미침) — 소유자와 함께 거주하는 주택과 딸린 토지 → 과세 제외 */
+  cohabitsWithOwner?: boolean;
+  /** 영 §27②(2019.2.12. 이후 개시분) — 여러 명이 함께 무상사용. free_use 한정, 부동산 가액에 이 사람 몫을 곱한다 */
+  jointUse?: FreeUseJointShare;
   /** 다기간 (시행령§27③ 5년·§27⑤ 1년 초과 재과세). undefined=단일 / [...]=다기간 (빈 []은 validate 차단) */
   periods?: FreeUsePeriod[];
   /** 경정청구 (§79②1호·시행령§81⑨) — 무상사용기간 중 소유자 사망·양도 등 중단 시 잔여기간분 */
@@ -72,6 +76,16 @@ export interface FreeRealEstateInput {
   /** §43²·영 §32의4 2호(①)·2의2호(②) — 1년 이내 같은 유형 선행 이익. 기준금액 판정에만 합산(다기간은 첫 기간만) */
   priorSameClauseGains?: SameClauseGainItem[];
 }
+
+/**
+ * 영 §27② 여러 명이 함께 무상사용 — 이 사람 몫.
+ * area: 실제 사용면적이 분명한 경우(이 사람 사용면적 / 부동산 전체 면적).
+ * equal: 분명하지 않아 같은 면적을 쓴 것으로 보는 경우(이 사람 몫 인원 / 전체 사용자 수).
+ *   대표사용자(상증칙 §10①)면 몫 인원 = 소유자와 영 §2의2①1호 관계인 사용자 수.
+ */
+export type FreeUseJointShare =
+  | { basis: "area"; ownArea: number; totalArea: number }
+  | { basis: "equal"; ownCount: number; userCount: number };
 
 /** §37 다기간 window — 각 window는 별개 증여일의 별개 증여 */
 export interface FreeUsePeriod {

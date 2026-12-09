@@ -7,6 +7,9 @@ import { DateInput } from "@/components/ui/date-input";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { FieldCard } from "@/components/calc/inputs/FieldCard";
+import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
+import { resolveFreeLoanRate } from "@/lib/tax-engine/data/gift-deemed-rates";
 import type { DeemedFormState } from "./shared";
 import { SameClausePriorTable } from "./SameClausePriorTable";
 
@@ -19,6 +22,9 @@ export function FreeRealEstateFields({ form, set }: { form: DeemedFormState; set
   const periods = form.freePeriods ?? [];
   const updatePeriod = (i: number, patch: Partial<{ startDate: string; value: string; interest: string }>) =>
     set({ freePeriods: periods.map((p, idx) => (idx === i ? { ...p, ...patch } : p)) });
+  // §37② 적정 이자율 — 담보 이용 개시일(증여일) 기준 (엔진 `collateralRate`와 같은 표)
+  const loanRate = form.giftDate ? resolveFreeLoanRate(form.giftDate) : undefined;
+  const loanRateText = loanRate ? `${(loanRate.numer * 100) / loanRate.denom}%` : "개시일의 적정 이자율";
   return (
     <ToneCard tone="violet" bodyClassName="space-y-3">
       <RadioCardGroup
@@ -33,6 +39,73 @@ export function FreeRealEstateFields({ form, set }: { form: DeemedFormState; set
           { value: "collateral", label: "무상 담보 (§37②)", testId: "free-subtype-collateral" },
         ]}
       />
+
+      {/* §37① 괄호(「이하 이 조에서 같다」 — ②에도 미침) — 과세 제외 판정이라 가액 입력보다 먼저 */}
+      <div data-testid="free-cohabit-toggle">
+      <ToggleCard
+        lawLinks="상증법"
+        tone="violet"
+        checked={form.freeCohabit}
+        onCheckedChange={(v) => set({ freeCohabit: v })}
+        title="소유자와 함께 거주하는 주택 (딸린 토지 포함)"
+        description={
+          isFreeUse
+            ? "켜면 과세하지 않습니다(§37① 괄호). 주택 일부에 점포 등이 있으면 주택 면적이 주택 외 면적보다 클 때만 전부를 주택으로 봅니다(상증령 §27⑦) — 그렇지 않으면 이 칸을 끄고 주택 외 부분의 가액만 입력하세요"
+            : "켜면 과세하지 않습니다(§37① 괄호 — 「이하 이 조에서 같다」로 무상담보에도 적용)"
+        }
+      />
+      </div>
+
+      {/* 영 §27② — 여러 명이 함께 무상사용(2019.2.12. 이후 개시분). 부동산 가액에 이 사람 몫을 곱한다 */}
+      {isFreeUse && (
+        <div data-testid="free-joint-toggle">
+          <ToggleCard
+            lawLinks="상증법"
+            tone="sky"
+            checked={form.freeJointOn}
+            onCheckedChange={(v) => set({ freeJointOn: v })}
+            title="여러 명이 함께 사용 (상증령 §27②)"
+            description="2019.2.12. 이후 개시분 — 이 사람 몫만큼만 부동산 가액에 반영합니다. 아래 부동산 가액은 부동산 전체 가액으로 입력하세요"
+          >
+            <div className="space-y-3">
+              <RadioCardGroup
+                name="free-joint-basis"
+                tone="sky"
+                layout="inline"
+                value={form.freeJointBasis}
+                onChange={(v) => set({ freeJointBasis: v })}
+                options={[
+                  { value: "area", label: "실제 사용면적이 분명함", testId: "free-joint-basis-area" },
+                  { value: "equal", label: "사용면적이 분명하지 않음", testId: "free-joint-basis-equal" },
+                ]}
+              />
+              {form.freeJointBasis === "area" ? (
+                <>
+                  <FieldCard label="이 사람의 사용면적" unit="㎡">
+                    <DecimalInput value={form.freeJointOwnArea} onChange={(v) => set({ freeJointOwnArea: v })} data-testid="free-joint-own-area" />
+                  </FieldCard>
+                  <FieldCard label="부동산 전체 면적" unit="㎡">
+                    <DecimalInput value={form.freeJointTotalArea} onChange={(v) => set({ freeJointTotalArea: v })} data-testid="free-joint-total-area" />
+                  </FieldCard>
+                </>
+              ) : (
+                <>
+                  <FieldCard label="함께 쓰는 사람 수" unit="명" hint="각자 같은 면적을 쓴 것으로 봅니다">
+                    <DecimalInput value={form.freeJointUserCount} onChange={(v) => set({ freeJointUserCount: v })} data-testid="free-joint-user-count" />
+                  </FieldCard>
+                  <FieldCard
+                    label="이 사람 몫으로 보는 인원"
+                    unit="명"
+                    hint="소유자의 친족 등(상증령 §2의2①1호) 사용자가 2명 이상이면 그중 최근친(같으면 최연장자) 1명을 대표사용자로 보고 그 친족들 몫을 모두 그 사람에게 합칩니다(상증칙 §10①). 대표사용자가 아니면 1명"
+                  >
+                    <DecimalInput value={form.freeJointOwnCount} onChange={(v) => set({ freeJointOwnCount: v })} data-testid="free-joint-own-count" />
+                  </FieldCard>
+                </>
+              )}
+            </div>
+          </ToggleCard>
+        </div>
+      )}
 
       {/* 다기간 토글 (3-state: undefined=단일 / [...]=다기간) — 시행령§27③(5년)·§27⑤(1년) 초과 */}
       <div data-testid="free-periods-toggle">
@@ -75,7 +148,7 @@ export function FreeRealEstateFields({ form, set }: { form: DeemedFormState; set
           <CurrencyInput label="부동산 가액" value={form.freePropertyValue} onChange={(v) => set({ freePropertyValue: v })} hint="5년 현가합이 1억 이상이면 과세 (연 2%·할인율 10%)" />
         ) : (
           <>
-            <CurrencyInput label="차입금" value={form.freeLoanAmount} onChange={(v) => set({ freeLoanAmount: v })} hint="차입이익(차입금×4.6%−이자)이 1천만 이상이면 과세" />
+            <CurrencyInput label="차입금" value={form.freeLoanAmount} onChange={(v) => set({ freeLoanAmount: v })} hint={`차입이익(차입금×${loanRateText}−이자)이 1천만 이상이면 과세 — 적정 이자율은 담보 이용 개시일(증여일) 기준`} />
             <CurrencyInput label="실제 지급이자" value={form.freeInterest} onChange={(v) => set({ freeInterest: v })} />
           </>
         ))}

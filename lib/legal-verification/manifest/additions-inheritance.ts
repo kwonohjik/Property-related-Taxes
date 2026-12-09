@@ -277,7 +277,13 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
   {
     id: "INH.GIFT_DEEMED_FREE_REALESTATE",
     citation: "상증법 §37",
-    keywords: ["타인의 부동산", "무상으로 사용함에 따라 이익을 얻은 경우", "부동산 무상 사용자의 증여재산가액"],
+    keywords: [
+      "타인의 부동산",
+      "무상으로 사용함에 따라 이익을 얻은 경우",
+      "부동산 무상 사용자의 증여재산가액",
+      // ① 괄호 — 함께 거주하는 주택 제외(「이하 이 조에서 같다」로 ②에도 미침)
+      "그 부동산 소유자와 함께 거주하는 주택과 그에 딸린 토지는 제외한다",
+    ],
     keywordMode: "ALL",
   },
   {

@@ -27,6 +27,14 @@ import { capitalBranchNeedsRelatedParty } from "@/lib/tax-engine/gift-deemed/cap
 import { sameClauseGainsFor, rowPriorSameClauseGain, sameClauseFields } from "./gift-deemed-43-2";
 
 
+/** 영 §27② 여러 명이 함께 무상사용 — free_use·토글 ON일 때만. ⑧ `validateDeemedInput`이 같은 조건으로 값을 검사한다 */
+export function freeJointUse(form: DeemedFormState) {
+  if (form.freeSubType !== "free_use" || !form.freeJointOn) return undefined;
+  return form.freeJointBasis === "area"
+    ? { basis: "area" as const, ownArea: parseDecimal(form.freeJointOwnArea), totalArea: parseDecimal(form.freeJointTotalArea) }
+    : { basis: "equal" as const, ownCount: parseAmount(form.freeJointOwnCount), userCount: parseAmount(form.freeJointUserCount) };
+}
+
 /** 폼 상태 → 와이어 입력 (단건 의제 + 증자 cap-table은 캐스트 — route가 Zod 재검증 후 dispatch) */
 /**
  * 합병 §38 주주 매트릭스 — 폼 행 → 엔진 `MergerShareholders`. ④와 ⑧(대주주등 판정 불가 차단)이 같이 쓴다.
@@ -213,6 +221,8 @@ function buildDeemedGiftInputByType(form: DeemedFormState): DeemedGiftInput {
         actualInterestPaid: parseAmount(form.freeInterest),
         isRelatedParty: form.freeRelated,
         hasJustifiableReason: form.freeJustifiable,
+        cohabitsWithOwner: form.freeCohabit,
+        jointUse: freeJointUse(form),
         // 다기간(G2/G3) — 토글 ON 시에만 전달(undefined=단일). value=subType별 의미
         periods: form.freePeriods?.map((p) => ({
           startDate: p.startDate,
@@ -227,7 +237,11 @@ function buildDeemedGiftInputByType(form: DeemedFormState): DeemedGiftInput {
               giftDate: form.freeRectGiftDate,
               terminationDate: form.freeRectTermDate,
             }
-          : undefined,        // §43²·영 §32의4 2호·2의2호 — 기준금액 판정용 1년 이내 선행 이익(다기간이면 첫 기간만)
+          : undefined,
+        // 증여일 = 무상사용·담보 이용 개시일 — §37② 적정 이자율·2016.1.1. 개정·영 §27② 시기 판정에 항상 싣는다
+        //   (sameClauseFields는 선행 이익이 있을 때만 giftDate를 싣는다)
+        giftDate: toOptionalDate(form.giftDate || undefined),
+        // §43²·영 §32의4 2호·2의2호 — 기준금액 판정용 1년 이내 선행 이익(다기간이면 첫 기간만)
         ...sameClauseFields(form, "freePriorSameClauseRows"),
       };
     case "free_loan": {
