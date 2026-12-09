@@ -42,6 +42,8 @@ const FB_CREDIT: GiftTaxCreditInput = {
   isFiledOnTime: true,
   specialTreatment: "family_business",
   familyBusinessYears: 15,
+  specialTreatmentDoneeAge: 30,
+  specialTreatmentDonorAge: 65,
 };
 
 function stock(overrides: Partial<EstateItem> = {}): EstateItem {
@@ -272,7 +274,7 @@ describe("U-17 엔진 — 가업자산상당액(조특령 §27의6⑩)", () => {
         giftItems: [
           { id: "c", category: "cash", name: "현금", marketValue: 1_000_000_000, corporateTotalAssets: 10_000_000_000, corporateNonBusinessAssets: LAND_2B } as EstateItem,
         ],
-        creditInput: { isFiledOnTime: true, specialTreatment: "startup", startupInvestmentCompleted: true },
+        creditInput: { isFiledOnTime: true, specialTreatment: "startup", startupInvestmentCompleted: true, specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65 },
       }),
     );
     expect(r.familyBusinessAssetEquivalent).toBeUndefined();
@@ -301,6 +303,8 @@ function makeForm(overrides: Partial<FormState> = {}): FormState {
     giftDate: "2025-01-15",
     giftItems: [fbStock()],
     specialTreatment: "family_business",
+    specialTreatmentDoneeAge: "30",
+    specialTreatmentDonorAge: "65",
     ...overrides,
   };
 }
@@ -313,6 +317,8 @@ function makeSub(overrides: Partial<GiftSubFormState> = {}): GiftSubFormState {
     donor: "grandparent",
     giftItems: [fbStock()],
     specialTreatment: "family_business",
+    specialTreatmentDoneeAge: "30",
+    specialTreatmentDonorAge: "65",
     ...overrides,
   };
 }

@@ -44,6 +44,13 @@ import { autoComputePriorGiftTaxInList } from "@/lib/calc/prior-gift-auto-tax";
 import { isReplaceablePriorGiftBaseTax } from "@/lib/calc/prior-gift-auto-tax";
 import { isInheritancePriorGiftMarriageBirthEligible } from "@/lib/calc/prior-gift-marriage-birth-rule";
 import { checkSpecialTreatmentEraRule } from "@/lib/calc/special-treatment-era-rule";
+import { priorSpecialTreatmentAgeNotice } from "@/lib/calc/special-treatment-era-rule";
+import { SPECIAL_PRIOR_AUTO_TAX_NOTE } from "@/lib/calc/special-treatment-era-rule";
+import { SPECIAL_PRIOR_MULTI_DONEE_NOTE } from "@/lib/calc/special-treatment-era-rule";
+import { SPECIAL_PRIOR_NO_DONEE_NOTE } from "@/lib/calc/special-treatment-era-rule";
+import { isAutoPriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
+import { applySpecialPriorGiftTaxMigration } from "@/lib/calc/prior-gift-auto-tax";
+import { specialPriorGiftDirectTaxReason } from "@/lib/calc/prior-gift-auto-tax";
 import { GiftTaxBaseModeBlock } from "@/components/calc/prior-gift/GiftTaxBaseModeBlock";
 import { needsSameDonorAnswer } from "@/lib/tax-engine/gift-prior-aggregation";
 import { GiftRowSameDonorBlock } from "@/components/calc/prior-gift/GiftRowSameDonorBlock";
@@ -242,6 +249,17 @@ export function GiftRowEditor({
       ...computeTaxPatch({ ...gift, doneeRelation: rel }),
     });
   }
+
+  // 특례 행에 남은 예전 일반 산식 자동값은 특례 자동값으로 표시한다 — ④ buildInput과 같은 헬퍼(store 불변, 결정 2-2 ②)
+  const displayGiftTaxPaid =
+    siblings && !userTouchedTax && index < siblings.length
+      ? applySpecialPriorGiftTaxMigration(siblings.map((g, i) => (i === index ? gift : g)))[index].giftTaxPaid
+      : gift.giftTaxPaid;
+  // 특례 행인데 자동값을 계산하지 않는 이유(§30의6② 다수 수증자·수증자 미선택) — ⑧·⑫가 같은 술어로 직접 입력을 요구한다
+  const specialDirectTaxReason =
+    !showGiftPhaseA && siblings && index < siblings.length
+      ? specialPriorGiftDirectTaxReason(siblings.map((g, i) => (i === index ? gift : g)), index)
+      : null;
 
   // 세액 입력란 수동 수정 — userTouchedTax 플래그 set 후 자동 덮어쓰기 차단
   function handleTaxAmountChange(v: string) {
@@ -567,8 +585,8 @@ export function GiftRowEditor({
           ? autoComputePriorGiftTax(gift.giftAmount ?? 0, gift.doneeRelation, gift.giftDate)
           : isCorporate
             ? gift.corporateGiftComputedTax ?? 0
-            : gift.giftTaxPaid;
-        const showAutoBadge = !userTouchedTax && taxValue > 0;
+            : displayGiftTaxPaid;
+        const showAutoBadge = !userTouchedTax && taxValue > 0 && specialDirectTaxReason === null;
         return (
           <div className="space-y-1">
             <CurrencyInput
@@ -587,7 +605,9 @@ export function GiftRowEditor({
             />
             {showAutoBadge && (
               <p className="text-caption text-emerald-700 dark:text-emerald-400">
-                🧮 자동계산 (증여재산가액 − 증여일의 §53 공제 → §56 세율 · 같은 수증자의 앞 증여가 있으면 합산 세액 − 앞 회차 세액). 직접 입력 시 자동 갱신 중지.
+                {gift.specialTreatmentType && !isCorporate
+                  ? SPECIAL_PRIOR_AUTO_TAX_NOTE
+                  : "🧮 자동계산 (증여재산가액 − 증여일의 §53 공제 → §56 세율 · 같은 수증자의 앞 증여가 있으면 합산 세액 − 앞 회차 세액). 직접 입력 시 자동 갱신 중지."}
               </p>
             )}
           </div>
@@ -618,13 +638,22 @@ export function GiftRowEditor({
             tone="emerald"
             layout="inline"
             value={gift.specialTreatmentType ?? "none"}
-            onChange={(v) =>
-              set({
+            onChange={(v) => {
+              const typePatch: Partial<PriorGift> = {
                 specialTreatmentType: v === "none" ? undefined : (v as "startup" | "family_business"),
                 // 특례 타입 초기화 시 priorSpecialTaxPaid도 초기화
                 ...(v === "none" ? { priorSpecialTaxPaid: undefined } : {}),
-              })
-            }
+              };
+              // 상속세 모드 — 일반 산식 ↔ 특례 산식이 바뀌므로 기납부 증여세 자동값을 다시 계산한다.
+              // 이력 채움 행·직접 입력값은 덮지 않는다 — 바꾸기 전 행으로 판정(수정하면 sourceCalculationId가 지워진다).
+              const recompute =
+                !showGiftPhaseA &&
+                !isCorporate &&
+                siblings !== undefined &&
+                !gift.sourceCalculationId &&
+                (!gift.giftTaxPaid || isAutoPriorGiftTax(siblings, index));
+              set({ ...typePatch, ...(recompute ? computeTaxPatch({ ...gift, ...typePatch }) : {}) });
+            }}
             options={[
               { value: "none", label: "일반 증여" },
               { value: "startup", label: "창업자금 §30의5" },
@@ -635,6 +664,12 @@ export function GiftRowEditor({
           {checkSpecialTreatmentEraRule(gift) && (
             <p data-testid="prior-gift-special-before-enactment" className="text-caption text-amber-700 dark:text-amber-400">
               ⚠️ {checkSpecialTreatmentEraRule(gift)}
+            </p>
+          )}
+          {/* 2008.1.1. 전 창업자금 행 — 그 시행본 연령 요건 안내만(과세 사실 기록 행이라 나이를 묻지 않는다) */}
+          {priorSpecialTreatmentAgeNotice(gift) && (
+            <p data-testid="prior-gift-special-age-era" className="text-caption text-muted-foreground">
+              {priorSpecialTreatmentAgeNotice(gift)}
             </p>
           )}
           {gift.specialTreatmentType === "startup" && (
@@ -657,6 +692,16 @@ export function GiftRowEditor({
               ⓘ §30의5⑩ — 창업자금·가업승계 특례 증여세액은 상속세 산출세액에서 전액 직접 공제됩니다 (§28 안분 한도 미적용). 증여 당시 납부한 증여세를 아래 &quot;기납부 증여세&quot; 란에 입력하세요.
             </p>
           )}
+          {specialDirectTaxReason === "multi_donee" && (
+            <p data-testid="prior-gift-special-multi-donee" className="text-caption text-amber-700 dark:text-amber-400">
+              ⚠️ {SPECIAL_PRIOR_MULTI_DONEE_NOTE}
+            </p>
+          )}
+          {specialDirectTaxReason === "no_donee" && (
+            <p data-testid="prior-gift-special-no-donee" className="text-caption text-amber-700 dark:text-amber-400">
+              ⚠️ {SPECIAL_PRIOR_NO_DONEE_NOTE}
+            </p>
+          )}
           {/* 기납부 특례세액 — 특례 타입 선택 시 노출 (증여세 모드: §30의5①후단 차감 / 상속세 모드: §30의5⑩ 공제 분자) */}
           {gift.specialTreatmentType && (
             <CurrencyInput
@@ -670,7 +715,7 @@ export function GiftRowEditor({
                   ? (gift.priorSpecialTaxPaid && gift.priorSpecialTaxPaid > 0
                       ? String(gift.priorSpecialTaxPaid)
                       : "")
-                  : (gift.giftTaxPaid > 0 ? String(gift.giftTaxPaid) : "")
+                  : (displayGiftTaxPaid > 0 ? String(displayGiftTaxPaid) : "")
               }
               onChange={(v) =>
                 showGiftPhaseA

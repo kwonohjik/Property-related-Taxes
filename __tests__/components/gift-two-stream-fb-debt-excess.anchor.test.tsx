@@ -32,7 +32,7 @@ function run(debt: number) {
     isGenerationSkip: false,
     isMinorDonee: false,
     deductionInput: { donorRelation: "lineal_ascendant_adult", priorUsedDeduction: 0 },
-    creditInput: { isFiledOnTime: true, specialTreatment: "family_business", familyBusinessYears: 15 },
+    creditInput: { isFiledOnTime: true, specialTreatment: "family_business", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65, familyBusinessYears: 15 },
   };
   return calcGiftTax(input);
 }

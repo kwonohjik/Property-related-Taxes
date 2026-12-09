@@ -66,7 +66,7 @@ function makeInput(overrides: Partial<GiftTaxInput>): GiftTaxInput {
 function startupCredit(overrides: Partial<GiftTaxCreditInput> = {}): GiftTaxCreditInput {
   return {
     ...BASE_CREDIT,
-    specialTreatment: "startup",
+    specialTreatment: "startup", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65,
     startupInvestmentCompleted: true,
     ...overrides,
   };
@@ -75,7 +75,7 @@ function startupCredit(overrides: Partial<GiftTaxCreditInput> = {}): GiftTaxCred
 function familyCredit(overrides: Partial<GiftTaxCreditInput> = {}): GiftTaxCreditInput {
   return {
     ...BASE_CREDIT,
-    specialTreatment: "family_business",
+    specialTreatment: "family_business", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65,
     ...overrides,
   };
 }

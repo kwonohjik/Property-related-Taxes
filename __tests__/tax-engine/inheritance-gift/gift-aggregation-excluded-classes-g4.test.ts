@@ -141,7 +141,7 @@ describe("G-4 H-30 — 2스트림(조특법 특례) 경로 합산배제 격리",
     isGenerationSkip: false,
     isMinorDonee: false,
     deductionInput: { donorRelation: "lineal_ascendant_adult", priorUsedDeduction: 0 },
-    creditInput: { isFiledOnTime: true, specialTreatment: "startup", startupInvestmentCompleted: true },
+    creditInput: { isFiledOnTime: true, specialTreatment: "startup", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65, startupInvestmentCompleted: true },
   };
 
   it("[H30-BASE] 합산배제 자산 없음 → 현행 2스트림 동작 보존", () => {

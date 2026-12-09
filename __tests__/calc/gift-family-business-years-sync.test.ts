@@ -36,6 +36,9 @@ function makeForm(overrides: Partial<FormState> = {}): FormState {
         corporateTotalAssets: 1_000_000_000,
       } as EstateItem,
     ],
+    // §30의5①·§30의6① 연령 요건 — 전 구간 충족값(미입력이면 ⑧·⑫가 막는다 · RO2612 확인 필요 4)
+    specialTreatmentDoneeAge: "30",
+    specialTreatmentDonorAge: "65",
     ...overrides,
   };
 }

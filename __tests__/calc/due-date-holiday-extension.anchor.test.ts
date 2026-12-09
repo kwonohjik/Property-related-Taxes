@@ -32,6 +32,11 @@ describe("증여세 연부연납 15년 — 신청할 수 있는 마지막 날로
   const base = {
     giftDate: "2023-09-15",
     specialTreatment: "family_business",
+    // §71②2호가 15년은 특례 적격(연령 §30의6①·영위 10년)일 때만 — 요건을 갖춘 사례
+    startupInvestmentCompleted: false,
+    familyBusinessYears: "",
+    specialTreatmentDoneeAge: "30",
+    specialTreatmentDonorAge: "65",
     installmentEnabled: true,
     installmentYears: "10",
     installmentPermitDate: "",

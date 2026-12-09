@@ -47,7 +47,8 @@ function form(
   giftItems: EstateItem[],
   specialTreatment: "" | "startup" | "family_business",
 ) {
-  return { ...INITIAL_FORM, giftDate: "2025-01-15", giftItems, specialTreatment };
+  // 연령 요건(§30의5①·§30의6①) 충족값 — 미입력이면 ⑧이 막는다(RO2612 확인 필요 4)
+  return { ...INITIAL_FORM, giftDate: "2025-01-15", giftItems, specialTreatment, specialTreatmentDoneeAge: "30", specialTreatmentDonorAge: "65" };
 }
 
 function zodInput(
@@ -66,6 +67,8 @@ function zodInput(
     creditInput: {
       isFiledOnTime: true,
       specialTreatment,
+      specialTreatmentDoneeAge: 30,
+      specialTreatmentDonorAge: 65,
       ...(specialTreatment === "startup"
         ? { startupInvestmentCompleted: true }
         : {}),

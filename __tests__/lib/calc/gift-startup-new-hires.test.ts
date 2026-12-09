@@ -46,6 +46,8 @@ function makeStartupInput(overrides: Partial<GiftTaxInput> = {}): GiftTaxInput {
       isFiledOnTime: true,
       specialTreatment: "startup",
       startupInvestmentCompleted: true,
+      specialTreatmentDoneeAge: 30,
+      specialTreatmentDonorAge: 65,
       startupNewHiresAtLeast10: true,
     },
     ...overrides,
@@ -70,6 +72,8 @@ describe("[GM-G] startupNewHiresAtLeast10 — schema round-trip + 엔진 도달 
         isFiledOnTime: true,
         specialTreatment: "startup",
         startupInvestmentCompleted: true,
+        specialTreatmentDoneeAge: 30,
+        specialTreatmentDonorAge: 65,
         startupNewHiresAtLeast10: false,
       },
     });
@@ -124,6 +128,8 @@ describe("[GM-G] startupNewHiresAtLeast10 — schema round-trip + 엔진 도달 
         isFiledOnTime: true,
         specialTreatment: "startup",
         startupInvestmentCompleted: true,
+        specialTreatmentDoneeAge: 30,
+        specialTreatmentDonorAge: 65,
         startupNewHiresAtLeast10: false, // 고용 미달 → 50억 한도
       },
     });
