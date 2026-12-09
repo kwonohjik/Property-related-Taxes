@@ -35,6 +35,8 @@ import { marriageBirthBeforeEra } from "@/lib/calc/gift-required-inputs";
 import { MARRIAGE_BIRTH_BEFORE_ERA_MESSAGE } from "@/lib/calc/gift-required-inputs";
 import { specialTreatmentEraMessage } from "@/lib/calc/special-treatment-era-rule";
 import { checkSpecialTreatmentLimitRule } from "@/lib/calc/special-treatment-era-rule";
+import { inheritancePriorSpecialDoneeIssue } from "@/lib/calc/special-treatment-relation-rule";
+import { giftPriorSpecialDonorIssue } from "@/lib/calc/special-treatment-relation-rule";
 import { specialPriorGiftDirectTaxIssue } from "@/lib/calc/prior-gift-auto-tax";
 import { specialTreatmentAgeInputIssue } from "@/lib/calc/special-treatment-era-rule";
 import { vacancyPortionIssue } from "@/lib/calc/estate-item-vacancy-validate";
@@ -106,7 +108,10 @@ interface InheritanceRequiredShape {
   estateItems: readonly unknown[];
   deathDate: string;
   preGiftsWithin10Years?: readonly unknown[];
-  heirs: Pick<Heir, "relation" | "birthDate" | "residentNumber">[];
+  heirs: Pick<
+    Heir,
+    "id" | "relation" | "birthDate" | "residentNumber" | "substituteRole" | "substituteForRelation" | "isGenerationSkipBeneficiary"
+  >[];
   deductionInput: Pick<
     InheritanceDeductionInput,
     "casualtyLoss" | "ancillaryLandArea" | "buildingFootprintArea" | "ancillaryLandRegion" | "ancillaryLandStdPrice"
@@ -130,6 +135,9 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
     add(ctx, ["preGiftsWithin10Years"], FAMILY_BUSINESS_MULTI_DONEE_MESSAGE);
   if (familyBusinessMultiDoneeAutoTaxBase(d.creditInput?.priorGifts as PriorGift[] | undefined))
     add(ctx, ["creditInput", "priorGifts"], FAMILY_BUSINESS_MULTI_DONEE_MESSAGE);
+  // 조특법 §30의5①·§30의6① 특례 증여자 요건 — 상속인 관계로 판정(공용 priorGiftSchema 금지 · ⑧ validateInheritanceTaxInput과 같은 술어)
+  refineSpecialDonee(d.preGiftsWithin10Years as PriorGift[] | undefined, d.heirs, ["preGiftsWithin10Years"], ctx);
+  refineSpecialDonee(d.creditInput?.priorGifts as PriorGift[] | undefined, d.heirs, ["creditInput", "priorGifts"], ctx);
   // 조특법 §30의5①·§30의6① 한도 초과 특례 행 — ⑧ validateInheritanceTaxInput과 같은 술어 (결정 2-1 ①)
   refineSpecialTreatmentLimit(d.preGiftsWithin10Years as PriorGift[] | undefined, ["preGiftsWithin10Years"], ctx);
   refineSpecialTreatmentLimit(d.creditInput?.priorGifts as PriorGift[] | undefined, ["creditInput", "priorGifts"], ctx);
@@ -203,6 +211,9 @@ export function refineGiftRequiredInputs(data: GiftRequiredShape, ctx: Ctx): voi
   data.priorGiftsWithin10Years.forEach((p, i) => {
     for (const f of missingPriorRoundInputs(p, data.donor, data.giftDate))
       add(ctx, ["priorGiftsWithin10Years", i, f], PRIOR_MESSAGES[f]);
+    // 조특법 §30의5①·§30의6① 특례 증여자 요건 — 행의 donor로 판정(공용 priorGiftSchema 금지 · ⑧ priorGiftRowsError와 같은 술어)
+    const specialDonor = giftPriorSpecialDonorIssue(p);
+    if (specialDonor) add(ctx, ["priorGiftsWithin10Years", i, "specialTreatmentType"], specialDonor);
   });
   const nomineeBlock = nomineeAggregationGate({
     giftItems: data.giftItems,
@@ -215,6 +226,19 @@ export function refineGiftRequiredInputs(data: GiftRequiredShape, ctx: Ctx): voi
   if (nomineeBlock) add(ctx, nomineeBlock.path, nomineeBlock.message);
   if (foreignGiftTaxBaseMissing(data.creditInput.foreignTaxPaid, data.creditInput.foreignGiftTaxBase))
     add(ctx, ["creditInput", "foreignGiftTaxBase"], "외국납부세액이 있으면 국외 증여재산 과세표준이 필요합니다 (상속세 및 증여세법 §59 · 같은 법 시행령 §48에서 준용하는 §21① 한도)");
+}
+
+/** 상속세 사전증여 특례 행 수증자 관계 — 회차 경로마다 같은 문구(⑧은 「사전증여 N: …」) */
+function refineSpecialDonee(
+  rows: PriorGift[] | undefined,
+  heirs: InheritanceRequiredShape["heirs"],
+  base: Path,
+  ctx: Ctx,
+): void {
+  (rows ?? []).forEach((g, i) => {
+    const m = inheritancePriorSpecialDoneeIssue(g, heirs);
+    if (m) add(ctx, [...base, i, "specialTreatmentType"], m);
+  });
 }
 
 /** 상속세 사전증여 특례 행 한도 초과 — 회차 경로마다 같은 문구(⑧은 「사전증여 N: …」) */
