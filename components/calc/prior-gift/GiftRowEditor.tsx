@@ -47,6 +47,7 @@ import { SPECIAL_PRIOR_AUTO_TAX_NOTE } from "@/lib/calc/special-treatment-era-ru
 import { isAutoPriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
 import { applySpecialPriorGiftTaxMigration } from "@/lib/calc/prior-gift-auto-tax";
 import { specialPriorGiftDirectTaxReason } from "@/lib/calc/prior-gift-auto-tax";
+import { familyBusinessPre2020OtherDoneeNotice } from "@/lib/calc/special-treatment-era-rule";
 import { GiftTaxBaseModeBlock } from "@/components/calc/prior-gift/GiftTaxBaseModeBlock";
 import { needsSameDonorAnswer } from "@/lib/tax-engine/gift-prior-aggregation";
 import { GiftRowSameDonorBlock } from "@/components/calc/prior-gift/GiftRowSameDonorBlock";
@@ -256,6 +257,11 @@ export function GiftRowEditor({
   const specialDirectTaxReason =
     !showGiftPhaseA && siblings && index < siblings.length
       ? specialPriorGiftDirectTaxReason(siblings.map((g, i) => (i === index ? gift : g)), index)
+      : null;
+  // §30의6② 1인 의제 한도 누적에 2020.1.1. 전 다른 수증자 가업승계 특례 행을 넣지 않는다는 안내(사용자 결정 2-1)
+  const pre2020OtherDoneeNotice =
+    !showGiftPhaseA && siblings && index < siblings.length
+      ? familyBusinessPre2020OtherDoneeNotice(siblings.map((g, i) => (i === index ? gift : g)), index)
       : null;
 
   // 세액 입력란 수동 수정 — userTouchedTax 플래그 set 후 자동 덮어쓰기 차단
@@ -663,6 +669,7 @@ export function GiftRowEditor({
             showGiftPhaseA={showGiftPhaseA}
             showSpecialType={showSpecialType}
             specialDirectTaxReason={specialDirectTaxReason}
+            pre2020OtherDoneeNotice={pre2020OtherDoneeNotice}
           />
           {/* 기납부 특례세액 — 특례 타입 선택 시 노출 (증여세 모드: §30의5①후단 차감 / 상속세 모드: §30의5⑩ 공제 분자) */}
           {gift.specialTreatmentType && (

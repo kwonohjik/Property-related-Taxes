@@ -798,6 +798,18 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
     ],
     keywordMode: "ALL",
   },
+  // ── 조특령 §27의6② 가업승계 특례 수증자 2인 이상 각자 세액 — KoreanLaw MCP 현행(시행 2026.12.3.) 실독 2026-12-10 ──
+  {
+    // inheritance-gift.ts TAX_CREDIT.FAMILY_BUSINESS_MULTI_DONEE_TAX_METHOD — 증여세 ⑤ 안내(GiftSpecialTreatmentSection)
+    id: "TAX_CREDIT.FAMILY_BUSINESS_MULTI_DONEE_TAX_METHOD",
+    citation: "조특령 §27의6②",
+    keywords: [
+      "2인 이상의 거주자가 같은 날에 주식등을 증여받은 경우",
+      "다른 거주자가 해당 가업의 주식등을 증여받고",
+      "그 다른 거주자를 해당 주식등의 수증자로 보아",
+    ],
+    keywordMode: "ALL",
+  },
   // ── 가업승계 증여세 과세특례 가업자산상당액 — KoreanLaw MST 288915 실독(2026-11-28) ──
   {
     id: "GIFT_DECREE.FAMILY_BUSINESS_ASSET_EQUIVALENT",

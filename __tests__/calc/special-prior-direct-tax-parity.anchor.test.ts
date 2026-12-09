@@ -115,7 +115,9 @@ describe("§30의6② 가업승계 수증자 2명 이상(2020.1.1. 이후 증여
   });
 
   it("형제 행을 고친 뒤 목록 갱신이 이 행 자동값을 0으로 비워도 ⑧·⑫가 막는다(같은 저장 데이터 → 어느 경로든 차단)", () => {
-    const next = [stored[0], { ...stored[1], giftAmount: 51 * EOK }];
+    // 형제 행 금액은 한도 안(50억 + 45억 ≤ 2021 한도 100억)으로 둔다 — RO2612 별건 2(§30의6② 1인 의제 한도 누적)부터
+    // 51억(합 101억)이면 ⑧ 첫 문구가 한도 문구로 바뀐다. 이 테스트의 검사 대상은 직접 입력 차단이라 단언은 그대로 두고 픽스처만 바꿨다.
+    const next = [stored[0], { ...stored[1], giftAmount: 45 * EOK }];
     const out = refreshAggregatedPriorGiftTaxes(stored, next);
     expect(out[0].giftTaxPaid).toBe(0);
     expectBlocked(out, 0, SPECIAL_PRIOR_MULTI_DONEE_NOTE);

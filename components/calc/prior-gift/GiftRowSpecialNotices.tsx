@@ -27,9 +27,18 @@ interface Props {
   showGiftPhaseA: boolean;
   showSpecialType: boolean;
   specialDirectTaxReason: ReturnType<typeof specialPriorGiftDirectTaxReason>;
+  /** 상속세 모드 2020.1.1. 이후 가업승계 행 — 2020 전 다른 수증자 특례 행 포함 여부 확인 필요(`familyBusinessPre2020OtherDoneeNotice`) */
+  pre2020OtherDoneeNotice?: string | null;
 }
 
-export function GiftRowSpecialNotices({ gift, heirs, showGiftPhaseA, showSpecialType, specialDirectTaxReason }: Props) {
+export function GiftRowSpecialNotices({
+  gift,
+  heirs,
+  showGiftPhaseA,
+  showSpecialType,
+  specialDirectTaxReason,
+  pre2020OtherDoneeNotice,
+}: Props) {
   const eraIssue = checkSpecialTreatmentEraRule(gift);
   const ageNotice = priorSpecialTreatmentAgeNotice(gift);
   // 특례 증여자 요건(조특법 §30의5①·§30의6①) — 증여세 행은 행의 증여자, 상속세 행은 수증자(상속인) 관계로 판정
@@ -105,6 +114,11 @@ export function GiftRowSpecialNotices({ gift, heirs, showGiftPhaseA, showSpecial
       {nonHeirLimitNotice && (
         <p data-testid="prior-gift-special-non-heir-limit" className="text-caption text-amber-700 dark:text-amber-400">
           ⚠️ {nonHeirLimitNotice}
+        </p>
+      )}
+      {pre2020OtherDoneeNotice && (
+        <p data-testid="prior-gift-special-fb-pre2020-other-donee" className="text-caption text-amber-700 dark:text-amber-400">
+          ⚠️ {pre2020OtherDoneeNotice}
         </p>
       )}
       {noDoneeExclusionNotice && (

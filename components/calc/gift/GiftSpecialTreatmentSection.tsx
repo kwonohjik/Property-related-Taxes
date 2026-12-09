@@ -21,6 +21,7 @@ import { specialTreatmentExclusionNotice } from "@/lib/calc/gift-special-treatme
 import { startupHasHiringBranch } from "@/lib/calc/special-treatment-era-rule";
 import { startupLimitNotice } from "@/lib/calc/special-treatment-era-rule";
 import { familyBusinessYearsHint } from "@/lib/calc/special-treatment-era-rule";
+import { familyBusinessMultiDoneeGiftNotice } from "@/lib/calc/special-treatment-era-rule";
 import type { SpecialExclusionPrior } from "@/lib/tax-engine/gift-special-exclusion-gate";
 
 export function GiftSpecialTreatmentSection({
@@ -34,6 +35,7 @@ export function GiftSpecialTreatmentSection({
   exclusionPriors: ReadonlyArray<SpecialExclusionPrior>;
 }) {
   const exclusionNotice = specialTreatmentExclusionNotice(form, exclusionPriors);
+  const multiDoneeNotice = familyBusinessMultiDoneeGiftNotice(form.specialTreatment, form.giftDate);
   return (
     <div className="rounded-lg border border-emerald-200 bg-emerald-50/40 p-4 space-y-3 dark:bg-emerald-950/40">
       <div className="space-y-2">
@@ -84,6 +86,12 @@ export function GiftSpecialTreatmentSection({
         {exclusionNotice && (
           <p data-testid="gift-special-exclusion" className="text-caption text-amber-700 dark:text-amber-400">
             ⚠️ {exclusionNotice}
+          </p>
+        )}
+        {/* 조특법 §30의6② 2인 이상 1인 의제(2020.1.1. 이후 증여) — 안내만(조특령 §27의6②2호 사전증여 행 경로) */}
+        {multiDoneeNotice && (
+          <p data-testid="gift-special-fb-multi-donee" className="text-caption text-amber-700 dark:text-amber-400">
+            ⚠️ {multiDoneeNotice}
           </p>
         )}
       </div>
