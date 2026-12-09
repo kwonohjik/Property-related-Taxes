@@ -112,6 +112,8 @@ export function buildBurdenedGiftGiftTax(params: {
     // §57 할증과세액 echo — 결과 행이 산출세액 + 할증 − 공제 = 결정세액으로 맞도록(R-c04-01). 산식 불변.
     generationSkipSurcharge: giftResult.generationSkipSurcharge,
     filingCredit: giftResult.creditDetail.filingCredit,
+    // §69 연도율 echo — 결과 표 「신고세액공제 (N%)」 표시용(산식 불변).
+    filingCreditRate: giftResult.creditDetail.filingCreditRate,
     // §58 기납부세액공제 — calcGiftTaxCredits 결과의 giftTaxCredit(= priorPaidCredit) (PR3)
     priorGiftCredit: giftResult.creditDetail.giftTaxCredit,
     finalTax: giftResult.finalTax,
