@@ -29,8 +29,10 @@ const MANIFEST = "lib/legal-verification/manifest/additions-inheritance-decree.t
  *   **차단**하면서 그 근거로만 인용한다(계산에 쓰지 않는다).
  * - §31의6: 2016.2.5. 전 상장이익 계산(현행 §31의3 — 현행 본문 NOT_FOUND, KoreanLaw 2026-12-05).
  *   `listing-gain-judge.ts`·`listing-gain.ts`가 취득 2016.2.5. 전 구간을 **차단**하는 문구에만 인용한다.
+ * - §31의9: 2016.2.5. 전 재산사용·용역제공 이익 계산(현행 §32 — 현행 본문 NOT_FOUND, KoreanLaw 2026-12-09).
+ *   `property-service-use-era.ts`가 증여일 2016.2.5. 전 구간을 **차단**하는 문구에만 인용한다.
  */
-const HISTORICAL_ONLY = new Set(["34의2", "31의6"]);
+const HISTORICAL_ONLY = new Set(["34의2", "31의6", "31의9"]);
 
 function engineSources(): { file: string; src: string }[] {
   return readdirSync(ENGINE_DIR)
@@ -78,6 +80,10 @@ describe("SC-7-h — 증여의제 엔진의 상증령 인용 ↔ 개정 감시 �
     const files = cited.get("34의2") ?? [];
     expect(files.length).toBeGreaterThan(0);
     expect(files.every((f) => f.includes("era"))).toBe(true);
+    // §31의9(2016.2.5. 전 재산사용·용역제공)도 같은 규칙 — 구법 서술 파일(`property-service-use-era.ts`)에서만 인용된다.
+    const psuFiles = cited.get("31의9") ?? [];
+    expect(psuFiles.length).toBeGreaterThan(0);
+    expect(psuFiles.every((f) => f.includes("era"))).toBe(true);
   });
 
   it("[DC-3] 감사 배치가 「미등재」로 적은 6건 중 5건은 애초에 시행령 인용이 아니다 (재기재 방지)", () => {
