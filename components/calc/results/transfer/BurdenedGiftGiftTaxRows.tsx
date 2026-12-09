@@ -8,6 +8,7 @@
  */
 import type { TransferBurdenedGiftBreakdown } from "@/lib/tax-engine/types/transfer-burdened-gift.types";
 import { GIFT } from "@/lib/tax-engine/legal-codes/inheritance-gift";
+import { ratePercent } from "@/lib/tax-engine/tax-utils";
 
 // ⚠️ `Record<string, string>`이라 키 커버리지 가드가 없다 — `DonorRelation` 확장 시 함께 볼 것.
 const RELATION_LABEL: Record<string, string> = {
@@ -75,7 +76,12 @@ export function BurdenedGiftGiftTaxRows({ giftTax }: { giftTax: GiftTax }) {
         </tr>
       )}
     <tr>
-      <td className="py-1 pr-2 pl-3">{"  └ 신고세액공제 (3%)"}</td>
+      <td className="py-1 pr-2 pl-3">
+        {/* §69 연도율(증여일 기준). 율 echo가 없던 옛 이력은 율을 적지 않는다 — 3%로 가정하면 2019 전 증여일분이 틀린다 */}
+        {giftTax.filingCreditRate !== undefined
+          ? `  └ 신고세액공제 (${ratePercent(giftTax.filingCreditRate)}%)`
+          : "  └ 신고세액공제"}
+      </td>
       <td className="text-right font-mono tabular-nums whitespace-nowrap">-{fmt(giftTax.filingCredit)}</td>
     </tr>
     <tr className="font-semibold bg-fuchsia-100/70 dark:bg-fuchsia-900/40">

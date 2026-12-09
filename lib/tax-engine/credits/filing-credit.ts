@@ -91,7 +91,7 @@ export interface FilingCreditResult {
 export function calcFilingCredit(input: FilingCreditInput): FilingCreditResult {
   const { isFiledOnTime, taxBeforeFilingCredit, referenceDate, roundHalfUp } = input;
   const appliedRate = resolveFilingCreditRate(referenceDate);
-  const ratePct = appliedRate * 100;
+  const ratePct = ratePercent(appliedRate);
 
   if (!isFiledOnTime || taxBeforeFilingCredit <= 0) {
     return {

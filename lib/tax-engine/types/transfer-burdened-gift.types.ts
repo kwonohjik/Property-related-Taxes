@@ -690,8 +690,10 @@ export interface TransferBurdenedGiftBreakdown {
      * `finalTax` = computedTax + 이 값 − 공제. 이 echo가 없던 저장 결과는 undefined(R-c04-01).
      */
     generationSkipSurcharge?: number;
-    /** 신고세액공제 (§69 3%) */
+    /** 신고세액공제 (§69 — 증여일 기준 연도율: 2016 이전 10%·2017 7%·2018 5%·2019 이후 3%) */
     filingCredit: number;
+    /** §69 적용 공제율 echo(`creditDetail.filingCreditRate` — 산식 불변). 이 echo 전 저장 결과는 undefined → 율 없이 표시 */
+    filingCreditRate?: number;
     /**
      * §58 기납부세액공제 — 사전증여 산출세액 안분 공제액 (PR3).
      * = Min(직전 증여 산출세액, floor(금번 산출세액 × 직전 과세표준 / 합산 과세표준)).
