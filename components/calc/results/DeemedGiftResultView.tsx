@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { RelatedCorpResultSection } from "./RelatedCorpResultSection";
+import { BusinessOpportunityResultSection } from "./BusinessOpportunityResultSection";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import {
   ExpandToggleButton,
@@ -673,6 +674,11 @@ export function DeemedGiftResultView({
       {/* ── §41의2 초과배당 전용 상세 섹션 ── */}
       {result.excessDividendDetail && (
         <ExcessDividendDetailSection detail={result.excessDividendDetail} />
+      )}
+
+      {/* ── §45의4 사업기회 — 당초 증여의제이익 산출근거 ── */}
+      {result.businessOpportunityDetail && (
+        <BusinessOpportunityResultSection detail={result.businessOpportunityDetail} />
       )}
 
       {/* ── §42의3 재산취득 후 가치증가 — 적용요건 echo ── */}

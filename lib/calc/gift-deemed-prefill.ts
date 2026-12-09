@@ -86,7 +86,7 @@ function deemedGiftItemFlags(result: DeemedGiftAnyResult) {
 function sec68ProvisoFields(
   form: DeemedFormState,
 ): Pick<GiftFormState, "statutoryDeadline" | "filingDeadlineBasis"> {
-  const fye = form.type === "related_corp" ? form.giftDate : form.scCorpFiscalYearEndDate;
+  const fye = form.type === "related_corp" || form.type === "business_opportunity" ? form.giftDate : form.scCorpFiscalYearEndDate;
   const due = getSec68ProvisoGiftFilingDueDates(fye, form.corpHonestFilingConfirm);
   return {
     filingDeadlineBasis: "sec68_1_proviso",
@@ -450,7 +450,7 @@ function buildPrefillCore(
     donor: "",
     // §45의3·§45의5가 위 분기를 타지 못한 경우(결과 형태가 달라 조기 반환이 안 된 경우)에도
     // 단서 표지는 반드시 실어 보낸다 — 표지가 빠지면 마법사가 본문 기한으로 조용히 넘어간다.
-    ...(result.type === "related_corp" || result.type === "specific_corp"
+    ...(result.type === "related_corp" || result.type === "specific_corp" || result.type === "business_opportunity"
       ? sec68ProvisoFields(form)
       : {}),
     ...listingGainDeadlineFields(result),

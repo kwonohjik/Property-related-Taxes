@@ -600,3 +600,51 @@ export interface RelatedCorpInput {
   intermediaryCorps: RcIntermediaryCorpItem[];
   salesPartners: RcSalesPartner[];
 }
+
+/**
+ * §45의4 특수관계법인으로부터 제공받은 사업기회로 발생한 이익의 증여 의제 — 엔진 입력(당초 증여의제이익 ①·영 ⑤).
+ * 정산(③·영 ⑥)은 범위 밖이다. 설계: `docs/02-design/features/gift-45-4-business-opportunity.design.md`.
+ * 수증자 1인(지배주주등 중 한 사람) 기준 — 별지 제10호의4서식이 수증자별로 작성되는 것과 같다.
+ */
+export interface BusinessOpportunityInput {
+  /** 개시사업연도 종료일 = 증여시기(법 §45의4①) */
+  fiscalYearEndDate?: string;
+  /** 개시사업연도의 월 수(1~12) — 법 §45의4① 계산식 「÷ 개시사업연도의 월 수 × 12」 */
+  fiscalYearMonths: number;
+  /**
+   * 수혜법인 이익 산정 방식(영 §34의4③):
+   *   "division"    — 사업부문 영업이익을 계산할 수 있다(본문) → `divisionProfit`
+   *   "sales_ratio" — 부문 회계 미구분 등(단서) → 시행규칙 §10의9② 매출액 비율 안분
+   */
+  profitMode: "division" | "sales_ratio";
+  /** division: 세무조정 후 사업부문 영업이익(원, 손실이면 음수) */
+  divisionProfit?: number;
+  /** sales_ratio: 세무조정 후 전체 영업이익(원, 손실이면 음수) */
+  totalOperatingProfit?: number;
+  /** sales_ratio: 사업기회를 제공받은 부문의 매출액(원) */
+  divisionSales?: number;
+  /** sales_ratio: 전체 매출액(원) */
+  totalSales?: number;
+  /** 수혜법인 법인세 산출세액(법인세법 §55의2 토지등 양도소득 법인세 제외, 원) — 영 §34의4④1호 */
+  corpTaxComputed: number;
+  /** 법인세액의 공제·감면액(원) — 영 §34의4④1호 */
+  corpTaxCredits: number;
+  /** 수혜법인 각 사업연도의 소득금액(법인세법 §14, 원) — 영 §34의4④2호 분모 */
+  corpIncome: number;
+  /** 수증자의 수혜법인 주식보유비율(직접+간접, 개시사업연도 종료일 기준 — 법 §45의4④) */
+  doneeRatio: { numer: number; denom: number };
+  /** 지배주주등(지배주주와 그 친족) 합계 주식보유비율 — 30% 요건(법 §45의4①) */
+  groupRatio: { numer: number; denom: number };
+  /** 제공법인이 지배주주와 영 §2의2①3호~8호 관계에 있는 법인(영 §34의4①) */
+  providerRelated: boolean;
+  /** 제공법인이 조특법상 중소기업 — 과세 제외(영 §34의4⑦) */
+  providerIsSme: boolean;
+  /** 제공법인에 대한 수혜법인의 주식보유비율이 50% 이상 — 과세 제외(영 §34의4⑧) */
+  providerOwnedByBeneficiary50: boolean;
+  /** 임대차·입점계약 등 시행규칙 §10의9①의 방법으로 제공받았다(영 §34의4②) */
+  provisionMethodMet: boolean;
+  /** 수혜법인 사업연도 말일부터 증여세 신고기한까지 수증자가 받은 배당소득(원) — 영 §34의4⑤ */
+  dividendIncome?: number;
+  /** 수혜법인 사업연도 말일의 배당가능이익(법인세법 시행령 §86의2①, 원) — 영 §34의4⑤ 분모 */
+  distributableProfit?: number;
+}

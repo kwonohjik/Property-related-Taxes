@@ -489,6 +489,20 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
     ],
     keywordMode: "ALL",
   },
+  {
+    // GIFT.BUSINESS_OPPORTUNITY — 사업기회 제공 증여의제(`business-opportunity.ts`).
+    // 요건(30%)·증여시기(개시사업연도 종료일)·보유비율 기준일(④)·신고기한(②)을 문언으로 고정한다.
+    id: "INH.GIFT_DEEMED_BUSINESS_OPPORTUNITY",
+    citation: "상증법 §45의4",
+    keywords: [
+      "특수관계법인으로부터 제공받은 사업기회로 발생한 이익의 증여 의제",
+      "주식보유비율이 100분의 30 이상인 법인",
+      "의 종료일에 그 수혜법인의 지배주주등이 다음 계산식에 따라 계산한 금액",
+      "지배주주등의 주식보유비율은 개시사업연도 종료일을 기준으로 적용한다",
+      "과세표준의 신고기한이 속하는 달의 말일부터 3개월이 되는 날로 한다",
+    ],
+    keywordMode: "ALL",
+  },
 
   // ── 증여세 납부의무·무체재산권 평가·경정청구 특례 (커버리지 보강) ────────
   {

@@ -13,6 +13,7 @@ import type { DeemedGiftUnionData } from "./gift-deemed-input";
 import { excessDividendNeedsGiftContext } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { valueIncreasePre2016Blocked } from "@/lib/tax-engine/gift-deemed/value-increase";
 import { VI_PRE2016_BLOCK_MESSAGE } from "@/lib/tax-engine/gift-deemed/value-increase";
+import { businessOpportunityEraBlock } from "@/lib/tax-engine/gift-deemed/business-opportunity";
 import { resolveExcessDividendIncomeTaxMode } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { excessDividendDonor } from "@/lib/tax-engine/gift-deemed/excess-dividend-prior";
 import { capitalBranchNeedsRelatedParty } from "@/lib/tax-engine/gift-deemed/capital-helpers";
@@ -356,6 +357,31 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
       need(!valueIncreasePre2016Blocked(data.eventDate), ["eventDate"], VI_PRE2016_BLOCK_MESSAGE);
       need(data.currentValue > 0, ["currentValue"], "사유발생일 현재 재산가액이 필요합니다 (§42의3)");
       break;
+    case "business_opportunity": {
+      // ⑧(`gift-deemed-validate-phase3.ts`)과 같은 요건 — 엔진은 미입력을 판정 보류로 읽는다
+      const boEnd = data.fiscalYearEndDate;
+      need(!!boEnd, ["fiscalYearEndDate"], "개시사업연도 종료일이 필요합니다 (§45의4① 증여시기)");
+      const boEra = businessOpportunityEraBlock(boEnd, data.fiscalYearMonths);
+      need(!boEra, ["fiscalYearEndDate"], boEra ?? "");
+      if (data.profitMode === "division")
+        need(data.divisionProfit !== undefined, ["divisionProfit"], "사업부문 영업이익이 필요합니다 (상증령 §34의4③)");
+      else {
+        need(data.totalOperatingProfit !== undefined, ["totalOperatingProfit"], "전체 영업이익이 필요합니다 (상증칙 §10의9②1호)");
+        need((data.totalSales ?? 0) > 0, ["totalSales"], "전체 매출액이 필요합니다 (상증칙 §10의9②2호)");
+        need((data.divisionSales ?? 0) > 0, ["divisionSales"], "사업기회를 제공받은 부문의 매출액이 필요합니다 (상증칙 §10의9②2호)");
+        need((data.divisionSales ?? 0) <= (data.totalSales ?? 0), ["divisionSales"], "부문 매출액이 전체 매출액보다 클 수 없습니다");
+      }
+      need(data.doneeRatio.numer > 0, ["doneeRatio"], "수증자의 주식보유비율이 필요합니다 (§45의4①)");
+      need(
+        data.doneeRatio.numer * data.groupRatio.denom <= data.groupRatio.numer * data.doneeRatio.denom,
+        ["doneeRatio"],
+        "수증자 비율이 지배주주등 합계 비율보다 클 수 없습니다",
+      );
+      need(data.groupRatio.numer <= data.groupRatio.denom, ["groupRatio"], "지배주주등 합계 비율은 100%를 넘을 수 없습니다");
+      if ((data.dividendIncome ?? 0) > 0)
+        need((data.distributableProfit ?? 0) > 0, ["distributableProfit"], "수혜법인의 배당가능이익이 필요합니다 (상증령 §34의4⑤ — 분모)");
+      break;
+    }
     case "free_loan":
       if (data.loanStartDate || data.loanEndDate) {
         need(!!data.loanStartDate, ["loanStartDate"], "대출 시작일이 필요합니다 (§41의4②)");

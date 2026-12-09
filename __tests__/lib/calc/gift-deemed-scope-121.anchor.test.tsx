@@ -43,6 +43,7 @@ const SCOPE_KEYWORD = {
   value_increase: "가치증가",
   specific_corp: "특정법인",
   related_corp: "특수관계법인",
+  business_opportunity: "사업기회",
 } satisfies Record<DeemedGiftType, string>;
 
 /** "§45의5" → [45, 5] · "§33" → [33, 0] */

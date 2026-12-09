@@ -19,7 +19,11 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 const ENGINE_DIR = "lib/tax-engine/gift-deemed";
-const MANIFEST = "lib/legal-verification/manifest/additions-inheritance-decree.ts";
+/** 상증령·상증칙 매니페스트 — 「증여의제 이익 계산」 절은 800줄 정책으로 별도 파일이다(본 파일이 펼쳐 넣는다) */
+const MANIFESTS = [
+  "lib/legal-verification/manifest/additions-inheritance-decree.ts",
+  "lib/legal-verification/manifest/additions-inheritance-decree-gift-deemed.ts",
+];
 
 /**
  * 구법 조문 — 현행 법제처 본문에 존재하지 않으므로 개정 감시 대상이 **될 수 없다**.
@@ -54,7 +58,7 @@ function citedDecreeArticles(): Map<string, string[]> {
 
 describe("SC-7-h — 증여의제 엔진의 상증령 인용 ↔ 개정 감시 매니페스트", () => {
   const cited = citedDecreeArticles();
-  const manifest = readFileSync(MANIFEST, "utf-8");
+  const manifest = MANIFESTS.map((p) => readFileSync(p, "utf-8")).join("\n");
 
   it("[DC-0] 스캐너가 실제로 무언가를 본다 (구별력 확보)", () => {
     // 0건이면 아래 단언은 무엇이든 통과한다 — 그 상태를 먼저 배제한다.

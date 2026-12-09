@@ -347,3 +347,26 @@ export const relatedCorpSchema = z.object({
     )
     .min(1),
 });
+// §45의4 사업기회 제공 — 순수 z.object(필수·시기 차단은 required-refines ⑫에서)
+export const businessOpportunitySchema = z.object({
+  type: z.literal("business_opportunity"),
+  // 법 §45의4① 증여시기 = 개시사업연도 종료일 (⑫ strip 방지 — 빠지면 시기 차단·신고기한 미도달)
+  fiscalYearEndDate: z.string().optional(),
+  fiscalYearMonths: z.number().int().min(1).max(12),
+  profitMode: z.enum(["division", "sales_ratio"]),
+  divisionProfit: z.number().int().optional(),
+  totalOperatingProfit: z.number().int().optional(),
+  divisionSales: z.number().int().min(0).optional(),
+  totalSales: z.number().int().min(0).optional(),
+  corpTaxComputed: z.number().int().min(0),
+  corpTaxCredits: z.number().int().min(0),
+  corpIncome: z.number().int(),
+  doneeRatio: ratioSchema,
+  groupRatio: ratioSchema,
+  providerRelated: z.boolean(),
+  providerIsSme: z.boolean(),
+  providerOwnedByBeneficiary50: z.boolean(),
+  provisionMethodMet: z.boolean(),
+  dividendIncome: z.number().int().min(0).optional(),
+  distributableProfit: z.number().int().min(0).optional(),
+});

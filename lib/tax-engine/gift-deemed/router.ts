@@ -21,6 +21,7 @@ import { calcOrgChangeGift } from "./org-change";
 import { calcValueIncreaseGift } from "./value-increase";
 import { calcSpecificCorpGift, calcSpecificCorpGiftMulti } from "./specific-corp";
 import { calcRelatedCorpGift } from "./related-corp";
+import { calcBusinessOpportunityGift } from "./business-opportunity";
 import { calcTrustBenefit } from "./trust-benefit";
 import { jointLiabilityExemptForDeemedType } from "./taxpayer-gate";
 import { forProfitDoneeGateApplies } from "./taxpayer-gate";
@@ -122,6 +123,8 @@ function dispatchDeemedGift(input: DeemedGiftInput): DeemedGiftResult {
         : calcSpecificCorpGift(input);
     case "related_corp":
       return calcRelatedCorpGift(input);
+    case "business_opportunity":
+      return calcBusinessOpportunityGift(input);
   }
 }
 // 🔴 「router 후처리」로 **계산을 바꾸는 것은 없다** — 금액·적용 여부는 `dispatchDeemedGift`의

@@ -111,6 +111,22 @@ const FIXTURES: Record<RouterType, DeemedGiftInput> = {
     intermediaryCorps: [],
     salesPartners: [],
   },
+  business_opportunity: {
+    type: "business_opportunity",
+    fiscalYearEndDate: "2024-12-31",
+    fiscalYearMonths: 12,
+    profitMode: "division",
+    divisionProfit: 1_000_000_000,
+    corpTaxComputed: 200_000_000,
+    corpTaxCredits: 0,
+    corpIncome: 2_000_000_000,
+    doneeRatio: { numer: 40, denom: 100 },
+    groupRatio: { numer: 40, denom: 100 },
+    providerRelated: true,
+    providerIsSme: false,
+    providerOwnedByBeneficiary50: false,
+    provisionMethodMet: true,
+  },
 } as Record<RouterType, DeemedGiftInput>;
 
 /** 단서 열거 **밖** — 증여자에게 연대납부의무가 성립한다. */
@@ -119,8 +135,8 @@ const ALL_TYPES = Object.keys(FIXTURES) as RouterType[];
 const ENUMERATED = ALL_TYPES.filter((t) => !NOT_ENUMERATED.includes(t));
 
 describe("「상증법」§4의2⑥ 단서 — 전 유형 연대납부의무 면제 표지", () => {
-  it("[JLT-0] 픽스처가 22개 유형을 모두 덮는다 (모집단 자체를 먼저 고정)", () => {
-    expect(ALL_TYPES).toHaveLength(22);
+  it("[JLT-0] 픽스처가 23개 유형을 모두 덮는다 (모집단 자체를 먼저 고정)", () => {
+    expect(ALL_TYPES).toHaveLength(23);
   });
 
   it.each(ENUMERATED)("[JLT-1] %s — 단서 열거 조문이므로 표지 true", (type) => {

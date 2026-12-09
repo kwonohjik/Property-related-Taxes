@@ -221,6 +221,25 @@ export interface DeemedPhase3Fields {
    * §45의3·§45의5 공통(한 번에 한 유형만 활성이다).
    */
   corpHonestFilingConfirm: boolean;
+  // ── §45의4 사업기회 제공 — 증여시기(개시사업연도 종료일)는 공통 `giftDate` ──
+  boFiscalYearMonths: string; // 개시사업연도 월 수(1~12)
+  boProfitMode: "division" | "sales_ratio"; // 영 §34의4③ 본문 / 단서(상증칙 §10의9②)
+  boDivisionProfit: string; // 세무조정 후 사업부문 영업이익
+  boTotalOperatingProfit: string; // 세무조정 후 전체 영업이익
+  boDivisionSales: string; // 사업기회를 제공받은 부문 매출액
+  boTotalSales: string; // 전체 매출액
+  boCorpTaxComputed: string; // 산출세액(토지등 양도소득 법인세 제외)
+  boCorpTaxCredits: string; // 공제·감면세액
+  boCorpIncome: string; // 각 사업연도 소득금액
+  boDoneeRatioPct: string; // 수증자 직·간접 주식보유비율(%)
+  boGroupRatioPct: string; // 지배주주등 합계 주식보유비율(%) — 30% 요건
+  boProviderRelated: boolean; // 제공법인이 지배주주와 영 §2의2①3~8호 관계 — 켜야 과세
+  boProvisionMethodMet: boolean; // 임대차·입점·대리점·프랜차이즈 등 약정으로 제공 — 켜야 과세
+  boProviderIsSme: boolean; // 제공법인이 중소기업 — 과세 제외
+  boProviderOwnedByBeneficiary50: boolean; // 수혜법인이 제공법인 주식 50% 이상 — 과세 제외
+  boShowDividend: boolean; // 영 §34의4⑤ 배당소득 공제 입력 펼침
+  boDividendIncome: string;
+  boDistributableProfit: string;
 }
 
 export const INITIAL_DEEMED_PHASE3: DeemedPhase3Fields = {
@@ -348,4 +367,22 @@ export const INITIAL_DEEMED_PHASE3: DeemedPhase3Fields = {
   scGiftDeduction: "",
   scCorpFiscalYearEndDate: "",
   corpHonestFilingConfirm: false,
+  boFiscalYearMonths: "12",
+  boProfitMode: "division",
+  boDivisionProfit: "",
+  boTotalOperatingProfit: "",
+  boDivisionSales: "",
+  boTotalSales: "",
+  boCorpTaxComputed: "",
+  boCorpTaxCredits: "",
+  boCorpIncome: "",
+  boDoneeRatioPct: "",
+  boGroupRatioPct: "",
+  boProviderRelated: false,
+  boProvisionMethodMet: false,
+  boProviderIsSme: false,
+  boProviderOwnedByBeneficiary50: false,
+  boShowDividend: false,
+  boDividendIncome: "",
+  boDistributableProfit: "",
 };
