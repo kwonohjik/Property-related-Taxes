@@ -59,6 +59,8 @@ import {
   giftBurdenedRegionCode,
 } from "@/lib/calc/gift-burdened-one-house";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { isAggregationDonor } from "@/lib/tax-engine/gift-prior-aggregation";
+import { parseAmount } from "@/lib/calc/number-parse";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // § 1. category → propertyType 매핑 헬퍼
@@ -187,16 +189,21 @@ export function buildGiftBurdenedTransferBody(
   const isMinorDonee = resolveIsMinorDonee(form);
 
   // 사전증여 10년 합산 내역 (PriorGift.giftAmount: number)
-  const priorGiftsWithin10Years =
-    form.priorGifts.length > 0
-      ? form.priorGifts
-          .filter((p) => p.giftDate)
-          .map((p) => ({
-            giftDate: p.giftDate,
-            giftAmount: p.giftAmount ?? 0,
-            giftTaxPaid: p.giftTaxPaid ?? 0,
-          }))
-      : undefined;
+  // 엔진(`burdened-gift-gift-tax.ts`)은 이 목록을 전부 이번 증여자 것으로 본다(입력 모델에 증여자 칸이 없는 단일 증여자 설계).
+  // 증여 마법사 사전증여 행에는 증여자가 따로 있으므로 §47② 합산 대상(같은 증여자)만 싣는다 —
+  // 주 건 계산(`calcGiftTax` · `isAggregationDonor`)과 같은 술어. 합산되지 않는 회차의 §53 공제는 아래 priorUsedDeduction이 받는다.
+  // ⑤ 과세표준·⑦ 산출세액은 §58 기납부세액공제의 한도·대상이다 — 빠지면 공제가 0이 된다(⑧이 동일인 회차에 필수로 요구).
+  const priorGiftsWithin10Years = form.priorGifts.some((p) => p.giftDate)
+    ? form.priorGifts
+        .filter((p) => p.giftDate && isAggregationDonor(p, form.donor as GiftDonorRelation))
+        .map((p) => ({
+          giftDate: p.giftDate,
+          giftAmount: p.giftAmount ?? 0,
+          giftTaxPaid: p.giftTaxPaid ?? 0,
+          computedTax: p.computedTax || undefined,
+          giftTaxBase: p.giftTaxBase || undefined,
+        }))
+    : undefined;
 
   // ─── C. 기본값 ───
   const isUnregistered = bgt.isUnregistered ?? false;
@@ -216,6 +223,8 @@ export function buildGiftBurdenedTransferBody(
     isMinorDonee: isMinorDonee || undefined,
     isGenerationSkip: isGenerationSkip || undefined,
     priorGiftsWithin10Years,
+    // §53 후단 — 합산되지 않는 증여(다른 증여자·1천만원 미만·사망 증여자)에서 이미 받은 공제. 주 건과 같은 칸(⑧ priorUsedDeductionError)
+    priorUsedDeduction: parseAmount(form.priorUsedDeduction) || undefined,
     // 이 화면에는 세대 보유 주택 목록 입력 칸이 없다 — 엔진이 §155④⑤ 합가 전 구성 「모름」을 불성립으로 보지 않는 예외(Q-10)의
     // 유일한 근거 표식이다(1h-G1-12 · 결정 #27). 양도 형태(transferType)로 화면을 짐작하지 않는다. 계산기 ④는 싣지 않는다.
     houseRosterInputUnavailable: true,
