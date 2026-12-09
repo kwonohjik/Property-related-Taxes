@@ -145,7 +145,7 @@ function scForm(patch: Partial<DeemedFormState> = {}): DeemedFormState {
     ...INITIAL_DEEMED,
     type: "specific_corp",
     giftDate: "2025-12-31",
-    scCounterparty: "ruling_shareholder",
+    scCounterparty: "ruling_related",
     scTransactionType: "gratuitous",
     scTransactionBenefit: "1000000000",
     scMode: "roster",

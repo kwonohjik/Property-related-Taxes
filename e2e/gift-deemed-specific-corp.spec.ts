@@ -34,7 +34,7 @@ test.describe("§45의5 특정법인과의 거래 (roster+auto — 사례2)", ()
     // 입력 방식: 주주 명단
     await dialog.getByTestId("sc-mode-roster").click();
     // §45의5① 거래상대방 — W4에서 필수가 됐다(미선택이면 ⑧이 차단한다)
-    await dialog.getByTestId("sc-cp-ruling").click();
+    await dialog.getByTestId("sc-cp-related").click();
 
     // 거래이익 30억
     await dialog.getByTestId("sc-transaction-benefit").fill("3000000000");
@@ -108,7 +108,7 @@ test.describe("§45의5 특정법인과의 거래 (roster+auto — 사례2)", ()
     // 주주 명단 모드, 거래이익 10억
     await dialog.getByTestId("sc-mode-roster").click();
     // §45의5① 거래상대방 — W4에서 필수가 됐다(미선택이면 ⑧이 차단한다)
-    await dialog.getByTestId("sc-cp-ruling").click();
+    await dialog.getByTestId("sc-cp-related").click();
     await dialog.getByTestId("sc-transaction-benefit").fill("1000000000");
 
     // 법인세: 직접 입력(이월결손금으로 0)
@@ -181,7 +181,7 @@ test.describe("§45의5 특정법인과의 거래 (roster+auto — 사례2)", ()
 
     await dialog.getByTestId("sc-mode-roster").click();
     // §45의5① 거래상대방 — W4에서 필수가 됐다(미선택이면 ⑧이 차단한다)
-    await dialog.getByTestId("sc-cp-ruling").click();
+    await dialog.getByTestId("sc-cp-related").click();
     await dialog.getByTestId("sc-transaction-benefit").fill("2000000000");
     await dialog.getByTestId("sc-corp-tax-direct").click();
     await dialog.getByTestId("sc-corporate-tax").fill("0");
@@ -236,7 +236,7 @@ test.describe("§45의5 특정법인과의 거래 (roster+auto — 사례2)", ()
 
     await dialog.getByTestId("sc-mode-roster").click();
     // §45의5① 거래상대방 — W4에서 필수가 됐다(미선택이면 ⑧이 차단한다)
-    await dialog.getByTestId("sc-cp-ruling").click();
+    await dialog.getByTestId("sc-cp-related").click();
     await dialog.getByTestId("sc-transaction-benefit").fill("2000000000");
     await dialog.getByTestId("sc-corp-tax-direct").click();
     await dialog.getByTestId("sc-corporate-tax").fill("0");
@@ -319,7 +319,7 @@ test.describe("§45의5 특정법인과의 거래 (roster+auto — 사례2)", ()
     await dialog.getByTestId("deemed-gift-date").getByLabel("월").fill("3");
     await dialog.getByTestId("deemed-gift-date").getByLabel("일", { exact: true }).fill("15");
 
-    await dialog.getByTestId("sc-cp-ruling").click();
+    await dialog.getByTestId("sc-cp-related").click();
     await dialog.getByTestId("sc-tt-low").click();
     // 거래이익 칸이 사라지고 시가·대가를 받는다 (영 §34의5④1호다목 — 이익이 도출값이다)
     await expect(dialog.getByTestId("sc-transaction-benefit")).toHaveCount(0);
@@ -364,7 +364,7 @@ test.describe("§45의5 특정법인과의 거래 (roster+auto — 사례2)", ()
     await dialog.getByTestId("deemed-gift-date").getByLabel("일", { exact: true }).fill("15");
 
     await dialog.getByTestId("sc-mode-roster").click();
-    await dialog.getByTestId("sc-cp-ruling").click();
+    await dialog.getByTestId("sc-cp-related").click();
     await dialog.getByTestId("sc-transaction-benefit").fill("5000000000");
     await dialog.getByTestId("sc-corp-tax-direct").click();
     await dialog.getByTestId("sc-corporate-tax").fill("0");
@@ -415,7 +415,7 @@ test.describe("§45의5 특정법인과의 거래 (roster+auto — 사례2)", ()
     await dialog.getByTestId("deemed-gift-date").getByLabel("일", { exact: true }).fill("15");
 
     await dialog.getByTestId("sc-mode-roster").click();
-    await dialog.getByTestId("sc-cp-ruling").click();
+    await dialog.getByTestId("sc-cp-related").click();
     await dialog.getByTestId("sc-transaction-benefit").fill("3000000000");
 
     await dialog.getByTestId("sc-corp-tax-auto").click();
@@ -457,7 +457,7 @@ test.describe("§45의5 특정법인과의 거래 (roster+auto — 사례2)", ()
     await dialog.getByTestId("deemed-gift-date").getByLabel("일", { exact: true }).fill("15");
 
     // 기본 모드(single) 그대로 — 지분율 직접 입력
-    await dialog.getByTestId("sc-cp-ruling").click();
+    await dialog.getByTestId("sc-cp-related").click();
     await dialog.getByTestId("sc-transaction-benefit").fill("3000000000");
     await dialog.getByTestId("sc-corp-tax-auto").click();
     await dialog.getByTestId("sc-corp-tax-assessed").fill("780000000");
@@ -488,7 +488,7 @@ test.describe("§45의5 특정법인과의 거래 (roster+auto — 사례2)", ()
     await dialog.getByTestId("deemed-gift-date").getByLabel("월").fill("3");
     await dialog.getByTestId("deemed-gift-date").getByLabel("일", { exact: true }).fill("2");
 
-    await dialog.getByTestId("sc-cp-ruling").click();
+    await dialog.getByTestId("sc-cp-related").click();
     await dialog.getByTestId("sc-transaction-benefit").fill("70000000");
     await dialog.getByTestId("sc-corp-tax-direct").click();
     await dialog.getByTestId("sc-corporate-tax").fill("0");
@@ -524,7 +524,7 @@ test.describe("§45의5 특정법인과의 거래 (roster+auto — 사례2)", ()
     await dialog.getByTestId("deemed-gift-date").getByLabel("연도").fill("2026");
     await dialog.getByTestId("deemed-gift-date").getByLabel("월").fill("3");
     await dialog.getByTestId("deemed-gift-date").getByLabel("일", { exact: true }).fill("2");
-    await dialog.getByTestId("sc-cp-ruling").click();
+    await dialog.getByTestId("sc-cp-related").click();
     await dialog.getByTestId("sc-transaction-benefit").fill("1000000000");
     await dialog.getByTestId("sc-corp-tax-direct").click();
     await dialog.getByTestId("sc-corporate-tax").fill("0");
@@ -548,7 +548,7 @@ test.describe("§45의5 특정법인과의 거래 (roster+auto — 사례2)", ()
       await dialog.getByTestId("deemed-gift-date").getByLabel("연도").fill(y);
       await dialog.getByTestId("deemed-gift-date").getByLabel("월").fill(m);
       await dialog.getByTestId("deemed-gift-date").getByLabel("일", { exact: true }).fill(d);
-      await dialog.getByTestId("sc-cp-ruling").click();
+      await dialog.getByTestId("sc-cp-related").click();
       await dialog.getByTestId("sc-transaction-benefit").fill("3000000000");
       await dialog.getByTestId("sc-corp-tax-auto").click();
       await dialog.getByTestId("sc-corp-tax-assessed").fill("500000000");
@@ -571,6 +571,35 @@ test.describe("§45의5 특정법인과의 거래 (roster+auto — 사례2)", ()
     await page.getByTestId("deemed-calc-btn").click();
     await expect(page.getByTestId("deemed-detail-dialog")).toBeVisible();
     await expect(page.getByTestId("deemed-detail-error")).toContainText("구 §45의5");
+  });
+
+  test("행위시법 — 2025.12.31. 지배주주 본인 거래는 차단, 2026.1.1.은 계산 (법률 제21219호)", async ({ page }) => {
+    const fillSelf = async (y: string, m: string, d: string) => {
+      await page.goto("/calc/gift-deemed");
+      await openDetail(page);
+      const dialog = page.getByTestId("deemed-detail-dialog");
+      await dialog.getByTestId("deemed-gift-date").getByLabel("연도").fill(y);
+      await dialog.getByTestId("deemed-gift-date").getByLabel("월").fill(m);
+      await dialog.getByTestId("deemed-gift-date").getByLabel("일", { exact: true }).fill(d);
+      await dialog.getByTestId("sc-cp-ruling").click();
+      await dialog.getByTestId("sc-transaction-benefit").fill("3000000000");
+      await dialog.getByTestId("sc-corp-tax-auto").click();
+      await dialog.getByTestId("sc-corp-tax-assessed").fill("500000000");
+      await dialog.getByTestId("sc-corp-tax-deduction").fill("0");
+      await dialog.getByTestId("sc-corp-income").fill("5000000000");
+      await dialog.getByTestId("sc-shareholder-ratio").fill("30");
+      await dialog.getByTestId("sc-group-ratio").fill("50");
+      await closeDetail(page);
+    };
+
+    await fillSelf("2025", "12", "31");
+    await page.getByTestId("deemed-calc-btn").click();
+    await expect(page.getByTestId("deemed-detail-dialog")).toBeVisible();
+    await expect(page.getByTestId("deemed-detail-error")).toContainText("법률 제21219호");
+
+    await fillSelf("2026", "1", "1");
+    await page.getByTestId("deemed-calc-btn").click();
+    await expect(page.getByTestId("sc-limit-final-tax")).toBeVisible({ timeout: 15000 });
   });
 
   test("같은 입력 + 간접 포함 35% 신고 → 특정법인 성립, 580,000,000", async ({ page }) => {
@@ -606,7 +635,7 @@ test("§45의5 과세 2인 — 총액 합산 · 수증자 전환 · 1인분 이�
   await dialog.getByTestId("deemed-gift-date").getByLabel("일", { exact: true }).fill("15");
 
   await dialog.getByTestId("sc-mode-roster").click();
-  await dialog.getByTestId("sc-cp-ruling").click();
+  await dialog.getByTestId("sc-cp-related").click();
   await dialog.getByTestId("sc-transaction-benefit").fill("1000000000");
   await dialog.getByTestId("sc-corp-tax-direct").click();
   await dialog.getByTestId("sc-corporate-tax").fill("0");

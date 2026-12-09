@@ -7,6 +7,9 @@
 import { parseAmount } from "@/lib/calc/number-parse";
 import { parseDecimal } from "@/lib/calc/number-parse";
 import { resolveScEraExclusion } from "@/lib/tax-engine/gift-deemed/specific-corp-era";
+import { resolveScCapitalTxEraExclusion } from "@/lib/tax-engine/gift-deemed/specific-corp-era";
+import { isRulingSelfCounterpartyInForce } from "@/lib/tax-engine/gift-deemed/specific-corp-era";
+import { scRulingSelfPreAmendmentReason } from "@/lib/tax-engine/gift-deemed/specific-corp-era";
 import { resolvePsuEraExclusion } from "@/lib/tax-engine/gift-deemed/property-service-use-era";
 import { resolveRcEraExclusion } from "@/lib/tax-engine/gift-deemed/related-corp-era";
 import { excessDividendNeedsGiftContext } from "@/lib/tax-engine/gift-deemed/excess-dividend";
@@ -188,8 +191,20 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
       //   ⑧이 먼저 잡아야 사용자가 「계산은 됐는데 0원」이 아니라 이유를 바로 본다).
       const eraErr = resolveScEraExclusion(form.giftDate || undefined);
       if (eraErr) return eraErr;
+      // 3의2호 자본거래 — 2025-03-14 신설·영 ② 2025-05-07 시행(엔진과 같은 술어)
+      if (form.scTransactionType === "capital_transaction") {
+        const capErr = resolveScCapitalTxEraExclusion(form.giftDate || undefined);
+        if (capErr) return capErr;
+      }
       // 법 §45의5①은 거래상대방을 과세요건으로 못박는다 — 미선택을 통과시키면 제3자와의 거래도 과세된다
       if (form.scCounterparty === "") return "거래상대방을 선택하세요 (§45의5①)";
+      // 지배주주 본인은 2026-01-01(법률 제21219호)부터 거래상대방 문언에 들어왔다(엔진과 같은 술어)
+      if (
+        form.scCounterparty === "ruling_shareholder" &&
+        form.giftDate &&
+        !isRulingSelfCounterpartyInForce(form.giftDate)
+      )
+        return scRulingSelfPreAmendmentReason(form.giftDate);
       const priorErr = validateScPriorTransactions(form);
       if (priorErr) return priorErr;
       const isPriceType =

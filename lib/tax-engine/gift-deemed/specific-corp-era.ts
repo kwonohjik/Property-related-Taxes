@@ -77,3 +77,57 @@ export function resolveScEraExclusion(transactionDate?: string): string | undefi
   }
   return undefined;
 }
+
+/**
+ * 법 §45의5①3의2호(자본거래) — 법률 제20777호(2025-03-14 공포·시행) 신설.
+ * 부칙 §2: 「제45조의5제1항제3호의2의 개정규정은 이 법 시행 이후 같은 개정규정에 따른 거래를
+ * 하는 경우부터 적용한다.」 ⇒ 그 전 자본거래는 §45의5 과세 대상이 아니다.
+ */
+export const SC_CAPITAL_TX_LAW_FROM = "2025-03-14";
+
+/**
+ * 영 §34의5②(3의2호 자본거래의 범위)·④1호나목(준용 계산) — 대통령령 제35490호(2025-05-07) 신설.
+ * 법은 2025-03-14부터 시행이지만 「대통령령으로 정하는 자본거래」의 범위·이익 계산을 정한
+ * 시행령이 2025-05-07 전에는 없다 ⇒ 그 사이 거래는 산식이 법정돼 있지 않다(2020-01-01~02-10
+ * 공백 구간과 같은 처리).
+ */
+export const SC_CAPITAL_TX_DECREE_FROM = "2025-05-07";
+
+/**
+ * 법 §45의5① 거래상대방 「지배주주 **및 그** 특수관계인과」 — 법률 제21219호(2025-12-23 공포,
+ * 2026-01-01 시행). 그 전 문언은 「지배주주**의** 특수관계인과」(법률 제19932호·제20777호 시행본
+ * verbatim)라 지배주주 본인이 열거돼 있지 않았고, 개정 법률 부칙에 §45의5 소급 적용례가 없다.
+ * ⚠️ 구법상 본인 거래를 제외한다고 직접 판단한 해석례·판례는 미확보 — 결과에 «확인 필요»로 고지한다.
+ */
+export const SC_RULING_SELF_COUNTERPARTY_FROM = "2026-01-01";
+
+/**
+ * 3의2호 자본거래가 거래일에 과세 대상인지 — 반환값이 있으면 그것이 차단 사유다.
+ * 거래일 미전달은 현행으로 본다(`resolveScEraExclusion`과 같은 무회귀 규칙 — ⑧이 날짜를 강제한다).
+ */
+export function resolveScCapitalTxEraExclusion(transactionDate?: string): string | undefined {
+  if (!transactionDate) return undefined;
+  const d = transactionDate.slice(0, 10);
+  if (d < SC_CAPITAL_TX_LAW_FROM) {
+    return `${d} 거래에는 §45의5①3의2호(자본거래)가 적용되지 않습니다 — 3의2호는 법률 제20777호로 신설돼 ${SC_CAPITAL_TX_LAW_FROM} 이후 거래부터 적용됩니다(같은 법률 부칙 §2). 그 전 저가 현물출자는 구 상증령 §34의5⑥2호(4호)로 보아 2호 「현저히 낮은 대가」로 계산하세요(대가 = 교부받은 주식등의 액면가액 합계).`;
+  }
+  if (d < SC_CAPITAL_TX_DECREE_FROM) {
+    return `${d} 거래는 §45의5①3의2호(${SC_CAPITAL_TX_LAW_FROM} 시행)는 적용되나 자본거래의 범위와 이익 계산을 정한 상증령 §34의5②·④1호나목(대통령령 제35490호)이 ${SC_CAPITAL_TX_DECREE_FROM}부터 시행이라, 그 사이 거래의 산식이 법령에 정해져 있지 않습니다. 이 화면은 계산하지 않습니다. 저가 현물출자라면 그 기간에도 구 상증령 §34의5⑥2호(4호)가 시행 중이었으므로 2호 「현저히 낮은 대가」로 계산하세요(대가 = 교부받은 주식등의 액면가액 합계).`;
+  }
+  return undefined;
+}
+
+/**
+ * 거래일에 「지배주주 본인」이 §45의5① 거래상대방에 들어가는가.
+ * 거래일 미전달은 현행(포함)으로 본다 — 무회귀 안전판(⑧이 날짜를 강제한다).
+ */
+export function isRulingSelfCounterpartyInForce(transactionDate?: string): boolean {
+  if (!transactionDate) return true;
+  return transactionDate.slice(0, 10) >= SC_RULING_SELF_COUNTERPARTY_FROM;
+}
+
+/** 2026-01-01 전 거래의 상대방이 지배주주 본인일 때의 차단 사유 (엔진·⑧ 공용 단일 문구) */
+export function scRulingSelfPreAmendmentReason(transactionDate: string): string {
+  const d = transactionDate.slice(0, 10);
+  return `${d} 거래 당시 §45의5①은 「특정법인이 지배주주의 특수관계인과」 거래한 경우만 정했고, 지배주주 본인이 거래상대방에 명시된 것은 법률 제21219호(${SC_RULING_SELF_COUNTERPARTY_FROM} 시행)부터입니다. 이 화면은 그 전 본인 거래를 계산하지 않습니다 — 구법상 본인 거래의 과세 여부는 해석례 확인이 필요합니다.`;
+}

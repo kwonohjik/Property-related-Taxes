@@ -155,7 +155,11 @@ export function SpecificCorpFields({ form, set }: Props) {
               label="대가"
               value={form.scConsideration}
               onChange={(v) => set({ scConsideration: v })}
-              hint="실제 주고받은 대가"
+              hint={
+                form.scTransactionType === "low_price"
+                  ? "실제 주고받은 대가 — 2025.5.6. 이전 시가보다 낮은 가액의 현물출자는 출자한 재산에 대해 교부받은 주식등의 액면가액 합계를 넣으세요 (구 상증령 §34의5⑥2호·⑦)"
+                  : "실제 주고받은 대가"
+              }
               data-testid="sc-consideration"
             />
             {significanceEcho && (

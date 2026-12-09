@@ -4,8 +4,11 @@ import { addYears, format, parseISO } from "../utc-date";
 import { applyRate, applyRateFraction, safeMultiplyThenDivide } from "../tax-utils";
 import { resolveFilingCreditRate } from "../credits/filing-credit";
 import {
+  isRulingSelfCounterpartyInForce,
+  resolveScCapitalTxEraExclusion,
   resolveScEraExclusion,
   resolveScLimitBasis,
+  scRulingSelfPreAmendmentReason,
   type ScLimitBasis,
 } from "./specific-corp-era";
 import { TAX_BASE_MIN } from "../gift-tax-helpers";
@@ -134,8 +137,27 @@ export function evaluateScTransaction(input: SpecificCorpInput): ScTransactionGa
   if (eraExclusion) {
     return { benefit: 0, counterpartyMet: "unknown", transactionType, exclusionReason: eraExclusion };
   }
+  // 3의2호는 2025-03-14 신설(부칙 §2 이후 거래부터)·영 ② 2025-05-07 시행 — 그 전은 계산하지 않는다
+  const capitalEra = isCapital ? resolveScCapitalTxEraExclusion(input.transactionDate) : undefined;
+  if (capitalEra) {
+    return { benefit: 0, counterpartyMet: "unknown", transactionType, exclusionReason: capitalEra };
+  }
 
   // ── 거래상대방 ──
+  // 지배주주 본인은 2026-01-01(법률 제21219호)부터 법 ① 문언에 들어왔다 — 그 전 거래는 «본인 제외»
+  if (
+    !isCapital &&
+    input.counterparty === "ruling_shareholder" &&
+    input.transactionDate &&
+    !isRulingSelfCounterpartyInForce(input.transactionDate)
+  ) {
+    return {
+      benefit: 0,
+      counterpartyMet: "no",
+      transactionType,
+      exclusionReason: scRulingSelfPreAmendmentReason(input.transactionDate),
+    };
+  }
   const allowed: ScCounterparty[] = isCapital
     ? ["ruling_related"] // 영 §34의5② — 지배주주 본인 제외
     : ["ruling_shareholder", "ruling_related"];
