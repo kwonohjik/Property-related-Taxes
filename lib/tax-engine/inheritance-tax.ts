@@ -548,7 +548,7 @@ export function calcInheritanceTax(
   // 상속 결과 화면은 result.warnings를 그리지 않는다 — 같은 문구를 징수유예 카드 고지(detail.notices)에도 싣는다
   let culturalHeritageDeferralDetail = culturalHeritageDeferral.detail ?? undefined;
   if (deferredForPenalty > 0 && penaltyAxisOn && !filingPenaltyResult.exclusionApplied) {
-    const penaltyBaseNotice = `신고불성실가산세 기준 금액에서 문화유산 등 징수유예세액(${INH.CULTURAL_HERITAGE_DEFERRAL}) ${deferredForPenalty.toLocaleString("ko-KR")}원을 뺐습니다 — 신고로 납부할 금액에서 징수유예액을 빼는 ${TAX_CREDIT.PAYABLE_EXCLUDES_CULTURAL_DEFERRAL}를 ${PENALTY.NON_FILING}①·${PENALTY.UNDER_FILING}① 「그 신고로 납부하여야 할 세액」에 맞춘 것입니다. 가산세 기준에서 징수유예를 빼는지 직접 다룬 해석례는 없어 확인 필요입니다.`;
+    const penaltyBaseNotice = `신고불성실가산세 기준 금액에서 문화유산 등 징수유예세액(${INH.CULTURAL_HERITAGE_DEFERRAL}) ${deferredForPenalty.toLocaleString("ko-KR")}원을 뺐습니다 — 신고로 납부할 금액에서 징수유예액을 빼는 ${TAX_CREDIT.PAYABLE_EXCLUDES_CULTURAL_DEFERRAL}를 ${PENALTY.NON_FILING}① 「그 신고로 납부하여야 할 세액」·${PENALTY.UNDER_FILING}① 「과소신고한 납부세액」에 맞춘 것입니다. 가산세 기준에서 징수유예를 빼는지 직접 다룬 해석례는 없어 확인 필요입니다.`;
     allWarnings.push(penaltyBaseNotice);
     if (culturalHeritageDeferralDetail) {
       culturalHeritageDeferralDetail = {
