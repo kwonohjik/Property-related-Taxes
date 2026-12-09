@@ -3,7 +3,7 @@
 /**
  * GiftRowSpecialNotices — 사전증여 행 「§30 조특법 과세특례 여부」 카드의 안내·경고 문구 (800줄 정책 분리 · GiftRowEditor)
  *
- * ⑧·⑫가 막는 조합(신설 전 증여일·특례 증여자 요건)은 값을 그대로 두고 미리 알린다. 문구는 lib/calc 헬퍼 단일 소스.
+ * ⑧·⑫가 막는 조합(신설 전 증여일·특례 증여자 요건·「상속인에게 증여」 켜진 행의 수증자 미선택)은 값을 그대로 두고 미리 알린다. 문구는 lib/calc 헬퍼 단일 소스.
  */
 
 import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -12,6 +12,8 @@ import { checkSpecialTreatmentEraRule } from "@/lib/calc/special-treatment-era-r
 import { priorSpecialTreatmentAgeNotice } from "@/lib/calc/special-treatment-era-rule";
 import { SPECIAL_PRIOR_MULTI_DONEE_NOTE } from "@/lib/calc/special-treatment-era-rule";
 import { SPECIAL_PRIOR_NO_DONEE_NOTE } from "@/lib/calc/special-treatment-era-rule";
+import { checkSpecialTreatmentDoneeRule } from "@/lib/calc/special-treatment-era-rule";
+import { specialTreatmentNonHeirLimitNotice } from "@/lib/calc/special-treatment-era-rule";
 import { inheritancePriorSpecialDoneeIssue } from "@/lib/calc/special-treatment-relation-rule";
 import { inheritancePriorSpecialGrandchildNotice } from "@/lib/calc/special-treatment-relation-rule";
 import { giftPriorSpecialDonorIssue } from "@/lib/calc/special-treatment-relation-rule";
@@ -34,6 +36,9 @@ export function GiftRowSpecialNotices({ gift, heirs, showGiftPhaseA, showSpecial
     ? giftPriorSpecialDonorIssue(gift)
     : inheritancePriorSpecialDoneeIssue(gift, heirs ?? []);
   const grandchildNotice = showGiftPhaseA ? null : inheritancePriorSpecialGrandchildNotice(gift, heirs ?? []);
+  // 「상속인에게 증여」 켜진 특례 행의 수증자 미선택(⑧·⑫ 차단을 미리 알림) / 꺼진 행은 막지 않고 한도 누적 한계만 알림
+  const doneeRequired = showGiftPhaseA ? null : checkSpecialTreatmentDoneeRule(gift);
+  const nonHeirLimitNotice = showGiftPhaseA ? null : specialTreatmentNonHeirLimitNotice(gift);
   return (
     <>
       {/* 신설 전 증여일 + 특례 — ⑧·⑫가 막는 조합을 미리 알린다(값은 그대로 둔다) */}
@@ -84,9 +89,19 @@ export function GiftRowSpecialNotices({ gift, heirs, showGiftPhaseA, showSpecial
           ⚠️ {SPECIAL_PRIOR_MULTI_DONEE_NOTE}
         </p>
       )}
-      {specialDirectTaxReason === "no_donee" && (
+      {doneeRequired && (
+        <p data-testid="prior-gift-special-donee-required" className="text-caption text-amber-700 dark:text-amber-400">
+          ⚠️ {doneeRequired}
+        </p>
+      )}
+      {specialDirectTaxReason === "no_donee" && !doneeRequired && (
         <p data-testid="prior-gift-special-no-donee" className="text-caption text-amber-700 dark:text-amber-400">
           ⚠️ {SPECIAL_PRIOR_NO_DONEE_NOTE}
+        </p>
+      )}
+      {nonHeirLimitNotice && (
+        <p data-testid="prior-gift-special-non-heir-limit" className="text-caption text-amber-700 dark:text-amber-400">
+          ⚠️ {nonHeirLimitNotice}
         </p>
       )}
     </>

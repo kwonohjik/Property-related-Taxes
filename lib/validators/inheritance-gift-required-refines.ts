@@ -35,6 +35,7 @@ import { marriageBirthBeforeEra } from "@/lib/calc/gift-required-inputs";
 import { MARRIAGE_BIRTH_BEFORE_ERA_MESSAGE } from "@/lib/calc/gift-required-inputs";
 import { specialTreatmentEraMessage } from "@/lib/calc/special-treatment-era-rule";
 import { checkSpecialTreatmentLimitRule } from "@/lib/calc/special-treatment-era-rule";
+import { checkSpecialTreatmentDoneeRule } from "@/lib/calc/special-treatment-era-rule";
 import { inheritancePriorSpecialDoneeIssue } from "@/lib/calc/special-treatment-relation-rule";
 import { giftPriorSpecialDonorIssue } from "@/lib/calc/special-treatment-relation-rule";
 import { specialPriorGiftDirectTaxIssue } from "@/lib/calc/prior-gift-auto-tax";
@@ -130,6 +131,9 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   // 구 상증법 §28② 시기 × 영리법인 수증 — ⑧ validateInheritanceTaxInput과 같은 술어
   if (inheritancePre2001CorporateDoneeGift(d.deathDate, d.preGiftsWithin10Years as PriorGift[] | undefined))
     add(ctx, ["preGiftsWithin10Years"], PRE_2001_CORPORATE_DONEE_GIFT_MESSAGE);
+  // 조특법 §30의5①·§30의6① 「상속인에게 증여」 켜진 특례 행 수증자 필수 — ⑧ validateInheritanceTaxInput과 같은 술어
+  refineSpecialTreatmentDonee(d.preGiftsWithin10Years as PriorGift[] | undefined, ["preGiftsWithin10Years"], ctx);
+  refineSpecialTreatmentDonee(d.creditInput?.priorGifts as PriorGift[] | undefined, ["creditInput", "priorGifts"], ctx);
   // 조특법 §30의6② — ⑧ validateInheritanceTaxInput과 같은 술어
   if (familyBusinessMultiDoneeAutoTaxBase(d.preGiftsWithin10Years as PriorGift[] | undefined))
     add(ctx, ["preGiftsWithin10Years"], FAMILY_BUSINESS_MULTI_DONEE_MESSAGE);
@@ -238,6 +242,14 @@ function refineSpecialDonee(
   (rows ?? []).forEach((g, i) => {
     const m = inheritancePriorSpecialDoneeIssue(g, heirs);
     if (m) add(ctx, [...base, i, "specialTreatmentType"], m);
+  });
+}
+
+/** 상속세 사전증여 특례 행 수증자 필수 — 회차 경로(doneeId)마다 같은 문구(⑧은 「사전증여 N: …」) */
+function refineSpecialTreatmentDonee(rows: PriorGift[] | undefined, base: Path, ctx: Ctx): void {
+  (rows ?? []).forEach((g, i) => {
+    const m = checkSpecialTreatmentDoneeRule(g);
+    if (m) add(ctx, [...base, i, "doneeId"], m);
   });
 }
 

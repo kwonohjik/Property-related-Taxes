@@ -17,6 +17,7 @@ import { inheritancePre2000GiftsOver30B } from "./pre-2000-gift-rate-transition"
 import { PRE_2000_GIFTS_OVER_30B_MESSAGE } from "./pre-2000-gift-rate-transition";
 import { familyBusinessMultiDoneeAutoTaxBase } from "./inheritance-required-inputs";
 import { priorGiftsSpecialTreatmentLimitError } from "./special-treatment-era-rule";
+import { priorGiftsSpecialTreatmentDoneeError } from "./special-treatment-era-rule";
 import { inheritancePriorGiftsSpecialDoneeError } from "./special-treatment-relation-rule";
 import { priorGiftsSpecialDirectTaxError } from "./prior-gift-auto-tax";
 import { FAMILY_BUSINESS_MULTI_DONEE_MESSAGE } from "./inheritance-required-inputs";
@@ -119,6 +120,12 @@ export function validateInheritanceTaxInput(
   // 구 상증법 §28② 시기 × 영리법인 수증 — ⑫와 같은 술어
   if (inheritancePre2001CorporateDoneeGift(input.deathDate, input.preGiftsWithin10Years))
     return PRE_2001_CORPORATE_DONEE_GIFT_MESSAGE;
+  // 조특법 §30의5①·§30의6① 「상속인에게 증여」 켜진 특례 행 수증자 필수 — ⑫와 같은 술어. 아래 §30의6② 검사는 미선택 행을
+  // 회차마다 다른 수증자로 세므로 그보다 먼저 본다(수증자를 고르라는 안내가 과세표준 직접 입력 안내보다 앞 — RO2612 별건 3)
+  const specialDoneeRequiredErr =
+    priorGiftsSpecialTreatmentDoneeError(input.preGiftsWithin10Years) ??
+    priorGiftsSpecialTreatmentDoneeError(input.creditInput?.priorGifts);
+  if (specialDoneeRequiredErr) return specialDoneeRequiredErr;
   // 조특법 §30의6② — ⑫와 같은 술어 (사전증여 목록·세액공제 목록 어느 쪽이든)
   if (
     familyBusinessMultiDoneeAutoTaxBase(input.preGiftsWithin10Years) ||

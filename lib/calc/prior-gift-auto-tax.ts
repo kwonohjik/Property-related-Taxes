@@ -245,6 +245,8 @@ export function specialPriorGiftDirectTaxReason(
 ): SpecialPriorDirectTaxReason | null {
   const g = gifts[index];
   if (!isSpecialAutoRow(g) || !g.giftDate || specialTreatmentBeforeEnactment(g.specialTreatmentType, g.giftDate)) return null;
+  // 「상속인에게 증여」 켜진 미선택 행은 ⑧·⑫가 먼저 수증자 선택을 요구한다(`checkSpecialTreatmentDoneeRule`) — 이 분기는 토글 꺼진 행
+  // (상속인이 아닌 사람)·이력·직접 호출 경로의 자동값 0 유지용으로 남긴다
   if (!g.doneeId) return "no_donee";
   return g.specialTreatmentType === "family_business" &&
     g.giftDate >= FAMILY_BUSINESS_MULTI_DONEE_FROM &&

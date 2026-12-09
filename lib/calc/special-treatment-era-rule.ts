@@ -85,6 +85,9 @@ interface SpecialPriorRow {
   giftAmount?: number;
   specialTreatmentType?: SpecialTreatmentKind;
   doneeId?: string;
+  /** 「상속인에게 증여」 토글 — 수증자 필수 범위(`checkSpecialTreatmentDoneeRule`) */
+  isHeir?: boolean;
+  beneficiaryType?: "heir" | "legatee" | "corporate";
 }
 
 /** 특례로 셀 수 있는 회차 — 특례 표시·증여일 형식·신설 후·가액 있음(그 밖은 다른 검사가 막는다) */
@@ -100,7 +103,8 @@ function isCountableSpecialRow(g: SpecialPriorRow): boolean {
 /**
  * 같은 수증자·같은 특례 유형의 앞 회차(증여일 순, 같은 날이면 입력 순). 수증자 구분은 doneeId
  * (없으면 그 회차만 — `familyBusinessMultiDoneeAutoTaxBase`와 같은 관례. 수증자 미선택 특례 행은 자동값을 계산하지 않는다 —
- * prior-gift-auto-tax.ts `specialPriorGiftDirectTaxReason`. 한도 검사의 같은 수증자 누적도 그 행은 혼자만 센다 — 한계).
+ * prior-gift-auto-tax.ts `specialPriorGiftDirectTaxReason`. 「상속인에게 증여」 켜진 미선택 행은 ⑧·⑫가 먼저 막는다 —
+ * `checkSpecialTreatmentDoneeRule`. 토글 꺼진 행(상속인이 아닌 사람)만 한도 누적에서 혼자 센다 — 한계, 행 안내로 알린다).
  * 창업자금은 §30의5① 후단 「창업자금을 2회 이상 증여받거나 부모로부터 각각 증여받는 경우에는 각각의 증여세 과세가액을
  * 합산하여 적용한다」. 가업승계는 증여세 계산기 특례 스트림(gift-special-stream.ts)과 같이 합산한다 — §30의6⑤는
  * §30의5 ⑧~⑬만 준용해 ① 후단 준용 근거는 확인 필요.
@@ -164,6 +168,53 @@ export function priorGiftsSpecialTreatmentLimitError(gifts: readonly SpecialPrio
   return null;
 }
 
+// ─── 사전증여 특례 행 — 「상속인에게 증여」 켜진 행의 수증자 필수 (⑧·⑫ 단일 소스 · RO2612 별건 3 사용자 결정 3) ───
+
+/**
+ * 한도·합산을 수증자별로 적용하므로(§30의5① 「…한도로 하며…」·후단 「2회 이상 증여받거나 … 합산하여 적용한다」,
+ * §30의6① 각 호 한도·② 2인 이상 1인 의제) 수증자를 모르면 같은 사람의 앞 특례 증여를 가릴 수 없다.
+ * 범위는 「상속인에게 증여」(isHeir) 켜진 특례 행뿐이다 — 영리법인 행은 prior-gift-corporate-rule.ts가 doneeId를 따로 요구하고,
+ * 토글 꺼진 행(상속인이 아닌 사람 — 증여 뒤 피상속인보다 먼저 사망한 자녀 등)은 상속인 목록에 넣을 수 없어 막지 않는다
+ * (`specialTreatmentNonHeirLimitNotice`). 값을 자동으로 배정하지 않는다(미입력은 검증 오류).
+ * 가업승계 문구에는 §30의5① 후단 합산을 인용하지 않는다 — §30의6⑤는 §30의5 ⑧~⑬만 준용(위 `earlierSameDoneeSpecialIndices`).
+ */
+const DONEE_REQUIRED_MESSAGES: Record<SpecialTreatmentKind, string> = {
+  startup:
+    "창업자금 증여세 과세특례는 증여받은 사람별로 한도를 적용하고 같은 사람이 2회 이상 받으면 합산합니다" +
+    `(${TAX_CREDIT.STARTUP_FUND}①) — 수증자를 선택하세요.`,
+  family_business:
+    `가업승계 증여세 과세특례는 특례 한도·2인 이상 수증 여부(${TAX_CREDIT.FAMILY_BUSINESS}①·②) 판정에 수증자가 필요합니다 — 수증자를 선택하세요.`,
+};
+
+/** 셀 수 있는 특례 행인데 수증자를 고르지 않았고 영리법인 행이 아닌가 — 토글 켜짐 여부는 호출부가 가른다 */
+function isNoDoneeSpecialRow(g: SpecialPriorRow): boolean {
+  return isCountableSpecialRow(g) && !g.doneeId && g.beneficiaryType !== "corporate";
+}
+
+/** 상속세 사전증여 1회차 — 「상속인에게 증여」 켜진 특례 행에 수증자가 없으면 차단 문구 */
+export function checkSpecialTreatmentDoneeRule(gift: SpecialPriorRow): string | null {
+  if (!isNoDoneeSpecialRow(gift) || gift.isHeir !== true) return null;
+  return DONEE_REQUIRED_MESSAGES[gift.specialTreatmentType as SpecialTreatmentKind];
+}
+
+/** 상속세 사전증여 목록 — 첫 위반 회차를 「사전증여 N: …」으로 (⑧). ⑫는 회차 경로(doneeId)마다 같은 문구 */
+export function priorGiftsSpecialTreatmentDoneeError(gifts: readonly SpecialPriorRow[] | undefined): string | null {
+  const list = gifts ?? [];
+  for (let i = 0; i < list.length; i++) {
+    const m = checkSpecialTreatmentDoneeRule(list[i]);
+    if (m) return `사전증여 ${i + 1}: ${m}`;
+  }
+  return null;
+}
+
+/** ⑤ 토글 꺼진 특례 행(수증자 없음) — 막지 않고 알린다 */
+export const SPECIAL_PRIOR_NON_HEIR_LIMIT_NOTE =
+  "상속인이 아닌 사람의 특례 증여는 한도 누적 검사를 할 수 없습니다 — 확인 필요.";
+
+export function specialTreatmentNonHeirLimitNotice(gift: SpecialPriorRow): string | null {
+  return isNoDoneeSpecialRow(gift) && gift.isHeir !== true ? SPECIAL_PRIOR_NON_HEIR_LIMIT_NOTE : null;
+}
+
 /** ⑤ 상속세 사전증여 특례 행 — 기납부 증여세 자동값 산식 안내(prior-gift-auto-tax.ts `specialPriorGiftTaxAt`) */
 export const SPECIAL_PRIOR_AUTO_TAX_NOTE =
   `🧮 자동계산 (증여일 시행본의 특례 공제·세율 — ${TAX_CREDIT.STARTUP_FUND}①·${TAX_CREDIT.FAMILY_BUSINESS}①, 그 증여일에 가능한 가장 큰 한도 기준 · ` +
@@ -177,7 +228,8 @@ export const SPECIAL_PRIOR_MULTI_DONEE_NOTE =
 /** ⑤·⑧·⑫ 수증자를 고르지 않은 특례 행 — 자동값을 채우지 않는 이유 */
 export const SPECIAL_PRIOR_NO_DONEE_NOTE =
   "수증자를 선택하지 않은 창업자금·가업승계 특례 증여는 같은 수증자의 앞 특례 증여(합산 대상)를 가릴 수 없어 기납부 증여세를 " +
-  "자동 계산하지 않습니다. 수증자를 선택하거나 증여세 신고서의 산출세액을 직접 입력하세요.";
+  "자동 계산하지 않습니다. 상속인에게 한 증여는 수증자를 선택해야 계산할 수 있고, 상속인이 아닌 사람에게 한 증여는 " +
+  "증여세 신고서의 산출세액을 직접 입력하세요.";
 
 // ─── ⑤ 입력 화면 안내 — 증여일 구간의 한도·공제·세율(엔진 special-treatment-eras.ts와 같은 표) ───
 

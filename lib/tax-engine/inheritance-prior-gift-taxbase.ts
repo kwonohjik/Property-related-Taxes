@@ -60,6 +60,8 @@ function specialDeductionByIndex(gifts: PriorGift[]): Map<number, number> {
   const groups = new Map<string, number[]>();
   gifts.forEach((g, i) => {
     if (g.specialTreatmentType === undefined || g.giftTaxBase !== undefined) return;
+    // 수증자 미선택 행은 회차마다 따로 — 화면·API는 「상속인에게 증여」 켜진 미선택 특례 행을 막는다(special-treatment-era-rule.ts
+    // `checkSpecialTreatmentDoneeRule`). 토글 꺼진 행·엔진 직접 호출을 위해 남긴다.
     const key = `${g.doneeId ?? `__sp_${i}__`}|${g.specialTreatmentType}`;
     groups.set(key, [...(groups.get(key) ?? []), i]);
   });
