@@ -20,6 +20,7 @@ import { calcRelationDeduction } from "@/lib/tax-engine/deductions/gift-deductio
 import { sequentialRelationDeductions } from "@/lib/tax-engine/deductions/gift-deductions";
 import { isWithinSec47Window } from "@/lib/tax-engine/gift-prior-aggregation";
 import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
+import { giftPriorTaxCreditLimit } from "@/lib/tax-engine/inheritance-gift-credit-value-ratio";
 import { parseISO } from "@/lib/tax-engine/utc-date";
 import { calcInheritanceGiftTax } from "@/lib/tax-engine/inheritance-gift-common";
 import { giftTaxBaseMinimum } from "@/lib/tax-engine/gift-tax-helpers";
@@ -119,6 +120,7 @@ function isAggregatable(g: PriorGift): boolean {
  *   합산 과세표준 = Σ(합산기간 안 증여재산가액 − §53 순차 공제)   [기간: 10년, 1999.1.1. 전 증여분 5년]
  *   합산 산출세액 = §56 세율 (§55② 과세최저한 포함)
  *   앞 회차 공제 = Min(앞 회차 기납부 증여세 합, 합산 산출세액 × 앞 회차 과세표준 ÷ 합산 과세표준)  [§58]
+ *     (2001.1.1. 전 증여는 구 §58② — 합산 산출세액 × 앞 회차 증여재산가액 ÷ 합산 증여재산가액)
  *   이 회차 세액 = 합산 산출세액 − 앞 회차 공제
  *
  * §58② 「가산한 증여재산의 과세표준」(재산세과-289, 2009.9.23. · 서일46014-10913, 2003.7.11.):
@@ -184,8 +186,16 @@ export function autoComputePriorGiftTaxInList(gifts: PriorGift[], index: number)
 
   const aggregatedTax = estimateTax(totalBase, target.giftDate);
   const priorPaid = priorIdx.reduce((s, i) => s + (gifts[i].giftTaxPaid ?? 0), 0);
-  const limit = totalBase > 0 ? safeMultiplyThenDivide(aggregatedTax, priorBase, totalBase) : 0;
-  return Math.max(0, aggregatedTax - Math.min(priorPaid, limit));
+  // 2001.1.1. 전 증여는 구 §58② 재산가액 비율(가산 증여재산가액 ÷ 합계액) — 엔진 증여세 §58②와 같은 헬퍼
+  const { limit } = giftPriorTaxCreditLimit({
+    giftDate: target.giftDate,
+    computedTax: aggregatedTax,
+    priorAddedTaxBase: priorBase,
+    aggregatedTaxBase: totalBase,
+    priorAddedValue: priorIdx.reduce((s, i) => s + gifts[i].giftAmount, 0),
+    aggregatedValue: windowAmount,
+  });
+  return Math.max(0, aggregatedTax - Math.min(priorPaid, totalBase > 0 ? limit : 0));
 }
 
 /** 그 행의 기납부 증여세가 자동값(합산값 또는 어느 시기의 단순 1건 추정값)인가 */

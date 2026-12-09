@@ -76,6 +76,7 @@ function run(corp: Heir) {
     grossEstateWithGifts: 2_000_000_000,
     isFiledOnTime: true,
     filingCreditRate: 0.03,
+    giftCreditExcludedByThreshold: false,
   });
 }
 

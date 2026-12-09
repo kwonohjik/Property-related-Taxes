@@ -5,7 +5,8 @@
  * 상속증여세과-544·재산세과-7·서면4팀-662, 계획서 inheritance-corporate-prior-gift-section28.plan.md).
  * 그래서 부표 5(④ = 분여·유증 재산가액)·주주 ⑪ 지분상당액을 만들지 않는다.
  * "§13에 따라 가산된" 증여재산만 대상 — isWithin13Cutoff로 aggregatePriorGiftsForInheritance와 단일 진실.
- * §28① 단서: 상속세 과세가액 5억원 이하면 공제하지 않는다(calcGiftTaxCredit과 같은 임계 상수).
+ * §28① 단서: 상속세 과세가액 5억원 이하면 공제하지 않는다 — 2016.1.1. 이후 상속개시분만
+ *   (isGiftCreditExcludedByEstateThreshold — calcGiftTaxCredit·상속인별 배부와 같은 판정).
  *
  * STEP 13.2 mergeCorporateBequestExemption: 유증 영리법인 §3의2② 면제 + 부표 5.
  */
@@ -15,6 +16,7 @@ import {
   buildPerCorporateDetail,
 } from "./inheritance-corporate-exemption";
 import { isWithin13Cutoff } from "./inheritance-gift-common";
+import { isGiftCreditExcludedByEstateThreshold } from "./inheritance-gift-credit-proviso";
 import { INH, TAX_CREDIT } from "./legal-codes";
 import type {
   PriorGift,
@@ -58,7 +60,7 @@ export function computeCorporateExemptionStep(
   }
 
   appliedLaws.push(TAX_CREDIT.GIFT_TAX_CREDIT);
-  if (taxableEstateValue <= TAX_CREDIT.GIFT_TAX_CREDIT_EXCLUSION_THRESHOLD) {
+  if (isGiftCreditExcludedByEstateThreshold(taxableEstateValue, deathDate)) {
     breakdown.push({
       label: `영리법인 사전증여 증여세액공제 배제 — 상속세 과세가액(${taxableEstateValue.toLocaleString("ko-KR")}) ≤ 5억원`,
       amount: 0,

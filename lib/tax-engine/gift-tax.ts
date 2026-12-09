@@ -44,7 +44,7 @@ import {
   getDonorGroup,
   resolveEffectivePriorAggregation,
 } from "./gift-prior-aggregation";
-import { safeMultiplyThenDivide } from "./tax-utils";
+import { giftPriorTaxCreditLimit } from "./inheritance-gift-credit-value-ratio";
 import { calcGiftTaxCredits } from "./inheritance-gift-tax-credit";
 import { buildFilingFormRows } from "./gift-filing-form-rows";
 import { buildBesshi10Rows } from "./gift-tax-filing-form-besshi10";
@@ -378,6 +378,9 @@ export function calcGiftTax(
     priorGiftComputedTax: effectivePriorAggregation.totalComputedTax,
     priorGiftAddedTaxBase: effectivePriorAggregation.priorAddedTaxBase,
     aggregatedTaxBase: taxBase,
+    // 2001.1.1. 전 증여분 구 §58② 재산가액 비율 — 가산 증여재산가액·10년 합산 증여가액 ③
+    priorGiftAddedValue: priorAggregation.totalAmount,
+    aggregatedGiftValue,
     farmlandReductionAmount: farmlandReduction,
   });
   const totalTaxCredit = creditResult.totalCredit;
@@ -421,16 +424,25 @@ export function calcGiftTax(
   // ─────────────────────────────────────────────
   // STEP 10: 결과 detail 조립
   // ─────────────────────────────────────────────
+  // ⑮ 한도 — 공제(calcGiftTaxCredits)와 같은 헬퍼(2001.1.1. 전 증여분은 구 §58② 재산가액 비율)
+  const limit58 = giftPriorTaxCreditLimit({
+    giftDate: input.giftDate,
+    computedTax,
+    priorAddedTaxBase: effectivePriorAggregation.priorAddedTaxBase,
+    aggregatedTaxBase: taxBase,
+    priorAddedValue: priorAggregation.totalAmount,
+    aggregatedValue: aggregatedGiftValue,
+  });
   const priorGiftCreditDetail =
     effectivePriorAggregation.totalComputedTax > 0
       ? {
           priorComputedTax: effectivePriorAggregation.totalComputedTax,
           priorAddedTaxBase: effectivePriorAggregation.priorAddedTaxBase,
           aggregatedTaxBase: taxBase,
-          creditLimit:
-            taxBase === 0
-              ? 0
-              : safeMultiplyThenDivide(computedTax, effectivePriorAggregation.priorAddedTaxBase, taxBase),
+          creditLimit: limit58.limit,
+          ...(limit58.valueRatio
+            ? { valueRatio: { priorAddedValue: priorAggregation.totalAmount, aggregatedValue: aggregatedGiftValue } }
+            : {}),
           priorPaidCredit: creditResult.giftTaxCredit,
           // 증여자 사망 안분 echo (서일46014-11750) — 결과카드 사례4(뺄셈)와 분기
           deceasedExclusion: priorAggregation.priorRoundHadDeceasedExclusion || undefined,

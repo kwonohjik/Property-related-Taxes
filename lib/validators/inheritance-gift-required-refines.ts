@@ -21,6 +21,8 @@ import {
 import { giftDateBelowTaxFloor } from "@/lib/calc/gift-required-inputs";
 import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
 import { PRE_1997_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
+import { inheritancePre2001CorporateDoneeGift } from "@/lib/calc/inheritance-required-inputs";
+import { PRE_2001_CORPORATE_DONEE_GIFT_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { PRE_2000_GIFT_TAX_MESSAGE } from "@/lib/calc/gift-required-inputs";
 import { inheritancePre2000GiftsOver30B } from "@/lib/calc/pre-2000-gift-rate-transition";
 import { giftPre2000GiftsOver30B } from "@/lib/calc/pre-2000-gift-rate-transition";
@@ -107,6 +109,9 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   if (deathDateBelowTaxFloor(d.deathDate)) add(ctx, ["deathDate"], PRE_1997_INHERITANCE_TAX_MESSAGE);
   if (inheritancePre2000GiftsOver30B(d.deathDate, d.preGiftsWithin10Years as PriorGift[] | undefined))
     add(ctx, ["preGiftsWithin10Years"], PRE_2000_GIFTS_OVER_30B_MESSAGE);
+  // 구 상증법 §28② 시기 × 영리법인 수증 — ⑧ validateInheritanceTaxInput과 같은 술어
+  if (inheritancePre2001CorporateDoneeGift(d.deathDate, d.preGiftsWithin10Years as PriorGift[] | undefined))
+    add(ctx, ["preGiftsWithin10Years"], PRE_2001_CORPORATE_DONEE_GIFT_MESSAGE);
   // 조특법 §30의6② — ⑧ validateInheritanceTaxInput과 같은 술어
   if (familyBusinessMultiDoneeAutoTaxBase(d.preGiftsWithin10Years as PriorGift[] | undefined))
     add(ctx, ["preGiftsWithin10Years"], FAMILY_BUSINESS_MULTI_DONEE_MESSAGE);

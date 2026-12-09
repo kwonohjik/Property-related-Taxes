@@ -12,6 +12,7 @@ import type {
   InheritanceTaxResult,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { isRealHeir } from "@/lib/tax-engine/inheritance-legal-share";
+import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { buildFinalRows } from "@/lib/calc/heir-allocation-summary-final-rows";
 
 export type SummaryGroupId =
@@ -477,6 +478,13 @@ export function buildSummaryTable(
     (s, p) => s + (p?.nonHeirGiftCredit ?? 0),
     0,
   );
+  // §28① 단서 — 공제하지 않은 사유를 ⑩c·⑫c 라벨에 밝힌다(a 칸은 서식대로 가산 증여 전체의 증여세)
+  const provisoNote =
+    result.heirAllocationResult?.giftCreditExcludedByThreshold
+      ? ` — 상속세 과세가액 5억원 이하라 공제 없음(${TAX_CREDIT.GIFT_TAX_CREDIT}① 단서)`
+      : Object.values(perHeirEngine).some((p) => (p?.priorGiftTimeBarredTax ?? 0) > 0)
+        ? ` — a 중 증여세 부과제척기간 만료분은 공제 제외(${TAX_CREDIT.GIFT_TAX_CREDIT}① 단서)`
+        : "";
   rows.push({
     rowId: "row-10a-corpGiftTax",
     groupId: "credit10",
@@ -519,7 +527,7 @@ export function buildSummaryTable(
     rowId: "row-10c-corpCredit",
     groupId: "credit10",
     rowNo: "c",
-    label: "공제할 증여세액 = Min(a, b)",
+    label: `공제할 증여세액 = Min(a, b)${provisoNote}`,
     isGroupChild: true,
     total:
       (result.corporateExemption?.priorGiftCreditAmount ?? 0) + nonPayerNaturalCreditSum ||
@@ -644,7 +652,10 @@ export function buildSummaryTable(
     rowId: "row-12b-limit",
     groupId: "credit12",
     rowNo: "b",
-    label: "공제 한도 ((⑪ + *4) × 증여 과세표준 비율)",
+    // 2001.1.1. 전 상속개시분은 구 §28② 재산가액 비율(엔진 echo giftCreditValueRatio)
+    label: result.heirAllocationResult?.giftCreditValueRatio
+      ? "공제 한도 (산출세액 × 증여재산가액 비율 + *4 몫 — 2001.1.1. 전 상속개시분, 분모 구성 확인 필요)"
+      : "공제 한도 ((⑪ + *4) × 증여 과세표준 비율)",
     isGroupChild: true,
     total: sumByHeirNoCorp((id) => get(id)?.priorGiftCreditLimit) || null,
     perHeir: buildPerHeir(
@@ -660,11 +671,13 @@ export function buildSummaryTable(
     rowId: "row-12c-credit",
     groupId: "credit12",
     rowNo: "c",
-    label: hasSpecialCredit
-      ? hasSpecialCut
-        ? "사전증여세액공제 = Min(a − 특례, b) + 특례 증여세(한도 없음 — 수증 상속인 ⑪ + *4까지)"
-        : "사전증여세액공제 = Min(a − 특례, b) + 특례 증여세(한도 없음)"
-      : "사전증여세액공제 = Min(a, b)",
+    label: `${
+      hasSpecialCredit
+        ? hasSpecialCut
+          ? "사전증여세액공제 = Min(a − 특례, b) + 특례 증여세(한도 없음 — 수증 상속인 ⑪ + *4까지)"
+          : "사전증여세액공제 = Min(a − 특례, b) + 특례 증여세(한도 없음)"
+        : "사전증여세액공제 = Min(a, b)"
+    }${provisoNote}`,
     isGroupChild: true,
     total: sumByHeirNoCorp((id) => get(id)?.priorGiftCredit) || null,
     perHeir: buildPerHeir(sorted, payerOnly((h) => get(h.id)?.priorGiftCredit)),

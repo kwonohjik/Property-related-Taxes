@@ -108,7 +108,7 @@ describe("교재 사례 2 — 상속인·영리법인 증여세액공제 계산 
     valuatedAmountById: new Map([["e", 2_000_000_000]]),
     taxBase: 2_400_000_000, computedTax: 800_000_000, generationSkipSurcharge: 0,
     corporateExemption: corp.amount, corporateGiftTaxBase: 700_000_000,
-    grossEstateWithGifts: 3_800_000_000, isFiledOnTime: true, filingCreditRate: 0.03,
+    grossEstateWithGifts: 3_800_000_000, isFiledOnTime: true, filingCreditRate: 0.03, giftCreditExcludedByThreshold: false,
   });
 
   it("⑩ 영리법인: 공제 150,000,000 · 한도 233,333,333", () => {
@@ -164,7 +164,7 @@ describe("집행기준 28-20의4-2 — 증여세액공제 계산사례", () => {
       presumedAddedById: new Map(), valuatedAmountById: new Map([["e", 1_000_000_000]]),
       taxBase: 400_000_000, computedTax: 70_000_000, generationSkipSurcharge: 0,
       corporateExemption: 0, corporateGiftTaxBase: 0,
-      grossEstateWithGifts: 1_100_000_000, isFiledOnTime: false, filingCreditRate: 0,
+      grossEstateWithGifts: 1_100_000_000, isFiledOnTime: false, filingCreditRate: 0, giftCreditExcludedByThreshold: false,
     });
     expect(r.perHeir.sp.computedTaxShare).toBe(24_750_000);
     expect(r.perHeir.s1.computedTaxShare).toBe(28_750_000);

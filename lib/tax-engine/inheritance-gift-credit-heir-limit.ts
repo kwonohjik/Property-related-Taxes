@@ -19,6 +19,9 @@
  * ⑪·*4·「과세표준 상당액」은 상속인별 배부 엔진(inheritance-allocation.ts)이 만든 값을 쓰고, 한도 산식·반올림도
  * 배부표 ⑫b와 같게 둔다(round-half-up — PDF 책 1867). 그래야 Σ⑬ = 요약 §69 기준이 되어 배부표와 결정세액이 맞는다.
  *
+ * 2001.1.1. 전 상속개시분은 구 §28② 후단 재산가액 비율 — 배부 엔진이 basis.valueRatio를 채우고 한도는
+ * heirValueRatioLimit(inheritance-gift-credit-value-ratio.ts — 배부 ⑫b·흡수자와 같은 함수)로 낸다.
+ *
  * 한도 분자에는 조특법 특례(창업자금·가업승계) 과세표준을 넣지 않는다(호출부가 일반 증여만 넘긴다 —
  * 조특법 §30의5⑩ 「같은 조 제2항에도 불구하고」).
  *
@@ -28,6 +31,8 @@
 import { bigIntRoundDiv } from "./inheritance-allocation-corporate";
 import type { HeirAllocationResult } from "./types/inheritance-allocation-result.types";
 import type { PriorGift } from "./types/inheritance-gift.types";
+import { heirValueRatioLimit } from "./inheritance-gift-credit-value-ratio";
+import type { HeirValueRatioBasis } from "./inheritance-gift-credit-value-ratio";
 
 /** 상속인·수유자별 §28② 후단 한도 기준값 (배부 엔진 산출) */
 export interface HeirGiftCreditBasis {
@@ -35,6 +40,8 @@ export interface HeirGiftCreditBasis {
   payableTaxShare: number;
   /** ⑥ 과세표준 상당액(상증령 §3①1호) */
   taxBaseShare: number;
+  /** 2001.1.1. 전 상속개시분 — 구 §28② 후단 재산가액 비율 기준값. 있으면 위 두 값 대신 이것으로 한도를 낸다 */
+  valueRatio?: HeirValueRatioBasis;
 }
 
 /** 상속인별 공제 1행 */
@@ -44,7 +51,9 @@ export interface HeirLimitedGiftCredit {
   giftTax: number;
   /** 같은 증여의 과세표준 합 (한도 분자) */
   giftTaxBase: number;
-  /** §28② 후단 한도 = round((⑪ + *4) × 증여 과세표준 / 과세표준 상당액) */
+  /** 같은 증여의 증여재산가액 합 (2001.1.1. 전 상속개시분 한도 분자) */
+  giftValue: number;
+  /** §28② 후단 한도 = round((⑪ + *4) × 증여 과세표준 / 과세표준 상당액) — 2001.1.1. 전 개시분은 heirValueRatioLimit */
   limit: number;
   /** Min(증여세, 한도) */
   credit: number;
@@ -57,11 +66,23 @@ export function heirGiftCreditBasisFrom(
   allocation: HeirAllocationResult,
 ): Map<string, HeirGiftCreditBasis> {
   const basis = new Map<string, HeirGiftCreditBasis>();
+  const vr = allocation.giftCreditValueRatio;
   for (const p of Object.values(allocation.perHeir)) {
     if (p.isTaxPayer !== true) continue;
     basis.set(p.heirId, {
       payableTaxShare: p.computedTaxShare + p.generationSkipSurcharge,
       taxBaseShare: p.taxBaseShare,
+      ...(vr
+        ? {
+            valueRatio: {
+              computedTax: vr.computedTax,
+              heirsEstateValue: vr.heirsEstateValue,
+              surcharge: p.generationSkipSurcharge,
+              heirValue: p.taxableValueShare,
+              payableTax: p.computedTaxShare + p.generationSkipSurcharge,
+            },
+          }
+        : {}),
     });
   }
   return basis;
@@ -75,21 +96,23 @@ export function calcHeirLimitedGiftCredits(
   gifts: PriorGift[],
   basis: ReadonlyMap<string, HeirGiftCreditBasis>,
 ): HeirLimitedGiftCredit[] {
-  const byDonee = new Map<string, { giftTax: number; giftTaxBase: number }>();
+  const byDonee = new Map<string, { giftTax: number; giftTaxBase: number; giftValue: number }>();
   for (const g of gifts) {
     if (!g.doneeId || !basis.has(g.doneeId)) continue;
-    const prev = byDonee.get(g.doneeId) ?? { giftTax: 0, giftTaxBase: 0 };
+    const prev = byDonee.get(g.doneeId) ?? { giftTax: 0, giftTaxBase: 0, giftValue: 0 };
     byDonee.set(g.doneeId, {
       giftTax: prev.giftTax + g.giftTaxPaid,
       giftTaxBase: prev.giftTaxBase + (g.giftTaxBase ?? g.giftAmount),
+      giftValue: prev.giftValue + g.giftAmount,
     });
   }
-  return [...byDonee].map(([doneeId, { giftTax, giftTaxBase }]) => {
+  return [...byDonee].map(([doneeId, { giftTax, giftTaxBase, giftValue }]) => {
     const b = basis.get(doneeId)!;
-    const limit =
-      b.taxBaseShare > 0 && giftTaxBase > 0
+    const limit = b.valueRatio
+      ? heirValueRatioLimit(b.valueRatio, giftValue)
+      : b.taxBaseShare > 0 && giftTaxBase > 0
         ? bigIntRoundDiv(BigInt(b.payableTaxShare) * BigInt(giftTaxBase), BigInt(b.taxBaseShare))
         : 0;
-    return { doneeId, giftTax, giftTaxBase, limit, credit: Math.min(giftTax, limit) };
+    return { doneeId, giftTax, giftTaxBase, giftValue, limit, credit: Math.min(giftTax, limit) };
   });
 }

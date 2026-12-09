@@ -6,8 +6,13 @@
  * 대상 = 엔진 isTaxPayer === false 전원 — 상속인별 집계표 ⑩a~c와 같은 집합(RO2612 view-inheritance-07).
  * ⑩c = 영리법인 사전증여 §28 공제(priorGiftCreditAmount) + 상속인 외 자연인 공제(nonHeirGiftCredit).
  *   영리법인 유증분 §3의2② 면제는 증여세액공제가 아니어서 넣지 않는다 — 집계표 ⑩d (view-inheritance-04).
- * echo: perHeir.priorGiftComputedTax/priorGiftCreditLimit/nonHeirGiftCreditLimit/nonHeirGiftCredit ·
- *       corporateExemption.priorGiftCreditAmount
+ * §28① 단서: 제척기간 만료 증여세는 ⓐ에서 따로 빼서 보이고, 과세가액 5억원 이하면 ⓒ 0인 사유를 밝힌다.
+ * 2001.1.1. 전 상속개시분(echo giftCreditValueRatio): 상속인 외 자연인 ⓑ = 산출세액 × 증여재산가액 ÷ 상속세 과세가액
+ *   (구 §28② 전단 — 엔진 valueRatioLimit) + 「분모 구성 확인 필요」 고지. 영리법인 수증은 그 시기 ⑧·⑫에서 막는다.
+ *   증여재산가액이 과세가액 이상(비율 1 이상)이면 한도 = 산출세액인 행을 더 보인다(같은 헬퍼 판정).
+ * echo: perHeir.priorGiftComputedTax/priorGiftCreditLimit/nonHeirGiftCreditLimit/nonHeirGiftCredit/
+ *       priorGiftTimeBarredTax/priorGiftTimeBarredTaxBase · corporateExemption.priorGiftCreditAmount ·
+ *       heirAllocationResult.giftCreditExcludedByThreshold
  */
 
 import { useState } from "react";
@@ -16,6 +21,8 @@ import type { Heir, InheritanceTaxResult } from "@/lib/tax-engine/types/inherita
 import { sortHeirs, labelOf } from "@/lib/calc/heir-allocation-summary";
 import { DetailTable, DetailRow, SubTotalRow, ExpandButton } from "../deduction-breakdown/shared";
 import { Frac } from "../shared/FormulaParts";
+import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
+import { isValueRatioAtCap } from "@/lib/tax-engine/inheritance-gift-credit-value-ratio";
 
 export function CorporateGiftCreditDetailCard({
   result,
@@ -33,6 +40,9 @@ export function CorporateGiftCreditDetailCard({
   const exemption =
     (result.corporateExemption?.priorGiftCreditAmount ?? 0) +
     corps.reduce((s, h) => s + (perHeir[h.id]?.nonHeirGiftCredit ?? 0), 0);
+  const excludedByThreshold = a?.giftCreditExcludedByThreshold === true;
+  const valueRatio = a?.giftCreditValueRatio;
+  const hasBarred = corps.some((h) => (perHeir[h.id]?.priorGiftTimeBarredTax ?? 0) > 0);
   const bequestExemption = corps.reduce(
     (s, h) => s + (perHeir[h.id]?.corporateBequestExemption ?? 0),
     0,
@@ -53,13 +63,49 @@ export function CorporateGiftCreditDetailCard({
             const p = perHeir[h.id];
             if (!p) return null;
             const isNatural = p.nonHeirGiftCreditLimit !== undefined; // 상속인 외 자연인 (§28② 본문)
+            const barredTax = p.priorGiftTimeBarredTax ?? 0;
+            const barredTaxBase = p.priorGiftTimeBarredTaxBase ?? 0;
             return (
               <div key={h.id}>
                 <DetailRow label={`${labelOf(h.id, heirs)} ⓐ 증여세 산출세액`} value={formatKRW(p.priorGiftComputedTax ?? 0)} />
+                {barredTax > 0 && (
+                  <DetailRow
+                    label={`ⓐ 중 증여세 부과제척기간 만료분 — 공제 제외 (${TAX_CREDIT.GIFT_TAX_CREDIT}① 단서)`}
+                    value={`−${formatKRW(barredTax)}`}
+                    indent
+                    muted
+                  />
+                )}
                 <DetailRow
                   label={`${labelOf(h.id, heirs)} ⓑ 공제 한도`}
                   value={formatKRW((isNatural ? p.nonHeirGiftCreditLimit : p.priorGiftCreditLimit) ?? 0)}
                 />
+                {valueRatio && isNatural ? (
+                  <>
+                  <DetailRow
+                    label={
+                      <>
+                        = 산출세액 {formatKRW(valueRatio.computedTax)} ×{" "}
+                        <Frac
+                          top={`증여재산가액 ${formatKRW(p.priorGiftCreditValueRatioGiftValue ?? 0)}`}
+                          bottom={`상속세 과세가액 ${formatKRW(valueRatio.taxableEstateValue)}`}
+                        />
+                      </>
+                    }
+                    value=""
+                    indent
+                    muted
+                  />
+                  {isValueRatioAtCap(p.priorGiftCreditValueRatioGiftValue ?? 0, valueRatio.taxableEstateValue) && (
+                    <DetailRow
+                      label="→ 증여재산가액이 상속세 과세가액 이상이라 비율 1 — 한도 = 산출세액 (분모 구성 확인 필요)"
+                      value=""
+                      indent
+                      muted
+                    />
+                  )}
+                  </>
+                ) : (
                 <DetailRow
                   label={
                     <>
@@ -71,7 +117,11 @@ export function CorporateGiftCreditDetailCard({
                           자연인 사전증여 과세표준)이 된다. 법인이 2곳 이상이거나 비상속인 자연인
                           사전증여가 있으면 산식과 값이 어긋났다. 엔진 echo를 행마다 그대로 쓴다. */}
                       <Frac
-                        top={`${isNatural ? "증여재산 과세표준" : "영리법인 과세표준"} ${formatKRW(p.directTaxBaseShare ?? 0)}`}
+                        top={
+                          barredTaxBase > 0
+                            ? `증여재산 과세표준 ${formatKRW((p.directTaxBaseShare ?? 0) - barredTaxBase)} (${formatKRW(p.directTaxBaseShare ?? 0)} − 제척기간 만료 증여 과세표준 ${formatKRW(barredTaxBase)})`
+                            : `${isNatural ? "증여재산 과세표준" : "영리법인 과세표준"} ${formatKRW(p.directTaxBaseShare ?? 0)}`
+                        }
                         bottom={`과세표준 ${formatKRW(result.taxBase)}`}
                       />
                     </>
@@ -80,10 +130,25 @@ export function CorporateGiftCreditDetailCard({
                   indent
                   muted
                 />
+                )}
               </div>
             );
           })}
-          <SubTotalRow label="ⓒ 공제할 증여세액 = ⓐ와 ⓑ 중 작은 금액" value={formatKRW(exemption)} />
+          <SubTotalRow
+            label={
+              excludedByThreshold
+                ? `ⓒ 공제할 증여세액 — 상속세 과세가액 5억원 이하라 공제하지 않음 (${TAX_CREDIT.GIFT_TAX_CREDIT}① 단서)`
+                : `ⓒ 공제할 증여세액 = ${hasBarred ? "ⓐ − 제척기간 만료분과" : "ⓐ와"} ⓑ 중 작은 금액`
+            }
+            value={formatKRW(exemption)}
+          />
+          {valueRatio && !excludedByThreshold && (
+            <div className="px-3 py-2 text-caption text-muted-foreground leading-relaxed">
+              ⓘ 2001.1.1. 전 상속개시분이라 ⓑ 한도는 과세표준 비율이 아니라 재산가액 비율({TAX_CREDIT.GIFT_TAX_CREDIT_PRE2001} 전단)입니다.
+              「상속재산」은 상속세 과세가액 상당액(사전증여 가산 포함)으로 보았습니다. 분모에 채무·비과세 재산을 어떻게 반영하는지
+              당시 해석례를 찾지 못했습니다 — 분모 구성 확인 필요.
+            </div>
+          )}
           {bequestExemption > 0 && (
             <div className="px-3 py-2 text-caption text-muted-foreground leading-relaxed">
               ⓘ 영리법인 유증분 면제세액 {formatKRW(bequestExemption)}(§3의2②)은 증여세액공제가 아니어서
