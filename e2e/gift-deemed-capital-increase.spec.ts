@@ -369,7 +369,7 @@ test.describe("§39 증자 이익 cap-table", () => {
     // 함께 입력하되, 이론 ㉯ 15,000보다 **큰** 20,000을 넣어 「상증령」§29②1가 단서 Min(종가, 이론)이
     // 이론값을 고르게 한다 ⇒ ①③의 300,000,000이 유지되어 **공모 제외 효과만** 분리 관측된다.
     await d.getByRole("switch", { name: /주권상장법인등/ }).click();
-    await d.getByPlaceholder("평가기준일 전후 각 2개월 종가평균 (원)").fill("20000");
+    await d.getByPlaceholder("평가기준일 이후 2개월 종가평균 (원)").fill("20000");
 
     // ① 기본(일반 배정) — 300,000,000
     await page.getByTestId("deemed-detail-confirm").click();

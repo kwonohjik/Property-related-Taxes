@@ -317,7 +317,7 @@ function refineCapitalIncrease(
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ["listedMarketAvg"],
-      message: "주권상장법인등은 증자 후 1주당 평가가액(전후 2개월 종가평균)이 필요합니다",
+      message: "주권상장법인등은 증자 후 1주당 평가가액(평가기준일 이후 2개월 종가평균)이 필요합니다",
     });
   }
 }

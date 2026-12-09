@@ -195,6 +195,9 @@ export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput |
         subType: form.psuSubType,
         marketValue: parseAmount(form.psuMarketValue),
         consideration: form.psuSubType === "free_use" ? undefined : parseAmount(form.psuConsideration),
+        // §42③ — 비특수관계인의 정당한 사유는 칸이 보일 때만 싣는다(⑤와 같은 술어)
+        isRelatedParty: form.psuRelated,
+        hasJustifiableReason: form.psuRelated ? undefined : form.psuJustifiable,
         // §43²·영 §32의4 10호 — 무상(1천만원 기준)에서만 싣는다(⑤·⑧과 같은 술어)
         ...sameClauseFields(form, "psuPriorSameClauseRows"),
       };
@@ -208,6 +211,9 @@ export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput |
         postPerSharePrice: parseAmount(form.ocPostPerShare),
         preValue: parseAmount(form.ocPreValue),
         postValue: parseAmount(form.ocPostValue),
+        // §42의2② — 비특수관계인의 정당한 사유는 칸이 보일 때만 싣는다(⑤와 같은 술어)
+        isRelatedParty: form.ocRelated,
+        hasJustifiableReason: form.ocRelated ? undefined : form.ocJustifiable,
       };
     case "value_increase":
       return {

@@ -190,7 +190,8 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
         data.shareholders.forEach((r, i) => {
           need(r.preShares > 0, ["shareholders", i, "preShares"], `${i + 1}번째 주주의 감자 전 주식수가 필요합니다`);
           if (r.redeemedShares > 0)
-            need(pos(r.redemptionPricePerShare), ["shareholders", i, "redemptionPricePerShare"], `${i + 1}번째 주주는 감자주주이므로 소각대가가 필요합니다`);
+            // 0은 무상감자(대가 없는 소각)라 정당하다 — 음수는 Zod가 막으므로 필드 존재만 요구한다
+            need(r.redemptionPricePerShare != null, ["shareholders", i, "redemptionPricePerShare"], `${i + 1}번째 주주는 감자주주이므로 소각대가가 필요합니다`);
           need((r.relationGroup ?? "").trim() !== "", ["shareholders", i, "relationGroup"], `${i + 1}번째 주주의 특수관계 그룹이 필요합니다`);
         });
         break;

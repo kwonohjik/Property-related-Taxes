@@ -16,7 +16,7 @@ export { ContributionFields } from "./contribution-form";
 export { ConvertibleStockFields } from "./convertible-stock-form";
 // §38 합병 폼도 분리(800줄 정책 · 7-13). re-export로 import 경로 보존.
 export { MergerFields } from "./merger-form";
-import { CI_SHARES_LABEL, ciSharesHint, ciIssuedSharesHint, ciRatioDenomHint, ListedAvgAutoFetch, ALLOCATION_METHOD_OPTIONS, allocationMethodHint } from "./capital-forms-shared";
+import { CI_SHARES_LABEL, CI_POST_PRICE_HINT, ciSharesHint, ciIssuedSharesHint, ciRatioDenomHint, ListedAvgAutoFetch, ALLOCATION_METHOD_OPTIONS, allocationMethodHint } from "./capital-forms-shared";
 import { CiGiftDateEraNotice } from "./capital-forms-shared";
 import { ciRelatedPerDonorHint } from "./capital-forms-shared";
 import { THIRD_PARTY_UNDERWRITER_NOTE } from "./capital-forms-shared";
@@ -153,7 +153,8 @@ export function CapitalIncreaseFields({ form, set }: Props) {
           label="증자 후 1주당 평가가액"
           value={form.ciListedMarketAvg}
           onChange={(v) => set({ ciListedMarketAvg: v })}
-          placeholder="평가기준일 전후 각 2개월 종가평균 (원)"
+          placeholder="평가기준일 이후 2개월 종가평균 (원)"
+          hint={CI_POST_PRICE_HINT}
         />
         <p className="text-xs text-muted-foreground">
           평가기준일은 상증령 §29① — 상장·코스닥 법인이 주주에게 배정하면 권리락일, 전환주식은 전환한 날,
@@ -285,7 +286,7 @@ export function CapitalIncreaseAllocationFields({ form, set }: Props) {
       <ToneCard tone="amber" title="주권상장법인이라면 이 모드를 쓰지 마세요">
         <p className="text-xs text-amber-800 dark:text-amber-200">
           주권상장법인등은 「상증령」 §29②1가·3나 단서에 따라 <b>증자 후 1주당 평가가액</b>이 산식값이 아닌
-          <b> 종가평균</b>(평가기준일 전후 각 2개월, 상증법 §63①1가)으로 바뀔 수 있습니다.
+          <b> 종가평균</b>(권리락일 이후 2개월)으로 바뀔 수 있습니다.
         </p>
         <p className="text-xs text-amber-800 dark:text-amber-200">
           <b>다주주 모드는 이 단서를 반영하지 않습니다.</b> 지분 증감(equity-delta) 방식이라 외생 시장가를

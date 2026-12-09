@@ -494,6 +494,23 @@ export function PropertyServiceUseFields({ form, set }: Props) {
       {!isFree && (
         <CurrencyInput label="대가" value={form.psuConsideration} onChange={(v) => set({ psuConsideration: v })} />
       )}
+      <ToggleCard
+        lawLinks="상증법"
+        tone="violet"
+        checked={form.psuRelated}
+        onCheckedChange={(v) => set({ psuRelated: v })}
+        title="특수관계인 간 거래"
+        description="끄면 §42③ — 정당한 사유 없는 경우만 과세"
+      />
+      {!form.psuRelated && (
+        <ToggleCard
+          lawLinks="상증법"
+          tone="amber"
+          checked={form.psuJustifiable}
+          onCheckedChange={(v) => set({ psuJustifiable: v })}
+          title="거래관행상 정당한 사유 있음 (§42③)"
+        />
+      )}
       {/* §43²·영 §32의4 10호 — 금액기준(1천만원)이 있는 무상에서만. 법 §42① 같은 호에는 무상·저가가 함께 있다 */}
       <SameClausePriorTable
         form={form}
@@ -534,6 +551,23 @@ export function OrgChangeFields({ form, set }: Props) {
         </>
       )}
       <CurrencyInput label="변동 전 해당 재산가액 (기준금액 산정)" value={form.ocBaseValue} onChange={(v) => set({ ocBaseValue: v })} hint="기준금액 = (변동 전 재산가액 × 30%)와 3억원 중 작은 금액" placeholder="변동 전 재산가액 (원)" />
+      <ToggleCard
+        lawLinks="상증법"
+        tone="violet"
+        checked={form.ocRelated}
+        onCheckedChange={(v) => set({ ocRelated: v })}
+        title="특수관계인 간 거래"
+        description="끄면 §42의2② — 정당한 사유 없는 경우만 과세"
+      />
+      {!form.ocRelated && (
+        <ToggleCard
+          lawLinks="상증법"
+          tone="amber"
+          checked={form.ocJustifiable}
+          onCheckedChange={(v) => set({ ocJustifiable: v })}
+          title="거래관행상 정당한 사유 있음 (§42의2②)"
+        />
+      )}
     </ToneCard>
   );
 }

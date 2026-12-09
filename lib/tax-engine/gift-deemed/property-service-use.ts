@@ -15,6 +15,19 @@ export function calcPropertyServiceUseGift(input: PropertyServiceUseInput): Deem
   const { subType, marketValue } = input;
   const consideration = input.consideration ?? 0;
 
+  // §42③ — 특수관계인이 아닌 자 간의 거래는 «거래의 관행상 정당한 사유가 없는 경우에 한정»해 §42①을 적용한다.
+  //   isRelatedParty 미전달은 특수관계인(종전 동작) — §35·§37·§41의4와 같은 술어.
+  if (input.isRelatedParty === false && input.hasJustifiableReason) {
+    return {
+      type: "property_service_use",
+      applied: false,
+      deemedGiftValue: 0,
+      breakdown: [{ label: "상증법 §42③ — 거래관행상 정당한 사유 (비특수관계인)", amount: 0 }],
+      exclusionReason: "거래관행상 정당한 사유 (비특수관계인)",
+      legalBasis: GIFT.PROPERTY_SERVICE_USE,
+    };
+  }
+
   let raw: number;
   let threshold: number;
   let note: string;
