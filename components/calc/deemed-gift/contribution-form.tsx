@@ -19,6 +19,16 @@ type ConPartyItem = NonNullable<DeemedFormState["conParties"]>[number];
 type SetFn = (patch: Partial<DeemedFormState>) => void;
 type Props = { form: DeemedFormState; set: SetFn };
 
+/**
+ * 현물출자 전·후 1주당 평가액의 기간 — 상증법 집행기준 39의3-29의3-3 (2) 표.
+ * 상장 「후」는 납입일 이후 2개월이다. 자동조회는 기본이 전후 2개월이라, 사유발생일 칸에 납입일을 넣어야
+ * 「상증령」§52의2②1호대로 다음날부터 2개월로 줄어든다(`resolveOverridePeriod` — 기준일 당일 사유=이전 사유).
+ */
+export const CON_PRE_PRICE_HINT =
+  "주권상장법인은 현물출자 전 2개월이 되는 날부터 현물출자일 전일까지 2개월간 종가평균, 비상장법인은 시가 또는 보충적 평가액 (상증법 집행기준 39의3-29의3-3)";
+export const CON_POST_PRICE_HINT =
+  "현물출자 이후 2개월간 종가평균 (상증법 집행기준 39의3-29의3-3) — 자동조회 때는 위 사유발생일 칸에 현물출자 납입일을 넣으면 그 다음날부터 2개월로 조회합니다.";
+
 function ConPartyRow({
   idx,
   party,
@@ -164,7 +174,12 @@ export function ContributionFields({ form, set }: Props) {
           { value: "high", label: "고가 인수 (①2호)", testId: "con-case-high" },
         ]}
       />
-      <CurrencyInput label="현물출자 전 1주당 평가가액" value={form.conPrePrice} onChange={(v) => set({ conPrePrice: v })} />
+      <CurrencyInput
+        label="현물출자 전 1주당 평가가액"
+        value={form.conPrePrice}
+        onChange={(v) => set({ conPrePrice: v })}
+        hint={CON_PRE_PRICE_HINT}
+      />
       <CurrencyInput hideUnit label="현물출자 전 발행주식총수" value={form.conPreShares} onChange={(v) => set({ conPreShares: v })} placeholder="현물출자 전 발행주식총수" />
       <CurrencyInput label="신주 1주당 인수가액" value={form.conNewPrice} onChange={(v) => set({ conNewPrice: v })} />
       <CurrencyInput hideUnit label="현물출자 주식수" value={form.conContributedShares} onChange={(v) => set({ conContributedShares: v })} placeholder="현물출자 주식수" />
@@ -220,7 +235,8 @@ export function ContributionFields({ form, set }: Props) {
           label="현물출자 후 1주당 평가가액"
           value={form.conListedMarketAvg}
           onChange={(v) => set({ conListedMarketAvg: v })}
-          placeholder="현물출자 납입일 전후 각 2개월 종가평균 (원)"
+          placeholder="현물출자 이후 2개월 종가평균 (원)"
+          hint={CON_POST_PRICE_HINT}
         />
         <CurrencyInput hideUnit
           label="일반공모 배정 신주수"
