@@ -167,6 +167,15 @@ describe("형제 경로 정합 — 배제로 불성립이면 ⑧·⑩·엔진 �
     expect(giftInstallmentFamilyBusinessSpecial(clean, giftFormSpecialExclusionPriors(clean))).toBe(true);
   });
 
+  it("§71②2호 연부연납 15년 — ⑧ validateStep(3)도 합집합을 넘긴다: 사전 창업 행 + 가업승계 + 15년이면 「1~5년」으로 막는다", () => {
+    // 배선 회귀 방지(리뷰 반영 M6b — gift-tax-form-validate.ts의 giftInstallmentError 인자를 []로 바꾸면 15년을 허용해 엔진과 어긋난다)
+    const withInstallment = (priorGifts: PriorGift[]): FormState => ({ ...fbForm(priorGifts), installmentEnabled: true, installmentYears: "15" });
+    expect(validateStep(3, withInstallment([prior("startup", "2020-05-02", 3 * EOK, 0)]))).toBe(
+      "연부연납 희망 기간은 1~5년(§71②2호)으로 입력하세요.",
+    );
+    expect(validateStep(3, withInstallment([]))).toBeNull();
+  });
+
   it("가업자산상당액 총자산 미입력 — 배제로 불성립이면 ⑧·⑩ 모두 막지 않는다(총자산이 계산에 쓰이지 않음)", () => {
     const noAssets = (priorGifts: PriorGift[]): FormState => ({ ...fbForm(priorGifts), giftItems: [fbStock("s", 30 * EOK, { corporateTotalAssets: undefined })] });
     const excluded = noAssets([prior("startup", "2020-05-02", 3 * EOK, 0)]);

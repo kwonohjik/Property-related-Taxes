@@ -121,6 +121,16 @@ describe("상속 — 같은 doneeId의 창업자금·가업승계 특례 행 공
     expectInhBlocked([row("startup", "2007-06-01", 3 * EOK, 0), row("family_business", "2016-06-01", 20 * EOK, 150_000_000)], 0, [0, 1]);
   });
 
+  it("세액공제 목록(creditInput.priorGifts)에만 같은 doneeId 두 유형 행 — ⑧·⑫ 모두 그 목록 분기로 막는다", () => {
+    // ⑧은 첫 오류만 돌려줘 I1 픽스처에서는 preGiftsWithin10Years 분기가 먼저 걸린다 — 이 분기를 따로 지킨다(리뷰 반영 M10)
+    const i = { ...inhInput(I1), preGiftsWithin10Years: [] } as InheritanceTaxInput;
+    expect(validateInheritanceTaxInput(i)).toBe(`사전증여 1: ${MSG}`);
+    const issues = inhZod(i);
+    expect(issues).toContainEqual({ path: "creditInput.priorGifts.0.specialTreatmentType", message: MSG });
+    expect(issues).toContainEqual({ path: "creditInput.priorGifts.1.specialTreatmentType", message: MSG });
+    expect(issues.some((x) => x.path.startsWith("preGiftsWithin10Years"))).toBe(false);
+  });
+
   it("다른 doneeId(자녀 a 창업 · 자녀 b 가업)는 통과 — ⑧ null · ⑫ 이슈 0건", () => {
     const gifts = [I1[0], { ...I1[1], doneeId: "b" }];
     const i = inhInput(gifts, [CHILD, CHILD2, SPOUSE]);

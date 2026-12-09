@@ -13,6 +13,7 @@
  * 값을 바꾸지 않고 막는다(특례 표시를 몰래 일반 증여로 바꾸면 입력과 계산이 달라진다).
  */
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
+import { exclusionClause } from "@/lib/tax-engine/gift-special-exclusion-gate";
 import { STARTUP_FUND_ERAS } from "@/lib/tax-engine/special-treatment-eras";
 import { FAMILY_BUSINESS_ERAS } from "@/lib/tax-engine/special-treatment-eras";
 import { startupFundEraAt } from "@/lib/tax-engine/special-treatment-eras";
@@ -313,7 +314,10 @@ export function familyBusinessMultiDoneeGiftNotice(type: SpecialTreatmentKind | 
     "앞서 다른 자녀가 같은 가업의 주식을 가업승계 특례로 받았으면 " +
     `${TAX_CREDIT.FAMILY_BUSINESS_MULTI_DONEE_TAX_METHOD}2호에 따라 그 사람을 수증자로 보아 계산합니다 — ` +
     "그 증여를 사전증여 목록에 가업승계 행으로 넣고 그 사람이 낸 특례세액을 입력하세요. " +
-    "다른 가업 주식이거나 같은 날 2인 이상이 받은 경우(같은 항 1호)는 이 계산기가 계산하지 않습니다 — 확인 필요."
+    "다른 가업 주식이거나 같은 날 2인 이상이 받은 경우(같은 항 1호)는 이 계산기가 계산하지 않습니다 — 확인 필요. " +
+    // 증여세 목록은 모두 이번 수증자의 증여로 본다(⑧·⑫ 기록 행 공존 차단) — 본인 창업 행과 형제 가업 행을 함께 넣으면 막힌다
+    `이 수증자 본인이 앞서 창업자금 특례를 받았으면 가업승계 특례가 적용되지 않으므로(${exclusionClause("startup", giftDate)}) ` +
+    "다른 자녀의 가업승계 행을 넣지 마세요."
   );
 }
 

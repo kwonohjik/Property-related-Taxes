@@ -10,6 +10,10 @@
  * 2006.1.1.~2007.12.31. 창업자금 특례 기록 뒤 2008.1.1. 이후 가업승계 증여: 문언(「제1항을 적용받는 거주자」 — 시기 제한
  * 없음)과 법률 제8827호 부칙 §2④(시행 후 증여분부터 적용)에 따라 배제하되, 이 시기를 직접 다룬 해석례가 없어 확인 필요를 붙인다.
  *
+ * 판정 대상은 증여일이 이번 증여일 이전(같은 날 포함)인 행이다 — 배제되는 것은 이미 다른 특례를 적용받은 거주자의 나중 특례이고,
+ * 이번 증여보다 뒤에 받은 특례 기록이 앞서 적용된 이번 특례를 소급해 없앨 근거는 법문에 없다. 같은 날 행은 어느 쪽이 먼저인지
+ * 알 수 없어 종전대로 판정에 넣는다(확인 필요).
+ *
  * 동시증여는 건마다 사전증여 목록이 따로라(§47② 증여자별 합산) 모든 건의 특례 행을 합친 목록으로 판정한다
  * (`specialExclusionPriorsUnion` — 엔진 gift-simultaneous.ts·⑤·⑧·⑫ 공용).
  *
@@ -36,8 +40,8 @@ export function otherSpecialTypePrior(
   return priors.find((p) => p.specialTreatmentType !== undefined && p.specialTreatmentType !== type);
 }
 
-/** 기록된 특례(`recorded`) 쪽 배제 조항 — 증여일 시행본의 항 번호 */
-function exclusionClause(recorded: SpecialKind, giftDate: string): string {
+/** 기록된 특례(`recorded`) 쪽 배제 조항 — 증여일 시행본의 항 번호 (⑤ 가업승계 1인 의제 안내도 같은 값) */
+export function exclusionClause(recorded: SpecialKind, giftDate: string): string {
   if (recorded === "startup") {
     return giftDate >= "2023-01-01"
       ? TAX_CREDIT.STARTUP_FUND_EXCLUDES_FAMILY_BUSINESS
@@ -62,7 +66,8 @@ export function specialTreatmentExclusionIssue(
   giftDate: string,
 ): { reason: string; warning: string } | null {
   if (giftDate < EXCLUSION_FROM) return null;
-  const other = otherSpecialTypePrior(type, priors);
+  // 이번 증여일보다 뒤의 행은 판정 밖(같은 날·증여일 미입력 행은 종전대로 넣는다)
+  const other = otherSpecialTypePrior(type, priors.filter((p) => !p.giftDate || p.giftDate <= giftDate));
   if (!other?.specialTreatmentType) return null;
   const recorded = other.specialTreatmentType;
   const clause = exclusionClause(recorded, giftDate);

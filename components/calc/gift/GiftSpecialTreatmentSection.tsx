@@ -35,7 +35,8 @@ export function GiftSpecialTreatmentSection({
   exclusionPriors: ReadonlyArray<SpecialExclusionPrior>;
 }) {
   const exclusionNotice = specialTreatmentExclusionNotice(form, exclusionPriors);
-  const multiDoneeNotice = familyBusinessMultiDoneeGiftNotice(form.specialTreatment, form.giftDate);
+  // 배제로 본 증여 특례가 서지 않으면 1인 의제 안내(사전증여 가업승계 행 입력)는 해당 없다 — 따르면 ⑧·⑫ 기록 행 공존 차단에 걸린다
+  const multiDoneeNotice = exclusionNotice ? null : familyBusinessMultiDoneeGiftNotice(form.specialTreatment, form.giftDate);
   return (
     <div className="rounded-lg border border-emerald-200 bg-emerald-50/40 p-4 space-y-3 dark:bg-emerald-950/40">
       <div className="space-y-2">
