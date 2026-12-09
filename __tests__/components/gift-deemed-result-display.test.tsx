@@ -131,7 +131,7 @@ import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 
 describe("SC-O — 「계산식」 열이 엔진 값을 재계산하지 않는다", () => {
   const SC: SpecificCorpInput = {
-    transactionDate: "2025-12-31",
+    transactionDate: "2026-01-01",
     counterparty: "ruling_shareholder",
     transactionType: "gratuitous",
     transactionBenefit: 3_000_000_000,
@@ -211,7 +211,7 @@ describe("SC-O — 「계산식」 열이 엔진 값을 재계산하지 않는�
  */
 describe("감사 C군 — 표시층", () => {
   const SC_IND: SpecificCorpInput = {
-    transactionDate: "2025-12-31",
+    transactionDate: "2026-01-01",
     counterparty: "ruling_shareholder",
     transactionType: "gratuitous",
     transactionBenefit: 1_000_000_000,
