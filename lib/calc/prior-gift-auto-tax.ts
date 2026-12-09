@@ -245,6 +245,8 @@ export function specialPriorGiftDirectTaxReason(
 ): SpecialPriorDirectTaxReason | null {
   const g = gifts[index];
   if (!isSpecialAutoRow(g) || !g.giftDate || specialTreatmentBeforeEnactment(g.specialTreatmentType, g.giftDate)) return null;
+  // 「상속인에게 증여」 켜진 미선택 행은 ⑧·⑫가 먼저 수증자 선택을 요구한다(`checkSpecialTreatmentDoneeRule`) — 이 분기는 토글 꺼진 행
+  // (상속인이 아닌 사람)·이력·직접 호출 경로의 자동값 0 유지용으로 남긴다
   if (!g.doneeId) return "no_donee";
   return g.specialTreatmentType === "family_business" &&
     g.giftDate >= FAMILY_BUSINESS_MULTI_DONEE_FROM &&
@@ -272,7 +274,8 @@ function specialStreamTax(t: PriorGift, priors: PriorGift[]): number {
       familyBusinessYears: 30,
     },
     t.giftDate,
-    // 사전증여 행은 「특례로 과세된 회차」의 기록이다 — 연령 요건(§30의5①·§30의6①)을 다시 묻지 않는다.
+    // 사전증여 행은 「특례로 과세된 회차」의 기록이다 — 증여자·연령 요건(§30의5①·§30의6①)을 다시 묻지 않는다.
+    "recorded",
     { ageRequirementRecorded: true },
   ).finalTax;
 }

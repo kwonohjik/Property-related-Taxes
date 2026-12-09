@@ -11,6 +11,11 @@
  * 이 행의 기납부 증여세가 비었는데 그 행 혼자 특례 세액이 0보다 크거나(각자 세액·합산 세액은 그보다 작을 수 없다),
  * 예전 일반 산식 자동값이 남아 있으면 ⑧ validateInheritanceTaxInput과 ⑫ refineInheritanceRequiredInputs가 같은 술어로 막는다.
  *
+ * RO2612 별건 3(사용자 결정 3): 「상속인에게 증여」 켜진 특례 행은 수증자 선택 필수 — 그 행은 ⑧이 수증자 문구로 먼저 막는다
+ * (special-prior-donee-required.anchor.test.ts). 직접 입력 차단 안전망은 토글 꺼진 행(상속인이 아닌 사람)으로 옮겨 유지하고,
+ * 토글 켜진 미선택 행의 「직접 입력하면 통과」 단언은 차단 단언으로 바꿨다(직접 입력으로는 더 이상 통과하지 않는다).
+ * 통과 단언은 ⑧ null·⑫ 이슈 0건으로 강화했다(옛 두 문구 부재만 보면 새 문구로 막혀도 초록으로 남는다).
+ *
  * 수정 전(이 브랜치 695a6d26d): 아래 차단 사례가 모두 ⑧ null·⑫ 통과 — 예전 값이면 일반 산식 세액이, 형제 행을 고친 뒤면 0이
  * §30의5⑩ 공제로 엔진에 갔다(같은 저장 데이터인데 결정세액 5,099,775,000 / 7,054,325,000).
  */
@@ -24,6 +29,7 @@ import { specialPriorGiftDirectTaxReason } from "@/lib/calc/prior-gift-auto-tax"
 import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
 import { SPECIAL_PRIOR_MULTI_DONEE_NOTE } from "@/lib/calc/special-treatment-era-rule";
 import { SPECIAL_PRIOR_NO_DONEE_NOTE } from "@/lib/calc/special-treatment-era-rule";
+import { checkSpecialTreatmentDoneeRule } from "@/lib/calc/special-treatment-era-rule";
 import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
 import { inheritanceTaxInputSchema } from "@/lib/validators/property-valuation-input";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -73,14 +79,21 @@ function expectBlocked(gifts: PriorGift[], at: number, note: string) {
   expect(issues).toContainEqual({ path: `preGiftsWithin10Years.${at}.giftTaxPaid`, message: note });
   expect(issues).toContainEqual({ path: `creditInput.priorGifts.${at}.giftTaxPaid`, message: note });
 }
+/** 통과 — ⑧ null·⑫ 이슈 0건(강한 단언) */
 function expectNotBlocked(gifts: PriorGift[]) {
   const i = input(gifts);
-  const v = validateInheritanceTaxInput(i) ?? "";
-  expect(v).not.toContain(SPECIAL_PRIOR_MULTI_DONEE_NOTE);
-  expect(v).not.toContain(SPECIAL_PRIOR_NO_DONEE_NOTE);
-  const msgs = zodIssues(i).map((x) => x.message);
-  expect(msgs).not.toContain(SPECIAL_PRIOR_MULTI_DONEE_NOTE);
-  expect(msgs).not.toContain(SPECIAL_PRIOR_NO_DONEE_NOTE);
+  expect(validateInheritanceTaxInput(i)).toBeNull();
+  expect(zodIssues(i)).toEqual([]);
+}
+/** 「상속인에게 증여」 켜진 미선택 특례 행 — ⑧ 첫 문구 = 수증자 문구, ⑫ 두 경로 doneeId */
+function expectDoneeRequired(gifts: PriorGift[], at: number) {
+  const i = input(gifts);
+  const note = checkSpecialTreatmentDoneeRule(gifts[at]) as string;
+  expect(note).toMatch(/수증자를 선택하세요\.$/);
+  expect(validateInheritanceTaxInput(i)).toBe(`사전증여 ${at + 1}: ${note}`);
+  const issues = zodIssues(i);
+  expect(issues).toContainEqual({ path: `preGiftsWithin10Years.${at}.doneeId`, message: note });
+  expect(issues).toContainEqual({ path: `creditInput.priorGifts.${at}.doneeId`, message: note });
 }
 
 describe("§30의6② 가업승계 수증자 2명 이상(2020.1.1. 이후 증여) — 리뷰 재현", () => {
@@ -123,13 +136,19 @@ describe("§30의6② 가업승계 수증자 2명 이상(2020.1.1. 이후 증여
 });
 
 describe("수증자 미선택 특례 행 — 자동값을 채우지 않고 직접 입력을 요구한다", () => {
-  const noDonee = (g: PriorGift): PriorGift => ({ ...g, doneeId: undefined });
+  // 직접 입력 안전망 — 토글 꺼진 행(상속인이 아닌 사람)에만 남는다. 토글 켜진 행은 수증자 문구가 먼저(expectDoneeRequired)
+  const noDonee = (g: PriorGift): PriorGift => ({ ...g, doneeId: undefined, isHeir: false, beneficiaryType: "legatee" });
+  const heirNoDonee = (g: PriorGift): PriorGift => ({ ...g, doneeId: undefined });
 
   it("가업 2012 25억 2회(수증자 미선택) — 자동값 0, 비어 있으면 ⑧·⑫ 차단", () => {
     const gifts = [noDonee(fb("2012-06-01", 25 * EOK, 0)), noDonee(fb("2013-06-01", 5 * EOK, 0))];
     expect(specialPriorGiftDirectTaxReason(gifts, 0)).toBe("no_donee");
     expect(autoComputePriorGiftTaxInList(gifts, 0)).toBe(0);
     expectBlocked(gifts, 0, SPECIAL_PRIOR_NO_DONEE_NOTE);
+    // 같은 행이 「상속인에게 증여」 켜짐이면 수증자 문구가 먼저(⑫는 직접 입력 문구도 함께)
+    const heirRows = gifts.map((g) => ({ ...g, isHeir: true, beneficiaryType: "heir" as const }));
+    expectDoneeRequired(heirRows, 0);
+    expect(zodIssues(input(heirRows))).toContainEqual({ path: "preGiftsWithin10Years.0.giftTaxPaid", message: SPECIAL_PRIOR_NO_DONEE_NOTE });
   });
 
   it("창업 2016 20억 + 2017 20억(수증자 미선택) — 2회차에 1회차 세액만 남아 있어도(합산 세액보다 작다) 비어 있으면 차단", () => {
@@ -139,11 +158,20 @@ describe("수증자 미선택 특례 행 — 자동값을 채우지 않고 직�
     ];
     expect(autoComputePriorGiftTaxInList(gifts, 1)).toBe(0);
     expectBlocked(gifts, 1, SPECIAL_PRIOR_NO_DONEE_NOTE);
-    // 신고서 값을 직접 넣으면 통과
+    // 상속인이 아닌 사람의 행은 신고서 값을 직접 넣으면 통과
     expectNotBlocked([gifts[0], { ...gifts[1], giftTaxPaid: 200_000_000 }]);
+    // 「상속인에게 증여」 켜진 행은 직접 입력해도 수증자를 고르기 전에는 차단(RO2612 별건 3 — 종전 통과 단언 반전)
+    const heirRows = [
+      heirNoDonee(fb("2016-06-01", 20 * EOK, 150_000_000, { specialTreatmentType: "startup" })),
+      heirNoDonee(fb("2017-06-01", 20 * EOK, 200_000_000, { specialTreatmentType: "startup" })),
+    ];
+    expectDoneeRequired(heirRows, 0);
   });
 
-  it("그 행 혼자 특례 세액이 0인 금액(창업 2012 3억 — 공제 5억 이하)은 0이어도 막지 않는다", () => {
-    expectNotBlocked([noDonee(fb("2012-06-01", 3 * EOK, 0, { specialTreatmentType: "startup", giftTaxBase: undefined }))]);
+  it("그 행 혼자 특례 세액이 0인 금액(창업 2012 3억 — 공제 5억 이하)은 0이어도 직접 입력을 요구하지 않는다", () => {
+    const row = fb("2012-06-01", 3 * EOK, 0, { specialTreatmentType: "startup", giftTaxBase: undefined });
+    expectNotBlocked([noDonee(row)]);
+    // 「상속인에게 증여」 켜진 행은 수증자 미선택으로 차단(RO2612 별건 3 — 종전 통과 단언 반전)
+    expectDoneeRequired([heirNoDonee(row)], 0);
   });
 });

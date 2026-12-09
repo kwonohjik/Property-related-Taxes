@@ -37,6 +37,8 @@ describe("증여세 연부연납 15년 — 신청할 수 있는 마지막 날로
     familyBusinessYears: "",
     specialTreatmentDoneeAge: "30",
     specialTreatmentDonorAge: "65",
+    // 증여자 요건(조특법 §30의6① — 부모) 충족 (RO2612 별건 2)
+    donor: "father" as const,
     installmentEnabled: true,
     installmentYears: "10",
     installmentPermitDate: "",

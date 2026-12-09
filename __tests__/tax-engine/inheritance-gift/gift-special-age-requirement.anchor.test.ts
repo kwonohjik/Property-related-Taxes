@@ -46,6 +46,9 @@ const stock = (): EstateItem =>
     corporateTotalAssets: 1_000_000_000,
   }) as EstateItem;
 
+/** 증여자 요건(§30의5①·§30의6①) 충족 — run()의 증여자 부와 같다 */
+const FATHER = { donor: "father" } as const;
+
 type Ages = Pick<GiftTaxCreditInput, "specialTreatmentDoneeAge" | "specialTreatmentDonorAge" | "specialTreatmentDoneeMarried">;
 const STARTUP = (ages: Ages): GiftTaxCreditInput => ({
   isFiledOnTime: true,
@@ -165,7 +168,7 @@ describe("판정 함수·형제 경로가 같은 판정을 받는다", () => {
   });
 
   it("가산세 서식 병존 판정(spill) — 연령 미충족이면 특례 스트림이 없다", () => {
-    const base = { giftDate: "2025-01-15", giftItems: [cash()] };
+    const base = { giftDate: "2025-01-15", giftItems: [cash()], donor: FATHER };
     expect(
       resolveSpecialAndOrdinaryStreams({ ...base, creditInput: STARTUP({ specialTreatmentDoneeAge: 17, specialTreatmentDonorAge: 70 }) }),
     ).toEqual({ special: false, ordinary: true });
@@ -176,10 +179,10 @@ describe("판정 함수·형제 경로가 같은 판정을 받는다", () => {
 
   it("가업자산상당액 총자산 미입력 술어 — 연령 미적격이면 막지 않는다(쓰이지 않는 칸)", () => {
     const noAssets = { ...stock(), corporateTotalAssets: undefined } as EstateItem;
-    expect(findFamilyBusinessItemsMissingTotalAssets([noAssets], FB({ specialTreatmentDoneeAge: 17, specialTreatmentDonorAge: 70 }), "2020-06-01")).toEqual([]);
-    expect(findFamilyBusinessItemsMissingTotalAssets([noAssets], FB({}), "2020-06-01")).toEqual([]);
+    expect(findFamilyBusinessItemsMissingTotalAssets([noAssets], FB({ specialTreatmentDoneeAge: 17, specialTreatmentDonorAge: 70 }), "2020-06-01", FATHER)).toEqual([]);
+    expect(findFamilyBusinessItemsMissingTotalAssets([noAssets], FB({}), "2020-06-01", FATHER)).toEqual([]);
     expect(
-      findFamilyBusinessItemsMissingTotalAssets([noAssets], FB({ specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 70 }), "2020-06-01"),
+      findFamilyBusinessItemsMissingTotalAssets([noAssets], FB({ specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 70 }), "2020-06-01", FATHER),
     ).toHaveLength(1);
   });
 });

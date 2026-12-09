@@ -315,6 +315,8 @@ function makeSub(overrides: Partial<GiftSubFormState> = {}): GiftSubFormState {
     ...base,
     giftDate: "2025-01-15",
     donor: "grandparent",
+    // 조부모 특례 경로 유지 — 증여 당시 수증자의 부·모 사망(§57① 단서 = 조특법 §30의5① 괄호, RO2612 별건 2)
+    isSubstituteGift: true,
     giftItems: [fbStock()],
     specialTreatment: "family_business",
     specialTreatmentDoneeAge: "30",
@@ -375,7 +377,7 @@ describe("U-17 ⑧·⑩ — 법인 총자산 미입력 차단", () => {
   it("[C15b] 합산배제 주식(특례 표시·총자산 없음)은 총자산 차단 대상이 아니다 — ⑧·⑩·술어", () => {
     const aggExclStock = fbStock({ id: "x", name: "합산배제 주식", isAggregationExcludedGift: true, isSpecialTreatmentAsset: true });
     const items = [fbStock({ isSpecialTreatmentAsset: true, corporateTotalAssets: 10_000_000_000 }), aggExclStock];
-    expect(findFamilyBusinessItemsMissingTotalAssets(items, FB_CREDIT, "2025-01-15")).toEqual([]);
+    expect(findFamilyBusinessItemsMissingTotalAssets(items, FB_CREDIT, "2025-01-15", { donor: "father" })).toEqual([]);
     const form = makeForm({ giftItems: items });
     expect(validateStep(3, form)).not.toBe(FAMILY_BUSINESS_TOTAL_ASSETS_MISSING_MESSAGE);
     const parsed = giftTaxInputSchema.safeParse(buildGiftTaxInput(form));
@@ -393,7 +395,7 @@ describe("U-17 ⑧·⑩ — 법인 총자산 미입력 차단", () => {
     const form = makeForm({ specialTreatment: "", giftItems: [CASH_ITEM], simultaneousGiftForms: [sub] });
     const categoryMessage = `특례 귀속 불가 재산 1개 — ${SPECIAL_TREATMENT_CATEGORY_BLOCK_REASON.family_business}`;
     expect(validateStep(3, form)).toBe(`동시증여 건 1: ${categoryMessage}`);
-    expect(findFamilyBusinessItemsMissingTotalAssets([land], FB_CREDIT, "2025-01-15")).toEqual([]);
+    expect(findFamilyBusinessItemsMissingTotalAssets([land], FB_CREDIT, "2025-01-15", { donor: "father" })).toEqual([]);
     const body = { ...buildGiftTaxInput(form), simultaneousGiftForms: [buildGiftTaxInput(sub as FormState)] };
     const parsed = giftSimultaneousRequestSchema.safeParse(body);
     expect(parsed.success).toBe(false);

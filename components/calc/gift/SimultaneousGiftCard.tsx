@@ -40,6 +40,7 @@ import { StockValuationForm } from "@/components/calc/StockValuationForm";
 import { ExemptionChecklist } from "@/components/calc/exemption/ExemptionChecklist";
 import { PriorGiftInput } from "@/components/calc/PriorGiftInput";
 import { GiftCreditChecklist } from "@/components/calc/gift/GiftCreditChecklist";
+import { GiftSubstituteGiftToggle } from "@/components/calc/gift/GiftSubstituteGiftToggle";
 import { sumEstateItemsValuation } from "@/lib/stores/inheritance-summary";
 import { SpouseBefore2003Field, MarriageBirthBlock } from "@/components/calc/gift/GiftDeductionEraFields";
 import { hasMarriageBirthResidue } from "@/lib/calc/gift-credit-checklist";
@@ -188,6 +189,13 @@ export function SimultaneousGiftCard({
           <div className="rounded-md border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-200">
             조부모 선택: 세대생략 할증(§57, 30%) 자동 적용. 수증자 미성년 + 20억 초과 시 40%.
           </div>
+        )}
+        {/* §57① 단서 — 주 건과 같은 토글(④는 sub.isSubstituteGift를 조부모일 때만 보낸다) */}
+        {sub.donor === "grandparent" && (
+          <GiftSubstituteGiftToggle
+            checked={sub.isSubstituteGift === true}
+            onCheckedChange={(v) => onChange({ isSubstituteGift: v })}
+          />
         )}
       </div>
 

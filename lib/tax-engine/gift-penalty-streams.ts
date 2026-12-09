@@ -46,6 +46,7 @@ import { resolveSpecialAndOrdinaryStreams } from "./gift-special-stream-spill";
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
 import type { EstateItem, GiftTaxCreditInput, GiftTaxInput } from "./types/inheritance-gift.types";
 import type { PriorGift } from "./types/inheritance-prior-gift.types";
+import type { GiftDonorRelation } from "./types/inheritance-gift.types";
 import type { TaxBracket } from "./types";
 
 export type GiftPenaltyStreamKey = "ordinary" | "special" | "aggregation_excluded" | "nominee_trust";
@@ -101,6 +102,10 @@ export interface GiftStreamKeyFacts {
   /** 특례 한도 판정용 — 특례 prior(기간무관 합산)·창업자금 투자 완료·고용·가업 영위기간 */
   priorGiftsWithin10Years?: ReadonlyArray<PriorGift>;
   creditInput?: GiftTaxCreditInput;
+  /** 특례 증여자 요건(§30의5①·§30의6①) — 특례 적격이 스트림 존재를 정한다(엔진과 같은 사실) */
+  donor: GiftDonorRelation;
+  /** 상증법 §57① 단서 — donor가 grandparent일 때만 읽는다 */
+  isSubstituteGift?: boolean;
 }
 
 /** 가산세·분납 게이트가 읽는 입력 — GiftTaxInput의 부분 집합(⑧은 폼에서, ⑩은 Zod 출력에서 같은 모양으로 만든다) */
@@ -151,6 +156,7 @@ export function detectGiftPenaltyStreamKeys(f: GiftStreamKeyFacts): GiftPenaltyS
           giftItems: f.giftItems as ReadonlyArray<EstateItem>,
           priorGiftsWithin10Years: f.priorGiftsWithin10Years,
           creditInput: { isFiledOnTime: true, ...f.creditInput, specialTreatment: f.specialTreatment },
+          donor: { donor: f.donor, isSubstituteGift: f.isSubstituteGift },
         })
       : null;
     if (exact) {

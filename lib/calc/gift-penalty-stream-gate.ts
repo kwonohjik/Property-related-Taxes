@@ -29,6 +29,8 @@ export function giftPenaltyStreamFormIssue(form: FormState): string | null {
     specialTreatment: input.creditInput?.specialTreatment,
     priorGiftsWithin10Years: input.priorGiftsWithin10Years,
     creditInput: input.creditInput,
+    donor: input.donor,
+    isSubstituteGift: input.isSubstituteGift,
     filingPenalty: input.filingPenalty,
     applyInstallmentSplit: input.applyInstallmentSplit,
     requestedSplitAmount: input.requestedSplitAmount,

@@ -116,6 +116,9 @@ const INHERITANCE_FIELD_LABELS: Record<string, string> = {
   isFetus: "태아 여부",
   heirId: "상속인",
 
+  // ── priorGiftSchema (사전증여 행)
+  doneeId: "수증자",
+
   // ── estateItemSchema (주요 필드)
   category: "재산 종류",
   name: "자산 명칭",

@@ -18,6 +18,8 @@ const base: GiftInstallmentSlice = {
   familyBusinessYears: "",
   specialTreatmentDoneeAge: "30",
   specialTreatmentDonorAge: "65",
+  // 증여자 요건(조특법 §30의6① — 부모) 충족 (RO2612 별건 2)
+  donor: "father",
   installmentEnabled: true,
   installmentYears: "5",
   installmentPermitDate: "",

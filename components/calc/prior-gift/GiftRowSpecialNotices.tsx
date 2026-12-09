@@ -1,0 +1,109 @@
+"use client";
+
+/**
+ * GiftRowSpecialNotices — 사전증여 행 「§30 조특법 과세특례 여부」 카드의 안내·경고 문구 (800줄 정책 분리 · GiftRowEditor)
+ *
+ * ⑧·⑫가 막는 조합(신설 전 증여일·특례 증여자 요건·「상속인에게 증여」 켜진 행의 수증자 미선택)은 값을 그대로 두고 미리 알린다. 문구는 lib/calc 헬퍼 단일 소스.
+ */
+
+import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { checkSpecialTreatmentEraRule } from "@/lib/calc/special-treatment-era-rule";
+import { priorSpecialTreatmentAgeNotice } from "@/lib/calc/special-treatment-era-rule";
+import { SPECIAL_PRIOR_MULTI_DONEE_NOTE } from "@/lib/calc/special-treatment-era-rule";
+import { SPECIAL_PRIOR_NO_DONEE_NOTE } from "@/lib/calc/special-treatment-era-rule";
+import { checkSpecialTreatmentDoneeRule } from "@/lib/calc/special-treatment-era-rule";
+import { specialTreatmentNonHeirLimitNotice } from "@/lib/calc/special-treatment-era-rule";
+import { inheritancePriorSpecialDoneeIssue } from "@/lib/calc/special-treatment-relation-rule";
+import { inheritancePriorSpecialGrandchildNotice } from "@/lib/calc/special-treatment-relation-rule";
+import { giftPriorSpecialDonorIssue } from "@/lib/calc/special-treatment-relation-rule";
+import type { specialPriorGiftDirectTaxReason } from "@/lib/calc/prior-gift-auto-tax";
+
+interface Props {
+  gift: PriorGift;
+  /** 상속세 모드 — doneeId로 수증자 관계를 찾는다(증여세 모드는 undefined) */
+  heirs?: Heir[];
+  showGiftPhaseA: boolean;
+  showSpecialType: boolean;
+  specialDirectTaxReason: ReturnType<typeof specialPriorGiftDirectTaxReason>;
+}
+
+export function GiftRowSpecialNotices({ gift, heirs, showGiftPhaseA, showSpecialType, specialDirectTaxReason }: Props) {
+  const eraIssue = checkSpecialTreatmentEraRule(gift);
+  const ageNotice = priorSpecialTreatmentAgeNotice(gift);
+  // 특례 증여자 요건(조특법 §30의5①·§30의6①) — 증여세 행은 행의 증여자, 상속세 행은 수증자(상속인) 관계로 판정
+  const relationIssue = showGiftPhaseA
+    ? giftPriorSpecialDonorIssue(gift)
+    : inheritancePriorSpecialDoneeIssue(gift, heirs ?? []);
+  const grandchildNotice = showGiftPhaseA ? null : inheritancePriorSpecialGrandchildNotice(gift, heirs ?? []);
+  // 「상속인에게 증여」 켜진 특례 행의 수증자 미선택(⑧·⑫ 차단을 미리 알림) / 꺼진 행은 막지 않고 한도 누적 한계만 알림
+  const doneeRequired = showGiftPhaseA ? null : checkSpecialTreatmentDoneeRule(gift);
+  const nonHeirLimitNotice = showGiftPhaseA ? null : specialTreatmentNonHeirLimitNotice(gift);
+  return (
+    <>
+      {/* 신설 전 증여일 + 특례 — ⑧·⑫가 막는 조합을 미리 알린다(값은 그대로 둔다) */}
+      {eraIssue && (
+        <p data-testid="prior-gift-special-before-enactment" className="text-caption text-amber-700 dark:text-amber-400">
+          ⚠️ {eraIssue}
+        </p>
+      )}
+      {/* 2008.1.1. 전 창업자금 행 — 그 시행본 연령 요건 안내만(과세 사실 기록 행이라 나이를 묻지 않는다) */}
+      {ageNotice && (
+        <p data-testid="prior-gift-special-age-era" className="text-caption text-muted-foreground">
+          {ageNotice}
+        </p>
+      )}
+      {relationIssue && (
+        <p data-testid="prior-gift-special-relation" className="text-caption text-amber-700 dark:text-amber-400">
+          ⚠️ {relationIssue}
+        </p>
+      )}
+      {/* 손자녀(대습상속인·세대생략 수유자) 행 — 막지 않고 요건만 알린다 */}
+      {grandchildNotice && (
+        <p data-testid="prior-gift-special-grandchild" className="text-caption text-muted-foreground">
+          {grandchildNotice}
+        </p>
+      )}
+      {gift.specialTreatmentType === "startup" && (
+        <p className="text-caption text-emerald-700 dark:text-emerald-400">
+          {showGiftPhaseA
+            ? "§30의5① 후단 — 창업자금은 증여 시기와 무관하게 현재 신고분과 합산됩니다. §47②(10년 합산)에서 제외되어 별도 특례 스트림으로 계산됩니다."
+            : "§30의5⑧⑨ — 창업자금은 §13 10년/5년 기간과 관계없이 상속세 과세가액에 가산됩니다 (조특법 §30의5⑨)."}
+        </p>
+      )}
+      {gift.specialTreatmentType === "family_business" && (
+        <p className="text-caption text-emerald-700 dark:text-emerald-400">
+          {showGiftPhaseA
+            ? "§30의6 — 가업승계는 §30의5 제8항~제13항 준용. 과거 가업승계분은 기간무관 합산됩니다."
+            : "§30의6⑤ — 가업승계 주식은 §30의5⑧~⑬ 준용. §13 기간과 관계없이 상속세 과세가액에 가산됩니다."}
+        </p>
+      )}
+      {/* 상속세 모드 — 특례 prior의 §28/§30의5⑩ 공제액 입력 (증여 당시 납부한 증여세액) */}
+      {showSpecialType && !showGiftPhaseA && gift.specialTreatmentType && (
+        <p className="text-caption text-emerald-700 dark:text-emerald-400">
+          ⓘ §30의5⑩ — 창업자금·가업승계 특례 증여세액은 상속세 산출세액에서 전액 직접 공제됩니다 (§28 안분 한도 미적용). 증여 당시 납부한 증여세를 아래 &quot;기납부 증여세&quot; 란에 입력하세요.
+        </p>
+      )}
+      {specialDirectTaxReason === "multi_donee" && (
+        <p data-testid="prior-gift-special-multi-donee" className="text-caption text-amber-700 dark:text-amber-400">
+          ⚠️ {SPECIAL_PRIOR_MULTI_DONEE_NOTE}
+        </p>
+      )}
+      {doneeRequired && (
+        <p data-testid="prior-gift-special-donee-required" className="text-caption text-amber-700 dark:text-amber-400">
+          ⚠️ {doneeRequired}
+        </p>
+      )}
+      {specialDirectTaxReason === "no_donee" && !doneeRequired && (
+        <p data-testid="prior-gift-special-no-donee" className="text-caption text-amber-700 dark:text-amber-400">
+          ⚠️ {SPECIAL_PRIOR_NO_DONEE_NOTE}
+        </p>
+      )}
+      {nonHeirLimitNotice && (
+        <p data-testid="prior-gift-special-non-heir-limit" className="text-caption text-amber-700 dark:text-amber-400">
+          ⚠️ {nonHeirLimitNotice}
+        </p>
+      )}
+    </>
+  );
+}

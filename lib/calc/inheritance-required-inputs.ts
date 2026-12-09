@@ -250,6 +250,8 @@ export function familyBusinessMultiDoneeAutoTaxBase(gifts: readonly PriorGift[] 
  */
 export function familyBusinessMultiDonee(gifts: readonly PriorGift[] | undefined): boolean {
   const fb = (gifts ?? []).filter((g) => g.specialTreatmentType === "family_business");
+  // 미선택 행을 회차마다 다른 수증자로 센다 — 「상속인에게 증여」 켜진 미선택 특례 행은 ⑧·⑫가 이 검사보다 먼저 막는다
+  // (`checkSpecialTreatmentDoneeRule`). 토글 꺼진 행·엔진 직접 호출·이력 경로를 위해 남긴다.
   return new Set(fb.map((g, i) => g.doneeId ?? `__fb_${i}__`)).size >= 2;
 }
 

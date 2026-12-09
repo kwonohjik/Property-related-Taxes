@@ -105,10 +105,33 @@ describe("표시 — 예전 일반 산식 자동값이 남은 특례 행", () =>
     expect(screen.queryByTestId("prior-gift-special-multi-donee")).toBeNull();
   });
 
-  it("수증자를 고르지 않은 특례 행 — 직접 입력 안내, 예전 값에 특례 자동계산 배지를 붙이지 않는다", () => {
+  it("수증자를 고르지 않은 특례 행(「상속인에게 증여」 켜짐) — 수증자 선택 안내(⑧·⑫ 차단 예고), 특례 자동계산 배지 없음", () => {
     const g = { ...base, specialTreatmentType: "family_business" as const, doneeId: undefined };
     renderInh(g);
-    expect(screen.getByTestId("prior-gift-special-no-donee").textContent).toContain("수증자를 선택하거나");
+    // RO2612 별건 3 — 직접 입력으로는 통과하지 않으므로 「수증자를 선택하거나 … 직접 입력」 안내 대신 수증자 선택 안내
+    expect(screen.getByTestId("prior-gift-special-donee-required").textContent).toContain(
+      "특례 한도·2인 이상 수증 여부(조특법 §30의6①·②) 판정에 수증자가 필요합니다 — 수증자를 선택하세요",
+    );
+    expect(screen.queryByTestId("prior-gift-special-no-donee")).toBeNull();
+    expect(screen.queryByTestId("prior-gift-special-non-heir-limit")).toBeNull();
     expect(screen.queryByText(/증여일 시행본의 특례 공제·세율/)).toBeNull();
+  });
+
+  it("「상속인에게 증여」 꺼진 특례 행(상속인이 아닌 사람) — 막지 않고 직접 입력 안내 + 한도 누적 확인 필요 안내", () => {
+    const g = {
+      ...base,
+      specialTreatmentType: "startup" as const,
+      doneeId: undefined,
+      isHeir: false,
+      beneficiaryType: "legatee" as const,
+    };
+    renderInh(g);
+    expect(screen.getByTestId("prior-gift-special-no-donee").textContent).toContain(
+      "상속인이 아닌 사람에게 한 증여는 증여세 신고서의 산출세액을 직접 입력하세요",
+    );
+    expect(screen.getByTestId("prior-gift-special-non-heir-limit").textContent).toContain(
+      "상속인이 아닌 사람의 특례 증여는 한도 누적 검사를 할 수 없습니다 — 확인 필요",
+    );
+    expect(screen.queryByTestId("prior-gift-special-donee-required")).toBeNull();
   });
 });

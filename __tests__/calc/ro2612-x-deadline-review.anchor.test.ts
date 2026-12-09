@@ -161,6 +161,7 @@ describe("§70② 분납 신설 전 — 증여 엔진 cashDeferred(별지10호 (
     const base = {
       statutoryDeadline: undefined,
       specialTreatment: "",
+      donor: "father" as const,
       installmentEnabled: false,
       installmentYears: "5",
       installmentPermitDate: "",

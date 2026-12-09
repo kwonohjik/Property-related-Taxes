@@ -9,6 +9,8 @@ import { isRealIsoDate, localTodayAsUtc, parseISO } from "@/lib/tax-engine/utc-d
 import { resolveGiftFilingDueDates } from "./inheritance-gift-filing-deadline";
 import { isSplitPaymentBeforeEnactment } from "./inheritance-gift-filing-deadline";
 import { buildSpecialTreatmentFacts } from "./gift-special-treatment-facts";
+import { buildSpecialTreatmentDonorFacts } from "./gift-special-treatment-facts";
+import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { isSpecialTreatmentEligible } from "@/lib/tax-engine/gift-special-stream";
 
 export interface GiftInstallmentSlice {
@@ -23,6 +25,9 @@ export interface GiftInstallmentSlice {
   specialTreatmentDoneeAge?: string;
   specialTreatmentDonorAge?: string;
   specialTreatmentDoneeMarried?: boolean;
+  /** §30의6① 증여자 요건(부모 · 부·모가 사망한 경우 그 부모) — ④와 같은 변환 `buildSpecialTreatmentDonorFacts` */
+  donor: GiftDonorRelation | "";
+  isSubstituteGift?: boolean;
   installmentEnabled: boolean;
   installmentYears: string;
   installmentPermitDate: string;
@@ -45,17 +50,22 @@ type SpecialSlice = Pick<
   | "specialTreatmentDoneeAge"
   | "specialTreatmentDonorAge"
   | "specialTreatmentDoneeMarried"
+  | "donor"
+  | "isSubstituteGift"
 >;
 
 /**
- * §71②2호가 「§30의6에 따른 과세특례를 적용받은 증여재산」인가 — 가업승계 선택 + 엔진과 같은 적격 판정(연령·영위 10년).
+ * §71②2호가 「§30의6에 따른 과세특례를 적용받은 증여재산」인가 — 가업승계 선택 + 엔진과 같은 적격 판정(증여자·연령·영위 10년).
  * 미적격이면 엔진이 일반 증여세로 계산하므로 15년이 아니다(결과 카드는 엔진 echo `specialTreatmentEligible`).
  */
 export function giftInstallmentFamilyBusinessSpecial(slice: SpecialSlice): boolean {
   if (slice.specialTreatment !== "family_business" || !slice.giftDate) return false;
+  const donor = buildSpecialTreatmentDonorFacts(slice);
+  if (!donor) return false;
   return isSpecialTreatmentEligible(
     buildSpecialTreatmentFacts({ ...slice, specialTreatment: "family_business" }),
     slice.giftDate,
+    donor,
   );
 }
 

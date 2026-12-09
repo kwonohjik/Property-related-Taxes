@@ -6,8 +6,8 @@
  * 생기면 신고서가 둘이다.
  *   ① 가업자산상당액 외 사업무관자산 비율분(§30의5⑬ → §30의6⑤ 준용, 조특령 §27의6⑩)
  *   ② §30의5①·§30의6① 한도 초과 신규 증여분
- *   ③ 특례 미적격(연령 요건 미충족·미입력 §30의5①·§30의6①, 창업자금 투자 미완료, 가업 영위 10년 미만)이면
- *      특례 자산 평가액 전부 → 특례 스트림 없음 — 연령 판정도 calcSpecialTreatmentStream 안에서 하므로 여기서 같이 받는다
+ *   ③ 특례 미적격(증여자 요건·연령 요건 미충족·미입력 §30의5①·§30의6①, 창업자금 투자 미완료, 가업 영위 10년 미만)이면
+ *      특례 자산 평가액 전부 → 특례 스트림 없음 — 증여자·연령 판정도 calcSpecialTreatmentStream 안에서 하므로 여기서 같이 받는다
  *
  * ⑧(`gift-tax-form-validate.ts`)·⑩(`gift-tax-input-refine.ts`)·엔진이 같은 판정을 쓰도록 엔진이 쓰는 함수
  * (평가·가업자산상당액·한도 계산)를 그대로 불러 같은 순서로 계산한다 — 평가액을 입력에서 추정하지 않는다.
@@ -20,6 +20,7 @@ import { applyFamilyBusinessAssetEquivalent } from "./gift-family-business-asset
 import { calcSpecialTreatmentStream, filterSpecialPriors, partitionGiftItems } from "./gift-special-stream";
 import type { EstateItem, GiftTaxCreditInput } from "./types/inheritance-gift.types";
 import type { PriorGift } from "./types/inheritance-prior-gift.types";
+import type { SpecialTreatmentDonorFacts } from "./gift-special-donor-gate";
 
 /**
  * 특례 자산이 있는 계산에서 일반 스트림 과세가액이 0보다 큰가 — 엔진의 `effectiveOrdinaryGrossValue > 0`과
@@ -33,6 +34,8 @@ export function resolveSpecialAndOrdinaryStreams(input: {
   giftItems: ReadonlyArray<EstateItem>;
   priorGiftsWithin10Years?: ReadonlyArray<PriorGift>;
   creditInput: GiftTaxCreditInput;
+  /** §30의5①·§30의6① 증여자 요건 — 엔진(gift-tax-two-stream.ts)과 같은 사실 */
+  donor: SpecialTreatmentDonorFacts;
 }): { special: boolean; ordinary: boolean } | null {
   const specialTreatment = input.creditInput.specialTreatment;
   if (!specialTreatment) return null;
@@ -59,6 +62,7 @@ export function resolveSpecialAndOrdinaryStreams(input: {
       filterSpecialPriors([...(input.priorGiftsWithin10Years ?? [])], specialTreatment),
       input.creditInput,
       input.giftDate,
+      input.donor,
     );
     const ordinaryGross = stream.isEligible
       ? grossOf(partition.ordinaryItems) + stream.excessToOrdinary + (fbEquivalent ? fbEquivalent.nonBusinessPortion : 0)

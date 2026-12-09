@@ -110,8 +110,18 @@ test.describe("조특법 특례 사전증여 상속 UI (§30의5⑨·§30의6⑤
       { scope: giftCard },
     );
 
+    // 수증자 선택 — 「상속인에게 증여」 켜진 특례 행은 수증자 필수(조특법 §30의5① 수증자별 한도·합산 · RO2612 별건 3).
+    // option value는 런타임 heir id라 라벨(「자녀…」)로 찾아 고르고, 고른 값이 비지 않았는지 확인한다.
+    const doneeSelect = giftCard.getByTestId("gift-donee-select");
+    const childValue = await doneeSelect.locator("option", { hasText: /^자녀/ }).first().getAttribute("value");
+    expect(childValue).toBeTruthy();
+    await doneeSelect.selectOption(childValue as string);
+    await expect(doneeSelect).not.toHaveValue("");
+    await expect(giftCard.getByTestId("gift-donee-summary")).toBeVisible();
+
     // 창업자금 §30의5 선택
     await page.getByText("창업자금 §30의5").click();
+    await expect(giftCard.getByTestId("prior-gift-special-donee-required")).toHaveCount(0);
 
     // 기간 무관 안내 확인
     await expect(

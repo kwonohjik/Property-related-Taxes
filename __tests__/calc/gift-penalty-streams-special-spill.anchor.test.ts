@@ -176,7 +176,8 @@ describe("동시증여 추가 건 — ⑧도 같은 술어로 막는다 (⑩ gif
           cash("s", 3_000_000_000, { isSpecialTreatmentAsset: true }),
           cash("o", 500_000_000, { isSpecialTreatmentAsset: false }),
         ],
-        { ...UNDER, specialTreatment: "startup", startupInvestmentCompleted: true, specialTreatmentDoneeAge: "30", specialTreatmentDonorAge: "65" },
+        // isSubstituteGift: 조부모 추가 건이 특례 적격이려면 증여 당시 수증자의 부·모 사망(조특법 §30의5① 괄호, RO2612 별건 2)
+        { ...UNDER, specialTreatment: "startup", startupInvestmentCompleted: true, specialTreatmentDoneeAge: "30", specialTreatmentDonorAge: "65", isSubstituteGift: true },
       ),
     ],
   ];

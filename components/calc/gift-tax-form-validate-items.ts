@@ -10,6 +10,8 @@ import { isSpecialTreatmentEligibleCategory } from "@/lib/tax-engine/gift-specia
 import { SPECIAL_TREATMENT_CATEGORY_BLOCK_REASON } from "@/lib/tax-engine/gift-special-stream";
 import { findFamilyBusinessItemsMissingTotalAssets } from "@/lib/tax-engine/gift-family-business-asset-equivalent";
 import { buildSpecialTreatmentFacts } from "@/lib/calc/gift-special-treatment-facts";
+import { buildSpecialTreatmentDonorFacts } from "@/lib/calc/gift-special-treatment-facts";
+import type { GiftSubFormState } from "@/components/calc/gift-tax-form-shared";
 import { specialTreatmentAgeInputIssue } from "@/lib/calc/special-treatment-era-rule";
 
 /**
@@ -30,11 +32,14 @@ export function familyBusinessTotalAssetsMissing(
     | "specialTreatmentDoneeAge"
     | "specialTreatmentDonorAge"
     | "specialTreatmentDoneeMarried"
-  >,
+  > &
+    Pick<GiftSubFormState, "donor" | "isSubstituteGift">,
 ): boolean {
-  // 연령 요건 미충족·미입력도 미적격(총자산 미사용) — ④와 같은 요건 사실 변환
+  // 증여자 요건·연령 요건 미충족·미입력도 미적격(총자산 미사용) — ④와 같은 요건 사실 변환
+  const donor = buildSpecialTreatmentDonorFacts(f);
+  if (!donor) return false; // 증여자 미선택은 다른 ⑧ 검사가 먼저 막는다
   return (
-    findFamilyBusinessItemsMissingTotalAssets([...f.giftItems, ...f.stockItems], buildSpecialTreatmentFacts(f), f.giftDate)
+    findFamilyBusinessItemsMissingTotalAssets([...f.giftItems, ...f.stockItems], buildSpecialTreatmentFacts(f), f.giftDate, donor)
       .length > 0
   );
 }
@@ -100,6 +105,7 @@ export function ineligibleSpecialCategoryMessage(
  * §30의5①·§30의6① 연령 요건 — 특례를 골랐는데 증여일 시행본 요건을 판정할 만 나이가 비었으면 차단.
  * ④(`buildSpecialTreatmentFacts` — 수증자 나이는 주민등록번호 증여일 기준 우선)와 같은 변환을 거쳐 ⑫
  * `refineGiftDateEraInputs`와 같은 술어(`specialTreatmentAgeInputIssue`)를 부른다. 미충족은 막지 않는다(엔진 폴백).
+ * 증여자 요건 불충족이면 나이를 묻지 않는다(④와 같은 `buildSpecialTreatmentDonorFacts` — 엔진이 연령보다 먼저 불성립).
  * 동시증여 추가 건은 호출부가 첫 건 증여일을 넣는다(④와 같은 날짜).
  */
 export function specialTreatmentAgeMissingMessage(
@@ -111,7 +117,11 @@ export function specialTreatmentAgeMissingMessage(
     | "specialTreatmentDoneeAge"
     | "specialTreatmentDonorAge"
     | "specialTreatmentDoneeMarried"
-  >,
+  > &
+    Pick<GiftSubFormState, "donor" | "isSubstituteGift">,
 ): string | null {
-  return specialTreatmentAgeInputIssue(f.specialTreatment, f.giftDate, buildSpecialTreatmentFacts(f))?.message ?? null;
+  return (
+    specialTreatmentAgeInputIssue(f.specialTreatment, f.giftDate, buildSpecialTreatmentFacts(f), buildSpecialTreatmentDonorFacts(f))
+      ?.message ?? null
+  );
 }
