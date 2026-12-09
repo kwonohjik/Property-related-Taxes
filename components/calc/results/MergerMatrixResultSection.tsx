@@ -5,6 +5,7 @@
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import type { MergerMatrix } from "@/lib/tax-engine/gift-deemed/types";
 import { NOT_MAJOR_SHAREHOLDER_REASON } from "@/lib/tax-engine/gift-deemed/merger-valuation";
+import { MERGER_DIVIDEND_ALL_TAXED_REASON } from "@/lib/tax-engine/gift-deemed/merger-valuation";
 import { GIFT } from "@/lib/tax-engine/legal-codes/inheritance-gift";
 
 export function MergerMatrixResultSection({
@@ -17,6 +18,7 @@ export function MergerMatrixResultSection({
   onSelectDonee?: (i: number) => void;
 }) {
   const mergerTaxable = matrix.recipients.filter((r) => r.applied);
+  const hasDividend = matrix.recipients.some((r) => r.deemedDividend);
   return (
     <div className="rounded-lg border border-emerald-200 bg-emerald-50/40 p-4 dark:bg-emerald-950/40" data-testid="merger-matrix">
       <p className="text-sm font-semibold text-emerald-800 dark:text-emerald-200">수증자별 증여이익 (§38 합병 — 주주 매트릭스)</p>
@@ -27,6 +29,7 @@ export function MergerMatrixResultSection({
               <th className="text-left font-medium">수증자</th>
               <th className="text-right font-medium">차감전</th>
               <th className="text-right font-medium">자기증여</th>
+              {hasDividend && <th className="text-right font-medium">의제배당</th>}
               <th className="text-right font-medium">순이익</th>
               <th className="text-right font-medium">과세</th>
             </tr>
@@ -37,6 +40,9 @@ export function MergerMatrixResultSection({
                 <td className="py-1.5 pr-2 text-emerald-700 dark:text-emerald-300">{r.name.trim() || "주주"}</td>
                 <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap">{formatKRW(r.grossGain)}</td>
                 <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap">{r.selfGift > 0 ? formatKRW(r.selfGift) : "-"}</td>
+                {hasDividend && (
+                  <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap">{r.deemedDividend ? formatKRW(r.deemedDividend) : "-"}</td>
+                )}
                 <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap">{formatKRW(r.netGain)}</td>
                 {/* 대주주등 아님(§38①·§28②)·영리법인(§2 9호·§4의2①·③) 제외는 기준금액 미달과 구별해 사유를 적는다 */}
                 <td className="py-1.5 pl-2 text-right text-xs text-muted-foreground">
@@ -44,8 +50,10 @@ export function MergerMatrixResultSection({
                     ? "과세"
                     : r.excludedReason === NOT_MAJOR_SHAREHOLDER_REASON
                       ? "제외 — 대주주등 아님"
-                      : r.excludedReason
-                        ? "제외 — 영리법인 수증자"
+                      : r.excludedReason === MERGER_DIVIDEND_ALL_TAXED_REASON
+                        ? "제외 — 전액 의제배당"
+                        : r.excludedReason
+                          ? "제외 — 영리법인 수증자"
                         : "제외"}
                 </td>
               </tr>
@@ -64,6 +72,11 @@ export function MergerMatrixResultSection({
           </p>
         );
       })}
+      {hasDividend && (
+        <p className="mt-2 text-caption text-muted-foreground">
+          의제배당 과세분 차감({GIFT.MERGER_DEEMED_DIVIDEND} · {GIFT.DONEE_INCOME_OR_CORP_TAXED}). 기준금액은 차감 전 이익으로 판정.
+        </p>
+      )}
       <p className="mt-2 text-caption text-muted-foreground">동일인 자기증여분 차감({GIFT.MERGER_SELF_GIFT}). 각 수증자 §28④ 기준금액(합병후평가 30%·3억 중 적은 금액) 개별 판정. 대주주등(§28② — 특수관계인 포함 지분 1% 이상 또는 액면가액 3억원 이상)만 과세.</p>
       {/* 수증자는 각자 독립 납세의무자 ⇒ 이관 대상 1명 선택. 목록 기준 = prefill과 같은 `applied` */}
       {mergerTaxable.length > 1 && (

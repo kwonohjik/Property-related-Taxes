@@ -8,6 +8,17 @@ const MAJOR_FACE_VALUE_THRESHOLD = 300_000_000;
 
 export const NOT_MAJOR_SHAREHOLDER_REASON = `대주주등 아님 — 특수관계인 포함 지분 1% 미만이고 액면가액 3억원 미만 (${GIFT.MERGER}① · ${GIFT.MERGER_MAJOR_SHAREHOLDER})`;
 
+/** 「상증법」§38① · 「상증령」§28① — 특수관계 법인 간 합병이 아니면 과세대상이 아니다 */
+export const MERGER_NOT_RELATED_REASON = `특수관계에 있는 법인 간의 합병이 아님 — 과세대상 아님 (${GIFT.MERGER}① · ${GIFT.MERGER_RELATED_COMPANY})`;
+
+/** 증여이익 전부가 합병 의제배당으로 소득세 과세 — 남는 증여재산 없음(「상증법」§4의2③) */
+export const MERGER_DIVIDEND_ALL_TAXED_REASON = `의제배당 과세분 차감 후 이익 없음 (${GIFT.MERGER_DEEMED_DIVIDEND} · ${GIFT.DONEE_INCOME_OR_CORP_TAXED})`;
+
+/** 의제배당 차감액 — 이익을 넘겨 빼지 않는다 */
+export function mergerDividendDeduction(gain: number, deemedDividend: number | undefined): number {
+  return Math.min(Math.max(0, deemedDividend ?? 0), Math.max(0, gain));
+}
+
 /** 한 합병당사법인에서의 §28② 판정 — 1% 이상이면 확정, 미만이면 액면가 3억(액면가 미입력 = 판정 불가 undefined) */
 function majorInCompany(owned: number, total: number, faceValuePerShare: number | undefined): boolean | undefined {
   if (total > 0 && owned * 100 >= total) return true;

@@ -10,12 +10,13 @@ import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import type { DeemedFormState } from "./shared";
 import { SameClausePriorTable } from "./SameClausePriorTable";
 import { GIFT } from "@/lib/tax-engine/legal-codes/inheritance-gift";
+import { isMergerMatrixMode } from "@/lib/calc/gift-deemed-api";
 
 type SetFn = (patch: Partial<DeemedFormState>) => void;
 type Props = { form: DeemedFormState; set: SetFn };
 
 /** 합병 주주 구성 행 편집 (과대평가·과소평가 법인 공용). id=name 매칭. */
-type ShRow = { name: string; shares: string; isForProfitCorp?: boolean; priorSameClauseGain?: string; relatedShares?: string; newCompanyRelatedShares?: string };
+type ShRow = { name: string; shares: string; isForProfitCorp?: boolean; priorSameClauseGain?: string; relatedShares?: string; newCompanyRelatedShares?: string; deemedDividend?: string };
 function ShareholderRows({
   label,
   hint,
@@ -98,6 +99,15 @@ function ShareholderRows({
             />
           )}
           {forProfitToggle && (
+            <CurrencyInput
+              label="합병 의제배당 과세금액 (§4의2③ 차감 · 선택)"
+              value={r.deemedDividend ?? ""}
+              onChange={(v) => update(i, { deemedDividend: v })}
+              data-testid={`${testIdPrefix}-dividend-${i}`}
+              hint="이 주주에게 합병 의제배당(소득세법 §17②4호)으로 소득세가 과세되는 금액 — 증여이익에서 뺍니다"
+            />
+          )}
+          {forProfitToggle && (
             <ToggleCard
               variant="chip"
               tone="violet"
@@ -148,7 +158,7 @@ export function MergerFields({ form, set }: Props) {
         checked={form.mrgIsRelatedCompany}
         onCheckedChange={(v) => set({ mrgIsRelatedCompany: v })}
         title="특수관계 법인 간 합병 (§28①)"
-        description="특수관계 법인 간 합병만 §38 과세대상. 자본시장법 §165의4에 따른 주권상장법인 합병은 제외."
+        description="특수관계 법인 간 합병만 §38 과세대상 — 끄면 과세대상이 아닌 것으로 계산합니다. 자본시장법 §165의4에 따른 주권상장법인 합병은 특수관계 법인 간 합병으로 보지 않으므로 끕니다."
       />
       {isStock ? (
         <>
@@ -199,7 +209,7 @@ export function MergerFields({ form, set }: Props) {
           {!useSh && (
             <>
               <CurrencyInput label="과대평가법인 합병 전 주식수" value={form.mrgPreShares} onChange={(v) => set({ mrgPreShares: v })} hideUnit placeholder="합병 전 주식수" />
-              <CurrencyInput hideUnit label="교부받은 주식수 (과대평가법인 주주)" value={form.mrgExchangedShares} onChange={(v) => set({ mrgExchangedShares: v })} placeholder="교부받은 주식수" />
+              <CurrencyInput hideUnit label="과대평가법인 주주 전체가 교부받은 주식수" value={form.mrgExchangedShares} onChange={(v) => set({ mrgExchangedShares: v })} placeholder="주주 전체 교부 주식수" />
             </>
           )}
           {/* 합병 후 1주평가 §28⑤ */}
@@ -294,7 +304,7 @@ export function MergerFields({ form, set }: Props) {
               <ShareholderRows label="과소평가(증여자측)법인 주주" hint="손해를 보는 측 — 증여자. 안분의 증여자 풀. 특수관계인 주식수는 같은 주주명의 수증자 대주주등 판정에만 씁니다." tone="rose" rows={form.mrgUnderShareholders} onChange={(rows) => set({ mrgUnderShareholders: rows })} testIdPrefix="mrg-under" />
             </>
           ) : (
-            <CurrencyInput hideUnit label="대주주등 주식수" value={form.mrgMajorShares} onChange={(v) => set({ mrgMajorShares: v })} placeholder="대주주등 주식수" />
+            <CurrencyInput hideUnit label="대주주등이 합병으로 교부받은 주식수" value={form.mrgMajorShares} onChange={(v) => set({ mrgMajorShares: v })} placeholder="대주주등 교부 주식수" />
           )}
         </>
       ) : (
@@ -312,6 +322,16 @@ export function MergerFields({ form, set }: Props) {
         rowsKey="mrgPriorSameClauseRows"
         benefitHint="1년 이내 합병으로 얻은 이익(주식교부·주식 외 재산 교부 모두) — 3억 금액기준 판정에만 합산하고 과세는 이번 합병분입니다"
       />
+      {/* §4의2③ — 기준금액을 판정한 뒤 뺀다(계산 순서대로 맨 아래). 매트릭스는 수증자 행 칸 */}
+      {!isMergerMatrixMode(form) && (
+        <CurrencyInput
+          label="합병 의제배당 과세금액 (§4의2③ 차감 · 선택)"
+          value={form.mrgDeemedDividend}
+          onChange={(v) => set({ mrgDeemedDividend: v })}
+          data-testid="mrg-dividend"
+          hint="대주주등에게 합병 의제배당(소득세법 §17②4호)으로 소득세가 과세되는 금액 — 증여이익에서 뺍니다. 아래 「소득세·법인세 부과」 토글은 이익 전체를 제외하므로 의제배당은 이 칸에 적습니다"
+        />
+      )}
     </ToneCard>
   );
 }

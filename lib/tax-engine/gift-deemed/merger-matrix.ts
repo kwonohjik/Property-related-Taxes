@@ -8,6 +8,8 @@ import { GIFT } from "../legal-codes";
 import { applyRate, safeMultiply, safeMultiplyThenDivide, safeMulDivRound } from "../tax-utils";
 import { isSameMergerShareholder } from "./capital-helpers";
 import { judgeMergerRecipientMajor, NOT_MAJOR_SHAREHOLDER_REASON, resolveMergedPrice } from "./merger-valuation";
+import { MERGER_DIVIDEND_ALL_TAXED_REASON } from "./merger-valuation";
+import { mergerDividendDeduction } from "./merger-valuation";
 import { FOR_PROFIT_DONEE_REASON } from "./taxpayer-gate";
 import type { CalculationStep } from "../types/inheritance-gift.types";
 import type { DeemedGiftResult, MergerInput, MergerMatrix } from "./types";
@@ -43,25 +45,32 @@ export function calcMergerMatrix(input: MergerInput): DeemedGiftResult {
       donorSelf && k.shares > 0 && underTotal > 0
         ? safeMulDivRound(grossGain, donorSelf.shares * overTotal, k.shares * underTotal)
         : 0;
-    const netGain = Math.max(0, grossGain - selfGift);
+    const afterSelf = Math.max(0, grossGain - selfGift);
 
     // §28④1 기준금액 = Min(합병후평가 × 교부주식수 × 30%, 3억) — 수증자별 개별 판정.
     //   3억 leg에만 이 수증자의 §43² 1년 이내 선행 합병 이익을 더한다(`same-clause-43-2.ts` 정책).
     const ratioThreshold = applyRate(safeMultiply(merged, grantedShares), 0.3);
     const threshold = Math.min(ratioThreshold, ABSOLUTE_THRESHOLD);
     const meetsThreshold =
-      netGain > 0 && (netGain >= ratioThreshold || netGain + (k.priorSameClauseGain ?? 0) >= ABSOLUTE_THRESHOLD);
+      afterSelf > 0 && (afterSelf >= ratioThreshold || afterSelf + (k.priorSameClauseGain ?? 0) >= ABSOLUTE_THRESHOLD);
     // 「상증법」§38① · 「상증령」§28② — 과세 대상은 대주주등뿐이다. 대주주등 아님이 확정된 행만 빠진다
     //   (판정 불가 undefined는 빼지 않는다 — ⑧·Zod가 액면가 입력을 요구한다). 이익·안분은 보존.
-    const notMajorOut = netGain > 0 && judgeMergerRecipientMajor(sh, k, input.postMergerTotalShares) === false;
+    const notMajorOut = afterSelf > 0 && judgeMergerRecipientMajor(sh, k, input.postMergerTotalShares) === false;
     // 「상증법」§2 9호·§4의2①·③ — 영리법인은 수증자가 아니다. 이 행만 빠지고, 같은 사람이
     // 증여자(undervalued)로서 갖는 몫과 아래 증여자별 안분은 그대로다.
     const forProfitOut = !notMajorOut && meetsThreshold && k.isForProfitCorp === true;
-    const applied = meetsThreshold && !notMajorOut && !forProfitOut;
+    // §4의2③ 의제배당 차감 — 과세되는 행에서만 뺀다(다른 사유로 빠진 행은 산출 이익을 남긴다)
+    const eligible = meetsThreshold && !notMajorOut && !forProfitOut;
+    const deemedDividend = eligible ? mergerDividendDeduction(afterSelf, k.deemedDividendAmount) : 0;
+    const netGain = afterSelf - deemedDividend;
+    const applied = eligible && netGain > 0;
+    const dividendAllOut = eligible && !applied;
     if (applied) totalDeemedGift += netGain;
 
     recipients.push({
       id: k.id, name: k.name, grossGain, selfGift, netGain, applied, threshold,
+      ...(deemedDividend > 0 && { deemedDividend }),
+      ...(dividendAllOut && { excludedReason: MERGER_DIVIDEND_ALL_TAXED_REASON }),
       ...(notMajorOut && { excludedReason: NOT_MAJOR_SHAREHOLDER_REASON }),
       ...(forProfitOut && { excludedReason: FOR_PROFIT_DONEE_REASON }),
     });
@@ -91,11 +100,17 @@ export function calcMergerMatrix(input: MergerInput): DeemedGiftResult {
     { label: "1주당 이익", amount: perShareGain },
     ...recipients.map((r) => ({
       // 제외된 행은 정의어(§31① 「증여재산가액」)를 달지 않고 금액을 「제외 전」으로 남긴다(7-12와 같은 규칙)
-      label: r.excludedReason
-        ? `${r.name} 제외 전 산출 이익 (${r.excludedReason === NOT_MAJOR_SHAREHOLDER_REASON ? "대주주등 아님" : "영리법인 수증자"} — 과세 제외)`
-        : `${r.name} 증여재산가액${r.applied ? "" : " (기준금액 미만 제외)"}`,
+      label:
+        r.excludedReason === MERGER_DIVIDEND_ALL_TAXED_REASON
+          ? `${r.name} 증여재산가액 (전액 의제배당 — 과세 제외)`
+          : r.excludedReason
+            ? `${r.name} 제외 전 산출 이익 (${r.excludedReason === NOT_MAJOR_SHAREHOLDER_REASON ? "대주주등 아님" : "영리법인 수증자"} — 과세 제외)`
+            : `${r.name} 증여재산가액${r.applied ? "" : " (기준금액 미만 제외)"}`,
       amount: r.applied || r.excludedReason ? r.netGain : 0,
-      note: r.selfGift > 0 ? `차감전 ${r.grossGain.toLocaleString("ko-KR")} − 자기증여 ${r.selfGift.toLocaleString("ko-KR")}` : undefined,
+      note:
+        r.selfGift > 0 || r.deemedDividend
+          ? `차감전 ${r.grossGain.toLocaleString("ko-KR")}${r.selfGift > 0 ? ` − 자기증여 ${r.selfGift.toLocaleString("ko-KR")}` : ""}${r.deemedDividend ? ` − 의제배당 ${r.deemedDividend.toLocaleString("ko-KR")}` : ""}`
+          : undefined,
     })),
     { label: "증여재산가액 합계", amount: totalDeemedGift, lawRef: GIFT.MERGER, note: "§38 주주 매트릭스" },
   ];

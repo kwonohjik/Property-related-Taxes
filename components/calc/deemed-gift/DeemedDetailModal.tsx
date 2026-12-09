@@ -43,6 +43,10 @@ const GIFT_DATE_LABEL = {
   // ⚠️ 1호의 모집단은 「유가증권시장 … 또는 코스닥시장에 상장된 주권을 발행한 법인」뿐이다 —
   //    **코넥스는 없다**. 아래 「주권상장법인등」 토글(§28⑤ · 증권시장에서 거래되는 법인)과
   //    모집단이 달라, 코넥스 상장법인은 그 토글을 켜더라도 증여일은 3호(납입일)로 간다.
+  merger: {
+    label: "증여일 — 합병등기일 (§38①)",
+    hint: "상증법 §38① 「합병등기일을 증여일로 하여」. §43② 소급 1년 합산의 기준일이기도 합니다",
+  },
   capital_increase: CI_GIFT_DATE,
   capital_increase_allocation: CI_GIFT_DATE,
   convertible_stock: {

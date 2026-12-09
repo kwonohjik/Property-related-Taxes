@@ -237,6 +237,9 @@ export const GIFT = {
   MERGER_VALUATION: "상증령 §28⑤⑥",
   MERGER_SPLIT: "상증령 §28⑦",
   MERGER_MAJOR_SHAREHOLDER: "상증령 §28②",
+  MERGER_RELATED_COMPANY: "상증령 §28①",
+  /** 합병 의제배당 — 소득세가 과세되는 몫은 증여이익에서 뺀다(§4의2③ · 집행기준 38-28-2) */
+  MERGER_DEEMED_DIVIDEND: "소득세법 §17②4호",
   /**
    * 동일인이 양 합병당사법인 주주일 때 본인으로부터의 증여분 차감.
    * 산식 원문(「§28④ 가액 × (B/A)」, A=과대평가법인 지분비율 · B=과소평가법인 지분비율 · B/A>1이면 1)은

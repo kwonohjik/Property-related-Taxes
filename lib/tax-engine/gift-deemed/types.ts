@@ -215,10 +215,12 @@ export interface MergerMatrix {
     name: string;
     grossGain: number; // 차감전 이익
     selfGift: number; // 자기증여 차감액
-    netGain: number; // 순 증여이익
+    /** 의제배당 과세분 차감액(「상증법」§4의2③) — 차감이 없으면 없음 */
+    deemedDividend?: number;
+    netGain: number; // 순 증여이익 = 차감전 − 자기증여 − 의제배당
     applied: boolean; // 과세 — §28④ 기준금액 이상 ∧ 대주주등(§28②) ∧ 납세의무자(영리법인 아님)
     threshold: number;
-    /** 기준금액을 넘었는데도 과세되지 않는 사유 — 대주주등 아님(§38①·§28②) 또는 영리법인 수증자(§2 9호·§4의2①·③) */
+    /** 기준금액을 넘었는데도 과세되지 않는 사유 — 대주주등 아님(§38①·§28②)·영리법인 수증자(§2 9호·§4의2①·③)·전액 의제배당(§4의2③) */
     excludedReason?: string;
   }[];
   /** 수증자 id → 증여자 id → 안분액 */
