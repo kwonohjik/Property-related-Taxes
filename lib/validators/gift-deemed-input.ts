@@ -20,6 +20,8 @@ import {
   relatedCorpSchema,
 } from "./gift-deemed-input-phase3";
 import { refineDeemedRequired } from "./gift-deemed-input-required-refines";
+import { capitalIncreasePre2001Blocked } from "@/lib/tax-engine/gift-deemed/capital-increase";
+import { CI_PRE2001_BLOCK_MESSAGE } from "@/lib/tax-engine/gift-deemed/capital-increase";
 
 const rateFractionSchema = z.object({ numer: z.number().nonnegative(), denom: z.number().positive() });
 /** 명부·매트릭스 행의 §43² 선행 이익 합계 */
@@ -322,9 +324,15 @@ function refineCapitalIncrease(
   }
 }
 
+// 2001.1.1. 전 증여 차단 — ⑧과 같은 leaf. 전환주식 2시점(inner)은 2017년 이후라 걸지 않는다.
+function refinePre2001(val: { giftDate?: Date }, ctx: z.RefinementCtx) {
+  if (capitalIncreasePre2001Blocked(val.giftDate))
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["giftDate"], message: CI_PRE2001_BLOCK_MESSAGE });
+}
 const capitalIncreaseSchema = z
   .object({ type: z.literal("capital_increase"), ...capitalIncreaseShape, ...incomeTaxedDoneeShape })
-  .superRefine(refineCapitalIncrease);
+  .superRefine(refineCapitalIncrease)
+  .superRefine(refinePre2001);
 // 전환주식(§39①3호)의 2시점이 이 스키마를 재사용한다 — 같은 교차검증이 두 시점에 그대로 걸린다.
 const capitalIncreaseInnerSchema = z.object(capitalIncreaseShape).superRefine(refineCapitalIncrease);
 // §39 cap-table 다수증자·다증여자 (equity-delta)
@@ -366,6 +374,7 @@ const capitalIncreaseAllocationSchema = z
     //   요건 ㉡(주주등 여부)은 별도 필드가 없다 — 행의 `preShares > 0`으로 판정한다.
     issuerGainCorporateTaxed: z.boolean().optional(),
   })
+  .superRefine(refinePre2001)
   .superRefine((val, ctx) => {
     // 포기 ↔ 재배정 병존 불가 (⑧ gift-deemed-validate.ts와 동일 규칙 — 3중 일치)
     val.shareholders.forEach((s, i) => {
