@@ -111,13 +111,14 @@ culturalHeritageDeferredTax?: number;                    // 별지9호 ㉖
 culturalHeritageDeferralDetail?: CulturalHeritageDeferralDetail;
 ```
 
-`CulturalHeritageDeferralDetail`: 분자(`qualifyingAssetValue`)·분모(`totalEstateWithPriorGifts`)·비율·산출세액·자산별 내역(호 구분·담보 면제 여부)·warnings.
+`CulturalHeritageDeferralDetail`: 분자(`qualifyingAssetValue`)·분모(`denominatorTaxableValue` — 2026-12-09 정정 전 `totalEstateWithPriorGifts`, 옛 이력용 optional)·기본 몫·세대생략 할증 몫(`surchargeShares`)·비율·산출세액·자산별 내역(호 구분·담보 면제 여부)·warnings.
 
 ### 4-2. 산식 (§76① — 평균 비례 방식)
 
 - **방식 = 비례 곱셈**(차액 방식 금지 — §2-2 재결례 [940708]). `computedTax × 분자 ÷ 분모` 단일 산식
-- **분모 = `grossEstateValue + priorGiftAggregated`** (= 총 상속재산 평가액 + §13 사전증여). `grossEstateValue`(inheritance-tax.ts:116)는 **비과세·§14 채무 차감 전** 평가액 합계 — 재결례 "총 상속재산가액"과 정합. `taxableEstateValue`(:249 = 추정·비과세·채무·사전증여 반영 과세가액)는 분모와 불일치 → **사용 금지**
-- **§15 추정상속재산(`presumedTotal`, :207) 미포함**: 시행령 §76① 괄호가 §13 가산증여만 명시(✅ Q-1 확정). 분모에서 제외
+- ⚠️ **2026-12-09 정정(사용자 결정 A)**: 분모 = 상속세 과세가액 상당액(`taxableEstateValue` — §15 추정 포함·비과세/불산입 제외·§14 차감 후·§13 가산증여 포함. 국세청 서일46014-10683·서면인터넷방문상담4팀-1746). 세대생략 상속인이 받은 문화유산의 §27 할증 몫도 징수유예액에 더한다(서면4팀-1746). 아래 두 줄은 종전 설계 기록이다.
+- ~~**분모 = `grossEstateValue + priorGiftAggregated`** (= 총 상속재산 평가액 + §13 사전증여). `grossEstateValue`(inheritance-tax.ts:116)는 **비과세·§14 채무 차감 전** 평가액 합계 — 재결례 "총 상속재산가액"과 정합. `taxableEstateValue`(:249 = 추정·비과세·채무·사전증여 반영 과세가액)는 분모와 불일치 → **사용 금지**~~
+- ~~**§15 추정상속재산(`presumedTotal`, :207) 미포함**: 시행령 §76① 괄호가 §13 가산증여만 명시(✅ Q-1 확정). 분모에서 제외~~ → 2026-12-09 정정: 포함(과세가액 상당액)
 - **곱셈 대상 = `computedTax`**(§26, §27 할증 전) ← 시행령 "상속세산출세액" + 재결례 "산출세액"과 일치
 - **분자 = `Σ valuatedAmountById.get(item.id)`** (culturalHeritageType 설정 자산. Map 키 = `v.estateItemId`(=EstateItem.id), inheritance-tax.ts:545). 복수 문화유산 자산은 분자에서 합산
 - **산식 = `calculateProration(computedTax, 분자, 분모)`**(tax-utils.ts:106) — div0 방어 + 비율 1.0 상한(C-02 100% 정확) + floor + BigInt overflow(분자×산출세액 > 2^53) 내장. 입력 3값 모두 원단위 정수 → Number/BigInt 경로 일치(memory `feedback_safemul_decimal_apportion_precision`). 별도 분모0 가드·곱셈순서 명시 불필요
@@ -226,7 +227,7 @@ culturalHeritageDeferralDetail?: CulturalHeritageDeferralDetail;
 
 | # | 쟁점 | 권고/현 판단 | 해소 |
 |---|---|---|---|
-| Q-1 | 분모에 **추정상속재산 §15** 포함? | ✅ **확정: 미포함** (분모 = grossEstate + priorGift). 근거: 시행령 §76① 괄호가 §13 가산증여만 명시 + 재결례 [940708] "총 상속재산가액"(추정 별도 언급 없음) | 해소 완료 |
+| Q-1 | 분모에 **추정상속재산 §15** 포함? | ✅ **2026-12-09 정정: 포함** — 분모 = 상속세 과세가액 상당액(`taxableEstateValue` — §15 추정 포함·비과세/불산입 제외·§14 차감 후·§13 가산증여 포함. 국세청 서일46014-10683·서면인터넷방문상담4팀-1746). 서면4팀-1746 질의 1이 추정·간주·비과세·불산입 재산 포함 여부를 정면으로 묻고 「상속세과세가액 상당액」으로 회신. 종전 근거 재결례 [940708]은 비례·차액 방식 다툼이라 분모 구성과 다른 질문. (종전: 미포함, 분모 = grossEstate + priorGift) | 해소 완료 |
 | Q-2 | **§12 비과세(inh_cultural_property) vs §74 이중혜택** | ✅ **확정: 별도 PDCA로 규칙 정정 분리** (대상: `exemption-evaluator.ts:60` 룰 + `legal-codes/inheritance-gift.ts:192` 주석 — 둘 다 §12 본문 부재 문화재를 비과세로 오기). 본 PR은 §74 신설 + 이중혜택 경고 | C-11 anchor로 동작 고정 |
 | Q-3 | 분자 자산이 §12로 이미 비과세된 경우 분자 산입 여부 | ✅ **정리: 분모(grossEstate=비과세 차감 전)·분자 모두 차감 전 평가액으로 일관 산입**. 현행법상 문화재는 §12 비과세 아님(2호 삭제)이라 정상 충돌 없음 — `inh_cultural_property` 오작동 케이스만 Q-2 별도 처리 | Q-2 분리로 해소 |
 | Q-4 | **§74② 즉시징수 시뮬레이터** 본 PR 포함? | ✅ **확정: 범위 외** — 안내 배너만. (`culturalHeritageDeferralRisk` echo 필드도 본 PR 미신설) | — |

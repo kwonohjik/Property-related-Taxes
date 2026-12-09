@@ -3,15 +3,17 @@
 /**
  * CulturalHeritageDeferralCard — §74 지정문화유산 등 징수유예 결과 카드.
  *
- * 산식(산출세액 × 재산가액 ÷ 상속재산 = 징수유예세액) + 납부세액(결정세액 − 징수유예) +
- * 대상 재산 내역(담보 면제 여부) + §74② 사후관리 안내.
- * 엔진 result.culturalHeritageDeferralDetail만 소비(재계산 0).
+ * 산식(기본 몫 = 산출세액 × 재산가액 비율(분모 = 상속세 과세가액) + 세대생략 할증 중 문화유산 몫 = 징수유예세액) +
+ * 납부세액(결정세액 − 징수유예) + 대상 재산 내역(담보 면제 여부) + §74② 사후관리 안내 + 확인 필요 고지(엔진 notices).
+ * 엔진 result.culturalHeritageDeferralDetail만 소비(재계산 0). 옛 이력(denominatorTaxableValue 없음)은 종전 라벨.
  */
 
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
+import { INH } from "@/lib/tax-engine/legal-codes";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 
 const HERITAGE_LABEL: Record<string, string> = {
   heritage_data: "1호 문화유산자료등",
@@ -66,12 +68,33 @@ export function CulturalHeritageDeferralCard({ result }: { result: InheritanceTa
       </h3>
 
       <dl className="space-y-1 text-sm">
-        <Row label="상속세 산출세액" value={formatKRW(detail.computedTaxBase)} />
-        <Row label="× 문화유산 등 재산가액" value={formatKRW(detail.qualifyingAssetValue)} />
-        <Row
-          label="÷ 상속재산가액 (§13 가산증여 포함)"
-          value={formatKRW(detail.totalEstateWithPriorGifts)}
-        />
+        {detail.denominatorTaxableValue !== undefined && detail.baseDeferredTax !== undefined ? (
+          <>
+            <Row label="상속세 산출세액 (세대생략 할증 전)" value={formatKRW(detail.computedTaxBase)} />
+            <Row label="문화유산 등 재산가액" value={formatKRW(detail.qualifyingAssetValue)} />
+            <Row label="상속세 과세가액" value={formatKRW(detail.denominatorTaxableValue)} />
+            <Row
+              label="기본 몫 = 산출세액 × (문화유산 등 재산가액을 상속세 과세가액으로 나눈 비율)"
+              value={formatKRW(detail.baseDeferredTax)}
+            />
+            {(detail.surchargeShares ?? []).map((s) => (
+              <Row
+                key={s.heirId}
+                label={`+ ${s.heirName ?? "세대생략 상속인"} 세대생략 할증 중 문화유산 몫 (${INH.GENERATION_SKIP})`}
+                value={formatKRW(s.share)}
+              />
+            ))}
+          </>
+        ) : (
+          <>
+            <Row label="상속세 산출세액" value={formatKRW(detail.computedTaxBase)} />
+            <Row label="× 문화유산 등 재산가액" value={formatKRW(detail.qualifyingAssetValue)} />
+            <Row
+              label="÷ 상속재산가액 (§13 가산증여 포함)"
+              value={formatKRW(detail.totalEstateWithPriorGifts ?? 0)}
+            />
+          </>
+        )}
         <Row label="= 징수유예세액 (별지9호 ㉗)" value={formatKRW(deferred)} strong />
         <div className="my-1 border-t border-emerald-200 dark:border-emerald-800" />
         <Row label="결정세액" value={formatKRW(result.finalTax)} />
@@ -123,6 +146,16 @@ export function CulturalHeritageDeferralCard({ result }: { result: InheritanceTa
           신고세액공제는 이 징수유예세액을 뺀 금액을 기준으로 계산합니다 ({TAX_CREDIT.FILING_CREDIT_CULTURAL_DEFERRAL}). 결정세액에서는
           빼지 않고 납부할 세액에서만 뺍니다.
         </p>
+      )}
+
+      {(detail.notices ?? []).length > 0 && (
+        <ToneCard tone="amber" className="mt-3" bodyClassName="space-y-1">
+          <div data-testid="cultural-deferral-notices" className="space-y-1 text-xs">
+            {(detail.notices ?? []).map((n) => (
+              <p key={n}>{n}</p>
+            ))}
+          </div>
+        </ToneCard>
       )}
 
       <div className="mt-3 rounded-md border border-amber-200 bg-amber-50/70 p-2 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">

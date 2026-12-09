@@ -3,15 +3,26 @@
  *
  * 법령: 상증법 §74① (대상 4개호) · 상증령 §76① (징수유예액 계산).
  * 산정 방식 = **평균 비례 방식**(조세심판원 940708·예규 재산46014-339·재삼46014-1158):
- *   징수유예세액 = 상속세산출세액 × [ §74①각호 재산가액 ÷ 상속재산(§13 가산증여 포함) ]
- *   - 분모는 §13 사전증여 포함, §15 추정상속재산 제외(시행령 §76① 문언).
+ *   징수유예세액 = 기본 몫 + Σ 세대생략 할증 중 문화유산 몫
+ *   - 기본 몫 = 상속세산출세액(§26) × [ §74①각호 재산가액 / 상속재산 ]
+ *   - 분모 「상속재산」 = **상속세 과세가액 상당액**(taxableEstateValue — §15 추정 포함, 비과세·불산입 제외,
+ *     §14 차감 후, §13 가산증여 포함). 국세청 서일46014-10683(2003.5.28.) 「…같은법시행령 제76조…의 규정을 적용할 때,
+ *     상속재산은 상속세 과세가액 상당액을 말하는 것입니다.」 · 서면인터넷방문상담4팀-1746(2004.10.28.) 「이 경우
+ *     상속재산은 상속세과세가액 상당액을 말하는 것입니다.」(질의: 추정·간주·비과세·불산입 재산 포함 여부).
+ *     §76① 문언은 2004 시행본과 현행이 표현만 다르다(분모 구조 같음).
+ *   - 할증 몫: 서면4팀-1746 「…제27조의 규정에 의하여 할증과세된 상속세액 중 문화재자료 등에 대하여 할증과세된
+ *     상속세액 상당액은 …징수유예되는 상속세액에 포함되는 것입니다.」 산식은 해석례에 없어 설계 선택(확인 필요):
+ *     그 상속인 §27 할증액 × 그 상속인이 받은 문화유산 가액 / 그 상속인 §27 분자 (calculateProration — 할증액 상한).
+ *     옛 전역 세대생략 입력(prorationActive=false)은 누가 문화유산을 받았는지 알 수 없어 할증 몫 0 + 확인 필요 고지
+ *     (자동 안분 fallback 금지).
+ *   - 분자는 문화유산 평가액 그대로다. 관련 채무를 빼는지는 해석례가 없다 — 분자가 분모를 넘어 비율 상한 1.0에 걸리고
+ *     §14 공과금·채무가 있으면 결과에 확인 필요를 고지한다(사용자 결정 2026-12-09). 공과금·채무가 0이면 분자에서 뺄 채무가
+ *     없어 순액·총액 어느 쪽이든 비율이 1.0이므로 고지하지 않는다(장례비·비과세 때문에 상한에 걸린 경우).
  *   - 차액 방식(문화재 포함/제외 산출세액 차감)은 명시적으로 배척 → 비례 곱셈만.
  *   - finalTax(결정세액)에서는 빼지 않는다 — 별지9호 ㉗ 표시 + ㊲(납부세액)에서만 차감.
  *     단 §69①1호에 따라 신고세액공제 기준에서는 뺀다(calcInheritanceTaxCredits culturalHeritageDeferredTax).
- *   - 2022.12.31. 이전 상속개시분의 3호·4호 항목은 구 §12 2호 비과세라 여기서 빼고
- *     (inheritance-legacy-cultural-nontaxable.ts) 분모(상속재산)에는 그대로 둔다 — 다른 비과세 재산과 같은 처리다.
- *     분모에 비과세·과세가액 불산입 재산을 넣을지는 §76① 분모 해석례(서일46014-10683 — 과세가액 상당액) 별건과
- *     함께 정한다(확인 필요). 같은 상속에 1호·2호 징수유예 자산이 함께 있으면 그 결정에 따라 징수유예액이 달라진다.
+ *   - 2022.12.31. 이전 상속개시분의 3호·4호 항목은 구 §12 2호 비과세라 분자에서 빼고
+ *     (inheritance-legacy-cultural-nontaxable.ts) 분모(과세가액)에서도 이미 빠져 있다.
  *
  * 사후관리(§74② 유상양도 즉시징수)·담보 입력(§74④⑤)은 본 PR 범위 외(안내 warning만).
  */
@@ -19,10 +30,14 @@
 import { calculateProration } from "./tax-utils";
 import { INH } from "./legal-codes";
 import { isLegacyNonTaxableCulturalHeritage } from "./inheritance-legacy-cultural-nontaxable";
+import { aggregateEstateByHeir } from "./inheritance-allocation-aggregate";
+import { computeLegalShares } from "./inheritance-legal-share";
 import type {
   CalculationStep,
   CulturalHeritageDeferralDetail,
   EstateItem,
+  Heir,
+  InheritanceGenerationSkipDetail,
 } from "./types/inheritance-gift.types";
 
 type HeritageType = NonNullable<EstateItem["culturalHeritageType"]>;
@@ -32,6 +47,13 @@ const COLLATERAL_EXEMPTIBLE: ReadonlySet<HeritageType> = new Set<HeritageType>([
   "designated",
   "natural_monument",
 ]);
+
+/** 분자 > 분모(비율 상한 1.0) 고지 — 사용자 결정 2026-12-09 문구 */
+export const CULTURAL_DEFERRAL_RATIO_CAP_NOTICE =
+  "문화유산 등 재산가액이 상속세 과세가액보다 커서 비율을 100%로 계산했습니다. 분자(문화유산 가액)에서 관련 채무를 빼는지 해석례 없음 — 확인 필요";
+/** 옛 전역 세대생략 입력 — 할증 몫 귀속 불가 고지 */
+export const CULTURAL_DEFERRAL_LEGACY_SURCHARGE_NOTICE =
+  "세대생략 상속인이 받은 문화유산의 할증 몫은 반영하지 못했습니다 — 확인 필요(상속인별 세대생략 표시로 다시 입력)";
 
 /**
  * 징수유예 차감 후 납부할세액 — 0 하한 (별지9호 ㊶ b41 정합).
@@ -50,14 +72,18 @@ export interface CulturalHeritageDeferralParams {
   estateItems: EstateItem[];
   /** 자산 평가액 Map (키 = estateItemId = EstateItem.id) */
   valuatedAmountById: Map<string, number>;
-  /** §26 산출세액 (§27 할증 전) */
+  /** §26 산출세액 (§27 할증 전) — 기본 몫의 기준 */
   computedTax: number;
-  /** 비과세·§14 차감 전 평가액 합 */
-  grossEstateValue: number;
-  /** §13 사전증여 합 */
-  priorGiftAggregated: number;
+  /** §76① 분모 = 상속세 과세가액 상당액 (inheritance-tax-estate-steps taxableEstateValue) */
+  taxableEstateValue: number;
+  /** §14 공과금·채무(장례비 제외 — estate-steps nonFuneralDebts). 0이면 상한 고지를 내지 않는다. 미전달 시 고지(채무 미상) */
+  debtDeduction?: number;
   /** 상속개시일 — 2023.1.1. 전이면 3호·4호 항목은 구 §12 2호 비과세라 징수유예 대상에서 뺀다. 미전달 시 게이트 없음 */
   deathDate?: string;
+  /** 상속인 — 문화유산 수령액(협의분할, 미입력은 법정상속분)을 §27 분자와 같은 헬퍼로 집계 */
+  heirs?: Heir[];
+  /** §27 할증 결과 — prorationActive=true(상속인별)일 때만 할증 몫을 더한다 */
+  generationSkipDetail?: InheritanceGenerationSkipDetail | null;
 }
 
 export interface CulturalHeritageDeferralResult {
@@ -68,7 +94,7 @@ export interface CulturalHeritageDeferralResult {
 }
 
 /**
- * §74 징수유예세액 산정 (상증령 §76① 비례 방식).
+ * §74 징수유예세액 산정 (상증령 §76① 비례 방식 + 서면4팀-1746 할증 몫).
  */
 export function calcCulturalHeritageDeferral(
   params: CulturalHeritageDeferralParams,
@@ -77,9 +103,11 @@ export function calcCulturalHeritageDeferral(
     estateItems,
     valuatedAmountById,
     computedTax,
-    grossEstateValue,
-    priorGiftAggregated,
+    taxableEstateValue,
+    debtDeduction,
     deathDate,
+    heirs,
+    generationSkipDetail,
   } = params;
 
   const culturalItems = estateItems.filter(
@@ -102,20 +130,39 @@ export function calcCulturalHeritageDeferral(
 
   // §76① 분자 = §74①각호 재산 평가액 합 (호 무관 합산)
   const qualifyingAssetValue = items.reduce((sum, it) => sum + it.valuatedAmount, 0);
-  // §76① 분모 = 상속재산 + §13 가산증여 (§15 추정상속재산 제외)
-  const totalEstateWithPriorGifts = grossEstateValue + priorGiftAggregated;
 
-  // 산출세액 × (분자 ÷ 분모). calculateProration = div0 방어 + 비율 1.0 상한(100% 정확) + floor + BigInt.
-  const deferredTax = calculateProration(
-    computedTax,
-    qualifyingAssetValue,
-    totalEstateWithPriorGifts,
-  );
+  // 기본 몫 = 산출세액 × (분자 / 과세가액). calculateProration = div0 방어 + 비율 1.0 상한 + floor + BigInt.
+  const baseDeferredTax = calculateProration(computedTax, qualifyingAssetValue, taxableEstateValue);
+  const ratioCapped = taxableEstateValue > 0 && qualifyingAssetValue > taxableEstateValue;
 
-  const deferralRatio =
-    totalEstateWithPriorGifts > 0
-      ? qualifyingAssetValue / totalEstateWithPriorGifts
-      : 0;
+  // 할증 몫 — 상속인별 §27 경로만. 그 상속인 할증 × 그 상속인 문화유산 수령액 / 그 상속인 §27 분자
+  const surchargeShares: NonNullable<CulturalHeritageDeferralDetail["surchargeShares"]> = [];
+  const notices: string[] = [];
+  if (generationSkipDetail?.prorationActive === true && heirs && heirs.length > 0) {
+    const culturalValueByHeir = aggregateEstateByHeir(culturalItems, valuatedAmountById, computeLegalShares(heirs));
+    for (const row of generationSkipDetail.rows) {
+      const culturalValue = culturalValueByHeir.get(row.heirId) ?? 0;
+      if (row.surcharge <= 0 || culturalValue <= 0) continue;
+      const share = calculateProration(row.surcharge, culturalValue, row.numerator);
+      if (share <= 0) continue;
+      surchargeShares.push({
+        heirId: row.heirId,
+        heirName: row.heirName,
+        culturalValue,
+        numerator: row.numerator,
+        surcharge: row.surcharge,
+        share,
+      });
+    }
+  } else if (generationSkipDetail?.prorationActive === false && generationSkipDetail.total > 0) {
+    notices.push(CULTURAL_DEFERRAL_LEGACY_SURCHARGE_NOTICE);
+  }
+  const surchargeShareTotal = surchargeShares.reduce((s, r) => s + r.share, 0);
+  const deferredTax = baseDeferredTax + surchargeShareTotal;
+  const hasDebt = debtDeduction === undefined || debtDeduction > 0;
+  if (ratioCapped && hasDebt && deferredTax > 0) notices.push(CULTURAL_DEFERRAL_RATIO_CAP_NOTICE);
+
+  const deferralRatio = taxableEstateValue > 0 ? qualifyingAssetValue / taxableEstateValue : 0;
   const hasCollateralExemption =
     items.length > 0 && items.every((it) => it.collateralExemptible);
 
@@ -133,7 +180,10 @@ export function calcCulturalHeritageDeferral(
 
   const detail: CulturalHeritageDeferralDetail = {
     qualifyingAssetValue,
-    totalEstateWithPriorGifts,
+    denominatorTaxableValue: taxableEstateValue,
+    baseDeferredTax,
+    ...(surchargeShares.length > 0 ? { surchargeShares } : {}),
+    ...(notices.length > 0 ? { notices } : {}),
     deferralRatio,
     computedTaxBase: computedTax,
     items,
@@ -141,6 +191,10 @@ export function calcCulturalHeritageDeferral(
     warnings,
   };
 
+  const fmt = (n: number) => n.toLocaleString("ko-KR");
+  const surchargeNote = surchargeShares
+    .map((r) => `${r.heirName ?? r.heirId} 할증 ${fmt(r.surcharge)} × (문화유산 ${fmt(r.culturalValue)}을 받은 재산 ${fmt(r.numerator)}으로 나눈 비율) = ${fmt(r.share)}`)
+    .join("; ");
   const breakdown: CalculationStep[] =
     deferredTax > 0
       ? [
@@ -148,7 +202,9 @@ export function calcCulturalHeritageDeferral(
             label: "문화유산 등 징수유예세액 (§74)",
             amount: -deferredTax,
             lawRef: INH.CULTURAL_HERITAGE_DEFERRAL_CALC,
-            note: `산출세액 ${computedTax.toLocaleString("ko-KR")} × (${qualifyingAssetValue.toLocaleString("ko-KR")} ÷ ${totalEstateWithPriorGifts.toLocaleString("ko-KR")})`,
+            note:
+              `산출세액 ${fmt(computedTax)} × (문화유산 ${fmt(qualifyingAssetValue)}을 상속세 과세가액 ${fmt(taxableEstateValue)}으로 나눈 비율) = ${fmt(baseDeferredTax)}` +
+              (surchargeNote ? `; 세대생략 할증 중 문화유산 몫(${INH.GENERATION_SKIP}): ${surchargeNote}` : ""),
           },
         ]
       : [];
