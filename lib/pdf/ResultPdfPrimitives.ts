@@ -141,6 +141,10 @@ export function fmtArea(v: unknown): string {
   return "-";
 }
 
+export function isRecord(v: unknown): v is R {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
 export function num(v: unknown): number | undefined {
   return typeof v === "number" ? v : undefined;
 }

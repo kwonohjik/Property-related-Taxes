@@ -14,10 +14,10 @@ import type {
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { toCollateralDebtItems } from "@/lib/tax-engine/inheritance-collateral-debt";
 import { isSimpleModeUnlisted } from "@/lib/calc/unlisted-valuation-mode";
-import { isInstallmentEligible } from "@/lib/tax-engine/credits/installment-payment";
 import { isInstallmentSplitEligible } from "@/lib/tax-engine/credits/installment-split";
 import { hasBuildingStdReport } from "@/components/calc/results/BuildingStdPriceReportSection";
 import { inheritancePayableBaseTax } from "@/lib/calc/inheritance-split-payment";
+import { inheritanceInstallmentCardShown } from "@/lib/calc/inheritance-split-payment";
 import { inheritancePaymentInKindFilingAmount } from "@/lib/calc/inheritance-split-payment";
 import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { ASSET_CATEGORY_LABELS } from "./InheritanceTaxResultView.types";
@@ -112,8 +112,9 @@ export function useInheritanceResultDerived({
       )
     )
       s.add("listed-stock-besshi");
-    // 연부연납·분납 카드와 같은 기준(결정세액 − §74 징수유예 [− ㊸ 물납 신청액]) — 100% 문화유산이면 둘 다 없음
-    if (isInstallmentEligible(inheritancePayableBaseTax(result))) s.add("installment-guide");
+    // 연부연납 카드와 같은 술어(결정세액 − §74 징수유예 기준) — 100% 문화유산이면 미신청 때 카드가 없고,
+    // 신청 ON이면 부적격 사유 카드가 같은 PrintSection(installment-guide)에 그려진다(RO2612 별건 4)
+    if (inheritanceInstallmentCardShown(result, installmentEnabled)) s.add("installment-guide");
     // 분납 카드와 같은 술어 — 신고기한이 분납 신설(2001.1.1.) 전이면 카드가 렌더되지 않는다
     if (
       isInstallmentSplitEligible(
