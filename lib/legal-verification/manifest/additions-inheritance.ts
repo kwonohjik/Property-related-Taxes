@@ -572,4 +572,14 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
     ],
     keywordMode: "ALL",
   },
+  // ── 상증법 §30③ 단기재상속공제 상한 — KoreanLaw MCP 현행(시행 2026.1.2.) 실독 2026-12-09 ──
+  {
+    // inheritance-gift.ts TAX_CREDIT.SHORT_TERM_REINH_LIMIT — §30 공제 상한(§26 산출세액 − §28 − §29)
+    id: "TAX_CREDIT.SHORT_TERM_REINH_LIMIT",
+    citation: "상증법 §30③",
+    keywords: [
+      "상속세 산출세액에서 제28조에 따라 공제되는 증여세액 및 제29조에 따라 공제되는 외국 납부세액을 차감한 금액을 한도로 한다",
+    ],
+    keywordMode: "ALL",
+  },
 ];

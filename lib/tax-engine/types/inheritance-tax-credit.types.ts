@@ -168,6 +168,7 @@ export interface TaxCreditResult {
    * `creditAmount` = 잔액 클램핑 후 최종 공제액. gift(§59)·미적용 시 undefined.
    */
   foreignCreditDetail?: {
+    /** 한도식의 상속세산출세액 — §26 정의어(§27 세대생략 할증 제외). 이 기준 전에 저장된 이력은 할증 포함 값이다. */
     computedTax: number;
     foreignTaxPaid: number;
     foreignInheritanceTaxBase: number;
@@ -177,7 +178,7 @@ export interface TaxCreditResult {
   };
   /**
    * §30 단기재상속 재산별 표 echo (상속세 + assets 입력 시). 결과뷰 TaxCreditBreakdownCard 렌더용.
-   * 미적용·legacy lump 미입력 시 undefined.
+   * 미적용·legacy lump 미입력 시 undefined. 상한 때문에 공제가 0원이 된 경우에도 사유 표시용으로 남긴다.
    */
   shortTermReinheritDetail?: {
     /** 적용 공제율 구간 (deriveShortTermReinheritBand 결과) */
@@ -198,7 +199,12 @@ export interface TaxCreditResult {
     };
     /** Σ per-asset.credit (§30③ 한도 적용 전) */
     creditAmount: number;
-    /** §30③ 한도(= 산출세액 − §28 − §29, orchestrator remainingTax) */
+    /**
+     * 실제로 쓴 상한 = 상속세 산출세액(§26, 세대생략 할증 제외) − 증여세액공제(§28·조특 특례) − 외국납부세액공제(§29), 0 하한.
+     * 이 기준 전에 저장된 이력은 할증 포함 잔액이다(그때는 computedTax 없음).
+     */
     limit: number;
+    /** 상한 계산에 쓴 상속세 산출세액(§26) — 있으면 할증 제외 기준으로 계산한 결과다(옛 이력 구분용 echo). */
+    computedTax?: number;
   };
 }

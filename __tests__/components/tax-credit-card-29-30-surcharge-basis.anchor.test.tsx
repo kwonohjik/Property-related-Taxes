@@ -1,0 +1,91 @@
+/**
+ * @vitest-environment jsdom
+ *
+ * 세액공제 카드 §29 한도·§30 상한 문구 anchor — 세대생략 할증 제외 기준(RO2612 확인 필요 3 · 사용자 결정 A)
+ * | # | 주장 |
+ * |---|---|
+ * | K1 | 할증이 있고 §26 기준으로 계산한 §29 한도식에 「(세대생략 할증 제외)」가 붙는다 |
+ * | K2 | 옛 이력(한도식 산출세액 = 할증 포함 합계)에는 「할증 제외」 문구가 붙지 않는다 |
+ * | K3 | §30이 상한 0으로 잘려도 행과 사유(§30③ 한도 = 산출세액 − 증여세액공제 − 외국납부세액공제 = 0)를 보인다 |
+ * | K4 | 옛 이력 §30 echo(computedTax 없음)는 종전 문구를 쓴다 |
+ */
+import { describe, it, expect, afterEach } from "vitest";
+import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { TaxCreditBreakdownCard } from "@/components/calc/TaxCreditBreakdownCard";
+import { calcInheritanceTaxCredits } from "@/lib/tax-engine/inheritance-gift-tax-credit";
+
+afterEach(cleanup);
+
+const BASE = {
+  computedTax: 1_000_000_000,
+  generationSkipSurcharge: 300_000_000,
+  taxableEstateValue: 3_000_000_000,
+  taxBase: 2_500_000_000,
+  deathDate: "2026-01-01",
+};
+
+function expandAll() {
+  for (const b of screen.queryAllByRole("button", { name: /펼치기/ })) fireEvent.click(b);
+}
+
+describe("§29 한도 문구 — 세대생략 할증 제외", () => {
+  const credit = calcInheritanceTaxCredits({
+    ...BASE,
+    creditInput: { isFiledOnTime: true, foreignTaxPaid: 900_000_000, foreignInheritanceTaxBase: 1_250_000_000 },
+  });
+
+  it("K1 할증 있음 → 한도 = 상속세 산출세액(세대생략 할증 제외) × … · 1,000,000,000 × ½ = 500,000,000", () => {
+    expect(credit.foreignTaxCredit).toBe(500_000_000);
+    const { container } = render(<TaxCreditBreakdownCard credit={credit} taxBeforeCredit={1_300_000_000} />);
+    expandAll();
+    expect(container.textContent).toContain("한도 = 상속세 산출세액(세대생략 할증 제외)");
+    expect(container.textContent).toContain("상증법 §26 산출세액(세대생략 가산액 제외)");
+  });
+
+  it("K2 옛 이력(한도식 산출세액 = 할증 포함 합계) → 「할증 제외」 문구 없음", () => {
+    const old = {
+      ...credit,
+      foreignCreditDetail: { ...credit.foreignCreditDetail!, computedTax: 1_300_000_000, creditLimit: 650_000_000 },
+    };
+    const { container } = render(<TaxCreditBreakdownCard credit={old} taxBeforeCredit={1_300_000_000} />);
+    expandAll();
+    expect(container.textContent).toContain("한도 = 상속세 산출세액 ×");
+    expect(container.textContent).not.toContain("할증 제외");
+  });
+});
+
+describe("§30 상한 0 — 사유 표시", () => {
+  const credit = calcInheritanceTaxCredits({
+    ...BASE,
+    creditInput: {
+      isFiledOnTime: true,
+      priorGifts: [
+        { giftDate: "2020-01-01", isHeir: true, doneeId: "g", giftAmount: 1_000, giftTaxBase: 1_000, giftTaxPaid: 1_100_000_000 },
+      ],
+      shortTermReinheritYears: 1,
+      shortTermReinheritTaxPaid: 2_000_000_000,
+    },
+    heirGiftCreditBasis: new Map([["g", { payableTaxShare: 1_300_000_000, taxBaseShare: 1_000 }]]),
+  });
+
+  it("K3 §30 0원 행과 상한 산식·사유가 보인다", () => {
+    expect(credit.shortTermReinheritCredit).toBe(0);
+    const { container } = render(<TaxCreditBreakdownCard credit={credit} taxBeforeCredit={1_300_000_000} />);
+    expect(screen.getByRole("button", { name: /단기재상속공제 산출근거 펼치기/ })).toBeTruthy();
+    expandAll();
+    const text = container.textContent ?? "";
+    expect(text).toContain("상증법 §30③ 한도 = 산출세액(세대생략 할증 제외) − 증여세액공제");
+    expect(text).toContain("공제할 한도가 없어 공제하지 않음");
+    expect(text).toContain("(0원보다 작으면 0원)");
+  });
+
+  it("K4 옛 이력 echo(computedTax 없음) → 종전 문구", () => {
+    const detail = { ...credit.shortTermReinheritDetail!, limit: 200_000_000 };
+    delete (detail as { computedTax?: number }).computedTax;
+    const old = { ...credit, shortTermReinheritCredit: 200_000_000, shortTermReinheritDetail: detail };
+    const { container } = render(<TaxCreditBreakdownCard credit={old} taxBeforeCredit={1_300_000_000} />);
+    expandAll();
+    expect(container.textContent).toContain("§30③ 한도(산출세액 − §28 − §29)");
+    expect(container.textContent).not.toContain("세대생략 할증 제외) − 증여세액공제");
+  });
+});
