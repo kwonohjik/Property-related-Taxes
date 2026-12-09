@@ -66,6 +66,8 @@ export interface SummaryTableData {
    * 간접배부·⑪이 음수가 된다. 해당 없으면 null. 배분 계산은 바꾸지 않고 고지만 낸다(음수 처리 규정 없음, 확인 필요).
    */
   negativeIndirectNumerator: number | null;
+  /** 상증령 §3①1호 나목 ≤ 0 · 가목 ≠ 0일 때 나목 값(간접배부 분모 없음 — 고지만, 2026-12-09 결정 · 나목 > 0 고지와 분리). 아니면 null */
+  nonPositiveIndirectBase: number | null;
   /** 상증법 §69①1호 — 상속인별 ⑭ 기준에서 뺀 §74 징수유예 몫 합. 없으면 0 */
   culturalDeferralTotal: number;
   /** 징수유예 몫 중 수령 상속인 ⑬을 넘거나 비납세자가 받아 다른 납세의무자에게 다시 배부한 금액. 없으면 0 */
@@ -307,12 +309,27 @@ export function buildSummaryTable(
     perHeir: buildPerHeir(sorted, (h) => get(h.id)?.presumedAmount),
   });
 
+  // ㉡ 중 상속재산가액을 넘는 금액 — §13①(2000.1.1. 이후 개시분) 없는 것으로 봄. 상속인별로는 나누지 않는다(합계만).
+  const debtExcess = result.debtExcessDisregarded ?? 0;
+  if (debtExcess > 0) {
+    rows.push({
+      rowId: "row-b-debt-excess",
+      groupId: "value",
+      label: "㉡ 중 상속재산가액을 넘는 금액 (없는 것으로 봄)",
+      total: debtExcess,
+      perHeir: buildPerHeir(sorted, () => null),
+    });
+  }
+
   // ④ 과세가액
   rows.push({
     rowId: "row-4-taxableEstate",
     groupId: "value",
     rowNo: "④",
-    label: "상속세 과세가액 (① − ㉠ − ㉡ + ② + ③)",
+    label:
+      debtExcess > 0
+        ? "상속세 과세가액 (① − ㉠ − ㉡ + 넘는 금액 + ② + ③)"
+        : "상속세 과세가액 (① − ㉠ − ㉡ + ② + ③)",
     isHeaderGroup: true,
     total: result.taxableEstateValue ?? null,
     perHeir: buildPerHeir(sorted, (h) => get(h.id)?.taxableValueShare),
@@ -692,6 +709,12 @@ export function buildSummaryTable(
   });
   rows.push(...final.rows);
   const { priorGiftOverflowShareTotal, otherCreditAllocatedTotal } = final;
+  // 나목 ≤ 0 · 가목 ≠ 0 — 옛 이력(나목 echo 없음)은 해당 없음
+  const indirectBase = result.heirAllocationResult?.indirectDistributionBase;
+  const nonPositiveIndirect =
+    indirectBase !== undefined &&
+    indirectBase <= 0 &&
+    (result.heirAllocationResult?.indirectNumerator ?? 0) !== 0;
 
   return {
     heirOrder,
@@ -713,8 +736,11 @@ export function buildSummaryTable(
     culturalDeferralRedistributed: result.heirAllocationResult?.culturalDeferralRedistributed ?? 0,
     culturalDeferralUnallocated: result.heirAllocationResult?.culturalDeferralUnallocated ?? 0,
     negativeIndirectNumerator:
-      (result.heirAllocationResult?.indirectNumerator ?? 0) < 0
+      (result.heirAllocationResult?.indirectNumerator ?? 0) < 0 && !nonPositiveIndirect
         ? result.heirAllocationResult!.indirectNumerator
         : null,
+    nonPositiveIndirectBase: nonPositiveIndirect
+      ? result.heirAllocationResult!.indirectDistributionBase
+      : null,
   };
 }

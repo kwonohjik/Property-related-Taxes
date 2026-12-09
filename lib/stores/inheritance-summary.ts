@@ -23,6 +23,7 @@ import type {
 import { evaluateExemptions } from "@/lib/tax-engine/exemption-evaluator";
 import { isLegacyNonTaxableCulturalHeritage } from "@/lib/tax-engine/inheritance-legacy-cultural-nontaxable";
 import { evaluatePresumedItem } from "@/lib/tax-engine/presumed-inheritance";
+import { computeInheritanceTaxableValue } from "@/lib/tax-engine/inheritance-debt-excess";
 import { computeEffectiveValuation } from "@/lib/calc/estate-item-valuation";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import {
@@ -223,12 +224,14 @@ export function computeInheritanceSummary(
 
   // ── 상속세 과세가액 ──
   // result 도착 시 엔진값 우선, 미도착 시 입력값 추정 (비과세 차감 포함 — §250 엔진 정합)
+  //   §13① 상속재산을 넘는 채무 등의 시기별 처리는 엔진 STEP 5와 같은 헬퍼(2000.1.1. 이후 개시분은 없는 것으로 봄).
   const taxableEstateValue =
     result?.taxableEstateValue ??
-    Math.max(
-      0,
-      totalEstate - exemptEstimate - totalDebts - funeralApplied + priorGiftTotal,
-    );
+    computeInheritanceTaxableValue(
+      totalEstate - exemptEstimate - totalDebts - funeralApplied,
+      priorGiftTotal,
+      deathDate || undefined,
+    ).taxableEstateValue;
 
   // ── 과세표준·자진납부세액 — 엔진 결과 도착 시에만 ──
   const taxBase = result?.taxBase ?? null;

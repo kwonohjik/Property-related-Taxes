@@ -24,6 +24,8 @@ import {
 } from "./inheritance-gift-common";
 import { evaluatePresumedInheritance } from "./presumed-inheritance";
 import { deriveCollateralDebts, sumCollateralDebt } from "./inheritance-collateral-debt";
+import { computeInheritanceTaxableValue } from "./inheritance-debt-excess";
+import { isDebtExcessStatutoryEra } from "./inheritance-debt-excess";
 
 /**
  * 비거주자 §14② 차감 대상이 아닌 입력 채무인지 — 무담보 일반채무(financial·personal).
@@ -213,16 +215,34 @@ export function runEstateValuationSteps(
   // ─────────────────────────────────────────────
   // STEP 5: 상속세 과세가액 (추정상속재산 §15 포함)
   // ─────────────────────────────────────────────
-  const taxableEstateValue = Math.max(
-    0,
-    grossEstateValue + presumedTotal - exemptAmount - deductedBeforeAggregation + priorGiftAggregated,
+  //   2000.1.1. 이후 개시분은 공과금·채무 등이 상속재산을 넘는 금액을 없는 것으로 본다(inheritance-debt-excess.ts).
+  const { taxableEstateValue, debtExcessDisregarded } = computeInheritanceTaxableValue(
+    grossEstateValue + presumedTotal - exemptAmount - deductedBeforeAggregation,
+    priorGiftAggregated,
+    input.deathDate,
   );
+
+  if (debtExcessDisregarded > 0) {
+    const statutory = isDebtExcessStatutoryEra(input.deathDate);
+    allBreakdown.push({
+      label: "장례·채무 등 중 상속재산가액을 넘는 금액 — 없는 것으로 봄",
+      amount: debtExcessDisregarded,
+      lawRef: statutory ? INH.TAXABLE_VALUE_DEBT_EXCESS : INH.TAXABLE_VALUE,
+      note: statutory
+        ? "넘는 금액은 사전증여재산에서 빼지 않습니다"
+        : "2013.1.1. 전 개시분 — 상속재산에서 뺀 후 사전증여재산을 더하는 계산 순서(국심2001전2251·국심2004구1464)라 넘는 금액은 사전증여재산에서 빼지 않습니다",
+    });
+    if (statutory) allLaws.add(INH.TAXABLE_VALUE_DEBT_EXCESS);
+  }
 
   allBreakdown.push({
     label: "상속세 과세가액",
     amount: taxableEstateValue,
     lawRef: INH.TAXABLE_VALUE,
-    note: "= 평가액 + 추정상속재산 - 비과세 - 장례·채무 + 사전증여",
+    note:
+      debtExcessDisregarded > 0
+        ? "= 평가액 + 추정상속재산 - 비과세 - 장례·채무 + 상속재산가액을 넘는 금액 + 사전증여"
+        : "= 평가액 + 추정상속재산 - 비과세 - 장례·채무 + 사전증여",
   });
 
   // ─────────────────────────────────────────────
@@ -239,6 +259,7 @@ export function runEstateValuationSteps(
     presumedDetail,
     presumedTotal,
     taxableEstateValue,
+    debtExcessDisregarded,
     valuationResults,
     priorGiftAggregated,
   };

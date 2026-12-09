@@ -67,6 +67,13 @@ export function buildAllocationNotices(data: SummaryTableData, finalTax: number)
     });
   }
 
+  if (data.nonPositiveIndirectBase !== null) {
+    out.push({
+      key: "nonpositive-indirect-base-note",
+      text: `채무 등이 상속재산가액 이상이라 ${INH.TAXPAYER_SHARE_RATIO}1호 나목(상속세 과세가액에서 가산한 증여재산가액을 뺀 금액)이 ${fmt(data.nonPositiveIndirectBase)}원으로 0 이하입니다 — 나목으로 나누는 간접배부를 할 수 없어 상속인별 배분(⑥·⑪)이 결정세액과 맞지 않을 수 있습니다. 상속인별 배분 확인 필요.`,
+    });
+  }
+
   if (data.unallocatedCreditTotal > 0) {
     out.push(
       data.hasOtherCreditEcho

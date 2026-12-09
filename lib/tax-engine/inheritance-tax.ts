@@ -556,6 +556,8 @@ export function calcInheritanceTax(
     priorGiftAggregated,
     priorGiftToHeirTotal: heirOnlyGifts, // 물납 §73①1호 분모 echo (계산 불변)
     taxableEstateValue,
+    // §13① — 2000.1.1. 이후 개시분 공과금·채무 등이 상속재산을 넘어 없는 것으로 본 금액 (echo · 표시 자기일관용)
+    ...(estate.debtExcessDisregarded > 0 ? { debtExcessDisregarded: estate.debtExcessDisregarded } : {}),
     totalDeduction,
     taxBase,
     appraisalFeeDeduction: appraisalFee.total,
