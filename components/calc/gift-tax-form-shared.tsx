@@ -348,6 +348,7 @@ export { formatGiftApiError } from "@/components/calc/gift/gift-api-error-format
 // ============================================================
 
 export { validateStep } from "@/components/calc/gift-tax-form-validate";
+export { earlierStepError } from "@/components/calc/gift-tax-form-validate";
 
 /** 2004~2018 명의신탁 증여의제만의 신고 — 안내·자동추정 끄기의 판정(⑧·⑫·엔진과 같은 술어, 합친 재산 배열) */
 function isNomineeForm(form: FormState): boolean {
