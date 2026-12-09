@@ -7,6 +7,7 @@
 import { parseAmount } from "@/lib/calc/number-parse";
 import { parseDecimal } from "@/lib/calc/number-parse";
 import { resolveScEraExclusion } from "@/lib/tax-engine/gift-deemed/specific-corp-era";
+import { resolvePsuEraExclusion } from "@/lib/tax-engine/gift-deemed/property-service-use-era";
 import { resolveRcEraExclusion } from "@/lib/tax-engine/gift-deemed/related-corp-era";
 import { excessDividendNeedsGiftContext } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { excessDividendUsesPriorGifts } from "@/lib/tax-engine/gift-deemed/excess-dividend";
@@ -154,9 +155,13 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
         if (factError) return factError;
       }
       break;
-    case "property_service_use":
+    case "property_service_use": {
+      // 행위시법 — 엔진(`property-service-use.ts`)도 같은 술어로 막는다. 이유를 바로 보이도록 입력 검사보다 앞.
+      const eraErr = resolvePsuEraExclusion(form.giftDate || undefined);
+      if (eraErr) return eraErr;
       if (parseAmount(form.psuMarketValue) <= 0) return form.psuSubType === "free_use" ? "시가 상당액을 입력하세요" : "시가를 입력하세요";
       break;
+    }
     case "org_change":
       if (parseAmount(form.ocBaseValue) <= 0) return "변동 전 해당 재산가액을 입력하세요";
       if (form.ocSubType === "share_change" && parseAmount(form.ocPostPerShare) <= 0) return "변동 후 1주당 가액을 입력하세요";

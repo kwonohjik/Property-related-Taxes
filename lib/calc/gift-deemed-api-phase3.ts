@@ -198,6 +198,8 @@ export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput |
         // §42③ — 비특수관계인의 정당한 사유는 칸이 보일 때만 싣는다(⑤와 같은 술어)
         isRelatedParty: form.psuRelated,
         hasJustifiableReason: form.psuRelated ? undefined : form.psuJustifiable,
+        // 행위시법(상증령 §32 시행 2016.2.5.) 판정용 — 선행 이익 행이 없어도 항상 싣는다
+        giftDate: toOptionalDate(form.giftDate || undefined),
         // §43²·영 §32의4 10호 — 무상(1천만원 기준)에서만 싣는다(⑤·⑧과 같은 술어)
         ...sameClauseFields(form, "psuPriorSameClauseRows"),
       };
