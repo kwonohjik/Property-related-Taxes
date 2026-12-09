@@ -8,6 +8,7 @@
  * | K2 | 옛 이력(한도식 산출세액 = 할증 포함 합계)에는 「할증 제외」 문구가 붙지 않는다 |
  * | K3 | §30이 상한 0으로 잘려도 행과 사유(§30③ 한도 = 산출세액 − 증여세액공제 − 외국납부세액공제 = 0)를 보인다 |
  * | K4 | 옛 이력 §30 echo(computedTax 없음)는 종전 문구를 쓴다 |
+ * | K5 | 2019.12.31. 이전 개시분(구 §30③ 차감 구간)은 같은 상한식이되 「상증법 §30③ 한도」 배지 없이 「공제 한도」로 보인다 |
  */
 import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
@@ -87,5 +88,33 @@ describe("§30 상한 0 — 사유 표시", () => {
     expandAll();
     expect(container.textContent).toContain("§30③ 한도(산출세액 − §28 − §29)");
     expect(container.textContent).not.toContain("세대생략 할증 제외) − 증여세액공제");
+  });
+});
+
+describe("§30 상한 — 2019.12.31. 이전 개시분 문구", () => {
+  // 2015 개시 · §29 500,000,000 공제 → 상한 1,000,000,000 − 0 − 500,000,000 = 500,000,000
+  const credit = calcInheritanceTaxCredits({
+    ...BASE,
+    deathDate: "2015-01-01",
+    creditInput: {
+      isFiledOnTime: true,
+      foreignTaxPaid: 900_000_000,
+      foreignInheritanceTaxBase: 1_250_000_000,
+      shortTermReinheritPriorDeathDate: "2014-06-01",
+      shortTermReinheritTaxPaid: 2_000_000_000,
+      shortTermReinheritPriorEstateValue: 4_000_000_000,
+      shortTermReinheritAssets: [{ name: "재산", priorValue: 4_000_000_000 }],
+    },
+  });
+
+  it("K5 pre2020Deduction + computedTax echo → 「공제 한도 = 산출세액(세대생략 할증 제외)」 · 「상증법 §30③ 한도」 없음", () => {
+    expect(credit.shortTermReinheritDetail!.pre2020Deduction).toBeDefined();
+    expect(credit.shortTermReinheritDetail!.computedTax).toBe(1_000_000_000);
+    expect(credit.shortTermReinheritCredit).toBe(500_000_000);
+    const { container } = render(<TaxCreditBreakdownCard credit={credit} taxBeforeCredit={1_300_000_000} />);
+    expandAll();
+    const text = container.textContent ?? "";
+    expect(text).toContain("공제 한도 = 산출세액(세대생략 할증 제외) − 증여세액공제");
+    expect(text).not.toContain("상증법 §30③ 한도");
   });
 });

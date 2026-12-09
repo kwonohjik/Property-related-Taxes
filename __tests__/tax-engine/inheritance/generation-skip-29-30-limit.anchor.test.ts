@@ -177,6 +177,35 @@ describe("§30③ 상한 — 상속세 산출세액(§26) − 증여세액공제
     expect(r.finalTax).toBe(499_314_657); // 2019·2020 모두 3%
     expectReconciled(r);
   });
+
+  // §30③ 한도 조항은 2020.1.1. 이후 개시분에만 있다 — 2003~2019 개시분은 같은 상한이지만 조문 배지를 붙이지 않는다.
+  //   A6·A6'은 §30① 보조 한도(산출세액)에서 이미 상한과 같아져 한도 step이 생기지 않으므로 §29 공제를 더해 상한을 낮춘다.
+  it.each([
+    ["2015-01-01", "2014-06-01", true, 463_281_640],
+    ["2019-12-31", "2019-06-01", true, 499_314_657],
+    ["2020-01-01", "2019-06-01", false, 499_314_657],
+  ])("A7 %s 개시 §29 + §30 상한 — 상한 2,932,839,653 · 2019 이전=배지 없음(서일46014-10996)", (deathDate, priorDeath, pre2020, finalTax) => {
+    const r = run(SKIP_ITEMS, { ...FOREIGN_HIT, ...shortTerm(10_000_000_000, priorDeath) }, deathDate);
+    expect(r.creditDetail!.shortTermReinheritCredit).toBe(2_932_839_653);
+    expect(r.finalTax).toBe(finalTax);
+    const step = r.creditDetail!.breakdown.find((s) => /한도 적용 — 산출세액\(세대생략 할증 제외\) − 증여세액공제/.test(s.label));
+    expect(step).toBeDefined();
+    expect(step!.amount).toBe(2_932_839_653);
+    if (pre2020) {
+      expect(r.creditDetail!.appliedLaws).not.toContain("상증법 §30③");
+      expect(r.appliedLaws).not.toContain("상증법 §30③");
+      expect(step!.lawRef).toBeUndefined();
+      expect(step!.label).not.toContain("§30③");
+      expect(step!.note).toContain("서일46014-10996");
+    } else {
+      expect(r.creditDetail!.appliedLaws).toContain("상증법 §30③");
+      expect(r.appliedLaws).toContain("상증법 §30③");
+      expect(step!.lawRef).toBe("상증법 §30③");
+      expect(step!.label).toContain("상증법 §30③ 한도");
+      expect(step!.note).not.toContain("서일46014-10996");
+    }
+    expectReconciled(r);
+  });
 });
 
 describe("대조군 — 세대생략 없음(할증 0) 경로 불변", () => {
