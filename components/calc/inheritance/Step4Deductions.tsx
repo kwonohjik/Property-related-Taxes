@@ -32,6 +32,7 @@ import { DateInput } from "@/components/ui/date-input";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { FilingPenaltyFraudFields } from "@/components/calc/shared/FilingPenaltyFraudFields";
 import { LatePaymentPenaltyFields } from "@/components/calc/shared/LatePaymentPenaltyFields";
+import { INHERITANCE_UNPAID_TAX_HINT } from "@/components/calc/shared/LatePaymentPenaltyFields";
 import { AutoSuggestBadge } from "./AutoSuggestBadge";
 import { FamilyBusinessEligibilitySection } from "./FamilyBusinessEligibilitySection";
 import { InstallmentInputSection } from "./InstallmentInputSection";
@@ -632,7 +633,7 @@ export function Step4({
                   label="당초 신고세액"
                   value={form.originalFiledTax}
                   onChange={(v) => set({ originalFiledTax: v })}
-                  hint="최초 신고한 납부세액 — 「과소신고한 납부세액」은 결정세액에서 이 금액을 뺀 값입니다 (국세기본법 §47의3①)"
+                  hint="최초 신고한 납부세액(문화유산 등 징수유예세액을 뺀 금액) — 「과소신고한 납부세액」은 결정세액에서 징수유예세액(상증법 §70①1호)과 이 금액을 뺀 값입니다 (국세기본법 §47의3①)"
                 />
                 <FieldCard
                   label="적용제외 사유 (국세기본법 §47의3④1호)"
@@ -683,6 +684,7 @@ export function Step4({
             paymentDeadline={form.paymentDeadline}
             actualPaymentDate={form.actualPaymentDate}
             paidOnTimeThenRevalued={form.paidOnTimeThenRevalued}
+            unpaidTaxHint={INHERITANCE_UNPAID_TAX_HINT}
             onChange={set}
           />
 

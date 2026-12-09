@@ -3,10 +3,91 @@
  *
  * 분납 한도는 결정세액에 달려 있어 계산 전에는 알 수 없다. 그래서 ⑧ 검증(`validateInheritanceSplitPaymentLimit`)은
  * 엔진 결과를 받은 뒤 결과 화면으로 넘어가기 전에 부른다.
+ *
+ * 기준 금액(`inheritancePayableBaseTax`) — 결정세액이 아니라 «§70①에 따라 납부할 금액»이다:
+ *   - 상증법 §70① 「각 산출세액에서 다음 각 호의 어느 하나에 규정된 금액을 뺀 금액을 … 납부하여야 한다.
+ *     1. 제69조제1항제1호 및 제2호에 규정된 금액 … 6. 제73조에 따라 물납을 신청한 금액」,
+ *     §69①1호 「제74조에 따라 징수를 유예받은 금액」 → §74 문화유산 징수유예액을 뺀다.
+ *   - §70② 「제1항에 따라 납부할 금액이 1천만원을 초과하는 경우에는 … 그 납부할 금액의 일부를 … 분할납부」 →
+ *     분납 기준 = 결정세액 − 징수유예(0 하한) − 물납 신청액(별지9호 ㊸, 0 하한). 2001.1.1. 분납 신설 시행본부터 같은 구조.
+ *   - 연부연납(§71① 「상속세 납부세액」)·물납(§73①2·3호 「상속세 납부세액」)도 같은 기준(징수유예 차감, 물납 신청액은
+ *     빼지 않음)을 쓴다. 「납부세액」은 법률에 정의가 없다 — 재산상속46014-1877 「실제납부할 상속세액」·§74① 「징수를
+ *     유예한다」에 기댄 해석이라 확인 필요. 연부연납 대상에서 물납 신청액을 빼는지도 문언이 없어 확인 필요(빼지 않는다).
+ *   - 가업상속 연부연납 비율(상증령 §68)·물납 한도① 비율(상증령 §73①)의 분자·분모에 문화유산 가액이 남는 문제는
+ *     비례식을 고치지 않고 확인 필요 고지로만 남긴다(자동 안분 fallback 금지).
+ *   - 결정세액(finalTax)에서는 징수유예를 빼지 않는다(대법원 98두3204 「징수만을 유보」) — 납부 단계에서만 뺀다.
  */
 import { calcInstallmentSplit } from "@/lib/tax-engine/credits/installment-split";
+import { calcPaymentInKindAssessment } from "@/lib/tax-engine/credits/payment-in-kind";
+import { derivePaymentInKindAssets } from "@/lib/tax-engine/credits/payment-in-kind";
+import { netTaxAfterCulturalDeferral } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
+import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
+import { INH } from "@/lib/tax-engine/legal-codes";
+import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { parseAmount } from "@/lib/calc/number-parse";
 import { getInheritanceFilingDueDates } from "./inheritance-gift-filing-deadline";
+
+type PayableBaseResult = Pick<InheritanceTaxResult, "finalTax" | "culturalHeritageDeferredTax">;
+
+/**
+ * 상속세 분납·연부연납·물납 기준 = 결정세액 − §74 징수유예(0 하한) [− 물납 신청액(분납 기준만), 0 하한].
+ * 결과 카드·인쇄 게이트·별지9호 ㊸㊹·⑧ 검증이 모두 이 함수를 쓴다.
+ */
+export function inheritancePayableBaseTax(
+  result: PayableBaseResult,
+  opts?: { paymentInKindRequested?: number },
+): number {
+  const net = netTaxAfterCulturalDeferral(result.finalTax, result.culturalHeritageDeferredTax);
+  return Math.max(0, net - (opts?.paymentInKindRequested ?? 0));
+}
+
+/**
+ * 기준 금액 설명(괄호 안) — 결정세액에서 뺀 것이 없으면 undefined(화면은 종전 「결정세액」 문구).
+ * 예: 「결정세액 − 문화유산 징수유예」·「결정세액 − 문화유산 징수유예 − 물납 신청액」.
+ */
+export function inheritancePayableBaseLabel(
+  result: PayableBaseResult,
+  opts?: { paymentInKindRequested?: number },
+): string | undefined {
+  const parts = ["결정세액"];
+  if ((result.culturalHeritageDeferredTax ?? 0) > 0) parts.push("문화유산 징수유예");
+  if ((opts?.paymentInKindRequested ?? 0) > 0) parts.push("물납 신청액");
+  return parts.length > 1 ? parts.join(" − ") : undefined;
+}
+
+/** 분납 카드 고지 — 징수유예·물납 신청액을 분납 기준에서 뺐을 때 1줄 */
+export function inheritanceSplitBaseNotice(
+  result: PayableBaseResult,
+  opts?: { paymentInKindRequested?: number },
+): string | undefined {
+  const lines: string[] = [];
+  if ((result.culturalHeritageDeferredTax ?? 0) > 0) {
+    lines.push(
+      `문화유산 등 징수유예세액(${INH.CULTURAL_HERITAGE_DEFERRAL})은 납부할 금액에서 빠지므로 분납 기준에서 뺐습니다(${TAX_CREDIT.PAYABLE_EXCLUDES_CULTURAL_DEFERRAL}·${TAX_CREDIT.FILING_CREDIT_CULTURAL_DEFERRAL}).`,
+    );
+  }
+  if ((opts?.paymentInKindRequested ?? 0) > 0) {
+    lines.push(`물납 신청액(별지 제9호서식 ㊸)도 분납 기준에서 뺐습니다(${TAX_CREDIT.PAYABLE_EXCLUDES_PAYMENT_IN_KIND}).`);
+  }
+  return lines.length > 0 ? lines.join(" ") : undefined;
+}
+
+/** 연부연납·물납 카드 고지 — 징수유예가 있을 때 1줄(「납부세액」 정의는 명문 없음 — 확인 필요) */
+export function inheritanceDeferralPayableNotice(
+  kind: "installment" | "payment_in_kind",
+  opts?: { familyBusiness?: boolean },
+): string {
+  const head = `문화유산 등 징수유예세액(${INH.CULTURAL_HERITAGE_DEFERRAL})을 뺀 납부세액을 ${kind === "installment" ? "연부연납 대상" : "물납 요건·한도의 납부세액"}으로 보았습니다(${TAX_CREDIT.PAYABLE_EXCLUDES_CULTURAL_DEFERRAL}·${TAX_CREDIT.FILING_CREDIT_CULTURAL_DEFERRAL}). `;
+  const law = kind === "installment" ? `${TAX_CREDIT.INSTALLMENT}①` : `${TAX_CREDIT.PAYMENT_IN_KIND}①`;
+  const ratio =
+    kind === "payment_in_kind"
+      ? ` 한도①(${TAX_CREDIT.PAYMENT_IN_KIND_LIMIT}) 비율의 분자·분모에 문화유산 가액이 남는지도 확인 필요입니다.`
+      : opts?.familyBusiness
+        ? " 가업상속 연부연납 대상금액을 나누는 비율의 분모(총 상속재산가액)에 문화유산 가액이 남아 가업분이 적게 나뉠 수 있어 확인 필요입니다."
+        : "";
+  return `${head}${law} 「납부세액」에 징수유예가 빠지는지는 명문 규정 없이 해석례(재산상속46014-1877 「실제납부할 상속세액」)에 기댄 것이라 확인 필요입니다.${ratio}`;
+}
 
 export interface InheritanceSplitPaymentSlice {
   installmentEnabled: boolean;
@@ -19,11 +100,14 @@ export interface InheritanceSplitPaymentSlice {
   decedentType?: "resident" | "non_resident";
 }
 
-/** 분납 카드(SplitPaymentCard)와 같은 calcInstallmentSplit 호출 — 연부연납 ON·분납 OFF면 null */
-export function inheritanceSplitPaymentResult(finalTax: number, slice: InheritanceSplitPaymentSlice) {
+/**
+ * 분납 카드(SplitPaymentCard)와 같은 calcInstallmentSplit 호출 — 연부연납 ON·분납 OFF면 null.
+ * `payableTax` = `inheritancePayableBaseTax(result, { paymentInKindRequested: ㊸ })` (결정세액이 아니다).
+ */
+export function inheritanceSplitPaymentResult(payableTax: number, slice: InheritanceSplitPaymentSlice) {
   if (slice.installmentEnabled || !slice.splitPaymentEnabled) return null;
   return calcInstallmentSplit({
-    payableTax: finalTax,
+    payableTax,
     applyInstallmentSplit: true,
     requestedSplitAmount: slice.splitPaymentAmount ? parseAmount(slice.splitPaymentAmount) : undefined,
     filingDeadline: getInheritanceFilingDueDates(slice.deathDate, slice.decedentType).filing,
@@ -32,9 +116,40 @@ export function inheritanceSplitPaymentResult(finalTax: number, slice: Inheritan
 
 /** 별지9호 ㊹ 분납액 = 분납 카드의 2차 분납액(한도 조정값). 분납이 성립하지 않으면 undefined. */
 export function inheritanceSplitPaymentFilingAmount(
-  finalTax: number,
+  payableTax: number,
   slice: InheritanceSplitPaymentSlice,
 ): number | undefined {
-  const split = inheritanceSplitPaymentResult(finalTax, slice);
+  const split = inheritanceSplitPaymentResult(payableTax, slice);
   return split?.applied ? split.secondPayment : undefined;
+}
+
+export interface InheritancePaymentInKindSlice {
+  paymentInKindEnabled: boolean;
+  paymentInKindIneligibleAmount: string;
+  paymentInKindRequestedAmount: string;
+}
+
+/**
+ * 별지9호 ㊸ 물납액 (§73) — min(희망액, 허용한도). 물납 카드와 같은 엔진·같은 기준(징수유예 차감).
+ * 요건 미충족이면 undefined (IG-081 — 허가될 수 없는 물납액을 신고서에 찍지 않는다).
+ * 분납 기준(§70①6호)에서 빼는 물납 신청액도 이 값이다 — 결과 화면과 ⑧ 검증이 함께 쓴다.
+ */
+export function inheritancePaymentInKindFilingAmount(
+  result: InheritanceTaxResult,
+  estateItems: EstateItem[],
+  slice: InheritancePaymentInKindSlice,
+): number | undefined {
+  if (!slice.paymentInKindEnabled) return undefined;
+  const assets = derivePaymentInKindAssets(estateItems, result, parseAmount(slice.paymentInKindIneligibleAmount));
+  const d = calcPaymentInKindAssessment({
+    finalTax: inheritancePayableBaseTax(result),
+    grossEstateValue: result.grossEstateValue,
+    exemptAmount: result.exemptAmount,
+    priorGiftToHeirTotal: result.priorGiftToHeirTotal ?? 0,
+    taxableEstateValue: result.taxableEstateValue,
+    assets,
+    requestedAmount: slice.paymentInKindRequestedAmount ? parseAmount(slice.paymentInKindRequestedAmount) : undefined,
+  });
+  if (!d.eligible) return undefined;
+  return d.acceptedRequest ?? d.allowedLimit;
 }

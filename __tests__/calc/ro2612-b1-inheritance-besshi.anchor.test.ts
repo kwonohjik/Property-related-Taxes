@@ -263,11 +263,11 @@ describe("view-inheritance-02 — 별지9호 ㊹ 분납액 = 분납 카드 값, 
     expect(inheritanceSplitPaymentFilingAmount(9_000_000, { installmentEnabled: false, splitPaymentEnabled: true, splitPaymentAmount: "" })).toBeUndefined();
   });
   it("⑧ 희망액이 최대 분납액을 넘으면 오류, 한도 안·빈칸은 통과", () => {
-    const over = validateInheritanceSplitPaymentLimit(FINAL, { installmentEnabled: false, splitPaymentEnabled: true, splitPaymentAmount: "900000000" });
+    const over = validateInheritanceSplitPaymentLimit({ finalTax: FINAL }, { installmentEnabled: false, splitPaymentEnabled: true, splitPaymentAmount: "900000000" });
     expect(over).toContain("406,430,000");
-    expect(validateInheritanceSplitPaymentLimit(FINAL, { installmentEnabled: false, splitPaymentEnabled: true, splitPaymentAmount: "406430000" })).toBeNull();
-    expect(validateInheritanceSplitPaymentLimit(FINAL, { installmentEnabled: false, splitPaymentEnabled: true, splitPaymentAmount: "" })).toBeNull();
-    expect(validateInheritanceSplitPaymentLimit(FINAL, { installmentEnabled: true, splitPaymentEnabled: true, splitPaymentAmount: "900000000" })).toBeNull();
+    expect(validateInheritanceSplitPaymentLimit({ finalTax: FINAL }, { installmentEnabled: false, splitPaymentEnabled: true, splitPaymentAmount: "406430000" })).toBeNull();
+    expect(validateInheritanceSplitPaymentLimit({ finalTax: FINAL }, { installmentEnabled: false, splitPaymentEnabled: true, splitPaymentAmount: "" })).toBeNull();
+    expect(validateInheritanceSplitPaymentLimit({ finalTax: FINAL }, { installmentEnabled: true, splitPaymentEnabled: true, splitPaymentAmount: "900000000" })).toBeNull();
   });
   it("별지9호 ㊹ 행에 그 값이 찍힌다", () => {
     const r = run();

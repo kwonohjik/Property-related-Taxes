@@ -18,6 +18,8 @@
  */
 
 import { INH } from "./legal-codes";
+import { TAX_CREDIT } from "./legal-codes";
+import { PENALTY } from "./legal-codes";
 import { runEstateValuationSteps } from "./inheritance-tax-estate-steps";
 import { isNonResidentExcludedDebt } from "./inheritance-tax-estate-steps";
 import { runInheritanceDeductionStep } from "./inheritance-tax-deduction-step";
@@ -40,6 +42,7 @@ import {
   calcInheritanceGiftLatePayment,
 } from "./inheritance-gift-penalty";
 import { calcCulturalHeritageDeferral } from "./inheritance-cultural-heritage-deferral";
+import { netTaxAfterCulturalDeferral } from "./inheritance-cultural-heritage-deferral";
 import {
   DEFAULT_INHERITANCE_GIFT_BRACKETS,
   calcInheritanceGiftTax,
@@ -521,18 +524,32 @@ export function calcInheritanceTax(
   //      납부하여야 할 세액」이고 상속세는 **1건의 신고**이므로, 가산세도 그 신고에 1회 붙는다.
   //      ⇒ `inheritance-allocation.ts`(상속인별 배부표)는 건드리지 않는다.
   //
-  //   🔑 `finalTax`(결정세액)는 **불변**이다 — 별지9호 ㉕ − ㉘ 축이고 연부연납·분납 base 다.
-  //      가산세는 별지9호 ㊴·㊵ 와 `totalPayableWithPenalty`(㊶)로만 나간다.
+  //   🔑 `finalTax`(결정세액)는 **불변**이다 — 별지9호 ㉕ − ㉘ 축이다. 분납·연부연납·물납 base 는 결정세액이 아니라
+  //      결정세액 − §74 징수유예(상증법 §70①1호 → §69①1호, `lib/calc/inheritance-split-payment.ts`
+  //      inheritancePayableBaseTax — 분납은 ㊸ 물납 신청액도 뺀다, §70①6호). 연부연납(§71①)·물납(§73①) 「납부세액」에서
+  //      징수유예를 빼는 것은 명문 정의 없이 재산상속46014-1877에 기댄 해석이라 확인 필요.
+  //      가산세는 별지9호 ㊴·㊵ 와 `totalPayableWithPenalty`(= 결정세액 + 가산세)로만 나간다.
   //
-  //   🔴 기준 금액 = 결정세액 + 별지9호 ㊱ 면제분 납부세액(영리법인 유증 §3의2② 지분상당액).
+  //   🔴 기준 금액 = 결정세액 − §74 징수유예(0 하한, 별지9호 ㊲ 축) + 별지9호 ㊱ 면제분 납부세액(영리법인 유증 §3의2② 지분상당액).
+  //      징수유예 차감은 사용자 결정 5-1 B(2026-12-09): 국기법 §47의2① 「그 신고로 납부하여야 할 세액」·§47의3①
+  //      「과소신고한 납부세액」을 상증법 §70①1호(신고 납부할 금액에서 징수유예액을 뺌)와 같은 축으로 본다.
+  //      신고불성실가산세 기준에서 징수유예를 빼는지 직접 답한 해석례·심판례·판례는 0건 — «확인 필요» 경고.
   //      ㊱은 상속인 등이 같은 신고로 납부할 상속세(별지9호 ㊲ = ㉕+㉖−㉗−㉘+㊱ 뒤에 ㊴·㊵ 가산세 칸 ·
   //      국기법 §47의2① 「그 신고로 납부하여야 할 세액」). 직접 해석례는 nts·조세심판원·판례·재정경제부
   //      모두 0건이라 사용자 결정(2026-12-01)으로 포함하고 «확인 필요» 경고를 낸다 — finalTax 자체는 불변.
   const exemptedPayable = bequestExemptedPayableTotal(corporateExemption, heirAllocationResult?.perHeir);
+  const penaltyInput = input.filingPenalty ?? { filingStatus: "on_time" as const };
+  const deferredForPenalty = culturalHeritageDeferral.deferredTax;
   const filingPenaltyResult = calcInheritanceGiftFilingPenalty(
-    finalTax + exemptedPayable,
-    input.filingPenalty ?? { filingStatus: "on_time" },
+    netTaxAfterCulturalDeferral(finalTax, deferredForPenalty) + exemptedPayable,
+    penaltyInput,
   );
+  const penaltyAxisOn = penaltyInput.filingStatus !== "on_time" || !!penaltyInput.isUnderReported;
+  if (deferredForPenalty > 0 && penaltyAxisOn && !filingPenaltyResult.exclusionApplied) {
+    allWarnings.push(
+      `신고불성실가산세 기준 금액에서 문화유산 등 징수유예세액(${INH.CULTURAL_HERITAGE_DEFERRAL}) ${deferredForPenalty.toLocaleString("ko-KR")}원을 뺐습니다 — 신고로 납부할 금액에서 징수유예액을 빼는 ${TAX_CREDIT.PAYABLE_EXCLUDES_CULTURAL_DEFERRAL}를 ${PENALTY.NON_FILING}①·${PENALTY.UNDER_FILING}① 「그 신고로 납부하여야 할 세액」에 맞춘 것입니다. 가산세 기준에서 징수유예를 빼는지 직접 다룬 해석례는 없어 확인 필요입니다.`,
+    );
+  }
   if (exemptedPayable > 0 && filingPenaltyResult.filingPenalty > 0) {
     allWarnings.push(
       `신고불성실가산세 ${filingPenaltyResult.filingPenalty.toLocaleString("ko-KR")}원의 기준 금액에 면제분 납부세액(별지 제9호서식 ㊱) ${exemptedPayable.toLocaleString("ko-KR")}원을 포함했습니다 — 지분상당액도 같은 신고로 납부할 상속세이기 때문입니다(국세기본법 §47의2①). 다만 지분상당액에 가산세가 붙는지를 직접 다룬 해석례는 없어 확인 필요입니다.`,

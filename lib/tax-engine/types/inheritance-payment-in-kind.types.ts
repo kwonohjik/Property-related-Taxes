@@ -66,7 +66,7 @@ export interface PaymentInKindAssets {
 }
 
 export interface PaymentInKindInput {
-  /** 상속세 납부세액 = 산출세액 − 세액공제 (result.finalTax) — 조심2016서3563 */
+  /** 상속세 납부세액 = 산출세액 − 세액공제 − §74 징수유예 (inheritancePayableBaseTax(result)) — 조심2016서3563 · 상증법 §70①1호 */
   finalTax: number;
   /** 본래+간주 상속재산 평가액 (result.grossEstateValue, 비과세 차감 前) */
   grossEstateValue: number;

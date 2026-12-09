@@ -106,7 +106,10 @@ export interface SurchargeElections {
 export type FamilyBusinessInstallmentMode = "straight20" | "grace10";
 
 export interface InstallmentScheduleInput {
-  /** 결정세액 = 연부연납 대상금액 (상속세·증여세 납부세액) */
+  /**
+   * 연부연납 대상금액 (상속세·증여세 납부세액). 증여 = 결정세액, 상속 = 결정세액 − §74 징수유예
+   * (호출부 inheritancePayableBaseTax — §71① 「납부세액」 정의는 명문 없음, 재산상속46014-1877 축 · 확인 필요)
+   */
   finalTax: number;
   /** 세목 — 기본 상속세. 증여세는 §71②2호 기간(5년·§30의6 15년)을 쓰고 가업상속 분기는 없다 */
   taxKind?: "inheritance" | "gift";

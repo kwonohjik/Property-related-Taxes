@@ -32,6 +32,8 @@ import {
 } from "@/lib/tax-engine/credits/installment-payment";
 import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { inheritancePayableBaseTax } from "@/lib/calc/inheritance-split-payment";
+import { inheritanceDeferralPayableNotice } from "@/lib/calc/inheritance-split-payment";
 
 interface CommonProps {
   enabled: boolean;
@@ -79,6 +81,10 @@ const amountCell = "text-right font-mono tabular-nums whitespace-nowrap";
 /** 세목별 엔진 입력 (상속: 상속개시일·말일+6/9개월·가업분 / 증여: 증여일·주어진 신고기한·§30의6) */
 function scheduleBase(props: InstallmentScheduleCardProps): {
   finalTax: number;
+  /** 대상 금액의 뜻 — 「결정세액」 또는 상속 징수유예 차감 시 「납부세액(결정세액 − 문화유산 징수유예)」 */
+  baseLabel: string;
+  /** 상속 §74 징수유예를 기준에서 뺐을 때 고지 1줄 */
+  deferralNotice?: string;
   maxYearsLabel: string;
   stepLabel: string;
   input: Omit<InstallmentScheduleInput, "requestedYears" | "futureSurchargeRate" | "surchargeElections" | "permitDate" | "today">;
@@ -93,6 +99,7 @@ function scheduleBase(props: InstallmentScheduleCardProps): {
     const max = giftMaxYears(filingDeadline, props.giftSpecialTreatment);
     return {
       finalTax: props.finalTax,
+      baseLabel: "결정세액",
       maxYearsLabel: props.giftSpecialTreatment && max === 15 ? "가업승계 과세특례 15년" : `${max}년`,
       stepLabel: "4단계(공제·세액공제)",
       input: {
@@ -113,12 +120,17 @@ function scheduleBase(props: InstallmentScheduleCardProps): {
   const filingMonths = props.decedentType === "non_resident" ? 9 : 6;
   const fbValue = result.deductionDetail.familyBusinessDetail?.finalValue ?? 0;
   const useFb = props.familyBusiness && fbValue > 0;
+  // 연부연납 대상 = 결정세액 − §74 징수유예(상증법 §70①1호 — 분납·물납과 같은 헬퍼). §71① 「납부세액」 정의는 확인 필요(고지)
+  const payable = inheritancePayableBaseTax(result);
+  const hasDeferral = (result.culturalHeritageDeferredTax ?? 0) > 0;
   return {
-    finalTax: result.finalTax,
+    finalTax: payable,
+    baseLabel: hasDeferral ? "납부세액(결정세액 − 문화유산 징수유예)" : "결정세액",
+    deferralNotice: hasDeferral ? inheritanceDeferralPayableNotice("installment", { familyBusiness: useFb }) : undefined,
     maxYearsLabel: `일반 ${generalMaxYears}년${generalMaxYears === 10 ? " / 가업상속 20년" : ""}`,
     stepLabel: "5단계(공제·세액공제) 하단",
     input: {
-      finalTax: result.finalTax,
+      finalTax: payable,
       eventDate,
       filingDeadline: filingDeadlineFrom(eventDate, filingMonths),
       familyBusiness: useFb
@@ -154,12 +166,15 @@ export function InstallmentScheduleCard(props: InstallmentScheduleCardProps) {
             연부연납 안내 (상증법 §71)
           </h4>
           <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-400">
-            결정세액 2천만원 초과 — 분할납부 신청 가능 ({base.maxYearsLabel})
+            {base.baseLabel} 2천만원 초과 — 분할납부 신청 가능 ({base.maxYearsLabel})
           </p>
         </div>
         <div className="p-3 text-xs text-gray-600 dark:text-gray-300">
           {base.stepLabel}에서 <b>연부연납 신청</b>을 켜면 회차별 납부
           일정표(일자·원금·가산금·합계)가 여기에 표시됩니다.
+          {base.deferralNotice && (
+            <p className="mt-1 text-caption" data-testid="installment-deferral-notice">※ {base.deferralNotice}</p>
+          )}
         </div>
       </div>
     );
@@ -224,7 +239,7 @@ export function InstallmentScheduleCard(props: InstallmentScheduleCardProps) {
       {/* 요약 */}
       <div className="space-y-1.5 border-b border-border p-3 text-xs text-gray-700 dark:text-gray-200">
         <div className="flex justify-between">
-          <span>연부연납 대상 (결정세액)</span>
+          <span>연부연납 대상 ({base.baseLabel})</span>
           <span className={amountCell}>{formatKRW(schedule.totalPrincipal)}</span>
         </div>
         <div className="flex justify-between">
@@ -310,6 +325,7 @@ export function InstallmentScheduleCard(props: InstallmentScheduleCardProps) {
 
       {/* 주석 */}
       <div className="space-y-1 border-t border-border p-3 text-caption text-muted-foreground">
+        {base.deferralNotice && <p data-testid="installment-deferral-notice">※ {base.deferralNotice}</p>}
         {decedentType === "non_resident" && (
           <p>※ 비거주자 — 신고기한을 6개월 대신 9개월로 산정했습니다(§67④).</p>
         )}

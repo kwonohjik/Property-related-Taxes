@@ -21,6 +21,8 @@ import type {
   EstateItem,
   InheritanceTaxResult,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { inheritancePayableBaseTax } from "@/lib/calc/inheritance-split-payment";
+import { inheritanceDeferralPayableNotice } from "@/lib/calc/inheritance-split-payment";
 import {
   PaymentInKindAcceptanceBlock,
   type PaymentInKindAcceptanceInputs,
@@ -80,8 +82,11 @@ export function PaymentInKindCard({
   if (!enabled) return null;
 
   const assets = derivePaymentInKindAssets(estateItems, result, ineligibleAmount);
+  // 요건2·3·한도·§73④ 비상장 캡의 「납부세액」 = 결정세액 − §74 징수유예(상증법 §70①1호, 별지9호 ㊸과 같은 헬퍼)
+  const payable = inheritancePayableBaseTax(result);
+  const hasDeferral = (result.culturalHeritageDeferredTax ?? 0) > 0;
   const data = calcPaymentInKindAssessment({
-    finalTax: result.finalTax,
+    finalTax: payable,
     grossEstateValue: result.grossEstateValue,
     exemptAmount: result.exemptAmount,
     priorGiftToHeirTotal: result.priorGiftToHeirTotal ?? 0,
@@ -116,13 +121,18 @@ export function PaymentInKindCard({
           <ReqRow
             ok={r.meetsTaxOver20M}
             label="납부세액 > 2천만원"
-            detail={`${formatKRW(result.finalTax)} (요건2 §73①2호)`}
+            detail={`${formatKRW(payable)} (요건2 §73①2호)`}
           />
           <ReqRow
             ok={r.meetsTaxOverFinancial}
             label="납부세액 > 금융재산"
-            detail={`${formatKRW(result.finalTax)} vs ${formatKRW(r.financialValue)} (요건3 §73①3호)`}
+            detail={`${formatKRW(payable)} vs ${formatKRW(r.financialValue)} (요건3 §73①3호)`}
           />
+          {hasDeferral && (
+            <p className="text-caption text-gray-600 dark:text-gray-400" data-testid="payment-in-kind-deferral-notice">
+              ※ {inheritanceDeferralPayableNotice("payment_in_kind")}
+            </p>
+          )}
           <p
             className={`text-xs font-medium ${data.eligible ? "text-sky-700 dark:text-sky-300" : "text-rose-700 dark:text-rose-300"}`}
           >

@@ -30,6 +30,9 @@ import { ListedStockBesshiResultSection } from "@/components/calc/results/Listed
 import { SourceDataSummarySection } from "@/components/calc/results/source-summary/SourceDataSummarySection";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { inheritanceSplitPaymentFilingAmount } from "@/lib/calc/inheritance-split-payment";
+import { inheritancePayableBaseTax } from "@/lib/calc/inheritance-split-payment";
+import { inheritancePayableBaseLabel } from "@/lib/calc/inheritance-split-payment";
+import { inheritanceSplitBaseNotice } from "@/lib/calc/inheritance-split-payment";
 import { InstallmentScheduleCard } from "./installment/InstallmentScheduleCard";
 import { PaymentInKindCard } from "./payment-in-kind/PaymentInKindCard";
 import { SplitPaymentCard } from "./installment/SplitPaymentCard";
@@ -98,16 +101,6 @@ export function InheritanceTaxResultView({
   const [pdfBusy, setPdfBusy] = useState(false);
   // 결과 화면·인쇄 선택·PDF는 엔진에 간 활성 모드 자산만 본다 — 간편평가에 남은 V2 별지를 찍지 않는다 (U-05)
   const estateItems = useMemo(() => formEstateItems?.map(resolveActiveUnlistedValuation), [formEstateItems]);
-  // 별지9호 ㊹ 분납액 — 화면 서식과 PDF가 같은 값을 쓴다. 분납 카드와 같은 한도 조정값(빈칸이면 최대 분납액,
-  // 연부연납 ON이면 분납 없음 — RO2612 view-inheritance-02). 한도 초과 입력은 ⑧에서 계산 단계에 막는다.
-  const ff9SplitPaymentAmount = inheritanceSplitPaymentFilingAmount(result.finalTax, {
-    installmentEnabled,
-    splitPaymentEnabled,
-    splitPaymentAmount,
-    deathDate,
-    decedentType,
-  });
-
   // 선택 항목 PDF 다운로드 — 클라이언트 react-pdf 생성(로컬 result 기준, savedId 비의존).
   async function handlePrintPdf(pdfSections: string[]) {
     if (pdfSections.length === 0) return;
@@ -159,6 +152,19 @@ export function InheritanceTaxResultView({
     paymentInKindEnabled,
     paymentInKindIneligibleAmount,
     paymentInKindRequestedAmount,
+  });
+
+  // 별지9호 ㊹ 분납액 — 화면 서식과 PDF가 같은 값을 쓴다. 분납 카드와 같은 한도 조정값(빈칸이면 최대 분납액,
+  // 연부연납 ON이면 분납 없음 — RO2612 view-inheritance-02). 한도 초과 입력은 ⑧에서 계산 단계에 막는다.
+  // 기준 = §70①에 따라 납부할 금액(결정세액 − §74 징수유예 − ㊸ 물납 신청액) — 분납 카드·인쇄 게이트·⑧과 같은 헬퍼.
+  const splitBaseOpts = { paymentInKindRequested: paymentInKindFilingAmount };
+  const splitBaseTax = inheritancePayableBaseTax(result, splitBaseOpts);
+  const ff9SplitPaymentAmount = inheritanceSplitPaymentFilingAmount(splitBaseTax, {
+    installmentEnabled,
+    splitPaymentEnabled,
+    splitPaymentAmount,
+    deathDate,
+    decedentType,
   });
 
   return (
@@ -462,8 +468,15 @@ export function InheritanceTaxResultView({
       {!installmentEnabled && (
         <PrintSection id="split-payment" selectedIds={selectedPrintIds}>
           <SplitPaymentCard
-            finalTax={result.finalTax}
-            totalPayableWithPenalty={result.totalPayableWithPenalty}
+            finalTax={splitBaseTax}
+            // 가산세(㊴+㊵) = totalPayableWithPenalty − 결정세액. 가산세가 0이면 엔진이 키를 싣지 않는다 → undefined 그대로(NaN 금지)
+            totalPayableWithPenalty={
+              result.totalPayableWithPenalty === undefined
+                ? undefined
+                : splitBaseTax + (result.totalPayableWithPenalty - result.finalTax)
+            }
+            baseLabel={inheritancePayableBaseLabel(result, splitBaseOpts)}
+            notice={inheritanceSplitBaseNotice(result, splitBaseOpts)}
             filingDeadline={splitDueDates?.filing}
             installmentDueDate={splitDueDates?.installment}
             splitPaymentEnabled={splitPaymentEnabled}
