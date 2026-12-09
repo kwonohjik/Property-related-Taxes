@@ -14,6 +14,7 @@ import { Row } from "@/components/calc/results/GiftTaxResultViewHelpers";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes/inheritance-gift";
+import { specialStreamFormulaLabel } from "@/lib/calc/special-treatment-era-rule";
 
 /**
  * 렌더 술어 — 결과뷰의 렌더 게이트와 인쇄 가용 id(`two-stream-detail`)가 함께 쓴다(RO2612 print-wiring-04).
@@ -130,8 +131,9 @@ export function GiftTwoStreamDetailSection({ result, giftDate }: { result: GiftT
               value={formatKRW(result.specialStreamAggregatedValue ?? 0)}
             />
           )}
+          {/* 공제·세율은 증여일 시행본(엔진과 같은 연혁표 — special-treatment-eras.ts). 증여일을 모르면 종전 표기 */}
           <Row
-            label="특례 스트림 세액 (10% 또는 20%)"
+            label={`특례 스트림 세액 ${specialStreamFormulaLabel(result.specialTreatmentType, giftDate) ? `= ${specialStreamFormulaLabel(result.specialTreatmentType, giftDate)}` : "(10% 또는 20%)"}`}
             value={formatKRW(specialStreamTax)}
             highlight
           />

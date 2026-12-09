@@ -13,13 +13,17 @@
  * 값을 바꾸지 않고 막는다(특례 표시를 몰래 일반 증여로 바꾸면 입력과 계산이 달라진다).
  */
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
+import { STARTUP_FUND_ERAS } from "@/lib/tax-engine/special-treatment-eras";
+import { FAMILY_BUSINESS_ERAS } from "@/lib/tax-engine/special-treatment-eras";
+import { startupFundEraAt } from "@/lib/tax-engine/special-treatment-eras";
+import { familyBusinessEraAt } from "@/lib/tax-engine/special-treatment-eras";
 
 type SpecialTreatmentKind = "startup" | "family_business";
 
-/** 신설 법률 시행일 — 이 날 이후 증여분부터 특례 적용 */
+/** 신설 법률 시행일 — 이 날 이후 증여분부터 특례 적용(연혁표 첫 구간 — 엔진과 같은 표) */
 const ENACTED_FROM: Record<SpecialTreatmentKind, string> = {
-  startup: "2006-01-01",
-  family_business: "2008-01-01",
+  startup: STARTUP_FUND_ERAS[0].from,
+  family_business: FAMILY_BUSINESS_ERAS[0].from,
 };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -68,4 +72,56 @@ export function priorGiftsSpecialTreatmentEraError(
     if (m) return `사전증여 ${i + 1}: ${m}`;
   }
   return null;
+}
+
+// ─── ⑤ 입력 화면 안내 — 증여일 구간의 한도·공제·세율(엔진 special-treatment-eras.ts와 같은 표) ───
+
+const eok = (amount: number): string => `${amount / 100_000_000}억원`;
+const isoOrNull = (giftDate: string | undefined): string | null => (giftDate && ISO_DATE.test(giftDate) ? giftDate : null);
+
+/** 창업자금 — 이 증여일에 10명 이상 신규 고용 한도 분기가 있는가(2016.1.1. 이후). 증여일 미입력이면 현행 기준으로 본다. */
+export function startupHasHiringBranch(giftDate: string | undefined): boolean {
+  const d = isoOrNull(giftDate);
+  return (d ? startupFundEraAt(d) : STARTUP_FUND_ERAS[STARTUP_FUND_ERAS.length - 1]).limitHighHires !== undefined;
+}
+
+/** 창업자금 한도 안내 문구 */
+export function startupLimitNotice(giftDate: string | undefined): string {
+  const d = isoOrNull(giftDate);
+  const era = d ? startupFundEraAt(d) : STARTUP_FUND_ERAS[STARTUP_FUND_ERAS.length - 1];
+  return era.limitHighHires !== undefined
+    ? `창업자금 증여세 과세특례 적용 한도: 10명 이상 신규 고용 시 ${eok(era.limitHighHires)}, 그 외 ${eok(era.limit)} (${TAX_CREDIT.STARTUP_FUND}① — 증여일 시행본).`
+    : `이 증여일(2016.1.1. 전)의 창업자금 과세특례 한도는 고용 인원과 관계없이 ${eok(era.limit)}입니다 (${TAX_CREDIT.STARTUP_FUND}① — 증여일 시행본).`;
+}
+
+/** 가업승계 영위기간 칸 안내 문구 — 2023.1.1. 전 증여는 한도가 영위기간과 무관하다 */
+export function familyBusinessYearsHint(giftDate: string | undefined): string {
+  const d = isoOrNull(giftDate);
+  const era = d ? familyBusinessEraAt(d) : FAMILY_BUSINESS_ERAS[FAMILY_BUSINESS_ERAS.length - 1];
+  const tail = "10년 미만 입력 시 특례 미적용(일반 증여세)으로 계산합니다.";
+  if (era.limitByYears) {
+    const [y30, y20, y10] = era.limitByYears;
+    return `부모가 계속하여 경영한 기간(년). 과세가액 한도: 10년 이상 ${eok(y10.limit)} / 20년 이상 ${eok(y20.limit)} / 30년 이상 ${eok(y30.limit)}. 비워두면 10년(${eok(y10.limit)} 한도)으로 계산하며, ${tail}`;
+  }
+  return `부모가 계속하여 경영한 기간(년). 이 증여일(2023.1.1. 전)의 과세가액 한도는 영위기간과 관계없이 ${eok(era.limit as number)}입니다. 비워두면 10년으로 계산하며, ${tail}`;
+}
+
+/**
+ * ⑦ 결과 카드 특례 스트림 세액 줄 — 증여일 구간의 공제·세율을 한국어로 풀어 쓴다. 증여일·특례 종류를 모르면(이전 저장 결과) null.
+ */
+export function specialStreamFormulaLabel(
+  type: SpecialTreatmentKind | undefined,
+  giftDate: string | undefined,
+): string | null {
+  const d = isoOrNull(giftDate);
+  if (!d || !type) return null;
+  if (type === "startup") {
+    const era = startupFundEraAt(d);
+    return `(창업자금 과세가액 − 공제 ${eok(era.deduction)}) × ${era.rate * 100}%`;
+  }
+  const era = familyBusinessEraAt(d);
+  const base = `(가업승계 과세가액 − 공제 ${eok(era.deduction)}) × ${era.lowRate * 100}%`;
+  return era.highRateThreshold !== undefined && era.highRate !== undefined
+    ? `${base}, 과세표준 ${eok(era.highRateThreshold)} 초과분은 ${era.highRate * 100}%`
+    : base;
 }

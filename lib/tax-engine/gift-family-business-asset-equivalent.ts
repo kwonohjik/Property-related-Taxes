@@ -19,6 +19,7 @@ import type { FamilyBusinessAssetEquivalentDetail } from "./types/inheritance-gi
 import { calcCorporateStockAdjustedValue } from "./property-valuation-corporate";
 import { partitionGiftItems } from "./gift-special-stream";
 import { isSpecialTreatmentEligibleCategory } from "./gift-special-stream";
+import { familyBusinessAssetEquivalentApplies } from "./special-treatment-eras";
 
 /** 특례 귀속 주식 전체의 가업자산상당액 집계 */
 export interface FamilyBusinessAssetEquivalentResult {
@@ -42,6 +43,8 @@ function hasTotalAssets(item: EstateItem): boolean {
  *
  * 기준일은 증여일이다(조특령 §27의6⑩ 후단 「상속개시일」→「증여일」 · 국세기본법 §21②3호 증여세 성립일).
  * 상증령 §15⑤2호 라목 비율(150%/200%)·나·다목 단서의 시기 판정은 calcCorporateStockAdjustedValue가 한다.
+ * 2013.12.31. 이전 증여는 가업자산상당액이 없다(§30의6①에 2014.1.1. 법률 제12173호로 들어옴) — 주식 평가액 전체가
+ * 특례 대상이고 사업무관자산 비율분도 없다(special-treatment-eras.ts).
  */
 export function applyFamilyBusinessAssetEquivalent(
   specialItems: EstateItem[],
@@ -52,6 +55,10 @@ export function applyFamilyBusinessAssetEquivalent(
   let nonBusinessPortion = 0;
   let missingTotalAssetsCount = 0;
   const detail: FamilyBusinessAssetEquivalentDetail[] = [];
+  if (!familyBusinessAssetEquivalentApplies(giftDate)) {
+    for (const item of specialItems) specialValue += valueOf(item);
+    return { specialValue, nonBusinessPortion, detail, missingTotalAssetsCount };
+  }
 
   for (const item of specialItems) {
     const grossValue = valueOf(item);
@@ -88,12 +95,15 @@ export function applyFamilyBusinessAssetEquivalent(
  * 대상 집합은 엔진과 같다: 합산배제증여재산(isAggregationExcludedGift)을 뺀 뒤 partitionGiftItems의 specialItems.
  * 특례 미선택·창업자금이거나 영위기간을 10년 미만으로 명시했으면(특례 미적격 → 평가액 전액 일반 과세라
  * 총자산이 계산에 쓰이지 않는다) 빈 배열. 빈값(엔진 기본 10년)은 적격이므로 차단 대상이다.
+ * 2013.12.31. 이전 증여일도 빈 배열 — 가업자산상당액이 없어 총자산이 계산에 쓰이지 않는다(⑤ 입력 칸도 숨긴다).
  */
 export function findFamilyBusinessItemsMissingTotalAssets(
   giftItems: EstateItem[],
   creditInput: Pick<GiftTaxCreditInput, "specialTreatment" | "familyBusinessYears"> | undefined,
+  giftDate: string,
 ): EstateItem[] {
   if (creditInput?.specialTreatment !== "family_business") return [];
+  if (!familyBusinessAssetEquivalentApplies(giftDate)) return [];
   const years = creditInput.familyBusinessYears;
   if (years != null && years < 10) return [];
   const twoStreamItems = giftItems.filter((i) => !i.isAggregationExcludedGift);

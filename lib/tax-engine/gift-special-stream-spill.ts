@@ -57,6 +57,7 @@ export function resolveSpecialAndOrdinaryStreams(input: {
       Math.max(0, specialValue - specialDebt),
       filterSpecialPriors([...(input.priorGiftsWithin10Years ?? [])], specialTreatment),
       input.creditInput,
+      input.giftDate,
     );
     const ordinaryGross = stream.isEligible
       ? grossOf(partition.ordinaryItems) + stream.excessToOrdinary + (fbEquivalent ? fbEquivalent.nonBusinessPortion : 0)

@@ -49,18 +49,8 @@ import type {
   Heir,
   DonorRelation,
 } from "./types/inheritance-gift.types";
-
-/** 조특법 §30의5① 창업자금 특례 공제 — 2006.1.1. 신설본(법률 제7839호)부터 현행까지 5억원 */
-const STARTUP_SPECIAL_DEDUCTION = 500_000_000;
-/** 조특법 §30의6① 가업승계 특례 공제 — 2008.1.1. 제정본~2022.12.31. 증여분 5억원(법률 제19199호 부칙 §35①) */
-const FAMILY_BUSINESS_SPECIAL_DEDUCTION_PRE_2023 = 500_000_000;
-/** 조특법 §30의6① 가업승계 특례 공제 — 2023.1.1. 이후 증여분 10억원(법률 제19199호) */
-const FAMILY_BUSINESS_SPECIAL_DEDUCTION = 1_000_000_000;
-
-function specialDeductionAt(type: NonNullable<PriorGift["specialTreatmentType"]>, giftDate: string): number {
-  if (type === "startup") return STARTUP_SPECIAL_DEDUCTION;
-  return giftDate < "2023-01-01" ? FAMILY_BUSINESS_SPECIAL_DEDUCTION_PRE_2023 : FAMILY_BUSINESS_SPECIAL_DEDUCTION;
-}
+// 조특법 §30의5①·§30의6① 특례 공제 — 증여세 특례 스트림과 같은 증여일 연혁표(창업 5억 · 가업 2022년까지 5억, 2023년부터 10억)
+import { specialTreatmentDeductionAt } from "./special-treatment-eras";
 
 /**
  * 특례 증여(과세표준 미입력)의 공제액 — 수증자·특례 종류별로 날짜순 합산, 각 회차 증여일의 공제 한도에서 앞 회차가
@@ -81,7 +71,7 @@ function specialDeductionByIndex(gifts: PriorGift[]): Map<number, number> {
     let used = 0;
     for (const i of ordered) {
       const g = gifts[i];
-      const ded = Math.min(g.giftAmount, Math.max(0, specialDeductionAt(g.specialTreatmentType!, g.giftDate) - used));
+      const ded = Math.min(g.giftAmount, Math.max(0, specialTreatmentDeductionAt(g.specialTreatmentType!, g.giftDate) - used));
       used += ded;
       out.set(i, ded);
     }

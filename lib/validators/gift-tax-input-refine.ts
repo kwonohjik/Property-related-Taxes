@@ -100,7 +100,7 @@ export function refineGiftTaxInput(data: GiftTaxInputData, ctx: z.RefinementCtx)
   // U-17 (⑩): 가업자산상당액(조특령 §27의6⑩) — 특례 주식의 법인 총자산 미입력 차단(자동 fallback 금지).
   //   ⑧ validateStep과 같은 엔진 술어·문구. giftSubFormSchema = giftTaxInputSchema라 동시증여 추가 건에도 적용된다.
   //   (Zod 출력은 날짜 필드가 string | Date라 EstateItem과 다르다 — 술어는 귀속·합산배제·총자산 필드만 읽는다)
-  if (findFamilyBusinessItemsMissingTotalAssets(data.giftItems as EstateItem[], data.creditInput).length > 0) {
+  if (findFamilyBusinessItemsMissingTotalAssets(data.giftItems as EstateItem[], data.creditInput, data.giftDate).length > 0) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ["giftItems"],

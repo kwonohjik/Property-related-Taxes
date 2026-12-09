@@ -179,6 +179,7 @@ export function calcGiftTaxTwoStream(
     specialItemsNetValue,
     specialPriors,
     input.creditInput!,
+    input.giftDate,
   );
   allBreakdown.push(...specialStream.breakdown);
   allWarnings.push(...specialStream.warnings);
