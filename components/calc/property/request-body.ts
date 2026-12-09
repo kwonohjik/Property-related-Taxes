@@ -159,7 +159,8 @@ export function buildPropertyTaxRequestBody(form: FormState): Record<string, unk
     publishedPrice: parseAmount(form.publishedPrice) ?? 0,
     // 1세대1주택 토글은 주택 화면에만 있다 — 다른 물건으로 바꾼 뒤 남은 값(stale)을 보내면 ⑫가 400이 된다(막다른 길)
     isOneHousehold: form.objectType === "housing" && form.isOneHousehold,
-    isUrbanArea: form.isUrbanArea,
+    // 도시지역분은 §112① 「토지등」만 — 선박·항공기는 토글이 숨으므로 다른 물건에서 남은 값(stale)을 보내지 않는다
+    isUrbanArea: form.isUrbanArea && form.objectType !== "vessel" && form.objectType !== "aircraft",
   };
 
   // 주택 과세표준상한제(§110③) — 직전연도 공시가격 (주택 + 값>0 시에만 전송)

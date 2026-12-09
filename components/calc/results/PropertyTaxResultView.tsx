@@ -33,6 +33,7 @@ import {
   PROPERTY_PRINT_SECTIONS,
   type PropertyPrintSectionId,
 } from "@/lib/print/property-print-sections";
+import { PROPERTY } from "@/lib/tax-engine/legal-codes";
 
 function formatKRW(amount: number): string {
   return amount.toLocaleString("ko-KR");
@@ -333,6 +334,7 @@ export function PropertyTaxResultView({ result }: Props) {
   const {
     publishedPrice,
     fairMarketRatio,
+    fairMarketRatioNotApplied,
     taxBase,
     taxBaseBeforeCap,
     taxBaseCapApplied,
@@ -447,7 +449,12 @@ export function PropertyTaxResultView({ result }: Props) {
             amount={publishedPrice}
           />
           <TaxRow
-            label={`공정시장가액비율 (${formatRate(fairMarketRatio)})`}
+            label={
+              fairMarketRatioNotApplied
+                ? "선박·항공기 — 공정시장가액비율 미적용 (과세표준 = 시가표준액)"
+                : `공정시장가액비율 (${formatRate(fairMarketRatio)})`
+            }
+            note={fairMarketRatioNotApplied ? PROPERTY.VESSEL_AIRCRAFT_TAX_BASE : undefined}
             amount={taxBaseBeforeCap ?? taxBase}
             sub
           />

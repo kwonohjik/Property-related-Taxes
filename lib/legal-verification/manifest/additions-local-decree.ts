@@ -280,6 +280,18 @@ export const LOCAL_DECREE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // RO2612 별건 2 — 도시지역분 대상 「토지등」 범위(`PROPERTY.URBAN_AREA_TAX_SCOPE`·`property-tax-urban-cap.ts` resolveUrbanAreaTaxScope).
+    // 1호 토지의 제외 지목·환지처분 공고 토지 단서. KoreanLaw 2026.12.3. 시행본 실독.
+    id: "LOCAL_DECREE.PROPERTY_URBAN_AREA_TAX_SCOPE",
+    citation: "지방세법 시행령 §111",
+    keywords: [
+      "전ㆍ답ㆍ과수원ㆍ목장용지ㆍ임야를 제외한 토지",
+      "환지 방식으로 시행하는 도시개발구역의 토지로서 환지처분의 공고가 된 모든 토지",
+      "법 제9장에 따른 재산세 과세대상 건축물",
+    ],
+    keywordMode: "ALL",
+  },
+  {
     // RO2612 view-acq-prop-comp-07 — 비주택 재산세 분할납부 금액 기준(`PROPERTY.INSTALLMENT_SPLIT_AMOUNT`). KoreanLaw 2026.12.3. 시행본 실독.
     id: "LOCAL_DECREE.PROPERTY_INSTALLMENT_SPLIT_AMOUNT",
     citation: "지방세법 시행령 §116",

@@ -27,7 +27,7 @@ import type {
 } from "./types/comprehensive.types";
 import { multiplyByAreaShare } from "./area-utils";
 
-/** 재산세 토지 공정시장가액비율 (지방세법 §110② — 70%) */
+/** 재산세 토지 공정시장가액비율 (지방세법 §110①1호·시행령 §109①1호 — 70%) */
 const LAND_PROPERTY_FMR = PROPERTY_SEPARATE_CONST.FAIR_MARKET_RATIO; // 0.70
 
 function landPropertyTaxBase(officialValueSum: number): number {

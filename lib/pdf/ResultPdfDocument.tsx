@@ -11,6 +11,7 @@ import {
 import { type R, C, s, fmt, fmtRate, num, str, bool } from "./ResultPdfPrimitives";
 import { fmtArea } from "./ResultPdfPrimitives";
 import { fmtRatePrecise } from "./ResultPdfPrimitives";
+import { PROPERTY } from "@/lib/tax-engine/legal-codes/property";
 import { propertyDemolishedVerdictLines } from "@/lib/calc/property-demolished-verdict-text";
 import type { LandDemolishedVerdictEcho } from "@/lib/tax-engine/separate-aggregate-land";
 import { InheritanceHeirAllocationSection } from "@/lib/pdf/sections/inheritance-heir-allocation-section";
@@ -468,7 +469,7 @@ function PropertyCalcPdf({ r }: { r: R }) {
           <View style={s.row}><Text style={s.lbl}>공시가격</Text><Text style={s.val}>{fmt(r.publishedPrice)}</Text></View>
         )}
         {num(r.fairMarketRatio) !== undefined && (
-          <View style={s.row}><Text style={s.lbl}>공정시장가액비율</Text><Text style={s.val}>{fmtRate(r.fairMarketRatio)}</Text></View>
+          <View style={s.row}><Text style={s.lbl}>공정시장가액비율</Text><Text style={s.val}>{bool(r.fairMarketRatioNotApplied) ? `미적용 — 선박·항공기 과세표준 = 시가표준액 (${PROPERTY.VESSEL_AIRCRAFT_TAX_BASE})` : fmtRate(r.fairMarketRatio)}</Text></View>
         )}
         {num(r.taxBase) !== undefined && (
           <View style={s.rowBg}><Text style={s.lbl}>과세표준</Text><Text style={s.valAccent}>{fmt(r.taxBase)}</Text></View>

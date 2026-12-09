@@ -11,6 +11,7 @@ import { calcSurtax, calcInstallment } from "./property-tax-surtax";
 import { installmentWarnings } from "./property-tax-surtax";
 import { buildCapEcho } from "./property-tax-cap-echo";
 import { resolveNonHousingUrbanCap } from "./property-tax-urban-cap";
+import { resolveUrbanAreaTaxScope } from "./property-tax-urban-cap";
 import { buildTaxpayerOutcome } from "./property-taxpayer";
 import { calculateLandClassTax } from "./property-land-split-tax";
 import { landSplitTaxBaseDate } from "./property-land-split-tax";
@@ -126,8 +127,10 @@ export function calculateLandSplitPropertyTax(ctx: LandSplitBranchContext): Prop
   });
   warnings.push(...urbanCap.warnings);
   legalBasis.push(...urbanCap.legalBasis);
+  const urbanScope = resolveUrbanAreaTaxScope(input); // 종합합산·별도합산은 대상 — 지목(시행령 §111 1호) 안내만
+  warnings.push(...urbanScope.warnings);
   const surtax = calcSurtax(
-    r.determinedTax, r.ownTaxBase, input.publishedPrice, input.objectType, input.isUrbanArea ?? false,
+    r.determinedTax, r.ownTaxBase, input.publishedPrice, input.objectType, urbanScope.applies,
     undefined, undefined, urbanCap.overrideUrbanTax,
   );
   legalBasis.push(...surtax.legalBasis);

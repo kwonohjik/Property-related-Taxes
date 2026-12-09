@@ -38,6 +38,43 @@ export function isNonHousingUrbanCapTarget(p: {
   return !(st?.isFarmland === true || st?.isLivestockFarm === true || st?.isProtectedForest === true);
 }
 
+/**
+ * 도시지역분(지방세법 §112①2호) 과세 대상 물건인가 — 주택 + 상한 대상 비주택.
+ * 두 술어는 같은 근거(§112① 「토지등」·시행령 §111 1호)로 같은 범위를 가른다: 선박·항공기와 분리과세 저율 토지
+ * (전·답·과수원·목장용지·임야 — 시행령 §102①2호·3호·②)는 둘 다 제외. 한쪽만 바꾸면 상한과 과세가 어긋난다 —
+ * 술어 표 anchor(`urban-area-tax-scope-111.anchor.test.ts`)가 고정한다. 시행령 §111 3호 단서(개발제한구역 주택은
+ * 고급주택만)는 입력이 없어 반영하지 않는다.
+ */
+export function isUrbanAreaTaxTarget(p: Parameters<typeof isNonHousingUrbanCapTarget>[0]): boolean {
+  return p.objectType === "housing" || isNonHousingUrbanCapTarget(p);
+}
+
+export const URBAN_AREA_TAX_VESSEL_AIRCRAFT_NOTICE =
+  `도시지역분은 토지·건축물·주택에만 부과합니다(${PROPERTY.URBAN_AREA_TAX} 제1항) — 선박·항공기는 대상이 아니어서 도시지역분을 계산하지 않았습니다.`;
+export const URBAN_AREA_TAX_LOW_RATE_LAND_NOTICE =
+  `전·답·과수원·목장용지·임야는 도시지역분 대상 토지에서 제외되어 도시지역분을 계산하지 않았습니다(${PROPERTY.URBAN_AREA_TAX_SCOPE} 제1호). ` +
+  "다만 「도시개발법」에 따라 환지 방식으로 시행하는 도시개발구역의 토지로서 환지처분의 공고가 된 토지는 지목과 관계없이 도시지역분 대상이 될 수 있습니다" +
+  `(${PROPERTY.URBAN_AREA_TAX} 제3항에 따라 과세대상에서 제외되는 토지는 제외) — 확인 필요.`;
+export const URBAN_AREA_TAX_AGGREGATE_LAND_NOTICE =
+  `지목이 전·답·과수원·목장용지·임야이면 도시지역분 대상이 아닙니다(${PROPERTY.URBAN_AREA_TAX_SCOPE} 제1호) — 지목 판단 기준(공부상·사실상) 확인 필요.`;
+
+/**
+ * 도시지역 토글 + 대상 물건일 때만 도시지역분을 부과한다(calcSurtax 호출 4곳 공용). 토글이 켜졌는데 대상이 아니면 사유를 고지한다 —
+ * 화면은 선박·항공기에서 토글을 숨기므로 그 고지는 API 직접 호출·옛 이력 재계산에서만 나온다.
+ * 분리과세 저율 토지의 환지처분 공고 단서는 입력이 없어 과세하지 않고 확인 필요로 안내한다(과세를 더하는 사실 미입력).
+ */
+export function resolveUrbanAreaTaxScope(input: PropertyTaxInput): { applies: boolean; warnings: string[] } {
+  if (!(input.isUrbanArea ?? false)) return { applies: false, warnings: [] };
+  if (input.objectType === "vessel" || input.objectType === "aircraft") {
+    return { applies: false, warnings: [URBAN_AREA_TAX_VESSEL_AIRCRAFT_NOTICE] };
+  }
+  const applies = isUrbanAreaTaxTarget(input);
+  if (input.objectType !== "land") return { applies, warnings: [] };
+  if (!applies) return { applies, warnings: [URBAN_AREA_TAX_LOW_RATE_LAND_NOTICE] };
+  const aggregate = input.landTaxType === "comprehensive_aggregate" || input.landTaxType === "separate_aggregate";
+  return { applies, warnings: aggregate ? [URBAN_AREA_TAX_AGGREGATE_LAND_NOTICE] : [] };
+}
+
 export const NON_HOUSING_URBAN_CAP_MISSING_NOTICE =
   `직전연도 도시지역분이 입력되지 않아 도시지역분에는 세부담상한(${PROPERTY.TAX_CAP} — 본세와 각각 150%)을 적용하지 않았습니다 — 확인 필요.`;
 export const NON_HOUSING_URBAN_CAP_RECOMPUTE_NOTICE =
