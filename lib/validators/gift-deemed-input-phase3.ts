@@ -154,6 +154,8 @@ export const propertyServiceUseSchema = z.object({
   subType: z.enum(["free_use", "low_price", "high_price"]),
   marketValue: z.number().nonnegative(),
   consideration: z.number().nonnegative().optional(),
+  isRelatedParty: z.boolean().optional(),
+  hasJustifiableReason: z.boolean().optional(),
   ...sameClausePriorShape,
 });
 export const orgChangeSchema = z.object({
@@ -167,6 +169,8 @@ export const orgChangeSchema = z.object({
   postPerSharePrice: z.number().nonnegative().optional(),
   preValue: z.number().nonnegative().optional(),
   postValue: z.number().nonnegative().optional(),
+  isRelatedParty: z.boolean().optional(),
+  hasJustifiableReason: z.boolean().optional(),
 });
 export const valueIncreaseSchema = z.object({
   type: z.literal("value_increase"),

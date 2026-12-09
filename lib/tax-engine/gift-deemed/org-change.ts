@@ -14,6 +14,19 @@ const ABSOLUTE_THRESHOLD = 300_000_000;
 export function calcOrgChangeGift(input: OrgChangeInput): DeemedGiftResult {
   const { subType, baseValue } = input;
 
+  // §42의2② — 특수관계인이 아닌 자 간의 거래는 «거래의 관행상 정당한 사유가 없는 경우에 한정»해 §42의2①을 적용한다.
+  //   isRelatedParty 미전달은 특수관계인(종전 동작).
+  if (input.isRelatedParty === false && input.hasJustifiableReason) {
+    return {
+      type: "org_change",
+      applied: false,
+      deemedGiftValue: 0,
+      breakdown: [{ label: "상증법 §42의2② — 거래관행상 정당한 사유 (비특수관계인)", amount: 0 }],
+      exclusionReason: "거래관행상 정당한 사유 (비특수관계인)",
+      legalBasis: GIFT.ORG_CHANGE,
+    };
+  }
+
   let raw: number;
   const detail: CalculationStep[] = [];
   if (subType === "share_change") {
