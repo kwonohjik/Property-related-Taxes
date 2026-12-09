@@ -438,6 +438,10 @@ export const GIFT = {
   /** 상증법 §41의5② — §41의3③~⑨ 준용(「상장일」→「합병등기일」) — 합병상장이익 정산·환급의 근거 */
   MERGER_LISTING_GAIN_SETTLEMENT: "상증법 §41의5②",
   PROPERTY_SERVICE_USE: "상증법 §42",
+  /** 상증법 §42② — 사용·제공기간이 정해지지 않으면 1년, 1년 이상이면 매년 새로 사용·제공한 것으로 본다 */
+  PROPERTY_SERVICE_USE_PERIOD: "상증법 §42②",
+  /** 상증령 §32①1호 가목 — 타인의 재산을 무상으로 담보로 제공하고 금전 등을 차입한 경우(차입금×적정이자율−지급이자) */
+  PROPERTY_SERVICE_USE_COLLATERAL: "상증령 §32①1호 가목",
   ORG_CHANGE: "상증법 §42의2",
   VALUE_INCREASE: "상증법 §42의3",
   SPECIFIC_CORP: "상증법 §45의5",

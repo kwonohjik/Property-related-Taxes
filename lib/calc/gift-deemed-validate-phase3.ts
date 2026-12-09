@@ -16,6 +16,7 @@ import { resolveExcessDividendIncomeTaxMode } from "@/lib/tax-engine/gift-deemed
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import type { DeemedFormState, EdShareholderRow } from "@/components/calc/deemed-gift/shared";
 import { validatePriorSameClauseRows } from "./gift-deemed-43-2";
+import { psuIsCollateral } from "./gift-deemed-psu";
 import { validateExcessDividendPriorGifts } from "./gift-deemed-excess-dividend-prior";
 import { listingGainDateError } from "@/lib/tax-engine/gift-deemed/listing-gain-judge";
 import { isFundRoute } from "@/lib/tax-engine/gift-deemed/listing-gain-judge";
@@ -159,6 +160,12 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
       // 행위시법 — 엔진(`property-service-use.ts`)도 같은 술어로 막는다. 이유를 바로 보이도록 입력 검사보다 앞.
       const eraErr = resolvePsuEraExclusion(form.giftDate || undefined);
       if (eraErr) return eraErr;
+      if (psuIsCollateral(form)) {
+        // 영 §32①1호 가목 — 증여일(=차입일)은 공통 ⑧이 이미 요구한다. 실제 이자는 «없으면 0»을 직접 입력(빈칸을 0으로 보지 않는다)
+        if (parseAmount(form.psuLoanAmount) <= 0) return "차입금을 입력하세요";
+        if (form.psuActualInterest.trim() === "") return "실제 지급하였거나 지급할 이자를 입력하세요 (없으면 0)";
+        break;
+      }
       if (parseAmount(form.psuMarketValue) <= 0) return form.psuSubType === "free_use" ? "시가 상당액을 입력하세요" : "시가를 입력하세요";
       break;
     }

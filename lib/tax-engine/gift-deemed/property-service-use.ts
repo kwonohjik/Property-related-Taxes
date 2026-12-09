@@ -1,6 +1,7 @@
 /** (Phase 3) 재산사용 및 용역제공 등에 따른 이익의 증여 (§42 · 시행령 §32) */
 import { GIFT } from "../legal-codes";
-import { safeMultiplyThenDivide } from "../tax-utils";
+import { applyRateFraction, safeMultiplyThenDivide } from "../tax-utils";
+import { resolveFreeLoanRate } from "../data/gift-deemed-rates";
 import type { CalculationStep } from "../types/inheritance-gift.types";
 import type { DeemedGiftResult, PropertyServiceUseInput } from "./types";
 import { sameClauseAggregate } from "./same-clause-43-2";
@@ -37,7 +38,27 @@ export function calcPropertyServiceUseGift(input: PropertyServiceUseInput): Deem
   let raw: number;
   let threshold: number;
   let note: string;
-  if (subType === "free_use") {
+  let collateralSteps: CalculationStep[] = [];
+  if (subType === "free_use" && input.collateralLoan) {
+    // 영 §32①1호 가목 — 무상담보 금전 차입: 차입금 × 차입일 적정 이자율 − 실제 지급이자. 기준금액은 같은 호의 1천만원.
+    //   차입일 = 증여일. 증여일이 없으면 율을 정할 수 없다 — 현행 율로 대신하지 않고 막는다(자동 fallback 금지).
+    if (!input.giftDate) throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, "무상담보 차입이익은 차입일(증여일)의 적정 이자율이 필요합니다 (상증령 §32①1호 가목)");
+    const { loanAmount, actualInterest } = input.collateralLoan;
+    const rate = resolveFreeLoanRate(input.giftDate.toISOString().slice(0, 10));
+    const applied = applyRateFraction(loanAmount, rate.numer, rate.denom);
+    raw = applied - actualInterest;
+    threshold = FREE_USE_THRESHOLD;
+    note = "§42①1호 무상담보 차입 (영 §32①1호 가목)";
+    collateralSteps = [
+      { label: "차입금", amount: loanAmount, lawRef: GIFT.PROPERTY_SERVICE_USE_COLLATERAL },
+      {
+        label: `적정이자율 ${(rate.numer * 100) / rate.denom}% 적용액`,
+        amount: applied,
+        note: "차입일(증여일)의 적정 이자율 (상증령 §32①1호 가목 → 상증령 §31의4① 본문)",
+      },
+      { label: "실제 지급하였거나 지급할 이자", amount: -actualInterest },
+    ];
+  } else if (subType === "free_use") {
     raw = marketValue; // 무상 = 시가 상당액
     threshold = FREE_USE_THRESHOLD;
     note = "§42①1호 무상사용·용역제공받음";
@@ -60,7 +81,9 @@ export function calcPropertyServiceUseGift(input: PropertyServiceUseInput): Deem
   const value = applied ? raw : 0;
 
   const breakdown: CalculationStep[] = [
-    { label: subType === "free_use" ? "재산사용·용역 시가 상당액" : "시가", amount: marketValue, lawRef: GIFT.PROPERTY_SERVICE_USE },
+    ...(collateralSteps.length
+      ? collateralSteps
+      : [{ label: subType === "free_use" ? "재산사용·용역 시가 상당액" : "시가", amount: marketValue, lawRef: GIFT.PROPERTY_SERVICE_USE }]),
     ...(subType === "free_use" ? [] : [{ label: "대가", amount: consideration }]),
     { label: "이익", amount: raw },
     { label: subType === "free_use" ? "기준금액 (1천만원)" : "기준금액 (시가 30%)", amount: threshold },
