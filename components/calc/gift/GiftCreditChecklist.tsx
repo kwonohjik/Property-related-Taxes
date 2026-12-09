@@ -32,6 +32,8 @@ import { AppraisalFeeSection } from "@/components/calc/deductions/AppraisalFeeSe
 import { SpecialTreatmentAssetSelector } from "@/components/calc/gift/SpecialTreatmentAssetSelector";
 import { GiftFamilyBusinessAssetEquivalentSection } from "@/components/calc/gift/GiftFamilyBusinessAssetEquivalentSection";
 import { GiftInstallmentSection } from "@/components/calc/gift/GiftInstallmentSection";
+import { giftFormSpecialExclusionPriors } from "@/lib/calc/gift-special-treatment-facts";
+import type { SpecialExclusionPrior } from "@/lib/tax-engine/gift-special-exclusion-gate";
 import { GiftSpecialTreatmentAgeFields } from "@/components/calc/gift/GiftSpecialTreatmentAgeFields";
 import { resolveValuationMethod } from "@/lib/tax-engine/property-valuation";
 import {
@@ -124,6 +126,7 @@ export function GiftCreditChecklist({
   set,
   hideSimultaneous = false,
   eraFieldsOutside = false,
+  specialExclusionPriors,
 }: {
   form: FormState;
   set: (p: Partial<FormState>) => void;
@@ -139,7 +142,10 @@ export function GiftCreditChecklist({
   hideSimultaneous?: boolean;
   /** 동시증여 추가 건 — 증여일 연혁 칸(부칙 §10 · 시행 전 §53의2 잔존값)은 호출부가 접힘 섹션 밖에 그린다 */
   eraFieldsOutside?: boolean;
+  /** 동시증여 추가 건 — §30의5⑭·§30의6⑦ 판정용 모든 건의 특례 사전증여 행 합집합(주 건은 form에서 만든다) */
+  specialExclusionPriors?: ReadonlyArray<SpecialExclusionPrior>;
 }) {
+  const exclusionPriors = specialExclusionPriors ?? giftFormSpecialExclusionPriors(form);
   // 「상증법」§4의2⑥ 단서 — UI와 ④ API 변환이 **같은 술어**를 쓴다(두 진실 회피).
   const jointLiabilityLocked = jointLiabilityStatutorilyExempt(form.giftItems, form.stockItems);
   const jointLiabilityMixed = jointLiabilityExemptMixed(form.giftItems, form.stockItems);
@@ -496,6 +502,7 @@ export function GiftCreditChecklist({
               mainDonor={form.donor}
               earlierSubs={(form.simultaneousGiftForms ?? []).slice(0, i)}
               mainGiftDate={form.giftDate}
+              specialExclusionPriors={exclusionPriors}
               onChange={(partial) => {
                 const next = [...(form.simultaneousGiftForms ?? [])];
                 const donorChanged = partial.donor !== undefined && partial.donor !== next[i].donor;
@@ -721,7 +728,7 @@ export function GiftCreditChecklist({
       )}
 
       {/* 연부연납 신청 (§71·§72) — 분납과 배타 */}
-      {active("installment") && <GiftInstallmentSection form={form} set={set} />}
+      {active("installment") && <GiftInstallmentSection form={form} set={set} exclusionPriors={exclusionPriors} />}
     </div>
   );
 }

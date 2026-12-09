@@ -168,7 +168,7 @@ describe("§70② 분납 신설 전 — 증여 엔진 cashDeferred(별지10호 (
       installmentFutureRate: "3.5",
       splitPaymentEnabled: true,
     };
-    expect(giftInstallmentError({ ...base, giftDate: "2000-06-10" })).toContain("2001. 1. 1. 전");
-    expect(giftInstallmentError({ ...base, giftDate: "2024-06-10" })).toBeNull();
+    expect(giftInstallmentError({ ...base, giftDate: "2000-06-10" }, [])).toContain("2001. 1. 1. 전");
+    expect(giftInstallmentError({ ...base, giftDate: "2024-06-10" }, [])).toBeNull();
   });
 });

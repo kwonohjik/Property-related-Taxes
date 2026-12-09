@@ -13,6 +13,7 @@ import { buildSpecialTreatmentFacts } from "@/lib/calc/gift-special-treatment-fa
 import { buildSpecialTreatmentDonorFacts } from "@/lib/calc/gift-special-treatment-facts";
 import type { GiftSubFormState } from "@/components/calc/gift-tax-form-shared";
 import { specialTreatmentAgeInputIssue } from "@/lib/calc/special-treatment-era-rule";
+import type { SpecialExclusionPrior } from "@/lib/tax-engine/gift-special-exclusion-gate";
 
 /**
  * U-17 ⑧ — 가업승계 특례 주식의 법인 총자산 미입력 여부. 엔진 입력(④ buildGiftTaxInput)과 같은
@@ -34,13 +35,19 @@ export function familyBusinessTotalAssetsMissing(
     | "specialTreatmentDoneeMarried"
   > &
     Pick<GiftSubFormState, "donor" | "isSubstituteGift">,
+  exclusionPriors: ReadonlyArray<SpecialExclusionPrior>,
 ): boolean {
-  // 증여자 요건·연령 요건 미충족·미입력도 미적격(총자산 미사용) — ④와 같은 요건 사실 변환
+  // 증여자 요건·중복 적용 배제(§30의6⑦ — 동시증여 합집합)·연령 요건 미충족·미입력도 미적격(총자산 미사용) — ④와 같은 요건 사실 변환
   const donor = buildSpecialTreatmentDonorFacts(f);
   if (!donor) return false; // 증여자 미선택은 다른 ⑧ 검사가 먼저 막는다
   return (
-    findFamilyBusinessItemsMissingTotalAssets([...f.giftItems, ...f.stockItems], buildSpecialTreatmentFacts(f), f.giftDate, donor)
-      .length > 0
+    findFamilyBusinessItemsMissingTotalAssets(
+      [...f.giftItems, ...f.stockItems],
+      buildSpecialTreatmentFacts(f),
+      f.giftDate,
+      donor,
+      exclusionPriors,
+    ).length > 0
   );
 }
 

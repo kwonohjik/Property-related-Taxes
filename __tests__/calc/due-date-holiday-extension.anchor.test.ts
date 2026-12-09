@@ -47,17 +47,17 @@ describe("증여세 연부연납 15년 — 신청할 수 있는 마지막 날로
   };
 
   it("DI-1 증여일 2023-09-15(신고기한 2023-12-31 일) → 15년 · 10년 입력 통과", () => {
-    expect(giftInstallmentMaxYearsFor(base)).toBe(15);
-    expect(giftInstallmentError(base)).toBeNull();
+    expect(giftInstallmentMaxYearsFor(base, [])).toBe(15);
+    expect(giftInstallmentError(base, [])).toBeNull();
   });
 
   it("DI-2 증여일 2023-08-20(신고기한 2023-11-30 목) → 5년 · 10년 입력 차단", () => {
     const s = { ...base, giftDate: "2023-08-20" };
-    expect(giftInstallmentMaxYearsFor(s)).toBe(5);
-    expect(giftInstallmentError(s)).toContain("1~5년");
+    expect(giftInstallmentMaxYearsFor(s, [])).toBe(5);
+    expect(giftInstallmentError(s, [])).toContain("1~5년");
   });
 
   it("DI-3 특례 아님 → 신고기한과 무관하게 5년", () => {
-    expect(giftInstallmentMaxYearsFor({ ...base, specialTreatment: "none" })).toBe(5);
+    expect(giftInstallmentMaxYearsFor({ ...base, specialTreatment: "none" }, [])).toBe(5);
   });
 });

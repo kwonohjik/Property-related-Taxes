@@ -8,6 +8,7 @@
 
 import type { TaxBracket } from "./types";
 import type { GiftTaxResult } from "./types/inheritance-gift.types";
+import type { SpecialExclusionPrior } from "./gift-special-exclusion-gate";
 
 /** 증여세 과세표준 최소값 (§55 단서) */
 export const TAX_BASE_MIN = 500_000;
@@ -30,6 +31,11 @@ export interface GiftTaxEngineOptions {
   /** @deprecated 미사용 */ foreignPropertyRatio?: number;
   /** 내부 전용(calcGiftTaxWithDonorPaidTax만). partialResult에 합체 → buildBesshi10Rows가 donorPaidTax 참조. 외부 세팅 금지. */
   _echoGrossUp?: GiftTaxResult["donorPaidTaxGrossUp"];
+  /**
+   * 내부 전용(calcSimultaneousGifts만). §30의5⑭·§30의6⑦ 중복 적용 배제 판정에 쓰는 모든 동시증여 건의 특례 사전증여 행
+   * 합집합(`specialExclusionPriorsUnion`). 없으면 그 건의 priorGiftsWithin10Years. 금액·§47 합산에는 쓰지 않는다. 외부 세팅 금지.
+   */
+  _specialExclusionPriors?: ReadonlyArray<SpecialExclusionPrior>;
 }
 
 /** 세율 구간 라벨 (⑥ 표시용) */

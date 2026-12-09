@@ -34,6 +34,7 @@ function renderSub(sub: Partial<GiftSubFormState>, mainGiftDate: string) {
       index={0}
       mainDonor="father"
       mainGiftDate={mainGiftDate}
+      specialExclusionPriors={[]}
       sub={{ ...base, ...sub } as GiftSubFormState}
       onChange={onChange}
       onDelete={() => {}}

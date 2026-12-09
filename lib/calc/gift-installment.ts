@@ -12,6 +12,7 @@ import { buildSpecialTreatmentFacts } from "./gift-special-treatment-facts";
 import { buildSpecialTreatmentDonorFacts } from "./gift-special-treatment-facts";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { isSpecialTreatmentEligible } from "@/lib/tax-engine/gift-special-stream";
+import type { SpecialExclusionPrior } from "@/lib/tax-engine/gift-special-exclusion-gate";
 
 export interface GiftInstallmentSlice {
   giftDate: string;
@@ -55,10 +56,14 @@ type SpecialSlice = Pick<
 >;
 
 /**
- * §71②2호가 「§30의6에 따른 과세특례를 적용받은 증여재산」인가 — 가업승계 선택 + 엔진과 같은 적격 판정(증여자·연령·영위 10년).
- * 미적격이면 엔진이 일반 증여세로 계산하므로 15년이 아니다(결과 카드는 엔진 echo `specialTreatmentEligible`).
+ * §71②2호가 「§30의6에 따른 과세특례를 적용받은 증여재산」인가 — 가업승계 선택 + 엔진과 같은 적격 판정(증여자·중복 적용 배제·
+ * 연령·영위 10년). 미적격이면 엔진이 일반 증여세로 계산하므로 15년이 아니다(결과 카드는 엔진 echo `specialTreatmentEligible`).
+ * `exclusionPriors`는 §30의6⑦ 판정용 — 동시증여 합집합(`giftFormSpecialExclusionPriors`, 엔진과 같은 값).
  */
-export function giftInstallmentFamilyBusinessSpecial(slice: SpecialSlice): boolean {
+export function giftInstallmentFamilyBusinessSpecial(
+  slice: SpecialSlice,
+  exclusionPriors: ReadonlyArray<SpecialExclusionPrior>,
+): boolean {
   if (slice.specialTreatment !== "family_business" || !slice.giftDate) return false;
   const donor = buildSpecialTreatmentDonorFacts(slice);
   if (!donor) return false;
@@ -66,6 +71,7 @@ export function giftInstallmentFamilyBusinessSpecial(slice: SpecialSlice): boole
     buildSpecialTreatmentFacts({ ...slice, specialTreatment: "family_business" }),
     slice.giftDate,
     donor,
+    exclusionPriors,
   );
 }
 
@@ -75,16 +81,20 @@ export function giftInstallmentFamilyBusinessSpecial(slice: SpecialSlice): boole
  */
 export function giftInstallmentMaxYearsFor(
   slice: Pick<GiftInstallmentSlice, "statutoryDeadline"> & SpecialSlice,
+  exclusionPriors: ReadonlyArray<SpecialExclusionPrior>,
 ): number {
   const filing = giftInstallmentFilingDeadline(slice);
   return giftMaxYears(
     filing ? parseISO(filing) : localTodayAsUtc(),
-    giftInstallmentFamilyBusinessSpecial(slice),
+    giftInstallmentFamilyBusinessSpecial(slice, exclusionPriors),
   );
 }
 
 /** 4단계 연부연납 입력 오류 (없으면 null) — 화면 선택지와 같은 상한 */
-export function giftInstallmentError(slice: GiftInstallmentSlice): string | null {
+export function giftInstallmentError(
+  slice: GiftInstallmentSlice,
+  exclusionPriors: ReadonlyArray<SpecialExclusionPrior>,
+): string | null {
   if (slice.splitPaymentEnabled && slice.installmentEnabled) {
     return "연부연납(§71)과 분납(§70②)은 동시에 신청할 수 없습니다. 하나만 선택하세요.";
   }
@@ -94,7 +104,7 @@ export function giftInstallmentError(slice: GiftInstallmentSlice): string | null
   }
   if (!slice.installmentEnabled) return null;
   const years = parseInt(slice.installmentYears, 10);
-  const maxYears = giftInstallmentMaxYearsFor(slice);
+  const maxYears = giftInstallmentMaxYearsFor(slice, exclusionPriors);
   if (!Number.isFinite(years) || years < 1 || years > maxYears) {
     return maxYears === 15
       ? "연부연납 희망 기간은 1~15년(가업승계 과세특례 증여재산, §71②2호가)으로 입력하세요."

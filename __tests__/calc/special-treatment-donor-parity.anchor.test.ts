@@ -71,7 +71,7 @@ describe("가산세·분납 서식 병존 — 창업자금 특례 3억 + 일반 
   for (const [label, donor, sub, eligible] of DONORS) {
     it(`${label} → ${eligible ? "특례 + 일반 병존: 분납 희망액 차단" : "일반 스트림 하나: 차단 없음"}`, () => {
       const f = form(donor, sub);
-      const fe8 = giftPenaltyStreamFormIssue(f);
+      const fe8 = giftPenaltyStreamFormIssue(f, []);
       expect(fe8 !== null && fe8.includes(SPLIT_MSG)).toBe(eligible);
       expect(zodMessages(f).some((m) => m.includes(SPLIT_MSG))).toBe(eligible);
       const err = engineError(f);
@@ -97,8 +97,8 @@ describe("§71②2호 연부연납 15년 상한 — 가업승계 특례 「적�
         donor,
         isSubstituteGift: sub,
       };
-      expect(giftInstallmentFamilyBusinessSpecial(slice)).toBe(eligible);
-      expect(giftInstallmentMaxYearsFor(slice)).toBe(eligible ? 15 : 5);
+      expect(giftInstallmentFamilyBusinessSpecial(slice, [])).toBe(eligible);
+      expect(giftInstallmentMaxYearsFor(slice, [])).toBe(eligible ? 15 : 5);
     });
   }
 });

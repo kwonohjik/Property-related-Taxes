@@ -12,6 +12,8 @@ import type { SpecialTreatmentRequirementFacts } from "@/lib/tax-engine/gift-spe
 import type { SpecialTreatmentDonorFacts } from "@/lib/tax-engine/gift-special-donor-gate";
 import { specialTreatmentDonorIssue } from "@/lib/tax-engine/gift-special-donor-gate";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { specialExclusionPriorsUnion } from "@/lib/tax-engine/gift-special-exclusion-gate";
+import type { SpecialExclusionPrior } from "@/lib/tax-engine/gift-special-exclusion-gate";
 
 interface SpecialTreatmentFormSlice {
   giftDate: string;
@@ -86,4 +88,15 @@ export function specialTreatmentDonorNotice(form: {
   const donor = buildSpecialTreatmentDonorFacts(form);
   if (!form.specialTreatment || !donor) return null;
   return specialTreatmentDonorIssue(form.specialTreatment, donor.donor, donor.isSubstituteGift, form.giftDate)?.warning ?? null;
+}
+
+/**
+ * §30의5⑭·§30의6⑦ 중복 적용 배제 판정용 사전증여 — 주 건과 동시증여 추가 건 목록의 특례 행 합집합(엔진 gift-simultaneous.ts가
+ * ④ 입력으로 만드는 것과 같은 값). ⑤·⑧이 주 건·추가 건 어느 쪽을 판정하든 같은 목록을 쓴다(사용자 결정 2026-12-10).
+ */
+export function giftFormSpecialExclusionPriors(form: {
+  priorGifts: ReadonlyArray<SpecialExclusionPrior>;
+  simultaneousGiftForms?: ReadonlyArray<{ priorGifts: ReadonlyArray<SpecialExclusionPrior> }>;
+}): SpecialExclusionPrior[] {
+  return specialExclusionPriorsUnion([form.priorGifts, ...(form.simultaneousGiftForms ?? []).map((s) => s.priorGifts)]);
 }

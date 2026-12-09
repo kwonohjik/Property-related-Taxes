@@ -2,7 +2,8 @@
  * 조특법 증여세 특례 유형별 스트림 계산 — 창업자금(§30의5)·가업승계(§30의6)
  *
  * gift-special-stream.ts(800줄 정책 — 2026-12-09 분리)의 진입점 `calcSpecialTreatmentStream`이 특례 유형에 따라 부른다.
- * 판정 순서(두 유형 공통): 증여자 요건(gift-special-donor-gate.ts) → 연령 요건(gift-special-age-gate.ts) → 유형별 요건
+ * 판정 순서(두 유형 공통): 증여자 요건(gift-special-donor-gate.ts) → 중복 적용 배제 §30의5⑭·§30의6⑦(gift-special-exclusion-gate.ts)
+ * → 연령 요건(gift-special-age-gate.ts) → 유형별 요건
  * (창업자금 투자 완료 §30의5④ / 가업 영위 10년 §30의6①) → 증여일 구간 한도·공제·세율(special-treatment-eras.ts).
  *
  * Pure function — DB 호출 없음.
@@ -19,6 +20,8 @@ import { startupFundLimit } from "./special-treatment-eras";
 import { specialTreatmentAgeIssue } from "./gift-special-age-gate";
 import { specialTreatmentDonorArgIssue } from "./gift-special-donor-gate";
 import type { SpecialTreatmentDonorArg } from "./gift-special-donor-gate";
+import { specialTreatmentExclusionIssue } from "./gift-special-exclusion-gate";
+import type { SpecialExclusionPrior } from "./gift-special-exclusion-gate";
 
 // 창업자금(§30의5)·가업승계(§30의6) 한도·공제·세율은 증여일 기준 연혁표(special-treatment-eras.ts)에서 읽는다.
 
@@ -96,6 +99,7 @@ export function calcStartupStream(
   creditInput: GiftTaxCreditInput,
   giftDate: string,
   donor: SpecialTreatmentDonorArg,
+  exclusionPriors: ReadonlyArray<SpecialExclusionPrior>,
   options: SpecialStreamOptions,
 ): SpecialStreamResult {
   const era = startupFundEraAt(giftDate);
@@ -105,6 +109,10 @@ export function calcStartupStream(
   // 증여자 요건 (§30의5① 괄호 — 부모 + 증여 당시 사망한 아버지나 어머니의 부모) — 연령 게이트보다 먼저
   const donorIssue = specialTreatmentDonorArgIssue("startup", donor, giftDate);
   if (donorIssue) return ineligibleStream(donorIssue.reason, donorIssue.warning);
+
+  // 중복 적용 배제 (§30의5⑭·§30의6⑦ — 다른 유형 특례 기록). 과세 기록 행("recorded")은 다시 묻지 않는다(상속 ⑧·⑫가 먼저 막는다)
+  const exclusionIssue = donor === "recorded" ? null : specialTreatmentExclusionIssue("startup", exclusionPriors, giftDate);
+  if (exclusionIssue) return ineligibleStream(exclusionIssue.reason, exclusionIssue.warning);
 
   // 연령 요건 (§30의5① — 2008.1.1. 전 증여 30세 이상이거나 혼인·부모 65세, 이후 18세·60세)
   const ageIssue = options.ageRequirementRecorded ? null : specialTreatmentAgeIssue("startup", creditInput, giftDate);
@@ -234,6 +242,7 @@ export function calcFamilyBusinessStream(
   creditInput: GiftTaxCreditInput,
   giftDate: string,
   donor: SpecialTreatmentDonorArg,
+  exclusionPriors: ReadonlyArray<SpecialExclusionPrior>,
   options: SpecialStreamOptions,
 ): SpecialStreamResult {
   const breakdown: CalculationStep[] = [];
@@ -243,6 +252,10 @@ export function calcFamilyBusinessStream(
   // 증여자 요건 (§30의6① — 부모의 범위는 2024.1.1. 전 자체 괄호, 이후 §30의5① 괄호) — 연령 게이트보다 먼저
   const donorIssue = specialTreatmentDonorArgIssue("family_business", donor, giftDate);
   if (donorIssue) return ineligibleStream(donorIssue.reason, donorIssue.warning);
+
+  // 중복 적용 배제 (§30의5⑭·§30의6⑦ — 다른 유형 특례 기록). 과세 기록 행("recorded")은 다시 묻지 않는다(상속 ⑧·⑫가 먼저 막는다)
+  const exclusionIssue = donor === "recorded" ? null : specialTreatmentExclusionIssue("family_business", exclusionPriors, giftDate);
+  if (exclusionIssue) return ineligibleStream(exclusionIssue.reason, exclusionIssue.warning);
 
   // 연령 요건 (§30의6① — 수증자 18세·부모 60세)
   const ageIssue = options.ageRequirementRecorded ? null : specialTreatmentAgeIssue("family_business", creditInput, giftDate);

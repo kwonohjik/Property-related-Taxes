@@ -43,6 +43,7 @@ import type { AggregationExcludedStreamResult } from "./gift-aggregation-exclude
 import { filingDeadlineIsoFrom } from "./inheritance-gift-filing-era";
 import { isNomineeGeneralStreamFiling, isPreAmendmentNomineeDate } from "./gift-nominee-trust-era";
 import { resolveSpecialAndOrdinaryStreams } from "./gift-special-stream-spill";
+import type { SpecialExclusionPrior } from "./gift-special-exclusion-gate";
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
 import type { EstateItem, GiftTaxCreditInput, GiftTaxInput } from "./types/inheritance-gift.types";
 import type { PriorGift } from "./types/inheritance-prior-gift.types";
@@ -106,6 +107,11 @@ export interface GiftStreamKeyFacts {
   donor: GiftDonorRelation;
   /** 상증법 §57① 단서 — donor가 grandparent일 때만 읽는다 */
   isSubstituteGift?: boolean;
+  /**
+   * §30의5⑭·§30의6⑦ 중복 적용 배제 판정용 — 동시증여는 모든 건의 특례 사전증여 행 합집합(엔진 gift-simultaneous.ts와 같은 값).
+   * 없으면 priorGiftsWithin10Years(단건은 그 건 목록이 곧 합집합이다).
+   */
+  specialExclusionPriors?: ReadonlyArray<SpecialExclusionPrior>;
 }
 
 /** 가산세·분납 게이트가 읽는 입력 — GiftTaxInput의 부분 집합(⑧은 폼에서, ⑩은 Zod 출력에서 같은 모양으로 만든다) */
@@ -157,6 +163,7 @@ export function detectGiftPenaltyStreamKeys(f: GiftStreamKeyFacts): GiftPenaltyS
           priorGiftsWithin10Years: f.priorGiftsWithin10Years,
           creditInput: { isFiledOnTime: true, ...f.creditInput, specialTreatment: f.specialTreatment },
           donor: { donor: f.donor, isSubstituteGift: f.isSubstituteGift },
+          specialExclusionPriors: f.specialExclusionPriors ?? f.priorGiftsWithin10Years ?? [],
         })
       : null;
     if (exact) {

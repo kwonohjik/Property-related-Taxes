@@ -35,6 +35,7 @@ import { calcStartupStream } from "./gift-special-stream-by-type";
 import { calcFamilyBusinessStream } from "./gift-special-stream-by-type";
 import type { SpecialStreamResult } from "./gift-special-stream-by-type";
 import type { SpecialStreamOptions } from "./gift-special-stream-by-type";
+import type { SpecialExclusionPrior } from "./gift-special-exclusion-gate";
 
 // 유형별 스트림 계산(증여자·연령·유형 요건 → 증여일 구간 한도·공제·세율)은 gift-special-stream-by-type.ts.
 export type { SpecialStreamResult, SpecialStreamOptions } from "./gift-special-stream-by-type";
@@ -192,6 +193,8 @@ export const SPECIAL_TREATMENT_CATEGORY_BLOCK_REASON: Record<
  * @param creditInput 증여세 세액공제 입력
  * @param giftDate 증여일 — 한도·공제·세율·연령 요건 구간(special-treatment-eras.ts)
  * @param donor 증여자 사실(§30의5①·§30의6① 증여자 요건) — 필수. 상속세 사전증여 행(과세 사실 기록)은 `"recorded"`
+ * @param exclusionPriors 중복 적용 배제(§30의5⑭·§30의6⑦) 판정용 사전증여 — 필수(빠진 호출부를 TypeScript가 잡게).
+ *   동시증여는 모든 건 목록의 특례 행 합집합(`specialExclusionPriorsUnion`). `"recorded"` 호출은 판정하지 않는다
  * @param options 상속세 사전증여 행(과세 사실 기록)은 `ageRequirementRecorded` — 연령 요건을 다시 묻지 않는다
  */
 export function calcSpecialTreatmentStream(
@@ -200,6 +203,7 @@ export function calcSpecialTreatmentStream(
   creditInput: GiftTaxCreditInput,
   giftDate: string,
   donor: SpecialTreatmentDonorArg,
+  exclusionPriors: ReadonlyArray<SpecialExclusionPrior>,
   options: SpecialStreamOptions = {},
 ): SpecialStreamResult {
   if (!creditInput.specialTreatment) {
@@ -220,22 +224,23 @@ export function calcSpecialTreatmentStream(
   }
 
   if (creditInput.specialTreatment === "startup") {
-    return calcStartupStream(specialItemsValue, specialPriors, creditInput, giftDate, donor, options);
+    return calcStartupStream(specialItemsValue, specialPriors, creditInput, giftDate, donor, exclusionPriors, options);
   }
-  return calcFamilyBusinessStream(specialItemsValue, specialPriors, creditInput, giftDate, donor, options);
+  return calcFamilyBusinessStream(specialItemsValue, specialPriors, creditInput, giftDate, donor, exclusionPriors, options);
 }
 
 /**
- * 특례 요건(증여자·연령·창업자금 투자 완료·가업 영위 10년) 충족 여부 — 금액과 무관하다. 결과 echo(`specialTreatmentEligible`)와
- * 같은 판정을 ⑤·⑧(연부연납 §71②2호 15년 상한 등)이 쓴다. 특례 미선택이면 false.
- * 증여자 사실은 필수 — 빠뜨린 호출부를 TypeScript가 잡게 한다.
+ * 특례 요건(증여자·중복 적용 배제·연령·창업자금 투자 완료·가업 영위 10년) 충족 여부 — 금액과 무관하다. 결과
+ * echo(`specialTreatmentEligible`)와 같은 판정을 ⑤·⑧(연부연납 §71②2호 15년 상한 등)이 쓴다. 특례 미선택이면 false.
+ * 증여자 사실·배제 판정용 사전증여(§30의5⑭·§30의6⑦)는 필수 — 빠뜨린 호출부를 TypeScript가 잡게 한다.
  */
 export function isSpecialTreatmentEligible(
   facts: SpecialTreatmentRequirementFacts,
   giftDate: string,
   donor: SpecialTreatmentDonorFacts,
+  exclusionPriors: ReadonlyArray<SpecialExclusionPrior>,
 ): boolean {
-  return calcSpecialTreatmentStream(0, [], { isFiledOnTime: false, ...facts }, giftDate, donor).isEligible;
+  return calcSpecialTreatmentStream(0, [], { isFiledOnTime: false, ...facts }, giftDate, donor, exclusionPriors).isEligible;
 }
 
 /** 특례 요건 판정에 쓰는 입력 — 금액·신고 여부 제외 */

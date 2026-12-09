@@ -10,6 +10,8 @@ import { unlistedStockDataSchema } from "./property-valuation-input-unlisted-dat
 import { familyBusinessInheritanceInputSchema } from "./family-business-inheritance-schema";
 import { refineInheritanceRequiredInputs } from "./inheritance-gift-required-refines";
 import { refineGiftTaxInput } from "./gift-tax-input-refine";
+import { prefixedRefinementCtx } from "./gift-tax-input-refine";
+import { specialExclusionPriorsUnion } from "@/lib/tax-engine/gift-special-exclusion-gate";
 import { isLateFilingWithinDeadline } from "@/lib/tax-engine/late-filing-reduction";
 import { lateFilingWithinDeadlineMessage } from "@/lib/tax-engine/late-filing-reduction";
 // 영농상속공제 사후관리 스키마 — 800줄 정책으로 sibling 분리(2026-06-07)
@@ -636,7 +638,7 @@ export const giftTaxInputObjectSchema = z
   });
 
 // 본문(T-12 귀속·재산 종류·U-17 가업자산상당액·대납 차단)은 `gift-tax-input-refine.ts` — 800줄 정책 분리
-export const giftTaxInputSchema = giftTaxInputObjectSchema.superRefine(refineGiftTaxInput);
+export const giftTaxInputSchema = giftTaxInputObjectSchema.superRefine((data, ctx) => refineGiftTaxInput(data, ctx));
 
 export type GiftTaxInputSchema = z.infer<typeof giftTaxInputSchema>;
 
@@ -664,16 +666,22 @@ export type GiftSubFormSchema = z.infer<typeof giftSubFormSchema>;
  * 구조:
  *   body = { ...GiftTaxInput(건0 필드들), simultaneousGiftForms: GiftTaxInput[] }
  */
-export const giftSimultaneousRequestSchema = giftTaxInputSchema
+export const giftSimultaneousRequestSchema = giftTaxInputObjectSchema
   .extend({
     /**
      * 동시증여 추가 건 배열 (건 1..).
      * 없으면 단건 경로 (하위호환).
      * ⑫ Zod 입력 객체 정의 — TS 미감지 → grep 자가 점검 필수.
+     * 건별 검사(refineGiftTaxInput — giftSubFormSchema와 같은 본문)는 아래 superRefine이 건 0과 함께 부른다 — §30의5⑭·§30의6⑦
+     * 중복 적용 배제는 모든 건의 특례 사전증여 행 합집합으로 판정해야 엔진(gift-simultaneous.ts)·⑧과 같은 답이 나온다.
      */
-    simultaneousGiftForms: z.array(giftSubFormSchema).optional(),
+    simultaneousGiftForms: z.array(giftTaxInputObjectSchema).optional(),
   })
   .superRefine((data, ctx) => {
+    const { simultaneousGiftForms: subs = [], ...main } = data;
+    const exclusionPriors = specialExclusionPriorsUnion([main.priorGiftsWithin10Years, ...subs.map((s) => s.priorGiftsWithin10Years)]);
+    refineGiftTaxInput(main, ctx, exclusionPriors);
+    subs.forEach((sub, i) => refineGiftTaxInput(sub, prefixedRefinementCtx(ctx, ["simultaneousGiftForms", i]), exclusionPriors));
     // 다건 경로 차단 조합 — calcSimultaneousGifts는 calcGiftTax(대납 미지원) 호출.
     // simultaneousGiftForms 있을 때 건 0 또는 추가 건의 donorPaysGiftTax=true 차단.
     if (data.simultaneousGiftForms && data.simultaneousGiftForms.length > 0) {
