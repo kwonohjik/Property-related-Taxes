@@ -83,6 +83,7 @@ export function effectiveOwnershipType(form: FormState): FormState["ownershipTyp
 
 /**
  * recompute(§118 본문 — 직전 과세표준 재산정) 선택지를 여는 대상: 건축물·선박·항공기·토지(종합합산·별도합산·종합합산 이관분이 있는 분리과세).
+ * 선박·항공기는 시행령 §118에 계산방법 명문이 없어(1호 토지·2호 주택 및 건축물만) 건축물 방법을 따른다(엔진 상한 적용 시 고지).
  * Step 3 위젯·④ 변환·⑧(`validateStep(3)`)이 같은 술어를 쓴다(UI 통과↔변환 누락 모순 방지).
  * 별도합산·분리과세 이관은 엔진이 분류별(별도합산분 또는 분리과세분 · 종합합산 이관분) 직전 세율로 재산정한다(`property-land-split-tax.ts`).
  */

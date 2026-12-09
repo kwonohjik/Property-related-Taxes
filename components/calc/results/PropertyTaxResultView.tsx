@@ -34,6 +34,7 @@ import {
   type PropertyPrintSectionId,
 } from "@/lib/print/property-print-sections";
 import { PROPERTY } from "@/lib/tax-engine/legal-codes";
+import { VESSEL_AIRCRAFT_CAP_METHOD_NOTICE } from "@/lib/tax-engine/property-tax-housing-cap";
 
 function formatKRW(amount: number): string {
   return amount.toLocaleString("ko-KR");
@@ -370,6 +371,9 @@ export function PropertyTaxResultView({ result }: Props) {
   const houseSplitDistribution = result.houseSplitDistribution;
 
   const capApplied = determinedTax < calculatedTaxBeforeCap;
+  // 선박·항공기 상한 — 시행령 §118에 계산방법 명문 없음(엔진 고지와 같은 단일 소스). 근거 표기를 §122로
+  const capMethodUnstated = allWarnings.includes(VESSEL_AIRCRAFT_CAP_METHOD_NOTICE);
+  const CAP_METHOD_UNSTATED_BASIS = "§122 · 계산방법 시행령 명문 없음";
 
   const [pdfBusy, setPdfBusy] = useState(false);
   const [selectedPrintIds, setSelectedPrintIds] = useState<Set<string>>(
@@ -538,7 +542,7 @@ export function PropertyTaxResultView({ result }: Props) {
             <>
               {taxCapMode === "recompute" && recomputeDetail ? (
                 <TaxRow
-                  label={`직전연도(${recomputeDetail.priorYear}) 재산정 (§118 본문)`}
+                  label={`직전연도(${recomputeDetail.priorYear}) 재산정 (${capMethodUnstated ? CAP_METHOD_UNSTATED_BASIS : "§118 본문"})`}
                   amount={recomputeDetail.recomputedTax}
                   sub
                   note={
@@ -564,6 +568,8 @@ export function PropertyTaxResultView({ result }: Props) {
                     note={
                       housingTransitionalCap
                         ? "부칙 제15조 — 종전 §122 세부담상한"
+                        : capMethodUnstated
+                        ? CAP_METHOD_UNSTATED_BASIS
                         : "§118 단서"
                     }
                   />

@@ -168,7 +168,7 @@ export interface FormState {
   previousYearTax: string;
   /** 직전연도 도시지역분(§112①2호) — 비주택 direct 모드 + 도시지역(§122 각각 상한) */
   previousYearUrbanTax: string;
-  /** 직전연도 과세표준 (원) — recompute 모드(§118 본문, 비주택 building·vessel·aircraft·종합합산) */
+  /** 직전연도 과세표준 (원) — recompute 모드(§118 본문, 비주택 building·종합합산 등 · vessel·aircraft는 §118 명문 없음 — 건축물 방법을 따름) */
   previousYearTaxBase: string;
   /** 세부담상한 모드 — "direct"(직전 세액 직접입력) | "recompute"(직전 과세표준 재산정) */
   taxCapMode: "direct" | "recompute";

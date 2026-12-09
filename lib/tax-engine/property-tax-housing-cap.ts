@@ -147,7 +147,26 @@ export function resolveHousingCapRate(publishedPrice: number): number {
 }
 
 /**
+ * 선박·항공기 — 세부담상한(§122) 직전 연도 세액 상당액의 계산방법이 시행령 §118에 없는 물건.
+ * 시행령 §118은 1호 토지·2호 주택 및 건축물만 정한다(2026.12.3. 시행본). Step 3 라디오 라벨·결과 카드 근거 표기와 같은 술어.
+ */
+export function isCapMethodUnstatedObject(objectType: string | undefined): boolean {
+  return objectType === "vessel" || objectType === "aircraft";
+}
+
+/**
+ * 선박·항공기 상한 적용 시 고지 (RO2612 별건 5). 계산은 유지한다 — 법 §122 본문은 주택만 빼고 「해당 재산」에 상한을 정했고,
+ * 위임받은 시행령의 계산방법만 비어 있다. 결과 화면은 warnings에 이 문구가 있는지로 근거 표기를 바꾼다(단일 소스).
+ */
+export const VESSEL_AIRCRAFT_CAP_METHOD_NOTICE =
+  `선박·항공기 세부담상한(${PROPERTY.TAX_CAP})의 직전 연도 세액 상당액 계산방법은 ${PROPERTY.TAX_CAP_URBAN_METHOD}에 명문이 없습니다 — ` +
+  "시행령은 토지(1호)와 주택 및 건축물(2호)의 계산방법만 정합니다. " +
+  "이 계산은 직접 입력이면 직전 연도에 실제 과세된 세액을, 재산정이면 직전 과세표준 × 직전 연도 세율(건축물 계산방법을 따름)을 기준으로 150% 상한을 적용했습니다. " +
+  "조례 세율·감면이 있으면 재산정 값이 실제 과세 세액과 다를 수 있으니, 관할 시·군·구의 적용 방식은 확인 필요합니다.";
+
+/**
  * 비주택 세부담상한 (지방세법 §122) — 토지·건축물·선박·항공기 직전연도 세액상당액 150%.
+ * 선박·항공기는 상한이 실제로 걸릴 때(결정세액 < 산출세액)만 계산방법 명문 없음 고지를 붙인다.
  * 주택은 §122 단서로 배제(주택 경과조치는 applyHousingTransitionalCap이 별도 처리).
  * 전년도 세액 미입력(비주택) 시 상한 미적용 + warnings.
  */
@@ -195,6 +214,9 @@ export function applyTaxCap(
   const capRate = PROPERTY_CONST.TAX_CAP_RATE_LAND; // 150%
   const capLimit = applyRate(previousYearTax, capRate);
   const determinedTax = Math.min(calculatedTax, capLimit);
+  if (isCapMethodUnstatedObject(objectType) && determinedTax < calculatedTax) {
+    warnings.push(VESSEL_AIRCRAFT_CAP_METHOD_NOTICE);
+  }
 
   return { determinedTax, taxCapRate: capRate, warnings, legalBasis: PROPERTY.TAX_CAP };
 }
