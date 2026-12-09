@@ -264,7 +264,7 @@ describe("상한 단위 — calcInheritanceTaxCredits", () => {
         ],
         ...ST,
       },
-      heirGiftCreditBasis: new Map([["g", { payableTaxShare: 1_300_000_000, taxBaseShare: 1_000 }]]),
+      heirGiftCreditBasis: new Map([["g", { distributableTax: 1_300_000_000, computedTaxShareDenominator: 1_000, surcharge: 0, taxBaseShare: 1_000 }]]),
     });
     expect(r.giftTaxCredit).toBe(1_100_000_000);
     expect(r.shortTermReinheritCredit).toBe(0);

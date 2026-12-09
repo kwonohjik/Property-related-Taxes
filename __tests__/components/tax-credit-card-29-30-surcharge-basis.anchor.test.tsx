@@ -66,7 +66,7 @@ describe("§30 상한 0 — 사유 표시", () => {
       shortTermReinheritYears: 1,
       shortTermReinheritTaxPaid: 2_000_000_000,
     },
-    heirGiftCreditBasis: new Map([["g", { payableTaxShare: 1_300_000_000, taxBaseShare: 1_000 }]]),
+    heirGiftCreditBasis: new Map([["g", { distributableTax: 1_300_000_000, computedTaxShareDenominator: 1_000, surcharge: 0, taxBaseShare: 1_000 }]]),
   });
 
   it("K3 §30 0원 행과 상한 산식·사유가 보인다", () => {

@@ -129,9 +129,9 @@ describe("교재 사례 2 — 상속인·영리법인 증여세액공제 계산 
     expect(r.perHeir.s2.computedTaxShare).toBe(38_235_294);
   });
 
-  it("⑫ 장남 증여세액공제 340,000,000 (한도 477,941,177 — 교재 476은 끝자리 절사, 공제액 영향 없음)", () => {
+  it("⑫ 장남 증여세액공제 340,000,000 (한도 477,941,176 — 교재와 같음 · ⑪을 반올림 전 유리수로 두고 한 번만 반올림)", () => {
     expect(r.perHeir.s1.priorGiftCredit).toBe(340_000_000);
-    expect(r.perHeir.s1.priorGiftCreditLimit).toBe(477_941_177);
+    expect(r.perHeir.s1.priorGiftCreditLimit).toBe(477_941_176);
   });
 
   it("⑮ 납부할 세액: 111,264,706 · 152,347,059 · 37,088,235 (합계 300,700,000)", () => {
@@ -172,12 +172,12 @@ describe("집행기준 28-20의4-2 — 증여세액공제 계산사례", () => {
     expect(r.perHeir.s1.priorGiftCredit).toBe(12_250_000);
   });
 
-  it("화면 경로(증여 과세표준 미입력·기납부 1,300만 > 한도): 요약 §28 = §28② 후단 상속인별 한도 6,999,999 · 결정세액 = 상속인별 합", () => {
+  it("화면 경로(증여 과세표준 미입력·기납부 1,300만 > 한도): 요약 §28 = §28② 후단 상속인별 한도 7,000,000 · 결정세액 = 상속인별 합", () => {
     // 상속공제는 엔진이 일괄 5억 + 배우자 최소 5억으로 산정 → 과세표준 95,000,000 · 산출세액 9,500,000.
     // 수증자(장남)가 상속인이라 §28② 후단 상속인별 한도 = round((⑪ + *4) × 증여 과세표준 70,000,000 / 장남 과세표준 상당액)
     //   (할증 없음 → ⑪만). 증여 과세표준은 자동 도출(1억 − 3천만) — 증여재산가액 1억을 쓰면 10,000,000 > 산출세액.
-    // 공식 사례값(전단 산식 9,500,000 × 7천만 / 9,500만 = 7,000,000)과 1원 차이 — 엔진 이중 반올림:
-    //   ⑪(산출세액 배부)을 먼저 반올림한 뒤 ⑫b 한도를 다시 반올림한다. 결정세액 2,250,000은 같다.
+    // 공식 사례값(9,500,000 × 7천만 / 9,500만 = 7,000,000)과 같다 — ⑪(산출세액 배부)을 반올림 전 유리수로 두고
+    //   ⑫b 한도를 한 번만 반올림한다(반올림한 ⑪로 다시 반올림하면 이중 반올림으로 6,999,999).
     const rows: PriorGift[] = [
       { giftDate: "2008-04-01", isHeir: true, doneeId: "s1", doneeRelation: "lineal_descendant", giftAmount: 100_000_000, giftTaxPaid: 13_000_000 },
     ];
@@ -196,12 +196,14 @@ describe("집행기준 28-20의4-2 — 증여세액공제 계산사례", () => {
     const r = calcInheritanceTax(input);
     expect(r.taxBase).toBe(95_000_000);
     expect(r.computedTax).toBe(9_500_000);
-    // §28② 후단 상속인별 한도 = 6,999,999 — 공식 사례 7,000,000과 1원 차이(엔진 이중 반올림 · 배부표 ⑫c와 같은 값)
-    expect(r.creditDetail?.giftTaxCredit).toBe(6_999_999);
+    // §28② 후단 상속인별 한도 = 7,000,000 — 공식 사례값 · 배부표 ⑫c와 같은 값
+    expect(r.creditDetail?.giftTaxCredit).toBe(7_000_000);
     expect(r.creditDetail?.foreignTaxCredit).toBe(0);
-    expect(r.finalTax).toBe(2_250_000);
+    // 결정세액 2,249,999 — §69가 아직 상속인별 반올림 합(250,001)이라 공식값 2,250,000보다 1원 적다
+    //   (§69 총액 반올림 커밋에서 2,250,000으로 돌아간다)
+    expect(r.finalTax).toBe(2_249_999);
     const per = Object.values(r.heirAllocationResult!.perHeir);
     expect(per.reduce((s, h) => s + h.finalTax, 0)).toBe(r.finalTax);
-    expect(r.heirAllocationResult!.perHeir.s1.priorGiftCredit).toBe(6_999_999);
+    expect(r.heirAllocationResult!.perHeir.s1.priorGiftCredit).toBe(7_000_000);
   });
 });

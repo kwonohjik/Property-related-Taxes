@@ -18,7 +18,8 @@
  *   용어다 — 할증을 넣는다(사용자 결정 2026-12-09). 결정 당시 근거로 적은 「전단도 산출세액 + 할증을 쓴다」는
  *   전제는 이후 정정(전단 = §26 산출세액, 할증 제외 — inheritance-gift-tax-credit.ts)으로 사라졌고 결정 자체는 유지한다.
  * ⑪·*4·「과세표준 상당액」은 상속인별 배부 엔진(inheritance-allocation.ts)이 만든 값을 쓰고, 한도 산식·반올림도
- * 배부표 ⑫b와 같게 둔다(round-half-up — PDF 책 1867). 그래야 Σ⑬ = 요약 §69 기준이 되어 배부표와 결정세액이 맞는다.
+ * 배부표 ⑫b와 같은 함수(heirPriorGiftCreditLimit — ⑪을 반올림 전 유리수로 두고 한 번만 round-half-up)로 둔다.
+ * 그래야 Σ⑬ = 요약 §69 기준이 되어 배부표와 결정세액이 맞는다.
  *
  * 2001.1.1. 전 상속개시분은 구 §28② 후단 재산가액 비율 — 배부 엔진이 basis.valueRatio를 채우고 한도는
  * heirValueRatioLimit(inheritance-gift-credit-value-ratio.ts — 배부 ⑫b·흡수자와 같은 함수)로 낸다.
@@ -29,7 +30,7 @@
  * Pure Engine.
  */
 
-import { bigIntRoundDiv } from "./inheritance-allocation-corporate";
+import { heirPriorGiftCreditLimit } from "./inheritance-allocation-corporate";
 import type { HeirAllocationResult } from "./types/inheritance-allocation-result.types";
 import type { PriorGift } from "./types/inheritance-gift.types";
 import { heirValueRatioLimit } from "./inheritance-gift-credit-value-ratio";
@@ -37,8 +38,12 @@ import type { HeirValueRatioBasis } from "./inheritance-gift-credit-value-ratio"
 
 /** 상속인·수유자별 §28② 후단 한도 기준값 (배부 엔진 산출) */
 export interface HeirGiftCreditBasis {
-  /** 각자가 납부할 상속세액 = ⑪ 산출세액 배부 + 그 상속인 §27 할증(*4) */
-  payableTaxShare: number;
+  /** 배부대상 산출세액 — ⑪ = 이 값 × 과세표준 상당액 / computedTaxShareDenominator (반올림 전) */
+  distributableTax: number;
+  /** ⑪ 산출세액 배부 분모 */
+  computedTaxShareDenominator: number;
+  /** 그 상속인 §27 할증(*4) — 각자가 납부할 상속세액 = ⑪ + *4 */
+  surcharge: number;
   /** ⑥ 과세표준 상당액(상증령 §3①1호) */
   taxBaseShare: number;
   /** 2001.1.1. 전 상속개시분 — 구 §28② 후단 재산가액 비율 기준값. 있으면 위 두 값 대신 이것으로 한도를 낸다 */
@@ -54,7 +59,7 @@ export interface HeirLimitedGiftCredit {
   giftTaxBase: number;
   /** 같은 증여의 증여재산가액 합 (2001.1.1. 전 상속개시분 한도 분자) */
   giftValue: number;
-  /** §28② 후단 한도 = round((⑪ + *4) × 증여 과세표준 / 과세표준 상당액) — 2001.1.1. 전 개시분은 heirValueRatioLimit */
+  /** §28② 후단 한도 = round((⑪ + *4) × 증여 과세표준 / 과세표준 상당액) — ⑪은 반올림 전 유리수 · 2001.1.1. 전 개시분은 heirValueRatioLimit */
   limit: number;
   /** Min(증여세, 한도) */
   credit: number;
@@ -71,7 +76,9 @@ export function heirGiftCreditBasisFrom(
   for (const p of Object.values(allocation.perHeir)) {
     if (p.isTaxPayer !== true) continue;
     basis.set(p.heirId, {
-      payableTaxShare: p.computedTaxShare + p.generationSkipSurcharge,
+      distributableTax: allocation.distributableTax,
+      computedTaxShareDenominator: allocation.computedTaxShareDenominator,
+      surcharge: p.generationSkipSurcharge,
       taxBaseShare: p.taxBaseShare,
       ...(vr
         ? {
@@ -111,9 +118,7 @@ export function calcHeirLimitedGiftCredits(
     const b = basis.get(doneeId)!;
     const limit = b.valueRatio
       ? heirValueRatioLimit(b.valueRatio, giftValue)
-      : b.taxBaseShare > 0 && giftTaxBase > 0
-        ? bigIntRoundDiv(BigInt(b.payableTaxShare) * BigInt(giftTaxBase), BigInt(b.taxBaseShare))
-        : 0;
+      : heirPriorGiftCreditLimit({ ...b, giftTaxBase });
     return { doneeId, giftTax, giftTaxBase, giftValue, limit, credit: Math.min(giftTax, limit) };
   });
 }

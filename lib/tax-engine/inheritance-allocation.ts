@@ -32,6 +32,7 @@ import {
   bigIntRoundDiv,
   buildCorporateRow,
   balanceAllocationTotals,
+  heirPriorGiftCreditLimit,
 } from "./inheritance-allocation-corporate";
 import { allocateOtherCredits } from "./inheritance-allocation-other-credits";
 import { allocateCulturalDeferral } from "./inheritance-allocation-cultural-deferral";
@@ -529,11 +530,14 @@ export function calcHeirAllocation(
         if (generalGiftTax > 0) priorGiftCredit = Math.min(generalGiftTax, priorGiftCreditLimitForEcho);
       }
     } else if (!giftCreditExcludedByThreshold && taxBaseShare > 0 && generalGiftTaxBase > 0) {
-      // PDF 책 안분 round-half-up — BigInt floor는 1원 차이 발생
-      priorGiftCreditLimitForEcho = bigIntRoundDiv(
-        BigInt(computedTaxShare + surchargeForHeir) * BigInt(generalGiftTaxBase),
-        BigInt(taxBaseShare),
-      );
+      // PDF 책 안분 round-half-up — ⑪은 반올림 전 유리수로 두고 한 번만 반올림(이중 반올림 1원 차이 방지)
+      priorGiftCreditLimitForEcho = heirPriorGiftCreditLimit({
+        distributableTax,
+        computedTaxShareDenominator,
+        taxBaseShare,
+        surcharge: surchargeForHeir,
+        giftTaxBase: generalGiftTaxBase,
+      });
       if (generalGiftTax > 0) {
         priorGiftCredit = Math.min(generalGiftTax, priorGiftCreditLimitForEcho);
       }
