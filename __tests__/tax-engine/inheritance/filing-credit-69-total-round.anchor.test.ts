@@ -16,6 +16,7 @@ import { describe, it, expect } from "vitest";
 import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
 import { allocateFilingCreditByLargestRemainder } from "@/lib/tax-engine/inheritance-allocation-filing-credit";
 import { calcFilingCredit } from "@/lib/tax-engine/credits/filing-credit";
+import { calcInheritanceTaxCredits } from "@/lib/tax-engine/inheritance-gift-tax-credit";
 import { EXAMPLE_INPUT, HEIR_ID } from "./fixtures/comprehensive-case-pdf.fixture";
 import type {
   EstateItem,
@@ -104,6 +105,31 @@ describe("문00 종합사례 — 책 1867 총액 31,971,966 · 책 1859 표 상�
     expect(fc(r, HEIR_ID.granddaughter)).toBe(2_952_436);
     expect(sum14(r)).toBe(31_971_966);
     expect(sum15(r)).toBe(r.finalTax);
+  });
+
+  it("결과 breakdown 「신고세액공제 (3%)」 행 31,971,966 = creditDetail.filingCredit — 끝수 .94라 절사면 31,971,965", () => {
+    // 김남산은 끝수가 없어 반올림 방식을 가리지 못한다. creditDetail·finalTax는 reconcile이 Σ⑭로 다시 맞추므로
+    // 요약 §69의 roundHalfUp 배선은 reconcile이 고치지 않는 이 행에서만 드러난다(RO2612 별건 1 리뷰).
+    const row = r.breakdown.find((s) => s.label === "신고세액공제 (3%)");
+    expect(row?.amount).toBe(31_971_966);
+    expect(row?.amount).toBe(r.creditDetail.filingCredit);
+  });
+});
+
+describe("calcInheritanceTaxCredits 요약 §69 — 배부표 없이 직접 호출해도 총액 반올림", () => {
+  it("기준 1,065,732,198 × 3% = 31,971,965.94 → 31,971,966 (절사면 31,971,965)", () => {
+    // 가드 불일치·배부표 없는 경로는 reconcile이 요약 §69를 덮어쓰지 않아 이 값이 그대로 결과가 된다
+    const credit = calcInheritanceTaxCredits({
+      creditInput: { isFiledOnTime: true },
+      computedTax: 1_065_732_198,
+      generationSkipSurcharge: 0,
+      taxableEstateValue: 3_000_000_000,
+      taxBase: 2_900_000_000,
+      deathDate: "2023-03-05",
+    });
+    expect(credit.filingCreditBase).toBe(1_065_732_198);
+    expect(credit.filingCredit).toBe(31_971_966);
+    expect(credit.breakdown.find((s) => s.label === "신고세액공제 (3%)")?.amount).toBe(31_971_966);
   });
 });
 
