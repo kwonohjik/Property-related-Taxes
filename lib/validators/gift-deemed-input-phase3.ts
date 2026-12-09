@@ -182,13 +182,14 @@ export const valueIncreaseSchema = z.object({
   acquisitionCost: z.number().nonnegative(),
   normalIncrease: z.number().nonnegative(),
   contribution: z.number().nonnegative(),
-  // echo (적용요건 표시 — 산식 무관)
-  acquisitionCause: z.enum(["gift", "inside_info", "borrowed_funds"]).optional(),
+  // 적용요건 — 취득사유(non_related)·날짜(5년)·isFraudulent(§42의3③)가 과세 여부를 가른다
+  acquisitionCause: z.enum(["gift", "inside_info", "borrowed_funds", "non_related"]).optional(),
   valueIncreaseReason: z
     .enum(["development", "form_change", "partition", "license", "kotc_registration", "konex_listing", "similar"])
     .optional(),
   acquisitionDate: z.string().optional(),
   eventDate: z.string().optional(),
+  isFraudulent: z.boolean().optional(),
 });
 // §45의5 주주 행 Zod (엔진 SpecificCorpShareholder에 대응)
 const scRelationSchema = z.enum([

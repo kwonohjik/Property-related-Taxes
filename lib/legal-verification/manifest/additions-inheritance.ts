@@ -430,6 +430,12 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    id: "INH.GIFT_DEEMED_VALUE_INCREASE_FRAUD",
+    citation: "상증법 §42의3③",
+    keywords: ["거짓이나 그 밖의 부정한 방법으로 증여세를 감소시킨 것으로 인정되는 경우", "특수관계인이 아닌 자 간의 증여에 대해서도", "기간에 관한 규정은 없는 것으로 본다"],
+    keywordMode: "ALL",
+  },
+  {
     id: "INH.GIFT_DEEMED_DUP_EXCLUSION",
     citation: "상증법 §43",
     keywords: ["증여세 과세특례", "이익이 가장 많게 계산되는 것 하나만을 적용", "둘 이상 동시에 적용되는 경우"],

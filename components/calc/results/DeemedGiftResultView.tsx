@@ -694,6 +694,11 @@ export function DeemedGiftResultView({
               {result.valueIncreaseDetail.withinFiveYears ? "○" : "✕ (초과)"}
             </p>
           )}
+          {result.valueIncreaseDetail.isFraudulent && (
+            <p className="text-xs text-rose-700 dark:text-rose-300" data-testid="deemed-vi-fraud-echo">
+              거짓·부정한 방법 해당 (§42의3③) — 5년 기간 제한 없음 · 특수관계인 아닌 자 간에도 적용
+            </p>
+          )}
           {result.valueIncreaseDetail.isExchangeListingNotice && (
             <div className="mt-1 rounded-md border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 px-2 py-1.5 text-xs text-amber-700 dark:text-amber-300" data-testid="deemed-vi-exchange-notice">
               ⚠ 현행 §42의3은 K-OTC 등록·코넥스 상장만 해당. 유가증권·코스닥시장 상장 이익은 §41의3 상장이익으로 과세됩니다.

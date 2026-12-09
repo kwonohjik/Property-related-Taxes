@@ -89,7 +89,7 @@ describe("§42의3 계산사례 anchor (시행령 §32의3)", () => {
     expect(r.valueIncreaseDetail?.withinFiveYears).toBe(true);
   });
 
-  it("[VI-5YR-OVER] 취득~사유발생 6년 → 5년 초과 echo (deemedGiftValue·applied 불변)", () => {
+  it("[VI-5YR-OVER] 취득~사유발생 6년 → 5년 초과 → 과세 제외 (§42의3①·집행기준 42의3-32의3-2)", () => {
     const r = calcValueIncreaseGift({
       currentValue: 2_000_000_000,
       acquisitionCost: 100_000_000,
@@ -100,8 +100,8 @@ describe("§42의3 계산사례 anchor (시행령 §32의3)", () => {
     });
     expect(r.valueIncreaseDetail?.holdingYears).toBe(6);
     expect(r.valueIncreaseDetail?.withinFiveYears).toBe(false);
-    expect(r.deemedGiftValue).toBe(1_870_000_000); // 5년 초과여도 산식·applied 차단 안 함(echo만)
-    expect(r.applied).toBe(true);
+    expect(r.deemedGiftValue).toBe(0); // 5년 초과·§42의3③ 아님 → 과세요건 불충족
+    expect(r.applied).toBe(false);
   });
 
   it("[VI-NO-ECHO] 사유·날짜 미입력 → valueIncreaseDetail undefined (기존 동작 보존)", () => {
