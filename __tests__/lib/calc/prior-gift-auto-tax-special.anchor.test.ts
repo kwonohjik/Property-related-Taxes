@@ -39,7 +39,9 @@ const row = (giftDate: string, giftAmount: number, type: Kind | undefined, over:
   ...over,
 });
 
-const MAX = { isFiledOnTime: false, startupNewHiresAtLeast10: true, familyBusinessYears: 30 } as const;
+// 증여세 계산기에서 연령 요건(§30의5①·§30의6①)을 갖춘 같은 증여 — 사전증여 행 자동값은 연령을 다시 묻지 않는다
+const AGES_MET = { specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65 } as const;
+const MAX = { isFiledOnTime: false, startupNewHiresAtLeast10: true, familyBusinessYears: 30, ...AGES_MET } as const;
 const stream = (type: Kind, amount: number, date: string, priors: PriorGift[] = []) =>
   calcSpecialTreatmentStream(amount, priors, { ...MAX, specialTreatment: type }, date).finalTax;
 
@@ -66,7 +68,7 @@ describe("특례 행 1건 — 증여일 시행본 특례 공제·세율 (최대 
   });
 
   it("2016 창업 40억은 최소 한도(30억)로 자르지 않는다", () => {
-    const minLimit = calcSpecialTreatmentStream(40 * EOK, [], { isFiledOnTime: false, specialTreatment: "startup" }, "2016-06-01");
+    const minLimit = calcSpecialTreatmentStream(40 * EOK, [], { isFiledOnTime: false, specialTreatment: "startup", ...AGES_MET }, "2016-06-01");
     expect(minLimit.finalTax).toBe(250_000_000);
     expect(autoComputePriorGiftTaxInList([row("2016-06-01", 40 * EOK, "startup")], 0)).toBe(350_000_000);
   });

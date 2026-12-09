@@ -258,9 +258,10 @@ export function specialPriorGiftTaxAt(gifts: readonly PriorGift[], index: number
       specialTreatment: t.specialTreatmentType,
       startupNewHiresAtLeast10: true,
       familyBusinessYears: 30,
-      // 사전증여 행은 「특례로 과세된 회차」의 기록이다 — 스트림에 적격 요건(연령 등) 게이트가 생기면 여기서는 충족으로 넘긴다.
     },
     t.giftDate,
+    // 사전증여 행은 「특례로 과세된 회차」의 기록이다 — 연령 요건(§30의5①·§30의6①)을 다시 묻지 않는다.
+    { ageRequirementRecorded: true },
   ).finalTax;
 }
 

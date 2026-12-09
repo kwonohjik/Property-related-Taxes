@@ -25,6 +25,7 @@ import {
   giftInstallmentFilingDeadline,
   giftInstallmentMaxYearsFor,
 } from "@/lib/calc/gift-installment";
+import { giftInstallmentFamilyBusinessSpecial } from "@/lib/calc/gift-installment";
 
 export function GiftInstallmentSection({
   form,
@@ -40,7 +41,7 @@ export function GiftInstallmentSection({
   const appliedBefore2020 = filing !== "" && filing < "2020-02-11";
   const permittedBefore2023 = filing !== "" && filing < "2023-02-28";
   // 15년 상한과 같은 판정 — 신청할 수 있는 마지막 날(§5① 연장 신고기한)이 2024.1.1. 전이면 5년
-  const specialPre2024 = form.specialTreatment === "family_business" && filing !== "" && maxYears < 15;
+  const specialPre2024 = giftInstallmentFamilyBusinessSpecial(form) && filing !== "" && maxYears < 15;
 
   return (
     <div data-testid="gift-installment-section">

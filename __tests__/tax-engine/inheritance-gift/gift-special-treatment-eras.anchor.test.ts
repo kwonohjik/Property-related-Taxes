@@ -40,10 +40,10 @@ const fbStock = (value: number, extra: Partial<EstateItem> = {}): EstateItem =>
   ({ id: "s", category: "unlisted_stock", name: "가업주식", marketValue: value, corporateTotalAssets: value, ...extra }) as EstateItem;
 const cash = (value: number): EstateItem => ({ id: "c", category: "cash", name: "현금", marketValue: value }) as EstateItem;
 
-const FB = (years: number): GiftTaxCreditInput => ({ isFiledOnTime: true, specialTreatment: "family_business", familyBusinessYears: years });
+const FB = (years: number): GiftTaxCreditInput => ({ isFiledOnTime: true, specialTreatment: "family_business", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65, familyBusinessYears: years });
 const STARTUP = (hires: boolean): GiftTaxCreditInput => ({
   isFiledOnTime: true,
-  specialTreatment: "startup",
+  specialTreatment: "startup", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65,
   startupInvestmentCompleted: true,
   startupNewHiresAtLeast10: hires,
 });

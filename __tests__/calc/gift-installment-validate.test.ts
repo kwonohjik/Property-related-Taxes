@@ -13,6 +13,11 @@ const base: GiftInstallmentSlice = {
   giftDate: "2025-04-10",
   statutoryDeadline: "",
   specialTreatment: "",
+  // 가업승계를 고른 사례에서 특례 요건(연령 §30의6①·영위 10년)을 갖춘 사실 — §71②2호가 15년은 적격일 때만
+  startupInvestmentCompleted: false,
+  familyBusinessYears: "",
+  specialTreatmentDoneeAge: "30",
+  specialTreatmentDonorAge: "65",
   installmentEnabled: true,
   installmentYears: "5",
   installmentPermitDate: "",
@@ -35,6 +40,25 @@ describe("신고기한·기간 상한", () => {
     expect(
       giftInstallmentMaxYearsFor({ ...base, giftDate: "2023-08-10", specialTreatment: "family_business" }),
     ).toBe(5);
+  });
+});
+
+describe("§71②2호가 15년 — 「§30의6에 따른 과세특례를 적용받은 증여재산」(적격일 때만, RO2612 확인 필요 4)", () => {
+  const FB = { ...base, specialTreatment: "family_business" };
+  it("GV-2a 연령 미충족(수증자 17세)·미입력·영위 10년 미만 → 일반 증여세 폴백이라 5년", () => {
+    expect(giftInstallmentMaxYearsFor(FB)).toBe(15);
+    expect(giftInstallmentMaxYearsFor({ ...FB, specialTreatmentDoneeAge: "17" })).toBe(5);
+    expect(giftInstallmentMaxYearsFor({ ...FB, specialTreatmentDonorAge: "59" })).toBe(5);
+    expect(giftInstallmentMaxYearsFor({ ...FB, specialTreatmentDoneeAge: "", specialTreatmentDonorAge: "" })).toBe(5);
+    expect(giftInstallmentMaxYearsFor({ ...FB, familyBusinessYears: "5" })).toBe(5);
+    expect(giftInstallmentError({ ...FB, specialTreatmentDoneeAge: "17", installmentYears: "15" })).toContain("1~5년");
+  });
+
+  it("GV-2b 수증자 나이는 주민등록번호(증여일 기준 만 나이)가 우선 — 직접 입력 30세여도 주민번호로 17세면 5년", () => {
+    // 2008-01-01생(3 = 2000년대 남) → 2025-04-10 만 17세
+    expect(giftInstallmentMaxYearsFor({ ...FB, doneeResidentNumber: "080101-3" })).toBe(5);
+    // 1990-01-01생 → 만 35세
+    expect(giftInstallmentMaxYearsFor({ ...FB, doneeResidentNumber: "900101-1", specialTreatmentDoneeAge: "" })).toBe(15);
   });
 });
 

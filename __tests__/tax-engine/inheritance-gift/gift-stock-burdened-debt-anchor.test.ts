@@ -68,7 +68,7 @@ function makeInput(overrides: Partial<GiftTaxInput>): GiftTaxInput {
 function familyCredit(
   overrides: Partial<GiftTaxCreditInput> = {},
 ): GiftTaxCreditInput {
-  return { ...BASE_CREDIT, specialTreatment: "family_business", ...overrides };
+  return { ...BASE_CREDIT, specialTreatment: "family_business", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65, ...overrides };
 }
 
 describe("§47① 주식 부담부증여 — 특례(가업승계) 스트림 채무 차감", () => {

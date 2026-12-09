@@ -215,6 +215,12 @@ export interface GiftTaxResult extends TaxResultMeta {
   specialTreatmentType?: "startup" | "family_business";
 
   /**
+   * 특례 요건 충족 echo — 연령(§30의5①·§30의6①)·창업자금 투자 완료·가업 영위 10년을 모두 갖춰 특례 스트림이 성립했는가.
+   * false면 특례 자산 전액을 일반 증여세로 계산했다. 연부연납 §71②2호가 15년은 이 값이 true인 가업승계만. 특례 미선택 시 undefined.
+   */
+  specialTreatmentEligible?: boolean;
+
+  /**
    * 일반 스트림 세액 (§47·§53·§56·§57·§58·§69 일반 과세).
    *
    * specialTreatment 미선택 시 computedTax와 동일(단일 스트림).

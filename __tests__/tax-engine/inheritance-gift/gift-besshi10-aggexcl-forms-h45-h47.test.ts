@@ -89,7 +89,7 @@ const twoStream: GiftTaxInput = {
   isGenerationSkip: false,
   isMinorDonee: false,
   deductionInput: { donorRelation: "lineal_ascendant_adult", priorUsedDeduction: 0 },
-  creditInput: { isFiledOnTime: true, specialTreatment: "startup", startupInvestmentCompleted: true },
+  creditInput: { isFiledOnTime: true, specialTreatment: "startup", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65, startupInvestmentCompleted: true },
 };
 
 describe("H-47 — 2스트림 별지10호 ㊿ = 일반분 (filingFormRows ⑫ 정합)", () => {

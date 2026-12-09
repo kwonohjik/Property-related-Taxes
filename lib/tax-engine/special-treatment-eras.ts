@@ -130,3 +130,93 @@ export function specialTreatmentDeductionAt(type: "startup" | "family_business",
 export function familyBusinessAssetEquivalentApplies(giftDate: string): boolean {
   return familyBusinessEraAt(giftDate).assetEquivalent;
 }
+
+// ============================================================
+// 연령 요건 연혁표 — 금액 표와 따로 둔다(2008.1.1. 경계는 금액이 바뀌지 않는다)
+// ============================================================
+//
+// 2026-12-09 KoreanLaw MCP 실독. 각 구간은 그 날짜 이후 증여분부터(부칙 일반 적용례 §2④가 증여일 기준).
+//   §30의5① 2006.1.1. 제7839호 신설(MST 72568)·2007.6.1. 시행본(MST 79214) —
+//     「30세 이상이거나 혼인한 거주자가 창업을 목적으로 65세 이상의 부모 … 로부터」
+//   §30의5① 2008.1.1. 제8827호(MST 82345, <개정 2007.12.31>) 이후 — 「18세 이상인 거주자가 … 60세 이상의 부모」.
+//     2016.1.1.(MST 177204)·2023.1.1.(MST 247473)·현행(2026.9.18. 시행본)도 같다.
+//     제8827호 부칙 §2④ 「이 법 시행 후 최초로 상속이 개시되거나 증여하는 분부터 적용한다」 — 연령 요건의 별도 경과조치 없음.
+//   §30의6① 2008.1.1. 신설 이후 「18세 이상인 거주자가 … 60세 이상의 부모」 — 2015.1.1.(MST 165311)·2023.1.1.·현행 같음.
+//   나이는 만 나이(민법 §158). 판정 기준일은 증여일로 읽었다(법문 「…세 이상인 거주자가 … 증여받는 경우」 — 해석례 확인 필요).
+
+export interface SpecialTreatmentAgeEra {
+  from: string;
+  /** 수증자 최저 만 나이 */
+  minDoneeAge: number;
+  /** 최저 나이 미만이어도 「혼인한 거주자」면 충족하는가 (2006.1.1.~2007.12.31. 창업자금) */
+  marriedDoneeQualifies: boolean;
+  /** 증여자(부모) 최저 만 나이 */
+  minDonorAge: number;
+}
+
+export const STARTUP_FUND_AGE_ERAS: readonly SpecialTreatmentAgeEra[] = [
+  { from: "2006-01-01", minDoneeAge: 30, marriedDoneeQualifies: true, minDonorAge: 65 },
+  { from: "2008-01-01", minDoneeAge: 18, marriedDoneeQualifies: false, minDonorAge: 60 },
+];
+
+export const FAMILY_BUSINESS_AGE_ERAS: readonly SpecialTreatmentAgeEra[] = [
+  { from: "2008-01-01", minDoneeAge: 18, marriedDoneeQualifies: false, minDonorAge: 60 },
+];
+
+export function specialTreatmentAgeEraAt(
+  type: "startup" | "family_business",
+  giftDate: string,
+): SpecialTreatmentAgeEra {
+  return eraAt(type === "startup" ? STARTUP_FUND_AGE_ERAS : FAMILY_BUSINESS_AGE_ERAS, giftDate);
+}
+
+/** 증여일 현재 연령 사실 — 만 나이(정수) */
+export interface SpecialTreatmentAgeFacts {
+  doneeAge?: number;
+  donorAge?: number;
+  /** 수증자가 혼인한 거주자인가 — 혼인 요건이 있는 구간에서만 읽는다(미입력 = 아니오) */
+  doneeMarried?: boolean;
+}
+
+/**
+ * 증여일 시행본 연령 요건 판정 — 엔진 게이트(gift-special-stream.ts)·⑤·⑧·⑫가 같이 쓴다.
+ * 이미 아는 사실 하나로 요건을 못 갖추면 "unmet", 그 밖에 빠진 나이가 있으면 "missing", 모두 갖추면 "met".
+ */
+export function specialTreatmentAgeMet(
+  type: "startup" | "family_business",
+  giftDate: string,
+  facts: SpecialTreatmentAgeFacts,
+): "met" | "unmet" | "missing" {
+  const era = specialTreatmentAgeEraAt(type, giftDate);
+  const marriedOk = era.marriedDoneeQualifies && facts.doneeMarried === true;
+  const donee =
+    marriedOk || (facts.doneeAge !== undefined && facts.doneeAge >= era.minDoneeAge)
+      ? "met"
+      : facts.doneeAge === undefined ? "missing" : "unmet";
+  const donor =
+    facts.donorAge === undefined ? "missing" : facts.donorAge >= era.minDonorAge ? "met" : "unmet";
+  if (donee === "unmet" || donor === "unmet") return "unmet";
+  return donee === "met" && donor === "met" ? "met" : "missing";
+}
+
+/** 「혼인한 거주자」 질문이 판정에 쓰이는가 — 혼인 요건 구간 + 수증자 나이 미상 또는 최저 나이 미만 */
+export function specialTreatmentMarriedQuestionApplies(
+  type: "startup" | "family_business",
+  giftDate: string,
+  doneeAge: number | undefined,
+): boolean {
+  const era = specialTreatmentAgeEraAt(type, giftDate);
+  return era.marriedDoneeQualifies && (doneeAge === undefined || doneeAge < era.minDoneeAge);
+}
+
+/** 증여일 시행본 연령 요건 문구 (화면·경고 공용) */
+export function specialTreatmentAgeRequirementText(
+  type: "startup" | "family_business",
+  giftDate: string,
+): string {
+  const era = specialTreatmentAgeEraAt(type, giftDate);
+  const donee = era.marriedDoneeQualifies
+    ? `수증자 만 ${era.minDoneeAge}세 이상이거나 혼인한 거주자`
+    : `수증자 만 ${era.minDoneeAge}세 이상`;
+  return `${donee}, 부모 만 ${era.minDonorAge}세 이상`;
+}

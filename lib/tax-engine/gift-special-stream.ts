@@ -33,6 +33,7 @@ import { familyBusinessEraAt } from "./special-treatment-eras";
 import { familyBusinessLimit } from "./special-treatment-eras";
 import { startupFundEraAt } from "./special-treatment-eras";
 import { startupFundLimit } from "./special-treatment-eras";
+import { specialTreatmentAgeIssue } from "./gift-special-age-gate";
 
 // 창업자금(§30의5)·가업승계(§30의6) 한도·공제·세율은 증여일 기준 연혁표(special-treatment-eras.ts)에서 읽는다.
 
@@ -202,7 +203,7 @@ export interface SpecialStreamResult {
   priorSpecialTaxPaid: number;
   /** 최종 특례 스트림 세액 = max(0, grossSpecialTax - priorSpecialTaxPaid) */
   finalTax: number;
-  /** 특례 적격 여부 (투자미완료·10년미만 등 미적격 시 false → 폴백) */
+  /** 특례 적격 여부 (연령 요건 미충족·미입력·투자미완료·10년미만 등 미적격 시 false → 폴백) */
   isEligible: boolean;
   /** 미적격 사유 */
   ineligibleReason?: string;
@@ -218,6 +219,28 @@ export interface SpecialStreamResult {
   warnings: string[];
 }
 
+/** 특례 불성립 — 특례 자산 전액이 일반 스트림으로 간다(gift-tax-two-stream.ts 폴백) */
+function ineligibleStream(ineligibleReason: string, warning: string): SpecialStreamResult {
+  return {
+    aggregatedValue: 0,
+    eligibleValue: 0,
+    taxBase: 0,
+    grossSpecialTax: 0,
+    priorSpecialTaxPaid: 0,
+    finalTax: 0,
+    isEligible: false,
+    ineligibleReason,
+    excessToOrdinary: 0,
+    breakdown: [],
+    warnings: [warning],
+  };
+}
+
+/** 호출부 선택 — 상속세 사전증여 행처럼 「특례로 과세된 회차」 기록이면 연령 요건을 다시 묻지 않는다 */
+export interface SpecialStreamOptions {
+  ageRequirementRecorded?: boolean;
+}
+
 /**
  * 창업자금 특례 스트림 계산 (§30의5).
  *
@@ -231,29 +254,22 @@ function calcStartupStream(
   specialPriors: PriorGift[],
   creditInput: GiftTaxCreditInput,
   giftDate: string,
+  options: SpecialStreamOptions,
 ): SpecialStreamResult {
   const era = startupFundEraAt(giftDate);
   const breakdown: CalculationStep[] = [];
   const warnings: string[] = [];
 
+  // 연령 요건 (§30의5① — 2008.1.1. 전 증여 30세 이상이거나 혼인·부모 65세, 이후 18세·60세)
+  const ageIssue = options.ageRequirementRecorded ? null : specialTreatmentAgeIssue("startup", creditInput, giftDate);
+  if (ageIssue) return ineligibleStream(ageIssue.reason, ageIssue.warning);
+
   // 투자 미완료 폴백 (§30의5④ — 미적격 시 일반 과세)
   if (creditInput.startupInvestmentCompleted === false) {
-    warnings.push(
+    return ineligibleStream(
+      "창업자금 투자 완료 조건 미충족 (§30의5④)",
       "창업자금 투자 완료 조건 미충족(§30의5④) — 특례 미적용, 일반 증여세 과세로 폴백",
     );
-    return {
-      aggregatedValue: 0,
-      eligibleValue: 0,
-      taxBase: 0,
-      grossSpecialTax: 0,
-      priorSpecialTaxPaid: 0,
-      finalTax: 0,
-      isEligible: false,
-      ineligibleReason: "창업자금 투자 완료 조건 미충족 (§30의5④)",
-      excessToOrdinary: 0,
-      breakdown,
-      warnings,
-    };
   }
 
   // §30의5①후단: 기간무관 합산
@@ -371,29 +387,24 @@ function calcFamilyBusinessStream(
   specialPriors: PriorGift[],
   creditInput: GiftTaxCreditInput,
   giftDate: string,
+  options: SpecialStreamOptions,
 ): SpecialStreamResult {
   const breakdown: CalculationStep[] = [];
   const warnings: string[] = [];
   const era = familyBusinessEraAt(giftDate);
 
+  // 연령 요건 (§30의6① — 수증자 18세·부모 60세)
+  const ageIssue = options.ageRequirementRecorded ? null : specialTreatmentAgeIssue("family_business", creditInput, giftDate);
+  if (ageIssue) return ineligibleStream(ageIssue.reason, ageIssue.warning);
+
   const businessYears = creditInput.familyBusinessYears ?? 10;
   const limit = familyBusinessLimit(era, businessYears);
   if (businessYears < 10) {
     // 10년 미만 특례 불가 — 폴백
-    warnings.push("가업승계 특례 불가 — 가업 영위기간 10년 미만 (§30의6①)");
-    return {
-      aggregatedValue: 0,
-      eligibleValue: 0,
-      taxBase: 0,
-      grossSpecialTax: 0,
-      priorSpecialTaxPaid: 0,
-      finalTax: 0,
-      isEligible: false,
-      ineligibleReason: "가업 영위기간 10년 미만 (§30의6①)",
-      excessToOrdinary: 0,
-      breakdown,
-      warnings,
-    };
+    return ineligibleStream(
+      "가업 영위기간 10년 미만 (§30의6①)",
+      "가업승계 특례 불가 — 가업 영위기간 10년 미만 (§30의6①)",
+    );
   }
 
   // §30의6⑤→§30의5①후단 준용: 기간무관 합산
@@ -523,13 +534,15 @@ function calcFamilyBusinessStream(
  * @param specialItemsValue 특례 귀속 자산 평가액 합계
  * @param specialPriors 특례 prior 배열 (specialTreatmentType 일치분)
  * @param creditInput 증여세 세액공제 입력
- * @param giftDate 증여일 — 한도·공제·세율 구간(special-treatment-eras.ts)
+ * @param giftDate 증여일 — 한도·공제·세율·연령 요건 구간(special-treatment-eras.ts)
+ * @param options 상속세 사전증여 행(과세 사실 기록)은 `ageRequirementRecorded` — 연령 요건을 다시 묻지 않는다
  */
 export function calcSpecialTreatmentStream(
   specialItemsValue: number,
   specialPriors: PriorGift[],
   creditInput: GiftTaxCreditInput,
   giftDate: string,
+  options: SpecialStreamOptions = {},
 ): SpecialStreamResult {
   if (!creditInput.specialTreatment) {
     // specialTreatment 미선택: 이 함수에 도달하면 안 됨 (방어 코드)
@@ -549,10 +562,29 @@ export function calcSpecialTreatmentStream(
   }
 
   if (creditInput.specialTreatment === "startup") {
-    return calcStartupStream(specialItemsValue, specialPriors, creditInput, giftDate);
+    return calcStartupStream(specialItemsValue, specialPriors, creditInput, giftDate, options);
   }
-  return calcFamilyBusinessStream(specialItemsValue, specialPriors, creditInput, giftDate);
+  return calcFamilyBusinessStream(specialItemsValue, specialPriors, creditInput, giftDate, options);
 }
+
+/**
+ * 특례 요건(연령·창업자금 투자 완료·가업 영위 10년) 충족 여부 — 금액과 무관하다. 결과 echo(`specialTreatmentEligible`)와
+ * 같은 판정을 ⑤·⑧(연부연납 §71②2호 15년 상한 등)이 쓴다. 특례 미선택이면 false.
+ */
+export function isSpecialTreatmentEligible(facts: SpecialTreatmentRequirementFacts, giftDate: string): boolean {
+  return calcSpecialTreatmentStream(0, [], { isFiledOnTime: false, ...facts }, giftDate).isEligible;
+}
+
+/** 특례 요건 판정에 쓰는 입력 — 금액·신고 여부 제외 */
+export type SpecialTreatmentRequirementFacts = Pick<
+  GiftTaxCreditInput,
+  | "specialTreatment"
+  | "startupInvestmentCompleted"
+  | "familyBusinessYears"
+  | "specialTreatmentDoneeAge"
+  | "specialTreatmentDonorAge"
+  | "specialTreatmentDoneeMarried"
+>;
 
 // ============================================================
 // 일반 스트림 결과 타입

@@ -62,6 +62,13 @@ export const giftTaxCreditInputSchema = z.object({
    * 미입력 시 엔진 기본 10년(300억 한도). 10 미만 명시 입력은 엔진이 특례 불가 판정(일반 스트림 폴백).
    */
   familyBusinessYears: z.number().min(0).optional(),
+  /**
+   * §30의5①·§30의6① 연령 요건 — 증여일 현재 만 나이(정수). 등록하지 않으면 조용히 제거돼 엔진이 「미입력 = 특례 불성립」으로 본다.
+   * 혼인 여부는 2006.1.1.~2007.12.31. 창업자금에서만 읽는다(special-treatment-eras.ts).
+   */
+  specialTreatmentDoneeAge: z.number().int().min(0).optional(),
+  specialTreatmentDonorAge: z.number().int().min(0).optional(),
+  specialTreatmentDoneeMarried: z.boolean().optional(),
 });
 
 // ============================================================

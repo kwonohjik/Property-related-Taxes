@@ -94,7 +94,7 @@ describe("[A] 혼합 증여 2-스트림 분리 (창업 30억 + 일반 5억)", ()
     deductionInput: BASE_DEDUCTION,
     creditInput: {
       ...BASE_CREDIT,
-      specialTreatment: "startup",
+      specialTreatment: "startup", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65,
       startupInvestmentCompleted: true,
     },
   });
@@ -167,7 +167,7 @@ describe("[B] 일반 prior 10억 + 창업자금 20억 — §30의5⑪ 미합산"
     },
     creditInput: {
       ...BASE_CREDIT,
-      specialTreatment: "startup",
+      specialTreatment: "startup", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65,
       startupInvestmentCompleted: true,
     },
   });
@@ -231,7 +231,7 @@ describe("[C] 과거 특례 prior 10억(15년 전) + 신규 창업 20억 — §3
     deductionInput: BASE_DEDUCTION,
     creditInput: {
       ...BASE_CREDIT,
-      specialTreatment: "startup",
+      specialTreatment: "startup", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65,
       startupInvestmentCompleted: true,
     },
   });
@@ -278,7 +278,7 @@ describe("[D] 단일 자산 자동 귀속 — isSpecialTreatmentAsset 미설정 
     deductionInput: BASE_DEDUCTION,
     creditInput: {
       ...BASE_CREDIT,
-      specialTreatment: "startup",
+      specialTreatment: "startup", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65,
       startupInvestmentCompleted: true,
     },
   });
@@ -319,7 +319,7 @@ describe("[E] 미적격 폴백 — 창업자금 투자 미완료 시 일반 스�
     deductionInput: BASE_DEDUCTION,
     creditInput: {
       ...BASE_CREDIT,
-      specialTreatment: "startup",
+      specialTreatment: "startup", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65,
       startupInvestmentCompleted: false, // 투자 미완료
     },
   });
@@ -362,7 +362,7 @@ describe("[F] 가업승계 특례 120억 초과 20% — §30의6①", () => {
     deductionInput: BASE_DEDUCTION,
     creditInput: {
       ...BASE_CREDIT,
-      specialTreatment: "family_business",
+      specialTreatment: "family_business", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65,
       familyBusinessYears: 15, // 10년 이상, 한도 300억
     },
   });
@@ -403,7 +403,7 @@ describe("[G] Zod superRefine — N개 혼합 자산 미귀속 차단 (§30의5�
       isGenerationSkip: false,
       isMinorDonee: false,
       deductionInput: { donorRelation: "lineal_ascendant_adult", priorUsedDeduction: 0 },
-      creditInput: { isFiledOnTime: true, specialTreatment: "startup", startupInvestmentCompleted: true },
+      creditInput: { isFiledOnTime: true, specialTreatment: "startup", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65, startupInvestmentCompleted: true },
     };
 
     const result = giftTaxInputSchema.safeParse(rawInput);
@@ -431,7 +431,7 @@ describe("[G] Zod superRefine — N개 혼합 자산 미귀속 차단 (§30의5�
       isGenerationSkip: false,
       isMinorDonee: false,
       deductionInput: { donorRelation: "lineal_ascendant_adult", priorUsedDeduction: 0 },
-      creditInput: { isFiledOnTime: true, specialTreatment: "startup", startupInvestmentCompleted: true },
+      creditInput: { isFiledOnTime: true, specialTreatment: "startup", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65, startupInvestmentCompleted: true },
     };
 
     const result = giftTaxInputSchema.safeParse(rawInput);
@@ -450,7 +450,7 @@ describe("[G] Zod superRefine — N개 혼합 자산 미귀속 차단 (§30의5�
       isGenerationSkip: false,
       isMinorDonee: false,
       deductionInput: { donorRelation: "lineal_ascendant_adult", priorUsedDeduction: 0 },
-      creditInput: { isFiledOnTime: true, specialTreatment: "startup", startupInvestmentCompleted: true },
+      creditInput: { isFiledOnTime: true, specialTreatment: "startup", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65, startupInvestmentCompleted: true },
     };
 
     const result = giftTaxInputSchema.safeParse(rawInput);
@@ -484,7 +484,7 @@ describe("[H] 특례 prior만 있고 일반 prior·일반 자산 없음 — 일�
     deductionInput: BASE_DEDUCTION,
     creditInput: {
       ...BASE_CREDIT,
-      specialTreatment: "startup",
+      specialTreatment: "startup", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65,
       startupInvestmentCompleted: true,
     },
   });

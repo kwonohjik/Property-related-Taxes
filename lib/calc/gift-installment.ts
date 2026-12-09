@@ -8,12 +8,21 @@ import { giftMaxYears } from "@/lib/tax-engine/credits/installment-payment";
 import { isRealIsoDate, localTodayAsUtc, parseISO } from "@/lib/tax-engine/utc-date";
 import { resolveGiftFilingDueDates } from "./inheritance-gift-filing-deadline";
 import { isSplitPaymentBeforeEnactment } from "./inheritance-gift-filing-deadline";
+import { buildSpecialTreatmentFacts } from "./gift-special-treatment-facts";
+import { isSpecialTreatmentEligible } from "@/lib/tax-engine/gift-special-stream";
 
 export interface GiftInstallmentSlice {
   giftDate: string;
   /** §68① 단서(§45의3·§45의5) 법정신고기한 — 있으면 증여일 대신 이 기한 */
   statutoryDeadline?: string;
   specialTreatment: string;
+  /** §71②2호가 15년은 특례 「적격」일 때만 — 요건 사실(④와 같은 변환 `buildSpecialTreatmentFacts`) */
+  startupInvestmentCompleted?: boolean;
+  familyBusinessYears?: string;
+  doneeResidentNumber?: string;
+  specialTreatmentDoneeAge?: string;
+  specialTreatmentDonorAge?: string;
+  specialTreatmentDoneeMarried?: boolean;
   installmentEnabled: boolean;
   installmentYears: string;
   installmentPermitDate: string;
@@ -26,17 +35,41 @@ export function giftInstallmentFilingDeadline(slice: Pick<GiftInstallmentSlice, 
   return resolveGiftFilingDueDates(slice.giftDate, slice.statutoryDeadline)?.filing ?? "";
 }
 
+type SpecialSlice = Pick<
+  GiftInstallmentSlice,
+  | "giftDate"
+  | "specialTreatment"
+  | "startupInvestmentCompleted"
+  | "familyBusinessYears"
+  | "doneeResidentNumber"
+  | "specialTreatmentDoneeAge"
+  | "specialTreatmentDonorAge"
+  | "specialTreatmentDoneeMarried"
+>;
+
 /**
- * 희망 기간 상한 — §71②2호 (§30의6 특례 선택 + 2024.1.1. 이후 신고기한 내 신청 15년, 그 밖 5년).
+ * §71②2호가 「§30의6에 따른 과세특례를 적용받은 증여재산」인가 — 가업승계 선택 + 엔진과 같은 적격 판정(연령·영위 10년).
+ * 미적격이면 엔진이 일반 증여세로 계산하므로 15년이 아니다(결과 카드는 엔진 echo `specialTreatmentEligible`).
+ */
+export function giftInstallmentFamilyBusinessSpecial(slice: SpecialSlice): boolean {
+  if (slice.specialTreatment !== "family_business" || !slice.giftDate) return false;
+  return isSpecialTreatmentEligible(
+    buildSpecialTreatmentFacts({ ...slice, specialTreatment: "family_business" }),
+    slice.giftDate,
+  );
+}
+
+/**
+ * 희망 기간 상한 — §71②2호 (§30의6 특례 적격 + 2024.1.1. 이후 신고기한 내 신청 15년, 그 밖 5년).
  * 국세기본법 §5① 연장은 `giftMaxYears`가 반영한다(결과 카드·엔진과 같은 판정).
  */
 export function giftInstallmentMaxYearsFor(
-  slice: Pick<GiftInstallmentSlice, "giftDate" | "statutoryDeadline" | "specialTreatment">,
+  slice: Pick<GiftInstallmentSlice, "statutoryDeadline"> & SpecialSlice,
 ): number {
   const filing = giftInstallmentFilingDeadline(slice);
   return giftMaxYears(
     filing ? parseISO(filing) : localTodayAsUtc(),
-    slice.specialTreatment === "family_business",
+    giftInstallmentFamilyBusinessSpecial(slice),
   );
 }
 
