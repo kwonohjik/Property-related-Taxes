@@ -42,6 +42,10 @@ export function buildInheritanceSummaryRows(result: InheritanceTaxResult): Inher
   if (result.deductedBeforeAggregation > 0) {
     push({ label: "장례비·채무 차감", amount: result.deductedBeforeAggregation, sign: "-", sub: true });
   }
+  const debtExcess = result.debtExcessDisregarded ?? 0;
+  if (debtExcess > 0) {
+    push({ label: "장례비·채무 중 상속재산가액을 넘는 금액 (없는 것으로 봄)", amount: debtExcess, sign: "+", sub: true });
+  }
   if (result.priorGiftAggregated > 0) {
     push({ label: "사전증여재산 합산", amount: result.priorGiftAggregated, sign: "+", sub: true });
   }

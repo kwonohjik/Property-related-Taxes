@@ -67,6 +67,20 @@ export function buildAllocationNotices(data: SummaryTableData, finalTax: number)
     });
   }
 
+  if (data.nonPositiveIndirectBase !== null) {
+    out.push({
+      key: "nonpositive-indirect-base-note",
+      text: `채무 등이 상속재산가액 이상이라 ${INH.TAXPAYER_SHARE_RATIO}1호 나목(상속세 과세가액에서 가산한 증여재산가액을 뺀 금액)이 ${fmt(data.nonPositiveIndirectBase)}원으로 0 이하입니다 — 나목으로 나누는 간접배부를 할 수 없어 상속인별 배분(⑥·⑪)이 결정세액과 맞지 않을 수 있습니다. 상속인별 배분 확인 필요.`,
+    });
+  }
+
+  if (data.unallocatableComputedTax !== null) {
+    out.push({
+      key: "unallocatable-computed-tax-note",
+      text: `상속세 과세표준에서 상속인·수유자가 아닌 자에게 증여한 재산의 과세표준을 빼면 0원 이하라(${INH.TAXPAYER_SHARE_RATIO}2호 — 상속인별 비율의 분모) 배부할 산출세액 ${fmt(data.unallocatableComputedTax)}원을 상속인별 ⑪로 나눌 수 없습니다. 결정세액은 그대로 계산했고, 상속인별로 각자 납부할 세액(${INH.TAXPAYER}①)은 확인 필요입니다.`,
+    });
+  }
+
   if (data.unallocatedCreditTotal > 0) {
     out.push(
       data.hasOtherCreditEcho

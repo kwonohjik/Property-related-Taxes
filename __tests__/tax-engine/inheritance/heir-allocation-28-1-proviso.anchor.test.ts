@@ -73,16 +73,19 @@ describe("A 비거주자 과세가액 4.5억(≤5억) — ⑫c 0 (§28① 단서
 });
 
 describe("A4 ≤5억 + 장남 창업자금 특례 증여 — 특례 공제도 0, ⑫c 특례분·잘림 echo 없음 (리뷰 지적 M23)", () => {
-  // 거주자 · 배우자 현금 3억 · 채무 6억 · 장남 2022 일반 증여 2억(과세표준 1.5억·증여세 2천만) + 2020 창업자금 6억(과세표준 1억·증여세 1천만)
-  //   과세가액 = 3억 − 6억 − 장례비 500만 + 8억 = 495,000,000(≤ 5억, 2016.1.1. 이후 개시) → §28① 단서: 일반·특례 모두 공제하지 않음
+  // 거주자 · 배우자 현금 1억 · 채무 없음 · 장남 2022 일반 증여 1억(과세표준 5천만·증여세 500만) + 2020 창업자금 3억(과세표준 1억·증여세 1천만 직접 입력)
+  //   과세가액 = 1억 − 장례비 500만 + 4억 = 495,000,000(≤ 5억, 2016.1.1. 이후 개시) → §28① 단서: 일반·특례 모두 공제하지 않음
   //   배부의 특례 증여세를 0으로 두지 않으면 ⑫c에 1천만이 남아 ⑪ + 할증(0)을 넘고, 그 잘림(priorGiftSpecialCut)이 결과에 남는다.
-  const r = calcInheritanceTax({
-    ...mk([SP, CH], [cash("a", "sp", 300_000_000)], [
-      gift({ giftDate: "2022-01-01", doneeId: "ch", giftAmount: 200_000_000, giftTaxPaid: 20_000_000, giftTaxBase: 150_000_000 }),
-      gift({ giftDate: "2020-01-01", doneeId: "ch", giftAmount: 600_000_000, giftTaxPaid: 10_000_000, giftTaxBase: 100_000_000, priorGiftTaxBaseInputMode: "manual", specialTreatmentType: "startup" } as Partial<PriorGift>),
+  // ⚠️ 종전 픽스처(현금 3억 − 채무 6억 − 장례비 + 증여 8억 = 4.95억)는 상속재산을 넘는 채무 3.05억을 가산 증여에서 뺀
+  //   결함에 기댔다 — §13① 후단(2013.1.1. 이후 개시)에 따르면 과세가액은 8억이라 단서가 풀린다(RO2612 별건 inh-debt-exceeds-estate).
+  //   창업자금 특례 증여세가 0보다 크려면 증여가액이 특례 공제(5억)를 넘어야 해 법문대로는 과세가액 ≤ 5억이 될 수 없으므로,
+  //   특례분 과세표준·증여세는 직접 입력(manual)으로 두고 배부 경로 성질(단서 → 특례분 0)만 고정한다.
+  const r = calcInheritanceTax(
+    mk([SP, CH], [cash("a", "sp", 100_000_000)], [
+      gift({ giftDate: "2022-01-01", doneeId: "ch", giftAmount: 100_000_000, giftTaxPaid: 5_000_000, giftTaxBase: 50_000_000 }),
+      gift({ giftDate: "2020-01-01", doneeId: "ch", giftAmount: 300_000_000, giftTaxPaid: 10_000_000, giftTaxBase: 100_000_000, priorGiftTaxBaseInputMode: "manual", specialTreatmentType: "startup" } as Partial<PriorGift>),
     ]),
-    debts: 600_000_000,
-  });
+  );
 
   it("과세가액 495,000,000 · 단서 echo · 요약 §28·특례 공제 0", () => {
     expect(r.taxableEstateValue).toBe(495_000_000);
@@ -91,9 +94,9 @@ describe("A4 ≤5억 + 장남 창업자금 특례 증여 — 특례 공제도 0,
     expect(r.creditDetail!.specialTreatmentCredit ?? 0).toBe(0);
   });
 
-  it("장남 ⑫a 3천만(서식 칸 그대로) · ⑫c 0 · 특례분·잘림 echo 없음 · 넘친 특례분 배부 없음 · Σ⑮ = 결정세액", () => {
+  it("장남 ⑫a 1,500만(서식 칸 그대로) · ⑫c 0 · 특례분·잘림 echo 없음 · 넘친 특례분 배부 없음 · Σ⑮ = 결정세액", () => {
     const ch = per(r, "ch");
-    expect(ch.priorGiftComputedTax).toBe(30_000_000);
+    expect(ch.priorGiftComputedTax).toBe(15_000_000);
     expect(ch.priorGiftCredit).toBe(0);
     expect(ch.priorGiftSpecialCredit).toBeUndefined();
     expect(ch.priorGiftSpecialCut).toBeUndefined();

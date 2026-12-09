@@ -83,6 +83,13 @@ export function InheritanceTaxSummaryCard({ result }: { result: InheritanceTaxRe
             deduction
           />
         )}
+        {(result.debtExcessDisregarded ?? 0) > 0 && (
+          <SummaryRow
+            label="장례비·채무 중 상속재산가액을 넘는 금액 (없는 것으로 봄)"
+            value={`+ ${formatKRW(result.debtExcessDisregarded ?? 0)}`}
+            sub
+          />
+        )}
         {result.priorGiftAggregated > 0 && (
           <SummaryRow
             label="사전증여재산 합산"

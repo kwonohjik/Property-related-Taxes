@@ -305,6 +305,12 @@ export interface InheritanceTaxResult extends TaxResultMeta {
   exemptionDetail?: ExemptionResult & { itemResults: ExemptionItemResult[] };
   /** 장례·채무 차감 */
   deductedBeforeAggregation: number;
+  /**
+   * §13① — 장례·채무 등이 상속재산가액(추정상속재산 포함, 비과세 차감 후)을 넘어 없는 것으로 본 금액.
+   * 2000.1.1. 이후 개시분만(2013.1.1. 이후는 후단 명문). 없거나 옛 이력이면 undefined.
+   * 과세가액 = 평가액 + 추정 − 비과세 − deductedBeforeAggregation + 이 금액 + priorGiftAggregated.
+   */
+  debtExcessDisregarded?: number;
   /** 사전증여재산 합산 */
   priorGiftAggregated: number;
   /** 상속인·수유자 사전증여 §13 (= heirOnlyGifts) — 물납 §73①1호 분모 echo, 계산 불변 */

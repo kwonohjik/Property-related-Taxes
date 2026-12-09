@@ -44,6 +44,13 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    /** §13① 후단 초과액 없는 것으로 봄 · KoreanLaw 현행(2026.1.2. 시행본)·2013.1.1. 시행본(MST 131368) 실독(2026-12-09) · RO2612 별건. */
+    id: "INH.TAXABLE_VALUE_DEBT_EXCESS",
+    citation: "상증법 §13① 후단",
+    keywords: ["제14조에 따른 금액이 상속재산의 가액을 초과하는 경우", "그 초과액은 없는 것으로 본다"],
+    keywordMode: "ALL",
+  },
+  {
     id: "INH.DEBT_DEDUCTION",
     citation: "상증법 §14",
     keywords: ["공과금", "장례비용", "채무", "상속재산의 가액에서 뺀다"],
