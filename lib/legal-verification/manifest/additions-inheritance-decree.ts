@@ -326,6 +326,10 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
       "재산사용 및 용역제공 등에 따른 이익의 계산방법",
       "제1항제1호의 경우: 1천만원",
       "시가의 100분의 30에 상당하는 가액",
+      // ①1호 가목 — 무상담보 금전 차입(`property-service-use.ts`의 collateralLoan 분기)
+      "타인의 재산을 무상으로 담보로 제공하고 금전 등을 차입한 경우",
+      "차입금에 제31조의4제1항 본문에 따른 적정 이자율을 곱하여 계산한 금액",
+      "실제로 지급하였거나 지급할 이자를 뺀 금액",
     ],
     keywordMode: "ALL",
   },

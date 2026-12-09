@@ -407,7 +407,14 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
   {
     id: "INH.GIFT_DEEMED_PROPERTY_SERVICE_USE",
     citation: "상증법 §42",
-    keywords: ["재산사용 및 용역제공 등에 따른 이익의 증여", "시가와 대가의 차액", "무상으로 타인의 재산"],
+    keywords: [
+      "재산사용 및 용역제공 등에 따른 이익의 증여",
+      "시가와 대가의 차액",
+      "무상으로 타인의 재산",
+      "부동산과 금전은 제외한다",
+      "그 기간을 1년으로 하고",
+      "1년이 되는 날의 다음 날에 매년 새로",
+    ],
     keywordMode: "ALL",
   },
   {

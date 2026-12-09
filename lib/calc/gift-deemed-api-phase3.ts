@@ -14,6 +14,7 @@ import { excessDividendUsesPriorGifts } from "@/lib/tax-engine/gift-deemed/exces
 import { resolveExcessDividendIncomeTaxMode } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { toExcessDividendPriorInput } from "./gift-deemed-excess-dividend-prior";
 import { sameClauseFields } from "./gift-deemed-43-2";
+import { psuIsCollateral } from "./gift-deemed-psu";
 import { listingFactsFromForm } from "./gift-deemed-listing-facts";
 import type { DeemedFormState } from "@/components/calc/deemed-gift/shared";
 
@@ -193,8 +194,12 @@ export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput |
       return {
         type: "property_service_use",
         subType: form.psuSubType,
-        marketValue: parseAmount(form.psuMarketValue),
+        // 영 §32①1호 가목(무상담보)은 시가 상당액을 읽지 않는다 — 칸도 숨기므로 0을 싣는다(⑤·⑧·⑫와 같은 술어 `psuIsCollateral`)
+        marketValue: psuIsCollateral(form) ? 0 : parseAmount(form.psuMarketValue),
         consideration: form.psuSubType === "free_use" ? undefined : parseAmount(form.psuConsideration),
+        ...(psuIsCollateral(form)
+          ? { collateralLoan: { loanAmount: parseAmount(form.psuLoanAmount), actualInterest: parseAmount(form.psuActualInterest) } }
+          : {}),
         // §42③ — 비특수관계인의 정당한 사유는 칸이 보일 때만 싣는다(⑤와 같은 술어)
         isRelatedParty: form.psuRelated,
         hasJustifiableReason: form.psuRelated ? undefined : form.psuJustifiable,

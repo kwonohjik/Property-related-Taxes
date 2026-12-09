@@ -30,6 +30,9 @@ import { excessDividendPriorNeedsSurcharge } from "@/lib/calc/gift-deemed-excess
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import type { DeemedFormState } from "./shared";
 import { SameClausePriorTable } from "./SameClausePriorTable";
+import { psuIsCollateral } from "@/lib/calc/gift-deemed-psu";
+import { PSU_NOTICE_PERIOD } from "@/lib/calc/gift-deemed-psu";
+import { PSU_NOTICE_SCOPE } from "@/lib/calc/gift-deemed-psu";
 import { GIFT } from "@/lib/tax-engine/legal-codes/inheritance-gift";
 
 export { SpecificCorpFields } from "./specific-corp-form";
@@ -477,8 +480,13 @@ export function ListingGainFields({ form, set }: Props) {
 /** §42 재산사용·용역제공 */
 export function PropertyServiceUseFields({ form, set }: Props) {
   const isFree = form.psuSubType === "free_use";
+  const isCollateral = psuIsCollateral(form);
   return (
     <ToneCard tone="violet" bodyClassName="space-y-3">
+      <div className="space-y-1 text-xs text-muted-foreground" data-testid="psu-notice">
+        <p data-testid="psu-notice-scope">{PSU_NOTICE_SCOPE}</p>
+        <p data-testid="psu-notice-period">{PSU_NOTICE_PERIOD}</p>
+      </div>
       <RadioCardGroup
         name="psu-subtype"
         tone="violet"
@@ -490,7 +498,26 @@ export function PropertyServiceUseFields({ form, set }: Props) {
           { value: "high_price", label: "고가 사용하게함·용역제공 (§42①2·4호)", testId: "psu-subtype-high_price" },
         ]}
       />
-      <CurrencyInput label={isFree ? "재산사용·용역 시가 상당액" : "시가"} value={form.psuMarketValue} onChange={(v) => set({ psuMarketValue: v })} hint={isFree ? "기준금액 1천만원 이상이면 과세" : "기준금액 시가의 30% 이상이면 과세"} placeholder={isFree ? "시가 상당액 (원)" : "시가 (원)"} />
+      {isFree && (
+        <RadioCardGroup
+          name="psu-free-kind"
+          tone="violet"
+          value={isCollateral ? "collateral" : "market"}
+          onChange={(v) => set({ psuFreeKind: v })}
+          options={[
+            { value: "market", label: "그 외 — 지급하여야 할 시가 상당액 (영 §32①1호 나목)", testId: "psu-free-kind-market" },
+            { value: "collateral", label: "타인의 재산을 무상으로 담보로 제공하고 금전 등을 차입 (영 §32①1호 가목)", testId: "psu-free-kind-collateral" },
+          ]}
+        />
+      )}
+      {isCollateral ? (
+        <>
+          <CurrencyInput label="차입금" value={form.psuLoanAmount} onChange={(v) => set({ psuLoanAmount: v })} hint="적정 이자율은 위 «증여일»(=차입일) 기준으로 자동 적용 — 2016.3.21.~ 연 4.6%, 2016.2.5.~2016.3.20. 연 8.5%. 기준금액 1천만원 이상이면 과세" placeholder="차입금 (원)" />
+          <CurrencyInput label="실제 지급하였거나 지급할 이자" value={form.psuActualInterest} onChange={(v) => set({ psuActualInterest: v })} hint="없으면 0을 입력하세요" placeholder="이자 (원)" />
+        </>
+      ) : (
+        <CurrencyInput label={isFree ? "재산사용·용역 시가 상당액" : "시가"} value={form.psuMarketValue} onChange={(v) => set({ psuMarketValue: v })} hint={isFree ? "기준금액 1천만원 이상이면 과세" : "기준금액 시가의 30% 이상이면 과세"} placeholder={isFree ? "시가 상당액 (원)" : "시가 (원)"} />
+      )}
       {!isFree && (
         <CurrencyInput label="대가" value={form.psuConsideration} onChange={(v) => set({ psuConsideration: v })} />
       )}
