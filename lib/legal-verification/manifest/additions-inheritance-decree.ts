@@ -359,6 +359,13 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
     ],
     keywordMode: "ALL",
   },
+  // ── §49①2호 괄호 주식 감정가액 제외 — KoreanLaw 시행 2026.10.1. 본문 실독(2026-12-09, SV-A5 ⑫ 차단 근거) ──
+  {
+    id: "INH_DECREE.STOCK_APPRAISAL_NOT_MARKET",
+    citation: "상증령 §49①2호",
+    keywords: ["법 제63조제1항제1호 및 제65조제2항에 따른 재산을 제외한다", "감정가액의 평균액"],
+    keywordMode: "ALL",
+  },
   {
     id: "INH_DECREE.REAL_ESTATE_VALUATION",
     citation: "상증령 §50",

@@ -38,6 +38,8 @@ import { trustDateIssue } from "@/lib/calc/estate-item-trust-validate";
 import { disabledLifeTableMessage } from "@/lib/calc/disabled-life-table-validate";
 import { resolveUnlistedDisplayMode } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
 import { premiumEraInputIssues } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
+import { stockAppraisalNotMarketValue } from "@/lib/tax-engine/property-valuation/stock-market-value-premium";
+import { STOCK_APPRAISAL_NOT_MARKET_MESSAGE } from "@/lib/tax-engine/property-valuation/stock-market-value-premium";
 import type {
   EstateItem,
   GiftDonorRelation,
@@ -81,6 +83,13 @@ export function refineStockPremiumEra(
   });
 }
 
+/** SV-A5 — 주식 감정가액은 시가 아님(상증령 §49①2호 괄호, 1999.1.1. 이후분). 평가기준일이 필요해 루트에서 본다 · 화면엔 칸 없음(API 전용) */
+function refineStockAppraisal(items: readonly unknown[], date: string, key: "estateItems" | "giftItems", ctx: Ctx): void {
+  (items as EstateItem[]).forEach((item, i) => {
+    if (stockAppraisalNotMarketValue(item, date || undefined)) add(ctx, [key, i, "appraisedValue"], STOCK_APPRAISAL_NOT_MARKET_MESSAGE);
+  });
+}
+
 /** §61 신탁수익권 평가기준일 시기(2017.3.10. 전 차단·첫 지급일 ≥ 평가기준일) — 평가기준일이 필요해 루트에서 본다. ⑧과 같은 술어(`trustDateIssue`) */
 function refineTrustFirstIncome(items: readonly unknown[], date: string, key: "estateItems" | "giftItems", ctx: Ctx): void {
   (items as EstateItem[]).forEach((item, i) => {
@@ -118,6 +127,7 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   if (familyBusinessMultiDoneeAutoTaxBase(d.creditInput?.priorGifts as PriorGift[] | undefined))
     add(ctx, ["creditInput", "priorGifts"], FAMILY_BUSINESS_MULTI_DONEE_MESSAGE);
   refineStockPremiumEra(d.estateItems, d.deathDate, "estateItems", ctx);
+  refineStockAppraisal(d.estateItems, d.deathDate, "estateItems", ctx);
   refineTrustFirstIncome(d.estateItems, d.deathDate, "estateItems", ctx);
   // #6 생년월일 — 엔진은 상위 `heirs`(세대생략 미성년·사전증여 미성년)와 `deductionInput.heirs`
   // (인적공제 §20①)를 각각 읽는다. ④는 두 곳에 같은 상속인을 싣는다.
@@ -171,6 +181,7 @@ interface GiftRequiredShape {
 export function refineGiftRequiredInputs(data: GiftRequiredShape, ctx: Ctx): void {
   refineGiftDateEraInputs(data, ctx);
   refineStockPremiumEra(data.giftItems, data.giftDate, "giftItems", ctx);
+  refineStockAppraisal(data.giftItems, data.giftDate, "giftItems", ctx);
   refineTrustFirstIncome(data.giftItems, data.giftDate, "giftItems", ctx);
   data.priorGiftsWithin10Years.forEach((p, i) => {
     for (const f of missingPriorRoundInputs(p, data.donor, data.giftDate))
