@@ -107,6 +107,16 @@ export function InheritanceSidebar({
           />
         )}
 
+        {/* §13① 채무 등 중 상속재산을 넘는 금액 — 2000.1.1. 이후 개시분은 없는 것으로 봄(가산 증여재산에서 빼지 않음) */}
+        {summary.debtExcessDisregarded > 0 && (
+          <Row
+            label="+ 넘는 채무 등"
+            value={formatKRW(summary.debtExcessDisregarded)}
+            sub="채무·공과·장례 중 상속재산을 넘는 금액 — 없는 것으로 봄"
+            tone="add"
+          />
+        )}
+
         {/* ② 상속세 과세가액 */}
         {summary.taxableEstateValue > 0 && (
           <Row

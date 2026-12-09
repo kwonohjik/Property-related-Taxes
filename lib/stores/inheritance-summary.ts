@@ -94,6 +94,11 @@ export interface InheritanceSummary {
    * 사이드바 "− 비과세·불산입" 행 표시용 (> 0일 때만 노출)
    */
   exemptEstimate: number;
+  /**
+   * §13① 채무 등 중 상속재산을 넘어 없는 것으로 본 금액(2000.1.1. 이후 개시분) — 사이드바 「+ 넘는 금액」 행.
+   * result 도착 후: result.debtExcessDisregarded / 미도착: 과세가액 추정과 같은 헬퍼 값
+   */
+  debtExcessDisregarded: number;
 }
 
 // ────────────────────────────────────────────────────
@@ -225,13 +230,15 @@ export function computeInheritanceSummary(
   // ── 상속세 과세가액 ──
   // result 도착 시 엔진값 우선, 미도착 시 입력값 추정 (비과세 차감 포함 — §250 엔진 정합)
   //   §13① 상속재산을 넘는 채무 등의 시기별 처리는 엔진 STEP 5와 같은 헬퍼(2000.1.1. 이후 개시분은 없는 것으로 봄).
-  const taxableEstateValue =
-    result?.taxableEstateValue ??
-    computeInheritanceTaxableValue(
-      totalEstate - exemptEstimate - totalDebts - funeralApplied,
-      priorGiftTotal,
-      deathDate || undefined,
-    ).taxableEstateValue;
+  const estimated = computeInheritanceTaxableValue(
+    totalEstate - exemptEstimate - totalDebts - funeralApplied,
+    priorGiftTotal,
+    deathDate || undefined,
+  );
+  const taxableEstateValue = result?.taxableEstateValue ?? estimated.taxableEstateValue;
+  const debtExcessDisregarded = result
+    ? (result.debtExcessDisregarded ?? 0)
+    : estimated.debtExcessDisregarded;
 
   // ── 과세표준·자진납부세액 — 엔진 결과 도착 시에만 ──
   const taxBase = result?.taxBase ?? null;
@@ -258,5 +265,6 @@ export function computeInheritanceSummary(
     funeralApplied,
     priorGiftTotal,
     exemptEstimate,
+    debtExcessDisregarded,
   };
 }

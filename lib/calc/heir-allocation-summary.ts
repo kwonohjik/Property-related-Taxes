@@ -68,6 +68,11 @@ export interface SummaryTableData {
   negativeIndirectNumerator: number | null;
   /** 상증령 §3①1호 나목 ≤ 0 · 가목 ≠ 0일 때 나목 값(간접배부 분모 없음 — 고지만, 2026-12-09 결정 · 나목 > 0 고지와 분리). 아니면 null */
   nonPositiveIndirectBase: number | null;
+  /**
+   * 상증령 §3①2호 분모(과세표준 − 상속인·수유자 아닌 자의 증여 과세표준) ≤ 0인데 배부할 산출세액 > 0일 때 그 산출세액.
+   * ⑪이 전부 0이라 Σ⑮ < 결정세액(계산 불변 — 고지만). 아니면(옛 이력 포함) null
+   */
+  unallocatableComputedTax: number | null;
   /** 상증법 §69①1호 — 상속인별 ⑭ 기준에서 뺀 §74 징수유예 몫 합. 없으면 0 */
   culturalDeferralTotal: number;
   /** 징수유예 몫 중 수령 상속인 ⑬을 넘거나 비납세자가 받아 다른 납세의무자에게 다시 배부한 금액. 없으면 0 */
@@ -742,5 +747,10 @@ export function buildSummaryTable(
     nonPositiveIndirectBase: nonPositiveIndirect
       ? result.heirAllocationResult!.indirectDistributionBase
       : null,
+    unallocatableComputedTax:
+      (result.heirAllocationResult?.distributableTax ?? 0) > 0 &&
+      (result.heirAllocationResult?.computedTaxShareDenominator ?? 1) <= 0
+        ? result.heirAllocationResult!.distributableTax
+        : null,
   };
 }

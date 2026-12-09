@@ -36,7 +36,7 @@ export interface SummaryCreditReconciliation {
 function allocationFinalTaxGapWarning(gap: number): string {
   return (
     `상속인별 배부표 ⑮ 차감자진납부세액 합계가 결정세액보다 ${Math.abs(gap).toLocaleString("ko-KR")}원 ` +
-    `${gap > 0 ? "많습니다" : "적습니다"} — 사전증여 수증자 지정·세대생략 대상 지정 등 원인 확인 필요(결정세액은 요약 계산 기준)`
+    `${gap > 0 ? "많습니다" : "적습니다"} — 원인 확인 필요(결정세액은 요약 계산 기준)`
   );
 }
 

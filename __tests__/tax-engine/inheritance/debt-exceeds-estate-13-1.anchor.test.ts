@@ -238,7 +238,10 @@ describe("§27 세대생략 수유자 + 넘는 채무 — 할증 분모(과세�
     expect(r.finalTax).toBe(533_112_000);
   });
 
-  it("2000+ 잔여 사례 — 나목 0 · 가목 50,000,000 → ⑮ 경고(15,520,000원 적음)와 나목 고지가 함께 뜸", () => {
+  // 결정 B(2026-12-09, 안내만)는 1997~1999 개시분 배부 분모 ≤ 0에 대한 결정이다. 2000+ 개시분에서 수유자 몫이
+  // 넘는 채무에 흡수돼 나목 0 · 가목 > 0이 남아 가목이 배부되지 않는 처리를 같은 「안내만」으로 둔 것은 사용자 결정 없음 — 확인 필요.
+  //   아래 값은 현행 동작을 고정한 것이지 정답으로 확정한 것이 아니다.
+  it("2000+ 잔여 사례(결정 B는 1997~1999 범위 — 2000+ 동일 처리는 확인 필요) — 나목 0 · 가목 50,000,000 → ⑮ 경고(15,520,000원 적음)와 나목 고지가 함께 뜸", () => {
     expect(r.heirAllocationResult!.indirectDistributionBase).toBe(0);
     expect(r.heirAllocationResult!.indirectNumerator).toBe(50_000_000);
     expect(gapWarnings(r)[0]).toContain("15,520,000원 적습니다");
@@ -264,6 +267,43 @@ describe("§24 3호 5억 단서 판정이 바뀜 — 2020-06-01", () => {
   });
 });
 
+describe("상속인 외 수증자 증여분만 과세표준에 남는 2000+ 사례 — 상증령 §3①2호 분모 0 · 2015-06-01", () => {
+  // 배우자 현금 1억 · 채무 5억 · 며느리(상속인 아님) 2012 증여 10억(과세표준 9.9억·증여세 2억)
+  // 수정 전(넘는 채무가 며느리 증여와 상계)은 결정세액 0이라 생기지 않던 경우다(리뷰 P1 재현).
+  const heirs = [SP, DIL];
+  const r = calcInheritanceTax(
+    mk("2015-06-01", heirs, [cash("a", "sp", 100_000_000)], [
+      gift({ giftDate: "2012-06-01", isHeir: false, doneeId: "dil", giftAmount: 1_000_000_000, giftTaxBase: 990_000_000, giftTaxPaid: 200_000_000 }),
+    ], 500_000_000),
+  );
+
+  it("과세가액 1,000,000,000 · 넘는 금액 405,000,000 · 산출 237,000,000 · 결정세액 33,300,000(§13① 후단 — 계산 불변)", () => {
+    expect(r.taxableEstateValue).toBe(1_000_000_000);
+    expect(r.debtExcessDisregarded).toBe(405_000_000);
+    expect(r.taxBase).toBe(990_000_000);
+    expect(r.computedTax).toBe(237_000_000);
+    expect(r.finalTax).toBe(33_300_000);
+  });
+
+  it("분모 0 · 배부할 산출세액 37,000,000 → Σ⑮ 0 · 분모 고지(수정 전 고지 없음) · ⑮ 경고는 원인을 특정하지 않음", () => {
+    expect(r.heirAllocationResult!.computedTaxShareDenominator).toBe(0);
+    expect(r.heirAllocationResult!.distributableTax).toBe(37_000_000);
+    expect(s15(r)).toBe(0);
+    const t = buildSummaryTable(r, heirs);
+    expect(t.unallocatableComputedTax).toBe(37_000_000);
+    const keys = buildAllocationNotices(t, r.finalTax).map((n) => n.key);
+    expect(keys).toContain("unallocatable-computed-tax-note");
+    expect(keys).not.toContain("nonpositive-indirect-base-note");
+    expect(gapWarnings(r)).toHaveLength(1);
+    expect(gapWarnings(r)[0]).toContain("33,300,000원 적습니다 — 원인 확인 필요");
+    expect(gapWarnings(r)[0]).not.toContain("사전증여 수증자 지정");
+  });
+
+  it("분모가 양수인 과제 사례에는 분모 고지 없음", () => {
+    expect(buildSummaryTable(task("2015-06-01", "2012-06-01", "2013-06-01"), TASK_HEIRS).unallocatableComputedTax).toBeNull();
+  });
+});
+
 describe("표시 자기일관 — 요약 카드·PDF 요약 행·배부표 ④", () => {
   const r = task("2015-06-01", "2012-06-01", "2013-06-01");
 
@@ -279,6 +319,38 @@ describe("표시 자기일관 — 요약 카드·PDF 요약 행·배부표 ④",
     const t = buildSummaryTable(r, TASK_HEIRS);
     expect(t.rows.find((x) => x.rowId === "row-b-debt-excess")?.total).toBe(705_000_000);
     expect(t.rows.find((x) => x.rowId === "row-4-taxableEstate")?.label).toContain("넘는 금액");
+  });
+
+  const rowTotal = (t: ReturnType<typeof buildSummaryTable>, id: string) => t.rows.find((x) => x.rowId === id)?.total ?? 0;
+  const labelSum = (t: ReturnType<typeof buildSummaryTable>) =>
+    rowTotal(t, "row-1-gross") -
+    rowTotal(t, "row-a-nontaxable") - rowTotal(t, "row-a-notincluded") -
+    rowTotal(t, "row-b-debt-principal") - rowTotal(t, "row-b-debt-publiccharge") - rowTotal(t, "row-b-debt-funeral") +
+    rowTotal(t, "row-b-debt-excess") + rowTotal(t, "row-2-priorGift") + rowTotal(t, "row-3-presumed");
+
+  it("채무 항목(debtItems) 입력 — 배부표 합계 열: ① − ㉠ − ㉡ + 넘는 금액 + ② + ③ = ④", () => {
+    const ri = calcInheritanceTax(
+      mk("2015-06-01", TASK_HEIRS, [cash("a", "sp", 200_000_000), cash("b", "ch", 100_000_000)], [
+        gift({ giftDate: "2012-06-01", doneeId: "ch", giftAmount: 1_000_000_000, giftTaxBase: 970_000_000, giftTaxPaid: 300_000_000 }),
+        gift({ giftDate: "2013-06-01", isHeir: false, doneeId: "dil", giftAmount: 1_000_000_000, giftTaxBase: 970_000_000, giftTaxPaid: 300_000_000 }),
+      ], 0, { debtItems: [
+        { id: "d1", category: "financial", name: "은행", amount: 1_000_000_000,
+          heirAllocations: [{ heirId: "sp", amount: 600_000_000 }, { heirId: "ch", amount: 400_000_000 }] },
+      ] } as Partial<InheritanceTaxInput>),
+    );
+    const t = buildSummaryTable(ri, TASK_HEIRS);
+    expect(rowTotal(t, "row-b-debt-principal")).toBe(1_000_000_000);
+    expect(labelSum(t)).toBe(ri.taxableEstateValue);
+    expect(ri.taxableEstateValue).toBe(2_000_000_000);
+  });
+
+  // 한계(확인 필요 · 이번 수정 전부터): 합산 채무(legacy debts) 입력은 상속인별 채무 배부가 없어 ㉡ 채무 행이 비고,
+  //   ④ 라벨 산식이 화면 숫자로 맞지 않는다(넘는 금액 행이 생기며 눈에 띔). 표시 방식은 사용자 결정 전이라 현행을 고정만 한다.
+  it("[한계 고정] 합산 채무 입력 — ㉡ 채무 행 비어 라벨 산식 합 3,000,000,000 ≠ ④ 2,000,000,000", () => {
+    const t = buildSummaryTable(r, TASK_HEIRS);
+    expect(t.rows.find((x) => x.rowId === "row-b-debt-principal")?.total).toBeNull();
+    expect(labelSum(t)).toBe(3_000_000_000);
+    expect(r.taxableEstateValue).toBe(2_000_000_000);
   });
 
   it("넘는 금액이 없으면 배부표 행 없음 · ④ 라벨 종전 그대로", () => {
@@ -307,5 +379,26 @@ describe("⑥ 사이드바 — 결과 도착 전 추정 과세가액도 같은 �
   it("2001-06-01 개시 → 2,000,000,000 (엔진과 같음) · 1999-12-31 개시 → 1,295,000,000", () => {
     expect(computeInheritanceSummary(form("2001-06-01"), null).taxableEstateValue).toBe(2_000_000_000);
     expect(computeInheritanceSummary(form("1999-12-31"), null).taxableEstateValue).toBe(1_295_000_000);
+  });
+
+  // 사이드바 표시 행: ① + 사전증여 가산 − 채무·공과·장례 − 비과세·불산입 + 넘는 채무 등 = ②
+  const sidebarRowSum = (sm: ReturnType<typeof computeInheritanceSummary>) =>
+    sm.totalEstate + sm.priorGiftTotal - (sm.totalDebts + sm.funeralApplied) - sm.exemptEstimate + sm.debtExcessDisregarded;
+
+  it("표시 행 합 = ② — 2001-06-01 개시: 넘는 채무 등 705,000,000(수정 전 행 없음 → 합 1,295,000,000 ≠ ②)", () => {
+    const sm = computeInheritanceSummary(form("2001-06-01"), null);
+    expect(sm.debtExcessDisregarded).toBe(705_000_000);
+    expect(sidebarRowSum(sm)).toBe(sm.taxableEstateValue);
+  });
+
+  it("1999-12-31 개시는 넘는 금액 0(구 §13① 상계) · 표시 행 합 = ②", () => {
+    const sm = computeInheritanceSummary(form("1999-12-31"), null);
+    expect(sm.debtExcessDisregarded).toBe(0);
+    expect(sidebarRowSum(sm)).toBe(sm.taxableEstateValue);
+  });
+
+  it("결과 도착 후에는 엔진 echo를 씀", () => {
+    const r = task("2001-06-01", "1999-06-01", "2000-06-01");
+    expect(computeInheritanceSummary(form("2001-06-01"), r).debtExcessDisregarded).toBe(705_000_000);
   });
 });
