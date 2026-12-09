@@ -117,7 +117,7 @@ test.describe("현물출자 §39의3 — 당사자 명부 roster", () => {
     await dialog.getByPlaceholder("배정받은 신주수").fill("100000");
     // 주권상장법인 토글 ON → 종가평균 13,000 (< 이론 15,000 ⇒ §29②1가 단서 발동)
     await dialog.getByRole("switch", { name: /주권상장법인등/ }).click();
-    await dialog.getByPlaceholder("현물출자 납입일 전후 각 2개월 종가평균 (원)").fill("13000");
+    await dialog.getByPlaceholder("현물출자 이후 2개월 종가평균 (원)").fill("13000");
 
     await page.getByTestId("deemed-detail-confirm").click();
     await page.getByTestId("deemed-calc-btn").click();

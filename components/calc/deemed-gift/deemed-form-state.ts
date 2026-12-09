@@ -229,7 +229,7 @@ export interface DeemedFormState extends DeemedPhase3Fields {
   conParties?: Array<{ name: string; shares: string; relation: GiftDonorRelation | ""; isForProfitCorp?: boolean; priorSameClauseGain?: string }>;
   conSelectedDoneeIndex: number; // 고가 과세 수증자 선택 (prefill 이관용 — 각자 독립 납세의무자)
   conIsListed: boolean; // 주권상장법인등 — §29의3①이 준용하는 §29②1가·3나 단서
-  conListedMarketAvg: string; // 현물출자 납입일 전후 2개월 종가평균 (§63①1가)
+  conListedMarketAvg: string; // 현물출자 이후 2개월 종가평균 (집행기준 39의3-29의3-3)
   conPublicOfferingShares: string; // 일반공모(자본시장법 §165의6①3) 배정 신주수 — 상장 시 곱셈 인자에서 제외
   conStockCode: string; // 키움 자동조회용 종목코드 (UI 전용 — 엔진 미전달)
   conValuationEventDate: string; // 「상증령」§52의2② 사유발생일 — 자동조회 기간 단축용 (UI 전용·선택)
