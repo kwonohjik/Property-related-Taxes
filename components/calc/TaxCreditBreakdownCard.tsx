@@ -13,6 +13,7 @@
 import { ratePercent } from "@/lib/tax-engine/tax-utils";
 import { INH } from "@/lib/tax-engine/legal-codes";
 import { GIFT } from "@/lib/tax-engine/legal-codes";
+import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { useState } from "react";
 import type {
   TaxCreditResult,
@@ -127,6 +128,8 @@ function buildSection28Formula(
 
 function buildSection29Formula(
   detail: NonNullable<TaxCreditResult["foreignCreditDetail"]>,
+  /** 한도식 산출세액이 할증 포함 합계보다 작음 = §26(세대생략 할증 제외) 기준. 옛 이력(할증 포함)·할증 없음은 false */
+  excludesSurcharge: boolean,
 ): React.ReactNode {
   const {
     computedTax,
@@ -147,7 +150,8 @@ function buildSection29Formula(
       {overallTaxBase > 0 ? (
         <>
           <div className="text-gray-600 dark:text-gray-400 mt-1">
-            한도 = 상속세 산출세액 × <Frac top="국외 상속재산 과세표준" bottom="상속세 과세표준" />
+            한도 = 상속세 산출세액{excludesSurcharge && "(세대생략 할증 제외)"} ×{" "}
+            <Frac top="국외 상속재산 과세표준" bottom="상속세 과세표준" />
           </div>
           <div className="flex flex-wrap items-baseline gap-x-1 text-gray-600 dark:text-gray-400">
             = <Amt val={computedTax} /> ×{" "}
@@ -166,7 +170,9 @@ function buildSection29Formula(
         </div>
       )}
       <div className="text-micro text-gray-600 dark:text-gray-400 mt-1">
-        ※ 상증령 §21① — 산출세액은 세액공제 차감 전 금액 기준
+        {excludesSurcharge
+          ? "※ 상증령 §21① — 산출세액은 상증법 §26 산출세액(세대생략 가산액 제외)·세액공제 차감 전 금액 기준"
+          : "※ 상증령 §21① — 산출세액은 세액공제 차감 전 금액 기준"}
       </div>
     </>
   );
@@ -183,6 +189,7 @@ function buildSection29Formula(
 function buildSection30Formula(
   detail: TaxCreditResult["shortTermReinheritDetail"],
   breakdown: CalculationStep[],
+  credit: TaxCreditResult,
 ): React.ReactNode | undefined {
   // 구조화 echo 우선 — 재산별 표 (집행 30-22-1②)
   if (detail && detail.perAsset.length > 0) {
@@ -242,11 +249,29 @@ function buildSection30Formula(
             </tr>
           </tbody>
         </table>
-        <div className="text-micro text-gray-600 dark:text-gray-400 mt-1">
-          {/* 2019.12.31. 이전 상속개시분의 구 §30③은 차감 규정이라 한도 조문 번호를 붙이지 않는다 */}
-          {pre2020Deduction ? "공제 한도" : "§30③ 한도"}(산출세액 − §28 − §29) <Amt val={limit} />{" "}
-          {creditAmount <= limit ? "≥ 공제액 → 전액 공제" : "→ 한도까지 공제"}
-        </div>
+        {detail.computedTax !== undefined ? (
+          // 상한 = §26 산출세액(할증 제외) − 증여세액공제(§28·조특 특례) − 외국납부세액공제(§29), 0 하한 — 0원이어도 사유를 보인다
+          <div className="text-micro text-gray-600 dark:text-gray-400 mt-1">
+            {/* 2019.12.31. 이전 상속개시분의 구 §30③은 차감 규정이라 한도 조문 번호를 붙이지 않는다 */}
+            {pre2020Deduction ? "공제 한도" : `${TAX_CREDIT.SHORT_TERM_REINH_LIMIT} 한도`} = 산출세액(세대생략 할증 제외) − 증여세액공제
+            − 외국납부세액공제 = <Amt val={detail.computedTax} /> −{" "}
+            <Amt val={credit.giftTaxCredit + credit.specialTreatmentCredit} /> − <Amt val={credit.foreignTaxCredit} /> ={" "}
+            <Amt val={limit} />
+            {detail.computedTax - credit.giftTaxCredit - credit.specialTreatmentCredit - credit.foreignTaxCredit < 0 &&
+              "(0원보다 작으면 0원)"}{" "}
+            {creditAmount <= limit
+              ? "≥ 공제액 → 전액 공제"
+              : limit === 0
+                ? "→ 공제할 한도가 없어 공제하지 않음"
+                : "→ 한도까지 공제"}
+          </div>
+        ) : (
+          <div className="text-micro text-gray-600 dark:text-gray-400 mt-1">
+            {/* 2019.12.31. 이전 상속개시분의 구 §30③은 차감 규정이라 한도 조문 번호를 붙이지 않는다 */}
+            {pre2020Deduction ? "공제 한도" : "§30③ 한도"}(산출세액 − §28 − §29) <Amt val={limit} />{" "}
+            {creditAmount <= limit ? "≥ 공제액 → 전액 공제" : "→ 한도까지 공제"}
+          </div>
+        )}
         <div className="text-micro text-gray-600 dark:text-gray-400">
           ※ 상증법 §30②1호·집행 30-22-1② — 재산별 구분 계산 (원 단위 floor)
         </div>
@@ -496,14 +521,20 @@ export function TaxCreditBreakdownCard({
       : undefined;
 
   // §29 외국납부세액공제 산식: foreignCreditDetail echo (상증령 §21① 점유비 한도 적용 시)
+  //   옛 이력(할증 포함 값 저장)에 「할증 제외」 문구가 붙지 않도록 할증 포함 합계와 비교해 고른다.
   const section29Formula = credit.foreignCreditDetail
-    ? buildSection29Formula(credit.foreignCreditDetail)
+    ? buildSection29Formula(
+        credit.foreignCreditDetail,
+        credit.totalComputedTaxWithSurcharge !== undefined &&
+          credit.foreignCreditDetail.computedTax < credit.totalComputedTaxWithSurcharge,
+      )
     : undefined;
 
-  // §30 단기재상속 산식: 구조화 echo(재산별 표) 우선, 없으면 breakdown label-parse fallback
+  // §30 단기재상속 산식: 구조화 echo(재산별 표) 우선, 없으면 breakdown label-parse fallback.
+  //   상한 때문에 0원이 된 경우에도 echo가 있으면 사유를 보인다.
   const section30Formula =
-    credit.shortTermReinheritCredit > 0
-      ? buildSection30Formula(credit.shortTermReinheritDetail, credit.breakdown)
+    credit.shortTermReinheritCredit > 0 || credit.shortTermReinheritDetail
+      ? buildSection30Formula(credit.shortTermReinheritDetail, credit.breakdown, credit)
       : undefined;
 
   // §69 산식 활성 조건: echo 두 필드 모두 존재 시 (상속세·증여세 모두 반환 — PR1)

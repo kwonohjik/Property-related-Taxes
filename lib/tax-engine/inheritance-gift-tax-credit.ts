@@ -22,10 +22,7 @@ import type {
   PriorGift,
   TaxCreditResult,
 } from "./types/inheritance-gift.types";
-import {
-  calcShortTermReinheritCredit,
-  deriveShortTermReinheritBand,
-} from "./credits/short-term-reinheritance";
+import { calcLimitedShortTermReinheritCredit } from "./credits/short-term-reinheritance";
 import {
   calcForeignTaxCredit,
 } from "./credits/foreign-tax-credit";
@@ -361,11 +358,11 @@ export function calcInheritanceTaxCredits(
   let remainingTax = totalComputedTax - giftTaxCredit - specialTreatmentCredit;
 
   // 2. 외국납부세액공제 (§29 / 상증령 §21①)
-  // 한도 = totalComputedTax(원 산출세액, §28 차감 前) × (국외 과세표준 ÷ 전체 과세표준).
+  // 한도 = 상속세산출세액(§26 정의어 — §27 할증 제외, §69①만 괄호로 할증을 넣는다) × (국외 과세표준 ÷ 전체 과세표준).
   // 실제 공제는 §28 차감 후 잔액(remainingTax)을 초과하지 않도록 클램핑 (§30 패턴).
   const foreignResult = calcForeignTaxCredit({
     foreignTaxPaid: creditInput.foreignTaxPaid ?? 0,
-    computedTax: totalComputedTax,
+    computedTax,
     foreignInheritanceTaxBase: creditInput.foreignInheritanceTaxBase,
     overallTaxBase: taxBase ?? 0,
     mode: "inheritance",
@@ -381,51 +378,21 @@ export function calcInheritanceTaxCredits(
 
   remainingTax -= foreignTaxCredit;
 
-  // 3. 단기재상속세액공제 (§30)
-  // §30 ② 한도는 "당해 상속세 산출세액" 기준 → totalComputedTax(원본)를 한도로 전달하고,
-  // 실제 공제 적용(§30③)은 remainingTax(산출 − §28 − §29)를 초과하지 않도록 클램핑.
-  // band: 1차·2차 상속개시일 자동 도출(올림) 우선, 부재 시 legacy shortTermReinheritYears(수동).
-  let shortTermReinheritCredit = 0;
-  let shortTermReinheritDetail: TaxCreditResult["shortTermReinheritDetail"] = undefined;
-  const stPriorDeath = creditInput.shortTermReinheritPriorDeathDate;
-  const stBand =
-    stPriorDeath && deathDate
-      ? deriveShortTermReinheritBand(stPriorDeath, deathDate)
-      : creditInput.shortTermReinheritYears;
-  if (
-    stBand !== undefined &&
-    creditInput.shortTermReinheritTaxPaid !== undefined
-  ) {
-    const shortTermResult = calcShortTermReinheritCredit({
-      priorTaxPaid: creditInput.shortTermReinheritTaxPaid,
-      elapsedYears: stBand,
-      currentComputedTax: totalComputedTax, // §30 ② 보조 한도
-      // 재산별 구분(집행 30-22-1②) — assets 우선, 미입력 시 legacy 단일 분자 / 전부재상속 fallback
-      assets: creditInput.shortTermReinheritAssets,
-      shortTermReinheritAssetValue: creditInput.shortTermReinheritAssetValue,
-      shortTermReinheritPriorEstateValue: creditInput.shortTermReinheritPriorEstateValue,
-      currentDeathDate: deathDate,
-      priorTaxEquivalent: creditInput.shortTermReinheritPriorTaxEquivalent,
-    });
-    // §30③ — 선행 공제 차감 후 잔액(remainingTax)을 초과하지 않도록 클램핑
-    shortTermReinheritCredit = Math.min(shortTermResult.creditAmount, remainingTax);
-    allBreakdown.push(...shortTermResult.breakdown);
-    if (shortTermReinheritCredit > 0) {
-      appliedLaws.add(TAX_CREDIT.SHORT_TERM_REINH);
-      // echo: 결과뷰 재산별 표 (limit = §30③ 한도 = §30 적용 직전 remainingTax)
-      shortTermReinheritDetail = {
-        band: shortTermResult.band,
-        creditRate: shortTermResult.creditRate,
-        priorComputedTax: creditInput.shortTermReinheritTaxPaid,
-        priorEstateValue: creditInput.shortTermReinheritPriorEstateValue ?? 0,
-        perAsset: shortTermResult.perAsset,
-        pre2020Deduction: shortTermResult.pre2020Deduction,
-        creditAmount: shortTermResult.perAsset.reduce((s, p) => s + p.credit, 0),
-        limit: remainingTax,
-      };
-    }
-    remainingTax -= shortTermReinheritCredit;
-  }
+  // 3. 단기재상속세액공제 (§30) — 상한 = max(0, §26 산출세액 − §28·특례 − §29)(§30③, 할증 제외 · 2003~2019 개시분도 같음).
+  //   remainingTax(할증 포함 잔액)도 넘지 않는다. band·재산별 계산·사유 echo는 calcLimitedShortTermReinheritCredit.
+  const shortTerm = calcLimitedShortTermReinheritCredit({
+    creditInput,
+    deathDate,
+    computedTax,
+    giftTaxCredit: giftTaxCredit + specialTreatmentCredit,
+    foreignTaxCredit,
+    remainingTax,
+  });
+  const shortTermReinheritCredit = shortTerm.credit;
+  const shortTermReinheritDetail = shortTerm.detail;
+  allBreakdown.push(...shortTerm.breakdown);
+  for (const law of shortTerm.appliedLaws) appliedLaws.add(law);
+  remainingTax -= shortTermReinheritCredit;
 
   // 4. 신고세액공제 (§69) — 나머지 금액의 3%
   //   §69①1호: §74 징수유예액을 기준에서 차감 (결정세액에서는 빼지 않음). 기한 내 신고가 아니면 §69 자체가 없어
