@@ -674,7 +674,12 @@ export function ConvertibleBondFields({ form, set }: Props) {
           >
             <CurrencyInput hideLabel label="인수 시 기과세 이익 (§30①1)" value={form.cbAcqGainPrior} onChange={(v) => set({ cbAcqGainPrior: v })} />
           </FieldCard>
-          <CurrencyInput label="전환가능기간 전환사채 양도차익 (선택 — 양도 cap §30①2 단서)" value={form.cbTransferGainForCap} onChange={(v) => set({ cbTransferGainForCap: v })} />
+          <FieldCard
+            label="전환가능기간 전환사채 양도차익 (선택 — 양도 cap §30①2 단서)"
+            hint="전환사채등을 전환가능기간에 양도한 경우에만 입력하세요(양도가액 − 취득가액). 이 경우 위 평가가액·종가평균·주식수는 양도일 기준(교부받을 주식가액 §30⑤2호)으로 입력합니다 — 양도 전 2개월 평균, 양도일 이후 2개월 종가평균."
+          >
+            <CurrencyInput hideLabel label="전환가능기간 전환사채 양도차익 (선택 — 양도 cap §30①2 단서)" value={form.cbTransferGainForCap} onChange={(v) => set({ cbTransferGainForCap: v })} />
+          </FieldCard>
         </>
       )}
       {ct === "conversion_reverse" && (
