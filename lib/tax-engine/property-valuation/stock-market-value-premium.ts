@@ -40,6 +40,23 @@ export interface StockMarketValuePremium {
   notices: string[];
 }
 
+/** 주식 감정가액을 시가로 보지 않는 평가기준일 시작 (상증령 §49①2호 괄호 · 대통령령 제15971호 부칙 §2) */
+export const STOCK_APPRAISAL_EXCLUDED_FROM = parseISO("1999-01-01");
+
+export const STOCK_APPRAISAL_NOT_MARKET_MESSAGE = `주식(상장·비상장)의 감정가액은 시가로 보지 않습니다(${VALUATION.STOCK_APPRAISAL_NOT_MARKET} — 1999.1.1. 이후 상속개시·증여분, ${VALUATION.STOCK_APPRAISAL_EXCLUSION_ADDENDA}). 감정가액을 빼고 시가·매매사례가액 또는 보충적 평가로 입력하세요.`;
+
+/**
+ * ⑫ 차단 술어(SV-A5) — 아래 `stockMarketValueBase`가 시가로 집어 드는 주식 감정가액이 평가기준일에 시가로 인정되지 않는가.
+ * 정식평가(V2)는 `formalV2MarketFieldConflict`가 이미 막는다(같은 칸 이중 오류 방지). 화면에는 주식 감정가액 칸이 없다 — API 전용.
+ */
+export function stockAppraisalNotMarketValue(item: EstateItem, valuationDate?: Date | string): boolean {
+  if (item.category !== "listed_stock" && item.category !== "unlisted_stock") return false;
+  if (isFormalUnlistedV2(item)) return false;
+  if (!(typeof item.appraisedValue === "number" && item.appraisedValue > 0)) return false;
+  const D = toOptionalDate(valuationDate);
+  return !(D && isBefore(D, STOCK_APPRAISAL_EXCLUDED_FROM));
+}
+
 /** 주식 §60② 시가 — 시가 → 감정가액 → 매매사례가액 순(resolveEstateItemValue와 같은 순서). 없으면 undefined */
 function stockMarketValueBase(item: EstateItem): { base: number; source: StockMarketValueSource } | undefined {
   if (typeof item.marketValue === "number" && item.marketValue > 0) return { base: item.marketValue, source: "market_value" };
