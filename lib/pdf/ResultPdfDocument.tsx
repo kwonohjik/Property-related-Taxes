@@ -9,13 +9,13 @@ import {
   Text,
 } from "@react-pdf/renderer";
 import { type R, C, s, fmt, fmtRate, num, str, bool } from "./ResultPdfPrimitives";
+import { isRecord } from "./ResultPdfPrimitives";
+import { InheritanceGiftSection } from "./sections/inheritance-gift-section";
 import { fmtArea } from "./ResultPdfPrimitives";
 import { fmtRatePrecise } from "./ResultPdfPrimitives";
 import { PROPERTY } from "@/lib/tax-engine/legal-codes/property";
 import { propertyDemolishedVerdictLines } from "@/lib/calc/property-demolished-verdict-text";
 import type { LandDemolishedVerdictEcho } from "@/lib/tax-engine/separate-aggregate-land";
-import { InheritanceHeirAllocationSection } from "@/lib/pdf/sections/inheritance-heir-allocation-section";
-import { buildInheritanceSummaryRows } from "@/lib/pdf/inheritance-summary-rows";
 import { InheritanceSelectedBesshiPages } from "@/lib/pdf/inheritance-besshi-pages";
 import { GiftSelectedBesshiPages } from "@/lib/pdf/gift-besshi-pages";
 import { BuildingStdReportPdfPages } from "@/lib/pdf/BuildingStdReportPdfPages";
@@ -26,15 +26,10 @@ import type { HeadlineTax } from "@/lib/calc/result-headline-tax";
 import { multiTransferSettlementBreakdown } from "@/lib/calc/result-headline-tax";
 import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
 import { netTaxAfterCulturalDeferral } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
-import { GIFT } from "@/lib/tax-engine/legal-codes/inheritance-gift";
-import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes/inheritance-gift";
 // ⑲ 세액감면대상금액은 조문별로 기준이 다르다(§77·§77의3 = 양도소득금액 전액 / §77의2 = 대토보상분 echo).
 // 화면·신고서와 **같은 헬퍼**를 써야 값이 갈리지 않는다 — 순수 함수라 레이어 역행 없이 재사용한다
 // (dual-truth 회피: memory `single-source-engine-helper`).
-import type {
-  Heir,
-  InheritanceTaxResult,
-} from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 // ─── 공통 타입 ──────────────────────────────────────────────────
 // 양도·취득 `steps`는 {formula, legalBasis}, 상속·증여 `breakdown`은 {note, lawRef}다 — 둘 다 읽는다(pdf-core-06).
@@ -247,141 +242,6 @@ function AcquisitionSection({ r, selectedSectionIds }: { r: R; selectedSectionId
       )}
     </>
   );
-}
-
-function InheritanceGiftSection({
-  r,
-  taxType,
-  inputData,
-  selectedSectionIds,
-}: {
-  r: R;
-  taxType: string;
-  inputData?: R;
-  selectedSectionIds?: string[];
-}) {
-  const isInheritance = taxType === "inheritance";
-  // 선택 필터 (상속세 PR-2·증여세 PR-B1). 미지정(전체 GET)이면 항상 렌더.
-  // 증여세 pdf 채널은 tax-summary(계산표) 1종 — 별지는 PR-B2에서 승격.
-  const filtered = selectedSectionIds !== undefined;
-  const showSummary = !filtered || selectedSectionIds!.includes("tax-summary");
-  const showHeirAllocation =
-    !filtered || selectedSectionIds!.includes("heir-allocation-summary");
-  const hasSplitRows = !isInheritance && Array.isArray(r.penaltyStreams) && (num(r.cashDeferred) ?? 0) > 0;
-  return (
-    <>
-      {showSummary && (
-      <>
-      <Text style={s.sectionTitle}>계산 내역</Text>
-      {isInheritance ? (
-        <InheritanceSummaryTable result={r as unknown as InheritanceTaxResult} />
-      ) : (
-      <View style={s.table}>
-        {!isInheritance && num(r.grossGiftValue) !== undefined && (
-          <View style={s.row}><Text style={s.lbl}>증여재산가액</Text><Text style={s.val}>{fmt(r.grossGiftValue)}</Text></View>
-        )}
-        {!isInheritance && num(r.aggregatedGiftValue) !== undefined && (
-          <View style={s.row}><Text style={s.lbl}>10년 합산 증여가액</Text><Text style={s.val}>{fmt(r.aggregatedGiftValue)}</Text></View>
-        )}
-        {num(r.totalDeduction) !== undefined && (
-          <View style={s.row}><Text style={s.lbl}>증여재산공제</Text><Text style={s.val}>{(num(r.totalDeduction) ?? 0) > 0 ? `- ${fmt(r.totalDeduction)}` : "0"}</Text></View>
-        )}
-        {/* 과세표준 = 10년 합산 − 증여재산공제 − 감정평가수수료(gift-tax.ts) — 빠지면 표 안에서 과세표준이 맞지 않는다(pdf-core-11) */}
-        {(num(r.appraisalFeeDeduction) ?? 0) > 0 && (
-          <View style={s.row}><Text style={s.lbl}>감정평가수수료 공제</Text><Text style={s.val}>- {fmt(r.appraisalFeeDeduction)}</Text></View>
-        )}
-        {num(r.taxBase) !== undefined && (
-          <View style={s.rowBg}><Text style={s.lbl}>과세표준</Text><Text style={s.valAccent}>{fmt(r.taxBase)}</Text></View>
-        )}
-        {num(r.computedTax) !== undefined && (
-          <View style={s.row}><Text style={s.lbl}>산출세액</Text><Text style={s.val}>{fmt(r.computedTax)}</Text></View>
-        )}
-        {num(r.generationSkipSurcharge) !== undefined && (r.generationSkipSurcharge as number) > 0 && (
-          <View style={s.row}><Text style={s.lbl}>세대생략 할증</Text><Text style={s.val}>+ {fmt(r.generationSkipSurcharge)}</Text></View>
-        )}
-        {num(r.totalTaxCredit) !== undefined && (r.totalTaxCredit as number) > 0 && (
-          <View style={s.row}><Text style={s.lbl}>세액공제</Text><Text style={s.val}>- {fmt(r.totalTaxCredit)}</Text></View>
-        )}
-        {/* 조특법 특례 2-스트림 — 위 행들은 일반 스트림 값이고 결정세액에는 특례(·합산배제) 스트림 세액이 더해진다(gift-tax-two-stream.ts, pdf-core-11) */}
-        {(num(r.specialStreamTax) ?? 0) > 0 && (
-          <View style={s.row}><Text style={s.lbl}>특례 스트림 세액{giftSpecialLawLabel(r.specialTreatmentType)}</Text><Text style={s.val}>+ {fmt(r.specialStreamTax)}</Text></View>
-        )}
-        {/* 합산배제 스트림은 단일 경로에선 산출세액에 이미 합쳐져 있다 — 2-스트림(특례 유형 echo가 있는 결과)에서만 따로 더한다 */}
-        {r.specialTreatmentType !== undefined && isRecord(r.aggregationExcludedDetail) && (
-          <View style={s.row}><Text style={s.lbl}>합산배제 증여재산 세액 ({GIFT.AGGREGATION_EXCLUDED_PROPERTY})</Text><Text style={s.val}>+ {fmt(r.aggregationExcludedDetail.finalTax)}</Text></View>
-        )}
-        {num(r.finalTax) !== undefined && (
-          <View style={num(r.totalPayableWithPenalty) !== undefined ? s.rowBg : hasSplitRows ? s.row : s.rowLast}><Text style={s.lbl}>결정세액</Text><Text style={s.valAccent}>{fmt(r.finalTax)}</Text></View>
-        )}
-        {/* 가산세 — 화면 헤드라인 「총 납부세액 (결정세액 + 가산세)」과 같은 축(pdf-core-02). 상속 표(`inheritance-summary-rows`)와 같은 라벨. */}
-        {num(r.totalPayableWithPenalty) !== undefined && num(r.finalTax) !== undefined && (
-          <>
-            <View style={s.row}><Text style={s.lbl}>가산세</Text><Text style={s.val}>+ {fmt((r.totalPayableWithPenalty as number) - (r.finalTax as number))}</Text></View>
-            {/* 일반분 + 합산배제·명의신탁·특례분 병존 — 가산세는 서식(신고)별 몫(합계와 같은 echo, gift-penalty-streams.ts) */}
-            {Array.isArray(r.penaltyStreams) &&
-              r.penaltyStreams.filter(isRecord).map((sh, i) => (
-                <View key={`pen-${i}`} style={s.row}><Text style={s.lbl}>  ㄴ {String(sh.label)}</Text><Text style={s.val}>{fmt(sh.totalPenalty)}</Text></View>
-              ))}
-            <View style={hasSplitRows ? s.row : s.rowLast}><Text style={s.lbl}>총 납부세액 (결정세액 + 가산세)</Text><Text style={s.valAccent}>{fmt(r.totalPayableWithPenalty)}</Text></View>
-          </>
-        )}
-        {/* 병존이면 별지 제10호 (52) 분납칸이 「—」(합계 기준)이라 화면 분납 카드의 값을 여기에도 싣는다 — 가산세는 분납 대상이 아니다 */}
-        {hasSplitRows && (
-          <>
-            <View style={s.row}><Text style={s.lbl}>분납 합계 (§70② — 결정세액 기준, 가산세 제외)</Text><Text style={s.val}>{fmt(r.cashDeferred)}</Text></View>
-            {(r.penaltyStreams as unknown[]).filter(isRecord).map((sh, i) =>
-              isRecord(sh.installment) && (num(sh.installment.splitAmount) ?? 0) > 0 ? (
-                <View key={`split-${i}`} style={s.row}><Text style={s.lbl}>  ㄴ {String(sh.label)} 분납</Text><Text style={s.val}>{fmt(sh.installment.splitAmount)}</Text></View>
-              ) : null,
-            )}
-          </>
-        )}
-      </View>
-      )}
-      </>
-      )}
-
-      {/* Phase D: 상속인별 상속세부담액 집계 표 (이미지 8) — 상속세 한정·heirs 존재 시 */}
-      {showHeirAllocation && isInheritance && r.heirAllocationResult && Array.isArray(inputData?.heirs) && (inputData!.heirs as unknown[]).length > 0 && (
-        <InheritanceHeirAllocationSection
-          result={r as unknown as InheritanceTaxResult}
-          heirs={inputData!.heirs as unknown as Heir[]}
-        />
-      )}
-    </>
-  );
-}
-
-/** 증여세 특례 스트림 조문 — 화면 `GiftTwoStreamDetailSection`과 같은 구분(창업자금 §30의5 · 가업승계 §30의6) */
-function giftSpecialLawLabel(type: unknown): string {
-  if (type === "startup") return ` (${TAX_CREDIT.STARTUP_FUND} 창업자금)`;
-  if (type === "family_business") return ` (${TAX_CREDIT.FAMILY_BUSINESS} 가업승계)`;
-  return "";
-}
-
-/** 상속세 「계산 내역」 — 결과 카드 「상속세 과세 요약」과 같은 행 구성(buildInheritanceSummaryRows). */
-function InheritanceSummaryTable({ result }: { result: InheritanceTaxResult }) {
-  const rows = buildInheritanceSummaryRows(result);
-  return (
-    <View style={s.table}>
-      {rows.map((row, i) => {
-        const last = i === rows.length - 1;
-        const rowStyle = row.highlight ? s.rowBg : last ? s.rowLast : s.row;
-        return (
-          <View key={row.label} style={rowStyle}>
-            <Text style={row.sub ? s.lblSub : s.lbl}>{row.label}</Text>
-            <Text style={row.highlight ? s.valAccent : s.val}>
-              {row.sign ? `${row.sign} ` : ""}{fmt(row.amount)}
-            </Text>
-          </View>
-        );
-      })}
-    </View>
-  );
-}
-
-function isRecord(v: unknown): v is R {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
 function PropertySection({ r, selectedSectionIds }: { r: R; selectedSectionIds?: string[] }) {
