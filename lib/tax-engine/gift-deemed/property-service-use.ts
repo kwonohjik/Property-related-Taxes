@@ -4,6 +4,8 @@ import { safeMultiplyThenDivide } from "../tax-utils";
 import type { CalculationStep } from "../types/inheritance-gift.types";
 import type { DeemedGiftResult, PropertyServiceUseInput } from "./types";
 import { sameClauseAggregate } from "./same-clause-43-2";
+import { TaxCalculationError, TaxErrorCode } from "../tax-errors";
+import { resolvePsuEraExclusion } from "./property-service-use-era";
 
 const FREE_USE_THRESHOLD = 10_000_000; // §32②1호 무상사용·용역 = 1천만원
 
@@ -14,6 +16,10 @@ const FREE_USE_THRESHOLD = 10_000_000; // §32②1호 무상사용·용역 = 1�
 export function calcPropertyServiceUseGift(input: PropertyServiceUseInput): DeemedGiftResult {
   const { subType, marketValue } = input;
   const consideration = input.consideration ?? 0;
+
+  // 행위시법 — 상증령 §32(신) 시행(2016.2.5.) 전 증여는 요건이 달라 현행 산식으로 계산하지 않는다(⑧도 같은 술어).
+  const eraExclusion = resolvePsuEraExclusion(input.giftDate?.toISOString().slice(0, 10));
+  if (eraExclusion) throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, eraExclusion);
 
   // §42③ — 특수관계인이 아닌 자 간의 거래는 «거래의 관행상 정당한 사유가 없는 경우에 한정»해 §42①을 적용한다.
   //   isRelatedParty 미전달은 특수관계인(종전 동작) — §35·§37·§41의4와 같은 술어.
