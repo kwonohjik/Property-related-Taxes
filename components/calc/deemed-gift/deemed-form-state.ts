@@ -155,7 +155,7 @@ export interface DeemedFormState extends DeemedPhase3Fields {
   ciPostTotalShares: string; // 저가 나목 §29②2호 다목 — 증자후 발행주식총수(분모)
   ciSmallImputation: boolean; // 저가 §39② 소액주주 1인 의제
   ciIsListed: boolean; // 주권상장법인등 — §29②1가 단서(저가 Min)·§29②3나 단서(고가 Max)
-  ciListedMarketAvg: string; // 평가기준일(§29① — 상장 주주배정은 권리락일) 전후 2개월 종가평균
+  ciListedMarketAvg: string; // 평가기준일(§29① — 상장 주주배정은 권리락일) 이후 2개월 종가평균
   ciStockCode: string; // 키움 자동조회용 종목코드 (UI 전용)
   ciValuationEventDate: string; // 「상증령」§52의2② 증자·합병 등 사유발생일 — 자동조회 기간 단축용 (UI 전용·선택)
   ciAllocationMethod: ShareAllocationMethod; // §39① 공모 모집 배정 제외

@@ -290,7 +290,7 @@ test.describe("증여로 보는 경우 — 자본거래", () => {
       // §39① 괄호의 주어가 「주권상장법인이」라 상장이 AND 조건(PO-9). ⑧이 종가평균을 요구하므로
       // 이론 ㉯ 15,000보다 큰 20,000을 넣어 §29②1가 단서 Min이 이론값을 고르게 한다.
       await dlg.getByRole("switch", { name: /주권상장법인등/ }).click();
-      await dlg.getByPlaceholder("평가기준일 전후 각 2개월 종가평균 (원)").fill("20000");
+      await dlg.getByPlaceholder("평가기준일 이후 2개월 종가평균 (원)").fill("20000");
       await dlg.getByTestId("ci-alloc-method-deemed_public_offering").click();
       await closeDetail(page);
       await page.getByTestId("deemed-calc-btn").click();
@@ -493,7 +493,7 @@ test.describe("증여로 보는 경우 — 자본거래", () => {
     await page.getByRole("button", { name: /키움 자동조회/ }).click();
     await expect.poll(() => bodies.length).toBe(1);
     expect(bodies[0]).toMatchObject({ valuationDate: "2025-03-15", startOverrideDate: "2025-03-16" });
-    await expect(page.getByPlaceholder("평가기준일 전후 각 2개월 종가평균 (원)")).toHaveValue(/11,000/);
+    await expect(page.getByPlaceholder("평가기준일 이후 2개월 종가평균 (원)")).toHaveValue(/11,000/);
   });
 
   // #95 — 2015.2.3. 전 증자에는 권리락일 규정이 없었다(구 상증령 §29④ 단항 — 납입일뿐).
