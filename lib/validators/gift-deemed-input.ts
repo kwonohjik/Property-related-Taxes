@@ -18,6 +18,7 @@ import {
   valueIncreaseSchema,
   specificCorpSchema,
   relatedCorpSchema,
+  businessOpportunitySchema,
 } from "./gift-deemed-input-phase3";
 import { refineDeemedRequired } from "./gift-deemed-input-required-refines";
 import { capitalIncreasePre2001Blocked } from "@/lib/tax-engine/gift-deemed/capital-increase";
@@ -559,6 +560,7 @@ const deemedGiftUnionSchema = z.discriminatedUnion("type", [
   valueIncreaseSchema,
   specificCorpSchema,
   relatedCorpSchema,
+  businessOpportunitySchema,
 ]);
 /** union superRefine 전 값 — ⑫ 필수 입력 refine(`gift-deemed-input-required-refines.ts`)의 입력 타입 */
 export type DeemedGiftUnionData = z.infer<typeof deemedGiftUnionSchema>;

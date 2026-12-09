@@ -42,6 +42,7 @@ const EXPECTED = {
   acquisition_fund_presumption: true, // §45
   nominee_trust: false, // §45의2 — 열거 밖
   related_corp: true, // §45의3
+  business_opportunity: true, // §45의4
   specific_corp: true, // §45의5
 } satisfies Record<DeemedGiftType, boolean>;
 

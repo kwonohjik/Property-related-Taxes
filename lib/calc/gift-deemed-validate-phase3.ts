@@ -15,6 +15,7 @@ import { resolveRcEraExclusion } from "@/lib/tax-engine/gift-deemed/related-corp
 import { excessDividendNeedsGiftContext } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { valueIncreasePre2016Blocked } from "@/lib/tax-engine/gift-deemed/value-increase";
 import { VI_PRE2016_BLOCK_MESSAGE } from "@/lib/tax-engine/gift-deemed/value-increase";
+import { businessOpportunityEraBlock } from "@/lib/tax-engine/gift-deemed/business-opportunity";
 import { excessDividendUsesPriorGifts } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { resolveExcessDividendEraExclusion } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { resolveExcessDividendIncomeTaxMode } from "@/lib/tax-engine/gift-deemed/excess-dividend";
@@ -186,6 +187,31 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
       if (valueIncreasePre2016Blocked(form.viEventDate)) return VI_PRE2016_BLOCK_MESSAGE;
       if (parseAmount(form.viCurrentValue) <= 0) return "사유발생일 현재 재산가액을 입력하세요";
       break;
+    case "business_opportunity": {
+      // ⑫(`gift-deemed-input-required-refines.ts`)와 같은 순서·같은 술어
+      if (!form.giftDate) return "개시사업연도 종료일을 입력하세요 (§45의4① 증여시기)";
+      const months = parseAmount(form.boFiscalYearMonths);
+      if (months < 1 || months > 12) return "개시사업연도 월 수는 1~12로 입력하세요";
+      const era = businessOpportunityEraBlock(form.giftDate, months);
+      if (era) return era;
+      if (form.boProfitMode === "division") {
+        if (form.boDivisionProfit.trim() === "") return "세무조정 후 사업부문 영업이익을 입력하세요 (손실이면 0)";
+      } else {
+        if (form.boTotalOperatingProfit.trim() === "") return "세무조정 후 전체 영업이익을 입력하세요 (손실이면 0)";
+        if (parseAmount(form.boTotalSales) <= 0) return "전체 매출액을 입력하세요";
+        if (parseAmount(form.boDivisionSales) <= 0) return "사업기회를 제공받은 부문의 매출액을 입력하세요";
+        if (parseAmount(form.boDivisionSales) > parseAmount(form.boTotalSales)) return "부문 매출액이 전체 매출액보다 클 수 없습니다";
+      }
+      const donee = parseDecimal(form.boDoneeRatioPct);
+      const group = parseDecimal(form.boGroupRatioPct);
+      if (donee <= 0) return "수증자의 주식보유비율을 입력하세요";
+      if (group <= 0) return "지배주주등 합계 주식보유비율을 입력하세요";
+      if (group > 100) return "지배주주등 합계 비율은 100%를 넘을 수 없습니다";
+      if (donee > group) return "수증자 비율이 지배주주등 합계 비율보다 클 수 없습니다";
+      if (form.boShowDividend && parseAmount(form.boDividendIncome) > 0 && parseAmount(form.boDistributableProfit) <= 0)
+        return "수혜법인의 배당가능이익을 입력하세요 (상증령 §34의4⑤ — 분모)";
+      break;
+    }
     case "specific_corp": {
       // 행위시법 — 이 화면이 계산할 수 없는 시점이면 여기서 막는다(엔진도 같은 술어로 막지만,
       //   ⑧이 먼저 잡아야 사용자가 「계산은 됐는데 0원」이 아니라 이유를 바로 본다).

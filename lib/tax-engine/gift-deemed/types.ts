@@ -56,6 +56,7 @@ export type {
   RcExclusionType,
   RcSalesPartner,
   RelatedCorpInput,
+  BusinessOpportunityInput,
   DeemedGiftInput,
 } from "./gift-deemed-input-types";
 
@@ -83,7 +84,8 @@ export type DeemedGiftType =
   | "org_change" // §42의2 법인 조직변경 (Phase 3)
   | "value_increase" // §42의3 재산취득 후 가치증가 (Phase 3)
   | "specific_corp" // §45의5 특정법인과의 거래 (Phase 3)
-  | "related_corp"; // §45의3 특수관계법인과의 거래(일감몰아주기) (Phase 3)
+  | "related_corp" // §45의3 특수관계법인과의 거래(일감몰아주기) (Phase 3)
+  | "business_opportunity"; // §45의4 특수관계법인으로부터 제공받은 사업기회 (Phase 3)
 
 /** §41의2 초과배당 결과 상세 (DeemedGiftResult.excessDividendDetail) */
 /** §41의2 × §43② 소급 1년 합산 내역 */
@@ -633,6 +635,27 @@ export interface DeemedGiftResult {
     isFraudulent?: boolean; // §42의3③ 해당 — 기간 제한 없음·비특수관계인에도 적용
     holdingYears?: number; // 취득~사유발생 연수 echo
     isExchangeListingNotice?: boolean; // reason==="similar" → 결과뷰 §41의3 경계 amber
+  };
+  /** §45의4 사업기회 — 당초 증여의제이익 산식 echo(`business-opportunity.ts`) */
+  businessOpportunityDetail?: {
+    profitMode: "division" | "sales_ratio";
+    /** 제공받은 사업기회로 발생한 개시사업연도 수혜법인 이익 */
+    profit: number;
+    /** 이익 × 수증자 주식보유비율 */
+    shareProfit: number;
+    /** 산출세액 − 공제·감면 */
+    corpTaxNet: number;
+    /** 법인세 납부세액 중 상당액(영 §34의4④) */
+    corpTaxEquivalent: number;
+    /** 이익이 각 사업연도 소득금액 이상이라 비율을 1로 본 경우 */
+    corpTaxRatioCapped: boolean;
+    fiscalYearMonths: number;
+    /** 배당소득 공제 전 증여의제이익 */
+    preDividendValue: number;
+    /** 영 §34의4⑤ 배당소득 공제액(공제 전 금액 한도 — 공제 후 음수면 0) */
+    dividendDeduction: number;
+    /** 수증자 비율 < 지배주주등 합계 — 지배주주등이 여럿이다(법인세 상당액 차감 «확인 필요» 고지) */
+    multipleMembers: boolean;
   };
 }
 

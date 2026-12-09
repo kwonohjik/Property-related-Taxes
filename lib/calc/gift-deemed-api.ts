@@ -148,6 +148,7 @@ export function incomeTaxedRosterNotice(form: DeemedFormState): boolean {
     case "specific_corp":
       return form.scMode === "roster";
     case "related_corp":
+    case "business_opportunity":
     case "capital_increase_allocation":
       return true;
     default:

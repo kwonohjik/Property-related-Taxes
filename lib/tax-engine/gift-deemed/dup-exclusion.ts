@@ -62,6 +62,7 @@ const DUP_EXCLUSION_APPLIES_BY_TYPE: Record<DeemedGiftType, boolean> = {
   acquisition_fund_presumption: true, // §45
   nominee_trust: false, // §45의2 — 열거 밖(§45 다음이 §45의3)
   related_corp: true, // §45의3
+  business_opportunity: true, // §45의4
   specific_corp: true, // §45의5
 };
 

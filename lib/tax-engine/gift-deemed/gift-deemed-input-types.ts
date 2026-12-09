@@ -641,6 +641,7 @@ export type {
   RcExclusionType,
   RcSalesPartner,
   RelatedCorpInput,
+  BusinessOpportunityInput,
 } from "./gift-deemed-input-phase3";
 
 import type {
@@ -653,6 +654,7 @@ import type {
   ValueIncreaseInput,
   SpecificCorpInput,
   RelatedCorpInput,
+  BusinessOpportunityInput,
 } from "./gift-deemed-input-phase3";
 
 /**
@@ -700,4 +702,5 @@ export type DeemedGiftInput =
   | ({ type: "org_change" } & OrgChangeInput & ForProfitDoneeAxis & IncomeTaxedDoneeAxis)
   | ({ type: "value_increase" } & ValueIncreaseInput & ForProfitDoneeAxis & IncomeTaxedDoneeAxis)
   | ({ type: "specific_corp" } & SpecificCorpInput & IncomeTaxedDoneeAxis)
-  | ({ type: "related_corp" } & RelatedCorpInput);
+  | ({ type: "related_corp" } & RelatedCorpInput)
+  | ({ type: "business_opportunity" } & BusinessOpportunityInput);

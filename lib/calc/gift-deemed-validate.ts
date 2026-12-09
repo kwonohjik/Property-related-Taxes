@@ -522,6 +522,7 @@ export function validateDeemedInput(form: DeemedFormState): string | null {
     case "value_increase":
     case "specific_corp":
     case "related_corp":
+    case "business_opportunity":
     {
       const phase3Err = validateDeemedPhase3(form);
       if (phase3Err) return phase3Err;

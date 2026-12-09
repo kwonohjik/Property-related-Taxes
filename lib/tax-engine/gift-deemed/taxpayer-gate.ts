@@ -165,6 +165,7 @@ const JOINT_LIABILITY_EXEMPT_BY_TYPE: Record<DeemedGiftType, boolean> = {
   // ── §45 및 「제45조의3부터 제45조의5까지」 ──
   acquisition_fund_presumption: true, // §45
   related_corp: true, // §45의3 — ④에서는 제외의 예외, ⑥에서는 열거 안
+  business_opportunity: true, // §45의4 — ⑥ 「제45조의3부터 제45조의5까지」 열거 안
   specific_corp: true, // §45의5 — 같음
 };
 
@@ -216,6 +217,7 @@ const COMMON_FOR_PROFIT_DONEE_GATE: Record<DeemedGiftType, boolean> = {
   // ── 법이 다르게 정한다 ──
   nominee_trust: false, // §45의2 — §4의2② 실제소유자
   related_corp: false, // §45의3 — 엔진이 법인 주주를 자체 배제
+  business_opportunity: false, // §45의4 — 수증자는 지배주주등(지배주주와 그 친족 — 개인)
   specific_corp: false, // §45의5 — 같음
 
   // ── 자체 경로 ──

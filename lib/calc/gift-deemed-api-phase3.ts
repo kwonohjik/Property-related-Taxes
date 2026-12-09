@@ -451,6 +451,36 @@ export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput |
         salesPartners,
       };
     }
+    case "business_opportunity": {
+      const sales = form.boProfitMode === "sales_ratio";
+      const dividendOn = form.boShowDividend && parseAmount(form.boDividendIncome) > 0;
+      return {
+        type: "business_opportunity",
+        // 법 §45의4① 증여시기 = 개시사업연도 종료일 — 폼의 공통 날짜(⑤ 라벨이 그렇게 안내한다)
+        ...(form.giftDate ? { fiscalYearEndDate: form.giftDate } : {}),
+        fiscalYearMonths: parseAmount(form.boFiscalYearMonths),
+        profitMode: form.boProfitMode,
+        ...(sales
+          ? {
+              totalOperatingProfit: parseAmount(form.boTotalOperatingProfit),
+              divisionSales: parseAmount(form.boDivisionSales),
+              totalSales: parseAmount(form.boTotalSales),
+            }
+          : { divisionProfit: parseAmount(form.boDivisionProfit) }),
+        corpTaxComputed: parseAmount(form.boCorpTaxComputed),
+        corpTaxCredits: parseAmount(form.boCorpTaxCredits),
+        corpIncome: parseAmount(form.boCorpIncome),
+        doneeRatio: { numer: Math.round(parseDecimal(form.boDoneeRatioPct) * 100), denom: 10_000 },
+        groupRatio: { numer: Math.round(parseDecimal(form.boGroupRatioPct) * 100), denom: 10_000 },
+        providerRelated: form.boProviderRelated,
+        providerIsSme: form.boProviderIsSme,
+        providerOwnedByBeneficiary50: form.boProviderOwnedByBeneficiary50,
+        provisionMethodMet: form.boProvisionMethodMet,
+        ...(dividendOn
+          ? { dividendIncome: parseAmount(form.boDividendIncome), distributableProfit: parseAmount(form.boDistributableProfit) }
+          : {}),
+      };
+    }
     default:
       return null;
   }

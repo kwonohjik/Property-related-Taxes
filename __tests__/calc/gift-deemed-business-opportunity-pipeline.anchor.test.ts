@@ -1,0 +1,83 @@
+/**
+ * §45의4 사업기회 — 폼 → ④ API 변환 → ⑫ Zod → 엔진, 그리고 ⑧(화면 검증)·⑫(서버 검증)가 같은 입력을 같은 판정으로 막는가.
+ */
+import { describe, it, expect } from "vitest";
+import { validateDeemedInput } from "@/lib/calc/gift-deemed-validate";
+import { buildDeemedGiftInput } from "@/lib/calc/gift-deemed-api";
+import { deemedGiftInputSchema } from "@/lib/validators/gift-deemed-input";
+import { calcDeemedGift } from "@/lib/tax-engine/gift-deemed/router";
+import { INITIAL_DEEMED, type DeemedFormState } from "@/components/calc/deemed-gift/shared";
+import type { DeemedGiftInput } from "@/lib/tax-engine/gift-deemed/types";
+
+const FORM: DeemedFormState = {
+  ...INITIAL_DEEMED,
+  type: "business_opportunity",
+  giftDate: "2024-12-31",
+  boProviderRelated: true,
+  boProvisionMethodMet: true,
+  boDivisionProfit: "1000000000",
+  boGroupRatioPct: "40",
+  boDoneeRatioPct: "40",
+  boCorpTaxComputed: "200000000",
+  boCorpTaxCredits: "0",
+  boCorpIncome: "2000000000",
+};
+
+/** ⑧ 결과와 ⑫ 결과를 함께 — 둘 다 통과하거나 둘 다 막아야 한다 */
+function both(form: DeemedFormState) {
+  const ui = validateDeemedInput(form);
+  const z = deemedGiftInputSchema.safeParse(buildDeemedGiftInput(form));
+  return { ui, zOk: z.success };
+}
+
+describe("§45의4 파이프라인", () => {
+  it("BP-1 폼 → API → Zod → 엔진 = 9억 (손계산 BO-1과 같은 값)", () => {
+    expect(validateDeemedInput(FORM)).toBeNull();
+    const parsed = deemedGiftInputSchema.safeParse(buildDeemedGiftInput(FORM));
+    expect(parsed.success).toBe(true);
+    const r = calcDeemedGift(parsed.data as unknown as DeemedGiftInput);
+    expect(r.deemedGiftValue).toBe(900_000_000);
+  });
+
+  it("BP-2 ⑫가 증여시기를 strip하지 않는다 — appliedLawDate까지 도달", () => {
+    const parsed = deemedGiftInputSchema.safeParse(buildDeemedGiftInput(FORM));
+    const r = calcDeemedGift(parsed.data as unknown as DeemedGiftInput);
+    expect(r.appliedLawDate).toBe("2024-12-31");
+  });
+
+  it("BP-3 매출액 비율 모드 — 비율 입력이 엔진까지 간다", () => {
+    const f = { ...FORM, boProfitMode: "sales_ratio" as const, boTotalOperatingProfit: "3000000000", boDivisionSales: "4000000000", boTotalSales: "12000000000" };
+    expect(validateDeemedInput(f)).toBeNull();
+    const parsed = deemedGiftInputSchema.safeParse(buildDeemedGiftInput(f));
+    expect(calcDeemedGift(parsed.data as unknown as DeemedGiftInput).deemedGiftValue).toBe(900_000_000);
+  });
+
+  it("BP-4 배당 공제 토글을 끄면 남아 있던 배당값을 싣지 않는다", () => {
+    const f = { ...FORM, boShowDividend: false, boDividendIncome: "50000000", boDistributableProfit: "1000000000" };
+    expect(buildDeemedGiftInput(f)).not.toHaveProperty("dividendIncome");
+  });
+});
+
+describe("§45의4 ⑧ ↔ ⑫ 같은 판정", () => {
+  it.each([
+    // 빈 날짜는 유형 분기 전 공통 검사가 먼저 막는다(모달 라벨이 「증여시기 — 개시사업연도 종료일」)
+    ["날짜 없음", { giftDate: "" }, "증여일을 입력하세요"],
+    ["시기 차단 2016.12.31.", { giftDate: "2016-12-31" }, "계산하지 않습니다"],
+    ["수증자 > 합계", { boDoneeRatioPct: "50" }, "합계 비율보다 클 수 없습니다"],
+    ["합계 100% 초과", { boGroupRatioPct: "101", boDoneeRatioPct: "40" }, "100%를 넘을 수 없습니다"],
+    ["배당가능이익 없음", { boShowDividend: true, boDividendIncome: "50000000", boDistributableProfit: "" }, "배당가능이익"],
+    [
+      "부문 매출 > 전체",
+      { boProfitMode: "sales_ratio", boTotalOperatingProfit: "1", boDivisionSales: "20", boTotalSales: "10" },
+      "전체 매출액보다 클 수 없습니다",
+    ],
+  ] as const)("%s → 둘 다 막는다", (_n, patch, msg) => {
+    const r = both({ ...FORM, ...(patch as Partial<DeemedFormState>) });
+    expect(r.ui).toContain(msg);
+    expect(r.zOk).toBe(false);
+  });
+
+  it("긍정 짝 — 기준 입력은 둘 다 통과", () => {
+    expect(both(FORM)).toEqual({ ui: null, zOk: true });
+  });
+});

@@ -34,10 +34,10 @@ describe("§4의2①·③ 공통 게이트 — 단일 수증자 13종", () => {
   it("[FPD-0] 모집단: 공통 게이트가 켜지는 유형은 정확히 이 13종이다", () => {
     const ALL: DeemedGiftType[] = [
       ...GATED, "merger", "capital_decrease", "contribution", "excess_dividend",
-      "nominee_trust", "related_corp", "specific_corp",
+      "nominee_trust", "related_corp", "specific_corp", "business_opportunity",
       "capital_increase", "capital_increase_allocation", "convertible_stock",
     ];
-    expect(ALL).toHaveLength(23);
+    expect(ALL).toHaveLength(24);
     expect(ALL.filter((t) => commonForProfitDoneeGateApplies(t)).sort()).toEqual([...GATED].sort());
   });
 
