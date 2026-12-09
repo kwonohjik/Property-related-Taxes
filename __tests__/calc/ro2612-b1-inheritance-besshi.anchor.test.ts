@@ -229,7 +229,8 @@ describe("pdf-besshi-inheritance-03·06 — 부표2 가산하는 증여재산가
 
   it("06 창업자금 특례는 ㉖ §30의5, 가업승계 특례는 ㉗ §30의6 — 기간과 관계없이 가산(조특법 §30의5⑨·§30의6⑤)", () => {
     const gifts = [
-      { giftDate: "2005-01-01", isHeir: true, giftAmount: 500_000_000, giftTaxBase: 0, giftTaxPaid: 0, doneeId: "c1", beneficiaryType: "heir", specialTreatmentType: "startup" },
+      // 2006-06-01 — §30의5 신설(2006.1.1.) 뒤 · 10년(2016-05-03) 밖. 신설 전 날짜는 ⑧·⑫가 막는다
+      { giftDate: "2006-06-01", isHeir: true, giftAmount: 500_000_000, giftTaxBase: 0, giftTaxPaid: 0, doneeId: "c1", beneficiaryType: "heir", specialTreatmentType: "startup" },
       { giftDate: "2015-01-01", isHeir: true, giftAmount: 200_000_000, giftTaxBase: 0, giftTaxPaid: 0, doneeId: "c1", beneficiaryType: "heir", specialTreatmentType: "family_business" },
     ] as PriorGift[];
     const r = run({ preGiftsWithin10Years: gifts });

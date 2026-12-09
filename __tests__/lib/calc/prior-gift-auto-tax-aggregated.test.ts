@@ -113,6 +113,7 @@ describe("autoComputePriorGiftTaxInList — §47② 합산 후 앞 회차 세액
     for (const other of [
       row("1998-07-01", 100_000_000, 7_000_000, { doneeId: "c2" }),
       row("1998-07-01", 100_000_000, 7_000_000, { beneficiaryType: "corporate" }),
+      // 특례 표시만 보는 합산 제외 술어 검사 — 1998 창업자금 특례는 §30의5 신설 전이라 화면·API(⑧·⑫)로는 들어오지 않는다
       row("1998-07-01", 100_000_000, 7_000_000, { specialTreatmentType: "startup" }),
     ]) {
       expect(autoComputePriorGiftTaxInList([other, base], 1)).toBe(24_000_000);

@@ -50,7 +50,7 @@ import type {
   DonorRelation,
 } from "./types/inheritance-gift.types";
 
-/** 조특법 §30의5① 창업자금 특례 공제 — 2007.1.1. 제정본부터 현행까지 5억원 */
+/** 조특법 §30의5① 창업자금 특례 공제 — 2006.1.1. 신설본(법률 제7839호)부터 현행까지 5억원 */
 const STARTUP_SPECIAL_DEDUCTION = 500_000_000;
 /** 조특법 §30의6① 가업승계 특례 공제 — 2008.1.1. 제정본~2022.12.31. 증여분 5억원(법률 제19199호 부칙 §35①) */
 const FAMILY_BUSINESS_SPECIAL_DEDUCTION_PRE_2023 = 500_000_000;

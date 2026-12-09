@@ -27,6 +27,7 @@ import { resolveEngineValuatedAmount } from "@/lib/tax-engine/property-valuation
 import { checkCorporateGiftRule } from "@/lib/calc/prior-gift-corporate-rule";
 import { checkMarriageBirthGiftRule } from "@/lib/calc/prior-gift-marriage-birth-rule";
 import { checkDeceasedDonorRule } from "@/lib/calc/prior-gift-deceased-rule";
+import { checkSpecialTreatmentEraRule } from "@/lib/calc/special-treatment-era-rule";
 import {
 } from "@/lib/calc/resident-number";
 
@@ -313,6 +314,10 @@ export function validatePriorGift(gift: PriorGift): string | null {
   // 증여자 사망 합산제외 (재산-58) — 단일진실 헬퍼 (Zod priorGiftSchema와 공용 ⑫)
   const deceasedError = checkDeceasedDonorRule(gift);
   if (deceasedError !== null) return deceasedError;
+
+  // 조특법 §30의5·§30의6 신설 전 증여 + 특례 — 단일진실 헬퍼 (Zod priorGiftSchema와 공용 ⑫)
+  const specialEraError = checkSpecialTreatmentEraRule(gift);
+  if (specialEraError !== null) return specialEraError;
 
   // beneficiaryType 미설정 시 legacy isHeir 사용 (자동 추론)
   return null;

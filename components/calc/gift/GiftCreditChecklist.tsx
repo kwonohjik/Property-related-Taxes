@@ -43,6 +43,7 @@ import {
 } from "@/lib/calc/gift-credit-checklist";
 import { SpouseBefore2003Field, MarriageBirthBlock } from "@/components/calc/gift/GiftDeductionEraFields";
 import { priorUsedClauseHint } from "@/lib/calc/gift-deduction-era-notes";
+import { specialTreatmentEraMessage } from "@/lib/calc/special-treatment-era-rule";
 import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
 import { resolveIsMinorDonee } from "@/lib/calc/gift-donee-minor";
 import { filingCreditPercent } from "@/lib/tax-engine/credits/filing-credit";
@@ -597,6 +598,13 @@ export function GiftCreditChecklist({
                 { value: "family_business", label: "가업승계 증여세 과세특례 (§30의6)" },
               ]}
             />
+            {/* 신설 전 증여일 + 특례 — ⑧·⑫가 막는 조합을 미리 알린다(값은 그대로 둔다).
+                동시증여 추가 건은 호출부가 첫 건 증여일을 넣은 form을 넘긴다(⑧과 같은 날짜) */}
+            {specialTreatmentEraMessage(form.specialTreatment, form.giftDate) && (
+              <p data-testid="gift-special-before-enactment" className="text-caption text-amber-700 dark:text-amber-400">
+                ⚠️ {specialTreatmentEraMessage(form.specialTreatment, form.giftDate)}
+              </p>
+            )}
           </div>
 
           {/* 특례 귀속 자산 선택 — 자산 1개:자동귀속, N개:멀티선택 */}
