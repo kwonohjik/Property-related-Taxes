@@ -265,6 +265,10 @@ export interface PropertyServiceUseInput {
   giftDate?: Date;
   /** §43²·영 §32의4 10호 — 1년 이내 같은 호 선행 이익. 무상(1천만원 기준)에서만 읽는다 */
   priorSameClauseGains?: SameClauseGainItem[];
+  /** §42③ — 특수관계인 간 거래 여부. 미전달은 특수관계인(종전 동작: 정당한 사유 칸을 읽지 않는다) */
+  isRelatedParty?: boolean;
+  /** §42③ — 비특수관계인 간 «거래의 관행상 정당한 사유» 있음 → 과세 제외 */
+  hasJustifiableReason?: boolean;
 }
 
 /** §42의2 법인 조직변경 */
@@ -276,6 +280,10 @@ export interface OrgChangeInput {
   postPerSharePrice?: number; // share_change 변동 후 1주당 가액
   preValue?: number; // value_change 변동 전 가액
   postValue?: number; // value_change 변동 후 가액
+  /** §42의2② — 특수관계인 간 거래 여부. 미전달은 특수관계인(종전 동작) */
+  isRelatedParty?: boolean;
+  /** §42의2② — 비특수관계인 간 «거래의 관행상 정당한 사유» 있음 → 과세 제외 */
+  hasJustifiableReason?: boolean;
 }
 
 /** §42의3 취득사유 (①1·2·3호) */

@@ -106,6 +106,9 @@ export interface DeemedPhase3Fields {
   psuConsideration: string;
   /** §43²·영 §32의4 10호 — 무상(1천만원 기준)에서만 쓰는 1년 이내 같은 호 선행 이익 표 */
   psuPriorSameClauseRows?: ScPriorTxRow[];
+  /** §42③ — 특수관계인 간 거래(기본 true). 끄면 «거래관행상 정당한 사유» 칸 */
+  psuRelated: boolean;
+  psuJustifiable: boolean;
   // 조직변경 §42의2
   ocSubType: "share_change" | "value_change";
   ocBaseValue: string;
@@ -114,6 +117,9 @@ export interface DeemedPhase3Fields {
   ocPostPerShare: string;
   ocPreValue: string;
   ocPostValue: string;
+  /** §42의2② — 특수관계인 간 거래(기본 true). 끄면 «거래관행상 정당한 사유» 칸 */
+  ocRelated: boolean;
+  ocJustifiable: boolean;
   // 재산가치증가 §42의3
   viCurrentValue: string;
   viAcqCost: string;
@@ -277,6 +283,8 @@ export const INITIAL_DEEMED_PHASE3: DeemedPhase3Fields = {
   psuMarketValue: "",
   psuConsideration: "",
   psuPriorSameClauseRows: undefined,
+  psuRelated: true,
+  psuJustifiable: false,
   ocSubType: "share_change",
   ocBaseValue: "",
   ocPreShares: "",
@@ -284,6 +292,8 @@ export const INITIAL_DEEMED_PHASE3: DeemedPhase3Fields = {
   ocPostPerShare: "",
   ocPreValue: "",
   ocPostValue: "",
+  ocRelated: true,
+  ocJustifiable: false,
   viCurrentValue: "",
   viAcqCost: "",
   viNormalIncrease: "",
