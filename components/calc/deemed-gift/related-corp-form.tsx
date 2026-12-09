@@ -8,6 +8,7 @@ import { DecimalInput, parseDecimal } from "@/components/calc/inputs/DecimalInpu
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import type { DeemedFormState } from "./shared";
 import {
@@ -123,7 +124,7 @@ export function RelatedCorpFields({ form, set }: Props) {
           value={form.rcPreTaxAdjOperatingIncomeStr}
           onChange={(v) => set({ rcPreTaxAdjOperatingIncomeStr: v })}
           placeholder="영업손실 시 음수"
-          hint="기업회계기준 영업손익(매출액 − 매출원가 − 판매비와 관리비)에 법인세법 §23·§33·§34·§40·§41, 같은 법 시행령 §44의2·§74의 세무조정사항(감가상각비·퇴직급여충당금·퇴직보험료·대손충당금·손익의 귀속사업연도·자산의 취득가액·재고자산 평가손익)을 반영한 금액 — 상증령 §34의3⑫1호"
+          hint="기업회계기준 영업손익에 세무조정사항을 반영한 금액 — 반영 항목은 아래 «세후영업이익 세무조정 항목» 참조"
         />
         <CurrencyInput label="각 사업연도 소득금액" value={form.rcTaxableIncomeStr} onChange={(v) => set({ rcTaxableIncomeStr: v })} />
         <CurrencyInput
@@ -133,6 +134,15 @@ export function RelatedCorpFields({ form, set }: Props) {
           placeholder="산출세액 − 공제·감면액 (원)"
           hint="법인세법 §55 산출세액(§55의2 토지등 양도소득에 대한 법인세액은 제외)에서 법인세액의 공제·감면액을 뺀 세액 — 상증령 §34의3⑫2호 가목"
         />
+        {/* 150자 이상 안내는 접힘 카드로 — `hint-length-policy.test.ts`. 접혀도 인쇄에는 남는다. */}
+        <CollapsibleHintCard tone="sky" summary="세후영업이익 세무조정 항목">
+          <p>
+            영업손익은 기업회계기준(법인세법 §43)으로 계산한 매출액에서 매출원가와 판매비와 관리비를 뺀 금액입니다.
+            여기에 법인세법 §23·§33·§34·§40·§41, 같은 법 시행령 §44의2·§74의 세무조정사항(감가상각비·퇴직급여충당금·
+            퇴직보험료·대손충당금·손익의 귀속사업연도·자산의 취득가액·재고자산 평가손익)을 반영합니다
+            (상증령 §34의3⑫1호 · 집행기준 45의3-34의3-6).
+          </p>
+        </CollapsibleHintCard>
         {/* 🔴 RC-P: §68① 단서 — 증여세 신고기한이 「수혜법인의 「법인세법」 제60조제1항에 따른
             과세표준의 신고기한이 속하는 달의 말일부터 3개월」이다. §45의3은 증여시기 자체가
             사업연도 종료일이라(§45의3③) 위 「증여일」이 곧 사업연도 종료일이고, 남는 축은
