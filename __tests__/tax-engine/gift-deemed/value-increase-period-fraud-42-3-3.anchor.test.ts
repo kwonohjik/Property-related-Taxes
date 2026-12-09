@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { calcValueIncreaseGift } from "@/lib/tax-engine/gift-deemed/value-increase";
+import { VI_PRE2016_BLOCK_MESSAGE } from "@/lib/tax-engine/gift-deemed/value-increase";
+import { validateDeemedInput } from "@/lib/calc/gift-deemed-validate";
 import { buildPhase3DeemedInput } from "@/lib/calc/gift-deemed-api-phase3";
 import { deemedGiftInputSchema } from "@/lib/validators/gift-deemed-input";
 import { INITIAL_DEEMED } from "@/components/calc/deemed-gift/deemed-form-state";
@@ -116,5 +118,55 @@ describe("§42의3③ 필드 배관 (④·⑫)", () => {
     const body = buildPhase3DeemedInput({ ...form, viFraud: false }) as { isFraudulent?: boolean } | null;
     expect(body).not.toBeNull();
     expect(body?.isFraudulent).toBeUndefined();
+  });
+});
+
+// ── 날짜 필수·2016.1.1. 전 차단 — ⑧과 ⑫가 같은 판정을 내리는지 (사용자 결정 2026-12-09) ──
+describe("§42의3 날짜 필수·사유발생일 2016.1.1. 전 차단 (⑧·⑫)", () => {
+  const ok = {
+    ...INITIAL_DEEMED,
+    type: "value_increase" as const,
+    giftDate: "2024-06-01",
+    viCurrentValue: "2000000000",
+    viAcqCost: "100000000",
+    viAcqDate: "2021-06-01",
+    viEventDate: "2024-06-01",
+  };
+  const zodIssues = (f: typeof ok) => {
+    const r = deemedGiftInputSchema.safeParse(buildPhase3DeemedInput(f));
+    return r.success ? [] : r.error.issues.map((i) => i.message);
+  };
+
+  it("[VI-D1] 두 날짜 입력 → ⑧·⑫ 통과", () => {
+    expect(validateDeemedInput(ok)).toBeNull();
+    expect(zodIssues(ok)).toEqual([]);
+  });
+
+  it("[VI-D2] 취득일 미입력 → ⑧·⑫ 차단", () => {
+    expect(validateDeemedInput({ ...ok, viAcqDate: "" })).toContain("취득일");
+    expect(zodIssues({ ...ok, viAcqDate: "" }).join()).toContain("취득일");
+  });
+
+  it("[VI-D3] 사유발생일 미입력 → ⑧·⑫ 차단", () => {
+    expect(validateDeemedInput({ ...ok, viEventDate: "" })).toContain("발생일");
+    expect(zodIssues({ ...ok, viEventDate: "" }).join()).toContain("발생일");
+  });
+
+  it("[VI-D4] 사유발생일이 취득일보다 앞섬 → ⑧·⑫ 차단", () => {
+    const f = { ...ok, viAcqDate: "2024-06-02" };
+    expect(validateDeemedInput(f)).toContain("앞설 수 없습니다");
+    expect(zodIssues(f).join()).toContain("앞설 수 없습니다");
+  });
+
+  it("[VI-D5] 사유발생일 2015-12-31 → ⑧·⑫ 차단 (구 §42④)", () => {
+    const f = { ...ok, viAcqDate: "2014-01-01", viEventDate: "2015-12-31" };
+    expect(validateDeemedInput(f)).toBe(VI_PRE2016_BLOCK_MESSAGE);
+    expect(zodIssues(f)).toContain(VI_PRE2016_BLOCK_MESSAGE);
+  });
+
+  it("[VI-D6] 사유발생일 2016-01-01 (시행일 당일) → 통과", () => {
+    const f = { ...ok, viAcqDate: "2014-01-01", viEventDate: "2016-01-01" };
+    expect(validateDeemedInput(f)).toBeNull();
+    expect(zodIssues(f)).toEqual([]);
   });
 });

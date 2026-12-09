@@ -26,6 +26,7 @@ export const FOR_PROFIT_DONEE_APPLIED: Record<string, DeemedGiftInput> = {
   listing_gain: { type: "listing_gain", settlementPerSharePrice: 20_000, perShareAcqValue: 5_000, perShareCorpGrowth: 1_000, shares: 100_000, totalNetIncomePerShare: 1_000, monthsBusinessStartToListingPrevDay: 60, monthsAcqToSettlement: 36, acquisitionDate: "2020-03-15", eventDate: "2023-06-01", listedMarket: "kospi", acquisitionRoute: "gift_from_major", relatedToMajor: "yes", sourceIsMajor: "yes", unfairMethodRecognized: "none" },
   property_service_use: { type: "property_service_use", subType: "free_use", marketValue: 1_000_000_000 },
   org_change: { type: "org_change", subType: "value_change", baseValue: 100_000_000, preValue: 100_000_000, postValue: 500_000_000 },
-  value_increase: { type: "value_increase", currentValue: 3_000_000_000, acquisitionCost: 1_000_000_000, normalIncrease: 100_000_000, contribution: 0 },
+  // 취득일·사유발생일은 ⑫ 필수(§42의3① 5년 요건 · 2026-12-09) — 5년 이내라 과세 결과는 그대로
+  value_increase: { type: "value_increase", currentValue: 3_000_000_000, acquisitionCost: 1_000_000_000, normalIncrease: 100_000_000, contribution: 0, acquisitionDate: "2021-06-01", eventDate: "2024-06-01" },
   acquisition_fund_presumption: { type: "acquisition_fund_presumption", subType: "acquisition", acquisitionValue: 1_000_000_000, provenAmount: 0 },
 } as Record<string, DeemedGiftInput>;

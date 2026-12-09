@@ -10,6 +10,8 @@ import { resolveScEraExclusion } from "@/lib/tax-engine/gift-deemed/specific-cor
 import { resolvePsuEraExclusion } from "@/lib/tax-engine/gift-deemed/property-service-use-era";
 import { resolveRcEraExclusion } from "@/lib/tax-engine/gift-deemed/related-corp-era";
 import { excessDividendNeedsGiftContext } from "@/lib/tax-engine/gift-deemed/excess-dividend";
+import { valueIncreasePre2016Blocked } from "@/lib/tax-engine/gift-deemed/value-increase";
+import { VI_PRE2016_BLOCK_MESSAGE } from "@/lib/tax-engine/gift-deemed/value-increase";
 import { excessDividendUsesPriorGifts } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { resolveExcessDividendEraExclusion } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { resolveExcessDividendIncomeTaxMode } from "@/lib/tax-engine/gift-deemed/excess-dividend";
@@ -167,6 +169,11 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
       if (form.ocSubType === "share_change" && parseAmount(form.ocPostPerShare) <= 0) return "변동 후 1주당 가액을 입력하세요";
       break;
     case "value_increase":
+      // 5년 요건(§42의3①)·시기 판정에 두 날짜가 필요하다 — ⑫와 같은 순서(사용자 결정 2026-12-09)
+      if (!form.viAcqDate) return "취득일을 입력하세요 (§42의3① 5년 요건)";
+      if (!form.viEventDate) return "재산가치증가사유 발생일을 입력하세요";
+      if (form.viEventDate < form.viAcqDate) return "재산가치증가사유 발생일이 취득일보다 앞설 수 없습니다";
+      if (valueIncreasePre2016Blocked(form.viEventDate)) return VI_PRE2016_BLOCK_MESSAGE;
       if (parseAmount(form.viCurrentValue) <= 0) return "사유발생일 현재 재산가액을 입력하세요";
       break;
     case "specific_corp": {

@@ -11,6 +11,8 @@
 import { z } from "zod";
 import type { DeemedGiftUnionData } from "./gift-deemed-input";
 import { excessDividendNeedsGiftContext } from "@/lib/tax-engine/gift-deemed/excess-dividend";
+import { valueIncreasePre2016Blocked } from "@/lib/tax-engine/gift-deemed/value-increase";
+import { VI_PRE2016_BLOCK_MESSAGE } from "@/lib/tax-engine/gift-deemed/value-increase";
 import { resolveExcessDividendIncomeTaxMode } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { excessDividendDonor } from "@/lib/tax-engine/gift-deemed/excess-dividend-prior";
 import { capitalBranchNeedsRelatedParty } from "@/lib/tax-engine/gift-deemed/capital-helpers";
@@ -339,6 +341,12 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
       need(data.marketValue > 0, ["marketValue"], "시가(시가 상당액)가 필요합니다 (§42)");
       break;
     case "value_increase":
+      // ⑧과 같은 순서 — 두 날짜 필수·선후·2016.1.1. 전 차단(사용자 결정 2026-12-09)
+      need(!!data.acquisitionDate, ["acquisitionDate"], "취득일이 필요합니다 (§42의3① 5년 요건)");
+      need(!!data.eventDate, ["eventDate"], "재산가치증가사유 발생일이 필요합니다 (§42의3)");
+      if (data.acquisitionDate && data.eventDate)
+        need(data.acquisitionDate <= data.eventDate, ["eventDate"], "재산가치증가사유 발생일이 취득일보다 앞설 수 없습니다");
+      need(!valueIncreasePre2016Blocked(data.eventDate), ["eventDate"], VI_PRE2016_BLOCK_MESSAGE);
       need(data.currentValue > 0, ["currentValue"], "사유발생일 현재 재산가액이 필요합니다 (§42의3)");
       break;
     case "free_loan":

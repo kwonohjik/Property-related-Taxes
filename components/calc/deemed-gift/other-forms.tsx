@@ -656,7 +656,7 @@ export function ValueIncreaseFields({ form, set }: Props) {
           <DateInput value={form.viAcqDate} onChange={(v) => set({ viAcqDate: v })} />
         </div>
       </FieldCard>
-      <FieldCard label="사유발생일" hint="사유 발생 전에 양도했으면 양도일 (§42의3②)">
+      <FieldCard label="사유발생일" hint="사유 발생 전에 양도했으면 양도일 (§42의3②) · 2016.1.1. 전이면 계산하지 않습니다 (구 §42④)">
         <div data-testid="deemed-vi-event-date">
           <DateInput value={form.viEventDate} onChange={(v) => set({ viEventDate: v })} />
         </div>

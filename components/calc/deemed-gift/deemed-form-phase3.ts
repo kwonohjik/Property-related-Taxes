@@ -127,7 +127,7 @@ export interface DeemedPhase3Fields {
   viContribution: string;
   viAcqCause: ValueIncreaseAcquisitionCause | ""; // 취득사유 ①1·2·3호·③ 비특수관계인 (미선택="")
   viReason: ValueIncreaseReason; // 가치증가사유 영①호 (기본 form_change=1호)
-  viAcqDate: string; // 취득일 (5년 echo)
+  viAcqDate: string; // 취득일 (5년 요건 — ⑧·⑫ 필수)
   viEventDate: string; // 사유발생일
   viFraud: boolean; // §42의3③ 거짓·부정한 방법 — 5년 기간 제한 없음·비특수관계인에도 과세
   // 특정법인 §45의5

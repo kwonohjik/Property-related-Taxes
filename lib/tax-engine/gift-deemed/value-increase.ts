@@ -12,6 +12,20 @@ import type {
 
 const ABSOLUTE_THRESHOLD = 300_000_000;
 
+/**
+ * 사유발생일 2016.1.1. 전 차단 — ⑧(`gift-deemed-validate-phase3.ts`)·⑫(`gift-deemed-input-required-refines.ts`)
+ * 공용 leaf(사용자 결정 2026-12-09). §42의3은 법률 제13557호(2016.1.1. 시행) 신설이고 부칙 제2조는
+ * 「시행 이후 … 증여받는 경우부터」 적용한다. 그 전에는 구 §42④였고, 구 §42④는 수증자(미성년자 등)·
+ * 취득사유(타인으로부터 증여)·증가사유(상장·합병 포함)가 달라 현행 산식으로 계산할 수 없다.
+ * 판정일은 사유발생일 — 이익은 사유발생일 현재로 계산하고(§42의3②), 구 §42④도
+ * 「재산가치증가사유가 발생하는 분부터」 적용했다(법률 제7010호 부칙 제8조③).
+ */
+export const VI_PRE2016_BLOCK_MESSAGE =
+  "재산가치증가사유 발생일이 2016.1.1. 전이면 계산하지 않습니다 — 그 전에는 구 상증법 §42④가 적용되어 수증자·취득사유·증가사유가 현행 §42의3과 다릅니다";
+export function valueIncreasePre2016Blocked(eventDate: string | undefined): boolean {
+  return !!eventDate && /^\d{4}-\d{2}-\d{2}/.test(eventDate) && eventDate.slice(0, 10) < "2016-01-01";
+}
+
 /** §42의3①1·2·3호 취득사유 라벨 */
 const CAUSE_LABEL: Record<ValueIncreaseAcquisitionCause, string> = {
   gift: "특수관계인 증여 (§42의3①1호)",
