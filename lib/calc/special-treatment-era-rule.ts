@@ -13,6 +13,7 @@
  * 값을 바꾸지 않고 막는다(특례 표시를 몰래 일반 증여로 바꾸면 입력과 계산이 달라진다).
  */
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
+import { exclusionClause } from "@/lib/tax-engine/gift-special-exclusion-gate";
 import { STARTUP_FUND_ERAS } from "@/lib/tax-engine/special-treatment-eras";
 import { FAMILY_BUSINESS_ERAS } from "@/lib/tax-engine/special-treatment-eras";
 import { startupFundEraAt } from "@/lib/tax-engine/special-treatment-eras";
@@ -80,7 +81,7 @@ export function priorGiftsSpecialTreatmentEraError(
   return null;
 }
 
-// ─── 사전증여 특례 행 — 같은 수증자·같은 유형 앞 회차와 한도 초과 차단 (⑧·⑫ 단일 소스 · RO2612 확인 필요 2) ───
+// ─── 사전증여 특례 행 — 같은 수증자·같은 유형 앞 회차(2020.1.1. 이후 가업승계는 수증자 무관)와 한도 초과 차단 (⑧·⑫ 단일 소스 · RO2612 확인 필요 2·별건 2) ───
 
 interface SpecialPriorRow {
   giftDate?: string;
@@ -106,7 +107,9 @@ function isCountableSpecialRow(g: SpecialPriorRow): boolean {
  * 같은 수증자·같은 특례 유형의 앞 회차(증여일 순, 같은 날이면 입력 순). 수증자 구분은 doneeId
  * (없으면 그 회차만 — `familyBusinessMultiDoneeAutoTaxBase`와 같은 관례. 수증자 미선택 특례 행은 자동값을 계산하지 않는다 —
  * prior-gift-auto-tax.ts `specialPriorGiftDirectTaxReason`. 「상속인에게 증여」 켜진 미선택 행은 ⑧·⑫가 먼저 막는다 —
- * `checkSpecialTreatmentDoneeRule`. 토글 꺼진 행(상속인이 아닌 사람)만 한도 누적에서 혼자 센다 — 한계, 행 안내로 알린다).
+ * `checkSpecialTreatmentDoneeRule`. 토글 꺼진 행(상속인이 아닌 사람)은 이 함수에서 혼자 센다 — 한계, 행 안내로 알린다.
+ * 한도 검사는 2020.1.1. 이후 가업승계 행에 한해 수증자와 관계없이 더 넣는다 — `checkSpecialTreatmentLimitRule`. 이 함수는
+ * 기납부 자동값(`specialPriorGiftTaxAt`)도 쓰므로 같은 수증자만 둔다).
  * 창업자금은 §30의5① 후단 「창업자금을 2회 이상 증여받거나 부모로부터 각각 증여받는 경우에는 각각의 증여세 과세가액을
  * 합산하여 적용한다」. 가업승계는 증여세 계산기 특례 스트림(gift-special-stream.ts)과 같이 합산한다 — §30의6⑤는
  * §30의5 ⑧~⑬만 준용해 ① 후단 준용 근거는 확인 필요.
@@ -135,31 +138,104 @@ export function specialTreatmentMaxLimit(type: SpecialTreatmentKind, giftDate: s
 }
 
 /**
+ * 조특법 §30의6②(수증자 2명 이상 1인 의제) 적용 시작일 — 법률 제16835호(2019.12.31. 신설, 2020.1.1. 시행, MST 212779)
+ * 부칙 §2④ 「이 법 중 상속세 및 증여세에 관한 개정규정은 이 법 시행 이후 상속이 개시되거나 증여받는 경우부터 적용한다」.
+ * 그 전 시행본 §30의6에는 이 조항이 없다(2026-12-09 KoreanLaw MCP 원문). 그 전 2인 이상 증여의 처리는 확인 필요.
+ * 기납부 자동값(prior-gift-auto-tax.ts)·한도 검사(`checkSpecialTreatmentLimitRule`)·증여세 ⑤ 안내가 같은 상수를 쓴다.
+ */
+export const FAMILY_BUSINESS_MULTI_DONEE_FROM = "2020-01-01";
+
+/** §30의6② 1인 의제 누적 대상 — 셀 수 있는 가업승계 특례 행, 증여일 2020.1.1. 이후, 영리법인 행 아님(②는 「거주자」) */
+function isMultiDoneeFamilyBusinessRow(g: SpecialPriorRow): boolean {
+  return (
+    isCountableSpecialRow(g) &&
+    g.specialTreatmentType === "family_business" &&
+    (g.giftDate as string) >= FAMILY_BUSINESS_MULTI_DONEE_FROM &&
+    g.beneficiaryType !== "corporate"
+  );
+}
+
+/**
+ * 2020.1.1. 이후 가업승계 행의 1인 의제 앞 회차 — 수증자와 관계없이(토글 꺼진 행·수증자 미선택 행 포함) 증여일이 2020.1.1.
+ * 이후인 앞 가업승계 특례 행(증여일 순, 같은 날이면 입력 순). 2020.1.1. 전 다른 수증자 행은 넣지 않는다(사용자 결정 2-1 —
+ * 포함 여부 해석례 없음, `familyBusinessPre2020OtherDoneeNotice`로 알린다). 회사(가업) 구분 칸은 없다 — 법규과-1077
+ * (회사·부모가 달라도 1인 의제, 해석례 1건).
+ */
+function earlierMultiDoneeFamilyBusinessIndices(gifts: readonly SpecialPriorRow[], index: number): number[] {
+  const t = gifts[index];
+  if (!isMultiDoneeFamilyBusinessRow(t)) return [];
+  return gifts
+    .map((_, i) => i)
+    .filter((i) => {
+      const g = gifts[i];
+      if (i === index || !isMultiDoneeFamilyBusinessRow(g)) return false;
+      return (g.giftDate as string) < (t.giftDate as string) || (g.giftDate === t.giftDate && i < index);
+    });
+}
+
+/**
  * 사전증여 1회차 — 같은 수증자·같은 유형 특례 증여를 증여일 순으로 더한 금액이 그 회차 증여일 구간의 가장 큰 한도를 넘으면
  * 차단 문구(사용자 결정 2-1 ①). 한도를 넘는 부분은 특례가 아니라 일반 증여다(§30의5①·§30의6① 「…을 한도로 한다」).
  * 가장 작은 한도와 가장 큰 한도 사이 금액은 고용 인원·영위기간에 달려 있어 막지 않는다.
+ * 증여일 2020.1.1. 이후 가업승계 행은 §30의6② 「제1항을 적용할 때 … 1인이 모두 증여받은 것으로 보아」에 따라 수증자와 관계없이
+ * 2020.1.1. 이후 앞 가업승계 특례 행도 더한다(RO2612 별건 2 사용자 결정 2-1 — 같은 수증자의 2020 전 앞 회차는 종전대로 더한다).
+ * 같은 날 2인 이상이면 어느 행이 막히는지가 입력 순서에 달려 있어 같은 날 증여분 전체를 신고서대로 나누라고 알린다(자동 안분 없음).
  */
 export function checkSpecialTreatmentLimitRule(gifts: readonly SpecialPriorRow[], index: number): string | null {
   const g = gifts[index];
   if (!isCountableSpecialRow(g)) return null;
   const type = g.specialTreatmentType as SpecialTreatmentKind;
   const limit = specialTreatmentMaxLimit(type, g.giftDate as string);
-  const cumulative = earlierSameDoneeSpecialIndices(gifts, index).reduce(
-    (s, i) => s + (gifts[i].giftAmount ?? 0),
-    g.giftAmount ?? 0,
-  );
+  const sameDonee = earlierSameDoneeSpecialIndices(gifts, index);
+  const otherDonee = earlierMultiDoneeFamilyBusinessIndices(gifts, index).filter((i) => !sameDonee.includes(i));
+  const cumulative = [...sameDonee, ...otherDonee].reduce((s, i) => s + (gifts[i].giftAmount ?? 0), g.giftAmount ?? 0);
   if (cumulative <= limit) return null;
   const [name, law, basis] =
     type === "startup"
       ? ["창업자금", TAX_CREDIT.STARTUP_FUND, startupFundEraAt(g.giftDate as string).limitHighHires !== undefined ? "10명 이상 신규 고용 기준" : ""]
       : ["가업승계", TAX_CREDIT.FAMILY_BUSINESS, familyBusinessEraAt(g.giftDate as string).limitByYears ? "영위기간 30년 이상 기준" : ""];
+  const over = `${cumulative.toLocaleString("ko-KR")}원으로, 이 증여일에 가능한 가장 큰 한도 ${eok(limit)}${basis ? `(${basis})` : ""}을 넘습니다. `;
+  const split = "한도를 넘는 부분은 일반 증여이므로 그 금액을 「일반 증여」 행으로 나눠 입력하세요.";
+  if (otherDonee.length === 0) {
+    return (
+      `${name} 증여세 과세특례(${law}①)는 증여일 시행본의 증여세 과세가액 한도 안에서만 적용합니다. ` +
+      `같은 수증자가 받은 ${name} 특례 증여를 증여일 순서로 더하면 ${over}${split}`
+    );
+  }
+  const sameDay = otherDonee.some((i) => gifts[i].giftDate === g.giftDate);
   return (
     `${name} 증여세 과세특례(${law}①)는 증여일 시행본의 증여세 과세가액 한도 안에서만 적용합니다. ` +
-    `같은 수증자가 받은 ${name} 특례 증여를 증여일 순서로 더하면 ${cumulative.toLocaleString("ko-KR")}원으로, ` +
-    `이 증여일에 가능한 가장 큰 한도 ${eok(limit)}${basis ? `(${basis})` : ""}을 넘습니다. ` +
-    `한도를 넘는 부분은 일반 증여이므로 그 금액을 「일반 증여」 행으로 나눠 입력하세요.`
+    `2020.1.1. 이후 가업승계 특례 증여는 수증자가 달라도 1인이 모두 받은 것으로 보므로(${TAX_CREDIT.FAMILY_BUSINESS_MULTI_DONEE}) ` +
+    `다른 수증자가 받은 가업승계 특례 증여까지 증여일 순서로 더하면 ${over}${split}` +
+    (sameDay
+      ? " 같은 날 2인 이상이 받은 증여는 이 계산기가 나누지 않으므로 이 행만 줄이지 말고 같은 날 증여분 전체를 증여세 신고서대로 나눠 입력하세요(신고서와 다르게 나눠도 막지 못합니다)."
+      : "") +
+    " 이 목록에는 피상속인이 한 증여만 들어가므로 다른 부모가 한 가업승계 특례 증여는 더하지 못합니다."
   );
 }
+
+/**
+ * ⑤ 2020.1.1. 이후 가업승계 행 — 2020.1.1. 전 다른 수증자(수증자를 모르는 행 포함)의 가업승계 특례 행이 있으면 막지 않고 알린다
+ * (사용자 결정 2-1 — 1인 의제 누적에 넣지 않는다).
+ */
+export function familyBusinessPre2020OtherDoneeNotice(gifts: readonly SpecialPriorRow[], index: number): string | null {
+  const t = gifts[index];
+  if (!t || !isMultiDoneeFamilyBusinessRow(t)) return null;
+  const sameDonee = earlierSameDoneeSpecialIndices(gifts, index);
+  const hasPre2020Other = gifts.some(
+    (g, i) =>
+      i !== index &&
+      !sameDonee.includes(i) &&
+      isCountableSpecialRow(g) &&
+      g.specialTreatmentType === "family_business" &&
+      (g.giftDate as string) < FAMILY_BUSINESS_MULTI_DONEE_FROM,
+  );
+  return hasPre2020Other ? FAMILY_BUSINESS_PRE_2020_OTHER_DONEE_NOTE : null;
+}
+
+export const FAMILY_BUSINESS_PRE_2020_OTHER_DONEE_NOTE =
+  `2020.1.1. 전에 다른 수증자가 받은 가업승계 특례 증여를 1인 의제 합계(${TAX_CREDIT.FAMILY_BUSINESS_MULTI_DONEE})에 넣는지는 ` +
+  "해석례가 없습니다 — 확인 필요. 이 계산기는 넣지 않고 한도를 검사합니다.";
 
 /** 상속세 사전증여 목록 — 첫 한도 초과 회차를 「사전증여 N: …」으로 (⑧). ⑫는 회차 경로마다 같은 문구 */
 export function priorGiftsSpecialTreatmentLimitError(gifts: readonly SpecialPriorRow[]): string | null {
@@ -209,18 +285,41 @@ export function priorGiftsSpecialTreatmentDoneeError(gifts: readonly SpecialPrio
   return null;
 }
 
-/** ⑤ 토글 꺼진 특례 행(수증자 없음) — 막지 않고 알린다 */
+/** ⑤ 토글 꺼진 특례 행(수증자 없음) — 막지 않고 알린다(창업자금·2020.1.1. 전 가업승계 행) */
 export const SPECIAL_PRIOR_NON_HEIR_LIMIT_NOTE =
   "상속인이 아닌 사람의 특례 증여는 한도 누적 검사를 할 수 없습니다 — 확인 필요.";
 
+/** ⑤ 토글 꺼진 2020.1.1. 이후 가업승계 특례 행 — 1인 의제 누적에는 들어가고 같은 사람의 2020.1.1. 전 특례 증여만 더하지 못한다 */
+export const SPECIAL_PRIOR_NON_HEIR_FB_MULTI_DONEE_LIMIT_NOTE =
+  `상속인이 아닌 사람의 가업승계 특례 증여도 2020.1.1. 이후 증여분은 1인 의제(${TAX_CREDIT.FAMILY_BUSINESS_MULTI_DONEE})로 ` +
+  "다른 2020.1.1. 이후 가업승계 특례 증여와 더해 한도를 검사합니다. 같은 사람이 2020.1.1. 전에 받은 특례 증여는 더하지 못합니다 — 확인 필요.";
+
 export function specialTreatmentNonHeirLimitNotice(gift: SpecialPriorRow): string | null {
-  return isNoDoneeSpecialRow(gift) && gift.isHeir !== true ? SPECIAL_PRIOR_NON_HEIR_LIMIT_NOTE : null;
+  if (!isNoDoneeSpecialRow(gift) || gift.isHeir === true) return null;
+  return isMultiDoneeFamilyBusinessRow(gift) ? SPECIAL_PRIOR_NON_HEIR_FB_MULTI_DONEE_LIMIT_NOTE : SPECIAL_PRIOR_NON_HEIR_LIMIT_NOTE;
 }
 
 /** ⑤ 상속세 사전증여 특례 행 — 기납부 증여세 자동값 산식 안내(prior-gift-auto-tax.ts `specialPriorGiftTaxAt`) */
 export const SPECIAL_PRIOR_AUTO_TAX_NOTE =
   `🧮 자동계산 (증여일 시행본의 특례 공제·세율 — ${TAX_CREDIT.STARTUP_FUND}①·${TAX_CREDIT.FAMILY_BUSINESS}①, 그 증여일에 가능한 가장 큰 한도 기준 · ` +
   "같은 수증자의 앞 특례 증여가 있으면 합산 세액 − 앞 회차 세액). 직접 입력 시 자동 갱신 중지.";
+
+/**
+ * ⑤ 증여세 계산기 — 가업승계 특례 + 증여일 2020.1.1. 이후면 안내 1줄(RO2612 별건 2 사용자 결정 2-2 — 안내만, 엔진·입력 칸 불변).
+ * 조특령 §27의6②2호는 「다른 거주자가 해당 가업의 주식등을 증여받고」라 같은 가업으로 한정한다 — 다른 가업·같은 날(1호)은 확인 필요.
+ */
+export function familyBusinessMultiDoneeGiftNotice(type: SpecialTreatmentKind | "" | undefined, giftDate: string | undefined): string | null {
+  if (type !== "family_business" || !giftDate || !ISO_DATE.test(giftDate) || giftDate < FAMILY_BUSINESS_MULTI_DONEE_FROM) return null;
+  return (
+    "앞서 다른 자녀가 같은 가업의 주식을 가업승계 특례로 받았으면 " +
+    `${TAX_CREDIT.FAMILY_BUSINESS_MULTI_DONEE_TAX_METHOD}2호에 따라 그 사람을 수증자로 보아 계산합니다 — ` +
+    "그 증여를 사전증여 목록에 가업승계 행으로 넣고 그 사람이 낸 특례세액을 입력하세요. " +
+    "다른 가업 주식이거나 같은 날 2인 이상이 받은 경우(같은 항 1호)는 이 계산기가 계산하지 않습니다 — 확인 필요. " +
+    // 증여세 목록은 모두 이번 수증자의 증여로 본다(⑧·⑫ 기록 행 공존 차단) — 본인 창업 행과 형제 가업 행을 함께 넣으면 막힌다
+    `이 수증자 본인이 앞서 창업자금 특례를 받았으면 가업승계 특례가 적용되지 않으므로(${exclusionClause("startup", giftDate)}) ` +
+    "다른 자녀의 가업승계 행을 넣지 마세요."
+  );
+}
 
 /** ⑤ §30의6② 가업승계 수증자 2명 이상 — 자동값을 채우지 않는 이유 */
 export const SPECIAL_PRIOR_MULTI_DONEE_NOTE =

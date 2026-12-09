@@ -8,6 +8,7 @@
 import { buildGiftTaxInput } from "@/lib/calc/gift-api";
 import { giftPenaltyStreamInputIssue } from "@/lib/tax-engine/gift-penalty-streams";
 import type { FormState } from "@/components/calc/gift-tax-form-shared";
+import type { SpecialExclusionPrior } from "@/lib/tax-engine/gift-special-exclusion-gate";
 
 /**
  * 병존(일반분 + 합산배제·명의신탁·특례분)에서 서식별로 나눌 수 없는 입력이 있으면 차단 사유, 없으면 null.
@@ -15,8 +16,12 @@ import type { FormState } from "@/components/calc/gift-tax-form-shared";
  * 엔진 입력은 ④ `buildGiftTaxInput`이 만드는 것과 **같은 객체**를 쓴다 — 특례 단건의 사업무관자산 비율분·한도 초과는
  * 평가액으로 정해지는데 평가는 ④의 주입(평가기준일 등)을 거친 자산으로 해야 엔진과 같은 값이 나온다.
  * 동시증여 추가 건은 호출부가 `{ ...sub, giftDate: form.giftDate }`를 넘긴다(④와 같은 변환).
+ * `exclusionPriors`는 §30의5⑭·§30의6⑦ 판정용 — 주 건·추가 건 모두 `giftFormSpecialExclusionPriors(form)`(엔진과 같은 합집합).
  */
-export function giftPenaltyStreamFormIssue(form: FormState): string | null {
+export function giftPenaltyStreamFormIssue(
+  form: FormState,
+  exclusionPriors: ReadonlyArray<SpecialExclusionPrior>,
+): string | null {
   let input: ReturnType<typeof buildGiftTaxInput>;
   try {
     input = buildGiftTaxInput(form);
@@ -31,6 +36,7 @@ export function giftPenaltyStreamFormIssue(form: FormState): string | null {
     creditInput: input.creditInput,
     donor: input.donor,
     isSubstituteGift: input.isSubstituteGift,
+    specialExclusionPriors: exclusionPriors,
     filingPenalty: input.filingPenalty,
     applyInstallmentSplit: input.applyInstallmentSplit,
     requestedSplitAmount: input.requestedSplitAmount,

@@ -30,6 +30,7 @@ import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
 import { calcSpecialTreatmentStream } from "@/lib/tax-engine/gift-special-stream";
 import { earlierSameDoneeSpecialIndices } from "@/lib/calc/special-treatment-era-rule";
 import { specialTreatmentBeforeEnactment } from "@/lib/calc/special-treatment-era-rule";
+import { FAMILY_BUSINESS_MULTI_DONEE_FROM } from "@/lib/calc/special-treatment-era-rule";
 import { familyBusinessMultiDonee } from "@/lib/calc/inheritance-required-inputs";
 import { SPECIAL_PRIOR_MULTI_DONEE_NOTE } from "@/lib/calc/special-treatment-era-rule";
 import { SPECIAL_PRIOR_NO_DONEE_NOTE } from "@/lib/calc/special-treatment-era-rule";
@@ -223,13 +224,6 @@ function isSpecialAutoRow(g: PriorGift): boolean {
   return Boolean(g.specialTreatmentType) && g.beneficiaryType !== "corporate";
 }
 
-/**
- * 조특법 §30의6②(수증자 2명 이상 1인 의제) 적용 시작일 — 법률 제16835호(2019.12.31. 신설, 2020.1.1. 시행, MST 212779)
- * 부칙 §2④ 「이 법 중 상속세 및 증여세에 관한 개정규정은 이 법 시행 이후 상속이 개시되거나 증여받는 경우부터 적용한다」.
- * 그 전 시행본 §30의6에는 이 조항이 없다(2026-12-09 KoreanLaw MCP 원문). 그 전 2인 이상 증여의 처리는 확인 필요.
- */
-const FAMILY_BUSINESS_MULTI_DONEE_FROM = "2020-01-01";
-
 /** 특례 행인데 자동값을 계산하지 않고 기납부 증여세를 직접 입력받아야 하는 이유 */
 export type SpecialPriorDirectTaxReason = "no_donee" | "multi_donee";
 
@@ -275,7 +269,9 @@ function specialStreamTax(t: PriorGift, priors: PriorGift[]): number {
     },
     t.giftDate,
     // 사전증여 행은 「특례로 과세된 회차」의 기록이다 — 증여자·연령 요건(§30의5①·§30의6①)을 다시 묻지 않는다.
+    //   중복 적용 배제(§30의5⑭·§30의6⑦)도 다시 판정하지 않는다("recorded") — 같은 수증자 두 유형 기록 행은 상속 ⑧·⑫가 막는다.
     "recorded",
+    [],
     { ageRequirementRecorded: true },
   ).finalTax;
 }

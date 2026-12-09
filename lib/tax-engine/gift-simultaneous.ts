@@ -29,6 +29,7 @@ import { getDonorGroup } from "./gift-prior-aggregation";
 import { isSameDeductionClause } from "./deductions/gift-deductions";
 import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
 import { isNomineeGeneralStreamFiling } from "./gift-nominee-trust-era";
+import { specialExclusionPriorsUnion } from "./gift-special-exclusion-gate";
 
 // ============================================================
 // 공개 API
@@ -51,6 +52,14 @@ export function calcSimultaneousGifts(
   // ─────────────────────────────────────────────
   const { mergedGifts, mergeWarnings } = mergeSameDonorGroupGifts(gifts);
 
+  // §30의5⑭·§30의6⑦ 중복 적용 배제는 수증자 단위다 — 건마다 따로 입력한 사전증여 목록(§47② 증여자별)의 특례 행을 모두 합쳐
+  //   각 건 판정에 쓴다(사용자 결정 2026-12-10). 합집합은 모든 건에 같으므로 세 호출 경로(병합 1건·PASS1·PASS2)에 같은 옵션을 준다
+  //   — PASS1만 빠지면 특례 스트림 값이 §53 안분 분모(netCurrentGiftValue)로 들어간다. 금액·§47 합산 경로는 그대로다.
+  const engineOptions: GiftTaxEngineOptions = {
+    ...options,
+    _specialExclusionPriors: specialExclusionPriorsUnion(gifts.map((g) => g.priorGiftsWithin10Years)),
+  };
+
   /** 병합 경고를 GiftTaxResult.warnings에 prepend하는 헬퍼 */
   const withMergeWarnings = (result: GiftTaxResult): GiftTaxResult => {
     if (mergeWarnings.length === 0) return result;
@@ -59,7 +68,7 @@ export function calcSimultaneousGifts(
 
   if (mergedGifts.length === 1) {
     // 병합 후 단건 — 직접 계산 (병합 경고 합체)
-    return [withMergeWarnings(calcGiftTax(mergedGifts[0], options))];
+    return [withMergeWarnings(calcGiftTax(mergedGifts[0], engineOptions))];
   }
 
   // ─────────────────────────────────────────────
@@ -77,7 +86,7 @@ export function calcSimultaneousGifts(
           simultaneousGifts: undefined,
         },
       },
-      options,
+      engineOptions,
     ),
   );
 
@@ -142,7 +151,7 @@ export function calcSimultaneousGifts(
   });
 
   // PASS 2 계산
-  const pass2Results = pass2Inputs.map((input) => calcGiftTax(input, options));
+  const pass2Results = pass2Inputs.map((input) => calcGiftTax(input, engineOptions));
   return warnInconsistentRemainingLimit(pass2Inputs, pass2Results);
 }
 

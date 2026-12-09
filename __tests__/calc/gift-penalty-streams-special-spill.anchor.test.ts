@@ -192,6 +192,31 @@ describe("동시증여 추가 건 — ⑧도 같은 술어로 막는다 (⑩ gif
     });
   }
 
+  it("교차 — 주 건 목록에 가업승계 특례 행 + 추가 건 창업자금 특례·일반 자산·분납 희망액: 추가 건 특례가 배제(§30의6⑦)로 서지 않아 병존이 아니므로 ⑧·⑫ 모두 통과", () => {
+    // 병존 판정도 모든 건 특례 행 합집합으로 본다(사용자 결정 1 가 — 엔진 calcSimultaneousGifts와 같은 값). 추가 건 자기 목록만 보면
+    // 특례 + 일반 병존으로 막혀 엔진(특례 불성립 — 일반 하나)과 어긋난다(리뷰 반영 M8 — gift-penalty-streams.ts 합집합 배선)
+    const sub = makeSub(
+      [cash("s", 3_000_000_000, { isSpecialTreatmentAsset: true }), cash("o", 500_000_000, { isSpecialTreatmentAsset: false })],
+      { ...SPLIT, specialTreatment: "startup", startupInvestmentCompleted: true, specialTreatmentDoneeAge: "30", specialTreatmentDonorAge: "65", isSubstituteGift: true },
+    );
+    const fbPrior = {
+      giftDate: "2020-05-02",
+      isHeir: false,
+      giftAmount: 2_000_000_000,
+      giftTaxPaid: 0,
+      donor: "father",
+      specialTreatmentType: "family_business",
+      priorSpecialTaxPaid: 100_000_000,
+    } as const;
+    const f: FormState = { ...mainForm(sub), priorGifts: [fbPrior] };
+    expect(validateStep(3, f)).toBeNull();
+    expect(zodBodyMessages(f)).toEqual([]);
+    // 대조: 주 건 목록 행이 없으면 특례 + 일반 병존 → ⑧·⑫ 모두 막는다
+    const clean = mainForm(sub);
+    expect(validateStep(3, clean)).toContain(MSG);
+    expect(zodBodyMessages(clean).some((i) => i.path.startsWith("simultaneousGiftForms.0") && i.message.includes(MSG))).toBe(true);
+  });
+
   it("양성 쌍둥이 — 추가 건 일반 단독 + 분납 희망액: ⑧·Zod 모두 이 사유로 막지 않는다", () => {
     const f = mainForm(makeSub([cash("n", 500_000_000)], SPLIT));
     expect(fe8(f) ?? "").not.toContain(MSG);

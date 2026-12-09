@@ -36,6 +36,9 @@ import { MARRIAGE_BIRTH_BEFORE_ERA_MESSAGE } from "@/lib/calc/gift-required-inpu
 import { specialTreatmentEraMessage } from "@/lib/calc/special-treatment-era-rule";
 import { checkSpecialTreatmentLimitRule } from "@/lib/calc/special-treatment-era-rule";
 import { checkSpecialTreatmentDoneeRule } from "@/lib/calc/special-treatment-era-rule";
+import { inheritancePriorSpecialExclusionIssue } from "@/lib/calc/special-treatment-exclusion-rule";
+import { giftPriorSpecialExclusionIssue } from "@/lib/calc/special-treatment-exclusion-rule";
+import type { SpecialExclusionPrior } from "@/lib/tax-engine/gift-special-exclusion-gate";
 import { inheritancePriorSpecialDoneeIssue } from "@/lib/calc/special-treatment-relation-rule";
 import { giftPriorSpecialDonorIssue } from "@/lib/calc/special-treatment-relation-rule";
 import { specialPriorGiftDirectTaxIssue } from "@/lib/calc/prior-gift-auto-tax";
@@ -134,6 +137,9 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   // 조특법 §30의5①·§30의6① 「상속인에게 증여」 켜진 특례 행 수증자 필수 — ⑧ validateInheritanceTaxInput과 같은 술어
   refineSpecialTreatmentDonee(d.preGiftsWithin10Years as PriorGift[] | undefined, ["preGiftsWithin10Years"], ctx);
   refineSpecialTreatmentDonee(d.creditInput?.priorGifts as PriorGift[] | undefined, ["creditInput", "priorGifts"], ctx);
+  // 조특법 §30의5⑭·§30의6⑦ 같은 수증자(doneeId)의 두 유형 특례 행 공존 — ⑧ validateInheritanceTaxInput과 같은 술어
+  refineSpecialExclusion(d.preGiftsWithin10Years as PriorGift[] | undefined, ["preGiftsWithin10Years"], ctx);
+  refineSpecialExclusion(d.creditInput?.priorGifts as PriorGift[] | undefined, ["creditInput", "priorGifts"], ctx);
   // 조특법 §30의6② — ⑧ validateInheritanceTaxInput과 같은 술어
   if (familyBusinessMultiDoneeAutoTaxBase(d.preGiftsWithin10Years as PriorGift[] | undefined))
     add(ctx, ["preGiftsWithin10Years"], FAMILY_BUSINESS_MULTI_DONEE_MESSAGE);
@@ -207,8 +213,15 @@ interface GiftRequiredShape {
   donorHasJointLiability?: boolean;
 }
 
-/** 증여세 본체(`giftTaxInputSchema`) superRefine 에서 호출 — ⑧ `gift-tax-form-validate.ts` 사전증여·외국납부 블록의 거울 */
-export function refineGiftRequiredInputs(data: GiftRequiredShape, ctx: Ctx): void {
+/**
+ * 증여세 본체(`giftTaxInputSchema`) superRefine 에서 호출 — ⑧ `gift-tax-form-validate.ts` 사전증여·외국납부 블록의 거울
+ * @param exclusionPriors §30의5⑭·§30의6⑦ 기록 행 공존 판정 대상 — 단건은 그 건 목록, 동시증여는 모든 건 특례 행 합집합
+ */
+export function refineGiftRequiredInputs(
+  data: GiftRequiredShape,
+  ctx: Ctx,
+  exclusionPriors: ReadonlyArray<SpecialExclusionPrior> = data.priorGiftsWithin10Years,
+): void {
   refineGiftDateEraInputs(data, ctx);
   refineStockPremiumEra(data.giftItems, data.giftDate, "giftItems", ctx);
   refineStockAppraisal(data.giftItems, data.giftDate, "giftItems", ctx);
@@ -219,6 +232,9 @@ export function refineGiftRequiredInputs(data: GiftRequiredShape, ctx: Ctx): voi
     // 조특법 §30의5①·§30의6① 특례 증여자 요건 — 행의 donor로 판정(공용 priorGiftSchema 금지 · ⑧ priorGiftRowsError와 같은 술어)
     const specialDonor = giftPriorSpecialDonorIssue(p);
     if (specialDonor) add(ctx, ["priorGiftsWithin10Years", i, "specialTreatmentType"], specialDonor);
+    // 조특법 §30의5⑭·§30의6⑦ 창업자금·가업승계 특례 행 공존(증여세 목록은 모두 같은 수증자) — ⑧ priorGiftRowsError와 같은 술어
+    const specialExclusion = giftPriorSpecialExclusionIssue(p, exclusionPriors);
+    if (specialExclusion) add(ctx, ["priorGiftsWithin10Years", i, "specialTreatmentType"], specialExclusion);
   });
   const nomineeBlock = nomineeAggregationGate({
     giftItems: data.giftItems,
@@ -251,6 +267,14 @@ function refineSpecialTreatmentDonee(rows: PriorGift[] | undefined, base: Path, 
   (rows ?? []).forEach((g, i) => {
     const m = checkSpecialTreatmentDoneeRule(g);
     if (m) add(ctx, [...base, i, "doneeId"], m);
+  });
+}
+
+/** 상속세 사전증여 특례 행 — 같은 수증자의 두 유형 공존(§30의5⑭·§30의6⑦). 회차 경로마다 같은 문구(⑧은 「사전증여 N: …」) */
+function refineSpecialExclusion(rows: PriorGift[] | undefined, base: Path, ctx: Ctx): void {
+  (rows ?? []).forEach((_, i, all) => {
+    const m = inheritancePriorSpecialExclusionIssue(all, i);
+    if (m) add(ctx, [...base, i, "specialTreatmentType"], m);
   });
 }
 

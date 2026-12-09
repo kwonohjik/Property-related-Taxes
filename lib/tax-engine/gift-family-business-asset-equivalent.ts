@@ -21,6 +21,7 @@ import { isSpecialTreatmentEligibleCategory } from "./gift-special-stream";
 import { isSpecialTreatmentEligible } from "./gift-special-stream";
 import type { SpecialTreatmentRequirementFacts } from "./gift-special-stream";
 import type { SpecialTreatmentDonorFacts } from "./gift-special-donor-gate";
+import type { SpecialExclusionPrior } from "./gift-special-exclusion-gate";
 import { familyBusinessAssetEquivalentApplies } from "./special-treatment-eras";
 
 /** 특례 귀속 주식 전체의 가업자산상당액 집계 */
@@ -95,7 +96,8 @@ export function applyFamilyBusinessAssetEquivalent(
  * 법인 총자산가액이 없는 가업승계 특례 귀속 주식 — ⑧ validateStep·⑩ Zod 차단 술어.
  *
  * 대상 집합은 엔진과 같다: 합산배제증여재산(isAggregationExcludedGift)을 뺀 뒤 partitionGiftItems의 specialItems.
- * 특례 미선택·창업자금이거나 특례 미적격(증여자 요건 §30의6①, 연령 요건 미충족·미입력, 영위기간 10년 미만 명시 — 평가액 전액 일반
+ * 특례 미선택·창업자금이거나 특례 미적격(증여자 요건 §30의6①, 중복 적용 배제 §30의6⑦ — 다른 유형 특례 기록(동시증여는 모든 건의
+ * 합집합), 연령 요건 미충족·미입력, 영위기간 10년 미만 명시 — 평가액 전액 일반
  * 과세라 총자산이 계산에 쓰이지 않는다)이면 빈 배열. 적격 판정은 엔진 스트림과 같은 `isSpecialTreatmentEligible`.
  * 영위기간 빈값(엔진 기본 10년)은 적격이므로 차단 대상이다.
  * 2013.12.31. 이전 증여일도 빈 배열 — 가업자산상당액이 없어 총자산이 계산에 쓰이지 않는다(⑤ 입력 칸도 숨긴다).
@@ -105,10 +107,11 @@ export function findFamilyBusinessItemsMissingTotalAssets(
   creditInput: SpecialTreatmentRequirementFacts | undefined,
   giftDate: string,
   donor: SpecialTreatmentDonorFacts,
+  exclusionPriors: ReadonlyArray<SpecialExclusionPrior>,
 ): EstateItem[] {
   if (creditInput?.specialTreatment !== "family_business") return [];
   if (!familyBusinessAssetEquivalentApplies(giftDate)) return [];
-  if (!isSpecialTreatmentEligible(creditInput, giftDate, donor)) return [];
+  if (!isSpecialTreatmentEligible(creditInput, giftDate, donor, exclusionPriors)) return [];
   const twoStreamItems = giftItems.filter((i) => !i.isAggregationExcludedGift);
   // 주식이 아닌 특례 귀속 재산은 총자산 칸이 없다(⑤ GiftFamilyBusinessAssetEquivalentSection과 같은 필터) —
   //   그 재산은 재산 종류 검사(SPECIAL_TREATMENT_CATEGORY_BLOCK_REASON)가 막는다.

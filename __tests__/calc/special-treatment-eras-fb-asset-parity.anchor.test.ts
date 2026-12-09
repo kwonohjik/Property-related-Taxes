@@ -36,7 +36,7 @@ describe("본 건 — 총자산 미입력 가업 주식", () => {
     ["2014-01-01", true],
   ])("%s → 차단=%s (⑧·⑫·엔진 술어 같은 답)", (giftDate, blocked) => {
     const f = form(giftDate);
-    expect(findFamilyBusinessItemsMissingTotalAssets([stock], { specialTreatment: "family_business", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65 }, giftDate, { donor: "father" }).length > 0).toBe(blocked);
+    expect(findFamilyBusinessItemsMissingTotalAssets([stock], { specialTreatment: "family_business", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65 }, giftDate, { donor: "father" }, []).length > 0).toBe(blocked);
     expect(validateStep(3, f) === MSG).toBe(blocked);
     expect(zodMessages(f).includes(MSG)).toBe(blocked);
   });

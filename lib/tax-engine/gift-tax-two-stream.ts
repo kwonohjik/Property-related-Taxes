@@ -181,6 +181,8 @@ export function calcGiftTaxTwoStream(
     input.creditInput!,
     input.giftDate,
     { donor: input.donor, isSubstituteGift: input.isSubstituteGift },
+    // §30의5⑭·§30의6⑦ 중복 적용 배제 — 다른 유형 특례 사전증여 행(동시증여는 오케스트레이터가 넘긴 모든 건의 합집합)
+    options._specialExclusionPriors ?? input.priorGiftsWithin10Years,
   );
   allBreakdown.push(...specialStream.breakdown);
   allWarnings.push(...specialStream.warnings);

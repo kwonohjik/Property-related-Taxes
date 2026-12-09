@@ -134,7 +134,7 @@ describe("[SDU-2] 선택 · 지우기", () => {
   it("동시증여 추가 건의 증여자를 바꾸면 그 건의 답을 지운다", () => {
     const onChange = vi.fn();
     const sub = { ...INITIAL_FORM, donor: "sibling", priorGifts: [row("sibling", { sameDonorAsCurrent: true })] } as GiftSubFormState;
-    render(<SimultaneousGiftCard index={0} sub={sub} mainDonor="father" earlierSubs={[]} mainGiftDate="2023-02-02" onChange={onChange} onDelete={() => {}} />);
+    render(<SimultaneousGiftCard index={0} sub={sub} mainDonor="father" earlierSubs={[]} mainGiftDate="2023-02-02" specialExclusionPriors={[]} onChange={onChange} onDelete={() => {}} />);
     fireEvent.click(screen.getByTestId("sim-card-0-donor-other"));
     expect(onChange.mock.calls[0][0].priorGifts[0].sameDonorAsCurrent).toBeUndefined();
   });
@@ -167,7 +167,7 @@ describe("[SDU-4] 동시증여 «다른 사람» 질문", () => {
   const sim = (donor: GiftDonorRelation, mainDonor: GiftDonorRelation, different?: boolean) => {
     const onChange = vi.fn();
     const sub = { ...INITIAL_FORM, donor, isDifferentDonorFromEarlier: different } as GiftSubFormState;
-    render(<SimultaneousGiftCard index={0} sub={sub} mainDonor={mainDonor} earlierSubs={[]} mainGiftDate="2023-02-02" onChange={onChange} onDelete={() => {}} />);
+    render(<SimultaneousGiftCard index={0} sub={sub} mainDonor={mainDonor} earlierSubs={[]} mainGiftDate="2023-02-02" specialExclusionPriors={[]} onChange={onChange} onDelete={() => {}} />);
     return onChange;
   };
 

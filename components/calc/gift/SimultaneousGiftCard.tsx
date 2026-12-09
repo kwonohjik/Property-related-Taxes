@@ -44,6 +44,7 @@ import { GiftSubstituteGiftToggle } from "@/components/calc/gift/GiftSubstituteG
 import { sumEstateItemsValuation } from "@/lib/stores/inheritance-summary";
 import { SpouseBefore2003Field, MarriageBirthBlock } from "@/components/calc/gift/GiftDeductionEraFields";
 import { hasMarriageBirthResidue } from "@/lib/calc/gift-credit-checklist";
+import type { SpecialExclusionPrior } from "@/lib/tax-engine/gift-special-exclusion-gate";
 
 // ============================================================
 // Props
@@ -61,6 +62,8 @@ export interface SimultaneousGiftCardProps {
   earlierSubs: GiftSubFormState[];
   /** 건 0의 증여일 — 동시증여는 같은 날이다(④가 같은 값을 싣는다) */
   mainGiftDate: string;
+  /** §30의5⑭·§30의6⑦ 판정용 — 주 건·모든 추가 건의 특례 사전증여 행 합집합(⑧·엔진과 같은 값) */
+  specialExclusionPriors: ReadonlyArray<SpecialExclusionPrior>;
   /** 서브폼 부분 업데이트 콜백 */
   onChange: (partial: Partial<GiftSubFormState>) => void;
   /** 이 건 삭제 콜백 */
@@ -102,6 +105,7 @@ export function SimultaneousGiftCard({
   mainDonor,
   earlierSubs,
   mainGiftDate,
+  specialExclusionPriors,
   onChange,
   onDelete,
 }: SimultaneousGiftCardProps) {
@@ -327,6 +331,7 @@ export function SimultaneousGiftCard({
               set={(partial) => onChange(partial)}
               hideSimultaneous
               eraFieldsOutside
+              specialExclusionPriors={specialExclusionPriors}
             />
           </div>
         )}

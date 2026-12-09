@@ -23,16 +23,15 @@ import { SimultaneousGiftCard } from "@/components/calc/gift/SimultaneousGiftCar
 import { FilingPenaltyFraudFields } from "@/components/calc/shared/FilingPenaltyFraudFields";
 import { LatePaymentPenaltyFields } from "@/components/calc/shared/LatePaymentPenaltyFields";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
-import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { DateInput } from "@/components/ui/date-input";
 import { AppraisalFeeSection } from "@/components/calc/deductions/AppraisalFeeSection";
-import { SpecialTreatmentAssetSelector } from "@/components/calc/gift/SpecialTreatmentAssetSelector";
-import { GiftFamilyBusinessAssetEquivalentSection } from "@/components/calc/gift/GiftFamilyBusinessAssetEquivalentSection";
 import { GiftInstallmentSection } from "@/components/calc/gift/GiftInstallmentSection";
-import { GiftSpecialTreatmentAgeFields } from "@/components/calc/gift/GiftSpecialTreatmentAgeFields";
+import { GiftSpecialTreatmentSection } from "@/components/calc/gift/GiftSpecialTreatmentSection";
+import { giftFormSpecialExclusionPriors } from "@/lib/calc/gift-special-treatment-facts";
+import type { SpecialExclusionPrior } from "@/lib/tax-engine/gift-special-exclusion-gate";
 import { resolveValuationMethod } from "@/lib/tax-engine/property-valuation";
 import {
   isCreditItemActive,
@@ -44,11 +43,6 @@ import {
 } from "@/lib/calc/gift-credit-checklist";
 import { SpouseBefore2003Field, MarriageBirthBlock } from "@/components/calc/gift/GiftDeductionEraFields";
 import { priorUsedClauseHint } from "@/lib/calc/gift-deduction-era-notes";
-import { specialTreatmentEraMessage } from "@/lib/calc/special-treatment-era-rule";
-import { specialTreatmentDonorNotice } from "@/lib/calc/gift-special-treatment-facts";
-import { startupHasHiringBranch } from "@/lib/calc/special-treatment-era-rule";
-import { startupLimitNotice } from "@/lib/calc/special-treatment-era-rule";
-import { familyBusinessYearsHint } from "@/lib/calc/special-treatment-era-rule";
 import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
 import { resolveIsMinorDonee } from "@/lib/calc/gift-donee-minor";
 import { filingCreditPercent } from "@/lib/tax-engine/credits/filing-credit";
@@ -124,6 +118,7 @@ export function GiftCreditChecklist({
   set,
   hideSimultaneous = false,
   eraFieldsOutside = false,
+  specialExclusionPriors,
 }: {
   form: FormState;
   set: (p: Partial<FormState>) => void;
@@ -139,7 +134,10 @@ export function GiftCreditChecklist({
   hideSimultaneous?: boolean;
   /** 동시증여 추가 건 — 증여일 연혁 칸(부칙 §10 · 시행 전 §53의2 잔존값)은 호출부가 접힘 섹션 밖에 그린다 */
   eraFieldsOutside?: boolean;
+  /** 동시증여 추가 건 — §30의5⑭·§30의6⑦ 판정용 모든 건의 특례 사전증여 행 합집합(주 건은 form에서 만든다) */
+  specialExclusionPriors?: ReadonlyArray<SpecialExclusionPrior>;
 }) {
+  const exclusionPriors = specialExclusionPriors ?? giftFormSpecialExclusionPriors(form);
   // 「상증법」§4의2⑥ 단서 — UI와 ④ API 변환이 **같은 술어**를 쓴다(두 진실 회피).
   const jointLiabilityLocked = jointLiabilityStatutorilyExempt(form.giftItems, form.stockItems);
   const jointLiabilityMixed = jointLiabilityExemptMixed(form.giftItems, form.stockItems);
@@ -496,6 +494,7 @@ export function GiftCreditChecklist({
               mainDonor={form.donor}
               earlierSubs={(form.simultaneousGiftForms ?? []).slice(0, i)}
               mainGiftDate={form.giftDate}
+              specialExclusionPriors={exclusionPriors}
               onChange={(partial) => {
                 const next = [...(form.simultaneousGiftForms ?? [])];
                 const donorChanged = partial.donor !== undefined && partial.donor !== next[i].donor;
@@ -570,128 +569,7 @@ export function GiftCreditChecklist({
       )}
 
       {/* 조특법 과세특례 (§30의5·6) + 종속 입력 */}
-      {active("specialTreatment") && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50/40 p-4 space-y-3 dark:bg-emerald-950/40">
-          <div className="space-y-2">
-            <label className="block text-sm font-medium text-emerald-700 dark:text-emerald-300">
-              조특법 과세특례 (창업·가업)
-            </label>
-            <RadioCardGroup<"none" | "startup" | "family_business">
-              name="giftSpecialTreatment"
-              tone="emerald"
-              value={form.specialTreatment === "" ? "none" : form.specialTreatment}
-              onChange={(v) => {
-                const val = v === "none" ? "" : v;
-                // 특례 타입이 바뀔 때 모든 자산의 isSpecialTreatmentAsset을 초기화
-                const resetGiftItems = val !== ""
-                  ? form.giftItems.map((it) => ({ ...it, isSpecialTreatmentAsset: false as boolean | undefined }))
-                  : form.giftItems.map((it) => ({ ...it, isSpecialTreatmentAsset: undefined as boolean | undefined }));
-                const resetStockItems = val !== ""
-                  ? form.stockItems.map((it) => ({ ...it, isSpecialTreatmentAsset: false as boolean | undefined }))
-                  : form.stockItems.map((it) => ({ ...it, isSpecialTreatmentAsset: undefined as boolean | undefined }));
-                set({
-                  specialTreatment: val,
-                  giftItems: resetGiftItems,
-                  stockItems: resetStockItems,
-                  ...(val !== "startup" ? { startupInvestmentCompleted: false, startupNewHiresAtLeast10: false } : {}),
-                  ...(val !== "family_business" ? { familyBusinessYears: "" } : {}),
-                });
-              }}
-              options={[
-                { value: "none", label: "해당 없음" },
-                { value: "startup", label: "창업자금 증여세 과세특례 (§30의5)" },
-                { value: "family_business", label: "가업승계 증여세 과세특례 (§30의6)" },
-              ]}
-            />
-            {/* 신설 전 증여일 + 특례 — ⑧·⑫가 막는 조합을 미리 알린다(값은 그대로 둔다).
-                동시증여 추가 건은 호출부가 첫 건 증여일을 넣은 form을 넘긴다(⑧과 같은 날짜) */}
-            {specialTreatmentEraMessage(form.specialTreatment, form.giftDate) && (
-              <p data-testid="gift-special-before-enactment" className="text-caption text-amber-700 dark:text-amber-400">
-                ⚠️ {specialTreatmentEraMessage(form.specialTreatment, form.giftDate)}
-              </p>
-            )}
-            {/* 증여자 요건(조특법 §30의5①·§30의6①) — 막지 않고 엔진이 특례 불성립으로 계산한다(같은 헬퍼 문구) */}
-            {specialTreatmentDonorNotice(form) && (
-              <p data-testid="gift-special-donor-requirement" className="text-caption text-amber-700 dark:text-amber-400">
-                ⚠️ {specialTreatmentDonorNotice(form)}
-              </p>
-            )}
-          </div>
-
-          {/* 연령 요건(§30의5①·§30의6①) — 엔진 특례 판정 맨 앞이라 귀속 선택보다 먼저 */}
-          <GiftSpecialTreatmentAgeFields form={form} set={set} />
-
-          {/* 특례 귀속 자산 선택 — 자산 1개:자동귀속, N개:멀티선택 */}
-          {form.specialTreatment !== "" && (
-            <SpecialTreatmentAssetSelector
-              specialTreatment={form.specialTreatment as "startup" | "family_business"}
-              allItems={[...form.giftItems, ...form.stockItems]}
-              valuationDate={form.giftDate}
-              onItemChange={(index, isSpecial) => {
-                const giftLen = form.giftItems.length;
-                if (index < giftLen) {
-                  const updated = form.giftItems.map((it, i) =>
-                    i === index ? { ...it, isSpecialTreatmentAsset: isSpecial } : it,
-                  );
-                  set({ giftItems: updated });
-                } else {
-                  const stockIdx = index - giftLen;
-                  const updated = form.stockItems.map((it, i) =>
-                    i === stockIdx ? { ...it, isSpecialTreatmentAsset: isSpecial } : it,
-                  );
-                  set({ stockItems: updated });
-                }
-              }}
-            />
-          )}
-
-          {/* U-17 가업자산상당액(조특령 §27의6⑩) — 특례 주식별 법인 총자산·사업무관자산 */}
-          {form.specialTreatment === "family_business" && <GiftFamilyBusinessAssetEquivalentSection form={form} set={set} />}
-
-          {/* 창업자금 투자 완료 (§30의5④) — startup 선택 시 */}
-          {form.specialTreatment === "startup" && (
-            <ToggleCard
-              tone="emerald"
-              title="창업자금 투자 완료 (§30의5④)"
-              description="증여일로부터 2년 이내 창업법인 설립 및 투자 완료 여부. 미완료 시 과세특례 미적용."
-              checked={form.startupInvestmentCompleted}
-              onCheckedChange={(v) => set({ startupInvestmentCompleted: v })}
-            />
-          )}
-
-          {/* 10명 이상 신규 고용 (§30의5①) — startup 선택 시. 고용 분기는 2016.1.1. 이후 증여분부터(엔진과 같은 연혁표) —
-              그 전 증여일이면 칸 대신 한도 안내만(값은 그대로 두고 엔진도 읽지 않는다) */}
-          {form.specialTreatment === "startup" && startupHasHiringBranch(form.giftDate) && (
-            <ToggleCard
-              tone="emerald"
-              title="창업을 통하여 10명 이상 신규 고용 (§30의5①)"
-              description={startupLimitNotice(form.giftDate)}
-              checked={form.startupNewHiresAtLeast10}
-              onCheckedChange={(v) => set({ startupNewHiresAtLeast10: v })}
-            />
-          )}
-          {form.specialTreatment === "startup" && !startupHasHiringBranch(form.giftDate) && (
-            <p data-testid="gift-startup-limit-era" className="text-caption text-muted-foreground">
-              {startupLimitNotice(form.giftDate)}
-            </p>
-          )}
-
-          {/* 가업 영위기간 (§30의6①) — family_business 선택 시 */}
-          {form.specialTreatment === "family_business" && (
-            <FieldCard
-              label="부모 가업 영위기간 (§30의6①)"
-              hint={familyBusinessYearsHint(form.giftDate)}
-            >
-              <DecimalInput
-                value={form.familyBusinessYears}
-                onChange={(v) => set({ familyBusinessYears: v })}
-                placeholder="영위 기간 입력"
-                unit="년"
-              />
-            </FieldCard>
-          )}
-        </div>
-      )}
+      {active("specialTreatment") && <GiftSpecialTreatmentSection form={form} set={set} exclusionPriors={exclusionPriors} />}
 
       {/* 분납 신청 (§70②) */}
       {active("splitPayment") && (
@@ -721,7 +599,7 @@ export function GiftCreditChecklist({
       )}
 
       {/* 연부연납 신청 (§71·§72) — 분납과 배타 */}
-      {active("installment") && <GiftInstallmentSection form={form} set={set} />}
+      {active("installment") && <GiftInstallmentSection form={form} set={set} exclusionPriors={exclusionPriors} />}
     </div>
   );
 }

@@ -43,6 +43,9 @@ import { ineligibleSpecialCategoryMessage } from "@/components/calc/gift-tax-for
 import { unassignedSpecialItemsMessage } from "@/components/calc/gift-tax-form-validate-items";
 import { specialTreatmentAgeMissingMessage } from "@/components/calc/gift-tax-form-validate-items";
 import { giftInstallmentError } from "@/lib/calc/gift-installment";
+import { giftFormSpecialExclusionPriors } from "@/lib/calc/gift-special-treatment-facts";
+import { simultaneousSpecialTypeConflictIndex } from "@/lib/calc/special-treatment-exclusion-rule";
+import { SIMULTANEOUS_SPECIAL_TYPE_CONFLICT_MESSAGE } from "@/lib/calc/special-treatment-exclusion-rule";
 import { isLateFilingWithinDeadline } from "@/lib/tax-engine/late-filing-reduction";
 import { lateFilingWithinDeadlineMessage } from "@/lib/tax-engine/late-filing-reduction";
 import { resolveGiftStatutoryDeadline } from "@/lib/calc/gift-api";
@@ -132,7 +135,7 @@ export function validateStep(step: number, form: FormState): string | null {
     }
   }
   if (step === 2) {
-    const priorRowError = priorGiftRowsError(form);
+    const priorRowError = priorGiftRowsError(form, giftFormSpecialExclusionPriors(form));
     if (priorRowError) return priorRowError;
     // ⑤·⑦ 자동 채움(단독·현행 한도 추정) 그대로인데 앞 회차 합산·과거 한도·미성년 회차면 신고서 값 요구
     const prefillIssue = firstPrefilledPriorRoundIssue(form);
@@ -209,7 +212,7 @@ export function validateStep(step: number, form: FormState): string | null {
      * 입력(과소신고 당초 신고세액, 납부지연 미납세액, 분납 희망액, 신고기한이 다른 건의 기한후신고)은 안분하지 않고
      * 막는다. ⑩ `gift-tax-input-refine.ts`·엔진과 같은 술어(`giftPenaltyStreamInputIssue`).
      */
-    const streamErr = giftPenaltyStreamFormIssue(form);
+    const streamErr = giftPenaltyStreamFormIssue(form, giftFormSpecialExclusionPriors(form));
     if (streamErr) return streamErr;
 
     // §53의2③ 기공제액 — 엔진이 min(입력값, 1억) 가드를 처리하므로 UI 단계에서는 차단하지 않음.
@@ -256,10 +259,10 @@ export function validateStep(step: number, form: FormState): string | null {
 
     // U-17: 가업자산상당액(조특령 §27의6⑩) — 특례 주식의 법인 총자산 미입력 차단(자동 fallback 금지).
     //   ⑩ Zod(gift-tax-input-refine.ts)·엔진과 같은 술어 — 영위기간 10년 미만 명시(미적격)는 차단하지 않는다.
-    if (familyBusinessTotalAssetsMissing(form)) return FAMILY_BUSINESS_TOTAL_ASSETS_MISSING_MESSAGE;
+    if (familyBusinessTotalAssetsMissing(form, giftFormSpecialExclusionPriors(form))) return FAMILY_BUSINESS_TOTAL_ASSETS_MISSING_MESSAGE;
 
     // 연부연납(§71·§72) — 화면 선택지와 같은 기간 상한·허가일·분납 배타(§70② 단서). 결과 일정표 입력이라 API 미전송
-    const installmentErr = giftInstallmentError(form);
+    const installmentErr = giftInstallmentError(form, giftFormSpecialExclusionPriors(form));
     if (installmentErr) return installmentErr;
 
     // 상증령 §46①2호 동시증여 안분 (⑧) — Zod taxableValue.positive() 동기화.
@@ -274,6 +277,11 @@ export function validateStep(step: number, form: FormState): string | null {
 
     // D-2: 동시증여 다중 건 검증 (⑧ 지점) — 3-state: undefined skip, [] skip, [...] 전수 검증
     if (form.simultaneousGiftForms && form.simultaneousGiftForms.length > 0) {
+      // 조특법 §30의5⑭·§30의6⑦ — 주 건·추가 건이 서로 다른 특례를 고름(⑫ giftSimultaneousRequestSchema와 같은 술어, 0 = 주 건)
+      const specialConflictAt = simultaneousSpecialTypeConflictIndex([
+        form.specialTreatment,
+        ...form.simultaneousGiftForms.map((s) => s.specialTreatment),
+      ]);
       for (let i = 0; i < form.simultaneousGiftForms.length; i++) {
         // 증여일은 첫 번째 건의 것(④와 동일) — 추가 건에 남은 날짜로 검사하지 않는다
         const sub = { ...form.simultaneousGiftForms[i], giftDate: form.giftDate };
@@ -298,16 +306,18 @@ export function validateStep(step: number, form: FormState): string | null {
         if (sub.giftItems.length + sub.stockItems.length === 0) {
           return `동시증여 건 ${i + 1}(${DONOR_LABELS[sub.donor]}): 증여재산을 1개 이상 입력하세요.`;
         }
+        if (specialConflictAt === i + 1) return `동시증여 건 ${i + 1}: ${SIMULTANEOUS_SPECIAL_TYPE_CONFLICT_MESSAGE}`;
         // 추가 건도 ⑩(giftSubFormSchema = giftTaxInputSchema)이 재산 종류·총자산을 같은 술어로 막는다 — UI 통과 ↔ API 400 방지
         const subStockGateErr = stockValuationGateError(sub);
         if (subStockGateErr) return `동시증여 건 ${i + 1}: ${subStockGateErr}`;
         // 추가 건의 사전증여 — 주 건(2·4단계)과 같은 검사. ⑫는 추가 건에도 같은 필수 칸을 요구한다
-        const subPriorRowError = priorGiftRowsError(sub);
+        const subPriorRowError = priorGiftRowsError(sub, giftFormSpecialExclusionPriors(form));
         if (subPriorRowError) return `동시증여 건 ${i + 1}: ${subPriorRowError}`;
         const subPrefillIssue = firstPrefilledPriorRoundIssue(sub);
         if (subPrefillIssue) return `동시증여 건 ${i + 1}: ${subPrefillIssue}`;
         // 추가 건 서브폼도 같은 가산세·분납 입력(신고 상태·과소신고·분납 희망액)을 가진다 — 주 건과 같은 술어
-        const subStreamErr = giftPenaltyStreamFormIssue(sub as FormState);
+        // §30의5⑭·§30의6⑦ 배제 판정은 모든 건의 특례 사전증여 행 합집합 — 엔진(gift-simultaneous.ts)·⑫와 같은 목록
+        const subStreamErr = giftPenaltyStreamFormIssue(sub as FormState, giftFormSpecialExclusionPriors(form));
         if (subStreamErr) return `동시증여 건 ${i + 1}: ${subStreamErr}`;
         const subNomineeBlock = giftNomineeBlockMessage(sub, true);
         if (subNomineeBlock) return `동시증여 건 ${i + 1}: ${subNomineeBlock}`;
@@ -322,7 +332,7 @@ export function validateStep(step: number, form: FormState): string | null {
         const subAgeMissing = specialTreatmentAgeMissingMessage(sub);
         if (subAgeMissing) return `동시증여 건 ${i + 1}: ${subAgeMissing}`;
         // U-17: 가업자산상당액 — 법인 총자산 미입력
-        if (familyBusinessTotalAssetsMissing(sub)) {
+        if (familyBusinessTotalAssetsMissing(sub, giftFormSpecialExclusionPriors(form))) {
           return `동시증여 건 ${i + 1}: ${FAMILY_BUSINESS_TOTAL_ASSETS_MISSING_MESSAGE}`;
         }
       }

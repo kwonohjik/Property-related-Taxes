@@ -45,7 +45,7 @@ const MAX = { isFiledOnTime: false, startupNewHiresAtLeast10: true, familyBusine
 // 증여자 요건(§30의5①·§30의6①)도 갖춘 증여 — 부(RO2612 별건 2)
 const FATHER = { donor: "father" } as const;
 const stream = (type: Kind, amount: number, date: string, priors: PriorGift[] = []) =>
-  calcSpecialTreatmentStream(amount, priors, { ...MAX, specialTreatment: type }, date, FATHER).finalTax;
+  calcSpecialTreatmentStream(amount, priors, { ...MAX, specialTreatment: type }, date, FATHER, []).finalTax;
 
 // [종류, 증여일, 가액, 수정 후 기대값, 수정 전 일반 산식 값]
 const SINGLE: [Kind, string, number, number, number][] = [
@@ -70,7 +70,7 @@ describe("특례 행 1건 — 증여일 시행본 특례 공제·세율 (최대 
   });
 
   it("2016 창업 40억은 최소 한도(30억)로 자르지 않는다", () => {
-    const minLimit = calcSpecialTreatmentStream(40 * EOK, [], { isFiledOnTime: false, specialTreatment: "startup", ...AGES_MET }, "2016-06-01", FATHER);
+    const minLimit = calcSpecialTreatmentStream(40 * EOK, [], { isFiledOnTime: false, specialTreatment: "startup", ...AGES_MET }, "2016-06-01", FATHER, []);
     expect(minLimit.finalTax).toBe(250_000_000);
     expect(autoComputePriorGiftTaxInList([row("2016-06-01", 40 * EOK, "startup")], 0)).toBe(350_000_000);
   });

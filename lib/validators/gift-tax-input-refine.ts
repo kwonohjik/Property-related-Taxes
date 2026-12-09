@@ -22,13 +22,22 @@ import { getDonorGroup } from "@/lib/tax-engine/gift-prior-aggregation";
 // 가산세·분납 서식(신고)별 산정 — 병존 시 서식별로 나눌 수 없는 입력 차단 (⑧ gift-penalty-stream-gate.ts와 같은 술어)
 import { giftPenaltyStreamInputIssue } from "@/lib/tax-engine/gift-penalty-streams";
 import type { GiftStreamKeyFacts } from "@/lib/tax-engine/gift-penalty-streams";
+import type { SpecialExclusionPrior } from "@/lib/tax-engine/gift-special-exclusion-gate";
 
 type GiftTaxInputData = z.infer<typeof giftTaxInputObjectSchema>;
 
-export function refineGiftTaxInput(data: GiftTaxInputData, ctx: z.RefinementCtx): void {
+/**
+ * @param exclusionPriors §30의5⑭·§30의6⑦ 중복 적용 배제 판정용 사전증여. 단건 스키마는 생략(그 건 목록) — 동시증여 요청 스키마는
+ *   모든 건의 특례 행 합집합을 넘긴다(엔진 gift-simultaneous.ts·⑧과 같은 값).
+ */
+export function refineGiftTaxInput(
+  data: GiftTaxInputData,
+  ctx: z.RefinementCtx,
+  exclusionPriors: ReadonlyArray<SpecialExclusionPrior> = data.priorGiftsWithin10Years,
+): void {
   // 사전증여(§47② 합산)·외국납부세액 필수 입력 — ⑧ `gift-tax-form-validate.ts`와 같은 술어(2026-09-30).
   // 비우면 증여자 없는 회차는 합산에서 빠지고 동일 그룹 회차는 §58 한도가 0이 됐다(동일인 회차는 존재만 요구).
-  refineGiftRequiredInputs(data, ctx);
+  refineGiftRequiredInputs(data, ctx, exclusionPriors);
 
   // 일반분 + 합산배제·명의신탁·특례분 병존 — 가산세·분납은 서식(신고)별. 서식별로 나눌 수 없는 입력은 안분하지 않고 거부한다.
   //   ⑧ `gift-tax-form-validate.ts`(giftPenaltyStreamFormIssue)·엔진과 같은 술어 — UI 통과 ↔ API 거부 모순 금지.
@@ -43,6 +52,7 @@ export function refineGiftTaxInput(data: GiftTaxInputData, ctx: z.RefinementCtx)
     // 특례 증여자 요건(§30의5①·§30의6①) — 엔진과 같은 사실로 특례 적격(스트림 존재)을 정한다
     donor: data.donor,
     isSubstituteGift: data.isSubstituteGift,
+    specialExclusionPriors: exclusionPriors,
     filingPenalty: data.filingPenalty,
     applyInstallmentSplit: data.applyInstallmentSplit,
     requestedSplitAmount: data.requestedSplitAmount,
@@ -104,7 +114,10 @@ export function refineGiftTaxInput(data: GiftTaxInputData, ctx: z.RefinementCtx)
   //   ⑧ validateStep과 같은 엔진 술어·문구. giftSubFormSchema = giftTaxInputSchema라 동시증여 추가 건에도 적용된다.
   //   (Zod 출력은 날짜 필드가 string | Date라 EstateItem과 다르다 — 술어는 귀속·합산배제·총자산 필드만 읽는다)
   const fbDonor = { donor: data.donor, isSubstituteGift: data.isSubstituteGift };
-  if (findFamilyBusinessItemsMissingTotalAssets(data.giftItems as EstateItem[], data.creditInput, data.giftDate, fbDonor).length > 0) {
+  if (
+    findFamilyBusinessItemsMissingTotalAssets(data.giftItems as EstateItem[], data.creditInput, data.giftDate, fbDonor, exclusionPriors)
+      .length > 0
+  ) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ["giftItems"],
@@ -142,4 +155,17 @@ export function refineGiftTaxInput(data: GiftTaxInputData, ctx: z.RefinementCtx)
       });
     }
   }
+}
+
+/** 건 배열 안의 한 건을 부모 superRefine에서 검사할 때 — 이슈 경로 앞에 그 건의 위치를 붙인다(건 스키마 superRefine과 같은 경로) */
+export function prefixedRefinementCtx(ctx: z.RefinementCtx, prefix: (string | number)[]): z.RefinementCtx {
+  return {
+    ...ctx,
+    addIssue: (issue) =>
+      ctx.addIssue(
+        typeof issue === "string"
+          ? { code: "custom", message: issue, path: prefix }
+          : { ...issue, path: [...prefix, ...(issue.path ?? [])] },
+      ),
+  };
 }

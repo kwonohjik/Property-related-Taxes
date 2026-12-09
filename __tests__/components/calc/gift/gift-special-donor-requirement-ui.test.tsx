@@ -67,14 +67,14 @@ describe("§57① 단서 토글 — 주 건 · 동시증여 추가 건", () => {
   it("추가 건 조부모: 토글이 보이고 켜면 isSubstituteGift: true", () => {
     const onChange = vi.fn();
     const sub = { ...INITIAL_FORM, donor: "grandparent", isSubstituteGift: false } as GiftSubFormState;
-    render(<SimultaneousGiftCard index={0} sub={sub} mainDonor="father" earlierSubs={[]} mainGiftDate="2025-01-15" onChange={onChange} onDelete={noop} />);
+    render(<SimultaneousGiftCard index={0} sub={sub} mainDonor="father" earlierSubs={[]} mainGiftDate="2025-01-15" specialExclusionPriors={[]} onChange={onChange} onDelete={noop} />);
     fireEvent.click(screen.getByRole("switch", { name: TOGGLE }));
     expect(onChange).toHaveBeenCalledWith({ isSubstituteGift: true });
   });
 
   it("추가 건 조부모가 아니면 토글 없음", () => {
     const sub = { ...INITIAL_FORM, donor: "sibling" } as GiftSubFormState;
-    render(<SimultaneousGiftCard index={0} sub={sub} mainDonor="father" earlierSubs={[]} mainGiftDate="2025-01-15" onChange={noop} onDelete={noop} />);
+    render(<SimultaneousGiftCard index={0} sub={sub} mainDonor="father" earlierSubs={[]} mainGiftDate="2025-01-15" specialExclusionPriors={[]} onChange={noop} onDelete={noop} />);
     expect(screen.queryByText(TOGGLE)).toBeNull();
   });
 });

@@ -26,22 +26,26 @@ import {
   giftInstallmentMaxYearsFor,
 } from "@/lib/calc/gift-installment";
 import { giftInstallmentFamilyBusinessSpecial } from "@/lib/calc/gift-installment";
+import type { SpecialExclusionPrior } from "@/lib/tax-engine/gift-special-exclusion-gate";
 
 export function GiftInstallmentSection({
   form,
   set,
+  exclusionPriors,
 }: {
   form: FormState;
   set: (patch: Partial<FormState>) => void;
+  /** §30의6⑦ 중복 적용 배제 판정용 — 동시증여 모든 건의 특례 사전증여 행 합집합(⑧·엔진과 같은 값) */
+  exclusionPriors: ReadonlyArray<SpecialExclusionPrior>;
 }) {
-  const maxYears = giftInstallmentMaxYearsFor(form);
+  const maxYears = giftInstallmentMaxYearsFor(form, exclusionPriors);
   const yearOptions = Array.from({ length: maxYears }, (_, i) => String(i + 1));
   // 신청일(=신고기한)이 가산율 개정일 전이면 부칙 선택권이 생긴다 (상증령 §69 부칙)
   const filing = giftInstallmentFilingDeadline(form);
   const appliedBefore2020 = filing !== "" && filing < "2020-02-11";
   const permittedBefore2023 = filing !== "" && filing < "2023-02-28";
   // 15년 상한과 같은 판정 — 신청할 수 있는 마지막 날(§5① 연장 신고기한)이 2024.1.1. 전이면 5년
-  const specialPre2024 = giftInstallmentFamilyBusinessSpecial(form) && filing !== "" && maxYears < 15;
+  const specialPre2024 = giftInstallmentFamilyBusinessSpecial(form, exclusionPriors) && filing !== "" && maxYears < 15;
 
   return (
     <div data-testid="gift-installment-section">

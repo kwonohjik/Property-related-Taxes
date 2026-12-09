@@ -654,6 +654,21 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // inheritance-gift.ts TAX_CREDIT.STARTUP_FUND_EXCLUDES_FAMILY_BUSINESS — 특례 중복 적용 배제(gift-special-exclusion-gate.ts)
+    // KoreanLaw MCP 현행(시행 2026.9.18.) 실독 2026-12-10
+    id: "TAX_CREDIT.STARTUP_FUND_EXCLUDES_FAMILY_BUSINESS",
+    citation: "조특법 §30의5⑭",
+    keywords: ["제1항을 적용받는 거주자는 제30조의6을 적용하지 아니한다"],
+    keywordMode: "ALL",
+  },
+  {
+    // inheritance-gift.ts TAX_CREDIT.FAMILY_BUSINESS_EXCLUDES_STARTUP
+    id: "TAX_CREDIT.FAMILY_BUSINESS_EXCLUDES_STARTUP",
+    citation: "조특법 §30의6⑦",
+    keywords: ["제1항을 적용받는 거주자는 제30조의5를 적용하지 아니한다"],
+    keywordMode: "ALL",
+  },
+  {
     // inheritance-gift.ts TAX_CREDIT.FAMILY_BUSINESS_DONOR — 현행 §30의6①은 괄호 없이 「60세 이상의 부모로부터」
     id: "TAX_CREDIT.FAMILY_BUSINESS_DONOR",
     citation: "조특법 §30의6①",
