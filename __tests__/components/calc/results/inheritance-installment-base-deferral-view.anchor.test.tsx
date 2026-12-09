@@ -4,7 +4,8 @@
  *
  * - 분납 카드 1차 납부 = 기준 − ㊹ + 가산세 (가산세가 징수유예만큼 부풀지 않는다 — totalPayableWithPenalty 함정)
  * - 가산세 0이면 엔진이 totalPayableWithPenalty 키를 싣지 않는다 → 「NaN」 렌더 금지
- * - 100% 문화유산이면 분납·연부연납 카드가 없고 인쇄 선택 목록(split-payment·installment-guide)에도 없다
+ * - 100% 문화유산이면 분납·연부연납 카드가 없고 인쇄 선택 목록(split-payment·installment-guide)에도 없다 — 연부연납 미신청일 때.
+ *   연부연납 신청 ON이면 부적격 사유 카드가 그려지므로 installment-guide를 등록한다(RO2612 별건 4 — 카드 렌더와 같은 술어)
  */
 import { describe } from "vitest";
 import { it } from "vitest";
@@ -14,6 +15,7 @@ import { afterEach } from "vitest";
 import { render } from "@testing-library/react";
 import { screen } from "@testing-library/react";
 import { cleanup } from "@testing-library/react";
+import { fireEvent } from "@testing-library/react";
 import { renderHook } from "@testing-library/react";
 
 vi.mock("@/lib/pdf/generate-result-pdf", () => ({ generateResultPdf: vi.fn(async () => {}) }));
@@ -148,6 +150,7 @@ describe("A 100% 문화유산 — 카드와 인쇄 게이트가 같은 기준(�
     );
     expect(screen.queryByTestId("split-payment-card")).toBeNull();
     expect(screen.queryByTestId("installment-schedule-guide")).toBeNull();
+    expect(screen.queryByTestId("installment-deferral-ineligible")).toBeNull();
     const { result } = renderHook(() => useInheritanceResultDerived(derivedArgs(r, A_ITEMS)));
     expect(result.current.availablePrintIds.has("split-payment")).toBe(false);
     expect(result.current.availablePrintIds.has("installment-guide")).toBe(false);
@@ -267,5 +270,48 @@ describe("신고불성실가산세 기준 징수유예 차감 — 확인 필요 
     expect(r.culturalHeritageDeferralDetail?.notices ?? []).not.toEqual(
       expect.arrayContaining([expect.stringContaining("신고불성실가산세 기준 금액")]),
     );
+  });
+});
+
+// ── RO2612 별건 4(2026-12-09): 연부연납 부적격 사유 카드도 인쇄 선택 목록에 등록 ─────────────────────────
+// 등록 술어 = InstallmentScheduleCard 렌더 술어(inheritanceInstallmentCardShown) — 적격이거나, 신청 ON이고 징수유예가 있음.
+const derivedOn = (r: InheritanceTaxResult, items: EstateItem[]) => ({ ...derivedArgs(r, items), installmentEnabled: true });
+
+describe("연부연납 ON — installment-guide 등록 = 카드가 그려질 때", () => {
+  it("A 100% 문화유산 + ON: 부적격 사유 카드가 그려지므로 등록", () => {
+    const r = run(A_ITEMS);
+    const { result } = renderHook(() => useInheritanceResultDerived(derivedOn(r, A_ITEMS)));
+    expect(result.current.availablePrintIds.has("installment-guide")).toBe(true);
+  });
+
+  it("짝: B(적격) + ON 등록", () => {
+    const r = run(B_ITEMS);
+    const { result } = renderHook(() => useInheritanceResultDerived(derivedOn(r, B_ITEMS)));
+    expect(result.current.availablePrintIds.has("installment-guide")).toBe(true);
+  });
+
+  it("짝: 징수유예 없는 2천만원 이하 + ON은 카드가 없으므로 미등록", () => {
+    const small = [land("g", 600_000_000)];
+    const r = run(small);
+    expect(r.finalTax).toBeLessThanOrEqual(20_000_000);
+    expect(r.culturalHeritageDeferredTax ?? 0).toBe(0);
+    const { result } = renderHook(() => useInheritanceResultDerived(derivedOn(r, small)));
+    expect(result.current.availablePrintIds.has("installment-guide")).toBe(false);
+  });
+
+  it("결과뷰 배선: A + ON이면 패널에 「연부연납 안내」가 있고 「전체 선택」 뒤 부적격 사유 카드가 인쇄된다", () => {
+    const r = run(A_ITEMS);
+    render(
+      <InheritanceTaxResultView
+        result={wire(r)} onReset={() => {}} onBack={() => {}} heirs={HEIRS} estateItems={A_ITEMS} deathDate={DEATH}
+        installmentEnabled installmentYears="10"
+      />,
+    );
+    const panel = screen.getByTestId("print-selection-panel");
+    expect(panel.textContent).toContain("연부연납 안내");
+    fireEvent.click(screen.getByText("전체 선택"));
+    const wrap = screen.getByTestId("installment-deferral-ineligible").closest("[data-print-id]");
+    expect(wrap?.getAttribute("data-print-id")).toBe("installment-guide");
+    expect(wrap?.getAttribute("class") ?? "").not.toContain("print:hidden");
   });
 });

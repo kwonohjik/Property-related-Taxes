@@ -11,6 +11,7 @@ import {
 import { type R, C, s, fmt, fmtRate, num, str, bool } from "./ResultPdfPrimitives";
 import { isRecord } from "./ResultPdfPrimitives";
 import { InheritanceGiftSection } from "./sections/inheritance-gift-section";
+import { InheritanceCulturalDeferralPdfNotes } from "./sections/inheritance-cultural-deferral-notes";
 import { fmtArea } from "./ResultPdfPrimitives";
 import { fmtRatePrecise } from "./ResultPdfPrimitives";
 import { PROPERTY } from "@/lib/tax-engine/legal-codes/property";
@@ -557,6 +558,8 @@ export function ResultPdfDocument({
         )}
         {taxType === "acquisition" && <AcquisitionSection r={r} selectedSectionIds={selectedSectionIds} />}
         {(taxType === "inheritance" || taxType === "gift") && <InheritanceGiftSection r={r} taxType={taxType} inputData={inputData} selectedSectionIds={selectedSectionIds} />}
+        {/* §74 징수유예 확인 필요 고지 — 징수유예 차감·가산세가 맨 위 금액 카드·별지9호에도 찍히므로 항목 선택과 무관하게 싣는다(RO2612 별건 4). */}
+        {taxType === "inheritance" && <InheritanceCulturalDeferralPdfNotes result={r as unknown as InheritanceTaxResult} />}
         {taxType === "property" && <PropertySection r={r} selectedSectionIds={selectedSectionIds} />}
         {taxType === "comprehensive_property" && <ComprehensiveSection r={r} selectedSectionIds={selectedSectionIds} />}
 

@@ -18,6 +18,7 @@
  *   - 결정세액(finalTax)에서는 징수유예를 빼지 않는다(대법원 98두3204 「징수만을 유보」) — 납부 단계에서만 뺀다.
  */
 import { calcInstallmentSplit } from "@/lib/tax-engine/credits/installment-split";
+import { isInstallmentEligible } from "@/lib/tax-engine/credits/installment-payment";
 import { calcPaymentInKindAssessment } from "@/lib/tax-engine/credits/payment-in-kind";
 import { derivePaymentInKindAssets } from "@/lib/tax-engine/credits/payment-in-kind";
 import { netTaxAfterCulturalDeferral } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
@@ -169,4 +170,16 @@ export function inheritancePaymentInKindFilingAmount(
   );
   if (!d.eligible) return undefined;
   return d.acceptedRequest ?? d.allowedLimit;
+}
+
+/**
+ * 상속 연부연납 카드(`InstallmentScheduleCard`)가 그려지는가 — 카드 렌더와 결과뷰 인쇄 선택 등록(installment-guide)이
+ * 함께 쓰는 술어(둘이 갈리면 카드는 보이는데 인쇄 목록에 없거나 그 반대가 된다).
+ * 적격(기준 2천만원 초과)이면 안내·일정표, 부적격이어도 신청 ON이고 §74 징수유예가 있으면 부적격 사유 카드.
+ */
+export function inheritanceInstallmentCardShown(result: PayableBaseResult, installmentEnabled: boolean): boolean {
+  return (
+    isInstallmentEligible(inheritancePayableBaseTax(result)) ||
+    (installmentEnabled && (result.culturalHeritageDeferredTax ?? 0) > 0)
+  );
 }

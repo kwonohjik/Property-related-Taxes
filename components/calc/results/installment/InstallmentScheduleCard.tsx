@@ -34,6 +34,7 @@ import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gi
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { inheritancePayableBaseTax } from "@/lib/calc/inheritance-split-payment";
 import { inheritanceDeferralPayableNotice } from "@/lib/calc/inheritance-split-payment";
+import { inheritanceInstallmentCardShown } from "@/lib/calc/inheritance-split-payment";
 
 interface CommonProps {
   enabled: boolean;
@@ -154,10 +155,13 @@ export function InstallmentScheduleCard(props: InstallmentScheduleCardProps) {
   const base = scheduleBase(props);
   const finalTax = base.finalTax;
 
+  // 상속: 그릴지 여부는 결과뷰 인쇄 선택 등록(installment-guide)과 같은 술어로 정한다(RO2612 별건 4 — drift 방지)
+  if (props.taxKind !== "gift" && !inheritanceInstallmentCardShown(props.result, enabled)) return null;
+
   // 부적격(2천만원 이하)이면 표시 안 함 — 단 상속 연부연납을 켰는데 §74 징수유예를 뺀 납부세액 때문에 대상이 아니면
-  // 사유를 알린다(분납 카드도 연부연납 ON이면 숨겨져 아무 카드도 안 보이는 것을 막는다)
+  // 사유를 알린다(분납 카드도 연부연납 ON이면 숨겨져 아무 카드도 안 보이는 것을 막는다). 증여는 deferralNotice가 없다
   if (!isInstallmentEligible(finalTax)) {
-    if (!enabled || !base.deferralNotice) return null;
+    if (!base.deferralNotice) return null;
     return (
       <ToneCard tone="amber" title="연부연납 (상증법 §71)">
         <p className="text-xs" data-testid="installment-deferral-ineligible">
