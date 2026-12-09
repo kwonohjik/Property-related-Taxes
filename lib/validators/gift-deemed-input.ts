@@ -470,7 +470,7 @@ const contributionSchema = z
     if (val.isListed && (val.listedMarketAvg ?? 0) <= 0) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "현물출자 납입일 전후 2개월 종가평균을 입력하세요",
+        message: "현물출자 이후 2개월 종가평균을 입력하세요",
         path: ["listedMarketAvg"],
       });
     }
