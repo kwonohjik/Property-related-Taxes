@@ -17,11 +17,8 @@ import { isSimpleModeUnlisted } from "@/lib/calc/unlisted-valuation-mode";
 import { isInstallmentEligible } from "@/lib/tax-engine/credits/installment-payment";
 import { isInstallmentSplitEligible } from "@/lib/tax-engine/credits/installment-split";
 import { hasBuildingStdReport } from "@/components/calc/results/BuildingStdPriceReportSection";
-import {
-  calcPaymentInKindAssessment,
-  derivePaymentInKindAssets,
-} from "@/lib/tax-engine/credits/payment-in-kind";
-import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
+import { inheritancePayableBaseTax } from "@/lib/calc/inheritance-split-payment";
+import { inheritancePaymentInKindFilingAmount } from "@/lib/calc/inheritance-split-payment";
 import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { ASSET_CATEGORY_LABELS } from "./InheritanceTaxResultView.types";
 import { isStatutoryHeir } from "@/lib/calc/heir-allocation-summary";
@@ -58,6 +55,19 @@ export function useInheritanceResultDerived({
   // 채무 표시(협의분할 카드·인쇄 선택)는 수동 debtItems 또는 §14 담보채무 자동도출분 중 하나만 있어도 노출
   const hasDebtOrCollateral =
     (debtItems?.length ?? 0) > 0 || (result.collateralDebtDetail?.length ?? 0) > 0;
+
+  // 별지9호 ㊸ 물납액 (§73) — min(희망액, 허용한도). 화면 카드·⑧ 검증과 동일 헬퍼(단일 진실).
+  // 기준 = 결정세액 − §74 징수유예(inheritancePayableBaseTax). 요건 미충족이면 신고서 ㊸에 물납액을 찍지 않는다 (IG-081).
+  // ㊸은 분납 기준에서도 뺀다(§70①6호 — 분납 카드·㊹·split-payment 인쇄 게이트).
+  const paymentInKindFilingAmount = useMemo(
+    () =>
+      inheritancePaymentInKindFilingAmount(result, estateItems ?? [], {
+        paymentInKindEnabled,
+        paymentInKindIneligibleAmount,
+        paymentInKindRequestedAmount,
+      }),
+    [paymentInKindEnabled, estateItems, result, paymentInKindIneligibleAmount, paymentInKindRequestedAmount],
+  );
 
   // 현재 결과뷰에 실제 렌더되는 leaf id (각 섹션 렌더 가드와 1:1 — 설계 §1)
   const availablePrintIds = useMemo<Set<PrintSectionId>>(() => {
@@ -102,10 +112,14 @@ export function useInheritanceResultDerived({
       )
     )
       s.add("listed-stock-besshi");
-    if (isInstallmentEligible(result.finalTax)) s.add("installment-guide");
+    // 연부연납·분납 카드와 같은 기준(결정세액 − §74 징수유예 [− ㊸ 물납 신청액]) — 100% 문화유산이면 둘 다 없음
+    if (isInstallmentEligible(inheritancePayableBaseTax(result))) s.add("installment-guide");
     // 분납 카드와 같은 술어 — 신고기한이 분납 신설(2001.1.1.) 전이면 카드가 렌더되지 않는다
     if (
-      isInstallmentSplitEligible(result.finalTax, getInheritanceFilingDueDates(deathDate, decedentType).filing) &&
+      isInstallmentSplitEligible(
+        inheritancePayableBaseTax(result, { paymentInKindRequested: paymentInKindFilingAmount }),
+        getInheritanceFilingDueDates(deathDate, decedentType).filing,
+      ) &&
       !installmentEnabled
     )
       s.add("split-payment");
@@ -115,46 +129,13 @@ export function useInheritanceResultDerived({
     if ((result.culturalHeritageDeferredTax ?? 0) > 0) s.add("cultural-heritage-deferral");
     // 주의 사항(warnings) 섹션 삭제 — 인쇄 선택 집합에서도 제외
     return s;
-  }, [result, heirs, estateItems, priorGifts, deathDate, decedentType, installmentEnabled, paymentInKindEnabled, hasDebtOrCollateral]);
+  }, [result, heirs, estateItems, priorGifts, deathDate, decedentType, installmentEnabled, paymentInKindEnabled, paymentInKindFilingAmount, hasDebtOrCollateral]);
 
   // 협의분할 표(3) 전용 — debtItems + §14 담보채무 merge (부표3·④카드 전달 금지: 이중 표시 방지)
   const debtItemsWithCollateral = useMemo(
     () => [...(debtItems ?? []), ...toCollateralDebtItems(result.collateralDebtDetail ?? [])],
     [debtItems, result.collateralDebtDetail],
   );
-
-  // 별지9호 ㊸ 물납액 (§73) — min(희망액, 허용한도). 화면 카드와 동일 엔진(단일 진실)
-  const paymentInKindFilingAmount = useMemo(() => {
-    if (!paymentInKindEnabled) return undefined;
-    const assets = derivePaymentInKindAssets(
-      estateItems ?? [],
-      result,
-      parseAmount(paymentInKindIneligibleAmount),
-    );
-    const d = calcPaymentInKindAssessment({
-      finalTax: result.finalTax,
-      grossEstateValue: result.grossEstateValue,
-      exemptAmount: result.exemptAmount,
-      priorGiftToHeirTotal: result.priorGiftToHeirTotal ?? 0,
-      taxableEstateValue: result.taxableEstateValue,
-      assets,
-      requestedAmount: paymentInKindRequestedAmount
-        ? parseAmount(paymentInKindRequestedAmount)
-        : undefined,
-    });
-    // 요건 미충족이면 신고서 ㊵에 물납액을 찍지 않는다 (IG-081).
-    // 엔진은 요건과 무관하게 allowedLimit(=min(한도1,한도2))을 계산하고, 화면 카드는
-    // 「물납 요건 미충족」을 띄우며 한도 블록을 감춘다 — 그런데 별지9호 ㊸에는 양수가
-    // 인쇄돼, 허가될 수 없는 물납액이 신고서에 기재됐다.
-    if (!d.eligible) return undefined;
-    return d.acceptedRequest ?? d.allowedLimit;
-  }, [
-    paymentInKindEnabled,
-    estateItems,
-    result,
-    paymentInKindIneligibleAmount,
-    paymentInKindRequestedAmount,
-  ]);
 
   // 분납기한 (§70② — 신고기한 + 2개월). 공용 헬퍼 단일 소스에 위임한다 (IG-080).
   // 종전 로컬 계산은 6개월로 고정돼 **§67④ 비거주자 9개월**을 무시했고, 같은 화면의

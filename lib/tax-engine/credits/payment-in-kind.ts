@@ -4,7 +4,9 @@
  *
  * 결정세액 미영향 납부방법 투영(API 미경유, 결과뷰 호출). 단일 진실 — UI 재구현 금지.
  * 분모 확정(조심2016서3563·조심2024중4490):
- *   - 납부세액 = 산출세액 − 세액공제 = finalTax (산출세액 §26 아님)
+ *   - 납부세액 = 산출세액 − 세액공제 = finalTax (산출세액 §26 아님) − §74 문화유산 징수유예
+ *     (호출부 `lib/calc/inheritance-split-payment.ts` inheritancePayableBaseTax가 `finalTax` 인자로 넘긴다 —
+ *      상증법 §70①1호·재산상속46014-1877 「실제납부할 상속세액」. §73① 「납부세액」 정의는 명문 없음 · 확인 필요)
  *   - §73①1호 분모 estateBase = grossEstateValue − exemptAmount + priorGiftToHeirTotal
  *   - §73④ 비상장 캡 기준 = taxableEstateValue (과세가액, ≠1호 분모)
  */

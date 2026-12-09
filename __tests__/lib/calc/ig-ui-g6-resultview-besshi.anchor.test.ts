@@ -60,7 +60,8 @@ describe("IG-080 · IG-081 — 신고기한·물납액이 화면과 신고서에
   });
 
   it("F-5: 물납 요건 미충족이면 ㊸에 금액을 넘기지 않는다", () => {
-    const src = read("components/calc/results/useInheritanceResultDerived.ts");
+    // ㊸ 계산은 ⑧ 분납 검증과 함께 쓰려고 lib/calc 헬퍼로 옮겼다(RO2612 확인 필요 5 — §70①6호)
+    const src = read("lib/calc/inheritance-split-payment.ts");
     expect(src).toMatch(/if \(!d\.eligible\) return undefined;/);
   });
 });

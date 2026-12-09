@@ -46,7 +46,12 @@ import { ancillaryLandMissingKeys } from "@/lib/calc/inheritance-required-inputs
 import { shortTermReinheritIssue } from "@/lib/calc/inheritance-required-inputs";
 import { validateAllExemptionInputs } from "./inheritance-validate-exemption";
 import { inheritanceSplitPaymentResult } from "./inheritance-split-payment";
+import { inheritancePayableBaseTax } from "./inheritance-split-payment";
+import { inheritancePayableBaseLabel } from "./inheritance-split-payment";
+import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { InheritanceSplitPaymentSlice } from "./inheritance-split-payment";
+import type { InheritancePaymentInKindSlice } from "./inheritance-split-payment";
+import { inheritancePaymentInKindFilingAmount } from "./inheritance-split-payment";
 import { parseAmount } from "@/lib/calc/number-parse";
 // 800줄 분리 — 외부 import 호환 보존 (feedback_800line_split_export_preservation)
 export {
@@ -472,20 +477,45 @@ export function warnCohabitHouseRightType(
 
 /**
  * ⑧ 분납 희망액 한도(상증법 §70②·상증령 §66②) — 결정세액을 받은 뒤(결과 화면 진입 전) 부른다.
- * 한도는 결정세액에 달려 있어 계산 전 단계 검증으로는 볼 수 없다. 빈칸은 최대 분납액으로 신청한 것으로 보아 통과한다
+ * 한도는 «§70①에 따라 납부할 금액»(결정세액 − §74 징수유예 − 물납 신청액, `inheritancePayableBaseTax`)에 달려 있어
+ * 계산 전 단계 검증으로는 볼 수 없다. 빈칸은 최대 분납액으로 신청한 것으로 보아 통과한다
  * (분납 카드·별지9호 ㊹와 같은 calcInstallmentSplit — `inheritance-split-payment.ts`).
+ * `paymentInKindRequested` = 별지9호 ㊸(`inheritancePaymentInKindFilingAmount`) — 물납과 분납을 함께 신청한 경우(§70①6호).
  */
 export function validateInheritanceSplitPaymentLimit(
-  finalTax: number,
+  result: Pick<InheritanceTaxResult, "finalTax" | "culturalHeritageDeferredTax">,
   slice: InheritanceSplitPaymentSlice,
+  paymentInKindRequested?: number,
 ): string | null {
-  const split = inheritanceSplitPaymentResult(finalTax, slice);
+  const base = inheritancePayableBaseTax(result, { paymentInKindRequested });
+  const split = inheritanceSplitPaymentResult(base, slice);
   if (!split?.applied || !slice.splitPaymentAmount) return null;
   const requested = parseAmount(slice.splitPaymentAmount);
   if (requested <= split.maxSplitAmount) return null;
+  const baseLabel = inheritancePayableBaseLabel(result, { paymentInKindRequested });
+  const basis = baseLabel
+    ? `납부할 세액 ${base.toLocaleString("ko-KR")}원(${baseLabel})`
+    : `결정세액 ${base.toLocaleString("ko-KR")}원`;
   return (
     `분납 희망액(${requested.toLocaleString("ko-KR")}원)이 최대 분납액(${split.maxSplitAmount.toLocaleString("ko-KR")}원)을 넘습니다. ` +
-    `결정세액 ${finalTax.toLocaleString("ko-KR")}원 기준 한도(2천만원 이하는 1천만원 초과분, 2천만원 초과는 세액의 50%)입니다. ` +
+    `${basis} 기준 한도(2천만원 이하는 1천만원 초과분, 2천만원 초과는 세액의 50%)입니다. ` +
     "희망액을 한도 이하로 고치거나 비워 두세요(비우면 최대 분납액으로 신청합니다)."
+  );
+}
+
+/**
+ * ⑧ 결과 도착 후 분납 한도 검증의 호출 인자 조립 — 폼(InheritanceTaxForm)이 부르는 단일 진입점.
+ * 물납 신청액(㊸)은 결과 화면과 같은 헬퍼·같은 자산 목록으로 계산해 넘긴다(§70①6호 — 카드·㊹ 기준과 같은 한도).
+ * `estateItems` = 결과 화면에 넘기는 재산 목록과 같은 변환(폼 autoAllItems).
+ */
+export function validateInheritanceSplitPaymentForResult(
+  result: InheritanceTaxResult,
+  form: InheritanceSplitPaymentSlice & InheritancePaymentInKindSlice,
+  estateItems: EstateItem[],
+): string | null {
+  return validateInheritanceSplitPaymentLimit(
+    result,
+    form,
+    inheritancePaymentInKindFilingAmount(result, estateItems, form),
   );
 }

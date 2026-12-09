@@ -572,6 +572,25 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
     ],
     keywordMode: "ALL",
   },
+  // ── 상증법 §70①1호·6호 — 분납·연부연납·물납 기준과 가산세 기준에서 §74 징수유예·물납 신청액 차감 (KoreanLaw MCP 현행 시행 2026.1.2. 실독 2026-12-09) ──
+  {
+    // inheritance-gift.ts TAX_CREDIT.PAYABLE_EXCLUDES_CULTURAL_DEFERRAL
+    id: "TAX_CREDIT.PAYABLE_EXCLUDES_CULTURAL_DEFERRAL",
+    citation: "상증법 §70",
+    keywords: [
+      "각 산출세액에서 다음 각 호의 어느 하나에 규정된 금액을 뺀 금액을",
+      "제69조제1항제1호 및 제2호에 규정된 금액",
+      "제1항에 따라 납부할 금액이 1천만원을 초과하는 경우에는",
+    ],
+    keywordMode: "ALL",
+  },
+  {
+    // inheritance-gift.ts TAX_CREDIT.PAYABLE_EXCLUDES_PAYMENT_IN_KIND
+    id: "TAX_CREDIT.PAYABLE_EXCLUDES_PAYMENT_IN_KIND",
+    citation: "상증법 §70",
+    keywords: ["제73조에 따라 물납을 신청한 금액", "그 납부할 금액의 일부를 납부기한이 지난 후 2개월 이내에 분할납부할 수 있다"],
+    keywordMode: "ALL",
+  },
   // ── 상증법 §30③ 단기재상속공제 상한 — KoreanLaw MCP 현행(시행 2026.1.2.) 실독 2026-12-09 ──
   {
     // inheritance-gift.ts TAX_CREDIT.SHORT_TERM_REINH_LIMIT — §30 공제 상한(§26 산출세액 − §28 − §29)

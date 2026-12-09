@@ -9,8 +9,9 @@
  * 증여 일반 경로에서는 별지10호 (53) 신고납부(= ㊿ − (51) − (52))와 같은 값이다.
  * 일반분과 합산배제·특례분이 함께 있으면 분납은 결정세액 합계(가산세 제외) 기준이고 별지10호 (52)는 「—」다 —
  * 이 카드가 합계 기준 분납이다. 2019+ 명의신탁 몫(실제소유자 납부)은 `heading`을 달리해 이 카드를 한 번 더 그린다.
- * (상속 별지9호는 신고납부칸 미계산이고, ㉗ 징수유예·㊱ 면제분 납부세액이 있으면 이 카드 합계가
- *  별지9호 ㊶과 다르다 — 확인 필요)
+ * 상속은 결과 화면이 `finalTax`에 «§70①에 따라 납부할 금액»(결정세액 − §74 징수유예 − ㊸ 물납 신청액,
+ * `inheritancePayableBaseTax`)을 넘기고 `baseLabel`로 그 뜻을 적는다(상증법 §70①1호·6호 → §70②).
+ * (상속 별지9호는 신고납부칸 미계산이고, ㊱ 면제분 납부세액이 있으면 이 카드 합계가 별지9호 ㊶과 다르다 — 확인 필요)
  * 연부연납(§71)과 배타이며, 상속에서는 applyLongTermInstallment(연부연납 ON) 시 비표시.
  *
  * 설계: docs/02-design/features/inheritance-gift-installment-split.ui.design.md
@@ -24,8 +25,15 @@ import {
 } from "@/lib/tax-engine/credits/installment-split";
 
 export interface SplitPaymentCardProps {
-  /** 납부할 세액 (= 결정세액, payableTax) */
+  /** 납부할 세액 (payableTax) — 증여는 결정세액, 상속은 결정세액 − §74 징수유예 − 물납 신청액 */
   finalTax: number;
+  /**
+   * 납부할 세액이 결정세액과 다를 때 그 뜻(괄호 안 문구, 예: 「결정세액 − 문화유산 징수유예」).
+   * 미전달이면 종전 문구(「납부할 세액 (결정세액)」·「결정세액 1천만원 초과」) — 증여 기본값.
+   */
+  baseLabel?: string;
+  /** 기준 금액에서 무엇을 뺐는지 알리는 고지 1줄 (상속 징수유예·물납) */
+  notice?: string;
   /** 결정세액 + 가산세(신고불성실·납부지연) — 가산세가 없으면 undefined */
   totalPayableWithPenalty?: number;
   /** 신고기한 YYYY-MM-DD (달력상 — 표시할 때 §5① 연장, `displayDueDate`) */
@@ -49,6 +57,8 @@ const amountCell = "text-right font-mono tabular-nums whitespace-nowrap";
 
 export function SplitPaymentCard({
   finalTax,
+  baseLabel,
+  notice,
   totalPayableWithPenalty,
   filingDeadline,
   installmentDueDate,
@@ -83,7 +93,7 @@ export function SplitPaymentCard({
             분납 안내 (상증법 §70②){heading ? ` — ${heading}` : ""}
           </h4>
           <p className="mt-0.5 text-xs text-sky-700 dark:text-sky-400">
-            결정세액 1천만원 초과 — 분납 신청 가능
+            {baseLabel ? `납부할 세액(${baseLabel})` : "결정세액"} 1천만원 초과 — 분납 신청 가능
           </p>
         </div>
         <div className="p-3 space-y-2 text-xs text-gray-600 dark:text-gray-300">
@@ -98,6 +108,11 @@ export function SplitPaymentCard({
               <span>분납기한</span>
               <span data-testid={`split-payment-due-date${testIdSuffix}`}>{displayDueDate(installmentDueDate)}</span>
             </div>
+          )}
+          {notice && (
+            <p className="text-caption text-gray-600 dark:text-gray-400" data-testid={`split-payment-base-notice${testIdSuffix}`}>
+              ※ {notice}
+            </p>
           )}
           <p className="pt-1">
             입력 단계에서 <b>분납 신청</b>을 켜면 1차·2차 납부 일정이 여기에
@@ -121,7 +136,7 @@ export function SplitPaymentCard({
       </div>
       <div className="p-3 space-y-2 text-sm">
         <div className="flex items-center justify-between text-gray-700 dark:text-gray-200">
-          <span>납부할 세액 (결정세액)</span>
+          <span>납부할 세액 ({baseLabel ?? "결정세액"})</span>
           <span className={amountCell}>{formatKRW(finalTax)}</span>
         </div>
         {penalty > 0 && (
@@ -141,7 +156,7 @@ export function SplitPaymentCard({
             </span>
           </div>
           <div className="mt-0.5 flex items-center justify-between text-caption text-gray-600 dark:text-gray-400">
-            <span>{penalty > 0 ? "= 결정세액 + 가산세 − 분납액" : "= 납부할 세액 − 분납액"}</span>
+            <span>{penalty > 0 ? `= ${baseLabel ? "납부할 세액" : "결정세액"} + 가산세 − 분납액` : "= 납부할 세액 − 분납액"}</span>
             {filingDeadline && (
               <span>
                 {penalty > 0 ? "법정신고기한" : "기한"} {displayDueDate(filingDeadline)}
@@ -177,6 +192,11 @@ export function SplitPaymentCard({
           </div>
         )}
 
+        {notice && (
+          <p className="border-t border-sky-100 dark:border-sky-800 pt-2 text-caption text-gray-600 dark:text-gray-400" data-testid={`split-payment-base-notice${testIdSuffix}`}>
+            ※ {notice}
+          </p>
+        )}
         <p className="border-t border-sky-100 dark:border-sky-800 pt-2 text-caption text-gray-600 dark:text-gray-400">
           ※ 분납 시 납세담보 제공이 필요하지 않습니다. 분납 금액은 §70② 한도
           이내에서 납세자가 선택합니다.

@@ -48,7 +48,7 @@ import {
   validateInheritanceTaxInput,
   warnCohabitHouseRightType,
 } from "@/lib/calc/inheritance-validate";
-import { validateInheritanceSplitPaymentLimit } from "@/lib/calc/inheritance-validate";
+import { validateInheritanceSplitPaymentForResult } from "@/lib/calc/inheritance-validate";
 import { buildLegacyFuneralDebtInput } from "@/lib/calc/inheritance-legacy-funeral-debt";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import { injectUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
@@ -479,9 +479,10 @@ export function InheritanceTaxForm() {
         );
         return;
       }
-      // ⑧ 분납 희망액 한도(§70②·상증령 §66②) — 한도가 결정세액에 달려 있어 엔진 결과를 받은 뒤 막는다.
-      //    분납 카드·별지9호 ㊹와 같은 calcInstallmentSplit(inheritance-split-payment.ts).
-      const splitErr = validateInheritanceSplitPaymentLimit(res.data.result.finalTax, form);
+      // ⑧ 분납 희망액 한도(§70②·상증령 §66②) — 한도가 «결정세액 − §74 징수유예 − 물납 신청액(㊸)»에 달려 있어
+      //    엔진 결과를 받은 뒤 막는다. 분납 카드·별지9호 ㊹와 같은 기준·calcInstallmentSplit(inheritance-split-payment.ts).
+      //    ㊸은 결과 화면과 같은 자산 목록(autoAllItems = 화면 estateItems 변환과 같음)으로 계산한다.
+      const splitErr = validateInheritanceSplitPaymentForResult(res.data.result, form, autoAllItems);
       if (splitErr) {
         setError(splitErr);
         return;

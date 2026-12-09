@@ -25,6 +25,10 @@ import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { DateInput } from "@/components/ui/date-input";
 
+/** 상속 화면 미납세액 hint — §70①1호 징수유예도 자진납부 대상이 아니다(증여 §75 징수유예는 엔진상 0이라 공용 문구 유지) */
+export const INHERITANCE_UNPAID_TAX_HINT =
+  "법정납부기한까지 내지 않은 세액입니다. 연부연납·납부유예·물납을 신청한 금액(상증법 §70①4~6호)과 문화유산 등 징수유예세액(상증법 §70①1호·§74)은 자진납부 대상이 아니므로 제외하세요.";
+
 export interface LatePaymentPenaltyFieldsProps {
   /** 3-state — §47의4③6호는 「법정신고기한까지 납부」가 요건이라 정기신고에서만 성립한다 */
   filingStatus: "on_time" | "late" | "none";
@@ -35,6 +39,8 @@ export interface LatePaymentPenaltyFieldsProps {
   paidOnTimeThenRevalued: boolean;
   /** 법정신고기한 — 상증법 §70①에 따라 납부기한과 같다. hint 로만 쓴다(자동 채움 금지) */
   statutoryDeadlineHint?: string;
+  /** 미납세액 칸 hint 교체 — 상속은 §74 징수유예(§70①1호)도 제외한다고 알린다. 미전달이면 공용 문구(증여) */
+  unpaidTaxHint?: string;
   onChange: (patch: {
     applyLatePaymentPenalty?: boolean;
     unpaidTax?: string;
@@ -52,6 +58,7 @@ export function LatePaymentPenaltyFields({
   actualPaymentDate,
   paidOnTimeThenRevalued,
   statutoryDeadlineHint,
+  unpaidTaxHint,
   onChange,
 }: LatePaymentPenaltyFieldsProps) {
   return (
@@ -81,7 +88,10 @@ export function LatePaymentPenaltyFields({
           label="미납·과소납부세액"
           value={unpaidTax}
           onChange={(v) => onChange({ unpaidTax: v })}
-          hint="법정납부기한까지 내지 않은 세액입니다. 연부연납·납부유예·물납을 신청한 금액은 자진납부 대상이 아니므로 제외하세요 (상증법 §70①4~6호)."
+          hint={
+            unpaidTaxHint ??
+            "법정납부기한까지 내지 않은 세액입니다. 연부연납·납부유예·물납을 신청한 금액은 자진납부 대상이 아니므로 제외하세요 (상증법 §70①4~6호)."
+          }
         />
         <FieldCard
           label="법정납부기한"
