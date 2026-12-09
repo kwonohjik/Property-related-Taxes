@@ -34,6 +34,9 @@ import { familyBusinessLimit } from "./special-treatment-eras";
 import { startupFundEraAt } from "./special-treatment-eras";
 import { startupFundLimit } from "./special-treatment-eras";
 import { specialTreatmentAgeIssue } from "./gift-special-age-gate";
+import { specialTreatmentDonorArgIssue } from "./gift-special-donor-gate";
+import type { SpecialTreatmentDonorArg } from "./gift-special-donor-gate";
+import type { SpecialTreatmentDonorFacts } from "./gift-special-donor-gate";
 
 // 창업자금(§30의5)·가업승계(§30의6) 한도·공제·세율은 증여일 기준 연혁표(special-treatment-eras.ts)에서 읽는다.
 
@@ -236,7 +239,7 @@ function ineligibleStream(ineligibleReason: string, warning: string): SpecialStr
   };
 }
 
-/** 호출부 선택 — 상속세 사전증여 행처럼 「특례로 과세된 회차」 기록이면 연령 요건을 다시 묻지 않는다 */
+/** 호출부 선택 — 상속세 사전증여 행처럼 「특례로 과세된 회차」 기록이면 연령 요건을 다시 묻지 않는다(증여자는 `"recorded"`) */
 export interface SpecialStreamOptions {
   ageRequirementRecorded?: boolean;
 }
@@ -254,11 +257,16 @@ function calcStartupStream(
   specialPriors: PriorGift[],
   creditInput: GiftTaxCreditInput,
   giftDate: string,
+  donor: SpecialTreatmentDonorArg,
   options: SpecialStreamOptions,
 ): SpecialStreamResult {
   const era = startupFundEraAt(giftDate);
   const breakdown: CalculationStep[] = [];
   const warnings: string[] = [];
+
+  // 증여자 요건 (§30의5① 괄호 — 부모 + 증여 당시 사망한 아버지나 어머니의 부모) — 연령 게이트보다 먼저
+  const donorIssue = specialTreatmentDonorArgIssue("startup", donor, giftDate);
+  if (donorIssue) return ineligibleStream(donorIssue.reason, donorIssue.warning);
 
   // 연령 요건 (§30의5① — 2008.1.1. 전 증여 30세 이상이거나 혼인·부모 65세, 이후 18세·60세)
   const ageIssue = options.ageRequirementRecorded ? null : specialTreatmentAgeIssue("startup", creditInput, giftDate);
@@ -387,11 +395,16 @@ function calcFamilyBusinessStream(
   specialPriors: PriorGift[],
   creditInput: GiftTaxCreditInput,
   giftDate: string,
+  donor: SpecialTreatmentDonorArg,
   options: SpecialStreamOptions,
 ): SpecialStreamResult {
   const breakdown: CalculationStep[] = [];
   const warnings: string[] = [];
   const era = familyBusinessEraAt(giftDate);
+
+  // 증여자 요건 (§30의6① — 부모의 범위는 2024.1.1. 전 자체 괄호, 이후 §30의5① 괄호) — 연령 게이트보다 먼저
+  const donorIssue = specialTreatmentDonorArgIssue("family_business", donor, giftDate);
+  if (donorIssue) return ineligibleStream(donorIssue.reason, donorIssue.warning);
 
   // 연령 요건 (§30의6① — 수증자 18세·부모 60세)
   const ageIssue = options.ageRequirementRecorded ? null : specialTreatmentAgeIssue("family_business", creditInput, giftDate);
@@ -535,6 +548,7 @@ function calcFamilyBusinessStream(
  * @param specialPriors 특례 prior 배열 (specialTreatmentType 일치분)
  * @param creditInput 증여세 세액공제 입력
  * @param giftDate 증여일 — 한도·공제·세율·연령 요건 구간(special-treatment-eras.ts)
+ * @param donor 증여자 사실(§30의5①·§30의6① 증여자 요건) — 필수. 상속세 사전증여 행(과세 사실 기록)은 `"recorded"`
  * @param options 상속세 사전증여 행(과세 사실 기록)은 `ageRequirementRecorded` — 연령 요건을 다시 묻지 않는다
  */
 export function calcSpecialTreatmentStream(
@@ -542,6 +556,7 @@ export function calcSpecialTreatmentStream(
   specialPriors: PriorGift[],
   creditInput: GiftTaxCreditInput,
   giftDate: string,
+  donor: SpecialTreatmentDonorArg,
   options: SpecialStreamOptions = {},
 ): SpecialStreamResult {
   if (!creditInput.specialTreatment) {
@@ -562,17 +577,22 @@ export function calcSpecialTreatmentStream(
   }
 
   if (creditInput.specialTreatment === "startup") {
-    return calcStartupStream(specialItemsValue, specialPriors, creditInput, giftDate, options);
+    return calcStartupStream(specialItemsValue, specialPriors, creditInput, giftDate, donor, options);
   }
-  return calcFamilyBusinessStream(specialItemsValue, specialPriors, creditInput, giftDate, options);
+  return calcFamilyBusinessStream(specialItemsValue, specialPriors, creditInput, giftDate, donor, options);
 }
 
 /**
- * 특례 요건(연령·창업자금 투자 완료·가업 영위 10년) 충족 여부 — 금액과 무관하다. 결과 echo(`specialTreatmentEligible`)와
+ * 특례 요건(증여자·연령·창업자금 투자 완료·가업 영위 10년) 충족 여부 — 금액과 무관하다. 결과 echo(`specialTreatmentEligible`)와
  * 같은 판정을 ⑤·⑧(연부연납 §71②2호 15년 상한 등)이 쓴다. 특례 미선택이면 false.
+ * 증여자 사실은 필수 — 빠뜨린 호출부를 TypeScript가 잡게 한다.
  */
-export function isSpecialTreatmentEligible(facts: SpecialTreatmentRequirementFacts, giftDate: string): boolean {
-  return calcSpecialTreatmentStream(0, [], { isFiledOnTime: false, ...facts }, giftDate).isEligible;
+export function isSpecialTreatmentEligible(
+  facts: SpecialTreatmentRequirementFacts,
+  giftDate: string,
+  donor: SpecialTreatmentDonorFacts,
+): boolean {
+  return calcSpecialTreatmentStream(0, [], { isFiledOnTime: false, ...facts }, giftDate, donor).isEligible;
 }
 
 /** 특례 요건 판정에 쓰는 입력 — 금액·신고 여부 제외 */

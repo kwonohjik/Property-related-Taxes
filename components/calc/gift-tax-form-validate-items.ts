@@ -10,6 +10,8 @@ import { isSpecialTreatmentEligibleCategory } from "@/lib/tax-engine/gift-specia
 import { SPECIAL_TREATMENT_CATEGORY_BLOCK_REASON } from "@/lib/tax-engine/gift-special-stream";
 import { findFamilyBusinessItemsMissingTotalAssets } from "@/lib/tax-engine/gift-family-business-asset-equivalent";
 import { buildSpecialTreatmentFacts } from "@/lib/calc/gift-special-treatment-facts";
+import { buildSpecialTreatmentDonorFacts } from "@/lib/calc/gift-special-treatment-facts";
+import type { GiftSubFormState } from "@/components/calc/gift-tax-form-shared";
 import { specialTreatmentAgeInputIssue } from "@/lib/calc/special-treatment-era-rule";
 
 /**
@@ -30,11 +32,14 @@ export function familyBusinessTotalAssetsMissing(
     | "specialTreatmentDoneeAge"
     | "specialTreatmentDonorAge"
     | "specialTreatmentDoneeMarried"
-  >,
+  > &
+    Pick<GiftSubFormState, "donor" | "isSubstituteGift">,
 ): boolean {
-  // 연령 요건 미충족·미입력도 미적격(총자산 미사용) — ④와 같은 요건 사실 변환
+  // 증여자 요건·연령 요건 미충족·미입력도 미적격(총자산 미사용) — ④와 같은 요건 사실 변환
+  const donor = buildSpecialTreatmentDonorFacts(f);
+  if (!donor) return false; // 증여자 미선택은 다른 ⑧ 검사가 먼저 막는다
   return (
-    findFamilyBusinessItemsMissingTotalAssets([...f.giftItems, ...f.stockItems], buildSpecialTreatmentFacts(f), f.giftDate)
+    findFamilyBusinessItemsMissingTotalAssets([...f.giftItems, ...f.stockItems], buildSpecialTreatmentFacts(f), f.giftDate, donor)
       .length > 0
   );
 }

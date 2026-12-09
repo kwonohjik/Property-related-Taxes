@@ -180,6 +180,7 @@ export function calcGiftTaxTwoStream(
     specialPriors,
     input.creditInput!,
     input.giftDate,
+    { donor: input.donor, isSubstituteGift: input.isSubstituteGift },
   );
   allBreakdown.push(...specialStream.breakdown);
   allWarnings.push(...specialStream.warnings);

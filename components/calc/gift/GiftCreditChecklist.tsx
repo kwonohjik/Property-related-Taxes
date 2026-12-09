@@ -45,6 +45,7 @@ import {
 import { SpouseBefore2003Field, MarriageBirthBlock } from "@/components/calc/gift/GiftDeductionEraFields";
 import { priorUsedClauseHint } from "@/lib/calc/gift-deduction-era-notes";
 import { specialTreatmentEraMessage } from "@/lib/calc/special-treatment-era-rule";
+import { specialTreatmentDonorNotice } from "@/lib/calc/gift-special-treatment-facts";
 import { startupHasHiringBranch } from "@/lib/calc/special-treatment-era-rule";
 import { startupLimitNotice } from "@/lib/calc/special-treatment-era-rule";
 import { familyBusinessYearsHint } from "@/lib/calc/special-treatment-era-rule";
@@ -607,6 +608,12 @@ export function GiftCreditChecklist({
             {specialTreatmentEraMessage(form.specialTreatment, form.giftDate) && (
               <p data-testid="gift-special-before-enactment" className="text-caption text-amber-700 dark:text-amber-400">
                 ⚠️ {specialTreatmentEraMessage(form.specialTreatment, form.giftDate)}
+              </p>
+            )}
+            {/* 증여자 요건(조특법 §30의5①·§30의6①) — 막지 않고 엔진이 특례 불성립으로 계산한다(같은 헬퍼 문구) */}
+            {specialTreatmentDonorNotice(form) && (
+              <p data-testid="gift-special-donor-requirement" className="text-caption text-amber-700 dark:text-amber-400">
+                ⚠️ {specialTreatmentDonorNotice(form)}
               </p>
             )}
           </div>

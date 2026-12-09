@@ -36,7 +36,7 @@ describe("본 건 — 총자산 미입력 가업 주식", () => {
     ["2014-01-01", true],
   ])("%s → 차단=%s (⑧·⑫·엔진 술어 같은 답)", (giftDate, blocked) => {
     const f = form(giftDate);
-    expect(findFamilyBusinessItemsMissingTotalAssets([stock], { specialTreatment: "family_business", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65 }, giftDate).length > 0).toBe(blocked);
+    expect(findFamilyBusinessItemsMissingTotalAssets([stock], { specialTreatment: "family_business", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65 }, giftDate, { donor: "father" }).length > 0).toBe(blocked);
     expect(validateStep(3, f) === MSG).toBe(blocked);
     expect(zodMessages(f).includes(MSG)).toBe(blocked);
   });
@@ -45,7 +45,8 @@ describe("본 건 — 총자산 미입력 가업 주식", () => {
 describe("동시증여 추가 건 — 첫 건 증여일로 판정", () => {
   const sub = (): GiftSubFormState => {
     const { simultaneousGiftForms: _omit, ...base } = INITIAL_FORM;
-    return { ...base, giftDate: "", donor: "grandparent", giftItems: [stock], specialTreatment: "family_business", specialTreatmentDoneeAge: "30", specialTreatmentDonorAge: "65" };
+    // 조부모 특례 경로 유지 — isSubstituteGift: 증여 당시 수증자의 부·모 사망(조특법 §30의5① 괄호, RO2612 별건 2)
+    return { ...base, giftDate: "", donor: "grandparent", isSubstituteGift: true, giftItems: [stock], specialTreatment: "family_business", specialTreatmentDoneeAge: "30", specialTreatmentDonorAge: "65" };
   };
   it.each([
     ["2013-12-31", false],

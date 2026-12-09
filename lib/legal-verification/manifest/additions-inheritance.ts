@@ -627,6 +627,20 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // inheritance-gift.ts TAX_CREDIT.STARTUP_FUND_DONOR — 특례 증여자 게이트(gift-special-donor-gate.ts)
+    id: "TAX_CREDIT.STARTUP_FUND_DONOR",
+    citation: "조특법 §30의5①",
+    keywords: ["증여 당시 아버지나 어머니가 사망한 경우에는 그 사망한 아버지나 어머니의 부모를 포함한다"],
+    keywordMode: "ALL",
+  },
+  {
+    // inheritance-gift.ts TAX_CREDIT.FAMILY_BUSINESS_DONOR — 현행 §30의6①은 괄호 없이 「60세 이상의 부모로부터」
+    id: "TAX_CREDIT.FAMILY_BUSINESS_DONOR",
+    citation: "조특법 §30의6①",
+    keywords: ["60세 이상의 부모로부터"],
+    keywordMode: "ALL",
+  },
+  {
     // inheritance-gift.ts TAX_CREDIT.FAMILY_BUSINESS_AGE
     id: "TAX_CREDIT.FAMILY_BUSINESS_AGE",
     citation: "조특법 §30의6①",

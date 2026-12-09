@@ -272,7 +272,8 @@ function specialStreamTax(t: PriorGift, priors: PriorGift[]): number {
       familyBusinessYears: 30,
     },
     t.giftDate,
-    // 사전증여 행은 「특례로 과세된 회차」의 기록이다 — 연령 요건(§30의5①·§30의6①)을 다시 묻지 않는다.
+    // 사전증여 행은 「특례로 과세된 회차」의 기록이다 — 증여자·연령 요건(§30의5①·§30의6①)을 다시 묻지 않는다.
+    "recorded",
     { ageRequirementRecorded: true },
   ).finalTax;
 }

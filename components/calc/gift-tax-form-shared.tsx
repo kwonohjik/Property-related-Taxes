@@ -18,7 +18,6 @@ import type {
 import type { ExemptionCheckedItem } from "@/lib/tax-engine/exemption-evaluator";
 import type { AppraisalFeeFormFields } from "@/lib/calc/appraisal-fee-form";
 import { DateInput } from "@/components/ui/date-input";
-import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { PropertyValuationForm } from "@/components/calc/PropertyValuationForm";
 import { StockValuationForm } from "@/components/calc/StockValuationForm";
 import { CollapsibleEstateGroup } from "@/components/calc/inheritance/CollapsibleEstateGroup";
@@ -30,6 +29,7 @@ import { clearDifferentDonorFlags } from "@/lib/calc/gift-same-donor-answer";
 import { clearSameDonorAnswers } from "@/lib/calc/gift-same-donor-answer";
 import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
 import { GiftCreditChecklist } from "@/components/calc/gift/GiftCreditChecklist";
+import { GiftSubstituteGiftToggle } from "@/components/calc/gift/GiftSubstituteGiftToggle";
 import { DoneeMinorField } from "@/components/calc/gift/DoneeMinorField";
 import { isNomineeGeneralStreamFiling } from "@/lib/tax-engine/gift-nominee-trust-era";
 import { NomineeDonorNotice } from "@/components/calc/gift/NomineeAggregationNotices";
@@ -446,15 +446,9 @@ export function Step0({
             조부모→손자녀 증여 — 세대생략 §57 할증 30% (또는 미성년+20억 초과 시 40%) 자동 적용됩니다.
           </p>
         )}
-        {/* §57① 단서 — donor=grandparent 선택 시에만 노출 */}
+        {/* §57① 단서 — donor=grandparent 선택 시에만 노출 (특례 증여자 요건 판정에도 쓰인다) */}
         {form.donor === "grandparent" && (
-          <ToggleCard
-            tone="rose"
-            title="§57① 단서 — 증여자의 최근친 직계비속 사망 (할증 배제)"
-            description="증여자(조부모)의 최근친 직계비속(부·모)이 이미 사망하여, 그 사망자의 최근친 직계비속(손자녀)이 증여받은 경우. 이 경우 세대생략 할증(30%·40%)이 적용되지 않습니다. (상증법 §57① 단서)"
-            checked={form.isSubstituteGift}
-            onCheckedChange={(v) => set({ isSubstituteGift: v })}
-          />
+          <GiftSubstituteGiftToggle checked={form.isSubstituteGift} onCheckedChange={(v) => set({ isSubstituteGift: v })} />
         )}
       </ToneCard>
 

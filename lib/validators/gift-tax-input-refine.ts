@@ -40,6 +40,9 @@ export function refineGiftTaxInput(data: GiftTaxInputData, ctx: z.RefinementCtx)
     // 특례 한도 판정은 prior의 specialTreatmentType·giftAmount만 읽는다 — Zod 출력의 optional(isHeir 등)은 영향 없음
     priorGiftsWithin10Years: data.priorGiftsWithin10Years as GiftStreamKeyFacts["priorGiftsWithin10Years"],
     creditInput: data.creditInput,
+    // 특례 증여자 요건(§30의5①·§30의6①) — 엔진과 같은 사실로 특례 적격(스트림 존재)을 정한다
+    donor: data.donor,
+    isSubstituteGift: data.isSubstituteGift,
     filingPenalty: data.filingPenalty,
     applyInstallmentSplit: data.applyInstallmentSplit,
     requestedSplitAmount: data.requestedSplitAmount,
@@ -100,7 +103,8 @@ export function refineGiftTaxInput(data: GiftTaxInputData, ctx: z.RefinementCtx)
   // U-17 (⑩): 가업자산상당액(조특령 §27의6⑩) — 특례 주식의 법인 총자산 미입력 차단(자동 fallback 금지).
   //   ⑧ validateStep과 같은 엔진 술어·문구. giftSubFormSchema = giftTaxInputSchema라 동시증여 추가 건에도 적용된다.
   //   (Zod 출력은 날짜 필드가 string | Date라 EstateItem과 다르다 — 술어는 귀속·합산배제·총자산 필드만 읽는다)
-  if (findFamilyBusinessItemsMissingTotalAssets(data.giftItems as EstateItem[], data.creditInput, data.giftDate).length > 0) {
+  const fbDonor = { donor: data.donor, isSubstituteGift: data.isSubstituteGift };
+  if (findFamilyBusinessItemsMissingTotalAssets(data.giftItems as EstateItem[], data.creditInput, data.giftDate, fbDonor).length > 0) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ["giftItems"],

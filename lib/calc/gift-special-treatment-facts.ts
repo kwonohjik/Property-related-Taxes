@@ -9,6 +9,9 @@ import { parseDecimal } from "@/lib/calc/number-parse";
 import { residentAgeAt } from "@/lib/calc/gift-donee-minor";
 import { specialTreatmentMarriedQuestionApplies } from "@/lib/tax-engine/special-treatment-eras";
 import type { SpecialTreatmentRequirementFacts } from "@/lib/tax-engine/gift-special-stream";
+import type { SpecialTreatmentDonorFacts } from "@/lib/tax-engine/gift-special-donor-gate";
+import { specialTreatmentDonorIssue } from "@/lib/tax-engine/gift-special-donor-gate";
+import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 interface SpecialTreatmentFormSlice {
   giftDate: string;
@@ -58,4 +61,29 @@ export function buildSpecialTreatmentFacts(form: SpecialTreatmentFormSlice): Spe
         ? form.specialTreatmentDoneeMarried === true
         : undefined,
   };
+}
+
+/**
+ * 특례 증여자 요건 사실(조특법 §30의5①·§30의6①) — ④ buildGiftTaxInput이 보내는 donor·isSubstituteGift와 같은 값.
+ * §57① 단서는 조부모일 때만 읽는다(④는 그 밖이면 걷어낸다 — 3중 패턴). 증여자 미선택("")이면 null —
+ * 엔진에 도달하지 않는 입력이라 다른 ⑧ 검사가 먼저 막는다(호출부는 특례 미적격으로 본다).
+ */
+export function buildSpecialTreatmentDonorFacts(form: {
+  donor?: GiftDonorRelation | "";
+  isSubstituteGift?: boolean;
+}): SpecialTreatmentDonorFacts | null {
+  if (!form.donor) return null;
+  return { donor: form.donor, isSubstituteGift: form.donor === "grandparent" ? form.isSubstituteGift === true : undefined };
+}
+
+/** ⑤ 특례 선택 아래 amber 안내 — 엔진 경고와 같은 문구(값은 바꾸지 않는다). 충족·특례 미선택·증여자 미선택이면 null */
+export function specialTreatmentDonorNotice(form: {
+  specialTreatment: "" | "startup" | "family_business";
+  giftDate: string;
+  donor?: GiftDonorRelation | "";
+  isSubstituteGift?: boolean;
+}): string | null {
+  const donor = buildSpecialTreatmentDonorFacts(form);
+  if (!form.specialTreatment || !donor) return null;
+  return specialTreatmentDonorIssue(form.specialTreatment, donor.donor, donor.isSubstituteGift, form.giftDate)?.warning ?? null;
 }

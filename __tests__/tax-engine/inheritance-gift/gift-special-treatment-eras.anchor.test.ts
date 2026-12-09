@@ -166,7 +166,7 @@ describe("§30의5 창업자금 — 증여일 구간별 한도·고용 분기", 
  */
 describe("가산세 서식 판정 — 특례·일반 스트림 병존도 증여일 구간 한도", () => {
   const keysOf = (giftDate: string, item: EstateItem, credit: GiftTaxCreditInput) =>
-    detectGiftPenaltyStreamKeys({ giftDate, giftItems: [item], specialTreatment: credit.specialTreatment, creditInput: credit });
+    detectGiftPenaltyStreamKeys({ giftDate, giftItems: [item], specialTreatment: credit.specialTreatment, creditInput: credit, donor: "father" });
 
   it("2012-06-01 가업 50억 → [ordinary, special] (엔진 일반 스트림 세액 > 0) · 2024-06-01 같은 입력 → [special]", () => {
     const item = fbStock(5_000_000_000);
