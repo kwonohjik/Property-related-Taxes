@@ -8,13 +8,13 @@
  */
 
 import { parseAmount } from "@/lib/calc/number-parse";
-import { parseDecimal } from "@/lib/calc/number-parse";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import { injectUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
 import { injectSuperficiesRemainingYears, injectIntangibleRemainingYears, injectSavingsAccrualIfAuto, injectReceivableValuationDate, injectCbValuationDate, injectTrustBenefitRemainingYears, injectPeriodicRemainingYears, injectCryptoUnitPriceIfTimeseries } from "@/lib/calc/estate-item-valuation";
 import { buildAppraisalFee } from "@/lib/calc/appraisal-fee-form";
 import { deriveDonorRelation } from "@/components/calc/gift-tax-form-shared";
 import { resolveIsMinorDonee } from "@/lib/calc/gift-donee-minor";
+import { buildSpecialTreatmentFacts } from "@/lib/calc/gift-special-treatment-facts";
 import { getGiftFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
 import type { InheritanceGiftPenaltyInput } from "@/lib/tax-engine/inheritance-gift-penalty";
 import { buildFilingPenaltyInput } from "@/lib/calc/inheritance-gift-filing-penalty-input";
@@ -107,23 +107,12 @@ export function buildGiftTaxInput(form: FormState): GiftTaxInput {
     // 🔴 G-07 B1: §69 신고세액공제 축 — 폼 3-state에서 파생한다(단일 소스).
     //   기한후신고·무신고 모두 「신고기한 이내 신고」가 아니므로 공제 없음(종전과 동일).
     isFiledOnTime: form.filingStatus === "on_time",
-    specialTreatment: form.specialTreatment || undefined,
-    // G-M7: startupInvestmentCompleted — startup 선택 시에만 전달
-    startupInvestmentCompleted:
-      form.specialTreatment === "startup"
-        ? form.startupInvestmentCompleted
-        : undefined,
+    // 특례 선택·창업자금 투자 완료·가업 영위기간·연령 요건(§30의5①·§30의6①) — ⑧과 같은 변환(단일 소스)
+    ...buildSpecialTreatmentFacts(form),
     // G-M8: startupNewHiresAtLeast10 — startup 선택 시에만 전달 (3중 패턴: specialTreatment!=="startup"이면 undefined strip)
     startupNewHiresAtLeast10:
       form.specialTreatment === "startup"
         ? form.startupNewHiresAtLeast10
-        : undefined,
-    // §30의6① 가업 영위기간 — family_business 선택 + 입력 시에만 전달.
-    // 빈값 → undefined → 엔진 기본 10년(300억 한도). 10 미만 명시 입력(0 포함)은 그대로 전달 → 엔진이 특례 불가 판정(일반 스트림 폴백)
-    familyBusinessYears:
-      form.specialTreatment === "family_business" &&
-      form.familyBusinessYears !== ""
-        ? parseDecimal(form.familyBusinessYears)
         : undefined,
   };
 

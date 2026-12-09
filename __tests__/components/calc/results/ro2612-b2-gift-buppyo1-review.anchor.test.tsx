@@ -65,7 +65,7 @@ describe("[B2 리뷰] 부표1 토글 제목 건수 = 본문 당기 행 수", () 
     { id: "l", category: "financial", name: "일반 금융", marketValue: 500_000_000, isSpecialTreatmentAsset: false },
   ] as EstateItem[];
   const r = calcGiftTax(
-    base(items, { isFiledOnTime: true, specialTreatment: "startup", startupInvestmentCompleted: true } as never),
+    base(items, { isFiledOnTime: true, specialTreatment: "startup", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65, startupInvestmentCompleted: true } as never),
   );
 
   it("전제: valuationResults 2건 · 특례 echo 1건", () => {
@@ -85,7 +85,7 @@ describe("[B2 리뷰] 부표1 토글 제목 건수 = 본문 당기 행 수", () 
 });
 
 describe("[B2 리뷰] 가업승계 사업무관자산 비율분 — 부표1에 적지 않는다는 확정 안내", () => {
-  const FB = { isFiledOnTime: true, specialTreatment: "family_business", familyBusinessYears: 15 } as never;
+  const FB = { isFiledOnTime: true, specialTreatment: "family_business", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65, familyBusinessYears: 15 } as never;
   const stock = (over: Partial<EstateItem>) =>
     ({ id: "s", category: "unlisted_stock", name: "가업주식", marketValue: 5_000_000_000, ...over }) as EstateItem;
 

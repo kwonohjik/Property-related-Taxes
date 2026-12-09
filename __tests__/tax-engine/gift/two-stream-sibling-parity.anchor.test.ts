@@ -41,7 +41,7 @@ function input(
     isGenerationSkip: donor === "grandparent",
     isMinorDonee: false,
     deductionInput: { donorRelation: "lineal_ascendant_adult" },
-    creditInput: startupFund ? { isFiledOnTime: false, specialTreatment: "startup" } : { isFiledOnTime: false },
+    creditInput: startupFund ? { isFiledOnTime: false, specialTreatment: "startup", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65 } : { isFiledOnTime: false },
   };
 }
 

@@ -591,4 +591,19 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
     keywords: ["제73조에 따라 물납을 신청한 금액", "그 납부할 금액의 일부를 납부기한이 지난 후 2개월 이내에 분할납부할 수 있다"],
     keywordMode: "ALL",
   },
+  // ── 조특법 §30의5①·§30의6① 연령 요건 — KoreanLaw MCP 현행(시행 2026.9.18.) 실독 2026-12-09 ──
+  {
+    // inheritance-gift.ts TAX_CREDIT.STARTUP_FUND_AGE — 특례 스트림 연령 게이트(special-treatment-eras.ts)
+    id: "TAX_CREDIT.STARTUP_FUND_AGE",
+    citation: "조특법 §30의5①",
+    keywords: ["18세 이상인 거주자가", "창업할 목적으로 60세 이상의 부모"],
+    keywordMode: "ALL",
+  },
+  {
+    // inheritance-gift.ts TAX_CREDIT.FAMILY_BUSINESS_AGE
+    id: "TAX_CREDIT.FAMILY_BUSINESS_AGE",
+    citation: "조특법 §30의6①",
+    keywords: ["18세 이상인 거주자가 60세 이상의 부모로부터"],
+    keywordMode: "ALL",
+  },
 ];

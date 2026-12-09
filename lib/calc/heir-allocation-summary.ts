@@ -14,6 +14,7 @@ import type {
 import { isRealHeir } from "@/lib/tax-engine/inheritance-legal-share";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { buildFinalRows } from "@/lib/calc/heir-allocation-summary-final-rows";
+import { buildValueRows } from "@/lib/calc/heir-allocation-summary-value-rows";
 
 export type SummaryGroupId =
   | "asset"
@@ -79,6 +80,8 @@ export interface SummaryTableData {
   culturalDeferralRedistributed: number;
   /** 납세의무자 ⑬을 모두 써도 배부하지 못한 징수유예 몫. 없으면 0 */
   culturalDeferralUnallocated: number;
+  /** 공과금·채무 합산 입력을 법정상속분으로 배분한 총액(㉡ 「공과금·채무 합산 입력」 행). 없으면(옛 이력 포함) 0 */
+  aggregateDebtTotal: number;
 }
 
 /**
@@ -201,144 +204,8 @@ export function buildSummaryTable(
 
   const rows: SummaryTableRow[] = [];
 
-  // 자산 4분류 4행 (corp는 0)
-  const catKeys: Array<{
-    key: "financial" | "realEstate" | "stock" | "other";
-    label: string;
-  }> = [
-    { key: "financial", label: "상속재산 — 금융" },
-    { key: "realEstate", label: "상속재산 — 부동산" },
-    { key: "stock", label: "상속재산 — 주식" },
-    { key: "other", label: "상속재산 — 기타 (퇴직·보험 포함)" },
-  ];
-  for (const c of catKeys) {
-    rows.push({
-      rowId: `row-asset-${c.key}`,
-      groupId: "asset",
-      label: c.label,
-      total: summary?.categoryTotals[c.key] ?? null,
-      perHeir: buildPerHeir(sorted, (h) => get(h.id)?.categoryBreakdown?.[c.key]),
-    });
-  }
-
-  // ① 총상속재산
-  rows.push({
-    rowId: "row-1-gross",
-    groupId: "asset",
-    rowNo: "①",
-    label: "총상속재산 (채무공제 전)",
-    isHeaderGroup: true,
-    total: summary
-      ? summary.categoryTotals.financial +
-        summary.categoryTotals.realEstate +
-        summary.categoryTotals.stock +
-        summary.categoryTotals.other
-      : null,
-    perHeir: buildPerHeir(sorted, (h) => get(h.id)?.grossInheritance),
-  });
-
-  // ㉠ 과세제외 분리 — 비과세(§11·§12) / 과세가액 불산입(§16·§17). rowNo 생략(원문자 충돌 회피).
-  const sumPerHeir = (getter: (p: (typeof perHeirEngine)[string]) => number | undefined) =>
-    Object.values(perHeirEngine).reduce((s, p) => s + (getter(p) ?? 0), 0);
-
-  rows.push({
-    rowId: "row-a-nontaxable",
-    groupId: "value",
-    rowNo: "㉠",
-    label: "비과세 재산 (§11·§12)",
-    total: sumPerHeir((p) => p?.nonTaxableShare) || null,
-    perHeir: buildPerHeir(sorted, (h) => get(h.id)?.nonTaxableShare),
-  });
-  rows.push({
-    rowId: "row-a-notincluded",
-    groupId: "value",
-    rowNo: "㉠",
-    label: "과세가액 불산입 (§16·§17)",
-    total: sumPerHeir((p) => p?.notIncludedShare) || null,
-    perHeir: buildPerHeir(sorted, (h) => get(h.id)?.notIncludedShare),
-  });
-
-  // ㉡ 채무·공과·장례비 분리 — 채무(§14①3호) / 공과금(§14①1호) / 장례비(§14①2호). 그룹 원문자 ㉡ 반복.
-  rows.push({
-    rowId: "row-b-debt-principal",
-    groupId: "value",
-    rowNo: "㉡",
-    label: "채무 (§14①3호)",
-    total: sumPerHeir((p) => p?.debtPrincipalShare) || null,
-    perHeir: buildPerHeir(sorted, (h) => get(h.id)?.debtPrincipalShare),
-  });
-  rows.push({
-    rowId: "row-b-debt-publiccharge",
-    groupId: "value",
-    rowNo: "㉡",
-    label: "공과금 (§14①1호)",
-    total: sumPerHeir((p) => p?.publicChargeShare) || null,
-    perHeir: buildPerHeir(sorted, (h) => get(h.id)?.publicChargeShare),
-  });
-  rows.push({
-    rowId: "row-b-debt-funeral",
-    groupId: "value",
-    rowNo: "㉡",
-    label: "장례비 (§14①2호)",
-    total: sumPerHeir((p) => p?.funeralShare) || null,
-    perHeir: buildPerHeir(sorted, (h) => get(h.id)?.funeralShare),
-  });
-
-  // ② 사전증여
-  // 2-A 수정: total을 인별 합(doneeId 없으면 0) 대신 엔진 echo priorGiftAggregated로 교체.
-  //   - 수정 전: Σ perHeir.priorGiftAmount → doneeId 미지정 시 0 → ② 합계열 누락(Bug #2).
-  //   - 수정 후: result.priorGiftAggregated (§13 cutoff 적용 합계) → ④ 합계열과 정합.
-  //   - 한계: 2-A는 합계열 표시 전용. 인별 ④(taxableValueShare)는 2-B(doneeId select) 완료 후 정합.
-  //     doneeId 미지정 시 인별 셀은 0 유지 → UI에서 "수증자 미지정 — 인별 배부 생략" 배지 표시 예정.
-  const priorGiftTotal = result.priorGiftAggregated ?? 0;
-  rows.push({
-    rowId: "row-2-priorGift",
-    groupId: "value",
-    rowNo: "②",
-    label: "사전증여재산",
-    total: priorGiftTotal || null,
-    perHeir: buildPerHeir(sorted, (h) => get(h.id)?.priorGiftAmount),
-  });
-
-  // ③ 추정상속
-  const presumedTotal = Object.values(perHeirEngine).reduce(
-    (s, p) => s + (p?.presumedAmount ?? 0),
-    0,
-  );
-  rows.push({
-    rowId: "row-3-presumed",
-    groupId: "value",
-    rowNo: "③",
-    label: "추정상속재산 (법정상속분 안분)",
-    total: presumedTotal || null,
-    perHeir: buildPerHeir(sorted, (h) => get(h.id)?.presumedAmount),
-  });
-
-  // ㉡ 중 상속재산가액을 넘는 금액 — §13①(2000.1.1. 이후 개시분) 없는 것으로 봄. 상속인별로는 나누지 않는다(합계만).
-  const debtExcess = result.debtExcessDisregarded ?? 0;
-  if (debtExcess > 0) {
-    rows.push({
-      rowId: "row-b-debt-excess",
-      groupId: "value",
-      label: "㉡ 중 상속재산가액을 넘는 금액 (없는 것으로 봄)",
-      total: debtExcess,
-      perHeir: buildPerHeir(sorted, () => null),
-    });
-  }
-
-  // ④ 과세가액
-  rows.push({
-    rowId: "row-4-taxableEstate",
-    groupId: "value",
-    rowNo: "④",
-    label:
-      debtExcess > 0
-        ? "상속세 과세가액 (① − ㉠ − ㉡ + 넘는 금액 + ② + ③)"
-        : "상속세 과세가액 (① − ㉠ − ㉡ + ② + ③)",
-    isHeaderGroup: true,
-    total: result.taxableEstateValue ?? null,
-    perHeir: buildPerHeir(sorted, (h) => get(h.id)?.taxableValueShare),
-  });
+  // 자산 4분류 · ① · ㉠ · ㉡ · ② · ③ · 넘는 금액 · ④ — heir-allocation-summary-value-rows.ts
+  rows.push(...buildValueRows({ result, perHeirOf: (accessor) => buildPerHeir(sorted, accessor), get }));
 
   // *1 distributableTaxBase
   rows.push({
@@ -740,6 +607,7 @@ export function buildSummaryTable(
     culturalDeferralTotal: final.culturalDeferralTotal,
     culturalDeferralRedistributed: result.heirAllocationResult?.culturalDeferralRedistributed ?? 0,
     culturalDeferralUnallocated: result.heirAllocationResult?.culturalDeferralUnallocated ?? 0,
+    aggregateDebtTotal: result.heirAllocationResult?.aggregateDebtTotal ?? 0,
     negativeIndirectNumerator:
       (result.heirAllocationResult?.indirectNumerator ?? 0) < 0 && !nonPositiveIndirect
         ? result.heirAllocationResult!.indirectNumerator

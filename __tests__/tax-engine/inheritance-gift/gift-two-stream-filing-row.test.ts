@@ -36,7 +36,7 @@ const inputA: GiftTaxInput = {
   deductionInput: { donorRelation: "lineal_ascendant_adult", priorUsedDeduction: 0 },
   creditInput: {
     isFiledOnTime: true,
-    specialTreatment: "startup",
+    specialTreatment: "startup", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65,
     startupInvestmentCompleted: true,
   },
 };

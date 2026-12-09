@@ -102,7 +102,7 @@ describe("구법 초과배당 소득세 상당액 — 이관 → 증여세 산�
     const startup = { id: "s", category: "cash", name: "창업자금", marketValue: 1_000_000_000, isSpecialTreatmentAsset: true };
     const r = calcGiftTax({
       ...wizard([prefillItem("2019-06-01"), startup as unknown as EstateItem]),
-      creditInput: { isFiledOnTime: true, specialTreatment: "startup", startupInvestmentCompleted: true },
+      creditInput: { isFiledOnTime: true, specialTreatment: "startup", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65, startupInvestmentCompleted: true },
     } as unknown as GiftTaxInput);
     expect(r.specialStreamTax).toBeDefined(); // 2-스트림 경로 확인
     expect(r.creditDetail.excessDividendIncomeTaxCredit).toBe(4_164_600_000);

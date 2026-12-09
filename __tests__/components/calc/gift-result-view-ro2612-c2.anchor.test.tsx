@@ -257,7 +257,7 @@ const startup = (giftDate: string): GiftTaxInput =>
     donor: "father",
     isGenerationSkip: false,
     deductionInput: { donorRelation: "lineal_ascendant_adult", priorUsedDeduction: 0 },
-    creditInput: { isFiledOnTime: true, specialTreatment: "startup", startupInvestmentCompleted: true },
+    creditInput: { isFiledOnTime: true, specialTreatment: "startup", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65, startupInvestmentCompleted: true },
     giftItems: [
       { id: "s", category: "financial", name: "s", marketValue: 3_000_000_000, isSpecialTreatmentAsset: true },
       { id: "l", category: "financial", name: "l", marketValue: 500_000_000, isSpecialTreatmentAsset: false },

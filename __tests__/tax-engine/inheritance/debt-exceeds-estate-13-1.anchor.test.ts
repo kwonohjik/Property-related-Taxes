@@ -325,7 +325,8 @@ describe("표시 자기일관 — 요약 카드·PDF 요약 행·배부표 ④",
   const labelSum = (t: ReturnType<typeof buildSummaryTable>) =>
     rowTotal(t, "row-1-gross") -
     rowTotal(t, "row-a-nontaxable") - rowTotal(t, "row-a-notincluded") -
-    rowTotal(t, "row-b-debt-principal") - rowTotal(t, "row-b-debt-publiccharge") - rowTotal(t, "row-b-debt-funeral") +
+    rowTotal(t, "row-b-debt-principal") - rowTotal(t, "row-b-debt-publiccharge") - rowTotal(t, "row-b-debt-funeral") -
+    rowTotal(t, "row-b-debt-aggregate") +
     rowTotal(t, "row-b-debt-excess") + rowTotal(t, "row-2-priorGift") + rowTotal(t, "row-3-presumed");
 
   it("채무 항목(debtItems) 입력 — 배부표 합계 열: ① − ㉠ − ㉡ + 넘는 금액 + ② + ③ = ④", () => {
@@ -344,12 +345,14 @@ describe("표시 자기일관 — 요약 카드·PDF 요약 행·배부표 ④",
     expect(ri.taxableEstateValue).toBe(2_000_000_000);
   });
 
-  // 한계(확인 필요 · 이번 수정 전부터): 합산 채무(legacy debts) 입력은 상속인별 채무 배부가 없어 ㉡ 채무 행이 비고,
-  //   ④ 라벨 산식이 화면 숫자로 맞지 않는다(넘는 금액 행이 생기며 눈에 띔). 표시 방식은 사용자 결정 전이라 현행을 고정만 한다.
-  it("[한계 고정] 합산 채무 입력 — ㉡ 채무 행 비어 라벨 산식 합 3,000,000,000 ≠ ④ 2,000,000,000", () => {
+  // 합산 채무(legacy debts) 입력 — 엔진이 법정상속분(민법 §1009 · 대법원 97다8809)으로 상속인별 배분하고(RO2612 확인 필요 1 ·
+  //   사용자 결정 B) 배부표 ㉡에 「공과금·채무 합산 입력」 행을 둔다. 공과금·채무 구분이 없어 채무(§14①3호) 행은 그대로 비어 있다.
+  //   수정 전: 행이 없어 라벨 산식 합 3,000,000,000 ≠ ④ 2,000,000,000.
+  it("합산 채무 입력 — ㉡ 「공과금·채무 합산 입력」 행 1,000,000,000 · 라벨 산식 합 = ④ 2,000,000,000", () => {
     const t = buildSummaryTable(r, TASK_HEIRS);
     expect(t.rows.find((x) => x.rowId === "row-b-debt-principal")?.total).toBeNull();
-    expect(labelSum(t)).toBe(3_000_000_000);
+    expect(rowTotal(t, "row-b-debt-aggregate")).toBe(1_000_000_000);
+    expect(labelSum(t)).toBe(2_000_000_000);
     expect(r.taxableEstateValue).toBe(2_000_000_000);
   });
 

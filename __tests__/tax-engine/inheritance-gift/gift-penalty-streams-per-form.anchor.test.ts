@@ -111,7 +111,7 @@ function giTwo(opts: {
     deductionInput: { donorRelation: "lineal_ascendant_adult", priorUsedDeduction: 0 },
     creditInput: {
       isFiledOnTime: opts.onTime ?? true,
-      specialTreatment: "startup",
+      specialTreatment: "startup", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65,
       startupInvestmentCompleted: true,
     },
     ...(opts.pen ? { filingPenalty: opts.pen } : {}),

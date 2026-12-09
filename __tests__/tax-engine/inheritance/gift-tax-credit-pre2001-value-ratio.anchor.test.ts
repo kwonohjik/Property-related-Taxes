@@ -365,7 +365,7 @@ describe("증여세 §58② 2-스트림(조특법 특례 선택) — 일반 스�
       giftItems: [{ id: "g", category: "cash", name: "현금", marketValue: 3_500_000_000 }],
       priorGiftsWithin10Years: [prior], isGenerationSkip: false, isMinorDonee: false,
       deductionInput: { donorRelation: "lineal_ascendant_adult" },
-      creditInput: { isFiledOnTime: true, specialTreatment: "startup" },
+      creditInput: { isFiledOnTime: true, specialTreatment: "startup", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65 },
     } as GiftTaxInput);
 
   it("2000-06-01 — ⑮ 한도 40,285,714 · echo valueRatio · 공제 38,000,000 · 결정 342,700,000", () => {

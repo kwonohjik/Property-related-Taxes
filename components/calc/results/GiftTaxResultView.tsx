@@ -611,7 +611,7 @@ export function GiftTaxResultView({
           finalTax={result.finalTax}
           giftDate={giftDate}
           filingDeadline={giftDueDates?.filing}
-          giftSpecialTreatment={result.specialTreatmentType === "family_business"}
+          giftSpecialTreatment={result.specialTreatmentType === "family_business" && result.specialTreatmentEligible === true}
           giftHasOrdinaryPortion={(result.specialStreamTax ?? 0) > 0 && (result.ordinaryStreamTax ?? 0) > 0}
           enabled={installment?.enabled ?? false}
           years={installment?.years ?? "5"}

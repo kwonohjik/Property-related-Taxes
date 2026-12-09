@@ -138,7 +138,7 @@ describe("[pdf-besshi-gift-stock-04] 조특법 특례 2-스트림 — 특례 자
     giftDate: "2025-01-15", donorRelation: "lineal_ascendant_adult", donor: "father",
     giftItems: items, priorGiftsWithin10Years: priors, isGenerationSkip: false, isMinorDonee: false,
     deductionInput: { donorRelation: "lineal_ascendant_adult", priorUsedDeduction: 0 },
-    creditInput: { isFiledOnTime: true, specialTreatment: "startup", startupInvestmentCompleted: true },
+    creditInput: { isFiledOnTime: true, specialTreatment: "startup", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65, startupInvestmentCompleted: true },
   } as unknown as GiftTaxInput);
 
   it("엔진 echo — 특례 스트림 자산 id", () => {

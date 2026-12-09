@@ -72,6 +72,9 @@ async function setupFamilyBusinessStep3(page: PageT, shares = "35000") {
   // Step4: 조특 칩 펼침 → 가업승계 선택 → 영위기간 필드 노출
   await page.getByText("조특법 과세특례 (§30의5·6)").click();
   await page.getByText("가업승계 증여세 과세특례 (§30의6)").click();
+  // 연령 요건(조특법 §30의5①·§30의6①) — 수증자·부모 증여일 현재 만 나이(미입력이면 계산 차단)
+  await page.getByTestId("gift-special-donee-age").fill("30");
+  await page.getByTestId("gift-special-donor-age").fill("65");
   await expect(page.getByText("부모 가업 영위기간 (§30의6①)")).toBeVisible();
 }
 
@@ -103,9 +106,12 @@ test.describe("§30의6① 가업 영위기간 — 한도 분기 + 카테고리 
     await calcAndWaitResult(page, { taxType: "gift" });
     const req = await reqPromise;
     const body = req.postDataJSON() as {
-      creditInput: { familyBusinessYears?: number };
+      creditInput: { familyBusinessYears?: number; specialTreatmentDoneeAge?: number; specialTreatmentDonorAge?: number };
     };
     expect(body.creditInput.familyBusinessYears).toBe(25);
+    // 연령 요건 칸(⑬ body 도달 — 미도달이면 엔진이 「미입력 = 특례 불성립」)
+    expect(body.creditInput.specialTreatmentDoneeAge).toBe(30);
+    expect(body.creditInput.specialTreatmentDonorAge).toBe(65);
 
     // 한도 400억(20년 이상 30년 미만) → 초과 없음 → finalTax 56억
     await expect(page.getByText("5,600,000,000").first()).toBeVisible({
