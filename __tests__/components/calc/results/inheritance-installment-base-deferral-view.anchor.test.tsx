@@ -160,3 +160,112 @@ describe("A 100% 문화유산 — 카드와 인쇄 게이트가 같은 기준(�
     expect(result.current.availablePrintIds.has("installment-guide")).toBe(true);
   });
 });
+
+// ── 리뷰 반영(2026-12-09): 결과뷰·인쇄 게이트·카드 배선을 화면 수준에서 고정 ─────────────────────────
+const cash = (id: string, amt: number) =>
+  ({ id, category: "financial", name: id, marketValue: amt, heirAllocations: [{ heirId: "c1", amount: amt }] }) as EstateItem;
+const D_ITEMS = [...B_ITEMS, cash("f", 100_000_000)];
+const PIK = { paymentInKindEnabled: true, paymentInKindIneligibleAmount: "", paymentInKindRequestedAmount: "" };
+
+describe("D 물납 + 분납 — §70①6호 ㊸을 분납 기준에서 뺀다(결과뷰 splitBaseOpts·인쇄 게이트 배선)", () => {
+  it("ff9-㊸ 142,342,578 · ㊹ = 분납 2차 = 50,000,000 · ㊸ + ㊹ ≤ ㊶ · 물납 카드 허용한도 = ㊸", () => {
+    const r = run(D_ITEMS);
+    render(
+      <InheritanceTaxResultView
+        result={wire(r)} onReset={() => {}} onBack={() => {}} heirs={HEIRS} estateItems={D_ITEMS} deathDate={DEATH}
+        paymentInKindEnabled splitPaymentEnabled splitPaymentAmount=""
+      />,
+    );
+    expect(screen.getByTestId("ff9-㊸").textContent).toContain(formatKRW(142_342_578));
+    expect(amountOf("split-payment-second")).toBe(50_000_000);
+    expect(screen.getByTestId("ff9-㊹").textContent).toContain(formatKRW(50_000_000));
+    expect(142_342_578 + 50_000_000).toBeLessThanOrEqual(r.finalTax - (r.culturalHeritageDeferredTax ?? 0));
+    expect(amountOf("payment-in-kind-allowed-limit")).toBe(142_342_578);
+    expect(screen.getByTestId("split-payment-card").textContent).toContain("결정세액 − 문화유산 징수유예 − 물납 신청액");
+  });
+
+  it("인쇄 게이트: B + 물납이면 납부할 세액 − ㊸ = 0 → split-payment 미등록 · D + 물납은 등록 (짝)", () => {
+    const rb = run(B_ITEMS);
+    const hb = renderHook(() => useInheritanceResultDerived({ ...derivedArgs(rb, B_ITEMS), ...PIK }));
+    expect(hb.result.current.paymentInKindFilingAmount).toBe(211_897_594);
+    expect(hb.result.current.availablePrintIds.has("split-payment")).toBe(false);
+    const rd = run(D_ITEMS);
+    const hd = renderHook(() => useInheritanceResultDerived({ ...derivedArgs(rd, D_ITEMS), ...PIK }));
+    expect(hd.result.current.availablePrintIds.has("split-payment")).toBe(true);
+  });
+});
+
+describe("B 물납 카드 — 허용한도 = 별지9호 ㊸ = 211,897,594 (카드 판정과 ㊸이 같은 기준)", () => {
+  it("허용한도 211,897,594 (결정세액 기준 431,446,466 아님)", () => {
+    const r = run(B_ITEMS);
+    render(
+      <InheritanceTaxResultView
+        result={wire(r)} onReset={() => {}} onBack={() => {}} heirs={HEIRS} estateItems={B_ITEMS} deathDate={DEATH}
+        paymentInKindEnabled
+      />,
+    );
+    expect(amountOf("payment-in-kind-allowed-limit")).toBe(211_897_594);
+    expect(screen.getByTestId("ff9-㊸").textContent).toContain(formatKRW(211_897_594));
+  });
+});
+
+describe("연부연납 ON — 일정표 대상 = 납부세액(결정세액 − 징수유예)", () => {
+  it("B: 연부연납 대상 211,897,594 · 징수유예 고지", () => {
+    const r = run(B_ITEMS);
+    render(
+      <InheritanceTaxResultView
+        result={wire(r)} onReset={() => {}} onBack={() => {}} heirs={HEIRS} estateItems={B_ITEMS} deathDate={DEATH}
+        installmentEnabled installmentYears="10"
+      />,
+    );
+    expect(screen.getByTestId("installment-schedule-card").textContent).toContain("연부연납 대상 (납부세액(결정세액 − 문화유산 징수유예))");
+    expect(amountOf("installment-target-amount")).toBe(211_897_594);
+    expect(screen.getByTestId("installment-deferral-notice").textContent).toContain("확인 필요");
+  });
+
+  it("A 100% 문화유산: 카드 대신 「대상이 아닙니다」 사유 표시(분납 카드도 숨겨져 아무 것도 안 보이던 경우)", () => {
+    const r = run(A_ITEMS);
+    render(
+      <InheritanceTaxResultView
+        result={wire(r)} onReset={() => {}} onBack={() => {}} heirs={HEIRS} estateItems={A_ITEMS} deathDate={DEATH}
+        installmentEnabled installmentYears="10"
+      />,
+    );
+    expect(screen.queryByTestId("installment-schedule-card")).toBeNull();
+    expect(screen.getByTestId("installment-deferral-ineligible").textContent).toContain("2천만원 이하라 연부연납 대상이 아닙니다");
+  });
+
+  it("짝: 징수유예 없는 2천만원 이하는 종전처럼 아무 것도 그리지 않는다", () => {
+    const small = [land("g", 600_000_000)];
+    const r = run(small);
+    expect(r.finalTax).toBeLessThanOrEqual(20_000_000);
+    render(
+      <InheritanceTaxResultView
+        result={wire(r)} onReset={() => {}} onBack={() => {}} heirs={HEIRS} estateItems={small} deathDate={DEATH}
+        installmentEnabled installmentYears="10"
+      />,
+    );
+    expect(screen.queryByTestId("installment-deferral-ineligible")).toBeNull();
+  });
+});
+
+describe("신고불성실가산세 기준 징수유예 차감 — 확인 필요 고지가 화면(징수유예 카드)에 보인다 (사용자 결정 5-1 B)", () => {
+  it("B 무신고: cultural-deferral-notices에 가산세 기준 고지 · 확인 필요", () => {
+    const r = run(B_ITEMS, { filingStatus: "none" } as InheritanceTaxInput["filingPenalty"]);
+    render(
+      <InheritanceTaxResultView
+        result={wire(r)} onReset={() => {}} onBack={() => {}} heirs={HEIRS} estateItems={B_ITEMS} deathDate={DEATH}
+      />,
+    );
+    const t = screen.getByTestId("cultural-deferral-notices").textContent ?? "";
+    expect(t).toContain("신고불성실가산세 기준 금액에서 문화유산 등 징수유예세액");
+    expect(t).toContain("확인 필요");
+  });
+
+  it("짝: B 기한 내 정상 신고는 가산세 고지 없음", () => {
+    const r = run(B_ITEMS);
+    expect(r.culturalHeritageDeferralDetail?.notices ?? []).not.toEqual(
+      expect.arrayContaining([expect.stringContaining("신고불성실가산세 기준 금액")]),
+    );
+  });
+});

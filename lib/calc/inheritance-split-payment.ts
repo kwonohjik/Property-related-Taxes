@@ -130,7 +130,28 @@ export interface InheritancePaymentInKindSlice {
 }
 
 /**
- * 별지9호 ㊸ 물납액 (§73) — min(희망액, 허용한도). 물납 카드와 같은 엔진·같은 기준(징수유예 차감).
+ * 상속세 물납 판정(§73) — 물납 카드와 별지9호 ㊸이 같은 조립을 쓰는 단일 소스.
+ * 요건2·3·허용한도·§73④ 비상장 캡의 「납부세액」 = 결정세액 − §74 징수유예(`inheritancePayableBaseTax`).
+ */
+export function inheritancePaymentInKindAssessment(
+  result: InheritanceTaxResult,
+  estateItems: EstateItem[],
+  ineligibleAmount: number,
+  requestedAmount?: number,
+) {
+  return calcPaymentInKindAssessment({
+    finalTax: inheritancePayableBaseTax(result),
+    grossEstateValue: result.grossEstateValue,
+    exemptAmount: result.exemptAmount,
+    priorGiftToHeirTotal: result.priorGiftToHeirTotal ?? 0,
+    taxableEstateValue: result.taxableEstateValue,
+    assets: derivePaymentInKindAssets(estateItems, result, ineligibleAmount),
+    requestedAmount,
+  });
+}
+
+/**
+ * 별지9호 ㊸ 물납액 (§73) — min(희망액, 허용한도). 물납 카드와 같은 판정(`inheritancePaymentInKindAssessment`).
  * 요건 미충족이면 undefined (IG-081 — 허가될 수 없는 물납액을 신고서에 찍지 않는다).
  * 분납 기준(§70①6호)에서 빼는 물납 신청액도 이 값이다 — 결과 화면과 ⑧ 검증이 함께 쓴다.
  */
@@ -140,16 +161,12 @@ export function inheritancePaymentInKindFilingAmount(
   slice: InheritancePaymentInKindSlice,
 ): number | undefined {
   if (!slice.paymentInKindEnabled) return undefined;
-  const assets = derivePaymentInKindAssets(estateItems, result, parseAmount(slice.paymentInKindIneligibleAmount));
-  const d = calcPaymentInKindAssessment({
-    finalTax: inheritancePayableBaseTax(result),
-    grossEstateValue: result.grossEstateValue,
-    exemptAmount: result.exemptAmount,
-    priorGiftToHeirTotal: result.priorGiftToHeirTotal ?? 0,
-    taxableEstateValue: result.taxableEstateValue,
-    assets,
-    requestedAmount: slice.paymentInKindRequestedAmount ? parseAmount(slice.paymentInKindRequestedAmount) : undefined,
-  });
+  const d = inheritancePaymentInKindAssessment(
+    result,
+    estateItems,
+    parseAmount(slice.paymentInKindIneligibleAmount),
+    slice.paymentInKindRequestedAmount ? parseAmount(slice.paymentInKindRequestedAmount) : undefined,
+  );
   if (!d.eligible) return undefined;
   return d.acceptedRequest ?? d.allowedLimit;
 }

@@ -23,6 +23,7 @@ import { inheritancePayableBaseTax } from "@/lib/calc/inheritance-split-payment"
 import { inheritanceSplitPaymentFilingAmount } from "@/lib/calc/inheritance-split-payment";
 import { inheritancePaymentInKindFilingAmount } from "@/lib/calc/inheritance-split-payment";
 import { validateInheritanceSplitPaymentLimit } from "@/lib/calc/inheritance-validate";
+import { validateInheritanceSplitPaymentForResult } from "@/lib/calc/inheritance-validate";
 import { calcInstallmentSchedule } from "@/lib/tax-engine/credits/installment-schedule";
 import { isInstallmentEligible } from "@/lib/tax-engine/credits/installment-schedule";
 import { calcPaymentInKindAssessment } from "@/lib/tax-engine/credits/payment-in-kind";
@@ -185,5 +186,18 @@ describe("신고불성실가산세 기준 = 결정세액 − 징수유예(0 하�
     const r = run(B_ITEMS, { filingStatus: "on_time", isUnderReported: true, originalFiledTax: 211_897_594 } as InheritanceTaxInput["filingPenalty"]);
     expect(r.underreportPenalty).toBe(0);
     expect(f9(r)["㊶"]).toBe(211_897_594);
+  });
+});
+
+describe("⑧ 호출 조립(validateInheritanceSplitPaymentForResult) — 폼이 ㊸을 같은 헬퍼로 넘긴다", () => {
+  const rd = run(D_ITEMS);
+  it("D + 물납: 50,000,001 차단 · 50,000,000 통과", () => {
+    const err = validateInheritanceSplitPaymentForResult(rd, { ...SPLIT, ...PIK_ON, splitPaymentAmount: "50000001" }, D_ITEMS);
+    expect(err).toContain("납부할 세액 100,000,000원(결정세액 − 문화유산 징수유예 − 물납 신청액) 기준 한도");
+    expect(validateInheritanceSplitPaymentForResult(rd, { ...SPLIT, ...PIK_ON, splitPaymentAmount: "50000000" }, D_ITEMS)).toBeNull();
+  });
+  it("짝: 물납 OFF면 한도 121,171,289 — 50,000,001 통과", () => {
+    const off = { ...PIK_ON, paymentInKindEnabled: false };
+    expect(validateInheritanceSplitPaymentForResult(rd, { ...SPLIT, ...off, splitPaymentAmount: "50000001" }, D_ITEMS)).toBeNull();
   });
 });

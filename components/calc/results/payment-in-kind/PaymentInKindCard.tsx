@@ -8,21 +8,18 @@
  *
  * ⚠️ 층위 표기는 반드시 「상증법/상증령」을 붙인다 — 법 §73은 ①②까지뿐이라 §73④는 령에만 있고,
  *    법 §74②는 «문화유산 징수유예분 즉시징수»로 뜻이 전혀 다르다(KoreanLaw 재검증 2026-09-11).
- * 순수 엔진 derivePaymentInKindAssets + calcPaymentInKindAssessment 호출(단일 진실).
+ * 판정은 lib/calc `inheritancePaymentInKindAssessment`(별지9호 ㊸과 같은 조립 — derivePaymentInKindAssets + calcPaymentInKindAssessment, 단일 진실).
  * 설계: docs/02-design/features/inheritance-payment-in-kind.ui.design.md §3
  */
 
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
-import {
-  calcPaymentInKindAssessment,
-  derivePaymentInKindAssets,
-} from "@/lib/tax-engine/credits/payment-in-kind";
 import type {
   EstateItem,
   InheritanceTaxResult,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { inheritancePayableBaseTax } from "@/lib/calc/inheritance-split-payment";
 import { inheritanceDeferralPayableNotice } from "@/lib/calc/inheritance-split-payment";
+import { inheritancePaymentInKindAssessment } from "@/lib/calc/inheritance-split-payment";
 import {
   PaymentInKindAcceptanceBlock,
   type PaymentInKindAcceptanceInputs,
@@ -81,19 +78,10 @@ export function PaymentInKindCard({
 }: PaymentInKindCardProps) {
   if (!enabled) return null;
 
-  const assets = derivePaymentInKindAssets(estateItems, result, ineligibleAmount);
-  // 요건2·3·한도·§73④ 비상장 캡의 「납부세액」 = 결정세액 − §74 징수유예(상증법 §70①1호, 별지9호 ㊸과 같은 헬퍼)
+  // 요건2·3·한도·§73④ 비상장 캡의 「납부세액」 = 결정세액 − §74 징수유예(상증법 §70①1호) — 별지9호 ㊸과 같은 판정 헬퍼
   const payable = inheritancePayableBaseTax(result);
   const hasDeferral = (result.culturalHeritageDeferredTax ?? 0) > 0;
-  const data = calcPaymentInKindAssessment({
-    finalTax: payable,
-    grossEstateValue: result.grossEstateValue,
-    exemptAmount: result.exemptAmount,
-    priorGiftToHeirTotal: result.priorGiftToHeirTotal ?? 0,
-    taxableEstateValue: result.taxableEstateValue,
-    assets,
-    requestedAmount,
-  });
+  const data = inheritancePaymentInKindAssessment(result, estateItems, ineligibleAmount, requestedAmount);
   const r = data.requirement;
   const filingMonths = decedentType === "non_resident" ? 9 : 6;
 
@@ -157,7 +145,7 @@ export function PaymentInKindCard({
               </div>
               <div className="flex justify-between text-xs font-semibold text-sky-700 dark:text-sky-300">
                 <span>▶ 허용한도 = ①과 ② 중 작은 금액</span>
-                <span className={amountCell}>{formatKRW(data.allowedLimit)}</span>
+                <span className={amountCell} data-testid="payment-in-kind-allowed-limit">{formatKRW(data.allowedLimit)}</span>
               </div>
               <div className="flex justify-between text-caption text-gray-600 dark:text-gray-400">
                 <span>· 비상장주식 별도한도(상증령 §73④, 기준=과세가액)</span>

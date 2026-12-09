@@ -154,8 +154,20 @@ export function InstallmentScheduleCard(props: InstallmentScheduleCardProps) {
   const base = scheduleBase(props);
   const finalTax = base.finalTax;
 
-  // 부적격(2천만원 이하)이면 표시 안 함
-  if (!isInstallmentEligible(finalTax)) return null;
+  // 부적격(2천만원 이하)이면 표시 안 함 — 단 상속 연부연납을 켰는데 §74 징수유예를 뺀 납부세액 때문에 대상이 아니면
+  // 사유를 알린다(분납 카드도 연부연납 ON이면 숨겨져 아무 카드도 안 보이는 것을 막는다)
+  if (!isInstallmentEligible(finalTax)) {
+    if (!enabled || !base.deferralNotice) return null;
+    return (
+      <ToneCard tone="amber" title="연부연납 (상증법 §71)">
+        <p className="text-xs" data-testid="installment-deferral-ineligible">
+          {base.baseLabel} {formatKRW(finalTax)}이 2천만원 이하라 연부연납 대상이 아닙니다. 연부연납 신청을 끄면 분납
+          (상증법 §70②) 안내를 볼 수 있습니다.
+        </p>
+        <p className="mt-1 text-caption">※ {base.deferralNotice}</p>
+      </ToneCard>
+    );
+  }
 
   // ── 미신청: 적격 안내 요약만 ──────────────────────────────────────
   if (!enabled) {
@@ -240,7 +252,7 @@ export function InstallmentScheduleCard(props: InstallmentScheduleCardProps) {
       <div className="space-y-1.5 border-b border-border p-3 text-xs text-gray-700 dark:text-gray-200">
         <div className="flex justify-between">
           <span>연부연납 대상 ({base.baseLabel})</span>
-          <span className={amountCell}>{formatKRW(schedule.totalPrincipal)}</span>
+          <span className={amountCell} data-testid="installment-target-amount">{formatKRW(schedule.totalPrincipal)}</span>
         </div>
         <div className="flex justify-between">
           <span>허가 즉시 납부 (신고기한)</span>

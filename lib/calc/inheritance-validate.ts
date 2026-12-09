@@ -48,6 +48,8 @@ import { inheritancePayableBaseTax } from "./inheritance-split-payment";
 import { inheritancePayableBaseLabel } from "./inheritance-split-payment";
 import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { InheritanceSplitPaymentSlice } from "./inheritance-split-payment";
+import type { InheritancePaymentInKindSlice } from "./inheritance-split-payment";
+import { inheritancePaymentInKindFilingAmount } from "./inheritance-split-payment";
 import { parseAmount } from "@/lib/calc/number-parse";
 // 800줄 분리 — 외부 import 호환 보존 (feedback_800line_split_export_preservation)
 export {
@@ -486,5 +488,22 @@ export function validateInheritanceSplitPaymentLimit(
     `분납 희망액(${requested.toLocaleString("ko-KR")}원)이 최대 분납액(${split.maxSplitAmount.toLocaleString("ko-KR")}원)을 넘습니다. ` +
     `${basis} 기준 한도(2천만원 이하는 1천만원 초과분, 2천만원 초과는 세액의 50%)입니다. ` +
     "희망액을 한도 이하로 고치거나 비워 두세요(비우면 최대 분납액으로 신청합니다)."
+  );
+}
+
+/**
+ * ⑧ 결과 도착 후 분납 한도 검증의 호출 인자 조립 — 폼(InheritanceTaxForm)이 부르는 단일 진입점.
+ * 물납 신청액(㊸)은 결과 화면과 같은 헬퍼·같은 자산 목록으로 계산해 넘긴다(§70①6호 — 카드·㊹ 기준과 같은 한도).
+ * `estateItems` = 결과 화면에 넘기는 재산 목록과 같은 변환(폼 autoAllItems).
+ */
+export function validateInheritanceSplitPaymentForResult(
+  result: InheritanceTaxResult,
+  form: InheritanceSplitPaymentSlice & InheritancePaymentInKindSlice,
+  estateItems: EstateItem[],
+): string | null {
+  return validateInheritanceSplitPaymentLimit(
+    result,
+    form,
+    inheritancePaymentInKindFilingAmount(result, estateItems, form),
   );
 }
