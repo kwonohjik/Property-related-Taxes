@@ -98,16 +98,18 @@ describe("⑧ validateStep(3) ↔ ⑫ giftTaxInputSchema — 연령 미입력 �
   }
 });
 
+// 추가 건 증여자 = 조부모 + §57① 단서 ON(증여자 요건 충족). 단서 OFF는 증여자 요건에서 먼저 불성립이라 나이를 묻지 않는다
+// (RO2612 별건 2 리뷰 — special-treatment-donor-parity.anchor.test.ts 「연령 미입력 차단 — 증여자 요건 충족일 때만」)
 describe("⑧ 동시증여 추가 건 — 같은 술어(첫 건 증여일)", () => {
   const main = form("startup", "2025-01-15", { specialTreatmentDoneeAge: "30", specialTreatmentDonorAge: "65" });
 
   it("추가 건 특례 + 나이 빈칸 → 「동시증여 건 1: …」 차단", () => {
-    const sub: GiftSubFormState = { ...form("startup", "2025-01-15", {}), donor: "grandparent" };
+    const sub: GiftSubFormState = { ...form("startup", "2025-01-15", {}), donor: "grandparent", isSubstituteGift: true };
     expect(validateStep(3, { ...main, simultaneousGiftForms: [sub] })).toMatch(/^동시증여 건 1: 창업자금 증여세 과세특례의 연령 요건/);
   });
 
   it("옛 이력 복원 — 추가 건에 연령 키 자체가 없어도(undefined) 빈칸과 같게 막는다", () => {
-    const legacy = { ...form("startup", "2025-01-15", {}), donor: "grandparent" } as GiftSubFormState;
+    const legacy = { ...form("startup", "2025-01-15", {}), donor: "grandparent", isSubstituteGift: true } as GiftSubFormState;
     delete legacy.specialTreatmentDoneeAge;
     delete legacy.specialTreatmentDonorAge;
     delete legacy.specialTreatmentDoneeMarried;
@@ -115,7 +117,7 @@ describe("⑧ 동시증여 추가 건 — 같은 술어(첫 건 증여일)", () 
   });
 
   it("추가 건 증여일이 2007로 남아 있어도 첫 건 증여일(2025) 문턱으로 본다 — 혼인만으로 통과하지 않는다", () => {
-    const sub = { ...form("startup", "2007-06-01", { specialTreatmentDoneeMarried: true, specialTreatmentDonorAge: "66" }), donor: "grandparent" } as GiftSubFormState;
+    const sub = { ...form("startup", "2007-06-01", { specialTreatmentDoneeMarried: true, specialTreatmentDonorAge: "66" }), donor: "grandparent", isSubstituteGift: true } as GiftSubFormState;
     expect(validateStep(3, { ...main, simultaneousGiftForms: [sub] })).toMatch(/^동시증여 건 1: /);
   });
 });

@@ -21,6 +21,8 @@ import { specialTreatmentAgeMet } from "@/lib/tax-engine/special-treatment-eras"
 import { specialTreatmentAgeEraAt } from "@/lib/tax-engine/special-treatment-eras";
 import { specialTreatmentAgeRequirementText } from "@/lib/tax-engine/special-treatment-eras";
 import { specialTreatmentAgeLaw } from "@/lib/tax-engine/gift-special-age-gate";
+import { specialTreatmentDonorIssue } from "@/lib/tax-engine/gift-special-donor-gate";
+import type { SpecialTreatmentDonorFacts } from "@/lib/tax-engine/gift-special-donor-gate";
 
 type SpecialTreatmentKind = "startup" | "family_business";
 
@@ -299,15 +301,20 @@ export interface SpecialTreatmentAgeInput {
 /**
  * 특례를 골랐는데 증여일 시행본 연령 요건을 판정할 나이가 비었거나 0 이상의 정수가 아니면 차단 문구와 칸.
  * 미충족(나이가 문턱 미만)은 막지 않는다 — 엔진이 특례 불성립(일반 증여세)으로 계산하고 경고한다(영위기간 10년 미만과 같은 정책).
+ * 증여자 요건(§30의5①·§30의6① — `specialTreatmentDonorIssue`) 불충족도 막지 않는다 — 엔진이 연령보다 먼저 불성립으로
+ * 판정해 나이가 세액에 쓰이지 않는다(가업자산상당액 총자산 필수 차단과 같은 술어). `donor`는 ④와 같은 변환
+ * (`buildSpecialTreatmentDonorFacts`)의 결과이고, null(증여자 미선택)이면 다른 검사가 먼저 막으므로 나이만 본다.
  * 증여일 공란·형식 오류·신설 전은 다른 검사가 막는다.
  */
 export function specialTreatmentAgeInputIssue(
   type: SpecialTreatmentKind | "" | undefined,
   giftDate: string | undefined,
   facts: SpecialTreatmentAgeInput,
+  donor: SpecialTreatmentDonorFacts | null,
 ): { field: "specialTreatmentDoneeAge" | "specialTreatmentDonorAge"; message: string } | null {
   if (type !== "startup" && type !== "family_business") return null;
   if (!giftDate || !ISO_DATE.test(giftDate) || specialTreatmentBeforeEnactment(type, giftDate)) return null;
+  if (donor && specialTreatmentDonorIssue(type, donor.donor, donor.isSubstituteGift, giftDate)) return null;
   const law = specialTreatmentAgeLaw(type, giftDate);
   for (const field of ["specialTreatmentDoneeAge", "specialTreatmentDonorAge"] as const) {
     const v = facts[field];

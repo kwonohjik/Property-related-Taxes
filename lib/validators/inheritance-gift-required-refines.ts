@@ -189,6 +189,7 @@ const PRIOR_MESSAGES: Record<PriorRoundRequiredField, string> = {
 
 interface GiftRequiredShape {
   donor: GiftDonorRelation;
+  isSubstituteGift?: boolean;
   giftDate: string;
   giftItems: Parameters<typeof nomineeAggregationGate>[0]["giftItems"];
   priorGiftsWithin10Years: (Parameters<typeof missingPriorRoundInputs>[0] &
@@ -275,8 +276,12 @@ function refineGiftDateEraInputs(data: GiftRequiredShape, ctx: Ctx): void {
   // 조특법 §30의5·§30의6 신설 전 증여 + 특례 — ⑧ `giftDeductionEraError`와 같은 술어(사전증여 행은 `priorGiftSchema`)
   const specialEra = specialTreatmentEraMessage(data.creditInput.specialTreatment, data.giftDate);
   if (specialEra) add(ctx, ["creditInput", "specialTreatment"], specialEra);
-  // §30의5①·§30의6① 연령 요건 — 특례 선택 시 만 나이 미입력 차단(⑧ `specialTreatmentAgeMissingMessage`와 같은 술어)
-  const ageIssue = specialTreatmentAgeInputIssue(data.creditInput.specialTreatment, data.giftDate, data.creditInput);
+  // §30의5①·§30의6① 연령 요건 — 특례 선택 시 만 나이 미입력 차단(⑧ `specialTreatmentAgeMissingMessage`와 같은 술어).
+  // 증여자 요건 불충족이면 묻지 않는다 — §57① 단서는 조부모일 때만 읽는다(엔진 specialTreatmentDonorIssue도 같다)
+  const ageIssue = specialTreatmentAgeInputIssue(data.creditInput.specialTreatment, data.giftDate, data.creditInput, {
+    donor: data.donor,
+    isSubstituteGift: data.isSubstituteGift,
+  });
   if (ageIssue) add(ctx, ["creditInput", ageIssue.field], ageIssue.message);
   // 법률 제6048호 부칙 §5 1호 — ⑧ `giftDeductionEraError`와 같은 술어
   if (giftPre2000GiftsOver30B(data.giftDate, data.donor, data.priorGiftsWithin10Years as PriorGift[]))

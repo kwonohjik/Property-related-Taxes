@@ -130,6 +130,73 @@ describe("가업자산상당액 법인 총자산 필수 — 특례 적격일 때
   }
 });
 
+/*
+ * 연령 미입력 차단도 증여자 요건 충족일 때만 — 엔진은 증여자 요건을 연령보다 먼저 본다(calcStartupStream·
+ * calcFamilyBusinessStream). 증여자 요건 불충족(조부모 단서 OFF 포함 — 모름 = 불성립)이면 나이와 무관하게 일반 증여라
+ * 나이를 요구하지 않는다(위 총자산 필수 차단과 같은 술어). 종전에는 배우자 증여에도 부모 나이를 입력해야 계산됐다.
+ */
+describe("연령 미입력 차단 — 증여자 요건 충족일 때만 (⑧ validateStep(3) = ⑫ Zod)", () => {
+  const ageIssue12 = (f: FormState) => {
+    const r = giftTaxInputSchema.safeParse(JSON.parse(JSON.stringify(buildGiftTaxInput(f))));
+    return r.success
+      ? null
+      : (r.error.issues.find((i) => i.path[0] === "creditInput" && String(i.path[1]).startsWith("specialTreatmentDo"))?.message ?? null);
+  };
+  const form = (type: "startup" | "family_business", donor: GiftDonorRelation, isSubstituteGift: boolean): FormState => ({
+    ...INITIAL_FORM,
+    giftDate: "2025-01-15",
+    donor,
+    isSubstituteGift,
+    specialTreatment: type,
+    startupInvestmentCompleted: type === "startup",
+    familyBusinessYears: type === "family_business" ? "15" : "",
+    giftItems: [
+      type === "startup"
+        ? cash("c", 1_000_000_000)
+        : ({
+            id: "s",
+            category: "unlisted_stock",
+            name: "가업주식",
+            marketValue: 1_000_000_000,
+            unlistedStockData: { totalShares: 10_000, ownedShares: 10_000, netAssetValue: 1_000_000_000 },
+            corporateTotalAssets: 1_000_000_000,
+          } as EstateItem),
+    ],
+    specialTreatmentDoneeAge: "",
+    specialTreatmentDonorAge: "",
+  });
+  for (const type of ["startup", "family_business"] as const) {
+    for (const [label, donor, sub, eligible] of DONORS) {
+      it(`${type} · ${label} · 나이 빈칸 → 차단=${eligible}`, () => {
+        const f = form(type, donor, sub);
+        const fe8 = validateStep(3, f);
+        const z12 = ageIssue12(f);
+        expect(fe8 !== null && fe8.includes("만 나이를 입력하세요")).toBe(eligible);
+        expect(z12 !== null).toBe(eligible);
+        if (fe8 && z12) expect(z12).toBe(fe8);
+        if (!eligible) {
+          // 막지 않는 입력의 세액은 나이와 무관하다(증여자 요건에서 먼저 불성립)
+          expect(fe8).toBeNull();
+          const blank = calcGiftTax(buildGiftTaxInput(f));
+          const aged = calcGiftTax(buildGiftTaxInput({ ...f, specialTreatmentDoneeAge: "30", specialTreatmentDonorAge: "65" }));
+          expect(blank.specialTreatmentEligible).toBe(false);
+          expect(blank.finalTax).toBe(aged.finalTax);
+        }
+      });
+    }
+  }
+
+  it("동시증여 추가 건 — 배우자 증여 특례 + 나이 빈칸은 막지 않는다(주 건과 같은 술어)", () => {
+    const { simultaneousGiftForms: _omit, ...base } = INITIAL_FORM;
+    const sub: GiftSubFormState = { ...base, giftDate: "", donor: "spouse", specialTreatment: "startup", startupInvestmentCompleted: true, giftItems: [cash("g", 500_000_000)] };
+    const main: FormState = { ...INITIAL_FORM, giftDate: "2025-01-15", donor: "father", giftItems: [cash("m", 300_000_000)], simultaneousGiftForms: [sub] };
+    expect(validateStep(3, main)).toBeNull();
+    // 대조: 조부모 + §57① 단서 ON(증여자 요건 충족)이면 같은 빈칸을 막는다
+    const met = { ...sub, donor: "grandparent" as const, isSubstituteGift: true };
+    expect(validateStep(3, { ...main, simultaneousGiftForms: [met] })).toMatch(/^동시증여 건 1: 창업자금 증여세 과세특례의 연령 요건/);
+  });
+});
+
 describe("동시증여 추가 건 조부모 — §57① 단서 토글 (④ 전송 · 엔진 할증 배제 · 특례 성립)", () => {
   const sub = (isSubstituteGift: boolean, over: Partial<GiftSubFormState> = {}): GiftSubFormState => {
     const { simultaneousGiftForms: _omit, ...base } = INITIAL_FORM;

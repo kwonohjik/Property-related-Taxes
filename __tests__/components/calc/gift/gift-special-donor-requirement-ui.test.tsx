@@ -60,6 +60,8 @@ describe("§57① 단서 토글 — 주 건 · 동시증여 추가 건", () => {
     const toggle = screen.getByText(TOGGLE).closest("div")!.parentElement!;
     expect(toggle.textContent).toContain("증여자(조부모) 자신의 자녀(수증자의 아버지나 어머니)가 증여 전에 사망");
     expect(toggle.textContent).toContain("조특법 §30의5① 괄호");
+    // 2023.12.31. 이전 가업승계 증여는 §30의6① 자체 괄호 — 엔진 경고(donorLaw)와 같은 증여일 구분
+    expect(toggle.textContent).toContain("2023.12.31. 이전 가업승계 증여는 조특법 §30의6① 괄호");
   });
 
   it("추가 건 조부모: 토글이 보이고 켜면 isSubstituteGift: true", () => {

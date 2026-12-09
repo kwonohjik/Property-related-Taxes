@@ -4,6 +4,7 @@
  *
  * 같은 사실이 조특법 §30의5① 괄호(「증여 당시 아버지나 어머니가 사망한 경우에는 그 사망한 아버지나 어머니의 부모를
  * 포함한다」)의 특례 증여자 요건 판정에도 쓰인다(엔진 gift-special-donor-gate.ts) — 사망자는 증여자 자신의 자녀여야 한다.
+ * 가업승계는 2023.12.31. 이전 증여면 §30의6① 자체 괄호가 근거다(엔진 `donorLaw`와 같은 증여일 구분 — MST 251699 실독).
  */
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { GIFT } from "@/lib/tax-engine/legal-codes";
@@ -23,7 +24,8 @@ export function GiftSubstituteGiftToggle({
       description={
         `증여자(조부모) 자신의 자녀(수증자의 아버지나 어머니)가 증여 전에 사망하여, 그 사망자의 자녀(손자녀)가 증여받은 ` +
         `경우에만 켜세요. 세대생략 할증(30%·40%)이 적용되지 않습니다(${GIFT.GENERATION_SKIP_PROVISO}). ` +
-        `창업자금·가업승계 특례(${TAX_CREDIT.STARTUP_FUND_DONOR} 괄호)의 증여자 요건 판정에도 쓰입니다.`
+        `창업자금·가업승계 특례(${TAX_CREDIT.STARTUP_FUND_DONOR} 괄호 · 2023.12.31. 이전 가업승계 증여는 ` +
+        `${TAX_CREDIT.FAMILY_BUSINESS_DONOR} 괄호)의 증여자 요건 판정에도 쓰입니다.`
       }
       checked={checked}
       onCheckedChange={onCheckedChange}
