@@ -56,7 +56,7 @@ const won = (n: number) => n.toLocaleString("ko-KR");
 
 describe("⑦ 특례 스트림 세액 줄 — 표시 산식 손계산 = 표시 세액", () => {
   it("R1 2012-06-01 가업 50억 — 한도 30억이 산식과 화면에 보인다", () => {
-    const r = run("2012-06-01", fbStock(5_000_000_000), { isFiledOnTime: true, specialTreatment: "family_business", familyBusinessYears: 15 });
+    const r = run("2012-06-01", fbStock(5_000_000_000), { isFiledOnTime: true, specialTreatment: "family_business", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65, familyBusinessYears: 15 });
     expect(r.specialStreamAggregatedValue).toBe(5_000_000_000);
     expect(r.specialStreamEligibleValue).toBe(3_000_000_000);
     const t = textOf("2012-06-01", r);
@@ -73,7 +73,7 @@ describe("⑦ 특례 스트림 세액 줄 — 표시 산식 손계산 = 표시 �
     const r = run(
       "2024-06-01",
       fbStock(10_000_000_000),
-      { isFiledOnTime: true, specialTreatment: "family_business", familyBusinessYears: 30 },
+      { isFiledOnTime: true, specialTreatment: "family_business", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65, familyBusinessYears: 30 },
       [specialPrior("2020-06-01", 5_000_000_000, 600_000_000, "family_business")],
     );
     expect(r.specialStreamAggregatedValue).toBe(15_000_000_000);
@@ -94,7 +94,7 @@ describe("⑦ 특례 스트림 세액 줄 — 표시 산식 손계산 = 표시 �
     const r = run(
       "2016-06-01",
       cash(4_000_000_000),
-      { isFiledOnTime: true, specialTreatment: "startup", startupInvestmentCompleted: true, startupNewHiresAtLeast10: true },
+      { isFiledOnTime: true, specialTreatment: "startup", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65, startupInvestmentCompleted: true, startupNewHiresAtLeast10: true },
       [specialPrior("2010-06-01", 2_000_000_000, 150_000_000, "startup")],
     );
     expect(r.specialStreamAggregatedValue).toBe(6_000_000_000);

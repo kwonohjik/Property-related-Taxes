@@ -23,7 +23,7 @@ const stock = {
 } as EstateItem;
 
 const form = (giftDate: string, overrides: Partial<FormState> = {}): FormState => ({
-  ...INITIAL_FORM, giftDate, giftItems: [stock], specialTreatment: "family_business", ...overrides,
+  ...INITIAL_FORM, giftDate, giftItems: [stock], specialTreatment: "family_business", specialTreatmentDoneeAge: "30", specialTreatmentDonorAge: "65", ...overrides,
 });
 const zodMessages = (f: FormState): string[] => {
   const parsed = giftTaxInputSchema.safeParse(buildGiftTaxInput(f));
@@ -36,7 +36,7 @@ describe("본 건 — 총자산 미입력 가업 주식", () => {
     ["2014-01-01", true],
   ])("%s → 차단=%s (⑧·⑫·엔진 술어 같은 답)", (giftDate, blocked) => {
     const f = form(giftDate);
-    expect(findFamilyBusinessItemsMissingTotalAssets([stock], { specialTreatment: "family_business" }, giftDate).length > 0).toBe(blocked);
+    expect(findFamilyBusinessItemsMissingTotalAssets([stock], { specialTreatment: "family_business", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65 }, giftDate).length > 0).toBe(blocked);
     expect(validateStep(3, f) === MSG).toBe(blocked);
     expect(zodMessages(f).includes(MSG)).toBe(blocked);
   });
@@ -45,7 +45,7 @@ describe("본 건 — 총자산 미입력 가업 주식", () => {
 describe("동시증여 추가 건 — 첫 건 증여일로 판정", () => {
   const sub = (): GiftSubFormState => {
     const { simultaneousGiftForms: _omit, ...base } = INITIAL_FORM;
-    return { ...base, giftDate: "", donor: "grandparent", giftItems: [stock], specialTreatment: "family_business" };
+    return { ...base, giftDate: "", donor: "grandparent", giftItems: [stock], specialTreatment: "family_business", specialTreatmentDoneeAge: "30", specialTreatmentDonorAge: "65" };
   };
   it.each([
     ["2013-12-31", false],

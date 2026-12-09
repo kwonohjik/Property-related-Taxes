@@ -95,6 +95,8 @@ export function runEstateValuationSteps(
   // ─────────────────────────────────────────────
   let funeralDeduction = 0;
   let nonFuneralDebts = 0;
+  // 합산 입력(legacy debts) 공과금·채무 — 상속인별 배부 엔진이 법정상속분으로 나눈다(inheritance-tax.ts STEP 13)
+  let legacyAggregateDebts = 0;
 
   // H-33: 비거주자는 §14②에 따라 (1)해당재산 공과금·(2)국내재산 담보채무·(3)국내사업장 장부채무만 차감.
   //   장례비(§14①2호)·무담보 일반채무(financial·personal)는 §14②에 미열거 → 차감 불가.
@@ -149,6 +151,7 @@ export function runEstateValuationSteps(
     funeralDeduction = isNonResident ? 0 : fd.deduction;
     if (!isNonResident) allBreakdown.push(...fd.breakdown);
     nonFuneralDebts = isNonResident ? 0 : input.debts;
+    legacyAggregateDebts = nonFuneralDebts;
     allBreakdown.push({
       label: isNonResident ? "공과금·채무 — 비거주자 §14② 배제 (미분류 legacy 채무)" : "공과금·채무 차감",
       amount: -nonFuneralDebts,
@@ -256,6 +259,7 @@ export function runEstateValuationSteps(
     funeralDeduction,
     grossEstateValue,
     nonFuneralDebts,
+    legacyAggregateDebts,
     presumedDetail,
     presumedTotal,
     taxableEstateValue,

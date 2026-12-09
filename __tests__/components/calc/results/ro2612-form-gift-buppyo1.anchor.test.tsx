@@ -209,7 +209,7 @@ describe("(C) §71 감면 플래그 — 토지에만 (세액 변경)", () => {
 // (D) 가업승계 사업무관자산 비율분 — PDF 부표1 각주
 // ============================================================
 describe("(D) PDF 부표1 — 가업승계 비율분 각주", () => {
-  const FB = { isFiledOnTime: true, specialTreatment: "family_business", familyBusinessYears: 15 } as never;
+  const FB = { isFiledOnTime: true, specialTreatment: "family_business", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65, familyBusinessYears: 15 } as never;
   const fbStock = (over: Partial<EstateItem>) =>
     ({ id: "s", category: "unlisted_stock", name: "가업주식", marketValue: 5_000_000_000, ...over }) as EstateItem;
   const items = [fbStock({ corporateTotalAssets: 10_000_000_000, corporateNonBusinessAssets: { nonBusinessLand: 2_000_000_000 } })];

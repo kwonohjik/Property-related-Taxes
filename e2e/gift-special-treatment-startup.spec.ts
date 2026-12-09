@@ -69,6 +69,9 @@ test.describe("§30의5 창업자금 과세특례 + G-M8 신규 고용 토글", 
     // Step4: 조특법 과세특례 칩 펼침 → 창업자금 선택
     await page.getByText("조특법 과세특례 (§30의5·6)").click();
     await page.getByText("창업자금 증여세 과세특례 (§30의5)").click();
+    // 연령 요건(조특법 §30의5①·§30의6①) — 수증자·부모 증여일 현재 만 나이(미입력이면 계산 차단)
+    await page.getByTestId("gift-special-donee-age").fill("30");
+    await page.getByTestId("gift-special-donor-age").fill("65");
 
     // G-M7 투자완료 토글 ON
     await page.getByText("창업자금 투자 완료 (§30의5④)").click();

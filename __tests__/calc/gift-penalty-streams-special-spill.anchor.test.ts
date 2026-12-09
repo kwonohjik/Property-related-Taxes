@@ -50,6 +50,7 @@ const fbForm = (items: EstateItem[], over: Partial<FormState> = {}): FormState =
   donor: "father",
   specialTreatment: "family_business",
   familyBusinessYears: "15",
+  specialTreatmentDoneeAge: "30", specialTreatmentDonorAge: "65",
   giftItems: items,
   ...over,
 });
@@ -59,6 +60,7 @@ const startupForm = (items: EstateItem[], over: Partial<FormState> = {}): FormSt
   donor: "father",
   specialTreatment: "startup",
   startupInvestmentCompleted: true,
+  specialTreatmentDoneeAge: "30", specialTreatmentDonorAge: "65",
   giftItems: items,
   ...over,
 });
@@ -174,7 +176,7 @@ describe("동시증여 추가 건 — ⑧도 같은 술어로 막는다 (⑩ gif
           cash("s", 3_000_000_000, { isSpecialTreatmentAsset: true }),
           cash("o", 500_000_000, { isSpecialTreatmentAsset: false }),
         ],
-        { ...UNDER, specialTreatment: "startup", startupInvestmentCompleted: true },
+        { ...UNDER, specialTreatment: "startup", startupInvestmentCompleted: true, specialTreatmentDoneeAge: "30", specialTreatmentDonorAge: "65" },
       ),
     ],
   ];

@@ -607,5 +607,7 @@ export function calcGiftTaxTwoStream(
     ...partialResult,
     besshi10Rows,
     specialTreatmentType: input.creditInput?.specialTreatment, // M-3: §71② 연부연납 15년 구분 echo
+    // §71②2호가 「§30의6에 따른 과세특례를 적용받은 증여재산」 — 선택이 아니라 적격(연령·영위기간 등) 여부로 15년을 가른다
+    specialTreatmentEligible: specialStream.isEligible,
   };
 }

@@ -183,6 +183,16 @@ export interface FormState extends AppraisalFeeFormFields {
    * DecimalInput 규약 string. 빈값 → 엔진 기본 10년(300억 한도). family_business 선택 시 노출.
    */
   familyBusinessYears: string;
+  /**
+   * 특례 연령 요건(§30의5①·§30의6①) — 수증자 만 나이(DecimalInput 규약 string). 수증자 주민등록번호로 증여일 현재
+   * 만 나이를 알 수 있으면 그 값이 우선이다(`resolveSpecialTreatmentDoneeAge` — ④·⑧·⑤ 같은 fallback).
+   * optional — 옛 이력의 동시증여 추가 건은 키가 없다(빈값과 같게 읽는다).
+   */
+  specialTreatmentDoneeAge?: string;
+  /** 특례 연령 요건 — 증여자(부모) 증여일 현재 만 나이(string) */
+  specialTreatmentDonorAge?: string;
+  /** 2006.1.1.~2007.12.31. 창업자금 + 수증자 30세 미만 — 「혼인한 거주자」 (그 밖에는 ④가 걷어낸다) */
+  specialTreatmentDoneeMarried?: boolean;
   // 분납 (Step3 끝, 상증법 §70②) — 결정세액 미영향 투영, 별지10호 (52) 분납 연동
   /** 분납 신청 여부 */
   splitPaymentEnabled: boolean;
@@ -281,6 +291,9 @@ export const INITIAL_FORM: FormState = {
   startupInvestmentCompleted: false,
   startupNewHiresAtLeast10: false,
   familyBusinessYears: "",
+  specialTreatmentDoneeAge: "",
+  specialTreatmentDonorAge: "",
+  specialTreatmentDoneeMarried: false,
   splitPaymentEnabled: false,
   splitPaymentAmount: "",
   installmentEnabled: false,

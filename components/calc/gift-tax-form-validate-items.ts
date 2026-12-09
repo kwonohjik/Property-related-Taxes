@@ -3,30 +3,39 @@
  * 본 건(step 1·3)과 동시증여 추가 건(step 3 루프)이 함께 쓰는, ⑩·⑫와 같은 술어·문구의 검사들.
  */
 import type { FormState } from "@/components/calc/gift-tax-form-shared";
-import { parseDecimal } from "@/components/calc/inputs/DecimalInput";
 import { validateUnlistedStockV2 } from "@/lib/calc/inheritance-validate-unlisted";
 import { validateListedStockBesshi } from "@/lib/calc/inheritance-validate";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import { isSpecialTreatmentEligibleCategory } from "@/lib/tax-engine/gift-special-stream";
 import { SPECIAL_TREATMENT_CATEGORY_BLOCK_REASON } from "@/lib/tax-engine/gift-special-stream";
 import { findFamilyBusinessItemsMissingTotalAssets } from "@/lib/tax-engine/gift-family-business-asset-equivalent";
+import { buildSpecialTreatmentFacts } from "@/lib/calc/gift-special-treatment-facts";
+import { specialTreatmentAgeInputIssue } from "@/lib/calc/special-treatment-era-rule";
 
 /**
  * U-17 ⑧ — 가업승계 특례 주식의 법인 총자산 미입력 여부. 엔진 입력(④ buildGiftTaxInput)과 같은
- * allItems·specialTreatment·familyBusinessYears 파생으로 엔진 술어를 부른다. 증여일이 2014.1.1. 전이면 가업자산상당액이
+ * allItems·특례 요건 사실(buildSpecialTreatmentFacts — 영위기간·연령) 파생으로 엔진 술어를 부른다. 증여일이 2014.1.1. 전이면 가업자산상당액이
  * 없어 막지 않는다(⑫ 같은 술어 — 동시증여 추가 건은 호출부가 첫 건 증여일을 넣는다).
  */
 export function familyBusinessTotalAssetsMissing(
-  f: Pick<FormState, "giftItems" | "stockItems" | "specialTreatment" | "familyBusinessYears" | "giftDate">,
+  f: Pick<
+    FormState,
+    | "giftItems"
+    | "stockItems"
+    | "specialTreatment"
+    | "startupInvestmentCompleted"
+    | "familyBusinessYears"
+    | "giftDate"
+    | "doneeResidentNumber"
+    | "specialTreatmentDoneeAge"
+    | "specialTreatmentDonorAge"
+    | "specialTreatmentDoneeMarried"
+  >,
 ): boolean {
+  // 연령 요건 미충족·미입력도 미적격(총자산 미사용) — ④와 같은 요건 사실 변환
   return (
-    findFamilyBusinessItemsMissingTotalAssets([...f.giftItems, ...f.stockItems], {
-      specialTreatment: f.specialTreatment || undefined,
-      familyBusinessYears:
-        f.specialTreatment === "family_business" && f.familyBusinessYears !== ""
-          ? parseDecimal(f.familyBusinessYears)
-          : undefined,
-    }, f.giftDate).length > 0
+    findFamilyBusinessItemsMissingTotalAssets([...f.giftItems, ...f.stockItems], buildSpecialTreatmentFacts(f), f.giftDate)
+      .length > 0
   );
 }
 
@@ -85,4 +94,24 @@ export function ineligibleSpecialCategoryMessage(
   );
   if (ineligible.length === 0) return null;
   return `특례 귀속 불가 재산 ${ineligible.length}개 — ${SPECIAL_TREATMENT_CATEGORY_BLOCK_REASON[specialTreatment]}`;
+}
+
+/**
+ * §30의5①·§30의6① 연령 요건 — 특례를 골랐는데 증여일 시행본 요건을 판정할 만 나이가 비었으면 차단.
+ * ④(`buildSpecialTreatmentFacts` — 수증자 나이는 주민등록번호 증여일 기준 우선)와 같은 변환을 거쳐 ⑫
+ * `refineGiftDateEraInputs`와 같은 술어(`specialTreatmentAgeInputIssue`)를 부른다. 미충족은 막지 않는다(엔진 폴백).
+ * 동시증여 추가 건은 호출부가 첫 건 증여일을 넣는다(④와 같은 날짜).
+ */
+export function specialTreatmentAgeMissingMessage(
+  f: Pick<
+    FormState,
+    | "giftDate"
+    | "specialTreatment"
+    | "doneeResidentNumber"
+    | "specialTreatmentDoneeAge"
+    | "specialTreatmentDonorAge"
+    | "specialTreatmentDoneeMarried"
+  >,
+): string | null {
+  return specialTreatmentAgeInputIssue(f.specialTreatment, f.giftDate, buildSpecialTreatmentFacts(f))?.message ?? null;
 }

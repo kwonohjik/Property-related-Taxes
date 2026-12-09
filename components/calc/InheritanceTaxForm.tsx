@@ -59,7 +59,7 @@ import {
   validateLatePaymentFields,
 } from "@/lib/calc/inheritance-gift-filing-penalty-input";
 import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
-import { applyCorporateGiftTaxFallback } from "@/lib/calc/prior-gift-auto-tax";
+import { normalizeInheritancePriorGifts } from "@/lib/calc/prior-gift-auto-tax";
 import {
   suggestSpouseActualAmount,
   suggestNetFinancialAssets,
@@ -346,7 +346,9 @@ export function InheritanceTaxForm() {
     };
     // 영리법인 §3의2② 산출세액 상당액 진입 fallback (phase2-후속): cgct 미설정 + 가액 → autoCompute.
     // 표시 fallback(GiftRowEditor)과 동일 산식 — mirror 3중 single-source. store는 불변(엔진 전달용 정제).
-    const normalizedPriorGifts = applyCorporateGiftTaxFallback(form.priorGifts);
+    // 특례 행에 남은 예전 일반 산식 자동값 → 증여일 시행본 특례 자동값 (결정 2-2 ② — 표시 GiftRowEditor·AggregationSummary와 같은 헬퍼)
+    // 결과 화면·PDF(아래 InheritanceTaxResultView priorGifts)도 같은 정제본을 읽는다 — 명세의 기납부 칸 = 엔진 공제 입력.
+    const normalizedPriorGifts = normalizeInheritancePriorGifts(form.priorGifts);
     // ④ creditInput — 수동 항목은 isManualItemActive 게이팅 (⑧ validate와 동기화).
     // foreignTax / shortTermReinherit 비활성 시 해당 필드 undefined → validate §29·§30 검증 통과.
     // validate.ts의 if(foreignCreditInput) / if(shortTermCreditInput) 분기가 undefined를 무시하므로
@@ -517,7 +519,7 @@ export function InheritanceTaxForm() {
           heirs={form.heirs}
           debtItems={form.debtItems}
           estateItems={[...form.estateItems, ...form.stockItems]}
-          priorGifts={form.priorGifts}
+          priorGifts={normalizeInheritancePriorGifts(form.priorGifts)}
           exemptions={form.exemptionItems}
           deathDate={form.deathDate}
           presumedItems={form.presumedItems}

@@ -112,6 +112,15 @@ export interface GiftTaxCreditInput {
    * 미입력 시 10년으로 간주 (300억 한도).
    */
   familyBusinessYears?: number;
+  /**
+   * 특례 연령 요건(§30의5①·§30의6①) — 증여일 현재 수증자 만 나이(정수). 특례 선택 시에만 의미.
+   * 증여자 나이와 함께 미입력이면 요건을 확인할 수 없어 특례 불성립(일반 증여세 폴백 + 확인 필요 경고).
+   */
+  specialTreatmentDoneeAge?: number;
+  /** 특례 연령 요건 — 증여일 현재 증여자(부모) 만 나이(정수) */
+  specialTreatmentDonorAge?: number;
+  /** 2006.1.1.~2007.12.31. 창업자금 — 수증자가 「혼인한 거주자」인가(30세 미만이어도 충족). 그 밖 구간은 읽지 않는다 */
+  specialTreatmentDoneeMarried?: boolean;
 }
 
 /** 세액공제 계산 결과 (상속·증여 공통 구조) */

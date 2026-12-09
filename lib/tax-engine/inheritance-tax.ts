@@ -356,6 +356,12 @@ export function calcInheritanceTax(
         ),
         ...toCollateralDebtItems(collateralDebts),
       ],
+      // 공과금·채무 합산 입력(debtItems 없음·거주자) — 협의분할하지 않은 채무 항목처럼 법정상속분(민법 §1009)으로 배분.
+      //   대법원 97다8809 판결요지 [1]: 「금전채무와 같이 급부의 내용이 가분인 채무가 공동상속된 경우, 이는 상속 개시와
+      //   동시에 당연히 법정상속분에 따라 공동상속인에게 분할되어 귀속되는 것이므로, 상속재산 분할의 대상이 될 여지가 없다.」
+      //   섞인 공과금(국세)은 국세기본법 §24③·시행령 §11④ 비율과 다를 수 있다 — 배부표 고지(확인 필요).
+      //   종전엔 넘기지 않아 Σ상속인별 ④ = ④ + 합산 채무 → 간접배부 초과분을 영리법인 유증 몫·최다 상속인이 떠안음(RO2612 확인 필요 1).
+      aggregateDebt: estate.legacyAggregateDebts,
       // H-34/M-8: 장례비 인별 안분 단일진실 — 엔진 총액(§9② floor·한도·비거주자 반영) 주입
       funeralDeduction,
       priorGifts: cutoffFilteredGifts,

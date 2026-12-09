@@ -8,11 +8,12 @@
 
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { applyCorporateGiftTaxFallback } from "@/lib/calc/prior-gift-auto-tax";
+import { applySpecialPriorGiftTaxMigration } from "@/lib/calc/prior-gift-auto-tax";
 import { isWithin13Cutoff } from "@/lib/tax-engine/inheritance-gift-common";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 export function AggregationSummary({
-  gifts: inputGifts,
+  gifts: rawGifts,
   mode,
   deathDate,
 }: {
@@ -21,7 +22,9 @@ export function AggregationSummary({
   /** 상속세 모드 — 상속개시일. 있으면 §13 합산 기간(상속인 10년·비상속인 5년) 밖 증여를 합계에서 뺀다. */
   deathDate?: string;
 }) {
-  if (inputGifts.length === 0) return null;
+  if (rawGifts.length === 0) return null;
+  // 특례 행 예전 일반 산식 자동값 → 특례 자동값 — ④ buildInput과 같은 헬퍼 (결정 2-2 ②)
+  const inputGifts = mode === "inheritance" ? applySpecialPriorGiftTaxMigration(rawGifts) : rawGifts;
 
   // 상속세 모드: §13 합산 기간 밖 증여는 과세가액에 가산되지 않고 §28 공제 대상도 아니다.
   // 엔진 STEP 4와 같은 isWithin13Cutoff(단일 진실)로 거른다. 상속개시일이 없으면 기간을 가릴 수 없어 전부 합산한다.

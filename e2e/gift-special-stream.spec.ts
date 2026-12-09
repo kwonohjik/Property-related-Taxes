@@ -124,6 +124,9 @@ test.describe("조특법 특례 2-스트림 분리과세 UI", () => {
     // Step4: 조특 칩 펼침 → 창업자금 과세특례 선택
     await page.getByText("조특법 과세특례 (§30의5·6)").click();
     await page.getByText("창업자금 증여세 과세특례 (§30의5)").click();
+    // 연령 요건(조특법 §30의5①·§30의6①) — 수증자·부모 증여일 현재 만 나이(미입력이면 계산 차단)
+    await page.getByTestId("gift-special-donee-age").fill("30");
+    await page.getByTestId("gift-special-donor-age").fill("65");
 
     // 자동 귀속 안내 표시 확인 (자산 1개) — strict 모드: .first() 사용
     await expect(page.getByText("자동 귀속").first()).toBeVisible({ timeout: 5_000 });
@@ -173,6 +176,9 @@ test.describe("조특법 특례 2-스트림 분리과세 UI", () => {
     // Step4: 조특 칩 펼침 → 창업자금 과세특례 선택
     await page.getByText("조특법 과세특례 (§30의5·6)").click();
     await page.getByText("창업자금 증여세 과세특례 (§30의5)").click();
+    // 연령 요건(조특법 §30의5①·§30의6①) — 수증자·부모 증여일 현재 만 나이(미입력이면 계산 차단)
+    await page.getByTestId("gift-special-donee-age").fill("30");
+    await page.getByTestId("gift-special-donor-age").fill("65");
 
     // 자산 2개 → 멀티선택 카드 표시 확인
     await expect(

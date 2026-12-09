@@ -203,8 +203,11 @@ export function buildBuppyo2Data(
   //   (사전증여 A21 가산분이 있으면 그 행만, 상속재산 0).
   const sorted = sortHeirs(heirs).filter((h) => isStatutoryHeir(h) || isRenouncedHeir(h));
   const perHeir = result.heirAllocationResult?.perHeir ?? {};
+  // 「협의분할 미입력 자산은 명세(나)에서 생략」 안내 — 자산 기준. 엔진 플래그는 채무(합산 입력 포함)·추정상속
+  //   미분할에도 true라 그대로 쓰면 생략된 자산이 없는데도 안내가 나온다.
   const usedLegalShareFallback =
-    result.heirAllocationResult?.usedLegalShareFallback ?? false;
+    (result.heirAllocationResult?.usedLegalShareFallback ?? false) &&
+    estateItems.some((it) => !it.heirAllocations || it.heirAllocations.length === 0);
 
   // 법정상속분 (legatee·corporate 제외)
   const legal = computeLegalShares(heirs);

@@ -134,15 +134,20 @@ export function computeExemptByHeir(
  *   - H-34: 종전 debtItems만 참조 → 레거시 경로 funeral 미반영(각 상속인 과세가액상당액 과다).
  *   - M-8: 종전 Math.min만(500만 floor 미적용) → §9②1호 최소보장 소실. funeralDeduction 주입으로 정합.
  * 비-funeral 채무는 그대로. Σ debtByHeir == deductedBeforeAggregation(엔진 STEP3)과 정합.
+ *
+ * 공과금·채무 합산 입력(aggregateDebt — debtItems 없는 legacy debts)은 법정상속분(민법 §1009 · 대법원 97다8809)으로
+ * 나눠 4번째 맵에 둔다. 공과금·채무 구분이 없어 채무(§14①3호)·공과금(§14①1호) 맵에 섞지 않는다.
  */
 export function computeDebtByHeirWithFuneralCap(
   debtItems: DebtItem[],
   legalShares: LegalShareResult,
   funeralDeduction: number,
+  aggregateDebt = 0,
 ): {
   debtPrincipalByHeir: Map<string, number>; // ㉡ 채무 §14①3호 (financial+personal)
   publicChargeByHeir: Map<string, number>; // ㉡ 공과금 §14①1호 (tax)
   funeralByHeir: Map<string, number>; // ㉡ 장례비 §14①2호 (funeral, Σ==funeralDeduction)
+  aggregateDebtByHeir: Map<string, number>; // ㉡ 공과금·채무 합산 입력 (법정상속분)
 } {
   // ㉡ 분리 — 채무(financial+personal)와 공과금(tax) 별도 안분.
   const principalItems = debtItems.filter(
@@ -162,7 +167,10 @@ export function computeDebtByHeirWithFuneralCap(
       : distributeByLegalShares(funeralDeduction, legalShares);
   const funeralByHeir = scaleMapToTotal(funeralRawByHeir, funeralDeduction);
 
-  return { debtPrincipalByHeir, publicChargeByHeir, funeralByHeir };
+  const aggregateDebtByHeir =
+    aggregateDebt > 0 ? distributeByLegalShares(aggregateDebt, legalShares) : new Map<string, number>();
+
+  return { debtPrincipalByHeir, publicChargeByHeir, funeralByHeir, aggregateDebtByHeir };
 }
 
 /**

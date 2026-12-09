@@ -25,13 +25,23 @@ export function computeAutoMinor(
   residentNumber: string | undefined,
   baseDate: string | undefined,
 ): boolean | null {
+  const age = residentAgeAt(residentNumber, baseDate);
+  if (age === null || !baseDate) return null;
+  return age < civilAdultAge(baseDate); // 민법 §4 (생일 당일=성년)
+}
+
+/**
+ * 주민번호 앞 7자리 + 기준일 → 그날 만 나이(민법 §158 — 출생일 산입, 생일 당일에 한 살).
+ * 파싱 불가·기준일 부재·잘못된 날짜면 null.
+ */
+export function residentAgeAt(residentNumber: string | undefined, baseDate: string | undefined): number | null {
   const parsed = parseResidentNumber(residentNumber ?? "");
   if (!parsed || !baseDate) return null;
-  // parseISO로 통일 — base·birth 모두 로컬 자정 기준(타임존 일관성). 잘못된 형식은 Invalid Date.
+  // parseISO로 통일 — base·birth 모두 UTC 자정. 잘못된 형식은 Invalid Date.
   const base = parseISO(baseDate);
   const birth = parseISO(parsed.birthDate);
   if (isNaN(base.getTime()) || isNaN(birth.getTime())) return null;
-  return differenceInYears(base, birth) < civilAdultAge(baseDate); // 민법 §4 (생일 당일=성년)
+  return differenceInYears(base, birth);
 }
 
 /**

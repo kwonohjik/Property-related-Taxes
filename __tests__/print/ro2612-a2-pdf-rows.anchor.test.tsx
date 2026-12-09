@@ -149,7 +149,7 @@ describe("pdf-core-11·13 — 증여세 계산 내역", () => {
         { id: "cash", category: "cash", name: "현금", marketValue: 100_000_000, isSpecialTreatmentAsset: false },
         { id: "fund", category: "cash", name: "창업자금", marketValue: 1_000_000_000, isSpecialTreatmentAsset: true },
       ],
-      creditInput: { isFiledOnTime: false, specialTreatment: "startup" },
+      creditInput: { isFiledOnTime: false, specialTreatment: "startup", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65 },
     });
     expect(r.specialStreamTax).toBe(50_000_000);
     const t = doc({ taxType: "gift", resultData: r, selectedSectionIds: ["tax-summary"] });
