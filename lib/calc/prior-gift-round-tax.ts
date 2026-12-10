@@ -45,15 +45,25 @@
  *     · 있음 → result.taxBase − 앞 회차 몫. 앞 회차 몫 = 직전 행(matched[0]) giftTaxBase − (drop-out이면 탈락 행 giftTaxBase).
  *       ⚠️ 전제: 직전 행 giftTaxBase = 그 회차 신고서의 합산 과세표준(증여 모드 ⑧·⑫가 동일 그룹 비특례 행에 요구 —
  *       gift-required-inputs.ts). 자기 회차분만 넣고 저장한 이력이면 뺄셈 결과가 커진다(그 이력의 §58도 같은 전제).
- *     · drop-out이면서 그 앞 회차 몫 ≥ 직전 행 giftAmount(그 회차가 당시 공제를 못 받음) → 기존 결정(가액 비율 안분 —
- *       엔진 `resolveEffectivePriorAggregation`·`freedDeductionTaxBase`와 같은 규칙). ⚠️ 해석 계열 차이(서면4팀-916 공제
- *       미적용=가액 그대로, 법규과-2208(2026.8.25.) 실제 적용 공제만 차감) — 확인 필요.
+ *     · drop-out이면서 앞 회차 몫 ≥ 합산된 앞 회차 가액 합(앞 회차 전부가 당시 공제를 못 받음) → 기존 결정(가액 비율 안분 —
+ *       증여 §58② 엔진 `resolveEffectivePriorAggregation`과 같은 규칙). 일부만 공제를 받은 혼합은 뺄셈.
+ *       ⚠️ 상속 엔진 자동 도출(`derivePriorGiftTaxBase`·`freedDeductionTaxBase`)은 같은 사실에서 뺄셈값을 낸다(실측: 1차 3억
+ *       2015·2차 2억 2016·3차 2억 2025 → 3차 150,000,000, 이 경로 175,000,000) — 같은 상속 사실이 이력 불러오기와 직접 입력
+ *       자동 도출에서 다른 세액이 된다. ⚠️ 해석 계열 차이(서면4팀-916 공제 미적용=가액 그대로, 법규과-2208(2026.8.25.) 실제
+ *       적용 공제만 차감) — 확인 필요(별건).
  *     · 상하한 min(증여재산가액, max(0, ·)).
  *   제외(후보에서 빼고 사유 — 근거 없는 값을 만들지 않는다):
  *     · 직전 행(또는 drop-out 탈락 행) giftTaxBase가 숫자가 아닌 옛 이력 → result_missing.
- *     · 앞 회차 합산에 사망한 다른 증여자(부·모 등)의 증여가 섞인 이력(엔진 priorRoundHadDeceasedExclusion) — 사용자 결정 3-3.
+ *     · 앞 회차 합산에 사망한 다른 증여자의 증여가 섞인 이력(엔진 priorRoundHadDeceasedExclusion) — 사용자 결정 3-3(부·모).
+ *       엔진 플래그가 서는 조부모(B)·배우자(C) 그룹도 같은 사유로 뺀다(다른 증여자 문구) — 부·모로만 좁히면 직전 행 ⑤(사망분
+ *       포함)를 그대로 빼 그 회차분이 근거 없이 작아진다(실측: 조부모 1억×3회차 → 0원). 메인 확인 필요.
  *     · 합산된 앞 회차에 §71 감면 농지(과세부분 ㉯) 행이 있는 이력 — 직전 행 giftTaxBase는 전액 기준인데 이번 합산은 ㉯만
  *       더해 뺄셈이 맞지 않는다(Pre-Do 실측: 이력 5억·㉯ 1억 → 2억 회차가 0원) — 확인 필요.
+ *   ⚠️ 제외하지 않은 같은 종류 불일치: 합산된 앞 회차가 부담부증여 이력이면 그 행 giftAmount는 채무 차감 전 증여재산가액
+ *     (grossGiftValue)이라 이번 합산 ⑤에는 총액으로, 직전 행 giftTaxBase(⑤)에는 순액으로 들어가 뺄셈 두 항의 기준이 어긋난다
+ *     (실측: 3억 2015 → 아파트 2억·채무 1억 2016 → 2억 2025 — 3차 행 200,000,000, 서면4팀-916 기준 150,000,000). 증여 모드
+ *     이력 행 가액을 §47② 합산에 총액으로 쓰는 것 자체가 이번 변경 전부터 있던 문제다 — 확인 필요(별건). PriorGift에 채무
+ *     필드가 없어 이 파일에서 가려낼 근거가 없다.
  *   증여 모드는 roundTaxBase를 만들지 않는다(§58② 분자는 직전 합산 ⑤ — gift-prior-aggregation.ts priorAddedTaxBase).
  */
 
@@ -187,8 +197,11 @@ function inheritanceRoundTaxBase(
   if (rows.some((p) => priorAggregatedValue(p) !== p.giftAmount)) return "farmland";
 
   let priorShare = prev.giftTaxBase - (dropped?.giftTaxBase ?? 0);
-  if (dropped && priorShare >= prev.giftAmount) {
-    // 사용자 결정 3-4 — 그 앞 회차가 당시 공제를 못 받았다: 기존 결정(가액 비율 안분)을 엔진 그대로 쓴다. 해석 계열 차이 — 확인 필요
+  if (dropped && priorShare >= agg.totalAmount) {
+    // 사용자 결정 3-4 — 합산된 앞 회차 전부가 당시 공제를 못 받았다(앞 회차 몫 ≥ 그 가액 합 — 농지 행은 위에서 제외해
+    // totalAmount = 가액 합): 기존 결정(가액 비율 안분)을 증여 엔진 그대로 쓴다. 해석 계열 차이 — 확인 필요.
+    // 일부만 공제를 받은 혼합이면 뺄셈(실측 M 사례 180,000,000 — 서면4팀-916·상속 엔진 자동 도출과 같은 값). 앞 회차가
+    // 1건이면 totalAmount = 그 행 가액이라 수정 전(직전 행 가액 비교)과 같다.
     const net = result.netCurrentGiftValue;
     if (typeof net !== "number") return "echo_missing";
     priorShare = resolveEffectivePriorAggregation(agg, result.taxBase as number, net).priorAddedTaxBase;

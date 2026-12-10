@@ -30,11 +30,13 @@ import { candidateToPriorGifts } from "@/lib/calc/prior-gift-lookup";
 import { filterInheritancePriorGiftCandidates } from "@/lib/calc/prior-gift-lookup";
 import { filterPriorGiftCandidates } from "@/lib/calc/prior-gift-lookup";
 import { DECEASED_PRIOR_ROUND_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-round-tax";
+import { DECEASED_PRIOR_ROUND_OTHER_DONOR_MESSAGE } from "@/lib/calc/prior-gift-round-tax";
 import { FARMLAND_PRIOR_ROUND_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-round-tax";
 import { ROUND_TAX_BASE_ECHO_MISSING_MESSAGE } from "@/lib/calc/prior-gift-round-tax";
 import type { CalculationRecord } from "@/lib/storage/types";
 import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
 import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
+import { inheritanceTaxInputSchema } from "@/lib/validators/property-valuation-input";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -123,6 +125,16 @@ function inheritance(rows: PriorGift[], land: number, death = DEATH) {
   };
 }
 const bases = (rows: PriorGift[]) => rows.map((g) => g.giftTaxBase);
+/** ⑫ — 사전증여 행 giftTaxBase 경로 이슈만(다른 필드 이슈는 이 파일 범위 밖) */
+function zodTaxBaseIssues(rows: PriorGift[]): string[] {
+  const parsed = inheritanceTaxInputSchema.safeParse(JSON.parse(JSON.stringify({
+    decedentType: "resident", deathDate: DEATH, estateItems: [{ id: "land", category: "real_estate_land", name: "토지", marketValue: 20 * EOK }],
+    debtItems: [], funeralExpense: 0, funeralIncludesBongan: false, debts: 0, exemptions: [], preGiftsWithin10Years: rows, heirs: HEIRS,
+    deductionInput: { heirs: HEIRS, netFinancialAssets: 0, cohabitHouseStdPrice: 0, farmingAssetValue: 0, familyBusinessValue: 0 },
+    creditInput: { priorGifts: rows, isFiledOnTime: true },
+  })));
+  return parsed.success ? [] : parsed.error.issues.map((i) => i.path.join(".")).filter((p) => p.endsWith("giftTaxBase"));
+}
 
 // ── 이력 ──
 const H1 = rec("H1", gift("2020-03-01", "father", 2 * EOK));
@@ -284,6 +296,52 @@ describe("[RTB-1] 상속 모드 행 giftTaxBase = 그 회차 과세표준 — �
     expect(rows.every((g) => (g.giftTaxBase ?? 0) <= g.giftAmount)).toBe(true);
     expect(inheritance(rows, 20 * EOK).finalTax).toBe(39_285_000);
   });
+
+  it("3회차 + drop-out 혼합(앞 회차 M1은 당시 공제 3천만, M0는 0): C 행 180,000,000 = 합산 ⑤ − (직전 ⑤ − 탈락 ⑤) — 안분 아님", () => {
+    // 리뷰 반영: 안분 분기 조건을 「합산된 앞 회차 전부가 당시 공제를 못 받음」(앞 회차 몫 ≥ 합산 앞 회차 가액 합)으로 고쳤다.
+    //   수정 전(직전 행 가액 1억과만 비교) 3.7억 ≥ 1억이라 안분 → 550,000,000 − 550,000,000 × 4억/6억 = 183,333,334.
+    //   서면4팀-916(C 당시 적용 공제 2천만 차감) = 180,000,000 · 엔진 derivePriorGiftTaxBase(같은 네 행) C = 180,000,000.
+    const Dd = rec("Dd", gift("2014-06-01", "father", 20_000_000)); // 상속·C 합산 10년 밖(탈락 행)
+    const M1 = rec("M1", gift("2016-01-01", "father", 3 * EOK, giftRows([Dd], "2016-01-01", "father", ["Dd"])));
+    const M0 = rec("M0", gift("2020-01-01", "father", 1 * EOK, giftRows([Dd, M1], "2020-01-01", "father", ["M1", "Dd"])));
+    const C = rec(
+      "C",
+      gift("2025-03-01", "father", 2 * EOK, [
+        ...giftRows([M1, M0], "2025-03-01", "father", ["M0", "M1"]),
+        ...giftRows([Dd], "2020-01-01", "father", ["Dd"]),
+      ]),
+    );
+    const tb = (r: CalculationRecord) => (r.resultData as unknown as { taxBase: number }).taxBase;
+    expect([M1, M0, C].map(tb)).toEqual([270_000_000, 370_000_000, 550_000_000]);
+    const rows = inhRows([Dd, M1, M0, C], ["M1", "M0", "C"]);
+    expect(bases(rows)).toEqual([270_000_000, 100_000_000, 180_000_000]); // 수정 전 C 183,333,334
+    const r = inheritance(rows, 3 * EOK);
+    expect(r.taxBase).toBe(550_000_000); // 수정 전 553,333,334(§24 3호 한도 — 행 과세표준이 그대로 더해진다)
+    expect(r.heirFinal.a).toBe(0); // 수정 전 970,000
+  });
+
+  it("상한(가액) — 직전 행 giftTaxBase가 자기 회차분만인 이력: 합산 ⑤ − 앞 회차 몫(4.5억) > 가액 → 행 = 가액 200,000,000 · ⑧·⑫ 통과", () => {
+    // 헤더 전제(직전 행 giftTaxBase = 합산 과세표준)가 깨진 이력. min(증여재산가액, ·) 상한이 없으면 4.5억이 행에 들어가
+    // 별건 3 단계 2 술어(과세표준 > 증여재산가액)에 막힌다 — 「이력 행은 그 술어에 안 걸린다」의 근거가 이 상한이다.
+    const K3 = rec(
+      "K3",
+      gift("2021-03-01", "father", 2 * EOK, [
+        { giftDate: "2018-03-01", isHeir: true, giftAmount: 1 * EOK, giftTaxPaid: 0, giftTaxBase: 1 * EOK, computedTax: 10_000_000, donor: "father" } as PriorGift,
+        { giftDate: "2016-03-01", isHeir: true, giftAmount: 3 * EOK, giftTaxPaid: 0, giftTaxBase: 250_000_000, computedTax: 40_000_000, donor: "father" } as PriorGift,
+      ]),
+    );
+    expect((K3.resultData as unknown as { taxBase: number }).taxBase).toBe(550_000_000);
+    const rows = inhRows([K3], ["K3"]);
+    expect(bases(rows)).toEqual([200_000_000]);
+    expect(rows[0].giftAmount).toBe(200_000_000);
+    expect(inheritance(rows, 20 * EOK).v8).toBeNull();
+    expect(zodTaxBaseIssues(rows)).toEqual([]);
+    // 대조(헬퍼가 비어 있지 않음): 상한이 없었다면 들어갔을 4.5억 행은 ⑫ 두 목록에서 막힌다
+    expect(zodTaxBaseIssues([{ ...rows[0], giftTaxBase: 450_000_000 }])).toEqual([
+      "preGiftsWithin10Years.0.giftTaxBase",
+      "creditInput.priorGifts.0.giftTaxBase",
+    ]);
+  });
 });
 
 describe("[RTB-2] 상속 모드 후보 제외 — 그 회차 과세표준을 만들 근거가 없는 이력", () => {
@@ -342,6 +400,41 @@ describe("[RTB-2] 상속 모드 후보 제외 — 그 회차 과세표준을 만
       { calculationId: "FA2", reason: "round_tax_base_unresolved", message: `FA2: ${FARMLAND_PRIOR_ROUND_HISTORY_MESSAGE}` },
     ]);
   });
+
+  it("drop-out 탈락 행 giftTaxBase 없는 옛 이력 → result_missing(새 문구) — 앞 회차 몫을 직전 ⑤ 전체로 읽지 않는다", () => {
+    const [d1Row] = giftRows([D1], "2016-01-01", "father", ["D1"]);
+    const { giftTaxBase: _omit, ...d1NoBase } = d1Row;
+    void _omit;
+    const ND = rec(
+      "ND",
+      gift("2023-01-01", "father", 2 * EOK, [...giftRows([D1, D2], "2023-01-01", "father", ["D2"]), d1NoBase as PriorGift]),
+    );
+    const { candidates, warnings } = inhLookup([ND]);
+    expect(candidates).toEqual([]);
+    expect(warnings).toEqual([{ calculationId: "ND", reason: "result_missing", message: `ND: ${ROUND_TAX_BASE_ECHO_MISSING_MESSAGE}` }]);
+  });
+
+  it("조부모 이력(그룹 B): 앞 회차가 사망한 조부모 증여를 합산한 다층 → 제외(다른 증여자 문구) · 증여 모드는 그대로 후보", () => {
+    // 사용자 결정 3-3(부·모)과 같은 사유를 엔진 priorRoundHadDeceasedExclusion이 서는 그룹(A·B·C) 전체에 적용한다.
+    // 수정 전 origin/master 527d3b72d에서 G3은 grandparentMixNotice를 단 후보였다(행동 변화 — 보고). 부·모로만 좁히면
+    // 앞 회차 몫 = 직전 행 ⑤ 150,000,000(사망분 포함)을 빼 그 회차분이 0원이 된다(실측 — 합산 ⑤도 150,000,000).
+    const G1 = rec("G1", gift("2016-01-01", "grandparent", 1 * EOK));
+    const G2 = rec("G2", gift("2018-01-01", "grandparent", 1 * EOK, giftRows([G1], "2018-01-01", "grandparent", ["G1"])));
+    const G3 = rec(
+      "G3",
+      gift("2023-01-01", "grandparent", 1 * EOK, [
+        ...giftRows([G1, G2], "2023-01-01", "grandparent", ["G2"]),
+        ...giftRows([G1], "2018-01-01", "grandparent", ["G1"]).map((g) => ({ ...g, donorDeceasedDate: "2020-01-01" })),
+      ]),
+    );
+    const { candidates, warnings } = inhLookup([G3]);
+    expect(candidates).toEqual([]);
+    expect(warnings).toEqual([
+      { calculationId: "G3", reason: "round_tax_base_unresolved", message: `G3: ${DECEASED_PRIOR_ROUND_OTHER_DONOR_MESSAGE}` },
+    ]);
+    const giftMode = filterPriorGiftCandidates([G3], "2024-06-01", null, [], "grandparent");
+    expect(giftMode.candidates.map((c) => c.calculationId)).toEqual(["G3"]);
+  });
 });
 
 describe("[RTB-3] 증여 모드·영리법인 경로 불변 — 합산 ⑤ 그대로", () => {
@@ -358,3 +451,4 @@ describe("[RTB-3] 증여 모드·영리법인 경로 불변 — 합산 ⑤ 그�
     expect(bases(candidateToPriorGifts(c, { asCorporate: true }))).toEqual([450_000_000]);
   });
 });
+
