@@ -20,6 +20,7 @@ import type {
   PropertyHeir,
 } from "./property-object.types";
 import type { LandDemolishedVerdictEcho } from "../separate-aggregate-land";
+import type { PropertyJeonseFraudInput, PropertyJeonseFraudResultFields } from "./property-jeonse-fraud.types";
 import type { SeparateTaxationCategory } from "../separate-taxation-classify";
 import type { PropertyDemolishedKind } from "../property-separate-requirements";
 import type { PropertyRequirementFact } from "../property-separate-requirements";
@@ -74,7 +75,7 @@ export type LandTaxType =
 /**
  * 재산세 메인 계산 입력 (지방세법 §110)
  */
-export interface PropertyTaxInput {
+export interface PropertyTaxInput extends PropertyJeonseFraudInput {
   /** 물건 유형 */
   objectType: PropertyObjectType;
 
@@ -566,7 +567,7 @@ export interface PropertyLandSplitResult {
  *   - taxBase       : 재산세 과세표준 → 종부세 비율 안분에 사용
  *   - determinedTax : 재산세 부과세액 → 종부세 재산세공제에 사용
  */
-export interface PropertyTaxResult {
+export interface PropertyTaxResult extends PropertyJeonseFraudResultFields {
   // ── 과세표준 ──
   /** 공정시장가액비율 적용 전 공시가격 */
   publishedPrice: number;

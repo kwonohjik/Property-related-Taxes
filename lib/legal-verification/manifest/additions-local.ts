@@ -439,6 +439,17 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    /** 전세사기피해주택 재산세 경감(§36의4②) — 최초 납세의무 성립일부터 3년 · 전용 60㎡ 이하 50% / 초과 25% (조회 2026-12-10) */
+    id: "PROPERTY.JEONSE_FRAUD_VICTIM_HOUSE",
+    citation: "지방세특례제한법 §36의4",
+    keywords: [
+      "재산세 납세의무가 최초로 성립하는 날부터 3년간",
+      "전용면적 60제곱미터 이하인 전세사기피해주택에 대해서는 재산세의 100분의 50을 경감한다",
+      "전용면적 60제곱미터 초과인 전세사기피해주택에 대해서는 재산세의 100분의 25를 경감한다",
+    ],
+    keywordMode: "ALL",
+  },
+  {
     id: "LOCAL_SPECIAL.CULTURE_ARTS",
     citation: "지방세특례제한법 §52",
     keywords: ["문화예술단체", "문화예술사업에 직접 사용", "체육단체", "취득세를"],
