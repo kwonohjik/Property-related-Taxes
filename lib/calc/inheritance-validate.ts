@@ -21,6 +21,7 @@ import { priorGiftsSpecialTreatmentDoneeError } from "./special-treatment-era-ru
 import { inheritancePriorGiftsSpecialExclusionError } from "./special-treatment-exclusion-rule";
 import { inheritancePriorGiftsSpecialDoneeError } from "./special-treatment-relation-rule";
 import { priorGiftsSpecialDirectTaxError } from "./prior-gift-auto-tax";
+import { priorGiftsDateError } from "./prior-gift-date-rule";
 import { FAMILY_BUSINESS_MULTI_DONEE_MESSAGE } from "./inheritance-required-inputs";
 import { presumedEraIssue } from "@/lib/tax-engine/presumed-inheritance";
 import type {
@@ -116,6 +117,11 @@ export function validateInheritanceTaxInput(
 ): string | null {
   if (!input.deathDate) return "상속개시일을 입력하세요.";
   if (deathDateBelowTaxFloor(input.deathDate)) return PRE_1997_INHERITANCE_TAX_MESSAGE;
+  // 사전증여 행 증여일 공란·상속개시일보다 뒤(상증법 §13① 「상속개시일 전」 — 같은 날은 허용) — ⑫와 같은 술어·문구(두 목록)
+  const priorDateErr =
+    priorGiftsDateError(input.preGiftsWithin10Years, input.deathDate, "inheritance") ??
+    priorGiftsDateError(input.creditInput?.priorGifts, input.deathDate, "inheritance");
+  if (priorDateErr) return priorDateErr;
   // 법률 제6048호 부칙 §5 1호 — ⑫와 같은 술어
   if (inheritancePre2000GiftsOver30B(input.deathDate, input.preGiftsWithin10Years)) return PRE_2000_GIFTS_OVER_30B_MESSAGE;
   // 구 상증법 §28② 시기 × 영리법인 수증 — ⑫와 같은 술어

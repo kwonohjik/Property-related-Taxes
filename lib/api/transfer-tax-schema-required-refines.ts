@@ -45,6 +45,7 @@ import { employeeHousingUsageStatusConflict } from "@/lib/calc/employee-housing-
 import { employeeHousingUsageStatusIssue } from "@/lib/calc/employee-housing-usage-status";
 import { duplicateUnavoidableOutsideCapitalRows } from "@/lib/calc/house-row-required-issues";
 import { duplicateUnavoidableOutsideCapitalMessage } from "@/lib/calc/house-row-required-issues";
+import { priorGiftDateAfterIssue } from "@/lib/calc/prior-gift-date-rule";
 
 type Issue = (path: (string | number)[], message: string) => void;
 const issuer = (ctx: z.RefinementCtx): Issue => (path, message) =>
@@ -559,6 +560,35 @@ function successorResidenceZodMessage(months: number, max: number, subjectLabel 
   );
 }
 
+type BgPriorRows = { priorGiftsWithin10Years?: ReadonlyArray<{ giftDate: string }> } | null | undefined;
+
+/**
+ * 부담부증여 사전증여 행 증여일 > 증여일(= 양도일 — 엔진 `transfer-tax-burdened-gift-step.ts`·합산 info route 모두 transferDate) 차단.
+ * ⑧ `validateBurdenedGiftAsset`은 자산(주·컴패니언·지분 카드)마다 돌므로 ⑫도 사전증여를 싣는 진입점을 전부 본다 —
+ * 주 info · 합산 info(`burdenedGiftWholeInfo` — 주 자산 사전증여를 물려받음) · 컴패니언 · 일반건물 지분 카드. 같은 날은 허용(상증법 §47②).
+ */
+export function refineBgPriorGiftDates(
+  data: {
+    transferDate?: string;
+    burdenedGiftInfo?: BgPriorRows;
+    burdenedGiftWholeInfo?: BgPriorRows;
+    companionAssets?: ReadonlyArray<{ burdenedGiftInfo?: BgPriorRows }>;
+    generalBuildingShares?: ReadonlyArray<{ burdenedGiftInfo?: BgPriorRows }> | null;
+  },
+  ctx: z.RefinementCtx,
+) {
+  const issue = issuer(ctx);
+  const check = (info: BgPriorRows, base: (string | number)[]) =>
+    (info?.priorGiftsWithin10Years ?? []).forEach((p, i) => {
+      const m = priorGiftDateAfterIssue(p.giftDate, data.transferDate, "gift");
+      if (m) issue([...base, "priorGiftsWithin10Years", i, "giftDate"], m);
+    });
+  check(data.burdenedGiftInfo, ["burdenedGiftInfo"]);
+  check(data.burdenedGiftWholeInfo, ["burdenedGiftWholeInfo"]);
+  (data.companionAssets ?? []).forEach((c, i) => check(c.burdenedGiftInfo, ["companionAssets", i, "burdenedGiftInfo"]));
+  (data.generalBuildingShares ?? []).forEach((s, i) => check(s.burdenedGiftInfo, ["generalBuildingShares", i, "burdenedGiftInfo"]));
+}
+
 /** 단건·다건 자산 공용 진입점 — `propertySchema`·`propertyItemSchema` superRefine에서 부른다. */
 export function refinePropertyRequiredInputs(
   data: PrimaryLike &
@@ -568,6 +598,7 @@ export function refinePropertyRequiredInputs(
 ) {
   refineHouseExclusionInputs(data.houses, ctx, data.transferDate, data.sellingHouseId);
   refineBurdenedGiftInputs(data, ctx);
+  refineBgPriorGiftDates(data as Parameters<typeof refineBgPriorGiftDates>[0], ctx); // 사전증여 증여일 > 증여일(= 양도일) — 모든 진입점
   refineBgDonorBuilt(data as Parameters<typeof refineBgDonorBuilt>[0], ctx); // 부담부증여 × 증여자 신축·증축 (PR-4)
   refineGbBgCarryoverBundled(data as Parameters<typeof refineGbBgCarryoverBundled>[0], ctx); // 일반건물 부담부증여 × 이월과세 × 묶음 (F27 B PR-3)
   refineGbBgCarryoverParts(data as Parameters<typeof refineGbBgCarryoverParts>[0], ctx); // 일반건물 부담부증여 × 이월과세 파트 정합 (gb-bg-part-carryover-calc)

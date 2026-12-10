@@ -38,6 +38,7 @@ import {
 } from "./burdened-gift-right-valuation";
 import { ASSET_KIND_LABELS } from "@/components/calc/transfer/asset-labels";
 import { isBgSuccessorRight } from "./transfer-successor-right";
+import { priorGiftDateAfterIssue } from "./prior-gift-date-rule";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 import {
   BG_PRESUMED_LABEL,
@@ -691,6 +692,9 @@ export function validateBurdenedGiftAsset(
     }
     // §58 Phase A — 유효 사전증여 행은 당시 산출세액·과세표준 입력 필수 (미입력 시 공제 누락·이중과세)
     if (hasDate && amount > 0) {
+      // 증여일(= 양도일)보다 뒤인 행(상증법 §47② — 같은 날은 허용) — ⑫ refineBgPriorGiftDates와 같은 술어·문구
+      const after = priorGiftDateAfterIssue(row.giftDate, formTransferDate, "gift");
+      if (after) return fieldError(`bgPriorGifts.${i}.giftDate`, `${label}: 사전증여 #${i + 1} — ${after}`);
       if ((parseAmount(row.computedTax) || 0) <= 0) {
         return fieldError(`bgPriorGifts.${i}.computedTax`, `${label}: 사전증여 #${i + 1} — §58 기납부세액공제 적용을 위해 당시 산출세액을 입력하세요.`);
       }

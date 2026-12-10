@@ -56,6 +56,7 @@ import { MinorAtGiftToggleBlock } from "@/components/calc/prior-gift/MinorAtGift
 import { GiftRowBesshiSection } from "@/components/calc/prior-gift/GiftRowBesshiSection";
 import { GiftRowSpecialNotices } from "@/components/calc/prior-gift/GiftRowSpecialNotices";
 import { GiftRowPre1999Notice } from "@/components/calc/prior-gift/GiftRowGiftAmounts";
+import { GiftRowDateNotice } from "@/components/calc/prior-gift/GiftRowDateNotice";
 import { GiftRowTaxBaseBlock } from "@/components/calc/prior-gift/GiftRowGiftAmounts";
 import { GiftRowGenerationSkipBlock } from "@/components/calc/prior-gift/GiftRowGiftAmounts";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
@@ -91,6 +92,8 @@ export interface GiftRowEditorProps {
   /** 증여세 모드 — 이번 증여자·증여일. «같은 사람인가» 질문의 노출 조건 */
   currentDonor?: GiftDonorRelation;
   currentGiftDate?: string;
+  /** 상속세 모드 — 상속개시일. 증여일 칸 아래 개시일 뒤·같은 날 안내 */
+  currentDeathDate?: string;
 }
 
 export function GiftRowEditor({
@@ -107,6 +110,7 @@ export function GiftRowEditor({
   nomineeAggregation = false,
   currentDonor,
   currentGiftDate,
+  currentDeathDate,
 }: GiftRowEditorProps) {
   const set = (patch: Partial<PriorGift>) => onUpdate({ ...gift, ...patch });
 
@@ -327,6 +331,7 @@ export function GiftRowEditor({
           onChange={handleGiftDateChange}
         />
       </div>
+      <GiftRowDateNotice giftDate={gift.giftDate} baseDate={showGiftPhaseA ? currentGiftDate : currentDeathDate} mode={showGiftPhaseA ? "gift" : "inheritance"} />
       {showGiftPhaseA && <GiftRowPre1999Notice giftDate={gift.giftDate} />}
 
       {/* 증여자(donor) — 증여세 모드 전용. 증여일 직후 배치 = "누가 줬나" 단일 입력.
