@@ -41,6 +41,18 @@ export const LOCAL_DECREE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    /** acquisition.ts `BIRTH_CHILDCARE_ONE_HOUSE` — 출산·양육 감면의 1가구 1주택 정의 (조회 2026-12-10, 시행 2026-12-03) */
+    id: "LOCAL_DECREE.BIRTH_CHILDCARE_ONE_HOUSE",
+    citation: "지방세특례제한법 시행령 §17의4①",
+    keywords: [
+      "출산ㆍ양육을 위한 주택 취득세 감면 요건",
+      "주택 취득자와 같은 세대별 주민등록표에 기재되어 있는 가족(동거인은 제외한다)",
+      "취득자의 미혼인 30세 미만의 직계비속",
+      "주택의 부속토지만을 소유하고 있는 경우에도 주택을 소유한 것으로 본다",
+    ],
+    keywordMode: "ALL",
+  },
+  {
     /** acquisition.ts `ACTUAL_PRICE_SCOPE` — 사실상취득가격의 범위(포함 ①·제외 ②·지급자 ③). 본문 실측 2026-12-10(시행 2026-12-03). */
     id: "LOCAL_DECREE.ACTUAL_PRICE_SCOPE",
     citation: "지방세법 시행령 §18",

@@ -6,6 +6,7 @@
  */
 
 import { ACQUISITION } from "./legal-codes";
+import { ACQUISITION_REDUCTION_NAMES } from "./acquisition-reduction-names";
 import type { ReductionSurtaxResult } from "./acquisition-reduction-surtax";
 import { buildLocalEducationTaxFormula } from "./acquisition-tax-rate";
 import type { AdditionalTaxInput, AdditionalTaxResult } from "./acquisition-tax-rate";
@@ -17,7 +18,7 @@ import { isCorporateHouseAcquirer } from "./acquisition-tax-surcharge";
 import type { applySpecialRate } from "./acquisition-tax-rate-special";
 import type { assessSelfCultivationReduction } from "./acquisition-self-cultivation-reduction";
 import { selfCultivationShareText } from "./acquisition-self-cultivation-reduction";
-import type { AcquisitionTaxInput, AcquisitionTaxResult, AcquisitionCalculationStep, TaxRateDecision } from "./types/acquisition.types";
+import type { AcquisitionReductionType, AcquisitionTaxInput, AcquisitionTaxResult, AcquisitionCalculationStep, TaxRateDecision } from "./types/acquisition.types";
 import type { HouseCountResult } from "./house-count/types";
 
 type SurchargeDecisionResult = ReturnType<typeof assessSurcharge>;
@@ -41,7 +42,7 @@ export function buildMainTaxSteps(ctx: {
   totalTax: number;
   surchargeTypeForEdu: AdditionalTaxInput["surchargeType"];
   reductionAmount: number;
-  reductionType: "first_home" | "self_cultivation" | undefined;
+  reductionType: AcquisitionReductionType | undefined;
   bestReduction: { label: string; legalBasis: string; formula?: string };
   reductionSurtax: ReductionSurtaxResult;
   totalTaxAfterReduction: number;
@@ -140,7 +141,7 @@ export function buildMainTaxSteps(ctx: {
     if (ruralCut > 0) {
       steps.push({
         label: "농어촌특별세 부과분 감면",
-        formula: `감면 전 농어촌특별세 ${ruralSpecialTax.toLocaleString("ko-KR")} − 2%로 계산한 취득세에 생애최초 감면을 다시 적용한 농어촌특별세 ${(ruralSpecialTax - ruralCut).toLocaleString("ko-KR")} = ${ruralCut.toLocaleString("ko-KR")}`,
+        formula: `감면 전 농어촌특별세 ${ruralSpecialTax.toLocaleString("ko-KR")} − 2%로 계산한 취득세에 ${reductionType ? ACQUISITION_REDUCTION_NAMES[reductionType] : "생애최초"} 감면을 다시 적용한 농어촌특별세 ${(ruralSpecialTax - ruralCut).toLocaleString("ko-KR")} = ${ruralCut.toLocaleString("ko-KR")}`,
         amount: -ruralCut,
         legalBasis: ACQUISITION.RURAL_BASE_AFTER_REDUCTION,
       });

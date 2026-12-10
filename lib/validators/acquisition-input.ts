@@ -399,6 +399,13 @@ export const acquisitionTaxInputSchema = z.object({
 
   // ─── 감면 ───
   isFirstHome: z.boolean().optional(),
+  /** 지특법 §36의5 출산·양육 감면 — 출산일 필수(아래 refine) */
+  isBirthChildcare: z.boolean().optional(),
+  childBirthDate: dateStrOrEmpty,
+  /** 영 §17의4① 1가구 1주택 — 미체크는 감면 불성립 */
+  birthOneHomeHousehold: z.boolean().optional(),
+  /** 지특법 §36의4 전세사기피해자 감면 */
+  isJeonseFraudVictim: z.boolean().optional(),
   isMetropolitan: z.boolean().optional(),
   /** 종전 지특법 §36의3①(2022.6.20. 이전 취득) 합산소득 7천만원 이하 */
   firstHomeIncomeWithin70M: z.boolean().optional(),
@@ -544,6 +551,9 @@ export const acquisitionTaxInputSchema = z.object({
     newHouseRegion: d.newHouseRegion,
   }))
     issue([key], TEMPORARY_TWO_HOUSE_REGION_MESSAGE[key]);
+  // 출산·양육 감면(지특법 §36의5①) — 출산일이 없으면 출산일 전 1년·후 5년 기간을 판정할 수 없다 (⑧ `acquisition-tax-validate.ts`와 같은 술어)
+  if (d.propertyType === "housing" && d.isBirthChildcare === true && !d.childBirthDate)
+    issue(["childBirthDate"], "출산·양육 감면(지방세특례제한법 §36의5①)은 자녀 출산일이 필요합니다");
   // 저가주택 중과 배제(「지방세법 시행령」 §28의2 1호) — 가목 수도권 소재 1억 / 나목 수도권 외 2억.
   // 조문에 소재지 추정 규정이 없어 미입력을 한쪽으로 읽을 근거가 없다(엔진은 비수도권 2억으로 읽었다).
   // 엔진은 전체 주택 시가표준액이 있을 때만 이 판정을 한다. ④는 주택이면 토글 값을 항상 싣는다.

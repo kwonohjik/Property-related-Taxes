@@ -409,6 +409,36 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    /** 출산·양육 감면(§36의5①) — 500만원 한도 · 12억 · 유상거래 주택 · 신본문 「1개의 주택」 (2025.12.31. 개정본, 조회 2026-12-10) */
+    id: "ACQUISITION.BIRTH_CHILDCARE_REDUCTION",
+    citation: "지방세특례제한법 §36의5",
+    keywords: [
+      "자녀를 출산한 부모(미혼모 또는 미혼부를 포함한다)",
+      "자녀 1명당 먼저 감면을 신청하는 1개의 주택으로 한정한다",
+      "500만원 이하인 경우에는 취득세를 면제하고",
+      "산출세액에서 500만원을 공제한다",
+    ],
+    keywordMode: "ALL",
+  },
+  {
+    id: "ACQUISITION.BIRTH_CHILDCARE_CLAWBACK",
+    citation: "지방세특례제한법 §36의5②",
+    keywords: ["감면받은 사람이 해당 주택을 취득한 날", "3년 이내에 해당 주택을 매각ㆍ증여", "감면된 취득세를 추징한다"],
+    keywordMode: "ALL",
+  },
+  {
+    /** 전세사기피해자 감면(§36의4①) — 200만원 한도 · 2026.12.31.까지 (조회 2026-12-10) */
+    id: "ACQUISITION.JEONSE_FRAUD_REDUCTION",
+    citation: "지방세특례제한법 §36의4",
+    keywords: [
+      "전세사기피해자 지원을 위한 감면",
+      "2026년 12월 31일까지 취득세를 감면한다",
+      "200만원 이하인 경우에는 취득세를 면제한다",
+      "산출세액에서 200만원을 공제한다",
+    ],
+    keywordMode: "ALL",
+  },
+  {
     id: "LOCAL_SPECIAL.CULTURE_ARTS",
     citation: "지방세특례제한법 §52",
     keywords: ["문화예술단체", "문화예술사업에 직접 사용", "체육단체", "취득세를"],
