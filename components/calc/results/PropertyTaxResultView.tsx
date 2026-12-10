@@ -28,6 +28,8 @@ import { PrintSelectionPanel } from "@/components/calc/results/PrintSelectionPan
 import { PrintSection } from "@/components/calc/results/shared/PrintSection";
 import { PropertyLandSplitCard, LAND_SPLIT_CARD_NOTICES } from "@/components/calc/results/PropertyLandSplitCard";
 import { PropertyInstallmentNotice } from "@/components/calc/results/PropertyInstallmentNotice";
+import { TaxRow, formatKRW } from "@/components/calc/results/PropertyTaxRow";
+import { JeonseFraudTaxRows, JeonseFraudUrbanRow } from "@/components/calc/results/PropertyJeonseFraudRows";
 import { hasNonHousingBelowThresholdNotice } from "@/components/calc/results/PropertyInstallmentNotice";
 import {
   PROPERTY_PRINT_SECTIONS,
@@ -35,10 +37,6 @@ import {
 } from "@/lib/print/property-print-sections";
 import { PROPERTY } from "@/lib/tax-engine/legal-codes";
 import { VESSEL_AIRCRAFT_CAP_METHOD_NOTICE } from "@/lib/tax-engine/property-tax-housing-cap";
-
-function formatKRW(amount: number): string {
-  return amount.toLocaleString("ko-KR");
-}
 
 // 법령 근거 — 펼치기/접기 (native details → 표준 칩, 인쇄 시 자동 펼침)
 function LegalBasisDisclosure({ legalBasis }: { legalBasis: string[] }) {
@@ -297,40 +295,6 @@ function HouseSplitDistributionTable({
   );
 }
 
-function TaxRow({
-  label,
-  amount,
-  highlight = false,
-  sub = false,
-  note,
-}: {
-  label: string;
-  amount: number;
-  highlight?: boolean;
-  sub?: boolean;
-  note?: string;
-}) {
-  return (
-    <div
-      className={`flex items-start justify-between py-2 ${
-        highlight
-          ? "border-t-2 border-foreground font-bold text-base"
-          : sub
-          ? "pl-4 text-sm text-muted-foreground"
-          : "text-sm"
-      }`}
-    >
-      <span>
-        {label}
-        {note && (
-          <span className="ml-1 text-xs text-muted-foreground">({note})</span>
-        )}
-      </span>
-      <span className={highlight ? "text-primary" : ""}>{formatKRW(amount)}</span>
-    </div>
-  );
-}
-
 export function PropertyTaxResultView({ result }: Props) {
   const {
     publishedPrice,
@@ -359,7 +323,12 @@ export function PropertyTaxResultView({ result }: Props) {
     recomputeDetail,
     housingTransitionalCap,
     nonHousingUrbanCap,
+    jeonseFraudReduction: jf,
   } = result;
+
+  // 전세사기피해주택 경감(§36의4②)은 세부담상한 뒤에 적용 — 상한 행·도시지역분 행은 경감 전 값으로 보여 주고 경감 행이 뒤따른다
+  const taxBeforeReduction = jf?.applied ? (jf.determinedTaxBeforeReduction ?? determinedTax) : determinedTax;
+  const urbanBeforeReduction = jf?.applied ? (jf.urbanAreaTaxBeforeReduction ?? surtax.urbanAreaTax) : surtax.urbanAreaTax;
 
   // 토지 합산 과세 고지는 «토지 과세 구분별 세액» 카드가 보여 준다 — 경고 목록에서는 중복을 뺀다
   const warnings = landSplit ? allWarnings.filter((w) => !LAND_SPLIT_CARD_NOTICES.includes(w)) : allWarnings;
@@ -370,7 +339,7 @@ export function PropertyTaxResultView({ result }: Props) {
   const showInstallment = installment.eligible || hasNonHousingBelowThresholdNotice(installment);
   const houseSplitDistribution = result.houseSplitDistribution;
 
-  const capApplied = determinedTax < calculatedTaxBeforeCap;
+  const capApplied = taxBeforeReduction < calculatedTaxBeforeCap;
   // 선박·항공기 상한 — 시행령 §118에 계산방법 명문 없음(엔진 고지와 같은 단일 소스). 근거 표기를 §122로
   const capMethodUnstated = allWarnings.includes(VESSEL_AIRCRAFT_CAP_METHOD_NOTICE);
   const CAP_METHOD_UNSTATED_BASIS = "§122 · 계산방법 시행령 명문 없음";
@@ -577,16 +546,17 @@ export function PropertyTaxResultView({ result }: Props) {
               )}
               <TaxRow
                 label={`세부담상한 적용 (상한율 ${formatRate(taxCapRate)})`}
-                amount={determinedTax}
+                amount={taxBeforeReduction}
                 sub
                 note={`전년도 × ${taxCapRate * 100 - 100 > 0 ? `${((taxCapRate - 1) * 100).toFixed(0)}% 가산`  : "상한"}`}
               />
-              <TaxRow label="확정세액 (상한 적용 후)" amount={determinedTax} highlight />
+              <TaxRow label="확정세액 (상한 적용 후)" amount={taxBeforeReduction} highlight={!jf?.applied} />
             </>
           )}
           {!capApplied && (
-            <TaxRow label="확정세액" amount={determinedTax} highlight />
+            <TaxRow label={jf?.applied ? "재산세 본세 (경감 전)" : "확정세액"} amount={taxBeforeReduction} highlight={!jf?.applied} />
           )}
+          <JeonseFraudTaxRows jf={jf} determinedTax={determinedTax} />
         </div>
       </section>
       </PrintSection>
@@ -601,10 +571,10 @@ export function PropertyTaxResultView({ result }: Props) {
           <TaxRow
             label="지방교육세"
             amount={surtax.localEducationTax}
-            note="재산세 × 20%"
+            note={jf?.applied ? "경감 후 재산세 × 20% (지방세법 §151①6호)" : "재산세 × 20%"}
             sub
           />
-          {surtax.urbanAreaTax > 0 &&
+          {urbanBeforeReduction > 0 &&
             (housingTransitionalCap?.urbanApplied ? (
               <>
                 <TaxRow
@@ -615,7 +585,7 @@ export function PropertyTaxResultView({ result }: Props) {
                 />
                 <TaxRow
                   label={`도시지역분 세부담상한 (상한율 ${formatRate(housingTransitionalCap.capRate)})`}
-                  amount={surtax.urbanAreaTax}
+                  amount={urbanBeforeReduction}
                   note={`직전 도시지역분 ${formatKRW(housingTransitionalCap.previousYearUrbanTax!)} × ${(housingTransitionalCap.capRate * 100).toFixed(0)}% (부칙 제15조·§118 본문)`}
                   sub
                 />
@@ -632,12 +602,13 @@ export function PropertyTaxResultView({ result }: Props) {
               </>
             ) : (
               <TaxRow
-                label="도시지역분"
-                amount={surtax.urbanAreaTax}
+                label={jf?.applied ? "도시지역분 (경감 전)" : "도시지역분"}
+                amount={urbanBeforeReduction}
                 note="과세표준 × 0.14%"
                 sub
               />
             ))}
+          <JeonseFraudUrbanRow jf={jf} urbanAreaTax={surtax.urbanAreaTax} />
           {surtax.regionalResourceTax > 0 &&
             (surtax.fireHazardMultiplier ? (
               <>

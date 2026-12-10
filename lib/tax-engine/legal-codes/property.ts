@@ -22,6 +22,10 @@ export const PROPERTY_EXEMPT = {
   MULTI_CHILD_FAMILY:        "지방세특례제한법 §36의2",
   /** 지방세특례제한법 §58 — 중소기업 공장 재산세 감면 (35%) */
   SMALL_BUSINESS_FACTORY:    "지방세특례제한법 §58",
+  /** 지방세특례제한법 §36의4② — 전세사기피해주택 재산세 경감 (최초 납세의무 성립일부터 3년 · 전용 60㎡ 이하 50% / 초과 25%) */
+  JEONSE_FRAUD_VICTIM_HOUSE: "지방세특례제한법 §36의4②",
+  /** 법률 제19422호 부칙 제2조① — §36의4①~③ 개정규정은 2023.6.1. 시행 전에 전세사기피해주택을 취득한 경우에도 적용 */
+  JEONSE_FRAUD_VICTIM_HOUSE_APPLICATION: "지방세특례제한법 법률 제19422호 부칙 제2조①",
 } as const;
 
 // ============================================================
@@ -381,6 +385,22 @@ export const PROPERTY_CONST = {
   COMPREHENSIVE_DEDUCTION_2: 50_000,
   /** 종합합산 토지 3구간 누진공제 (25만원) — (0.5%-0.3%)×1억 + 5만 = 250,000 */
   COMPREHENSIVE_DEDUCTION_3: 250_000,
+
+  // ── 전세사기피해주택 재산세 경감 (지방세특례제한법 §36의4②) ──
+  /** 시행(2023.6.1.) 연도 — 과세기준일(6.1.)이 시행일과 같은 날이라 2023년분부터 */
+  JEONSE_FRAUD_PROPERTY_FROM_YEAR: 2023,
+  /** 경감기간 — 최초 납세의무 성립일부터 3년(과세기준일 3회) */
+  JEONSE_FRAUD_PROPERTY_YEARS: 3,
+  /** 전용면적 기준 (㎡) — 이하 50% · 초과 25% */
+  JEONSE_FRAUD_PROPERTY_AREA_LIMIT: 60,
+  /** 경감률(%) — 전용면적 60㎡ 이하 */
+  JEONSE_FRAUD_PROPERTY_PERCENT_SMALL: 50,
+  /** 경감률(%) — 전용면적 60㎡ 초과 */
+  JEONSE_FRAUD_PROPERTY_PERCENT_LARGE: 25,
+  /** 입력 범위 — 최초 납세의무 성립 연도(하한·상한) · 전용면적 상한(㎡). ⑧·⑫가 같은 값을 쓴다 */
+  JEONSE_FRAUD_PROPERTY_YEAR_MIN: 2000,
+  JEONSE_FRAUD_PROPERTY_YEAR_MAX: 2100,
+  JEONSE_FRAUD_PROPERTY_AREA_MAX: 100_000,
 } as const;
 
 // ============================================================

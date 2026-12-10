@@ -21,6 +21,7 @@
 import { applyRate, applyFairMarketRatio } from "./tax-utils";
 import { calcSurtax, calcInstallment } from "./property-tax-surtax";
 import { installmentWarnings } from "./property-tax-surtax";
+import { applyJeonseFraudPropertyReduction } from "./property-jeonse-fraud-reduction";
 import { PROPERTY, PROPERTY_CONST } from "./legal-codes";
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
 import { calculateLandSplitPropertyTax } from "./property-tax-land-split";
@@ -555,7 +556,7 @@ export function calculatePropertyTax(
   //   도시지역분은 §112① 「토지등」만 — 선박·항공기 제외(고지)
   const urbanScope = resolveUrbanAreaTaxScope(input, taxYear);
   warnings.push(...urbanScope.warnings);
-  const surtaxResult = calcSurtax(
+  let surtaxResult = calcSurtax(
     determinedTax,
     effectiveTaxBase,
     input.publishedPrice,
@@ -565,6 +566,35 @@ export function calculatePropertyTax(
     housingFireServiceTaxBase, // 주택 건물분 소방분 과세표준 (§146④ 단서)
     overrideUrbanTax, // 도시지역분 세부담상한 적용 후 값 (주택 부칙 §15 v2 · 비주택 §122 각각 상한) — 미적용 시 undefined
   );
+
+  // ── Step 4.5: 전세사기피해주택 재산세 경감 (지방세특례제한법 §36의4②) — 세부담상한 뒤 · 부가세 재산정 ──
+  //   경감 후 본세를 calcSurtax에 다시 넘기면 지방교육세가 감면 후 본세 기준이 된다(지방세법 §151①6호).
+  //   토글 OFF·비주택이면 아무 것도 바꾸지 않아 기존 계산 100% 불변.
+  const jeonseFraud = applyJeonseFraudPropertyReduction({
+    objectType: input.objectType,
+    taxYear,
+    isVictimHouse: input.isJeonseFraudVictimHouse,
+    exclusiveArea: input.jeonseFraudExclusiveArea,
+    firstLiabilityYear: input.jeonseFraudFirstLiabilityYear,
+    determinedTax,
+    urbanAreaTax: surtaxResult.surtax.urbanAreaTax,
+    urbanApplies: urbanScope.applies,
+  });
+  warnings.push(...jeonseFraud.warnings);
+  legalBasis.push(...jeonseFraud.legalBasis);
+  if (jeonseFraud.applied) {
+    determinedTax = jeonseFraud.determinedTax;
+    surtaxResult = calcSurtax(
+      determinedTax,
+      effectiveTaxBase,
+      input.publishedPrice,
+      input.objectType,
+      urbanScope.applies,
+      input.fireHazardClass,
+      housingFireServiceTaxBase,
+      urbanScope.applies ? jeonseFraud.urbanAreaTax : overrideUrbanTax,
+    );
+  }
   legalBasis.push(...surtaxResult.legalBasis);
 
   // ── Step 5: 분납 안내 ──
@@ -603,6 +633,7 @@ export function calculatePropertyTax(
     totalPayable,
     installment,
     oneHouseSpecialApplied,
+    ...(jeonseFraud.echo && { jeonseFraudReduction: jeonseFraud.echo }),
     legalBasis: [...new Set(legalBasis)],
     warnings,
     targetDate,

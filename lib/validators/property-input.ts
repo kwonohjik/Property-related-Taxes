@@ -16,6 +16,7 @@ import { PRIOR_NON_HOUSING_URBAN_TAX_MISSING_MESSAGE } from "@/lib/calc/property
 import { needsUrbanLandCategoryAnswer } from "@/lib/calc/property-required-inputs";
 import { URBAN_LAND_CATEGORY_MISSING_MESSAGE } from "@/lib/calc/property-required-inputs";
 import { isNonHousingUrbanCapTarget } from "@/lib/tax-engine/property-tax-urban-cap";
+import { PROPERTY_CONST } from "@/lib/tax-engine/legal-codes";
 import {
   PROPERTY_LAND_SPLIT_INPUT_MESSAGE,
   missingLandSplitInputs,
@@ -78,6 +79,22 @@ export const propertyTaxInputSchema = z
 
     /** 1세대 1주택 특례 여부 (주택 전용) */
     isOneHousehold: z.boolean().optional(),
+
+    /** 전세사기피해주택 재산세 경감 (지방세특례제한법 §36의4② — 주택 전용 · 토글 ON이면 아래 두 칸 필수) */
+    isJeonseFraudVictimHouse: z.boolean().optional(),
+    /** 전용면적 ㎡ (60 이하 50% · 초과 25%) */
+    jeonseFraudExclusiveArea: z
+      .number()
+      .positive({ message: "전용면적은 0보다 커야 합니다." })
+      .max(PROPERTY_CONST.JEONSE_FRAUD_PROPERTY_AREA_MAX, { message: "전용면적이 비정상적으로 큽니다." })
+      .optional(),
+    /** 재산세 납세의무가 최초로 성립한 과세기준일(6.1.) 연도 */
+    jeonseFraudFirstLiabilityYear: z
+      .number()
+      .int({ message: "최초 납세의무 성립 연도는 정수여야 합니다." })
+      .min(PROPERTY_CONST.JEONSE_FRAUD_PROPERTY_YEAR_MIN, { message: "최초 납세의무 성립 연도가 너무 이릅니다." })
+      .max(PROPERTY_CONST.JEONSE_FRAUD_PROPERTY_YEAR_MAX, { message: "최초 납세의무 성립 연도가 너무 늦습니다." })
+      .optional(),
 
     /** 도시지역 여부 */
     isUrbanArea: z.boolean().optional(),
@@ -375,6 +392,36 @@ export const propertyTaxInputSchema = z
         path: ["isOneHousehold"],
         message: "isOneHousehold는 objectType이 'housing'일 때만 적용됩니다.",
       });
+    }
+    // 전세사기피해주택 경감(§36의4②)은 주택 전용 — 3필드 어느 것이든 주택 외에 오면 거부 (④가 안 싣는 값 = 직접 API 방어선)
+    if (
+      (data.isJeonseFraudVictimHouse === true ||
+        data.jeonseFraudExclusiveArea != null ||
+        data.jeonseFraudFirstLiabilityYear != null) &&
+      data.objectType !== "housing"
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["isJeonseFraudVictimHouse"],
+        message: "전세사기피해주택 재산세 경감(지방세특례제한법 §36의4②)은 objectType이 'housing'일 때만 적용됩니다.",
+      });
+    }
+    // 토글 ON이면 전용면적·최초 성립 연도 필수 — ⑧(`jeonseFraudInputError`)과 같은 규칙(자동 추정 금지)
+    if (data.objectType === "housing" && data.isJeonseFraudVictimHouse === true) {
+      if (data.jeonseFraudExclusiveArea == null) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["jeonseFraudExclusiveArea"],
+          message: "전세사기피해주택 재산세 경감은 전용면적이 필요합니다.",
+        });
+      }
+      if (data.jeonseFraudFirstLiabilityYear == null) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["jeonseFraudFirstLiabilityYear"],
+          message: "전세사기피해주택 재산세 경감은 재산세 납세의무 최초 성립 연도가 필요합니다.",
+        });
+      }
     }
     // priorYearPublishedPrice는 objectType==="housing" 일 때만 유효 (과세표준상한제 §110③)
     if (data.priorYearPublishedPrice != null && data.objectType !== "housing") {

@@ -9,6 +9,8 @@ import { StandardPriceInput } from "@/components/calc/inputs/StandardPriceInput"
 import { BuildingStdPriceEtaxLookupField } from "./BuildingStdPriceEtaxLookupField";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { UrbanAreaLookup } from "./UrbanAreaLookup";
+import { Step0JeonseFraud } from "./Step0JeonseFraud";
+import { isJeonseFraudInputVisible } from "./request-body";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
@@ -200,6 +202,9 @@ export function Step0({
           onCheckedChange={(v) => onChange({ isOneHousehold: v })}
         />
       )}
+
+      {/* 전세사기피해주택 재산세 경감 (지방세특례제한법 §36의4② — 주택 전용) */}
+      {isJeonseFraudInputVisible(form) && <Step0JeonseFraud form={form} onChange={onChange} />}
 
       {/* 건축물 유형 (건축물 전용) */}
       {form.objectType === "building" && (
