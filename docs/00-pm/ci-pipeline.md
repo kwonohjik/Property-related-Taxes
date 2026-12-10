@@ -191,6 +191,11 @@ vitest 4.1.12의 샤드 배정은 «파일 경로(루트 기준, 앞에 `/` 포�
 
 ubuntu-latest(26.04) 러너 이미지에 등록된 `packages.microsoft.com/ubuntu/26.04/prod` 저장소가 `InRelease`에 403을 반환해 `npx playwright install --with-deps chromium`의 `apt-get update`가 `exited with code: 100`으로 실패했다. 테스트는 실행되지 않고 샤드만 떨어진다(#3718 E2E 2/12, #3720 E2E 9/12 — 재실행 시 통과). 설치 직전 단계에서 그 저장소를 가리키는 `sources.list.d` 파일을 지운다(`ci.yml`·`law-api-health.yml`). Playwright 의존성 패키지는 Ubuntu 기본 저장소에서 온다.
 
+### 🔧 `--with-deps`가 저장소 0개로 돌아 universe 글꼴을 못 찾음 (2026-12-10 — 원인 추정, 확인 필요)
+
+`E: Unable to locate package fonts-unifont`(xfonts-cyrillic·fonts-ipafont-gothic 등) → `exited with code: 100`. 실패 샤드 로그에는 `apt-get update`의 Get/Hit 줄이 하나도 없다(「Reading package lists...」만 두 번 — 저장소 0개). #4208 E2E 12/12 · 같은 날 다른 PR 12/12, 둘 다 이미지 `20261207.23`. **같은 이미지의 다른 샤드 7개는 통과**했고 재실행도 통과 → 이미지 고정으로는 못 막는다. 처음 의심한 「Microsoft 제거 단계가 기본 저장소 파일까지 지움」은 이 샤드 대조로 **기각**.
+추정: 첫 부팅 cloud-init이 apt 저장소를 다시 쓰는 중이었다 — runner-images `install-ms-repos.sh`가 첫 apt 사용 전 `timeout 120 cloud-init status --wait`를 하는 이유와 같다. 같은 대기를 넣고 지운 파일·저장소 목록을 로그에 남긴다(`ci.yml` 12샤드·`e2e-changed` · `law-api-health.yml`). **다음에 같은 오류가 나면 그 목록으로 원인을 확정**할 것.
+
 ### E2E는 CI에만 있다 (2026-08-03 추가)
 
 **종전엔 E2E가 어느 자동 게이트에도 없었다** — pre-push도 CI도 vitest만 돌렸다. 그래서 PR#1008이 `gift-deemed-capital-increase.spec.ts`를 **조용히 무력화**시킨 것을 다음 작업에서야 발견했다(`toContainText("0")`이 substring이라 `"300,000,000"`도 통과 → 깨진 게 아니라 검증을 멈춘 것).
