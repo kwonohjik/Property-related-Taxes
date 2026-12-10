@@ -93,8 +93,8 @@ export async function POST(req: Request) {
         {
           error: "trading_halted",
           message: meta.tradingHalt
-            ? "거래정지 종목 — 상증령 §52의2③에 따라 본 평가 미적용. 수동 입력 필요."
-            : "관리종목 — 상증령 §52의2③에 따라 본 평가 미적용. 수동 입력 필요.",
+            ? "현재 거래정지 상태인 종목이라 자동조회를 하지 않습니다. 상증령 §52의2③은 평가기준일 전후 2개월 이내의 정지·지정 기간을 기준으로 하므로, 아래 「매매거래정지·관리종목 지정 기간이 있음」 칸에서 해당 여부를 선택한 뒤 평균 종가를 직접 입력하세요."
+            : "현재 관리종목인 종목이라 자동조회를 하지 않습니다. 상증령 §52의2③은 평가기준일 전후 2개월 이내의 정지·지정 기간을 기준으로 하므로, 아래 「매매거래정지·관리종목 지정 기간이 있음」 칸에서 해당 여부를 선택한 뒤 평균 종가를 직접 입력하세요.",
           tradingHalt: meta.tradingHalt,
           adminIssue: meta.adminIssue,
           marketType: meta.marketType,

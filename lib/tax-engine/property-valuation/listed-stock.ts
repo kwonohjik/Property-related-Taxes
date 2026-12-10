@@ -27,6 +27,7 @@ import type {
 } from "../types/stock-premium-exclusion.types";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { migrateListedPremiumReason } from "../types/stock-premium-exclusion.types";
+import { listedStockTradingRestrictionNotice } from "./listed-stock-trading-restriction";
 import { applyPremiumPercent } from "./max-shareholder-premium-era";
 import { effectivePremiumReason } from "./max-shareholder-premium-era";
 import { isCompanySizeRelevant } from "./max-shareholder-premium-era";
@@ -308,6 +309,9 @@ export function evaluateListedStock(
   const page1Values = computeListedBesshiPage1Values(item, avgPrice, context, premium, groups);
   // U-04 — §63③ 할증 적용 고지 + 중견기업 배제 연혁·2020 전 100분의 30 단계 고지 (비상장 V2와 같은 문구)
   const premiumNotices: string[] = [];
+  // 상증령 §52의2③ 예외(상증규 §16의3②) 선언 고지 — 차단(exchange_standard)은 ⑧·⑫가 계산 전에 막는다
+  const tradingRestrictionNotice = listedStockTradingRestrictionNotice(item);
+  if (tradingRestrictionNotice) premiumNotices.push(tradingRestrictionNotice);
   if (page1Values.majorShareholderPercent > 0) {
     premiumNotices.push(
       `${VALUATION.LISTED_STOCK_PREMIUM} 최대주주 등 할증 ${page1Values.majorShareholderPercent}% 적용${item.companySize ? ` (${{ small: "중소기업", medium: "중견기업", large: "대기업" }[item.companySize]})` : ""}.`,

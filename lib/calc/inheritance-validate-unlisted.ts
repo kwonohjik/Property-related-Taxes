@@ -9,6 +9,7 @@ import { toOptionalDate } from "@/lib/api/date-coerce";
 import { isSmeReasonWithLargeSize } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
 import { SME_REASON_LARGE_SIZE_MESSAGE } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
 import { premiumEraInputIssues } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
+import { listedStockTradingRestrictionIssue } from "@/lib/tax-engine/property-valuation/listed-stock-trading-restriction";
 import { migrateListedPremiumReason } from "@/lib/tax-engine/types/stock-premium-exclusion.types";
 import { findLinkedInjectionConflicts } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
 import { linkedInjectionConflictMessage } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
@@ -107,6 +108,9 @@ export function stockSmeReasonLargeSizeError(item: EstateItem): string | null {
  */
 export function listedStockPremiumError(item: EstateItem, evaluationDate?: string): string | null {
   if (item.category !== "listed_stock") return null;
+  // 상증령 §52의2③ 매매거래정지·관리종목 선언 — ⑫ listedStockItemSchema와 같은 술어(최우선: 상장 평가 대상 여부가 먼저다)
+  const restriction = listedStockTradingRestrictionIssue(item);
+  if (restriction) return `자산 "${item.name}" — ${restriction.message}`;
   const era = premiumEraInputIssues(item, evaluationDate, { requireSize: true })[0];
   if (era) {
     return era.field === "companySize"
