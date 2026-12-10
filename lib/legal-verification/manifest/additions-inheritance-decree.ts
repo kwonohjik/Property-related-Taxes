@@ -484,6 +484,8 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
       "액면가액으로 직접 매입한 국채등의 평가",
       "적정할인율",
       "원본의 회수기간이 5년을 초과",
+      "둘 이상의 자가",
+      "평가한 금액의 평균액",
     ],
     keywordMode: "ALL",
   },
@@ -542,7 +544,13 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
   {
     id: "INH_DECREE.CONVERTIBLE_BOND_VALUATION",
     citation: "상증령 §58의2",
-    keywords: ["전환사채등의 평가", "신주인수권증서", "적정할인율", "사채발행이율"],
+    keywords: [
+      "전환사채등의 평가",
+      "신주인수권증서",
+      "적정할인율",
+      "사채발행이율",
+      "제58조제1항제2호나목 단서에 따라 평가한 가액",
+    ],
     keywordMode: "ALL",
   },
   {
