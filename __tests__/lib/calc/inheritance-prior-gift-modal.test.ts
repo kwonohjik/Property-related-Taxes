@@ -187,6 +187,16 @@ describe("RO2612 별건 4 — 피상속인 성별로 반대편 부모 이력 제
     );
   });
 
+  it("순서 — 반대편 부모 이력이라도 10년 초과·상속개시일 뒤면 그 사유가 먼저(필터 요약 건수에 넣지 않음)", () => {
+    const old = buildRecord({ id: "rOld", title: "rOld", inputData: { giftDate: "2014-01-01", donor: "mother", donorRelation: "lineal_ascendant_adult" } });
+    const late = buildRecord({ id: "rLate", title: "rLate", inputData: { giftDate: "2026-06-01", donor: "mother", donorRelation: "lineal_ascendant_adult" } });
+    const { warnings } = filterInheritancePriorGiftCandidates([old, late], "2026-05-21", [], "male");
+    expect(warnings.map((w) => [w.calculationId, w.reason])).toEqual([
+      ["rOld", "exceed_10y"],
+      ["rLate", "future_date"],
+    ]);
+  });
+
   it("남성 피상속인 — 부 이력은 후보에 남고 모 이력만 제외", () => {
     const { candidates, warnings } = filterInheritancePriorGiftCandidates(
       [donorRecord("rF", "father"), donorRecord("rM", "mother")],

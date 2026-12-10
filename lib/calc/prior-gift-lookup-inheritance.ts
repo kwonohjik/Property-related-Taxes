@@ -48,7 +48,8 @@ export function isOppositeParentOfDecedent(
  * 상속세 모드 — 피상속인 전수 조회 (계획서 1 v2 옵션 B 단일 채택).
  *
  * 증여세 모드의 `filterPriorGiftCandidates` 와 달리:
- *   - donor §47 동일인 그룹 매칭 미적용 (모든 증여자 후보 노출)
+ *   - donor §47 동일인 그룹 매칭 미적용 — 단, 피상속인 성별을 알면 반대편 부모 이력만 제외(RO2612 별건 4).
+ *     그 밖의 증여자는 판정 불가라 모두 후보로 노출
  *   - clientId 격리 미적용 (currentClientId=null → 본인 record만 자연 노출)
  *   - cutoff 기준: 상속개시일 (deathDate) 기준 10년 (실제 cutoff는 isHeir에 따라
  *     5년/10년 결정되지만, 모달은 사용자가 선택 후 수동 매핑이므로 최대 10년 폭으로 검색)
@@ -94,22 +95,6 @@ export function filterInheritancePriorGiftCandidates(
         calculationId: record.id,
         reason: "donor_missing",
         message: `${record.title}: 증여자 관계(donor) 미입력`,
-      });
-      continue;
-    }
-
-    // 상증법 §13① — 피상속인이 증여한 재산만 가산. 반대편 부모 이력은 근거(이력 관계·주민등록번호상 성별)와 탈출 경로를 적어 제외
-    // 동시증여 이력은 주 건 donor로만 판정해 레코드째 빠지므로, 후보 카드의 「동시증여 추가 건은 옮기지 않습니다」 안내를 여기에 옮긴다
-    if (isOppositeParentOfDecedent(input.donor, decedentGender)) {
-      const donorLabel = input.donor === "father" ? "부" : "모";
-      const genderLabel = decedentGender === "male" ? "남성" : "여성";
-      const simultaneousNote = hasSimultaneousGiftForms(input)
-        ? " 이 이력의 동시증여 추가 건은 옮기지 않습니다 — 피상속인이 증여한 추가 건이 있으면 「직접 입력하기」로 넣으세요."
-        : "";
-      warnings.push({
-        calculationId: record.id,
-        reason: "not_decedent_parent",
-        message: `${record.title}: ${donorLabel} 증여 이력 — 이력의 증여자 관계(${donorLabel})가 피상속인 성별(주민등록번호상 ${genderLabel})과 맞지 않아 제외했습니다. 실제로 피상속인이 증여했다면 「직접 입력하기」로 넣으세요.${simultaneousNote}`,
       });
       continue;
     }
@@ -163,6 +148,23 @@ export function filterInheritancePriorGiftCandidates(
         calculationId: record.id,
         reason: "exceed_10y",
         message: `${record.title}: 10년 초과 (${inputGiftDate})`,
+      });
+      continue;
+    }
+
+    // 다른 제외 사유(결과 누락·상속개시일 뒤·옛 특례·10년 초과) 뒤에 판정 — 필터 요약 건수에 어차피 대상이 아닌 이력을 넣지 않는다.
+    // 상증법 §13① — 피상속인이 증여한 재산만 가산. 반대편 부모 이력은 근거(이력 관계·주민등록번호상 성별)와 탈출 경로를 적어 제외
+    // 동시증여 이력은 주 건 donor로만 판정해 레코드째 빠지므로, 후보 카드의 「동시증여 추가 건은 옮기지 않습니다」 안내를 여기에 옮긴다
+    if (isOppositeParentOfDecedent(input.donor, decedentGender)) {
+      const donorLabel = input.donor === "father" ? "부" : "모";
+      const genderLabel = decedentGender === "male" ? "남성" : "여성";
+      const simultaneousNote = hasSimultaneousGiftForms(input)
+        ? " 이 이력의 동시증여 추가 건은 옮기지 않습니다 — 피상속인이 증여한 추가 건이 있으면 「직접 입력하기」로 넣으세요."
+        : "";
+      warnings.push({
+        calculationId: record.id,
+        reason: "not_decedent_parent",
+        message: `${record.title}: ${donorLabel} 증여 이력 — 이력의 증여자 관계(${donorLabel})가 피상속인 성별(주민등록번호상 ${genderLabel})과 맞지 않아 제외했습니다. 실제로 피상속인이 증여했다면 「직접 입력하기」로 넣으세요.${simultaneousNote}`,
       });
       continue;
     }

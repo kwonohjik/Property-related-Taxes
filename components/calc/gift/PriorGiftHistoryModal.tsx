@@ -527,7 +527,9 @@ export function PriorGiftHistoryModal({
                 </div>
               ) : (
                 <div className="rounded-md bg-gray-100 dark:bg-gray-800 p-6 text-center text-sm text-gray-600 dark:text-gray-400">
-                  현재 수증자(=의뢰인)의 증여세 이력이 없습니다.
+                  {isInheritanceMode
+                    ? "불러올 수 있는 증여세 이력이 없습니다."
+                    : "현재 수증자(=의뢰인)의 증여세 이력이 없습니다."}
                   {warnings.length > 0 && (
                     <div className="mt-2 text-xs text-gray-600 dark:text-gray-400">
                       {warnings.length}건의 이력이 필터·검증 조건에 의해 제외되었습니다.
