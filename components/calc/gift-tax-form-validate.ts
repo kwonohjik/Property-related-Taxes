@@ -51,12 +51,30 @@ import { isLateFilingWithinDeadline } from "@/lib/tax-engine/late-filing-reducti
 import { lateFilingWithinDeadlineMessage } from "@/lib/tax-engine/late-filing-reduction";
 import { resolveGiftStatutoryDeadline } from "@/lib/calc/gift-api";
 
+type GiftFormItem = FormState["giftItems"][number];
+
+/**
+ * 부동산 재산 1건의 공실·신탁수익권 입력 leaf 검증 — 주 건·동시증여 추가 건 공용(⑧↔⑫ 같은 leaf).
+ * ⑫는 추가 건도 같은 재산 스키마(giftSubFormSchema)로 막으므로, 추가 건 ⑧에 빠지면 「UI 통과 ↔ API 400」이 된다.
+ */
+function giftItemPortionIssue(item: GiftFormItem, giftDate: string): string | null {
+  // §61⑤ 미임대(공실) 부분 입력 정합 (rental-vacancy-portion) — 상속과 동일 단일 헬퍼
+  const ve = validateVacancyPortion(item);
+  if (ve) return ve;
+  // §61 신탁수익권 수익 일정·평가기준일 시기
+  const tbi = trustScheduleIssue(item) ?? trustDateIssue(item, giftDate || undefined);
+  return tbi ? tbi.message : null;
+}
+
+/** 예금(§63④)·가상자산(§60②) 자동 계산 필수 필드 leaf 검증 — 주 건·추가 건 공용, giftItems·stockItems 전수에 건다 */
+function giftItemFinancialIssue(item: GiftFormItem): string | null {
+  return validateFinancialSavingsFields(item) ?? validateCryptoFields(item);
+}
+
 /**
  * 재산 1건의 시기·필수 입력 leaf 검증 — 주 건·동시증여 추가 건이 같은 순서로 쓴다(⑧↔⑫ 같은 leaf).
- * ⑫는 추가 건도 같은 재산 스키마(giftSubFormSchema)로 막으므로, 추가 건 ⑧에 이 검사가 없으면
- * 「UI 통과 ↔ API 400」이 된다.
  */
-function giftItemLeafIssue(item: FormState["giftItems"][number], giftDate: string): string | null {
+function giftItemLeafIssue(item: GiftFormItem, giftDate: string): string | null {
   // 채권 현가할인 시기·입회금 5년 간주
   const rce = validateReceivableItem(item, giftDate);
   if (rce) return rce;
@@ -95,24 +113,19 @@ export function validateStep(step: number, form: FormState): string | null {
     if (needsName.some((it) => !it.name.trim())) {
       return "모든 증여재산에 자산명을 입력하세요.";
     }
-    // §61⑤ 미임대(공실) 부분 입력 정합 (rental-vacancy-portion) — 상속과 동일 단일 헬퍼
+    // §61⑤ 미임대(공실)·§61 신탁수익권 (⑧↔⑫ 같은 leaf)
     for (const it of form.giftItems) {
-      const ve = validateVacancyPortion(it);
-      if (ve) return ve;
-      // §61 신탁수익권 수익 일정·평가기준일 시기 (⑧↔⑫ 같은 leaf)
-      const tbi = trustScheduleIssue(it) ?? trustDateIssue(it, form.giftDate || undefined);
-      if (tbi) return tbi.message;
+      const pe = giftItemPortionIssue(it, form.giftDate);
+      if (pe) return pe;
     }
     // U-04·U-10: 주식 평가 — ⑫와 같은 술어 (9호 + 일반기업 · V2 사업개시일)
     const stockGateErr = stockValuationGateError(form);
     if (stockGateErr) return stockGateErr;
     // §63④ 예금 자동 계산 필수 필드 검증 (⑧ 동기화 지점)
+    // §60② 가상자산 필수 필드 검증 (⑧ 동기화 지점)
     for (const it of [...form.giftItems, ...form.stockItems]) {
-      const sf = validateFinancialSavingsFields(it);
-      if (sf) return sf;
-      // §60② 가상자산 필수 필드 검증 (⑧ 동기화 지점)
-      const cf = validateCryptoFields(it);
-      if (cf) return cf;
+      const fe = giftItemFinancialIssue(it);
+      if (fe) return fe;
     }
     // 채권 현가할인 시기·입회금 5년 간주 (⑧↔⑫ 같은 leaf)
     for (const it of form.giftItems) {
@@ -324,6 +337,15 @@ export function validateStep(step: number, form: FormState): string | null {
         // 추가 건도 ⑩(giftSubFormSchema = giftTaxInputSchema)이 재산 종류·총자산을 같은 술어로 막는다 — UI 통과 ↔ API 400 방지
         const subStockGateErr = stockValuationGateError(sub);
         if (subStockGateErr) return `동시증여 건 ${i + 1}: ${subStockGateErr}`;
+        // 추가 건 재산도 주 건과 같은 leaf — 공실·신탁(giftItems) · 예금·가상자산(giftItems+stockItems) · 채권·정기금·무체재산권(giftItems)
+        for (const it of sub.giftItems) {
+          const subLeafErr = giftItemPortionIssue(it, form.giftDate);
+          if (subLeafErr) return `동시증여 건 ${i + 1}: ${subLeafErr}`;
+        }
+        for (const it of [...sub.giftItems, ...sub.stockItems]) {
+          const subFinErr = giftItemFinancialIssue(it);
+          if (subFinErr) return `동시증여 건 ${i + 1}: ${subFinErr}`;
+        }
         for (const it of sub.giftItems) {
           const subLeafErr = giftItemLeafIssue(it, form.giftDate);
           if (subLeafErr) return `동시증여 건 ${i + 1}: ${subLeafErr}`;
