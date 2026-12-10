@@ -62,7 +62,7 @@ test.describe("상속세 사전증여 후속 B·C", () => {
     await expect(page.getByText("과세표준 산정 방식")).toBeVisible();
 
     // 직접 입력 선택
-    await page.getByText("직접 입력 (증여세 신고서 과세표준)").click();
+    await page.getByText("직접 입력 (그 회차 과세표준)").click();
 
     // 증여 과세표준 입력란 노출 + 입력
     const taxBaseInput = page

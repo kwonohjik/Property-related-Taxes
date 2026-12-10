@@ -22,6 +22,7 @@ import { inheritancePriorGiftsSpecialExclusionError } from "./special-treatment-
 import { inheritancePriorGiftsSpecialDoneeError } from "./special-treatment-relation-rule";
 import { priorGiftsSpecialDirectTaxError } from "./prior-gift-auto-tax";
 import { priorGiftsDateError } from "./prior-gift-date-rule";
+import { inheritancePriorGiftsTaxBaseError } from "./prior-gift-tax-base-rule";
 import { FAMILY_BUSINESS_MULTI_DONEE_MESSAGE } from "./inheritance-required-inputs";
 import { presumedEraIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { calcDividendDifferenceSection18_2 } from "@/lib/tax-engine/property-valuation/dividend-difference-section-63-2-3";
@@ -291,6 +292,11 @@ export function validateInheritanceTaxInput(
     priorGiftsSpecialDirectTaxError(input.preGiftsWithin10Years) ??
     priorGiftsSpecialDirectTaxError(input.creditInput?.priorGifts);
   if (specialDirectErr) return specialDirectErr;
+  // 사전증여 행 과세표준 > 증여재산가액(앞 회차 합산 ⑤ 오입력 — 서면4팀-916) — ⑫와 같은 술어·문구(두 목록, RO2612 별건 3 결정 3-2)
+  const taxBaseErr =
+    inheritancePriorGiftsTaxBaseError(input.preGiftsWithin10Years) ??
+    inheritancePriorGiftsTaxBaseError(input.creditInput?.priorGifts);
+  if (taxBaseErr) return taxBaseErr;
   // 비상장주식 V2 입력 검증 (Phase 5-A)
   // ctx.evaluationDateFallback = deathDate — UI display fallback과 동일 fallback 인식 (CLAUDE.md ⑧)
   const evalCtx = { evaluationDateFallback: input.deathDate, requireEvaluationDateMatch: true }; // U-25

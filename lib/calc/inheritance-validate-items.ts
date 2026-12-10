@@ -308,7 +308,7 @@ export function validatePriorGift(gift: PriorGift): string | null {
     gift.priorGiftTaxBaseInputMode === "manual" &&
     (gift.giftTaxBase == null || gift.giftTaxBase < 0)
   ) {
-    return "직접 입력 모드: 증여 과세표준을 입력하세요 (증여세 신고서 과세표준 ⑤).";
+    return "직접 입력 모드: 그 회차 증여분의 과세표준을 입력하세요 (앞 회차를 합산한 신고서이면 합산 과세표준에서 앞 회차 과세표준을 뺀 값).";
   }
 
   // 증여자 사망 합산제외 (재산-58) — 단일진실 헬퍼 (Zod priorGiftSchema와 공용 ⑫)

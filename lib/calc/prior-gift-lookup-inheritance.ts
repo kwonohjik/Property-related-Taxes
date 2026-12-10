@@ -194,6 +194,7 @@ export function filterInheritancePriorGiftCandidates(
       grossGiftValue: result.grossGiftValue as number,
       finalTax: typeof result.finalTax === "number" ? result.finalTax : 0,
       taxBase: result.taxBase as number,
+      ...(roundTax.roundTaxBase !== undefined ? { roundTaxBase: roundTax.roundTaxBase } : {}),
       computedTax: result.computedTax as number,
       roundComputedTax: roundTax.roundComputedTax,
       ...(roundTax.grandparentMixNotice ? { grandparentMixNotice: true } : {}),

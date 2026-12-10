@@ -70,8 +70,14 @@ export interface PriorGiftCandidate {
   grossGiftValue: number;
   /** result.finalTax — 그 회차 납부세액(신고세액공제 등 차감 뒤). 카드 표시 전용 — 기납부 증여세는 roundComputedTax */
   finalTax: number;
-  /** result.taxBase = ⑤ */
+  /** result.taxBase = ⑤ (그 이력의 §47② 합산 과세표준) — 증여 모드 사전증여 행 giftTaxBase(§58② 분자 = 직전 합산 ⑤) */
   taxBase: number;
+  /**
+   * 상속 모드 후보만 — 그 회차 과세표준(§28② 「가산한 증여재산의 과세표준」, 서면4팀-916·조심2018서4769) = 합산 ⑤ − 앞 회차 몫.
+   * 상속 모드 사전증여 행 giftTaxBase로 옮긴다. 산식·제외 규칙: `lib/calc/prior-gift-round-tax.ts`(RO2612 별건 3).
+   * 일반 행을 만들지 않는 이력(기간 밖 특례 등)은 비운다.
+   */
+  roundTaxBase?: number;
   /** result.computedTax = ⑦ */
   computedTax: number;
   /**
@@ -145,6 +151,8 @@ export type LookupWarningReason =
   | "special_outside_window"
   | "aggregation_excluded"
   | "mixed_parent_rounds"
+  /** 상속 모드 — 그 회차 과세표준을 이력 echo로 구할 수 없다(사망한 다른 증여자분·감면 농지 앞 회차가 섞인 합산, RO2612 별건 3) */
+  | "round_tax_base_unresolved"
   /** 상속 모드 — 이력의 증여자 관계(부·모)가 피상속인 성별과 반대라 피상속인의 증여일 수 없다(RO2612 별건 4) */
   | "not_decedent_parent";
 
@@ -420,7 +428,10 @@ export function candidateToPriorGift(
       isHeir: false, // §13①2호 5년 cutoff 강제
       giftAmount: c.grossGiftValue,
       giftTaxPaid: 0, // §4의2③ 비과세 (영리법인은 법인세 처리)
-      giftTaxBase: c.taxBase, // §28② 한도 분자 fallback (corporateGiftComputedTax가 우선)
+      // §28② 한도 분자 fallback (corporateGiftComputedTax가 우선). 합산 ⑤·⑦ 그대로 — 상속 모드 자연인 행의 「그 회차 과세표준」
+      // (roundTaxBase, RO2612 별건 3)은 여기에 쓰지 않는다: 자연인 증여세 이력을 영리법인 사전증여로 옮기는 경로의 의미 자체가
+      // 확인 필요(별건)라 이번 범위 밖이다.
+      giftTaxBase: c.taxBase,
       beneficiaryType: "corporate",
       corporateGiftComputedTax: c.computedTax, // §28 증여세 산출세액 상당액
       sourceCalculationId: c.calculationId,
@@ -435,7 +446,8 @@ export function candidateToPriorGift(
     isHeir: true, // 상속세 모드 미사용 시 무영향 (default)
     giftAmount: c.grossGiftValue,
     giftTaxPaid: c.roundComputedTax, // 그 회차 증여세산출세액(§28①·§58① 괄호) — 증여 모드는 표시만(§58은 computedTax ⑦)
-    giftTaxBase: c.taxBase, // ⑤
+    // 상속: 그 회차 과세표준(§28② 「가산한 증여재산의 과세표준」 — roundTaxBase) / 증여: 합산 ⑤(§58② 분자 = 직전 합산 과세표준)
+    giftTaxBase: options.forInheritance && c.roundTaxBase !== undefined ? c.roundTaxBase : c.taxBase,
     doneeRelation:
       options.forInheritance && c.donorRelation
         ? toDoneeRelationFromGiftDonorRelation(c.donorRelation)

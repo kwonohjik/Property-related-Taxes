@@ -43,6 +43,7 @@ import { inheritancePriorSpecialDoneeIssue } from "@/lib/calc/special-treatment-
 import { giftPriorSpecialDonorIssue } from "@/lib/calc/special-treatment-relation-rule";
 import { specialPriorGiftDirectTaxIssue } from "@/lib/calc/prior-gift-auto-tax";
 import { priorGiftDateIssue } from "@/lib/calc/prior-gift-date-rule";
+import { inheritancePriorGiftTaxBaseIssue } from "@/lib/calc/prior-gift-tax-base-rule";
 import { specialTreatmentAgeInputIssue } from "@/lib/calc/special-treatment-era-rule";
 import { vacancyPortionIssue } from "@/lib/calc/estate-item-vacancy-validate";
 import { trustDateIssue } from "@/lib/calc/estate-item-trust-validate";
@@ -158,6 +159,9 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   // 자동값을 계산하지 않는 특례 행(§30의6② 다수 수증자·수증자 미선택)의 빈·예전 기납부 증여세 — ⑧과 같은 술어
   refineSpecialDirectTax(d.preGiftsWithin10Years as PriorGift[] | undefined, ["preGiftsWithin10Years"], ctx);
   refineSpecialDirectTax(d.creditInput?.priorGifts as PriorGift[] | undefined, ["creditInput", "priorGifts"], ctx);
+  // 사전증여 행 과세표준 > 증여재산가액(앞 회차 합산 ⑤ 오입력) — ⑧ validateInheritanceTaxInput과 같은 술어·문구(RO2612 별건 3 결정 3-2)
+  refinePriorGiftTaxBase(d.preGiftsWithin10Years as PriorGift[] | undefined, ["preGiftsWithin10Years"], ctx);
+  refinePriorGiftTaxBase(d.creditInput?.priorGifts as PriorGift[] | undefined, ["creditInput", "priorGifts"], ctx);
   refineStockPremiumEra(d.estateItems, d.deathDate, "estateItems", ctx);
   refineStockAppraisal(d.estateItems, d.deathDate, "estateItems", ctx);
   refineTrustFirstIncome(d.estateItems, d.deathDate, "estateItems", ctx);
@@ -306,6 +310,14 @@ function refineSpecialDirectTax(rows: PriorGift[] | undefined, base: Path, ctx: 
   (rows ?? []).forEach((_, i, all) => {
     const m = specialPriorGiftDirectTaxIssue(all, i);
     if (m) add(ctx, [...base, i, "giftTaxPaid"], m);
+  });
+}
+
+/** 상속세 사전증여 행 과세표준 > 증여재산가액 — 회차 경로마다 같은 문구(⑧은 「사전증여 N: …」) */
+function refinePriorGiftTaxBase(rows: PriorGift[] | undefined, base: Path, ctx: Ctx): void {
+  (rows ?? []).forEach((g, i) => {
+    const m = inheritancePriorGiftTaxBaseIssue(g);
+    if (m) add(ctx, [...base, i, "giftTaxBase"], m);
   });
 }
 

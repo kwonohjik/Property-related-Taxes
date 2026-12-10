@@ -6,7 +6,8 @@
  * 상속세 모드(showIsHeir=true) 전용.
  * - "auto":   §53 관계공제 자동 도출 (derivePriorGiftTaxBase 엔진 단일 진실).
  *             조특법 특례 증여(창업자금·가업승계)는 §53 대신 특례 공제(§30의5①·§30의6①)로 도출한다.
- * - "manual": 증여세 신고서 과세표준 ⑤ 직접 입력 → giftTaxBase 저장.
+ * - "manual": 그 회차 과세표준 직접 입력 → giftTaxBase 저장(2회차 이상 신고서 ⑤는 합산값 — 앞 회차분을 뺀다).
+ *             모드 미설정 + giftTaxBase 있음(이력 행)도 manual로 표시한다.
  *             manual 선택 + giftTaxBase 입력 시 §53의2 위젯 자동 숨김 (GiftRowEditor :361).
  *
  * 설계: docs/02-design/features/inheritance-prior-gift-followup-3items.ui.design.md §B
@@ -21,6 +22,10 @@ import { isBeforeMarriageBirthEra } from "@/lib/calc/gift-deduction-era-notes";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 
+/** 직접 입력 hint — 2회차 이상 신고서 ⑤는 앞 회차 합산값이다(상증법 §28② 「가산한 증여재산의 과세표준」, RO2612 별건 3) */
+export const TAX_BASE_HINT =
+  "그 회차 증여분의 과세표준입니다. 앞 회차를 합산한 신고서이면 합산 과세표준에서 앞 회차 과세표준을 뺀 값을 입력하세요.";
+
 interface GiftTaxBaseModeBlockProps {
   gift: PriorGift;
   set: (patch: Partial<PriorGift>) => void;
@@ -33,7 +38,10 @@ export function GiftTaxBaseModeBlock({
   set,
   groupName,
 }: GiftTaxBaseModeBlockProps) {
-  const mode = gift.priorGiftTaxBaseInputMode ?? "auto";
+  // 모드 미설정인데 giftTaxBase가 있는 행(이력 불러오기·예전 저장본) — 엔진은 그 값을 쓰므로 「직접 입력」으로 보여 값을 드러낸다.
+  // ⑧·⑫ 과세표준 > 증여재산가액 차단 문구가 보이지 않는 값을 가리키지 않게 하고, 「자동 도출」을 눌러 지울 수 있게 한다
+  // (표시 fallback — store에 쓰지 않음 · RO2612 별건 3 결정 3-2)
+  const mode = gift.priorGiftTaxBaseInputMode ?? (gift.giftTaxBase != null ? "manual" : "auto");
   const isSpecial = gift.specialTreatmentType !== undefined;
 
   return (
@@ -64,7 +72,7 @@ export function GiftTaxBaseModeBlock({
           },
           {
             value: "manual",
-            label: "직접 입력 (증여세 신고서 과세표준)",
+            label: "직접 입력 (그 회차 과세표준)",
           },
         ]}
       />
@@ -78,13 +86,14 @@ export function GiftTaxBaseModeBlock({
               ? String(gift.giftTaxBase)
               : ""
           }
+          // 모드를 함께 확정한다 — 표시 fallback(위)만으로 「직접 입력」인 행에서 칸을 비우면 칸이 사라지지 않게(사용자 입력 이벤트에서 쓰기)
           onChange={(v) =>
-            set({ giftTaxBase: parseAmount(v) || undefined })
+            set({ priorGiftTaxBaseInputMode: "manual", giftTaxBase: parseAmount(v) || undefined })
           }
           hint={
             isBeforeMarriageBirthEra(gift.giftDate)
-              ? "증여세 신고서 과세표준 ⑤ 값."
-              : "증여세 신고서 과세표준 ⑤ 값. 입력 시 §53의2 혼인·출산 위젯은 자동 숨김(이미 반영)."
+              ? TAX_BASE_HINT
+              : `${TAX_BASE_HINT} 입력 시 §53의2 혼인·출산 위젯은 자동 숨김(이미 반영).`
           }
         />
       )}

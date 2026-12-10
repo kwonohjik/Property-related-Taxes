@@ -61,8 +61,12 @@ export function resolvePriorGiftBadges(
     badges.push({ key: "family_business", label: "가업승계 §30의6", tone: "emerald" });
   }
 
-  // 과세표준 직접입력 ⑤ (상속세 모드 전용 — 신고서 과세표준 수기)
-  if (mode === "inheritance" && gift.priorGiftTaxBaseInputMode === "manual") {
+  // 과세표준 직접입력 (상속세 모드 전용) — GiftTaxBaseModeBlock 표시 규칙과 같게: 모드 미설정이어도 giftTaxBase가 있으면(이력 행) 직접입력
+  // 영리법인 행은 그 블록이 렌더되지 않으므로(GiftRowEditor) fallback 대상이 아니다.
+  const baseMode =
+    gift.priorGiftTaxBaseInputMode ??
+    (gift.giftTaxBase != null && gift.beneficiaryType !== "corporate" ? "manual" : "auto");
+  if (mode === "inheritance" && baseMode === "manual") {
     badges.push({ key: "manualBase", label: "과세표준 직접입력", tone: "amber" });
   }
 

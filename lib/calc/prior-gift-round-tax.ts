@@ -33,10 +33,41 @@
  *   3. 상속 모드 부·모 이력: 합산된 앞 회차에 같은 증여자 회차와 다른 부모 회차가 함께 있거나, 다른 부모 회차가 둘 이상이거나,
  *      그 앞 회차가 다시 앞 회차를 합산한 다층(엔진 R-6 drop-out·사망 안분 echo)이면 해석례 산식을 확인할 수 없다.
  * 합산된 앞 회차 판정은 엔진 `aggregatePriorGiftsForGift`를 그대로 쓴다(single source — 특례 행·기간·그룹·사망·1천만원 미달).
+ *
+ * 상속 모드 「그 회차 과세표준」(roundTaxBase — 사전증여 행 giftTaxBase, RO2612 별건 3 사용자 결정 3-1·3-3·3-4, 2026-12-10):
+ *   상증법 §28② 한도 분자는 「가산한 증여재산의 과세표준」 — 그 증여재산 자체의 과세표준이지 이력의 합산 과세표준(⑤)이 아니다.
+ *   서면인터넷방문상담4팀-916(2004.6.22.)은 2차 증여분만 상속재산에 가산하는 질의에 「…증여재산공제가 적용된 경우에는 가산한
+ *   증여재산에서 그 증여재산공제액을 차감한 금액에 의하고, 증여재산공제가 적용되지 아니한 경우에는 가산한 증여재산의 가액에
+ *   의하는 것」으로 회신했고, 조심2018서4769(2019.6.21.)도 그 회차에 실제 적용된 공제로 가산분 과세표준을 구했다.
+ *   같은 값이 §19① 배우자공제 한도 E항·§24 3호·상증령 §3①1호 배부에도 그대로 간다(엔진은 행 giftTaxBase를 쓴다).
+ *   산식(엔진 echo 산술 — 자동 안분 fallback 아님):
+ *     · 합산된 앞 회차 없음 → result.taxBase
+ *     · 있음 → result.taxBase − 앞 회차 몫. 앞 회차 몫 = 직전 행(matched[0]) giftTaxBase − (drop-out이면 탈락 행 giftTaxBase).
+ *       ⚠️ 전제: 직전 행 giftTaxBase = 그 회차 신고서의 합산 과세표준(증여 모드 ⑧·⑫가 동일 그룹 비특례 행에 요구 —
+ *       gift-required-inputs.ts). 자기 회차분만 넣고 저장한 이력이면 뺄셈 결과가 커진다(그 이력의 §58도 같은 전제).
+ *     · drop-out도 같은 뺄셈(앞 회차가 당시 공제를 못 받았어도 실제 적용된 공제만 반영) — 상속 엔진 자동 도출
+ *       (`derivePriorGiftTaxBase`·`freedDeductionTaxBase`)과 같은 값, 서면4팀-916·법규과-2208(2026.8.25.)과 같은 결론.
+ *       증여 §58② 엔진 `resolveEffectivePriorAggregation`(가액 비율 안분)과는 다르다 — 그쪽은 별건 재검토(사용자 재결정 2026-12-10).
+ *     · 상하한 min(증여재산가액, max(0, ·)).
+ *   제외(후보에서 빼고 사유 — 근거 없는 값을 만들지 않는다):
+ *     · 직전 행(또는 drop-out 탈락 행) giftTaxBase가 숫자가 아닌 옛 이력 → result_missing.
+ *     · 앞 회차 합산에 사망한 다른 증여자의 증여가 섞인 이력(엔진 priorRoundHadDeceasedExclusion) — 사용자 결정 3-3(부·모).
+ *       엔진 플래그가 서는 조부모(B)·배우자(C) 그룹도 같은 사유로 뺀다(다른 증여자 문구) — 부·모로만 좁히면 직전 행 ⑤(사망분
+ *       포함)를 그대로 빼 그 회차분이 근거 없이 작아진다(실측: 조부모 1억×3회차 → 0원). 메인 확인 필요.
+ *     · 합산된 앞 회차에 §71 감면 농지(과세부분 ㉯) 행이 있는 이력 — 직전 행 giftTaxBase는 전액 기준인데 이번 합산은 ㉯만
+ *       더해 뺄셈이 맞지 않는다(Pre-Do 실측: 이력 5억·㉯ 1억 → 2억 회차가 0원) — 확인 필요.
+ *   ⚠️ 제외하지 않은 같은 종류 불일치: 합산된 앞 회차가 부담부증여 이력이면 그 행 giftAmount는 채무 차감 전 증여재산가액
+ *     (grossGiftValue)이라 이번 합산 ⑤에는 총액으로, 직전 행 giftTaxBase(⑤)에는 순액으로 들어가 뺄셈 두 항의 기준이 어긋난다
+ *     (실측: 3억 2015 → 아파트 2억·채무 1억 2016 → 2억 2025 — 3차 행 200,000,000, 서면4팀-916 기준 150,000,000). 증여 모드
+ *     이력 행 가액을 §47② 합산에 총액으로 쓰는 것 자체가 이번 변경 전부터 있던 문제다 — 확인 필요(별건). PriorGift에 채무
+ *     필드가 없어 이 파일에서 가려낼 근거가 없다.
+ *   증여 모드는 roundTaxBase를 만들지 않는다(§58② 분자는 직전 합산 ⑤ — gift-prior-aggregation.ts priorAddedTaxBase).
  */
 
 import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
 import { getDonorGroup } from "@/lib/tax-engine/gift-prior-aggregation";
+import { priorAggregatedValue } from "@/lib/tax-engine/gift-prior-aggregation";
+import type { PriorAggregationResult } from "@/lib/tax-engine/gift-prior-aggregation";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 
@@ -49,6 +80,18 @@ export const MIXED_PARENT_ROUNDS_HISTORY_MESSAGE =
 /** 메인 판단 — echo 누락 */
 export const ROUND_TAX_ECHO_MISSING_MESSAGE =
   "앞 회차 기납부세액공제 계산 결과가 없어 그 회차 산출세액을 구할 수 없습니다 — 그 이력을 다시 계산해 저장한 뒤 불러오세요";
+/** 메인 판단(RO2612 별건 3) — 상속 모드 그 회차 과세표준을 구할 직전 행 과세표준 echo 누락 */
+export const ROUND_TAX_BASE_ECHO_MISSING_MESSAGE =
+  "앞 회차 과세표준 계산 결과가 없어 그 회차 과세표준을 구할 수 없습니다 — 그 이력을 다시 계산해 저장한 뒤 불러오세요";
+/** 사용자 결정 3-3 — 상속 모드, 앞 회차 합산에 사망한 다른 부모의 증여가 섞인 다층 이력 */
+export const DECEASED_PRIOR_ROUND_HISTORY_MESSAGE =
+  "앞 회차 합산에 사망한 다른 부모의 증여가 섞인 이력 — 그 회차 과세표준과 산출세액을 직접 입력하세요";
+/** 같은 사유, 증여자가 부·모가 아닌 그룹(조부모·배우자 — 엔진 사망 합산 제외 대상) */
+export const DECEASED_PRIOR_ROUND_OTHER_DONOR_MESSAGE =
+  "앞 회차 합산에 사망한 다른 증여자의 증여가 섞인 이력 — 그 회차 과세표준과 산출세액을 직접 입력하세요";
+/** 상속 모드 — 합산된 앞 회차에 §71 감면 농지(과세부분) 행이 있어 그 회차 과세표준을 뺄셈으로 구할 수 없다 */
+export const FARMLAND_PRIOR_ROUND_HISTORY_MESSAGE =
+  "앞 회차 합산에 감면 농지(과세부분만 합산) 증여가 있는 이력 — 그 회차 과세표준과 산출세액을 직접 입력하세요";
 /** 리뷰 반영 — 뒤의 다른 부모 회차가 이 회차를 합산했다(재산세과-1658 사실관계, 카드 안내) */
 export const LATER_PARENT_MIX_NOTICE =
   "뒤 회차에서 다른 부모 증여와 합산된 이력입니다 — 그 합산 산출세액 중 이 회차 증여분 상당액을 직접 입력하세요 — 확인 필요";
@@ -57,10 +100,17 @@ export const GRANDPARENT_MIX_NOTICE =
   "다른 조부모 증여가 합산됐으면 비율로 나눠 직접 입력하세요 — 확인 필요";
 
 export type RoundTaxOutcome =
-  | { kind: "ok"; roundComputedTax: number; grandparentMixNotice: boolean; parentMixApportioned?: boolean }
+  | {
+      kind: "ok";
+      roundComputedTax: number;
+      grandparentMixNotice: boolean;
+      parentMixApportioned?: boolean;
+      /** 상속 모드 일반 행만 — 그 회차 과세표준(위 헤더). 증여 모드·일반 행 없는 이력은 비운다 */
+      roundTaxBase?: number;
+    }
   | {
       kind: "excluded";
-      reason: "aggregation_excluded" | "mixed_parent_rounds" | "result_missing";
+      reason: "aggregation_excluded" | "mixed_parent_rounds" | "result_missing" | "round_tax_base_unresolved";
       message: string;
     };
 
@@ -88,27 +138,70 @@ export function resolveRoundComputedTax(
     return { kind: "excluded", reason: "result_missing", message: ROUND_TAX_ECHO_MISSING_MESSAGE };
   }
   const basic = Math.max(0, computedTax - (typeof credit === "number" ? credit : 0));
-  if (mode === "gift" || matched.length === 0) {
-    return { kind: "ok", roundComputedTax: basic, grandparentMixNotice: false };
+  if (mode === "gift") return { kind: "ok", roundComputedTax: basic, grandparentMixNotice: false };
+  if (matched.length === 0) {
+    return { kind: "ok", roundComputedTax: basic, grandparentMixNotice: false, roundTaxBase: clampRoundTaxBase(result, 0) };
   }
 
-  if (getDonorGroup(donor) === "B") return { kind: "ok", roundComputedTax: basic, grandparentMixNotice: true };
-  if (getDonorGroup(donor) !== "A") return { kind: "ok", roundComputedTax: basic, grandparentMixNotice: false };
-
-  const otherParent = matched.filter((p) => p.donor !== donor);
-  if (otherParent.length === 0) return { kind: "ok", roundComputedTax: basic, grandparentMixNotice: false };
+  const group = getDonorGroup(donor);
+  const otherParent = group === "A" ? matched.filter((p) => p.donor !== donor) : [];
   if (
-    otherParent.length > 1 ||
-    otherParent.length !== matched.length ||
-    agg.priorRoundHadDropout ||
-    agg.priorRoundHadDeceasedExclusion
+    otherParent.length > 0 &&
+    (otherParent.length > 1 ||
+      otherParent.length !== matched.length ||
+      agg.priorRoundHadDropout ||
+      agg.priorRoundHadDeceasedExclusion)
   ) {
     return { kind: "excluded", reason: "mixed_parent_rounds", message: MIXED_PARENT_ROUNDS_HISTORY_MESSAGE };
   }
+  // 사용자 결정 3-3 — 같은 증여자 앞 회차가 사망한 다른 증여자분을 품은 다층(otherParent 0건이라 위 분기에 안 걸림)
+  if (agg.priorRoundHadDeceasedExclusion) {
+    const message = group === "A" ? DECEASED_PRIOR_ROUND_HISTORY_MESSAGE : DECEASED_PRIOR_ROUND_OTHER_DONOR_MESSAGE;
+    return { kind: "excluded", reason: "round_tax_base_unresolved", message };
+  }
+  const roundTaxBase = inheritanceRoundTaxBase(agg, result);
+  if (roundTaxBase === "echo_missing") {
+    return { kind: "excluded", reason: "result_missing", message: ROUND_TAX_BASE_ECHO_MISSING_MESSAGE };
+  }
+  if (roundTaxBase === "farmland") {
+    return { kind: "excluded", reason: "round_tax_base_unresolved", message: FARMLAND_PRIOR_ROUND_HISTORY_MESSAGE };
+  }
+
+  if (group === "B") return { kind: "ok", roundComputedTax: basic, grandparentMixNotice: true, roundTaxBase };
+  if (otherParent.length === 0) return { kind: "ok", roundComputedTax: basic, grandparentMixNotice: false, roundTaxBase };
   const ownValue = result.grossGiftValue as number;
   const denominator = ownValue + otherParent[0].giftAmount;
   const share = denominator > 0 ? Number((BigInt(computedTax) * BigInt(ownValue)) / BigInt(denominator)) : 0;
-  return { kind: "ok", roundComputedTax: Math.max(0, share), grandparentMixNotice: false, parentMixApportioned: true };
+  return {
+    kind: "ok",
+    roundComputedTax: Math.max(0, share),
+    grandparentMixNotice: false,
+    parentMixApportioned: true,
+    roundTaxBase,
+  };
+}
+
+/** 상속 모드 그 회차 과세표준 — 산식·제외는 파일 헤더. 합산된 앞 회차가 1건 이상일 때만 부른다 */
+function inheritanceRoundTaxBase(
+  agg: PriorAggregationResult,
+  result: Record<string, unknown>,
+): number | "echo_missing" | "farmland" {
+  const prev = agg.matchedPriorGifts[0];
+  const dropped = agg.priorRoundHadDropout ? agg.droppedSubPrior : undefined;
+  if (typeof prev.giftTaxBase !== "number" || (dropped && typeof dropped.giftTaxBase !== "number")) return "echo_missing";
+  const rows = dropped ? [...agg.matchedPriorGifts, dropped] : agg.matchedPriorGifts;
+  if (rows.some((p) => priorAggregatedValue(p) !== p.giftAmount)) return "farmland";
+
+  // 사용자 재결정(2026-12-10): drop-out에서 앞 회차가 당시 공제를 못 받은 경우도 뺄셈 — 상속 엔진 자동 도출(derivePriorGiftTaxBase)과
+  // 같은 값(직접 입력과 이력 불러오기 결과 일치) · 서면4팀-916(공제 미적용=가액 그대로)·법규과-2208(실제 적용 공제만 차감)과 같다.
+  // 증여 §58② 엔진(resolveEffectivePriorAggregation)의 가액 비율 안분은 그대로 — 별건 재검토.
+  const priorShare = prev.giftTaxBase - (dropped?.giftTaxBase ?? 0);
+  return clampRoundTaxBase(result, priorShare);
+}
+
+/** min(증여재산가액, max(0, 합산 과세표준 − 앞 회차 몫)) — 엔진 freedDeductionTaxBase와 같은 상하한 */
+function clampRoundTaxBase(result: Record<string, unknown>, priorShare: number): number {
+  return Math.min(result.grossGiftValue as number, Math.max(0, (result.taxBase as number) - priorShare));
 }
 
 function innerPriorRows(input: Record<string, unknown>): PriorGift[] {
