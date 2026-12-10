@@ -65,6 +65,9 @@ export function BusinessOpportunitySettlementResult({ s }: { s: BusinessOpportun
       <p className="pt-1 text-caption text-muted-foreground">
         정산 신고기한: {dot(s.settlementDeadline)} — 정산사업연도 법인세 신고기한이 속하는 달의 말일부터 3개월 (§45의4⑤). 과세표준은 증여재산공제 없이 정산증여의제이익입니다(§55①2호 · §47① 합산배제).
       </p>
+      <p className="text-caption text-muted-foreground" data-testid="bo-r-s-45-3-notice">
+        개시사업연도~정산사업연도 중 §45의3(일감몰아주기) 과세요건도 충족하는 사업연도가 있으면, 정산은 이 계산식 금액과 그 사업연도의 §45의3 이익 중 큰 금액에 대한 증여세액으로 차액을 계산합니다(기획재정부 재산세제과-882, 2019.12.27.) — 이 화면은 §45의3 이익을 반영하지 않습니다.
+      </p>
       {s.filingCreditRateAtDeadline !== undefined && (
         <p className="text-xs text-amber-800 dark:text-amber-200" data-testid="bo-r-s-rate-notice">
           신고세액공제율을 증여시기(개시사업연도 종료일)의 {pct(s.filingCreditRate)}로 계산했습니다. 정산 신고기한 기준으로는 {pct(s.filingCreditRateAtDeadline)}입니다 — 어느 율을 적용하는지 확인이 필요합니다.
