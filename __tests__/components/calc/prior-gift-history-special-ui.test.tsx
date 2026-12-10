@@ -159,7 +159,9 @@ describe("[HSU-M] 모달 — 특례 후보", () => {
     });
   });
 
-  it("혼합 이력 → 특례 행 + 일반 행 2개 배열(일반 행 기납부 = 일반 스트림 세액)", async () => {
+  // 일반 행 기납부 = 일반 스트림 산출세액 20,000,000 — 종전 ordinaryStreamTax 19,000,000(결정세액) (상증법 §28①·§58① 괄호,
+  // RO2612 별건 1, 2026-12-10). 특례 행 값은 그대로.
+  it("혼합 이력 → 특례 행 + 일반 행 2개 배열(일반 행 기납부 = 일반 스트림 산출세액)", async () => {
     listMock.mockResolvedValue([hB]);
     const onSelect = renderModal({ mode: "gift", date: "2022-06-01" });
     const c = await card("hB");
@@ -170,18 +172,19 @@ describe("[HSU-M] 모달 — 특례 후보", () => {
     const rows = onSelect.mock.calls[0][0] as PriorGift[];
     expect(rows.map((r) => [r.giftAmount, r.specialTreatmentType, r.giftTaxPaid])).toEqual([
       [30 * EOK, "family_business", 0],
-      [2 * EOK, undefined, 19_000_000],
+      [2 * EOK, undefined, 20_000_000],
     ]);
   });
 
-  it("일반 이력 → 행 1개 배열(종전 값 그대로) · 특례 배지·안내 없음", async () => {
+  // 기납부 = 그 회차 산출세액 40,000,000 — 종전 finalTax 38,800,000 (RO2612 별건 1, 2026-12-10)
+  it("일반 이력 → 행 1개 배열(기납부 = 그 회차 산출세액) · 특례 배지·안내 없음", async () => {
     listMock.mockResolvedValue([hG]);
     const onSelect = renderModal({ mode: "gift", date: "2022-06-01" });
     const c = await card("hG");
     expect(within(c).queryByTestId("prior-gift-candidate-special")).toBeNull();
     fireEvent.click(within(c).getByText("📋 이 회차 선택"));
     expect(onSelect.mock.calls[0][0]).toEqual([
-      expect.objectContaining({ giftAmount: 3 * EOK, giftTaxPaid: 38_800_000, sourceCalculationId: "hG" }),
+      expect.objectContaining({ giftAmount: 3 * EOK, giftTaxPaid: 40_000_000, sourceCalculationId: "hG" }),
     ]);
   });
 
@@ -341,7 +344,7 @@ describe("[HSU-I] PriorGiftInput 상속 모드 — 불러오기·수증자 선�
     expect(rows.map((r) => [r.giftAmount, r.specialTreatmentType, r.giftTaxPaid])).toEqual([
       [1 * EOK, undefined, 5_000_000],
       [30 * EOK, "family_business", 250_000_000],
-      [2 * EOK, undefined, 19_000_000],
+      [2 * EOK, undefined, 20_000_000], // 일반 스트림 산출세액 — 종전 19,000,000 (RO2612 별건 1)
     ]);
     const dialog = await screen.findByTestId("prior-gift-edit-dialog");
     expect(screen.getByText("증여 2")).toBeTruthy();
@@ -397,16 +400,28 @@ describe("[HSU-I] PriorGiftInput 상속 모드 — 불러오기·수증자 선�
     expect(lastRows(onChange)[0]).toMatchObject({ beneficiaryType: "corporate", giftTaxPaid: 0 });
   });
 
-  // 일반 이력 행은 보호하지 않는다(헤더 주석 — 상증법 §28① 괄호). 이력 값 기준 자체는 별건 확인 필요.
-  it("일반 이력 — 수증자를 고르면 종전대로 자동값(40,000,000)으로 바뀌고 배지가 지워진다", async () => {
-    listMock.mockResolvedValue([hG]);
+  // 일반 이력 행은 보호하지 않는다(헤더 주석 — 상증법 §28① 괄호).
+  // RO2612 별건 1(2026-12-10): 이력 값이 그 회차 산출세액이 되어 단건 이력 hG는 자동값과 같아졌다(40,000,000 — 바뀌지 않아
+  // 배지도 남는다). 「수증자 선택 → 자동값으로 바뀜」 안전망은 이력 값과 자동값이 다른 2회차 이력(앞 회차가 목록에 없음)으로 지킨다.
+  it("일반 이력(2회차) — 수증자를 고르면 종전대로 자동값(20,000,000)으로 바뀌고 배지가 지워진다", async () => {
+    // 2020 부 2억 — 그 이력 입력에 2016 부 1억(⑤ 5천만·⑦ 5,000,000)이 합산됨 · §58 공제 5,000,000 → 그 회차 산출세액 35,000,000
+    const hG2r = rec(
+      "hG2r",
+      {
+        giftDate: "2020-06-01",
+        priorGifts: [{ giftDate: "2016-06-01", isHeir: true, donor: "father", giftAmount: 1 * EOK, giftTaxBase: 0.5 * EOK, computedTax: 5_000_000, giftTaxPaid: 5_000_000 }],
+      },
+      { grossGiftValue: 2 * EOK, taxBase: 2.5 * EOK, computedTax: 40_000_000, finalTax: 33_950_000, creditDetail: { giftTaxCredit: 5_000_000 } },
+    );
+    listMock.mockResolvedValue([hG2r]);
     const onChange = vi.fn();
     render(<InheritanceHarness onChange={onChange} />);
-    await loadFromHistory("hG");
+    await loadFromHistory("hG2r");
+    expect(lastRows(onChange)[0]).toMatchObject({ giftTaxPaid: 35_000_000, sourceCalculationId: "hG2r" });
     const dialog = await screen.findByTestId("prior-gift-edit-dialog");
     fireEvent.change(within(dialog).getByTestId("gift-donee-select"), { target: { value: "h1" } });
     const row = lastRows(onChange)[0];
-    expect(row).toMatchObject({ doneeId: "h1", giftTaxPaid: 40_000_000 });
+    expect(row).toMatchObject({ doneeId: "h1", giftTaxPaid: 20_000_000 });
     expect(row.sourceCalculationId).toBeUndefined();
   });
 
@@ -477,7 +492,7 @@ describe("[HSU-S] 동시증여 추가 건 카드 — 같은 PriorGiftInput 경�
     const patch = onChange.mock.calls.find((c) => "priorGifts" in c[0])![0] as { priorGifts: PriorGift[] };
     expect(patch.priorGifts.map((r) => [r.giftAmount, r.specialTreatmentType, r.priorSpecialTaxPaid, r.giftTaxPaid])).toEqual([
       [30 * EOK, "family_business", 250_000_000, 0],
-      [2 * EOK, undefined, undefined, 19_000_000],
+      [2 * EOK, undefined, undefined, 20_000_000], // 일반 스트림 산출세액 — 종전 19,000,000 (RO2612 별건 1)
     ]);
   });
 });
