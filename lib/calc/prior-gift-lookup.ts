@@ -48,6 +48,8 @@ import { LEGACY_SPECIAL_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-lookup-rec
 // 분리한 파일의 공개 이름 — 기존 import 경로(`@/lib/calc/prior-gift-lookup`)를 유지한다
 export { LEGACY_SPECIAL_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
 export { filterInheritancePriorGiftCandidates } from "@/lib/calc/prior-gift-lookup-inheritance";
+export { isOppositeParentOfDecedent } from "@/lib/calc/prior-gift-lookup-inheritance";
+export type { DecedentGender } from "@/lib/calc/prior-gift-lookup-inheritance";
 
 // ============================================================
 // 공개 타입
@@ -142,7 +144,9 @@ export type LookupWarningReason =
   | "legacy_special"
   | "special_outside_window"
   | "aggregation_excluded"
-  | "mixed_parent_rounds";
+  | "mixed_parent_rounds"
+  /** 상속 모드 — 이력의 증여자 관계(부·모)가 피상속인 성별과 반대라 피상속인의 증여일 수 없다(RO2612 별건 4) */
+  | "not_decedent_parent";
 
 export interface LookupWarning {
   calculationId: string;

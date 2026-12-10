@@ -22,6 +22,24 @@ import type { LookupResult } from "@/lib/calc/prior-gift-lookup";
 import type { LookupWarning } from "@/lib/calc/prior-gift-lookup";
 import type { PriorGiftCandidate } from "@/lib/calc/prior-gift-lookup";
 
+/** 피상속인 성별 — 피상속인 주민등록번호에서 `parseResidentNumber`로 도출한다(새 입력 칸 없음). */
+export type DecedentGender = "male" | "female";
+
+/**
+ * 이력의 증여자 관계가 피상속인과 반대 성별의 부모인가(RO2612 별건 4, 사용자 결정 4-1).
+ *
+ * 상증법 §13①은 「피상속인이」 증여한 재산만 가산한다. donor는 수증자 기준 관계라 부 = 남성 증여자, 모 = 여성 증여자다.
+ * 그래서 남성 피상속인 ↔ 모 이력, 여성 피상속인 ↔ 부 이력은 피상속인의 증여일 수 없다 → true.
+ * 성별이 같다고 피상속인이라는 뜻은 아니다(다른 사람의 부일 수 있다). 조부모·배우자·형제자매·기타는 관계 값만으로
+ * 판정할 수 없고, 성별을 모르면(undefined) 판정하지 않는다 → false(거르지 않음).
+ */
+export function isOppositeParentOfDecedent(
+  donor: GiftDonorRelation | undefined,
+  decedentGender: DecedentGender | undefined,
+): boolean {
+  return (decedentGender === "male" && donor === "mother") || (decedentGender === "female" && donor === "father");
+}
+
 // ============================================================
 // PR 1 (2026-05-22) — 상속세 모드 후보 추출 (옵션 B 전수 조회)
 // ============================================================
@@ -38,11 +56,14 @@ import type { PriorGiftCandidate } from "@/lib/calc/prior-gift-lookup";
  * @param records IndexedDB 에서 로드한 증여세 이력
  * @param deathDate 상속개시일 ISO YYYY-MM-DD
  * @param excludeCalculationIds 이미 추가된 calculationId
+ * @param decedentGender 피상속인 성별(주민등록번호에서 도출) — 주면 반대편 부모 이력(`isOppositeParentOfDecedent`)을
+ *   제외 목록(not_decedent_parent)으로 옮긴다. 없으면 거르지 않는다(현행). 이미 추가된 이력은 excluded 사유가 먼저다.
  */
 export function filterInheritancePriorGiftCandidates(
   records: CalculationRecord[],
   deathDate: string,
   excludeCalculationIds: ReadonlyArray<string>,
+  decedentGender?: DecedentGender,
 ): LookupResult {
   const current = new Date(deathDate);
   const candidates: PriorGiftCandidate[] = [];
@@ -73,6 +94,18 @@ export function filterInheritancePriorGiftCandidates(
         calculationId: record.id,
         reason: "donor_missing",
         message: `${record.title}: 증여자 관계(donor) 미입력`,
+      });
+      continue;
+    }
+
+    // 상증법 §13① — 피상속인이 증여한 재산만 가산. 반대편 부모 이력은 근거(이력 관계·주민등록번호상 성별)와 탈출 경로를 적어 제외
+    if (isOppositeParentOfDecedent(input.donor, decedentGender)) {
+      const donorLabel = input.donor === "father" ? "부" : "모";
+      const genderLabel = decedentGender === "male" ? "남성" : "여성";
+      warnings.push({
+        calculationId: record.id,
+        reason: "not_decedent_parent",
+        message: `${record.title}: ${donorLabel} 증여 이력 — 이력의 증여자 관계(${donorLabel})가 피상속인 성별(주민등록번호상 ${genderLabel})과 맞지 않아 제외했습니다. 실제로 피상속인이 증여했다면 「직접 입력하기」로 넣으세요.`,
       });
       continue;
     }

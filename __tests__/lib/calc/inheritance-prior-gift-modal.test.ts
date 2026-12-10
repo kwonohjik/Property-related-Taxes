@@ -117,3 +117,95 @@ describe("ANCHOR-M — 상속세 모드 후보 추출 (옵션 B 전수 조회)",
     expect(warnings.find((w) => w.reason === "future_date")).toBeDefined();
   });
 });
+
+// ============================================================
+// RO2612 별건 4 (2026-12-10, 사용자 결정 4-1 B안) — 피상속인 성별로 반대편 부모 이력 제외
+//
+// 상증법 §13①은 「피상속인이」 증여한 재산만 가산한다. 증여 이력의 donor(수증자 기준 부·모)가 피상속인 성별과
+// 반대(남성 피상속인 ↔ 모, 여성 피상속인 ↔ 부)이면 그 이력은 피상속인이 증여한 것일 수 없다 → 제외 목록(not_decedent_parent).
+// 성별이 같다고 피상속인이라는 뜻은 아니고(다른 사람의 부일 수 있다), 조부모·배우자·형제 등은 관계 값만으로 판정할 수 없어
+// 거르지 않는다. 성별 모름(주민등록번호 없음·읽을 수 없음) = 현행(거르지 않음) — 위 ANCHOR-M1(인자 없음)은 그대로 둔다.
+// ============================================================
+
+import { isOppositeParentOfDecedent } from "@/lib/calc/prior-gift-lookup";
+import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
+
+const ALL_DONORS: GiftDonorRelation[] = [
+  "father",
+  "mother",
+  "grandparent",
+  "spouse",
+  "lineal_descendant",
+  "sibling",
+  "other_relative",
+  "other",
+];
+
+function donorRecord(id: string, donor: GiftDonorRelation): CalculationRecord {
+  return buildRecord({ id, title: id, inputData: { giftDate: "2022-05-21", donor, donorRelation: "lineal_ascendant_adult" } });
+}
+
+describe("RO2612 별건 4 — 피상속인 성별로 반대편 부모 이력 제외 (decedentGender)", () => {
+  const GENDERS = ["male", "female", undefined] as const;
+
+  // 8값 × 3 격자 — 제외되는 칸은 (male, mother)·(female, father) 둘뿐
+  for (const gender of GENDERS) {
+    for (const donor of ALL_DONORS) {
+      const opposite = (gender === "male" && donor === "mother") || (gender === "female" && donor === "father");
+      it(`성별 ${gender ?? "모름"} × 증여자 ${donor} → ${opposite ? "제외(not_decedent_parent)" : "후보"}`, () => {
+        const { candidates, warnings } = filterInheritancePriorGiftCandidates(
+          [donorRecord("r1", donor)],
+          "2026-05-21",
+          [],
+          gender,
+        );
+        expect(isOppositeParentOfDecedent(donor, gender)).toBe(opposite);
+        if (opposite) {
+          expect(candidates).toHaveLength(0);
+          expect(warnings.map((w) => w.reason)).toEqual(["not_decedent_parent"]);
+        } else {
+          expect(candidates.map((c) => c.calculationId)).toEqual(["r1"]);
+          expect(warnings).toEqual([]);
+        }
+      });
+    }
+  }
+
+  it("제외 사유 문구 — 근거(이력의 증여자 관계·주민등록번호상 성별)와 탈출 경로(직접 입력하기)", () => {
+    const male = filterInheritancePriorGiftCandidates([donorRecord("모 이력", "mother")], "2026-05-21", [], "male");
+    expect(male.warnings).toEqual([
+      {
+        calculationId: "모 이력",
+        reason: "not_decedent_parent",
+        message:
+          "모 이력: 모 증여 이력 — 이력의 증여자 관계(모)가 피상속인 성별(주민등록번호상 남성)과 맞지 않아 제외했습니다. 실제로 피상속인이 증여했다면 「직접 입력하기」로 넣으세요.",
+      },
+    ]);
+    const female = filterInheritancePriorGiftCandidates([donorRecord("부 이력", "father")], "2026-05-21", [], "female");
+    expect(female.warnings[0].message).toBe(
+      "부 이력: 부 증여 이력 — 이력의 증여자 관계(부)가 피상속인 성별(주민등록번호상 여성)과 맞지 않아 제외했습니다. 실제로 피상속인이 증여했다면 「직접 입력하기」로 넣으세요.",
+    );
+  });
+
+  it("남성 피상속인 — 부 이력은 후보에 남고 모 이력만 제외", () => {
+    const { candidates, warnings } = filterInheritancePriorGiftCandidates(
+      [donorRecord("rF", "father"), donorRecord("rM", "mother")],
+      "2026-05-21",
+      [],
+      "male",
+    );
+    expect(candidates.map((c) => c.calculationId)).toEqual(["rF"]);
+    expect(warnings.map((w) => [w.calculationId, w.reason])).toEqual([["rM", "not_decedent_parent"]]);
+  });
+
+  it("순서 — 이미 추가된 반대편 부모 이력은 「이미 추가」(excluded) 사유를 유지한다 (성별 검사는 excluded 검사 뒤)", () => {
+    const { candidates, warnings } = filterInheritancePriorGiftCandidates(
+      [donorRecord("rM", "mother")],
+      "2026-05-21",
+      ["rM"],
+      "male",
+    );
+    expect(candidates).toHaveLength(0);
+    expect(warnings.map((w) => [w.calculationId, w.reason])).toEqual([["rM", "excluded"]]);
+  });
+});
