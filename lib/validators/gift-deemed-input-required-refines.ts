@@ -361,7 +361,12 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
       // ⑧(`gift-deemed-validate-phase3.ts`)과 같은 요건 — 엔진은 미입력을 판정 보류로 읽는다
       const boEnd = data.fiscalYearEndDate;
       need(!!boEnd, ["fiscalYearEndDate"], "개시사업연도 종료일이 필요합니다 (§45의4① 증여시기)");
-      const boEra = businessOpportunityEraBlock(boEnd, data.fiscalYearMonths);
+      const boEra = businessOpportunityEraBlock({
+        fiscalYearEndDate: boEnd,
+        months: data.fiscalYearMonths,
+        profitMode: data.profitMode,
+        providerOwnedByBeneficiary50: data.providerOwnedByBeneficiary50,
+      });
       need(!boEra, ["fiscalYearEndDate"], boEra ?? "");
       if (data.profitMode === "division")
         need(data.divisionProfit !== undefined, ["divisionProfit"], "사업부문 영업이익이 필요합니다 (상증령 §34의4③)");

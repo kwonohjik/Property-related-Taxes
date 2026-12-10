@@ -36,8 +36,14 @@ test.describe("증여로 보는 경우 — §45의4 사업기회 제공", () => 
     await expect(page.getByTestId("bo-r-corp-tax")).toContainText("100,000,000");
   });
 
-  test("개시사업연도 종료일 2016.12.31. → 계산하지 않음(시기 차단)", async ({ page }) => {
+  test("개시사업연도 2016.1.1.~12.31.(2016 시행본 구간) → 현행과 같은 9억", async ({ page }) => {
     await fillBase(page, ["2016", "12", "31"]);
+    await page.getByTestId("deemed-calc-btn").click();
+    await expect(page.getByTestId("deemed-result-value")).toContainText("900,000,000");
+  });
+
+  test("개시사업연도 종료일 2016.6.30.(2016.1.1. 전 시작) → 계산하지 않음(시기 차단)", async ({ page }) => {
+    await fillBase(page, ["2016", "06", "30"]);
     await page.getByTestId("deemed-calc-btn").click();
     await expect(page.getByTestId("deemed-detail-dialog")).toBeVisible();
     await expect(page.getByTestId("deemed-detail-error")).toContainText("계산하지 않습니다");

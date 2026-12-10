@@ -192,7 +192,12 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
       if (!form.giftDate) return "개시사업연도 종료일을 입력하세요 (§45의4① 증여시기)";
       const months = parseAmount(form.boFiscalYearMonths);
       if (months < 1 || months > 12) return "개시사업연도 월 수는 1~12로 입력하세요";
-      const era = businessOpportunityEraBlock(form.giftDate, months);
+      const era = businessOpportunityEraBlock({
+        fiscalYearEndDate: form.giftDate,
+        months,
+        profitMode: form.boProfitMode,
+        providerOwnedByBeneficiary50: form.boProviderOwnedByBeneficiary50,
+      });
       if (era) return era;
       if (form.boProfitMode === "division") {
         if (form.boDivisionProfit.trim() === "") return "세무조정 후 사업부문 영업이익을 입력하세요 (손실이면 0)";
