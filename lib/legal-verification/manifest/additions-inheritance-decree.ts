@@ -403,6 +403,18 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
 
   // ══ 상속세 및 증여세법 시행규칙 ═════════════════════════════════════
   {
+    // §20의2 물납 수납가액 증자·감자 산식 — 현행 본문 verbatim(KoreanLaw 2026-12-11 실독). 산식은 박스 표라 표 밖 문구만.
+    id: "INH_RULE.PAYMENT_IN_KIND_ACCEPTANCE_CAPITAL_CHANGE",
+    citation: "상증칙 §20의2",
+    keywords: [
+      "무상으로 주식을 발행한 경우",
+      "유상으로 주식을 감소시킨 경우",
+      "공모증자하는 경우의 신주의 발행",
+      "특별법에 의하여 증자하는 경우의 신주의 발행",
+    ],
+    keywordMode: "ALL",
+  },
+  {
     id: "INH_RULE.INTEREST_LOSS_CALC",
     citation: "상증칙 §10의2",
     keywords: ["이자손실분", "만기상환금액", "사채발행이율", "현재가치로 할인"],

@@ -549,6 +549,10 @@ export function InheritanceTaxForm() {
             noticeUnitValue: form.paymentInKindSecNoticeUnitValue,
             declineReasonApplies: form.paymentInKindSecDeclineReason,
             otherEstateValue: form.paymentInKindSecOtherEstateValue,
+            capitalChanges: form.paymentInKindSecCapitalChangeEnabled
+              ? form.paymentInKindSecCapitalChanges
+              : [],
+            currentShares: form.paymentInKindSecCurrentShares,
           }}
           decedentType={form.decedentType}
           legacyFuneralDebt={buildLegacyFuneralDebtInput(form)}

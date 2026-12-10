@@ -16,6 +16,12 @@ import {
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
+import {
+  capitalChangeIssues,
+  toCapitalChangeEvents,
+  type CapitalChangeFormRow,
+} from "@/lib/calc/payment-in-kind-capital-change";
+import type { CapitalChangeStep } from "@/lib/tax-engine/types/inheritance-payment-in-kind.types";
 import type {
   EstateItem,
   InheritanceTaxResult,
@@ -29,6 +35,34 @@ export interface PaymentInKindAcceptanceInputs {
   noticeUnitValue: string;
   declineReasonApplies: boolean;
   otherEstateValue: string;
+  /** 증자·감자(§75①1호) — 꺼져 있으면 빈 배열 */
+  capitalChanges: CapitalChangeFormRow[];
+  /** 증자·감자 후 물납 신청 시점 보유 주식 수 */
+  currentShares: string;
+}
+
+const KIND_LABEL: Record<CapitalChangeStep["kind"], string> = {
+  free_issue: "무상증자",
+  paid_issue: "유상증자",
+  free_reduction: "무상감자",
+  paid_reduction: "유상감자",
+};
+
+/** 상증칙 §20의2① 산식 풀어쓰기 — 「1주당 과세가액 V」에는 직전 1주당 가액을 넣는다 */
+function stepFormula(st: CapitalChangeStep): React.ReactNode {
+  const v = formatKRW(st.unitBefore);
+  const n = String(st.ratio);
+  const a = formatKRW(st.perShareAmount);
+  switch (st.kind) {
+    case "free_issue":
+      return <Frac top={v} bottom={`1 + ${n}`} />;
+    case "paid_issue":
+      return <Frac top={`${v} + 주금납입액 ${a} × ${n}`} bottom={`1 + ${n}`} />;
+    case "free_reduction":
+      return <Frac top={v} bottom={`1 − ${n}`} />;
+    case "paid_reduction":
+      return <Frac top={`${v} − 지급금액 ${a} × ${n}`} bottom={`1 − ${n}`} />;
+  }
 }
 
 const amountCell = "text-right font-mono tabular-nums whitespace-nowrap";
@@ -77,6 +111,16 @@ export function PaymentInKindAcceptanceBlock({
       </p>
     );
   }
+  // 증자·감자 입력 — 검증(⑧)과 같은 기준
+  const capitalRows = inputs.capitalChanges ?? [];
+  const capitalIssues = capitalRows.length > 0 ? capitalChangeIssues(capitalRows, inputs.currentShares) : [];
+  if (capitalIssues.length > 0) {
+    return (
+      <p className="text-xs text-rose-700 dark:text-rose-300" data-testid="pik-sec-capital-invalid">
+        증자·감자 입력을 확인하세요 — {capitalIssues[0]}
+      </p>
+    );
+  }
   const noticeUnitValue = parseAmount(inputs.noticeUnitValue);
   const otherEstateValue = parseAmount(inputs.otherEstateValue);
   const baseTotalValue =
@@ -89,9 +133,15 @@ export function PaymentInKindAcceptanceBlock({
     noticeUnitValue,
     declineReasonApplies: inputs.declineReasonApplies,
     otherEstateValue,
+    ...(capitalRows.length > 0
+      ? { capitalChanges: toCapitalChangeEvents(capitalRows), currentShares: parseAmount(inputs.currentShares) }
+      : {}),
   });
+  const cc = r.capitalChange;
+  const compareBase = cc ? cc.adjustedTotalValue : baseTotalValue;
+  const effShares = cc ? cc.currentShares : shares;
   const thresholdAmount =
-    r.thresholdPercent != null ? Math.floor((baseTotalValue * r.thresholdPercent) / 100) : 0;
+    r.thresholdPercent != null ? Math.floor((compareBase * r.thresholdPercent) / 100) : 0;
 
   let verdict: string;
   if (r.era === "pre2003") {
@@ -115,13 +165,50 @@ export function PaymentInKindAcceptanceBlock({
         value={formatKRW(requestedTax)}
       />
       <Row label="평가기준일 현재 가액 (상속재산 평가액)" value={formatKRW(baseTotalValue)} />
+      {cc && (
+        <div className="space-y-1" data-testid="pik-sec-capital-steps">
+          <Row
+            label={
+              <>
+                구주식 1주당 과세가액 ={" "}
+                <Frac top={`${formatKRW(baseTotalValue)}원`} bottom={`${shares.toLocaleString("ko-KR")}주`} /> (원 미만 버림)
+              </>
+            }
+            value={formatKRW(cc.steps[0]?.unitBefore ?? 0)}
+          />
+          {cc.steps.map((st, i) => (
+            <Row
+              key={i}
+              label={
+                st.excluded ? (
+                  `${i + 1}. ${KIND_LABEL[st.kind]} (공모증자·특별법 증자 — 산식 미적용, ${TAX_CREDIT.PAYMENT_IN_KIND_ACCEPTANCE_CAPITAL_CHANGE_EXCLUSION})`
+                ) : (
+                  <>
+                    {i + 1}. {KIND_LABEL[st.kind]} = {stepFormula(st)} (원 미만 버림)
+                  </>
+                )
+              }
+              value={formatKRW(st.unitAfter)}
+            />
+          ))}
+          <Row
+            label={`1주당 수납가액 (${TAX_CREDIT.PAYMENT_IN_KIND_ACCEPTANCE_CAPITAL_CHANGE_FORMULA})`}
+            value={formatKRW(cc.acceptanceUnitValue)}
+            strong
+          />
+          <Row
+            label={`환산 가액 (종목 전체) = 1주당 수납가액 × 물납 신청 시점 보유 ${cc.currentShares.toLocaleString("ko-KR")}주`}
+            value={formatKRW(cc.adjustedTotalValue)}
+          />
+        </div>
+      )}
       <Row
-        label={`발송일 전일 전체평가액 = ${formatKRW(noticeUnitValue)}원 × ${shares.toLocaleString("ko-KR")}주`}
+        label={`발송일 전일 전체평가액 = ${formatKRW(noticeUnitValue)}원 × ${effShares.toLocaleString("ko-KR")}주`}
         value={formatKRW(r.noticeTotalValue)}
       />
       {r.thresholdPercent != null && (
         <Row
-          label={`하락액 (기준: 평가기준일 가액 × 100분의 ${r.thresholdPercent} = ${formatKRW(thresholdAmount)}원)`}
+          label={`하락액 (기준: ${cc ? "환산 가액" : "평가기준일 가액"} × 100분의 ${r.thresholdPercent} = ${formatKRW(thresholdAmount)}원)`}
           value={formatKRW(r.declineAmount)}
         />
       )}
@@ -168,8 +255,8 @@ export function PaymentInKindAcceptanceBlock({
           </p>
         ))}
         <p>
-          ※ 하락 사유 해당 여부는 관할 세무서가 판단합니다. 상속개시 후 증자·감자가 있었던 주식(같은 항 1호)과
-          연부연납 분납세액을 물납하는 경우(2호)는 반영하지 않았습니다.
+          ※ 하락 사유 해당 여부는 관할 세무서가 판단합니다. 연부연납 분납세액을 물납하는 경우(같은 항 2호)는 반영하지 않았습니다.
+          {!cc && " 상속개시 후 증자·감자(1호)가 있었으면 입력 화면에서 「증자·감자 있음」을 켜야 반영됩니다."}
         </p>
       </div>
     </div>

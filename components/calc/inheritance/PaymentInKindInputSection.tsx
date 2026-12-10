@@ -21,6 +21,7 @@ import {
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import type { FormState, FormSet } from "./shared";
+import { PaymentInKindCapitalChangeFields } from "./PaymentInKindCapitalChangeFields";
 
 /** 하락 사유 토글 설명 — 신청일 시기별 3호 문언 */
 function declineReasonDescription(applicationDate: string): string {
@@ -37,7 +38,7 @@ function declineReasonDescription(applicationDate: string): string {
   }
 }
 
-/** 유가증권 수납가액 (상증령 §75①3호) — 물납 토글 안의 하위 토글 */
+/** 유가증권 수납가액 (상증령 §75①1호·3호) — 물납 토글 안의 하위 토글 */
 function SecuritiesAcceptanceFields({ form, set }: { form: FormState; set: FormSet }) {
   const options = [...form.estateItems, ...form.stockItems]
     .map((item) => ({ item, shares: acceptanceStockShares(resolveActiveUnlistedValuation(item)) }))
@@ -51,8 +52,8 @@ function SecuritiesAcceptanceFields({ form, set }: { form: FormState; set: FormS
       lawLinks="상증법 시행령"
       tone="sky"
       size="sm"
-      title="유가증권 수납가액 계산 (상증령 §75①3호)"
-      description="물납허가통지서 발송일 전일까지 주가가 크게 떨어진 경우의 수납가액과 물납할 주식 수를 결과 화면에 표시합니다."
+      title="유가증권 수납가액 계산 (상증령 §75①1호·3호)"
+      description="상속개시 후 증자·감자가 있었거나 물납허가통지서 발송일 전일까지 주가가 크게 떨어진 경우의 수납가액과 물납할 주식 수를 결과 화면에 표시합니다."
       checked={form.paymentInKindSecEnabled}
       onCheckedChange={(v) => set({ paymentInKindSecEnabled: v })}
       data-testid="pik-sec-toggle"
@@ -76,6 +77,7 @@ function SecuritiesAcceptanceFields({ form, set }: { form: FormState; set: FormS
             </p>
           )}
         </FieldCard>
+        <PaymentInKindCapitalChangeFields form={form} set={set} />
         <FieldCard
           label="물납 신청일"
           hint="하락 기준이 신청일로 갈립니다 — 2003. 1. 1.~2020. 2. 10. 신청분 100분의 50, 2020. 2. 11. 이후 신청분 100분의 30."

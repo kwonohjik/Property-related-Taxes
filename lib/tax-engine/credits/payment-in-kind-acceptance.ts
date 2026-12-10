@@ -15,13 +15,23 @@
  *   · 2020.2.11. 이후: 100분의 30 · 「정당한 사유 없이」 합병·분할 / 주요 재산 처분 / 배당 증가 / 유사 사유
  *     — 영 제30391호 부칙 §13(시행일 이후 물납을 신청하는 분부터)
  *
- * 범위 밖: 1호(증자·감자 산식)·2호(연부연납 분납세액 물납) — 카드에서 안내만.
+ * 1호(증자·감자): 상속개시일부터 수납 전까지 증자·감자가 있으면 상증칙 §20의2① 산식으로 1주당 수납가액을 환산한다.
+ *   여러 건이면 일어난 순서대로 연쇄 적용하고 건마다 원 미만을 버린다(국세청 재산세과-91, 2011.2.23. —
+ *   {15,000 + 5,000×0.4}/1.4 = 12,142 → {12,142 + 10,000×0.5}/1.5 = 11,428). 공모증자·특별법 증자 신주는
+ *   산식을 적용하지 않는다(§20의2②). 신·구주 구분 없이 물납 가능(재산(상속)46014-310) → 주식 수는 신청 시점 보유분.
+ *   1호와 3호가 함께 해당할 때의 계산 방법은 명문·해석례가 없다 — 1호 1주당 수납가액 × 보유 주식 수를
+ *   3호의 「평가기준일 현재의 상속재산의 가액」 자리에 두고 경고(확인 필요)를 낸다.
+ *
+ * 범위 밖: 2호(연부연납 분납세액 물납) — 카드에서 안내만.
  */
 import { safeMultiplyThenDivide } from "../tax-utils";
+import { TaxCalculationError, TaxErrorCode } from "../tax-errors";
 import { classifyForPaymentInKind } from "./payment-in-kind";
 import { TAX_CREDIT } from "../legal-codes";
 import type { EstateItem } from "../types/inheritance-gift.types";
 import type {
+  CapitalChangeEvent,
+  CapitalChangeStep,
   PaymentInKindAcceptanceEra,
   SecuritiesAcceptanceInput,
   SecuritiesAcceptanceResult,
@@ -55,6 +65,53 @@ export function acceptanceStockShares(item: EstateItem): number {
   return 0;
 }
 
+/** 비율 소수 6자리 → 정수(×1,000,000). 입력 정밀도 6자리까지 — 그 아래는 toFixed 반올림 */
+const RATIO_SCALE = 1_000_000n;
+function scaledRatio(ratio: number): bigint {
+  const [i, f = ""] = ratio.toFixed(6).split(".");
+  return BigInt(i + f.padEnd(6, "0"));
+}
+
+/**
+ * 상증칙 §20의2① 산식 연쇄 — 1주당 가액을 유리수 num/den으로 시작해(평가기준일 가액 ÷ 상속 주식 수)
+ * 적용되는 건마다 원 미만을 버린 정수가 된다.
+ */
+export function chainCapitalChanges(
+  baseTotalValue: number,
+  shares: number,
+  events: CapitalChangeEvent[],
+): { steps: CapitalChangeStep[]; num: bigint; den: bigint } {
+  let num = BigInt(Math.max(0, baseTotalValue));
+  let den = BigInt(Math.max(1, shares));
+  const steps: CapitalChangeStep[] = [];
+  for (const e of events) {
+    const unitBefore = Number(num / den);
+    if (e.excluded && (e.kind === "free_issue" || e.kind === "paid_issue")) {
+      steps.push({ ...e, unitBefore, unitAfter: unitBefore });
+      continue;
+    }
+    const r = scaledRatio(e.ratio);
+    const a = BigInt(Math.max(0, Math.floor(e.perShareAmount)));
+    const isIssue = e.kind === "free_issue" || e.kind === "paid_issue";
+    if (r <= 0n || (!isIssue && r >= RATIO_SCALE)) {
+      throw new TaxCalculationError(
+        TaxErrorCode.INVALID_INPUT,
+        "calcSecuritiesAcceptance: 신주배정수는 0보다, 감자주식수는 0보다 크고 1보다 작아야 합니다.",
+      );
+    }
+    const paid = e.kind === "paid_issue" || e.kind === "paid_reduction";
+    // 과세가액 ± (1주당 금액 × 비율) — 분자·분모에 RATIO_SCALE·den을 곱해 정수로
+    const adj = paid ? a * r * den : 0n;
+    const top = isIssue ? num * RATIO_SCALE + adj : num * RATIO_SCALE - adj;
+    const bottom = den * (isIssue ? RATIO_SCALE + r : RATIO_SCALE - r);
+    const unit = top > 0n ? top / bottom : 0n;
+    steps.push({ ...e, unitBefore, unitAfter: Number(unit) });
+    num = unit;
+    den = 1n;
+  }
+  return { steps, num, den };
+}
+
 export function calcSecuritiesAcceptance(
   input: SecuritiesAcceptanceInput,
 ): SecuritiesAcceptanceResult {
@@ -70,19 +127,53 @@ export function calcSecuritiesAcceptance(
 
   const era = resolveAcceptanceEra(applicationDate);
   const thresholdPercent = era === "rate50" ? 50 : era === "rate30" ? 30 : null;
+  const warnings: string[] = [];
 
-  const noticeTotalValue = noticeUnitValue * shares;
-  const declineAmount = Math.max(0, baseTotalValue - noticeTotalValue);
+  // §75①1호 — 증자·감자가 있으면 1주당 수납가액을 환산하고, 주식 수는 신청 시점 보유분으로 한다
+  const events = input.capitalChanges ?? [];
+  let effShares = shares;
+  let effBaseTotal = baseTotalValue;
+  let capitalChange: SecuritiesAcceptanceResult["capitalChange"];
+  if (events.length > 0) {
+    const currentShares = Math.max(0, Math.floor(input.currentShares ?? 0));
+    if (currentShares <= 0) {
+      throw new TaxCalculationError(
+        TaxErrorCode.INVALID_INPUT,
+        "calcSecuritiesAcceptance: 증자·감자가 있으면 물납 신청 시점 보유 주식 수가 필요합니다.",
+      );
+    }
+    const chain = chainCapitalChanges(baseTotalValue, shares, events);
+    effShares = currentShares;
+    effBaseTotal = safeMultiplyThenDivide(Number(chain.num), currentShares, Number(chain.den));
+    capitalChange = {
+      steps: chain.steps,
+      acceptanceUnitValue: Number(chain.num / chain.den),
+      currentShares,
+      adjustedTotalValue: effBaseTotal,
+    };
+    if (chain.steps.some((st) => st.excluded && (st.kind === "free_issue" || st.kind === "paid_issue"))) {
+      warnings.push(
+        `공모증자(자본시장법 §119)·특별법 증자로 발행한 신주는 수납가액 산식을 적용하지 않았습니다 — ${TAX_CREDIT.PAYMENT_IN_KIND_ACCEPTANCE_CAPITAL_CHANGE_EXCLUSION}.`,
+      );
+    }
+    if (thresholdPercent != null) {
+      warnings.push(
+        `확인 필요: 증자·감자가 있어 하락 여부를 「1호로 환산한 1주당 수납가액 × 보유 주식 수」와 발송일 전일 전체평가액으로 비교했습니다 — ${TAX_CREDIT.PAYMENT_IN_KIND_ACCEPTANCE_CAPITAL_CHANGE}(증자·감자)와 ${TAX_CREDIT.PAYMENT_IN_KIND_ACCEPTANCE}(하락)가 함께 해당할 때의 계산 방법은 법령·해석례에 명문이 없습니다.`,
+      );
+    }
+  }
+
+  const noticeTotalValue = noticeUnitValue * effShares;
+  const declineAmount = Math.max(0, effBaseTotal - noticeTotalValue);
   // 「100분의 N 이상 하락」 — 정수 비교(하락액 × 100 ≥ 평가기준일 가액 × N)
   const meetsDeclineRate =
     thresholdPercent != null &&
-    baseTotalValue > 0 &&
-    declineAmount * 100 >= baseTotalValue * thresholdPercent;
+    effBaseTotal > 0 &&
+    declineAmount * 100 >= effBaseTotal * thresholdPercent;
   const revalued = meetsDeclineRate && declineReasonApplies;
 
-  const warnings: string[] = [];
   let shortfallAddition = 0;
-  let acceptanceTotalValue = baseTotalValue;
+  let acceptanceTotalValue = effBaseTotal;
   if (revalued) {
     acceptanceTotalValue = noticeTotalValue;
     const combined = noticeTotalValue + otherEstateValue;
@@ -101,15 +192,15 @@ export function calcSecuritiesAcceptance(
   // 물납할 주식 수 = 신청세액 ÷ 1주당 수납가액(= 수납가액 ÷ 주식 수), 1주 미만 버림, 보유 주식 수 상한
   const sharesToPay =
     acceptanceTotalValue > 0
-      ? Math.min(shares, safeMultiplyThenDivide(requestedTax, shares, acceptanceTotalValue))
+      ? Math.min(effShares, safeMultiplyThenDivide(requestedTax, effShares, acceptanceTotalValue))
       : 0;
   const paidValue =
-    shares > 0 ? safeMultiplyThenDivide(acceptanceTotalValue, sharesToPay, shares) : 0;
+    effShares > 0 ? safeMultiplyThenDivide(acceptanceTotalValue, sharesToPay, effShares) : 0;
   const remainingTax = Math.max(0, requestedTax - paidValue);
 
   if (remainingTax > 0) {
     warnings.push(
-      sharesToPay >= shares
+      sharesToPay >= effShares
         ? "이 종목을 전부 물납해도 물납신청세액이 남습니다 — 남는 세액은 이 종목으로 낼 수 없습니다."
         : "주식은 1주 단위라 1주 미만은 버렸습니다 — 남는 세액은 금전 등으로 냅니다. 1주를 더 물납하면 세액을 넘는 부분은 포기·국가 증여 조건이라 돌려받거나 다른 세금에 충당할 수 없습니다(국세청 재재산46014-151·징세46101-180).",
     );
@@ -127,6 +218,7 @@ export function calcSecuritiesAcceptance(
     sharesToPay,
     paidValue,
     remainingTax,
+    ...(capitalChange ? { capitalChange } : {}),
     warnings,
   };
 }

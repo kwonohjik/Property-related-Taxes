@@ -22,6 +22,7 @@ import type {
   UnderReportExclusion,
 } from "@/lib/tax-engine/inheritance-gift-penalty";
 import { inheritanceGeneralMaxYears } from "@/lib/tax-engine/credits/installment-payment";
+import type { CapitalChangeKind } from "@/lib/tax-engine/types/inheritance-payment-in-kind.types";
 import { isRealIsoDate, localTodayAsUtc, parseISO } from "@/lib/tax-engine/utc-date";
 
 /**
@@ -30,6 +31,18 @@ import { isRealIsoDate, localTodayAsUtc, parseISO } from "@/lib/tax-engine/utc-d
  */
 export function installmentMaxYearsFor(deathDate: string): number {
   return inheritanceGeneralMaxYears(isRealIsoDate(deathDate) ? parseISO(deathDate) : localTodayAsUtc());
+}
+
+/** 물납 수납가액 증자·감자 1건 (상증령 §75①1호 · 상증칙 §20의2) — 폼 입력 그대로(문자열) */
+export interface PaymentInKindCapitalChangeForm {
+  id: string;
+  kind: CapitalChangeKind;
+  /** 구주식 1주당 신주배정수 / 감자주식수 (소수) */
+  ratio: string;
+  /** 신주 1주당 주금납입액 / 1주당 지급금액 (원, 유상만) */
+  amount: string;
+  /** 공모증자·특별법 증자 신주 (증자만) */
+  excluded: boolean;
 }
 
 export interface FormState extends AppraisalFeeFormFields {
@@ -253,6 +266,12 @@ export interface FormState extends AppraisalFeeFormFields {
   paymentInKindSecDeclineReason: boolean;
   /** 물납신청한 유가증권 외 상속받은 다른 재산 가액 (원, 빈 문자열=0) */
   paymentInKindSecOtherEstateValue: string;
+  /** 상속개시 후 수납 전 증자·감자 있음(상증령 §75①1호) */
+  paymentInKindSecCapitalChangeEnabled: boolean;
+  /** 증자·감자 — 일어난 순서대로 */
+  paymentInKindSecCapitalChanges: PaymentInKindCapitalChangeForm[];
+  /** 증자·감자 후 물납 신청 시점 그 종목 보유 주식 수 */
+  paymentInKindSecCurrentShares: string;
 
   // §23의2① 주택부수토지 면적한도 차감 (Phase 3, G4) — DecimalInput
   /**
@@ -370,6 +389,9 @@ export const INITIAL_FORM: FormState = {
   paymentInKindSecNoticeUnitValue: "",
   paymentInKindSecDeclineReason: false,
   paymentInKindSecOtherEstateValue: "",
+  paymentInKindSecCapitalChangeEnabled: false,
+  paymentInKindSecCapitalChanges: [],
+  paymentInKindSecCurrentShares: "",
   // §23의2① 주택부수토지 면적한도 차감 (Phase 3, G4)
   ancillaryLandArea: "",
   buildingFootprintArea: "",

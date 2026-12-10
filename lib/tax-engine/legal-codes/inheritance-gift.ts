@@ -573,6 +573,12 @@ export const TAX_CREDIT = {
   PAYMENT_IN_KIND_FILL_ORDER: "상증령 §74②",
   /** 상증령 §75①3호 — 물납 유가증권이 하락한 경우 수납가액(물납허가통지서 발송일 전일 평가액 · 미달 세액 가산) */
   PAYMENT_IN_KIND_ACCEPTANCE: "상증령 §75①3호",
+  /** 상증령 §75①1호 — 상속개시일부터 수납 전까지 신주 발행·주식 감소 시 재정경제부령 산식으로 수납가액 환산 */
+  PAYMENT_IN_KIND_ACCEPTANCE_CAPITAL_CHANGE: "상증령 §75①1호",
+  /** 상증칙 §20의2① — 무상·유상 증자, 무상·유상 감자 구주식 1주당 수납가액 산식 */
+  PAYMENT_IN_KIND_ACCEPTANCE_CAPITAL_CHANGE_FORMULA: "상증칙 §20의2①",
+  /** 상증칙 §20의2② — 공모증자(자본시장법 §119)·특별법 증자의 신주 발행은 산식 미적용 */
+  PAYMENT_IN_KIND_ACCEPTANCE_CAPITAL_CHANGE_EXCLUSION: "상증칙 §20의2②",
   /** 대통령령 제17828호(2002.12.30.) 부칙 §8 — §75 3호 신설, 2003.1.1. 이후 최초로 물납을 신청하는 분부터 */
   PAYMENT_IN_KIND_ACCEPTANCE_2003_ADDENDA: "상증령 대통령령 제17828호 부칙 §8",
   /** 대통령령 제30391호(2020.2.11.) 부칙 §13 — §75①3호 100분의 30·가~라목, 시행일 이후 물납을 신청하는 분부터 */
