@@ -26,6 +26,20 @@ import type {
   CalculationStep,
 } from "./types/inheritance-gift.types";
 
+/**
+ * 평가기준일이 현행 §58의2(2000.12.29. 전문개정 — 2001.1.1. 시행) 전이면 안내 문구, 아니면 undefined.
+ * 계산은 막지 않는다(안내만). 카드·엔진 경고 공용 — dual-truth 금지.
+ * 연혁(KoreanLaw 실독 2026-12-10): 2001.1.1. 시행본부터 현행 체계 · 2000.12.29. 시행본까지 구 §58의2(「신종사채」·신주인수권증서
+ * 2항 체계, [본조신설 1997ㆍ11ㆍ10]) · 그 전은 §58의2 자체가 없다.
+ */
+export function convertibleBondPreRegimeNotice(valuationDate: string | undefined): string | undefined {
+  if (!valuationDate || valuationDate >= "2001-01-01") return undefined;
+  if (valuationDate < "1997-11-10") {
+    return "평가기준일이 1997.11.10. 전입니다 — 상증령 §58의2(전환사채등의 평가)가 신설되기 전이라 이 계산 방식이 적용되지 않습니다. 당시 법령으로 직접 검토가 필요합니다.";
+  }
+  return "평가기준일이 2001.1.1. 전입니다 — 당시에는 이 계산 방식이 아니라 구 상증령 §58의2(1997.11.10. 신설)가 적용됩니다: 신종사채는 §58①에 따른 가액과 그 신종사채로 전환·인수·교환할 수 있는 주식의 평가액 중 큰 가액, 신주인수권증서는 증자 전 1주당 가액에서 배당차액과 주금납입액을 뺀 가액. 이 계산기는 구 규정으로 계산하지 않으므로 직접 검토가 필요합니다.";
+}
+
 /** Date|string → Date 정규화 (JSON 경유 string 대응, new Date 직접호출 금지) */
 function asDate(v: Date | string): Date {
   return v instanceof Date ? v : parseISO(v);
@@ -101,6 +115,8 @@ export function evaluateConvertibleBond(item: EstateItem): PropertyValuationResu
   const securityType = item.cbSecurityType ?? "convertible_bond";
   const valDate = item.cbValuationDate ? asDate(item.cbValuationDate) : null;
   const warnings: string[] = [];
+  const preRegimeNotice = convertibleBondPreRegimeNotice(valDate ? format(valDate, "yyyy-MM-dd") : undefined);
+  if (preRegimeNotice) warnings.push(preRegimeNotice);
 
   // ── A. 거래소 거래 (신주인수권증서 라목은 라목1 경로 우선 → A skip) ──
   if (item.cbTradedOnExchange && securityType !== "preemptive_right") {

@@ -284,6 +284,24 @@ test.describe("전환사채 등의 평가 §58의2", () => {
     await expect(basis.getByText("둘 이상의 자가 평가한 금액의 평균액 (3곳)")).toBeVisible();
   });
 
+  test("CB-9 평가기준일 2001.1.1. 전 — 카드에 구 §58의2 안내", async ({ page }) => {
+    test.setTimeout(120_000);
+
+    await page.goto("/calc/inheritance-tax");
+    await fillDateAndVerify(page, { year: "2000", month: "6", day: "30" });
+    await addHeir(page, "heir", "child");
+    await page.getByRole("button", { name: /^다음/ }).click();
+
+    await page.getByRole("button", { name: /상속재산 추가/ }).click();
+    await page.getByRole("button", { name: /전환사채등/ }).first().click();
+    const dialog = page.getByTestId("estate-edit-dialog");
+    await expect(dialog).toBeVisible();
+
+    const notice = dialog.getByTestId(/cb-pre-regime-notice/);
+    await expect(notice).toContainText("평가기준일이 2001.1.1. 전입니다");
+    await expect(notice).toContainText("구 상증령 §58의2(1997.11.10. 신설)");
+  });
+
   test("CB-7 거래소 거래 전환사채(실적有) → 512,000,000", async ({ page }) => {
     test.setTimeout(120_000);
 

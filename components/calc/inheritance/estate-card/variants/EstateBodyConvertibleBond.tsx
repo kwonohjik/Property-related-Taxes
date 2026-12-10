@@ -18,6 +18,7 @@ import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { DateInput } from "@/components/ui/date-input";
 import { Button } from "@/components/ui/button";
 import { resolveConvertibleBondDiscountRate } from "@/lib/tax-engine/data/gift-deemed-rates";
+import { convertibleBondPreRegimeNotice } from "@/lib/tax-engine/property-valuation-convertible-bond";
 import type { CbSecurityType } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { EstateBodySection } from "./EstateBodySection";
 import { makePatcher } from "./EstateBodyHelpers";
@@ -62,6 +63,8 @@ export function EstateBodyConvertibleBond({ item, onUpdate, valuationDate }: Var
   // 평가기준일 기준 자동 적정할인율 (엔진과 동일 헬퍼 — dual-truth 금지)
   const autoRate = valuationDate ? resolveConvertibleBondDiscountRate(valuationDate) : undefined;
   const autoRatePct = autoRate ? (autoRate.numer * 100) / autoRate.denom : undefined;
+  // 2001.1.1. 전 평가기준일 — 구 §58의2 안내 (엔진 경고와 같은 헬퍼)
+  const preRegimeNotice = convertibleBondPreRegimeNotice(valuationDate);
 
   return (
     <div data-testid={`estate-body-variant-convertible-bond-${item.id}`} className="space-y-3">
@@ -69,6 +72,14 @@ export function EstateBodyConvertibleBond({ item, onUpdate, valuationDate }: Var
         title="전환사채등 평가"
         subtitle="상증법 §63①2호·상증령 §58의2 — 전환사채·신주인수권부사채·신주인수권증권·증서"
       >
+        {preRegimeNotice ? (
+          <div data-testid={`cb-pre-regime-notice-${item.id}`}>
+            <ToneCard tone="amber" title="평가기준일 당시 법령 확인 필요">
+              <p className="text-xs text-amber-800 dark:text-amber-300">{preRegimeNotice}</p>
+            </ToneCard>
+          </div>
+        ) : null}
+
         {/* 자산명 */}
         <FieldCard label="자산 명칭">
           <input
