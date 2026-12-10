@@ -13,13 +13,13 @@
 import {
   resolveFinancialDebt,
   resolveFinancialEligibility,
+  resolveFormFinancialAssetValue,
 } from "@/lib/calc/financial-deduction-resolver";
 import { deriveCollateralDebts } from "@/lib/tax-engine/inheritance-collateral-debt";
 import { sumCollateralFinancialDebt } from "@/lib/tax-engine/inheritance-collateral-debt";
 import { priorGiftRelationDeductions } from "@/lib/tax-engine/deductions/inheritance-deduction-limit";
 import { calcCorporateStockAdjustedValue } from "@/lib/tax-engine/property-valuation-corporate";
 import { resolveEstateItemValue } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
-import { resolveFinancialAssetValue } from "@/lib/tax-engine/inheritance-tax-financial-value";
 import { resolveFamilyBusinessAssetValue } from "@/lib/tax-engine/deductions/family-business";
 import { resolveEffectiveQualifiedHeirIds } from "@/lib/tax-engine/deductions/inheritance-farming-deduction";
 import { isStatutoryHeir } from "@/lib/calc/heir-allocation-summary";
@@ -129,7 +129,7 @@ export function suggestNetFinancialAssets(
   const eligibleAssets = estateItems.filter(resolveFinancialEligibility);
   const eligibleDebts = (debtItems ?? []).filter(resolveFinancialDebt);
   // 종류별 평가기 반영 — 시가류 칸만 보면 대여금·전환사채·전세보증금·신탁수익권이 0원(IB-1)
-  const assets = eligibleAssets.reduce((sum, i) => sum + resolveFinancialAssetValue(i, deathDate), 0);
+  const assets = eligibleAssets.reduce((sum, i) => sum + resolveFormFinancialAssetValue(i, deathDate), 0);
   const debtItemsSum = eligibleDebts.reduce((sum, d) => sum + d.amount, 0);
   // 담보채무 §14 자동공제 중 금융채무(저당분)를 §22 순금융 차감에도 반영 (collateral-debt-auto-deduction)
   const collateralFinancial = sumCollateralFinancialDebt(

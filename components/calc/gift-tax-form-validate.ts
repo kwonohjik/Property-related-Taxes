@@ -52,6 +52,22 @@ import { lateFilingWithinDeadlineMessage } from "@/lib/tax-engine/late-filing-re
 import { resolveGiftStatutoryDeadline } from "@/lib/calc/gift-api";
 
 /**
+ * 재산 1건의 시기·필수 입력 leaf 검증 — 주 건·동시증여 추가 건이 같은 순서로 쓴다(⑧↔⑫ 같은 leaf).
+ * ⑫는 추가 건도 같은 재산 스키마(giftSubFormSchema)로 막으므로, 추가 건 ⑧에 이 검사가 없으면
+ * 「UI 통과 ↔ API 400」이 된다.
+ */
+function giftItemLeafIssue(item: FormState["giftItems"][number], giftDate: string): string | null {
+  // 채권 현가할인 시기·입회금 5년 간주
+  const rce = validateReceivableItem(item, giftDate);
+  if (rce) return rce;
+  // 정기금 시기(2004.1.1.·2011.1.1.)·필수 입력
+  const pe = validatePeriodicItem(item, giftDate);
+  if (pe) return pe;
+  // 무체재산권 연도별 확정 수입 — 행 수=잔존연수
+  return validateIntangibleItem(item, giftDate || undefined);
+}
+
+/**
  * G-M4: 동일그룹 판정은 isSameDonorGroup 엔진 헬퍼 재사용(동시증여는 earlierSameGroupGifts 경유).
  * 기존 하드코딩 (A=부/모, B=조부모) → 전 그룹 자동 적용.
  */
@@ -100,14 +116,8 @@ export function validateStep(step: number, form: FormState): string | null {
     }
     // 채권 현가할인 시기·입회금 5년 간주 (⑧↔⑫ 같은 leaf)
     for (const it of form.giftItems) {
-      const rce = validateReceivableItem(it, form.giftDate);
-      if (rce) return rce;
-      // 정기금 시기(2004.1.1.·2011.1.1.)·필수 입력 (⑧↔⑫ 같은 leaf)
-      const pe = validatePeriodicItem(it, form.giftDate);
-      if (pe) return pe;
-      // 무체재산권 연도별 확정 수입 — 행 수=잔존연수 (⑧↔⑫ 같은 leaf)
-      const ie = validateIntangibleItem(it, form.giftDate || undefined);
-      if (ie) return ie;
+      const leafErr = giftItemLeafIssue(it, form.giftDate);
+      if (leafErr) return leafErr;
     }
     // 부동산·주식 부담부증여 양도소득세 함께 계산 — 토글 ON 검증(gift-tax-form-validate-burdened.ts)
     const burdenedErr = burdenedGiftTransferError(form);
@@ -314,6 +324,10 @@ export function validateStep(step: number, form: FormState): string | null {
         // 추가 건도 ⑩(giftSubFormSchema = giftTaxInputSchema)이 재산 종류·총자산을 같은 술어로 막는다 — UI 통과 ↔ API 400 방지
         const subStockGateErr = stockValuationGateError(sub);
         if (subStockGateErr) return `동시증여 건 ${i + 1}: ${subStockGateErr}`;
+        for (const it of sub.giftItems) {
+          const subLeafErr = giftItemLeafIssue(it, form.giftDate);
+          if (subLeafErr) return `동시증여 건 ${i + 1}: ${subLeafErr}`;
+        }
         // 추가 건의 사전증여 — 주 건(2·4단계)과 같은 검사. ⑫는 추가 건에도 같은 필수 칸을 요구한다
         const subPriorRowError = priorGiftRowsError(sub, giftFormSpecialExclusionPriors(form));
         if (subPriorRowError) return `동시증여 건 ${i + 1}: ${subPriorRowError}`;

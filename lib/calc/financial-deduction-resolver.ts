@@ -25,6 +25,8 @@ import {
   FINANCIAL_CATEGORY_DEFAULT,
 } from "@/lib/tax-engine/inheritance-tax-financial-eligibility";
 import { resolveSection22MajorShareholder } from "@/lib/tax-engine/inheritance-tax-financial-eligibility";
+import { resolveFinancialAssetValue } from "@/lib/tax-engine/inheritance-tax-financial-value";
+import { injectIntangibleRemainingYears } from "./estate-item-valuation";
 
 // ============================================================
 // EstateItem §22 적격 판정 — 엔진 단일 헬퍼 위임
@@ -99,4 +101,18 @@ export function getCategoryDefaultEligibility(
  */
 export function getCategoryDefaultDebt(debt: Pick<DebtItem, "category">): boolean {
   return debt.category === "financial";
+}
+
+// ============================================================
+// 폼 항목의 §22 가액 — 잔존연수 합성 후 엔진 위임
+// ============================================================
+
+/**
+ * 폼 항목(④ 변환 전)의 §22 base 가액. 엔진 헬퍼 `resolveFinancialAssetValue`는 무체재산권의 잔존연수를
+ * 합성하지 않는다 — 합성은 lib/calc 몫(엔진→lib/calc import 금지)이라, 폼 항목을 그대로 넘기면
+ * 종전 fixed·avg3y는 조용히 0원, fixed_yearly는 INVALID_INPUT 예외로 화면이 깨진다.
+ * 화면·별지·자동 기준액은 폼 항목을 쓰므로 이 함수를 거친다(서버 rows는 ④ 변환 뒤라 엔진 헬퍼 그대로).
+ */
+export function resolveFormFinancialAssetValue(item: EstateItem, deathDate?: string): number {
+  return resolveFinancialAssetValue(injectIntangibleRemainingYears(item, deathDate), deathDate);
 }
