@@ -66,6 +66,8 @@ export interface PriorGiftCandidate {
   roundComputedTax: number;
   /** 상속 모드 조부모 이력에 합산된 앞 회차가 있다 — 다른 조부모 증여가 섞였는지 관계 값으로 가릴 수 없다(카드 안내) */
   grandparentMixNotice?: boolean;
+  /** 상속 모드 부·모 혼합 이력 — roundComputedTax를 증여재산가액 비율로 나눈 값이다(카드 안내) */
+  parentMixApportioned?: boolean;
   /** result.additionalGenerationSkipSurcharge = ⑫ */
   additionalGenerationSkipSurcharge: number;
   /** inputData.isGenerationSkip */
@@ -699,6 +701,7 @@ export function filterInheritancePriorGiftCandidates(
       computedTax: result.computedTax as number,
       roundComputedTax: roundTax.roundComputedTax,
       ...(roundTax.grandparentMixNotice ? { grandparentMixNotice: true } : {}),
+      ...(roundTax.parentMixApportioned ? { parentMixApportioned: true } : {}),
       additionalGenerationSkipSurcharge:
         typeof result.additionalGenerationSkipSurcharge === "number"
           ? result.additionalGenerationSkipSurcharge

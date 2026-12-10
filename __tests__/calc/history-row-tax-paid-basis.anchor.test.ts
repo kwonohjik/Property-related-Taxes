@@ -233,6 +233,7 @@ describe("[HTP-P] 부·모 혼합 합산 이력 (사용자 결정 1-3 — 재산
     expect([r.computedTax, r.creditDetail.giftTaxCredit]).toEqual([40_000_000, 5_000_000]);
     const c = inhCandidates([F]).candidates[0];
     expect(c.roundComputedTax).toBe(26_666_666);
+    expect(c.parentMixApportioned).toBe(true); // 모달 카드 안내 플래그
     const rows = inhRows(c).map(withDonee);
     expect(rows.map((g) => g.giftTaxPaid)).toEqual([26_666_666]);
     expect(inheritance(rows)).toEqual({ finalTax: 1_805_008_334, v8: null });
@@ -262,6 +263,7 @@ describe("[HTP-P] 부·모 혼합 합산 이력 (사용자 결정 1-3 — 재산
 
   it("같은 증여자 앞 회차만(H2): 비율 계산 없이 기본 산식 35,000,000", () => {
     expect(inhCandidates([H2]).candidates[0].roundComputedTax).toBe(35_000_000);
+    expect(inhCandidates([H2]).candidates[0].parentMixApportioned).toBeUndefined();
   });
 });
 

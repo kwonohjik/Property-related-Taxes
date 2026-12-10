@@ -127,11 +127,11 @@ export function GiftRowEditor({
 
   const isCorporate = gift.beneficiaryType === "corporate";
 
-  // 이력에서 불러온 특례 행 — 기납부 증여세는 그 회차에 실제로 낸 특례세액이다(§30의5⑩, 2회차 이상은 앞 회차 합산 후 세액).
+  // 이력에서 불러온 행 — 기납부 증여세는 그 회차 값이다: 특례 행은 실제로 낸 특례세액(§30의5⑩, 2회차 이상은 앞 회차 합산 후 세액),
+  // 일반 행은 「그 회차 증여세산출세액」(상증법 §28① 괄호 — `lib/calc/prior-gift-round-tax.ts`, RO2612 별건 1 사용자 결정 1-1).
   // 「📋 이력 기반」 배지가 남는 동안만 지킨다(렌더 시점 판정 — 가액·관계 등을 고쳐 배지가 지워지면 종전대로 자동 재계산).
-  // 일반 이력 행은 종전대로 지키지 않는다 — 이력 값(finalTax·ordinaryStreamTax)은 신고세액공제 차감 후라 상증법 §28① 괄호
-  // 「증여 당시의 그 증여재산에 대한 증여세산출세액」과 다를 수 있다(이력 값 자체의 기준은 확인 필요 — RO2612 별건 3 리뷰).
-  const historySpecialTaxLocked = Boolean(gift.sourceCalculationId && gift.specialTreatmentType) && !isCorporate;
+  // 수증자 선택이 관계를 상속인 기준으로 바꾸는 것은 수정으로 보지 않는다(`hasUserEditedFields`). 영리법인 선택은 자동 patch.
+  const historyTaxLocked = Boolean(gift.sourceCalculationId) && !isCorporate;
 
   /**
    * 자동계산 세액 patch (mirror) — userTouchedTax 미터치 시에만 적용.
@@ -140,7 +140,7 @@ export function GiftRowEditor({
    */
   function computeTaxPatch(next: PriorGift): Partial<PriorGift> {
     if (userTouchedTax) return {};
-    if (historySpecialTaxLocked && next.beneficiaryType !== "corporate" && !hasUserEditedFields(gift, next)) return {};
+    if (historyTaxLocked && next.beneficiaryType !== "corporate" && !hasUserEditedFields(gift, next)) return {};
     // 같은 수증자 앞 증여가 목록에 있으면 §47② 합산 세액 − 앞 회차 세액 (서면4팀-1833)
     const tax = siblings
       ? autoComputePriorGiftTaxInList(siblings.map((g, i) => (i === index ? next : g)), index)
@@ -602,7 +602,7 @@ export function GiftRowEditor({
           : isCorporate
             ? gift.corporateGiftComputedTax ?? 0
             : displayGiftTaxPaid;
-        const showAutoBadge = !userTouchedTax && !historySpecialTaxLocked && taxValue > 0 && specialDirectTaxReason === null;
+        const showAutoBadge = !userTouchedTax && !historyTaxLocked && taxValue > 0 && specialDirectTaxReason === null;
         return (
           <div className="space-y-1">
             <CurrencyInput

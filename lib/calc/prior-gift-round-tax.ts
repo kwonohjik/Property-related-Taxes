@@ -47,7 +47,7 @@ export const GRANDPARENT_MIX_NOTICE =
   "다른 조부모 증여가 합산됐으면 비율로 나눠 직접 입력하세요 — 확인 필요";
 
 export type RoundTaxOutcome =
-  | { kind: "ok"; roundComputedTax: number; grandparentMixNotice: boolean }
+  | { kind: "ok"; roundComputedTax: number; grandparentMixNotice: boolean; parentMixApportioned?: boolean }
   | {
       kind: "excluded";
       reason: "aggregation_excluded" | "mixed_parent_rounds" | "result_missing";
@@ -101,5 +101,5 @@ export function resolveRoundComputedTax(
   const ownValue = result.grossGiftValue as number;
   const denominator = ownValue + otherParent[0].giftAmount;
   const share = denominator > 0 ? Number((BigInt(computedTax) * BigInt(ownValue)) / BigInt(denominator)) : 0;
-  return { kind: "ok", roundComputedTax: Math.max(0, share), grandparentMixNotice: false };
+  return { kind: "ok", roundComputedTax: Math.max(0, share), grandparentMixNotice: false, parentMixApportioned: true };
 }

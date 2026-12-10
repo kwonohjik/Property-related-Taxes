@@ -40,6 +40,7 @@ import {
   type LookupWarning,
 } from "@/lib/calc/prior-gift-lookup";
 import { TEN_YEAR_PERIOD_FROM } from "@/lib/tax-engine/gift-prior-aggregation";
+import { GRANDPARENT_MIX_NOTICE } from "@/lib/calc/prior-gift-round-tax";
 import type {
   GiftDonorRelation,
   PriorGift,
@@ -223,6 +224,24 @@ function CandidateCard({
           {formatKRW(candidate.finalTax)}
         </span>
       </div>
+
+      {/* 상속 모드 — 일반 행 기납부 증여세로 옮기는 값 = 그 회차 증여세산출세액(상증법 §28① 괄호, RO2612 별건 1).
+          위 산출세액 ⑦(앞 회차 합산)·납부세액(신고세액공제 등 차감 뒤)과 다르다. 증여 모드는 기납부 칸을 쓰지 않아 숨긴다. */}
+      {isInheritanceMode && candidate.grossGiftValue > 0 && !special?.ordinaryOutsideWindow && (
+        <div data-testid="prior-gift-candidate-round-tax" className="space-y-0.5 text-caption">
+          <p className="font-medium text-violet-800 dark:text-violet-200">
+            {`${special ? "일반 행 " : ""}기납부 증여세로 옮기는 금액(그 회차 산출세액) ${formatKRW(candidate.roundComputedTax)}원`}
+          </p>
+          {candidate.parentMixApportioned && (
+            <p className="text-amber-700 dark:text-amber-300">
+              • 부·모 증여를 합산한 산출세액을 이 회차 증여재산가액 비율로 나눈 금액입니다
+            </p>
+          )}
+          {candidate.grandparentMixNotice && (
+            <p className="text-amber-700 dark:text-amber-300">• {GRANDPARENT_MIX_NOTICE}</p>
+          )}
+        </div>
+      )}
 
       {/* 동일 수증자 일치 배지 — 상속세 모드에는 그 필터가 없다 (IG-026) */}
       {!isInheritanceMode && (

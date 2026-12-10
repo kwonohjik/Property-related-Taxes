@@ -60,6 +60,14 @@ describe("AggregationSummary — §13 합산 기간 컷오프", () => {
     expect(valueOf("기납부 증여세 합계 (§28 공제 대상)")).toBe("7,000,000");
   });
 
+  // RO2612 별건 1 — 증여세 모드는 기납부 칸을 엔진이 쓰지 않는다(§58 공제는 앞 회차 산출세액 ⑦ 기준, gift-prior-aggregation.ts
+  // totalTaxPaid 정보용). 불러온 이력 행의 값은 그 회차 산출세액이라 「§28 공제 대상」(상속세 조문) 라벨은 맞지 않았다.
+  it("증여세 모드 합계 라벨은 「회차별 증여세 산출세액 합계 (참고)」 — §28 라벨 없음", () => {
+    render(<AggregationSummary mode="gift" gifts={[gift("2020-01-01", true, 300_000_000, 35_000_000)]} />);
+    expect(valueOf("회차별 증여세 산출세액 합계 (참고)")).toBe("35,000,000");
+    expect(screen.queryByText("기납부 증여세 합계 (§28 공제 대상)")).toBeNull();
+  });
+
   it("전부 합산 기간 밖이어도 패널은 사라지지 않고 총합 0과 제외 안내를 보인다", () => {
     render(<AggregationSummary mode="inheritance" deathDate={DEATH} gifts={[gift("2000-01-01", true, 300_000_000)]} />);
     expect(valueOf("증여가액 총합")).toBe("0");
