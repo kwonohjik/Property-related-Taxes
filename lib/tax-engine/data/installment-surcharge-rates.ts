@@ -16,15 +16,24 @@
 export interface SurchargeRatePeriod {
   /** 시행일 (이 일자부터 적용, ISO yyyy-mm-dd) */
   from: string;
-  /** 연 가산율 (decimal, 예: 0.018 = 연 1.8%) */
+  /** 연 가산율 (decimal, 예: 0.018 = 연 1.8%). 일 단위 고시는 일 율 × 365 */
   rate: number;
+  /** 일 단위 고시 율 — 가산금 = 금액 × 일수 × 일 율(윤년 꽉 찬 1년도 366일치) */
+  perDay?: true;
+  /** 근거 고시 원문 미대조 — 일정표에 확인 필요 안내 */
+  unverified?: true;
 }
 
 /**
- * 가산율 연혁 — 시행일 오름차순. 연(年) 가산율 체계(2011.4.11~) 이후.
- * 2011 이전(일별 고시 체계)은 상속 실무 범위 밖이라 제외.
+ * 가산율 연혁 — 시행일 오름차순.
+ * 2010.4.1.~2011.4.10.: 일 10만분의 11.8(연 4.307%) — 당시 국기칙 §13의2(2010.3.31. 시행)는 「기획재정부장관이
+ *   고시하는 이자율」만 정하고, 율은 집행기준 72-69-1 표의 값(고시 원문 미대조).
+ * 2012.3.1.: 국기칙 제262호(2012.2.28. 공포) 부칙 제1조 단서 — §19의3은 2012.3.1.부터 시행(집행기준 표 「12.2.28.」은 공포일).
+ * 2014.3.14. 2.9%: 국기칙 제404호 §19의3 본문(집행기준 표에는 이 행이 없다).
+ * 2010.4.1. 전 신청분은 일정표가 계산하지 않는다(installment-schedule `SURCHARGE_TABLE_START`).
  */
 export const INSTALLMENT_SURCHARGE_RATE_HISTORY: readonly SurchargeRatePeriod[] = [
+  { from: "2010-04-01", rate: 0.04307, perDay: true, unverified: true }, // 일 11.8/100,000 (집행기준 72-69-1)
   { from: "2011-04-11", rate: 0.037 }, // 연 37/1,000
   { from: "2012-03-01", rate: 0.04 },  // 연 40/1,000
   { from: "2013-03-01", rate: 0.034 }, // 연 34/1,000
@@ -47,22 +56,30 @@ export const CURRENT_SURCHARGE_RATE = 0.031;
 /** 연혁 최초 시행일 — 이보다 이른 일자 조회 시 fallback */
 const EARLIEST = INSTALLMENT_SURCHARGE_RATE_HISTORY[0];
 
+/** 연혁 최초 시행일 (UTC ms) — 이보다 이른 신청분은 일정표가 계산하지 않는다 */
+export const SURCHARGE_TABLE_START = new Date(EARLIEST.from).getTime();
+
 /**
- * 특정 일자에 적용되는 고시 가산율 조회.
- * from <= date 인 마지막(가장 최근) 연혁 항목의 rate.
- * date가 최초 시행일 이전이면 최초 율로 fallback(경고 없이 — 실무 범위 밖).
+ * 특정 일자에 적용되는 고시 가산율 연혁 항목.
+ * from <= date 인 마지막(가장 최근) 연혁 항목.
+ * date가 최초 시행일 이전이면 최초 항목으로 fallback — 일정표는 그 전 신청분을 미리 막는다.
  */
-export function lookupSurchargeRate(date: Date): number {
+export function lookupSurchargePeriod(date: Date): SurchargeRatePeriod {
   const t = date.getTime();
-  let applicable = EARLIEST.rate;
+  let applicable = EARLIEST;
   for (const period of INSTALLMENT_SURCHARGE_RATE_HISTORY) {
     if (new Date(period.from).getTime() <= t) {
-      applicable = period.rate;
+      applicable = period;
     } else {
       break;
     }
   }
   return applicable;
+}
+
+/** 특정 일자에 적용되는 고시 가산율 (연 율) */
+export function lookupSurchargeRate(date: Date): number {
+  return lookupSurchargePeriod(date).rate;
 }
 
 /**
