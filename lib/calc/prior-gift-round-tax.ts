@@ -216,7 +216,8 @@ function clampRoundTaxBase(result: Record<string, unknown>, aggregationValue: nu
   return Math.min(aggregationValue, Math.max(0, (result.taxBase as number) - priorShare));
 }
 
-function innerPriorRows(input: Record<string, unknown>): PriorGift[] {
+/** 이력 입력의 앞 회차 행(증여일 있는 행) — 엔진 `aggregatePriorGiftsForGift`에 그대로 넘긴다 */
+export function innerPriorRows(input: Record<string, unknown>): PriorGift[] {
   return (Array.isArray(input.priorGifts) ? input.priorGifts : []).filter(
     (p): p is PriorGift => typeof p === "object" && p !== null && typeof (p as PriorGift).giftDate === "string",
   );

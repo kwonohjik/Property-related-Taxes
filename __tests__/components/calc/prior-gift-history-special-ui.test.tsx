@@ -322,6 +322,9 @@ describe("[HSU-W] 모달 — 제외 목록·기간 밖", () => {
     const onSelect = renderModal({ mode: "gift", date: "2030-01-01" });
     const c = await card("hAMixed");
     expect(c.textContent).toContain("일반 증여 부분은 합산기간 밖이라 옮기지 않음");
+    // 일반 행을 옮기지 않으므로 첫 금액 줄 라벨에 「옮기는」이 없다(리뷰 반영 — 같은 카드 안 문구 모순 방지)
+    expect(c.textContent).toContain("증여재산가액(인수 채무·비과세 차감 후)");
+    expect(c.textContent).not.toContain("옮기는 증여재산가액");
     expect(screen.queryByTestId("prior-gift-candidate-hB")).toBeNull();
     await openWarnings();
     expect(
@@ -340,6 +343,7 @@ describe("[HSU-W] 모달 — 제외 목록·기간 밖", () => {
     const onSelect = renderModal({ mode: "inheritance", date: "2029-06-01" });
     const c = await card("hB");
     expect(c.textContent).toContain("일반 증여 부분은 합산기간 밖이라 옮기지 않음");
+    expect(c.textContent).not.toContain("옮기는 증여재산가액");
     // 일반 행을 옮기지 않으므로 「기납부 증여세로 옮기는 금액」 줄도 없다(ordinaryOutsideWindow 게이트 — 리뷰 반영 뮤테이션 가드)
     expect(within(c).queryByTestId("prior-gift-candidate-round-tax")).toBeNull();
     fireEvent.click(within(c).getByText("📋 이 회차 선택"));

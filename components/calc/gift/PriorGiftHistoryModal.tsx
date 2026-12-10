@@ -257,8 +257,11 @@ function CandidateCard({
       {/* 금액 그리드 — 금액 칸은 고정폭·우측정렬(amount-column-align) */}
       <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
         {/* 첫 줄 = 일반 행 증여재산가액으로 옮기는 값(순액 = 그 회차 과세가액 중 이번 회차분, RO2612 남은 별건 2 — 사용자 결정 K2-1).
-            총액과 다르면 차감 줄을 덧붙인다. 영리법인 변환(🏢)은 총액을 옮긴다 — 차감 줄의 앞 금액이다. */}
-        <span className="text-gray-600 dark:text-gray-400">옮기는 증여재산가액(인수 채무·비과세 차감 후)</span>
+            총액과 다르면 차감 줄을 덧붙인다. 영리법인 변환(🏢)은 총액을 옮긴다 — 차감 줄의 앞 금액이다.
+            특례 이력의 일반 부분이 합산기간 밖이면 일반 행을 옮기지 않으므로(candidateToPriorGifts) 「옮기는」을 뺀다. */}
+        <span className="text-gray-600 dark:text-gray-400">
+          {`${special?.ordinaryOutsideWindow ? "" : "옮기는 "}증여재산가액(인수 채무·비과세 차감 후)`}
+        </span>
         <span data-testid="prior-gift-candidate-aggregation-value" className={AMOUNT_CELL}>
           {formatKRW(candidate.aggregationValue)}
         </span>

@@ -171,7 +171,10 @@ describe("[NAV-2] 증여 모드 §47② 합산 — 결정세액", () => {
     expect(g).toEqual({ aggregated: 3 * EOK, taxBase: 250_000_000, computedTax: 40_000_000, credit58: 13_333_333, finalTax: 25_866_667 });
   });
 
-  it("§47② 1천만원 문턱 — 총액 1,500만 ≥ 1천만이어도 순액 700만 < 1천만이면 합산하지 않는다 · 순액 1,000만은 합산", () => {
+  // 현행 동작 고정 — 엔진 문턱(gift-prior-aggregation.ts priorAggregatedValue 합계)은 행 giftAmount 기준이라 행 가액이 순액으로
+  // 바뀌며 문턱 판정 기준도 순액(과세가액)이 됐다. §47② 문언은 「…받은 증여재산가액을 합친 금액이 1천만원 이상인 경우」(KoreanLaw MCP
+  // 현행 2026.1.2. 시행본 확인)라 문턱을 순액으로 판정하는 근거는 확인 필요 — 법령상 정답으로 고정한 단언이 아니다.
+  it("§47② 1천만원 문턱(현행 동작 고정 — 근거 확인 필요) — 총액 1,500만 ≥ 1천만이어도 순액 700만 < 1천만이면 합산하지 않는다 · 순액 1,000만은 합산", () => {
     const under = rec("U", gift("2016-01-01", "father", [apt(15_000_000, 8_000_000)]));
     const at = rec("T", gift("2016-01-01", "father", [apt(15_000_000, 5_000_000)]));
     const next = (r: CalculationRecord) =>
@@ -262,6 +265,48 @@ describe("[NAV-4] 고치기 전 방식으로 저장된 뒤 회차 이력 — 후
     const X1 = rec("X1", gift("2016-03-01", "father", [cash("x1", 3 * EOK)]));
     const X2 = rec("X2", gift("2021-03-01", "father", [cash("x2", 1 * EOK)], giftRows([X1], "2021-03-01", "father", ["X1"])));
     expect(filterInheritancePriorGiftCandidates([X1, X2], DEATH, [], "male").candidates.map((c) => c.calculationId).sort()).toEqual(["X1", "X2"]);
+  });
+});
+
+describe("[NAV-4b] 옛 총액 행이 있어도 그 이력에서 §47② 합산된 앞 회차가 없으면 제외하지 않는다(리뷰 반영, 2026-12-11)", () => {
+  // 조부 2016 아파트 2억·채무 1억 → 부 2020 현금 2억. 부 이력 입력에 조부 행을 옛 방식(총액 2억·출처 표시 유지)으로 넣었다.
+  // 조부 행은 다른 증여자 그룹이라 부 이력 ⑤·⑦에 합산되지 않는다(엔진 matched 0건) — 수정 전에는 「옛 뒤 회차」로 빠졌다.
+  const GB = rec("GB", gift("2016-01-01", "grandparent", [apt(2 * EOK, 1 * EOK)]));
+  const gbRows = () => giftRows([GB], "2020-01-01", "grandparent", ["GB"]);
+  const F = rec("F", gift("2020-01-01", "father", [cash("f", 2 * EOK)], gbRows().map((g) => ({ ...g, giftAmount: 2 * EOK }))));
+
+  it("전제: 조부 행 총액이든 순액이든 없든 부 이력 ⑤ 150,000,000 · ⑦ 20,000,000 — 합산되지 않은 행", () => {
+    expect([resultOf(F).taxBase, resultOf(F).computedTax]).toEqual([150_000_000, 20_000_000]);
+    expect(gbRows().map((g) => [g.giftAmount, g.sourceCalculationId])).toEqual([[1 * EOK, "GB"]]);
+    const fNone = giftCalc(gift("2020-01-01", "father", [cash("f", 2 * EOK)]));
+    expect([fNone.taxBase, fNone.computedTax]).toEqual([150_000_000, 20_000_000]);
+  });
+
+  it("증여·상속 모드 모두 F 후보 유지(수정 전 legacy_gross_prior_round 제외)", () => {
+    const g = filterPriorGiftCandidates([GB, F], "2024-01-01", null, [], "father");
+    expect(g.candidates.map((c) => c.calculationId)).toContain("F");
+    expect(g.warnings.map((w) => w.reason)).not.toContain("legacy_gross_prior_round");
+    const i = filterInheritancePriorGiftCandidates([GB, F], DEATH, [], "male");
+    expect(i.candidates.map((c) => c.calculationId)).toContain("F");
+    expect(i.warnings.map((w) => w.reason)).not.toContain("legacy_gross_prior_round");
+  });
+
+  it("뮤테이션 가드: 합산된 앞 회차(부 행)가 있으면 합산 밖 조부 옛 총액 행도 ⑤를 바꾸므로 제외 유지(행 단위로 좁히지 않는다)", () => {
+    // 조부 2016 아파트 1억·채무 9천만(순액 1천만) → 부 2018 현금 1억 → 부 2022 현금 2천만. 앞 회차 당시 미성년(doneeWasMinorAtGift).
+    // 조부 행 가액이 §53 순차 공제 배분(priorUndeductedAmount — 합산 밖 회차 포함)에 들어가 2022 ⑤가 갈린다.
+    const minor = (f: FormState) => ({ ...f, donorRelation: "lineal_ascendant_minor" }) as FormState;
+    const GB3 = rec("GB3", minor(gift("2016-01-01", "grandparent", [apt(1 * EOK, 90_000_000)])));
+    const F1 = rec("F1", minor(gift("2018-01-01", "father", [cash("f1", 1 * EOK)], giftRows([GB3], "2018-01-01", "grandparent", ["GB3"]))));
+    const asMinor = (rows: PriorGift[]) => rows.map((g) => ({ ...g, doneeWasMinorAtGift: true }));
+    const gbNet = asMinor(giftRows([GB3], "2022-01-01", "grandparent", ["GB3"]));
+    const f1Row = asMinor(giftRows([GB3, F1], "2022-01-01", "father", ["F1"]));
+    const gbGross = gbNet.map((g) => ({ ...g, giftAmount: 1 * EOK }));
+    const at2022 = (rows: PriorGift[]) => giftCalc(gift("2022-01-01", "father", [cash("f2", 20_000_000)], rows)).taxBase;
+    expect([at2022([...gbNet, ...f1Row]), at2022([...gbGross, ...f1Row])]).toEqual([90_000_000, 100_000_000]);
+    const F2old = rec("F2old", gift("2022-01-01", "father", [cash("f2", 20_000_000)], [...gbGross, ...f1Row]));
+    const { candidates, warnings } = filterPriorGiftCandidates([GB3, F1, F2old], "2024-01-01", null, [], "father");
+    expect(candidates.map((c) => c.calculationId)).not.toContain("F2old");
+    expect(warnings).toContainEqual({ calculationId: "F2old", reason: "legacy_gross_prior_round", message: `F2old: ${LEGACY_MSG}` });
   });
 });
 

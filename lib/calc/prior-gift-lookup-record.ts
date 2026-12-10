@@ -6,6 +6,8 @@
  */
 
 import { filterSpecialPriors } from "@/lib/tax-engine/gift-special-stream";
+import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
+import { innerPriorRows } from "@/lib/calc/prior-gift-round-tax";
 import type {
   GiftDonorRelation,
   PriorGift,
@@ -132,7 +134,10 @@ export function readAggregationValue(result: Record<string, unknown>): number | 
   return Math.max(0, result.grossGiftValue - result.exemptAmount - debt);
 }
 
-/** 사용자 결정 K2-1 — 고치기 전 방식(앞 회차 총액 합산)으로 저장된 뒤 회차 이력 */
+/**
+ * 사용자 결정 K2-1 — 고치기 전 방식(앞 회차 총액 합산)으로 저장된 뒤 회차 이력. 문구는 결정 그대로다 — 순액은 비과세도 빼므로
+ * 채무 없이 비과세만 있는 출처 이력도 걸리는데 문구는 「부담부증여」라고 한다(한계, 문구 변경은 사용자 결정 사항).
+ */
 export const LEGACY_GROSS_PRIOR_ROUND_MESSAGE =
   "앞 회차 부담부증여 이력을 채무를 빼기 전 가액으로 합산한 이력입니다 — 다시 계산한 뒤 불러오세요";
 
@@ -140,12 +145,22 @@ export const LEGACY_GROSS_PRIOR_ROUND_MESSAGE =
  * 이 이력 입력의 앞 회차 행 가운데, 출처 표시(sourceCalculationId)가 목록의 증여세 이력을 가리키고 행 가액이 그 이력의
  * 총액(grossGiftValue)과 같으면서 순액(`readAggregationValue`)과 다른 행이 있는가 — 그 이력의 ⑤·⑦은 앞 회차를 총액으로
  * 합산해 계산됐다(사용자 결정 K2-1: 후보 제외). 특례 행(특례 금액)·영리법인 행(총액 유지 경로)은 보지 않는다.
+ * 그 이력 계산에서 §47② 합산된 앞 회차가 없으면(엔진 `aggregatePriorGiftsForGift` matched 0건 — 다른 증여자 그룹·기간 밖·
+ * 1천만원 미달) 엔진은 앞 회차 행 가액을 어디에도 쓰지 않으므로 ⑤·⑦이 총액 행의 영향을 받지 않았다 → 제외하지 않는다
+ * (미달은 총액 합계 < 1천만이면 순액 합계도 < 1천만이라 같다).
+ * 합산된 앞 회차가 1건이라도 있으면 합산되지 않은 행의 총액도 ⑤를 바꿀 수 있어 행 단위로 좁히지 않는다 — 다른 그룹 행 가액이
+ * §53 순차 공제 배분(`priorUndeductedAmount` — 합산 밖 회차도 넣는다)에 들어간다(실측: 조부 행 순액 1천만/총액 1억 + 부 합산 행
+ * → 2천만 증여 ⑤ 90,000,000 / 100,000,000). 사망 제외 회차 가액도 §58 사망 안분 분모에 들어간다.
  * 한계: 출처 이력이 목록에 없거나(삭제) 사용자가 행을 고쳐 출처 표시가 지워졌으면 가려낼 수 없다.
  */
 export function hasLegacyGrossPriorRound(
   input: Record<string, unknown>,
   records: ReadonlyArray<{ id: string; taxType: string; resultData?: unknown }>,
 ): boolean {
+  const donor = input.donor as GiftDonorRelation;
+  if (aggregatePriorGiftsForGift(innerPriorRows(input), input.giftDate as string, donor).matchedPriorGifts.length === 0) {
+    return false;
+  }
   const priors = Array.isArray(input.priorGifts) ? (input.priorGifts as Partial<PriorGift>[]) : [];
   return priors.some((p) => {
     if (!p || typeof p.sourceCalculationId !== "string" || p.specialTreatmentType || p.beneficiaryType === "corporate") return false;
