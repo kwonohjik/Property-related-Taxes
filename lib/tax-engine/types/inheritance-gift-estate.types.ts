@@ -398,6 +398,14 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
   cbAccruedInterestToBase?: number;
   /** [A 실적無 disposal] 처분예상금액 */
   cbDisposalExpected?: number;
+  /**
+   * [B·신주인수권증서] 둘 이상의 자가 평가한 금액의 평균액으로 평가 (상증령 §58의2② 단서 → §58①2호나목 단서
+   * → 상증칙 §18의2①). 「할 수 있다」 — 켜면 산식 대신 `cbExpertAppraisals` 평균액(원 미만 절사).
+   * 거래소 거래 전환사채등(§58의2①)에는 적용되지 않는다.
+   */
+  cbExpertAppraisalUsed?: boolean;
+  /** [단서 ON] 평가한 자별 평가액 — 둘 이상 필수 */
+  cbExpertAppraisals?: number[];
   /** [B] 평가기준일 현재 주식전환 가능 여부 */
   cbConvertible?: boolean;
   /** [B] 원금(액면총액) = 발행가액(par 발행 가정, PV(R)=발행가액) */

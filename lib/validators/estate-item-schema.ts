@@ -449,6 +449,8 @@ export const convertibleBondItemSchema = baseItemSchema
     cbPurchasePrice: z.number().nonnegative().optional(),
     cbAccruedInterestToBase: z.number().nonnegative().optional(),
     cbDisposalExpected: z.number().nonnegative().optional(),
+    cbExpertAppraisalUsed: z.boolean().optional(),
+    cbExpertAppraisals: z.array(z.number().nonnegative()).optional(),
     cbConvertible: z.boolean().optional(),
     cbPrincipal: z.number().nonnegative().optional(),
     cbHasRedemptionPremium: z.boolean().optional(),
@@ -478,6 +480,17 @@ export const convertibleBondItemSchema = baseItemSchema
     // 원금·만기년수를 건너뛰고 cbConvertible(이 조합에서 렌더 안 됨 → false)만 봐서
     // **필수 검증이 하나도 실행되지 않았다**. 비워둔 채 계산하면 엔진이 `?? 0`으로 받아
     // 그 자산 평가액이 0원이 되고, 카드에 미리보기가 없어 알아챌 수도 없다. (IG-044)
+    // §58의2② 단서 — 둘 이상의 자가 평가한 금액의 평균액. 거래소 거래 전환사채등(①)이 아니면 산식 칸 대신 이것만 요구
+    const isTradedBond = item.cbTradedOnExchange && item.cbSecurityType !== "preemptive_right";
+    if (item.cbExpertAppraisalUsed && !isTradedBond) {
+      const list = item.cbExpertAppraisals ?? [];
+      need(
+        list.length >= 2 && list.every((a) => a > 0),
+        "cbExpertAppraisals",
+        "둘 이상의 자가 평가한 금액을 모두 입력하세요(빈 칸은 삭제).",
+      );
+      return;
+    }
     if (item.cbTradedOnExchange && item.cbSecurityType === "preemptive_right") {
       need(
         (item.cbExchange2mAvg ?? 0) > 0,

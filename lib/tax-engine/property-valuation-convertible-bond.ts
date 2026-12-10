@@ -7,6 +7,7 @@
  *                신주인수권부사채 = Max(a, a−b+c)
  *                신주인수권증권 = Max(b, 인수주식가액−배당차액−신주인수가액)
  *                신주인수권증서 = 권리락전가액−배당차액−신주인수가액 (상장단서) / 거래소=종가평균
+ *     - ② 단서: 둘 이상의 자가 평가한 금액의 평균액으로 할 수 있다(cbExpertAppraisalUsed — B 전체·신주인수권증서)
  *
  * PV(R) = 발행가액(cbPrincipal). R은 발행수익률(par=표시이자율, 할증=유효이자율)이라 PV(R)=발행가액(직접계산 금지).
  * PV(r) = receivablePV round-half-up. 배당차액·발생이자 = floor. 적정할인율 = receivable 시대표 재사용.
@@ -142,6 +143,36 @@ export function evaluateConvertibleBond(item: EstateItem): PropertyValuationResu
   }
 
   // ── B. 비거래소 (§58의2②) ──
+  // §58의2② 단서: 둘 이상의 자가 평가한 금액의 평균액으로 할 수 있다(상증칙 §18의2①)
+  if (item.cbExpertAppraisalUsed) {
+    const appraisals = item.cbExpertAppraisals ?? [];
+    if (appraisals.length < 2 || appraisals.some((a) => !(a > 0))) {
+      throw new TaxCalculationError(
+        TaxErrorCode.INVALID_INPUT,
+        "evaluateConvertibleBond: 둘 이상의 자가 평가한 금액을 모두 입력해야 합니다.",
+      );
+    }
+    const sum = appraisals.reduce((s, a) => s + a, 0);
+    const v = Math.floor(sum / appraisals.length); // 평균액 원 미만 절사
+    return {
+      estateItemId: item.id,
+      method: "standard_price",
+      valuatedAmount: v,
+      breakdown: [
+        ...appraisals.map((a, i) => ({
+          label: `평가한 자 ${i + 1}의 평가액`,
+          amount: a,
+          lawRef: VALUATION.CB_EXPERT_APPRAISAL,
+        })),
+        {
+          label: `둘 이상의 자가 평가한 금액의 평균액 (${appraisals.length}곳)`,
+          amount: v,
+          lawRef: VALUATION.CB_EXPERT_APPRAISAL,
+        },
+      ],
+      warnings,
+    };
+  }
   const rFrac = resolveConvertibleBondDiscountRate(
     valDate ? format(valDate, "yyyy-MM-dd") : "2999-12-31",
   );

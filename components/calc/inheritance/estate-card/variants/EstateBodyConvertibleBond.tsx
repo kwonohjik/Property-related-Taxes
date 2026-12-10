@@ -16,6 +16,7 @@ import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { DateInput } from "@/components/ui/date-input";
+import { Button } from "@/components/ui/button";
 import { resolveConvertibleBondDiscountRate } from "@/lib/tax-engine/data/gift-deemed-rates";
 import type { CbSecurityType } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { EstateBodySection } from "./EstateBodySection";
@@ -32,6 +33,16 @@ const SECURITY_OPTIONS: { value: CbSecurityType; label: string; description: str
   { value: "preemptive_right", label: "신주인수권증서", description: "유상증자 신주인수 권리 (증서)" },
 ];
 
+/**
+ * 상증칙 §18의2① 평가할 수 있는 자 — 평가기준일 시점별(KoreanLaw 연혁 실독 2026-12-10).
+ * ~2009.4.22. 증권회사 · 2009.4.23.~ 투자매매업자·투자중개업자 · 2010.3.31.~ 회계법인·세무법인 추가.
+ */
+function appraiserLabel(valuationDate: string | undefined): string {
+  if (valuationDate && valuationDate < "2009-04-23") return "증권회사 둘 이상";
+  if (valuationDate && valuationDate < "2010-03-31") return "투자매매업자·투자중개업자 중 둘 이상";
+  return "투자매매업자·투자중개업자·회계법인·세무법인 중 둘 이상";
+}
+
 const cur = (v: number | undefined) => (v != null ? String(v) : "");
 const dec = (v: number | undefined) => (v != null ? String(v) : "");
 
@@ -41,6 +52,12 @@ export function EstateBodyConvertibleBond({ item, onUpdate, valuationDate }: Var
   const isPreemptive = securityType === "preemptive_right";
   const isWarrantFamily = securityType !== "convertible_bond"; // 신주인수가액 필요(나·다·라)
   const traded = item.cbTradedOnExchange ?? false;
+  // §58의2② 단서 — 거래소 거래 전환사채등(①)이 아닌 것(비거래소 + 신주인수권증서 전부)에만 열린다
+  const appraisalApplicable = !traded || isPreemptive;
+  const useAppraisal = appraisalApplicable && (item.cbExpertAppraisalUsed ?? false);
+  const appraisals = item.cbExpertAppraisals?.length ? item.cbExpertAppraisals : [0, 0];
+  const setAppraisal = (i: number, v: number) =>
+    set({ cbExpertAppraisals: appraisals.map((a, j) => (j === i ? v : a)) });
 
   // 평가기준일 기준 자동 적정할인율 (엔진과 동일 헬퍼 — dual-truth 금지)
   const autoRate = valuationDate ? resolveConvertibleBondDiscountRate(valuationDate) : undefined;
@@ -83,6 +100,7 @@ export function EstateBodyConvertibleBond({ item, onUpdate, valuationDate }: Var
           tone="rose"
         >
           {isPreemptive ? (
+            useAppraisal ? null : (
             <FieldCard label="전체 거래일 종가평균" unit="원" hint="라목1 — 상장 신주인수권증서">
               <CurrencyInput
                 label="종가평균"
@@ -93,6 +111,7 @@ export function EstateBodyConvertibleBond({ item, onUpdate, valuationDate }: Var
                 data-testid={`cb-2m-avg-${item.id}`}
               />
             </FieldCard>
+            )
           ) : (
             <div className="space-y-2">
               <ToggleCard
@@ -182,8 +201,61 @@ export function EstateBodyConvertibleBond({ item, onUpdate, valuationDate }: Var
           )}
         </ToggleCard>
 
+        {/* §58의2② 단서 — 둘 이상의 자가 평가한 금액의 평균액 (켜면 아래 산식 칸 대신 사용) */}
+        {appraisalApplicable && (
+          <ToggleCard
+            checked={useAppraisal}
+            onCheckedChange={(v) => set({ cbExpertAppraisalUsed: v })}
+            title="둘 이상의 자가 평가한 금액의 평균액으로 평가 (§58의2② 단서)"
+            description={`${appraiserLabel(valuationDate)}이 평가한 금액이 있으면 산식 대신 그 평균액으로 할 수 있습니다(상증칙 §18의2①).`}
+            tone="violet"
+            data-testid={`cb-expert-appraisal-toggle-${item.id}`}
+          >
+            <div className="space-y-2">
+              {appraisals.map((a, i) => (
+                <FieldCard
+                  key={i}
+                  label={`평가한 자 ${i + 1}의 평가액`}
+                  unit="원"
+                  trailing={
+                    appraisals.length > 2 ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        onClick={() => set({ cbExpertAppraisals: appraisals.filter((_, j) => j !== i) })}
+                        data-testid={`cb-expert-appraisal-remove-${i}-${item.id}`}
+                      >
+                        삭제
+                      </Button>
+                    ) : undefined
+                  }
+                >
+                  <CurrencyInput
+                    label={`평가한 자 ${i + 1}의 평가액`}
+                    value={a > 0 ? String(a) : ""}
+                    onChange={(v) => setAppraisal(i, parseAmount(v) || 0)}
+                    hideLabel
+                    hideUnit
+                    data-testid={`cb-expert-appraisal-${i}-${item.id}`}
+                  />
+                </FieldCard>
+              ))}
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => set({ cbExpertAppraisals: [...appraisals, 0] })}
+                data-testid={`cb-expert-appraisal-add-${item.id}`}
+              >
+                평가한 자 추가
+              </Button>
+            </div>
+          </ToggleCard>
+        )}
+
         {/* B. 비거래소 보충적 평가 */}
-        {!traded && (
+        {!traded && !useAppraisal && (
           <div className="space-y-2">
             {autoRatePct != null && (
               <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 dark:bg-emerald-900/20 p-3 text-xs text-emerald-800 dark:text-emerald-300">

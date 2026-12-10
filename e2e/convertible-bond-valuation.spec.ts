@@ -84,8 +84,8 @@ test.describe("전환사채 등의 평가 §58의2", () => {
       day: "31",
     });
 
-    // 주식전환 가능 토글 ON (switch: 0=거래소, 1=상환할증, 2=주식전환)
-    await dialog.getByRole("switch").nth(2).click();
+    // 주식전환 가능 토글 ON (switch: 0=거래소, 1=평균액 단서, 2=상환할증, 3=주식전환)
+    await dialog.getByRole("switch").nth(3).click();
 
     await dialog.getByTestId(/cb-conv-share-value/).first().fill("2000000000");
     await dialog.getByTestId(/cb-face-value/).first().fill("5000");
@@ -123,8 +123,8 @@ test.describe("전환사채 등의 평가 §58의2", () => {
     await dialog.getByTestId(/cb-principal/).first().fill("1000000000");
     await dialog.getByTestId(/cb-coupon-rate/).first().fill("2");
     await dialog.getByTestId(/cb-maturity/).first().fill("3");
-    // 상환할증 토글 ON (switch: 0=거래소, 1=상환할증)
-    await dialog.getByRole("switch").nth(1).click();
+    // 상환할증 토글 ON (switch: 0=거래소, 1=평균액 단서, 2=상환할증)
+    await dialog.getByRole("switch").nth(2).click();
     await dialog.getByTestId(/cb-redemption-premium/).first().fill("95000000");
     await dialog.getByTestId(/cb-issue-rate/).first().fill("5");
     // 주식전환 OFF(기본) → 전환금지
@@ -155,10 +155,10 @@ test.describe("전환사채 등의 평가 §58의2", () => {
     await dialog.getByTestId(/cb-principal/).first().fill("1000000000");
     await dialog.getByTestId(/cb-coupon-rate/).first().fill("2");
     await dialog.getByTestId(/cb-maturity/).first().fill("3");
-    await dialog.getByRole("switch").nth(1).click(); // 상환할증 ON
+    await dialog.getByRole("switch").nth(2).click(); // 상환할증 ON
     await dialog.getByTestId(/cb-redemption-premium/).first().fill("95000000");
     await dialog.getByTestId(/cb-issue-rate/).first().fill("5");
-    await dialog.getByRole("switch").nth(2).click(); // 주식전환 ON
+    await dialog.getByRole("switch").nth(3).click(); // 주식전환 ON
 
     await dialog.getByTestId(/cb-conv-share-value/).first().fill("1200000000");
     await dialog.getByTestId(/cb-subscription-price/).first().fill("800000000");
@@ -200,7 +200,7 @@ test.describe("전환사채 등의 평가 §58의2", () => {
     await dialog.getByTestId(/cb-maturity/).first().fill("3");
     // 발생이자 91일 근사(2016 윤년 date-fns 92일) → 직접입력 override
     await dialog.getByTestId(/cb-accrued-override/).first().fill("7479452");
-    await dialog.getByRole("switch").nth(2).click(); // 주식전환 ON (0=거래소,1=상환할증 OFF,2=주식전환)
+    await dialog.getByRole("switch").nth(3).click(); // 주식전환 ON (0=거래소,1=평균액 단서,2=상환할증 OFF,3=주식전환)
 
     await dialog.getByTestId(/cb-conv-share-value/).first().fill("1200000000");
     await dialog.getByTestId(/cb-subscription-price/).first().fill("800000000");
@@ -229,7 +229,7 @@ test.describe("전환사채 등의 평가 §58의2", () => {
     await dialog.getByText("신주인수권증서", { exact: true }).first().click();
 
     // 신주인수권증서는 사채 본체 없음(원금 등 숨김) → 주식전환 ON (0=거래소, 1=주식전환)
-    await dialog.getByRole("switch").nth(1).click();
+    await dialog.getByRole("switch").nth(2).click();
     await dialog.getByTestId(/cb-exrights-prior/).first().fill("1200000000");
     await dialog.getByTestId(/cb-subscription-price/).first().fill("800000000");
 
@@ -245,6 +245,43 @@ test.describe("전환사채 등의 평가 §58의2", () => {
     await page.setViewportSize({ width: 320, height: 900 });
     const besshiHead = page.getByTestId("besshi-forms-root").locator(":scope > div").first();
     await expect.poll(() => besshiHead.evaluate((r) => r.scrollWidth - r.clientWidth), { message: "별지 머리 줄 넘침" }).toBeLessThanOrEqual(0);
+  });
+
+  test("CB-8 §58의2② 단서 — 둘 이상의 자 평가 평균액 3곳 → 512,333,333", async ({ page }) => {
+    test.setTimeout(120_000);
+
+    await page.goto("/calc/inheritance-tax");
+    await fillDateAndVerify(page, { year: "2023", month: "1", day: "4" });
+    await addHeir(page, "heir", "child");
+    await page.getByRole("button", { name: /^다음/ }).click();
+
+    await page.getByRole("button", { name: /상속재산 추가/ }).click();
+    await page.getByRole("button", { name: /전환사채등/ }).first().click();
+    const dialog = page.getByTestId("estate-edit-dialog");
+    await expect(dialog).toBeVisible();
+
+    await dialog.getByText("전환사채", { exact: true }).first().click();
+    const toggle = dialog.getByTestId(/cb-expert-appraisal-toggle/);
+    await expect(toggle).toContainText("회계법인·세무법인 중 둘 이상");
+    await toggle.getByRole("switch").click();
+    // 켜면 산식 칸(원금 등)은 숨는다
+    await expect(dialog.getByTestId(/cb-principal/)).toHaveCount(0);
+
+    await dialog.getByTestId(/cb-expert-appraisal-0-/).fill("510000000");
+    await dialog.getByTestId(/cb-expert-appraisal-1-/).fill("512000000");
+    await dialog.getByTestId(/cb-expert-appraisal-add/).click();
+    await dialog.getByTestId(/cb-expert-appraisal-2-/).fill("515000000");
+
+    await page.getByRole("dialog").getByRole("button", { name: "닫기" }).click();
+    await expect(dialog).toBeHidden();
+
+    await nextSteps(page, 3);
+    await calcAndWaitResult(page);
+    await expect(page.getByText("512,333,333").first()).toBeVisible({ timeout: 30_000 });
+
+    await page.getByRole("button", { name: /재산 평가 내역/ }).click();
+    const basis = page.getByTestId("valuation-breakdown");
+    await expect(basis.getByText("둘 이상의 자가 평가한 금액의 평균액 (3곳)")).toBeVisible();
   });
 
   test("CB-7 거래소 거래 전환사채(실적有) → 512,000,000", async ({ page }) => {
