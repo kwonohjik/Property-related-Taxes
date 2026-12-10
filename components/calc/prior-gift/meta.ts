@@ -32,6 +32,9 @@ export function hasUserEditedFields(prev: PriorGift, next: PriorGift): boolean {
     "propertyName",
     "propertyLocation",
     "isAttachedLandToBuilding", // PR 3
+    // 조특법 특례 이력 행(RO2612 별건 3) — doneeId는 넣지 않는다(불러온 뒤 수증자 선택은 예정된 보완)
+    "specialTreatmentType",
+    "priorSpecialTaxPaid",
   ];
   return keys.some((k) => prev[k] !== next[k]);
 }

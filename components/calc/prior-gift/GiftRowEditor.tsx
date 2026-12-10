@@ -112,7 +112,8 @@ export function GiftRowEditor({
 
   // 세액 입력란(giftTaxPaid·corporateGiftComputedTax 공통) 사용자 수동 수정 여부 — 자동 덮어쓰기 차단.
   // 카드-local useState (showAutoBadge가 render에 영향 → ref 아닌 state. useEffect→store 미러링 아님).
-  const [userTouchedTax, setUserTouchedTax] = useState(false);
+  // 이력 채움 행(sourceCalculationId)은 초기 true — 수증자 선택 등이 이력의 실제 납부액을 자동값으로 덮지 않게(RO2612 별건 3).
+  const [userTouchedTax, setUserTouchedTax] = useState(Boolean(gift.sourceCalculationId));
 
   // 증여세 모드 ⑤·⑦ prefill 수동 수정 여부 — 자동 덮어쓰기 차단.
   // 이력 채움 행(sourceCalculationId)은 초기 true로 prefill이 이력 ⑤·⑦을 덮지 않게 보호 (R6).
@@ -583,7 +584,7 @@ export function GiftRowEditor({
           (gift.corporateGiftComputedTax === undefined ||
             gift.corporateGiftComputedTax <= 0) &&
           (gift.giftAmount ?? 0) > 0 &&
-          !userTouchedTax;
+          (!userTouchedTax || Boolean(gift.sourceCalculationId)); // 이력 행도 ④ applyCorporateGiftTaxFallback과 같은 표시
         const taxValue = corpNeedsFallback
           ? autoComputePriorGiftTax(gift.giftAmount ?? 0, gift.doneeRelation, gift.giftDate)
           : isCorporate
