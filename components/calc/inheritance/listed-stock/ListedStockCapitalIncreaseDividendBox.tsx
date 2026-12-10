@@ -9,6 +9,7 @@
  */
 
 import { useMemo } from "react";
+import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { calcDividendDifferenceSection18_2 } from "@/lib/tax-engine/property-valuation/dividend-difference-section-63-2-3";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -65,7 +66,9 @@ export function ListedStockCapitalIncreaseDividendBox({ item }: { item: EstateIt
         <dd className="text-right font-mono tabular-nums whitespace-nowrap" data-testid="ls-capinc-days">
           {diff.days.toLocaleString("ko-KR")}일
         </dd>
-        <dt className="font-semibold">⑮ 배당차액 (⑫ × ⑭ ÷ 365)</dt>
+        <dt className="font-semibold">
+          ⑮ 배당차액 = ⑫ × <Frac top="⑭" bottom="365" />
+        </dt>
         <dd className="text-right font-mono tabular-nums whitespace-nowrap font-semibold" data-testid="ls-capinc-dividend-diff">
           {won(diff.dividendDifference)}
         </dd>
