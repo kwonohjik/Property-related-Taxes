@@ -10,7 +10,8 @@
  *   - 후보 함수는 records 인자만 받음 (repository 호출 책임은 modal에 위임)
  *   - 손상 레코드는 warnings에 기록 후 silent skip (throw 금지)
  *   - inputData는 GiftTaxForm.FormState 그대로 직렬화된 형태 (priorGifts·donor·donorRelation 등)
- *   - 합산 회차(inputData.priorGifts.length > 0)는 포함 + hasInnerPriorGifts 메타 부착
+ *   - 합산 회차(inputData.priorGifts.length > 0)는 포함 + hasInnerPriorGifts 메타 부착 — 앞 회차 이력도 각각 불러오라는 안내용
+ *     (엔진은 회차마다 그 회차 증여재산가액만 더하고 ⑤·⑦은 가장 최근 회차 값을 써서 이중 합산되지 않는다, RO2612 별건 2)
  *   - 기납부 증여세로 옮길 값은 「그 회차 증여세산출세액」(`roundComputedTax` — 상증법 §28①·§58① 괄호, `prior-gift-round-tax.ts`).
  *     합산배제 증여재산이 섞인 이력·산출세액을 구할 수 없는 이력은 후보에서 빼고 사유를 남긴다(RO2612 별건 1).
  *   - 조특법 §30의5(창업자금)·§30의6(가업승계) 특례 이력은 엔진 echo로 특례 행·일반 행을 나눈다(`candidateToPriorGifts`,
@@ -22,6 +23,7 @@
 
 import { isBefore, subYears } from "@/lib/tax-engine/utc-date";
 import { isWithinSec47Window } from "@/lib/tax-engine/gift-prior-aggregation";
+import { findDroppedSubPrior } from "@/lib/tax-engine/gift-prior-aggregation";
 import type {
   DonorRelation,
   GiftDonorRelation,
@@ -72,8 +74,13 @@ export interface PriorGiftCandidate {
   additionalGenerationSkipSurcharge: number;
   /** inputData.isGenerationSkip */
   wasGenerationSkip: boolean;
-  /** inputData.priorGifts.length > 0 — UI 배지용 메타 (이중 합산 위험 안내) */
+  /** inputData.priorGifts.length > 0 — UI 배지용 메타 (앞 회차 이력도 각각 불러오라는 모드별 안내) */
   hasInnerPriorGifts: boolean;
+  /**
+   * 증여 모드만 — 그 이력 입력의 앞 회차 가운데 이번 합산기간 밖이라 목록에 없는 R-6 탈락 회차의 증여일(엔진 `findDroppedSubPrior`
+   * 그대로). 엔진은 그 행이 priorGifts에 있어야 직전 ⑦에서 빼므로 직접 입력하라고 알린다(사용자 결정 2-2). 상속 모드는 비운다.
+   */
+  droppedSubPriorDate?: string;
   /** 저장 시각 — 정렬 동률 시 사용 */
   createdAt: string;
   /** 자동 생성 title — 결과 화면 링크 라벨 */
@@ -259,12 +266,16 @@ function hasSimultaneousGiftForms(input: Record<string, unknown>): boolean {
  *   8. 위 모두 통과 → candidates.push
  *
  * 정렬: giftDate desc → createdAt desc
+ *
+ * @param currentDonor 이번 증여자 — 창 경계 메타(droppedSubPriorDate)의 엔진 술어 인자. 없으면 그 이력의 증여자로 판정한다
+ *   (엔진 R-6은 그 이력 행이 이번 합산에 들어갈 때만 걸리고, 그때 관계 그룹이 같아 판정 결과가 같다).
  */
 export function filterPriorGiftCandidates(
   records: CalculationRecord[],
   currentGiftDate: string,
   currentClientId: string | null,
   excludeCalculationIds: ReadonlyArray<string>,
+  currentDonor?: GiftDonorRelation,
 ): LookupResult {
   const current = new Date(currentGiftDate);
   const candidates: PriorGiftCandidate[] = [];
@@ -390,6 +401,15 @@ export function filterPriorGiftCandidates(
 
     const priorGifts = input.priorGifts;
     const hasInnerPriorGifts = Array.isArray(priorGifts) && priorGifts.length > 0;
+    const droppedSubPrior =
+      hasInnerPriorGifts && makesGeneralRow(result, specialHistory, ordinaryOutsideWindow)
+        ? findDroppedSubPrior(
+            priorGifts as PriorGift[],
+            inputGiftDate,
+            currentGiftDate,
+            currentDonor ?? (input.donor as GiftDonorRelation),
+          )
+        : undefined;
 
     // 부표 1 표시 메타 prefill — 출처 EstateItem 첫 항목 활용
     // input.giftItems가 GiftTaxForm FormState 구조이면 직접, 그 외 fallback
@@ -429,6 +449,7 @@ export function filterPriorGiftCandidates(
           : 0,
       wasGenerationSkip: Boolean(input.isGenerationSkip),
       hasInnerPriorGifts,
+      ...(droppedSubPrior ? { droppedSubPriorDate: droppedSubPrior.giftDate } : {}),
       createdAt: record.createdAt,
       title: record.title,
       propertyCategory: prefilledCategory,

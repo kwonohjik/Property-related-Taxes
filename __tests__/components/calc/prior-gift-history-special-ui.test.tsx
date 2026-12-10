@@ -228,12 +228,49 @@ describe("[HSU-M] 모달 — 특례 후보", () => {
     expect(c.textContent!.split("특례는 모든 회차를 합산합니다 — 앞 회차 특례 이력도 각각 불러오세요").length - 1).toBe(1);
   });
 
-  it("일반 이력의 「이전 합산 결과」 안내는 종전 문구(가장 최근 1건만) 그대로", async () => {
-    listMock.mockResolvedValue([rec("hG2", { giftDate: "2020-06-01", priorGifts: [{ giftDate: "2015-01-01", isHeir: true, giftAmount: 1 }] }, { grossGiftValue: 3 * EOK, taxBase: 2.5 * EOK, computedTax: 40_000_000, finalTax: 38_800_000 })]);
+  // RO2612 별건 2(사용자 결정 2-1, 2026-12-10) — 종전 「가장 최근 합산 회차 1건만 선택 권장」을 반전한다. 엔진은 회차마다 그 회차
+  // 증여재산가액을 더하고 ⑤·⑦은 가장 최근 회차 값만 써서(gift-prior-aggregation.ts totalAmount·totalComputedTax) 앞 회차를 함께
+  // 불러와도 이중 합산되지 않고, 1건만 넣으면 앞 회차 가액이 빠진다(결정세액: __tests__/calc/prior-gift-history-all-rounds.anchor.test.ts).
+  const hG2 = rec("hG2", { giftDate: "2020-06-01", priorGifts: [{ giftDate: "2015-01-01", isHeir: true, giftAmount: 1 }] }, { grossGiftValue: 3 * EOK, taxBase: 2.5 * EOK, computedTax: 40_000_000, finalTax: 38_800_000 });
+
+  it("일반 이력의 「이전 합산 결과」 안내 — 증여 모드: 앞 회차 이력도 각각 불러오라(「1건만」·「이중 합산」 없음)", async () => {
+    listMock.mockResolvedValue([hG2]);
     renderModal({ mode: "gift", date: "2022-06-01" });
     const c = await card("hG2");
     fireEvent.click(within(c).getByLabelText("이전 합산 결과 안내 펼치기"));
-    expect(c.textContent).toContain("가장 최근 합산 회차 1건만 선택하는 것을 권장합니다");
+    expect(c.textContent).toContain(
+      "불러오는 증여재산가액은 이 회차 분만이고 합산과세표준·산출세액은 가장 최근 회차 값을 기준으로 씁니다 — 합산기간 안의 앞 회차 이력도 각각 불러오세요(증여재산가액은 회차별로 한 번씩만 더해집니다)",
+    );
+    expect(c.textContent).not.toContain("1건만");
+    expect(c.textContent).not.toContain("이중 합산");
+    expect(c.textContent).not.toContain("상속세는 회차별 증여재산가액을 더합니다");
+  });
+
+  it("일반 이력의 「이전 합산 결과」 안내 — 상속 모드: 피상속인이 증여한 앞 회차 이력도 각각(상속인 아닌 자는 5년)", async () => {
+    listMock.mockResolvedValue([hG2]);
+    renderModal({ mode: "inheritance", date: "2026-06-01" });
+    const c = await card("hG2");
+    fireEvent.click(within(c).getByLabelText("이전 합산 결과 안내 펼치기"));
+    expect(c.textContent).toContain(
+      "상속세는 회차별 증여재산가액을 더합니다 — 피상속인이 증여한 앞 회차 이력도 각각 불러오세요(상속인이 아닌 자에 대한 증여는 5년 이내만)",
+    );
+    expect(c.textContent).not.toContain("1건만");
+    expect(c.textContent).not.toContain("불러오는 증여재산가액은 이 회차 분만이고");
+  });
+
+  it("창 경계(사용자 결정 2-2) — 앞 회차가 이번 합산기간 밖이면 증여 모드 카드에 날짜와 직접 입력 안내 · 상속 모드·기간 안이면 없음", async () => {
+    const fatherRow = { giftDate: "2013-03-01", isHeir: true, donor: "father", giftAmount: 1 * EOK, giftTaxBase: 0.7 * EOK, computedTax: 7_000_000, giftTaxPaid: 7_000_000 };
+    const hE2 = rec("hE2", { giftDate: "2020-01-01", priorGifts: [fatherRow] }, { grossGiftValue: 2 * EOK, taxBase: 2.5 * EOK, computedTax: 40_000_000, finalTax: 32_010_000, creditDetail: { giftTaxCredit: 7_000_000 } });
+    const NOTE = "앞 회차 2013-03-01 증여는 이번 합산기간 밖이라 목록에 없습니다 — 직접 입력하세요";
+    listMock.mockResolvedValue([hE2]);
+    renderModal({ mode: "gift", date: "2024-06-01" });
+    expect(within(await card("hE2")).getByTestId("prior-gift-candidate-dropped-sub-prior").textContent).toContain(NOTE);
+    cleanup();
+    renderModal({ mode: "gift", date: "2022-06-01" }); // 2013-03-01이 아직 합산기간 안
+    expect(within(await card("hE2")).queryByTestId("prior-gift-candidate-dropped-sub-prior")).toBeNull();
+    cleanup();
+    renderModal({ mode: "inheritance", date: "2024-06-01" });
+    expect(within(await card("hE2")).queryByTestId("prior-gift-candidate-dropped-sub-prior")).toBeNull();
   });
 
   it("상속 모드 — 특례 후보에서는 영리법인 버튼을 숨긴다(일반 후보는 그대로)", async () => {
