@@ -16,6 +16,7 @@ import { excessDividendNeedsGiftContext } from "@/lib/tax-engine/gift-deemed/exc
 import { valueIncreasePre2016Blocked } from "@/lib/tax-engine/gift-deemed/value-increase";
 import { VI_PRE2016_BLOCK_MESSAGE } from "@/lib/tax-engine/gift-deemed/value-increase";
 import { businessOpportunityEraBlock } from "@/lib/tax-engine/gift-deemed/business-opportunity";
+import { businessOpportunitySettlementBlock } from "@/lib/tax-engine/gift-deemed/business-opportunity-settlement";
 import { excessDividendUsesPriorGifts } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { resolveExcessDividendEraExclusion } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { resolveExcessDividendIncomeTaxMode } from "@/lib/tax-engine/gift-deemed/excess-dividend";
@@ -213,8 +214,9 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
       if (group <= 0) return "지배주주등 합계 주식보유비율을 입력하세요";
       if (group > 100) return "지배주주등 합계 비율은 100%를 넘을 수 없습니다";
       if (donee > group) return "수증자 비율이 지배주주등 합계 비율보다 클 수 없습니다";
-      if (form.boShowDividend && parseAmount(form.boDividendIncome) > 0 && parseAmount(form.boDistributableProfit) <= 0)
+      if (form.boCalcMode !== "settlement" && form.boShowDividend && parseAmount(form.boDividendIncome) > 0 && parseAmount(form.boDistributableProfit) <= 0)
         return "수혜법인의 배당가능이익을 입력하세요 (상증령 §34의4⑤ — 분모)";
+      if (form.boCalcMode === "settlement") return validateBoSettlement(form, months);
       break;
     }
     case "specific_corp": {
@@ -519,5 +521,34 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
       break;
     }
   }
+  return null;
+}
+
+/** §45의4③ 정산 — ⑫(`gift-deemed-input-required-refines.ts`)와 같은 순서·같은 술어 */
+function validateBoSettlement(form: DeemedFormState, months: number): string | null {
+  const blk = businessOpportunitySettlementBlock({
+    fiscalYearEndDate: form.giftDate,
+    fiscalYearMonths: months,
+    settlement: {
+      provisionDate: form.boProvisionDate,
+      years: form.boSettleYears.map((y) => ({ fiscalYearEndDate: y.endDate, months: parseAmount(y.months) })),
+    },
+  });
+  if (blk) return blk;
+  const sales = form.boProfitMode === "sales_ratio";
+  for (let i = 0; i < form.boSettleYears.length; i++) {
+    const y = form.boSettleYears[i];
+    if (sales) {
+      if (y.totalOperatingProfit.trim() === "") return `정산 사업연도 ${i + 1}행의 세무조정 후 전체 영업이익을 입력하세요 (손실이면 0)`;
+      if (parseAmount(y.totalSales) <= 0) return `정산 사업연도 ${i + 1}행의 전체 매출액을 입력하세요`;
+      if (parseAmount(y.divisionSales) > parseAmount(y.totalSales)) return `정산 사업연도 ${i + 1}행의 부문 매출액이 전체 매출액보다 클 수 없습니다`;
+    } else if (y.divisionProfit.trim() === "") return `정산 사업연도 ${i + 1}행의 세무조정 후 사업부문 영업이익을 입력하세요 (손실이면 0)`;
+  }
+  if (form.boSettleShowDividend && parseAmount(form.boSettleDividendIncome) > 0) {
+    const dist = parseAmount(form.boDistributableProfit) + form.boSettleYears.reduce((a, y) => a + parseAmount(y.distributableProfit), 0);
+    if (dist <= 0) return "사업연도별 배당가능이익을 입력하세요 (상증령 §34의4⑥ — 분모)";
+  }
+  if (parseAmount(form.boInitialDeemedValue) <= 0) return "당초 증여의제이익을 입력하세요 (법 §45의4③ 단서 비교)";
+  if (form.boInitialTaxPaid.trim() === "") return "당초 납부한 증여세액을 입력하세요 (없으면 0)";
   return null;
 }

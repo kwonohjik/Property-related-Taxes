@@ -240,6 +240,48 @@ export interface DeemedPhase3Fields {
   boShowDividend: boolean; // 영 §34의4⑤ 배당소득 공제 입력 펼침
   boDividendIncome: string;
   boDistributableProfit: string;
+  // ── §45의4③ 정산 — 개시사업연도 값은 위 칸을 그대로 쓴다 ──
+  boCalcMode: "initial" | "settlement"; // 당초 신고(법 ①) / 정산 신고(법 ③)
+  boProvisionDate: string; // 사업기회제공일 — 정산사업연도 판정
+  boSettleYears: BoSettleYearRow[]; // 개시 다음 사업연도 ~ 정산사업연도
+  boSettleShowDividend: boolean; // 영 §34의4⑥ 배당소득 공제 입력 펼침
+  boSettleDividendIncome: string; // 개시사업연도 말일 ~ 정산 신고기한 배당 합계
+  boInitialDeemedValue: string; // 당초 증여의제이익
+  boInitialTaxPaid: string; // 당초 납부한 증여세액
+  boSettleFiledOnTime: boolean; // 정산 신고기한(법 ⑤) 내 신고 — §69② 신고세액공제
+}
+
+/** §45의4③ 정산 사업연도 1행 — 금액은 string(API 변환에서 parseAmount) */
+export interface BoSettleYearRow {
+  id: string;
+  endDate: string;
+  months: string;
+  divisionProfit: string;
+  totalOperatingProfit: string;
+  divisionSales: string;
+  totalSales: string;
+  corpTaxComputed: string;
+  corpTaxCredits: string;
+  corpIncome: string;
+  distributableProfit: string;
+}
+
+let boRowSeq = 0;
+export function makeBoSettleYearRow(): BoSettleYearRow {
+  boRowSeq += 1;
+  return {
+    id: `bo-year-${boRowSeq}-${Math.floor(performance.now())}`,
+    endDate: "",
+    months: "12",
+    divisionProfit: "",
+    totalOperatingProfit: "",
+    divisionSales: "",
+    totalSales: "",
+    corpTaxComputed: "",
+    corpTaxCredits: "",
+    corpIncome: "",
+    distributableProfit: "",
+  };
 }
 
 export const INITIAL_DEEMED_PHASE3: DeemedPhase3Fields = {
@@ -385,4 +427,12 @@ export const INITIAL_DEEMED_PHASE3: DeemedPhase3Fields = {
   boShowDividend: false,
   boDividendIncome: "",
   boDistributableProfit: "",
+  boCalcMode: "initial",
+  boProvisionDate: "",
+  boSettleYears: [],
+  boSettleShowDividend: false,
+  boSettleDividendIncome: "",
+  boInitialDeemedValue: "",
+  boInitialTaxPaid: "",
+  boSettleFiledOnTime: true,
 };

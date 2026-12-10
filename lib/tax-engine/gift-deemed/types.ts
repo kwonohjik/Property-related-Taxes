@@ -656,7 +656,43 @@ export interface DeemedGiftResult {
     dividendDeduction: number;
     /** 수증자 비율 < 지배주주등 합계 — 지배주주등이 여럿이다(법인세 상당액 차감 «확인 필요» 고지) */
     multipleMembers: boolean;
+    /** 정산(법 §45의4③·영 §34의4⑥) — 정산 입력이 있을 때만 */
+    settlement?: BusinessOpportunitySettlementDetail;
   };
+}
+
+export interface BusinessOpportunitySettlementDetail {
+  /** 정산사업연도 — 사업기회제공일 이후 2년이 지난 날(민법 §157 초일 불산입)과 그날이 속하는 사업연도 종료일 */
+  twoYearsPassedDate: string;
+  settlementYearEnd: string;
+  /** 사업연도별 이익·법인세 상당액(개시사업연도부터) */
+  years: { fiscalYearEndDate: string; profit: number; corpTaxEquivalent: number }[];
+  profitTotal: number;
+  /** 이익 합계 × 수증자 주식보유비율 */
+  shareProfitTotal: number;
+  corpTaxEquivalentTotal: number;
+  /** 배당 공제 전 정산증여의제이익 */
+  preDividendValue: number;
+  /** 영 §34의4⑥ 배당소득 공제 */
+  dividendDeduction: number;
+  /** 정산증여의제이익 */
+  settlementValue: number;
+  initialDeemedValue: number;
+  /** 정산 증여세 산출세액(§55①2호 과세표준 · §56 세율) */
+  computedTax: number;
+  /** §69② 신고세액공제(증여시기=개시사업연도 종료일의 공제율) */
+  filingCredit: number;
+  filingCreditRate: number;
+  /** 정산 신고기한(법 ⑤) 기준 공제율이 다르면 그 율 — «확인 필요» 고지 */
+  filingCreditRateAtDeadline?: number;
+  settlementDeadline: string;
+  /** 정산증여의제이익에 대한 증여세액 */
+  settlementTax: number;
+  initialTaxPaid: number;
+  /** 추가 납부할 세액(법 ③ 본문) */
+  additionalTax: number;
+  /** 환급받을 세액(법 ③ 단서 — 정산이익이 당초보다 적을 때만, 납부세액 한도) */
+  refundTax: number;
 }
 
 /** 라우터 반환 — 단건 결과 또는 cap-table 배분 결과 (type 판별) */

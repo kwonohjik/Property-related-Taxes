@@ -83,3 +83,64 @@ describe("§45의4 ⑧ ↔ ⑫ 같은 판정", () => {
     expect(both(FORM)).toEqual({ ui: null, zOk: true });
   });
 });
+
+/** §45의4③ 정산 — BS-1과 같은 값(개시 2024 · 2025·2026 두 행 · 제공일 2024.3.1.) */
+const yr = (endDate: string, profit: string, tax: string, income: string): DeemedFormState["boSettleYears"][number] => ({
+  id: endDate,
+  endDate,
+  months: "12",
+  divisionProfit: profit,
+  totalOperatingProfit: "",
+  divisionSales: "",
+  totalSales: "",
+  corpTaxComputed: tax,
+  corpTaxCredits: "0",
+  corpIncome: income,
+  distributableProfit: "",
+});
+const SETTLE: DeemedFormState = {
+  ...FORM,
+  boCalcMode: "settlement",
+  boProvisionDate: "2024-03-01",
+  boSettleYears: [yr("2025-12-31", "800000000", "160000000", "1600000000"), yr("2026-12-31", "600000000", "120000000", "1200000000")],
+  boInitialDeemedValue: "900000000",
+  boInitialTaxPaid: "203700000",
+  boSettleFiledOnTime: true,
+};
+
+describe("§45의4③ 정산 파이프라인", () => {
+  it("BP-S1 폼 → API → Zod → 엔진 = 정산 7.2억 · 환급 52,380,000 (BS-1과 같은 값)", () => {
+    expect(validateDeemedInput(SETTLE)).toBeNull();
+    const parsed = deemedGiftInputSchema.safeParse(buildDeemedGiftInput(SETTLE));
+    expect(parsed.success).toBe(true);
+    const r = calcDeemedGift(parsed.data as unknown as DeemedGiftInput);
+    expect(r.deemedGiftValue).toBe(720_000_000);
+    expect(r.businessOpportunityDetail?.settlement?.refundTax).toBe(52_380_000);
+  });
+
+  it("BP-S2 당초 모드로 돌리면 남아 있던 정산 칸을 싣지 않는다", () => {
+    expect(buildDeemedGiftInput({ ...SETTLE, boCalcMode: "initial" })).not.toHaveProperty("settlement");
+  });
+
+  it("BP-S3 정산 모드에서는 당초 배당(영 ⑤)을 싣지 않는다", () => {
+    const f = { ...SETTLE, boShowDividend: true, boDividendIncome: "50000000", boDistributableProfit: "1000000000" };
+    expect(buildDeemedGiftInput(f)).not.toHaveProperty("dividendIncome");
+  });
+
+  it.each([
+    ["제공일 없음", { boProvisionDate: "" }, "사업기회제공일"],
+    ["행 없음", { boSettleYears: [] }, "1행 이상"],
+    ["정산사업연도 미달", { boSettleYears: [yr("2025-12-31", "1", "0", "0")] }, "정산사업연도는"],
+    ["제공일이 개시사업연도 밖", { boProvisionDate: "2023-12-01" }, "개시사업연도"],
+    ["당초 증여의제이익 없음", { boInitialDeemedValue: "" }, "당초 증여의제이익"],
+    ["배당가능이익 없음", { boSettleShowDividend: true, boSettleDividendIncome: "100", boDistributableProfit: "" }, "배당가능이익"],
+  ] as const)("BP-S ⑧↔⑫ %s → 둘 다 막는다", (_n, patch, msg) => {
+    const r = both({ ...SETTLE, ...(patch as unknown as Partial<DeemedFormState>) });
+    expect(r.ui).toContain(msg);
+    expect(r.zOk).toBe(false);
+  });
+
+  it("BP-S 긍정 짝 — 정산 기준 입력은 둘 다 통과", () => {
+    expect(both(SETTLE)).toEqual({ ui: null, zOk: true });
+  });
+});

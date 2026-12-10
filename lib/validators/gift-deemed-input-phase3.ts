@@ -369,4 +369,31 @@ export const businessOpportunitySchema = z.object({
   provisionMethodMet: z.boolean(),
   dividendIncome: z.number().int().min(0).optional(),
   distributableProfit: z.number().int().min(0).optional(),
+  // §45의4③ 정산 — 기간 판정·필수는 required-refines ⑫(엔진과 같은 술어)
+  settlement: z
+    .object({
+      provisionDate: z.string(),
+      years: z
+        .array(
+          z.object({
+            fiscalYearEndDate: z.string(),
+            months: z.number().int(),
+            divisionProfit: z.number().int().optional(),
+            totalOperatingProfit: z.number().int().optional(),
+            divisionSales: z.number().int().min(0).optional(),
+            totalSales: z.number().int().min(0).optional(),
+            corpTaxComputed: z.number().int().min(0),
+            corpTaxCredits: z.number().int().min(0),
+            corpIncome: z.number().int(),
+            distributableProfit: z.number().int().min(0).optional(),
+          }),
+        )
+        .max(4),
+      dividendIncome: z.number().int().min(0).optional(),
+      initialDeemedValue: z.number().int().min(0),
+      initialTaxPaid: z.number().int().min(0),
+      filedOnTime: z.boolean(),
+      honestFilingConfirm: z.boolean().optional(),
+    })
+    .optional(),
 });

@@ -65,7 +65,11 @@ export function DeemedGiftResultView({
 
   // §41의3④ 단서·령§31의3⑥ 평가손실 환급 — 증여이익(과세)과 별도 표시(정적 색조 매핑)
   const isRefund = result.direction === "refund";
-  const headLabel = isRefund ? "평가손실 환급 대상액" : "증여재산가액 (증여이익)";
+  const headLabel = isRefund
+    ? "평가손실 환급 대상액"
+    : result.businessOpportunityDetail?.settlement
+      ? "정산증여의제이익 (§45의4③)"
+      : "증여재산가액 (증여이익)";
   const headValue = isRefund ? result.refundBase ?? 0 : result.deemedGiftValue;
   const cardCls = isRefund ? "border-blue-200 bg-blue-50/50 dark:bg-blue-950/40" : "border-rose-200 bg-rose-50/50 dark:bg-rose-950/40";
   const titleCls = isRefund ? "text-blue-800 dark:text-blue-200" : "text-rose-800 dark:text-rose-200";
@@ -716,7 +720,8 @@ export function DeemedGiftResultView({
         </div>
       )}
 
-      {result.applied && (
+      {/* §45의4③ 정산은 세액 차액까지 이 화면이 계산한다 — 증여세 마법사로 넘기면 정산증여의제이익을 새 증여로 다시 과세하는 꼴이 된다 */}
+      {result.applied && !result.businessOpportunityDetail?.settlement && (
         <button
           type="button"
           onClick={onToGiftTax}
