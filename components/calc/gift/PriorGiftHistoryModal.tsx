@@ -159,10 +159,12 @@ function CandidateCard({
       {candidate.hasInnerPriorGifts && expandInnerInfo && (
         <div className="text-caption bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 rounded p-2 text-sky-700 dark:text-sky-300">
           이 회차의 합산과세표준 ⑤·산출세액 ⑦은 이미 그 시점 이전의 사전증여를 합산한 결과입니다.
-          추가로 같은 §47 그룹의 더 과거 회차를 별도로 더하면 이중 합산이 발생할 수 있습니다.
+          {/* 특례 후보는 「이중 합산」·「1건만」 대신 모든 회차 안내 — 아래 특례 목록에 이미 있으면 한 번만 */}
           {special
-            ? `${SPECIAL_ALL_ROUNDS_NOTE}.`
-            : "가장 최근 합산 회차 1건만 선택하는 것을 권장합니다."}
+            ? special.priorSpecialRowCount > 0
+              ? null
+              : ` ${SPECIAL_ALL_ROUNDS_NOTE}.`
+            : " 추가로 같은 §47 그룹의 더 과거 회차를 별도로 더하면 이중 합산이 발생할 수 있습니다. 가장 최근 합산 회차 1건만 선택하는 것을 권장합니다."}
         </div>
       )}
 
