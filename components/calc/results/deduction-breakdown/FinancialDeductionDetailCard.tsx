@@ -14,8 +14,8 @@ import {
   isSection22MajorShareholderExcluded,
   resolveFinancialDebt,
   resolveFinancialEligibility,
+  resolveFormFinancialAssetValue, // §22 base (IB-1)
 } from "@/lib/calc/financial-deduction-resolver";
-import { resolveFinancialAssetValue } from "@/lib/tax-engine/inheritance-tax-financial-value"; // §22 base (IB-1)
 import { COLLATERAL_FINANCIAL_DEBT_ROW_LABEL } from "@/lib/tax-engine/inheritance-tax-financial-rows";
 import { deriveCollateralDebts } from "@/lib/tax-engine/inheritance-collateral-debt";
 import { DetailTable, DetailRow, SubTotalRow, ExpandButton, PrintExpandable } from "./shared";
@@ -48,11 +48,11 @@ export function FinancialDeductionDetailCard({
 
   // §22② 최대주주 제외 (기존 FinancialDeductionCountRow 로직 흡수)
   const excludedBySection22 = (estateItems ?? []).filter(isSection22MajorShareholderExcluded);
-  const excludedTotal = excludedBySection22.reduce((sum, i) => sum + resolveFinancialAssetValue(i, deathDate), 0);
+  const excludedTotal = excludedBySection22.reduce((sum, i) => sum + resolveFormFinancialAssetValue(i, deathDate), 0);
 
   const eligibleAssets = (estateItems ?? []).filter(resolveFinancialEligibility);
   const eligibleDebts = (debtItems ?? []).filter(resolveFinancialDebt);
-  const assetTotal = eligibleAssets.reduce((sum, i) => sum + resolveFinancialAssetValue(i, deathDate), 0);
+  const assetTotal = eligibleAssets.reduce((sum, i) => sum + resolveFormFinancialAssetValue(i, deathDate), 0);
   // §14 담보채무 자동공제분 중 금융저당(§22 순금융 차감) — 엔진 rows의 「담보 금융저당」 행과 같은 소스
   const collateralFinancial = deriveCollateralDebts(estateItems).filter((d) => d.financialDebtAmount > 0);
   const debtCount = eligibleDebts.length + collateralFinancial.length;

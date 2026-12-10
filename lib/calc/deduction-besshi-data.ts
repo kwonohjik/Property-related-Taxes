@@ -19,8 +19,8 @@ import type {
 import {
   resolveFinancialEligibility,
   resolveFinancialDebt,
+  resolveFormFinancialAssetValue,
 } from "./financial-deduction-resolver";
-import { resolveFinancialAssetValue } from "@/lib/tax-engine/inheritance-tax-financial-value";
 import { extractShares } from "@/lib/calc/stock-valuation-tool";
 import { sortHeirs } from "./heir-allocation-summary";
 import type {
@@ -333,7 +333,7 @@ export function buildBesshi5Data(
       .filter(resolveFinancialEligibility)
       .map((item) => ({
         kindLabel: financialAssetKindLabel(item),
-        amount: resolveFinancialAssetValue(item, deathDate), // §22 base와 같은 가액 (IB-1)
+        amount: resolveFormFinancialAssetValue(item, deathDate), // §22 base와 같은 가액 (IB-1)
       }))
       .filter((r) => r.amount > 0);
     debtRows = (debtItems ?? [])

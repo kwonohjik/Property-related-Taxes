@@ -349,7 +349,7 @@ export const intangibleIpItemSchema = baseItemSchema
     intangibleAcquisitionCost: z.number().positive().optional(),
     intangibleRemainingYearsOverride: z.number().int().positive().max(20).optional(),
     // 합성 잔존연수 (lib/calc inject) — ⑫ silent strip 방지
-    intangibleRemainingYears: z.number().int().nonnegative().optional(),
+    intangibleRemainingYears: z.number().int().nonnegative().max(20).optional(),
   })
   .superRefine((item, ctx) => {
     // 수입모드별 필수 필드
