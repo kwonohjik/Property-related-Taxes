@@ -60,6 +60,7 @@ import { GiftRowDateNotice } from "@/components/calc/prior-gift/GiftRowDateNotic
 import { GiftRowTaxBaseBlock } from "@/components/calc/prior-gift/GiftRowGiftAmounts";
 import { GiftRowGenerationSkipBlock } from "@/components/calc/prior-gift/GiftRowGiftAmounts";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { hasUserEditedFields } from "@/components/calc/prior-gift/meta";
 
 // ============================================================
 // 수증자 select 헬퍼 — 파생 로직은 lib/calc/prior-gift-donee-derive.ts 단일 진실,
@@ -126,6 +127,12 @@ export function GiftRowEditor({
 
   const isCorporate = gift.beneficiaryType === "corporate";
 
+  // 이력에서 불러온 특례 행 — 기납부 증여세는 그 회차에 실제로 낸 특례세액이다(§30의5⑩, 2회차 이상은 앞 회차 합산 후 세액).
+  // 「📋 이력 기반」 배지가 남는 동안만 지킨다(렌더 시점 판정 — 가액·관계 등을 고쳐 배지가 지워지면 종전대로 자동 재계산).
+  // 일반 이력 행은 종전대로 지키지 않는다 — 이력 값(finalTax·ordinaryStreamTax)은 신고세액공제 차감 후라 상증법 §28① 괄호
+  // 「증여 당시의 그 증여재산에 대한 증여세산출세액」과 다를 수 있다(이력 값 자체의 기준은 확인 필요 — RO2612 별건 3 리뷰).
+  const historySpecialTaxLocked = Boolean(gift.sourceCalculationId && gift.specialTreatmentType) && !isCorporate;
+
   /**
    * 자동계산 세액 patch (mirror) — userTouchedTax 미터치 시에만 적용.
    *   영리법인: corporateGiftComputedTax(§3의2② 산출세액 상당액)·giftTaxPaid=0·giftTaxBase=undefined
@@ -133,6 +140,7 @@ export function GiftRowEditor({
    */
   function computeTaxPatch(next: PriorGift): Partial<PriorGift> {
     if (userTouchedTax) return {};
+    if (historySpecialTaxLocked && next.beneficiaryType !== "corporate" && !hasUserEditedFields(gift, next)) return {};
     // 같은 수증자 앞 증여가 목록에 있으면 §47② 합산 세액 − 앞 회차 세액 (서면4팀-1833)
     const tax = siblings
       ? autoComputePriorGiftTaxInList(siblings.map((g, i) => (i === index ? next : g)), index)
@@ -594,7 +602,7 @@ export function GiftRowEditor({
           : isCorporate
             ? gift.corporateGiftComputedTax ?? 0
             : displayGiftTaxPaid;
-        const showAutoBadge = !userTouchedTax && taxValue > 0 && specialDirectTaxReason === null;
+        const showAutoBadge = !userTouchedTax && !historySpecialTaxLocked && taxValue > 0 && specialDirectTaxReason === null;
         return (
           <div className="space-y-1">
             <CurrencyInput

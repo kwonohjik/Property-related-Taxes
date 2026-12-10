@@ -8,7 +8,7 @@
  * 책임:
  *   - 마운트 시 calculationRepository.list({taxType:"gift"}) 1회 호출
  *   - filterPriorGiftCandidates 로 same_group / other 2-tier 분류
- *   - 사용자 선택 → candidateToPriorGift → onSelect 콜백
+ *   - 사용자 선택 → candidateToPriorGifts(행 1~2개 — 조특법 특례 이력은 특례 행·일반 행) → onSelect 콜백
  *
  * 정책:
  *   - selectionMode: "single" 고정 (Phase 1) — 클릭 즉시 닫힘
@@ -35,7 +35,7 @@ import { calculationRepository } from "@/lib/storage/calculation-repository";
 import {
   filterPriorGiftCandidates,
   filterInheritancePriorGiftCandidates,
-  candidateToPriorGift,
+  candidateToPriorGifts,
   type PriorGiftCandidate,
   type LookupWarning,
 } from "@/lib/calc/prior-gift-lookup";
@@ -72,6 +72,14 @@ const RELATION_LABEL: Partial<Record<DonorRelation, string>> = {
   none: "비친족",
 };
 
+const SPECIAL_KIND_LABEL: Record<NonNullable<PriorGiftCandidate["special"]>["type"], string> = {
+  startup: "창업자금",
+  family_business: "가업승계",
+};
+
+/** 특례 후보 — 엔진은 같은 유형 특례 행을 모든 회차 합산한다(일반 §47②의 「가장 최근 합산 회차 1건만」과 다르다) */
+const SPECIAL_ALL_ROUNDS_NOTE = "특례는 모든 회차를 합산합니다 — 앞 회차 특례 이력도 각각 불러오세요";
+
 // ============================================================
 // Props
 // ============================================================
@@ -85,7 +93,8 @@ export interface PriorGiftHistoryModalProps {
   /** 수증자(=의뢰인) 식별자. null = 본인 (일반 납세자 모드) */
   currentClientId: string | null;
   excludeCalculationIds: string[];
-  onSelect: (priorGift: PriorGift) => void;
+  /** 후보 1건 → 사전증여 행 1~2개(조특법 특례 이력은 특례 행 + 일반 행, RO2612 별건 3) */
+  onSelect: (priorGifts: PriorGift[]) => void;
   /** PR-E: 영리법인 1-클릭 import 활성화. 상속세 모드에서 true 권장. */
   enableCorporateOption?: boolean;
   /**
@@ -125,7 +134,10 @@ function CandidateCard({
     ? RELATION_LABEL[candidate.donorRelation] ?? "본인"
     : "본인";
 
+  const special = candidate.special;
+
   return (
+    <div data-testid={`prior-gift-candidate-${candidate.calculationId}`}>
     <ToneCard tone="violet" className="p-4">
       {/* 헤더 — 증여 회차 정보 */}
       <div className="flex items-center justify-between gap-2">
@@ -147,9 +159,43 @@ function CandidateCard({
       {candidate.hasInnerPriorGifts && expandInnerInfo && (
         <div className="text-caption bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 rounded p-2 text-sky-700 dark:text-sky-300">
           이 회차의 합산과세표준 ⑤·산출세액 ⑦은 이미 그 시점 이전의 사전증여를 합산한 결과입니다.
-          추가로 같은 §47 그룹의 더 과거 회차를 별도로 더하면 이중 합산이 발생할 수 있습니다.
-          가장 최근 합산 회차 1건만 선택하는 것을 권장합니다.
+          {/* 특례 후보는 「이중 합산」·「1건만」 대신 모든 회차 안내 — 아래 특례 목록에 이미 있으면 한 번만 */}
+          {special
+            ? special.priorSpecialRowCount > 0
+              ? null
+              : ` ${SPECIAL_ALL_ROUNDS_NOTE}.`
+            : " 추가로 같은 §47 그룹의 더 과거 회차를 별도로 더하면 이중 합산이 발생할 수 있습니다. 가장 최근 합산 회차 1건만 선택하는 것을 권장합니다."}
         </div>
+      )}
+
+      {/* 조특법 특례 이력 — 특례 행·일반 행으로 나눠 옮긴다 (RO2612 별건 3) */}
+      {special && (
+        <div data-testid="prior-gift-candidate-special" className="space-y-1">
+          <p
+            data-testid="prior-gift-candidate-special-badge"
+            className="text-xs font-semibold text-emerald-700 dark:text-emerald-300"
+          >
+            {`${SPECIAL_KIND_LABEL[special.type]} 특례 ${formatKRW(special.currentValue)}원 · 일반 ${formatKRW(candidate.grossGiftValue)}원`}
+          </p>
+          <ul className="space-y-0.5 text-caption text-amber-700 dark:text-amber-300">
+            {special.priorSpecialRowCount > 0 && (
+              <li>
+                {`• 이 이력 입력에 앞 회차 특례 행이 ${special.priorSpecialRowCount}건 있었습니다 — ${SPECIAL_ALL_ROUNDS_NOTE}`}
+              </li>
+            )}
+            {special.ordinaryOutsideWindow && candidate.grossGiftValue > 0 && (
+              <li>• 일반 증여 부분은 합산기간 밖이라 옮기지 않음</li>
+            )}
+            <li>• 사후관리로 추징(일반 과세)된 회차는 불러온 뒤 일반 증여로 바꾸세요</li>
+          </ul>
+        </div>
+      )}
+
+      {/* 동시증여 이력 — 저장 결과는 주 건뿐이다 */}
+      {candidate.hasSimultaneousGifts && (
+        <p className="text-caption text-amber-700 dark:text-amber-300">
+          • 동시증여 추가 건은 옮기지 않습니다 — 직접 입력
+        </p>
       )}
 
       {/* 금액 그리드 */}
@@ -194,7 +240,8 @@ function CandidateCard({
         >
           📋 이 회차 선택
         </button>
-        {showCorporateOption && onSelectAsCorporate && (
+        {/* 영리법인은 조특법 §30의5①·§30의6①의 「거주자」가 아니다 — 특례 후보에서는 숨긴다 */}
+        {showCorporateOption && onSelectAsCorporate && !special && (
           <button
             type="button"
             onClick={() => onSelectAsCorporate(candidate)}
@@ -206,6 +253,7 @@ function CandidateCard({
         )}
       </div>
     </ToneCard>
+    </div>
   );
 }
 
@@ -289,15 +337,13 @@ export function PriorGiftHistoryModal({
   }, [currentGiftDate]);
 
   const handleSelect = (c: PriorGiftCandidate) => {
-    const priorGift = candidateToPriorGift(c, { forInheritance: isInheritanceMode });
-    onSelect(priorGift);
+    onSelect(candidateToPriorGifts(c, { forInheritance: isInheritanceMode }));
     onOpenChange(false);
   };
 
-  // PR-E: 영리법인 1-클릭 import — candidateToPriorGift options.asCorporate
+  // PR-E: 영리법인 1-클릭 import — options.asCorporate (특례 후보에는 버튼이 없다)
   const handleSelectAsCorporate = (c: PriorGiftCandidate) => {
-    const priorGift = candidateToPriorGift(c, { asCorporate: true });
-    onSelect(priorGift);
+    onSelect(candidateToPriorGifts(c, { asCorporate: true }));
     onOpenChange(false);
   };
 

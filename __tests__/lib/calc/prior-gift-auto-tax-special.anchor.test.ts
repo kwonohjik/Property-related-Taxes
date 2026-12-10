@@ -158,3 +158,32 @@ describe("목록 갱신 refreshAggregatedPriorGiftTaxes — 특례 행도 앞 �
     expect(isAutoPriorGiftTax([{ ...gifts[0], giftTaxPaid: 123_456_789 }], 0)).toBe(false);
   });
 });
+
+describe("목록 갱신 — 이력에서 불러온 행(sourceCalculationId)은 실제 납부액이라 다시 계산하지 않는다 (RO2612 별건 3)", () => {
+  // 이력 2회차(2020 창업 4억, 앞 1회차 3억 합산 후 그 회차에 낸 특례세액 (7억 − 5억) × 10% = 20,000,000)는 지금 목록의 자동값과
+  // 우연히 같다. 수정 전(origin/master d193a2cfc)에는 앞 회차를 고치면 자동값으로 보고 다시 계산했다 — 1회차를 2억으로 고치면
+  // (6억 − 5억) × 10% = 10,000,000으로 덮였다(이력의 실제 납부액 20,000,000이 사라짐).
+  const r1 = row("2018-06-01", 3 * EOK, "startup", { giftTaxPaid: 0, sourceCalculationId: "h1" });
+  const r2 = row("2020-06-01", 4 * EOK, "startup", { giftTaxPaid: 20_000_000, sourceCalculationId: "h2" });
+
+  it("전제 — 이력 2회차 납부액이 지금 목록 자동값과 같다", () => {
+    expect(autoComputePriorGiftTaxInList([r1, r2], 1)).toBe(20_000_000);
+  });
+
+  it("앞 회차를 고쳐도 이력 행 기납부 증여세는 그대로", () => {
+    // 1회차 카드에서 가액을 고치면 hasUserEditedFields가 sourceCalculationId를 지운다
+    const { sourceCalculationId: _src, ...edited } = { ...r1, giftAmount: 2 * EOK };
+    const out = refreshAggregatedPriorGiftTaxes([r1, r2], [edited, r2]);
+    expect(out[1].giftTaxPaid).toBe(20_000_000);
+  });
+
+  it("일반 이력 행도 같다 — 직접 입력한 일반 자동값 행은 종전대로 다시 계산", () => {
+    const g1 = row("2016-06-01", 1 * EOK, undefined);
+    const g2Auto = row("2018-06-01", 2 * EOK, undefined);
+    const prevAuto = [g1, { ...g2Auto, giftTaxPaid: autoComputePriorGiftTaxInList([g1, g2Auto], 1) }];
+    const prevHist = [g1, { ...prevAuto[1], sourceCalculationId: "h3" }];
+    const nextOf = (prev: PriorGift[]) => [{ ...prev[0], giftAmount: 2 * EOK }, prev[1]];
+    expect(refreshAggregatedPriorGiftTaxes(prevAuto, nextOf(prevAuto))[1].giftTaxPaid).not.toBe(prevAuto[1].giftTaxPaid);
+    expect(refreshAggregatedPriorGiftTaxes(prevHist, nextOf(prevHist))[1].giftTaxPaid).toBe(prevHist[1].giftTaxPaid);
+  });
+});

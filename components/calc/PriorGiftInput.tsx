@@ -96,9 +96,10 @@ export function PriorGiftInput({
   const commit = (next: PriorGift[]) =>
     onChange(mode === "inheritance" ? refreshAggregatedPriorGiftTaxes(gifts, next) : next);
 
-  const handleAddFromHistory = (priorGift: PriorGift) => {
-    commit([...gifts, priorGift]);
-    setSelectedIndex(gifts.length);
+  // 이력 1건 → 행 1~2개(조특법 특례 이력은 특례 행 + 일반 행) 한 번에 추가. 편집 대화상자는 첫 특례 행으로 연다.
+  const handleAddFromHistory = (rows: PriorGift[]) => {
+    commit([...gifts, ...rows]);
+    setSelectedIndex(gifts.length + Math.max(0, rows.findIndex((r) => r.specialTreatmentType)));
   };
 
   const handleUpdate = (index: number, updated: PriorGift) => {

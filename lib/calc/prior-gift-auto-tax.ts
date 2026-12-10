@@ -378,8 +378,15 @@ export function refreshAggregatedPriorGiftTaxes(prev: PriorGift[], next: PriorGi
   // 특례 행도 — 앞 회차 특례 증여가 바뀌면 같은 수증자 뒤 회차 특례 자동값이 달라진다(§30의5① 후단 합산).
   // 자동값이던 특례 행이 직접 입력 사유(§30의6② 다수 수증자 등)에 걸리면 그 자동값은 더 이상 맞지 않아 0으로 비우고,
   // ⑧·⑫(`specialPriorGiftDirectTaxIssue`)가 직접 입력을 요구한다 — 옛 단독 자동값을 남기면 막을 표지가 없다.
+  // 이력에서 불러온 행(sourceCalculationId)은 그 회차에 실제로 낸 세액이다 — 지금 목록 자동값과 우연히 같아도 다시 계산하지 않는다
+  // (RO2612 별건 3 — 이력 2회차 특례세액이 앞 회차 수정으로 덮이던 경로). 값을 고치면 sourceCalculationId가 지워져 종전대로 갱신된다.
   const wasAuto = new Set(
-    prev.filter((_, i) => (isAggregatable(prev[i]) || isSpecialAutoRow(prev[i])) && isAutoPriorGiftTax(prev, i)),
+    prev.filter(
+      (_, i) =>
+        !prev[i].sourceCalculationId &&
+        (isAggregatable(prev[i]) || isSpecialAutoRow(prev[i])) &&
+        isAutoPriorGiftTax(prev, i),
+    ),
   );
   const order = next
     .map((_, i) => i)
