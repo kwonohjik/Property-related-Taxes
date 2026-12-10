@@ -206,7 +206,7 @@ describe("U-04 — 상장 resolveListedPremiumRate", () => {
 
   it("§63②3호 분기 medium 2022-06-30 → ⑰ 60,000 × 10,000 = 600,000,000", () => {
     const r = evaluateListedStock(
-      listed({ isCapitalIncreaseUnlistedShare: true, listedStockDividendDifference: 0, dividendBaseDateSameAsListed: true }),
+      listed({ isCapitalIncreaseUnlistedShare: true, dividendBaseDateSameAsListed: true }),
       { valuationDate: "2022-06-30" },
     );
     expect(r.valuatedAmount).toBe(600_000_000);

@@ -32,7 +32,6 @@ import {
   evaluateUnlistedSimpleStock,
 } from "@/lib/tax-engine/property-valuation-stock";
 import { evaluateUnlistedStockV2 } from "@/lib/tax-engine/property-valuation/unlisted-orchestrator";
-import { applyCapitalIncreaseShareValuation } from "@/lib/tax-engine/property-valuation/dividend-difference-section-63-2-3";
 import { listedStockTradingRestrictionIssue } from "@/lib/tax-engine/property-valuation/listed-stock-trading-restriction";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { toOptionalDate } from "@/lib/api/date-coerce";
@@ -106,15 +105,9 @@ export function computeStockValuationDetail(item: EstateItem, valuationDate?: st
       const r = evaluateListedStock(item, { valuationDate });
       return { amount: r.valuatedAmount, notices: r.warnings, listedStockClosingAvg: r.besshiData?.page1Values.closingAvg };
     } catch {
-      // 산식 폴백 — §63②3호만 우선 (기존 동작 호환)
-      if (item.isCapitalIncreaseUnlistedShare) {
-        const { perShareValue } = applyCapitalIncreaseShareValuation(
-          avg,
-          item.listedStockDividendDifference ?? 0,
-          item.dividendBaseDateSameAsListed ?? false,
-        );
-        return none(perShareValue * shares);
-      }
+      // §63②3호 — 배당차액 입력이 부족·모순이면(⑧·⑫가 막는 입력) 금액으로 잡지 않는다.
+      //   가목 평가액으로 떨어지면 신주 차감이 조용히 빠진 값이 합계에 들어간다.
+      if (item.isCapitalIncreaseUnlistedShare) return none(0);
       return none(evaluateListedStockValue(avg, shares));
     }
   }

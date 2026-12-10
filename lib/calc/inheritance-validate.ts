@@ -24,6 +24,7 @@ import { priorGiftsSpecialDirectTaxError } from "./prior-gift-auto-tax";
 import { priorGiftsDateError } from "./prior-gift-date-rule";
 import { FAMILY_BUSINESS_MULTI_DONEE_MESSAGE } from "./inheritance-required-inputs";
 import { presumedEraIssue } from "@/lib/tax-engine/presumed-inheritance";
+import { calcDividendDifferenceSection18_2 } from "@/lib/tax-engine/property-valuation/dividend-difference-section-63-2-3";
 import type {
   InheritanceTaxInput,
   EstateItem,
@@ -419,6 +420,16 @@ export function validateInheritanceTaxInput(
 // 정책: 자동 fallback 금지 ([[feedback_no_silent_apportion_fallback]])
 // ────────────────────────────────────────────────────
 
+/**
+ * §63②3호 신주의 배당차액 입력(액면·배당률·사업연도개시일·배당기산일) 누락·모순 문구 — 시행규칙 §18②.
+ * ⑧(validateListedStockBesshi)과 주식 평가 도구가 같은 술어를 쓴다. 신주가 아니면 null.
+ */
+export function listedNewShareDividendError(item: EstateItem): string | null {
+  if (!item.isCapitalIncreaseUnlistedShare) return null;
+  const r = calcDividendDifferenceSection18_2(item);
+  return r.ok ? null : `자산 "${item.name}" ${r.error}`;
+}
+
 export function validateListedStockBesshi(item: EstateItem, evaluationDate?: string): string | null {
   if (item.category !== "listed_stock") return null;
 
@@ -439,9 +450,9 @@ export function validateListedStockBesshi(item: EstateItem, evaluationDate?: str
     if (item.priorDividendRate == null || item.priorDividendRate < 0) {
       return `자산 "${item.name}" §63②3호 — 직전기 배당률 입력 필요 (0 허용)`;
     }
-    if (!item.dividendBaseDate && !item.dividendBaseDateSameAsListed) {
-      return `자산 "${item.name}" §63②3호 — 배당기산일 또는 '상장일자 동일' 토글 필요`;
-    }
+    // 사업연도개시일·배당기산일·일수 — 엔진·Zod(⑫)·주식 평가 도구와 같은 술어 (시행규칙 §18② 배당차액)
+    const dividendError = listedNewShareDividendError(item);
+    if (dividendError) return dividendError;
   }
 
   // §63③ 최대주주 할증 입력(연혁·규모·9호·§53⑧2호) — ⑫ 루트 refine·주식 평가 도구와 같은 술어

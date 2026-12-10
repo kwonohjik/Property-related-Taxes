@@ -113,7 +113,13 @@ describe("(A) ⑥ 단가 — 엔진 종가평균 echo · 할증 행 각주", () 
   });
 
   it("증자 신주 배당차액(할증 없음): ⑥ = 종가평균 33,333 · ⑦ ≠ ⑤ × ⑥ → 각주", () => {
-    const items = [stock({ isCapitalIncreaseUnlistedShare: true, listedStockDividendDifference: 1_000 })];
+    const items = [stock({
+      isCapitalIncreaseUnlistedShare: true,
+      faceValuePerShare: 5_000,
+      priorDividendRate: 0.05,
+      dividendFiscalYearStartDate: "2022-01-01",
+      dividendBaseDate: "2022-07-01", // ⑫ 250 · ⑭ 181 · ⑮ 123
+    })];
     const r = calcGiftTax(base(items));
     const c = renderRow(r, items);
     expect(c.unit).toBe("33,333");

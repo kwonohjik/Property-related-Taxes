@@ -16,6 +16,7 @@ import { unlistedStockValuationV2Schema } from "./unlisted-stock-valuation-v2.sc
 import { migrateListedPremiumReason } from "@/lib/tax-engine/types/stock-premium-exclusion.types";
 import { isSmeReasonWithLargeSize } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
 import { SME_REASON_LARGE_SIZE_MESSAGE } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
+import { calcDividendDifferenceSection18_2 } from "@/lib/tax-engine/property-valuation/dividend-difference-section-63-2-3";
 import { listedStockTradingRestrictionIssue } from "@/lib/tax-engine/property-valuation/listed-stock-trading-restriction";
 import { resolveUnlistedDisplayMode } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
 import { formalV2MarketFieldConflict } from "@/lib/tax-engine/valuation/unlisted-display-mode";
@@ -87,7 +88,6 @@ export const listedStockItemSchema = baseItemSchema.extend({
   listedStockCode: z.string().optional(),
   // §63②3호 (PR-L3): 상장법인 증자 신주(미상장) — discriminatedUnion strip 방지 (C-D)
   isCapitalIncreaseUnlistedShare: z.boolean().optional(),
-  listedStockDividendDifference: z.number().nonnegative().optional(),
   dividendBaseDateSameAsListed: z.boolean().optional(),
   // H-2 UI 선택 상태 단일 진실 — 라디오 value·패널 게이트 출처 (⑨⑩⑫ strip 방지)
   unlistedShareMode: z.enum(["none", "capital_increase", "merger"]).optional(),
@@ -112,6 +112,8 @@ export const listedStockItemSchema = baseItemSchema.extend({
   priorDividendRate: z.number().nonnegative().optional(),
   faceValuePerShare: z.number().nonnegative().optional(),
   dividendBaseDate: z.union([z.string(), z.date()]).optional(),
+  // 시행규칙 §18② 배당차액 일수 기산점 — ⚠️ 미선언 시 z.object가 침묵 strip(⑫)
+  dividendFiscalYearStartDate: z.union([z.string(), z.date()]).optional(),
 
   // 자동조회 4그룹 캐시 — channel-fill 전용 (sourcing은 키움 응답)
   listedStockDailyGroupsInput: z
@@ -139,6 +141,11 @@ export const listedStockItemSchema = baseItemSchema.extend({
   listedStockTradingRestriction: z.boolean().optional(),
   listedStockTradingRestrictionKind: z.enum(["exchange_standard", "normal_trading_exception"]).optional(),
 }).superRefine((item, ctx) => {
+  // §63②3호 신주 — 배당차액 입력(액면·배당률·사업연도개시일·배당기산일) 누락·모순. ⑧ validateListedStockBesshi와 같은 술어
+  if (item.isCapitalIncreaseUnlistedShare) {
+    const diff = calcDividendDifferenceSection18_2(item);
+    if (!diff.ok) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [diff.field], message: diff.error });
+  }
   // 상증령 §52의2③ — ⑧ listedStockPremiumError와 같은 술어(토글 OFF면 kind 무시)
   const restriction = listedStockTradingRestrictionIssue({ ...item, category: "listed_stock" });
   if (restriction) {

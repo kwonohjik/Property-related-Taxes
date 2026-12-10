@@ -125,7 +125,7 @@ export interface ListedStockBesshiPage1Values {
   priorDividendAmount?: number;
   /** ⑬ */
   dividendBaseDate?: string;
-  /** ⑭ = differenceInDays(valuationDate, dividendBaseDate) */
+  /** ⑭ = 신주발행일이 속하는 사업연도개시일부터 배당기산일 전일까지의 일수 (시행규칙 §18②) */
   daysUntilDividendBase?: number;
   /** ⑮ = floor(⑫ × ⑭ / 365) */
   dividendDifference?: number;

@@ -133,7 +133,7 @@ describe("주식 grossEstate 배선 — 상속세", () => {
     expect(r.grossEstateValue).toBe(computeStockValuation(listed));
   });
 
-  it("[C5b] 상장 §63②3호 증자신주 — (avg − 배당차액)×주식수", () => {
+  it("[C5b] 상장 §63②3호 증자신주 — (avg − 배당차액)×주식수 (⑫ 250·⑭ 181·⑮ 123)", () => {
     const listed: EstateItem = {
       id: "L2",
       category: "listed_stock",
@@ -141,10 +141,14 @@ describe("주식 grossEstate 배선 — 상속세", () => {
       listedStockAvgPrice: 70_000,
       listedStockShares: 10_000,
       isCapitalIncreaseUnlistedShare: true,
-      listedStockDividendDifference: 5_000,
+      faceValuePerShare: 5_000,
+      priorDividendRate: 0.05,
+      dividendFiscalYearStartDate: "2022-01-01",
+      dividendBaseDate: "2022-07-01",
     };
     const r = calcInheritanceTax(buildInput([listed]));
     expect(r.grossEstateValue).toBe(computeStockValuation(listed));
+    expect(r.grossEstateValue).toBe((70_000 - 123) * 10_000);
     expect(r.grossEstateValue).toBeLessThan(70_000 * 10_000); // 배당차액 차감
   });
 

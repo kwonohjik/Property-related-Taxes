@@ -14,9 +14,7 @@ import { useProfessionalStore } from "@/lib/stores/professional-store";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
-import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { evaluateUnlistedSimpleStock } from "@/lib/tax-engine/property-valuation-stock";
-import { applyCapitalIncreaseShareValuation } from "@/lib/tax-engine/property-valuation/dividend-difference-section-63-2-3";
 import { evaluateUnlistedStockV2 } from "@/lib/tax-engine/property-valuation/unlisted-orchestrator";
 import { injectUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
 import type { EstateItem, Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -30,6 +28,7 @@ import { ListedStockSecurityInfoSection } from "@/components/calc/inheritance/li
 import { ListedStockBesshiPreviewCard } from "@/components/calc/inheritance/listed-stock/ListedStockBesshiPreviewCard";
 import { ListedStockBesshiPdfDownloadButton } from "@/components/calc/inheritance/listed-stock/ListedStockBesshiPdfDownloadButton";
 import { ListedStockValuationPreviewCard } from "@/components/calc/inheritance/listed-stock/ListedStockValuationPreviewCard";
+import { ListedStockCapitalIncreaseDividendBox } from "@/components/calc/inheritance/listed-stock/ListedStockCapitalIncreaseDividendBox";
 import {
   applyKiwoomValuationResponse,
   resolveOverridePeriod,
@@ -172,9 +171,6 @@ function ListedStockEditor({
   // §63②3호 (PR-L3): 상장법인 증자 신주(미상장)
   const isCapInc = item.isCapitalIncreaseUnlistedShare ?? false;
   const sameBaseDate = item.dividendBaseDateSameAsListed ?? false;
-  const capInc = isCapInc
-    ? applyCapitalIncreaseShareValuation(avgPrice, item.listedStockDividendDifference ?? 0, sameBaseDate)
-    : null;
   // 단일 진실 위임 — §63②3호 차감 + §53⑧ 할증배제 게이트. valuationDate를 넘기지 않으면
   // 전부매각 배제가 조용히 죽어 미리보기에만 할증 20%가 붙는다(대장 IG-053과 같은 축).
   const totalValue = avgPrice > 0 && shares > 0 ? computeStockValuation(item, valuationDate) : 0;
@@ -270,11 +266,11 @@ function ListedStockEditor({
             // — 오류가 가리키는 칸이 화면에 없었다. 반대로 끄면 라디오는 「증자」, 토글은
             // OFF로 같은 플래그가 모순 표시됐다.
             unlistedShareMode: v ? "capital_increase" : "none",
-            ...(v ? {} : { listedStockDividendDifference: undefined, dividendBaseDateSameAsListed: undefined }),
+            ...(v ? {} : { dividendFiscalYearStartDate: undefined, dividendBaseDateSameAsListed: undefined }),
           })
         }
         title="§63②3호 — 상장법인 증자 신주 (평가기준일 현재 미상장)"
-        description="거래소 상장 법인의 증자로 취득한 새 주식으로 평가기준일 현재 상장되지 않은 경우. 평가 = 상장 주식 전후 2개월 평균 − 배당차액(시행규칙 §18②)."
+        description="거래소 상장 법인의 증자로 취득한 새 주식으로 평가기준일 현재 상장되지 않은 경우. 평가 = 상장 주식 전후 2개월 평균 − 배당차액(시행규칙 §18② — 아래 액면가·직전기 배당률·사업연도개시일·배당기산일로 자동 계산)."
       >
         <div className="space-y-3">
           {/* §18② 단서: 배당기산일 동일 → 배당차액 제외 */}
@@ -287,29 +283,7 @@ function ListedStockEditor({
             title="정관상 배당기산일을 기존 상장주식과 동일하게 정함 → 배당차액 제외 (§18② 단서)"
           />
 
-          <FieldCard
-            label="배당차액 (원/주)"
-            hint="시행규칙 §18② 산출액을 직접 입력. 미입력 시 가목 평가액과 동일 적용. (단서 적용 시 0)"
-          >
-            <CurrencyInput
-              label="배당차액"
-              hideLabel
-              hideUnit
-              value={sameBaseDate ? "0" : String(item.listedStockDividendDifference ?? "")}
-              onChange={(v) => {
-                const n = parseAmount(v);
-                set({ listedStockDividendDifference: n || undefined });
-              }}
-              disabled={sameBaseDate}
-            />
-          </FieldCard>
-
-          {capInc && avgPrice > 0 && (
-            <p className="text-xs text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-900/20 rounded px-3 py-2">
-              1주당 = 가목 {avgPrice.toLocaleString("ko-KR")} − 배당차액 {capInc.effectiveDividendDifference.toLocaleString("ko-KR")} ={" "}
-              <span className="font-semibold">{capInc.perShareValue.toLocaleString("ko-KR")}</span>
-            </p>
-          )}
+          <ListedStockCapitalIncreaseDividendBox item={item} />
         </div>
       </ToggleCard>
 

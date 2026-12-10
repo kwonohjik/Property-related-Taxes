@@ -69,7 +69,7 @@ describe("ListedStockValuationPreviewCard — §63③ 할증 산식 표시", () 
     expect(value.textContent).toContain("1,843,950,000");
   });
 
-  it("AC-3 §63②3호 + 할증 20% → ⑰ floor((61,465 − 2,000) × 1.2) = 71,358, ⑰ × shares", () => {
+  it("AC-3 §63②3호 + 할증 20% → ⑮ 123(⑫ 250 · ⑭ 181) · ⑰ floor((61,465 − 123) × 1.2) = 73,610, ⑰ × shares", () => {
     render(
       <ListedStockValuationPreviewCard
         item={{
@@ -81,17 +81,17 @@ describe("ListedStockValuationPreviewCard — §63③ 할증 산식 표시", () 
           capitalIncreaseDate: "2022-06-15",
           faceValuePerShare: 5000,
           priorDividendRate: 0.05,
-          dividendBaseDate: "2022-01-01",
-          listedStockDividendDifference: 2000,
+          dividendFiscalYearStartDate: "2022-01-01",
+          dividendBaseDate: "2022-07-01",
         }}
       />,
     );
     expect(screen.getByText(/⑰ 최대주주 1주당 평가액/)).toBeTruthy();
     const perShare = screen.getByTestId("ls-preview-per-share-formula");
-    // floor((61,465 − 2,000) × 1.2) = floor(59,465 × 1.2) = floor(71,358) = 71,358
-    expect(perShare.textContent).toContain("71,358");
+    // ⑮ = floor(250 × 181 ÷ 365) = 123 → floor((61,465 − 123) × 1.2) = floor(61,342 × 1.2) = floor(73,610.4) = 73,610
+    expect(perShare.textContent).toContain("73,610");
     const total = screen.getByTestId("ls-preview-total-formula");
-    expect(total.textContent).toContain("71,358");
+    expect(total.textContent).toContain("73,610");
     expect(total.textContent).toContain("30,000");
   });
 
@@ -106,7 +106,6 @@ describe("ListedStockValuationPreviewCard — §63③ 할증 산식 표시", () 
           priorDividendRate: 0.05,
           dividendBaseDate: "2022-01-01",
           dividendBaseDateSameAsListed: true,
-          listedStockDividendDifference: 0,
         }}
       />,
     );

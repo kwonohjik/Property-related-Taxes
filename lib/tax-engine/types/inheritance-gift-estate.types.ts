@@ -177,8 +177,6 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
    * 엔진은 isCapitalIncreaseUnlistedShare 플래그만 소비 — 본 필드는 UI 메타.
    */
   unlistedShareMode?: "none" | "capital_increase" | "merger";
-  /** §63②3호 배당차액 (원/주, 직접 입력 — 시행규칙 §18② / 산식 박스 L-1) */
-  listedStockDividendDifference?: number;
   /** §18② 단서: 정관상 신주의 배당기산일을 기존 상장주식과 동일하게 정함 → 배당차액 0 */
   dividendBaseDateSameAsListed?: boolean;
 
@@ -223,6 +221,11 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
   faceValuePerShare?: number;
   /** 갑지 ⑬ 배당기산일 (주금납입 다음날) */
   dividendBaseDate?: Date | string;
+  /**
+   * 시행규칙 §18② 배당차액 일수의 기산점 — 신주발행일이 속하는 사업연도개시일.
+   * 배당차액 = 액면 × ⑪ × (이 날부터 배당기산일 전일까지 일수 ÷ 365). 사업연도는 법인마다 달라 도출하지 않고 입력받는다.
+   */
+  dividendFiscalYearStartDate?: Date | string;
 
   /**
    * 을지 일자별 종가 4그룹 캐시 — 자동조회 채널-fill 전용.
