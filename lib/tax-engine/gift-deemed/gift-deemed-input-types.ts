@@ -642,6 +642,8 @@ export type {
   RcSalesPartner,
   RelatedCorpInput,
   BusinessOpportunityInput,
+  BusinessOpportunityYear,
+  BusinessOpportunitySettlementInput,
 } from "./gift-deemed-input-phase3";
 
 import type {
