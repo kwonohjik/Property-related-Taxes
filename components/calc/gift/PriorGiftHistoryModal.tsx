@@ -298,6 +298,14 @@ function CandidateCard({
         </div>
       )}
 
+      {/* 상속 모드 — 일반 행 과세표준으로 옮기는 값 = 그 회차 과세표준(상증법 §28② 「가산한 증여재산의 과세표준」, RO2612 별건 3).
+          위 합산과세표준 ⑤와 다를 수 있다. 값은 candidateToPriorGift와 같은 출처(roundTaxBase, 없으면 ⑤) */}
+      {isInheritanceMode && candidate.grossGiftValue > 0 && !special?.ordinaryOutsideWindow && (
+        <p data-testid="prior-gift-candidate-round-tax-base" className="text-caption font-medium text-violet-800 dark:text-violet-200">
+          {`${special ? "일반 행 " : ""}사전증여 과세표준으로 옮기는 금액(그 회차분) ${formatKRW(candidate.roundTaxBase ?? candidate.taxBase)}원`}
+        </p>
+      )}
+
       {/* 동일 수증자 일치 배지 — 상속세 모드에는 그 필터가 없다 (IG-026) */}
       {!isInheritanceMode && (
         <p className="text-caption text-violet-700 dark:text-violet-300">
