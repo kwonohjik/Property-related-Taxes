@@ -49,19 +49,19 @@ const KIND_LABEL: Record<CapitalChangeStep["kind"], string> = {
 };
 
 /** 상증칙 §20의2① 산식 풀어쓰기 — 「1주당 과세가액 V」에는 직전 1주당 가액을 넣는다 */
-function stepFormula(st: CapitalChangeStep): string {
+function stepFormula(st: CapitalChangeStep): React.ReactNode {
   const v = formatKRW(st.unitBefore);
   const n = String(st.ratio);
   const a = formatKRW(st.perShareAmount);
   switch (st.kind) {
     case "free_issue":
-      return `${v} ÷ (1 + ${n})`;
+      return <Frac top={v} bottom={`1 + ${n}`} />;
     case "paid_issue":
-      return `(${v} + 주금납입액 ${a} × ${n}) ÷ (1 + ${n})`;
+      return <Frac top={`${v} + 주금납입액 ${a} × ${n}`} bottom={`1 + ${n}`} />;
     case "free_reduction":
-      return `${v} ÷ (1 − ${n})`;
+      return <Frac top={v} bottom={`1 − ${n}`} />;
     case "paid_reduction":
-      return `(${v} − 지급금액 ${a} × ${n}) ÷ (1 − ${n})`;
+      return <Frac top={`${v} − 지급금액 ${a} × ${n}`} bottom={`1 − ${n}`} />;
   }
 }
 
@@ -168,16 +168,25 @@ export function PaymentInKindAcceptanceBlock({
       {cc && (
         <div className="space-y-1" data-testid="pik-sec-capital-steps">
           <Row
-            label={`구주식 1주당 과세가액 = ${formatKRW(baseTotalValue)}원 ÷ ${shares.toLocaleString("ko-KR")}주 (원 미만 버림)`}
+            label={
+              <>
+                구주식 1주당 과세가액 ={" "}
+                <Frac top={`${formatKRW(baseTotalValue)}원`} bottom={`${shares.toLocaleString("ko-KR")}주`} /> (원 미만 버림)
+              </>
+            }
             value={formatKRW(cc.steps[0]?.unitBefore ?? 0)}
           />
           {cc.steps.map((st, i) => (
             <Row
               key={i}
               label={
-                st.excluded
-                  ? `${i + 1}. ${KIND_LABEL[st.kind]} (공모증자·특별법 증자 — 산식 미적용, ${TAX_CREDIT.PAYMENT_IN_KIND_ACCEPTANCE_CAPITAL_CHANGE_EXCLUSION})`
-                  : `${i + 1}. ${KIND_LABEL[st.kind]} = ${stepFormula(st)} (원 미만 버림)`
+                st.excluded ? (
+                  `${i + 1}. ${KIND_LABEL[st.kind]} (공모증자·특별법 증자 — 산식 미적용, ${TAX_CREDIT.PAYMENT_IN_KIND_ACCEPTANCE_CAPITAL_CHANGE_EXCLUSION})`
+                ) : (
+                  <>
+                    {i + 1}. {KIND_LABEL[st.kind]} = {stepFormula(st)} (원 미만 버림)
+                  </>
+                )
               }
               value={formatKRW(st.unitAfter)}
             />
