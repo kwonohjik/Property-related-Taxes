@@ -5,10 +5,12 @@
  * property-valuation-stock.ts의 re-export로 보존한다.
  */
 
-import { differenceInDays } from "../utc-date";
 import { VALUATION } from "../legal-codes";
 import { TaxCalculationError, TaxErrorCode } from "../tax-errors";
-import { applyCapitalIncreaseShareValuation } from "./dividend-difference-section-63-2-3";
+import {
+  applyCapitalIncreaseShareValuation,
+  calcDividendDifferenceSection18_2,
+} from "./dividend-difference-section-63-2-3";
 import type {
   EstateItem,
   PropertyValuationResult,
@@ -176,7 +178,6 @@ function resolveClosingAvg(
 function computeListedBesshiPage1Values(
   item: EstateItem,
   avgPrice: number,
-  context: { valuationDate?: Date | string },
   premium: ListedPremiumResolution,
   groups?: ListedStockMonthGroups,
 ): {
@@ -224,35 +225,27 @@ function computeListedBesshiPage1Values(
     };
   }
 
+  // 시행규칙 §18② 배당차액 — 액면·배당률·사업연도개시일·배당기산일에서 산출 (직접 입력 없음).
+  //   누락·모순은 자동 보정하지 않고 거부한다 (⑧·⑫와 같은 술어 — 직접 API 호출 방어).
+  const diff = calcDividendDifferenceSection18_2({
+    faceValuePerShare: item.faceValuePerShare,
+    priorDividendRate: item.priorDividendRate,
+    dividendFiscalYearStartDate: item.dividendFiscalYearStartDate,
+    dividendBaseDate: item.dividendBaseDate,
+    dividendBaseDateSameAsListed: item.dividendBaseDateSameAsListed,
+  });
+  if (!diff.ok) throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, diff.error);
+
   const faceValue = item.faceValuePerShare ?? 0;
   const priorRate = item.priorDividendRate ?? 0;
-  const priorDividendAmount = Math.floor(faceValue * priorRate);
+  const priorDividendAmount = diff.priorDividendAmount;
   const dividendBaseDateIso =
     item.dividendBaseDate instanceof Date
       ? item.dividendBaseDate.toISOString().slice(0, 10)
       : (item.dividendBaseDate as string | undefined);
-
-  const valuationIso =
-    context.valuationDate instanceof Date
-      ? context.valuationDate.toISOString().slice(0, 10)
-      : (context.valuationDate as string | undefined);
-
-  let daysUntilDividendBase: number | undefined;
-  if (dividendBaseDateIso && valuationIso && !item.dividendBaseDateSameAsListed) {
-    daysUntilDividendBase = Math.max(
-      0,
-      differenceInDays(new Date(valuationIso), new Date(dividendBaseDateIso)),
-    );
-  } else if (item.dividendBaseDateSameAsListed) {
-    daysUntilDividendBase = 0;
-  }
-
-  const { effectiveDividendDifference, perShareValue } = applyCapitalIncreaseShareValuation(
-    closingAvg,
-    item.listedStockDividendDifference ?? 0,
-    item.dividendBaseDateSameAsListed ?? false,
-  );
-  const dividendDifference = effectiveDividendDifference;
+  const daysUntilDividendBase = diff.days;
+  const dividendDifference = diff.dividendDifference;
+  const perShareValue = applyCapitalIncreaseShareValuation(closingAvg, dividendDifference);
   const perShareMajorShareholderUnlisted = applyPremiumPercent(perShareValue, premiumPercent);
 
   return {
@@ -306,7 +299,7 @@ export function evaluateListedStock(
   }
 
   const premium = resolveListedPremiumRate(item, context.valuationDate);
-  const page1Values = computeListedBesshiPage1Values(item, avgPrice, context, premium, groups);
+  const page1Values = computeListedBesshiPage1Values(item, avgPrice, premium, groups);
   // U-04 — §63③ 할증 적용 고지 + 중견기업 배제 연혁·2020 전 100분의 30 단계 고지 (비상장 V2와 같은 문구)
   const premiumNotices: string[] = [];
   // 상증령 §52의2③ 예외(상증규 §16의3②) 선언 고지 — 차단(exchange_standard)은 ⑧·⑫가 계산 전에 막는다
@@ -361,9 +354,6 @@ export function evaluateListedStock(
   if (item.isCapitalIncreaseUnlistedShare) {
     const totalValue = (page1Values.perShareMajorShareholderUnlisted ?? 0) * shares;
     const warnings: string[] = [];
-    if ((item.listedStockDividendDifference ?? 0) <= 0 && !item.dividendBaseDateSameAsListed) {
-      warnings.push("배당차액 미입력 — 가목 평가액과 동일 적용. 시행규칙 §18② 확인.");
-    }
     warnings.push(...premiumNotices);
     if (page1Values.section53_8_2FailLabel) {
       warnings.push(page1Values.section53_8_2FailLabel);

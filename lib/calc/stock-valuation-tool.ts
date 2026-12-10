@@ -17,6 +17,7 @@ import {
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { stockSmeReasonLargeSizeError } from "@/lib/calc/inheritance-validate-unlisted";
 import { listedStockPremiumError } from "@/lib/calc/inheritance-validate-unlisted";
+import { listedNewShareDividendError } from "@/lib/calc/inheritance-validate";
 import { unlistedSimplePremiumError } from "@/lib/calc/inheritance-validate-unlisted";
 import { unlistedV2LinkedInjectionRowError } from "@/lib/calc/inheritance-validate-unlisted";
 import { unlistedV2PremiumEraError } from "@/lib/calc/inheritance-validate-unlisted";
@@ -101,7 +102,8 @@ export function buildStockValuationResult(
     const premiumDate = valuationDate || undefined;
     const blocked =
       item.category === "listed_stock"
-        ? listedStockPremiumError(item, premiumDate)
+        ? // 신주(§63②3호)의 배당차액 입력이 모자라면 금액 0으로 조용히 빠지지 않고 오류로 보인다(⑧과 같은 술어)
+          (listedStockPremiumError(item, premiumDate) ?? listedNewShareDividendError(item))
         : resolveUnlistedDisplayMode(item) === "formal"
           ? (unlistedV2PremiumEraError(
               item,

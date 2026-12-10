@@ -26,15 +26,17 @@ describe("LS-03 §63②3호 증자 신주 미상장 — 평가구간 단축 트�
         capitalIncreaseDate: "2022-06-20",
         faceValuePerShare: 5000,
         priorDividendRate: 0.05,
-        dividendBaseDate: "2022-01-02",
-        listedStockDividendDifference: 100,
+        dividendFiscalYearStartDate: "2022-01-01",
+        dividendBaseDate: "2022-07-01",
       },
       { valuationDate: "2022-07-06" },
     );
     expect(result.besshiData?.page1.capitalIncreaseDate).toBe("2022-06-20");
     expect(result.besshiData?.page1.isUnlistedShareSection).toBe(true);
-    expect(result.besshiData?.page1Values.perShareValue).toBe(10000 - 100);
-    expect(result.besshiData?.page1Values.perShareMajorShareholderUnlisted).toBe(9900);
+    // ⑫ 250 · ⑭ 181(2022-01-01~06-30) · ⑮ floor(250×181/365)=123
+    expect(result.besshiData?.page1Values.dividendDifference).toBe(123);
+    expect(result.besshiData?.page1Values.perShareValue).toBe(10000 - 123);
+    expect(result.besshiData?.page1Values.perShareMajorShareholderUnlisted).toBe(9877);
   });
 });
 
@@ -47,14 +49,16 @@ describe("LS-04 §63②3호 합병 신주 미상장", () => {
         mergerDate: "2022-06-25",
         faceValuePerShare: 5000,
         priorDividendRate: 0.03,
-        dividendBaseDate: "2022-01-02",
-        listedStockDividendDifference: 50,
+        dividendFiscalYearStartDate: "2022-01-01",
+        dividendBaseDate: "2022-07-01",
       },
       { valuationDate: "2022-07-06" },
     );
     expect(result.besshiData?.page1.mergerDate).toBe("2022-06-25");
     expect(result.besshiData?.page1.isUnlistedShareSection).toBe(true);
-    expect(result.besshiData?.page1Values.perShareValue).toBe(10000 - 50);
+    // ⑫ 150 · ⑭ 181 · ⑮ floor(150×181/365)=74 (27,150÷365=74.38)
+    expect(result.besshiData?.page1Values.dividendDifference).toBe(74);
+    expect(result.besshiData?.page1Values.perShareValue).toBe(10000 - 74);
   });
 });
 
@@ -139,13 +143,16 @@ describe("LS — 평가액 산식 정합 (§63③ 적용)", () => {
         premiumExclusionReason: "none",
         isCapitalIncreaseUnlistedShare: true,
         capitalIncreaseDate: "2022-06-20",
-        listedStockDividendDifference: 200,
+        faceValuePerShare: 5000,
+        priorDividendRate: 0.05,
+        dividendFiscalYearStartDate: "2022-01-01",
+        dividendBaseDate: "2022-07-01",
       },
       { valuationDate: "2022-07-06" },
     );
-    // ⑯ = 10000 - 200 = 9800, ⑰ = floor(9800 × 1.2) = 11760
-    expect(result.besshiData?.page1Values.perShareValue).toBe(9800);
-    expect(result.besshiData?.page1Values.perShareMajorShareholderUnlisted).toBe(11760);
-    expect(result.valuatedAmount).toBe(11760 * 100);
+    // ⑮ = floor(250×181/365) = 123, ⑯ = 10000 - 123 = 9877, ⑰ = floor(9877 × 1.2) = 11852
+    expect(result.besshiData?.page1Values.perShareValue).toBe(9877);
+    expect(result.besshiData?.page1Values.perShareMajorShareholderUnlisted).toBe(11852);
+    expect(result.valuatedAmount).toBe(11852 * 100);
   });
 });

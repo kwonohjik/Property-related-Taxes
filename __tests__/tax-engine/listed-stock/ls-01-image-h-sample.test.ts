@@ -142,7 +142,6 @@ describe("LS-05 §63②3호 + dividendBaseDateSameAsListed → ⑮=0, ⑯=⑨", 
         priorDividendRate: 0.05,
         dividendBaseDate: "2022-01-01",
         dividendBaseDateSameAsListed: true,
-        listedStockDividendDifference: 0,
       },
       { valuationDate: "2022-07-06" },
     );

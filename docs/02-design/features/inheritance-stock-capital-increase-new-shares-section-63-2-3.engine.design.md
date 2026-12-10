@@ -123,6 +123,8 @@ if (avg > 0 && shares > 0) total += computeStockValuation(item); // was: evaluat
 
 ## Silent fallback / 자동 안분 후보 식별
 
+> ⚠️ **2026-12-10 개정 — 아래 세 항목(L-1 · `listedStockDividendDifference` · 미입력 시 가목 평가액 적용)은 폐기됐다.** 시행규칙 §18② 산식 원문(`액면가액 × 직전기 배당률 × (신주발행일이 속하는 사업연도개시일부터 배당기산일 전일까지의 일수 ÷ 365)`, 1999.5.7.~2026.3.20. 시행본 동일)을 KoreanLaw로 확인해 **자동 계산으로 전환**했다. 직접 입력 칸은 없다. 입력=액면가·직전기 배당률·`dividendFiscalYearStartDate`(신규)·배당기산일, 누락·모순은 ⑧·⑫·엔진 모두 같은 함수(`calcDividendDifferenceSection18_2`)로 거부(차감 0 fallback 없음). 끝수는 별지 체인대로 ⑫·⑮ 각각 원 미만 절사(법령에 끝수 규정 없음 — 확인 필요). 별지 ⑭ 일수도 `평가기준일−배당기산일`이 아니라 `사업연도개시일~배당기산일 전일`로 바로잡았다.
+
 - **배당차액 자동 산식 금지(L-1)** — §18② 산식 박스 미확정 → `listedStockDividendDifference` 직접 입력만. 자동 계산 0([[feedback_no_silent_apportion_fallback]] · [[feedback_korean_law_82_vs_81_2_drift]]).
 - **flag/단서 기본값** — `isCapitalIncreaseUnlistedShare ?? false`·`dividendBaseDateSameAsListed ?? false`·`listedStockDividendDifference ?? 0`은 하위호환 default(자동 추론 아님). 회귀 anchor로 0 변동 실증.
 - **flag on·배당차액 미입력** — 자동 추정 금지. 차감 0(가목과 동일) + warning("배당차액 미입력 — 가목 평가액과 동일 적용. §18② 확인"). 침묵 0원화 아님.

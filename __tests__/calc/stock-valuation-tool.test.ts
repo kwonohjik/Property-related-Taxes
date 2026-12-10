@@ -11,6 +11,7 @@ import {
   extractCompanyName,
   extractShares,
 } from "@/lib/calc/stock-valuation-tool";
+import { validateListedStockBesshi } from "@/lib/calc/inheritance-validate";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { SME_REASON_LARGE_SIZE_MESSAGE } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
 import { MAX_SHAREHOLDER_OVER_50_REQUIRED_MESSAGE } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
@@ -203,6 +204,48 @@ describe("주식 평가 도구 resultData 빌더", () => {
 });
 
 // 14지점 점검 FAIL(도구 V2 경로) — 상속·증여 ⑧(validateUnlistedStockV2)과 같은 §63③ 연혁 입력 차단
+describe("주식 평가 도구 — §63②3호 신주 배당차액 입력 (시행규칙 §18②)", () => {
+  const NEW_SHARE: EstateItem = {
+    id: "N1",
+    name: "증자 신주",
+    category: "listed_stock",
+    listedStockAvgPrice: 50_000,
+    listedStockShares: 100,
+    isCapitalIncreaseUnlistedShare: true,
+    faceValuePerShare: 5_000,
+    priorDividendRate: 0.05,
+    dividendFiscalYearStartDate: "2022-01-01",
+    dividendBaseDate: "2022-07-01",
+  };
+
+  it("입력이 갖춰지면 (50,000 − 123) × 100주 = 4,987,700", () => {
+    const r = buildStockValuationResult([NEW_SHARE], "2022-09-30");
+    expect(r.errors).toEqual([]);
+    expect(r.totalValuationAmount).toBe(4_987_700);
+  });
+
+  it("🔑 사업연도개시일이 없으면 합계에서 조용히 빠지지 않고 오류로 보인다 (⑧과 같은 술어·문구)", () => {
+    const r = buildStockValuationResult([{ ...NEW_SHARE, dividendFiscalYearStartDate: undefined }], "2022-09-30");
+    expect(r.items).toEqual([]);
+    expect(r.totalValuationAmount).toBe(0);
+    expect(r.errors).toHaveLength(1);
+    expect(r.errors[0].id).toBe("N1");
+    expect(r.errors[0].message).toBe(
+      validateListedStockBesshi({ ...NEW_SHARE, dividendFiscalYearStartDate: undefined }, "2022-09-30"),
+    );
+    expect(r.errors[0].message).toContain("사업연도개시일");
+  });
+
+  it("단서 ON이면 배당차액 없이 가목 평가액 (5,000,000)", () => {
+    const r = buildStockValuationResult(
+      [{ ...NEW_SHARE, dividendFiscalYearStartDate: undefined, dividendBaseDate: undefined, dividendBaseDateSameAsListed: true }],
+      "2022-09-30",
+    );
+    expect(r.errors).toEqual([]);
+    expect(r.totalValuationAmount).toBe(5_000_000);
+  });
+});
+
 describe("주식 평가 도구 — 비상장 정식평가(V2) §63③ 평가기준일별 연혁 입력", () => {
   const formal = (v2: Record<string, unknown>) =>
     ({ id: "V", name: "정식", category: "unlisted_stock", unlistedValuationMode: "formal", unlistedStockValuationV2: v2 }) as unknown as EstateItem;

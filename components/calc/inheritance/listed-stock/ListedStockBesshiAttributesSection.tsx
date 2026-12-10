@@ -182,6 +182,7 @@ export function ListedStockBesshiAttributesSection({ item, onUpdate, taxKind, va
                 mergerDate: undefined,
                 priorDividendRate: undefined,
                 faceValuePerShare: undefined,
+                dividendFiscalYearStartDate: undefined,
                 dividendBaseDate: undefined,
               });
             } else if (v === "capital_increase") {
@@ -242,6 +243,16 @@ export function ListedStockBesshiAttributesSection({ item, onUpdate, taxKind, va
               onChange={(v) =>
                 set({ priorDividendRate: v.trim() === "" ? undefined : parseDecimal(v) })
               }
+            />
+          </FieldCard>
+          <FieldCard
+            label="신주발행일이 속하는 사업연도개시일"
+            hint="신주발행일(주금납입일)이 속하는 법인의 사업연도 첫날 — 결산기가 12월 말이면 그 해 1월 1일. 배당차액 일수(시행규칙 §18②)를 여기서부터 센다. 배당기산일을 기존 주식과 같게 정했다면 쓰이지 않는다."
+          >
+            <DateInput
+              value={isoOrEmpty(item.dividendFiscalYearStartDate)}
+              onChange={(v) => set({ dividendFiscalYearStartDate: v || undefined })}
+              data-testid="ls-capinc-fiscal-year-start"
             />
           </FieldCard>
           <FieldCard label="⑬ 배당기산일 (주금납입 다음날)">

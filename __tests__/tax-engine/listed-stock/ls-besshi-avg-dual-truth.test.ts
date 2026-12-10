@@ -147,7 +147,6 @@ describe("LS-AVG-DUAL-TRUTH 갑지 ⑨ · 을지 SSOT 정합 (이미지 14)", ()
         priorDividendRate: 0.05,
         dividendBaseDate: "2022-01-01",
         dividendBaseDateSameAsListed: true,
-        listedStockDividendDifference: 0,
       },
       { valuationDate: "2022-07-06" },
     );
