@@ -251,3 +251,20 @@ describe("PriorGiftTableView — 렌더·수증자 라벨", () => {
     expect(screen.getByRole("columnheader", { name: "증여자" })).toBeTruthy();
   });
 });
+
+// RO2612 별건 3 nit — 배지와 GiftTaxBaseModeBlock 표시 규칙 단일화: 모드 미설정 + giftTaxBase(이력 행) → 직접입력 배지, 영리법인 행 제외
+describe("RO2612 별건 3 — 이력 행 과세표준 직접입력 배지", () => {
+  it("모드 미설정 + giftTaxBase → manualBase (상속 모드)", () => {
+    expect(
+      resolvePriorGiftBadges(makeGift({ giftTaxBase: 250_000_000 }), "inheritance").some((x) => x.key === "manualBase"),
+    ).toBe(true);
+  });
+  it("영리법인 행은 giftTaxBase가 있어도 배지 없음", () => {
+    expect(
+      resolvePriorGiftBadges(
+        makeGift({ giftTaxBase: 250_000_000, beneficiaryType: "corporate" }),
+        "inheritance",
+      ).some((x) => x.key === "manualBase"),
+    ).toBe(false);
+  });
+});

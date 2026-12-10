@@ -263,15 +263,21 @@ describe("[RTB-1] 상속 모드 행 giftTaxBase = 그 회차 과세표준 — �
     expect(small.finalTax).toBe(0); // 수정 전 3,880,000
   });
 
-  it("P drop-out + 직전 회차 당시 공제 없음(앞 회차 몫 2억 ≥ 가액 2억): 가액 비율 안분 175,000,000(뺄셈이면 150,000,000)", () => {
-    // 사용자 결정 3-4 — 기존 결정(엔진 resolveEffectivePriorAggregation: 350,000,000 × 2억/4억)을 따른다.
-    // ⚠️ 해석 계열 차이: 서면4팀-916(공제 미적용분은 가액 그대로)·법규과-2208(2026.8.25. — 실제 적용 공제만 차감)이면 뺄셈
-    //    150,000,000이 된다 — 확인 필요(별건).
+  it("P drop-out + 직전 회차 당시 공제 없음(앞 회차 몫 2억 ≥ 가액 2억): 뺄셈 150,000,000 — 직접 입력 자동 도출과 같은 결정세액", () => {
+    // 사용자 재결정(2026-12-10): 가액 비율 안분(175,000,000 — 증여 §58② 엔진 resolveEffectivePriorAggregation 방식)이 아니라
+    // 상속 엔진 자동 도출(derivePriorGiftTaxBase)과 같은 뺄셈. 서면4팀-916(공제 미적용분은 가액 그대로)·법규과-2208(2026.8.25.
+    // 실제 적용 공제만 차감)과 같은 결론. 증여 §58② 안분은 별건 재검토.
     const rows = inhRows([P1, P2, P3], ["P2", "P3"]);
-    expect(bases(rows)).toEqual([200_000_000, 175_000_000]);
-    const r = inheritance(rows, 20 * EOK);
-    expect(r.finalTax).toBe(13_814_505); // 수정 전 10,670,000
-    expect(inheritance(rows, 3 * EOK).taxBase).toBe(375_000_000); // 수정 전 400,000,000
+    expect(bases(rows)).toEqual([200_000_000, 150_000_000]);
+    const auto = rows.map((g) => ({ ...g, giftTaxBase: undefined, priorGiftTaxBaseInputMode: undefined }));
+    for (const land of [20 * EOK, 3 * EOK]) {
+      const viaHistory = inheritance(rows, land);
+      const viaAuto = inheritance(auto, land);
+      expect(viaHistory.finalTax).toBe(viaAuto.finalTax);
+      expect(viaHistory.taxBase).toBe(viaAuto.taxBase);
+    }
+    expect(inheritance(rows, 20 * EOK).finalTax).toBe(18_131_539); // 안분 시 13,814,505 · 수정 전 10,670,000
+    expect(inheritance(rows, 3 * EOK).taxBase).toBe(350_000_000); // 안분 시 375,000,000 · 수정 전 400,000,000
   });
 
   it("배우자 수증 2회차(§19① E항): S2 행 300,000,000 · 토지 30억 배우자공제 1,680,000,000 · 결정세액 219,220,000(수정 전 258,020,000)", () => {

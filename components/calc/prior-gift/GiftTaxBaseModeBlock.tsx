@@ -72,7 +72,7 @@ export function GiftTaxBaseModeBlock({
           },
           {
             value: "manual",
-            label: "직접 입력 (증여세 신고서 과세표준)",
+            label: "직접 입력 (그 회차 과세표준)",
           },
         ]}
       />

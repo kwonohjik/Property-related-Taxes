@@ -45,12 +45,9 @@
  *     · 있음 → result.taxBase − 앞 회차 몫. 앞 회차 몫 = 직전 행(matched[0]) giftTaxBase − (drop-out이면 탈락 행 giftTaxBase).
  *       ⚠️ 전제: 직전 행 giftTaxBase = 그 회차 신고서의 합산 과세표준(증여 모드 ⑧·⑫가 동일 그룹 비특례 행에 요구 —
  *       gift-required-inputs.ts). 자기 회차분만 넣고 저장한 이력이면 뺄셈 결과가 커진다(그 이력의 §58도 같은 전제).
- *     · drop-out이면서 앞 회차 몫 ≥ 합산된 앞 회차 가액 합(앞 회차 전부가 당시 공제를 못 받음) → 기존 결정(가액 비율 안분 —
- *       증여 §58② 엔진 `resolveEffectivePriorAggregation`과 같은 규칙). 일부만 공제를 받은 혼합은 뺄셈.
- *       ⚠️ 상속 엔진 자동 도출(`derivePriorGiftTaxBase`·`freedDeductionTaxBase`)은 같은 사실에서 뺄셈값을 낸다(실측: 1차 3억
- *       2015·2차 2억 2016·3차 2억 2025 → 3차 150,000,000, 이 경로 175,000,000) — 같은 상속 사실이 이력 불러오기와 직접 입력
- *       자동 도출에서 다른 세액이 된다. ⚠️ 해석 계열 차이(서면4팀-916 공제 미적용=가액 그대로, 법규과-2208(2026.8.25.) 실제
- *       적용 공제만 차감) — 확인 필요(별건).
+ *     · drop-out도 같은 뺄셈(앞 회차가 당시 공제를 못 받았어도 실제 적용된 공제만 반영) — 상속 엔진 자동 도출
+ *       (`derivePriorGiftTaxBase`·`freedDeductionTaxBase`)과 같은 값, 서면4팀-916·법규과-2208(2026.8.25.)과 같은 결론.
+ *       증여 §58② 엔진 `resolveEffectivePriorAggregation`(가액 비율 안분)과는 다르다 — 그쪽은 별건 재검토(사용자 재결정 2026-12-10).
  *     · 상하한 min(증여재산가액, max(0, ·)).
  *   제외(후보에서 빼고 사유 — 근거 없는 값을 만들지 않는다):
  *     · 직전 행(또는 drop-out 탈락 행) giftTaxBase가 숫자가 아닌 옛 이력 → result_missing.
@@ -70,7 +67,6 @@
 import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
 import { getDonorGroup } from "@/lib/tax-engine/gift-prior-aggregation";
 import { priorAggregatedValue } from "@/lib/tax-engine/gift-prior-aggregation";
-import { resolveEffectivePriorAggregation } from "@/lib/tax-engine/gift-prior-aggregation";
 import type { PriorAggregationResult } from "@/lib/tax-engine/gift-prior-aggregation";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -196,16 +192,10 @@ function inheritanceRoundTaxBase(
   const rows = dropped ? [...agg.matchedPriorGifts, dropped] : agg.matchedPriorGifts;
   if (rows.some((p) => priorAggregatedValue(p) !== p.giftAmount)) return "farmland";
 
-  let priorShare = prev.giftTaxBase - (dropped?.giftTaxBase ?? 0);
-  if (dropped && priorShare >= agg.totalAmount) {
-    // 사용자 결정 3-4 — 합산된 앞 회차 전부가 당시 공제를 못 받았다(앞 회차 몫 ≥ 그 가액 합 — 농지 행은 위에서 제외해
-    // totalAmount = 가액 합): 기존 결정(가액 비율 안분)을 증여 엔진 그대로 쓴다. 해석 계열 차이 — 확인 필요.
-    // 일부만 공제를 받은 혼합이면 뺄셈(실측 M 사례 180,000,000 — 서면4팀-916·상속 엔진 자동 도출과 같은 값). 앞 회차가
-    // 1건이면 totalAmount = 그 행 가액이라 수정 전(직전 행 가액 비교)과 같다.
-    const net = result.netCurrentGiftValue;
-    if (typeof net !== "number") return "echo_missing";
-    priorShare = resolveEffectivePriorAggregation(agg, result.taxBase as number, net).priorAddedTaxBase;
-  }
+  // 사용자 재결정(2026-12-10): drop-out에서 앞 회차가 당시 공제를 못 받은 경우도 뺄셈 — 상속 엔진 자동 도출(derivePriorGiftTaxBase)과
+  // 같은 값(직접 입력과 이력 불러오기 결과 일치) · 서면4팀-916(공제 미적용=가액 그대로)·법규과-2208(실제 적용 공제만 차감)과 같다.
+  // 증여 §58② 엔진(resolveEffectivePriorAggregation)의 가액 비율 안분은 그대로 — 별건 재검토.
+  const priorShare = prev.giftTaxBase - (dropped?.giftTaxBase ?? 0);
   return clampRoundTaxBase(result, priorShare);
 }
 
