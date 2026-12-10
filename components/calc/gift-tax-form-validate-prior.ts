@@ -15,6 +15,7 @@ import { checkSpecialTreatmentEraRule } from "@/lib/calc/special-treatment-era-r
 import { giftPriorSpecialDonorIssue } from "@/lib/calc/special-treatment-relation-rule";
 import { giftPriorSpecialExclusionIssue } from "@/lib/calc/special-treatment-exclusion-rule";
 import type { SpecialExclusionPrior } from "@/lib/tax-engine/gift-special-exclusion-gate";
+import { priorGiftDateIssue } from "@/lib/calc/prior-gift-date-rule";
 
 /**
  * 사전증여 회차별 필수 입력·값 범위. 문제가 없으면 null.
@@ -28,6 +29,9 @@ export function priorGiftRowsError(form: GiftSubFormState, exclusionPriors: Read
   // D2: 조특법 특례(§30의5/6) 회차는 §47 합산 제외 → §47 카드 미노출 → ⑤·⑦ 검증 면제(술어 안).
   for (let i = 0; i < form.priorGifts.length; i++) {
     const p = form.priorGifts[i];
+    // 증여일 공란·이번 증여일보다 뒤(상증법 §47② 「해당 증여일 전」 — 같은 날은 허용) — ⑫ refineGiftRequiredInputs와 같은 술어·문구
+    const dateIssue = priorGiftDateIssue(p.giftDate, form.giftDate, "gift");
+    if (dateIssue) return `사전증여 ${i + 1}: ${dateIssue}`;
     // 조특법 §30의5·§30의6 신설 전 증여 + 특례 — ⑫ priorGiftSchema와 같은 헬퍼(Step 3 재검사는 `giftDeductionEraError`)
     const specialEra = checkSpecialTreatmentEraRule(p);
     if (specialEra) return `사전증여 ${i + 1}: ${specialEra}`;

@@ -67,6 +67,9 @@ function inheritanceInput(deathDate: string, over: Record<string, unknown> = {})
   return {
     ...EXAMPLE_INPUT, deathDate,
     preGiftsWithin10Years: [], debtItems: [], presumedItems: [], exemptions: [],
+    // 세액공제 목록도 비운다 — EXAMPLE_INPUT의 2021년 사전증여 행이 1997·1999 개시일 입력에 남으면 「개시일 뒤 증여」로
+    // ⑧·⑫가 막는다(RO2612 별건 2). 이 파일의 세액 단언은 사전증여 없는 입력 전제라 기대값은 그대로다.
+    creditInput: { ...EXAMPLE_INPUT.creditInput, priorGifts: [] },
     deductionInput: { ...EXAMPLE_INPUT.deductionInput, spouseActualAmount: undefined, cohabitHouseStdPrice: 0, netFinancialAssets: 0 },
     ...over,
   } as unknown as Parameters<typeof calcInheritanceTax>[0];

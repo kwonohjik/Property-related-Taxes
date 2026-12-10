@@ -42,6 +42,7 @@ import type { SpecialExclusionPrior } from "@/lib/tax-engine/gift-special-exclus
 import { inheritancePriorSpecialDoneeIssue } from "@/lib/calc/special-treatment-relation-rule";
 import { giftPriorSpecialDonorIssue } from "@/lib/calc/special-treatment-relation-rule";
 import { specialPriorGiftDirectTaxIssue } from "@/lib/calc/prior-gift-auto-tax";
+import { priorGiftDateIssue } from "@/lib/calc/prior-gift-date-rule";
 import { specialTreatmentAgeInputIssue } from "@/lib/calc/special-treatment-era-rule";
 import { vacancyPortionIssue } from "@/lib/calc/estate-item-vacancy-validate";
 import { trustDateIssue } from "@/lib/calc/estate-item-trust-validate";
@@ -134,6 +135,9 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   // 구 상증법 §28② 시기 × 영리법인 수증 — ⑧ validateInheritanceTaxInput과 같은 술어
   if (inheritancePre2001CorporateDoneeGift(d.deathDate, d.preGiftsWithin10Years as PriorGift[] | undefined))
     add(ctx, ["preGiftsWithin10Years"], PRE_2001_CORPORATE_DONEE_GIFT_MESSAGE);
+  // 사전증여 행 증여일 공란·상속개시일보다 뒤(상증법 §13① 「상속개시일 전」 — 같은 날은 허용) — ⑧ validateInheritanceTaxInput과 같은 술어
+  refinePriorGiftDates(d.preGiftsWithin10Years as PriorGift[] | undefined, d.deathDate, ["preGiftsWithin10Years"], ctx);
+  refinePriorGiftDates(d.creditInput?.priorGifts as PriorGift[] | undefined, d.deathDate, ["creditInput", "priorGifts"], ctx);
   // 조특법 §30의5①·§30의6① 「상속인에게 증여」 켜진 특례 행 수증자 필수 — ⑧ validateInheritanceTaxInput과 같은 술어
   refineSpecialTreatmentDonee(d.preGiftsWithin10Years as PriorGift[] | undefined, ["preGiftsWithin10Years"], ctx);
   refineSpecialTreatmentDonee(d.creditInput?.priorGifts as PriorGift[] | undefined, ["creditInput", "priorGifts"], ctx);
@@ -227,6 +231,9 @@ export function refineGiftRequiredInputs(
   refineStockAppraisal(data.giftItems, data.giftDate, "giftItems", ctx);
   refineTrustFirstIncome(data.giftItems, data.giftDate, "giftItems", ctx);
   data.priorGiftsWithin10Years.forEach((p, i) => {
+    // 증여일 공란·이번 증여일보다 뒤(상증법 §47② — 같은 날은 허용) — ⑧ priorGiftRowsError와 같은 술어·문구
+    const dateIssue = priorGiftDateIssue(p.giftDate, data.giftDate, "gift");
+    if (dateIssue) add(ctx, ["priorGiftsWithin10Years", i, "giftDate"], dateIssue);
     for (const f of missingPriorRoundInputs(p, data.donor, data.giftDate))
       add(ctx, ["priorGiftsWithin10Years", i, f], PRIOR_MESSAGES[f]);
     // 조특법 §30의5①·§30의6① 특례 증여자 요건 — 행의 donor로 판정(공용 priorGiftSchema 금지 · ⑧ priorGiftRowsError와 같은 술어)
@@ -247,6 +254,14 @@ export function refineGiftRequiredInputs(
   if (nomineeBlock) add(ctx, nomineeBlock.path, nomineeBlock.message);
   if (foreignGiftTaxBaseMissing(data.creditInput.foreignTaxPaid, data.creditInput.foreignGiftTaxBase))
     add(ctx, ["creditInput", "foreignGiftTaxBase"], "외국납부세액이 있으면 국외 증여재산 과세표준이 필요합니다 (상속세 및 증여세법 §59 · 같은 법 시행령 §48에서 준용하는 §21① 한도)");
+}
+
+/** 상속세 사전증여 행 증여일 공란·개시일 뒤 — 회차 경로마다 같은 문구(⑧은 「사전증여 N: …」) */
+function refinePriorGiftDates(rows: PriorGift[] | undefined, deathDate: string, base: Path, ctx: Ctx): void {
+  (rows ?? []).forEach((g, i) => {
+    const m = priorGiftDateIssue(g.giftDate, deathDate, "inheritance");
+    if (m) add(ctx, [...base, i, "giftDate"], m);
+  });
 }
 
 /** 상속세 사전증여 특례 행 수증자 관계 — 회차 경로마다 같은 문구(⑧은 「사전증여 N: …」) */

@@ -257,6 +257,7 @@ export function PriorGiftInput({
                 nomineeAggregation={mode === "gift" && nomineeAggregation}
                 currentDonor={mode === "gift" ? currentDonor : undefined}
                 currentGiftDate={currentGiftDate}
+                currentDeathDate={mode === "inheritance" ? currentDeathDate : undefined}
                 onUpdate={(updated) => handleUpdate(selectedIndex, updated)}
                 onRemove={() => handleRemove(selectedIndex)}
                 heirs={heirs}
