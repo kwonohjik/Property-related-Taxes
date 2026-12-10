@@ -10,7 +10,8 @@ import { addDays, addYears, differenceInCalendarDays } from "../utc-date";
 import { nationalTaxDeadlineEnd } from "../civil-period";
 import {
   CURRENT_SURCHARGE_RATE,
-  lookupSurchargeRate,
+  SURCHARGE_TABLE_START,
+  lookupSurchargePeriod,
   surchargeRateBoundariesWithin,
 } from "../data/installment-surcharge-rates";
 
@@ -249,15 +250,19 @@ function calcSurcharge(
 ): number {
   if (base <= 0 || differenceInCalendarDays(curDue, prevDue) <= 0) return 0;
 
-  // 율 구간 (a, b] = a 다음날 ~ b, 각 구간의 율.
-  const rateSegments: { a: Date; b: Date; rate: number }[] = [];
+  // 율 구간 (a, b] = a 다음날 ~ b, 각 구간의 율. perDay = 일 단위 고시 율(2011.4.11. 전).
+  const rateSegments: { a: Date; b: Date; rate: number; perDay?: boolean }[] = [];
+  const historical = (d: Date) => {
+    const p = lookupSurchargePeriod(d);
+    return { rate: p.rate, perDay: p.perDay === true };
+  };
   if (method === "application_date") {
-    rateSegments.push({ a: prevDue, b: curDue, rate: lookupSurchargeRate(applicationDate) });
+    rateSegments.push({ a: prevDue, b: curDue, ...historical(applicationDate) });
   } else if (method === "payment_date") {
     rateSegments.push({
       a: prevDue,
       b: curDue,
-      rate: curDue.getTime() > today.getTime() ? futureRate : lookupSurchargeRate(curDue),
+      ...(curDue.getTime() > today.getTime() ? { rate: futureRate } : historical(curDue)),
     });
   } else {
     // 변경일 f의 전날까지가 변경 전 기간 → 경계점 = f − 1일
@@ -274,8 +279,11 @@ function calcSurcharge(
       const a = points[i];
       if (differenceInCalendarDays(points[i + 1], a) <= 0) continue;
       // 구간 첫날(a 다음날) 기준 율: today 이후면 미래 입력율, 아니면 고시 연혁율
-      const rate = a.getTime() >= today.getTime() ? futureRate : lookupSurchargeRate(addDays(a, 1));
-      rateSegments.push({ a, b: points[i + 1], rate });
+      rateSegments.push({
+        a,
+        b: points[i + 1],
+        ...(a.getTime() >= today.getTime() ? { rate: futureRate } : historical(addDays(a, 1))),
+      });
     }
   }
 
@@ -305,7 +313,9 @@ function calcSurcharge(
     for (const chunk of yearChunks) {
       const days = differenceInCalendarDays(minTime(seg.b, chunk.to), maxTime(seg.a, chunk.from));
       if (days <= 0) continue;
-      accNumerator += BigInt(base) * BigInt(days) * ratePerScale * (LCM / BigInt(chunk.denom));
+      // 일 단위 고시 율(rate = 일 율 × 365)은 윤년 꽉 찬 1년도 366일치 — 분모를 365로 고정
+      const denom = seg.perDay ? 365n : BigInt(chunk.denom);
+      accNumerator += BigInt(base) * BigInt(days) * ratePerScale * (LCM / denom);
     }
   }
   // 국고금 관리법 §47①: 국고금 수입에서 10원 미만 끝수는 계산하지 않는다(회분별 가산금).
@@ -478,6 +488,24 @@ export function calcInstallmentSchedule(
       totalSurcharge: 0,
       grandTotal: 0,
       notes: ["결정세액이 2천만원 이하 — 연부연납 신청 불가 (상증법 §71①)"],
+    };
+  }
+
+  // 2010.4.1. 전 신청분 — 가산율 연혁 표가 없다(그 전 고시율 미확보). 신청일 = 신고기한으로 본다.
+  if (filingDeadline.getTime() < SURCHARGE_TABLE_START) {
+    return {
+      eligible: true,
+      requestedYears,
+      appliedYears: 0,
+      autoShortened: false,
+      deferredTotal: 0,
+      rows: [],
+      totalPrincipal: 0,
+      totalSurcharge: 0,
+      grandTotal: 0,
+      notes: [],
+      unsupportedReason:
+        "연부연납 신청일(신고기한)이 2010. 4. 1. 전입니다. 그 전 신청분의 연부연납 가산율 연혁은 이 계산기에 없어 일정표를 계산하지 않습니다 — 관할 세무서·세무사 확인이 필요합니다.",
     };
   }
 
@@ -677,6 +705,11 @@ export function calcInstallmentSchedule(
       : "허가일 미입력 — 신고기한에 허가(담보 제공 시 신청일 허가 의제, 상증법 §71① 후단)된 것으로 보고 납부기한을 정했습니다. 허가일이 늦으면 1회차 가산금이 늘어납니다.",
   );
   notes.push(...surchargeMethodNotes(filingDeadline, eventDate, surchargeElections, isGift));
+  if (lookupSurchargePeriod(filingDeadline).unverified) {
+    notes.push(
+      "확인 필요: 2010. 4. 1.~2011. 4. 10. 신청분 가산율 일 10만분의 11.8(연 약 4.3%)은 상속세 및 증여세법 집행기준 72-69-1 표의 값입니다. 당시 국세기본법 시행규칙 §13의2는 「기획재정부장관이 고시하는 이자율」로만 정하고 있고, 그 고시 원문은 확인하지 못했습니다.",
+    );
+  }
 
   if (futureSurchargeRate !== CURRENT_SURCHARGE_RATE) {
     notes.push(

@@ -210,7 +210,7 @@ export function InstallmentScheduleCard(props: InstallmentScheduleCardProps) {
   });
   const useFb = base.input.familyBusiness !== undefined;
 
-  // 일정표를 만들지 않는 경우(2022.1.1. 전 상속개시 가업상속재산분 · 증여 특례분+일반분 혼합) — 사유만 안내
+  // 일정표를 만들지 않는 경우(2022.1.1. 전 상속개시 가업상속재산분 · 증여 특례분+일반분 혼합 · 2010.4.1. 전 신청분) — 사유만 안내
   if (schedule.unsupportedReason) {
     return (
       <ToneCard tone="amber" title="연부연납 일정표 (상증법 §71·§72)">
