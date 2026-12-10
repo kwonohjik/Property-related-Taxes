@@ -42,6 +42,7 @@ import {
 } from "@/lib/calc/prior-gift-lookup";
 import { TEN_YEAR_PERIOD_FROM } from "@/lib/tax-engine/gift-prior-aggregation";
 import { GRANDPARENT_MIX_NOTICE } from "@/lib/calc/prior-gift-round-tax";
+import { LATER_PARENT_MIX_NOTICE } from "@/lib/calc/prior-gift-round-tax";
 import type {
   GiftDonorRelation,
   PriorGift,
@@ -264,6 +265,9 @@ function CandidateCard({
           )}
           {candidate.grandparentMixNotice && (
             <p className="text-amber-700 dark:text-amber-300">• {GRANDPARENT_MIX_NOTICE}</p>
+          )}
+          {candidate.laterParentMixNotice && (
+            <p className="text-amber-700 dark:text-amber-300">• {LATER_PARENT_MIX_NOTICE}</p>
           )}
         </div>
       )}

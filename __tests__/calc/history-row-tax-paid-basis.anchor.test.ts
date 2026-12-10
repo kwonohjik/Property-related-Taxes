@@ -30,6 +30,7 @@ import { AGGREGATION_EXCLUDED_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-roun
 import { MIXED_PARENT_ROUNDS_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-round-tax";
 import { ROUND_TAX_ECHO_MISSING_MESSAGE } from "@/lib/calc/prior-gift-round-tax";
 import type { CalculationRecord } from "@/lib/storage/types";
+import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
 import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
 import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -259,6 +260,56 @@ describe("[HTP-P] 부·모 혼합 합산 이력 (사용자 결정 1-3 — 재산
     const M2 = rec("M2", gifted("mother", "2018-03-01", 1 * EOK, { priorGifts: importForGift([M0], "2018-03-01") }));
     const F4 = rec("F4", father("2021-03-01", 1 * EOK, { priorGifts: importForGift([M0, M2], "2021-03-01") }));
     expect(inhCandidates([F4]).warnings.map((w) => w.reason)).toEqual(["mixed_parent_rounds"]);
+  });
+
+  // 뮤테이션 가드(리뷰 반영): 다른 부모 앞 회차 1건만 합산됐어도 그 회차가 다시 앞 회차를 합산했고 그 앞 회차가 이번 합산기간
+  // 밖이면(엔진 R-6 drop-out) 다층 — 제외. 부 2009 → 모 2018(부 2009 합산) → 부 2021(모 2018 + 부 2009 직접 입력).
+  it("다른 부모 앞 회차가 다시 앞 회차를 합산(R-6 drop-out 다층): 상속 모드 제외", () => {
+    const F09 = rec("F09", father("2009-03-01", 1 * EOK));
+    const M18 = rec("M18", gifted("mother", "2018-03-01", 1 * EOK, { priorGifts: importForGift([F09], "2018-03-01") }));
+    const f09row = importForGift([F09], "2018-03-01");
+    const F21 = rec("F21", father("2021-03-01", 2 * EOK, { priorGifts: [...importForGift([M18], "2021-03-01"), ...f09row] }));
+    const f21priors = (F21.inputData as unknown as FormState).priorGifts as PriorGift[];
+    expect(aggregatePriorGiftsForGift(f21priors, "2021-03-01", "father").priorRoundHadDropout).toBe(true);
+    expect(inhCandidates([F21]).warnings).toEqual([
+      { calculationId: "F21", reason: "mixed_parent_rounds", message: `F21: ${MIXED_PARENT_ROUNDS_HISTORY_MESSAGE}` },
+    ]);
+  });
+
+  /**
+   * 리뷰 반영(2026-12-10) — 뒤 회차 합산(재산세과-1658 사실관계). 1658은 부(1차) → 모(2차) → 부(3차) 3건을 합산 신고한 뒤 모가
+   * 사망한 사안이고 갑설은 「합산과세한 3건의 증여세산출세액을 부와 모의 각각의 증여세 과세가액의 비율로 안분」이다 — 피상속인
+   * 증여보다 뒤의 다른 부모 회차 합산 ⑦을 기준으로 쓴다. 이 파일 산식(결정 1-3)은 그 이력 자신의 합산(앞 회차)까지만 보므로
+   * 값은 그대로 두고 카드 안내 플래그(laterParentMixNotice)만 단다 — 안내·제외 중 어느 쪽인지는 사용자 결정 대기(확인 필요).
+   * 실측(개시 2025-06-01): 아래 (a) 모 M2 후보 10,000,000(20,000,000 × 1/2) — 갑설이면 40,000,000 × 1억/3억 = 13,333,333.
+   * (b) 모 M 후보 5,000,000 — 갑설 유추면 40,000,000 × 1억/3억 = 13,333,333. Pre-Do(수정 전 08fb70cb8): 플래그 없음.
+   */
+  it("뒤 회차 합산 (a) 1658 사실관계 부 2016 → 모 2018(부 합산) → 부 2020(둘 다 합산): 모·부 1차 후보에 안내 플래그 · 부 3차 제외", () => {
+    const P1 = rec("P1", father("2016-03-01", 1 * EOK));
+    const P2 = rec("P2", gifted("mother", "2018-03-01", 1 * EOK, { priorGifts: importForGift([P1], "2018-03-01") }));
+    const P3 = rec("P3", father("2020-03-01", 1 * EOK, { priorGifts: importForGift([P1, P2], "2020-03-01") }));
+    expect(["P1", "P2", "P3"].map((id) => results.get(id)!.computedTax)).toEqual([5_000_000, 20_000_000, 40_000_000]);
+    const { candidates, warnings } = inhCandidates([P1, P2, P3]);
+    expect(candidates.map((c) => [c.calculationId, c.roundComputedTax, c.parentMixApportioned, c.laterParentMixNotice])).toEqual([
+      ["P2", 10_000_000, true, true], // 값은 결정 1-3 그대로(그 이력 ⑦ 안분) — 안내만
+      ["P1", 5_000_000, undefined, true],
+    ]);
+    expect(warnings.map((w) => `${w.calculationId}:${w.reason}`)).toEqual(["P3:mixed_parent_rounds"]);
+    // 증여 모드는 기납부 칸이 엔진에 쓰이지 않아 플래그를 달지 않는다
+    for (const c of filterPriorGiftCandidates([P1, P2, P3], "2021-06-01", null, []).candidates) {
+      expect(c.laterParentMixNotice).toBeUndefined();
+    }
+  });
+
+  it("뒤 회차 합산 (b) 모 2018 → 부 2021(모 합산): 모 후보에 안내 플래그 · 부 후보(그 자신이 뒤 회차)엔 없음", () => {
+    const { candidates } = inhCandidates([M, F]);
+    expect(candidates.map((c) => [c.calculationId, c.roundComputedTax, c.laterParentMixNotice])).toEqual([
+      ["F", 26_666_666, undefined],
+      ["M", 5_000_000, true],
+    ]);
+    // 같은 증여자 연쇄(H1 → H2)·뒤 회차 이력이 목록에 없을 때는 플래그 없음
+    expect(inhCandidates([H1, H2]).candidates.map((c) => c.laterParentMixNotice)).toEqual([undefined, undefined]);
+    expect(inhCandidates([M]).candidates[0].laterParentMixNotice).toBeUndefined();
   });
 
   it("같은 증여자 앞 회차만(H2): 비율 계산 없이 기본 산식 35,000,000", () => {

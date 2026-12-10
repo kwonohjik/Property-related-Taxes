@@ -36,6 +36,7 @@ import type { GiftSubFormState } from "@/components/calc/gift-tax-form-shared";
 import { LEGACY_SPECIAL_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-lookup";
 import { AGGREGATION_EXCLUDED_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-round-tax";
 import { GRANDPARENT_MIX_NOTICE } from "@/lib/calc/prior-gift-round-tax";
+import { LATER_PARENT_MIX_NOTICE } from "@/lib/calc/prior-gift-round-tax";
 import { MIXED_PARENT_ROUNDS_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-round-tax";
 import { SPECIAL_PRIOR_AUTO_TAX_NOTE } from "@/lib/calc/special-treatment-era-rule";
 import { hasUserEditedFields } from "@/components/calc/prior-gift/meta";
@@ -125,14 +126,14 @@ const hSim = rec(
   { grossGiftValue: 1 * EOK, taxBase: 0.5 * EOK, computedTax: 5_000_000, finalTax: 4_850_000 },
 );
 
-function renderModal(opts: { mode: "gift" | "inheritance"; date: string; corporate?: boolean }) {
+function renderModal(opts: { mode: "gift" | "inheritance"; date: string; corporate?: boolean; donor?: "father" | "spouse" }) {
   const onSelect = vi.fn();
   render(
     <PriorGiftHistoryModal
       open
       onOpenChange={() => {}}
       currentGiftDate={opts.date}
-      currentDonor="father"
+      currentDonor={opts.donor ?? "father"}
       currentClientId={null}
       excludeCalculationIds={[]}
       onSelect={onSelect}
@@ -339,6 +340,8 @@ describe("[HSU-W] 모달 — 제외 목록·기간 밖", () => {
     const onSelect = renderModal({ mode: "inheritance", date: "2029-06-01" });
     const c = await card("hB");
     expect(c.textContent).toContain("일반 증여 부분은 합산기간 밖이라 옮기지 않음");
+    // 일반 행을 옮기지 않으므로 「기납부 증여세로 옮기는 금액」 줄도 없다(ordinaryOutsideWindow 게이트 — 리뷰 반영 뮤테이션 가드)
+    expect(within(c).queryByTestId("prior-gift-candidate-round-tax")).toBeNull();
     fireEvent.click(within(c).getByText("📋 이 회차 선택"));
     expect((onSelect.mock.calls[0][0] as PriorGift[]).map((r) => [r.giftAmount, r.giftTaxPaid])).toEqual([
       [30 * EOK, 250_000_000],
@@ -392,6 +395,16 @@ describe("[HSU-R] 모달 — 상속 모드 「기납부 증여세로 옮기는 �
     expect(roundTaxLine(await card("hGP1"))!.textContent).toBe(`${ROUND} 5,000,000원`);
   });
 
+  it("뒤 회차 합산(재산세과-1658 사실관계) — 뒤의 부 이력이 모 이력을 합산했으면 모 카드에 확인 필요 안내(값은 그대로)", async () => {
+    const hM = rec("hM", { donor: "mother", giftDate: "2018-06-01" }, { grossGiftValue: 1 * EOK, taxBase: 0.5 * EOK, computedTax: 5_000_000, finalTax: 4_850_000 });
+    const hF = rec("hF", { giftDate: "2021-03-01", priorGifts: [{ ...motherRow, sourceCalculationId: "hM" }] }, merged);
+    listMock.mockResolvedValue([hM, hF]);
+    renderModal({ mode: "inheritance", date: "2026-06-01" });
+    const m = roundTaxLine(await card("hM"))!;
+    expect(m.textContent).toBe(`${ROUND} 5,000,000원• ${LATER_PARENT_MIX_NOTICE}`);
+    expect(roundTaxLine(await card("hF"))!.textContent).not.toContain(LATER_PARENT_MIX_NOTICE);
+  });
+
   it("제외 사유 — 합산배제 포함 이력·같은 증여자와 다른 부모 앞 회차가 함께 합산된 이력", async () => {
     listMock.mockResolvedValue([
       rec("hX", { giftDate: "2021-03-01" }, { ...merged, creditDetail: { giftTaxCredit: 0 }, aggregationExcludedDetail: { computedTax: 7_000_000 } }),
@@ -403,6 +416,27 @@ describe("[HSU-R] 모달 — 상속 모드 「기납부 증여세로 옮기는 �
     expect(screen.getByText(`• hMix: ${MIXED_PARENT_ROUNDS_HISTORY_MESSAGE}`)).toBeTruthy();
     expect(screen.queryByTestId("prior-gift-candidate-hX")).toBeNull();
     expect(screen.queryByTestId("prior-gift-candidate-hMix")).toBeNull();
+  });
+});
+
+// ─── 모달 증여 모드 창 경계 — 이번 증여자 인자를 필터에 넘긴다 (리뷰 반영 뮤테이션 가드, RO2612 별건 2) ───
+
+describe("[HSU-W] 모달 — 증여 모드 창 경계 안내(droppedSubPriorDate)", () => {
+  // 부 2020-01-01 2억(부 2013-03-01 1억 합산) — 현재 2024-06-01 기준 2013 회차는 이번 합산기간 밖
+  const hE2 = rec(
+    "hE2",
+    { giftDate: "2020-01-01", priorGifts: [{ giftDate: "2013-03-01", isHeir: true, donor: "father", giftAmount: 1 * EOK, giftTaxBase: 0.5 * EOK, computedTax: 5_000_000, giftTaxPaid: 5_000_000 }] },
+    { grossGiftValue: 2 * EOK, taxBase: 2.5 * EOK, computedTax: 40_000_000, finalTax: 33_950_000, creditDetail: { giftTaxCredit: 5_000_000 } },
+  );
+  const dropped = (c: HTMLElement) => within(c).queryByTestId("prior-gift-candidate-dropped-sub-prior");
+
+  it("이번 증여자 부 → 「앞 회차 2013-03-01 증여는 … 직접 입력하세요」 · 이번 증여자 배우자 → 안내 없음(엔진 R-6 무관)", async () => {
+    listMock.mockResolvedValue([hE2]);
+    renderModal({ mode: "gift", date: "2024-06-01" });
+    expect(dropped(await card("hE2"))!.textContent).toContain("앞 회차 2013-03-01 증여는 이번 합산기간 밖이라 목록에 없습니다");
+    cleanup();
+    renderModal({ mode: "gift", date: "2024-06-01", donor: "spouse" });
+    expect(dropped(await card("hE2"))).toBeNull();
   });
 });
 

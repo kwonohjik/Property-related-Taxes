@@ -24,6 +24,7 @@
 import { isBefore, subYears } from "@/lib/tax-engine/utc-date";
 import { isWithinSec47Window } from "@/lib/tax-engine/gift-prior-aggregation";
 import { findDroppedSubPrior } from "@/lib/tax-engine/gift-prior-aggregation";
+import { isSameDonorGroup } from "@/lib/tax-engine/gift-prior-aggregation";
 import type {
   DonorRelation,
   GiftDonorRelation,
@@ -36,6 +37,7 @@ import { toDoneeRelationFromGiftDonorRelation } from "@/lib/calc/prior-gift-dedu
 import { filterSpecialPriors } from "@/lib/tax-engine/gift-special-stream";
 import { exclusionClause } from "@/lib/tax-engine/gift-special-exclusion-gate";
 import { resolveRoundComputedTax } from "@/lib/calc/prior-gift-round-tax";
+import { isAggregatedByLaterOtherParent } from "@/lib/calc/prior-gift-round-tax";
 
 // ============================================================
 // 공개 타입
@@ -70,6 +72,8 @@ export interface PriorGiftCandidate {
   grandparentMixNotice?: boolean;
   /** 상속 모드 부·모 혼합 이력 — roundComputedTax를 증여재산가액 비율로 나눈 값이다(카드 안내) */
   parentMixApportioned?: boolean;
+  /** 상속 모드 — 뒤의 다른 부모 증여 이력이 이 회차를 합산했다(재산세과-1658 사실관계 — 값 그대로, 카드 확인 필요 안내) */
+  laterParentMixNotice?: boolean;
   /** result.additionalGenerationSkipSurcharge = ⑫ */
   additionalGenerationSkipSurcharge: number;
   /** inputData.isGenerationSkip */
@@ -267,8 +271,8 @@ function hasSimultaneousGiftForms(input: Record<string, unknown>): boolean {
  *
  * 정렬: giftDate desc → createdAt desc
  *
- * @param currentDonor 이번 증여자 — 창 경계 메타(droppedSubPriorDate)의 엔진 술어 인자. 없으면 그 이력의 증여자로 판정한다
- *   (엔진 R-6은 그 이력 행이 이번 합산에 들어갈 때만 걸리고, 그때 관계 그룹이 같아 판정 결과가 같다).
+ * @param currentDonor 이번 증여자 — 창 경계 메타(droppedSubPriorDate)의 엔진 술어 인자. 엔진 R-6은 그 이력 행이 이번 합산에
+ *   들어갈 때만 걸리므로 이력 증여자가 이번 증여자와 같은 관계 그룹일 때만 판정한다. 없으면 그 이력의 증여자로 판정한다.
  */
 export function filterPriorGiftCandidates(
   records: CalculationRecord[],
@@ -402,7 +406,9 @@ export function filterPriorGiftCandidates(
     const priorGifts = input.priorGifts;
     const hasInnerPriorGifts = Array.isArray(priorGifts) && priorGifts.length > 0;
     const droppedSubPrior =
-      hasInnerPriorGifts && makesGeneralRow(result, specialHistory, ordinaryOutsideWindow)
+      hasInnerPriorGifts &&
+      makesGeneralRow(result, specialHistory, ordinaryOutsideWindow) &&
+      isSameDonorGroup(input.donor as GiftDonorRelation, currentDonor ?? (input.donor as GiftDonorRelation))
         ? findDroppedSubPrior(
             priorGifts as PriorGift[],
             inputGiftDate,
@@ -690,12 +696,8 @@ export function filterInheritancePriorGiftCandidates(
       continue;
     }
 
-    const roundTax = resolveRoundComputedTax(
-      input,
-      result,
-      "inheritance",
-      makesGeneralRow(result, specialHistory, ordinaryOutsideWindow),
-    );
+    const generalRow = makesGeneralRow(result, specialHistory, ordinaryOutsideWindow);
+    const roundTax = resolveRoundComputedTax(input, result, "inheritance", generalRow);
     if (roundTax.kind === "excluded") {
       warnings.push({ calculationId: record.id, reason: roundTax.reason, message: `${record.title}: ${roundTax.message}` });
       continue;
@@ -723,6 +725,7 @@ export function filterInheritancePriorGiftCandidates(
       roundComputedTax: roundTax.roundComputedTax,
       ...(roundTax.grandparentMixNotice ? { grandparentMixNotice: true } : {}),
       ...(roundTax.parentMixApportioned ? { parentMixApportioned: true } : {}),
+      ...(generalRow && isAggregatedByLaterOtherParent(record, records, result.grossGiftValue as number) ? { laterParentMixNotice: true } : {}),
       additionalGenerationSkipSurcharge:
         typeof result.additionalGenerationSkipSurcharge === "number"
           ? result.additionalGenerationSkipSurcharge

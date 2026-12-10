@@ -19,6 +19,13 @@
  *     산출세액 중에서 모의 증여재산에 상당하는 세액을 말하는 것」, 요지 「부와 모의 합산한 증여세 산출세액을 증여재산가액으로
  *     안분함」. 재산세과-81(2013.3.18.) 요지: 「부의 증여분에 대한 증여세액공제는 부와 모의 증여재산을 합산하여 계산한
  *     증여세 산출세액을 증여재산가액으로 안분하여 계산함」(예시 34백만원 × 1억/2.5억 = 13,600,000원).
+ *     ⚠️ 범위는 단층(그 이력 자신의 합산 ⑦ — 앞 회차까지)이다. 1658 사실관계는 부(1차) → 모(2차) → 부(3차) 3건을 합산 신고한 뒤
+ *     모가 사망한 사안이고, 갑설은 「합산과세한 3건의 증여세산출세액을 부와 모의 각각의 증여세 과세가액의 비율로 안분」 — 피상속인
+ *     증여보다 뒤의 다른 부모 회차 합산 ⑦을 쓴다. 그 뒤 회차 이력이 목록에 있으면(`isAggregatedByLaterOtherParent`) 값은 그대로
+ *     두고 카드에 확인 필요 안내만 단다(안내·제외 중 어느 쪽인지 사용자 결정 대기).
+ *     ⚠️ 비율 기준: 1658 갑설은 「증여세 과세가액」, 1658 요지·재산세과-81은 「증여재산가액」 — 해석 문언 차이, 확인 필요.
+ *     이 파일은 분자 result.grossGiftValue(증여재산가액)·분모에 다른 부모 행 giftAmount(그 이력의 증여재산가액)를 쓴다.
+ *     부담부증여(인수 채무 차감)·감면 농지(엔진 §47② 합산 가액 = priorAggregatedValue ㉯ 치환)가 있으면 두 기준 값이 갈린다.
  *
  * 후보 제외(사용자 결정 1-2·메인 판단):
  *   1. 합산배제증여재산 echo(aggregationExcludedDetail)가 있는 이력 — 증여·상속 모드 모두.
@@ -42,6 +49,9 @@ export const MIXED_PARENT_ROUNDS_HISTORY_MESSAGE =
 /** 메인 판단 — echo 누락 */
 export const ROUND_TAX_ECHO_MISSING_MESSAGE =
   "앞 회차 기납부세액공제 계산 결과가 없어 그 회차 산출세액을 구할 수 없습니다 — 그 이력을 다시 계산해 저장한 뒤 불러오세요";
+/** 리뷰 반영 — 뒤의 다른 부모 회차가 이 회차를 합산했다(재산세과-1658 사실관계, 카드 안내) */
+export const LATER_PARENT_MIX_NOTICE =
+  "뒤 회차에서 다른 부모 증여와 합산된 이력입니다 — 그 합산 산출세액 중 이 회차 증여분 상당액을 직접 입력하세요 — 확인 필요";
 /** 메인 판단 — 조부·조모는 관계 값이 하나라 구별할 수 없다(카드 안내) */
 export const GRANDPARENT_MIX_NOTICE =
   "다른 조부모 증여가 합산됐으면 비율로 나눠 직접 입력하세요 — 확인 필요";
@@ -70,10 +80,7 @@ export function resolveRoundComputedTax(
   if (!makesGeneralRow) return { kind: "ok", roundComputedTax: Math.max(0, computedTax), grandparentMixNotice: false };
 
   const donor = input.donor as GiftDonorRelation;
-  const innerPriors = (Array.isArray(input.priorGifts) ? input.priorGifts : []).filter(
-    (p): p is PriorGift => typeof p === "object" && p !== null && typeof (p as PriorGift).giftDate === "string",
-  );
-  const agg = aggregatePriorGiftsForGift(innerPriors, input.giftDate as string, donor);
+  const agg = aggregatePriorGiftsForGift(innerPriorRows(input), input.giftDate as string, donor);
   const matched = agg.matchedPriorGifts;
 
   const credit = (result.creditDetail as { giftTaxCredit?: unknown } | undefined)?.giftTaxCredit;
@@ -102,4 +109,37 @@ export function resolveRoundComputedTax(
   const denominator = ownValue + otherParent[0].giftAmount;
   const share = denominator > 0 ? Number((BigInt(computedTax) * BigInt(ownValue)) / BigInt(denominator)) : 0;
   return { kind: "ok", roundComputedTax: Math.max(0, share), grandparentMixNotice: false, parentMixApportioned: true };
+}
+
+function innerPriorRows(input: Record<string, unknown>): PriorGift[] {
+  return (Array.isArray(input.priorGifts) ? input.priorGifts : []).filter(
+    (p): p is PriorGift => typeof p === "object" && p !== null && typeof (p as PriorGift).giftDate === "string",
+  );
+}
+
+/**
+ * 상속 모드 — 이 부·모 이력 회차를 뒤의 다른 부모 증여 이력이 §47② 합산했는가(재산세과-1658 사실관계 — 위 헤더).
+ * 뒤 회차 이력 입력의 앞 회차 행 가운데 엔진 `aggregatePriorGiftsForGift`가 합산한 행이 이 이력(sourceCalculationId, 또는
+ * 증여자·증여일·증여재산가액 일치)인지 본다. 목록에 그 뒤 회차 이력이 없으면 알 수 없다(false).
+ */
+export function isAggregatedByLaterOtherParent(
+  record: { id: string; inputData?: unknown },
+  records: ReadonlyArray<{ id: string; taxType: string; inputData?: unknown }>,
+  grossGiftValue: number,
+): boolean {
+  const input = record.inputData as Record<string, unknown>;
+  const donor = input.donor as GiftDonorRelation;
+  const giftDate = input.giftDate as string;
+  if (getDonorGroup(donor) !== "A") return false;
+  return records.some((other) => {
+    const o = other.inputData as Record<string, unknown> | undefined;
+    const oDonor = o?.donor as GiftDonorRelation | undefined;
+    if (other.taxType !== "gift" || other.id === record.id || !o || !oDonor || oDonor === donor) return false;
+    if (getDonorGroup(oDonor) !== "A" || typeof o.giftDate !== "string") return false;
+    return aggregatePriorGiftsForGift(innerPriorRows(o), o.giftDate, oDonor).matchedPriorGifts.some(
+      (p) =>
+        p.sourceCalculationId === record.id ||
+        (p.donor === donor && p.giftDate === giftDate && p.giftAmount === grossGiftValue),
+    );
+  });
 }

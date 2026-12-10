@@ -242,6 +242,38 @@ describe("[AR-W] 창 경계 — 앞 회차가 이번 합산기간 밖이면 카�
     expect(candidates.find((c) => c.calculationId === "R2")?.droppedSubPriorDate).toBeUndefined();
   });
 
+  // 리뷰 반영(2026-12-10): 후보 이력 증여자가 이번 증여자와 다른 그룹이면 그 이력 행은 이번 §47② 합산(matched)에 들지 않아
+  // 엔진 R-6(mostRecent = matched[0])과 무관하다 — 그 이력 안에 이번 증여자 그룹 행이 있어도 메타를 달지 않는다.
+  // Pre-Do(수정 전 08fb70cb8): 배우자 이력 S에 droppedSubPriorDate 2013-03-01이 붙었다.
+  it("비해당 — 다른 그룹 이력(배우자 S) 안에 이번 증여자 그룹(부) 행이 있어도 메타 없음", () => {
+    const fatherRow: PriorGift = {
+      giftDate: "2013-03-01", isHeir: true, giftAmount: 1 * EOK, giftTaxPaid: 5_000_000,
+      computedTax: 5_000_000, giftTaxBase: 50_000_000, donor: "father",
+    };
+    const S = rec("S", gen("2020-01-01", 2 * EOK, [fatherRow], "spouse"));
+    const { candidates } = filterPriorGiftCandidates([S], cur, null, [], "father");
+    expect(candidates.map((c) => [c.calculationId, c.droppedSubPriorDate])).toEqual([["S", undefined]]);
+  });
+
+  // 뮤테이션 가드(리뷰 반영): 일반 행을 만들지 않는 이력(특례만)에는 창 경계 메타를 달지 않는다 — makesGeneralRow 게이트.
+  // 같은 픽스처가 round-tax의 「일반 행 없으면 echo 누락 규칙 미적용」도 지킨다(안쪽 일반 앞 회차가 있고 creditDetail이 없어도
+  // result_missing으로 빼지 않고 후보 유지 — 메인 판단 「echo 누락 제외 규칙은 좁게」).
+  it("비해당 — 특례만 있는 이력(일반 행 없음) 안의 일반 앞 회차가 이번 합산기간 밖이어도 메타 없음", () => {
+    const S2 = {
+      ...rec("SP", gen("2020-01-01", 1 * EOK)),
+      inputData: {
+        ...INITIAL_FORM, giftDate: "2020-01-01", donor: "father", specialTreatment: "startup",
+        priorGifts: [{ giftDate: "2013-03-01", isHeir: true, giftAmount: 1 * EOK, giftTaxPaid: 5_000_000, donor: "father" }],
+      },
+      resultData: {
+        grossGiftValue: 0, taxBase: 0, computedTax: 0, finalTax: 50_000_000,
+        specialTreatmentEligible: true, specialStreamEligibleValue: 10 * EOK, specialStreamTax: 50_000_000, ordinaryStreamTax: 0,
+      },
+    } as unknown as CalculationRecord;
+    const { candidates } = filterPriorGiftCandidates([S2], cur, null, [], "father");
+    expect(candidates.map((c) => [c.calculationId, c.droppedSubPriorDate])).toEqual([["SP", undefined]]);
+  });
+
   it("상속 모드 빌더는 메타를 비운다(상속엔 R-6 개념 없음 — R1은 10년 밖이라 빠지는 것이 맞다)", () => {
     const { candidates, warnings } = filterInheritancePriorGiftCandidates(recsE, cur, []);
     expect(candidates.map((c) => c.calculationId)).toEqual(["R2"]);
