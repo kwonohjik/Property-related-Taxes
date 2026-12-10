@@ -12,6 +12,7 @@ import {
   landSplitRequiredFromForm,
 } from "@/lib/calc/property-land-split-inputs";
 import { sendsPriorNonHousingUrbanTaxFor } from "@/lib/calc/property-required-inputs";
+import { PROPERTY_CONST } from "@/lib/tax-engine/legal-codes";
 import { needsUrbanLandCategoryAnswer } from "@/lib/calc/property-required-inputs";
 import type { FormState } from "./shared";
 
@@ -154,6 +155,47 @@ export function buildSeparateTaxationItem(form: FormState): Record<string, unkno
   return st;
 }
 
+/**
+ * 전세사기피해주택 경감(지방세특례제한법 §36의4②) 칸이 **화면에 보이는가** — 주택일 때만(Step0 위젯 노출 조건과 같은 술어).
+ * ④ 변환·⑧(`validateStep(0)`)·위젯이 이것을 쓴다 — 다른 물건으로 바꾼 뒤 숨은 토글 값(stale)이 계산을 막거나(⑧) body에 실려
+ * ⑫가 400이 되는(④) 막다른 길을 만들지 않는다(3중 패턴).
+ */
+export function isJeonseFraudInputVisible(form: FormState): boolean {
+  return form.objectType === "housing";
+}
+
+/** 최초 납세의무 성립 연도 칸 파싱 — 4자리 연도이고 ⑫와 같은 범위(`PROPERTY_CONST.JEONSE_FRAUD_PROPERTY_YEAR_MIN~MAX`)일 때만 인정 */
+export function parseLiabilityYear(raw: string): number | undefined {
+  if (!/^\d{4}$/.test(raw.trim())) return undefined;
+  const year = Number(raw.trim());
+  return year >= PROPERTY_CONST.JEONSE_FRAUD_PROPERTY_YEAR_MIN && year <= PROPERTY_CONST.JEONSE_FRAUD_PROPERTY_YEAR_MAX
+    ? year
+    : undefined;
+}
+
+/** ④ — 토글 ON ∧ 칸이 보일 때만 3필드를 싣는다(값이 비면 그 필드는 생략 → 엔진·⑫가 «필수» 처리) */
+export function jeonseFraudWireFields(form: FormState): Record<string, unknown> {
+  if (!isJeonseFraudInputVisible(form) || !form.isJeonseFraudVictimHouse) return {};
+  const area = parseDecimal(form.jeonseFraudExclusiveArea);
+  const year = parseLiabilityYear(form.jeonseFraudFirstLiabilityYear);
+  return {
+    isJeonseFraudVictimHouse: true,
+    ...(area > 0 && area <= PROPERTY_CONST.JEONSE_FRAUD_PROPERTY_AREA_MAX && { jeonseFraudExclusiveArea: area }),
+    ...(year !== undefined && { jeonseFraudFirstLiabilityYear: year }),
+  };
+}
+
+/** ⑧ — 토글 ON ∧ 칸이 보일 때 전용면적·최초 성립 연도 필수(자동 추정 금지) */
+export function jeonseFraudInputError(form: FormState): string | null {
+  if (!isJeonseFraudInputVisible(form) || !form.isJeonseFraudVictimHouse) return null;
+  const area = parseDecimal(form.jeonseFraudExclusiveArea);
+  if (!(area > 0 && area <= PROPERTY_CONST.JEONSE_FRAUD_PROPERTY_AREA_MAX))
+    return "전세사기피해주택 재산세 경감(지방세특례제한법 §36의4②)은 전용면적이 필요합니다 — 60㎡ 이하 50%·초과 25%라서 추정하지 않습니다.";
+  if (parseLiabilityYear(form.jeonseFraudFirstLiabilityYear) === undefined)
+    return "전세사기피해주택 재산세 경감(지방세특례제한법 §36의4②)은 재산세 납세의무가 최초로 성립한 과세기준일(6월 1일)의 연도 4자리가 필요합니다(2000~2100).";
+  return null;
+}
+
 /** 폼 상태 → API 요청 본문 변환 (순수 함수 — 테스트 anchor 대상) */
 export function buildPropertyTaxRequestBody(form: FormState): Record<string, unknown> {
   const body: Record<string, unknown> = {
@@ -163,6 +205,8 @@ export function buildPropertyTaxRequestBody(form: FormState): Record<string, unk
     isOneHousehold: form.objectType === "housing" && form.isOneHousehold,
     // 도시지역분은 §112① 「토지등」만 — 선박·항공기는 토글이 숨으므로 다른 물건에서 남은 값(stale)을 보내지 않는다
     isUrbanArea: form.isUrbanArea && form.objectType !== "vessel" && form.objectType !== "aircraft",
+    // 전세사기피해주택 재산세 경감(§36의4②) — 주택 ∧ 토글 ON일 때만(stale 미전송)
+    ...jeonseFraudWireFields(form),
   };
 
   // 주택 과세표준상한제(§110③) — 직전연도 공시가격 (주택 + 값>0 시에만 전송)

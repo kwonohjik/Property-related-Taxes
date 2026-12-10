@@ -343,6 +343,12 @@ function PropertyCalcPdf({ r }: { r: R }) {
         {num(r.calculatedTax) !== undefined && (
           <View style={s.row}><Text style={s.lbl}>산출세액</Text><Text style={s.val}>{fmt(r.calculatedTax)}</Text></View>
         )}
+        {isRecord(r.jeonseFraudReduction) && bool(r.jeonseFraudReduction.applied) && num(r.jeonseFraudReduction.reductionAmount) !== undefined && (
+          <View style={s.row}>
+            <Text style={s.lbl}>{`전세사기피해주택 재산세 경감 (${Math.round((num(r.jeonseFraudReduction.reductionRate) ?? 0) * 100)}%) — 경감 전 본세 ${fmt(r.jeonseFraudReduction.determinedTaxBeforeReduction)}`}</Text>
+            <Text style={s.val}>{`-${fmt(r.jeonseFraudReduction.reductionAmount)}`}</Text>
+          </View>
+        )}
         {num(r.determinedTax) !== undefined && (
           <View style={s.rowBg}><Text style={s.lbl}>확정세액</Text><Text style={s.valAccent}>{fmt(r.determinedTax)}</Text></View>
         )}
