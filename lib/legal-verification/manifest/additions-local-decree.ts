@@ -41,6 +41,19 @@ export const LOCAL_DECREE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    /** acquisition.ts `ACTUAL_PRICE_SCOPE` — 사실상취득가격의 범위(포함 ①·제외 ②·지급자 ③). 본문 실측 2026-12-10(시행 2026-12-03). */
+    id: "LOCAL_DECREE.ACTUAL_PRICE_SCOPE",
+    citation: "지방세법 시행령 §18",
+    keywords: [
+      "직접비용과 다음 각 호의 어느 하나에 해당하는 간접비용의 합계액",
+      "법인이 아닌 자가 취득한 경우에는 제1호, 제2호 또는 제7호의 금액을 제외한 금액",
+      "사실상취득가격에 포함하지 않는다",
+      "부가가치세",
+      "건축물의 준공 전에 건축주의 지위를 양도한 자",
+    ],
+    keywordMode: "ALL",
+  },
+  {
     /**
      * acquisition.ts `RELATED_PARTY_LOW_PRICE_TYPE` — 법 §10의3② 부당행위계산의 유형(교재 대조 T1).
      * 키워드는 KoreanLaw 실측 본문(MST 290815, 시행 2026-10-01).
