@@ -155,6 +155,9 @@ export interface PriorGiftHistoryModalProps {
 // 카드 컴포넌트
 // ============================================================
 
+/** 카드 금액 칸 — 고정폭·우측정렬로 콤마를 세로로 맞춘다(amount-column-align) */
+const AMOUNT_CELL = "text-right font-mono tabular-nums whitespace-nowrap font-medium";
+
 function CandidateCard({
   candidate,
   onSelect,
@@ -251,28 +254,37 @@ function CandidateCard({
         </p>
       )}
 
-      {/* 금액 그리드 */}
+      {/* 금액 그리드 — 금액 칸은 고정폭·우측정렬(amount-column-align) */}
       <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-        <span className="text-gray-600 dark:text-gray-400">증여재산가액 ②③</span>
-        <span className="text-right font-medium">{formatKRW(candidate.grossGiftValue)}</span>
+        {/* 첫 줄 = 일반 행 증여재산가액으로 옮기는 값(순액 = 그 회차 과세가액 중 이번 회차분, RO2612 남은 별건 2 — 사용자 결정 K2-1).
+            총액과 다르면 차감 줄을 덧붙인다. 영리법인 변환(🏢)은 총액을 옮긴다 — 차감 줄의 앞 금액이다. */}
+        <span className="text-gray-600 dark:text-gray-400">옮기는 증여재산가액(인수 채무·비과세 차감 후)</span>
+        <span data-testid="prior-gift-candidate-aggregation-value" className={AMOUNT_CELL}>
+          {formatKRW(candidate.aggregationValue)}
+        </span>
+        {candidate.aggregationValue !== candidate.grossGiftValue && (
+          <p data-testid="prior-gift-candidate-net-breakdown" className="col-span-2 text-right text-caption text-muted-foreground font-mono tabular-nums">
+            {`증여재산가액 ${formatKRW(candidate.grossGiftValue)}원 − 인수 채무·비과세 ${formatKRW(candidate.grossGiftValue - candidate.aggregationValue)}원`}
+          </p>
+        )}
 
         <span className="text-gray-600 dark:text-gray-400">합산과세표준 ⑤</span>
-        <span className="text-right font-medium">{formatKRW(candidate.taxBase)}</span>
+        <span className={AMOUNT_CELL}>{formatKRW(candidate.taxBase)}</span>
 
         <span className="text-gray-600 dark:text-gray-400">산출세액 ⑦</span>
-        <span className="text-right font-medium">{formatKRW(candidate.computedTax)}</span>
+        <span className={AMOUNT_CELL}>{formatKRW(candidate.computedTax)}</span>
 
         {candidate.additionalGenerationSkipSurcharge > 0 && (
           <>
             <span className="text-gray-600 dark:text-gray-400">세대생략 ⑫</span>
-            <span className="text-right font-medium">
+            <span className={AMOUNT_CELL}>
               {formatKRW(candidate.additionalGenerationSkipSurcharge)}
             </span>
           </>
         )}
 
         <span className="text-gray-600 dark:text-gray-400 border-t border-gray-200 pt-1 mt-1">납부세액</span>
-        <span className="text-right font-semibold border-t border-gray-200 pt-1 mt-1">
+        <span className="text-right font-mono tabular-nums whitespace-nowrap font-semibold border-t border-gray-200 pt-1 mt-1">
           {formatKRW(candidate.finalTax)}
         </span>
       </div>
