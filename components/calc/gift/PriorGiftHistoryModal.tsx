@@ -12,7 +12,8 @@
  *
  * 정책:
  *   - selectionMode: "single" 고정 (Phase 1) — 클릭 즉시 닫힘
- *   - hasInnerPriorGifts 카드는 sky 배지 + 펼침 안내 (이중 합산 위험)
+ *   - hasInnerPriorGifts 카드는 sky 배지 + 펼침 안내 (앞 회차 이력도 각각 불러오라는 모드별 안내)
+ *   - 증여 모드 창 경계: 앞 회차가 이번 합산기간 밖이면 카드에 그 증여일과 직접 입력 안내 (droppedSubPriorDate)
  *   - "other" 그룹은 회색 톤 접힘 섹션 (기본 닫힘)
  */
 
@@ -40,6 +41,8 @@ import {
   type LookupWarning,
 } from "@/lib/calc/prior-gift-lookup";
 import { TEN_YEAR_PERIOD_FROM } from "@/lib/tax-engine/gift-prior-aggregation";
+import { GRANDPARENT_MIX_NOTICE } from "@/lib/calc/prior-gift-round-tax";
+import { LATER_PARENT_MIX_NOTICE } from "@/lib/calc/prior-gift-round-tax";
 import type {
   GiftDonorRelation,
   PriorGift,
@@ -77,8 +80,25 @@ const SPECIAL_KIND_LABEL: Record<NonNullable<PriorGiftCandidate["special"]>["typ
   family_business: "가업승계",
 };
 
-/** 특례 후보 — 엔진은 같은 유형 특례 행을 모든 회차 합산한다(일반 §47②의 「가장 최근 합산 회차 1건만」과 다르다) */
+/** 특례 후보 — 엔진은 같은 유형 특례 행을 모든 회차 합산한다(기간 무관) */
 const SPECIAL_ALL_ROUNDS_NOTE = "특례는 모든 회차를 합산합니다 — 앞 회차 특례 이력도 각각 불러오세요";
+
+/**
+ * 일반 후보 — 증여 모드 (RO2612 별건 2, 사용자 결정 2-1). 상증법 §47②는 10년 안 회차마다 그 증여재산가액을 더하고,
+ * §58①은 그 가액에 대한 증여세액을 공제한다. 엔진은 회차마다 그 회차 증여재산가액(giftAmount)만 더하고 §58 ⑤·⑦은 가장 최근
+ * 회차 값을 기준으로 쓴다(gift-prior-aggregation.ts totalAmount·totalComputedTax — R-6 탈락·증여자 사망 때는 조정) —
+ * 「회차마다 한 행」 입력 모델(docs/00-pm/gift-3round-prior-chain-marginal.plan.md §1·§2). 그래서 앞 회차 이력도 각각 불러와야
+ * 하고 가액이 두 번 더해지지 않는다. 종전 「가장 최근 합산 회차 1건만 선택 권장」은 앞 회차 가액을 빠뜨렸다.
+ */
+const GENERAL_ALL_ROUNDS_NOTE_GIFT =
+  "불러오는 증여재산가액은 이 회차 분만이고 합산과세표준·산출세액은 가장 최근 회차 값을 기준으로 씁니다 — 합산기간 안의 앞 회차 이력도 각각 불러오세요(증여재산가액은 회차별로 한 번씩만 더해집니다)";
+
+/**
+ * 일반 후보 — 상속 모드. 상증법 §13①은 피상속인이 상속인에게 10년(1호)·상속인이 아닌 자에게 5년(2호) 안에 증여한 재산가액을
+ * 회차마다 더한다(§47② 부·모 동일인 그룹으로 묶지 않는다 — 다른 부모 증여는 필터 요약이 직접 확인하라고 안내).
+ */
+const GENERAL_ALL_ROUNDS_NOTE_INHERITANCE =
+  "상속세는 회차별 증여재산가액을 더합니다 — 피상속인이 증여한 앞 회차 이력도 각각 불러오세요(상속인이 아닌 자에 대한 증여는 5년 이내만)";
 
 // ============================================================
 // Props
@@ -159,12 +179,12 @@ function CandidateCard({
       {candidate.hasInnerPriorGifts && expandInnerInfo && (
         <div className="text-caption bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 rounded p-2 text-sky-700 dark:text-sky-300">
           이 회차의 합산과세표준 ⑤·산출세액 ⑦은 이미 그 시점 이전의 사전증여를 합산한 결과입니다.
-          {/* 특례 후보는 「이중 합산」·「1건만」 대신 모든 회차 안내 — 아래 특례 목록에 이미 있으면 한 번만 */}
+          {/* 특례 후보는 모든 회차 안내 — 아래 특례 목록에 이미 있으면 한 번만. 일반 후보는 모드별 안내 */}
           {special
             ? special.priorSpecialRowCount > 0
               ? null
               : ` ${SPECIAL_ALL_ROUNDS_NOTE}.`
-            : " 추가로 같은 §47 그룹의 더 과거 회차를 별도로 더하면 이중 합산이 발생할 수 있습니다. 가장 최근 합산 회차 1건만 선택하는 것을 권장합니다."}
+            : ` ${isInheritanceMode ? GENERAL_ALL_ROUNDS_NOTE_INHERITANCE : GENERAL_ALL_ROUNDS_NOTE_GIFT}.`}
         </div>
       )}
 
@@ -189,6 +209,13 @@ function CandidateCard({
             <li>• 사후관리로 추징(일반 과세)된 회차는 불러온 뒤 일반 증여로 바꾸세요</li>
           </ul>
         </div>
+      )}
+
+      {/* 증여 모드 창 경계 — 엔진 R-6은 탈락 회차 행이 있어야 직전 ⑦에서 뺀다(사용자 결정 2-2). 상속 후보엔 메타가 없다 */}
+      {!isInheritanceMode && candidate.droppedSubPriorDate && (
+        <p data-testid="prior-gift-candidate-dropped-sub-prior" className="text-caption text-amber-700 dark:text-amber-300">
+          {`• 앞 회차 ${candidate.droppedSubPriorDate} 증여는 이번 합산기간 밖이라 목록에 없습니다 — 직접 입력하세요`}
+        </p>
       )}
 
       {/* 동시증여 이력 — 저장 결과는 주 건뿐이다 */}
@@ -223,6 +250,27 @@ function CandidateCard({
           {formatKRW(candidate.finalTax)}
         </span>
       </div>
+
+      {/* 상속 모드 — 일반 행 기납부 증여세로 옮기는 값 = 그 회차 증여세산출세액(상증법 §28① 괄호, RO2612 별건 1).
+          위 산출세액 ⑦(앞 회차 합산)·납부세액(신고세액공제 등 차감 뒤)과 다르다. 증여 모드는 기납부 칸을 쓰지 않아 숨긴다. */}
+      {isInheritanceMode && candidate.grossGiftValue > 0 && !special?.ordinaryOutsideWindow && (
+        <div data-testid="prior-gift-candidate-round-tax" className="space-y-0.5 text-caption">
+          <p className="font-medium text-violet-800 dark:text-violet-200">
+            {`${special ? "일반 행 " : ""}기납부 증여세로 옮기는 금액(그 회차 산출세액) ${formatKRW(candidate.roundComputedTax)}원`}
+          </p>
+          {candidate.parentMixApportioned && (
+            <p className="text-amber-700 dark:text-amber-300">
+              • 부·모 증여를 합산한 산출세액을 이 회차 증여재산가액 비율로 나눈 금액입니다
+            </p>
+          )}
+          {candidate.grandparentMixNotice && (
+            <p className="text-amber-700 dark:text-amber-300">• {GRANDPARENT_MIX_NOTICE}</p>
+          )}
+          {candidate.laterParentMixNotice && (
+            <p className="text-amber-700 dark:text-amber-300">• {LATER_PARENT_MIX_NOTICE}</p>
+          )}
+        </div>
+      )}
 
       {/* 동일 수증자 일치 배지 — 상속세 모드에는 그 필터가 없다 (IG-026) */}
       {!isInheritanceMode && (
@@ -309,6 +357,7 @@ export function PriorGiftHistoryModal({
                 currentGiftDate,
                 currentClientId,
                 excludeCalculationIds,
+                currentDonor,
               );
         setCandidates(candidates);
         setWarnings(warnings);
@@ -326,7 +375,7 @@ export function PriorGiftHistoryModal({
     // 🔑 `mode`가 deps 에 있어야 한다 — 상속/증여 모드가 **서로 다른 필터 함수**를 고르므로
     //    (filterInheritancePriorGiftCandidates vs filterPriorGiftCandidates), 모달이 열린 채
     //    모드가 바뀌면 이전 모드의 후보 목록이 그대로 남는다.
-  }, [open, mode, currentGiftDate, currentClientId, excludeCalculationIds]);
+  }, [open, mode, currentGiftDate, currentDonor, currentClientId, excludeCalculationIds]);
 
   // 필터 기준 문자열 (10년 전 일자)
   const tenYearsAgo = useMemo(() => {

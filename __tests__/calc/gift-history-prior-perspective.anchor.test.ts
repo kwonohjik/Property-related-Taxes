@@ -17,6 +17,7 @@ const candidate = (donorRelation: DonorRelation, giftDate = "2015-06-01"): Prior
   grossGiftValue: 300_000_000,
   taxBase: 250_000_000,
   computedTax: 40_000_000,
+  roundComputedTax: 40_000_000,
   finalTax: 36_000_000,
   additionalGenerationSkipSurcharge: 0,
   wasGenerationSkip: false,

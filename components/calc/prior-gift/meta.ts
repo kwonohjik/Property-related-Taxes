@@ -16,8 +16,12 @@ import type {
 /**
  * 자동 채움 후 사용자가 자동 채움 9필드 중 어느 하나라도 수정했는지 판정.
  * 수정 시 sourceCalculationId 제거 → "📋 이력 기반" 배지 자동 사라짐.
+ *
+ * 수증자 선택(doneeId가 바뀜)이 함께 바꾼 doneeRelation은 상속인 관계에서 도출한 값이라 수정으로 보지 않는다 — 이력 관계와
+ * 도출 관계가 달라도(비친족 이력 vs 「기타」 상속인, 수유자 등) 이력 값·배지를 지킨다(RO2612 별건 1 사용자 결정 1-1).
  */
 export function hasUserEditedFields(prev: PriorGift, next: PriorGift): boolean {
+  const doneeSelected = prev.doneeId !== next.doneeId;
   const keys: (keyof PriorGift)[] = [
     "giftDate",
     "giftAmount",
@@ -36,7 +40,7 @@ export function hasUserEditedFields(prev: PriorGift, next: PriorGift): boolean {
     "specialTreatmentType",
     "priorSpecialTaxPaid",
   ];
-  return keys.some((k) => prev[k] !== next[k]);
+  return keys.some((k) => !(doneeSelected && k === "doneeRelation") && prev[k] !== next[k]);
 }
 
 // ============================================================

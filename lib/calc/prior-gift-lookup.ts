@@ -10,7 +10,10 @@
  *   - 후보 함수는 records 인자만 받음 (repository 호출 책임은 modal에 위임)
  *   - 손상 레코드는 warnings에 기록 후 silent skip (throw 금지)
  *   - inputData는 GiftTaxForm.FormState 그대로 직렬화된 형태 (priorGifts·donor·donorRelation 등)
- *   - 합산 회차(inputData.priorGifts.length > 0)는 포함 + hasInnerPriorGifts 메타 부착
+ *   - 합산 회차(inputData.priorGifts.length > 0)는 포함 + hasInnerPriorGifts 메타 부착 — 앞 회차 이력도 각각 불러오라는 안내용
+ *     (엔진은 회차마다 그 회차 증여재산가액만 더하고 ⑤·⑦은 가장 최근 회차 값을 써서 이중 합산되지 않는다, RO2612 별건 2)
+ *   - 기납부 증여세로 옮길 값은 「그 회차 증여세산출세액」(`roundComputedTax` — 상증법 §28①·§58① 괄호, `prior-gift-round-tax.ts`).
+ *     합산배제 증여재산이 섞인 이력·산출세액을 구할 수 없는 이력은 후보에서 빼고 사유를 남긴다(RO2612 별건 1).
  *   - 조특법 §30의5(창업자금)·§30의6(가업승계) 특례 이력은 엔진 echo로 특례 행·일반 행을 나눈다(`candidateToPriorGifts`,
  *     RO2612 별건 3) — 옛 형식(echo 없음)은 후보에서 빼고 사유를 남긴다.
  *
@@ -20,6 +23,8 @@
 
 import { isBefore, subYears } from "@/lib/tax-engine/utc-date";
 import { isWithinSec47Window } from "@/lib/tax-engine/gift-prior-aggregation";
+import { findDroppedSubPrior } from "@/lib/tax-engine/gift-prior-aggregation";
+import { isSameDonorGroup } from "@/lib/tax-engine/gift-prior-aggregation";
 import type {
   DonorRelation,
   GiftDonorRelation,
@@ -31,6 +36,8 @@ import type { CalculationRecord } from "@/lib/storage/types";
 import { toDoneeRelationFromGiftDonorRelation } from "@/lib/calc/prior-gift-deduction-perspective";
 import { filterSpecialPriors } from "@/lib/tax-engine/gift-special-stream";
 import { exclusionClause } from "@/lib/tax-engine/gift-special-exclusion-gate";
+import { resolveRoundComputedTax } from "@/lib/calc/prior-gift-round-tax";
+import { isAggregatedByLaterOtherParent } from "@/lib/calc/prior-gift-round-tax";
 
 // ============================================================
 // 공개 타입
@@ -49,18 +56,35 @@ export interface PriorGiftCandidate {
   donorRelation: DonorRelation | undefined;
   /** result.grossGiftValue (증여재산가액) */
   grossGiftValue: number;
-  /** result.finalTax — §28 공제 인용 (납부세액) */
+  /** result.finalTax — 그 회차 납부세액(신고세액공제 등 차감 뒤). 카드 표시 전용 — 기납부 증여세는 roundComputedTax */
   finalTax: number;
   /** result.taxBase = ⑤ */
   taxBase: number;
   /** result.computedTax = ⑦ */
   computedTax: number;
+  /**
+   * 기납부 증여세로 옮길 「그 회차 증여세산출세액」(상증법 §28①·§58① 괄호) = ⑦ − 그 회차 §58 기납부세액공제(0 하한).
+   * 상속 모드 부·모 혼합 이력은 합산 ⑦을 증여재산가액으로 안분한 피상속인 증여분(재산세과-1658·재산세과-81).
+   * 산식·제외 규칙: `lib/calc/prior-gift-round-tax.ts`.
+   */
+  roundComputedTax: number;
+  /** 상속 모드 조부모 이력에 합산된 앞 회차가 있다 — 다른 조부모 증여가 섞였는지 관계 값으로 가릴 수 없다(카드 안내) */
+  grandparentMixNotice?: boolean;
+  /** 상속 모드 부·모 혼합 이력 — roundComputedTax를 증여재산가액 비율로 나눈 값이다(카드 안내) */
+  parentMixApportioned?: boolean;
+  /** 상속 모드 — 뒤의 다른 부모 증여 이력이 이 회차를 합산했다(재산세과-1658 사실관계 — 값 그대로, 카드 확인 필요 안내) */
+  laterParentMixNotice?: boolean;
   /** result.additionalGenerationSkipSurcharge = ⑫ */
   additionalGenerationSkipSurcharge: number;
   /** inputData.isGenerationSkip */
   wasGenerationSkip: boolean;
-  /** inputData.priorGifts.length > 0 — UI 배지용 메타 (이중 합산 위험 안내) */
+  /** inputData.priorGifts.length > 0 — UI 배지용 메타 (앞 회차 이력도 각각 불러오라는 모드별 안내) */
   hasInnerPriorGifts: boolean;
+  /**
+   * 증여 모드만 — 그 이력 입력의 앞 회차 가운데 이번 합산기간 밖이라 목록에 없는 R-6 탈락 회차의 증여일(엔진 `findDroppedSubPrior`
+   * 그대로). 엔진은 그 행이 priorGifts에 있어야 직전 ⑦에서 빼므로 직접 입력하라고 알린다(사용자 결정 2-2). 상속 모드는 비운다.
+   */
+  droppedSubPriorDate?: string;
   /** 저장 시각 — 정렬 동률 시 사용 */
   createdAt: string;
   /** 자동 생성 title — 결과 화면 링크 라벨 */
@@ -89,8 +113,6 @@ export interface PriorGiftCandidateSpecial {
   currentValue: number;
   /** 그 회차에 낸 특례세액 = result.specialStreamTax (앞 회차 기납부 특례세액 차감 후) */
   taxPaid: number;
-  /** 일반 부분 납부세액 = result.ordinaryStreamTax (finalTax는 특례세액까지 합친 값이라 쓰지 않는다) */
-  ordinaryStreamTax: number;
   /** 그 이력 입력에 있던 같은 유형 앞 특례 행 수 — 특례는 모든 회차를 합산하므로 앞 회차 이력도 불러와야 한다(UI 안내용) */
   priorSpecialRowCount: number;
   /** 합산기간(증여 §47②·상속 10년) 밖 — 특례 행만 옮기고 일반 부분은 옮기지 않는다 */
@@ -108,7 +130,9 @@ export type LookupWarningReason =
   | "excluded"
   | "different_client"
   | "legacy_special"
-  | "special_outside_window";
+  | "special_outside_window"
+  | "aggregation_excluded"
+  | "mixed_parent_rounds";
 
 export interface LookupWarning {
   calculationId: string;
@@ -195,7 +219,6 @@ function readSpecialHistory(
       type,
       currentValue: Math.max(0, eligibleValue - priorValue),
       taxPaid: specialTax,
-      ordinaryStreamTax: ordinaryTax,
       priorSpecialRowCount: sameType.length,
     },
   };
@@ -209,6 +232,15 @@ function readSpecialHistory(
 function keepOutsideWindow(sh: SpecialHistory, mode: "gift" | "inheritance"): boolean {
   if (sh.kind !== "special" || sh.special.currentValue <= 0) return false;
   return mode === "inheritance" || sh.special.type === "startup";
+}
+
+/** 이 이력이 일반(특례 아닌) 사전증여 행을 만드는가 — `candidateToPriorGifts`의 일반 행 조건과 같다(일반 부분 > 0·기간 안) */
+function makesGeneralRow(
+  result: Record<string, unknown>,
+  sh: SpecialHistory,
+  ordinaryOutsideWindow: boolean,
+): boolean {
+  return (result.grossGiftValue as number) > 0 && !(sh.kind === "special" && ordinaryOutsideWindow);
 }
 
 function hasSimultaneousGiftForms(input: Record<string, unknown>): boolean {
@@ -238,12 +270,16 @@ function hasSimultaneousGiftForms(input: Record<string, unknown>): boolean {
  *   8. 위 모두 통과 → candidates.push
  *
  * 정렬: giftDate desc → createdAt desc
+ *
+ * @param currentDonor 이번 증여자 — 창 경계 메타(droppedSubPriorDate)의 엔진 술어 인자. 엔진 R-6은 그 이력 행이 이번 합산에
+ *   들어갈 때만 걸리므로 이력 증여자가 이번 증여자와 같은 관계 그룹일 때만 판정한다. 없으면 그 이력의 증여자로 판정한다.
  */
 export function filterPriorGiftCandidates(
   records: CalculationRecord[],
   currentGiftDate: string,
   currentClientId: string | null,
   excludeCalculationIds: ReadonlyArray<string>,
+  currentDonor?: GiftDonorRelation,
 ): LookupResult {
   const current = new Date(currentGiftDate);
   const candidates: PriorGiftCandidate[] = [];
@@ -355,6 +391,12 @@ export function filterPriorGiftCandidates(
       continue;
     }
 
+    const roundTax = resolveRoundComputedTax(input, result, "gift", makesGeneralRow(result, specialHistory, ordinaryOutsideWindow));
+    if (roundTax.kind === "excluded") {
+      warnings.push({ calculationId: record.id, reason: roundTax.reason, message: `${record.title}: ${roundTax.message}` });
+      continue;
+    }
+
     const donorRelationRaw = input.donorRelation;
     const donorRelation: DonorRelation | undefined =
       typeof donorRelationRaw === "string"
@@ -363,6 +405,17 @@ export function filterPriorGiftCandidates(
 
     const priorGifts = input.priorGifts;
     const hasInnerPriorGifts = Array.isArray(priorGifts) && priorGifts.length > 0;
+    const droppedSubPrior =
+      hasInnerPriorGifts &&
+      makesGeneralRow(result, specialHistory, ordinaryOutsideWindow) &&
+      isSameDonorGroup(input.donor as GiftDonorRelation, currentDonor ?? (input.donor as GiftDonorRelation))
+        ? findDroppedSubPrior(
+            priorGifts as PriorGift[],
+            inputGiftDate,
+            currentGiftDate,
+            currentDonor ?? (input.donor as GiftDonorRelation),
+          )
+        : undefined;
 
     // 부표 1 표시 메타 prefill — 출처 EstateItem 첫 항목 활용
     // input.giftItems가 GiftTaxForm FormState 구조이면 직접, 그 외 fallback
@@ -394,12 +447,15 @@ export function filterPriorGiftCandidates(
       finalTax: typeof result.finalTax === "number" ? result.finalTax : 0,
       taxBase: result.taxBase as number,
       computedTax: result.computedTax as number,
+      roundComputedTax: roundTax.roundComputedTax,
+      ...(roundTax.grandparentMixNotice ? { grandparentMixNotice: true } : {}),
       additionalGenerationSkipSurcharge:
         typeof result.additionalGenerationSkipSurcharge === "number"
           ? result.additionalGenerationSkipSurcharge
           : 0,
       wasGenerationSkip: Boolean(input.isGenerationSkip),
       hasInnerPriorGifts,
+      ...(droppedSubPrior ? { droppedSubPriorDate: droppedSubPrior.giftDate } : {}),
       createdAt: record.createdAt,
       title: record.title,
       propertyCategory: prefilledCategory,
@@ -466,7 +522,7 @@ export function candidateToPriorGift(
     giftDate: c.giftDate,
     isHeir: true, // 상속세 모드 미사용 시 무영향 (default)
     giftAmount: c.grossGiftValue,
-    giftTaxPaid: c.finalTax,
+    giftTaxPaid: c.roundComputedTax, // 그 회차 증여세산출세액(§28①·§58① 괄호) — 증여 모드는 표시만(§58은 computedTax ⑦)
     giftTaxBase: c.taxBase, // ⑤
     doneeRelation:
       options.forInheritance && c.donorRelation
@@ -496,7 +552,8 @@ export function candidateToPriorGift(
  *     specialTreatmentType. 증여 모드는 priorSpecialTaxPaid = 특례세액·giftTaxPaid 0, 상속 모드는 giftTaxPaid = 특례세액
  *     (조특법 §30의5⑩ — 특례 증여세액 공제). 과세표준·산출세액·할증 칸은 비운다(상속은 특례 공제로 도출, 증여는 특례 행에 쓰지 않음).
  *     doneeId는 비운다(이력에 상속인 식별자가 없다 — ⑧이 수증자 선택을 요구한다).
- *   - 일반 행(일반 부분이 있고 합산기간 안일 때): `candidateToPriorGift`에 기납부 증여세만 일반 스트림 세액(ordinaryStreamTax).
+ *   - 일반 행(일반 부분이 있고 합산기간 안일 때): `candidateToPriorGift` 그대로 — 기납부 증여세 = 그 회차 일반 스트림 산출세액
+ *     (roundComputedTax: 2-스트림 이력의 computedTax·creditDetail은 일반 스트림 값. 결정세액 ordinaryStreamTax는 신고세액공제 차감 뒤라 쓰지 않는다).
  *   - 두 행 모두 없으면(특례 금액 0·일반 부분 0) 일반 행 1개를 남긴다.
  * asCorporate는 특례 이력에 쓰지 않는다(영리법인은 §30의5①·§30의6①의 거주자가 아님 — 모달이 버튼을 숨긴다).
  */
@@ -526,7 +583,7 @@ export function candidateToPriorGifts(
     });
   }
   if (!s.ordinaryOutsideWindow && (c.grossGiftValue > 0 || rows.length === 0)) {
-    rows.push({ ...general, giftTaxPaid: s.ordinaryStreamTax });
+    rows.push(general);
   }
   return rows;
 }
@@ -639,6 +696,13 @@ export function filterInheritancePriorGiftCandidates(
       continue;
     }
 
+    const generalRow = makesGeneralRow(result, specialHistory, ordinaryOutsideWindow);
+    const roundTax = resolveRoundComputedTax(input, result, "inheritance", generalRow);
+    if (roundTax.kind === "excluded") {
+      warnings.push({ calculationId: record.id, reason: roundTax.reason, message: `${record.title}: ${roundTax.message}` });
+      continue;
+    }
+
     const donorRelationRaw = input.donorRelation;
     const donorRelation: DonorRelation | undefined =
       typeof donorRelationRaw === "string"
@@ -658,6 +722,10 @@ export function filterInheritancePriorGiftCandidates(
       finalTax: typeof result.finalTax === "number" ? result.finalTax : 0,
       taxBase: result.taxBase as number,
       computedTax: result.computedTax as number,
+      roundComputedTax: roundTax.roundComputedTax,
+      ...(roundTax.grandparentMixNotice ? { grandparentMixNotice: true } : {}),
+      ...(roundTax.parentMixApportioned ? { parentMixApportioned: true } : {}),
+      ...(generalRow && isAggregatedByLaterOtherParent(record, records, result.grossGiftValue as number) ? { laterParentMixNotice: true } : {}),
       additionalGenerationSkipSurcharge:
         typeof result.additionalGenerationSkipSurcharge === "number"
           ? result.additionalGenerationSkipSurcharge

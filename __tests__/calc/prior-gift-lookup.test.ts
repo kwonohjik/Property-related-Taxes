@@ -164,6 +164,7 @@ describe("filterPriorGiftCandidates — clientId 매칭 anchor", () => {
       finalTax: 48_500_000,
       taxBase: 300_000_000,
       computedTax: 50_000_000,
+      roundComputedTax: 50_000_000,
       additionalGenerationSkipSurcharge: 0,
       wasGenerationSkip: false,
       hasInnerPriorGifts: false,
@@ -174,7 +175,9 @@ describe("filterPriorGiftCandidates — clientId 매칭 anchor", () => {
     expect(pg.giftDate).toBe("2021-05-10");
     expect(pg.donor).toBe("father");
     expect(pg.giftAmount).toBe(350_000_000);
-    expect(pg.giftTaxPaid).toBe(48_500_000);
+    // 기납부 증여세 = 그 회차 증여세산출세액(상증법 §28①·§58① 괄호) — 종전 finalTax 48,500,000(신고세액공제 차감 뒤)에서 바뀜
+    // (RO2612 별건 1, 2026-12-10)
+    expect(pg.giftTaxPaid).toBe(50_000_000);
     expect(pg.giftTaxBase).toBe(300_000_000);
     expect(pg.computedTax).toBe(50_000_000);
     expect(pg.sourceCalculationId).toBe("abc");
@@ -191,6 +194,7 @@ describe("filterPriorGiftCandidates — clientId 매칭 anchor", () => {
       finalTax: 0,
       taxBase: 0,
       computedTax: 0,
+      roundComputedTax: 0,
       additionalGenerationSkipSurcharge: 0,
       wasGenerationSkip: false,
       hasInnerPriorGifts: false,

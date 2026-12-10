@@ -12,10 +12,12 @@
  *     덮인 뒤 「📋 이력 기반」 배지도 지워졌다.
  *
  * 리뷰 반영(RO2612 별건 3 리뷰, 2026-12-10): 보호는 「이력 특례 행 + 배지가 남는 변경」에만 둔다(렌더 시점 판정).
- *   - 일반 이력 행은 수증자를 고르면 종전대로 자동값(40,000,000)으로 바뀐다. 이력 값 38,800,000은 신고세액공제 차감 후
- *     결정세액이라 상증법 §28① 괄호 「증여 당시의 그 증여재산에 대한 증여세산출세액」과 다르다 — 이를 지키면 상속세가 늘었다
- *     (리뷰 엔진 probe: 상속 2026-06-01·현금 50억·자녀 1명·2020 일반 3억 → 1,840,575,000 대 1,841,739,000).
  *   - 가액·관계를 고쳐 배지가 지워지면 종전대로 다시 계산한다(카드 상태가 배지보다 오래 남던 결함).
+ *
+ * RO2612 별건 1(2026-12-10, 사용자 결정 1-1 잠금 A안): 일반 이력 행 기납부 증여세가 「그 회차 증여세산출세액」(상증법 §28① 괄호
+ * 「증여 당시의 그 증여재산에 대한 증여세산출세액」)이 되어, 일반 이력 행도 특례 행과 같이 배지가 남는 동안 수증자 선택으로
+ * 덮지 않는다. 종전 「일반 이력 수증자 선택 → 자동값」은 이력 값이 결정세액(신고세액공제 차감 뒤)이라 자동값이 맞았던 것이다.
+ * 수증자 선택이 관계를 상속인 기준으로 바꿔도(이력 관계와 다를 때) 잠금을 유지한다(메인 판단 — `hasUserEditedFields`).
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
@@ -32,6 +34,10 @@ import { SimultaneousGiftCard } from "@/components/calc/gift/SimultaneousGiftCar
 import { INITIAL_FORM } from "@/components/calc/gift-tax-form-shared";
 import type { GiftSubFormState } from "@/components/calc/gift-tax-form-shared";
 import { LEGACY_SPECIAL_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-lookup";
+import { AGGREGATION_EXCLUDED_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-round-tax";
+import { GRANDPARENT_MIX_NOTICE } from "@/lib/calc/prior-gift-round-tax";
+import { LATER_PARENT_MIX_NOTICE } from "@/lib/calc/prior-gift-round-tax";
+import { MIXED_PARENT_ROUNDS_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-round-tax";
 import { SPECIAL_PRIOR_AUTO_TAX_NOTE } from "@/lib/calc/special-treatment-era-rule";
 import { hasUserEditedFields } from "@/components/calc/prior-gift/meta";
 import type { CalculationRecord } from "@/lib/storage/types";
@@ -120,14 +126,14 @@ const hSim = rec(
   { grossGiftValue: 1 * EOK, taxBase: 0.5 * EOK, computedTax: 5_000_000, finalTax: 4_850_000 },
 );
 
-function renderModal(opts: { mode: "gift" | "inheritance"; date: string; corporate?: boolean }) {
+function renderModal(opts: { mode: "gift" | "inheritance"; date: string; corporate?: boolean; donor?: "father" | "spouse" }) {
   const onSelect = vi.fn();
   render(
     <PriorGiftHistoryModal
       open
       onOpenChange={() => {}}
       currentGiftDate={opts.date}
-      currentDonor="father"
+      currentDonor={opts.donor ?? "father"}
       currentClientId={null}
       excludeCalculationIds={[]}
       onSelect={onSelect}
@@ -159,7 +165,9 @@ describe("[HSU-M] 모달 — 특례 후보", () => {
     });
   });
 
-  it("혼합 이력 → 특례 행 + 일반 행 2개 배열(일반 행 기납부 = 일반 스트림 세액)", async () => {
+  // 일반 행 기납부 = 일반 스트림 산출세액 20,000,000 — 종전 ordinaryStreamTax 19,000,000(결정세액) (상증법 §28①·§58① 괄호,
+  // RO2612 별건 1, 2026-12-10). 특례 행 값은 그대로.
+  it("혼합 이력 → 특례 행 + 일반 행 2개 배열(일반 행 기납부 = 일반 스트림 산출세액)", async () => {
     listMock.mockResolvedValue([hB]);
     const onSelect = renderModal({ mode: "gift", date: "2022-06-01" });
     const c = await card("hB");
@@ -170,18 +178,19 @@ describe("[HSU-M] 모달 — 특례 후보", () => {
     const rows = onSelect.mock.calls[0][0] as PriorGift[];
     expect(rows.map((r) => [r.giftAmount, r.specialTreatmentType, r.giftTaxPaid])).toEqual([
       [30 * EOK, "family_business", 0],
-      [2 * EOK, undefined, 19_000_000],
+      [2 * EOK, undefined, 20_000_000],
     ]);
   });
 
-  it("일반 이력 → 행 1개 배열(종전 값 그대로) · 특례 배지·안내 없음", async () => {
+  // 기납부 = 그 회차 산출세액 40,000,000 — 종전 finalTax 38,800,000 (RO2612 별건 1, 2026-12-10)
+  it("일반 이력 → 행 1개 배열(기납부 = 그 회차 산출세액) · 특례 배지·안내 없음", async () => {
     listMock.mockResolvedValue([hG]);
     const onSelect = renderModal({ mode: "gift", date: "2022-06-01" });
     const c = await card("hG");
     expect(within(c).queryByTestId("prior-gift-candidate-special")).toBeNull();
     fireEvent.click(within(c).getByText("📋 이 회차 선택"));
     expect(onSelect.mock.calls[0][0]).toEqual([
-      expect.objectContaining({ giftAmount: 3 * EOK, giftTaxPaid: 38_800_000, sourceCalculationId: "hG" }),
+      expect.objectContaining({ giftAmount: 3 * EOK, giftTaxPaid: 40_000_000, sourceCalculationId: "hG" }),
     ]);
   });
 
@@ -220,12 +229,49 @@ describe("[HSU-M] 모달 — 특례 후보", () => {
     expect(c.textContent!.split("특례는 모든 회차를 합산합니다 — 앞 회차 특례 이력도 각각 불러오세요").length - 1).toBe(1);
   });
 
-  it("일반 이력의 「이전 합산 결과」 안내는 종전 문구(가장 최근 1건만) 그대로", async () => {
-    listMock.mockResolvedValue([rec("hG2", { giftDate: "2020-06-01", priorGifts: [{ giftDate: "2015-01-01", isHeir: true, giftAmount: 1 }] }, { grossGiftValue: 3 * EOK, taxBase: 2.5 * EOK, computedTax: 40_000_000, finalTax: 38_800_000 })]);
+  // RO2612 별건 2(사용자 결정 2-1, 2026-12-10) — 종전 「가장 최근 합산 회차 1건만 선택 권장」을 반전한다. 엔진은 회차마다 그 회차
+  // 증여재산가액을 더하고 ⑤·⑦은 가장 최근 회차 값만 써서(gift-prior-aggregation.ts totalAmount·totalComputedTax) 앞 회차를 함께
+  // 불러와도 이중 합산되지 않고, 1건만 넣으면 앞 회차 가액이 빠진다(결정세액: __tests__/calc/prior-gift-history-all-rounds.anchor.test.ts).
+  const hG2 = rec("hG2", { giftDate: "2020-06-01", priorGifts: [{ giftDate: "2015-01-01", isHeir: true, giftAmount: 1 }] }, { grossGiftValue: 3 * EOK, taxBase: 2.5 * EOK, computedTax: 40_000_000, finalTax: 38_800_000 });
+
+  it("일반 이력의 「이전 합산 결과」 안내 — 증여 모드: 앞 회차 이력도 각각 불러오라(「1건만」·「이중 합산」 없음)", async () => {
+    listMock.mockResolvedValue([hG2]);
     renderModal({ mode: "gift", date: "2022-06-01" });
     const c = await card("hG2");
     fireEvent.click(within(c).getByLabelText("이전 합산 결과 안내 펼치기"));
-    expect(c.textContent).toContain("가장 최근 합산 회차 1건만 선택하는 것을 권장합니다");
+    expect(c.textContent).toContain(
+      "불러오는 증여재산가액은 이 회차 분만이고 합산과세표준·산출세액은 가장 최근 회차 값을 기준으로 씁니다 — 합산기간 안의 앞 회차 이력도 각각 불러오세요(증여재산가액은 회차별로 한 번씩만 더해집니다)",
+    );
+    expect(c.textContent).not.toContain("1건만");
+    expect(c.textContent).not.toContain("이중 합산");
+    expect(c.textContent).not.toContain("상속세는 회차별 증여재산가액을 더합니다");
+  });
+
+  it("일반 이력의 「이전 합산 결과」 안내 — 상속 모드: 피상속인이 증여한 앞 회차 이력도 각각(상속인 아닌 자는 5년)", async () => {
+    listMock.mockResolvedValue([hG2]);
+    renderModal({ mode: "inheritance", date: "2026-06-01" });
+    const c = await card("hG2");
+    fireEvent.click(within(c).getByLabelText("이전 합산 결과 안내 펼치기"));
+    expect(c.textContent).toContain(
+      "상속세는 회차별 증여재산가액을 더합니다 — 피상속인이 증여한 앞 회차 이력도 각각 불러오세요(상속인이 아닌 자에 대한 증여는 5년 이내만)",
+    );
+    expect(c.textContent).not.toContain("1건만");
+    expect(c.textContent).not.toContain("불러오는 증여재산가액은 이 회차 분만이고");
+  });
+
+  it("창 경계(사용자 결정 2-2) — 앞 회차가 이번 합산기간 밖이면 증여 모드 카드에 날짜와 직접 입력 안내 · 상속 모드·기간 안이면 없음", async () => {
+    const fatherRow = { giftDate: "2013-03-01", isHeir: true, donor: "father", giftAmount: 1 * EOK, giftTaxBase: 0.7 * EOK, computedTax: 7_000_000, giftTaxPaid: 7_000_000 };
+    const hE2 = rec("hE2", { giftDate: "2020-01-01", priorGifts: [fatherRow] }, { grossGiftValue: 2 * EOK, taxBase: 2.5 * EOK, computedTax: 40_000_000, finalTax: 32_010_000, creditDetail: { giftTaxCredit: 7_000_000 } });
+    const NOTE = "앞 회차 2013-03-01 증여는 이번 합산기간 밖이라 목록에 없습니다 — 직접 입력하세요";
+    listMock.mockResolvedValue([hE2]);
+    renderModal({ mode: "gift", date: "2024-06-01" });
+    expect(within(await card("hE2")).getByTestId("prior-gift-candidate-dropped-sub-prior").textContent).toContain(NOTE);
+    cleanup();
+    renderModal({ mode: "gift", date: "2022-06-01" }); // 2013-03-01이 아직 합산기간 안
+    expect(within(await card("hE2")).queryByTestId("prior-gift-candidate-dropped-sub-prior")).toBeNull();
+    cleanup();
+    renderModal({ mode: "inheritance", date: "2024-06-01" });
+    expect(within(await card("hE2")).queryByTestId("prior-gift-candidate-dropped-sub-prior")).toBeNull();
   });
 
   it("상속 모드 — 특례 후보에서는 영리법인 버튼을 숨긴다(일반 후보는 그대로)", async () => {
@@ -294,10 +340,103 @@ describe("[HSU-W] 모달 — 제외 목록·기간 밖", () => {
     const onSelect = renderModal({ mode: "inheritance", date: "2029-06-01" });
     const c = await card("hB");
     expect(c.textContent).toContain("일반 증여 부분은 합산기간 밖이라 옮기지 않음");
+    // 일반 행을 옮기지 않으므로 「기납부 증여세로 옮기는 금액」 줄도 없다(ordinaryOutsideWindow 게이트 — 리뷰 반영 뮤테이션 가드)
+    expect(within(c).queryByTestId("prior-gift-candidate-round-tax")).toBeNull();
     fireEvent.click(within(c).getByText("📋 이 회차 선택"));
     expect((onSelect.mock.calls[0][0] as PriorGift[]).map((r) => [r.giftAmount, r.giftTaxPaid])).toEqual([
       [30 * EOK, 250_000_000],
     ]);
+  });
+});
+
+// ─── 모달 상속 모드 — 기납부 증여세로 옮기는 금액(그 회차 산출세액) 한 줄·혼합 안내·제외 사유 (RO2612 별건 1) ───
+
+describe("[HSU-R] 모달 — 상속 모드 「기납부 증여세로 옮기는 금액」", () => {
+  const ROUND = "기납부 증여세로 옮기는 금액(그 회차 산출세액)";
+  const fatherRow = { giftDate: "2016-06-01", isHeir: true, donor: "father", giftAmount: 1 * EOK, giftTaxBase: 0.5 * EOK, computedTax: 5_000_000, giftTaxPaid: 5_000_000 };
+  const motherRow = { ...fatherRow, giftDate: "2018-06-01", donor: "mother" };
+  const merged = { grossGiftValue: 2 * EOK, taxBase: 2.5 * EOK, computedTax: 40_000_000, finalTax: 33_950_000, creditDetail: { giftTaxCredit: 5_000_000 } };
+  const roundTaxLine = (c: HTMLElement) => within(c).queryByTestId("prior-gift-candidate-round-tax");
+
+  it("같은 증여자 2회차 — 「… 35,000,000원」(카드의 산출세액 ⑦ 40,000,000·납부세액 33,950,000과 다른 값) · 증여 모드엔 없음", async () => {
+    const h = rec("hF2", { giftDate: "2020-06-01", priorGifts: [fatherRow] }, merged);
+    listMock.mockResolvedValue([h]);
+    renderModal({ mode: "inheritance", date: "2026-06-01" });
+    const line = roundTaxLine(await card("hF2"))!;
+    expect(line.textContent).toBe(`${ROUND} 35,000,000원`);
+    cleanup();
+    renderModal({ mode: "gift", date: "2022-06-01" });
+    expect(roundTaxLine(await card("hF2"))).toBeNull();
+  });
+
+  it("혼합 특례 이력 — 일반 행 값(20,000,000)임을 밝힌다 · 특례만 있는 이력은 한 줄 없음", async () => {
+    listMock.mockResolvedValue([hB, hA]);
+    renderModal({ mode: "inheritance", date: "2026-06-01" });
+    expect(roundTaxLine(await card("hB"))!.textContent).toBe(`일반 행 ${ROUND} 20,000,000원`);
+    expect(roundTaxLine(await card("hA"))).toBeNull();
+  });
+
+  it("부·모 혼합(모 앞 회차만 합산) — 비율로 나눈 값 26,666,666원 + 그 사실 한 줄(재산세과-1658·재산세과-81)", async () => {
+    listMock.mockResolvedValue([rec("hFM", { giftDate: "2021-03-01", priorGifts: [motherRow] }, merged)]);
+    renderModal({ mode: "inheritance", date: "2026-06-01" });
+    const line = roundTaxLine(await card("hFM"))!;
+    expect(line.textContent).toContain(`${ROUND} 26,666,666원`); // 40,000,000 × 2억/3억, 원 미만 절사
+    expect(line.textContent).toContain("부·모 증여를 합산한 산출세액을 이 회차 증여재산가액 비율로 나눈 금액입니다");
+  });
+
+  it("조부모 이력에 합산된 앞 회차 — 확인 필요 안내 · 앞 회차 없는 조부모 이력엔 없음", async () => {
+    const gRow = { ...fatherRow, donor: "grandparent" };
+    listMock.mockResolvedValue([
+      rec("hGP2", { donor: "grandparent", giftDate: "2020-06-01", priorGifts: [gRow] }, merged),
+      rec("hGP1", { donor: "grandparent", giftDate: "2016-06-01" }, { grossGiftValue: 1 * EOK, taxBase: 0.5 * EOK, computedTax: 5_000_000, finalTax: 4_500_000 }),
+    ]);
+    renderModal({ mode: "inheritance", date: "2026-06-01" });
+    expect(roundTaxLine(await card("hGP2"))!.textContent).toContain(GRANDPARENT_MIX_NOTICE);
+    expect(roundTaxLine(await card("hGP1"))!.textContent).toBe(`${ROUND} 5,000,000원`);
+  });
+
+  it("뒤 회차 합산(재산세과-1658 사실관계) — 뒤의 부 이력이 모 이력을 합산했으면 모 카드에 확인 필요 안내(값은 그대로)", async () => {
+    const hM = rec("hM", { donor: "mother", giftDate: "2018-06-01" }, { grossGiftValue: 1 * EOK, taxBase: 0.5 * EOK, computedTax: 5_000_000, finalTax: 4_850_000 });
+    const hF = rec("hF", { giftDate: "2021-03-01", priorGifts: [{ ...motherRow, sourceCalculationId: "hM" }] }, merged);
+    listMock.mockResolvedValue([hM, hF]);
+    renderModal({ mode: "inheritance", date: "2026-06-01" });
+    const m = roundTaxLine(await card("hM"))!;
+    expect(m.textContent).toBe(`${ROUND} 5,000,000원• ${LATER_PARENT_MIX_NOTICE}`);
+    expect(roundTaxLine(await card("hF"))!.textContent).not.toContain(LATER_PARENT_MIX_NOTICE);
+  });
+
+  it("제외 사유 — 합산배제 포함 이력·같은 증여자와 다른 부모 앞 회차가 함께 합산된 이력", async () => {
+    listMock.mockResolvedValue([
+      rec("hX", { giftDate: "2021-03-01" }, { ...merged, creditDetail: { giftTaxCredit: 0 }, aggregationExcludedDetail: { computedTax: 7_000_000 } }),
+      rec("hMix", { giftDate: "2021-03-01", priorGifts: [fatherRow, motherRow] }, merged),
+    ]);
+    renderModal({ mode: "inheritance", date: "2026-06-01" });
+    fireEvent.click(await screen.findByText(/제외된 이력/));
+    expect(screen.getByText(`• hX: ${AGGREGATION_EXCLUDED_HISTORY_MESSAGE}`)).toBeTruthy();
+    expect(screen.getByText(`• hMix: ${MIXED_PARENT_ROUNDS_HISTORY_MESSAGE}`)).toBeTruthy();
+    expect(screen.queryByTestId("prior-gift-candidate-hX")).toBeNull();
+    expect(screen.queryByTestId("prior-gift-candidate-hMix")).toBeNull();
+  });
+});
+
+// ─── 모달 증여 모드 창 경계 — 이번 증여자 인자를 필터에 넘긴다 (리뷰 반영 뮤테이션 가드, RO2612 별건 2) ───
+
+describe("[HSU-W] 모달 — 증여 모드 창 경계 안내(droppedSubPriorDate)", () => {
+  // 부 2020-01-01 2억(부 2013-03-01 1억 합산) — 현재 2024-06-01 기준 2013 회차는 이번 합산기간 밖
+  const hE2 = rec(
+    "hE2",
+    { giftDate: "2020-01-01", priorGifts: [{ giftDate: "2013-03-01", isHeir: true, donor: "father", giftAmount: 1 * EOK, giftTaxBase: 0.5 * EOK, computedTax: 5_000_000, giftTaxPaid: 5_000_000 }] },
+    { grossGiftValue: 2 * EOK, taxBase: 2.5 * EOK, computedTax: 40_000_000, finalTax: 33_950_000, creditDetail: { giftTaxCredit: 5_000_000 } },
+  );
+  const dropped = (c: HTMLElement) => within(c).queryByTestId("prior-gift-candidate-dropped-sub-prior");
+
+  it("이번 증여자 부 → 「앞 회차 2013-03-01 증여는 … 직접 입력하세요」 · 이번 증여자 배우자 → 안내 없음(엔진 R-6 무관)", async () => {
+    listMock.mockResolvedValue([hE2]);
+    renderModal({ mode: "gift", date: "2024-06-01" });
+    expect(dropped(await card("hE2"))!.textContent).toContain("앞 회차 2013-03-01 증여는 이번 합산기간 밖이라 목록에 없습니다");
+    cleanup();
+    renderModal({ mode: "gift", date: "2024-06-01", donor: "spouse" });
+    expect(dropped(await card("hE2"))).toBeNull();
   });
 });
 
@@ -306,7 +445,18 @@ describe("[HSU-W] 모달 — 제외 목록·기간 밖", () => {
 const HEIR: Heir = { id: "h1", relation: "child", name: "자녀", birthDate: "1990-01-01" } as unknown as Heir;
 const HEIR_CORP: Heir = { id: "c1", relation: "corporate", name: "영리법인", isForProfit: true } as unknown as Heir;
 
-function InheritanceHarness({ initial = [], onChange }: { initial?: PriorGift[]; onChange: (g: PriorGift[]) => void }) {
+const HEIR_OTHER: Heir = { id: "o1", relation: "other", name: "기타 상속인" } as unknown as Heir;
+const HEIR_LEGATEE: Heir = { id: "l1", relation: "legatee", name: "수유자" } as unknown as Heir;
+
+function InheritanceHarness({
+  initial = [],
+  onChange,
+  heirs = [HEIR, HEIR_CORP],
+}: {
+  initial?: PriorGift[];
+  onChange: (g: PriorGift[]) => void;
+  heirs?: Heir[];
+}) {
   const [gifts, setGifts] = useState<PriorGift[]>(initial);
   return (
     <PriorGiftInput
@@ -316,7 +466,7 @@ function InheritanceHarness({ initial = [], onChange }: { initial?: PriorGift[];
         setGifts(g);
       }}
       mode="inheritance"
-      heirs={[HEIR, HEIR_CORP]}
+      heirs={heirs}
       allowCorporateImport
       currentDeathDate="2026-06-01"
     />
@@ -341,7 +491,7 @@ describe("[HSU-I] PriorGiftInput 상속 모드 — 불러오기·수증자 선�
     expect(rows.map((r) => [r.giftAmount, r.specialTreatmentType, r.giftTaxPaid])).toEqual([
       [1 * EOK, undefined, 5_000_000],
       [30 * EOK, "family_business", 250_000_000],
-      [2 * EOK, undefined, 19_000_000],
+      [2 * EOK, undefined, 20_000_000], // 일반 스트림 산출세액 — 종전 19,000,000 (RO2612 별건 1)
     ]);
     const dialog = await screen.findByTestId("prior-gift-edit-dialog");
     expect(screen.getByText("증여 2")).toBeTruthy();
@@ -397,16 +547,90 @@ describe("[HSU-I] PriorGiftInput 상속 모드 — 불러오기·수증자 선�
     expect(lastRows(onChange)[0]).toMatchObject({ beneficiaryType: "corporate", giftTaxPaid: 0 });
   });
 
-  // 일반 이력 행은 보호하지 않는다(헤더 주석 — 상증법 §28① 괄호). 이력 값 기준 자체는 별건 확인 필요.
-  it("일반 이력 — 수증자를 고르면 종전대로 자동값(40,000,000)으로 바뀌고 배지가 지워진다", async () => {
-    listMock.mockResolvedValue([hG]);
+  // RO2612 별건 1 사용자 결정 1-1(잠금 A안)로 반전 — 종전 「수증자를 고르면 자동값(20,000,000)으로 바뀌고 배지가 지워진다」.
+  // 이력 값 35,000,000은 그 회차 증여세산출세액(합산 ⑦ 40,000,000 − 그 회차 §58 공제 5,000,000, 상증법 §28① 괄호)이고,
+  // 자동값 20,000,000은 앞 회차(2016 부 1억)가 목록에 없어 단건으로 셈한 값이다 — 이력 값을 지킨다.
+  // 2020 부 2억 — 그 이력 입력에 2016 부 1억(⑤ 5천만·⑦ 5,000,000)이 합산됨 · §58 공제 5,000,000 → 그 회차 산출세액 35,000,000
+  const hG2rInput = {
+    giftDate: "2020-06-01",
+    priorGifts: [{ giftDate: "2016-06-01", isHeir: true, donor: "father", giftAmount: 1 * EOK, giftTaxBase: 0.5 * EOK, computedTax: 5_000_000, giftTaxPaid: 5_000_000 }],
+  };
+  const hG2rResult = { grossGiftValue: 2 * EOK, taxBase: 2.5 * EOK, computedTax: 40_000_000, finalTax: 33_950_000, creditDetail: { giftTaxCredit: 5_000_000 } };
+  const hG2r = rec("hG2r", hG2rInput, hG2rResult);
+
+  it("일반 이력(2회차) — 수증자를 골라도(관계 같음) 기납부 증여세 35,000,000·「📋 이력 기반」 배지 유지, 자동계산 안내 없음", async () => {
+    listMock.mockResolvedValue([hG2r]);
     const onChange = vi.fn();
     render(<InheritanceHarness onChange={onChange} />);
-    await loadFromHistory("hG");
+    await loadFromHistory("hG2r");
+    expect(lastRows(onChange)[0]).toMatchObject({ giftTaxPaid: 35_000_000, doneeRelation: "lineal_descendant", sourceCalculationId: "hG2r" });
     const dialog = await screen.findByTestId("prior-gift-edit-dialog");
     fireEvent.change(within(dialog).getByTestId("gift-donee-select"), { target: { value: "h1" } });
+    expect(lastRows(onChange)[0]).toMatchObject({
+      doneeId: "h1",
+      doneeRelation: "lineal_descendant",
+      giftTaxPaid: 35_000_000,
+      sourceCalculationId: "hG2r",
+    });
+    expect(dialog.textContent).not.toContain("🧮 자동계산");
+    expect(within(document.querySelector("tbody")!).getByText("📋 이력 기반")).toBeTruthy();
+  });
+
+  it.each([
+    // 비친족 이력(관계 none) → 「기타」 상속인(도출 other_relative) / 수유자(도출 관계 없음)
+    ["기타 상속인", "o1", "other_relative"],
+    ["수유자", "l1", undefined],
+  ] as const)(
+    "일반 이력(2회차, 비친족) — 수증자 「%s」 선택으로 관계가 바뀌어도 기납부 증여세 35,000,000·배지 유지",
+    async (_label, heirId, derived) => {
+      listMock.mockResolvedValue([rec("hN", { ...hG2rInput, donorRelation: "none" }, hG2rResult)]);
+      const onChange = vi.fn();
+      render(<InheritanceHarness onChange={onChange} heirs={[HEIR, HEIR_OTHER, HEIR_LEGATEE]} />);
+      await loadFromHistory("hN");
+      expect(lastRows(onChange)[0]).toMatchObject({ giftTaxPaid: 35_000_000, doneeRelation: "none", sourceCalculationId: "hN" });
+      const dialog = await screen.findByTestId("prior-gift-edit-dialog");
+      fireEvent.change(within(dialog).getByTestId("gift-donee-select"), { target: { value: heirId } });
+      const row = lastRows(onChange)[0];
+      expect(row.doneeRelation).toBe(derived);
+      // 수정 전: 관계 변경을 수정으로 봐 자동값(비친족·기타친족 2억 단건)으로 바뀌고 배지가 지워졌다
+      expect(row).toMatchObject({ doneeId: heirId, giftTaxPaid: 35_000_000, sourceCalculationId: "hN" });
+    },
+  );
+
+  it("일반 이력(2회차) — 수증자를 고른 뒤 가액을 고치면 배지가 지워지고 다시 계산한다(3억 단건 → 40,000,000)", async () => {
+    listMock.mockResolvedValue([hG2r]);
+    const onChange = vi.fn();
+    render(<InheritanceHarness onChange={onChange} />);
+    await loadFromHistory("hG2r");
+    const dialog = await screen.findByTestId("prior-gift-edit-dialog");
+    fireEvent.change(within(dialog).getByTestId("gift-donee-select"), { target: { value: "h1" } });
+    fireEvent.change(within(dialog).getByLabelText(/증여재산가액/), { target: { value: "300,000,000" } });
     const row = lastRows(onChange)[0];
-    expect(row).toMatchObject({ doneeId: "h1", giftTaxPaid: 40_000_000 });
+    expect(row).toMatchObject({ giftAmount: 3 * EOK, giftTaxPaid: 40_000_000 });
+    expect(row.sourceCalculationId).toBeUndefined();
+  });
+
+  it("일반 이력(2회차) — 수증자 없이 관계를 직접 고치면 배지가 지워지고 다시 계산한다(기타친족 2억 → 28,000,000)", async () => {
+    listMock.mockResolvedValue([hG2r]);
+    const onChange = vi.fn();
+    render(<InheritanceHarness onChange={onChange} />);
+    await loadFromHistory("hG2r");
+    const dialog = await screen.findByTestId("prior-gift-edit-dialog");
+    fireEvent.change(within(dialog).getByDisplayValue("직계비속"), { target: { value: "other_relative" } });
+    const row = lastRows(onChange)[0];
+    expect(row).toMatchObject({ doneeRelation: "other_relative", giftTaxPaid: 28_000_000 });
+    expect(row.sourceCalculationId).toBeUndefined();
+  });
+
+  it("일반 이력(2회차) — 영리법인 수증자를 고르면 종전대로 자동 patch(기납부 0·⑩a 자동)", async () => {
+    listMock.mockResolvedValue([hG2r]);
+    const onChange = vi.fn();
+    render(<InheritanceHarness onChange={onChange} />);
+    await loadFromHistory("hG2r");
+    const dialog = await screen.findByTestId("prior-gift-edit-dialog");
+    fireEvent.change(within(dialog).getByTestId("gift-donee-select"), { target: { value: "c1" } });
+    const row = lastRows(onChange)[0];
+    expect(row).toMatchObject({ beneficiaryType: "corporate", giftTaxPaid: 0, corporateGiftComputedTax: 30_000_000 });
     expect(row.sourceCalculationId).toBeUndefined();
   });
 
@@ -477,7 +701,7 @@ describe("[HSU-S] 동시증여 추가 건 카드 — 같은 PriorGiftInput 경�
     const patch = onChange.mock.calls.find((c) => "priorGifts" in c[0])![0] as { priorGifts: PriorGift[] };
     expect(patch.priorGifts.map((r) => [r.giftAmount, r.specialTreatmentType, r.priorSpecialTaxPaid, r.giftTaxPaid])).toEqual([
       [30 * EOK, "family_business", 250_000_000, 0],
-      [2 * EOK, undefined, undefined, 19_000_000],
+      [2 * EOK, undefined, undefined, 20_000_000], // 일반 스트림 산출세액 — 종전 19,000,000 (RO2612 별건 1)
     ]);
   });
 });
@@ -493,5 +717,12 @@ describe("[HSU-E] hasUserEditedFields — 특례 키(「📋 이력 기반」 �
   });
   it("수증자(doneeId)만 고르면 수정이 아니다", () => {
     expect(hasUserEditedFields(base, { ...base, doneeId: "h1" })).toBe(false);
+  });
+  // RO2612 별건 1 메인 판단 — 수증자 선택이 함께 바꾼 관계(상속인 관계 도출값)는 수정이 아니다. 관계만 직접 바꾸면 수정이다.
+  it("수증자 선택과 함께 바뀐 관계는 수정이 아니다 · 수증자 그대로 관계만 바꾸면 수정이다", () => {
+    const g: PriorGift = { ...base, specialTreatmentType: undefined, doneeRelation: "none" };
+    expect(hasUserEditedFields(g, { ...g, doneeId: "o1", doneeRelation: "other_relative" })).toBe(false);
+    expect(hasUserEditedFields(g, { ...g, doneeRelation: "other_relative" })).toBe(true);
+    expect(hasUserEditedFields(g, { ...g, doneeId: "o1", doneeRelation: "other_relative", giftAmount: 1 })).toBe(true);
   });
 });

@@ -215,14 +215,16 @@ describe("[HSP] Pre-Do — 상속 모드(부 사망 2026-06-01, 현금 50억, �
     expect(inhZodOk(i)).toBe(true);
   });
 
-  it("이력 B 혼합: 현행 일반 행 1,772,380,591 → 두 행 분리 3,024,945,000", async () => {
+  // 「현행 일반 행」(별건 3 전 변환)의 기납부 증여세가 finalTax 269,000,000에서 그 회차 산출세액 20,000,000으로 바뀌어
+  // 1,772,380,591 → 1,811,475,000 (상증법 §28① 괄호 — RO2612 별건 1, 2026-12-10). 「두 행 분리」 열은 직접 쓴 값이라 그대로.
+  it("이력 B 혼합: 현행 일반 행 1,811,475,000 → 두 행 분리 3,024,945,000", async () => {
     const { candidates } = filterInheritancePriorGiftCandidates([await historyRecord("hB", fbMixed2018)], "2026-06-01", []);
     const current = { ...candidateToPriorGift(candidates[0], { forInheritance: true }), doneeId: "a" };
     const split: PriorGift[] = [
       { giftDate: "2018-06-01", isHeir: true, doneeId: "a", doneeRelation: "lineal_descendant", giftAmount: 30 * EOK, giftTaxPaid: 250_000_000, donor: "father", specialTreatmentType: "family_business" },
       { ...current, giftTaxPaid: 19_000_000 },
     ];
-    expect(calcInheritanceTax(inheritanceInput("2026-06-01", [current])).finalTax).toBe(1_772_380_591);
+    expect(calcInheritanceTax(inheritanceInput("2026-06-01", [current])).finalTax).toBe(1_811_475_000);
     expect(calcInheritanceTax(inheritanceInput("2026-06-01", split)).finalTax).toBe(3_024_945_000);
   });
 });
@@ -235,7 +237,8 @@ describe("[HSP] candidateToPriorGifts — 증여 모드", () => {
   it("이력 A: 특례 행 1개 {창업, 10억, 기납부 특례세액 5천만, giftTaxPaid 0} · 과세표준·산출세액 칸 없음", async () => {
     const { candidates } = filterPriorGiftCandidates([await historyRecord("hA", startup2018)], "2022-06-01", null, []);
     expect(candidates[0].special).toEqual({
-      type: "startup", currentValue: 10 * EOK, taxPaid: 50_000_000, ordinaryStreamTax: 0,
+      // ordinaryStreamTax 필드 제거 — 일반 행 기납부는 후보 roundComputedTax(RO2612 별건 1, 2026-12-10)
+      type: "startup", currentValue: 10 * EOK, taxPaid: 50_000_000,
       priorSpecialRowCount: 0, ordinaryOutsideWindow: false,
     });
     const rows = candidateToPriorGifts(candidates[0]);
@@ -261,12 +264,14 @@ describe("[HSP] candidateToPriorGifts — 증여 모드", () => {
     expect(giftZodOk(f)).toBe(true);
   });
 
-  it("이력 B 혼합: 특례 행 {가업, 30억, 2.5억} + 일반 행 {2억, ⑤1.5억, ⑦2천만, 기납부 1,900만(일반 스트림 세액)}", async () => {
+  // 일반 행 기납부 = 그 회차 일반 스트림 산출세액 2천만(⑦ − §58 공제 0) — 종전 1,900만(일반 스트림 결정세액, 신고세액공제 차감 뒤).
+  // 상증법 §28①·§58① 괄호 「증여 당시의 그 증여재산에 대한 증여세산출세액」 (RO2612 별건 1, 2026-12-10). 증여 모드는 표시만.
+  it("이력 B 혼합: 특례 행 {가업, 30억, 2.5억} + 일반 행 {2억, ⑤1.5억, ⑦2천만, 기납부 2천만(일반 스트림 산출세액)}", async () => {
     const { candidates } = filterPriorGiftCandidates([await historyRecord("hB", fbMixed2018)], "2022-06-01", null, []);
     const rows = candidateToPriorGifts(candidates[0]);
     expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({ giftAmount: 30 * EOK, specialTreatmentType: "family_business", priorSpecialTaxPaid: 250_000_000, giftTaxPaid: 0 });
-    expect(rows[1]).toMatchObject({ giftAmount: 2 * EOK, giftTaxBase: 150_000_000, computedTax: 20_000_000, giftTaxPaid: 19_000_000, sourceCalculationId: "hB" });
+    expect(rows[1]).toMatchObject({ giftAmount: 2 * EOK, giftTaxBase: 150_000_000, computedTax: 20_000_000, giftTaxPaid: 20_000_000, sourceCalculationId: "hB" });
     expect(rows[1].specialTreatmentType).toBeUndefined();
   });
 
@@ -304,17 +309,19 @@ describe("[HSP] candidateToPriorGifts — 상속 모드(사망 2026-06-01)", () 
     expect(calcInheritanceTax(after).finalTax).toBe(2_170_375_000);
   });
 
-  it("이력 B 혼합: 특례 행 2.5억 + 일반 행 1,900만 → 3,024,945,000", async () => {
+  // 일반 행 1,900만(일반 스트림 결정세액) → 2천만(일반 스트림 산출세액, 상증법 §28① 괄호) — 3,024,945,000 → 3,023,975,000
+  // (RO2612 별건 1, 2026-12-10). 특례 행 2.5억(조특법 §30의5⑩·⑪ — 특례세액에는 신고세액공제가 없다)은 그대로.
+  it("이력 B 혼합: 특례 행 2.5억 + 일반 행 2천만 → 3,023,975,000", async () => {
     const { candidates } = filterInheritancePriorGiftCandidates([await historyRecord("hB", fbMixed2018)], "2026-06-01", []);
     const rows = candidateToPriorGifts(candidates[0], { forInheritance: true }).map((g) => ({ ...g, doneeId: "a" }));
     expect(rows.map((g) => [g.giftAmount, g.giftTaxPaid, g.specialTreatmentType])).toEqual([
       [30 * EOK, 250_000_000, "family_business"],
-      [2 * EOK, 19_000_000, undefined],
+      [2 * EOK, 20_000_000, undefined],
     ]);
     const i = inheritanceInput("2026-06-01", rows);
     expect(validateInheritanceTaxInput(i)).toBeNull();
     expect(inhZodOk(i)).toBe(true);
-    expect(calcInheritanceTax(i).finalTax).toBe(3_024_945_000);
+    expect(calcInheritanceTax(i).finalTax).toBe(3_023_975_000);
   });
 });
 
@@ -376,7 +383,9 @@ describe("[HSP] 역산식 — 회차·한도·불성립·옛 형식·동시증�
     expect(rows.map((g) => [g.giftAmount, g.specialTreatmentType])).toEqual([[30 * EOK, "startup"], [10 * EOK, undefined]]);
     const r = (await historyRecord("hO", over)).resultData as unknown as GiftTaxResult;
     expect(rows[0].priorSpecialTaxPaid).toBe(r.specialStreamTax);
-    expect(rows[1].giftTaxPaid).toBe(r.ordinaryStreamTax);
+    // 일반 행 기납부 = 일반 스트림 산출세액(⑦ − §58 공제) — 종전 r.ordinaryStreamTax(결정세액) (RO2612 별건 1, 2026-12-10)
+    expect(rows[1].giftTaxPaid).toBe(r.computedTax - r.creditDetail.giftTaxCredit);
+    expect(rows[1].giftTaxPaid).not.toBe(r.ordinaryStreamTax);
   });
 
   it("앞 회차만으로 한도가 찬 이력: 특례 금액 0 → 특례 행 없이 일반 행만(0원 특례 행이 중복 배제를 오발동시키지 않게)", async () => {
@@ -390,7 +399,8 @@ describe("[HSP] 역산식 — 회차·한도·불성립·옛 형식·동시증�
     expect(rows.map((g) => [g.giftAmount, g.specialTreatmentType])).toEqual([[5 * EOK, undefined]]);
   });
 
-  it("불성립 이력(창업자금 투자 미완료 §30의5④): special 없음 · 일반 행 1개 · 기납부 = finalTax(종전)", async () => {
+  // 기납부 = 그 회차 산출세액(⑦ − §58 공제) — 종전 finalTax (상증법 §28①·§58① 괄호, RO2612 별건 1, 2026-12-10)
+  it("불성립 이력(창업자금 투자 미완료 §30의5④): special 없음 · 일반 행 1개 · 기납부 = 그 회차 산출세액", async () => {
     const inel = { ...startup2018, startupInvestmentCompleted: false };
     const rec = await historyRecord("hI", inel);
     const r = rec.resultData as unknown as GiftTaxResult;
@@ -398,7 +408,10 @@ describe("[HSP] 역산식 — 회차·한도·불성립·옛 형식·동시증�
     const { candidates } = filterPriorGiftCandidates([rec], "2022-06-01", null, []);
     expect(candidates[0].special).toBeUndefined();
     expect(candidateToPriorGifts(candidates[0])).toEqual([candidateToPriorGift(candidates[0])]);
-    expect(candidateToPriorGifts(candidates[0])[0]).toMatchObject({ giftAmount: 10 * EOK, giftTaxPaid: r.finalTax });
+    expect(candidateToPriorGifts(candidates[0])[0]).toMatchObject({
+      giftAmount: 10 * EOK,
+      giftTaxPaid: r.computedTax - r.creditDetail.giftTaxCredit,
+    });
   });
 
   it.each([

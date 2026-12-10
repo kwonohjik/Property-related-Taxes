@@ -17,6 +17,7 @@ const baseCandidate: PriorGiftCandidate = {
   grossGiftValue: 500_000_000,
   taxBase: 450_000_000,
   computedTax: 80_000_000,
+  roundComputedTax: 80_000_000,
   finalTax: 75_000_000,
   additionalGenerationSkipSurcharge: 0,
   wasGenerationSkip: false,
@@ -47,7 +48,9 @@ describe("candidateToPriorGift — 영리법인 옵션 (Phase 2)", () => {
     const result = candidateToPriorGift(baseCandidate);
     expect(result.beneficiaryType).toBeUndefined();
     expect(result.isHeir).toBe(true);
-    expect(result.giftTaxPaid).toBe(75_000_000); // c.finalTax 그대로
+    // c.roundComputedTax(그 회차 증여세산출세액, 상증법 §28①·§58① 괄호) — 종전 c.finalTax 75,000,000(신고세액공제 차감 뒤)
+    // (RO2612 별건 1, 2026-12-10)
+    expect(result.giftTaxPaid).toBe(80_000_000);
     expect(result.corporateGiftComputedTax).toBeUndefined();
     expect(result.doneeRelation).toBe("lineal_descendant");
     expect(result.donor).toBe("father");

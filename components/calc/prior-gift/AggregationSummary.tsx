@@ -112,7 +112,8 @@ export function AggregationSummary({
       </div>
       {totalTaxPaid > 0 && (
         <div className="flex justify-between text-xs text-indigo-700 dark:text-indigo-400">
-          <span>기납부 증여세 합계 (§28 공제 대상)</span>
+          {/* 증여세 모드는 기납부 칸을 엔진이 쓰지 않는다(§58 공제는 앞 회차 산출세액 ⑦ 기준) — 이력 행의 회차별 산출세액 합계(참고) */}
+          <span>{mode === "gift" ? "회차별 증여세 산출세액 합계 (참고)" : "기납부 증여세 합계 (§28 공제 대상)"}</span>
           <span>{formatKRW(totalTaxPaid)}</span>
         </div>
       )}

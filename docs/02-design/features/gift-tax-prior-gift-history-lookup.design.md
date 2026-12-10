@@ -425,10 +425,11 @@ interface Props {
   {hasInnerPriorGifts && expandInnerInfo && (
     <div className="text-[11px] bg-sky-50 border border-sky-200 rounded p-2 text-sky-700">
       이 회차의 합산과세표준 ⑤·산출세액 ⑦은 이미 그 시점 이전의 사전증여를 합산한 결과입니다.
-      추가로 같은 §47 그룹의 더 과거 회차를 별도로 더하면 이중 합산이 발생할 수 있습니다.
-      가장 최근 합산 회차 1건만 선택하는 것을 권장합니다.
+      {/* 일반 후보 — 모드별 (RO2612 별건 2, 2026-12-10). 특례 후보는 SPECIAL_ALL_ROUNDS_NOTE */}
+      {isInheritanceMode ? GENERAL_ALL_ROUNDS_NOTE_INHERITANCE : GENERAL_ALL_ROUNDS_NOTE_GIFT}
     </div>
   )}
+  {/* 증여 모드 창 경계 — droppedSubPriorDate가 있으면 「앞 회차 YYYY-MM-DD 증여는 이번 합산기간 밖이라 목록에 없습니다 — 직접 입력하세요」 */}
   </div>
 
   {/* 금액 그리드 */}
@@ -477,6 +478,19 @@ interface Props {
   </div>
 </div>
 ```
+
+> **일반 후보 안내 정정 (RO2612 별건 2, 2026-12-10)** — 최초 설계(2026-05-20)의 「추가로 같은 §47 그룹의 더 과거 회차를 별도로 더하면
+> 이중 합산이 발생할 수 있습니다. 가장 최근 합산 회차 1건만 선택하는 것을 권장합니다」는 엔진 합산 모델과 반대였다.
+> 엔진(`gift-prior-aggregation.ts` `aggregatePriorGiftsForGift`)은 `totalAmount = Σ matched priorAggregatedValue`(회차마다 그 회차
+> 증여재산가액)로 더하고 §58 ⑤·⑦은 `matched[0]`(가장 최근 회차) 값만 쓴다 — 「회차마다 한 행」 입력 모델
+> (`docs/00-pm/gift-3round-prior-chain-marginal.plan.md` §1·§2). 앞 회차 이력을 함께 불러와도 가액·공제가 두 번 들어가지 않고,
+> 1건만 넣으면 앞 회차 가액이 빠진다(2회차 사례: 사전증여를 아예 안 넣은 결정세액과 같음 — `__tests__/calc/prior-gift-history-all-rounds.anchor.test.ts`).
+> 그래서 안내를 모드별로 바꿨다(조문 번호는 문구에 넣지 않는다 — 근거 상증법 §47②·§58①·§13①은 코드 주석).
+> - 증여: 「불러오는 증여재산가액은 이 회차 분만이고 합산과세표준·산출세액은 가장 최근 회차 값을 기준으로 씁니다 — 합산기간 안의 앞 회차 이력도 각각 불러오세요(증여재산가액은 회차별로 한 번씩만 더해집니다)」
+> - 상속: 「상속세는 회차별 증여재산가액을 더합니다 — 피상속인이 증여한 앞 회차 이력도 각각 불러오세요(상속인이 아닌 자에 대한 증여는 5년 이내만)」
+> - 증여 모드 창 경계: 앞 회차가 이번 합산기간 밖이면 목록에 없다(exceed_10y). 엔진 R-6은 그 행이 priorGifts에 있어야 직전 ⑦에서 빼므로,
+>   후보 메타 `droppedSubPriorDate`(엔진 `findDroppedSubPrior` 그대로)가 있으면 카드에 직접 입력 안내를 띄운다. 상속 모드는 비운다.
+>   R-6 근거 재재산-610 원문은 KoreanLaw MCP에서 찾지 못했다 — 엔진의 기존 결정 전제(확인 필요).
 
 #### §4.3.4 카드 구조 (other — 그룹 외, 회색 톤)
 
