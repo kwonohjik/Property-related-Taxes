@@ -26,6 +26,8 @@ const INPUTS = {
   noticeUnitValue: "5,000",
   declineReasonApplies: true,
   otherEstateValue: "0",
+  capitalChanges: [],
+  currentShares: "",
 };
 
 describe("PaymentInKindAcceptanceBlock — 교재 ㉯ 5,000원", () => {
@@ -133,5 +135,70 @@ describe("단계 4 검증 — 수납가액 하위 토글", () => {
   it("하위 토글 OFF면 검증하지 않음", () => {
     const errs = collectStepErrors(4, { ...on, paymentInKindSecEnabled: false });
     expect(errs.filter((e) => /물납 신청 종목|물납 신청일/.test(e))).toEqual([]);
+  });
+});
+
+describe("PaymentInKindAcceptanceBlock — §75①1호 증자·감자 (재산세과-91 연쇄)", () => {
+  const CC_INPUTS = {
+    ...INPUTS,
+    applicationDate: "2011-02-01",
+    noticeUnitValue: "11,000",
+    declineReasonApplies: false,
+    capitalChanges: [
+      { kind: "paid_issue" as const, ratio: "0.4", amount: "5,000", excluded: false },
+      { kind: "paid_issue" as const, ratio: "0.5", amount: "10,000", excluded: false },
+    ],
+    currentShares: "214,200", // 102,000 × 1.4 × 1.5
+  };
+
+  it("1주당 15,000 → 12,142 → 11,428, 물납 34,651주", () => {
+    render(
+      <PaymentInKindAcceptanceBlock
+        result={RESULT}
+        estateItems={[STOCK]}
+        requestedTax={396_000_000}
+        requestedFromLimit={false}
+        inputs={CC_INPUTS}
+      />,
+    );
+    const steps = screen.getByTestId("pik-sec-capital-steps").textContent ?? "";
+    expect(steps).toContain("15,000");
+    expect(steps).toContain("12,142");
+    expect(steps).toContain("11,428");
+    expect(screen.getByText("34,651주")).toBeTruthy(); // 396,000,000 ÷ 11,428
+    expect(screen.getByTestId("pik-sec-verdict").textContent).toContain("평가기준일 가액으로 수납");
+  });
+
+  it("보유 주식 수가 없으면 계산하지 않고 안내", () => {
+    render(
+      <PaymentInKindAcceptanceBlock
+        result={RESULT}
+        estateItems={[STOCK]}
+        requestedTax={396_000_000}
+        requestedFromLimit={false}
+        inputs={{ ...CC_INPUTS, currentShares: "" }}
+      />,
+    );
+    expect(screen.getByTestId("pik-sec-capital-invalid").textContent).toContain("보유 주식 수");
+  });
+
+  it("단계 4 검증 — 증자·감자 켜고 비율·주금납입액·보유 주식 수 비면 오류, 감자주식수 1 이상 오류", () => {
+    const on = {
+      ...INITIAL_FORM,
+      paymentInKindEnabled: true,
+      paymentInKindSecEnabled: true,
+      paymentInKindSecCapitalChangeEnabled: true,
+      paymentInKindSecCapitalChanges: [
+        { id: "a", kind: "paid_issue" as const, ratio: "", amount: "", excluded: false },
+        { id: "b", kind: "free_reduction" as const, ratio: "1", amount: "", excluded: false },
+      ],
+    };
+    const errs = collectStepErrors(4, on).join("\n");
+    expect(errs).toContain("1번째: 구주식 1주당 신주배정수");
+    expect(errs).toContain("1번째: 신주 1주당 주금납입액");
+    expect(errs).toContain("2번째: 구주식 1주당 감자주식수는 1보다 작아야");
+    expect(errs).toContain("보유 주식 수");
+    const off = collectStepErrors(4, { ...on, paymentInKindSecCapitalChangeEnabled: false }).join("\n");
+    expect(off).not.toContain("보유 주식 수");
   });
 });

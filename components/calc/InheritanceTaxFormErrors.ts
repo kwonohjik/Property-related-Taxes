@@ -22,6 +22,7 @@ import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mo
 import type { FormState } from "@/components/calc/inheritance/shared";
 import { installmentMaxYearsFor } from "@/components/calc/inheritance/shared";
 import { acceptanceStockShares } from "@/lib/tax-engine/credits/payment-in-kind-acceptance";
+import { capitalChangeIssues } from "@/lib/calc/payment-in-kind-capital-change";
 import { isRealIsoDate } from "@/lib/tax-engine/utc-date";
 import { isSplitPaymentBeforeEnactment } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
@@ -330,6 +331,12 @@ export function collectStepErrors(step: number, form: FormState): string[] {
           );
         } else if (parseAmount(form.paymentInKindSecOtherEstateValue) < 0) {
           errors.push("물납 신청 주식 외 상속받은 다른 재산 가액은 0 이상으로 입력하세요.");
+        }
+        // 증자·감자(상증령 §75①1호) — 결과 블록과 같은 기준(lib/calc/payment-in-kind-capital-change)
+        if (form.paymentInKindSecCapitalChangeEnabled) {
+          errors.push(
+            ...capitalChangeIssues(form.paymentInKindSecCapitalChanges, form.paymentInKindSecCurrentShares),
+          );
         }
       }
     }

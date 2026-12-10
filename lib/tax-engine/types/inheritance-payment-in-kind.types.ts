@@ -139,6 +139,29 @@ export interface PaymentInKindResult {
  */
 export type PaymentInKindAcceptanceEra = "pre2003" | "rate50" | "rate30";
 
+/**
+ * 상속개시 후 수납 전 증자·감자 1건 (상증령 §75①1호 · 상증칙 §20의2①)
+ *   free_issue 무상증자 · paid_issue 유상증자 · free_reduction 무상감자 · paid_reduction 유상감자
+ */
+export type CapitalChangeKind = "free_issue" | "paid_issue" | "free_reduction" | "paid_reduction";
+
+export interface CapitalChangeEvent {
+  kind: CapitalChangeKind;
+  /** 구주식 1주당 신주배정수(증자) 또는 구주식 1주당 감자주식수(감자) — 소수 6자리까지 */
+  ratio: number;
+  /** 신주 1주당 주금납입액(유상증자) 또는 1주당 지급금액(유상감자). 무상은 0 */
+  perShareAmount: number;
+  /** 공모증자(자본시장법 §119)·특별법 증자의 신주 발행 — 상증칙 §20의2② → 산식을 적용하지 않는다 */
+  excluded: boolean;
+}
+
+export interface CapitalChangeStep extends CapitalChangeEvent {
+  /** 이 건 직전 1주당 가액(첫 건은 평가기준일 가액 ÷ 상속 주식 수의 원 미만 버림 — 계산은 버림 전 값) */
+  unitBefore: number;
+  /** 이 건 반영 후 1주당 수납가액(원 미만 버림) — 제외 건은 unitBefore 그대로 */
+  unitAfter: number;
+}
+
 export interface SecuritiesAcceptanceInput {
   /** 물납 신청일 (YYYY-MM-DD) — 시기 구분 기준 */
   applicationDate: string;
@@ -154,6 +177,10 @@ export interface SecuritiesAcceptanceInput {
   declineReasonApplies: boolean;
   /** 물납신청한 유가증권 외 상속받은 다른 재산의 가액 (3호 후단 합산용) */
   otherEstateValue: number;
+  /** 상속개시일부터 수납 전까지 증자·감자 (§75①1호) — 일어난 순서대로. 없으면 빈 배열·생략 */
+  capitalChanges?: CapitalChangeEvent[];
+  /** 증자·감자 후 물납 신청 시점 그 종목 보유 주식 수 — capitalChanges가 있으면 필수 */
+  currentShares?: number;
 }
 
 export interface SecuritiesAcceptanceResult {
@@ -178,5 +205,15 @@ export interface SecuritiesAcceptanceResult {
   paidValue: number;
   /** 물납신청세액 − 물납할 주식의 수납가액 (0 이상) */
   remainingTax: number;
+  /** §75①1호 증자·감자 환산 — capitalChanges가 있을 때만 */
+  capitalChange?: {
+    steps: CapitalChangeStep[];
+    /** 최종 1주당 수납가액(1호) — 적용된 건이 없으면 평가기준일 가액 ÷ 상속 주식 수(원 미만 버림, 표시용) */
+    acceptanceUnitValue: number;
+    /** 물납 신청 시점 보유 주식 수 — 하락 판정·물납할 주식 수의 주식 수 */
+    currentShares: number;
+    /** 1호 환산 가액(종목 전체) = 1주당 수납가액 × 보유 주식 수 — 3호 하락 판정의 기준 가액 */
+    adjustedTotalValue: number;
+  };
   warnings: string[];
 }
