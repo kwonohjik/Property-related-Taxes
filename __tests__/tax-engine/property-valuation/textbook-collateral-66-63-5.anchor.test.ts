@@ -39,3 +39,33 @@ describe("교재 저당권 등이 설정된 재산 (상증기준 66-63-5 · 평�
     expect(r.valuatedAmount).toBe(600_000_000);
   });
 });
+
+/**
+ * 같은 사례 2009년판(집행기준 66-63-5) — 평가기준일 2009.4.25.
+ *   연립주택(공동주택) · 공시가격 2008.4.30. 3억 / 2007.4.30. 3.5억 → 기준일 전 최근 고시분 3억
+ *   임대보증금 2억 · 월세 300만 · 근저당 금융채무잔액 3.2억(채권최고액 4.5억 — 잔액보다 커서 잔액 적용)
+ *   ① Max(3억, 2억 + 300만×12÷12% = 5억) = 5억 · ② Max(5억, 2억 + 3.2억 = 5.2억) → 5.2억
+ */
+const rowHouse = {
+  id: "tb-66-63-5-2009",
+  name: "연립주택",
+  category: "real_estate_apartment",
+  standardPrice: 300_000_000,
+  leaseDeposit: 200_000_000,
+  monthlyRent: 3_000_000,
+} as const;
+
+describe("교재 저당권 등이 설정된 재산 (집행기준 66-63-5 2009년판 · 평가기준일 2009.4.25.)", () => {
+  it("근저당 잔액 3.2억 — 보충적 300,000,000 · 환산가액 500,000,000 · 최종 520,000,000", () => {
+    const r = evaluateEstateItem({ ...rowHouse, mortgageAmount: 320_000_000 } as EstateItem, "2009-04-25");
+    expect(r.breakdown[0].amount).toBe(300_000_000);
+    expect(row(r, "§61⑤ 임대료환산가액 적용")).toBe(500_000_000);
+    expect(row(r, "§66·§63② 담보채권액(저당+임대보증금) 하한 적용")).toBe(520_000_000);
+    expect(r.valuatedAmount).toBe(520_000_000);
+  });
+
+  it("담보채권액이 없으면 임대료 환산가액 500,000,000이 평가액", () => {
+    const r = evaluateEstateItem({ ...rowHouse } as EstateItem, "2009-04-25");
+    expect(r.valuatedAmount).toBe(500_000_000);
+  });
+});
