@@ -8,6 +8,7 @@
  *   - 상속세: 상속개시일보다 **뒤**인 행 차단. 같은 날은 허용하고 행에 안내(사용자 결정 2-2).
  *   - 증여일이 빈 행: 「증여일을 입력하세요」(⑫ 형식 검사와의 「⑧ 통과 ↔ ⑫ 400」 모순 해소).
  *
+ * 증여세 문구는 특례 행에도 나가므로 「10년 이내」를 쓰지 않는다(특례 합산은 기간 무관 — 리뷰 반영).
  * ⑧은 「사전증여 N: 」 접두를 붙이고 ⑫는 같은 문자열을 이슈 message로 쓴다.
  */
 import { GIFT } from "@/lib/tax-engine/legal-codes";
@@ -29,7 +30,7 @@ export function priorGiftDateAfterIssue(
   if (!giftDate || !baseDate || !ISO.test(giftDate) || !ISO.test(baseDate.slice(0, 10))) return null;
   if (giftDate <= baseDate.slice(0, 10)) return null;
   return mode === "gift"
-    ? `증여일(${dot(giftDate)})이 이번 증여일보다 뒤입니다. 증여세 합산은 이번 증여일 전 10년 이내 증여만 대상입니다(${GIFT.TAXABLE_VALUE}②) — 증여일을 확인하세요.`
+    ? `증여일(${dot(giftDate)})이 이번 증여일보다 뒤입니다. 사전증여는 이번 증여일 전에 받은 증여만 입력합니다(일반 증여 합산 ${GIFT.TAXABLE_VALUE}② 「해당 증여일 전」 · 창업자금·가업승계 특례 기록도 이번 증여일 전 증여만 해당) — 증여일을 확인하세요.`
     : `증여일(${dot(giftDate)})이 상속개시일보다 뒤입니다. 상속세 과세가액에 더하는 증여는 상속개시일 전 증여뿐입니다(${INH.TAXABLE_VALUE}①) — 증여일을 확인하세요.`;
 }
 
