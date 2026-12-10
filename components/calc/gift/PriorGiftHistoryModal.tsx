@@ -40,6 +40,7 @@ import {
   type PriorGiftCandidate,
   type LookupWarning,
 } from "@/lib/calc/prior-gift-lookup";
+import type { DecedentGender } from "@/lib/calc/prior-gift-lookup";
 import { TEN_YEAR_PERIOD_FROM } from "@/lib/tax-engine/gift-prior-aggregation";
 import { GRANDPARENT_MIX_NOTICE } from "@/lib/calc/prior-gift-round-tax";
 import { LATER_PARENT_MIX_NOTICE } from "@/lib/calc/prior-gift-round-tax";
@@ -64,16 +65,33 @@ const DONOR_LABEL: Record<GiftDonorRelation, string> = {
   other: "기타",
 };
 
-// ⚠️ `Partial<Record<…>>`이라 **tsc가 키 커버리지를 강제하지 않는다** —
-//    `DonorRelation`에 값을 더하면 여기서 조용히 빠지고 아래 `?? "본인"`으로 떨어진다.
-const RELATION_LABEL: Partial<Record<DonorRelation, string>> = {
-  spouse: "배우자",
-  lineal_ascendant_adult: "직계존속(성인)",
-  lineal_ascendant_minor: "직계존속(미성년)",
-  lineal_descendant: "직계비속",
-  other_relative: "기타친족",
-  none: "비친족",
-};
+/**
+ * 카드 머리말의 증여자 표시 — 증여·상속 모드 공통 (RO2612 별건 4, 사용자 결정 4-3).
+ *
+ * 이력의 donor·donorRelation은 **수증자 기준**이고, donorRelation의 성인·미성년은 **수증자의** 나이다. 종전 머리말
+ * 「부 증여 → 직계존속(성인)」은 수증자가 직계존속인 것처럼 읽혔다. 그래서 증여자는 「증여자(수증자 기준)」으로 적고,
+ * 성년 정보가 있는 두 값(직계존속 성인·미성년 — 부·모·조부모 이력)만 「수증자 성년·미성년」으로 덧붙인다.
+ * 나머지 관계 값(배우자·직계비속·기타친족·비친족)과 값 없음(옛 이력)은 성년 정보가 없고 증여자 라벨과 겹쳐 덧붙이지 않는다.
+ */
+export function candidateDonorHeader(
+  donor: GiftDonorRelation,
+  donorRelation: DonorRelation | undefined,
+): string {
+  const doneeAge =
+    donorRelation === "lineal_ascendant_adult"
+      ? " · 수증자 성년"
+      : donorRelation === "lineal_ascendant_minor"
+        ? " · 수증자 미성년"
+        : "";
+  return `증여자(수증자 기준): ${DONOR_LABEL[donor]}${doneeAge}`;
+}
+
+/** 상속 모드 카드 확인 안내 (사용자 결정 4-2) — 관계 값만으로는 피상속인인지 판정할 수 없다(조부모는 네 분이 한 값). */
+function decedentCheckNotice(donor: GiftDonorRelation): string {
+  return donor === "grandparent"
+    ? "조부모 네 분 중 피상속인이 증여한 경우에만 선택하세요"
+    : "피상속인이 이 증여자일 때만 선택하세요";
+}
 
 const SPECIAL_KIND_LABEL: Record<NonNullable<PriorGiftCandidate["special"]>["type"], string> = {
   startup: "창업자금",
@@ -126,6 +144,11 @@ export interface PriorGiftHistoryModalProps {
   mode?: "gift" | "inheritance";
   /** "직접 입력하기" — 빈 PriorGift 1건 추가 */
   onManualAdd?: () => void;
+  /**
+   * 상속세 모드 — 피상속인 성별(1단계 주민등록번호에서 도출, RO2612 별건 4). 주면 반대편 부모 이력을 제외 목록으로 옮긴다.
+   * 없으면(번호 없음·읽을 수 없음) 거르지 않는다.
+   */
+  decedentGender?: DecedentGender;
 }
 
 // ============================================================
@@ -150,10 +173,6 @@ function CandidateCard({
 }) {
   const [expandInnerInfo, setExpandInnerInfo] = useState(false);
 
-  const recipient = candidate.donorRelation
-    ? RELATION_LABEL[candidate.donorRelation] ?? "본인"
-    : "본인";
-
   const special = candidate.special;
 
   return (
@@ -162,7 +181,7 @@ function CandidateCard({
       {/* 헤더 — 증여 회차 정보 */}
       <div className="flex items-center justify-between gap-2">
         <div className="text-sm font-semibold">
-          {candidate.giftDate} · {DONOR_LABEL[candidate.donor]} 증여 → {recipient}
+          {candidate.giftDate} · {candidateDonorHeader(candidate.donor, candidate.donorRelation)}
         </div>
         {candidate.hasInnerPriorGifts && (
           <button
@@ -175,6 +194,13 @@ function CandidateCard({
           </button>
         )}
       </div>
+
+      {/* 상속 모드 — 선택이 곧 「피상속인이 이 증여자」라는 확인이다(사용자 결정 4-2) */}
+      {isInheritanceMode && (
+        <p data-testid="prior-gift-candidate-decedent-check" className="text-caption text-amber-700 dark:text-amber-300">
+          {`• ${decedentCheckNotice(candidate.donor)}`}
+        </p>
+      )}
 
       {candidate.hasInnerPriorGifts && expandInnerInfo && (
         <div className="text-caption bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 rounded p-2 text-sky-700 dark:text-sky-300">
@@ -320,8 +346,9 @@ export function PriorGiftHistoryModal({
   onManualAdd,
   enableCorporateOption = false,
   mode = "gift",
+  decedentGender,
 }: PriorGiftHistoryModalProps) {
-  /** 상속세 모드 — 수증자·증여자 필터가 적용되지 않는 전수 조회다 (IG-026). */
+  /** 상속세 모드 — 수증자 필터가 없다. 증여자는 피상속인 성별을 알 때 반대편 부모만 거른다 (IG-026 · RO2612 별건 4). */
   const isInheritanceMode = mode === "inheritance";
 
   const [loading, setLoading] = useState(true);
@@ -351,6 +378,7 @@ export function PriorGiftHistoryModal({
                 records,
                 currentGiftDate,
                 excludeCalculationIds,
+                decedentGender,
               )
             : filterPriorGiftCandidates(
                 records,
@@ -374,8 +402,9 @@ export function PriorGiftHistoryModal({
     };
     // 🔑 `mode`가 deps 에 있어야 한다 — 상속/증여 모드가 **서로 다른 필터 함수**를 고르므로
     //    (filterInheritancePriorGiftCandidates vs filterPriorGiftCandidates), 모달이 열린 채
-    //    모드가 바뀌면 이전 모드의 후보 목록이 그대로 남는다.
-  }, [open, mode, currentGiftDate, currentDonor, currentClientId, excludeCalculationIds]);
+    //    모드가 바뀌면 이전 모드의 후보 목록이 그대로 남는다. `decedentGender`도 같다 — 빠지면 성별이 바뀌어도
+    //    지난 성별로 거른 목록이 남는다.
+  }, [open, mode, currentGiftDate, currentDonor, currentClientId, excludeCalculationIds, decedentGender]);
 
   // 필터 기준 문자열 (10년 전 일자)
   const tenYearsAgo = useMemo(() => {
@@ -423,10 +452,22 @@ export function PriorGiftHistoryModal({
             <span className="text-sky-700 dark:text-sky-400">{isInheritanceMode ? "상속개시일:" : "현재 증여일:"}</span>{" "}
             {currentGiftDate}
           </div>
-          {isInheritanceMode ? (
+          {/* 상속 모드 두 갈래(RO2612 별건 4) — 성별을 알면 반대편 부모 이력을 거르므로 「증여자 필터는 적용되지 않습니다」를
+              쓰지 않는다(IG-026의 반대 방향 불일치). 제외 건수는 제외 목록이 20건에서 잘려도 보이게 따로 적는다. */}
+          {isInheritanceMode && decedentGender ? (
+            <>
+              <div className="text-sky-700 dark:text-sky-400">
+                필터: 상속개시일 기준 10년 이내 ({tenYearsAgo} 이후) — 수증자 필터는 적용되지 않습니다.
+              </div>
+              <div className="text-sky-700 dark:text-sky-400" data-testid="prior-gift-filter-opposite-parent">
+                {`피상속인 주민등록번호상 ${decedentGender === "male" ? "남성" : "여성"} — ${decedentGender === "male" ? "모" : "부"} 증여 이력${loading ? "" : ` ${warnings.filter((w) => w.reason === "not_decedent_parent").length}건`}은 제외 목록으로 옮겼습니다. 나머지도 피상속인의 증여분인지 직접 확인하세요.`}
+              </div>
+            </>
+          ) : isInheritanceMode ? (
             <div className="text-sky-700 dark:text-sky-400">
               필터: 상속개시일 기준 10년 이내 ({tenYearsAgo} 이후) 전수 조회 — 수증자·증여자
-              필터는 적용되지 않습니다. 목록에서 피상속인의 증여분인지 직접 확인하세요.
+              필터는 적용되지 않습니다. 목록에서 피상속인의 증여분인지 직접 확인하세요. 피상속인 주민등록번호를 입력하면 다른
+              부모의 증여 이력을 자동으로 제외합니다.
             </div>
           ) : (
             <>

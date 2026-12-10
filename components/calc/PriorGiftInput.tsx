@@ -33,6 +33,7 @@ import type {
   GiftDonorRelation,
   Heir,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { DecedentGender } from "@/lib/calc/prior-gift-lookup";
 
 // 헬퍼 re-export — 외부 모듈이 hasCorporatePriorGift / makeEmptyGift 등에 의존할 가능성에 대비
 export {
@@ -69,6 +70,11 @@ export interface PriorGiftInputProps {
    * 행의 ⑤·⑦ 자동 추정(§53 공제를 뺀 현행 세율 단건값)을 끈다.
    */
   nomineeAggregation?: boolean;
+  /**
+   * 상속세 모드 — 피상속인 성별(1단계 주민등록번호에서 도출, RO2612 별건 4). 이력 조회는 반대편 부모 이력을 제외 목록으로
+   * 옮기고, 표는 이미 들어간 반대편 부모 행에 안내를 띄운다. 없으면 둘 다 하지 않는다.
+   */
+  decedentGender?: DecedentGender;
 }
 
 export function PriorGiftInput({
@@ -82,6 +88,7 @@ export function PriorGiftInput({
   currentDeathDate,
   allowCorporateImport,
   nomineeAggregation = false,
+  decedentGender,
 }: PriorGiftInputProps) {
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
   // 편집 모달 대상 — PriorGift에 행 id가 없어 index 기반 (UI ephemeral, zustand 금지)
@@ -216,6 +223,7 @@ export function PriorGiftInput({
           onManualAdd={handleAdd}
           mode="inheritance"
           enableCorporateOption={allowCorporateImport === true}
+          decedentGender={decedentGender}
         />
       )}
 
@@ -228,6 +236,7 @@ export function PriorGiftInput({
         heirs={heirs}
         currentDonor={mode === "gift" ? currentDonor : undefined}
         currentGiftDate={currentGiftDate}
+        decedentGender={decedentGender}
       />
 
       {/* 편집 모달 — 행 클릭 또는 추가 직후 자동 오픈. GiftRowEditor 본문 그대로(hideHeader). */}

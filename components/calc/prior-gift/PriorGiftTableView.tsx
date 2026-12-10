@@ -27,6 +27,9 @@ import {
   type PriorGiftBadge,
 } from "@/components/calc/prior-gift/prior-gift-badges";
 import { deriveBeneficiaryTypeFromHeir } from "@/lib/calc/prior-gift-donee-derive";
+import { isOppositeParentOfDecedent } from "@/lib/calc/prior-gift-lookup";
+import type { DecedentGender } from "@/lib/calc/prior-gift-lookup";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 import type {
   PriorGift,
   Heir,
@@ -81,6 +84,13 @@ function resolveDoneeDisplay(
   };
 }
 
+/**
+ * 상속 모드 행 안내 (RO2612 별건 4, 사용자 결정 4-4) — 이미 표에 들어간 반대편 부모 행(이력 불러오기 donor 복사·이력 복원)은
+ * 막지 않고 알린다. 판정은 이력 조회 제외와 같은 술어(isOppositeParentOfDecedent). 직접 입력 행은 donor가 없어 안내가 없다.
+ */
+export const OPPOSITE_PARENT_ROW_NOTICE =
+  "피상속인이 아닌 다른 부모의 증여 이력일 수 있습니다 — 피상속인이 증여한 것이 아니면 삭제하세요";
+
 // ============================================================
 // 읽기 전용 배지
 // ============================================================
@@ -108,6 +118,7 @@ interface PriorGiftTableRowProps {
   mode: "inheritance" | "gift";
   heirs?: Heir[];
   current?: { donor?: GiftDonorRelation; giftDate?: string };
+  decedentGender?: DecedentGender;
 }
 
 function PriorGiftTableRow({
@@ -118,8 +129,10 @@ function PriorGiftTableRow({
   mode,
   heirs,
   current,
+  decedentGender,
 }: PriorGiftTableRowProps) {
   const donee = resolveDoneeDisplay(gift, mode, heirs);
+  const oppositeParent = mode === "inheritance" && isOppositeParentOfDecedent(gift.donor, decedentGender);
   const badges = resolvePriorGiftBadges(gift, mode, current);
   const optionCount = countPriorGiftOptions(gift, mode, current);
 
@@ -131,6 +144,7 @@ function PriorGiftTableRow({
   };
 
   return (
+    <>
     <tr
       role="button"
       tabIndex={0}
@@ -192,6 +206,16 @@ function PriorGiftTableRow({
         <span className="text-gray-600 dark:text-gray-400">✎</span>
       </td>
     </tr>
+    {oppositeParent && (
+      <tr data-testid={`prior-gift-table-row-${index}-opposite-parent`}>
+        <td colSpan={5} className="px-3 pb-2">
+          <ToneCard tone="amber">
+            <p className="text-xs">{OPPOSITE_PARENT_ROW_NOTICE}</p>
+          </ToneCard>
+        </td>
+      </tr>
+    )}
+    </>
   );
 }
 
@@ -209,6 +233,8 @@ export interface PriorGiftTableViewProps {
   /** 증여세 모드 — 이번 증여자·증여일 (§47② 동일인 배지) */
   currentDonor?: GiftDonorRelation;
   currentGiftDate?: string;
+  /** 상속세 모드 — 피상속인 성별(주민등록번호에서 도출). 반대편 부모 행 안내용 */
+  decedentGender?: DecedentGender;
 }
 
 export function PriorGiftTableView({
@@ -219,6 +245,7 @@ export function PriorGiftTableView({
   heirs,
   currentDonor,
   currentGiftDate,
+  decedentGender,
 }: PriorGiftTableViewProps) {
   if (gifts.length === 0) return null;
 
@@ -255,6 +282,7 @@ export function PriorGiftTableView({
               mode={mode}
               heirs={heirs}
               current={{ donor: currentDonor, giftDate: currentGiftDate }}
+              decedentGender={decedentGender}
             />
           ))}
         </tbody>

@@ -36,6 +36,8 @@ function renderModal(mode: "gift" | "inheritance") {
 }
 
 describe("[G8-Q] IG-026 — 적용되지 않은 필터를 적용된 것처럼 적지 않는다", () => {
+  // Q-1·Q-2는 피상속인 성별 미입력(decedentGender 없음) 갈래다 — 성별을 알면 반대편 부모를 걸러 「전수 조회」가 거짓이 되므로
+  // 그 갈래의 반대 단언은 inheritance-lookup-decedent-gender-ui.test.tsx [DG-S]에 있다(RO2612 별건 4).
   it("Q-1: 🔴 상속세 모드 — 「상속개시일」 + 「전수 조회」로 안내한다", async () => {
     renderModal("inheritance");
     const summary = await waitFor(() => screen.getByTestId("prior-gift-filter-summary"));

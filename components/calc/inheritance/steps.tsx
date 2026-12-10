@@ -15,6 +15,7 @@ import { AddressSearch } from "@/components/ui/address-search";
 import type { AddressValue } from "@/components/ui/address-search";
 import { ExemptionChecklist } from "@/components/calc/exemption/ExemptionChecklist";
 import { PriorGiftInput } from "@/components/calc/PriorGiftInput";
+import { parseResidentNumber } from "@/lib/calc/resident-number";
 import { HeirComposition } from "@/components/calc/HeirComposition";
 import { CohabitantDependentSection } from "./CohabitantDependentSection";
 import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
@@ -331,6 +332,9 @@ export function Step3({ form, set }: { form: FormState; set: FormSet }) {
       currentDeathDate={form.deathDate}
       // 영리법인 Heir 1건 이상 시 1-클릭 영리법인 import 자동 활성화
       allowCorporateImport={form.heirs?.some((h) => h.relation === "corporate") ?? false}
+      // 상증법 §13① 「피상속인이」 증여 — 1단계 주민등록번호 성별로 반대편 부모 이력을 거른다(RO2612 별건 4, 새 입력 칸 없음).
+      // 렌더 중 파생(문자열 값) — store 미러링 없음. 번호 없음·읽을 수 없음 = undefined(거르지 않음).
+      decedentGender={parseResidentNumber(form.decedentResidentNumber)?.gender}
     />
   );
 }
