@@ -11,6 +11,7 @@
  */
 
 import type { FormState } from "@/components/calc/acquisition/shared";
+import { isFixedDeductionReductionVisible } from "@/components/calc/acquisition/shared";
 import {
   TEMPORARY_TWO_HOUSE_REGION_MESSAGE,
   missingTemporaryTwoHouseRegions,
@@ -78,6 +79,11 @@ export function validateAcquisitionCrossFields(
       isMetropolitanRegion: form.isMetropolitanRegion,
     });
     if (small) return smallHouseIssueMessage(small, form.isMetropolitanRegion);
+  }
+
+  // ── step 5 (감면) — 출산·양육(지특법 §36의5①): 출산일 없이는 기간 요건을 판정할 수 없다 (⑫와 같은 술어) ──
+  if (step === 5 && isFixedDeductionReductionVisible(form) && form.isBirthChildcare && !form.childBirthDate) {
+    return "출산·양육 감면(지방세특례제한법 §36의5①)은 자녀 출산일이 필요합니다";
   }
 
   // ── step 3 (중과 분기) ──

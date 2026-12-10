@@ -15,6 +15,8 @@ import { InheritanceCulturalDeferralPdfNotes } from "./sections/inheritance-cult
 import { fmtArea } from "./ResultPdfPrimitives";
 import { fmtRatePrecise } from "./ResultPdfPrimitives";
 import { PROPERTY } from "@/lib/tax-engine/legal-codes/property";
+import { ACQUISITION_REDUCTION_NAMES } from "@/lib/tax-engine/acquisition-reduction-names";
+import type { AcquisitionReductionType } from "@/lib/tax-engine/types/acquisition.types";
 import { propertyDemolishedVerdictLines } from "@/lib/calc/property-demolished-verdict-text";
 import type { LandDemolishedVerdictEcho } from "@/lib/tax-engine/separate-aggregate-land";
 import { InheritanceSelectedBesshiPages } from "@/lib/pdf/inheritance-besshi-pages";
@@ -223,7 +225,7 @@ function AcquisitionSection({ r, selectedSectionIds }: { r: R; selectedSectionId
           <View style={s.rowBg}><Text style={s.lbl}>총 납부세액 (감면 전)</Text><Text style={s.valAccent}>{fmt(r.totalTax)}</Text></View>
         )}
         {num(r.reductionAmount) !== undefined && (r.reductionAmount as number) > 0 && (
-          <View style={s.row}><Text style={s.lbl}>{r.reductionType === "self_cultivation" ? "자경농지 감면 — 취득세" : "생애최초 감면 — 취득세"}</Text><Text style={s.val}>- {fmt(r.reductionAmount)}</Text></View>
+          <View style={s.row}><Text style={s.lbl}>{`${ACQUISITION_REDUCTION_NAMES[r.reductionType as AcquisitionReductionType] ?? "생애최초"} 감면 — 취득세`}</Text><Text style={s.val}>- {fmt(r.reductionAmount)}</Text></View>
         )}
         {num(r.localEducationTaxReduction) !== undefined && (r.localEducationTaxReduction as number) > 0 && (
           <View style={s.row}><Text style={s.lbl}>지방교육세 감면</Text><Text style={s.val}>- {fmt(r.localEducationTaxReduction)}</Text></View>

@@ -10,6 +10,7 @@ import { isFirstHomeSmallTierInForce } from "@/lib/tax-engine/acquisition-first-
 import { localTodayAsUtc } from "@/lib/tax-engine/utc-date";
 import { format } from "@/lib/tax-engine/utc-date";
 import { ACQUISITION } from "@/lib/tax-engine/legal-codes";
+import { Step5BirthJeonse } from "./Step5BirthJeonse";
 import {
   infoBannerCls,
   warnBannerCls,
@@ -145,9 +146,12 @@ export function Step5({
         </ToggleCard>
       ) : isHousing && !isIndividual ? (
         <div className={infoBannerCls}>
-          법인·국가·비영리법인 취득은 생애최초 주택 감면 대상이 아닙니다.
+          법인·국가·비영리법인 취득은 생애최초·출산·양육·전세사기피해자 주택 감면 대상이 아닙니다.
         </div>
       ) : null}
+
+      {/* 출산·양육(§36의5) · 전세사기피해자(§36의4) — 정액 공제형 */}
+      {isHousing && isIndividual && <Step5BirthJeonse form={form} set={set} />}
 
       {/* 자경농지 50% 감면 */}
       {isFarmland && isIndividual && (

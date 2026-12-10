@@ -32,6 +32,10 @@ export interface LegacyFormState {
   isLuxuryProperty?: boolean;
   isRelatedParty?: boolean;
   isFirstHome?: boolean;
+  isBirthChildcare?: boolean;
+  childBirthDate?: string;
+  birthOneHomeHousehold?: boolean;
+  isJeonseFraudVictim?: boolean;
   isMetropolitan?: boolean;
   areaSqm?: string;
   balancePaymentDate?: string;
@@ -119,6 +123,16 @@ export function normalizeAcquisitionForm(
     isFirstHome: typeof legacy.isFirstHome === "boolean"
       ? legacy.isFirstHome
       : INITIAL_FORM.isFirstHome,
+    isBirthChildcare: typeof legacy.isBirthChildcare === "boolean"
+      ? legacy.isBirthChildcare
+      : INITIAL_FORM.isBirthChildcare,
+    childBirthDate: (legacy.childBirthDate as string) ?? INITIAL_FORM.childBirthDate,
+    birthOneHomeHousehold: typeof legacy.birthOneHomeHousehold === "boolean"
+      ? legacy.birthOneHomeHousehold
+      : INITIAL_FORM.birthOneHomeHousehold,
+    isJeonseFraudVictim: typeof legacy.isJeonseFraudVictim === "boolean"
+      ? legacy.isJeonseFraudVictim
+      : INITIAL_FORM.isJeonseFraudVictim,
     isMetropolitan: typeof legacy.isMetropolitan === "boolean"
       ? legacy.isMetropolitan
       : INITIAL_FORM.isMetropolitan,
