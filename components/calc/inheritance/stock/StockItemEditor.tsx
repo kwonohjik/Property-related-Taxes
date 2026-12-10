@@ -25,6 +25,7 @@ import { useKiwoomValuationFetch } from "@/components/calc/inheritance/listed-st
 import { EstateCommonAttributesSection } from "@/components/calc/inheritance/EstateCommonAttributesSection";
 import { StockBurdenedDebtSection } from "@/components/calc/gift/StockBurdenedDebtSection";
 import { ListedStockBesshiAttributesSection } from "@/components/calc/inheritance/listed-stock/ListedStockBesshiAttributesSection";
+import { ListedStockTradingRestrictionSection } from "@/components/calc/inheritance/listed-stock/ListedStockTradingRestrictionSection";
 import { ListedStockSecurityInfoSection } from "@/components/calc/inheritance/listed-stock/ListedStockSecurityInfoSection";
 import { ListedStockBesshiPreviewCard } from "@/components/calc/inheritance/listed-stock/ListedStockBesshiPreviewCard";
 import { ListedStockBesshiPdfDownloadButton } from "@/components/calc/inheritance/listed-stock/ListedStockBesshiPdfDownloadButton";
@@ -217,6 +218,9 @@ function ListedStockEditor({
         set={set}
       />
 
+      {/* 상증령 §52의2③ 매매거래정지·관리종목 선언 — 상장 평가 대상 여부가 평균 종가 입력보다 먼저다.
+          키움 자동조회 409(현재 상태 기준)의 안내 대상이 바로 이 카드다. */}
+      <ListedStockTradingRestrictionSection item={item} set={set} />
 
       {/* 갑지 13 필드 입력 — 3 collapsible (sky·emerald·violet) */}
       <ListedStockBesshiAttributesSection

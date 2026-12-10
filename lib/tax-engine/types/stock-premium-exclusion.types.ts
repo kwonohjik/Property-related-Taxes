@@ -23,6 +23,13 @@ export type StockPremiumExclusionReason =
   | "small_medium_enterprise"; // §53⑧9 중소·중견기업
 
 /**
+ * 상증령 §52의2③ 매매거래정지·관리종목 선언 구분 (상장주식 전용).
+ * - exchange_standard: 거래소가 정하는 기준에 따른 정지·지정 → 상장주식 평가 대상 아님(비상장 평가)
+ * - normal_trading_exception: 상증규 §16의3② — 공시의무 위반 등 + 적정하게 시가를 반영한 정상 매매거래 → 상장 평가 유지
+ */
+export type ListedStockTradingRestrictionKind = "exchange_standard" | "normal_trading_exception";
+
+/**
  * §53⑧2호 전부매각 보조입력 (2호 선택 시에만 존재 — optional 3-state).
  * 평가기준일 D는 별도 주입(상장 valuationDate / 비상장 evaluationDate).
  */

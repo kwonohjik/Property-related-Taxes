@@ -106,7 +106,7 @@ export function useKiwoomValuationFetch({
             : res.status === 404
               ? `종목을 찾을 수 없습니다 (코드: ${stockCode})`
               : res.status === 409
-                ? body.message ?? "거래정지·관리종목 — 수동 입력 필요"
+                ? body.message ?? "거래정지·관리종목 — 아래 「매매거래정지·관리종목 지정 기간이 있음」 칸에서 선택 후 직접 입력"
                 : body.message ?? "자동조회 실패";
         setError(userMsg);
         return;

@@ -443,6 +443,13 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    id: "INH_RULE.LISTED_STOCK_TRADING_RESTRICTION_EXCEPTION",
+    citation: "상증칙 §16의3",
+    // 령 §52의2③ 괄호 「재정경제부령으로 정하는 경우」 = ②항. 키워드는 KoreanLaw 본문(2026-12-10 조회) verbatim.
+    keywords: ["공시의무 위반 및 사업보고서제출의무 위반", "적정하게 시가를 반영하여 정상적으로 매매거래가 이루어지는 경우"],
+    keywordMode: "ALL",
+  },
+  {
     id: "INH_RULE.UNLISTED_STOCK_RATE",
     citation: "상증칙 §17",
     keywords: ["영 제54조제1항의 계산식", "연간 100분의 10"],

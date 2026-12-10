@@ -33,6 +33,7 @@ import {
 } from "@/lib/tax-engine/property-valuation-stock";
 import { evaluateUnlistedStockV2 } from "@/lib/tax-engine/property-valuation/unlisted-orchestrator";
 import { applyCapitalIncreaseShareValuation } from "@/lib/tax-engine/property-valuation/dividend-difference-section-63-2-3";
+import { listedStockTradingRestrictionIssue } from "@/lib/tax-engine/property-valuation/listed-stock-trading-restriction";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { section54_1EraNotices } from "@/lib/tax-engine/property-valuation/section-54-1-floor-era";
@@ -90,6 +91,9 @@ export function computeStockValuationDetail(item: EstateItem, valuationDate?: st
     const avg = item.listedStockAvgPrice ?? 0;
     const shares = item.listedStockShares ?? 0;
     if (avg <= 0 || shares <= 0) return none(0);
+    // 상증령 §52의2③ — 매매거래정지·관리종목 선언이 차단·미선택이면 상장 평가 대상이 아니다.
+    // ⑧·⑫가 계산을 막는 입력이므로 사이드바 합계·공제 추천·편집기에도 금액으로 잡지 않는다(「계산 가능한 항목만」).
+    if (listedStockTradingRestrictionIssue(item)) return none(0);
     // §63③ 할증 (LS-02·LS-10): evaluateListedStock 통합 산식 사용 — 사이드바·결과뷰 단일 source
     //
     // ⚠️ valuationDate를 반드시 넘긴다. `resolveListedPremiumRate`는 §53⑧2호(평가기준일 전후

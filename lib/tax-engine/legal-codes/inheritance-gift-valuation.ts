@@ -44,6 +44,10 @@ export const VALUATION = {
   LISTED_STOCK_PREMIUM: "상증법 §63 ③",
   /** 상증령 §52의2 ② — 증자·합병 시 평가기간 단축 (신주 발행일·합병일 ~ 평가기준일+2월) */
   LISTED_STOCK_CAPITAL_INCREASE_PERIOD: "상증령 §52의2 ②",
+  /** 상증령 §52의2 ③ — 평가기준일 전후 2개월 이내 매매거래정지·관리종목 지정 기간이 포함되는 주식등은 상장주식 평가에서 제외 */
+  LISTED_STOCK_TRADING_RESTRICTION: "상증령 §52의2 ③",
+  /** 상증세법 시행규칙 §16의3 ② — ③의 예외(공시의무 위반 등 + 적정하게 시가를 반영한 정상 매매거래) */
+  LISTED_STOCK_TRADING_RESTRICTION_EXCEPTION: "상증세법 시행규칙 §16의3 ②",
   /** 상증규 §18 ② — 배당차액 산식 (1주당 액면가 × 직전기 배당률 × 일수/365) */
   DIVIDEND_DIFFERENCE_FORMULA: "상증세법 시행규칙 §18 ②",
   /** 상증법 §63 ① 1호 나목 — 비상장주식 평가 위임 (KoreanLaw 검증: 다목 삭제) */

@@ -16,6 +16,7 @@ import type {
 } from "./listed-stock-valuation.types";
 import type { UnlistedStockValuationInput } from "./unlisted-stock-valuation.types";
 import type { Section53_8_2Input } from "./stock-premium-exclusion.types";
+import type { ListedStockTradingRestrictionKind } from "./stock-premium-exclusion.types";
 import type { FamilyBusinessCategory } from "./inheritance-family-business.types";
 import type { CorporateNonBusinessAssets } from "./inheritance-corporate-non-business.types";
 import type { EstateLocationFields } from "./inheritance-asset-location.types";
@@ -244,6 +245,15 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
   valuationPeriodStart?: string;
   /** 평가구간 종료 (anchor + 2개월 − 1일) */
   valuationPeriodEnd?: string;
+
+  /**
+   * 상증령 §52의2③ — 평가기준일 전후 2개월 이내에 매매거래정지·관리종목 지정 기간이 일부라도 포함되는지(사용자 선언).
+   * 키움 자동조회는 「현재 상태」만 알아 과거 시점을 판정하지 못한다. 미설정 = 해당 없음.
+   * 판정·메시지는 `listedStockTradingRestrictionIssue`(listed-stock-trading-restriction.ts) 단일 술어.
+   */
+  listedStockTradingRestriction?: boolean;
+  /** 위 토글 ON일 때만 읽는다(OFF면 무시). 기본값 없음 — 미선택은 검증 오류 */
+  listedStockTradingRestrictionKind?: ListedStockTradingRestrictionKind;
 
   /** 비상장주식 평가 데이터 (legacy 입력 모드) */
   unlistedStockData?: UnlistedStockData;

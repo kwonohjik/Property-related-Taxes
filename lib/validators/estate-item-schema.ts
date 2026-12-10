@@ -16,6 +16,7 @@ import { unlistedStockValuationV2Schema } from "./unlisted-stock-valuation-v2.sc
 import { migrateListedPremiumReason } from "@/lib/tax-engine/types/stock-premium-exclusion.types";
 import { isSmeReasonWithLargeSize } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
 import { SME_REASON_LARGE_SIZE_MESSAGE } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
+import { listedStockTradingRestrictionIssue } from "@/lib/tax-engine/property-valuation/listed-stock-trading-restriction";
 import { resolveUnlistedDisplayMode } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
 import { formalV2MarketFieldConflict } from "@/lib/tax-engine/valuation/unlisted-display-mode";
 import { FORMAL_V2_MARKET_FIELD_MESSAGE } from "@/lib/tax-engine/valuation/unlisted-display-mode";
@@ -133,7 +134,16 @@ export const listedStockItemSchema = baseItemSchema.extend({
   valuationAnchorShiftReason: z.string().optional(),
   valuationPeriodStart: z.string().optional(),
   valuationPeriodEnd: z.string().optional(),
+
+  // 상증령 §52의2③ 매매거래정지·관리종목 선언 — ⚠️ 미선언 시 z.object가 침묵 strip(⑫)
+  listedStockTradingRestriction: z.boolean().optional(),
+  listedStockTradingRestrictionKind: z.enum(["exchange_standard", "normal_trading_exception"]).optional(),
 }).superRefine((item, ctx) => {
+  // 상증령 §52의2③ — ⑧ listedStockPremiumError와 같은 술어(토글 OFF면 kind 무시)
+  const restriction = listedStockTradingRestrictionIssue({ ...item, category: "listed_stock" });
+  if (restriction) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: [restriction.field], message: restriction.message });
+  }
   // U-04 — 「9호 + 대기업」 차단 (⑧ validateListedStockBesshi와 같은 술어 — 증여·직접 API는 여기서 400)
   if (isSmeReasonWithLargeSize(item)) {
     ctx.addIssue({
