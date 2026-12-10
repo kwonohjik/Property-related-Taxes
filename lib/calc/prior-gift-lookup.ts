@@ -17,6 +17,9 @@
  *   - 조특법 §30의5(창업자금)·§30의6(가업승계) 특례 이력은 엔진 echo로 특례 행·일반 행을 나눈다(`candidateToPriorGifts`,
  *     RO2612 별건 3) — 옛 형식(echo 없음)은 후보에서 빼고 사유를 남긴다.
  *
+ * 파일 구성(2026-12-10 분리): 상속세 모드 후보 추출 = `prior-gift-lookup-inheritance.ts`,
+ *   두 모드 공용 이력 판별 헬퍼 = `prior-gift-lookup-record.ts`. 공개 경로는 이 파일(재export)이다.
+ *
  * Design: docs/02-design/features/gift-tax-prior-gift-history-lookup.design.md
  * Plan:   docs/00-pm/gift-tax-prior-gift-history-lookup.plan.md
  */
@@ -31,13 +34,20 @@ import type {
   GiftPriorPropertyCategory,
   PriorGift,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
-import type { GiftTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { CalculationRecord } from "@/lib/storage/types";
 import { toDoneeRelationFromGiftDonorRelation } from "@/lib/calc/prior-gift-deduction-perspective";
-import { filterSpecialPriors } from "@/lib/tax-engine/gift-special-stream";
 import { exclusionClause } from "@/lib/tax-engine/gift-special-exclusion-gate";
 import { resolveRoundComputedTax } from "@/lib/calc/prior-gift-round-tax";
-import { isAggregatedByLaterOtherParent } from "@/lib/calc/prior-gift-round-tax";
+import { isValidDonor } from "@/lib/calc/prior-gift-lookup-record";
+import { readSpecialHistory } from "@/lib/calc/prior-gift-lookup-record";
+import { keepOutsideWindow } from "@/lib/calc/prior-gift-lookup-record";
+import { makesGeneralRow } from "@/lib/calc/prior-gift-lookup-record";
+import { hasSimultaneousGiftForms } from "@/lib/calc/prior-gift-lookup-record";
+import { LEGACY_SPECIAL_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
+
+// 분리한 파일의 공개 이름 — 기존 import 경로(`@/lib/calc/prior-gift-lookup`)를 유지한다
+export { LEGACY_SPECIAL_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
+export { filterInheritancePriorGiftCandidates } from "@/lib/calc/prior-gift-lookup-inheritance";
 
 // ============================================================
 // 공개 타입
@@ -143,108 +153,6 @@ export interface LookupWarning {
 export interface LookupResult {
   candidates: PriorGiftCandidate[];
   warnings: LookupWarning[];
-}
-
-// ============================================================
-// 상수 — donor enum 가드용
-// ============================================================
-
-const VALID_DONORS: ReadonlyArray<GiftDonorRelation> = [
-  "father",
-  "mother",
-  "grandparent",
-  "spouse",
-  "lineal_descendant",
-  "sibling",
-  "other_relative",
-  "other",
-];
-
-function isValidDonor(v: unknown): v is GiftDonorRelation {
-  return typeof v === "string" && VALID_DONORS.includes(v as GiftDonorRelation);
-}
-
-// ============================================================
-// 조특법 특례 이력 판별 (RO2612 별건 3)
-// ============================================================
-
-/** 특례 이력 판별·역산이 읽는 결과 echo 키 — 결과 타입 키로 묶어 엔진에서 이름이 바뀌면 tsc가 잡는다 */
-const SPECIAL_HISTORY_ECHO = {
-  eligible: "specialTreatmentEligible",
-  eligibleValue: "specialStreamEligibleValue",
-  specialTax: "specialStreamTax",
-  ordinaryTax: "ordinaryStreamTax",
-} as const satisfies Record<string, keyof GiftTaxResult>;
-
-/** 옛 형식 특례 이력 제외 사유 (사용자 결정 3-1) */
-export const LEGACY_SPECIAL_HISTORY_MESSAGE =
-  "옛 형식 특례 이력이라 특례 금액을 알 수 없습니다 — 직접 입력하거나 그 이력을 다시 계산해 저장한 뒤 불러오세요";
-
-type SpecialHistory =
-  | { kind: "none" }
-  | { kind: "legacy" }
-  | { kind: "special"; special: Omit<PriorGiftCandidateSpecial, "ordinaryOutsideWindow"> };
-
-/**
- * 이력이 특례 이력인가.
- *   - 특례 미선택·불성립(specialTreatmentEligible === false — 특례 자산 전액을 일반 스트림으로 계산) → none(종전 일반 행 1개)
- *   - 특례 선택인데 적격 여부·한도 안 과세가액 echo가 없는 옛 저장분 → legacy(후보 제외)
- */
-function readSpecialHistory(
-  input: Record<string, unknown>,
-  result: Record<string, unknown>,
-): SpecialHistory {
-  const type = input.specialTreatment;
-  if (type !== "startup" && type !== "family_business") return { kind: "none" };
-  const eligible = result[SPECIAL_HISTORY_ECHO.eligible];
-  if (eligible === false) return { kind: "none" };
-  const eligibleValue = result[SPECIAL_HISTORY_ECHO.eligibleValue];
-  const specialTax = result[SPECIAL_HISTORY_ECHO.specialTax];
-  const ordinaryTax = result[SPECIAL_HISTORY_ECHO.ordinaryTax];
-  if (
-    eligible !== true ||
-    typeof eligibleValue !== "number" ||
-    typeof specialTax !== "number" ||
-    typeof ordinaryTax !== "number"
-  ) {
-    return { kind: "legacy" };
-  }
-  // 엔진과 같은 필터(filterSpecialPriors)로 같은 유형 앞 특례 행을 고른다 — ④는 priorGifts를 1:1로 넘긴다
-  const innerPriors = Array.isArray(input.priorGifts) ? (input.priorGifts as PriorGift[]) : [];
-  const sameType = filterSpecialPriors(innerPriors, type);
-  const priorValue = sameType.reduce((s, p) => s + (typeof p.giftAmount === "number" ? p.giftAmount : 0), 0);
-  return {
-    kind: "special",
-    special: {
-      type,
-      currentValue: Math.max(0, eligibleValue - priorValue),
-      taxPaid: specialTax,
-      priorSpecialRowCount: sameType.length,
-    },
-  };
-}
-
-/**
- * 합산기간 밖 이력을 특례 행으로 남길지 (사용자 결정 3-2). 특례 금액이 0이면 남기지 않는다.
- *   - 창업자금: 증여·상속 모두 기간 무관(조특법 §30의5① 후단 합산·§30의5⑨ 상속 가산·중복 배제 — 기간 문언 없음)
- *   - 가업승계: 상속만 기간 무관(§30의6⑤가 §30의5⑨ 준용). 증여 모드는 제외 목록에 사유를 남긴다.
- */
-function keepOutsideWindow(sh: SpecialHistory, mode: "gift" | "inheritance"): boolean {
-  if (sh.kind !== "special" || sh.special.currentValue <= 0) return false;
-  return mode === "inheritance" || sh.special.type === "startup";
-}
-
-/** 이 이력이 일반(특례 아닌) 사전증여 행을 만드는가 — `candidateToPriorGifts`의 일반 행 조건과 같다(일반 부분 > 0·기간 안) */
-function makesGeneralRow(
-  result: Record<string, unknown>,
-  sh: SpecialHistory,
-  ordinaryOutsideWindow: boolean,
-): boolean {
-  return (result.grossGiftValue as number) > 0 && !(sh.kind === "special" && ordinaryOutsideWindow);
-}
-
-function hasSimultaneousGiftForms(input: Record<string, unknown>): boolean {
-  return Array.isArray(input.simultaneousGiftForms) && input.simultaneousGiftForms.length > 0;
 }
 
 // ============================================================
@@ -586,165 +494,4 @@ export function candidateToPriorGifts(
     rows.push(general);
   }
   return rows;
-}
-
-// ============================================================
-// PR 1 (2026-05-22) — 상속세 모드 후보 추출 (옵션 B 전수 조회)
-// ============================================================
-
-/**
- * 상속세 모드 — 피상속인 전수 조회 (계획서 1 v2 옵션 B 단일 채택).
- *
- * 증여세 모드의 `filterPriorGiftCandidates` 와 달리:
- *   - donor §47 동일인 그룹 매칭 미적용 (모든 증여자 후보 노출)
- *   - clientId 격리 미적용 (currentClientId=null → 본인 record만 자연 노출)
- *   - cutoff 기준: 상속개시일 (deathDate) 기준 10년 (실제 cutoff는 isHeir에 따라
- *     5년/10년 결정되지만, 모달은 사용자가 선택 후 수동 매핑이므로 최대 10년 폭으로 검색)
- *
- * @param records IndexedDB 에서 로드한 증여세 이력
- * @param deathDate 상속개시일 ISO YYYY-MM-DD
- * @param excludeCalculationIds 이미 추가된 calculationId
- */
-export function filterInheritancePriorGiftCandidates(
-  records: CalculationRecord[],
-  deathDate: string,
-  excludeCalculationIds: ReadonlyArray<string>,
-): LookupResult {
-  const current = new Date(deathDate);
-  const candidates: PriorGiftCandidate[] = [];
-  const warnings: LookupWarning[] = [];
-  const excludeSet = new Set(excludeCalculationIds);
-
-  for (const record of records) {
-    if (record.taxType !== "gift") continue;
-
-    if (excludeSet.has(record.id)) {
-      warnings.push({
-        calculationId: record.id,
-        reason: "excluded",
-        message: "이미 사전증여 목록에 추가된 회차",
-      });
-      continue;
-    }
-
-    const input = record.inputData as Record<string, unknown> | undefined;
-    const rawResult = record.resultData as Record<string, unknown> | undefined;
-    const result =
-      rawResult && typeof rawResult === "object" && "result" in rawResult
-        ? (rawResult.result as Record<string, unknown>)
-        : rawResult;
-
-    if (!isValidDonor(input?.donor)) {
-      warnings.push({
-        calculationId: record.id,
-        reason: "donor_missing",
-        message: `${record.title}: 증여자 관계(donor) 미입력`,
-      });
-      continue;
-    }
-
-    if (
-      typeof result?.grossGiftValue !== "number" ||
-      typeof result?.taxBase !== "number" ||
-      typeof result?.computedTax !== "number"
-    ) {
-      warnings.push({
-        calculationId: record.id,
-        reason: "result_missing",
-        message: `${record.title}: 계산 결과 누락`,
-      });
-      continue;
-    }
-
-    const inputGiftDate = input?.giftDate;
-    if (typeof inputGiftDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(inputGiftDate)) {
-      warnings.push({
-        calculationId: record.id,
-        reason: "result_missing",
-        message: `${record.title}: 증여일 형식 오류`,
-      });
-      continue;
-    }
-
-    const priorDate = new Date(inputGiftDate);
-    if (priorDate >= current) {
-      warnings.push({
-        calculationId: record.id,
-        reason: "future_date",
-        message: `${record.title}: 증여일이 상속개시일 이후 (${inputGiftDate})`,
-      });
-      continue;
-    }
-
-    const specialHistory = readSpecialHistory(input, result);
-    if (specialHistory.kind === "legacy") {
-      warnings.push({
-        calculationId: record.id,
-        reason: "legacy_special",
-        message: `${record.title}: ${LEGACY_SPECIAL_HISTORY_MESSAGE}`,
-      });
-      continue;
-    }
-
-    const ordinaryOutsideWindow = isBefore(priorDate, subYears(current, 10));
-    if (ordinaryOutsideWindow && !keepOutsideWindow(specialHistory, "inheritance")) {
-      warnings.push({
-        calculationId: record.id,
-        reason: "exceed_10y",
-        message: `${record.title}: 10년 초과 (${inputGiftDate})`,
-      });
-      continue;
-    }
-
-    const generalRow = makesGeneralRow(result, specialHistory, ordinaryOutsideWindow);
-    const roundTax = resolveRoundComputedTax(input, result, "inheritance", generalRow);
-    if (roundTax.kind === "excluded") {
-      warnings.push({ calculationId: record.id, reason: roundTax.reason, message: `${record.title}: ${roundTax.message}` });
-      continue;
-    }
-
-    const donorRelationRaw = input.donorRelation;
-    const donorRelation: DonorRelation | undefined =
-      typeof donorRelationRaw === "string"
-        ? (donorRelationRaw as DonorRelation)
-        : undefined;
-
-    const priorGifts = input.priorGifts;
-    const hasInnerPriorGifts = Array.isArray(priorGifts) && priorGifts.length > 0;
-
-    candidates.push({
-      calculationId: record.id,
-      giftDate: inputGiftDate,
-      clientId: record.clientId,
-      donor: input.donor as GiftDonorRelation,
-      donorRelation,
-      grossGiftValue: result.grossGiftValue as number,
-      finalTax: typeof result.finalTax === "number" ? result.finalTax : 0,
-      taxBase: result.taxBase as number,
-      computedTax: result.computedTax as number,
-      roundComputedTax: roundTax.roundComputedTax,
-      ...(roundTax.grandparentMixNotice ? { grandparentMixNotice: true } : {}),
-      ...(roundTax.parentMixApportioned ? { parentMixApportioned: true } : {}),
-      ...(generalRow && isAggregatedByLaterOtherParent(record, records, result.grossGiftValue as number) ? { laterParentMixNotice: true } : {}),
-      additionalGenerationSkipSurcharge:
-        typeof result.additionalGenerationSkipSurcharge === "number"
-          ? result.additionalGenerationSkipSurcharge
-          : 0,
-      wasGenerationSkip: Boolean(input.isGenerationSkip),
-      hasInnerPriorGifts,
-      createdAt: record.createdAt,
-      title: record.title,
-      ...(specialHistory.kind === "special"
-        ? { special: { ...specialHistory.special, ordinaryOutsideWindow } }
-        : {}),
-      ...(hasSimultaneousGiftForms(input) ? { hasSimultaneousGifts: true } : {}),
-    });
-  }
-
-  candidates.sort((a, b) => {
-    if (a.giftDate !== b.giftDate) return b.giftDate.localeCompare(a.giftDate);
-    return b.createdAt.localeCompare(a.createdAt);
-  });
-
-  return { candidates, warnings };
 }
