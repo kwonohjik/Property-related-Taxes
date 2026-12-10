@@ -18,6 +18,9 @@ import { keepOutsideWindow } from "@/lib/calc/prior-gift-lookup-record";
 import { makesGeneralRow } from "@/lib/calc/prior-gift-lookup-record";
 import { hasSimultaneousGiftForms } from "@/lib/calc/prior-gift-lookup-record";
 import { LEGACY_SPECIAL_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
+import { readAggregationValue } from "@/lib/calc/prior-gift-lookup-record";
+import { hasLegacyGrossPriorRound } from "@/lib/calc/prior-gift-lookup-record";
+import { LEGACY_GROSS_PRIOR_ROUND_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
 import type { LookupResult } from "@/lib/calc/prior-gift-lookup";
 import type { LookupWarning } from "@/lib/calc/prior-gift-lookup";
 import type { PriorGiftCandidate } from "@/lib/calc/prior-gift-lookup";
@@ -99,10 +102,12 @@ export function filterInheritancePriorGiftCandidates(
       continue;
     }
 
+    const aggregationValue = result ? readAggregationValue(result) : undefined;
     if (
       typeof result?.grossGiftValue !== "number" ||
       typeof result?.taxBase !== "number" ||
-      typeof result?.computedTax !== "number"
+      typeof result?.computedTax !== "number" ||
+      aggregationValue === undefined
     ) {
       warnings.push({
         calculationId: record.id,
@@ -170,7 +175,15 @@ export function filterInheritancePriorGiftCandidates(
     }
 
     const generalRow = makesGeneralRow(result, specialHistory, ordinaryOutsideWindow);
-    const roundTax = resolveRoundComputedTax(input, result, "inheritance", generalRow);
+    if (generalRow && hasLegacyGrossPriorRound(input, records)) {
+      warnings.push({
+        calculationId: record.id,
+        reason: "legacy_gross_prior_round",
+        message: `${record.title}: ${LEGACY_GROSS_PRIOR_ROUND_MESSAGE}`,
+      });
+      continue;
+    }
+    const roundTax = resolveRoundComputedTax(input, result, "inheritance", generalRow, aggregationValue);
     if (roundTax.kind === "excluded") {
       warnings.push({ calculationId: record.id, reason: roundTax.reason, message: `${record.title}: ${roundTax.message}` });
       continue;
@@ -192,6 +205,7 @@ export function filterInheritancePriorGiftCandidates(
       donor: input.donor as GiftDonorRelation,
       donorRelation,
       grossGiftValue: result.grossGiftValue as number,
+      aggregationValue,
       finalTax: typeof result.finalTax === "number" ? result.finalTax : 0,
       taxBase: result.taxBase as number,
       ...(roundTax.roundTaxBase !== undefined ? { roundTaxBase: roundTax.roundTaxBase } : {}),
@@ -199,7 +213,7 @@ export function filterInheritancePriorGiftCandidates(
       roundComputedTax: roundTax.roundComputedTax,
       ...(roundTax.grandparentMixNotice ? { grandparentMixNotice: true } : {}),
       ...(roundTax.parentMixApportioned ? { parentMixApportioned: true } : {}),
-      ...(generalRow && isAggregatedByLaterOtherParent(record, records, result.grossGiftValue as number) ? { laterParentMixNotice: true } : {}),
+      ...(generalRow && isAggregatedByLaterOtherParent(record, records, result.grossGiftValue as number, aggregationValue) ? { laterParentMixNotice: true } : {}),
       additionalGenerationSkipSurcharge:
         typeof result.additionalGenerationSkipSurcharge === "number"
           ? result.additionalGenerationSkipSurcharge

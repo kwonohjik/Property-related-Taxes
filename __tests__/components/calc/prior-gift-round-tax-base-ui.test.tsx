@@ -34,7 +34,7 @@ function rec(id: string, input: Record<string, unknown>, result: Record<string, 
   return {
     id, userId: "local", taxType: "gift", title: id,
     inputData: { donor: "father", donorRelation: "lineal_ascendant_adult", priorGifts: [], ...input },
-    resultData: result, taxLawVersion: "", linkedCalculationId: null, clientId: null,
+    resultData: { exemptAmount: 0, ...result }, taxLawVersion: "", linkedCalculationId: null, clientId: null,
     createdAt: "2026-12-01T00:00:00.000Z", updatedAt: "2026-12-01T00:00:00.000Z",
   } as unknown as CalculationRecord;
 }

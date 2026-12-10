@@ -286,7 +286,7 @@ function CandidateCard({
           </p>
           {candidate.parentMixApportioned && (
             <p className="text-amber-700 dark:text-amber-300">
-              • 부·모 증여를 합산한 산출세액을 이 회차 증여재산가액 비율로 나눈 금액입니다
+              • 부·모 증여를 합산한 산출세액을 이 회차 증여세 과세가액 비율로 나눈 금액입니다
             </p>
           )}
           {candidate.grandparentMixNotice && (

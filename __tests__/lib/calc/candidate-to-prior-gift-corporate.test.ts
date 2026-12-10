@@ -15,6 +15,7 @@ const baseCandidate: PriorGiftCandidate = {
   donor: "father",
   donorRelation: "lineal_descendant",
   grossGiftValue: 500_000_000,
+  aggregationValue: 500_000_000, // 채무·비과세 없는 이력 — 순액 = 총액
   taxBase: 450_000_000,
   computedTax: 80_000_000,
   roundComputedTax: 80_000_000,

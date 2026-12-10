@@ -14,7 +14,7 @@
  *     · 경로별 computedTax 구성: 일반 경로(gift-tax.ts)는 합산배제 스트림 산출세액이 더해져 있고 2-스트림 경로
  *       (gift-tax-two-stream.ts)는 일반 스트림 ⑦만이다. 합산배제가 섞인 이력은 아래 1번으로 후보에서 빼므로 어느 경로든
  *       합산배제분을 따로 빼지 않는다(2-스트림 이력에서 두 번 빼는 실수 방지).
- *   부·모 혼합(상속 모드) = 합산 ⑦ × 이력 증여자 증여재산가액 ÷ (그 가액 + 합산된 다른 부모 행 가액) — 원 미만 절사(BigInt).
+ *   부·모 혼합(상속 모드) = 합산 ⑦ × 이력 증여자 과세가액(순액) ÷ (그 가액 + 합산된 다른 부모 행 가액) — 원 미만 절사(BigInt).
  *     재산세과-1658(2008.7.15.) 회신: 「…공제할 모의 증여재산에 대한 증여세액은 부·모의 증여재산을 합산하여 계산한 증여세
  *     산출세액 중에서 모의 증여재산에 상당하는 세액을 말하는 것」, 요지 「부와 모의 합산한 증여세 산출세액을 증여재산가액으로
  *     안분함」. 재산세과-81(2013.3.18.) 요지: 「부의 증여분에 대한 증여세액공제는 부와 모의 증여재산을 합산하여 계산한
@@ -24,8 +24,10 @@
  *     증여보다 뒤의 다른 부모 회차 합산 ⑦을 쓴다. 그 뒤 회차 이력이 목록에 있으면(`isAggregatedByLaterOtherParent`) 값은 그대로
  *     두고 카드에 확인 필요 안내만 단다(안내·제외 중 어느 쪽인지 사용자 결정 대기).
  *     ⚠️ 비율 기준: 1658 갑설은 「증여세 과세가액」, 1658 요지·재산세과-81은 「증여재산가액」 — 해석 문언 차이, 확인 필요.
- *     이 파일은 분자 result.grossGiftValue(증여재산가액)·분모에 다른 부모 행 giftAmount(그 이력의 증여재산가액)를 쓴다.
- *     부담부증여(인수 채무 차감)·감면 농지(엔진 §47② 합산 가액 = priorAggregatedValue ㉯ 치환)가 있으면 두 기준 값이 갈린다.
+ *     이 파일은 분자 = 그 이력의 과세가액 중 이번 회차분(순액 aggregationValue — 사용자 결정 K2-2, 2026-12-11)·분모에 다른 부모
+ *     행 giftAmount(이력 불러오기 행이면 같은 순액)를 쓴다. 나누는 합산 ⑦이 과세가액(채무 차감 후)을 합쳐 계산된 값이라서다.
+ *     두 해석례 모두 채무 없는 사실관계로 보여 부담부증여를 직접 다룬 해석은 찾지 못했다(확인 필요). 감면 농지(엔진 §47② 합산
+ *     가액 = priorAggregatedValue ㉯ 치환)가 있으면 행 가액과 합산 가액이 갈린다.
  *
  * 후보 제외(사용자 결정 1-2·메인 판단):
  *   1. 합산배제증여재산 echo(aggregationExcludedDetail)가 있는 이력 — 증여·상속 모드 모두.
@@ -48,19 +50,21 @@
  *     · drop-out도 같은 뺄셈(앞 회차가 당시 공제를 못 받았어도 실제 적용된 공제만 반영) — 상속 엔진 자동 도출
  *       (`derivePriorGiftTaxBase`·`freedDeductionTaxBase`)과 같은 값, 서면4팀-916·법규과-2208(2026.8.25.)과 같은 결론.
  *       증여 §58② 엔진 `resolveEffectivePriorAggregation`(가액 비율 안분)과는 다르다 — 그쪽은 별건 재검토(사용자 재결정 2026-12-10).
- *     · 상하한 min(증여재산가액, max(0, ·)).
+ *     · 상하한 min(행 가액 = 순액 aggregationValue, max(0, ·)) — 결정 J 3-1 문언(증여재산가액)에서 RO2612 남은 별건 2로 바뀜.
  *   제외(후보에서 빼고 사유 — 근거 없는 값을 만들지 않는다):
  *     · 직전 행(또는 drop-out 탈락 행) giftTaxBase가 숫자가 아닌 옛 이력 → result_missing.
  *     · 앞 회차 합산에 사망한 다른 증여자의 증여가 섞인 이력(엔진 priorRoundHadDeceasedExclusion) — 사용자 결정 3-3(부·모).
  *       엔진 플래그가 서는 조부모(B)·배우자(C) 그룹도 같은 사유로 뺀다(다른 증여자 문구) — 부·모로만 좁히면 직전 행 ⑤(사망분
- *       포함)를 그대로 빼 그 회차분이 근거 없이 작아진다(실측: 조부모 1억×3회차 → 0원). 메인 확인 필요.
+ *       포함)를 그대로 빼 그 회차분이 근거 없이 작아진다(산술: 조부모 1억×3회차, ⑧ 통과 경로(10년 내 기사용 공제 5천만 입력)에서
+ *       5천만원 — 서면4팀-916 기준 1억). 상속 결정세액은 §28② 한도 축소가 §24 3호 한도 증가보다 커서 순증가한다.
+ *       메인 판단(2026-12-11): 그룹 B는 §47② 괄호(직계존속의 배우자 포함)로 A와 같은 구조, C는 엔진이 법상 동일인이 아닌
+ *       사망한 전 배우자 증여를 앞 회차에 합산한 경우에만 생김 — 제외는 값을 만들지 않는 방향.
  *     · 합산된 앞 회차에 §71 감면 농지(과세부분 ㉯) 행이 있는 이력 — 직전 행 giftTaxBase는 전액 기준인데 이번 합산은 ㉯만
  *       더해 뺄셈이 맞지 않는다(Pre-Do 실측: 이력 5억·㉯ 1억 → 2억 회차가 0원) — 확인 필요.
- *   ⚠️ 제외하지 않은 같은 종류 불일치: 합산된 앞 회차가 부담부증여 이력이면 그 행 giftAmount는 채무 차감 전 증여재산가액
- *     (grossGiftValue)이라 이번 합산 ⑤에는 총액으로, 직전 행 giftTaxBase(⑤)에는 순액으로 들어가 뺄셈 두 항의 기준이 어긋난다
- *     (실측: 3억 2015 → 아파트 2억·채무 1억 2016 → 2억 2025 — 3차 행 200,000,000, 서면4팀-916 기준 150,000,000). 증여 모드
- *     이력 행 가액을 §47② 합산에 총액으로 쓰는 것 자체가 이번 변경 전부터 있던 문제다 — 확인 필요(별건). PriorGift에 채무
- *     필드가 없어 이 파일에서 가려낼 근거가 없다.
+ *   부담부증여 앞 회차(해소 — RO2612 남은 별건 2, 2026-12-11): 이력 불러오기 일반 행 giftAmount = 그 회차 과세가액 중 이번
+ *     회차분(순액 — 상증법 §47①)이라 이번 합산 ⑤와 직전 행 giftTaxBase(⑤)가 같은 순액 기준이다(실측: 3억 2015 → 아파트 2억·
+ *     채무 1억 2016 → 2억 2025 — 3차 행 150,000,000 = 서면4팀-916 기준, 수정 전 200,000,000). 고치기 전 방식(총액 합산)으로
+ *     저장된 뒤 회차 이력은 후보에서 뺀다(`hasLegacyGrossPriorRound`, 사용자 결정 K2-1).
  *   증여 모드는 roundTaxBase를 만들지 않는다(§58② 분자는 직전 합산 ⑤ — gift-prior-aggregation.ts priorAddedTaxBase).
  */
 
@@ -116,12 +120,14 @@ export type RoundTaxOutcome =
 
 /**
  * @param makesGeneralRow 이 이력이 일반(특례 아닌) 사전증여 행을 만드는가 — 증여재산가액 > 0이고 일반 부분이 합산기간 안
+ * @param aggregationValue 그 회차 과세가액 중 이번 회차분(순액 — 일반 행 giftAmount, `readAggregationValue`)
  */
 export function resolveRoundComputedTax(
   input: Record<string, unknown>,
   result: Record<string, unknown>,
   mode: "gift" | "inheritance",
   makesGeneralRow: boolean,
+  aggregationValue: number,
 ): RoundTaxOutcome {
   if (result.aggregationExcludedDetail != null) {
     return { kind: "excluded", reason: "aggregation_excluded", message: AGGREGATION_EXCLUDED_HISTORY_MESSAGE };
@@ -140,7 +146,7 @@ export function resolveRoundComputedTax(
   const basic = Math.max(0, computedTax - (typeof credit === "number" ? credit : 0));
   if (mode === "gift") return { kind: "ok", roundComputedTax: basic, grandparentMixNotice: false };
   if (matched.length === 0) {
-    return { kind: "ok", roundComputedTax: basic, grandparentMixNotice: false, roundTaxBase: clampRoundTaxBase(result, 0) };
+    return { kind: "ok", roundComputedTax: basic, grandparentMixNotice: false, roundTaxBase: clampRoundTaxBase(result, aggregationValue, 0) };
   }
 
   const group = getDonorGroup(donor);
@@ -159,7 +165,7 @@ export function resolveRoundComputedTax(
     const message = group === "A" ? DECEASED_PRIOR_ROUND_HISTORY_MESSAGE : DECEASED_PRIOR_ROUND_OTHER_DONOR_MESSAGE;
     return { kind: "excluded", reason: "round_tax_base_unresolved", message };
   }
-  const roundTaxBase = inheritanceRoundTaxBase(agg, result);
+  const roundTaxBase = inheritanceRoundTaxBase(agg, result, aggregationValue);
   if (roundTaxBase === "echo_missing") {
     return { kind: "excluded", reason: "result_missing", message: ROUND_TAX_BASE_ECHO_MISSING_MESSAGE };
   }
@@ -169,7 +175,8 @@ export function resolveRoundComputedTax(
 
   if (group === "B") return { kind: "ok", roundComputedTax: basic, grandparentMixNotice: true, roundTaxBase };
   if (otherParent.length === 0) return { kind: "ok", roundComputedTax: basic, grandparentMixNotice: false, roundTaxBase };
-  const ownValue = result.grossGiftValue as number;
+  // 사용자 결정 K2-2 — 분자도 그 회차 과세가액(순액). 분모의 다른 부모 행 giftAmount도 이력 불러오기 뒤 순액이다.
+  const ownValue = aggregationValue;
   const denominator = ownValue + otherParent[0].giftAmount;
   const share = denominator > 0 ? Number((BigInt(computedTax) * BigInt(ownValue)) / BigInt(denominator)) : 0;
   return {
@@ -185,6 +192,7 @@ export function resolveRoundComputedTax(
 function inheritanceRoundTaxBase(
   agg: PriorAggregationResult,
   result: Record<string, unknown>,
+  aggregationValue: number,
 ): number | "echo_missing" | "farmland" {
   const prev = agg.matchedPriorGifts[0];
   const dropped = agg.priorRoundHadDropout ? agg.droppedSubPrior : undefined;
@@ -196,12 +204,16 @@ function inheritanceRoundTaxBase(
   // 같은 값(직접 입력과 이력 불러오기 결과 일치) · 서면4팀-916(공제 미적용=가액 그대로)·법규과-2208(실제 적용 공제만 차감)과 같다.
   // 증여 §58② 엔진(resolveEffectivePriorAggregation)의 가액 비율 안분은 그대로 — 별건 재검토.
   const priorShare = prev.giftTaxBase - (dropped?.giftTaxBase ?? 0);
-  return clampRoundTaxBase(result, priorShare);
+  return clampRoundTaxBase(result, aggregationValue, priorShare);
 }
 
-/** min(증여재산가액, max(0, 합산 과세표준 − 앞 회차 몫)) — 엔진 freedDeductionTaxBase와 같은 상하한 */
-function clampRoundTaxBase(result: Record<string, unknown>, priorShare: number): number {
-  return Math.min(result.grossGiftValue as number, Math.max(0, (result.taxBase as number) - priorShare));
+/**
+ * min(행 가액, max(0, 합산 과세표준 − 앞 회차 몫)) — 엔진 freedDeductionTaxBase와 같은 상하한.
+ * 상한 = 행 giftAmount와 같은 순액(aggregationValue, RO2612 남은 별건 2) — 결정 J 3-1 문언 「증여재산가액」(총액)에서 바뀌었다.
+ * 총액이면 불러온 행이 ⑧·⑫ 「과세표준 > 증여재산가액」(prior-gift-tax-base-rule.ts)에 걸린다(UI 통과 ↔ 차단 모순).
+ */
+function clampRoundTaxBase(result: Record<string, unknown>, aggregationValue: number, priorShare: number): number {
+  return Math.min(aggregationValue, Math.max(0, (result.taxBase as number) - priorShare));
 }
 
 function innerPriorRows(input: Record<string, unknown>): PriorGift[] {
@@ -213,12 +225,14 @@ function innerPriorRows(input: Record<string, unknown>): PriorGift[] {
 /**
  * 상속 모드 — 이 부·모 이력 회차를 뒤의 다른 부모 증여 이력이 §47② 합산했는가(재산세과-1658 사실관계 — 위 헤더).
  * 뒤 회차 이력 입력의 앞 회차 행 가운데 엔진 `aggregatePriorGiftsForGift`가 합산한 행이 이 이력(sourceCalculationId, 또는
- * 증여자·증여일·증여재산가액 일치)인지 본다. 목록에 그 뒤 회차 이력이 없으면 알 수 없다(false).
+ * 증여자·증여일·행 가액 일치)인지 본다. 목록에 그 뒤 회차 이력이 없으면 알 수 없다(false).
+ * 행 가액은 순액(이력 불러오기 현행) 또는 총액(RO2612 남은 별건 2 전에 저장된 뒤 회차 이력) — 둘 다 맞춘다.
  */
 export function isAggregatedByLaterOtherParent(
   record: { id: string; inputData?: unknown },
   records: ReadonlyArray<{ id: string; taxType: string; inputData?: unknown }>,
   grossGiftValue: number,
+  aggregationValue: number,
 ): boolean {
   const input = record.inputData as Record<string, unknown>;
   const donor = input.donor as GiftDonorRelation;
@@ -232,7 +246,9 @@ export function isAggregatedByLaterOtherParent(
     return aggregatePriorGiftsForGift(innerPriorRows(o), o.giftDate, oDonor).matchedPriorGifts.some(
       (p) =>
         p.sourceCalculationId === record.id ||
-        (p.donor === donor && p.giftDate === giftDate && p.giftAmount === grossGiftValue),
+        (p.donor === donor &&
+          p.giftDate === giftDate &&
+          (p.giftAmount === aggregationValue || p.giftAmount === grossGiftValue)),
     );
   });
 }

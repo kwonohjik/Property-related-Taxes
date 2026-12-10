@@ -15,6 +15,7 @@ const candidate = (donorRelation: DonorRelation, giftDate = "2015-06-01"): Prior
   donor: "father",
   donorRelation,
   grossGiftValue: 300_000_000,
+  aggregationValue: 300_000_000, // 채무·비과세 없는 이력 — 순액 = 총액
   taxBase: 250_000_000,
   computedTax: 40_000_000,
   roundComputedTax: 40_000_000,

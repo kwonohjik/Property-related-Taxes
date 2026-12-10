@@ -24,6 +24,7 @@ import { describe, expect, it } from "vitest";
 
 import { INITIAL_FORM } from "@/components/calc/gift-tax-form-shared";
 import type { FormState } from "@/components/calc/gift-tax-form-shared";
+import { validateStep } from "@/components/calc/gift-tax-form-validate";
 import { buildGiftTaxInput } from "@/lib/calc/gift-api";
 import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
 import { candidateToPriorGifts } from "@/lib/calc/prior-gift-lookup";
@@ -294,13 +295,21 @@ describe("[RTB-1] 상속 모드 행 giftTaxBase = 그 회차 과세표준 — �
     expect(inheritance(rows, 20 * EOK).finalTax).toBe(37_830_000);
   });
 
-  it("부담부증여 이력(X2 3억·채무 2억): 행 100,000,000 ≤ 가액 300,000,000 · 20억 결정세액 39,285,000(수정 전 43,650,000)", () => {
+  it("부담부증여 이력(X2 3억·채무 2억): 행 가액 100,000,000(순액)·과세표준 100,000,000 · 20억 결정세액 20,370,000", () => {
+    // 기대값 변경(RO2612 남은 별건 2, 2026-12-11): 39,285,000 → 20,370,000. 이력 불러오기 일반 행 giftAmount를 그 회차 과세가액
+    // 중 이번 회차분(순액 = 3억 − 인수 채무 2억)으로 바꿨다 — 상증법 §47①(과세가액 = 증여재산가액 − 수증자 인수 채무)·
+    // 조심2016서3286(사전증여 인수 채무를 상속 가산액에서 차감)·현행 별지 제10호서식 부표 1 작성방법 6(신설 시기 확인 필요).
+    // 39,285,000은 §13 가산에 총액 3억을 넣은 값이었다(#4212 기준). 행 과세표준·⑧ 통과(아래 형제 단언)는 그대로다.
+    // (#4212 전 origin/master 527d3b72d — 행 과세표준 = 합산 ⑤ 350,000,000 — 은 43,650,000.)
     const x2 = X2.resultData as unknown as { grossGiftValue: number; taxBase: number };
     expect([x2.grossGiftValue, x2.taxBase]).toEqual([300_000_000, 350_000_000]); // 합산 ⑤ > 가액 — 그 회차분은 가액 이하
     const rows = inhRows([X1, X2], ["X1", "X2"]);
     expect(bases(rows)).toEqual([250_000_000, 100_000_000]);
+    expect(rows.map((g) => g.giftAmount)).toEqual([300_000_000, 100_000_000]);
     expect(rows.every((g) => (g.giftTaxBase ?? 0) <= g.giftAmount)).toBe(true);
-    expect(inheritance(rows, 20 * EOK).finalTax).toBe(39_285_000);
+    const r = inheritance(rows, 20 * EOK);
+    expect(r.finalTax).toBe(20_370_000);
+    expect(r.v8).toBeNull();
   });
 
   it("3회차 + drop-out 혼합(앞 회차 M1은 당시 공제 3천만, M0는 0): C 행 180,000,000 = 합산 ⑤ − (직전 ⑤ − 탈락 ⑤) — 안분 아님", () => {
@@ -422,17 +431,28 @@ describe("[RTB-2] 상속 모드 후보 제외 — 그 회차 과세표준을 만
 
   it("조부모 이력(그룹 B): 앞 회차가 사망한 조부모 증여를 합산한 다층 → 제외(다른 증여자 문구) · 증여 모드는 그대로 후보", () => {
     // 사용자 결정 3-3(부·모)과 같은 사유를 엔진 priorRoundHadDeceasedExclusion이 서는 그룹(A·B·C) 전체에 적용한다.
-    // 수정 전 origin/master 527d3b72d에서 G3은 grandparentMixNotice를 단 후보였다(행동 변화 — 보고). 부·모로만 좁히면
-    // 앞 회차 몫 = 직전 행 ⑤ 150,000,000(사망분 포함)을 빼 그 회차분이 0원이 된다(실측 — 합산 ⑤도 150,000,000).
+    // 수정 전 origin/master 527d3b72d에서 G3은 grandparentMixNotice를 단 후보였다(행동 변화 — 보고). 메인 판단(2026-12-11, K3):
+    // 확대 유지 — 부·모로만 좁히면 앞 회차 몫 = 직전 행 ⑤ 150,000,000(사망분 포함)을 빼 그 회차분이 50,000,000이 된다
+    // (산술 — 합산 ⑤ 200,000,000 − 150,000,000. 정답은 서면4팀-916 기준 1억 − 그 회차 공제 0 = 100,000,000).
+    // 픽스처는 ⑧ 통과 형태(K3 검증 렌즈 지적): 모든 조부모 행에 sameDonorAsCurrent(그룹 B는 같은 사람 여부 질문 대상) ·
+    // G3 「10년 내 기사용 공제」 5천만(사망 제외 회차가 있으면 ⑧이 요구 — gift-required-inputs.ts).
+    const same = (rows: PriorGift[]) => rows.map((g) => ({ ...g, sameDonorAsCurrent: true }));
     const G1 = rec("G1", gift("2016-01-01", "grandparent", 1 * EOK));
-    const G2 = rec("G2", gift("2018-01-01", "grandparent", 1 * EOK, giftRows([G1], "2018-01-01", "grandparent", ["G1"])));
-    const G3 = rec(
-      "G3",
-      gift("2023-01-01", "grandparent", 1 * EOK, [
-        ...giftRows([G1, G2], "2023-01-01", "grandparent", ["G2"]),
-        ...giftRows([G1], "2018-01-01", "grandparent", ["G1"]).map((g) => ({ ...g, donorDeceasedDate: "2020-01-01" })),
+    const g2Form = gift("2018-01-01", "grandparent", 1 * EOK, same(giftRows([G1], "2018-01-01", "grandparent", ["G1"])));
+    const G2 = rec("G2", g2Form);
+    const g3Form = {
+      ...gift("2023-01-01", "grandparent", 1 * EOK, [
+        ...same(giftRows([G1, G2], "2023-01-01", "grandparent", ["G2"])),
+        ...same(giftRows([G1], "2018-01-01", "grandparent", ["G1"])).map((g) => ({ ...g, donorDeceasedDate: "2020-01-01" })),
       ]),
-    );
+      priorUsedDeduction: "50000000",
+    } as FormState;
+    const G3 = rec("G3", g3Form);
+    for (const f of [g2Form, g3Form]) expect([0, 1, 2, 3, 4, 5, 6].map((step) => validateStep(step, f))).toEqual(Array(7).fill(null));
+    expect((G3.resultData as unknown as { taxBase: number }).taxBase).toBe(200_000_000);
+    // 사망 없는 단층 G2는 후보 그대로 — 그 회차 과세표준 100,000,000 + 조부모 혼합 안내
+    const g2c = inhLookup([G1, G2]).candidates.find((c) => c.calculationId === "G2")!;
+    expect([g2c.roundTaxBase, g2c.grandparentMixNotice]).toEqual([100_000_000, true]);
     const { candidates, warnings } = inhLookup([G3]);
     expect(candidates).toEqual([]);
     expect(warnings).toEqual([
