@@ -122,6 +122,21 @@ describe("§45의4③ 정산 파이프라인", () => {
     expect(buildDeemedGiftInput({ ...SETTLE, boCalcMode: "initial" })).not.toHaveProperty("settlement");
   });
 
+  it("BP-S4 §45의3 동시적용연도 이익 → Zod를 지나 엔진이 큰 금액(10억)으로 정산 — 추가 납부 29,100,000 (BS-7과 같은 값)", () => {
+    const f = { ...SETTLE, boSettleShow453: true, boSettle453Profit: "1000000000" };
+    expect(validateDeemedInput(f)).toBeNull();
+    const parsed = deemedGiftInputSchema.safeParse(buildDeemedGiftInput(f));
+    expect(parsed.success).toBe(true);
+    const s = calcDeemedGift(parsed.data as unknown as DeemedGiftInput).businessOpportunityDetail?.settlement;
+    expect(s?.appliedValue).toBe(1_000_000_000);
+    expect(s?.additionalTax).toBe(29_100_000);
+  });
+
+  it("BP-S5 토글을 끄면 남아 있던 §45의3 이익을 싣지 않는다", () => {
+    const body = buildDeemedGiftInput({ ...SETTLE, boSettleShow453: false, boSettle453Profit: "1000000000" }) as { settlement?: object };
+    expect(body.settlement).not.toHaveProperty("concurrent45_3Profit");
+  });
+
   it("BP-S3 정산 모드에서는 당초 배당(영 ⑤)을 싣지 않는다", () => {
     const f = { ...SETTLE, boShowDividend: true, boDividendIncome: "50000000", boDistributableProfit: "1000000000" };
     expect(buildDeemedGiftInput(f)).not.toHaveProperty("dividendIncome");

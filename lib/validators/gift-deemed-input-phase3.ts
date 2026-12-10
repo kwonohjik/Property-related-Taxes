@@ -390,6 +390,7 @@ export const businessOpportunitySchema = z.object({
         )
         .max(4),
       dividendIncome: z.number().int().min(0).optional(),
+      concurrent45_3Profit: z.number().int().min(0).optional(),
       initialDeemedValue: z.number().int().min(0),
       initialTaxPaid: z.number().int().min(0),
       filedOnTime: z.boolean(),

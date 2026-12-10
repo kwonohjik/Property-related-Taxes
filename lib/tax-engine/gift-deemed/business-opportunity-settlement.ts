@@ -11,6 +11,9 @@
  *   정산 증여세액 = §55①2호 과세표준(정산증여의제이익) × §56 세율 − §69② 신고세액공제
  *   추가 납부 = 정산 증여세액 − 당초 납부세액(양수일 때, 법 ③ 본문)
  *   환급 = 정산증여의제이익 < 당초 증여의제이익일 때만, (당초 납부세액 − 정산 증여세액), 당초 납부세액 한도(법 ③ 단서)
+ * 동시적용연도(§45의3도 충족)가 있으면 법 ③ 계산식 금액(영 ⑥ 공제 후)과 그 사업연도 §45의3 이익(사업기회 매출분) 중 큰 금액에
+ * 대한 증여세액과, §43에 따라 당초 낸 증여세액(§45의3로 낸 것 포함)과의 차액을 정산한다(기획재정부 재산세제과-882, 2019.12.27.).
+ * 환급 요건(법 ③ 단서)의 비교도 그 큰 금액으로 한다.
  * 신고세액공제율은 증여시기(개시사업연도 종료일)의 율로 계산하고, 정산 신고기한(법 ⑤)의 율과 다르면 «확인 필요»를 고지한다.
  * 영 ⑥(2018.2.13. 신설)은 그 뒤 정산 신고분부터다(부칙 제28638호 §5) — 2016.1.1. 이후 개시분의 정산사업연도는 2018.1.1. 이후에
  * 끝나 정산 신고기한이 그 뒤이므로 따로 차단하지 않는다.
@@ -88,9 +91,12 @@ export function calcBusinessOpportunitySettlement(input: BusinessOpportunityInpu
   const distributableTotal = rows.reduce((a, r) => a + (r.distributableProfit ?? 0), 0);
   const dividendDeduction = resolveBoDividendDeduction(s.dividendIncome ?? 0, preDividendValue, distributableTotal, input.doneeRatio);
   const settlementValue = preDividendValue - dividendDeduction;
+  // 동시적용연도 — 법 ③ 계산식 금액(영 ⑥ 공제 후)과 §45의3 이익 중 큰 금액 기준(재산세제과-882)
+  const concurrent = s.concurrent45_3Profit && s.concurrent45_3Profit > 0 ? s.concurrent45_3Profit : undefined;
+  const appliedValue = Math.max(settlementValue, concurrent ?? 0);
 
   // 정산 증여세 — §55①2호 과세표준(공제 없음) · §55② 과세최저한 · §56 세율 · §69② 신고세액공제
-  const computedTax = settlementValue >= giftTaxBaseMinimum(giftDate) ? calcInheritanceGiftTax(settlementValue) : 0;
+  const computedTax = appliedValue >= giftTaxBaseMinimum(giftDate) ? calcInheritanceGiftTax(appliedValue) : 0;
   const filing = calcFilingCredit({ isFiledOnTime: s.filedOnTime, taxBeforeFilingCredit: computedTax, referenceDate: giftDate });
   const settlementTax = computedTax - filing.creditAmount;
 
@@ -101,7 +107,7 @@ export function calcBusinessOpportunitySettlement(input: BusinessOpportunityInpu
 
   const paid = Math.max(0, s.initialTaxPaid);
   const additionalTax = Math.max(0, settlementTax - paid);
-  const refundTax = settlementValue < s.initialDeemedValue ? Math.min(paid, Math.max(0, paid - settlementTax)) : 0;
+  const refundTax = appliedValue < s.initialDeemedValue ? Math.min(paid, Math.max(0, paid - settlementTax)) : 0;
 
   return {
     twoYearsPassedDate: format(firstDayAfterPeriod(parseISO(s.provisionDate.slice(0, 10)), 2), "yyyy-MM-dd"),
@@ -113,6 +119,8 @@ export function calcBusinessOpportunitySettlement(input: BusinessOpportunityInpu
     preDividendValue,
     dividendDeduction,
     settlementValue,
+    ...(concurrent !== undefined ? { concurrent45_3Profit: concurrent } : {}),
+    appliedValue,
     initialDeemedValue: s.initialDeemedValue,
     computedTax,
     filingCredit: filing.creditAmount,

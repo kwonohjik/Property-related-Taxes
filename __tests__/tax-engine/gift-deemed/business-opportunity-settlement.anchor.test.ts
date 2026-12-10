@@ -100,6 +100,40 @@ describe("§45의4③ 정산 — 손계산", () => {
   });
 });
 
+describe("§45의4③ 정산 × §45의3 동시적용연도 — 큰 금액 기준 (기획재정부 재산세제과-882)", () => {
+  it("BS-7 §45의3 이익 10억 > 정산 7.2억 → 10억 기준 세액 232,800,000 − 당초 203,700,000 = 추가 납부 29,100,000", () => {
+    const s = calcBusinessOpportunityGift(base(DOWN, {}, { concurrent45_3Profit: 1_000_000_000 })).businessOpportunityDetail!.settlement!;
+    expect(s.settlementValue).toBe(720_000_000);
+    expect(s.concurrent45_3Profit).toBe(1_000_000_000);
+    expect(s.appliedValue).toBe(1_000_000_000);
+    expect(s.computedTax).toBe(240_000_000);
+    expect(s.filingCredit).toBe(7_200_000);
+    expect(s.settlementTax).toBe(232_800_000);
+    expect(s.additionalTax).toBe(29_100_000);
+    expect(s.refundTax).toBe(0);
+  });
+
+  it("BS-8 §45의3 이익 5억 < 정산 13억 → 정산 13억 기준 그대로 (BS-2와 같음)", () => {
+    const s = calcBusinessOpportunityGift(base(UP, {}, { concurrent45_3Profit: 500_000_000 })).businessOpportunityDetail!.settlement!;
+    expect(s.appliedValue).toBe(1_300_000_000);
+    expect(s.settlementTax).toBe(349_200_000);
+    expect(s.additionalTax).toBe(145_500_000);
+  });
+
+  it("BS-9 §45의3 이익 8억(당초 9억보다 적음) → 환급 요건도 큰 금액으로 비교 — 환급 29,100,000", () => {
+    const s = calcBusinessOpportunityGift(base(DOWN, {}, { concurrent45_3Profit: 800_000_000 })).businessOpportunityDetail!.settlement!;
+    expect(s.appliedValue).toBe(800_000_000);
+    expect(s.settlementTax).toBe(174_600_000);
+    expect(s.refundTax).toBe(29_100_000);
+  });
+
+  it("BS-10 §45의3 미입력 → 기준 금액 = 정산증여의제이익, 동시적용 echo 없음", () => {
+    const s = calcBusinessOpportunityGift(base(DOWN)).businessOpportunityDetail!.settlement!;
+    expect(s.appliedValue).toBe(720_000_000);
+    expect(s.concurrent45_3Profit).toBeUndefined();
+  });
+});
+
 describe("§45의4③ 정산사업연도 판정", () => {
   const blk = (provisionDate: string, ys: { fiscalYearEndDate: string; months: number }[]) =>
     businessOpportunitySettlementBlock({ fiscalYearEndDate: "2024-12-31", fiscalYearMonths: 12, settlement: { provisionDate, years: ys } });
