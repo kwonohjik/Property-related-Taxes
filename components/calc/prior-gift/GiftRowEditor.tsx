@@ -224,6 +224,13 @@ export function GiftRowEditor({
     });
   }
 
+  // 상속세 모드 — 모드 없이 남은 과세표준(이력 불러오기·옛 저장분)은 불러올 때의 가액 기준이다. 가액·관계를 고치는 같은 onChange에서
+  // 「자동 도출」 라디오와 같은 patch로 되돌린다(판정은 수정 전 gift · 「직접 입력」 모드 값·영리법인 제외 — RO2612 남은 별건 4 K4-1).
+  const staleTaxBaseReset: Partial<PriorGift> =
+    !showGiftPhaseA && !isCorporate && gift.priorGiftTaxBaseInputMode === undefined && gift.giftTaxBase != null
+      ? { priorGiftTaxBaseInputMode: "auto", giftTaxBase: undefined }
+      : {};
+
   // 증여재산가액 onChange — 가액 반영 후 자동 세액 재계산 (단일 set)
   //   증여세 모드: ⑤·⑦ prefill(store commit) / 상속세 모드: 기납부 증여세 자동계산
   function handleGiftAmountChange(v: string) {
@@ -231,6 +238,7 @@ export function GiftRowEditor({
     const next = { ...gift, giftAmount };
     set({
       giftAmount,
+      ...staleTaxBaseReset,
       ...(showGiftPhaseA
         ? computeBaseTaxPatch(next)
         : computeTaxPatch(next)),
@@ -257,6 +265,7 @@ export function GiftRowEditor({
     set({
       doneeRelation: rel,
       ...marriageBirthCleanup(rel),
+      ...staleTaxBaseReset,
       ...computeTaxPatch({ ...gift, doneeRelation: rel }),
     });
   }
