@@ -34,6 +34,7 @@ import { trustScheduleIssue } from "@/lib/calc/estate-item-trust-validate";
 import { trustDateIssue } from "@/lib/calc/estate-item-trust-validate";
 import { validateReceivableItem } from "@/lib/calc/estate-item-receivable-validate";
 import { validatePeriodicItem } from "@/lib/calc/estate-item-periodic-validate";
+import { validateIntangibleItem } from "@/lib/calc/estate-item-intangible-validate";
 import { priorGiftRowsError } from "@/components/calc/gift-tax-form-validate-prior";
 import { burdenedGiftTransferError } from "@/components/calc/gift-tax-form-validate-burdened";
 import { priorUsedDeductionError } from "@/components/calc/gift-tax-form-validate-prior";
@@ -104,6 +105,9 @@ export function validateStep(step: number, form: FormState): string | null {
       // 정기금 시기(2004.1.1.·2011.1.1.)·필수 입력 (⑧↔⑫ 같은 leaf)
       const pe = validatePeriodicItem(it, form.giftDate);
       if (pe) return pe;
+      // 무체재산권 연도별 확정 수입 — 행 수=잔존연수 (⑧↔⑫ 같은 leaf)
+      const ie = validateIntangibleItem(it, form.giftDate || undefined);
+      if (ie) return ie;
     }
     // 부동산·주식 부담부증여 양도소득세 함께 계산 — 토글 ON 검증(gift-tax-form-validate-burdened.ts)
     const burdenedErr = burdenedGiftTransferError(form);

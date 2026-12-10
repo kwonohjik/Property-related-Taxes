@@ -22,6 +22,7 @@ import type {
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { EstateBodySection } from "./EstateBodySection";
 import { makePatcher } from "./EstateBodyHelpers";
+import { IntangibleYearlyIncomeTable } from "./IntangibleYearlyIncomeTable";
 import type { VariantBodyProps } from "./types";
 
 const TEXT_INPUT_CLASS =
@@ -36,7 +37,8 @@ const IP_TYPE_OPTIONS: { value: IntangibleIpType; label: string; description: st
 ];
 
 const INCOME_MODE_OPTIONS: { value: IntangibleIncomeMode; label: string; description: string }[] = [
-  { value: "fixed", label: "미래 확정수입", description: "미래 각 연도 수입금액 확정 (§59⑤ 전단)" },
+  { value: "fixed", label: "미래 확정수입", description: "미래 각 연도 수입금액 확정 — 매년 같은 금액 (§59⑤ 전단)" },
+  { value: "fixed_yearly", label: "미래 확정수입 (연도별)", description: "미래 각 연도 수입금액 확정 — 연도마다 다른 금액 (§59⑤ 전단·규 §19②)" },
   { value: "avg3y", label: "직전 3년 평균", description: "미확정 → 직전 3년 수입 평균 (§59⑤ 후단)" },
   { value: "appraisal", label: "감정가액", description: "수입 없음/저작권 하락 명백 (규 §19④ 후단)" },
 ];
@@ -203,6 +205,16 @@ export function EstateBodyIntangibleIp({ item, onUpdate, valuationDate }: Varian
               <p className="text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-900/20 rounded px-3 py-2">
                 🟢 자동 산정 {autoYears}년 (존속만료일 − 평가기준일, 20년 한도 §19③)
               </p>
+            )}
+
+            {/* ③′ fixed_yearly: 연도별 수입금액 — 행 수가 잔존연수에 의존하므로 잔존연수 칸 아래 */}
+            {mode === "fixed_yearly" && (
+              <IntangibleYearlyIncomeTable
+                itemId={item.id}
+                years={displayYears}
+                value={item.intangibleYearlyIncomes}
+                onChange={(next) => set({ intangibleYearlyIncomes: next })}
+              />
             )}
           </>
         )}

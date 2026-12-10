@@ -34,6 +34,7 @@ import { validateReceivableItem } from "./estate-item-receivable-validate";
 import { trustScheduleIssue } from "./estate-item-trust-validate";
 import { trustDateIssue } from "./estate-item-trust-validate";
 import { validatePeriodicItem } from "./estate-item-periodic-validate";
+import { validateIntangibleItem } from "./estate-item-intangible-validate";
 import { disabledLifeTableMessage } from "./disabled-life-table-validate";
 import { injectSavingsAccrualIfAuto } from "@/lib/tax-engine/property-valuation";
 import { toOptionalDate } from "@/lib/api/date-coerce";
@@ -227,6 +228,9 @@ export function validateInheritanceTaxInput(
     // 정기금 시기(2004.1.1.·2011.1.1.)·필수 입력 (⑧↔⑫ 같은 leaf)
     const pe = validatePeriodicItem(rawItem, input.deathDate);
     if (pe) return pe;
+    // 무체재산권 연도별 확정 수입 — 행 수=잔존연수 (⑧↔⑫ 같은 leaf)
+    const ie = validateIntangibleItem(rawItem, input.deathDate);
+    if (ie) return ie;
     // auto 모드 pre-inject — 미수이자·원천징수세액 주입 후 협의분할 검증
     const item = deathDateObj ? injectSavingsAccrualIfAuto(rawItem, deathDateObj) : rawItem;
     const e = validateEstateItemAllocations(item, input.deathDate);

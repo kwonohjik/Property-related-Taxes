@@ -95,7 +95,8 @@ export type IntangibleIpType =
 
 /** 무체재산권 각 연도 수입금액 산정 방식 (상증령 §59⑤·상증규 §19) */
 export type IntangibleIncomeMode =
-  | "fixed"       // 미래 각 연도 수입금액 확정 (§59⑤ 전단·규 §19②)
+  | "fixed"       // 미래 각 연도 수입금액 확정 — 매년 같은 금액 (§59⑤ 전단·규 §19②)
+  | "fixed_yearly" // 미래 각 연도 수입금액 확정 — 연도마다 다른 금액 (§59⑤ 전단·규 §19②, 집행기준 64-59-4)
   | "avg3y"       // 미확정 → 직전 3년 평균 (§59⑤ 후단·규 §19④ 전단)
   | "appraisal";  // 수입 없음/저작권 하락 명백 → 감정가액 (규 §19④ 후단)
 
@@ -332,6 +333,11 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
   intangibleIncomeMode?: IntangibleIncomeMode;
   /** fixed: 미래 각 연도 수입금액(원, 균등 가정) */
   intangibleAnnualIncome?: number;
+  /**
+   * fixed_yearly: 연도별 수입금액(원). 인덱스 i = 평가기준일부터 (i+1)번째 1년간(n=i+1).
+   * `null` = 미입력(차단), `0` = 확정 0원. 길이는 잔존연수와 정확히 같아야 한다 — 보정·자동 채움 없음.
+   */
+  intangibleYearlyIncomes?: (number | null)[];
   /** avg3y: 직전 3년 수입금액 합계(원) */
   intangiblePrior3yIncomeTotal?: number;
   /** avg3y: 실제 연수(1~3, 3 미달 시 미달 연수) — validate 필수, 자동 ÷3 금지 */
@@ -969,6 +975,31 @@ export interface PropertyValuationResult {
    * 증여 부표1 ⑥ 단가 표시 전용 — 시가·감정가 경로와 그 밖 자산은 undefined. 세액 경로는 읽지 않는다.
    */
   listedStockClosingAvg?: number;
+  /**
+   * 무체재산권(§64·령 §59⑤·규 §19②) 연도별 현재가치 echo — `evaluateIntangibleIp`의 fixed·fixed_yearly·avg3y 경로만 채움.
+   * 결과 화면은 이 값만 읽는다(UI 재계산 금지). Σrows.presentValue = presentValueTotal = §64 2호 환산액(취득가액 MAX 비교 전).
+   */
+  intangibleSchedule?: IntangibleSchedule;
+}
+
+/** 무체재산권 연도별 현재가치 표 (규 §19② — 각 연도 수입금액 ÷ (1+10/100)ⁿ) */
+export interface IntangibleSchedule {
+  mode: IntangibleIncomeMode;
+  /** 할인율(%) — 규 §19① */
+  discountRatePercent: 10;
+  /** 환산 연수 N (20년 한도 반영) */
+  years: number;
+  rows: {
+    /** 평가기준일부터의 경과연수 n (1부터) */
+    n: number;
+    income: number;
+    /** (1+10/100)ⁿ 정확한 소수 문자열 (예: n=3 → "1.331") */
+    discountFactor: string;
+    /** floor(income ÷ 1.1ⁿ) — 항별 절사 */
+    presentValue: number;
+  }[];
+  incomeTotal: number;
+  presentValueTotal: number;
 }
 
 // ============================================================

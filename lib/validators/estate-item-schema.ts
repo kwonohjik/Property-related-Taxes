@@ -10,6 +10,7 @@ import { baseItemSchema } from "./estate-item-base-schema";
 import { refineVacancyPortion } from "./inheritance-gift-required-refines";
 import { receivableIssue } from "@/lib/calc/estate-item-receivable-validate";
 import { periodicIssue } from "@/lib/calc/estate-item-periodic-validate";
+import { intangibleYearlyIncomesIssue } from "@/lib/tax-engine/property-valuation-special-rights";
 import { trustScheduleIssue } from "@/lib/calc/estate-item-trust-validate";
 import { unlistedStockDataSchema } from "./property-valuation-input-unlisted-data";
 import { unlistedStockValuationV2Schema } from "./unlisted-stock-valuation-v2.schema";
@@ -336,8 +337,10 @@ export const intangibleIpItemSchema = baseItemSchema
   .extend({
     category: z.literal("intangible_ip"),
     intangibleIpType: z.enum(["patent", "utility_model", "trademark", "design", "copyright"]),
-    intangibleIncomeMode: z.enum(["fixed", "avg3y", "appraisal"]),
+    intangibleIncomeMode: z.enum(["fixed", "fixed_yearly", "avg3y", "appraisal"]),
     intangibleAnnualIncome: z.number().positive().optional(),
+    // fixed_yearly: 연도별 수입금액(인덱스=n-1, null=미입력). 선언을 빼면 Zod가 조용히 제거한다(⑫ strip)
+    intangibleYearlyIncomes: z.array(z.number().nullable()).max(20).optional(),
     intangiblePrior3yIncomeTotal: z.number().positive().optional(),
     intangiblePrior3yYears: z.number().int().min(1).max(3).optional(),
     intangibleAppraisedValue: z.number().positive().optional(),
@@ -352,6 +355,11 @@ export const intangibleIpItemSchema = baseItemSchema
     // 수입모드별 필수 필드
     if (item.intangibleIncomeMode === "fixed" && !(item.intangibleAnnualIncome && item.intangibleAnnualIncome > 0)) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["intangibleAnnualIncome"], message: "미래 각 연도 수입금액을 입력하세요." });
+    }
+    if (item.intangibleIncomeMode === "fixed_yearly") {
+      // 길이 = 잔존연수(lib/calc inject 합성값) — ⑧과 같은 엔진 코어 판정
+      const yearlyIssue = intangibleYearlyIncomesIssue(item.intangibleYearlyIncomes, item.intangibleRemainingYears ?? 0);
+      if (yearlyIssue) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["intangibleYearlyIncomes"], message: yearlyIssue });
     }
     if (item.intangibleIncomeMode === "avg3y") {
       if (!(item.intangiblePrior3yIncomeTotal && item.intangiblePrior3yIncomeTotal > 0))

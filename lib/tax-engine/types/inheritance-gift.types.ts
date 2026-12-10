@@ -27,6 +27,7 @@ export type {
   SuperficiesStructureType,
   IntangibleIpType,
   IntangibleIncomeMode,
+  IntangibleSchedule,
   ReceivableKind,
   ReceivableInstallment,
   CbSecurityType,

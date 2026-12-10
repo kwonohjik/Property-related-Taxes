@@ -12,6 +12,7 @@ import { validateReceivableItem } from "@/lib/calc/estate-item-receivable-valida
 import { trustScheduleIssue } from "@/lib/calc/estate-item-trust-validate";
 import { trustDateIssue } from "@/lib/calc/estate-item-trust-validate";
 import { validatePeriodicItem } from "@/lib/calc/estate-item-periodic-validate";
+import { validateIntangibleItem } from "@/lib/calc/estate-item-intangible-validate";
 import { validateVacancyPortion } from "@/lib/calc/estate-item-vacancy-validate";
 import { presumedEraIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
@@ -211,6 +212,7 @@ export function collectStepErrors(step: number, form: FormState): string[] {
           validateReceivableItem(item, form.deathDate) ??
           (trustScheduleIssue(item) ?? trustDateIssue(item, form.deathDate || undefined))?.message ??
           validatePeriodicItem(item, form.deathDate) ??
+          validateIntangibleItem(item, form.deathDate || undefined) ??
           validateVacancyPortion(item);
         if (itemErr) errors.push(itemErr);
       }
