@@ -1,11 +1,11 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 
 /**
  * E2E: 증여로 보는 경우 — §45의4 사업기회 제공(당초 증여의제이익).
  * 손계산: 이익 10억 × 40% = 4억 − 법인세 상당액(2억 × 10억/20억 = 1억) = 3억 → ÷12 × 12 × 3 = 9억.
  */
 
-async function fillBase(page: Page, date: [string, string, string]) {
+async function fillBase(page: Page, date: [string, string, string], extra?: (dialog: Locator) => Promise<void>) {
   await page.goto("/calc/gift-deemed");
   await page.getByTestId("deemed-type-business_opportunity").click();
   const dialog = page.getByTestId("deemed-detail-dialog");
@@ -24,6 +24,7 @@ async function fillBase(page: Page, date: [string, string, string]) {
   await dialog.getByTestId("bo-corp-tax-computed").fill("200000000");
   await dialog.getByTestId("bo-corp-tax-credits").fill("0");
   await dialog.getByTestId("bo-corp-income").fill("2000000000");
+  if (extra) await extra(dialog);
   await page.getByTestId("deemed-detail-confirm").click();
 }
 
@@ -47,5 +48,40 @@ test.describe("증여로 보는 경우 — §45의4 사업기회 제공", () => 
     await page.getByTestId("deemed-calc-btn").click();
     await expect(page.getByTestId("deemed-detail-dialog")).toBeVisible();
     await expect(page.getByTestId("deemed-detail-error")).toContainText("계산하지 않습니다");
+  });
+
+  test("정산 신고 — 2025·2026 이익 감소 → 정산 7.2억 · 환급 52,380,000", async ({ page }) => {
+    test.setTimeout(90_000);
+    await fillBase(page, ["2024", "12", "31"], async (dialog) => {
+      await dialog.getByTestId("bo-calc-settlement").click();
+      await expect(dialog.getByTestId("bo-provision-date")).toBeVisible();
+      const fillDate = async (testId: string, y: string, m: string, d: string) => {
+        const box = dialog.getByTestId(testId);
+        await box.getByLabel("연도").fill(y);
+        await box.getByLabel("월").fill(m);
+        await box.getByLabel("일", { exact: true }).fill(d);
+      };
+      await fillDate("bo-provision-date", "2024", "03", "01");
+      const rows: [string, string, string, string][] = [
+        ["2025", "800000000", "160000000", "1600000000"],
+        ["2026", "600000000", "120000000", "1200000000"],
+      ];
+      for (const [i, [year, profit, tax, income]] of rows.entries()) {
+        await dialog.getByTestId("bo-year-add").click();
+        await expect(dialog.getByTestId(`bo-year-${i}`)).toBeVisible();
+        await fillDate(`bo-year-${i}-end`, year, "12", "31");
+        await dialog.getByTestId(`bo-year-${i}-division-profit`).fill(profit);
+        await dialog.getByTestId(`bo-year-${i}-corp-tax`).fill(tax);
+        await dialog.getByTestId(`bo-year-${i}-corp-credits`).fill("0");
+        await dialog.getByTestId(`bo-year-${i}-corp-income`).fill(income);
+      }
+      await dialog.getByTestId("bo-initial-value").fill("900000000");
+      await dialog.getByTestId("bo-initial-tax-paid").fill("203700000");
+    });
+    await page.getByTestId("deemed-calc-btn").click();
+    await expect(page.getByTestId("deemed-result-value")).toContainText("720,000,000");
+    await expect(page.getByTestId("bo-r-s-tax")).toContainText("151,320,000");
+    await expect(page.getByTestId("bo-r-s-refund")).toContainText("52,380,000");
+    await expect(page.getByTestId("deemed-to-wizard")).toHaveCount(0);
   });
 });

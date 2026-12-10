@@ -603,7 +603,7 @@ export interface RelatedCorpInput {
 
 /**
  * §45의4 특수관계법인으로부터 제공받은 사업기회로 발생한 이익의 증여 의제 — 엔진 입력(당초 증여의제이익 ①·영 ⑤).
- * 정산(③·영 ⑥)은 범위 밖이다. 설계: `docs/02-design/features/gift-45-4-business-opportunity.design.md`.
+ * `settlement`가 있으면 정산(③·영 ⑥)까지 계산한다(`business-opportunity-settlement.ts`). 설계: `docs/02-design/features/gift-45-4-business-opportunity.design.md`.
  * 수증자 1인(지배주주등 중 한 사람) 기준 — 별지 제10호의4서식이 수증자별로 작성되는 것과 같다.
  */
 export interface BusinessOpportunityInput {
@@ -647,4 +647,42 @@ export interface BusinessOpportunityInput {
   dividendIncome?: number;
   /** 수혜법인 사업연도 말일의 배당가능이익(법인세법 시행령 §86의2①, 원) — 영 §34의4⑤ 분모 */
   distributableProfit?: number;
+  /** 정산(법 §45의4③·영 §34의4⑥) — 있으면 정산증여의제이익과 세액 차액을 계산한다. 개시사업연도 값은 위 필드를 쓴다 */
+  settlement?: BusinessOpportunitySettlementInput;
+}
+
+/** §45의4③ 정산 — 개시사업연도 다음 사업연도부터 정산사업연도까지 한 행씩 */
+export interface BusinessOpportunityYear {
+  /** 사업연도 종료일 */
+  fiscalYearEndDate: string;
+  /** 사업연도 월 수(1~12) — 시작일 파생용(연속성·정산사업연도 판정) */
+  months: number;
+  /** 수혜법인 이익 — 개시사업연도와 같은 `profitMode`로 읽는다(영 §34의4③) */
+  divisionProfit?: number;
+  totalOperatingProfit?: number;
+  divisionSales?: number;
+  totalSales?: number;
+  /** 영 §34의4④ — 그 사업연도분 법인세 산출세액·공제감면·각 사업연도 소득금액 */
+  corpTaxComputed: number;
+  corpTaxCredits: number;
+  corpIncome: number;
+  /** 그 사업연도 말일의 배당가능이익 — 영 §34의4⑥ 분모(사업연도별 합계) */
+  distributableProfit?: number;
+}
+
+export interface BusinessOpportunitySettlementInput {
+  /** 사업기회제공일 — 정산사업연도(제공일 이후 2년이 지난 날이 속하는 사업연도) 판정 */
+  provisionDate: string;
+  /** 개시사업연도 다음 사업연도 ~ 정산사업연도(1~4행, 연속) */
+  years: BusinessOpportunityYear[];
+  /** 개시사업연도 말일부터 정산 신고기한까지 수증자가 받은 배당소득 합계 — 영 §34의4⑥ */
+  dividendIncome?: number;
+  /** 당초 증여의제이익(법 ①) — 법 ③ 단서(환급) 요건 비교 */
+  initialDeemedValue: number;
+  /** 법 ②에 따라 납부한 당초 증여세액 — 차감·환급 한도 */
+  initialTaxPaid: number;
+  /** 정산 신고를 기한(법 ⑤) 안에 한다 — 상증법 §69② 신고세액공제 */
+  filedOnTime: boolean;
+  /** 성실신고확인서 제출 법인 — 법인세 신고기한 4개월(법인세법 §60①) → 정산 신고기한(법 ⑤) 파생 */
+  honestFilingConfirm?: boolean;
 }

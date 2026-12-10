@@ -1,7 +1,8 @@
 /**
  * (Phase 3) 특수관계법인으로부터 제공받은 사업기회로 발생한 이익의 증여 의제 — 상증법 §45의4 · 상증령 §34의4 · 상증칙 §10의9.
  *
- * 당초 증여의제이익(법 §45의4①)과 배당소득 공제(영 §34의4⑤)만 계산한다. 정산(법 ③·영 ⑥)은 범위 밖이다.
+ * 당초 증여의제이익(법 §45의4①)과 배당소득 공제(영 §34의4⑤)를 계산한다. 정산 입력이 있으면 정산(법 ③·영 ⑥)은
+ * `business-opportunity-settlement.ts`가 계산하고 증여재산가액은 정산증여의제이익이 된다.
  * 설계·근거: `docs/02-design/features/gift-45-4-business-opportunity.design.md`.
  *
  * 법 §45의4① 계산식(verbatim):
@@ -14,6 +15,8 @@
 import { addDays, addMonths, parseISO, format } from "../utc-date";
 import { GIFT } from "../legal-codes";
 import { safeMultiplyThenDivide } from "../tax-utils";
+import { resolveBoCorpTaxEquivalent, resolveBoDividendDeduction, resolveBoProfit } from "./business-opportunity-calc";
+import { businessOpportunitySettlementBlock, calcBusinessOpportunitySettlement } from "./business-opportunity-settlement";
 import type { CalculationStep } from "../types/inheritance-gift.types";
 import type { BusinessOpportunityInput, DeemedGiftResult } from "./types";
 
@@ -68,47 +71,16 @@ function ratioAtLeast30(r: { numer: number; denom: number }): boolean {
   return r.denom > 0 && r.numer * 100 >= r.denom * 30;
 }
 
-/** 수혜법인의 이익 — 영 §34의4③ 본문(부문 영업이익) 또는 단서(상증칙 §10의9② 매출액 비율 안분) */
-function resolveProfit(input: BusinessOpportunityInput): number {
-  if (input.profitMode === "division") return input.divisionProfit ?? 0;
-  const total = input.totalOperatingProfit ?? 0;
-  const div = input.divisionSales ?? 0;
-  const all = input.totalSales ?? 0;
-  if (all <= 0) return 0;
-  return safeMultiplyThenDivide(total, div, all);
-}
-
-/** 영 §34의4④ — (산출세액 − 공제·감면) × min(1, 이익 ÷ 각 사업연도 소득금액) */
-function resolveCorpTaxEquivalent(profit: number, net: number, income: number): { amount: number; capped: boolean } {
-  if (net <= 0 || profit <= 0) return { amount: 0, capped: false };
-  if (income <= 0 || profit >= income) return { amount: net, capped: true };
-  return { amount: safeMultiplyThenDivide(net, profit, income), capped: false };
-}
-
-/** 영 §34의4⑤ — 배당소득 × 증여의제이익 ÷ (배당가능이익 × 주식보유비율). BigInt로 한 번에 나눈다 */
-function resolveDividendDeduction(
-  dividend: number,
-  value: number,
-  distributable: number,
-  ratio: { numer: number; denom: number },
-): number {
-  if (dividend <= 0 || value <= 0 || distributable <= 0 || ratio.numer <= 0 || ratio.denom <= 0) return 0;
-  const num = BigInt(dividend) * BigInt(value) * BigInt(ratio.denom);
-  const den = BigInt(distributable) * BigInt(ratio.numer);
-  const d = Number(num / den);
-  return d > value ? value : d;
-}
-
 export function calcBusinessOpportunityGift(input: BusinessOpportunityInput): DeemedGiftResult {
   const months = input.fiscalYearMonths;
-  const profit = resolveProfit(input);
+  const profit = resolveBoProfit(input.profitMode, input);
   const shareProfit = profit > 0 ? safeMultiplyThenDivide(profit, input.doneeRatio.numer, input.doneeRatio.denom) : 0;
   const corpTaxNet = Math.max(0, input.corpTaxComputed - input.corpTaxCredits);
-  const tax = resolveCorpTaxEquivalent(profit, corpTaxNet, input.corpIncome);
+  const tax = resolveBoCorpTaxEquivalent(profit, corpTaxNet, input.corpIncome);
   const base = shareProfit - tax.amount;
   const validMonths = Number.isInteger(months) && months >= 1 && months <= 12;
   const preDividendValue = base > 0 && validMonths ? safeMultiplyThenDivide(base, 36, months) : 0;
-  const dividendDeduction = resolveDividendDeduction(
+  const dividendDeduction = resolveBoDividendDeduction(
     input.dividendIncome ?? 0,
     preDividendValue,
     input.distributableProfit ?? 0,
@@ -133,11 +105,19 @@ export function calcBusinessOpportunityGift(input: BusinessOpportunityInput): De
             ? "수혜법인이 사업기회를 제공한 법인의 주식을 50% 이상 보유 — 과세 제외 (영 §34의4⑧)"
             : !input.provisionMethodMet
               ? "임대차·입점·대리점·프랜차이즈계약 등의 약정으로 제공받은 사업기회가 아닙니다 (영 §34의4② · 상증칙 §10의9①)"
-              : computed <= 0
-                ? "증여의제이익이 없습니다 — 이익 × 주식보유비율이 법인세 상당액 이하이거나 배당소득 공제 후 0원"
-                : undefined);
+              : input.settlement
+                ? businessOpportunitySettlementBlock({
+                    fiscalYearEndDate: input.fiscalYearEndDate,
+                    fiscalYearMonths: months,
+                    settlement: input.settlement,
+                  })
+                : computed <= 0
+                  ? "증여의제이익이 없습니다 — 이익 × 주식보유비율이 법인세 상당액 이하이거나 배당소득 공제 후 0원"
+                  : undefined);
   const applied = !exclusion;
-  const value = applied ? computed : 0;
+  // 정산(법 ③)은 정산증여의제이익이 0원이어도 환급 판정이 있어 계산한다
+  const settlement = applied && input.settlement ? calcBusinessOpportunitySettlement(input, input.settlement) : undefined;
+  const value = applied ? (settlement ? settlement.settlementValue : computed) : 0;
   const multipleMembers =
     input.doneeRatio.numer * input.groupRatio.denom < input.groupRatio.numer * input.doneeRatio.denom;
 
@@ -151,7 +131,14 @@ export function calcBusinessOpportunityGift(input: BusinessOpportunityInput): De
     { label: "법인세 납부세액 중 상당액", amount: tax.amount, lawRef: GIFT.BUSINESS_OPPORTUNITY_DECREE },
     { label: "증여의제이익 (개시사업연도 월 수로 나누어 12를 곱하고 3배)", amount: preDividendValue, lawRef: GIFT.BUSINESS_OPPORTUNITY },
     { label: "배당소득 공제", amount: dividendDeduction, lawRef: GIFT.BUSINESS_OPPORTUNITY_DECREE },
-    { label: "증여재산가액", amount: value, lawRef: GIFT.BUSINESS_OPPORTUNITY, note: "§45의4 사업기회 제공 — 개시사업연도 종료일 증여" },
+    ...(settlement
+      ? [
+          { label: "정산 — 개시사업연도부터 정산사업연도까지 이익 합계 × 수증자 주식보유비율", amount: settlement.shareProfitTotal, lawRef: GIFT.BUSINESS_OPPORTUNITY },
+          { label: "정산 — 같은 기간 법인세 납부세액 중 상당액 합계", amount: settlement.corpTaxEquivalentTotal, lawRef: GIFT.BUSINESS_OPPORTUNITY_DECREE },
+          { label: "정산 — 배당소득 공제", amount: settlement.dividendDeduction, lawRef: GIFT.BUSINESS_OPPORTUNITY_DECREE },
+          { label: "정산증여의제이익", amount: settlement.settlementValue, lawRef: GIFT.BUSINESS_OPPORTUNITY, note: "§45의4③ 정산 — 증여세 차액은 결과 카드" },
+        ]
+      : [{ label: "증여재산가액", amount: value, lawRef: GIFT.BUSINESS_OPPORTUNITY, note: "§45의4 사업기회 제공 — 개시사업연도 종료일 증여" }]),
   ];
 
   return {
@@ -176,6 +163,7 @@ export function calcBusinessOpportunityGift(input: BusinessOpportunityInput): De
       preDividendValue,
       dividendDeduction,
       multipleMembers,
+      ...(settlement ? { settlement } : {}),
     },
   };
 }

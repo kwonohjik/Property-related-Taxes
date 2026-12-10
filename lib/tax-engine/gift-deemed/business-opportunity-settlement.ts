@@ -1,0 +1,127 @@
+/**
+ * §45의4③ 정산 — 정산증여의제이익(영 §34의4⑥ 배당소득 공제 포함)과 당초 납부세액과의 세액 차액.
+ *
+ * 법 ③ 계산식(verbatim):
+ *   [(제공받은 사업기회로 인하여 개시사업연도부터 정산사업연도까지 발생한 수혜법인의 이익 합계액) × 지배주주등의 주식보유비율]
+ *   − 개시사업연도분부터 정산사업연도분까지의 법인세 납부세액 중 상당액
+ * 정산사업연도 = 사업기회제공일 이후 2년이 지난 날이 속하는 사업연도. 「2년이 지난 날」은 민법 §157 초일 불산입으로
+ * 센 2년의 만료일 다음 날이다(`firstDayAfterPeriod`). 주식보유비율은 개시사업연도 종료일 기준(법 ④).
+ *
+ * 세액(사용자 결정 2026-12-10 「세액 차액까지」):
+ *   정산 증여세액 = §55①2호 과세표준(정산증여의제이익) × §56 세율 − §69② 신고세액공제
+ *   추가 납부 = 정산 증여세액 − 당초 납부세액(양수일 때, 법 ③ 본문)
+ *   환급 = 정산증여의제이익 < 당초 증여의제이익일 때만, (당초 납부세액 − 정산 증여세액), 당초 납부세액 한도(법 ③ 단서)
+ * 신고세액공제율은 증여시기(개시사업연도 종료일)의 율로 계산하고, 정산 신고기한(법 ⑤)의 율과 다르면 «확인 필요»를 고지한다.
+ * 영 ⑥(2018.2.13. 신설)은 그 뒤 정산 신고분부터다(부칙 제28638호 §5) — 2016.1.1. 이후 개시분의 정산사업연도는 2018.1.1. 이후에
+ * 끝나 정산 신고기한이 그 뒤이므로 따로 차단하지 않는다.
+ */
+import { addDays, parseISO, format } from "../utc-date";
+import { firstDayAfterPeriod, monthEndPeriodEnd } from "../civil-period";
+import { safeMultiplyThenDivide } from "../tax-utils";
+import { calcInheritanceGiftTax } from "../inheritance-gift-common";
+import { calcFilingCredit, resolveFilingCreditRate } from "../credits/filing-credit";
+import { giftTaxBaseMinimum } from "../gift-tax-helpers";
+import { boFiscalYearStart, resolveBoCorpTaxEquivalent, resolveBoDividendDeduction, resolveBoProfit } from "./business-opportunity-calc";
+import type { BusinessOpportunityInput, BusinessOpportunitySettlementInput } from "./gift-deemed-input-phase3";
+import type { BusinessOpportunitySettlementDetail } from "./types";
+
+export const BO_SETTLEMENT_MAX_YEARS = 4;
+
+export interface BoSettlementBlockArgs {
+  fiscalYearEndDate: string | undefined;
+  fiscalYearMonths: number;
+  settlement: Pick<BusinessOpportunitySettlementInput, "provisionDate"> & {
+    years: { fiscalYearEndDate: string; months: number }[];
+  };
+}
+
+/**
+ * 정산 기간 판정 — ⑧(`gift-deemed-validate-phase3.ts`)·⑫(`gift-deemed-input-required-refines.ts`)와 엔진이 같은 술어를 쓴다.
+ * 날짜 형식이 갖춰지지 않으면 각 층의 필수 검사가 먼저 막는다(여기서는 그 메시지를 돌려준다).
+ */
+export function businessOpportunitySettlementBlock(args: BoSettlementBlockArgs): string | undefined {
+  const end0 = args.fiscalYearEndDate?.slice(0, 10);
+  const d = args.settlement.provisionDate?.slice(0, 10);
+  const ys = args.settlement.years;
+  const isDate = (s: string | undefined) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
+  if (!isDate(end0)) return "개시사업연도 종료일을 입력하세요";
+  if (!isDate(d)) return "사업기회제공일을 입력하세요 (법 §45의4③ 정산사업연도 판정)";
+  if (ys.length < 1) return "개시사업연도 다음 사업연도부터 정산사업연도까지 사업연도를 1행 이상 넣으세요";
+  if (ys.length > BO_SETTLEMENT_MAX_YEARS) return `정산 사업연도는 ${BO_SETTLEMENT_MAX_YEARS}행까지 넣을 수 있습니다`;
+  const start0 = boFiscalYearStart(end0!, args.fiscalYearMonths);
+  if (d! < start0 || d! > end0!) return `사업기회제공일(${d})이 개시사업연도(${start0}~${end0}) 안에 있어야 합니다 — 법 §45의4① 「사업기회제공일이 속하는 사업연도」`;
+  let prevEnd = end0!;
+  for (let i = 0; i < ys.length; i++) {
+    const e = ys[i].fiscalYearEndDate?.slice(0, 10);
+    if (!isDate(e)) return `정산 사업연도 ${i + 1}행의 종료일을 입력하세요`;
+    const m = ys[i].months;
+    if (!Number.isInteger(m) || m < 1 || m > 12) return `정산 사업연도 ${i + 1}행의 월 수는 1~12로 입력하세요`;
+    const s = boFiscalYearStart(e!, m);
+    const expected = format(addDays(parseISO(prevEnd), 1), "yyyy-MM-dd");
+    if (s !== expected) return `정산 사업연도 ${i + 1}행(${s}~${e})이 앞 사업연도 다음 날(${expected})부터 시작하지 않습니다 — 종료일과 월 수를 확인하세요`;
+    prevEnd = e!;
+  }
+  const t = format(firstDayAfterPeriod(parseISO(d!), 2), "yyyy-MM-dd");
+  const last = ys[ys.length - 1];
+  const lastStart = boFiscalYearStart(last.fiscalYearEndDate, last.months);
+  if (t < lastStart || t > last.fiscalYearEndDate.slice(0, 10))
+    return `정산사업연도는 사업기회제공일 이후 2년이 지난 날(${t})이 속하는 사업연도입니다 — 마지막 행(${lastStart}~${last.fiscalYearEndDate.slice(0, 10)})이 그 사업연도가 되도록 행을 맞추세요 (법 §45의4③)`;
+  return undefined;
+}
+
+/** 정산 계산 — 기간 판정을 통과한 입력만 부른다(`calcBusinessOpportunityGift`가 먼저 막는다) */
+export function calcBusinessOpportunitySettlement(input: BusinessOpportunityInput, s: BusinessOpportunitySettlementInput): BusinessOpportunitySettlementDetail {
+  const giftDate = input.fiscalYearEndDate!.slice(0, 10);
+  const rows = [
+    { ...input, fiscalYearEndDate: giftDate },
+    ...s.years.map((y) => ({ ...y, fiscalYearEndDate: y.fiscalYearEndDate.slice(0, 10) })),
+  ];
+  const years = rows.map((r) => {
+    const profit = resolveBoProfit(input.profitMode, r);
+    const net = Math.max(0, r.corpTaxComputed - r.corpTaxCredits);
+    return { fiscalYearEndDate: r.fiscalYearEndDate, profit, corpTaxEquivalent: resolveBoCorpTaxEquivalent(profit, net, r.corpIncome).amount };
+  });
+  const profitTotal = years.reduce((a, y) => a + y.profit, 0);
+  const corpTaxEquivalentTotal = years.reduce((a, y) => a + y.corpTaxEquivalent, 0);
+  const shareProfitTotal = profitTotal > 0 ? safeMultiplyThenDivide(profitTotal, input.doneeRatio.numer, input.doneeRatio.denom) : 0;
+  const preDividendValue = Math.max(0, shareProfitTotal - corpTaxEquivalentTotal);
+  const distributableTotal = rows.reduce((a, r) => a + (r.distributableProfit ?? 0), 0);
+  const dividendDeduction = resolveBoDividendDeduction(s.dividendIncome ?? 0, preDividendValue, distributableTotal, input.doneeRatio);
+  const settlementValue = preDividendValue - dividendDeduction;
+
+  // 정산 증여세 — §55①2호 과세표준(공제 없음) · §55② 과세최저한 · §56 세율 · §69② 신고세액공제
+  const computedTax = settlementValue >= giftTaxBaseMinimum(giftDate) ? calcInheritanceGiftTax(settlementValue) : 0;
+  const filing = calcFilingCredit({ isFiledOnTime: s.filedOnTime, taxBeforeFilingCredit: computedTax, referenceDate: giftDate });
+  const settlementTax = computedTax - filing.creditAmount;
+
+  const settleEnd = s.years[s.years.length - 1].fiscalYearEndDate.slice(0, 10);
+  const corpFilingDue = monthEndPeriodEnd(parseISO(settleEnd), s.honestFilingConfirm ? 4 : 3);
+  const settlementDeadline = format(monthEndPeriodEnd(corpFilingDue, 3), "yyyy-MM-dd");
+  const rateAtDeadline = resolveFilingCreditRate(settlementDeadline);
+
+  const paid = Math.max(0, s.initialTaxPaid);
+  const additionalTax = Math.max(0, settlementTax - paid);
+  const refundTax = settlementValue < s.initialDeemedValue ? Math.min(paid, Math.max(0, paid - settlementTax)) : 0;
+
+  return {
+    twoYearsPassedDate: format(firstDayAfterPeriod(parseISO(s.provisionDate.slice(0, 10)), 2), "yyyy-MM-dd"),
+    settlementYearEnd: settleEnd,
+    years,
+    profitTotal,
+    shareProfitTotal,
+    corpTaxEquivalentTotal,
+    preDividendValue,
+    dividendDeduction,
+    settlementValue,
+    initialDeemedValue: s.initialDeemedValue,
+    computedTax,
+    filingCredit: filing.creditAmount,
+    filingCreditRate: filing.appliedRate,
+    ...(s.filedOnTime && rateAtDeadline !== filing.appliedRate ? { filingCreditRateAtDeadline: rateAtDeadline } : {}),
+    settlementDeadline,
+    settlementTax,
+    initialTaxPaid: paid,
+    additionalTax,
+    refundTax,
+  };
+}

@@ -1,0 +1,76 @@
+"use client";
+
+/** §45의4③ 정산 — 정산증여의제이익과 당초 납부세액과의 차액. 엔진 echo(`businessOpportunityDetail.settlement`)만 그린다. */
+
+import type { BusinessOpportunitySettlementDetail } from "@/lib/tax-engine/gift-deemed/types";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { ratePercent } from "@/lib/tax-engine/tax-utils";
+
+function Row({ label, amount, testId, strong }: { label: string; amount: number; testId: string; strong?: boolean }) {
+  return (
+    <div className={`flex items-baseline justify-between gap-3 text-sm ${strong ? "font-semibold" : ""}`}>
+      <span className="text-slate-700 dark:text-slate-300">{label}</span>
+      <span className="text-right font-mono tabular-nums whitespace-nowrap" data-testid={testId}>
+        {amount.toLocaleString("ko-KR")}원
+      </span>
+    </div>
+  );
+}
+
+const pct = (r: number) => `${ratePercent(r)}%`;
+const dot = (d: string) => d.replaceAll("-", ".") + ".";
+
+export function BusinessOpportunitySettlementResult({ s }: { s: BusinessOpportunitySettlementDetail }) {
+  return (
+    <div data-testid="bo-r-settlement">
+    <ToneCard tone="sky" title="사업기회 증여의제이익 정산 (상증법 §45의4③)" bodyClassName="space-y-1.5">
+      <p className="text-xs text-muted-foreground">
+        사업기회제공일 이후 2년이 지난 날 {dot(s.twoYearsPassedDate)}이 속하는 사업연도(종료일 {dot(s.settlementYearEnd)})가 정산사업연도입니다.
+      </p>
+      {s.years.map((y, i) => (
+        <Row
+          key={y.fiscalYearEndDate}
+          label={`${i === 0 ? "개시사업연도" : `${i + 1}번째 사업연도`}(${dot(y.fiscalYearEndDate)} 종료) 수혜법인 이익`}
+          amount={y.profit}
+          testId={`bo-r-s-profit-${i}`}
+        />
+      ))}
+      <Row label="이익 합계 × 수증자 주식보유비율" amount={s.shareProfitTotal} testId="bo-r-s-share-profit" />
+      <Row label="법인세 납부세액 중 상당액 합계 (사업연도별 영 §34의4④)" amount={s.corpTaxEquivalentTotal} testId="bo-r-s-corp-tax" />
+      {s.dividendDeduction > 0 && (
+        <Row
+          label="배당소득 공제 — 배당소득 합계에 정산증여의제이익을 (배당가능이익 합계 × 주식보유비율)로 나눈 비율을 곱한 금액 (영 §34의4⑥)"
+          amount={s.dividendDeduction}
+          testId="bo-r-s-dividend"
+        />
+      )}
+      <Row label="정산증여의제이익" amount={s.settlementValue} testId="bo-r-s-value" strong />
+      <Row label="당초 증여의제이익" amount={s.initialDeemedValue} testId="bo-r-s-initial-value" />
+
+      <div className="mt-2 space-y-1.5 border-t border-sky-200/70 dark:border-sky-800/60 pt-2">
+        <Row label="산출세액 — 정산증여의제이익(과세표준, §55①2호)에 §56 세율" amount={s.computedTax} testId="bo-r-s-computed-tax" />
+        <Row label={`신고세액공제 (§69② — ${pct(s.filingCreditRate)})`} amount={s.filingCredit} testId="bo-r-s-filing-credit" />
+        <Row label="정산증여의제이익에 대한 증여세액" amount={s.settlementTax} testId="bo-r-s-tax" strong />
+        <Row label="당초 납부한 증여세액" amount={s.initialTaxPaid} testId="bo-r-s-paid" />
+        {s.additionalTax > 0 && <Row label="추가 납부할 세액 (법 §45의4③ 본문)" amount={s.additionalTax} testId="bo-r-s-additional" strong />}
+        {s.refundTax > 0 && <Row label="환급받을 세액 (법 §45의4③ 단서 — 납부세액 한도)" amount={s.refundTax} testId="bo-r-s-refund" strong />}
+        {s.additionalTax === 0 && s.refundTax === 0 && (
+          <p className="text-xs text-muted-foreground" data-testid="bo-r-s-no-diff">
+            추가 납부·환급할 세액이 없습니다
+            {s.settlementValue >= s.initialDeemedValue ? " — 정산증여의제이익이 당초보다 적지 않아 환급 대상이 아닙니다 (법 §45의4③ 단서)" : ""}.
+          </p>
+        )}
+      </div>
+
+      <p className="pt-1 text-caption text-muted-foreground">
+        정산 신고기한: {dot(s.settlementDeadline)} — 정산사업연도 법인세 신고기한이 속하는 달의 말일부터 3개월 (§45의4⑤). 과세표준은 증여재산공제 없이 정산증여의제이익입니다(§55①2호 · §47① 합산배제).
+      </p>
+      {s.filingCreditRateAtDeadline !== undefined && (
+        <p className="text-xs text-amber-800 dark:text-amber-200" data-testid="bo-r-s-rate-notice">
+          신고세액공제율을 증여시기(개시사업연도 종료일)의 {pct(s.filingCreditRate)}로 계산했습니다. 정산 신고기한 기준으로는 {pct(s.filingCreditRateAtDeadline)}입니다 — 어느 율을 적용하는지 확인이 필요합니다.
+        </p>
+      )}
+    </ToneCard>
+    </div>
+  );
+}

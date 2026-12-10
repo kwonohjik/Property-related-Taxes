@@ -14,6 +14,7 @@ import { excessDividendNeedsGiftContext } from "@/lib/tax-engine/gift-deemed/exc
 import { valueIncreasePre2016Blocked } from "@/lib/tax-engine/gift-deemed/value-increase";
 import { VI_PRE2016_BLOCK_MESSAGE } from "@/lib/tax-engine/gift-deemed/value-increase";
 import { businessOpportunityEraBlock } from "@/lib/tax-engine/gift-deemed/business-opportunity";
+import { businessOpportunitySettlementBlock } from "@/lib/tax-engine/gift-deemed/business-opportunity-settlement";
 import { resolveExcessDividendIncomeTaxMode } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { excessDividendDonor } from "@/lib/tax-engine/gift-deemed/excess-dividend-prior";
 import { capitalBranchNeedsRelatedParty } from "@/lib/tax-engine/gift-deemed/capital-helpers";
@@ -385,6 +386,25 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
       need(data.groupRatio.numer <= data.groupRatio.denom, ["groupRatio"], "지배주주등 합계 비율은 100%를 넘을 수 없습니다");
       if ((data.dividendIncome ?? 0) > 0)
         need((data.distributableProfit ?? 0) > 0, ["distributableProfit"], "수혜법인의 배당가능이익이 필요합니다 (상증령 §34의4⑤ — 분모)");
+      if (data.settlement) {
+        // ⑧(`gift-deemed-validate-phase3.ts`)과 같은 순서 — 기간 판정은 엔진과 같은 술어
+        const st = data.settlement;
+        const blk = businessOpportunitySettlementBlock({ fiscalYearEndDate: boEnd, fiscalYearMonths: data.fiscalYearMonths, settlement: st });
+        need(!blk, ["settlement", "years"], blk ?? "");
+        st.years.forEach((y, i) => {
+          if (data.profitMode === "division")
+            need(y.divisionProfit !== undefined, ["settlement", "years", i, "divisionProfit"], `정산 사업연도 ${i + 1}행의 사업부문 영업이익이 필요합니다 (상증령 §34의4③)`);
+          else {
+            need((y.totalSales ?? 0) > 0, ["settlement", "years", i, "totalSales"], `정산 사업연도 ${i + 1}행의 전체 매출액이 필요합니다 (상증칙 §10의9②2호)`);
+            need((y.divisionSales ?? 0) <= (y.totalSales ?? 0), ["settlement", "years", i, "divisionSales"], `정산 사업연도 ${i + 1}행의 부문 매출액이 전체 매출액보다 클 수 없습니다`);
+          }
+        });
+        if ((st.dividendIncome ?? 0) > 0) {
+          const dist = (data.distributableProfit ?? 0) + st.years.reduce((a, y) => a + (y.distributableProfit ?? 0), 0);
+          need(dist > 0, ["settlement", "dividendIncome"], "사업연도별 배당가능이익이 필요합니다 (상증령 §34의4⑥ — 분모)");
+        }
+        need(st.initialDeemedValue > 0, ["settlement", "initialDeemedValue"], "당초 증여의제이익이 필요합니다 (법 §45의4③ 단서 비교)");
+      }
       break;
     }
     case "free_loan":

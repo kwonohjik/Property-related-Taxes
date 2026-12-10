@@ -1,7 +1,8 @@
 "use client";
 
-/** 증여로 보는 경우 — §45의4 특수관계법인으로부터 제공받은 사업기회. 당초 증여의제이익(법 ①·영 ⑤) 입력 폼.
- *  입력 순서 = 엔진 계산 순서: 요건 → 수혜법인 이익(영 ③) → 주식보유비율 → 법인세 상당액(영 ④) → 월 수 → 배당 공제(영 ⑤).
+/** 증여로 보는 경우 — §45의4 특수관계법인으로부터 제공받은 사업기회. 당초(법 ①·영 ⑤)·정산(법 ③·영 ⑥) 입력 폼.
+ *  입력 순서 = 엔진 계산 순서: 신고 구분 → 요건 → 수혜법인 이익(영 ③) → 주식보유비율 → 법인세 상당액(영 ④) → 월 수 → 배당 공제(영 ⑤)
+ *  → (정산) 정산사업연도·사업연도별 값 → 배당 공제(영 ⑥) → 당초 신고분.
  *  증여시기(개시사업연도 종료일)는 모달 공통 날짜 칸이다(`DeemedDetailModal`). */
 
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
@@ -10,6 +11,7 @@ import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { BusinessOpportunitySettlementFields } from "./business-opportunity-settlement-form";
 import type { DeemedFormState } from "./shared";
 
 type SetFn = (patch: Partial<DeemedFormState>) => void;
@@ -17,9 +19,28 @@ type Props = { form: DeemedFormState; set: SetFn };
 
 export function BusinessOpportunityFields({ form, set }: Props) {
   const isSales = form.boProfitMode === "sales_ratio";
+  const settle = form.boCalcMode === "settlement";
   return (
     <div className="space-y-3">
-      <ToneCard tone="rose" sectionNum={1} title="과세요건 (법 §45의4① · 영 §34의4)" bodyClassName="space-y-2">
+      <ToneCard tone="violet" sectionNum={1} title="신고 구분">
+        <RadioCardGroup
+          name="bo-calc-mode"
+          tone="violet"
+          value={form.boCalcMode}
+          onChange={(v) => set({ boCalcMode: v as DeemedFormState["boCalcMode"] })}
+          options={[
+            { value: "initial", label: "당초 신고", description: "개시사업연도 이익으로 계산한 증여의제이익 (법 §45의4①②)", testId: "bo-calc-initial" },
+            {
+              value: "settlement",
+              label: "정산 신고",
+              description: "개시사업연도부터 정산사업연도까지 실제 이익으로 다시 계산해 당초 납부세액과의 차액(추가 납부·환급)을 구함 (법 §45의4③⑤)",
+              testId: "bo-calc-settlement",
+            },
+          ]}
+        />
+      </ToneCard>
+
+      <ToneCard tone="rose" sectionNum={2} title="과세요건 (법 §45의4① · 영 §34의4)" bodyClassName="space-y-2">
         <ToggleCard
           tone="rose"
           checked={form.boProviderRelated}
@@ -54,7 +75,7 @@ export function BusinessOpportunityFields({ form, set }: Props) {
         />
       </ToneCard>
 
-      <ToneCard tone="sky" sectionNum={2} title="수혜법인의 이익 (영 §34의4③)" bodyClassName="space-y-3">
+      <ToneCard tone="sky" sectionNum={3} title="수혜법인의 이익 (영 §34의4③)" bodyClassName="space-y-3">
         <FieldCard label="이익 산정 방식">
           <RadioCardGroup
             name="bo-profit-mode"
@@ -97,7 +118,7 @@ export function BusinessOpportunityFields({ form, set }: Props) {
         )}
       </ToneCard>
 
-      <ToneCard tone="violet" sectionNum={3} title="주식보유비율 (개시사업연도 종료일 기준 — 법 §45의4④)" bodyClassName="space-y-3">
+      <ToneCard tone="violet" sectionNum={4} title="주식보유비율 (개시사업연도 종료일 기준 — 법 §45의4④)" bodyClassName="space-y-3">
         <FieldCard label="지배주주등 합계 주식보유비율 (직접+간접)" hint="지배주주와 그 친족 전원의 합계 — 30% 이상이어야 수혜법인입니다" unit="%">
           <DecimalInput value={form.boGroupRatioPct} onChange={(v) => set({ boGroupRatioPct: v })} data-testid="bo-group-ratio" />
         </FieldCard>
@@ -106,7 +127,7 @@ export function BusinessOpportunityFields({ form, set }: Props) {
         </FieldCard>
       </ToneCard>
 
-      <ToneCard tone="amber" sectionNum={4} title="법인세 납부세액 중 상당액 (영 §34의4④)" bodyClassName="space-y-3">
+      <ToneCard tone="amber" sectionNum={5} title="법인세 납부세액 중 상당액 (영 §34의4④)" bodyClassName="space-y-3">
         <CurrencyInput
           label="법인세 산출세액"
           value={form.boCorpTaxComputed}
@@ -125,43 +146,50 @@ export function BusinessOpportunityFields({ form, set }: Props) {
         />
       </ToneCard>
 
-      <ToneCard tone="emerald" sectionNum={5} title="개시사업연도 월 수 · 배당소득 공제" bodyClassName="space-y-3">
+      <ToneCard tone="emerald" sectionNum={6} title={settle ? "개시사업연도 월 수" : "개시사업연도 월 수 · 배당소득 공제"} bodyClassName="space-y-3">
         <FieldCard label="개시사업연도의 월 수" hint="법 §45의4① — 지분 상당 이익에서 법인세 상당액을 뺀 금액을 이 월 수로 나누고 12를 곱합니다 (1~12)" unit="개월">
           <DecimalInput value={form.boFiscalYearMonths} onChange={(v) => set({ boFiscalYearMonths: v })} data-testid="bo-fiscal-months" />
         </FieldCard>
-        {/* 법 §45의4② 증여세 신고기한 = 개시사업연도 법인세 신고기한이 속하는 달의 말일부터 3개월 — §45의3과 같은 파생 */}
+        {/* 법 §45의4② 증여세 신고기한 = 개시사업연도 법인세 신고기한이 속하는 달의 말일부터 3개월 — §45의3과 같은 파생.
+            정산 신고기한(법 ⑤)도 같은 토글로 정산사업연도 법인세 신고기한을 파생한다 */}
         <ToggleCard
           tone="sky"
           title="성실신고확인서를 제출하는 법인"
           checked={form.corpHonestFilingConfirm}
           onCheckedChange={(v) => set({ corpHonestFilingConfirm: v })}
-          description="법인세법 §60① 괄호 — 제출 법인은 법인세 신고기한이 4개월입니다 (증여세 신고기한 법 §45의4②가 여기서 파생됩니다)"
+          description="법인세법 §60① 괄호 — 제출 법인은 법인세 신고기한이 4개월입니다 (증여세 신고기한 법 §45의4②⑤가 여기서 파생됩니다)"
           data-testid="bo-honest-filing"
         />
-        <ToggleCard
-          tone="emerald"
-          checked={form.boShowDividend}
-          onCheckedChange={(v) => set({ boShowDividend: v })}
-          title="수혜법인으로부터 받은 배당소득이 있음"
-          description="사업연도 말일부터 증여세 신고기한까지 받은 배당 — 배당소득에 「증여의제이익을 (배당가능이익 × 주식보유비율)로 나눈 비율」을 곱한 금액을 공제 (영 §34의4⑤)"
-          data-testid="bo-dividend-toggle"
-        >
-          <div className="space-y-3">
-            <CurrencyInput label="수증자가 받은 배당소득" value={form.boDividendIncome} onChange={(v) => set({ boDividendIncome: v })} data-testid="bo-dividend-income" />
-            <CurrencyInput
-              label="수혜법인의 사업연도 말일 배당가능이익"
-              value={form.boDistributableProfit}
-              onChange={(v) => set({ boDistributableProfit: v })}
-              hint="법인세법 시행령 §86의2①에 따라 계산한 금액"
-              data-testid="bo-distributable-profit"
-            />
-          </div>
-        </ToggleCard>
+        {!settle && (
+          <ToggleCard
+            tone="emerald"
+            checked={form.boShowDividend}
+            onCheckedChange={(v) => set({ boShowDividend: v })}
+            title="수혜법인으로부터 받은 배당소득이 있음"
+            description="사업연도 말일부터 증여세 신고기한까지 받은 배당 — 배당소득에 「증여의제이익을 (배당가능이익 × 주식보유비율)로 나눈 비율」을 곱한 금액을 공제 (영 §34의4⑤)"
+            data-testid="bo-dividend-toggle"
+          >
+            <div className="space-y-3">
+              <CurrencyInput label="수증자가 받은 배당소득" value={form.boDividendIncome} onChange={(v) => set({ boDividendIncome: v })} data-testid="bo-dividend-income" />
+              <CurrencyInput
+                label="수혜법인의 사업연도 말일 배당가능이익"
+                value={form.boDistributableProfit}
+                onChange={(v) => set({ boDistributableProfit: v })}
+                hint="법인세법 시행령 §86의2①에 따라 계산한 금액"
+                data-testid="bo-distributable-profit"
+              />
+            </div>
+          </ToggleCard>
+        )}
       </ToneCard>
 
-      <p className="text-xs text-muted-foreground" data-testid="bo-settlement-notice">
-        개시사업연도부터 사업기회제공일 이후 2년이 지난 날이 속하는 사업연도까지의 실제 이익으로 하는 정산(법 §45의4③·영 §34의4⑥)은 이 화면이 계산하지 않습니다.
-      </p>
+      {settle ? (
+        <BusinessOpportunitySettlementFields form={form} set={set} firstSection={7} />
+      ) : (
+        <p className="text-xs text-muted-foreground" data-testid="bo-settlement-notice">
+          정산사업연도(사업기회제공일 이후 2년이 지난 날이 속하는 사업연도)까지의 실제 이익으로 하는 정산(법 §45의4③·영 §34의4⑥)은 위 「정산 신고」를 고르면 계산합니다.
+        </p>
+      )}
     </div>
   );
 }

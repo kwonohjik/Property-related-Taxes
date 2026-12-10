@@ -453,7 +453,10 @@ export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput |
     }
     case "business_opportunity": {
       const sales = form.boProfitMode === "sales_ratio";
-      const dividendOn = form.boShowDividend && parseAmount(form.boDividendIncome) > 0;
+      const settle = form.boCalcMode === "settlement";
+      // 정산 모드에서는 당초 배당 공제(영 ⑤)를 싣지 않는다 — 정산은 영 ⑥(합계 배당·사업연도별 배당가능이익)만 쓴다
+      const dividendOn = !settle && form.boShowDividend && parseAmount(form.boDividendIncome) > 0;
+      const settleDividendOn = settle && form.boSettleShowDividend && parseAmount(form.boSettleDividendIncome) > 0;
       return {
         type: "business_opportunity",
         // 법 §45의4① 증여시기 = 개시사업연도 종료일 — 폼의 공통 날짜(⑤ 라벨이 그렇게 안내한다)
@@ -478,6 +481,34 @@ export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput |
         provisionMethodMet: form.boProvisionMethodMet,
         ...(dividendOn
           ? { dividendIncome: parseAmount(form.boDividendIncome), distributableProfit: parseAmount(form.boDistributableProfit) }
+          : {}),
+        ...(settleDividendOn ? { distributableProfit: parseAmount(form.boDistributableProfit) } : {}),
+        ...(settle
+          ? {
+              settlement: {
+                provisionDate: form.boProvisionDate,
+                years: form.boSettleYears.map((y) => ({
+                  fiscalYearEndDate: y.endDate,
+                  months: parseAmount(y.months),
+                  ...(sales
+                    ? {
+                        totalOperatingProfit: parseAmount(y.totalOperatingProfit),
+                        divisionSales: parseAmount(y.divisionSales),
+                        totalSales: parseAmount(y.totalSales),
+                      }
+                    : { divisionProfit: parseAmount(y.divisionProfit) }),
+                  corpTaxComputed: parseAmount(y.corpTaxComputed),
+                  corpTaxCredits: parseAmount(y.corpTaxCredits),
+                  corpIncome: parseAmount(y.corpIncome),
+                  ...(settleDividendOn ? { distributableProfit: parseAmount(y.distributableProfit) } : {}),
+                })),
+                ...(settleDividendOn ? { dividendIncome: parseAmount(form.boSettleDividendIncome) } : {}),
+                initialDeemedValue: parseAmount(form.boInitialDeemedValue),
+                initialTaxPaid: parseAmount(form.boInitialTaxPaid),
+                filedOnTime: form.boSettleFiledOnTime,
+                honestFilingConfirm: form.corpHonestFilingConfirm,
+              },
+            }
           : {}),
       };
     }
