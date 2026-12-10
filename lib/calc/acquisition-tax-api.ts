@@ -12,6 +12,7 @@ import { formInstallmentPayments } from "@/lib/calc/acquisition-form-price";
 import type { FormState, OwnedHouseInfo as FormOwnedHouseInfo } from "@/components/calc/acquisition/shared";
 // 간주취득 판별 leaf — ⑤·⑧과 같은 술어를 쓴다(손술어 사본 금지)
 import { isDeemedAcquisitionCause } from "@/components/calc/acquisition/shared";
+import { isFixedDeductionReductionVisible } from "@/components/calc/acquisition/shared";
 // 법률 제17473호 부칙 제6조 입력 게이트 leaf — ⑤와 같은 술어
 import { effectiveSaleContractDate } from "@/lib/calc/acquisition-sale-contract-transition";
 import { isPre17473ContractDate } from "@/lib/calc/acquisition-sale-contract-transition";
@@ -501,6 +502,15 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
     // 종전 §36의3①(2022.6.20. 이전 취득) 소득 요건 — 엔진은 그 구간에서만 읽는다(구간 판정은 엔진 단일 소스)
     if (form.firstHomeIncomeWithin70M) body.firstHomeIncomeWithin70M = true;
   }
+
+  // ─── 출산·양육(지특법 §36의5) · 전세사기피해자(§36의4) 감면 — 칸이 보이는 경우(주택·개인·간주취득 아님)만 ───
+  const showFixedDeduction = isFixedDeductionReductionVisible(form);
+  if (showFixedDeduction && form.isBirthChildcare) {
+    body.isBirthChildcare = true;
+    if (form.childBirthDate) body.childBirthDate = form.childBirthDate;
+    if (form.birthOneHomeHousehold) body.birthOneHomeHousehold = true;
+  }
+  if (showFixedDeduction && form.isJeonseFraudVictim) body.isJeonseFraudVictim = true;
 
   // ─── 농특세 읍·면 지역 ───
   if (form.isRuralRegion) body.isRuralRegion = true;

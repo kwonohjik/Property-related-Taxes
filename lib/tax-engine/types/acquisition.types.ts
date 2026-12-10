@@ -114,6 +114,9 @@ export type AcquisitionCause =
 /**
  * 취득자 유형
  */
+/** 취득세 감면 종류 — 후보 중 감면세액이 큰 1건(지특법 §180) */
+export type AcquisitionReductionType = "first_home" | "self_cultivation" | "birth_childcare" | "jeonse_fraud";
+
 export type AcquirerType = "individual" | "corporation" | "government" | "nonprofit";
 
 /**
@@ -316,6 +319,14 @@ export interface AcquisitionTaxInput {
   // ─── 감면 ───
   /** 생애최초 주택 구매 여부 */
   isFirstHome?: boolean;
+  /** 지특법 §36의5 출산·양육 감면 신청 — 주택 유상거래 · 자녀 출산일 필수 (계획서 acquisition-birth-jeonse-reduction) */
+  isBirthChildcare?: boolean;
+  /** §36의5① 자녀 출산일 (YYYY-MM-DD) */
+  childBirthDate?: string;
+  /** §36의5①2호 · 영 §17의4① 1가구 1주택 (취득일부터 3개월 내 포함) — 미체크는 불성립 */
+  birthOneHomeHousehold?: boolean;
+  /** 지특법 §36의4 전세사기피해자가 전세사기피해주택을 취득 */
+  isJeonseFraudVictim?: boolean;
   /** 수도권 여부 (생애최초 감면 한도 구분) */
   isMetropolitan?: boolean;
   /**
@@ -657,7 +668,7 @@ export interface AcquisitionTaxResult {
   totalTax: number;              // 총 납부세액 (감면 전)
 
   // ─── 감면 ───
-  reductionType?: "first_home" | "self_cultivation";
+  reductionType?: AcquisitionReductionType;
   reductionAmount: number;       // 감면액 (0이면 미적용) — 취득세 본세 감면분
   /** 지방교육세 감면액 — 지방세법 §151①1호 다목1) (감면율 있는 감면만) */
   localEducationTaxReduction?: number;

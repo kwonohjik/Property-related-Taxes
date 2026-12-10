@@ -1,0 +1,9 @@
+/** 취득세 감면 종류의 화면 표기 — 결과 카드·계산 과정이 같이 쓴다 (키 누락은 컴파일 오류) */
+import type { AcquisitionReductionType } from "./types/acquisition.types";
+
+export const ACQUISITION_REDUCTION_NAMES: Record<AcquisitionReductionType, string> = {
+  first_home: "생애최초",
+  self_cultivation: "자경농지",
+  birth_childcare: "출산·양육",
+  jeonse_fraud: "전세사기피해자",
+};

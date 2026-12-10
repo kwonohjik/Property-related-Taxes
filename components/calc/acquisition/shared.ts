@@ -110,6 +110,14 @@ export function isDeemedAcquisitionCause(cause: string): boolean {
   return ["deemed_major_shareholder", "deemed_land_category", "deemed_renovation"].includes(cause);
 }
 
+/**
+ * 출산·양육(§36의5)·전세사기(§36의4) 칸이 화면에 보이는가 — Step5 노출 조건(주택 · 개인 · 간주취득 아님)과 같은 술어.
+ * ④(body)·⑧(validate)이 이것을 써서, 법인·간주취득으로 바꾼 뒤 숨은 토글 값이 계산을 막거나 body에 실리지 않게 한다(3중 패턴).
+ */
+export function isFixedDeductionReductionVisible(form: Pick<FormState, "propertyType" | "acquiredBy" | "acquisitionCause">): boolean {
+  return form.propertyType === "housing" && form.acquiredBy === "individual" && !isDeemedAcquisitionCause(form.acquisitionCause);
+}
+
 export const STEPS = [
   "취득 정보",
   "물건 상세",
@@ -224,6 +232,14 @@ export interface FormState {
   isLuxuryProperty: boolean;
   isRelatedParty: boolean;
   isFirstHome: boolean;
+  /** 지특법 §36의5 출산·양육 감면 신청 */
+  isBirthChildcare: boolean;
+  /** 자녀 출산일 (YYYY-MM-DD) */
+  childBirthDate: string;
+  /** 영 §17의4① 1가구 1주택 (취득일부터 3개월 내 포함) */
+  birthOneHomeHousehold: boolean;
+  /** 지특법 §36의4 전세사기피해자 감면 */
+  isJeonseFraudVictim: boolean;
   isMetropolitan: boolean;
   areaSqm: string;
   balancePaymentDate: string;
@@ -462,6 +478,10 @@ export const INITIAL_FORM: FormState = {
   isLuxuryProperty: false,
   isRelatedParty: false,
   isFirstHome: false,
+  isBirthChildcare: false,
+  childBirthDate: "",
+  birthOneHomeHousehold: false,
+  isJeonseFraudVictim: false,
   isMetropolitan: false,
   areaSqm: "",
   balancePaymentDate: "",

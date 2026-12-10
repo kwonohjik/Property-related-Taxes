@@ -42,6 +42,7 @@ import {
 } from "@/lib/print/acquisition-print-sections";
 import { displayLocalDueDate } from "@/lib/calc/filing-deadline";
 import { extendedLocalFilingDeadline } from "@/lib/calc/filing-deadline";
+import { ACQUISITION_REDUCTION_NAMES } from "@/lib/tax-engine/acquisition-reduction-names";
 
 // ============================================================
 // 포맷 유틸
@@ -534,7 +535,7 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
         {result.reductionAmount > 0 && (
           <>
             <TaxRow
-              label={`${result.reductionType === "first_home" ? "생애최초" : "자경농지"} 감면 — 취득세 (-)`}
+              label={`${result.reductionType ? ACQUISITION_REDUCTION_NAMES[result.reductionType] : "감면"} 감면 — 취득세 (-)`}
               amount={result.reductionAmount}
               sub
             />
@@ -542,7 +543,7 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
             {(result.localEducationTaxReduction ?? 0) > 0 && (
               <TaxRow label="지방교육세 감면 (-)" amount={result.localEducationTaxReduction ?? 0} sub />
             )}
-            {/* 농어촌특별세법 §5①6호 — 2% 치환 세액에 생애최초 감면 재적용(신고서 「부과분」 ②감면세액) */}
+            {/* 농어촌특별세법 §5①6호 — 2% 치환 세액에 같은 감면(생애최초·출산·양육·전세사기)을 재적용(신고서 「부과분」 ②감면세액) */}
             {(result.ruralSpecialTaxReduction ?? 0) > 0 && (
               <TaxRow label="농어촌특별세 부과분 감면 (-)" amount={result.ruralSpecialTaxReduction ?? 0} sub />
             )}

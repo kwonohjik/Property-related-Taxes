@@ -379,3 +379,63 @@ test("[인구감소지역] 2026 비수도권 5억 100㎡ · 라목 토글 → 30
   expect(steps.some((st) => st.label === "생애최초 감면 (인구감소지역 300만 한도)")).toBe(true);
   await expect(page.getByText("생애최초 감면 — 취득세 (-)").first()).toBeVisible();
 });
+
+/**
+ * 출산·양육(지특법 §36의5) · 전세사기피해자(§36의4) 정액 공제형 감면
+ * (계획: docs/00-pm/acquisition-birth-jeonse-reduction.plan.md) — 5억 100㎡ 잔금 2026-03-01 (신본문 · 산출세액 500만원).
+ * 감면 후 합계 손계산: 6,500,000 − 5,000,000(본세) − 500,000(교육세) − 500,000(6호) + 1,000,000(감면분 농특세) = 1,500,000
+ */
+async function toBirthJeonseStep(page: Page) {
+  await open(page);
+  await fillAndVerify(page.getByPlaceholder("계약서상 거래금액"), "500000000");
+  await fillFirstDate(page, "2026", "03", "01");
+  await next(page);
+  await fillAndVerify(page.getByPlaceholder("85㎡ 이하이면 농특세 면제"), "100");
+  await next(page);
+  await selectHouseCountOne(page);
+  for (let i = 0; i < 6 && !(await toggleSwitch(page, "출산·양육 주택 취득 감면 신청").isVisible()); i++) await next(page);
+}
+
+test("[36의5] 출산·양육 ON · 출산일 · 1가구 1주택 → 취득세 면제 · 감면 후 1,500,000 · body 3필드", async ({ page }) => {
+  await toBirthJeonseStep(page);
+  await turnOn(page, "출산·양육 주택 취득 감면 신청");
+  await expect(page.getByText("자녀 출산일")).toBeVisible();
+  await fillFirstDate(page, "2026", "01", "10");
+  await turnOn(page, "1가구 1주택 (영 §17의4①)");
+  const calcBtn = page.getByRole("button", { name: /취득세 계산/ });
+  for (let i = 0; i < 5 && !(await calcBtn.isVisible()); i++) await next(page);
+
+  const reqP = page.waitForRequest((r) => r.url().includes("/api/calc/acquisition") && r.method() === "POST");
+  const data = await calc(page);
+  const body = (await reqP).postDataJSON() as Record<string, unknown>;
+  expect(body.isBirthChildcare).toBe(true);
+  expect(body.childBirthDate).toBe("2026-01-10");
+  expect(body.birthOneHomeHousehold).toBe(true);
+  expect(data.reductionType).toBe("birth_childcare");
+  expect(data.reductionAmount).toBe(5_000_000);
+  expect(data.totalTaxAfterReduction).toBe(1_500_000);
+  await expect(page.getByText("출산·양육 감면 — 취득세 (-)").first()).toBeVisible();
+});
+
+test("[36의5] 출산·양육 ON · 출산일 비움 → ⑧ 계산 차단", async ({ page }) => {
+  await toBirthJeonseStep(page);
+  await turnOn(page, "출산·양육 주택 취득 감면 신청");
+  await page.getByRole("button", { name: /취득세 계산/ }).click();
+  await expect(page.getByText(/자녀 출산일이 필요합니다/).first()).toBeVisible();
+  await expect(page.getByText(/최종 납부세액/)).toHaveCount(0);
+});
+
+test("[36의4] 전세사기피해자 ON → 산출세액 500만 → 200만원 공제 · body", async ({ page }) => {
+  await toBirthJeonseStep(page);
+  await turnOn(page, "전세사기피해자 주택 취득 감면 신청");
+  const calcBtn = page.getByRole("button", { name: /취득세 계산/ });
+  for (let i = 0; i < 5 && !(await calcBtn.isVisible()); i++) await next(page);
+
+  const reqP = page.waitForRequest((r) => r.url().includes("/api/calc/acquisition") && r.method() === "POST");
+  const data = await calc(page);
+  const body = (await reqP).postDataJSON() as Record<string, unknown>;
+  expect(body.isJeonseFraudVictim).toBe(true);
+  expect(data.reductionType).toBe("jeonse_fraud");
+  expect(data.reductionAmount).toBe(2_000_000);
+  await expect(page.getByText("전세사기피해자 감면 — 취득세 (-)").first()).toBeVisible();
+});
