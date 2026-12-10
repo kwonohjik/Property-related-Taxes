@@ -7,6 +7,7 @@
  */
 
 import { useMemo } from "react";
+import { resolveFreeLoanRate } from "@/lib/tax-engine/data/gift-deemed-rates";
 import { calcPerShareCorpGrowth } from "@/lib/tax-engine/gift-deemed/listing-gain";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
@@ -477,6 +478,10 @@ export function ListingGainFields({ form, set }: Props) {
 /** §42 재산사용·용역제공 */
 export function PropertyServiceUseFields({ form, set }: Props) {
   const isFree = form.psuSubType === "free_use";
+  const isCollateral = form.psuSubType === "collateral";
+  // 영 §32①1호 가목 적정 이자율 — 담보 제공일(증여일) 기준 (엔진 `calcCollateralGain`과 같은 표)
+  const loanRate = form.giftDate ? resolveFreeLoanRate(form.giftDate) : undefined;
+  const loanRateText = loanRate ? `${(loanRate.numer * 100) / loanRate.denom}%` : "담보 제공일의 적정 이자율";
   return (
     <ToneCard tone="violet" bodyClassName="space-y-3">
       <RadioCardGroup
@@ -486,12 +491,20 @@ export function PropertyServiceUseFields({ form, set }: Props) {
         onChange={(v) => set({ psuSubType: v })}
         options={[
           { value: "free_use", label: "무상 사용·용역제공받음 (§42①1호)", testId: "psu-subtype-free_use" },
+          { value: "collateral", label: "타인 재산 무상 담보 제공 차입 (영 §32①1호 가목)", testId: "psu-subtype-collateral" },
           { value: "low_price", label: "저가 사용·용역제공받음 (§42①1·3호)", testId: "psu-subtype-low_price" },
           { value: "high_price", label: "고가 사용하게함·용역제공 (§42①2·4호)", testId: "psu-subtype-high_price" },
         ]}
       />
-      <CurrencyInput label={isFree ? "재산사용·용역 시가 상당액" : "시가"} value={form.psuMarketValue} onChange={(v) => set({ psuMarketValue: v })} hint={isFree ? "기준금액 1천만원 이상이면 과세" : "기준금액 시가의 30% 이상이면 과세"} placeholder={isFree ? "시가 상당액 (원)" : "시가 (원)"} />
-      {!isFree && (
+      {isCollateral ? (
+        <>
+          <CurrencyInput label="차입금" value={form.psuLoanAmount} onChange={(v) => set({ psuLoanAmount: v })} hint={`이익(차입금×${loanRateText}−실제 지급이자)이 1천만원 이상이면 과세 — 적정 이자율은 담보 제공일(증여일) 기준. 부동산·금전 담보는 §37②·§41의4로 계산합니다`} />
+          <CurrencyInput label="실제 지급이자" value={form.psuInterest} onChange={(v) => set({ psuInterest: v })} />
+        </>
+      ) : (
+        <CurrencyInput label={isFree ? "재산사용·용역 시가 상당액" : "시가"} value={form.psuMarketValue} onChange={(v) => set({ psuMarketValue: v })} hint={isFree ? "기준금액 1천만원 이상이면 과세" : "기준금액 시가의 30% 이상이면 과세"} placeholder={isFree ? "시가 상당액 (원)" : "시가 (원)"} />
+      )}
+      {!isFree && !isCollateral && (
         <CurrencyInput label="대가" value={form.psuConsideration} onChange={(v) => set({ psuConsideration: v })} />
       )}
       <ToggleCard

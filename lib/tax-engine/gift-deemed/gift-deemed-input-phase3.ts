@@ -258,9 +258,14 @@ export interface ListingGainInput {
 
 /** §42 재산사용·용역제공 */
 export interface PropertyServiceUseInput {
-  subType: "free_use" | "low_price" | "high_price"; // §32① 1·2·3호
-  marketValue: number; // 시가 (무상=시가상당액, 저가/고가=시가)
+  /** §32① 1·2·3호. collateral = 1호 가목(타인의 재산을 무상 담보로 제공하고 금전 등을 차입) */
+  subType: "free_use" | "low_price" | "high_price" | "collateral";
+  marketValue: number; // 시가 (무상=시가상당액, 저가/고가=시가). collateral은 읽지 않는다
   consideration?: number; // 대가 (저가·고가)
+  /** collateral — 차입금 (§32①1호 가목) */
+  loanAmount?: number;
+  /** collateral — 금전 등을 차입할 때 실제로 지급하였거나 지급할 이자 (§32①1호 가목) */
+  actualInterestPaid?: number;
   /** 증여일 — §43² 소급 1년 윈도의 기준일. 없으면 합산하지 않는다 */
   giftDate?: Date;
   /** §43²·영 §32의4 10호 — 1년 이내 같은 호 선행 이익. 무상(1천만원 기준)에서만 읽는다 */

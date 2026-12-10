@@ -159,6 +159,10 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
       // 행위시법 — 엔진(`property-service-use.ts`)도 같은 술어로 막는다. 이유를 바로 보이도록 입력 검사보다 앞.
       const eraErr = resolvePsuEraExclusion(form.giftDate || undefined);
       if (eraErr) return eraErr;
+      if (form.psuSubType === "collateral") {
+        if (parseAmount(form.psuLoanAmount) <= 0) return "차입금을 입력하세요";
+        break;
+      }
       if (parseAmount(form.psuMarketValue) <= 0) return form.psuSubType === "free_use" ? "시가 상당액을 입력하세요" : "시가를 입력하세요";
       break;
     }

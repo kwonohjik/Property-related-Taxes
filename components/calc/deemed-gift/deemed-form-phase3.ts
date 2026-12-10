@@ -101,9 +101,12 @@ export interface DeemedPhase3Fields {
   /** 요건 판정(S3) — §41의3⑨ 거짓·부정 방법 인정 여부(「모름」 없음, ⑧ 필수) */
   lgUnfairMethod: "" | "recognized" | "none";
   // 재산사용·용역 §42
-  psuSubType: "free_use" | "low_price" | "high_price";
+  psuSubType: "free_use" | "low_price" | "high_price" | "collateral";
   psuMarketValue: string;
   psuConsideration: string;
+  /** collateral — 영 §32①1호 가목 차입금·실제 지급이자 */
+  psuLoanAmount: string;
+  psuInterest: string;
   /** §43²·영 §32의4 10호 — 무상(1천만원 기준)에서만 쓰는 1년 이내 같은 호 선행 이익 표 */
   psuPriorSameClauseRows?: ScPriorTxRow[];
   /** §42③ — 특수관계인 간 거래(기본 true). 끄면 «거래관행상 정당한 사유» 칸 */
@@ -282,6 +285,8 @@ export const INITIAL_DEEMED_PHASE3: DeemedPhase3Fields = {
   psuSubType: "free_use",
   psuMarketValue: "",
   psuConsideration: "",
+  psuLoanAmount: "",
+  psuInterest: "",
   psuPriorSameClauseRows: undefined,
   psuRelated: true,
   psuJustifiable: false,

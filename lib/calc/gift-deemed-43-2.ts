@@ -59,7 +59,7 @@ export function activeSameClauseRowsKey(form: DeemedFormState): SameClauseRowsKe
     case "free_realestate":
       return "freePriorSameClauseRows";
     case "property_service_use":
-      return form.psuSubType === "free_use" ? "psuPriorSameClauseRows" : null;
+      return form.psuSubType === "free_use" || form.psuSubType === "collateral" ? "psuPriorSameClauseRows" : null;
     default:
       return null;
   }

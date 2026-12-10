@@ -193,8 +193,12 @@ export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput |
       return {
         type: "property_service_use",
         subType: form.psuSubType,
-        marketValue: parseAmount(form.psuMarketValue),
-        consideration: form.psuSubType === "free_use" ? undefined : parseAmount(form.psuConsideration),
+        // 가목(담보)은 시가가 아니라 차입금·실제이자로 계산한다 — 시가 칸은 보이지 않으므로 보내지 않는다
+        marketValue: form.psuSubType === "collateral" ? 0 : parseAmount(form.psuMarketValue),
+        consideration: form.psuSubType === "free_use" || form.psuSubType === "collateral" ? undefined : parseAmount(form.psuConsideration),
+        ...(form.psuSubType === "collateral"
+          ? { loanAmount: parseAmount(form.psuLoanAmount), actualInterestPaid: parseAmount(form.psuInterest) }
+          : {}),
         // §42③ — 비특수관계인의 정당한 사유는 칸이 보일 때만 싣는다(⑤와 같은 술어)
         isRelatedParty: form.psuRelated,
         hasJustifiableReason: form.psuRelated ? undefined : form.psuJustifiable,

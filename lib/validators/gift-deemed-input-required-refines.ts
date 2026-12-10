@@ -336,7 +336,8 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
       break;
     // #32 기타
     case "property_service_use":
-      need(data.marketValue > 0, ["marketValue"], "시가(시가 상당액)가 필요합니다 (§42)");
+      if (data.subType === "collateral") need((data.loanAmount ?? 0) > 0, ["loanAmount"], "차입금이 필요합니다 (영 §32①1호 가목)");
+      else need(data.marketValue > 0, ["marketValue"], "시가(시가 상당액)가 필요합니다 (§42)");
       break;
     case "value_increase":
       need(data.currentValue > 0, ["currentValue"], "사유발생일 현재 재산가액이 필요합니다 (§42의3)");
