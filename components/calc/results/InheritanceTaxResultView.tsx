@@ -47,6 +47,7 @@ import { DeductionBreakdownSection } from "./deduction-breakdown/DeductionBreakd
 import { AllocationBreakdownSection } from "./allocation-breakdown/AllocationBreakdownSection";
 import { TaxCreditBreakdownCard } from "@/components/calc/TaxCreditBreakdownCard";
 import { expandToggleClass, expandToggleLabel } from "./shared/ExpandToggleButton";
+import { IntangibleScheduleTable } from "./IntangibleScheduleTable";
 import { type InheritanceTaxResultViewProps } from "./InheritanceTaxResultView.types";
 import { useInheritanceResultDerived } from "./useInheritanceResultDerived";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
@@ -394,7 +395,8 @@ export function InheritanceTaxResultView({
                 {/* 전환사채등(§58의2)은 method가 standard_price라 category로 가른다 — 1호가목·2호다목 등 큰 가액 비교 근거 */}
                 {(vr.method === "deposit_statutory" ||
                   vr.method === "collective_investment_statutory" ||
-                  estateItems?.find((it) => it.id === vr.estateItemId)?.category === "convertible_bond") &&
+                  estateItems?.find((it) => it.id === vr.estateItemId)?.category === "convertible_bond" ||
+                  vr.intangibleSchedule != null) &&
                   vr.breakdown.length > 0 && (
                   <div className="mt-1 space-y-0.5" data-testid="valuation-breakdown">
                     {vr.breakdown.map((bd, k) => (
@@ -403,6 +405,7 @@ export function InheritanceTaxResultView({
                         <span className="text-right font-mono tabular-nums whitespace-nowrap">{formatKRW(bd.amount)}</span>
                       </div>
                     ))}
+                    {vr.intangibleSchedule && <IntangibleScheduleTable schedule={vr.intangibleSchedule} />}
                   </div>
                 )}
                 {vr.warnings.map((w, j) => (

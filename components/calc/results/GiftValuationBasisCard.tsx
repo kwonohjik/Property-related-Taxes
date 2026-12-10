@@ -28,6 +28,7 @@ import type {
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { PROPERTY_TYPE_LABEL } from "@/lib/calc/gift-valuation-besshi";
 import { toEstateItemTypeCode } from "@/components/calc/results/inheritance-filing-form-helpers";
+import { IntangibleScheduleTable } from "@/components/calc/results/IntangibleScheduleTable";
 
 export interface GiftValuationBasisCardProps {
   valuationResults: PropertyValuationResult[];
@@ -82,6 +83,7 @@ export function GiftValuationBasisCard({
             key={vr.estateItemId}
             valuatedAmount={vr.valuatedAmount}
             breakdown={vr.breakdown}
+            intangibleSchedule={vr.intangibleSchedule}
             name={resolveAssetName(itemMap.get(vr.estateItemId))}
           />
         ))}
@@ -104,10 +106,12 @@ function AssetBasis({
   name,
   valuatedAmount,
   breakdown,
+  intangibleSchedule,
 }: {
   name: string;
   valuatedAmount: number;
   breakdown: CalculationStep[];
+  intangibleSchedule?: PropertyValuationResult["intangibleSchedule"];
 }) {
   const [open, setOpen] = useState(false);
   const hasDetail = breakdown.length > 0;
@@ -149,6 +153,7 @@ function AssetBasis({
           {breakdown.map((step, i) => (
             <BasisRow key={i} step={step} />
           ))}
+          {intangibleSchedule && <IntangibleScheduleTable schedule={intangibleSchedule} />}
         </div>
       )}
     </div>

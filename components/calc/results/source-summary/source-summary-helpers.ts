@@ -14,6 +14,7 @@ import {
 } from "./source-summary-constants";
 import { resolveEngineValuatedAmount, resolveValuationMethod } from "@/lib/tax-engine/property-valuation";
 import { extractShares } from "@/lib/calc/stock-valuation-tool";
+import { injectIntangibleRemainingYears } from "@/lib/calc/estate-item-valuation";
 
 // ============================================================
 // 평가금액 도출 — Table A 평가금액 열
@@ -24,7 +25,9 @@ import { extractShares } from "@/lib/calc/stock-valuation-tool";
 //   §66 담보 하한을 제외 → 엔진 categoryTotals(valuatedAmount)와 어긋나 합계열 과소 표시.
 //   (avg×수량·V2 주식이 0/과소로 표시되던 버그 동시 해소)
 export function resolveValuation(item: EstateItem, deathDate?: string): number {
-  return resolveEngineValuatedAmount(item, deathDate); // 평가기준일 — 엔진과 같은 값 (U-18)
+  // 무체재산권은 잔존연수를 lib/calc가 합성해 엔진에 넘긴다(서버·사이드바와 같은 헬퍼). 폼 항목 그대로 넘기면
+  // 잔존연수 0으로 평가돼 연도별 확정수입은 엔진이 던지고, 종전 모드는 조용히 환산액 0이 된다.
+  return resolveEngineValuatedAmount(injectIntangibleRemainingYears(item, deathDate), deathDate); // 평가기준일 — 엔진과 같은 값 (U-18)
 }
 
 // ============================================================

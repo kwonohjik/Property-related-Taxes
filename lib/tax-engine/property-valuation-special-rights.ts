@@ -21,6 +21,7 @@ import type {
   SuperficiesStructureType,
   IntangibleIpType,
   IntangibleIncomeMode,
+  IntangibleSchedule,
 } from "./types/inheritance-gift.types";
 
 // ============================================================
@@ -167,9 +168,43 @@ export function resolveIntangibleRemainingYears(p: {
 
 const INTANGIBLE_INCOME_LABEL: Record<IntangibleIncomeMode, string> = {
   fixed: "미래 확정수입",
+  fixed_yearly: "연도별 미래 확정수입",
   avg3y: "직전 3년 평균",
   appraisal: "감정가액",
 };
+
+/**
+ * fixed_yearly 입력 배열 검증 코어 — ⑧(lib/calc)·⑫(Zod)·엔진 공용 단일 소스.
+ * 길이는 잔존연수 N과 정확히 같아야 한다(모자람·넘침·빈 칸 모두 차단 — 자동 보정 금지).
+ * 중간 0원은 허용(확정 수입이 끝난 해), 전부 0원은 차단(fixed가 수입 0을 막는 것과 일관).
+ * N=0(만료)이면 빈 배열만 통과 — 평가액 0.
+ */
+export function intangibleYearlyIncomesIssue(
+  incomes: readonly (number | null | undefined)[] | undefined,
+  years: number,
+): string | null {
+  const arr = incomes ?? [];
+  if (arr.length > years) {
+    return years === 0
+      ? "잔존연수가 0년이므로 연도별 수입금액을 입력할 수 없습니다."
+      : `잔존연수 ${years}년을 넘는 ${years + 1}년차 이후의 수입금액을 지워 주세요.`;
+  }
+  for (let i = 0; i < years; i++) {
+    const v = arr[i];
+    if (v == null) return `${i + 1}년차 수입금액을 입력하세요.`;
+    if (!Number.isInteger(v) || v < 0) return `${i + 1}년차 수입금액은 0 이상의 정수(원)로 입력하세요.`;
+  }
+  if (years > 0 && arr.every((v) => v === 0)) {
+    return "연도별 수입금액이 모두 0원입니다. 확정된 수입금액을 입력하세요.";
+  }
+  return null;
+}
+
+/** (1+10/100)ⁿ = 11ⁿ/10ⁿ 의 정확한 소수 문자열 (예: n=3 → "1.331") */
+function discountFactorString(n: number): string {
+  const digits = (11n ** BigInt(n)).toString().padStart(n + 1, "0");
+  return `${digits.slice(0, digits.length - n)}.${digits.slice(digits.length - n)}`;
+}
 
 /**
  * 무체재산권 평가 (§64·령§59⑤·규§19). 각 연도 수입금액 → 잔존연수 10% 현가환산(BigInt Σfloor).
@@ -206,26 +241,39 @@ export function evaluateIntangibleIp(item: EstateItem): PropertyValuationResult 
   }
 
   // 각 연도 수입금액 (명시 분기 — silent fallback 금지)
-  let income = 0;
-  if (item.intangibleIncomeMode === "avg3y") {
-    // prior3yYears는 validate 필수(≥1) — `?? 3` 자동 안분 금지 (no_silent_apportion_fallback)
-    income = Math.floor((item.intangiblePrior3yIncomeTotal ?? 0) / (item.intangiblePrior3yYears ?? 1));
-  } else if (item.intangibleIncomeMode === "fixed") {
-    income = item.intangibleAnnualIncome ?? 0;
-  }
   const years = Math.max(0, Math.min(20, Math.trunc(item.intangibleRemainingYears ?? 0)));
+  let incomes: number[];
+  let income = 0; // 균등 모드의 각 연도 수입금액(표시용) — fixed_yearly는 합계를 따로 계산
+  if (item.intangibleIncomeMode === "fixed_yearly") {
+    // 길이·빈 칸·음수 위반은 `?? 0`으로 조용히 합산하지 않고 던진다(자동 보정 금지) — ⑧·⑫가 먼저 차단
+    const issue = intangibleYearlyIncomesIssue(item.intangibleYearlyIncomes, years);
+    if (issue) throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, `무체재산권 연도별 수입금액: ${issue}`);
+    incomes = (item.intangibleYearlyIncomes ?? []).map((v) => v as number);
+  } else {
+    if (item.intangibleIncomeMode === "avg3y") {
+      // prior3yYears는 validate 필수(≥1) — `?? 3` 자동 안분 금지 (no_silent_apportion_fallback)
+      income = Math.floor((item.intangiblePrior3yIncomeTotal ?? 0) / (item.intangiblePrior3yYears ?? 1));
+    } else if (item.intangibleIncomeMode === "fixed") {
+      income = item.intangibleAnnualIncome ?? 0;
+    }
+    incomes = Array.from({ length: years }, () => income);
+  }
 
-  // Σ floor(income × 10ⁿ / 11ⁿ) — 할인율 10% = 분수 11/10, 각 항 BigInt floor
+  // Σ floor(income_n × 10ⁿ / 11ⁿ) — 할인율 10% = 분수 11/10, 각 항 BigInt floor
   let sum = 0n;
   let num = 1n;
   let den = 1n;
-  const incBig = BigInt(income);
+  const rows: IntangibleSchedule["rows"] = [];
   for (let n = 1; n <= years; n++) {
     num *= 10n;
     den *= 11n;
-    sum += (incBig * num) / den;
+    const pv = (BigInt(incomes[n - 1]) * num) / den;
+    sum += pv;
+    rows.push({ n, income: incomes[n - 1], discountFactor: discountFactorString(n), presentValue: Number(pv) });
   }
   const converted = Number(sum);
+  const isYearly = item.intangibleIncomeMode === "fixed_yearly";
+  const incomeTotal = incomes.reduce((a, b) => a + b, 0);
 
   // §64 1호 MAX (양방향) — method 라벨 일치
   const byCost = item.intangibleAcquisitionCost ?? 0;
@@ -236,7 +284,9 @@ export function evaluateIntangibleIp(item: EstateItem): PropertyValuationResult 
     ? INTANGIBLE_INCOME_LABEL[item.intangibleIncomeMode]
     : "미선택";
   const breakdown: CalculationStep[] = [
-    { label: `각 연도 수입금액 (${modeLabel})`, amount: income, lawRef: VALUATION.INTANGIBLE_IP },
+    isYearly
+      ? { label: `각 연도 수입금액 합계 (${modeLabel} ${years}개년)`, amount: incomeTotal, lawRef: VALUATION.INTANGIBLE_IP }
+      : { label: `각 연도 수입금액 (${modeLabel})`, amount: income, lawRef: VALUATION.INTANGIBLE_IP },
     {
       label: `잔존연수 ${years}년(20년 한도) · 할인율 10% 현재가치 환산 합계`,
       amount: converted,
@@ -252,12 +302,23 @@ export function evaluateIntangibleIp(item: EstateItem): PropertyValuationResult 
   }
   breakdown.push({ label: "평가액", amount: valuatedAmount });
 
+  const warnings = ["무체재산권 보충적 평가 — 수입금액·존속기간·감정 여부 확인 권장"];
+  if (isYearly && years === 0) warnings.push("잔존연수가 0년(존속기간 만료)이라 환산액이 0원입니다.");
+
   return {
     estateItemId: item.id,
     method,
     valuatedAmount,
     breakdown,
-    warnings: ["무체재산권 보충적 평가 — 수입금액·존속기간·감정 여부 확인 권장"],
+    warnings,
+    intangibleSchedule: {
+      mode: item.intangibleIncomeMode ?? "fixed",
+      discountRatePercent: 10,
+      years,
+      rows,
+      incomeTotal,
+      presentValueTotal: converted,
+    },
   };
 }
 
