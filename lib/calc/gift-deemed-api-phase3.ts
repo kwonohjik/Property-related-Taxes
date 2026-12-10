@@ -503,6 +503,9 @@ export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput |
                   ...(settleDividendOn ? { distributableProfit: parseAmount(y.distributableProfit) } : {}),
                 })),
                 ...(settleDividendOn ? { dividendIncome: parseAmount(form.boSettleDividendIncome) } : {}),
+                ...(form.boSettleShow453 && parseAmount(form.boSettle453Profit) > 0
+                  ? { concurrent45_3Profit: parseAmount(form.boSettle453Profit) }
+                  : {}),
                 initialDeemedValue: parseAmount(form.boInitialDeemedValue),
                 initialTaxPaid: parseAmount(form.boInitialTaxPaid),
                 filedOnTime: form.boSettleFiledOnTime,

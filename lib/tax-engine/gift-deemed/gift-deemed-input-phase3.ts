@@ -677,6 +677,11 @@ export interface BusinessOpportunitySettlementInput {
   years: BusinessOpportunityYear[];
   /** 개시사업연도 말일부터 정산 신고기한까지 수증자가 받은 배당소득 합계 — 영 §34의4⑥ */
   dividendIncome?: number;
+  /**
+   * 동시적용연도(§45의3·§45의4 과세요건을 모두 충족하는 사업연도)의 §45의3 증여의제이익 합계 — 사업기회로부터 발생한 매출분 한정.
+   * 정산은 법 ③ 계산식 금액과 이 금액 중 큰 금액에 대한 증여세액으로 차액을 계산한다(기획재정부 재산세제과-882, 2019.12.27.).
+   */
+  concurrent45_3Profit?: number;
   /** 당초 증여의제이익(법 ①) — 법 ③ 단서(환급) 요건 비교 */
   initialDeemedValue: number;
   /** 법 ②에 따라 납부한 당초 증여세액 — 차감·환급 한도 */

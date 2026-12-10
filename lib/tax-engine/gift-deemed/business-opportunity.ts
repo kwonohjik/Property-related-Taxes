@@ -137,6 +137,9 @@ export function calcBusinessOpportunityGift(input: BusinessOpportunityInput): De
           { label: "정산 — 같은 기간 법인세 납부세액 중 상당액 합계", amount: settlement.corpTaxEquivalentTotal, lawRef: GIFT.BUSINESS_OPPORTUNITY_DECREE },
           { label: "정산 — 배당소득 공제", amount: settlement.dividendDeduction, lawRef: GIFT.BUSINESS_OPPORTUNITY_DECREE },
           { label: "정산증여의제이익", amount: settlement.settlementValue, lawRef: GIFT.BUSINESS_OPPORTUNITY, note: "§45의4③ 정산 — 증여세 차액은 결과 카드" },
+          ...(settlement.concurrent45_3Profit !== undefined
+            ? [{ label: "정산 — 세액 계산 기준 금액(정산증여의제이익과 동시적용연도 §45의3 이익 중 큰 금액)", amount: settlement.appliedValue, lawRef: GIFT.BUSINESS_OPPORTUNITY, note: "기획재정부 재산세제과-882 (2019.12.27.)" }]
+            : []),
         ]
       : [{ label: "증여재산가액", amount: value, lawRef: GIFT.BUSINESS_OPPORTUNITY, note: "§45의4 사업기회 제공 — 개시사업연도 종료일 증여" }]),
   ];

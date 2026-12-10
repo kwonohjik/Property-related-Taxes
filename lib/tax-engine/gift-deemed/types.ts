@@ -677,6 +677,9 @@ export interface BusinessOpportunitySettlementDetail {
   dividendDeduction: number;
   /** 정산증여의제이익 */
   settlementValue: number;
+  /** 동시적용연도 §45의3 이익(입력 시) · 세액 계산 기준 금액 = 둘 중 큰 금액(재산세제과-882) */
+  concurrent45_3Profit?: number;
+  appliedValue: number;
   initialDeemedValue: number;
   /** 정산 증여세 산출세액(§55①2호 과세표준 · §56 세율) */
   computedTax: number;

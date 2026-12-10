@@ -1,7 +1,7 @@
 "use client";
 
 /** §45의4③ 정산 입력 — 개시사업연도 값은 위 섹션을 그대로 쓰고, 그 다음 사업연도부터 정산사업연도까지 한 행씩 받는다.
- *  입력 순서 = 엔진 순서: 제공일(정산사업연도 판정) → 사업연도별 이익·법인세 상당액 → 배당 공제(영 ⑥) → 당초 신고분 → 신고 기한. */
+ *  입력 순서 = 엔진 순서: 제공일(정산사업연도 판정) → 사업연도별 이익·법인세 상당액 → 배당 공제(영 ⑥) → §45의3 동시적용연도 큰 금액 → 당초 신고분 → 신고 기한. */
 
 import { Button } from "@/components/ui/button";
 import { DateInput } from "@/components/ui/date-input";
@@ -141,7 +141,26 @@ export function BusinessOpportunitySettlementFields({ form, set, firstSection }:
         </ToggleCard>
       </ToneCard>
 
-      <ToneCard tone="amber" sectionNum={firstSection + 2} title="당초 신고분 · 정산 신고 (법 §45의4③⑤)" bodyClassName="space-y-3">
+      <ToneCard tone="violet" sectionNum={firstSection + 2} title="§45의3 동시적용연도 (기획재정부 재산세제과-882)" bodyClassName="space-y-3">
+        <ToggleCard
+          tone="violet"
+          checked={form.boSettleShow453}
+          onCheckedChange={(v) => set({ boSettleShow453: v })}
+          title="개시사업연도~정산사업연도 중 §45의3(일감몰아주기) 과세요건도 충족하는 사업연도가 있음"
+          description="정산은 위 계산식 금액과 그 사업연도의 §45의3 이익 중 큰 금액에 대한 증여세액으로 차액을 계산합니다"
+          data-testid="bo-settle-453-toggle"
+        >
+          <CurrencyInput
+            label="동시적용연도 §45의3 증여의제이익 합계"
+            value={form.boSettle453Profit}
+            onChange={(v) => set({ boSettle453Profit: v })}
+            hint="사업기회로부터 발생한 매출분에 한정해 계산한 §45의3 이익 — 동시적용연도가 둘 이상이면 합계"
+            data-testid="bo-settle-453-profit"
+          />
+        </ToggleCard>
+      </ToneCard>
+
+      <ToneCard tone="amber" sectionNum={firstSection + 3} title="당초 신고분 · 정산 신고 (법 §45의4③⑤)" bodyClassName="space-y-3">
         <CurrencyInput
           label="당초 증여의제이익"
           value={form.boInitialDeemedValue}
@@ -153,7 +172,11 @@ export function BusinessOpportunitySettlementFields({ form, set, firstSection }:
           label="당초 납부한 증여세액"
           value={form.boInitialTaxPaid}
           onChange={(v) => set({ boInitialTaxPaid: v })}
-          hint="법 §45의4②에 따라 납부한 세액 — 없으면 0"
+          hint={
+            form.boSettleShow453
+              ? "법 §45의4②에 따라 납부한 세액 + 동시적용연도에 §43으로 §45의3을 적용해 낸 증여세액 — 없으면 0"
+              : "법 §45의4②에 따라 납부한 세액 — 없으면 0"
+          }
           data-testid="bo-initial-tax-paid"
         />
         <ToggleCard
