@@ -99,13 +99,17 @@ export function filterInheritancePriorGiftCandidates(
     }
 
     // 상증법 §13① — 피상속인이 증여한 재산만 가산. 반대편 부모 이력은 근거(이력 관계·주민등록번호상 성별)와 탈출 경로를 적어 제외
+    // 동시증여 이력은 주 건 donor로만 판정해 레코드째 빠지므로, 후보 카드의 「동시증여 추가 건은 옮기지 않습니다」 안내를 여기에 옮긴다
     if (isOppositeParentOfDecedent(input.donor, decedentGender)) {
       const donorLabel = input.donor === "father" ? "부" : "모";
       const genderLabel = decedentGender === "male" ? "남성" : "여성";
+      const simultaneousNote = hasSimultaneousGiftForms(input)
+        ? " 이 이력의 동시증여 추가 건은 옮기지 않습니다 — 피상속인이 증여한 추가 건이 있으면 「직접 입력하기」로 넣으세요."
+        : "";
       warnings.push({
         calculationId: record.id,
         reason: "not_decedent_parent",
-        message: `${record.title}: ${donorLabel} 증여 이력 — 이력의 증여자 관계(${donorLabel})가 피상속인 성별(주민등록번호상 ${genderLabel})과 맞지 않아 제외했습니다. 실제로 피상속인이 증여했다면 「직접 입력하기」로 넣으세요.`,
+        message: `${record.title}: ${donorLabel} 증여 이력 — 이력의 증여자 관계(${donorLabel})가 피상속인 성별(주민등록번호상 ${genderLabel})과 맞지 않아 제외했습니다. 실제로 피상속인이 증여했다면 「직접 입력하기」로 넣으세요.${simultaneousNote}`,
       });
       continue;
     }

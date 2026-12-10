@@ -208,4 +208,63 @@ describe("RO2612 별건 4 — 피상속인 성별로 반대편 부모 이력 제
     expect(candidates).toHaveLength(0);
     expect(warnings.map((w) => [w.calculationId, w.reason])).toEqual([["rM", "excluded"]]);
   });
+
+  // 리뷰 지적(2026-12-10): 동시증여 이력은 주 건 donor로만 판정해 레코드째 제외된다. 그러면 후보 카드의
+  // 「동시증여 추가 건은 옮기지 않습니다 — 직접 입력」 안내도 함께 사라져, 같은 날 피상속인이 직접 한 추가 건(§13① 가산 대상)을
+  // 알릴 곳이 없어진다 → 제외 사유 문구에 같은 안내를 덧붙인다. 추가 건이 없는 이력의 문구는 위 verbatim 단언 그대로.
+  const SIMULTANEOUS_TAIL =
+    " 이 이력의 동시증여 추가 건은 옮기지 않습니다 — 피상속인이 증여한 추가 건이 있으면 「직접 입력하기」로 넣으세요.";
+
+  function simultaneousRecord(id: string, mainDonor: GiftDonorRelation, subDonor: GiftDonorRelation): CalculationRecord {
+    return buildRecord({
+      id,
+      title: id,
+      inputData: {
+        giftDate: "2022-03-01",
+        donor: mainDonor,
+        donorRelation: "lineal_ascendant_adult",
+        simultaneousGiftForms: [{ donor: subDonor, donorRelation: "lineal_ascendant_adult" }],
+      },
+    });
+  }
+
+  it("동시증여 이력(주 건 모 + 추가 건 부) × 남성 피상속인 — 제외 문구에 추가 건 안내를 덧붙인다", () => {
+    const { candidates, warnings } = filterInheritancePriorGiftCandidates(
+      [simultaneousRecord("SIM", "mother", "father")],
+      "2025-06-01",
+      [],
+      "male",
+    );
+    expect(candidates).toHaveLength(0);
+    expect(warnings).toEqual([
+      {
+        calculationId: "SIM",
+        reason: "not_decedent_parent",
+        message:
+          "SIM: 모 증여 이력 — 이력의 증여자 관계(모)가 피상속인 성별(주민등록번호상 남성)과 맞지 않아 제외했습니다. 실제로 피상속인이 증여했다면 「직접 입력하기」로 넣으세요." +
+          SIMULTANEOUS_TAIL,
+      },
+    ]);
+  });
+
+  it("동시증여 이력(주 건 부 + 추가 건 모) × 여성 피상속인 — 같은 안내", () => {
+    const { warnings } = filterInheritancePriorGiftCandidates(
+      [simultaneousRecord("SIM", "father", "mother")],
+      "2025-06-01",
+      [],
+      "female",
+    );
+    expect(warnings.map((w) => w.reason)).toEqual(["not_decedent_parent"]);
+    expect(warnings[0].message.endsWith(SIMULTANEOUS_TAIL)).toBe(true);
+  });
+
+  it("동시증여 이력 × 성별 모름 — 현행대로 후보에 남고 카드 안내 플래그(hasSimultaneousGifts)를 유지", () => {
+    const { candidates, warnings } = filterInheritancePriorGiftCandidates(
+      [simultaneousRecord("SIM", "mother", "father")],
+      "2025-06-01",
+      [],
+    );
+    expect(warnings).toEqual([]);
+    expect(candidates.map((c) => [c.calculationId, c.hasSimultaneousGifts])).toEqual([["SIM", true]]);
+  });
 });
