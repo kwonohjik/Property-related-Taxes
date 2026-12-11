@@ -381,11 +381,12 @@ describe("[M-C] 이력에서 불러온 영리법인 행 — 이력 ⑩a 보호",
     expect(autoNote(d)).toBe(true);
     await close(d);
     cleanup();
-    // 이력 ⑩a를 지운 뒤 다시 열어도 같다(cgct는 hasUserEditedFields 키가 아니라 링크 유지 · 영리법인 0은 자동)
+    // 이력 ⑩a를 지운 뒤 다시 열어도 같다(영리법인 0은 자동). 별건 P-2(2026-12-12)부터 ⑩a는 hasUserEditedFields 키라 지우면 링크도 풀린다
+    // — 일반 이력 행 giftTaxPaid를 지울 때와 같다(종전 단언 「링크 유지」 반전). 표시값·자동 안내는 그대로다.
     render(<Harness heirs={HEIRS_C} initial={[corpHistoryRow()]} onChange={on} />);
     d = await open();
     fireEvent.change(corpField(d), { target: { value: "" } });
-    expect(last(on)[0].sourceCalculationId).toBeTruthy();
+    expect(last(on)[0]).toMatchObject({ corporateGiftComputedTax: 0, priorGiftTaxSource: "auto", sourceCalculationId: undefined });
     await close(d);
     d = await open();
     expect(corpField(d).value).toBe("50,000,000");
@@ -588,6 +589,60 @@ describe("[M-P] 수증자를 잃은 행 — 지우는 순간 auto 보정 · 그 
       await close(d);
     }
     expect(shown).toEqual([true, false, false, false]);
+  });
+});
+
+// ───────────── 이력 행 표시 — 수증자 없음 안내 문구(사용자 결정 P-1) · 영리법인 ⑩a 직접 입력 배지(P-2) ─────────────
+
+describe("[P] 이력에서 불러온 행 — 안내 문구·배지", () => {
+  const historyNotice = (d: HTMLElement) => within(d).queryByTestId("gift-donee-unselected-history-notice");
+  const badge = () => screen.getByTestId("prior-gift-table-row-0").textContent?.includes("📋 이력 기반") ?? false;
+
+  it("P-1 전제: 수증자 없는 앞 회차 행은 같은 수증자 뒤 회차 자동 계산에서 빠진다 — 20,000,000(빠짐) vs 40,000,000(합산)", () => {
+    const first = { giftDate: "2020-03-01", giftAmount: 3 * EOK, giftTaxPaid: 40_000_000, isHeir: true, doneeRelation: "lineal_descendant", sourceCalculationId: "rec1", giftTaxBase: 2.5 * EOK } as PriorGift;
+    const second = iRow({ giftDate: "2022-03-01", giftAmount: 2 * EOK, giftTaxPaid: 0, priorGiftTaxBaseInputMode: undefined });
+    expect(autoComputePriorGiftTaxInList([first, second], 1)).toBe(20_000_000);
+    expect(autoComputePriorGiftTaxInList([{ ...first, doneeId: "h1" }, second], 1)).toBe(40_000_000);
+  });
+
+  it("P-1: 수증자 없는 이력 행은 이력용 안내만 · 수증자를 고르면 안내 없음(배지 유지) · 가액을 고쳐 배지가 지워지면 종전 M-2 안내", async () => {
+    const row = { ...historyRow(R2), doneeId: undefined };
+    expect(row.sourceCalculationId).toBeTruthy();
+    const on = vi.fn();
+    render(<Harness initial={[row]} onChange={on} />);
+    const d = await open();
+    expect(historyNotice(d)).not.toBeNull();
+    expect(noDoneeNotice(d)).toBeNull();
+    expect(badge()).toBe(true);
+    donee(d, "h1");
+    expect(historyNotice(d)).toBeNull();
+    expect(noDoneeNotice(d)).toBeNull();
+    expect(last(on)[0].sourceCalculationId).toBeTruthy();
+    donee(d, "");
+    expect(historyNotice(d)).not.toBeNull();
+    amt(d, 2.5 * EOK);
+    expect(last(on)[0].sourceCalculationId).toBeUndefined();
+    expect(historyNotice(d)).toBeNull();
+    expect(noDoneeNotice(d)).not.toBeNull();
+    await close(d);
+    expect(badge()).toBe(false);
+  });
+
+  it("P-2: 영리법인 이력 행에 ⑩a를 직접 치면 배지가 지워진다(일반 행 기납부와 같다) · 같은 값이면 유지 · 친 값 33,000,000은 다시 열어 가액을 고쳐도 유지", async () => {
+    const on = vi.fn();
+    render(<Harness heirs={HEIRS_C} initial={[corpHistoryRow()]} onChange={on} />);
+    let d = await open();
+    donee(d, "corp-1");
+    fireEvent.change(corpField(d), { target: { value: "40,000,000" } });
+    expect(last(on)[0].sourceCalculationId).toBeTruthy();
+    fireEvent.change(corpField(d), { target: { value: "33,000,000" } });
+    expect(last(on)[0]).toMatchObject({ corporateGiftComputedTax: 33_000_000, priorGiftTaxSource: "manual", sourceCalculationId: undefined });
+    await close(d);
+    expect(badge()).toBe(false);
+    d = await open();
+    amt(d, 3.1 * EOK);
+    expect(last(on)[0].corporateGiftComputedTax).toBe(33_000_000);
+    expect(inhFinalTax([last(on)[0]], 5 * EOK, HEIRS_C)).toBe(18_430_000);
   });
 });
 
