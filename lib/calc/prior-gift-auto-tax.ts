@@ -514,7 +514,8 @@ export function isUserEnteredPriorGiftBaseTax(g: PriorGift): boolean {
  *     저장값에 구별 표지가 없다.
  *   - 영리법인: 0·빈칸은 false(진입 자동값 복원), 그 밖에는 어느 시기 추정값도 아니면 true.
  *   - 그 밖: 목록 갱신(`refreshAggregatedPriorGiftTaxes`)과 같은 `isAutoPriorGiftTax`의 반대. 남은 결함(결정 L1-2, 의도된 동작 아님):
- *     예전 산식으로 채운 자동값도 true다 — 상속 모드에는 자동 채움 표지가 없다.
+ *     예전 산식으로 채운 자동값도 true다 — 상속 모드에는 자동 채움 표지가 없다. 1단계에서 수증 상속인을 지워
+ *     (`pruneOrphanHeirReferences`) doneeId가 빠진 목록 합산 자동값도 단건 자동값과 달라 true다(같은 별건).
  */
 export function isUserEnteredPriorGiftTax(gifts: PriorGift[], index: number): boolean {
   const g = gifts[index];

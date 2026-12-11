@@ -77,14 +77,14 @@ const CHILD = { id: "h1", relation: "child", name: "자녀", birthDate: "1990-01
 const SPOUSE = { id: "sp", relation: "spouse", name: "배우자", birthDate: "1960-01-01", residentNumber: "6001012000000" } as unknown as Heir;
 const HEIRS = [SPOUSE, CHILD];
 
-function Harness({ initial, onChange, mode = "inheritance" }: { initial: PriorGift[]; onChange: (g: PriorGift[]) => void; mode?: "inheritance" | "gift" }) {
+function Harness({ initial, onChange, mode = "inheritance", heirs = HEIRS }: { initial: PriorGift[]; onChange: (g: PriorGift[]) => void; mode?: "inheritance" | "gift"; heirs?: Heir[] }) {
   const [gifts, setGifts] = useState<PriorGift[]>(initial);
   return (
     <PriorGiftInput
       gifts={gifts}
       onChange={(g) => { onChange(g); setGifts(g); }}
       mode={mode}
-      heirs={HEIRS}
+      heirs={heirs}
       currentDeathDate={DEATH}
       currentGiftDate={CUR_GIFT}
       currentDonor="father"
@@ -115,13 +115,13 @@ function giftPath(row: PriorGift) {
 }
 
 /** 상속 모드 운영 경로 결정세액 — ⑧·⑫가 막으면 그 문구 */
-function inhFinalTax(rows: PriorGift[], land: number): number | string {
+function inhFinalTax(rows: PriorGift[], land: number, heirs: Heir[] = HEIRS): number | string {
   const gifts = normalizeInheritancePriorGifts(rows);
   const input = JSON.parse(JSON.stringify({
     decedentType: "resident", deathDate: DEATH, estateItems: [{ id: "land", category: "real_estate_land", name: "토지", marketValue: land }],
     debtItems: [], funeralExpense: 0, funeralIncludesBongan: false, debts: 0, exemptions: [],
-    preGiftsWithin10Years: gifts, heirs: HEIRS,
-    deductionInput: { heirs: HEIRS, netFinancialAssets: 0, cohabitHouseStdPrice: 0, farmingAssetValue: 0, familyBusinessValue: 0 },
+    preGiftsWithin10Years: gifts, heirs,
+    deductionInput: { heirs, netFinancialAssets: 0, cohabitHouseStdPrice: 0, farmingAssetValue: 0, familyBusinessValue: 0 },
     creditInput: { priorGifts: gifts, isFiledOnTime: true },
   })) as InheritanceTaxInput;
   const v8 = validateInheritanceTaxInput(input);
@@ -404,5 +404,56 @@ describe("[L1-H] 상속 모드 이력 행 — 가액을 고치면 종전대로 �
     expect(autoNote(d)).toBe(false);
     amt(d, 2.1 * EOK);
     expect(last(on)[2].giftTaxPaid).toBe(32_000_000);
+  });
+});
+
+// ─────────────────── 다시 연 대화상자에서 수증자 유형을 바꿀 때 (RO2612 별건 L1 리뷰 반영) ───────────────────
+
+describe("[L1-T] 다시 열어 수증자를 영리법인 ↔ 일반 수증자로 바꾸면 유형 전환 정리·자동값을 적용한다", () => {
+  // 사용자가 친 값은 giftTaxPaid(일반) 또는 ⑩a corporateGiftComputedTax(영리법인) 한 칸이다. 유형이 바뀌면 그 칸은 쓰이지 않고
+  // 다른 칸이 보이므로, 직접 친 값을 지키는 플래그(userTouchedTax)로 유형 전환 patch까지 건너뛰면 안 된다.
+  // 수정 전(d3bddd69d) 실측: (A) 영리법인으로 바꿔도 giftTaxPaid 35,000,000·「직접 입력」 모드·과세표준 1.5억이 남아 ⑧이
+  //   「giftTaxPaid는 0이어야 합니다」로 막는데 기납부 칸은 숨겨지고 ⑩a는 빈칸 — 화면에서 고칠 칸이 없다.
+  //   (B) 자녀로 바꿔도 giftTaxPaid 0(⑩a 33,000,000은 쓰이지 않음)·「자동계산」 안내 없음·⑧ 통과 — §28 공제 대상 기납부가 조용히 0.
+  const CORP = { id: "corp-1", relation: "corporate", name: "법인", isForProfit: true } as unknown as Heir;
+  const HEIRS_C = [SPOUSE, CHILD, CORP];
+  const donee = (d: HTMLElement, id: string) => fireEvent.change(within(d).getByTestId("gift-donee-select"), { target: { value: id } });
+
+  it("(A) 자녀 행(「직접 입력」 과세표준 1.5억 · 직접 친 기납부 35,000,000)을 다시 열어 영리법인 → 정리 patch + ⑩a 자동값 30,000,000 · 토지 20억 47,530,000(수정 전 ⑧ 차단) · 가액도 다시 계산", async () => {
+    const on = vi.fn();
+    render(<Harness heirs={HEIRS_C} initial={[iRow({ giftAmount: 2 * EOK, priorGiftTaxBaseInputMode: "manual", giftTaxBase: 1.5 * EOK, giftTaxPaid: 35_000_000 })]} onChange={on} />);
+    const d = await open();
+    donee(d, "corp-1");
+    const row = last(on)[0];
+    expect(row).toMatchObject({ beneficiaryType: "corporate", giftTaxPaid: 0, corporateGiftComputedTax: 30_000_000 });
+    expect(row.giftTaxBase).toBeUndefined();
+    expect(row.priorGiftTaxBaseInputMode).toBeUndefined();
+    expect(inhFinalTax([row], 20 * EOK, HEIRS_C)).toBe(47_530_000); // ⑧·⑫ 통과 실측
+    // 수정 전 이 경로가 만든 행 — ⑧이 막는데 기납부 칸은 영리법인이라 숨겨져 화면에서 고칠 칸이 없다
+    const stale = { ...row, giftTaxPaid: 35_000_000, priorGiftTaxBaseInputMode: "manual", giftTaxBase: 1.5 * EOK, corporateGiftComputedTax: undefined } as PriorGift;
+    expect(inhFinalTax([stale], 20 * EOK, HEIRS_C)).toMatch(/giftTaxPaid는 0이어야 합니다/);
+    amt(d, 3 * EOK);
+    expect(last(on)[0].corporateGiftComputedTax).toBe(autoComputePriorGiftTax(3 * EOK, undefined, "2020-06-01"));
+  });
+
+  it("(B) 영리법인 행(직접 친 ⑩a 33,000,000)을 다시 열어 자녀 → 기납부 자동값 20,000,000 · 「자동계산」 안내 · 토지 20억 43,650,000(수정 전 기납부 0 → 63,050,000) · 가액도 다시 계산", async () => {
+    const on = vi.fn();
+    const corpRow = { giftDate: "2020-06-01", isHeir: false, doneeId: "corp-1", beneficiaryType: "corporate", giftAmount: 2 * EOK, giftTaxPaid: 0, corporateGiftComputedTax: 33_000_000 } as PriorGift;
+    render(<Harness heirs={HEIRS_C} initial={[corpRow]} onChange={on} />);
+    const d = await open();
+    donee(d, "h1");
+    expect(last(on)[0]).toMatchObject({ beneficiaryType: "heir", doneeRelation: "lineal_descendant", giftTaxPaid: 20_000_000 });
+    expect(autoNote(d)).toBe(true);
+    // 토지 20억 결정세액 — 수정 전 이 경로가 만든 기납부 0 행은 ⑧ 통과로 조용히 다르다
+    expect([inhFinalTax([last(on)[0]], 20 * EOK, HEIRS_C), inhFinalTax([{ ...last(on)[0], giftTaxPaid: 0 }], 20 * EOK, HEIRS_C)]).toEqual([43_650_000, 63_050_000]);
+    amt(d, 3 * EOK);
+    expect(last(on)[0].giftTaxPaid).toBe(40_000_000);
+  });
+
+  it("형제 안전망 — 유형이 그대로인 수증자 변경(자녀 → 배우자)은 직접 친 기납부 35,000,000 유지(IB2와 같은 결정)", async () => {
+    const on = vi.fn();
+    render(<Harness heirs={HEIRS_C} initial={[iRow({ giftAmount: 2 * EOK, giftTaxPaid: 35_000_000 })]} onChange={on} />);
+    donee(await open(), "sp");
+    expect(last(on)[0]).toMatchObject({ doneeId: "sp", doneeRelation: "spouse", giftTaxPaid: 35_000_000 });
   });
 });

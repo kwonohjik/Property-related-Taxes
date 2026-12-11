@@ -140,12 +140,12 @@ export function GiftRowEditor({
   const historyTaxLocked = Boolean(gift.sourceCalculationId) && !isCorporate;
 
   /**
-   * 자동계산 세액 patch (mirror) — userTouchedTax 미터치 시에만 적용.
+   * 자동계산 세액 patch (mirror) — userTouchedTax 미터치 시에만 적용. force: 영리법인 ↔ 일반 수증자 전환 — 직접 친 칸(giftTaxPaid·⑩a)이 쓰이지 않게 되므로 정리·자동값을 적용(별건 L1 리뷰).
    *   영리법인: corporateGiftComputedTax(§3의2② 산출세액 상당액)·giftTaxPaid=0·giftTaxBase=undefined
    *   그 외(상속인·수유자·비영리법인): giftTaxPaid
    */
-  function computeTaxPatch(next: PriorGift): Partial<PriorGift> {
-    if (userTouchedTax) return {};
+  function computeTaxPatch(next: PriorGift, force = false): Partial<PriorGift> {
+    if (userTouchedTax && !force) return {};
     if (historyTaxLocked && next.beneficiaryType !== "corporate" && !hasUserEditedFields(gift, next)) return {};
     // 같은 수증자 앞 증여가 목록에 있으면 §47② 합산 세액 − 앞 회차 세액 (서면4팀-1833)
     const tax = siblings
@@ -222,10 +222,12 @@ export function GiftRowEditor({
       beneficiaryType: deriveBeneficiaryTypeFromHeir(selectedHeir),
       doneeRelation: deriveDoneeRelationFromHeir(selectedHeir.relation),
     };
+    const crossesCorporate = (corePatch.beneficiaryType === "corporate") !== isCorporate;
+    if (crossesCorporate) setUserTouchedTax(false);
     set({
       ...corePatch,
       ...marriageBirthCleanup(corePatch.doneeRelation),
-      ...computeTaxPatch({ ...gift, ...corePatch }),
+      ...computeTaxPatch({ ...gift, ...corePatch }, crossesCorporate),
     });
   }
 

@@ -85,4 +85,17 @@ describe("isUserEnteredPriorGiftTax — 상속 모드 기납부 증여세·영�
     const next = [{ ...rows[0], giftAmount: 110_000_000 }, rows[1], rows[2]];
     expect(refreshAggregatedPriorGiftTaxes(rows, next)[2].giftTaxPaid).toBe(32_000_000);
   });
+
+  it("남은 결함 L1-2 같은 별건 — 의도된 동작 아님: 수증 상속인을 지워 doneeId가 빠진 2회차 합산 자동값 35,000,000은 true", () => {
+    // 1단계 상속인 삭제 → pruneOrphanHeirReferences가 doneeId를 지운다. 같은 수증자로 묶이지 않아 자동값이 단건 20,000,000이 되고,
+    // 저장된 35,000,000은 「사용자 값」으로 분류된다 — 다시 열어 수증자·가액을 고쳐도 재계산하지 않고 목록 갱신도 건너뛴다.
+    // 상속 모드 자동 채움 표지 필드(별건)가 생기면 함께 해소된다. 고치면 이 단언을 false로 바꾼다.
+    const r0 = iRow({ giftDate: "2018-01-01", giftAmount: 1 * EOK, giftTaxPaid: 5_000_000 });
+    const r1 = iRow({ giftTaxPaid: 35_000_000 });
+    expect(autoComputePriorGiftTaxInList([r0, r1], 1)).toBe(35_000_000);
+    expect(isUserEnteredPriorGiftTax([r0, r1], 1)).toBe(false);
+    const pruned = [r0, r1].map((g) => ({ ...g, doneeId: undefined }));
+    expect(autoComputePriorGiftTaxInList(pruned, 1)).toBe(20_000_000);
+    expect(isUserEnteredPriorGiftTax(pruned, 1)).toBe(true);
+  });
 });
