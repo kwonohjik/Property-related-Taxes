@@ -12,6 +12,14 @@ import { isRulingSelfCounterpartyInForce } from "@/lib/tax-engine/gift-deemed/sp
 import { scRulingSelfPreAmendmentReason } from "@/lib/tax-engine/gift-deemed/specific-corp-era";
 import { resolvePsuEraExclusion } from "@/lib/tax-engine/gift-deemed/property-service-use-era";
 import { resolveRcEraExclusion } from "@/lib/tax-engine/gift-deemed/related-corp-era";
+import { validateOwnershipGraph } from "@/lib/tax-engine/gift-deemed/related-corp-ownership-graph";
+import { formatGraphError } from "@/lib/tax-engine/gift-deemed/related-corp-graph-errors";
+import { GIFT } from "@/lib/tax-engine/legal-codes/inheritance-gift";
+import { buildRcIntermediaryCorps } from "./gift-deemed-rc-graph-gate";
+import { isRcGraphVisible } from "./gift-deemed-rc-graph-gate";
+import { isRcSec14Visible } from "./gift-deemed-rc-graph-gate";
+import { rcNodeLabel } from "./gift-deemed-rc-graph-gate";
+import { rcParseRatio } from "./gift-deemed-rc-graph-gate";
 import { excessDividendNeedsGiftContext } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { valueIncreasePre2016Blocked } from "@/lib/tax-engine/gift-deemed/value-increase";
 import { VI_PRE2016_BLOCK_MESSAGE } from "@/lib/tax-engine/gift-deemed/value-increase";
@@ -371,7 +379,8 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
       // R-5 간접출자법인 roster 빈행 차단 — 섹션 3의 «렌더 게이트와 같은 술어»에 태운다.
       // related-corp-form.tsx:186이 `corpOptions.length > 0`(= 법인주주 존재)일 때만 섹션을 그리므로,
       // 법인주주를 개인으로 되돌리면 빈 행이 남은 채 섹션이 사라져 «화면에 없는 칸»을 요구했다.
-      const hasCorpShareholder = form.rcShareholders.some((s) => s.isCorporate);
+      //  ④·⑤·⑧이 **같은 술어**(`isRcGraphVisible`)를 쓴다(3중 패턴).
+      const hasCorpShareholder = isRcGraphVisible(form);
       // 🔴 RC-H: 종전에는 참조 필드를 «비어있지 않음»으로만 봤다. 주주 행을 지우거나 개인↔법인을
       //    뒤집으면 그 id를 가리키던 참조가 **고아**로 남는데, 화면의 select는 매칭되는 option이
       //    없어 「-- 주주 선택 --」으로 보이면서도 차단되지 않았다. 사용자가 입력한 비율이
@@ -379,30 +388,47 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
       //    — «현재 비법인 주주 id» — 으로 맞춘다.
       const individualIds = new Set(form.rcShareholders.filter((s) => !s.isCorporate).map((s) => s.id));
       if (hasCorpShareholder) {
+        // 그래프 오류 문구의 위치 지목 — 「N번째 간접출자법인 「이름」」 (노드 인덱스 = 폼 행 인덱스: 아래 행 검사가 빈 행을 먼저 차단한다)
+        const graphLabel = (idx: number) =>
+          `${idx + 1}번째 간접출자법인 「${rcNodeLabel(form.rcIntermediaryCorps[idx], form)}」`;
+        const rowIds = new Set(form.rcIntermediaryCorps.map((r) => r.id));
         for (const [i, row] of form.rcIntermediaryCorps.entries()) {
           const n = i + 1;
           if (!row.corpShareholderId) return `${n}번째 간접출자법인의 법인주주를 선택하세요`;
-          const corpRow = form.rcShareholders.find((s) => s.id === row.corpShareholderId);
-          if (!corpRow || !corpRow.isCorporate)
-            return `${n}번째 간접출자법인이 가리키는 법인주주가 주주현황에 없습니다 — 다시 선택하세요`;
-          if (parseDecimal(row.stakeInBeneficiaryPctStr) <= 0)
-            return `${n}번째 간접출자법인의 수혜법인 지분율을 입력하세요`;
-          // 🔴 RC-L: 같은 값을 두 곳에서 받는다 — 주주현황의 「직접지분」과 여기의 「수혜법인
-          //    직접지분」. 엔진은 **이쪽만** 쓰고(법인주주의 directRatio는 전달된 뒤 폐기된다),
-          //    화면의 「지분합계 100%」 배지는 **저쪽만** 본다. 어긋나면 조용히 계산됐다.
-          //    ⚠️ 칸을 없애 한쪽에서 파생하는 수정은 하지 않는다 — 상증령 §34의3⑱3호의
-          //       다단계 간접출자(경유 법인이 수혜법인 직접주주가 아닌 경우)를 영구히 막는다.
-          if (Math.abs(parseDecimal(row.stakeInBeneficiaryPctStr) - parseDecimal(corpRow.directRatioPctStr)) > 0.01)
-            return (
-              `${n}번째 간접출자법인의 수혜법인 지분율(${row.stakeInBeneficiaryPctStr}%)이 ` +
-              `주주현황의 「${corpRow.name.trim() || "법인주주"}」 직접지분(${corpRow.directRatioPctStr}%)과 다릅니다 — 같은 값이어야 합니다`
-            );
-          if (row.owners.length === 0) return `${n}번째 간접출자법인의 개인 소유주를 추가하세요`;
+          if (row.upperOnly) {
+            // 상위 전용 법인 — 수혜법인의 직접 주주가 아니라 주주 행·직접지분 칸이 없다(이름이 필수)
+            if (!(row.name ?? "").trim()) return formatGraphError({ code: "G-6", nodeIndexes: [i] }, graphLabel);
+          } else {
+            const corpRow = form.rcShareholders.find((s) => s.id === row.corpShareholderId);
+            if (!corpRow || !corpRow.isCorporate)
+              return `${n}번째 간접출자법인이 가리키는 법인주주가 주주현황에 없습니다 — 다시 선택하세요`;
+            if (rcParseRatio(row.stakeInBeneficiaryPctStr).numer <= 0)
+              return `${n}번째 간접출자법인의 수혜법인 지분율을 입력하세요`;
+            // 🔴 RC-L: 같은 값을 두 곳에서 받는다 — 주주현황의 「직접지분」과 여기의 「수혜법인
+            //    직접지분」. 엔진은 **이쪽만** 쓰고(법인주주의 directRatio는 전달된 뒤 폐기된다),
+            //    화면의 「지분합계 100%」 배지는 **저쪽만** 본다. 어긋나면 조용히 계산됐다.
+            //    ⚠️ 칸을 없애 한쪽에서 파생하는 수정은 하지 않는다 — 상증령 §34의3⑱3호의
+            //       다단계 간접출자(경유 법인이 수혜법인 직접주주가 아닌 경우)를 영구히 막는다 —
+            //       그 구조는 이제 「상위 전용 법인」 노드(`upperOnly`)로 입력한다.
+            if (Math.abs(parseDecimal(row.stakeInBeneficiaryPctStr) - parseDecimal(corpRow.directRatioPctStr)) > 0.01)
+              return (
+                `${n}번째 간접출자법인의 수혜법인 지분율(${row.stakeInBeneficiaryPctStr}%)이 ` +
+                `주주현황의 「${corpRow.name.trim() || "법인주주"}」 직접지분(${corpRow.directRatioPctStr}%)과 다릅니다 — 같은 값이어야 합니다`
+              );
+          }
+          const corpOwners = row.corpOwners ?? [];
+          if (row.owners.length === 0 && corpOwners.length === 0) return formatGraphError({ code: "G-5", nodeIndexes: [i] }, graphLabel);
           for (const [j, owner] of row.owners.entries()) {
             if (!owner.individualId) return `${n}번째 법인 ${j + 1}번 소유주를 선택하세요`;
             if (!individualIds.has(owner.individualId))
               return `${n}번째 법인 ${j + 1}번 소유주가 주주현황의 개인 주주가 아닙니다 — 다시 선택하세요`;
-            if (parseDecimal(owner.ratioPctStr) <= 0) return `${n}번째 법인 ${j + 1}번 소유주의 지분율을 입력하세요`;
+            if (rcParseRatio(owner.ratioPctStr).numer <= 0) return `${n}번째 법인 ${j + 1}번 소유주의 지분율을 입력하세요`;
+          }
+          for (const [m, co] of corpOwners.entries()) {
+            if (!co.upperRowId) return `${graphLabel(i)}의 ${m + 1}번째 상위 법인 보유자를 선택하세요`;
+            if (!rowIds.has(co.upperRowId))
+              return formatGraphError({ code: "G-2", nodeIndexes: [i], detail: { ownerIndex: m } }, graphLabel);
+            if (rcParseRatio(co.ratioPctStr).numer <= 0) return `${graphLabel(i)}의 ${m + 1}번째 상위 법인 보유자의 지분율을 입력하세요`;
           }
         }
         // 🔴 RC-3-f: 위의 행 단위 동치 검사만으로는 **같은 법인주주를 가리키는 행이 2개**일 때
@@ -432,6 +458,9 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
             );
           }
         }
+        // 소유 그래프 정합(G-1 순환·G-3 합계>100%·G-4 수혜법인에 안 이어짐·G-7 상한) — ⑫ 서버 refine과 **같은 함수**.
+        const graphError = validateOwnershipGraph(buildRcIntermediaryCorps(form, false), form.rcShareholders);
+        if (graphError) return formatGraphError(graphError, graphLabel);
       }
       // R-6 매출처 roster 빈행 차단 (자동 안분 fallback 금지)
       if (form.rcSalesPartners.length === 0) return "매출처를 1개 이상 입력하세요";
@@ -485,6 +514,25 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
               return `${n}번째 매출처 §⑭ ${j + 1}번 주주가 주주현황의 개인 주주가 아닙니다 — 다시 선택하세요`;
             if (parseDecimal(stake.ratioPctStr) <= 0)
               return `${n}번째 매출처 §⑭ ${j + 1}번 주주의 보유비율을 입력하세요`;
+          }
+          // §⑭2호·4호 — ⑭ 박스 렌더 게이트(`isRcSec14Visible`)와 노드가 있는 화면(`isRcGraphVisible`)에서만 입력받는다.
+          // 선언(facts) OFF는 **차단하지 않는다**(엔진이 불성립 처리 + 확인 필요 고지 — 「모름」=혜택 불성립).
+          // 여기서 막는 것은 숫자·참조 결함뿐이다(자동 안분 fallback 금지: 비율 미입력은 0원 제외로 조용히 넘기지 않는다).
+          if (isRcGraphVisible(form) && isRcSec14Visible(row)) {
+            for (const [clause, f] of [[2, row.sec14n2], [4, row.sec14n4]] as const) {
+              if (!f) continue;
+              const who = clause === 2 ? "지주회사" : "간접출자법인";
+              const ref = clause === 2 ? GIFT.RELATED_CORP_SEC14_HOLDING : GIFT.RELATED_CORP_SEC14_SUBCORP;
+              const viaRow = form.rcIntermediaryCorps.find((r) => r.id === f.viaRowId && r.corpShareholderId !== "");
+              if (!viaRow) return `${n}번째 매출처 ⑭${clause}호: 선택한 ${who}가 간접출자법인 목록에 없습니다 — 다시 선택하세요`;
+              // ④ 변환(`rcParseRatio`)의 반올림 결과로 판정한다 — 0.004%는 numer 0이 돼 ⑫가 거부하는데 ⑧만 통과하던 틈 차단
+              const stakePct = parseDecimal(f.stakePctStr);
+              if (rcParseRatio(f.stakePctStr).numer <= 0)
+                return `${n}번째 매출처 ⑭${clause}호: ${who}의 특수관계법인에 대한 주식보유비율을 입력하세요 (${ref})`;
+              if (stakePct > 100) return `${n}번째 매출처 ⑭${clause}호: 주식보유비율은 100%를 넘을 수 없습니다`;
+              if (row.intermediaryCorpShareholderId && row.intermediaryCorpShareholderId === viaRow.corpShareholderId)
+                return `${n}번째 매출처 ⑭${clause}호: 이 매출처 자신을 ${who}로 고를 수 없습니다`;
+            }
           }
         }
       }

@@ -13,13 +13,16 @@ import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import type { DeemedFormState } from "./shared";
 import {
   makeRcShareholderRow,
-  makeRcIntermediaryRow,
   makeRcSalesRow,
   type RcShareholderRow,
   type RcIntermediaryRow,
   type RcSalesRow,
   type RcExclusionTypeStr,
 } from "./deemed-form-state";
+import { RelatedCorpCorpNodes } from "./related-corp-corp-nodes";
+import { RelatedCorpSec14Block } from "./related-corp-sec14-block";
+import { intermediaryLabel, isRcGraphVisible, isRcSec14Visible, onShareholdersChange } from "./related-corp-node-ops";
+import { rcNewId as newId, rcSelectClass as selectClass, rcTextClass as textClass } from "./related-corp-form-styles";
 
 type SetFn = (patch: Partial<DeemedFormState>) => void;
 type Props = { form: DeemedFormState; set: SetFn };
@@ -54,12 +57,7 @@ function setSlot(types: RcExclusionTypeStr[], n: number, v: RcExclusionTypeStr):
   return next.filter((t) => t !== "");
 }
 
-const newId = () => crypto.randomUUID();
-const selectClass = "w-full rounded border border-gray-200 px-2 py-1 text-sm bg-white dark:bg-gray-900";
-const textClass = "w-full rounded border border-gray-200 px-2 py-1 text-sm";
-
 export function RelatedCorpFields({ form, set }: Props) {
-  const corpOptions = form.rcShareholders.filter((s) => s.isCorporate);
   // §⑮는 「지배주주등」 = 지배주주와 그 친족(개인)만 대상이다 — 법인주주는 제외한다.
   const individualShareholders = form.rcShareholders.filter((s) => !s.isCorporate);
   // §⑩1호의 수혜법인 측 요건. ⑧·⑫가 **같은 술어**를 쓴다(3중 패턴).
@@ -78,22 +76,14 @@ export function RelatedCorpFields({ form, set }: Props) {
    *
    * 엔진 `computeIndirectRatio`는 `corpShareholderId`를 전혀 보지 않고 `owners × stakeInBeneficiary`만
    * 누적하므로, 법인주주를 개인으로 되돌리거나 삭제해도 «완성된» 행은 계속 간접보유비율에 더해졌다.
-   * 섹션 3은 그때 언마운트되므로(`corpOptions.length > 0` 게이트) 화면 어디에도 보이지 않는
+   * 섹션 3은 그때 언마운트되므로(`isRcGraphVisible` 게이트) 화면 어디에도 보이지 않는
    * 경로가 §45의3 이익을 계속 바꾼다.
    *
    * 아직 법인주주를 고르지 않은 행(`corpShareholderId === ""`)은 «사용자가 방금 추가한 빈 행»이므로
-   * 남긴다 — 그 행이 유발하던 차단은 validate R-5를 렌더 게이트와 같은 술어에 태워 해소했다.
+   * 남긴다. **상위 전용 행(`upperOnly`)은 주주 행이 없으므로 이 필터 대상이 아니다**(법인주주가 하나도 안 남으면 함께 비운다)
+   * — 정리 규칙은 `related-corp-node-ops.ts` `onShareholdersChange`(행 + 참조를 한 patch로).
    */
-  const setShareholders = (next: RcShareholderRow[]) => {
-    const corpIds = new Set(next.filter((s) => s.isCorporate).map((s) => s.id));
-    const kept = form.rcIntermediaryCorps.filter(
-      (r) => r.corpShareholderId === "" || corpIds.has(r.corpShareholderId),
-    );
-    set({
-      rcShareholders: next,
-      ...(kept.length === form.rcIntermediaryCorps.length ? {} : { rcIntermediaryCorps: kept }),
-    });
-  };
+  const setShareholders = (next: RcShareholderRow[]) => set(onShareholdersChange(form, next));
   const updShareholder = (idx: number, row: RcShareholderRow) =>
     setShareholders(form.rcShareholders.map((r, i) => (i === idx ? row : r)));
   const updIntermediary = (idx: number, row: RcIntermediaryRow) =>
@@ -251,102 +241,8 @@ export function RelatedCorpFields({ form, set }: Props) {
         </button>
       </ToneCard>
 
-      {/* ── 섹션 3: 간접출자법인 roster [amber] — 법인주주 있을 때만 ── */}
-      {corpOptions.length > 0 && (
-        <ToneCard tone="amber" sectionNum={3} title="간접출자법인 (법인주주의 개인소유주)">
-          {form.rcIntermediaryCorps.map((row, idx) => (
-            <div key={row.id} data-testid={`rc-int-row-${idx}`} className="space-y-2 rounded-md border border-amber-200 bg-white dark:bg-gray-900 p-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-amber-700 dark:text-amber-300">간접출자법인 {idx + 1}</span>
-                <button
-                  type="button"
-                  onClick={() => set({ rcIntermediaryCorps: form.rcIntermediaryCorps.filter((_, i) => i !== idx) })}
-                  className="text-xs text-rose-700 hover:text-rose-800 dark:text-rose-400"
-                  aria-label={`간접출자법인 ${idx + 1} 삭제`}
-                >
-                  삭제
-                </button>
-              </div>
-              <FieldCard label="법인주주">
-                <select
-                  className={selectClass}
-                  value={row.corpShareholderId}
-                  onChange={(e) => updIntermediary(idx, { ...row, corpShareholderId: e.target.value })}
-                  aria-label={`간접출자법인 ${idx + 1} 법인주주`}
-                >
-                  <option value="">-- 법인주주 선택 --</option>
-                  {corpOptions.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name.trim() || "(이름 없음)"}
-                    </option>
-                  ))}
-                </select>
-              </FieldCard>
-              <FieldCard label="수혜법인 직접지분" unit="%">
-                <DecimalInput value={row.stakeInBeneficiaryPctStr} onChange={(v) => updIntermediary(idx, { ...row, stakeInBeneficiaryPctStr: v })} placeholder="수혜법인 지분율" />
-              </FieldCard>
-              <p className="text-caption font-medium text-amber-700 dark:text-amber-300">개인소유주 (§⑱ 자동판정 — 지배주주등 합산 30%↑)</p>
-              {row.owners.map((owner, oIdx) => (
-                <div key={oIdx} className="flex items-center gap-2">
-                  <select
-                    className={selectClass}
-                    value={owner.individualId}
-                    onChange={(e) =>
-                      updIntermediary(idx, {
-                        ...row,
-                        owners: row.owners.map((o, i) => (i === oIdx ? { ...o, individualId: e.target.value } : o)),
-                      })
-                    }
-                    aria-label={`간접출자법인 ${idx + 1} 소유주 ${oIdx + 1}`}
-                  >
-                    <option value="">-- 주주 선택 --</option>
-                    {form.rcShareholders.filter((s) => !s.isCorporate).map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name.trim() || "(이름 없음)"}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="w-28">
-                    <DecimalInput
-                      placeholder="소유 지분율"
-                      value={owner.ratioPctStr}
-                      onChange={(v) =>
-                        updIntermediary(idx, {
-                          ...row,
-                          owners: row.owners.map((o, i) => (i === oIdx ? { ...o, ratioPctStr: v } : o)),
-                        })
-                      }
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => updIntermediary(idx, { ...row, owners: row.owners.filter((_, i) => i !== oIdx) })}
-                    className="text-xs text-rose-700 hover:text-rose-800 dark:text-rose-400"
-                    aria-label={`소유주 ${oIdx + 1} 삭제`}
-                  >
-                    삭제
-                  </button>
-                </div>
-              ))}
-              <button
-                type="button"
-                onClick={() => updIntermediary(idx, { ...row, owners: [...row.owners, { individualId: "", ratioPctStr: "", dividendIncomeStr: "" }] })}
-                className="text-xs font-medium text-amber-700 hover:underline dark:text-amber-300"
-              >
-                + 개인소유주 추가
-              </button>
-            </div>
-          ))}
-          <button
-            type="button"
-            onClick={() => set({ rcIntermediaryCorps: [...form.rcIntermediaryCorps, makeRcIntermediaryRow(newId())] })}
-            className="w-full rounded border border-dashed border-amber-300 py-1.5 text-xs font-medium text-amber-700 hover:bg-amber-100/50 dark:text-amber-300"
-            data-testid="rc-add-intermediary"
-          >
-            + 간접출자법인 추가
-          </button>
-        </ToneCard>
-      )}
+      {/* ── 섹션 3: 간접출자법인·상위 법인 노드 편집기 [amber] — 법인주주 있을 때만(`isRcGraphVisible`) ── */}
+      <RelatedCorpCorpNodes form={form} set={set} sectionNum={3} />
 
       {/* ── 섹션 4: 매출처 roster [violet] ── */}
       <ToneCard
@@ -395,14 +291,20 @@ export function RelatedCorpFields({ form, set }: Props) {
                     idx,
                     e.target.value === "y"
                       ? { ...row, isRelated: true }
-                      : {
-                          ...row,
-                          isRelated: false,
-                          exclusionTypes: [],
-                          beneficiaryStakePctStr: "",
-                          intermediaryCorpShareholderId: "",
-                          rulingStakes: [],
-                        },
+                      : (() => {
+                          // ⑭2호·4호(sec14n2/n4)도 같은 patch에서 키째 지운다 — ④는 «값이 없으면 키 없음»으로 읽는다.
+                          const { sec14n2: _n2, sec14n4: _n4, ...rest } = row;
+                          void _n2;
+                          void _n4;
+                          return {
+                            ...rest,
+                            isRelated: false,
+                            exclusionTypes: [],
+                            beneficiaryStakePctStr: "",
+                            intermediaryCorpShareholderId: "",
+                            rulingStakes: [],
+                          };
+                        })(),
                   )
                 }
                 aria-label={`매출처 ${idx + 1} 특수관계`}
@@ -482,79 +384,9 @@ export function RelatedCorpFields({ form, set }: Props) {
                 />
               </FieldCard>
             )}
-            {row.isRelated && row.exclusionTypes.filter((t) => t !== "").length === 0 && (
-              <div className="rounded border border-violet-100 bg-violet-50/60 p-2 dark:bg-violet-950/40">
-                <p className="text-caption font-medium text-violet-700 dark:text-violet-300">§⑭1호 — 이 매출처가 간접출자법인인가</p>
-                <select
-                  className={`${selectClass} mt-1`}
-                  value={row.intermediaryCorpShareholderId}
-                  onChange={(e) => updSales(idx, { ...row, intermediaryCorpShareholderId: e.target.value })}
-                  aria-label={`매출처 ${idx + 1} 간접출자법인`}
-                >
-                  <option value="">-- 해당 없음 --</option>
-                  {form.rcIntermediaryCorps.map((c) => {
-                    const corp = form.rcShareholders.find((s2) => s2.id === c.corpShareholderId);
-                    return (
-                      <option key={c.id} value={c.corpShareholderId}>
-                        {corp?.name.trim() || "(이름 없음)"}
-                      </option>
-                    );
-                  })}
-                </select>
-                <p className="mt-1 text-caption text-violet-700 dark:text-violet-400">
-                  간접출자법인이면 이 매출처 매출액 전액이 과세제외됩니다 (§⑱ 지배주주등 합산 30% 이상일 때만 성립).
-                </p>
-                <p className="mt-2 text-caption font-medium text-violet-700 dark:text-violet-300">§⑭3호 지배주주등 보유비율 (이 법인에 출자한 수증자)</p>
-                {row.rulingStakes.map((stake, sIdx) => (
-                  <div key={sIdx} className="mt-1 flex items-center gap-2">
-                    <select
-                      className={selectClass}
-                      value={stake.shareholderId}
-                      onChange={(e) =>
-                        updSales(idx, {
-                          ...row,
-                          rulingStakes: row.rulingStakes.map((s, i) => (i === sIdx ? { ...s, shareholderId: e.target.value } : s)),
-                        })
-                      }
-                      aria-label={`매출처 ${idx + 1} §⑭ 주주 ${sIdx + 1}`}
-                    >
-                      <option value="">-- 주주 선택 --</option>
-                      {form.rcShareholders.filter((s) => !s.isCorporate).map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name.trim() || "(이름 없음)"}
-                        </option>
-                      ))}
-                    </select>
-                    <div className="w-24">
-                      <DecimalInput
-                        placeholder="보유비율"
-                        value={stake.ratioPctStr}
-                        onChange={(v) =>
-                          updSales(idx, {
-                            ...row,
-                            rulingStakes: row.rulingStakes.map((s, i) => (i === sIdx ? { ...s, ratioPctStr: v } : s)),
-                          })
-                        }
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => updSales(idx, { ...row, rulingStakes: row.rulingStakes.filter((_, i) => i !== sIdx) })}
-                      className="text-xs text-rose-700 hover:text-rose-800 dark:text-rose-400"
-                      aria-label={`§⑭ ${sIdx + 1} 삭제`}
-                    >
-                      삭제
-                    </button>
-                  </div>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => updSales(idx, { ...row, rulingStakes: [...row.rulingStakes, { shareholderId: "", ratioPctStr: "" }] })}
-                  className="mt-1 text-xs font-medium text-violet-700 hover:underline dark:text-violet-300"
-                >
-                  + 지배주주등 보유비율 추가
-                </button>
-              </div>
+            {/* §⑭ 박스 — ④ 전송·⑧ 검증과 같은 술어(`isRcSec14Visible`)로 그린다 */}
+            {isRcSec14Visible(row) && (
+              <RelatedCorpSec14Block form={form} row={row} idx={idx} onChange={(r) => updSales(idx, r)} />
             )}
           </div>
         ))}
@@ -621,7 +453,9 @@ export function RelatedCorpFields({ form, set }: Props) {
             )}
           </div>
 
-          {form.rcIntermediaryCorps.length > 0 && (
+          {/* ⑮2호는 «수증자가 직접 보유한 법인» 단위다 — 개인 보유자가 없는 노드(상위 법인만 보유)는 배당가능이익을 쓰지 않는다.
+              원래 행 번호(idx)는 그대로 쓴다(testid·라벨 안정). 섹션 3과 같은 게이트(`isRcGraphVisible`). */}
+          {isRcGraphVisible(form) && form.rcIntermediaryCorps.some((r) => r.owners.length > 0) && (
             <div>
               <p className="text-caption font-medium text-sky-700 dark:text-sky-300">
                 ⑮2호 — 간접출자법인으로부터 받은 배당소득
@@ -630,9 +464,12 @@ export function RelatedCorpFields({ form, set }: Props) {
                 2호는 분모가 1호와 다릅니다 — 「간접출자법인 배당가능이익 + (수혜법인 배당가능이익 ×
                 그 법인의 수혜법인 지분율)」에 소유주 지분율을 곱한 값입니다.
               </p>
-              {form.rcIntermediaryCorps.map((row, idx) => (
+              {form.rcIntermediaryCorps.map((row, idx) =>
+                row.owners.length === 0 ? null : (
                 <div key={row.id} className="mt-2 rounded border border-sky-200 p-2">
-                  <span className="text-xs font-semibold text-sky-700 dark:text-sky-300">간접출자법인 {idx + 1}</span>
+                  <span className="text-xs font-semibold text-sky-700 dark:text-sky-300">
+                    간접출자법인 {idx + 1} · {intermediaryLabel(row, form)}
+                  </span>
                   <CurrencyInput
                     label="이 법인의 배당가능이익 (사업연도 말일)"
                     value={row.distributableProfitStr}
@@ -664,7 +501,8 @@ export function RelatedCorpFields({ form, set }: Props) {
                     </div>
                   ))}
                 </div>
-              ))}
+                ),
+              )}
             </div>
           )}
         </div>

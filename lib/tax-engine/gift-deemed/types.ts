@@ -7,6 +7,9 @@
  *   - gift-deemed-input-types.ts: Input 인터페이스 + input 하위타입
  */
 import type { CalculationStep, GiftDonorRelation } from "../types/inheritance-gift.types";
+import type { Sec14Item } from "./related-corp-sec14-types";
+import type { Sec14NotApplied } from "./related-corp-sec14-types";
+import type { Sec18ClassificationItem } from "./related-corp-sec14-types";
 
 // Input 타입은 gift-deemed-input-types.ts에서 전부 re-export (기존 import 경로 보존)
 export type {
@@ -208,6 +211,11 @@ export interface RcRecipientBreakdown {
    * 0이면 필드 자체가 없다(제외가 일어났을 때만 화면에 사유를 남긴다).
    */
   sec13ExcludedCount?: number;
+  /**
+   * §34의3⑭ 매출처별 호별 후보(1·2·3·4호) — 어느 호가 채택됐고 어떤 호가 왜 적용되지 않았는지. 표시명만(내부 id 금지).
+   * ⑭ 대상(특수관계·⑩ 미해당) 매출처 중 후보가 하나라도 있는 것만 담는다.
+   */
+  sec14Items?: Sec14Item[];
 }
 
 /** Phase B 결과 매트릭스 (Record — NextResponse.json 직렬화 안전, Map 금지) */
@@ -571,9 +579,17 @@ export interface DeemedGiftResult {
    * 미구현 방향이 **과대과세**라 침묵하면 「법 근거 없이 불리 적용」이 된다.
    */
   sec14ScopeNotice?: string;
+  /** §34의3⑭ 2호·4호를 **입력했으나 요건 확인(사실 선언)이 끝나지 않아** 적용하지 않은 매출처 고지 — 「모름」은 혜택 불성립 */
+  sec14UnconfirmedNotice?: string;
+  /** §34의3⑭ 2호·4호를 입력했으나 판정상 적용하지 못한 사유(선언 미확인 제외) — 표시명만 */
+  sec14GroupNotApplied?: Sec14NotApplied[];
+  /** §34의3⑭ 2호·4호가 하나라도 적용됐을 때: 「출자관계별로」 적용 범위 해석례 미확보 — 확인 필요(계획서 V-1) */
+  sec14ScopeInterpretationNotice?: string;
+  /** §34의3⑱ 간접출자법인 분류(1호·2호·3호) — 어느 법인이 간접보유비율에 반영됐는지. 노드가 있을 때만 */
+  sec18Classification?: Sec18ClassificationItem[];
   /**
-   * §34의3⑱ 2호·3호 미구현 고지 — 1호 미충족으로 «빠진» 간접출자법인이 있을 때만 붙는다.
-   * 미구현 방향은 **과소과세**(간접분이 통째로 0이 된다).
+   * @deprecated 다층 소유 그래프 도입으로 ⑱ 2호·3호를 판정하므로 **새 결과에는 생기지 않는다**.
+   * 옛 저장 결과(IndexedDB)를 화면에 그대로 보이기 위해 필드만 남긴다. 대체: `sec18Classification`.
    */
   sec18ScopeNotice?: string;
 

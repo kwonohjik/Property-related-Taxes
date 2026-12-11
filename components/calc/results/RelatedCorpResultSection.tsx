@@ -5,6 +5,7 @@
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import type { DeemedGiftResult } from "@/lib/tax-engine/gift-deemed/types";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
+import { Sec14DetailCard, Sec14Notices, Sec18ClassificationCard } from "./RelatedCorpSec14Cards";
 
 /**
  * 분수를 **퍼센트로** 읽히게 한다 — 표 폭을 좌우하는 곳이라 원시 분수를 그대로 찍으면
@@ -77,6 +78,7 @@ export function RelatedCorpResultSection({
           {result.sec14ScopeNotice}
         </div>
       )}
+      <Sec14Notices result={result} />
       {/* 과세요건 공통부 카드 */}
       <div className="rounded-lg border border-sky-200 bg-sky-50/40 p-4 dark:bg-sky-950/40">
         <p className="text-sm font-semibold text-sky-800 dark:text-sky-200">수혜법인 단위 과세요건</p>
@@ -131,6 +133,8 @@ export function RelatedCorpResultSection({
           </tbody>
         </table>
       </div>
+
+      <Sec18ClassificationCard result={result} />
 
       {/* 수증자별 직접/간접 표 — 🔴 RC-5-e: 과세요건 미충족 조기반환은 `recipientBreakdown: []`를
           내는데 빈 배열은 truthy라 상위 게이트를 그대로 통과했고, 이 표가 **데이터 행 0개 +
@@ -237,6 +241,8 @@ export function RelatedCorpResultSection({
         )}
       </div>
       )}
+
+      <Sec14DetailCard breakdown={breakdown} />
 
       {/* 보유비율 raw — 직접·간접 대칭 echo (RC-INDIRECT-ECHO). 헤더만 남는 빈 표를 막는다 (RC-5-e) */}
       {breakdown.length > 0 && (

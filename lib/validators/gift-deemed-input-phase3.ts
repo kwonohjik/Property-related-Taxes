@@ -271,6 +271,14 @@ export const specificCorpSchema = z.object({
   (v) => (v.shareholders ?? []).filter((sh) => sh.isDonor).length <= 1,
   { message: "증여자 본인은 1명만 지정할 수 있습니다 (§45의5① — 거래별로 나누어 계산)", path: ["shareholders"] },
 );
+/** ⑭2호·4호 입력(`RcSec14Link`) — facts 키는 엔진 `RcSec14n2Facts`·`RcSec14n4Facts`와 1:1 */
+function sec14LinkSchema<K extends string>(keys: readonly K[]) {
+  return z.object({
+    viaCorpShareholderId: z.string().min(1),
+    stakeInPartner: ratioSchema,
+    facts: z.object(Object.fromEntries(keys.map((k) => [k, z.boolean().optional()])) as Record<K, z.ZodOptional<z.ZodBoolean>>),
+  });
+}
 // §45의3 일감몰아주기 — 순수 z.object (cross-field 지분합·매출합은 validate ⑧에 위임: discriminatedUnion superRefine 제약)
 export const relatedCorpSchema = z.object({
   type: z.literal("related_corp"),
@@ -302,6 +310,10 @@ export const relatedCorpSchema = z.object({
       stakeInBeneficiary: ratioSchema,
       /** §⑮2호 분모 — 간접출자법인의 사업연도 말일 배당가능이익 */
       distributableProfit: z.number().int().min(0).optional(),
+      /** 다층(3단계 이상) — 이 법인을 보유한 «상위 법인»(corpId = 다른 노드의 corpShareholderId). 빠지면 엔진 미도달(⑫ strip) */
+      corpOwners: z.array(z.object({ corpId: z.string().min(1), ratio: ratioSchema })).optional(),
+      /** 수혜법인 직접 주주가 아닌 «상위 전용 법인»의 표시명 */
+      name: z.string().optional(),
       owners: z.array(
         z.object({
           individualId: z.string().min(1),
@@ -343,6 +355,10 @@ export const relatedCorpSchema = z.object({
         rulingShareholderStakes: z
           .array(z.object({ shareholderId: z.string().min(1), ratio: ratioSchema }))
           .optional(),
+        /** §⑭2호 — 지주회사의 다른 자회사·손자회사와의 거래. 선언(facts) 누락·false = 불성립(「모름」은 혜택 불성립) */
+        sec14n2: sec14LinkSchema(["holdingCompany", "beneficiaryIsSubOrGrandchild", "partnerIsOtherSubOrGrandchild"]).optional(),
+        /** §⑭4호 — 간접출자법인의 다른 자법인과의 거래(가·나·다목) */
+        sec14n4: sec14LinkSchema(["childCorpRelation", "noRulingHolding", "noCrossHolding", "noInterveningHolding"]).optional(),
       }),
     )
     .min(1),

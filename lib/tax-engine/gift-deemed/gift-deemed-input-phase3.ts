@@ -1,5 +1,8 @@
 import type { SameClauseGainItem } from "./same-clause-43-2";
 import type { DonorRelation } from "../types/inheritance-gift-deduction.types";
+import type { RcSec14Link } from "./related-corp-sec14-types";
+import type { RcSec14n2Facts } from "./related-corp-sec14-types";
+import type { RcSec14n4Facts } from "./related-corp-sec14-types";
 
 /**
  * 증여로 보는 경우 — **Phase 3(추정·의제)** Input 타입.
@@ -499,6 +502,17 @@ export interface RcIntermediaryCorpItem {
   stakeInBeneficiary: { numer: number; denom: number };
   /** §34의3⑮2호 분모 — 이 간접출자법인의 **사업연도 말일 배당가능이익**(원) */
   distributableProfit?: number;
+  /**
+   * 이 법인을 보유한 «상위 법인» — 법인이 법인을 보유하는 다층(3단계 이상) 구조.
+   * `corpId` = 다른 노드(`intermediaryCorps[]`)의 `corpShareholderId`. 없으면 깊이-1(구 2단계 입력) 그래프다.
+   * 영 §34의3② 「각 단계의 직접보유비율을 모두 곱하여」 · ⑱2호·3호 판정에 쓰인다.
+   */
+  corpOwners?: { corpId: string; ratio: { numer: number; denom: number } }[];
+  /**
+   * 수혜법인의 직접 주주가 **아닌** «상위 전용 법인»(예: 지주회사→자회사→수혜법인의 지주회사)의 표시명.
+   * 이 법인은 `shareholders`에 행이 없고 `stakeInBeneficiary`는 `{numer:0, denom:1}`이다.
+   */
+  name?: string;
   /** 이 법인의 개인 소유주 (§⑱ 자동판정용: 지배주주등 합산≥30% → §⑱1호) */
   owners: {
     individualId: string; // RcShareholder.id
@@ -564,6 +578,13 @@ export interface RcSalesPartner {
     shareholderId: string; // RcShareholder.id 매칭 키
     ratio: { numer: number; denom: number };
   }[];
+  /**
+   * §⑭**2호** — 지주회사의 자회사·손자회사인 수혜법인이 그 지주회사의 다른 자회사·손자회사인 특수관계법인과 거래한
+   * 매출액 × 그 지주회사의 특수관계법인에 대한 주식보유비율. ⑩ 미해당 매출처 전용(⑭ 본문).
+   */
+  sec14n2?: RcSec14Link<RcSec14n2Facts>;
+  /** §⑭**4호** — 간접출자법인의 자법인 간 거래 × 그 간접출자법인의 특수관계법인에 대한 주식보유비율(가·나·다목 요건) */
+  sec14n4?: RcSec14Link<RcSec14n4Facts>;
 }
 
 /** §45의3 일감몰아주기 — 엔진 입력 (nested, 순수함수) */

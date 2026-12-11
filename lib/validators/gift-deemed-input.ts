@@ -5,6 +5,7 @@
  * z.object().superRefine()는 ZodEffects가 되어 discriminatedUnion에 넣을 수 없으므로,
  * cross-field 검증은 union 전체에 .superRefine()을 한 번만 적용한다.
  */
+import { refineRelatedCorpGraph } from "./gift-deemed-input-rc-refines";
 import { z } from "zod";
 import { HIGH_DANMOK_DENOM_FLOOR_MESSAGE } from "./gift-deemed-required-gates";
 import { forProfitDoneeShape, incomeTaxedDoneeShape, ratioSchema, sameClausePriorShape } from "./gift-deemed-input-shared";
@@ -613,6 +614,8 @@ export const deemedGiftInputSchema = deemedGiftUnionSchema
         });
       }
     }
+    // 소유 그래프(G-1~G-7)·⑭2호·4호 정합 — ⑧과 같은 함수(`gift-deemed-input-rc-refines.ts`)
+    if (data.type === "related_corp") refineRelatedCorpGraph(data, ctx);
     // 🔴 RC-3-h: 상증령 §34의3⑩1호는 「**중소기업인 수혜법인이** 중소기업인 특수관계법인과
     //    거래한 매출액」이다. 수혜법인 측 규모는 `enterpriseSize`로 이미 들어와 있는데
     //    ⑤·⑧·⑫·엔진 어디도 교차검사를 하지 않아, 일반기업이 ⑩1호를 골라도 전액 과세제외됐다
