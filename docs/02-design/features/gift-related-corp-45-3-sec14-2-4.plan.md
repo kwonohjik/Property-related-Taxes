@@ -394,3 +394,15 @@ G-6은 «수혜법인 직접 주주 행이 없는 노드(상위 전용)는 `stak
 **E-7** `sec14Items`·`sec18Classification`·`sec14GroupNotApplied`·알림 문자열에는 표시명만 쓴다(내부 id 금지).
 
 **④ 변환이 기대하는 폼 필드(UI 계획 §3.1·§4 ④)**: `RcIntermediaryRow.upperOnly?`·`name?`·`corpOwners?: {upperRowId, ratioPctStr}[]`(참조 키 = 폼 `row.id`, ④가 대상 행의 `corpShareholderId`로 번역), 상위 전용 행은 `corpShareholderId = row.id`·`stakeInBeneficiaryPctStr = ""`(④가 `{0,1}` 전송). `RcSalesRow.sec14n2?`·`sec14n4?: { viaRowId; stakePctStr; facts }`. 렌더 게이트 술어(3중 패턴)는 `lib/calc/gift-deemed-rc-graph-gate.ts`의 `isRcGraphVisible(form)`(= `form.rcShareholders.some(isCorporate)`)과 `isRcSec14Visible(row)`(= `row.isRelated && 호 없음`) — UI의 `related-corp-node-ops.ts`는 이를 re-export해 쓴다.
+
+---
+
+## 12. 구현 기록(Do 단계, 엔진 담당 ①②③④⑧⑨⑫⑭) — 계획서와의 차이
+
+- **`Sec14NotAppliedReason`에 `"via_missing"` 추가**(E-5 열거에 없던 값): 선택한 via가 노드 목록에 없을 때(⑧/⑫가 막지만 엔진은 불성립으로 방어).
+- **facts 키는 optional boolean**(`holdingCompany?: boolean` …): 「모름」=불성립이라 키 누락도 미확인으로 본다. Zod도 optional.
+- **`RcGraphError` 코드**는 G-1~G-7(G-8 중복 행 합계는 기존 RC-3-f가 그대로 맡는다).
+- **게이트 술어**는 `lib/calc/gift-deemed-rc-graph-gate.ts`(`isRcGraphVisible`·`isRcSec14Visible`·`buildRcIntermediaryCorps`·`rcNodeLabel`·`rcParseRatio`) — ④·⑧이 같은 함수를 쓴다. UI `related-corp-node-ops.ts`는 re-export해 렌더 게이트로 쓴다. ⑭2호·4호는 **섹션 3이 열려 있을 때만**(`isRcGraphVisible`) 전송·검증한다(노드가 없으면 via를 고를 수 없으므로).
+- **구 헬퍼 API 보존**: `computeIndirectPaths`·`computeIndirectRatio(Big)`·`sumIndirectPaths`·`splitIndirectOverByPath`·`partitionSec13Paths`·`fracMin`·`fracMaxZeroSub`·`reduceFracBig`·`isIntermediarySec18`은 시그니처·반환 타입 불변(기존 테스트가 직접 호출). 엔진 본체만 BigInt 변형(`splitOversBig`·`fracMinBig`·`fracMaxZeroSubBig`·`applyTwoFractionsBig`·`sumFracsBig`)을 쓴다.
+- **`sec18ScopeNotice` 소거**: 필드는 deprecated로 남기고(옛 저장 결과) 새 결과에는 만들지 않는다. 대체 = `sec18Classification`. 의도 갱신 테스트 = `related-corp-sec13-min-ratio.test.ts`의 S18-0~2(문구 → 분류 echo).
+- **차분 스냅샷**: `__tests__/tax-engine/gift-deemed/_fixtures/related-corp-legacy-grid.snapshot.json`(1,500건, 구 엔진 master `85590b0c9`에서 생성) — 신 엔진 출력과 byte 동일. 투영에서 제외한 필드는 이번에 의도적으로 바뀌는 알림·echo 7종뿐(`related-corp-legacy-grid.ts` `EXCLUDED_KEYS`).

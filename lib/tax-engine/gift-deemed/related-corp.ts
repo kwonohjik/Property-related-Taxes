@@ -13,23 +13,36 @@ import { safeMultiplyThenDivide } from "../tax-utils";
 import type { RelatedCorpInput, DeemedGiftResult, RcRecipientBreakdown } from "./types";
 import {
   computeIndirectRatio,
-  computeIndirectPaths,
   partitionSec13Paths,
-  splitIndirectOverByPath,
   computeSec15Clause1,
   computeSec15Clause2,
-  sumIndirectPaths,
-  reduceFracBig,
   computeCommonExclusion,
-  isSec18SalesPartner,
-  isIntermediarySec18,
-  fracMin,
-  fracMaxZeroSub,
-  applyTwoFractions,
   toDecimal,
   type Frac,
 } from "./related-corp-helpers";
-import { resolveRcEraExclusion, resolveRcEraNotice } from "./related-corp-era";
+import { classifySec18 } from "./related-corp-ownership-graph";
+import { enumerateOwnershipPaths } from "./related-corp-ownership-graph";
+import { fracMaxZeroSubBig } from "./related-corp-ownership-graph";
+import { fracMinBig } from "./related-corp-ownership-graph";
+import { applyTwoFractionsBig } from "./related-corp-ownership-graph";
+import { holdingInBeneficiary } from "./related-corp-ownership-graph";
+import { splitOversBig } from "./related-corp-ownership-graph";
+import { sumFracsBig } from "./related-corp-ownership-graph";
+import { sumPathRatios } from "./related-corp-ownership-graph";
+import { toBig } from "./related-corp-ownership-graph";
+import { toNumberFrac } from "./related-corp-ownership-graph";
+import type { FracBig } from "./related-corp-ownership-graph";
+import { evalSec14n2 } from "./related-corp-sec14";
+import { evalSec14n4 } from "./related-corp-sec14";
+import { toNotApplied } from "./related-corp-sec14";
+import { isSec18Partner } from "./related-corp-sec14";
+import { sec14NotAppliedText } from "./related-corp-sec14";
+import type { Sec14Ctx } from "./related-corp-sec14";
+import { buildSec18Classification } from "./related-corp-sec14-notices";
+import { buildSec14Notices } from "./related-corp-sec14-notices";
+import { newSec14Collector } from "./related-corp-sec14-notices";
+import { resolveRcEraExclusion, resolveRcEraNotice, resolveRcSec14n4Era } from "./related-corp-era";
+import type { Sec14Item } from "./related-corp-sec14-types";
 
 type Size = "small" | "medium" | "large";
 
@@ -132,7 +145,12 @@ export function calcRelatedCorpGift(input: RelatedCorpInput): DeemedGiftResult {
       ...(input.fiscalYearEndDate ? { appliedLawDate: input.fiscalYearEndDate } : {}),
     };
   }
-  const eraNotice = resolveRcEraNotice(input.fiscalYearEndDate);
+  const n4Era = resolveRcSec14n4Era(input.fiscalYearEndDate);
+  // ⑭4호 시기 밴드 고지는 4호를 입력한 경우에만 붙는다(상시 고지는 노이즈)
+  const eraNotice =
+    [resolveRcEraNotice(input.fiscalYearEndDate), salesPartners.some((p) => p.sec14n4) ? n4Era.notice : undefined]
+      .filter((x): x is string => !!x)
+      .join(" ") || undefined;
 
   const individuals = shareholders.filter((s) => !s.isCorporate);
 
@@ -262,15 +280,23 @@ export function calcRelatedCorpGift(input: RelatedCorpInput): DeemedGiftResult {
     };
   }
 
-  // ── 단계4: 수증자 판정 (recipient 모드 — §⑱ 법인 경유만) ──
+  // ── 단계4: 수증자 판정 (recipient 모드 — §⑱ 간접출자법인 경유만) ──
+  //  영 §34의3⑧ 「직접보유비율과 간접보유비율(제18항 각 호의 어느 하나에 해당하는 간접출자법인을 통하여 …)을 합하여 계산한
+  //  비율이 한계보유비율을 초과하는 자」. 간접보유비율은 소유 그래프의 경로 곱의 합(BigInt)이다.
+  const cls = classifySec18(intermediaryCorps, rulingGroupIds);
+  const recipientPathsById = new Map(
+    individuals
+      .filter((s) => s.relation === "self" || s.relation === "relative")
+      .map((s) => [s.id, enumerateOwnershipPaths(s.id, intermediaryCorps, "recipient", rulingGroupIds)] as const),
+  );
   const recipients = individuals
     .filter((s) => s.relation === "self" || s.relation === "relative")
     .filter((s) => {
-      const ind = computeIndirectRatio(s.id, intermediaryCorps, "recipient", rulingGroupIds);
+      const ind = sumPathRatios(recipientPathsById.get(s.id) ?? []);
       // 직접 + 간접 > 한계: (d.n/d.d + i.n/i.d) > marginal/100
-      const totalNumer = s.directRatio.numer * ind.denom + ind.numer * s.directRatio.denom;
-      const totalDenom = s.directRatio.denom * ind.denom;
-      return totalNumer * RATIO_DENOM > totalDenom * marginal;
+      const totalNumer = BigInt(s.directRatio.numer) * ind.denom + ind.numer * BigInt(s.directRatio.denom);
+      const totalDenom = BigInt(s.directRatio.denom) * ind.denom;
+      return totalNumer * BigInt(RATIO_DENOM) > totalDenom * BigInt(marginal);
     });
 
   // ── 단계5 공통: 세후영업이익 앞부분 (수혜법인 단위) ──
@@ -283,6 +309,14 @@ export function calcRelatedCorpGift(input: RelatedCorpInput): DeemedGiftResult {
 
   const tradeDeduction = TRADE_RATIO_DEDUCTION[enterpriseSize];
   const rows: RcRecipientBreakdown[] = [];
+  const collector = newSec14Collector();
+  const sec14Ctx: Sec14Ctx = {
+    nodes: intermediaryCorps,
+    shareholders,
+    rulingGroupIds,
+    cls,
+    ...(input.fiscalYearEndDate ? { fiscalYearEndDate: input.fiscalYearEndDate } : {}),
+  };
 
   for (const r of recipients) {
     // ── §⑭ 출자관계별 추가 과세제외 ──────────────────────────────────────────
@@ -290,17 +324,61 @@ export function calcRelatedCorpGift(input: RelatedCorpInput): DeemedGiftResult {
     //  ⑭ 후단 「동시에 해당하는 경우에는 더 큰 금액으로 한다」는 **같은 거래가 여러 호에
     //  동시 해당할 때**의 규칙이므로 매출처 단위 `Math.max`, 매출처 사이는 합산이다
     //  (⑩ 쪽 `computeCommonExclusion`이 같은 구조를 쓴다).
+    //  1호(전액)·3호(수증자 보유비율)·**2호·4호**(지주회사·간접출자법인 경유)를 매출처 단위로 max, 매출처 사이는 합산.
+    //  2호·4호는 A안(사용자 결정)으로 이 수증자의 **모든 출자관계**에 넣는다 — `related-corp-sec14.ts` 헤더.
     let additionalExclusion = 0;
+    const sec14Items: Sec14Item[] = [];
+    const rulingPaths = salesPartners.some((p) => p.sec14n2)
+      ? enumerateOwnershipPaths(r.id, intermediaryCorps, "ruling")
+      : [];
+    const recipientPaths = recipientPathsById.get(r.id) ?? [];
     for (const p of salesPartners) {
       if (!p.isRelated || (p.exclusionTypes?.length ?? 0) > 0) continue;
       // ⑭1호 — 「수혜법인이 제18항에 따른 간접출자법인인 특수관계법인과 거래한 매출액」 «전액»
-      const sec14n1 = isSec18SalesPartner(p, intermediaryCorps, rulingGroupIds) ? p.salesAmount : 0;
+      const sec14n1 = isSec18Partner(p, intermediaryCorps, cls) ? p.salesAmount : 0;
       // ⑭3호 — 「… 매출액에 지배주주등의 그 특수관계법인에 대한 주식보유비율을 곱한 금액」
       const stake = p.rulingShareholderStakes?.find((x) => x.shareholderId === r.id);
       const sec14n3 = stake
         ? safeMultiplyThenDivide(p.salesAmount, stake.ratio.numer, stake.ratio.denom)
         : 0;
-      additionalExclusion += Math.max(sec14n1, sec14n3);
+      // ⑭2호·4호 — 판정 불성립이면 금액 0 + 사유를 모은다(고지)
+      const e2 = p.sec14n2 ? evalSec14n2(p, sec14Ctx, rulingPaths) : undefined;
+      const e4 = p.sec14n4 ? evalSec14n4(p, sec14Ctx, recipientPaths) : undefined;
+      for (const [clause, ev] of [[2, e2], [4, e4]] as const) {
+        if (!ev) continue;
+        if (ev.applied) collector.anyApplied = true;
+        else if (ev.reason === "unconfirmed") collector.unconfirmed.add(`${p.id}|${clause}`);
+        else {
+          const na = toNotApplied(p.name.trim() || "(이름 없음)", clause, ev, r.name.trim() || "지배주주등");
+          collector.notApplied.set(`${p.id}|${clause}|${ev.reason}|${na.recipientName}`, na);
+        }
+      }
+      const sec14n2 = e2?.applied ? e2.amount : 0;
+      const sec14n4 = e4?.applied ? e4.amount : 0;
+      const best = Math.max(sec14n1, sec14n3, sec14n2, sec14n4);
+      additionalExclusion += best;
+      const candidates: Sec14Item["candidates"] = [];
+      if (p.intermediaryCorpShareholderId)
+        candidates.push({ clause: 1, amount: sec14n1, ...(sec14n1 === 0 ? { notApplied: "상증령 §34의3⑱에 따른 간접출자법인(1호·2호·3호)에 해당하지 않습니다" } : {}) });
+      if (stake) candidates.push({ clause: 3, amount: sec14n3, stake: stake.ratio });
+      for (const [clause, ev] of [[2, e2], [4, e4]] as const) {
+        if (!ev) continue;
+        candidates.push(
+          ev.applied
+            ? { clause, amount: ev.amount, viaCorpName: ev.viaName, stake: ev.stake }
+            : { clause, amount: 0, ...(ev.viaName ? { viaCorpName: ev.viaName } : {}), notApplied: sec14NotAppliedText(clause, ev) },
+        );
+      }
+      if (candidates.length > 0) {
+        const win = best > 0 ? candidates.find((c) => c.amount === best && !c.notApplied) : undefined;
+        sec14Items.push({
+          partnerName: p.name.trim() || "(이름 없음)",
+          salesAmount: p.salesAmount,
+          ...(win ? { appliedClause: win.clause } : {}),
+          appliedAmount: best,
+          candidates,
+        });
+      }
     }
     const totalExclusion = commonExclusion + additionalExclusion;
 
@@ -328,19 +406,18 @@ export function calcRelatedCorpGift(input: RelatedCorpInput): DeemedGiftResult {
     //  ⚠️ 미소 관계를 살려 두면 «세액이 두 방향으로» 틀렸다 —
     //     일반기업은 `OWNERSHIP_RATIO_DEDUCTION.large = 0`이라 그 간접분이 곧바로 이익이 되고,
     //     중소·중견은 미소 관계가 한계보유비율 차감분 일부를 «흡수»해 직접초과가 커진다.
-    const allPaths = computeIndirectPaths(r.id, intermediaryCorps, "recipient", rulingGroupIds);
-    const { kept: sec13Kept, excluded: sec13Excluded } = partitionSec13Paths(allPaths);
-    const indBig = sumIndirectPaths(sec13Kept);
-    const ind = reduceFracBig(indBig.numer, indBig.denom);
+    const { kept: sec13Kept, excluded: sec13Excluded } = partitionSec13Paths(recipientPaths);
+    const ind: FracBig = sumPathRatios(sec13Kept);
     const ownershipDeduction: Frac = { numer: OWNERSHIP_RATIO_DEDUCTION[enterpriseSize], denom: RATIO_DENOM };
-    const indirectDeduct = fracMin(ind, ownershipDeduction); // 간접에서 먼저 차감
-    const remaining = fracMaxZeroSub(ownershipDeduction, indirectDeduct); // 잔여 차감분
-    const indirectOver = fracMaxZeroSub(ind, ownershipDeduction);
-    const directOver = fracMaxZeroSub(r.directRatio, remaining);
+    const dedBig = toBig(ownershipDeduction);
+    const indirectDeduct = fracMinBig(ind, dedBig); // 간접에서 먼저 차감
+    const remaining = fracMaxZeroSubBig(dedBig, indirectDeduct); // 잔여 차감분
+    const indirectOver = fracMaxZeroSubBig(ind, dedBig);
+    const directOver = fracMaxZeroSubBig(toBig(r.directRatio), remaining);
 
     // 단계8: 직접/간접 출자관계별 증여의제이익 (floor 1회)
-    const directGain = applyTwoFractions(pretaxProfit, tradeOver, directOver);
-    const indirectGain = indirectOver.numer > 0 ? applyTwoFractions(pretaxProfit, tradeOver, indirectOver) : 0;
+    const directGain = applyTwoFractionsBig(pretaxProfit, tradeOver, directOver);
+    const indirectGain = indirectOver.numer > 0n ? applyTwoFractionsBig(pretaxProfit, tradeOver, indirectOver) : 0;
 
     // ── 단계9: §⑮ 배당공제 ────────────────────────────────────────────────
     //  「… 수혜법인 또는 간접출자법인으로부터 배당받은 소득이 있는 경우에는 다음 각 호의
@@ -373,22 +450,31 @@ export function calcRelatedCorpGift(input: RelatedCorpInput): DeemedGiftResult {
 
     //  2호는 경유 법인마다 분모가 다르므로 출자관계별로 계산하고, 음수 방지 클램프도
     //  **관계별로** 건다(조문 단서가 「해당 출자관계의 증여의제이익」을 대상으로 한다).
+    //  다층에서는 「간접출자법인」 = 수증자가 **직접 보유한 법인**(분모의 「지배주주등의 간접출자법인에 대한 직접보유비율」이
+    //  그 법인에만 정의된다)이고, 「해당 출자관계」 = 그 법인을 시작으로 하는 경로들의 묶음이다(계획서 V-14 — 깊이-1은
+    //  경로 1개라 종전과 같다). 「간접출자법인의 수혜법인에 대한 주식보유비율」은 그 법인의 직·간접 경로합이다.
     let sec15n2 = 0;
     if (sec13Kept.length > 0) {
-      const { overs } = splitIndirectOverByPath(sec13Kept, ownershipDeduction);
-      for (const { corpShareholderId, over } of overs) {
-        if (over.numer <= 0) continue;
-        const corp = intermediaryCorps.find((c) => c.corpShareholderId === corpShareholderId);
-        if (!corp) continue;
+      const { overs } = splitOversBig(sec13Kept, dedBig);
+      const byFirstHop = new Map<number, FracBig[]>();
+      for (const { path, over } of overs) {
+        if (over.numer <= 0n) continue;
+        const hop = path.firstHopIndex ?? 0;
+        byFirstHop.set(hop, [...(byFirstHop.get(hop) ?? []), over]);
+      }
+      for (const [hop, hopOvers] of byFirstHop) {
+        // 구 구현과 같은 «첫 일치 행» 해소(중복 행 입력의 기존 동작 보존)
+        const corpIdx = intermediaryCorps.findIndex((c) => c.corpShareholderId === intermediaryCorps[hop].corpShareholderId);
+        const corp = intermediaryCorps[corpIdx];
         const owner = corp.owners.find((o) => o.individualId === r.id);
         if (!owner?.dividendIncome) continue;
-        const pathGain = Math.max(0, applyTwoFractions(pretaxProfit, tradeOver, over));
+        const pathGain = Math.max(0, applyTwoFractionsBig(pretaxProfit, tradeOver, sumFracsBig(hopOvers)));
         const deduction = computeSec15Clause2(
           owner.dividendIncome,
           pathGain,
           corp.distributableProfit ?? 0,
           distributableProfit,
-          corp.stakeInBeneficiary,
+          holdingInBeneficiary(corpIdx, intermediaryCorps),
           owner.ratio,
         );
         sec15n2 += Math.min(deduction, pathGain);
@@ -416,60 +502,24 @@ export function calcRelatedCorpGift(input: RelatedCorpInput): DeemedGiftResult {
       pretaxProfit,
       tradeRatioOver: tradeOver,
       directRatioRaw: r.directRatio,
-      indirectRatioRaw: ind,
-      directOwnershipOver: directOver,
-      indirectOwnershipOver: indirectOver,
+      indirectRatioRaw: toNumberFrac(ind),
+      directOwnershipOver: toNumberFrac(directOver),
+      indirectOwnershipOver: toNumberFrac(indirectOver),
       additionalExclusion,
       totalExclusion,
       dividendDeduction,
       ...(sec13Excluded.length > 0 ? { sec13ExcludedCount: sec13Excluded.length } : {}),
+      ...(sec14Items.length > 0 ? { sec14Items } : {}),
     });
   }
 
   const deemedGiftValue = rows.reduce((a, b) => a + b.subtotal, 0);
 
-  /**
-   * §⑭**2호·4호 미구현 고지**.
-   *
-   * 2호(지주회사의 다른 자회사·손자회사와 거래 × 지주회사의 그 법인 보유비율)와
-   * 4호(간접출자법인의 다른 자법인과 거래 × 그 간접출자법인의 보유비율, 가·나·다목 3요건)는
-   * **지주회사 관계·자법인 관계**를 입력 모델이 표현하지 못해 구현하지 않았다.
-   *
-   * 미구현의 방향은 **과세제외 과소 = 과대과세**라 「법 근거 없이 불리 적용 금지」와 부딪힌다.
-   * 그래서 침묵하지 않는다 — ⑭1호(전액)가 걸리지 않은 ⑩ 미해당 특수관계 매출처가 남아 있을
-   * 때만(=2호·4호가 «더 큰 금액»이 될 여지가 있을 때만) 고지한다. 여지가 없으면 사라진다.
-   */
-  const sec14Unmodeled = salesPartners.filter(
-    (p) =>
-      p.isRelated &&
-      (p.exclusionTypes?.length ?? 0) === 0 &&
-      !isSec18SalesPartner(p, intermediaryCorps, rulingGroupIds),
-  );
-  /**
-   * §⑱**2호·3호 미구현 고지**.
-   *
-   * ⑱1호를 충족하지 못한 간접출자법인은 간접보유비율에서 **통째로 빠진다**(recipient 모드).
-   * 그 법인이 2호(지배주주등 및 1호 법인이 합산 50% 이상)나 3호(개재법인)에 해당한다면
-   * 간접분이 살아나 증여의제이익이 **늘어야** 한다 — 즉 미구현 방향은 **과소과세**다.
-   * 2·3호는 「법인이 법인을 보유하는」 구조라 `owners`(개인만)로 표현할 수 없다.
-   *
-   * ⇒ 1호 미충족 법인이 실제로 있을 때만 고지한다(없으면 빠진 것이 없으므로 고지도 없다).
-   */
-  const sec18Dropped = intermediaryCorps.filter((c) => !isIntermediarySec18(c, rulingGroupIds));
-  const sec18ScopeNotice =
-    sec18Dropped.length > 0
-      ? `간접출자법인 ${sec18Dropped.length}곳이 상증령 §34의3⑱1호(지배주주등 30% 이상 출자)를 ` +
-        `충족하지 않아 간접보유비율에서 제외됐습니다. 같은 항 2호(지배주주등 및 1호 법인이 합산 ` +
-        `50% 이상 출자)·3호(개재법인)는 법인이 법인을 보유하는 구조를 입력받지 않아 판정하지 ` +
-        `않습니다 — 해당하면 간접분이 살아나 증여의제이익이 늘 수 있으므로 별도 검토가 필요합니다.`
-      : undefined;
-
-  const sec14ScopeNotice =
-    sec14Unmodeled.length > 0
-      ? `상증령 §34의3⑭ 2호(지주회사의 다른 자회사·손자회사)·4호(간접출자법인의 다른 자법인)는 ` +
-        `지주회사·자법인 관계를 입력받지 않아 계산하지 않습니다. 해당하면 과세제외매출액이 ` +
-        `늘어 증여의제이익이 줄 수 있으므로 별도 검토가 필요합니다 (대상 매출처 ${sec14Unmodeled.length}곳).`
-      : undefined;
+  //  ⑱ 간접출자법인 분류(1·2·3호)는 이제 판정한다 — 옛 «2·3호 미판정» 고지(`sec18ScopeNotice`)는 더 이상 만들지 않는다.
+  //  어느 법인이 간접보유비율에서 빠졌는지는 `sec18Classification` echo가 보여 준다.
+  const sec14Notices = buildSec14Notices(collector, intermediaryCorps, salesPartners, cls);
+  const sec18Classification =
+    intermediaryCorps.length > 0 ? buildSec18Classification(intermediaryCorps, shareholders, cls) : undefined;
 
   const breakdown: CalculationStep[] = [
     { label: "특수관계법인 매출 합계", amount: relatedSales, lawRef: GIFT.RELATED_CORP },
@@ -516,8 +566,8 @@ export function calcRelatedCorpGift(input: RelatedCorpInput): DeemedGiftResult {
     // §47① 합산배제증여재산(§45의3). §55①2호 — 증여의제이익 그대로 과세표준(3천만 공제 없음). (H-40·G-4)
     aggregationExcluded: true,
     aggExclClass: "deemed_profit",
-    ...(sec14ScopeNotice ? { sec14ScopeNotice } : {}),
-    ...(sec18ScopeNotice ? { sec18ScopeNotice } : {}),
+    ...sec14Notices,
+    ...(sec18Classification ? { sec18Classification } : {}),
     recipientBreakdown: rows,
     baseAfterTaxProfit: baseAfterTax,
     ...echo,

@@ -40,6 +40,11 @@
  *     추정으로 차단 범위를 넓히지 않는다.
  */
 
+import { addMonths } from "../utc-date";
+import { endOfMonth } from "../utc-date";
+import { isBefore } from "../utc-date";
+import { parseISO } from "../utc-date";
+
 /** 법 §45의3① 계산식이 가·나·다목 3분기로 개편된 날 — 법률 제15224호. */
 export const RC_TIERED_FORMULA_FROM = "2018-01-01";
 
@@ -81,4 +86,48 @@ export function resolveRcEraNotice(fiscalYearEndDate?: string): string | undefin
     );
   }
   return undefined;
+}
+
+// ── ⑭4호 신설 시점(영 제30391호, 2020.2.11.) ─────────────────────────────────────
+
+/**
+ * 상증령 §34의3⑭**4호**(구 §34의3⑫4호)는 영 제30391호(2020.2.11. 공포·시행)에서 신설됐다.
+ * 부칙 제6조 verbatim: 「제34조의3제8항 및 제12항의 개정규정은 이 영 시행 이후 **신고하는 분**부터 적용한다.」
+ * ⑭**2호**는 2014.2.21.(영 제25195호) 신설 후 문언이 현행과 같아 시기 게이트가 필요 없다(엔진은 2018-01-01 이후만 계산).
+ */
+export const RC_SEC14_4_FILING_FROM = "2020-02-11";
+
+/**
+ * 증여세 신고기한(법 §68① 단서 — 수혜법인의 법인세 신고기한이 속하는 달의 말일부터 3개월이 되는 날)을
+ * **기한 내 신고를 가정해** 계산한다. 법인세 신고기한은 법인세법 §60① 「사업연도 종료일이 속하는 달의 말일부터
+ * 3개월」(성실신고확인서 제출 시 4개월·감사 미종결 시 1개월 연장은 입력이 없어 반영하지 않는다 — 계획서 V-4).
+ */
+function giftFilingDeadline(fiscalYearEnd: string): Date {
+  const corpReturn = addMonths(endOfMonth(parseISO(fiscalYearEnd)), 3);
+  return addMonths(endOfMonth(corpReturn), 3);
+}
+
+export interface RcSec14n4Era {
+  /** false면 ⑭4호를 적용하지 않는다(신고기한이 2020-02-11 전) */
+  applicable: boolean;
+  /** 적용하되 «신고일이 2020.2.11. 전이면 미적용» 고지가 필요한 밴드 */
+  notice?: string;
+}
+
+/** 사업연도 종료일 미전달이면 현행으로 본다(다른 era 게이트와 같은 규칙) */
+export function resolveRcSec14n4Era(fiscalYearEndDate?: string): RcSec14n4Era {
+  if (!fiscalYearEndDate) return { applicable: true };
+  const end = fiscalYearEndDate.slice(0, 10);
+  const from = parseISO(RC_SEC14_4_FILING_FROM);
+  if (isBefore(giftFilingDeadline(end), from)) return { applicable: false };
+  if (isBefore(parseISO(end), from)) {
+    return {
+      applicable: true,
+      notice:
+        `사업연도 종료일 ${end}의 증여세 신고기한은 ${RC_SEC14_4_FILING_FROM} 이후이나, 상증령 §34의3⑭4호는 ` +
+        `영 제30391호 부칙 제6조에 따라 ${RC_SEC14_4_FILING_FROM} 이후 신고하는 분부터 적용됩니다 — ` +
+        "실제 신고일이 그 전이면 4호를 적용하지 않습니다.",
+    };
+  }
+  return { applicable: true };
 }

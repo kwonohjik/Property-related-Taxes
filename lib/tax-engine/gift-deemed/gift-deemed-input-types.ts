@@ -646,6 +646,13 @@ export type {
   BusinessOpportunitySettlementInput,
 } from "./gift-deemed-input-phase3";
 
+// §45의3 ⑭2호·4호 입력(`RcSalesPartner.sec14n2/n4`) 타입 — 이 경로로도 import되게 re-export
+export type {
+  RcSec14Link,
+  RcSec14n2Facts,
+  RcSec14n4Facts,
+} from "./related-corp-sec14-types";
+
 import type {
   AcquisitionFundPresumptionInput,
   NomineeTrustInput,

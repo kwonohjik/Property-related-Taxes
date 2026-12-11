@@ -118,7 +118,7 @@ describe("§⑬ 제외가 세액에 도달한다", () => {
   });
 });
 
-describe("§⑱2호·3호 미구현 고지 (RC-I)", () => {
+describe("§⑱ 분류 echo — 2호·3호 «미판정 고지»를 대체 (RC-I → 다층 소유 그래프)", () => {
   /** A법인: 지배주주등 지분 `pct`% (30% 이상이면 §⑱1호 충족) */
   const withCorp = (pct: number): RelatedCorpInput => ({
     enterpriseSize: "large", totalSales: 100_000_000_000,
@@ -137,25 +137,36 @@ describe("§⑱2호·3호 미구현 고지 (RC-I)", () => {
     ],
   });
 
-  it("[S18-0] §⑱1호 미충족 법인이 있으면 고지한다 — 그 간접분이 통째로 빠졌기 때문", () => {
+  it("[S18-0] §⑱ 미충족 법인은 간접보유비율에서 빠지고, 그 사실이 분류 echo로 남는다 (고지 대신)", () => {
     const r = calcRelatedCorpGift(withCorp(25)); // 25% < 30%
-    expect(r.sec18ScopeNotice).toContain("§34의3⑱1호");
-    expect(r.sec18ScopeNotice).toContain("2호");
-    expect(r.sec18ScopeNotice).toContain("3호");
-    expect(r.sec18ScopeNotice).toContain("1곳");
-    // 방향 확인 — 미구현은 «과소과세»다(간접분이 0이 되므로)
+    // 옛 «2·3호 미판정» 고지는 이제 만들지 않는다 — ⑱ 1·2·3호를 모두 판정하기 때문이다
+    expect(r.sec18ScopeNotice).toBeUndefined();
+    expect(r.sec18Classification).toHaveLength(1);
+    const c = r.sec18Classification?.[0];
+    expect(c?.corpName).toBe("A법인"); // 표시명 — 내부 id(「A」) 금지
+    expect(c?.clause).toBeNull();
+    expect(c?.counted).toBe(false);
+    expect(c?.reason).toContain("제외");
+    // 방향은 그대로 — 간접분이 0이다
     expect(r.recipientBreakdown?.[0]?.indirectGain).toBe(0);
   });
 
-  it("[S18-1] 전부 §⑱1호를 충족하면 빠진 것이 없으므로 고지가 사라진다", () => {
-    const r = calcRelatedCorpGift(withCorp(30)); // 정확히 30% → 「이상」이라 충족
+  it("[S18-1] 정확히 30%면 「이상」이라 1호 충족 — 반영된다", () => {
+    const r = calcRelatedCorpGift(withCorp(30));
     expect(r.sec18ScopeNotice).toBeUndefined();
+    const c = r.sec18Classification?.[0];
+    expect(c?.clause).toBe(1);
+    expect(c?.clauses).toEqual([1]);
+    expect(c?.counted).toBe(true);
+    expect(c?.basisPct).toBe("30.00%");
     expect(r.recipientBreakdown?.[0]?.indirectGain).toBeGreaterThan(0);
   });
 
-  it("[S18-2] 간접출자법인이 없으면 고지하지 않는다 — 상시 노출 금지", () => {
+  it("[S18-2] 간접출자법인이 없으면 분류 echo도 없다 — 상시 노출 금지", () => {
     const base = withCorp(25);
     base.intermediaryCorps = [];
-    expect(calcRelatedCorpGift(base).sec18ScopeNotice).toBeUndefined();
+    const r = calcRelatedCorpGift(base);
+    expect(r.sec18Classification).toBeUndefined();
+    expect(r.sec18ScopeNotice).toBeUndefined();
   });
 });

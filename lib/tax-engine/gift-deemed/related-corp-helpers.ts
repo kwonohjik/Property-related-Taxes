@@ -5,6 +5,10 @@
  */
 import { safeMultiplyThenDivide } from "../tax-utils";
 import type { RcExclusionType, RcIntermediaryCorpItem, RcSalesPartner } from "./types";
+import type { FracBig } from "./related-corp-ownership-graph";
+import type { OwnershipPath } from "./related-corp-ownership-graph";
+import { classifySec18 } from "./related-corp-ownership-graph";
+import { enumerateOwnershipPaths } from "./related-corp-ownership-graph";
 
 export type Frac = { numer: number; denom: number };
 
@@ -105,8 +109,9 @@ export function isSec18SalesPartner(
   rulingGroupIds: string[],
 ): boolean {
   if (!partner.isRelated || !partner.intermediaryCorpShareholderId) return false;
-  const corp = intermediaryCorps.find((c) => c.corpShareholderId === partner.intermediaryCorpShareholderId);
-  return corp ? isIntermediarySec18(corp, rulingGroupIds) : false;
+  const idx = intermediaryCorps.findIndex((c) => c.corpShareholderId === partner.intermediaryCorpShareholderId);
+  // 「제18항에 따른 간접출자법인」 = ⑱ 1호·2호·3호 중 하나(다층 — `classifySec18`). 깊이-1 입력은 1호뿐이라 구 판정과 같다.
+  return idx >= 0 ? classifySec18(intermediaryCorps, rulingGroupIds).sec18[idx] : false;
 }
 
 /**
@@ -144,21 +149,18 @@ export function computeIndirectRatioBig(
   return sumIndirectPaths(computeIndirectPaths(shareholderId, intermediaryCorps, mode, rulingGroupIds));
 }
 
-/** 한 «출자관계»(경유 법인 1개)의 간접보유비율 */
-export type IndirectPath = {
-  /** 경유 법인인 법인주주의 id */
-  corpShareholderId: string;
-  numer: bigint;
-  denom: bigint;
-};
+/** 한 «출자관계»의 간접보유비율 — 다층 확장 필드(`firstHopIndex`·`corpChain`)는 optional(구 2단계 호출·테스트 호환) */
+export type IndirectPath = OwnershipPath;
 
 /**
- * 간접보유비율을 **출자관계별로** 분해한다 (합산 前).
+ * 간접보유비율을 **출자관계(경로)별로** 분해한다 (합산 前).
  *
  * 상증령 §34의3⑬은 증여의제이익을 「**출자관계별로** 각각 구분하여 계산한 금액을 모두 합하여」
  * 계산하라면서 괄호로 「간접보유비율이 1천분의 1 미만인 경우의 해당 출자관계는 제외한다」고
  * 정한다 — 즉 **관계별 값이 남아 있어야** 그 판정을 할 수 있다.
- * 종전 구조는 경유들을 곧바로 한 분수로 합산해 버려 판정 자체가 불가능했다.
+ *
+ * 구현은 소유 그래프(`related-corp-ownership-graph.ts`)가 한다 — 깊이-1(구 2단계) 입력의 경로·비율·순서는
+ * 종전 구현과 같고, `corpOwners`가 있으면 다층 경로(영 §34의3② 각 단계 직접보유비율의 곱)를 만든다.
  */
 export function computeIndirectPaths(
   shareholderId: string,
@@ -166,19 +168,7 @@ export function computeIndirectPaths(
   mode: "ruling" | "recipient",
   rulingGroupIds: string[] = [],
 ): IndirectPath[] {
-  const paths: IndirectPath[] = [];
-  for (const corp of intermediaryCorps) {
-    if (mode === "recipient" && !isIntermediarySec18(corp, rulingGroupIds)) continue;
-    const owner = corp.owners.find((o) => o.individualId === shareholderId);
-    if (!owner) continue;
-    // 이 경유 간접 = owner.ratio × corp.stakeInBeneficiary  (상증령 §34의3② 「각 단계의 직접보유비율을 모두 곱하여」)
-    paths.push({
-      corpShareholderId: corp.corpShareholderId,
-      numer: BigInt(owner.ratio.numer) * BigInt(corp.stakeInBeneficiary.numer),
-      denom: BigInt(owner.ratio.denom) * BigInt(corp.stakeInBeneficiary.denom),
-    });
-  }
-  return paths;
+  return enumerateOwnershipPaths(shareholderId, intermediaryCorps, mode, rulingGroupIds);
 }
 
 /** 출자관계들의 분수 합 (상증령 §34의3② 후단 「둘 이상의 간접출자관계 … 모두 합하여」) */
@@ -325,24 +315,24 @@ export function computeSec15Clause2(
   indirectPathGain: number,
   corpDistributableProfit: number,
   beneficiaryDistributableProfit: number,
-  corpStakeInBeneficiary: Frac,
+  /** 「간접출자법인의 수혜법인에 대한 주식보유비율」 — 다층에서는 직·간접 경로합(`FracBig`), 깊이-1은 직접 지분 */
+  corpStakeInBeneficiary: Frac | FracBig,
   ownerStakeInCorp: Frac,
 ): number {
   if (dividendIncome <= 0 || indirectPathGain <= 0) return 0;
   if (ownerStakeInCorp.numer <= 0 || ownerStakeInCorp.denom <= 0) return 0;
-  const s = corpStakeInBeneficiary;
-  if (s.denom <= 0) return 0;
+  const sDenom = BigInt(corpStakeInBeneficiary.denom);
+  const sNumer = BigInt(corpStakeInBeneficiary.numer);
+  if (sDenom <= 0n) return 0;
   // 대괄호 안 = (D_corp × s.denom + D_ben × s.numer) / s.denom
-  const bracketNumer =
-    BigInt(corpDistributableProfit) * BigInt(s.denom) +
-    BigInt(beneficiaryDistributableProfit) * BigInt(s.numer);
+  const bracketNumer = BigInt(corpDistributableProfit) * sDenom + BigInt(beneficiaryDistributableProfit) * sNumer;
   if (bracketNumer <= 0n) return 0;
   // 분모 = bracketNumer / s.denom × p.numer / p.denom
   // 값 = 배당소득 × 간접이익 × s.denom × p.denom / (bracketNumer × p.numer)
   const numer =
     BigInt(dividendIncome) *
     BigInt(indirectPathGain) *
-    BigInt(s.denom) *
+    sDenom *
     BigInt(ownerStakeInCorp.denom);
   const denom = bracketNumer * BigInt(ownerStakeInCorp.numer);
   return Number(numer / denom);
