@@ -372,10 +372,11 @@ describe("[L1-H] 상속 모드 이력 행 — 가액을 고치면 종전대로 �
     expect(inhFinalTax([row], 20 * EOK)).toBe(32_010_000);
   });
 
-  it("남은 결함 L1-1 — 의도된 동작 아님: 이력 표지 행에 기납부를 직접 친 뒤 다시 열어 가액을 고치면 덮인다(ID3·X5)", async () => {
-    // 남은 결함(결정 L1-1, 별건): 저장값에 「이력에서 온 기납부」와 「이력 표지 행에 사용자가 고쳐 친 기납부」를 구별할 표지가 없다.
+  it("표지 도입 전 저장분 한계 L1-1: 표지 없이 저장된 이력 표지 행의 직접 친 기납부는 다시 열어 가액을 고치면 덮인다(ID3·X5) · manual 표지 행은 유지", async () => {
+    // RO2612 별건 M(2026-12-11)에서 세액 칸 표지 priorGiftTaxSource를 도입했다 — 지금은 기납부를 치면 manual이 붙어 유지된다
+    //   (운영 경로 단언: prior-gift-tax-source-marker.test.tsx 「L1-1 해소」 36,880,987). 표지 없이 저장된 행(표지 도입 전 저장분)은
+    //   저장값에 「이력에서 온 기납부」와 「사용자가 고쳐 친 기납부」를 가를 정보가 없어 그대로 남는 한계다(사용자 결정 M-1 — 휴리스틱 유지).
     //   이력 표지 = sourceCalculationId 있음 또는 「모드 미설정 + giftTaxBase 있음」(이력·11aa31cdb 전 옛 저장분).
-    //   같은 마운트 안에서는 유지된다(userTouchedTax). 고치면 이 단언을 「유지」로 바꾼다.
     //   ID3 실측: 토지 20억 결정세액 직접 친 33,000,000 유지 시 36,880,987 → 덮인 22,000,000이면 42,486,000.
     const h = historyRow(R2);
     let on = vi.fn();
@@ -388,11 +389,18 @@ describe("[L1-H] 상속 모드 이력 행 — 가액을 고치면 종전대로 �
     render(<Harness initial={[iRow({ giftAmount: 2 * EOK, giftTaxBase: 1.5 * EOK, priorGiftTaxBaseInputMode: undefined, giftTaxPaid: 35_000_000 })]} onChange={on} />);
     amt(await open(), 2.1 * EOK);
     expect(last(on)[0]).toMatchObject({ ...AUTO, giftTaxPaid: 22_000_000 });
+    cleanup();
+    // 같은 행에 manual 표지가 있으면(표지 도입 뒤 저장분) 유지 — 과세표준 자동 도출(K4-1)은 그대로
+    on = vi.fn();
+    render(<Harness initial={[{ ...h, sourceCalculationId: undefined, giftTaxPaid: 33_000_000, priorGiftTaxSource: "manual" }]} onChange={on} />);
+    amt(await open(), 2.1 * EOK);
+    expect(last(on)[0]).toMatchObject({ ...AUTO, giftTaxPaid: 33_000_000 });
   });
 
-  it("남은 결함 L1-2 — 의도된 동작 아님: 예전 산식 자동값(32,000,000 · 현행 27,200,000)은 「사용자 값」으로 분류돼 가액을 고쳐도 재계산 안 함", async () => {
-    // 남은 결함(결정 L1-2, 별건 — 상속 모드 자동 채움 표지 필드 없음): 목록 갱신(refreshAggregatedPriorGiftTaxes)과 같은 판정으로 둔다.
-    //   815a834f0(2026-12-07) 전 산식으로 채운 같은 수증자 3회차 값. 수정 전에는 다시 열어 가액을 고치면 재계산됐다.
+  it("표지 도입 전 저장분 한계 L1-2: 표지 없는 예전 산식 자동값(32,000,000 · 현행 27,200,000)은 「사용자 값」으로 분류돼 가액을 고쳐도 재계산 안 함", async () => {
+    // 저장값에 산식 흔적이 없어 사용자가 친 값과 가를 수 없다 — 목록 갱신(refreshAggregatedPriorGiftTaxes)과 같은 판정(사용자 결정 M-1).
+    //   815a834f0(2026-12-07) 산식으로 채운 같은 수증자 3회차 값. 그 칸을 비우면(0) 다시 열 때 자동 복귀한다.
+    //   auto 표지가 있으면(표지 도입 뒤 저장분) 다시 계산된다 — prior-gift-tax-source-marker.test.tsx 「auto 표지 예전 산식 값」 29,076,924.
     const rows = [iRow({ giftDate: "2010-01-01", giftAmount: 1 * EOK, giftTaxPaid: 0 }), iRow({ giftDate: "2015-01-01", giftAmount: 1 * EOK, giftTaxPaid: 0 }), iRow({ giftAmount: 2 * EOK, giftTaxPaid: 0 })];
     rows[0] = { ...rows[0], giftTaxPaid: autoComputePriorGiftTaxInList(rows, 0) };
     rows[1] = { ...rows[1], giftTaxPaid: autoComputePriorGiftTaxInList(rows, 1) };

@@ -1,0 +1,92 @@
+"use client";
+
+/**
+ * GiftRowSpecialTypeCard — 사전증여 행 「§30 조특법 과세특례 여부」 카드 (800줄 정책 분리 · GiftRowEditor)
+ *
+ * 증여세 모드(showGiftPhaseA): 기존 §47 합산 제외, 특례 스트림 분리 안내.
+ * 상속세 모드(showSpecialType): §30의5⑨·§30의6⑤ — 기간 무관 가산 안내.
+ * 값 반영(특례 구분 변경 시 기납부 증여세 재계산·특례 세액 칸 수동 수정)은 GiftRowEditor 핸들러가 맡는다.
+ */
+
+import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
+import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { GiftRowSpecialNotices } from "@/components/calc/prior-gift/GiftRowSpecialNotices";
+import type { specialPriorGiftDirectTaxReason } from "@/lib/calc/prior-gift-auto-tax";
+
+export type PriorGiftSpecialTypeOption = "none" | "startup" | "family_business";
+
+export function GiftRowSpecialTypeCard({
+  gift,
+  index,
+  heirs,
+  showGiftPhaseA,
+  showSpecialType,
+  specialDirectTaxReason,
+  pre2020OtherDoneeNotice,
+  displayGiftTaxPaid,
+  onTypeChange,
+  onSpecialTaxChange,
+}: {
+  gift: PriorGift;
+  index: number;
+  heirs?: Heir[];
+  showGiftPhaseA: boolean;
+  showSpecialType: boolean;
+  specialDirectTaxReason: ReturnType<typeof specialPriorGiftDirectTaxReason>;
+  pre2020OtherDoneeNotice: string | null;
+  /** 상속세 모드 특례 행 세액 칸 표시값 */
+  displayGiftTaxPaid: number;
+  onTypeChange: (v: PriorGiftSpecialTypeOption) => void;
+  onSpecialTaxChange: (v: string) => void;
+}) {
+  return (
+    <ToneCard tone="emerald" sectionNum="§30" title="이 사전증여의 조특법 과세특례 여부" bodyClassName="space-y-2">
+      <RadioCardGroup<PriorGiftSpecialTypeOption>
+        name={`priorGiftSpecialType-${index}`}
+        tone="emerald"
+        layout="inline"
+        value={gift.specialTreatmentType ?? "none"}
+        onChange={onTypeChange}
+        options={[
+          { value: "none", label: "일반 증여" },
+          { value: "startup", label: "창업자금 §30의5" },
+          { value: "family_business", label: "가업승계 §30의6" },
+        ]}
+      />
+      <GiftRowSpecialNotices
+        gift={gift}
+        heirs={heirs}
+        showGiftPhaseA={showGiftPhaseA}
+        showSpecialType={showSpecialType}
+        specialDirectTaxReason={specialDirectTaxReason}
+        pre2020OtherDoneeNotice={pre2020OtherDoneeNotice}
+      />
+      {/* 기납부 특례세액 — 특례 타입 선택 시 노출 (증여세 모드: §30의5①후단 차감 / 상속세 모드: §30의5⑩ 공제 분자) */}
+      {gift.specialTreatmentType && (
+        <CurrencyInput
+          label={
+            showGiftPhaseA
+              ? "그 회차에 납부한 특례세액 (기납부 특례세액 차감용)"
+              : "기납부 증여세 (§30의5⑩ — 자동·수정 가능)"
+          }
+          value={
+            showGiftPhaseA
+              ? (gift.priorSpecialTaxPaid && gift.priorSpecialTaxPaid > 0
+                  ? String(gift.priorSpecialTaxPaid)
+                  : "")
+              : (displayGiftTaxPaid > 0 ? String(displayGiftTaxPaid) : "")
+          }
+          onChange={onSpecialTaxChange}
+          hint={
+            showGiftPhaseA
+              ? "§30의5①후단 합산 시 기납부 특례세액 차감 (합산기준특례산출세액 − 기납부액 합계, 음수면 0)."
+              : "§30의5⑩ — 증여 당시 납부한 창업자금·가업승계 증여세액 (안분 없이 상속세 산출세액에서 직접 전액 공제, 초과환급 없음). 기납부 증여세 란에서 입력한 값과 동일합니다."
+          }
+        />
+      )}
+    </ToneCard>
+  );
+}
