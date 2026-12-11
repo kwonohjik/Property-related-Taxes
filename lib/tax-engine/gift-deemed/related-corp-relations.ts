@@ -9,7 +9,8 @@
  * 출자관계 = 직접 1개 + 간접 경로(`OwnershipPath`) 1개씩(영 §34의3② 「각각의 간접출자관계」). 관계마다
  *   E(⑭ 추가 과세제외) → 과세매출비율·세후영업이익(§34의3⑫3호) → 초과 거래비율 → 이익(floor 1회)
  * 을 따로 계산한다. ⑭ 각 호의 적용 범위(계획서 §3.1):
- *   1호  매출처인 ⑱ 간접출자법인이 **경로 사슬에 포함된** 출자관계에만   2호·4호  그 via 법인이 사슬에 포함된 출자관계에만
+ *   1호  매출처인 ⑱ 간접출자법인이 **경로 사슬에 포함된** 출자관계에만(상속증여세과-577 — 갑→A→B 관계는 A·B 매출 모두,
+ *        갑→B 관계는 B만 / 법령해석과-3700 — 간접출자관계 계산에만)   2호·4호  그 via 법인이 사슬에 포함된 출자관계에만
  *   3호  직접을 포함한 모든 출자관계
  * ⑭의 기준 매출은 `매출액 − ⑩ 금액`(기획재정부 재산세제과-228) — ⑩ 호가 전부 ⑩3호인 매출처만 대상이다(`isRcSec14Candidate`).
  *
@@ -44,6 +45,7 @@ import { toNotApplied } from "./related-corp-sec14";
 import type { Sec14Ctx } from "./related-corp-sec14";
 import type { Sec14Eval } from "./related-corp-sec14";
 import type { Sec14Collector } from "./related-corp-sec14-notices";
+import { GIFT_RULING } from "../legal-codes/inheritance-gift";
 
 const RATIO_DENOM = 100;
 const ZERO: FracBig = { numer: 0n, denom: 1n };
@@ -158,9 +160,9 @@ export function buildRecipientRow(r: RcShareholder, recipientPaths: OwnershipPat
       const n4 = pe.e4?.applied && through(chain, pe.e4.viaIndex) ? pe.e4.amount : 0;
       const best = Math.max(n1, pe.n3, n2, n4); // ⑭ 후단 «더 큰 금액» — 매출처 단위
       sec14Exclusion += best;
-      // V-2 각주(사용자 결정) — ⑩3호 잔여에서 나온 금액이 **⑭1·2·4호로 채택**됐을 때만. ⑭3호가 이기거나 같으면(= 재산세제과-228이
-      // 명시한 사안) 각주를 달지 않는다. 같은 금액이면 3호만으로도 같은 결과라 «채택된 호»가 1·2·4호라고 할 수 없다.
-      if (d.kept && (p.exclusionTypes?.length ?? 0) > 0 && Math.max(n1, n2, n4) > pe.n3) collector.remainderApplied = true;
+      // V-2 각주 — ⑩3호 잔여에서 나온 금액이 **⑭2·4호로 채택**됐을 때만. ⑭3호(재산세제과-228)·⑭1호(상속증여세과-517)는
+      // 해석례가 잔여 적용을 명시해 각주를 달지 않는다. 같은 금액이면 1·3호만으로도 같은 결과라 «채택된 호»가 2·4호라고 할 수 없다.
+      if (d.kept && (p.exclusionTypes?.length ?? 0) > 0 && Math.max(n2, n4) > Math.max(n1, pe.n3)) collector.remainderApplied = true;
       const candidates: Sec14Item["candidates"] = [];
       if (p.intermediaryCorpShareholderId)
         candidates.push({
@@ -172,7 +174,7 @@ export function buildRecipientRow(r: RcShareholder, recipientPaths: OwnershipPat
                 notApplied:
                   pe.sec18Idx < 0
                     ? "상증령 §34의3⑱에 따른 간접출자법인(1호·2호·3호)에 해당하지 않습니다"
-                    : "이 출자관계는 그 간접출자법인을 경유하지 않습니다 — 다른 출자관계에서는 제3호만 적용됩니다",
+                    : `이 출자관계는 그 간접출자법인을 경유하지 않습니다 — ⑭1호는 그 간접출자관계에서만 적용하고 다른 출자관계에서는 제3호만 적용됩니다 (${GIFT_RULING.RC_SEC14_1_INDIRECT_ONLY})`,
               }
             : {}),
         });

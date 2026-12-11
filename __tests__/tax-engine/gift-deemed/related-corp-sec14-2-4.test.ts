@@ -228,7 +228,7 @@ describe("⑭2호·4호 (출자관계별 — 해당 지주회사·간접출자�
     expect(item).toMatchObject({ partnerName: "B", commonExcludedAmount: 2_100_000_000, remainderSales: 4_900_000_000, commonClause: "sec10_3", appliedClause: 2, appliedAmount: 1_960_000_000 });
     expect(row(r, "갑").additionalExclusion).toBe(1_960_000_000);
     expect(row(r, "갑").totalExclusion).toBe(4_060_000_000);
-    expect(r.sec14RemainderNotice).toContain("⑭1호·2호·4호에 같은 방식을 적용한 것은 확인이 필요");
+    expect(r.sec14RemainderNotice).toContain("⑭2호·4호에 같은 방식을 적용한 것은 확인이 필요");
     // ⑩ 전액 호(⑩5호)가 하나라도 있으면 잔여 0 — ⑭ 대상이 아니다(종전과 같다)
     const full = calcRelatedCorpGift(c0({ types: ["sec10_5"], sec14n2: link("H", 40, facts2) }));
     expect(full.recipientBreakdown?.every((x) => x.additionalExclusion === 0 && x.sec14Items === undefined)).toBe(true);
@@ -486,6 +486,7 @@ describe("⑭1호 — 「제18항에 따른 간접출자법인인 특수관계�
     expect(path).toMatchObject({ kind: "indirect", viaCorpNames: ["H", "P"], sec14Exclusion: 3_000_000_000, gain: 0 });
     expect(path.sec14Items[0]).toMatchObject({ partnerName: "B", appliedClause: 1, appliedAmount: 3_000_000_000 });
     expect(direct.sec14Items[0].candidates[0].notApplied).toContain("경유하지 않습니다");
+    expect(direct.sec14Items[0].candidates[0].notApplied).toContain("법령해석과-3700");
     expect(calcRelatedCorpGift(base()).deemedGiftValue).toBe(19_200_000);
   });
 

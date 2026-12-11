@@ -90,7 +90,7 @@ function PartnerBlock({ p, rels, ri, pi }: { p: PartnerRow; rels: readonly RcRel
       {hasCommon && (
         <span className="block text-muted-foreground" data-testid={`rc-sec14-common-${ri}-${pi}`}>
           {sec10ClauseLabel(any.commonClause!)} 과세제외 <span className={AMT}>{formatKRW(any.commonExcludedAmount ?? 0)}원</span> (모든 출자관계 공통)
-          → 잔여 매출액 <span className={AMT}>{formatKRW(base)}원</span>에 ⑭를 적용합니다 ({GIFT_RULING.RC_REMAINDER})
+          → 잔여 매출액 <span className={AMT}>{formatKRW(base)}원</span>에 ⑭를 적용합니다 ({GIFT_RULING.RC_REMAINDER} · {GIFT_RULING.RC_SEC14_1_REMAINDER})
         </span>
       )}
       {rels.map((rel, k) => {
@@ -150,6 +150,8 @@ export function Sec14RelationCard({ breakdown }: { breakdown: RcRecipientBreakdo
       <ToneCard tone="violet" title="출자관계별 추가 과세제외매출액 (상증령 §34의3⑭)" bodyClassName="space-y-3">
         <p className="text-caption text-muted-foreground">
           ⑭1호는 그 간접출자법인을, ⑭2호는 그 지주회사를, ⑭4호는 그 간접출자법인을 경유하는 출자관계에만 적용하고 ⑭3호는 모든 출자관계에 적용합니다.
+          ⑭1호는 간접출자관계에서만 적용하고({GIFT_RULING.RC_SEC14_1_INDIRECT_ONLY}), 출자관계 사슬 중간에 있는 간접출자법인에 대한 매출도
+          그 출자관계에서 과세제외매출액에 넣습니다({GIFT_RULING.RC_CHAIN_PER_RELATION}).
           동시에 해당하면 더 큰 금액을 적용하고, 매출처가 둘 이상이면 각각의 금액을 합합니다 (상증령 §34의3⑬·⑭ · {GIFT_RULING.RC_SEC14_ADDITIONAL}).
         </p>
         {rows.map(({ r, ri }) => {

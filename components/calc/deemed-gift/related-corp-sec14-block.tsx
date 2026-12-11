@@ -133,7 +133,7 @@ export function RelatedCorpSec14Block({ form, row, idx, onChange }: Props) {
     <div className="rounded border border-violet-100 bg-violet-50/60 p-2 dark:bg-violet-950/40">
       {row.exclusionTypes.includes("sec10_3") && (
         <p className="mb-1 text-caption text-violet-700 dark:text-violet-300" data-testid={`rc-sec14-remainder-note-${idx}`}>
-          ⑩3호 과세제외액을 뺀 나머지 매출액에 ⑭를 적용합니다 ({GIFT_RULING.RC_REMAINDER})
+          ⑩3호 과세제외액을 뺀 나머지 매출액에 ⑭를 적용합니다 ({GIFT_RULING.RC_REMAINDER} · {GIFT_RULING.RC_SEC14_1_REMAINDER})
         </p>
       )}
       <p className="text-caption font-medium text-violet-700 dark:text-violet-300">§⑭1호 — 이 매출처가 간접출자법인인가</p>

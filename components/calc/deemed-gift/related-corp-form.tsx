@@ -437,6 +437,13 @@ export function RelatedCorpFields({ form, set }: Props) {
             {isRcSec14Visible(row) && (
               <RelatedCorpSec14Block form={form} row={row} idx={idx} onChange={(r) => updSales(idx, r)} />
             )}
+            {/* 전액 호(⑩3호 외)를 고르면 이 행 매출 전체가 빠지고 ⑭ 박스가 닫힌다 — 일부만 해당하면 행을 나눠야 나머지에 ⑭가 닿는다 */}
+            {row.isRelated && !isRcSec14Visible(row) && (
+              <p className="text-caption text-muted-foreground" data-testid={`rc-sec10-split-note-${idx}`}>
+                이 매출처와의 매출 중 일부만 ⑩에 해당하면(수출 목적 거래분만 해당하는 경우 등) 해당분과 나머지를 매출처 행 두 개로 나눠
+                입력하세요. 나머지 매출에는 ⑭를 적용할 수 있습니다 ({GIFT_RULING.RC_PARTIAL_SEC10})
+              </p>
+            )}
           </div>
         ))}
         <button

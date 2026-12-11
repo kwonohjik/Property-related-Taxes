@@ -173,7 +173,7 @@ describe("⑮2호 — «수증자가 직접 보유한 법인» 묶음 이익에�
   });
 });
 
-describe("V-2 잔여 각주 — ⑩3호 잔여에서 나온 금액이 ⑭1·2·4호로 «채택»됐을 때만 (사용자 결정)", () => {
+describe("V-2 잔여 각주 — ⑩3호 잔여에서 나온 금액이 ⑭2·4호로 «채택»됐을 때만 (1호=상속증여세과-517 · 3호=재산세제과-228)", () => {
   // c0 구조(갑 H 50%·을 H 20% 경유 · H→수혜 60%) + 매출처 B 70억에 ⑩3호(수혜법인 30%) + ⑭2호(H 경유 40%) + ⑭3호(갑·을 보유비율)
   const run = (stakes: Record<string, number>, n2Stake = 40) =>
     calcRelatedCorpGift(
@@ -195,7 +195,15 @@ describe("V-2 잔여 각주 — ⑩3호 잔여에서 나온 금액이 ⑭1·2·4
   it("⑭2호(40%)가 ⑭3호(30%)를 이기면 각주 — ⑭2호가 ⑩3호 잔여에 적용됐다", () => {
     const r = run({ gap: 30, eul: 30 });
     expect(r.recipientBreakdown![0].relations![0].sec14Items[0].appliedClause).toBe(2);
-    expect(r.sec14RemainderNotice).toContain("⑭1호·2호·4호에 같은 방식을 적용한 것은 확인이 필요");
+    expect(r.sec14RemainderNotice).toContain("⑭2호·4호에 같은 방식을 적용한 것은 확인이 필요");
+  });
+  it("⑩3호 잔여에 ⑭1호가 채택되면 각주 없음 — 상속증여세과-517이 명시한 사안(책자 사례2 A 매출에 ⑩3호 10%)", () => {
+    // A 40억: ⑩3호 = 4억 → 잔여 36억. A 경유 관계: 1호 36억 > 3호 36억×50% = 18억 → 1호 채택. 직접 관계: 3호 18억.
+    const res = calcRelatedCorpGift(bookCase2({ exclusionTypes: ["sec10_3"], beneficiaryStakeInPartner: r(10) }));
+    const rel = rowOf(res, "甲").relations!;
+    expect(rel.map((x) => x.sec14Items[0].appliedClause)).toEqual([3, 1]);
+    expect(rel.map((x) => x.sec14Items[0].appliedAmount)).toEqual([1_800_000_000, 3_600_000_000]);
+    expect(res.sec14RemainderNotice).toBeUndefined();
   });
   it("⑩ 없는 매출처에서 ⑭2호가 이겨도 각주 없음(⑩ 잔여가 아니다)", () => {
     const r = calcRelatedCorpGift(
