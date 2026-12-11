@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "bash scripts/check-next-cache-size.sh; NODE_OPTIONS='--max-old-space-size=8192' next dev --turbopack",
     "dev:clean": "rm -rf .next && npm run dev",
-    "build": "next build",
+    "build": "NODE_OPTIONS='--max-old-space-size=8192' next build",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",

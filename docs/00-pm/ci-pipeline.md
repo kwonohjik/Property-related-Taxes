@@ -207,7 +207,7 @@ ubuntu-latest(26.04) 러너 이미지에 등록된 `packages.microsoft.com/ubunt
 | **TS 7.0.2** | **5.4초** | 6.9GB | Go 바이너리라 힙 한도 없음 — 메모리 자체는 줄지 않는다 |
 
 - TS 7만 내던 오류 1건(`bundled-route.ts` `flatMap` 반환 추론)은 제네릭 명시로 해소. 일부러 넣은 오류 2건은 TS 6·7이 똑같이 잡았다.
-- ⚠️ `next build`는 `typescript` 패키지(= TS 6, Node)의 `tsc6`을 돌린다 → **기본 힙이면 타입체크 단계에서 OOM**(TS 5.9 때도 같음). 힙 8GB면 37초에 통과. CI에는 `next build`가 없다.
+- ⚠️ `next build`는 `typescript` 패키지(= TS 6, Node)의 `tsc6`을 돌린다 → **기본 힙이면 타입체크 단계에서 OOM**(TS 5.9 때도 같음). 그래서 `build` 스크립트에 `--max-old-space-size=8192`를 넣었다(Next가 띄우는 `tsc6` 자식 프로세스도 환경변수를 물려받는다 — 힙 8GB로 37초에 통과 실측). CI에는 `next build`가 없다.
 - typescript-eslint가 TS 7을 지원하면 별칭을 걷고 `typescript@^7` 하나로 합친다.
 
 ### E2E는 CI에만 있다 (2026-08-03 추가)
