@@ -32,7 +32,7 @@ comprehensive-tax-senior(전체 흐름)와 협력하여 주택분 계산 엔진�
 ### 2.1 기술 스택
 - **Frontend**: Next.js 15 (App Router, React 19, Turbopack)
 - **UI**: shadcn/ui + Tailwind CSS v4
-- **Form**: react-hook-form + zod
+- **Form**: zustand 폼 상태 + 제어 컴포넌트 · 클라이언트 검증 `lib/calc/{tax}-validate.ts` · 서버 검증 Zod(Route Handler)
 - **State**: zustand (sessionStorage persist)
 - **Backend**: Next.js Route Handlers + Server Actions
 - **Auth/DB**: Supabase (Auth + PostgreSQL)

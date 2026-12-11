@@ -126,7 +126,7 @@ Design 단계에서 작성된 디자인 문서 그대로 구현. **디자인에�
 - **Next.js 16** (App Router, Turbopack, `proxy.ts` — middleware.ts 아님), React 19, TypeScript strict
 - **shadcn/ui** + Tailwind CSS v4 (BaseUI 기반)
 - **zustand** (별도 `calc-wizard-stock-store.ts`, sessionStorage persist) — 주식 마법사 폼 상태 (부동산 양도세 store와 분리)
-- **react-hook-form** + zod
+- **Form**: zustand 폼 상태 + 제어 컴포넌트 · 클라이언트 검증 `lib/calc/{tax}-validate.ts` · 서버 검증 Zod(Route Handler)
 - **date-fns**
 
 ---
