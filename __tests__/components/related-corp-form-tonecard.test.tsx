@@ -57,7 +57,7 @@ describe("related-corp-form 섹션카드 <ToneCard> 전환 (회귀 0)", () => {
         set={() => {}}
       />,
     );
-    const c3 = cardOf(getByText("간접출자법인 (법인주주의 개인소유주)"));
+    const c3 = cardOf(getByText("간접출자법인 (법인주주·상위 법인의 소유 구조)"));
     expect(c3.className).toContain("border-amber-200");
     expect(c3.className).toContain("bg-amber-50/40");
     expect(c3.className).toContain("dark:");

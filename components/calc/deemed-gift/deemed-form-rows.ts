@@ -272,6 +272,11 @@ export function makeRcIntermediaryRow(id: string): RcIntermediaryRow {
   return { id, corpShareholderId: "", stakeInBeneficiaryPctStr: "", distributableProfitStr: "", owners: [] };
 }
 
+/** 상위 전용 법인 — 수혜법인 직접 주주가 아닌 법인(지주회사→자회사→수혜법인의 지주회사 등). `corpShareholderId`는 행 `id`와 같다 */
+export function makeRcUpperCorpRow(id: string): RcIntermediaryRow {
+  return { id, corpShareholderId: id, stakeInBeneficiaryPctStr: "", distributableProfitStr: "", owners: [], upperOnly: true, name: "" };
+}
+
 export function makeRcSalesRow(id: string): RcSalesRow {
   return { id, name: "", salesAmountStr: "", isRelated: false, exclusionTypes: [], beneficiaryStakePctStr: "", intermediaryCorpShareholderId: "", rulingStakes: [] };
 }
