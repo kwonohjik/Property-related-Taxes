@@ -211,7 +211,7 @@ describe("[AR-W] 창 경계 — 앞 회차가 이번 합산기간 밖이면 카�
     expect(candidates[0].droppedSubPriorDate).toBe("2013-03-01");
   });
 
-  it("E — 안내대로 R1을 직접 입력하면 R-6이 걸려 46,560,000 · ⑧·⑫ 통과 (모달 R2만 38,800,000)", () => {
+  it("E — 안내대로 R1을 직접 입력하면 R-6이 걸려 45,590,000 · ⑧·⑫ 통과 (모달 R2만 38,800,000)", () => {
     const r2only = giftRows(recsE, cur, ["R2"]);
     expect(giftFinal(gen(cur, 3 * EOK, r2only))).toBe(38_800_000);
     const d1 = resultOf(E1);
@@ -221,9 +221,13 @@ describe("[AR-W] 창 경계 — 앞 회차가 이번 합산기간 밖이면 카�
     };
     const form = gen(cur, 3 * EOK, [...r2only, r1manual]);
     const r = calcGiftTax(buildGiftTaxInput(form));
-    // ⑭ = 40,000,000 − 7,000,000 = 33,000,000 · ⑤_prior 180,000,000 · 한도 32,000,000 → (80,000,000 − 32,000,000) × 97%
+    // ⑭ = 40,000,000 − 7,000,000 = 33,000,000 · ⑤_prior 200,000,000(R2 공제 5천만원을 탈락 R1이 다 받아 R2 가액 그대로) ·
+    // 한도 80,000,000 × 2억/4.5억 = 35,555,555 → 공제 33,000,000 → (80,000,000 − 33,000,000) × 97%.
+    // 기대값 교체(2026-12-11): 종전 ⑤_prior 안분 180,000,000 · 한도 32,000,000 · 46,560,000 — 421·366·교재와 다름 —
+    // 법규과-2208(2026.8.25.) 을설로 대체(사용자 결정 2026-12-11).
     expect(r.priorGiftCreditDetail?.priorComputedTax).toBe(33_000_000);
-    expect(r.finalTax).toBe(46_560_000);
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(200_000_000);
+    expect(r.finalTax).toBe(45_590_000);
     for (let s = 0; s <= 5; s++) expect(validateStep(s, form)).toBeNull();
     expect(giftTaxInputSchema.safeParse(JSON.parse(JSON.stringify(buildGiftTaxInput(form)))).success).toBe(true);
   });

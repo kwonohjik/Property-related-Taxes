@@ -26,6 +26,7 @@ import { FAMILY_BUSINESS_TOTAL_ASSETS_MISSING_MESSAGE } from "@/lib/tax-engine/g
 import { firstPrefilledPriorRoundIssue } from "@/lib/calc/gift-prior-prefill-gate";
 import { giftNomineeBlockMessage } from "@/lib/calc/gift-required-inputs";
 import { giftDeductionEraError } from "@/lib/calc/gift-required-inputs";
+import { giftDropoutPriorDeductionIssue } from "@/lib/calc/gift-required-inputs";
 import { giftDateBelowTaxFloor } from "@/lib/calc/gift-required-inputs";
 import { PRE_2000_GIFT_TAX_MESSAGE } from "@/lib/calc/gift-required-inputs";
 import { foreignGiftTaxBaseMissing } from "@/lib/calc/gift-required-inputs";
@@ -169,6 +170,9 @@ export function validateStep(step: number, form: FormState): string | null {
     if (prefillIssue) return prefillIssue;
     const nomineeBlock = giftNomineeBlockMessage(form, false);
     if (nomineeBlock) return nomineeBlock;
+    // §58② drop-out 직전 회차 공제를 입력만으로 구할 수 없음 — ⑫ `refineGiftRequiredInputs`와 같은 술어
+    const dropoutIssue = giftDropoutPriorDeductionIssue(form.giftDate, form.donor, form.priorGifts);
+    if (dropoutIssue) return dropoutIssue;
   }
   if (step === 3) {
     // U-25 — 마지막 단계(계산) 재검사: 단계 표시줄(onStepClick)로 Step 0에서 증여일을 고친 뒤
@@ -181,6 +185,9 @@ export function validateStep(step: number, form: FormState): string | null {
     // 증여일 연혁 게이트 — 하한(2000.1.1.) · 부칙 §10 필수 입력 · §53의2 시행 전 공제액 (⑫와 같은 술어)
     const eraErr = giftDeductionEraError(form);
     if (eraErr) return eraErr;
+    // §58② drop-out — 단계 표시줄로 Step 0(증여일·증여자)을 고친 뒤 Step 2를 건너뛴 계산을 다시 막는다
+    const finalDropoutIssue = giftDropoutPriorDeductionIssue(form.giftDate, form.donor, form.priorGifts);
+    if (finalDropoutIssue) return finalDropoutIssue;
     /**
      * 🔴 G-07 B1 (⑧ 동기화 지점) — 가산세 축 필수 입력.
      *

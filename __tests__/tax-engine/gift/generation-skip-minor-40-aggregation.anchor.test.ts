@@ -6,7 +6,9 @@
  *            = 33,000,000 + 275,200,000 = 308,200,000  (법령해석과-3102, 2017.12.18. 같은 산식)
  *   종전 엔진: 금번 20억만 보고 「20억 초과 아님」 → 30% → 239,400,000 (68,800,000 과소).
  *
- * 교재 사례 A: 재재산-610(2007.5.23.) 1998·2001·2005 3회 — 실제 날짜로 전 칸 무회귀.
+ * 교재 사례 A: 재재산-610(2007.5.23. — 원문 미대조) 1998·2001·2005 3회 — 실제 날짜. 1·2차는 무회귀.
+ *   3차(2005)는 1998분이 합산기간(1999.1.1. 전 5년)에서 탈락하는 drop-out — ⑤_prior·⑩·⑫·⑮·⑱ 기대값 교체(2026-12-11):
+ *   421·366·교재와 다름 — 법규과-2208(2026.8.25.) 을설로 대체(사용자 결정 2026-12-11).
  */
 
 import { describe, it, expect } from "vitest";
@@ -170,11 +172,15 @@ describe("교재 사례 A — 재재산-610 1998·2001·2005 (성년, 무회귀)
     expect(r.finalTax).toBe(136_890_000);
   });
 
-  it("3차(2005): ⑩ 14,400,000 · ⑫ 4,800,000 · ⑮ 48,000,000 · ⑱ 18,720,000", () => {
+  // 교재(재재산-610 계산사례) 값 ⑩ 14,400,000 · ⑫ 4,800,000 · ⑮ 48,000,000 · ⑱ 18,720,000은 ⑤_prior 안분(277,500,000).
+  // 2차 공제 = (10억 + 3억) − 12.7억 = 3천만원을 탈락한 1998분이 먼저 다 받아(상증령 §46①1호) 2001분 3억에 적용된 공제 0 →
+  // ⑤_prior = min(⑤ 370,000,000, 300,000,000) = 300,000,000. §57 ⑩도 같은 분자라 함께 바뀐다.
+  it("3차(2005): ⑤_prior 300,000,000 · ⑩ 15,567,567 · ⑫ 3,632,433 · ⑮ 51,891,891 · ⑱ 14,166,488 (교재와 다름)", () => {
     const r = calcGiftTax(gift("2005-01-01", 100_000_000, [p1, p2], false, true));
-    expect(r.generationSkipSurchargeDetail?.surchargeCreditLimit).toBe(14_400_000);
-    expect(r.generationSkipSurchargeDetail?.additionalSurcharge).toBe(4_800_000);
-    expect(r.priorGiftCreditDetail?.creditLimit).toBe(48_000_000);
-    expect(r.finalTax).toBe(18_720_000);
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(300_000_000);
+    expect(r.generationSkipSurchargeDetail?.surchargeCreditLimit).toBe(15_567_567);
+    expect(r.generationSkipSurchargeDetail?.additionalSurcharge).toBe(3_632_433);
+    expect(r.priorGiftCreditDetail?.creditLimit).toBe(51_891_891);
+    expect(r.finalTax).toBe(14_166_488);
   });
 });
