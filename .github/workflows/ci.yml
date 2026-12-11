@@ -87,7 +87,8 @@ name: CI
 #       드러난다. 로컬 pre-push가 못 주는 신호가 이것이라 CI는 **전체 테스트**를 돌린다
 #       (범위를 좁히면 pre-push의 재탕이 된다).
 #
-# 문서 전용·draft PR은 건너뛴다(대기시간).
+# 문서 전용·draft PR은 job을 건너뛴다(대기시간). 문서 전용은 `scope` job이 판정한다 —
+# 워크플로 `paths-ignore`로 통째로 건너뛰면 필수 체크 「CI 통과」가 보고되지 않아 머지가 막힌다.
 #
 # ⚠️ `types`에 `ready_for_review`가 있어야 draft 해제 때 CI가 돈다. 생략하면 기본값
 #    (opened·synchronize·reopened)뿐이라, draft로 연 PR은 해제 후에도 SKIPPED 체크만
@@ -98,11 +99,9 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     branches: [master, main]
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
-      - ".claude/**"
-      - "LICENSE"
+    # ⚠️ `paths-ignore`를 다시 넣지 말 것(2026-12-11 제거). master 필수 체크 「CI 통과」는
+    #    워크플로가 돌아야 보고된다 — 안 돌면 문서만 바꾼 PR이 「Expected — Waiting」으로 영영 막힌다.
+    #    문서 전용 PR은 `scope` job이 `check=skip`으로 판정해 나머지 job을 건너뛴다.
 
 # 같은 PR에 연속 푸시하면 이전 실행을 취소한다 — 낡은 커밋의 결과를 기다리지 않는다.
 concurrency:
@@ -129,6 +128,7 @@ jobs:
       vitest: ${{ steps.pick.outputs.vitest }}
       e2e: ${{ steps.pick.outputs.e2e }}
       e2e_specs: ${{ steps.pick.outputs.e2e_specs }}
+      check: ${{ steps.pick.outputs.check }}
     steps:
       # merge 커밋과 그 첫 부모(base 최신)만 있으면 된다 — HEAD^1..HEAD가 이 PR의 변경분이다.
       - uses: actions/checkout@v4
@@ -159,9 +159,13 @@ jobs:
   #
   #    ⇒ typecheck·lint(81초)를 별도 job으로 남기고 vitest는 아래 `test` job에서 샤딩한다.
   #      둘은 서로 기다리지 않는다 — public 저장소는 Actions 분이 무료라 벽시계가 유일한 비용이다.
+  #
+  # 🔁 2026-12-11 — `needs: scope` 추가. 문서만 바뀐 PR은 건너뛴다(종전 `paths-ignore`와 같은 범위).
+  #    판정이 실패하면 돈다(안전측). scope는 30초 안팎이라 임계 경로(test·E2E ≈ 12분)에 영향이 없다.
   check:
     name: typecheck + lint
-    if: github.event.pull_request.draft == false
+    needs: scope
+    if: ${{ !cancelled() && github.event.pull_request.draft == false && (needs.scope.result != 'success' || needs.scope.outputs.check != 'skip') }}
     runs-on: ubuntu-latest
     # 호스팅 러너 실측(run 32782638501): 175초(typecheck 38 + lint 94 + 준비 43).
     timeout-minutes: 10
@@ -434,3 +438,57 @@ jobs:
           name: playwright-report
           path: playwright-report
           retention-days: 7
+
+  # ── job 5: 필수 체크 「CI 통과」 (2026-12-11) ────────────────────────────
+  #
+  # master 브랜치 보호의 **유일한 필수 체크**다. 개별 job을 필수로 걸지 않는 이유:
+  #   · 범위 판정으로 생략된 matrix job은 `E2E (${{ matrix.shard }}/12)`처럼 **펼쳐지지 않은
+  #     이름**으로 SKIPPED가 남는다(#4206 실측) — `E2E (1/12)`를 필수로 걸면 그 PR은 영영 대기한다.
+  #   · 샤드 수를 바꿀 때마다 보호 설정을 고쳐야 한다.
+  # ⇒ 이 job 하나가 판정 결과와 실제 결과를 대조한다. 판정이 「돌린다」인데 생략됐거나,
+  #   판정이 「생략」인데 돌았거나, 하나라도 실패·취소면 실패한다.
+  #
+  # ⚠️ `if: always()`여야 한다. 이 job이 SKIPPED가 되면 GitHub은 필수 체크를 **통과로** 본다 —
+  #    `!cancelled()`로 두면 실행을 취소했을 때 이 job이 SKIPPED로 남아 CI 없이 머지할 수 있다.
+  #    draft PR도 같은 이유로 건너뛰지 않고 **실패**시킨다(「준비 완료」로 바꾸면 다시 돈다).
+  # ⚠️ 이 job의 `name`을 바꾸면 브랜치 보호의 필수 체크 이름도 함께 바꿔야 한다 — 어긋나면
+  #    모든 PR이 「Expected — Waiting for status」로 막힌다. 설정: docs/00-pm/ci-pipeline.md 「master 필수 체크」.
+  # E2E 리포트 병합(`e2e-report`)은 기다리지 않는다 — 실패 원인을 보려는 리포트라 판정과 무관하다.
+  gate:
+    name: CI 통과
+    needs: [scope, check, test, e2e, e2e-changed]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 판정 ↔ 실제 결과 대조
+        env:
+          DRAFT: ${{ github.event.pull_request.draft }}
+          SCOPE: ${{ needs.scope.result }}
+          WANT_CHECK: ${{ needs.scope.outputs.check }}
+          WANT_VITEST: ${{ needs.scope.outputs.vitest }}
+          WANT_E2E: ${{ needs.scope.outputs.e2e }}
+          GOT_CHECK: ${{ needs.check.result }}
+          GOT_TEST: ${{ needs.test.result }}
+          GOT_E2E: ${{ needs.e2e.result }}
+          GOT_E2E_CHANGED: ${{ needs['e2e-changed'].result }}
+        run: |
+          if [ "$DRAFT" = "true" ]; then
+            echo "✗ draft PR — 「Ready for review」로 바꾸면 CI가 다시 돈다."
+            exit 1
+          fi
+          FAIL=0
+          expect() { # expect <job 이름> <기대 결과> <실제 결과>
+            if [ "$3" = "$2" ]; then echo "✓ $1: $3"; else echo "✗ $1: 기대 $2 · 실제 ${3:-없음}"; FAIL=1; fi
+          }
+          expect "CI 범위 판정" success "$SCOPE"
+          if [ "$WANT_CHECK" = skip ]; then expect "typecheck + lint" skipped "$GOT_CHECK"; else expect "typecheck + lint" success "$GOT_CHECK"; fi
+          if [ "$WANT_VITEST" = skip ]; then expect "test 4샤드" skipped "$GOT_TEST"; else expect "test 4샤드" success "$GOT_TEST"; fi
+          case "$WANT_E2E" in
+            full)  E=success; C=skipped ;;
+            specs) E=skipped; C=success ;;
+            *)     E=skipped; C=skipped ;;
+          esac
+          expect "E2E 12샤드" "$E" "$GOT_E2E"
+          expect "E2E (바뀐 spec만)" "$C" "$GOT_E2E_CHANGED"
+          exit "$FAIL"

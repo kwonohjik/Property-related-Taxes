@@ -5,8 +5,8 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 
 PASS=0; FAIL=0
-check() { # check <기대 vitest> <기대 e2e> <기대 e2e_specs> <설명> <<< 파일목록
-  local want="vitest=$1|e2e=$2|e2e_specs=$3" desc="$4" got
+check() { # [CHECK_WANT=skip] check <기대 vitest> <기대 e2e> <기대 e2e_specs> <설명> <<< 파일목록
+  local want="vitest=$1|e2e=$2|e2e_specs=$3|check=${CHECK_WANT:-run}" desc="$4" got
   got="$(./scripts/select-ci-scope.sh --stdin | paste -sd'|' -)"
   if [ "$got" = "$want" ]; then
     PASS=$((PASS+1))
@@ -104,8 +104,26 @@ EOF
 check full full "" "변경 목록이 비면 전체(판정 불가)" <<'EOF'
 EOF
 
-check full full "" "문서만(CI는 paths-ignore로 안 돌지만, 들어오면 전체)" <<'EOF'
+# ── 문서만 → 전부 생략(typecheck + lint 포함) ─────────────────
+# 워크플로 paths-ignore를 없앴다 — 필수 체크 「CI 통과」가 보고되려면 워크플로가 돌아야 한다.
+CHECK_WANT=skip check skip skip "" "문서만 → 전부 생략" <<'EOF'
 docs/foo.md
+EOF
+
+CHECK_WANT=skip check skip skip "" "루트·하위 md와 .claude/ → 전부 생략" <<'EOF'
+CLAUDE.md
+e2e/CLAUDE.md
+.claude/agents/foo.md
+.claude/settings.json
+EOF
+
+check full full "" "문서 + 앱 코드 한 줄이라도 → 전체" <<'EOF'
+docs/foo.md
+lib/tax-engine/transfer-tax.ts
+EOF
+
+check full full "" "LICENSE는 문서로 보지 않는다(안전측)" <<'EOF'
+LICENSE
 EOF
 
 # spec이 많으면 job 하나보다 12샤드가 빠르다 → 전체

@@ -98,16 +98,17 @@ npm run verify:legal          # 법령 조문 상수 검증 (:refresh = 캐시 �
 
 ## 커밋·PR·머지
 
-- 자동 게이트: husky pre-commit(lint-staged) + pre-push(폰트·톤·다크 짝·워크플로 러너 + typecheck + lint + 범위 선택 테스트) + CI(PR에서만). **master에 브랜치 보호가 없어 CI는 머지를 막지 않는다** — 실질 관문은 pre-push뿐이다.
-- `scripts/ship.sh <branch> "<commit message>"` = 브랜치 → 커밋 → 푸시 → PR → 즉시 머지 → 브랜치 삭제 → master 동기화(CI를 기다리지 않는다). 작은 수정 여러 개는 한 브랜치에 모아 1회 ship.
-- 🔴 **`--auto` 금지** — 이 저장소에서 `gh pr merge --auto`(와 `ship.sh --auto`)는 「CI 통과 후 머지」가 아니라 즉시 머지다. 확인 목적으로도 부르지 말 것.
-- CI 통과 후 머지해야 하면: `git push -u origin <branch> && gh pr create --fill --base master` → `statusCheckRollup`의 conclusion 전건 `SUCCESS`(범위 판정으로 생략된 job은 `SKIPPED` — 단 `typecheck + lint`는 반드시 `SUCCESS`) + `headRefOid` 일치를 확인(pending이면 확정까지 폴링) → `gh pr merge <n> --merge --delete-branch`. `gh pr checks --watch`의 exit code로 판정하지 않는다 — 파이프를 걸면 실패해도 0, 체크 등록 전에 부르면 곧바로 0이다.
+- 자동 게이트: husky pre-commit(lint-staged) + pre-push(폰트·톤·다크 짝·워크플로 러너 + typecheck + lint + 범위 선택 테스트) + CI(PR에서만). **master 필수 체크 「CI 통과」(`ci.yml` `gate` job)가 머지를 막는다**(2026-12-11 — 관리자도 우회 불가, `strict` 끔).
+- `scripts/ship.sh <branch> "<commit message>"` = 필수 체크 확인 → 브랜치 → 커밋 → 푸시 → PR → auto-merge 예약(CI 통과 후 GitHub이 머지·원격 브랜치 삭제). 기다리지 않는다 — 로컬 정리는 머지 뒤. 작은 수정 여러 개는 한 브랜치에 모아 1회 ship.
+- 🔴 **`gh pr merge --auto`를 직접 부르지 말 것** — 필수 체크가 없으면 즉시 머지다(ship.sh는 확인 후 부른다). 확인 목적으로도 부르지 말 것.
+- 수동 머지: `git push -u origin <branch> && gh pr create --fill --base master` → `statusCheckRollup`에서 `CI 통과` conclusion `SUCCESS` + `headRefOid` 일치 확인(pending이면 확정까지 폴링) → `gh pr merge <n> --merge --delete-branch`(통과 전이면 서버가 거부한다). `gh pr checks --watch`의 exit code로 판정하지 않는다 — 파이프를 걸면 실패해도 0, 체크 등록 전에 부르면 곧바로 0이다.
+- 필수 체크 설정·긴급 해제·`matrix-update` 자동 PR(CI 안 돎 → 닫았다 다시 열기): [docs/00-pm/ci-pipeline.md](docs/00-pm/ci-pipeline.md) 「master 필수 체크」.
 - ESLint --fix 함정: pre-commit lint-staged의 `eslint --fix`가 미사용 import 정리 시 같은 라인의 사용 중인 named export까지 제거할 수 있다(`import { CurrencyInput, parseAmount }`에서 CurrencyInput만 미사용 → parseAmount도 제거 → TS2304). 회피: 신규 import는 한 라인에 한 named만. pre-push `tsc`가 잡지만 fix 커밋 1개 추가됨.
 - 상세·사고 경위: [docs/00-pm/ci-pipeline.md](docs/00-pm/ci-pipeline.md).
 
 ## CI — GitHub 호스팅 러너, PR에서만
 
-- job: `scope`(범위 판정) · `check`(typecheck+lint) · `test`(vitest 4샤드) · `e2e`(Playwright 12샤드) · `e2e-changed` · `e2e-report`. `__tests__/`만 바꾼 PR은 E2E 생략, 최상위 `e2e/*.spec.ts`만 바꾼 PR은 vitest 생략 + 그 spec만(`scripts/select-ci-scope.sh` — 규칙을 넓히려면 `.test.sh`에 케이스부터). 문서 전용(`**.md`·`docs/**`·`.claude/**`)·draft PR은 건너뛴다. E2E는 CI에만 있다(pre-push에 없음). Node는 `setup-node`로 24 고정.
+- job: `scope`(범위 판정) · `check`(typecheck+lint) · `test`(vitest 4샤드) · `e2e`(Playwright 12샤드) · `e2e-changed` · `e2e-report` · `gate`(필수 체크 「CI 통과」). `__tests__/`만 바꾼 PR은 E2E 생략, 최상위 `e2e/*.spec.ts`만 바꾼 PR은 vitest 생략 + 그 spec만(`scripts/select-ci-scope.sh` — 규칙을 넓히려면 `.test.sh`에 케이스부터). 문서 전용(`**.md`·`docs/**`·`.claude/**`)·draft PR은 job을 건너뛴다(워크플로는 돈다 — `paths-ignore` 금지, 필수 체크가 보고돼야 한다). E2E는 CI에만 있다(pre-push에 없음). Node는 `setup-node`로 24 고정.
 - 워크플로 편집 규칙(runs-on·샤드·timeout·continue-on-error): [.github/CLAUDE.md](.github/CLAUDE.md) — `.github/` 파일을 다룰 때 자동 로드.
 - 배경·실측 이력(러너 전환·샤딩·법제처 API 실패 원인과 기각된 가설 — 재조사 전에 먼저 볼 것): [docs/00-pm/ci-pipeline.md](docs/00-pm/ci-pipeline.md).
 

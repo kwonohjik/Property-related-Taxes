@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # PR 변경 파일 경로로 CI에서 돌릴 job 범위를 판정한다(.github/workflows/ci.yml `scope` job).
 #
-# 출력(stdout, $GITHUB_OUTPUT 형식) 세 줄:
+# 출력(stdout, $GITHUB_OUTPUT 형식) 네 줄:
 #   vitest=full|skip            → test 4샤드를 돌릴지
 #   e2e=full|specs|skip         → E2E 12샤드 / 바뀐 spec만 job 하나 / 생략
 #   e2e_specs=<공백 구분 목록>   → e2e=specs일 때 돌릴 spec
+#   check=run|skip              → typecheck + lint job을 돌릴지 — skip은 문서만 바뀐 PR뿐이다
 #
 # 왜: 무료 플랜 동시 job 상한이 20인데 PR 1건이 17 job이라, PR 두 건이 겹치면 뒤 PR이
 #     최대 33분 대기한다(2026-12-04~06 성공 run 25회 중 13회). 그런데 PR의 약 29%는 앱 코드 없이
@@ -16,7 +17,10 @@
 #   · 최상위 `e2e/*.spec.ts`만 바뀜 → vitest 생략 + 그 spec만 실행
 #     (vitest는 spec을 import하지 않는다. 단 `e2e/_helpers/validation-field-jump-cases*`와
 #      `playwright.config.ts`는 import하므로 그 밖의 `e2e/` 경로는 둘 다 전체다)
-#   typecheck·lint(`check` job)는 판정과 무관하게 항상 돈다.
+#   typecheck·lint(`check` job)는 문서만 바뀐 PR(`*.md`·`docs/`·`.claude/`)에서만 건너뛴다.
+#   종전에는 그런 PR을 워크플로 `paths-ignore`로 통째로 건너뛰었는데, master 필수 체크
+#   「CI 통과」(2026-12-11)를 켜면서 워크플로가 아예 안 돌면 그 체크가 영영 보고되지 않아
+#   PR이 머지되지 못한다 — 그래서 워크플로는 항상 돌고 여기서 job을 건너뛴다.
 
 set -euo pipefail
 
@@ -24,7 +28,7 @@ set -euo pipefail
 MAX_SPECS=40
 
 full() {
-  printf 'vitest=full\ne2e=full\ne2e_specs=\n'
+  printf 'vitest=full\ne2e=full\ne2e_specs=\ncheck=run\n'
   exit 0
 }
 
@@ -68,12 +72,18 @@ done <<EOF
 $FILES
 EOF
 
-# 변경 목록이 비었거나 문서뿐 → 판정 불가로 보고 전체(안전측)
-[ "$RELEVANT" -eq 1 ] || full
+# 변경 목록이 비었으면 판정 불가로 보고 전체(안전측)
+[ -n "$FILES" ] || full
+
+# 문서뿐 → 전부 생략(종전 워크플로 `paths-ignore`와 같은 범위)
+if [ "$RELEVANT" -eq 0 ]; then
+  printf 'vitest=skip\ne2e=skip\ne2e_specs=\ncheck=skip\n'
+  exit 0
+fi
 
 if [ "$NSPECS" -gt "$MAX_SPECS" ]; then
   E2E=full
   SPECS=""
 fi
 
-printf 'vitest=%s\ne2e=%s\ne2e_specs=%s\n' "$VITEST" "$E2E" "$SPECS"
+printf 'vitest=%s\ne2e=%s\ne2e_specs=%s\ncheck=run\n' "$VITEST" "$E2E" "$SPECS"
