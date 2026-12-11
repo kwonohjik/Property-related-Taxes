@@ -84,7 +84,21 @@ describe("T-g2 ⑭ 박스 게이트 — 특수관계 && (⑩ 없음 | 전부 ⑩
     const row = salesRow({ exclusionTypes: ["sec10_3"], beneficiaryStakePctStr: "30" });
     const { getByTestId } = render(<RelatedCorpFields form={formWith(row)} set={() => {}} />);
     expect(getByTestId("rc-sec14-remainder-note-0").textContent).toContain("재산세제과-228");
+    expect(getByTestId("rc-sec14-remainder-note-0").textContent).toContain("상속증여세과-517");
     expect(getByTestId("rc-sec10-holding-note-0").textContent).toContain("재산세제과-4");
+  });
+  it("⑩ 전액 호를 고르면 «일부만 해당하면 행을 나눠 입력» 안내(법령해석과-3220) — ⑭ 박스가 열린 행·비특수에는 없다", () => {
+    const at = (row: ReturnType<typeof makeRcSalesRow>) => {
+      const r = render(<RelatedCorpFields form={formWith(row)} set={() => {}} />);
+      const t = r.queryByTestId("rc-sec10-split-note-0")?.textContent ?? null;
+      r.unmount();
+      return t;
+    };
+    expect(at(salesRow({ exclusionTypes: ["sec10_5"] }))).toContain("법령해석과-3220");
+    expect(at(salesRow({ exclusionTypes: ["sec10_3", "sec10_5"], beneficiaryStakePctStr: "30" }))).toContain("행 두 개로 나눠");
+    expect(at(salesRow({ exclusionTypes: [] }))).toBeNull();
+    expect(at(salesRow({ exclusionTypes: ["sec10_3"], beneficiaryStakePctStr: "30" }))).toBeNull();
+    expect(at(salesRow({ exclusionTypes: [], isRelated: false }))).toBeNull();
   });
   it("T-g3 stale: ⑩3호 + ⑭ 값 → 전액 호로 바꾸면 ④ body에서 ⑭ 키가 빠지고 ⑩3호로 돌리면 다시 실린다", () => {
     const common = { rulingStakes: [{ shareholderId: "sh1", ratioPctStr: "40" }] };

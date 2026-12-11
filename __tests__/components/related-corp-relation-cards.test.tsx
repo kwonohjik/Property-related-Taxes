@@ -129,6 +129,11 @@ describe("⑩3호 잔여에 ⑭ — 재산세제과-228 사례", () => {
     expect(common).toContain("⑩3호 과세제외 3,000,000,000원");
     expect(common).toContain("잔여 매출액 7,000,000,000원");
     expect(common).toContain("재산세제과-228");
+    expect(common).toContain("상속증여세과-517");
+    // ⑭ 적용 범위 설명 — ⑭1호는 간접출자관계에서만(법령해석과-3700) · 사슬 중간 법인 매출도 그 관계에서(상속증여세과-577)
+    const detail = getByTestId("rc-sec14-detail").textContent!;
+    expect(detail).toContain("법령해석과-3700");
+    expect(detail).toContain("상속증여세과-577");
     expect(getByTestId("rc-sec14-rel-0-0-0").textContent).toContain("잔여 매출액 7,000,000,000원 × 지배주주등의 특수관계법인에 대한 주식보유비율 40.00%");
   });
 });

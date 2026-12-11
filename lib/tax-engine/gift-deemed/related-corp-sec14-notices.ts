@@ -19,7 +19,7 @@ export interface Sec14Collector {
   notApplied: Map<string, Sec14NotApplied>;
   /** ⑭2호·4호가 하나라도 적용됐는가 */
   anyApplied: boolean;
-  /** ⑩ 호를 고른 매출처의 잔여 매출에 ⑭1·2·4호를 적용했는가(재산세제과-228은 ⑭3호만 명시) */
+  /** ⑩ 호를 고른 매출처의 잔여 매출에 ⑭2·4호를 적용했는가(잔여 적용은 ⑭3호 재산세제과-228·⑭1호 상속증여세과-517만 명시) */
   remainderApplied: boolean;
 }
 
@@ -104,7 +104,8 @@ export function buildSec14Notices(
       `⑭4호의 간접출자법인 주식보유비율은 ${GIFT_RULING.RC_HOLDING_RATIO}이 ⑭2호·3호에 대해 확인한 직접+간접 합산을 준용했습니다(확인 필요).`;
   if (collector.remainderApplied)
     out.sec14RemainderNotice =
-      `⑩3호를 고른 매출처는 ⑩ 금액을 뺀 나머지 매출액에 ⑭를 적용했습니다(${GIFT_RULING.RC_REMAINDER}). 이 해석은 ⑭3호 사안을 명시한 것이어서 ` +
-      "⑭1호·2호·4호에 같은 방식을 적용한 것은 확인이 필요합니다(제외액 합계가 매출액을 넘지 않도록 하는 취지).";
+      `⑩3호를 고른 매출처는 ⑩ 금액을 뺀 나머지 매출액에 ⑭를 적용했습니다. 해석례는 ⑭3호(${GIFT_RULING.RC_REMAINDER})와 ` +
+      `⑭1호(${GIFT_RULING.RC_SEC14_1_REMAINDER})만 명시하고 있어 ⑭2호·4호에 같은 방식을 적용한 것은 확인이 필요합니다` +
+      "(제외액 합계가 매출액을 넘지 않도록 하는 취지).";
   return out;
 }
