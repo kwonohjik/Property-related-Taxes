@@ -222,6 +222,8 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
       if (group <= 0) return "지배주주등 합계 주식보유비율을 입력하세요";
       if (group > 100) return "지배주주등 합계 비율은 100%를 넘을 수 없습니다";
       if (donee > group) return "수증자 비율이 지배주주등 합계 비율보다 클 수 없습니다";
+      if (form.boDoneeIndirectRatioPct.trim() !== "" && parseDecimal(form.boDoneeIndirectRatioPct) > donee)
+        return "간접보유비율이 수증자의 주식보유비율(직접+간접)보다 클 수 없습니다";
       if (form.boCalcMode !== "settlement" && form.boShowDividend && parseAmount(form.boDividendIncome) > 0 && parseAmount(form.boDistributableProfit) <= 0)
         return "수혜법인의 배당가능이익을 입력하세요 (상증령 §34의4⑤ — 분모)";
       if (form.boCalcMode === "settlement") return validateBoSettlement(form, months);

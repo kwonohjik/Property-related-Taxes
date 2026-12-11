@@ -64,6 +64,7 @@ describe("별지 제10호의4서식 — 사업기회 결과 화면", () => {
     expect(text(c, "bo104-19")).toBe("2,850,000,000");
     expect(text(c, "bo104-22")).toBe("2,536,350,000");
     expect(text(c, "bo104-26")).toBe("");
+    expect(text(c, "bo104-notes")).toContain("간접보유비율을 입력하지 않아");
     expect(text(c, "bo104-31")).toBe("");
   });
 
@@ -109,6 +110,37 @@ describe("별지 제10호의4서식 — 사업기회 결과 화면", () => {
     expect(text(c, "bo104-31")).toBe("");
     expect(text(c, "bo104-28")).toBe("0");
     expect(text(c, "bo104-notes")).toContain("환급");
+  });
+});
+
+describe("별지 제10호의4서식 — 본표 ⑳·㉒ 직접·간접 행(간접보유비율 입력)", () => {
+  const IND = { ...A, doneeIndirectRatio: { numer: 4, denom: 100 } };
+  it("F-8 당초: ⑳ 직접 40% · 간접 4% · ㉒ 직접 2,305,772,727 · 간접 230,577,273 — 책자 사례 1 기재례와 원 단위 일치", () => {
+    const { container: c } = render(<BoBesshiDeemedSection detail={calcBusinessOpportunityGift(IND).businessOpportunityDetail!} />);
+    expect(text(c, "bo104-20-direct")).toBe("40%");
+    expect(text(c, "bo104-20-indirect")).toBe("4%");
+    expect(text(c, "bo104-22-direct")).toBe("2,305,772,727");
+    expect(text(c, "bo104-22-indirect")).toBe("230,577,273");
+    expect(text(c, "bo104-22")).toBeNull();
+    expect(text(c, "bo104-notes")).toContain("직접·간접 주식보유비율로 나눈");
+    expect(text(c, "bo104-notes")).not.toContain("입력하지 않아");
+    expect(text(c, "bo104b-27")).toBe("2,536,350,000");
+  });
+  it("F-9 정산: ㉒ 직접 2,413,772,727 · 간접 241,377,273 — 책자 사례 1 기재례와 원 단위 일치(세액 칸은 합계 기준 그대로)", () => {
+    const { container: c } = render(<BoBesshiDeemedSection detail={settle(IND, YEARS_A, 2_536_350_000, 828_903_800)} />);
+    expect(text(c, "bo104-22-direct")).toBe("2,413,772,727");
+    expect(text(c, "bo104-22-indirect")).toBe("241,377,273");
+    expect(text(c, "bo104-31")).toBe("46,094,400");
+  });
+  it("F-10 간접 0%: 전부 직접 행 · 간접 = 합계면 전부 간접 행", () => {
+    const zero = render(<BoBesshiDeemedSection detail={calcBusinessOpportunityGift({ ...A, doneeIndirectRatio: { numer: 0, denom: 100 } }).businessOpportunityDetail!} />);
+    expect(text(zero.container, "bo104-22-direct")).toBe("2,536,350,000");
+    expect(text(zero.container, "bo104-22-indirect")).toBe("0");
+    cleanup();
+    const all = render(<BoBesshiDeemedSection detail={calcBusinessOpportunityGift({ ...A, doneeIndirectRatio: { numer: 44, denom: 100 } }).businessOpportunityDetail!} />);
+    expect(text(all.container, "bo104-20-direct")).toBe("0%");
+    expect(text(all.container, "bo104-22-direct")).toBe("0");
+    expect(text(all.container, "bo104-22-indirect")).toBe("2,536,350,000");
   });
 });
 

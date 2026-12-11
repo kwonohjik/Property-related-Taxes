@@ -237,6 +237,7 @@ export interface DeemedPhase3Fields {
   boCorpTaxCredits: string; // 공제·감면세액
   boCorpIncome: string; // 각 사업연도 소득금액
   boDoneeRatioPct: string; // 수증자 직·간접 주식보유비율(%)
+  boDoneeIndirectRatioPct: string; // 그중 간접보유비율(%) — 표시 전용(본표 ⑳·㉒ 직접·간접 행). 빈칸이면 합계 한 칸
   boGroupRatioPct: string; // 지배주주등 합계 주식보유비율(%) — 30% 요건
   boProviderRelated: boolean; // 제공법인이 지배주주와 영 §2의2①3~8호 관계 — 켜야 과세
   boProvisionMethodMet: boolean; // 임대차·입점·대리점·프랜차이즈 등 약정으로 제공 — 켜야 과세
@@ -427,6 +428,7 @@ export const INITIAL_DEEMED_PHASE3: DeemedPhase3Fields = {
   boCorpTaxCredits: "",
   boCorpIncome: "",
   boDoneeRatioPct: "",
+  boDoneeIndirectRatioPct: "",
   boGroupRatioPct: "",
   boProviderRelated: false,
   boProvisionMethodMet: false,

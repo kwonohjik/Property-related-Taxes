@@ -473,6 +473,10 @@ export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput |
         corpTaxCredits: parseAmount(form.boCorpTaxCredits),
         corpIncome: parseAmount(form.boCorpIncome),
         doneeRatio: { numer: Math.round(parseDecimal(form.boDoneeRatioPct) * 100), denom: 10_000 },
+        // 빈칸 = 직접·간접 구분 없음(합계 한 칸) — 0을 넣으면 전부 직접보유로 적는다
+        ...(form.boDoneeIndirectRatioPct.trim() !== ""
+          ? { doneeIndirectRatio: { numer: Math.round(parseDecimal(form.boDoneeIndirectRatioPct) * 100), denom: 10_000 } }
+          : {}),
         groupRatio: { numer: Math.round(parseDecimal(form.boGroupRatioPct) * 100), denom: 10_000 },
         providerRelated: form.boProviderRelated,
         providerIsSme: form.boProviderIsSme,

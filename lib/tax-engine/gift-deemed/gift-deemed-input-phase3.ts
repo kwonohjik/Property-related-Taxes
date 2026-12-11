@@ -661,6 +661,11 @@ export interface BusinessOpportunityInput {
   corpIncome: number;
   /** 수증자의 수혜법인 주식보유비율(직접+간접, 개시사업연도 종료일 기준 — 법 §45의4④) */
   doneeRatio: { numer: number; denom: number };
+  /**
+   * 그중 간접보유비율(별지 제10호의4서식 부표1 ㉑) — 표시 전용. 있으면 본표 ⑳·㉒를 직접·간접 두 행으로 나눠 적는다.
+   * 계산(지분 상당 이익·배당 공제)은 `doneeRatio`(직·간접 합계)만 쓴다. 없으면 ⑳·㉒는 합계 한 칸.
+   */
+  doneeIndirectRatio?: { numer: number; denom: number };
   /** 지배주주등(지배주주와 그 친족) 합계 주식보유비율 — 30% 요건(법 §45의4①) */
   groupRatio: { numer: number; denom: number };
   /** 제공법인이 지배주주와 영 §2의2①3호~8호 관계에 있는 법인(영 §34의4①) */

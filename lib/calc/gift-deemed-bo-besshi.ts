@@ -89,3 +89,29 @@ export function boInitialTaxCellsFromGift(r: GiftTaxResult): BoBesshiTaxCells | 
     reportPay: Math.max(0, payable - installment - split),
   };
 }
+
+type Ratio = { numer: number; denom: number };
+
+/**
+ * 본표 ⑳·㉒ 직접·간접 행 — 간접보유비율을 입력했을 때만(없으면 undefined → 합계 한 칸).
+ * ㉒ 직접분 = ㉒ × 직접비율 ÷ 직·간접 합계비율(원 미만 절사), 간접분 = ㉒ − 직접분 —
+ * 국세청 2026 신고안내 사례 1 기재례(작성방법 「수증자의 직·간접 주식보유비율로 안분」):
+ * 당초 2,536,350,000 → 직접 2,305,772,727 · 간접 230,577,273, 정산 2,655,150,000 → 직접 2,413,772,727 · 간접 241,377,273.
+ */
+export function boDirectIndirectSplit(
+  total: Ratio,
+  indirect: Ratio | undefined,
+  value: number,
+): { directRatio: Ratio; indirectRatio: Ratio; directValue: number; indirectValue: number } | undefined {
+  if (!indirect || total.numer <= 0 || total.denom <= 0 || indirect.denom <= 0) return undefined;
+  const totalScaled = BigInt(total.numer) * BigInt(indirect.denom);
+  const directScaled = totalScaled - BigInt(indirect.numer) * BigInt(total.denom);
+  if (directScaled < 0n) return undefined;
+  const directValue = value > 0 ? Number((BigInt(value) * directScaled) / totalScaled) : 0;
+  return {
+    directRatio: { numer: Number(directScaled), denom: total.denom * indirect.denom },
+    indirectRatio: indirect,
+    directValue,
+    indirectValue: Math.max(0, value) - directValue,
+  };
+}

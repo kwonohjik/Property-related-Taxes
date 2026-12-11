@@ -384,6 +384,12 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
         "수증자 비율이 지배주주등 합계 비율보다 클 수 없습니다",
       );
       need(data.groupRatio.numer <= data.groupRatio.denom, ["groupRatio"], "지배주주등 합계 비율은 100%를 넘을 수 없습니다");
+      if (data.doneeIndirectRatio)
+        need(
+          data.doneeIndirectRatio.numer * data.doneeRatio.denom <= data.doneeRatio.numer * data.doneeIndirectRatio.denom,
+          ["doneeIndirectRatio"],
+          "간접보유비율이 수증자의 주식보유비율(직접+간접)보다 클 수 없습니다",
+        );
       if ((data.dividendIncome ?? 0) > 0)
         need((data.distributableProfit ?? 0) > 0, ["distributableProfit"], "수혜법인의 배당가능이익이 필요합니다 (상증령 §34의4⑤ — 분모)");
       if (data.settlement) {

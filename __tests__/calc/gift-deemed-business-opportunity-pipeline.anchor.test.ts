@@ -68,6 +68,7 @@ describe("§45의4 ⑧ ↔ ⑫ 같은 판정", () => {
     ["50% 보유 2017.2.7. 전", { giftDate: "2016-12-31", boProviderOwnedByBeneficiary50: true }, "확인이 필요합니다"],
     ["수증자 > 합계", { boDoneeRatioPct: "50" }, "합계 비율보다 클 수 없습니다"],
     ["합계 100% 초과", { boGroupRatioPct: "101", boDoneeRatioPct: "40" }, "100%를 넘을 수 없습니다"],
+    ["간접 > 수증자 합계", { boDoneeIndirectRatioPct: "41" }, "간접보유비율이 수증자의 주식보유비율"],
     ["배당가능이익 없음", { boShowDividend: true, boDividendIncome: "50000000", boDistributableProfit: "" }, "배당가능이익"],
     [
       "부문 매출 > 전체",
@@ -168,5 +169,17 @@ describe("§45의4 → 증여세 마법사 이관 — 별지 제10호의4서식 
     expect(item?.businessOpportunityDetail?.form?.fiscalYearEndDate).toBe("2024-12-31");
     expect(item?.businessOpportunityDetail?.form?.years[0].profit).toBe(1_000_000_000);
     expect(item?.aggregationExcludedClass).toBe("deemed_profit");
+  });
+
+  it("BP-DI 간접보유비율 → Zod를 지나 form echo까지(세액 계산은 합계 비율 그대로) · 빈칸이면 싣지 않는다", () => {
+    const withInd = { ...FORM, boDoneeIndirectRatioPct: "4" };
+    expect(both(withInd)).toEqual({ ui: null, zOk: true });
+    const r = calcDeemedGift(deemedGiftInputSchema.parse(buildDeemedGiftInput(withInd)) as unknown as DeemedGiftInput);
+    expect(r.businessOpportunityDetail?.form?.doneeIndirectRatio).toEqual({ numer: 400, denom: 10_000 });
+    expect(r.deemedGiftValue).toBe(900_000_000);
+    const item = buildGiftWizardPrefill(withInd, r).giftItems?.[0];
+    expect(item?.businessOpportunityDetail?.form?.doneeIndirectRatio).toEqual({ numer: 400, denom: 10_000 });
+    const blank = calcDeemedGift(deemedGiftInputSchema.parse(buildDeemedGiftInput(FORM)) as unknown as DeemedGiftInput);
+    expect(blank.businessOpportunityDetail?.form?.doneeIndirectRatio).toBeUndefined();
   });
 });

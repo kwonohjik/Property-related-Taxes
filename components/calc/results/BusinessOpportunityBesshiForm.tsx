@@ -4,12 +4,14 @@
  * 별지 제10호의4서식(본표) + 부표 3 재현 — §45의4 사업기회 증여의제 신고용.
  * 계획: docs/02-design/features/gift-45-4-besshi10-4.plan.md. 서식 원문: 상증칙 [별지 제10호의4서식] 〈개정 2025. 3. 21.〉 ·
  * [같은 서식 부표 3] 〈개정 2023. 3. 20.〉(KoreanLaw MCP 2026-12-11 조회).
- * 인적사항(②~⑯·부표3 ①②③)은 빈칸 — 출력 후 기재(사용자 결정). 직접·간접 구분 입력이 없어 ⑳·㉒는 두 행을 합쳐 합계로 적는다.
+ * 인적사항(②~⑯·부표3 ①②③)은 빈칸 — 출력 후 기재(사용자 결정). ⑳·㉒는 간접보유비율을 입력했으면 직접·간접 두 행,
+ * 아니면 두 행을 합쳐 합계로 적는다(`boDirectIndirectSplit`).
  * 엔진 echo(`businessOpportunityDetail.form`)와 세액 칸 파생(`lib/calc/gift-deemed-bo-besshi.ts`)만 그린다.
  */
 
 import type { DeemedGiftResult } from "@/lib/tax-engine/gift-deemed/types";
 import type { BoBesshiTaxCells } from "@/lib/calc/gift-deemed-bo-besshi";
+import { boDirectIndirectSplit } from "@/lib/calc/gift-deemed-bo-besshi";
 
 type Detail = NonNullable<DeemedGiftResult["businessOpportunityDetail"]>;
 type Form = NonNullable<Detail["form"]>;
@@ -59,6 +61,7 @@ export function BoBesshiMainForm({
   tax?: BoBesshiTaxCells;
   notes?: string[];
 }) {
+  const split = boDirectIndirectSplit(form.doneeRatio, form.doneeIndirectRatio, value);
   const blankRow = (label: string) => (
     <tr>
       <td className={`${TH} w-2/5`}>{label}</td>
@@ -84,7 +87,7 @@ export function BoBesshiMainForm({
 
       <p className="text-xs font-semibold">증여재산가액</p>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[600px] border-collapse" aria-label="증여재산가액">
+        <table className="w-full min-w-[560px] border-collapse" aria-label="증여재산가액">
           <thead>
             <tr>
               <th className={TH}>⑰ 증여일</th>
@@ -104,15 +107,44 @@ export function BoBesshiMainForm({
                 2. 2년경과연도[{phase === "settlement" ? "○" : " "}]
               </td>
               <td className={NUM} rowSpan={2} data-testid="bo104-19">{won(profit)}</td>
-              <td className={C}>직접·간접</td>
-              <td className={NUM} rowSpan={2} data-testid="bo104-20">{pct(form.doneeRatio)}</td>
+              {split ? (
+                <>
+                  <td className={`${C} whitespace-nowrap`}>직접</td>
+                  <td className={NUM} data-testid="bo104-20-direct">{pct(split.directRatio)}</td>
+                </>
+              ) : (
+                <>
+                  <td className={`${C} whitespace-nowrap`}>직접·간접</td>
+                  <td className={NUM} rowSpan={2} data-testid="bo104-20">{pct(form.doneeRatio)}</td>
+                </>
+              )}
               <td className={NUM} rowSpan={2} data-testid="bo104-21">{won(dividendDeduction)}</td>
-              <td className={C}>직접·간접</td>
-              <td className={NUM} rowSpan={2} data-testid="bo104-22">{won(value)}</td>
+              {split ? (
+                <>
+                  <td className={`${C} whitespace-nowrap`}>직접</td>
+                  <td className={NUM} data-testid="bo104-22-direct">{won(split.directValue)}</td>
+                </>
+              ) : (
+                <>
+                  <td className={`${C} whitespace-nowrap`}>직접·간접</td>
+                  <td className={NUM} rowSpan={2} data-testid="bo104-22">{won(value)}</td>
+                </>
+              )}
             </tr>
             <tr>
-              <td className={C}>합계</td>
-              <td className={C}>합계</td>
+              {split ? (
+                <>
+                  <td className={`${C} whitespace-nowrap`}>간접</td>
+                  <td className={NUM} data-testid="bo104-20-indirect">{pct(split.indirectRatio)}</td>
+                  <td className={`${C} whitespace-nowrap`}>간접</td>
+                  <td className={NUM} data-testid="bo104-22-indirect">{won(split.indirectValue)}</td>
+                </>
+              ) : (
+                <>
+                  <td className={`${C} whitespace-nowrap`}>합계</td>
+                  <td className={`${C} whitespace-nowrap`}>합계</td>
+                </>
+              )}
             </tr>
           </tbody>
         </table>
@@ -151,7 +183,11 @@ export function BoBesshiMainForm({
         소득금액조정명세서 1부 3. 과세제외 매출 등 그 밖의 입증서류 4. 지배주주와 특수관계법인과의 관계를 확인할 수 있는 서류 · 수수료 없음
       </p>
       <ul className="list-disc pl-4 text-micro" data-testid="bo104-notes">
-        <li>⑳·㉒는 직접·간접 구분 입력이 없어 수증자의 직·간접 합계 비율과 그 금액을 적었습니다 — 서식에는 직접분·간접분을 나눠 적습니다(작성방법 13).</li>
+        {split ? (
+          <li>㉒ 직접·간접은 (정산)증여재산가액을 수증자의 직접·간접 주식보유비율로 나눈 금액입니다(직접분 원 미만 절사, 간접분은 나머지 — 국세청 2026 신고안내 사례 1 기재례). 세액은 직·간접 합계로 계산합니다.</li>
+        ) : (
+          <li>⑳·㉒는 간접보유비율을 입력하지 않아 수증자의 직·간접 합계 비율과 그 금액을 적었습니다 — 서식에는 직접분·간접분을 나눠 적습니다(작성방법 13). 사업기회 입력의 「그중 간접보유비율」을 넣으면 나눠 적습니다.</li>
+        )}
         {(notes ?? []).map((n) => (
           <li key={n}>{n}</li>
         ))}
