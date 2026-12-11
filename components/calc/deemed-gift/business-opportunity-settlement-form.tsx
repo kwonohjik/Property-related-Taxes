@@ -120,7 +120,7 @@ export function BusinessOpportunitySettlementFields({ form, set, firstSection }:
           checked={form.boSettleShowDividend}
           onCheckedChange={(v) => set({ boSettleShowDividend: v })}
           title="수혜법인으로부터 받은 배당소득이 있음"
-          description="개시사업연도 말일부터 정산 신고기한까지 받은 배당 합계 — 배당소득에 「정산증여의제이익을 (사업연도별 배당가능이익 합계 × 주식보유비율)로 나눈 비율」을 곱한 금액을 공제"
+          description="개시사업연도 말일부터 정산 신고기한까지 받은 배당 합계 — 배당소득에 「정산증여의제이익을 (사업연도별 배당가능이익 합계 × 주식보유비율)로 나눈 비율」을 곱한 금액을 공제 — 비율이 1 이상이면 1로 보아 배당소득 전액(국세청 신고안내 사례)"
           data-testid="bo-settle-dividend-toggle"
         >
           <div className="space-y-3">

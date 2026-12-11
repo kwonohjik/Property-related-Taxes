@@ -6,6 +6,15 @@ import type { BusinessOpportunitySettlementDetail } from "@/lib/tax-engine/gift-
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { ratePercent } from "@/lib/tax-engine/tax-utils";
 
+/** 배당 공제 비율 1 한도 — 조문(영 §34의4⑤⑥)에는 없고 국세청 2026 신고안내 사례 1을 따랐다(사용자 결정 2026-12-11) */
+export function DividendCapNotice({ testId }: { testId: string }) {
+  return (
+    <p className="text-xs text-amber-800 dark:text-amber-200" data-testid={testId}>
+      증여의제이익이 (배당가능이익 × 주식보유비율)보다 커서 비율을 1로 보고 받은 배당소득 전액을 공제했습니다. 영 §34의4⑤·⑥ 계산식에는 이 한도가 없고, 국세청 「2026년 일감몰아주기·일감떼어주기 증여세 신고안내」 사례 1을 따랐습니다 — 확인이 필요합니다.
+    </p>
+  );
+}
+
 function Row({ label, amount, testId, strong }: { label: string; amount: number; testId: string; strong?: boolean }) {
   return (
     <div className={`flex items-baseline justify-between gap-3 text-sm ${strong ? "font-semibold" : ""}`}>
@@ -39,11 +48,16 @@ export function BusinessOpportunitySettlementResult({ s }: { s: BusinessOpportun
       <Row label="법인세 납부세액 중 상당액 합계 (사업연도별 영 §34의4④)" amount={s.corpTaxEquivalentTotal} testId="bo-r-s-corp-tax" />
       {s.dividendDeduction > 0 && (
         <Row
-          label="배당소득 공제 — 배당소득 합계에 정산증여의제이익을 (배당가능이익 합계 × 주식보유비율)로 나눈 비율을 곱한 금액 (영 §34의4⑥)"
+          label={
+            s.dividendRatioCapped
+              ? "배당소득 공제 — 받은 배당소득 합계 전액 (비율 1 한도, 영 §34의4⑥)"
+              : "배당소득 공제 — 배당소득 합계에 정산증여의제이익을 (배당가능이익 합계 × 주식보유비율)로 나눈 비율을 곱한 금액 (영 §34의4⑥)"
+          }
           amount={s.dividendDeduction}
           testId="bo-r-s-dividend"
         />
       )}
+      {s.dividendRatioCapped && <DividendCapNotice testId="bo-r-s-dividend-cap-notice" />}
       <Row label="정산증여의제이익" amount={s.settlementValue} testId="bo-r-s-value" strong />
       {s.concurrent45_3Profit !== undefined && (
         <>

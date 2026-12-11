@@ -35,16 +35,22 @@ export function resolveBoCorpTaxEquivalent(profit: number, net: number, income: 
   return { amount: safeMultiplyThenDivide(net, profit, income), capped: false };
 }
 
-/** 영 §34의4⑤·⑥ — 배당소득 × 증여의제이익 ÷ (배당가능이익 × 주식보유비율). BigInt로 한 번에 나눈다 */
+/**
+ * 영 §34의4⑤·⑥ — 배당소득 × 증여의제이익 ÷ (배당가능이익 × 주식보유비율). BigInt로 한 번에 나눈다.
+ * 「증여의제이익 ÷ (배당가능이익 × 주식보유비율)」이 1 이상이면 1로 본다 — 공제액은 받은 배당소득을 넘지 않는다.
+ * 조문에는 이 상한이 없고 국세청 2026 「일감몰아주기·일감떼어주기 증여세 신고안내」 사례 1(부표3 ㉖ 「㉑/(㉔×㉕)가 1이상인
+ * 경우 1」)을 따랐다(사용자 결정 2026-12-11) — 상한이 걸리면 `capped`로 «확인 필요»를 고지한다.
+ */
 export function resolveBoDividendDeduction(
   dividend: number,
   value: number,
   distributable: number,
   ratio: { numer: number; denom: number },
-): number {
-  if (dividend <= 0 || value <= 0 || distributable <= 0 || ratio.numer <= 0 || ratio.denom <= 0) return 0;
-  const num = BigInt(dividend) * BigInt(value) * BigInt(ratio.denom);
+): { amount: number; capped: boolean } {
+  if (dividend <= 0 || value <= 0 || distributable <= 0 || ratio.numer <= 0 || ratio.denom <= 0) return { amount: 0, capped: false };
+  const num = BigInt(value) * BigInt(ratio.denom);
   const den = BigInt(distributable) * BigInt(ratio.numer);
-  const d = Number(num / den);
-  return d > value ? value : d;
+  const capped = num >= den;
+  const d = capped ? dividend : Number((BigInt(dividend) * num) / den);
+  return { amount: d > value ? value : d, capped };
 }

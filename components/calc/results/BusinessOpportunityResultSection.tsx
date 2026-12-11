@@ -5,6 +5,7 @@
 import type { DeemedGiftResult } from "@/lib/tax-engine/gift-deemed/types";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { BusinessOpportunitySettlementResult } from "./BusinessOpportunitySettlementResult";
+import { DividendCapNotice } from "./BusinessOpportunitySettlementResult";
 
 type Detail = NonNullable<DeemedGiftResult["businessOpportunityDetail"]>;
 
@@ -60,11 +61,16 @@ export function BusinessOpportunityResultSection({ detail }: { detail: Detail })
       />
       {detail.dividendDeduction > 0 && (
         <Row
-          label="배당소득 공제 — 배당소득에 증여의제이익을 (배당가능이익 × 주식보유비율)로 나눈 비율을 곱한 금액 (영 §34의4⑤)"
+          label={
+            detail.dividendRatioCapped
+              ? "배당소득 공제 — 받은 배당소득 전액 (비율 1 한도, 영 §34의4⑤)"
+              : "배당소득 공제 — 배당소득에 증여의제이익을 (배당가능이익 × 주식보유비율)로 나눈 비율을 곱한 금액 (영 §34의4⑤)"
+          }
           amount={detail.dividendDeduction}
           testId="bo-r-dividend"
         />
       )}
+      {detail.dividendRatioCapped && <DividendCapNotice testId="bo-r-dividend-cap-notice" />}
       <p className="pt-1 text-caption text-muted-foreground">
         과세표준은 증여재산공제 없이 이 금액입니다(상증법 §55①2호 · §47① 합산배제). 신고기한은 개시사업연도 법인세 신고기한이 속하는 달의 말일부터 3개월입니다(§45의4②).
       </p>

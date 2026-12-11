@@ -166,7 +166,7 @@ export function BusinessOpportunityFields({ form, set }: Props) {
             checked={form.boShowDividend}
             onCheckedChange={(v) => set({ boShowDividend: v })}
             title="수혜법인으로부터 받은 배당소득이 있음"
-            description="사업연도 말일부터 증여세 신고기한까지 받은 배당 — 배당소득에 「증여의제이익을 (배당가능이익 × 주식보유비율)로 나눈 비율」을 곱한 금액을 공제 (영 §34의4⑤)"
+            description="사업연도 말일부터 증여세 신고기한까지 받은 배당 — 배당소득에 「증여의제이익을 (배당가능이익 × 주식보유비율)로 나눈 비율」을 곱한 금액을 공제 (영 §34의4⑤) — 비율이 1 이상이면 1로 보아 배당소득 전액(국세청 신고안내 사례)"
             data-testid="bo-dividend-toggle"
           >
             <div className="space-y-3">

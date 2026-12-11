@@ -682,6 +682,8 @@ export interface DeemedGiftResult {
     preDividendValue: number;
     /** 영 §34의4⑤ 배당소득 공제액(공제 전 금액 한도 — 공제 후 음수면 0) */
     dividendDeduction: number;
+    /** 「증여의제이익 ÷ (배당가능이익 × 주식보유비율)」을 1로 본 경우 — 공제액 = 배당소득(국세청 신고안내 사례, «확인 필요» 고지) */
+    dividendRatioCapped: boolean;
     /** 수증자 비율 < 지배주주등 합계 — 지배주주등이 여럿이다(법인세 상당액 차감 «확인 필요» 고지) */
     multipleMembers: boolean;
     /** 정산(법 §45의4③·영 §34의4⑥) — 정산 입력이 있을 때만 */
@@ -703,6 +705,8 @@ export interface BusinessOpportunitySettlementDetail {
   preDividendValue: number;
   /** 영 §34의4⑥ 배당소득 공제 */
   dividendDeduction: number;
+  /** 영 ⑥ 비율을 1로 본 경우 — 공제액 = 배당소득 합계(«확인 필요» 고지) */
+  dividendRatioCapped: boolean;
   /** 정산증여의제이익 */
   settlementValue: number;
   /** 동시적용연도 §45의3 이익(입력 시) · 세액 계산 기준 금액 = 둘 중 큰 금액(재산세제과-882) */

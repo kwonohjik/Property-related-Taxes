@@ -46,14 +46,29 @@ describe("§45의4 당초 증여의제이익 — 손계산", () => {
     );
   });
 
-  it("BO-3 배당소득 공제 — 5천만 × 9억 ÷ (10억 × 40%) = 112,500,000 → 787,500,000", () => {
-    const r = calcBusinessOpportunityGift(base({ dividendIncome: 50_000_000, distributableProfit: 1_000_000_000 }));
-    expect(r.businessOpportunityDetail?.dividendDeduction).toBe(112_500_000);
-    expect(r.deemedGiftValue).toBe(787_500_000);
+  it("BO-3 배당소득 공제 — 5천만 × 9억 ÷ (50억 × 40%) = 22,500,000 → 877,500,000 (비율 0.45 — 한도 없음)", () => {
+    const r = calcBusinessOpportunityGift(base({ dividendIncome: 50_000_000, distributableProfit: 5_000_000_000 }));
+    expect(r.businessOpportunityDetail?.dividendDeduction).toBe(22_500_000);
+    expect(r.businessOpportunityDetail?.dividendRatioCapped).toBe(false);
+    expect(r.deemedGiftValue).toBe(877_500_000);
   });
 
-  it("BO-4 배당 공제가 증여의제이익을 넘으면 0 (영 §34의4⑤ 괄호)", () => {
-    const r = calcBusinessOpportunityGift(base({ dividendIncome: 500_000_000, distributableProfit: 1_000_000_000 }));
+  it("BO-3b 비율 9억 ÷ (10억 × 40%) = 2.25 ≥ 1 → 1로 보아 배당소득 5천만 전액 공제 → 850,000,000 (국세청 2026 신고안내 사례 1)", () => {
+    const r = calcBusinessOpportunityGift(base({ dividendIncome: 50_000_000, distributableProfit: 1_000_000_000 }));
+    expect(r.businessOpportunityDetail?.dividendDeduction).toBe(50_000_000);
+    expect(r.businessOpportunityDetail?.dividendRatioCapped).toBe(true);
+    expect(r.deemedGiftValue).toBe(850_000_000);
+  });
+
+  it("BO-3c 비율이 정확히 1 — 9억 ÷ (22.5억 × 40%) = 1 → 배당소득 전액 · 한도 표시", () => {
+    const r = calcBusinessOpportunityGift(base({ dividendIncome: 50_000_000, distributableProfit: 2_250_000_000 }));
+    expect(r.businessOpportunityDetail?.dividendDeduction).toBe(50_000_000);
+    expect(r.businessOpportunityDetail?.dividendRatioCapped).toBe(true);
+  });
+
+  it("BO-4 배당 공제가 증여의제이익을 넘으면 0 (영 §34의4⑤ 괄호) — 배당소득 10억 ≥ 9억", () => {
+    const r = calcBusinessOpportunityGift(base({ dividendIncome: 1_000_000_000, distributableProfit: 1_000_000_000 }));
+    expect(r.businessOpportunityDetail?.dividendDeduction).toBe(900_000_000);
     expect(r.deemedGiftValue).toBe(0);
     expect(r.applied).toBe(false);
   });
