@@ -37,6 +37,7 @@ import { normalizeInheritancePriorGifts } from "@/lib/calc/prior-gift-auto-tax";
 import { autoComputePriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
 import { autoComputePriorGiftTaxInList } from "@/lib/calc/prior-gift-auto-tax";
 import { candidateToPriorGifts } from "@/lib/calc/prior-gift-lookup";
+import { hasUserEditedFields } from "@/components/calc/prior-gift/meta";
 import { filterPriorGiftCandidates } from "@/lib/calc/prior-gift-lookup";
 import { filterInheritancePriorGiftCandidates } from "@/lib/calc/prior-gift-lookup-inheritance";
 import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
@@ -628,13 +629,16 @@ describe("[P] 이력에서 불러온 행 — 안내 문구·배지", () => {
     expect(badge()).toBe(false);
   });
 
-  it("P-2: 영리법인 이력 행에 ⑩a를 직접 치면 배지가 지워진다(일반 행 기납부와 같다) · 같은 값이면 유지 · 친 값 33,000,000은 다시 열어 가액을 고쳐도 유지", async () => {
+  it("P-2: 영리법인 이력 행에 ⑩a를 직접 치면 배지가 지워진다(일반 행 기납부와 같다) · 같은 값은 수정이 아니다 · 친 값 33,000,000은 manual 표지로 다시 열어 가액을 고쳐도 유지", async () => {
     const on = vi.fn();
     render(<Harness heirs={HEIRS_C} initial={[corpHistoryRow()]} onChange={on} />);
     let d = await open();
     donee(d, "corp-1");
-    fireEvent.change(corpField(d), { target: { value: "40,000,000" } });
-    expect(last(on)[0].sourceCalculationId).toBeTruthy();
+    const linked = last(on)[0];
+    expect(linked.sourceCalculationId).toBeTruthy();
+    // 같은 값 입력은 React가 onChange를 부르지 않는다 — 순수 함수로 직접 단언한다(리뷰 nit)
+    expect(hasUserEditedFields(linked, { ...linked, corporateGiftComputedTax: 40_000_000 })).toBe(false);
+    expect(hasUserEditedFields(linked, { ...linked, corporateGiftComputedTax: 33_000_000 })).toBe(true);
     fireEvent.change(corpField(d), { target: { value: "33,000,000" } });
     expect(last(on)[0]).toMatchObject({ corporateGiftComputedTax: 33_000_000, priorGiftTaxSource: "manual", sourceCalculationId: undefined });
     await close(d);

@@ -26,7 +26,8 @@ export function hasUserEditedFields(prev: PriorGift, next: PriorGift): boolean {
     "giftDate",
     "giftAmount",
     "giftTaxPaid",
-    // 영리법인 행 ⑩a — 일반 행 giftTaxPaid와 같다: 직접 고치면 이력 링크·배지를 푼다(RO2612 별건 P-2). 수증자 선택만으로는 바뀌지 않는다(결정 M-3).
+    // 영리법인 행 ⑩a — 일반 행 giftTaxPaid와 같다: 직접 고치면 이력 링크·배지를 푼다(RO2612 별건 P-2). 같은 유형(영리법인) 수증자 선택은
+    // ⑩a를 바꾸지 않는다(결정 M-3). 자연인 ↔ 영리법인 전환(computeTaxPatch force)은 ⑩a를 새로 써서 링크가 풀린다 — 그 칸 값이 바뀌므로 맞다.
     "corporateGiftComputedTax",
     "giftTaxBase",
     "doneeRelation",
