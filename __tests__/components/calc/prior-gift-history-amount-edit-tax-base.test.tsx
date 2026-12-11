@@ -7,7 +7,9 @@
  * 과세표준」)와 §24 3호 차감액(`computePriorGiftDeductionForLimit`)이 고치기 전 가액 기준으로 계산됐다.
  * 고친 뒤: 같은 onChange 갱신에서 `{ priorGiftTaxBaseInputMode: "auto", giftTaxBase: undefined }`(「자동 도출」 라디오와 같은 patch).
  *   - 판정은 수정 전 gift 기준 `priorGiftTaxBaseInputMode === undefined && giftTaxBase != null` — 「직접 입력」 모드 값은 유지.
- *   - 상속 모드·영리법인 아닌 행만. 기납부를 직접 친 행(userTouchedTax)도 과세표준은 되돌린다(K4-1).
+ *   - 상속 모드만. 기납부를 직접 친 행(userTouchedTax)도 과세표준은 되돌린다(K4-1).
+ *   - 영리법인 행(RO2612 별건 N, 사용자 결정 N-1로 K4-1 범위를 넓힘): 모드와 무관하게 `{ giftTaxBase: undefined,
+ *     priorGiftTaxBaseInputMode: undefined }`(computeTaxPatch 영리법인 분기와 같은 patch) — ⑩a를 직접 친 행도 비운다.
  *
  * 이력은 운영 경로로 만든다(증여 폼 → buildGiftTaxInput → calcGiftTax 결과 저장). 결정세액은 normalizeInheritancePriorGifts →
  * JSON 왕복 → ⑧ validateInheritanceTaxInput · ⑫ inheritanceTaxInputSchema · calcInheritanceTax. 상속인 배우자·자녀, 개시 2026-06-01.
@@ -247,7 +249,11 @@ describe("[K4-K] 대조군 — 되돌리지 않는 행", () => {
     expect(last(onChange)[0]).toMatchObject({ giftAmount: 2.8 * EOK, giftTaxBase: 2.5 * EOK, giftTaxPaid: 36_000_000, priorGiftTaxBaseInputMode: "manual" });
   });
 
-  it("영리법인 행 — 종전 그대로(세액을 직접 친 뒤 가액을 고쳐도 남은 과세표준·모드를 건드리지 않음)", async () => {
+  it("영리법인 행 — ⑩a를 직접 친 뒤 가액을 고쳐도 남은 과세표준·모드를 비우고 ⑩a 45,000,000은 유지(RO2612 별건 N 사용자 결정 N-1)", async () => {
+    // 반전(2026-12-11): 종전 단언은 과세표준 2.5억이 남는다였다(K4-1 「영리법인 아닌 행」). 그 제외 전제(「computeTaxPatch 영리법인 분기가
+    // 같은 patch를 쓴다」)는 ⑩a를 직접 치면(userTouchedTax) 조기 반환으로 성립하지 않는다. 영리법인에는 §53 공제가 없어(§53 「거주자가」·
+    // §4의2①1호) 과세표준 상당액은 가액이다(§55①4호) — 영리법인 분기와 같은 patch로 비운다. 수증자 미선택 옛 저장분형 행이라 결정세액은
+    // ⑧(doneeId 필수)에 막힌다 — 결정세액 고정은 prior-gift-tax-source-marker [N].
     const corp = { giftDate: "2020-06-01", isHeir: false, giftAmount: 3 * EOK, giftTaxBase: 2.5 * EOK, giftTaxPaid: 0, beneficiaryType: "corporate", corporateGiftComputedTax: 50_000_000 } as PriorGift;
     const onChange = vi.fn();
     render(<Harness initial={[corp]} onChange={onChange} />);
@@ -256,7 +262,8 @@ describe("[K4-K] 대조군 — 되돌리지 않는 행", () => {
     fireEvent.change(within(dialog).getByLabelText(/⑩a 상속인외 증여세 산출세액/), { target: { value: "45,000,000" } });
     editAmount(dialog, 4 * EOK);
     const row = last(onChange)[0];
-    expect(row).toMatchObject({ giftAmount: 4 * EOK, giftTaxBase: 2.5 * EOK, corporateGiftComputedTax: 45_000_000 });
+    expect(row).toMatchObject({ giftAmount: 4 * EOK, corporateGiftComputedTax: 45_000_000 });
+    expect(row.giftTaxBase).toBeUndefined();
     expect(row.priorGiftTaxBaseInputMode).toBeUndefined();
   });
 
@@ -269,5 +276,14 @@ describe("[K4-K] 대조군 — 되돌리지 않는 행", () => {
     const row = last(onChange)[0];
     expect(row).toMatchObject({ giftAmount: 1.8 * EOK, giftTaxBase: 2.5 * EOK, computedTax: 40_000_000 });
     expect(row.priorGiftTaxBaseInputMode).toBeUndefined();
+  });
+
+  it("증여 모드 — 영리법인 행도 과세표준을 건드리지 않는다(상속 모드 게이트 고정, RO2612 별건 N)", async () => {
+    const corp = { giftDate: "2020-06-01", isHeir: false, giftAmount: 3 * EOK, giftTaxBase: 2.5 * EOK, giftTaxPaid: 0, beneficiaryType: "corporate" } as PriorGift;
+    const onChange = vi.fn();
+    render(<Harness initial={[corp]} onChange={onChange} mode="gift" />);
+    fireEvent.click(screen.getByTestId("prior-gift-table-row-0"));
+    editAmount(await screen.findByTestId("prior-gift-edit-dialog"), 1.8 * EOK);
+    expect(last(onChange)[0]).toMatchObject({ giftAmount: 1.8 * EOK, giftTaxBase: 2.5 * EOK });
   });
 });
