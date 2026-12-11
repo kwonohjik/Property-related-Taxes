@@ -23,8 +23,10 @@ import { describe, expect, it } from "vitest";
 
 import { INITIAL_FORM } from "@/components/calc/gift-tax-form-shared";
 import type { FormState } from "@/components/calc/gift-tax-form-shared";
+import type { GiftSubFormState } from "@/components/calc/gift-tax-form-shared";
 import { validateStep } from "@/components/calc/gift-tax-form-validate";
 import { buildGiftTaxInput } from "@/lib/calc/gift-api";
+import { buildSimultaneousGiftInputs } from "@/lib/calc/gift-api";
 import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
 import { resolveEffectivePriorAggregation } from "@/lib/tax-engine/gift-prior-aggregation";
 import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
@@ -32,6 +34,7 @@ import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { GiftTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { giftTaxInputSchema } from "@/lib/validators/property-valuation-input";
+import { giftSimultaneousRequestSchema } from "@/lib/validators/property-valuation-input";
 
 const M = 1_000_000;
 const K = 1_000;
@@ -313,6 +316,59 @@ describe("[D2208-5] 직전 회차 공제를 입력만으로 구할 수 없으면
       p.giftDate === "2014-09-15" ? { ...p, farmlandReductionApplied: true, farmlandTaxablePortion: 100 * M, farmlandReductionAmount: 1 * M } : p,
     );
     expect(validateStep(2, earlierFarm)).toBeNull();
+  });
+
+  /**
+   * 리뷰 반영(2026-12-11) — 직전 회차가 §71 농지 회차여도 그 회차 공제가 탈락 행에서 다 쓰이면 ㉮·㉯를 나눌 일이 없다.
+   * 그 회차 ⑤는 농지 전액 기준(gift-farmland-reduction.ts — 정상 §47②·§56 파이프라인 안 산출세액 감면)이라
+   * 가산 행에 남은 공제 = 가산 행 전액 기준 합(㉯ 대신 농지 giftAmount) − 직전 ⑤. 0 이하면 가산 과세표준 = 가산 가액 합(㉯).
+   * Pre-Do(수정 전 6ce4b2906): P1·경계 통과 사례가 ⑧ 2·3단계·⑫ 모두 「조특법 §71 감면 농지 회차」로 막혔다.
+   */
+  it("직전 회차 §71 농지 회차 · 공제가 탈락 행에서 다 쓰임(P1) → 통과 · 가산 과세표준 = ㉯ 80,000,000", () => {
+    const farm = { farmlandReductionApplied: true, farmlandTaxablePortion: 80 * M, farmlandReductionAmount: 1 * M };
+    const p1: Case = {
+      donor: "father", cur: { d: "2024-06-01", v: 100 * M },
+      rows: [
+        { d: "2012-01-01", g: 100 * M, tb: 70 * M, tax: 7 * M },
+        { d: "2016-01-01", g: 200 * M, tb: 250 * M, tax: 40 * M },
+      ],
+    };
+    const withFarm = (tb: number): FormState => {
+      const f = formOf(p1, p1.rows.map((r) => (r.d === "2016-01-01" ? { ...r, tb } : r)));
+      f.priorGifts = f.priorGifts.map((p) => (p.giftDate === "2016-01-01" ? { ...p, ...farm } : p));
+      return f;
+    };
+    // 직전 회차 공제(전액 기준) = 1억 + 2억 − 2.5억 = 5천만 ≤ 탈락 1억 → 가산 행 공제 0
+    const r = run(withFarm(250 * M));
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(80 * M);
+    expect(r.finalTax).toBe(5_969_232);
+    // 경계: 직전 ⑤ = 가산 행 전액 기준 합 2억(공제 1억 = 탈락 1억) → 통과 · ⑤ 1억9,999만9,999원이면 1원이 가산 행에 → 차단
+    expect(run(withFarm(200 * M)).priorGiftCreditDetail?.priorAddedTaxBase).toBe(80 * M);
+    expectBlocked(withFarm(200 * M - 1), "조특법 §71 감면 농지 회차");
+    // 전액 기준으로도 ⑤ > 합산 가액(3억) → 음수 공제 문구
+    expectBlocked(withFarm(300 * M + 1), "그 회차 합산기간 안 사전증여 가액 합계보다 큽니다");
+  });
+
+  /**
+   * 리뷰 반영(2026-12-11) — 동시증여 추가 건(simultaneousGiftForms)도 ⑫(`refineGiftTaxInput` → `refineGiftRequiredInputs`)가
+   * 같은 술어로 막는다. ⑧ 추가 건 루프에 없으면 UI 통과 ↔ API 400. Pre-Do(수정 전 6ce4b2906): validateStep 0~5 모두 null · ⑫ 거부.
+   */
+  it("동시증여 추가 건: 774에서 2012-08-15를 뺀 행 → ⑧(3단계)·⑫ 모두 추가 건 경로로 차단", () => {
+    const needle = "그 회차 합산기간 안 사전증여 가액 합계보다 큽니다";
+    const sub = { ...formOf(C774, C774.rows.filter((r) => r.d !== "2012-08-15")), simultaneousGiftForms: undefined } as GiftSubFormState;
+    const form = {
+      ...INITIAL_FORM, giftDate: C774.cur.d, donor: "spouse", giftItems: [cash("m", 100 * M)], simultaneousGiftForms: [sub],
+    } as FormState;
+    expect(validateStep(3, form)).toBe(`동시증여 건 1: ${validateStep(2, formOf(C774, C774.rows.filter((r) => r.d !== "2012-08-15")))}`);
+    expect(validateStep(3, form)).toContain(needle);
+    const [base, ...rest] = buildSimultaneousGiftInputs(form);
+    const parsed = giftSimultaneousRequestSchema.safeParse(JSON.parse(JSON.stringify({ ...base, simultaneousGiftForms: rest })));
+    expect(parsed.success).toBe(false);
+    expect(
+      parsed.error?.issues.some(
+        (i) => i.path.join(".") === "simultaneousGiftForms.0.priorGiftsWithin10Years" && i.message.includes(needle),
+      ),
+    ).toBe(true);
   });
 
   it("비해당: 사망 합산제외 분기는 종전 비율 그대로 — 차단·echo 없음", () => {

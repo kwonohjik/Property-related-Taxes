@@ -193,6 +193,8 @@ export function buildGiftBurdenedTransferBody(
   // 증여 마법사 사전증여 행에는 증여자가 따로 있으므로 §47② 합산 대상(같은 증여자)만 싣는다 —
   // 주 건 계산(`calcGiftTax` · `isAggregationDonor`)과 같은 술어. 합산되지 않는 회차의 §53 공제는 아래 priorUsedDeduction이 받는다.
   // ⑤ 과세표준·⑦ 산출세액은 §58 기납부세액공제의 한도·대상이다 — 빠지면 공제가 0이 된다(⑧이 동일인 회차에 필수로 요구).
+  // §58② drop-out 직전 회차 공제 차단(`giftDropoutPriorDeductionIssue`)은 양도 route ⑫(burdenedGiftInfo)에 없다 — 화면은 증여세 ⑧(2·3단계)·
+  // 증여 API ⑫가 같은 행을 먼저 막고, GiftTaxForm handleCalculate는 증여 API가 실패하면 이 호출 전에 끝난다. 양도 API 직접 호출은 별건.
   const priorGiftsWithin10Years = form.priorGifts.some((p) => p.giftDate)
     ? form.priorGifts
         .filter((p) => p.giftDate && isAggregationDonor(p, form.donor as GiftDonorRelation))

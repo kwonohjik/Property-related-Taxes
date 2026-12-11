@@ -368,6 +368,9 @@ export function validateStep(step: number, form: FormState): string | null {
         if (subStreamErr) return `동시증여 건 ${i + 1}: ${subStreamErr}`;
         const subNomineeBlock = giftNomineeBlockMessage(sub, true);
         if (subNomineeBlock) return `동시증여 건 ${i + 1}: ${subNomineeBlock}`;
+        // §58② drop-out 직전 회차 공제 — ⑫는 추가 건에도 `refineGiftRequiredInputs`로 같은 술어를 건다
+        const subDropoutIssue = giftDropoutPriorDeductionIssue(sub.giftDate, sub.donor, sub.priorGifts);
+        if (subDropoutIssue) return `동시증여 건 ${i + 1}: ${subDropoutIssue}`;
         const subEraErr = giftDeductionEraError(sub);
         if (subEraErr) return `동시증여 건 ${i + 1}: ${subEraErr}`;
         const subPriorUsedError = priorUsedDeductionError(sub);

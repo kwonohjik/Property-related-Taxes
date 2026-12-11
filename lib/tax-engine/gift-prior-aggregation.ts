@@ -216,7 +216,8 @@ export interface PriorAggregationResult {
   dropoutPriorAddedTaxBase?: number;
   /**
    * 위 산식의 직전 회차 공제(역산) = 직전 회차 합산기간 입력 가액 합(탈락 행 + 가산 행) − 직전 회차 ⑤.
-   * 음수(⑤ > 합산 가액)면 공제를 입력만으로 구할 수 없다 — ⑧·⑫ 차단(`lib/calc/gift-required-inputs.ts`). 해당 없으면 undefined.
+   * 음수(⑤ > 합산 가액)면 공제를 입력만으로 구할 수 없다 — ⑧·⑫ 차단(`lib/calc/gift-required-inputs.ts` — 직전 회차가 §71 농지
+   * 회차면 그 회차 ⑤가 농지 전액 기준이라 감면부분 ㉮를 더해 판정). 해당 없으면 undefined.
    */
   dropoutPriorRoundDeduction?: number;
   /**
