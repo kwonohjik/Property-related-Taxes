@@ -6,6 +6,8 @@
  */
 
 import { filterSpecialPriors } from "@/lib/tax-engine/gift-special-stream";
+import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
+import { innerPriorRows } from "@/lib/calc/prior-gift-round-tax";
 import type {
   GiftDonorRelation,
   PriorGift,
@@ -109,6 +111,66 @@ export function makesGeneralRow(
   ordinaryOutsideWindow: boolean,
 ): boolean {
   return (result.grossGiftValue as number) > 0 && !(sh.kind === "special" && ordinaryOutsideWindow);
+}
+
+// ============================================================
+// §47② 합산·§13 가산 가액 — 그 회차 과세가액 중 이번 회차분 (RO2612 남은 별건 2, 사용자 결정 K2-1)
+// ============================================================
+
+/**
+ * 이력 결과에서 다음 회차 §47② 합산·상속 §13 가산에 옮길 가액 = 그 회차 증여세 과세가액 중 이번 회차분.
+ * 상증법 §47①(과세가액 = 증여재산가액 − 수증자 인수 채무)·조심2016서3286(사전증여 인수 채무를 상속 가산액에서 차감).
+ * 엔진이 이번 회차를 합산할 때 쓰는 값과 같다(gift-tax.ts netCurrentGiftValue · gift-tax-two-stream.ts ordinaryNetValue).
+ *   - echo(netCurrentGiftValue)가 있으면 그대로.
+ *   - 없는 옛 이력은 엔진과 같은 식 max(0, grossGiftValue − exemptAmount − debtAssumed). 채무 입력과 debtAssumed echo는 같은
+ *     커밋(2026-06-11)에 들어왔으므로 debtAssumed가 없으면 0이다. 2-스트림 경로도 debtAssumed echo = ordinaryNetValue에서 뺀
+ *     채무(assumedDebtTotal)라 최초 구현(422503ac0)부터 같은 식이다.
+ *   - exemptAmount가 숫자가 아니면 undefined(호출부 result_missing — 엔진 결과 필수 필드라 실제 이력에는 늘 있다).
+ */
+export function readAggregationValue(result: Record<string, unknown>): number | undefined {
+  if (typeof result.grossGiftValue !== "number" || typeof result.exemptAmount !== "number") return undefined;
+  if (typeof result.netCurrentGiftValue === "number") return result.netCurrentGiftValue;
+  const debt = typeof result.debtAssumed === "number" ? result.debtAssumed : 0;
+  return Math.max(0, result.grossGiftValue - result.exemptAmount - debt);
+}
+
+/**
+ * 사용자 결정 K2-1 — 고치기 전 방식(앞 회차 총액 합산)으로 저장된 뒤 회차 이력. 문구는 결정 그대로다 — 순액은 비과세도 빼므로
+ * 채무 없이 비과세만 있는 출처 이력도 걸리는데 문구는 「부담부증여」라고 한다(한계, 문구 변경은 사용자 결정 사항).
+ */
+export const LEGACY_GROSS_PRIOR_ROUND_MESSAGE =
+  "앞 회차 부담부증여 이력을 채무를 빼기 전 가액으로 합산한 이력입니다 — 다시 계산한 뒤 불러오세요";
+
+/**
+ * 이 이력 입력의 앞 회차 행 가운데, 출처 표시(sourceCalculationId)가 목록의 증여세 이력을 가리키고 행 가액이 그 이력의
+ * 총액(grossGiftValue)과 같으면서 순액(`readAggregationValue`)과 다른 행이 있는가 — 그 이력의 ⑤·⑦은 앞 회차를 총액으로
+ * 합산해 계산됐다(사용자 결정 K2-1: 후보 제외). 특례 행(특례 금액)·영리법인 행(총액 유지 경로)은 보지 않는다.
+ * 그 이력 계산에서 §47② 합산된 앞 회차가 없으면(엔진 `aggregatePriorGiftsForGift` matched 0건 — 다른 증여자 그룹·기간 밖·
+ * 1천만원 미달) 엔진은 앞 회차 행 가액을 어디에도 쓰지 않으므로 ⑤·⑦이 총액 행의 영향을 받지 않았다 → 제외하지 않는다
+ * (미달은 총액 합계 < 1천만이면 순액 합계도 < 1천만이라 같다).
+ * 합산된 앞 회차가 1건이라도 있으면 합산되지 않은 행의 총액도 ⑤를 바꿀 수 있어 행 단위로 좁히지 않는다 — 다른 그룹 행 가액이
+ * §53 순차 공제 배분(`priorUndeductedAmount` — 합산 밖 회차도 넣는다)에 들어간다(실측: 조부 행 순액 1천만/총액 1억 + 부 합산 행
+ * → 2천만 증여 ⑤ 90,000,000 / 100,000,000). 사망 제외 회차 가액도 §58 사망 안분 분모에 들어간다.
+ * 한계: 출처 이력이 목록에 없거나(삭제) 사용자가 행을 고쳐 출처 표시가 지워졌으면 가려낼 수 없다.
+ */
+export function hasLegacyGrossPriorRound(
+  input: Record<string, unknown>,
+  records: ReadonlyArray<{ id: string; taxType: string; resultData?: unknown }>,
+): boolean {
+  const donor = input.donor as GiftDonorRelation;
+  if (aggregatePriorGiftsForGift(innerPriorRows(input), input.giftDate as string, donor).matchedPriorGifts.length === 0) {
+    return false;
+  }
+  const priors = Array.isArray(input.priorGifts) ? (input.priorGifts as Partial<PriorGift>[]) : [];
+  return priors.some((p) => {
+    if (!p || typeof p.sourceCalculationId !== "string" || p.specialTreatmentType || p.beneficiaryType === "corporate") return false;
+    const source = records.find((r) => r.id === p.sourceCalculationId && r.taxType === "gift");
+    const raw = source?.resultData as Record<string, unknown> | undefined;
+    const result = raw && typeof raw === "object" && "result" in raw ? (raw.result as Record<string, unknown>) : raw;
+    if (!result) return false;
+    const net = readAggregationValue(result);
+    return net !== undefined && p.giftAmount === result.grossGiftValue && p.giftAmount !== net;
+  });
 }
 
 export function hasSimultaneousGiftForms(input: Record<string, unknown>): boolean {

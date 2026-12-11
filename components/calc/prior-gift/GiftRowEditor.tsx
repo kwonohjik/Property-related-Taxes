@@ -61,6 +61,7 @@ import { GiftRowTaxBaseBlock } from "@/components/calc/prior-gift/GiftRowGiftAmo
 import { GiftRowGenerationSkipBlock } from "@/components/calc/prior-gift/GiftRowGiftAmounts";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { hasUserEditedFields } from "@/components/calc/prior-gift/meta";
+import { PRIOR_GIFT_NET_AMOUNT_HINT } from "@/components/calc/prior-gift/meta";
 
 // ============================================================
 // 수증자 select 헬퍼 — 파생 로직은 lib/calc/prior-gift-donee-derive.ts 단일 진실,
@@ -223,6 +224,13 @@ export function GiftRowEditor({
     });
   }
 
+  // 상속세 모드 — 모드 없이 남은 과세표준(이력 불러오기·옛 저장분)은 불러올 때의 가액 기준이다. 가액·관계를 고치는 같은 onChange에서
+  // 「자동 도출」 라디오와 같은 patch로 되돌린다(판정은 수정 전 gift · 「직접 입력」 모드 값·영리법인 제외 — RO2612 남은 별건 4 K4-1).
+  const staleTaxBaseReset: Partial<PriorGift> =
+    !showGiftPhaseA && !isCorporate && gift.priorGiftTaxBaseInputMode === undefined && gift.giftTaxBase != null
+      ? { priorGiftTaxBaseInputMode: "auto", giftTaxBase: undefined }
+      : {};
+
   // 증여재산가액 onChange — 가액 반영 후 자동 세액 재계산 (단일 set)
   //   증여세 모드: ⑤·⑦ prefill(store commit) / 상속세 모드: 기납부 증여세 자동계산
   function handleGiftAmountChange(v: string) {
@@ -230,6 +238,7 @@ export function GiftRowEditor({
     const next = { ...gift, giftAmount };
     set({
       giftAmount,
+      ...staleTaxBaseReset,
       ...(showGiftPhaseA
         ? computeBaseTaxPatch(next)
         : computeTaxPatch(next)),
@@ -256,6 +265,7 @@ export function GiftRowEditor({
     set({
       doneeRelation: rel,
       ...marriageBirthCleanup(rel),
+      ...staleTaxBaseReset,
       ...computeTaxPatch({ ...gift, doneeRelation: rel }),
     });
   }
@@ -531,7 +541,8 @@ export function GiftRowEditor({
         </>
       )}
 
-      {/* 증여가액 — 입력 시 자동 세액 재계산. 증여세 모드는 hint 생략(명의신탁 합산만 누적 아님을 안내). */}
+      {/* 증여가액 — 입력 시 자동 세액 재계산. hint = 합산·가산하는 값은 그 회차 과세가액 중 이번 회차분(상증법 §47① — 인수 채무 차감,
+       *  이력 불러오기와 같은 값 · RO2612 남은 별건 2). 명의신탁 합산은 누적 아님 안내 유지. 영리법인 행은 총액 경로라 종전 hint. */}
       <CurrencyInput
         label="증여재산가액"
         value={gift.giftAmount > 0 ? String(gift.giftAmount) : ""}
@@ -539,10 +550,12 @@ export function GiftRowEditor({
         required
         hint={
           !showGiftPhaseA
-            ? "증여 당시 평가액 (시가 기준)"
+            ? isCorporate
+              ? "증여 당시 평가액 (시가 기준)"
+              : `증여 당시 평가액 (시가 기준) — ${PRIOR_GIFT_NET_AMOUNT_HINT}`
             : nomineeAggregation
               ? "그 회차에 증여(의제)받은 가액만 입력합니다. 누적 금액이 아닙니다."
-              : undefined
+              : PRIOR_GIFT_NET_AMOUNT_HINT
         }
       />
 

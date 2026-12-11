@@ -266,7 +266,7 @@ describe("[AR-W] 창 경계 — 앞 회차가 이번 합산기간 밖이면 카�
         priorGifts: [{ giftDate: "2013-03-01", isHeir: true, giftAmount: 1 * EOK, giftTaxPaid: 5_000_000, donor: "father" }],
       },
       resultData: {
-        grossGiftValue: 0, taxBase: 0, computedTax: 0, finalTax: 50_000_000,
+        grossGiftValue: 0, exemptAmount: 0, taxBase: 0, computedTax: 0, finalTax: 50_000_000,
         specialTreatmentEligible: true, specialStreamEligibleValue: 10 * EOK, specialStreamTax: 50_000_000, ordinaryStreamTax: 0,
       },
     } as unknown as CalculationRecord;

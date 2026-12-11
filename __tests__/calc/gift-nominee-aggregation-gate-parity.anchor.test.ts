@@ -100,7 +100,7 @@ const record = (giftDate: string): CalculationRecord =>
     clientId: null,
     createdAt: "2026-01-01T00:00:00.000Z",
     inputData: { giftDate, donor: "other", priorGifts: [] },
-    resultData: { grossGiftValue: 100_000_000, taxBase: 100_000_000, computedTax: 10_000_000, finalTax: 9_000_000 },
+    resultData: { grossGiftValue: 100_000_000, exemptAmount: 0, taxBase: 100_000_000, computedTax: 10_000_000, finalTax: 9_000_000 },
   }) as unknown as CalculationRecord;
 
 describe("이력 조회 — 증여세 합산기간은 엔진 isWithinSec47Window", () => {

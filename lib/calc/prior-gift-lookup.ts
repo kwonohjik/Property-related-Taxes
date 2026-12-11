@@ -44,9 +44,13 @@ import { keepOutsideWindow } from "@/lib/calc/prior-gift-lookup-record";
 import { makesGeneralRow } from "@/lib/calc/prior-gift-lookup-record";
 import { hasSimultaneousGiftForms } from "@/lib/calc/prior-gift-lookup-record";
 import { LEGACY_SPECIAL_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
+import { readAggregationValue } from "@/lib/calc/prior-gift-lookup-record";
+import { hasLegacyGrossPriorRound } from "@/lib/calc/prior-gift-lookup-record";
+import { LEGACY_GROSS_PRIOR_ROUND_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
 
 // 분리한 파일의 공개 이름 — 기존 import 경로(`@/lib/calc/prior-gift-lookup`)를 유지한다
 export { LEGACY_SPECIAL_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
+export { LEGACY_GROSS_PRIOR_ROUND_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
 export { filterInheritancePriorGiftCandidates } from "@/lib/calc/prior-gift-lookup-inheritance";
 export { isOppositeParentOfDecedent } from "@/lib/calc/prior-gift-lookup-inheritance";
 export type { DecedentGender } from "@/lib/calc/prior-gift-lookup-inheritance";
@@ -66,8 +70,14 @@ export interface PriorGiftCandidate {
   donor: GiftDonorRelation;
   /** 당시 수증자-증여자 관계 (정보용) */
   donorRelation: DonorRelation | undefined;
-  /** result.grossGiftValue (증여재산가액) */
+  /** result.grossGiftValue (증여재산가액 — 채무·비과세 차감 전, 카드 표시·일반 행 생성 조건) */
   grossGiftValue: number;
+  /**
+   * §47② 합산·§13 가산 가액 = 그 회차 증여세 과세가액 중 이번 회차분(증여재산가액 − 비과세·과세가액불산입 − 수증자 인수 채무,
+   * 상증법 §47① — `readAggregationValue`). 일반 사전증여 행 giftAmount로 옮긴다(RO2612 남은 별건 2, 사용자 결정 K2-1).
+   * 필수 — `?? grossGiftValue` 같은 기본값은 총액을 조용히 되살린다.
+   */
+  aggregationValue: number;
   /** result.finalTax — 그 회차 납부세액(신고세액공제 등 차감 뒤). 카드 표시 전용 — 기납부 증여세는 roundComputedTax */
   finalTax: number;
   /** result.taxBase = ⑤ (그 이력의 §47② 합산 과세표준) — 증여 모드 사전증여 행 giftTaxBase(§58② 분자 = 직전 합산 ⑤) */
@@ -82,13 +92,13 @@ export interface PriorGiftCandidate {
   computedTax: number;
   /**
    * 기납부 증여세로 옮길 「그 회차 증여세산출세액」(상증법 §28①·§58① 괄호) = ⑦ − 그 회차 §58 기납부세액공제(0 하한).
-   * 상속 모드 부·모 혼합 이력은 합산 ⑦을 증여재산가액으로 안분한 피상속인 증여분(재산세과-1658·재산세과-81).
+   * 상속 모드 부·모 혼합 이력은 합산 ⑦을 과세가액(순액 — 사용자 결정 K2-2)으로 안분한 피상속인 증여분(재산세과-1658·재산세과-81).
    * 산식·제외 규칙: `lib/calc/prior-gift-round-tax.ts`.
    */
   roundComputedTax: number;
   /** 상속 모드 조부모 이력에 합산된 앞 회차가 있다 — 다른 조부모 증여가 섞였는지 관계 값으로 가릴 수 없다(카드 안내) */
   grandparentMixNotice?: boolean;
-  /** 상속 모드 부·모 혼합 이력 — roundComputedTax를 증여재산가액 비율로 나눈 값이다(카드 안내) */
+  /** 상속 모드 부·모 혼합 이력 — roundComputedTax를 과세가액(순액) 비율로 나눈 값이다(카드 안내) */
   parentMixApportioned?: boolean;
   /** 상속 모드 — 뒤의 다른 부모 증여 이력이 이 회차를 합산했다(재산세과-1658 사실관계 — 값 그대로, 카드 확인 필요 안내) */
   laterParentMixNotice?: boolean;
@@ -153,6 +163,8 @@ export type LookupWarningReason =
   | "mixed_parent_rounds"
   /** 상속 모드 — 그 회차 과세표준을 이력 echo로 구할 수 없다(사망한 다른 증여자분·감면 농지 앞 회차가 섞인 합산, RO2612 별건 3) */
   | "round_tax_base_unresolved"
+  /** 고치기 전 방식(앞 회차 부담부증여 이력을 총액으로 합산)으로 저장된 뒤 회차 이력(RO2612 남은 별건 2, 사용자 결정 K2-1) */
+  | "legacy_gross_prior_round"
   /** 상속 모드 — 이력의 증여자 관계(부·모)가 피상속인 성별과 반대라 피상속인의 증여일 수 없다(RO2612 별건 4) */
   | "not_decedent_parent";
 
@@ -183,7 +195,7 @@ export interface LookupResult {
  *   2. excludeCalculationIds 포함 → warnings.excluded
  *   3. record.clientId !== currentClientId → warnings.different_client
  *   4. donor 누락 또는 비-enum → warnings.donor_missing
- *   5. result.taxBase/computedTax/grossGiftValue 누락 → warnings.result_missing
+ *   5. result.taxBase/computedTax/grossGiftValue/exemptAmount 누락 → warnings.result_missing
  *   6. priorDate >= current → warnings.future_date (sanity)
  *   7. §47② 합산기간 밖(엔진 isWithinSec47Window) → warnings.exceed_10y,
  *      10년 안이지만 1999.1.1. 전 증여분이라 5년이 지났으면 warnings.exceed_5y_pre1999
@@ -244,15 +256,17 @@ export function filterPriorGiftCandidates(
       continue;
     }
 
+    const aggregationValue = result ? readAggregationValue(result) : undefined;
     if (
       typeof result?.grossGiftValue !== "number" ||
       typeof result?.taxBase !== "number" ||
-      typeof result?.computedTax !== "number"
+      typeof result?.computedTax !== "number" ||
+      aggregationValue === undefined
     ) {
       warnings.push({
         calculationId: record.id,
         reason: "result_missing",
-        message: `${record.title}: 계산 결과 누락 (taxBase/computedTax/grossGiftValue)`,
+        message: `${record.title}: 계산 결과 누락 (taxBase/computedTax/grossGiftValue/exemptAmount)`,
       });
       continue;
     }
@@ -311,7 +325,22 @@ export function filterPriorGiftCandidates(
       continue;
     }
 
-    const roundTax = resolveRoundComputedTax(input, result, "gift", makesGeneralRow(result, specialHistory, ordinaryOutsideWindow));
+    if (makesGeneralRow(result, specialHistory, ordinaryOutsideWindow) && hasLegacyGrossPriorRound(input, records)) {
+      warnings.push({
+        calculationId: record.id,
+        reason: "legacy_gross_prior_round",
+        message: `${record.title}: ${LEGACY_GROSS_PRIOR_ROUND_MESSAGE}`,
+      });
+      continue;
+    }
+
+    const roundTax = resolveRoundComputedTax(
+      input,
+      result,
+      "gift",
+      makesGeneralRow(result, specialHistory, ordinaryOutsideWindow),
+      aggregationValue,
+    );
     if (roundTax.kind === "excluded") {
       warnings.push({ calculationId: record.id, reason: roundTax.reason, message: `${record.title}: ${roundTax.message}` });
       continue;
@@ -364,6 +393,7 @@ export function filterPriorGiftCandidates(
       donor: input.donor as GiftDonorRelation,
       donorRelation,
       grossGiftValue: result.grossGiftValue as number,
+      aggregationValue,
       finalTax: typeof result.finalTax === "number" ? result.finalTax : 0,
       taxBase: result.taxBase as number,
       computedTax: result.computedTax as number,
@@ -426,6 +456,8 @@ export function candidateToPriorGift(
     return {
       giftDate: c.giftDate,
       isHeir: false, // §13①2호 5년 cutoff 강제
+      // 총액 그대로 — 일반 행(아래)만 순액(aggregationValue)으로 바꿨다(RO2612 남은 별건 2). 자연인 증여세 이력을 영리법인
+      // 사전증여로 옮기는 경로의 의미 자체가 확인 필요(별건)라 이번 범위 밖이다(메인 판단 K2).
       giftAmount: c.grossGiftValue,
       giftTaxPaid: 0, // §4의2③ 비과세 (영리법인은 법인세 처리)
       // §28② 한도 분자 fallback (corporateGiftComputedTax가 우선). 합산 ⑤·⑦ 그대로 — 상속 모드 자연인 행의 「그 회차 과세표준」
@@ -444,7 +476,8 @@ export function candidateToPriorGift(
   return {
     giftDate: c.giftDate,
     isHeir: true, // 상속세 모드 미사용 시 무영향 (default)
-    giftAmount: c.grossGiftValue,
+    // 그 회차 과세가액 중 이번 회차분(순액) — 엔진 §47② 합산(priorAggregatedValue)·상속 §13 가산이 그대로 쓴다(사용자 결정 K2-1)
+    giftAmount: c.aggregationValue,
     giftTaxPaid: c.roundComputedTax, // 그 회차 증여세산출세액(§28①·§58① 괄호) — 증여 모드는 표시만(§58은 computedTax ⑦)
     // 상속: 그 회차 과세표준(§28② 「가산한 증여재산의 과세표준」 — roundTaxBase) / 증여: 합산 ⑤(§58② 분자 = 직전 합산 과세표준)
     giftTaxBase: options.forInheritance && c.roundTaxBase !== undefined ? c.roundTaxBase : c.taxBase,

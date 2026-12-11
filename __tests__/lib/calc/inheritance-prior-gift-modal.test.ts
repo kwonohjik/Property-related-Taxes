@@ -29,6 +29,7 @@ function buildRecord(overrides: Partial<CalculationRecord>): CalculationRecord {
     resultData: {
       result: {
         grossGiftValue: 500_000_000,
+        exemptAmount: 0,
         taxBase: 450_000_000,
         computedTax: 80_000_000,
         finalTax: 75_000_000,

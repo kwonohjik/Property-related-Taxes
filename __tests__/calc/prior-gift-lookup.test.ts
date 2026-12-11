@@ -70,7 +70,7 @@ function makeGiftRecord(opts: {
     resultData:
       result === null
         ? ({} as Record<string, unknown>)
-        : { success: true, result },
+        : { success: true, result: { exemptAmount: 0, ...result } }, // exemptAmount: 엔진 결과 필수 필드(RO2612 남은 별건 2 — 없으면 result_missing)
     taxLawVersion: giftDate,
     linkedCalculationId: null,
     clientId,
@@ -161,6 +161,7 @@ describe("filterPriorGiftCandidates — clientId 매칭 anchor", () => {
       donor: "father",
       donorRelation: "lineal_descendant",
       grossGiftValue: 350_000_000,
+      aggregationValue: 350_000_000, // 채무·비과세 없는 이력 — 순액 = 총액
       finalTax: 48_500_000,
       taxBase: 300_000_000,
       computedTax: 50_000_000,
@@ -191,6 +192,7 @@ describe("filterPriorGiftCandidates — clientId 매칭 anchor", () => {
       donor: "father",
       donorRelation: "lineal_descendant",
       grossGiftValue: 500_000_000,
+      aggregationValue: 500_000_000, // 채무·비과세 없는 이력 — 순액 = 총액
       finalTax: 0,
       taxBase: 0,
       computedTax: 0,
@@ -229,6 +231,7 @@ describe("filterPriorGiftCandidates — clientId 매칭 anchor", () => {
         success: true,
         result: {
           grossGiftValue: 500_000_000,
+          exemptAmount: 0,
           finalTax: 0,
           taxBase: 0,
           computedTax: 0,

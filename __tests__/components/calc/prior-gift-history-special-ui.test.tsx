@@ -58,7 +58,7 @@ function rec(id: string, input: Record<string, unknown>, result: Record<string, 
     taxType: "gift",
     title: id,
     inputData: { donor: "father", donorRelation: "lineal_ascendant_adult", priorGifts: [], ...input },
-    resultData: result,
+    resultData: { exemptAmount: 0, ...result }, // exemptAmount: 엔진 결과 필수 필드(RO2612 남은 별건 2 — 없으면 result_missing)
     taxLawVersion: "",
     linkedCalculationId: null,
     clientId: null,
@@ -322,6 +322,9 @@ describe("[HSU-W] 모달 — 제외 목록·기간 밖", () => {
     const onSelect = renderModal({ mode: "gift", date: "2030-01-01" });
     const c = await card("hAMixed");
     expect(c.textContent).toContain("일반 증여 부분은 합산기간 밖이라 옮기지 않음");
+    // 일반 행을 옮기지 않으므로 첫 금액 줄 라벨에 「옮기는」이 없다(리뷰 반영 — 같은 카드 안 문구 모순 방지)
+    expect(c.textContent).toContain("증여재산가액(인수 채무·비과세 차감 후)");
+    expect(c.textContent).not.toContain("옮기는 증여재산가액");
     expect(screen.queryByTestId("prior-gift-candidate-hB")).toBeNull();
     await openWarnings();
     expect(
@@ -340,6 +343,7 @@ describe("[HSU-W] 모달 — 제외 목록·기간 밖", () => {
     const onSelect = renderModal({ mode: "inheritance", date: "2029-06-01" });
     const c = await card("hB");
     expect(c.textContent).toContain("일반 증여 부분은 합산기간 밖이라 옮기지 않음");
+    expect(c.textContent).not.toContain("옮기는 증여재산가액");
     // 일반 행을 옮기지 않으므로 「기납부 증여세로 옮기는 금액」 줄도 없다(ordinaryOutsideWindow 게이트 — 리뷰 반영 뮤테이션 가드)
     expect(within(c).queryByTestId("prior-gift-candidate-round-tax")).toBeNull();
     fireEvent.click(within(c).getByText("📋 이 회차 선택"));
@@ -381,7 +385,7 @@ describe("[HSU-R] 모달 — 상속 모드 「기납부 증여세로 옮기는 �
     renderModal({ mode: "inheritance", date: "2026-06-01" });
     const line = roundTaxLine(await card("hFM"))!;
     expect(line.textContent).toContain(`${ROUND} 26,666,666원`); // 40,000,000 × 2억/3억, 원 미만 절사
-    expect(line.textContent).toContain("부·모 증여를 합산한 산출세액을 이 회차 증여재산가액 비율로 나눈 금액입니다");
+    expect(line.textContent).toContain("부·모 증여를 합산한 산출세액을 이 회차 증여세 과세가액 비율로 나눈 금액입니다");
   });
 
   it("조부모 이력에 합산된 앞 회차 — 확인 필요 안내 · 앞 회차 없는 조부모 이력엔 없음", async () => {
