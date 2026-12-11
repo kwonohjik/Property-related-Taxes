@@ -22,7 +22,7 @@
 
 ```
 가산재산 산출세액 ⑭   = matched[0].computedTax − Q.computedTax     (Q=금번 탈락한 직전회차의 직전 사전증여)
-가산재산 과표 ⑤_prior = ⑤ × totalAmount / (totalAmount + netCurrent)  (= 가산재산 − 공제 안분)
+가산재산 과표 ⑤_prior = ⑤ × totalAmount / (totalAmount + netCurrent)  (= 가산재산 − 공제 안분) ※정정
 한도 ⑮(§58)          = ⑦ × ⑤_prior / ⑤
 한도 ⑩(§57)          = ⑦ × ⑤_prior / ⑤ × 할증율
 ⑯ = min(⑭, ⑮)  /  ⑨ = Σ matched ⑫ (현행 유지)
@@ -31,6 +31,21 @@
 - `totalAmount` = Σ matched giftAmount = 가산재산(③) = 2차 현재가액(2차 giftAmount, 1차 미포함 — 1차 탈락).
 - `netCurrent` = 금번 순증여가액.
 - drop-out 없으면(2차 사례): ⑭=matched[0].computedTax, ⑤_prior=matched[0].giftTaxBase — **현행 100% 보존**.
+
+> **※정정 각주 (2026-12-11, RO2612 남은 별건 1 · 사용자 결정 K1)**: ⑤_prior 안분 산식은 법규과-2208(2026.8.25.) 을설로 바뀌었다 —
+> `⑤_prior = min(⑤, max(0, matched[0].giftTaxBase − max(0, 탈락 행 가액 합 − 직전 회차 공제)))`,
+> `직전 회차 공제 = (탈락 행 + 가산 행) 가액 합 − matched[0].giftTaxBase`(음수면 ⑧·⑫ 차단). 직전 회차 공제를 상증령 §46①1호대로
+> 탈락 행부터 순차 배분하고 가산 행에 실제 적용된 몫만 뺀다(공제를 못 받은 가산 행은 가액 그대로). 위 교재 사례 A 277,500은
+> 300,000으로, ⑩·⑮도 함께 바뀐다(`generation-skip-minor-40-aggregation.anchor.test.ts`). 재재산-610 원문은 KoreanLaw MCP에서
+> 찾지 못했다(원문 미대조). 근거·해석례 대조: `lib/tax-engine/gift-prior-aggregation.ts` `resolveEffectivePriorAggregation` 헤더,
+> 사례 anchor: `__tests__/calc/gift-58-2-dropout-2208.anchor.test.ts`. 사망 합산제외 분기(서일46014-11750)는 종전 안분 그대로.
+> 탈락 행은 `collectDroppedSubPriors`로 전부 모은다(⑭는 가장 최근 1건 `findDroppedSubPrior` 그대로) — 산식은 대수적으로 min(직전 ⑤, 가산 가액 합)과 같아 탈락 행 가액은 공제 부호 판정에만 쓰인다(일부가 빠져도
+> 공제가 0 이상이면 값은 같고, 음수가 되면 ⑧·⑫가 막는다). 증여 모드 이력 불러오기 카드 안내(`droppedSubPriorDates`)도 탈락 회차 전부를 알린다(별건 1 단계 2).
+> 증여·상속 조합표(규칙 R1 = 공제 미적용 가산 행에 금번 공제 안분(10913 계열) · R2 = 공제 미적용 가산 행은 가액 그대로(2208) ×
+> 「받은 공제」 정의 a = 직전 회차 신고 공제를 탈락 행부터 순차 배분 · s = 엔진 법정 한도 순차 재계산 · f = 입력된 회차별 신고 ⑤ 차이):
+> 증여 §58② `resolveEffectivePriorAggregation` = R2 × a(이번 변경) · 상속 자동 도출 `derivePriorGiftTaxBase` = R2 × s ·
+> 상속 기납부 자동값 `prior-gift-auto-tax.ts` = R1 × s · 상속 이력 불러오기 행 과세표준 `prior-gift-round-tax.ts` = R2 × f.
+> 상속 쪽 셋은 상속세 §28②(서면4팀-916) 별도 조문이라 이번에 바꾸지 않았다(k12 probe 실측표: followupK1b).
 
 ## 2. drop-out 감지 (gift-prior-aggregation.ts)
 

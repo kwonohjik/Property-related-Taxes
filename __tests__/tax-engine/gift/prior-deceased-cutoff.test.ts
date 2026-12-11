@@ -74,18 +74,21 @@ describe("사례4 — 동일인 3차증여 1차분 cutoff (R-6 뺄셈 marginal, 
     expect(r3.priorGiftCreditDetail?.priorComputedTax).toBe(217_000_000);
   });
 
-  it("§58 ⑤_prior 가산재산 과표 = 970M × 600M/1,020M = 570,588,235 (안분)", () => {
-    expect(r3.priorGiftCreditDetail?.priorAddedTaxBase).toBe(570_588_235);
+  // ⑤_prior·⑨·⑫ 기대값 교체(2026-12-11): 교재 PDF(⑤_prior = 970M × 600M/1,020M 안분 = 570,588,235 · ⑫ 92,264천원)는
+  // 421·366·교재와 다름 — 법규과-2208(2026.8.25.) 을설로 대체(사용자 결정 2026-12-11).
+  // 직전(2차) 공제 = (820M + 600M) − 1,370M = 50M을 탈락 1차가 먼저 다 받아(상증령 §46①1호) 2차 600M에 적용된 공제 0 → 가액 그대로.
+  it("§58 ⑤_prior 가산재산 과표 = 2차 가액 600M (공제 미적용 — 법규과-2208 을설 · 교재 안분 570,588,235와 다름)", () => {
+    expect(r3.priorGiftCreditDetail?.priorAddedTaxBase).toBe(600_000_000);
   });
 
-  it("§58 ⑨ 한도 = 231M × 570,588,235/970M = 135,882,352 / ⑩ = min(⑧,⑨)", () => {
-    expect(r3.priorGiftCreditDetail?.creditLimit).toBe(135_882_352);
-    expect(r3.priorGiftCreditDetail?.priorPaidCredit).toBe(135_882_352);
+  it("§58 ⑨ 한도 = 231M × 600M/970M = 142,886,597 / ⑩ = min(⑧,⑨)", () => {
+    expect(r3.priorGiftCreditDetail?.creditLimit).toBe(142_886_597);
+    expect(r3.priorGiftCreditDetail?.priorPaidCredit).toBe(142_886_597);
   });
 
-  it("⑫ 결정세액(원 단위 정합) — PDF 92,264천원, A주장 92,265는 천원절사 오차", () => {
-    // 231,000,000 − 135,882,352 − floor(95,117,648×0.03=2,853,529) = 92,264,119
-    expect(r3.finalTax).toBe(92_264_119);
+  it("⑫ 결정세액 85,470,001 — 교재 PDF 92,264천원과 다름(2208 을설)", () => {
+    // 231,000,000 − 142,886,597 − floor(88,113,403×0.03=2,643,402) = 85,470,001
+    expect(r3.finalTax).toBe(85_470_001);
   });
 
   it("[가드] 사망 분기 미발동 — deceasedExclusion 없음(R-6 경로 유지)", () => {
@@ -260,10 +263,12 @@ describe("사례4 1·2차 — 부친 2012 · 모친 2021 (1차 공제는 2012년
   };
   const r3 = calcGiftTax(parentGift("2023-05-02", "mother", 420_000_000, [q1, q2]));
 
-  it("3차(엔진 1·2차 값으로 연결) ⑧ 388M − 177M = 211M — 한도 135,882,352에 걸려 ⑫ 92,264,119 그대로", () => {
+  // 한도·⑫ 기대값 교체(2026-12-11): 421·366·교재와 다름 — 법규과-2208(2026.8.25.) 을설로 대체(사용자 결정 2026-12-11).
+  //   직전(2차) 공제 = (820M + 600M) − 1,370M = 50M → 탈락 1차가 다 받아 ⑤_prior = 600M (종전 안분 135,882,352 · 92,264,119)
+  it("3차(엔진 1·2차 값으로 연결) ⑧ 388M − 177M = 211M — 한도 142,886,597에 걸려 ⑫ 85,470,001 (사례4와 같은 값)", () => {
     expect(r3.priorGiftCreditDetail?.priorComputedTax).toBe(211_000_000);
-    expect(r3.priorGiftCreditDetail?.creditLimit).toBe(135_882_352);
-    expect(r3.priorGiftCreditDetail?.priorPaidCredit).toBe(135_882_352);
-    expect(r3.finalTax).toBe(92_264_119);
+    expect(r3.priorGiftCreditDetail?.creditLimit).toBe(142_886_597);
+    expect(r3.priorGiftCreditDetail?.priorPaidCredit).toBe(142_886_597);
+    expect(r3.finalTax).toBe(85_470_001);
   });
 });

@@ -26,7 +26,7 @@
 
 import { isBefore, subYears } from "@/lib/tax-engine/utc-date";
 import { isWithinSec47Window } from "@/lib/tax-engine/gift-prior-aggregation";
-import { findDroppedSubPrior } from "@/lib/tax-engine/gift-prior-aggregation";
+import { collectDroppedSubPriors } from "@/lib/tax-engine/gift-prior-aggregation";
 import { isSameDonorGroup } from "@/lib/tax-engine/gift-prior-aggregation";
 import type {
   DonorRelation,
@@ -109,10 +109,12 @@ export interface PriorGiftCandidate {
   /** inputData.priorGifts.length > 0 — UI 배지용 메타 (앞 회차 이력도 각각 불러오라는 모드별 안내) */
   hasInnerPriorGifts: boolean;
   /**
-   * 증여 모드만 — 그 이력 입력의 앞 회차 가운데 이번 합산기간 밖이라 목록에 없는 R-6 탈락 회차의 증여일(엔진 `findDroppedSubPrior`
-   * 그대로). 엔진은 그 행이 priorGifts에 있어야 직전 ⑦에서 빼므로 직접 입력하라고 알린다(사용자 결정 2-2). 상속 모드는 비운다.
+   * 증여 모드만 — 그 이력 입력의 앞 회차 가운데 이번 합산기간 밖이라 목록에 없는 R-6 탈락 회차 전부의 증여일(엔진
+   * `collectDroppedSubPriors` 그대로, 오름차순·같은 날 1번). 엔진은 그 행들이 priorGifts에 있어야 직전 ⑦에서 빼고(⑭ — 가장 최근 1건)
+   * §58② 가산 과세표준의 직전 회차 공제를 역산하므로(법규과-2208 을설 — 탈락 행 전부) 직접 입력하라고 알린다(사용자 결정 2-2·K1).
+   * 상속 모드는 비운다.
    */
-  droppedSubPriorDate?: string;
+  droppedSubPriorDates?: string[];
   /** 저장 시각 — 정렬 동률 시 사용 */
   createdAt: string;
   /** 자동 생성 title — 결과 화면 링크 라벨 */
@@ -203,7 +205,7 @@ export interface LookupResult {
  *
  * 정렬: giftDate desc → createdAt desc
  *
- * @param currentDonor 이번 증여자 — 창 경계 메타(droppedSubPriorDate)의 엔진 술어 인자. 엔진 R-6은 그 이력 행이 이번 합산에
+ * @param currentDonor 이번 증여자 — 창 경계 메타(droppedSubPriorDates)의 엔진 술어 인자. 엔진 R-6은 그 이력 행이 이번 합산에
  *   들어갈 때만 걸리므로 이력 증여자가 이번 증여자와 같은 관계 그룹일 때만 판정한다. 없으면 그 이력의 증여자로 판정한다.
  */
 export function filterPriorGiftCandidates(
@@ -354,17 +356,17 @@ export function filterPriorGiftCandidates(
 
     const priorGifts = input.priorGifts;
     const hasInnerPriorGifts = Array.isArray(priorGifts) && priorGifts.length > 0;
-    const droppedSubPrior =
+    const droppedSubPriors =
       hasInnerPriorGifts &&
       makesGeneralRow(result, specialHistory, ordinaryOutsideWindow) &&
       isSameDonorGroup(input.donor as GiftDonorRelation, currentDonor ?? (input.donor as GiftDonorRelation))
-        ? findDroppedSubPrior(
+        ? collectDroppedSubPriors(
             priorGifts as PriorGift[],
             inputGiftDate,
             currentGiftDate,
             currentDonor ?? (input.donor as GiftDonorRelation),
           )
-        : undefined;
+        : [];
 
     // 부표 1 표시 메타 prefill — 출처 EstateItem 첫 항목 활용
     // input.giftItems가 GiftTaxForm FormState 구조이면 직접, 그 외 fallback
@@ -405,7 +407,9 @@ export function filterPriorGiftCandidates(
           : 0,
       wasGenerationSkip: Boolean(input.isGenerationSkip),
       hasInnerPriorGifts,
-      ...(droppedSubPrior ? { droppedSubPriorDate: droppedSubPrior.giftDate } : {}),
+      ...(droppedSubPriors.length > 0
+        ? { droppedSubPriorDates: [...new Set(droppedSubPriors.map((g) => g.giftDate))].sort() }
+        : {}),
       createdAt: record.createdAt,
       title: record.title,
       propertyCategory: prefilledCategory,

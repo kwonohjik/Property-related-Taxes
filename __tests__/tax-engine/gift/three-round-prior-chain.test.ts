@@ -8,6 +8,11 @@
  *
  * 현행법 합성: 조부→손자, 1차(2013,10억)·2차(2020,3억)·3차(2024,1억). prior 값은 probe 동결.
  *   3차 cutoff(2014)에서 1차(2013) 탈락 → drop-out 발동.
+ *
+ * ⑤_prior 기대값 교체(2026-12-11): 종전 「과세표준 × 가산/(가산+순현재)」 안분(262.5M) — 421·366·교재와 다름 —
+ * 법규과-2208(2026.8.25.) 을설로 대체(사용자 결정 2026-12-11). 직전 회차(2차) 공제 = (10억 + 3억) − 12.5억 = 5천만원을
+ * 탈락한 1차가 먼저 다 받아(상증령 §46①1호 순차) 2차 가액 3억에 적용된 공제 0 → ⑤_prior = min(⑤ 350M, 12.5억 − max(0, 10억 − 5천만)) = 300M.
+ * ⑭(115M)·⑦·⑤·§57 ⑨는 그대로.
  */
 
 import { describe, it, expect } from "vitest";
@@ -76,13 +81,13 @@ describe("R-6 — 3차(직전=2차 합산회차, 1차 금번 cutoff 탈락 → m
     expect(r3.priorGiftCreditDetail?.priorComputedTax).toBe(115_000_000);
   });
 
-  it("§58 ⑤_prior 가산재산 과표 = ⑤ × 가산/(가산+순현재) = 350M×300/400 = 262.5M (안분)", () => {
-    expect(r3.priorGiftCreditDetail?.priorAddedTaxBase).toBe(262_500_000);
+  it("§58 ⑤_prior 가산재산 과표 = 2차 가액 300M(공제 미적용 — 법규과-2208 을설, 종전 안분 262.5M)", () => {
+    expect(r3.priorGiftCreditDetail?.priorAddedTaxBase).toBe(300_000_000);
   });
 
-  it("§58 ⑮ 한도 = ⑦ × ⑤_prior/⑤ = 60M × 0.75 = 45M / ⑯ = min(⑭,⑮) = 45M", () => {
-    expect(r3.priorGiftCreditDetail?.creditLimit).toBe(45_000_000);
-    expect(r3.priorGiftCreditDetail?.priorPaidCredit).toBe(45_000_000);
+  it("§58 ⑮ 한도 = ⑦ × ⑤_prior/⑤ = 60M × 300/350 = 51,428,571 / ⑯ = min(⑭,⑮) = 51,428,571 (종전 45M)", () => {
+    expect(r3.priorGiftCreditDetail?.creditLimit).toBe(51_428_571);
+    expect(r3.priorGiftCreditDetail?.priorPaidCredit).toBe(51_428_571);
   });
 
   // 2016.2.5. 이후 증여 — ⑩ 한도 없음(상증령 §46의3②). 종전 한도식이면 ⑩ 13.5M → ⑫ 4.5M이었다.
@@ -93,9 +98,9 @@ describe("R-6 — 3차(직전=2차 합산회차, 1차 금번 cutoff 탈락 → m
     expect(r3.additionalGenerationSkipSurcharge).toBe(0);
   });
 
-  it("결정세액 = ⑬ 60M − ⑯ 45M = 15M (신고세액공제 없음)", () => {
-    expect(r3.totalTaxCredit).toBe(45_000_000);
-    expect(r3.finalTax).toBe(15_000_000);
+  it("결정세액 = ⑬ 60M − ⑯ 51,428,571 = 8,571,429 (신고세액공제 없음 · 종전 15M)", () => {
+    expect(r3.totalTaxCredit).toBe(51_428_571);
+    expect(r3.finalTax).toBe(8_571_429);
   });
 });
 
@@ -112,17 +117,19 @@ describe("§57 ⑩ 한도 — 2016.2.4. 증여는 한도, 2016.2.5. 증여는 �
   const before = calcGiftTax(base("2016-02-04", 100_000_000, shifted));
   const after = calcGiftTax(base("2016-02-05", 100_000_000, shifted));
 
-  it("2016.2.4.: ⑩ 13.5M → ⑪ 13.5M → ⑫ 4.5M · 결정세액 19.5M", () => {
-    expect(before.generationSkipSurchargeDetail?.surchargeCreditLimit).toBe(13_500_000);
-    expect(before.generationSkipSurchargeDetail?.priorSurchargeCredit).toBe(13_500_000);
-    expect(before.generationSkipSurchargeDetail?.additionalSurcharge).toBe(4_500_000);
-    expect(before.finalTax).toBe(19_500_000);
+  // ⑩ = ⑧ 18M × ⑤_prior 300M / ⑤ 350M — ⑤_prior가 §58②와 같은 분자라 함께 바뀜(종전 262.5M → ⑩ 13.5M · ⑫ 4.5M · 19.5M).
+  // 421·366·교재와 다름 — 법규과-2208(2026.8.25.) 을설로 대체(사용자 결정 2026-12-11)
+  it("2016.2.4.: ⑩ 15,428,571 → ⑪ 15,428,571 → ⑫ 2,571,429 · 결정세액 11,142,858", () => {
+    expect(before.generationSkipSurchargeDetail?.surchargeCreditLimit).toBe(15_428_571);
+    expect(before.generationSkipSurchargeDetail?.priorSurchargeCredit).toBe(15_428_571);
+    expect(before.generationSkipSurchargeDetail?.additionalSurcharge).toBe(2_571_429);
+    expect(before.finalTax).toBe(11_142_858);
   });
 
-  it("2016.2.5.: ⑩ 없음 → ⑪ = ⑨ 34.5M → ⑫ 0 · 결정세액 15M", () => {
+  it("2016.2.5.: ⑩ 없음 → ⑪ = ⑨ 34.5M → ⑫ 0 · 결정세액 8,571,429 (§58 한도만 바뀜 · 종전 15M)", () => {
     expect(after.generationSkipSurchargeDetail?.surchargeCreditLimit).toBeNull();
     expect(after.generationSkipSurchargeDetail?.priorSurchargeCredit).toBe(34_500_000);
     expect(after.generationSkipSurchargeDetail?.additionalSurcharge).toBe(0);
-    expect(after.finalTax).toBe(15_000_000);
+    expect(after.finalTax).toBe(8_571_429);
   });
 });

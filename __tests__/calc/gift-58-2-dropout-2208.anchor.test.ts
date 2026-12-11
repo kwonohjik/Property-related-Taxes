@@ -1,0 +1,386 @@
+/**
+ * 증여세 §58② drop-out — 「가산한 증여재산의 과세표준」 = 법규과-2208(2026.8.25.) 을설 (RO2612 남은 별건 1, 2026-12-11)
+ *
+ * 상증법 §58②: 납부세액공제 한도 = 증여세산출세액 × 가산한 증여재산의 과세표준 / 해당 증여재산과 가산한 증여재산을 합친 과세표준.
+ * 법규과-2208 회신(원문 KoreanLaw MCP nts 200000000000022895): 「…일부(3차 + 4차)만 합산과세 대상이 되는 경우 …
+ * “가산한 증여재산의 과세표준”은 가산한 증여재산가액(3차 및 4차 증여재산가액의 합계액)에 적용된 증여재산공제액을 뺀 금액(을설)」.
+ * 「적용된 증여재산공제액」은 직전 회차 신고 공제를 상증령 §46①1호(「최초의 증여세과세가액에서부터 순차로 공제」 — 회신 관련 법령)대로
+ * 가장 이른 행(탈락 행 먼저)부터 배분한 몫(사용자 결정 K1 — 규칙 R2 × 정의 a). 산식:
+ *   가산 과세표준 = min(이번 ⑤, max(0, 직전 ⑤ − max(0, 탈락 행 가액 합 − 직전 회차 공제)))
+ *   직전 회차 공제 = 직전 회차 합산기간 입력 가액 합(탈락 행 + 가산 행) − 직전 ⑤ (음수면 ⑧·⑫ 차단)
+ *
+ * 사실관계는 국세청 회신 표(2208·재산세과-449·상속증여세과-773~776)와 서일46014-10913 계열(재산세과-421·상속증여세과-366)·
+ * 교재 사례4·자체 사례(P·DS)를 운영 경로(폼 → buildGiftTaxInput(④) → validateStep(⑧) → Zod(⑫) → calcGiftTax)로 넣는다.
+ * 탈락 회차는 직접 입력(모달 안내). 수치는 k12 probe(R2a) 재실측.
+ *
+ * 421·366·교재 사례4(PDF 92,264천원)는 10913식 안분 값과 다름 — 법규과-2208(2026.8.25.) 을설로 대체(사용자 결정 2026-12-11).
+ * 2208·449(합계)·776은 해석례 값과 일치.
+ *
+ * Pre-Do(수정 전 b683a6686 실측): 776 58,200,000 · 2208 3차 1,604,999 · 775 87,300,000 · 421 45,360,000 · 366 29,209,246 ·
+ * 774 2,263,334 · DS 705,455 · P 29,100,000 · 교재4 92,264,119 · 가산 과세표준 449 721,894,430 · 773 1,016,129,032 · 2208 5차 111,480,138.
+ */
+import { describe, expect, it } from "vitest";
+
+import { INITIAL_FORM } from "@/components/calc/gift-tax-form-shared";
+import type { FormState } from "@/components/calc/gift-tax-form-shared";
+import type { GiftSubFormState } from "@/components/calc/gift-tax-form-shared";
+import { validateStep } from "@/components/calc/gift-tax-form-validate";
+import { buildGiftTaxInput } from "@/lib/calc/gift-api";
+import { buildSimultaneousGiftInputs } from "@/lib/calc/gift-api";
+import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
+import { resolveEffectivePriorAggregation } from "@/lib/tax-engine/gift-prior-aggregation";
+import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
+import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { GiftTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { giftTaxInputSchema } from "@/lib/validators/property-valuation-input";
+import { giftSimultaneousRequestSchema } from "@/lib/validators/property-valuation-input";
+
+const M = 1_000_000;
+const K = 1_000;
+
+type Row = { d: string; g: number; tb: number; tax: number; minor?: boolean };
+type Case = { donor: "father" | "spouse"; cur: { d: string; v: number }; rows: Row[] };
+
+const cash = (id: string, v: number): EstateItem => ({ id, category: "cash", name: id, marketValue: v }) as EstateItem;
+
+function formOf(c: Case, rows: Row[] = c.rows): FormState {
+  const priorGifts = rows.map(
+    (r) =>
+      ({
+        giftDate: r.d,
+        giftAmount: r.g,
+        donor: c.donor,
+        giftTaxBase: r.tb,
+        computedTax: r.tax,
+        giftTaxPaid: r.tax,
+        isHeir: true,
+        ...(r.minor ? { doneeWasMinorAtGift: true } : {}),
+      }) as PriorGift,
+  );
+  return { ...INITIAL_FORM, giftDate: c.cur.d, donor: c.donor, giftItems: [cash("c", c.cur.v)], priorGifts } as FormState;
+}
+
+/** 운영 경로 — ⑧ 0~5단계 · ⑫ 통과를 함께 단언 */
+function run(form: FormState): GiftTaxResult {
+  for (let s = 0; s <= 5; s++) expect(validateStep(s, form)).toBeNull();
+  const input = buildGiftTaxInput(form);
+  expect(giftTaxInputSchema.safeParse(JSON.parse(JSON.stringify(input))).success).toBe(true);
+  return calcGiftTax(input);
+}
+
+/** ⑭ = 0이라 detail이 없는 사례 — 엔진과 같은 함수로 가산 과세표준을 읽는다 */
+function effectiveAddedBase(form: FormState, r: GiftTaxResult): number {
+  const input = buildGiftTaxInput(form);
+  const agg = aggregatePriorGiftsForGift(input.priorGiftsWithin10Years, input.giftDate, input.donor);
+  return resolveEffectivePriorAggregation(agg, r.taxBase, r.netCurrentGiftValue ?? 0).priorAddedTaxBase;
+}
+
+const C776: Case = {
+  donor: "spouse", cur: { d: "2023-09-15", v: 600 * M },
+  rows: [
+    { d: "2010-10-15", g: 597_600_000, tb: 0, tax: 0 },
+    { d: "2018-05-15", g: 600 * M, tb: 597_600_000, tax: 119_280_000 },
+  ],
+};
+const C2208_5: Case = {
+  donor: "father", cur: { d: "2025-12-11", v: 1_210_000 * K },
+  rows: [
+    // 1차 2003-12-26은 4차(직전 회차) 합산기간 밖 — 탈락 행 판정에 들지 않는다(입력 안 함)
+    { d: "2011-06-30", g: 15_230 * K, tb: 97_324 * K, tax: 9_732_400 },
+    { d: "2016-12-23", g: 57_340 * K, tb: 22_570 * K, tax: 2_257_000 },
+    { d: "2018-11-02", g: 58_509 * K, tb: 81_079 * K, tax: 8_107_900 },
+  ],
+};
+const C2208_3: Case = {
+  donor: "father", cur: { d: "2016-12-23", v: 57_340 * K },
+  rows: [
+    { d: "2003-12-26", g: 112_094 * K, tb: 82_094 * K, tax: 8_209_400 },
+    { d: "2011-06-30", g: 15_230 * K, tb: 97_324 * K, tax: 9_732_400 },
+  ],
+};
+const C449: Case = {
+  donor: "spouse", cur: { d: "2012-12-20", v: 3_000_000 * K },
+  rows: [
+    { d: "2000-01-19", g: 20_000 * K, tb: 0, tax: 0 },
+    { d: "2000-01-27", g: 30_000 * K, tb: 0, tax: 0 },
+    { d: "2002-05-27", g: 78_100 * K, tb: 0, tax: 0 },
+    { d: "2003-05-12", g: 25_000 * K, tb: 0, tax: 0 },
+    { d: "2003-11-13", g: 529_964 * K, tb: 383_064 * K, tax: 66_612_800 },
+    { d: "2008-03-04", g: 300_000 * K, tb: 383_064 * K, tax: 66_612_800 },
+  ],
+};
+const C773: Case = {
+  donor: "father", cur: { d: "2023-09-15", v: 500 * M },
+  rows: [
+    { d: "2012-09-15", g: 100 * M, tb: 70 * M, tax: 7 * M },
+    { d: "2014-09-15", g: 150 * M, tb: 220 * M, tax: 34 * M },
+    { d: "2016-09-15", g: 200 * M, tb: 400 * M, tax: 70 * M },
+    { d: "2018-09-15", g: 300 * M, tb: 700 * M, tax: 150 * M },
+    { d: "2019-09-15", g: 400 * M, tb: 1_100 * M, tax: 280 * M },
+  ],
+};
+const C774: Case = {
+  donor: "father", cur: { d: "2022-09-15", v: 15 * M },
+  rows: [
+    { d: "2012-02-15", g: 15 * M, tb: 0, tax: 0, minor: true },
+    { d: "2012-08-15", g: 100 * M, tb: 100 * M, tax: 10 * M, minor: true },
+    { d: "2015-02-15", g: 5 * M, tb: 100 * M, tax: 10 * M, minor: true },
+    { d: "2021-06-15", g: 430 * M, tb: 500 * M, tax: 90 * M },
+  ],
+};
+const C775: Case = {
+  donor: "father", cur: { d: "2023-06-15", v: 400 * M },
+  rows: [
+    { d: "2013-04-15", g: 300 * M, tb: 270 * M, tax: 44 * M },
+    { d: "2020-11-15", g: 100 * M, tb: 350 * M, tax: 60 * M },
+    { d: "2021-11-15", g: 500 * M, tb: 850 * M, tax: 195 * M },
+  ],
+};
+const C421: Case = {
+  donor: "father", cur: { d: "2012-08-01", v: 300 * M },
+  rows: [
+    { d: "2000-06-01", g: 100 * M, tb: 70 * M, tax: 7 * M },
+    { d: "2005-06-01", g: 200 * M, tb: 270 * M, tax: 44 * M },
+  ],
+};
+const C366: Case = {
+  donor: "father", cur: { d: "2014-09-05", v: 110_000 * K },
+  rows: [
+    { d: "2004-05-12", g: 96_000 * K, tb: 83_027_027, tax: 8_302_702, minor: true },
+    { d: "2011-03-16", g: 1_604_986 * K, tb: 1_688_013_027, tax: 515_205_210, minor: true },
+  ],
+};
+const CBOOK4: Case = {
+  donor: "father", cur: { d: "2023-05-02", v: 420 * M },
+  rows: [
+    { d: "2012-05-02", g: 820 * M, tb: 770 * M, tax: 171 * M },
+    { d: "2021-05-02", g: 600 * M, tb: 1_370 * M, tax: 388 * M },
+  ],
+};
+const CP: Case = {
+  donor: "father", cur: { d: "2025-03-01", v: 200 * M },
+  rows: [
+    { d: "2015-01-01", g: 300 * M, tb: 250 * M, tax: 40 * M },
+    { d: "2016-01-01", g: 200 * M, tb: 450 * M, tax: 80 * M },
+  ],
+};
+const CDS: Case = {
+  donor: "father", cur: { d: "2025-03-01", v: 10 * M },
+  rows: [
+    { d: "2014-06-01", g: 30 * M, tb: 0, tax: 0 },
+    { d: "2016-01-01", g: 100 * M, tb: 80 * M, tax: 8 * M },
+  ],
+};
+
+describe("[D2208-1] 해석례와 일치 — 2208·449·776·773", () => {
+  it("776: 가산 과세표준 597,600,000(776 갑설 표 ㉡ — 449 「적용된 공제 차감」과 같은 값) · 한도 119,520,000 · 공제 119,280,000 · 결정세액 698,400 (수정 전 300,000,000 · 58,200,000)", () => {
+    const r = run(formOf(C776));
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(597_600_000);
+    expect(r.priorGiftCreditDetail?.creditLimit).toBe(119_520_000);
+    expect(r.creditDetail.giftTaxCredit).toBe(119_280_000);
+    expect(r.finalTax).toBe(698_400);
+  });
+
+  it("2208 5차: 가산 과세표준 81,079,000(= 115,849천 − 34,770천) · 결정세액 339,829,412 불변(⑭ 0 — 2단 탈락 별건)", () => {
+    const form = formOf(C2208_5);
+    const r = run(form);
+    expect(r.taxBase).toBe(1_275_849_000);
+    expect(effectiveAddedBase(form, r)).toBe(81_079_000);
+    expect(r.finalTax).toBe(339_829_412);
+  });
+
+  it("2208 3차(2016): 탈락 1차가 공제 3천만원을 다 받아 2차 가액 그대로 15,230,000 · 결정세액 660,600 (수정 전 4,736,683 · 1,604,999)", () => {
+    const r = run(formOf(C2208_3));
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(15_230_000);
+    expect(r.priorGiftCreditDetail?.creditLimit).toBe(1_523_000);
+    expect(r.finalTax).toBe(660_600);
+  });
+
+  it("449: 가산 과세표준 383,064,000(4차 0 + 5차 383,064천 + 6차 0의 합계) · 결정세액 990,782,280 불변 (수정 전 721,894,430)", () => {
+    const r = run(formOf(C449));
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(383_064_000);
+    expect(r.priorGiftCreditDetail?.creditLimit).toBe(137_396_396);
+    expect(r.finalTax).toBe(990_782_280);
+  });
+
+  it("773: 가산 과세표준 1,050,000,000 · 결정세액 161,990,000 불변(⑭ 273,000,000에 걸림)", () => {
+    const r = run(formOf(C773));
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(1_050_000_000);
+    expect(r.finalTax).toBe(161_990_000);
+  });
+});
+
+describe("[D2208-2] 10913 계열·교재와 다른 값 — 법규과-2208 을설로 대체(사용자 결정 2026-12-11)", () => {
+  it("775: 600,000,000 · 한도 142,105,263 · 결정세액 80,407,895 (수정 전 570,000,000 · 87,300,000 = 775 을설 표 ㉡ — 미채택)", () => {
+    const r = run(formOf(C775));
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(600_000_000);
+    expect(r.priorGiftCreditDetail?.creditLimit).toBe(142_105_263);
+    expect(r.finalTax).toBe(80_407_895);
+  });
+
+  it("421: 200,000,000 · 결정세액 43,429,788 (수정 전 188,000,000 · 45,360,000 — 421 갑설 안분과 다름)", () => {
+    const r = run(formOf(C421));
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(200_000_000);
+    expect(r.finalTax).toBe(43_429_788);
+  });
+
+  it("366: 1,604,986,000 · 결정세액 16,410,768 (수정 전 29,209,246 — 366 안분+한도 19,959,042와도 다름)", () => {
+    const r = run(formOf(C366));
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(1_604_986_000);
+    expect(r.finalTax).toBe(16_410_768);
+  });
+
+  it("교재 사례4: 600,000,000 · 결정세액 85,470,001 (교재 PDF 92,264천원과 다름)", () => {
+    const r = run(formOf(CBOOK4));
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(600_000_000);
+    expect(r.priorGiftCreditDetail?.creditLimit).toBe(142_886_597);
+    expect(r.finalTax).toBe(85_470_001);
+  });
+
+  it("P: 200,000,000 · 결정세액 24,942,858 (수정 전 175,000,000 · 29,100,000)", () => {
+    const r = run(formOf(CP));
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(200_000_000);
+    expect(r.finalTax).toBe(24_942_858);
+  });
+});
+
+describe("[D2208-3] 공제받은 회차까지 안분하던 결함 해소 · 상한", () => {
+  it("DS: 직전 ⑤ 80,000,000 그대로 · 결정세액 0 (수정 전 72,727,272 · 705,455)", () => {
+    const r = run(formOf(CDS));
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(80_000_000);
+    expect(r.creditDetail.giftTaxCredit).toBe(8_000_000);
+    expect(r.finalTax).toBe(0);
+  });
+
+  it("774: 직전 ⑤ − 0 = 435,000,000이 이번 ⑤ 400,000,000을 넘어 상한 400,000,000 · 한도 70,000,000 · 결정세액 0 (수정 전 2,263,334)", () => {
+    const r = run(formOf(C774));
+    expect(r.taxBase).toBe(400_000_000);
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(400_000_000);
+    expect(r.priorGiftCreditDetail?.creditLimit).toBe(70_000_000);
+    expect(r.finalTax).toBe(0);
+  });
+});
+
+describe("[D2208-4] 탈락 행 일부만 입력", () => {
+  it("449: 탈락 3건 중 2000-01-27 1건만 입력해도 383,064,000 (산식이 탈락 행 가액을 공제 부호 판정에만 쓴다)", () => {
+    const rows = C449.rows.filter((r) => r.d !== "2000-01-19" && r.d !== "2002-05-27");
+    const r = run(formOf(C449, rows));
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(383_064_000);
+    expect(r.finalTax).toBe(990_782_280);
+  });
+
+  it("774: 탈락 2건 중 2012-02-15만 빼면 그대로 400,000,000 · 결정세액 0", () => {
+    const rows = C774.rows.filter((r) => r.d !== "2012-02-15");
+    const r = run(formOf(C774, rows));
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(400_000_000);
+    expect(r.finalTax).toBe(0);
+  });
+});
+
+/** ⑧(2·3단계)·⑫가 같은 문구로 막는지 */
+function expectBlocked(form: FormState, needle: string): void {
+  expect(validateStep(2, form)).toContain(needle);
+  expect(validateStep(3, form)).toContain(needle);
+  const parsed = giftTaxInputSchema.safeParse(JSON.parse(JSON.stringify(buildGiftTaxInput(form))));
+  expect(parsed.success).toBe(false);
+  expect(parsed.error?.issues.some((i) => i.message.includes(needle))).toBe(true);
+}
+
+describe("[D2208-5] 직전 회차 공제를 입력만으로 구할 수 없으면 ⑧·⑫ 차단 (자동 안분 fallback 금지)", () => {
+  it("774: 직전 ⑤에 든 탈락 행 2012-08-15(1억)를 빼면 직전 회차 공제 = 450,000,000 − 500,000,000 < 0 → 차단", () => {
+    const rows = C774.rows.filter((r) => r.d !== "2012-08-15");
+    expectBlocked(formOf(C774, rows), "그 회차 합산기간 안 사전증여 가액 합계보다 큽니다");
+  });
+
+  it("직전 회차 ⑤를 합산 가액보다 크게 잘못 옮김(DS 2016 ⑤ 140,000,000 > 130,000,000) → 차단", () => {
+    const rows = CDS.rows.map((r) => (r.d === "2016-01-01" ? { ...r, tb: 140 * M } : r));
+    expectBlocked(formOf(CDS, rows), "그 회차 합산기간 안 사전증여 가액 합계보다 큽니다");
+  });
+
+  it("경계: 직전 회차 공제 = 0(DS 2016 ⑤ 130,000,000)은 통과 — 가산 과세표준 = min(130,000,000, 가산 가액 100,000,000)", () => {
+    const rows = CDS.rows.map((r) => (r.d === "2016-01-01" ? { ...r, tb: 130 * M } : r));
+    const r = run(formOf(CDS, rows));
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(Math.min(r.taxBase, 100 * M));
+  });
+
+  it("직전 회차가 §71 감면 농지 ㉯ 회차 → 차단 · 같은 ㉯ 행이 직전 회차가 아니면 통과", () => {
+    const farm = { farmlandReductionApplied: true, farmlandTaxablePortion: 60 * M, farmlandReductionAmount: 1 * M };
+    const latestFarm = formOf(CDS);
+    latestFarm.priorGifts = latestFarm.priorGifts.map((p) => (p.giftDate === "2016-01-01" ? { ...p, ...farm } : p));
+    expectBlocked(latestFarm, "조특법 §71 감면 농지 회차");
+
+    // 773: 2014 행(직전 회차 아님)이 ㉯ 회차여도 직전 회차(2019) 합산에도 ㉯로 들어갔으므로 공제 역산이 맞는다
+    const earlierFarm = formOf(C773);
+    earlierFarm.priorGifts = earlierFarm.priorGifts.map((p) =>
+      p.giftDate === "2014-09-15" ? { ...p, farmlandReductionApplied: true, farmlandTaxablePortion: 100 * M, farmlandReductionAmount: 1 * M } : p,
+    );
+    expect(validateStep(2, earlierFarm)).toBeNull();
+  });
+
+  /**
+   * 리뷰 반영(2026-12-11) — 직전 회차가 §71 농지 회차여도 그 회차 공제가 탈락 행에서 다 쓰이면 ㉮·㉯를 나눌 일이 없다.
+   * 그 회차 ⑤는 농지 전액 기준(gift-farmland-reduction.ts — 정상 §47②·§56 파이프라인 안 산출세액 감면)이라
+   * 가산 행에 남은 공제 = 가산 행 전액 기준 합(㉯ 대신 농지 giftAmount) − 직전 ⑤. 0 이하면 가산 과세표준 = 가산 가액 합(㉯).
+   * Pre-Do(수정 전 6ce4b2906): P1·경계 통과 사례가 ⑧ 2·3단계·⑫ 모두 「조특법 §71 감면 농지 회차」로 막혔다.
+   */
+  it("직전 회차 §71 농지 회차 · 공제가 탈락 행에서 다 쓰임(P1) → 통과 · 가산 과세표준 = ㉯ 80,000,000", () => {
+    const farm = { farmlandReductionApplied: true, farmlandTaxablePortion: 80 * M, farmlandReductionAmount: 1 * M };
+    const p1: Case = {
+      donor: "father", cur: { d: "2024-06-01", v: 100 * M },
+      rows: [
+        { d: "2012-01-01", g: 100 * M, tb: 70 * M, tax: 7 * M },
+        { d: "2016-01-01", g: 200 * M, tb: 250 * M, tax: 40 * M },
+      ],
+    };
+    const withFarm = (tb: number): FormState => {
+      const f = formOf(p1, p1.rows.map((r) => (r.d === "2016-01-01" ? { ...r, tb } : r)));
+      f.priorGifts = f.priorGifts.map((p) => (p.giftDate === "2016-01-01" ? { ...p, ...farm } : p));
+      return f;
+    };
+    // 직전 회차 공제(전액 기준) = 1억 + 2억 − 2.5억 = 5천만 ≤ 탈락 1억 → 가산 행 공제 0
+    const r = run(withFarm(250 * M));
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(80 * M);
+    expect(r.finalTax).toBe(5_969_232);
+    // 경계: 직전 ⑤ = 가산 행 전액 기준 합 2억(공제 1억 = 탈락 1억) → 통과 · ⑤ 1억9,999만9,999원이면 1원이 가산 행에 → 차단
+    expect(run(withFarm(200 * M)).priorGiftCreditDetail?.priorAddedTaxBase).toBe(80 * M);
+    expectBlocked(withFarm(200 * M - 1), "조특법 §71 감면 농지 회차");
+    // 전액 기준으로도 ⑤ > 합산 가액(3억) → 음수 공제 문구
+    expectBlocked(withFarm(300 * M + 1), "그 회차 합산기간 안 사전증여 가액 합계보다 큽니다");
+  });
+
+  /**
+   * 리뷰 반영(2026-12-11) — 동시증여 추가 건(simultaneousGiftForms)도 ⑫(`refineGiftTaxInput` → `refineGiftRequiredInputs`)가
+   * 같은 술어로 막는다. ⑧ 추가 건 루프에 없으면 UI 통과 ↔ API 400. Pre-Do(수정 전 6ce4b2906): validateStep 0~5 모두 null · ⑫ 거부.
+   */
+  it("동시증여 추가 건: 774에서 2012-08-15를 뺀 행 → ⑧(3단계)·⑫ 모두 추가 건 경로로 차단", () => {
+    const needle = "그 회차 합산기간 안 사전증여 가액 합계보다 큽니다";
+    const sub = { ...formOf(C774, C774.rows.filter((r) => r.d !== "2012-08-15")), simultaneousGiftForms: undefined } as GiftSubFormState;
+    const form = {
+      ...INITIAL_FORM, giftDate: C774.cur.d, donor: "spouse", giftItems: [cash("m", 100 * M)], simultaneousGiftForms: [sub],
+    } as FormState;
+    expect(validateStep(3, form)).toBe(`동시증여 건 1: ${validateStep(2, formOf(C774, C774.rows.filter((r) => r.d !== "2012-08-15")))}`);
+    expect(validateStep(3, form)).toContain(needle);
+    const [base, ...rest] = buildSimultaneousGiftInputs(form);
+    const parsed = giftSimultaneousRequestSchema.safeParse(JSON.parse(JSON.stringify({ ...base, simultaneousGiftForms: rest })));
+    expect(parsed.success).toBe(false);
+    expect(
+      parsed.error?.issues.some(
+        (i) => i.path.join(".") === "simultaneousGiftForms.0.priorGiftsWithin10Years" && i.message.includes(needle),
+      ),
+    ).toBe(true);
+  });
+
+  it("비해당: 사망 합산제외 분기는 종전 비율 그대로 — 차단·echo 없음", () => {
+    // 775 사실관계에서 2020-11-15 회차를 모(2022-01-01 사망)의 증여로 바꿈 — 2013 회차는 그대로 탈락
+    const form = formOf(C775);
+    form.priorGifts = form.priorGifts.map((p) =>
+      p.giftDate === "2020-11-15" ? { ...p, donor: "mother" as const, donorDeceasedDate: "2022-01-01" } : p,
+    );
+    const input = buildGiftTaxInput(form);
+    const agg = aggregatePriorGiftsForGift(input.priorGiftsWithin10Years, input.giftDate, input.donor);
+    expect(agg.priorRoundHadDeceasedExclusion).toBe(true);
+    expect(agg.dropoutPriorAddedTaxBase).toBeUndefined();
+    expect(agg.dropoutPriorRoundDeduction).toBeUndefined();
+  });
+});

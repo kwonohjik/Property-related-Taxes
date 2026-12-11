@@ -165,10 +165,13 @@ describe("[NAV-2] 증여 모드 §47② 합산 — 결정세액", () => {
     expect(r).toEqual({ aggregated: 3 * EOK, taxBase: 250_000_000, computedTax: 40_000_000, credit58: 5_000_000, finalTax: 33_950_000 });
   });
 
-  it("G2 Q1~Q3(Q1 탈락 행 포함): 합산 300,000,000 · §58 13,333,333 · 결정세액 25,866,667(수정 전 38,800,000)", () => {
-    expect(resultOf(Q3).finalTax).toBe(25_866_667); // 저장된 Q3 이력 자체
+  // §58·결정세액 기대값 교체(2026-12-11, RO2612 남은 별건 1): ⑤_prior 안분 83,333,333(§58 13,333,333 · 25,866,667) — 421·366·교재와 다름 —
+  // 법규과-2208(2026.8.25.) 을설로 대체(사용자 결정 2026-12-11). Q2 신고 공제 5천만원을 탈락 Q1이 다 받아 Q2 순액 1억 그대로 →
+  // 한도 40,000,000 × 1억/2.5억 = 16,000,000 · 결정세액 (40,000,000 − 16,000,000) × 97% = 23,280,000.
+  it("G2 Q1~Q3(Q1 탈락 행 포함): 합산 300,000,000 · §58 16,000,000 · 결정세액 23,280,000(별건 2 수정 전 38,800,000)", () => {
+    expect(resultOf(Q3).finalTax).toBe(23_280_000); // 저장된 Q3 이력 자체
     const g = giftCalc(gift("2025-03-01", "father", [cash("q3", 2 * EOK)], q3Rows()));
-    expect(g).toEqual({ aggregated: 3 * EOK, taxBase: 250_000_000, computedTax: 40_000_000, credit58: 13_333_333, finalTax: 25_866_667 });
+    expect(g).toEqual({ aggregated: 3 * EOK, taxBase: 250_000_000, computedTax: 40_000_000, credit58: 16_000_000, finalTax: 23_280_000 });
   });
 
   // 현행 동작 고정 — 엔진 문턱(gift-prior-aggregation.ts priorAggregatedValue 합계)은 행 giftAmount 기준이라 행 가액이 순액으로
@@ -198,9 +201,10 @@ describe("[NAV-3] 상속 모드 §13 가산 — 결정세액", () => {
     // 수정 전에는 Q3 행 과세표준이 상한 200,000,000에 걸려 #4212 뺄셈 두 항의 기준이 어긋났다(fj 리뷰 지적 3 — 해소).
     expect(resultOf(Q3).taxBase).toBe(250_000_000); // 수정 전 350,000,000
     const rows = inhRows([Q1, Q2, Q3], ["Q2", "Q3"]);
+    // Q3 행 기납부(산출세액 − §58 공제) 26,666,667 → 24,000,000(별건 1 — Q3 이력 §58 공제 13,333,333 → 16,000,000). §28 공제는 한도에 걸려 그대로.
     expect(rowView(rows)).toEqual([
       [1 * EOK, 1 * EOK, 20_000_000],
-      [2 * EOK, 150_000_000, 26_666_667],
+      [2 * EOK, 150_000_000, 24_000_000],
     ]);
     const r = inheritance(rows, 20 * EOK);
     expect([r.giftCredit, r.finalTax, r.v8]).toEqual([43_975_904, 28_153_373, null]);

@@ -17,10 +17,11 @@
  *
  * 창 경계(사용자 결정 2-2): 앞 회차 이력이 이번 합산기간 밖이면 모달 목록에 없다(exceed_10y). 그 회차가 직전 회차 합산에
  * 들어갔으면 엔진 R-6(droppedSubPrior — 직전 ⑦에서 탈락 회차 ⑦을 뺀다)이 그 행을 priorGifts에서 찾으므로 직접 입력해야 한다.
- * 후보 메타 droppedSubPriorDate는 엔진 술어 findDroppedSubPrior를 그대로 쓴다. R-6 산식의 해석 근거(재재산-610) 원문은
+ * 후보 메타 droppedSubPriorDates는 엔진 술어 collectDroppedSubPriors를 그대로 쓴다(탈락 회차 전부 — 별건 1 단계 2, 2026-12-11). R-6 산식의 해석 근거(재재산-610) 원문은
  * KoreanLaw MCP에서 찾지 못했다 — 엔진의 기존 결정 전제(확인 필요).
  *
  * Pre-Do(수정 전 d0ab93916 실측): droppedSubPriorDate 미구현 — E 후보에 메타 없음(undefined).
+ * Pre-Do(수정 전 2f714195f 실측, [AR-W2]): 메타가 가장 최근 1건(droppedSubPriorDate 단수)뿐 — 탈락 2건 이력에 2013-03-01만.
  * 상속: 개시 2025-06-01(E는 2024-06-01) · 현금 20억 · 자녀 1명(사전증여 없으면 424,860,000).
  */
 import { describe, expect, it } from "vitest";
@@ -201,17 +202,17 @@ describe("[AR-I] 상속 — 피상속인이 증여한 앞 회차 이력 전부 �
   });
 });
 
-describe("[AR-W] 창 경계 — 앞 회차가 이번 합산기간 밖이면 카드 메타(droppedSubPriorDate)로 알린다", () => {
+describe("[AR-W] 창 경계 — 앞 회차가 이번 합산기간 밖이면 카드 메타(droppedSubPriorDates)로 알린다", () => {
   const cur = "2024-06-01";
 
-  it("E — R1은 목록에 없고(exceed_10y) R2 후보에 droppedSubPriorDate 2013-03-01", () => {
+  it("E — R1은 목록에 없고(exceed_10y) R2 후보에 droppedSubPriorDates [2013-03-01]", () => {
     const { candidates, warnings } = filterPriorGiftCandidates(recsE, cur, null, [], "father");
     expect(candidates.map((c) => c.calculationId)).toEqual(["R2"]);
     expect(warnings.map((w) => `${w.calculationId}:${w.reason}`)).toEqual(["R1:exceed_10y"]);
-    expect(candidates[0].droppedSubPriorDate).toBe("2013-03-01");
+    expect(candidates[0].droppedSubPriorDates).toEqual(["2013-03-01"]);
   });
 
-  it("E — 안내대로 R1을 직접 입력하면 R-6이 걸려 46,560,000 · ⑧·⑫ 통과 (모달 R2만 38,800,000)", () => {
+  it("E — 안내대로 R1을 직접 입력하면 R-6이 걸려 45,590,000 · ⑧·⑫ 통과 (모달 R2만 38,800,000)", () => {
     const r2only = giftRows(recsE, cur, ["R2"]);
     expect(giftFinal(gen(cur, 3 * EOK, r2only))).toBe(38_800_000);
     const d1 = resultOf(E1);
@@ -221,25 +222,29 @@ describe("[AR-W] 창 경계 — 앞 회차가 이번 합산기간 밖이면 카�
     };
     const form = gen(cur, 3 * EOK, [...r2only, r1manual]);
     const r = calcGiftTax(buildGiftTaxInput(form));
-    // ⑭ = 40,000,000 − 7,000,000 = 33,000,000 · ⑤_prior 180,000,000 · 한도 32,000,000 → (80,000,000 − 32,000,000) × 97%
+    // ⑭ = 40,000,000 − 7,000,000 = 33,000,000 · ⑤_prior 200,000,000(R2 공제 5천만원을 탈락 R1이 다 받아 R2 가액 그대로) ·
+    // 한도 80,000,000 × 2억/4.5억 = 35,555,555 → 공제 33,000,000 → (80,000,000 − 33,000,000) × 97%.
+    // 기대값 교체(2026-12-11): 종전 ⑤_prior 안분 180,000,000 · 한도 32,000,000 · 46,560,000 — 421·366·교재와 다름 —
+    // 법규과-2208(2026.8.25.) 을설로 대체(사용자 결정 2026-12-11).
     expect(r.priorGiftCreditDetail?.priorComputedTax).toBe(33_000_000);
-    expect(r.finalTax).toBe(46_560_000);
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(200_000_000);
+    expect(r.finalTax).toBe(45_590_000);
     for (let s = 0; s <= 5; s++) expect(validateStep(s, form)).toBeNull();
     expect(giftTaxInputSchema.safeParse(JSON.parse(JSON.stringify(buildGiftTaxInput(form)))).success).toBe(true);
   });
 
   it("비해당 — 앞 회차가 합산기간 안(A·B)이면 메타 없음", () => {
     for (const c of filterPriorGiftCandidates(recsA, "2024-06-01", null, [], "father").candidates) {
-      expect(c.droppedSubPriorDate).toBeUndefined();
+      expect(c.droppedSubPriorDates).toBeUndefined();
     }
     for (const c of filterPriorGiftCandidates(recsB, "2025-06-01", null, [], "father").candidates) {
-      expect(c.droppedSubPriorDate).toBeUndefined();
+      expect(c.droppedSubPriorDates).toBeUndefined();
     }
   });
 
   it("비해당 — 이번 증여자가 다른 그룹(배우자)이면 엔진도 R-6을 걸지 않으므로 메타 없음", () => {
     const { candidates } = filterPriorGiftCandidates(recsE, cur, null, [], "spouse");
-    expect(candidates.find((c) => c.calculationId === "R2")?.droppedSubPriorDate).toBeUndefined();
+    expect(candidates.find((c) => c.calculationId === "R2")?.droppedSubPriorDates).toBeUndefined();
   });
 
   // 리뷰 반영(2026-12-10): 후보 이력 증여자가 이번 증여자와 다른 그룹이면 그 이력 행은 이번 §47② 합산(matched)에 들지 않아
@@ -252,7 +257,7 @@ describe("[AR-W] 창 경계 — 앞 회차가 이번 합산기간 밖이면 카�
     };
     const S = rec("S", gen("2020-01-01", 2 * EOK, [fatherRow], "spouse"));
     const { candidates } = filterPriorGiftCandidates([S], cur, null, [], "father");
-    expect(candidates.map((c) => [c.calculationId, c.droppedSubPriorDate])).toEqual([["S", undefined]]);
+    expect(candidates.map((c) => [c.calculationId, c.droppedSubPriorDates])).toEqual([["S", undefined]]);
   });
 
   // 뮤테이션 가드(리뷰 반영): 일반 행을 만들지 않는 이력(특례만)에는 창 경계 메타를 달지 않는다 — makesGeneralRow 게이트.
@@ -271,14 +276,56 @@ describe("[AR-W] 창 경계 — 앞 회차가 이번 합산기간 밖이면 카�
       },
     } as unknown as CalculationRecord;
     const { candidates } = filterPriorGiftCandidates([S2], cur, null, [], "father");
-    expect(candidates.map((c) => [c.calculationId, c.droppedSubPriorDate])).toEqual([["SP", undefined]]);
+    expect(candidates.map((c) => [c.calculationId, c.droppedSubPriorDates])).toEqual([["SP", undefined]]);
   });
 
   it("상속 모드 빌더는 메타를 비운다(상속엔 R-6 개념 없음 — R1은 10년 밖이라 빠지는 것이 맞다)", () => {
     const { candidates, warnings } = filterInheritancePriorGiftCandidates(recsE, cur, []);
     expect(candidates.map((c) => c.calculationId)).toEqual(["R2"]);
     expect(warnings.map((w) => `${w.calculationId}:${w.reason}`)).toEqual(["R1:exceed_10y"]);
-    expect(candidates[0].droppedSubPriorDate).toBeUndefined();
+    expect(candidates[0].droppedSubPriorDates).toBeUndefined();
     expect(inhFinal(cur, inhRows(recsE, cur, ["R2"]))).toBe(470_450_000);
+  });
+});
+
+// ─── 탈락 회차가 여럿 — 메타는 전부 (별건 1 단계 2, 2026-12-11) ───
+// §58② 가산 과세표준(법규과-2208 을설 · 사용자 결정 K1)은 직전 회차 공제를 「직전 회차 합산기간 입력 가액 합(탈락 행 전부 + 가산 행)
+// − 직전 ⑤」로 역산한다. 탈락 행을 하나라도 빠뜨리면 공제가 음수가 되어 ⑧·⑫가 막는다(gift-required-inputs
+// giftDropoutPriorDeductionIssue). 그래서 카드 안내는 가장 최근 1건이 아니라 탈락 회차 전부를 알린다.
+// 부 W0 2012-01-01 1억 · W1 2013-03-01 1억(W0 합산, ⑤ 1.7억) · W3 2020-01-01 2억(W0·W1 합산, ⑤ 3.5억) · 이번 2024-06-01 3억.
+describe("[AR-W2] 창 경계 — 탈락 회차가 둘이면 카드 메타에 둘 다", () => {
+  const cur = "2024-06-01";
+  const W0 = rec("W0", gen("2012-01-01", 1 * EOK));
+  const W1 = rec("W1", gen("2013-03-01", 1 * EOK, giftRows([W0], "2013-03-01", ["W0"])));
+  const W3 = rec("W3", gen("2020-01-01", 2 * EOK, giftRows([W0, W1], "2020-01-01", ["W1", "W0"])));
+  const recsW = [W0, W1, W3];
+  const manual = (r: CalculationRecord, giftDate: string): PriorGift => {
+    const d = resultOf(r);
+    return {
+      giftDate, isHeir: true, giftAmount: 1 * EOK, giftTaxPaid: d.finalTax,
+      computedTax: d.computedTax, giftTaxBase: d.taxBase, donor: "father", doneeRelation: "lineal_ascendant_adult",
+    };
+  };
+
+  it("W3 후보 메타 = [2012-01-01, 2013-03-01] (수정 전 2013-03-01 1건만) — 모달 목록엔 W3만", () => {
+    expect(resultOf(W1).taxBase).toBe(170_000_000); // 2013년 성년 직계존속 공제 3천만원
+    expect(resultOf(W3).taxBase).toBe(350_000_000);
+    const { candidates, warnings } = filterPriorGiftCandidates(recsW, cur, null, [], "father");
+    expect(candidates.map((c) => c.calculationId)).toEqual(["W3"]);
+    expect(warnings.map((w) => `${w.calculationId}:${w.reason}`).sort()).toEqual(["W0:exceed_10y", "W1:exceed_10y"]);
+    expect(candidates[0].droppedSubPriorDates).toEqual(["2012-01-01", "2013-03-01"]);
+  });
+
+  it("가장 최근 탈락 1건(W1)만 직접 입력하면 직전 회차 공제 음수로 ⑧·⑫ 차단 · 둘 다 입력하면 통과", () => {
+    const w3 = giftRows(recsW, cur, ["W3"]);
+    const onlyW1 = gen(cur, 3 * EOK, [...w3, manual(W1, "2013-03-01")]);
+    expect(validateStep(2, onlyW1)).toContain("그 ⑤에 포함된 더 이전 증여");
+    expect(giftTaxInputSchema.safeParse(JSON.parse(JSON.stringify(buildGiftTaxInput(onlyW1)))).success).toBe(false);
+
+    const both = gen(cur, 3 * EOK, [...w3, manual(W1, "2013-03-01"), manual(W0, "2012-01-01")]);
+    for (let s = 0; s <= 5; s++) expect(validateStep(s, both)).toBeNull();
+    expect(giftTaxInputSchema.safeParse(JSON.parse(JSON.stringify(buildGiftTaxInput(both)))).success).toBe(true);
+    // 직전 회차 공제 = (1억 + 1억 + 2억) − 3.5억 = 5천만원 → 탈락 행이 다 받아 W3 가액 그대로 ⑤_prior 2억
+    expect(calcGiftTax(buildGiftTaxInput(both)).priorGiftCreditDetail?.priorAddedTaxBase).toBe(200_000_000);
   });
 });

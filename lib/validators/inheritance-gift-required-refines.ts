@@ -30,6 +30,7 @@ import { PRE_2000_GIFTS_OVER_30B_MESSAGE } from "@/lib/calc/pre-2000-gift-rate-t
 import { familyBusinessMultiDoneeAutoTaxBase } from "@/lib/calc/inheritance-required-inputs";
 import { FAMILY_BUSINESS_MULTI_DONEE_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { spouseDeductedBefore2003Required } from "@/lib/calc/gift-required-inputs";
+import { giftDropoutPriorDeductionIssue } from "@/lib/calc/gift-required-inputs";
 import { spouseDeductedBefore2003Issue } from "@/lib/calc/gift-required-inputs";
 import { marriageBirthBeforeEra } from "@/lib/calc/gift-required-inputs";
 import { MARRIAGE_BIRTH_BEFORE_ERA_MESSAGE } from "@/lib/calc/gift-required-inputs";
@@ -256,6 +257,9 @@ export function refineGiftRequiredInputs(
     grossUp: data.donorPaysGiftTax === true && data.donorHasJointLiability !== true,
   });
   if (nomineeBlock) add(ctx, nomineeBlock.path, nomineeBlock.message);
+  // §58② drop-out 직전 회차 공제를 입력만으로 구할 수 없음 — ⑧ `gift-tax-form-validate.ts`(2·3단계)와 같은 술어
+  const dropoutIssue = giftDropoutPriorDeductionIssue(data.giftDate, data.donor, data.priorGiftsWithin10Years as PriorGift[]);
+  if (dropoutIssue) add(ctx, ["priorGiftsWithin10Years"], dropoutIssue);
   if (foreignGiftTaxBaseMissing(data.creditInput.foreignTaxPaid, data.creditInput.foreignGiftTaxBase))
     add(ctx, ["creditInput", "foreignGiftTaxBase"], "외국납부세액이 있으면 국외 증여재산 과세표준이 필요합니다 (상속세 및 증여세법 §59 · 같은 법 시행령 §48에서 준용하는 §21① 한도)");
 }

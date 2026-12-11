@@ -13,7 +13,7 @@
  * 정책:
  *   - selectionMode: "single" 고정 (Phase 1) — 클릭 즉시 닫힘
  *   - hasInnerPriorGifts 카드는 sky 배지 + 펼침 안내 (앞 회차 이력도 각각 불러오라는 모드별 안내)
- *   - 증여 모드 창 경계: 앞 회차가 이번 합산기간 밖이면 카드에 그 증여일과 직접 입력 안내 (droppedSubPriorDate)
+ *   - 증여 모드 창 경계: 앞 회차가 이번 합산기간 밖이면 카드에 그 증여일(여럿이면 전부)과 직접 입력 안내 (droppedSubPriorDates)
  *   - "other" 그룹은 회색 톤 접힘 섹션 (기본 닫힘)
  */
 
@@ -240,10 +240,11 @@ function CandidateCard({
         </div>
       )}
 
-      {/* 증여 모드 창 경계 — 엔진 R-6은 탈락 회차 행이 있어야 직전 ⑦에서 뺀다(사용자 결정 2-2). 상속 후보엔 메타가 없다 */}
-      {!isInheritanceMode && candidate.droppedSubPriorDate && (
+      {/* 증여 모드 창 경계 — 엔진 R-6은 탈락 회차 행이 있어야 직전 ⑦에서 빼고, §58② 가산 과세표준(법규과-2208 을설)은 탈락 행
+          전부로 직전 회차 공제를 역산한다(사용자 결정 2-2·K1) — 여럿이면 전부 알린다. 상속 후보엔 메타가 없다 */}
+      {!isInheritanceMode && candidate.droppedSubPriorDates && (
         <p data-testid="prior-gift-candidate-dropped-sub-prior" className="text-caption text-amber-700 dark:text-amber-300">
-          {`• 앞 회차 ${candidate.droppedSubPriorDate} 증여는 이번 합산기간 밖이라 목록에 없습니다 — 직접 입력하세요`}
+          {`• 앞 회차 ${candidate.droppedSubPriorDates.join(" · ")} 증여는 이번 합산기간 밖이라 목록에 없습니다 — 직접 입력하세요`}
         </p>
       )}
 
