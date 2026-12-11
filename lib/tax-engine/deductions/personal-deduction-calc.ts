@@ -268,7 +268,7 @@ export interface DisabledDeductionResult {
     gender: "male" | "female" | undefined;
     age: number;
     lifeExpectancy: number;
-    /** 기대여명 출처 — 「2024년 생명표」 또는 「직접 입력」 */
+    /** 기대여명 출처 — 「N년 생명표」(상속개시일 현재 공표된 최신 표의 연도) 또는 「직접 입력」 */
     lifeTableLabel?: string;
     deduction: number;
   }[];
