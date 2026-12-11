@@ -126,8 +126,9 @@ describe("인적공제 4종 (§20)", () => {
 
   it("[D7] 성별·연령별 기대여명 (2023 생명표): 남40=42, 여40=48 (§20①4호·③ 올림)", () => {
     // 남 40세 raw 41.6 → ceil 42, 여 40세 raw 47.2 → ceil 48
-    expect(getLifeExpectancyByGender("male", 40)).toBe(42);
-    expect(getLifeExpectancyByGender("female", 40)).toBe(48);
+    // 평가기준일을 2023년 표 적용 구간(2024.12.4.~2025.12.2.)으로 고정 — 날짜 없이 부르면 데이터상 최신 표(해마다 바뀜)
+    expect(getLifeExpectancyByGender("male", 40, "2025-01-01")).toBe(42);
+    expect(getLifeExpectancyByGender("female", 40, "2025-01-01")).toBe(48);
   });
 
   it("[D8/C6] 장애인공제 남40: 기대여명 42년 × 1,000만원 = 4억2천 (성별·2023생명표)", () => {

@@ -8,7 +8,7 @@ import {
   resolveLifeTable,
 } from "@/lib/tax-engine/life-expectancy";
 
-/** 「2024년 생명표(2025.12.3. 공표)」 — 표가 없는 구간은 null */
+/** 「2025년 생명표(2026.12.9. 공표)」 — 표가 없는 구간은 null */
 export function lifeTableLabel(valuationDate?: Date | string): string | null {
   const t = resolveLifeTable(valuationDate);
   if (!t) return null;
