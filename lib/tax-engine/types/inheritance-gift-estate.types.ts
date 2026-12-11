@@ -829,6 +829,11 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
    */
   aggregationExcludedClass?: "nominee_trust" | "deemed_profit" | "general";
   /**
+   * 표시 전용 — §45의4 사업기회 결과 echo(별지 제10호의4서식 본표·부표3). 증여이익 화면 → 증여세 마법사 이관(`gift-deemed-prefill.ts`)이 싣고
+   * 증여세 결과 화면이 폼 상태의 항목에서 읽는다. 계산에 쓰지 않으므로 Zod 스키마에 두지 않는다(API로 가면 strip — 의도).
+   */
+  businessOpportunityDetail?: import("../gift-deemed/types").DeemedGiftResult["businessOpportunityDetail"];
+  /**
    * 상증법 §45의5② 증여세 한도 — 특정법인과의 거래 이익 증여의제 화면이 이관한다.
    * 「그 초과액은 없는 것으로 본다」는 세액 상한이므로 산출세액(§56+§57) 단계에서 잘린다.
    * 적용 조건·staleness 가드는 `lib/tax-engine/deemed-gift-tax-cap.ts` 참조.

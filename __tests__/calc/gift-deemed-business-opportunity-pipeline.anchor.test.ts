@@ -8,6 +8,7 @@ import { deemedGiftInputSchema } from "@/lib/validators/gift-deemed-input";
 import { calcDeemedGift } from "@/lib/tax-engine/gift-deemed/router";
 import { INITIAL_DEEMED, type DeemedFormState } from "@/components/calc/deemed-gift/shared";
 import type { DeemedGiftInput } from "@/lib/tax-engine/gift-deemed/types";
+import { buildGiftWizardPrefill } from "@/lib/calc/gift-deemed-prefill";
 
 const FORM: DeemedFormState = {
   ...INITIAL_DEEMED,
@@ -157,5 +158,15 @@ describe("§45의4③ 정산 파이프라인", () => {
 
   it("BP-S 긍정 짝 — 정산 기준 입력은 둘 다 통과", () => {
     expect(both(SETTLE)).toEqual({ ui: null, zOk: true });
+  });
+});
+
+describe("§45의4 → 증여세 마법사 이관 — 별지 제10호의4서식 표시용 echo", () => {
+  it("BP-PF 이관 항목이 businessOpportunityDetail.form을 싣는다(증여세 결과 화면이 당초 신고 세액 칸을 채움)", () => {
+    const r = calcDeemedGift(deemedGiftInputSchema.parse(buildDeemedGiftInput(FORM)) as unknown as DeemedGiftInput);
+    const item = buildGiftWizardPrefill(FORM, r).giftItems?.[0];
+    expect(item?.businessOpportunityDetail?.form?.fiscalYearEndDate).toBe("2024-12-31");
+    expect(item?.businessOpportunityDetail?.form?.years[0].profit).toBe(1_000_000_000);
+    expect(item?.aggregationExcludedClass).toBe("deemed_profit");
   });
 });

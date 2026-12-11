@@ -50,6 +50,7 @@ export function buildGiftAvailablePrintIds({
   if (priorGifts.length > 0) s.add("prior-gift");
   if (result.filingFormRows && result.filingFormRows.length > 0)
     s.add("filing-form-10");
+  if (items.some((it) => it.businessOpportunityDetail?.form && !it.businessOpportunityDetail.settlement)) s.add("filing-form-10-4");
   if (result.aggregationExcludedDetail) s.add("aggregation-excluded");
   if (result.valuationResults.length > 0) s.add("valuation-form");
   if (hasBuildingStdReport({ estateItems: items })) s.add("building-std-report");

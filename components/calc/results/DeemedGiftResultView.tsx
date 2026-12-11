@@ -4,6 +4,7 @@ import { useState } from "react";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { RelatedCorpResultSection } from "./RelatedCorpResultSection";
 import { BusinessOpportunityResultSection } from "./BusinessOpportunityResultSection";
+import { BoBesshiDeemedSection } from "./BusinessOpportunityBesshiSection";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import {
   ExpandToggleButton,
@@ -686,6 +687,7 @@ export function DeemedGiftResultView({
       {result.businessOpportunityDetail && (
         <BusinessOpportunityResultSection detail={result.businessOpportunityDetail} />
       )}
+      {result.businessOpportunityDetail && result.applied && <BoBesshiDeemedSection detail={result.businessOpportunityDetail} />}
 
       {/* ── §42의3 재산취득 후 가치증가 — 적용요건 echo ── */}
       {result.valueIncreaseDetail && (

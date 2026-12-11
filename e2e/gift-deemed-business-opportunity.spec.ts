@@ -63,6 +63,12 @@ test.describe("증여로 보는 경우 — §45의4 사업기회 제공", () => 
     await expect(page.getByTestId("deemed-result-value")).toContainText("900,000,000");
     await expect(page.getByTestId("bo-r-share-profit")).toContainText("400,000,000");
     await expect(page.getByTestId("bo-r-corp-tax")).toContainText("100,000,000");
+    // 별지 제10호의4서식(본표)·부표3 — 접힌 상태에서 펼쳐 금액 칸 확인
+    const form = page.getByTestId("bo104-section");
+    await form.getByRole("button", { name: /펼치기/ }).click();
+    await expect(form.getByTestId("bo104b-15-1")).toHaveText("1,000,000,000");
+    await expect(form.getByTestId("bo104b-21")).toHaveText("900,000,000");
+    await expect(form.getByTestId("bo104-22")).toHaveText("900,000,000");
   });
 
   test("개시사업연도 2016.1.1.~12.31.(2016 시행본 구간) → 현행과 같은 9억", async ({ page }) => {
@@ -85,6 +91,12 @@ test.describe("증여로 보는 경우 — §45의4 사업기회 제공", () => 
     await expect(page.getByTestId("deemed-result-value")).toContainText("720,000,000");
     await expect(page.getByTestId("bo-r-s-tax")).toContainText("151,320,000");
     await expect(page.getByTestId("bo-r-s-refund")).toContainText("52,380,000");
+    // 정산 본표: ㉖ 정산 산출세액 156,000,000 < ㉗ 당초 9억의 산출세액 210,000,000 → 환급이라 ㉛ 빈칸
+    const form = page.getByTestId("bo104-section");
+    await form.getByRole("button", { name: /펼치기/ }).click();
+    await expect(form.getByTestId("bo104-26")).toHaveText("156,000,000");
+    await expect(form.getByTestId("bo104-27")).toHaveText("210,000,000");
+    await expect(form.getByTestId("bo104-31")).toHaveText("");
     await expect(page.getByTestId("deemed-to-wizard")).toHaveCount(0);
   });
 

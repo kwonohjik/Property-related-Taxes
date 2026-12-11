@@ -688,7 +688,39 @@ export interface DeemedGiftResult {
     multipleMembers: boolean;
     /** 정산(법 §45의4③·영 §34의4⑥) — 정산 입력이 있을 때만 */
     settlement?: BusinessOpportunitySettlementDetail;
+    /** 별지 제10호의4서식(본표·부표3) 표시용 입력 echo — 계산에 쓰지 않는다 */
+    form?: BusinessOpportunityFormEcho;
   };
+}
+
+/** 별지 제10호의4서식 부표3 연차 행 — 나(⑧~⑫)·나-1(⑮⑯)·다(⑰~⑳) */
+export interface BusinessOpportunityFormYear {
+  fiscalYearEndDate: string;
+  /** sales_ratio: ⑧ 세무조정 후 전체 영업이익 · ⑨ 부문 매출액 · ⑩ 전체 매출액 */
+  totalOperatingProfit?: number;
+  divisionSales?: number;
+  totalSales?: number;
+  /** ⑪ 또는 ⑮ 수혜법인 이익 */
+  profit: number;
+  /** ⑫ 또는 ⑯ 각 사업연도 소득금액 */
+  corpIncome: number;
+  /** ⑰ 산출세액 · ⑱ 공제·감면세액 · ⑲ 차감후세액 · ⑳ 법인세 납부세액 중 상당액 */
+  corpTaxComputed: number;
+  corpTaxCredits: number;
+  corpTaxNet: number;
+  corpTaxEquivalent: number;
+}
+
+/** 별지 제10호의4서식 표시용 입력 echo — 개시사업연도(정산이면 정산사업연도까지) */
+export interface BusinessOpportunityFormEcho {
+  /** ⑰ 증여일 = 개시사업연도 종료일 */
+  fiscalYearEndDate: string;
+  /** 본표 ⑳ · 부표3 ㉕·㉙ 수증자 주식보유비율(직·간접 합계) */
+  doneeRatio: { numer: number; denom: number };
+  /** 부표3 라 ㉓ 배당소득(정산이면 영 ⑥ 합계) · ㉔ 배당가능이익(정산이면 사업연도별 합계) */
+  dividendIncome: number;
+  distributableProfit: number;
+  years: BusinessOpportunityFormYear[];
 }
 
 export interface BusinessOpportunitySettlementDetail {
@@ -696,7 +728,7 @@ export interface BusinessOpportunitySettlementDetail {
   twoYearsPassedDate: string;
   settlementYearEnd: string;
   /** 사업연도별 이익·법인세 상당액(개시사업연도부터) */
-  years: { fiscalYearEndDate: string; profit: number; corpTaxEquivalent: number }[];
+  years: BusinessOpportunityFormYear[];
   profitTotal: number;
   /** 이익 합계 × 수증자 주식보유비율 */
   shareProfitTotal: number;
@@ -713,6 +745,8 @@ export interface BusinessOpportunitySettlementDetail {
   concurrent45_3Profit?: number;
   appliedValue: number;
   initialDeemedValue: number;
+  /** 별지 제10호의4서식 ㉗ 개시사업연도 산출세액 — 당초 증여의제이익(입력)에 §56 세율(과세최저한 미만이면 0) */
+  initialComputedTax: number;
   /** 정산 증여세 산출세액(§55①2호 과세표준 · §56 세율) */
   computedTax: number;
   /** §69② 신고세액공제(증여시기=개시사업연도 종료일의 공제율) */

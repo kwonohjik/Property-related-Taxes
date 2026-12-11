@@ -24,7 +24,7 @@ import { safeMultiplyThenDivide } from "../tax-utils";
 import { calcInheritanceGiftTax } from "../inheritance-gift-common";
 import { calcFilingCredit, resolveFilingCreditRate } from "../credits/filing-credit";
 import { giftTaxBaseMinimum } from "../gift-tax-helpers";
-import { boFiscalYearStart, resolveBoCorpTaxEquivalent, resolveBoDividendDeduction, resolveBoProfit } from "./business-opportunity-calc";
+import { boFiscalYearStart, resolveBoDividendDeduction, resolveBoYear } from "./business-opportunity-calc";
 import type { BusinessOpportunityInput, BusinessOpportunitySettlementInput } from "./gift-deemed-input-phase3";
 import type { BusinessOpportunitySettlementDetail } from "./types";
 
@@ -79,11 +79,7 @@ export function calcBusinessOpportunitySettlement(input: BusinessOpportunityInpu
     { ...input, fiscalYearEndDate: giftDate },
     ...s.years.map((y) => ({ ...y, fiscalYearEndDate: y.fiscalYearEndDate.slice(0, 10) })),
   ];
-  const years = rows.map((r) => {
-    const profit = resolveBoProfit(input.profitMode, r);
-    const net = Math.max(0, r.corpTaxComputed - r.corpTaxCredits);
-    return { fiscalYearEndDate: r.fiscalYearEndDate, profit, corpTaxEquivalent: resolveBoCorpTaxEquivalent(profit, net, r.corpIncome).amount };
-  });
+  const years = rows.map((r) => resolveBoYear(input.profitMode, r));
   const profitTotal = years.reduce((a, y) => a + y.profit, 0);
   const corpTaxEquivalentTotal = years.reduce((a, y) => a + y.corpTaxEquivalent, 0);
   const shareProfitTotal = profitTotal > 0 ? safeMultiplyThenDivide(profitTotal, input.doneeRatio.numer, input.doneeRatio.denom) : 0;
@@ -97,7 +93,8 @@ export function calcBusinessOpportunitySettlement(input: BusinessOpportunityInpu
   const appliedValue = Math.max(settlementValue, concurrent ?? 0);
 
   // 정산 증여세 — §55①2호 과세표준(공제 없음) · §55② 과세최저한 · §56 세율 · §69② 신고세액공제
-  const computedTax = appliedValue >= giftTaxBaseMinimum(giftDate) ? calcInheritanceGiftTax(appliedValue) : 0;
+  const taxOf = (v: number) => (v >= giftTaxBaseMinimum(giftDate) ? calcInheritanceGiftTax(v) : 0);
+  const computedTax = taxOf(appliedValue);
   const filing = calcFilingCredit({ isFiledOnTime: s.filedOnTime, taxBeforeFilingCredit: computedTax, referenceDate: giftDate });
   const settlementTax = computedTax - filing.creditAmount;
 
@@ -124,6 +121,7 @@ export function calcBusinessOpportunitySettlement(input: BusinessOpportunityInpu
     ...(concurrent !== undefined ? { concurrent45_3Profit: concurrent } : {}),
     appliedValue,
     initialDeemedValue: s.initialDeemedValue,
+    initialComputedTax: taxOf(Math.max(0, s.initialDeemedValue)),
     computedTax,
     filingCredit: filing.creditAmount,
     filingCreditRate: filing.appliedRate,

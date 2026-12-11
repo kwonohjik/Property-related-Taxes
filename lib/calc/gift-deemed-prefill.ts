@@ -463,6 +463,10 @@ function buildPrefillCore(
         name: `${label} 증여이익${edTargetName(result) ? ` (${edTargetName(result)})` : ""}`,
         marketValue: result.deemedGiftValue,
         ...excessDividendCarry(result),
+        // 별지 제10호의4서식 표시용 echo — 증여세 결과 화면이 당초 신고 세액 칸을 채운다(표시 전용, API로 가면 strip)
+        ...(result.type === "business_opportunity" && result.businessOpportunityDetail
+          ? { businessOpportunityDetail: result.businessOpportunityDetail }
+          : {}),
         // §47① 합산배제증여재산(§41의3·§41의5 등) → 본세 §55① 호별 스트림. 비합산배제 deemed는 undefined.
         //   aggExclClass: 명의신탁(1호)·일감몰아주기(2호)는 3천만 공제 없음, 그 외(3호)는 3천만 공제. (H-40·G-4)
         ...deemedGiftItemFlags(result),
