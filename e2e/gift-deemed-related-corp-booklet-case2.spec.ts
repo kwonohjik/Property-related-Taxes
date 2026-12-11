@@ -207,7 +207,8 @@ test("[외국인투자기업 선언] ON → 「수혜법인 제외」 박스·�
   await expect(page.getByTestId("rc-beneficiary-excluded-notice")).toContainText("상증령 §34의3①");
   await expect(page.getByTestId("rc-tax-requirement")).toHaveCount(0); // 「과세요건 미충족」으로 보이지 않는다
   await expect(page.getByTestId("rc-recipient-breakdown")).toHaveCount(0);
-  await expect(page.getByText(/증여세 미적용/).first()).toBeVisible();
+  // 수혜법인 제외는 파란 안내 박스가 사유를 전한다 — 붉은 「증여세 미적용」 문단은 겹쳐 내지 않는다(Act 6)
+  await expect(page.getByText(/증여세 미적용/)).toHaveCount(0);
 });
 
 test("[⑩3호 잔여 게이트] ⑩3호만 고르면 ⑭ 박스가 열린 채 유지되고, ⑩ 전액 호를 고르면 닫힌다", async ({ page }) => {
