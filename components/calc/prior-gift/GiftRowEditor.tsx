@@ -42,6 +42,8 @@ import {
 import { isReplaceablePriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
 import { autoComputePriorGiftTaxInList } from "@/lib/calc/prior-gift-auto-tax";
 import { isReplaceablePriorGiftBaseTax } from "@/lib/calc/prior-gift-auto-tax";
+import { isUserEnteredPriorGiftBaseTax } from "@/lib/calc/prior-gift-auto-tax";
+import { isUserEnteredPriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
 import { isInheritancePriorGiftMarriageBirthEligible } from "@/lib/calc/prior-gift-marriage-birth-rule";
 import { SPECIAL_PRIOR_AUTO_TAX_NOTE } from "@/lib/calc/special-treatment-era-rule";
 import { isAutoPriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
@@ -118,12 +120,15 @@ export function GiftRowEditor({
 
   // 세액 입력란(giftTaxPaid·corporateGiftComputedTax 공통) 사용자 수동 수정 여부 — 자동 덮어쓰기 차단.
   // 카드-local useState (showAutoBadge가 render에 영향 → ref 아닌 state. useEffect→store 미러링 아님).
-  const [userTouchedTax, setUserTouchedTax] = useState(false);
+  // 대화상자를 닫으면 언마운트돼 초기화되므로 초기값은 저장값 판정(지연 초기화) — 다시 열어도 직접 친 값을 덮지 않는다(RO2612 별건 L1).
+  const [userTouchedTax, setUserTouchedTax] = useState(() =>
+    !showGiftPhaseA && (siblings && index < siblings.length ? isUserEnteredPriorGiftTax(siblings, index) : isUserEnteredPriorGiftTax([gift], 0)),
+  );
 
   // 증여세 모드 ⑤·⑦ prefill 수동 수정 여부 — 자동 덮어쓰기 차단.
-  // 이력 채움 행(sourceCalculationId)은 초기 true로 prefill이 이력 ⑤·⑦을 덮지 않게 보호 (R6).
+  // 이력 채움 행(sourceCalculationId)은 초기 true로 prefill이 이력 ⑤·⑦을 덮지 않게 보호 (R6). 신고서에서 옮긴 ⑤·⑦도 초기 true(별건 L1).
   const [userTouchedBaseTax, setUserTouchedBaseTax] = useState(
-    Boolean(gift.sourceCalculationId),
+    () => Boolean(gift.sourceCalculationId) || isUserEnteredPriorGiftBaseTax(gift),
   );
 
   const isCorporate = gift.beneficiaryType === "corporate";
@@ -135,12 +140,12 @@ export function GiftRowEditor({
   const historyTaxLocked = Boolean(gift.sourceCalculationId) && !isCorporate;
 
   /**
-   * 자동계산 세액 patch (mirror) — userTouchedTax 미터치 시에만 적용.
+   * 자동계산 세액 patch (mirror) — userTouchedTax 미터치 시에만 적용. force: 영리법인 ↔ 일반 수증자 전환 — 직접 친 칸(giftTaxPaid·⑩a)이 쓰이지 않게 되므로 정리·자동값을 적용(별건 L1 리뷰).
    *   영리법인: corporateGiftComputedTax(§3의2② 산출세액 상당액)·giftTaxPaid=0·giftTaxBase=undefined
    *   그 외(상속인·수유자·비영리법인): giftTaxPaid
    */
-  function computeTaxPatch(next: PriorGift): Partial<PriorGift> {
-    if (userTouchedTax) return {};
+  function computeTaxPatch(next: PriorGift, force = false): Partial<PriorGift> {
+    if (userTouchedTax && !force) return {};
     if (historyTaxLocked && next.beneficiaryType !== "corporate" && !hasUserEditedFields(gift, next)) return {};
     // 같은 수증자 앞 증여가 목록에 있으면 §47② 합산 세액 − 앞 회차 세액 (서면4팀-1833)
     const tax = siblings
@@ -179,7 +184,7 @@ export function GiftRowEditor({
 
   /**
    * 증여일 onChange — §53 한도가 증여일마다 달라 추정값을 다시 계산한다.
-   * 이력에서 채운 행과, 어느 시기의 추정값도 아닌 값(신고서에서 옮긴 값)은 덮지 않는다.
+   * 이력에서 채운 행과, 어느 시기의 추정값도 아닌 값(신고서에서 옮긴 값)은 덮지 않는다. 가액 경로와 달리 자동 채움 표지는 보지 않는다 — 낡은 자동 채움 값은 ⑧ 조건 3이 막고 그 안내대로 가액을 다시 입력하면 갱신(의도된 차이, 별건 L1).
    */
   function handleGiftDateChange(giftDate: string) {
     const next = { ...gift, giftDate };
@@ -217,10 +222,12 @@ export function GiftRowEditor({
       beneficiaryType: deriveBeneficiaryTypeFromHeir(selectedHeir),
       doneeRelation: deriveDoneeRelationFromHeir(selectedHeir.relation),
     };
+    const crossesCorporate = (corePatch.beneficiaryType === "corporate") !== isCorporate;
+    if (crossesCorporate) setUserTouchedTax(false);
     set({
       ...corePatch,
       ...marriageBirthCleanup(corePatch.doneeRelation),
-      ...computeTaxPatch({ ...gift, ...corePatch }),
+      ...computeTaxPatch({ ...gift, ...corePatch }, crossesCorporate),
     });
   }
 
