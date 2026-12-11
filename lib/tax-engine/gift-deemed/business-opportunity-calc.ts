@@ -4,6 +4,7 @@
  */
 import { addDays, addMonths, parseISO, format } from "../utc-date";
 import { safeMultiplyThenDivide } from "../tax-utils";
+import type { BusinessOpportunityFormYear } from "./types";
 
 export interface BoProfitFields {
   divisionProfit?: number;
@@ -26,6 +27,31 @@ export function resolveBoProfit(mode: "division" | "sales_ratio", f: BoProfitFie
   const all = f.totalSales ?? 0;
   if (all <= 0) return 0;
   return safeMultiplyThenDivide(total, div, all);
+}
+
+export interface BoYearFields extends BoProfitFields {
+  fiscalYearEndDate: string;
+  corpTaxComputed: number;
+  corpTaxCredits: number;
+  corpIncome: number;
+}
+
+/** 한 사업연도의 이익·법인세 상당액(영 ③④) — 별지 제10호의4서식 부표3 연차 행 값까지 함께 돌려준다 */
+export function resolveBoYear(mode: "division" | "sales_ratio", r: BoYearFields): BusinessOpportunityFormYear {
+  const profit = resolveBoProfit(mode, r);
+  const corpTaxNet = Math.max(0, r.corpTaxComputed - r.corpTaxCredits);
+  return {
+    fiscalYearEndDate: r.fiscalYearEndDate.slice(0, 10),
+    ...(mode === "sales_ratio"
+      ? { totalOperatingProfit: r.totalOperatingProfit ?? 0, divisionSales: r.divisionSales ?? 0, totalSales: r.totalSales ?? 0 }
+      : {}),
+    profit,
+    corpIncome: r.corpIncome,
+    corpTaxComputed: r.corpTaxComputed,
+    corpTaxCredits: r.corpTaxCredits,
+    corpTaxNet,
+    corpTaxEquivalent: resolveBoCorpTaxEquivalent(profit, corpTaxNet, r.corpIncome).amount,
+  };
 }
 
 /** 영 §34의4④ — (산출세액 − 공제·감면) × min(1, 이익 ÷ 각 사업연도 소득금액) */

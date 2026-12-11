@@ -15,7 +15,7 @@
 import { addDays, addMonths, parseISO, format } from "../utc-date";
 import { GIFT } from "../legal-codes";
 import { safeMultiplyThenDivide } from "../tax-utils";
-import { resolveBoCorpTaxEquivalent, resolveBoDividendDeduction, resolveBoProfit } from "./business-opportunity-calc";
+import { resolveBoCorpTaxEquivalent, resolveBoDividendDeduction, resolveBoProfit, resolveBoYear } from "./business-opportunity-calc";
 import { businessOpportunitySettlementBlock, calcBusinessOpportunitySettlement } from "./business-opportunity-settlement";
 import type { CalculationStep } from "../types/inheritance-gift.types";
 import type { BusinessOpportunityInput, DeemedGiftResult } from "./types";
@@ -119,6 +119,18 @@ export function calcBusinessOpportunityGift(input: BusinessOpportunityInput): De
   // 정산(법 ③)은 정산증여의제이익이 0원이어도 환급 판정이 있어 계산한다
   const settlement = applied && input.settlement ? calcBusinessOpportunitySettlement(input, input.settlement) : undefined;
   const value = applied ? (settlement ? settlement.settlementValue : computed) : 0;
+  // 별지 제10호의4서식 표시용 echo — 정산이면 정산 연차 행·영 ⑥ 배당 합계·배당가능이익 합계
+  const form = input.fiscalYearEndDate
+    ? {
+        fiscalYearEndDate: input.fiscalYearEndDate.slice(0, 10),
+        doneeRatio: input.doneeRatio,
+        dividendIncome: (settlement ? input.settlement?.dividendIncome : input.dividendIncome) ?? 0,
+        distributableProfit:
+          (input.distributableProfit ?? 0) +
+          (settlement ? (input.settlement?.years ?? []).reduce((a, y) => a + (y.distributableProfit ?? 0), 0) : 0),
+        years: settlement ? settlement.years : [resolveBoYear(input.profitMode, { ...input, fiscalYearEndDate: input.fiscalYearEndDate })],
+      }
+    : undefined;
   const multipleMembers =
     input.doneeRatio.numer * input.groupRatio.denom < input.groupRatio.numer * input.doneeRatio.denom;
 
@@ -169,6 +181,7 @@ export function calcBusinessOpportunityGift(input: BusinessOpportunityInput): De
       dividendRatioCapped: dividend.capped,
       multipleMembers,
       ...(settlement ? { settlement } : {}),
+      ...(form ? { form } : {}),
     },
   };
 }

@@ -26,6 +26,7 @@ import { LoginPromptBanner } from "@/components/calc/shared/LoginPromptBanner";
 import { TaxCreditBreakdownCard } from "@/components/calc/TaxCreditBreakdownCard";
 import { GenerationSkipSurchargeBreakdownCard } from "@/components/calc/results/GenerationSkipSurchargeBreakdownCard";
 import { GiftTaxFilingFormTable } from "@/components/calc/results/GiftTaxFilingFormTable";
+import { BoBesshiGiftSection } from "@/components/calc/results/BusinessOpportunityBesshiSection";
 import { buppyo1CurrentGiftResults } from "@/lib/calc/gift-valuation-besshi";
 import { GiftTaxValuationFormTable } from "@/components/calc/results/GiftTaxValuationFormTable";
 import { GiftValuationBasisCard } from "@/components/calc/results/GiftValuationBasisCard";
@@ -217,6 +218,7 @@ export function GiftTaxResultView({
 
   // 증여 화면 전용 고지(1h-G1-7) — 1세대 토글 OFF가 부담부증여 양도세 결론을 가를 때만. 엔진 경고가 아니다.
   const burdenedItem = estateItems.find((it) => it.burdenedGiftTransferTax);
+  const boItem = estateItems.find((it) => it.businessOpportunityDetail?.form);
   const burdenedTransferNotice = burdenedItem ? giftBurdenedNotOneHouseholdNotice(burdenedItem) : null;
   const burdenedTransferNotices = burdenedTransferNotice ? [burdenedTransferNotice] : undefined;
 
@@ -329,6 +331,13 @@ export function GiftTaxResultView({
             warnings={result.warnings}
             testIdPrefix="besshi10-0-"
           />
+        </PrintSection>
+      )}
+
+      {/* §45의4 사업기회 — 별지 제10호의4서식(당초 신고). 세액 칸은 항목이 이것 하나일 때만 채운다 */}
+      {boItem?.businessOpportunityDetail && (
+        <PrintSection id="filing-form-10-4" selectedIds={selectedPrintIds}>
+          <BoBesshiGiftSection detail={boItem.businessOpportunityDetail} result={result} singleItem={estateItems.length === 1} />
         </PrintSection>
       )}
 

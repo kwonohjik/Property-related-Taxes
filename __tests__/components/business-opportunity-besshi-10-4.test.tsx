@@ -1,0 +1,158 @@
+/**
+ * @vitest-environment jsdom
+ *
+ * §45의4 별지 제10호의4서식(본표)·부표3 재현 — 국세청 「2026년 일감몰아주기·일감떼어주기 증여세 신고안내」 사례 1 기재례 대조.
+ * 계획: docs/02-design/features/gift-45-4-besshi10-4.plan.md §4 케이스 매트릭스(F-1~F-6).
+ */
+import { describe, it, expect, afterEach } from "vitest";
+import { render, cleanup } from "@testing-library/react";
+import { calcBusinessOpportunityGift } from "@/lib/tax-engine/gift-deemed/business-opportunity";
+import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
+import { BoBesshiDeemedSection, BoBesshiGiftSection } from "@/components/calc/results/BusinessOpportunityBesshiSection";
+import type { BusinessOpportunityInput, BusinessOpportunityYear } from "@/lib/tax-engine/gift-deemed/gift-deemed-input-phase3";
+import type { EstateItem, GiftTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
+
+afterEach(cleanup);
+
+const COMMON = {
+  fiscalYearEndDate: "2025-12-31",
+  fiscalYearMonths: 12,
+  corpTaxComputed: 350_000_000,
+  corpTaxCredits: 10_000_000,
+  corpIncome: 2_200_000_000,
+  doneeRatio: { numer: 44, denom: 100 },
+  groupRatio: { numer: 78, denom: 100 },
+  providerRelated: true,
+  providerIsSme: false,
+  providerOwnedByBeneficiary50: false,
+  provisionMethodMet: true,
+  dividendIncome: 205_650_000,
+  distributableProfit: 2_000_000_000,
+} satisfies Partial<BusinessOpportunityInput>;
+const A: BusinessOpportunityInput = { ...COMMON, profitMode: "division", divisionProfit: 2_850_000_000 };
+const B: BusinessOpportunityInput = { ...COMMON, profitMode: "sales_ratio", totalOperatingProfit: 3_970_000_000, divisionSales: 10_000_000_000, totalSales: 14_000_000_000 };
+const YEARS_A: BusinessOpportunityYear[] = [
+  { fiscalYearEndDate: "2026-12-31", months: 12, divisionProfit: 3_370_000_000, corpTaxComputed: 360_000_000, corpTaxCredits: 11_000_000, corpIncome: 2_400_000_000 },
+  { fiscalYearEndDate: "2027-12-31", months: 12, divisionProfit: 2_600_000_000, corpTaxComputed: 340_000_000, corpTaxCredits: 9_000_000, corpIncome: 1_950_000_000 },
+];
+const YEARS_B: BusinessOpportunityYear[] = [
+  { fiscalYearEndDate: "2026-12-31", months: 12, totalOperatingProfit: 4_820_000_000, divisionSales: 11_000_000_000, totalSales: 16_000_000_000, corpTaxComputed: 360_000_000, corpTaxCredits: 11_000_000, corpIncome: 2_400_000_000 },
+  { fiscalYearEndDate: "2027-12-31", months: 12, totalOperatingProfit: 4_510_000_000, divisionSales: 9_500_000_000, totalSales: 13_000_000_000, corpTaxComputed: 340_000_000, corpTaxCredits: 9_000_000, corpIncome: 1_950_000_000 },
+];
+const settle = (input: BusinessOpportunityInput, years: BusinessOpportunityYear[], initialDeemedValue: number, initialTaxPaid: number) =>
+  calcBusinessOpportunityGift({
+    ...input,
+    settlement: { provisionDate: "2025-01-01", years, dividendIncome: 205_650_000, initialDeemedValue, initialTaxPaid, filedOnTime: true },
+  }).businessOpportunityDetail!;
+
+const text = (c: HTMLElement, id: string) => c.querySelector(`[data-testid="${id}"]`)?.textContent ?? null;
+
+describe("별지 제10호의4서식 — 사업기회 결과 화면", () => {
+  it("F-1 당초(부문 직접): 부표3 ⑮ 2,850,000,000 · ⑳ 340,000,000 · ㉑ 2,742,000,000 · ㉖ 205,650,000 · ㉗ 2,536,350,000 · 본표 세액 칸 빈칸", () => {
+    const { container: c } = render(<BoBesshiDeemedSection detail={calcBusinessOpportunityGift(A).businessOpportunityDetail!} />);
+    expect(text(c, "bo104b-5")).toBe("나-1");
+    expect(text(c, "bo104b-15-1")).toBe("2,850,000,000");
+    expect(text(c, "bo104b-16-1")).toBe("2,200,000,000");
+    expect(text(c, "bo104b-19-1")).toBe("340,000,000");
+    expect(text(c, "bo104b-20-1")).toBe("340,000,000");
+    expect(text(c, "bo104b-21")).toBe("2,742,000,000");
+    expect(text(c, "bo104b-25")).toBe("44%");
+    expect(text(c, "bo104b-26")).toBe("205,650,000");
+    expect(text(c, "bo104b-27")).toBe("2,536,350,000");
+    expect(text(c, "bo104b-15-2")).toBe("");
+    expect(text(c, "bo104-17")).toBe("2025.12.31");
+    expect(text(c, "bo104-19")).toBe("2,850,000,000");
+    expect(text(c, "bo104-22")).toBe("2,536,350,000");
+    expect(text(c, "bo104-26")).toBe("");
+    expect(text(c, "bo104-31")).toBe("");
+  });
+
+  it("F-2 정산(부문 직접): 본표 ⑲ 8,820,000,000 · ㉖ 902,060,000 · ㉗ 854,540,000 · ㉘ 1,425,600 · ㉛ 46,094,400 — 책자와 원 단위 일치", () => {
+    const { container: c } = render(<BoBesshiDeemedSection detail={settle(A, YEARS_A, 2_536_350_000, 828_903_800)} />);
+    expect(text(c, "bo104-18")).toContain("2년경과연도[○]");
+    expect(text(c, "bo104-19")).toBe("8,820,000,000");
+    expect(text(c, "bo104-21")).toBe("205,650,000");
+    expect(text(c, "bo104-22")).toBe("2,655,150,000");
+    expect(text(c, "bo104-23")).toBe("2,655,150,000");
+    expect(text(c, "bo104-25")).toBe("40%");
+    expect(text(c, "bo104-26")).toBe("902,060,000");
+    expect(text(c, "bo104-27")).toBe("854,540,000");
+    expect(text(c, "bo104-28")).toBe("1,425,600");
+    expect(text(c, "bo104-31")).toBe("46,094,400");
+    expect(text(c, "bo104-34")).toBe("46,094,400");
+    // 부표3 마
+    expect(text(c, "bo104b-15-3")).toBe("2,600,000,000");
+    expect(text(c, "bo104b-20-3")).toBe("331,000,000");
+    expect(text(c, "bo104b-28")).toBe("8,820,000,000");
+    expect(text(c, "bo104b-30")).toBe("1,020,000,000");
+    expect(text(c, "bo104b-31")).toBe("2,860,800,000");
+    expect(text(c, "bo104b-32")).toBe("2,655,150,000");
+    expect(text(c, "bo104b-21")).toBe("");
+    expect(text(c, "bo104-notes")).not.toContain("확인이 필요합니다");
+  });
+
+  it("F-3 정산(매출액 비율): ㉗ 846,997,142(책자 143 — 끝수 절사 차) → ㉛ 160,150,838이 정산 카드 추가 납부 160,150,837과 달라 안내", () => {
+    const { container: c } = render(<BoBesshiDeemedSection detail={settle(B, YEARS_B, 2_517_492_855, 821_587_229)} />);
+    expect(text(c, "bo104b-5")).toBe("나");
+    expect(text(c, "bo104b-8-1")).toBe("3,970,000,000");
+    expect(text(c, "bo104b-11-2")).toBe("3,313,750,000");
+    expect(text(c, "bo104b-11-3")).toBe("3,295,769,230");
+    expect(text(c, "bo104-26")).toBe("1,012,101,098");
+    expect(text(c, "bo104-27")).toBe("846,997,142");
+    expect(text(c, "bo104-28")).toBe("4,953,118");
+    expect(text(c, "bo104-31")).toBe("160,150,838");
+    expect(text(c, "bo104-notes")).toContain("160,150,837");
+  });
+
+  it("F-6 정산 환급(㉖ < ㉗): ㉛ 빈칸 + 환급 안내", () => {
+    const { container: c } = render(<BoBesshiDeemedSection detail={settle(A, YEARS_A, 4_000_000_000, 1_400_000_000)} />);
+    expect(text(c, "bo104-31")).toBe("");
+    expect(text(c, "bo104-28")).toBe("0");
+    expect(text(c, "bo104-notes")).toContain("환급");
+  });
+});
+
+describe("별지 제10호의4서식 — 증여세 결과 화면(당초 신고)", () => {
+  const detail = calcBusinessOpportunityGift(A).businessOpportunityDetail!;
+  const item: EstateItem = {
+    id: "deemed-business_opportunity",
+    category: "other",
+    name: "사업기회 증여이익",
+    marketValue: 2_536_350_000,
+    isAggregationExcludedGift: true,
+    aggregationExcludedClass: "deemed_profit",
+    businessOpportunityDetail: detail,
+  };
+  const input = (items: EstateItem[]): GiftTaxInput => ({
+    giftDate: "2025-12-31",
+    // 증여자는 법인이지만 §55①2호 스트림은 관계 공제를 쓰지 않는다 — 일반 스트림이 빈 계산을 만드는 유효한 관계값
+    donorRelation: "lineal_ascendant_adult",
+    donor: "father",
+    giftItems: items,
+    priorGiftsWithin10Years: [],
+    isGenerationSkip: false,
+    isMinorDonee: false,
+    deductionInput: { donorRelation: "lineal_ascendant_adult" },
+    creditInput: { isFiledOnTime: true },
+  });
+
+  it("F-4 항목 하나: ㉓ 2,536,350,000 · ㉕ 40% · ㉖ 854,540,000 · ㉘ 25,636,200 · ㉛ 828,903,800 — 책자와 원 단위 일치", () => {
+    const r = calcGiftTax(input([item]));
+    const { container: c } = render(<BoBesshiGiftSection detail={detail} result={r} singleItem />);
+    expect(text(c, "bo104-23")).toBe("2,536,350,000");
+    expect(text(c, "bo104-24")).toBe("2,536,350,000");
+    expect(text(c, "bo104-25")).toBe("40%");
+    expect(text(c, "bo104-26")).toBe("854,540,000");
+    expect(text(c, "bo104-27")).toBe("");
+    expect(text(c, "bo104-28")).toBe("25,636,200");
+    expect(text(c, "bo104-31")).toBe("828,903,800");
+  });
+
+  it("F-5 다른 증여가 섞임: 세액 칸 빈칸 + 안내", () => {
+    const r = calcGiftTax(input([item, { id: "c", category: "cash", name: "현금", marketValue: 100_000_000 }]));
+    const { container: c } = render(<BoBesshiGiftSection detail={detail} result={r} singleItem={false} />);
+    expect(text(c, "bo104-26")).toBe("");
+    expect(text(c, "bo104-22")).toBe("2,536,350,000");
+    expect(text(c, "bo104-notes")).toContain("다른 증여");
+  });
+});

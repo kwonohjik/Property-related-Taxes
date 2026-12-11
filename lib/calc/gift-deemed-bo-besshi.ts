@@ -1,0 +1,91 @@
+/**
+ * 별지 제10호의4서식(§45의4 사업기회 증여의제 신고용) 본표 ㉓~㉞ 세액 칸 — 표시 전용 파생값.
+ * 계획: docs/02-design/features/gift-45-4-besshi10-4.plan.md §2.2.
+ *
+ * - 당초(개시사업연도) 신고: 증여세 마법사 결과의 합산배제 스트림(§55①2호)에서 읽는다. §45의4 항목 하나만 있는 계산에서만 채운다.
+ * - 정산(2년경과연도) 신고: 사업기회 결과의 정산 echo에서 읽는다. ㉗ 개시사업연도 산출세액을 빼고 ㉘ 신고세액공제는
+ *   (㉖ − ㉗) × 공제율 — 국세청 2026 신고안내 사례 1 기재례(㉘ 1,425,600 = (902,060,000 − 854,540,000) × 3%).
+ */
+import { applyRate } from "@/lib/tax-engine/tax-utils";
+import { DEFAULT_INHERITANCE_GIFT_BRACKETS } from "@/lib/tax-engine/inheritance-gift-common";
+import type { BusinessOpportunitySettlementDetail } from "@/lib/tax-engine/gift-deemed/types";
+import type { GiftTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
+
+export interface BoBesshiTaxCells {
+  /** ㉓ 증여세과세가액 */
+  taxableValue: number;
+  /** ㉔ 과세표준 */
+  taxBase: number;
+  /** ㉕ 세율(%) — 과세표준이 속한 §56 구간 */
+  ratePct: number;
+  /** ㉖ 산출세액 */
+  computedTax: number;
+  /** ㉗ 개시사업연도 산출세액 — 정산만 */
+  initialComputedTax?: number;
+  /** ㉘ 신고세액공제 */
+  filingCredit: number;
+  /** ㉙ 신고불성실가산세 · ㉚ 납부지연가산세 */
+  underreportPenalty: number;
+  latePaymentPenalty: number;
+  /** ㉛ 차가감 자진납부할 세액 — 정산 환급(㉖ < ㉗)이면 undefined */
+  payable?: number;
+  /** ㉜ 연부연납 · ㉝ 분납 · ㉞ 신고납부 */
+  installment?: number;
+  split?: number;
+  reportPay?: number;
+}
+
+/** ㉕ — 과세표준이 속한 §56 구간 세율(%) */
+export function boBesshiRatePct(taxBase: number): number {
+  const b = DEFAULT_INHERITANCE_GIFT_BRACKETS.find((br) => taxBase >= br.min && (br.max === null || taxBase <= br.max));
+  return b ? +(b.rate * 100).toFixed(2) : 0;
+}
+
+/** 정산 신고 본표 — 엔진 정산 echo에서 파생. `mismatch`: ㉛이 엔진 추가 납부세액(정산세액 − 당초 납부세액)과 다르다 */
+export function boSettlementTaxCells(s: BusinessOpportunitySettlementDetail): BoBesshiTaxCells & { refund: boolean; mismatch: boolean } {
+  const diff = s.computedTax - s.initialComputedTax;
+  const refund = diff < 0;
+  const filingCredit = !refund && s.filingCredit > 0 ? applyRate(diff, s.filingCreditRate) : 0;
+  const payable = refund ? undefined : diff - filingCredit;
+  return {
+    taxableValue: s.appliedValue,
+    taxBase: s.appliedValue,
+    ratePct: boBesshiRatePct(s.appliedValue),
+    computedTax: s.computedTax,
+    initialComputedTax: s.initialComputedTax,
+    filingCredit,
+    underreportPenalty: 0,
+    latePaymentPenalty: 0,
+    payable,
+    reportPay: payable,
+    refund,
+    mismatch: payable !== undefined && payable !== s.additionalTax,
+  };
+}
+
+/**
+ * 당초 신고 본표 — 증여세 결과의 합산배제 스트림(§55①2호 증여의제이익)이 유일한 과세분일 때만.
+ * 다른 신고서 스트림이 섞이면 undefined(세액 칸 빈칸 — 이 서식은 수증자별·수혜법인별 신고서다).
+ */
+export function boInitialTaxCellsFromGift(r: GiftTaxResult): BoBesshiTaxCells | undefined {
+  const a = r.aggregationExcludedDetail;
+  if (!a || a.classes?.length !== 1 || a.classes[0] !== "deemed_profit") return undefined;
+  // 일반분·특례분 등 다른 신고서 스트림이 함께 있으면 몫이 갈린다(gift-penalty-streams) — 호출부는 항목이 하나인지도 본다
+  if (r.penaltyStreams !== undefined) return undefined;
+  const installment = r.installmentPayment ?? 0;
+  const split = r.cashDeferred ?? 0;
+  const payable = r.totalPayableWithPenalty ?? r.finalTax;
+  return {
+    taxableValue: a.grossValue,
+    taxBase: a.taxBase,
+    ratePct: boBesshiRatePct(a.taxBase),
+    computedTax: a.computedTax + a.generationSkipSurcharge,
+    filingCredit: a.totalCredit,
+    underreportPenalty: r.underreportPenalty ?? 0,
+    latePaymentPenalty: r.latePaymentPenalty ?? 0,
+    payable,
+    installment,
+    split,
+    reportPay: Math.max(0, payable - installment - split),
+  };
+}
