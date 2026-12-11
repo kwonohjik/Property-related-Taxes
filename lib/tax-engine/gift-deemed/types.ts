@@ -717,6 +717,8 @@ export interface BusinessOpportunityFormEcho {
   fiscalYearEndDate: string;
   /** 본표 ⑳ · 부표3 ㉕·㉙ 수증자 주식보유비율(직·간접 합계) */
   doneeRatio: { numer: number; denom: number };
+  /** 그중 간접보유비율 — 있으면 본표 ⑳·㉒를 직접·간접 두 행으로 적는다(입력 echo) */
+  doneeIndirectRatio?: { numer: number; denom: number };
   /** 부표3 라 ㉓ 배당소득(정산이면 영 ⑥ 합계) · ㉔ 배당가능이익(정산이면 사업연도별 합계) */
   dividendIncome: number;
   distributableProfit: number;

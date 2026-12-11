@@ -124,6 +124,7 @@ export function calcBusinessOpportunityGift(input: BusinessOpportunityInput): De
     ? {
         fiscalYearEndDate: input.fiscalYearEndDate.slice(0, 10),
         doneeRatio: input.doneeRatio,
+        ...(input.doneeIndirectRatio ? { doneeIndirectRatio: input.doneeIndirectRatio } : {}),
         dividendIncome: (settlement ? input.settlement?.dividendIncome : input.dividendIncome) ?? 0,
         distributableProfit:
           (input.distributableProfit ?? 0) +

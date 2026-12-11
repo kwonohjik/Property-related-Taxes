@@ -1,4 +1,6 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { fillDateAndVerify } from "./_helpers/tax-flow";
+import { calcAndWaitResult } from "./_helpers/tax-flow";
 
 /**
  * E2E: 증여로 보는 경우 — §45의4 사업기회 제공(당초 증여의제이익).
@@ -69,6 +71,42 @@ test.describe("증여로 보는 경우 — §45의4 사업기회 제공", () => 
     await expect(form.getByTestId("bo104b-15-1")).toHaveText("1,000,000,000");
     await expect(form.getByTestId("bo104b-21")).toHaveText("900,000,000");
     await expect(form.getByTestId("bo104-22")).toHaveText("900,000,000");
+  });
+
+  test("간접보유비율 4% → 신고서 ⑳ 직접 36%·간접 4% · ㉒ 직접 810,000,000·간접 90,000,000 (세액 계산은 합계 40% 그대로)", async ({ page }) => {
+    await fillBase(page, ["2024", "12", "31"], async (dialog) => {
+      await dialog.getByTestId("bo-donee-indirect-ratio").fill("4");
+    });
+    await page.getByTestId("deemed-calc-btn").click();
+    await expect(page.getByTestId("deemed-result-value")).toContainText("900,000,000");
+    const form = page.getByTestId("bo104-section");
+    await form.getByRole("button", { name: /펼치기/ }).click();
+    await expect(form.getByTestId("bo104-20-direct")).toHaveText("36%");
+    await expect(form.getByTestId("bo104-20-indirect")).toHaveText("4%");
+    await expect(form.getByTestId("bo104-22-direct")).toHaveText("810,000,000");
+    await expect(form.getByTestId("bo104-22-indirect")).toHaveText("90,000,000");
+  });
+
+  test("증여세 결과 화면(당초 신고) — 이관 후 별지 제10호의4서식 ㉒ 직접·간접 행 · ㉓ 900,000,000", async ({ page }) => {
+    test.setTimeout(120_000);
+    await fillBase(page, ["2024", "12", "31"], async (dialog) => {
+      await dialog.getByTestId("bo-donee-indirect-ratio").fill("4");
+    });
+    await page.getByTestId("deemed-calc-btn").click();
+    await expect(page.getByTestId("deemed-result-value")).toContainText("900,000,000");
+    await page.getByTestId("deemed-to-wizard").click();
+    await page.waitForURL(/gift-tax/, { timeout: 20_000 });
+    await fillDateAndVerify(page, { year: "2024", month: "12", day: "31" });
+    await page.locator("select").first().selectOption("father");
+    await page.getByRole("button", { name: /^다음/ }).click();
+    await page.getByRole("button", { name: /^다음/ }).click();
+    await page.getByRole("button", { name: /^다음/ }).click();
+    await calcAndWaitResult(page, { taxType: "gift" });
+    const form = page.getByTestId("bo104-gift-section");
+    await form.getByRole("button", { name: /펼치기/ }).click();
+    await expect(form.getByTestId("bo104-22-direct")).toHaveText("810,000,000");
+    await expect(form.getByTestId("bo104-22-indirect")).toHaveText("90,000,000");
+    await expect(form.getByTestId("bo104-23")).toHaveText("900,000,000");
   });
 
   test("개시사업연도 2016.1.1.~12.31.(2016 시행본 구간) → 현행과 같은 9억", async ({ page }) => {

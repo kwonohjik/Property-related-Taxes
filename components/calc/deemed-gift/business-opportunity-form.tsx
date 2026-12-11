@@ -125,6 +125,13 @@ export function BusinessOpportunityFields({ form, set }: Props) {
         <FieldCard label="수증자의 주식보유비율 (직접+간접)" hint="증여세를 계산할 지배주주등 1인의 비율 — 신고서는 수증자별로 작성합니다" unit="%">
           <DecimalInput value={form.boDoneeRatioPct} onChange={(v) => set({ boDoneeRatioPct: v })} data-testid="bo-donee-ratio" />
         </FieldCard>
+        <FieldCard
+          label="그중 간접보유비율 (선택)"
+          hint="수혜법인에 출자한 법인을 거쳐 가진 비율(별지 제10호의4서식 부표1 ㉑·부표2) — 신고서 ⑳·㉒를 직접·간접 두 행으로 나눠 적을 때만 씁니다. 세액 계산은 위 합계 비율로 합니다. 비워 두면 합계 한 칸으로 적습니다"
+          unit="%"
+        >
+          <DecimalInput value={form.boDoneeIndirectRatioPct} onChange={(v) => set({ boDoneeIndirectRatioPct: v })} data-testid="bo-donee-indirect-ratio" />
+        </FieldCard>
       </ToneCard>
 
       <ToneCard tone="amber" sectionNum={5} title="법인세 납부세액 중 상당액 (영 §34의4④)" bodyClassName="space-y-3">

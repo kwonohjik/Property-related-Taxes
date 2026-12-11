@@ -380,6 +380,8 @@ export const businessOpportunitySchema = z.object({
   corpTaxCredits: z.number().int().min(0),
   corpIncome: z.number().int(),
   doneeRatio: ratioSchema,
+  // 표시 전용(본표 ⑳·㉒ 직접·간접 행) — ⑫ strip 방지
+  doneeIndirectRatio: ratioSchema.optional(),
   groupRatio: ratioSchema,
   providerRelated: z.boolean(),
   providerIsSme: z.boolean(),
