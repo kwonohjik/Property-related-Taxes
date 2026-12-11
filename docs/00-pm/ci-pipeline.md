@@ -66,6 +66,45 @@
 
 **함께 검토하고 보류한 안 — E2E 프로덕션 빌드(`next build`+`start`)**: 맥미니 실측(샤드 5/12, 2 worker, 2026-12-06 1회)에서 dev 5.9분 → prod 4.6분(**−21%**), 빌드 70초(그중 타입 검사 53초는 `check` job과 중복). 그러나 ① `next start`는 NODE_ENV=production이라 `shouldBypassRateLimit`가 항상 false(`lib/api/rate-limit.ts:117` 보안 불변식)여서 그대로는 rate limit에 걸린다 — 불변식을 바꿔야 한다. ② prod 1회에서 `e2e/mixed-use-asset-major-commercial-modal.spec.ts:36`이 flaky(드롭다운 옵션 not visible, 재시도 통과). ③ Mac 비율이라 2코어 러너 효과는 미측정. 다시 꺼낸다면 CI 실험 PR로 호스팅 러너에서 잴 것.
 
+### 🔒 master 필수 체크 「CI 통과」 — 서버 관문 (2026-12-11)
+
+그때까지 master에 브랜치 보호가 없어 CI는 머지를 막지 못했다(실질 관문은 pre-push뿐). 이제
+**브랜치 보호의 필수 체크 하나**(`CI 통과` — `ci.yml`의 `gate` job)가 머지를 막는다.
+
+| 설정 | 값 | 이유 |
+|---|---|---|
+| 필수 체크 | `CI 통과` 하나(앱 = GitHub Actions) | 개별 job을 걸면 범위 판정으로 생략된 matrix job이 `E2E (${{ matrix.shard }}/12)`처럼 펼쳐지지 않은 이름으로 남아(#4206 실측) 그 PR이 영영 대기한다. 샤드 수를 바꿀 때마다 보호 설정도 고쳐야 한다 |
+| `strict`(최신 master 반영 요구) | 끔 | 켜면 master가 움직일 때마다 rebase + CI 12분 재실행 — 동시 세션이 많아 대기열만 늘어난다. 대신 머지 직전 `git grep origin/master` 재확인(memory `feedback_merge_recheck_base_moved`) |
+| `enforce_admins` | 켬 | 모든 세션이 관리자 계정이라 끄면 `gh pr merge --admin`·master 직접 push로 우회된다 |
+| 리뷰 요구 | 없음 | 1인 저장소 |
+
+**`gate` job이 하는 일** — 범위 판정(`scope`)이 「돌린다/생략」이라 한 것과 실제 결과를 대조한다.
+판정이 돌린다인데 생략됐거나, 생략인데 돌았거나, 하나라도 실패·취소면 실패한다. `typecheck + lint`는
+문서만 바꾼 PR이 아니면 반드시 `success`여야 한다. E2E 리포트 병합은 기다리지 않는다.
+
+- ⚠️ `if: always()`여야 한다. 필수 체크 job이 **SKIPPED면 GitHub은 통과로 본다** — `!cancelled()`로 두면
+  실행을 취소했을 때 SKIPPED로 남아 CI 없이 머지된다. draft PR도 같은 이유로 건너뛰지 않고 실패시킨다.
+- ⚠️ **워크플로 `paths-ignore`를 없앴다.** 워크플로가 안 돌면 필수 체크가 보고되지 않아 문서만 바꾼 PR
+  (최근 머지 100건 중 2건)이 「Expected — Waiting for status」로 막힌다. 그런 PR은 `scope`가
+  `check=skip`으로 판정해 나머지 job을 건너뛴다(같은 범위: `*.md`·`docs/`·`.claude/`).
+- ⚠️ `gate` job의 `name`을 바꾸면 보호 설정의 체크 이름도 바꿔야 한다 — 어긋나면 모든 PR이 막힌다.
+- ⚠️ **`matrix-update.yml`(분기별)이 여는 PR은 CI가 안 돈다** — `GITHUB_TOKEN`으로 만든 PR은 워크플로를
+  트리거하지 않는다. 그 PR은 사람이 한 번 닫았다 다시 열면(`reopened`) CI가 돈다.
+- auto-merge(`gh pr merge --auto`)는 이제 「CI 통과 후 머지」로 동작한다. `scripts/ship.sh`는 필수 체크가
+  있는지 먼저 확인하고 예약한다(없으면 멈춤 — 보호가 사라지면 `--auto`는 다시 즉시 머지가 된다).
+
+```bash
+# 현재 설정 보기
+gh api repos/{owner}/{repo}/branches/master/protection --jq '{checks: .required_status_checks.checks, strict: .required_status_checks.strict, admins: .enforce_admins.enabled}'
+# 긴급 해제(CI 장애 등) — 끝나면 반드시 다시 켠다
+gh api -X DELETE repos/{owner}/{repo}/branches/master/protection
+# 다시 켜기
+gh api -X PUT repos/{owner}/{repo}/branches/master/protection --input - <<'EOF'
+{"required_status_checks":{"strict":false,"checks":[{"context":"CI 통과","app_id":15368}]},
+ "enforce_admins":true,"required_pull_request_reviews":null,"restrictions":null}
+EOF
+```
+
 ### 🔴 병목은 E2E가 아니라 vitest였다 — 전역 jsdom + 샤딩 부재 (2026-08-25)
 
 E2E를 6샤드로 나눈 뒤 **임계 경로가 `check` job으로 옮겨갔다**. 실측(run 32738876959):
@@ -265,18 +304,22 @@ pre-push에는 넣지 않는다 — 매 푸시에 붙으면 개발 흐름이 끊
 
 ## 머지 워크플로 — `scripts/ship.sh` (수시 수정 사이클)
 
-브랜치 → 커밋 → 푸시 → PR → 머지 → 브랜치 삭제 → master 동기화를 **한 명령**으로.
+브랜치 → 커밋 → 푸시 → PR → **머지 예약**을 한 명령으로(2026-12-11부터 — 종전에는 즉시 머지).
 
 ```bash
-scripts/ship.sh <branch> "<commit message>"          # 즉시 머지 + 원격/로컬 브랜치 삭제 + master 동기화
-scripts/ship.sh <branch> "<commit message>" --auto   # ⚠️ 이 저장소에서는 즉시 머지와 같다 (아래)
+scripts/ship.sh <branch> "<commit message>"   # 필수 체크 확인 → … → auto-merge 예약(CI 통과 후 GitHub이 머지)
 ```
 
 - **전제**: master에서 작업 변경분을 들고 실행(자동으로 새 브랜치 분기)하거나, 이미 `<branch>`에 있는 상태.
-- **진짜 게이트는 `git push` 시 pre-push(typecheck + lint + 범위 선택 테스트)뿐**. master에 브랜치 보호가 없어 **CI는 머지를 차단하지 않음** → 즉시 머지 모드는 CI를 기다리지 않는다. (2026-07-31부터 CI는 **PR에서만** 돌고 머지 후 push 실행은 없다 — 위 사용량 정책.)
+- **게이트 둘**: 푸시 때 pre-push(typecheck + lint + 범위 선택 테스트), 머지 때 필수 체크 「CI 통과」(위 「master 필수 체크」).
+- 스크립트는 머지를 기다리지 않는다. 머지 뒤 로컬 정리: `git checkout master && git pull --ff-only && git branch -d <branch>`.
+- 맨 처음에 master 필수 체크에 「CI 통과」가 있는지 확인하고, 없으면 **커밋 전에** 멈춘다 — 보호가 없으면 auto-merge가 즉시 머지이기 때문이다(아래 2026-08-23 실측).
 - repo 설정 `deleteBranchOnMerge: true`(원격 자동삭제) + `allowAutoMerge: true` 적용됨.
 
 ### 🔴 `--auto`는 「CI 통과 후 머지」가 아니다 — 실측 정정 (2026-08-23)
+
+> 📌 **2026-12-11 필수 체크를 켠 뒤로는 해당하지 않는다** — 아래는 브랜치 보호가 없던 때의 기록이다.
+> 보호를 다시 끄면 그대로 되살아난다.
 
 **종전 기재는 「CI 통과 후 자동 머지(감독 불필요)」였다. 틀렸다.** GitHub의 auto-merge는
 **머지를 막고 있는 것**(필수 상태 체크·필수 리뷰)이 있어야 예약된다. 이 저장소는 **master에
@@ -309,7 +352,7 @@ gh pr merge <n> --merge --delete-branch                            # 확인 후 
   유일한 관문이다. ⇒ **exit code가 아니라 롤업의 conclusion으로 판정할 것** —
   「전건 SUCCESS」 + `headRefOid` 일치를 확인하고, pending이면 확정될 때까지 폴링한다.
 - `gh pr merge --auto`를 **확인 목적으로도 부르지 말 것** — 그 호출 자체가 머지다.
-- 브랜치 보호를 켜면 `--auto`가 본래 의미대로 동작한다. 켜기 전까지 위 2단계가 정본이다.
+- 브랜치 보호를 켜면 `--auto`가 본래 의미대로 동작한다 → 2026-12-11에 켰다(위 「master 필수 체크」).
 - **lint 갭 해소(2026-07-31)**: pre-push가 이제 전체 `npm run lint`도 돌린다(26초). 종전의 "lint는 CI에서만" 갭은 없다.
 - **효율**: 작은 수정 여러 개를 한 브랜치에 모아 1회 ship → CI 실행 횟수↓.
 - `.claude/commands/`(로컬 개인 슬래시 커맨드)는 `.git/info/exclude`로 제외됨 → `git add -A` 오염 없음.
