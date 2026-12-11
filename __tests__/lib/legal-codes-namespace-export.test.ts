@@ -117,7 +117,8 @@ const MODULES: ReadonlyArray<{
     ns: inheritanceGift,
     minCitations: 190,
     // UNLISTED_STATUTORY_CAPITALIZATION_RATE — 상증칙 §17 환원율 수치 상수(간편평가 법정 10% 고정 · U-51)
-    symbols: ["INH", "GIFT", "VALUATION", "TAX_CREDIT", "EXEMPTION", "UNLISTED_STATUTORY_CAPITALIZATION_RATE"],
+    // GIFT_RULING — §45의3 일감몰아주기 해석례 근거 문구(재산세제과-4·-24·-228 등, 2026-12-11)
+    symbols: ["INH", "GIFT", "VALUATION", "TAX_CREDIT", "EXEMPTION", "UNLISTED_STATUTORY_CAPITALIZATION_RATE", "GIFT_RULING"],
   },
   {
     name: "acquisition",

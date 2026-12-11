@@ -32,7 +32,7 @@ export interface Sec14Ctx {
 }
 
 export type Sec14Eval =
-  | { applied: true; amount: number; viaName: string; stake: { numer: number; denom: number } }
+  | { applied: true; amount: number; viaName: string; viaIndex: number; stake: { numer: number; denom: number } }
   | { applied: false; reason: Sec14NotAppliedReason; viaName?: string; otherName?: string };
 
 /** 노드 표시명 — 상위 전용 법인은 `name`, 직접 주주 노드는 주주 행 이름. 내부 id는 쓰지 않는다 */
@@ -51,9 +51,10 @@ const FACT_KEYS_4: (keyof RcSec14n4Facts)[] = ["childCorpRelation", "noRulingHol
 const factsConfirmed = <F extends object>(facts: F | undefined, keys: (keyof F)[]): boolean =>
   !!facts && keys.every((k) => (facts as Record<string, unknown>)[k as string] === true);
 
-const stakeAmount = (p: RcSalesPartner, link: RcSec14Link<object>): number | undefined =>
+/** ⑭의 기준 매출액 `base`(= 매출액 − ⑩ 금액, 재산세제과-228)에 보유비율을 곱한다 — 비율 미입력(≤0)은 undefined(자동 안분 없음) */
+const stakeAmount = (base: number, link: RcSec14Link<object>): number | undefined =>
   link.stakeInPartner.numer > 0 && link.stakeInPartner.denom > 0
-    ? safeMultiplyThenDivide(p.salesAmount, link.stakeInPartner.numer, link.stakeInPartner.denom)
+    ? safeMultiplyThenDivide(base, link.stakeInPartner.numer, link.stakeInPartner.denom)
     : undefined;
 
 /** ⑭1호 매출처 판정 — 「제18항에 따른 간접출자법인인 특수관계법인」(⑱ 1호·2호·3호 중 하나) */
@@ -71,18 +72,18 @@ const viaIndex = (nodes: RcIntermediaryCorpItem[], id: string): number => nodes.
  * 각각 간접출자관계에 있는 경우로 한정한다」는 **수증자 단위**로 판정한다(`rulingPaths`: 이 수증자의 모든 간접출자관계).
  * ⚠️ 단서는 영 §34의3②의 「간접출자관계」(개인과 해당 법인 사이에 법인이 개재)를 쓰므로 ⑱ 간접출자법인일 것을 요구하지 않는다(V-12).
  */
-export function evalSec14n2(p: RcSalesPartner, ctx: Sec14Ctx, rulingPaths: OwnershipPath[]): Sec14Eval {
+export function evalSec14n2(p: RcSalesPartner, ctx: Sec14Ctx, rulingPaths: OwnershipPath[], base: number): Sec14Eval {
   const link = p.sec14n2;
   if (!link) return { applied: false, reason: "via_missing" };
   const via = viaIndex(ctx.nodes, link.viaCorpShareholderId);
   const viaName = via >= 0 ? nodeDisplayName(via, ctx.nodes, ctx.shareholders) : undefined;
   if (!factsConfirmed(link.facts, FACT_KEYS_2)) return { applied: false, reason: "unconfirmed", viaName };
   if (via < 0) return { applied: false, reason: "via_missing" };
-  const amount = stakeAmount(p, link);
+  const amount = stakeAmount(base, link);
   if (amount === undefined) return { applied: false, reason: "stake_missing", viaName };
   if (!rulingPaths.some((path) => path.corpChain?.includes(via)))
     return { applied: false, reason: "recipient_not_through_via", viaName };
-  return { applied: true, amount, viaName: viaName as string, stake: link.stakeInPartner };
+  return { applied: true, amount, viaName: viaName as string, viaIndex: via, stake: link.stakeInPartner };
 }
 
 /**
@@ -92,14 +93,14 @@ export function evalSec14n2(p: RcSalesPartner, ctx: Sec14Ctx, rulingPaths: Owner
  *   → (a) 지배주주등(self/relative 개인)의 수혜법인 직접 보유 · (b) 그 간접출자법인 외의 ⑱ 1호·2호 법인(= 영 §2의2①6호·7호 특수관계인)의
  *     수혜법인 직접 보유는 **명부로 판정**(보유는 직접·간접 구분 없이 「보유」 — V-3). 특수관계법인 쪽 보유는 입력이 없어 선언이다.
  */
-export function evalSec14n4(p: RcSalesPartner, ctx: Sec14Ctx, recipientPaths: OwnershipPath[]): Sec14Eval {
+export function evalSec14n4(p: RcSalesPartner, ctx: Sec14Ctx, recipientPaths: OwnershipPath[], base: number): Sec14Eval {
   const link = p.sec14n4;
   if (!link) return { applied: false, reason: "via_missing" };
   const via = viaIndex(ctx.nodes, link.viaCorpShareholderId);
   const viaName = via >= 0 ? nodeDisplayName(via, ctx.nodes, ctx.shareholders) : undefined;
   if (!factsConfirmed(link.facts, FACT_KEYS_4)) return { applied: false, reason: "unconfirmed", viaName };
   if (via < 0) return { applied: false, reason: "via_missing" };
-  const amount = stakeAmount(p, link);
+  const amount = stakeAmount(base, link);
   if (amount === undefined) return { applied: false, reason: "stake_missing", viaName };
   if (!ctx.cls.sec18[via]) return { applied: false, reason: "via_not_sec18", viaName };
   if (!recipientPaths.some((path) => path.corpChain?.includes(via)))
@@ -117,7 +118,7 @@ export function evalSec14n4(p: RcSalesPartner, ctx: Sec14Ctx, recipientPaths: Ow
       viaName,
       otherName: nodeDisplayName(other, ctx.nodes, ctx.shareholders),
     };
-  return { applied: true, amount, viaName: viaName as string, stake: link.stakeInPartner };
+  return { applied: true, amount, viaName: viaName as string, viaIndex: via, stake: link.stakeInPartner };
 }
 
 /** 미적용 사유 한 줄 안내(표시명만) — UI 계획 §6.3 */
@@ -140,6 +141,8 @@ export function sec14NotAppliedText(clause: 2 | 4, ev: Extract<Sec14Eval, { appl
       return "⑭4호 — 영 제30391호 부칙 제6조에 따라 2020.2.11. 이후 신고하는 분부터 적용되므로 이 사업연도에는 적용하지 않았습니다";
     case "ruling_holds_beneficiary":
       return "⑭4호 가목 — 지배주주등이 수혜법인의 주식등을 보유하고 있어 적용하지 않았습니다";
+    case "via_relationship_not_calculated":
+      return `⑭${clause}호 — 「${via}」를 경유하는 출자관계가 이 수증자의 계산 대상(간접출자법인 사슬·간접보유비율 1천분의 1 이상)에 없어 적용하지 않았습니다`;
     case "other_sec18_holds_beneficiary":
       return `⑭4호 가목 — 간접출자법인 「${via}」 외의 지배주주 특수관계인 「${ev.otherName ?? "(이름 없음)"}」이 수혜법인의 주식등을 보유하고 있어 적용하지 않았습니다`;
   }

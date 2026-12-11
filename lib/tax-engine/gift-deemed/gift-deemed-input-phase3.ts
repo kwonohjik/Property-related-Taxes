@@ -600,6 +600,13 @@ export interface RelatedCorpInput {
   fiscalYearEndDate?: string;
   /** 기업규모 — 비율 3종 분기 단일 분기점 */
   enterpriseSize: "small" | "medium" | "large";
+  /**
+   * 수혜법인이 내국법인이 아니거나(외국법인), 외국인이 의결권 있는 발행주식총수·출자총액의 100분의 50 이상을
+   * 소유한 외국인투자기업이라는 **사용자 사실 선언** — 상증령 §34의3① 본문의 지배주주 정의(내국법인[…제외])에서
+   * 제외되어 §45의3 증여의제이익이 없다(국세청 2026 신고안내 「수혜법인에서 제외되는 법인」). OFF·미전달 = 현행 계산.
+   * 엔진은 50%·30% 비율을 계산하지 않는다(선언 값만).
+   */
+  beneficiaryForeignExcluded?: boolean;
   /** 총 매출액(원) = §⑫ 분모 */
   totalSales: number;
   /** 세무조정 반영 후 영업손익(원) = §⑫1호 */

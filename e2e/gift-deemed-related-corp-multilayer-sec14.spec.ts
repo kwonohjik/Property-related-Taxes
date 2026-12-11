@@ -135,10 +135,11 @@ test("[E-1] 손자회사형 ⑭2호 — 갑 19,200,000 · 을 1,920,000 · 합 2
   await expect(page.getByTestId("rc-sec18-row-1")).toContainText("C법인");
   await expect(page.getByTestId("rc-sec18-row-1")).toContainText("⑱2호");
   await expect(page.getByTestId("rc-sec18-counted-1")).toHaveText("반영");
-  // ⑭ 카드 — 한국어 풀어쓰기 산식 + 해석례 고지
+  // ⑭ 카드 — 한국어 풀어쓰기 산식 + 출자관계별 적용 고지(「해석례 미확보」 고지는 생성 중단 — 책자 근거)
   await expect(page.getByTestId("rc-sec14-item-0-0")).toContainText("지주회사 「지주H」의 특수관계법인에 대한 주식보유비율 40.00%");
   await expect(page.getByTestId("rc-sec14-item-0-0")).toContainText("2,800,000,000원");
-  await expect(page.getByTestId("rc-sec14-interp-notice")).toContainText("해석례를 확보하지 못했으므로 확인이 필요합니다");
+  await expect(page.getByTestId("rc-sec14-clause24-notice")).toContainText("경유하는 출자관계에만 적용");
+  await expect(page.getByTestId("rc-sec14-interp-notice")).toHaveCount(0);
   await expect(page.getByTestId("rc-sec14-unconfirmed-notice")).toHaveCount(0);
 });
 
@@ -151,6 +152,7 @@ test("[E-1b] 사실 확인 1칸 OFF → 불성립 + 확인 필요 고지 (합 70
   await calc(page, dialog);
   await expect(page.getByTestId("deemed-result-value")).toContainText("70,400,000");
   await expect(page.getByTestId("rc-sec14-unconfirmed-notice")).toContainText("요건 확인이 끝나지 않은 매출처 1곳");
+  await expect(page.getByTestId("rc-sec14-clause24-notice")).toHaveCount(0);
   await expect(page.getByTestId("rc-sec14-interp-notice")).toHaveCount(0);
   await expect(page.getByTestId("rc-sec14-skip-0-0-2")).toContainText("⑭2호 미적용");
 });

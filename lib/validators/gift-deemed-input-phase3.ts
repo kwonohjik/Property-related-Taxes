@@ -289,6 +289,8 @@ export const relatedCorpSchema = z.object({
   preTaxAdjOperatingIncome: z.number().int(),
   taxableIncome: z.number().int().min(1),
   corporateTaxNet: z.number().int().min(0),
+  /** 외국법인·외국인투자기업 수혜법인 사실 선언(영 §34의3① 본문) — ⑫ strip 방지(빠지면 엔진 미도달) */
+  beneficiaryForeignExcluded: z.boolean().optional(),
   /** §⑮1호·2호 분모 — 수혜법인의 사업연도 말일 배당가능이익 (⑫ strip 방지) */
   distributableProfit: z.number().int().min(0).optional(),
   shareholders: z

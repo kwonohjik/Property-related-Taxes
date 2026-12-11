@@ -40,6 +40,7 @@
  *     추정으로 차단 범위를 넓히지 않는다.
  */
 
+import { GIFT_RULING } from "../legal-codes/inheritance-gift";
 import { addMonths } from "../utc-date";
 import { endOfMonth } from "../utc-date";
 import { isBefore } from "../utc-date";
@@ -130,4 +131,46 @@ export function resolveRcSec14n4Era(fiscalYearEndDate?: string): RcSec14n4Era {
     };
   }
   return { applicable: true };
+}
+
+// ── 외국법인의 «외국인 간주 제외» 30% 판정 — 간접 소유 포함 시점 ───────────────────
+
+/**
+ * 영 §34의3① 본문 괄호(수혜법인 제외 — 외국인투자기업·외국법인)의 「거주자 및 내국법인이 … 100분의 30 이상을 소유
+ * (조특령 §116의2⑫에 따라 계산한 간접으로 소유하는 부분을 포함한다)하는 외국법인은 외국인으로 보지 않는다」에서
+ * **간접 소유 포함**은 2019.2.12. 개정(영 제29533호) 신설이고, 부칙 제5조가 「이 영 시행 이후 **개시하는 사업연도분**부터」
+ * 적용하게 했다(KoreanLaw MCP 2026-12-11 본문·부칙 실측). 종전에는 직접 소유만(기획재정부 재산세제과-24, 2019.1.4.).
+ *
+ * 토글은 사용자 **사실 선언**이라 계산 게이트가 아니고 안내만 갈린다. 사업연도 개시일은 입력이 없으므로
+ * 종료일로 **확실한 구간만** 단정한다(이 파일 헤더의 규약 — 걸치는 구간은 고지):
+ *   종료일 < 2019-02-12   → 개시일 ≤ 종료일이므로 개시 전  → 직접 소유만
+ *   종료일 ≥ 2020-02-11   → 사업연도는 12개월 이하라 개시일 ≥ 종료일−1년+1일 ≥ 2019-02-12 → 간접 소유 포함
+ *   그 사이               → 개시일에 따라 달라짐 → 확인 필요
+ */
+export const RC_FOREIGN_INDIRECT_FROM_START = "2019-02-12";
+export const RC_FOREIGN_INDIRECT_CERTAIN_END = "2020-02-11";
+
+export type RcForeignTestBand = "direct_only" | "indirect_included" | "check_needed";
+
+/** 종료일 미전달이면 undefined(현행으로 보되 시기 안내 없음) */
+export function resolveRcForeignTestBand(fiscalYearEndDate?: string): RcForeignTestBand | undefined {
+  if (!fiscalYearEndDate) return undefined;
+  const d = fiscalYearEndDate.slice(0, 10);
+  if (d < RC_FOREIGN_INDIRECT_FROM_START) return "direct_only";
+  if (d >= RC_FOREIGN_INDIRECT_CERTAIN_END) return "indirect_included";
+  return "check_needed";
+}
+
+/** 토글 안내 문장 — UI hint와 결과 사유가 같은 문구를 쓴다 */
+export function rcForeignTestBandText(band: RcForeignTestBand | undefined): string | undefined {
+  switch (band) {
+    case "direct_only":
+      return `이 사업연도에는 «거주자·내국법인이 외국법인 지분의 100분의 30 이상 소유» 판단에 간접 소유를 넣지 않고 직접 소유만 봅니다(2019.2.12. 이후 개시 사업연도부터 간접 소유 포함 — ${GIFT_RULING.RC_FOREIGN_DIRECT}).`;
+    case "indirect_included":
+      return "이 사업연도에는 «거주자·내국법인이 외국법인 지분의 100분의 30 이상 소유» 판단에 조특령 §116의2⑫에 따른 간접 소유를 포함합니다(2019.2.12. 이후 개시 사업연도부터).";
+    case "check_needed":
+      return "간접 소유를 «100분의 30 이상 소유» 판단에 포함하는지는 사업연도 개시일(2019.2.12. 이후 개시분부터 포함)에 따라 달라집니다 — 확인 필요.";
+    default:
+      return undefined;
+  }
 }

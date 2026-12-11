@@ -23,6 +23,10 @@ const EXCLUDED_KEYS = new Set([
   "sec14ScopeInterpretationNotice",
   "sec14Items",
   "sec18Classification",
+  // 출자관계별 ⑭ 전환(2026-12-11)으로 새로 생기는 echo — 구 결과에는 없다
+  "relations",
+  "sec14Clause24Notice",
+  "sec14RemainderNotice",
 ]);
 
 function lcg(seed: number): () => number {
@@ -141,14 +145,14 @@ export function buildLegacyGrid(count: number, seed = 20261211): RelatedCorpInpu
   return out;
 }
 
-function stable(v: unknown): unknown {
-  if (Array.isArray(v)) return v.map(stable);
+function stable(v: unknown, excluded: ReadonlySet<string> = EXCLUDED_KEYS): unknown {
+  if (Array.isArray(v)) return v.map((x) => stable(x, excluded));
   if (v && typeof v === "object") {
     return Object.fromEntries(
       Object.entries(v as Record<string, unknown>)
-        .filter(([k, x]) => !EXCLUDED_KEYS.has(k) && x !== undefined)
+        .filter(([k, x]) => !excluded.has(k) && x !== undefined)
         .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-        .map(([k, x]) => [k, stable(x)]),
+        .map(([k, x]) => [k, stable(x, excluded)]),
     );
   }
   return v;
@@ -158,6 +162,16 @@ function stable(v: unknown): unknown {
 export function legacyDigest(run: () => unknown): string {
   try {
     const json = JSON.stringify(stable(run()));
+    return createHash("sha1").update(json).digest("hex").slice(0, 16);
+  } catch (e) {
+    return `THROW:${(e as Error).message.slice(0, 60)}`;
+  }
+}
+
+/** 제외 키 없는 전체 결과 digest — 신 엔진의 회귀 고정(snapshot.v2)용 */
+export function fullDigest(run: () => unknown): string {
+  try {
+    const json = JSON.stringify(stable(run(), new Set<string>()));
     return createHash("sha1").update(json).digest("hex").slice(0, 16);
   } catch (e) {
     return `THROW:${(e as Error).message.slice(0, 60)}`;

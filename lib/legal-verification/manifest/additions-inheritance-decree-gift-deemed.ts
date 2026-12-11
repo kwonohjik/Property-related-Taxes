@@ -218,6 +218,14 @@ export const INHERITANCE_DECREE_GIFT_DEEMED_ADDITIONS: VerificationRule[] = [
       // ⑱2호·3호(GIFT.RELATED_CORP_SEC18) — `related-corp-ownership-graph.ts`의 `classifySec18`이 이 문언 그대로 판정한다.
       "지배주주등 및 제1호에 해당하는 법인이 발행주식총수등의 100분의 50 이상을 출자하고 있는 법인",
       "제1호 및 제2호의 법인과 수혜법인 사이에 주식등의 보유를 통하여 하나 이상의 법인이 개재되어 있는 경우에는 해당 법인",
+      // 출자관계별 ⑭(GIFT.RELATED_CORP_SEC14) — `related-corp-relations.ts`가 이 문언 그대로 출자관계마다 추가 과세제외매출액을 계산한다.
+      "지배주주등의 출자관계별로 다음 각 호의 어느 하나에 해당하는 금액을 과세제외매출액에 포함하여 계산한다",
+      // 외국인투자기업·외국법인 수혜법인 제외(GIFT.RELATED_CORP_SEC1) — `related-corp-foreign.ts`(사용자 선언 토글)·`related-corp-era.ts` 3밴드.
+      "외국인투자기업으로서 같은 항 제1호에 따른 외국인이 해당 외국인투자기업의 의결권 있는 발행주식총수 또는 출자총액의 100분의 50 이상을 소유하는 법인은 제외한다",
+      "거주자 및 내국법인이 의결권 있는 발행주식총수 또는 출자총액의 100분의 30 이상을 소유",
+      // 화면 hint(자기주식 제외 · 중소·중견 정의 GIFT.RELATED_CORP_SEC6)가 인용하는 문언.
+      "발행주식총수등(자기주식과 자기출자지분은 제외한다)으로 나눈 비율",
+      "공시대상기업집단에 소속되지 아니하는 기업",
     ],
     keywordMode: "ALL",
   },

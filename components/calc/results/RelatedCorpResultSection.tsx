@@ -6,6 +6,12 @@ import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import type { DeemedGiftResult } from "@/lib/tax-engine/gift-deemed/types";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { Sec14DetailCard, Sec14Notices, Sec18ClassificationCard } from "./RelatedCorpSec14Cards";
+import { Sec14RelationCard } from "./RelatedCorpSec14RelationCard";
+import { RelatedCorpRelationCards } from "./RelatedCorpRelationCards";
+import { relationsUniform } from "./related-corp-relation-utils";
+import { GIFT } from "@/lib/tax-engine/legal-codes/inheritance-gift";
+import { rcForeignTestBandText } from "@/lib/tax-engine/gift-deemed/related-corp-era";
+import { resolveRcForeignTestBand } from "@/lib/tax-engine/gift-deemed/related-corp-era";
 
 /**
  * 분수를 **퍼센트로** 읽히게 한다 — 표 폭을 좌우하는 곳이라 원시 분수를 그대로 찍으면
@@ -39,6 +45,29 @@ export function RelatedCorpResultSection({
   // 행위시법 차단은 「과세요건 미충족」이 아니다 — 0으로 채운 상세표를 그리면 사용자가
   // 요건을 못 맞춘 것으로 오인한다. 사유는 DeemedGiftResultView의 「증여세 미적용」이 띄운다.
   if (result.eraBlocked) return null;
+  // 외국법인·외국인투자기업 선언 — 수혜법인 판정에서 빠지므로 과세요건·표를 계산하지 않았다. 「과세요건 미충족」으로 오해하지 않게
+  // 박스 하나만 그린다. 이 박스가 사유를 전한다(DeemedGiftResultView는 이 경우 붉은 「증여세 미적용」 문단을 내지 않는다).
+  if (result.beneficiaryExcluded) {
+    // 외국법인 «30% 소유» 판정의 간접 소유 포함 시기 안내(엔진 헬퍼 — 증여시기 `appliedLawDate` = 사업연도 종료일)
+    const bandText = rcForeignTestBandText(resolveRcForeignTestBand(result.appliedLawDate));
+    return (
+      <div
+        className="rounded-lg border border-sky-200 bg-sky-50/60 p-3 text-sm text-sky-800 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-200"
+        data-testid="rc-beneficiary-excluded-notice"
+      >
+        <p className="font-semibold">수혜법인에서 제외되는 법인입니다</p>
+        <p className="mt-1">
+          외국법인이거나 외국인이 의결권 있는 발행주식총수·출자총액의 100분의 50 이상을 소유한 외국인투자기업이라는 선언에 따라, 이 법인은{" "}
+          {GIFT.RELATED_CORP_SEC1}의 지배주주 판정 대상에서 빠지는 법인으로 보아 §45의3 과세요건과 증여의제이익을 계산하지 않았습니다.
+        </p>
+        {bandText && (
+          <p className="mt-1 text-xs" data-testid="rc-beneficiary-excluded-band">
+            {bandText}
+          </p>
+        )}
+      </div>
+    );
+  }
 
   // 지배주주등은 §45의3①상 이익을 「각각」 증여받은 것으로 보는 **독립 납세의무자**다.
   // 마법사 세션 1개 = 신고 1건이므로 선택된 1명만 이관한다(prefill과 같은 술어).
@@ -48,6 +77,9 @@ export function RelatedCorpResultSection({
   // §⑮ 배당공제 열은 **실제로 공제가 발생한 경우에만** 띄운다.
   //   배당이 없는 통상 사안(대다수)에서 열을 하나 더 늘리면 A4 인쇄에서 금액이 잘린다.
   const hasDividendDeduction = breakdown.some((r) => r.dividendDeduction > 0);
+
+  // 출자관계(직접·간접 경로)마다 달라지는 두 칸 — 관계 간 값이 다르면 숫자 대신 «관계별 상이»(아래 «출자관계별 계산 내역»에서 확인)
+  const hasRelations = breakdown.some((r) => (r.relations?.length ?? 0) > 0);
 
   const tradeRatio = result.tradeRatio ?? { numer: 0, denom: 1 };
   const normalTradeRatio = result.normalTradeRatio ?? { numer: 0, denom: 1 };
@@ -185,13 +217,15 @@ export function RelatedCorpResultSection({
               {breakdown.map((r, i) => (
                 <tr key={i} className="border-t border-emerald-100" data-testid={`rc-recipient-row-${i}`}>
                   <td className="py-1.5 pr-2 text-emerald-700 dark:text-emerald-300">{r.recipientName.trim() || "지배주주등"}</td>
-                  <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap">{formatKRW(r.pretaxProfit)}</td>
+                  <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap" data-testid={`rc-pretax-profit-${i}`}>
+                    {relationsUniform(r.relations, "pretaxProfit") ? formatKRW(r.pretaxProfit) : <span title="출자관계마다 과세제외매출액이 달라 세후영업이익이 다릅니다 — 아래 «출자관계별 계산 내역» 참조">관계별 상이 ↓</span>}
+                  </td>
                   <td
                     className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap"
-                    title={`정확분수 ${ratioCell(r.tradeRatioOver).raw}`}
+                    title={relationsUniform(r.relations, "tradeRatioOver") ? `정확분수 ${ratioCell(r.tradeRatioOver).raw}` : "출자관계마다 과세제외매출액이 달라 거래비율이 다릅니다 — 아래 «출자관계별 계산 내역» 참조"}
                     data-testid={`rc-trade-over-${i}`}
                   >
-                    {ratioCell(r.tradeRatioOver).pct}
+                    {relationsUniform(r.relations, "tradeRatioOver") ? ratioCell(r.tradeRatioOver).pct : "관계별 상이 ↓"}
                   </td>
                   <td
                     className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap"
@@ -242,7 +276,9 @@ export function RelatedCorpResultSection({
       </div>
       )}
 
-      <Sec14DetailCard breakdown={breakdown} />
+      {/* 신 결과(`relations` 있음)는 출자관계별 ⑭ 카드 + 출자관계별 계산 내역, 옛 저장 결과는 종전 카드 */}
+      {hasRelations ? <Sec14RelationCard breakdown={breakdown} /> : <Sec14DetailCard breakdown={breakdown} />}
+      <RelatedCorpRelationCards breakdown={breakdown} />
 
       {/* 보유비율 raw — 직접·간접 대칭 echo (RC-INDIRECT-ECHO). 헤더만 남는 빈 표를 막는다 (RC-5-e) */}
       {breakdown.length > 0 && (

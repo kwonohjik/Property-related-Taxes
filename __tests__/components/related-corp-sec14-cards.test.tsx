@@ -67,8 +67,15 @@ describe("결과 — 손자회사형 ⑭2호 적용 (C-15)", () => {
     expect(item).toContain("상증령 §34의3⑭2호");
     expect(getByTestId("rc-sec14-total-0").textContent).toContain("2,800,000,000원");
     expect(getByTestId("rc-sec14-total-1").textContent).toContain("출자관계별 추가 과세제외매출액(§⑭)");
-    expect(getByTestId("rc-sec14-interp-notice").textContent).toContain("해석례를 확보하지 못했으므로 확인이 필요합니다");
+    // 신 결과는 «해석례 미확보» 문구를 만들지 않는다(출자관계별 적용 — 책자 근거). 옛 저장 결과에만 박스가 남는다.
+    expect(queryByTestId("rc-sec14-interp-notice")).toBeNull();
+    expect(result.sec14Clause24Notice).toContain("경유하는 출자관계에만 적용");
     expect(queryByTestId("rc-sec14-unconfirmed-notice")).toBeNull();
+  });
+  it("옛 저장 결과(sec14ScopeInterpretationNotice 보유)는 종전 박스를 그대로 렌더한다", () => {
+    const old = { ...result, sec14ScopeInterpretationNotice: "…해석례를 확보하지 못했으므로 확인이 필요합니다" };
+    const { getByTestId } = render(<RelatedCorpResultSection result={old} />);
+    expect(getByTestId("rc-sec14-interp-notice").textContent).toContain("해석례를 확보하지 못했으므로 확인이 필요합니다");
   });
 });
 

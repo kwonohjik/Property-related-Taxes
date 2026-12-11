@@ -220,12 +220,15 @@ const b = (over: Partial<RcSalesPartner> = {}): RcSalesPartner => ({
 });
 
 describe("RC-J — §⑭1호 간접출자법인 매출 전액 과세제외", () => {
-  it("[J1-0] B법인을 §⑱ 간접출자법인으로 지정하면 30억 전액이 제외된다 → 541,890,000원", () => {
+  it("[J1-0] B법인을 §⑱ 간접출자법인으로 지정하면 30억 전액이 «B를 경유하는 출자관계에만» 제외된다 → 634,230,000원", () => {
     const off = calcRelatedCorpGift(inpJ([b(), D_12B, ETC_5B]));
     const on = calcRelatedCorpGift(inpJ([b({ intermediaryCorpShareholderId: "Bcorp" }), D_12B, ETC_5B]));
     expect(off.deemedGiftValue).toBe(680_400_000); // 종전 — 138,510,000원 과대
-    expect(on.deemedGiftValue).toBe(541_890_000);
-    expect(on.recipientBreakdown?.map((r) => r.subtotal)).toEqual([349_218_000, 192_672_000]);
+    // 종전(수증자 단위 — 직접 관계에도 30억 제외): 541,890,000 = [349,218,000, 192,672,000]. 출자관계별 손계산(세후 21.6억 · 총매출 200억 · 특관 150억 · 일반기업):
+    //  갑 직접 20%(E=0): 21.6억 × (75% − 5%) × 20% = 302,400,000 / 갑 B경유 9%(E=30억): 18.36억 × (120/170 − 5%) × 9% = 108,378,000
+    //  을 직접 10%: 151,200,000 / 을 B경유 6%: 72,252,000
+    expect(on.deemedGiftValue).toBe(634_230_000);
+    expect(on.recipientBreakdown?.map((r) => r.subtotal)).toEqual([410_778_000, 223_452_000]);
   });
 
   it("[J1-1] §⑱ 요건 미충족이면 지정해도 성립하지 않는다 (선택만으로 만들지 않는다)", () => {
@@ -281,8 +284,11 @@ describe("RC-J — §⑭1호 간접출자법인 매출 전액 과세제외", () 
         D_12B, ETC_5B,
       ]),
     );
-    // 갑: 1호 30억 vs 3호 3억 → 30억. 합산(33억)이 아니다.
-    expect(both.recipientBreakdown?.[0]?.additionalExclusion).toBe(3_000_000_000);
+    // 갑: B를 경유하는 출자관계는 1호 30억 vs 3호 3억 → 30억(합산 33억 아님). 직접 출자관계는 3호 3억만.
+    const [direct, viaB] = both.recipientBreakdown![0].relations!;
+    expect(viaB.sec14Exclusion).toBe(3_000_000_000);
+    expect(direct.sec14Exclusion).toBe(300_000_000);
+    expect(both.recipientBreakdown?.[0]?.additionalExclusion).toBe(300_000_000); // 대표값 = 직접 출자관계
   });
 
   it("[J1-5] ⑭3호만 있는 경우는 종전대로 × 보유비율", () => {

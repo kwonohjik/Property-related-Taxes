@@ -10,6 +10,7 @@ import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
+import { GIFT } from "@/lib/tax-engine/legal-codes/inheritance-gift";
 import type { DeemedFormState } from "./shared";
 import {
   makeRcShareholderRow,
@@ -19,10 +20,13 @@ import {
   type RcSalesRow,
   type RcExclusionTypeStr,
 } from "./deemed-form-state";
+import { resolveRcForeignTestBand } from "@/lib/tax-engine/gift-deemed/related-corp-era";
+import { rcForeignTestBandText } from "@/lib/tax-engine/gift-deemed/related-corp-era";
 import { RelatedCorpCorpNodes } from "./related-corp-corp-nodes";
 import { RelatedCorpSec14Block } from "./related-corp-sec14-block";
 import { intermediaryLabel, isRcGraphVisible, isRcSec14Visible, onShareholdersChange } from "./related-corp-node-ops";
 import { rcNewId as newId, rcSelectClass as selectClass, rcTextClass as textClass } from "./related-corp-form-styles";
+import { GIFT_RULING } from "@/lib/tax-engine/legal-codes/inheritance-gift";
 
 type SetFn = (patch: Partial<DeemedFormState>) => void;
 type Props = { form: DeemedFormState; set: SetFn };
@@ -62,6 +66,8 @@ export function RelatedCorpFields({ form, set }: Props) {
   const individualShareholders = form.rcShareholders.filter((s) => !s.isCorporate);
   // §⑩1호의 수혜법인 측 요건. ⑧·⑫가 **같은 술어**를 쓴다(3중 패턴).
   const sec10_1Allowed = form.rcEnterpriseSize === "small";
+  // 외국법인 «30% 소유» 판정의 간접 소유 포함 시점 안내 — 사업연도 종료일(공통 날짜)로 갈린다(엔진 헬퍼 그대로, 표시 전용)
+  const foreignBandText = rcForeignTestBandText(resolveRcForeignTestBand(form.giftDate));
 
   const summary = useMemo(() => {
     const totalSales = parseAmount(form.rcTotalSalesStr);
@@ -95,6 +101,31 @@ export function RelatedCorpFields({ form, set }: Props) {
     <div className="space-y-3">
       {/* ── 섹션 1: 수혜법인 기본 정보 [sky] ── */}
       <ToneCard tone="sky" sectionNum={1} title="수혜법인 기본 정보">
+        {/* 계산 순서상 가장 먼저 — «수혜법인에 해당하는가». 해당하지 않으면(외국법인·외국인투자기업) 아래 값은 쓰이지 않는다(검증은 유지). */}
+        <ToggleCard
+          tone="sky"
+          title="외국법인 또는 외국인이 50% 이상 소유한 외국인투자기업"
+          description="내국법인이 아니거나, 외국인이 의결권 있는 발행주식총수·출자총액의 100분의 50 이상을 소유한 외국인투자기업입니다 (상증령 §34의3①)"
+          checked={form.rcBeneficiaryForeign === true}
+          onCheckedChange={(v) => set({ rcBeneficiaryForeign: v })}
+          data-testid="rc-foreign-excluded"
+        >
+          <p className="text-caption text-muted-foreground" data-testid="rc-foreign-on-note">
+            선언하면 결과는 「수혜법인 제외」로 나오며 과세요건·증여의제이익은 계산하지 않습니다. 아래 입력은 종전대로 검증됩니다.
+          </p>
+        </ToggleCard>
+        <CollapsibleHintCard tone="sky" summary="외국인 판정 — 거주자·내국법인 30% 규정">
+          <p>
+            외국인에는 외국법인이 포함되지만, 거주자 및 내국법인이 의결권 있는 발행주식총수 또는 출자총액의 100분의 30 이상을 소유(조세특례제한법
+            시행령 §116의2⑫에 따라 계산한 간접 소유 포함)하는 외국법인은 외국인으로 보지 않습니다 ({GIFT.RELATED_CORP_SEC1}). 이 판정은 직접 하시고 결과만
+            선택하세요.
+          </p>
+          {foreignBandText && (
+            <p className="mt-1" data-testid="rc-foreign-band-note">
+              {foreignBandText}
+            </p>
+          )}
+        </CollapsibleHintCard>
         <RadioCardGroup
           name="rc-size"
           tone="sky"
@@ -107,6 +138,12 @@ export function RelatedCorpFields({ form, set }: Props) {
             { value: "large", label: "일반기업", testId: "rc-size-large" },
           ]}
         />
+        <CollapsibleHintCard tone="sky" summary="중소·중견기업 판정 기준">
+          <p>
+            중소기업은 「조세특례제한법」 제6조제1항의 중소기업으로서, 중견기업은 같은 법 시행령 제9조제4항에 따른 기업으로서 각각 「독점규제 및 공정거래에
+            관한 법률」 제31조의 공시대상기업집단에 소속되지 않는 기업만 해당합니다 ({GIFT.RELATED_CORP_SEC6}). 소속 기업은 일반기업을 선택하세요.
+          </p>
+        </CollapsibleHintCard>
         <CurrencyInput label="총 매출액" value={form.rcTotalSalesStr} onChange={(v) => set({ rcTotalSalesStr: v })} />
         <CurrencyInput
           label="세무조정 후 영업손익"
@@ -215,7 +252,11 @@ export function RelatedCorpFields({ form, set }: Props) {
                 ))}
               </select>
             </FieldCard>
-            <FieldCard label="직접지분" unit="%">
+            <FieldCard
+              label="직접지분"
+              unit="%"
+              hint="발행주식총수에서 자기주식·자기출자지분을 뺀 수로 보유 주식수를 나눈 비율입니다 (상증령 §34의3①1호) — 자기주식이 있으면 그만큼 커집니다"
+            >
               <DecimalInput value={row.directRatioPctStr} onChange={(v) => updShareholder(idx, { ...row, directRatioPctStr: v })} placeholder="지분율" />
             </FieldCard>
             <FieldCard label="주주 유형">
@@ -280,7 +321,10 @@ export function RelatedCorpFields({ form, set }: Props) {
               aria-label={`매출처 ${idx + 1} 이름`}
             />
             <CurrencyInput label="매출액" value={row.salesAmountStr} onChange={(v) => updSales(idx, { ...row, salesAmountStr: v })} />
-            <FieldCard label="특수관계 여부">
+            <FieldCard
+              label="특수관계 여부"
+              hint={`사업연도 중에 특수관계가 성립했어도 종료일 현재 특수관계법인이면 사업연도 전체 매출액을 입력합니다 (${GIFT_RULING.RC_PARTIAL_YEAR})`}
+            >
               <select
                 className={selectClass}
                 value={row.isRelated ? "y" : "n"}
@@ -345,6 +389,11 @@ export function RelatedCorpFields({ form, set }: Props) {
                 </select>
               </FieldCard>
             )}
+            {row.isRelated && (row.exclusionTypes.includes("sec10_2") || row.exclusionTypes.includes("sec10_3")) && (
+              <p className="text-caption text-muted-foreground" data-testid={`rc-sec10-holding-note-${idx}`}>
+                ⑩2호·3호의 «주식보유비율»은 직접보유비율과 간접보유비율의 합계입니다 ({GIFT_RULING.RC_HOLDING_RATIO})
+              </p>
+            )}
             {/* 🔴 RC-3-i: 영 §34의3⑩ 후단 「이 경우 다음 각 호에 동시에 해당하는 경우에는 더 큰
                 금액으로 한다」 — 종전에는 호가 스칼라라 「동시 해당」을 표현할 입력 경로가 아예
                 없었고, 엔진의 `Math.max`는 비교 대상이 영원히 하나였다(구별력 0).
@@ -374,7 +423,7 @@ export function RelatedCorpFields({ form, set }: Props) {
             {row.isRelated && row.exclusionTypes.includes("sec10_3") && (
               <FieldCard
                 label="수혜법인의 이 매출처 주식보유비율 (%)"
-                hint="§34의3⑩3호 — 이 매출처와 거래한 매출액에 그 비율을 곱한 금액만 과세제외됩니다 (50% 이상이면 ⑩2호)"
+                hint={`수혜법인이 이 매출처를 직접 보유하는 비율과 간접 보유하는 비율의 합계 (${GIFT_RULING.RC_HOLDING_RATIO}) — 50% 이상이면 ⑩2호`}
               >
                 <DecimalInput
                   value={row.beneficiaryStakePctStr}
