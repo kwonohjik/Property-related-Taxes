@@ -37,6 +37,7 @@ const SCOPE_REASON_TEXT: Record<SurchargeJudgmentScopeReason, string> = {
   no_house_roster: "보유 주택 정보가 없어 판정하지 않았습니다.",
   // MHS2612-MS-01
   demolished_before_balance: `매매특약에 따라 잔금청산 전에 주택을 멸실했고 매매계약이 2022.12.20. 이후라, 잔금청산일 현재 나대지를 양도한 것으로 봅니다(기획재정부 재산세제과-1543) — 주택을 양도할 때 적용하는 다주택 중과(${MULTI_HOUSE.SURCHARGE_RATE})는 판정하지 않습니다. 토지로서 비사업용 토지(${NBL.MAIN})인지는 이 화면이 판정하지 않으니 확인이 필요합니다.`,
+  usage_changed_before_balance: `매매특약에 따라 잔금청산 전에 주택을 주택 외 용도로 용도변경했고 매매계약이 2022.10.21.~2025.2.27.이라, 잔금청산일 현재 주택이 아닌 건물을 양도한 것으로 봅니다(기획재정부 재산세제과-1322) — 주택을 양도할 때 적용하는 다주택 중과(${MULTI_HOUSE.SURCHARGE_RATE})는 판정하지 않습니다.`,
 };
 
 const EXEMPT_OVERRIDES_SURCHARGE_LABEL = "비과세라 중과는 세액에 영향 없음";

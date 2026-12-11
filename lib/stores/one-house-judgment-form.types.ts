@@ -72,7 +72,7 @@ export const oneHouseJudgmentNonResidentDefaults: OneHouseJudgmentNonResidentFie
 };
 
 /**
- * 매매특약에 따른 잔금청산 전 주택 멸실 — **판정 메뉴 전용**(결정 #46).
+ * 매매특약에 따른 잔금청산 전 주택 멸실(결정 #46)·주택 외 용도 용도변경(집행기준 89-154-3) — **판정 메뉴 전용**.
  *
  * 🔑 비거주자 사실과 같은 이유로 계산기로 넘기지 않는다 — 계산기 엔진은 양도물건을 「주택」으로 다시 판정하므로, 넘기면
  *    판정 메뉴와 다른 답을 낸다. `toTransferFormPatch`가 이 키들을 뺀다. 넘길 때는 ⑧ 경고가 「단순토지로 입력」을 안내한다.
@@ -82,11 +82,17 @@ export interface OneHouseJudgmentDemolishedFields {
   demolishedBeforeBalance: boolean;
   /** 매매계약일 — 토글이 켜지면 필수(2022-12-20 이후 체결이면 양도일 현황으로 판정) */
   demolishedBeforeBalanceContractDate: string;
+  /** 매매특약에 따라 잔금청산 전에 주택을 주택 외 용도(상가 등)로 용도변경했다(집행기준 89-154-3 — 같은 이유로 판정 메뉴 전용) */
+  usageChangedBeforeBalance: boolean;
+  /** 매매계약일 — 토글이 켜지면 필수(2022-10-21 ~ 2025-02-27 체결이면 양도일 현황으로 판정) */
+  usageChangedBeforeBalanceContractDate: string;
 }
 
 export const oneHouseJudgmentDemolishedDefaults: OneHouseJudgmentDemolishedFields = {
   demolishedBeforeBalance: false,
   demolishedBeforeBalanceContractDate: "",
+  usageChangedBeforeBalance: false,
+  usageChangedBeforeBalanceContractDate: "",
 };
 
 /**

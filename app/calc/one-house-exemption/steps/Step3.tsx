@@ -46,6 +46,8 @@ import { winWinResidenceExemptForJudgment } from "@/lib/calc/one-house-extra-fac
 import { UsageConversionField } from "./UsageConversionField";
 import { judgmentUsageConversionStart } from "@/lib/calc/one-house-judgment-section-scope";
 import { judgmentDemolishedDeclared, judgmentDemolishedVisible } from "@/lib/calc/one-house-demolished";
+import { judgmentUsageChangedDeclared } from "@/lib/calc/one-house-usage-changed";
+import { judgmentUsageChangedVisible } from "@/lib/calc/one-house-usage-changed";
 import { isRegulatedByBjdCode } from "@/lib/tax-engine/data/regulated-areas";
 import { highValueThresholdForDisplay, oneRightHighValueThresholdForDisplay } from "@/lib/calc/high-value-threshold-display";
 import {
@@ -236,6 +238,37 @@ export function Step3({ form, onChange, menu = "one_house" }: Props) {
                     data-testid="one-house-demolished-contract-date"
                     value={form.demolishedBeforeBalanceContractDate}
                     onChange={(demolishedBeforeBalanceContractDate) => onChange({ demolishedBeforeBalanceContractDate })}
+                  />
+                </FieldCard>
+              </div>
+            )}
+          </ToggleCard>
+        )}
+        {/*
+          잔금 전 용도변경 특약(집행기준 89-154-3) — 판정 메뉴 전용. ⑤·④·⑧ 게이트: `judgmentUsageChangedVisible`·`judgmentUsageChangedDeclared`
+          (lib/calc/one-house-usage-changed.ts). 2022.10.21.~2025.2.27. 계약은 양도일 현황으로 판정한다(재산세제과-1322).
+        */}
+        {judgmentUsageChangedVisible(form) && (
+          <ToggleCard
+            data-testid="one-house-usage-changed"
+            checked={form.usageChangedBeforeBalance}
+            onCheckedChange={(usageChangedBeforeBalance) => onChange({ usageChangedBeforeBalance })}
+            title="매매특약에 따라 잔금청산 전에 주택을 상가 등 주택 외 용도로 용도변경합니다"
+            description="2022.10.21.~2025.2.27. 계약은 양도일(잔금청산일) 현황으로 판정해 주택 양도로 보지 않습니다(기획재정부 재산세제과-1322). 그 밖의 계약은 매매계약일 현재로 판정합니다(소득세법 시행령 §154①)."
+            tone="violet"
+          >
+            {judgmentUsageChangedDeclared(form) && (
+              <div className="pt-1">
+                <FieldCard
+                  field="usageChangedBeforeBalanceContractDate"
+                  label="매매계약일"
+                  required
+                  hint="주택 일부만 용도변경해 주택과 주택 외 부분의 면적 비교가 바뀌는 경우(겸용주택)는 이 판정이 다루지 않습니다 — 확인 필요"
+                >
+                  <DateInput
+                    data-testid="one-house-usage-changed-contract-date"
+                    value={form.usageChangedBeforeBalanceContractDate}
+                    onChange={(usageChangedBeforeBalanceContractDate) => onChange({ usageChangedBeforeBalanceContractDate })}
                   />
                 </FieldCard>
               </div>

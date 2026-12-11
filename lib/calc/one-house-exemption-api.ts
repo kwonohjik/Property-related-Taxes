@@ -46,6 +46,7 @@ import { judgmentContestedGiftedNewHouse } from "./one-house-judgment-new-house"
 import { toRentalHousingExceptionApi } from "./transfer-tax-api-rental-housing";
 import { buildNonResidentPayload } from "./one-house-non-resident";
 import { buildDemolishedPayload } from "./one-house-demolished";
+import { buildUsageChangedPayload } from "./one-house-usage-changed";
 import { buildOneHouseExtraFactsPayload } from "./one-house-extra-facts-payload";
 
 import { buildFinalHouseRestartPayload, judgmentFinalHouseRestartInScope } from "./final-house-restart";
@@ -278,6 +279,8 @@ export function buildOneHouseExemptionApiBody(
     ...buildNonResidentPayload(form),
     // 잔금 전 멸실 특약(판정 메뉴 전용, 결정 #46) — ⑤·⑧과 같은 게이트(`judgmentDemolishedDeclared`)
     ...buildDemolishedPayload(form),
+    // 잔금 전 용도변경 특약(판정 메뉴 전용, 집행기준 89-154-3) — ⑤·⑧과 같은 게이트(`judgmentUsageChangedDeclared`)
+    ...buildUsageChangedPayload(form),
     ...(form.generalHouseGiftedFromDecedentWithin2yr
       ? { generalHouseGiftedFromDecedentWithin2yr: true }
       : {}),

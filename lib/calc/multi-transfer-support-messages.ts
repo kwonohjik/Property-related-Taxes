@@ -35,6 +35,7 @@ export const MULTI_COMPANION_UNSUPPORTED_MESSAGE = "한 건 내 다자산 일괄
 /** API 전용 — 비거주자 사실은 1세대1주택 판정 메뉴만 받는다(화면은 계산기로 넘기지 않는다). */
 export const MULTI_NON_RESIDENT_UNSUPPORTED_MESSAGE = "비거주자 입력은 1세대1주택 비과세 판정 메뉴에서만 지원됩니다.";
 export const MULTI_DEMOLISHED_UNSUPPORTED_MESSAGE = "잔금 전 멸실 특약 입력은 1세대1주택 비과세 판정 메뉴에서만 지원됩니다.";
+export const MULTI_USAGE_CHANGED_UNSUPPORTED_MESSAGE = "잔금 전 용도변경 특약 입력은 1세대1주택 비과세 판정 메뉴에서만 지원됩니다.";
 /** 합산은 세율군을 다시 계산하면서 §98 20% 단일세율·§98의3계 단기세율 배제를 잃는다(anchor `multi-block-reason-rate-special`). */
 export const MULTI_RATE_SPECIAL_REDUCTION_UNSUPPORTED_MESSAGE =
   "미분양·신축주택 감면(조특법 §98·§98의2~§98의8·§99·§99의2·§99의3)은 단건 계산기에서만 지원됩니다. " +

@@ -86,6 +86,7 @@ const PIPELINE_STAGE_KEYS: Record<string, string[]> = {
   applyOneRightVerdict: [],
   applyNonResidentVerdict: ["121-2-pre2020-non-resident-right-unverified", "121-2-pre2010-non-resident-unverified"],
   applyDemolishedBeforeBalanceVerdict: [Demolished.DEMOLISHED_BEFORE_BALANCE_UNVERIFIED_ID],
+  applyUsageChangedBeforeBalanceVerdict: [], // 용도변경 사유는 「적용되지 않은 특례」 채널(표 밖) — 판정 보류 고지를 내지 않는다
   applyLandOnlyHouseholdVerdict: [], // 다른 세대 사유는 「적용되지 않은 특례」 채널(표 밖) · 같은 세대 합가일 고지는 2026-11-23 지웠다
 };
 
