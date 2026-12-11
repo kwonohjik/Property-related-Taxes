@@ -7,6 +7,7 @@
  * 2-B (2026-05-29): 수증자(Heir) select 추가 — doneeId + isHeir 동시 동기화.
  * [B+C] 2026-06-07: 과세표준 산정 방식(B)·증여 당시 미성년 토글(C) 추가.
  *   sub-components: GiftTaxBaseModeBlock, MinorAtGiftToggleBlock (800줄 정책 준수).
+ * 2026-12-11 (RO2612 별건 M): 수증자 드롭다운·상속 모드 세액 칸·§30 특례 카드를 GiftRowDoneeSelect·GiftRowInheritanceTaxField·GiftRowSpecialTypeCard로 분리(동작 변경 없음).
  */
 
 import { useState } from "react";
@@ -16,13 +17,11 @@ import {
 } from "@/components/calc/inputs/CurrencyInput";
 import { DateInput } from "@/components/ui/date-input";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
-import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import {
   DONOR_RELATION_LABELS,
   DONOR_RELATION_LIST,
   GIFT_DONOR_LABELS,
   GIFT_DONOR_LIST,
-  donorSummaryLabel,
 } from "@/components/calc/prior-gift/meta";
 import type {
   PriorGift,
@@ -45,7 +44,6 @@ import { isReplaceablePriorGiftBaseTax } from "@/lib/calc/prior-gift-auto-tax";
 import { isUserEnteredPriorGiftBaseTax } from "@/lib/calc/prior-gift-auto-tax";
 import { isUserEnteredPriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
 import { isInheritancePriorGiftMarriageBirthEligible } from "@/lib/calc/prior-gift-marriage-birth-rule";
-import { SPECIAL_PRIOR_AUTO_TAX_NOTE } from "@/lib/calc/special-treatment-era-rule";
 import { isAutoPriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
 import { applySpecialPriorGiftTaxMigration } from "@/lib/calc/prior-gift-auto-tax";
 import { specialPriorGiftDirectTaxReason } from "@/lib/calc/prior-gift-auto-tax";
@@ -56,12 +54,14 @@ import { GiftRowSameDonorBlock } from "@/components/calc/prior-gift/GiftRowSameD
 import { GiftRowMarriageBirthBlock } from "@/components/calc/prior-gift/GiftRowMarriageBirthBlock";
 import { MinorAtGiftToggleBlock } from "@/components/calc/prior-gift/MinorAtGiftToggleBlock";
 import { GiftRowBesshiSection } from "@/components/calc/prior-gift/GiftRowBesshiSection";
-import { GiftRowSpecialNotices } from "@/components/calc/prior-gift/GiftRowSpecialNotices";
+import { GiftRowSpecialTypeCard } from "@/components/calc/prior-gift/GiftRowSpecialTypeCard";
+import type { PriorGiftSpecialTypeOption } from "@/components/calc/prior-gift/GiftRowSpecialTypeCard";
+import { GiftRowDoneeSelect } from "@/components/calc/prior-gift/GiftRowDoneeSelect";
+import { GiftRowInheritanceTaxField } from "@/components/calc/prior-gift/GiftRowInheritanceTaxField";
 import { GiftRowPre1999Notice } from "@/components/calc/prior-gift/GiftRowGiftAmounts";
 import { GiftRowDateNotice } from "@/components/calc/prior-gift/GiftRowDateNotice";
 import { GiftRowTaxBaseBlock } from "@/components/calc/prior-gift/GiftRowGiftAmounts";
 import { GiftRowGenerationSkipBlock } from "@/components/calc/prior-gift/GiftRowGiftAmounts";
-import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { hasUserEditedFields } from "@/components/calc/prior-gift/meta";
 import { PRIOR_GIFT_NET_AMOUNT_HINT } from "@/components/calc/prior-gift/meta";
 
@@ -300,6 +300,34 @@ export function GiftRowEditor({
     set(isCorporate ? { corporateGiftComputedTax: amount } : { giftTaxPaid: amount });
   }
 
+  // §30 과세특례 구분 라디오 onChange
+  function handleSpecialTypeChange(v: PriorGiftSpecialTypeOption) {
+    const typePatch: Partial<PriorGift> = {
+      specialTreatmentType: v === "none" ? undefined : v,
+      // 특례 타입 초기화 시 priorSpecialTaxPaid도 초기화
+      ...(v === "none" ? { priorSpecialTaxPaid: undefined } : {}),
+    };
+    // 상속세 모드 — 일반 산식 ↔ 특례 산식이 바뀌므로 기납부 증여세 자동값을 다시 계산한다.
+    // 이력 채움 행·직접 입력값은 덮지 않는다 — 바꾸기 전 행으로 판정(수정하면 sourceCalculationId가 지워진다).
+    const recompute =
+      !showGiftPhaseA &&
+      !isCorporate &&
+      siblings !== undefined &&
+      !gift.sourceCalculationId &&
+      (!gift.giftTaxPaid || isAutoPriorGiftTax(siblings, index));
+    set({ ...typePatch, ...(recompute ? computeTaxPatch({ ...gift, ...typePatch }) : {}) });
+  }
+
+  // 특례 행 세액 칸 onChange — 증여세 모드: 그 회차 납부 특례세액 / 상속세 모드: 기납부 증여세(수동 수정 → 자동 덮어쓰기 차단)
+  function handleSpecialTaxChange(v: string) {
+    if (showGiftPhaseA) {
+      set({ priorSpecialTaxPaid: parseAmount(v) || undefined });
+      return;
+    }
+    setUserTouchedTax(true);
+    set({ giftTaxPaid: parseAmount(v) });
+  }
+
   return (
     <div
       className={
@@ -449,65 +477,9 @@ export function GiftRowEditor({
        * doneeId 선택 시 isHeir·beneficiaryType·doneeRelation + 자동계산 세액 도출.
        * orphan(Step1 삭제) 가드: matchedHeir 없으면 amber 안내 + select value="".
        */}
-      {showIsHeir && (heirs ?? []).length > 0 && (() => {
-        const matchedHeir = (heirs ?? []).find((h) => h.id === gift.doneeId);
-        return (
-          <div className="space-y-1">
-            <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">
-              수증자 (상속인·수유자·법인)
-            </label>
-            <select
-              data-testid="gift-donee-select"
-              value={matchedHeir ? gift.doneeId : ""}
-              onChange={(e) => handleDoneeSelect(e.target.value)}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <option value="">선택 안 함 (인별 배부 생략)</option>
-              {(heirs ?? []).map((h) => (
-                <option key={h.id} value={h.id}>
-                  {donorSummaryLabel(h)}
-                  {h.name ? ` (${h.name})` : ""}
-                  {h.relation !== "corporate" && !deriveIsHeirFromHeir(h)
-                    ? " — 비상속인"
-                    : ""}
-                </option>
-              ))}
-            </select>
-
-            {/* ④ 요약 배지 (read-only) — doneeId 선택 + 매칭 Heir 존재 */}
-            {gift.doneeId && matchedHeir && (
-              <div
-                data-testid="gift-donee-summary"
-                className="rounded-md bg-violet-50 dark:bg-violet-900/20 border border-violet-200 dark:border-violet-700 px-3 py-2 text-caption text-violet-700 dark:text-violet-300"
-              >
-                {donorSummaryLabel(matchedHeir)}
-                {matchedHeir.name ? ` (${matchedHeir.name})` : ""}
-                {" · "}
-                {deriveBeneficiaryTypeFromHeir(matchedHeir) === "heir"
-                  ? "상속인 · §13①1호 10년 합산"
-                  : "비상속인 · §13①2호 5년 합산"}
-              </div>
-            )}
-
-            {/* ④' orphan 안내 — doneeId 있으나 매칭 Heir 삭제됨 */}
-            {gift.doneeId && !matchedHeir && (
-              <p
-                data-testid="gift-donee-orphan"
-                className="text-caption text-amber-700 dark:text-amber-400"
-              >
-                ⚠️ 지정한 수증자가 상속인 목록에서 삭제되었습니다 — 수증자를 다시 선택하세요.
-              </p>
-            )}
-
-            {/* 미선택 안내 */}
-            {!gift.doneeId && (
-              <p className="text-caption text-sky-700 dark:text-sky-400">
-                ⓘ 수증자를 지정하면 상속인별 배부표 ② 사전증여 열에 반영됩니다. (미지정 시 합산만)
-              </p>
-            )}
-          </div>
-        );
-      })()}
+      {showIsHeir && (heirs ?? []).length > 0 && (
+        <GiftRowDoneeSelect gift={gift} heirs={heirs ?? []} onSelect={handleDoneeSelect} />
+      )}
 
       {/* ⑤ 상속인에게 증여 토글 + ⑥ 수증인과의 관계 — 상속세 모드 doneeId 미선택 시에만 (수동 경로).
        * isHeir(§13 게이트)가 doneeRelation(§53 관계)보다 위 — 사용자 지적 반영.
@@ -603,52 +575,19 @@ export function GiftRowEditor({
       {/* §53의2 혼인·출산 증여재산공제 — 상속세 모드 전용. 노출 조건(수증자 관계·증여일)은 블록 안 */}
       {showIsHeir && <GiftRowMarriageBirthBlock gift={gift} set={set} />}
 
-      {/* 세액 입력란 — 자동계산(수정 가능). 영리법인은 §3의2② 산출세액 상당액, 그 외는 기납부 증여세.
+      {/* 세액 입력란 — 자동계산(수정 가능). 영리법인은 §3의2② 산출세액 상당액, 그 외는 기납부 증여세(§28 증여세액공제용).
        * userTouchedTax 미터치 시 giftAmount·doneeRelation 변경마다 자동 재계산. 수동 수정 시 고정.
-       * ★ 진입 fallback(phase2-후속): 영리법인 cgct 미설정(undefined)이고 가액 있으면, onChange 트리거 없이도
-       *   표시값을 autoComputePriorGiftTax로 derive (기존 데이터·진입 시점 빈칸 해소). store mirror 아님(표시 전용).
-       *   계산 정합은 lib/calc/inheritance-api.ts API fallback이 동일 산식으로 보장(mirror 3중). */}
-      {/* 기납부 증여세 — 상속세 모드 전용(§28 증여세액공제용).
-       *  증여세 모드는 §58이 ⑦(computedTax)을 쓰므로 미사용 → 숨김. */}
-      {!showGiftPhaseA && (() => {
-        const corpNeedsFallback =
-          isCorporate &&
-          (gift.corporateGiftComputedTax === undefined ||
-            gift.corporateGiftComputedTax <= 0) &&
-          (gift.giftAmount ?? 0) > 0 &&
-          !userTouchedTax;
-        const taxValue = corpNeedsFallback
-          ? autoComputePriorGiftTax(gift.giftAmount ?? 0, gift.doneeRelation, gift.giftDate)
-          : isCorporate
-            ? gift.corporateGiftComputedTax ?? 0
-            : displayGiftTaxPaid;
-        const showAutoBadge = !userTouchedTax && !historyTaxLocked && taxValue > 0 && specialDirectTaxReason === null;
-        return (
-          <div className="space-y-1">
-            <CurrencyInput
-              label={
-                isCorporate
-                  ? "⑩a 상속인외 증여세 산출세액"
-                  : "기납부 증여세 (자동·수정 가능)"
-              }
-              value={taxValue > 0 ? String(taxValue) : ""}
-              onChange={handleTaxAmountChange}
-              hint={
-                isCorporate
-                  ? "영리법인 증여세는 비과세(§4의2③). §28 증여세액공제의 증여세 산출세액 상당액 — 증여일·증여재산가액·관계로 자동 산출(수정 가능)."
-                  : "§28 증여세액공제 계산 — 증여일·증여재산가액·수증자 관계로 자동 산출(수정 가능). 이 증여 전 합산기간(10년, 1999.1.1. 전 증여는 5년) 안에 피상속인에게서 받은 앞 증여가 있으면 상속개시 10년 전 증여라도 함께 입력하세요. 앞 증여와 합산한 세액에서 앞 회차 세액을 뺀 값으로 계산합니다(서면4팀-1833)."
-              }
-            />
-            {showAutoBadge && (
-              <p className="text-caption text-emerald-700 dark:text-emerald-400">
-                {gift.specialTreatmentType && !isCorporate
-                  ? SPECIAL_PRIOR_AUTO_TAX_NOTE
-                  : "🧮 자동계산 (증여재산가액 − 증여일의 §53 공제 → §56 세율 · 같은 수증자의 앞 증여가 있으면 합산 세액 − 앞 회차 세액). 직접 입력 시 자동 갱신 중지."}
-              </p>
-            )}
-          </div>
-        );
-      })()}
+       * 상속세 모드 전용 — 증여세 모드는 §58이 ⑦(computedTax)을 쓰므로 숨김. 진입 fallback은 GiftRowInheritanceTaxField. */}
+      {!showGiftPhaseA && (
+        <GiftRowInheritanceTaxField
+          gift={gift}
+          userTouchedTax={userTouchedTax}
+          historyTaxLocked={historyTaxLocked}
+          displayGiftTaxPaid={displayGiftTaxPaid}
+          specialDirectTaxReason={specialDirectTaxReason}
+          onChange={handleTaxAmountChange}
+        />
+      )}
 
       {/* §28① 단서 전단 — 증여세 부과제척기간 만료(국기법 §26의2④⑤) 시 증여세액공제 제외.
        *  상속세 모드·비영리법인 전용(영리법인은 증여세 비과세라 §28 대상 아님). */}
@@ -668,73 +607,18 @@ export function GiftRowEditor({
        * donor·⑤·⑦·할증·⑫ 블록(§47 카드)은 showGiftPhaseA 단독 유지(상속 모드 숨김).
        */}
       {(showGiftPhaseA || showSpecialType) && (
-        <ToneCard tone="emerald" sectionNum="§30" title="이 사전증여의 조특법 과세특례 여부" bodyClassName="space-y-2">
-          <RadioCardGroup<"none" | "startup" | "family_business">
-            name={`priorGiftSpecialType-${index}`}
-            tone="emerald"
-            layout="inline"
-            value={gift.specialTreatmentType ?? "none"}
-            onChange={(v) => {
-              const typePatch: Partial<PriorGift> = {
-                specialTreatmentType: v === "none" ? undefined : (v as "startup" | "family_business"),
-                // 특례 타입 초기화 시 priorSpecialTaxPaid도 초기화
-                ...(v === "none" ? { priorSpecialTaxPaid: undefined } : {}),
-              };
-              // 상속세 모드 — 일반 산식 ↔ 특례 산식이 바뀌므로 기납부 증여세 자동값을 다시 계산한다.
-              // 이력 채움 행·직접 입력값은 덮지 않는다 — 바꾸기 전 행으로 판정(수정하면 sourceCalculationId가 지워진다).
-              const recompute =
-                !showGiftPhaseA &&
-                !isCorporate &&
-                siblings !== undefined &&
-                !gift.sourceCalculationId &&
-                (!gift.giftTaxPaid || isAutoPriorGiftTax(siblings, index));
-              set({ ...typePatch, ...(recompute ? computeTaxPatch({ ...gift, ...typePatch }) : {}) });
-            }}
-            options={[
-              { value: "none", label: "일반 증여" },
-              { value: "startup", label: "창업자금 §30의5" },
-              { value: "family_business", label: "가업승계 §30의6" },
-            ]}
-          />
-          <GiftRowSpecialNotices
-            gift={gift}
-            heirs={heirs}
-            showGiftPhaseA={showGiftPhaseA}
-            showSpecialType={showSpecialType}
-            specialDirectTaxReason={specialDirectTaxReason}
-            pre2020OtherDoneeNotice={pre2020OtherDoneeNotice}
-          />
-          {/* 기납부 특례세액 — 특례 타입 선택 시 노출 (증여세 모드: §30의5①후단 차감 / 상속세 모드: §30의5⑩ 공제 분자) */}
-          {gift.specialTreatmentType && (
-            <CurrencyInput
-              label={
-                showGiftPhaseA
-                  ? "그 회차에 납부한 특례세액 (기납부 특례세액 차감용)"
-                  : "기납부 증여세 (§30의5⑩ — 자동·수정 가능)"
-              }
-              value={
-                showGiftPhaseA
-                  ? (gift.priorSpecialTaxPaid && gift.priorSpecialTaxPaid > 0
-                      ? String(gift.priorSpecialTaxPaid)
-                      : "")
-                  : (displayGiftTaxPaid > 0 ? String(displayGiftTaxPaid) : "")
-              }
-              onChange={(v) =>
-                showGiftPhaseA
-                  ? set({ priorSpecialTaxPaid: parseAmount(v) || undefined })
-                  : (() => {
-                      setUserTouchedTax(true);
-                      set({ giftTaxPaid: parseAmount(v) });
-                    })()
-              }
-              hint={
-                showGiftPhaseA
-                  ? "§30의5①후단 합산 시 기납부 특례세액 차감 (합산기준특례산출세액 − 기납부액 합계, 음수면 0)."
-                  : "§30의5⑩ — 증여 당시 납부한 창업자금·가업승계 증여세액 (안분 없이 상속세 산출세액에서 직접 전액 공제, 초과환급 없음). 기납부 증여세 란에서 입력한 값과 동일합니다."
-              }
-            />
-          )}
-        </ToneCard>
+        <GiftRowSpecialTypeCard
+          gift={gift}
+          index={index}
+          heirs={heirs}
+          showGiftPhaseA={showGiftPhaseA}
+          showSpecialType={showSpecialType}
+          specialDirectTaxReason={specialDirectTaxReason}
+          pre2020OtherDoneeNotice={pre2020OtherDoneeNotice}
+          displayGiftTaxPaid={displayGiftTaxPaid}
+          onTypeChange={handleSpecialTypeChange}
+          onSpecialTaxChange={handleSpecialTaxChange}
+        />
       )}
 
       {/* 세대생략 할증 — 증여세 모드 전용, §30 다음 독립 배치 (구 §47 카드에서 분리).
