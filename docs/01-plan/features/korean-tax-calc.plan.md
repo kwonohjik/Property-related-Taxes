@@ -57,7 +57,7 @@
 |-------|-----------|---------|
 | Frontend | Next.js 15 (App Router) | SSR/SSG, SEO, UI (React 19, Turbopack) |
 | UI Library | shadcn/ui + Tailwind CSS v4 | 컴포넌트 시스템 |
-| Form / Validation | react-hook-form + zod | 다단계 폼 관리 + 입력값 유효성 검증 |
+| Form / Validation | zustand + `lib/calc/{tax}-validate.ts` · Zod(Route Handler) | 다단계 폼 상태 + 입력값 유효성 검증 |
 | State Management | zustand | StepWizard 전역 상태 관리 (sessionStorage 연동) |
 | Date | date-fns | 보유기간·거주기간 계산, 세율 시점 조회 |
 | Decimal | 정수 연산 (원 단위 변환) | 부동소수점 오류 방지 — 금액을 원(정수) 단위로 변환 후 계산 |
@@ -297,7 +297,7 @@ __tests__/
 - [ ] Next.js 15 프로젝트 초기화 (App Router, TypeScript 5.x strict, ESLint, Prettier, Turbopack)
 - [ ] Supabase 프로젝트 생성 및 환경변수 설정 (.env.local)
 - [ ] shadcn/ui + Tailwind CSS v4 설치 및 테마 설정
-- [ ] 핵심 라이브러리 설치: `react-hook-form`, `zod`, `zustand`, `date-fns`
+- [ ] 핵심 라이브러리 설치: `zod`, `zustand`, `date-fns`
 - [ ] 테스트 환경 설정: `vitest` + `@testing-library/react` + `Playwright`
 - [ ] DB 스키마 생성 — `tax_rates`, `standard_prices`, `users`, `calculations`
 - [ ] Supabase RLS 정책 설정

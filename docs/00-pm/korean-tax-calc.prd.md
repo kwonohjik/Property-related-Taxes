@@ -141,7 +141,7 @@
 |-------|-----------|---------|
 | Frontend | Next.js 15 (App Router) | SSR/SSG, SEO, UI (React 19, Turbopack) |
 | UI Library | shadcn/ui + Tailwind CSS v4 | 컴포넌트 시스템 |
-| Form / Validation | react-hook-form + zod | 다단계 폼 관리 + 입력값 유효성 검증 |
+| Form / Validation | zustand + `lib/calc/{tax}-validate.ts` · Zod(Route Handler) | 다단계 폼 상태 + 입력값 유효성 검증 |
 | State Management | zustand | StepWizard 전역 상태 관리 (sessionStorage 연동) |
 | Date | date-fns | 보유기간·거주기간 계산, 세율 시점 조회 |
 | Decimal | 정수 연산 (원 단위 변환) | 부동소수점 오류 방지 — 모든 금액을 원(정수) 단위로 변환 후 계산, 세율 적용 시에만 소수 연산 후 즉시 반올림 |
@@ -318,7 +318,7 @@ lib/
   database.types.ts                # Supabase CLI 자동 생성 타입
 components/
   calc/
-    StepWizard.tsx                 # 공통 단계별 입력 마법사 (react-hook-form + zustand)
+    StepWizard.tsx                 # 공통 단계별 입력 마법사 (zustand)
     TransferTaxForm.tsx
     InheritanceTaxForm.tsx
     GiftTaxForm.tsx

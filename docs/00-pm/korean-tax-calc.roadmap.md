@@ -58,7 +58,7 @@
 | Framework | Next.js 15 (App Router, Turbopack) | React 19 지원, 향상된 캐싱 모델, 2026 Q3 안정 버전 |
 | 세율 시딩 범위 | `transfer`만 (나머지는 해당 Phase에서) | 미사용 데이터 선투입 방지, 세법 변동 대응 |
 | 기준시가 | 수동 입력 (v1.4에서 API 자동 조회 전환) | 기준시가 API 연동 복잡성을 MVP에서 분리 |
-| 폼 관리 | react-hook-form + zod | 6가지 세금 × 다단계 폼의 복잡한 유효성 검증 |
+| 폼 관리 | zustand + `lib/calc/{tax}-validate.ts` · Zod(Route Handler) | 6가지 세금 × 다단계 폼의 복잡한 유효성 검증 |
 | 상태 관리 | zustand + sessionStorage persist | 새로고침/이탈 시 입력 데이터 유실 방지, StepWizard 전역 상태 |
 | 날짜 계산 | date-fns | 보유기간·거주기간·세율 시점 조회 정밀 계산 |
 | Rate limiting | Upstash Redis + @upstash/ratelimit | 비인증 사용자 API 남용 방지 |
