@@ -237,6 +237,17 @@ ubuntu-latest(26.04) 러너 이미지에 등록된 `packages.microsoft.com/ubunt
 `E: Unable to locate package fonts-unifont`(xfonts-cyrillic·fonts-ipafont-gothic 등) → `exited with code: 100`. 실패 샤드 로그에는 `apt-get update`의 Get/Hit 줄이 하나도 없다(「Reading package lists...」만 두 번 — 저장소 0개). #4208 E2E 12/12 · 같은 날 다른 PR 12/12, 둘 다 이미지 `20261207.23`. **같은 이미지의 다른 샤드 7개는 통과**했고 재실행도 통과 → 이미지 고정으로는 못 막는다. 처음 의심한 「Microsoft 제거 단계가 기본 저장소 파일까지 지움」은 이 샤드 대조로 **기각**.
 추정: 첫 부팅 cloud-init이 apt 저장소를 다시 쓰는 중이었다 — runner-images `install-ms-repos.sh`가 첫 apt 사용 전 `timeout 120 cloud-init status --wait`를 하는 이유와 같다. 같은 대기를 넣고 지운 파일·저장소 목록을 로그에 남긴다(`ci.yml` 12샤드·`e2e-changed` · `law-api-health.yml`). **다음에 같은 오류가 나면 그 목록으로 원인을 확정**할 것.
 
+### 🔁 Playwright 설치는 실패하면 3회 재시도 (2026-12-11 — 재발 대비)
+
+위 두 apt 실패는 모두 「러너 한 대에서 한 번」이었고 재실행하면 통과했다. cloud-init 대기를 넣은 뒤 CI 28회 동안 재발은 0건이지만 원인이 추정이라, 일시 실패를 샤드 탈락 대신 재시도로 흡수한다. 저장소 준비와 설치를 `scripts/ci-playwright-install.sh` 하나로 합쳤다(`ci.yml` 12샤드·`e2e-changed`·`law-api-health.yml`이 같이 쓴다). 실패하면 30초 뒤 저장소 준비부터 다시 하고 최대 3회까지 한다. 재시도가 일어나면 PR에 `::warning::` 주석이 남는다. **그 주석이 보이면 같은 로그의 cloud-init 상태와 `sources.list.d` 목록으로 원인을 확정**할 것.
+
+| 검토한 대안 | 결론 | 이유 |
+|---|---|---|
+| Playwright 공식 컨테이너 | 안 씀 | 설치는 샤드당 22~25초뿐인데, 컨테이너는 이미지 내려받기, `@playwright/test`와 이미지 버전 동기화, 글꼴·렌더 환경 변경(E2E 2,574건 재검증)을 함께 들여온다 |
+| `ubuntu-24.04` 고정 | 안 씀 | 12-10 실패는 같은 이미지에서 샤드 하나만 났다 — 이미지를 고정해도 못 막는다 |
+
+재시도로도 반복 실패하면(경고가 PR마다 보이면) 그때 컨테이너를 다시 검토한다.
+
 ### ⚡ 타입체크는 TypeScript 7(네이티브) — ESLint·`next build`는 TypeScript 6 (2026-12-11)
 
 `npm run typecheck`(pre-push·CI `check`)는 `@typescript/native`(= `typescript@7.0.2`)의 `tsc`를 쓴다. `typescript`는 `@typescript/typescript6`(6.0.x) 별칭 — `eslint-config-next`의 typescript-eslint가 TS 6 컴파일러 API를 요구해서다(Next 문서 `config/eslint.md` 「With TypeScript 7」 방식 그대로).
