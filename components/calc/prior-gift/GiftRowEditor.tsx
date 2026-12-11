@@ -249,15 +249,17 @@ export function GiftRowEditor({
   // §53 공제가 없어(§53 「거주자가 … 증여를 받은 경우」, 거주자에 영리법인 미포함 — §4의2①1호) 과세표준 상당액은 가액이다(§55①4호,
   // 감정평가 수수료가 없는 경우). ⑩a를 직접 친 행은 computeTaxPatch가 조기 반환해 영리법인 분기가 돌지 않으므로 여기서 비운다.
   // 영리법인 행에는 모드 라디오·과세표준 칸이 없다(GiftTaxBaseModeBlock 게이트) — 옛 저장분에 남은 「직접 입력」 모드도 함께 지운다(IG-065).
+  // 과세표준 없이 모드만 남은 행(IG-065 전 자연인 「직접 입력」 행을 법인으로 바꾼 저장분)도 지운다 — 남으면 ⑧ 「직접 입력 모드」에 막힌다.
   // 불변식: 영리법인 patch는 computeTaxPatch 영리법인 분기의 giftTaxBase·priorGiftTaxBaseInputMode 정리와 같아야 한다.
-  const staleTaxBaseReset: Partial<PriorGift> =
-    showGiftPhaseA || gift.giftTaxBase == null
-      ? {}
-      : isCorporate
+  const staleTaxBaseReset: Partial<PriorGift> = showGiftPhaseA
+    ? {}
+    : isCorporate
+      ? gift.giftTaxBase != null || gift.priorGiftTaxBaseInputMode !== undefined
         ? { giftTaxBase: undefined, priorGiftTaxBaseInputMode: undefined }
-        : gift.priorGiftTaxBaseInputMode === undefined
-          ? { priorGiftTaxBaseInputMode: "auto", giftTaxBase: undefined }
-          : {};
+        : {}
+      : gift.giftTaxBase != null && gift.priorGiftTaxBaseInputMode === undefined
+        ? { priorGiftTaxBaseInputMode: "auto", giftTaxBase: undefined }
+        : {};
 
   // 증여재산가액 onChange — 가액 반영 후 자동 세액 재계산 (단일 set)
   //   증여세 모드: ⑤·⑦ prefill(store commit) / 상속세 모드: 기납부 증여세 자동계산

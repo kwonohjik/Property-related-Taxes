@@ -445,6 +445,23 @@ describe("[N] 영리법인 이력 행 — 가액을 고치면 불러온 과세�
     expect(inhFinalTax([row], 5 * EOK, HEIRS_C)).toBe(18_430_000);
   });
 
+  it("옛 저장분 잔재 — 과세표준 없이 「직접 입력」 모드만 남은 영리법인 행(IG-065 전 자연인 manual 행 → 법인 전환)도 모드를 비워 ⑧ 「직접 입력 모드」 차단이 풀린다: 토지 5억 18,430,000", async () => {
+    // IG-065(de7418719, 2026-09-11) 전 computeTaxPatch 영리법인 분기는 과세표준만 비우고 모드는 남겼다. ⑩a를 직접 친 행은
+    // computeTaxPatch가 조기 반환하므로 가액 onChange의 staleTaxBaseReset이 모드를 비워야 한다(리뷰 지적 — 과세표준 유무와 무관).
+    const legacy = { ...corpHistoryRow(), doneeId: "corp-1", giftTaxBase: undefined, corporateGiftComputedTax: 33_000_000, priorGiftTaxSource: "manual", priorGiftTaxBaseInputMode: "manual" } as PriorGift;
+    expect(inhFinalTax([{ ...legacy, giftAmount: 3.1 * EOK }], 5 * EOK, HEIRS_C)).toMatch(/^⑧ 직접 입력 모드/);
+    const on = vi.fn();
+    render(<Harness heirs={HEIRS_C} initial={[legacy]} onChange={on} />);
+    const d = await open();
+    expect(d.querySelector('input[name^="priorGiftTaxBaseInputMode"]')).toBeNull();
+    amt(d, 3.1 * EOK);
+    const row = last(on)[0];
+    expect(row.giftTaxBase).toBeUndefined();
+    expect(row.priorGiftTaxBaseInputMode).toBeUndefined();
+    expect(row.corporateGiftComputedTax).toBe(33_000_000);
+    expect(inhFinalTax([row], 5 * EOK, HEIRS_C)).toBe(18_430_000);
+  });
+
   it("대조군(종전과 같음): ⑩a를 치지 않은 자동 상태 — computeTaxPatch 영리법인 분기가 ⑩a 52,000,000과 함께 과세표준을 비운다", async () => {
     const on = vi.fn();
     render(<Harness heirs={HEIRS_C} initial={[corpHistoryRow()]} onChange={on} />);
