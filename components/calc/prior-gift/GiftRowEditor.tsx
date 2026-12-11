@@ -42,6 +42,8 @@ import {
 import { isReplaceablePriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
 import { autoComputePriorGiftTaxInList } from "@/lib/calc/prior-gift-auto-tax";
 import { isReplaceablePriorGiftBaseTax } from "@/lib/calc/prior-gift-auto-tax";
+import { isUserEnteredPriorGiftBaseTax } from "@/lib/calc/prior-gift-auto-tax";
+import { isUserEnteredPriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
 import { isInheritancePriorGiftMarriageBirthEligible } from "@/lib/calc/prior-gift-marriage-birth-rule";
 import { SPECIAL_PRIOR_AUTO_TAX_NOTE } from "@/lib/calc/special-treatment-era-rule";
 import { isAutoPriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
@@ -118,12 +120,15 @@ export function GiftRowEditor({
 
   // 세액 입력란(giftTaxPaid·corporateGiftComputedTax 공통) 사용자 수동 수정 여부 — 자동 덮어쓰기 차단.
   // 카드-local useState (showAutoBadge가 render에 영향 → ref 아닌 state. useEffect→store 미러링 아님).
-  const [userTouchedTax, setUserTouchedTax] = useState(false);
+  // 대화상자를 닫으면 언마운트돼 초기화되므로 초기값은 저장값 판정(지연 초기화) — 다시 열어도 직접 친 값을 덮지 않는다(RO2612 별건 L1).
+  const [userTouchedTax, setUserTouchedTax] = useState(() =>
+    !showGiftPhaseA && (siblings && index < siblings.length ? isUserEnteredPriorGiftTax(siblings, index) : isUserEnteredPriorGiftTax([gift], 0)),
+  );
 
   // 증여세 모드 ⑤·⑦ prefill 수동 수정 여부 — 자동 덮어쓰기 차단.
-  // 이력 채움 행(sourceCalculationId)은 초기 true로 prefill이 이력 ⑤·⑦을 덮지 않게 보호 (R6).
+  // 이력 채움 행(sourceCalculationId)은 초기 true로 prefill이 이력 ⑤·⑦을 덮지 않게 보호 (R6). 신고서에서 옮긴 ⑤·⑦도 초기 true(별건 L1).
   const [userTouchedBaseTax, setUserTouchedBaseTax] = useState(
-    Boolean(gift.sourceCalculationId),
+    () => Boolean(gift.sourceCalculationId) || isUserEnteredPriorGiftBaseTax(gift),
   );
 
   const isCorporate = gift.beneficiaryType === "corporate";
@@ -179,7 +184,7 @@ export function GiftRowEditor({
 
   /**
    * 증여일 onChange — §53 한도가 증여일마다 달라 추정값을 다시 계산한다.
-   * 이력에서 채운 행과, 어느 시기의 추정값도 아닌 값(신고서에서 옮긴 값)은 덮지 않는다.
+   * 이력에서 채운 행과, 어느 시기의 추정값도 아닌 값(신고서에서 옮긴 값)은 덮지 않는다. 가액 경로와 달리 자동 채움 표지는 보지 않는다 — 낡은 자동 채움 값은 ⑧ 조건 3이 막고 그 안내대로 가액을 다시 입력하면 갱신(의도된 차이, 별건 L1).
    */
   function handleGiftDateChange(giftDate: string) {
     const next = { ...gift, giftDate };

@@ -491,3 +491,37 @@ export function isReplaceablePriorGiftBaseTax(
     );
   });
 }
+
+// ─── 다시 연 편집 대화상자의 「사용자가 친 값」 판정 (RO2612 별건 L1) ───
+// GiftRowEditor의 지역 플래그는 마운트마다 초기화된다. 초기값을 저장값으로 판정해야 대화상자를 닫았다 다시 연 뒤
+// 가액·증여자·관계 수정이 신고서에서 옮긴 ⑤·⑦·기납부를 단건 추정값으로 덮지 않는다. ⑤·⑦·기납부는 그 회차에 신고·결정된
+// 사실값이고(상증법 §58①·§28① 「증여 당시의 … 증여세산출세액」), 화면은 가액 입력 실수 정정인지 그 회차 경정인지 가릴 수 없다.
+
+/**
+ * 증여세 모드 ⑤·⑦이 사용자가 친 값(신고서·이력 값)인가 — 자동 채움 표지가 없고 어느 시기의 추정값도 아니다.
+ * 표지 항: 지금 추정과 다른 낡은 자동 채움 값은 가액을 다시 입력하면 갱신된다(⑧ `prefilledPriorRoundIssue` 조건 3 안내).
+ * 증여일 경로는 `isReplaceablePriorGiftBaseTax`만 본다 — 그 값을 덮지 않고 ⑧ 조건 3에 맡긴다.
+ * 한계(구조적): 사용자가 친 값이 어느 시기 추정값과 우연히 같으면 자동값으로 본다.
+ */
+export function isUserEnteredPriorGiftBaseTax(g: PriorGift): boolean {
+  return !g.baseTaxPrefilled && !isReplaceablePriorGiftBaseTax(g, g.donor, g.giftAmount ?? 0);
+}
+
+/**
+ * 상속세 모드 기납부 증여세(영리법인은 §3의2② 산출세액 상당액)가 사용자가 친 값인가.
+ *   - 이력 링크(sourceCalculationId)·이력 표지(모드 미설정 + giftTaxBase — K4-1과 같은 표지) → false: 결정 H 1-1대로 가액·관계를
+ *     고치면 다시 계산한다. 남은 결함(결정 L1-1, 의도된 동작 아님): 이 표지 행에 사용자가 기납부를 직접 친 값도 false다 —
+ *     저장값에 구별 표지가 없다.
+ *   - 영리법인: 0·빈칸은 false(진입 자동값 복원), 그 밖에는 어느 시기 추정값도 아니면 true.
+ *   - 그 밖: 목록 갱신(`refreshAggregatedPriorGiftTaxes`)과 같은 `isAutoPriorGiftTax`의 반대. 남은 결함(결정 L1-2, 의도된 동작 아님):
+ *     예전 산식으로 채운 자동값도 true다 — 상속 모드에는 자동 채움 표지가 없다.
+ */
+export function isUserEnteredPriorGiftTax(gifts: PriorGift[], index: number): boolean {
+  const g = gifts[index];
+  if (g.sourceCalculationId) return false;
+  if (g.priorGiftTaxBaseInputMode === undefined && g.giftTaxBase != null) return false;
+  if (g.beneficiaryType === "corporate") {
+    return !isReplaceablePriorGiftTax(g.corporateGiftComputedTax, g.giftAmount ?? 0, g.doneeRelation);
+  }
+  return !isAutoPriorGiftTax(gifts, index);
+}
