@@ -136,3 +136,43 @@ describe("외국인투자기업·외국법인 토글 (E-6) — ④ 전송·⑫ �
     expect(validateDeemedInput({ ...f, rcTotalSalesStr: "" })).not.toBeNull();
   });
 });
+
+describe("⑩3호 «수혜법인의 이 매출처 주식보유비율» — ⑧과 ⑫(서버)가 같은 술어로 막는다 (누락·0·50% 이상, ④ 반올림 경계 포함)", () => {
+  const withStake = (stake: string): DeemedFormState => form({ ...salesB(["sec10_3"], "n3", false), beneficiaryStakePctStr: stake } as Sales);
+  const wire = (f: DeemedFormState) => JSON.parse(JSON.stringify(buildDeemedGiftInput(f))) as Rec;
+
+  it.each([
+    ["누락(빈 칸)", ""],
+    ["0", "0"],
+    ["50(⑩2호 구간)", "50"],
+    ["100", "100"],
+    ["0.004 → ④가 numer 0으로 반올림", "0.004"],
+    ["49.996 → ④가 5000(=50%)으로 반올림", "49.996"],
+  ])("비정상 %s: ⑧도 막고 ⑫도 막는다", (_n, stake) => {
+    const f = withStake(stake);
+    expect(validateDeemedInput(f)).not.toBeNull();
+    expect(deemedGiftInputSchema.safeParse(wire(f)).success).toBe(false);
+  });
+
+  it.each(["0.01", "30", "49.99"])("정상 %s%: ⑧도 ⑫도 통과한다", (stake) => {
+    const f = withStake(stake);
+    expect(validateDeemedInput(f)).toBeNull();
+    expect(deemedGiftInputSchema.safeParse(wire(f)).success).toBe(true);
+  });
+
+  it("서버 직접 호출(API body): ⑩3호인데 beneficiaryStakeInPartner 누락·0·≥50%는 400 — 종전엔 통과해 70,400,000 / 0으로 조용히 계산됐다", () => {
+    const body = (st: unknown) => {
+      const b = wire(withStake("30"));
+      if (st === undefined) delete b.salesPartners[0].beneficiaryStakeInPartner;
+      else b.salesPartners[0].beneficiaryStakeInPartner = st;
+      return b;
+    };
+    expect(deemedGiftInputSchema.safeParse(body(undefined)).success).toBe(false);
+    expect(deemedGiftInputSchema.safeParse(body({ numer: 0, denom: 10_000 })).success).toBe(false);
+    expect(deemedGiftInputSchema.safeParse(body({ numer: 5_000, denom: 10_000 })).success).toBe(false);
+    expect(deemedGiftInputSchema.safeParse(body({ numer: 4_999, denom: 10_000 })).success).toBe(true);
+    // ⑩3호가 아닌 매출처(보유비율 칸이 없다)는 이 규칙을 타지 않는다
+    const none = wire(form(salesB([], "n3", false)));
+    expect(deemedGiftInputSchema.safeParse(none).success).toBe(true);
+  });
+});

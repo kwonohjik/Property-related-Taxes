@@ -40,6 +40,7 @@
  *     추정으로 차단 범위를 넓히지 않는다.
  */
 
+import { GIFT_RULING } from "../legal-codes/inheritance-gift";
 import { addMonths } from "../utc-date";
 import { endOfMonth } from "../utc-date";
 import { isBefore } from "../utc-date";
@@ -164,7 +165,7 @@ export function resolveRcForeignTestBand(fiscalYearEndDate?: string): RcForeignT
 export function rcForeignTestBandText(band: RcForeignTestBand | undefined): string | undefined {
   switch (band) {
     case "direct_only":
-      return "이 사업연도에는 «거주자·내국법인이 외국법인 지분의 100분의 30 이상 소유» 판단에 간접 소유를 넣지 않고 직접 소유만 봅니다(2019.2.12. 이후 개시 사업연도부터 간접 소유 포함 — 재산세제과-24).";
+      return `이 사업연도에는 «거주자·내국법인이 외국법인 지분의 100분의 30 이상 소유» 판단에 간접 소유를 넣지 않고 직접 소유만 봅니다(2019.2.12. 이후 개시 사업연도부터 간접 소유 포함 — ${GIFT_RULING.RC_FOREIGN_DIRECT}).`;
     case "indirect_included":
       return "이 사업연도에는 «거주자·내국법인이 외국법인 지분의 100분의 30 이상 소유» 판단에 조특령 §116의2⑫에 따른 간접 소유를 포함합니다(2019.2.12. 이후 개시 사업연도부터).";
     case "check_needed":

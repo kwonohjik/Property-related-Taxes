@@ -6,6 +6,7 @@ import { describe, it, expect } from "vitest";
 import { calcRelatedCorpGift } from "@/lib/tax-engine/gift-deemed/related-corp";
 import { isRcSec14Candidate, RC_SEC10_PARTIAL_TYPES } from "@/lib/tax-engine/gift-deemed/related-corp-helpers";
 import type { RelatedCorpInput } from "@/lib/tax-engine/gift-deemed/types";
+import { build, corpRow, eul, facts2, gap, byung, link, partnersBC } from "./_fixtures/related-corp-multilayer-builders";
 import { bookCase2, bookCase2Write, multiLevel, mlPartnersA, mlPartnersB, r, simpleS1 } from "./_fixtures/related-corp-per-relation-cases";
 
 type Res = ReturnType<typeof calcRelatedCorpGift>;
@@ -169,5 +170,54 @@ describe("⑮2호 — «수증자가 직접 보유한 법인» 묶음 이익에�
     expect(k.relations!.map((x) => x.dividendDeduction)).toEqual([0, 7_875_000, 0]); // 직접 · [A](묶음 첫 행) · [A,B]
     expect(k.subtotal).toBe(450_000_000 + 472_500_000 - 7_875_000);
     expect(k.relations!.reduce((a, x) => a + x.net, 0)).toBe(k.subtotal);
+  });
+});
+
+describe("V-2 잔여 각주 — ⑩3호 잔여에서 나온 금액이 ⑭1·2·4호로 «채택»됐을 때만 (사용자 결정)", () => {
+  // c0 구조(갑 H 50%·을 H 20% 경유 · H→수혜 60%) + 매출처 B 70억에 ⑩3호(수혜법인 30%) + ⑭2호(H 경유 40%) + ⑭3호(갑·을 보유비율)
+  const run = (stakes: Record<string, number>, n2Stake = 40) =>
+    calcRelatedCorpGift(
+      build(
+        [gap(), eul(), corpRow("H", 60), byung(40)],
+        [{ id: "H", stake: 60, owners: [["gap", 50], ["eul", 20]] }],
+        partnersBC({ types: ["sec10_3"], beneficiaryStake: 30, rulingStakes: stakes, sec14n2: link("H", n2Stake, facts2) }),
+      ),
+    );
+
+  it("⑭3호(60%)가 ⑭2호(40%)를 이기면 각주 없음 — 재산세제과-228이 명시한 사안", () => {
+    const r = run({ gap: 60, eul: 60 });
+    expect(r.recipientBreakdown![0].relations![0].sec14Items[0].appliedClause).toBe(3);
+    expect(r.sec14RemainderNotice).toBeUndefined();
+  });
+  it("같은 금액(⑭2호 60% = ⑭3호 60%)이면 3호만으로도 같은 결과라 각주 없음", () => {
+    expect(run({ gap: 60, eul: 60 }, 60).sec14RemainderNotice).toBeUndefined();
+  });
+  it("⑭2호(40%)가 ⑭3호(30%)를 이기면 각주 — ⑭2호가 ⑩3호 잔여에 적용됐다", () => {
+    const r = run({ gap: 30, eul: 30 });
+    expect(r.recipientBreakdown![0].relations![0].sec14Items[0].appliedClause).toBe(2);
+    expect(r.sec14RemainderNotice).toContain("⑭1호·2호·4호에 같은 방식을 적용한 것은 확인이 필요");
+  });
+  it("⑩ 없는 매출처에서 ⑭2호가 이겨도 각주 없음(⑩ 잔여가 아니다)", () => {
+    const r = calcRelatedCorpGift(
+      build([gap(), eul(), corpRow("H", 60), byung(40)], [{ id: "H", stake: 60, owners: [["gap", 50], ["eul", 20]] }], partnersBC({ sec14n2: link("H", 40, facts2) })),
+    );
+    expect(r.recipientBreakdown![0].relations![0].sec14Items[0].appliedClause).toBe(2);
+    expect(r.sec14RemainderNotice).toBeUndefined();
+  });
+});
+
+describe("⑭1호 후보의 viaCorpName — 엔진이 간접출자법인 표시명을 채운다(UI 대체 로직은 폴백)", () => {
+  it("사례2: 모든 출자관계의 1호 후보에 「A법인」 — 경유하지 않는 직접 관계(미적용)에도 채워진다", () => {
+    const k = rowOf(calcRelatedCorpGift(bookCase2()), "甲");
+    const [direct, viaA] = k.relations!;
+    expect(viaA.sec14Items[0].candidates.find((c) => c.clause === 1)).toMatchObject({ viaCorpName: "A법인", amount: 4_000_000_000 });
+    expect(direct.sec14Items[0].candidates.find((c) => c.clause === 1)).toMatchObject({ viaCorpName: "A법인", amount: 0 });
+  });
+  it("⑱ 비해당(지정만 한) 법인도 이름은 채우고 미적용 사유를 단다", () => {
+    const input = bookCase2();
+    input.intermediaryCorps = [{ corpShareholderId: "A", stakeInBeneficiary: r(36), owners: [{ individualId: "kap", ratio: r(20) }] }]; // 甲 20% < 30%
+    const c1 = rowOf(calcRelatedCorpGift(input), "甲").relations![0].sec14Items[0].candidates.find((c) => c.clause === 1)!;
+    expect(c1.viaCorpName).toBe("A법인");
+    expect(c1.notApplied).toContain("간접출자법인");
   });
 });

@@ -26,6 +26,7 @@ import { RelatedCorpCorpNodes } from "./related-corp-corp-nodes";
 import { RelatedCorpSec14Block } from "./related-corp-sec14-block";
 import { intermediaryLabel, isRcGraphVisible, isRcSec14Visible, onShareholdersChange } from "./related-corp-node-ops";
 import { rcNewId as newId, rcSelectClass as selectClass, rcTextClass as textClass } from "./related-corp-form-styles";
+import { GIFT_RULING } from "@/lib/tax-engine/legal-codes/inheritance-gift";
 
 type SetFn = (patch: Partial<DeemedFormState>) => void;
 type Props = { form: DeemedFormState; set: SetFn };
@@ -322,7 +323,7 @@ export function RelatedCorpFields({ form, set }: Props) {
             <CurrencyInput label="매출액" value={row.salesAmountStr} onChange={(v) => updSales(idx, { ...row, salesAmountStr: v })} />
             <FieldCard
               label="특수관계 여부"
-              hint="사업연도 중에 특수관계가 성립했어도 종료일 현재 특수관계법인이면 사업연도 전체 매출액을 입력합니다 (서면법규과-1487, 2012.12.14.)"
+              hint={`사업연도 중에 특수관계가 성립했어도 종료일 현재 특수관계법인이면 사업연도 전체 매출액을 입력합니다 (${GIFT_RULING.RC_PARTIAL_YEAR})`}
             >
               <select
                 className={selectClass}
@@ -390,7 +391,7 @@ export function RelatedCorpFields({ form, set }: Props) {
             )}
             {row.isRelated && (row.exclusionTypes.includes("sec10_2") || row.exclusionTypes.includes("sec10_3")) && (
               <p className="text-caption text-muted-foreground" data-testid={`rc-sec10-holding-note-${idx}`}>
-                ⑩2호·3호의 «주식보유비율»은 직접보유비율과 간접보유비율의 합계입니다 (기획재정부 재산세제과-4, 2016.1.4.)
+                ⑩2호·3호의 «주식보유비율»은 직접보유비율과 간접보유비율의 합계입니다 ({GIFT_RULING.RC_HOLDING_RATIO})
               </p>
             )}
             {/* 🔴 RC-3-i: 영 §34의3⑩ 후단 「이 경우 다음 각 호에 동시에 해당하는 경우에는 더 큰
@@ -422,7 +423,7 @@ export function RelatedCorpFields({ form, set }: Props) {
             {row.isRelated && row.exclusionTypes.includes("sec10_3") && (
               <FieldCard
                 label="수혜법인의 이 매출처 주식보유비율 (%)"
-                hint="수혜법인이 이 매출처를 직접 보유하는 비율과 간접 보유하는 비율의 합계 (재산세제과-4, 2016.1.4.) — 50% 이상이면 ⑩2호"
+                hint={`수혜법인이 이 매출처를 직접 보유하는 비율과 간접 보유하는 비율의 합계 (${GIFT_RULING.RC_HOLDING_RATIO}) — 50% 이상이면 ⑩2호`}
               >
                 <DecimalInput
                   value={row.beneficiaryStakePctStr}

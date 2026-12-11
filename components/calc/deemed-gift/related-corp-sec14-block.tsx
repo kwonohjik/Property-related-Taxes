@@ -19,6 +19,7 @@ import type { RcSec14n2Facts } from "@/lib/tax-engine/gift-deemed/related-corp-s
 import type { RcSec14n4Facts } from "@/lib/tax-engine/gift-deemed/related-corp-sec14-types";
 import { intermediaryLabel, isCompleteNode, isRcGraphVisible } from "./related-corp-node-ops";
 import { rcSelectClass } from "./related-corp-form-styles";
+import { GIFT_RULING } from "@/lib/tax-engine/legal-codes/inheritance-gift";
 
 type FactDef = { key: string; title: string; description: string };
 type AnyFacts = { [k: string]: boolean | undefined };
@@ -99,8 +100,8 @@ export function RelatedCorpSec14Block({ form, row, idx, onChange }: Props) {
               unit="%"
               hint={
                 clause === 2
-                  ? "지주회사가 이 매출처를 직접 보유하는 비율과 간접 보유하는 비율의 합계 (재산세제과-4, 2016.1.4.)"
-                  : "이 매출처를 직접 또는 간접으로 보유하는 주식보유비율의 합계 (상증법 §45의3① 정의 · 재산세제과-4, 2016.1.4.)"
+                  ? `지주회사가 이 매출처를 직접 보유하는 비율과 간접 보유하는 비율의 합계 (${GIFT_RULING.RC_HOLDING_RATIO})`
+                  : `이 매출처를 직접·간접으로 보유하는 비율의 합계 — ${GIFT_RULING.RC_HOLDING_RATIO}은 ⑭2호·3호만 명시, 4호는 같은 해석 준용(확인 필요)`
               }
             >
               <DecimalInput
@@ -132,7 +133,7 @@ export function RelatedCorpSec14Block({ form, row, idx, onChange }: Props) {
     <div className="rounded border border-violet-100 bg-violet-50/60 p-2 dark:bg-violet-950/40">
       {row.exclusionTypes.includes("sec10_3") && (
         <p className="mb-1 text-caption text-violet-700 dark:text-violet-300" data-testid={`rc-sec14-remainder-note-${idx}`}>
-          ⑩3호 과세제외액을 뺀 나머지 매출액에 ⑭를 적용합니다 (기획재정부 재산세제과-228, 2015.3.13.)
+          ⑩3호 과세제외액을 뺀 나머지 매출액에 ⑭를 적용합니다 ({GIFT_RULING.RC_REMAINDER})
         </p>
       )}
       <p className="text-caption font-medium text-violet-700 dark:text-violet-300">§⑭1호 — 이 매출처가 간접출자법인인가</p>
@@ -157,7 +158,7 @@ export function RelatedCorpSec14Block({ form, row, idx, onChange }: Props) {
 
       <p className="mt-2 text-caption font-medium text-violet-700 dark:text-violet-300">§⑭3호 지배주주등 보유비율 (이 법인에 출자한 수증자)</p>
       <p className="text-caption text-muted-foreground">
-        지배주주등의 이 법인에 대한 보유비율은 직접보유비율과 간접보유비율의 합계입니다 (기획재정부 재산세제과-4, 2016.1.4.)
+        지배주주등의 이 법인에 대한 보유비율은 직접보유비율과 간접보유비율의 합계입니다 ({GIFT_RULING.RC_HOLDING_RATIO})
       </p>
       {row.rulingStakes.map((stake, sIdx) => (
         <div key={sIdx} className="mt-1 flex items-center gap-2">

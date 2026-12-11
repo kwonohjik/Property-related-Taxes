@@ -82,7 +82,9 @@ interface PartnerEval {
   p: RcSalesPartner;
   ex10: number;
   rem: number;
-  /** ⑭1호 매출처의 간접출자법인 노드 인덱스(⑱ 비해당·미지정이면 −1) */
+  /** ⑭1호 매출처로 지정한 법인의 노드 인덱스(미지정·목록에 없음 = −1) — 표시명용 */
+  nodeIdx: number;
+  /** 그 법인이 ⑱ 간접출자법인일 때의 노드 인덱스(아니면 −1) */
   sec18Idx: number;
   n3: number;
   stake3?: Frac;
@@ -127,11 +129,13 @@ export function buildRecipientRow(r: RcShareholder, recipientPaths: OwnershipPat
     const rem = p.salesAmount - ex10;
     if (rem <= 0) continue;
     const stake = p.rulingShareholderStakes?.find((x) => x.shareholderId === r.id);
+    const nodeIdx = p.intermediaryCorpShareholderId ? nodes.findIndex((c) => c.corpShareholderId === p.intermediaryCorpShareholderId) : -1;
     evals.push({
       p,
       ex10,
       rem,
-      sec18Idx: isSec18Partner(p, nodes, ctx.sec14Ctx.cls) ? nodes.findIndex((c) => c.corpShareholderId === p.intermediaryCorpShareholderId) : -1,
+      nodeIdx,
+      sec18Idx: isSec18Partner(p, nodes, ctx.sec14Ctx.cls) ? nodeIdx : -1,
       // ⑭3호 — 「… 매출액에 지배주주등의 그 특수관계법인에 대한 주식보유비율을 곱한 금액」(재산세제과-4: 직접+간접 합산 입력)
       n3: stake ? safeMultiplyThenDivide(rem, stake.ratio.numer, stake.ratio.denom) : 0,
       ...(stake ? { stake3: stake.ratio } : {}),
@@ -154,12 +158,15 @@ export function buildRecipientRow(r: RcShareholder, recipientPaths: OwnershipPat
       const n4 = pe.e4?.applied && through(chain, pe.e4.viaIndex) ? pe.e4.amount : 0;
       const best = Math.max(n1, pe.n3, n2, n4); // ⑭ 후단 «더 큰 금액» — 매출처 단위
       sec14Exclusion += best;
-      if (d.kept && (p.exclusionTypes?.length ?? 0) > 0 && (n1 > 0 || n2 > 0 || n4 > 0)) collector.remainderApplied = true;
+      // V-2 각주(사용자 결정) — ⑩3호 잔여에서 나온 금액이 **⑭1·2·4호로 채택**됐을 때만. ⑭3호가 이기거나 같으면(= 재산세제과-228이
+      // 명시한 사안) 각주를 달지 않는다. 같은 금액이면 3호만으로도 같은 결과라 «채택된 호»가 1·2·4호라고 할 수 없다.
+      if (d.kept && (p.exclusionTypes?.length ?? 0) > 0 && Math.max(n1, n2, n4) > pe.n3) collector.remainderApplied = true;
       const candidates: Sec14Item["candidates"] = [];
       if (p.intermediaryCorpShareholderId)
         candidates.push({
           clause: 1,
           amount: n1,
+          ...(pe.nodeIdx >= 0 ? { viaCorpName: nodeDisplayName(pe.nodeIdx, nodes, shareholders) } : {}),
           ...(n1 === 0
             ? {
                 notApplied:

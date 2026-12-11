@@ -500,11 +500,13 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
             "갈리므로 동시에 해당할 수 없습니다 — 하나만 선택하세요"
           );
         if (rowTypes.includes("sec10_3")) {
-          const pct = parseDecimal(row.beneficiaryStakePctStr);
-          if (pct <= 0)
+          // ④ 변환(`rcParseRatio` — 분모 10,000 반올림)의 결과로 판정한다. 0.004%는 numer 0이고 49.996%는 numer 5000이 돼 ⑫가 막는데,
+          // 입력 문자열(`parseDecimal`)로만 판정하면 ⑧만 통과하는 틈이 생긴다(⑧ 통과 ↔ ⑫ 차단 모순).
+          const st = rcParseRatio(row.beneficiaryStakePctStr);
+          if (st.numer <= 0)
             return `${n}번째 매출처의 「수혜법인의 이 매출처 주식보유비율」을 입력하세요 (상증령 §34의3⑩3호)`;
           // 3호는 「100분의 50 미만」, 2호는 「100분의 50 이상」 — 비율로 호가 갈린다.
-          if (pct >= 50)
+          if (st.numer * 2 >= st.denom)
             return `${n}번째 매출처는 보유비율이 50% 이상입니다 — 상증령 §34의3⑩3호는 「100분의 50 미만」인 경우이므로 ⑩2호(전액 제외)를 선택하세요`;
         }
         if (isRcSec14Visible(row)) {

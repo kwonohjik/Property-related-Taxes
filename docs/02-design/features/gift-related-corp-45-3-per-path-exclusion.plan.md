@@ -303,3 +303,11 @@ interface RcRelationRow {
 - 격자 1,500건의 **digest 변동은 294건**이다(era 311건 포함 불변 1,206). 계획서 §4의 «150건»은 **값(`deemedGiftValue`)이 바뀌는 입력 수**였고 정확하다. 분류 — A) ⑭1호 관계 분리 **248**(값 변동 123 + 값은 같고 수증자 행의 «대표값» `additionalExclusion`·`totalExclusion`·`pretaxProfit`·`tradeRatioOver`만 달라진 125) · B) 경로별 floor **46**(값 변동 27 — 항상 감소, 수증자당 ≤ 경로수−1원 + 영업손실이라 subtotal 0 그대로이고 음수 간접이익 «표시 raw»만 ±1원 달라진 19). 테스트 `related-corp-legacy-grid.snapshot.test.ts`가 이 분류를 단언한다(구 값은 `…values.json`, 신 전체 고정은 `…snapshot.v2.json`).
 - `Sec14Item.commonExcludedAmount`·`remainderSales`는 옛 저장 결과 호환을 위해 optional로 두었다(신 결과에는 항상 있다).
 - 뮤테이션 12종 실측(관계 구분 제거·잔여 제거·게이트 구술어 복귀·경유 규칙 변경·토글 early-return 제거·클램프 제거·⑮ 귀속 변경): 11종이 빨갛고, M15(⑬ 제외 관계에 `kept` 가드)는 `over`가 이미 0이라 **동치 뮤턴트**여서 가드를 코드에서 제거했다.
+
+### 13.4 Act 단계 정정 (점검 반영)
+- **V-2 각주 기준**: `sec14RemainderNotice`는 ⑩3호 잔여에서 나온 금액이 **⑭1·2·4호로 채택**(해당 호 금액 > 같은 매출처 ⑭3호 금액)됐을 때만 붙는다. ⑭3호가 이기거나 같은 금액이면 각주 없음(재산세제과-228이 명시한 사안).
+- **⑭1호 후보 `viaCorpName`**: 엔진이 간접출자법인 표시명을 채운다(경유하지 않는 관계의 미적용 후보 포함). UI의 `?? 매출처명` 대체는 폴백으로만 남는다.
+- **⑩3호 보유비율 ⑫**: `refineRelatedCorpGraph`가 `beneficiaryStakeInPartner` 누락·0·50% 이상을 ⑧과 같은 술어(④ 변환 반올림 결과 — `numer ≤ 0` / `numer×2 ≥ denom`)로 막는다. ⑧도 문자열 `parseDecimal`이 아니라 `rcParseRatio`로 판정하도록 맞췄다(0.004%·49.996% 경계).
+- **외국법인 토글 ON 결과 톤**: `beneficiaryExcluded`이면 `DeemedGiftResultView`의 붉은 「증여세 미적용」 문단을 내지 않고, 수혜법인 제외 박스가 사유와 시기 안내(`rcForeignTestBandText`)를 전한다. 다른 유형의 미적용 렌더는 불변.
+- **근거 표기**: 해석례는 `GIFT_RULING` 상수에서만(UI hint 5곳·era 문구). 신고안내 «⑭4호» hint는 「재산세제과-4는 ⑭2호·3호만 명시, 4호는 같은 해석 준용(확인 필요)」.
+- `snapshot.v2.json`은 위 두 echo 변경(`candidates[].viaCorpName`·각주 기준)으로 재생성 — 값·분류 단언(`snapshot.test.ts` 규칙 테스트)은 불변.

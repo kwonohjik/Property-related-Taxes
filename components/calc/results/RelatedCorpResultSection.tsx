@@ -10,6 +10,8 @@ import { Sec14RelationCard } from "./RelatedCorpSec14RelationCard";
 import { RelatedCorpRelationCards } from "./RelatedCorpRelationCards";
 import { relationsUniform } from "./related-corp-relation-utils";
 import { GIFT } from "@/lib/tax-engine/legal-codes/inheritance-gift";
+import { rcForeignTestBandText } from "@/lib/tax-engine/gift-deemed/related-corp-era";
+import { resolveRcForeignTestBand } from "@/lib/tax-engine/gift-deemed/related-corp-era";
 
 /**
  * 분수를 **퍼센트로** 읽히게 한다 — 표 폭을 좌우하는 곳이라 원시 분수를 그대로 찍으면
@@ -44,8 +46,10 @@ export function RelatedCorpResultSection({
   // 요건을 못 맞춘 것으로 오인한다. 사유는 DeemedGiftResultView의 「증여세 미적용」이 띄운다.
   if (result.eraBlocked) return null;
   // 외국법인·외국인투자기업 선언 — 수혜법인 판정에서 빠지므로 과세요건·표를 계산하지 않았다. 「과세요건 미충족」으로 오해하지 않게
-  // 박스 하나만 그린다(사유 한 줄은 DeemedGiftResultView의 「증여세 미적용」이 이어서 보인다).
+  // 박스 하나만 그린다. 이 박스가 사유를 전한다(DeemedGiftResultView는 이 경우 붉은 「증여세 미적용」 문단을 내지 않는다).
   if (result.beneficiaryExcluded) {
+    // 외국법인 «30% 소유» 판정의 간접 소유 포함 시기 안내(엔진 헬퍼 — 증여시기 `appliedLawDate` = 사업연도 종료일)
+    const bandText = rcForeignTestBandText(resolveRcForeignTestBand(result.appliedLawDate));
     return (
       <div
         className="rounded-lg border border-sky-200 bg-sky-50/60 p-3 text-sm text-sky-800 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-200"
@@ -56,6 +60,11 @@ export function RelatedCorpResultSection({
           외국법인이거나 외국인이 의결권 있는 발행주식총수·출자총액의 100분의 50 이상을 소유한 외국인투자기업이라는 선언에 따라, 이 법인은{" "}
           {GIFT.RELATED_CORP_SEC1}의 지배주주 판정 대상에서 빠지는 법인으로 보아 §45의3 과세요건과 증여의제이익을 계산하지 않았습니다.
         </p>
+        {bandText && (
+          <p className="mt-1 text-xs" data-testid="rc-beneficiary-excluded-band">
+            {bandText}
+          </p>
+        )}
       </div>
     );
   }

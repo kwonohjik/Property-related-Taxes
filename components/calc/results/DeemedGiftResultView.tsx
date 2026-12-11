@@ -642,7 +642,9 @@ export function DeemedGiftResultView({
       )}
       {result.dupExclusionApplies === true && <DupExclusionNote />}
 
-      {!result.applied && result.exclusionReason && (
+      {/* 외국법인·외국인투자기업 선언(`beneficiaryExcluded`)은 «증여세 미적용» 오류 톤이 아니라 일감몰아주기 섹션의 «수혜법인에서 제외되는
+          법인입니다» 박스가 사유(시기 안내 포함)를 전한다 — 같은 내용을 붉은 문단으로 또 내지 않는다. 다른 유형의 미적용 렌더는 그대로다. */}
+      {!result.applied && result.exclusionReason && !result.beneficiaryExcluded && (
         <div
           className="rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 p-3 text-sm text-rose-700 dark:text-rose-300"
           data-testid="deemed-exclusion"
