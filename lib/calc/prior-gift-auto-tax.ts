@@ -515,7 +515,9 @@ export function isUserEnteredPriorGiftBaseTax(g: PriorGift): boolean {
  * 호출부가 저장값 추정 판정을 쓴다). 영리법인 ⑩a 0·빈칸은 표지보다 먼저 자동(진입 자동값 복원 — 결정 L1).
  * 쓰는 곳: `isUserEnteredPriorGiftTax`·목록 갱신 `refreshAggregatedPriorGiftTaxes`·GiftRowEditor 증여일 경로·특례 라디오.
  * ⑧·⑫ 공용 술어(`specialPriorGiftDirectTaxIssue`·`isLegacyGeneralAutoTax`)와 ④ `applySpecialPriorGiftTaxMigration`은 읽지 않는다 —
- * 표지는 ⑫ Zod가 strip해 ⑧과 ⑫가 갈린다. 한계: 특례 행에 직접 친 값이 예전 일반 산식 값과 우연히 같으면 ④가 특례 자동값으로 바꾼다.
+ * 표지는 ⑫ Zod가 strip해 ⑧과 ⑫가 갈린다. 한계: 특례 행에 직접 친 값이 예전 일반 산식 값과 우연히 같으면 ④가 특례 자동값으로 바꾼다 —
+ * 그런데 세액 칸은 친 값을 계속 보여 준다(manual 표지로 다시 열어도 userTouchedTax라 GiftRowEditor 표시값이 migration을 건너뜀 —
+ * 같은 마운트에서는 표지 도입 전에도 같았다). 칸과 계산 값이 다르다(예: 창업자금 2020-06-01 5억 80,000,000 → 칸 80,000,000·계산 0).
  */
 export function priorGiftTaxSourceIsAuto(g: PriorGift): boolean | undefined {
   if (g.beneficiaryType === "corporate" && !g.corporateGiftComputedTax) return true;

@@ -29,7 +29,7 @@ export function GiftRowInheritanceTaxField({
   gift: PriorGift;
   /** 세액 칸 사용자 수동 수정 여부 — 자동 표시·배지 판정 */
   userTouchedTax: boolean;
-  /** 이력에서 불러온 행(일반·영리법인 — 사용자 결정 M-3) — 자동계산 배지를 붙이지 않는다 */
+  /** 이력에서 불러온 행(일반·영리법인 — 사용자 결정 M-3) — 자동계산 배지를 붙이지 않는다(영리법인 진입 fallback 추정값 표시는 예외) */
   historyTaxLocked: boolean;
   /** 일반·특례 행 표시값(특례 행의 예전 일반 산식 자동값은 특례 자동값으로 표시 — ④ buildInput과 같은 헬퍼) */
   displayGiftTaxPaid: number;
@@ -48,7 +48,9 @@ export function GiftRowInheritanceTaxField({
     : isCorporate
       ? gift.corporateGiftComputedTax ?? 0
       : displayGiftTaxPaid;
-  const showAutoBadge = !userTouchedTax && !historyTaxLocked && taxValue > 0 && specialDirectTaxReason === null;
+  // 이력 행이라도 영리법인 ⑩a 0·빈칸이면 표시값은 이력 값이 아니라 진입 fallback 추정값이다 — 안내를 붙인다(RO2612 별건 M 리뷰)
+  const showAutoBadge =
+    !userTouchedTax && (!historyTaxLocked || corpNeedsFallback) && taxValue > 0 && specialDirectTaxReason === null;
   return (
     <div className="space-y-1">
       <CurrencyInput

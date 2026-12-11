@@ -289,6 +289,19 @@ describe("[M-A] 다시 연 대화상자 — 표지 우선 판정", () => {
     expect(last(on)[0]).toMatchObject({ giftTaxPaid: 40_000_000, priorGiftTaxSource: "auto", priorGiftTaxBaseInputMode: "auto", giftTaxBase: undefined });
   });
 
+  it("한계(문서화): 특례 행 직접 친 값이 예전 일반 산식 값과 같으면 ④는 특례 자동값(0) · 칸은 친 값 80,000,000 — 표지 없으면 칸도 빈칸", async () => {
+    // ④ applySpecialPriorGiftTaxMigration은 표지를 읽지 않는다(⑧↔⑫ 정합 — 결정 M). 칸을 ④에 맞출지·안내를 띄울지는 확인 필요.
+    const legacy = autoComputePriorGiftTax(5 * EOK, "lineal_descendant", "2020-06-01");
+    expect(legacy).toBe(80_000_000);
+    const row = (src?: "manual") => iRow({ giftAmount: 5 * EOK, giftTaxPaid: legacy, specialTreatmentType: "startup", priorGiftTaxSource: src });
+    for (const [src, shown] of [[undefined, ""], ["manual", "80,000,000"]] as const) {
+      render(<Harness initial={[row(src)]} onChange={vi.fn()} />);
+      expect(taxField(await open()).value).toBe(shown);
+      expect(normalizeInheritancePriorGifts([row(src)])[0].giftTaxPaid).toBe(0);
+      cleanup();
+    }
+  });
+
   it("특례 라디오: manual 35,000,000 행은 창업자금으로 바꿔도 유지 · auto 표지 낡은 값은 다시 계산", async () => {
     let on = vi.fn();
     render(<Harness initial={[iRow({ giftAmount: 5 * EOK, giftTaxPaid: 35_000_000, priorGiftTaxSource: "manual" })]} onChange={on} />);
@@ -325,7 +338,7 @@ describe("[M-C] 이력에서 불러온 영리법인 행 — 이력 ⑩a 보호",
     expect(last(on)[0]).toMatchObject({ corporateGiftComputedTax: 52_000_000, priorGiftTaxSource: "auto" });
   });
 
-  it("L1-1 영리법인: 법인을 고르고 ⑩a 33,000,000을 친 뒤 다시 열어 3.1억 → 33,000,000 유지 · 토지 20억 결정세액(덮이면 52,000,000)", async () => {
+  it("L1-1 영리법인: 법인을 고르고 ⑩a 33,000,000을 친 뒤 다시 열어 3.1억 → 33,000,000 유지 · 한계: 이력 과세표준(3억 기준 2.5억)이 남는다 · 토지 20억·5억 결정세액", async () => {
     const on = vi.fn();
     render(<Harness heirs={HEIRS_C} initial={[corpHistoryRow()]} onChange={on} />);
     let d = await open();
@@ -339,9 +352,36 @@ describe("[M-C] 이력에서 불러온 영리법인 행 — 이력 ⑩a 보호",
     const row = last(on)[0];
     expect(row.corporateGiftComputedTax).toBe(33_000_000);
     expect(inhFinalTax([row], 20 * EOK, HEIRS_C)).toBe(85_845_000);
-    expect(row.giftTaxBase).toBe(2.5 * EOK); // 직접 친 ⑩a를 지키면 computeTaxPatch가 돌지 않아 이력 과세표준도 남는다
+    // 한계(확인 필요 — RO2612 별건 M 리뷰): 직접 친 ⑩a를 지키면 computeTaxPatch 영리법인 분기가 돌지 않아 불러올 때의 가액(3억) 기준
+    // 과세표준 2.5억이 남는다. 수정 전에는 다시 연 뒤 가액 수정이 ⑩a를 덮으면서 과세표준도 비웠다(같은 마운트에서는 수정 전에도 남음 —
+    // prior-gift-history-amount-edit-tax-base 「영리법인 행 — 종전 그대로」 K4-1 대조군). 엔진은 giftTaxBase ?? giftAmount(§28 한도·⑩c).
+    // 토지 20억은 과세표준 유무와 결정세액이 같아(85,845,000) 토지 5억으로 크기를 고정한다: 남으면 6,790,000 · 비우면 18,430,000.
+    expect(row.giftTaxBase).toBe(2.5 * EOK);
+    expect(row.priorGiftTaxBaseInputMode).toBeUndefined();
+    expect(inhFinalTax([row], 20 * EOK, HEIRS_C)).toBe(inhFinalTax([{ ...row, giftTaxBase: undefined }], 20 * EOK, HEIRS_C));
+    expect(inhFinalTax([row], 5 * EOK, HEIRS_C)).toBe(6_790_000);
+    expect(inhFinalTax([{ ...row, giftTaxBase: undefined }], 5 * EOK, HEIRS_C)).toBe(18_430_000);
     // 수정 전 덮인 행 — computeTaxPatch 영리법인 분기가 ⑩a 52,000,000과 함께 과세표준을 비운다
     expect(inhFinalTax([{ ...row, corporateGiftComputedTax: 52_000_000, giftTaxBase: undefined }], 20 * EOK, HEIRS_C)).toBe(67_415_000);
+  });
+
+  it("이력 영리법인 행 ⑩a 0·빈칸: 표시하는 단건 추정값(진입 fallback)에는 「자동계산」 안내를 붙인다 — 이력 값이 아니다", async () => {
+    const on = vi.fn();
+    render(<Harness heirs={HEIRS_C} initial={[{ ...corpHistoryRow(), corporateGiftComputedTax: 0 }]} onChange={on} />);
+    let d = await open();
+    expect(corpField(d).value).toBe("50,000,000");
+    expect(autoNote(d)).toBe(true);
+    await close(d);
+    cleanup();
+    // 이력 ⑩a를 지운 뒤 다시 열어도 같다(cgct는 hasUserEditedFields 키가 아니라 링크 유지 · 영리법인 0은 자동)
+    render(<Harness heirs={HEIRS_C} initial={[corpHistoryRow()]} onChange={on} />);
+    d = await open();
+    fireEvent.change(corpField(d), { target: { value: "" } });
+    expect(last(on)[0].sourceCalculationId).toBeTruthy();
+    await close(d);
+    d = await open();
+    expect(corpField(d).value).toBe("50,000,000");
+    expect(autoNote(d)).toBe(true);
   });
 
   it("유형 전환(force) 유지: 이력 영리법인 행에서 자녀를 고르면 기납부 자동값 · auto 표지", async () => {

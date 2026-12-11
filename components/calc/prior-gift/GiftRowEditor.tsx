@@ -245,6 +245,8 @@ export function GiftRowEditor({
 
   // 상속세 모드 — 모드 없이 남은 과세표준(이력 불러오기·옛 저장분)은 불러올 때의 가액 기준이다. 가액·관계를 고치는 같은 onChange에서
   // 「자동 도출」 라디오와 같은 patch로 되돌린다(판정은 수정 전 gift · 「직접 입력」 모드 값·영리법인 제외 — RO2612 남은 별건 4 K4-1).
+  // 한계(확인 필요): 영리법인 이력 행에 직접 친 ⑩a를 지키면 computeTaxPatch 영리법인 분기가 돌지 않아 불러올 때의 가액 기준 과세표준이
+  // 남는다(다시 연 뒤에도 — 표지 manual. 같은 마운트에서는 표지 도입 전에도 같았다). K4-1 영리법인 제외 결정 범위라 바꾸지 않는다(RO2612 별건 M 리뷰).
   const staleTaxBaseReset: Partial<PriorGift> =
     !showGiftPhaseA && !isCorporate && gift.priorGiftTaxBaseInputMode === undefined && gift.giftTaxBase != null
       ? { priorGiftTaxBaseInputMode: "auto", giftTaxBase: undefined }
@@ -289,7 +291,8 @@ export function GiftRowEditor({
     });
   }
 
-  // 특례 행에 남은 예전 일반 산식 자동값은 특례 자동값으로 표시한다 — ④ buildInput과 같은 헬퍼(store 불변, 결정 2-2 ②)
+  // 특례 행에 남은 예전 일반 산식 자동값은 특례 자동값으로 표시한다 — ④ buildInput과 같은 헬퍼(store 불변, 결정 2-2 ②).
+  // 한계: 직접 친 값(userTouchedTax)이 예전 일반 산식 값과 우연히 같으면 칸은 친 값, ④는 특례 자동값 — 칸과 계산 값이 다르다(priorGiftTaxSourceIsAuto 주석)
   const displayGiftTaxPaid =
     siblings && !userTouchedTax && index < siblings.length
       ? applySpecialPriorGiftTaxMigration(siblings.map((g, i) => (i === index ? gift : g)))[index].giftTaxPaid
