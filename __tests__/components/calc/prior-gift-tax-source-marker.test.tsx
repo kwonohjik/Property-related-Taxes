@@ -291,15 +291,22 @@ describe("[M-A] 다시 연 대화상자 — 표지 우선 판정", () => {
     expect(last(on)[0]).toMatchObject({ giftTaxPaid: 40_000_000, priorGiftTaxSource: "auto", priorGiftTaxBaseInputMode: "auto", giftTaxBase: undefined });
   });
 
-  it("한계(문서화): 특례 행 직접 친 값이 예전 일반 산식 값과 같으면 ④는 특례 자동값(0) · 칸은 친 값 80,000,000 — 표지 없으면 칸도 빈칸", async () => {
-    // ④ applySpecialPriorGiftTaxMigration은 표지를 읽지 않는다(⑧↔⑫ 정합 — 결정 M). 칸을 ④에 맞출지·안내를 띄울지는 확인 필요.
+  it("해소(별건 O): 특례 행 직접 친 값이 예전 일반 산식 값과 같아도 manual이면 칸 = ④ = 80,000,000 · 표지 없음·auto는 칸 빈칸·④ 0(결정 2-2 ②)", async () => {
+    // 종전 한계 단언(manual도 ④ 0 · 칸 80,000,000 — 칸과 계산 값이 달랐다)을 반전했다: ④ applySpecialPriorGiftTaxMigration이 manual 표지 행을
+    // 바꾸지 않는다(RO2612 별건 O 메인 판단 O-1 — ⑧은 ④ 정제본, ⑫는 같은 body를 검사하고 route는 migration을 다시 돌리지 않아 정합 유지).
+    // 표지 없음·auto는 그대로 0(공유 단언 반전 금지 — 옛 저장분 교체 보호). 결정세액은 고정값(토지 20억, 배우자·자녀 — 실측).
     const legacy = autoComputePriorGiftTax(5 * EOK, "lineal_descendant", "2020-06-01");
     expect(legacy).toBe(80_000_000);
-    const row = (src?: "manual") => iRow({ giftAmount: 5 * EOK, giftTaxPaid: legacy, specialTreatmentType: "startup", priorGiftTaxSource: src });
-    for (const [src, shown] of [[undefined, ""], ["manual", "80,000,000"]] as const) {
+    const row = (src?: "auto" | "manual") => iRow({ giftAmount: 5 * EOK, giftTaxPaid: legacy, specialTreatmentType: "startup", priorGiftTaxSource: src });
+    for (const [src, shown, migrated, finalTax] of [
+      [undefined, "", 0, 86_330_000],
+      ["auto", "", 0, 86_330_000],
+      ["manual", "80,000,000", 80_000_000, 8_730_000], // 수정 전 ④ 0 → 86,330,000
+    ] as const) {
       render(<Harness initial={[row(src)]} onChange={vi.fn()} />);
       expect(taxField(await open()).value).toBe(shown);
-      expect(normalizeInheritancePriorGifts([row(src)])[0].giftTaxPaid).toBe(0);
+      expect(normalizeInheritancePriorGifts([row(src)])[0].giftTaxPaid).toBe(migrated);
+      expect(inhFinalTax([row(src)], 20 * EOK)).toBe(finalTax);
       cleanup();
     }
   });
