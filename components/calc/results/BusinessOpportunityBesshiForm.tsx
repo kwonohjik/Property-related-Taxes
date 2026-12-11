@@ -18,7 +18,7 @@ const CELL = "border border-black p-1 align-middle text-caption";
 const TH = `${CELL} text-center font-medium`;
 const NUM = `${CELL} text-right font-mono tabular-nums whitespace-nowrap`;
 const C = `${CELL} text-center`;
-const BOX = "border-2 border-black bg-white p-3 text-black print:bg-white print:text-black space-y-2";
+const BOX = "border-2 border-black bg-white dark:bg-white p-3 text-black print:bg-white print:text-black space-y-2";
 
 const won = (n: number | undefined) => (n === undefined ? "" : n.toLocaleString("ko-KR"));
 const pct = (r: { numer: number; denom: number }) =>
