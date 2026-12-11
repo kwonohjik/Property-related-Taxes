@@ -237,6 +237,8 @@ describe("[O-2] 직접 입력 사유 행 × 표지 × 예전 값 같음/다름 �
           } else {
             expect(r.v8).toBeNull();
             expect(r.z12).toEqual([]);
+            // manual 사실값은 ④가 그대로 보낸다(격자 혼자서도 「친 값 보존」을 고정)
+            if (src === "manual" && same) expect(r.sent[0]).toBe(c.legacy);
           }
         });
       }
