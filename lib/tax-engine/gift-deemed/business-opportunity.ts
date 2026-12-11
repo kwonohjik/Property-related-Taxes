@@ -80,12 +80,13 @@ export function calcBusinessOpportunityGift(input: BusinessOpportunityInput): De
   const base = shareProfit - tax.amount;
   const validMonths = Number.isInteger(months) && months >= 1 && months <= 12;
   const preDividendValue = base > 0 && validMonths ? safeMultiplyThenDivide(base, 36, months) : 0;
-  const dividendDeduction = resolveBoDividendDeduction(
+  const dividend = resolveBoDividendDeduction(
     input.dividendIncome ?? 0,
     preDividendValue,
     input.distributableProfit ?? 0,
     input.doneeRatio,
   );
+  const dividendDeduction = dividend.amount;
   const computed = preDividendValue - dividendDeduction;
 
   const exclusion =
@@ -165,6 +166,7 @@ export function calcBusinessOpportunityGift(input: BusinessOpportunityInput): De
       fiscalYearMonths: months,
       preDividendValue,
       dividendDeduction,
+      dividendRatioCapped: dividend.capped,
       multipleMembers,
       ...(settlement ? { settlement } : {}),
     },

@@ -89,7 +89,8 @@ export function calcBusinessOpportunitySettlement(input: BusinessOpportunityInpu
   const shareProfitTotal = profitTotal > 0 ? safeMultiplyThenDivide(profitTotal, input.doneeRatio.numer, input.doneeRatio.denom) : 0;
   const preDividendValue = Math.max(0, shareProfitTotal - corpTaxEquivalentTotal);
   const distributableTotal = rows.reduce((a, r) => a + (r.distributableProfit ?? 0), 0);
-  const dividendDeduction = resolveBoDividendDeduction(s.dividendIncome ?? 0, preDividendValue, distributableTotal, input.doneeRatio);
+  const dividend = resolveBoDividendDeduction(s.dividendIncome ?? 0, preDividendValue, distributableTotal, input.doneeRatio);
+  const dividendDeduction = dividend.amount;
   const settlementValue = preDividendValue - dividendDeduction;
   // 동시적용연도 — 법 ③ 계산식 금액(영 ⑥ 공제 후)과 §45의3 이익 중 큰 금액 기준(재산세제과-882)
   const concurrent = s.concurrent45_3Profit && s.concurrent45_3Profit > 0 ? s.concurrent45_3Profit : undefined;
@@ -118,6 +119,7 @@ export function calcBusinessOpportunitySettlement(input: BusinessOpportunityInpu
     corpTaxEquivalentTotal,
     preDividendValue,
     dividendDeduction,
+    dividendRatioCapped: dividend.capped,
     settlementValue,
     ...(concurrent !== undefined ? { concurrent45_3Profit: concurrent } : {}),
     appliedValue,

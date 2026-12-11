@@ -70,11 +70,20 @@ describe("§45의4③ 정산 — 손계산", () => {
     expect(s.refundTax).toBe(0);
   });
 
-  it("BS-3 영 ⑥ 배당 공제: 1억 × 13억 ÷ (배당가능이익 합계 30억 × 40%) = 108,333,333", () => {
+  it("BS-3 영 ⑥ 배당 공제: 1억 × 13억 ÷ (배당가능이익 합계 60억 × 40%) = 54,166,666", () => {
+    const ys = UP.map((y) => ({ ...y, distributableProfit: 2_000_000_000 }));
+    const s = calcBusinessOpportunityGift(base(ys, { distributableProfit: 2_000_000_000 }, { dividendIncome: 100_000_000 })).businessOpportunityDetail!.settlement!;
+    expect(s.dividendDeduction).toBe(54_166_666);
+    expect(s.dividendRatioCapped).toBe(false);
+    expect(s.settlementValue).toBe(1_245_833_334);
+  });
+
+  it("BS-3b 영 ⑥ 비율 13억 ÷ (30억 × 40%) ≥ 1 → 1로 보아 배당소득 합계 1억 전액 공제 (국세청 2026 신고안내 사례 1)", () => {
     const ys = UP.map((y) => ({ ...y, distributableProfit: 1_000_000_000 }));
     const s = calcBusinessOpportunityGift(base(ys, { distributableProfit: 1_000_000_000 }, { dividendIncome: 100_000_000 })).businessOpportunityDetail!.settlement!;
-    expect(s.dividendDeduction).toBe(108_333_333);
-    expect(s.settlementValue).toBe(1_191_666_667);
+    expect(s.dividendDeduction).toBe(100_000_000);
+    expect(s.dividendRatioCapped).toBe(true);
+    expect(s.settlementValue).toBe(1_200_000_000);
   });
 
   it("BS-4 환급은 납부세액 한도 · 정산이익이 당초 이상이면 환급 없음", () => {
