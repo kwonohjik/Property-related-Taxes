@@ -196,9 +196,16 @@ describe("⑭2호·4호 (A안)", () => {
   });
 
   it("C-13 ⑩ 호가 선택된 매출처는 ⑭ 대상이 아니다 — 2호도 평가하지 않는다", () => {
-    const r = calcRelatedCorpGift(c0({ types: ["sec10_5"], sec14n2: link("H", 40, facts2) }));
+    // ⑩3호(수혜법인 보유 30%)는 «일부»만 제외하므로 과세요건(62%>50%)이 유지돼 수증자 루프까지 도달한다 —
+    // 전액 제외(⑩5호)면 요건 미충족으로 일찍 끝나 이 게이트를 검증하지 못한다(뮤테이션 probe에서 확인).
+    const r = calcRelatedCorpGift(
+      c0({ types: ["sec10_3"], beneficiaryStake: 30, sec14n2: link("H", 40, facts2) }),
+    );
+    expect(r.taxRequirementMet).toBe(true);
+    expect(r.recipientBreakdown?.length).toBeGreaterThan(0);
     expect(r.recipientBreakdown?.every((x) => x.additionalExclusion === 0)).toBe(true);
     expect(r.sec14ScopeInterpretationNotice).toBeUndefined();
+    expect(r.recipientBreakdown?.every((x) => x.sec14Items === undefined)).toBe(true);
   });
 
   it("C-14 보유비율 미입력(0)·via 고아는 불성립(자동 안분 없음)", () => {
@@ -351,5 +358,24 @@ describe("다층 소유 그래프 (⑱ 2호·3호 · 경로 · ⑬)", () => {
     const r4 = calcRelatedCorpGift(chain(3));
     expect(r4.deemedGiftValue).toBe(287_872_019);
     expect(pct(99.99)).toEqual({ numer: 9999, denom: 10_000 });
+  });
+
+  it("M-8b 정밀도 경계: 5단계 각 99.95%, 세후영업이익 16조 — 참값 2,872,007,996,000 (분수를 Number로 내렸다 올리면 …001)", () => {
+    // 참값: 1.6e13 × 0.2 × ((9995/10000)^5 − 0.1) = 2,872,007,996,000.0000…(Python Fraction). 경로 비율의 분자가
+    // 2^53을 넘어 `Number`로 왕복하면 1이 어긋난다 — M-8은 소수부 .9968이라 이 결함을 못 잡는다(뮤테이션 probe에서 확인).
+    const nodes = [
+      { id: "N1", name: "N1", stake: 0, owners: [["gap", 99.95]] as [string, number][] },
+      { id: "N2", name: "N2", stake: 0, corpOwners: [["N1", 99.95]] as [string, number][] },
+      { id: "N3", name: "N3", stake: 0, corpOwners: [["N2", 99.95]] as [string, number][] },
+      { id: "NL", name: "NL", stake: 99.95, corpOwners: [["N3", 99.95]] as [string, number][] },
+    ];
+    const r = calcRelatedCorpGift(
+      build([gap(), corpRow("NL", 99.95), byung(0.05)], nodes, partnersBC(), {
+        preTaxAdjOperatingIncome: 16_000_000_000_000,
+        taxableIncome: 16_000_000_000_000,
+        corporateTaxNet: 0,
+      }),
+    );
+    expect(r.deemedGiftValue).toBe(2_872_007_996_000);
   });
 });
