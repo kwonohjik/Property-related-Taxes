@@ -317,7 +317,9 @@ describe("④→⑫→엔진 end-to-end", () => {
     const r = calcDeemedGift(parsed as unknown as DeemedGiftInput);
     expect(r.deemedGiftValue).toBe(21_120_000);
     expect(r.recipientBreakdown?.map((x) => x.subtotal)).toEqual([19_200_000, 1_920_000]);
-    expect(r.sec14ScopeInterpretationNotice).toBeDefined();
+    // 출자관계별 적용으로 전환(2026-12-11) — 옛 «해석례 미확보» 문구는 생성 중단, 2·4호 적용 고지로 교체
+    expect(r.sec14ScopeInterpretationNotice).toBeUndefined();
+    expect(r.sec14Clause24Notice).toContain("경유하는 출자관계에만 적용");
   });
 
   it("[ML-15] 선언 하나 OFF → 가산 없음 70,400,000 + 요건 미확인 고지", () => {

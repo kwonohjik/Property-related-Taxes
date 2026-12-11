@@ -298,3 +298,8 @@ interface RcRelationRow {
 | 외국법인 hint | `resolveRcForeignTestBand(fiscalYearEndDate): "direct_only" \| "indirect_included" \| "check_needed" \| undefined`(종료일 < 2019-02-12 / ≥ 2020-02-11 / 사이)를 `related-corp-era.ts`에서 export. UI hint는 이 함수로 분기 |
 | 폼 필드명 | ① `rcBeneficiaryForeign: boolean`(초기 `false`, 키 누락 = OFF) → ④가 `beneficiaryForeignExcluded: true`만 전송(OFF는 키 없음) |
 | 근거 상수 | `GIFT_RULING`(`lib/tax-engine/legal-codes/inheritance-gift.ts`) — UI·결과·고지가 같은 해석례 문자열을 쓴다 |
+
+### 13.3 Do 실측 정정 (구현 후)
+- 격자 1,500건의 **digest 변동은 294건**이다(era 311건 포함 불변 1,206). 계획서 §4의 «150건»은 **값(`deemedGiftValue`)이 바뀌는 입력 수**였고 정확하다. 분류 — A) ⑭1호 관계 분리 **248**(값 변동 123 + 값은 같고 수증자 행의 «대표값» `additionalExclusion`·`totalExclusion`·`pretaxProfit`·`tradeRatioOver`만 달라진 125) · B) 경로별 floor **46**(값 변동 27 — 항상 감소, 수증자당 ≤ 경로수−1원 + 영업손실이라 subtotal 0 그대로이고 음수 간접이익 «표시 raw»만 ±1원 달라진 19). 테스트 `related-corp-legacy-grid.snapshot.test.ts`가 이 분류를 단언한다(구 값은 `…values.json`, 신 전체 고정은 `…snapshot.v2.json`).
+- `Sec14Item.commonExcludedAmount`·`remainderSales`는 옛 저장 결과 호환을 위해 optional로 두었다(신 결과에는 항상 있다).
+- 뮤테이션 12종 실측(관계 구분 제거·잔여 제거·게이트 구술어 복귀·경유 규칙 변경·토글 early-return 제거·클램프 제거·⑮ 귀속 변경): 11종이 빨갛고, M15(⑬ 제외 관계에 `kept` 가드)는 `over`가 이미 0이라 **동치 뮤턴트**여서 가드를 코드에서 제거했다.

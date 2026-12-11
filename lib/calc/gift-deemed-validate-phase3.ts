@@ -507,7 +507,7 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
           if (pct >= 50)
             return `${n}번째 매출처는 보유비율이 50% 이상입니다 — 상증령 §34의3⑩3호는 「100분의 50 미만」인 경우이므로 ⑩2호(전액 제외)를 선택하세요`;
         }
-        if (row.isRelated && rowTypes.length === 0) {
+        if (isRcSec14Visible(row)) {
           for (const [j, stake] of row.rulingStakes.entries()) {
             if (!stake.shareholderId) return `${n}번째 매출처 §⑭ ${j + 1}번 주주를 선택하세요`;
             if (!individualIds.has(stake.shareholderId))

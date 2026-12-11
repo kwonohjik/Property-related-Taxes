@@ -162,6 +162,11 @@ export interface DeemedPhase3Fields {
   rcPreTaxAdjOperatingIncomeStr: string;
   rcTaxableIncomeStr: string;
   rcCorporateTaxNetStr: string;
+  /**
+   * 수혜법인이 외국법인이거나 외국인이 50% 이상 소유한 외국인투자기업이라는 **사실 선언**(영 §34의3① 본문 — 지배주주 정의 제외 괄호).
+   * 기본 OFF. ON이면 ④가 `beneficiaryForeignExcluded: true`만 보낸다(OFF는 키 없음) — 엔진이 «수혜법인 제외» 결과를 돌려준다.
+   */
+  rcBeneficiaryForeign: boolean;
   /** §⑮ 배당소득공제 고급 토글 (기본 OFF) — ④·⑧의 렌더 게이트 원본 */
   rcShowDividendDeduction: boolean;
   /** §⑮1호·2호 분모 — 수혜법인의 사업연도 말일 배당가능이익 */
@@ -391,6 +396,7 @@ export const INITIAL_DEEMED_PHASE3: DeemedPhase3Fields = {
   rcPreTaxAdjOperatingIncomeStr: "",
   rcTaxableIncomeStr: "",
   rcCorporateTaxNetStr: "",
+  rcBeneficiaryForeign: false,
   rcShowDividendDeduction: false,
   rcDistributableProfitStr: "",
   rcShareholders: [],

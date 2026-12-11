@@ -8,6 +8,7 @@
  */
 import type { CalculationStep, GiftDonorRelation } from "../types/inheritance-gift.types";
 import type { Sec14Item } from "./related-corp-sec14-types";
+import type { RcRelationRow } from "./related-corp-sec14-types";
 import type { Sec14NotApplied } from "./related-corp-sec14-types";
 import type { Sec18ClassificationItem } from "./related-corp-sec14-types";
 
@@ -216,6 +217,11 @@ export interface RcRecipientBreakdown {
    * ⑭ 대상(특수관계·⑩ 미해당) 매출처 중 후보가 하나라도 있는 것만 담는다.
    */
   sec14Items?: Sec14Item[];
+  /**
+   * 출자관계(직접 1 + 간접 경로마다 1)별 계산 명세 — 직접 → 간접(노드 인덱스 순). 위 `pretaxProfit`·`tradeRatioOver`·
+   * `additionalExclusion`·`totalExclusion`은 **직접 출자관계 기준**(직접보유 0이면 첫 간접 관계) 값이다. 옛 저장 결과에는 없다.
+   */
+  relations?: RcRelationRow[];
 }
 
 /** Phase B 결과 매트릭스 (Record — NextResponse.json 직렬화 안전, Map 금지) */
@@ -583,8 +589,14 @@ export interface DeemedGiftResult {
   sec14UnconfirmedNotice?: string;
   /** §34의3⑭ 2호·4호를 입력했으나 판정상 적용하지 못한 사유(선언 미확인 제외) — 표시명만 */
   sec14GroupNotApplied?: Sec14NotApplied[];
-  /** §34의3⑭ 2호·4호가 하나라도 적용됐을 때: 「출자관계별로」 적용 범위 해석례 미확보 — 확인 필요(계획서 V-1) */
+  /** @deprecated 출자관계별 적용(책자 근거)으로 전환돼 새 결과에는 생기지 않는다 — 옛 저장 결과 렌더용. 대체: `sec14Clause24Notice` */
   sec14ScopeInterpretationNotice?: string;
+  /** ⑭2호·4호가 하나라도 적용됐을 때: 경유 출자관계에만 적용했다는 안내 + 정면 사례·해석례 «확인 필요» (계획서 §3.7) */
+  sec14Clause24Notice?: string;
+  /** ⑩3호 잔여에 ⑭1·2·4호를 적용했을 때 — 재산세제과-228은 ⑭3호만 명시(확인 필요, 계획서 V-2) */
+  sec14RemainderNotice?: string;
+  /** 수혜법인이 외국법인·외국인투자기업이라는 선언으로 §45의3 대상에서 제외됨 — `eraBlocked`와 별개 */
+  beneficiaryExcluded?: boolean;
   /** §34의3⑱ 간접출자법인 분류(1호·2호·3호) — 어느 법인이 간접보유비율에 반영됐는지. 노드가 있을 때만 */
   sec18Classification?: Sec18ClassificationItem[];
   /**

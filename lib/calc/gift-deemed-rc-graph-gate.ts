@@ -8,6 +8,7 @@
 import { parseAmount } from "@/lib/calc/number-parse";
 import { parseDecimal } from "@/lib/calc/number-parse";
 import type { RcIntermediaryCorpItem } from "@/lib/tax-engine/gift-deemed/types";
+import { isRcSec14Candidate } from "@/lib/tax-engine/gift-deemed/related-corp-helpers";
 import type { DeemedFormState } from "@/components/calc/deemed-gift/shared";
 import type { RcIntermediaryRow } from "@/components/calc/deemed-gift/deemed-form-rows";
 import type { RcSalesRow } from "@/components/calc/deemed-gift/deemed-form-rows";
@@ -19,9 +20,12 @@ export const rcParseRatio = (pctStr: string) => ({ numer: Math.round(parseDecima
 export const isRcGraphVisible = (form: Pick<DeemedFormState, "rcShareholders">): boolean =>
   form.rcShareholders.some((s) => s.isCorporate);
 
-/** ⑭2호·4호(및 1·3호) 블록 렌더 게이트 = 전송 게이트: 특수관계법인이고 ⑩ 호를 고르지 않은 매출처 */
+/**
+ * ⑭1호·2호·3호·4호 블록 렌더 게이트 = 전송 게이트 = 검증 게이트: 특수관계법인이고 ⑩ 호가 없거나 **전부 ⑩3호**인 매출처.
+ * 엔진 단일 술어 `isRcSec14Candidate`에 위임한다(별도 정의 금지 — 기획재정부 재산세제과-228: ⑩3호 차감 후 잔여에 ⑭).
+ */
 export const isRcSec14Visible = (row: Pick<RcSalesRow, "isRelated" | "exclusionTypes">): boolean =>
-  row.isRelated && row.exclusionTypes.filter((t) => t !== "").length === 0;
+  isRcSec14Candidate({ isRelated: row.isRelated, exclusionTypes: row.exclusionTypes.filter((t) => t !== "") });
 
 /** 노드 표시명 — 상위 전용 = `name`, 직접 주주 = 주주 행 이름. 내부 id 비노출 */
 export function rcNodeLabel(row: RcIntermediaryRow, form: Pick<DeemedFormState, "rcShareholders">): string {

@@ -204,6 +204,21 @@ export function partitionSec13Paths(paths: IndirectPath[]): {
 }
 
 /**
+ * ⑩ 호를 골라도 **잔여 매출이 남는** 유형 — ⑩3호(수혜법인의 보유비율만큼만 제외)뿐이다.
+ * 나머지 9개 호는 매출액 전액이 제외돼 잔여 0이다(`exclusionAmount`의 max).
+ */
+export const RC_SEC10_PARTIAL_TYPES: readonly string[] = ["sec10_3"];
+
+/**
+ * ⑭ 대상 매출처 판정 — **단일 술어**. 영 §34의3⑭ 본문 「제10항 각 호의 어느 하나에 해당하지 아니하는 경우」를
+ * 기획재정부 재산세제과-228(⑩3호 차감 후 잔여에 ⑭)에 맞춰 «⑩ 호가 없거나 전부 ⑩3호»로 읽는다.
+ * 엔진·⑫ refine·⑧ validate·④ 변환·⑤ 렌더 게이트가 모두 이 함수를 쓴다(3중 패턴 — 따로 정의하면 UI는 통과하고 validate가 막는다).
+ */
+export function isRcSec14Candidate(p: { isRelated: boolean; exclusionTypes?: readonly string[] }): boolean {
+  return p.isRelated && (p.exclusionTypes ?? []).every((t) => RC_SEC10_PARTIAL_TYPES.includes(t));
+}
+
+/**
  * §⑩ 각 호의 과세제외 **금액**.
  *
  * 10개 호 중 **3호만** 축소 산식이다 — 「…100분의 50 **미만**인 특수관계법인과 거래한 매출액에

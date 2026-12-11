@@ -3,8 +3,10 @@
  * `related-corp.ts`를 ≤700줄로 두려고 분리했다. 문자열에는 **표시명만** 쓴다(내부 id 금지 — 계획서 E-7).
  */
 import { isSec18Partner } from "./related-corp-sec14";
+import { isRcSec14Candidate } from "./related-corp-helpers";
 import { nodeDisplayName } from "./related-corp-sec14";
 import { GIFT } from "../legal-codes/inheritance-gift";
+import { GIFT_RULING } from "../legal-codes/inheritance-gift";
 import type { RcIntermediaryCorpItem, RcSalesPartner, RcShareholder } from "./types";
 import type { Sec14NotApplied, Sec18ClassificationItem } from "./related-corp-sec14-types";
 import type { FracBig, Sec18Class } from "./related-corp-ownership-graph";
@@ -15,11 +17,13 @@ export interface Sec14Collector {
   unconfirmed: Set<string>;
   /** 그 밖의 불성립 사유(중복 제거) */
   notApplied: Map<string, Sec14NotApplied>;
-  /** 하나라도 적용됐는가 */
+  /** ⑭2호·4호가 하나라도 적용됐는가 */
   anyApplied: boolean;
+  /** ⑩ 호를 고른 매출처의 잔여 매출에 ⑭1·2·4호를 적용했는가(재산세제과-228은 ⑭3호만 명시) */
+  remainderApplied: boolean;
 }
 
-export const newSec14Collector = (): Sec14Collector => ({ unconfirmed: new Set(), notApplied: new Map(), anyApplied: false });
+export const newSec14Collector = (): Sec14Collector => ({ unconfirmed: new Set(), notApplied: new Map(), anyApplied: false, remainderApplied: false });
 
 /** 분수 → 「12.34」(% 값, 소수 2자리 내림) */
 function pctText(f: FracBig): string {
@@ -63,7 +67,8 @@ export interface Sec14Notices {
   sec14ScopeNotice?: string;
   sec14UnconfirmedNotice?: string;
   sec14GroupNotApplied?: Sec14NotApplied[];
-  sec14ScopeInterpretationNotice?: string;
+  sec14Clause24Notice?: string;
+  sec14RemainderNotice?: string;
 }
 
 /** ⑭2·4호 고지 4종 — 모두 «여지·사실이 있을 때만» 붙는다(상시 노출 금지) */
@@ -76,8 +81,7 @@ export function buildSec14Notices(
   // 2·4호가 «더 큰 금액»이 될 여지: 간접출자법인(노드)이 있고, ⑩ 미해당·⑭1호 아닌 특수관계 매출처 중 2·4호를 입력하지 않은 것
   const open = partners.filter(
     (p) =>
-      p.isRelated &&
-      (p.exclusionTypes?.length ?? 0) === 0 &&
+      isRcSec14Candidate(p) &&
       !isSec18Partner(p, nodes, cls) &&
       !p.sec14n2 &&
       !p.sec14n4,
@@ -94,8 +98,13 @@ export function buildSec14Notices(
       "요건을 확인한 뒤 체크하면 과세제외매출액이 늘어 증여의제이익이 줄 수 있습니다.";
   if (collector.notApplied.size > 0) out.sec14GroupNotApplied = [...collector.notApplied.values()];
   if (collector.anyApplied)
-    out.sec14ScopeInterpretationNotice =
-      "상증령 §34의3⑭ 2호·4호의 과세제외매출액은 해당 수증자의 모든 출자관계(직접·간접)에 적용해 계산했습니다. " +
-      "「출자관계별로」의 적용 범위와 「주식보유비율」의 직접·간접 합산 여부에 관한 해석례를 확보하지 못했으므로 확인이 필요합니다.";
+    out.sec14Clause24Notice =
+      `${GIFT.RELATED_CORP_SEC14} 2호·4호의 과세제외매출액은 해당 지주회사·간접출자법인을 경유하는 출자관계에만 적용해 계산했습니다 ` +
+      `(⑭ 본문 「출자관계별로」 · ${GIFT_RULING.RC_SEC14_ADDITIONAL} — 국세청 신고안내의 사례는 1호·3호이므로 2호·4호 정면 사례는 확인이 필요합니다). ` +
+      `⑭4호의 간접출자법인 주식보유비율은 ${GIFT_RULING.RC_HOLDING_RATIO}이 ⑭2호·3호에 대해 확인한 직접+간접 합산을 준용했습니다(확인 필요).`;
+  if (collector.remainderApplied)
+    out.sec14RemainderNotice =
+      `⑩3호를 고른 매출처는 ⑩ 금액을 뺀 나머지 매출액에 ⑭를 적용했습니다(${GIFT_RULING.RC_REMAINDER}). 이 해석은 ⑭3호 사안을 명시한 것이어서 ` +
+      "⑭1호·2호·4호에 같은 방식을 적용한 것은 확인이 필요합니다(제외액 합계가 매출액을 넘지 않도록 하는 취지).";
   return out;
 }

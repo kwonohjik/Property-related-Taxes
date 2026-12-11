@@ -69,7 +69,9 @@ export type Sec14NotAppliedReason =
   | "era_before_filing"
   | "ruling_holds_beneficiary"
   | "other_sec18_holds_beneficiary"
-  | "stake_missing";
+  | "stake_missing"
+  /** 선언·비율·사슬 판정은 통과했으나 그 법인을 경유하는 «계산 대상 출자관계»가 없음(⑬ 1/1000 미만 제외 또는 ⑱ 비해당) */
+  | "via_relationship_not_calculated";
 
 /** 입력은 했으나 적용하지 못한 ⑭2·4호 — **표시명만**(내부 id 금지) */
 export interface Sec14NotApplied {
@@ -88,6 +90,12 @@ export interface Sec14Item {
   /** 채택된 호(더 큰 금액). 후보가 모두 0이면 undefined */
   appliedClause?: 1 | 2 | 3 | 4;
   appliedAmount: number;
+  /** 그 매출처의 ⑩ 과세제외 금액(⑩ 미해당이면 0, 옛 저장 결과에는 없음) — 이 금액을 뺀 `remainderSales`에 ⑭가 적용된다(재산세제과-228) */
+  commonExcludedAmount?: number;
+  /** ⑭의 기준 매출액 = 매출액 − ⑩ 금액 */
+  remainderSales?: number;
+  /** ⑩ 호가 선택돼 있을 때 그 호(값 그대로, 예 `sec10_3`) */
+  commonClause?: string;
   candidates: {
     clause: 1 | 2 | 3 | 4;
     amount: number;
@@ -107,4 +115,36 @@ export interface Sec18ClassificationItem {
   reason: string;
   /** ⑱ 간접출자법인(간접보유비율 산입 대상) 여부 */
   counted: boolean;
+}
+
+/**
+ * 수증자 1명의 «출자관계» 1개(직접 1 + 간접 경로마다 1)의 계산 명세 — 영 §34의3⑬ 「출자관계별로 각각 구분하여 계산」.
+ * ⑭ 추가 과세제외매출액이 출자관계마다 달라질 수 있어(⑭1호·2호·4호는 해당 법인을 경유하는 출자관계에만) 과세매출비율·
+ * 거래비율·세후영업이익·이익이 관계마다 다르다. 표시명만 쓴다(내부 id 금지).
+ */
+export interface RcRelationRow {
+  kind: "direct" | "indirect";
+  /** 개인에 가까운 법인부터 수혜법인 직전까지의 표시명. 직접 출자관계는 [] */
+  viaCorpNames: string[];
+  /** 이 관계의 주식보유비율(한계보유비율 차감 전) */
+  ownershipRaw: Ratio;
+  /** 한계보유비율 초과분(⑬ 후단 «작은 것부터 차감» 반영 후) */
+  ownershipOver: Ratio;
+  /** 간접보유비율 1천분의 1 미만이라 이익 계산에서 제외된 관계 */
+  sec13Excluded?: true;
+  commonExclusion: number;
+  sec14Exclusion: number;
+  totalExclusion: number;
+  /** 과세매출비율 = (총매출 − 과세제외) ÷ 총매출 — 영 §34의3⑫3호 */
+  taxableSalesRatio: Ratio;
+  /** 이익 계산용 특수관계법인거래비율(정상거래비율 차감 전) = (특수관계매출 − 과세제외) ÷ (총매출 − 과세제외) */
+  tradeRatioForGain: Ratio;
+  tradeRatioOver: Ratio;
+  pretaxProfit: number;
+  gain: number;
+  /** ⑮ 배당공제 — ⑮1호는 직접 행, ⑮2호는 «수증자가 직접 보유한 법인» 묶음의 첫 행에 귀속(표시용, 합계 불변) */
+  dividendDeduction: number;
+  /** gain − dividendDeduction (Σ net === subtotal) */
+  net: number;
+  sec14Items: Sec14Item[];
 }

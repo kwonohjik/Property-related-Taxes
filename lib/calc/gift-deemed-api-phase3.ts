@@ -406,7 +406,7 @@ export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput |
         isRelated: row.isRelated,
         // ⑤ 렌더 게이트를 그대로 미러링한다(3중 패턴) —
         //   과세제외유형 select: `row.isRelated &&`
-        //   §⑭3호 보유비율 블록: `row.isRelated && row.exclusionTypes.length === 0`
+        //   §⑭ 블록(1·2·3·4호): `isRcSec14Visible(row)` = 특수관계 && ⑩ 호가 없거나 전부 ⑩3호(재산세제과-228 — ⑩3호 잔여에 ⑭)
         // 종전에는 게이트 없이 그대로 보내, 특수관계를 껐다 켜며 남은 **화면에 없는 값**이
         // 엔진까지 도달했다(⑧validate도 같은 술어로 건너뛰어 차단되지 않았다).
         // 🔴 RC-3-i: 영 §34의3⑩ 후단 「동시에 해당하는 경우에는 더 큰 금액으로 한다」 —
@@ -418,10 +418,9 @@ export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput |
             ? parseRatio(row.beneficiaryStakePctStr)
             : undefined,
         // §⑭1호 — ⑭는 ⑩ 미해당 매출처만 대상이므로 ⑭3호 블록과 같은 렌더 게이트를 쓴다.
-        intermediaryCorpShareholderId:
-          row.isRelated && rowTypes.length === 0 ? row.intermediaryCorpShareholderId || undefined : undefined,
+        intermediaryCorpShareholderId: isRcSec14Visible(row) ? row.intermediaryCorpShareholderId || undefined : undefined,
         rulingShareholderStakes:
-          row.isRelated && rowTypes.length === 0 && row.rulingStakes.length > 0
+          isRcSec14Visible(row) && row.rulingStakes.length > 0
             ? row.rulingStakes.map((s) => ({
                 shareholderId: s.shareholderId,
                 ratio: parseRatio(s.ratioPctStr),
@@ -443,6 +442,8 @@ export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput |
         preTaxAdjOperatingIncome: parseAmount(form.rcPreTaxAdjOperatingIncomeStr),
         taxableIncome: parseAmount(form.rcTaxableIncomeStr),
         corporateTaxNet: parseAmount(form.rcCorporateTaxNetStr),
+        // 외국법인·외국인투자기업 수혜법인 사실 선언(영 §34의3① 본문) — ON일 때만 키를 보낸다(OFF·누락 = 현행 계산)
+        ...(form.rcBeneficiaryForeign ? { beneficiaryForeignExcluded: true } : {}),
         ...(dividendOn ? { distributableProfit: parseAmount(form.rcDistributableProfitStr) } : {}),
         shareholders,
         intermediaryCorps,

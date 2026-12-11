@@ -20,22 +20,28 @@ const c0 = (bExtra = {}, nodeExtra = {}) =>
     partnersBC(bExtra),
   );
 
-describe("⑭2호·4호 (A안)", () => {
+describe("⑭2호·4호 (출자관계별 — 해당 지주회사·간접출자법인을 경유하는 출자관계에만)", () => {
   it("C-0 기준(2·4호 입력 없음): 70,400,000 — 회귀 기준", () => {
     const r = calcRelatedCorpGift(c0());
     expect(row(r, "갑").subtotal).toBe(64_000_000);
     expect(row(r, "을").subtotal).toBe(6_400_000);
     expect(r.deemedGiftValue).toBe(70_400_000);
     expect(r.sec14ScopeInterpretationNotice).toBeUndefined();
+    expect(r.sec14Clause24Notice).toBeUndefined();
   });
 
-  it("C-1 자회사형 2호: 21,120,000 + 해석례 미확보 고지", () => {
+  it("C-1 자회사형 2호: 21,120,000 + 「경유 출자관계에만 적용 · 정면 사례 확인 필요」 고지(구 «해석례 미확보» 문구는 생성 중단)", () => {
     const r = calcRelatedCorpGift(c0({ sec14n2: link("H", 40, facts2) }));
     expect(row(r, "갑").subtotal).toBe(19_200_000);
     expect(row(r, "을").subtotal).toBe(1_920_000);
     expect(row(r, "갑").additionalExclusion).toBe(2_800_000_000);
     expect(r.deemedGiftValue).toBe(21_120_000);
-    expect(r.sec14ScopeInterpretationNotice).toContain("해석례를 확보하지 못했으므로 확인이 필요");
+    // 갑은 직접 0·H 경유 1관계뿐이라 2호가 그 관계에 들어간다 — 종전(수증자 단위) 값과 같다
+    expect(row(r, "갑").relations).toHaveLength(1);
+    expect(row(r, "갑").relations?.[0]).toMatchObject({ kind: "indirect", viaCorpNames: ["H"], sec14Exclusion: 2_800_000_000 });
+    expect(r.sec14ScopeInterpretationNotice).toBeUndefined();
+    expect(r.sec14Clause24Notice).toContain("경유하는 출자관계에만 적용");
+    expect(r.sec14Clause24Notice).toContain("확인이 필요");
     const item = row(r, "갑").sec14Items?.[0];
     expect(item?.partnerName).toBe("B");
     expect(item?.appliedClause).toBe(2);
@@ -76,14 +82,22 @@ describe("⑭2호·4호 (A안)", () => {
     expect(base.deemedGiftValue).toBe(51_200_000);
   });
 
-  it("C-4 2호 단서는 ⑱을 요구하지 않는다(영 §34의3② 간접출자관계) — 직접 출자관계에도 가산: 4,800,000", () => {
+  it("C-4 2호 단서는 ⑱을 요구하지 않으나(V-12) 계산 대상 출자관계는 ⑱ 사슬뿐 — H가 ⑱이 아니면 2호를 넣을 관계가 없다: 16,000,000 + 사유", () => {
     // H: 갑 20%+을 5% = 25% < 30% → ⑱1호 아님(간접분은 이익에 안 들어간다). 갑 직접 15%.
+    // 종전(수증자 단위): 2호 금액이 직접 출자관계에도 들어가 4,800,000. 출자관계별로는 «그 지주회사를 경유하는 출자관계»가
+    // 계산 대상(⑱ 사슬)에 없으므로 직접 출자관계에는 3호만 닿는다 → 2호 없을 때와 같은 16,000,000.
     const input = build(
       [gap(15), corpRow("H", 60), byung(25)],
       [{ id: "H", stake: 60, owners: [["gap", 20], ["eul", 5]] }],
       partnersBC({ sec14n2: link("H", 40, facts2) }),
     );
-    expect(calcRelatedCorpGift(input).deemedGiftValue).toBe(4_800_000);
+    const r = calcRelatedCorpGift(input);
+    expect(r.deemedGiftValue).toBe(16_000_000);
+    expect(row(r, "갑").additionalExclusion).toBe(0);
+    expect(r.sec14GroupNotApplied).toEqual([
+      expect.objectContaining({ partnerName: "B", clause: 2, reason: "via_relationship_not_calculated", viaCorpName: "H" }),
+    ]);
+    expect(r.sec14Clause24Notice).toBeUndefined();
     const base = calcRelatedCorpGift(build([gap(15), corpRow("H", 60), byung(25)], [{ id: "H", stake: 60, owners: [["gap", 20], ["eul", 5]] }], partnersBC()));
     expect(base.deemedGiftValue).toBe(16_000_000);
   });
@@ -200,17 +214,25 @@ describe("⑭2호·4호 (A안)", () => {
     expect(noLink.deemedGiftValue).toBe(7_040_000);
   });
 
-  it("C-13 ⑩ 호가 선택된 매출처는 ⑭ 대상이 아니다 — 2호도 평가하지 않는다", () => {
-    // ⑩3호(수혜법인 보유 30%)는 «일부»만 제외하므로 과세요건(62%>50%)이 유지돼 수증자 루프까지 도달한다 —
-    // 전액 제외(⑩5호)면 요건 미충족으로 일찍 끝나 이 게이트를 검증하지 못한다(뮤테이션 probe에서 확인).
-    const r = calcRelatedCorpGift(
-      c0({ types: ["sec10_3"], beneficiaryStake: 30, sec14n2: link("H", 40, facts2) }),
-    );
+  it("C-13 ⑩3호 매출처도 ⑭ 대상이다 — 잔여 매출에 2호를 적용(재산세제과-228): 이익 0 + 잔여 각주", () => {
+    // 종전: «⑩ 호가 선택된 매출처는 ⑭ 대상이 아니다»(통째 제외). 이제는 ⑩3호만 선택됐으면 ⑩ 금액을 뺀 잔여에 ⑭를 적용한다.
+    // B 70억: ⑩3호(수혜법인 30%) = 21억 → 잔여 49억 × 2호 40% = 19.6억. H 경유 관계 E = 21 + 19.6 = 40.6억.
+    // 세후 16억×(100−40.6)/100 = 9.504억, 거래비율 (70−40.6)/(100−40.6) = 29.4/59.4 = 49.49% ≤ 정상거래비율 50% → 초과 0 → 이익 0.
+    // 과세요건은 ⑩만 본다(상속증여세과-82 — 추가 과세제외는 요건 판단에 불포함)라 충족이다.
+    const r = calcRelatedCorpGift(c0({ types: ["sec10_3"], beneficiaryStake: 30, sec14n2: link("H", 40, facts2) }));
     expect(r.taxRequirementMet).toBe(true);
-    expect(r.recipientBreakdown?.length).toBeGreaterThan(0);
-    expect(r.recipientBreakdown?.every((x) => x.additionalExclusion === 0)).toBe(true);
-    expect(r.sec14ScopeInterpretationNotice).toBeUndefined();
-    expect(r.recipientBreakdown?.every((x) => x.sec14Items === undefined)).toBe(true);
+    expect(r.applied).toBe(false);
+    expect(r.deemedGiftValue).toBe(0);
+    expect(r.exclusionReason).toContain("과세요건은 충족하나");
+    const item = row(r, "갑").relations?.[0].sec14Items[0];
+    expect(item).toMatchObject({ partnerName: "B", commonExcludedAmount: 2_100_000_000, remainderSales: 4_900_000_000, commonClause: "sec10_3", appliedClause: 2, appliedAmount: 1_960_000_000 });
+    expect(row(r, "갑").additionalExclusion).toBe(1_960_000_000);
+    expect(row(r, "갑").totalExclusion).toBe(4_060_000_000);
+    expect(r.sec14RemainderNotice).toContain("⑭1호·2호·4호에 같은 방식을 적용한 것은 확인이 필요");
+    // ⑩ 전액 호(⑩5호)가 하나라도 있으면 잔여 0 — ⑭ 대상이 아니다(종전과 같다)
+    const full = calcRelatedCorpGift(c0({ types: ["sec10_5"], sec14n2: link("H", 40, facts2) }));
+    expect(full.recipientBreakdown?.every((x) => x.additionalExclusion === 0 && x.sec14Items === undefined)).toBe(true);
+    expect(full.sec14RemainderNotice).toBeUndefined();
   });
 
   it("C-14 보유비율 미입력(0)·via 고아는 불성립(자동 안분 없음)", () => {
@@ -449,22 +471,29 @@ describe("⑭1호 — 「제18항에 따른 간접출자법인인 특수관계�
         { id: "E", name: "E", amount: 3_000_000_000, related: false },
       ],
     );
-  // 손계산(1호 적용): 갑 과세제외 3,000,000,000 → 세후영업이익 1.6e9×(1e10−3e9)/1e10 = 1,120,000,000,
-  //   초과거래비율 (4e9×100 − 7e9×50)/(7e9×100) = 1/14, 직접 초과 6% → 1.12e9 × 1/14 × 0.06 = 4,800,000
-  //   (1호 없으면 1.6e9 × 0.2 × 0.06 = 19,200,000)
+  // 출자관계별(영 §34의3⑭ 본문): 갑은 직접 10% + 경로 [H→P] 6%(= 40%×30%×50%). 한계보유비율 10% 중 간접 6%를 먼저 차감하므로
+  //   경로의 초과분은 0이고 **직접 출자관계에 초과 6%**가 남는다. ⑭1호(P·H에 대한 매출 전액 제외)는 그 경로에만 적용되고
+  //   직접 출자관계에는 3호(보유비율 입력 없음 → 0)만 닿는다 → 직접 E=0: 세후 1.6e9 × 초과거래비율 20% × 6% = 19,200,000.
+  //   (종전 수증자 단위 적용이면 1호 3,000,000,000이 직접에도 들어가 4,800,000이었다)
 
-  it("⑱3호 개재법인 P에 대한 매출은 전액 과세제외 — 4,800,000 (⑱1호만 보던 종전 판정이면 19,200,000)", () => {
+  it("⑱3호 개재법인 P에 대한 매출 — ⑭1호는 P를 경유하는 경로[H→P]에만 적용된다: 그 경로는 초과분 0이라 값은 19,200,000 (종전 수증자 단위는 4,800,000)", () => {
     const r = calcRelatedCorpGift(base("P"));
-    expect(row(r, "갑").additionalExclusion).toBe(3_000_000_000);
-    expect(row(r, "갑").subtotal).toBe(4_800_000);
-    expect(row(r, "갑").sec14Items?.[0]).toMatchObject({ partnerName: "B", appliedClause: 1, appliedAmount: 3_000_000_000 });
+    // 직접 출자관계(대표값)에는 1호가 닿지 않는다
+    expect(row(r, "갑").additionalExclusion).toBe(0);
+    expect(row(r, "갑").subtotal).toBe(19_200_000);
+    const [direct, path] = row(r, "갑").relations!;
+    expect(direct).toMatchObject({ kind: "direct", sec14Exclusion: 0, gain: 19_200_000 });
+    expect(path).toMatchObject({ kind: "indirect", viaCorpNames: ["H", "P"], sec14Exclusion: 3_000_000_000, gain: 0 });
+    expect(path.sec14Items[0]).toMatchObject({ partnerName: "B", appliedClause: 1, appliedAmount: 3_000_000_000 });
+    expect(direct.sec14Items[0].candidates[0].notApplied).toContain("경유하지 않습니다");
     expect(calcRelatedCorpGift(base()).deemedGiftValue).toBe(19_200_000);
   });
 
-  it("수혜법인의 직접 주주가 아닌 «상위 전용 법인» H(⑱1호)에 대한 매출도 전액 과세제외 — 4,800,000", () => {
+  it("수혜법인의 직접 주주가 아닌 «상위 전용 법인» H(⑱1호)에 대한 매출 — 사슬 [H→P]가 H를 포함하므로 그 경로에만 1호 (V-1), 값 19,200,000", () => {
     const r = calcRelatedCorpGift(base("H"));
-    expect(row(r, "갑").additionalExclusion).toBe(3_000_000_000);
-    expect(row(r, "갑").subtotal).toBe(4_800_000);
+    expect(row(r, "갑").additionalExclusion).toBe(0);
+    expect(row(r, "갑").relations?.[1]).toMatchObject({ kind: "indirect", sec14Exclusion: 3_000_000_000 });
+    expect(row(r, "갑").subtotal).toBe(19_200_000);
   });
 
   it("비⑱ 법인(Z: 갑 20% → 1호 아님·개재 아님)에 대한 매출은 ⑭1호가 아니다 — 가산 0, 값은 링크 없을 때와 같은 16,000,000", () => {
