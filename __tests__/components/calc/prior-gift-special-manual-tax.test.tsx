@@ -9,6 +9,7 @@
  * 치면 ⑧·⑫가 「예전 자동값」으로 막아 그 사실값으로는 계산할 수 없었다.
  *   - 메인 판단 O-1: ④는 manual 표지 행·이력 행(sourceCalculationId)을 바꾸지 않는다(교체 대상 확인·순서 필터 두 곳).
  *     ⑧은 ④ 정제본(InheritanceTaxForm buildInput)을, ⑫는 같은 body를 검사하고 route는 migration을 다시 돌리지 않는다 — 정합 유지.
+ *   - 사용자 결정 O-2: ⑫ priorGiftSchema가 표지를 통과시키고 ⑧·⑫ 공용 `isLegacyGeneralAutoTax`는 manual이면 예전 값으로 보지 않는다.
  * 표지 없는 옛 저장분·auto 표지는 종전대로 교체·차단한다(사용자 결정 2-2 ②).
  *
  * 결정세액: normalizeInheritancePriorGifts → JSON 왕복 → ⑧ validateInheritanceTaxInput → ⑫ inheritanceTaxInputSchema →
@@ -30,6 +31,9 @@ import { autoComputePriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
 import { autoComputePriorGiftTaxInList } from "@/lib/calc/prior-gift-auto-tax";
 import { normalizeInheritancePriorGifts } from "@/lib/calc/prior-gift-auto-tax";
 import { refreshAggregatedPriorGiftTaxes } from "@/lib/calc/prior-gift-auto-tax";
+import { specialPriorGiftDirectTaxReason } from "@/lib/calc/prior-gift-auto-tax";
+import { SPECIAL_PRIOR_MULTI_DONEE_NOTE } from "@/lib/calc/special-treatment-era-rule";
+import { SPECIAL_PRIOR_NO_DONEE_NOTE } from "@/lib/calc/special-treatment-era-rule";
 import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
 import { inheritanceTaxInputSchema } from "@/lib/validators/property-valuation-input";
 import type { Heir, InheritanceTaxInput, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -190,5 +194,71 @@ describe("[O-1] applySpecialPriorGiftTaxMigration — manual·이력 행은 바�
     expect(src).not.toMatch(/prior-gift-auto-tax|applySpecialPriorGiftTaxMigration|normalizeInheritancePriorGifts/);
     const form = readFileSync(join(process.cwd(), "components/calc/InheritanceTaxForm.tsx"), "utf8");
     expect(form).toMatch(/const normalizedPriorGifts = normalizeInheritancePriorGifts\(form\.priorGifts\);/);
+  });
+});
+
+// ─────────────────────────── ⑧↔⑫ 격자 (O-2) ───────────────────────────
+
+describe("[O-2] 직접 입력 사유 행 × 표지 × 예전 값 같음/다름 — ⑧과 ⑫가 같은 판정", () => {
+  const LEG_FB = autoComputePriorGiftTax(50 * EOK, "lineal_descendant", "2021-06-01");
+  const LEG_SU = autoComputePriorGiftTax(5 * EOK, "lineal_descendant", "2020-06-01");
+  const fb = (doneeId: string, giftTaxPaid: number, src?: "auto" | "manual") =>
+    iRow({ giftDate: "2021-06-01", giftAmount: 50 * EOK, giftTaxBase: 40 * EOK, priorGiftTaxBaseInputMode: "manual", specialTreatmentType: "family_business", doneeId, giftTaxPaid, priorGiftTaxSource: src });
+  const cases = {
+    // 사유 없음 — ④가 예전 값(표지 없음·auto)을 특례 자동값 0으로 바꾼다
+    none: { rows: (v: number, src?: "auto" | "manual") => [iRow({ giftAmount: 5 * EOK, specialTreatmentType: "startup", giftTaxPaid: v, priorGiftTaxSource: src })], legacy: LEG_SU, land: 20 * EOK, note: null },
+    // §30의6② 다수 수증자 — 둘째 행은 예전 값이 아닌 직접 입력값
+    multi_donee: { rows: (v: number, src?: "auto" | "manual") => [fb("h1", v, src), fb("h2", 300_000_000, "manual")], legacy: LEG_FB, land: 200 * EOK, note: SPECIAL_PRIOR_MULTI_DONEE_NOTE },
+    // 수증자 미선택 — 상속인이 아닌 사람(토글 꺼짐 · legatee)
+    no_donee: {
+      rows: (v: number, src?: "auto" | "manual") => [iRow({ giftAmount: 5 * EOK, specialTreatmentType: "startup", doneeId: undefined, isHeir: false, beneficiaryType: "legatee", giftTaxPaid: v, priorGiftTaxSource: src })],
+      legacy: LEG_SU, land: 20 * EOK, note: SPECIAL_PRIOR_NO_DONEE_NOTE,
+    },
+  } as const;
+
+  it("예전 값: 가업 2021 50억 2,015,000,000 · 창업 2020 5억 80,000,000 · 사유 판정", () => {
+    expect([LEG_FB, LEG_SU]).toEqual([2_015_000_000, 80_000_000]);
+    expect(specialPriorGiftDirectTaxReason(cases.none.rows(LEG_SU), 0)).toBeNull();
+    expect(specialPriorGiftDirectTaxReason(cases.multi_donee.rows(LEG_FB), 0)).toBe("multi_donee");
+    expect(specialPriorGiftDirectTaxReason(cases.no_donee.rows(LEG_SU), 0)).toBe("no_donee");
+  });
+
+  for (const reason of ["none", "multi_donee", "no_donee"] as const) {
+    for (const src of [undefined, "auto", "manual"] as const) {
+      for (const same of [true, false]) {
+        const blocked = reason !== "none" && src !== "manual" && same;
+        it(`${reason} × 표지 ${src ?? "없음"} × 예전 값 ${same ? "같음" : "다름"} → ${blocked ? "⑧·⑫ 차단" : "⑧·⑫ 통과"}`, () => {
+          const c = cases[reason];
+          const r = run(c.rows(same ? c.legacy : c.legacy + 1, src), c.land);
+          if (blocked) {
+            expect(r.v8).toBe(`사전증여 1: ${c.note}`);
+            expect(r.z12).toContainEqual({ path: "preGiftsWithin10Years.0.giftTaxPaid", message: c.note });
+            expect(r.z12).toContainEqual({ path: "creditInput.priorGifts.0.giftTaxPaid", message: c.note });
+          } else {
+            expect(r.v8).toBeNull();
+            expect(r.z12).toEqual([]);
+          }
+        });
+      }
+    }
+  }
+
+  it("E1 다수 수증자 manual 2,015,000,000 → 통과 10,158,325,000 · E2 수증자 미선택 창업 manual 80,000,000 → 통과 208,688,571(수정 전 둘 다 ⑧·⑫ 차단)", () => {
+    expect(run(cases.multi_donee.rows(LEG_FB, "manual"), 200 * EOK)).toEqual({ sent: [2_015_000_000, 300_000_000], v8: null, z12: [], final: 10_158_325_000 });
+    expect(run(cases.no_donee.rows(LEG_SU, "manual"), 20 * EOK)).toEqual({ sent: [80_000_000], v8: null, z12: [], final: 208_688_571 });
+  });
+
+  it("⑫는 표지를 두 목록 모두 보존한다 — 술어만 바꾸고 Zod를 빼면 ⑧ 통과·⑫ 400으로 갈린다", () => {
+    const row = cases.multi_donee.rows(LEG_FB, "manual")[0];
+    const z = inheritanceTaxInputSchema.safeParse(JSON.parse(JSON.stringify({
+      decedentType: "resident", deathDate: DEATH, estateItems: [{ id: "land", category: "real_estate_land", name: "토지", marketValue: 20 * EOK }],
+      debtItems: [], funeralExpense: 0, funeralIncludesBongan: false, debts: 0, exemptions: [],
+      preGiftsWithin10Years: [{ ...row, specialTreatmentType: undefined }], heirs: HEIRS,
+      deductionInput: { heirs: HEIRS, netFinancialAssets: 0, cohabitHouseStdPrice: 0, farmingAssetValue: 0, familyBusinessValue: 0 },
+      creditInput: { priorGifts: [{ ...row, specialTreatmentType: undefined }], isFiledOnTime: true },
+    })));
+    expect(z.success).toBe(true);
+    const data = z.data as unknown as { preGiftsWithin10Years: PriorGift[]; creditInput: { priorGifts: PriorGift[] } };
+    expect([data.preGiftsWithin10Years[0].priorGiftTaxSource, data.creditInput.priorGifts[0].priorGiftTaxSource]).toEqual(["manual", "manual"]);
   });
 });
