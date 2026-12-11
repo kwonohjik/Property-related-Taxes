@@ -9,6 +9,7 @@ import type {
   Heir,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-prior-gift.types";
+import { autoComputePriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
 
 // 상속인 삭제·이력 복원 시 고아 협의분할/doneeId 정리 — 사례 17 화면 재현
 // (자산 "prop-..-2" heirId "heir-..-3"가 Heir에 없음 차단 버그)
@@ -115,5 +116,39 @@ describe("pruneOrphanHeirReferences", () => {
     };
     const next = pruneOrphanHeirReferences(form);
     expect(next.debtItems).toBeUndefined();
+  });
+
+  describe("A7: 사전증여 세액 칸 auto 표지 보정 — 지우기 전 목록 기준 (RO2612 별건 M 사용자 결정 M-1)", () => {
+    const row = (p: Partial<PriorGift>): PriorGift =>
+      ({ giftDate: "2020-06-01", isHeir: true, doneeId: heirB.id, beneficiaryType: "heir", doneeRelation: "lineal_descendant", priorGiftTaxBaseInputMode: "auto", giftAmount: 200_000_000, ...p }) as PriorGift;
+    const r18 = row({ giftDate: "2018-01-01", giftAmount: 100_000_000, giftTaxPaid: 5_000_000 });
+    const prune = (gifts: PriorGift[]) => pruneOrphanHeirReferences({ ...INITIAL_FORM, heirs: [heirA], priorGifts: gifts }).priorGifts;
+
+    it("표지 없는 합산 자동값 35,000,000(지운 뒤 단건 20,000,000)에 auto · 값은 그대로(사용자 결정 M-2)", () => {
+      const out = prune([r18, row({ giftTaxPaid: 35_000_000 })]);
+      expect(out[1]).toMatchObject({ doneeId: undefined, giftTaxPaid: 35_000_000, priorGiftTaxSource: "auto" });
+      expect(out[0]).toMatchObject({ doneeId: undefined, giftTaxPaid: 5_000_000, priorGiftTaxSource: "auto" });
+    });
+
+    it("직접 친 값(자동값 아님)·manual·이력 링크·영리법인·상속인이 남은 행에는 붙이지 않는다", () => {
+      const corp = { giftDate: "2020-06-01", isHeir: false, doneeId: heirB.id, beneficiaryType: "corporate", giftAmount: 300_000_000, giftTaxPaid: 0, corporateGiftComputedTax: 33_000_000 } as PriorGift;
+      const kept = row({ doneeId: heirA.id, giftTaxPaid: 20_000_000 });
+      const out = prune([
+        r18,
+        row({ giftTaxPaid: 33_000_000 }),
+        row({ giftDate: "2021-01-01", giftTaxPaid: 20_000_000, priorGiftTaxSource: "manual" }),
+        // 이력 링크 행 — 값이 지금 자동값과 같아도(2012 단독 회차 단건값) 붙이지 않는다
+        row({ giftDate: "2012-01-01", giftTaxPaid: autoComputePriorGiftTax(200_000_000, "lineal_descendant", "2012-01-01"), sourceCalculationId: "R" }),
+        corp,
+        kept,
+      ]);
+      expect(out.map((g) => g.priorGiftTaxSource)).toEqual(["auto", undefined, "manual", undefined, undefined, undefined]);
+      expect(out[5]).toBe(kept); // 상속인이 남은 행은 같은 객체
+    });
+
+    it("이력 복원 경로(sessionStorage JSON 왕복 → prune) — 지워진 상속인을 가리키는 옛 저장분 자동값에 auto가 붙는다(추정 판정이 영구 표지로 굳는 한계)", () => {
+      const saved = JSON.parse(JSON.stringify([r18, row({ giftTaxPaid: 35_000_000 })])) as PriorGift[];
+      expect(prune(saved)[1]).toMatchObject({ doneeId: undefined, giftTaxPaid: 35_000_000, priorGiftTaxSource: "auto" });
+    });
   });
 });

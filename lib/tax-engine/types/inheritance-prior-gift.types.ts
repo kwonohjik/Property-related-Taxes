@@ -68,6 +68,14 @@ export interface PriorGift {
    * 차단하는 근거(`lib/calc/gift-prior-prefill-gate.ts`). ④(`buildGiftTaxInput`)에서 strip.
    */
   baseTaxPrefilled?: boolean;
+  /**
+   * 상속세 모드 세액 칸(일반·특례 행 giftTaxPaid, 영리법인 corporateGiftComputedTax)의 출처 — UI 메타, 엔진은 무시.
+   * "auto" = 자동 산식이 쓴 값(0·빈칸으로 지운 값 포함 — 다시 열면 자동 복귀), "manual" = 사용자가 0보다 큰 값을 친 값.
+   * undefined = 표지 도입(RO2612 별건 M, 2026-12-11) 전 저장분·이력에서 불러온 행 → 저장값 추정 판정(`isUserEnteredPriorGiftTax`).
+   * ⑫ priorGiftSchema에 넣지 않는다(기본 strip) — 그래서 ⑧·⑫ 공용 술어는 이 값을 읽지 않는다. `hasUserEditedFields` 키도 아니다
+   * (표지가 바뀌었다고 이력 링크를 풀지 않는다). 증여 모드 행에는 쓰지 않는다.
+   */
+  priorGiftTaxSource?: "auto" | "manual";
 
   // 신고서 부표 1 표시 메타 (2026-05-20) — 엔진 무관. 사전증여 행 ②/③ 컬럼.
   /** ② 재산종류코드. 미입력 시 fallback "12 기타재산". */

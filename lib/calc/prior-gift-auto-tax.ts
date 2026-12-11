@@ -380,12 +380,14 @@ export function refreshAggregatedPriorGiftTaxes(prev: PriorGift[], next: PriorGi
   // ⑧·⑫(`specialPriorGiftDirectTaxIssue`)가 직접 입력을 요구한다 — 옛 단독 자동값을 남기면 막을 표지가 없다.
   // 이력에서 불러온 행(sourceCalculationId)은 그 회차에 실제로 낸 세액이다 — 지금 목록 자동값과 우연히 같아도 다시 계산하지 않는다
   // (RO2612 별건 3 — 이력 2회차 특례세액이 앞 회차 수정으로 덮이던 경로). 값을 고치면 sourceCalculationId가 지워져 종전대로 갱신된다.
+  // 자동값 판정은 표지(`priorGiftTaxSource`) 우선 — 표지 없는 표지 도입 전 저장분만 `isAutoPriorGiftTax` 추정(RO2612 별건 M).
+  // 수증자를 잃은 행(isAggregatable 거짓)은 auto 표지여도 다른 행 수정으로 몰래 단건값이 되지 않는다(그 행을 고칠 때 다시 계산 — 사용자 결정 M-2).
   const wasAuto = new Set(
     prev.filter(
       (_, i) =>
         !prev[i].sourceCalculationId &&
         (isAggregatable(prev[i]) || isSpecialAutoRow(prev[i])) &&
-        isAutoPriorGiftTax(prev, i),
+        (priorGiftTaxSourceIsAuto(prev[i]) ?? isAutoPriorGiftTax(prev, i)),
     ),
   );
   const order = next
@@ -396,7 +398,8 @@ export function refreshAggregatedPriorGiftTaxes(prev: PriorGift[], next: PriorGi
   const out = [...next];
   for (const i of order) {
     const tax = autoComputePriorGiftTaxInList(out, i);
-    if (tax !== out[i].giftTaxPaid) out[i] = { ...out[i], giftTaxPaid: tax };
+    // 값이 바뀔 때만 쓴다 — 같으면 객체 동일성을 지키고 표지도 붙이지 않는다(추정 판정 결과를 영구 표지로 굳히지 않음).
+    if (tax !== out[i].giftTaxPaid) out[i] = { ...out[i], giftTaxPaid: tax, priorGiftTaxSource: "auto" };
   }
   return out;
 }
@@ -508,21 +511,55 @@ export function isUserEnteredPriorGiftBaseTax(g: PriorGift): boolean {
 }
 
 /**
+ * 상속세 모드 세액 칸 표지 판정 — true = 자동값, false = 사용자가 친 값, undefined = 표지 없음(표지 도입 전 저장분·이력 행 →
+ * 호출부가 저장값 추정 판정을 쓴다). 영리법인 ⑩a 0·빈칸은 표지보다 먼저 자동(진입 자동값 복원 — 결정 L1).
+ * 쓰는 곳: `isUserEnteredPriorGiftTax`·목록 갱신 `refreshAggregatedPriorGiftTaxes`·GiftRowEditor 증여일 경로·특례 라디오.
+ * ⑧·⑫ 공용 술어(`specialPriorGiftDirectTaxIssue`·`isLegacyGeneralAutoTax`)와 ④ `applySpecialPriorGiftTaxMigration`은 읽지 않는다 —
+ * 표지는 ⑫ Zod가 strip해 ⑧과 ⑫가 갈린다. 한계: 특례 행에 직접 친 값이 예전 일반 산식 값과 우연히 같으면 ④가 특례 자동값으로 바꾼다.
+ */
+export function priorGiftTaxSourceIsAuto(g: PriorGift): boolean | undefined {
+  if (g.beneficiaryType === "corporate" && !g.corporateGiftComputedTax) return true;
+  return g.priorGiftTaxSource === undefined ? undefined : g.priorGiftTaxSource === "auto";
+}
+
+/**
  * 상속세 모드 기납부 증여세(영리법인은 §3의2② 산출세액 상당액)가 사용자가 친 값인가.
- *   - 이력 링크(sourceCalculationId)·이력 표지(모드 미설정 + giftTaxBase — K4-1과 같은 표지) → false: 결정 H 1-1대로 가액·관계를
- *     고치면 다시 계산한다. 남은 결함(결정 L1-1, 의도된 동작 아님): 이 표지 행에 사용자가 기납부를 직접 친 값도 false다 —
- *     저장값에 구별 표지가 없다.
- *   - 영리법인: 0·빈칸은 false(진입 자동값 복원), 그 밖에는 어느 시기 추정값도 아니면 true.
- *   - 그 밖: 목록 갱신(`refreshAggregatedPriorGiftTaxes`)과 같은 `isAutoPriorGiftTax`의 반대. 남은 결함(결정 L1-2, 의도된 동작 아님):
- *     예전 산식으로 채운 자동값도 true다 — 상속 모드에는 자동 채움 표지가 없다. 1단계에서 수증 상속인을 지워
- *     (`pruneOrphanHeirReferences`) doneeId가 빠진 목록 합산 자동값도 단건 자동값과 달라 true다(같은 별건).
+ *   - 표지(`priorGiftTaxSource`)가 있으면 표지대로 — 이력 표지 행에 직접 친 값(manual)도 가액 수정이 덮지 않고(결정 L1-1 해소),
+ *     예전 산식 값·수증자를 잃은 합산값도 auto면 그 행을 고칠 때 다시 계산한다(L1-2 해소). 영리법인 0·빈칸은 표지보다 먼저 false.
+ *   - 표지 없음(표지 도입 전 저장분·이력에서 불러온 행) — 저장값 추정:
+ *     · 이력 링크(sourceCalculationId)·이력 표지(모드 미설정 + giftTaxBase — K4-1과 같은 표지) → false: 결정 H 1-1대로 가액·관계를
+ *       고치면 다시 계산한다. 표지 도입 전 저장분만 남는 한계: 이 표지 행에 사용자가 기납부를 직접 친 값도 false다.
+ *     · 영리법인: 어느 시기 추정값도 아니면 true.
+ *     · 그 밖: 목록 갱신과 같은 `isAutoPriorGiftTax`의 반대. 표지 도입 전 저장분만 남는 한계: 예전 산식(815a834f0)으로 채운
+ *       자동값은 true다(그 칸을 비우면 자동 복귀). 수증자를 지운 합산 자동값은 지우는 순간 auto 표지를 붙인다
+ *       (`priorGiftTaxSourceBeforeDoneeClear` — 사용자 결정 M-1). 이미 doneeId가 지워진 채 저장된 행은 한계로 남는다.
  */
 export function isUserEnteredPriorGiftTax(gifts: PriorGift[], index: number): boolean {
   const g = gifts[index];
+  const marked = priorGiftTaxSourceIsAuto(g);
+  if (marked !== undefined) return !marked;
   if (g.sourceCalculationId) return false;
   if (g.priorGiftTaxBaseInputMode === undefined && g.giftTaxBase != null) return false;
   if (g.beneficiaryType === "corporate") {
     return !isReplaceablePriorGiftTax(g.corporateGiftComputedTax, g.giftAmount ?? 0, g.doneeRelation);
   }
   return !isAutoPriorGiftTax(gifts, index);
+}
+
+/**
+ * 수증자(doneeId)를 지우기 직전 — 표지 없는 옛 저장분 행이 지우기 전 목록 기준 자동값(같은 수증자 합산값 포함)이면 auto 표지 patch
+ * (사용자 결정 M-1: 상속인 삭제 `pruneOrphanHeirReferences`·수증자 「선택 안 함」). 지운 뒤에는 같은 수증자 합산을 알아볼 수 없어
+ * 합산 자동값이 「사용자 값」으로 분류된다. 표지가 있으면·이력 링크 행이면 그대로 둔다. 영리법인 행은 대상이 아니다(⑩a는 수증자
+ * 합산과 무관하고, `isAutoPriorGiftTax`는 giftTaxPaid를 보므로 직접 친 ⑩a를 auto로 굳힐 수 있다).
+ * 한계: 추정 판정 결과가 영구 표지가 된다 — 사용자 값이 어느 시기 추정값과 우연히 같으면 auto로 굳는다(지금도 auto로 분류되던 값).
+ * 이력 복원 직후(InheritanceTaxForm 복원 → prune)에도 불린다.
+ */
+export function priorGiftTaxSourceBeforeDoneeClear(gifts: PriorGift[], index: number): Partial<PriorGift> {
+  const g = gifts[index];
+  return g.priorGiftTaxSource === undefined &&
+    !g.sourceCalculationId &&
+    g.beneficiaryType !== "corporate" &&
+    isAutoPriorGiftTax(gifts, index)
+    ? { priorGiftTaxSource: "auto" }
+    : {};
 }

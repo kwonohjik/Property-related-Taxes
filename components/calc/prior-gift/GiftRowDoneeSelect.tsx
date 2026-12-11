@@ -6,6 +6,7 @@
  * 도메인: 증여인=피상속인(고정), 수증인=Step1 heirs 전체 중 선택(영리법인 포함 — donee-phase2).
  * 선택값 반영(doneeId·isHeir·beneficiaryType·doneeRelation + 자동계산 세액)은 GiftRowEditor `handleDoneeSelect`가 맡는다.
  * orphan(Step1 삭제) 가드: matchedHeir 없으면 amber 안내 + select value="".
+ * 수증자 없는 자연인 일반 행 — 같은 수증자 합산 누락 확인 필요 안내(RO2612 별건 M 사용자 결정 M-2).
  */
 
 import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -13,6 +14,7 @@ import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { donorSummaryLabel } from "@/components/calc/prior-gift/meta";
 import { deriveIsHeirFromHeir } from "@/lib/calc/prior-gift-donee-derive";
 import { deriveBeneficiaryTypeFromHeir } from "@/lib/calc/prior-gift-donee-derive";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 
 export function GiftRowDoneeSelect({
   gift,
@@ -77,6 +79,20 @@ export function GiftRowDoneeSelect({
         <p className="text-caption text-sky-700 dark:text-sky-400">
           ⓘ 수증자를 지정하면 상속인별 배부표 ② 사전증여 열에 반영됩니다. (미지정 시 합산만)
         </p>
+      )}
+
+      {/* 수증자 없는 자연인 일반 행 — 기납부 자동값은 같은 수증자 앞 회차 합산을 하지 못한다(사용자 결정 M-2, RO2612 별건 M).
+       *  상속인을 지워도 실제 수증자는 같지만 화면은 그 정보를 잃는다 → 확인 필요. 영리법인(⑩a 단건)·특례 행(직접 입력 안내 별도)은 제외. */}
+      {!gift.doneeId && gift.beneficiaryType !== "corporate" && !gift.specialTreatmentType && (
+        <div data-testid="gift-donee-unselected-aggregation-notice">
+          <ToneCard tone="amber">
+            <p className="text-xs">
+              수증자를 고르지 않으면 기납부 증여세 자동 계산에서 같은 수증자의 앞 회차 증여를 합산하지 못합니다(상속인 목록에서
+              지운 수증자도 같습니다). 같은 수증자의 앞 회차 증여가 있으면 수증자를 고르거나 그 회차 증여세 산출세액을 직접
+              입력하세요 — 확인 필요.
+            </p>
+          </ToneCard>
+        </div>
       )}
     </div>
   );
