@@ -169,6 +169,11 @@ describe("⑭2호·4호 (A안)", () => {
     const early = calcRelatedCorpGift(mk("2019-07-31", { sec14n4: link("X", 50, facts4) }));
     expect(early.sec14GroupNotApplied?.[0]).toMatchObject({ reason: "era_before_filing" });
     expect(early.deemedGiftValue).toBe(calcRelatedCorpGift(mk("2019-07-31", {})).deemedGiftValue);
+    // 경계: 2019-07-31 종료 → 신고기한 2020-01-31(<2/11) 불성립 / 2019-08-01 종료 → 법인세 11-30 → 증여 2020-02-29(≥2/11) 성립
+    const first = calcRelatedCorpGift(mk("2019-08-01", { sec14n4: link("X", 50, facts4) }));
+    expect(row(first, "갑").subtotal).toBe(12_800_000);
+    expect(first.sec14GroupNotApplied).toBeUndefined();
+    expect(first.eraNotice).toContain("영 제30391호 부칙 제6조");
     const edge = calcRelatedCorpGift(mk("2019-08-31", { sec14n4: link("X", 50, facts4) }));
     expect(row(edge, "갑").subtotal).toBe(12_800_000);
     expect(edge.eraNotice).toContain("영 제30391호 부칙 제6조");
@@ -377,5 +382,106 @@ describe("다층 소유 그래프 (⑱ 2호·3호 · 경로 · ⑬)", () => {
       }),
     );
     expect(r.deemedGiftValue).toBe(2_872_007_996_000);
+  });
+});
+
+describe("M-10 다층 + ⑮2호 배당공제 (계획서 V-14 — 해석 확인 필요, 현재 구현 값을 고정)", () => {
+  /**
+   * 갑→H 50%(H는 수혜법인 직접 20% + H→C 100%, C→수혜법인 5%). 수증자 갑이 H로부터 배당 10,000,000을 받았다.
+   * 손계산(정수·floor):
+   *   경로1 갑→H→A = 0.5×0.2 = 10%, 경로2 갑→H→C→A = 0.5×1×0.05 = 2.5%  (합 12.5%, 모두 ⑱: H=1호, C=3호)
+   *   한계보유비율 10% — 작은 경로(2.5%)부터 차감 → 경로2 초과 0, 경로1 초과 10%−7.5% = 2.5%(=1/40)
+   *   세후영업이익 1,600,000,000 × 초과거래비율 20% × 1/40 = 8,000,000  (갑의 «H 시작 출자관계» 이익)
+   *   ⑮2호 = 배당 × 이익 ÷ ([H 배당가능이익 + 수혜법인 배당가능이익 × H의 수혜법인 주식보유비율] × 갑의 H 직접보유비율)
+   *         H의 수혜법인 주식보유비율 = 20% + 100%×5% = 25%(직·간접 경로합)
+   *         = 10,000,000 × 8,000,000 ÷ ((1,000,000,000 + 500,000,000×0.25) × 0.5) = 8e13 ÷ 562,500,000 = 142,222.22…
+   *   → 공제 floor 142,222 · 갑 7,857,778 = 8,000,000 − 142,222
+   * (H→A 직접 20%만 쓰면 공제 145,454 — 경로합 0.25가 분모에 들어갔음을 이 값이 가른다)
+   */
+  const input = () =>
+    build(
+      [gap(), corpRow("H", 20), corpRow("C", 5), byung(75)],
+      [
+        { id: "H", stake: 20, distributableProfit: 1_000_000_000, owners: [["gap", 50, 10_000_000]] },
+        { id: "C", stake: 5, corpOwners: [["H", 100]] },
+      ],
+      partnersBC(),
+      { distributableProfit: 500_000_000 },
+    );
+
+  it("공제 142,222 · 갑 7,857,778 (이익 8,000,000 − 공제)", () => {
+    const r = calcRelatedCorpGift(input());
+    expect(row(r, "갑").indirectGain).toBe(8_000_000);
+    expect(row(r, "갑").dividendDeduction).toBe(142_222);
+    expect(row(r, "갑").subtotal).toBe(7_857_778);
+    expect(r.deemedGiftValue).toBe(7_857_778);
+  });
+
+  it("배당이 없으면 M-5와 같은 8,000,000 — 공제만 달라진다", () => {
+    const noDividend = build(
+      [gap(), corpRow("H", 20), corpRow("C", 5), byung(75)],
+      [{ id: "H", stake: 20, distributableProfit: 1_000_000_000, owners: [["gap", 50]] }, { id: "C", stake: 5, corpOwners: [["H", 100]] }],
+      partnersBC(),
+      { distributableProfit: 500_000_000 },
+    );
+    expect(calcRelatedCorpGift(noDividend).deemedGiftValue).toBe(8_000_000);
+  });
+
+  it("C(상위 법인만 보유한 노드)에는 개인 보유자가 없어 그 법인의 배당가능이익을 쓰지 않는다 — 입력해도 값 불변", () => {
+    const withC = input();
+    withC.intermediaryCorps[1].distributableProfit = 9_999_999_999;
+    expect(calcRelatedCorpGift(withC).deemedGiftValue).toBe(7_857_778);
+  });
+});
+
+describe("⑭1호 — 「제18항에 따른 간접출자법인인 특수관계법인」은 ⑱ 1·2·3호 모두 + 상위 전용 법인 (related-corp.ts isSec18Partner)", () => {
+  /** 기준: M-2 구조(갑 직접 10% · 갑→H 40%(1호) → P 30% → 수혜법인 50%, P는 ⑱3호). 매출처 B 30억(⑭1호 후보) + D 40억(특수관계, 링크 없음) + 비특수 30억 */
+  const base = (bCorpId?: string) =>
+    build(
+      [gap(10), corpRow("P", 50), byung(40)],
+      [
+        { id: "H", name: "H", stake: 0, owners: [["gap", 40]] },
+        { id: "P", stake: 50, corpOwners: [["H", 30]] },
+      ],
+      [
+        { id: "B", name: "B", amount: 3_000_000_000, related: true, ...(bCorpId ? { corpId: bCorpId } : {}) },
+        { id: "D", name: "D", amount: 4_000_000_000, related: true },
+        { id: "E", name: "E", amount: 3_000_000_000, related: false },
+      ],
+    );
+  // 손계산(1호 적용): 갑 과세제외 3,000,000,000 → 세후영업이익 1.6e9×(1e10−3e9)/1e10 = 1,120,000,000,
+  //   초과거래비율 (4e9×100 − 7e9×50)/(7e9×100) = 1/14, 직접 초과 6% → 1.12e9 × 1/14 × 0.06 = 4,800,000
+  //   (1호 없으면 1.6e9 × 0.2 × 0.06 = 19,200,000)
+
+  it("⑱3호 개재법인 P에 대한 매출은 전액 과세제외 — 4,800,000 (⑱1호만 보던 종전 판정이면 19,200,000)", () => {
+    const r = calcRelatedCorpGift(base("P"));
+    expect(row(r, "갑").additionalExclusion).toBe(3_000_000_000);
+    expect(row(r, "갑").subtotal).toBe(4_800_000);
+    expect(row(r, "갑").sec14Items?.[0]).toMatchObject({ partnerName: "B", appliedClause: 1, appliedAmount: 3_000_000_000 });
+    expect(calcRelatedCorpGift(base()).deemedGiftValue).toBe(19_200_000);
+  });
+
+  it("수혜법인의 직접 주주가 아닌 «상위 전용 법인» H(⑱1호)에 대한 매출도 전액 과세제외 — 4,800,000", () => {
+    const r = calcRelatedCorpGift(base("H"));
+    expect(row(r, "갑").additionalExclusion).toBe(3_000_000_000);
+    expect(row(r, "갑").subtotal).toBe(4_800_000);
+  });
+
+  it("비⑱ 법인(Z: 갑 20% → 1호 아님·개재 아님)에 대한 매출은 ⑭1호가 아니다 — 가산 0, 값은 링크 없을 때와 같은 16,000,000", () => {
+    const zInput = (corpId?: string) =>
+      build(
+        [gap(15), corpRow("Z", 60), byung(25)],
+        [{ id: "Z", stake: 60, owners: [["gap", 20]] }],
+        [
+          { id: "B", name: "B", amount: 3_000_000_000, related: true, ...(corpId ? { corpId } : {}) },
+          { id: "D", name: "D", amount: 4_000_000_000, related: true },
+          { id: "E", name: "E", amount: 3_000_000_000, related: false },
+        ],
+      );
+    const linked = calcRelatedCorpGift(zInput("Z"));
+    expect(row(linked, "갑").additionalExclusion).toBe(0);
+    expect(linked.deemedGiftValue).toBe(16_000_000);
+    expect(linked.deemedGiftValue).toBe(calcRelatedCorpGift(zInput()).deemedGiftValue);
+    expect(row(linked, "갑").sec14Items?.[0].candidates[0]).toMatchObject({ clause: 1, amount: 0 });
   });
 });

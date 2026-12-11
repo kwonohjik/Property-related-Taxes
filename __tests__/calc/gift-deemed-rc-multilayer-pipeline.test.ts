@@ -9,6 +9,10 @@ import { buildDeemedGiftInput } from "@/lib/calc/gift-deemed-api";
 import { validateDeemedInput } from "@/lib/calc/gift-deemed-validate";
 import { deemedGiftInputSchema } from "@/lib/validators/gift-deemed-input";
 import { calcDeemedGift } from "@/lib/tax-engine/gift-deemed/router";
+import { validateOwnershipGraph } from "@/lib/tax-engine/gift-deemed/related-corp-ownership-graph";
+import { RC_GRAPH_MAX_NODES } from "@/lib/tax-engine/gift-deemed/related-corp-ownership-graph";
+import { RC_GRAPH_MAX_PATHS } from "@/lib/tax-engine/gift-deemed/related-corp-ownership-graph";
+import type { RcGraphErrorCode } from "@/lib/tax-engine/gift-deemed/related-corp-sec14-types";
 import { isRcGraphVisible, isRcSec14Visible } from "@/lib/calc/gift-deemed-rc-graph-gate";
 import { INITIAL_DEEMED, type DeemedFormState } from "@/components/calc/deemed-gift/shared";
 import type { DeemedGiftInput } from "@/lib/tax-engine/gift-deemed/types";
@@ -164,18 +168,133 @@ describe("⑫ Zod — 같은 그래프 함수·strip 탐지", () => {
     expect(data.salesPartners[0].sec14n2.facts).toEqual(facts2);
   });
 
-  it("[ML-12] ⑧↔⑫ 격자 — 그래프 이상 6종은 ⑧이 막고 ⑫도 같은 코드로 400을 낸다", () => {
-    const cases: [string, DeemedFormState][] = [
-      ["순환", grandchildForm({ rcIntermediaryCorps: [rowH({ corpOwners: [{ upperRowId: "rowC", ratioPctStr: "10" }] }), rowC()] })],
-      ["합계>100", grandchildForm({ rcIntermediaryCorps: [rowH({ owners: [owner("gap", "70"), owner("eul", "50")] }), rowC()] })],
-      ["보유자 없음", grandchildForm({ rcIntermediaryCorps: [rowH({ owners: [] }), rowC()] })],
-      ["이름 없음", grandchildForm({ rcIntermediaryCorps: [rowH({ name: "" }), rowC()] })],
-      ["안 이어짐", grandchildForm({ rcIntermediaryCorps: [rowH(), rowC({ corpOwners: [], owners: [owner("gap", "10")] })] })],
+  /** ⑧(`validateDeemedInput`)과 ⑫(Zod)가 같은 그래프 오류를 «같은 code»로 판정하는지 — 문구는 같은 `formatGraphError`가 만든다 */
+  const graphCode = (f: DeemedFormState) => {
+    const w = wire(f);
+    return validateOwnershipGraph(w.intermediaryCorps, w.shareholders)?.code;
+  };
+  const zodMessages = (f: DeemedFormState): string[] => {
+    const r = parse(f);
+    return r.success ? [] : r.error.issues.map((i) => i.message);
+  };
+
+  it("[ML-12] ⑧↔⑫ 격자 — G-1·G-3·G-4·G-5·G-6·G-7은 두 층이 «같은 code»·같은 오류 문구 본체로 막는다", () => {
+    const manyNodes = (n: number) => {
+      const corps = Array.from({ length: n }, (_, i) => ({ id: `K${i}`, name: `K${i}`, relation: "other", directRatioPctStr: "1", isCorporate: true }));
+      return grandchildForm({
+        rcShareholders: [
+          { id: "gap", name: "갑", relation: "self", directRatioPctStr: "0", isCorporate: false },
+          ...corps,
+          { id: "byung", name: "병", relation: "other", directRatioPctStr: String(100 - n), isCorporate: false },
+        ],
+        rcIntermediaryCorps: corps.map((c) => ({ id: `r${c.id}`, corpShareholderId: c.id, stakeInBeneficiaryPctStr: "1", distributableProfitStr: "", owners: [owner("gap", "1")], corpOwners: [] })),
+        rcSalesPartners: [salesB({ sec14n2: undefined }), salesC],
+      } as unknown as Partial<DeemedFormState>);
+    };
+    const cases: [string, RcGraphErrorCode, DeemedFormState, string][] = [
+      ["순환", "G-1", grandchildForm({ rcIntermediaryCorps: [rowH({ corpOwners: [{ upperRowId: "rowC", ratioPctStr: "10" }] }), rowC()] }), "순환 구조"],
+      ["합계>100", "G-3", grandchildForm({ rcIntermediaryCorps: [rowH({ owners: [owner("gap", "70"), owner("eul", "50")] }), rowC()] }), "보유자 합계가 100%를 넘습니다"],
+      ["보유자 없음", "G-5", grandchildForm({ rcIntermediaryCorps: [rowH({ owners: [] }), rowC()] }), "보유자(개인 또는 상위 법인)를 추가하세요"],
+      ["이름 없음", "G-6", grandchildForm({ rcIntermediaryCorps: [rowH({ name: "" }), rowC()] }), "법인 이름을 입력하세요"],
+      ["안 이어짐", "G-4", grandchildForm({ rcIntermediaryCorps: [rowH(), rowC({ corpOwners: [], owners: [owner("gap", "10")] })] }), "수혜법인으로 이어지지 않습니다"],
+      [`노드 ${RC_GRAPH_MAX_NODES + 1}개`, "G-7", manyNodes(RC_GRAPH_MAX_NODES + 1), `간접출자법인이 ${RC_GRAPH_MAX_NODES}개를 넘습니다`],
     ];
-    for (const [name, f] of cases) {
-      expect(validateDeemedInput(f), `⑧ ${name}`).not.toBeNull();
-      expect(parse(f).success, `⑫ ${name}`).toBe(false);
+    for (const [name, code, f, phrase] of cases) {
+      expect(graphCode(f), `${name} code`).toBe(code);
+      expect(validateDeemedInput(f), `⑧ ${name}`).toContain(phrase);
+      expect(zodMessages(f).join(" | "), `⑫ ${name}`).toContain(phrase);
     }
+    // 긍정 짝 — 상한 이하(노드 20개)는 두 층 모두 통과
+    expect(validateDeemedInput(manyNodes(RC_GRAPH_MAX_NODES))).toBeNull();
+    expect(parse(manyNodes(RC_GRAPH_MAX_NODES)).success).toBe(true);
+  });
+
+  it("[ML-12b] G-2 고아 참조 — ⑧은 폼 행 id가 없을 때, ⑫는 wire의 corpId가 노드 목록에 없을 때 같은 G-2 문구로 막는다", () => {
+    const orphanForm = grandchildForm({ rcIntermediaryCorps: [rowH(), rowC({ corpOwners: [{ upperRowId: "gone", ratioPctStr: "100" }] })] });
+    expect(validateDeemedInput(orphanForm)).toContain("상위 법인 보유자가 가리키는 법인이 간접출자법인 목록에 없습니다");
+    // ④는 해소 실패를 corpId ""로 보내 스키마(min(1))가 먼저 막는다 — 비어 있지 않은 고아 id로 ⑫ refine의 G-2를 직접 확인
+    const w = wire(grandchildForm());
+    w.intermediaryCorps[1].corpOwners[0].corpId = "NOPE";
+    const r = deemedGiftInputSchema.safeParse(w);
+    expect(r.success).toBe(false);
+    const msgs = r.success ? "" : r.error.issues.map((i) => i.message).join(" | ");
+    expect(msgs).toContain("상위 법인 보유자가 가리키는 법인이 간접출자법인 목록에 없습니다");
+    expect(validateOwnershipGraph(w.intermediaryCorps, w.shareholders)?.code).toBe("G-2");
+    expect(parse(orphanForm).success).toBe(false); // ④ 출력("")도 ⑫가 거부
+  });
+
+  it("[ML-12c] G-7 경로 상한 — 층마다 4개 법인이 서로 전부 보유하면 경로 4^k 폭발: ⑧·⑫ 같은 code", () => {
+    const layers = 4;
+    const width = 4;
+    const ids: string[][] = Array.from({ length: layers }, (_, l) => Array.from({ length: width }, (_, w) => `L${l}_${w}`));
+    const rows: Row[] = [];
+    ids.forEach((layer, l) =>
+      layer.forEach((id) => {
+        const lastLayer = l === layers - 1;
+        rows.push({
+          id: `row${id}`,
+          corpShareholderId: lastLayer ? id : `row${id}`,
+          stakeInBeneficiaryPctStr: lastLayer ? "1" : "",
+          distributableProfitStr: "",
+          upperOnly: !lastLayer,
+          name: id,
+          owners: l === 0 ? [owner("gap", "10")] : [],
+          corpOwners: l === 0 ? [] : ids[l - 1].map((up) => ({ upperRowId: `row${up}`, ratioPctStr: "10" })),
+        } as Row);
+      }),
+    );
+    const lastCorps = ids[layers - 1].map((id) => ({ id, name: id, relation: "other", directRatioPctStr: "1", isCorporate: true }));
+    const f = grandchildForm({
+      rcShareholders: [
+        { id: "gap", name: "갑", relation: "self", directRatioPctStr: "0", isCorporate: false },
+        ...lastCorps,
+        { id: "byung", name: "병", relation: "other", directRatioPctStr: "96", isCorporate: false },
+      ],
+      rcIntermediaryCorps: rows,
+      rcSalesPartners: [salesB({ sec14n2: undefined }), salesC],
+    } as unknown as Partial<DeemedFormState>);
+    expect(graphCode(f)).toBe("G-7");
+    expect(validateDeemedInput(f)).toContain(`경로가 ${RC_GRAPH_MAX_PATHS}개를 넘습니다`);
+    expect(zodMessages(f).join(" | ")).toContain(`경로가 ${RC_GRAPH_MAX_PATHS}개를 넘습니다`);
+  });
+
+  it("[ML-12d] gate off 축 — 법인주주가 없으면(섹션 3 닫힘) 화면에 없는 노드 결함은 ⑧도 ⑫도 막지 않는다", () => {
+    const f = grandchildForm({
+      rcShareholders: grandchildForm().rcShareholders.map((x) => ({ ...x, isCorporate: false })),
+      rcIntermediaryCorps: [rowH({ corpOwners: [{ upperRowId: "rowC", ratioPctStr: "10" }] }), rowC()], // 순환(G-1) 결함이 남은 stale 행
+    } as Partial<DeemedFormState>);
+    expect(isRcGraphVisible(f)).toBe(false);
+    expect(validateDeemedInput(f)).toBeNull();
+    expect(parse(f).success).toBe(true);
+    // 긍정 짝 — 같은 결함이 섹션 3이 열려 있으면 두 층 모두 막는다
+    const open = grandchildForm({ rcIntermediaryCorps: [rowH({ corpOwners: [{ upperRowId: "rowC", ratioPctStr: "10" }] }), rowC()] });
+    expect(validateDeemedInput(open)).not.toBeNull();
+    expect(parse(open).success).toBe(false);
+  });
+
+  it("[ML-12e] 비율 경계 0.004%/0.005% — ⑧의 「입력하세요」 판정이 ④ 변환의 반올림(numer 0)과 일치해 ⑫와 어긋나지 않는다", () => {
+    // 변환: Math.round(0.004×100)=0 → numer 0(⑫ 거부) / Math.round(0.005×100)=1 → numer 1(통과). ⑧이 parseDecimal<=0만 보면 0.004가 통과해 400이 났다.
+    const sec14 = (pctStr: string) => grandchildForm({ rcSalesPartners: [salesB({ sec14n2: { viaRowId: "rowH", stakePctStr: pctStr, facts: facts2 } }), salesC] });
+    expect(validateDeemedInput(sec14("0.004"))).toContain("주식보유비율을 입력하세요");
+    expect(parse(sec14("0.004")).success).toBe(false);
+    expect(validateDeemedInput(sec14("0.005"))).toBeNull();
+    expect(parse(sec14("0.005")).success).toBe(true);
+    // 같은 반올림 패턴의 다른 새 비율 칸 — 상위 법인 보유자·개인 보유자·직접지분
+    const upper = (pctStr: string) => grandchildForm({ rcIntermediaryCorps: [rowH(), rowC({ corpOwners: [{ upperRowId: "rowH", ratioPctStr: pctStr }] })] });
+    expect(validateDeemedInput(upper("0.004"))).toContain("상위 법인 보유자의 지분율을 입력하세요");
+    expect(validateDeemedInput(upper("0.005")) ?? "").not.toContain("지분율을 입력하세요");
+    const own = (pctStr: string) => grandchildForm({ rcIntermediaryCorps: [rowH({ owners: [owner("gap", pctStr), owner("eul", "20")] }), rowC()] });
+    expect(validateDeemedInput(own("0.004"))).toContain("소유주의 지분율을 입력하세요");
+    expect(validateDeemedInput(own("0.005")) ?? "").not.toContain("소유주의 지분율을 입력하세요");
+    const stake = (pctStr: string) =>
+      grandchildForm({
+        rcShareholders: grandchildForm().rcShareholders.map((x) =>
+          x.id === "C" ? { ...x, directRatioPctStr: pctStr } : x.id === "byung" ? { ...x, directRatioPctStr: (100 - Number(pctStr)).toFixed(3) } : x,
+        ),
+        rcIntermediaryCorps: [rowH(), rowC({ stakeInBeneficiaryPctStr: pctStr })],
+      } as Partial<DeemedFormState>);
+    expect(validateDeemedInput(stake("0.004"))).toContain("수혜법인 지분율을 입력하세요");
+    expect(validateDeemedInput(stake("0.005")) ?? "").not.toContain("수혜법인 지분율을 입력하세요");
   });
 
   it("[ML-13] ⑫ sec14 참조·비율·⑩ 동시 — 거부", () => {

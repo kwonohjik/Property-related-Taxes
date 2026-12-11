@@ -109,3 +109,34 @@ describe("결과 — 입력했으나 적용하지 못한 ⑭2·4호 목록", () 
     expect(getByTestId("rc-sec14-not-applied-0").textContent).toContain("수증자 「병」이 지주회사 「지주H」를 통한 출자관계가 없어");
   });
 });
+
+describe("결과 — ⑱ 분류 표의 「제외」(해당 없음) 행 (T-8)", () => {
+  /** 갑 직접 15%, Z법인(갑 20% → ⑱1호 아님·개재 아님)이 수혜법인 60% 보유 — 간접분은 간접보유비율에서 빠진다 */
+  const zForm = (): DeemedFormState => {
+    const rowZ = { id: "rowZ", corpShareholderId: "Z", stakeInBeneficiaryPctStr: "60", distributableProfitStr: "", owners: [owner("gap", "20")], corpOwners: [] } as Row;
+    const b = { id: "B", name: "B법인", salesAmountStr: "7000000000", isRelated: true, exclusionTypes: [], beneficiaryStakePctStr: "", intermediaryCorpShareholderId: "", rulingStakes: [] } as Sales;
+    const x = { id: "X", name: "비특수", salesAmountStr: "3000000000", isRelated: false, exclusionTypes: [], beneficiaryStakePctStr: "", intermediaryCorpShareholderId: "", rulingStakes: [] } as Sales;
+    return {
+      ...form(null),
+      rcShareholders: [
+        { id: "gap", name: "갑", relation: "self", directRatioPctStr: "15", isCorporate: false },
+        { id: "Z", name: "Z법인", relation: "other", directRatioPctStr: "60", isCorporate: true },
+        { id: "byung", name: "병", relation: "other", directRatioPctStr: "25", isCorporate: false },
+      ],
+      rcIntermediaryCorps: [rowZ],
+      rcSalesPartners: [b, x],
+    } as unknown as DeemedFormState;
+  };
+
+  it("분류 표에 「해당 없음」·「제외」(rose)와 제외 사유가 보이고, 엔진 값은 직접 5%분 16,000,000이다", () => {
+    const result = run(zForm());
+    expect(result.recipientBreakdown!.map((r) => r.subtotal)).toEqual([16_000_000]);
+    const { getByTestId } = render(<RelatedCorpResultSection result={result} />);
+    const row = getByTestId("rc-sec18-row-0").textContent!;
+    expect(row).toContain("Z법인");
+    expect(row).toContain("해당 없음");
+    expect(row).toContain("간접보유비율에서 제외했습니다");
+    expect(getByTestId("rc-sec18-counted-0").textContent).toBe("제외");
+    expect(getByTestId("rc-sec18-counted-0").className).toContain("rose");
+  });
+});

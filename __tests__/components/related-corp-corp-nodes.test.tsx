@@ -8,6 +8,7 @@ import { render, cleanup, fireEvent, within } from "@testing-library/react";
 import { RelatedCorpFields } from "@/components/calc/deemed-gift/related-corp-form";
 import { INITIAL_DEEMED, type DeemedFormState } from "@/components/calc/deemed-gift/deemed-form-state";
 import { buildDeemedGiftInput } from "@/lib/calc/gift-deemed-api";
+import { RC_NODE_ADD_LIMIT } from "@/components/calc/deemed-gift/related-corp-node-ops";
 
 afterEach(cleanup);
 
@@ -229,5 +230,24 @@ describe("구 이력 호환 (T-7) — 신규 키가 없는 폼", () => {
     expect(Object.keys(wire.intermediaryCorps[0]).sort()).toEqual(["corpShareholderId", "owners", "stakeInBeneficiary"]);
     expect(wire.salesPartners[0]).not.toHaveProperty("sec14n2");
     expect(wire.salesPartners[0]).not.toHaveProperty("sec14n4");
+  });
+});
+
+describe("노드 상한 — 20개에서 추가 버튼 비활성 + 사유 (UI 계획 §3.2 · 엔진 G-7)", () => {
+  const upperRows = (n: number): Row[] =>
+    Array.from({ length: n }, (_, i) => ({ id: `u${i}`, corpShareholderId: `u${i}`, stakeInBeneficiaryPctStr: "", distributableProfitStr: "", upperOnly: true, name: `U${i}`, owners: [owner("gap", "10")], corpOwners: [] }) as Row);
+
+  it(`노드 ${RC_NODE_ADD_LIMIT}개면 「+ 간접출자법인 추가」·「+ 상위 법인 추가」가 모두 비활성이고 한도 문구가 뜬다`, () => {
+    const { getByTestId, container } = render(<Harness initial={baseForm({ rcIntermediaryCorps: upperRows(RC_NODE_ADD_LIMIT) })} />);
+    expect((getByTestId("rc-add-intermediary") as HTMLButtonElement).disabled).toBe(true);
+    expect((getByTestId("rc-add-upper-corp") as HTMLButtonElement).disabled).toBe(true);
+    expect(container.textContent).toContain(`간접출자법인은 ${RC_NODE_ADD_LIMIT}개까지 입력할 수 있습니다`);
+  });
+
+  it(`긍정 짝 — ${RC_NODE_ADD_LIMIT - 1}개면 활성이고 한도 문구가 없다`, () => {
+    const { getByTestId, container } = render(<Harness initial={baseForm({ rcIntermediaryCorps: upperRows(RC_NODE_ADD_LIMIT - 1) })} />);
+    expect((getByTestId("rc-add-intermediary") as HTMLButtonElement).disabled).toBe(false);
+    expect((getByTestId("rc-add-upper-corp") as HTMLButtonElement).disabled).toBe(false);
+    expect(container.textContent).not.toContain("개까지 입력할 수 있습니다");
   });
 });

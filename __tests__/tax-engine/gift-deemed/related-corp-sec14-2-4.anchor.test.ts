@@ -53,4 +53,12 @@ describe("Pre-Do anchor — 다층 + ⑭2호·4호", () => {
     expect(row(r, "갑").directGain).toBe(19_200_000);
     expect(r.deemedGiftValue).toBe(19_200_000);
   });
+
+  it("M-2 대조 — 구 입력 형태(상위 법인을 표현하지 못하는 2단계)에서는 P가 갑과 연결되지 않아 같은 구조가 0원이다", () => {
+    // 구 엔진은 `corpOwners`가 없어 H→P 사슬을 몰랐다(현행 엔진 probe로 실측한 0원: 계획서 §4 M-2).
+    // 이 단언은 «연결 정보가 없으면 간접분이 없다»는 구조적 사실로 그 0을 문서화한다 — 차분 스냅샷은 구 입력의
+    // 불변만 증명하고(corpOwners 없는 입력), 신 기능의 효과는 위 anchor가 지킨다.
+    const noChain = build([gap(10), corpRow("P", 50), byung(40)], [{ id: "P", stake: 50 }], partnersBC());
+    expect(calcRelatedCorpGift(noChain).deemedGiftValue).toBe(0);
+  });
 });

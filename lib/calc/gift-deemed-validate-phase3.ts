@@ -19,6 +19,7 @@ import { buildRcIntermediaryCorps } from "./gift-deemed-rc-graph-gate";
 import { isRcGraphVisible } from "./gift-deemed-rc-graph-gate";
 import { isRcSec14Visible } from "./gift-deemed-rc-graph-gate";
 import { rcNodeLabel } from "./gift-deemed-rc-graph-gate";
+import { rcParseRatio } from "./gift-deemed-rc-graph-gate";
 import { excessDividendNeedsGiftContext } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { valueIncreasePre2016Blocked } from "@/lib/tax-engine/gift-deemed/value-increase";
 import { VI_PRE2016_BLOCK_MESSAGE } from "@/lib/tax-engine/gift-deemed/value-increase";
@@ -401,7 +402,7 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
             const corpRow = form.rcShareholders.find((s) => s.id === row.corpShareholderId);
             if (!corpRow || !corpRow.isCorporate)
               return `${n}번째 간접출자법인이 가리키는 법인주주가 주주현황에 없습니다 — 다시 선택하세요`;
-            if (parseDecimal(row.stakeInBeneficiaryPctStr) <= 0)
+            if (rcParseRatio(row.stakeInBeneficiaryPctStr).numer <= 0)
               return `${n}번째 간접출자법인의 수혜법인 지분율을 입력하세요`;
             // 🔴 RC-L: 같은 값을 두 곳에서 받는다 — 주주현황의 「직접지분」과 여기의 「수혜법인
             //    직접지분」. 엔진은 **이쪽만** 쓰고(법인주주의 directRatio는 전달된 뒤 폐기된다),
@@ -421,13 +422,13 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
             if (!owner.individualId) return `${n}번째 법인 ${j + 1}번 소유주를 선택하세요`;
             if (!individualIds.has(owner.individualId))
               return `${n}번째 법인 ${j + 1}번 소유주가 주주현황의 개인 주주가 아닙니다 — 다시 선택하세요`;
-            if (parseDecimal(owner.ratioPctStr) <= 0) return `${n}번째 법인 ${j + 1}번 소유주의 지분율을 입력하세요`;
+            if (rcParseRatio(owner.ratioPctStr).numer <= 0) return `${n}번째 법인 ${j + 1}번 소유주의 지분율을 입력하세요`;
           }
           for (const [m, co] of corpOwners.entries()) {
             if (!co.upperRowId) return `${graphLabel(i)}의 ${m + 1}번째 상위 법인 보유자를 선택하세요`;
             if (!rowIds.has(co.upperRowId))
               return formatGraphError({ code: "G-2", nodeIndexes: [i], detail: { ownerIndex: m } }, graphLabel);
-            if (parseDecimal(co.ratioPctStr) <= 0) return `${graphLabel(i)}의 ${m + 1}번째 상위 법인 보유자의 지분율을 입력하세요`;
+            if (rcParseRatio(co.ratioPctStr).numer <= 0) return `${graphLabel(i)}의 ${m + 1}번째 상위 법인 보유자의 지분율을 입력하세요`;
           }
         }
         // 🔴 RC-3-f: 위의 행 단위 동치 검사만으로는 **같은 법인주주를 가리키는 행이 2개**일 때
@@ -524,8 +525,9 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
               const ref = clause === 2 ? GIFT.RELATED_CORP_SEC14_HOLDING : GIFT.RELATED_CORP_SEC14_SUBCORP;
               const viaRow = form.rcIntermediaryCorps.find((r) => r.id === f.viaRowId && r.corpShareholderId !== "");
               if (!viaRow) return `${n}번째 매출처 ⑭${clause}호: 선택한 ${who}가 간접출자법인 목록에 없습니다 — 다시 선택하세요`;
+              // ④ 변환(`rcParseRatio`)의 반올림 결과로 판정한다 — 0.004%는 numer 0이 돼 ⑫가 거부하는데 ⑧만 통과하던 틈 차단
               const stakePct = parseDecimal(f.stakePctStr);
-              if (stakePct <= 0)
+              if (rcParseRatio(f.stakePctStr).numer <= 0)
                 return `${n}번째 매출처 ⑭${clause}호: ${who}의 특수관계법인에 대한 주식보유비율을 입력하세요 (${ref})`;
               if (stakePct > 100) return `${n}번째 매출처 ⑭${clause}호: 주식보유비율은 100%를 넘을 수 없습니다`;
               if (row.intermediaryCorpShareholderId && row.intermediaryCorpShareholderId === viaRow.corpShareholderId)

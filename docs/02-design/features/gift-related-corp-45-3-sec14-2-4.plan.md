@@ -406,3 +406,10 @@ G-6은 «수혜법인 직접 주주 행이 없는 노드(상위 전용)는 `stak
 - **구 헬퍼 API 보존**: `computeIndirectPaths`·`computeIndirectRatio(Big)`·`sumIndirectPaths`·`splitIndirectOverByPath`·`partitionSec13Paths`·`fracMin`·`fracMaxZeroSub`·`reduceFracBig`·`isIntermediarySec18`은 시그니처·반환 타입 불변(기존 테스트가 직접 호출). 엔진 본체만 BigInt 변형(`splitOversBig`·`fracMinBig`·`fracMaxZeroSubBig`·`applyTwoFractionsBig`·`sumFracsBig`)을 쓴다.
 - **`sec18ScopeNotice` 소거**: 필드는 deprecated로 남기고(옛 저장 결과) 새 결과에는 만들지 않는다. 대체 = `sec18Classification`. 의도 갱신 테스트 = `related-corp-sec13-min-ratio.test.ts`의 S18-0~2(문구 → 분류 echo).
 - **차분 스냅샷**: `__tests__/tax-engine/gift-deemed/_fixtures/related-corp-legacy-grid.snapshot.json`(1,500건, 구 엔진 master `85590b0c9`에서 생성) — 신 엔진 출력과 byte 동일. 투영에서 제외한 필드는 이번에 의도적으로 바뀌는 알림·echo 7종뿐(`related-corp-legacy-grid.ts` `EXCLUDED_KEYS`).
+
+### 12-2. Act 단계에서 기록하는 미기록 차이 (점검 반영)
+- **엔진 방어 상한 `ENGINE_PATH_CAP`=10,000**(`related-corp-ownership-graph.ts`): ⑧/⑫의 경로 상한 200(`RC_GRAPH_MAX_PATHS`)과 **별개**다. ⑧/⑫를 거치지 않은 입력이 지수 폭발을 일으키지 않게 하는 안전 상한이며 초과 시 `TaxCalculationError(INVALID_INPUT, code G-7)`를 던진다. **엔진에는 노드 수 상한이 없다**(노드 20개 상한은 ⑧/⑫ 입력 검증만 — 구 입력의 무제한 동작을 보존).
+- **`related-corp-sec14-notices.ts` 분리**: ⑱ 분류 echo(`buildSec18Classification`)·⑭ 고지 4종(`buildSec14Notices`)·수증자 루프 수집기를 `related-corp.ts`(≤700줄) 밖으로 뺐다(계획서 §5.1에는 없던 파일). `isSec18Partner`(⑭1호 매출처 판정)는 `related-corp-sec14.ts`에 있다.
+- **비율 «>0» 판정 = 변환의 반올림 결과**: ⑧의 새 비율 칸(⑭2·4호 보유비율·상위 법인 보유자·개인 보유자·수혜법인 직접지분) 입력 검사는 `rcParseRatio(...).numer <= 0`이다 — `0.004%`는 `Math.round(0.4)=0`으로 numer 0이 돼 ⑫가 거부하는데 ⑧만 `parseDecimal<=0`으로 통과하던 틈을 막았다(ML-12e).
+- **M-2 «구 엔진 0»**: 차분 스냅샷은 구 입력(corpOwners 없음)의 불변만 증명하므로 신 기능의 효과를 증명하지 못한다. 구 엔진 0은 probe 실측(계획서 §4)이고, anchor 파일에는 «연결 정보가 없는 구 입력 형태는 0»이라는 구조 단언(M-2 대조)을 넣어 설명으로 남겼다 — 별도 구 엔진 스냅샷은 만들지 않는다.
+- **M-10 확정값**: 갑 H 배당 10,000,000 · 이익 8,000,000 · H 주식보유비율 25%(직접 20% + 100%×5%) → 공제 142,222 · 갑 7,857,778(V-14 해석은 확인 필요 — 현재 구현 값을 고정).
