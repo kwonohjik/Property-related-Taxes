@@ -7,6 +7,7 @@
  *   - M-3: 이력에서 불러온 영리법인 행은 수증자(법인)를 고르기만 해도 이력 ⑩a가 단건 추정값으로 덮였다.
  * 상증법 §28① 「증여 당시의 그 증여재산에 대한 증여세산출세액」 — 기납부는 그 회차 값이다. 사용자가 친 값을 추정값으로 덮지 않고,
  * 앱이 채운 추정값은 그 행을 고치면 다시 계산한다(결정 L1·H 1-1·K4-1 유지).
+ * 영리법인 이력 행은 ⑩a를 지킨 채 가액을 고치면 불러온 과세표준을 비운다(RO2612 별건 N, 사용자 결정 N-1 — [N] 묶음).
  *
  * 격자는 「같은 마운트」와 「다시 연 뒤」를 나눈다 — 같은 마운트 안에서는 0을 쳐도 그 마운트의 자동 재계산을 멈춘다(현행 유지).
  * 운영 경로: PriorGiftInput 행 → 편집 대화상자 → change → Escape → 다시 열기 → change.
@@ -74,6 +75,7 @@ const SPOUSE = { id: "sp", relation: "spouse", name: "배우자", birthDate: "19
 const CORP = { id: "corp-1", relation: "corporate", name: "법인", isForProfit: true } as unknown as Heir;
 const HEIRS = [SPOUSE, CHILD];
 const HEIRS_C = [SPOUSE, CHILD, CORP];
+const CORP2 = { id: "corp-2", relation: "corporate", name: "법인2", isForProfit: true } as unknown as Heir;
 
 function Harness({ initial, onChange, heirs = HEIRS }: { initial: PriorGift[]; onChange: (g: PriorGift[]) => void; heirs?: Heir[] }) {
   const [gifts, setGifts] = useState<PriorGift[]>(initial);
@@ -338,7 +340,7 @@ describe("[M-C] 이력에서 불러온 영리법인 행 — 이력 ⑩a 보호",
     expect(last(on)[0]).toMatchObject({ corporateGiftComputedTax: 52_000_000, priorGiftTaxSource: "auto" });
   });
 
-  it("L1-1 영리법인: 법인을 고르고 ⑩a 33,000,000을 친 뒤 다시 열어 3.1억 → 33,000,000 유지 · 한계: 이력 과세표준(3억 기준 2.5억)이 남는다 · 토지 20억·5억 결정세액", async () => {
+  it("L1-1 영리법인: 법인을 고르고 ⑩a 33,000,000을 친 뒤 다시 열어 3.1억 → 33,000,000 유지 · 이력 과세표준(3억 기준 2.5억)도 비운다(별건 N) · 토지 5억 18,430,000(수정 전 6,790,000)", async () => {
     const on = vi.fn();
     render(<Harness heirs={HEIRS_C} initial={[corpHistoryRow()]} onChange={on} />);
     let d = await open();
@@ -351,16 +353,15 @@ describe("[M-C] 이력에서 불러온 영리법인 행 — 이력 ⑩a 보호",
     amt(d, 3.1 * EOK);
     const row = last(on)[0];
     expect(row.corporateGiftComputedTax).toBe(33_000_000);
-    expect(inhFinalTax([row], 20 * EOK, HEIRS_C)).toBe(85_845_000);
-    // 한계(확인 필요 — RO2612 별건 M 리뷰): 직접 친 ⑩a를 지키면 computeTaxPatch 영리법인 분기가 돌지 않아 불러올 때의 가액(3억) 기준
-    // 과세표준 2.5억이 남는다. 수정 전에는 다시 연 뒤 가액 수정이 ⑩a를 덮으면서 과세표준도 비웠다(같은 마운트에서는 수정 전에도 남음 —
-    // prior-gift-history-amount-edit-tax-base 「영리법인 행 — 종전 그대로」 K4-1 대조군). 엔진은 giftTaxBase ?? giftAmount(§28 한도·⑩c).
-    // 토지 20억은 과세표준 유무와 결정세액이 같아(85,845,000) 토지 5억으로 크기를 고정한다: 남으면 6,790,000 · 비우면 18,430,000.
-    expect(row.giftTaxBase).toBe(2.5 * EOK);
+    // 사용자 결정 N-1(RO2612 별건 N, 2026-12-11) — 종전 한계 단언(과세표준 2.5억 남음)을 반전한다. 직접 친 ⑩a를 지키면 computeTaxPatch
+    // 영리법인 분기가 돌지 않아, 불러올 때의 가액(3억) 기준 과세표준 2.5억이 남았다. 영리법인에는 §53 공제가 없어(§53 「거주자가」·
+    // §2 8호 거주자=사람) 과세표준 상당액은 가액이다(§55①4호, 감정평가 수수료가 없는 경우) — 가액을 고치는 onChange에서 비운다.
+    // 결정세액은 row 그대로 고정값으로 단언한다(「비운 행과 같다」 동치 단언은 수정 뒤 항등식이라 쓰지 않는다).
+    expect(row.giftTaxBase).toBeUndefined();
     expect(row.priorGiftTaxBaseInputMode).toBeUndefined();
-    expect(inhFinalTax([row], 20 * EOK, HEIRS_C)).toBe(inhFinalTax([{ ...row, giftTaxBase: undefined }], 20 * EOK, HEIRS_C));
-    expect(inhFinalTax([row], 5 * EOK, HEIRS_C)).toBe(6_790_000);
-    expect(inhFinalTax([{ ...row, giftTaxBase: undefined }], 5 * EOK, HEIRS_C)).toBe(18_430_000);
+    expect(inhFinalTax([row], 5 * EOK, HEIRS_C)).toBe(18_430_000);
+    // 토지 20억은 과세표준 유무와 결정세액이 같다(⑩b 한도 표시만 바뀜)
+    expect(inhFinalTax([row], 20 * EOK, HEIRS_C)).toBe(85_845_000);
     // 수정 전 덮인 행 — computeTaxPatch 영리법인 분기가 ⑩a 52,000,000과 함께 과세표준을 비운다
     expect(inhFinalTax([{ ...row, corporateGiftComputedTax: 52_000_000, giftTaxBase: undefined }], 20 * EOK, HEIRS_C)).toBe(67_415_000);
   });
@@ -390,6 +391,122 @@ describe("[M-C] 이력에서 불러온 영리법인 행 — 이력 ⑩a 보호",
     donee(await open(), "h1");
     const row = last(on)[0];
     expect(row).toMatchObject({ beneficiaryType: "heir", giftTaxPaid: autoComputePriorGiftTax(3 * EOK, "lineal_descendant", "2022-06-01"), priorGiftTaxSource: "auto" });
+  });
+});
+
+// ──────────── 영리법인 이력 행 가액 수정 — 과세표준 비움 (RO2612 별건 N, 사용자 결정 N-1) ────────────
+// GiftRowEditor staleTaxBaseReset: 상속 모드 영리법인 행은 giftTaxBase가 있으면 모드와 무관하게
+// { giftTaxBase: undefined, priorGiftTaxBaseInputMode: undefined } — computeTaxPatch 영리법인 분기와 같은 patch.
+// 법인 수증자를 고른다(안 고르면 ⑧ 「doneeId 필수」에 막혀 결정세액이 나오지 않는다).
+
+describe("[N] 영리법인 이력 행 — 가액을 고치면 불러온 과세표준을 비운다(⑩a는 유지)", () => {
+  it("같은 마운트: ⑩a 45,000,000 → 4억 — 과세표준 비움 · 토지 5억 24,250,000(수정 전 0) · 토지 20억 100,395,000", async () => {
+    const on = vi.fn();
+    render(<Harness heirs={HEIRS_C} initial={[corpHistoryRow()]} onChange={on} />);
+    const d = await open();
+    donee(d, "corp-1");
+    fireEvent.change(corpField(d), { target: { value: "45,000,000" } });
+    amt(d, 4 * EOK);
+    const row = last(on)[0];
+    expect(row).toMatchObject({ giftAmount: 4 * EOK, corporateGiftComputedTax: 45_000_000, priorGiftTaxSource: "manual" });
+    expect(row.giftTaxBase).toBeUndefined();
+    expect(row.priorGiftTaxBaseInputMode).toBeUndefined();
+    expect(inhFinalTax([row], 5 * EOK, HEIRS_C)).toBe(24_250_000);
+    expect(inhFinalTax([row], 20 * EOK, HEIRS_C)).toBe(100_395_000);
+  });
+
+  it("같은 마운트: ⑩a를 빈칸으로 친 뒤 3.1억 — 과세표준 비움 · ⑩a 빈칸은 ④가 자동값으로 채움 · 토지 20억 67,415,000(수정 전 69,154,587)", async () => {
+    const on = vi.fn();
+    render(<Harness heirs={HEIRS_C} initial={[corpHistoryRow()]} onChange={on} />);
+    const d = await open();
+    donee(d, "corp-1");
+    fireEvent.change(corpField(d), { target: { value: "" } });
+    amt(d, 3.1 * EOK);
+    const row = last(on)[0];
+    expect(row.giftTaxBase).toBeUndefined();
+    expect(row.priorGiftTaxBaseInputMode).toBeUndefined();
+    expect(row.corporateGiftComputedTax).toBe(0);
+    expect(inhFinalTax([row], 20 * EOK, HEIRS_C)).toBe(67_415_000);
+  });
+
+  it("옛 저장분 잔재 — 영리법인 행에 「직접 입력」 모드가 남은 경우도 비운다(영리법인 행에는 모드 라디오·과세표준 칸이 없다): 토지 5억 6,790,000 → 18,430,000", async () => {
+    const legacy = { ...corpHistoryRow(), doneeId: "corp-1", corporateGiftComputedTax: 33_000_000, priorGiftTaxSource: "manual", priorGiftTaxBaseInputMode: "manual" } as PriorGift;
+    expect(legacy.giftTaxBase).toBe(2.5 * EOK);
+    const on = vi.fn();
+    render(<Harness heirs={HEIRS_C} initial={[legacy]} onChange={on} />);
+    const d = await open();
+    expect(d.querySelector('input[name^="priorGiftTaxBaseInputMode"]')).toBeNull();
+    amt(d, 3.1 * EOK);
+    const row = last(on)[0];
+    expect(row.giftTaxBase).toBeUndefined();
+    expect(row.priorGiftTaxBaseInputMode).toBeUndefined();
+    expect(row.corporateGiftComputedTax).toBe(33_000_000);
+    expect(inhFinalTax([{ ...legacy, giftAmount: 3.1 * EOK }], 5 * EOK, HEIRS_C)).toBe(6_790_000);
+    expect(inhFinalTax([row], 5 * EOK, HEIRS_C)).toBe(18_430_000);
+  });
+
+  it("옛 저장분 잔재 — 과세표준 없이 「직접 입력」 모드만 남은 영리법인 행(IG-065 전 자연인 manual 행 → 법인 전환)도 모드를 비워 ⑧ 「직접 입력 모드」 차단이 풀린다: 토지 5억 18,430,000", async () => {
+    // IG-065(de7418719, 2026-09-11) 전 computeTaxPatch 영리법인 분기는 과세표준만 비우고 모드는 남겼다. ⑩a를 직접 친 행은
+    // computeTaxPatch가 조기 반환하므로 가액 onChange의 staleTaxBaseReset이 모드를 비워야 한다(리뷰 지적 — 과세표준 유무와 무관).
+    const legacy = { ...corpHistoryRow(), doneeId: "corp-1", giftTaxBase: undefined, corporateGiftComputedTax: 33_000_000, priorGiftTaxSource: "manual", priorGiftTaxBaseInputMode: "manual" } as PriorGift;
+    expect(inhFinalTax([{ ...legacy, giftAmount: 3.1 * EOK }], 5 * EOK, HEIRS_C)).toMatch(/^⑧ 직접 입력 모드/);
+    const on = vi.fn();
+    render(<Harness heirs={HEIRS_C} initial={[legacy]} onChange={on} />);
+    const d = await open();
+    expect(d.querySelector('input[name^="priorGiftTaxBaseInputMode"]')).toBeNull();
+    amt(d, 3.1 * EOK);
+    const row = last(on)[0];
+    expect(row.giftTaxBase).toBeUndefined();
+    expect(row.priorGiftTaxBaseInputMode).toBeUndefined();
+    expect(row.corporateGiftComputedTax).toBe(33_000_000);
+    expect(inhFinalTax([row], 5 * EOK, HEIRS_C)).toBe(18_430_000);
+  });
+
+  it("대조군(종전과 같음): ⑩a를 치지 않은 자동 상태 — computeTaxPatch 영리법인 분기가 ⑩a 52,000,000과 함께 과세표준을 비운다", async () => {
+    const on = vi.fn();
+    render(<Harness heirs={HEIRS_C} initial={[corpHistoryRow()]} onChange={on} />);
+    const d = await open();
+    donee(d, "corp-1");
+    amt(d, 3.1 * EOK);
+    const row = last(on)[0];
+    expect(row).toMatchObject({ corporateGiftComputedTax: 52_000_000, priorGiftTaxSource: "auto" });
+    expect(row.giftTaxBase).toBeUndefined();
+    expect(row.priorGiftTaxBaseInputMode).toBeUndefined();
+    expect(inhFinalTax([row], 20 * EOK, HEIRS_C)).toBe(67_415_000);
+  });
+
+  it("한계(고정): 같은 금액 3억을 지웠다 다시 쳐도 onChange가 돌아 비운다(토지 5억 6,790,000 → 16,490,000) — 한 번도 고치지 않은 이력 행은 불러온 과세표준(자연인 §53 공제 뒤 2.5억)이 남는다", async () => {
+    // 범위 밖(별건 K2): asCorporate 불러오기(candidateToPriorGift)가 giftTaxBase에 자연인 §53 공제 뒤 ⑤를 넣는다. 고치지 않은 행은 그 값이
+    // 남아(토지 5억 0 · 비우면 9,700,000) 가액을 고친 행(가액 기준)과 기준이 다르다. 같은 금액이라도 가액 칸 onChange가 돌면 비워진다
+    // (자연인 K4-1 행과 같은 성질). jsdom은 같은 값 change를 onChange로 보내지 않아 지우는 중간값을 거친다.
+    const untouched = { ...corpHistoryRow(), doneeId: "corp-1" };
+    expect(untouched.giftTaxBase).toBe(2.5 * EOK);
+    expect(inhFinalTax([untouched], 5 * EOK, HEIRS_C)).toBe(0);
+    expect(inhFinalTax([{ ...untouched, giftTaxBase: undefined }], 5 * EOK, HEIRS_C)).toBe(9_700_000);
+    const on = vi.fn();
+    render(<Harness heirs={HEIRS_C} initial={[corpHistoryRow()]} onChange={on} />);
+    const d = await open();
+    donee(d, "corp-1");
+    fireEvent.change(corpField(d), { target: { value: "33,000,000" } });
+    const before = last(on)[0];
+    expect(before).toMatchObject({ giftAmount: 3 * EOK, giftTaxBase: 2.5 * EOK, corporateGiftComputedTax: 33_000_000 });
+    amt(d, 0.3 * EOK);
+    amt(d, 3 * EOK);
+    const row = last(on)[0];
+    expect(row).toMatchObject({ giftAmount: 3 * EOK, corporateGiftComputedTax: 33_000_000 });
+    expect(row.giftTaxBase).toBeUndefined();
+    expect(inhFinalTax([before], 5 * EOK, HEIRS_C)).toBe(6_790_000);
+    expect(inhFinalTax([row], 5 * EOK, HEIRS_C)).toBe(16_490_000);
+  });
+
+  it("대조군: 수증자를 corp-1 → corp-2로 바꾸기만 하면(가액 불변) 과세표준·⑩a 유지", async () => {
+    const on = vi.fn();
+    render(<Harness heirs={[...HEIRS_C, CORP2]} initial={[corpHistoryRow()]} onChange={on} />);
+    const d = await open();
+    donee(d, "corp-1");
+    fireEvent.change(corpField(d), { target: { value: "33,000,000" } });
+    donee(d, "corp-2");
+    expect(last(on)[0]).toMatchObject({ doneeId: "corp-2", giftTaxBase: 2.5 * EOK, corporateGiftComputedTax: 33_000_000 });
   });
 });
 

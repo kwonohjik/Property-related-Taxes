@@ -244,13 +244,22 @@ export function GiftRowEditor({
   }
 
   // 상속세 모드 — 모드 없이 남은 과세표준(이력 불러오기·옛 저장분)은 불러올 때의 가액 기준이다. 가액·관계를 고치는 같은 onChange에서
-  // 「자동 도출」 라디오와 같은 patch로 되돌린다(판정은 수정 전 gift · 「직접 입력」 모드 값·영리법인 제외 — RO2612 남은 별건 4 K4-1).
-  // 한계(확인 필요): 영리법인 이력 행에 직접 친 ⑩a를 지키면 computeTaxPatch 영리법인 분기가 돌지 않아 불러올 때의 가액 기준 과세표준이
-  // 남는다(다시 연 뒤에도 — 표지 manual. 같은 마운트에서는 표지 도입 전에도 같았다). K4-1 영리법인 제외 결정 범위라 바꾸지 않는다(RO2612 별건 M 리뷰).
-  const staleTaxBaseReset: Partial<PriorGift> =
-    !showGiftPhaseA && !isCorporate && gift.priorGiftTaxBaseInputMode === undefined && gift.giftTaxBase != null
-      ? { priorGiftTaxBaseInputMode: "auto", giftTaxBase: undefined }
-      : {};
+  // 「자동 도출」 라디오와 같은 patch로 되돌린다(판정은 수정 전 gift · 「직접 입력」 모드 값은 유지 — RO2612 남은 별건 4 K4-1).
+  // 영리법인 행은 모드와 무관하게 과세표준과 모드를 함께 비운다(RO2612 별건 N, 사용자 결정 N-1로 K4-1 범위를 넓힘). 영리법인 증여에는
+  // §53 공제가 없어(§53 「거주자가 … 증여를 받은 경우」, 거주자는 사람 — §2 8호) 과세표준 상당액은 가액이다(§55①4호,
+  // 감정평가 수수료가 없는 경우). ⑩a를 직접 친 행은 computeTaxPatch가 조기 반환해 영리법인 분기가 돌지 않으므로 여기서 비운다.
+  // 영리법인 행에는 모드 라디오·과세표준 칸이 없다(GiftTaxBaseModeBlock 게이트) — 옛 저장분에 남은 「직접 입력」 모드도 함께 지운다(IG-065).
+  // 과세표준 없이 모드만 남은 행(IG-065 전 자연인 「직접 입력」 행을 법인으로 바꾼 저장분)도 지운다 — 남으면 ⑧ 「직접 입력 모드」에 막힌다.
+  // 불변식: 영리법인 patch는 computeTaxPatch 영리법인 분기의 giftTaxBase·priorGiftTaxBaseInputMode 정리와 같아야 한다.
+  const staleTaxBaseReset: Partial<PriorGift> = showGiftPhaseA
+    ? {}
+    : isCorporate
+      ? gift.giftTaxBase != null || gift.priorGiftTaxBaseInputMode !== undefined
+        ? { giftTaxBase: undefined, priorGiftTaxBaseInputMode: undefined }
+        : {}
+      : gift.giftTaxBase != null && gift.priorGiftTaxBaseInputMode === undefined
+        ? { priorGiftTaxBaseInputMode: "auto", giftTaxBase: undefined }
+        : {};
 
   // 증여재산가액 onChange — 가액 반영 후 자동 세액 재계산 (단일 set)
   //   증여세 모드: ⑤·⑦ prefill(store commit) / 상속세 모드: 기납부 증여세 자동계산

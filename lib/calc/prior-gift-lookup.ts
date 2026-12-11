@@ -466,7 +466,7 @@ export function candidateToPriorGift(
       giftTaxPaid: 0, // §4의2③ 비과세 (영리법인은 법인세 처리)
       // §28② 한도 분자 fallback (corporateGiftComputedTax가 우선). 합산 ⑤·⑦ 그대로 — 상속 모드 자연인 행의 「그 회차 과세표준」
       // (roundTaxBase, RO2612 별건 3)은 여기에 쓰지 않는다: 자연인 증여세 이력을 영리법인 사전증여로 옮기는 경로의 의미 자체가
-      // 확인 필요(별건)라 이번 범위 밖이다.
+      // 확인 필요(별건)라 이번 범위 밖이다. 상속 모드에서 이 행의 가액을 고치면 편집기가 비운다(GiftRowEditor staleTaxBaseReset — RO2612 별건 N).
       giftTaxBase: c.taxBase,
       beneficiaryType: "corporate",
       corporateGiftComputedTax: c.computedTax, // §28 증여세 산출세액 상당액
