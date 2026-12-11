@@ -17,6 +17,10 @@ import { sameClauseFields } from "./gift-deemed-43-2";
 import { psuIsCollateral } from "./gift-deemed-psu";
 import { listingFactsFromForm } from "./gift-deemed-listing-facts";
 import type { DeemedFormState } from "@/components/calc/deemed-gift/shared";
+import { buildRcIntermediaryCorps } from "./gift-deemed-rc-graph-gate";
+import { isRcGraphVisible } from "./gift-deemed-rc-graph-gate";
+import { isRcSec14Visible } from "./gift-deemed-rc-graph-gate";
+import { rcParseRatio } from "./gift-deemed-rc-graph-gate";
 
 export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput | null {
   switch (form.type) {
@@ -365,10 +369,7 @@ export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput |
     }
     case "related_corp": {
       // string → 분수(분모 10000) 변환. ⚠️ discriminated union이라 roster 누락을 TS가 못 잡음 → grep 자가점검.
-      const parseRatio = (pctStr: string) => ({
-        numer: Math.round(parseDecimal(pctStr) * 100),
-        denom: 10_000,
-      });
+      const parseRatio = rcParseRatio;
       // §⑮ 배당공제는 고급 토글(⑤) 뒤에 있다 — 토글이 꺼져 있으면 **화면에 없는 값**이
       //   엔진에 도달하지 않도록 ④에서도 같은 술어로 막는다(3중 패턴).
       //   종전 W9 RC-E에서 매출처 행이 정확히 이 방식으로 새어 나갔다.
@@ -383,23 +384,16 @@ export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput |
           ? { dividendFromBeneficiary: parseAmount(row.dividendFromBeneficiaryStr) }
           : {}),
       }));
-      // 🔴 RC-G: 섹션3의 렌더 게이트(`corpOptions.length > 0`)가 닫히면 빈 행이 화면에서
-      //    사라지는데, 폼은 그 행을 **의도적으로 보존**한다(주주 유형을 되돌리면 복구된다 —
-      //    렌더 anchor R-2가 그 동작을 고정한다). 문제는 ④가 그 행을 그대로 보냈다는 것이다:
-      //    ⑧은 `hasCorpShareholder`가 false라 건너뛰고, ⑫는 `corpShareholderId: min(1)`이라
-      //    **400으로 계산 자체가 막혔다**. 폼의 보존 설계는 그대로 두고 ④에서 거른다.
-      const intermediaryCorps = form.rcIntermediaryCorps
-        .filter((row) => row.corpShareholderId !== "")
-        .map((row) => ({
-          corpShareholderId: row.corpShareholderId,
-          stakeInBeneficiary: parseRatio(row.stakeInBeneficiaryPctStr),
-          ...(dividendOn ? { distributableProfit: parseAmount(row.distributableProfitStr) } : {}),
-          owners: row.owners.map((o) => ({
-            individualId: o.individualId,
-            ratio: parseRatio(o.ratioPctStr),
-            ...(dividendOn ? { dividendIncome: parseAmount(o.dividendIncomeStr) } : {}),
-          })),
-        }));
+      //  노드 변환은 ⑧과 **같은 함수**(`buildRcIntermediaryCorps`)다 — 섹션 3 게이트(`isRcGraphVisible`)가 닫히면 빈 목록,
+      //  상위 전용 법인은 `name` + 직접지분 0/1, `corpOwners`는 폼 행 id → `corpShareholderId`로 번역한다.
+      const intermediaryCorps = buildRcIntermediaryCorps(form, dividendOn);
+      // 폼 via(= 노드 행 id) → 엔진 via(= 그 행의 corpShareholderId). 행이 없으면 ""(⑧이 먼저 막고, 못 막은 입력은 ⑫가 막는다)
+      const corpIdOfRow = new Map(form.rcIntermediaryCorps.map((r) => [r.id, r.corpShareholderId]));
+      const toSec14Link = <F,>(f: { viaRowId: string; stakePctStr: string; facts: F }) => ({
+        viaCorpShareholderId: corpIdOfRow.get(f.viaRowId) ?? "",
+        stakeInPartner: parseRatio(f.stakePctStr),
+        facts: f.facts,
+      });
       const salesPartners = form.rcSalesPartners.map((row) => {
         // 빈 슬롯(«없음»)만 걷어낸 «실제로 고른 호» — ⑤·⑧이 같은 집합을 본다.
         // ⚠️ 중복은 여기서 **정규화하지 않는다**. 조용히 지우면 ⑧·⑫의 중복 가드가 UI 경로에서
@@ -433,6 +427,10 @@ export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput |
                 ratio: parseRatio(s.ratioPctStr),
               }))
             : undefined,
+        // §⑭2호·4호 — ⑭ 박스의 렌더 게이트(`isRcSec14Visible`)와 같은 술어로만 전송한다(3중 패턴). 선언(facts) OFF도 그대로
+        // 전송한다 — 불성립 판정은 엔진이 하고 ⑧은 차단하지 않는다(「모름」=혜택 불성립). 값이 없으면 키 자체가 없다.
+        ...(isRcGraphVisible(form) && isRcSec14Visible(row) && row.sec14n2 ? { sec14n2: toSec14Link(row.sec14n2) } : {}),
+        ...(isRcGraphVisible(form) && isRcSec14Visible(row) && row.sec14n4 ? { sec14n4: toSec14Link(row.sec14n4) } : {}),
         };
       });
       return {

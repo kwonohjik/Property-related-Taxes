@@ -5,6 +5,8 @@
  */
 import type { DonorRelation } from "@/lib/tax-engine/types/inheritance-gift-deduction.types";
 import type { ScRelation, ShareAllocationMethod } from "@/lib/tax-engine/gift-deemed/types";
+import type { RcSec14n2Facts } from "@/lib/tax-engine/gift-deemed/related-corp-sec14-types";
+import type { RcSec14n4Facts } from "@/lib/tax-engine/gift-deemed/related-corp-sec14-types";
 
 /** 감자 멀티 모드 주주 행 (전부 string — parseAmount 변환은 API 변환 시) */
 export interface CdShareholderRow {
@@ -193,6 +195,28 @@ export interface RcIntermediaryRow {
   /** §⑮2호 분모 — 이 간접출자법인의 사업연도 말일 배당가능이익 (CurrencyInput) */
   distributableProfitStr: string;
   owners: RcIntermediaryOwnerRow[];
+  // ── 다층(3단계 이상) 확장 — 전부 optional(구 이력 호환: 없으면 깊이-1 = 종전 2단계 입력) ──
+  /** true = 수혜법인 직접 주주가 **아닌** «상위 전용 법인»(예: 지주회사→자회사→수혜법인의 지주회사). `corpShareholderId`는 이 행의 `id`와 같은 값 */
+  upperOnly?: boolean;
+  /** 상위 전용 법인의 표시명(직접 주주 노드의 표시명은 주주 행 이름) */
+  name?: string;
+  /** 이 법인을 보유한 «상위 법인» 행 — 참조 키는 폼 행 `id`(법인주주 select가 바뀌어도 깨지지 않는다) */
+  corpOwners?: RcCorpOwnerRow[];
+}
+
+/** §45의3 — 간접출자법인을 보유한 상위 법인 1행 */
+export interface RcCorpOwnerRow {
+  /** 다른 `RcIntermediaryRow.id` */
+  upperRowId: string;
+  ratioPctStr: string;
+}
+
+/** §34의3⑭2호·4호 폼 입력 — via는 `RcIntermediaryRow.id`(④가 `corpShareholderId`로 번역) */
+export interface RcSec14Form<F> {
+  viaRowId: string;
+  /** 그 법인(지주회사·간접출자법인)의 이 매출처에 대한 주식보유비율(%) — 직접+간접 합산 */
+  stakePctStr: string;
+  facts: F;
 }
 
 /** §34의3⑩ 과세제외유형 코드 (string — select) */
@@ -233,6 +257,10 @@ export interface RcSalesRow {
   /** §⑭1호 — 이 매출처가 §⑱ 간접출자법인이면 그 법인주주 id (`RcIntermediaryRow.corpShareholderId`) */
   intermediaryCorpShareholderId: string;
   rulingStakes: RcRulingStakeRow[];
+  /** §⑭2호 — 지주회사의 다른 자회사·손자회사와의 거래(optional: 없으면 해당 없음) */
+  sec14n2?: RcSec14Form<RcSec14n2Facts>;
+  /** §⑭4호 — 간접출자법인의 다른 자법인과의 거래(optional) */
+  sec14n4?: RcSec14Form<RcSec14n4Facts>;
 }
 
 // ── §45의3 일감몰아주기 roster 행 팩토리 ──
