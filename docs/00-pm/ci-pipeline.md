@@ -196,6 +196,20 @@ ubuntu-latest(26.04) 러너 이미지에 등록된 `packages.microsoft.com/ubunt
 `E: Unable to locate package fonts-unifont`(xfonts-cyrillic·fonts-ipafont-gothic 등) → `exited with code: 100`. 실패 샤드 로그에는 `apt-get update`의 Get/Hit 줄이 하나도 없다(「Reading package lists...」만 두 번 — 저장소 0개). #4208 E2E 12/12 · 같은 날 다른 PR 12/12, 둘 다 이미지 `20261207.23`. **같은 이미지의 다른 샤드 7개는 통과**했고 재실행도 통과 → 이미지 고정으로는 못 막는다. 처음 의심한 「Microsoft 제거 단계가 기본 저장소 파일까지 지움」은 이 샤드 대조로 **기각**.
 추정: 첫 부팅 cloud-init이 apt 저장소를 다시 쓰는 중이었다 — runner-images `install-ms-repos.sh`가 첫 apt 사용 전 `timeout 120 cloud-init status --wait`를 하는 이유와 같다. 같은 대기를 넣고 지운 파일·저장소 목록을 로그에 남긴다(`ci.yml` 12샤드·`e2e-changed` · `law-api-health.yml`). **다음에 같은 오류가 나면 그 목록으로 원인을 확정**할 것.
 
+### ⚡ 타입체크는 TypeScript 7(네이티브) — ESLint·`next build`는 TypeScript 6 (2026-12-11)
+
+`npm run typecheck`(pre-push·CI `check`)는 `@typescript/native`(= `typescript@7.0.2`)의 `tsc`를 쓴다. `typescript`는 `@typescript/typescript6`(6.0.x) 별칭 — `eslint-config-next`의 typescript-eslint가 TS 6 컴파일러 API를 요구해서다(Next 문서 `config/eslint.md` 「With TypeScript 7」 방식 그대로).
+
+| 구성(같은 커밋·Mac) | 시간 | 최대 RSS | 비고 |
+|---|---|---|---|
+| TS 5.9, 기본 힙(4GB) | 23초 후 OOM | — | 예전에는 `--max-old-space-size=8192` 필수 |
+| TS 5.9 / TS 6.0.3, 힙 8GB | 32.8초 / 32.6초 | 6.4GB | |
+| **TS 7.0.2** | **5.4초** | 6.9GB | Go 바이너리라 힙 한도 없음 — 메모리 자체는 줄지 않는다 |
+
+- TS 7만 내던 오류 1건(`bundled-route.ts` `flatMap` 반환 추론)은 제네릭 명시로 해소. 일부러 넣은 오류 2건은 TS 6·7이 똑같이 잡았다.
+- ⚠️ `next build`는 `typescript` 패키지(= TS 6, Node)의 `tsc6`을 돌린다 → **기본 힙이면 타입체크 단계에서 OOM**(TS 5.9 때도 같음). 힙 8GB면 37초에 통과. CI에는 `next build`가 없다.
+- typescript-eslint가 TS 7을 지원하면 별칭을 걷고 `typescript@^7` 하나로 합친다.
+
 ### E2E는 CI에만 있다 (2026-08-03 추가)
 
 **종전엔 E2E가 어느 자동 게이트에도 없었다** — pre-push도 CI도 vitest만 돌렸다. 그래서 PR#1008이 `gift-deemed-capital-increase.spec.ts`를 **조용히 무력화**시킨 것을 다음 작업에서야 발견했다(`toContainText("0")`이 substring이라 `"300,000,000"`도 통과 → 깨진 게 아니라 검증을 멈춘 것).
