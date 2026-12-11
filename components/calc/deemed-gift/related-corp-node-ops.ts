@@ -128,7 +128,7 @@ export function removeIntermediaryRow(form: NodeForm, idx: number): Pick<DeemedF
 export function onShareholdersChange(
   form: NodeForm,
   nextShareholders: RcShareholderRow[],
-): Pick<DeemedFormState, "rcShareholders" | "rcIntermediaryCorps" | "rcSalesPartners"> {
+): Pick<DeemedFormState, "rcShareholders"> & Partial<Pick<DeemedFormState, "rcIntermediaryCorps" | "rcSalesPartners">> {
   const corpIds = new Set(nextShareholders.filter((s) => s.isCorporate).map((s) => s.id));
   const graphOpen = corpIds.size > 0;
   const kept = form.rcIntermediaryCorps.filter((r) => {
@@ -136,12 +136,13 @@ export function onShareholdersChange(
     return r.corpShareholderId === "" || corpIds.has(r.corpShareholderId);
   });
   const pruned = pruneRefs(kept, form.rcSalesPartners);
+  // 바뀐 키만 patch에 넣는다 — 변경이 없으면 키 자체를 넣지 않는다(IG-021 R-2 규약).
+  const rowsChanged =
+    kept.length !== form.rcIntermediaryCorps.length || pruned.rcIntermediaryCorps !== kept;
+  const salesChanged = pruned.rcSalesPartners !== form.rcSalesPartners;
   return {
     rcShareholders: nextShareholders,
-    rcIntermediaryCorps:
-      pruned.rcIntermediaryCorps.length === form.rcIntermediaryCorps.length && pruned.rcIntermediaryCorps === kept
-        ? form.rcIntermediaryCorps
-        : pruned.rcIntermediaryCorps,
-    rcSalesPartners: pruned.rcSalesPartners,
+    ...(rowsChanged ? { rcIntermediaryCorps: pruned.rcIntermediaryCorps } : {}),
+    ...(salesChanged ? { rcSalesPartners: pruned.rcSalesPartners } : {}),
   };
 }
