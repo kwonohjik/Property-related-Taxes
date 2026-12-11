@@ -355,7 +355,7 @@ describe("[M-C] 이력에서 불러온 영리법인 행 — 이력 ⑩a 보호",
     expect(row.corporateGiftComputedTax).toBe(33_000_000);
     // 사용자 결정 N-1(RO2612 별건 N, 2026-12-11) — 종전 한계 단언(과세표준 2.5억 남음)을 반전한다. 직접 친 ⑩a를 지키면 computeTaxPatch
     // 영리법인 분기가 돌지 않아, 불러올 때의 가액(3억) 기준 과세표준 2.5억이 남았다. 영리법인에는 §53 공제가 없어(§53 「거주자가」·
-    // §4의2①1호) 과세표준 상당액은 가액이다(§55①4호, 감정평가 수수료가 없는 경우) — 가액을 고치는 onChange에서 비운다.
+    // §2 8호 거주자=사람) 과세표준 상당액은 가액이다(§55①4호, 감정평가 수수료가 없는 경우) — 가액을 고치는 onChange에서 비운다.
     // 결정세액은 row 그대로 고정값으로 단언한다(「비운 행과 같다」 동치 단언은 수정 뒤 항등식이라 쓰지 않는다).
     expect(row.giftTaxBase).toBeUndefined();
     expect(row.priorGiftTaxBaseInputMode).toBeUndefined();

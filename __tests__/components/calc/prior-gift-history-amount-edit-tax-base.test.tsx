@@ -239,7 +239,7 @@ describe("[K4-C] 상속 모드 이력 행 — 가액을 고치면 불러온 과�
   });
 });
 
-describe("[K4-K] 대조군 — 되돌리지 않는 행", () => {
+describe("[K4-K] 대조군 — 되돌리지 않는 행(영리법인 행은 결정 N-1로 비운다)", () => {
   it("「직접 입력」 모드로 친 과세표준은 가액을 고쳐도 유지(기납부만 다시 계산)", async () => {
     const manual = { giftDate: "2020-06-01", isHeir: true, giftAmount: 3 * EOK, giftTaxBase: 2.5 * EOK, giftTaxPaid: 40_000_000, doneeId: "h1", beneficiaryType: "heir", doneeRelation: "lineal_descendant", priorGiftTaxBaseInputMode: "manual" } as PriorGift;
     const onChange = vi.fn();
@@ -252,7 +252,7 @@ describe("[K4-K] 대조군 — 되돌리지 않는 행", () => {
   it("영리법인 행 — ⑩a를 직접 친 뒤 가액을 고쳐도 남은 과세표준·모드를 비우고 ⑩a 45,000,000은 유지(RO2612 별건 N 사용자 결정 N-1)", async () => {
     // 반전(2026-12-11): 종전 단언은 과세표준 2.5억이 남는다였다(K4-1 「영리법인 아닌 행」). 그 제외 전제(「computeTaxPatch 영리법인 분기가
     // 같은 patch를 쓴다」)는 ⑩a를 직접 치면(userTouchedTax) 조기 반환으로 성립하지 않는다. 영리법인에는 §53 공제가 없어(§53 「거주자가」·
-    // §4의2①1호) 과세표준 상당액은 가액이다(§55①4호) — 영리법인 분기와 같은 patch로 비운다. 수증자 미선택 옛 저장분형 행이라 결정세액은
+    // §2 8호 거주자=사람) 과세표준 상당액은 가액이다(§55①4호) — 영리법인 분기와 같은 patch로 비운다. 수증자 미선택 옛 저장분형 행이라 결정세액은
     // ⑧(doneeId 필수)에 막힌다 — 결정세액 고정은 prior-gift-tax-source-marker [N].
     const corp = { giftDate: "2020-06-01", isHeir: false, giftAmount: 3 * EOK, giftTaxBase: 2.5 * EOK, giftTaxPaid: 0, beneficiaryType: "corporate", corporateGiftComputedTax: 50_000_000 } as PriorGift;
     const onChange = vi.fn();
