@@ -35,6 +35,17 @@ export function Sec14Notices({ result }: { result: DeemedGiftResult }) {
           {result.sec14UnconfirmedNotice}
         </div>
       )}
+      {result.sec14Clause24Notice && (
+        <div className={AMBER_BOX} data-testid="rc-sec14-clause24-notice">
+          {result.sec14Clause24Notice}
+        </div>
+      )}
+      {result.sec14RemainderNotice && (
+        <div className={AMBER_BOX} data-testid="rc-sec14-remainder-notice">
+          {result.sec14RemainderNotice}
+        </div>
+      )}
+      {/* 옛 저장 결과 호환 — 신 결과는 이 필드를 만들지 않는다(출자관계별 적용은 책자 근거) */}
       {result.sec14ScopeInterpretationNotice && (
         <div className={AMBER_BOX} data-testid="rc-sec14-interp-notice">
           {result.sec14ScopeInterpretationNotice}
@@ -117,7 +128,7 @@ function candidateLine(item: Sec14Item, c: Sec14Item["candidates"][number]): str
   }
 }
 
-/** ⑭ 전 호 카드 — 수증자별로 매출처마다 호별 후보·채택 호·미적용 사유, 그리고 과세제외매출액 합산 */
+/** ⑭ 전 호 카드(옛 저장 결과용 — `relations` 없는 결과). 신 결과는 `RelatedCorpSec14RelationCard`가 출자관계별로 그린다 */
 export function Sec14DetailCard({ breakdown }: { breakdown: RcRecipientBreakdown[] }) {
   const rows = breakdown.filter((r) => (r.sec14Items?.length ?? 0) > 0);
   if (rows.length === 0) return null;

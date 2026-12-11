@@ -358,3 +358,17 @@ export const isRcSec14Visible = (row: Pick<RcSalesRow, "isRelated" | "exclusionT
 | V-8 | 외국인투자기업 제외가 «수혜법인»에서 제외되는 법적 구조: 영 §34의3① 「지배주주」 정의 괄호(내국법인[외국인투자기업… 제외]의 주식등을 보유하는 자) + 책자 `:355-365` 「수혜법인에서 제외」 — 조문 자체에는 「수혜법인에서 제외」 표현이 없음 | 토글 문구는 영 §34의3① 인용만 쓰고 「수혜법인에서 제외」는 책자 근거로 표기 |
 | V-9 | `deemed-form-phase3.ts` 현재 줄 수·`gift-deemed-input-phase3.ts` 외국 필드 삽입 위치 미측정 | Do 시 확인 |
 | V-10 | ⑩2호와 ⑩3호의 구분 기준(50%)이 «직접+간접 합산 보유비율»이므로 사용자가 직접 보유만 입력하면 ⑩2호/3호 오선택 가능 — ⑧의 50% 검사(`validate-phase3.ts` R-6)는 입력값만 본다 | 안내 hint(§6 ③)로 대응, 엔진 변경 불요 |
+
+---
+
+## 14. 구현 기록 (Do 단계, 2026-12-11) — 계획서와의 차이
+
+- **게이트·④⑧⑫는 엔진 시니어가 선처리**(`isRcSec14Candidate` 위임, 4185f4135). UI 쪽 ⑤ 렌더 게이트(`related-corp-form.tsx`)는 이미 `isRcSec14Visible`(→ 위임)을 쓰고 있어 코드 변경 없이 새 술어를 따른다 — 컴포넌트 테스트 T-g2가 {⑩ 없음·⑩3호·⑩1호·⑩3호+⑩5·비특수}를 고정.
+- **폼 필드명 `rcBeneficiaryForeign`**(계획서 `rcForeignExcluded` → 엔진 §13 확정명). ON이어도 나머지 검증 유지(Q-1 a).
+- **hint의 `÷` 금지**(`literal-division-render` 게이트) — 직접보유비율 hint는 「…뺀 수로 보유 주식수를 나눈 비율」로 풀어 썼다.
+- **외국법인 30% 시점 안내**는 엔진 `resolveRcForeignTestBand`·`rcForeignTestBandText`(증여일 기준 3밴드)를 그대로 쓴다 — 토글 아래 접힘 카드 하단.
+- **⑭ 카드의 ⑭1호 법인명**: 엔진이 ⑭1호 후보에는 `viaCorpName`을 주지 않으므로 매출처명을 쓴다(「간접출자법인 「㈜군산」에 대한 매출」).
+- **⑩3호 매출처**는 ⑭ 후보가 하나도 없으면 ⑭ 카드에 오르지 않는다(책자 사례[2]의 ㈜순천) — ⑩ 줄은 후보가 있는 매출처에만 보인다.
+- **모바일**: 상세 `dl`은 `grid-cols-1 sm:grid-cols-[1fr_auto]`, 합성 금액 `dd`는 금액별 `nowrap` span(실측: 종전 nowrap 한 덩어리가 390px에서 페이지 가로 스크롤 466px을 만들었다 → 390px로 해소).
+- **인쇄**: 신 카드 2개는 A4 폭에서 가로 잘림 없음. 기존 수증자 표는 §⑮ 열이 있고 14자리 금액이 많으면 8열 폭(실측 686px, 컨테이너 638px)이 넘는다 — 이 변경 이전부터 있던 열 구성이며 이번에 열을 건드리지 않았다(별건 확인 필요).
+- 새 파일: `RelatedCorpRelationCards.tsx`(152줄) · `RelatedCorpSec14RelationCard.tsx`(196) · `related-corp-relation-utils.ts`(43). 테스트: `related-corp-relation-cards.test.tsx`(14) · `related-corp-foreign-gate-form.test.tsx`(8) · E2E `gift-deemed-related-corp-booklet-case2.spec.ts`(3).

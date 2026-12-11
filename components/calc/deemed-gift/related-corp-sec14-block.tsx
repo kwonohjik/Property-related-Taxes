@@ -97,7 +97,11 @@ export function RelatedCorpSec14Block({ form, row, idx, onChange }: Props) {
             <FieldCard
               label={`그 ${who}의 특수관계법인에 대한 주식보유비율`}
               unit="%"
-              hint="이 매출처를 직접 또는 간접으로 보유하는 주식보유비율의 합계 — 직접·간접 합산 여부에 관한 해석례는 확보하지 못했습니다(확인 필요)"
+              hint={
+                clause === 2
+                  ? "지주회사가 이 매출처를 직접 보유하는 비율과 간접 보유하는 비율의 합계 (재산세제과-4, 2016.1.4.)"
+                  : "이 매출처를 직접 또는 간접으로 보유하는 주식보유비율의 합계 (상증법 §45의3① 정의 · 재산세제과-4, 2016.1.4.)"
+              }
             >
               <DecimalInput
                 value={value.stakePctStr}
@@ -126,6 +130,11 @@ export function RelatedCorpSec14Block({ form, row, idx, onChange }: Props) {
 
   return (
     <div className="rounded border border-violet-100 bg-violet-50/60 p-2 dark:bg-violet-950/40">
+      {row.exclusionTypes.includes("sec10_3") && (
+        <p className="mb-1 text-caption text-violet-700 dark:text-violet-300" data-testid={`rc-sec14-remainder-note-${idx}`}>
+          ⑩3호 과세제외액을 뺀 나머지 매출액에 ⑭를 적용합니다 (기획재정부 재산세제과-228, 2015.3.13.)
+        </p>
+      )}
       <p className="text-caption font-medium text-violet-700 dark:text-violet-300">§⑭1호 — 이 매출처가 간접출자법인인가</p>
       <select
         className={`${rcSelectClass} mt-1`}
@@ -141,12 +150,15 @@ export function RelatedCorpSec14Block({ form, row, idx, onChange }: Props) {
         ))}
       </select>
       <p className="mt-1 text-caption text-violet-700 dark:text-violet-400">
-        간접출자법인이면 이 매출처 매출액 전액이 과세제외됩니다 (§⑱ 1·2·3호에 해당할 때만 성립 — 결과의 분류 표에서 확인).
+        간접출자법인이면 그 법인을 경유하는 출자관계에서 이 매출처 매출액 전액이 과세제외됩니다 (§⑱ 1·2·3호에 해당할 때만 성립 — 결과의 분류 표에서 확인).
       </p>
 
       {graphOpen && renderLink(2, row.sec14n2 as AnyLink | undefined, N2_FACTS, commitN2)}
 
       <p className="mt-2 text-caption font-medium text-violet-700 dark:text-violet-300">§⑭3호 지배주주등 보유비율 (이 법인에 출자한 수증자)</p>
+      <p className="text-caption text-muted-foreground">
+        지배주주등의 이 법인에 대한 보유비율은 직접보유비율과 간접보유비율의 합계입니다 (기획재정부 재산세제과-4, 2016.1.4.)
+      </p>
       {row.rulingStakes.map((stake, sIdx) => (
         <div key={sIdx} className="mt-1 flex items-center gap-2">
           <select
@@ -203,7 +215,8 @@ export function RelatedCorpSec14Block({ form, row, idx, onChange }: Props) {
 
       {graphOpen && (
         <p className="mt-2 text-caption text-muted-foreground">
-          ⑭1호~4호에 동시에 해당하면 더 큰 금액이 적용됩니다 (상증령 §34의3⑭ 후단).
+          ⑭1호·4호는 그 간접출자법인을, ⑭2호는 그 지주회사를 경유하는 출자관계에만, ⑭3호는 모든 출자관계에 적용합니다. 동시에 해당하면 더 큰 금액이
+          적용됩니다 (상증령 §34의3⑭ 후단).
         </p>
       )}
     </div>
