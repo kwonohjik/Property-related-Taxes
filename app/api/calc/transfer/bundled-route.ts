@@ -224,7 +224,7 @@ export function calculateBundledTransfer(
     mixedBgDetailsByAsset[assetId] = breakdown;
   };
   const mixedRentalNotices: string[] = [];
-  const itemsRaw: TransferTaxItemInput[] = apportioned.flatMap((a, idx) => {
+  const itemsRaw: TransferTaxItemInput[] = apportioned.flatMap<TransferTaxItemInput>((a, idx) => {
     if (a.assetId === "primary") {
       // 주 자산: engineInput을 복제 + 안분 결과로 양도·취득·필요경비 덮어쓰기
       // 지분 모드: data.totalPropertyTransferPrice는 engineInput에서 이미 상속됨 (...engineInput).

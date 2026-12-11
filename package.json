@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "bash scripts/check-next-cache-size.sh; NODE_OPTIONS='--max-old-space-size=8192' next dev --turbopack",
     "dev:clean": "rm -rf .next && npm run dev",
-    "build": "next build",
+    "build": "NODE_OPTIONS='--max-old-space-size=8192' next build",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
@@ -31,7 +31,7 @@
     "build:stdprice": "NODE_OPTIONS='--max-old-space-size=8192' tsx scripts/build-commercial-stdprice.ts",
     "verify:matrix": "tsx scripts/verify-matrix.ts",
     "build:admin-all": "npm run build:sigungu && npm run build:adjacency && npm run verify:matrix",
-    "typecheck": "NODE_OPTIONS='--max-old-space-size=8192' tsc --noEmit",
+    "typecheck": "tsc --noEmit",
     "check:pre-pr": "npm run typecheck && npm run lint && npm run test",
     "prepare": "husky",
     "check:kiwoom": "node scripts/check-kiwoom-auth.mjs"
@@ -79,6 +79,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/shapefile": "^0.6.4",
+    "@typescript/native": "npm:typescript@7.0.2",
     "@vitejs/plugin-react": "^6.0.1",
     "adm-zip": "^0.6.1",
     "eslint": "^9",
@@ -92,7 +93,7 @@
     "shapefile": "^0.6.6",
     "tailwindcss": "^4",
     "tsx": "^4.19.2",
-    "typescript": "^5",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
     "vitest": "^4.1.4"
   },
   "overrides": {
