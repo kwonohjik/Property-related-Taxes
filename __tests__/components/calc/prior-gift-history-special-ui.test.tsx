@@ -425,7 +425,7 @@ describe("[HSU-R] 모달 — 상속 모드 「기납부 증여세로 옮기는 �
 
 // ─── 모달 증여 모드 창 경계 — 이번 증여자 인자를 필터에 넘긴다 (리뷰 반영 뮤테이션 가드, RO2612 별건 2) ───
 
-describe("[HSU-W] 모달 — 증여 모드 창 경계 안내(droppedSubPriorDate)", () => {
+describe("[HSU-W] 모달 — 증여 모드 창 경계 안내(droppedSubPriorDates)", () => {
   // 부 2020-01-01 2억(부 2013-03-01 1억 합산) — 현재 2024-06-01 기준 2013 회차는 이번 합산기간 밖
   const hE2 = rec(
     "hE2",
@@ -441,6 +441,27 @@ describe("[HSU-W] 모달 — 증여 모드 창 경계 안내(droppedSubPriorDate
     cleanup();
     renderModal({ mode: "gift", date: "2024-06-01", donor: "spouse" });
     expect(dropped(await card("hE2"))).toBeNull();
+  });
+
+  // 별건 1 단계 2(2026-12-11): §58② 가산 과세표준(법규과-2208 을설)은 탈락 행 전부로 직전 회차 공제를 역산한다 — 탈락 회차가
+  // 여럿이면 전부 알린다. Pre-Do(수정 전 2f714195f): 「앞 회차 2013-03-01 증여는 …」 1건만.
+  it("탈락 회차 2건(2012-01-01·2013-03-01) → 한 줄에 둘 다 날짜 순으로", async () => {
+    const hE3 = rec(
+      "hE3",
+      {
+        giftDate: "2020-01-01",
+        priorGifts: [
+          { giftDate: "2013-03-01", isHeir: true, donor: "father", giftAmount: 1 * EOK, giftTaxBase: 1.7 * EOK, computedTax: 23_000_000, giftTaxPaid: 23_000_000 },
+          { giftDate: "2012-01-01", isHeir: true, donor: "father", giftAmount: 1 * EOK, giftTaxBase: 0.7 * EOK, computedTax: 4_000_000, giftTaxPaid: 4_000_000 },
+        ],
+      },
+      { grossGiftValue: 2 * EOK, taxBase: 3.5 * EOK, computedTax: 60_000_000, finalTax: 37_000_000, creditDetail: { giftTaxCredit: 23_000_000 } },
+    );
+    listMock.mockResolvedValue([hE3]);
+    renderModal({ mode: "gift", date: "2024-06-01" });
+    expect(dropped(await card("hE3"))!.textContent).toBe(
+      "• 앞 회차 2012-01-01 · 2013-03-01 증여는 이번 합산기간 밖이라 목록에 없습니다 — 직접 입력하세요",
+    );
   });
 });
 

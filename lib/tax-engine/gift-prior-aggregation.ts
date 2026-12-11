@@ -147,9 +147,10 @@ export function isWithinSec47Window(priorGiftDate: string, ref: Date): boolean {
 /**
  * R-6 재차증여 체인 탈락 회차 전부 — 금번 합산기간 밖 + 직전회차(`mostRecentGiftDate`) 합산기간 안 + 직전회차보다 이전 +
  * 동일 그룹(특례 행·금번 전 사망한 타인 제외). 증여일 내림차순(첫 번째가 가장 최근).
- * §58② 가산 과세표준(직전 회차 공제 역산)은 전부를, ⑭·이력 조회 메타는 가장 최근 1건(`findDroppedSubPrior`)을 쓴다.
+ * §58② 가산 과세표준(직전 회차 공제 역산)과 이력 조회 메타(`prior-gift-lookup.ts` droppedSubPriorDates — 직접 입력 안내)는
+ * 전부를, ⑭는 가장 최근 1건(`findDroppedSubPrior`)을 쓴다.
  */
-function collectDroppedSubPriors(
+export function collectDroppedSubPriors(
   priorGifts: readonly PriorGift[],
   mostRecentGiftDate: string,
   giftDate: string,
@@ -172,7 +173,7 @@ function collectDroppedSubPriors(
 
 /**
  * R-6 재차증여 체인 탈락 회차 (재재산-610 — 원문 미대조) — `collectDroppedSubPriors` 가운데 가장 최근 1건.
- * 직전회차 ⑦에서 이 회차 ⑦을 뺀다. 이력 조회 후보 메타(`prior-gift-lookup.ts` droppedSubPriorDate)도 이 술어를 그대로 쓴다.
+ * 직전회차 ⑦에서 이 회차 ⑦을 뺀다.
  */
 export function findDroppedSubPrior(
   priorGifts: readonly PriorGift[],
