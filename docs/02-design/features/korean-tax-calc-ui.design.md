@@ -3,7 +3,7 @@
 > PDCA Design Phase | 2026-04-14
 > Plan Reference: `docs/01-plan/features/korean-tax-calc.plan.md`
 > Engine Design Reference: `docs/02-design/features/korean-tax-calc-engine.design.md`
-> Tech Stack: Next.js 15 (App Router, React 19) + shadcn/ui + Tailwind CSS v4 + react-hook-form + zod + zustand
+> Tech Stack: Next.js 15 (App Router, React 19) + shadcn/ui + Tailwind CSS v4 + zod + zustand
 
 ---
 
@@ -140,7 +140,7 @@ interface StepConfig {
 }
 
 interface StepComponentProps {
-  form: UseFormReturn;             // react-hook-form
+  form: FormState;                 // 세목별 폼 상태(zustand)
   data: Record<string, unknown>;   // 전체 폼 데이터 (이전 단계 포함)
 }
 ```
@@ -207,7 +207,7 @@ const useCalcWizardStore = create<CalcWizardState>()(
                                           └──────────────┘
 
 각 단계 "다음" 클릭 시:
-1. react-hook-form trigger() → 현재 단계 Zod 검증
+1. validateStep(step, form) → 현재 단계 검증(오류 문구 반환)
 2. 검증 통과 → zustand store에 formData 업데이트
 3. sessionStorage 자동 동기화 (새로고침 시 복원)
 4. currentStep + 1

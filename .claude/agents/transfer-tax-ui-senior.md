@@ -104,7 +104,7 @@ Design 단계에서 작성된 디자인 문서 그대로 구현. **디자인에�
 - **Next.js 15** (App Router, Turbopack), React 19, TypeScript strict
 - **shadcn/ui** + Tailwind CSS v4 (BaseUI 기반)
 - **zustand** (`lib/stores/calc-wizard-store.ts`, sessionStorage persist) — 마법사 폼 상태
-- **react-hook-form** + zod (개별 폼 단위 validation)
+- **Form**: zustand 폼 상태 + 제어 컴포넌트 · 클라이언트 검증 `lib/calc/{tax}-validate.ts` · 서버 검증 Zod(Route Handler)
 - **date-fns** (날짜 처리)
 
 ---

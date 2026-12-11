@@ -34,7 +34,7 @@ model: sonnet
 ### 2.1 기술 스택
 - **Frontend**: Next.js 15 (App Router, React 19, Turbopack)
 - **UI**: shadcn/ui + Tailwind CSS v4
-- **Form**: react-hook-form + zod
+- **Form**: zustand 폼 상태 + 제어 컴포넌트 · 클라이언트 검증 `lib/calc/{tax}-validate.ts` · 서버 검증 Zod(Route Handler)
 - **Date**: date-fns (보유기간·거주기간 계산의 핵심)
 - **Backend**: Next.js Route Handlers + Server Actions
 - **Auth/DB**: Supabase (Auth + PostgreSQL, RLS)
