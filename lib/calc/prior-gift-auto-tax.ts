@@ -325,11 +325,13 @@ export function specialPriorGiftTaxAt(gifts: readonly PriorGift[], index: number
 
 /**
  * 특례 행에 남은 예전 자동값인가 — 이 수정 전에는 특례 행도 일반 산식(§53 공제 + §56 세율, 그 행 증여일 또는 시기 표본)으로
- * 채웠다. 이력에서 불러온 행(sourceCalculationId)·0은 아니다.
+ * 채웠다. 이력에서 불러온 행(sourceCalculationId)·사용자가 친 값(manual 표지)·0은 아니다.
+ * ⑧·⑫ 공용 — manual 항은 ⑫ priorGiftSchema가 표지를 통과시켜야 성립한다(RO2612 별건 O 사용자 결정 O-2: 직접 입력 사유 행에
+ * 예전 값과 같은 사실값을 치면 ⑧·⑫가 함께 막던 막다른 길을 푼다).
  */
 function isLegacyGeneralAutoTax(g: PriorGift): boolean {
   const v = g.giftTaxPaid;
-  if (!v || g.sourceCalculationId) return false;
+  if (!v || g.sourceCalculationId || g.priorGiftTaxSource === "manual") return false;
   const amount = g.giftAmount ?? 0;
   return v === autoComputePriorGiftTax(amount, g.doneeRelation, g.giftDate) || isReplaceablePriorGiftTax(v, amount, g.doneeRelation);
 }
@@ -337,14 +339,23 @@ function isLegacyGeneralAutoTax(g: PriorGift): boolean {
 /**
  * 저장된 특례 행의 예전 일반 산식 자동값을 특례 자동값으로 바꾼다 (사용자 결정 2-2 ② — ④ API 변환·화면 표시 공용).
  * 그 행 뒤 같은 수증자 특례 행이 자동값이면 함께 다시 계산한다(앞 회차 세액을 빼므로). 직접 입력한 값은 그대로 둔다.
+ * manual 표지 행·이력에서 불러온 행(sourceCalculationId)은 예전 일반 산식 값이나 그때 특례 자동값과 같아도 바꾸지 않는다 —
+ * 사용자가 친 값·이력 값은 그 회차의 사실값이다(상증법 §28① · RO2612 별건 O 메인 판단 O-1 · 별건 3). 교체 대상 확인과 순서 필터
+ * 두 곳에 같은 술어 — 순서 필터에서 빠지면 둘째 항(그때 특례 자동값과 같음)으로 앞 회차 교체 뒤 manual·이력 뒤 회차가 덮인다.
+ * 확인 쪽은 `isLegacyGeneralAutoTax`가 manual·이력 행을 이미 거짓으로 보아(사용자 결정 O-2) 지금은 중복이다 — 그 술어가 바뀌어도
+ * 「바꿀 것이 없으면 같은 배열」을 지키도록 둔다.
+ * 이 함수는 ④(InheritanceTaxForm buildInput)·화면만 돌린다 — ⑧은 ④ 정제본을, ⑫는 같은 body를 검사하고 route는 다시 돌리지 않아
+ * 표지를 읽어도 ⑧·⑫가 갈리지 않는다. 표지 없는 옛 저장분은 종전대로 추정한다(친 값이 예전 값과 같으면 교체 — 칸도 교체값 표시).
  * store는 바꾸지 않는다(엔진 전달·표시용). 바꿀 것이 없으면 같은 배열을 돌려준다.
  */
 export function applySpecialPriorGiftTaxMigration(gifts: PriorGift[]): PriorGift[] {
-  if (!gifts.some((g, i) => specialPriorGiftAutoTaxApplies(gifts, i) && isLegacyGeneralAutoTax(g))) return gifts;
+  const kept = (g: PriorGift) => g.priorGiftTaxSource === "manual" || Boolean(g.sourceCalculationId);
+  if (!gifts.some((g, i) => !kept(g) && specialPriorGiftAutoTaxApplies(gifts, i) && isLegacyGeneralAutoTax(g))) return gifts;
   const order = gifts
     .map((_, i) => i)
     .filter(
       (i) =>
+        !kept(gifts[i]) &&
         specialPriorGiftAutoTaxApplies(gifts, i) &&
         (isLegacyGeneralAutoTax(gifts[i]) || gifts[i].giftTaxPaid === specialPriorGiftTaxAt(gifts, i)),
     )
@@ -514,10 +525,11 @@ export function isUserEnteredPriorGiftBaseTax(g: PriorGift): boolean {
  * 상속세 모드 세액 칸 표지 판정 — true = 자동값, false = 사용자가 친 값, undefined = 표지 없음(표지 도입 전 저장분·이력 행 →
  * 호출부가 저장값 추정 판정을 쓴다). 영리법인 ⑩a 0·빈칸은 표지보다 먼저 자동(진입 자동값 복원 — 결정 L1).
  * 쓰는 곳: `isUserEnteredPriorGiftTax`·목록 갱신 `refreshAggregatedPriorGiftTaxes`·GiftRowEditor 증여일 경로·특례 라디오.
- * ⑧·⑫ 공용 술어(`specialPriorGiftDirectTaxIssue`·`isLegacyGeneralAutoTax`)와 ④ `applySpecialPriorGiftTaxMigration`은 읽지 않는다 —
- * 표지는 ⑫ Zod가 strip해 ⑧과 ⑫가 갈린다. 한계: 특례 행에 직접 친 값이 예전 일반 산식 값과 우연히 같으면 ④가 특례 자동값으로 바꾼다 —
- * 그런데 세액 칸은 친 값을 계속 보여 준다(manual 표지로 다시 열어도 userTouchedTax라 GiftRowEditor 표시값이 migration을 건너뜀 —
- * 같은 마운트에서는 표지 도입 전에도 같았다). 칸과 계산 값이 다르다(예: 창업자금 2020-06-01 5억 80,000,000 → 칸 80,000,000·계산 0).
+ * ④ `applySpecialPriorGiftTaxMigration`은 manual 표지를 직접 읽어 그 행을 바꾸지 않는다(RO2612 별건 O 메인 판단 O-1 — 결정 M의
+ * 「④는 표지를 읽지 않는다」를 좁힘: ⑧은 ④ 정제본을, ⑫는 같은 body를 검사하고 route는 migration을 다시 돌리지 않아 정합 유지).
+ * 예: 창업자금 2020-06-01 5억에 친 80,000,000(예전 일반 산식 값과 같음)은 칸·④ 모두 80,000,000 — 수정 전에는 칸 80,000,000·④ 0.
+ * ⑧·⑫ 공용 `isLegacyGeneralAutoTax`도 manual을 읽는다 — ⑫ priorGiftSchema가 표지를 통과시킨다(사용자 결정 O-2, 결정 M의 「Zod에
+ * 넣지 않음」을 바꿈). 표지가 있으면 이 함수가 먼저 답해 `isAutoPriorGiftTax`(→ `isLegacyGeneralAutoTax`)는 표지 없는 행에서만 불린다.
  */
 export function priorGiftTaxSourceIsAuto(g: PriorGift): boolean | undefined {
   if (g.beneficiaryType === "corporate" && !g.corporateGiftComputedTax) return true;

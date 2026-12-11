@@ -72,7 +72,8 @@ export interface PriorGift {
    * 상속세 모드 세액 칸(일반·특례 행 giftTaxPaid, 영리법인 corporateGiftComputedTax)의 출처 — UI 메타, 엔진은 무시.
    * "auto" = 자동 산식이 쓴 값(0·빈칸으로 지운 값 포함 — 다시 열면 자동 복귀), "manual" = 사용자가 0보다 큰 값을 친 값.
    * undefined = 표지 도입(RO2612 별건 M, 2026-12-11) 전 저장분·이력에서 불러온 행 → 저장값 추정 판정(`isUserEnteredPriorGiftTax`).
-   * ⑫ priorGiftSchema에 넣지 않는다(기본 strip) — 그래서 ⑧·⑫ 공용 술어는 이 값을 읽지 않는다. `hasUserEditedFields` 키도 아니다
+   * ⑫ priorGiftSchema가 통과시킨다 — ⑧·⑫ 공용 `isLegacyGeneralAutoTax`가 manual을 예전 자동값으로 보지 않고, ④
+   * `applySpecialPriorGiftTaxMigration`은 manual 행을 바꾸지 않는다(RO2612 별건 O — 결정 M의 「Zod에 넣지 않음」을 바꿈). `hasUserEditedFields` 키도 아니다
    * (표지가 바뀌었다고 이력 링크를 풀지 않는다). 증여 모드 행에는 쓰지 않는다.
    */
   priorGiftTaxSource?: "auto" | "manual";

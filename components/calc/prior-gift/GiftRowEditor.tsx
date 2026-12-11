@@ -301,7 +301,7 @@ export function GiftRowEditor({
   }
 
   // 특례 행에 남은 예전 일반 산식 자동값은 특례 자동값으로 표시한다 — ④ buildInput과 같은 헬퍼(store 불변, 결정 2-2 ②).
-  // 한계: 직접 친 값(userTouchedTax)이 예전 일반 산식 값과 우연히 같으면 칸은 친 값, ④는 특례 자동값 — 칸과 계산 값이 다르다(priorGiftTaxSourceIsAuto 주석)
+  // 직접 친 값(userTouchedTax)은 그대로 표시한다 — ④도 manual 표지 행은 바꾸지 않아 칸 = 계산 값(RO2612 별건 O)
   const displayGiftTaxPaid =
     siblings && !userTouchedTax && index < siblings.length
       ? applySpecialPriorGiftTaxMigration(siblings.map((g, i) => (i === index ? gift : g)))[index].giftTaxPaid

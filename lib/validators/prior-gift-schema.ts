@@ -55,6 +55,9 @@ export const priorGiftSchema = z
     corporateGiftComputedTax: z.number().nonnegative().optional(),
     // UI 메타 (이력 조회 출처) — 엔진 무시. buildInput에서 strip(④) 누락 안전망(⑨).
     sourceCalculationId: z.string().optional(),
+    // 상속 모드 세액 칸 출처 표지(UI 메타) — 엔진 무시. ⑧·⑫ 공용 `isLegacyGeneralAutoTax`가 manual을 예전 자동값으로 보지 않으므로
+    // ⑫도 이 값을 봐야 ⑧과 갈리지 않는다(빠지면 ⑧ 통과·⑫ 400 — RO2612 별건 O 사용자 결정 O-2).
+    priorGiftTaxSource: z.enum(["auto", "manual"]).optional(),
     // 신고서 부표 1 표시 메타 (2026-05-20) — 엔진 무관
     // PR 3 (2026-05-22): real_estate_individual_house · officetel · acquisition_right 신규 + isAttachedLandToBuilding
     propertyCategory: z
