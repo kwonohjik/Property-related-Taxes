@@ -16,7 +16,7 @@ import { addDays, addMonths, parseISO, format } from "../utc-date";
 import { GIFT } from "../legal-codes";
 import { safeMultiplyThenDivide } from "../tax-utils";
 import { resolveBoCorpTaxEquivalent, resolveBoDividendDeduction, resolveBoProfit, resolveBoYear } from "./business-opportunity-calc";
-import { businessOpportunitySettlementBlock, calcBusinessOpportunitySettlement } from "./business-opportunity-settlement";
+import { boZeroInitialNotice, businessOpportunitySettlementBlock, calcBusinessOpportunitySettlement } from "./business-opportunity-settlement";
 import { applyBoRoster } from "./business-opportunity-roster";
 import type { CalculationStep } from "../types/inheritance-gift.types";
 import type { BusinessOpportunityInput, DeemedGiftResult } from "./types";
@@ -115,7 +115,7 @@ export function calcBusinessOpportunityGift(rawInput: BusinessOpportunityInput):
                     settlement: input.settlement,
                   })
                 : computed <= 0
-                  ? "증여의제이익이 없습니다 — 이익 × 주식보유비율이 법인세 상당액 이하이거나 배당소득 공제 후 0원"
+                  ? `증여의제이익이 없습니다 — 이익 × 주식보유비율이 법인세 상당액 이하이거나 배당소득 공제 후 0원. ${boZeroInitialNotice(profit)}`
                   : undefined);
   const applied = !exclusion;
   // 정산(법 ③)은 정산증여의제이익이 0원이어도 환급 판정이 있어 계산한다

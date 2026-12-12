@@ -433,7 +433,7 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
           const dist = (data.distributableProfit ?? 0) + st.years.reduce((a, y) => a + (y.distributableProfit ?? 0), 0);
           need(dist > 0, ["settlement", "dividendIncome"], "사업연도별 배당가능이익이 필요합니다 (상증령 §34의4⑥ — 분모)");
         }
-        need(st.initialDeemedValue > 0, ["settlement", "initialDeemedValue"], "당초 증여의제이익이 필요합니다 (법 §45의4③ 단서 비교)");
+        // 당초 증여의제이익은 0도 유효하다(재산세제과-354 — 개시사업연도 이익이 없어도 정산 때 과세). 음수는 스키마 `min(0)`이 막는다.
       }
       break;
     }

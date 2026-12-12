@@ -59,6 +59,11 @@ export function BusinessOpportunitySettlementResult({ s }: { s: BusinessOpportun
       )}
       {s.dividendRatioCapped && <DividendCapNotice testId="bo-r-s-dividend-cap-notice" />}
       <Row label="정산증여의제이익" amount={s.settlementValue} testId="bo-r-s-value" strong />
+      {s.initialDeemedValue <= 0 && s.settlementValue > 0 && (
+        <p className="text-xs text-muted-foreground" data-testid="bo-r-s-zero-initial-notice">
+          당초 증여의제이익이 0원이었지만 개시사업연도부터 정산사업연도까지 실제 이익으로 계산한 정산증여의제이익이 0보다 커 증여세를 과세합니다(법 §45의4①③ · 기획재정부 재산세제과-354, 2025.4.16. — 개시사업연도 이익이 0보다 크지 않은 경우의 회신).
+        </p>
+      )}
       {s.concurrent45_3Profit !== undefined && (
         <>
           <Row label="동시적용연도 §45의3 증여의제이익 (사업기회 매출분)" amount={s.concurrent45_3Profit} testId="bo-r-s-453-profit" />

@@ -296,6 +296,46 @@ test.describe("증여로 보는 경우 — §45의4 사업기회 제공", () => 
     await expect(page.getByTestId("deemed-detail-error")).toContainText("계산하지 않습니다");
   });
 
+  test("재산세제과-354 — 개시사업연도 이익 0: 당초는 「증여세 미적용」 + 정산 안내, 정산 신고(당초 0원)로 계산하면 정산증여의제이익 10억 · 추가 납부 232,800,000", async ({ page }) => {
+    test.setTimeout(120_000);
+    const ZERO = { profit: "0", taxComputed: "0", taxCredits: "0", corpIncome: "0" };
+    // 1) 당초 신고 — 이익 0이면 증여세 미적용이지만 정산 때 과세될 수 있다는 안내가 같이 나온다
+    await fillBase(page, ["2024", "12", "31"], undefined, ZERO);
+    await page.getByTestId("deemed-calc-btn").click();
+    const box = page.getByTestId("deemed-exclusion");
+    await expect(box).toContainText("증여세 미적용: 증여의제이익이 없습니다");
+    await expect(box).toContainText("재산세제과-354");
+    await expect(box).toContainText("정산 신고");
+    // 2) 같은 입력을 정산 신고로 — 개시사업연도 이익 0 · 당초 0원 · 이후 두 해 이익 15억
+    await page.getByTestId("deemed-edit-btn").click();
+    const dialog = page.getByTestId("deemed-detail-dialog");
+    await expect(dialog).toBeVisible();
+    await dialog.getByTestId("bo-calc-settlement").click();
+    await expect(dialog.getByTestId("bo-provision-date")).toBeVisible();
+    const fillDate = async (testId: string, y: string, m: string, d: string) => {
+      const b = dialog.getByTestId(testId);
+      await b.getByLabel("연도").fill(y);
+      await b.getByLabel("월").fill(m);
+      await b.getByLabel("일", { exact: true }).fill(d);
+    };
+    await fillDate("bo-provision-date", "2024", "03", "01");
+    for (const [i, year] of ["2025", "2026"].entries()) {
+      await dialog.getByTestId("bo-year-add").click();
+      await fillDate(`bo-year-${i}-end`, year, "12", "31");
+      await dialog.getByTestId(`bo-year-${i}-division-profit`).fill("1500000000");
+      await dialog.getByTestId(`bo-year-${i}-corp-tax`).fill("200000000");
+      await dialog.getByTestId(`bo-year-${i}-corp-credits`).fill("0");
+      await dialog.getByTestId(`bo-year-${i}-corp-income`).fill("3000000000");
+    }
+    await dialog.getByTestId("bo-initial-value").fill("0");
+    await dialog.getByTestId("bo-initial-tax-paid").fill("0");
+    await page.getByTestId("deemed-detail-confirm").click();
+    await page.getByTestId("deemed-calc-btn").click();
+    await expect(page.getByTestId("deemed-result-value")).toContainText("1,000,000,000");
+    await expect(page.getByTestId("bo-r-s-additional")).toContainText("232,800,000");
+    await expect(page.getByTestId("bo-r-s-zero-initial-notice")).toContainText("재산세제과-354");
+  });
+
   test("정산 신고 — 2025·2026 이익 감소 → 정산 7.2억 · 환급 52,380,000", async ({ page }) => {
     test.setTimeout(90_000);
     await fillBase(page, ["2024", "12", "31"], fillSettlement);
