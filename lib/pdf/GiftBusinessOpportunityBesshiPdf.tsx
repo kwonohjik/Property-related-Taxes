@@ -10,7 +10,7 @@
  */
 
 import React from "react";
-import { Page, View, Text } from "@react-pdf/renderer";
+import { Document, Page, View, Text } from "@react-pdf/renderer";
 import { registerFonts } from "./fonts";
 import { s } from "./besshi-pdf-styles";
 import { GiftBoRosterPdfPages } from "./GiftBoRosterBesshiPdf";
@@ -20,7 +20,7 @@ import { PdfRow } from "./GiftBoPdfPrimitives";
 import { dot } from "./GiftBoPdfPrimitives";
 import { pct } from "./GiftBoPdfPrimitives";
 import { won } from "./GiftBoPdfPrimitives";
-import { boDirectIndirectSplit, boGiftSectionProps } from "@/lib/calc/gift-deemed-bo-besshi";
+import { boDirectIndirectSplit, boGiftSectionProps, boSettlementSectionProps } from "@/lib/calc/gift-deemed-bo-besshi";
 import { boMainIdentityGroups } from "@/lib/calc/gift-deemed-bo-identity";
 import type { BusinessOpportunityIdentity } from "@/lib/tax-engine/gift-deemed/business-opportunity-identity";
 import { boCorpKindLabel, boIdText, boIdentityOf } from "@/lib/tax-engine/gift-deemed/business-opportunity-identity";
@@ -44,7 +44,7 @@ function Notes({ items }: { items: string[] }) {
   );
 }
 
-function MainPage({ form, props, identity }: { form: Form; props: ReturnType<typeof boGiftSectionProps>; identity?: BusinessOpportunityIdentity }) {
+function MainPage({ form, props, identity }: { form: Form; props: ReturnType<typeof boGiftSectionProps> | ReturnType<typeof boSettlementSectionProps>; identity?: BusinessOpportunityIdentity }) {
   const { phase, profit, dividendDeduction, value, tax, notes } = props;
   const split = boDirectIndirectSplit(form.doneeRatio, form.doneeIndirectRatio, value);
   const t: BoBesshiTaxCells | undefined = tax;
@@ -116,6 +116,7 @@ function MainPage({ form, props, identity }: { form: Form; props: ReturnType<typ
 /** 부표3 — 수증자 등 및 과세가액 계산명세서(B) */
 function ScheduleBPage({ detail, form, identity }: { detail: Detail; form: Form; identity?: BusinessOpportunityIdentity }) {
   const idn = boIdentityOf(identity);
+  const st = detail.settlement; // 정산 신고 — ㉑·㉗은 비우고 ㉖은 정산 공제액, ㉘~㉜을 채운다(화면 `BoBesshiScheduleB`와 같다)
   const sales = detail.profitMode === "sales_ratio";
   const rows = Math.max(3, form.years.length);
   const idx = Array.from({ length: rows }, (_, i) => i);
@@ -175,17 +176,27 @@ function ScheduleBPage({ detail, form, identity }: { detail: Detail; form: Form;
         flex={[0.7, 1.2, 1.2, 1.3, 1.5]}
         rows={idx.map((i) => [yLabel(i), won(y(i)?.corpTaxComputed), won(y(i)?.corpTaxCredits), won(y(i)?.corpTaxNet), won(y(i)?.corpTaxEquivalent)])}
       />
-      <PdfRow no="㉑" label="3년(추정) 정산 증여의제이익 [{(⑪ 또는 ⑮ × 수증자 지분율) − ⑳} ÷ ④ × 12] × 3" value={won(detail.preDividendValue)} />
+      <PdfRow no="㉑" label="3년(추정) 정산 증여의제이익 [{(⑪ 또는 ⑮ × 수증자 지분율) − ⑳} ÷ ④ × 12] × 3" value={st ? "" : won(detail.preDividendValue)} />
 
       <Text style={s.sectionTitle}>라. 배당소득의 공제</Text>
       <PdfRow no="㉓" label="배당소득" value={won(form.dividendIncome)} />
       <PdfRow no="㉔" label="배당가능이익" value={won(form.distributableProfit)} />
       <PdfRow no="㉕" label="수증자의 주식보유비율" value={pct(form.doneeRatio)} />
-      <PdfRow no="㉖" label="공제대상금액 [㉓×{㉑/(㉔×㉕)}]" value={won(detail.dividendDeduction)} />
-      <PdfRow no="㉗" label="차감 증여의제이익(㉑−㉖)" value={won(detail.preDividendValue - detail.dividendDeduction)} />
+      <PdfRow no="㉖" label="공제대상금액 [㉓×{㉑/(㉔×㉕)}]" value={won(st ? st.dividendDeduction : detail.dividendDeduction)} />
+      <PdfRow no="㉗" label="차감 증여의제이익(㉑−㉖)" value={st ? "" : won(detail.preDividendValue - detail.dividendDeduction)} />
 
       <Text style={s.sectionTitle}>마. 실제정산 증여의제이익</Text>
-      <Text style={{ fontSize: 7.5 }}>㉘~㉜는 정산(2년경과연도) 신고에서만 적습니다 — 당초 신고에서는 비워 둡니다.</Text>
+      {st ? (
+        <>
+          <PdfRow no="㉘" label="개시사업연도부터 정산사업연도까지 수혜법인의 이익 합계액(⑪ 또는 ⑮의 합계)" value={won(st.profitTotal)} />
+          <PdfRow no="㉙" label="수증자의 주식보유비율" value={pct(form.doneeRatio)} />
+          <PdfRow no="㉚" label="같은 기간 법인세 납부세액 중 상당액(⑳의 합계)" value={won(st.corpTaxEquivalentTotal)} />
+          <PdfRow no="㉛" label="정산증여의제이익 {(㉘×㉙)−㉚}" value={won(st.preDividendValue)} />
+          <PdfRow no="㉜" label="실제 정산 증여의제이익(㉛−㉖)" value={won(st.settlementValue)} />
+        </>
+      ) : (
+        <Text style={{ fontSize: 7.5 }}>㉘~㉜는 정산(2년경과연도) 신고에서만 적습니다 — 당초 신고에서는 비워 둡니다.</Text>
+      )}
       {form.years.some((yy) => !yy.statement) && (
         <Text style={{ fontSize: 7, marginTop: 3 }}>
           ※ ⑥⑦·⑬⑭(세무조정 전 금액·세무조정 가감)는 세무조정 후 금액만 입력받아 비워 두었습니다 — 사업기회 입력에서 「손익 명세로 계산」을 고르면 채웁니다.
@@ -249,3 +260,30 @@ export function BoBesshiGiftPdfPages({ detail, result, singleItem, identity }: {
     </>
   );
 }
+
+/** 사업기회 결과 화면 정산 신고의 별지 제10호의4서식 — 본표(㉓~㉞ 세액 칸 포함) + (명부면 부표1·2) + 부표3(㉘~㉜) + (손익 명세면 부표4). 정산 건이 아니면 null */
+export function BoBesshiSettlementPdfPages({ detail, identity }: { detail: Detail; identity?: BusinessOpportunityIdentity }) {
+  const form = detail.form;
+  const st = detail.settlement;
+  if (!form || !st) return null;
+  return (
+    <>
+      <MainPage form={form} props={boSettlementSectionProps(st)} identity={identity} />
+      {form.roster && <GiftBoRosterPdfPages detail={detail} form={form} roster={form.roster} identity={identity} />}
+      <ScheduleBPage detail={detail} form={form} identity={identity} />
+      <Schedule4Pages detail={detail} form={form} identity={identity} />
+    </>
+  );
+}
+
+/** 정산 신고 별지 제10호의4서식 PDF 한 벌 — 사업기회 결과 화면의 「정산 신고서 PDF」 버튼이 만든다 */
+export function BoBesshiSettlementPdfDocument({ detail, identity }: { detail: Detail; identity?: BusinessOpportunityIdentity }) {
+  return (
+    <Document title="별지 제10호의4서식 — 정산 신고(사업기회 증여의제)">
+      <BoBesshiSettlementPdfPages detail={detail} identity={identity} />
+    </Document>
+  );
+}
+
+export const boSettlementPdfFilename = (detail: Detail): string =>
+  `별지제10호의4_정산신고_${(detail.settlement?.settlementYearEnd ?? detail.form?.fiscalYearEndDate ?? "").slice(0, 10)}.pdf`;

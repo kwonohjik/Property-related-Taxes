@@ -353,6 +353,23 @@ test.describe("증여로 보는 경우 — §45의4 사업기회 제공", () => 
     await expect(page.getByTestId("deemed-to-wizard")).toHaveCount(0);
   });
 
+  test("정산 신고서 PDF — 「정산 신고서 PDF」 버튼이 별지 제10호의4서식 PDF를 실제로 내려받는다(파일명 = 정산사업연도 종료일)", async ({ page }) => {
+    test.setTimeout(180_000);
+    // 폰트 CDN은 E2E 우회 헤더가 CORS에 걸려 route에서 뗀다(transfer-pdf-head-rows.spec.ts와 같은 방식)
+    await page.route("https://cdn.jsdelivr.net/**", async (r) => {
+      const h = { ...r.request().headers() };
+      for (const k of Object.keys(h)) if (k.startsWith("x-e2e")) delete h[k];
+      await r.continue({ headers: h });
+    });
+    await fillBase(page, ["2024", "12", "31"], fillSettlement);
+    await page.getByTestId("deemed-calc-btn").click();
+    await expect(page.getByTestId("deemed-result-value")).toContainText("720,000,000");
+    const btn = page.getByTestId("bo104-pdf-button");
+    await expect(btn).toHaveText("📄 정산 신고서 PDF", { timeout: 120_000 });
+    const [download] = await Promise.all([page.waitForEvent("download", { timeout: 120_000 }), btn.click()]);
+    expect(download.suggestedFilename()).toBe("별지제10호의4_정산신고_2026-12-31.pdf");
+  });
+
   test("정산 × §45의3 동시적용연도 이익 10억 → 큰 금액 10억 기준 · 추가 납부 29,100,000 (재산세제과-882)", async ({ page }) => {
     test.setTimeout(90_000);
     await fillBase(page, ["2024", "12", "31"], async (dialog) => {
