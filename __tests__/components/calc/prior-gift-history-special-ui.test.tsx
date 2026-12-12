@@ -281,7 +281,8 @@ describe("[HSU-M] 모달 — 특례 후보", () => {
     const g = await card("hG");
     fireEvent.click(within(g).getByText("🏢 영리법인"));
     expect(onSelect.mock.calls[0][0]).toEqual([
-      expect.objectContaining({ beneficiaryType: "corporate", corporateGiftComputedTax: 40_000_000, giftTaxPaid: 0 }),
+      // 별건 R(사용자 결정 R-1): ⑩a는 이력 산출세액(40,000,000 — 자연인 §53 공제 뒤)이 아니라 가액 3억 기준 자동값이다
+      expect.objectContaining({ beneficiaryType: "corporate", corporateGiftComputedTax: 50_000_000, giftTaxPaid: 0 }),
     ]);
   });
 

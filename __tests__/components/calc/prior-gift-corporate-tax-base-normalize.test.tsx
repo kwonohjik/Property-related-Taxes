@@ -44,7 +44,9 @@ const CORP = { id: "corp-1", relation: "corporate", name: "법인", isForProfit:
 const HEIRS = [SPOUSE, CHILD, CORP];
 
 /** 이력에서 영리법인으로 불러온 행 + 법인 수증자 지정(안 하면 ⑧ doneeId 필수) */
-const corpHistory = (): PriorGift => ({ ...candidateToPriorGift(CANDIDATE, { asCorporate: true }), doneeId: "corp-1" }) as PriorGift;
+// ⑩a는 40,000,000으로 고정한다 — 이 파일은 과세표준 정제(별건 Q)를 본다. 불러올 때 ⑩a 값(가액 기준 자동값)은 별건 R [D]에서 따로 고정한다.
+const corpHistory = (): PriorGift =>
+  ({ ...candidateToPriorGift(CANDIDATE, { asCorporate: true }), doneeId: "corp-1", corporateGiftComputedTax: 40_000_000 }) as PriorGift;
 
 /** 별건 Q 전 정제(⑩a 보정 + 특례 교체) — 수정 전 값을 같은 경로로 재현하는 대조군 */
 const beforeQ = (rows: PriorGift[]): PriorGift[] => applySpecialPriorGiftTaxMigration(applyCorporateGiftTaxFallback(rows));
@@ -198,5 +200,37 @@ describe("[C] 결과 화면 — 영리법인 행의 사전증여 요약", () => 
     const cells = Array.from(screen.getByTestId("prior-gift-summary-table").querySelectorAll("tbody tr")[0].querySelectorAll("td")).map((td) => td.textContent?.trim());
     expect(cells[5]).toBe("50,000,000");
     expect(cells[6]).toBe("250,000,000");
+  });
+});
+
+// ─────────── [D] 별건 R(사용자 결정 R-1) — 이력을 영리법인 행으로 옮길 때 ⑩a = 가액 기준 자동값 ───────────
+// 상증법 §28① 「증여 당시의 그 증여재산에 대한 증여세산출세액」 · 재산세과-7(영리법인이 증여받을 때 계산되는 산출세액 — 가액 전체에 세율) ·
+// §53 「거주자가」. 이력 산출세액(⑦)은 자연인 §53 공제·§47② 앞 회차 합산이 섞여 영리법인 기준과 어긋난다. 이력 유형과 무관하게 같은 값이어야 한다.
+
+describe("[D] 이력 → 영리법인 행: ⑩a는 이력 ⑦이 아니라 가액 기준 — 이력 유형과 무관한 결정세액", () => {
+  const history = (over: Partial<PriorGiftCandidate>): PriorGift =>
+    ({ ...candidateToPriorGift({ ...CANDIDATE, ...over }, { asCorporate: true }), doneeId: "corp-1" }) as PriorGift;
+  const A = { taxBase: 2.5 * EOK, computedTax: 40_000_000, roundComputedTax: 40_000_000 }; // 자연인 §53 공제 5천만 반영
+  const B = { taxBase: 3 * EOK, computedTax: 50_000_000, roundComputedTax: 50_000_000 }; // 비친족(공제 없음)
+  const C = { taxBase: 3.5 * EOK, computedTax: 60_000_000, roundComputedTax: 55_000_000, hasInnerPriorGifts: true }; // 앞 회차 1억 합산
+
+  it.each([
+    ["자연인 공제 반영 이력(⑦ 40,000,000)", A],
+    ["비친족 이력(⑦ 50,000,000)", B],
+    ["앞 회차 합산 이력(⑦ 60,000,000)", C],
+  ])("%s → ⑩a 50,000,000 · 토지 5억 0 · 토지 20억 66,445,000", (_label, over) => {
+    const row = history(over);
+    expect(row.corporateGiftComputedTax).toBe(50_000_000);
+    expect(finalTax([row], 5 * EOK)).toBe(0);
+    expect(finalTax([row], 20 * EOK)).toBe(66_445_000);
+  });
+
+  it("대조(수정 전 — 이력 ⑦을 ⑩a로): 자연인 공제 이력 토지 20억 76,145,000 · 앞 회차 합산 이력 56,989,538 · 비친족 이력은 같음", () => {
+    const old = (over: Partial<PriorGiftCandidate>) => ({ ...history(over), corporateGiftComputedTax: over.computedTax }) as PriorGift;
+    expect(finalTax([old(A)], 20 * EOK)).toBe(76_145_000);
+    expect(finalTax([old(B)], 20 * EOK)).toBe(66_445_000);
+    expect(finalTax([old(C)], 20 * EOK)).toBe(56_989_538);
+    // 토지 3~12억에서는 자연인 공제 이력이 9,700,000(⑩a 40,000,000)이었다
+    expect(finalTax([old(A)], 5 * EOK)).toBe(9_700_000);
   });
 });

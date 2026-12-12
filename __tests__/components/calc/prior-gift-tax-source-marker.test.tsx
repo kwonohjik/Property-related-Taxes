@@ -330,20 +330,21 @@ describe("[M-A] 다시 연 대화상자 — 표지 우선 판정", () => {
 // ─────────────────────── 영리법인 이력 행 (M-3 · L1-1 영리법인) ───────────────────────
 
 describe("[M-C] 이력에서 불러온 영리법인 행 — 이력 ⑩a 보호", () => {
-  it("M-3: 수증자(법인)를 고르기만 하면 이력 ⑩a 40,000,000 유지·링크 유지·「자동계산」 안내 없음 · 토지 20억 76,145,000(수정 전 50,000,000 → 66,445,000) · 가액을 고치면 다시 계산(H 1-1)", async () => {
+  it("M-3: 수증자(법인)를 고르기만 하면 불러온 ⑩a 50,000,000 유지·링크 유지·「자동계산」 안내 없음 · 토지 20억 66,445,000 · 가액을 고치면 다시 계산(H 1-1)", async () => {
+    // 별건 R(사용자 결정 R-1): 불러올 때 ⑩a는 이력 산출세액(40,000,000 — 자연인 §53 공제 5천만 뒤)이 아니라 가액 3억 기준 자동값(50,000,000)이다.
+    // M-3의 보호 대상은 불러온 값이다 — 수증자를 고르기만 해서는 그 값을 단건 추정값으로 다시 쓰지 않는다(종전 이력 값 40,000,000 → 76,145,000).
     const c = corpHistoryRow();
-    expect(c).toMatchObject({ corporateGiftComputedTax: 40_000_000, giftAmount: 3 * EOK });
+    expect(c).toMatchObject({ corporateGiftComputedTax: 50_000_000, giftAmount: 3 * EOK });
     const on = vi.fn();
     render(<Harness heirs={HEIRS_C} initial={[c]} onChange={on} />);
     const d = await open();
     expect(autoNote(d)).toBe(false);
     donee(d, "corp-1");
     const row = last(on)[0];
-    expect(row).toMatchObject({ doneeId: "corp-1", corporateGiftComputedTax: 40_000_000 });
+    expect(row).toMatchObject({ doneeId: "corp-1", corporateGiftComputedTax: 50_000_000 });
     expect(row.sourceCalculationId).toBeTruthy();
     expect(autoNote(d)).toBe(false);
-    expect(inhFinalTax([row], 20 * EOK, HEIRS_C)).toBe(76_145_000);
-    expect(inhFinalTax([{ ...row, corporateGiftComputedTax: 50_000_000, giftTaxBase: undefined }], 20 * EOK, HEIRS_C)).toBe(66_445_000);
+    expect(inhFinalTax([row], 20 * EOK, HEIRS_C)).toBe(66_445_000);
     amt(d, 3.1 * EOK);
     expect(last(on)[0]).toMatchObject({ corporateGiftComputedTax: 52_000_000, priorGiftTaxSource: "auto" });
   });
@@ -490,7 +491,8 @@ describe("[N] 영리법인 이력 행 — 가액을 고치면 불러온 과세�
   it("별건 Q: 한 번도 고치지 않은 이력 행도 ④가 과세표준을 가액으로 정제한다 — 토지 5억 9,700,000(수정 전 0) · 같은 금액 재입력도 같은 값(토지 5억 16,490,000, 수정 전 6,790,000 → 16,490,000)", async () => {
     // asCorporate 불러오기(candidateToPriorGift)가 giftTaxBase에 자연인 §53 공제 뒤 ⑤를 넣는다. 영리법인에는 §53 공제가 없어(§53 「거주자가」)
     // 그 값이 §24 3호에 받을 수 없는 공제를 만들었다(토지 5억 0 · 가액 기준 9,700,000). store 값은 그대로이고 ④ 정제본만 바꾼다.
-    const untouched = { ...corpHistoryRow(), doneeId: "corp-1" };
+    // ⑩a는 40,000,000으로 고정한다 — 이 테스트는 과세표준 정제(별건 Q)를 본다(불러올 때 ⑩a 값은 별건 R: 50,000,000)
+    const untouched = { ...corpHistoryRow(), doneeId: "corp-1", corporateGiftComputedTax: 40_000_000 };
     expect(untouched.giftTaxBase).toBe(2.5 * EOK);
     expect(inhFinalTax([untouched], 5 * EOK, HEIRS_C)).toBe(9_700_000);
     expect(inhFinalTax([{ ...untouched, giftTaxBase: undefined }], 5 * EOK, HEIRS_C)).toBe(9_700_000);
@@ -639,7 +641,7 @@ describe("[P] 이력에서 불러온 행 — 안내 문구·배지", () => {
     const linked = last(on)[0];
     expect(linked.sourceCalculationId).toBeTruthy();
     // 같은 값 입력은 React가 onChange를 부르지 않는다 — 순수 함수로 직접 단언한다(리뷰 nit)
-    expect(hasUserEditedFields(linked, { ...linked, corporateGiftComputedTax: 40_000_000 })).toBe(false);
+    expect(hasUserEditedFields(linked, { ...linked, corporateGiftComputedTax: linked.corporateGiftComputedTax })).toBe(false);
     expect(hasUserEditedFields(linked, { ...linked, corporateGiftComputedTax: 33_000_000 })).toBe(true);
     fireEvent.change(corpField(d), { target: { value: "33,000,000" } });
     expect(last(on)[0]).toMatchObject({ corporateGiftComputedTax: 33_000_000, priorGiftTaxSource: "manual", sourceCalculationId: undefined });
