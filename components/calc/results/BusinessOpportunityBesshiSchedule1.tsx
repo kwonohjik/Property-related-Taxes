@@ -10,6 +10,7 @@
 import type { BusinessOpportunityIdentity } from "@/lib/tax-engine/gift-deemed/business-opportunity-identity";
 import { boCorpKindLabel, boIdText, boIdentityOf } from "@/lib/tax-engine/gift-deemed/business-opportunity-identity";
 import { boIdNo } from "@/lib/calc/gift-deemed-bo-identity";
+import { BO_PROVIDER_EXCLUSION_NONE } from "@/lib/calc/gift-deemed-bo-besshi";
 import type { DeemedGiftResult } from "@/lib/tax-engine/gift-deemed/types";
 import { boNeedsSchedule2 } from "@/lib/calc/gift-deemed-bo-besshi";
 
@@ -176,7 +177,7 @@ export function BoBesshiSchedule1({ detail, form, roster, identity }: { detail: 
           <tr>
             <td className={C} data-testid="bo101-24">{T(idn.providerName)}</td>
             <td className={C} data-testid="bo101-25">{T(idn.providerBizNo)}</td>
-            <td className={C} />
+            <td className={C} data-testid="bo101-26">{BO_PROVIDER_EXCLUSION_NONE}</td>
             <td className={NUM} data-testid="bo101-27">{won(st?.divisionSales)}</td>
             <td className={NUM} data-testid="bo101-28">{division ? won(st?.divisionCostOfSales) : ""}</td>
           </tr>

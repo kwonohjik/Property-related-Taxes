@@ -14,6 +14,7 @@ import { PdfGrid, PdfRow, boPdfBlankNote, pct, won } from "./GiftBoPdfPrimitives
 import { boIdNo } from "@/lib/calc/gift-deemed-bo-identity";
 import type { BusinessOpportunityIdentity } from "@/lib/tax-engine/gift-deemed/business-opportunity-identity";
 import { boCorpKindLabel, boIdText, boIdentityOf } from "@/lib/tax-engine/gift-deemed/business-opportunity-identity";
+import { BO_PROVIDER_EXCLUSION_NONE } from "@/lib/calc/gift-deemed-bo-besshi";
 import { boNeedsSchedule2 } from "@/lib/calc/gift-deemed-bo-besshi";
 import type { DeemedGiftResult } from "@/lib/tax-engine/gift-deemed/types";
 
@@ -92,9 +93,9 @@ function Schedule1({ detail, form, roster, identity }: { detail: Detail; form: F
       <Text style={s.sectionTitle}>라. 사업기회를 제공한 특수관계법인(증여자)</Text>
       <PdfRow no="㉔" label="법인명" value={boIdText(idn.providerName)} />
       <PdfRow no="㉕" label="사업자등록번호" value={boIdText(idn.providerBizNo)} />
+      <PdfRow no="㉖" label="중소기업 또는 수혜법인이 50% 이상 출자한 법인여부" value={BO_PROVIDER_EXCLUSION_NONE} />
       <PdfRow no="㉗" label="수혜법인의 부문별 총매출액" value={won(st?.divisionSales)} />
       <PdfRow no="㉘" label="수혜법인의 부문별 총매출원가" value={division ? won(st?.divisionCostOfSales) : ""} />
-      <Text style={{ fontSize: 7, marginTop: 3 }}>※ ㉖ 중소기업 또는 수혜법인이 50% 이상 출자한 법인여부는 입력이 없어 비워 두었습니다.</Text>
       <Text style={s.footer}>{boPdfBlankNote(identity)}</Text>
     </Page>
   );

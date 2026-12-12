@@ -35,6 +35,7 @@ function lines(node: unknown, out: string[] = []): string[] {
   return out;
 }
 const json = <T,>(v: T): R => JSON.parse(JSON.stringify(v)) as R;
+const next = (t: string[], label: string) => t[t.indexOf(label) + 1];
 
 const pct = (p: number) => ({ numer: p, denom: 100 });
 const BASE = {
@@ -171,6 +172,19 @@ describe("부표1·2·4 — 명부·손익 명세", () => {
     expect(t.filter((l) => l === "○").length).toBe(3);
     expect(t).not.toContain("수증자 등 및 과세가액 계산명세서(A-1)(수증자 간접보유비율)"); // 법인주주 1개·개인 소유뿐
   });
+  it("P-7b 부표1 ㉖ — 「해당 없음」이 칸 번호 행으로 나오고, 종전의 「입력이 없어 비워 두었습니다」 ㉖ 안내는 없다 · 화면과 같은 문자열", () => {
+    const item = mkItem(RICH);
+    const t = pdf([item]);
+    expect(next(t, "중소기업 또는 수혜법인이 50% 이상 출자한 법인여부")).toBe("해당 없음");
+    expect(t.some((l) => l.includes("㉖ 중소기업 또는 수혜법인이 50% 이상 출자한 법인여부는 입력이 없어"))).toBe(false);
+    const { container } = render(<BoBesshiGiftSection detail={item.businessOpportunityDetail!} result={calcGiftTax(giftInput([item]))} singleItem />);
+    const screen = container.querySelector('[data-testid="bo101-26"]')?.textContent;
+    expect(screen).toBe("해당 없음");
+    expect(t).toContain(screen);
+    // 명부가 없으면 부표1 자체가 없다
+    expect(pdf([mkItem(BASE)]).includes("중소기업 또는 수혜법인이 50% 이상 출자한 법인여부")).toBe(false);
+  });
+
   it("P-8 부표2 — 법인 둘 이상·다층일 때만", () => {
     const multi: BoRoster = {
       shareholders: [ind("kim", "김일감", "self", 10), corp("a", "A", 30), corp("b", "B", 20), ind("etc", "기타", "other", 40)],
@@ -276,7 +290,6 @@ describe("인적사항 — 입력 폼에서 받은 값이 본표·부표1·2·3�
     rosterIdNos: { kim: "800101-1111111", jung: "820202-2222222", banpo: "444-44-44444", etc: "900303-1333333" },
   };
   const withId = (input: BusinessOpportunityInput, identity?: BusinessOpportunityIdentity): EstateItem => ({ ...mkItem(input), ...(identity ? { businessOpportunityIdentity: identity } : {}) });
-  const next = (t: string[], label: string) => t[t.indexOf(label) + 1];
 
   it("P-13 본표 ②~⑯ — 칸마다 라벨 바로 다음 줄이 값이다(직접 입력)", () => {
     const t = pdf([withId(BASE, ID)]);

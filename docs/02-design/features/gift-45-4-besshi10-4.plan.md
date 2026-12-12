@@ -114,4 +114,12 @@
 - **공용 파생**(`lib/calc/gift-deemed-bo-identity.ts`): `boMainIdentityGroups`(본표 ②~⑯ 4군 — 화면·PDF가 같은 값) · `boIdNo` · `boIdNoRows` · `resolveBoDonee` · `boCorpKindText`(서식 원문 `1.상호[ ], 2.일반[ ], 3.중견[○], 4.중소[ ]`). 엔진 echo 변경 1건: `BoRosterEcho.paths[].chain[].id`(간접출자법인의 번호 칸을 찾는 키 — 표시 전용 추가).
 - **PDF**: 본표에 「신고인 인적사항」 표(칸 번호 | 구분 | 값) 추가, 부표1·2에 주민등록번호(사업자등록번호) 열, 부표3 ①②③. 쪽 하단 안내는 인적사항을 하나라도 입력하면 「입력하지 않은 칸은 비워 두었습니다」, 없으면 종전 「입력이 없어 비워 두었습니다」(`boPdfBlankNote`).
 - **anchor**: `__tests__/calc/gift-deemed-bo-identity.anchor.test.ts` 11건(헬퍼·이관·API 몸체 제거·옛 폼) · `__tests__/components/business-opportunity-identity.test.tsx` 9건(입력 카드·화면 칸) · `__tests__/print/gift-bo-besshi-pdf.anchor.test.tsx` P-13~P-17(값 칸·안내문·명부·parity·렌더) · E2E 2건(전체 흐름 + 요청 본문 무주민번호, 명부 모드). 변이 15개 전부 검출.
-- **남음**: 부표1 ㉖(중소기업 또는 수혜법인이 50% 이상 출자한 법인 여부 — 판정 입력 `boProviderIsSme`·`boProviderOwnedByBeneficiary50`로 채울 수 있으나 이번 범위 밖) · 서명·날짜 칸(서식 하단) · 정산 신고 본표의 PDF.
+- **남음**: 서명·날짜 칸(서식 하단) · 정산 신고 본표의 PDF. (부표1 ㉖은 §11)
+
+## 11. 부표1 라. ㉖ 「중소기업 또는 수혜법인이 50% 이상 출자한 법인여부」 (2026-12-12)
+
+- 서식 원문(KoreanLaw MCP 2026-12-12): 작성방법 12 「특수관계법인(증여법인)이 중소기업인지 여부를 ㉖란에 적습니다」. 칸에 적는 표기(여·부 등)는 원문에 정해져 있지 않다 → 뜻이 분명한 「해당 없음」.
+- **값은 항상 「해당 없음」이다** — 엔진은 제공법인이 중소기업(영 §34의4⑦)이거나 수혜법인이 주식 50% 이상 보유(⑧)하면 `applied=false`로 제외하고, 서식(화면·이관·PDF)은 과세(applied)일 때만 나온다. 현행(2024 종료)·2016 시행본(2016-12-31 종료) 각각 4조합 실측: 두 입력이 모두 꺼진 경우만 과세(2017.2.7. 전 ⑧ 제외는 «확인 필요»로 막는다). 이 전제는 `business-opportunity-col26.anchor.test.ts`(C26-2)가 고정한다 — 깨지면 ㉖ 상수가 틀린 값을 적게 되므로 그때 echo에 입력을 싣는 방식으로 바꾼다.
+- 구현: `BO_PROVIDER_EXCLUSION_NONE`(`lib/calc/gift-deemed-bo-besshi.ts`)을 화면 `BoBesshiSchedule1`(`bo101-26`, ㉔㉕㉖㉗㉘ 한 행)과 PDF `GiftBoRosterBesshiPdf`(칸 번호 행 ㉖)가 함께 쓴다. PDF의 「㉖은 입력이 없어 비워 두었습니다」 안내는 없앴다. 엔진·API·Zod 변경 없음.
+- anchor: 엔진 불변식 3 · 컴포넌트 2 · PDF P-7b(화면과 같은 문자열) · E2E 1줄. 변이 7개 전부 검출.
+
