@@ -461,12 +461,13 @@ export function candidateToPriorGift(
   options: { asCorporate?: boolean; forInheritance?: boolean } = {},
 ): PriorGift {
   if (options.asCorporate) {
+    const giftAmount = c.grossGiftValue; // 총액 그대로(별건 K2) — ⑩a 산정도 같은 값을 쓴다
     return {
       giftDate: c.giftDate,
       isHeir: false, // §13①2호 5년 cutoff 강제
       // 총액 그대로 — 일반 행(아래)만 순액(aggregationValue)으로 바꿨다(RO2612 남은 별건 2). 자연인 증여세 이력을 영리법인
       // 사전증여로 옮기는 경로의 의미 자체가 확인 필요(별건)라 이번 범위 밖이다(메인 판단 K2).
-      giftAmount: c.grossGiftValue,
+      giftAmount,
       giftTaxPaid: 0, // §4의2③ 비과세 (영리법인은 법인세 처리)
       // §28② 한도 분자 fallback (corporateGiftComputedTax가 우선). 합산 ⑤·⑦ 그대로 — 상속 모드 자연인 행의 「그 회차 과세표준」
       // (roundTaxBase, RO2612 별건 3)은 여기에 쓰지 않는다: 자연인 증여세 이력을 영리법인 사전증여로 옮기는 경로의 의미 자체가
@@ -475,9 +476,12 @@ export function candidateToPriorGift(
       // ④ 정제본 `applyCorporateGiftTaxBase`가 가액으로 바꾼다(RO2612 별건 Q — 고치지 않은 행·옛 저장분 포함, store 값은 불변).
       giftTaxBase: c.taxBase,
       beneficiaryType: "corporate",
-      // §28① 증여세 산출세액 상당액 — 가액 기준 자동식(이력 ⑦ 아님, 사용자 결정 R-1). 이력이 공제 없이(비친족) 계산됐으면 같은 값이다.
-      // 영리법인 증여분 여러 건의 §47② 합산 여부·§28② 한도 분자는 직접 근거를 찾지 못해 확인 필요(결정 문서 followupR).
-      corporateGiftComputedTax: autoComputePriorGiftTax(c.grossGiftValue, undefined, c.giftDate),
+      // §28① 증여세 산출세액 상당액 — 이 행의 가액(giftAmount)과 같은 값 기준 자동식(이력 ⑦ 아님, 사용자 결정 R-1). 이력이 공제 없이(비친족)
+      // 계산됐고 채무·비과세가 없으면 이력 ⑦과 같은 값이다. 가액을 바꾸면(별건 K2 — 순액으로 바꿀 때) ⑩a도 같이 따라간다.
+      // 한계(확인 필요): 부담부증여 등 인수채무·비과세가 있는 이력은 가액이 총액이라 ⑩a도 총액 기준이다(총액 10억·순액 6억 이력: ⑩a 240,000,000
+      // vs 순액 기준 120,000,000 — 토지 20억 결정세액 114,460,000 vs 85,845,000). 영리법인 증여분 여러 건의 §47② 합산 여부·§28② 한도 분자도
+      // 직접 근거를 찾지 못했다(결정 문서 followupR).
+      corporateGiftComputedTax: autoComputePriorGiftTax(giftAmount, undefined, c.giftDate),
       sourceCalculationId: c.calculationId,
       propertyCategory: c.propertyCategory,
       propertyName: c.propertyName,

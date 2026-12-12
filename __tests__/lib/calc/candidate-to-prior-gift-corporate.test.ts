@@ -91,4 +91,16 @@ describe("candidateToPriorGift — 영리법인 옵션 (Phase 2)", () => {
     expect(result.corporateGiftComputedTax).toBe(0);
     expect(validatePriorGift({ ...result, doneeId: "donee1" })).toContain("corporateGiftComputedTax");
   });
+
+  it("ANCHOR-H2-7 (별건 R 한계 고정): 인수채무가 있는 이력 — 가액은 총액(별건 K2)이고 ⑩a도 그 가액을 따라간다(순액 기준 아님, 확인 필요)", () => {
+    // 총액 10억 − 채무 4억 = 순액 6억. 일반 행은 순액(aggregationValue)을 옮기지만(결정 K2-1) 영리법인 변환은 종전대로 총액이다.
+    const c = { ...baseCandidate, grossGiftValue: 1_000_000_000, aggregationValue: 600_000_000, taxBase: 550_000_000, computedTax: 105_000_000, roundComputedTax: 105_000_000 };
+    const result = candidateToPriorGift(c, { asCorporate: true });
+    expect(result.giftAmount).toBe(1_000_000_000);
+    expect(result.corporateGiftComputedTax).toBe(240_000_000);
+    // ⑩a는 항상 이 행의 가액 기준 — 가액을 순액으로 바꾸면 ⑩a가 같이 바뀌어야 한다(두 값이 어긋나지 않게)
+    expect(result.corporateGiftComputedTax).toBe(autoComputePriorGiftTax(result.giftAmount, undefined, result.giftDate));
+    // 순액 기준이면 120,000,000 — 이력 ⑦ 105,000,000과도 다르다
+    expect(autoComputePriorGiftTax(600_000_000, undefined, result.giftDate)).toBe(120_000_000);
+  });
 });
