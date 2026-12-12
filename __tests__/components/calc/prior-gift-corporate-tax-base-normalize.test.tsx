@@ -233,4 +233,16 @@ describe("[D] 이력 → 영리법인 행: ⑩a는 이력 ⑦이 아니라 가�
     // 토지 3~12억에서는 자연인 공제 이력이 9,700,000(⑩a 40,000,000)이었다
     expect(finalTax([old(A)], 5 * EOK)).toBe(9_700_000);
   });
+
+  it("별건 S(사용자 결정 S-1): 인수 채무 4억이 있는 이력(총액 10억·순액 6억) — 순액 기준 가액 6억·⑩a 120,000,000 · 토지 12억 0 · 20억 85,845,000 · 30억 230,860,000", () => {
+    const row = history({ grossGiftValue: 10 * EOK, aggregationValue: 6 * EOK, taxBase: 5.5 * EOK, computedTax: 105_000_000, roundComputedTax: 105_000_000 });
+    expect(row).toMatchObject({ giftAmount: 6 * EOK, corporateGiftComputedTax: 120_000_000 });
+    expect(finalTax([row], 12 * EOK)).toBe(0);
+    expect(finalTax([row], 20 * EOK)).toBe(85_845_000);
+    expect(finalTax([row], 30 * EOK)).toBe(230_860_000);
+    // 대조(별건 R — 총액 가액 10억·⑩a 240,000,000): 토지 20억 114,460,000 · 30억 269,660,000
+    const gross = { ...row, giftAmount: 10 * EOK, corporateGiftComputedTax: 240_000_000 } as PriorGift;
+    expect(finalTax([gross], 20 * EOK)).toBe(114_460_000);
+    expect(finalTax([gross], 30 * EOK)).toBe(269_660_000);
+  });
 });
