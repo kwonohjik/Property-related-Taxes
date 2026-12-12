@@ -192,6 +192,7 @@ test.describe("증여로 보는 경우 — §45의4 사업기회 제공", () => 
     await expect(form.getByTestId("bo101-person-sum-total")).toHaveText("78%");
     await expect(form.getByTestId("bo101-controller")).toHaveText("김일감");
     await expect(form.getByTestId("bo101-ind-0-ratio")).toHaveText("4%");
+    await expect(form.getByTestId("bo101-26")).toHaveText("해당 없음"); // 부표1 ㉖ — 과세되는 서식은 제공법인이 제외 법인이 아니다
     await expect(form.getByTestId("bo104-20-direct")).toHaveText("40%");
     await expect(form.getByTestId("bo104-20-indirect")).toHaveText("4%");
   });
