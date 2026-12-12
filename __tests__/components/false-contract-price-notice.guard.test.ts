@@ -28,8 +28,12 @@ describe("§91② 고지 — 결과뷰 5곳 전건 배선", () => {
   });
 
   it("[G-2] 부담부증여 카드에 증여일이 흘러 들어간다 (시행일 게이트)", () => {
-    expect(read("components/calc/results/GiftTaxResultView.tsx")).toMatch(
+    // 카드는 GiftBurdenedAndGenSkipSections로 옮겨졌다 — 거기서 증여일을 받고, 결과뷰가 그 구간에 증여일을 넘긴다
+    expect(read("components/calc/results/GiftBurdenedAndGenSkipSections.tsx")).toMatch(
       /<BurdenedTransferTaxResultCard[^>]*transferDate=\{giftDate\}/,
+    );
+    expect(read("components/calc/results/GiftTaxResultView.tsx")).toMatch(
+      /<GiftBurdenedAndGenSkipSections[^>]*giftDate=\{giftDate\}/,
     );
   });
 
