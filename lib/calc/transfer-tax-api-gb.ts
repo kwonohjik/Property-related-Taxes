@@ -14,6 +14,7 @@ import { partNeedsOwnAcqStd } from "./transfer-tax-split-acq-mode";
 // §163⑨ 단서 게이트 — 상가 경로와 **같은 상수·같은 술어**를 쓴다(경계가 갈리면 조문 하나에 두 정책이 된다).
 import { buildGbCarryoverPayload } from "./transfer-tax-api-gb-carryover";
 import { gbFirstDisclosureLandStdPriceOf } from "./gb-first-disclosure";
+import { gbFirstDisclosureAppliesToAsset } from "./gb-first-disclosure";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 import { gbBuildingOwnDecedentDate } from "./transfer-tax-validate-gb-required";
 import { saleSplitProvisoApplies } from "./sale-split-100-3-era";
@@ -361,8 +362,10 @@ export function buildGeneralBuildingValuation(
     const acquisitionBuildingStdPrice = parseAmount(asset.gbAcqBuildingValue);
     const buildingArea = parseDecimal(asset.gbBuildingArea) || parseDecimal(asset.gbBuildingFootprintArea);
     // 비-actual 파트(환산·감정·매매사례)는 자기 취득시 기준시가가 개산공제 base다 — ⑧·⑫와 같은 leaf(`partNeedsOwnAcqStd`, F-4).
-    const needLandStd = partNeedsOwnAcqStd(landMode) || asset.gbHasExtension;
-    const needBuildingStd = partNeedsOwnAcqStd(buildingMode) || asset.gbHasExtension;
+    // §99-164-10 환산이 적용되면 분자가 토지·건물 두 항이라 실가 파트 값도 필요하다 — ⑧·⑫와 같은 술어.
+    const fdApplies = gbFirstDisclosureAppliesToAsset(asset);
+    const needLandStd = partNeedsOwnAcqStd(landMode) || asset.gbHasExtension || fdApplies;
+    const needBuildingStd = partNeedsOwnAcqStd(buildingMode) || asset.gbHasExtension || fdApplies;
     if (needLandStd && !acquisitionLandPricePerSqm) return undefined;
     if (needBuildingStd && !acquisitionBuildingStdPrice) return undefined;
     if (!buildingArea) return undefined;
@@ -547,7 +550,7 @@ export function buildGeneralBuildingValuation(
        * 토지 기준시가는 **총액을 저장하지 않는다** — ㎡당 단가 × 면적으로 파생하되
        * 구형 자산의 총액 입력을 fallback으로 받는다(`gbFirstDisclosureLandStdPriceOf`).
        */
-      ...(asset.gbHasFirstDisclosure && anyEstimated
+      ...(fdApplies
         ? {
             hasFirstDisclosure: true,
             firstDisclosurePrice: parseAmount(asset.gbFirstDisclosurePrice) || undefined,

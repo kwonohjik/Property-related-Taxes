@@ -52,6 +52,20 @@ export function isGbFirstDisclosureApplicable(asset: GateAsset): boolean {
 }
 
 /**
+ * 이 자산(지분)에 §99-164-10 환산이 **실제로 적용되는가** — ④ payload 게이트(`gbHasFirstDisclosure && anyEstimated`)와 같은 식.
+ *
+ * 환산주택가격 분자는 「취득당시 토지 기준시가 + 건물 기준시가」 **두 항 모두**다. 그래서 적용되는 자산은
+ * 환산 파트뿐 아니라 **실가 파트의 취득시 기준시가도** 필수다 — ⑧ V-5·④·⑫가 이 술어 하나로 요구한다
+ * (종전엔 비-actual 파트만 요구해, 분리 취득 + 한 파트만 환산에서 실가 파트 값이 비어도 엔진에 0으로 도달했다).
+ *
+ * 지분 분할(축 B)의 둘째 이후 지분은 최초공시 칸이 화면에 없어 저장값의 플래그가 false지만, ⑧(`validate.ts` `axisBEffectiveAsset`)·
+ * ④(`mergeGbPropertyLevel`)가 주 자산 값을 병합해 넘기므로 이 술어는 병합 자산을 받는다.
+ */
+export function gbFirstDisclosureAppliesToAsset(asset: GateAsset & Pick<AssetForm, "gbHasFirstDisclosure">): boolean {
+  return asset.gbHasFirstDisclosure === true && isGbFirstDisclosureApplicable(asset);
+}
+
+/**
  * 최초공시 노출·검증 축 — **물건 단위**. 지분 분할(축 B)이면 지분 전체를 넘긴다(그 밖은 생략).
  *
  * 최초공시는 물건 사건이라 주 자산 카드에서 한 번 받고 ④가 전 지분에 복사한다(`mergeGbPropertyLevel`).

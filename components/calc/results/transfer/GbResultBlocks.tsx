@@ -54,6 +54,68 @@ interface InheritUnit {
 const shareName = (s: GbShareBlockView) =>
   `${s.label} (지분 ${(s.ownershipRatio * 100).toLocaleString("ko-KR", { maximumFractionDigits: 2 })}%)`;
 
+/** §99-164-10 환산주택가격 카드 — `name`은 지분 분할에서 어느 지분 것인지(「자산 1 (지분 50%)」). */
+function ConvertedHousingCard({ c, name }: { c: NonNullable<GbBlockView["detail"]["convertedHousing"]>; name?: string }) {
+  const rows: Array<[string, number]> = [
+    ["최초공시주택가격", c.firstDisclosurePrice],
+    ["취득 당시 토지 기준시가", c.acqLandStd],
+    ["취득 당시 건물 기준시가", c.acqBuildingStd],
+    ["최초공시 당시 토지 기준시가", c.firstDiscLand],
+    ["최초공시 당시 건물 기준시가", c.firstDiscBuilding],
+  ];
+  return (
+    <div className="rounded-lg border border-violet-300 bg-violet-50/60 p-3 text-sm space-y-1 dark:bg-violet-950/40">
+      <p className="font-semibold text-violet-900 dark:text-violet-200">
+        환산주택가격 — 양도소득세 집행기준 99-164-10
+      </p>
+      {name && <p className="text-xs font-semibold text-violet-800 dark:text-violet-200">{name}</p>}
+      <p className="text-xs text-violet-800 dark:text-violet-200">
+        취득 당시 주택으로 개별주택가격이 고시된 뒤 상가로 용도변경했으므로, 최초공시주택가격을
+        자산별 기준시가 비율로 환산해 <b>취득 당시 기준시가</b>로 사용합니다.
+      </p>
+      <ul className="text-xs text-violet-900 space-y-0.5 pt-1 dark:text-violet-200">
+        {rows.map(([label, v]) => (
+          <li key={label} className="flex items-baseline justify-between gap-3">
+            <span>{label}</span>
+            <span className="font-mono tabular-nums whitespace-nowrap">
+              {formatKRW(v)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="pt-1 text-xs text-violet-800 dark:text-violet-200">
+        환산주택가격 = 최초공시주택가격 {formatKRW(c.firstDisclosurePrice)} ×{" "}
+        <Frac
+          top={`취득 당시 기준시가 합계 ${formatKRW(c.acqTotal)}`}
+          bottom={`최초공시 당시 기준시가 합계 ${formatKRW(c.firstDiscTotal)}`}
+        />
+      </p>
+      <ul className="text-xs text-violet-900 space-y-0.5 pt-1 dark:text-violet-200">
+        <li className="flex items-baseline justify-between gap-3">
+          <span className="font-semibold">환산주택가격</span>
+          <span className="font-mono tabular-nums font-semibold whitespace-nowrap">
+            {formatKRW(c.converted)}
+          </span>
+        </li>
+        <li className="flex items-baseline justify-between gap-3">
+          <span>
+            토지분<span className="ml-1 text-violet-700 dark:text-violet-400">(취득 당시 기준시가 비율 안분)</span>
+          </span>
+          <span className="font-mono tabular-nums whitespace-nowrap">
+            {formatKRW(c.convertedLand)}
+          </span>
+        </li>
+        <li className="flex items-baseline justify-between gap-3">
+          <span>건물분</span>
+          <span className="font-mono tabular-nums whitespace-nowrap">
+            {formatKRW(c.convertedBuilding)}
+          </span>
+        </li>
+      </ul>
+    </div>
+  );
+}
+
 export function GbResultBlocks({ view }: { view: GbBlockView }) {
   const d = view.detail;
   /** 그 파트 카드가 ③(추계)으로 계산됐는가 — 증축분(건물2)은 상속 대상이 아니라 뺀다. */
@@ -103,12 +165,14 @@ export function GbResultBlocks({ view }: { view: GbBlockView }) {
   const purchaseUnits = units.filter((u) => u.purchase);
   // 지분 판정이 30% 경계에서 갈려 물건 전체 판정을 싣지 못한 경우(엔진 D-2 🔴) — 지분별 판정을 그대로 그린다.
   const shareJudgments = d.saleSplitJudgment ? [] : (view.shares ?? []).filter((s) => s.saleSplitJudgment);
+  // §99-164-10 환산주택가격 — 지분 분할은 분자(취득당시 기준시가)가 지분마다 달라 지분별 카드로 그린다(F-2).
+  const convertedShares = (view.shares ?? []).filter((s) => s.convertedHousing);
 
   // «구분 기재 + 두 칸 비움» — 판정이 비는 자리(구분 기재 없이 안분)에서만 뜬다. 폼 선택 ∧ 엔진 echo(판정과 배타).
   const unentered = saleSplitUnenteredNotice(isSaleSplitActual(view.asset), d.saleApportionBasisKind);
   if (
     !unentered && !d.saleSplitJudgment && shareJudgments.length === 0 && inheritedUnits.length === 0 &&
-    preDeemedUnits.length === 0 && purchaseUnits.length === 0 && !d.convertedHousing && !view.swapComparison
+    preDeemedUnits.length === 0 && purchaseUnits.length === 0 && !d.convertedHousing && convertedShares.length === 0 && !view.swapComparison
   ) return null;
   const exemptionNote = view.asset?.saleSplitExemptionNote ? { exemptionNote: view.asset.saleSplitExemptionNote } : {};
 
@@ -184,67 +248,11 @@ export function GbResultBlocks({ view }: { view: GbBlockView }) {
         <PreDeemedPurchaseResultCard key={u.key} detail={u.purchase!} />
       ))}
 
-      {/* §99-164-10 환산주택가격 — 취득당시 기준시가를 **덮어쓴 근거**. */}
-      {d.convertedHousing && (() => {
-        const c = d.convertedHousing;
-        const rows: Array<[string, number]> = [
-          ["최초공시주택가격", c.firstDisclosurePrice],
-          ["취득 당시 토지 기준시가", c.acqLandStd],
-          ["취득 당시 건물 기준시가", c.acqBuildingStd],
-          ["최초공시 당시 토지 기준시가", c.firstDiscLand],
-          ["최초공시 당시 건물 기준시가", c.firstDiscBuilding],
-        ];
-        return (
-          <div className="rounded-lg border border-violet-300 bg-violet-50/60 p-3 text-sm space-y-1 dark:bg-violet-950/40">
-            <p className="font-semibold text-violet-900 dark:text-violet-200">
-              환산주택가격 — 양도소득세 집행기준 99-164-10
-            </p>
-            <p className="text-xs text-violet-800 dark:text-violet-200">
-              취득 당시 주택으로 개별주택가격이 고시된 뒤 상가로 용도변경했으므로, 최초공시주택가격을
-              자산별 기준시가 비율로 환산해 <b>취득 당시 기준시가</b>로 사용합니다.
-            </p>
-            <ul className="text-xs text-violet-900 space-y-0.5 pt-1 dark:text-violet-200">
-              {rows.map(([label, v]) => (
-                <li key={label} className="flex items-baseline justify-between gap-3">
-                  <span>{label}</span>
-                  <span className="font-mono tabular-nums whitespace-nowrap">
-                    {formatKRW(v)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <p className="pt-1 text-xs text-violet-800 dark:text-violet-200">
-              환산주택가격 = 최초공시주택가격 {formatKRW(c.firstDisclosurePrice)} ×{" "}
-              <Frac
-                top={`취득 당시 기준시가 합계 ${formatKRW(c.acqTotal)}`}
-                bottom={`최초공시 당시 기준시가 합계 ${formatKRW(c.firstDiscTotal)}`}
-              />
-            </p>
-            <ul className="text-xs text-violet-900 space-y-0.5 pt-1 dark:text-violet-200">
-              <li className="flex items-baseline justify-between gap-3">
-                <span className="font-semibold">환산주택가격</span>
-                <span className="font-mono tabular-nums font-semibold whitespace-nowrap">
-                  {formatKRW(c.converted)}
-                </span>
-              </li>
-              <li className="flex items-baseline justify-between gap-3">
-                <span>
-                  토지분<span className="ml-1 text-violet-700 dark:text-violet-400">(취득 당시 기준시가 비율 안분)</span>
-                </span>
-                <span className="font-mono tabular-nums whitespace-nowrap">
-                  {formatKRW(c.convertedLand)}
-                </span>
-              </li>
-              <li className="flex items-baseline justify-between gap-3">
-                <span>건물분</span>
-                <span className="font-mono tabular-nums whitespace-nowrap">
-                  {formatKRW(c.convertedBuilding)}
-                </span>
-              </li>
-            </ul>
-          </div>
-        );
-      })()}
+      {/* §99-164-10 환산주택가격 — 취득당시 기준시가를 **덮어쓴 근거**. 지분 분할은 분자가 지분마다 달라 지분별 카드(F-2). */}
+      {d.convertedHousing && <ConvertedHousingCard c={d.convertedHousing} />}
+      {convertedShares.map((s) => (
+        <ConvertedHousingCard key={`converted-${s.key}`} c={s.convertedHousing!} name={shareName(s)} />
+      ))}
 
       {/* §97② 2호 단서 swap 발동 표시 (일반건물 환산 자산총액 판정 — F10) */}
       {view.swapComparison && (

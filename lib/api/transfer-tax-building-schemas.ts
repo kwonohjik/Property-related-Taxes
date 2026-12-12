@@ -558,8 +558,10 @@ export const generalBuildingValuationSchema = z.object({
   if (val.actualPriceMode !== true) {
     const hasExtension = val.extensionInfo !== undefined;
     // 비-actual 파트(환산·감정·매매사례)는 자기 취득시 기준시가가 개산공제·환산 base다(`partNeedsOwnAcqStd` — ④·⑧과 같은 leaf).
-    const needLandStd = partNeedsOwnAcqStd(val.landAcqMode ?? "estimated") || hasExtension;
-    const needBuildingStd = partNeedsOwnAcqStd(val.buildingAcqMode ?? "estimated") || hasExtension;
+    // §99-164-10 환산(hasFirstDisclosure)이 실리면 분자가 토지·건물 두 항이라 실가 파트 값도 필요하다 — ④·⑧과 같은 축.
+    const fdApplies = val.hasFirstDisclosure === true;
+    const needLandStd = partNeedsOwnAcqStd(val.landAcqMode ?? "estimated") || hasExtension || fdApplies;
+    const needBuildingStd = partNeedsOwnAcqStd(val.buildingAcqMode ?? "estimated") || hasExtension || fdApplies;
     if (needLandStd && !val.acquisitionLandPricePerSqm) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["acquisitionLandPricePerSqm"], message: "취득시 토지 공시지가를 입력하세요." });
     }

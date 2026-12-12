@@ -18,6 +18,7 @@ import { isBeforeBuildingStdPriceNotice } from "./commercial-164-6-proviso";
 import { effectiveGbLandPriceAtAcq } from "./transfer-pre1990-gb-bridge";
 import { isGbFirstDisclosureApplicable } from "./gb-first-disclosure";
 import { gbFirstDisclosureLandStdPriceOf } from "./gb-first-disclosure";
+import { gbFirstDisclosureAppliesToAsset } from "./gb-first-disclosure";
 // 800줄 정책 분리(2026-08-13) — 로직 이동만, 계약 불변.
 import { validateGbCarryover } from "./transfer-tax-validate-gb-carryover";
 import { validateGbSaleAxis } from "./transfer-tax-validate-gb-sale";
@@ -470,15 +471,18 @@ export function validateGeneralBuildingAsset(
     if (asset.useEstimatedAcquisition && !parseDecimal(asset.gbBuildingArea))
       return fieldError("gbBuildingArea", `${label}: 건물 연면적을 입력하세요.`);
     /**
-     * V-5 취득시 기준시가 — **환산 파트만** 요구한다(2026-08-05 P6).
+     * V-5 취득시 기준시가 — **환산 파트만** 요구한다(2026-08-05 P6). 단 §99-164-10 최초공시가 적용되면 **실가 파트도** 요구한다 —
+     * 환산주택가격 분자가 토지·건물 두 항이라 실가 파트 값이 비면 한 항이 0으로 엔진에 도달한다(F-1, 2026-12-12).
      * 종전에는 자산이 환산이면 토지·건물 둘 다 요구했으나, 파트별 모드에서는
      * 실가 파트의 기준시가가 계산 어디에도 쓰이지 않는다 — 요구하면 거짓 차단이다
      * (`requiresAcqStdPricePart`와 같은 취지 · dead-end 금지).
      * ⚠️ 증축(3파트)은 종전대로 둘 다 필요하다 — 안분 분모를 구성한다.
      */
     // 비-actual 파트(환산·감정·매매사례)는 자기 취득시 기준시가가 개산공제·환산 base다 — ④·⑫와 같은 leaf(A1 F-4).
-    const needLandStd = partNeedsOwnAcqStd(landMode) || asset.gbHasExtension;
-    const needBuildingStd = partNeedsOwnAcqStd(buildingMode) || asset.gbHasExtension;
+    // §99-164-10 환산이 적용되면 분자가 토지·건물 **두 항**이라 실가 파트 값도 필요하다 — ④·⑫와 같은 술어(`gbFirstDisclosureAppliesToAsset`).
+    const fdHere = gbFirstDisclosureAppliesToAsset(asset);
+    const needLandStd = partNeedsOwnAcqStd(landMode) || asset.gbHasExtension || fdHere;
+    const needBuildingStd = partNeedsOwnAcqStd(buildingMode) || asset.gbHasExtension || fdHere;
     if (needLandStd && !parseAmount(asset.gbAcqLandPricePerSqm))
       return fieldError("gbAcqLandPricePerSqm", `${label}: 취득시 토지 공시지가를 입력하세요.`);
     if (needBuildingStd && !parseAmount(asset.gbAcqBuildingValue))
