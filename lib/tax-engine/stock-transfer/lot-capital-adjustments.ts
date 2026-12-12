@@ -17,6 +17,7 @@
 
 import type { StockTransferInput, AcquisitionLot } from "./types/stock-transfer.types";
 import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
+import { applyRatio } from "@/lib/tax-engine/tax-utils";
 
 type CapitalAdjustment = NonNullable<StockTransferInput["capitalAdjustments"]>[number];
 
@@ -88,7 +89,7 @@ export function applyCapitalAdjustmentsToLots(
       }
       switch (adj.type) {
         case "bonus_capital_reserve":
-          shares = Math.floor(shares * (1 + adj.ratio));
+          shares = shares + applyRatio(shares, adj.ratio);
           appliedTypes.push(adj.type);
           if (!appliedRules.includes(STOCK.SECTION_17_2_2_A_PROVISO_CAPITAL_RESERVE))
             appliedRules.push(STOCK.SECTION_17_2_2_A_PROVISO_CAPITAL_RESERVE);
@@ -96,7 +97,7 @@ export function applyCapitalAdjustmentsToLots(
             appliedRules.push(STOCK.DECREE_27_2_BONUS_PER_SHARE);
           break;
         case "reduction_proportional":
-          shares = Math.floor(shares * (1 - adj.ratio));
+          shares = shares + applyRatio(-shares, adj.ratio);
           appliedTypes.push(adj.type);
           if (!appliedRules.includes(STOCK.EXEC_STANDARD_97_163_10))
             appliedRules.push(STOCK.EXEC_STANDARD_97_163_10);

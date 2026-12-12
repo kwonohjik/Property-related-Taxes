@@ -18,6 +18,7 @@
 
 import type { StockTransferInput } from "./types/stock-transfer.types";
 import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
+import { applyRatio } from "@/lib/tax-engine/tax-utils";
 
 type CapitalAdjustmentType = NonNullable<StockTransferInput["capitalAdjustments"]>[number]["type"];
 
@@ -89,12 +90,14 @@ export function adjustShareCountAndCost(
 
     switch (adj.type) {
       case "bonus_capital_reserve":
-        count = Math.floor(count * (1 + adj.ratio));
+        // floor(n·(1+r)) = n + floor(n·r) — `1 + r` 부동소수 곱 대신 정수 비율 연산(10,000주×0.9 감자가 999주로 떨어지던 결함)
+        count = count + applyRatio(count, adj.ratio);
         appliedRules.push(STOCK.SECTION_17_2_2_A_PROVISO_CAPITAL_RESERVE);
         appliedRules.push(STOCK.DECREE_27_2_BONUS_PER_SHARE);
         break;
       case "reduction_proportional":
-        count = Math.floor(count * (1 - adj.ratio));
+        // floor(n·(1−r)) = n + floor(−n·r)
+        count = count + applyRatio(-count, adj.ratio);
         appliedRules.push(`형식감자 (의제배당 비대상) — ${STOCK.EXEC_STANDARD_97_163_10}`);
         break;
       case "bonus_retained_earnings":
