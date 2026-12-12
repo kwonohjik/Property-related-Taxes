@@ -17,6 +17,7 @@ import { useEffect, useState } from "react";
 import { CurrencyInput } from "./CurrencyInput";
 import { ToggleCard } from "./ToggleCard";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import { RadioCardGroup } from "./RadioCardGroup";
 import { getGradeValue } from "@/lib/tax-engine/data/land-grade-values";
 import { calculatePre1990LandValuation } from "@/lib/tax-engine/pre-1990-land-valuation";
@@ -289,6 +290,33 @@ export function Pre1990LandValuationInput({
             1990.1.1. 등급조정이 없었다면 직전 등급은 현재 등급과 동일하게 입력하세요.
             1990.1.1.~8.29.에 수시조정이 있었다면 직전 등급은 마지막 수시조정일 전날의 등급입니다(「소득세법 시행규칙」 §80⑦).
           </p>
+          <CollapsibleHintCard tone="amber" summary="취득당시 토지등급이 없거나 신등급이 설정되지 않은 경우 (집행기준 99-164-7·8)">
+            <div className="space-y-2 text-caption text-muted-foreground" data-testid="pre1990-grade-missing-guide">
+              <div>
+                <p className="font-semibold">취득당시 설정된 토지등급이 없는 경우 (집행기준 99-164-7)</p>
+                <p>아래 순서에 따라 적용할 토지등급을 정해 위의 셋째 등급 칸(취득 시점 등급)에 입력하세요.</p>
+                <ol className="list-decimal space-y-0.5 pl-5">
+                  <li>재산세과세대장상에 등재된 토지등급</li>
+                  <li>해당 토지와 품위·상황이 유사한 인근토지의 등급가격을 참작하여 시장(구청장)·군수가 결정한 가액</li>
+                  <li>해당 토지와 바로 인접한 토지 중 품위·상황이 유사한 토지의 등급</li>
+                  <li>품위·상황이 유사한 토지가 없으면 해당 토지 소재지 동(리)의 최하등급</li>
+                </ol>
+              </div>
+              <div>
+                <p className="font-semibold">1984.7.1. 토지대장상 신등급이 재설정되지 않은 경우 (집행기준 99-164-8)</p>
+                <p>
+                  1984.6.30. 현재 토지대장상의 등급(구등급)을 신등급으로 다시 설정해 입력하세요.
+                  구등급의 평당 등급가액에 0.3025를 곱해 ㎡당 등급가액을 구하고, 신등급표의 해당 가액에 맞는 등급으로 설정합니다.
+                  해당 가액에 맞는 등급이 없으면 직상위등급으로 설정합니다.
+                </p>
+                <p>
+                  사례(집행기준): 구토지 77등급(평당 300천원 → ㎡당 90,749.5원)은 신등급표의 203등급(89,300원)과 204등급(93,700원) 사이이며,
+                  직상위등급인 203등급(89,300원)을 적용합니다.
+                </p>
+                <p>※ 이 카드는 안내입니다. 등급 변환은 자동 계산하지 않으니 위 방법으로 구한 등급번호를 직접 입력하세요.</p>
+              </div>
+            </div>
+          </CollapsibleHintCard>
       </div>
   );
 
