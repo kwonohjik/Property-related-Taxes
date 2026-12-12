@@ -87,8 +87,8 @@ export function ListedStockBesshiPdfDownloadButton({ item, valuationDate }: Prop
       className="text-xs px-2.5 py-1 rounded border border-sky-300 bg-white dark:bg-gray-900 hover:bg-sky-100 text-sky-700 font-medium transition-colors no-underline dark:text-sky-300"
       data-testid="ls-besshi-pdf-button"
     >
-      {({ loading, error }) =>
-        loading ? "PDF 생성 중..." : error ? "⚠ PDF 오류" : "📄 PDF 다운로드"
+      {({ loading, error, url }) =>
+        error ? "⚠ PDF 오류" : loading || !url ? "PDF 생성 중..." : "📄 PDF 다운로드"
       }
     </PDFDownloadLink>
   );

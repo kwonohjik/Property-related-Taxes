@@ -53,8 +53,8 @@ export function Buppyo2PdfDownloadButton({
       className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 no-underline transition-colors hover:bg-slate-100 print:hidden"
       data-testid="buppyo2-pdf-btn"
     >
-      {({ loading, error }) =>
-        loading ? "PDF 생성 중..." : error ? "⚠ PDF 오류" : "📄 부표2 PDF"
+      {({ loading, error, url }) =>
+        error ? "⚠ PDF 오류" : loading || !url ? "PDF 생성 중..." : "📄 부표2 PDF"
       }
     </PDFDownloadLink>
   );
