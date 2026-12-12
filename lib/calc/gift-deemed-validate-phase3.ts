@@ -615,7 +615,9 @@ function validateBoSettlement(form: DeemedFormState, months: number): string | n
     const dist = parseAmount(form.boDistributableProfit) + form.boSettleYears.reduce((a, y) => a + parseAmount(y.distributableProfit), 0);
     if (dist <= 0) return "사업연도별 배당가능이익을 입력하세요 (상증령 §34의4⑥ — 분모)";
   }
-  if (parseAmount(form.boInitialDeemedValue) <= 0) return "당초 증여의제이익을 입력하세요 (법 §45의4③ 단서 비교)";
+  // 당초 증여의제이익 0원도 입력할 수 있다 — 개시사업연도 이익이 0보다 크지 않아 당초 신고할 이익이 없었어도 정산증여의제이익이 0보다 크면
+  // 정산 때 과세한다(기획재정부 재산세제과-354). 빈칸은 ⑧만 막는다(API는 빈칸을 0으로 보낸다 — 다른 빈칸 필드와 같은 규칙).
+  if (form.boInitialDeemedValue.trim() === "") return "당초 증여의제이익을 입력하세요 (당초 신고한 이익이 없으면 0 — 법 §45의4③ 단서 비교)";
   if (form.boInitialTaxPaid.trim() === "") return "당초 납부한 증여세액을 입력하세요 (없으면 0)";
   return null;
 }

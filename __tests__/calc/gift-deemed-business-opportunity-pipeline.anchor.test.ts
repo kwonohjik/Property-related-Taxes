@@ -149,12 +149,18 @@ describe("§45의4③ 정산 파이프라인", () => {
     ["행 없음", { boSettleYears: [] }, "1행 이상"],
     ["정산사업연도 미달", { boSettleYears: [yr("2025-12-31", "1", "0", "0")] }, "정산사업연도는"],
     ["제공일이 개시사업연도 밖", { boProvisionDate: "2023-12-01" }, "개시사업연도"],
-    ["당초 증여의제이익 없음", { boInitialDeemedValue: "" }, "당초 증여의제이익"],
     ["배당가능이익 없음", { boSettleShowDividend: true, boSettleDividendIncome: "100", boDistributableProfit: "" }, "배당가능이익"],
   ] as const)("BP-S ⑧↔⑫ %s → 둘 다 막는다", (_n, patch, msg) => {
     const r = both({ ...SETTLE, ...(patch as unknown as Partial<DeemedFormState>) });
     expect(r.ui).toContain(msg);
     expect(r.zOk).toBe(false);
+  });
+
+  it("BP-S 당초 증여의제이익 — 빈칸은 ⑧만 막고(API가 0으로 보낸다) 0은 둘 다 통과한다 (재산세제과-354)", () => {
+    const blank = both({ ...SETTLE, boInitialDeemedValue: "" });
+    expect(blank.ui).toContain("당초 증여의제이익");
+    expect(blank.zOk).toBe(true);
+    expect(both({ ...SETTLE, boInitialDeemedValue: "0", boInitialTaxPaid: "0" })).toEqual({ ui: null, zOk: true });
   });
 
   it("BP-S 긍정 짝 — 정산 기준 입력은 둘 다 통과", () => {
