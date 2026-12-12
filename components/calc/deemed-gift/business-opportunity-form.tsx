@@ -12,6 +12,7 @@ import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { BusinessOpportunitySettlementFields } from "./business-opportunity-settlement-form";
+import { BoStatementFields } from "./business-opportunity-statement-fields";
 import type { DeemedFormState } from "./shared";
 
 type SetFn = (patch: Partial<DeemedFormState>) => void;
@@ -88,7 +89,29 @@ export function BusinessOpportunityFields({ form, set }: Props) {
             ]}
           />
         </FieldCard>
-        {isSales ? (
+        <FieldCard label="이익 입력 방법" hint="손익 명세로 넣으면 신고서 부표4(부문별 영업이익 명세서)와 부표3 세무조정 칸까지 채웁니다 — 정산 사업연도 행도 같은 방법">
+          <RadioCardGroup
+            name="bo-profit-input"
+            tone="sky"
+            value={form.boProfitInputMode}
+            onChange={(v) => set({ boProfitInputMode: v as DeemedFormState["boProfitInputMode"] })}
+            options={[
+              { value: "direct", label: "세무조정 후 이익 직접 입력", testId: "bo-input-direct" },
+              { value: "statement", label: "손익 명세로 계산", description: "매출액 − 매출원가 − 판매비와 관리비 ± 세무조정", testId: "bo-input-statement" },
+            ]}
+          />
+        </FieldCard>
+        {form.boProfitInputMode === "statement" ? (
+          <BoStatementFields
+            mode={form.boProfitMode}
+            totalSales={form.boTotalSales}
+            divisionSales={form.boDivisionSales}
+            statement={form.boStatement}
+            onSales={(p) => set({ ...(p.totalSales !== undefined && { boTotalSales: p.totalSales }), ...(p.divisionSales !== undefined && { boDivisionSales: p.divisionSales }) })}
+            onStatement={(next) => set({ boStatement: next })}
+            testPrefix="bo-st"
+          />
+        ) : isSales ? (
           <>
             <CurrencyInput
               label="세무조정 후 전체 영업이익"

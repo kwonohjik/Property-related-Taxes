@@ -11,6 +11,7 @@ import type { Sec14Item } from "./related-corp-sec14-types";
 import type { RcRelationRow } from "./related-corp-sec14-types";
 import type { Sec14NotApplied } from "./related-corp-sec14-types";
 import type { Sec18ClassificationItem } from "./related-corp-sec14-types";
+import type { BoProfitStatement } from "./gift-deemed-input-phase3";
 
 // Input 타입은 gift-deemed-input-types.ts에서 전부 re-export (기존 import 경로 보존)
 export type {
@@ -700,6 +701,8 @@ export interface BusinessOpportunityFormYear {
   totalOperatingProfit?: number;
   divisionSales?: number;
   totalSales?: number;
+  /** 손익 명세 입력 echo — 부표4 · 부표3 ⑥⑦(나)·⑬⑭(나-1) */
+  statement?: BoProfitStatement;
   /** ⑪ 또는 ⑮ 수혜법인 이익 */
   profit: number;
   /** ⑫ 또는 ⑯ 각 사업연도 소득금액 */

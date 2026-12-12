@@ -109,6 +109,33 @@ test.describe("증여로 보는 경우 — §45의4 사업기회 제공", () => 
     await expect(form.getByTestId("bo104-23")).toHaveText("900,000,000");
   });
 
+  test("손익 명세로 계산 — 부문 1,020,000,000 + 10,000,000 − 30,000,000 = 10억 → 9억 · 부표4·부표3 ⑬⑭ 채움", async ({ page }) => {
+    await fillBase(page, ["2024", "12", "31"], async (dialog) => {
+      await dialog.getByTestId("bo-input-statement").click();
+      const fill: [string, string][] = [
+        ["bo-st-total-sales", "3000000000"],
+        ["bo-st-total-cost", "1500000000"],
+        ["bo-st-total-sga", "300000000"],
+        ["bo-st-division-sales", "2000000000"],
+        ["bo-st-division-cost", "800000000"],
+        ["bo-st-division-sga", "180000000"],
+        ["bo-st-adj-plus", "10000000"],
+        ["bo-st-adj-minus", "30000000"],
+      ];
+      for (const [id, v] of fill) await dialog.getByTestId(id).fill(v);
+      await expect(dialog.getByTestId("bo-st-computed")).toContainText("1,000,000,000원");
+    });
+    await page.getByTestId("deemed-calc-btn").click();
+    await expect(page.getByTestId("deemed-result-value")).toContainText("900,000,000");
+    const form = page.getByTestId("bo104-section");
+    await form.getByRole("button", { name: /펼치기/ }).click();
+    await expect(form.getByTestId("bo104b-13-1")).toHaveText("1,020,000,000");
+    await expect(form.getByTestId("bo104b-14m-1")).toHaveText("30,000,000");
+    await expect(form.getByTestId("bo104b-15-1")).toHaveText("1,000,000,000");
+    await expect(form.getByTestId("bo104d-1-5-total")).toHaveText("1,200,000,000");
+    await expect(form.getByTestId("bo104d-1-5-div")).toHaveText("1,020,000,000");
+  });
+
   test("개시사업연도 2016.1.1.~12.31.(2016 시행본 구간) → 현행과 같은 9억", async ({ page }) => {
     await fillBase(page, ["2016", "12", "31"]);
     await page.getByTestId("deemed-calc-btn").click();

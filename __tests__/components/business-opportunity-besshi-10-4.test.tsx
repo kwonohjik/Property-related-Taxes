@@ -144,6 +144,45 @@ describe("별지 제10호의4서식 — 본표 ⑳·㉒ 직접·간접 행(간�
   });
 });
 
+describe("별지 제10호의4서식 — 손익 명세 입력 시 부표4 · 부표3 ⑥⑦·⑬⑭ (책자 사례 1 기재례)", () => {
+  const M = 1_000_000;
+  const ST_A = { totalSales: 14_000 * M, totalCostOfSales: 9_000 * M, totalSga: 1_000 * M, divisionSales: 10_000 * M, divisionCostOfSales: 6_400 * M, divisionSga: 720 * M, adjustmentPlus: 42 * M, adjustmentMinus: 72 * M };
+  it("F-11 부문(나-1): ⑬ 2,880,000,000 · ⑭ +42,000,000 −72,000,000 · ⑮ 2,850,000,000 · 부표4 1~5행", () => {
+    const { divisionProfit: _omit, ...base } = A;
+    void _omit;
+    const { container: c } = render(<BoBesshiDeemedSection detail={calcBusinessOpportunityGift({ ...base, statement: ST_A }).businessOpportunityDetail!} />);
+    expect(text(c, "bo104b-13-1")).toBe("2,880,000,000");
+    expect(text(c, "bo104b-14p-1")).toBe("42,000,000");
+    expect(text(c, "bo104b-14m-1")).toBe("72,000,000");
+    expect(text(c, "bo104b-15-1")).toBe("2,850,000,000");
+    expect([1, 2, 3, 4, 5].map((k) => text(c, `bo104d-1-${k}-total`))).toEqual(["14,000,000,000", "9,000,000,000", "5,000,000,000", "1,000,000,000", "4,000,000,000"]);
+    expect([1, 2, 3, 4, 5].map((k) => text(c, `bo104d-1-${k}-div`))).toEqual(["10,000,000,000", "6,400,000,000", "3,600,000,000", "720,000,000", "2,880,000,000"]);
+    expect(text(c, "bo104b-note-preadjust")).toBeNull();
+    expect(text(c, "bo104-section")).toContain("부표 3·4");
+  });
+  it("F-12 매출액 비율(나): ⑥ 4,000,000,000 · ⑦ +42,000,000 −72,000,000 · ⑧ 3,970,000,000 · 부표4 부문은 총매출액만", () => {
+    const { totalOperatingProfit: _t, divisionSales: _d, totalSales: _s, ...base } = B;
+    void _t; void _d; void _s;
+    const { divisionCostOfSales: _c, divisionSga: _g, ...stB } = ST_A;
+    void _c; void _g;
+    const { container: c } = render(<BoBesshiDeemedSection detail={calcBusinessOpportunityGift({ ...base, statement: stB }).businessOpportunityDetail!} />);
+    expect(text(c, "bo104b-6-1")).toBe("4,000,000,000");
+    expect(text(c, "bo104b-7p-1")).toBe("42,000,000");
+    expect(text(c, "bo104b-7m-1")).toBe("72,000,000");
+    expect(text(c, "bo104b-8-1")).toBe("3,970,000,000");
+    expect(text(c, "bo104b-13-1")).toBe("");
+    expect(text(c, "bo104d-1-1-div")).toBe("10,000,000,000");
+    expect(text(c, "bo104d-1-5-div")).toBe("");
+    expect(text(c, "bo104d-1-5-total")).toBe("4,000,000,000");
+  });
+  it("F-13 직접 입력이면 부표4 없음 · ⑬⑭ 빈칸 + 각주", () => {
+    const { container: c } = render(<BoBesshiDeemedSection detail={calcBusinessOpportunityGift(A).businessOpportunityDetail!} />);
+    expect(c.querySelector('[data-testid="bo104d-1"]')).toBeNull();
+    expect(text(c, "bo104b-13-1")).toBe("");
+    expect(text(c, "bo104b-note-preadjust")).toContain("손익 명세로 계산");
+  });
+});
+
 describe("별지 제10호의4서식 — 증여세 결과 화면(당초 신고)", () => {
   const detail = calcBusinessOpportunityGift(A).businessOpportunityDetail!;
   const item: EstateItem = {

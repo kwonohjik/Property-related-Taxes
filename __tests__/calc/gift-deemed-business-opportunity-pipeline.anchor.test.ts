@@ -183,3 +183,66 @@ describe("§45의4 → 증여세 마법사 이관 — 별지 제10호의4서식 
     expect(blank.businessOpportunityDetail?.form?.doneeIndirectRatio).toBeUndefined();
   });
 });
+
+/** 손익 명세(부표4·부표3 ⑥⑦·⑬⑭) — 직접 입력(FORM·SETTLE)과 같은 이익이 되도록 만든 값 */
+const ST = (divCost: string, divSga: string, plus = "0", minus = "0") => ({ totalCost: "1500000000", totalSga: "300000000", divisionCost: divCost, divisionSga: divSga, adjPlus: plus, adjMinus: minus });
+const ST_FIELDS = {
+  boProfitInputMode: "statement",
+  boTotalSales: "3000000000",
+  boDivisionSales: "2000000000",
+  // 부문 2,000,000,000 − 800,000,000 − 180,000,000 = 1,020,000,000 · + 10,000,000 − 30,000,000 = 1,000,000,000
+  boStatement: ST("800000000", "180000000", "10000000", "30000000"),
+} satisfies Partial<DeemedFormState>;
+const FORM_ST: DeemedFormState = { ...FORM, ...ST_FIELDS };
+
+describe("§45의4 손익 명세 파이프라인", () => {
+  it("BP-ST1 폼 → API → Zod → 엔진 = 9억(직접 입력 BP-1과 같은 값) · 남아 있던 직접 입력 이익은 싣지 않는다", () => {
+    expect(validateDeemedInput(FORM_ST)).toBeNull();
+    const body = buildDeemedGiftInput(FORM_ST);
+    expect(body).not.toHaveProperty("divisionProfit");
+    const parsed = deemedGiftInputSchema.safeParse(body);
+    expect(parsed.success).toBe(true);
+    const r = calcDeemedGift(parsed.data as unknown as DeemedGiftInput);
+    expect(r.deemedGiftValue).toBe(900_000_000);
+    expect(r.businessOpportunityDetail?.form?.years[0].statement?.adjustmentMinus).toBe(30_000_000);
+  });
+
+  it("BP-ST2 정산 행도 명세로 — 정산 7.2억 · 환급 52,380,000 (BP-S1과 같은 값)", () => {
+    const row = (y: DeemedFormState["boSettleYears"][number], divSales: string, divCost: string) => ({
+      ...y, divisionProfit: "", totalSales: "3000000000", divisionSales: divSales, statement: ST(divCost, "50000000"),
+    });
+    const form: DeemedFormState = {
+      ...SETTLE,
+      ...ST_FIELDS,
+      boSettleYears: [row(SETTLE.boSettleYears[0], "1000000000", "150000000"), row(SETTLE.boSettleYears[1], "900000000", "250000000")],
+    };
+    expect(validateDeemedInput(form)).toBeNull();
+    const parsed = deemedGiftInputSchema.safeParse(buildDeemedGiftInput(form));
+    expect(parsed.success).toBe(true);
+    const r = calcDeemedGift(parsed.data as unknown as DeemedGiftInput);
+    expect(r.deemedGiftValue).toBe(720_000_000);
+    expect(r.businessOpportunityDetail?.settlement?.refundTax).toBe(52_380_000);
+  });
+
+  it.each([
+    ["부문 매출 > 총매출", { boDivisionSales: "4000000000" }, "총매출액보다 클 수 없습니다"],
+    ["총매출 0", { boTotalSales: "0", boDivisionSales: "0" }, "총매출액"],
+  ] as const)("%s → ⑧·⑫ 둘 다 막는다", (_n, patch, msg) => {
+    const r = both({ ...FORM_ST, ...(patch as Partial<DeemedFormState>) });
+    expect(r.ui).toContain(msg);
+    expect(r.zOk).toBe(false);
+  });
+
+  it("빈칸(부문 매출원가)은 ⑧만 막는다 — API는 빈칸을 0으로 보내 ⑫는 0원으로 읽는다(당초 납부세액 칸과 같은 규칙)", () => {
+    const r = both({ ...FORM_ST, boStatement: ST("", "180000000") });
+    expect(r.ui).toContain("부문 매출원가를 입력하세요");
+    expect(r.zOk).toBe(true);
+  });
+
+  it("명세가 없는 옛 저장 정산 행 → ⑧이 막는다(빈칸으로 읽음)", () => {
+    const { statement: _s, ...old } = { ...SETTLE.boSettleYears[0], statement: undefined };
+    void _s;
+    const form: DeemedFormState = { ...SETTLE, ...ST_FIELDS, boSettleYears: [old, SETTLE.boSettleYears[1]] };
+    expect(validateDeemedInput(form)).toContain("정산 사업연도 1행의 총매출액을 입력하세요");
+  });
+});
