@@ -7,6 +7,7 @@
  * 선택값 반영(doneeId·isHeir·beneficiaryType·doneeRelation + 자동계산 세액)은 GiftRowEditor `handleDoneeSelect`가 맡는다.
  * orphan(Step1 삭제) 가드: matchedHeir 없으면 amber 안내 + select value="".
  * 수증자 없는 자연인 일반 행 — 같은 수증자 합산 누락 확인 필요 안내(RO2612 별건 M 사용자 결정 M-2).
+ * 이력에서 불러온 행(「📋 이력 기반」 배지)은 자기 세액이 이력 값이라 뒤 회차 합산 누락만 안내한다(RO2612 별건 P 사용자 결정 P-1).
  */
 
 import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -82,17 +83,31 @@ export function GiftRowDoneeSelect({
       )}
 
       {/* 수증자 없는 자연인 일반 행 — 기납부 자동값은 같은 수증자 앞 회차 합산을 하지 못한다(사용자 결정 M-2, RO2612 별건 M).
-       *  상속인을 지워도 실제 수증자는 같지만 화면은 그 정보를 잃는다 → 확인 필요. 영리법인(⑩a 단건)·특례 행(직접 입력 안내 별도)은 제외. */}
+       *  상속인을 지워도 실제 수증자는 같지만 화면은 그 정보를 잃는다 → 확인 필요. 영리법인(⑩a 단건)·특례 행(직접 입력 안내 별도)은 제외.
+       *  이력에서 불러온 행은 자기 세액이 이력 값(historyTaxLocked)이라 그 문장이 맞지 않는다 — 다만 수증자가 없으면 같은 수증자 뒤 회차
+       *  자동 계산의 앞 회차에서도 빠진다(`isAggregatable` doneeId 필수) → 그것만 안내(사용자 결정 P-1, RO2612 별건 P). 배지가 지워지면 종전 안내. */}
       {!gift.doneeId && gift.beneficiaryType !== "corporate" && !gift.specialTreatmentType && (
-        <div data-testid="gift-donee-unselected-aggregation-notice">
-          <ToneCard tone="amber">
-            <p className="text-xs">
-              수증자를 고르지 않으면 기납부 증여세 자동 계산에서 같은 수증자의 앞 회차 증여를 합산하지 못합니다(상속인 목록에서
-              지운 수증자도 같습니다). 같은 수증자의 앞 회차 증여가 있으면 수증자를 고르거나 그 회차 증여세 산출세액을 직접
-              입력하세요 — 확인 필요.
-            </p>
-          </ToneCard>
-        </div>
+        gift.sourceCalculationId ? (
+          <div data-testid="gift-donee-unselected-history-notice">
+            <ToneCard tone="amber">
+              <p className="text-xs">
+                이력에서 불러온 행의 기납부 증여세는 이력 값을 그대로 씁니다. 다만 수증자를 고르지 않으면 같은 수증자의 뒤 회차
+                기납부 증여세를 자동 계산할 때(직접 입력하거나 이력에서 불러온 뒤 회차는 해당 없음) 이 회차 증여를 합산하지 못합니다.
+                그런 뒤 회차가 있으면 이 행의 수증자를 고르세요 — 확인 필요.
+              </p>
+            </ToneCard>
+          </div>
+        ) : (
+          <div data-testid="gift-donee-unselected-aggregation-notice">
+            <ToneCard tone="amber">
+              <p className="text-xs">
+                수증자를 고르지 않으면 기납부 증여세 자동 계산에서 같은 수증자의 앞 회차 증여를 합산하지 못합니다(상속인 목록에서
+                지운 수증자도 같습니다). 같은 수증자의 앞 회차 증여가 있으면 수증자를 고르거나 그 회차 증여세 산출세액을 직접
+                입력하세요 — 확인 필요.
+              </p>
+            </ToneCard>
+          </div>
+        )
       )}
     </div>
   );

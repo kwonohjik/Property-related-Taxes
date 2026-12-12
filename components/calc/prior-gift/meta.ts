@@ -14,7 +14,7 @@ import type {
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 /**
- * 자동 채움 후 사용자가 자동 채움 9필드 중 어느 하나라도 수정했는지 판정.
+ * 자동 채움 후 사용자가 자동 채움 필드(아래 keys) 중 어느 하나라도 수정했는지 판정.
  * 수정 시 sourceCalculationId 제거 → "📋 이력 기반" 배지 자동 사라짐.
  *
  * 수증자 선택(doneeId가 바뀜)이 함께 바꾼 doneeRelation은 상속인 관계에서 도출한 값이라 수정으로 보지 않는다 — 이력 관계와
@@ -26,6 +26,9 @@ export function hasUserEditedFields(prev: PriorGift, next: PriorGift): boolean {
     "giftDate",
     "giftAmount",
     "giftTaxPaid",
+    // 영리법인 행 ⑩a — 일반 행 giftTaxPaid와 같다: 직접 고치면 이력 링크·배지를 푼다(RO2612 별건 P-2). 같은 유형(영리법인) 수증자 선택은
+    // ⑩a를 바꾸지 않는다(결정 M-3). 자연인 ↔ 영리법인 전환(computeTaxPatch force)은 ⑩a를 새로 써서 링크가 풀린다 — 그 칸 값이 바뀌므로 맞다.
+    "corporateGiftComputedTax",
     "giftTaxBase",
     "doneeRelation",
     "donor",
