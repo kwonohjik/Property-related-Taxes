@@ -34,6 +34,7 @@ import { CommercialAppurtenantLandSection } from "../CommercialAppurtenantLandSe
 import { CommercialNblPartBasisFields } from "../CommercialNblPartBasisFields";
 import { GeneralBuildingBlock } from "../GeneralBuildingBlock";
 import { RedevelopmentBlock } from "../RedevelopmentBlock";
+import { ParcelMergeStdPriceHint } from "../ParcelMergeStdPriceHint";
 import { SuccessorRightAcquisitionBlock } from "../SuccessorRightAcquisitionBlock";
 import { SuccessorRightTypeToggle } from "../SuccessorRightTypeToggle";
 import { isSuccessorRightTransfer } from "@/lib/calc/transfer-successor-right";
@@ -230,6 +231,9 @@ export function AssetSectionAcquisition({
           onChange={onChange}
         />
       )}
+
+      {/* 합병 후 분할 양도 취득시 기준시가 안내 (집행기준 99-164-4·5) — 취득일이 같으면 토글을 안 쓰므로 토글 밖에 둔다 */}
+      {asset.assetKind === "land" && isFirst && <ParcelMergeStdPriceHint />}
 
       {/* 다필지 토글 (토지 전용) — A12: 첫 자산 한정.
           컴패니언은 ④⑫에 parcels 채널이 없어 입력이 통째로 사라진다(⑧도 함께 차단한다). */}
