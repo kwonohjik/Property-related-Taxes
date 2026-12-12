@@ -25,6 +25,7 @@ import { MULTI_FAMILY_BUSINESS_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-tran
 import { MULTI_COMPANION_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { MULTI_RELATED_PARTY_PRICE_UNSUPPORTED_MESSAGE } from "@/lib/calc/related-party-price-scope";
 import { RELATED_PARTY_PRICE_BODY_KEYS } from "@/lib/calc/related-party-price-scope";
+import { MULTI_NON_HOUSING_USE_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { MULTI_NON_RESIDENT_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { MULTI_DEMOLISHED_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { MULTI_USAGE_CHANGED_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
@@ -80,6 +81,8 @@ export const MULTI_REJECT_RULES: Record<string, (v: unknown, data?: Record<strin
   // 비거주자(판정 메뉴 전용) — 단건 route는 판정 메뉴 경로(`buildTransferEngineInput` 공용)로 엔진에 넘긴다.
   transferorNonResidentAtTransfer: whenPresent(MULTI_NON_RESIDENT_UNSUPPORTED_MESSAGE),
   nonResidentHoldingPeriod: whenPresent(MULTI_NON_RESIDENT_UNSUPPORTED_MESSAGE),
+  // 주택 외 용도 사용 기간(판정 메뉴 전용, 집행기준 89-154-24) — 다건 ⑭는 옮기지 않는다.
+  nonHousingUsePeriod: whenPresent(MULTI_NON_HOUSING_USE_UNSUPPORTED_MESSAGE),
   // 잔금 전 멸실 특약(판정 메뉴 전용, 결정 #46) — 다건 ⑭는 옮기지 않는다.
   demolishedBeforeBalance: whenPresent(MULTI_DEMOLISHED_UNSUPPORTED_MESSAGE),
   usageChangedBeforeBalance: whenPresent(MULTI_USAGE_CHANGED_UNSUPPORTED_MESSAGE),

@@ -9,6 +9,7 @@ import { z } from "zod";
 import { isPhdEligible } from "@/lib/calc/phd-eligibility";
 import { decedentOrderBasisDate } from "@/lib/calc/decedent-order-basis";
 import { toDate } from "@/lib/api/date-coerce";
+import { nonHousingUseRuleIssues } from "@/lib/calc/non-housing-use-rules";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { replacementResidenceMonthsCapMessage } from "@/lib/calc/residence-interval-validate";
 import { cohabitationResidenceMonthsCap } from "@/lib/tax-engine/one-house/residence-months";
@@ -116,6 +117,8 @@ export function addPropertyRefines(
     preHousingDisclosure?: { firstDisclosureDate?: string } | null;
     /** ⑩ 비주택 → 주택 용도변경(§95⑥) — 주거용 사용 개시일의 취득일·양도일 사이 검증 */
     nonHousingToHousingConversion?: { residentialUseStartDate: string } | null;
+    /** 보유 중 주택 외 용도 사용 기간(집행기준 89-154-24) — 판정 메뉴 전용. 날짜 선후·§154⑤ 단서 입력과의 병용을 막는다(⑧과 같은 leaf) */
+    nonHousingUsePeriod?: { startDate: string; endDate: string } | null;
     /** 이월과세(§97의2) — PHD 게이트 비교일 = 증여자 취득일 */
     carryoverTaxation?: { donorAcquisitionDate?: string; donorBuilt?: DonorBuiltWire } | null;
     /** 겸용주택 PHD — mixedUse.preHousingDisclosure 위치 (동일 §164⑦ 게이트 적용) */
@@ -335,6 +338,21 @@ export function addPropertyRefines(
         code: z.ZodIssueCode.custom,
         path: ["nonHousingToHousingConversion", "residentialUseStartDate"],
         message: "주거용 사용 개시일은 양도일보다 이전이어야 합니다",
+      });
+    }
+  }
+  if (data.nonHousingUsePeriod) {
+    for (const i of nonHousingUseRuleIssues({
+      startDate: data.nonHousingUsePeriod.startDate,
+      endDate: data.nonHousingUsePeriod.endDate,
+      acquisitionDate: data.acquisitionDate,
+      transferDate: data.transferDate,
+      hasNonHousingToHousingConversion: !!data.nonHousingToHousingConversion,
+    })) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: i.field === "both" ? ["nonHousingUsePeriod"] : ["nonHousingUsePeriod", i.field],
+        message: i.message,
       });
     }
   }

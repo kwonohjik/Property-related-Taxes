@@ -44,6 +44,7 @@ import { GiftedSameHouseholdField } from "@/components/calc/transfer/GiftedSameH
 import { WinWinRentalSpecialField } from "@/components/calc/transfer/WinWinRentalSpecialField";
 import { winWinResidenceExemptForJudgment } from "@/lib/calc/one-house-extra-facts-payload";
 import { UsageConversionField } from "./UsageConversionField";
+import { NonHousingUseField } from "./NonHousingUseField";
 import { judgmentUsageConversionStart } from "@/lib/calc/one-house-judgment-section-scope";
 import { judgmentDemolishedDeclared, judgmentDemolishedVisible } from "@/lib/calc/one-house-demolished";
 import { judgmentUsageChangedDeclared } from "@/lib/calc/one-house-usage-changed";
@@ -374,6 +375,8 @@ export function Step3({ form, onChange, menu = "one_house" }: Props) {
           입주권 양도에는 이 축이 없다 — ④·⑧과 같은 `judgmentUsageConversionStart` 게이트.
         */}
         {!isRightSale && <UsageConversionField asset={primary} onChange={patchAsset} />}
+        {/* 보유 중 주택 외 용도 사용 기간(집행기준 89-154-24) — 보유 기산일을 옮기므로 같은 자리. 판정 메뉴 전용. */}
+        <NonHousingUseField form={form} onChange={onChange} />
 
         <FieldCard
           label={isRightSale ? "예상 양도가액 (입주권 전체)" : "예상 양도가액 (주택 전체)"}

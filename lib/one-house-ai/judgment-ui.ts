@@ -34,6 +34,9 @@ export const TRANSFER_STEP_FIELDS: ReadonlySet<string> = new Set([
   "demolishedBeforeBalanceContractDate",
   "usageChangedBeforeBalance",
   "usageChangedBeforeBalanceContractDate",
+  "nonHousingUse",
+  "nonHousingUseStartDate",
+  "nonHousingUseEndDate",
 ]);
 
 /** 질문 경로가 어느 화면의 칸인가 — 나머지(명부·권리·특례 칸)는 ③ 보유 주택·권리 화면이다. */

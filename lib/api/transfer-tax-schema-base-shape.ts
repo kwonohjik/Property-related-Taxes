@@ -263,6 +263,13 @@ export const propertyBaseShape = {
       residedAtConversion: z.boolean().optional(),
     })
     .optional(),
+  // ⑫ 보유 중 주택 외 용도 사용 기간(집행기준 89-154-24) — 판정 메뉴 전용 입력. 계산기는 보내지 않는다.
+  nonHousingUsePeriod: z
+    .object({
+      startDate: z.string().date(),
+      endDate: z.string().date(),
+    })
+    .optional(),
   // ⑨⑩⑫ §154① 단서 — 비과세 보유·거주 요건 면제 사유 (propertyBaseShape 공유 → 단건·다건 동시)
   oneHouseExemptionProviso: z
     .object({

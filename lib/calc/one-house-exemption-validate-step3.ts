@@ -14,6 +14,7 @@ import { parseAmount } from "@/lib/calc/number-parse";
 import { calcEffectiveWasRegulatedAtAcquisition, calcStoredRegulatedFlags, GIFT_HOUSEHOLD_SCOPE_PRIMARY } from "./effective-regulated-at-acquisition";
 import { validateRentalHousingException } from "./transfer-tax-validate-rental-exception";
 import { demolishedFieldIssues } from "./one-house-demolished";
+import { nonHousingUseFieldIssues } from "./one-house-non-housing-use";
 import { usageChangedFieldIssues } from "./one-house-usage-changed";
 import { validateUsageConversion } from "./transfer-tax-validate-usage-conversion";
 // ⑤·⑧ 공용 노출 술어 — 계산기와 **같은 것**을 쓴다(두 벌이 되면 한쪽만 개정 반영된다).
@@ -51,6 +52,8 @@ export function validateStep3(form: OneHouseJudgmentFormData, menu: JudgmentMenu
   errors.push(...demolishedFieldIssues(form, menu));
   // 잔금 전 용도변경 특약(집행기준 89-154-3) — 같은 구조. `one-house-usage-changed.ts` leaf.
   errors.push(...usageChangedFieldIssues(form, menu));
+  // 보유 중 주택 외 용도 사용 기간(집행기준 89-154-24) — 같은 구조. `one-house-non-housing-use.ts` leaf.
+  errors.push(...nonHousingUseFieldIssues(form));
 
   /**
    * 🔴 예상 양도가액은 **양수여야 한다** — `propertySchema`가 `positive()`를 요구하고,

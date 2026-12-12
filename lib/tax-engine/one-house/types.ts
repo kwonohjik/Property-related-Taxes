@@ -99,6 +99,8 @@ export type OneHouseJudgeInput = Pick<
   | "finalOneHouseRestart"
   // ── 보유 중 비거주 기간(보유기간 통산 제외 · §154⑧2호) — 판정 메뉴 전용 ──
   | "nonResidentHoldingPeriod"
+  // ── 보유 중 주택 외 용도 사용 기간(보유기간 통산 제외 · 집행기준 89-154-24) — 판정 메뉴 전용 ──
+  | "nonHousingUsePeriod"
   // ── §154① 보유 기산일 override — 토지 출자 원조합원 완공APT(사용승인일). 엔진이 채운다(G3-4) ──
   | "exemptionHoldingStartDate"
   // ── §154① 거주요건 입주권 전환 시점 예외 — 토지 출자 원조합원 완공APT. 엔진이 채운다(#12) ──
@@ -224,6 +226,9 @@ export type OneHouseFacts = {
 
   /** 보유 중 비거주 기간 — 보유기간은 거주자 기간만 통산(§154⑧2호 예외). 판정 메뉴 전용 입력. */
   nonResidentHoldingPeriod?: TransferTaxInput["nonResidentHoldingPeriod"];
+
+  /** 보유 중 주택 외 용도(점포 등) 사용 기간 — 비과세 보유기간은 주택으로 사용한 기간만 통산(집행기준 89-154-24). 판정 메뉴 전용 입력. */
+  nonHousingUsePeriod?: TransferTaxInput["nonHousingUsePeriod"];
 
   /** ⚠️ 사용자 입력이 아니다 — 토지 출자 원조합원 완공APT의 §154① 보유 기산일(사용승인일). 계산기 엔진이 채운다(G3-4). */
   exemptionHoldingStartDate?: TransferTaxInput["exemptionHoldingStartDate"];

@@ -174,6 +174,13 @@ export function buildEraNoticeRelevance(ctx: {
       const v = core({ ...input, nonResidentHoldingPeriod: { ...p, residedAtConversion: false } });
       return `${v.isExempt}|${v.isPartialExempt}` !== `${verdict.isExempt}|${verdict.isPartialExempt}`;
     },
+    // 집행기준 89-154-24 통산 ↔ §154⑤ 단서 문언 — 주택 외 용도 기간의 시작을 취득일로 당겨 「다시 주택이 된 날부터」로 센 반사실이 결론을 바꿀 때만.
+    nonHousingUseReadingDecides: () => {
+      const p = input.nonHousingUsePeriod;
+      if (!p || article89Excluded) return false;
+      const v = core({ ...input, nonHousingUsePeriod: { ...p, startDate: input.acquisitionDate } });
+      return `${v.isExempt}|${v.isPartialExempt}` !== `${verdict.isExempt}|${verdict.isPartialExempt}`;
+    },
     // I-25 — 거주 구간을 날수로 이어 붙인 개월로 본체 판정 1회. 과세 → 비과세·부분과세 방향만(Q-26).
     residenceConsolidationDecides: (months) => {
       if (article89Excluded || verdict.isExempt || verdict.isPartialExempt) return false;

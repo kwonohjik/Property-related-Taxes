@@ -90,6 +90,7 @@ import {
 } from "./rural-return-to-farm-facts";
 import { qualifiesRuralHouseApartFromDeadline } from "../transfer-tax-exemption-holding";
 import { nonResidentThreeYearReadingsDiverge } from "./non-resident-holding";
+import { CONVERSION_EXEMPTION_CUTOFF } from "../tax-utils";
 import { POP_DECLINE_71_2_UNCONFIRMED_ID, popDeclineUnconfirmedNotice } from "../transfer-reductions/population-decline-71-2";
 import { NEW_HOUSE_ORIGIN_UNCOLLECTED_ID, NEW_HOUSE_ORIGIN_UNCONFIRMED_ID, NEW_HOUSE_PRESALE_HOLDING_ID } from "./new-house-origin";
 
@@ -115,6 +116,8 @@ export {
 export const NON_RESIDENT_THREE_YEAR_COUNT_ID = "154-8-2-holding-count-start-unverified";
 /** I-25 · Q-26 — 비연속 거주 통산 셈법(구간별 완성 개월 vs 날수 이어 붙임) 확인 필요 */
 export const RESIDENCE_INTERVAL_CONSOLIDATION_ID = "154-1-residence-interval-consolidation-unverified";
+/** 집행기준 89-154-24(주택 사용기간 통산) vs 시행령 §154⑤ 단서(다시 주거용으로 사용한 날부터 · 2024.2.29. 이후 양도) — 기산 독법 확인 필요 */
+export const NON_HOUSING_USE_154_5_READING_ID = "154-5-non-housing-use-reading-unverified";
 
 export const REINHERITANCE_REFERENCE_DATE_ID = "155-2-reinheritance-reference-date-unverified";
 /** 2010.2.18. 전 동거봉양 예외 고지 — 비과세 전제(D-69). */
@@ -172,6 +175,7 @@ export const ERA_UNDETERMINED_IDS = new Set([
   "155-1-roster-pair-one-year-waiver-unverified",
   NON_RESIDENT_THREE_YEAR_COUNT_ID,
   RESIDENCE_INTERVAL_CONSOLIDATION_ID,
+  NON_HOUSING_USE_154_5_READING_ID,
 ]);
 
 const law = (s: string) => `${TRANSFER.ONE_HOUSE_REQUIREMENT}${s}`;
@@ -198,6 +202,8 @@ export interface EraNoticeRelevance {
    */
   /** I-31 — ⑧2호 「3년」을 비거주 기간만으로 센 반사실(통산 불성립)의 본체 판정 결론이 다른가 */
   nonResidentThreeYearReadingDecides?: () => boolean;
+  /** 집행기준 89-154-24 통산 vs §154⑤ 단서 문언(다시 주택이 된 날부터) — 문언대로 센 반사실의 본체 판정 결론이 다른가 */
+  nonHousingUseReadingDecides?: () => boolean;
   /** I-25 — 거주 구간을 날수로 이어 붙여 센 개월이면 과세 → 비과세·부분과세로 바뀌는가(반대 방향은 고지하지 않는다 — Q-26) */
   residenceConsolidationDecides?: (dayShiftedMonths: number) => boolean;
   /**
@@ -468,6 +474,26 @@ export function collectEraUndetermined(
       reason:
         `비거주자였던 기간도 보유기간에 통산했습니다(${TRANSFER.NON_RESIDENT_CONVERSION_154_8_2} — 그 주택에서 거주한 상태로 거주자가 된 경우). ` +
         "이 호의 「3년 이상 계속 보유」를 취득일부터 세어 판정했는데, 비거주자로 보유한 기간만으로 3년을 세면 통산하지 않아 결론이 달라집니다 — " +
+        "정면 해석을 확인하지 못해 확인이 필요합니다.",
+    });
+  }
+
+  /*
+   * 집행기준 89-154-24 — 주택→점포→주택 용도변경은 주택으로 사용한 기간을 통산했다(사용자 결정 2026-12-12). 시행령 §154⑤ 단서(2024.2.29. 시행)는
+   * 「주택이 아닌 건물을 … 주거용으로 사용하거나 공부상의 용도를 주택으로 변경하는 경우 … 사실상 주거용으로 사용한 날부터 양도한 날까지」라
+   * 문언대로면 다시 주택이 된 날부터 센다. 정면 해석례를 확인하지 못했다 — 문언대로 세면 결론이 달라질 때만 확인 필요를 낸다.
+   */
+  if (
+    input.nonHousingUsePeriod &&
+    !input.nonHousingToHousingConversion &&
+    input.transferDate >= CONVERSION_EXEMPTION_CUTOFF &&
+    (relevance?.nonHousingUseReadingDecides?.() ?? true)
+  ) {
+    out.push({
+      id: NON_HOUSING_USE_154_5_READING_ID,
+      reason:
+        "주택 외 용도로 사용한 기간을 보유기간에서 빼고 주택으로 사용한 기간을 통산해 판정했습니다(집행기준 89-154-24). " +
+        `${TRANSFER.ONE_HOUSE_REQUIREMENT}⑤ 단서(2024년 2월 29일 시행)의 문언대로 다시 주거용으로 사용한 날부터 세면 결론이 달라집니다 — ` +
         "정면 해석을 확인하지 못해 확인이 필요합니다.",
     });
   }

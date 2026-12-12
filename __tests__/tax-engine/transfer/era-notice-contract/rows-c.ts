@@ -45,6 +45,13 @@ const nonResident = {
   nonResidentHoldingPeriod: { startDate: D("2019-11-01"), endDate: D("2022-03-15"), residedAtConversion: true },
 };
 
+/** 취득 2015-01-01 · 점포 사용 2020-01-01~2024-01-15 · 거주 0 — 집행기준 89-154-24(주택 사용기간 통산) 입력. 양도일은 셀마다 다르다 */
+const nonHousingUse = {
+  acquisitionDate: D("2015-01-01"),
+  residencePeriodMonths: 0,
+  nonHousingUsePeriod: { startDate: D("2020-01-01"), endDate: D("2024-01-15") },
+};
+
 /** 2022-01-01부터 875일을 다음 날 이어진 10구간으로 — 구간별 완성 개월 합 20, 날수로 이어 붙이면 28 (I-07 anchor I-25) */
 const tenIntervals = [
   ["2022-01-01", "2022-03-28"],
@@ -131,5 +138,12 @@ export const ROWS_C: EraContractRow[] = [
     decidesWhy: "취득 당시 조정 1주택·10구간 거주 20개월 과세 — 날수로 이어 붙이면 28개월이라 비과세로 바뀐다",
     silent: { input: { ...intervals, householdHousingCount: 3 } },
     silentWhy: "같은 10구간이지만 3주택이라 28개월로 세어도 과세(residenceConsolidationDecides 거짓)",
+  },
+  {
+    id: "154-5-non-housing-use-reading-unverified",
+    decides: { input: { ...nonHousingUse, transferDate: D("2025-01-01") } },
+    decidesWhy: "2025-01-01 양도 — 주택 사용기간을 통산하면 약 6년이라 비과세지만 다시 주택이 된 날(2024-01-15)부터 세면 1년 미만이라 과세",
+    silent: { input: { ...nonHousingUse, transferDate: D("2026-02-01") } },
+    silentWhy: "같은 입력이지만 2026-02-01 양도는 다시 주택이 된 날부터 세어도 2년을 채워 어느 독법이든 비과세",
   },
 ];

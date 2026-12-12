@@ -658,6 +658,17 @@ export interface TransferTaxInput {
     residedAtConversion?: boolean;
   };
   /**
+   * 보유 중 **주택 외 용도(점포 등)로 사용한 기간** — 주택을 점포로 용도변경했다가 다시 주택으로 바꿔 양도하는 경우 비과세 보유기간은
+   * 주택으로 사용한 기간만 통산한다(집행기준 89-154-24). 판정 메뉴 전용 입력. 비주택으로 취득한 자산(`nonHousingToHousingConversion`)과는
+   * 함께 쓰지 못한다.
+   */
+  nonHousingUsePeriod?: {
+    /** 주택 외 용도로 용도변경한 날 */
+    startDate: Date;
+    /** 다시 주택으로 용도변경(주거용 사용 개시)한 날 */
+    endDate: Date;
+  };
+  /**
    * §154① 단서 — 1세대1주택 비과세 보유·거주 요건 면제 사유 (소득세법 시행령 §154 ① 단서).
    * 폼은 FLAT(provisoReason 등), API 변환 시 이 nested 객체로 조립. 미지정 시 본문 요건만 판정.
    * 1·2·3호 = 보유+거주 면제, 5호 = 거주만 면제. 거주 충족(1호 5년·3호 1년)은 residencePeriodMonths 재사용.

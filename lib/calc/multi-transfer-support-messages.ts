@@ -33,6 +33,7 @@ export const MULTI_PHD_UNSUPPORTED_MESSAGE = "개별주택가격 미공시 환�
 export const MULTI_FAMILY_BUSINESS_UNSUPPORTED_MESSAGE = "가업상속공제(§97의2④) 의제 취득가액은 단건 계산기에서만 지원됩니다.";
 export const MULTI_COMPANION_UNSUPPORTED_MESSAGE = "한 건 내 다자산 일괄양도는 단건 계산기에서만 지원됩니다.";
 /** API 전용 — 비거주자 사실은 1세대1주택 판정 메뉴만 받는다(화면은 계산기로 넘기지 않는다). */
+export const MULTI_NON_HOUSING_USE_UNSUPPORTED_MESSAGE = "주택 외 용도 사용 기간은 1세대1주택 비과세 판정 메뉴에서만 지원됩니다.";
 export const MULTI_NON_RESIDENT_UNSUPPORTED_MESSAGE = "비거주자 입력은 1세대1주택 비과세 판정 메뉴에서만 지원됩니다.";
 export const MULTI_DEMOLISHED_UNSUPPORTED_MESSAGE = "잔금 전 멸실 특약 입력은 1세대1주택 비과세 판정 메뉴에서만 지원됩니다.";
 export const MULTI_USAGE_CHANGED_UNSUPPORTED_MESSAGE = "잔금 전 용도변경 특약 입력은 1세대1주택 비과세 판정 메뉴에서만 지원됩니다.";
