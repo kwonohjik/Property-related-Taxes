@@ -15,6 +15,7 @@ import { isInstallmentEligible } from "@/lib/tax-engine/credits/installment-paym
 import { isInstallmentSplitEligible } from "@/lib/tax-engine/credits/installment-split";
 import { hasBuildingStdReport } from "@/components/calc/results/BuildingStdPriceReportSection";
 import { hasGiftTwoStreamDetail } from "@/components/calc/results/GiftTwoStreamDetailSection";
+import { isOrdinaryGiftStreamEmpty } from "@/lib/calc/gift-ordinary-stream-empty";
 
 export function buildGiftAvailablePrintIds({
   result,
@@ -48,7 +49,8 @@ export function buildGiftAvailablePrintIds({
   // 결과 합계 totalTaxCredit은 0보다 커도 카드가 null이라 빈 섹션이 인쇄됐다(RO2612 view-gift-05).
   if (result.creditDetail.totalCredit > 0) s.add("tax-credit");
   if (priorGifts.length > 0) s.add("prior-gift");
-  if (result.filingFormRows && result.filingFormRows.length > 0)
+  // 이관 항목뿐이면 일반 증여분 서식 금액이 전부 0원 — 인쇄 선택에서 뺀다(화면 hasFilingFormTable과 같은 술어)
+  if (result.filingFormRows && result.filingFormRows.length > 0 && !isOrdinaryGiftStreamEmpty(items, priorGifts.length))
     s.add("filing-form-10");
   if (items.some((it) => it.businessOpportunityDetail?.form && !it.businessOpportunityDetail.settlement)) s.add("filing-form-10-4");
   if (result.aggregationExcludedDetail) s.add("aggregation-excluded");

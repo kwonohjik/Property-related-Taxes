@@ -11,6 +11,7 @@
  * 설계: docs/02-design/features/selective-print-6tax.ui.design.md §4
  */
 
+import { isOrdinaryGiftStreamEmpty } from "@/lib/calc/gift-ordinary-stream-empty";
 import { FilingForm10PdfPage } from "./GiftFilingForm10PdfDocument";
 import { BoBesshiGiftPdfPages } from "./GiftBusinessOpportunityBesshiPdf";
 import { GiftValuationFormPdfPage } from "./GiftValuationFormPdfDocument";
@@ -64,7 +65,8 @@ export function GiftSelectedBesshiPages({
   const simultaneousResults = (r.simultaneousResults as unknown as GiftTaxResult[] | undefined) ?? [];
 
   // 별지10호 (증여세과세표준신고 및 자진납부계산서)
-  const ff10 = want("filing-form-10") && besshi10Rows.length > 0;
+  // 이관 항목뿐이면 금액이 전부 0원 — 화면·인쇄 가용 id와 같은 술어로 쪽을 싣지 않는다(Q-1)
+  const ff10 = want("filing-form-10") && besshi10Rows.length > 0 && !isOrdinaryGiftStreamEmpty(estateItemsArr, priorGiftsArr.length);
 
   // 별지 제10호의4서식 (§45의4 사업기회) — 화면 GiftTaxResultView와 같이 이관된 첫 항목의 echo를 그린다
   const boItem = want("filing-form-10-4") ? estateItemsArr.find((it) => it.businessOpportunityDetail?.form) : undefined;

@@ -38,6 +38,8 @@
 
 권고안을 먼저 적었다. 단계는 §3 PR 번호.
 
+> **확정 2026-12-13 — Q-1~Q-5 모두 권고안대로(사용자 결정).** Q-6~13은 PR-1~4 착수 때 확정한다. PR-0 구현: 술어 `lib/calc/gift-ordinary-stream-empty.ts` 1곳 + 소비 3곳(화면 `hasFilingFormTable`·`gift-available-print-ids`·`gift-besshi-pages` ff10). 결과뷰 순수 이동은 `GiftTaxResultView`(756→680)만 PR-0에서 했고, `DeemedGiftResultView`(746) 현물출자 블록 이동은 그 파일을 여는 PR-1로 미뤘다(기회주의적 분리 — 지금은 안 열린다).
+
 | Q | 단계 | 질문 | 권고 | 대안 |
 |---|---|---|---|---|
 | **Q-1** | PR-0 | 일반 별지 제10호 0원 표(F-8) | **숨김 + 안내** — 이관 항목이 전부 `deemed_profit`이고 사전증여가 없을 때만, 화면 `hasFilingFormTable`·인쇄 가용 id·PDF 세 곳이 같은 술어(§45의4에도 적용) | 안내만 / 그대로 / 엔진 echo(`ordinaryStreamEmpty`) |
