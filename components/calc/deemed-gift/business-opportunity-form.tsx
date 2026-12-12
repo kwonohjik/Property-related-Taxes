@@ -14,6 +14,7 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { BusinessOpportunitySettlementFields } from "./business-opportunity-settlement-form";
 import { BoStatementFields } from "./business-opportunity-statement-fields";
 import { BoRatioFields } from "./business-opportunity-roster-fields";
+import { BoIdentityFields } from "./business-opportunity-identity-fields";
 import { boRatioSectionSpan } from "./business-opportunity-roster-fields";
 import type { DeemedFormState } from "./shared";
 
@@ -210,6 +211,9 @@ export function BusinessOpportunityFields({ form, set }: Props) {
           정산사업연도(사업기회제공일 이후 2년이 지난 날이 속하는 사업연도)까지의 실제 이익으로 하는 정산(법 §45의4③·영 §34의4⑥)은 위 「정산 신고」를 고르면 계산합니다.
         </p>
       )}
+
+      {/* 별지 제10호의4서식 인적사항 — 표시 전용(계산에 쓰지 않는다). 정산이면 정산 섹션 4장 뒤 */}
+      <BoIdentityFields form={form} set={set} sectionNum={6 + ratioSpan + (settle ? 4 : 0)} />
     </div>
   );
 }

@@ -9,6 +9,7 @@
 import { useState } from "react";
 import type { DeemedGiftResult } from "@/lib/tax-engine/gift-deemed/types";
 import type { GiftTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { BusinessOpportunityIdentity } from "@/lib/tax-engine/gift-deemed/business-opportunity-identity";
 import { boGiftSectionProps, boNeedsSchedule2, boSettlementTaxCells } from "@/lib/calc/gift-deemed-bo-besshi";
 import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggleButton";
 import { BoBesshiMainForm, BoBesshiScheduleB } from "./BusinessOpportunityBesshiForm";
@@ -39,18 +40,18 @@ const titleOf = (form: Form) => {
 };
 
 /** 부표1·2 — 주주 명부로 비율을 계산한 경우만(본표 다음, 부표3 앞) */
-function Roster12({ detail, form }: { detail: Detail; form: Form }) {
+function Roster12({ detail, form, identity }: { detail: Detail; form: Form; identity?: BusinessOpportunityIdentity }) {
   const roster = form.roster;
   if (!roster) return null;
   return (
     <>
-      <BoBesshiSchedule1 detail={detail} form={form} roster={roster} />
-      {boNeedsSchedule2(roster) && <BoBesshiSchedule2 roster={roster} />}
+      <BoBesshiSchedule1 detail={detail} form={form} roster={roster} identity={identity} />
+      {boNeedsSchedule2(roster) && <BoBesshiSchedule2 roster={roster} identity={identity} />}
     </>
   );
 }
 
-export function BoBesshiDeemedSection({ detail }: { detail: Detail }) {
+export function BoBesshiDeemedSection({ detail, identity }: { detail: Detail; identity?: BusinessOpportunityIdentity }) {
   const form = detail.form;
   if (!form) return null;
   const s = detail.settlement;
@@ -66,9 +67,9 @@ export function BoBesshiDeemedSection({ detail }: { detail: Detail }) {
     ];
     return (
       <Shell title={titleOf(form)} testId="bo104-section">
-        <BoBesshiMainForm form={form} phase="settlement" profit={s.profitTotal} dividendDeduction={s.dividendDeduction} value={s.settlementValue} tax={tax} notes={notes} />
-        <Roster12 detail={detail} form={form} />
-        <BoBesshiScheduleB detail={detail} form={form} />
+        <BoBesshiMainForm form={form} phase="settlement" profit={s.profitTotal} dividendDeduction={s.dividendDeduction} value={s.settlementValue} tax={tax} notes={notes} identity={identity} />
+        <Roster12 detail={detail} form={form} identity={identity} />
+        <BoBesshiScheduleB detail={detail} form={form} identity={identity} />
         <BoBesshiSchedule4 detail={detail} form={form} />
       </Shell>
     );
@@ -81,24 +82,25 @@ export function BoBesshiDeemedSection({ detail }: { detail: Detail }) {
         profit={form.years[0]?.profit ?? detail.profit}
         dividendDeduction={detail.dividendDeduction}
         value={detail.preDividendValue - detail.dividendDeduction}
+        identity={identity}
         notes={["㉓~㉞ 세액 칸은 「증여세 계산하기」로 넘긴 증여세 결과 화면의 같은 서식에서 채워집니다."]}
       />
-      <Roster12 detail={detail} form={form} />
-      <BoBesshiScheduleB detail={detail} form={form} />
+      <Roster12 detail={detail} form={form} identity={identity} />
+      <BoBesshiScheduleB detail={detail} form={form} identity={identity} />
       <BoBesshiSchedule4 detail={detail} form={form} />
     </Shell>
   );
 }
 
 /** 증여세 결과 — 마법사 항목이 §45의4 하나뿐일 때만 세액 칸을 채운다(이 서식은 수증자별·수혜법인별) */
-export function BoBesshiGiftSection({ detail, result, singleItem }: { detail: Detail; result: GiftTaxResult; singleItem: boolean }) {
+export function BoBesshiGiftSection({ detail, result, singleItem, identity }: { detail: Detail; result: GiftTaxResult; singleItem: boolean; identity?: BusinessOpportunityIdentity }) {
   const form = detail.form;
   if (!form || detail.settlement) return null;
   return (
     <Shell title={titleOf(form)} testId="bo104-gift-section">
-      <BoBesshiMainForm form={form} {...boGiftSectionProps(detail, result, singleItem)} />
-      <Roster12 detail={detail} form={form} />
-      <BoBesshiScheduleB detail={detail} form={form} />
+      <BoBesshiMainForm form={form} identity={identity} {...boGiftSectionProps(detail, result, singleItem)} />
+      <Roster12 detail={detail} form={form} identity={identity} />
+      <BoBesshiScheduleB detail={detail} form={form} identity={identity} />
       <BoBesshiSchedule4 detail={detail} form={form} />
     </Shell>
   );

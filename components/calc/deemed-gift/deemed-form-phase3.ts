@@ -9,6 +9,8 @@
 import type { ValueIncreaseAcquisitionCause, ValueIncreaseReason } from "@/lib/tax-engine/gift-deemed/types";
 import type { EdPriorGiftRow, EdShareholderRow, RcIntermediaryRow, RcSalesRow, RcShareholderRow, ScIntermediaryRow, ScPriorTxRow, ScShareholderRow } from "./deemed-form-rows";
 import type { ScCounterparty, ScTransactionType } from "@/lib/tax-engine/gift-deemed/types";
+import type { BusinessOpportunityIdentity } from "@/lib/tax-engine/gift-deemed/business-opportunity-identity";
+import { EMPTY_BO_IDENTITY } from "@/lib/tax-engine/gift-deemed/business-opportunity-identity";
 
 export interface DeemedPhase3Fields {
   // ── Phase 3 추정·의제 ──
@@ -242,6 +244,7 @@ export interface DeemedPhase3Fields {
   boRosterHolders: RcShareholderRow[]; // 수혜법인 직접 주주(§45의3 주주 행과 같은 모양 — 배당 칸은 안 쓴다)
   boRosterCorps: RcIntermediaryRow[]; // 간접출자법인·상위 법인(§45의3 노드 행과 같은 모양)
   boRosterDoneeId: string; // 수증자 = boRosterHolders[].id
+  boIdentity: BusinessOpportunityIdentity; // 별지 제10호의4 인적사항(표시 전용 — 계산·API에 쓰지 않는다). 옛 저장 폼에는 없다(`boIdentityOf`)
   boDoneeRatioPct: string; // 수증자 직·간접 주식보유비율(%)
   boDoneeIndirectRatioPct: string; // 그중 간접보유비율(%) — 표시 전용(본표 ⑳·㉒ 직접·간접 행). 빈칸이면 합계 한 칸
   boGroupRatioPct: string; // 지배주주등 합계 주식보유비율(%) — 30% 요건
@@ -452,6 +455,7 @@ export const INITIAL_DEEMED_PHASE3: DeemedPhase3Fields = {
   boRosterHolders: [],
   boRosterCorps: [],
   boRosterDoneeId: "",
+  boIdentity: { ...EMPTY_BO_IDENTITY },
   boDoneeRatioPct: "",
   boDoneeIndirectRatioPct: "",
   boGroupRatioPct: "",

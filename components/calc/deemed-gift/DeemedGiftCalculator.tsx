@@ -189,6 +189,7 @@ export function DeemedGiftCalculator() {
         <DeemedGiftResultView
           result={result}
           onToGiftTax={handleToGiftTax}
+          boIdentity={form.boIdentity}
           selectedDoneeIndex={
             result.type === "specific_corp"
               ? form.scSelectedDoneeIndex

@@ -337,7 +337,7 @@ export function GiftTaxResultView({
       {/* §45의4 사업기회 — 별지 제10호의4서식(당초 신고). 세액 칸은 항목이 이것 하나일 때만 채운다 */}
       {boItem?.businessOpportunityDetail && (
         <PrintSection id="filing-form-10-4" selectedIds={selectedPrintIds}>
-          <BoBesshiGiftSection detail={boItem.businessOpportunityDetail} result={result} singleItem={estateItems.length === 1} />
+          <BoBesshiGiftSection detail={boItem.businessOpportunityDetail} result={result} singleItem={estateItems.length === 1} identity={boItem.businessOpportunityIdentity} />
         </PrintSection>
       )}
 

@@ -728,7 +728,7 @@ export interface BoRosterEcho {
     personId: string;
     personName: string;
     /** 개인이 직접 보유한 법인 → … → 수혜법인에 출자한 법인 */
-    chain: { name: string; stakeInNext: BoRosterFrac }[];
+    chain: { id: string; name: string; stakeInNext: BoRosterFrac }[];
     /** 개인의 첫 법인 지분율 */
     personStake: BoRosterFrac;
     /** 간접보유비율 = 각 단계 직접보유비율의 곱 (영 §34의3②) */

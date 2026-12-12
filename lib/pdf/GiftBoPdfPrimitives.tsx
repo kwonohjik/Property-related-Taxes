@@ -5,6 +5,8 @@
 import React from "react";
 import { View, Text } from "@react-pdf/renderer";
 import { s } from "./besshi-pdf-styles";
+import type { BusinessOpportunityIdentity } from "@/lib/tax-engine/gift-deemed/business-opportunity-identity";
+import { isBoIdentityEmpty } from "@/lib/tax-engine/gift-deemed/business-opportunity-identity";
 
 export const won = (n: number | undefined): string => (n === undefined ? "" : n.toLocaleString("ko-KR"));
 export const pct = (r: { numer: number; denom: number }): string =>
@@ -43,5 +45,10 @@ export function PdfGrid({ head, rows, flex }: { head: string[]; rows: string[][]
   );
 }
 
-export const BO_PDF_BLANK_NOTE = "※ 식별정보(성명·주민등록번호·사업자등록번호·소재지·세무대리인)는 입력이 없어 비워 두었습니다 — 인쇄 후 수기 작성.";
+const BO_PDF_BLANK_NOTE = "※ 식별정보(성명·주민등록번호·사업자등록번호·소재지·세무대리인)는 입력이 없어 비워 두었습니다 — 인쇄 후 수기 작성.";
+const BO_PDF_PARTIAL_NOTE = "※ 입력하지 않은 식별정보 칸은 비워 두었습니다 — 인쇄 후 수기 작성.";
+
+/** 쪽 하단 안내 — 인적사항을 하나라도 입력했으면 「입력하지 않은 칸」으로 바꾼다 */
+export const boPdfBlankNote = (identity: Partial<BusinessOpportunityIdentity> | undefined): string =>
+  isBoIdentityEmpty(identity) ? BO_PDF_BLANK_NOTE : BO_PDF_PARTIAL_NOTE;
 

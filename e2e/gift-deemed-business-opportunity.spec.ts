@@ -196,6 +196,93 @@ test.describe("증여로 보는 경우 — §45의4 사업기회 제공", () => 
     await expect(form.getByTestId("bo104-20-indirect")).toHaveText("4%");
   });
 
+  test("인적사항 — 입력 → 사업기회 결과 서식 ②~⑯ → 증여세 결과 서식 · 증여세 계산 요청 본문에는 주민등록번호가 없다", async ({ page }) => {
+    test.setTimeout(120_000);
+    const RRN = "800101-1234567";
+    const giftBodies: string[] = [];
+    page.on("request", (req) => {
+      if (req.method() === "POST" && /\/api\/calc\/gift(?!-deemed)/.test(req.url())) giftBodies.push(req.postData() ?? "");
+    });
+    await fillBase(page, ["2024", "12", "31"], async (dialog) => {
+      await dialog.getByTestId("bo-id-donee-name").fill("홍길동");
+      await dialog.getByTestId("bo-id-donee-rrn").fill(RRN);
+      await dialog.getByTestId("bo-id-donee-address").fill("서울 중구 세종대로 110");
+      await dialog.getByTestId("bo-id-provider-name").fill("㈜제공 외 1");
+      await dialog.getByTestId("bo-id-provider-bizno").fill("111-11-11111");
+      await dialog.getByTestId("bo-id-beneficiary-name").fill("㈜수혜");
+      await dialog.getByTestId("bo-id-beneficiary-bizno").fill("222-22-22222");
+      await dialog.getByTestId("bo-id-kind-midsize").click();
+      await dialog.getByTestId("bo-id-agent-name").fill("세무법인 가나");
+    });
+    await page.getByTestId("deemed-calc-btn").click();
+    await expect(page.getByTestId("deemed-result-value")).toContainText("900,000,000");
+    // 사업기회 결과 화면의 같은 서식
+    const deemed = page.getByTestId("bo104-section");
+    await deemed.getByRole("button", { name: /펼치기/ }).click();
+    await expect(deemed.getByTestId("bo104-id-②")).toHaveText("홍길동");
+    await expect(deemed.getByTestId("bo104-id-③")).toHaveText(RRN);
+    await expect(deemed.getByTestId("bo104-id-⑥")).toHaveText("㈜제공 외 1");
+    await expect(deemed.getByTestId("bo104-id-⑪")).toHaveText("1.상호[ ], 2.일반[ ], 3.중견[○], 4.중소[ ]");
+    await expect(deemed.getByTestId("bo104b-1")).toHaveText("㈜수혜");
+    // 증여세 마법사로 이관 → 결과
+    await page.getByTestId("deemed-to-wizard").click();
+    await page.waitForURL(/gift-tax/, { timeout: 20_000 });
+    await fillDateAndVerify(page, { year: "2024", month: "12", day: "31" });
+    await page.locator("select").first().selectOption("father");
+    for (let i = 0; i < 3; i++) await page.getByRole("button", { name: /^다음/ }).click();
+    await calcAndWaitResult(page, { taxType: "gift" });
+    const form = page.getByTestId("bo104-gift-section");
+    await form.getByRole("button", { name: /펼치기/ }).click();
+    await expect(form.getByTestId("bo104-id-②")).toHaveText("홍길동");
+    await expect(form.getByTestId("bo104-id-③")).toHaveText(RRN);
+    await expect(form.getByTestId("bo104-id-⑩")).toHaveText("222-22-22222");
+    await expect(form.getByTestId("bo104-id-⑫")).toHaveText("세무법인 가나");
+    await expect(form.getByTestId("bo104-23")).toHaveText("900,000,000");
+    // 증여세 계산 요청은 갔고(비어 있지 않고), 그 본문에 주민등록번호·성명이 없다
+    expect(giftBodies.length).toBeGreaterThan(0);
+    for (const b of giftBodies) {
+      expect(b).not.toContain(RRN);
+      expect(b).not.toContain("홍길동");
+      expect(b).not.toContain("businessOpportunityIdentity");
+    }
+  });
+
+  test("인적사항 × 주주 명부 — 수증자 성명·번호는 명부 행에서, 부표1 ⑦ 번호 칸", async ({ page }) => {
+    test.setTimeout(90_000);
+    await fillBase(page, ["2025", "12", "31"], async (dialog) => {
+      await dialog.getByTestId("bo-ratio-roster").click();
+      const rows: [string, string, string, boolean][] = [
+        ["김일감", "self", "40", false],
+        ["정배우", "relative", "30", false],
+        ["㈜반포", "other", "10", true],
+        ["기타", "other", "20", false],
+      ];
+      for (const [i, [name, rel, pct, corp]] of rows.entries()) {
+        await dialog.getByTestId("bo-rs-add").click();
+        await dialog.getByTestId(`bo-rs-name-${i}`).fill(name);
+        if (corp) await dialog.getByTestId(`bo-rs-kind-${i}`).selectOption("corp");
+        else await dialog.getByTestId(`bo-rs-relation-${i}`).selectOption(rel);
+        await dialog.getByTestId(`bo-rs-direct-${i}`).fill(pct);
+      }
+      await dialog.getByTestId("bo-roster-donee").selectOption({ label: "김일감" });
+      // 명부 모드 — 수증자 성명·주민번호 입력은 없고 명부 행마다 번호 칸이 있다
+      await expect(dialog.getByTestId("bo-id-donee-name")).toHaveCount(0);
+      const nos = dialog.locator('[data-testid^="bo-id-rosterno-"]');
+      await expect(nos).toHaveCount(4);
+      await nos.nth(0).fill("800101-1111111");
+      await nos.nth(2).fill("444-44-44444");
+    });
+    await page.getByTestId("deemed-calc-btn").click();
+    await expect(page.getByTestId("deemed-result-value")).toContainText("900,000,000");
+    const form = page.getByTestId("bo104-section");
+    await form.getByRole("button", { name: /펼치기/ }).click();
+    await expect(form.getByTestId("bo104-id-②")).toHaveText("김일감");
+    await expect(form.getByTestId("bo104-id-③")).toHaveText("800101-1111111");
+    await expect(form.getByTestId("bo101-holder-0-idno")).toHaveText("800101-1111111");
+    await expect(form.getByTestId("bo101-holder-2-idno")).toHaveText("444-44-44444");
+    await expect(form.getByTestId("bo101-holder-1-idno")).toHaveText("");
+  });
+
   test("개시사업연도 2016.1.1.~12.31.(2016 시행본 구간) → 현행과 같은 9억", async ({ page }) => {
     await fillBase(page, ["2016", "12", "31"]);
     await page.getByTestId("deemed-calc-btn").click();

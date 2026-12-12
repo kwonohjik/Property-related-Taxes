@@ -7,6 +7,9 @@
  * 인적사항(주민등록번호·사업자등록번호·소재지)·법인명은 입력이 없어 빈칸으로 둔다(출력 후 수기).
  */
 
+import type { BusinessOpportunityIdentity } from "@/lib/tax-engine/gift-deemed/business-opportunity-identity";
+import { boCorpKindLabel, boIdText, boIdentityOf } from "@/lib/tax-engine/gift-deemed/business-opportunity-identity";
+import { boIdNo } from "@/lib/calc/gift-deemed-bo-identity";
 import type { DeemedGiftResult } from "@/lib/tax-engine/gift-deemed/types";
 import { boNeedsSchedule2 } from "@/lib/calc/gift-deemed-bo-besshi";
 
@@ -44,7 +47,9 @@ function Head({ n, title, sub }: { n: string; title: string; sub?: string }) {
   );
 }
 
-export function BoBesshiSchedule1({ detail, form, roster }: { detail: Detail; form: Form; roster: Roster }) {
+export function BoBesshiSchedule1({ detail, form, roster, identity }: { detail: Detail; form: Form; roster: Roster; identity?: BusinessOpportunityIdentity }) {
+  const idn = boIdentityOf(identity);
+  const T = (v: string) => boIdText(v) || "\u00a0";
   const holders = padTo(roster.holders, 8);
   const persons = [...roster.persons].sort((a, b) => (a.relation === b.relation ? 0 : a.relation === "self" ? -1 : 1));
   const personRows = padTo(persons, MIN_ROWS);
@@ -62,11 +67,11 @@ export function BoBesshiSchedule1({ detail, form, roster }: { detail: Detail; fo
         </thead>
         <tbody>
           <tr>
-            <td className={C}>&nbsp;</td>
-            <td className={C} />
-            <td className={C} />
+            <td className={C} data-testid="bo101-1">{T(idn.beneficiaryName)}</td>
+            <td className={C} data-testid="bo101-2">{T(idn.beneficiaryBizNo)}</td>
+            <td className={C} data-testid="bo101-3">{T(idn.beneficiaryAddress)}</td>
             <td className={C} data-testid="bo101-4">{`${form.fiscalYearEndDate.slice(0, 4)}년 (${detail.fiscalYearMonths}개월)`}</td>
-            <td className={C} />
+            <td className={C} data-testid="bo101-5">{boCorpKindLabel(idn.beneficiaryKind) || "\u00a0"}</td>
           </tr>
         </tbody>
       </table>
@@ -80,7 +85,7 @@ export function BoBesshiSchedule1({ detail, form, roster }: { detail: Detail; fo
           {holders.map((h, i) => (
             <tr key={i} data-testid={`bo101-holder-${i}`}>
               <td className={C} data-testid={`bo101-holder-${i}-name`}>{h?.name ?? " "}</td>
-              <td className={C} />
+              <td className={C} data-testid={`bo101-holder-${i}-idno`}>{boIdNo(idn, h?.id)}</td>
               <td className={C} data-testid={`bo101-holder-${i}-rel`}>{h ? (h.isCorporate ? "법인주주" : REL_TEXT[h.relation]) : ""}</td>
               <td className={NUM} data-testid={`bo101-holder-${i}-ratio`}>{h ? pct(h.direct) : ""}</td>
               <td className={C} data-testid={`bo101-holder-${i}-max`}>{h?.isMax ? "○" : ""}</td>
@@ -103,10 +108,13 @@ export function BoBesshiSchedule1({ detail, form, roster }: { detail: Detail; fo
         <tbody>
           {padTo(direct1, 2).map((p, i) => (
             <tr key={i} data-testid={`bo101-ind-${i}`}>
-              <td className={C} data-testid={`bo101-ind-${i}-corp`}>{p?.chain[0].name ?? " "}</td>
+              <td className={C} data-testid={`bo101-ind-${i}-corp`}>
+                {p?.chain[0].name ?? " "}
+                {boIdNo(idn, p?.chain[0].id) && <span className="block text-micro" data-testid={`bo101-ind-${i}-corp-idno`}>{boIdNo(idn, p?.chain[0].id)}</span>}
+              </td>
               <td className={NUM}>{p ? pct(p.chain[0].stakeInNext) : ""}</td>
               <td className={C}>{p?.personName ?? ""}</td>
-              <td className={C} />
+              <td className={C} data-testid={`bo101-ind-${i}-idno`}>{boIdNo(idn, p?.personId)}</td>
               <td className={NUM}>{p ? pct(p.personStake) : ""}</td>
               <td className={NUM} data-testid={`bo101-ind-${i}-ratio`}>{p ? pct(p.ratio) : ""}</td>
             </tr>
@@ -123,7 +131,7 @@ export function BoBesshiSchedule1({ detail, form, roster }: { detail: Detail; fo
             <th className={TH}>㉢ 지배주주<br />(⑩ 최대주주등 중 직접·간접보유비율이 가장 큰 개인)</th>
             <td className={C} data-testid="bo101-controller">{roster.persons.find((p) => p.id === roster.controllerId)?.name ?? ""}</td>
             <th className={TH}>주민등록번호</th>
-            <td className={C} />
+            <td className={C} data-testid="bo101-controller-idno">{boIdNo(idn, roster.controllerId)}</td>
           </tr>
         </tbody>
       </table>
@@ -140,7 +148,7 @@ export function BoBesshiSchedule1({ detail, form, roster }: { detail: Detail; fo
           {personRows.map((p, i) => (
             <tr key={i} data-testid={`bo101-person-${i}`}>
               <td className={C} data-testid={`bo101-person-${i}-name`}>{p?.name ?? " "}</td>
-              <td className={C} />
+              <td className={C} data-testid={`bo101-person-${i}-idno`}>{boIdNo(idn, p?.id)}</td>
               <td className={C} data-testid={`bo101-person-${i}-rel`}>{p ? (p.relation === "self" ? "지배주주" : "친족") : ""}</td>
               <td className={NUM} data-testid={`bo101-person-${i}-direct`}>{p ? pct(p.direct) : ""}</td>
               <td className={NUM} data-testid={`bo101-person-${i}-indirect`}>{p ? pct(p.indirect) : ""}</td>
@@ -166,8 +174,8 @@ export function BoBesshiSchedule1({ detail, form, roster }: { detail: Detail; fo
         </thead>
         <tbody>
           <tr>
-            <td className={C}>&nbsp;</td>
-            <td className={C} />
+            <td className={C} data-testid="bo101-24">{T(idn.providerName)}</td>
+            <td className={C} data-testid="bo101-25">{T(idn.providerBizNo)}</td>
             <td className={C} />
             <td className={NUM} data-testid="bo101-27">{won(st?.divisionSales)}</td>
             <td className={NUM} data-testid="bo101-28">{division ? won(st?.divisionCostOfSales) : ""}</td>
@@ -179,7 +187,8 @@ export function BoBesshiSchedule1({ detail, form, roster }: { detail: Detail; fo
   );
 }
 
-export function BoBesshiSchedule2({ roster }: { roster: Roster }) {
+export function BoBesshiSchedule2({ roster, identity }: { roster: Roster; identity?: BusinessOpportunityIdentity }) {
+  const idn = boIdentityOf(identity);
   const tiers = [
     { key: "a", label: "ⓐ 수혜법인에 출자한 법인", head: ["⑪ 간접출자법인(법인명)", "⑫ 수혜법인 지분율", "⑬ 주주명", "⑭ 주민등록번호(사업자등록번호)", "⑮ 지분율", "⑯ 간접보유비율(⑫×⑮)"], paths: roster.paths.filter((p) => p.chain.length === 1) },
     { key: "b", label: "ⓑ 2차법인[간접출자법인(ⓐ)에 출자한 법인]", head: ["㉠ 출자법인", "㉡ 간접출자법인 지분율", "㉢ 주주명", "㉣ 주민등록번호(사업자등록번호)", "㉤ 지분율", "㉥ 간접보유비율(⑫×㉡×㉤)"], paths: roster.paths.filter((p) => p.chain.length === 2) },
@@ -201,11 +210,12 @@ export function BoBesshiSchedule2({ roster }: { roster: Roster }) {
                   <tr key={i} data-testid={`bo102-${t.key}-${i}`}>
                     <td className={C} data-testid={`bo102-${t.key}-${i}-corp`}>
                       {p.chain[0].name}
+                      {boIdNo(idn, p.chain[0].id) && <span className="block text-micro" data-testid={`bo102-${t.key}-${i}-corp-idno`}>{boIdNo(idn, p.chain[0].id)}</span>}
                       {p.chain.length > 1 && <span className="block text-micro">{`→ ${p.chain.slice(1).map((c) => c.name).join(" → ")}`}</span>}
                     </td>
                     <td className={NUM} data-testid={`bo102-${t.key}-${i}-stake`}>{pct(p.chain[0].stakeInNext)}</td>
                     <td className={C}>{p.personName}</td>
-                    <td className={C} />
+                    <td className={C} data-testid={`bo102-${t.key}-${i}-idno`}>{boIdNo(idn, p.personId)}</td>
                     <td className={NUM}>{pct(p.personStake)}</td>
                     <td className={NUM} data-testid={`bo102-${t.key}-${i}-ratio`}>{pct(p.ratio)}</td>
                   </tr>
