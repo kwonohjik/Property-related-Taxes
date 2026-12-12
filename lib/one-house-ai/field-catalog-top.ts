@@ -80,6 +80,20 @@ export const ONE_HOUSE_FIELD_CATALOG_TOP = [
     when: "demolishedBeforeBalance = true",
   },
   {
+    path: "usageChangedBeforeBalance",
+    kind: "boolean",
+    label: "매매특약에 따라 잔금청산 전에 주택을 주택 외 용도(상가 등)로 용도변경합니다",
+    hint: "매매계약 특약으로 잔금청산 전에 주택 전부를 상가 등 주택 외 용도로 바꿨으면 켠다. 2022.10.21.~2025.2.27. 체결한 계약은 양도일 현황으로 판정해 주택 양도로 보지 않고, 그 전·2025.2.28. 이후 계약은 매매계약일 현재 주택으로 판정한다(UI 안내 — 기획재정부 재산세제과-1322 · 소득세법 시행령 §154① 괄호). 멸실 특약과 함께 켤 수 없다.",
+    when: "asset.assetKind = housing",
+  },
+  {
+    path: "usageChangedBeforeBalanceContractDate",
+    kind: "date",
+    label: "매매계약일",
+    hint: "용도변경 특약이 있는 매매계약의 체결일.",
+    when: "usageChangedBeforeBalance = true",
+  },
+  {
     path: "isUnregistered",
     kind: "boolean",
     label: "미등기 양도자산입니다",

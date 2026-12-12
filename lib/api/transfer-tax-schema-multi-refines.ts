@@ -27,6 +27,7 @@ import { MULTI_RELATED_PARTY_PRICE_UNSUPPORTED_MESSAGE } from "@/lib/calc/relate
 import { RELATED_PARTY_PRICE_BODY_KEYS } from "@/lib/calc/related-party-price-scope";
 import { MULTI_NON_RESIDENT_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { MULTI_DEMOLISHED_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
+import { MULTI_USAGE_CHANGED_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { MULTI_RATE_SPECIAL_REDUCTION_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { MULTI_NEW_HOUSING_PRE_2016_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { isMultiSupportedNewHousingReduction } from "@/lib/calc/multi-transfer-support-messages";
@@ -81,6 +82,7 @@ export const MULTI_REJECT_RULES: Record<string, (v: unknown, data?: Record<strin
   nonResidentHoldingPeriod: whenPresent(MULTI_NON_RESIDENT_UNSUPPORTED_MESSAGE),
   // 잔금 전 멸실 특약(판정 메뉴 전용, 결정 #46) — 다건 ⑭는 옮기지 않는다.
   demolishedBeforeBalance: whenPresent(MULTI_DEMOLISHED_UNSUPPORTED_MESSAGE),
+  usageChangedBeforeBalance: whenPresent(MULTI_USAGE_CHANGED_UNSUPPORTED_MESSAGE),
   familyBusinessInheritance: whenPresent(MULTI_FAMILY_BUSINESS_UNSUPPORTED_MESSAGE),
   // ⑭는 감면을 매핑하지만 합산이 §98계 세율 특칙을 잃는다 — 단건 83,500,000 ↔ 다건 141,060,000
   // (anchor `multi-block-reason-rate-special`). ⑧과 같은 집합(ALL_INCOME_DEDUCTION_IDS)을 막는다.

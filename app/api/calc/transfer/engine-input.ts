@@ -326,6 +326,10 @@ export function buildTransferEngineInput(
     demolishedBeforeBalance: data.demolishedBeforeBalance
       ? { contractDate: toDate(data.demolishedBeforeBalance.contractDate, "demolishedBeforeBalance.contractDate") }
       : undefined,
+    // ⑭ 잔금 전 용도변경 특약 — 판정 메뉴 전용 입력(date-coerce)
+    usageChangedBeforeBalance: data.usageChangedBeforeBalance
+      ? { contractDate: toDate(data.usageChangedBeforeBalance.contractDate, "usageChangedBeforeBalance.contractDate") }
+      : undefined,
     nonResidentHoldingPeriod: data.nonResidentHoldingPeriod
       ? {
           startDate: toOptionalDate(data.nonResidentHoldingPeriod.startDate),

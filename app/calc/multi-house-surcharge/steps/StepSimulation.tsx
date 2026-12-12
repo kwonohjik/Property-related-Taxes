@@ -19,6 +19,7 @@ import { simulationShortTermNote } from "@/lib/tax-engine/multi-house-surcharge-
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import {
   SIMULATION_DEMOLISHED_TEXT,
+  SIMULATION_USAGE_CHANGED_TEXT,
   SIMULATION_NON_RESIDENT_TEXT,
   SIMULATION_NOT_PURCHASE_HOUSING_TEXT,
   SIMULATION_REDEV_MEMBER_NOTICE,
@@ -36,6 +37,7 @@ const SERVER_UNSUPPORTED_TEXT: Record<Extract<SurchargeSimulation, { status: "un
   not_purchase_housing: SIMULATION_NOT_PURCHASE_HOUSING_TEXT,
   non_resident: SIMULATION_NON_RESIDENT_TEXT,
   demolished_before_balance: SIMULATION_DEMOLISHED_TEXT,
+  usage_changed_before_balance: SIMULATION_USAGE_CHANGED_TEXT,
 };
 
 type Props = {

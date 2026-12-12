@@ -6,6 +6,7 @@
  */
 import { parseAmount } from "./number-parse";
 import { judgmentDemolishedStatusRuleApplies } from "./one-house-demolished";
+import { judgmentUsageChangedStatusRuleApplies } from "./one-house-usage-changed";
 import { judgmentSimulationOwnershipRatio } from "./judgment-ownership-share";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes/transfer";
 import { REDEVELOPMENT } from "@/lib/tax-engine/legal-codes/transfer-redevelopment";
@@ -46,6 +47,10 @@ export const SIMULATION_NON_RESIDENT_TEXT =
 export const SIMULATION_DEMOLISHED_TEXT =
   "잔금 전 멸실 특약(2022.12.20. 이후 계약)은 양도 대상을 토지로 보아 주택 세액을 비교하지 않습니다 — 양도세 계산기에서 양도 대상을 「단순토지」로 입력해 확인하세요(비사업용 토지 여부는 확인 필요).";
 
+/** 잔금 전 용도변경 특약(2022.10.21.~2025.2.27. 계약)은 양도일 현재 주택이 아닌 건물의 양도로 본다(재산세제과-1322). */
+export const SIMULATION_USAGE_CHANGED_TEXT =
+  "잔금 전 용도변경 특약(2022.10.21.~2025.2.27. 계약)은 양도 대상을 주택이 아닌 건물로 보아 주택 세액을 비교하지 않습니다 — 양도세 계산기에서 양도 대상을 「상업용건물·오피스텔」로 입력해 확인하세요.";
+
 /**
  * MHS2612-MS-27 — ⑤ 입력 카드의 고정 안내(O-23 안 A: 판정 폼에 원조합원 표식 칸을 두지 않는다).
  * 「계산하지 않는다」는 사실이 아니다 — 이 경로는 실제로 계산한다(status computed). 청산금 납부·수령 여부는 판정 폼이 모르므로 조건문으로 쓴다.
@@ -70,9 +75,10 @@ export function surchargeSimulationUnsupportedReason(form: OneHouseJudgmentFormD
   if (primary.acquisitionCause !== "purchase") {
     return SIMULATION_NOT_PURCHASE_HOUSING_TEXT;
   }
-  // MHS2612-MS-17 — 서버(`surcharge-simulation.ts`)와 같은 순서: 주택 아님 → 상속·증여 → 비거주자 → 멸실
+  // MHS2612-MS-17 — 서버(`surcharge-simulation.ts`)와 같은 순서: 주택 아님 → 상속·증여 → 비거주자 → 멸실 → 용도변경
   if (form.transferorNonResident === true) return SIMULATION_NON_RESIDENT_TEXT;
   if (judgmentDemolishedStatusRuleApplies(form)) return SIMULATION_DEMOLISHED_TEXT;
+  if (judgmentUsageChangedStatusRuleApplies(form)) return SIMULATION_USAGE_CHANGED_TEXT;
   return null;
 }
 

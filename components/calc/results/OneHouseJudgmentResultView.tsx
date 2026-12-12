@@ -34,6 +34,7 @@ import { oneRightClauseNaYears } from "@/lib/tax-engine/data/one-right-requireme
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { RENTAL_155_22_EXCEPTIONS_LONG } from "@/lib/calc/rental-155-22-exceptions";
 import { DEMOLISHED_BEFORE_BALANCE_UNMET_ID } from "@/lib/tax-engine/data/demolished-before-balance-era";
+import { USAGE_CHANGED_BEFORE_BALANCE_UNMET_ID } from "@/lib/tax-engine/data/usage-changed-before-balance-era";
 import { countExclusionHouseRef, type HouseRefRow } from "@/components/calc/results/transfer/count-exclusion-house-ref";
 
 
@@ -503,6 +504,12 @@ export function OneHouseJudgmentResultView({ result, onCalculateTax, transferDat
             <p className="text-sm text-muted-foreground" data-testid="one-house-to-calculator-demolished-note">
               잔금청산 전 멸실 특약은 이 판정에만 반영됩니다. 계산기에서는 양도 대상이 <b>주택으로 다시 판정</b>되니,
               잔금청산일 현재 나대지로 양도하는 것으로 계산하려면 계산기에서 양도 대상을 <b>단순토지</b>로 입력하세요.
+            </p>
+          )}
+          {judgment.unmetExceptions.some((u) => u.id === USAGE_CHANGED_BEFORE_BALANCE_UNMET_ID) && (
+            <p className="text-sm text-muted-foreground" data-testid="one-house-to-calculator-usage-changed-note">
+              잔금청산 전 용도변경 특약은 이 판정에만 반영됩니다. 계산기에서는 양도 대상이 <b>주택으로 다시 판정</b>되니,
+              잔금청산일 현재 주택이 아닌 건물로 양도하는 것으로 계산하려면 계산기에서 양도 대상을 <b>상업용건물·오피스텔</b>로 입력하세요.
             </p>
           )}
           <CtaButton data-testid="one-house-to-calculator" onClick={onCalculateTax}>

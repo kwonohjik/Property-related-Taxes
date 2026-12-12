@@ -87,6 +87,7 @@ describe("D-25 계산기 route — 판정 메뉴 전용 키 400", () => {
   it.each([
     ["transferorNonResidentAtTransfer", true],
     ["demolishedBeforeBalance", { contractDate: "2023-01-01" }],
+    ["usageChangedBeforeBalance", { contractDate: "2023-01-01" }],
   ] as const)("%s", async (key, value) => {
     const r = await calc({ [key]: value });
     expect(r.status).toBe(400);

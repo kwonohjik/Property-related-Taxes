@@ -627,6 +627,12 @@ export interface TransferTaxInput {
    */
   demolishedBeforeBalance?: { contractDate: Date };
   /**
+   * 매매특약에 따라 **잔금청산 전에 주택을 주택 외 용도로 용도변경**했다 — 판정 메뉴 전용 입력(계산기는 받지 않는다, 집행기준 89-154-3).
+   * 2022-10-21 ~ 2025-02-27 계약이면 양도일 현황으로 판정해 주택 양도가 아니다(기획재정부 재산세제과-1322). 그 밖은 매매계약일 현재.
+   * `one-house/usage-changed-before-balance.ts`.
+   */
+  usageChangedBeforeBalance?: { contractDate: Date };
+  /**
    * §154① **보유기간 기산일** override — 1세대1주택 판정 서브트리 전용(양도 자산 입력이 아니라 **엔진이 채운다**).
    *
    * 토지만 출자한 원조합원의 완공APT는 보유기간을 **사용승인서 교부일**부터 센다 — 「소득세법 시행령」

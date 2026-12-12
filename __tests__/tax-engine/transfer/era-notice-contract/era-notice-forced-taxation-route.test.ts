@@ -1,5 +1,5 @@
 /**
- * I-26 — 판정 뒤 강제 과세 route 짝. 판정 메뉴 파이프라인(`runOneHouseJudgmentPipeline`)은 본체 판정 뒤에 비거주자(6.7)·잔금 전 멸실(6.8)·
+ * I-26 — 판정 뒤 강제 과세 route 짝. 판정 메뉴 파이프라인(`runOneHouseJudgmentPipeline`)은 본체 판정 뒤에 비거주자(6.7)·잔금 전 멸실(6.8)·잔금 전 용도변경(6.85)·
  * 토지만 본인 다른 세대(6.9)로 비과세를 거둔다. 비과세를 전제로 낸 판정 보류 고지는 그때 함께 거둬야 한다(`revoke-exemption.ts` — D-37·D-69 ·
  * I-26에서 2002 경과조치 고지를 더함). 계약 표의 「결론을 가르는 셀」(비과세)에 강제 과세 사실 하나만 더한다.
  */
@@ -25,6 +25,7 @@ const ids = (j: ReturnType<typeof run>) => j.undetermined.map((u) => u.id);
 const PAIRS: [string, Partial<TransferTaxInput>, string, Partial<TransferTaxInput>][] = [
   ["6.7 비거주자", cellOf(ROWS_D, "155-2-reinheritance-reference-date-unverified"), "155-2-reinheritance-reference-date-unverified", { transferorNonResidentAtTransfer: true }],
   ["6.8 잔금 전 멸실", cellOf(ROWS_D, "155-1-new-house-origin-uncollected"), "155-1-new-house-origin-uncollected", { demolishedBeforeBalance: { contractDate: new Date("2023-06-01") } }],
+  ["6.85 잔금 전 용도변경", cellOf(ROWS_D, "155-1-new-house-origin-uncollected"), "155-1-new-house-origin-uncollected", { usageChangedBeforeBalance: { contractDate: new Date("2023-06-01") } }],
   ["6.9 토지만 본인 · 건물 소유자 다른 세대", cellOf(ROWS_B, "155-1-2002-transition-unverified"), "155-1-2002-transition-unverified", { selfOwns: "land_only", buildingOwnerSameHousehold: false }],
 ];
 
