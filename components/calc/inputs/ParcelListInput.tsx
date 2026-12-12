@@ -12,6 +12,7 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import type { ParcelFormItem } from "@/lib/stores/calc-wizard-store";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { multiplyByArea } from "@/lib/tax-engine/area-utils";
+import { resolveAcqAreaForStdPrice } from "@/lib/calc/transfer-tax-api-helpers";
 
 interface ParcelListInputProps {
   parcels: ParcelFormItem[];
@@ -135,11 +136,12 @@ export function ParcelListInput({ parcels, totalTransferPrice, onChange, showExp
         const scenario = p.areaScenario ?? "partial";
         const effArea = calcExchangeEffectiveArea(p);
 
-        // 개산공제 계산에 쓸 취득면적: 감환지면 의제값, 아니면 acquisitionArea
+        // 개산공제 계산에 쓸 취득면적: 감환지면 의제값, 아니면 ④ API 변환과 같은 규칙(일부 양도는 양도분 면적).
+        // `scenario`를 명시 주입한다 — 필지 기본값은 "partial"인데 헬퍼 기본값은 "same"이다.
         const acqAreaForPreview =
           scenario === "reduction"
             ? (effArea ?? 0)
-            : parseFloat(p.acquisitionArea) || 0;
+            : resolveAcqAreaForStdPrice({ ...p, areaScenario: scenario }) ?? 0;
 
         return (
           <Card key={p.id} className="border">
