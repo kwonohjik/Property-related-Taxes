@@ -12,6 +12,7 @@ import type { GiftTaxResult } from "@/lib/tax-engine/types/inheritance-gift.type
 import { boInitialTaxCellsFromGift, boSettlementTaxCells } from "@/lib/calc/gift-deemed-bo-besshi";
 import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggleButton";
 import { BoBesshiMainForm, BoBesshiScheduleB } from "./BusinessOpportunityBesshiForm";
+import { BoBesshiSchedule4 } from "./BusinessOpportunityBesshiSchedule4";
 
 type Detail = NonNullable<DeemedGiftResult["businessOpportunityDetail"]>;
 
@@ -28,7 +29,8 @@ function Shell({ title, testId, children }: { title: string; testId: string; chi
   );
 }
 
-const TITLE = "신고서 양식 — 별지 제10호의4서식(본표)·부표 3";
+const titleOf = (form: { years: { statement?: unknown }[] }) =>
+  `신고서 양식 — 별지 제10호의4서식(본표)·부표 3${form.years.some((y) => y.statement) ? "·4" : ""}`;
 
 export function BoBesshiDeemedSection({ detail }: { detail: Detail }) {
   const form = detail.form;
@@ -45,14 +47,15 @@ export function BoBesshiDeemedSection({ detail }: { detail: Detail }) {
       ...(s.concurrent45_3Profit !== undefined ? ["㉓·㉔는 §45의3 동시적용연도 이익과 비교한 세액 계산 기준 금액입니다(기획재정부 재산세제과-882)."] : []),
     ];
     return (
-      <Shell title={TITLE} testId="bo104-section">
+      <Shell title={titleOf(form)} testId="bo104-section">
         <BoBesshiMainForm form={form} phase="settlement" profit={s.profitTotal} dividendDeduction={s.dividendDeduction} value={s.settlementValue} tax={tax} notes={notes} />
         <BoBesshiScheduleB detail={detail} form={form} />
+        <BoBesshiSchedule4 detail={detail} form={form} />
       </Shell>
     );
   }
   return (
-    <Shell title={TITLE} testId="bo104-section">
+    <Shell title={titleOf(form)} testId="bo104-section">
       <BoBesshiMainForm
         form={form}
         phase="initial"
@@ -62,6 +65,7 @@ export function BoBesshiDeemedSection({ detail }: { detail: Detail }) {
         notes={["㉓~㉞ 세액 칸은 「증여세 계산하기」로 넘긴 증여세 결과 화면의 같은 서식에서 채워집니다."]}
       />
       <BoBesshiScheduleB detail={detail} form={form} />
+        <BoBesshiSchedule4 detail={detail} form={form} />
     </Shell>
   );
 }
@@ -75,7 +79,7 @@ export function BoBesshiGiftSection({ detail, result, singleItem }: { detail: De
     ? []
     : ["이 계산에는 사업기회 증여의제이익 말고 다른 증여도 있어 ㉓~㉞ 세액 칸을 비워 두었습니다 — 이 서식은 수증자별·수혜법인별로 따로 작성합니다."];
   return (
-    <Shell title={TITLE} testId="bo104-gift-section">
+    <Shell title={titleOf(form)} testId="bo104-gift-section">
       <BoBesshiMainForm
         form={form}
         phase="initial"
@@ -86,6 +90,7 @@ export function BoBesshiGiftSection({ detail, result, singleItem }: { detail: De
         notes={notes}
       />
       <BoBesshiScheduleB detail={detail} form={form} />
+        <BoBesshiSchedule4 detail={detail} form={form} />
     </Shell>
   );
 }

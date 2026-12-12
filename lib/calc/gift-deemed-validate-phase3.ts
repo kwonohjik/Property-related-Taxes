@@ -30,6 +30,7 @@ import { resolveExcessDividendEraExclusion } from "@/lib/tax-engine/gift-deemed/
 import { resolveExcessDividendIncomeTaxMode } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import type { DeemedFormState, EdShareholderRow } from "@/components/calc/deemed-gift/shared";
+import { boStatementFormError } from "./gift-deemed-bo-statement";
 import { validatePriorSameClauseRows } from "./gift-deemed-43-2";
 import { psuIsCollateral } from "./gift-deemed-psu";
 import { validateExcessDividendPriorGifts } from "./gift-deemed-excess-dividend-prior";
@@ -208,7 +209,10 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
         providerOwnedByBeneficiary50: form.boProviderOwnedByBeneficiary50,
       });
       if (era) return era;
-      if (form.boProfitMode === "division") {
+      if (form.boProfitInputMode === "statement") {
+        const stErr = boStatementFormError(form.boProfitMode, form.boTotalSales, form.boDivisionSales, form.boStatement);
+        if (stErr) return stErr;
+      } else if (form.boProfitMode === "division") {
         if (form.boDivisionProfit.trim() === "") return "세무조정 후 사업부문 영업이익을 입력하세요 (손실이면 0)";
       } else {
         if (form.boTotalOperatingProfit.trim() === "") return "세무조정 후 전체 영업이익을 입력하세요 (손실이면 0)";
@@ -590,7 +594,10 @@ function validateBoSettlement(form: DeemedFormState, months: number): string | n
   const sales = form.boProfitMode === "sales_ratio";
   for (let i = 0; i < form.boSettleYears.length; i++) {
     const y = form.boSettleYears[i];
-    if (sales) {
+    if (form.boProfitInputMode === "statement") {
+      const stErr = boStatementFormError(form.boProfitMode, y.totalSales, y.divisionSales, y.statement, `정산 사업연도 ${i + 1}행의 `);
+      if (stErr) return stErr;
+    } else if (sales) {
       if (y.totalOperatingProfit.trim() === "") return `정산 사업연도 ${i + 1}행의 세무조정 후 전체 영업이익을 입력하세요 (손실이면 0)`;
       if (parseAmount(y.totalSales) <= 0) return `정산 사업연도 ${i + 1}행의 전체 매출액을 입력하세요`;
       if (parseAmount(y.divisionSales) > parseAmount(y.totalSales)) return `정산 사업연도 ${i + 1}행의 부문 매출액이 전체 매출액보다 클 수 없습니다`;

@@ -12,6 +12,7 @@ import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { BO_SETTLEMENT_MAX_YEARS } from "@/lib/tax-engine/gift-deemed/business-opportunity-settlement";
 import { makeBoSettleYearRow, type BoSettleYearRow } from "./deemed-form-phase3";
+import { BoStatementFields } from "./business-opportunity-statement-fields";
 import type { DeemedFormState } from "./shared";
 
 type SetFn = (patch: Partial<DeemedFormState>) => void;
@@ -55,7 +56,17 @@ export function BusinessOpportunitySettlementFields({ form, set, firstSection }:
             <FieldCard label="사업연도 월 수" hint="1~12 — 앞 사업연도 다음 날부터 이어져야 합니다" unit="개월">
               <DecimalInput value={r.months} onChange={(v) => patchRow(r.id, { months: v })} data-testid={`bo-year-${i}-months`} />
             </FieldCard>
-            {isSales ? (
+            {form.boProfitInputMode === "statement" ? (
+              <BoStatementFields
+                mode={form.boProfitMode}
+                totalSales={r.totalSales}
+                divisionSales={r.divisionSales}
+                statement={r.statement}
+                onSales={(p) => patchRow(r.id, p)}
+                onStatement={(next) => patchRow(r.id, { statement: next })}
+                testPrefix={`bo-year-${i}-st`}
+              />
+            ) : isSales ? (
               <>
                 <CurrencyInput
                   label="세무조정 후 전체 영업이익"

@@ -653,6 +653,8 @@ export interface BusinessOpportunityInput {
   divisionSales?: number;
   /** sales_ratio: 전체 매출액(원) */
   totalSales?: number;
+  /** 손익 명세(부표4·부표3 ⑥⑦·⑬⑭) — 있으면 이익을 여기서 계산한다 */
+  statement?: BoProfitStatement;
   /** 수혜법인 법인세 산출세액(법인세법 §55의2 토지등 양도소득 법인세 제외, 원) — 영 §34의4④1호 */
   corpTaxComputed: number;
   /** 법인세액의 공제·감면액(원) — 영 §34의4④1호 */
@@ -684,6 +686,30 @@ export interface BusinessOpportunityInput {
   settlement?: BusinessOpportunitySettlementInput;
 }
 
+/**
+ * §45의4 수혜법인 손익 명세 — 별지 제10호의4서식 부표4(부문별 영업이익 명세서)와 부표3 ⑥⑦(나) · ⑬⑭(나-1).
+ * 있으면 이익을 여기서 계산한다(직접 입력한 `divisionProfit`·`totalOperatingProfit`·매출액은 쓰지 않는다):
+ * - division(나-1): ⑬ 부문 영업이익 = 부문 매출 − 부문 매출원가 − 부문 판매관리비, ⑮ = ⑬ + 세무조정(+) − 세무조정(−)
+ * - sales_ratio(나): ⑥ 전체 영업이익 = 총매출 − 총매출원가 − 판매관리비, ⑧ = ⑥ + 세무조정(+) − 세무조정(−), ⑨ 부문 매출 · ⑩ 총매출
+ * 세무조정은 영 §34의4③이 열거한 법인세법 §23·§33·§34·§40·§41·같은 법 시행령 §44의2·§74 사항.
+ */
+export interface BoProfitStatement {
+  /** 부표4 1. 총매출액 */
+  totalSales: number;
+  /** 부표4 2. 총매출원가 */
+  totalCostOfSales: number;
+  /** 부표4 4. 판매관리비 */
+  totalSga: number;
+  /** 부표4 1. 부문별 총매출액(사업기회를 제공받은 부문) */
+  divisionSales: number;
+  /** 부표4 2. 부문별 매출원가 · 4. 부문별 판매관리비 — division(나-1)에서만 */
+  divisionCostOfSales?: number;
+  divisionSga?: number;
+  /** 세무조정 가산(+) · 차감(−) — 나-1이면 ⑭(부문 영업이익), 나이면 ⑦(전체 영업이익) */
+  adjustmentPlus: number;
+  adjustmentMinus: number;
+}
+
 /** §45의4③ 정산 — 개시사업연도 다음 사업연도부터 정산사업연도까지 한 행씩 */
 export interface BusinessOpportunityYear {
   /** 사업연도 종료일 */
@@ -692,6 +718,8 @@ export interface BusinessOpportunityYear {
   months: number;
   /** 수혜법인 이익 — 개시사업연도와 같은 `profitMode`로 읽는다(영 §34의4③) */
   divisionProfit?: number;
+  /** 손익 명세 — 있으면 이익을 여기서 계산(`BoProfitStatement`) */
+  statement?: BoProfitStatement;
   totalOperatingProfit?: number;
   divisionSales?: number;
   totalSales?: number;

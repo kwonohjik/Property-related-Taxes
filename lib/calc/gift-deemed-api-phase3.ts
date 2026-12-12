@@ -17,6 +17,7 @@ import { sameClauseFields } from "./gift-deemed-43-2";
 import { psuIsCollateral } from "./gift-deemed-psu";
 import { listingFactsFromForm } from "./gift-deemed-listing-facts";
 import type { DeemedFormState } from "@/components/calc/deemed-gift/shared";
+import { buildBoStatement } from "./gift-deemed-bo-statement";
 import { buildRcIntermediaryCorps } from "./gift-deemed-rc-graph-gate";
 import { isRcGraphVisible } from "./gift-deemed-rc-graph-gate";
 import { isRcSec14Visible } from "./gift-deemed-rc-graph-gate";
@@ -453,6 +454,7 @@ export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput |
     case "business_opportunity": {
       const sales = form.boProfitMode === "sales_ratio";
       const settle = form.boCalcMode === "settlement";
+      const byStatement = form.boProfitInputMode === "statement";
       // 정산 모드에서는 당초 배당 공제(영 ⑤)를 싣지 않는다 — 정산은 영 ⑥(합계 배당·사업연도별 배당가능이익)만 쓴다
       const dividendOn = !settle && form.boShowDividend && parseAmount(form.boDividendIncome) > 0;
       const settleDividendOn = settle && form.boSettleShowDividend && parseAmount(form.boSettleDividendIncome) > 0;
@@ -462,13 +464,16 @@ export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput |
         ...(form.giftDate ? { fiscalYearEndDate: form.giftDate } : {}),
         fiscalYearMonths: parseAmount(form.boFiscalYearMonths),
         profitMode: form.boProfitMode,
-        ...(sales
-          ? {
-              totalOperatingProfit: parseAmount(form.boTotalOperatingProfit),
-              divisionSales: parseAmount(form.boDivisionSales),
-              totalSales: parseAmount(form.boTotalSales),
-            }
-          : { divisionProfit: parseAmount(form.boDivisionProfit) }),
+        // 손익 명세면 이익 칸 대신 명세만 싣는다 — 엔진이 이익을 계산한다(boEffectiveProfitFields)
+        ...(byStatement
+          ? { statement: buildBoStatement(form.boProfitMode, form.boTotalSales, form.boDivisionSales, form.boStatement) }
+          : sales
+            ? {
+                totalOperatingProfit: parseAmount(form.boTotalOperatingProfit),
+                divisionSales: parseAmount(form.boDivisionSales),
+                totalSales: parseAmount(form.boTotalSales),
+              }
+            : { divisionProfit: parseAmount(form.boDivisionProfit) }),
         corpTaxComputed: parseAmount(form.boCorpTaxComputed),
         corpTaxCredits: parseAmount(form.boCorpTaxCredits),
         corpIncome: parseAmount(form.boCorpIncome),
@@ -493,13 +498,15 @@ export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput |
                 years: form.boSettleYears.map((y) => ({
                   fiscalYearEndDate: y.endDate,
                   months: parseAmount(y.months),
-                  ...(sales
-                    ? {
-                        totalOperatingProfit: parseAmount(y.totalOperatingProfit),
-                        divisionSales: parseAmount(y.divisionSales),
-                        totalSales: parseAmount(y.totalSales),
-                      }
-                    : { divisionProfit: parseAmount(y.divisionProfit) }),
+                  ...(byStatement
+                    ? { statement: buildBoStatement(form.boProfitMode, y.totalSales, y.divisionSales, y.statement) }
+                    : sales
+                      ? {
+                          totalOperatingProfit: parseAmount(y.totalOperatingProfit),
+                          divisionSales: parseAmount(y.divisionSales),
+                          totalSales: parseAmount(y.totalSales),
+                        }
+                      : { divisionProfit: parseAmount(y.divisionProfit) }),
                   corpTaxComputed: parseAmount(y.corpTaxComputed),
                   corpTaxCredits: parseAmount(y.corpTaxCredits),
                   corpIncome: parseAmount(y.corpIncome),

@@ -73,7 +73,7 @@ export const GIFT_PRINT_SECTIONS: GiftPrintSectionGroup[] = [
     children: [
       // PR-B2: GiftFilingForm10PdfDocument react-pdf 포팅 완료 → pdf 승격
       { id: "filing-form-10", label: "별지 제10호서식 (건 0)", channel: SCREEN_PDF },
-      { id: "filing-form-10-4", label: "별지 제10호의4서식·부표3 (§45의4 사업기회)", channel: SCREEN },
+      { id: "filing-form-10-4", label: "별지 제10호의4서식·부표3·4 (§45의4 사업기회)", channel: SCREEN },
       { id: "simultaneous-filing-10", label: "동시증여 별지 제10호서식 (건 1..N)", channel: SCREEN },
       // PR-B2: GiftValuationFormPdfDocument 신규 완료 → pdf 승격
       { id: "valuation-form", label: "증여재산 및 평가명세서 (부표1)", channel: SCREEN_PDF },

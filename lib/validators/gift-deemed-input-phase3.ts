@@ -365,6 +365,17 @@ export const relatedCorpSchema = z.object({
     )
     .min(1),
 });
+// §45의4 손익 명세(부표4·부표3 ⑥⑦·⑬⑭) — 있으면 엔진이 이익을 여기서 계산한다(`boEffectiveProfitFields`)
+const boStatementSchema = z.object({
+  totalSales: z.number().int().min(0),
+  totalCostOfSales: z.number().int().min(0),
+  totalSga: z.number().int().min(0),
+  divisionSales: z.number().int().min(0),
+  divisionCostOfSales: z.number().int().min(0).optional(),
+  divisionSga: z.number().int().min(0).optional(),
+  adjustmentPlus: z.number().int().min(0),
+  adjustmentMinus: z.number().int().min(0),
+});
 // §45의4 사업기회 제공 — 순수 z.object(필수·시기 차단은 required-refines ⑫에서)
 export const businessOpportunitySchema = z.object({
   type: z.literal("business_opportunity"),
@@ -376,6 +387,7 @@ export const businessOpportunitySchema = z.object({
   totalOperatingProfit: z.number().int().optional(),
   divisionSales: z.number().int().min(0).optional(),
   totalSales: z.number().int().min(0).optional(),
+  statement: boStatementSchema.optional(),
   corpTaxComputed: z.number().int().min(0),
   corpTaxCredits: z.number().int().min(0),
   corpIncome: z.number().int(),
@@ -402,6 +414,7 @@ export const businessOpportunitySchema = z.object({
             totalOperatingProfit: z.number().int().optional(),
             divisionSales: z.number().int().min(0).optional(),
             totalSales: z.number().int().min(0).optional(),
+            statement: boStatementSchema.optional(),
             corpTaxComputed: z.number().int().min(0),
             corpTaxCredits: z.number().int().min(0),
             corpIncome: z.number().int(),

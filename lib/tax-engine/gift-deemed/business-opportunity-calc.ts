@@ -5,12 +5,30 @@
 import { addDays, addMonths, parseISO, format } from "../utc-date";
 import { safeMultiplyThenDivide } from "../tax-utils";
 import type { BusinessOpportunityFormYear } from "./types";
+import type { BoProfitStatement } from "./gift-deemed-input-phase3";
 
 export interface BoProfitFields {
   divisionProfit?: number;
   totalOperatingProfit?: number;
   divisionSales?: number;
   totalSales?: number;
+  statement?: BoProfitStatement;
+}
+
+/** 세무조정 전 영업이익 — 나-1 ⑬(부문) 또는 나 ⑥(전체) = 매출 − 매출원가 − 판매관리비 */
+export function boStatementPreAdjust(mode: "division" | "sales_ratio", s: BoProfitStatement): number {
+  return mode === "division"
+    ? s.divisionSales - (s.divisionCostOfSales ?? 0) - (s.divisionSga ?? 0)
+    : s.totalSales - s.totalCostOfSales - s.totalSga;
+}
+
+/** 손익 명세가 있으면 이익 칸을 명세에서 계산해 덮어쓴다(나-1: ⑬ ± ⑭ = ⑮ · 나: ⑥ ± ⑦ = ⑧, ⑨·⑩) */
+export function boEffectiveProfitFields(mode: "division" | "sales_ratio", f: BoProfitFields): BoProfitFields {
+  const s = f.statement;
+  if (!s) return f;
+  const adjusted = boStatementPreAdjust(mode, s) + s.adjustmentPlus - s.adjustmentMinus;
+  const sales = { divisionSales: s.divisionSales, totalSales: s.totalSales };
+  return mode === "division" ? { ...f, ...sales, divisionProfit: adjusted } : { ...f, ...sales, totalOperatingProfit: adjusted };
 }
 
 /** 사업연도 시작일 — 종료일 다음 날에서 월 수만큼 거슬러 올라간 날(월 수가 1~12가 아니면 12) */
@@ -20,7 +38,8 @@ export function boFiscalYearStart(end: string, months: number): string {
 }
 
 /** 수혜법인의 이익 — 영 §34의4③ 본문(부문 영업이익) 또는 단서(상증칙 §10의9② 매출액 비율 안분) */
-export function resolveBoProfit(mode: "division" | "sales_ratio", f: BoProfitFields): number {
+export function resolveBoProfit(mode: "division" | "sales_ratio", raw: BoProfitFields): number {
+  const f = boEffectiveProfitFields(mode, raw);
   if (mode === "division") return f.divisionProfit ?? 0;
   const total = f.totalOperatingProfit ?? 0;
   const div = f.divisionSales ?? 0;
@@ -37,7 +56,8 @@ export interface BoYearFields extends BoProfitFields {
 }
 
 /** 한 사업연도의 이익·법인세 상당액(영 ③④) — 별지 제10호의4서식 부표3 연차 행 값까지 함께 돌려준다 */
-export function resolveBoYear(mode: "division" | "sales_ratio", r: BoYearFields): BusinessOpportunityFormYear {
+export function resolveBoYear(mode: "division" | "sales_ratio", raw: BoYearFields): BusinessOpportunityFormYear {
+  const r = { ...raw, ...boEffectiveProfitFields(mode, raw) };
   const profit = resolveBoProfit(mode, r);
   const corpTaxNet = Math.max(0, r.corpTaxComputed - r.corpTaxCredits);
   return {
@@ -45,6 +65,7 @@ export function resolveBoYear(mode: "division" | "sales_ratio", r: BoYearFields)
     ...(mode === "sales_ratio"
       ? { totalOperatingProfit: r.totalOperatingProfit ?? 0, divisionSales: r.divisionSales ?? 0, totalSales: r.totalSales ?? 0 }
       : {}),
+    ...(r.statement ? { statement: r.statement } : {}),
     profit,
     corpIncome: r.corpIncome,
     corpTaxComputed: r.corpTaxComputed,

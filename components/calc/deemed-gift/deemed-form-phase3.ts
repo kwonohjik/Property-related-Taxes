@@ -229,6 +229,8 @@ export interface DeemedPhase3Fields {
   // ── §45의4 사업기회 제공 — 증여시기(개시사업연도 종료일)는 공통 `giftDate` ──
   boFiscalYearMonths: string; // 개시사업연도 월 수(1~12)
   boProfitMode: "division" | "sales_ratio"; // 영 §34의4③ 본문 / 단서(상증칙 §10의9②)
+  boProfitInputMode: "direct" | "statement"; // 이익 직접 입력 / 손익 명세(부표4·부표3 ⑥⑦·⑬⑭)로 계산 — 정산 행에도 같은 방식
+  boStatement: BoStatementForm; // 개시사업연도 손익 명세 — 총매출·부문 매출은 boTotalSales·boDivisionSales를 같이 쓴다
   boDivisionProfit: string; // 세무조정 후 사업부문 영업이익
   boTotalOperatingProfit: string; // 세무조정 후 전체 영업이익
   boDivisionSales: string; // 사업기회를 제공받은 부문 매출액
@@ -259,6 +261,17 @@ export interface DeemedPhase3Fields {
   boSettleFiledOnTime: boolean; // 정산 신고기한(법 ⑤) 내 신고 — §69② 신고세액공제
 }
 
+/** §45의4 손익 명세 — 매출액(총·부문)은 같은 사실을 두 번 받지 않도록 기존 매출액 칸을 같이 쓴다 */
+export interface BoStatementForm {
+  totalCost: string; // 총매출원가
+  totalSga: string; // 판매관리비
+  divisionCost: string; // 부문 매출원가 — 사업부문 영업이익(나-1)에서만
+  divisionSga: string; // 부문 판매관리비 — 사업부문 영업이익(나-1)에서만
+  adjPlus: string; // 세무조정 가산(+)
+  adjMinus: string; // 세무조정 차감(−)
+}
+export const EMPTY_BO_STATEMENT: BoStatementForm = { totalCost: "", totalSga: "", divisionCost: "", divisionSga: "", adjPlus: "", adjMinus: "" };
+
 /** §45의4③ 정산 사업연도 1행 — 금액은 string(API 변환에서 parseAmount) */
 export interface BoSettleYearRow {
   id: string;
@@ -272,6 +285,7 @@ export interface BoSettleYearRow {
   corpTaxCredits: string;
   corpIncome: string;
   distributableProfit: string;
+  statement?: BoStatementForm; // 손익 명세 — 옛 저장 행에는 없다(읽을 때 EMPTY_BO_STATEMENT)
 }
 
 let boRowSeq = 0;
@@ -289,6 +303,7 @@ export function makeBoSettleYearRow(): BoSettleYearRow {
     corpTaxCredits: "",
     corpIncome: "",
     distributableProfit: "",
+    statement: { ...EMPTY_BO_STATEMENT },
   };
 }
 
@@ -420,6 +435,8 @@ export const INITIAL_DEEMED_PHASE3: DeemedPhase3Fields = {
   corpHonestFilingConfirm: false,
   boFiscalYearMonths: "12",
   boProfitMode: "division",
+  boProfitInputMode: "direct",
+  boStatement: { ...EMPTY_BO_STATEMENT },
   boDivisionProfit: "",
   boTotalOperatingProfit: "",
   boDivisionSales: "",

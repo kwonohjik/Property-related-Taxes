@@ -12,6 +12,7 @@
 import type { DeemedGiftResult } from "@/lib/tax-engine/gift-deemed/types";
 import type { BoBesshiTaxCells } from "@/lib/calc/gift-deemed-bo-besshi";
 import { boDirectIndirectSplit } from "@/lib/calc/gift-deemed-bo-besshi";
+import { boStatementPreAdjust } from "@/lib/tax-engine/gift-deemed/business-opportunity-calc";
 
 type Detail = NonNullable<DeemedGiftResult["businessOpportunityDetail"]>;
 type Form = NonNullable<Detail["form"]>;
@@ -244,9 +245,9 @@ export function BoBesshiScheduleB({ detail, form }: { detail: Detail; form: Form
               return (
                 <tr key={i} data-testid={`bo104b-na-${i + 1}`}>
                   <td className={C}>{yLabel(i)}</td>
-                  <td className={NUM}>&nbsp;</td>
-                  <td className={NUM}>&nbsp;</td>
-                  <td className={NUM}>&nbsp;</td>
+                  <td className={NUM} data-testid={`bo104b-6-${i + 1}`}>{won(y?.statement && boStatementPreAdjust("sales_ratio", y.statement))}</td>
+                  <td className={NUM} data-testid={`bo104b-7p-${i + 1}`}>{won(y?.statement?.adjustmentPlus)}</td>
+                  <td className={NUM} data-testid={`bo104b-7m-${i + 1}`}>{won(y?.statement?.adjustmentMinus)}</td>
                   <td className={NUM} data-testid={`bo104b-8-${i + 1}`}>{won(y?.totalOperatingProfit)}</td>
                   <td className={NUM} data-testid={`bo104b-9-${i + 1}`}>{won(y?.divisionSales)}</td>
                   <td className={NUM} data-testid={`bo104b-10-${i + 1}`}>{won(y?.totalSales)}</td>
@@ -274,9 +275,9 @@ export function BoBesshiScheduleB({ detail, form }: { detail: Detail; form: Form
             return (
               <tr key={i} data-testid={`bo104b-na1-${i + 1}`}>
                 <td className={C}>{yLabel(i)}</td>
-                <td className={NUM}>&nbsp;</td>
-                <td className={NUM}>&nbsp;</td>
-                <td className={NUM}>&nbsp;</td>
+                <td className={NUM} data-testid={`bo104b-13-${i + 1}`}>{won(y?.statement && boStatementPreAdjust("division", y.statement))}</td>
+                <td className={NUM} data-testid={`bo104b-14p-${i + 1}`}>{won(y?.statement?.adjustmentPlus)}</td>
+                <td className={NUM} data-testid={`bo104b-14m-${i + 1}`}>{won(y?.statement?.adjustmentMinus)}</td>
                 <td className={NUM} data-testid={`bo104b-15-${i + 1}`}>{won(y?.profit)}</td>
                 <td className={NUM} data-testid={`bo104b-16-${i + 1}`}>{won(y?.corpIncome)}</td>
               </tr>
@@ -360,9 +361,11 @@ export function BoBesshiScheduleB({ detail, form }: { detail: Detail; form: Form
           </tr>
         </tbody>
       </table>
-      <p className="text-micro">
-        ⑥⑦·⑬⑭(세무조정 전 금액·세무조정 가감)는 세무조정 후 금액만 입력받아 비워 두었습니다 — 소득금액조정명세서로 적으세요.
-      </p>
+      {form.years.some((y) => !y.statement) && (
+        <p className="text-micro" data-testid="bo104b-note-preadjust">
+          ⑥⑦·⑬⑭(세무조정 전 금액·세무조정 가감)는 세무조정 후 금액만 입력받아 비워 두었습니다 — 사업기회 입력에서 「손익 명세로 계산」을 고르면 채웁니다.
+        </p>
+      )}
       <p className="text-right text-micro">210mm×297mm[백상지(80g/㎡) 또는 중질지(80g/㎡)]</p>
     </div>
   );

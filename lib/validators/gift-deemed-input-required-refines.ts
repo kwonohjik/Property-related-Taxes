@@ -15,6 +15,7 @@ import { valueIncreasePre2016Blocked } from "@/lib/tax-engine/gift-deemed/value-
 import { VI_PRE2016_BLOCK_MESSAGE } from "@/lib/tax-engine/gift-deemed/value-increase";
 import { businessOpportunityEraBlock } from "@/lib/tax-engine/gift-deemed/business-opportunity";
 import { businessOpportunitySettlementBlock } from "@/lib/tax-engine/gift-deemed/business-opportunity-settlement";
+import { boEffectiveProfitFields } from "@/lib/tax-engine/gift-deemed/business-opportunity-calc";
 import { resolveExcessDividendIncomeTaxMode } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { excessDividendDonor } from "@/lib/tax-engine/gift-deemed/excess-dividend-prior";
 import { capitalBranchNeedsRelatedParty } from "@/lib/tax-engine/gift-deemed/capital-helpers";
@@ -48,6 +49,18 @@ const pos = (v: number | undefined | null): boolean => v != null && v > 0;
 export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.RefinementCtx): void {
   const need = (ok: boolean, path: Path, message: string) => {
     if (!ok) ctx.addIssue({ code: z.ZodIssueCode.custom, path, message });
+  };
+  // §45의4 손익 명세 — 나-1(부문)은 부문 매출원가·판매관리비까지, 두 방식 모두 부문 매출 ≤ 총매출
+  const boStatementNeeds = (
+    mode: "division" | "sales_ratio",
+    st: { totalSales: number; divisionSales: number; divisionCostOfSales?: number; divisionSga?: number },
+    path: Path,
+    rowLabel: string,
+  ) => {
+    if (mode === "division")
+      need(st.divisionCostOfSales !== undefined && st.divisionSga !== undefined, path, `${rowLabel}부문 매출원가·판매관리비가 필요합니다 (손익 명세 — 상증령 §34의4③)`);
+    need(st.totalSales > 0, path, `${rowLabel}총매출액이 필요합니다 (손익 명세)`);
+    need(st.divisionSales <= st.totalSales, path, `${rowLabel}부문 매출액이 총매출액보다 클 수 없습니다`);
   };
 
   // #19 §43②·영 §32의4 — 선행 이익을 합산하려면 1년 윈도의 기준일(증여일)이 있어야 한다.
@@ -369,13 +382,16 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
         providerOwnedByBeneficiary50: data.providerOwnedByBeneficiary50,
       });
       need(!boEra, ["fiscalYearEndDate"], boEra ?? "");
+      // 손익 명세가 있으면 이익 칸은 명세에서 계산한 값으로 본다(엔진과 같은 헬퍼)
+      const boEff = boEffectiveProfitFields(data.profitMode, data);
+      if (data.statement) boStatementNeeds(data.profitMode, data.statement, ["statement"], "");
       if (data.profitMode === "division")
-        need(data.divisionProfit !== undefined, ["divisionProfit"], "사업부문 영업이익이 필요합니다 (상증령 §34의4③)");
+        need(boEff.divisionProfit !== undefined, ["divisionProfit"], "사업부문 영업이익이 필요합니다 (상증령 §34의4③)");
       else {
-        need(data.totalOperatingProfit !== undefined, ["totalOperatingProfit"], "전체 영업이익이 필요합니다 (상증칙 §10의9②1호)");
-        need((data.totalSales ?? 0) > 0, ["totalSales"], "전체 매출액이 필요합니다 (상증칙 §10의9②2호)");
-        need((data.divisionSales ?? 0) > 0, ["divisionSales"], "사업기회를 제공받은 부문의 매출액이 필요합니다 (상증칙 §10의9②2호)");
-        need((data.divisionSales ?? 0) <= (data.totalSales ?? 0), ["divisionSales"], "부문 매출액이 전체 매출액보다 클 수 없습니다");
+        need(boEff.totalOperatingProfit !== undefined, ["totalOperatingProfit"], "전체 영업이익이 필요합니다 (상증칙 §10의9②1호)");
+        need((boEff.totalSales ?? 0) > 0, ["totalSales"], "전체 매출액이 필요합니다 (상증칙 §10의9②2호)");
+        need((boEff.divisionSales ?? 0) > 0, ["divisionSales"], "사업기회를 제공받은 부문의 매출액이 필요합니다 (상증칙 §10의9②2호)");
+        need((boEff.divisionSales ?? 0) <= (boEff.totalSales ?? 0), ["divisionSales"], "부문 매출액이 전체 매출액보다 클 수 없습니다");
       }
       need(data.doneeRatio.numer > 0, ["doneeRatio"], "수증자의 주식보유비율이 필요합니다 (§45의4①)");
       need(
@@ -397,7 +413,9 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
         const st = data.settlement;
         const blk = businessOpportunitySettlementBlock({ fiscalYearEndDate: boEnd, fiscalYearMonths: data.fiscalYearMonths, settlement: st });
         need(!blk, ["settlement", "years"], blk ?? "");
-        st.years.forEach((y, i) => {
+        st.years.forEach((raw, i) => {
+          const y = boEffectiveProfitFields(data.profitMode, raw);
+          if (raw.statement) boStatementNeeds(data.profitMode, raw.statement, ["settlement", "years", i, "statement"], `정산 사업연도 ${i + 1}행의 `);
           if (data.profitMode === "division")
             need(y.divisionProfit !== undefined, ["settlement", "years", i, "divisionProfit"], `정산 사업연도 ${i + 1}행의 사업부문 영업이익이 필요합니다 (상증령 §34의4③)`);
           else {
