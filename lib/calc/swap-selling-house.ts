@@ -102,6 +102,7 @@ export const ROW_FIELD_DISPOSITION = {
   isApartment: "아파트 여부",
   isOfficetel: "주거용 오피스텔 여부",
   isUnsoldHousing: "carried", // MHS2612-MS-21 — 양도 주택 5호 토글(`isTaxSpecialExemption`)과 같은 사실
+  isInventoryHouse: "재고주택 표시", // 양도 주택 칸이 없다(재고주택의 양도는 사업소득이라 이 판정 대상이 아니다) — swap은 막지 않고 「옮길 칸이 없어 비운 입력」으로 고지한다(SWP-4f)
   soldSameDay: "같은 날 양도 순서",
   sameDayTransferOrder: "같은 날 양도 순서",
   acquisitionOrigin: RIGHT_ORIGIN,

@@ -239,6 +239,8 @@ export function buildOneHouseExemptionPayload(
     inheritedExclusion: exclusion.inheritedExclusion,
     // 입주권 양도 판정은 §155②③ 상속주택을 「다른 주택」에서 빼지 않는다 — 명세도 같은 입장이어야 한다(S03-6).
     inheritedExclusionApplies: !isRightSale,
+    // 재고주택 제외 — 입주권 양도에는 엔진이 적용하지 않는다(`resolveInventoryHouseExclusion` 게이트 · 확인 필요)
+    inventoryExclusion: exclusion.inventoryExclusion,
     houses: engineInput.houses,
     rentalDeemedHouseIds,
     mergeRentalCarveout,

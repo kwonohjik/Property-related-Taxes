@@ -27,7 +27,8 @@
  * **화면이 읽을 형태로 옮기기만** 한다 — 제외 규칙을 두 벌 만들면 계산기와 판정 메뉴의
  * 주택 수가 조용히 갈린다.
  */
-import { INHERITED_HOUSE, TRANSFER_RENTAL_HOUSING } from "../legal-codes";
+import { INHERITED_HOUSE, INVENTORY_HOUSE, TRANSFER_RENTAL_HOUSING } from "../legal-codes";
+import type { InventoryHouseExclusionResult } from "../transfer-inventory-house-exclusion";
 import { NEW_99_4_PARA5 } from "../legal-codes/transfer";
 import type { HouseInfo } from "../types/multi-house-surcharge.types";
 import type { InheritedHouseExclusionResult } from "../transfer-inheritance-exclusion";
@@ -177,6 +178,11 @@ export function buildOneHouseCountBreakdown(p: {
    */
   inheritedExclusionApplies?: boolean;
   /**
+   * 재고주택(`isInventoryHouse`) 제외 — `runHouseCountExclusionStep`의 `inventoryExclusion` 그대로. 조합원입주권 양도 판정에서는 엔진이 애초에
+   * 비워 주므로(`resolveInventoryHouseExclusion`) 별도 게이트가 없다. 생략하면 재고 항목이 없다(종전 호출부 호환).
+   */
+  inventoryExclusion?: InventoryHouseExclusionResult;
+  /**
    * 엔진 형태 명부(`selling` 행 포함) — `houseId`를 「보유 주택 N · 취득일」로 바꿔 싣는 데만 쓴다.
    * 🔑 결과에 실어 두면 화면이 폼을 몰라도(이력 상세) 어느 주택인지 보인다.
    */
@@ -254,6 +260,15 @@ export function buildOneHouseCountBreakdown(p: {
         h.basis === "sole"
           ? INHERITED_HOUSE.EXEMPTION_SOLE_BASIS
           : INHERITED_HOUSE.EXEMPTION_CO_INHERITED_BASIS,
+    });
+  }
+
+  // 재고주택 — 집행기준(행정해석) 근거. 비과세 판정 주택 수에서만 빼고 중과 주택 수에는 산입한다.
+  for (const h of p.inventoryExclusion?.excludedHouses ?? []) {
+    excluded.push({
+      houseId: h.houseId,
+      label: "재고주택 — 주택 수 제외 (비과세 판정 한정 · 중과 주택 수에는 산입)",
+      legalBasis: INVENTORY_HOUSE.EXEMPTION_BASIS,
     });
   }
 

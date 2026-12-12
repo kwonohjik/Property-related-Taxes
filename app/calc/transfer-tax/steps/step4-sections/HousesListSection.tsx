@@ -59,6 +59,7 @@ import { householdFactsKindOfForm } from "@/lib/calc/household-facts-asset";
 import { housesPatchWithDerivedCount, presaleRightsPatchWithConfirmClear } from "@/lib/calc/household-house-count";
 import { sameDayOrderApplies } from "@/lib/calc/household-house-count";
 import { sameDayOrderNotice } from "@/lib/calc/same-day-transfer-notice";
+import { inventoryHouseApplies } from "@/lib/calc/inventory-house-scope";
 import { popDeclineQuestionAsset } from "@/lib/calc/pop-decline-71-2-scope";
 import { rosterOriginQuestionOpen } from "@/lib/calc/roster-origin-question";
 import { primaryAcquisitionDateOf } from "@/lib/calc/transfer-tax-api-carryover";
@@ -380,6 +381,7 @@ export function HousesListSection({
                     countExclusionApplies={countExclusionApplies}
                     transferDate={form.transferDate}
                     sameDayApplies={sameDayOrderApplies(form.assets?.[0]?.assetKind)}
+                    inventoryApplies={inventoryHouseApplies(form.assets?.[0]?.assetKind)}
                     hideSurchargeInputs={hideSurchargeInputs}
                   />
                 ))}
@@ -593,6 +595,8 @@ export function HousesListSection({
               hideSurchargeInputs={hideSurchargeInputs}
               // §154⑨ 같은 날 양도 순서는 §89①3호 주택 양도의 규정이다 — 입주권(§89①4호) 양도에는 열지 않는다.
               sameDayEnabled={sameDayOrderApplies(form.assets?.[0]?.assetKind)}
+              // ⑦ 재고주택은 조합원입주권 양도에는 닫는다 — ④ 전송·거울 leaf·엔진과 같은 술어(`inventoryHouseApplies`).
+              inventoryEnabled={inventoryHouseApplies(form.assets?.[0]?.assetKind)}
               // §155① 신규 주택 후보(양도 주택보다 나중에 취득한 행)에 취득 경위를 묻는다 — 판정 메뉴·계산기 같은 술어(결정 #43).
               popDeclineEnabled={judgmentMenu || popDeclineQuestionAsset(form.assets?.[0]?.assetKind)}
               sellingAcquisitionDate={primaryAcquisitionDateOf(form.assets?.[0])}

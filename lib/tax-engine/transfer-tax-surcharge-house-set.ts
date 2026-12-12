@@ -22,6 +22,7 @@ import {
 } from "./transfer-tax-rental-housing-judge";
 import { rentalCardSurchargeRows } from "./rental-card-surcharge-rows";
 import { resolveRentalResidenceComposition } from "./transfer-tax-rental-residence-composition";
+import { withoutInventoryHouseFlags } from "./transfer-inventory-house-exclusion";
 import {
   resolveExemptionHouseCountExclusions,
   surcharge15HouseCount,
@@ -109,7 +110,8 @@ export function resolveSurchargeDeemedOneHouseDetail(
    */
   const clause2 = resolveArticle89Clause2(
     // 주택 수에서 이미 빠진 행은 §89② 단서의 특수주택(이농주택·국가유산주택)으로 다시 쓰지 않는다 — 비과세와 같은 대조(NH-12 · V-14).
-    { ...judgedInput, householdHousingCount: count, knownHouseExclusionHouseIds: ex.knownHouseExclusionHouseIds },
+    // 🔴 중과 쪽은 재고주택 id를 뺀 목록(`…ExInventory`) — 재고는 중과 주택 수에 산입한다(R1: 15호 주택 수는 재고를 빼지 않는다)
+    { ...judgedInput, householdHousingCount: count, knownHouseExclusionHouseIds: ex.knownHouseExclusionHouseIdsExInventory },
     presaleRightStartDate(parsedRates),
   );
   if (clause2BlocksSurchargeDeeming(clause2)) return undefined;
@@ -123,7 +125,7 @@ export function resolveSurchargeDeemedOneHouseDetail(
       householdHousingCount: count,
       knownHouseExclusionCount: inheritedExcluded + ex.specialActExcludedCount,
       inheritedHouseExclusionCount: inheritedExcluded,
-      knownHouseExclusionHouseIds: ex.knownHouseExclusionHouseIds,
+      knownHouseExclusionHouseIds: ex.knownHouseExclusionHouseIdsExInventory, // R1 — 재고 id 제외
       noMergeRosterInputPath: hasNoMergeRosterInputPath(workingInput),
     },
     parsedRates.oneHouseSpecialRules,
@@ -151,7 +153,7 @@ export function resolveSurchargeDeemedOneHouseDetail(
     culturalHeritageHouse: workingInput.culturalHeritageHouse,
     culturalHeritageHouseId: workingInput.culturalHeritageHouseId,
     unavoidableOutsideCapitalHouse: workingInput.unavoidableOutsideCapitalHouse,
-    knownHouseExclusionHouseIds: ex.knownHouseExclusionHouseIds,
+    knownHouseExclusionHouseIds: ex.knownHouseExclusionHouseIdsExInventory, // R1 — 재고 id 제외
   });
   if (culturalOrUnavoidable) {
     return { basis: culturalOrUnavoidable, ...(restsOnInherited ? { restsOnInheritedExclusion: true } : {}) };
@@ -200,7 +202,8 @@ export function qualifiesRentalResidenceDeeming(
   if (!workingInput.isOneHousehold || workingInput.isUnregistered) return false;
   if (rhe?.applyException !== true || rhe.scenario !== "A") return false;
   if (judgeRentalHousingEligibility(workingInput)?.passed !== true) return false;
-  const composition = resolveRentalResidenceComposition(workingInput, parsedRates, generalHouseAcquisitionDate);
+  // R1 — 중과 ⑳ 의제는 재고주택을 「그 밖의 주택」으로 센다(중과 주택 수 불변 — `withoutInventoryHouseFlags`)
+  const composition = resolveRentalResidenceComposition(withoutInventoryHouseFlags(workingInput), parsedRates, generalHouseAcquisitionDate);
   if (composition.status === "met") return true;
   /**
    * MHS2612-MS-12 R4 ① 열기 — 명부 없음 · 세대 주택 수 1 · 카드 ≥ 1호. 카드는 임대주택을 세대 주택 수에서 뺀 채로 입력받으므로
@@ -294,7 +297,7 @@ function cardRentalSurchargeHouses(
 
   const rhe = workingInput.rentalHousingException;
   const restore = rentalUnitsToRestore({
-    effectiveInput: workingInput,
+    effectiveInput: withoutInventoryHouseFlags(workingInput), // R1 — 중과 쪽은 재고주택을 일반 행으로 본다
     parsedRates,
     generalHouseAcquisitionDate,
     judgeHouseCount: workingInput.householdHousingCount,
@@ -305,7 +308,7 @@ function cardRentalSurchargeHouses(
 
   const units = rhe?.rentalUnits ?? [];
   if (rhe?.applyException !== true || units.length === 0 || workingInput.isUnregistered) return undefined;
-  const unmet = judgeRentalHousingUnmet(workingInput, parsedRates, generalHouseAcquisitionDate);
+  const unmet = judgeRentalHousingUnmet(withoutInventoryHouseFlags(workingInput), parsedRates, generalHouseAcquisitionDate);
   // 불성립인데 R1이 이중 계상 규칙으로 막았다 — R2·R5도 같은 규칙이라 더하지 않는다.
   if (unmet) return undefined;
   // R2 — ⑳ A 성립·판정 보류 + 명부 있음
@@ -437,8 +440,8 @@ export function surchargeSlotInput(workingInput: TransferTaxInput, generalHouseA
     ...workingInput,
     householdHousingCount: count,
     inheritedHouseExclusionCount: inheritedExcluded,
-    // 이미 주택 수에서 빠진 행을 ⑧ 특례 상대방으로 다시 쓰지 않는다(NH-12).
-    knownHouseExclusionHouseIds: ex.knownHouseExclusionHouseIds,
+    // 이미 주택 수에서 빠진 행을 ⑧ 특례 상대방으로 다시 쓰지 않는다(NH-12). 재고주택은 중과 주택 수에 산입하므로 뺀 목록(R1).
+    knownHouseExclusionHouseIds: ex.knownHouseExclusionHouseIdsExInventory,
   };
 }
 

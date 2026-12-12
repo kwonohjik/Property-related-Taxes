@@ -11,6 +11,7 @@ import type { HouseEntry, RentalDeclaration } from "@/lib/stores/calc-wizard-ass
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { isHousingLike } from "./transfer-tax-api-helpers";
+import { inventoryHouseApplies } from "./inventory-house-scope";
 import { deriveHouseRegionFromCode } from "./house-region";
 import { preDesignationContractInScope } from "./pre-designation-contract-scope";
 import { rentIncreaseContractDatePayload } from "./rent-cap-contract-date-scope";
@@ -322,6 +323,8 @@ export function buildHousesPayload(
       omitSurchargeOnlyRowFacts: options?.omitSurchargeOnlyRowFacts,
       omitOneHouseFactRows: options?.omitOneHouseFactRows,
       originQuestionOpen: options?.originQuestionOpen,
+      // 재고주택 표지 게이트 — 거울 leaf(`inventoryCountExcludedHouseIds`)·⑤ 위젯과 같은 술어(조합원입주권 양도에는 싣지 않는다)
+      inventoryApplies: inventoryHouseApplies(primary.assetKind),
     }),
   ];
 }
@@ -354,6 +357,11 @@ export function buildOtherHousesPayload(
     omitOneHouseFactRows?: boolean;
     /** MHS2612-MS-16 — `buildHousesPayload` 옵션과 같다(⑤ 경위 질문이 열린 행만 원조합원 사실을 싣는다). */
     originQuestionOpen?: (house: HouseEntry) => boolean;
+    /**
+     * 재고주택 표지(`isInventoryHouse`)를 싣는가 — `inventoryHouseApplies(양도 자산 종류)`. 넘기지 않으면 싣지 않는다(양도 자산을 모르는 호출부는 표지를 읽지 않는다).
+     * 비과세 전용 표지 — 중과 주택 수는 엔진이 일반 행으로 센다.
+     */
+    inventoryApplies?: boolean;
   },
 ): object[] {
   return houses
@@ -379,6 +387,8 @@ export function buildOtherHousesPayload(
       isApartment: h.isApartment,
       isOfficetel: h.isOfficetel,
       isUnsoldHousing: h.isUnsoldHousing,
+      // ④⑬ 재고주택 표지 — 비과세 판정 주택 수에서만 뺀다(엔진 `resolveInventoryHouseExclusion`). false·게이트 밖은 키를 만들지 않는다.
+      isInventoryHouse: options?.inventoryApplies && h.isInventoryHouse === true ? true : undefined,
       /**
        * ④⑬ §167의3①**6호** 국가유산주택 — **비과세 선언과 같은 칸에서 나온다**.
        *
