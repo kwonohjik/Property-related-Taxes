@@ -36,6 +36,7 @@ export {
   resolveExemptionResidenceMonths,
   resolveExemptionRequirementResidenceMonths,
 } from "./one-house/residence-months";
+import { excludeNonHousingUseHoldingPeriod } from "./one-house/non-housing-use-holding";
 import { excludeNonResidentHoldingPeriod } from "./one-house/non-resident-holding";
 import {
   CAPITAL_NEWTOWN_RESIDENCE_YEARS,
@@ -86,6 +87,8 @@ export type ResidenceReqInput = Pick<
   | "rentalHousingException"
   // 비거주 기간은 보유기간에서 뺀다(§154⑧2호 예외) — `one-house/non-resident.ts`.
   | "nonResidentHoldingPeriod"
+  // 주택 외 용도 사용 기간도 같은 방식으로 뺀다(집행기준 89-154-24) — `one-house/non-housing-use-holding.ts`.
+  | "nonHousingUsePeriod"
   // 증여받은 주택 — 증여자와 계속 같은 세대면 보유 통산·「취득 당시」 기준일을 세대 보유 시작일로 옮긴다(결정 #33·#34·#38).
   | "giftHouseholdBasis"
   // 4289 — 건물 증여 전 동일세대 거주(D2 증여). **표2 대상 판정에만** 읽는다(`resolveTable2SubjectResidenceMonths`) — 비과세 거주요건·§155⑳은 읽지 않는다.
@@ -429,7 +432,10 @@ export function meetsOneHouseResidenceRequirement(
  */
 export function resolveExemptionHoldingStartDate(input: ExemptionReqInput): Date {
   // §154⑤ 단서(2021-01-01~2022-05-09 양도) 최종 1주택 재기산은 아래 기산일보다 늦으면 그날부터(OH-22).
-  return applyFinalOneHouseRestart(input, excludeNonResidentHoldingPeriod(input, resolveBaseHoldingStartDate(input)));
+  return applyFinalOneHouseRestart(
+    input,
+    excludeNonHousingUseHoldingPeriod(input, excludeNonResidentHoldingPeriod(input, resolveBaseHoldingStartDate(input))),
+  );
 }
 
 /**

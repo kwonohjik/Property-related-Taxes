@@ -86,6 +86,12 @@ export interface OneHouseJudgmentDemolishedFields {
   usageChangedBeforeBalance: boolean;
   /** 매매계약일 — 토글이 켜지면 필수(2022-10-21 ~ 2025-02-27 체결이면 양도일 현황으로 판정) */
   usageChangedBeforeBalanceContractDate: string;
+  /** 보유 중 주택을 주택 외 용도(점포 등)로 썼다가 다시 주택으로 바꿨다(집행기준 89-154-24 — 같은 이유로 판정 메뉴 전용) */
+  nonHousingUse: boolean;
+  /** 주택 외 용도로 용도변경한 날 */
+  nonHousingUseStartDate: string;
+  /** 다시 주택으로 용도변경(주거용 사용 개시)한 날 */
+  nonHousingUseEndDate: string;
 }
 
 export const oneHouseJudgmentDemolishedDefaults: OneHouseJudgmentDemolishedFields = {
@@ -93,6 +99,9 @@ export const oneHouseJudgmentDemolishedDefaults: OneHouseJudgmentDemolishedField
   demolishedBeforeBalanceContractDate: "",
   usageChangedBeforeBalance: false,
   usageChangedBeforeBalanceContractDate: "",
+  nonHousingUse: false,
+  nonHousingUseStartDate: "",
+  nonHousingUseEndDate: "",
 };
 
 /**

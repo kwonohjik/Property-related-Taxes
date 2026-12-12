@@ -100,6 +100,8 @@ const JUDGE_INPUT_KEYS = [
   "finalOneHouseRestart",
   // 보유 중 비거주 기간(§154⑧2호) — 판정 메뉴 전용
   "nonResidentHoldingPeriod",
+  // 보유 중 주택 외 용도 사용 기간(집행기준 89-154-24) — 판정 메뉴 전용
+  "nonHousingUsePeriod",
   // G3-4 — 토지 출자 원조합원 완공APT의 §154① 보유 기산일(사용승인일). 엔진이 채운다
   "exemptionHoldingStartDate",
   // #12 — 토지 출자 원조합원 완공APT의 입주권 전환일(= 관리처분계획 인가일) — 거주요건 예외 판정. 엔진이 채운다
@@ -235,6 +237,7 @@ const MAXIMAL: Partial<TransferTaxInput> = {
     disposals: [{ kind: "gift", date: D("2021-05-05"), temporaryTwoHouseSpecial: false }],
   },
   nonResidentHoldingPeriod: { startDate: D("2019-01-01"), endDate: D("2020-06-01"), residedAtConversion: true },
+  nonHousingUsePeriod: { startDate: D("2021-01-01"), endDate: D("2021-09-01") },
   exemptionHoldingStartDate: D("2021-02-03"),
   residenceRightConversionDate: D("2020-01-10"),
   newBuildRightAcquisitionDate: D("2016-03-01"),

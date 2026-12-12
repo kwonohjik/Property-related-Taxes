@@ -287,6 +287,7 @@ function formKeyGroup(key: string): string {
   if (key === "nonResidentResidedAtConversion") return "비거주자 사실(그 주택에 거주한 상태로 거주자가 됨)";
   if (key === "demolishedBeforeBalance" || key === "demolishedBeforeBalanceContractDate") return "잔금 전 멸실 특약";
   if (key === "usageChangedBeforeBalance" || key === "usageChangedBeforeBalanceContractDate") return "잔금 전 용도변경 특약";
+  if (key === "nonHousingUse" || key === "nonHousingUseStartDate" || key === "nonHousingUseEndDate") return "보유 중 주택 외 용도 사용 기간";
   if (key.startsWith("residence")) return "거주기간";
   if (key === "gracePeriod") return "한시 유예 나·다목 사실";
   if (key.startsWith("finalHouseRestart")) return "최종 1주택 보유기간 재기산";

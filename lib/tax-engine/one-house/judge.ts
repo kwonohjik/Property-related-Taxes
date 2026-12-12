@@ -105,6 +105,7 @@ export function toOneHouseJudgeInput(facts: OneHouseFacts, sale: OneHouseSale): 
     // ── §154⑤ 단서 (OH-22) ──
     finalOneHouseRestart: facts.finalOneHouseRestart,
     nonResidentHoldingPeriod: facts.nonResidentHoldingPeriod,
+    nonHousingUsePeriod: facts.nonHousingUsePeriod,
     exemptionHoldingStartDate: facts.exemptionHoldingStartDate,
     residenceRightConversionDate: facts.residenceRightConversionDate,
     newBuildRightAcquisitionDate: facts.newBuildRightAcquisitionDate,
@@ -186,6 +187,7 @@ export function extractOneHouseFacts(input: OneHouseJudgeInput): OneHouseFacts {
     inheritedRightChoiceWhenBothHeld: input.inheritedRightChoiceWhenBothHeld,
     finalOneHouseRestart: input.finalOneHouseRestart,
     nonResidentHoldingPeriod: input.nonResidentHoldingPeriod,
+    nonHousingUsePeriod: input.nonHousingUsePeriod,
     exemptionHoldingStartDate: input.exemptionHoldingStartDate,
     residenceRightConversionDate: input.residenceRightConversionDate,
     newBuildRightAcquisitionDate: input.newBuildRightAcquisitionDate,

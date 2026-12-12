@@ -337,6 +337,13 @@ export function buildTransferEngineInput(
           residedAtConversion: data.nonResidentHoldingPeriod.residedAtConversion,
         }
       : undefined,
+    // ⑭ 주택 외 용도 사용 기간(집행기준 89-154-24) — 판정 메뉴 전용 입력(date-coerce)
+    nonHousingUsePeriod: data.nonHousingUsePeriod
+      ? {
+          startDate: toDate(data.nonHousingUsePeriod.startDate, "nonHousingUsePeriod.startDate"),
+          endDate: toDate(data.nonHousingUsePeriod.endDate, "nonHousingUsePeriod.endDate"),
+        }
+      : undefined,
     // ⑭ §154① 단서 — string 일자 → Date 변환 (date-coerce)
     oneHouseExemptionProviso: toEngineOneHouseExemptionProviso(data.oneHouseExemptionProviso),
     // ⑭ OH-22 §154⑤ 단서 처분 이력 — 날짜는 date-coerce(`toEngineFinalHouseRestart`)

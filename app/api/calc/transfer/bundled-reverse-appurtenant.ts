@@ -134,6 +134,7 @@ const HOUSEHOLD_ONE_HOUSE_FACT_KEYS = [
   "householdNoPresaleRightsConfirmed",
   "transferorNonResidentAtTransfer",
   "nonResidentHoldingPeriod",
+  "nonHousingUsePeriod",
   "finalOneHouseRestart",
 ] as const satisfies readonly (keyof TransferTaxItemInput)[];
 

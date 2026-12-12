@@ -94,6 +94,27 @@ export const ONE_HOUSE_FIELD_CATALOG_TOP = [
     when: "usageChangedBeforeBalance = true",
   },
   {
+    path: "nonHousingUse",
+    kind: "boolean",
+    label: "보유 중 주택을 점포 등 주택 외 용도로 사용한 기간이 있습니다",
+    hint: "주택을 점포 등으로 용도변경해 쓰다 다시 주택으로 바꿔 양도하면 켠다. 비과세 보유기간은 주택으로 사용한 기간만 통산한다(집행기준 89-154-24). 비주택으로 취득해 주택으로 바꾼 자산(전체 용도변경)과는 함께 쓸 수 없다.",
+    when: "asset.assetKind = housing",
+  },
+  {
+    path: "nonHousingUseStartDate",
+    kind: "date",
+    label: "주택 외 용도로 바꾼 날",
+    hint: "점포 등으로 용도변경(사업장 사용 개시)한 날. 취득일보다 뒤여야 한다.",
+    when: "nonHousingUse = true",
+  },
+  {
+    path: "nonHousingUseEndDate",
+    kind: "date",
+    label: "다시 주택으로 바꾼 날",
+    hint: "다시 주거용으로 사용을 시작한 날(불분명하면 건축물대장상 용도변경일). 양도일보다 앞이어야 한다.",
+    when: "nonHousingUse = true",
+  },
+  {
     path: "isUnregistered",
     kind: "boolean",
     label: "미등기 양도자산입니다",
