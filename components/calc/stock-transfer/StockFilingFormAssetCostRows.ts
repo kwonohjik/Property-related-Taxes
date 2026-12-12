@@ -232,6 +232,11 @@ export function pushAssetAndCostRows(
       : (aggregate?.items ?? [result]).some((r) => r.familyBusinessDetail !== undefined)
         ? // 가업상속공제 주식 — 소득세법 §97의2④ 의제 취득가액(피상속인 취득가액 × 적용률 + 상속개시일 평가액 × (1 − 적용률)). 다건이면 가업 종목이 하나라도 있으면 표기한다.
           "11. 취득가액 (② = 의제 취득가액 · 소득세법 §97의2④)"
+      : (aggregate?.items ?? [result]).some((r) => r.splitAcquisitionDetail !== undefined || r.lotSplitAcquisitionDetails !== undefined) &&
+          result.preDeemedAcquisitionDetail?.selected !== "clause2" &&
+          !result.preDeemedLotsDetail // 의제취득일 전 매수 라벨(아래)을 가리지 않는다
+        ? // 분할로 취득한 주식 — 1주당 취득가액을 분할 전 취득비용에서 산출한 값(영 §163①5호). 산식은 결과 카드. 다건이면 한 종목이라도 있으면 표기한다.
+          "11. 취득가액 (② = 분할 취득 1주당 취득가액 × 주식수 · 영 §163①5호)"
       : result.preDeemedAcquisitionDetail?.selected === "clause2"
         ? // 의제취득일 전 매수 — 실가 + 생산자물가상승분(영 §176의2④2호). 실가 방식이라 개산공제 행은 없다.
           "11. 취득가액 (② = 실가 + 생산자물가상승분 · 영 §176의2④2호)"

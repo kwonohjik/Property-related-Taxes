@@ -40,6 +40,7 @@ import { ExitTaxIdentityBlock } from "@/components/calc/stock-transfer/ExitTaxId
 import { withAutoSyncMajor } from "@/components/calc/stock-transfer/major-sync";
 import { withDeemedBaseReset } from "@/lib/calc/stock-transfer-section94-4-form";
 import { useProfessionalStore } from "@/lib/stores/professional-store";
+import { normalizeStockSplitAcqFields } from "@/lib/stores/calc-wizard-stock-split-acq";
 import type {
   StockTransferFormData,
   AcquisitionLotForm,
@@ -112,6 +113,8 @@ export function Step1({ form, onChange }: Step1Props) {
             acquisitionCause: form.acquisitionCause || "purchase",
             decedentAcquisitionDate: form.decedentAcquisitionDate || undefined,
             preMergerAcquisitionDate: form.preMergerAcquisitionDate || undefined,
+            // 분할 취득(영 §163①5호) 입력 7필드 — 누락하면 단건→분할 전환 때 입력이 사라진다
+            ...normalizeStockSplitAcqFields({ ...form }),
           }
         : null;
       const newTrnLot: TransferLotForm | null = form.transferDate
@@ -163,6 +166,8 @@ export function Step1({ form, onChange }: Step1Props) {
       acquisitionCause: firstAcq?.acquisitionCause ?? "purchase",
       decedentAcquisitionDate: firstAcq?.decedentAcquisitionDate ?? "",
       preMergerAcquisitionDate: firstAcq?.preMergerAcquisitionDate ?? "",
+      // 분할 취득(영 §163①5호) 입력 7필드 — 첫 lot의 값을 단건 폼으로 되돌린다(없으면 기본값)
+      ...normalizeStockSplitAcqFields({ ...firstAcq }),
       acquisitionLots: [],
       transferLots: [],
       specificMatchings: [],

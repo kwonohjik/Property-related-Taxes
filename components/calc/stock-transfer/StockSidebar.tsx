@@ -26,6 +26,8 @@ import { foreignDepartureValueKrw } from "@/lib/calc/stock-transfer-exit-tax-fx-
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-form";
 import { sumBasicDeductionByGroup } from "@/lib/tax-engine/stock-transfer/stock-basic-deduction-total";
 import { isStockFbOn, isStockFbImputationEra, previewStockFbAcquisitionPrice } from "@/lib/calc/stock-family-business";
+import { isSplitAcqOn, splitAcqPerShareFromFields } from "@/lib/calc/stock-split-acquisition-form";
+import { safeMultiply } from "@/lib/tax-engine/tax-utils";
 import { stockRelatedPartySummaryRows } from "@/lib/calc/stock-related-party-price-form";
 import { previewDeemedProfit453Addition } from "@/lib/calc/stock-deemed-profit-45-3-form";
 import { stockTaxedGiftSummaryRows } from "@/lib/calc/stock-taxed-gift-163-10-form";
@@ -324,7 +326,12 @@ export function StockSidebar({
       } else {
         // single 모드 — acquisitionActualInputMode 분기 (per_share / total)
         const acqInputMode = formData.acquisitionActualInputMode || "per_share"; // 3중 패턴 default
-        if (!isActualAcq || acqInputMode === "lots") {
+        if (isSplitAcqOn(formData)) {
+          // 분할 취득(영 §163①5호) — 1주당 취득가액은 입력 6필드의 엔진 leaf 산출값이다. 합계·1주당 칸의 잔존값을 보이면 「그럴듯한 오답」
+          const splitPerShare = splitAcqPerShareFromFields(formData);
+          const count = parseInt(formData.shareCount || "0", 10);
+          acqPrice = splitPerShare !== undefined && splitPerShare > 0 && count > 0 ? safeMultiply(splitPerShare, count) : null;
+        } else if (!isActualAcq || acqInputMode === "lots") {
           // 환산·매매사례 모드에 남은 실가 칸·취득 lot 잔존값 — 계산에 쓰이지 않는다(엔진 값은 결과 도착 후 표시)
           acqPrice = null;
         } else if (acqInputMode === "total") {

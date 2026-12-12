@@ -34,6 +34,12 @@ import type { AcquisitionLotForm, StockTransferFormData } from "@/lib/stores/cal
 import { StockFamilyBusinessCard } from "@/components/calc/stock-transfer/StockFamilyBusinessCard";
 import { BONUS_UNTAXED_BLOCK_MESSAGE } from "@/lib/calc/stock-acquisition-cause";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import {
+  MERGER_SPLIT_PER_SHARE_HINT,
+  SPLIT_ACQ_ON_PER_SHARE_HINT,
+  SplitAcquisitionCostCard,
+} from "@/components/calc/stock-transfer/SplitAcquisitionCostCard";
+import { isSplitAcqLotOn, splitAcqPerShareFromFields } from "@/lib/calc/stock-split-acquisition-form";
 
 export const ACQ_CAUSE_LABEL: Record<AcquisitionLotForm["acquisitionCause"], string> = {
   purchase: "매매",
@@ -80,6 +86,9 @@ export function AcquisitionLotCard({
 }: AcquisitionLotCardProps) {
   const isCarryover = lot.acquisitionCause === "carryover_gift";
   const cause = lot.acquisitionCause;
+  // 분할 취득(영 §163①5호) 계산이 켜졌으면 단가는 입력 6필드의 산출값이다 — 읽기 전용(카드·④·⑧과 같은 술어)
+  const splitOn = fbForm ? isSplitAcqLotOn(fbForm, lot) : false;
+  const splitPerShare = splitOn ? splitAcqPerShareFromFields(lot) : undefined;
 
   return (
     <div className="rounded border border-amber-300 bg-white dark:bg-gray-900 p-3 space-y-2">
@@ -147,6 +156,13 @@ export function AcquisitionLotCard({
           />
         </FieldCard>
 
+        {/* 분할로 취득한 주식의 취득가액 계산(영 §163①5호) — 단건과 같은 카드(lot props). 술어는 카드·④·⑧이 공유한다. 모드 토글은 영향받는 필드(1주당 단가) 직전 */}
+        {cause === "merger_split" && fbForm && (
+          <div className="md:col-span-2">
+            <SplitAcquisitionCostCard form={fbForm} lot={lot} lotIndex={idx} onLotChange={onUpdate} />
+          </div>
+        )}
+
         <CurrencyInput
           label={cause === "bonus_taxed" ? "1주당 액면가액" : "1주당 단가"}
           hint={
@@ -155,15 +171,20 @@ export function AcquisitionLotCard({
               : cause === "gift" || isCarryover
                 ? "수증일 §60~66 평가가액 (원) — 소령 §163⑨"
                 : cause === "merger_split"
-                  ? "1주당 가중평균 취득원가 (원) — 소령 §163①4·5호"
+                  ? splitOn
+                    ? SPLIT_ACQ_ON_PER_SHARE_HINT
+                    : MERGER_SPLIT_PER_SHARE_HINT
                   : cause === "rights_issue"
                     ? "1주당 신주 발행가액 — 납입한 인수가액 (원)"
                     : cause === "bonus_taxed"
                       ? "1주당 액면가액 — 의제배당으로 과세된 금액 (원) · 소령 §27①1호 가목"
                       : "1주당 실지 매수가 (원)"
           }
-          value={lot.perShareAcquisitionPrice}
+          value={splitOn ? (splitPerShare !== undefined ? String(splitPerShare) : "") : lot.perShareAcquisitionPrice}
           onChange={(v) => onUpdate({ perShareAcquisitionPrice: v })}
+          disabled={splitOn}
+          placeholder={splitOn ? "자동 산출" : undefined}
+          data-testid={splitOn ? `lot-${idx}-per-share-auto` : undefined}
         />
 
         {extraFields}

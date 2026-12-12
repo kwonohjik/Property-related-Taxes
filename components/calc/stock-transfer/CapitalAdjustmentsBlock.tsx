@@ -10,6 +10,7 @@
 import { useMemo } from "react";
 import { DateInput } from "@/components/ui/date-input";
 import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
+import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import type {
@@ -20,6 +21,17 @@ import type {
 interface CapitalAdjustmentsBlockProps {
   form: StockTransferFormData;
   onChange: (patch: Partial<StockTransferFormData>) => void;
+}
+
+/**
+ * 「비율」 칸 hint — 유형별 의미. 무상증자는 보유 1주당 배정 주식수, 감자는 감소 주식수 ÷ 감자 전 주식수이며 둘 다 % 가 아니다.
+ * 단건 모드의 자본조정은 표시 전용이다(엔진이 양도 주식수 기준 환산값을 경고·표시에만 쓴다) — lot 모드는 세액에 반영되므로 이 문구를 붙이지 않는다.
+ */
+function ratioHint(type: CapitalAdjustmentForm["type"], isLotMode: boolean): string {
+  const meaning = type.startsWith("bonus_")
+    ? "보유 1주당 배정받은 신주 주식수입니다 (퍼센트가 아닙니다)"
+    : "감소한 주식수를 감자 전 주식수로 나눈 값입니다 (퍼센트가 아니며 1 미만이어야 합니다)";
+  return isLotMode ? meaning : `${meaning}. 표시 전용 — 세액에 영향 없음`;
 }
 
 function emptyAdjustment(): CapitalAdjustmentForm {
@@ -157,14 +169,19 @@ export function CapitalAdjustmentsBlock({ form, onChange }: CapitalAdjustmentsBl
                       onChange={(v) => update(idx, { eventDate: v })}
                     />
                   </div>
-                  <div>
-                    <label className="text-xs font-medium text-violet-700 dark:text-violet-300">비율</label>
+                  <FieldCard
+                    label="비율"
+                    stacked
+                    field={`capitalAdjustments[${idx}].ratio`}
+                    hint={ratioHint(r.type, isLotMode)}
+                  >
                     <DecimalInput
                       value={r.ratio}
                       onChange={(v) => update(idx, { ratio: v })}
-                      placeholder="1주당 비율 (무상증자 배정·감자 비율)"
+                      placeholder="비율 입력"
+                      data-testid={`capital-adjustment-${idx}-ratio`}
                     />
-                  </div>
+                  </FieldCard>
                 </div>
                 <div>
                   <label className="text-xs font-medium text-violet-700 dark:text-violet-300">메모 (선택)</label>

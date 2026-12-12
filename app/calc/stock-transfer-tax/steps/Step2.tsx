@@ -40,6 +40,8 @@ import { resolveStockDeemedDateString } from "@/lib/tax-engine/stock-transfer/st
 import { isSection94_4Form } from "@/lib/calc/stock-transfer-section94-4-form";
 import { CarryoverDonorConversionSection } from "@/components/calc/stock-transfer/CarryoverDonorConversionSection";
 import { StockFamilyBusinessCard } from "@/components/calc/stock-transfer/StockFamilyBusinessCard";
+import { MERGER_SPLIT_PER_SHARE_HINT, SplitAcquisitionCostCard } from "@/components/calc/stock-transfer/SplitAcquisitionCostCard";
+import { isSplitAcqOn } from "@/lib/calc/stock-split-acquisition-form";
 import { SplitAllocationPreviewCard } from "@/components/calc/stock-transfer/SplitAllocationPreviewCard";
 import { effectiveTransferActualInputMode } from "@/lib/calc/stock-transfer-input-mode";
 import { effectiveAcquisitionActualInputMode } from "@/lib/calc/stock-transfer-input-mode";
@@ -78,6 +80,8 @@ export function Step2({ form, onChange, isMultiFiling = false }: Step2Props) {
   // ④ `acquiredBeforeListing`·⑫ 차단과 같은 술어 — 상장 환산 블록(취득 후 상장 라디오)의 표시 조건(U-15)
   const isListed = isListedStockMarket(form.marketType);
   const isSplitMode = form.lotsMode === "split";
+  // 분할 취득(영 §163①5호) 계산이 켜졌는가 — ④·⑧·카드가 같은 술어(`isSplitAcqOn`)를 쓴다. 켜지면 단가·합계 칸은 쓰이지 않는다
+  const splitAcqOn = isSplitAcqOn(form);
   /**
    * 영 §163⑨ — 증여·상속 원인이면 취득가액은 평가액(실지거래가액 의제)이다. 그래서
    *  · 매매사례가액은 언제나 막는다.
@@ -116,7 +120,9 @@ export function Step2({ form, onChange, isMultiFiling = false }: Step2Props) {
           ? "1주당 신주 발행가액 — 납입한 인수가액 (원)"
           : singleCause === "bonus_taxed"
             ? "1주당 액면가액 — 의제배당으로 과세된 금액 (원) · 소득세법 시행령 §27①1호 가목"
-            : "실제 취득가액 (원)";
+            : singleCause === "merger_split"
+              ? MERGER_SPLIT_PER_SHARE_HINT
+              : "실제 취득가액 (원)";
   const totalAcqHint =
     singleCause === "inheritance"
       ? "상속개시일 「상속세 및 증여세법」 §60~66 평가가액 합계 (원) — 소득세법 시행령 §163⑨"
@@ -383,46 +389,50 @@ export function Step2({ form, onChange, isMultiFiling = false }: Step2Props) {
           )}
           {acquisitionMode === "actual" && !isSplitMode && (
             <div className="space-y-3">
+              {/* 분할로 취득한 주식(영 §163①5호) — 토글은 영향받는 입력 방식·단가 칸 직전. 켜지면 아래 입력 방식·단가·합계 칸은 숨긴다(엔진이 입력 6필드에서 산출) */}
+              <SplitAcquisitionCostCard form={form} onChange={onChange} />
               {/* 서브 입력 방식 (per_share / lots) */}
-              <FieldCard label="입력 방식">
-                <RadioCardGroup
-                  name="acquisitionActualInputMode"
-                  value={acquisitionActualInputMode}
-                  onChange={(v) => {
-                    const mode = v as "per_share" | "lots" | "total";
-                    if (mode === "lots" && form.acquisitionLots.length === 0) {
-                      // 자동 1행 추가 — useEffect 미러링 금지, onChange 내 cross-field
-                      onChange({
-                        acquisitionActualInputMode: mode,
-                        acquisitionLots: [createEmptyAcquisitionLot()],
-                      });
-                    } else {
-                      onChange({ acquisitionActualInputMode: mode });
-                    }
-                  }}
-                  tone="amber"
-                  layout="inline"
-                  options={[
-                    {
-                      value: "total",
-                      label: "합계 직접 입력",
-                      description: "취득가액 총액을 원 단위로 직접 입력 (§97① 실지거래가액)",
-                    },
-                    {
-                      value: "per_share",
-                      label: "1주당 단가",
-                      description: "1주당 취득가액 × 양도 주식수",
-                    },
-                    {
-                      value: "lots",
-                      label: "일자별 다건",
-                      description: "여러 시점 분할 매수 건별 입력 (§97① 실지거래가액)",
-                    },
-                  ]}
-                />
-              </FieldCard>
+              {!splitAcqOn && (
+                <FieldCard label="입력 방식">
+                  <RadioCardGroup
+                    name="acquisitionActualInputMode"
+                    value={acquisitionActualInputMode}
+                    onChange={(v) => {
+                      const mode = v as "per_share" | "lots" | "total";
+                      if (mode === "lots" && form.acquisitionLots.length === 0) {
+                        // 자동 1행 추가 — useEffect 미러링 금지, onChange 내 cross-field
+                        onChange({
+                          acquisitionActualInputMode: mode,
+                          acquisitionLots: [createEmptyAcquisitionLot()],
+                        });
+                      } else {
+                        onChange({ acquisitionActualInputMode: mode });
+                      }
+                    }}
+                    tone="amber"
+                    layout="inline"
+                    options={[
+                      {
+                        value: "total",
+                        label: "합계 직접 입력",
+                        description: "취득가액 총액을 원 단위로 직접 입력 (§97① 실지거래가액)",
+                      },
+                      {
+                        value: "per_share",
+                        label: "1주당 단가",
+                        description: "1주당 취득가액 × 양도 주식수",
+                      },
+                      {
+                        value: "lots",
+                        label: "일자별 다건",
+                        description: "여러 시점 분할 매수 건별 입력 (§97① 실지거래가액)",
+                      },
+                    ]}
+                  />
+                </FieldCard>
+              )}
 
-              {acquisitionActualInputMode === "per_share" && (
+              {!splitAcqOn && acquisitionActualInputMode === "per_share" && (
                 <CurrencyInput
                   label={bonusTaxed ? "1주당 액면가액" : "1주당 취득가액"}
                   required
@@ -432,7 +442,7 @@ export function Step2({ form, onChange, isMultiFiling = false }: Step2Props) {
                 />
               )}
 
-              {acquisitionActualInputMode === "total" && (
+              {!splitAcqOn && acquisitionActualInputMode === "total" && (
                 <>
                   <CurrencyInput
                     label={bonusTaxed ? "액면가액 합계" : "취득가액 합계"}

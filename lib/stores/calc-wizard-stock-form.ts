@@ -12,6 +12,7 @@
 
 import type { AcquisitionStdMode, StockTransferFormData } from "./calc-wizard-stock-form-types";
 import { STOCK_RELATED_PARTY_DEFAULTS } from "./calc-wizard-stock-related-party";
+import { STOCK_SPLIT_ACQ_DEFAULTS } from "./calc-wizard-stock-split-acq";
 
 // 소비처는 계속 이 경로에서 타입을 가져온다 — 분할이 새어 나가지 않게 한다.
 export type { AcquisitionStdMode, StockTransferFormData } from "./calc-wizard-stock-form-types";
@@ -359,5 +360,7 @@ export function createInitialStockFormData(): StockTransferFormData {
 
     // ── 특수관계인 등 고가양도·저가양수 가격 조정 (소득세법 §96③ · 시행령 §163⑩) — 3중 패턴 default ──
     ...STOCK_RELATED_PARTY_DEFAULTS,
+    // 분할로 취득한 주식의 1주당 취득원가(영 §163①5호) — 토글 3중 패턴 default: false
+    ...STOCK_SPLIT_ACQ_DEFAULTS,
   };
 }

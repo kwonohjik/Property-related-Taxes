@@ -10,6 +10,7 @@ import type { AcquisitionLotForm } from "@/lib/stores/calc-wizard-stock-types";
 import { parseIntOrUndef } from "./stock-transfer-tax-api-parse";
 import { toEngineAcquisitionCause } from "./stock-acquisition-cause";
 import { buildStockFbLotInput, isStockFbLotOn } from "./stock-family-business-lots";
+import { appendSplitAcquisitionLotBody } from "./stock-transfer-tax-api-split-acq";
 
 /**
  * 매수 lot 폼 → API body (⑬ body spread).
@@ -55,6 +56,8 @@ export function mapAcquisitionLotToBody(lot: AcquisitionLotForm, form: StockTran
     const fb = buildStockFbLotInput(form, lot);
     if (fb) o.familyBusinessInheritance = fb;
   }
+  // 영 §163①5호 분할 취득원가 — 술어(국내·실가·분할/다건 lot·이 lot 원인 합병·분할)를 통과하고 토글 ON일 때만(잔존값 inert)
+  appendSplitAcquisitionLotBody(o, form, lot);
   return o;
 }
 

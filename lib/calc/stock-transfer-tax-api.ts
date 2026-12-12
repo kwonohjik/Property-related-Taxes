@@ -41,6 +41,7 @@ import {
 } from "./stock-transfer-tax-api-carryover";
 import { appendPreDeemedBody, appendPreDeemedLotClause1Body } from "./stock-transfer-tax-api-pre-deemed";
 import { appendAcquisitionAddBackBody } from "./stock-transfer-tax-api-add-backs";
+import { appendSplitAcquisitionBody } from "./stock-transfer-tax-api-split-acq";
 /**
  * 해외주식·국외전출세 빌더는 **도메인이 갈라져** 형제 파일로 나갔다(800줄 정책).
  * 진입점은 그대로 아래 `buildStockTransferApiBody`의 `marketType` 분기이며,
@@ -627,6 +628,7 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
   // 분할·다건 lot ① 비교 (영 §176의2④1호) — transferLots 가 만들어진 뒤
   appendPreDeemedLotClause1Body(body, form);
 
+  appendSplitAcquisitionBody(body, form); // ⑬ 분할 취득 1주당 취득원가(영 §163①5호) — 취득가액 분기가 모두 실린 뒤
   appendAcquisitionAddBackBody(body, form); // ⑬ 취득가액 가산·차감(특수관계인 · §163⑩1호) — 구조 키가 모두 실린 뒤
 
   return body;

@@ -46,6 +46,7 @@ interface SplitLotsBlockProps {
 // ACQ_CAUSE_LABEL·매수 lot 카드는 `AcquisitionLotCard`가 단일 소스다 (기존 import 경로 유지용 재export).
 export { ACQ_CAUSE_LABEL } from "@/components/calc/stock-transfer/AcquisitionLotCard";
 import { AcquisitionLotCard } from "@/components/calc/stock-transfer/AcquisitionLotCard";
+import { isSplitAcqLotOn, splitAcqPerShareFromFields } from "@/lib/calc/stock-split-acquisition-form";
 
 const COST_METHOD_HINT: Record<NonNullable<StockTransferFormData["costAllocationMethod"]>, string> = {
   specific: "매도 건 옆에서 어떤 매수 건에서 차감할지 명시 입력하세요 (납세자 입증 가능 시)",
@@ -60,10 +61,11 @@ export function SplitLotsBlock({ form, onChange }: SplitLotsBlockProps) {
     const totalTrn = form.transferLots.reduce((s, l) => s + parseDecimal(l.shareCount), 0);
     let weightedAvg: number | null = null;
     if (form.costAllocationMethod === "moving_avg" && totalAcq > 0) {
-      const totalCost = form.acquisitionLots.reduce(
-        (s, l) => s + parseDecimal(l.shareCount) * parseAmount(l.perShareAcquisitionPrice),
-        0,
-      );
+      // 분할 취득(영 §163①5호) lot의 단가는 폼 단가 칸이 아니라 입력 6필드 산출값이다 — 미리보기·⑧과 같은 술어
+      const totalCost = form.acquisitionLots.reduce((s, l) => {
+        const perShare = isSplitAcqLotOn(form, l) ? (splitAcqPerShareFromFields(l) ?? 0) : parseAmount(l.perShareAcquisitionPrice);
+        return s + parseDecimal(l.shareCount) * perShare;
+      }, 0);
       weightedAvg = Math.floor(totalCost / totalAcq);
     }
     return {
@@ -73,7 +75,7 @@ export function SplitLotsBlock({ form, onChange }: SplitLotsBlockProps) {
       excess: totalTrn > totalAcq,
       weightedAvg,
     };
-  }, [form.acquisitionLots, form.transferLots, form.costAllocationMethod]);
+  }, [form]);
 
   // ── 매수 lot 추가/수정/삭제 ──
   const addAcquisitionLot = () => {

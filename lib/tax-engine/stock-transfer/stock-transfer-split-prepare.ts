@@ -2,13 +2,14 @@
  * split(분할·다건 lot) 모드 사전 계산 — lot 매칭 전 단계 일괄 (stock-transfer-tax.ts 800줄 정책 분리)
  *
  * 순서(⑤⑥ 미리보기 `stock-split-preview.ts` 와 같다 — single-source):
- *   ① ① ctx 빌드(영 §176의2④1호) → ② 의제취득일 전 매수 lot ②(영 §176의2④2호) → ③ 자본조정 희석(발생일 이전 보유 lot) → ④ allocateLots
+ *   ⓪ 분할 취득원가(영 §163①5호) lot별 치환 → ① ctx 빌드(영 §176의2④1호) → ② 의제취득일 전 매수 lot ②(영 §176의2④2호) → ③ 자본조정 희석(발생일 이전 보유 lot) → ④ allocateLots
  */
 
 import { applyPreDeemedToLots } from "./stock-pre-deemed-acquisition";
 import { buildPreDeemedLotClause1Context } from "./stock-pre-deemed-lot-clause1";
 import { applyCapitalAdjustmentsToLots } from "./lot-capital-adjustments";
 import { allocateLots } from "./lot-allocation";
+import { resolveSplitAcquisitionLots } from "./stock-split-acquisition-lots";
 import type { classifyStockTransfer } from "./stock-classification";
 import type { LotMatchingDetail, StockTransferInput, StockTransferResult } from "./types/stock-transfer.types";
 
@@ -19,13 +20,18 @@ export interface SplitPrepared {
   preDeemedLotDetails: ReturnType<typeof applyPreDeemedToLots>["details"];
   warnings: string[];
   appliedRules: StockTransferResult["appliedRules"];
+  /** ⓪ 분할 취득원가가 적용된 매수 lot echo — 없으면 undefined */
+  lotSplitAcquisitionDetails?: StockTransferResult["lotSplitAcquisitionDetails"];
 }
 
 export function prepareSplitLots(
-  input: StockTransferInput,
+  rawInput: StockTransferInput,
   classification: ReturnType<typeof classifyStockTransfer>,
   is94_4: boolean,
 ): SplitPrepared {
+  // ⓪ 분할 취득원가(영 §163①5호) — 의제취득일·자본조정·매칭보다 앞서 lot 단가를 확정한다
+  const splitLots = resolveSplitAcquisitionLots(rawInput.acquisitionLots!, rawInput.acquisitionMode);
+  const input: StockTransferInput = splitLots.details.length > 0 ? { ...rawInput, acquisitionLots: splitLots.lots } : rawInput;
   const warnings: string[] = [];
   const appliedRules: StockTransferResult["appliedRules"] = [];
   let lotCapitalAdjustmentsDetail: StockTransferResult["lotCapitalAdjustmentsDetail"];
@@ -71,5 +77,6 @@ export function prepareSplitLots(
     preDeemedLotDetails: preDeemedLots.details,
     warnings,
     appliedRules,
+    ...(splitLots.details.length > 0 ? { lotSplitAcquisitionDetails: splitLots.details } : {}),
   };
 }

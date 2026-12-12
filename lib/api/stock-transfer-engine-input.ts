@@ -121,6 +121,8 @@ export function buildEngineInput(coerced: Record<string, unknown>): StockTransfe
     deemedProfit453HeldShares: coerced.deemedProfit453HeldShares as number | undefined,
     // ⑭ §163⑩1호 과세받은 증여재산가액 가산·차감 — 객체 통째(Date 없음). 누락 시 가감 없이 조용히 계산된다
     taxedGiftAdjustment: coerced.taxedGiftAdjustment as StockTransferInput["taxedGiftAdjustment"],
+    // ⑭ §163①5호 분할 취득 1주당 취득원가 — 객체 통째(Date 없음). 누락 시 입력이 엔진에 닿지 않고 1주당 단가로 조용히 계산된다. lot 축은 `acquisitionLots` 통째 전달로 도달한다
+    splitAcquisition: coerced.splitAcquisition as StockTransferInput["splitAcquisition"],
     transferDatePriceAvg1Month: coerced.transferDatePriceAvg1Month as number | undefined,
     acquisitionDatePriceAvg1Month: coerced.acquisitionDatePriceAvg1Month as number | undefined,
     transferStdInputMode: coerced.transferStdInputMode as "direct" | "daily" | undefined,

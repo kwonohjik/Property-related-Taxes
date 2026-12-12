@@ -30,6 +30,8 @@ import {
 } from "./stock-transfer-required-inputs";
 import { effectiveTransferDate } from "@/lib/calc/stock-effective-transfer-date";
 import { validateStockFamilyBusinessLots } from "./stock-transfer-tax-validate-family-business";
+import { validateSplitAcquisitionLots } from "./stock-transfer-tax-validate-split-acq";
+import { isSplitAcqLotOn } from "./stock-split-acquisition-form";
 import { judgeSplitSalePeriods, splitSalePeriodMessage, splitSalePeriodFacts } from "./stock-split-sale-period-gate";
 
 function parseF(s: string): number {
@@ -248,7 +250,8 @@ export function validateStep1Domestic(form: StockTransferFormData): StockValidat
       if (parseI(lot.shareCount) <= 0) {
         errors.push({ field: `acquisitionLots[${i}].shareCount`, message: `매수 lot #${i + 1}의 주식수는 0보다 커야 합니다`, severity: "error" });
       }
-      if (parseI(lot.perShareAcquisitionPrice) <= 0) {
+      // 분할 취득(영 §163①5호) lot은 폼 단가 칸이 아니라 산출값을 본다 — `validateSplitAcquisitionLots`
+      if (!isSplitAcqLotOn(form, lot) && parseI(lot.perShareAcquisitionPrice) <= 0) {
         errors.push({ field: `acquisitionLots[${i}].perShareAcquisitionPrice`, message: `매수 lot #${i + 1}의 1주당 단가는 0보다 커야 합니다 (C-22)`, severity: "error" });
       }
       /**
@@ -291,6 +294,8 @@ export function validateStep1Domestic(form: StockTransferFormData): StockValidat
     });
     // §97의2④ 가업상속 lot — 술어를 통과한 상속 lot만(일자별 다건은 같은 검사를 Step2가 부른다)
     errors.push(...validateStockFamilyBusinessLots(form));
+    // 분할로 취득한 주식의 1주당 취득원가(영 §163①5호) lot — 술어를 통과한 합병·분할 lot만(일자별 다건은 같은 검사를 Step2가 부른다)
+    errors.push(...validateSplitAcquisitionLots(form));
     // 매도 건이 한 계산에 담길 수 없는 기간에 걸쳤는가 — 연도·대주주 기준 변경일은 이 칸에서 고친다
     //   (예정신고 기간은 신고 유형으로도 풀리므로 Step3 — ⑫와 같은 leaf)
     for (const v of judgeSplitSalePeriods(splitSalePeriodFacts(form))) {

@@ -20,6 +20,9 @@ import {
 } from "./stock-transfer-helpers";
 import { allocateLots } from "./lot-allocation";
 import { applyPreDeemedToLots } from "./stock-pre-deemed-acquisition";
+import { resolveSplitAcquisitionLots } from "./stock-split-acquisition-lots";
+import { activeSplitAcquisition } from "./stock-actual-acquisition";
+import { buildSplitAcquisitionDetail } from "./stock-split-acquisition";
 import { buildPreDeemedLotClause1Context } from "./stock-pre-deemed-lot-clause1";
 import { computeInformationalAcquisition } from "./exempt-informational-acquisition";
 import { calcSecuritiesTransactionTax } from "./securities-transaction-tax";
@@ -62,11 +65,14 @@ export function buildExemptResult(
 ): StockTransferResult {
   // 비과세 분기에서도 split 모드면 lotMatchingDetail 검산용 echo
   let lotMatchingDetail: LotMatchingDetail | undefined;
+  let lotSplitAcquisitionDetails: ReturnType<typeof resolveSplitAcquisitionLots>["details"] = [];
   if (isSplitMode(input)) {
     // 정상 경로와 같은 헬퍼 — 의제취득일 전 매수 lot ②(영 §176의2④2호) 후 ① 비교 ctx (single-source · 계획서 Q-10)
     const is94_4 = isSection94_4Category(classification.taxCategory);
     const clause1 = buildPreDeemedLotClause1Context(input, is94_4);
-    const preDeemed = applyPreDeemedToLots(input.acquisitionLots!, input.marketType, is94_4, clause1.ctx !== undefined);
+    const splitLots = resolveSplitAcquisitionLots(input.acquisitionLots!, input.acquisitionMode);
+    lotSplitAcquisitionDetails = splitLots.details;
+    const preDeemed = applyPreDeemedToLots(splitLots.lots, input.marketType, is94_4, clause1.ctx !== undefined);
     lotMatchingDetail = allocateLots(
       preDeemed.lots,
       input.transferLots!,
@@ -81,6 +87,9 @@ export function buildExemptResult(
   // 비과세더라도 사용자가 입력한 데이터로 취득가액·평가 상세를 정보용으로 계산해 echo (실 세액은 0 유지)
   const transferPrice = calcTransferPriceSimple(input);
   const info = computeInformationalAcquisition(input, transferPrice, lotMatchingDetail);
+  // 분할 취득원가(영 §163①5호) echo — 정상 경로(`stock-transfer-tax.ts`)와 같은 게이트. 비과세라도 입력한 취득가액 근거는 남긴다
+  const singleSplit = !lotMatchingDetail ? activeSplitAcquisition(input) : undefined;
+  const splitAcquisitionDetail = singleSplit ? buildSplitAcquisitionDetail(singleSplit) : undefined;
 
   /**
    * 보유기간도 정보용으로 산정한다 — 세액에는 쓰이지 않지만 **별지 제84호서식 「05. 보유기간」**이
@@ -162,7 +171,12 @@ export function buildExemptResult(
     appliedThreshold: buildAppliedThreshold(input, classification),
 
     warnings: classification.warnings,
-    appliedRules: classification.appliedRules,
+    appliedRules:
+      splitAcquisitionDetail || lotSplitAcquisitionDetails.length > 0
+        ? [...classification.appliedRules, "§163①5호분할취득원가" as const]
+        : classification.appliedRules,
+    ...(splitAcquisitionDetail ? { splitAcquisitionDetail } : {}),
+    ...(lotSplitAcquisitionDetails.length > 0 ? { lotSplitAcquisitionDetails } : {}),
     // Round 4 C-02: 비과세 분기에서도 echo (UI 결과 카드 게이트 일관성)
     acquiredBeforeListing: input.acquiredBeforeListing,
     // E5-ⓑ: K-OTC 비과세 조기 반환 경로에도 증권거래세 echo (설계 STX-11)

@@ -79,7 +79,11 @@ export const TRANSFER_ADDITIONS: VerificationRule[] = [
   {
     id: "TRANSFER.DIVIDEND_INCOME",
     citation: "소득세법 §17",
-    keywords: ["배당소득", "의제배당", "잉여금의 배당 또는 분배금", "수익분배의 성격"],
+    keywords: [
+      "배당소득", "의제배당", "잉여금의 배당 또는 분배금", "수익분배의 성격",
+      // ②6호 분할 의제배당 — 주식 양도세 분할 취득원가(`STOCK.SECTION_17_2_6_SPLIT_DEEMED_DIVIDEND`)가 기대는 괄호 단서. KoreanLaw 현행 본문(시행 2026.7.1.) 실독 2026-12-12
+      "분할대가", "분할법인이 존속하는 경우에는 소각 등으로 감소된 주식에 한정한다",
+    ],
     keywordMode: "ALL",
   },
   {

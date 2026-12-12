@@ -46,6 +46,7 @@ import { PostListingDetailCard } from "@/components/calc/results/PostListingDeta
 import { StockRelatedPartyPriceResultCard } from "@/components/calc/results/StockRelatedPartyPriceResultCard";
 import { StockDeemedProfit453ResultCard } from "@/components/calc/results/StockDeemedProfit453ResultCard";
 import { StockTaxedGiftResultCard } from "@/components/calc/results/StockTaxedGiftResultCard";
+import { StockSplitAcquisitionResultCard } from "@/components/calc/results/StockSplitAcquisitionResultCard";
 import { CaseFortyNineFormulaCard } from "@/components/calc/stock-transfer/CaseFortyNineFormulaCard";
 import { SecuritiesTransactionTaxCard } from "@/components/calc/stock-transfer/SecuritiesTransactionTaxCard";
 import { CrossEngine1045Notice } from "@/components/calc/shared/CrossEngine1045Notice";
@@ -558,6 +559,8 @@ export function StockTransferTaxResultView({
       {/* 증여의제이익 가산 · 과세받은 증여재산가액 가산·차감 (시행령 §163⑩1호) — 입력했을 때만 */}
       <StockDeemedProfit453ResultCard result={result} />
       <StockTaxedGiftResultCard result={result} />
+      {/* 분할로 취득한 주식의 1주당 취득가액 (영 §163①5호) — 입력했을 때만 */}
+      <StockSplitAcquisitionResultCard result={result} />
       </PrintSection>
 
       {/* ── 상세 분해·판정 (환산·누진·매매·자본·가산세·보유기간·로트·취득후상장·사례49·대주주) ── */}

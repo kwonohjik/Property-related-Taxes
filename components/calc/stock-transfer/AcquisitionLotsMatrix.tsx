@@ -28,6 +28,7 @@ import {
   type StockTransferFormData,
 } from "@/lib/stores/calc-wizard-stock-store";
 import { AcquisitionLotCard } from "@/components/calc/stock-transfer/AcquisitionLotCard";
+import { isSplitAcqLotOn, splitAcqPerShareFromFields } from "@/lib/calc/stock-split-acquisition-form";
 
 interface AcquisitionLotsMatrixProps {
   lots: AcquisitionLotForm[];
@@ -55,16 +56,16 @@ export function AcquisitionLotsMatrix({
 }: AcquisitionLotsMatrixProps) {
   const summary = useMemo(() => {
     const totalAcq = lots.reduce((s, l) => s + parseInt(l.shareCount || "0", 10), 0);
-    const totalCost = lots.reduce(
-      (s, l) =>
-        s + parseAmount(l.perShareAcquisitionPrice) * parseInt(l.shareCount || "0", 10),
-      0,
-    );
+    // 분할 취득(영 §163①5호) lot의 단가는 폼 단가 칸이 아니라 입력 6필드 산출값이다 — 미리보기·⑧과 같은 술어
+    const totalCost = lots.reduce((s, l) => {
+      const perShare = isSplitAcqLotOn(form, l) ? (splitAcqPerShareFromFields(l) ?? 0) : parseAmount(l.perShareAcquisitionPrice);
+      return s + perShare * parseInt(l.shareCount || "0", 10);
+    }, 0);
     return {
       totalAcq,
       weightedAvg: totalAcq > 0 ? Math.floor(totalCost / totalAcq) : null,
     };
-  }, [lots]);
+  }, [lots, form]);
 
   const isSpecific = costAllocationMethod === "specific";
 
