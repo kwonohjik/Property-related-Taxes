@@ -376,6 +376,11 @@ export function applySpecialPriorGiftTaxMigration(gifts: PriorGift[]): PriorGift
  * 가액이다(§55①4호, 감정평가 수수료가 없는 경우). 그 값이 남으면 §24 3호 「공제받은 금액」(`computePriorGiftDeductionForLimit`:
  * 가액 − 과세표준)이 받을 수 없는 공제를 만든다(사용자 결정 N-1과 같은 근거 — 한 번도 고치지 않은 행·편집기를 거치지 않은 옛 저장분
  * 포함). 엔진의 `giftTaxBase ?? giftAmount` fallback 값과 같고, 결과 화면이 「자동 도출(§53)」(자연인 라벨) 대신 가액을 보이게 값으로 둔다.
+ * 이 값을 읽는 엔진 경로는 둘이다 — ① §24 3호 공제(`computePriorGiftDeductionForLimit`)와 ② 영리법인 §28② 면제 한도의 분자
+ * (`inheritance-corporate-exemption-step`). 그래서 결정세액은 입력에 따라 늘기도 줄기도 한다(실측, 토지·⑩a는 아래 별건 Q 테스트 [B]).
+ * 「영리법인 가산 증여재산의 과세표준 = 가액」은 §53 비적용에서 따른 해석이다 — ②의 분자에 대한 직접 법문·해석례는 확인 필요
+ * (엔진 종합사례 fixture와 기존 fallback이 같은 값을 쓴다). ⑩a(산출세액 상당액)는 이력 값(자연인 §53 공제 뒤 ⑤ 기준)이라 이 정제와
+ * 기준이 다를 수 있다 — 이력→영리법인 경로의 의미(결정 K2 별건)는 확인 필요.
  * 영리법인 행에는 과세표준·산정 방식을 고칠 칸이 없으므로(GiftTaxBaseModeBlock `!isCorporate` 게이트) 사용자가 정한 값이 있을 수 없다.
  * 모드 플래그도 함께 비운다 — 옛 저장분의 「직접 입력」 모드는 이 행에서 설정·해제할 수 없다(IG-065).
  */

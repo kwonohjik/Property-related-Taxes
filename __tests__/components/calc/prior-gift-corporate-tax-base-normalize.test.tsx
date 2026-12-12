@@ -4,10 +4,11 @@
  * 이력에서 영리법인으로 옮긴 행(`candidateToPriorGift` asCorporate)은 자연인 증여세의 합산 ⑤(§53 공제 뒤 값)를 giftTaxBase로 갖는다.
  * 영리법인에는 §53 공제가 없어(§53 「거주자가」·§2 8호) 그 값이 §24 3호에 받을 수 없는 공제(가액 − 과세표준)를 만들었다
  * (한 번도 고치지 않은 행: 토지 5억 0 vs 가액 기준 9,700,000). 별건 N(편집기에서 가액을 고칠 때만 비움)의 남은 경로 — 결정 K2 별건.
+ * 이 값은 영리법인 §28② 면제 한도의 분자로도 읽혀, 결정세액은 입력에 따라 늘기도 줄기도 한다([B] 표).
  *
  * 검증 축:
  *   [A] 정제 함수 — 영리법인 행만, 가액으로, 모드 비움, 값이 같으면 같은 참조
- *   [B] ④→⑧→⑫→엔진 전체 경로 — 토지별 결정세액(§24 한도에 걸리는 3·5·8억 / 걸리지 않는 20억)
+ *   [B] ④→⑧→⑫→엔진 전체 경로 — 토지별 결정세액(수정 전 정제 대비 늘거나 준다)
  *   [C] 결과 화면 — 영리법인 행에 자연인 라벨 「자동 도출(§53)」이 아니라 가액이 과세표준으로 나온다
  */
 import { describe, it, expect } from "vitest";
@@ -16,6 +17,8 @@ import { afterEach } from "vitest";
 import { candidateToPriorGift } from "@/lib/calc/prior-gift-lookup";
 import type { PriorGiftCandidate } from "@/lib/calc/prior-gift-lookup";
 import { applyCorporateGiftTaxBase } from "@/lib/calc/prior-gift-auto-tax";
+import { applyCorporateGiftTaxFallback } from "@/lib/calc/prior-gift-auto-tax";
+import { applySpecialPriorGiftTaxMigration } from "@/lib/calc/prior-gift-auto-tax";
 import { normalizeInheritancePriorGifts } from "@/lib/calc/prior-gift-auto-tax";
 import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
 import { inheritanceTaxInputSchema } from "@/lib/validators/property-valuation-input";
@@ -43,9 +46,12 @@ const HEIRS = [SPOUSE, CHILD, CORP];
 /** 이력에서 영리법인으로 불러온 행 + 법인 수증자 지정(안 하면 ⑧ doneeId 필수) */
 const corpHistory = (): PriorGift => ({ ...candidateToPriorGift(CANDIDATE, { asCorporate: true }), doneeId: "corp-1" }) as PriorGift;
 
+/** 별건 Q 전 정제(⑩a 보정 + 특례 교체) — 수정 전 값을 같은 경로로 재현하는 대조군 */
+const beforeQ = (rows: PriorGift[]): PriorGift[] => applySpecialPriorGiftTaxMigration(applyCorporateGiftTaxFallback(rows));
+
 /** 상속세 ④(정제) → ⑧ → ⑫ → 엔진 — InheritanceTaxForm 운영 경로와 같다 */
-function finalTax(rows: PriorGift[], land: number): number | string {
-  const gifts = normalizeInheritancePriorGifts(rows);
+function finalTax(rows: PriorGift[], land: number, normalize: (g: PriorGift[]) => PriorGift[] = normalizeInheritancePriorGifts): number | string {
+  const gifts = normalize(rows);
   const input = JSON.parse(JSON.stringify({
     decedentType: "resident", deathDate: "2026-06-01",
     estateItems: [{ id: "land", category: "real_estate_land", name: "토지", marketValue: land }],
@@ -115,8 +121,31 @@ describe("[B] ④→⑧→⑫→엔진 — 고치지 않은 이력 영리법인 
     [5, 9_700_000],
     [8, 9_700_000],
     [20, 76_145_000],
-  ])("토지 %i억: 과세표준을 가액으로 본다 → %i원 (수정 전: 3·5·8억 0 · 20억 76,145,000 — §24 한도에 걸릴 때만 달라진다)", (land, expected) => {
+  ])("토지 %i억: 과세표준을 가액으로 본다 → %i원 (수정 전: 3·5·8억 0 · 20억 76,145,000)", (land, expected) => {
     expect(finalTax([corpHistory()], land * EOK)).toBe(expected);
+  });
+
+  it("doneeRelation이 있는 영리법인 행: 과세표준을 undefined가 아니라 가액으로 둬야 §24 3호가 관계공제 도출로 빠지지 않는다(토지 3억 9,700,000)", () => {
+    // giftTaxBase가 undefined이고 doneeRelation이 있으면 computePriorGiftDeductionForLimit branch 2(관계공제 도출)로 간다 — 이 조합에서만
+    // 「가액으로 둔다」와 「비운다」가 갈린다(리뷰 실측: undefined 정제는 토지 3억 0).
+    const row = { ...corpHistory(), doneeRelation: "lineal_descendant" } as PriorGift;
+    expect(finalTax([row], 3 * EOK)).toBe(9_700_000);
+    expect(applyCorporateGiftTaxBase([row])[0].giftTaxBase).toBe(3 * EOK);
+  });
+
+  // 같은 규칙(과세표준 = 가액)이 §24 3호 공제와 영리법인 §28② 면제 한도 분자 두 경로로 읽혀 세액이 늘기도 줄기도 한다 — 수정 전 정제 대비 고정.
+  // 아래 행은 편집기를 거치지 않은 이력 영리법인 행(법인 수증자 지정)이다. ⑩a 0은 ④ fallback이 가액 기준 자동값으로 채운다.
+  const corpRow = (amount: number, base: number, cgct: number): PriorGift =>
+    ({ giftDate: "2022-06-01", isHeir: false, giftAmount: amount, giftTaxPaid: 0, giftTaxBase: base, beneficiaryType: "corporate", corporateGiftComputedTax: cgct, doneeId: "corp-1", sourceCalculationId: "R1" }) as PriorGift;
+  it.each([
+    ["가액 3억·⑤2.5억·⑩a 4천만, 토지 12억 (늚)", corpRow(3 * EOK, 2.5 * EOK, 40_000_000), 12, 4_850_000, 9_700_000],
+    ["가액 10억·⑤9.5억·⑩a 2.4억, 토지 12억 (줆 — 면제 한도 분자)", corpRow(10 * EOK, 9.5 * EOK, 240_000_000), 12, 5_782_693, 0],
+    ["가액 5억·⑤0·⑩a 0, 토지 8억 (줆)", corpRow(5 * EOK, 0, 0), 8, 47_530_000, 0],
+    ["가액 5억·⑤0·⑩a 0, 토지 20억 (줆)", corpRow(5 * EOK, 0, 0), 20, 173_145_000, 85_845_000],
+    ["가액 1억·⑤0·⑩a 0, 토지 20억 (줆)", corpRow(1 * EOK, 0, 0), 20, 66_930_000, 57_230_000],
+  ])("정제 전후: %s → 수정 전 %i원 · 수정 후 %i원", (_label, row, land, before, after) => {
+    expect(finalTax([row], land * EOK, beforeQ)).toBe(before);
+    expect(finalTax([row], land * EOK)).toBe(after);
   });
 
   it("가액을 과세표준으로 정제한 값 = 엔진의 giftTaxBase ?? giftAmount fallback과 같다(과세표준 비운 행과 같은 결정세액)", () => {
