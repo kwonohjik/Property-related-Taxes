@@ -9,13 +9,12 @@
 import { useState } from "react";
 import type { DeemedGiftResult } from "@/lib/tax-engine/gift-deemed/types";
 import type { GiftTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
-import { boInitialTaxCellsFromGift, boSettlementTaxCells } from "@/lib/calc/gift-deemed-bo-besshi";
+import { boGiftSectionProps, boNeedsSchedule2, boSettlementTaxCells } from "@/lib/calc/gift-deemed-bo-besshi";
 import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggleButton";
 import { BoBesshiMainForm, BoBesshiScheduleB } from "./BusinessOpportunityBesshiForm";
 import { BoBesshiSchedule4 } from "./BusinessOpportunityBesshiSchedule4";
 import { BoBesshiSchedule1 } from "./BusinessOpportunityBesshiSchedule1";
 import { BoBesshiSchedule2 } from "./BusinessOpportunityBesshiSchedule1";
-import { boNeedsSchedule2 } from "./BusinessOpportunityBesshiSchedule1";
 
 type Detail = NonNullable<DeemedGiftResult["businessOpportunityDetail"]>;
 type Form = NonNullable<Detail["form"]>;
@@ -95,21 +94,9 @@ export function BoBesshiDeemedSection({ detail }: { detail: Detail }) {
 export function BoBesshiGiftSection({ detail, result, singleItem }: { detail: Detail; result: GiftTaxResult; singleItem: boolean }) {
   const form = detail.form;
   if (!form || detail.settlement) return null;
-  const tax = singleItem ? boInitialTaxCellsFromGift(result) : undefined;
-  const notes = tax
-    ? []
-    : ["이 계산에는 사업기회 증여의제이익 말고 다른 증여도 있어 ㉓~㉞ 세액 칸을 비워 두었습니다 — 이 서식은 수증자별·수혜법인별로 따로 작성합니다."];
   return (
     <Shell title={titleOf(form)} testId="bo104-gift-section">
-      <BoBesshiMainForm
-        form={form}
-        phase="initial"
-        profit={form.years[0]?.profit ?? detail.profit}
-        dividendDeduction={detail.dividendDeduction}
-        value={detail.preDividendValue - detail.dividendDeduction}
-        tax={tax}
-        notes={notes}
-      />
+      <BoBesshiMainForm form={form} {...boGiftSectionProps(detail, result, singleItem)} />
       <Roster12 detail={detail} form={form} />
       <BoBesshiScheduleB detail={detail} form={form} />
       <BoBesshiSchedule4 detail={detail} form={form} />

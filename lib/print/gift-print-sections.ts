@@ -7,7 +7,7 @@
  * 화면 표시 불변 원칙: 선택은 "인쇄 대상"만 제어한다. 미선택이어도 화면엔 그대로 보이고
  * 인쇄(print)에서만 print:hidden으로 제거 → 기존 화면 동작 회귀 0.
  *
- * pdf 채널 (PR-B2 완료) = tax-summary(계산표) + 별지4(filing-form-10·valuation-form·주식2) = 5종.
+ * pdf 채널 (PR-B2 완료) = tax-summary(계산표) + 별지4(filing-form-10·valuation-form·주식2) = 5종 (+ §45의4 별지 제10호의4서식 filing-form-10-4 = 6종).
  *   PR-B1=tax-summary, PR-B2=별지4 (GiftFilingForm10/GiftValuationForm PDF + gift-besshi-pages 위임).
  *   (PR-2 거짓 선택 방지: 실제 분리 렌더 가능한 노드만 pdf 채널)
  */
@@ -73,7 +73,7 @@ export const GIFT_PRINT_SECTIONS: GiftPrintSectionGroup[] = [
     children: [
       // PR-B2: GiftFilingForm10PdfDocument react-pdf 포팅 완료 → pdf 승격
       { id: "filing-form-10", label: "별지 제10호서식 (건 0)", channel: SCREEN_PDF },
-      { id: "filing-form-10-4", label: "별지 제10호의4서식·부표1~4 (§45의4 사업기회)", channel: SCREEN },
+      { id: "filing-form-10-4", label: "별지 제10호의4서식·부표1~4 (§45의4 사업기회)", channel: SCREEN_PDF },
       { id: "simultaneous-filing-10", label: "동시증여 별지 제10호서식 (건 1..N)", channel: SCREEN },
       // PR-B2: GiftValuationFormPdfDocument 신규 완료 → pdf 승격
       { id: "valuation-form", label: "증여재산 및 평가명세서 (부표1)", channel: SCREEN_PDF },
