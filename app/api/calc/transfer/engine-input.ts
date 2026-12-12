@@ -124,6 +124,8 @@ export function buildTransferEngineInput(
         }
       : undefined,
     donorAcquisitionDate: toOptionalDate(data.donorAcquisitionDate),
+    // ⑭ 위기 취득 특례의 취득 경위 배제(집행기준 104-0-10) — 증여 당시 증여자 세대. `giftHouseholdBasis`(1주택 판정 축)와 별개 사실이라 최상위 입력으로 싣는다. 다건 route도 같은 값을 싣는다.
+    giftDonorHouseholdAtGift: data.giftDonorHouseholdAtGift,
     // ⑭ 결정 #38 — 증여받은 주택의 증여자와 같은 세대 사실. 다건 route도 같은 함수를 쓴다(#38-3). **답한 경우에만** 만든다 —
     //    칸이 없는 경로(계산기 D2 등)는 미전송이고, 그때는 종전 판정(증여일 기준)에 엔진이 확인 필요를 고지한다.
     //    결정 #38-6 — 증여자 사망·이혼 후 재결합은 「계속 같은 세대」를 묻지 않고(미전송) 통산 없이 계산하며 엔진이 확인 필요를 고지한다.

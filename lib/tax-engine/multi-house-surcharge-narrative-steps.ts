@@ -18,6 +18,7 @@ import { isRegulatedByBjdCode } from "./data/regulated-areas";
 import { resolveSurchargeAddonRate } from "./data/multi-house-surcharge-rate-history";
 import { classifyRegionCriteriaDetail, resolveLowPriceLocalHouse, type RegionCriteriaReason } from "./multi-house-surcharge-count";
 import { REGION_CODE_MISSING_WARNING } from "./multi-house-surcharge";
+import { crisisOriginNotice, crisisOriginSources } from "./multi-house-surcharge-crisis-origin";
 import {
   CRISIS_ACQ_EXCLUSION_WINDOW,
   CRISIS_ACQ_SOURCES,
@@ -311,6 +312,12 @@ function suspensionStep(headline: MultiHouseSurchargeResult, transferDate: Date,
     verdict = headline.isSurchargeSuspended ? verdict : "취득 시기 특례 — 세율 가산 없음";
     // MHS2612-C37 — 위기 취득 특례 근거는 법령 배지(basis)가 아니라 출처(sources)로 싣는다(부칙은 조문 API 대상이 아니다).
     sources.push(CRISIS_ACQ_SOURCES.ADDENDUM, CRISIS_ACQ_SOURCES.RULING);
+  }
+  // 위기 취득 특례의 취득 경위 배제(집행기준 104-0-9·10) — 창 안 취득인데 경위가 세율 배제를 막았다. 한시 유예 중이면 세액에 닿지 않아 적지 않는다.
+  if (headline.crisisOriginBar && !headline.isSurchargeSuspended) {
+    sentences.push(crisisOriginNotice(headline.crisisOriginBar));
+    verdict = "취득 시기 특례 적용 제외";
+    sources.push(...crisisOriginSources(headline.crisisOriginBar.kind));
   }
   if (sentences.length === 0) return null;
   return { id: "suspension", title: "한시 유예·취득 시기 특례", verdict, sentences, houseNotes: [], basis, sources };

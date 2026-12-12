@@ -6,6 +6,7 @@
  */
 import type { SurchargeRateImpact } from "@/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload";
 import { SURCHARGE_TYPE_LABEL } from "./surcharge-labels";
+import { crisisOriginLine } from "./CrisisOriginBarLine";
 import { LTHD_EXCLUSION_LABEL } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { SURCHARGE_TRANSITION } from "@/lib/tax-engine/legal-codes/surcharge-transition";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes/transfer";
@@ -56,6 +57,13 @@ export function SurchargeRateImpactCard({
             ? "적용하지 않습니다(소득세법 §95② — 중과 대상 주택)"
             : "일반 요건대로 적용합니다"}
       </dd>
+      {/* 취득 경위 배제(집행기준 104-0-9·10) — 세율 가산이 실제로 걸릴 때만. 근거 충돌·확인 필요 안내문은 판정 응답 `warnings`에 있다 */}
+      {rateImpact.crisisOriginBar && rateImpact.isRateSurchargeApplied && (
+        <>
+          <dt className="text-muted-foreground">위기 취득 특례</dt>
+          <dd data-testid="surcharge-rate-crisis-origin">{crisisOriginLine(rateImpact.crisisOriginBar)}</dd>
+        </>
+      )}
       {rateImpact.shortTermNote && (
         <>
           <dt className="text-muted-foreground">단기 보유 비교</dt>

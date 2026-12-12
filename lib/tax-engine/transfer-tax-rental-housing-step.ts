@@ -598,7 +598,7 @@ export function runRentalHousingExceptionStep(
     // 비사업용 토지(배율 초과 파트) 8호 중과 배제 사유 echo — 일반 경로(`transfer-tax-normal-return.ts`)와 같은 필드(F-2). 세액 불변.
     nblSurchargeExcluded: rheTaxResult.nblSurchargeExcluded,
     nblSurchargeExcludedBy: rheTaxResult.nblSurchargeExcludedBy,
-    rateSurchargeStatutoryExcluded: multiHouseSurchargeResult?.rateSurchargeStatutoryExcluded ?? surchargeForLthd.rateSurchargeStatutoryExcluded, ...(effectiveInput.surchargeExcludedByReduction ? { surchargeExcludedByReduction: true } : {}),
+    rateSurchargeStatutoryExcluded: multiHouseSurchargeResult?.rateSurchargeStatutoryExcluded ?? surchargeForLthd.rateSurchargeStatutoryExcluded, ...(surchargeForLthd.crisisOriginBar ? { crisisOriginBar: surchargeForLthd.crisisOriginBar } : {}), ...(effectiveInput.surchargeExcludedByReduction ? { surchargeExcludedByReduction: true } : {}),
     multiHouseSurchargeEvaluation: multiHouseSurchargeResult,
     // MHS2612-MS-12 — 특례 결과에도 계산기 중과 카드(주택 수·카드 임대 호 출처)가 그려지도록 상세를 싣는다. 일반 경로(`transfer-tax-finalize.ts`)와 같은 조건 · 세액 불변.
     multiHouseSurchargeDetail: multiHouseSurchargeResult ? buildMultiHouseSurchargeDetail(multiHouseSurchargeResult) : undefined,

@@ -22,7 +22,8 @@ import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { DateInput } from "@/components/ui/date-input";
 import { PriorHouseholdResidenceField } from "./PriorHouseholdResidenceField";
-import { giftHouseholdQuestionText } from "@/lib/calc/gift-household-payload";
+import { giftCrisisOriginAsked, giftHouseholdQuestionText } from "@/lib/calc/gift-household-payload";
+import { CRISIS_ACQ_EXCLUSION_WINDOW, CRISIS_ACQ_SOURCES } from "@/lib/tax-engine/legal-codes";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 
 type GiftFields = Pick<
@@ -35,11 +36,18 @@ type GiftFields = Pick<
   | "giftHouseholdHoldingStartDate"
   | "giftPriorHouseholdResidenceMonths"
   | "giftDonorDeceased"
->;
+> &
+  // 위기 취득 취득 경위 질문(`giftCrisisOriginAsked`)이 읽는 키 — 판정 메뉴·계산기 호출부는 자산 전체를 넘긴다
+  Partial<Pick<AssetForm, "assetKind" | "acquisitionDate" | "giftDonorHouseholdAtGift">>;
 
 type Props = {
   asset: GiftFields;
   onChange: (patch: Partial<Pick<AssetForm, keyof GiftFields>>) => void;
+  /**
+   * 위기 취득 특례(2009.3.16.~2012.12.31. 취득)의 취득 경위 질문(증여 당시 세대)을 열 수 있는 화면인가 — 기본 true(계산기).
+   * 판정 메뉴는 다주택 중과 메뉴일 때만 true를 준다(1주택 판정은 이 특례를 읽지 않는다). 실제 노출은 `giftCrisisOriginAsked`가 정한다(⑧과 같은 술어).
+   */
+  crisisOrigin?: boolean;
 };
 
 /** 증여 토글을 끌 때 남은 값이 ④로 새지 않게 비운다. */
@@ -47,12 +55,13 @@ const CLEARED_GIFT = {
   donorAcquisitionDate: "",
   giftDonorRelation: "" as const,
   giftSameHousehold: "" as const,
+  giftDonorHouseholdAtGift: "" as const,
   giftHouseholdHoldingStartDate: "",
   giftPriorHouseholdResidenceMonths: "",
   giftDonorDeceased: false,
 };
 
-export function GiftedSameHouseholdField({ asset, onChange }: Props) {
+export function GiftedSameHouseholdField({ asset, onChange, crisisOrigin }: Props) {
   const gifted = asset.acquisitionCause === "gift";
   return (
     <ToggleCard
@@ -66,7 +75,7 @@ export function GiftedSameHouseholdField({ asset, onChange }: Props) {
       tone="violet"
       lawRefs={[{ legalBasis: "소득세법 §88 6호", label: "법 §88 6호" }]}
     >
-      <GiftHouseholdFactInputs asset={asset} onChange={onChange} showDonorAcquisitionDate>
+      <GiftHouseholdFactInputs asset={asset} onChange={onChange} showDonorAcquisitionDate crisisOrigin={crisisOrigin}>
         배우자·직계존비속에게서 받은 주택을 증여일부터 10년(2023.1.1. 전 증여는 5년) 안에 양도하는 이월과세 사안은 같은 사실로 계산기에서
         이어서 판정합니다.
       </GiftHouseholdFactInputs>
@@ -82,6 +91,7 @@ export function GiftHouseholdFactInputs({
   asset,
   onChange,
   showDonorAcquisitionDate,
+  crisisOrigin = true,
   children,
 }: Props & { showDonorAcquisitionDate: boolean; children?: ReactNode }) {
   const relation = asset.giftDonorRelation;
@@ -198,6 +208,30 @@ export function GiftHouseholdFactInputs({
             </>
           )}
         </>
+      )}
+
+      {/* 위기 취득 특례 취득 경위(집행기준 104-0-10) — 「계속 같은 세대」가 아니거나 증여자 사망이면 증여 당시 세대를 따로 묻는다. 노출 술어는 ⑧(`giftCrisisOriginErrors`)과 같다. */}
+      {crisisOrigin && giftCrisisOriginAsked(asset) && (
+        <FieldCard
+          label="증여받을 당시 증여자와 같은 세대였습니까"
+          field="giftDonorHouseholdAtGift"
+          hint={`취득일이 ${CRISIS_ACQ_EXCLUSION_WINDOW.start}~${CRISIS_ACQ_EXCLUSION_WINDOW.end}인 주택은 ${CRISIS_ACQ_SOURCES.ADDENDUM}의 기본세율 특례 대상이지만, ${CRISIS_ACQ_SOURCES.EXEC_SAME_HOUSEHOLD}은 같은 세대원으로부터 증여받은 주택에는 적용하지 않는다고 봅니다. 증여를 받은 날 현재의 세대 관계로 답하세요 — 이후에 세대를 분리했어도 그날 같은 세대였으면 「예」입니다.`}
+        >
+          <RadioCardGroup
+            tone="amber"
+            name={`gift-donor-household-at-gift-${asset.assetId}`}
+            data-field="giftDonorHouseholdAtGift"
+            data-testid="gift-donor-household-at-gift"
+            layout="inline"
+            options={[
+              { value: "same", label: "예 — 같은 세대", testId: "gift-donor-household-at-gift-same" },
+              { value: "separate", label: "아니오 — 별도 세대", testId: "gift-donor-household-at-gift-separate" },
+              { value: "unknown", label: "모름", testId: "gift-donor-household-at-gift-unknown" },
+            ]}
+            value={asset.giftDonorHouseholdAtGift ?? ""}
+            onChange={(giftDonorHouseholdAtGift) => onChange({ giftDonorHouseholdAtGift })}
+          />
+        </FieldCard>
       )}
 
       <p className="text-caption text-muted-foreground" data-testid="gift-household-death-rejoin-notice">

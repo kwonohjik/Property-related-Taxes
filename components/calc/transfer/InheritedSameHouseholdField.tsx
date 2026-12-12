@@ -29,6 +29,7 @@ import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { IntegerInput } from "@/components/calc/inputs/IntegerInput";
 import { DateInput } from "@/components/ui/date-input";
+import { crisisOriginInheritanceHint } from "@/lib/calc/crisis-origin-inheritance-hint";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 
 /** 이 위젯이 읽고 쓰는 필드 — 판정 메뉴 `AssetForm`과 증여세 부담부증여 폼이 같은 이름으로 갖는다 */
@@ -41,12 +42,14 @@ type InheritedHouseFields = Pick<
 > & { acquisitionCause: AssetForm["acquisitionCause"] | undefined };
 
 type Props = {
-  asset: InheritedHouseFields;
+  asset: InheritedHouseFields & { acquisitionDate?: AssetForm["acquisitionDate"] };
   /**
    * 양도 대상이 주택인가(기본 true). false면 §154⑧3호 동일세대 통산 칸을 그리지 않는다 — 계산기
    * `CompanionAcqInheritanceBlock`의 `assetKind === "housing"` 게이트와 같다. 제목·안내도 자산으로 바뀐다.
    */
   isHousing?: boolean;
+  /** 위기 취득 특례 안내 한 줄을 띄울 수 있는 화면인가 — 판정 메뉴는 다주택 중과 메뉴일 때만 true를 준다(기본 false). 노출 술어는 `crisisOriginInheritanceHint`. */
+  crisisOrigin?: boolean;
   onChange: (patch: Partial<Pick<AssetForm, keyof InheritedHouseFields>> & { acquisitionCause?: "purchase" | "inheritance" }) => void;
 };
 
@@ -57,9 +60,10 @@ const CLEARED_CONSOLIDATION = {
   decedentCohabitationResidenceMonths: "",
 };
 
-export function InheritedSameHouseholdField({ asset, onChange, isHousing = true }: Props) {
+export function InheritedSameHouseholdField({ asset, onChange, isHousing = true, crisisOrigin = false }: Props) {
   const inherited = asset.acquisitionCause === "inheritance";
   const noun = isHousing ? "주택" : "자산";
+  const crisisHint = crisisOrigin && isHousing && asset.acquisitionDate !== undefined ? crisisOriginInheritanceHint({ acquisitionCause: asset.acquisitionCause ?? "purchase", acquisitionDate: asset.acquisitionDate }) : undefined;
   return (
     <ToggleCard
       data-testid="one-house-inherited-house"
@@ -100,7 +104,16 @@ export function InheritedSameHouseholdField({ asset, onChange, isHousing = true 
               onChange(on ? { decedentSameHouseholdBeforeInheritance: true } : CLEARED_CONSOLIDATION)
             }
             title="상속개시 당시 피상속인과 동일세대였습니다"
-            description="상속개시 전 동일세대로서 거주·보유한 기간을 보유기간·거주기간에 통산합니다 (소령 §154⑧3호)"
+            description={
+              <>
+                상속개시 전 동일세대로서 거주·보유한 기간을 보유기간·거주기간에 통산합니다 (소령 §154⑧3호)
+                {crisisHint && (
+                  <span className="mt-1 block" data-testid="inherited-crisis-origin-hint">
+                    {crisisHint}
+                  </span>
+                )}
+              </>
+            }
             tone="violet"
             size="sm"
           >

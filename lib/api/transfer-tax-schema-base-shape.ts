@@ -123,6 +123,11 @@ export const propertyBaseShape = {
    * 반사실을 낼 때 읽는다(`GiftHouseholdBasis.donorRelation`). 1주택 판정은 읽지 않는다. 값은 이월과세 관계(`carryoverTaxation.donorRelation`)와 같다.
    */
   giftDonorRelation: z.enum(["spouse", "lineal", "other"]).optional(),
+  /**
+   * 위기 취득 특례(부칙 제14조①)의 취득 경위 배제(집행기준 104-0-10) — 증여를 받은 **당시** 증여자와 같은 세대였는가. `giftSameHouseholdContinuous`(증여일부터 양도일까지 계속)가
+   * 「증여 당시 같은 세대였다가 이후 분리」를 별도세대와 가르지 못해 따로 받는다. `giftSameHouseholdContinuous === true`면 보내지 않아도 같은 세대다. 미전송 = 종전 판정 유지.
+   */
+  giftDonorHouseholdAtGift: z.enum(["same", "separate", "unknown"]).optional(),
   expenses: z.number().int().nonnegative(),
   /** §97①2호 자본적 지출 — §97② 단서 swap 분리 입력용 (선택). 미명시 시 swap 비활성, expenses fallback */
   capitalExpenditure: z.number().int().nonnegative().optional(),

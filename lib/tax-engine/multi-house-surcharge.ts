@@ -27,14 +27,13 @@ import { crisisAcquisitionEcho } from "./multi-house-surcharge-holding-start";
 import { holdingStartEcho } from "./multi-house-surcharge-holding-start";
 import { holdingStartNotices } from "./multi-house-surcharge-holding-start";
 import { redevHoldingNotices } from "./multi-house-surcharge-holding-start";
-import { resolveSurchargeCrisisAcquisition } from "./multi-house-surcharge-holding-start";
+import { crisisOriginNotice, judgeCrisisAcquisitionOfHouse } from "./multi-house-surcharge-crisis-origin";
 import type { SurchargeSpecialRulesData } from "./schemas/rate-table.schema";
 import { MULTI_HOUSE } from "./legal-codes";
 import { CO_INHERITED_SELF_RULING } from "./legal-codes";
 import { CO_INHERITED_SELF_PURCHASED_SHARE_NOTICE } from "./legal-codes";
 import { isCoInheritedMinorShare } from "./multi-house-surcharge-co-inherited-self";
 import { coInheritedSelfBasis } from "./multi-house-surcharge-co-inherited-self";
-import { isCrisisAcqExempt } from "./legal-codes";
 import { surchargeTransitionClause } from "./legal-codes";
 import { lowPriceSelfBasis } from "./surcharge-exclusion-basis";
 import { twoRegimeBasis } from "./surcharge-exclusion-basis";
@@ -226,6 +225,8 @@ export function determineMultiHouseSurcharge(
   notices.push(...holdingStartNotices(input, result, recompute));
   // MHS2612-MS-20 — 재개발 W1(#12 건물 취득일 기산)·W2(상가 출자 가능)·W3(주택 출자 위기 취득 판정일)이 결론을 가를 때만 알린다.
   notices.push(...redevHoldingNotices(input, result, recompute));
+  // 위기 취득 특례의 취득 경위 배제(집행기준 104-0-9·10) — 세율 가산이 실제로 걸릴 때만(한시 유예 중이면 세액에 닿지 않는다) 근거 충돌과 확인 필요를 알린다.
+  if (result.crisisOriginBar && result.surchargeApplicable) notices.push(crisisOriginNotice(result.crisisOriginBar));
   // 기산일·위기 취득 판정일 echo는 모든 반환에 붙인다(구 12호 10년 보유 배제 반환부 포함) — 반환부가 여럿이라 마지막 반환부에 붙이면 빠진다.
   const holdingStart = holdingStartEcho(input);
   const crisisAcquisition = crisisAcquisitionEcho(input, result);
@@ -628,8 +629,9 @@ function computeMultiHouseSurcharge(
   //   (서울행정법원 2024구단72950 국승). isSurchargeSuspended(한시 유예)도 미변경.
   //   근거: 기재부 재산세제과-1422(2023.12.26.) — 조정지역 소재 시 §104①1호 세율.
   //   sellingHouse는 L202에서 이미 산정(input.sellingHouseId). 판정일은 `resolveSurchargeCrisisAcquisition`(MHS2612-MS-20 — 재개발 준공일 · 주택 출자 원조합원 종전주택 취득일 · 지분 · 행 취득일).
-  const statutoryRateExcluded =
-    !!sellingHouse && isRegulatedAtTransfer && isCrisisAcqExempt(resolveSurchargeCrisisAcquisition(sellingHouse).date);
+  //   취득 경위(같은 세대원 증여·상속 · 2009.3.15. 이전 소유 상가 원조합원)가 막으면 세율 배제를 하지 않고 `crisisOriginBar`로 알린다(집행기준 104-0-9·10 — `multi-house-surcharge-crisis-origin.ts`).
+  const crisisJudgment = sellingHouse && isRegulatedAtTransfer ? judgeCrisisAcquisitionOfHouse(sellingHouse) : undefined;
+  const statutoryRateExcluded = crisisJudgment?.excluded === true;
 
   return {
     effectiveHouseCount,
@@ -645,6 +647,7 @@ function computeMultiHouseSurcharge(
     ...(isSuspended && suspensionDeadline ? { surchargeSuspensionDeadline: suspensionDeadline } : {}),
     ...(isSuspended ? { surchargeSuspensionClause: surchargeTransitionClause(effectiveHouseCount, countedRightCount) } : {}),
     ...(statutoryRateExcluded ? { rateSurchargeStatutoryExcluded: true } : {}),
+    ...(crisisJudgment?.bar ? { crisisOriginBar: crisisJudgment.bar } : {}),
     // R-c10-04 — 신고서 ③ «주택과 조합원입주권 또는 분양권» 코드 표지(세액 불변 echo)
     ...(countedRightCount > 0 ? { countedRightCount } : {}),
     exclusionReasons,

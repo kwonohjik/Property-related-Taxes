@@ -368,8 +368,8 @@ export function Step3({ form, onChange, menu = "one_house" }: Props) {
           §154⑧3호 동일세대 상속 통산 (OH-18) — 보유기간 기산일을 옮기므로 취득일 바로 다음에 둔다
           (UI 순서 = 로직 순서). 입주권 양도에는 이 축이 없다 — ④·⑧과 같은 게이트.
         */}
-        {!isRightSale && <InheritedSameHouseholdField asset={primary} onChange={patchAsset} />}
-        {!isRightSale && <GiftedSameHouseholdField asset={primary} onChange={patchAsset} />}
+        {!isRightSale && <InheritedSameHouseholdField asset={primary} onChange={patchAsset} crisisOrigin={menu === "surcharge"} />}
+        {!isRightSale && <GiftedSameHouseholdField asset={primary} onChange={patchAsset} crisisOrigin={menu === "surcharge"} />}
         {/*
           §154⑤ 단서 — 비주택 → 주택 용도변경. 보유 기산·거주요건 기준일을 옮기므로 취득일 축 바로 뒤.
           입주권 양도에는 이 축이 없다 — ④·⑧과 같은 `judgmentUsageConversionStart` 게이트.

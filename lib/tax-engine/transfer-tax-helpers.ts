@@ -560,6 +560,8 @@ export function buildMultiHouseSurchargeDetail(
     rateSurchargeStatutoryExcluded: result.rateSurchargeStatutoryExcluded,
     // MHS2612-MS-20 (O-37) — 위기 취득 판정일 echo(계산기 중과 카드의 `original_member_house` 구절)
     crisisAcquisition: result.crisisAcquisition,
+    // 취득 경위 배제 echo(집행기준 104-0-9·10) — 계산기 중과 카드가 읽는다. 세액 불변
+    crisisOriginBar: result.crisisOriginBar,
   };
 }
 

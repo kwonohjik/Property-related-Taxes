@@ -246,6 +246,10 @@ export const houseSchema = z.object({
   // ⑫ MHS2612-MS-16 — 정비사업조합 원조합원 신축주택 행의 기존건물 취득일(12의2·12호 괄호 기산) · 상가·토지 출자 원조합원 표지(확인 필요 고지만)
   originalMemberHouseAcquisitionDate: z.string().date().optional(),
   originalMemberNonHouse: z.boolean().optional(),
+  // ⑫ 위기 취득 특례 취득 경위 배제(집행기준 104-0-9) — 상가·토지 출자 원조합원 행의 관리처분계획 인가일. 인가일 ≤ 2009-03-15이면 상가 소유가 그 이전임이 확정된다
+  originalMemberApprovalDate: z.string().date().optional(),
+  // ⑫ 위기 취득 특례 취득 경위 배제(집행기준 104-0-10) — 증여를 받은 당시 증여자와 같은 세대였는가(3상태). 키 없음 = 종전 판정 유지
+  giftDonorHouseholdAtGift: z.enum(["same", "separate", "unknown"]).optional(),
   // #2a 배우자 단독 보유 (§167의3⑨ 혼인 5년내 차감) — 레거시. 있으면 아래 3-state 응답이 우선한다
   isSpouseOwned: z.boolean().optional(),
   // ⑫ 결정 #47 — 「양도일 현재 배우자 보유」 3-state 응답(예/아니오/모름). 미응답(키 없음)과 모름은 차감하지 않는다

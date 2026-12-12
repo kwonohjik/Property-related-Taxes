@@ -4,7 +4,7 @@
  */
 import { judgmentOwnershipShareError } from "@/lib/calc/judgment-ownership-share";
 import type { JudgmentMenu } from "./judgment-menu-flags";
-import { giftHouseholdFactErrors, giftPriorResidenceAsked } from "@/lib/calc/gift-household-payload";
+import { giftCrisisOriginErrors, giftHouseholdFactErrors, giftPriorResidenceAsked } from "@/lib/calc/gift-household-payload";
 import {
   isTransferDateBeforeSupported,
   TRANSFER_DATE_BEFORE_SUPPORTED_MESSAGE,
@@ -123,6 +123,9 @@ export function validateStep3(form: OneHouseJudgmentFormData, menu: JudgmentMenu
   // 증여받은 주택의 증여자와 계속 같은 세대 (결정 #38) — ⑤·④와 같은 게이트. 규칙은 `gift-household-payload.ts`가 정본이다.
   if (primary && judgmentSaleIsHousing(form))
     for (const e of giftHouseholdFactErrors(primary)) errors.push(err(e.field, e.message));
+  // 위기 취득 특례 취득 경위(집행기준 104-0-10) — 다주택 중과 메뉴만 묻는다(⑤ `Step3`의 `crisisOrigin`과 같은 게이트). 미답은 막는다.
+  if (primary && menu === "surcharge" && judgmentSaleIsHousing(form))
+    for (const e of giftCrisisOriginErrors(primary)) errors.push(err(e.field, e.message));
 
   /**
    * 거주 구간 — 계산기와 **같은 leaf**(`residence-interval-validate.ts`, OH-07).
