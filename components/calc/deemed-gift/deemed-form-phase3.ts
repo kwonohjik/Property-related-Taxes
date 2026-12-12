@@ -238,6 +238,10 @@ export interface DeemedPhase3Fields {
   boCorpTaxComputed: string; // 산출세액(토지등 양도소득 법인세 제외)
   boCorpTaxCredits: string; // 공제·감면세액
   boCorpIncome: string; // 각 사업연도 소득금액
+  boRatioInputMode: "direct" | "roster"; // 비율 직접 입력 / 주주 명부로 계산(부표1·2) — 명부면 아래 비율 3칸은 쓰지 않는다
+  boRosterHolders: RcShareholderRow[]; // 수혜법인 직접 주주(§45의3 주주 행과 같은 모양 — 배당 칸은 안 쓴다)
+  boRosterCorps: RcIntermediaryRow[]; // 간접출자법인·상위 법인(§45의3 노드 행과 같은 모양)
+  boRosterDoneeId: string; // 수증자 = boRosterHolders[].id
   boDoneeRatioPct: string; // 수증자 직·간접 주식보유비율(%)
   boDoneeIndirectRatioPct: string; // 그중 간접보유비율(%) — 표시 전용(본표 ⑳·㉒ 직접·간접 행). 빈칸이면 합계 한 칸
   boGroupRatioPct: string; // 지배주주등 합계 주식보유비율(%) — 30% 요건
@@ -444,6 +448,10 @@ export const INITIAL_DEEMED_PHASE3: DeemedPhase3Fields = {
   boCorpTaxComputed: "",
   boCorpTaxCredits: "",
   boCorpIncome: "",
+  boRatioInputMode: "direct",
+  boRosterHolders: [],
+  boRosterCorps: [],
+  boRosterDoneeId: "",
   boDoneeRatioPct: "",
   boDoneeIndirectRatioPct: "",
   boGroupRatioPct: "",

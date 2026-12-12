@@ -17,6 +17,7 @@ import { GIFT } from "../legal-codes";
 import { safeMultiplyThenDivide } from "../tax-utils";
 import { resolveBoCorpTaxEquivalent, resolveBoDividendDeduction, resolveBoProfit, resolveBoYear } from "./business-opportunity-calc";
 import { businessOpportunitySettlementBlock, calcBusinessOpportunitySettlement } from "./business-opportunity-settlement";
+import { applyBoRoster } from "./business-opportunity-roster";
 import type { CalculationStep } from "../types/inheritance-gift.types";
 import type { BusinessOpportunityInput, DeemedGiftResult } from "./types";
 
@@ -71,7 +72,8 @@ function ratioAtLeast30(r: { numer: number; denom: number }): boolean {
   return r.denom > 0 && r.numer * 100 >= r.denom * 30;
 }
 
-export function calcBusinessOpportunityGift(input: BusinessOpportunityInput): DeemedGiftResult {
+export function calcBusinessOpportunityGift(rawInput: BusinessOpportunityInput): DeemedGiftResult {
+  const { input, echo: rosterEcho } = applyBoRoster(rawInput);
   const months = input.fiscalYearMonths;
   const profit = resolveBoProfit(input.profitMode, input);
   const shareProfit = profit > 0 ? safeMultiplyThenDivide(profit, input.doneeRatio.numer, input.doneeRatio.denom) : 0;
@@ -123,6 +125,7 @@ export function calcBusinessOpportunityGift(input: BusinessOpportunityInput): De
   const form = input.fiscalYearEndDate
     ? {
         fiscalYearEndDate: input.fiscalYearEndDate.slice(0, 10),
+        ...(rosterEcho ? { roster: rosterEcho } : {}),
         doneeRatio: input.doneeRatio,
         ...(input.doneeIndirectRatio ? { doneeIndirectRatio: input.doneeIndirectRatio } : {}),
         dividendIncome: (settlement ? input.settlement?.dividendIncome : input.dividendIncome) ?? 0,

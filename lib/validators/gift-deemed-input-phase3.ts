@@ -376,6 +376,28 @@ const boStatementSchema = z.object({
   adjustmentPlus: z.number().int().min(0),
   adjustmentMinus: z.number().int().min(0),
 });
+// §45의4 주주 명부(부표1·2) — 있으면 엔진이 비율 3종을 여기서 계산한다(`applyBoRoster`). 정합은 required-refines ⑫(`boRosterIssue`)
+const boRosterSchema = z.object({
+  doneeId: z.string(),
+  shareholders: z.array(
+    z.object({
+      id: z.string().min(1),
+      name: z.string(),
+      relation: z.enum(["self", "relative", "other"]),
+      directRatio: ratioSchema,
+      isCorporate: z.boolean(),
+    }),
+  ),
+  intermediaryCorps: z.array(
+    z.object({
+      corpShareholderId: z.string().min(1),
+      stakeInBeneficiary: ratioSchema,
+      corpOwners: z.array(z.object({ corpId: z.string().min(1), ratio: ratioSchema })).optional(),
+      name: z.string().optional(),
+      owners: z.array(z.object({ individualId: z.string().min(1), ratio: ratioSchema })),
+    }),
+  ),
+});
 // §45의4 사업기회 제공 — 순수 z.object(필수·시기 차단은 required-refines ⑫에서)
 export const businessOpportunitySchema = z.object({
   type: z.literal("business_opportunity"),
@@ -391,6 +413,7 @@ export const businessOpportunitySchema = z.object({
   corpTaxComputed: z.number().int().min(0),
   corpTaxCredits: z.number().int().min(0),
   corpIncome: z.number().int(),
+  roster: boRosterSchema.optional(),
   doneeRatio: ratioSchema,
   // 표시 전용(본표 ⑳·㉒ 직접·간접 행) — ⑫ strip 방지
   doneeIndirectRatio: ratioSchema.optional(),

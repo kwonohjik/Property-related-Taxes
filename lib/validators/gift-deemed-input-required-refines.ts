@@ -15,6 +15,7 @@ import { valueIncreasePre2016Blocked } from "@/lib/tax-engine/gift-deemed/value-
 import { VI_PRE2016_BLOCK_MESSAGE } from "@/lib/tax-engine/gift-deemed/value-increase";
 import { businessOpportunityEraBlock } from "@/lib/tax-engine/gift-deemed/business-opportunity";
 import { businessOpportunitySettlementBlock } from "@/lib/tax-engine/gift-deemed/business-opportunity-settlement";
+import { boRosterIssue } from "@/lib/tax-engine/gift-deemed/business-opportunity-roster";
 import { boEffectiveProfitFields } from "@/lib/tax-engine/gift-deemed/business-opportunity-calc";
 import { resolveExcessDividendIncomeTaxMode } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { excessDividendDonor } from "@/lib/tax-engine/gift-deemed/excess-dividend-prior";
@@ -392,6 +393,11 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
         need((boEff.totalSales ?? 0) > 0, ["totalSales"], "전체 매출액이 필요합니다 (상증칙 §10의9②2호)");
         need((boEff.divisionSales ?? 0) > 0, ["divisionSales"], "사업기회를 제공받은 부문의 매출액이 필요합니다 (상증칙 §10의9②2호)");
         need((boEff.divisionSales ?? 0) <= (boEff.totalSales ?? 0), ["divisionSales"], "부문 매출액이 전체 매출액보다 클 수 없습니다");
+      }
+      // 주주 명부 — ⑧과 같은 함수. 오류가 없으면 아래 비율 검사는 엔진이 명부로 바꿀 값이 아니라 전송된 값을 본다
+      if (data.roster) {
+        const rosterIssue = boRosterIssue(data.roster);
+        need(!rosterIssue, ["roster"], rosterIssue ? `주주 명부: ${rosterIssue}` : "");
       }
       need(data.doneeRatio.numer > 0, ["doneeRatio"], "수증자의 주식보유비율이 필요합니다 (§45의4①)");
       need(

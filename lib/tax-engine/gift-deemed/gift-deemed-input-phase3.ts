@@ -630,6 +630,20 @@ export interface RelatedCorpInput {
 }
 
 /**
+ * §45의4 수혜법인 주주 명부 — 별지 제10호의4서식 부표1·2. §45의3 일감몰아주기와 같은 소유 그래프 모양이다
+ * (`RcShareholder`·`RcIntermediaryCorpItem`) — 경로 계산은 `related-corp-ownership-graph.ts`를 그대로 쓴다.
+ * - `shareholders[].relation`: "self" = 지배주주 · "relative" = 지배주주의 친족 · "other" = 해당 없음(법인주주 포함).
+ *   지배주주등(지배주주와 그 친족)만 합계 비율에 들어간다(법 §45의4①).
+ * - `intermediaryCorps[].owners`: 간접출자법인의 최대주주등 중 수혜법인의 최대주주등과 특수관계가 있는 주주(서식 부표1 작성방법 7)
+ */
+export interface BoRoster {
+  shareholders: RcShareholder[];
+  intermediaryCorps: RcIntermediaryCorpItem[];
+  /** 증여세를 계산할 수증자 — `shareholders[].id`(개인, 지배주주 또는 친족) */
+  doneeId: string;
+}
+
+/**
  * §45의4 특수관계법인으로부터 제공받은 사업기회로 발생한 이익의 증여 의제 — 엔진 입력(당초 증여의제이익 ①·영 ⑤).
  * `settlement`가 있으면 정산(③·영 ⑥)까지 계산한다(`business-opportunity-settlement.ts`). 설계: `docs/02-design/features/gift-45-4-business-opportunity.design.md`.
  * 수증자 1인(지배주주등 중 한 사람) 기준 — 별지 제10호의4서식이 수증자별로 작성되는 것과 같다.
@@ -661,6 +675,11 @@ export interface BusinessOpportunityInput {
   corpTaxCredits: number;
   /** 수혜법인 각 사업연도의 소득금액(법인세법 §14, 원) — 영 §34의4④2호 분모 */
   corpIncome: number;
+  /**
+   * 주주 명부 — 있으면 `doneeRatio`·`doneeIndirectRatio`·`groupRatio`를 여기서 계산한다(직접 넣은 값은 쓰지 않는다).
+   * 별지 제10호의4서식 부표1(최대주주등·지배주주)·부표2(간접보유비율)가 이 명부로 채워진다.
+   */
+  roster?: BoRoster;
   /** 수증자의 수혜법인 주식보유비율(직접+간접, 개시사업연도 종료일 기준 — 법 §45의4④) */
   doneeRatio: { numer: number; denom: number };
   /**

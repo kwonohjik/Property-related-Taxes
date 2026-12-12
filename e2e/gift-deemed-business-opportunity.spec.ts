@@ -7,7 +7,16 @@ import { calcAndWaitResult } from "./_helpers/tax-flow";
  * 손계산: 이익 10억 × 40% = 4억 − 법인세 상당액(2억 × 10억/20억 = 1억) = 3억 → ÷12 × 12 × 3 = 9억.
  */
 
-async function fillBase(page: Page, date: [string, string, string], extra?: (dialog: Locator) => Promise<void>) {
+/** 기본 입력(손계산 9억) — 칸에 이미 든 값을 다시 `fill`하면 CurrencyInput이 이어 붙으므로 다른 값은 여기서 덮어쓴다 */
+const BASE_VALUES = { profit: "1000000000", taxComputed: "200000000", taxCredits: "0", corpIncome: "2000000000" };
+
+async function fillBase(
+  page: Page,
+  date: [string, string, string],
+  extra?: (dialog: Locator) => Promise<void>,
+  base: Partial<typeof BASE_VALUES> = {},
+) {
+  const v = { ...BASE_VALUES, ...base };
   await page.goto("/calc/gift-deemed");
   await page.getByTestId("deemed-type-business_opportunity").click();
   const dialog = page.getByTestId("deemed-detail-dialog");
@@ -20,12 +29,12 @@ async function fillBase(page: Page, date: [string, string, string], extra?: (dia
     await sw.click();
     await expect(sw).toHaveAttribute("aria-checked", "true");
   }
-  await dialog.getByTestId("bo-division-profit").fill("1000000000");
+  await dialog.getByTestId("bo-division-profit").fill(v.profit);
   await dialog.getByTestId("bo-group-ratio").fill("40");
   await dialog.getByTestId("bo-donee-ratio").fill("40");
-  await dialog.getByTestId("bo-corp-tax-computed").fill("200000000");
-  await dialog.getByTestId("bo-corp-tax-credits").fill("0");
-  await dialog.getByTestId("bo-corp-income").fill("2000000000");
+  await dialog.getByTestId("bo-corp-tax-computed").fill(v.taxComputed);
+  await dialog.getByTestId("bo-corp-tax-credits").fill(v.taxCredits);
+  await dialog.getByTestId("bo-corp-income").fill(v.corpIncome);
   if (extra) await extra(dialog);
   await page.getByTestId("deemed-detail-confirm").click();
 }
@@ -134,6 +143,57 @@ test.describe("증여로 보는 경우 — §45의4 사업기회 제공", () => 
     await expect(form.getByTestId("bo104b-15-1")).toHaveText("1,000,000,000");
     await expect(form.getByTestId("bo104d-1-5-total")).toHaveText("1,200,000,000");
     await expect(form.getByTestId("bo104d-1-5-div")).toHaveText("1,020,000,000");
+  });
+
+  test("주주 명부로 계산 — 김일감 직접 40 + ㈜반포 경유 4 = 44% · 부표1·2 채움 (국세청 2026 사례 1)", async ({ page }) => {
+    test.setTimeout(90_000);
+    await fillBase(page, ["2025", "12", "31"], async (dialog) => {
+      await dialog.getByTestId("bo-ratio-roster").click();
+      await expect(dialog.getByTestId("bo-group-ratio")).toHaveCount(0);
+
+      const rows: [string, string, string, boolean][] = [
+        ["김일감", "self", "40", false],
+        ["정배우", "relative", "30", false],
+        ["㈜반포", "other", "10", true],
+        ["기타", "other", "20", false],
+      ];
+      for (const [i, [name, rel, pct, corp]] of rows.entries()) {
+        await dialog.getByTestId("bo-rs-add").click();
+        await dialog.getByTestId(`bo-rs-name-${i}`).fill(name);
+        if (corp) await dialog.getByTestId(`bo-rs-kind-${i}`).selectOption("corp");
+        else await dialog.getByTestId(`bo-rs-relation-${i}`).selectOption(rel);
+        await dialog.getByTestId(`bo-rs-direct-${i}`).fill(pct);
+      }
+      await dialog.getByTestId("rc-add-intermediary").click();
+      const node = dialog.getByTestId("rc-int-row-0");
+      await node.getByLabel("간접출자법인 1 법인주주").selectOption({ label: "㈜반포" });
+      await node.getByPlaceholder("수혜법인 지분율").fill("10");
+      for (const [k, owner] of ["김일감", "정배우"].entries()) {
+        await node.getByRole("button", { name: "+ 개인소유주 추가" }).click();
+        await node.getByLabel(`간접출자법인 1 소유주 ${k + 1}`).selectOption({ label: owner });
+        await node.getByPlaceholder("소유 지분율").nth(k).fill("40");
+      }
+      await dialog.getByTestId("bo-roster-donee").selectOption({ label: "김일감" });
+      await expect(dialog.getByTestId("bo-roster-group")).toHaveText("78%");
+      await expect(dialog.getByTestId("bo-roster-donee-total")).toHaveText("44%");
+      await expect(dialog.getByTestId("bo-roster-donee-direct")).toHaveText("40%");
+      await expect(dialog.getByTestId("bo-roster-donee-indirect")).toHaveText("4%");
+      await dialog.getByTestId("bo-dividend-toggle").getByRole("switch").click();
+      await dialog.getByTestId("bo-dividend-income").fill("205650000");
+      await dialog.getByTestId("bo-distributable-profit").fill("2000000000");
+    }, { profit: "2850000000", taxComputed: "350000000", taxCredits: "10000000", corpIncome: "2200000000" }); // 책자 사례 1
+    await page.getByTestId("deemed-calc-btn").click();
+    await expect(page.getByTestId("deemed-result-value")).toContainText("2,536,350,000");
+    const form = page.getByTestId("bo104-section");
+    await form.getByRole("button", { name: /펼치기/ }).click();
+    await expect(form.getByTestId("bo101-person-0-total")).toHaveText("44%");
+    await expect(form.getByTestId("bo101-person-0-indirect")).toHaveText("4%");
+    await expect(form.getByTestId("bo101-person-1-total")).toHaveText("34%");
+    await expect(form.getByTestId("bo101-person-sum-total")).toHaveText("78%");
+    await expect(form.getByTestId("bo101-controller")).toHaveText("김일감");
+    await expect(form.getByTestId("bo101-ind-0-ratio")).toHaveText("4%");
+    await expect(form.getByTestId("bo104-20-direct")).toHaveText("40%");
+    await expect(form.getByTestId("bo104-20-indirect")).toHaveText("4%");
   });
 
   test("개시사업연도 2016.1.1.~12.31.(2016 시행본 구간) → 현행과 같은 9억", async ({ page }) => {

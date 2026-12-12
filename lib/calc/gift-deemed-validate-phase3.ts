@@ -31,6 +31,8 @@ import { resolveExcessDividendIncomeTaxMode } from "@/lib/tax-engine/gift-deemed
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import type { DeemedFormState, EdShareholderRow } from "@/components/calc/deemed-gift/shared";
 import { boStatementFormError } from "./gift-deemed-bo-statement";
+import { boRosterFormError } from "./gift-deemed-bo-roster";
+import { isBoRosterMode } from "./gift-deemed-bo-roster";
 import { validatePriorSameClauseRows } from "./gift-deemed-43-2";
 import { psuIsCollateral } from "./gift-deemed-psu";
 import { validateExcessDividendPriorGifts } from "./gift-deemed-excess-dividend-prior";
@@ -220,14 +222,20 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
         if (parseAmount(form.boDivisionSales) <= 0) return "사업기회를 제공받은 부문의 매출액을 입력하세요";
         if (parseAmount(form.boDivisionSales) > parseAmount(form.boTotalSales)) return "부문 매출액이 전체 매출액보다 클 수 없습니다";
       }
-      const donee = parseDecimal(form.boDoneeRatioPct);
-      const group = parseDecimal(form.boGroupRatioPct);
-      if (donee <= 0) return "수증자의 주식보유비율을 입력하세요";
-      if (group <= 0) return "지배주주등 합계 주식보유비율을 입력하세요";
-      if (group > 100) return "지배주주등 합계 비율은 100%를 넘을 수 없습니다";
-      if (donee > group) return "수증자 비율이 지배주주등 합계 비율보다 클 수 없습니다";
-      if (form.boDoneeIndirectRatioPct.trim() !== "" && parseDecimal(form.boDoneeIndirectRatioPct) > donee)
-        return "간접보유비율이 수증자의 주식보유비율(직접+간접)보다 클 수 없습니다";
+      if (isBoRosterMode(form)) {
+        // 주주 명부면 비율 3칸은 화면에 없다 — 명부에서 계산한다(렌더·전송·검증 같은 술어 `isBoRosterMode`)
+        const rosterErr = boRosterFormError(form);
+        if (rosterErr) return rosterErr;
+      } else {
+        const donee = parseDecimal(form.boDoneeRatioPct);
+        const group = parseDecimal(form.boGroupRatioPct);
+        if (donee <= 0) return "수증자의 주식보유비율을 입력하세요";
+        if (group <= 0) return "지배주주등 합계 주식보유비율을 입력하세요";
+        if (group > 100) return "지배주주등 합계 비율은 100%를 넘을 수 없습니다";
+        if (donee > group) return "수증자 비율이 지배주주등 합계 비율보다 클 수 없습니다";
+        if (form.boDoneeIndirectRatioPct.trim() !== "" && parseDecimal(form.boDoneeIndirectRatioPct) > donee)
+          return "간접보유비율이 수증자의 주식보유비율(직접+간접)보다 클 수 없습니다";
+      }
       if (form.boCalcMode !== "settlement" && form.boShowDividend && parseAmount(form.boDividendIncome) > 0 && parseAmount(form.boDistributableProfit) <= 0)
         return "수혜법인의 배당가능이익을 입력하세요 (상증령 §34의4⑤ — 분모)";
       if (form.boCalcMode === "settlement") return validateBoSettlement(form, months);
