@@ -378,6 +378,17 @@ export const TRANSFER_DECREE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // §163①5호 — 분할로 취득하는 주식의 1주당 취득원가(주식 양도세 `stock-split-acquisition.ts`). KoreanLaw 실독 2026-12-12(시행 2026.12.3.)
+    id: "TRANSFER_DECREE.SPLIT_STOCK_ACQUISITION_COST",
+    citation: "소득세법 시행령 §163",
+    keywords: [
+      "분할 또는 분할합병으로 인하여 취득하는 주식의 1주당 취득원가에 상당하는 가액",
+      "분할대가 중 금전이나 그 밖의 재산가액의 합계액은 뺀 금액",
+      "분할로 인하여 취득하는 주식 수로 나누어 계산한 가액",
+    ],
+    keywordMode: "ALL",
+  },
+  {
     id: "TRANSFER_DECREE.LAND_BUILDING_STD_PRICE",
     citation: "소득세법 시행령 §164",
     // ⚠️ 종전 키워드 3개는 전부 §164 ①②항 문장이라, 이 기능이 실제로 의존하는

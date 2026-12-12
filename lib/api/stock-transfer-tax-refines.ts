@@ -17,6 +17,7 @@ import { refineSingleModeRequiredInputs } from "./stock-transfer-tax-refines-sin
 import { refineStockFamilyBusiness } from "./stock-transfer-tax-refines-family-business";
 import { refineStockRelatedPartyPrice } from "./stock-transfer-tax-schema-related-party-price";
 import { refineStockTaxedGift } from "./stock-transfer-tax-schema-taxed-gift";
+import { refineSplitAcquisition } from "./stock-transfer-split-acquisition-schema";
 import { isSection94_4Asset } from "@/lib/tax-engine/stock-transfer/stock-deemed-acquisition-date";
 import { isPreDeemedLotBeforePpiSeries, PRE_DEEMED_LOT_BEFORE_PPI_MESSAGE } from "@/lib/tax-engine/stock-transfer/stock-pre-deemed-acquisition";
 import {
@@ -74,6 +75,8 @@ export function addStockRefines(
     refineStockRelatedPartyPrice(data as Record<string, unknown>, ctx);
     // 과세받은 증여재산가액 가산·차감(영 §163⑩1호) — 범위·값. 엔진 STEP과 같은 `taxedGiftIssue`
     refineStockTaxedGift(data as Record<string, unknown>, ctx);
+    // 분할 취득 주식 1주당 취득원가(영 §163①5호) — 단건·lot 값. 엔진 leaf와 같은 `splitAcquisitionInputIssue`
+    refineSplitAcquisition(data as Record<string, unknown>, ctx);
 
     // 외국법인 차단 (UI validate 와 동기 — 3중 패턴)
     if ((data.marketType as string) === "out_of_scope_foreign") {

@@ -659,6 +659,14 @@ export type StockTransferInput = {
   /** 취득가액 합계 직접 입력 (`acquisitionActualInputMode === "total"` 시 필수, 원) */
   acquisitionTotalPrice?: number;
 
+  /**
+   * 분할로 취득한 주식의 1주당 취득원가 입력 — 소득세법 시행령 §163①5호 · 집행기준 97-163-9.
+   * 있으면 엔진이 입력 6필드에서 1주당 값을 산출해 **`perShareAcquisitionPrice`를 대체**한다(합계 입력 모드도 무시).
+   * `acquisitionCause === "merger_split"` ∧ `acquisitionMode === "actual"`에서만 유효 — 그 밖의 모드에서는 남아 있어도 무시한다
+   * (`stock-actual-acquisition.ts`가 그 게이트를 들고 있다). lot 축은 `AcquisitionLot.splitAcquisition`.
+   */
+  splitAcquisition?: import("./stock-split-acquisition.types").SplitAcquisitionInput;
+
   /** §103①1호 — §94② 발동 시 같은 해 부동산 그룹에서 이미 사용한 기본공제 */
   realEstateGroupBasicDeductionUsed: number;
 
@@ -882,6 +890,12 @@ export interface AcquisitionLot {
    * 계획서: docs/02-design/features/fb-97-2-4-fixes.plan.md §7.7
    */
   familyBusinessInheritance?: StockFamilyBusinessInput;
+  /**
+   * 분할로 취득한 주식의 1주당 취득원가 입력(소득세법 시행령 §163①5호) — `acquisitionCause === "merger_split"` lot만 받는다.
+   * 있으면 `prepareSplitLots`가 맨 앞에서 입력 6필드로 산출한 값으로 `perShareAcquisitionPrice`를 대체한다
+   * (순서: 분할 취득원가 → 의제취득일 → 자본조정 → 매칭). `shareCount`는 분할로 교부받은 주식수와 같아야 한다.
+   */
+  splitAcquisition?: import("./stock-split-acquisition.types").SplitAcquisitionInput;
 }
 
 export interface TransferLot {
@@ -1575,6 +1589,14 @@ export type StockTransferResult = {
    */
   taxedGiftAdjustmentDetail?: import("./stock-taxed-gift-163-10.types").TaxedGiftAdjustmentDetail;
 
+  /**
+   * [echo] 분할로 취득한 주식의 1주당 취득원가(소득세법 시행령 §163①5호) — 단건 입력이 적용됐을 때만.
+   * 끝수 처리의 법령 근거는 확인 필요(`hasRemainder`).
+   */
+  splitAcquisitionDetail?: import("./stock-split-acquisition.types").SplitAcquisitionDetail;
+  /** [echo] 분할 취득원가가 적용된 매수 lot별 산출(`lotId`) — lot 입력이 적용됐을 때만 */
+  lotSplitAcquisitionDetails?: Array<import("./stock-split-acquisition.types").SplitAcquisitionDetail>;
+
   // 디버그·경고
   warnings: string[];
   appliedRules: Array<
@@ -1610,6 +1632,8 @@ export type StockTransferResult = {
     | "§163⑩1호증여의제이익가산"
     // 시행령 §163⑩1호 — 과세받은 증여재산가액(또는 그 증·감액) 중 양도분을 취득가액에 더하거나 뺌
     | "§163⑩1호증여재산가액가감"
+    // 시행령 §163①5호 — 분할로 취득한 주식의 1주당 취득원가를 입력 6필드에서 산출(단건·lot)
+    | "§163①5호분할취득원가"
     | "로트개별법"
     | "로트선입선출"
     | "로트이동평균"

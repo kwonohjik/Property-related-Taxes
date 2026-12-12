@@ -6,6 +6,7 @@
  */
 
 import { nanoid } from "nanoid";
+import { STOCK_SPLIT_ACQ_DEFAULTS, type StockSplitAcqFields } from "./calc-wizard-stock-split-acq";
 
 // ============================================================
 // PR-4B 국외전출세 — 보유 종목 폼 타입 (ExitTaxHoldingForm)
@@ -186,7 +187,7 @@ export interface CapitalAdjustmentForm {
   notes: string;
 }
 
-export interface AcquisitionLotForm {
+export interface AcquisitionLotForm extends Partial<StockSplitAcqFields> {
   id: string;                                  // UUID (UI key, specificMatchings 참조)
   acquisitionDate: string;                     // "YYYY-MM-DD" (gift는 수증일)
   shareCount: string;                          // 주
@@ -273,5 +274,7 @@ export function createEmptyAcquisitionLot(): AcquisitionLotForm {
     fbBusinessEstateValue: "",
     fbCorpTotalAssets: "",
     fbCorpNonBusinessAssets: "",
+    // 분할 취득원가(영 §163①5호) — 기본값은 단건과 같은 `STOCK_SPLIT_ACQ_DEFAULTS`
+    ...STOCK_SPLIT_ACQ_DEFAULTS,
   };
 }

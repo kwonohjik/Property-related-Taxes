@@ -13,6 +13,7 @@ import { foreignStockInputSchema } from "./stock-transfer-foreign-schema";
 import { stockFamilyBusinessInputSchema } from "./stock-transfer-family-business-schema";
 import { stockRelatedPartyPriceShape } from "./stock-transfer-tax-schema-related-party-price";
 import { stockTaxedGiftAdjustmentSchema } from "./stock-transfer-tax-schema-taxed-gift";
+import { splitAcquisitionSchema } from "./stock-transfer-split-acquisition-schema";
 
 
 /**
@@ -180,6 +181,11 @@ export const acquisitionLotSchema = z.object({
    * ⚠️ 여기에 없으면 Zod가 침묵 strip한다(⑫).
    */
   familyBusinessInheritance: stockFamilyBusinessInputSchema.optional(),
+  /**
+   * 분할로 취득한 주식의 1주당 취득원가(소득세법 시행령 §163①5호) — `acquisitionCause === "merger_split"` lot 단위 입력.
+   * 값·주식수 정합은 `addStockRefines`(⑩)의 `refineSplitAcquisition`. ⚠️ 여기에 없으면 Zod가 침묵 strip한다(⑫).
+   */
+  splitAcquisition: splitAcquisitionSchema.optional(),
 });
 
 export const transferLotSchema = z.object({
@@ -336,6 +342,8 @@ export const stockTransferInputSchema = z.object({
   deemedProfit453HeldShares: z.number().int().positive().optional(),
   // ⑫ 과세받은 증여재산가액의 취득가액 가산·차감(소득세법 시행령 §163⑩1호) — 범위·값 판정은 `refineStockTaxedGift`
   taxedGiftAdjustment: stockTaxedGiftAdjustmentSchema.optional(),
+  // ⑫ 분할로 취득한 주식의 1주당 취득원가(소득세법 시행령 §163①5호) — 단건 입력. 값 판정은 `refineSplitAcquisition`. lot 축은 `acquisitionLots[].splitAcquisition`
+  splitAcquisition: splitAcquisitionSchema.optional(),
 
   // 의제취득일 전 매수 — 영 §176의2④ ② 「실가 + 생산자물가상승분」 (Z-1). 침묵 stripping 방지 명시 선언.
   preDeemedActualPricePerShare: z.number().min(0).optional(),

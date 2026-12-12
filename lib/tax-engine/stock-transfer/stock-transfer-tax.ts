@@ -59,6 +59,8 @@ import { resolveDeemedProfit453 } from "./stock-deemed-profit-45-3";
 import { resolveTaxedGiftAdjustment } from "./stock-taxed-gift-163-10";
 import { isAutoSection35Applied } from "./stock-taxed-gift-163-10";
 import { stockTaxedGiftExemptNotice } from "./stock-taxed-gift-163-10";
+import { activeSplitAcquisition } from "./stock-actual-acquisition";
+import { buildSplitAcquisitionDetail } from "./stock-split-acquisition";
 import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
 import { stockLossOffsetNotice } from "./loss-offset-notice";
 
@@ -156,12 +158,14 @@ export function calculateStockTransferTaxInternal(input: StockTransferInput): St
   // ──────────────────────────────────────────────────────────
   let lotMatchingDetail: LotMatchingDetail | undefined;
   let lotCapitalAdjustmentsDetail: StockTransferResult["lotCapitalAdjustmentsDetail"];
+  let lotSplitAcquisitionDetails: SplitPrepared["lotSplitAcquisitionDetails"];
   let preDeemedLotDetails: SplitPrepared["preDeemedLotDetails"] = [];
   if (isSplitMode(input)) {
     // ① ctx → 의제취득일 전 매수 lot ② → 자본조정 희석 → 매칭 (`stock-transfer-split-prepare.ts` — ⑤⑥ 미리보기와 같은 순서)
     const split = prepareSplitLots(input, classification, is94_4);
     lotMatchingDetail = split.lotMatchingDetail;
     lotCapitalAdjustmentsDetail = split.lotCapitalAdjustmentsDetail;
+    lotSplitAcquisitionDetails = split.lotSplitAcquisitionDetails;
     preDeemedLotDetails = split.preDeemedLotDetails;
     warnings.push(...split.warnings);
     appliedRules.push(...split.appliedRules);
@@ -226,6 +230,10 @@ export function calculateStockTransferTaxInternal(input: StockTransferInput): St
   );
   if (deemedProfit453.echo) appliedRules.push("§163⑩1호증여의제이익가산");
   const rawBasis = resolveAcquisitionBasis(input, transferPrice, lotMatchingDetail);
+  // 분할 취득원가(영 §163①5호) — 단건 입력은 `stock-actual-acquisition.ts`가 1주당으로 치환한다. 여기서는 echo·규칙만(lot은 prepareSplitLots)
+  const singleSplit = !lotMatchingDetail ? activeSplitAcquisition(input) : undefined;
+  const splitAcquisitionDetail = singleSplit ? buildSplitAcquisitionDetail(singleSplit) : undefined;
+  if (splitAcquisitionDetail || lotSplitAcquisitionDetails) appliedRules.push("§163①5호분할취득원가");
   const autoDelta = rpAdjust.acquisitionDelta + deemedProfit453.delta;
   // 과세받은 증여재산가액 가산·차감(영 §163⑩1호) — 음수 판정은 위 자동 가산까지 더한 취득가액 기준이다
   const taxedGift = resolveTaxedGiftAdjustment(input, {
@@ -640,6 +648,8 @@ export function calculateStockTransferTaxInternal(input: StockTransferInput): St
     ...(rpAdjust.echo ? { relatedPartyPriceAdjustment: rpAdjust.echo } : {}),
     ...(deemedProfit453.echo ? { deemedProfit453Addition: deemedProfit453.echo } : {}),
     ...(taxedGift.echo ? { taxedGiftAdjustmentDetail: taxedGift.echo } : {}),
+    ...(splitAcquisitionDetail ? { splitAcquisitionDetail } : {}),
+    ...(lotSplitAcquisitionDetails ? { lotSplitAcquisitionDetails } : {}),
     ...(preDeemedLotsDetail ? { preDeemedLotsDetail } : {}),
 
     basicDeductionGroup: classification.basicDeductionGroup,

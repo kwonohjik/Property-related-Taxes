@@ -17,6 +17,8 @@ import { isDonorConversionForm } from "./stock-transfer-tax-api-carryover";
 import { isPreDeemedPurchaseForm } from "./stock-transfer-section94-4-form";
 import { validatePreDeemedLotClause1 } from "./stock-transfer-tax-validate-pre-deemed-lots";
 import { validateStockFamilyBusiness, validateStockFamilyBusinessLots } from "./stock-transfer-tax-validate-family-business";
+import { validateSplitAcquisition, validateSplitAcquisitionLots } from "./stock-transfer-tax-validate-split-acq";
+import { isSplitAcqLotOn, isSplitAcqOn } from "./stock-split-acquisition-form";
 import { validateStockRelatedParty } from "./stock-transfer-tax-validate-related-party";
 import { isBookLostAtAcquisitionForm } from "./stock-transfer-section94-4-form";
 import { isBeforePpiSeries, PRE_DEEMED_PPI_RATIO_REQUIRED_MESSAGE } from "@/lib/tax-engine/stock-transfer/stock-pre-deemed-acquisition";
@@ -177,7 +179,8 @@ export function validateStep2Domestic(form: StockTransferFormData): StockValidat
           if (parseI(lot.shareCount) <= 0) {
             errors.push({ field: `acquisitionLots[${i}].shareCount`, message: `매수 lot #${i + 1}의 주식수는 0보다 커야 합니다`, severity: "error" });
           }
-          if (parseI(lot.perShareAcquisitionPrice) <= 0) {
+          // 분할 취득(영 §163①5호) lot은 폼 단가 칸이 아니라 산출값을 본다 — `validateSplitAcquisitionLots`
+          if (!isSplitAcqLotOn(form, lot) && parseI(lot.perShareAcquisitionPrice) <= 0) {
             errors.push({ field: `acquisitionLots[${i}].perShareAcquisitionPrice`, message: `매수 lot #${i + 1}의 1주당 단가는 0보다 커야 합니다`, severity: "error" });
           }
           /**
@@ -206,6 +209,8 @@ export function validateStep2Domestic(form: StockTransferFormData): StockValidat
         errors.push(...validatePreDeemedLotClause1(form));
         // §97의2④ 가업상속 lot — 술어를 통과한 상속 lot만(분할은 같은 검사를 Step1이 부른다)
         errors.push(...validateStockFamilyBusinessLots(form));
+        // 분할로 취득한 주식의 1주당 취득원가(영 §163①5호) lot — 분할(step1)과 같은 검사
+        errors.push(...validateSplitAcquisitionLots(form));
         // [A-2] 자본조정(무상증자) 시 매수 수량이 희석 전이라 매도>매수가 정당 → 엔진 allocateLots 가드에 위임
         const hasCapitalAdj = !!(form.capitalAdjustments && form.capitalAdjustments.length > 0);
         const totalAcqLots = form.acquisitionLots.reduce((s, l) => s + parseI(l.shareCount), 0);
@@ -252,6 +257,8 @@ export function validateStep2Domestic(form: StockTransferFormData): StockValidat
           });
         }
       }
+    } else if (isSplitAcqOn(form)) {
+      // 분할 취득(영 §163①5호) — 1주당 산출이 정본이라 합계·1주당 입력 칸을 요구하지 않는다(엔진도 두 칸을 무시한다). 값 검사는 `validateSplitAcquisition`
     } else if (acqInputMode === "total") {
       // ⑧ 합계 직접 입력 — 양도측(`transferTotalPrice`)과 같은 강도로 본다.
       if (isEmpty(form.acquisitionTotalPrice) || parseI(form.acquisitionTotalPrice) <= 0) {
@@ -264,6 +271,8 @@ export function validateStep2Domestic(form: StockTransferFormData): StockValidat
     }
     // §97의2④ 가업상속공제 자산 — 술어를 통과한 폼(국내·상속·실가·단건)만 검증한다(잔존값 inert)
     errors.push(...validateStockFamilyBusiness(form));
+    // 분할로 취득한 주식의 1주당 취득원가(영 §163①5호) — 술어(국내·합병분할·실가·단건)를 통과하고 켜졌을 때만, 엔진·⑫와 같은 판정
+    errors.push(...validateSplitAcquisition(form));
     // §45의3~§45의5 증여의제이익 가산(영 §163⑩1호) — 카드가 보이고 켜졌을 때만, 엔진과 같은 판정
     const dp453 = deemedProfit453FormIssue(form);
     if (dp453) errors.push({ field: dp453.path, message: dp453.message, severity: "error" });

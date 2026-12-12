@@ -23,17 +23,26 @@ import { applyPreDeemedToLots } from "@/lib/tax-engine/stock-transfer/stock-pre-
 import { buildPreDeemedLotClause1Context } from "@/lib/tax-engine/stock-transfer/stock-pre-deemed-lot-clause1";
 import { isLotsModeForm, isSection94_4Form } from "./stock-transfer-section94-4-form";
 import { isStockFbLotOn, stockFbLotInputGaps } from "./stock-family-business-lots";
+import { isSplitAcqLotOn, splitAcqPerShareFromFields } from "./stock-split-acquisition-form";
+import { resolveSplitAcquisitionLots } from "@/lib/tax-engine/stock-transfer/stock-split-acquisition-lots";
 import type { LotMatchingDetail } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-form";
 
 const toInt = (v: string | undefined) => parseInt((v ?? "").replace(/,/g, ""), 10) || 0;
 const isFullDate = (v: string | undefined) => /^\d{4}-\d{2}-\d{2}$/.test(v ?? "");
 
+/**
+ * 매수 lot 1건의 입력이 다 찼는가 — 분할 취득(영 §163①5호) lot은 폼 단가 칸이 아니라 입력 6필드의 산출값을 본다
+ * (⑧ `validateSplitAcquisitionLots`와 같은 술어·같은 산출 leaf — 3중 패턴).
+ */
+function isAcqLotComplete(form: StockTransferFormData, l: StockTransferFormData["acquisitionLots"][number]): boolean {
+  const priceOk = isSplitAcqLotOn(form, l) ? (splitAcqPerShareFromFields(l) ?? 0) > 0 : toInt(l.perShareAcquisitionPrice) > 0;
+  return isFullDate(l.acquisitionDate) && toInt(l.shareCount) > 0 && priceOk;
+}
+
 function isSplitInputComplete(form: StockTransferFormData): boolean {
   if (form.acquisitionLots.length === 0 || form.transferLots.length === 0) return false;
-  const acqOk = form.acquisitionLots.every(
-    (l) => isFullDate(l.acquisitionDate) && toInt(l.shareCount) > 0 && toInt(l.perShareAcquisitionPrice) > 0,
-  );
+  const acqOk = form.acquisitionLots.every((l) => isAcqLotComplete(form, l));
   const trnOk = form.transferLots.every(
     (l) => isFullDate(l.transferDate) && toInt(l.shareCount) > 0 && toInt(l.perShareTransferPrice) > 0,
   );
@@ -46,9 +55,7 @@ function isSplitInputComplete(form: StockTransferFormData): boolean {
  */
 function isLotsOnlyInputComplete(form: StockTransferFormData): boolean {
   if (form.acquisitionLots.length === 0) return false;
-  const acqOk = form.acquisitionLots.every(
-    (l) => isFullDate(l.acquisitionDate) && toInt(l.shareCount) > 0 && toInt(l.perShareAcquisitionPrice) > 0,
-  );
+  const acqOk = form.acquisitionLots.every((l) => isAcqLotComplete(form, l));
   const priceOk =
     (form.transferActualInputMode || "total") === "total"
       ? toInt(form.transferTotalPrice) > 0
@@ -69,8 +76,11 @@ export function previewSplitAllocation(form: StockTransferFormData): LotMatching
   let detail: LotMatchingDetail;
   try {
     const coerced = coerceDates(buildStockTransferApiBody(form), [...STOCK_DATE_FIELDS]);
-    const input = buildEngineInput(coerced);
-    // 엔진 split 분기와 같은 순서 — 의제취득일 전 매수 lot ②(영 §176의2④2호) + ① ctx → 자본조정 희석
+    const rawInput = buildEngineInput(coerced);
+    // 엔진 split 분기(`prepareSplitLots`)와 같은 순서 — ⓪ 분할 취득원가(영 §163①5호) lot 단가 치환이 맨 앞이다
+    const splitLots = resolveSplitAcquisitionLots(rawInput.acquisitionLots ?? [], rawInput.acquisitionMode);
+    const input = splitLots.details.length > 0 ? { ...rawInput, acquisitionLots: splitLots.lots } : rawInput;
+    // → 의제취득일 전 매수 lot ②(영 §176의2④2호) + ① ctx → 자본조정 희석
     const is94_4 = isSection94_4Form(form);
     const clause1 = buildPreDeemedLotClause1Context(input, is94_4);
     const preDeemed = applyPreDeemedToLots(input.acquisitionLots ?? [], input.marketType, is94_4, clause1.ctx !== undefined);
