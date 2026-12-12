@@ -14,13 +14,16 @@ import { Page, View, Text } from "@react-pdf/renderer";
 import { registerFonts } from "./fonts";
 import { s } from "./besshi-pdf-styles";
 import { GiftBoRosterPdfPages } from "./GiftBoRosterBesshiPdf";
-import { BO_PDF_BLANK_NOTE } from "./GiftBoPdfPrimitives";
+import { boPdfBlankNote } from "./GiftBoPdfPrimitives";
 import { PdfGrid } from "./GiftBoPdfPrimitives";
 import { PdfRow } from "./GiftBoPdfPrimitives";
 import { dot } from "./GiftBoPdfPrimitives";
 import { pct } from "./GiftBoPdfPrimitives";
 import { won } from "./GiftBoPdfPrimitives";
 import { boDirectIndirectSplit, boGiftSectionProps } from "@/lib/calc/gift-deemed-bo-besshi";
+import { boMainIdentityGroups } from "@/lib/calc/gift-deemed-bo-identity";
+import type { BusinessOpportunityIdentity } from "@/lib/tax-engine/gift-deemed/business-opportunity-identity";
+import { boCorpKindLabel, boIdText, boIdentityOf } from "@/lib/tax-engine/gift-deemed/business-opportunity-identity";
 import { boStatementPreAdjust } from "@/lib/tax-engine/gift-deemed/business-opportunity-calc";
 import type { BoBesshiTaxCells } from "@/lib/calc/gift-deemed-bo-besshi";
 import type { DeemedGiftResult } from "@/lib/tax-engine/gift-deemed/types";
@@ -41,7 +44,7 @@ function Notes({ items }: { items: string[] }) {
   );
 }
 
-function MainPage({ form, props }: { form: Form; props: ReturnType<typeof boGiftSectionProps> }) {
+function MainPage({ form, props, identity }: { form: Form; props: ReturnType<typeof boGiftSectionProps>; identity?: BusinessOpportunityIdentity }) {
   const { phase, profit, dividendDeduction, value, tax, notes } = props;
   const split = boDirectIndirectSplit(form.doneeRatio, form.doneeIndirectRatio, value);
   const t: BoBesshiTaxCells | undefined = tax;
@@ -50,6 +53,11 @@ function MainPage({ form, props }: { form: Form; props: ReturnType<typeof boGift
       <Text style={s.subtitle}>[별지 제10호의4서식] {"<개정 2025. 3. 21.>"} — 상속세 및 증여세법 시행규칙</Text>
       <Text style={s.title}>증여세과세표준신고 및 자진납부계산서</Text>
       <Text style={{ fontSize: 8, textAlign: "center", marginBottom: 4 }}>(특수관계법인으로부터 제공받은 사업기회로 발생한 증여의제이익 신고용)</Text>
+
+      <Text style={s.sectionTitle}>신고인 인적사항</Text>
+      {boMainIdentityGroups(identity, form.roster).flatMap((g) =>
+        g.cells.map((c) => <PdfRow key={`${g.role}-${c.key}`} no={c.no} label={`${g.role} ${c.label}`} value={c.value} />),
+      )}
 
       <Text style={s.sectionTitle}>증여재산가액</Text>
       <View style={s.tableHeader}>
@@ -100,13 +108,14 @@ function MainPage({ form, props }: { form: Form; props: ReturnType<typeof boGift
           ...notes,
         ]}
       />
-      <Text style={s.footer}>{BO_PDF_BLANK_NOTE}</Text>
+      <Text style={s.footer}>{boPdfBlankNote(identity)}</Text>
     </Page>
   );
 }
 
 /** 부표3 — 수증자 등 및 과세가액 계산명세서(B) */
-function ScheduleBPage({ detail, form }: { detail: Detail; form: Form }) {
+function ScheduleBPage({ detail, form, identity }: { detail: Detail; form: Form; identity?: BusinessOpportunityIdentity }) {
+  const idn = boIdentityOf(identity);
   const sales = detail.profitMode === "sales_ratio";
   const rows = Math.max(3, form.years.length);
   const idx = Array.from({ length: rows }, (_, i) => i);
@@ -117,6 +126,9 @@ function ScheduleBPage({ detail, form }: { detail: Detail; form: Form }) {
       <Text style={s.subtitle}>[별지 제10호의4서식 부표 3] {"<개정 2023. 3. 20.>"}</Text>
       <Text style={s.title}>수증자 등 및 과세가액 계산명세서(B)</Text>
       <Text style={s.sectionTitle}>Ⅱ. 증여세 과세가액 — 가. 수혜법인</Text>
+      <PdfRow no="①" label="상호" value={boIdText(idn.beneficiaryName)} />
+      <PdfRow no="②" label="사업자번호" value={boIdText(idn.beneficiaryBizNo)} />
+      <PdfRow no="③" label="법인구분" value={boCorpKindLabel(idn.beneficiaryKind)} />
       <PdfRow no="④" label="사업연도(월수)" value={String(detail.fiscalYearMonths)} />
       <PdfRow no="⑤" label="부문별 영업이익 계산방법" value={sales ? "나" : "나-1"} />
 
@@ -179,13 +191,13 @@ function ScheduleBPage({ detail, form }: { detail: Detail; form: Form }) {
           ※ ⑥⑦·⑬⑭(세무조정 전 금액·세무조정 가감)는 세무조정 후 금액만 입력받아 비워 두었습니다 — 사업기회 입력에서 「손익 명세로 계산」을 고르면 채웁니다.
         </Text>
       )}
-      <Text style={s.footer}>{BO_PDF_BLANK_NOTE}</Text>
+      <Text style={s.footer}>{boPdfBlankNote(identity)}</Text>
     </Page>
   );
 }
 
 /** 부표4 — 수혜법인의 부문별 영업이익 명세서(손익 명세를 입력한 사업연도마다 한 장) */
-function Schedule4Pages({ detail, form }: { detail: Detail; form: Form }) {
+function Schedule4Pages({ detail, form, identity }: { detail: Detail; form: Form; identity?: BusinessOpportunityIdentity }) {
   const division = detail.profitMode === "division";
   return (
     <>
@@ -216,7 +228,7 @@ function Schedule4Pages({ detail, form }: { detail: Detail; form: Form }) {
               ※ 세부 항목(매출·매출원가·판매관리비의 1)~15))과 ③·⑥ 비율은 입력받지 않아 비워 두었습니다 — 법인세 신고 때 제출한 손익계산서로 적으세요.
               {!division ? " 매출액 비율로 안분하는 경우(부표3 나)는 부문 매출액만 적습니다." : ""}
             </Text>
-            <Text style={s.footer}>{BO_PDF_BLANK_NOTE}</Text>
+            <Text style={s.footer}>{boPdfBlankNote(identity)}</Text>
           </Page>
         );
       })}
@@ -225,15 +237,15 @@ function Schedule4Pages({ detail, form }: { detail: Detail; form: Form }) {
 }
 
 /** 증여세 결과 PDF의 별지 제10호의4서식 — 본표 + (명부면 부표1·2) + 부표3 + (손익 명세면 부표4). 정산 건·이관 이력 없음이면 null */
-export function BoBesshiGiftPdfPages({ detail, result, singleItem }: { detail: Detail; result: GiftTaxResult; singleItem: boolean }) {
+export function BoBesshiGiftPdfPages({ detail, result, singleItem, identity }: { detail: Detail; result: GiftTaxResult; singleItem: boolean; identity?: BusinessOpportunityIdentity }) {
   const form = detail.form;
   if (!form || detail.settlement) return null;
   return (
     <>
-      <MainPage form={form} props={boGiftSectionProps(detail, result, singleItem)} />
-      {form.roster && <GiftBoRosterPdfPages detail={detail} form={form} roster={form.roster} />}
-      <ScheduleBPage detail={detail} form={form} />
-      <Schedule4Pages detail={detail} form={form} />
+      <MainPage form={form} props={boGiftSectionProps(detail, result, singleItem)} identity={identity} />
+      {form.roster && <GiftBoRosterPdfPages detail={detail} form={form} roster={form.roster} identity={identity} />}
+      <ScheduleBPage detail={detail} form={form} identity={identity} />
+      <Schedule4Pages detail={detail} form={form} identity={identity} />
     </>
   );
 }

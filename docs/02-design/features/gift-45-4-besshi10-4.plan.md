@@ -33,7 +33,7 @@
 
 | 칸 | 당초(증여세 마법사 결과) | 정산(사업기회 결과) |
 |---|---|---|
-| ②~⑯ 인적사항 | 빈칸 | 빈칸 |
+| ②~⑯ 인적사항 | 입력 폼 값(§10) — 없으면 빈칸 | 빈칸(정산 신고 본표는 화면에만 — §10 입력값 반영) |
 | ⑰ 증여일 | 개시사업연도 종료일 | 같음 |
 | ⑱ | 개시사업연도[○] | 2년경과연도[○] |
 | ⑲ | 이익(⑪ 또는 ⑮) | 이익 합계(㉘) — 책자 기재례 |
@@ -72,7 +72,7 @@
 
 ## 5. 범위 밖 (다음 PR)
 
-인적사항 입력 · 정산 신고 본표의 PDF(§9 — 정산 건은 사업기회 결과 화면 전용이라 증여세 결과 PDF 대상이 아니다).
+정산 신고 본표의 PDF(§9 — 정산 건은 사업기회 결과 화면 전용이라 증여세 결과 PDF 대상이 아니다).
 
 ## 6. 결정 — 배당소득 공제 분모의 주식보유비율 (2026-12-12 사용자 결정: 본문대로 합계 비율 유지)
 
@@ -103,3 +103,15 @@
 - 모양: 별지 제10호서식 PDF(`GiftFilingForm10PdfDocument`)처럼 «칸 번호 | 구분 | 값» 표 — 서식의 병합 칸(rowSpan)은 그리지 않는다. 쪽: 본표 1 · (명부면) 부표1 · (법인 둘 이상·다층이면) 부표2 · 부표3 · (손익 명세면) 부표4 사업연도마다 1. 인적사항·㉔㉕㉖은 빈칸 + 쪽 하단 안내. ⓐⓑⓒ·㉠~㉫·㉑~㉞ 글리프는 NanumGothic + IBM Plex Sans KR fallback에 모두 있다(fontkit 실측).
 - 파일: `lib/pdf/GiftBusinessOpportunityBesshiPdf.tsx`(본표·부표3·4·진입) · `GiftBoRosterBesshiPdf.tsx`(부표1·2) · `GiftBoPdfPrimitives.tsx`(표 조각).
 - anchor(`__tests__/print/gift-bo-besshi-pdf.anchor.test.tsx`): 사례 1 값(㉓~㉛ · ⑳㉒ 직접·간접 2,305,772,727/230,577,273) · 다른 증여 혼합 · 선택·정산·이력 없음 게이트 · 명부(부표1·2)·손익 명세(부표4) · **parity**(화면의 모든 값 칸이 PDF에 같은 문자열로 있다) · 실제 `renderToBuffer`.
+
+## 10. 인적사항 입력 (2026-12-12, 사용자 결정: 사업기회 입력 폼에 입력 + 화면·PDF 반영)
+
+- **결정**: 인적사항을 사업기회 입력 폼에 받아 폼 상태(이 브라우저의 이력)에 저장하고 화면·PDF 양쪽에 반영한다(상속세의 피상속인 성명·주민번호와 같은 방식). 종부세·출국세식 「결과 화면 로컬 패널(저장 안 함)」·「주민번호만 저장 제외」는 택하지 않았다.
+- **서식 원문**(상증칙 [별지 제10호의4서식] 〈개정 2025. 3. 21.〉·부표1~3, KoreanLaw MCP 2026-12-12): 본표 ②성명 ③주민등록번호 ④전자우편 ⑤주소(+전화) / ⑥법인명 ⑦사업자등록번호 ⑧소재지(+전화) [증여자 — 작성방법 2: 부표1 ㉔ 대표법인 「○○ 외 ○」] / ⑨법인명 ⑩사업자등록번호 ⑪법인구분(상호·일반·중견·중소) [수혜법인] / ⑫성명(상호) ⑬사업자등록번호 ⑭관리번호 ⑮생년월일 ⑯전화번호 [세무대리인]. 부표1 ①②③⑤ = 수혜법인 · ⑥⑦·⑬⑭·㉢·⑰⑱ 주주 이름·주민등록번호(사업자등록번호) · ㉔㉕ 대표 증여법인 · 부표2 ⑪⑬⑭ · 부표3 ①②③ = 수혜법인.
+- **입력**(`business-opportunity-identity-fields.tsx`, 마지막 섹션 「신고서 인적사항 (선택)」): 수증자·증여자·수혜법인·세무대리인 + (주주 명부 모드면) 명부 행마다 주민등록번호/사업자등록번호 칸. 명부 모드에서는 수증자 성명·주민번호를 명부의 수증자 행에서 가져오므로 직접 입력 칸을 숨긴다(`resolveBoDonee` — 입력해 둔 옛 값은 무시). 부표1 ①②③⑤·부표3 ①②③은 수혜법인 입력을 그대로 쓴다(중복 입력 없음). 선택 입력 — 빈 칸은 빈칸(⑧ 차단 없음).
+- **계산·API에 안 쓴다(⑨~⑭ 해당 없음 — 의도)**: `boIdentity`는 `DeemedFormState` 필드뿐이고 `buildDeemedGiftInput`이 읽지 않는다 → 엔진·Zod 입력에 없다(`deemedSource.input`에도 없다). 이관 때 `buildGiftWizardPrefill`이 항목에 `businessOpportunityIdentity`(표시 전용 EstateItem 필드)로 싣고, **`buildGiftTaxInput`이 `withoutBoIdentity`로 떼어 증여세 계산 요청 본문에는 실리지 않는다**(단건·동시증여 공통 — 둘 다 `buildGiftTaxInput`). E2E가 실제 요청 본문에 주민번호·성명·`businessOpportunityIdentity`가 없음을 확인한다(변이: 제거 시 본문에 그대로 실려 나감을 실측).
+- **전달**: 사업기회 결과 화면 = `DeemedGiftResultView` `boIdentity` prop(= 폼 상태, 결과 재계산 없이 바로 반영 — 인적사항 입력은 `set()`이라 결과를 지우는 건 다른 입력과 같다) → `BoBesshiDeemedSection identity`. 증여세 결과 화면 = `boItem.businessOpportunityIdentity` → `BoBesshiGiftSection identity` · PDF `BoBesshiGiftPdfPages identity`(`gift-besshi-pages.tsx`). 옛 저장 폼·옛 이관 항목에는 필드가 없다 — `boIdentityOf`가 빈 값으로 채운다.
+- **공용 파생**(`lib/calc/gift-deemed-bo-identity.ts`): `boMainIdentityGroups`(본표 ②~⑯ 4군 — 화면·PDF가 같은 값) · `boIdNo` · `boIdNoRows` · `resolveBoDonee` · `boCorpKindText`(서식 원문 `1.상호[ ], 2.일반[ ], 3.중견[○], 4.중소[ ]`). 엔진 echo 변경 1건: `BoRosterEcho.paths[].chain[].id`(간접출자법인의 번호 칸을 찾는 키 — 표시 전용 추가).
+- **PDF**: 본표에 「신고인 인적사항」 표(칸 번호 | 구분 | 값) 추가, 부표1·2에 주민등록번호(사업자등록번호) 열, 부표3 ①②③. 쪽 하단 안내는 인적사항을 하나라도 입력하면 「입력하지 않은 칸은 비워 두었습니다」, 없으면 종전 「입력이 없어 비워 두었습니다」(`boPdfBlankNote`).
+- **anchor**: `__tests__/calc/gift-deemed-bo-identity.anchor.test.ts` 11건(헬퍼·이관·API 몸체 제거·옛 폼) · `__tests__/components/business-opportunity-identity.test.tsx` 9건(입력 카드·화면 칸) · `__tests__/print/gift-bo-besshi-pdf.anchor.test.tsx` P-13~P-17(값 칸·안내문·명부·parity·렌더) · E2E 2건(전체 흐름 + 요청 본문 무주민번호, 명부 모드). 변이 15개 전부 검출.
+- **남음**: 부표1 ㉖(중소기업 또는 수혜법인이 50% 이상 출자한 법인 여부 — 판정 입력 `boProviderIsSme`·`boProviderOwnedByBeneficiary50`로 채울 수 있으나 이번 범위 밖) · 서명·날짜 칸(서식 하단) · 정산 신고 본표의 PDF.

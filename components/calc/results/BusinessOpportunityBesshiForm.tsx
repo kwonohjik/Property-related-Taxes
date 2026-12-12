@@ -12,6 +12,9 @@
 import type { DeemedGiftResult } from "@/lib/tax-engine/gift-deemed/types";
 import type { BoBesshiTaxCells } from "@/lib/calc/gift-deemed-bo-besshi";
 import { boDirectIndirectSplit } from "@/lib/calc/gift-deemed-bo-besshi";
+import { boMainIdentityGroups } from "@/lib/calc/gift-deemed-bo-identity";
+import type { BusinessOpportunityIdentity } from "@/lib/tax-engine/gift-deemed/business-opportunity-identity";
+import { boCorpKindLabel, boIdText, boIdentityOf } from "@/lib/tax-engine/gift-deemed/business-opportunity-identity";
 import { boStatementPreAdjust } from "@/lib/tax-engine/gift-deemed/business-opportunity-calc";
 
 type Detail = NonNullable<DeemedGiftResult["businessOpportunityDetail"]>;
@@ -50,8 +53,11 @@ export function BoBesshiMainForm({
   value,
   tax,
   notes,
+  identity,
 }: {
   form: Form;
+  /** 인적사항(②~⑯) — 입력 폼의 표시 전용 값. 없으면 빈칸 */
+  identity?: BusinessOpportunityIdentity;
   phase: "initial" | "settlement";
   /** ⑲ — 당초는 개시사업연도 이익, 정산은 개시~정산사업연도 이익 합계(부표3 ㉘) */
   profit: number;
@@ -63,10 +69,22 @@ export function BoBesshiMainForm({
   notes?: string[];
 }) {
   const split = boDirectIndirectSplit(form.doneeRatio, form.doneeIndirectRatio, value);
-  const blankRow = (label: string) => (
-    <tr>
-      <td className={`${TH} w-2/5`}>{label}</td>
-      <td className={CELL}>&nbsp;</td>
+  const idRow = (g: ReturnType<typeof boMainIdentityGroups>[number]) => (
+    <tr key={g.role} data-testid={`bo104-id-${g.role}`}>
+      <td className={`${TH} w-1/6`}>{g.role}</td>
+      <td className={CELL}>
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          {g.cells.map((c) => (
+            <span key={c.key}>
+              {c.no ? `${c.no} ` : ""}
+              {c.label}{" "}
+              <span className="inline-block min-w-12 border-b border-black px-1 text-center" data-testid={`bo104-id-${c.key}`}>
+                {c.value || "\u00a0"}
+              </span>
+            </span>
+          ))}
+        </div>
+      </td>
     </tr>
   );
   return (
@@ -79,10 +97,7 @@ export function BoBesshiMainForm({
       <p className="text-center text-xs">[ ]확정신고 [ ]수정신고 [ ]기한후신고</p>
       <table className="w-full border-collapse" aria-label="신고인·증여자·수혜법인">
         <tbody>
-          {blankRow("수증자 ②성명 ③주민등록번호 ④전자우편 ⑤주소")}
-          {blankRow("증여자 ⑥법인명 ⑦사업자등록번호 ⑧소재지")}
-          {blankRow("수혜법인 ⑨법인명 ⑩사업자등록번호 ⑪법인구분")}
-          {blankRow("세무대리인 ⑫~⑯")}
+          {boMainIdentityGroups(identity, form.roster).map(idRow)}
         </tbody>
       </table>
 
@@ -199,7 +214,8 @@ export function BoBesshiMainForm({
 }
 
 /** 부표 3 — 「수증자 등 및 과세가액 계산명세서(B)」 */
-export function BoBesshiScheduleB({ detail, form }: { detail: Detail; form: Form }) {
+export function BoBesshiScheduleB({ detail, form, identity }: { detail: Detail; form: Form; identity?: BusinessOpportunityIdentity }) {
+  const idn = boIdentityOf(identity);
   const s = detail.settlement;
   const sales = detail.profitMode === "sales_ratio";
   const rows = Math.max(3, form.years.length);
@@ -220,9 +236,9 @@ export function BoBesshiScheduleB({ detail, form }: { detail: Detail; form: Form
         </thead>
         <tbody>
           <tr>
-            <td className={CELL}>&nbsp;</td>
-            <td className={CELL}>&nbsp;</td>
-            <td className={CELL}>&nbsp;</td>
+            <td className={CELL} data-testid="bo104b-1">{boIdText(idn.beneficiaryName) || "\u00a0"}</td>
+            <td className={CELL} data-testid="bo104b-2">{boIdText(idn.beneficiaryBizNo) || "\u00a0"}</td>
+            <td className={CELL} data-testid="bo104b-3">{boCorpKindLabel(idn.beneficiaryKind) || "\u00a0"}</td>
             <td className={C} data-testid="bo104b-4">{detail.fiscalYearMonths}</td>
             <td className={C} data-testid="bo104b-5">{sales ? "나" : "나-1"}</td>
           </tr>

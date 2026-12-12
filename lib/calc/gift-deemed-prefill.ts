@@ -3,6 +3,7 @@
  * `gift-deemed-api.ts`가 800줄 정책을 넘어 분리(트리거 800 · 착지 ≤700).
  * import 경로 보존을 위해 `gift-deemed-api.ts`에서 re-export한다.
  */
+import { boIdentityCarry } from "@/lib/calc/gift-deemed-bo-identity";
 import type { DeemedGiftAnyResult, SpecificCorpLimitCalc } from "@/lib/tax-engine/gift-deemed/types";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { DEEMED_TYPE_META, type DeemedFormState } from "@/components/calc/deemed-gift/shared";
@@ -465,7 +466,7 @@ function buildPrefillCore(
         ...excessDividendCarry(result),
         // 별지 제10호의4서식 표시용 echo — 증여세 결과 화면이 당초 신고 세액 칸을 채운다(표시 전용, API로 가면 strip)
         ...(result.type === "business_opportunity" && result.businessOpportunityDetail
-          ? { businessOpportunityDetail: result.businessOpportunityDetail }
+          ? { businessOpportunityDetail: result.businessOpportunityDetail, ...boIdentityCarry(form) }
           : {}),
         // §47① 합산배제증여재산(§41의3·§41의5 등) → 본세 §55① 호별 스트림. 비합산배제 deemed는 undefined.
         //   aggExclClass: 명의신탁(1호)·일감몰아주기(2호)는 3천만 공제 없음, 그 외(3호)는 3천만 공제. (H-40·G-4)

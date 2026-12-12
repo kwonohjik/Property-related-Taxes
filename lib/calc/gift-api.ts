@@ -7,6 +7,7 @@
  * G-H3: buildInput 테스트 전무 → 순수 함수로 추출하여 단위 테스트 가능하게 함.
  */
 
+import { withoutBoIdentity } from "@/lib/calc/gift-deemed-bo-identity";
 import { parseAmount } from "@/lib/calc/number-parse";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import { injectUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
@@ -59,6 +60,8 @@ export function buildGiftTaxInput(form: FormState): GiftTaxInput {
   // §63④ 예금 자동 계산 주입 — auto 모드 시 미수이자·원천징수세액 pre-inject
   const giftDateObj = form.giftDate ? new Date(form.giftDate) : undefined;
   const allItems = [...form.giftItems, ...form.stockItems]
+    // 별지 제10호의4 인적사항(주민등록번호 등)은 표시 전용 — 서버로 보내지 않는다
+    .map(withoutBoIdentity)
     .map(resolveActiveUnlistedValuation)
     // U-06 — V2 평가기준일 칸을 비우면 화면·⑧과 같은 fallback(단일 헬퍼)으로 채운다 — ⑫ 필수값
     .map((i) => injectUnlistedV2EvaluationDate(i, form.giftDate || undefined))

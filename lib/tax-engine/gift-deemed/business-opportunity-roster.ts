@@ -184,6 +184,7 @@ export function analyzeBoRoster(roster: Roster): {
             const next = chainIdx[pos + 1];
             const edge = next === undefined ? undefined : node(next).corpOwners?.find((co) => co.corpId === node(k).corpShareholderId);
             return {
+              id: node(k).corpShareholderId,
               name: holderName(k),
               stakeInNext: num(next === undefined ? bigOf(node(k).stakeInBeneficiary) : edge ? bigOf(edge.ratio) : ZERO),
             };

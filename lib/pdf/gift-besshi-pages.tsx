@@ -107,7 +107,7 @@ export function GiftSelectedBesshiPages({
     <>
       {ff10 && <FilingForm10PdfPage rows={besshi10Rows} />}
       {boItem?.businessOpportunityDetail && (
-        <BoBesshiGiftPdfPages detail={boItem.businessOpportunityDetail} result={giftResult} singleItem={estateItemsArr.length === 1} />
+        <BoBesshiGiftPdfPages detail={boItem.businessOpportunityDetail} result={giftResult} singleItem={estateItemsArr.length === 1} identity={boItem.businessOpportunityIdentity} />
       )}
       {simFF10 &&
         simultaneousResults.map((sr, i) => {

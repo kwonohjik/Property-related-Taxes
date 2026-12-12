@@ -834,6 +834,11 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
    */
   businessOpportunityDetail?: import("../gift-deemed/types").DeemedGiftResult["businessOpportunityDetail"];
   /**
+   * 표시 전용 — 별지 제10호의4서식 인적사항(성명·주민등록번호·법인명 등). 사업기회 입력 폼에서 이관하며 계산에 쓰지 않는다.
+   * 증여세 계산 API로 가기 전 `withoutBoIdentity`(lib/calc/gift-deemed-bo-identity.ts)가 뗀다 — 주민등록번호가 서버로 가지 않게.
+   */
+  businessOpportunityIdentity?: import("../gift-deemed/business-opportunity-identity").BusinessOpportunityIdentity;
+  /**
    * 상증법 §45의5② 증여세 한도 — 특정법인과의 거래 이익 증여의제 화면이 이관한다.
    * 「그 초과액은 없는 것으로 본다」는 세액 상한이므로 산출세액(§56+§57) 단계에서 잘린다.
    * 적용 조건·staleness 가드는 `lib/tax-engine/deemed-gift-tax-cap.ts` 참조.

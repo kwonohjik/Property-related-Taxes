@@ -1,5 +1,6 @@
 "use client";
 
+import type { BusinessOpportunityIdentity } from "@/lib/tax-engine/gift-deemed/business-opportunity-identity";
 import { useState } from "react";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { RelatedCorpResultSection } from "./RelatedCorpResultSection";
@@ -41,11 +42,14 @@ export function DeemedGiftResultView({
   onToGiftTax,
   selectedDoneeIndex = 0,
   onSelectDonee,
+  boIdentity,
 }: {
   result: DeemedGiftAnyResult;
   onToGiftTax: () => void;
   selectedDoneeIndex?: number;
   onSelectDonee?: (i: number) => void;
+  /** §45의4 별지 제10호의4 인적사항 — 입력 폼의 표시 전용 값(계산에 쓰지 않는다) */
+  boIdentity?: BusinessOpportunityIdentity;
 }) {
   const [open, setOpen] = useState(true);
 
@@ -687,7 +691,7 @@ export function DeemedGiftResultView({
       {result.businessOpportunityDetail && (
         <BusinessOpportunityResultSection detail={result.businessOpportunityDetail} />
       )}
-      {result.businessOpportunityDetail && result.applied && <BoBesshiDeemedSection detail={result.businessOpportunityDetail} />}
+      {result.businessOpportunityDetail && result.applied && <BoBesshiDeemedSection detail={result.businessOpportunityDetail} identity={boIdentity} />}
 
       {/* ── §42의3 재산취득 후 가치증가 — 적용요건 echo ── */}
       {result.valueIncreaseDetail && (
