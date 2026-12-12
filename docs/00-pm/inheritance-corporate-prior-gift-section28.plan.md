@@ -86,3 +86,10 @@
 - 회귀 `__tests__/{tax-engine/inheritance,calc,lib,components,api}` 3,096파일 통과 — 교재 1866(150,000,000)·comprehensive-case 수치 불변. tsc 0 · lint 0.
 - E2E: CE-1·CE-2(사전증여 영리법인 화면 — §28 행·부표 5 미렌더로 갱신) · BQ-1·BQ-2 · CG-1 · CH-1·CH-2 통과(로컬).
 
+
+## 후속 — §28① 단서 전단(증여세 부과제척기간 만료)을 영리법인 행에도 적용 (2026-12-13)
+
+- 종전: 영리법인 행은 §28① 단서 후단(과세가액 5억 이하)만 걸렸고 전단(제척기간 만료, `PriorGift.giftTaxTimeBarred`)은 화면 토글을 숨기고 엔진도 거르지 않았다(`giftTaxTimeBarred: true`여도 공제 동일 — 2026-12-12 실측: 공제 40,000,000 · 결정세액 502,460,000 불변).
+- 결정(사용자, 2026-12-13): 영리법인에도 적용. 근거 — 집행기준 28-0-2 ②는 「사전증여재산」 전체에 대한 문장이고 영리법인 제외 서술이 없다. 국기법 §26의2④⑤ 부과제척기간이 영리법인 증여에 어떻게 닿는지(영리법인은 증여세 비과세 — 부과 자체가 없다)는 별도 서술을 찾지 못해 **확인 필요**.
+- 변경: `computeCorporateExemptionStep`이 `filterCreditableGifts`로 공제 합계(⑩a 합)·한도 분자(⑩b)·법인별 입력에서 만료 회차를 뺀다. §13 가산(`corporateGiftTaxBase` — 간접배부 분모·분자)은 그대로(자연인 행과 같다). 배부표 영리법인 행에 `priorGiftTimeBarredTax`·`priorGiftTimeBarredTaxBase` echo(⑩a는 서식 칸대로 만료분 포함). 행 편집기 토글을 영리법인 행에도 노출, 요약 「영리법인 증여세 산출세액 상당액 합계 (§28)」는 만료 회차 제외.
+- 테스트: `corporate-prior-gift-time-barred.anchor.test.ts`(6건 — 엔진 변경 각각 원복 시 4건·2건 실패) · `prior-gift-corporate-time-barred-toggle.test.tsx` · `gift-credit-28-1-proviso-cards.anchor.test.tsx` 영리법인 케이스 2건.

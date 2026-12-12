@@ -61,10 +61,10 @@ export function AggregationSummary({
     (g) => g.beneficiaryType === "corporate",
   );
   const corporateTotal = corporateGifts.reduce((s, g) => s + g.giftAmount, 0);
-  const corporateComputedTaxTotal = corporateGifts.reduce(
-    (s, g) => s + (g.corporateGiftComputedTax ?? 0),
-    0,
-  );
+  // §28 공제 대상 합계 — 제척기간 만료 회차는 뺀다(엔진 filterCreditableGifts와 같은 술어)
+  const corporateComputedTaxTotal = corporateGifts
+    .filter((g) => g.giftTaxTimeBarred !== true)
+    .reduce((s, g) => s + (g.corporateGiftComputedTax ?? 0), 0);
 
   return (
     <div className="rounded-md border border-indigo-200 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-900/20 px-4 py-3 space-y-2">

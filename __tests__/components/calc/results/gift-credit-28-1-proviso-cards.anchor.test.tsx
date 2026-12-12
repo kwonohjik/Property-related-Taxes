@@ -91,3 +91,26 @@ describe("제척기간 만료 — 장남 일반 증여 + 며느리 증여", () =
     expect(label(r, heirs, "row-12c-credit")).toContain("a 중 증여세 부과제척기간 만료분은 공제 제외");
   });
 });
+
+describe("제척기간 만료 — 영리법인 사전증여 (집행기준 28-0-2 ②, 사용자 결정 2026-12-13)", () => {
+  const MSA: Heir = { id: "msa", relation: "corporate", name: "M사", isHeir: false, isForProfit: true, shareholders: [] };
+  const heirs = [SP, CH, MSA];
+  const r = calcInheritanceTax(
+    mk(heirs, [cash("a", "sp", 2_000_000_000), cash("b", "ch", 1_000_000_000)], [
+      gift({ giftDate: "2024-01-01", isHeir: false, doneeId: "msa", giftAmount: 300_000_000, giftTaxPaid: 0, beneficiaryType: "corporate", corporateGiftComputedTax: 40_000_000, giftTaxTimeBarred: true }),
+    ]),
+  );
+
+  it("⑩ 카드: 영리법인 ⓐ 40,000,000 · 제척만료 −40,000,000 · ⓒ 0", () => {
+    const s = show(CorporateGiftCreditDetailCard, { result: r, heirs });
+    expect(s).toContain("ⓐ 중 증여세 부과제척기간 만료분 — 공제 제외");
+    expect(s).toContain("−40,000,000");
+    expect(r.corporateExemption).toBeUndefined();
+    expect(r.heirAllocationResult!.perHeir.msa.priorGiftTimeBarredTax).toBe(40_000_000);
+  });
+
+  it("집계표 ⑩c 합계 0", () => {
+    const t = buildSummaryTable(r, heirs);
+    expect(t.rows.find((x) => x.rowId === "row-10c-corpCredit")?.total ?? 0).toBe(0);
+  });
+});
