@@ -38,6 +38,7 @@ import type { CalculationRecord } from "@/lib/storage/types";
 import { toDoneeRelationFromGiftDonorRelation } from "@/lib/calc/prior-gift-deduction-perspective";
 import { exclusionClause } from "@/lib/tax-engine/gift-special-exclusion-gate";
 import { resolveRoundComputedTax } from "@/lib/calc/prior-gift-round-tax";
+import { autoComputePriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
 import { isValidDonor } from "@/lib/calc/prior-gift-lookup-record";
 import { readSpecialHistory } from "@/lib/calc/prior-gift-lookup-record";
 import { keepOutsideWindow } from "@/lib/calc/prior-gift-lookup-record";
@@ -446,7 +447,10 @@ export function filterPriorGiftCandidates(
  *     · `isHeir=false` 강제 (5년 cutoff 활성)
  *     · `giftTaxPaid=0` 강제 (§4의2③ 비과세, §28 공제 중복 방지)
  *     · `beneficiaryType="corporate"` set
- *     · `corporateGiftComputedTax = c.computedTax` 매핑 (§3의2② 한도 분자)
+ *     · `corporateGiftComputedTax` = 증여재산가액(grossGiftValue) 기준 앱 영리법인 자동식(`autoComputePriorGiftTax` — §53 공제 없이 가액 전체에
+ *       §56 세율). 이력의 산출세액(⑦)은 가져오지 않는다 — 자연인 §53 공제·§47② 앞 회차 합산이 섞인 값이라 영리법인 기준과 어긋난다
+ *       (사용자 결정 R-1, RO2612 별건 R: 상증법 §28① 「증여 당시의 그 증여재산에 대한 증여세산출세액」·재산세과-7 갑설 — 영리법인이 증여받을 때
+ *       계산되는 산출세액·§53 「거주자가」)
  *     · 자연인 enum 필드(donor·doneeRelation)는 set 안 함
  *   - `forInheritance: true` — 상속세 사전증여. `doneeRelation`은 피상속인 관점이므로 뒤집고,
  *     미성년 직계존속 증여였으면 `doneeWasMinorAtGift`를 남긴다.
@@ -471,7 +475,9 @@ export function candidateToPriorGift(
       // ④ 정제본 `applyCorporateGiftTaxBase`가 가액으로 바꾼다(RO2612 별건 Q — 고치지 않은 행·옛 저장분 포함, store 값은 불변).
       giftTaxBase: c.taxBase,
       beneficiaryType: "corporate",
-      corporateGiftComputedTax: c.computedTax, // §28 증여세 산출세액 상당액
+      // §28① 증여세 산출세액 상당액 — 가액 기준 자동식(이력 ⑦ 아님, 사용자 결정 R-1). 이력이 공제 없이(비친족) 계산됐으면 같은 값이다.
+      // 영리법인 증여분 여러 건의 §47② 합산 여부·§28② 한도 분자는 직접 근거를 찾지 못해 확인 필요(결정 문서 followupR).
+      corporateGiftComputedTax: autoComputePriorGiftTax(c.grossGiftValue, undefined, c.giftDate),
       sourceCalculationId: c.calculationId,
       propertyCategory: c.propertyCategory,
       propertyName: c.propertyName,

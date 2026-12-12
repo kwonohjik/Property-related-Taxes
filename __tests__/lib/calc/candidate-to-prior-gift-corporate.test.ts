@@ -7,6 +7,7 @@
 import { describe, it, expect } from "vitest";
 import { candidateToPriorGift } from "@/lib/calc/prior-gift-lookup";
 import { validatePriorGift } from "@/lib/calc/inheritance-validate";
+import { autoComputePriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
 import type { PriorGiftCandidate } from "@/lib/calc/prior-gift-lookup";
 
 const baseCandidate: PriorGiftCandidate = {
@@ -36,7 +37,9 @@ describe("candidateToPriorGift — 영리법인 옵션 (Phase 2)", () => {
     expect(result.beneficiaryType).toBe("corporate");
     expect(result.isHeir).toBe(false); // §13①2호 5년 cutoff 강제
     expect(result.giftTaxPaid).toBe(0); // §4의2③ 비과세
-    expect(result.corporateGiftComputedTax).toBe(80_000_000); // c.computedTax → §3의2② 한도 분자
+    // 별건 R(사용자 결정 R-1): 이력 산출세액(80,000,000)이 아니라 가액 5억 기준 영리법인 자동식(§53 공제 없이 §56 세율 — 5억 × 20% − 1천만 = 90,000,000)
+    expect(result.corporateGiftComputedTax).toBe(90_000_000);
+    expect(result.corporateGiftComputedTax).toBe(autoComputePriorGiftTax(500_000_000, undefined, "2022-05-21"));
     expect(result.giftAmount).toBe(500_000_000);
     expect(result.giftTaxBase).toBe(450_000_000);
     expect(result.sourceCalculationId).toBe("calc_xyz");
@@ -65,13 +68,27 @@ describe("candidateToPriorGift — 영리법인 옵션 (Phase 2)", () => {
     expect(err).toContain("doneeId");
   });
 
-  it("ANCHOR-H2-4: asCorporate + computedTax=0 후보 — validate 차단 (산출세액 필수)", () => {
+  it("ANCHOR-H2-4 (별건 R): asCorporate — 이력 산출세액 0이어도 ⑩a는 가액 기준 자동값이라 validate 통과(이력 ⑦을 쓰지 않는다)", () => {
     const result = candidateToPriorGift(
-      { ...baseCandidate, computedTax: 0 },
+      { ...baseCandidate, computedTax: 0, roundComputedTax: 0 },
       { asCorporate: true },
     );
-    // doneeId가 우선 차단되므로 doneeId 채운 상태로 재검증
-    const errWithDoneeId = validatePriorGift({ ...result, doneeId: "donee1" });
-    expect(errWithDoneeId).toContain("corporateGiftComputedTax");
+    expect(result.corporateGiftComputedTax).toBe(90_000_000);
+    expect(validatePriorGift({ ...result, doneeId: "donee1" })).toBeNull();
+  });
+
+  it("ANCHOR-H2-5 (별건 R): 이력 유형과 무관하게 같은 ⑩a — 자연인 공제 이력(⑤ 4.5억·⑦ 8천만)·앞 회차 합산 이력(⑦ 1억)도 가액 5억 기준 90,000,000", () => {
+    for (const c of [
+      baseCandidate, // 자연인 §53 공제 5천만 반영(taxBase 4.5억 < 가액 5억) — 이력 ⑦ 80,000,000
+      { ...baseCandidate, taxBase: 550_000_000, computedTax: 100_000_000, roundComputedTax: 90_000_000, hasInnerPriorGifts: true }, // 앞 회차 합산 — 이력 ⑦ 100,000,000
+    ]) {
+      expect(candidateToPriorGift(c, { asCorporate: true }).corporateGiftComputedTax).toBe(90_000_000);
+    }
+  });
+
+  it("ANCHOR-H2-6 (별건 R): 총액(grossGiftValue)이 0이면 ⑩a도 0 — validate가 ⑩a 필수로 막는다", () => {
+    const result = candidateToPriorGift({ ...baseCandidate, grossGiftValue: 0, aggregationValue: 0 }, { asCorporate: true });
+    expect(result.corporateGiftComputedTax).toBe(0);
+    expect(validatePriorGift({ ...result, doneeId: "donee1" })).toContain("corporateGiftComputedTax");
   });
 });

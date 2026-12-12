@@ -66,6 +66,8 @@ Phase 1에서 영리법인 사전증여 UI 입력 경로를 구현했으나, 사
 2. `PriorGiftHistoryModal` 후보 목록 표시
 3. 각 candidate 카드 하단에 "🏢 영리법인 사전증여로 가져오기" 보조 버튼 (기본 버튼 옆 작은 칩)
 4. 사용자 영리법인 클릭 → `candidateToPriorGift(c, { asCorporate: true })` 호출 → append 시 ToggleCard ON 상태로 진입
+> **2026-12-12 정정(RO2612 별건 R, 사용자 결정 R-1)**: 아래 `c.computedTax` 매핑은 바뀌었다 — 영리법인 ⑩a는 이력 산출세액(⑦, 자연인 §53 공제·§47② 앞 회차 합산 뒤 값)이 아니라 증여재산가액(grossGiftValue) 기준 앱 영리법인 자동식(`autoComputePriorGiftTax` — 공제 없이 가액 전체 §56 세율)이다. 근거 상증법 §28① 「증여 당시의 그 증여재산에 대한 증여세산출세액」·재산세과-7(2011.1.5. 갑설)·§53 「거주자가」. 이력이 비친족(공제 없음)으로 계산됐으면 같은 값이다. 아래 H2·ANCHOR-H2-1·4 서술은 당시 설계 기록이다.
+
 5. corporate 산출세액 상당액 자동 채움 — candidate 의 `computedTax` 가 §3의2② 한도 분자로 적절. `c.computedTax` → `corporateGiftComputedTax` 매핑
 
 ### 4-3. 추론 매핑 (옵션 B 활성 시)
