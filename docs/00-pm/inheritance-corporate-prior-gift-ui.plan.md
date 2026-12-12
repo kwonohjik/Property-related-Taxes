@@ -16,7 +16,7 @@
 |---|---|
 | 상증법 §4의2 ③ | 영리법인이 증여받은 재산은 증여세를 부과하지 않음 (법인세 과세 대상). |
 | **상증법 §13 ① 2호** (정정 E1) | 상속개시일 전 5년 이내 피상속인이 **상속인이 아닌 자**에게 증여한 재산가액을 상속세 과세가액에 가산. 「상속인 아닌 자」에 영리법인 포함(통설·집행기준). v1의 §13②2호 인용은 오기. |
-| **상증법 §3의2 ② + 국세청 집행기준 28-0-1** (정정 E2) | §13에 따라 가산된 영리법인 사전증여재산에 대해 상속세 면제. 한도 = 상속세 산출세액 × (영리법인 증여 과세표준 ÷ 상속세 과세표준). 면제액 = Min(영리법인 증여세 산출세액 상당액, 한도). |
+| **상증법 §3의2 ② + 국세청 집행기준(근거 번호 확인 필요)** (정정 E2) | §13에 따라 가산된 영리법인 사전증여재산에 대해 상속세 면제. 한도 = 상속세 산출세액 × (영리법인 증여 과세표준 ÷ 상속세 과세표준). 면제액 = Min(영리법인 증여세 산출세액 상당액, 한도). |
 | 상증법 §28 ① | 사전증여 가산분에 대한 증여세액공제. 영리법인은 실제 증여세 납부 없음 → `giftTaxPaid=0` 강제 시 §28 공제 0 → §3의2② 면제와 중복 무발생 (정정 E8). |
 | 상증법 시행령 §3의2 (미정) | §3의2② 시행령 세부 — v2 진입 전 본문 확인 후 인용 첨부. |
 | 서서이-1447 (2008.6.17.) | §27 ① 세대생략 할증 분모 "총상속재산가액"에서 영리법인 사전증여 차감. 엔진 line 76-78 이미 반영. |
@@ -32,7 +32,7 @@
 | `types/inheritance-gift.types.ts:261-263` | `PriorGift.beneficiaryType?: "heir" \| "legatee" \| "corporate"` + `corporateGiftComputedTax?: number` |
 | `inheritance-gift-common.ts:298-308` | `aggregatePriorGiftsForInheritance` — **`gift.isHeir ? 10 : 5`로 컷오프 결정** (정정 E3). `beneficiaryType` 미참조. 따라서 corporate 입력 시 `isHeir=false` 강제 필수. |
 | `inheritance-tax.ts:361-385` | STEP 10 — corporate 필터 → `corporateGiftTaxBase = Σ (g.giftTaxBase ?? g.giftAmount)` (정정 E4) → `calcCorporateExemption` 호출. `corporateGiftComputedTax > 0`일 때만 발동. |
-| `inheritance-corporate-exemption.ts` | §3의2② + 집행기준 28-0-1. 한도 산식 + Min(산출세액, 한도). PDF 종합사례 1866 ⑩ 인용 — anchor 재현 대상 (정정 E7). |
+| `inheritance-corporate-exemption.ts` | §3의2② + 집행기준(근거 번호 확인 필요). 한도 산식 + Min(산출세액, 한도). PDF 종합사례 1866 ⑩ 인용 — anchor 재현 대상 (정정 E7). |
 | `inheritance-gift-tax-credit.ts:59-75` | §28 증여세액공제 = Σ giftTaxPaid. corporate 행은 `giftTaxPaid=0`이므로 §28 합산에서 자연 배제 — §3의2② 면제와 중복 없음 (정정 E8). |
 | `lib/stores/inheritance-summary.ts:133` | `priorGiftTotal = Σ giftAmount` — corporate 포함. 사이드바 ⑥ 이미 동작 (정정 E9). |
 
