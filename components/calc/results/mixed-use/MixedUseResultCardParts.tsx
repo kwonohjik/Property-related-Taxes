@@ -4,7 +4,7 @@
  * MixedUseResultCard 공용 서브 컴포넌트 + 포맷터 (800줄 정책 분리).
  *
  * `MixedUseResultCard.tsx`가 807줄로 정책 초과 → Row/DivRow/ResultSection과
- * 용도변경(§166⑥)·용도변경일 LTHD 분리(집행기준 89-154-24) 카드를 이 파일로 이동.
+ * 용도변경(§166⑥) 카드를 이 파일로 이동(용도변경일 LTHD 분리 카드는 2026-08-10 폐지).
  * 엔진·로직 무변경 — 순수 이동(export 추가만).
  */
 

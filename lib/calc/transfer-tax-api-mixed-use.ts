@@ -424,7 +424,7 @@ export function buildMixedUsePayload(primary: AssetForm, form: TransferFormData)
             direction: primary.partialChangeDirection,
             acqResidentialArea: parseFloat(primary.partialChangeAcqResidentialArea) || undefined,
             acqCommercialArea: parseFloat(primary.partialChangeAcqCommercialArea) || undefined,
-            // 집행기준 89-154-24 취지 — 용도변경일 입력 시 LTHD 시간 비례 분할
+            // 용도변경일 — §164⑦ 3-시점 환산 Case A/B 판정용(LTHD 시간 비례 분할은 2026-08-10 폐지)
             // 문자열 그대로 전송 → route handler가 date-coerce로 Date 변환 (정책: API 변환에서 new Date() 금지)
             usageChangeDate: primary.partialChangeDate || undefined,
           }

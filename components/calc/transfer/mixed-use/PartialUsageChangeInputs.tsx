@@ -143,7 +143,7 @@ export function PartialUsageChangeInputs({ asset, onChange, sectionNum }: Props)
       )}
 
       {/*
-        용도변경일 — 입력 시 LTHD 시간 비례 분할 적용 (집행기준 89-154-24).
+        용도변경일 — §164⑦ 3-시점 환산의 Case A/B 판정에만 쓴다(LTHD 시간 비례 분할은 2026-08-10 폐지 — 보유기간은 취득일~양도일, §95④).
 
         🔴 **PHD가 켜져 있으면 「(선택)」이 아니다** (2026-09-07 UI 리뷰 보통).
            ⑧(`transfer-tax-validate-mixed-use-asset.ts:165~168`)은 `usePreHousingDisclosure`
@@ -155,8 +155,8 @@ export function PartialUsageChangeInputs({ asset, onChange, sectionNum }: Props)
         label={asset.usePreHousingDisclosure ? "용도변경일 (필수)" : "용도변경일 (선택)"}
         hint={
           asset.usePreHousingDisclosure
-            ? "3-시점 환산(§164⑦)을 함께 쓰면 필수입니다 — 환산 산식이 최초고시일과 용도변경일의 선후에 따라 달라집니다. 입력 시 장기보유특별공제도 용도변경일 전후로 분리 계산합니다 (집행기준 89-154-24)."
-            : "입력 시 장기보유특별공제를 용도변경일 전후로 분리 계산 (집행기준 89-154-24 — 주택 사용 기간 통산 취지)"
+            ? "3-시점 환산(§164⑦)을 함께 쓰면 필수입니다 — 환산 산식이 최초고시일과 용도변경일의 선후(Case A/B)에 따라 달라집니다."
+            : "3-시점 환산(§164⑦)을 쓸 때만 계산에 쓰입니다 — 최초고시일과의 선후로 환산 산식이 갈립니다. 장기보유특별공제는 취득일부터 셉니다."
         }
       >
         <DateInput
