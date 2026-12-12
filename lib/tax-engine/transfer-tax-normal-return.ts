@@ -216,6 +216,8 @@ export function buildNormalTransferTaxResult(args: NormalReturnArgs): TransferTa
     isSurchargeSuspended: taxResult.surchargeSuspended,
     // 정밀 판정이 없으면 fallback 술어의 같은 판정(부칙 제9270호 §14① — US-08) — 다건 §104⑤ 그룹 분류가 읽는다.
     rateSurchargeStatutoryExcluded: multiHouseSurchargeResult?.rateSurchargeStatutoryExcluded ?? surchargeEcho.rateSurchargeStatutoryExcluded,
+    // 취득 경위(같은 세대원 증여·상속 · 상가 원조합원)가 위기취득 세율 배제를 막았다는 echo(집행기준 104-0-9·10 · 세액 불변)
+    ...(surchargeEcho.crisisOriginBar ? { crisisOriginBar: surchargeEcho.crisisOriginBar } : {}),
     ...(effectiveInput.surchargeExcludedByReduction ? { surchargeExcludedByReduction: true } : {}),
     // 조특법 세율 특칙(§98①1호 20% · §98의3④·§98의5③·§98의6③) 주입 echo — 다건 집계가 그룹 세액에서 되살린다(리뷰 US-39)
     // 20%는 중과(§104⑦)가 우선(Q-11 b)이라 실제로 20%가 적용된 경우에만 싣는다.

@@ -268,6 +268,7 @@ export async function POST(request: NextRequest) {
         // §155의3 상생임대 (P5-c) — ⚠️ `engineInput`(Date 변환본). raw `data.*`는 계약일이 string이다.
         winWinRentalHouse: engineInput.winWinRentalHouse,
         sameHouseholdInheritance: sameHouseholdInheritanceOf(engineInput), // ⑭ §154⑧3호 동일세대 상속 보유 통산(Date 변환본)
+        giftDonorHouseholdAtGift: engineInput.giftDonorHouseholdAtGift, // ⑭ 위기 취득 특례 취득 경위 배제(집행기준 104-0-10) — 겸용 fallback이 단건과 같은 술어로 읽는다
         giftHouseholdBasis: engineInput.giftHouseholdBasis, // ⑭ 결정 #38 후속 — 증여 세대 사실(Date 변환본) · 겸용 §154① 판정이 단건과 같은 leaf로 읽는다
         filingPenaltyDetails: engineInput.filingPenaltyDetails,
         delayedPaymentDetails: engineInput.delayedPaymentDetails,

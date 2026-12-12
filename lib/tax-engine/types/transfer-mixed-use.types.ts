@@ -280,6 +280,11 @@ export interface MixedUseAssetInput extends MixedUseSaleSplitFields {
    */
   giftHouseholdBasis?: TransferTaxInput["giftHouseholdBasis"];
   /**
+   * 증여를 받은 **당시** 증여자와 같은 세대였는가 — 위기 취득 특례(부칙 제14조①)의 취득 경위 배제(집행기준 104-0-10). 단건 `TransferTaxInput.giftDonorHouseholdAtGift`와 같은 값.
+   * 명부 없는 fallback(`mixedSurchargeFallbackFacts`)만 읽는다 — 정밀 경로는 양도 행(`HouseInfo`)이 같은 사실을 싣는다. 미전달 = 종전 판정 유지.
+   */
+  giftDonorHouseholdAtGift?: TransferTaxInput["giftDonorHouseholdAtGift"];
+  /**
    * 동일세대로 상속받은 겸용주택 — 「소득세법 시행령」 §154⑧3호 「상속개시 전에 상속인과 피상속인이 동일세대로서 거주하고 보유한 기간」의
    * 보유 개시일. 상속 · 상속개시 당시 동일세대 · 개시일이 모두 있을 때만 싣는다(`sameHouseholdInheritanceOf`).
    *

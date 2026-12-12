@@ -115,6 +115,8 @@ export interface SurchargeRateImpact {
   /** 한시 유예 근거 목 · 나·다목 양도 기한 */
   suspension: { basis: "a" | "na" | "da"; deadline?: string } | null;
   rateSurchargeStatutoryExcluded: boolean;
+  /** 위기 취득 특례의 취득 경위 배제(집행기준 104-0-9·10) echo — 있으면 `rateSurchargeStatutoryExcluded`는 false이고 세율 가산·장특 배제가 그대로다. 안내문은 headline `warnings`에 있다. */
+  crisisOriginBar?: NonNullable<MultiHouseSurchargeResult["crisisOriginBar"]>;
   /** MHS2612-MS-28 — 미등기양도(§104①10호 70% 단일세율). 세율·장특 줄이 이것을 먼저 따른다 */
   isUnregistered: boolean;
   /** MHS2612-MS-28 — 단기 보유 비교(§104⑦ 후단). 미등기·전액 비과세·시행 전 양도·단기세율 없는 보유면 null */
@@ -244,6 +246,7 @@ function rateImpactOf(
         }
       : null,
     rateSurchargeStatutoryExcluded: headline.rateSurchargeStatutoryExcluded === true,
+    ...(headline.crisisOriginBar ? { crisisOriginBar: headline.crisisOriginBar } : {}),
     isUnregistered: rateFacts.isUnregistered,
     shortTerm: rateFacts.shortTerm,
     shortTermNote: shortTermRateNote(rateFacts),

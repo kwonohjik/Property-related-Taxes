@@ -103,6 +103,11 @@ export interface MixedUseAssetInputSources {
    * ⚠️ `engineInput.giftHouseholdBasis`(Date 변환본)를 넘긴다. 파트 카드 경로는 그 item의 값(주 자산 겸용 묶음은 primary item)을 넘긴다.
    */
   giftHouseholdBasis: TransferTaxInput["giftHouseholdBasis"];
+  /**
+   * 증여를 받은 **당시** 증여자와 같은 세대였는가(위기 취득 특례의 취득 경위 배제 — 집행기준 104-0-10). `giftHouseholdBasis`(1주택 판정 축)와 별개 사실이다.
+   * ⚠️ `engineInput.giftDonorHouseholdAtGift`를 넘긴다. 파트 카드 경로는 그 item의 값을 넘긴다. 명부 없는 겸용 fallback만 읽는다(`mixedSurchargeFallbackFacts`).
+   */
+  giftDonorHouseholdAtGift: TransferTaxInput["giftDonorHouseholdAtGift"];
   /** 동일세대 상속 보유 통산(§154⑧3호) — `sameHouseholdInheritanceOf(engineInput)`. 파트 카드 경로는 그 item에서 고른다. */
   sameHouseholdInheritance: MixedUseAssetInput["sameHouseholdInheritance"];
   isRegulatedArea: boolean;
@@ -303,6 +308,7 @@ export function buildMixedUseAssetInput(s: MixedUseAssetInputSources): MixedUseA
     winWinRentalHouse: s.winWinRentalHouse,
     // ⑭ 결정 #38 후속 — 증여 세대 통산. §154① 판정(`exemptionReqInput`)과 D4-05 일반주택 취득일만 읽는다(장특·세율은 증여일).
     giftHouseholdBasis: s.giftHouseholdBasis,
+    giftDonorHouseholdAtGift: s.giftDonorHouseholdAtGift,
     sameHouseholdInheritance: s.sameHouseholdInheritance,
     filingPenaltyDetails: s.filingPenaltyDetails,
     delayedPaymentDetails: s.delayedPaymentDetails,

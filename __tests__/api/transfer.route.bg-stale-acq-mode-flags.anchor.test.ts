@@ -84,7 +84,7 @@ async function run(f: TransferFormData) {
 
 describe("주택 — 수정 전 막다른 길 → 수정 후 플래그 없음과 같다", () => {
   it.each([["기준시가", {}, 11_332_800], ["시가", MKT, 15_605_000]] as const)("%s 평가 · 매매·상속·증여 × 감정·매매사례(값 없음)", async (_m, mode, control) => {
-    for (const [, cause] of [...CAUSES, ["증여", { acquisitionCause: "gift", fixedAcquisitionPrice: "300000000", donorAcquisitionDate: "2000-01-01", giftDonorRelation: "other", giftSameHousehold: "no" }]] as [string, A][]) {
+    for (const [, cause] of [...CAUSES, ["증여", { acquisitionCause: "gift", fixedAcquisitionPrice: "300000000", donorAcquisitionDate: "2000-01-01", giftDonorRelation: "other", giftSameHousehold: "no", giftDonorHouseholdAtGift: "separate" }]] as [string, A][]) {
       expect((await run(form({ ...H, ...mode, ...cause }))).tax).toBe(control);
       for (const fl of [APPR, SALES]) {
         expect(await run(form({ ...H, ...mode, ...cause, ...fl }))).toMatchObject({ messages: [], status: 200, tax: control, acquisitionMethod: "actual" });

@@ -109,6 +109,8 @@ export function migrateAsset(raw: unknown): AssetForm {
   // 증여받은 주택의 증여자와 같은 세대 사실(결정 #38) — 구 세션 복원 방어. 미답("")이라 ⑧이 판정 메뉴에서 답을 요구한다.
   if (a.giftDonorRelation === undefined) a.giftDonorRelation = "";
   if (a.giftSameHousehold === undefined) a.giftSameHousehold = "";
+  // 위기 취득 특례 취득 경위 배제(집행기준 104-0-10) — 구 세션·옛 이력에는 칸이 없다. 미답("")은 ④가 싣지 않아 종전 판정을 유지한다.
+  if (a.giftDonorHouseholdAtGift === undefined) a.giftDonorHouseholdAtGift = "";
   if (a.giftHouseholdHoldingStartDate === undefined) a.giftHouseholdHoldingStartDate = "";
   // 증여 전 동일세대 거주 개월(결정 #38-7) — 옛 이력에는 칸이 없다. 「0」이 아니라 미답("")이다: 통산 없이 판정하고 거주했다면 결론이 달라질 때만 확인 필요를 고지한다.
   if (a.giftPriorHouseholdResidenceMonths === undefined) a.giftPriorHouseholdResidenceMonths = "";

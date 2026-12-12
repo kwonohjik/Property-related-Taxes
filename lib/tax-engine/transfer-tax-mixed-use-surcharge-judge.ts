@@ -53,6 +53,11 @@ export function mixedSurchargeFallbackFacts(asset: MixedUseAssetInput) {
     isRegulatedArea: asset.surchargeFallback?.isRegulatedArea ?? asset.multiHouse?.isRegulatedArea ?? false,
     householdHousingCount: asset.surchargeFallback?.householdHousingCount ?? 0,
     acquisitionDate: asset.buildingAcquisitionDate,
+    // 위기 취득 특례의 취득 경위 배제(집행기준 104-0-10) — 단건 fallback과 같은 술어 입력. 동일세대 상속은 `sameHouseholdInheritance`(상속 · 동일세대 · 개시일 확인 시에만 싣는다)가 같은 사실이다.
+    acquisitionCause: asset.acquisitionCause,
+    decedentSameHouseholdBeforeInheritance: asset.sameHouseholdInheritance ? true : undefined,
+    giftHouseholdBasis: asset.giftHouseholdBasis,
+    giftDonorHouseholdAtGift: asset.giftDonorHouseholdAtGift,
   };
 }
 

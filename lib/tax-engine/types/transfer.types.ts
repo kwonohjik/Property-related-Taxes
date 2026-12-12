@@ -872,6 +872,13 @@ export interface TransferTaxInput {
    */
   giftHouseholdBasis?: GiftHouseholdBasis;
   /**
+   * 증여를 받은 **당시** 증여자와 같은 세대였는가 — 위기 취득 특례(소득세법 부칙(2008.12.26.) 제14조①)의 취득 경위 배제(소득세 집행기준 104-0-10) 전용 3상태.
+   * `giftHouseholdBasis.continuousSameHousehold`는 「증여일부터 양도일까지 계속」이라 「증여 당시 같은 세대였다가 이후 분리」를 별도세대와 가르지 못해 따로 받는다.
+   * same = 배제 확정 · unknown(모름) = 배제 + 확인 필요 · separate = 특례 유지 · undefined(직접 호출·옛 이력) = 특례 유지. `continuousSameHousehold === true`면 이 값 없이도 같은 세대다.
+   * 1주택 판정은 읽지 않는다(`giftHouseholdBasis`와 별개 축).
+   */
+  giftDonorHouseholdAtGift?: "same" | "separate" | "unknown";
+  /**
    * 주택 split 파트 이월과세 **환산 파트**(P6)의 해결자 전용 내부 입력 — 와이어(Zod·④)가 아니다. 해결자(`calcSplitCarryoverScenarios`)의 시나리오 입력에서만 세운다.
    * 와이어에 실리면 `buildScenarioInput`이 비우고 재구성하므로 외부에서 보낸 값은 쓰이지 않는다(R-4 재귀 방지 규약과 같은 층위).
    *  · `stdAtAcq` — 증여자 취득 당시 그 파트 기준시가 총액(환산취득가액·개산공제(영 §163⑥)의 분자). 있으면 `calcAcqStdPair`가 이 값을 쓰고

@@ -11,9 +11,10 @@
 import { cn } from "@/lib/utils";
 import type { ExcludedHouse, ExclusionReason } from "@/lib/tax-engine/multi-house-surcharge";
 import { marriageSubtractionStatusSentences } from "@/lib/tax-engine/multi-house-surcharge-marriage-subtraction";
-import type { MarriageSubtractionStatus } from "@/lib/tax-engine/types/multi-house-surcharge.types";
+import type { MarriageSubtractionStatus, MultiHouseSurchargeResult } from "@/lib/tax-engine/types/multi-house-surcharge.types";
 import { TRANSFER_RENTAL_HOUSING } from "@/lib/tax-engine/legal-codes/transfer";
 import { CRISIS_ACQ_SOURCES } from "@/lib/tax-engine/legal-codes/surcharge-transition";
+import { CrisisOriginBarLine } from "@/components/calc/results/surcharge/CrisisOriginBarLine";
 
 interface MultiHouseSurchargeDetail {
   effectiveHouseCount: number;
@@ -31,6 +32,8 @@ interface MultiHouseSurchargeDetail {
   rateSurchargeStatutoryExcluded?: boolean;
   /** MHS2612-MS-20 (O-37) — 위기 취득 판정일 echo. 이 카드는 `original_member_house` 갈래(블록 모델)만 읽는다 */
   crisisAcquisition?: { kind: string; date: string };
+  /** 위기 취득 특례의 취득 경위 배제 echo(집행기준 104-0-9·10) — 있으면 `rateSurchargeStatutoryExcluded`는 없고 일반 중과로 흐른다. 안내문은 `warnings`에 있다 */
+  crisisOriginBar?: NonNullable<MultiHouseSurchargeResult["crisisOriginBar"]>;
 }
 
 interface Props {
@@ -131,6 +134,9 @@ export function MultiHouseSurchargeDetailCard({ detail, lthdExcludedBySurcharge 
           )}
         </div>
       )}
+
+      {/* 취득 경위 배제(집행기준 104-0-9·10) — 근거 충돌·확인 필요 안내문은 아래 경고 목록(`warnings`)에 있다 */}
+      <CrisisOriginBarLine bar={detail.crisisOriginBar} />
 
       {/* 주택 수 요약 — MHS2612-MS-67: 조합원입주권·분양권을 포함한 수라 「채」를 쓰지 않는다 */}
       <div className="grid grid-cols-2 divide-x divide-border border-b border-border">

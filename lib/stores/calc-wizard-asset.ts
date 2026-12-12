@@ -560,6 +560,13 @@ export interface AssetForm extends BurdenedGiftFormSlice, RedevelopmentFormSlice
    * (결정 #34 조건 · #38-6, 배우자 관계에서만 고를 수 있다). 증여자 사망은 질문을 띄우지 않으므로 아래 `giftDonorDeceased`가 정한다.
    */
   giftSameHousehold: "" | "yes" | "no" | "rejoined";
+  /**
+   * 증여를 받은 **당시** 증여자와 같은 세대였는가 — 위기 취득 특례(2009.3.16.~2012.12.31. 취득)의 취득 경위 배제(소득세 집행기준 104-0-10) 전용 3택.
+   * `giftSameHousehold`는 「증여일부터 양도일까지 계속」이라 「증여 당시 같은 세대였다가 이후 분리」를 별도세대와 가르지 못해 따로 받는다.
+   * `""` = 미답(④는 싣지 않는다 → 종전 판정 유지) · `giftSameHousehold === "yes"`면 증여 당시도 같은 세대라 묻지 않는다(④가 `same`으로 싣는다).
+   * 증여받은 주택에서만 의미가 있고, 취득일이 위기 취득 창 안일 때만 ⑤ 위젯이 묻는다(UI 몫).
+   */
+  giftDonorHouseholdAtGift: "" | "same" | "separate" | "unknown";
   /** 세대가 이 주택 보유를 시작한 날 — `giftSameHousehold === "yes"`일 때 필수(증여자 취득일 ≤ 이 날 < 증여일). */
   giftHouseholdHoldingStartDate: string;
   /**

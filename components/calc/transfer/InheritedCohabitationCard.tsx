@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
 import { DateInput } from "@/components/ui/date-input";
+import { crisisOriginInheritanceHint } from "@/lib/calc/crisis-origin-inheritance-hint";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 
 export function InheritedCohabitationCard(props: {
@@ -19,6 +20,7 @@ export function InheritedCohabitationCard(props: {
   children?: ReactNode;
 }) {
   const { asset, onChange } = props;
+  const crisisHint = crisisOriginInheritanceHint(asset);
   return (
     <ToggleCard
       variant="card"
@@ -31,7 +33,16 @@ export function InheritedCohabitationCard(props: {
         });
       }}
       title="상속개시 당시 피상속인과 동일세대"
-      description="동일세대로 함께 거주·보유하던 상속주택을 양도하는 경우, 상속개시 전 동일세대 보유·거주기간을 1세대1주택 비과세·표2 장특공제 판정에 통산합니다 (소령 §154⑧3호)"
+      description={
+        <>
+          동일세대로 함께 거주·보유하던 상속주택을 양도하는 경우, 상속개시 전 동일세대 보유·거주기간을 1세대1주택 비과세·표2 장특공제 판정에 통산합니다 (소령 §154⑧3호)
+          {crisisHint && (
+            <span className="mt-1 block" data-testid="inherited-crisis-origin-hint">
+              {crisisHint}
+            </span>
+          )}
+        </>
+      }
     >
       <div className="space-y-2 pt-1">
         <div className="space-y-1">

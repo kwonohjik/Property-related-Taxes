@@ -291,6 +291,11 @@ export interface TransferTaxResult {
    */
   rateSurchargeStatutoryExcluded?: boolean;
   /**
+   * 취득 경위(같은 세대원 증여·상속 · 상가 원조합원)가 위기취득 세율 배제를 막았다는 echo — `MultiHouseSurchargeResult.crisisOriginBar` 전파(명부 없으면 fallback 술어의 같은 판정).
+   * 이 echo가 있으면 `rateSurchargeStatutoryExcluded`는 싣지 않는다(다주택 중과 세율·§95② 장기보유특별공제 배제 모두 그대로). 안내문은 `warnings`에 실린다. 세액 불변.
+   */
+  crisisOriginBar?: MultiHouseSurchargeResult["crisisOriginBar"];
+  /**
    * 명부 없는 fallback에서 양도 주택이 감면주택(영 §167의3①5호·3호)이라 중과를 배제했다(STEP 0.45 — 리뷰 US-38). echo.
    * 다건 집계가 그룹 세액을 다시 구할 때 입력을 교정하고(`transfer-tax-aggregate-asset-records.ts`) 세율군을 progressive로 분류한다.
    * 정밀 판정이 있으면 싣지 않는다(그 판정 echo `multiHouseSurchargeEvaluation`가 같은 결론을 나른다).
@@ -478,6 +483,8 @@ export interface TransferTaxResult {
     rateSurchargeStatutoryExcluded?: boolean;
     /** MHS2612-MS-20 (O-37) — 위기 취득 판정일 echo(계산기 중과 카드는 `original_member_house` 갈래만 읽는다). 세액 불변 */
     crisisAcquisition?: MultiHouseSurchargeResult["crisisAcquisition"];
+    /** 취득 경위(같은 세대원 증여·상속 · 2009.3.15. 이전 소유 상가 원조합원)가 위기취득 세율 배제를 막았다(집행기준 104-0-9·10). 세액 불변 echo */
+    crisisOriginBar?: MultiHouseSurchargeResult["crisisOriginBar"];
   };
   /**
    * houses[] 정밀 다주택 중과 판정의 **원본 결과** echo (2026-08-13 F01). 세액 로직 불변.

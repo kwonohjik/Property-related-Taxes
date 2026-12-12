@@ -24,6 +24,7 @@ import { landHoldingResidenceCapNotice } from "./transfer-land-holding-residence
 import { resolveMixedUseRentalResidence } from "./transfer-tax-mixed-use-rental-residence";
 import { judgeMixedUseMultiHouseSurcharge } from "./transfer-tax-mixed-use-surcharge-judge";
 import { mixedSurchargeFallbackFacts } from "./transfer-tax-mixed-use-surcharge-judge";
+import { crisisOriginNotice } from "./multi-house-surcharge-crisis-origin";
 import {
   buildMixedReductionSurchargeExclusionStep,
   mixedReductionSurchargeExclusionNotice,
@@ -277,6 +278,10 @@ function calcMixedUseCore(
    */
   const surchargeFromFallback =
     multiHouseSurcharge === undefined && surchargeApplication.isSurchargeApplied;
+  // 위기 취득 특례의 취득 경위 배제(집행기준 104-0-10) — 정밀 판정은 `multiHouseSurcharge.warnings`가 같은 문장을 싣는다(여기서는 fallback만).
+  if (multiHouseSurcharge === undefined && surchargeApplication.crisisOriginBar && surchargeApplication.isRateSurchargeApplied) {
+    warnings.push(crisisOriginNotice(surchargeApplication.crisisOriginBar));
+  }
   if (rentalResidence?.mergeCarved && surchargeApplication.isRateSurchargeApplied) {
     const source = asset.rentalResidenceInput!;
     warnings.push(

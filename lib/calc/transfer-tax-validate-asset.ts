@@ -57,6 +57,7 @@ import { allowsFamilyBusinessInheritance } from "./transfer-fb-gate";
 import { familyBusinessRateBasisError } from "@/lib/tax-engine/family-business-applied-rate";
 import { familyBusinessShareError } from "./transfer-fb-share-basis";
 import { calcGiftHouseholdFactAsked } from "./gift-household-payload";
+import { giftCrisisOriginErrors } from "./gift-household-payload";
 import { giftHouseholdFactErrors } from "./gift-household-payload";
 
 /**
@@ -455,6 +456,9 @@ export function validateAssetEntry(
   if (calcGiftHouseholdFactAsked(a, { isPrimary: index === 0 })) {
     const giftFact = giftHouseholdFactErrors(a)[0];
     if (giftFact) return fieldError(giftFact.field as keyof AssetForm, `${label}: ${giftFact.message}`);
+    // 위기 취득 특례 취득 경위(집행기준 104-0-10) — 증여 당시 세대. ⑤ `GiftHouseholdFactInputs`가 같은 술어(`giftCrisisOriginAsked`)로 묻는다. 미답은 막는다(「모름」은 답).
+    const crisisFact = giftCrisisOriginErrors(a)[0];
+    if (crisisFact) return fieldError(crisisFact.field as keyof AssetForm, `${label}: ${crisisFact.message}`);
   }
 
   // ⑧ §97③ 감가상각비 — 입력 가능 구조인지 · 취득가액 한도 (⑤ 게이트와 같은 술어 `depreciation-scope.ts`)

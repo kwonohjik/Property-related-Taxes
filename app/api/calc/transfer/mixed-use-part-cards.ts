@@ -542,6 +542,7 @@ export function buildMixedUseCompanionItems(
      * 주 자산이 겸용인 묶음은 primary item(`...engineInput`)에 값이 있고, 함께 양도하는 겸용은 입력 경로가 없어 undefined다(⑤⑧④ 첫 자산만).
      */
     giftHouseholdBasis: companionEngine.giftHouseholdBasis,
+    giftDonorHouseholdAtGift: companionEngine.giftDonorHouseholdAtGift, // 위기 취득 특례 취득 경위 배제 — 같은 item에서 고른다
     // §154⑧3호 동일세대 상속 보유 통산 — 위 증여 세대 사실과 같은 이유로 이 item에서 고른다(파트 카드 단건 판정이 같은 item의 `decedent*`를 읽는다).
     sameHouseholdInheritance: sameHouseholdInheritanceOf(companionEngine),
     householdHousingCount: ctx.primaryEngineInput.householdHousingCount,

@@ -50,7 +50,7 @@ import { isSurchargeSuspended } from "./tax-utils";
 import { meetsSurchargeSuspensionHolding } from "./tax-utils";
 import type { MultiHouseSurchargeResult } from "./types/multi-house-surcharge.types";
 import { MULTI_HOUSE } from "./legal-codes";
-import { isCrisisAcqExempt } from "./legal-codes";
+import { judgeCrisisAcquisitionOfInput } from "./multi-house-surcharge-crisis-origin";
 import { redevSurchargeDates } from "./one-house/redev-apt-judgment-input";
 import { appurtenantCardHouseSurcharge } from "./appurtenant-card-surcharge";
 import { landOnlyBuildingOwnerOtherHousehold } from "./land-only-owner-household";
@@ -139,6 +139,14 @@ export interface SurchargeApplicationInput {
    */
   acquisitionDate?: Date;
   /**
+   * 위기 취득 특례의 취득 경위 배제(집행기준 104-0-10) 사실 — **fallback 전용**. 정밀 경로는 양도 주택 행(`HouseInfo`)이 같은 사실을 싣는다.
+   * 전체 입력을 넘기는 호출부는 자동으로 닿고, 리터럴 호출부(`transfer-tax.ts` surchargeArgs)는 네 칸을 함께 싣는다(빠지면 경위가 없는 것으로 읽혀 특례가 남는다).
+   */
+  acquisitionCause?: TransferTaxInput["acquisitionCause"];
+  decedentSameHouseholdBeforeInheritance?: boolean;
+  giftHouseholdBasis?: TransferTaxInput["giftHouseholdBasis"];
+  giftDonorHouseholdAtGift?: TransferTaxInput["giftDonorHouseholdAtGift"];
+  /**
    * STEP 0.45 감면주택 중과 배제(영 §167의3①5호·3호 · §167의10①2호)가 적격 — **fallback 전용**(리뷰 US-38).
    * 정밀 경로는 양도 주택 행에 `isTaxSpecialExemption`을 주입해 같은 결론을 낸다(`transfer-tax-judgment-steps.ts`).
    */
@@ -173,6 +181,8 @@ export interface SurchargeApplication {
    * fallback에서도 싣는다 — 다건 §104⑤ 그룹 분류(`transfer-tax-aggregate-helpers.ts`)가 읽는다.
    */
   rateSurchargeStatutoryExcluded?: boolean;
+  /** 취득 경위가 위기취득 세율 배제를 막았다 — 정밀 판정의 같은 이름 필드와 같은 뜻(집행기준 104-0-9·10 · 세액 불변 echo, 판정은 `isRateSurchargeApplied`가 한다). */
+  crisisOriginBar?: MultiHouseSurchargeResult["crisisOriginBar"];
   /** 세율 가산에 쓸 중과 유형. 양도 대상 자산이 아니면 `"none"`. */
   effectiveSurchargeType: "none" | "multi_house_2" | "multi_house_3plus";
   effectiveHouseCount: number;
@@ -273,12 +283,12 @@ export function resolveSurchargeApplication(
         // 감면주택(영 §167의3①5호·3호)은 §104⑦ 각 호 주택이 아니다 — 세율 축·장특 축이 함께 닫힌다(정밀 경로 `tax_special_exemption`과 같다).
         input.surchargeExcludedByReduction !== true);
   // 부칙 제9270호 §14① — 세율만 기본세율(§104①1호). `isSurchargeCase`(§95② 장특 배제)는 유지한다(정밀 경로 `multi-house-surcharge.ts`와 같다).
-  const fallbackRateStatutoryExcluded =
-    !multiHouseSurchargeResult &&
-    isSurchargeCase &&
-    input.isRegulatedArea === true &&
-    !!input.acquisitionDate &&
-    isCrisisAcqExempt(redevDates?.crisis.date ?? input.acquisitionDate);
+  // 취득 경위(같은 세대원 증여·상속)가 막으면 세율 배제를 하지 않고 `crisisOriginBar`로 알린다(집행기준 104-0-10 — 정밀 경로와 같은 leaf `judgeCrisisAcquisitionOfInput`).
+  const fallbackCrisis =
+    !multiHouseSurchargeResult && isSurchargeCase && input.isRegulatedArea === true
+      ? judgeCrisisAcquisitionOfInput(input, redevDates?.crisis.date ?? input.acquisitionDate)
+      : undefined;
+  const fallbackRateStatutoryExcluded = fallbackCrisis?.excluded === true;
 
   const effectiveHouseCount = multiHouseSurchargeResult
     ? multiHouseSurchargeResult.effectiveHouseCount
@@ -310,6 +320,13 @@ export function resolveSurchargeApplication(
         : {}
       : fallbackRateStatutoryExcluded
         ? { rateSurchargeStatutoryExcluded: true }
+        : {}),
+    ...(multiHouseSurchargeResult
+      ? multiHouseSurchargeResult.crisisOriginBar
+        ? { crisisOriginBar: multiHouseSurchargeResult.crisisOriginBar }
+        : {}
+      : fallbackCrisis?.bar
+        ? { crisisOriginBar: fallbackCrisis.bar }
         : {}),
     // fallback은 **원시 주택수 + 산입 권리 수**(`fallbackHouseCount`)를 쓴다 — 각 호 제외는 모른다(종전 `calcTax` 동작 + 권리).
     effectiveSurchargeType: !isSubjectAsset

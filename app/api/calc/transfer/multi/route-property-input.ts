@@ -202,6 +202,8 @@ export function toMultiEngineItem(
     decedentCohabitationHoldingStartDate: toOptionalDate(p.decedentCohabitationHoldingStartDate),
     decedentCohabitationResidenceMonths: p.decedentCohabitationResidenceMonths,
     donorAcquisitionDate: toOptionalDate(p.donorAcquisitionDate),
+    // ⑭ 위기 취득 특례의 취득 경위 배제(집행기준 104-0-10) — 단건 정본(`engine-input.ts`)과 같은 값을 싣는다(한쪽만 매핑하면 다건에서 침묵 strip된다).
+    giftDonorHouseholdAtGift: p.giftDonorHouseholdAtGift,
     // ⑭ 결정 #38-3 — 증여받은 주택의 증여자와 같은 세대 사실. 단건 정본(`engine-input.ts`)과 같은 함수 — 한쪽만 매핑하면 다건에서 침묵 strip된다.
     giftHouseholdBasis: mapGiftHouseholdBasis({
       acquisitionCause: p.acquisitionCause,

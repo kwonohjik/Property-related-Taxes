@@ -15,6 +15,7 @@ import {
   appurtenantCardSurchargeNotice,
 } from "./appurtenant-card-surcharge";
 import { resolveSurchargeApplication, noRosterSurchargeFallbackNotice } from "./transfer-tax-surcharge-predicate";
+import { crisisOriginNotice } from "./multi-house-surcharge-crisis-origin";
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
 import { runPreCalculationSteps, runSurchargeAndLandSteps } from "./transfer-tax-precalc";
 // 공개 타입 — ./types/transfer.types 참조
@@ -504,6 +505,8 @@ function calculateTransferTaxCore(
     oneHouseUnitRole: effectiveInput.oneHouseUnitRole,
     appurtenantHouseVerdict: effectiveInput.appurtenantHouseVerdict,
     acquisitionDate: effectiveInput.acquisitionDate, surchargeExcludedByReduction: effectiveInput.surchargeExcludedByReduction, // fallback 전용 — US-08 위기취득 · US-38 감면주택
+    // fallback 전용 — 위기 취득 특례의 취득 경위 배제(집행기준 104-0-10): 같은 세대원 증여·상속 사실. 빠지면 경위가 없는 것으로 읽혀 특례가 남는다.
+    acquisitionCause: effectiveInput.acquisitionCause, decedentSameHouseholdBeforeInheritance: effectiveInput.decedentSameHouseholdBeforeInheritance, giftHouseholdBasis: effectiveInput.giftHouseholdBasis, giftDonorHouseholdAtGift: effectiveInput.giftDonorHouseholdAtGift,
     // MHS2612-MS-20 — 재개발 완공APT는 `:183`이 먼저 반환해 닿지 않는다. 3중 패턴을 눈에 보이게 두 칸을 방어적으로 더한다(빠지면 본문 취득일로 센다).
     redevelopment: effectiveInput.redevelopment, carryoverHoldingStartDate: effectiveInput.carryoverHoldingStartDate,
   };
@@ -522,6 +525,10 @@ function calculateTransferTaxCore(
     isSurchargeApplied: isSurchargeCase && !suspendedResult && !appurtenantCardHouseSurcharge(effectiveInput),
   });
   if (surchargeFallbackNotice) warnings.push(surchargeFallbackNotice);
+  // 위기 취득 특례의 취득 경위 배제(집행기준 104-0-9·10) — 정밀 경로는 `determineMultiHouseSurcharge`가 이미 같은 문장을 `warnings`에 실었다(여기서 다시 싣지 않는다).
+  if (!multiHouseSurchargeResult && surchargeApplication.crisisOriginBar && surchargeApplication.isRateSurchargeApplied) {
+    warnings.push(crisisOriginNotice(surchargeApplication.crisisOriginBar));
+  }
   if (effectiveInput.mergeRentalCarveout && surchargeApplication.isRateSurchargeApplied) {
     warnings.push(
       mergeRentalCarveoutSurchargeNotice(

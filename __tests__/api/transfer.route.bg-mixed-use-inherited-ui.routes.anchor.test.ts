@@ -76,6 +76,8 @@ const GIFT: Loose = {
   donorAcquisitionDate: "2000-01-01",
   giftDonorRelation: "lineal",
   giftSameHousehold: "no",
+  // 2010 증여는 위기 취득 창 안이라 증여 당시 세대 3택이 열린다(집행기준 104-0-10 · ⑧ 필수) — 별도 세대로 답한 화면 입력과 같다(결과 불변)
+  giftDonorHouseholdAtGift: "separate",
   bgAcquisitionMethod: "",
   bgActualAcquisitionTotal: "",
   mixedHousingGiftValueOverride: "350000000",

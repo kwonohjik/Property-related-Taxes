@@ -11,7 +11,7 @@
  * 같은 leaf로 읽는다(계획서 `redev-apt-gift-household-fact.plan.md` Q-1 a).
  */
 import { toOptionalDate } from "@/lib/api/date-coerce";
-import { TRANSFER } from "@/lib/tax-engine/legal-codes";
+import { CRISIS_ACQ_EXCLUSION_WINDOW, TRANSFER } from "@/lib/tax-engine/legal-codes";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { maxPriorResidenceMonthsBetween } from "@/lib/tax-engine/one-house/gift-household-basis";
 import { effectiveBuildingCauseMix } from "./transfer-land-part-cause";
@@ -32,6 +32,7 @@ type GiftFactFields = GiftFactAssetKind &
     | "giftHouseholdHoldingStartDate"
     | "giftPriorHouseholdResidenceMonths"
     | "giftDonorDeceased"
+    | "giftDonorHouseholdAtGift"
   >;
 
 /**
@@ -98,6 +99,51 @@ export function giftHouseholdFactVisible(asset: GiftFactAssetKind | undefined): 
 }
 
 /**
+ * 위기 취득 특례(부칙 제14조①)의 취득 경위 배제(집행기준 104-0-10)가 읽는 「증여를 받은 당시 증여자와 같은 세대」 사실 — ④의 단건 본문(`buildGiftHouseholdPayload`)과
+ * 양도 주택 행(`buildHousesPayload`)이 **같은 술어**를 쓴다(엔진은 두 경로를 같은 leaf `resolveCrisisOriginBar`로 읽는다).
+ *  · 「계속 같은 세대」 = 예 → 증여 당시도 같은 세대다(`same`). 이월과세 원인은 폼의 `donorSameHousehold === "yes"`만 같은 뜻이다 — 이월과세에는 이 칸의 3택을 따로 받지 않는다(결정 Q-7).
+ *  · 그 밖에는 답한 3택(`same`·`separate`·`unknown`)을 그대로 싣는다. 미답(`""`)은 싣지 않는다(종전 판정 유지).
+ *  · 증여받은 주택을 묻는 자산(`giftHouseholdFactVisible`)에서만 — 취득 원인을 바꾼 뒤 남은 값이 엔진에 닿지 않는다.
+ */
+export function giftDonorHouseholdAtGiftOf(
+  primary: (GiftFactAssetKind & Partial<Pick<AssetForm, "giftSameHousehold" | "giftDonorHouseholdAtGift" | "giftDonorDeceased" | "carryover">>) | undefined,
+): "same" | "separate" | "unknown" | undefined {
+  if (!primary) return undefined;
+  if (primary.acquisitionCause === "carryover_gift") {
+    return primary.assetKind === "housing" && primary.carryover?.donorSameHousehold === "yes" && !primary.carryover.donorDeceased ? "same" : undefined;
+  }
+  if (!giftHouseholdFactVisible(primary)) return undefined;
+  if (primary.giftSameHousehold === "yes" && !primary.giftDonorDeceased) return "same";
+  return primary.giftDonorHouseholdAtGift ? primary.giftDonorHouseholdAtGift : undefined;
+}
+
+/** 위기 취득 취득 경위 질문의 노출·검증 술어가 읽는 키 — ⑤ 위젯과 ⑧ 두 곳(판정 메뉴·계산기)이 같은 leaf를 쓴다. */
+type GiftCrisisOriginFields = Pick<AssetForm, "acquisitionCause" | "giftSameHousehold" | "giftDonorDeceased"> &
+  Partial<Pick<AssetForm, "assetKind" | "acquisitionDate" | "giftDonorHouseholdAtGift">>;
+
+/**
+ * 「증여받을 당시 증여자와 같은 세대였는가」(위기 취득 특례 취득 경위 배제 · 집행기준 104-0-10) 3택을 **묻는가** — ⑤(위젯 노출)·⑧(필수 검증)이 같은 술어를 쓴다.
+ *  · 증여받은 주택(`assetKind === "housing"`)이고 취득일(증여일)이 위기 취득 창(2009.3.16.~2012.12.31.) 안일 때만. 엔진은 주택 출자 원조합원 행의 판정일을 종전주택 취득일로 읽어 이 사실을 보지 않으므로 그 갈래는 묻지 않는다.
+ *  · 「계속 같은 세대 = 예」이면 증여 당시도 같은 세대라 묻지 않는다(④가 `same`으로 읽는다). 증여자 사망이면 「계속 같은 세대」를 묻지 않으므로 이 칸이 유일한 답이다.
+ * 계산기 호출부는 `calcGiftHouseholdFactAsked`(첫 자산·D2 제외)를 함께 건다. 판정 메뉴 호출부는 다주택 중과 메뉴일 때만 건다(1주택 판정은 이 특례를 읽지 않는다).
+ */
+export function giftCrisisOriginAsked(asset: GiftCrisisOriginFields | undefined): boolean {
+  if (!asset || asset.acquisitionCause !== "gift" || asset.assetKind !== "housing") return false;
+  const date = asset.acquisitionDate;
+  if (!date || date < CRISIS_ACQ_EXCLUSION_WINDOW.start || date > CRISIS_ACQ_EXCLUSION_WINDOW.end) return false;
+  return asset.giftSameHousehold !== "yes" || asset.giftDonorDeceased;
+}
+
+/**
+ * ⑧ 위 질문이 열려 있는데 미답(`""`)이면 막는다 — 미답을 특례 유지로 조용히 읽지 않는다(자동 fallback 금지). 「모름」은 답이다(엔진이 배제 + 확인 필요로 읽는다).
+ * `giftHouseholdFactErrors`와 따로 둔다: 그 함수가 비어야 증여 세대 basis가 만들어지므로(`effective-regulated-at-acquisition.ts`) 이 칸의 미답이 비과세·조정지역 판정을 흔들지 않게 한다.
+ */
+export function giftCrisisOriginErrors(asset: GiftCrisisOriginFields | undefined): { field: string; message: string }[] {
+  if (!giftCrisisOriginAsked(asset) || asset?.giftDonorHouseholdAtGift) return [];
+  return [{ field: "giftDonorHouseholdAtGift", message: "증여받을 당시 증여자와 같은 세대였는지 선택하세요. 알 수 없으면 「모름」을 선택하세요. (위기 취득 특례 — 집행기준 104-0-10)" }];
+}
+
+/**
  * ④ 전송 조각. 묻는 경우에만, 답한 값만 싣는다 — 취득 원인을 바꾼 뒤 남은 값이 엔진에 닿지 않는다.
  * 증여자 취득일은 기존 최상위 `donorAcquisitionDate`로 간다(⑫는 이미 받는다).
  */
@@ -111,10 +157,16 @@ export function buildGiftHouseholdPayload(primary: GiftFactFields | undefined): 
   giftRejoinedAfterDivorce?: boolean;
   /** MHS2612-MS-02 — 증여자와의 관계(이월과세 대상 여부 반사실용). 답했을 때만 싣는다. */
   giftDonorRelation?: "spouse" | "lineal" | "other";
+  /** 위기 취득 특례 취득 경위 배제(집행기준 104-0-10) — 증여 당시 증여자와 같은 세대였는가. 답했을 때만 싣는다(`giftDonorHouseholdAtGiftOf`). */
+  giftDonorHouseholdAtGift?: "same" | "separate" | "unknown";
 } {
   if (!primary || !giftHouseholdFactVisible(primary)) return {};
   // MHS2612-MS-02 — 사망 분기를 포함한 두 반환 분기가 같은 관계 조각을 싣는다(중과 메뉴 `judgeCarryoverEligibility` 반사실이 관계·사망을 함께 읽는다).
   const relation = primary.giftDonorRelation ? { giftDonorRelation: primary.giftDonorRelation } : {};
+  // 증여 당시 세대 — 사망 분기를 포함한 두 반환 분기가 같은 술어로 싣는다(사망 여부와 증여 당시 세대는 별개 사실이다).
+  //   「계속 같은 세대 = 예」에서 파생되는 `same`은 본문의 `giftSameHouseholdContinuous: true`가 이미 싣는다 — 여기는 명시 답만 싣는다(명부 양도 행은 파생값을 싣는다).
+  const atGift = primary.giftSameHousehold === "yes" && !primary.giftDonorDeceased ? undefined : giftDonorHouseholdAtGiftOf(primary);
+  const atGiftFact = atGift ? { giftDonorHouseholdAtGift: atGift } : {};
   // 결정 #34 조건 · #38-6 — 증여자 사망은 「계속 같은 세대」 질문을 띄우지 않으므로 그 답(남아 있는 stale 값 포함)을 싣지 않는다.
   //   엔진은 통산 없이 계산하고 확인 필요를 고지한다(`GiftHouseholdBasis.donorDeceased`).
   if (primary.giftDonorDeceased) {
@@ -123,6 +175,7 @@ export function buildGiftHouseholdPayload(primary: GiftFactFields | undefined): 
       donorAcquisitionDate: primary.donorAcquisitionDate || undefined,
       giftDonorDeceased: true,
       ...relation,
+      ...atGiftFact,
     };
   }
   // 결정 #38-7 — 증여 전 동일세대 거주 개월은 「계속 같은 세대 = 예」일 때만 싣는다(⑤가 그때만 묻는다). 비었으면 미답이라 싣지 않는다.
@@ -131,6 +184,7 @@ export function buildGiftHouseholdPayload(primary: GiftFactFields | undefined): 
     acquisitionCause: "gift",
     donorAcquisitionDate: primary.donorAcquisitionDate || undefined,
     ...relation,
+    ...atGiftFact,
     ...(primary.giftSameHousehold === "no" ? { giftSameHouseholdContinuous: false } : {}),
     // 재결합은 배우자 증여의 사실이다 — 관계가 배우자가 아니면(⑧이 막는다) 싣지 않는다. 「아니오」로 계산한다.
     ...(primary.giftSameHousehold === "rejoined" && primary.giftDonorRelation === "spouse"

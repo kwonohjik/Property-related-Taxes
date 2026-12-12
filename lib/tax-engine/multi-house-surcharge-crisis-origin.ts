@@ -1,0 +1,145 @@
+/**
+ * 위기 취득 특례(「소득세법」 부칙(2008.12.26.) 제14조① — 2009.3.16.~2012.12.31. 취득 자산은 §104①1호 세율)의 **취득 경위 배제** — 한 곳.
+ *
+ * 부칙 문언은 취득기간만 정하지만 집행기준은 두 경위를 특례 세율의 대상에서 뺀다(사용자 결정 2026-12-13 — 집행기준대로 배제하고 안내를 붙인다).
+ *  · 104-0-10: 2009.3.15.~2012.12.31. 기간에 **같은 세대원으로부터 증여 또는 상속**으로 취득한 주택
+ *  · 104-0-9 : 2009.3.15. 이전에 소유하던 **상가**가 도시정비법 주택재건축사업으로 조합원입주권을 거쳐 2009.3.16.~2012.12.31. 중 재건축주택으로 완공된 경우
+ * 반대 근거(안내문에 함께 적는다): 조세심판원은 조심 2025서0110·2025서1957(동일세대원 증여)·2024서2629(상속받은 재개발입주권이 준공된 주택)에서
+ * 「쟁점부칙은 취득기간의 제한만 있을 뿐 취득 원인의 제한이 없다」며 특례를 적용했다(KoreanLaw MCP 결정문 실독 2026-12-13). 예규 조세법령운용과-1227은 배제 취지다(결정문 인용 요지 — 예규 본문은 직접 확인하지 못했다).
+ *
+ * 구조 — 정밀 경로(`HouseInfo`)와 명부 없는 fallback(`TransferTaxInput`)이 **같은 술어**(`resolveCrisisOriginBar`)를 읽는다. 두 어댑터가 사실을 한 모양으로 옮긴다.
+ *  · 이 leaf는 창 안 날짜인 경우에만 부른다(날짜 판정 = `isCrisisAcqExempt`, 호출부). 특례를 새로 주지 않고 **빼기만** 한다.
+ *  · 키 없음(직접 호출·구 저장분) = 현행 유지. 「모름」 답은 배제 + 확인 필요다(혜택 불성립 — 단 상속의 단건 토글은 꺼짐 = 별도세대다).
+ *  · 지분(`share`)·주택 출자 원조합원(`original_member_house`) 판정일 행은 적용하지 않는다 — 판정일이 다른 사실(지분 취득일·종전주택 취득일)이다.
+ *  · 이월과세(§97의2): `giftHouseholdBasis`가 A·B 양쪽 입력에 같이 실려 같은 사실로 읽는다. 시나리오 A의 판정일이 증여자 취득일인 기존 동작은 바꾸지 않는다.
+ *  · 부담부증여 자체(증여자의 양도)·비사업용 토지·겸용주택 NBL은 대상이 아니다.
+ *  · 도달 범위: 엔진은 양도 행만 판정한다. 증여·상속·이월과세(yes) 경위는 계산기 UI·route까지 닿는다. 상가 원조합원 갈래(`original_member_shop`)는 계산기 UI가 양도 주택의
+ *    상가 출자 경위를 받지 않아 **직접 API·엔진 호출에서만 도달한다**(후속 과제: 양도 주택 취득 경위에 상가 출자 갈래).
+ */
+import { CRISIS_ACQ_EXCLUSION_WINDOW, CRISIS_ACQ_PRE_WINDOW_LAST_DAY, CRISIS_ACQ_SOURCES, isCrisisAcqExempt } from "./legal-codes";
+import { resolveSurchargeCrisisAcquisition } from "./multi-house-surcharge-holding-start";
+import { isHouseholdUnconfirmed } from "./transfer-inheritance-exclusion";
+import type { HouseInfo, MultiHouseSurchargeResult } from "./types/multi-house-surcharge.types";
+import type { TransferTaxInput } from "./types/transfer.types";
+
+export type CrisisOriginBarEcho = NonNullable<MultiHouseSurchargeResult["crisisOriginBar"]>;
+export type CrisisOriginKind = CrisisOriginBarEcho["kind"];
+
+/** 두 경로가 같은 모양으로 옮기는 취득 경위 사실 — 키 없음 = 해당 경위 아님·모름 입력 없음 */
+export interface CrisisOriginFacts {
+  /** 상속 — same = 상속개시 당시 피상속인과 동일세대 · unknown = 모름·미답 */
+  inheritance?: "same" | "unknown";
+  /** 증여 — 증여 당시 증여자와 같은 세대였는가 */
+  gift?: "same" | "separate" | "unknown";
+  /** 상가·토지 출자 원조합원 — 관리처분계획 인가일(없으면 상가 취득일을 입력으로 알 수 없다) */
+  shop?: { approvalDate?: Date };
+}
+
+const ymdOf = (d: Date): string => d.toISOString().slice(0, 10);
+
+/** 술어 — 사실이 특례를 막는가. 확정(confirmed)이 모름보다 앞선다. */
+export function resolveCrisisOriginBar(facts: CrisisOriginFacts | undefined): { kind: CrisisOriginKind; confirmed: boolean } | undefined {
+  if (!facts) return undefined;
+  if (facts.inheritance === "same") return { kind: "same_household_inheritance", confirmed: true };
+  if (facts.gift === "same") return { kind: "same_household_gift", confirmed: true };
+  if (facts.shop?.approvalDate && ymdOf(facts.shop.approvalDate) <= CRISIS_ACQ_PRE_WINDOW_LAST_DAY) {
+    return { kind: "original_member_shop", confirmed: true };
+  }
+  if (facts.inheritance === "unknown") return { kind: "same_household_inheritance", confirmed: false };
+  if (facts.gift === "unknown") return { kind: "same_household_gift", confirmed: false };
+  if (facts.shop) return { kind: "original_member_shop", confirmed: false };
+  return undefined;
+}
+
+/** 정밀 경로 어댑터 — `HouseInfo` → 사실. 상속은 §155② 단서 게이트와 같은 「모름」 술어(`isHouseholdUnconfirmed`)를 쓴다. */
+export function crisisOriginFactsOfHouse(h: HouseInfo): CrisisOriginFacts | undefined {
+  const facts: CrisisOriginFacts = {};
+  if (h.isInherited) {
+    if (h.decedentSameHouseholdAtInheritance === true) facts.inheritance = "same";
+    else if (isHouseholdUnconfirmed(h)) facts.inheritance = "unknown";
+  }
+  if (h.giftDonorHouseholdAtGift) facts.gift = h.giftDonorHouseholdAtGift;
+  if (h.originalMemberNonHouse === true) facts.shop = { approvalDate: h.originalMemberApprovalDate };
+  return Object.keys(facts).length > 0 ? facts : undefined;
+}
+
+type InputFactsSource = Pick<TransferTaxInput, "acquisitionCause" | "decedentSameHouseholdBeforeInheritance" | "giftHouseholdBasis" | "giftDonorHouseholdAtGift">;
+
+/**
+ * fallback 어댑터 — `TransferTaxInput` → 사실. 증여는 「증여일부터 양도일까지 계속 같은 세대」(`continuousSameHousehold === true`)면 증여 당시도 같은 세대라 확정이다.
+ * 단건 상속은 칸이 토글(꺼짐 = 별도세대)이라 「모름」이 없다. 상가 원조합원은 단건에서 표현할 수 없어(재개발 `originalAssetType`은 land·housing뿐) 싣지 않는다.
+ */
+export function crisisOriginFactsOfInput(input: InputFactsSource): CrisisOriginFacts | undefined {
+  const facts: CrisisOriginFacts = {};
+  if (input.acquisitionCause === "inheritance" && input.decedentSameHouseholdBeforeInheritance === true) facts.inheritance = "same";
+  if (input.giftHouseholdBasis?.continuousSameHousehold === true) facts.gift = "same";
+  else if (input.giftDonorHouseholdAtGift) facts.gift = input.giftDonorHouseholdAtGift;
+  return Object.keys(facts).length > 0 ? facts : undefined;
+}
+
+export interface CrisisAcquisitionJudgment {
+  /** 위기 취득 세율 배제(`rateSurchargeStatutoryExcluded`)가 성립하는가 — 창 안 + 경위가 막지 않음 */
+  excluded: boolean;
+  /** 창 안인데 경위가 막은 경우 */
+  bar?: CrisisOriginBarEcho;
+}
+
+/** 정밀 경로 판정 — 양도 주택 행의 위기 취득 판정일(재개발 준공일 · 주택 출자 종전주택 · 지분 · 행 취득일)이 창 안이면 경위를 본다. 조정대상지역 여부는 호출부가 가른다. */
+export function judgeCrisisAcquisitionOfHouse(h: HouseInfo): CrisisAcquisitionJudgment {
+  const { date, kind } = resolveSurchargeCrisisAcquisition(h);
+  if (!isCrisisAcqExempt(date)) return { excluded: false };
+  if (kind === "share" || kind === "original_member_house") return { excluded: true };
+  const bar = resolveCrisisOriginBar(crisisOriginFactsOfHouse(h));
+  return bar ? { excluded: false, bar: { ...bar, date: ymdOf(date) } } : { excluded: true };
+}
+
+/** fallback 판정 — 판정일(`date`)은 호출부가 정한다(재개발 준공일 · 입력 취득일). */
+export function judgeCrisisAcquisitionOfInput(input: InputFactsSource, date: Date | undefined): CrisisAcquisitionJudgment {
+  if (!date || !isCrisisAcqExempt(date)) return { excluded: false };
+  const bar = resolveCrisisOriginBar(crisisOriginFactsOfInput(input));
+  return bar ? { excluded: false, bar: { ...bar, date: ymdOf(date) } } : { excluded: true };
+}
+
+const WINDOW = `${CRISIS_ACQ_EXCLUSION_WINDOW.start}부터 ${CRISIS_ACQ_EXCLUSION_WINDOW.end}까지`;
+
+/** 근거 충돌 꼬리 — 증여·상속 경위(집행기준 104-0-10 대 조세심판원 3건) */
+export const CRISIS_ORIGIN_HOUSEHOLD_CONFLICT_NOTICE =
+  `조세심판원은 부칙 제14조①이 취득기간만 정하고 취득 원인의 제한은 두고 있지 않다고 보아 이 특례를 적용한 결정이 있습니다(${CRISIS_ACQ_SOURCES.TRIBUNAL_GIFT}, ${CRISIS_ACQ_SOURCES.TRIBUNAL_INHERITANCE}). ` +
+  `${CRISIS_ACQ_SOURCES.EXEC_RULING}와 집행기준은 적용하지 않는 취지입니다 — 확인이 필요합니다.`;
+
+/** 근거 꼬리 — 상가 원조합원(집행기준 104-0-9). 위 결정 3건은 증여·상속을 다룬 것이라 이 경위에는 붙이지 않는다. */
+export const CRISIS_ORIGIN_SHOP_CONFLICT_NOTICE = "관할 세무서 또는 세무사의 확인이 필요합니다.";
+
+/** 설명문 출처(`sources`) — 법령 배지가 아니라 일반 텍스트다(`CRISIS_ACQ_SOURCES` 머리 주석). */
+export function crisisOriginSources(kind: CrisisOriginKind): string[] {
+  return kind === "original_member_shop"
+    ? [CRISIS_ACQ_SOURCES.ADDENDUM, CRISIS_ACQ_SOURCES.EXEC_SHOP]
+    : [CRISIS_ACQ_SOURCES.ADDENDUM, CRISIS_ACQ_SOURCES.EXEC_SAME_HOUSEHOLD, CRISIS_ACQ_SOURCES.EXEC_RULING, CRISIS_ACQ_SOURCES.TRIBUNAL_GIFT, CRISIS_ACQ_SOURCES.TRIBUNAL_INHERITANCE];
+}
+
+/** 확인 필요 안내 — `date`는 판정일(YYYY-MM-DD). 모름(`confirmed === false`)이면 모른 사실과 그렇게 읽은 방향을 한 문장 더한다. */
+export function crisisOriginNotice(bar: CrisisOriginBarEcho): string {
+  switch (bar.kind) {
+    case "same_household_inheritance":
+      return (
+        `양도 주택을 ${WINDOW} 취득(${bar.date})했지만 같은 세대원(피상속인)으로부터 상속받은 주택이라 ${CRISIS_ACQ_SOURCES.EXEC_SAME_HOUSEHOLD}에 따라 이 특례의 기본세율을 적용하지 않고 다주택 중과세율을 적용했습니다. ` +
+        (bar.confirmed ? "" : "상속개시 당시 피상속인과 같은 세대였는지 알 수 없어(모름) 같은 세대로 보았습니다. ") +
+        CRISIS_ORIGIN_HOUSEHOLD_CONFLICT_NOTICE
+      );
+    case "same_household_gift":
+      return (
+        `양도 주택을 ${WINDOW} 취득(${bar.date})했지만 같은 세대원(증여자)으로부터 증여받은 주택이라 ${CRISIS_ACQ_SOURCES.EXEC_SAME_HOUSEHOLD}에 따라 이 특례의 기본세율을 적용하지 않고 다주택 중과세율을 적용했습니다. ` +
+        (bar.confirmed ? "" : "증여를 받은 당시 증여자와 같은 세대였는지 알 수 없어(모름) 같은 세대로 보았습니다. ") +
+        CRISIS_ORIGIN_HOUSEHOLD_CONFLICT_NOTICE
+      );
+    case "original_member_shop":
+      return (
+        `양도 주택은 상가·토지 등을 출자한 원조합원의 완공 주택(${bar.date})으로 ${WINDOW} 취득에 해당하지만, ${CRISIS_ACQ_PRE_WINDOW_LAST_DAY} 이전에 소유하던 상가가 재건축조합원입주권을 거쳐 완공된 경우라 ` +
+        `${CRISIS_ACQ_SOURCES.EXEC_SHOP}에 따라 이 특례의 기본세율을 적용하지 않고 다주택 중과세율을 적용했습니다. ` +
+        (bar.confirmed
+          ? ""
+          : `관리처분계획 인가일이 ${CRISIS_ACQ_PRE_WINDOW_LAST_DAY} 이전이 아니거나 입력되지 않아 상가를 그 이전에 소유했는지 알 수 없어(모름) 이전에 소유한 것으로 보았습니다. `) +
+        CRISIS_ORIGIN_SHOP_CONFLICT_NOTICE
+      );
+  }
+}

@@ -90,6 +90,20 @@ export interface HouseInfo {
    * 결론이 갈릴 때만 확인 필요를 낸다(`holdingStartNotices`).
    */
   originalMemberNonHouse?: boolean;
+  /**
+   * 상가·토지 출자 원조합원 행의 관리처분계획 인가일 — `originalMemberNonHouse === true`일 때만 의미가 있다. 위기 취득 특례의 취득 경위 배제(집행기준 104-0-9)가
+   * 읽는다: 인가일이 2009.3.15. 이전이면 그 날 상가를 이미 소유했으니 배제가 확정이고, 그 뒤이거나 비어 있으면 상가 취득일을 몰라 배제 + 확인 필요다.
+   * 기산일(12의2·구 12호)에는 쓰지 않는다 — 건물 취득일이 아니다.
+   * ⚠️ 엔진은 **양도 행**(`sellingHouseId`)만 위기 취득을 판정한다. 계산기 UI는 양도 주택의 상가 출자 경위를 받지 않고(명부의 「다른 보유 주택」 행에는 이 사실을 싣지 않는다)
+   * 이 갈래는 직접 API·엔진 호출에서만 도달한다(후속 과제: 양도 주택 취득 경위에 상가 출자 갈래 — §155① 종전주택 취득일·한시 유예 기산과 얽혀 별도 PR).
+   */
+  originalMemberApprovalDate?: Date;
+  /**
+   * 이 주택을 증여받은 **당시** 증여자와 같은 세대였는가 — 위기 취득 특례의 취득 경위 배제(집행기준 104-0-10)가 읽는 3상태.
+   * same = 배제 확정 · unknown(모름) = 배제 + 확인 필요 · separate = 특례 유지 · 키 없음(직접 호출·구 저장분) = 특례 유지.
+   * 증여로 받은 행에서만 의미가 있다. 상속은 `isInherited` + `decedentSameHouseholdAtInheritance`가 같은 질문이다.
+   */
+  giftDonorHouseholdAtGift?: "same" | "separate" | "unknown";
   /** 공시가격 (원) — 취득 시 기준 */
   officialPrice: number;
   /**
@@ -1061,6 +1075,19 @@ export interface MultiHouseSurchargeResult {
     rowAcquisitionDate: string;
     rowAcquisitionInWindow: boolean;
     excluded: boolean;
+  };
+  /**
+   * [echo] 위기 취득 특례(부칙 제14조①) 취득 경위 배제 — 양도 주택의 위기 취득 판정일이 2009.3.16.~2012.12.31. 안이고 조정대상지역인데도
+   * 취득 경위(같은 세대원으로부터 증여·상속 · 2009.3.15. 이전 소유 상가 원조합원)가 특례 세율(`rateSurchargeStatutoryExcluded`)을 막았을 때만 싣는다.
+   * 이 echo가 있으면 `rateSurchargeStatutoryExcluded`는 싣지 않는다(세율 가산 · §95② 장기보유특별공제 배제 모두 중과 대상 그대로). 세액 결정은 이 echo가 아니라 판정이 한다.
+   *  - kind: same_household_inheritance(집행기준 104-0-10 상속) · same_household_gift(104-0-10 증여) · original_member_shop(104-0-9)
+   *  - confirmed: true = 입력으로 확정 · false = 모름(피상속인·증여자 세대 모름 · 상가 취득일을 입력으로 알 수 없음) — 안내문이 모름 문장을 더한다
+   *  - date: 판정일(YYYY-MM-DD) — 화면이 날짜를 다시 비교하지 않는다
+   */
+  crisisOriginBar?: {
+    kind: "same_household_inheritance" | "same_household_gift" | "original_member_shop";
+    confirmed: boolean;
+    date: string;
   };
 }
 

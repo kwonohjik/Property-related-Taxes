@@ -198,6 +198,7 @@ export function makeDefaultAsset(index: number = 1): AssetForm {
     decedentCohabitationResidenceMonths: "",
     giftDonorRelation: "",
     giftSameHousehold: "",
+    giftDonorHouseholdAtGift: "",
     giftHouseholdHoldingStartDate: "",
     giftPriorHouseholdResidenceMonths: "",
     giftDonorDeceased: false,
