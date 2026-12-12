@@ -72,7 +72,7 @@
 
 ## 5. 범위 밖 (다음 PR)
 
-정산 신고 본표의 PDF(§9 — 정산 건은 사업기회 결과 화면 전용이라 증여세 결과 PDF 대상이 아니다).
+~~정산 신고 본표의 PDF~~ → §12에서 완료(정산 건은 사업기회 결과 화면 전용이라 증여세 결과 PDF 대상이 아니다 — 결과 화면에 별도 버튼).
 
 ## 6. 결정 — 배당소득 공제 분모의 주식보유비율 (2026-12-12 사용자 결정: 본문대로 합계 비율 유지)
 
@@ -114,7 +114,7 @@
 - **공용 파생**(`lib/calc/gift-deemed-bo-identity.ts`): `boMainIdentityGroups`(본표 ②~⑯ 4군 — 화면·PDF가 같은 값) · `boIdNo` · `boIdNoRows` · `resolveBoDonee` · `boCorpKindText`(서식 원문 `1.상호[ ], 2.일반[ ], 3.중견[○], 4.중소[ ]`). 엔진 echo 변경 1건: `BoRosterEcho.paths[].chain[].id`(간접출자법인의 번호 칸을 찾는 키 — 표시 전용 추가).
 - **PDF**: 본표에 「신고인 인적사항」 표(칸 번호 | 구분 | 값) 추가, 부표1·2에 주민등록번호(사업자등록번호) 열, 부표3 ①②③. 쪽 하단 안내는 인적사항을 하나라도 입력하면 「입력하지 않은 칸은 비워 두었습니다」, 없으면 종전 「입력이 없어 비워 두었습니다」(`boPdfBlankNote`).
 - **anchor**: `__tests__/calc/gift-deemed-bo-identity.anchor.test.ts` 11건(헬퍼·이관·API 몸체 제거·옛 폼) · `__tests__/components/business-opportunity-identity.test.tsx` 9건(입력 카드·화면 칸) · `__tests__/print/gift-bo-besshi-pdf.anchor.test.tsx` P-13~P-17(값 칸·안내문·명부·parity·렌더) · E2E 2건(전체 흐름 + 요청 본문 무주민번호, 명부 모드). 변이 15개 전부 검출.
-- **남음**: 서명·날짜 칸(서식 하단) · 정산 신고 본표의 PDF. (부표1 ㉖은 §11)
+- **남음**: 서명·날짜 칸(서식 하단). (부표1 ㉖은 §11 · 정산 PDF는 §12)
 
 ## 11. 부표1 라. ㉖ 「중소기업 또는 수혜법인이 50% 이상 출자한 법인여부」 (2026-12-12)
 
@@ -123,3 +123,11 @@
 - 구현: `BO_PROVIDER_EXCLUSION_NONE`(`lib/calc/gift-deemed-bo-besshi.ts`)을 화면 `BoBesshiSchedule1`(`bo101-26`, ㉔㉕㉖㉗㉘ 한 행)과 PDF `GiftBoRosterBesshiPdf`(칸 번호 행 ㉖)가 함께 쓴다. PDF의 「㉖은 입력이 없어 비워 두었습니다」 안내는 없앴다. 엔진·API·Zod 변경 없음.
 - anchor: 엔진 불변식 3 · 컴포넌트 2 · PDF P-7b(화면과 같은 문자열) · E2E 1줄. 변이 7개 전부 검출.
 
+## 12. 정산 신고 PDF (2026-12-12)
+
+- **왜 따로**: 정산 건은 증여세 마법사로 넘어가지 않는다(`gift-available-print-ids.ts` — 정산이면 `filing-form-10-4` 불가용). 사업기회 결과 화면(`DeemedGiftResultView`)에는 PDF 경로가 없었다 → 정산 서식 카드 머리에 「📄 정산 신고서 PDF」 버튼(`BoSettlementPdfButton`, `bo104-pdf-button`)을 둔다. 당초 서식 카드에는 두지 않는다(당초 세액 칸은 증여세 결과 PDF가 채운다).
+- **단일 출처**: 화면 정산 서식이 직접 만들던 본표 입력(㉗ 개시사업연도 산출세액·㉘ 공제·환급·불일치·§45의3 안내)을 `boSettlementSectionProps(s)`(`lib/calc/gift-deemed-bo-besshi.ts`)로 옮겨 화면과 PDF가 같이 쓴다 — 당초의 `boGiftSectionProps`와 같은 구조. 새 계산 없음.
+- **PDF**: `BoBesshiSettlementPdfPages`(`GiftBusinessOpportunityBesshiPdf.tsx`) = 본표(⑱ 2년경과연도 ○) + (명부면 부표1·2) + 부표3 + (손익 명세면 부표4). 부표3은 정산이면 화면과 같게 ㉑·㉗ 빈칸 · ㉖ 정산 공제액 · **㉘~㉜ 채움**(당초의 「비워 둡니다」 안내는 당초 PDF에만). 인적사항은 당초와 같은 `identity`. `PDFDownloadLink`는 dynamic import(ssr:false) — 별지9호 PDF 버튼과 같은 방식. 파일명 `별지제10호의4_정산신고_{정산사업연도 종료일}.pdf`.
+- **anchor**: `__tests__/print/gift-bo-settlement-pdf.anchor.test.tsx` S-1~S-14(사례 1 정산 ⑲·㉖·㉗·㉘·㉛ · 간접 직접/간접 · 환급 · 불일치 안내 · 게이트 · 부표1·4 · 인적사항 · 실제 `renderToBuffer` · **parity** 2건) · `__tests__/components/bo-settlement-pdf-button.test.tsx` B-1·2 · E2E 1건(실제 다운로드 + 파일명). 변이 11개 전부 검출.
+- **버튼 준비 상태**(CI E2E 실패로 발견): react-pdf `usePDF()`의 첫 렌더는 `loading=false`·`url=null`이라 PDF가 만들어지기 전에 「📄」 문구가 잠깐 나오고, 그때 누르면 아무 일도 없다(CI에서 download 이벤트 타임아웃 2회). 버튼은 `url`이 생길 때까지 「PDF 생성 중...」이다(B-3). E2E는 href `blob:`을 확인한 뒤 누른다.
+- **남음**: 서명·날짜 칸(신고인이 직접 적는 칸이라 입력값이 없다).

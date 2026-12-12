@@ -6,27 +6,34 @@
  * - `BoBesshiGiftSection`: 증여세 마법사 결과 화면 — 당초 신고 세액 칸(㉓~㉞)을 그 결과에서 채운다.
  */
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import type { DeemedGiftResult } from "@/lib/tax-engine/gift-deemed/types";
 import type { GiftTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { BusinessOpportunityIdentity } from "@/lib/tax-engine/gift-deemed/business-opportunity-identity";
-import { boGiftSectionProps, boNeedsSchedule2, boSettlementTaxCells } from "@/lib/calc/gift-deemed-bo-besshi";
+import { boGiftSectionProps, boNeedsSchedule2, boSettlementSectionProps } from "@/lib/calc/gift-deemed-bo-besshi";
 import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggleButton";
 import { BoBesshiMainForm, BoBesshiScheduleB } from "./BusinessOpportunityBesshiForm";
 import { BoBesshiSchedule4 } from "./BusinessOpportunityBesshiSchedule4";
 import { BoBesshiSchedule1 } from "./BusinessOpportunityBesshiSchedule1";
 import { BoBesshiSchedule2 } from "./BusinessOpportunityBesshiSchedule1";
 
+// react-pdf 번들은 무거워 PDF 버튼을 눌러 보는 화면에서만 불러온다
+const BoSettlementPdfButton = dynamic(() => import("./BoSettlementPdfButton").then((m) => m.BoSettlementPdfButton), { ssr: false });
+
 type Detail = NonNullable<DeemedGiftResult["businessOpportunityDetail"]>;
 type Form = NonNullable<Detail["form"]>;
 
-function Shell({ title, testId, children }: { title: string; testId: string; children: React.ReactNode }) {
+function Shell({ title, testId, children, action }: { title: string; testId: string; children: React.ReactNode; action?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="rounded-lg border p-3 space-y-2" data-testid={testId}>
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm font-semibold">{title}</span>
-        <ExpandToggleButton open={open} onClick={() => setOpen(!open)} />
+        <div className="flex items-center gap-2">
+          {action}
+          <ExpandToggleButton open={open} onClick={() => setOpen(!open)} />
+        </div>
       </div>
       <div className={open ? "block space-y-3" : "hidden print:block print:space-y-3"}>{children}</div>
     </div>
@@ -56,18 +63,10 @@ export function BoBesshiDeemedSection({ detail, identity }: { detail: Detail; id
   if (!form) return null;
   const s = detail.settlement;
   if (s) {
-    const tax = boSettlementTaxCells(s);
-    const notes = [
-      "㉗ 개시사업연도 산출세액은 입력한 당초 증여의제이익에 세율을 적용한 금액이고, ㉘ 신고세액공제는 (㉖ − ㉗)에 공제율을 곱했습니다(국세청 2026 신고안내 사례 1 기재례).",
-      ...(tax.refund ? ["정산 산출세액이 개시사업연도 산출세액보다 적어 ㉛을 비워 두었습니다 — 환급세액은 위 정산 카드를 보세요(법 §45의4③ 단서)."] : []),
-      ...(tax.mismatch
-        ? [`㉛(${tax.payable?.toLocaleString("ko-KR")}원)이 정산 카드의 추가 납부할 세액(${s.additionalTax.toLocaleString("ko-KR")}원)과 다릅니다 — 정산 카드는 입력한 당초 납부세액을 뺀 금액입니다. 당초 기한 후 신고 등으로 납부세액이 다르면 어느 쪽을 적는지 확인이 필요합니다.`]
-        : []),
-      ...(s.concurrent45_3Profit !== undefined ? ["㉓·㉔는 §45의3 동시적용연도 이익과 비교한 세액 계산 기준 금액입니다(기획재정부 재산세제과-882)."] : []),
-    ];
+    const p = boSettlementSectionProps(s);
     return (
-      <Shell title={titleOf(form)} testId="bo104-section">
-        <BoBesshiMainForm form={form} phase="settlement" profit={s.profitTotal} dividendDeduction={s.dividendDeduction} value={s.settlementValue} tax={tax} notes={notes} identity={identity} />
+      <Shell title={titleOf(form)} testId="bo104-section" action={<BoSettlementPdfButton detail={detail} identity={identity} />}>
+        <BoBesshiMainForm form={form} identity={identity} {...p} />
         <Roster12 detail={detail} form={form} identity={identity} />
         <BoBesshiScheduleB detail={detail} form={form} identity={identity} />
         <BoBesshiSchedule4 detail={detail} form={form} />

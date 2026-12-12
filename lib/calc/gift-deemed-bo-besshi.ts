@@ -66,6 +66,30 @@ export function boSettlementTaxCells(s: BusinessOpportunitySettlementDetail): Bo
 }
 
 /**
+ * 정산 신고 본표 입력 — 사업기회 결과 화면(`BoBesshiDeemedSection`)과 정산 PDF(`BoBesshiSettlementPdfPages`)가 같은 값·같은 안내를 쓴다.
+ * 본표 ⑲ = 개시~정산사업연도 이익 합계(부표3 ㉘), ㉑ = 정산 배당 공제, ㉒ = 정산증여의제이익.
+ */
+export function boSettlementSectionProps(s: BusinessOpportunitySettlementDetail) {
+  const tax = boSettlementTaxCells(s);
+  const notes = [
+    "㉗ 개시사업연도 산출세액은 입력한 당초 증여의제이익에 세율을 적용한 금액이고, ㉘ 신고세액공제는 (㉖ − ㉗)에 공제율을 곱했습니다(국세청 2026 신고안내 사례 1 기재례).",
+    ...(tax.refund ? ["정산 산출세액이 개시사업연도 산출세액보다 적어 ㉛을 비워 두었습니다 — 환급세액은 위 정산 카드를 보세요(법 §45의4③ 단서)."] : []),
+    ...(tax.mismatch
+      ? [`㉛(${tax.payable?.toLocaleString("ko-KR")}원)이 정산 카드의 추가 납부할 세액(${s.additionalTax.toLocaleString("ko-KR")}원)과 다릅니다 — 정산 카드는 입력한 당초 납부세액을 뺀 금액입니다. 당초 기한 후 신고 등으로 납부세액이 다르면 어느 쪽을 적는지 확인이 필요합니다.`]
+      : []),
+    ...(s.concurrent45_3Profit !== undefined ? ["㉓·㉔는 §45의3 동시적용연도 이익과 비교한 세액 계산 기준 금액입니다(기획재정부 재산세제과-882)."] : []),
+  ];
+  return {
+    phase: "settlement" as const,
+    profit: s.profitTotal,
+    dividendDeduction: s.dividendDeduction,
+    value: s.settlementValue,
+    tax,
+    notes,
+  };
+}
+
+/**
  * 당초 신고 본표 — 증여세 결과의 합산배제 스트림(§55①2호 증여의제이익)이 유일한 과세분일 때만.
  * 다른 신고서 스트림이 섞이면 undefined(세액 칸 빈칸 — 이 서식은 수증자별·수혜법인별 신고서다).
  */
