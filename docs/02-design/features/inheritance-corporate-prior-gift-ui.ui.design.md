@@ -65,7 +65,7 @@
   tone="violet"
   variant="card"
   title="🏢 수증인 = 영리법인"
-  description="상증법 §13①2호 5년 합산 · §3의2② + 집행기준(근거 번호 확인 필요) 공제"
+  description="상증법 §13①2호 5년 합산 · §3의2② + 집행기준 13-0-5 ②·28-0-2·28-20의4-1 ① 공제"
   checked={gift.beneficiaryType === "corporate"}
   onCheckedChange={handleCorporateToggle}
 >
@@ -245,7 +245,7 @@ function hasCorporatePriorGift(gifts: PriorGift[]): boolean {
       <span className="inline-flex items-center gap-1 text-[10px] bg-violet-200 text-violet-800 rounded px-2 py-0.5">
         🏢 §3의2②
       </span>
-      <p className="text-sm font-semibold text-violet-700">영리법인 사전증여 면제 (§3의2② · 집행기준(근거 번호 확인 필요))</p>
+      <p className="text-sm font-semibold text-violet-700">영리법인 사전증여 면제 (§3의2② · 집행기준 13-0-5 ②·28-0-2·28-20의4-1 ①)</p>
     </div>
     {/* breakdown 직접 노출 — 엔진이 한국어 라벨 작성 (corporate-exemption.ts:87-102) */}
     {result.corporateExemption.breakdown.map((step, i) => (
@@ -343,7 +343,7 @@ C0·C8은 회귀 보호 anchor 대상 (ANCHOR-CORP-5). C7 혼합 케이스 (정�
 
 - ToggleCard: 기본 Switch 컴포넌트 키보드 지원 (Space·Enter)
 - disabled 입력은 `aria-disabled="true"` + `title={disabledReason}` 자동 처리
-- 결과 카드 배지: `aria-label="영리법인 사전증여 — 상증법 §13① · §3의2② · 집행기준(근거 번호 확인 필요)"`
+- 결과 카드 배지: `aria-label="영리법인 사전증여 — 상증법 §13① · §3의2② · 집행기준 13-0-5 ②·28-0-2·28-20의4-1 ①"`
 
 ## 8. 테스트 시나리오 (브라우저 수동)
 
