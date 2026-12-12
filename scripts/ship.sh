@@ -29,7 +29,7 @@ REQUIRED_CHECK="CI 통과"
 # 0) 필수 체크 확인 — 커밋·푸시 전에 멈춰야 작업 트리가 어중간하게 남지 않는다
 if ! gh api "repos/{owner}/{repo}/branches/master/protection/required_status_checks" \
       --jq '.checks[].context' 2>/dev/null | grep -qxF "$REQUIRED_CHECK"; then
-  echo "✗ master 필수 체크에 「$REQUIRED_CHECK」가 없습니다 — auto-merge가 CI를 기다리지 않고 즉시 머지하므로 중단." >&2
+  echo "✗ master 필수 체크에 「${REQUIRED_CHECK}」가 없습니다 — auto-merge가 CI를 기다리지 않고 즉시 머지하므로 중단." >&2
   echo "  수동: git push -u origin <b> && gh pr create --fill --base master → CI 통과 확인 → gh pr merge <n> --merge --delete-branch" >&2
   exit 1
 fi
@@ -62,5 +62,5 @@ gh pr create --fill --base master 2>/dev/null || echo "ℹ PR 이미 존재 — 
 
 # 5) 머지 예약 — CI 통과 후 GitHub이 머지하고 원격 브랜치를 지운다
 gh pr merge "$BRANCH" --auto --merge --delete-branch
-echo "✅ 머지 예약 완료 — 필수 체크 「$REQUIRED_CHECK」 통과 시 GitHub이 머지한다."
+echo "✅ 머지 예약 완료 — 필수 체크 「${REQUIRED_CHECK}」 통과 시 GitHub이 머지한다."
 echo "   머지 뒤 로컬 정리: git checkout master && git pull --ff-only && git branch -d $BRANCH"
