@@ -82,6 +82,8 @@ interface RowProps {
   transferDate: string | undefined;
   /** §154⑨ 같은 날 양도 순서가 닿는 양도 대상인가(`sameDayOrderApplies`) — 아니면 남은 선택값의 배지를 달지 않는다(주택 수에서도 빼지 않는다). */
   sameDayApplies: boolean;
+  /** 재고주택 표지가 닿는 양도 대상인가(`inventoryHouseApplies`) — 입주권 양도로 바꿔 남은 표지는 배지를 달지 않는다(주택 수에서도 빼지 않는다). */
+  inventoryApplies: boolean;
   /** 중과 전용 입력을 닫은 화면 — 중과 전용 배지를 달지 않는다. */
   hideSurchargeInputs: boolean;
 }
@@ -95,7 +97,7 @@ function countExclusionBadgeLabel(h: HouseEntry): string | undefined {
   return x.reduction.type === "new_99_4_hometown" ? "주택 수 제외: 고향주택" : "주택 수 제외: 농어촌주택";
 }
 
-export function HouseTableRow({ house, idx, onEdit, onRemove, mergeContext, countExclusionEnabled, countExclusionApplies, transferDate, sameDayApplies, hideSurchargeInputs }: RowProps) {
+export function HouseTableRow({ house, idx, onEdit, onRemove, mergeContext, countExclusionEnabled, countExclusionApplies, transferDate, sameDayApplies, inventoryApplies, hideSurchargeInputs }: RowProps) {
   const badges = resolveHouseBadges(house, hideSurchargeInputs);
   const exclusionLabel =
     countExclusionEnabled && (countExclusionApplies?.(house) ?? true) ? countExclusionBadgeLabel(house) : undefined;
@@ -134,6 +136,11 @@ export function HouseTableRow({ house, idx, onEdit, onRemove, mergeContext, coun
               {isSameDayOrderUndecided(house)
                 ? "같은 날 양도 — 순서 미선택(주택 수 산입)"
                 : "같은 날 양도 — 나중에 양도 선택(주택 수 산입)"}
+            </span>
+          )}
+          {inventoryApplies && house.isInventoryHouse === true && (
+            <span className={`${CHIP_BASE} ${CHIP_EMERALD}`} data-testid={`house-inventory-badge-${house.id}`}>
+              재고주택 — 비과세 판정 주택 수 제외{hideSurchargeInputs ? "" : " (중과 주택 수 포함)"}
             </span>
           )}
           {exclusionLabel && (

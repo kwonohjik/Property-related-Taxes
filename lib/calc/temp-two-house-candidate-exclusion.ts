@@ -29,6 +29,7 @@ import { resolvePopulationDecline71_2 } from "@/lib/tax-engine/transfer-reductio
 import type { HouseInfo } from "@/lib/tax-engine/types/multi-house-surcharge.types";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { eligibleCountExcludedHouseIds } from "./house-count-exclusion-rows";
+import { inventoryHouseApplies } from "./inventory-house-scope";
 import { housesOwnedAtTransfer } from "./household-house-count";
 import { resolveHouseholdHousingCount } from "./household-house-count";
 import { buildHousesPayload } from "./transfer-tax-api-houses";
@@ -178,10 +179,40 @@ export function ruralCountExcludedHouseIds(form: CandidateFormLike): ReadonlySet
  * 「제외 후 주택 수」(`resolveExemptionHousingCount`)가 **이 한 함수**를 읽는다(재검증 S03-4).
  */
 export function exemptionCountExcludedHouseIds(form: CandidateFormLike): ReadonlySet<string> {
+  const ids = new Set(exemptionCountExcludedHouseIdsExInventory(form));
+  // 재고주택은 맨 뒤 — 엔진도 다른 제외로 이미 빠진 행은 건너뛴다(`resolveInventoryHouseExclusion`의 `alreadyExcludedIds`).
+  for (const id of inventoryCountExcludedHouseIds(form, ids)) ids.add(id);
+  return ids;
+}
+
+/** 재고주택을 뺀 비과세 제외 행 id — 조특법 ∪ 상속 ∪ 인구감소지역. 재고 행 수를 따로 셀 때(판정 메뉴 사이드바) 「이미 빠진 행」 기준이 된다. */
+export function exemptionCountExcludedHouseIdsExInventory(form: CandidateFormLike): ReadonlySet<string> {
   const ids = new Set(eligibleCountExcludedHouseIds(form));
   for (const id of inheritedCountExcludedHouseIds(form)) ids.add(id);
   for (const id of popDeclineCountExcludedHouseIds(form, ids)) ids.add(id);
   return ids;
+}
+
+/**
+ * 재고주택(`HouseEntry.isInventoryHouse`)으로 비과세 판정 주택 수에서 빠지는 명부 행 id — 엔진 `resolveInventoryHouseExclusion`의 클라이언트 거울.
+ *
+ * 게이트(엔진과 같다): ① 1세대(`isOneHousehold === false`이면 비적용 — `popDeclineCountExcludedHouseIds`와 같은 첫 가드) ② 조합원입주권 양도 비적용
+ * (`inventoryHouseApplies` — ⑤ 위젯·④ 전송과 같은 술어) ③ 이미 다른 제외로 빠진 행은 건너뛴다(한 주택은 한 번만) ④ 개수 한도 없음 ⑤ 양도일 현재 보유 행만
+ * (`housesOwnedAtTransfer`) + 취득일 있는 행만(④가 취득일 없는 행은 싣지 않는다 — 엔진 명부에 없다).
+ *
+ * 🔑 이 leaf는 **비과세 전용**이다 — `housesOwnedAtTransfer`·중과 payload·`householdHousingCount` 파생(`resolveHouseholdHousingCount`)에는 닿지 않는다(중과 주택 수 불변).
+ */
+export function inventoryCountExcludedHouseIds(
+  form: CandidateFormLike,
+  alreadyExcluded: ReadonlySet<string>,
+): ReadonlySet<string> {
+  const primaryKind = form.assets?.[0]?.assetKind;
+  if (form.isOneHousehold === false || !inventoryHouseApplies(primaryKind)) return new Set();
+  return new Set(
+    housesOwnedAtTransfer(form.houses, form.transferDate, primaryKind)
+      .filter((h) => h.isInventoryHouse === true && !!h.id && !!h.acquisitionDate && !alreadyExcluded.has(h.id))
+      .map((h) => h.id),
+  );
 }
 
 /**

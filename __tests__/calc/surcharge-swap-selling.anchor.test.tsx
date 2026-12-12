@@ -252,4 +252,21 @@ describe("SWP 전환", () => {
     await flush();
     expect(screen.getByTestId("surcharge-swap-cleared").textContent).not.toContain("세부담 시뮬레이션");
   });
+
+  it("[SWP-4f] 재고주택 표시 행으로 전환하면 막지 않고 ② 고지에 「재고주택 표시」가 뜬다 · 표시가 없으면 없다", async () => {
+    await atJudgedResult();
+    act(() => useOneHouseJudgmentStore.setState({ formData: { ...store().formData, houses: [{ ...HOUSE, isInventoryHouse: true } as never] } }));
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-swap-h1")); });
+    act(() => { fireEvent.click(screen.getByRole("button", { name: "바꿔서 판정" })); });
+    await flush();
+    expect(store().formData.assets[0].acquisitionDate).toBe("2010-01-01"); // 막히지 않고 전환됐다
+    expect(screen.getByTestId("surcharge-swap-cleared").textContent).toContain("재고주택 표시");
+    cleanup();
+    useOneHouseJudgmentStore.getState().reset();
+    await atJudgedResult();
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-swap-h1")); });
+    act(() => { fireEvent.click(screen.getByRole("button", { name: "바꿔서 판정" })); });
+    await flush();
+    expect(screen.getByTestId("surcharge-swap-cleared").textContent).not.toContain("재고주택 표시");
+  });
 });

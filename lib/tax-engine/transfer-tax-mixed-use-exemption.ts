@@ -46,11 +46,13 @@ import {
   culturalOrUnavoidableDeemingBasis,
   verifiedSpecialAct15Exclusions,
   collectKnownHouseExclusionIds,
+  buildInventoryExclusionSteps,
 } from "./transfer-tax-house-exclusion-step";
 import {
   resolveInheritedHouseExclusionFromInput,
   buildInheritedExclusionSteps,
 } from "./transfer-inheritance-exclusion";
+import { resolveInventoryHouseExclusion } from "./transfer-inventory-house-exclusion";
 import { resolvePopulationDecline71_2 } from "./transfer-reductions/population-decline-71-2";
 import { resolveHouseCountExclusion, resolveSpecialHouseExclusions } from "./transfer-reductions";
 import type { HouseCountExclusionDetail } from "./transfer-reductions/unsold-98-9";
@@ -327,17 +329,29 @@ export function judgeMixedUseOneHouseExemption(
     }
   }
   // PR-3 — §155④⑤ 합가 전 구성 판정(`resolveMergeComposition`)이 명부에서 뺄 행 id(사용자 결정 Q-4).
+  // 중과 15호 ① 요소·§155①④⑤ 의제(`deemedInput`)와 공유하는 목록 — 재고주택 id를 **넣지 않는다**(중과 주택 수 불변 · R1).
   const knownHouseExclusionHouseIds = collectKnownHouseExclusionIds({
     hceApplied: hceAppliedForMerge,
     specialEntries: specialEntriesForMerge,
     inheritedExcludedHouses: inheritedExclusion?.excludedHouses,
   });
+  /**
+   * 재고주택(`isInventoryHouse`, 집행기준 89-154-5) — 비과세 주택 수 축 전용(`effectiveHouseCount`·§89②·§155⑥⑦⑧ 상대방 대조). 단건과 같은 leaf·같은 게이트
+   * (1세대 · 양도 행·이미 빠진 행 건너뜀). `deemedInput`(§155①④⑤·중과 15호 ① 요소 공유)에는 반영하지 않는다 — 겸용 §155①④⑤×재고의 비과세는 열지 않는다(확인 필요).
+   */
+  const inventoryExclusion =
+    asset.householdHousingCountForExclusion !== undefined && asset.multiHouse?.sellingHouseId
+      ? resolveInventoryHouseExclusion(
+          { isOneHousehold: isOneHouseholdForHouseCount, houses: asset.multiHouse.houses, sellingHouseId: asset.multiHouse.sellingHouseId, propertyType: "housing" },
+          new Set(knownHouseExclusionHouseIds),
+        )
+      : { excludedHouses: [], excludedCount: 0 };
   // ⑳ 불성립이면 카드의 임대 호를 주택 수에 되돌린다 · 합가 상대 쪽 임대 행은 뺀다 — 단건 `restoreRentalUnitsToHouseCount`·`mergeRentalExcluded`와 같은 규칙.
   const rentalRestoredUnits = rentalResidence?.restoredUnits ?? 0;
   const mergeRentalExcluded = rentalResidence?.mergeCarved ? (rentalResidence.mergeRentalRowId ? 1 : 0) : 0;
   const effectiveHouseCount =
     asset.householdHousingCountForExclusion !== undefined
-      ? Math.max(asset.householdHousingCountForExclusion + rentalRestoredUnits - houseCountExclusionApplied - inheritedExcludedCount, 0)
+      ? Math.max(asset.householdHousingCountForExclusion + rentalRestoredUnits - houseCountExclusionApplied - inheritedExcludedCount - inventoryExclusion.excludedCount, 0)
       : undefined;
   /**
    * §155 1세대1주택 의제(① 일시적 2주택 · ④⑤ 합가) — 비과세 주택 수 축과 중과 배제(§167의10①15호
@@ -388,6 +402,23 @@ export function judgeMixedUseOneHouseExemption(
       : knownHouseExclusionHouseIds,
   };
   const deemedOneHouseBy155 = resolveDeemedOneHouseBy155(deemedInput, oneHouseSpecialRules);
+  /**
+   * 재고주택을 뺀 **비과세 축 전용** 의제 입력 — 단건(`exemptionJudgeInput`)과 같은 값(주택 수·알려진 제외 건수·행 id에 재고를 더한다). 위 `deemedInput`은
+   * 중과 15호 ① 요소와 공유하므로 재고를 반영하지 않는다(중과 주택 수 불변 · R1). 재고가 없으면 같은 참조라 종전 동작이다.
+   * §155①④⑤ 비과세·notice 문구만 이 입력을 쓴다 — `surchargeDeemedOneHouseBy155` 등 중과 쪽은 `deemedOneHouseBy155`를 그대로 쓴다.
+   */
+  const inventoryIds = inventoryExclusion.excludedHouses.map((h) => h.houseId);
+  const exemptionDeemedInput =
+    inventoryIds.length === 0
+      ? deemedInput
+      : {
+          ...deemedInput,
+          householdHousingCount: Math.max(deemedInput.householdHousingCount - inventoryIds.length, 0),
+          knownHouseExclusionCount: deemedInput.knownHouseExclusionCount + inventoryIds.length,
+          knownHouseExclusionHouseIds: [...(deemedInput.knownHouseExclusionHouseIds ?? []), ...inventoryIds],
+        };
+  const exemptionDeemed155 =
+    inventoryIds.length === 0 ? deemedOneHouseBy155 : resolveDeemedOneHouseBy155(exemptionDeemedInput, oneHouseSpecialRules);
   // 제외 후 1채 이하면 주택 수 축이 충족된다(§89①3호 가목). 제외가 0이면 호출부 판정 그대로.
   // §155 의제가 성립하면 「1세대1주택으로 보아」 주택 수 축이 충족된다(OH-09).
   // E-14i — 제외 분기도 「1세대가」(§89①3호가목·영 §154①)를 본다. 조특법 §99의4①·§98의9①·§98의7② 등은 주택 수에서
@@ -410,8 +441,8 @@ export function judgeMixedUseOneHouseExemption(
           culturalHeritageHouse: special155Facts.culturalHeritageHouse,
           culturalHeritageHouseId: special155Facts.culturalHeritageHouseId,
           unavoidableOutsideCapitalHouse: special155Facts.unavoidableOutsideCapitalHouse,
-          // 이미 주택 수에서 빠진 행은 ⑥⑦⑧ 상대방으로 다시 쓰지 않는다(NH-12) — 단건 `exemptionJudgeInput`과 같은 목록.
-          knownHouseExclusionHouseIds: deemedInput.knownHouseExclusionHouseIds,
+          // 이미 주택 수에서 빠진 행은 ⑥⑦⑧ 상대방으로 다시 쓰지 않는다(NH-12) — 단건 `exemptionJudgeInput`과 같은 목록(재고주택 행 포함 — 비과세 축 전용).
+          knownHouseExclusionHouseIds: exemptionDeemedInput.knownHouseExclusionHouseIds,
         }
       : undefined;
   const special155Basis = special155Input
@@ -424,10 +455,10 @@ export function judgeMixedUseOneHouseExemption(
           : undefined
     : undefined;
   const houseCountOkWithoutSpecial155 =
-    (effectiveHouseCount !== undefined && houseCountExclusionApplied + inheritedExcludedCount > 0
+    (effectiveHouseCount !== undefined && houseCountExclusionApplied + inheritedExcludedCount + inventoryExclusion.excludedCount > 0
       ? isOneHouseholdForHouseCount && effectiveHouseCount <= 1
       : (asset.isOneHouseExempt ?? true) && rentalRestoredUnits === 0) ||
-    deemedOneHouseBy155 !== undefined ||
+    exemptionDeemed155 !== undefined ||
     rentalResidence?.deemed === true;
   const houseCountOk = houseCountOkWithoutSpecial155 || special155Basis !== undefined;
   // ⑦ E-14d — 단건 산식 step과 **같은 문구**(`buildInheritedExclusionSteps`)를 경고로 싣는다(제외·불성립 사유).
@@ -438,6 +469,13 @@ export function judgeMixedUseOneHouseExemption(
     )) {
       warnings.push(`${st.label}: ${st.formula} — ${st.legalBasis}`);
     }
+  }
+  // 재고주택 — 단건 step과 같은 문구(`buildInventoryExclusionSteps`)
+  for (const st of buildInventoryExclusionSteps(
+    inventoryExclusion,
+    Math.max((asset.householdHousingCountForExclusion ?? 0) - houseCountExclusionApplied - inheritedExcludedCount, 0),
+  )) {
+    warnings.push(`${st.label}: ${st.formula} — ${st.legalBasis}`);
   }
   if (houseCountExclusionApplied > 0) {
     warnings.push(
@@ -453,7 +491,7 @@ export function judgeMixedUseOneHouseExemption(
    * 판정 보류는 종전 동작(적용) + 단건과 같은 고지다. 세대 사실이 없거나 주택 수가 없으면 판정하지 않는다(종전 동작).
    */
   const clause2Facts = asset.article89Clause2Facts;
-  const clause2Judge = (householdHousingCount: number) =>
+  const clause2Judge = (householdHousingCount: number, knownIds: ReadonlyArray<string> | undefined = deemedInput.knownHouseExclusionHouseIds) =>
     resolveArticle89Clause2(
       {
         ...clause2Facts!,
@@ -461,13 +499,15 @@ export function judgeMixedUseOneHouseExemption(
         propertyType: "housing",
         isOneHousehold: isOneHouseholdForHouseCount,
         householdHousingCount,
-        // §89② 단서 특수주택(이농·국가유산)에 이미 주택 수에서 빠진 행을 다시 쓰지 않는다(NH-12 · V-14).
-        knownHouseExclusionHouseIds: deemedInput.knownHouseExclusionHouseIds,
+        // §89② 단서 특수주택(이농·국가유산)에 이미 주택 수에서 빠진 행을 다시 쓰지 않는다(NH-12 · V-14). 비과세 축만 재고주택 행을 더한다(R1).
+        knownHouseExclusionHouseIds: knownIds,
       },
       presaleRightStartDate,
     );
   const article89Clause2 =
-    clause2Facts && effectiveHouseCount !== undefined ? clause2Judge(effectiveHouseCount) : undefined;
+    clause2Facts && effectiveHouseCount !== undefined
+      ? clause2Judge(effectiveHouseCount, exemptionDeemedInput.knownHouseExclusionHouseIds)
+      : undefined;
   const clause2Excluded = article89Clause2?.status === "excluded";
   const isOneHouseExempt = houseCountOk && meetsOneHouseRequirements && !isUnregistered && !clause2Excluded;
   /**
@@ -521,9 +561,9 @@ export function judgeMixedUseOneHouseExemption(
     }),
   );
   // 4호 미충족 · §155① 취득 선후 — 일반 경로와 같은 문장·같은 게이트(1세대 · 비과세 아님 · 핵심 판정 불성립 — 단건 `coreWouldPass`).
-  if (deemedInput.isOneHousehold && !isOneHouseExempt && !(houseCountOk && meetsOneHouseRequirements && !isUnregistered)) {
+  if (exemptionDeemedInput.isOneHousehold && !isOneHouseExempt && !(houseCountOk && meetsOneHouseRequirements && !isUnregistered)) {
     warnings.push(
-      ...mixedUseUnmetNotices(deemedInput, oneHouseSpecialRules, {
+      ...mixedUseUnmetNotices(exemptionDeemedInput, oneHouseSpecialRules, {
         transferDate,
         oneHouseExemptionProviso: asset.oneHouseExemptionProviso,
       }),
@@ -532,12 +572,12 @@ export function judgeMixedUseOneHouseExemption(
   // 삭제 전 §154①4호 미선택 안내 — 일반 경로와 같은 함수·같은 조건. 1주택은 그대로 내고(Q-3 a), 일시적 2주택·합가는
   //   4호가 성립한다고 채운 반사실 판정이 비과세일 때만 낸다(일반 경로 `rental4hoDecides`와 같은 반사실 입력 · G-5).
   //   미등기는 일반 경로도 내지 않는다.
-  if (deemedInput.isOneHousehold && !isUnregistered) {
-    const rental4hoNotice = rental4hoUndeterminedNotice(deemedInput, oneHouseSpecialRules, isOneHouseExempt, {
+  if (exemptionDeemedInput.isOneHousehold && !isUnregistered) {
+    const rental4hoNotice = rental4hoUndeterminedNotice(exemptionDeemedInput, oneHouseSpecialRules, isOneHouseExempt, {
       rental4hoDecides: () => {
         if (clause2Excluded) return false;
         const proviso = rental4hoFavorableProviso(transferDate);
-        const deemedWith4ho = resolveDeemedOneHouseBy155({ ...deemedInput, oneHouseExemptionProviso: proviso }, oneHouseSpecialRules);
+        const deemedWith4ho = resolveDeemedOneHouseBy155({ ...exemptionDeemedInput, oneHouseExemptionProviso: proviso }, oneHouseSpecialRules);
         return (
           (houseCountOk || deemedWith4ho !== undefined) &&
           meetsOneHouseHoldingResidence({ ...exemptionReqInput, oneHouseExemptionProviso: proviso }, oneHouseSpecialRules.one_house_exemption)
@@ -549,8 +589,8 @@ export function judgeMixedUseOneHouseExemption(
   // 일시적 2주택 · 합가 의제가 깨져 주택 수 축이 서지 않으면 아래 자체 §154① 문장이 나가지 않는다 — 정본 요건 검토표의
   //   미충족 행을 일반 계산기와 같은 문장으로 알린다(`mixed-use-unmet-reason-calc.plan.md` Q-1 a). 위 고지와 같은 사유는 뺀다.
   //   주택 수 축이 서지 않으면 비과세(`isOneHouseExempt`)도 아니다 — 따로 묻지 않는다.
-  if (deemedInput.isOneHousehold && !houseCountOk) {
-    const reviewNotice = mixedUseRequirementReviewNotice(deemedInput, oneHouseSpecialRules, {
+  if (exemptionDeemedInput.isOneHousehold && !houseCountOk) {
+    const reviewNotice = mixedUseRequirementReviewNotice(exemptionDeemedInput, oneHouseSpecialRules, {
       isUnregistered,
       article89Clause2,
     }, warnings);
@@ -564,8 +604,8 @@ export function judgeMixedUseOneHouseExemption(
   //   1주택 단서 근거는 종전 경고 문장(#3380)에서 이 줄로 옮겼다(Q-2 a). §155 의제 경로의 회신 고지(아래)는 경고에 남긴다.
   const exemptBasis = isOneHouseExempt
     ? mixedUseExemptBasis({
-        deemedOneHouseBy155,
-        mergeFacts: deemedInput,
+        deemedOneHouseBy155: exemptionDeemed155,
+        mergeFacts: exemptionDeemedInput,
         rentalResidenceDeemed: rentalResidence?.deemed === true,
         special155Basis: houseCountOkWithoutSpecial155 ? undefined : special155Basis,
         decisiveProviso,
@@ -575,7 +615,7 @@ export function judgeMixedUseOneHouseExemption(
     warnings.push(
       ...deemedPathProvisoNotices([
         decisiveProviso.id,
-        ...deemedAppliedIds(deemedOneHouseBy155),
+        ...deemedAppliedIds(exemptionDeemed155),
         ...(special155Basis !== undefined ? ["155-6-special-house"] : []),
       ]),
     );
@@ -679,7 +719,7 @@ export function judgeMixedUseOneHouseExemption(
     // 단건 `oneHouseJudgmentWarnings`와 같은 leaf·같은 입력(적용 특례 id) — 합가 의제로 열렸으면 「§155④를 적용했습니다」, 아니면 「합가 의제 없이」(D-72).
     mergeRentalNotice:
       rentalResidence?.mergeCarved && isOneHouseExempt && asset.rentalResidenceInput
-        ? mergeRentalCarveoutNotice(asset.rentalResidenceInput, deemedAppliedIds(deemedOneHouseBy155))
+        ? mergeRentalCarveoutNotice(asset.rentalResidenceInput, deemedAppliedIds(exemptionDeemed155))
         : undefined,
     laterLandExemptExcluded,
     extensionLandHeldTooShort,

@@ -24,6 +24,7 @@ import { TRANSFER, TRANSFER_RENTAL_HOUSING } from "./legal-codes/transfer";
 import { MIXED_USE } from "./legal-codes/transfer-mixed-use";
 import type { ParsedRates } from "./transfer-tax-helpers";
 import type { TransferTaxInput } from "./types/transfer.types";
+import { withoutInventoryHouseFlags } from "./transfer-inventory-house-exclusion";
 import type { MixedUseAssetInput } from "./types/transfer-mixed-use.types";
 
 export interface MixedUseRentalResidence {
@@ -52,7 +53,9 @@ const NONE: Omit<MixedUseRentalResidence, "notices"> = { deemed: false, restored
 export function resolveMixedUseRentalResidence(asset: MixedUseAssetInput, parsedRates: ParsedRates): MixedUseRentalResidence | undefined {
   if (!asset.rentalResidenceInput) return undefined;
   // 판정 함수가 보는 자산은 「주택」이다(§154③). 취득일은 ④가 건물 취득일과 같은 값을 싣는다(`transfer-tax-api-mixed-use.ts`).
-  const source: TransferTaxInput = { ...asset.rentalResidenceInput, propertyType: "housing" };
+  // 겸용 ⑳ 판정 결과(`deemed`·`restoredUnits`)는 비과세와 중과 ① 요소가 함께 쓴다 — 재고주택 표지를 벗겨 재고를 「그 밖의 주택」으로 센다
+  //   (중과 주택 수 불변 · 겸용 ⑳×재고의 비과세 반영은 하지 않는다 — 확인 필요). `withoutInventoryHouseFlags` 주석 참조.
+  const source: TransferTaxInput = withoutInventoryHouseFlags({ ...asset.rentalResidenceInput, propertyType: "housing" });
 
   const carved = withMergeRentalCarveout(source);
   if (carved.mergeRentalCarveout) {

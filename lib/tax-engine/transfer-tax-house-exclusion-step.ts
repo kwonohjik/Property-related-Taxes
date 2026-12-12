@@ -16,7 +16,9 @@ import { resolvePopulationDecline71_2FromInput, POP_DECLINE_71_2_ARTICLE } from 
 import type { SpecialHouseExclusionResolution } from "./transfer-reductions/unsold-hybrid-p5";
 import type { TransferTaxInput, CalculationStep } from "./types/transfer.types";
 import type { DeemedOneHouseBasis } from "./types/multi-house-surcharge.types";
-import { INHERITED_GENERAL_HOUSE_SURCHARGE_EXCLUSION_EFFECTIVE_DATE } from "./legal-codes";
+import { INHERITED_GENERAL_HOUSE_SURCHARGE_EXCLUSION_EFFECTIVE_DATE, INVENTORY_HOUSE } from "./legal-codes";
+import { resolveInventoryHouseExclusion } from "./transfer-inventory-house-exclusion";
+import type { InventoryHouseExclusionResult } from "./transfer-inventory-house-exclusion";
 import { qualifiesCulturalHeritageHouse, qualifiesUnavoidableOutsideCapital } from "./transfer-tax-exemption-holding";
 
 /**
@@ -32,9 +34,15 @@ export function collectKnownHouseExclusionIds(sources: {
   hceApplied?: ReadonlyArray<{ houseId?: string }>;
   specialEntries?: ReadonlyArray<{ eligible: boolean; houseId?: string }>;
   inheritedExcludedHouses?: ReadonlyArray<{ houseId: string }>;
+  /**
+   * 재고주택(`isInventoryHouse`) 제외 행 — **비과세 쪽 소비처만** 넘긴다. 중과 15호 ① 요소로 가는 목록에는 넣지 않는다
+   * (중과 주택 수 불변 — `knownHouseExclusionHouseIdsExInventory`).
+   */
+  inventoryExcludedHouses?: ReadonlyArray<{ houseId: string }>;
 }): string[] {
   const ids: string[] = [];
   for (const h of sources.inheritedExcludedHouses ?? []) ids.push(h.houseId);
+  for (const h of sources.inventoryExcludedHouses ?? []) ids.push(h.houseId);
   for (const applied of sources.hceApplied ?? []) if (applied.houseId) ids.push(applied.houseId);
   for (const entry of sources.specialEntries ?? []) if (entry.eligible && entry.houseId) ids.push(entry.houseId);
   return ids;
@@ -110,6 +118,16 @@ export function resolveExemptionHouseCountExclusions(
   const mergeRentalExcluded = mergeRentalRowId ? 1 : 0;
   const specialActExcludedCount = hceApplied.length + specialHouseExclusionDetail.excludedCount + mergeRentalExcluded;
   const popUnconfirmed = popDecline.entries.filter((e) => e.article === POP_DECLINE_71_2_ARTICLE && !e.eligible && e.unconfirmed);
+  /**
+   * 재고주택(집행기준 89-154-5) — 위 모든 제외(조특법·상속·인구감소지역·합가 상대 임대 행)가 이미 뺀 행은 건너뛴다(한 주택은 한 번만).
+   * 비과세 판정 한정 — 중과 주택 수는 불변이라 아래 `knownHouseExclusionHouseIdsExInventory`에는 이 행이 들지 않는다(R1).
+   */
+  const nonInventoryExcludedIds = collectKnownHouseExclusionIds({
+    hceApplied,
+    specialEntries: specialHouseExclusionDetail.entries,
+    inheritedExcludedHouses: inheritedExclusion.excludedHouses,
+  }).concat(mergeRentalRowId ? [mergeRentalRowId] : []);
+  const inventoryExclusion = resolveInventoryHouseExclusion(effectiveInput, new Set(nonInventoryExcludedIds));
   return {
     /** 조특법 §71의2① 후보 중 모름·미답·해석 미확보로 불성립한 것 — 결론을 가를 때만 확인 필요를 알리는 재료 */
     popDecline71_2Unconfirmed: popUnconfirmed.length > 0 ? { reasons: popUnconfirmed.map((e) => e.reason ?? "") } : undefined,
@@ -125,21 +143,24 @@ export function resolveExemptionHouseCountExclusions(
      * 비과세 판정 주택 수에서 뺀 **실효** 총수 = 조특법으로 뺀 수 + 상속 실효 수. 같은 행이 조특법과 상속에 함께 걸려도 한 번만 센다
      * (상속 풀이 조특법 행을 후보에서 이미 뺐다 — `inheritedExclusion`). STEP 0.9·판정 메뉴 명세 `countedForExemption`이 같은 값을 쓴다.
      */
-    exclusionTotal: specialActExcludedCount + inheritedExclusion.excludedCount,
+    exclusionTotal: specialActExcludedCount + inheritedExclusion.excludedCount + inventoryExclusion.excludedCount,
     mergeRentalExcluded,
+    /** 재고주택(`isInventoryHouse`) 제외 — 비과세 판정 한정. `specialActExcludedCount`·`inheritedExclusion`에는 들지 않는다 */
+    inventoryExclusion,
     /**
      * 주택 수에서 빠진 명부 행 id — 채택 출처와 무관하다(§155⑥⑦⑧ 상대방 대조가 이 목록을 본다 · NH-12). 합가 전 구성 판정(PR-3)도
      * 이 목록으로 명부에서 뺄 행을 정한다. 세 출처 중 houseId가 있는 것만, 같은 id는 한 번만 담는다.
+     * **비과세 쪽 소비처 전용** — 재고주택 행을 포함한다. 중과 쪽(15호 ① 요소)은 아래 `…ExInventory`를 쓴다.
      */
     knownHouseExclusionHouseIds: [
-      ...new Set(
-        collectKnownHouseExclusionIds({
-          hceApplied,
-          specialEntries: specialHouseExclusionDetail.entries,
-          inheritedExcludedHouses: inheritedExclusion.excludedHouses,
-        }).concat(mergeRentalRowId ? [mergeRentalRowId] : []),
-      ),
+      ...new Set([...nonInventoryExcludedIds, ...inventoryExclusion.excludedHouses.map((h) => h.houseId)]),
     ],
+    /**
+     * 중과(§167의10①15호 ① 요소) 쪽으로 넘기는 제외 행 id — 재고주택 행을 **뺀** 목록(중과 주택 수 불변 · R1).
+     * 15호 ① 요소의 주택 수(`surcharge15HouseCount`)는 재고를 빼지 않으므로, id만 빼 넘기면 `resolveMergeComposition`이 행 수와 주택 수를
+     * 대조하다 `roster_missing`으로 떨어진다(`merge-composition.ts:226-237`).
+     */
+    knownHouseExclusionHouseIdsExInventory: [...new Set(nonInventoryExcludedIds)],
     ...verifiedSpecialAct15Exclusions(specialHouseExclusionDetail, hceApplied),
   };
 }
@@ -411,6 +432,7 @@ export function runHouseCountExclusionStep(
     hceDetails,
     specialHouseExclusionDetail,
     inheritedExclusion,
+    inventoryExclusion,
     knownHouseExclusionHouseIds,
     popDecline71_2Unconfirmed,
     exclusionTotal: totalExcluded,
@@ -458,6 +480,19 @@ export function runHouseCountExclusionStep(
         specialHouseExclusionDetail.excludedCount,
     ),
   );
+  steps.push(
+    ...buildInventoryExclusionSteps(
+      inventoryExclusion,
+      // 재고주택 제외 진입 시점 주택수 = 원본 − hce − 감면주택 − 상속(풀 순서대로 체이닝)
+      Math.max(
+        effectiveInput.householdHousingCount -
+          hceApplied.length -
+          specialHouseExclusionDetail.excludedCount -
+          inheritedExclusion.excludedCount,
+        0,
+      ),
+    ),
+  );
 
   return {
     exemptionJudgeInput,
@@ -477,5 +512,25 @@ export function runHouseCountExclusionStep(
      */
     houseCountExclusion: { appliedList: hceApplied, new994Detail, unsold989Detail, details: hceDetails },
     inheritedExclusion,
+    /** 재고주택 제외 — 판정 메뉴 명세(`buildOneHouseCountBreakdown`)가 읽는다. 추가 반환일 뿐 세액 불변 */
+    inventoryExclusion,
   };
+}
+
+/**
+ * 재고주택 주택수 제외 → 비과세 판정 산식 step. 근거는 집행기준(행정해석)이라 법령 본문이 정한 것으로 단정하지 않는다.
+ * `before` = 재고 제외 진입 시점 주택수(조특법·상속 제외 후).
+ */
+export function buildInventoryExclusionSteps(result: InventoryHouseExclusionResult, before: number): CalculationStep[] {
+  if (result.excludedCount === 0) return [];
+  return [
+    {
+      label: "재고주택 주택수 제외",
+      formula:
+        `재고주택 ${result.excludedCount}채(주택신축판매업자·부동산매매업자의 재고자산인 주택) — 주택수 ${before} → ${Math.max(before - result.excludedCount, 0)} ` +
+        "(비과세 판정 한정 — 중과 주택수 불변)",
+      amount: 0,
+      legalBasis: INVENTORY_HOUSE.EXEMPTION_BASIS,
+    },
+  ];
 }

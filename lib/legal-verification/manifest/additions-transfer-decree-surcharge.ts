@@ -86,6 +86,17 @@ export const TRANSFER_DECREE_SURCHARGE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // 재고주택(`isInventoryHouse`) — 부동산매매업자 재고자산인 주택은 중과 주택 수에 포함(②3호). 엔진은 이 주택을 중과 주택 수에서 빼지 않는다(비과세 판정 한정 제외).
+    // 주택신축판매업자 재고는 이 호에 문언이 없다(확인 필요). 원문 MST 292131(시행 2026.12.3.) KoreanLaw MCP 실독 2026-12-12. 상수 `INVENTORY_HOUSE.SURCHARGE_COUNT_INCLUDED`.
+    id: "TRANSFER_DECREE.INVENTORY_HOUSE_COUNT_INCLUDED_167_3_2",
+    citation: "소득세법 시행령 §167의3",
+    keywords: [
+      "부동산매매업자가 보유하는 재고자산인 주택",
+      "주택수의 계산에 있어서 이를 포함한다",
+    ],
+    keywordMode: "ALL",
+  },
+  {
     // US-82 · US-85 — 감면주택 중과 배제의 정의 조항: ①3호(조특법 §97·§97의2·§98 감면 임대주택 5년 이상 임대 국민주택) ·
     // ①5호(조특법 §77·§98의2~§98의8·§99~§99의3 감면주택). 엔진 `surchargeExclusionBasis` · `SURCHARGE_EXCLUDED_INCOME_DEDUCTION_IDS`.
     // 원문 MST 290841 실독 2026-11-09.

@@ -234,6 +234,8 @@ export const houseSchema = z.object({
   isApartment: z.boolean().default(false),
   isOfficetel: z.boolean().default(false),
   isUnsoldHousing: z.boolean().default(false),
+  /** ⑫ 재고주택(주택신축판매업자·부동산매매업자의 재고자산인 주택) 표지 — 비과세 주택 수에서만 뺀다(중과 주택 수 불변 · 집행기준 89-154-5). 미전송=아님 */
+  isInventoryHouse: z.boolean().optional(),
   // ⑬ 소형신축·준공후미분양 특례 (§167의3①12가·나목)
   acquisitionPrice: z.number().int().nonnegative().optional(),
   exclusiveArea: z.number().nonnegative().optional(),

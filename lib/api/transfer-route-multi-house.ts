@@ -79,6 +79,8 @@ export function mapHousesToEngine(houses: HouseInput[] | undefined, transferDate
     isApartment: h.isApartment,
     isOfficetel: h.isOfficetel,
     isUnsoldHousing: h.isUnsoldHousing,
+    // ⑭ 재고주택 표지 — boolean pass-through(`false`는 키를 만들지 않는다 — 표지 없음과 같다)
+    ...(h.isInventoryHouse === true ? { isInventoryHouse: true } : {}),
     // ⑬ 소형신축·준공후미분양 특례 (§167의3①12가·나목) — completionDate는 Date 변환
     acquisitionPrice: h.acquisitionPrice,
     exclusiveArea: h.exclusiveArea,

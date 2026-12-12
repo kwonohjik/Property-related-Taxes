@@ -11,6 +11,7 @@ import {
 } from "./one-house-judgment-section-scope";
 import { deriveOneHouseFactsFromHouses } from "./one-house-row-facts";
 import { exemptionCountExcludedHouseIds } from "./temp-two-house-candidate-exclusion";
+import { exemptionCountExcludedHouseIdsExInventory, inventoryCountExcludedHouseIds } from "./temp-two-house-candidate-exclusion";
 import { sameDayExcludedRows } from "./same-day-transfer-notice";
 import { housesOwnedAtTransfer } from "./household-house-count";
 import {
@@ -43,6 +44,9 @@ export function computeOneHouseJudgmentSummary(
   items.push({ label: "세대 보유 주택 수", value: `${deriveJudgmentHouseCount(form)}채` });
   const sameDayOut = sameDayExcludedRows(form.houses, form.transferDate, form.assets?.[0]?.assetKind).length; // 위 주택 수가 명부보다 적은 이유(#40)
   if (sameDayOut > 0) items.push({ label: "같은 날 먼저 양도(§154⑨)로 제외", value: `${sameDayOut}채` });
+  // 재고주택 표지 — 비과세 판정 주택 수에서만 뺀다. 다른 제외로 이미 빠진 행은 세지 않는다(거울 leaf와 같은 기준 · 0채면 줄을 숨긴다).
+  const inventoryOut = inventoryCountExcludedHouseIds(form, exemptionCountExcludedHouseIdsExInventory(form)).size;
+  if (inventoryOut > 0) items.push({ label: "재고주택으로 제외", value: `${inventoryOut}채` });
   if (!judgmentSaleIsHousing(form)) {
     // §89①4호 본문이 「1개」를 요구하는 축 — 양도 대상 포함 수를 그대로 보여준다.
     items.push({ label: "세대 보유 입주권 수", value: `${deriveJudgmentRightCount(form)}개` });

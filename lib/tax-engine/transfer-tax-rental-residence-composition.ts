@@ -171,10 +171,16 @@ export function resolveRentalResidenceComposition(
   const houses = input.houses ?? [];
   if (houses.length === 0) return resolveWithoutRoster(input, generalHouseAcquisitionDate);
   const sellingId = input.sellingHouseId ?? houses[0].id;
-  const others = houses.filter((h) => !h.isLongTermRental && h.id !== sellingId);
+  const ex = resolveExemptionHouseCountExclusions(input, generalHouseAcquisitionDate);
+  /**
+   * 재고주택(`isInventoryHouse`)은 「그 밖의 주택」이 아니다 — 비과세 판정 주택 수에서 빠진 행(집행기준 89-154-5)이다. 이 판정은 중과 ⑳ 의제
+   * (`qualifiesRentalResidenceDeeming`)·중과 임대 호수 되돌림도 부르므로, **중과 쪽 호출부는 `withoutInventoryHouseFlags`로 표지를 벗긴 입력을
+   * 넘긴다**(중과 주택 수 불변 · 재고는 그 밖의 주택으로 센다). 벗긴 입력에서는 `ex.inventoryExclusion`이 비어 종전 동작과 같다.
+   */
+  const inventoryIds = new Set(ex.inventoryExclusion.excludedHouses.map((h) => h.houseId));
+  const others = houses.filter((h) => !h.isLongTermRental && h.id !== sellingId && !inventoryIds.has(h.id));
   if (others.length === 0) return { status: "met", via: "sole" };
 
-  const ex = resolveExemptionHouseCountExclusions(input, generalHouseAcquisitionDate);
   const ownRowIds = new Set(houses.filter((h) => h.isLongTermRental || h.id === sellingId).map((h) => h.id));
   const sa = specialActExclusions(ex, ownRowIds);
   // 조특법 「소유주택으로 보지 아니한다」 제외는 §155 특례가 아니라 중첩 수에 들지 않는다(3686·0198).

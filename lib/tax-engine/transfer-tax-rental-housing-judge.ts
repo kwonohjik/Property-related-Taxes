@@ -35,6 +35,7 @@ import type { OneHouseJudgment } from "./one-house/types";
 import { revokeOneHouseExemption } from "./one-house/revoke-exemption";
 import { resolveRentalResidenceComposition, type RentalResidenceComposition } from "./transfer-tax-rental-residence-composition";
 import { isAddendumTransitionEffective } from "./data/rental-155-20-era";
+import { withoutInventoryHouseFlags } from "./transfer-inventory-house-exclusion";
 
 /**
  * §155⑳ 시나리오 B(임대→거주 전환 PHRP) 여부 — STEP 1a 전액 비과세 조기 반환 억제 게이트.
@@ -399,7 +400,8 @@ export function surchargeDeemingHouseCount(
   count: number,
 ): number {
   const restore = rentalUnitsToRestore({
-    effectiveInput: workingInput,
+    // 중과 쪽 ⑳ 구성 판정은 재고주택을 일반 행으로 본다(R1 — 중과 주택 수 불변)
+    effectiveInput: withoutInventoryHouseFlags(workingInput),
     parsedRates,
     generalHouseAcquisitionDate,
     judgeHouseCount: count,

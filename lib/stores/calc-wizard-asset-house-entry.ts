@@ -20,6 +20,11 @@ export interface HouseEntry {
   isOfficetel: boolean;
   isUnsoldHousing: boolean;
   /**
+   * 재고주택(주택신축판매업자·부동산매매업자의 재고자산인 주택) 표지 — **중과에서 빼지 않는** 비과세 전용 표지다. 1세대1주택 비과세(§89①3호) 판정의 주택 수에서만
+   * 빠지고(집행기준 89-154-5) 다주택 중과 주택 수에는 그대로 산입된다. 엔진 `HouseInfo.isInventoryHouse`와 같은 이름·같은 뜻. 미설정 = 재고주택 아님.
+   */
+  isInventoryHouse?: boolean;
+  /**
    * 소득세법 시행령 §154⑨ — 이 주택도 **현재 양도하는 주택과 같은 날 양도**한다(표시). 같은 날 판 주택을 서로의 명부에 넣을 때 쓴다.
    * 의미·두 단계는 `lib/calc/same-day-transfer-order.ts`. 같은 날 **증여**한 주택은 대상이 아니다. 엔진은 모른다(④가 행을 빼서 보낸다).
    */

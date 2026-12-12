@@ -355,6 +355,13 @@ export interface HouseInfo {
    * 명부 행 ⑥ 주택 수 제외의 확인된 5호 조문 선언도 엔진이 이 값으로 싣는다(`surcharge-tax-incentive-house-link.ts` — 결정 #16).
    */
   isUnsoldHousing: boolean;
+  /**
+   * 재고주택(주택신축판매업자·부동산매매업자의 재고자산인 주택) 표지 — **1세대1주택 비과세(§89①3호) 판정의 주택 수에서만** 뺀다
+   * (집행기준 89-154-5 — 상수 `INVENTORY_HOUSE` 주석). 다주택 중과 주택 수에는 **그대로 산입**한다(부동산매매업자 재고는 영 §167의3②3호가
+   * 「포함한다」 — 주택신축판매업자 재고의 중과 처리는 문언이 없어 확인 필요). 판정 STEP 0.9가 이 값으로 명부 행을 뺀다
+   * (`resolveInventoryHouseExclusion`). 중과 엔진은 이 값을 읽지 않는다. 미설정 = 재고주택 아님.
+   */
+  isInventoryHouse?: boolean;
   // ── 소형 신축/미분양 (⑬) ──
   /**
    * 취득가액(원) — 소형 신축주택 가액기준 판정용.

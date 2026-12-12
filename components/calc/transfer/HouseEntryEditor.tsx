@@ -30,6 +30,7 @@ import { HouseEntrySpecialExclusionSection } from "@/components/calc/transfer/Ho
 import { HouseEntryOneHouseFactsSection } from "@/components/calc/transfer/HouseEntryOneHouseFactsSection";
 import { HouseEntryCountExclusionSection } from "@/components/calc/transfer/HouseEntryCountExclusionSection";
 import { HouseEntrySameDaySection } from "@/components/calc/transfer/HouseEntrySameDaySection";
+import { HouseEntryInventorySection } from "@/components/calc/transfer/HouseEntryInventorySection";
 import { HouseEntryBasicInfoSection } from "@/components/calc/transfer/HouseEntryBasicInfoSection";
 import type { HouseEntry } from "@/lib/stores/calc-wizard-store";
 import { HouseEntryMergeOriginBlock } from "@/components/calc/transfer/HouseEntryMergeOriginBlock";
@@ -92,6 +93,11 @@ interface Props {
    * 입주권 양도(§89①4호)에는 이 순서 규정이 닿지 않아 열지 않는다.
    */
   sameDayEnabled?: boolean;
+  /**
+   * ⑦ 「재고주택」 칸을 연다 — `inventoryHouseApplies(양도 자산 종류)`(조합원입주권 양도에는 닫는다). ④ 전송·거울 leaf와 같은 술어를 호출부가 넘긴다.
+   * 중과 안내 문구는 `hideSurchargeInputs`로 갈린다(1세대1주택 판정 메뉴는 중과를 판정하지 않는다).
+   */
+  inventoryEnabled?: boolean;
   /**
    * 이 행에 신규 주택 **취득 경위** 질문을 연다(§155① — 양도 주택보다 나중에 취득한 행 · 결정 #43). 호출부가
    * `newHouseOriginQuestionVisible`로 정한다 — 두 화면 모두 같은 술어다.
@@ -484,6 +490,7 @@ export function HouseEntryEditor({
   householdGiftEnabled = false,
   hideSurchargeInputs = false,
   sameDayEnabled = false,
+  inventoryEnabled = false,
   newHouseOriginEnabled = false,
   popDeclineEnabled = false,
   sellingAcquisitionDate,
@@ -541,6 +548,8 @@ export function HouseEntryEditor({
       {countExclusionEnabled && (
         <HouseEntryCountExclusionSection house={house} onUpdate={onUpdate} transferDate={transferDate} />
       )}
+      {/* ⑦ 재고주택 — 비과세 판정 주택 수에서만 빼는 표지(중과 주택 수 불변). ⑥과 같이 「주택 수 제외」 계열이라 바로 뒤에 둔다. */}
+      {inventoryEnabled && <HouseEntryInventorySection house={house} onUpdate={onUpdate} hideSurchargeInputs={hideSurchargeInputs} />}
       {/* ⑥′ 조특법 §71의2① 인구감소지역주택 — 선언이 아니라 명부에서 도출하는 의제라 토글 없이 과거 사실만 받는다(결정 #42) */}
       {popDeclineBlockShown && (
         <HouseEntryPopDeclineBlock house={house} onUpdate={onUpdate} sellingAcquisitionDate={sellingAcquisitionDate} />

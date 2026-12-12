@@ -99,6 +99,8 @@ function structureHolds(raw: TransferTaxInput): { rentalRowId?: string } | undef
   // 3중첩 불허(서면-2022-법규재산-4283). 조특법 §99의4·§98의9 「소유주택으로 보지 아니한다」 제외(`hceApplied`)는 §155 특례가 아니라
   //   중첩 수에 들지 않는다 — ⑳ 세대 구성 규칙(`transfer-tax-rental-residence-composition.ts` · 3686·0198)과 같다(사용자 결정 Q-22 (b)).
   //   상속주택 제외·보유 감면주택 선언(인구감소지역 포함)은 그대로 막는다(Q-22 — 따로 확인).
+  // 재고주택(`isInventoryHouse`)은 일부러 보지 않는다 — 위 `householdHousingCount` 가드가 원시 주택 수(재고 포함)로 세어 재고가 있는 세대는 이미 구조 불성립이다
+  //   (보수적 유지 · 재고×합가 상대 임대 카브아웃은 열지 않는다 — 확인 필요).
   if (ex.specialHouseExclusionDetail.excludedCount + ex.inheritedExclusion.excludedCount > 0) return undefined;
   return deemsWithoutRental(input, roster.rentalRowId) ? { rentalRowId: roster.rentalRowId } : undefined;
 }

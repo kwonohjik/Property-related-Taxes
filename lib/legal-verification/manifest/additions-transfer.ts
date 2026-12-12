@@ -69,6 +69,14 @@ export const TRANSFER_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // 재고주택(`INVENTORY_HOUSE.INCOME_ACT_19`) — §19는 사업소득의 **정의 조문**이다. 「재고」·「주택 수 제외」 문언은 없다 — 제외의 직접 근거는 집행기준 89-154-5(행정해석).
+    // 아래 키워드는 주택신축판매업(건설업)·부동산매매업(부동산업)이 사업소득 업종에 드는지만 대조한다. KoreanLaw MCP 현행 본문(시행 2026.7.1.) 실독 2026-12-12.
+    id: "TRANSFER.INVENTORY_HOUSE_BUSINESS_INCOME_19",
+    citation: "소득세법 §19",
+    keywords: ["건설업에서 발생하는 소득", "부동산업에서 발생하는 소득"],
+    keywordMode: "ALL",
+  },
+  {
     id: "TRANSFER.DIVIDEND_INCOME",
     citation: "소득세법 §17",
     keywords: ["배당소득", "의제배당", "잉여금의 배당 또는 분배금", "수익분배의 성격"],
