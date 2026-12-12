@@ -251,6 +251,7 @@ export function GiftRowEditor({
   // 영리법인 행에는 모드 라디오·과세표준 칸이 없다(GiftTaxBaseModeBlock 게이트) — 옛 저장분에 남은 「직접 입력」 모드도 함께 지운다(IG-065).
   // 과세표준 없이 모드만 남은 행(IG-065 전 자연인 「직접 입력」 행을 법인으로 바꾼 저장분)도 지운다 — 남으면 ⑧ 「직접 입력 모드」에 막힌다.
   // 불변식: 영리법인 patch는 computeTaxPatch 영리법인 분기의 giftTaxBase·priorGiftTaxBaseInputMode 정리와 같아야 한다.
+  // 엔진 입력의 영리법인 과세표준은 이 편집기를 거치지 않은 행도 ④ 정제본(`applyCorporateGiftTaxBase`)이 가액으로 정리한다(별건 Q) — 여기는 store 값을 맞춘다.
   const staleTaxBaseReset: Partial<PriorGift> = showGiftPhaseA
     ? {}
     : isCorporate

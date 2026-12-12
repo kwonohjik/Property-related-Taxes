@@ -438,7 +438,7 @@ describe("[N] 영리법인 이력 행 — 가액을 고치면 불러온 과세�
     expect(inhFinalTax([row], 20 * EOK, HEIRS_C)).toBe(67_415_000);
   });
 
-  it("옛 저장분 잔재 — 영리법인 행에 「직접 입력」 모드가 남은 경우도 비운다(영리법인 행에는 모드 라디오·과세표준 칸이 없다): 토지 5억 6,790,000 → 18,430,000", async () => {
+  it("옛 저장분 잔재 — 영리법인 행에 「직접 입력」 모드가 남은 경우도 비운다(영리법인 행에는 모드 라디오·과세표준 칸이 없다): 토지 5억 18,430,000(편집기를 거치지 않은 행도 ④가 같은 값 — 별건 Q, 수정 전 6,790,000)", async () => {
     const legacy = { ...corpHistoryRow(), doneeId: "corp-1", corporateGiftComputedTax: 33_000_000, priorGiftTaxSource: "manual", priorGiftTaxBaseInputMode: "manual" } as PriorGift;
     expect(legacy.giftTaxBase).toBe(2.5 * EOK);
     const on = vi.fn();
@@ -450,7 +450,9 @@ describe("[N] 영리법인 이력 행 — 가액을 고치면 불러온 과세�
     expect(row.giftTaxBase).toBeUndefined();
     expect(row.priorGiftTaxBaseInputMode).toBeUndefined();
     expect(row.corporateGiftComputedTax).toBe(33_000_000);
-    expect(inhFinalTax([{ ...legacy, giftAmount: 3.1 * EOK }], 5 * EOK, HEIRS_C)).toBe(6_790_000);
+    // 별건 Q(2026-12-12): ④ 정제본(normalizeInheritancePriorGifts)이 영리법인 행 과세표준을 가액으로 둬, 편집기를 거치지 않은 행(2.5억 잔재)도
+    // 편집기가 비운 행과 같은 값이다(종전 6,790,000 — 이 단언이 별건 N 수정 전 동작의 대조군이었다).
+    expect(inhFinalTax([{ ...legacy, giftAmount: 3.1 * EOK }], 5 * EOK, HEIRS_C)).toBe(18_430_000);
     expect(inhFinalTax([row], 5 * EOK, HEIRS_C)).toBe(18_430_000);
   });
 
@@ -458,7 +460,8 @@ describe("[N] 영리법인 이력 행 — 가액을 고치면 불러온 과세�
     // IG-065(de7418719, 2026-09-11) 전 computeTaxPatch 영리법인 분기는 과세표준만 비우고 모드는 남겼다. ⑩a를 직접 친 행은
     // computeTaxPatch가 조기 반환하므로 가액 onChange의 staleTaxBaseReset이 모드를 비워야 한다(리뷰 지적 — 과세표준 유무와 무관).
     const legacy = { ...corpHistoryRow(), doneeId: "corp-1", giftTaxBase: undefined, corporateGiftComputedTax: 33_000_000, priorGiftTaxSource: "manual", priorGiftTaxBaseInputMode: "manual" } as PriorGift;
-    expect(inhFinalTax([{ ...legacy, giftAmount: 3.1 * EOK }], 5 * EOK, HEIRS_C)).toMatch(/^⑧ 직접 입력 모드/);
+    // 별건 Q(2026-12-12): ④ 정제본이 영리법인 행의 모드·과세표준을 정리하므로 ⑧ 「직접 입력 모드」 차단이 편집기 없이도 풀린다(종전 차단).
+    expect(inhFinalTax([{ ...legacy, giftAmount: 3.1 * EOK }], 5 * EOK, HEIRS_C)).toBe(18_430_000);
     const on = vi.fn();
     render(<Harness heirs={HEIRS_C} initial={[legacy]} onChange={on} />);
     const d = await open();
@@ -484,13 +487,12 @@ describe("[N] 영리법인 이력 행 — 가액을 고치면 불러온 과세�
     expect(inhFinalTax([row], 20 * EOK, HEIRS_C)).toBe(67_415_000);
   });
 
-  it("한계(고정): 같은 금액 3억을 지웠다 다시 쳐도 onChange가 돌아 비운다(토지 5억 6,790,000 → 16,490,000) — 한 번도 고치지 않은 이력 행은 불러온 과세표준(자연인 §53 공제 뒤 2.5억)이 남는다", async () => {
-    // 범위 밖(별건 K2): asCorporate 불러오기(candidateToPriorGift)가 giftTaxBase에 자연인 §53 공제 뒤 ⑤를 넣는다. 고치지 않은 행은 그 값이
-    // 남아(토지 5억 0 · 비우면 9,700,000) 가액을 고친 행(가액 기준)과 기준이 다르다. 같은 금액이라도 가액 칸 onChange가 돌면 비워진다
-    // (자연인 K4-1 행과 같은 성질). jsdom은 같은 값 change를 onChange로 보내지 않아 지우는 중간값을 거친다.
+  it("별건 Q: 한 번도 고치지 않은 이력 행도 ④가 과세표준을 가액으로 정제한다 — 토지 5억 9,700,000(수정 전 0) · 같은 금액 재입력도 같은 값(토지 5억 16,490,000, 수정 전 6,790,000 → 16,490,000)", async () => {
+    // asCorporate 불러오기(candidateToPriorGift)가 giftTaxBase에 자연인 §53 공제 뒤 ⑤를 넣는다. 영리법인에는 §53 공제가 없어(§53 「거주자가」)
+    // 그 값이 §24 3호에 받을 수 없는 공제를 만들었다(토지 5억 0 · 가액 기준 9,700,000). store 값은 그대로이고 ④ 정제본만 바꾼다.
     const untouched = { ...corpHistoryRow(), doneeId: "corp-1" };
     expect(untouched.giftTaxBase).toBe(2.5 * EOK);
-    expect(inhFinalTax([untouched], 5 * EOK, HEIRS_C)).toBe(0);
+    expect(inhFinalTax([untouched], 5 * EOK, HEIRS_C)).toBe(9_700_000);
     expect(inhFinalTax([{ ...untouched, giftTaxBase: undefined }], 5 * EOK, HEIRS_C)).toBe(9_700_000);
     const on = vi.fn();
     render(<Harness heirs={HEIRS_C} initial={[corpHistoryRow()]} onChange={on} />);
@@ -504,7 +506,7 @@ describe("[N] 영리법인 이력 행 — 가액을 고치면 불러온 과세�
     const row = last(on)[0];
     expect(row).toMatchObject({ giftAmount: 3 * EOK, corporateGiftComputedTax: 33_000_000 });
     expect(row.giftTaxBase).toBeUndefined();
-    expect(inhFinalTax([before], 5 * EOK, HEIRS_C)).toBe(6_790_000);
+    expect(inhFinalTax([before], 5 * EOK, HEIRS_C)).toBe(16_490_000);
     expect(inhFinalTax([row], 5 * EOK, HEIRS_C)).toBe(16_490_000);
   });
 

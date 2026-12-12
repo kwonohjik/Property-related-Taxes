@@ -369,12 +369,32 @@ export function applySpecialPriorGiftTaxMigration(gifts: PriorGift[]): PriorGift
 }
 
 /**
+ * 영리법인 행의 과세표준 = 증여재산가액 (엔진 전달용 정제 — store 불변, RO2612 별건 Q).
+ *
+ * 이력에서 영리법인으로 옮긴 행(`candidateToPriorGift` asCorporate)은 불러온 자연인 증여세의 합산 ⑤(§53 공제 뒤 값)를 `giftTaxBase`로
+ * 갖는다. 영리법인에는 §53 공제가 없다(§53 「거주자가 … 증여를 받은 경우」, §2 8호 거주자=사람) — 영리법인 수증분의 과세표준 상당액은
+ * 가액이다(§55①4호, 감정평가 수수료가 없는 경우). 그 값이 남으면 §24 3호 「공제받은 금액」(`computePriorGiftDeductionForLimit`:
+ * 가액 − 과세표준)이 받을 수 없는 공제를 만든다(사용자 결정 N-1과 같은 근거 — 한 번도 고치지 않은 행·편집기를 거치지 않은 옛 저장분
+ * 포함). 엔진의 `giftTaxBase ?? giftAmount` fallback 값과 같고, 결과 화면이 「자동 도출(§53)」(자연인 라벨) 대신 가액을 보이게 값으로 둔다.
+ * 영리법인 행에는 과세표준·산정 방식을 고칠 칸이 없으므로(GiftTaxBaseModeBlock `!isCorporate` 게이트) 사용자가 정한 값이 있을 수 없다.
+ * 모드 플래그도 함께 비운다 — 옛 저장분의 「직접 입력」 모드는 이 행에서 설정·해제할 수 없다(IG-065).
+ */
+export function applyCorporateGiftTaxBase(gifts: PriorGift[]): PriorGift[] {
+  return gifts.map((g) =>
+    g.beneficiaryType === "corporate" &&
+    (g.giftTaxBase !== g.giftAmount || g.priorGiftTaxBaseInputMode !== undefined)
+      ? { ...g, giftTaxBase: g.giftAmount, priorGiftTaxBaseInputMode: undefined }
+      : g,
+  );
+}
+
+/**
  * 상속세 사전증여 — 엔진 입력(④ buildInput)과 결과 화면·PDF가 함께 쓰는 정제본 (store 불변).
- * 영리법인 산출세액 상당액 fallback → 특례 행 예전 일반 산식 자동값 교체. 두 곳이 다른 값을 읽으면 결과 명세의 기납부
+ * 영리법인 산출세액 상당액 fallback·과세표준 → 특례 행 예전 일반 산식 자동값 교체. 두 곳이 다른 값을 읽으면 결과 명세의 기납부
  * 증여세 칸과 §28·§30의5⑩ 공제가 어긋난다.
  */
 export function normalizeInheritancePriorGifts(gifts: PriorGift[]): PriorGift[] {
-  return applySpecialPriorGiftTaxMigration(applyCorporateGiftTaxFallback(gifts));
+  return applySpecialPriorGiftTaxMigration(applyCorporateGiftTaxBase(applyCorporateGiftTaxFallback(gifts)));
 }
 
 /**
