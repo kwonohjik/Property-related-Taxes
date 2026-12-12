@@ -12,10 +12,7 @@ import type { GiftTaxResult, EstateItem, PriorGift } from "@/lib/tax-engine/type
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { TransferTaxResult } from "@/lib/tax-engine/types/transfer.types";
 import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
-import { BurdenedTransferTaxResultCard } from "@/components/calc/results/BurdenedTransferTaxResultCard";
 import { giftBurdenedNotOneHouseholdNotice } from "@/lib/calc/gift-burdened-household-notice";
-import { BurdenedStockTransferTaxResultCard } from "@/components/calc/results/BurdenedStockTransferTaxResultCard";
-import { BurdenedGiftComparisonCard } from "@/components/calc/results/BurdenedGiftComparisonCard";
 import { GiftSimultaneousResultSections } from "@/components/calc/results/GiftSimultaneousResultSections";
 import { DisclaimerBanner } from "@/components/calc/shared/DisclaimerBanner";
 import { GiftPenaltyStreamsCard } from "@/components/calc/results/GiftPenaltyStreamsCard";
@@ -24,7 +21,6 @@ import { FilingPenaltyDetailCard } from "@/components/calc/results/shared/Filing
 import { LatePaymentPenaltyDetailCard } from "@/components/calc/results/shared/LatePaymentPenaltyDetailCard";
 import { LoginPromptBanner } from "@/components/calc/shared/LoginPromptBanner";
 import { TaxCreditBreakdownCard } from "@/components/calc/TaxCreditBreakdownCard";
-import { GenerationSkipSurchargeBreakdownCard } from "@/components/calc/results/GenerationSkipSurchargeBreakdownCard";
 import { GiftTaxFilingFormTable } from "@/components/calc/results/GiftTaxFilingFormTable";
 import { BoBesshiGiftSection } from "@/components/calc/results/BusinessOpportunityBesshiSection";
 import { buppyo1CurrentGiftResults } from "@/lib/calc/gift-valuation-besshi";
@@ -67,7 +63,9 @@ import { generateResultPdf } from "@/lib/pdf/generate-result-pdf";
 import { buildGiftPdfInputData } from "@/lib/pdf/inheritance-gift-pdf-input";
 import { formatIsoStamp } from "@/lib/utils/file-download";
 import { GIFT_PRINT_SECTIONS } from "@/lib/print/gift-print-sections";
-import { GIFT } from "@/lib/tax-engine/legal-codes/inheritance-gift";
+import { GiftBurdenedAndGenSkipSections } from "@/components/calc/results/GiftBurdenedAndGenSkipSections";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { isOrdinaryGiftStreamEmpty, ORDINARY_STREAM_EMPTY_NOTICE } from "@/lib/calc/gift-ordinary-stream-empty";
 
 // ============================================================
 // 메인 컴포넌트
@@ -231,8 +229,10 @@ export function GiftTaxResultView({
   // 분납 카드 — 2019+ 명의신탁 몫(실제소유자 납부)은 수증자 몫과 따로 그린다(gift-penalty-streams.ts)
   const nomineeShare = result.penaltyStreams?.find((x) => x.key === "nominee_trust");
   const penaltyTotal = (result.totalPayableWithPenalty ?? result.finalTax) - result.finalTax;
+  // 이관 항목이 전부 증여의제이익(§55①2호)이고 사전증여가 없으면 별지 제10호 금액이 전부 0원 — 표 대신 안내(Q-1)
+  const ordinaryStreamEmpty = isOrdinaryGiftStreamEmpty(estateItems, priorGifts.length);
   const hasFilingFormTable =
-    result.filingFormRows && result.filingFormRows.length > 0;
+    result.filingFormRows && result.filingFormRows.length > 0 && !ordinaryStreamEmpty;
 
   // 선택 항목 PDF 다운로드 — 클라이언트 react-pdf 생성 (로컬 데이터 기반).
   async function handlePrintPdf(pdfSections: string[]) {
@@ -334,6 +334,12 @@ export function GiftTaxResultView({
         </PrintSection>
       )}
 
+      {ordinaryStreamEmpty && (
+        <ToneCard tone="sky" className="print:hidden">
+          <p data-testid="filing-form-10-empty-notice" className="text-xs">{ORDINARY_STREAM_EMPTY_NOTICE}</p>
+        </ToneCard>
+      )}
+
       {/* §45의4 사업기회 — 별지 제10호의4서식(당초 신고). 세액 칸은 항목이 이것 하나일 때만 채운다 */}
       {boItem?.businessOpportunityDetail && (
         <PrintSection id="filing-form-10-4" selectedIds={selectedPrintIds}>
@@ -375,89 +381,17 @@ export function GiftTaxResultView({
         </PrintSection>
       )}
 
-      {/* 부담부증여 양도소득세 (소득세법 §88 · 소령 §159) — 계산 실패 배너도 같은 섹션(RO2612 print-wiring-04) */}
-      {(transferTaxError || transferTaxResults.length > 0) && (
-        <PrintSection id="burdened-transfer-tax" selectedIds={selectedPrintIds}>
-          {transferTaxError && (
-            <div className="border border-amber-300 dark:border-amber-600 bg-amber-50 dark:bg-amber-900/20 rounded-xl px-4 py-3 text-sm text-amber-800 dark:text-amber-200 whitespace-pre-line">
-              ⚠ {transferTaxError}
-            </div>
-          )}
-          {transferTaxResults.length > 0 && (
-            <BurdenedTransferTaxResultCard
-              transferTaxResults={transferTaxResults}
-              transferDate={giftDate}
-              notices={burdenedTransferNotices}
-            />
-          )}
-        </PrintSection>
-      )}
-
-      {/* 주식 부담부증여 양도소득세 (소득세법 §88 · 소령 §159) */}
-      {stockTransferTaxResults.length > 0 && (
-        <PrintSection id="burdened-stock-transfer-tax" selectedIds={selectedPrintIds}>
-          <BurdenedStockTransferTaxResultCard
-            stockTransferTaxResults={stockTransferTaxResults}
-          />
-        </PrintSection>
-      )}
-
-      {/* 세부담 비교 — 단순증여 vs 부담부증여 (증여세 + 양도세). 양도세 성공 시에만 */}
-      {simpleGiftResult != null &&
-        (transferTaxResults.length > 0 || stockTransferTaxResults.length > 0) &&
-        !transferTaxError && (
-          <PrintSection id="burdened-gift-comparison" selectedIds={selectedPrintIds}>
-            <BurdenedGiftComparisonCard
-              simpleGiftResult={simpleGiftResult}
-              giftResult={result}
-              transferTaxResults={transferTaxResults}
-              stockTransferTaxResults={stockTransferTaxResults}
-              hasUncoveredDebtAsset={
-                estateItems.filter((it) => (it.assumedDebtForGift ?? 0) > 0)
-                  .length > transferTaxResults.length + stockTransferTaxResults.length
-              }
-            />
-          </PrintSection>
-        )}
-
-      {/* §57① 단서 적용 — 세대생략 할증 배제 안내 (donorGroup=B이지만 단서로 할증 0인 경우)
-          선택 출력: 할증 산출근거와 같은 gen-skip-surcharge 섹션으로 편입 (availablePrintIds 가드 동기화) */}
-      {result.generationSkipProvisoApplied === true && (
-        <PrintSection id="gen-skip-surcharge" selectedIds={selectedPrintIds}>
-          <div className="border border-rose-200 rounded-xl bg-rose-50/30 px-4 py-3 text-sm text-rose-700 dark:text-rose-300 dark:bg-rose-950/40">
-            세대생략 할증과세 배제 (상증법 §57① 단서) — 증여자의 최근친 직계비속(부·모) 사망으로 인해
-            세대생략 할증(30%·40%)이 적용되지 않습니다.
-          </div>
-        </PrintSection>
-      )}
-
-      {/* §57 세대생략 할증과세 산출근거 — 그룹 B 조부모→손자녀 시만 활성.
-          ⑦은 detail 자신의 ⑬ − ⑫(= 일반 증여재산 ⑦, §45의5② 한도 전)이다. 결과의 computedTax는
-          합산배제분(§41의3·§41의5)까지 더한 값이라 ⑧·⑬ 산식이 성립하지 않았다(RO2612 view-gift-03).
-          §45의5② 한도가 걸리면 핵심 결과 카드의 산출세액·할증은 한도 후 값이라 이 카드(한도 전)와 다르다 → 안내. */}
-      {result.generationSkipSurchargeDetail && (
-        <PrintSection id="gen-skip-surcharge" selectedIds={selectedPrintIds}>
-        {result.aggregationExcludedDetail && (
-          <p className="mb-1 px-1 text-xs text-muted-foreground">
-            아래 할증 산출근거는 일반 증여재산분입니다. 합산배제증여재산분 할증은 「합산배제증여재산 — 개별 건별 과세」 카드에 있습니다.
-          </p>
-        )}
-        {result.appliedLaws.includes(GIFT.SPECIFIC_CORP_LIMIT) && (
-          <p className="mb-1 px-1 text-xs text-muted-foreground">
-            {`아래 할증 산출근거는 ${GIFT.SPECIFIC_CORP_LIMIT} 한도 적용 전 금액입니다. 한도 적용 후 산출세액·세대생략 할증은 위 결과 카드의 값입니다.`}
-          </p>
-        )}
-        <GenerationSkipSurchargeBreakdownCard
-          detail={result.generationSkipSurchargeDetail}
-          computedTax={
-            result.generationSkipSurchargeDetail.totalComputedTaxWithSurcharge -
-            result.generationSkipSurchargeDetail.additionalSurcharge
-          }
-          priorAddedTaxBase={result.priorGiftCreditDetail?.priorAddedTaxBase}
-          aggregatedTaxBase={result.priorGiftCreditDetail?.aggregatedTaxBase}
-        />
-        </PrintSection>
-      )}
+      <GiftBurdenedAndGenSkipSections
+        result={result}
+        estateItems={estateItems}
+        giftDate={giftDate}
+        selectedPrintIds={selectedPrintIds}
+        transferTaxResults={transferTaxResults}
+        transferTaxError={transferTaxError}
+        stockTransferTaxResults={stockTransferTaxResults}
+        simpleGiftResult={simpleGiftResult}
+        burdenedTransferNotices={burdenedTransferNotices}
+      />
 
       {/* 세액공제 상세 — §28·§69 산출근거 펼침 (priorGiftCreditDetail + computedTax 전달).
           카드는 일반 증여분 공제(creditDetail)만 그린다 → 렌더 술어·⑦·세액 기준도 일반 증여분으로 맞춘다(RO2612 view-gift-05). */}

@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { captureSessionHandoff, readSessionHandoff } from "./_helpers/session-handoff";
+import { calcAndWaitResult } from "./_helpers/tax-flow";
 
 /** E2E: §45의3 일감몰아주기 증여의제 — 교재 사례4 종합. 갑 20,520,000 + 을 16,200,000 = 36,720,000. */
 
@@ -135,6 +136,15 @@ test("§45의3 일감몰아주기 사례4 roster 전체 → 36,720,000", async (
   expect(payload.giftItems[0].isAggregationExcludedGift).toBe(true);
   expect(payload.giftItems[0].aggregationExcludedClass).toBe("deemed_profit");
   expect(payload.simultaneousGifts).toBeUndefined();
+
+  // ── 증여세 결과: 이관 항목(증여의제이익)뿐이라 일반 증여분 별지 제10호는 0원 표 대신 안내 한 줄 ──────
+  await page.locator("select").first().selectOption("other");
+  await page.getByRole("button", { name: /^다음/ }).click(); // → 증여재산
+  await page.getByRole("button", { name: /^다음/ }).click(); // → 비과세·합산
+  await page.getByRole("button", { name: /^다음/ }).click(); // → 공제·세액공제
+  await calcAndWaitResult(page, { taxType: "gift" });
+  await expect(page.getByTestId("filing-form-10-empty-notice")).toBeVisible();
+  await expect(page.getByTestId("besshi10-0-㊱")).toHaveCount(0);
 });
 
 /**
