@@ -51,8 +51,8 @@ export function DeductionBesshiPdfButtons({ bp3, b5, b1, deathDate }: Props) {
       className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 no-underline transition-colors hover:bg-slate-100 print:hidden"
       data-testid="deduction-besshi-pdf-button"
     >
-      {({ loading, error }) =>
-        loading ? "PDF 생성 중..." : error ? "⚠ PDF 오류" : "📄 별지(부표3·5호·1호) PDF"
+      {({ loading, error, url }) =>
+        error ? "⚠ PDF 오류" : loading || !url ? "PDF 생성 중..." : "📄 별지(부표3·5호·1호) PDF"
       }
     </PDFDownloadLink>
   );

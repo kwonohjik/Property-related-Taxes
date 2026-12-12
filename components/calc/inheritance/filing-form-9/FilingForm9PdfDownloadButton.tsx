@@ -108,8 +108,8 @@ export function FilingForm9PdfDownloadButton({
       className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 no-underline transition-colors hover:bg-slate-100 print:hidden"
       data-testid="ff9-pdf-button"
     >
-      {({ loading, error }) =>
-        loading ? "PDF 생성 중..." : error ? "⚠ PDF 오류" : "📄 별지9호 PDF"
+      {({ loading, error, url }) =>
+        error ? "⚠ PDF 오류" : loading || !url ? "PDF 생성 중..." : "📄 별지9호 PDF"
       }
     </PDFDownloadLink>
   );
