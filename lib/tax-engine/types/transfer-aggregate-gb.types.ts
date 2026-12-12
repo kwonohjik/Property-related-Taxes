@@ -83,12 +83,18 @@ export type GbBundledAssetDetail = import("../general-building-valuation").Gener
 };
 
 /**
- * 지분 분할(축 B) 지분 하나의 결과 카드 블록 재료 — §100③ 판정 · §163⑨ 상속 표지 · 의제취득일 전 ①②③.
+ * 지분 분할(축 B) 지분 하나의 결과 카드 블록 재료 — §100③ 판정 · §163⑨ 상속 표지 · 의제취득일 전 ①②③ · §99-164-10 환산주택가격.
  * 지분마다 취득원인·평가액이 달라 물건 상세 한 벌에 실을 수 없다(`gb-fractional-result-blocks.plan.md` D-1).
+ * 환산주택가격은 최초공시 3필드가 물건-수준이어도 **분자(취득당시 기준시가)가 지분-수준**이라 지분마다 값이 갈린다.
  */
 export type GbShareBlockEcho = Pick<
   import("../general-building-valuation").GeneralBuildingOutput,
-  "saleSplitJudgment" | "acquisitionByInheritance" | "buildingAcquisitionByInheritance" | "preDeemedAcquisition" | "preDeemedPurchase"
+  | "saleSplitJudgment"
+  | "acquisitionByInheritance"
+  | "buildingAcquisitionByInheritance"
+  | "preDeemedAcquisition"
+  | "preDeemedPurchase"
+  | "convertedHousing"
 > & {
   /** 지분 이름 — 카드 라벨 머리(`tagGbCards`)와 같은 값(「자산 1」). */
   label: string;

@@ -374,6 +374,8 @@ export function assembleShareDetail(
       ...(blockSrc.buildingAcquisitionByInheritance ? { buildingAcquisitionByInheritance: true } : {}),
       ...(blockSrc.preDeemedAcquisition ? { preDeemedAcquisition: blockSrc.preDeemedAcquisition } : {}),
       ...(blockSrc.preDeemedPurchase ? { preDeemedPurchase: blockSrc.preDeemedPurchase } : {}),
+      // §99-164-10 — 분자(취득당시 기준시가)가 지분-수준이라 지분마다 다르다. 환산 분기(`detailBase`)에만 있다.
+      ...(blockSrc.convertedHousing ? { convertedHousing: blockSrc.convertedHousing } : {}),
     };
     allApportioned.push(...ap.apportioned);
     totalStandardAtTransfer += ap.totalStandardAtTransfer;
@@ -412,6 +414,9 @@ export function assembleShareDetail(
     buildingAcquisitionByInheritance: undefined,
     preDeemedAcquisition: undefined,
     preDeemedPurchase: undefined,
+    // §99-164-10 환산주택가격도 같다 — 첫 지분 값이 물건 전체 값처럼 보이지 않게 비우고 `shareBlockEcho`로만 싣는다(F-2).
+    // §99-164-10 환산주택가격도 같다 — 첫 지분 값이 물건 전체 값처럼 보이지 않게 비우고 `shareBlockEcho`로만 싣는다(F-2).
+    convertedHousing: undefined,
     shareBlockEcho,
     shareFormulaEcho,
     // 카드는 **전 지분 concat** — 라벨에 지분 이름이 들어 있다.
