@@ -645,6 +645,7 @@ export type {
   BusinessOpportunityYear,
   BusinessOpportunitySettlementInput,
   BoProfitStatement,
+  BoRoster,
 } from "./gift-deemed-input-phase3";
 
 // §45의3 ⑭2호·4호 입력(`RcSalesPartner.sec14n2/n4`) 타입 — 이 경로로도 import되게 re-export

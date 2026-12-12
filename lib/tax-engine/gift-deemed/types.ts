@@ -714,8 +714,40 @@ export interface BusinessOpportunityFormYear {
   corpTaxEquivalent: number;
 }
 
+/** 주주 명부 echo의 비율 — 약분 분수 */
+export type BoRosterFrac = { numer: number; denom: number };
+
+/** 별지 제10호의4서식 부표1·2 표시용 — 주주 명부에서 계산한 값(`analyzeBoRoster`) */
+export interface BoRosterEcho {
+  /** ㉠ 최대주주등 — 수혜법인 직접 주주 전원(입력 순서) */
+  holders: { id: string; name: string; isCorporate: boolean; relation: "self" | "relative" | "other"; direct: BoRosterFrac; isMax: boolean }[];
+  /** 다. 지배주주등(개인) — 직접 · 간접(모든 출자관계 합) · 합계 */
+  persons: { id: string; name: string; relation: "self" | "relative" | "other"; direct: BoRosterFrac; indirect: BoRosterFrac; total: BoRosterFrac }[];
+  /** 부표2 — 개인 → 법인 사슬 → 수혜법인 출자관계 1개씩(법인 사슬은 개인 쪽이 먼저) */
+  paths: {
+    personId: string;
+    personName: string;
+    /** 개인이 직접 보유한 법인 → … → 수혜법인에 출자한 법인 */
+    chain: { name: string; stakeInNext: BoRosterFrac }[];
+    /** 개인의 첫 법인 지분율 */
+    personStake: BoRosterFrac;
+    /** 간접보유비율 = 각 단계 직접보유비율의 곱 (영 §34의3②) */
+    ratio: BoRosterFrac;
+  }[];
+  /** 지배주주 — 입력한 「본인」 */
+  controllerId: string;
+  /** 영 §34의3① 로 판정한 지배주주(판정 불가면 없음) — 입력과 다르면 `controllerNotice` */
+  statuteControllerId?: string;
+  controllerNotice?: string;
+  /** 지배주주등 합계 · 수증자 */
+  group: BoRosterFrac;
+  doneeId: string;
+}
+
 /** 별지 제10호의4서식 표시용 입력 echo — 개시사업연도(정산이면 정산사업연도까지) */
 export interface BusinessOpportunityFormEcho {
+  /** 부표1·2 — 주주 명부로 비율을 계산한 경우 */
+  roster?: BoRosterEcho;
   /** ⑰ 증여일 = 개시사업연도 종료일 */
   fiscalYearEndDate: string;
   /** 본표 ⑳ · 부표3 ㉕·㉙ 수증자 주식보유비율(직·간접 합계) */

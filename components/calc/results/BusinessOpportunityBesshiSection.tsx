@@ -13,8 +13,12 @@ import { boInitialTaxCellsFromGift, boSettlementTaxCells } from "@/lib/calc/gift
 import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggleButton";
 import { BoBesshiMainForm, BoBesshiScheduleB } from "./BusinessOpportunityBesshiForm";
 import { BoBesshiSchedule4 } from "./BusinessOpportunityBesshiSchedule4";
+import { BoBesshiSchedule1 } from "./BusinessOpportunityBesshiSchedule1";
+import { BoBesshiSchedule2 } from "./BusinessOpportunityBesshiSchedule1";
+import { boNeedsSchedule2 } from "./BusinessOpportunityBesshiSchedule1";
 
 type Detail = NonNullable<DeemedGiftResult["businessOpportunityDetail"]>;
+type Form = NonNullable<Detail["form"]>;
 
 function Shell({ title, testId, children }: { title: string; testId: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -29,8 +33,23 @@ function Shell({ title, testId, children }: { title: string; testId: string; chi
   );
 }
 
-const titleOf = (form: { years: { statement?: unknown }[] }) =>
-  `신고서 양식 — 별지 제10호의4서식(본표)·부표 3${form.years.some((y) => y.statement) ? "·4" : ""}`;
+const titleOf = (form: Form) => {
+  const roster = form.roster;
+  const nums = [roster ? 1 : 0, roster && boNeedsSchedule2(roster) ? 2 : 0, 3, form.years.some((y) => y.statement) ? 4 : 0].filter((n) => n > 0);
+  return `신고서 양식 — 별지 제10호의4서식(본표)·부표 ${nums.join("·")}`;
+};
+
+/** 부표1·2 — 주주 명부로 비율을 계산한 경우만(본표 다음, 부표3 앞) */
+function Roster12({ detail, form }: { detail: Detail; form: Form }) {
+  const roster = form.roster;
+  if (!roster) return null;
+  return (
+    <>
+      <BoBesshiSchedule1 detail={detail} form={form} roster={roster} />
+      {boNeedsSchedule2(roster) && <BoBesshiSchedule2 roster={roster} />}
+    </>
+  );
+}
 
 export function BoBesshiDeemedSection({ detail }: { detail: Detail }) {
   const form = detail.form;
@@ -49,6 +68,7 @@ export function BoBesshiDeemedSection({ detail }: { detail: Detail }) {
     return (
       <Shell title={titleOf(form)} testId="bo104-section">
         <BoBesshiMainForm form={form} phase="settlement" profit={s.profitTotal} dividendDeduction={s.dividendDeduction} value={s.settlementValue} tax={tax} notes={notes} />
+        <Roster12 detail={detail} form={form} />
         <BoBesshiScheduleB detail={detail} form={form} />
         <BoBesshiSchedule4 detail={detail} form={form} />
       </Shell>
@@ -64,8 +84,9 @@ export function BoBesshiDeemedSection({ detail }: { detail: Detail }) {
         value={detail.preDividendValue - detail.dividendDeduction}
         notes={["㉓~㉞ 세액 칸은 「증여세 계산하기」로 넘긴 증여세 결과 화면의 같은 서식에서 채워집니다."]}
       />
+      <Roster12 detail={detail} form={form} />
       <BoBesshiScheduleB detail={detail} form={form} />
-        <BoBesshiSchedule4 detail={detail} form={form} />
+      <BoBesshiSchedule4 detail={detail} form={form} />
     </Shell>
   );
 }
@@ -89,8 +110,9 @@ export function BoBesshiGiftSection({ detail, result, singleItem }: { detail: De
         tax={tax}
         notes={notes}
       />
+      <Roster12 detail={detail} form={form} />
       <BoBesshiScheduleB detail={detail} form={form} />
-        <BoBesshiSchedule4 detail={detail} form={form} />
+      <BoBesshiSchedule4 detail={detail} form={form} />
     </Shell>
   );
 }

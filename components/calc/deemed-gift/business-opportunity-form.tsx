@@ -13,6 +13,8 @@ import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { BusinessOpportunitySettlementFields } from "./business-opportunity-settlement-form";
 import { BoStatementFields } from "./business-opportunity-statement-fields";
+import { BoRatioFields } from "./business-opportunity-roster-fields";
+import { boRatioSectionSpan } from "./business-opportunity-roster-fields";
 import type { DeemedFormState } from "./shared";
 
 type SetFn = (patch: Partial<DeemedFormState>) => void;
@@ -21,6 +23,8 @@ type Props = { form: DeemedFormState; set: SetFn };
 export function BusinessOpportunityFields({ form, set }: Props) {
   const isSales = form.boProfitMode === "sales_ratio";
   const settle = form.boCalcMode === "settlement";
+  // 주식보유비율 입력이 카드를 여럿 차지하면(주주 명부) 뒤 섹션 번호를 그만큼 민다
+  const ratioSpan = boRatioSectionSpan(form);
   return (
     <div className="space-y-3">
       <ToneCard tone="violet" sectionNum={1} title="신고 구분">
@@ -141,23 +145,9 @@ export function BusinessOpportunityFields({ form, set }: Props) {
         )}
       </ToneCard>
 
-      <ToneCard tone="violet" sectionNum={4} title="주식보유비율 (개시사업연도 종료일 기준 — 법 §45의4④)" bodyClassName="space-y-3">
-        <FieldCard label="지배주주등 합계 주식보유비율 (직접+간접)" hint="지배주주와 그 친족 전원의 합계 — 30% 이상이어야 수혜법인입니다" unit="%">
-          <DecimalInput value={form.boGroupRatioPct} onChange={(v) => set({ boGroupRatioPct: v })} data-testid="bo-group-ratio" />
-        </FieldCard>
-        <FieldCard label="수증자의 주식보유비율 (직접+간접)" hint="증여세를 계산할 지배주주등 1인의 비율 — 신고서는 수증자별로 작성합니다" unit="%">
-          <DecimalInput value={form.boDoneeRatioPct} onChange={(v) => set({ boDoneeRatioPct: v })} data-testid="bo-donee-ratio" />
-        </FieldCard>
-        <FieldCard
-          label="그중 간접보유비율 (선택)"
-          hint="수혜법인에 출자한 법인을 거쳐 가진 비율(별지 제10호의4서식 부표1 ㉑·부표2) — 신고서 ⑳·㉒를 직접·간접 두 행으로 나눠 적을 때만 씁니다. 세액 계산은 위 합계 비율로 합니다. 비워 두면 합계 한 칸으로 적습니다"
-          unit="%"
-        >
-          <DecimalInput value={form.boDoneeIndirectRatioPct} onChange={(v) => set({ boDoneeIndirectRatioPct: v })} data-testid="bo-donee-indirect-ratio" />
-        </FieldCard>
-      </ToneCard>
+      <BoRatioFields form={form} set={set} sectionNum={4} />
 
-      <ToneCard tone="amber" sectionNum={5} title="법인세 납부세액 중 상당액 (영 §34의4④)" bodyClassName="space-y-3">
+      <ToneCard tone="amber" sectionNum={4 + ratioSpan} title="법인세 납부세액 중 상당액 (영 §34의4④)" bodyClassName="space-y-3">
         <CurrencyInput
           label="법인세 산출세액"
           value={form.boCorpTaxComputed}
@@ -176,7 +166,7 @@ export function BusinessOpportunityFields({ form, set }: Props) {
         />
       </ToneCard>
 
-      <ToneCard tone="emerald" sectionNum={6} title={settle ? "개시사업연도 월 수" : "개시사업연도 월 수 · 배당소득 공제"} bodyClassName="space-y-3">
+      <ToneCard tone="emerald" sectionNum={5 + ratioSpan} title={settle ? "개시사업연도 월 수" : "개시사업연도 월 수 · 배당소득 공제"} bodyClassName="space-y-3">
         <FieldCard label="개시사업연도의 월 수" hint="법 §45의4① — 지분 상당 이익에서 법인세 상당액을 뺀 금액을 이 월 수로 나누고 12를 곱합니다 (1~12)" unit="개월">
           <DecimalInput value={form.boFiscalYearMonths} onChange={(v) => set({ boFiscalYearMonths: v })} data-testid="bo-fiscal-months" />
         </FieldCard>
@@ -214,7 +204,7 @@ export function BusinessOpportunityFields({ form, set }: Props) {
       </ToneCard>
 
       {settle ? (
-        <BusinessOpportunitySettlementFields form={form} set={set} firstSection={7} />
+        <BusinessOpportunitySettlementFields form={form} set={set} firstSection={6 + ratioSpan} />
       ) : (
         <p className="text-xs text-muted-foreground" data-testid="bo-settlement-notice">
           정산사업연도(사업기회제공일 이후 2년이 지난 날이 속하는 사업연도)까지의 실제 이익으로 하는 정산(법 §45의4③·영 §34의4⑥)은 위 「정산 신고」를 고르면 계산합니다.

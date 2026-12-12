@@ -18,6 +18,9 @@ import { psuIsCollateral } from "./gift-deemed-psu";
 import { listingFactsFromForm } from "./gift-deemed-listing-facts";
 import type { DeemedFormState } from "@/components/calc/deemed-gift/shared";
 import { buildBoStatement } from "./gift-deemed-bo-statement";
+import { boRosterRatios } from "./gift-deemed-bo-roster";
+import { buildBoRoster } from "./gift-deemed-bo-roster";
+import { isBoRosterMode } from "./gift-deemed-bo-roster";
 import { buildRcIntermediaryCorps } from "./gift-deemed-rc-graph-gate";
 import { isRcGraphVisible } from "./gift-deemed-rc-graph-gate";
 import { isRcSec14Visible } from "./gift-deemed-rc-graph-gate";
@@ -455,6 +458,7 @@ export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput |
       const sales = form.boProfitMode === "sales_ratio";
       const settle = form.boCalcMode === "settlement";
       const byStatement = form.boProfitInputMode === "statement";
+      const rosterRatios = isBoRosterMode(form) ? boRosterRatios(form) : null;
       // 정산 모드에서는 당초 배당 공제(영 ⑤)를 싣지 않는다 — 정산은 영 ⑥(합계 배당·사업연도별 배당가능이익)만 쓴다
       const dividendOn = !settle && form.boShowDividend && parseAmount(form.boDividendIncome) > 0;
       const settleDividendOn = settle && form.boSettleShowDividend && parseAmount(form.boSettleDividendIncome) > 0;
@@ -477,12 +481,23 @@ export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput |
         corpTaxComputed: parseAmount(form.boCorpTaxComputed),
         corpTaxCredits: parseAmount(form.boCorpTaxCredits),
         corpIncome: parseAmount(form.boCorpIncome),
-        doneeRatio: { numer: Math.round(parseDecimal(form.boDoneeRatioPct) * 100), denom: 10_000 },
-        // 빈칸 = 직접·간접 구분 없음(합계 한 칸) — 0을 넣으면 전부 직접보유로 적는다
-        ...(form.boDoneeIndirectRatioPct.trim() !== ""
-          ? { doneeIndirectRatio: { numer: Math.round(parseDecimal(form.boDoneeIndirectRatioPct) * 100), denom: 10_000 } }
-          : {}),
-        groupRatio: { numer: Math.round(parseDecimal(form.boGroupRatioPct) * 100), denom: 10_000 },
+        // 주주 명부 모드면 명부를 싣고 비율 3종은 명부에서 계산한 값을 보낸다(엔진도 명부로 다시 계산해 이 값은 쓰지 않는다).
+        // 명부에 오류가 있으면 0/1 — ⑧이 먼저 막고 못 막은 입력은 ⑫가 막는다
+        ...(isBoRosterMode(form)
+          ? {
+              roster: buildBoRoster(form),
+              doneeRatio: rosterRatios?.doneeRatio ?? { numer: 0, denom: 1 },
+              doneeIndirectRatio: rosterRatios?.doneeIndirectRatio ?? { numer: 0, denom: 1 },
+              groupRatio: rosterRatios?.groupRatio ?? { numer: 0, denom: 1 },
+            }
+          : {
+              doneeRatio: { numer: Math.round(parseDecimal(form.boDoneeRatioPct) * 100), denom: 10_000 },
+              // 빈칸 = 직접·간접 구분 없음(합계 한 칸) — 0을 넣으면 전부 직접보유로 적는다
+              ...(form.boDoneeIndirectRatioPct.trim() !== ""
+                ? { doneeIndirectRatio: { numer: Math.round(parseDecimal(form.boDoneeIndirectRatioPct) * 100), denom: 10_000 } }
+                : {}),
+              groupRatio: { numer: Math.round(parseDecimal(form.boGroupRatioPct) * 100), denom: 10_000 },
+            }),
         providerRelated: form.boProviderRelated,
         providerIsSme: form.boProviderIsSme,
         providerOwnedByBeneficiary50: form.boProviderOwnedByBeneficiary50,
