@@ -8,12 +8,13 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, cleanup, waitFor } from "@testing-library/react";
 import type { ReactElement } from "react";
 
+let linkState: { loading: boolean; error: unknown; url: string | null } = { loading: false, error: null, url: "blob:ready" };
 const seen: { fileName: string; document: ReactElement<{ detail: unknown }> }[] = [];
 vi.mock("@react-pdf/renderer", async (orig) => ({
   ...(await orig<typeof import("@react-pdf/renderer")>()),
-  PDFDownloadLink: (p: { fileName: string; document: ReactElement<{ detail: unknown }>; children: (s: { loading: boolean; error: unknown }) => React.ReactNode; "data-testid": string }) => {
+  PDFDownloadLink: (p: { fileName: string; document: ReactElement<{ detail: unknown }>; children: (s: { loading: boolean; error: unknown; url: string | null }) => React.ReactNode; "data-testid": string }) => {
     seen.push({ fileName: p.fileName, document: p.document });
-    return <a data-testid={p["data-testid"]}>{p.children({ loading: false, error: null })}</a>;
+    return <a data-testid={p["data-testid"]}>{p.children(linkState)}</a>;
   },
 }));
 
@@ -22,7 +23,7 @@ import { BoBesshiSettlementPdfDocument } from "@/lib/pdf/GiftBusinessOpportunity
 import { calcBusinessOpportunityGift } from "@/lib/tax-engine/gift-deemed/business-opportunity";
 import type { BusinessOpportunityInput } from "@/lib/tax-engine/gift-deemed/gift-deemed-input-phase3";
 
-afterEach(() => { cleanup(); seen.length = 0; });
+afterEach(() => { cleanup(); seen.length = 0; linkState = { loading: false, error: null, url: "blob:ready" }; });
 
 const A: BusinessOpportunityInput = {
   fiscalYearEndDate: "2025-12-31", fiscalYearMonths: 12, corpTaxComputed: 350_000_000, corpTaxCredits: 10_000_000, corpIncome: 2_200_000_000,
@@ -56,5 +57,21 @@ describe("정산 신고서 PDF 버튼", () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(container.querySelector('[data-testid="bo104-pdf-button"], [data-testid="bo104-pdf-loading"]')).toBeNull();
     expect(seen.length).toBe(0);
+  });
+  it("B-3 PDF 주소가 생기기 전(react-pdf 첫 렌더: loading=false·url=null)에는 「생성 중」 — 이때 누르면 아무 일도 없으니 준비된 것처럼 보이면 안 된다", async () => {
+    linkState = { loading: false, error: null, url: null };
+    const { container } = render(<BoBesshiDeemedSection detail={SET} />);
+    await waitFor(() => expect(container.querySelector('[data-testid="bo104-pdf-button"]')).not.toBeNull());
+    expect(container.querySelector('[data-testid="bo104-pdf-button"]')?.textContent).toBe("PDF 생성 중...");
+    cleanup();
+    linkState = { loading: true, error: null, url: "blob:old" };
+    const r2 = render(<BoBesshiDeemedSection detail={SET} />);
+    await waitFor(() => expect(r2.container.querySelector('[data-testid="bo104-pdf-button"]')).not.toBeNull());
+    expect(r2.container.querySelector('[data-testid="bo104-pdf-button"]')?.textContent).toBe("PDF 생성 중...");
+    cleanup();
+    linkState = { loading: false, error: new Error("x"), url: null };
+    const r3 = render(<BoBesshiDeemedSection detail={SET} />);
+    await waitFor(() => expect(r3.container.querySelector('[data-testid="bo104-pdf-button"]')).not.toBeNull());
+    expect(r3.container.querySelector('[data-testid="bo104-pdf-button"]')?.textContent).toBe("⚠ PDF 오류");
   });
 });

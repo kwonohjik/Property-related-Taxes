@@ -366,6 +366,7 @@ test.describe("증여로 보는 경우 — §45의4 사업기회 제공", () => 
     await expect(page.getByTestId("deemed-result-value")).toContainText("720,000,000");
     const btn = page.getByTestId("bo104-pdf-button");
     await expect(btn).toHaveText("📄 정산 신고서 PDF", { timeout: 120_000 });
+    await expect(btn).toHaveAttribute("href", /^blob:/); // 주소가 붙은 뒤에만 눌러야 내려받아진다
     const [download] = await Promise.all([page.waitForEvent("download", { timeout: 120_000 }), btn.click()]);
     expect(download.suggestedFilename()).toBe("별지제10호의4_정산신고_2026-12-31.pdf");
   });

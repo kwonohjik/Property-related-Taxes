@@ -129,4 +129,5 @@
 - **단일 출처**: 화면 정산 서식이 직접 만들던 본표 입력(㉗ 개시사업연도 산출세액·㉘ 공제·환급·불일치·§45의3 안내)을 `boSettlementSectionProps(s)`(`lib/calc/gift-deemed-bo-besshi.ts`)로 옮겨 화면과 PDF가 같이 쓴다 — 당초의 `boGiftSectionProps`와 같은 구조. 새 계산 없음.
 - **PDF**: `BoBesshiSettlementPdfPages`(`GiftBusinessOpportunityBesshiPdf.tsx`) = 본표(⑱ 2년경과연도 ○) + (명부면 부표1·2) + 부표3 + (손익 명세면 부표4). 부표3은 정산이면 화면과 같게 ㉑·㉗ 빈칸 · ㉖ 정산 공제액 · **㉘~㉜ 채움**(당초의 「비워 둡니다」 안내는 당초 PDF에만). 인적사항은 당초와 같은 `identity`. `PDFDownloadLink`는 dynamic import(ssr:false) — 별지9호 PDF 버튼과 같은 방식. 파일명 `별지제10호의4_정산신고_{정산사업연도 종료일}.pdf`.
 - **anchor**: `__tests__/print/gift-bo-settlement-pdf.anchor.test.tsx` S-1~S-14(사례 1 정산 ⑲·㉖·㉗·㉘·㉛ · 간접 직접/간접 · 환급 · 불일치 안내 · 게이트 · 부표1·4 · 인적사항 · 실제 `renderToBuffer` · **parity** 2건) · `__tests__/components/bo-settlement-pdf-button.test.tsx` B-1·2 · E2E 1건(실제 다운로드 + 파일명). 변이 11개 전부 검출.
+- **버튼 준비 상태**(CI E2E 실패로 발견): react-pdf `usePDF()`의 첫 렌더는 `loading=false`·`url=null`이라 PDF가 만들어지기 전에 「📄」 문구가 잠깐 나오고, 그때 누르면 아무 일도 없다(CI에서 download 이벤트 타임아웃 2회). 버튼은 `url`이 생길 때까지 「PDF 생성 중...」이다(B-3). E2E는 href `blob:`을 확인한 뒤 누른다.
 - **남음**: 서명·날짜 칸(신고인이 직접 적는 칸이라 입력값이 없다).

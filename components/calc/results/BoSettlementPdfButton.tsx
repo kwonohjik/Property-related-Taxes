@@ -30,7 +30,8 @@ export function BoSettlementPdfButton({ detail, identity }: { detail: Detail; id
   const document = useMemo(() => <BoBesshiSettlementPdfDocument detail={detail} identity={identity} />, [detail, identity]);
   return (
     <PDFDownloadLink document={document} fileName={boSettlementPdfFilename(detail)} className={BTN} data-testid="bo104-pdf-button">
-      {({ loading, error }) => (loading ? "PDF 생성 중..." : error ? "⚠ PDF 오류" : "📄 정산 신고서 PDF")}
+      {/* react-pdf 첫 렌더는 loading=false·url=null이다 — 주소가 생기기 전에 눌러도 아무 일이 없으니 「생성 중」으로 둔다 */}
+      {({ loading, error, url }) => (error ? "⚠ PDF 오류" : loading || !url ? "PDF 생성 중..." : "📄 정산 신고서 PDF")}
     </PDFDownloadLink>
   );
 }
