@@ -50,10 +50,11 @@ const ALL_LEAVES: GiftPrintSectionId[] = [
   "applied-laws",
 ];
 
-// PDF 채널 (PR-B2): tax-summary(계산표) + 별지4(별지10호·부표1·주식2) = 5종.
+// PDF 채널 (PR-B2): tax-summary(계산표) + 별지4(별지10호·부표1·주식2) = 5종 + §45의4 별지 제10호의4서식.
 const PDF_LEAVES: GiftPrintSectionId[] = [
   "tax-summary",
   "filing-form-10",
+  "filing-form-10-4",
   "valuation-form",
   "building-std-report",
   "unlisted-stock-besshi",

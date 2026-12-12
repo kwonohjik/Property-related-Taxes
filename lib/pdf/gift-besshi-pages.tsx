@@ -4,7 +4,7 @@
  * GiftSelectedBesshiPages — 통합 결과 PDF(ResultPdfDocument)의 증여세 별지 선택 출력.
  *
  * selectedSectionIds(POST 선택 출력)에 따라 별지 Page를 조건부 렌더:
- *   filing-form-10(별지10호)·valuation-form(부표1)·listed/unlisted-stock-besshi(주식, 재사용).
+ *   filing-form-10(별지10호)·filing-form-10-4(§45의4 사업기회)·valuation-form(부표1)·listed/unlisted-stock-besshi(주식, 재사용).
  * 데이터는 화면 결과뷰(GiftTaxResultView)와 동일 — besshi10Rows·valuationResults·estateItems 합성 → dual-truth 0.
  * 저장 input_data(=raw form)에서 화면과 동일 가공(estateItems = giftItems + stockItems).
  *
@@ -12,6 +12,7 @@
  */
 
 import { FilingForm10PdfPage } from "./GiftFilingForm10PdfDocument";
+import { BoBesshiGiftPdfPages } from "./GiftBusinessOpportunityBesshiPdf";
 import { GiftValuationFormPdfPage } from "./GiftValuationFormPdfDocument";
 import { ListedStockBesshiPages } from "./ListedStockBesshiPdfDocument";
 import { UnlistedStockBesshiPages } from "./UnlistedStockBesshiPdfDocument";
@@ -65,6 +66,9 @@ export function GiftSelectedBesshiPages({
   // 별지10호 (증여세과세표준신고 및 자진납부계산서)
   const ff10 = want("filing-form-10") && besshi10Rows.length > 0;
 
+  // 별지 제10호의4서식 (§45의4 사업기회) — 화면 GiftTaxResultView와 같이 이관된 첫 항목의 echo를 그린다
+  const boItem = want("filing-form-10-4") ? estateItemsArr.find((it) => it.businessOpportunityDetail?.form) : undefined;
+
   // 동시증여 별지10호 (건 1..N) — simultaneous-filing-10 채널은 screen only; PDF 불포함
   // 향후 PDF 채널 승격 시 simFF10 게이트 추가 예정
   const simFF10 = want("simultaneous-filing-10") && simultaneousResults.length > 0;
@@ -102,6 +106,9 @@ export function GiftSelectedBesshiPages({
   return (
     <>
       {ff10 && <FilingForm10PdfPage rows={besshi10Rows} />}
+      {boItem?.businessOpportunityDetail && (
+        <BoBesshiGiftPdfPages detail={boItem.businessOpportunityDetail} result={giftResult} singleItem={estateItemsArr.length === 1} />
+      )}
       {simFF10 &&
         simultaneousResults.map((sr, i) => {
           const rows = (sr.besshi10Rows ?? []) as FilingFormRow[];

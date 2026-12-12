@@ -8,6 +8,7 @@
  */
 
 import type { DeemedGiftResult } from "@/lib/tax-engine/gift-deemed/types";
+import { boNeedsSchedule2 } from "@/lib/calc/gift-deemed-bo-besshi";
 
 type Detail = NonNullable<DeemedGiftResult["businessOpportunityDetail"]>;
 type Form = NonNullable<Detail["form"]>;
@@ -42,10 +43,6 @@ function Head({ n, title, sub }: { n: string; title: string; sub?: string }) {
     </div>
   );
 }
-
-/** 부표2가 필요한 구조 — 법인주주가 둘 이상이거나 법인주주의 주주 중 법인이 있다(부표1 작성방법 4) */
-export const boNeedsSchedule2 = (roster: Roster): boolean =>
-  roster.paths.some((p) => p.chain.length > 1) || new Set(roster.paths.map((p) => p.chain[0]?.name)).size > 1;
 
 export function BoBesshiSchedule1({ detail, form, roster }: { detail: Detail; form: Form; roster: Roster }) {
   const holders = padTo(roster.holders, 8);

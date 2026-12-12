@@ -72,7 +72,7 @@
 
 ## 5. 범위 밖 (다음 PR)
 
-PDF(`FilingForm10PdfPage` 계열) 페이지 · 인적사항 입력.
+인적사항 입력 · 정산 신고 본표의 PDF(§9 — 정산 건은 사업기회 결과 화면 전용이라 증여세 결과 PDF 대상이 아니다).
 
 ## 6. 결정 — 배당소득 공제 분모의 주식보유비율 (2026-12-12 사용자 결정: 본문대로 합계 비율 유지)
 
@@ -95,3 +95,11 @@ PDF(`FilingForm10PdfPage` 계열) 페이지 · 인적사항 입력.
 - 서식: 부표1(수혜법인·㉠ 최대주주등(⑥~⑩, 계)·㉡ 간접보유비율(⑪~⑯)·㉢ 지배주주·다. 지배주주 및 친족(⑰~㉓ 계)·라. ㉔~㉘) — ㉗㉘은 첫 사업연도 손익 명세(부문 매출·원가)가 있으면 채우고 ㉔㉕㉖과 인적사항은 빈칸. 부표2는 법인주주가 둘 이상이거나 다층일 때(작성방법 4)만, 출자관계(경로) 1개당 1행으로 ⓐ(1단계)·ⓑ(2단계)·ⓒ(3단계 이상 — 서식 칸이 없는 4단계 이상은 ⓒ에 이어 적고 안내).
 - anchor: 책자 사례 1 — 김일감 직접 40 + ㈜반포(10%) 경유 40%×10% = 4 → 44, 정배우 30 + 4 = 34, 합계 78 → 당초 2,536,350,000(직접 입력과 같음). 다층(H → A 50%·김일감 40% + A 50%·B …) 합산, 두 법인 합산.
 - ⑧↔⑫ 쌍: 본인 0·2명 · 수증자 미선택·해당 없음 · 직접지분 100% 초과 · 법인 지분 불일치 · 소유주가 법인 / 조작된 요청(명부만 어긋남)은 ⑫ 단독으로 차단.
+
+## 9. PDF — 증여세 결과 PDF의 `filing-form-10-4` (2026-12-12)
+
+- 채널: `gift-print-sections.ts` `filing-form-10-4` = SCREEN → **SCREEN_PDF**. 가용 판정은 화면과 같다(`gift-available-print-ids.ts` — 이관된 §45의4 항목이 있고 정산 건이 아닐 때). 통합 결과 PDF(`ResultPdfDocument`) → `gift-besshi-pages.tsx` `GiftSelectedBesshiPages`가 저장 input의 `giftItems`에서 이관 항목을 찾아 그린다(화면 `GiftTaxResultView`의 `boItem`과 같은 선택).
+- 단일 출처: 화면과 같은 echo(`businessOpportunityDetail`) + 같은 파생 — `boGiftSectionProps`(본표 입력: 이익·배당 공제·㉒ 값·세액 칸·안내, 화면 `BoBesshiGiftSection`도 이걸 쓴다) · `boDirectIndirectSplit` · `boStatementPreAdjust` · `boNeedsSchedule2`(부표2 필요 술어, 화면·PDF 공용으로 `lib/calc/gift-deemed-bo-besshi.ts`로 옮김). PDF는 다시 계산하지 않는다.
+- 모양: 별지 제10호서식 PDF(`GiftFilingForm10PdfDocument`)처럼 «칸 번호 | 구분 | 값» 표 — 서식의 병합 칸(rowSpan)은 그리지 않는다. 쪽: 본표 1 · (명부면) 부표1 · (법인 둘 이상·다층이면) 부표2 · 부표3 · (손익 명세면) 부표4 사업연도마다 1. 인적사항·㉔㉕㉖은 빈칸 + 쪽 하단 안내. ⓐⓑⓒ·㉠~㉫·㉑~㉞ 글리프는 NanumGothic + IBM Plex Sans KR fallback에 모두 있다(fontkit 실측).
+- 파일: `lib/pdf/GiftBusinessOpportunityBesshiPdf.tsx`(본표·부표3·4·진입) · `GiftBoRosterBesshiPdf.tsx`(부표1·2) · `GiftBoPdfPrimitives.tsx`(표 조각).
+- anchor(`__tests__/print/gift-bo-besshi-pdf.anchor.test.tsx`): 사례 1 값(㉓~㉛ · ⑳㉒ 직접·간접 2,305,772,727/230,577,273) · 다른 증여 혼합 · 선택·정산·이력 없음 게이트 · 명부(부표1·2)·손익 명세(부표4) · **parity**(화면의 모든 값 칸이 PDF에 같은 문자열로 있다) · 실제 `renderToBuffer`.

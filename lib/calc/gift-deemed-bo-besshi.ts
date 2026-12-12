@@ -8,6 +8,8 @@
  */
 import { applyRate } from "@/lib/tax-engine/tax-utils";
 import { DEFAULT_INHERITANCE_GIFT_BRACKETS } from "@/lib/tax-engine/inheritance-gift-common";
+import type { BoRosterEcho } from "@/lib/tax-engine/gift-deemed/types";
+import type { DeemedGiftResult } from "@/lib/tax-engine/gift-deemed/types";
 import type { BusinessOpportunitySettlementDetail } from "@/lib/tax-engine/gift-deemed/types";
 import type { GiftTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 
@@ -113,5 +115,29 @@ export function boDirectIndirectSplit(
     indirectRatio: indirect,
     directValue,
     indirectValue: Math.max(0, value) - directValue,
+  };
+}
+
+/** 부표2가 필요한 구조 — 법인주주가 둘 이상이거나 법인주주의 주주 중 법인이 있다(부표1 작성방법 4). 화면·PDF 공용 술어 */
+export const boNeedsSchedule2 = (roster: BoRosterEcho): boolean =>
+  roster.paths.some((p) => p.chain.length > 1) || new Set(roster.paths.map((p) => p.chain[0]?.name)).size > 1;
+
+/** 증여세 결과 화면·PDF의 별지 제10호의4서식 본표(당초 신고) 입력 — 한 곳에서 파생해 화면과 PDF가 같은 값을 쓴다 */
+export function boGiftSectionProps(
+  detail: NonNullable<DeemedGiftResult["businessOpportunityDetail"]>,
+  result: GiftTaxResult,
+  singleItem: boolean,
+) {
+  const form = detail.form;
+  const tax = singleItem ? boInitialTaxCellsFromGift(result) : undefined;
+  return {
+    phase: "initial" as const,
+    profit: form?.years[0]?.profit ?? detail.profit,
+    dividendDeduction: detail.dividendDeduction,
+    value: detail.preDividendValue - detail.dividendDeduction,
+    tax,
+    notes: tax
+      ? []
+      : ["이 계산에는 사업기회 증여의제이익 말고 다른 증여도 있어 ㉓~㉞ 세액 칸을 비워 두었습니다 — 이 서식은 수증자별·수혜법인별로 따로 작성합니다."],
   };
 }
