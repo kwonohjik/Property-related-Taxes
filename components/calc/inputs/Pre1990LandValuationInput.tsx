@@ -294,7 +294,7 @@ export function Pre1990LandValuationInput({
             <div className="space-y-2 text-caption text-muted-foreground" data-testid="pre1990-grade-missing-guide">
               <div>
                 <p className="font-semibold">취득당시 설정된 토지등급이 없는 경우 (집행기준 99-164-7)</p>
-                <p>아래 순서에 따라 적용할 토지등급을 정해 「취득시 유효 등급」 칸에 입력하세요.</p>
+                <p>아래 순서에 따라 적용할 토지등급을 정해 위의 셋째 등급 칸(취득 시점 등급)에 입력하세요.</p>
                 <ol className="list-decimal space-y-0.5 pl-5">
                   <li>재산세과세대장상에 등재된 토지등급</li>
                   <li>해당 토지와 품위·상황이 유사한 인근토지의 등급가격을 참작하여 시장(구청장)·군수가 결정한 가액</li>
