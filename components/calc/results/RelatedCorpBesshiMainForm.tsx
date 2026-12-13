@@ -4,7 +4,8 @@
  * 별지 제10호의3서식(본표) 재현 — §45의3 특수관계법인과의 거래를 통한 증여의제이익 신고용.
  * 서식 원문: 상증칙 [별지 제10호의3서식] 〈개정 2025. 3. 21.〉(KoreanLaw MCP 2026-12-13 조회). 칸 번호·testid는 **현행 원문** 번호
  * (⑫~⑯ 세무대리인, ⑰ 증여일, ⑱~㉒, ㉓~㉝) — 국세청 책자 본표의 구 번호(⑫ 증여일 …)와 다르다(계획서 F-2).
- * 인적사항 ③~⑩·⑫~⑯은 입력 칸이 PR-4에서 생기므로 지금은 빈칸이다(칸 번호·라벨은 그린다). ② 성명은 선택 수증자 이름을 결과에서 채운다.
+ * 인적사항 ③~⑤·⑦⑧·⑩·⑫~⑯은 입력 칸이 PR-4에서 생기므로 지금은 빈칸이다(칸 번호·라벨은 그린다). ② 성명은 선택 수증자 이름을 결과에서 채운다.
+ * ⑥ 증여자 법인명은 부표4 ⑪ 대표증여자(⑨ 조정후 매출액 최대 법인)에 「외 ○」(⑨가 있는 다른 법인 수)를 붙여 적는다(작성방법 2 · 계획서 Q-7).
  * 파생값은 `lib/calc/gift-deemed-rc-besshi.ts`(`RcBesshiModel`)만 읽는다 — 화면이 세액·이익을 다시 계산하지 않는다.
  */
 
@@ -106,7 +107,7 @@ export function RcBesshiMainForm({
             <IdCell no="⑤" label="주소" />
           </IdRow>
           <IdRow role="증여자">
-            <IdCell no="⑥" label="법인명" />
+            <IdCell no="⑥" label="법인명" value={model.donor?.labels.join(" / ")} />
             <IdCell no="⑦" label="사업자등록번호" />
             <IdCell no="⑧" label="소재지" />
           </IdRow>
@@ -182,7 +183,22 @@ export function RcBesshiMainForm({
         요건을 충족하여 사업부문별 과세를 적용하는 경우 수혜법인 및 지배주주의 특수관계법인의 직전 2개 사업연도의 사업부문별 재무제표 · 수수료 없음
       </p>
       <ul className="list-disc pl-4 text-micro" data-testid="rc-form-main-notes">
-        <li>③~⑩·⑫~⑯ 인적사항(⑥~⑧ 증여자 포함)은 입력 칸이 없어 비워 두었습니다 — 출력 후 기재하세요. ② 성명은 선택한 수증자입니다.</li>
+        <li>③~⑤·⑦⑧·⑩·⑫~⑯ 인적사항은 입력 칸이 없어 비워 두었습니다 — 출력 후 기재하세요. ② 성명은 선택한 수증자입니다.</li>
+        {model.donor && (
+          <li data-testid="rc-form-main-note-donor">
+            ⑥ 증여자는 부표 4 ⑪ 대표증여자(⑨ 조정후 매출액이 가장 많은 법인)에 「외 ○」(⑨ 조정후 매출액이 있는 다른 특수관계법인 수 — 부표 4 작성방법 6)를 붙여 적었습니다.
+          </li>
+        )}
+        {model.donor?.tied && (
+          <li data-testid="rc-form-main-note-donor-tied">
+            ⑥ 증여자: ⑨ 조정후 매출액이 같은 법인이 둘 이상이라 모두 보였습니다 — 서식에 정한 규칙이 없으니 신고인이 선택하세요.
+          </li>
+        )}
+        {model.donor?.sheetsDisagree && (
+          <li data-testid="rc-form-main-note-donor-sheets">
+            출자관계 시트마다 대표증여자가 달라 ⑥은 첫 시트(부표 4 [1]) 기준입니다.
+          </li>
+        )}
         {model.enterpriseSize === "large" && (
           <li>⑪ 법인구분: 일반 규모 법인은 「상호」(상호출자제한기업집단)와 「일반」을 구분하는 입력이 없어 고르지 않았습니다 — 직접 표시하세요.</li>
         )}

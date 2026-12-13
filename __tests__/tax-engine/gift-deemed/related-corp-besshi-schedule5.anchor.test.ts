@@ -3,7 +3,8 @@
  * 계획서 `gift-related-corp-45-3-besshi10-3.plan.md` 부록 A §A-6·§B-0·§B-7·§D-1·§D-2 · §2 Q-5.
  * 기대값은 국세청 「2026년 일감몰아주기 증여세 신고안내」 제4장 작성사례 [1]·[2](현행 칸 번호).
  *
- * 부표5는 출자관계마다 1행이다(시트 병합 — 부표4 행·⑮⑯ 값이 같은 관계는 한 장 — 은 PR-2).
+ * `schedule5`는 출자관계마다 1행(PR-1 호환)이고, 시트 병합(부표4 행·⑮⑯ 값이 같은 관계는 한 장)은 `sheets` — related-corp-besshi-schedule4.anchor.test.ts.
+ * PR-2 변경(2건, 사유는 각 단언 주석): ① 초과 0 간접 관계의 ㉑·㉓·㊳은 «0.00%»·«0»이 아니라 공란 ② 모델에 `sheets` 필드 추가.
  */
 import { describe, it, expect } from "vitest";
 import { INITIAL_FORM } from "@/components/calc/gift-tax-form-shared";
@@ -158,11 +159,14 @@ describe("부표5 — 사례 1 (중소 ㈜서울, 김일감: 직접 + 강남 경
     expect(d.tradeOver.pct2).toBe("8.33");
   });
 
-  it("다 ⑰ 30 · ⑱ 7 · ⑳ 27 · ㉑ 공란(0) — 간접 관계는 초과분 0이라도 ⑱ 보유비율은 행으로 낸다", () => {
+  it("다 ⑰ 30 · ⑱ 7 · ⑳ 27 · ㉑ 공란 — 간접 관계는 초과분 0이라도 ⑱ 보유비율은 행으로 낸다", () => {
     expect(d.directRaw?.pct2).toBe("30.00");
     expect(d.overDirect?.pct2).toBe("27.00");
     expect(ind.indirectRaw?.pct2).toBe("7.00");
-    expect(ind.overIndirect?.pct2).toBe("0.00");
+    // PR-2 변경: PR-1은 «0.00»이었으나 책자 사례 1 부표5(963~1008행)는 ㉑을 공란으로 적는다 — 병합 시트(직접+강남 경유)에서 «0.00%»가 보이면 책자와 다르다
+    expect(ind.overIndirect).toBeUndefined();
+    expect(ind.gainIndirect).toBeUndefined(); // ㉓ 공란 (PR-1: 0)
+    expect(ind.netIndirect).toBeUndefined(); // ㊳ 공란 (PR-1: 0)
   });
 
   it("㉒ ㊲ 29,160,000 · ㊴ 29,160,000(마지막 행) · 마 배당 칸 없음(배당 입력 없음)", () => {
@@ -186,9 +190,11 @@ describe("진입점 — 옛 저장 결과·JSON 왕복·범위 밖", () => {
   it("옛 저장 결과(relatedCorpForm 없음)·recipientBreakdown 없음·인덱스 범위 밖 — throw 없이 available:false", () => {
     const { res } = sheetsOf(bookCase2Write());
     const legacy = { ...res, relatedCorpForm: undefined };
-    expect(deriveRcBesshi(legacy, 0)).toEqual({ available: false, schedule5: [] });
-    expect(deriveRcBesshi({}, 0)).toEqual({ available: false, schedule5: [] });
-    expect(deriveRcBesshi(res, 9)).toEqual({ available: false, schedule5: [] });
+    // PR-2 변경: 모델에 `sheets` 필드가 추가돼 «없음»도 빈 배열을 싣는다(UI가 undefined 분기를 두지 않게)
+    const none = { available: false, schedule5: [], sheets: [] };
+    expect(deriveRcBesshi(legacy, 0)).toEqual(none);
+    expect(deriveRcBesshi({}, 0)).toEqual(none);
+    expect(deriveRcBesshi(res, 9)).toEqual(none);
     // relations 없는 더 옛 결과
     const noRelations = { ...res, recipientBreakdown: res.recipientBreakdown!.map(({ relations: _r, ...rest }) => rest) };
     expect(deriveRcBesshi(noRelations, 0).available).toBe(false);

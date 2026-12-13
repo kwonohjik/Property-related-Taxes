@@ -18,11 +18,12 @@
  */
 import { safeMultiplyThenDivide } from "../tax-utils";
 import type { RcIntermediaryCorpItem, RcRecipientBreakdown, RcSalesPartner, RcShareholder } from "./types";
-import type { RcDividendEcho, RcRelationRow, Sec14Item } from "./related-corp-sec14-types";
+import type { RcDividendEcho, RcRelationRow, RcSalesRowEcho, Sec14Item } from "./related-corp-sec14-types";
 import type { Frac } from "./related-corp-helpers";
 import { computeSec15Clause1 } from "./related-corp-helpers";
 import { computeSec15Clause2 } from "./related-corp-helpers";
 import { exclusionAmount } from "./related-corp-helpers";
+import { exclusionClausesOf } from "./related-corp-helpers";
 import { isRcSec14Candidate } from "./related-corp-helpers";
 import { partitionSec13Paths } from "./related-corp-helpers";
 import type { FracBig } from "./related-corp-ownership-graph";
@@ -149,10 +150,16 @@ export function buildRecipientRow(r: RcShareholder, recipientPaths: OwnershipPat
 
   const through = (chain: number[] | undefined, idx: number): boolean => idx >= 0 && (chain ?? []).includes(idx);
 
+  // 별지 제10호의3 부표4 — ⑥ 호는 관계와 무관하므로 매출처마다 1회(echo 전용, 산식 무관)
+  const salesBase = salesPartners
+    .filter((p) => p.isRelated)
+    .map((p) => ({ p, excluded10: exclusionAmount(p), excluded10Clauses: exclusionClausesOf(p) }));
+
   // ── 관계마다 E → 과세매출비율·거래비율·세후영업이익 → 이익(floor 1회) ──
   const outs = drafts.map((d) => {
     const chain = d.path?.corpChain;
     const items: Sec14Item[] = [];
+    const additional14 = new Map<RcSalesPartner, { amount: number; clauses: (1 | 2 | 3 | 4)[] }>();
     let sec14Exclusion = 0;
     for (const pe of evals) {
       const { p, rem } = pe;
@@ -161,6 +168,8 @@ export function buildRecipientRow(r: RcShareholder, recipientPaths: OwnershipPat
       const n4 = pe.e4?.applied && through(chain, pe.e4.viaIndex) ? pe.e4.amount : 0;
       const best = Math.max(n1, pe.n3, n2, n4); // ⑭ 후단 «더 큰 금액» — 매출처 단위
       sec14Exclusion += best;
+      // 부표4 ⑦ 호 — 금액이 best인 호 전부(동액이면 둘 이상). 호별 금액이 양수일 때만 해당 호가 성립한 것이다
+      additional14.set(p, { amount: best, clauses: best > 0 ? (([[1, n1], [2, n2], [3, pe.n3], [4, n4]] as const).filter(([, a]) => a === best).map(([c]) => c)) : [] });
       // V-2 각주 — ⑩3호 잔여에서 나온 금액이 **⑭2·4호로 채택**됐을 때만. ⑭3호(재산세제과-228)·⑭1호(상속증여세과-517)는
       // 해석례가 잔여 적용을 명시해 각주를 달지 않는다. 같은 금액이면 1·3호만으로도 같은 결과라 «채택된 호»가 2·4호라고 할 수 없다.
       if (d.kept && (p.exclusionTypes?.length ?? 0) > 0 && Math.max(n2, n4) > Math.max(n1, pe.n3)) collector.remainderApplied = true;
@@ -213,7 +222,20 @@ export function buildRecipientRow(r: RcShareholder, recipientPaths: OwnershipPat
     const tradeOver: Frac = { numer: Number(tradeOverBig > 0n ? tradeOverBig : 0n), denom: recDenom * RATIO_DENOM };
     // 관계별 floor 1회 — 간접은 초과분이 있는 관계만(⑬ 1/1000 미만 제외 관계는 `over`가 0), 직접은 종전처럼 항상(초과분 0이면 0)
     const raw = d.kind === "direct" || d.over.numer > 0n ? applyTwoFractionsBig(pretaxProfit, tradeOver, d.over) : 0;
-    return { d, items, sec14Exclusion, totalExclusion, pretaxProfit, tradeOver, recNumer, recDenom, raw, gain: Math.max(0, raw) };
+    const salesRows: RcSalesRowEcho[] = salesBase.map(({ p, excluded10, excluded10Clauses }) => {
+      const add = additional14.get(p);
+      return {
+        partnerName: p.name.trim() || "(이름 없음)",
+        key: p.id,
+        salesAmount: p.salesAmount,
+        excluded10,
+        excluded10Clauses,
+        additional14: add?.amount ?? 0,
+        additional14Clauses: add?.clauses ?? [],
+        adjusted: p.salesAmount - excluded10 - (add?.amount ?? 0),
+      };
+    });
+    return { d, items, salesRows, sec14Exclusion, totalExclusion, pretaxProfit, tradeOver, recNumer, recDenom, raw, gain: Math.max(0, raw) };
   });
 
   // ── ⑭2호·4호 사유 수집: 선언 미확인·불성립은 종전처럼, «적용 가능한데 경유 관계가 없는» 것은 신규 사유 ──
@@ -312,6 +334,7 @@ export function buildRecipientRow(r: RcShareholder, recipientPaths: OwnershipPat
       dividendDeduction,
       net: o.gain - dividendDeduction,
       sec14Items: o.items,
+      salesRows: o.salesRows,
       ...(dividendEcho.has(i) ? { dividend: dividendEcho.get(i) } : {}),
     };
   });

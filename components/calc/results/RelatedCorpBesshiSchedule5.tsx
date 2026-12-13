@@ -1,15 +1,17 @@
 "use client";
 
 /**
- * 별지 제10호의3서식 부표 5 「수증자 등 및 과세가액 계산명세서(Ⅱ)」 재현 — 출자관계마다 1장.
+ * 별지 제10호의3서식 부표 5 「수증자 등 및 과세가액 계산명세서(Ⅱ)」 재현 — 시트(부표4 행·⑮⑯ 값이 같은 출자관계의 묶음 — 계획서 Q-4)마다 1장.
  * 서식 원문: 상증칙 [별지 제10호의3서식 부표 5] 〈개정 2023. 3. 20.〉(KoreanLaw MCP 2026-12-13 조회). 칸 번호·testid는 원문 번호 그대로.
- * 시트 묶음(부표4 행·⑮⑯ 값이 같은 관계는 한 장 — 계획서 Q-4)은 PR-2 — 여기서는 관계마다 1장이다.
+ * 한 시트 안에서 가·나(③⑥~⑩~⑮)와 ⑯ 주주명은 한 번만 적고(시트 안 모든 관계가 같다), 다 ⑰·⑳·라 ㉒·마 ㉔~㉘·㊲은 직접 관계가, 다 ⑱·㉑·마 ㉙~㉟은 간접 관계가
+ * 낸다(간접출자관계가 둘 이상이면 «각각을 구분하여» — 작성방법 12 → 둘째부터 testid 끝에 `-{j}`). 초과분이 없는 간접 관계의 ㉑·㉓·㊳은 공란(0을 만들어 적지 않는다 — 책자 사례 1).
+ * ㊴는 마지막 시트에만 적는다.
  * 비율 칸은 책자대로 전부 소수 둘째 자리(60.00% · 35.00% …). 정확 분수는 `title`에 둔다.
  * ①②④⑤(영업손익·세무조정·산출세액·공제감면)는 엔진 입력이 ③⑥⑦뿐이라 입력 칸이 생기는 PR-4 전까지 빈칸이다.
  */
 
-import type { RcSchedule5Row } from "@/lib/calc/gift-deemed-rc-besshi";
-import { rcFracTitle, rcPctText } from "@/lib/calc/gift-deemed-rc-form";
+import type { RcSchedule5Row, RcSheet } from "@/lib/calc/gift-deemed-rc-besshi";
+import { rcFracTitle, rcPctText, rcSheetTitle } from "@/lib/calc/gift-deemed-rc-form";
 
 const CELL = "border border-black p-1 align-middle text-caption";
 const TH = `${CELL} text-center font-medium`;
@@ -18,23 +20,25 @@ const BOX = "border-2 border-black bg-white dark:bg-white p-3 text-black print:b
 
 const won = (n: number | undefined) => (n === undefined ? "" : n.toLocaleString("ko-KR"));
 
-const sheetTitle = (row: RcSchedule5Row, no: number, total: number): string => {
-  if (total === 1) return "";
-  return row.kind === "direct" ? `[${no}] 직접출자 관계` : `[${no}] ${row.viaCorpNames.join("·")}을(를) 통한 간접출자 관계`;
-};
-
-/** 부표 5 한 장 = 출자관계 1개. `grandTotal`은 마지막 장의 ㊴에만 적는다 */
-export function RcBesshiSchedule5Sheet({ row, sheet, total, grandTotal }: { row: RcSchedule5Row; sheet: number; total: number; grandTotal?: number }) {
-  const t = (cell: string) => `rc-form-s5-${sheet}-${cell}`;
+/** 부표 5 한 장 = 시트 1개(직접 관계 0~1 + 간접 관계 0~n). `index`는 시트 순서(부표4와 같은 번호) */
+export function RcBesshiSchedule5Sheet({ sheet, index, total }: { sheet: RcSheet; index: number; total: number }) {
+  const sh = sheet.schedule5;
+  const row: RcSchedule5Row = sh.head;
+  const t = (cell: string) => `rc-form-s5-${index}-${cell}`;
   const num = (cell: string, v: string, title?: string) => (
     <td className={NUM} data-testid={t(cell)} title={title}>{v}</td>
   );
   const pct = (cell: string, c: RcSchedule5Row["taxableSalesRatio"] | undefined) => num(cell, rcPctText(c), rcFracTitle(c));
-  const d1 = row.dividend1;
-  const d2 = row.dividend2;
-  const title = sheetTitle(row, sheet + 1, total);
+  /** 간접 관계 j번째 칸 — 첫 번째는 칸 번호 그대로, 둘째부터 `-{j}` */
+  const tj = (cell: string, j: number) => (j === 0 ? cell : `${cell}-${j}`);
+  const d = sh.direct;
+  const d1 = d?.dividend1;
+  // 다 — 줄 수 = 간접 관계 수(없으면 1줄). 첫 줄에 직접 관계(⑰·⑳)를 같이 적는다(책자 사례 1: ⑰ 30 ⑱ 7 ⑳ 27 한 줄)
+  const dRows = Math.max(1, sh.indirects.length);
+  const div2 = sh.indirects.map((x, j) => ({ x, j })).filter(({ x }) => x.dividend2);
+  const title = rcSheetTitle(sheet, index + 1, total);
   return (
-    <div className={BOX} data-testid={`rc-form-s5-${sheet}`}>
+    <div className={BOX} data-testid={`rc-form-s5-${index}`}>
       <div className="space-y-1">
         <div className="flex justify-between text-micro">
           <span>■ 상속세 및 증여세법 시행규칙 [별지 제10호의3서식 부표 5] 〈개정 2023. 3. 20.〉</span>
@@ -134,13 +138,18 @@ export function RcBesshiSchedule5Sheet({ row, sheet, total, grandTotal }: { row:
           </tr>
         </thead>
         <tbody>
-          <tr>
-            <td className={CELL} data-testid={t("⑯")}>{row.shareholderName}</td>
-            {pct("⑰", row.directRaw)}
-            {pct("⑱", row.indirectRaw)}
-            {pct("⑳", row.overDirect)}
-            {pct("㉑", row.overIndirect)}
-          </tr>
+          {Array.from({ length: dRows }, (_, j) => {
+            const ind = sh.indirects[j];
+            return (
+              <tr key={j}>
+                <td className={CELL} data-testid={j === 0 ? t("⑯") : undefined}>{j === 0 ? row.shareholderName : ""}</td>
+                {j === 0 ? pct("⑰", d?.directRaw) : <td className={NUM} />}
+                {num(tj("⑱", j), rcPctText(ind?.indirectRaw), rcFracTitle(ind?.indirectRaw))}
+                {j === 0 ? pct("⑳", d?.overDirect) : <td className={NUM} />}
+                {num(tj("㉑", j), rcPctText(ind?.overIndirect), rcFracTitle(ind?.overIndirect))}
+              </tr>
+            );
+          })}
           <tr>
             <td className={TH}>계</td>
             <td className={NUM} />
@@ -156,11 +165,11 @@ export function RcBesshiSchedule5Sheet({ row, sheet, total, grandTotal }: { row:
         <tbody>
           <tr>
             <th className={TH}>㉒ 직접보유분 증여의제이익(⑨×⑮×⑳)</th>
-            {num("㉒", won(row.gainDirect))}
+            {num("㉒", won(d?.gainDirect))}
           </tr>
           <tr>
             <th className={TH}>㉓ 간접보유분 증여의제이익(⑨×⑮×㉑)</th>
-            {num("㉓", won(row.gainIndirect))}
+            {num("㉓", won(sh.gainIndirect))}
           </tr>
         </tbody>
       </table>
@@ -200,15 +209,20 @@ export function RcBesshiSchedule5Sheet({ row, sheet, total, grandTotal }: { row:
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td className={TH} />
-              {num("㉚", won(d2?.income))}
-              {num("㉛", won(d2?.corpDistributable))}
-              {num("㉜", won(d2?.beneficiaryDistributable))}
-              {pct("㉝", d2?.holding)}
-              {pct("㉞", d2?.ownerRatio)}
-              {num("㉟", won(d2?.deduction))}
-            </tr>
+            {(div2.length > 0 ? div2 : [{ x: undefined, j: 0 }]).map(({ x, j }) => {
+              const d2 = x?.dividend2;
+              return (
+                <tr key={j}>
+                  <td className={TH} />
+                  {num(tj("㉚", j), won(d2?.income))}
+                  {num(tj("㉛", j), won(d2?.corpDistributable))}
+                  {num(tj("㉜", j), won(d2?.beneficiaryDistributable))}
+                  {num(tj("㉝", j), rcPctText(d2?.holding), rcFracTitle(d2?.holding))}
+                  {num(tj("㉞", j), rcPctText(d2?.ownerRatio), rcFracTitle(d2?.ownerRatio))}
+                  {num(tj("㉟", j), won(d2?.deduction))}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -218,15 +232,15 @@ export function RcBesshiSchedule5Sheet({ row, sheet, total, grandTotal }: { row:
           <tr>
             <th className={TH} rowSpan={2}>㊱ 증여세 과세가액</th>
             <th className={TH}>㊲ 직접보유분(㉒-㉘)</th>
-            {num("㊲", won(row.netDirect))}
+            {num("㊲", won(d?.netDirect))}
           </tr>
           <tr>
             <th className={TH}>㊳ 간접보유분(㉓-㉟)</th>
-            {num("㊳", won(row.netIndirect))}
+            {num("㊳", won(sh.netIndirect))}
           </tr>
           <tr>
             <th className={TH} colSpan={2}>㊴ 증여세 과세가액 합계(㊲+㊳)</th>
-            {num("㊴", won(grandTotal))}
+            {num("㊴", won(sh.subtotal))}
           </tr>
         </tbody>
       </table>

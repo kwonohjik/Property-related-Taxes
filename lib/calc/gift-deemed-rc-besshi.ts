@@ -9,59 +9,22 @@
  * - 본표 간접 행(Q-3): ⑱ 세후영업이익·⑲ 초과 거래비율은 **출자관계별 단순평균**, ⑳ 초과 보유비율·㉑ 배당공제·㉒ 증여재산가액은 **합계**.
  *   평균의 모수 = 간접 관계 중 ⑬ 1/1000 미만 제외가 아니고 한계보유비율 초과분이 있는 관계. ⑲는 정확 분수 평균 후 1회 반올림하고
  *   ⑱는 원 미만 절사한다. 그래서 ⑱×⑲×⑳은 ㉒와 일치하지 않을 수 있다(책자도 같다) — 화면·PDF는 각주로 알린다.
- * - 부표5는 «출자관계 1개 = 행 1개»로 낸다. 시트 단위 병합(부표4 행·⑮⑯ 값이 같은 관계는 한 장 — Q-4)은 PR-2에서
- *   `relationIndex`를 묶어 얹는다(여기서는 병합하지 않는다).
+ * - 부표5 `schedule5`는 «출자관계 1개 = 행 1개»(PR-1 호환)이고, 시트 단위 병합(부표4 행·⑮⑯ 값이 같은 관계는 한 장 — Q-4)은
+ *   `sheets[].schedule5`가 낸다. 화면·PDF는 `sheets`를 그린다. 시트 묶음·부표4·대표증여자·⑧ 사유는 `-sheets`·`-schedule4` 파일.
+ * - 초과분이 없는 간접 관계의 ㉑·㉓·㊳은 «0.00%»·«0»이 아니라 공란이다(책자 사례 1 부표5 — ⑱ 7%는 적고 ㉑ ㉓ ㊳은 비운다).
  */
 import type { RcRecipientBreakdown } from "@/lib/tax-engine/gift-deemed/types";
 import type { RcRelationRow } from "@/lib/tax-engine/gift-deemed/related-corp-sec14-types";
 import type { RcFormEcho } from "@/lib/tax-engine/gift-deemed/related-corp-form-types";
 
-type Frac = { numer: number; denom: number };
+import { cellOf, cellOfFrac, gcd } from "@/lib/calc/gift-deemed-rc-pct";
+import { rcSheetGroups } from "@/lib/calc/gift-deemed-rc-besshi-sheets";
+import { rcBesshiDonor, rcBesshiSchedule4 } from "@/lib/calc/gift-deemed-rc-besshi-schedule4";
+import type { RcDonor, RcSchedule4 } from "@/lib/calc/gift-deemed-rc-besshi-schedule4";
+import type { Frac, RcPctCell } from "@/lib/calc/gift-deemed-rc-pct";
 
-// ── 비율 표기 (BigInt 정수 연산) ─────────────────────────────────────────────
-
-/** BigInt 최대공약수 — 0이면 1(약분을 무해하게) */
-function gcd(a: bigint, b: bigint): bigint {
-  let x = a < 0n ? -a : a;
-  let y = b < 0n ? -b : b;
-  while (y > 0n) [x, y] = [y, x % y];
-  return x === 0n ? 1n : x;
-}
-
-/** 분수의 백분율을 소수 둘째 자리(셋째 자리 half-up)로 — 예 {numer:7, denom:12} → "58.33". 음수·분모 0은 "" */
-function pct2Big(numer: bigint, denom: bigint): string {
-  if (denom <= 0n || numer < 0n) return "";
-  // 백분율 × 100(= 1/100 %p 단위) = numer × 10000 / denom — half-up
-  const hundredths = (numer * 20000n + denom) / (2n * denom);
-  const whole = hundredths / 100n;
-  const frac = (hundredths % 100n).toString().padStart(2, "0");
-  return `${whole}.${frac}`;
-}
-
-/**
- * 비율 표기 — 책자 규칙(소수 둘째 자리, 셋째 자리 half-up). 항상 소수 2자리 문자열("35.00").
- * 정수 분수가 아니면(비정상 입력) 빈 문자열.
- */
-export function besshiPct2(f: Frac): string {
-  if (!Number.isInteger(f.numer) || !Number.isInteger(f.denom)) return "";
-  return pct2Big(BigInt(f.numer), BigInt(f.denom));
-}
-
-/** 서식 비율 칸 — `pct2`는 표기, `frac`은 정확 분수(약분 후 안전정수일 때만; 화면 title용) */
-export interface RcPctCell {
-  pct2: string;
-  frac?: Frac;
-}
-
-function cellOf(numer: bigint, denom: bigint): RcPctCell {
-  const g = gcd(numer, denom);
-  const n = numer / g;
-  const d = denom / g;
-  const max = BigInt(Number.MAX_SAFE_INTEGER);
-  return { pct2: pct2Big(numer, denom), ...(n <= max && d <= max ? { frac: { numer: Number(n), denom: Number(d) } } : {}) };
-}
-
-const cellOfFrac = (f: Frac): RcPctCell => cellOf(BigInt(f.numer), BigInt(f.denom));
+export { besshiPct2 } from "@/lib/calc/gift-deemed-rc-pct";
+export type { RcPctCell } from "@/lib/calc/gift-deemed-rc-pct";
 
 /** 분수 합 — 공통분모(최소공배수)로 통분한 BigInt 분수 */
 function sumFracs(fs: Frac[]): { numer: bigint; denom: bigint } {
@@ -241,7 +204,10 @@ export function rcBesshiSchedule5(echo: RcFormEcho, recipient: RcRecipientBreakd
       tradeRatio: cellOfFrac(rel.tradeRatioForGain),
       tradeOver: cellOfFrac(rel.tradeRatioOver),
       shareholderName: recipient.recipientName,
-      ...(isDirect ? { directRaw: raw, overDirect: over, gainDirect: rel.gain, netDirect: rel.net } : { indirectRaw: raw, overIndirect: over, gainIndirect: rel.gain, netIndirect: rel.net }),
+      ...(isDirect
+        ? { directRaw: raw, overDirect: over, gainDirect: rel.gain, netDirect: rel.net }
+        : // 초과분이 없는 간접 관계는 ⑱만 적고 ㉑·㉓·㊳은 공란(책자 사례 1) — 0.00%·0을 적지 않는다
+          { indirectRaw: raw, ...(hasOver(rel) ? { overIndirect: over, gainIndirect: rel.gain, netIndirect: rel.net } : {}) }),
       ...(d?.clause1
         ? { dividend1: { income: d.clause1.income, distributable: d.clause1.distributable, directRatio: cellOfFrac(d.clause1.directRatio), deduction: rel.dividendDeduction } }
         : {}),
@@ -262,12 +228,62 @@ export function rcBesshiSchedule5(echo: RcFormEcho, recipient: RcRecipientBreakd
   });
 }
 
+/**
+ * 부표5 한 장 — 시트(= 부표4 서명이 같은 관계의 묶음)의 «책자 배치». 관계 단위 행(`RcSchedule5Row`)을 재사용하고 값을 중복하지 않는다.
+ *  - 가·나(③⑥⑦⑧⑨⑩~⑮)와 ⑯ 주주명은 시트 안 모든 관계가 같다 → `head`(첫 관계 행)가 낸다.
+ *  - 다·라·마·㊲는 직접 관계 행(`direct`)이, ⑱·㉑·㊳·마 ㉙~㉟은 간접 관계 행(`indirects`)이 낸다(간접출자관계가 둘 이상이면 «각각을 구분하여» — 작성방법 12).
+ *  - ㉓·㊳은 초과분이 있는 간접 관계의 합이고, 모든 간접 관계가 초과 0이면 undefined(공란 — 사례 1 «0.00%»·«0»을 적지 않는다).
+ */
+export interface RcSchedule5Sheet {
+  /** `RcRecipientBreakdown.relations` 인덱스(오름차순) — 부표4(`RcSheet.schedule4`)와 같은 시트 */
+  relationIndexes: number[];
+  head: RcSchedule5Row;
+  /** 다 ⑰·⑳ · 라 ㉒ · 마 ㉔~㉘ · ㊲ — 시트에 직접 관계가 없으면 없음 */
+  direct?: RcSchedule5Row;
+  /** 다 ⑱·㉑ — 간접 관계 행(⑱은 초과 0이어도 적는다). 마 ㉙~㉟은 각 행의 `dividend2` */
+  indirects: RcSchedule5Row[];
+  /** 라 ㉓ 간접보유분 증여의제이익 — 초과분이 있는 간접 관계의 합. 없으면 공란 */
+  gainIndirect?: number;
+  /** ㊳ 간접보유분(㉓−㉟) — 같은 규칙으로 합. 없으면 공란 */
+  netIndirect?: number;
+  /** ㊴ 증여세 과세가액 합계 — 마지막 시트에만(= 본표 ㉒ 계) */
+  subtotal?: number;
+}
+
+/** 시트별 부표5 — `rows`는 `rcBesshiSchedule5`가 만든 관계 단위 행 */
+function schedule5Sheets(rows: RcSchedule5Row[], groups: ReturnType<typeof rcSheetGroups>["groups"], subtotal: number): RcSchedule5Sheet[] {
+  return groups.map((g, gi): RcSchedule5Sheet => {
+    const members = g.relationIndexes.map((i) => rows[i]);
+    const indirects = members.filter((x) => x.kind === "indirect");
+    const withOver = indirects.filter((x) => x.overIndirect !== undefined);
+    return {
+      relationIndexes: g.relationIndexes,
+      head: members[0],
+      ...(members.find((x) => x.kind === "direct") ? { direct: members.find((x) => x.kind === "direct") } : {}),
+      indirects,
+      ...(withOver.length > 0
+        ? { gainIndirect: withOver.reduce((a, x) => a + (x.gainIndirect ?? 0), 0), netIndirect: withOver.reduce((a, x) => a + (x.netIndirect ?? 0), 0) }
+        : {}),
+      ...(gi === groups.length - 1 ? { subtotal } : {}),
+    };
+  });
+}
+
 // ── 진입점 ──────────────────────────────────────────────────────────────────
 
 /** `DeemedGiftResult`에서 이 헬퍼가 읽는 부분 — 이력 재표시(JSON 왕복)·옛 결과(필드 없음)도 그대로 받는다 */
 export interface RcBesshiResultLike {
   relatedCorpForm?: RcFormEcho;
   recipientBreakdown?: RcRecipientBreakdown[];
+}
+
+/** 시트 1장 = 부표4 + 부표5 (같은 출자관계 묶음). 번호는 UI가 `sheets` 순서대로 붙인다 */
+export interface RcSheet {
+  /** `RcRecipientBreakdown.relations` 인덱스(오름차순, `sec13Excluded` 관계 제외) */
+  relationIndexes: number[];
+  /** 부표4 — 옛 저장 결과(`salesRows` 없음)에서는 없다 */
+  schedule4?: RcSchedule4;
+  schedule5: RcSchedule5Sheet;
 }
 
 export interface RcBesshiModel {
@@ -278,20 +294,35 @@ export interface RcBesshiModel {
   /** 본표 ⑰ 증여일 = 사업연도 종료일. 없으면 서식 빈칸 + 안내 */
   fiscalYearEnd?: string;
   main?: RcBesshiMain;
+  /** 부표5 관계 단위 행(PR-1 호환, `sec13Excluded` 포함) — 화면·PDF는 `sheets[].schedule5`를 그린다 */
   schedule5: RcSchedule5Row[];
+  /** 부표4·5 시트(Q-4) — 시트마다 부표4 1장 + 부표5 1장. 옛 결과는 관계마다 1장이고 `schedule4`가 없다 */
+  sheets: RcSheet[];
+  /** 본표 ⑥ 증여자 「○○ 외 ○」(Q-7) — 옛 결과(`salesRows` 없음)·⑨ > 0인 법인이 없으면 없음 */
+  donor?: RcDonor;
 }
 
-/** 수증자 1명의 본표·부표5 모델. 재료가 없으면 `available: false`(throw하지 않는다) */
+/** 수증자 1명의 본표·부표4·부표5 모델. 재료가 없으면 `available: false`(throw하지 않는다) */
 export function deriveRcBesshi(result: RcBesshiResultLike, recipientIndex: number): RcBesshiModel {
   const echo = result.relatedCorpForm;
   const recipient = result.recipientBreakdown?.[recipientIndex];
   const main = recipient ? rcBesshiMain(recipient) : undefined;
-  if (!echo || !recipient || !main || !recipient.relations?.length) return { available: false, schedule5: [] };
+  if (!echo || !recipient || !main || !recipient.relations?.length) return { available: false, schedule5: [], sheets: [] };
+  const rels = recipient.relations;
+  const schedule5 = rcBesshiSchedule5(echo, recipient);
+  const { groups } = rcSheetGroups(rels);
+  const s5 = schedule5Sheets(schedule5, groups, recipient.subtotal);
+  const donor = rcBesshiDonor(rels, groups);
   return {
     available: true,
     enterpriseSize: echo.shared.enterpriseSize,
     ...(echo.shared.fiscalYearEndDate ? { fiscalYearEnd: echo.shared.fiscalYearEndDate } : {}),
     main,
-    schedule5: rcBesshiSchedule5(echo, recipient),
+    schedule5,
+    sheets: groups.map((g, i): RcSheet => {
+      const schedule4 = rcBesshiSchedule4(echo.shared, rels[g.relationIndexes[0]]);
+      return { relationIndexes: g.relationIndexes, ...(schedule4 ? { schedule4 } : {}), schedule5: s5[i] };
+    }),
+    ...(donor ? { donor } : {}),
   };
 }

@@ -16,6 +16,7 @@ import type { BoBesshiTaxCells } from "@/lib/calc/gift-deemed-bo-besshi";
 import { pickRcRecipient, rcFormSlim, rcGiftSectionProps } from "@/lib/calc/gift-deemed-rc-form";
 import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggleButton";
 import { RcBesshiMainForm } from "./RelatedCorpBesshiMainForm";
+import { RcBesshiSchedule4Sheet } from "./RelatedCorpBesshiSchedule4";
 import { RcBesshiSchedule5Sheet } from "./RelatedCorpBesshiSchedule5";
 
 function Shell({ title, testId, children }: { title: string; testId: string; children: React.ReactNode }) {
@@ -31,24 +32,38 @@ function Shell({ title, testId, children }: { title: string; testId: string; chi
   );
 }
 
-const TITLE = "신고서 양식 — 별지 제10호의3서식(본표)·부표 5";
+const TITLE = "신고서 양식 — 별지 제10호의3서식(본표)·부표 4·5";
 
-/** 본표 + 부표 5(관계마다 1장). 본표·부표 5는 같은 `RcBesshiModel`에서만 읽는다 */
+/** 본표 + 부표 4·5(시트마다 1장씩 — 부표4 행·⑮⑯이 같은 출자관계는 한 장). 모두 같은 `RcBesshiModel`에서만 읽는다 */
 function Form({ slim, tax, notes }: { slim: RcBesshiResultLike; tax?: BoBesshiTaxCells; notes: string[] }) {
   const model = deriveRcBesshi(slim, 0);
   const recipient = slim.recipientBreakdown?.[0];
   if (!model.available || !recipient) return null;
-  // ⑬ 1/1000 미만이라 이익 계산에서 제외된 출자관계는 시트를 싣지 않는다(이익 0 — 안내만)
-  const sheets = model.schedule5.filter((s) => !s.sec13Excluded);
-  const skipped = model.schedule5.length - sheets.length;
+  // ⑬ 1/1000 미만이라 이익 계산에서 제외된 출자관계는 어느 시트에도 없다(`model.sheets`) — 안내만
+  const skipped = model.schedule5.filter((s) => s.sec13Excluded).length;
+  const sheets = model.sheets;
+  const hasSchedule4 = sheets.some((s) => s.schedule4);
   return (
     <>
       <RcBesshiMainForm model={model} recipientName={recipient.recipientName} tax={tax} notes={notes} />
-      {sheets.map((row, i) => (
-        <RcBesshiSchedule5Sheet key={row.relationIndex} row={row} sheet={i} total={sheets.length} grandTotal={i === sheets.length - 1 ? model.main?.total : undefined} />
+      {sheets.map((sheet, i) => (
+        <RcBesshiSchedule4Sheet key={`s4-${sheet.relationIndexes[0]}`} sheet={sheet} index={i} total={sheets.length} />
+      ))}
+      {hasSchedule4 ? (
+        <p className="text-micro text-muted-foreground" data-testid="rc-form-s4-note">
+          부표 4의 ② 사업자등록번호·③ 특수관계유형·⑭ 대표증여자 사업자등록번호는 입력 칸이 없어 비워 두었고, ⑤ (부칙)제외매출액은 2016.12.31. 이전에 종료하는 사업연도용 칸이라(이 계산은
+          2018.1.1. 이후만 계산) 비워 두었습니다. ⑧ 사유는 ⑥·⑦에 동시에 해당하는 호가 둘 이상이면 모두 적습니다.
+        </p>
+      ) : (
+        <p className="text-micro text-muted-foreground" data-testid="rc-form-s4-note-old">
+          부표 4는 매출처별 명세(이 화면의 계산 결과에 저장되는 값)가 없는 옛 계산 결과라 싣지 않았습니다 — 다시 계산하면 나옵니다.
+        </p>
+      )}
+      {sheets.map((sheet, i) => (
+        <RcBesshiSchedule5Sheet key={`s5-${sheet.relationIndexes[0]}`} sheet={sheet} index={i} total={sheets.length} />
       ))}
       <p className="text-micro text-muted-foreground" data-testid="rc-form-s5-note">
-        부표 5의 ① 영업손익·② 세무조정·④ 산출세액·⑤ 공제·감면세액은 입력 칸이 없어 비워 두었습니다(③ 세무조정 후 영업손익·⑥ 차감후세액만 계산에 씁니다). 출자관계마다 한 장씩 싣습니다.
+        부표 5의 ① 영업손익·② 세무조정·④ 산출세액·⑤ 공제·감면세액은 입력 칸이 없어 비워 두었습니다(③ 세무조정 후 영업손익·⑥ 차감후세액만 계산에 씁니다). 부표 4 행과 ⑮·⑯이 같은 출자관계는 한 장에 함께 싣습니다.
         {skipped > 0 && ` 간접보유비율 1천분의 1 미만이라 이익 계산에서 제외된 출자관계 ${skipped}건은 싣지 않았습니다.`}
       </p>
     </>

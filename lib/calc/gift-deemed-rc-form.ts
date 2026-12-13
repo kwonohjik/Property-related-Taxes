@@ -9,7 +9,7 @@
  */
 import { boCorpKindText } from "@/lib/calc/gift-deemed-bo-identity";
 import { boInitialTaxCellsFromGift, type BoBesshiTaxCells } from "@/lib/calc/gift-deemed-bo-besshi";
-import { deriveRcBesshi, type RcPctCell } from "@/lib/calc/gift-deemed-rc-besshi";
+import { deriveRcBesshi, type RcPctCell, type RcSheet } from "@/lib/calc/gift-deemed-rc-besshi";
 import type { RcFormSlim } from "@/lib/tax-engine/gift-deemed/related-corp-form-types";
 import type { DeemedGiftResult, RcRecipientBreakdown } from "@/lib/tax-engine/gift-deemed/types";
 import type { EstateItem, GiftTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -90,12 +90,27 @@ export function rcGiftSectionProps(
 export const rcPctText = (cell: RcPctCell | undefined): string => (cell && cell.pct2 !== "" ? `${cell.pct2}%` : "");
 
 /**
- * 본표 ⑳ 주식보유비율 — 책자는 정수면 정수(27% · 35% · 18%). 정수가 아니면 둘째 자리(책자에 비정수 사례 없음 → 둘째 자리 유지).
- * (⑲ 거래비율은 항상 둘째 자리 — 8.33% · 48.78% · 42.80% — `rcPctText`)
+ * 정수면 정수·아니면 둘째 자리 — 책자 본표 ⑳(27% · 35% · 18%)와 부표4 ⑮(사례 1 「60%」 · 사례 2 「79.33%」).
+ * (본표 ⑲ 거래비율·부표4 ⑬⑯은 항상 둘째 자리 — 8.33% · 66.67% · 58.33% — `rcPctText`)
  */
-export function rcMainOwnershipText(cell: RcPctCell | undefined): string {
+export function rcPctTrimText(cell: RcPctCell | undefined): string {
   if (!cell || cell.pct2 === "") return "";
   return `${cell.pct2.endsWith(".00") ? cell.pct2.slice(0, -3) : cell.pct2}%`;
+}
+
+/** 본표 ⑳ 주식보유비율 — 책자는 정수면 정수. 정수가 아니면 둘째 자리(책자에 비정수 사례 없음 → 둘째 자리 유지) */
+export const rcMainOwnershipText = rcPctTrimText;
+
+/**
+ * 부표4·5 시트 제목 — 「[2] ㈜군산을(를) 통한 간접출자 관계」. 시트가 하나뿐이면 제목 없음(책자 사례 1 모양).
+ * 한 시트에 직접·간접 관계가 병합돼 있으면(Q-4) 「 · 」로 잇는다.
+ */
+export function rcSheetTitle(sheet: RcSheet, no: number, total: number): string {
+  if (total <= 1) return "";
+  const parts: string[] = [];
+  if (sheet.schedule5.direct) parts.push("직접출자 관계");
+  for (const x of sheet.schedule5.indirects) parts.push(`${x.viaCorpNames.join("·")}을(를) 통한 간접출자 관계`);
+  return `[${no}] ${parts.join(" · ")}`;
 }
 
 /** 칸에 못 담은 정확 분수 — `title`로 보존(화면에서 사라지는 값이 없게) */
