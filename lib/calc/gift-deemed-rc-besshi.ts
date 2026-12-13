@@ -21,6 +21,7 @@ import type { RcFormEcho } from "@/lib/tax-engine/gift-deemed/related-corp-form-
 
 import { cellOf, cellOfFrac, sumFracs } from "@/lib/calc/gift-deemed-rc-pct";
 import { rcSheetGroups } from "@/lib/calc/gift-deemed-rc-besshi-sheets";
+import { splitHopDividends } from "@/lib/calc/gift-deemed-rc-besshi-hop";
 import { rcBesshiDonor, rcBesshiSchedule4, representativeOf } from "@/lib/calc/gift-deemed-rc-besshi-schedule4";
 import { rcActiveIdentity, rcDonorPartners, rcIdLookup, rcMainIdentity, rcStatement } from "@/lib/calc/gift-deemed-rc-identity";
 import type { RcMainIdentity, RcS5Statement } from "@/lib/calc/gift-deemed-rc-identity";
@@ -179,7 +180,7 @@ export interface RcSchedule5Row {
 export function rcBesshiSchedule5(echo: RcFormEcho, recipient: RcRecipientBreakdown): RcSchedule5Row[] {
   const rels = recipient.relations ?? [];
   const sh = echo.shared;
-  return rels.map((rel, i): RcSchedule5Row => {
+  return splitHopDividends(rels, rels.map((rel, i): RcSchedule5Row => {
     const isDirect = rel.kind === "direct";
     const raw = cellOfFrac(rel.ownershipRaw);
     const over = cellOfFrac(rel.ownershipOver);
@@ -222,7 +223,7 @@ export function rcBesshiSchedule5(echo: RcFormEcho, recipient: RcRecipientBreakd
         : {}),
       ...(i === rels.length - 1 ? { subtotal: recipient.subtotal } : {}),
     };
-  });
+  }));
 }
 
 /**
