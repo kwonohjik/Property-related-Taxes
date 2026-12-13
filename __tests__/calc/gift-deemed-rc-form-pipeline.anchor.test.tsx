@@ -109,13 +109,13 @@ describe("RF-5 인쇄 가용 id ↔ 화면 렌더 가드 1:1", () => {
       transferTaxResults: [],
       stockTransferTaxResults: [],
     });
-  const view = (items: EstateItem[]) =>
+  const view = (items: EstateItem[], giftDate = "2025-12-31") =>
     render(
       <GiftTaxResultView
         result={calcGiftTax(buildGiftTaxInput(wizard(items)))}
         estateItems={items}
         priorGifts={[]}
-        giftDate="2025-12-31"
+        giftDate={giftDate}
         onReset={() => {}}
         onBack={() => {}}
       />,
@@ -155,5 +155,17 @@ describe("RF-5 인쇄 가용 id ↔ 화면 렌더 가드 1:1", () => {
     expect(container.querySelector('[data-testid="rc-form-main-㉚"]')?.textContent).toBe("");
     expect(container.querySelector('[data-testid="rc-form-main-㉒-direct"]')?.textContent).toBe("29,160,000");
     expect(container.querySelector('[data-testid="rc-form-main-notes"]')?.textContent).toContain("금액을 바꿔");
+  });
+
+  it("마법사에서 증여일을 바꾸면(⑰ 사업연도 종료일 ≠ 증여일) ㉓~㉝ 빈칸 + 안내 — ⑰은 echo 그대로", () => {
+    const { container } = view([itemOf(res1(), 0)], "2026-03-31");
+    expect(container.querySelector('[data-testid="rc-form-main-⑰"]')?.textContent).toBe("2025.12.31.");
+    expect(container.querySelector('[data-testid="rc-form-main-㉚"]')?.textContent).toBe("");
+    expect(container.querySelector('[data-testid="rc-form-main-notes"]')?.textContent).toContain("증여일을 바꿔");
+  });
+
+  it("증여일이 그대로면(= 사업연도 종료일) ㉚ 2,828,520이 채워진다", () => {
+    const { container } = view([itemOf(res1(), 0)], "2025-12-31");
+    expect(container.querySelector('[data-testid="rc-form-main-㉚"]')?.textContent).toBe("2,828,520");
   });
 });

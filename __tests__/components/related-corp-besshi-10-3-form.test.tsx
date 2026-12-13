@@ -275,3 +275,16 @@ describe("DeemedGiftResultView 마운트 — 서식 카드의 수증자 = 기존
     expect(c.querySelector('[data-testid="rc-donee-selector"]')).not.toBeNull();
   });
 });
+
+describe("V-14 — 사업연도 종료일 미입력이면 ⑰은 빈칸 + 안내 (되메우지 않는다)", () => {
+  it("echo의 fiscalYearEndDate를 지우면 ⑰ 빈칸·안내 문구, 나머지 값은 그대로", () => {
+    const r = res2();
+    const { fiscalYearEndDate: _drop, ...shared } = r.relatedCorpForm!.shared;
+    void _drop;
+    const noDate = { ...r, relatedCorpForm: { shared } } as DeemedGiftResult;
+    const { container } = render(<RcBesshiDeemedSection result={noDate} selectedDoneeIndex={0} />);
+    expect(main(container, "⑰")).toBe("");
+    expect(text(container, "rc-form-main-notes")).toContain("⑰ 증여일은 수혜법인의 사업연도 종료일입니다");
+    expect(main(container, "㉒-total")).toBe("3,652,485,176");
+  });
+});

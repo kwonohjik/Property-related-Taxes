@@ -52,12 +52,14 @@ export function hasRcBesshiForm(item: Pick<EstateItem, "relatedCorpForm">): bool
 /**
  * 증여세 결과 화면 본표 세액 칸(㉓~㉝) 입력.
  * 채우는 조건 — 항목이 이것 하나(다른 증여가 섞이면 이 서식은 수증자별·수혜법인별이라 몫이 갈린다)이고,
- * 마법사에서 이관 금액을 바꾸지 않아 `marketValue`가 서식 echo 소계와 같을 때(Q-6). 아니면 빈칸 + 안내.
+ * 마법사에서 이관 금액·증여일을 바꾸지 않아 `marketValue`가 서식 echo 소계와 같고 증여일이 ⑰(사업연도 종료일)과 같을 때(Q-6). 아니면 빈칸 + 안내.
  */
 export function rcGiftSectionProps(
   item: Pick<EstateItem, "marketValue" | "relatedCorpForm">,
   result: GiftTaxResult,
   singleItem: boolean,
+  /** 증여세 마법사의 증여일 — ⑰ 사업연도 종료일(echo)과 달라졌으면 ㉓~㉝가 다른 날짜 기준이라 채우지 않는다 */
+  giftDate?: string,
 ): { tax?: BoBesshiTaxCells; notes: string[] } {
   const echoSubtotal = item.relatedCorpForm?.recipientBreakdown[0]?.subtotal;
   if (!singleItem) {
@@ -67,6 +69,14 @@ export function rcGiftSectionProps(
     return {
       notes: [
         `증여세 마법사에서 이관 금액을 바꿔(${item.marketValue === undefined ? "미입력" : `${item.marketValue.toLocaleString("ko-KR")}원`}) 서식의 ㉒ 증여재산가액(${(echoSubtotal ?? 0).toLocaleString("ko-KR")}원)과 달라져 ㉓~㉝ 세액 칸을 비워 두었습니다 — 증여의제 결과 화면에서 다시 계산해 이관하세요.`,
+      ],
+    };
+  }
+  const fiscalYearEnd = item.relatedCorpForm?.relatedCorpForm.shared.fiscalYearEndDate;
+  if (giftDate && fiscalYearEnd && giftDate.slice(0, 10) !== fiscalYearEnd.slice(0, 10)) {
+    return {
+      notes: [
+        `증여세 마법사에서 증여일을 바꿔(${rcDateText(giftDate)}) 서식 ⑰ 증여일(수혜법인 사업연도 종료일 ${rcDateText(fiscalYearEnd)})과 달라져 ㉓~㉝ 세액 칸을 비워 두었습니다 — 증여의제 결과 화면에서 다시 계산해 이관하세요.`,
       ],
     };
   }

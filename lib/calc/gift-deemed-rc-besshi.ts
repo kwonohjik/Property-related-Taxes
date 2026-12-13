@@ -96,7 +96,7 @@ export interface RcMainLine {
   dividendDeduction: number;
   /** ㉒ 증여재산가액 (합계) */
   value: number;
-  /** 간접 행만 — 평균(⑱⑲)에 들어간 출자관계 수. 2 이상이면 각주 대상 */
+  /** 간접 행만 — 평균(⑱⑲)에 들어간 출자관계 수. 각주(Q-3)는 간접 행이 있으면 이 값과 무관하게 낸다 */
   averagedOf?: number;
 }
 

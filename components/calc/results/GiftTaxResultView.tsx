@@ -353,7 +353,7 @@ export function GiftTaxResultView({
       {/* §45의3 일감몰아주기 — 별지 제10호의3서식(본표·부표5). 세액 칸은 항목이 이것 하나이고 이관 금액이 그대로일 때만 채운다 */}
       {rcItem && (
         <PrintSection id="filing-form-10-3" selectedIds={selectedPrintIds}>
-          <RcBesshiGiftSection item={rcItem} result={result} singleItem={estateItems.length === 1} />
+          <RcBesshiGiftSection item={rcItem} result={result} singleItem={estateItems.length === 1} giftDate={giftDate} />
         </PrintSection>
       )}
 

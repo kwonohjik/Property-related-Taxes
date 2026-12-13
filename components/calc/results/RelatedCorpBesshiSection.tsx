@@ -66,10 +66,10 @@ export function RcBesshiDeemedSection({ result, selectedDoneeIndex }: { result: 
   );
 }
 
-export function RcBesshiGiftSection({ item, result, singleItem }: { item: Pick<EstateItem, "marketValue" | "relatedCorpForm">; result: GiftTaxResult; singleItem: boolean }) {
+export function RcBesshiGiftSection({ item, result, singleItem, giftDate }: { item: Pick<EstateItem, "marketValue" | "relatedCorpForm">; result: GiftTaxResult; singleItem: boolean; giftDate?: string }) {
   const slim = item.relatedCorpForm;
   if (!slim || !deriveRcBesshi(slim, 0).available) return null;
-  const { tax, notes } = rcGiftSectionProps(item, result, singleItem);
+  const { tax, notes } = rcGiftSectionProps(item, result, singleItem, giftDate);
   return (
     <Shell title={TITLE} testId="rc-form-gift-section">
       <Form slim={slim} tax={tax} notes={notes} />
