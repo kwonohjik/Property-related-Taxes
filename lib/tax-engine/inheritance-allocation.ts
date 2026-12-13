@@ -371,15 +371,23 @@ export function calcHeirAllocation(
     const heirGiftTaxBase = taxBaseByDonee.get(heir.id) ?? 0;
     totalHeirDirectTaxBase += heirGiftTaxBase;
   }
-  const indirectNumerator =
-    taxBase - totalHeirDirectTaxBase - corporateGiftTaxBase - nonPayerNaturalGiftTaxBase;
+  // 과세표준 0원 — 상속공제가 과세가액 전부를 덮어 나눌 과세표준이 없다(§24 단서: 과세가액 5억 이하면 가산 증여재산을
+  //   종합한도에서 빼지 않으므로 증여 과세표준이 과세표준보다 커질 수 있다). 이때 「과세표준 − 증여 과세표준」을 그대로 빼면
+  //   상속인별 과세표준상당액이 음수로 나온다(2026-12-13 실측: 상속재산 1억·영리법인 증여 3억 → 분자 −300,000,000).
+  //   배부할 과세표준·세액이 0이므로 분자·분모를 0으로 둔다. 과세표준이 양수인데 음수가 되는 경우(창업자금 특례 등)는
+  //   사용자 결정(special-prior-gift-24-3-exclusion.anchor)대로 문언 계산 + 고지를 유지한다.
+  const hasTaxBase = taxBase > 0;
+  const indirectNumerator = hasTaxBase
+    ? taxBase - totalHeirDirectTaxBase - corporateGiftTaxBase - nonPayerNaturalGiftTaxBase
+    : 0;
 
   // 13-12: 배부대상 산출세액 = computedTax − 영리법인 면제 − 비상속인 자연인 §28②본문 공제 (할증 미포함)
   const distributableTax = computedTax - corporateExemption - nonPayerNaturalGiftCredit;
 
   // 13-8: 산출세액상당액 분모 = taxBase − 영리법인 − 비상속인 자연인 사전증여 과세표준
-  const computedTaxShareDenominator =
-    taxBase - corporateGiftTaxBase - nonPayerNaturalGiftTaxBase;
+  const computedTaxShareDenominator = hasTaxBase
+    ? taxBase - corporateGiftTaxBase - nonPayerNaturalGiftTaxBase
+    : 0;
 
   // 상속인별 배부 계산 — Record (JSON-native, Map 직렬화 소실 방지)
   const perHeir: Record<string, HeirTaxBreakdown> = {};
