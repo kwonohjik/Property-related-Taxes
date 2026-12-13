@@ -12,13 +12,14 @@ import { TaxCalculationError } from "@/lib/tax-engine/tax-errors";
 import { checkRateLimit, getClientIp, shouldBypassRateLimit } from "@/lib/api/rate-limit";
 import { finiteJson } from "@/lib/api/non-finite-guard";
 import { injectSavingsAccrualForItems } from "@/lib/api/savings-accrual-route-inject";
+import { applyCorporateGiftTaxBase } from "@/lib/calc/prior-gift-auto-tax";
 import {
   inheritanceTaxInputSchema,
 } from "@/lib/validators/property-valuation-input";
 import {
   calcInheritanceTax,
 } from "@/lib/tax-engine/inheritance-tax";
-import type { InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { InheritanceTaxInput, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 export async function POST(req: NextRequest) {
   // ─────────────────────────────────────────────
@@ -87,8 +88,9 @@ export async function POST(req: NextRequest) {
     debtItems: parsedData.debtItems as InheritanceTaxInput["debtItems"],
     presumedItems: parsedData.presumedItems as InheritanceTaxInput["presumedItems"],
     exemptions: parsedData.exemptions,
-    preGiftsWithin10Years:
-      parsedData.preGiftsWithin10Years as InheritanceTaxInput["preGiftsWithin10Years"],
+    // 영리법인 행의 과세표준 = 증여재산가액 — ④(InheritanceTaxForm)가 엔진 전달 전에 하는 정제와 같다. API 직접 호출도 같은 값
+    // (§53 공제가 없는 영리법인 행에 giftTaxBase가 남으면 §24 3호 공제·영리법인 §28② 한도 분자가 달라진다. 화면 경로 입력은 이미 같은 값이라 불변).
+    preGiftsWithin10Years: applyCorporateGiftTaxBase(parsedData.preGiftsWithin10Years as PriorGift[]),
     heirs: parsedData.heirs as InheritanceTaxInput["heirs"],
     deductionInput:
       parsedData.deductionInput as InheritanceTaxInput["deductionInput"],
