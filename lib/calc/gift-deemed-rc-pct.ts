@@ -48,3 +48,16 @@ export function cellOf(numer: bigint, denom: bigint): RcPctCell {
 }
 
 export const cellOfFrac = (f: Frac): RcPctCell => cellOf(BigInt(f.numer), BigInt(f.denom));
+
+/** 분수 합 — 공통분모(최소공배수)로 통분한 BigInt 분수. 분모 0 이하(전액 제외된 관계의 거래비율 등)는 0으로 본다 — BigInt 0 나눗셈 방지 */
+export function sumFracs(fs: Frac[]): { numer: bigint; denom: bigint } {
+  const valid = fs.filter((f) => f.denom > 0);
+  let denom = 1n;
+  for (const f of valid) {
+    const d = BigInt(f.denom);
+    denom = (denom / gcd(denom, d)) * d;
+  }
+  let numer = 0n;
+  for (const f of valid) numer += BigInt(f.numer) * (denom / BigInt(f.denom));
+  return { numer, denom };
+}

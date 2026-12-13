@@ -1,0 +1,3260 @@
+{
+ "case1-0": {
+  "available": true,
+  "enterpriseSize": "small",
+  "fiscalYearEnd": "2025-12-31",
+  "main": {
+   "direct": {
+    "profit": 1296000000,
+    "tradeOver": {
+     "pct2": "8.33",
+     "frac": {
+      "numer": 1,
+      "denom": 12
+     }
+    },
+    "ownershipOver": {
+     "pct2": "27.00",
+     "frac": {
+      "numer": 27,
+      "denom": 100
+     }
+    },
+    "dividendDeduction": 0,
+    "value": 29160000
+   },
+   "total": 29160000
+  },
+  "schedule5": [
+   {
+    "relationIndex": 0,
+    "kind": "direct",
+    "viaCorpNames": [],
+    "operatingIncomeAdjusted": 2500000000,
+    "corporateTaxNet": 340000000,
+    "taxableIncome": 1800000000,
+    "taxableSalesRatio": {
+     "pct2": "60.00",
+     "frac": {
+      "numer": 3,
+      "denom": 5
+     }
+    },
+    "profit": 1296000000,
+    "totalSales": 20000000000,
+    "relatedSales": 15000000000,
+    "excludedSales": 0,
+    "taxableExcludedSales": 8000000000,
+    "tradeRatio": {
+     "pct2": "58.33",
+     "frac": {
+      "numer": 7,
+      "denom": 12
+     }
+    },
+    "tradeOver": {
+     "pct2": "8.33",
+     "frac": {
+      "numer": 1,
+      "denom": 12
+     }
+    },
+    "shareholderName": "김일감",
+    "directRaw": {
+     "pct2": "30.00",
+     "frac": {
+      "numer": 3,
+      "denom": 10
+     }
+    },
+    "overDirect": {
+     "pct2": "27.00",
+     "frac": {
+      "numer": 27,
+      "denom": 100
+     }
+    },
+    "gainDirect": 29160000,
+    "netDirect": 29160000
+   },
+   {
+    "relationIndex": 1,
+    "kind": "indirect",
+    "viaCorpNames": [
+     "강남"
+    ],
+    "operatingIncomeAdjusted": 2500000000,
+    "corporateTaxNet": 340000000,
+    "taxableIncome": 1800000000,
+    "taxableSalesRatio": {
+     "pct2": "60.00",
+     "frac": {
+      "numer": 3,
+      "denom": 5
+     }
+    },
+    "profit": 1296000000,
+    "totalSales": 20000000000,
+    "relatedSales": 15000000000,
+    "excludedSales": 0,
+    "taxableExcludedSales": 8000000000,
+    "tradeRatio": {
+     "pct2": "58.33",
+     "frac": {
+      "numer": 7,
+      "denom": 12
+     }
+    },
+    "tradeOver": {
+     "pct2": "8.33",
+     "frac": {
+      "numer": 1,
+      "denom": 12
+     }
+    },
+    "shareholderName": "김일감",
+    "indirectRaw": {
+     "pct2": "7.00",
+     "frac": {
+      "numer": 7,
+      "denom": 100
+     }
+    },
+    "subtotal": 29160000
+   }
+  ],
+  "sheets": [
+   {
+    "relationIndexes": [
+     0,
+     1
+    ],
+    "schedule4": {
+     "rows": [
+      {
+       "partnerName": "강남",
+       "key": "a",
+       "sales": 3000000000,
+       "excluded10": 3000000000,
+       "additional14": 0,
+       "reason": {
+        "clauses10": [
+         "1호"
+        ],
+        "clauses14": [],
+        "text": "1호"
+       },
+       "adjusted": 0
+      },
+      {
+       "partnerName": "강동",
+       "key": "b",
+       "sales": 10000000000,
+       "excluded10": 0,
+       "additional14": 3000000000,
+       "reason": {
+        "clauses10": [],
+        "clauses14": [
+         "3호"
+        ],
+        "text": "3호"
+       },
+       "adjusted": 7000000000
+      },
+      {
+       "partnerName": "강서",
+       "key": "c",
+       "sales": 2000000000,
+       "excluded10": 2000000000,
+       "additional14": 0,
+       "reason": {
+        "clauses10": [
+         "5호"
+        ],
+        "clauses14": [],
+        "text": "5호"
+       },
+       "adjusted": 0
+      }
+     ],
+     "subtotal": {
+      "sales": 15000000000,
+      "excluded10": 5000000000,
+      "additional14": 3000000000,
+      "adjusted": 7000000000
+     },
+     "representative": {
+      "names": [
+       "강동"
+      ],
+      "tied": false,
+      "adjusted": 7000000000
+     },
+     "totalSales": 20000000000,
+     "tradeRatioRequirement": {
+      "pct2": "66.67",
+      "frac": {
+       "numer": 2,
+       "denom": 3
+      }
+     },
+     "taxableSalesRatio": {
+      "pct2": "60.00",
+      "frac": {
+       "numer": 3,
+       "denom": 5
+      }
+     },
+     "tradeRatioGain": {
+      "pct2": "58.33",
+      "frac": {
+       "numer": 7,
+       "denom": 12
+      }
+     }
+    },
+    "schedule5": {
+     "relationIndexes": [
+      0,
+      1
+     ],
+     "head": {
+      "relationIndex": 0,
+      "kind": "direct",
+      "viaCorpNames": [],
+      "operatingIncomeAdjusted": 2500000000,
+      "corporateTaxNet": 340000000,
+      "taxableIncome": 1800000000,
+      "taxableSalesRatio": {
+       "pct2": "60.00",
+       "frac": {
+        "numer": 3,
+        "denom": 5
+       }
+      },
+      "profit": 1296000000,
+      "totalSales": 20000000000,
+      "relatedSales": 15000000000,
+      "excludedSales": 0,
+      "taxableExcludedSales": 8000000000,
+      "tradeRatio": {
+       "pct2": "58.33",
+       "frac": {
+        "numer": 7,
+        "denom": 12
+       }
+      },
+      "tradeOver": {
+       "pct2": "8.33",
+       "frac": {
+        "numer": 1,
+        "denom": 12
+       }
+      },
+      "shareholderName": "김일감",
+      "directRaw": {
+       "pct2": "30.00",
+       "frac": {
+        "numer": 3,
+        "denom": 10
+       }
+      },
+      "overDirect": {
+       "pct2": "27.00",
+       "frac": {
+        "numer": 27,
+        "denom": 100
+       }
+      },
+      "gainDirect": 29160000,
+      "netDirect": 29160000
+     },
+     "direct": {
+      "relationIndex": 0,
+      "kind": "direct",
+      "viaCorpNames": [],
+      "operatingIncomeAdjusted": 2500000000,
+      "corporateTaxNet": 340000000,
+      "taxableIncome": 1800000000,
+      "taxableSalesRatio": {
+       "pct2": "60.00",
+       "frac": {
+        "numer": 3,
+        "denom": 5
+       }
+      },
+      "profit": 1296000000,
+      "totalSales": 20000000000,
+      "relatedSales": 15000000000,
+      "excludedSales": 0,
+      "taxableExcludedSales": 8000000000,
+      "tradeRatio": {
+       "pct2": "58.33",
+       "frac": {
+        "numer": 7,
+        "denom": 12
+       }
+      },
+      "tradeOver": {
+       "pct2": "8.33",
+       "frac": {
+        "numer": 1,
+        "denom": 12
+       }
+      },
+      "shareholderName": "김일감",
+      "directRaw": {
+       "pct2": "30.00",
+       "frac": {
+        "numer": 3,
+        "denom": 10
+       }
+      },
+      "overDirect": {
+       "pct2": "27.00",
+       "frac": {
+        "numer": 27,
+        "denom": 100
+       }
+      },
+      "gainDirect": 29160000,
+      "netDirect": 29160000
+     },
+     "indirects": [
+      {
+       "relationIndex": 1,
+       "kind": "indirect",
+       "viaCorpNames": [
+        "강남"
+       ],
+       "operatingIncomeAdjusted": 2500000000,
+       "corporateTaxNet": 340000000,
+       "taxableIncome": 1800000000,
+       "taxableSalesRatio": {
+        "pct2": "60.00",
+        "frac": {
+         "numer": 3,
+         "denom": 5
+        }
+       },
+       "profit": 1296000000,
+       "totalSales": 20000000000,
+       "relatedSales": 15000000000,
+       "excludedSales": 0,
+       "taxableExcludedSales": 8000000000,
+       "tradeRatio": {
+        "pct2": "58.33",
+        "frac": {
+         "numer": 7,
+         "denom": 12
+        }
+       },
+       "tradeOver": {
+        "pct2": "8.33",
+        "frac": {
+         "numer": 1,
+         "denom": 12
+        }
+       },
+       "shareholderName": "김일감",
+       "indirectRaw": {
+        "pct2": "7.00",
+        "frac": {
+         "numer": 7,
+         "denom": 100
+        }
+       },
+       "subtotal": 29160000
+      }
+     ],
+     "subtotal": 29160000
+    }
+   }
+  ],
+  "donor": {
+   "representativeNames": [
+    "강동"
+   ],
+   "tied": false,
+   "othersCount": 0,
+   "labels": [
+    "강동"
+   ],
+   "sheetsDisagree": false
+  },
+  "schedule1": {
+   "fiscalYearEnd": "2025-12-31",
+   "enterpriseSize": "small",
+   "holders": [
+    {
+     "name": "김일감",
+     "isCorporate": false,
+     "groupRole": "self",
+     "ratio": {
+      "pct2": "30.00",
+      "frac": {
+       "numer": 3,
+       "denom": 10
+      }
+     },
+     "isMax": false
+    },
+    {
+     "name": "정배우",
+     "isCorporate": false,
+     "groupRole": "relative",
+     "ratio": {
+      "pct2": "10.00",
+      "frac": {
+       "numer": 1,
+       "denom": 10
+      }
+     },
+     "isMax": false
+    },
+    {
+     "name": "박기타",
+     "isCorporate": false,
+     "groupRole": "other",
+     "ratio": {
+      "pct2": "15.00",
+      "frac": {
+       "numer": 3,
+       "denom": 20
+      }
+     },
+     "isMax": false
+    },
+    {
+     "name": "강남",
+     "isCorporate": true,
+     "groupRole": "other",
+     "ratio": {
+      "pct2": "35.00",
+      "frac": {
+       "numer": 7,
+       "denom": 20
+      }
+     },
+     "isMax": true
+    },
+    {
+     "name": "동작",
+     "isCorporate": true,
+     "groupRole": "other",
+     "ratio": {
+      "pct2": "10.00",
+      "frac": {
+       "numer": 1,
+       "denom": 10
+      }
+     },
+     "isMax": false
+    }
+   ],
+   "indirect": {
+    "applicable": true,
+    "needsSchedule2": true,
+    "corpName": "강남",
+    "corpStake": {
+     "pct2": "35.00",
+     "frac": {
+      "numer": 7,
+      "denom": 20
+     }
+    },
+    "rows": [
+     {
+      "personName": "김일감",
+      "indirect": {
+       "pct2": "8.00",
+       "frac": {
+        "numer": 2,
+        "denom": 25
+       }
+      }
+     },
+     {
+      "personName": "정배우",
+      "indirect": {
+       "pct2": "14.00",
+       "frac": {
+        "numer": 7,
+        "denom": 50
+       }
+      }
+     }
+    ]
+   },
+   "controller": {
+    "name": "김일감",
+    "tied": false,
+    "text": "김일감",
+    "route": "clause2",
+    "provisoNote": "상증령 §34의3①2호 단서(가목·나목)는 「해당 법인의 주주등이면서 그 법인의 최대주주등에 해당하지 아니한 자」를 지배주주 후보에서 제외하는데, 입력에 «최대주주등» 구분이 없어 이 판정(㉢)에는 적용하지 않았습니다 — 해당하는 사람이 있으면 ㉢이 달라질 수 있습니다(표시값이며 세액 계산에는 쓰이지 않습니다)."
+   },
+   "thresholdPct": 10,
+   "donees": [
+    {
+     "name": "김일감",
+     "isController": true,
+     "groupRole": "self",
+     "direct": {
+      "pct2": "30.00",
+      "frac": {
+       "numer": 3,
+       "denom": 10
+      }
+     },
+     "indirect": {
+      "pct2": "7.00",
+      "frac": {
+       "numer": 7,
+       "denom": 100
+      }
+     },
+     "total": {
+      "pct2": "37.00",
+      "frac": {
+       "numer": 37,
+       "denom": 100
+      }
+     },
+     "isDonee": true
+    },
+    {
+     "name": "정배우",
+     "isController": false,
+     "groupRole": "relative",
+     "direct": {
+      "pct2": "10.00",
+      "frac": {
+       "numer": 1,
+       "denom": 10
+      }
+     },
+     "indirect": {
+      "pct2": "14.00",
+      "frac": {
+       "numer": 7,
+       "denom": 50
+      }
+     },
+     "total": {
+      "pct2": "24.00",
+      "frac": {
+       "numer": 6,
+       "denom": 25
+      }
+     },
+     "isDonee": true
+    }
+   ],
+   "donor": {
+    "names": [
+     "강동"
+    ],
+    "labels": [
+     "강동"
+    ],
+    "tied": false,
+    "relatedSales": 15000000000,
+    "excludedSales": 0,
+    "taxableExcludedSales": 5000000000,
+    "tradeRatio": {
+     "pct2": "66.67",
+     "frac": {
+      "numer": 2,
+      "denom": 3
+     }
+    },
+    "requirementMet": true
+   },
+   "missingInputs": [
+    "max_holder_flag",
+    "relation_label",
+    "corp_identity",
+    "business_number",
+    "fiscal_year_start",
+    "donor_type"
+   ]
+  },
+  "schedule2": {
+   "needed": true,
+   "sheets": [
+    {
+     "corpName": "강남",
+     "nodeIndex": 0,
+     "stake": {
+      "pct2": "35.00",
+      "frac": {
+       "numer": 7,
+       "denom": 20
+      }
+     },
+     "blocks": [
+      {
+       "tier": 1,
+       "corpName": "강남",
+       "nodeIndex": 0,
+       "stakeInLower": {
+        "pct2": "35.00",
+        "frac": {
+         "numer": 7,
+         "denom": 20
+        }
+       },
+       "rows": [
+        {
+         "name": "김일감",
+         "isCorporate": false,
+         "relationRaw": "self",
+         "stake": {
+          "pct2": "20.00",
+          "frac": {
+           "numer": 1,
+           "denom": 5
+          }
+         },
+         "indirect": {
+          "pct2": "7.00",
+          "frac": {
+           "numer": 7,
+           "denom": 100
+          }
+         }
+        },
+        {
+         "name": "정배우",
+         "isCorporate": false,
+         "relationRaw": "relative",
+         "stake": {
+          "pct2": "40.00",
+          "frac": {
+           "numer": 2,
+           "denom": 5
+          }
+         },
+         "indirect": {
+          "pct2": "14.00",
+          "frac": {
+           "numer": 7,
+           "denom": 50
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "beyondForm": false,
+     "crowdedTier": false
+    },
+    {
+     "corpName": "동작",
+     "nodeIndex": 1,
+     "stake": {
+      "pct2": "10.00",
+      "frac": {
+       "numer": 1,
+       "denom": 10
+      }
+     },
+     "blocks": [
+      {
+       "tier": 1,
+       "corpName": "동작",
+       "nodeIndex": 1,
+       "stakeInLower": {
+        "pct2": "10.00",
+        "frac": {
+         "numer": 1,
+         "denom": 10
+        }
+       },
+       "rows": [
+        {
+         "name": "김일감",
+         "isCorporate": false,
+         "relationRaw": "self",
+         "stake": {
+          "pct2": "10.00",
+          "frac": {
+           "numer": 1,
+           "denom": 10
+          }
+         },
+         "indirect": {
+          "pct2": "1.00",
+          "frac": {
+           "numer": 1,
+           "denom": 100
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "beyondForm": false,
+     "crowdedTier": false
+    }
+   ]
+  },
+  "schedule3": {
+   "needed": true,
+   "sheets": [
+    {
+     "corpName": "강남",
+     "nodeIndex": 0,
+     "stake": {
+      "pct2": "35.00",
+      "frac": {
+       "numer": 7,
+       "denom": 20
+      }
+     },
+     "blocks": [
+      {
+       "tier": 1,
+       "corpName": "강남",
+       "nodeIndex": 0,
+       "stakeInLower": {
+        "pct2": "35.00",
+        "frac": {
+         "numer": 7,
+         "denom": 20
+        }
+       },
+       "rows": [
+        {
+         "name": "김일감",
+         "isCorporate": false,
+         "relationRaw": "self",
+         "stake": {
+          "pct2": "20.00",
+          "frac": {
+           "numer": 1,
+           "denom": 5
+          }
+         },
+         "indirect": {
+          "pct2": "7.00",
+          "frac": {
+           "numer": 7,
+           "denom": 100
+          }
+         }
+        },
+        {
+         "name": "정배우",
+         "isCorporate": false,
+         "relationRaw": "relative",
+         "stake": {
+          "pct2": "40.00",
+          "frac": {
+           "numer": 2,
+           "denom": 5
+          }
+         },
+         "indirect": {
+          "pct2": "14.00",
+          "frac": {
+           "numer": 7,
+           "denom": 50
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "beyondForm": false,
+     "crowdedTier": false,
+     "marks": [
+      {
+       "tier": 1,
+       "corpName": "강남",
+       "clause1": true,
+       "clause2": true,
+       "clause3": false,
+       "counted": true
+      }
+     ],
+     "counted": true,
+     "sums": [
+      {
+       "name": "김일감",
+       "isController": true,
+       "groupRole": "self",
+       "indirect": {
+        "pct2": "7.00",
+        "frac": {
+         "numer": 7,
+         "denom": 100
+        }
+       }
+      },
+      {
+       "name": "정배우",
+       "isController": false,
+       "groupRole": "relative",
+       "indirect": {
+        "pct2": "14.00",
+        "frac": {
+         "numer": 7,
+         "denom": 50
+        }
+       }
+      }
+     ]
+    },
+    {
+     "corpName": "동작",
+     "nodeIndex": 1,
+     "stake": {
+      "pct2": "10.00",
+      "frac": {
+       "numer": 1,
+       "denom": 10
+      }
+     },
+     "blocks": [
+      {
+       "tier": 1,
+       "corpName": "동작",
+       "nodeIndex": 1,
+       "stakeInLower": {
+        "pct2": "10.00",
+        "frac": {
+         "numer": 1,
+         "denom": 10
+        }
+       },
+       "rows": [
+        {
+         "name": "김일감",
+         "isCorporate": false,
+         "relationRaw": "self",
+         "stake": {
+          "pct2": "10.00",
+          "frac": {
+           "numer": 1,
+           "denom": 10
+          }
+         },
+         "indirect": {
+          "pct2": "1.00",
+          "frac": {
+           "numer": 1,
+           "denom": 100
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "beyondForm": false,
+     "crowdedTier": false,
+     "marks": [
+      {
+       "tier": 1,
+       "corpName": "동작",
+       "clause1": false,
+       "clause2": false,
+       "clause3": false,
+       "counted": false
+      }
+     ],
+     "counted": false,
+     "sums": []
+    }
+   ]
+  }
+ },
+ "case1-1": {
+  "available": true,
+  "enterpriseSize": "small",
+  "fiscalYearEnd": "2025-12-31",
+  "main": {
+   "direct": {
+    "profit": 1620000000,
+    "tradeOver": {
+     "pct2": "16.67",
+     "frac": {
+      "numer": 1,
+      "denom": 6
+     }
+    },
+    "ownershipOver": {
+     "pct2": "10.00",
+     "frac": {
+      "numer": 1,
+      "denom": 10
+     }
+    },
+    "dividendDeduction": 0,
+    "value": 27000000
+   },
+   "indirect": {
+    "profit": 1620000000,
+    "tradeOver": {
+     "pct2": "16.67",
+     "frac": {
+      "numer": 1,
+      "denom": 6
+     }
+    },
+    "ownershipOver": {
+     "pct2": "4.00",
+     "frac": {
+      "numer": 1,
+      "denom": 25
+     }
+    },
+    "dividendDeduction": 0,
+    "value": 10800000,
+    "averagedOf": 1
+   },
+   "total": 37800000
+  },
+  "schedule5": [
+   {
+    "relationIndex": 0,
+    "kind": "direct",
+    "viaCorpNames": [],
+    "operatingIncomeAdjusted": 2500000000,
+    "corporateTaxNet": 340000000,
+    "taxableIncome": 1800000000,
+    "taxableSalesRatio": {
+     "pct2": "75.00",
+     "frac": {
+      "numer": 3,
+      "denom": 4
+     }
+    },
+    "profit": 1620000000,
+    "totalSales": 20000000000,
+    "relatedSales": 15000000000,
+    "excludedSales": 0,
+    "taxableExcludedSales": 5000000000,
+    "tradeRatio": {
+     "pct2": "66.67",
+     "frac": {
+      "numer": 2,
+      "denom": 3
+     }
+    },
+    "tradeOver": {
+     "pct2": "16.67",
+     "frac": {
+      "numer": 1,
+      "denom": 6
+     }
+    },
+    "shareholderName": "정배우",
+    "directRaw": {
+     "pct2": "10.00",
+     "frac": {
+      "numer": 1,
+      "denom": 10
+     }
+    },
+    "overDirect": {
+     "pct2": "10.00",
+     "frac": {
+      "numer": 1,
+      "denom": 10
+     }
+    },
+    "gainDirect": 27000000,
+    "netDirect": 27000000
+   },
+   {
+    "relationIndex": 1,
+    "kind": "indirect",
+    "viaCorpNames": [
+     "강남"
+    ],
+    "operatingIncomeAdjusted": 2500000000,
+    "corporateTaxNet": 340000000,
+    "taxableIncome": 1800000000,
+    "taxableSalesRatio": {
+     "pct2": "75.00",
+     "frac": {
+      "numer": 3,
+      "denom": 4
+     }
+    },
+    "profit": 1620000000,
+    "totalSales": 20000000000,
+    "relatedSales": 15000000000,
+    "excludedSales": 0,
+    "taxableExcludedSales": 5000000000,
+    "tradeRatio": {
+     "pct2": "66.67",
+     "frac": {
+      "numer": 2,
+      "denom": 3
+     }
+    },
+    "tradeOver": {
+     "pct2": "16.67",
+     "frac": {
+      "numer": 1,
+      "denom": 6
+     }
+    },
+    "shareholderName": "정배우",
+    "indirectRaw": {
+     "pct2": "14.00",
+     "frac": {
+      "numer": 7,
+      "denom": 50
+     }
+    },
+    "overIndirect": {
+     "pct2": "4.00",
+     "frac": {
+      "numer": 1,
+      "denom": 25
+     }
+    },
+    "gainIndirect": 10800000,
+    "netIndirect": 10800000,
+    "subtotal": 37800000
+   }
+  ],
+  "sheets": [
+   {
+    "relationIndexes": [
+     0,
+     1
+    ],
+    "schedule4": {
+     "rows": [
+      {
+       "partnerName": "강남",
+       "key": "a",
+       "sales": 3000000000,
+       "excluded10": 3000000000,
+       "additional14": 0,
+       "reason": {
+        "clauses10": [
+         "1호"
+        ],
+        "clauses14": [],
+        "text": "1호"
+       },
+       "adjusted": 0
+      },
+      {
+       "partnerName": "강동",
+       "key": "b",
+       "sales": 10000000000,
+       "excluded10": 0,
+       "additional14": 0,
+       "adjusted": 10000000000
+      },
+      {
+       "partnerName": "강서",
+       "key": "c",
+       "sales": 2000000000,
+       "excluded10": 2000000000,
+       "additional14": 0,
+       "reason": {
+        "clauses10": [
+         "5호"
+        ],
+        "clauses14": [],
+        "text": "5호"
+       },
+       "adjusted": 0
+      }
+     ],
+     "subtotal": {
+      "sales": 15000000000,
+      "excluded10": 5000000000,
+      "additional14": 0,
+      "adjusted": 10000000000
+     },
+     "representative": {
+      "names": [
+       "강동"
+      ],
+      "tied": false,
+      "adjusted": 10000000000
+     },
+     "totalSales": 20000000000,
+     "tradeRatioRequirement": {
+      "pct2": "66.67",
+      "frac": {
+       "numer": 2,
+       "denom": 3
+      }
+     },
+     "taxableSalesRatio": {
+      "pct2": "75.00",
+      "frac": {
+       "numer": 3,
+       "denom": 4
+      }
+     },
+     "tradeRatioGain": {
+      "pct2": "66.67",
+      "frac": {
+       "numer": 2,
+       "denom": 3
+      }
+     }
+    },
+    "schedule5": {
+     "relationIndexes": [
+      0,
+      1
+     ],
+     "head": {
+      "relationIndex": 0,
+      "kind": "direct",
+      "viaCorpNames": [],
+      "operatingIncomeAdjusted": 2500000000,
+      "corporateTaxNet": 340000000,
+      "taxableIncome": 1800000000,
+      "taxableSalesRatio": {
+       "pct2": "75.00",
+       "frac": {
+        "numer": 3,
+        "denom": 4
+       }
+      },
+      "profit": 1620000000,
+      "totalSales": 20000000000,
+      "relatedSales": 15000000000,
+      "excludedSales": 0,
+      "taxableExcludedSales": 5000000000,
+      "tradeRatio": {
+       "pct2": "66.67",
+       "frac": {
+        "numer": 2,
+        "denom": 3
+       }
+      },
+      "tradeOver": {
+       "pct2": "16.67",
+       "frac": {
+        "numer": 1,
+        "denom": 6
+       }
+      },
+      "shareholderName": "정배우",
+      "directRaw": {
+       "pct2": "10.00",
+       "frac": {
+        "numer": 1,
+        "denom": 10
+       }
+      },
+      "overDirect": {
+       "pct2": "10.00",
+       "frac": {
+        "numer": 1,
+        "denom": 10
+       }
+      },
+      "gainDirect": 27000000,
+      "netDirect": 27000000
+     },
+     "direct": {
+      "relationIndex": 0,
+      "kind": "direct",
+      "viaCorpNames": [],
+      "operatingIncomeAdjusted": 2500000000,
+      "corporateTaxNet": 340000000,
+      "taxableIncome": 1800000000,
+      "taxableSalesRatio": {
+       "pct2": "75.00",
+       "frac": {
+        "numer": 3,
+        "denom": 4
+       }
+      },
+      "profit": 1620000000,
+      "totalSales": 20000000000,
+      "relatedSales": 15000000000,
+      "excludedSales": 0,
+      "taxableExcludedSales": 5000000000,
+      "tradeRatio": {
+       "pct2": "66.67",
+       "frac": {
+        "numer": 2,
+        "denom": 3
+       }
+      },
+      "tradeOver": {
+       "pct2": "16.67",
+       "frac": {
+        "numer": 1,
+        "denom": 6
+       }
+      },
+      "shareholderName": "정배우",
+      "directRaw": {
+       "pct2": "10.00",
+       "frac": {
+        "numer": 1,
+        "denom": 10
+       }
+      },
+      "overDirect": {
+       "pct2": "10.00",
+       "frac": {
+        "numer": 1,
+        "denom": 10
+       }
+      },
+      "gainDirect": 27000000,
+      "netDirect": 27000000
+     },
+     "indirects": [
+      {
+       "relationIndex": 1,
+       "kind": "indirect",
+       "viaCorpNames": [
+        "강남"
+       ],
+       "operatingIncomeAdjusted": 2500000000,
+       "corporateTaxNet": 340000000,
+       "taxableIncome": 1800000000,
+       "taxableSalesRatio": {
+        "pct2": "75.00",
+        "frac": {
+         "numer": 3,
+         "denom": 4
+        }
+       },
+       "profit": 1620000000,
+       "totalSales": 20000000000,
+       "relatedSales": 15000000000,
+       "excludedSales": 0,
+       "taxableExcludedSales": 5000000000,
+       "tradeRatio": {
+        "pct2": "66.67",
+        "frac": {
+         "numer": 2,
+         "denom": 3
+        }
+       },
+       "tradeOver": {
+        "pct2": "16.67",
+        "frac": {
+         "numer": 1,
+         "denom": 6
+        }
+       },
+       "shareholderName": "정배우",
+       "indirectRaw": {
+        "pct2": "14.00",
+        "frac": {
+         "numer": 7,
+         "denom": 50
+        }
+       },
+       "overIndirect": {
+        "pct2": "4.00",
+        "frac": {
+         "numer": 1,
+         "denom": 25
+        }
+       },
+       "gainIndirect": 10800000,
+       "netIndirect": 10800000,
+       "subtotal": 37800000
+      }
+     ],
+     "gainIndirect": 10800000,
+     "netIndirect": 10800000,
+     "subtotal": 37800000
+    }
+   }
+  ],
+  "donor": {
+   "representativeNames": [
+    "강동"
+   ],
+   "tied": false,
+   "othersCount": 0,
+   "labels": [
+    "강동"
+   ],
+   "sheetsDisagree": false
+  },
+  "schedule1": {
+   "fiscalYearEnd": "2025-12-31",
+   "enterpriseSize": "small",
+   "holders": [
+    {
+     "name": "김일감",
+     "isCorporate": false,
+     "groupRole": "self",
+     "ratio": {
+      "pct2": "30.00",
+      "frac": {
+       "numer": 3,
+       "denom": 10
+      }
+     },
+     "isMax": false
+    },
+    {
+     "name": "정배우",
+     "isCorporate": false,
+     "groupRole": "relative",
+     "ratio": {
+      "pct2": "10.00",
+      "frac": {
+       "numer": 1,
+       "denom": 10
+      }
+     },
+     "isMax": false
+    },
+    {
+     "name": "박기타",
+     "isCorporate": false,
+     "groupRole": "other",
+     "ratio": {
+      "pct2": "15.00",
+      "frac": {
+       "numer": 3,
+       "denom": 20
+      }
+     },
+     "isMax": false
+    },
+    {
+     "name": "강남",
+     "isCorporate": true,
+     "groupRole": "other",
+     "ratio": {
+      "pct2": "35.00",
+      "frac": {
+       "numer": 7,
+       "denom": 20
+      }
+     },
+     "isMax": true
+    },
+    {
+     "name": "동작",
+     "isCorporate": true,
+     "groupRole": "other",
+     "ratio": {
+      "pct2": "10.00",
+      "frac": {
+       "numer": 1,
+       "denom": 10
+      }
+     },
+     "isMax": false
+    }
+   ],
+   "indirect": {
+    "applicable": true,
+    "needsSchedule2": true,
+    "corpName": "강남",
+    "corpStake": {
+     "pct2": "35.00",
+     "frac": {
+      "numer": 7,
+      "denom": 20
+     }
+    },
+    "rows": [
+     {
+      "personName": "김일감",
+      "indirect": {
+       "pct2": "8.00",
+       "frac": {
+        "numer": 2,
+        "denom": 25
+       }
+      }
+     },
+     {
+      "personName": "정배우",
+      "indirect": {
+       "pct2": "14.00",
+       "frac": {
+        "numer": 7,
+        "denom": 50
+       }
+      }
+     }
+    ]
+   },
+   "controller": {
+    "name": "김일감",
+    "tied": false,
+    "text": "김일감",
+    "route": "clause2",
+    "provisoNote": "상증령 §34의3①2호 단서(가목·나목)는 「해당 법인의 주주등이면서 그 법인의 최대주주등에 해당하지 아니한 자」를 지배주주 후보에서 제외하는데, 입력에 «최대주주등» 구분이 없어 이 판정(㉢)에는 적용하지 않았습니다 — 해당하는 사람이 있으면 ㉢이 달라질 수 있습니다(표시값이며 세액 계산에는 쓰이지 않습니다)."
+   },
+   "thresholdPct": 10,
+   "donees": [
+    {
+     "name": "김일감",
+     "isController": true,
+     "groupRole": "self",
+     "direct": {
+      "pct2": "30.00",
+      "frac": {
+       "numer": 3,
+       "denom": 10
+      }
+     },
+     "indirect": {
+      "pct2": "7.00",
+      "frac": {
+       "numer": 7,
+       "denom": 100
+      }
+     },
+     "total": {
+      "pct2": "37.00",
+      "frac": {
+       "numer": 37,
+       "denom": 100
+      }
+     },
+     "isDonee": true
+    },
+    {
+     "name": "정배우",
+     "isController": false,
+     "groupRole": "relative",
+     "direct": {
+      "pct2": "10.00",
+      "frac": {
+       "numer": 1,
+       "denom": 10
+      }
+     },
+     "indirect": {
+      "pct2": "14.00",
+      "frac": {
+       "numer": 7,
+       "denom": 50
+      }
+     },
+     "total": {
+      "pct2": "24.00",
+      "frac": {
+       "numer": 6,
+       "denom": 25
+      }
+     },
+     "isDonee": true
+    }
+   ],
+   "donor": {
+    "names": [
+     "강동"
+    ],
+    "labels": [
+     "강동"
+    ],
+    "tied": false,
+    "relatedSales": 15000000000,
+    "excludedSales": 0,
+    "taxableExcludedSales": 5000000000,
+    "tradeRatio": {
+     "pct2": "66.67",
+     "frac": {
+      "numer": 2,
+      "denom": 3
+     }
+    },
+    "requirementMet": true
+   },
+   "missingInputs": [
+    "max_holder_flag",
+    "relation_label",
+    "corp_identity",
+    "business_number",
+    "fiscal_year_start",
+    "donor_type"
+   ]
+  },
+  "schedule2": {
+   "needed": true,
+   "sheets": [
+    {
+     "corpName": "강남",
+     "nodeIndex": 0,
+     "stake": {
+      "pct2": "35.00",
+      "frac": {
+       "numer": 7,
+       "denom": 20
+      }
+     },
+     "blocks": [
+      {
+       "tier": 1,
+       "corpName": "강남",
+       "nodeIndex": 0,
+       "stakeInLower": {
+        "pct2": "35.00",
+        "frac": {
+         "numer": 7,
+         "denom": 20
+        }
+       },
+       "rows": [
+        {
+         "name": "김일감",
+         "isCorporate": false,
+         "relationRaw": "self",
+         "stake": {
+          "pct2": "20.00",
+          "frac": {
+           "numer": 1,
+           "denom": 5
+          }
+         },
+         "indirect": {
+          "pct2": "7.00",
+          "frac": {
+           "numer": 7,
+           "denom": 100
+          }
+         }
+        },
+        {
+         "name": "정배우",
+         "isCorporate": false,
+         "relationRaw": "relative",
+         "stake": {
+          "pct2": "40.00",
+          "frac": {
+           "numer": 2,
+           "denom": 5
+          }
+         },
+         "indirect": {
+          "pct2": "14.00",
+          "frac": {
+           "numer": 7,
+           "denom": 50
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "beyondForm": false,
+     "crowdedTier": false
+    },
+    {
+     "corpName": "동작",
+     "nodeIndex": 1,
+     "stake": {
+      "pct2": "10.00",
+      "frac": {
+       "numer": 1,
+       "denom": 10
+      }
+     },
+     "blocks": [
+      {
+       "tier": 1,
+       "corpName": "동작",
+       "nodeIndex": 1,
+       "stakeInLower": {
+        "pct2": "10.00",
+        "frac": {
+         "numer": 1,
+         "denom": 10
+        }
+       },
+       "rows": [
+        {
+         "name": "김일감",
+         "isCorporate": false,
+         "relationRaw": "self",
+         "stake": {
+          "pct2": "10.00",
+          "frac": {
+           "numer": 1,
+           "denom": 10
+          }
+         },
+         "indirect": {
+          "pct2": "1.00",
+          "frac": {
+           "numer": 1,
+           "denom": 100
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "beyondForm": false,
+     "crowdedTier": false
+    }
+   ]
+  },
+  "schedule3": {
+   "needed": true,
+   "sheets": [
+    {
+     "corpName": "강남",
+     "nodeIndex": 0,
+     "stake": {
+      "pct2": "35.00",
+      "frac": {
+       "numer": 7,
+       "denom": 20
+      }
+     },
+     "blocks": [
+      {
+       "tier": 1,
+       "corpName": "강남",
+       "nodeIndex": 0,
+       "stakeInLower": {
+        "pct2": "35.00",
+        "frac": {
+         "numer": 7,
+         "denom": 20
+        }
+       },
+       "rows": [
+        {
+         "name": "김일감",
+         "isCorporate": false,
+         "relationRaw": "self",
+         "stake": {
+          "pct2": "20.00",
+          "frac": {
+           "numer": 1,
+           "denom": 5
+          }
+         },
+         "indirect": {
+          "pct2": "7.00",
+          "frac": {
+           "numer": 7,
+           "denom": 100
+          }
+         }
+        },
+        {
+         "name": "정배우",
+         "isCorporate": false,
+         "relationRaw": "relative",
+         "stake": {
+          "pct2": "40.00",
+          "frac": {
+           "numer": 2,
+           "denom": 5
+          }
+         },
+         "indirect": {
+          "pct2": "14.00",
+          "frac": {
+           "numer": 7,
+           "denom": 50
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "beyondForm": false,
+     "crowdedTier": false,
+     "marks": [
+      {
+       "tier": 1,
+       "corpName": "강남",
+       "clause1": true,
+       "clause2": true,
+       "clause3": false,
+       "counted": true
+      }
+     ],
+     "counted": true,
+     "sums": [
+      {
+       "name": "김일감",
+       "isController": true,
+       "groupRole": "self",
+       "indirect": {
+        "pct2": "7.00",
+        "frac": {
+         "numer": 7,
+         "denom": 100
+        }
+       }
+      },
+      {
+       "name": "정배우",
+       "isController": false,
+       "groupRole": "relative",
+       "indirect": {
+        "pct2": "14.00",
+        "frac": {
+         "numer": 7,
+         "denom": 50
+        }
+       }
+      }
+     ]
+    },
+    {
+     "corpName": "동작",
+     "nodeIndex": 1,
+     "stake": {
+      "pct2": "10.00",
+      "frac": {
+       "numer": 1,
+       "denom": 10
+      }
+     },
+     "blocks": [
+      {
+       "tier": 1,
+       "corpName": "동작",
+       "nodeIndex": 1,
+       "stakeInLower": {
+        "pct2": "10.00",
+        "frac": {
+         "numer": 1,
+         "denom": 10
+        }
+       },
+       "rows": [
+        {
+         "name": "김일감",
+         "isCorporate": false,
+         "relationRaw": "self",
+         "stake": {
+          "pct2": "10.00",
+          "frac": {
+           "numer": 1,
+           "denom": 10
+          }
+         },
+         "indirect": {
+          "pct2": "1.00",
+          "frac": {
+           "numer": 1,
+           "denom": 100
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "beyondForm": false,
+     "crowdedTier": false,
+     "marks": [
+      {
+       "tier": 1,
+       "corpName": "동작",
+       "clause1": false,
+       "clause2": false,
+       "clause3": false,
+       "counted": false
+      }
+     ],
+     "counted": false,
+     "sums": []
+    }
+   ]
+  }
+ },
+ "case2-0": {
+  "available": true,
+  "enterpriseSize": "large",
+  "fiscalYearEnd": "2025-12-31",
+  "main": {
+   "direct": {
+    "profit": 16850400000,
+    "tradeOver": {
+     "pct2": "48.78",
+     "frac": {
+      "numer": 1161,
+      "denom": 2380
+     }
+    },
+    "ownershipOver": {
+     "pct2": "35.00",
+     "frac": {
+      "numer": 7,
+      "denom": 20
+     }
+    },
+    "dividendDeduction": 283444137,
+    "value": 2593513863
+   },
+   "indirect": {
+    "profit": 14921100000,
+    "tradeOver": {
+     "pct2": "42.80",
+     "frac": {
+      "numer": 190051,
+      "denom": 444080
+     }
+    },
+    "ownershipOver": {
+     "pct2": "18.00",
+     "frac": {
+      "numer": 9,
+      "denom": 50
+     }
+    },
+    "dividendDeduction": 79598887,
+    "value": 1058971313,
+    "averagedOf": 2
+   },
+   "total": 3652485176
+  },
+  "schedule5": [
+   {
+    "relationIndex": 0,
+    "kind": "direct",
+    "viaCorpNames": [],
+    "operatingIncomeAdjusted": 25600000000,
+    "corporateTaxNet": 4360000000,
+    "taxableIncome": 24000000000,
+    "taxableSalesRatio": {
+     "pct2": "79.33",
+     "frac": {
+      "numer": 119,
+      "denom": 150
+     }
+    },
+    "profit": 16850400000,
+    "totalSales": 600000000000,
+    "relatedSales": 380000000000,
+    "excludedSales": 0,
+    "taxableExcludedSales": 124000000000,
+    "tradeRatio": {
+     "pct2": "53.78",
+     "frac": {
+      "numer": 64,
+      "denom": 119
+     }
+    },
+    "tradeOver": {
+     "pct2": "48.78",
+     "frac": {
+      "numer": 1161,
+      "denom": 2380
+     }
+    },
+    "shareholderName": "김납세",
+    "directRaw": {
+     "pct2": "35.00",
+     "frac": {
+      "numer": 7,
+      "denom": 20
+     }
+    },
+    "overDirect": {
+     "pct2": "35.00",
+     "frac": {
+      "numer": 7,
+      "denom": 20
+     }
+    },
+    "gainDirect": 2876958000,
+    "netDirect": 2593513863,
+    "dividend1": {
+     "income": 500000000,
+     "distributable": 14500000000,
+     "directRatio": {
+      "pct2": "35.00",
+      "frac": {
+       "numer": 7,
+       "denom": 20
+      }
+     },
+     "deduction": 283444137
+    }
+   },
+   {
+    "relationIndex": 1,
+    "kind": "indirect",
+    "viaCorpNames": [
+     "군산"
+    ],
+    "operatingIncomeAdjusted": 25600000000,
+    "corporateTaxNet": 4360000000,
+    "taxableIncome": 24000000000,
+    "taxableSalesRatio": {
+     "pct2": "69.33",
+     "frac": {
+      "numer": 52,
+      "denom": 75
+     }
+    },
+    "profit": 14726400000,
+    "totalSales": 600000000000,
+    "relatedSales": 380000000000,
+    "excludedSales": 0,
+    "taxableExcludedSales": 184000000000,
+    "tradeRatio": {
+     "pct2": "47.12",
+     "frac": {
+      "numer": 49,
+      "denom": 104
+     }
+    },
+    "tradeOver": {
+     "pct2": "42.12",
+     "frac": {
+      "numer": 219,
+      "denom": 520
+     }
+    },
+    "shareholderName": "김납세",
+    "indirectRaw": {
+     "pct2": "12.00",
+     "frac": {
+      "numer": 3,
+      "denom": 25
+     }
+    },
+    "overIndirect": {
+     "pct2": "12.00",
+     "frac": {
+      "numer": 3,
+      "denom": 25
+     }
+    },
+    "gainIndirect": 744249600,
+    "netIndirect": 664650713,
+    "dividend2": {
+     "income": 400000000,
+     "corpDistributable": 5000000000,
+     "beneficiaryDistributable": 14500000000,
+     "holding": {
+      "pct2": "30.00",
+      "frac": {
+       "numer": 3,
+       "denom": 10
+      }
+     },
+     "ownerRatio": {
+      "pct2": "40.00",
+      "frac": {
+       "numer": 2,
+       "denom": 5
+      }
+     },
+     "deduction": 79598887
+    }
+   },
+   {
+    "relationIndex": 2,
+    "kind": "indirect",
+    "viaCorpNames": [
+     "남원"
+    ],
+    "operatingIncomeAdjusted": 25600000000,
+    "corporateTaxNet": 4360000000,
+    "taxableIncome": 24000000000,
+    "taxableSalesRatio": {
+     "pct2": "71.17",
+     "frac": {
+      "numer": 427,
+      "denom": 600
+     }
+    },
+    "profit": 15115800000,
+    "totalSales": 600000000000,
+    "relatedSales": 380000000000,
+    "excludedSales": 0,
+    "taxableExcludedSales": 173000000000,
+    "tradeRatio": {
+     "pct2": "48.48",
+     "frac": {
+      "numer": 207,
+      "denom": 427
+     }
+    },
+    "tradeOver": {
+     "pct2": "43.48",
+     "frac": {
+      "numer": 3713,
+      "denom": 8540
+     }
+    },
+    "shareholderName": "김납세",
+    "indirectRaw": {
+     "pct2": "6.00",
+     "frac": {
+      "numer": 3,
+      "denom": 50
+     }
+    },
+    "overIndirect": {
+     "pct2": "6.00",
+     "frac": {
+      "numer": 3,
+      "denom": 50
+     }
+    },
+    "gainIndirect": 394320600,
+    "netIndirect": 394320600,
+    "subtotal": 3652485176
+   }
+  ],
+  "sheets": [
+   {
+    "relationIndexes": [
+     0
+    ],
+    "schedule4": {
+     "rows": [
+      {
+       "partnerName": "군산",
+       "key": "gsP",
+       "sales": 100000000000,
+       "excluded10": 0,
+       "additional14": 40000000000,
+       "reason": {
+        "clauses10": [],
+        "clauses14": [
+         "3호"
+        ],
+        "text": "3호"
+       },
+       "adjusted": 60000000000
+      },
+      {
+       "partnerName": "남원",
+       "key": "nwP",
+       "sales": 70000000000,
+       "excluded10": 0,
+       "additional14": 21000000000,
+       "reason": {
+        "clauses10": [],
+        "clauses14": [
+         "3호"
+        ],
+        "text": "3호"
+       },
+       "adjusted": 49000000000
+      },
+      {
+       "partnerName": "전주",
+       "key": "jjP",
+       "sales": 30000000000,
+       "excluded10": 0,
+       "additional14": 9000000000,
+       "reason": {
+        "clauses10": [],
+        "clauses14": [
+         "3호"
+        ],
+        "text": "3호"
+       },
+       "adjusted": 21000000000
+      },
+      {
+       "partnerName": "순천",
+       "key": "scP",
+       "sales": 180000000000,
+       "excluded10": 54000000000,
+       "additional14": 0,
+       "reason": {
+        "clauses10": [
+         "3호"
+        ],
+        "clauses14": [],
+        "text": "3호"
+       },
+       "adjusted": 126000000000
+      }
+     ],
+     "subtotal": {
+      "sales": 380000000000,
+      "excluded10": 54000000000,
+      "additional14": 70000000000,
+      "adjusted": 256000000000
+     },
+     "representative": {
+      "names": [
+       "순천"
+      ],
+      "tied": false,
+      "adjusted": 126000000000
+     },
+     "totalSales": 600000000000,
+     "tradeRatioRequirement": {
+      "pct2": "59.71",
+      "frac": {
+       "numer": 163,
+       "denom": 273
+      }
+     },
+     "taxableSalesRatio": {
+      "pct2": "79.33",
+      "frac": {
+       "numer": 119,
+       "denom": 150
+      }
+     },
+     "tradeRatioGain": {
+      "pct2": "53.78",
+      "frac": {
+       "numer": 64,
+       "denom": 119
+      }
+     }
+    },
+    "schedule5": {
+     "relationIndexes": [
+      0
+     ],
+     "head": {
+      "relationIndex": 0,
+      "kind": "direct",
+      "viaCorpNames": [],
+      "operatingIncomeAdjusted": 25600000000,
+      "corporateTaxNet": 4360000000,
+      "taxableIncome": 24000000000,
+      "taxableSalesRatio": {
+       "pct2": "79.33",
+       "frac": {
+        "numer": 119,
+        "denom": 150
+       }
+      },
+      "profit": 16850400000,
+      "totalSales": 600000000000,
+      "relatedSales": 380000000000,
+      "excludedSales": 0,
+      "taxableExcludedSales": 124000000000,
+      "tradeRatio": {
+       "pct2": "53.78",
+       "frac": {
+        "numer": 64,
+        "denom": 119
+       }
+      },
+      "tradeOver": {
+       "pct2": "48.78",
+       "frac": {
+        "numer": 1161,
+        "denom": 2380
+       }
+      },
+      "shareholderName": "김납세",
+      "directRaw": {
+       "pct2": "35.00",
+       "frac": {
+        "numer": 7,
+        "denom": 20
+       }
+      },
+      "overDirect": {
+       "pct2": "35.00",
+       "frac": {
+        "numer": 7,
+        "denom": 20
+       }
+      },
+      "gainDirect": 2876958000,
+      "netDirect": 2593513863,
+      "dividend1": {
+       "income": 500000000,
+       "distributable": 14500000000,
+       "directRatio": {
+        "pct2": "35.00",
+        "frac": {
+         "numer": 7,
+         "denom": 20
+        }
+       },
+       "deduction": 283444137
+      }
+     },
+     "direct": {
+      "relationIndex": 0,
+      "kind": "direct",
+      "viaCorpNames": [],
+      "operatingIncomeAdjusted": 25600000000,
+      "corporateTaxNet": 4360000000,
+      "taxableIncome": 24000000000,
+      "taxableSalesRatio": {
+       "pct2": "79.33",
+       "frac": {
+        "numer": 119,
+        "denom": 150
+       }
+      },
+      "profit": 16850400000,
+      "totalSales": 600000000000,
+      "relatedSales": 380000000000,
+      "excludedSales": 0,
+      "taxableExcludedSales": 124000000000,
+      "tradeRatio": {
+       "pct2": "53.78",
+       "frac": {
+        "numer": 64,
+        "denom": 119
+       }
+      },
+      "tradeOver": {
+       "pct2": "48.78",
+       "frac": {
+        "numer": 1161,
+        "denom": 2380
+       }
+      },
+      "shareholderName": "김납세",
+      "directRaw": {
+       "pct2": "35.00",
+       "frac": {
+        "numer": 7,
+        "denom": 20
+       }
+      },
+      "overDirect": {
+       "pct2": "35.00",
+       "frac": {
+        "numer": 7,
+        "denom": 20
+       }
+      },
+      "gainDirect": 2876958000,
+      "netDirect": 2593513863,
+      "dividend1": {
+       "income": 500000000,
+       "distributable": 14500000000,
+       "directRatio": {
+        "pct2": "35.00",
+        "frac": {
+         "numer": 7,
+         "denom": 20
+        }
+       },
+       "deduction": 283444137
+      }
+     },
+     "indirects": []
+    }
+   },
+   {
+    "relationIndexes": [
+     1
+    ],
+    "schedule4": {
+     "rows": [
+      {
+       "partnerName": "군산",
+       "key": "gsP",
+       "sales": 100000000000,
+       "excluded10": 0,
+       "additional14": 100000000000,
+       "reason": {
+        "clauses10": [],
+        "clauses14": [
+         "1호"
+        ],
+        "text": "1호"
+       },
+       "adjusted": 0
+      },
+      {
+       "partnerName": "남원",
+       "key": "nwP",
+       "sales": 70000000000,
+       "excluded10": 0,
+       "additional14": 21000000000,
+       "reason": {
+        "clauses10": [],
+        "clauses14": [
+         "3호"
+        ],
+        "text": "3호"
+       },
+       "adjusted": 49000000000
+      },
+      {
+       "partnerName": "전주",
+       "key": "jjP",
+       "sales": 30000000000,
+       "excluded10": 0,
+       "additional14": 9000000000,
+       "reason": {
+        "clauses10": [],
+        "clauses14": [
+         "3호"
+        ],
+        "text": "3호"
+       },
+       "adjusted": 21000000000
+      },
+      {
+       "partnerName": "순천",
+       "key": "scP",
+       "sales": 180000000000,
+       "excluded10": 54000000000,
+       "additional14": 0,
+       "reason": {
+        "clauses10": [
+         "3호"
+        ],
+        "clauses14": [],
+        "text": "3호"
+       },
+       "adjusted": 126000000000
+      }
+     ],
+     "subtotal": {
+      "sales": 380000000000,
+      "excluded10": 54000000000,
+      "additional14": 130000000000,
+      "adjusted": 196000000000
+     },
+     "representative": {
+      "names": [
+       "순천"
+      ],
+      "tied": false,
+      "adjusted": 126000000000
+     },
+     "totalSales": 600000000000,
+     "tradeRatioRequirement": {
+      "pct2": "59.71",
+      "frac": {
+       "numer": 163,
+       "denom": 273
+      }
+     },
+     "taxableSalesRatio": {
+      "pct2": "69.33",
+      "frac": {
+       "numer": 52,
+       "denom": 75
+      }
+     },
+     "tradeRatioGain": {
+      "pct2": "47.12",
+      "frac": {
+       "numer": 49,
+       "denom": 104
+      }
+     }
+    },
+    "schedule5": {
+     "relationIndexes": [
+      1
+     ],
+     "head": {
+      "relationIndex": 1,
+      "kind": "indirect",
+      "viaCorpNames": [
+       "군산"
+      ],
+      "operatingIncomeAdjusted": 25600000000,
+      "corporateTaxNet": 4360000000,
+      "taxableIncome": 24000000000,
+      "taxableSalesRatio": {
+       "pct2": "69.33",
+       "frac": {
+        "numer": 52,
+        "denom": 75
+       }
+      },
+      "profit": 14726400000,
+      "totalSales": 600000000000,
+      "relatedSales": 380000000000,
+      "excludedSales": 0,
+      "taxableExcludedSales": 184000000000,
+      "tradeRatio": {
+       "pct2": "47.12",
+       "frac": {
+        "numer": 49,
+        "denom": 104
+       }
+      },
+      "tradeOver": {
+       "pct2": "42.12",
+       "frac": {
+        "numer": 219,
+        "denom": 520
+       }
+      },
+      "shareholderName": "김납세",
+      "indirectRaw": {
+       "pct2": "12.00",
+       "frac": {
+        "numer": 3,
+        "denom": 25
+       }
+      },
+      "overIndirect": {
+       "pct2": "12.00",
+       "frac": {
+        "numer": 3,
+        "denom": 25
+       }
+      },
+      "gainIndirect": 744249600,
+      "netIndirect": 664650713,
+      "dividend2": {
+       "income": 400000000,
+       "corpDistributable": 5000000000,
+       "beneficiaryDistributable": 14500000000,
+       "holding": {
+        "pct2": "30.00",
+        "frac": {
+         "numer": 3,
+         "denom": 10
+        }
+       },
+       "ownerRatio": {
+        "pct2": "40.00",
+        "frac": {
+         "numer": 2,
+         "denom": 5
+        }
+       },
+       "deduction": 79598887
+      }
+     },
+     "indirects": [
+      {
+       "relationIndex": 1,
+       "kind": "indirect",
+       "viaCorpNames": [
+        "군산"
+       ],
+       "operatingIncomeAdjusted": 25600000000,
+       "corporateTaxNet": 4360000000,
+       "taxableIncome": 24000000000,
+       "taxableSalesRatio": {
+        "pct2": "69.33",
+        "frac": {
+         "numer": 52,
+         "denom": 75
+        }
+       },
+       "profit": 14726400000,
+       "totalSales": 600000000000,
+       "relatedSales": 380000000000,
+       "excludedSales": 0,
+       "taxableExcludedSales": 184000000000,
+       "tradeRatio": {
+        "pct2": "47.12",
+        "frac": {
+         "numer": 49,
+         "denom": 104
+        }
+       },
+       "tradeOver": {
+        "pct2": "42.12",
+        "frac": {
+         "numer": 219,
+         "denom": 520
+        }
+       },
+       "shareholderName": "김납세",
+       "indirectRaw": {
+        "pct2": "12.00",
+        "frac": {
+         "numer": 3,
+         "denom": 25
+        }
+       },
+       "overIndirect": {
+        "pct2": "12.00",
+        "frac": {
+         "numer": 3,
+         "denom": 25
+        }
+       },
+       "gainIndirect": 744249600,
+       "netIndirect": 664650713,
+       "dividend2": {
+        "income": 400000000,
+        "corpDistributable": 5000000000,
+        "beneficiaryDistributable": 14500000000,
+        "holding": {
+         "pct2": "30.00",
+         "frac": {
+          "numer": 3,
+          "denom": 10
+         }
+        },
+        "ownerRatio": {
+         "pct2": "40.00",
+         "frac": {
+          "numer": 2,
+          "denom": 5
+         }
+        },
+        "deduction": 79598887
+       }
+      }
+     ],
+     "gainIndirect": 744249600,
+     "netIndirect": 664650713
+    }
+   },
+   {
+    "relationIndexes": [
+     2
+    ],
+    "schedule4": {
+     "rows": [
+      {
+       "partnerName": "군산",
+       "key": "gsP",
+       "sales": 100000000000,
+       "excluded10": 0,
+       "additional14": 40000000000,
+       "reason": {
+        "clauses10": [],
+        "clauses14": [
+         "3호"
+        ],
+        "text": "3호"
+       },
+       "adjusted": 60000000000
+      },
+      {
+       "partnerName": "남원",
+       "key": "nwP",
+       "sales": 70000000000,
+       "excluded10": 0,
+       "additional14": 70000000000,
+       "reason": {
+        "clauses10": [],
+        "clauses14": [
+         "1호"
+        ],
+        "text": "1호"
+       },
+       "adjusted": 0
+      },
+      {
+       "partnerName": "전주",
+       "key": "jjP",
+       "sales": 30000000000,
+       "excluded10": 0,
+       "additional14": 9000000000,
+       "reason": {
+        "clauses10": [],
+        "clauses14": [
+         "3호"
+        ],
+        "text": "3호"
+       },
+       "adjusted": 21000000000
+      },
+      {
+       "partnerName": "순천",
+       "key": "scP",
+       "sales": 180000000000,
+       "excluded10": 54000000000,
+       "additional14": 0,
+       "reason": {
+        "clauses10": [
+         "3호"
+        ],
+        "clauses14": [],
+        "text": "3호"
+       },
+       "adjusted": 126000000000
+      }
+     ],
+     "subtotal": {
+      "sales": 380000000000,
+      "excluded10": 54000000000,
+      "additional14": 119000000000,
+      "adjusted": 207000000000
+     },
+     "representative": {
+      "names": [
+       "순천"
+      ],
+      "tied": false,
+      "adjusted": 126000000000
+     },
+     "totalSales": 600000000000,
+     "tradeRatioRequirement": {
+      "pct2": "59.71",
+      "frac": {
+       "numer": 163,
+       "denom": 273
+      }
+     },
+     "taxableSalesRatio": {
+      "pct2": "71.17",
+      "frac": {
+       "numer": 427,
+       "denom": 600
+      }
+     },
+     "tradeRatioGain": {
+      "pct2": "48.48",
+      "frac": {
+       "numer": 207,
+       "denom": 427
+      }
+     }
+    },
+    "schedule5": {
+     "relationIndexes": [
+      2
+     ],
+     "head": {
+      "relationIndex": 2,
+      "kind": "indirect",
+      "viaCorpNames": [
+       "남원"
+      ],
+      "operatingIncomeAdjusted": 25600000000,
+      "corporateTaxNet": 4360000000,
+      "taxableIncome": 24000000000,
+      "taxableSalesRatio": {
+       "pct2": "71.17",
+       "frac": {
+        "numer": 427,
+        "denom": 600
+       }
+      },
+      "profit": 15115800000,
+      "totalSales": 600000000000,
+      "relatedSales": 380000000000,
+      "excludedSales": 0,
+      "taxableExcludedSales": 173000000000,
+      "tradeRatio": {
+       "pct2": "48.48",
+       "frac": {
+        "numer": 207,
+        "denom": 427
+       }
+      },
+      "tradeOver": {
+       "pct2": "43.48",
+       "frac": {
+        "numer": 3713,
+        "denom": 8540
+       }
+      },
+      "shareholderName": "김납세",
+      "indirectRaw": {
+       "pct2": "6.00",
+       "frac": {
+        "numer": 3,
+        "denom": 50
+       }
+      },
+      "overIndirect": {
+       "pct2": "6.00",
+       "frac": {
+        "numer": 3,
+        "denom": 50
+       }
+      },
+      "gainIndirect": 394320600,
+      "netIndirect": 394320600,
+      "subtotal": 3652485176
+     },
+     "indirects": [
+      {
+       "relationIndex": 2,
+       "kind": "indirect",
+       "viaCorpNames": [
+        "남원"
+       ],
+       "operatingIncomeAdjusted": 25600000000,
+       "corporateTaxNet": 4360000000,
+       "taxableIncome": 24000000000,
+       "taxableSalesRatio": {
+        "pct2": "71.17",
+        "frac": {
+         "numer": 427,
+         "denom": 600
+        }
+       },
+       "profit": 15115800000,
+       "totalSales": 600000000000,
+       "relatedSales": 380000000000,
+       "excludedSales": 0,
+       "taxableExcludedSales": 173000000000,
+       "tradeRatio": {
+        "pct2": "48.48",
+        "frac": {
+         "numer": 207,
+         "denom": 427
+        }
+       },
+       "tradeOver": {
+        "pct2": "43.48",
+        "frac": {
+         "numer": 3713,
+         "denom": 8540
+        }
+       },
+       "shareholderName": "김납세",
+       "indirectRaw": {
+        "pct2": "6.00",
+        "frac": {
+         "numer": 3,
+         "denom": 50
+        }
+       },
+       "overIndirect": {
+        "pct2": "6.00",
+        "frac": {
+         "numer": 3,
+         "denom": 50
+        }
+       },
+       "gainIndirect": 394320600,
+       "netIndirect": 394320600,
+       "subtotal": 3652485176
+      }
+     ],
+     "gainIndirect": 394320600,
+     "netIndirect": 394320600,
+     "subtotal": 3652485176
+    }
+   }
+  ],
+  "donor": {
+   "representativeNames": [
+    "순천"
+   ],
+   "tied": false,
+   "othersCount": 3,
+   "labels": [
+    "순천 외 3"
+   ],
+   "sheetsDisagree": false
+  },
+  "schedule1": {
+   "fiscalYearEnd": "2025-12-31",
+   "enterpriseSize": "large",
+   "holders": [
+    {
+     "name": "김납세",
+     "isCorporate": false,
+     "groupRole": "self",
+     "ratio": {
+      "pct2": "35.00",
+      "frac": {
+       "numer": 7,
+       "denom": 20
+      }
+     },
+     "isMax": true
+    },
+    {
+     "name": "김자녀",
+     "isCorporate": false,
+     "groupRole": "relative",
+     "ratio": {
+      "pct2": "0.00",
+      "frac": {
+       "numer": 0,
+       "denom": 1
+      }
+     },
+     "isMax": false
+    },
+    {
+     "name": "군산",
+     "isCorporate": true,
+     "groupRole": "other",
+     "ratio": {
+      "pct2": "30.00",
+      "frac": {
+       "numer": 3,
+       "denom": 10
+      }
+     },
+     "isMax": false
+    },
+    {
+     "name": "남원",
+     "isCorporate": true,
+     "groupRole": "other",
+     "ratio": {
+      "pct2": "20.00",
+      "frac": {
+       "numer": 1,
+       "denom": 5
+      }
+     },
+     "isMax": false
+    },
+    {
+     "name": "나주",
+     "isCorporate": false,
+     "groupRole": "other",
+     "ratio": {
+      "pct2": "15.00",
+      "frac": {
+       "numer": 3,
+       "denom": 20
+      }
+     },
+     "isMax": false
+    }
+   ],
+   "indirect": {
+    "applicable": false,
+    "needsSchedule2": false,
+    "rows": []
+   },
+   "controller": {
+    "name": "김납세",
+    "tied": false,
+    "text": "김납세",
+    "route": "clause1"
+   },
+   "thresholdPct": 3,
+   "donees": [
+    {
+     "name": "김납세",
+     "isController": true,
+     "groupRole": "self",
+     "direct": {
+      "pct2": "35.00",
+      "frac": {
+       "numer": 7,
+       "denom": 20
+      }
+     },
+     "indirect": {
+      "pct2": "18.00",
+      "frac": {
+       "numer": 9,
+       "denom": 50
+      }
+     },
+     "total": {
+      "pct2": "53.00",
+      "frac": {
+       "numer": 53,
+       "denom": 100
+      }
+     },
+     "isDonee": true
+    },
+    {
+     "name": "김자녀",
+     "isController": false,
+     "groupRole": "relative",
+     "indirect": {
+      "pct2": "1.35",
+      "frac": {
+       "numer": 27,
+       "denom": 2000
+      }
+     },
+     "total": {
+      "pct2": "1.35",
+      "frac": {
+       "numer": 27,
+       "denom": 2000
+      }
+     },
+     "isDonee": false
+    }
+   ],
+   "donor": {
+    "names": [
+     "순천"
+    ],
+    "labels": [
+     "순천 외 3"
+    ],
+    "tied": false,
+    "relatedSales": 380000000000,
+    "excludedSales": 0,
+    "taxableExcludedSales": 54000000000,
+    "tradeRatio": {
+     "pct2": "59.71",
+     "frac": {
+      "numer": 163,
+      "denom": 273
+     }
+    },
+    "requirementMet": true
+   },
+   "missingInputs": [
+    "max_holder_flag",
+    "relation_label",
+    "corp_identity",
+    "business_number",
+    "fiscal_year_start",
+    "donor_type"
+   ]
+  },
+  "schedule2": {
+   "needed": false,
+   "sheets": [
+    {
+     "corpName": "군산",
+     "nodeIndex": 0,
+     "stake": {
+      "pct2": "30.00",
+      "frac": {
+       "numer": 3,
+       "denom": 10
+      }
+     },
+     "blocks": [
+      {
+       "tier": 1,
+       "corpName": "군산",
+       "nodeIndex": 0,
+       "stakeInLower": {
+        "pct2": "30.00",
+        "frac": {
+         "numer": 3,
+         "denom": 10
+        }
+       },
+       "rows": [
+        {
+         "name": "김납세",
+         "isCorporate": false,
+         "relationRaw": "self",
+         "stake": {
+          "pct2": "40.00",
+          "frac": {
+           "numer": 2,
+           "denom": 5
+          }
+         },
+         "indirect": {
+          "pct2": "12.00",
+          "frac": {
+           "numer": 3,
+           "denom": 25
+          }
+         }
+        }
+       ]
+      },
+      {
+       "tier": 2,
+       "corpName": "목포",
+       "nodeIndex": 2,
+       "stakeInLower": {
+        "pct2": "15.00",
+        "frac": {
+         "numer": 3,
+         "denom": 20
+        }
+       },
+       "rows": [
+        {
+         "name": "김자녀",
+         "isCorporate": false,
+         "relationRaw": "relative",
+         "stake": {
+          "pct2": "30.00",
+          "frac": {
+           "numer": 3,
+           "denom": 10
+          }
+         },
+         "indirect": {
+          "pct2": "1.35",
+          "frac": {
+           "numer": 27,
+           "denom": 2000
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "beyondForm": false,
+     "crowdedTier": false
+    },
+    {
+     "corpName": "남원",
+     "nodeIndex": 1,
+     "stake": {
+      "pct2": "20.00",
+      "frac": {
+       "numer": 1,
+       "denom": 5
+      }
+     },
+     "blocks": [
+      {
+       "tier": 1,
+       "corpName": "남원",
+       "nodeIndex": 1,
+       "stakeInLower": {
+        "pct2": "20.00",
+        "frac": {
+         "numer": 1,
+         "denom": 5
+        }
+       },
+       "rows": [
+        {
+         "name": "김납세",
+         "isCorporate": false,
+         "relationRaw": "self",
+         "stake": {
+          "pct2": "30.00",
+          "frac": {
+           "numer": 3,
+           "denom": 10
+          }
+         },
+         "indirect": {
+          "pct2": "6.00",
+          "frac": {
+           "numer": 3,
+           "denom": 50
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "beyondForm": false,
+     "crowdedTier": false
+    }
+   ]
+  },
+  "schedule3": {
+   "needed": true,
+   "sheets": [
+    {
+     "corpName": "군산",
+     "nodeIndex": 0,
+     "stake": {
+      "pct2": "30.00",
+      "frac": {
+       "numer": 3,
+       "denom": 10
+      }
+     },
+     "blocks": [
+      {
+       "tier": 1,
+       "corpName": "군산",
+       "nodeIndex": 0,
+       "stakeInLower": {
+        "pct2": "30.00",
+        "frac": {
+         "numer": 3,
+         "denom": 10
+        }
+       },
+       "rows": [
+        {
+         "name": "김납세",
+         "isCorporate": false,
+         "relationRaw": "self",
+         "stake": {
+          "pct2": "40.00",
+          "frac": {
+           "numer": 2,
+           "denom": 5
+          }
+         },
+         "indirect": {
+          "pct2": "12.00",
+          "frac": {
+           "numer": 3,
+           "denom": 25
+          }
+         }
+        },
+        {
+         "name": "목포",
+         "isCorporate": true,
+         "stake": {
+          "pct2": "15.00",
+          "frac": {
+           "numer": 3,
+           "denom": 20
+          }
+         },
+         "indirect": {
+          "pct2": "4.50",
+          "frac": {
+           "numer": 9,
+           "denom": 200
+          }
+         }
+        }
+       ]
+      },
+      {
+       "tier": 2,
+       "corpName": "목포",
+       "nodeIndex": 2,
+       "stakeInLower": {
+        "pct2": "15.00",
+        "frac": {
+         "numer": 3,
+         "denom": 20
+        }
+       },
+       "rows": [
+        {
+         "name": "김자녀",
+         "isCorporate": false,
+         "relationRaw": "relative",
+         "stake": {
+          "pct2": "30.00",
+          "frac": {
+           "numer": 3,
+           "denom": 10
+          }
+         },
+         "indirect": {
+          "pct2": "1.35",
+          "frac": {
+           "numer": 27,
+           "denom": 2000
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "beyondForm": false,
+     "crowdedTier": false,
+     "marks": [
+      {
+       "tier": 1,
+       "corpName": "군산",
+       "clause1": true,
+       "clause2": true,
+       "clause3": true,
+       "counted": true
+      },
+      {
+       "tier": 2,
+       "corpName": "목포",
+       "clause1": true,
+       "clause2": false,
+       "clause3": false,
+       "counted": true
+      }
+     ],
+     "counted": true,
+     "sums": [
+      {
+       "name": "김납세",
+       "isController": true,
+       "groupRole": "self",
+       "indirect": {
+        "pct2": "12.00",
+        "frac": {
+         "numer": 3,
+         "denom": 25
+        }
+       }
+      },
+      {
+       "name": "김자녀",
+       "isController": false,
+       "groupRole": "relative",
+       "indirect": {
+        "pct2": "1.35",
+        "frac": {
+         "numer": 27,
+         "denom": 2000
+        }
+       }
+      }
+     ]
+    },
+    {
+     "corpName": "남원",
+     "nodeIndex": 1,
+     "stake": {
+      "pct2": "20.00",
+      "frac": {
+       "numer": 1,
+       "denom": 5
+      }
+     },
+     "blocks": [
+      {
+       "tier": 1,
+       "corpName": "남원",
+       "nodeIndex": 1,
+       "stakeInLower": {
+        "pct2": "20.00",
+        "frac": {
+         "numer": 1,
+         "denom": 5
+        }
+       },
+       "rows": [
+        {
+         "name": "김납세",
+         "isCorporate": false,
+         "relationRaw": "self",
+         "stake": {
+          "pct2": "30.00",
+          "frac": {
+           "numer": 3,
+           "denom": 10
+          }
+         },
+         "indirect": {
+          "pct2": "6.00",
+          "frac": {
+           "numer": 3,
+           "denom": 50
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "beyondForm": false,
+     "crowdedTier": false,
+     "marks": [
+      {
+       "tier": 1,
+       "corpName": "남원",
+       "clause1": true,
+       "clause2": false,
+       "clause3": false,
+       "counted": true
+      }
+     ],
+     "counted": true,
+     "sums": [
+      {
+       "name": "김납세",
+       "isController": true,
+       "groupRole": "self",
+       "indirect": {
+        "pct2": "6.00",
+        "frac": {
+         "numer": 3,
+         "denom": 50
+        }
+       }
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

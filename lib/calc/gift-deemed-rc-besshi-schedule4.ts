@@ -6,6 +6,7 @@
  * - ⑧ 사유는 서식 작성방법 4 「같은 항 각호의 해당하는 호를 적습니다. 각 호에 동시에 해당하는 경우에는 더 큰 금액에 해당하는 호」 —
  *   책자 기재례(제4장 [1][2])는 「1호」「3호」「5호」처럼 호 번호만 적는다(⑩·⑭ 접두 없음). ⑥ 호와 ⑦ 호가 한 행에 공존하면(⑩3호 잔여에 ⑭ 적용 —
  *   재산세제과-228) 칸이 하나뿐이라 접두로 가른다: 「⑥3호·⑦1호」. 동액 호는 전부(슬래시): 「1호/5호」 · 「⑥1호/5호·⑦3호」 (Q-8).
+ * - 표시 전용 입력(`RelatedCorpIdentity.partners` — 매출처 id 키)이 있으면 ② 사업자등록번호·③ 특수관계유형(영 §2의2①3~8호 선택, 자동 도출 없음)·⑭ 대표증여자 사업자등록번호를 채운다.
  * - ⑥ 호 번호는 영 §34의3⑩(1·2·3·4·5·5의2·5의3·6·7·8호), ⑦ 호 번호는 같은 조 ⑭(1~4호) — 현행 시행 2026.10.1. 본문 열람(2026-12-13).
  */
 import { cellOf, cellOfFrac } from "@/lib/calc/gift-deemed-rc-pct";
@@ -14,6 +15,8 @@ import type { RcSheetGroup } from "@/lib/calc/gift-deemed-rc-besshi-sheets";
 import type { RcFormShared } from "@/lib/tax-engine/gift-deemed/related-corp-form-types";
 import type { RcRelationRow, RcSalesRowEcho } from "@/lib/tax-engine/gift-deemed/related-corp-sec14-types";
 import type { RcExclusionType } from "@/lib/tax-engine/gift-deemed/types";
+import { rcIdText } from "@/lib/tax-engine/gift-deemed/related-corp-identity";
+import type { RcSpecialRelation, RelatedCorpIdentity } from "@/lib/tax-engine/gift-deemed/related-corp-identity";
 
 // ── ⑧ 사유 호 표기 ──────────────────────────────────────────────────────────
 
@@ -78,6 +81,10 @@ export interface RcSchedule4Row {
   reason?: RcSchedule4Reason;
   /** ⑨ 조정후 매출액 = ④ − ⑥ − ⑦ (⑤ (부칙)제외매출액은 계산 가능 구간에서 항상 공란) */
   adjusted: number;
+  /** ② 사업자등록번호 — 표시 전용 입력이 있을 때만 */
+  bizNo?: string;
+  /** ③ 특수관계유형(영 §2의2①의 호) — 표시 전용 입력이 있을 때만. 자동 도출 없음 */
+  specialRelation?: Exclude<RcSpecialRelation, "">;
 }
 
 /** ⑪ 대표증여자 — ⑨ 조정후 매출액이 가장 많은 특수관계법인(작성방법 6). 동액이면 전원(입력 순서) */
@@ -88,6 +95,8 @@ export interface RcRepresentative {
   tied: boolean;
   /** 대표증여자의 ⑨ */
   adjusted: number;
+  /** ⑭ 대표증여자 사업자등록번호 — `names`와 같은 순서, 입력이 없는 법인은 ""(표시 전용 입력이 하나라도 있을 때만 이 필드가 생긴다) */
+  bizNos?: string[];
 }
 
 export interface RcSchedule4 {
@@ -108,7 +117,7 @@ export interface RcSchedule4 {
 }
 
 /** ⑨ 최대 법인(동액이면 전원). ⑨가 전부 0이면 없음 */
-function representativeOf(rows: readonly RcSalesRowEcho[]): RcRepresentative & { keys: string[] } {
+export function representativeOf(rows: readonly RcSalesRowEcho[]): RcRepresentative & { keys: string[] } {
   const max = rows.reduce((m, x) => Math.max(m, x.adjusted), 0);
   if (max <= 0) return { names: [], keys: [], tied: false, adjusted: 0 };
   const top = rows.filter((x) => x.adjusted === max);
@@ -116,16 +125,29 @@ function representativeOf(rows: readonly RcSalesRowEcho[]): RcRepresentative & {
 }
 
 /** 시트 대표 관계 1개의 부표4. `salesRows`가 없으면(옛 결과) undefined */
-export function rcBesshiSchedule4(shared: RcFormShared, rel: RcRelationRow): RcSchedule4 | undefined {
+export function rcBesshiSchedule4(shared: RcFormShared, rel: RcRelationRow, identity?: RelatedCorpIdentity): RcSchedule4 | undefined {
   const src = rel.salesRows;
   if (!src) return undefined;
   const rows: RcSchedule4Row[] = src.map((x) => {
     const reason = rcSchedule4Reason(x);
-    return { partnerName: x.partnerName, key: x.key, sales: x.salesAmount, excluded10: x.excluded10, additional14: x.additional14, ...(reason ? { reason } : {}), adjusted: x.adjusted };
+    const partner = identity?.partners[x.key];
+    const bizNo = rcIdText(partner?.bizNo);
+    return {
+      partnerName: x.partnerName,
+      key: x.key,
+      sales: x.salesAmount,
+      excluded10: x.excluded10,
+      additional14: x.additional14,
+      ...(reason ? { reason } : {}),
+      adjusted: x.adjusted,
+      ...(bizNo ? { bizNo } : {}),
+      ...(partner?.specialRelation ? { specialRelation: partner.specialRelation } : {}),
+    };
   });
   const sum = (f: (x: RcSchedule4Row) => number) => rows.reduce((a, x) => a + f(x), 0);
   const subtotal = { sales: sum((x) => x.sales), excluded10: sum((x) => x.excluded10), additional14: sum((x) => x.additional14), adjusted: sum((x) => x.adjusted) };
-  const { keys: _keys, ...representative } = representativeOf(src);
+  const { keys: repKeys, ...repBase } = representativeOf(src);
+  const representative: RcRepresentative = { ...repBase, ...(identity ? { bizNos: repKeys.map((k) => rcIdText(identity.partners[k]?.bizNo) ?? "") } : {}) };
   const reqDenom = shared.totalSales - subtotal.excluded10;
   return {
     rows,

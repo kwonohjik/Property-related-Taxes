@@ -5,7 +5,7 @@
  */
 import { boIdentityCarry } from "@/lib/calc/gift-deemed-bo-identity";
 import { pickRcRecipient } from "@/lib/calc/gift-deemed-rc-form";
-import { rcFormCarry } from "@/lib/calc/gift-deemed-rc-form";
+import { rcFormCarry, rcIdentityCarry } from "@/lib/calc/gift-deemed-rc-form";
 import type { DeemedGiftAnyResult, SpecificCorpLimitCalc } from "@/lib/tax-engine/gift-deemed/types";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { DEEMED_TYPE_META, type DeemedFormState } from "@/components/calc/deemed-gift/shared";
@@ -332,6 +332,8 @@ function buildPrefillCore(
           ...deemedGiftItemFlags(result),
           // 표시 전용 — 별지 제10호의3서식(본표·부표5) echo. 계산에 쓰지 않고 요청 본문에서도 뗀다(`withoutRcForm`)
           ...rcFormCarry(result, selected),
+          // 표시 전용 — 별지 제10호의3 인적사항·번호·유형 등(`withoutRcIdentity`가 요청 본문에서 뗀다)
+          ...rcIdentityCarry(form),
         },
       ],
     };
