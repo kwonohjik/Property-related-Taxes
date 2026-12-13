@@ -402,3 +402,31 @@ test("[Q-6] 마법사에서 이관 금액을 바꾸면 서식 ㉓~㉝ 세액 칸
   await expect(cell(page, "rc-form-main-notes")).toContainText("이관 금액을 바꿔");
   await expect(cell(page, "rc-form-main-notes")).toContainText("30,000,000원");
 });
+
+// 인쇄(A4 세로, 본문 190mm ≈ 718px) — 표가 쪽 폭에 맞춰 줄어들고 잘리지 않는다 · 부표는 새 쪽에서 시작한다.
+// 종전(PR-1~4): 표 래퍼 `overflow-x-auto`·`min-w-[640px]`가 인쇄에서도 그대로라 본표 ㉒ 증여재산가액 열·부표4·5 오른쪽 열이 잘렸다(2026-12-13 PDF 육안 확인).
+test("[인쇄] A4 폭 — 서식 표가 잘리지 않고(overflow 풀림·min-w 해제) 부표1~5는 새 쪽에서 시작한다", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 718, height: 1000 });
+  const dialog = await openForm(page);
+  await fillCase1(dialog);
+  await calc(page);
+  await expect(page.getByTestId("rc-recipient-row-0")).toContainText("29,160,000");
+  await page.emulateMedia({ media: "print" });
+  const report = await page.getByTestId("rc-form-section").evaluate((root) => {
+    const tables = [...root.querySelectorAll("table")].map((t) => {
+      const wrap = t.parentElement as HTMLElement;
+      return { label: t.getAttribute("aria-label") ?? "", wrapOverflowX: getComputedStyle(wrap).overflowX, tableW: t.scrollWidth, wrapW: wrap.clientWidth };
+    });
+    const boxes = [...root.querySelectorAll("div.border-2")].map((b) => getComputedStyle(b).breakBefore);
+    return { tables, boxes };
+  });
+  expect(report.tables.length).toBeGreaterThan(8);
+  for (const t of report.tables) {
+    expect(t.wrapOverflowX, `${t.label}: 인쇄에서 overflow가 풀려야 한다`).toBe("visible");
+    expect(t.tableW, `${t.label}: 표 폭 ${t.tableW} > 래퍼 ${t.wrapW}`).toBeLessThanOrEqual(t.wrapW + 1);
+  }
+  // 본표(첫 박스)는 앞 카드에 이어 붙고, 부표 박스는 모두 새 쪽(break-before: page)
+  expect(report.boxes[0]).not.toBe("page");
+  for (const b of report.boxes.slice(1)) expect(b).toBe("page");
+});

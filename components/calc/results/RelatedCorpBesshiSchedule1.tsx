@@ -23,7 +23,7 @@ const CELL = "border border-black p-1 align-middle text-caption";
 const TH = `${CELL} text-center font-medium`;
 const NUM = `${CELL} text-right font-mono tabular-nums whitespace-nowrap`;
 const C = `${CELL} text-center`;
-const BOX = "border-2 border-black bg-white dark:bg-white p-3 text-black print:bg-white print:text-black space-y-2";
+const BOX = "border-2 border-black bg-white dark:bg-white p-3 text-black print:bg-white print:text-black print:break-before-page space-y-2";
 const BLANK = " ";
 const CAP = RC_FORM_CAPACITY.schedule1;
 
@@ -250,8 +250,8 @@ export function RcBesshiSchedule1({ model }: { model: RcSchedule1Model }) {
       </p>
 
       <p className="text-xs font-semibold">라. 지배주주 등과 특수관계법인 및 증여자 해당 여부</p>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] border-collapse">
+      <div className="overflow-x-auto print:overflow-visible">
+        <table className="w-full min-w-[720px] print:min-w-0 border-collapse">
           <thead>
             <tr>
               <th className={TH}>㉔ 법인명</th>

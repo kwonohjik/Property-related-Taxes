@@ -24,7 +24,7 @@ export const RC_S4_FORM_ROWS = 30;
 const CELL = "border border-black p-1 align-middle text-caption";
 const TH = `${CELL} text-center font-medium`;
 const NUM = `${CELL} text-right font-mono tabular-nums whitespace-nowrap`;
-const BOX = "border-2 border-black bg-white dark:bg-white p-3 text-black print:bg-white print:text-black space-y-2";
+const BOX = "border-2 border-black bg-white dark:bg-white p-3 text-black print:bg-white print:text-black print:break-before-page space-y-2";
 
 const won = (n: number) => n.toLocaleString("ko-KR");
 /** ⑥·⑦ — 해당 없으면 서식 공란(책자 기재례) */
@@ -56,8 +56,8 @@ export function RcBesshiSchedule4Sheet({ sheet, index, total }: { sheet: RcSheet
         )}
       </div>
       <p className="text-xs font-semibold">1. 수혜법인과 특수관계법인과의 매출액 및 조정후 매출액</p>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] border-collapse">
+      <div className="overflow-x-auto print:overflow-visible">
+        <table className="w-full min-w-[720px] print:min-w-0 border-collapse">
           <thead>
             <tr>
               <th className={TH} rowSpan={2}>① 법인명</th>

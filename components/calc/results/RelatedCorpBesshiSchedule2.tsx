@@ -19,7 +19,7 @@ const CELL = "border border-black p-1 align-middle text-caption";
 const TH = `${CELL} text-center font-medium`;
 const NUM = `${CELL} text-right font-mono tabular-nums whitespace-nowrap`;
 const C = `${CELL} text-center`;
-const BOX = "border-2 border-black bg-white dark:bg-white p-3 text-black print:bg-white print:text-black space-y-2";
+const BOX = "border-2 border-black bg-white dark:bg-white p-3 text-black print:bg-white print:text-black print:break-before-page space-y-2";
 const BLANK = " ";
 const CAP = RC_FORM_CAPACITY.schedule2;
 
@@ -70,8 +70,8 @@ function Block({ block, sheetNo, blockNo, nth }: { block: RcTierBlock; sheetNo: 
       <p className="text-xs font-semibold" data-testid={t("heading")}>
         {spec.mark} {block.tier > 3 ? `${block.tier}차법인 — 서식에 칸이 없어 ⓒ와 같은 방법으로 이어 적음` : spec.title}
       </p>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] border-collapse">
+      <div className="overflow-x-auto print:overflow-visible">
+        <table className="w-full min-w-[640px] print:min-w-0 border-collapse">
           <thead>
             <tr>
               <th className={TH}>{spec.heads.corp}</th>

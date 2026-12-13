@@ -17,7 +17,7 @@ import { rcFracTitle, rcPctText, rcSheetTitle } from "@/lib/calc/gift-deemed-rc-
 const CELL = "border border-black p-1 align-middle text-caption";
 const TH = `${CELL} text-center font-medium`;
 const NUM = `${CELL} text-right font-mono tabular-nums whitespace-nowrap`;
-const BOX = "border-2 border-black bg-white dark:bg-white p-3 text-black print:bg-white print:text-black space-y-2";
+const BOX = "border-2 border-black bg-white dark:bg-white p-3 text-black print:bg-white print:text-black print:break-before-page space-y-2";
 
 const won = (n: number | undefined) => (n === undefined ? "" : n.toLocaleString("ko-KR"));
 
@@ -52,8 +52,8 @@ export function RcBesshiSchedule5Sheet({ sheet, index, total }: { sheet: RcSheet
         )}
       </div>
       <p className="text-xs font-semibold">Ⅱ. 증여세 과세가액 — 가. 세후 영업이익</p>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] border-collapse">
+      <div className="overflow-x-auto print:overflow-visible">
+        <table className="w-full min-w-[640px] print:min-w-0 border-collapse">
           <thead>
             <tr>
               <th className={TH} rowSpan={2}>① 영업손익</th>
@@ -111,8 +111,8 @@ export function RcBesshiSchedule5Sheet({ sheet, index, total }: { sheet: RcSheet
       )}
 
       <p className="text-xs font-semibold">나. 정상거래비율을 초과하는 특수관계법인거래비율</p>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] border-collapse">
+      <div className="overflow-x-auto print:overflow-visible">
+        <table className="w-full min-w-[640px] print:min-w-0 border-collapse">
           <thead>
             <tr>
               <th className={TH}>⑩ 수혜법인 매출액(라-1.의 ⑫)</th>
@@ -188,8 +188,8 @@ export function RcBesshiSchedule5Sheet({ sheet, index, total }: { sheet: RcSheet
       </table>
 
       <p className="text-xs font-semibold">마. 배당소득의 공제</p>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] border-collapse">
+      <div className="overflow-x-auto print:overflow-visible">
+        <table className="w-full min-w-[640px] print:min-w-0 border-collapse">
           <thead>
             <tr>
               <th className={TH}>㉔ 수혜법인의 배당 시</th>
@@ -209,7 +209,7 @@ export function RcBesshiSchedule5Sheet({ sheet, index, total }: { sheet: RcSheet
             </tr>
           </tbody>
         </table>
-        <table className="mt-1 w-full min-w-[640px] border-collapse">
+        <table className="mt-1 w-full min-w-[640px] print:min-w-0 border-collapse">
           <thead>
             <tr>
               <th className={TH}>㉙ 간접출자법인의 배당 시</th>
