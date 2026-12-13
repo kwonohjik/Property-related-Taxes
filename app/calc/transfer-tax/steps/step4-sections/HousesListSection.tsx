@@ -34,7 +34,9 @@ import {
 import { MarriageNewAcquisitionQuestion } from "@/components/calc/transfer/MarriageNewAcquisitionQuestion";
 import { HouseEntryEditor } from "@/components/calc/transfer/HouseEntryEditor";
 import { SellingHouseOriginBlock } from "@/components/calc/transfer/SellingHouseOriginBlock";
+import { redevShopQuestionVisible } from "@/lib/calc/selling-house-origin-scope";
 import { sellingHouseOriginQuestionVisible } from "@/lib/calc/selling-house-origin-scope";
+import { RedevOriginalMemberShopToggle } from "@/components/calc/transfer/RedevOriginalMemberShopToggle";
 import type { MergeContext } from "@/lib/calc/merge-house-origin";
 import { spouseHoldingQuestionApplies, spouseHoldingRowRole } from "@/lib/calc/spouse-holding-scope";
 import { deriveOneHouseFactsFromHouses } from "@/lib/calc/one-house-row-facts";
@@ -323,6 +325,14 @@ export function HousesListSection({
           <SellingHouseOriginBlock
             judgmentMenu={judgmentMenu}
             hideSurchargeInputs={hideSurchargeInputs}
+            asset={form.assets[0]}
+            onUpdate={(patch) => onChange({ assets: form.assets.map((a, i) => (i === 0 ? { ...a, ...patch } : a)) })}
+          />
+        )}
+
+        {/* 집행기준 104-0-9 — 「재개발/재건축 APT」 자산 종류(토지만 출자한 원조합원 완공APT)의 상가 출자 질문. 중과 전용이라 1주택 판정 메뉴는 닫는다. */}
+        {!hideSurchargeInputs && redevShopQuestionVisible(form.assets?.[0], houses.length) && (
+          <RedevOriginalMemberShopToggle
             asset={form.assets[0]}
             onUpdate={(patch) => onChange({ assets: form.assets.map((a, i) => (i === 0 ? { ...a, ...patch } : a)) })}
           />
