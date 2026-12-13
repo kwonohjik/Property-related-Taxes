@@ -6,10 +6,13 @@
  */
 import type { RelatedCorpInput } from "./types";
 import type { RcFormEcho } from "./related-corp-form-types";
-import type { FracBig } from "./related-corp-ownership-graph";
-import { reduceBig } from "./related-corp-ownership-graph";
+import type { RcFormScheduleCtx } from "./related-corp-form-schedules";
+import { buildRcController, buildRcOwnership } from "./related-corp-form-schedules";
 
-export function buildRcFormEcho(input: RelatedCorpInput, relatedSales: number): RcFormEcho {
+export { exactNumberFrac } from "./related-corp-form-schedules";
+
+export function buildRcFormEcho(input: RelatedCorpInput, relatedSales: number, schedules: RcFormScheduleCtx): RcFormEcho {
+  const ownership = buildRcOwnership(schedules);
   return {
     shared: {
       enterpriseSize: input.enterpriseSize,
@@ -20,16 +23,8 @@ export function buildRcFormEcho(input: RelatedCorpInput, relatedSales: number): 
       corporateTaxNet: input.corporateTaxNet,
       ...(input.distributableProfit !== undefined ? { distributableProfit: input.distributableProfit } : {}),
       ...(input.fiscalYearEndDate ? { fiscalYearEndDate: input.fiscalYearEndDate } : {}),
+      controller: buildRcController(schedules),
+      ...(ownership ? { ownership } : {}),
     },
   };
-}
-
-/**
- * BigInt 분수 → 정확한 `{numer, denom}`(number). 약분 후에도 안전정수를 넘으면 `undefined` —
- * `toNumberFrac`처럼 근사값으로 내리지 않는다(서식 칸이 «정확 분수»를 주장하므로 모르면 비운다).
- */
-export function exactNumberFrac(f: FracBig): { numer: number; denom: number } | undefined {
-  const r = reduceBig(f.numer, f.denom);
-  const max = BigInt(Number.MAX_SAFE_INTEGER);
-  return r.numer <= max && r.denom <= max ? { numer: Number(r.numer), denom: Number(r.denom) } : undefined;
 }

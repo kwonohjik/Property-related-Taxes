@@ -22,6 +22,11 @@ import { rcSheetGroups } from "@/lib/calc/gift-deemed-rc-besshi-sheets";
 import { rcBesshiDonor, rcBesshiSchedule4 } from "@/lib/calc/gift-deemed-rc-besshi-schedule4";
 import type { RcDonor, RcSchedule4 } from "@/lib/calc/gift-deemed-rc-besshi-schedule4";
 import type { Frac, RcPctCell } from "@/lib/calc/gift-deemed-rc-pct";
+import { rcBesshiSchedule1 } from "@/lib/calc/gift-deemed-rc-besshi-schedule1";
+import type { RcSchedule1Model } from "@/lib/calc/gift-deemed-rc-besshi-schedule1";
+import { rcBesshiSchedule2, rcBesshiSchedule3 } from "@/lib/calc/gift-deemed-rc-besshi-schedule23";
+import type { RcSchedule2Model, RcSchedule3Model } from "@/lib/calc/gift-deemed-rc-besshi-schedule23";
+import type { Sec18ClassificationItem } from "@/lib/tax-engine/gift-deemed/related-corp-sec14-types";
 
 export { besshiPct2 } from "@/lib/calc/gift-deemed-rc-pct";
 export type { RcPctCell } from "@/lib/calc/gift-deemed-rc-pct";
@@ -275,6 +280,8 @@ function schedule5Sheets(rows: RcSchedule5Row[], groups: ReturnType<typeof rcShe
 export interface RcBesshiResultLike {
   relatedCorpForm?: RcFormEcho;
   recipientBreakdown?: RcRecipientBreakdown[];
+  /** 부표3 ⑲~㉒ — `relatedCorpForm.shared.ownership.nodes`와 같은 인덱스. 없으면(옛 슬림) ⑲~㉒를 그릴 수 없다 */
+  sec18Classification?: Sec18ClassificationItem[];
 }
 
 /** 시트 1장 = 부표4 + 부표5 (같은 출자관계 묶음). 번호는 UI가 `sheets` 순서대로 붙인다 */
@@ -300,6 +307,12 @@ export interface RcBesshiModel {
   sheets: RcSheet[];
   /** 본표 ⑥ 증여자 「○○ 외 ○」(Q-7) — 옛 결과(`salesRows` 없음)·⑨ > 0인 법인이 없으면 없음 */
   donor?: RcDonor;
+  /** 부표1 — 옛 결과(`controller` echo 없음)는 없다. 입력이 없는 칸은 값이 없고 `missingInputs`가 알린다 */
+  schedule1?: RcSchedule1Model;
+  /** 부표2(지배주주 판정용 간접보유비율, ruling 모드) — `needed`가 false면 서식 작성 대상이 아니다. 옛 결과는 없다 */
+  schedule2?: RcSchedule2Model;
+  /** 부표3(수증자 간접보유비율, recipient 모드) — 옛 결과는 없다 */
+  schedule3?: RcSchedule3Model;
 }
 
 /** 수증자 1명의 본표·부표4·부표5 모델. 재료가 없으면 `available: false`(throw하지 않는다) */
@@ -313,6 +326,9 @@ export function deriveRcBesshi(result: RcBesshiResultLike, recipientIndex: numbe
   const { groups } = rcSheetGroups(rels);
   const s5 = schedule5Sheets(schedule5, groups, recipient.subtotal);
   const donor = rcBesshiDonor(rels, groups);
+  const schedule2 = rcBesshiSchedule2(echo);
+  const schedule1 = rcBesshiSchedule1(echo, recipient, donor, schedule2?.needed ?? false);
+  const schedule3 = rcBesshiSchedule3(echo, result.sec18Classification);
   return {
     available: true,
     enterpriseSize: echo.shared.enterpriseSize,
@@ -324,5 +340,8 @@ export function deriveRcBesshi(result: RcBesshiResultLike, recipientIndex: numbe
       return { relationIndexes: g.relationIndexes, ...(schedule4 ? { schedule4 } : {}), schedule5: s5[i] };
     }),
     ...(donor ? { donor } : {}),
+    ...(schedule1 ? { schedule1 } : {}),
+    ...(schedule2 ? { schedule2 } : {}),
+    ...(schedule3 ? { schedule3 } : {}),
   };
 }

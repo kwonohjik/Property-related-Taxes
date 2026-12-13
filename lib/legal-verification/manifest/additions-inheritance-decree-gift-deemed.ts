@@ -226,6 +226,8 @@ export const INHERITANCE_DECREE_GIFT_DEEMED_ADDITIONS: VerificationRule[] = [
       // 화면 hint(자기주식 제외 · 중소·중견 정의 GIFT.RELATED_CORP_SEC6)가 인용하는 문언.
       "발행주식총수등(자기주식과 자기출자지분은 제외한다)으로 나눈 비율",
       "공시대상기업집단에 소속되지 아니하는 기업",
+      // 별지 제10호의3 부표1 ㉢ 지배주주 표시(`gift-deemed-rc-besshi-schedule1.ts` PROVISO_NOTE) — ①2호 단서 가목(엔진은 «최대주주등» 구분이 없어 미적용).
+      "해당 법인의 주주등이면서 그 법인의 최대주주등에 해당하지 아니한 자",
     ],
     keywordMode: "ALL",
   },

@@ -22,6 +22,7 @@ import { enumerateOwnershipPaths } from "./related-corp-ownership-graph";
 import { sumPathRatios } from "./related-corp-ownership-graph";
 import { buildRecipientRow } from "./related-corp-relations";
 import { buildRcFormEcho } from "./related-corp-form";
+import type { RcRulingResolved } from "./related-corp-form-schedules";
 import type { RelationCtx } from "./related-corp-relations";
 import type { Sec14Ctx } from "./related-corp-sec14";
 import { buildSec18Classification } from "./related-corp-sec14-notices";
@@ -69,7 +70,7 @@ const RATIO_DENOM = 100;
  * 친족 묶음·대표이사 이력을 입력받지 않아 순서를 적용하지 않는다. 지배주주 표시는 세액에 쓰이지 않는다
  * (세액 경로 `rulingGroupIds`는 입력한 관계로 정한다).
  */
-const RULING_TIE_MESSAGE =
+export const RULING_TIE_MESSAGE =
   `동점 — 판정 불가 (${GIFT.RELATED_CORP_RULING_RULE} 순서: ①본인+친족 주식보유비율 합 → ` +
   "②특수관계법인 매출액 → ③최근 대표이사)";
 
@@ -172,23 +173,24 @@ export function calcRelatedCorpGift(input: RelatedCorpInput): DeemedGiftResult {
   //  동점이면 조문은 「경영에 관한 사실상의 영향력이 더 큰 자로서 **재정경제부령으로 정하는
   //  자**」(상증칙 §10의7의 순서)로 넘긴다 — 그 축이 이 엔진에 없으므로 **임의로 1순위를
   //  고르지 않고** 판정 불가를 표시한다. 조용히 한 명을 고르면 근거 없는 단정이 된다.
-  const rulingShareholder = ((): string => {
-    if (!topDirect) return "지배주주";
+  const rulingResolved = ((): RcRulingResolved => {
+    if (!topDirect) return { name: "지배주주", route: "none" };
     if (!topDirect.isCorporate) {
       // 1호 — 최고 직접보유자가 개인이면 그 개인이다.
       const tiedTop = shareholders.filter(
         (s) => toDecimal(s.directRatio) === toDecimal(topDirect.directRatio),
       );
-      if (tiedTop.length > 1) return RULING_TIE_MESSAGE;
-      return topDirect.name.trim() || "지배주주";
+      if (tiedTop.length > 1) return { name: RULING_TIE_MESSAGE, route: "tie" };
+      return { name: topDirect.name.trim() || "지배주주", key: topDirect.id, route: "clause1" };
     }
     // 2호 — 최고 직접보유자가 법인이면 직접+간접 합계가 가장 높은 «개인»이다.
     const top = rulingRanked[0];
-    if (!top) return "지배주주";
+    if (!top) return { name: "지배주주", route: "none" };
     if (rulingRanked.filter((r) => r.decimal === top.decimal).length > 1)
-      return RULING_TIE_MESSAGE;
-    return top.name.trim() || "지배주주";
+      return { name: RULING_TIE_MESSAGE, route: "tie" };
+    return { name: top.name.trim() || "지배주주", key: top.id, route: "clause2" };
   })();
+  const rulingShareholder = rulingResolved.name;
   // 지배주주등 = 지배주주 후보(self) + 친족(relative)
   const rulingGroupIds = individuals
     .filter((s) => s.relation === "self" || s.relation === "relative")
@@ -278,6 +280,8 @@ export function calcRelatedCorpGift(input: RelatedCorpInput): DeemedGiftResult {
       .filter((s) => s.relation === "self" || s.relation === "relative")
       .map((s) => [s.id, enumerateOwnershipPaths(s.id, intermediaryCorps, "recipient", rulingGroupIds)] as const),
   );
+  //  수증자 술어의 결과는 서식 부표1 다 ㉓ 「수증자 해당 여부」로도 싣는다(`doneeById` — 같은 판정을 한 번만 한다).
+  const doneeById = new Map<string, boolean>();
   const recipients = individuals
     .filter((s) => s.relation === "self" || s.relation === "relative")
     .filter((s) => {
@@ -285,7 +289,9 @@ export function calcRelatedCorpGift(input: RelatedCorpInput): DeemedGiftResult {
       // 직접 + 간접 > 한계: (d.n/d.d + i.n/i.d) > marginal/100
       const totalNumer = BigInt(s.directRatio.numer) * ind.denom + ind.numer * BigInt(s.directRatio.denom);
       const totalDenom = BigInt(s.directRatio.denom) * ind.denom;
-      return totalNumer * BigInt(RATIO_DENOM) > totalDenom * BigInt(marginal);
+      const isDonee = totalNumer * BigInt(RATIO_DENOM) > totalDenom * BigInt(marginal);
+      doneeById.set(s.id, isDonee);
+      return isDonee;
     });
 
   // ── 단계5 공통: 세후영업이익 앞부분 (수혜법인 단위) ──
@@ -381,7 +387,15 @@ export function calcRelatedCorpGift(input: RelatedCorpInput): DeemedGiftResult {
     ...(sec18Classification ? { sec18Classification } : {}),
     recipientBreakdown: rows,
     baseAfterTaxProfit: baseAfterTax,
-    ...(deemedGiftValue > 0 && rows.length > 0 ? { relatedCorpForm: buildRcFormEcho(input, relatedSales) } : {}),
+    ...(deemedGiftValue > 0 && rows.length > 0 ? {
+          relatedCorpForm: buildRcFormEcho(input, relatedSales, {
+            shareholders,
+            nodes: intermediaryCorps,
+            doneeById,
+            recipientPathsById,
+            ruling: rulingResolved,
+          }),
+        } : {}),
     ...echo,
   };
 }

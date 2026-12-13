@@ -24,7 +24,9 @@ const sheetsOf = (input: RelatedCorpInput, idx = 0) => {
 describe("echo — 수혜법인 입력 echo(`relatedCorpForm.shared`)", () => {
   it("사례 2: 총매출·특수관계법인 매출·③⑦⑥·배당가능이익·사업연도 종료일·법인구분", () => {
     const { res } = sheetsOf(bookCase2Write());
-    expect(res.relatedCorpForm?.shared).toEqual({
+    // 부표1·2·3용 `controller`·`ownership`은 related-corp-besshi-schedule123.anchor.test.ts가 고정한다 — 여기서는 PR-1 입력 echo만
+    const { controller: _controller, ownership: _ownership, ...inputEcho } = res.relatedCorpForm!.shared;
+    expect(inputEcho).toEqual({
       enterpriseSize: "large",
       totalSales: 600_000 * M,
       relatedSales: 380_000 * M, // 군산 100,000 + 남원 70,000 + 전주 30,000 + 순천 180,000
