@@ -11,6 +11,7 @@ import type { Sec14Item } from "./related-corp-sec14-types";
 import type { RcRelationRow } from "./related-corp-sec14-types";
 import type { Sec14NotApplied } from "./related-corp-sec14-types";
 import type { Sec18ClassificationItem } from "./related-corp-sec14-types";
+import type { RcFormEcho } from "./related-corp-form-types";
 import type { BoProfitStatement } from "./gift-deemed-input-phase3";
 
 // Input 타입은 gift-deemed-input-types.ts에서 전부 re-export (기존 import 경로 보존)
@@ -596,6 +597,7 @@ export interface DeemedGiftResult {
   sec14Clause24Notice?: string;
   /** ⑩3호 잔여에 ⑭1·2·4호를 적용했을 때 — 재산세제과-228은 ⑭3호만 명시(확인 필요, 계획서 V-2) */
   sec14RemainderNotice?: string;
+  relatedCorpForm?: RcFormEcho; // 별지 제10호의3서식 재현용 입력 echo — applied·수증자 ≥ 1일 때만(옛 저장 결과에는 없다)
   /** 수혜법인이 외국법인·외국인투자기업이라는 선언으로 §45의3 대상에서 제외됨 — `eraBlocked`와 별개 */
   beneficiaryExcluded?: boolean;
   /** §34의3⑱ 간접출자법인 분류(1호·2호·3호) — 어느 법인이 간접보유비율에 반영됐는지. 노드가 있을 때만 */

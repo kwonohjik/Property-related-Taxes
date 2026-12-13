@@ -23,6 +23,8 @@ import { LoginPromptBanner } from "@/components/calc/shared/LoginPromptBanner";
 import { TaxCreditBreakdownCard } from "@/components/calc/TaxCreditBreakdownCard";
 import { GiftTaxFilingFormTable } from "@/components/calc/results/GiftTaxFilingFormTable";
 import { BoBesshiGiftSection } from "@/components/calc/results/BusinessOpportunityBesshiSection";
+import { RcBesshiGiftSection } from "@/components/calc/results/RelatedCorpBesshiSection";
+import { hasRcBesshiForm } from "@/lib/calc/gift-deemed-rc-form";
 import { buppyo1CurrentGiftResults } from "@/lib/calc/gift-valuation-besshi";
 import { GiftTaxValuationFormTable } from "@/components/calc/results/GiftTaxValuationFormTable";
 import { GiftValuationBasisCard } from "@/components/calc/results/GiftValuationBasisCard";
@@ -217,6 +219,7 @@ export function GiftTaxResultView({
   // 증여 화면 전용 고지(1h-G1-7) — 1세대 토글 OFF가 부담부증여 양도세 결론을 가를 때만. 엔진 경고가 아니다.
   const burdenedItem = estateItems.find((it) => it.burdenedGiftTransferTax);
   const boItem = estateItems.find((it) => it.businessOpportunityDetail?.form);
+  const rcItem = estateItems.find(hasRcBesshiForm);
   const burdenedTransferNotice = burdenedItem ? giftBurdenedNotOneHouseholdNotice(burdenedItem) : null;
   const burdenedTransferNotices = burdenedTransferNotice ? [burdenedTransferNotice] : undefined;
 
@@ -344,6 +347,13 @@ export function GiftTaxResultView({
       {boItem?.businessOpportunityDetail && (
         <PrintSection id="filing-form-10-4" selectedIds={selectedPrintIds}>
           <BoBesshiGiftSection detail={boItem.businessOpportunityDetail} result={result} singleItem={estateItems.length === 1} identity={boItem.businessOpportunityIdentity} />
+        </PrintSection>
+      )}
+
+      {/* §45의3 일감몰아주기 — 별지 제10호의3서식(본표·부표5). 세액 칸은 항목이 이것 하나이고 이관 금액이 그대로일 때만 채운다 */}
+      {rcItem && (
+        <PrintSection id="filing-form-10-3" selectedIds={selectedPrintIds}>
+          <RcBesshiGiftSection item={rcItem} result={result} singleItem={estateItems.length === 1} giftDate={giftDate} />
         </PrintSection>
       )}
 

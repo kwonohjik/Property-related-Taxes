@@ -188,6 +188,8 @@
 
 ### 5.2 testid 체계 (현행 원문 칸 번호로 **동결**. 접두 `rc103-`)
 
+> **구현 정정(PR-1, 2026-12-13): 실제 접두는 `rc-form-`이다** — 본표 `rc-form-main-{칸}[-direct|-indirect|-total]`, 부표5 `rc-form-s5-{시트}-{칸}`, 컨테이너 `rc-form-section`·`rc-form-gift-section`. 아래 `rc103-*` 표기는 PR-2~5에서 같은 규칙(`rc-form-s4-…`·`rc-form-s1-…`·PDF parity 셀렉터 `[data-testid^="rc-form-"]`)으로 읽는다.
+
 - 컨테이너: `rc103-section`(증여의제 결과) · `rc103-gift-section`(증여세 결과; 항목이 여럿이면 `rc103-gift-section-{i}`).
 - 본표: `rc103-main` · 인적 `rc103-id-{role}`/`rc103-id-{key}`(10-4 `bo104-id-*` 규칙) · `rc103-17` · `rc103-18-direct`·`-indirect` · `rc103-19-…` · `rc103-20-…` · `rc103-21-…` · `rc103-22-direct`·`-indirect`·`rc103-22-total` · `rc103-23`~`rc103-33`.
 - 부표5: `rc103-s5-{r}-{칸}` (`r` = 출자관계 순번 0=직접첫째…, 칸 = 서식 번호 `9`·`14`·`15`·`22`·`23`·`28`·`35`·`37`·`38`·`39`).

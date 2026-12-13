@@ -21,6 +21,7 @@ import { classifySec18 } from "./related-corp-ownership-graph";
 import { enumerateOwnershipPaths } from "./related-corp-ownership-graph";
 import { sumPathRatios } from "./related-corp-ownership-graph";
 import { buildRecipientRow } from "./related-corp-relations";
+import { buildRcFormEcho } from "./related-corp-form";
 import type { RelationCtx } from "./related-corp-relations";
 import type { Sec14Ctx } from "./related-corp-sec14";
 import { buildSec18Classification } from "./related-corp-sec14-notices";
@@ -380,6 +381,7 @@ export function calcRelatedCorpGift(input: RelatedCorpInput): DeemedGiftResult {
     ...(sec18Classification ? { sec18Classification } : {}),
     recipientBreakdown: rows,
     baseAfterTaxProfit: baseAfterTax,
+    ...(deemedGiftValue > 0 && rows.length > 0 ? { relatedCorpForm: buildRcFormEcho(input, relatedSales) } : {}),
     ...echo,
   };
 }

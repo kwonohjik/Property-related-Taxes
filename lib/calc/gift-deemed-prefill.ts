@@ -4,6 +4,8 @@
  * import 경로 보존을 위해 `gift-deemed-api.ts`에서 re-export한다.
  */
 import { boIdentityCarry } from "@/lib/calc/gift-deemed-bo-identity";
+import { pickRcRecipient } from "@/lib/calc/gift-deemed-rc-form";
+import { rcFormCarry } from "@/lib/calc/gift-deemed-rc-form";
 import type { DeemedGiftAnyResult, SpecificCorpLimitCalc } from "@/lib/tax-engine/gift-deemed/types";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { DEEMED_TYPE_META, type DeemedFormState } from "@/components/calc/deemed-gift/shared";
@@ -309,8 +311,8 @@ function buildPrefillCore(
   //    증여세는 어차피 산출되지도 않는다. 같은 파일 :75~77이 이 함정을 주석으로 적고
   //    회피했는데 §45의3 분기만 그대로였다.
   if (result.type === "related_corp" && result.recipientBreakdown && result.recipientBreakdown.length > 0) {
-    const taxable = result.recipientBreakdown.filter((r) => r.subtotal > 0);
-    const selected = taxable[form.rcSelectedDoneeIndex] ?? taxable[0];
+    // 서식 카드(별지 제10호의3)와 같은 선택 함수 — «서식의 수증자 = 이관되는 수증자»
+    const selected = pickRcRecipient(result.recipientBreakdown, form.rcSelectedDoneeIndex);
     if (!selected) return { giftDate: form.giftDate, donor: "" };
     return {
       giftDate: form.giftDate,
@@ -328,6 +330,8 @@ function buildPrefillCore(
           name: `일감몰아주기 이익 — ${selected.recipientName.trim() || "지배주주등"}`,
           marketValue: selected.subtotal,
           ...deemedGiftItemFlags(result),
+          // 표시 전용 — 별지 제10호의3서식(본표·부표5) echo. 계산에 쓰지 않고 요청 본문에서도 뗀다(`withoutRcForm`)
+          ...rcFormCarry(result, selected),
         },
       ],
     };

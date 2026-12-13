@@ -32,6 +32,8 @@ const ALL_LEAVES: GiftPrintSectionId[] = [
   "filing-form-10",
   // §45의4 사업기회 별지 제10호의4서식·부표3(당초 신고) — 화면 전용
   "filing-form-10-4",
+  // §45의3 일감몰아주기 별지 제10호의3서식 본표·부표5 — 화면 전용(PDF는 후속 단계)
+  "filing-form-10-3",
   "simultaneous-filing-10",
   "valuation-form",
   "building-std-report",
@@ -81,7 +83,7 @@ describe("증여세 선택 출력 레지스트리 — Pre-Do anchor (PR-B1)", ()
   });
 
   // PD-gift-3: 트리 평탄화 = 18 leaf, 유니크, group: 접두 없음 (simultaneous-filing-10 추가)
-  it("PD-gift-3: flattenPrintSectionIds는 24개 유니크 leaf, group: 접두 없음", () => {
+  it("PD-gift-3: flattenPrintSectionIds는 25개 유니크 leaf, group: 접두 없음", () => {
     const ids = flattenPrintSectionIds();
     expect(ids).toHaveLength(ALL_LEAVES.length);
     expect(new Set(ids).size).toBe(ids.length);

@@ -27,6 +27,9 @@ const EXCLUDED_KEYS = new Set([
   "relations",
   "sec14Clause24Notice",
   "sec14RemainderNotice",
+  // 별지 제10호의3서식 재현용 입력 echo(2026-12-13) — 결과에 사실만 더한 필드. 값·세액 변경 0건은 snapshot.v2 재기록 전에
+  // «신규 키(relatedCorpForm·relations[].dividend)만 뺀 전체 digest 1,500건이 기존 v2와 byte 동일»로 실측했다
+  "relatedCorpForm",
 ]);
 
 function lcg(seed: number): () => number {
