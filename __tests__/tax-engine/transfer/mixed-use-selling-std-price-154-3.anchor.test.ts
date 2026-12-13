@@ -24,10 +24,16 @@ const D = (s: string) => new Date(s);
 const TRANSFER = D("2026-06-01");
 const PRICE = 3_000_000_000;
 
-/** 양도 행 officialPrice는 운영 경로와 같이 0(겸용 화면에 «양도 당시 기준시가» 칸이 없다). */
-function twoHouses() {
+/**
+ * 양도 행 officialPrice는 운영 경로와 같이 0(겸용 화면에 «양도 당시 기준시가» 칸이 없다).
+ * 정비구역 답(9호 단서): `"no"`(아님) · `"yes"`(소재) · `"unanswered"` — 겸용 화면은 이 질문이 없어 운영 경로는 항상 미답이다.
+ * 9호 판정 자체를 고정하는 K-1~K-6은 «아니오»를 명시한다(미답은 K-8·K-9가 따로 고정).
+ */
+type Zone = "no" | "yes" | "unanswered";
+function twoHouses(zone: Zone = "no", sellingOver: Record<string, unknown> = {}) {
+  const zoneFact = zone === "unanswered" ? {} : { isRedevelopmentZone: zone === "yes" };
   return {
-    houses: [makeHouseInfo("selling", { officialPrice: 0 }), makeHouseInfo("h2", { acquisitionDate: D("2015-03-01") })],
+    houses: [makeHouseInfo("selling", { officialPrice: 0, ...zoneFact, ...sellingOver } as never), makeHouseInfo("h2", { acquisitionDate: D("2015-03-01") })],
     sellingHouseId: "selling",
     presaleRights: [],
     isOneHousehold: true,
@@ -35,7 +41,7 @@ function twoHouses() {
   } as NonNullable<MixedUseAssetInput["multiHouse"]>;
 }
 
-function mixed(over: { res: number; non: number; housing: number; commercialBuilding: number }) {
+function mixed(over: { res: number; non: number; housing: number; commercialBuilding: number; zone?: Zone; sellingOver?: Record<string, unknown> }) {
   return {
     ...mixedUseCase14(),
     isOneHouseExempt: false,
@@ -51,7 +57,7 @@ function mixed(over: { res: number; non: number; housing: number; commercialBuil
       commercialBuildingPrice: over.commercialBuilding,
       landPricePerSqm: 100_000, // 상가분 토지 = 150㎡ × 100,000 = 15,000,000
     },
-    multiHouse: twoHouses(),
+    multiHouse: twoHouses(over.zone, over.sellingOver),
   } as MixedUseAssetInput;
 }
 
@@ -115,6 +121,33 @@ describe("겸용주택 — 9호(1억 이하) 기준시가 범위 (집행기준 1
     const proviso = run(mixed({ res: 146, non: 201, housing: 89_000_000, commercialBuilding: 30_000_000 }));
     expect(body.multiHouseSurcharge?.surchargeApplicable).toBe(true);
     expect(proviso.multiHouseSurcharge?.surchargeApplicable).toBe(false);
+  });
+
+  it("K-8 운영 경로(정비구역 미답): 건물 전체가 1억 이하여도 9호 배제를 적용하지 않고 «확인 필요»를 화면 경고에 싣는다 (모름 = 혜택 불성립)", () => {
+    const r = run(mixed({ res: 201, non: 146, housing: 55_000_000, commercialBuilding: 20_000_000, zone: "unanswered" }));
+    expect(reasons(r)).not.toContain("low_price_two_house");
+    expect(r.multiHouseSurcharge?.surchargeApplicable).toBe(true);
+    // 겸용 결과 화면은 echo(`multiHouseSurcharge.warnings`)가 아니라 `r.warnings`를 그린다.
+    expect(r.warnings.some((w) => w.includes("정비구역·사업시행구역에 소재하는지 확인되지 않아") && w.includes("확인 필요"))).toBe(true);
+  });
+
+  it("K-9 정비구역 «예»(단서) → 1억 이하여도 배제하지 않는다 · 확인 필요 고지는 없다(답이 있다)", () => {
+    const r = run(mixed({ res: 201, non: 146, housing: 55_000_000, commercialBuilding: 20_000_000, zone: "yes" }));
+    expect(reasons(r)).not.toContain("low_price_two_house");
+    expect(r.multiHouseSurcharge?.surchargeApplicable).toBe(true);
+    expect(r.warnings.some((w) => w.includes("소재하는지 확인되지 않아"))).toBe(false);
+  });
+
+  it("K-10 정밀(명부) 경로의 판정 고지가 화면 경고(`r.warnings`)에 합류한다 — 위기취득 경위 고지(집행기준 104-0-10)가 echo에만 있던 소실 회귀 · 중복 없음", () => {
+    // 2009.3.16.~2012.12.31. 취득 + 같은 세대원(증여자) 증여 → 위기취득 특례 세율 배제(= 중과). 겸용 화면은 echo를 그리지 않아 종전엔 이 고지가 사라졌다.
+    const r = run(mixed({
+      res: 201, non: 146, housing: 89_000_000, commercialBuilding: 30_000_000,
+      sellingOver: { acquisitionDate: D("2010-06-01"), giftDonorHouseholdAtGift: "same" },
+    }));
+    const inEcho = (r.multiHouseSurcharge?.warnings ?? []).filter((w) => w.includes("집행기준 104-0-10"));
+    expect(inEcho).toHaveLength(1);
+    const shown = r.warnings.filter((w) => w.includes("집행기준 104-0-10"));
+    expect(shown).toEqual(inEcho); // 한 번만, 같은 문장
   });
 
   it("K-7 회귀: 판정(multiHouse) 미주입이면 중과 판정 자체가 없다", () => {
