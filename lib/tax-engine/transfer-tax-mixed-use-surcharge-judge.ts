@@ -18,7 +18,13 @@ import {
 import { isFallbackSurchargeCandidate } from "./transfer-tax-surcharge-predicate";
 import type { ParsedRates } from "./transfer-tax-helpers";
 import type { judgeMixedUseOneHouseExemption } from "./transfer-tax-mixed-use-exemption";
-import type { MixedUseApportionment, MixedUseAssetInput } from "./types/transfer-mixed-use.types";
+import { LOW_PRICE_SMALL_HOUSE_CAP } from "./multi-house-surcharge-exclusion";
+import {
+  mixedSellingStdBasisNote,
+  mixedSellingStdPrice,
+  mixedSellingStdWholeExceedsNotice,
+} from "./mixed-use-surcharge-std-price";
+import type { MixedUseApportionment, MixedUseAssetInput, MixedUseDerivedAreas } from "./types/transfer-mixed-use.types";
 
 type Exemption = ReturnType<typeof judgeMixedUseOneHouseExemption>;
 
@@ -27,6 +33,8 @@ export interface MixedSurchargeJudgeArgs {
   transferDate: Date;
   transferPrice: number;
   apportionment: MixedUseApportionment;
+  /** 상가부수토지 면적 — 양도 주택 기준시가(영 §167의10①9호·§167의3①1호)의 건물 전체 합산에 쓴다(`mixed-use-surcharge-std-price.ts`). */
+  derived: Pick<MixedUseDerivedAreas, "commercialLandArea">;
   rentalResidence: ReturnType<typeof resolveMixedUseRentalResidence>;
   rates: Pick<ParsedRates, "houseCountExclusionRules" | "regulatedAreaHistory" | "surchargeSpecialRules">;
   /** §89①3호 판정이 만든 §155 의제 값 — 단건이 `transfer-tax.ts`에서 넘기는 값과 같은 함수의 결과다. */
@@ -62,7 +70,7 @@ export function mixedSurchargeFallbackFacts(asset: MixedUseAssetInput) {
 }
 
 export function judgeMixedUseMultiHouseSurcharge(args: MixedSurchargeJudgeArgs) {
-  const { asset, transferDate, transferPrice, apportionment, rentalResidence, rates, exemption } = args;
+  const { asset, transferDate, transferPrice, apportionment, derived, rentalResidence, rates, exemption } = args;
   const { houseCountExclusionRules, regulatedAreaHistory, surchargeSpecialRules } = rates;
   const {
     meetsOneHouseRequirements,
@@ -80,7 +88,19 @@ export function judgeMixedUseMultiHouseSurcharge(args: MixedSurchargeJudgeArgs) 
   // ⚠️ `houseCountExclusionRules`가 없으면(DB 키 부재) 판정을 **건너뛴다** — 단건 엔진
   //    (`transfer-tax.ts:184`)과 동일한 가드다. 예외를 던지지 않으므로 테스트에서
   //    `makeMockRates()`를 쓰면 중과가 조용히 스킵된다(계획서 R-9).
-  const multiHouse = withRentalResidenceSurchargeHouses(asset, rentalResidence);
+  const rosterHouse = withRentalResidenceSurchargeHouses(asset, rentalResidence);
+  // 양도 주택 행의 «양도 당시 기준시가» — 겸용 화면에는 이 칸이 없어 종전엔 0(= 미입력)이 실렸다. 집행기준 104-167의10-6 · 소령 §154③:
+  // 주택 연면적 > 주택 외 → 건물 전체, 그 밖 → 주택분(`mixed-use-surcharge-std-price.ts`). 값이 없으면(undefined) 종전 값 그대로 둔다.
+  const sellingStd = mixedSellingStdPrice(asset, derived);
+  const multiHouse =
+    rosterHouse && sellingStd
+      ? {
+          ...rosterHouse,
+          houses: rosterHouse.houses.map((h) =>
+            h.id === rosterHouse.sellingHouseId ? { ...h, transferOfficialPrice: sellingStd.price } : h,
+          ),
+        }
+      : rosterHouse;
   // ⑥ 주택 수 제외의 확인된 영 §167의3①5호 조문 → 10호 「일반주택」 판정의 5호 주택 — 단건(`runMultiHouseSurchargeStep`)과 같은 leaf
   const judgeMixedSurcharge = (houses: NonNullable<typeof multiHouse>["houses"]) =>
     determineMultiHouseSurcharge(
@@ -131,7 +151,7 @@ export function judgeMixedUseMultiHouseSurcharge(args: MixedSurchargeJudgeArgs) 
         reductionExclusion ?? { excluded: false },
       )
     : undefined;
-  const multiHouseSurcharge =
+  const judgedSurcharge =
     multiHouse && mixedHouses && houseCountExclusionRules
       ? withTaxIncentiveHouseNotices(
           judgeMixedSurcharge(mixedHouses),
@@ -142,9 +162,32 @@ export function judgeMixedUseMultiHouseSurcharge(args: MixedSurchargeJudgeArgs) 
           judgeMixedSurcharge,
         )
       : undefined;
+  // 기준시가 판정 범위 고지 — 겸용 결과 화면은 중과 판정의 `warnings`·`exclusionReasons`를 그리지 않고 `breakdown.warnings`만 그리므로
+  // 호출부가 이 고지를 그리로 싣는다(`sellingStdNotices`). 소형주택·지방 저가로 배제했으면 어느 범위로 봤는지, 주택분만 보면 배제되나
+  // 전체는 초과한 사례(집행기준)는 그 사실을 알린다. 판정 echo 자체(`exclusionReasons`·`warnings`)에도 같은 근거를 남긴다.
+  const isStdPriceReason = (type: string) => type === "low_price_two_house" || type === "low_price_local_house";
+  const wholeExceeds =
+    judgedSurcharge && sellingStd && judgedSurcharge.surchargeApplicable && judgedSurcharge.effectiveHouseCount === 2
+      ? mixedSellingStdWholeExceedsNotice(sellingStd, LOW_PRICE_SMALL_HOUSE_CAP)
+      : undefined;
+  const multiHouseSurcharge =
+    judgedSurcharge && sellingStd
+      ? {
+          ...judgedSurcharge,
+          exclusionReasons: judgedSurcharge.exclusionReasons.map((x) =>
+            isStdPriceReason(x.type) ? { ...x, detail: `${x.detail} · ${mixedSellingStdBasisNote(sellingStd)}` } : x,
+          ),
+          warnings: wholeExceeds ? [...judgedSurcharge.warnings, wholeExceeds] : judgedSurcharge.warnings,
+        }
+      : judgedSurcharge;
+  const sellingStdNotices = [
+    ...(multiHouseSurcharge?.exclusionReasons ?? []).filter((x) => sellingStd && isStdPriceReason(x.type)).map((x) => `다주택 중과 배제 — ${x.detail}`),
+    ...(wholeExceeds ? [wholeExceeds] : []),
+  ];
   // 배제 근거를 세대 구성(산입 조합원입주권·분양권 유무)에 맞춘다 — 단건 `runMultiHouseSurchargeStep`과 같은 leaf (NH-82)
   return {
     multiHouseSurcharge,
+    sellingStdNotices,
     reductionExclusion:
       reductionExclusion && multiHouse && houseCountExclusionRules
         ? withSurchargeExclusionRegime(
