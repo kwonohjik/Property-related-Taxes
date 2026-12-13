@@ -3,9 +3,10 @@ import { captureSessionHandoff, readSessionHandoff } from "./_helpers/session-ha
 import { calcAndWaitResult } from "./_helpers/tax-flow";
 
 /**
- * E2E: §45의3 별지 제10호의3서식 본표·부표5 — 국세청 「2026년 일감몰아주기 증여세 신고안내」 작성사례 [1]·[2].
+ * E2E: §45의3 별지 제10호의3서식 본표·부표4·부표5 — 국세청 「2026년 일감몰아주기 증여세 신고안내」 작성사례 [1]·[2].
  * testid는 현행 서식 칸 번호(`rc-form-main-⑱-direct` …)다 — 책자 본표의 구 번호(⑫ 증여일 …)와 다르다(계획서 F-2).
- * 비율 표기는 책자대로: 본표 ⑲ 항상 둘째 자리 · 본표 ⑳ 정수는 정수 · 부표5 전부 둘째 자리.
+ * 비율 표기는 책자대로: 본표 ⑲ 항상 둘째 자리 · 본표 ⑳ 정수는 정수 · 부표5 전부 둘째 자리 · 부표4 ⑬⑯ 둘째 자리·⑮ 정수는 정수(60%).
+ * 부표4·5는 시트(출자관계 묶음) 단위 — 사례 1은 직접 + ㈜강남 경유가 한 장, 사례 2는 세 장(Q-4). 본표 ⑥ 증여자는 「대표증여자 외 n」(Q-7).
  * 화면 앵커: `__tests__/components/related-corp-besshi-10-3-form.test.tsx` (같은 값을 렌더로 고정).
  *
  * ㉚ 1원 차(사례 2): 책자 1,325,255,310 ↔ 엔진 1,325,255,311. 책자 자신의 ㉖−㉗(1,366,242,588 − 40,987,277)이 …311이라
@@ -221,6 +222,38 @@ test("[책자 작성사례1] 중소 ㈜서울 — 본표 직접 행·간접 행 
   await expect(cell(page, "rc-form-s5-0-⑰")).toHaveText("30.00%");
   await expect(cell(page, "rc-form-s5-0-⑳")).toHaveText("27.00%");
   await expect(cell(page, "rc-form-s5-0-㊲")).toHaveText("29,160,000");
+  // 부표5 병합(Q-4) — 직접 + ㈜강남 경유가 한 장: ⑱ 7.00% 같은 줄 · ㉑·㉓·㊳ 공란(PR-1의 «0.00%»·«0»이 아니다) · ㊴ 29,160,000
+  await expect(page.locator('[data-testid^="rc-form-s5-"][data-testid$="-title"]')).toHaveCount(0);
+  await expect(cell(page, "rc-form-s5-1")).toHaveCount(0);
+  await expect(cell(page, "rc-form-s5-0-⑱")).toHaveText("7.00%");
+  await expect(cell(page, "rc-form-s5-0-㉑")).toHaveText("");
+  await expect(cell(page, "rc-form-s5-0-㉓")).toHaveText("");
+  await expect(cell(page, "rc-form-s5-0-㊳")).toHaveText("");
+  await expect(cell(page, "rc-form-s5-0-㊴")).toHaveText("29,160,000");
+  // 부표4 — 한 장: 행 ⑥⑦⑧⑨(책자 944~960행) · ⑩ 소계 · ⑪ ㈜강동 · ⑫ · ⑬ 66.67% · ⑮ 60% · ⑯ 58.33%
+  await expect(cell(page, "rc-form-s4-1")).toHaveCount(0);
+  await expect(cell(page, "rc-form-main-⑥")).toHaveText("㈜강동");
+  for (const [i, name, six, seven, why, adj] of [
+    [0, "㈜강남", "3,000,000,000", "", "1호", "0"],
+    [1, "㈜강동", "", "3,000,000,000", "3호", "7,000,000,000"],
+    [2, "㈜강서", "2,000,000,000", "", "5호", "0"],
+  ] as const) {
+    await expect(cell(page, `rc-form-s4-0-row${i}-①`)).toHaveText(name);
+    await expect(cell(page, `rc-form-s4-0-row${i}-⑥`)).toHaveText(six);
+    await expect(cell(page, `rc-form-s4-0-row${i}-⑦`)).toHaveText(seven);
+    await expect(cell(page, `rc-form-s4-0-row${i}-⑧`)).toHaveText(why);
+    await expect(cell(page, `rc-form-s4-0-row${i}-⑨`)).toHaveText(adj);
+    await expect(cell(page, `rc-form-s4-0-row${i}-⑤`)).toHaveText("");
+  }
+  await expect(cell(page, "rc-form-s4-0-10-④")).toHaveText("15,000,000,000");
+  await expect(cell(page, "rc-form-s4-0-10-⑥")).toHaveText("5,000,000,000");
+  await expect(cell(page, "rc-form-s4-0-10-⑦")).toHaveText("3,000,000,000");
+  await expect(cell(page, "rc-form-s4-0-10-⑨")).toHaveText("7,000,000,000");
+  await expect(cell(page, "rc-form-s4-0-11")).toHaveText("㈜강동");
+  await expect(cell(page, "rc-form-s4-0-12")).toHaveText("20,000,000,000");
+  await expect(cell(page, "rc-form-s4-0-13")).toHaveText("66.67%");
+  await expect(cell(page, "rc-form-s4-0-15")).toHaveText("60%");
+  await expect(cell(page, "rc-form-s4-0-16")).toHaveText("58.33%");
 
   // Q-2 — 서식은 위의 수증자 선택(rc-donee-selector)을 따른다 → 정배우: 직접+간접 두 줄 · 계 37,800,000
   await page.getByTestId("rc-donee-selector").selectOption("1");
@@ -233,6 +266,17 @@ test("[책자 작성사례1] 중소 ㈜서울 — 본표 직접 행·간접 행 
   await expect(cell(page, "rc-form-main-⑳-indirect")).toHaveText("4%");
   await expect(cell(page, "rc-form-main-㉒-indirect")).toHaveText("10,800,000");
   await expect(cell(page, "rc-form-main-㉒-total")).toHaveText("37,800,000");
+  // 정배우의 부표4는 김일감과 따로 — ㈜강동 ⑦ 공란(지분이 없어 ⑭3호 대상 아님) · ⑨ 10,000,000,000 · ⑮ 75% · ⑯ 66.67%. 부표5도 한 장: ⑱ 14.00% · ㉑ 4.00% · ㉓ 10,800,000 · ㊴ 37,800,000
+  await expect(cell(page, "rc-form-s4-0-row1-⑦")).toHaveText("");
+  await expect(cell(page, "rc-form-s4-0-row1-⑧")).toHaveText("");
+  await expect(cell(page, "rc-form-s4-0-row1-⑨")).toHaveText("10,000,000,000");
+  await expect(cell(page, "rc-form-s4-0-15")).toHaveText("75%");
+  await expect(cell(page, "rc-form-s4-0-16")).toHaveText("66.67%");
+  await expect(cell(page, "rc-form-s5-1")).toHaveCount(0);
+  await expect(cell(page, "rc-form-s5-0-⑱")).toHaveText("14.00%");
+  await expect(cell(page, "rc-form-s5-0-㉑")).toHaveText("4.00%");
+  await expect(cell(page, "rc-form-s5-0-㉓")).toHaveText("10,800,000");
+  await expect(cell(page, "rc-form-s5-0-㊴")).toHaveText("37,800,000");
   await page.getByTestId("rc-donee-selector").selectOption("0");
   await expect(cell(page, "rc-form-main-②")).toHaveText("김일감");
 
@@ -261,6 +305,12 @@ test("[책자 작성사례1] 중소 ㈜서울 — 본표 직접 행·간접 행 
   await expect(cell(page, "rc-form-main-㉗")).toHaveText("87,480");
   await expect(cell(page, "rc-form-main-㉚")).toHaveText("2,828,520");
   await expect(cell(page, "rc-form-main-㉝")).toHaveText("2,828,520");
+  // 증여세 결과 화면에서도 부표4가 그려진다(이관 항목의 슬림 echo — salesRows 포함) · 병합 부표5 한 장
+  await expect(cell(page, "rc-form-main-⑥")).toHaveText("㈜강동");
+  await expect(cell(page, "rc-form-s4-0-10-⑨")).toHaveText("7,000,000,000");
+  await expect(cell(page, "rc-form-s4-0-15")).toHaveText("60%");
+  await expect(cell(page, "rc-form-s5-0-㊴")).toHaveText("29,160,000");
+  await expect(cell(page, "rc-form-s5-1")).toHaveCount(0);
 });
 
 test("[책자 작성사례2] 일반 ㈜광주 — 본표 직접 5값·간접(단순평균) 5값·계 · 부표5 3장 · 증여세 결과 ㉚ 1,325,255,311(책자 …310은 1원 오기)", async ({ page }) => {
@@ -312,6 +362,40 @@ test("[책자 작성사례2] 일반 ㈜광주 — 본표 직접 5값·간접(단
   await expect(cell(page, "rc-form-s5-2-㊳")).toHaveText("394,320,600");
   await expect(cell(page, "rc-form-s5-2-㊴")).toHaveText("3,652,485,176");
   await expect(cell(page, "rc-form-s5-0-㊴")).toHaveText("");
+  // 본표 ⑥ 증여자(Q-7) — 대표증여자 ㈜순천 + 「외 3」(⑨ > 0인 법인 순천·전주·군산·남원 4곳)
+  await expect(cell(page, "rc-form-main-⑥")).toHaveText("㈜순천 외 3");
+  // 부표4 [1][2][3] — 책자 1293~1350행
+  await expect(page.locator('[data-testid^="rc-form-s4-"][data-testid$="-title"]')).toHaveCount(3);
+  await expect(cell(page, "rc-form-s4-0-title")).toContainText("[1] 직접출자 관계");
+  await expect(cell(page, "rc-form-s4-1-title")).toContainText("㈜군산");
+  await expect(cell(page, "rc-form-s4-2-title")).toContainText("㈜남원");
+  // 행은 입력 순서(군산·남원·전주·순천) — 순천은 4번째 행: ⑥ 54,000,000,000 3호 ⑨ 126,000,000,000
+  await expect(cell(page, "rc-form-s4-0-row3-①")).toHaveText("㈜순천");
+  await expect(cell(page, "rc-form-s4-0-row3-⑥")).toHaveText("54,000,000,000");
+  await expect(cell(page, "rc-form-s4-0-row3-⑧")).toHaveText("3호");
+  await expect(cell(page, "rc-form-s4-0-row3-⑨")).toHaveText("126,000,000,000");
+  await expect(cell(page, "rc-form-s4-0-row0-⑦")).toHaveText("40,000,000,000"); // [1] ㈜군산 ⑦ 3호
+  await expect(cell(page, "rc-form-s4-0-row0-⑧")).toHaveText("3호");
+  await expect(cell(page, "rc-form-s4-1-row0-⑦")).toHaveText("100,000,000,000"); // [2] ㈜군산 ⑦ 1호
+  await expect(cell(page, "rc-form-s4-1-row0-⑧")).toHaveText("1호");
+  await expect(cell(page, "rc-form-s4-1-row0-⑨")).toHaveText("0");
+  await expect(cell(page, "rc-form-s4-2-row1-⑦")).toHaveText("70,000,000,000"); // [3] ㈜남원 ⑦ 1호
+  await expect(cell(page, "rc-form-s4-2-row1-⑧")).toHaveText("1호");
+  for (const [i, six, seven, nine, r15, r16] of [
+    [0, "54,000,000,000", "70,000,000,000", "256,000,000,000", "79.33%", "53.78%"],
+    [1, "54,000,000,000", "130,000,000,000", "196,000,000,000", "69.33%", "47.12%"],
+    [2, "54,000,000,000", "119,000,000,000", "207,000,000,000", "71.17%", "48.48%"],
+  ] as const) {
+    await expect(cell(page, `rc-form-s4-${i}-10-④`)).toHaveText("380,000,000,000");
+    await expect(cell(page, `rc-form-s4-${i}-10-⑥`)).toHaveText(six);
+    await expect(cell(page, `rc-form-s4-${i}-10-⑦`)).toHaveText(seven);
+    await expect(cell(page, `rc-form-s4-${i}-10-⑨`)).toHaveText(nine);
+    await expect(cell(page, `rc-form-s4-${i}-11`)).toHaveText("㈜순천");
+    await expect(cell(page, `rc-form-s4-${i}-12`)).toHaveText("600,000,000,000");
+    await expect(cell(page, `rc-form-s4-${i}-13`)).toHaveText("59.71%");
+    await expect(cell(page, `rc-form-s4-${i}-15`)).toHaveText(r15);
+    await expect(cell(page, `rc-form-s4-${i}-16`)).toHaveText(r16);
+  }
 
   // ── 증여세 결과 ──
   await toGiftResult(page);
@@ -323,6 +407,9 @@ test("[책자 작성사례2] 일반 ㈜광주 — 본표 직접 5값·간접(단
   await expect(cell(page, "rc-form-main-㉗")).toHaveText("40,987,277");
   await expect(cell(page, "rc-form-main-㉚")).toHaveText("1,325,255,311");
   await expect(cell(page, "rc-form-main-㉝")).toHaveText("1,325,255,311");
+  await expect(cell(page, "rc-form-main-⑥")).toHaveText("㈜순천 외 3");
+  await expect(cell(page, "rc-form-s4-2-10-⑨")).toHaveText("207,000,000,000");
+  await expect(cell(page, "rc-form-s5-2-㊴")).toHaveText("3,652,485,176");
 });
 
 test("[Q-6] 마법사에서 이관 금액을 바꾸면 서식 ㉓~㉝ 세액 칸은 빈칸 + 안내 — ㉒ 증여재산가액은 서식 echo 그대로", async ({ page }) => {
