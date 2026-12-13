@@ -331,7 +331,9 @@ function checkArticleGates(
   }
 
   // (c) 의무임대기간 (건설임대 분양전환 시 bypass · 사목 base 검사 시 면제)
-  if (!opts.skipPeriod && u.rentalYears < requiredYears && !(gate.size && u.isConvertedToSale)) {
+  // 분양전환 대안은 다목·바목 법문에만 있다(라목 「5년 이상 임대한 것」·자목 「6년 이상 임대하는 것」에는 없다).
+  const convertedToSale = (article === "다" || article === "바") && !!u.isConvertedToSale;
+  if (!opts.skipPeriod && u.rentalYears < requiredYears && !convertedToSale) {
     fails.push("RENTAL_PERIOD_SHORT");
   }
 
