@@ -297,8 +297,16 @@ function formKeyGroup(key: string): string {
   return "1세대1주택 특례 입력";
 }
 
+/**
+ * 양도 주택 자산의 취득 경위 답(`sellingHouseRebuildKind`·`sellingHouseExistingAcquisitionDate`·`sellingHouseApprovalDate`) 고지 묶음.
+ * 상가·토지 출자 원조합원(104-0-9)·자가 재건축은 명부 행에 되돌릴 칸이 없어 비운다 — 「그 밖의 입력」에 섞으면 무엇을 잃는지 읽을 수 없다.
+ * (원조합원 기존주택은 행의 경위·기존주택 취득일로 되돌아가므로 `carriedAssetKeys`가 고지에서 뺀다.)
+ */
+export const SELLING_ORIGIN_ANSWER_NOTICE = "양도 주택의 취득 경위 답(자가 재건축·상가 출자 원조합원 — 보유 주택 행으로 옮길 칸이 없어 비움)";
+
 function assetKeyGroup(key: string): string {
   if (key.startsWith("residence")) return "거주기간";
+  if (key === "sellingHouseRebuildKind" || key === "sellingHouseExistingAcquisitionDate" || key === "sellingHouseApprovalDate") return SELLING_ORIGIN_ANSWER_NOTICE;
   if (key.startsWith("gift") || key.startsWith("donor")) return "증여 취득 사실";
   if (key.startsWith("decedent") || key.startsWith("inherit")) return "상속 취득 세부(피상속인 취득일 등)";
   return "양도 주택의 그 밖의 입력";
