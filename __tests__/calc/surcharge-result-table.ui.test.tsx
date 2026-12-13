@@ -94,6 +94,21 @@ describe("RV-1~5 — 표", () => {
     expect(screen.getByTestId("surcharge-row-h9").textContent).toMatch(/양도일 현재 보유하지 않음/);
   });
 
+  it("[RV-1b] 주택신축판매업자 재고 행 — 보유 중이라 「보유하지 않음」이 아니라 재고주택 문구(집행기준 104-167의3-6)", async () => {
+    await show(
+      form("2021-06-01", [
+        row("h1", {}),
+        row("h2", { regionCode: ASAN, region: "non_capital", officialPrice: "200000000" }),
+        row("hb", { isInventoryHouse: true, inventoryBusinessKind: "new_house_builder" }),
+        row("h9", { acquisitionDate: "2022-01-01" }),
+      ], [], "900000000"),
+    );
+    const t = screen.getByTestId("surcharge-row-hb").textContent ?? "";
+    expect(t).toContain("재고주택(주택신축판매업자) — 중과 주택 수에 넣지 않습니다");
+    expect(t).not.toContain("보유하지 않음");
+    expect(screen.getByTestId("surcharge-row-h9").textContent).toContain("양도일 현재 보유하지 않음"); // 양도일 뒤 취득 행은 그대로
+  });
+
   it("[RV-2] 금액 칸 — 오른쪽 정렬·고정폭 숫자 · 「원」 없음 · 미입력 「—」", async () => {
     await show(threeHouse());
     const sell = screen.getByTestId("surcharge-cell-price-selling");
