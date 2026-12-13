@@ -20,6 +20,14 @@ import { primaryAcquisitionDateOf } from "@/lib/calc/transfer-tax-api-carryover"
 
 type SellingAsset = Partial<AssetForm>;
 
+/**
+ * 헐기 전 주택 취득일을 받는 갈래인가 — 기존주택의 연장(자가 재건축·원조합원 기존주택)이다. 상가·토지 출자 원조합원(`original_member_non_house`)은 아니다:
+ * 그 주택은 새로 취득한 주택이라 §155① 종전주택 취득일·보유기간 기산을 바꾸지 않고, 날짜 칸은 관리처분계획 인가일(`sellingHouseApprovalDate`)뿐이다.
+ */
+function extendsExistingHouse(kind: SellingAsset["sellingHouseRebuildKind"]): boolean {
+  return kind === "self_rebuild" || kind === "original_member_house";
+}
+
 /** ⑤ — 양도 주택의 취득 경위 질문을 여는가. */
 export function sellingHouseOriginQuestionVisible(
   primary: Partial<Pick<AssetForm, "assetKind">> | undefined,
@@ -62,7 +70,7 @@ export function sellingHousePreviousDateOverride(primary: SellingAsset | undefin
     }
   }
   if (!primary || !sellingHouseOriginQuestionVisible(primary, houseCount)) return undefined;
-  if (!primary.sellingHouseRebuildKind || !primary.sellingHouseExistingAcquisitionDate) return undefined;
+  if (!extendsExistingHouse(primary.sellingHouseRebuildKind) || !primary.sellingHouseExistingAcquisitionDate) return undefined;
   return primary.sellingHouseExistingAcquisitionDate;
 }
 
@@ -79,12 +87,26 @@ export function sellingOriginalMemberHouseDate(primary: SellingAsset | undefined
   return primary.sellingHouseExistingAcquisitionDate;
 }
 
+/**
+ * ④⑬ 집행기준 104-0-9 — 양도 주택이 상가·토지 등을 출자한 원조합원의 완공 주택이면 엔진 양도 행에 싣는 사실(`originalMemberNonHouse` · `originalMemberApprovalDate`).
+ * 위기 취득 특례(2009.3.16.~2012.12.31. 취득)의 취득 경위 배제만 읽는다 — 기산일(12의2·구 12호)은 바꾸지 않는다(건물 취득일 칸이 없다).
+ * 인가일은 선택이다 — 비면 상가를 그 이전에 소유했는지 알 수 없어(모름) 배제 + 확인 필요로 읽힌다(엔진 `resolveCrisisOriginBar`). 질문이 닫혀 있으면 옛 값(stale)은 읽지 않는다.
+ */
+export function sellingOriginalMemberNonHouseFacts(
+  primary: SellingAsset | undefined,
+  houseCount: number | undefined,
+): { originalMemberNonHouse: true; originalMemberApprovalDate?: string } | undefined {
+  if (!primary || !sellingHouseOriginQuestionVisible(primary, houseCount)) return undefined;
+  if (primary.sellingHouseRebuildKind !== "original_member_non_house") return undefined;
+  return { originalMemberNonHouse: true, ...(primary.sellingHouseApprovalDate ? { originalMemberApprovalDate: primary.sellingHouseApprovalDate } : {}) };
+}
+
 /** ⑧ — 갈래를 골랐는데 헐기 전 주택 취득일이 비었거나 양도 주택 취득일보다 늦다. */
 export function sellingHouseOriginIssue(
   primary: SellingAsset | undefined,
   houseCount: number | undefined,
 ): { field: string; message: string } | null {
-  if (!primary || !sellingHouseOriginQuestionVisible(primary, houseCount) || !primary.sellingHouseRebuildKind) return null;
+  if (!primary || !sellingHouseOriginQuestionVisible(primary, houseCount) || !extendsExistingHouse(primary.sellingHouseRebuildKind)) return null;
   const existing = primary.sellingHouseExistingAcquisitionDate;
   if (!existing) {
     return {

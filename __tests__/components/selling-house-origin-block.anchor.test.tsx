@@ -7,10 +7,13 @@
  * |---|---|
  * | W-1 | 기본은 「일반 취득」이고 날짜 칸이 없다 |
  * | W-2 | 재건축 갈래를 고르면 같은 칸으로 올라가고 날짜 칸이 열린다 · 「일반 취득」으로 돌리면 날짜를 비운다 |
+ * | W-6 | 선택지 값 — 계산기·다주택 중과 메뉴는 3갈래 + 일반, 1주택 판정 메뉴(`hideSurchargeInputs`)는 상가 출자 갈래를 열지 않는다 |
+ * | W-7 | 상가·토지 출자 갈래 — 헐기 전 주택 취득일 칸 없이 인가일(선택) 칸만 열리고 갈래를 바꾸면 두 날짜를 함께 비운다 |
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { SellingHouseOriginBlock } from "@/components/calc/transfer/SellingHouseOriginBlock";
+import { radioValues } from "./_helpers/radio-values";
 
 afterEach(cleanup);
 
@@ -23,7 +26,7 @@ describe("SellingHouseOriginBlock", () => {
     const onUpdate = vi.fn();
     render(<SellingHouseOriginBlock asset={{}} onUpdate={onUpdate} />);
     fireEvent.click(screen.getByTestId("selling-house-origin-self_rebuild"));
-    expect(onUpdate).toHaveBeenLastCalledWith({ sellingHouseRebuildKind: "self_rebuild", sellingHouseExistingAcquisitionDate: undefined });
+    expect(onUpdate).toHaveBeenLastCalledWith({ sellingHouseRebuildKind: "self_rebuild", sellingHouseExistingAcquisitionDate: undefined, sellingHouseApprovalDate: undefined });
   });
   it("W-2 갈래가 있으면 날짜 칸이 열리고, 일반 취득으로 돌리면 갈래와 날짜를 함께 비운다", () => {
     const onUpdate = vi.fn();
@@ -35,7 +38,7 @@ describe("SellingHouseOriginBlock", () => {
     );
     expect(screen.queryByTestId("selling-house-existing-acquisition-date")).not.toBeNull();
     fireEvent.click(screen.getByTestId("selling-house-origin-general"));
-    expect(onUpdate).toHaveBeenLastCalledWith({ sellingHouseRebuildKind: undefined, sellingHouseExistingAcquisitionDate: undefined });
+    expect(onUpdate).toHaveBeenLastCalledWith({ sellingHouseRebuildKind: undefined, sellingHouseExistingAcquisitionDate: undefined, sellingHouseApprovalDate: undefined });
   });
   // MHS2612-MS-16 — 안내 문구가 화면(판정 메뉴·계산기)·갈래별로 갈린다.
   it("W-3 원조합원 · 판정 메뉴 — 「취득일」에 헐기 전 종전주택 취득일을 넣는 원칙과 한시 유예 보유기간 기산", () => {
@@ -57,5 +60,28 @@ describe("SellingHouseOriginBlock", () => {
       expect(screen.getByTestId("selling-house-origin-hint").textContent).toContain("완공일부터 셉니다(확인 필요)");
       unmount();
     }
+  });
+  it("W-6 선택지 값 — 계산기는 상가 출자 갈래를 열고 1주택 판정 메뉴는 연다고 하지 않는다", () => {
+    const { container, unmount } = render(<SellingHouseOriginBlock asset={{}} onUpdate={vi.fn()} />);
+    expect(radioValues(container, "sellingHouseRebuildKind")).toEqual(["general", "self_rebuild", "original_member_house", "original_member_non_house"]);
+    unmount();
+    const menu = render(<SellingHouseOriginBlock judgmentMenu hideSurchargeInputs asset={{}} onUpdate={vi.fn()} />);
+    expect(radioValues(menu.container, "sellingHouseRebuildKind")).toEqual(["general", "self_rebuild", "original_member_house"]);
+    menu.unmount();
+    // 1주택 메뉴에서도 이미 고른 갈래(다른 메뉴에서 넘어온 값)는 보이게 둔다 — 고른 값이 사라지면 지울 수 없다
+    const kept = render(<SellingHouseOriginBlock judgmentMenu hideSurchargeInputs asset={{ sellingHouseRebuildKind: "original_member_non_house" }} onUpdate={vi.fn()} />);
+    expect(radioValues(kept.container, "sellingHouseRebuildKind")).toContain("original_member_non_house");
+  });
+  it("W-7 상가·토지 출자 — 인가일 칸만 열린다 · 고르면 두 날짜를 비우고 · 인가일 입력은 갈래를 유지한다", () => {
+    const onUpdate = vi.fn();
+    const { rerender } = render(<SellingHouseOriginBlock asset={{}} onUpdate={onUpdate} />);
+    fireEvent.click(screen.getByTestId("selling-house-origin-original_member_non_house"));
+    expect(onUpdate).toHaveBeenLastCalledWith({ sellingHouseRebuildKind: "original_member_non_house", sellingHouseExistingAcquisitionDate: undefined, sellingHouseApprovalDate: undefined });
+    rerender(<SellingHouseOriginBlock asset={{ sellingHouseRebuildKind: "original_member_non_house" }} onUpdate={onUpdate} />);
+    expect(screen.queryByTestId("selling-house-existing-acquisition-date")).toBeNull();
+    expect(screen.queryByTestId("selling-house-approval-date")).not.toBeNull();
+    const hint = screen.getByTestId("selling-house-origin-hint").textContent ?? "";
+    expect(hint).toContain("집행기준 104-0-9");
+    expect(hint).toContain("모르면 비워 두세요");
   });
 });

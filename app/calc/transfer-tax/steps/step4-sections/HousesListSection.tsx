@@ -322,6 +322,7 @@ export function HousesListSection({
         {sellingHouseOriginQuestionVisible(form.assets?.[0], houses.length) && (
           <SellingHouseOriginBlock
             judgmentMenu={judgmentMenu}
+            hideSurchargeInputs={hideSurchargeInputs}
             asset={form.assets[0]}
             onUpdate={(patch) => onChange({ assets: form.assets.map((a, i) => (i === 0 ? { ...a, ...patch } : a)) })}
           />

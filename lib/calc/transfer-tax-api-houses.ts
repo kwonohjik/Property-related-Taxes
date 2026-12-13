@@ -31,6 +31,7 @@ import { effectiveBuildingCauseMix } from "./transfer-land-part-cause";
 import { sellingCoInheritedPayload } from "./selling-co-inherited";
 import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
 import { sellingOriginalMemberHouseDate } from "./selling-house-origin-scope";
+import { sellingOriginalMemberNonHouseFacts } from "./selling-house-origin-scope";
 import { giftDonorHouseholdAtGiftOf } from "./gift-household-payload";
 import { sellingRedevZonePayload } from "./selling-house-12ho-9ho";
 import { sellingSmallNewHousePayload } from "./selling-house-12ho-9ho";
@@ -227,6 +228,8 @@ export function buildHousesPayload(
     ...(options?.omitSurchargeOnlyRowFacts || !sellingOriginalMemberHouseDate(primary, houses.length)
       ? {}
       : { originalMemberHouseAcquisitionDate: sellingOriginalMemberHouseDate(primary, houses.length) }),
+    // ④⑬ 집행기준 104-0-9 — 상가·토지 출자 원조합원의 완공 주택(위기 취득 특례 취득 경위 배제). 기산일은 바꾸지 않는다. 1주택 본문은 중과 전용 사실이라 싣지 않는다.
+    ...(options?.omitSurchargeOnlyRowFacts ? {} : sellingOriginalMemberNonHouseFacts(primary, houses.length)),
     // §155② 단서·순위 게이트 — 명부 행과 **같은 술어**(`passesHouseholdGate`·`passesRankingGate`).
     // 동일세대 사실은 §154⑧3호 칸을 그대로 쓴다(두 조문이 같은 질문 — 필드 주석의 실독 근거).
     decedentSameHouseholdAtInheritance:

@@ -7,6 +7,8 @@
  * 명부 행의 취득 경위 질문(`HouseEntryNewHouseOriginBlock`)의 짝이다. 양도 주택 「취득일」에 사용승인일·잔금일을 넣으면 헐기 전 주택을 가진
  * 기간 중 취득한 주택이 「양도 주택보다 먼저 취득」으로 읽혀 신규 주택 후보에서 빠진다 — 헐기 전 주택 취득일을 따로 받는다.
  *
+ * 🔑 세 번째 갈래 「상가·토지 등을 출자한 원조합원」(`original_member_non_house`)은 기존주택의 연장이 아니다 — 헐기 전 주택 취득일 칸이 없고(종전주택 취득일·기산일 불변)
+ *    선택 입력 「관리처분계획 인가일」만 받아 위기 취득 특례의 취득 경위 배제(집행기준 104-0-9)에 쓴다. 중과 전용이라 1주택 판정 메뉴(`hideSurchargeInputs`)는 열지 않는다.
  * 🔑 선택 입력이다 — 「일반 취득」이면 아무것도 입력하지 않는다(취득일 그대로). 갈래를 고르고 날짜를 비우면 ⑧이 막는다.
  * 🔑 안내 문구는 두 화면이 갈린다(MHS2612-MS-16) — 판정 메뉴(Step2)는 「취득일」에 헐기 전 종전주택 취득일을 넣는 것이 원칙(Step3 규약)이고,
  *    계산기(Step4)는 「취득일」에 완공일을 두고 이 칸에 헐기 전 날짜를 넣는다(1단계 자산 종류 「재개발/재건축 APT」가 장특을 청산금 납부분과 나눠 센다).
@@ -19,10 +21,15 @@ import { DateInput } from "@/components/ui/date-input";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 
 interface Props {
-  asset: Pick<AssetForm, "sellingHouseRebuildKind" | "sellingHouseExistingAcquisitionDate">;
-  onUpdate: (patch: Pick<AssetForm, "sellingHouseRebuildKind" | "sellingHouseExistingAcquisitionDate">) => void;
+  asset: Pick<AssetForm, "sellingHouseRebuildKind" | "sellingHouseExistingAcquisitionDate" | "sellingHouseApprovalDate">;
+  onUpdate: (patch: Pick<AssetForm, "sellingHouseRebuildKind" | "sellingHouseExistingAcquisitionDate" | "sellingHouseApprovalDate">) => void;
   /** 판정 메뉴(Step2)에 렌더되는가 — 안내 문구만 가른다. 기본 false(계산기). */
   judgmentMenu?: boolean;
+  /**
+   * 중과 전용 입력을 닫는다 — 1주택 판정 메뉴(`judgmentMenuFlags("one_house").hideSurchargeInputs`). 그 route는 중과 엔진을 부르지 않아
+   * 상가·토지 출자 갈래(위기 취득 특례 배제 · 집행기준 104-0-9)가 판정에 닿지 않는다 — 갈래 자체를 열지 않는다. 계산기·다주택 중과 판정 메뉴는 연다.
+   */
+  hideSurchargeInputs?: boolean;
 }
 
 const SELF_REBUILD_HINT =
@@ -32,8 +39,13 @@ const ORIGINAL_MEMBER_HINT_MENU =
 const ORIGINAL_MEMBER_HINT_CALC =
   "재개발·재건축 원조합원 신축주택은 1단계 자산 종류를 「재개발/재건축 APT」로 입력해야 장기보유특별공제를 청산금 납부분과 나눠 셉니다. 이 날짜는 일시적 2주택 선후와 다주택 중과 한시 유예 보유기간 기산에만 쓰입니다.";
 
-export function SellingHouseOriginBlock({ asset, onUpdate, judgmentMenu = false }: Props) {
+const NON_HOUSE_HINT =
+  "상가·토지 등을 출자해 재건축된 주택은 새로 취득한 주택이라 일시적 2주택 선후와 다주택 중과 한시 유예 보유기간 기산은 위 「취득일」(완공일)대로입니다(건물 취득일부터 셀 수 있어 결론이 달라질 수 있으면 결과에 확인 필요가 표시됩니다). " +
+  "이 날짜는 2009.3.16.~2012.12.31. 취득 주택의 위기 취득 특례(기본세율) 적용에서 상가를 2009.3.15. 이전에 소유했는지 가리는 데만 쓰입니다(집행기준 104-0-9). 모르면 비워 두세요 — 이전에 소유한 것으로 보고 확인 필요를 표시합니다.";
+
+export function SellingHouseOriginBlock({ asset, onUpdate, judgmentMenu = false, hideSurchargeInputs = false }: Props) {
   const kind = asset.sellingHouseRebuildKind;
+  const nonHouse = kind === "original_member_non_house";
   return (
     <ToneCard tone="violet" sectionNum="양도 주택 취득 경위" bodyClassName="space-y-2.5" title="양도하는 주택은 어떻게 취득했습니까 (일시적 2주택)">
       <p className="text-micro text-muted-foreground" data-testid="selling-house-origin-intro">
@@ -48,25 +60,42 @@ export function SellingHouseOriginBlock({ asset, onUpdate, judgmentMenu = false 
           { value: "general", label: "일반 취득 — 매매·상속·증여 등", testId: "selling-house-origin-general" },
           { value: "self_rebuild", label: "보유 주택을 헐고 다시 지은 주택(자가 재건축·신축)", testId: "selling-house-origin-self_rebuild" },
           { value: "original_member_house", label: "원조합원 — 기존주택을 재개발·재건축한 주택", testId: "selling-house-origin-original_member_house" },
+          ...(hideSurchargeInputs && !nonHouse
+            ? []
+            : [{ value: "original_member_non_house", label: "원조합원 — 상가·토지 등을 출자해 재건축된 주택", testId: "selling-house-origin-original_member_non_house" }]),
         ]}
         value={kind ?? "general"}
         onChange={(v) =>
           onUpdate({
             sellingHouseRebuildKind: v === "general" ? undefined : (v as NonNullable<typeof kind>),
             sellingHouseExistingAcquisitionDate: undefined,
+            sellingHouseApprovalDate: undefined,
           })
         }
       />
-      {kind && (
+      {kind && !nonHouse && (
         <div className="space-y-1.5" data-field="sellingHouseExistingAcquisitionDate">
           <label className="text-sm font-medium">헐기 전(기존) 주택 취득일</label>
           <DateInput
             data-testid="selling-house-existing-acquisition-date"
             value={asset.sellingHouseExistingAcquisitionDate ?? ""}
-            onChange={(v) => onUpdate({ sellingHouseRebuildKind: kind, sellingHouseExistingAcquisitionDate: v })}
+            onChange={(v) => onUpdate({ sellingHouseRebuildKind: kind, sellingHouseExistingAcquisitionDate: v, sellingHouseApprovalDate: undefined })}
           />
           <p className="text-xs text-muted-foreground" data-testid="selling-house-origin-hint">
             {kind === "original_member_house" ? (judgmentMenu ? ORIGINAL_MEMBER_HINT_MENU : ORIGINAL_MEMBER_HINT_CALC) : SELF_REBUILD_HINT}
+          </p>
+        </div>
+      )}
+      {nonHouse && (
+        <div className="space-y-1.5" data-field="sellingHouseApprovalDate">
+          <label className="text-sm font-medium">관리처분계획 인가일 (선택)</label>
+          <DateInput
+            data-testid="selling-house-approval-date"
+            value={asset.sellingHouseApprovalDate ?? ""}
+            onChange={(v) => onUpdate({ sellingHouseRebuildKind: kind, sellingHouseExistingAcquisitionDate: undefined, sellingHouseApprovalDate: v })}
+          />
+          <p className="text-xs text-muted-foreground" data-testid="selling-house-origin-hint">
+            {NON_HOUSE_HINT}
           </p>
         </div>
       )}
