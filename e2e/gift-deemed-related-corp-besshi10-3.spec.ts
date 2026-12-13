@@ -1,0 +1,356 @@
+import { test, expect, type Locator, type Page } from "@playwright/test";
+import { captureSessionHandoff, readSessionHandoff } from "./_helpers/session-handoff";
+import { calcAndWaitResult } from "./_helpers/tax-flow";
+
+/**
+ * E2E: §45의3 별지 제10호의3서식 본표·부표5 — 국세청 「2026년 일감몰아주기 증여세 신고안내」 작성사례 [1]·[2].
+ * testid는 현행 서식 칸 번호(`rc-form-main-⑱-direct` …)다 — 책자 본표의 구 번호(⑫ 증여일 …)와 다르다(계획서 F-2).
+ * 비율 표기는 책자대로: 본표 ⑲ 항상 둘째 자리 · 본표 ⑳ 정수는 정수 · 부표5 전부 둘째 자리.
+ * 화면 앵커: `__tests__/components/related-corp-besshi-10-3-form.test.tsx` (같은 값을 렌더로 고정).
+ *
+ * ㉚ 1원 차(사례 2): 책자 1,325,255,310 ↔ 엔진 1,325,255,311. 책자 자신의 ㉖−㉗(1,366,242,588 − 40,987,277)이 …311이라
+ * 책자 쪽 1원 오기로 판단(계획서 F-7·Q-5) — 엔진 값을 쓰고 tolerance는 두지 않는다.
+ */
+
+type Sh = [name: string, rel: "self" | "relative" | "other", pct: string, kind: "person" | "corp"];
+
+async function openForm(page: Page): Promise<Locator> {
+  await page.goto("/calc/gift-deemed");
+  await page.waitForFunction(() => {
+    const el = document.querySelector('[data-testid="deemed-type-related_corp"]');
+    return !!el && Object.keys(el).some((k) => k.startsWith("__react"));
+  });
+  await page.getByTestId("deemed-type-related_corp").click();
+  const dialog = page.getByTestId("deemed-detail-dialog");
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel("연도", { exact: true }).fill("2025");
+  await dialog.getByLabel("월", { exact: true }).fill("12");
+  await dialog.getByLabel("일", { exact: true }).fill("31");
+  return dialog;
+}
+
+async function fillShareholders(dialog: Locator, rows: Sh[]): Promise<void> {
+  for (let i = 0; i < rows.length; i++) await dialog.getByTestId("rc-add-shareholder").click();
+  for (let i = 0; i < rows.length; i++) {
+    const [name, rel, pct, kind] = rows[i];
+    const row = dialog.getByTestId(`rc-sh-row-${i}`);
+    await row.getByPlaceholder("주주 이름").fill(name);
+    await row.getByLabel(`주주 ${i + 1} 관계`).selectOption(rel);
+    await row.getByPlaceholder("지분율").fill(pct);
+    await row.getByLabel(`주주 ${i + 1} 유형`).selectOption(kind);
+  }
+}
+
+async function calc(page: Page): Promise<void> {
+  await page.getByTestId("deemed-detail-confirm").click();
+  await page.getByTestId("deemed-calc-btn").click();
+}
+
+/** 서식 카드 펼침 후 칸 텍스트 */
+const cell = (page: Page, id: string): Locator => page.getByTestId(id);
+
+/** 책자 사례 1 — ㈜서울(중소). 김일감 직접 30 + 강남 경유 7 + 동작 경유 1(한계보유비율 10% 우선 차감 → 간접 초과 0) / 정배우 직접 10 + 강남 경유 14 */
+async function fillCase1(dialog: Locator): Promise<void> {
+  await dialog.getByTestId("rc-size-small").click();
+  await dialog.getByLabel("총 매출액", { exact: true }).fill("20000000000");
+  await dialog.getByPlaceholder(/영업손실 시 음수/).fill("2500000000");
+  await dialog.getByLabel("각 사업연도 소득금액", { exact: true }).fill("1800000000");
+  await dialog.getByPlaceholder("산출세액 − 공제·감면액 (원)").fill("340000000");
+  await fillShareholders(dialog, [
+    ["김일감", "self", "30", "person"],
+    ["정배우", "relative", "10", "person"],
+    ["박기타", "other", "15", "person"],
+    ["㈜강남", "other", "35", "corp"],
+    ["㈜동작", "other", "10", "corp"],
+  ]);
+  await dialog.getByTestId("rc-add-intermediary").click();
+  await dialog.getByTestId("rc-add-intermediary").click();
+  const gn = dialog.getByTestId("rc-int-row-0");
+  await gn.getByLabel("간접출자법인 1 법인주주").selectOption({ label: "㈜강남" });
+  await gn.getByPlaceholder("수혜법인 지분율").fill("35");
+  await gn.getByText("+ 개인소유주 추가").click();
+  await gn.getByText("+ 개인소유주 추가").click();
+  await gn.getByLabel("간접출자법인 1 소유주 1").selectOption({ label: "김일감" });
+  await gn.getByPlaceholder("소유 지분율").nth(0).fill("20");
+  await gn.getByLabel("간접출자법인 1 소유주 2").selectOption({ label: "정배우" });
+  await gn.getByPlaceholder("소유 지분율").nth(1).fill("40");
+  const dj = dialog.getByTestId("rc-int-row-1");
+  await dj.getByLabel("간접출자법인 2 법인주주").selectOption({ label: "㈜동작" });
+  await dj.getByPlaceholder("수혜법인 지분율").fill("10");
+  await dj.getByText("+ 개인소유주 추가").click();
+  await dj.getByLabel("간접출자법인 2 소유주 1").selectOption({ label: "김일감" });
+  await dj.getByPlaceholder("소유 지분율").nth(0).fill("10");
+
+  // 매출처 — 강남(⑩1호 전액) · 강동(⑭3호 김일감 30%) · 강서(⑩5호 수출) · 강북(비특수)
+  const sales: [string, string, "y" | "n", string][] = [
+    ["㈜강남", "3000000000", "y", "sec10_1"],
+    ["㈜강동", "10000000000", "y", ""],
+    ["㈜강서", "2000000000", "y", "sec10_5"],
+    ["㈜강북", "5000000000", "n", ""],
+  ];
+  for (let i = 0; i < sales.length; i++) await dialog.getByTestId("rc-add-sales").click();
+  for (let i = 0; i < sales.length; i++) {
+    const [name, amount, related, excl] = sales[i];
+    const row = dialog.getByTestId(`rc-sales-row-${i}`);
+    await row.getByPlaceholder("매출처 이름").fill(name);
+    await row.getByLabel("매출액", { exact: true }).fill(amount);
+    await row.getByLabel(`매출처 ${i + 1} 특수관계`).selectOption(related);
+    if (related === "y") await row.getByLabel(`매출처 ${i + 1} 과세제외유형`).selectOption(excl);
+  }
+  const gd = dialog.getByTestId("rc-sales-row-1");
+  await gd.getByText("+ 지배주주등 보유비율 추가").click();
+  await gd.getByLabel("매출처 2 §⑭ 주주 1").selectOption({ label: "김일감" });
+  await gd.getByPlaceholder("보유비율").fill("30");
+}
+
+/** 책자 사례 2 — ㈜광주(일반) 출자관계 3건. 기존 booklet-case2 spec과 같은 입력 */
+async function fillCase2(dialog: Locator): Promise<void> {
+  await dialog.getByTestId("rc-size-large").click();
+  await dialog.getByLabel("총 매출액", { exact: true }).fill("600000000000");
+  await dialog.getByPlaceholder(/영업손실 시 음수/).fill("25600000000");
+  await dialog.getByLabel("각 사업연도 소득금액", { exact: true }).fill("24000000000");
+  await dialog.getByPlaceholder("산출세액 − 공제·감면액 (원)").fill("4360000000");
+  await fillShareholders(dialog, [
+    ["김납세", "self", "35", "person"],
+    ["㈜군산", "other", "30", "corp"],
+    ["㈜남원", "other", "20", "corp"],
+    ["㈜나주", "other", "15", "person"],
+    ["김자녀", "relative", "0", "person"],
+  ]);
+  await dialog.getByTestId("rc-add-intermediary").click();
+  await dialog.getByTestId("rc-add-intermediary").click();
+  await dialog.getByTestId("rc-add-upper-corp").click();
+  const gunsan = dialog.getByTestId("rc-int-row-0");
+  await gunsan.getByLabel("간접출자법인 1 법인주주").selectOption({ label: "㈜군산" });
+  await gunsan.getByPlaceholder("수혜법인 지분율").fill("30");
+  await gunsan.getByText("+ 개인소유주 추가").click();
+  await gunsan.getByLabel("간접출자법인 1 소유주 1").selectOption({ label: "김납세" });
+  await gunsan.getByPlaceholder("소유 지분율").nth(0).fill("40");
+  const namwon = dialog.getByTestId("rc-int-row-1");
+  await namwon.getByLabel("간접출자법인 2 법인주주").selectOption({ label: "㈜남원" });
+  await namwon.getByPlaceholder("수혜법인 지분율").fill("20");
+  await namwon.getByText("+ 개인소유주 추가").click();
+  await namwon.getByLabel("간접출자법인 2 소유주 1").selectOption({ label: "김납세" });
+  await namwon.getByPlaceholder("소유 지분율").nth(0).fill("30");
+  const mokpo = dialog.getByTestId("rc-int-row-2");
+  await mokpo.getByLabel("간접출자법인 3 법인 이름").fill("㈜목포");
+  await mokpo.getByText("+ 개인소유주 추가").click();
+  await mokpo.getByLabel("간접출자법인 3 소유주 1").selectOption({ label: "김자녀" });
+  await mokpo.getByPlaceholder("소유 지분율").nth(0).fill("30");
+  await dialog.getByTestId("rc-int-corp-owner-add-0").click();
+  await gunsan.getByLabel("간접출자법인 1 상위 법인 1").selectOption({ label: "㈜목포" });
+  await gunsan.getByPlaceholder("보유 지분율").fill("15");
+
+  for (let i = 0; i < 5; i++) await dialog.getByTestId("rc-add-sales").click();
+  const sale = async (i: number, name: string, amount: string, related: "y" | "n"): Promise<Locator> => {
+    const row = dialog.getByTestId(`rc-sales-row-${i}`);
+    await row.getByPlaceholder("매출처 이름").fill(name);
+    await row.getByLabel("매출액", { exact: true }).fill(amount);
+    await row.getByLabel(`매출처 ${i + 1} 특수관계`).selectOption(related);
+    return row;
+  };
+  const rulingStake = async (row: Locator, i: number, pct: string): Promise<void> => {
+    await row.getByText("+ 지배주주등 보유비율 추가").click();
+    await row.getByLabel(`매출처 ${i + 1} §⑭ 주주 1`).selectOption({ label: "김납세" });
+    await row.getByPlaceholder("보유비율").fill(pct);
+  };
+  const r0 = await sale(0, "㈜군산", "100000000000", "y");
+  await r0.getByLabel("매출처 1 간접출자법인").selectOption({ label: "㈜군산" });
+  await rulingStake(r0, 0, "40");
+  const r1 = await sale(1, "㈜남원", "70000000000", "y");
+  await r1.getByLabel("매출처 2 간접출자법인").selectOption({ label: "㈜남원" });
+  await rulingStake(r1, 1, "30");
+  const r2 = await sale(2, "㈜전주", "30000000000", "y");
+  await rulingStake(r2, 2, "30");
+  const r3 = await sale(3, "㈜순천", "180000000000", "y");
+  await r3.getByLabel("매출처 4 과세제외유형").selectOption("sec10_3");
+  await r3.getByTestId("rc-sales-benef-stake-3").fill("30");
+  await sale(4, "㈜해남", "220000000000", "n");
+
+  await dialog.getByTestId("rc-dividend-toggle").click();
+  await dialog.getByTestId("rc-distributable-profit").fill("14500000000");
+  await dialog.getByTestId("rc-div-benef-0").fill("500000000");
+  await dialog.getByTestId("rc-corp-distributable-0").fill("5000000000");
+  await dialog.getByTestId("rc-div-corp-0-0").fill("400000000");
+}
+
+/** 증여의제 결과 → 「증여세 계산하기」 → 마법사(증여자 선택·3단계 이동) → 결과 */
+async function toGiftResult(page: Page): Promise<void> {
+  await page.getByTestId("deemed-to-wizard").click();
+  await page.waitForURL(/\/calc\/gift-tax/);
+  await page.locator("select").first().selectOption("other");
+  await page.getByRole("button", { name: /^다음/ }).click(); // → 증여재산
+  await page.getByRole("button", { name: /^다음/ }).click(); // → 비과세·합산
+  await page.getByRole("button", { name: /^다음/ }).click(); // → 공제·세액공제
+}
+
+test("[책자 작성사례1] 중소 ㈜서울 — 본표 직접 행·간접 행 공란(김일감) / 정배우 선택 시 직접+간접 · 부표5 · 증여세 결과 ㉚ 2,828,520", async ({ page }) => {
+  test.setTimeout(180_000);
+  await captureSessionHandoff(page, "giftTaxResumeInput");
+  const dialog = await openForm(page);
+  await fillCase1(dialog);
+  await calc(page);
+
+  // 합계 29,160,000(김일감) + 37,800,000(정배우)
+  await expect(page.getByTestId("rc-recipient-row-0")).toContainText("29,160,000");
+  await expect(page.getByTestId("rc-recipient-row-1")).toContainText("37,800,000");
+
+  // 서식 카드 — 기본 접힘, 펼치면 본표·부표5
+  const section = page.getByTestId("rc-form-section");
+  await section.getByRole("button", { name: /펼치기/ }).click();
+  await expect(cell(page, "rc-form-main-②")).toHaveText("김일감");
+  await expect(cell(page, "rc-form-main-⑪")).toHaveText("1.상호[ ], 2.일반[ ], 3.중견[ ], 4.중소[○]");
+  await expect(cell(page, "rc-form-main-⑰")).toHaveText("2025.12.31.");
+  await expect(cell(page, "rc-form-main-⑱-direct")).toHaveText("1,296,000,000");
+  await expect(cell(page, "rc-form-main-⑲-direct")).toHaveText("8.33%");
+  await expect(cell(page, "rc-form-main-⑳-direct")).toHaveText("27%");
+  await expect(cell(page, "rc-form-main-㉒-direct")).toHaveText("29,160,000");
+  // 간접 행은 공란 — 한계보유비율 10%를 간접 7%가 먼저 흡수해 간접 초과분이 없다
+  for (const n of ["⑱", "⑲", "⑳", "㉑", "㉒"]) await expect(cell(page, `rc-form-main-${n}-indirect`)).toHaveText("");
+  await expect(cell(page, "rc-form-main-㉒-total")).toHaveText("29,160,000");
+  // 세액 칸은 증여세 결과 화면에서 — 여기서는 빈칸
+  await expect(cell(page, "rc-form-main-㉚")).toHaveText("");
+  // 부표5 [1] 직접출자 — ③ 2,500,000,000 · ⑥ 340,000,000 · ⑦ 1,800,000,000 · ⑧ 60.00% · ⑨ 1,296,000,000 · ⑭ 58.33% · ⑮ 8.33% · ⑰ 30.00% · ⑳ 27.00% · ㊲ 29,160,000
+  await expect(cell(page, "rc-form-s5-0-③")).toHaveText("2,500,000,000");
+  await expect(cell(page, "rc-form-s5-0-⑥")).toHaveText("340,000,000");
+  await expect(cell(page, "rc-form-s5-0-⑦")).toHaveText("1,800,000,000");
+  await expect(cell(page, "rc-form-s5-0-⑧")).toHaveText("60.00%");
+  await expect(cell(page, "rc-form-s5-0-⑨")).toHaveText("1,296,000,000");
+  await expect(cell(page, "rc-form-s5-0-⑭")).toHaveText("58.33%");
+  await expect(cell(page, "rc-form-s5-0-⑮")).toHaveText("8.33%");
+  await expect(cell(page, "rc-form-s5-0-⑰")).toHaveText("30.00%");
+  await expect(cell(page, "rc-form-s5-0-⑳")).toHaveText("27.00%");
+  await expect(cell(page, "rc-form-s5-0-㊲")).toHaveText("29,160,000");
+
+  // Q-2 — 서식은 위의 수증자 선택(rc-donee-selector)을 따른다 → 정배우: 직접+간접 두 줄 · 계 37,800,000
+  await page.getByTestId("rc-donee-selector").selectOption("1");
+  await expect(cell(page, "rc-form-main-②")).toHaveText("정배우");
+  await expect(cell(page, "rc-form-main-⑲-direct")).toHaveText("16.67%");
+  await expect(cell(page, "rc-form-main-⑳-direct")).toHaveText("10%");
+  await expect(cell(page, "rc-form-main-㉒-direct")).toHaveText("27,000,000");
+  await expect(cell(page, "rc-form-main-⑱-indirect")).toHaveText("1,620,000,000");
+  await expect(cell(page, "rc-form-main-⑲-indirect")).toHaveText("16.67%");
+  await expect(cell(page, "rc-form-main-⑳-indirect")).toHaveText("4%");
+  await expect(cell(page, "rc-form-main-㉒-indirect")).toHaveText("10,800,000");
+  await expect(cell(page, "rc-form-main-㉒-total")).toHaveText("37,800,000");
+  await page.getByTestId("rc-donee-selector").selectOption("0");
+  await expect(cell(page, "rc-form-main-②")).toHaveText("김일감");
+
+  // ── 이관 → 증여세 결과: 이관 항목에 서식 echo가 실리고(표시 전용), 계산 요청 본문에는 없다 ──
+  await toGiftResult(page);
+  const payload = JSON.parse(await readSessionHandoff(page, "giftTaxResumeInput")) as { giftItems: { marketValue: number; relatedCorpForm?: { recipientBreakdown: { recipientName: string }[] } }[] };
+  expect(payload.giftItems).toHaveLength(1);
+  expect(payload.giftItems[0].marketValue).toBe(29_160_000);
+  expect(payload.giftItems[0].relatedCorpForm?.recipientBreakdown.map((r) => r.recipientName)).toEqual(["김일감"]);
+
+  const reqPromise = page.waitForRequest((r) => new URL(r.url()).pathname === "/api/calc/gift" && r.method() === "POST");
+  await calcAndWaitResult(page, { taxType: "gift" });
+  const body = (await reqPromise).postData() ?? "";
+  expect(body).toContain("deemed_profit"); // 이관 항목 자체는 간다
+  expect(body).not.toContain("relatedCorpForm"); // 서식 echo는 뗀다(withoutRcForm)
+  expect(body).not.toContain("recipientBreakdown");
+
+  const gift = page.getByTestId("rc-form-gift-section");
+  await gift.getByRole("button", { name: /펼치기/ }).click();
+  await expect(cell(page, "rc-form-main-②")).toHaveText("김일감");
+  await expect(cell(page, "rc-form-main-㉒-direct")).toHaveText("29,160,000");
+  await expect(cell(page, "rc-form-main-㉓")).toHaveText("29,160,000");
+  await expect(cell(page, "rc-form-main-㉔")).toHaveText("29,160,000");
+  await expect(cell(page, "rc-form-main-㉕")).toHaveText("10%");
+  await expect(cell(page, "rc-form-main-㉖")).toHaveText("2,916,000");
+  await expect(cell(page, "rc-form-main-㉗")).toHaveText("87,480");
+  await expect(cell(page, "rc-form-main-㉚")).toHaveText("2,828,520");
+  await expect(cell(page, "rc-form-main-㉝")).toHaveText("2,828,520");
+});
+
+test("[책자 작성사례2] 일반 ㈜광주 — 본표 직접 5값·간접(단순평균) 5값·계 · 부표5 3장 · 증여세 결과 ㉚ 1,325,255,311(책자 …310은 1원 오기)", async ({ page }) => {
+  test.setTimeout(240_000);
+  await captureSessionHandoff(page, "giftTaxResumeInput");
+  const dialog = await openForm(page);
+  await fillCase2(dialog);
+  await calc(page);
+  await expect(page.getByTestId("deemed-result-value")).toContainText("3,652,485,176");
+
+  await page.getByTestId("rc-form-section").getByRole("button", { name: /펼치기/ }).click();
+  // 본표 — 직접
+  await expect(cell(page, "rc-form-main-⑪")).toHaveText("1.상호[ ], 2.일반[ ], 3.중견[ ], 4.중소[ ]"); // 일반 규모는 자동으로 채우지 않는다
+  await expect(cell(page, "rc-form-main-⑱-direct")).toHaveText("16,850,400,000");
+  await expect(cell(page, "rc-form-main-⑲-direct")).toHaveText("48.78%");
+  await expect(cell(page, "rc-form-main-⑳-direct")).toHaveText("35%");
+  await expect(cell(page, "rc-form-main-㉑-direct")).toHaveText("283,444,137");
+  await expect(cell(page, "rc-form-main-㉒-direct")).toHaveText("2,593,513,863");
+  // 본표 — 간접(군산·남원 단순평균 / ⑳㉑㉒ 합계)
+  await expect(cell(page, "rc-form-main-⑱-indirect")).toHaveText("14,921,100,000");
+  await expect(cell(page, "rc-form-main-⑲-indirect")).toHaveText("42.80%");
+  await expect(cell(page, "rc-form-main-⑳-indirect")).toHaveText("18%");
+  await expect(cell(page, "rc-form-main-㉑-indirect")).toHaveText("79,598,887");
+  await expect(cell(page, "rc-form-main-㉒-indirect")).toHaveText("1,058,971,313");
+  await expect(cell(page, "rc-form-main-㉒-total")).toHaveText("3,652,485,176");
+  await expect(cell(page, "rc-form-main-note-indirect")).toContainText("⑱×⑲×⑳은 ㉒와 다를 수 있음");
+  // 부표5 — 3장
+  await expect(page.locator('[data-testid^="rc-form-s5-"][data-testid$="-title"]')).toHaveCount(3);
+  await expect(cell(page, "rc-form-s5-0-title")).toContainText("[1] 직접출자 관계");
+  await expect(cell(page, "rc-form-s5-1-title")).toContainText("㈜군산");
+  await expect(cell(page, "rc-form-s5-2-title")).toContainText("㈜남원");
+  for (const [i, ratio, profit, over, excl, gain] of [
+    [0, "79.33%", "16,850,400,000", "48.78%", "124,000,000,000", "35.00%"],
+    [1, "69.33%", "14,726,400,000", "42.12%", "184,000,000,000", "12.00%"],
+    [2, "71.17%", "15,115,800,000", "43.48%", "173,000,000,000", "6.00%"],
+  ] as const) {
+    await expect(cell(page, `rc-form-s5-${i}-⑧`)).toHaveText(ratio);
+    await expect(cell(page, `rc-form-s5-${i}-⑨`)).toHaveText(profit);
+    await expect(cell(page, `rc-form-s5-${i}-⑮`)).toHaveText(over);
+    await expect(cell(page, `rc-form-s5-${i}-⑬`)).toHaveText(excl);
+    await expect(cell(page, `rc-form-s5-${i}-${i === 0 ? "⑳" : "㉑"}`)).toHaveText(gain);
+  }
+  await expect(cell(page, "rc-form-s5-0-㉘")).toHaveText("283,444,137");
+  await expect(cell(page, "rc-form-s5-1-㉟")).toHaveText("79,598,887");
+  await expect(cell(page, "rc-form-s5-1-㉝")).toHaveText("30.00%");
+  await expect(cell(page, "rc-form-s5-1-㉞")).toHaveText("40.00%");
+  await expect(cell(page, "rc-form-s5-0-㊲")).toHaveText("2,593,513,863");
+  await expect(cell(page, "rc-form-s5-1-㊳")).toHaveText("664,650,713");
+  await expect(cell(page, "rc-form-s5-2-㊳")).toHaveText("394,320,600");
+  await expect(cell(page, "rc-form-s5-2-㊴")).toHaveText("3,652,485,176");
+  await expect(cell(page, "rc-form-s5-0-㊴")).toHaveText("");
+
+  // ── 증여세 결과 ──
+  await toGiftResult(page);
+  await calcAndWaitResult(page, { taxType: "gift" });
+  await page.getByTestId("rc-form-gift-section").getByRole("button", { name: /펼치기/ }).click();
+  await expect(cell(page, "rc-form-main-㉓")).toHaveText("3,652,485,176");
+  await expect(cell(page, "rc-form-main-㉕")).toHaveText("50%");
+  await expect(cell(page, "rc-form-main-㉖")).toHaveText("1,366,242,588");
+  await expect(cell(page, "rc-form-main-㉗")).toHaveText("40,987,277");
+  await expect(cell(page, "rc-form-main-㉚")).toHaveText("1,325,255,311");
+  await expect(cell(page, "rc-form-main-㉝")).toHaveText("1,325,255,311");
+});
+
+test("[Q-6] 마법사에서 이관 금액을 바꾸면 서식 ㉓~㉝ 세액 칸은 빈칸 + 안내 — ㉒ 증여재산가액은 서식 echo 그대로", async ({ page }) => {
+  test.setTimeout(180_000);
+  await captureSessionHandoff(page, "giftTaxResumeInput");
+  const dialog = await openForm(page);
+  await fillCase1(dialog);
+  await calc(page);
+  await expect(page.getByTestId("rc-recipient-row-0")).toContainText("29,160,000");
+
+  await page.getByTestId("deemed-to-wizard").click();
+  await page.waitForURL(/\/calc\/gift-tax/);
+  await page.locator("select").first().selectOption("other");
+  await page.getByRole("button", { name: /^다음/ }).click(); // → 증여재산
+  // 이관 항목 금액을 29,160,000 → 30,000,000으로 바꾼다
+  await page.getByTestId("estate-table-row-deemed-rc-김일감").click();
+  const mv = page.getByLabel("시가 (매매·수용·경매가액)");
+  await mv.click();
+  await mv.press("ControlOrMeta+a"); // 전체 선택 후 덮어쓴다
+  await mv.pressSequentially("30000000");
+  await page.getByRole("button", { name: "닫기" }).click();
+  await page.getByRole("button", { name: /^다음/ }).click(); // → 비과세·합산
+  await page.getByRole("button", { name: /^다음/ }).click(); // → 공제·세액공제
+  await calcAndWaitResult(page, { taxType: "gift" });
+
+  await page.getByTestId("rc-form-gift-section").getByRole("button", { name: /펼치기/ }).click();
+  await expect(cell(page, "rc-form-main-㉒-direct")).toHaveText("29,160,000"); // 서식 echo 그대로
+  for (const n of ["㉓", "㉔", "㉕", "㉖", "㉗", "㉚", "㉝"]) await expect(cell(page, `rc-form-main-${n}`)).toHaveText("");
+  await expect(cell(page, "rc-form-main-notes")).toContainText("이관 금액을 바꿔");
+  await expect(cell(page, "rc-form-main-notes")).toContainText("30,000,000원");
+});
