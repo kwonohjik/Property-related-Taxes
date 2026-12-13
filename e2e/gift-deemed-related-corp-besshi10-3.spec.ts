@@ -141,9 +141,10 @@ test("[책자 작성사례1] 중소 ㈜서울 — 본표 직접 행·간접 행 
   await expect(cell(page, "rc-form-s2-0-blk0-row1-⑯")).toHaveText("14.00%");
   await expect(cell(page, "rc-form-s2-1-blk0-⑫")).toHaveText("10.00%");
   await expect(cell(page, "rc-form-s2-1-blk0-row0-⑯")).toHaveText("1.00%");
-  // 부표3 — 강남 ⑲○ ⑳○(Q-10 — 책자는 ⑲만) ㉑× ㉒○ · ㉕ 7.00%·14.00% / 동작 ⑲~㉒ × · ㉕ 공란(책자 892~943행)
+  // 부표3 — 강남 ⑲○ ⑳○(Q-10 — 책자는 ⑲만) ㉑× ㉒○ · ㉕ 7.00%·14.00% / 동작 ⑲㉒ × ⑳㉑ 공란 · ㉕ 공란(책자 892~943행)
   for (const [k, v] of [["⑲", "○"], ["⑳", "○"], ["㉑", "×"], ["㉒", "○"]] as const) await expect(cell(page, `rc-form-s3-0-${k}-1`)).toHaveText(v);
-  for (const k of ["⑲", "⑳", "㉑", "㉒"]) await expect(cell(page, `rc-form-s3-1-${k}-1`)).toHaveText("×");
+  // 동작(㉒ 비해당) 장 — ⑲·㉒만 ×, ⑳·㉑은 책자 기재례대로 공란
+  for (const [k, v] of [["⑲", "×"], ["⑳", ""], ["㉑", ""], ["㉒", "×"]] as const) await expect(cell(page, `rc-form-s3-1-${k}-1`)).toHaveText(v);
   await expect(cell(page, "rc-form-s3-0-sum0-㉓")).toHaveText("김일감");
   await expect(cell(page, "rc-form-s3-0-sum0-㉕")).toHaveText("7.00%");
   await expect(cell(page, "rc-form-s3-0-sum1-㉕")).toHaveText("14.00%");

@@ -165,9 +165,9 @@ describe("PD 부표3 — 사례 1: 강남 ⑲○㉒○ ㉕ 7%·14% / 동작 × (
     ]);
     expect(s3(c, 0, "no-upper")).toContain("해당사항 없음");
   });
-  it("동작 장: ① 행은 적되 ⑲~㉒ 전부 × · ㉓~㉕ 공란 + 안내", () => {
+  it("동작 장: ① 행은 적되 ⑲·㉒만 ×(⑳㉑은 책자 기재례대로 공란) · ㉓~㉕ 공란 + 안내", () => {
     expect([s3b(c, 1, 0, "①"), s3b(c, 1, 0, "②"), s3b(c, 1, 0, "row0-③"), s3b(c, 1, 0, "row0-⑥")]).toEqual(["동작", "10.00%", "김일감", "1.00%"]);
-    expect(["⑲", "⑳", "㉑", "㉒"].map((k) => s3(c, 1, `${k}-1`))).toEqual(["×", "×", "×", "×"]);
+    expect(["⑲", "⑳", "㉑", "㉒"].map((k) => s3(c, 1, `${k}-1`))).toEqual(["×", "", "", "×"]);
     expect(["㉓", "㉔", "㉕"].map((k) => s3(c, 1, `sum0-${k}`))).toEqual(["", "", ""]);
     expect(exists(c, "rc-form-s3-1-not-counted-note")).toBe(true);
     expect(c.querySelectorAll('[data-testid="rc-form-s3-1"] tr[data-s3-sum-row]').length).toBe(6);

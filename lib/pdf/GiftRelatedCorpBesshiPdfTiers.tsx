@@ -131,12 +131,12 @@ function Schedule3Sheet({ sheet, no, total, sec18Known, last, hasInput }: { shee
         head={["구분", ...TIER_COLS.map((c) => c.label)]}
         flex={[2.2, 1, 1, 1, 1]}
         align={["left", "center", "center", "center", "center"]}
-        rows={SEC18_ROWS.map((row) => [row.label, ...TIER_COLS.map((c) => markText(sheet.marks, c.col, row.pick, sec18Known))])}
+        rows={SEC18_ROWS.map((row) => [row.label, ...TIER_COLS.map((c) => markText(sheet.marks, c.col, row.pick, sec18Known, row.blankIfNotCounted))])}
       />
       <RcNotes
         items={[
           ...(!sec18Known ? ["이 계산 결과에는 간접출자법인 판정(⑲~㉒)이 저장돼 있지 않아 비워 두었습니다 — 증여의제 결과 화면에서 다시 계산하면 나옵니다."] : []),
-          "국세청 안내 책자는 ⑲~㉑에 복수 호가 해당해도 가장 낮은 호 하나에만 ○하지만, 이 화면은 해당하는 칸을 모두 ○로 표시합니다(㉒ 해당 여부는 같습니다). 해당하지 않는 칸은 ×입니다(작성방법 9).",
+          "국세청 안내 책자는 ⑲~㉑에 복수 호가 해당해도 가장 낮은 호 하나에만 ○하지만, 이 화면은 해당하는 칸을 모두 ○로 표시합니다(㉒ 해당 여부는 같습니다). 해당하지 않는 칸은 ×입니다(작성방법 9). 다만 ㉒ 간접출자법인에 해당하지 않는 법인은 책자 기재례처럼 ⑲와 ㉒만 ×로 적고 ⑳·㉑은 비워 둡니다.",
         ]}
       />
 
