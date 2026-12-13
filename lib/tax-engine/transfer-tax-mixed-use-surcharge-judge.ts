@@ -97,7 +97,15 @@ export function judgeMixedUseMultiHouseSurcharge(args: MixedSurchargeJudgeArgs) 
       ? {
           ...rosterHouse,
           houses: rosterHouse.houses.map((h) =>
-            h.id === rosterHouse.sellingHouseId ? { ...h, transferOfficialPrice: sellingStd.price } : h,
+            h.id === rosterHouse.sellingHouseId
+              ? {
+                  ...h,
+                  transferOfficialPrice: sellingStd.price,
+                  // 9호 단서(정비구역·사업시행구역 소재는 배제 제외) — 겸용 화면은 이 질문이 없어(`isHouseSale`이 겸용을 뺀다) 미답이다. 엔진은 미답을 「정비구역 아님」으로
+                  // 읽으므로 그대로 두면 모른 채 배제한다 → 「모름 = 혜택 불성립 + 확인 필요」로 막는다. 답이 있는 행(직접 호출)은 건드리지 않는다.
+                  ...(h.isRedevelopmentZone === undefined ? { redevelopmentZoneUnknown: true as const } : {}),
+                }
+              : h,
           ),
         }
       : rosterHouse;

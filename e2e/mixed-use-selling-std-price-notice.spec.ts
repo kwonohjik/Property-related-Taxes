@@ -5,6 +5,8 @@
  * 여기서는 **배관과 표시**를 본다 — 겸용 결과 화면은 중과 판정 echo의 `warnings`·`exclusionReasons`를 그리지 않고
  * `breakdown.warnings`(CalculationWarningsCard)만 그린다. 고지가 그 경로로 실려야 사용자가 볼 수 있다.
  *
+ * 정비구역 소재(9호 단서) 질문은 겸용 화면에 없다 — 미답이면 「모름 = 혜택 불성립」으로 9호 배제를 막고 「확인 필요」를 싣는다(anchor K-8).
+ *
  * 시드: 토지 380㎡(주택부수 220 · 상가부수 160 — 면적 비례), 개별공시지가 100,000원/㎡.
  * worktree 실행: E2E_PORT=3xxx npx playwright test e2e/mixed-use-selling-std-price-notice.spec.ts
  */
@@ -95,34 +97,32 @@ test.describe("겸용주택 중과 — 양도 주택 기준시가 판정 범위 
     await expect(page.getByText("장기보유공제 (배제)").first()).toBeVisible();
   });
 
-  test("주택 > 상가 · 건물 전체가 1억 이하 → 9호 배제 고지 + 장특 배제 없음 (종전: 값이 없어 중과)", async ({ page }) => {
+  test("주택 > 상가 · 건물 전체가 1억 이하여도 정비구역 소재를 모르면 9호 배제를 적용하지 않고 «확인 필요»가 화면에 보인다", async ({ page }) => {
     test.setTimeout(90_000);
-    // 주택분 55,000,000 + 상가 토지 ≈16,000,000 + 건물 20,000,000 ≈ 91백만
+    // 주택분 55,000,000 + 상가 토지 ≈16,000,000 + 건물 20,000,000 ≈ 91백만 — 겸용 화면은 9호 단서(정비구역·사업시행구역) 질문이 없어 미답이다.
+    // 모름 = 혜택 불성립 + 확인 필요 — 배제 없이 중과가 유지되고, 그 사실이 화면 경고로 보여야 한다(종전엔 모른 채 배제하거나 고지가 사라졌다).
     await seedAndCalc(page, mixedAsset({
       residentialFloorArea: "201", nonResidentialFloorArea: "146",
       mixedTransferHousingPrice: "55000000", mixedTransferCommercialBuildingPrice: "20000000",
     }));
 
-    const notice = page.getByText(/^다주택 중과 배제 — 양도 당시 기준시가/).first();
+    const notice = page.getByText(/정비구역·사업시행구역에 소재하는지 확인되지 않아/).first();
     await expect(notice).toBeVisible();
-    await expect(notice).toContainText("1억 이하");
-    await expect(notice).toContainText("건물 전체(주택분 + 상가분) 기준시가");
-    await expect(page.getByText("소형주택 중과배제를 적용하지 않았습니다")).toHaveCount(0);
-    // 중과 배제 → 주택분 장특이 살아 있다.
-    await expect(page.getByText("장기보유공제 (배제)")).toHaveCount(0);
+    await expect(notice).toContainText("1억원 이하 중과배제");
+    await expect(notice).toContainText("확인 필요");
+    // 배제하지 않았으므로 중과 유지 — 주택분 장특이 배제된다.
+    await expect(page.getByText("장기보유공제 (배제)").first()).toBeVisible();
+    await expect(page.getByText(/^다주택 중과 배제 — 양도 당시 기준시가/)).toHaveCount(0);
   });
 
-  test("주택 ≤ 상가(§154③ 단서) · 같은 가격표여도 주택분만 본다 → 9호 배제 고지에 «주택분 기준시가»", async ({ page }) => {
+  test("주택 ≤ 상가(§154③ 단서) · 주택분만 보아도 정비구역 소재를 모르면 같은 «확인 필요» (배제 없음)", async ({ page }) => {
     test.setTimeout(90_000);
     await seedAndCalc(page, mixedAsset({
       residentialFloorArea: "146", nonResidentialFloorArea: "201",
       mixedTransferHousingPrice: "89000000", mixedTransferCommercialBuildingPrice: "30000000",
     }));
 
-    const notice = page.getByText(/^다주택 중과 배제 — 양도 당시 기준시가/).first();
-    await expect(notice).toBeVisible();
-    await expect(notice).toContainText("89,000,000원");
-    await expect(notice).toContainText("주택분 기준시가로 판정");
-    await expect(page.getByText("장기보유공제 (배제)")).toHaveCount(0);
+    await expect(page.getByText(/정비구역·사업시행구역에 소재하는지 확인되지 않아/).first()).toBeVisible();
+    await expect(page.getByText("장기보유공제 (배제)").first()).toBeVisible();
   });
 });
