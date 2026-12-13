@@ -8,6 +8,7 @@
  * | W-1 | 기본은 「일반 취득」이고 날짜 칸이 없다 |
  * | W-2 | 재건축 갈래를 고르면 같은 칸으로 올라가고 날짜 칸이 열린다 · 「일반 취득」으로 돌리면 날짜를 비운다 |
  * | W-6 | 선택지 값 — 계산기·다주택 중과 메뉴는 3갈래 + 일반, 1주택 판정 메뉴(`hideSurchargeInputs`)는 상가 출자 갈래를 열지 않는다 |
+ * | W-8 | 세 번째 선택지는 집행기준 본문대로 「상가」만 말하고(토지 등으로 넓히지 않는다), 토지·재개발이면 「일반 취득」을 고르라고 안내한다 |
  * | W-7 | 상가·토지 출자 갈래 — 헐기 전 주택 취득일 칸 없이 인가일(선택) 칸만 열리고 갈래를 바꾸면 두 날짜를 함께 비운다 |
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
@@ -83,5 +84,14 @@ describe("SellingHouseOriginBlock", () => {
     const hint = screen.getByTestId("selling-house-origin-hint").textContent ?? "";
     expect(hint).toContain("집행기준 104-0-9");
     expect(hint).toContain("모르면 비워 두세요");
+  });
+  it("W-8 상가 출자 선택지 — 「상가」만 말하고, 토지 출자·재개발이면 일반 취득을 안내한다", () => {
+    const { container } = render(<SellingHouseOriginBlock asset={{ sellingHouseRebuildKind: "original_member_non_house" }} onUpdate={vi.fn()} />);
+    expect(screen.getByText("원조합원 — 상가를 출자해 재건축된 주택")).toBeTruthy();
+    expect(container.textContent).not.toContain("상가·토지 등");
+    const hint = screen.getByTestId("selling-house-origin-hint").textContent ?? "";
+    expect(hint).not.toContain("상가·토지 등");
+    expect(hint).toContain("재개발사업");
+    expect(hint).toContain("일반 취득");
   });
 });

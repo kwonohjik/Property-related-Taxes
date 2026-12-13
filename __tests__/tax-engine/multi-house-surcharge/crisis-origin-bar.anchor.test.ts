@@ -102,6 +102,11 @@ describe("정밀 경로 — 상가 원조합원 (집행기준 104-0-9)", () => {
     expect(noticeOf(r)[0]).toContain("집행기준 104-0-9");
     expect(noticeOf(r)[0]).not.toContain("(모름)");
   });
+  it("[S-1b] 안내 문구는 집행기준 본문대로 「재건축」 「상가」만 말한다 — 토지 등으로 넓히지 않는다", () => {
+    const r = precise({ ...shop, originalMemberApprovalDate: D(CRISIS_ACQ_PRE_WINDOW_LAST_DAY) });
+    expect(noticeOf(r)[0]).toContain("상가를 출자한 원조합원(재건축)");
+    expect(noticeOf(r)[0]).not.toContain("상가·토지 등");
+  });
   it("[S-2] 인가일 2009-03-16(경계 다음날) · 인가일 없음 → 상가 취득일 모름 → 배제 + 모름 고지", () => {
     for (const over of [{ originalMemberApprovalDate: D("2009-03-16") }, {}]) {
       const r = precise({ ...shop, ...over });

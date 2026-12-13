@@ -8,6 +8,7 @@
  * |---|---|
  * | T-1 | 토글을 켜면 갈래가 올라가고, 끄면 갈래를 비운다 |
  * | T-2 | 인가일은 재개발 카드 값을 보여 줄 뿐 다시 묻지 않는다(입력 칸 없음) — 비어 있으면 안내가 바뀐다 |
+ * | T-3 | 본문대로 「주택재건축사업 · 상가」만 묻는다 — 재개발사업이거나 상가가 아닌 토지면 켜지 말라고 안내한다 |
  * | S-1 | Step4 — 토지 출자 원조합원 완공APT + 명부 행이 있으면 토글이 열리고 답이 첫 자산 카드에 저장된다 |
  * | S-2 | Step4 — 짝: 주택 출자 · 승계조합원 · 명부 없음이면 토글이 닫힌다 |
  */
@@ -74,7 +75,19 @@ function redevForm(assetOver: Record<string, unknown> = {}, formOver: Partial<Tr
   } as TransferFormData;
 }
 
-const TOGGLE_TITLE = "출자한 토지가 상가였습니다 (원조합원)";
+const TOGGLE_TITLE = "재건축으로 출자한 토지가 상가였습니다 (원조합원)";
+
+describe("RedevOriginalMemberShopToggle — 집행기준 본문 범위", () => {
+  it("T-3 제목·설명이 「주택재건축사업」 「상가」를 말하고, 재개발·토지는 켜지 말라고 안내한다", () => {
+    const { container } = render(<RedevOriginalMemberShopToggle asset={{ redevApprovalDate: "" }} onUpdate={vi.fn()} />);
+    const text = container.textContent ?? "";
+    expect(screen.getByRole("switch", { name: /재건축으로 출자한 토지가 상가였습니다/ })).toBeTruthy();
+    expect(text).toContain("주택재건축사업");
+    expect(text).toContain("상가");
+    expect(text).toContain("재개발사업");
+    expect(text).toContain("켜지 마세요");
+  });
+});
 
 describe("Step4 — 재개발/재건축 APT 자산 종류", () => {
   it("S-1 토지 출자 원조합원 완공APT + 명부 행 → 토글이 열리고 답이 첫 자산 카드에 저장된다", () => {
