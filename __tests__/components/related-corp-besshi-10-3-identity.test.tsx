@@ -5,7 +5,7 @@
  * 계획: docs/02-design/features/gift-related-corp-45-3-besshi10-3.plan.md §2 Q-9·11·12·13 · PR-4 lib 결과 노트. 값 기대는 lib 앵커 `__tests__/calc/gift-deemed-rc-identity.anchor.test.ts` 와 같은 입력.
  *
  * 불변
- *  - 입력이 없으면 PR-3까지의 화면과 **byte 동일**(`_fixtures/rc-besshi-pr3-screen-baseline.json` — 입력 없음·null·EMPTY 모두).
+ *  - 입력이 없으면 PR-3까지의 화면과 **byte 동일**(`_fixtures/rc-besshi-pr3-screen-baseline.json` — 입력 없음·null·EMPTY 모두). 단 입력 카드가 생긴 뒤 「입력 칸이 없어 비워 두었습니다」가 사실과 달라 「입력하지 않아 비워 두었습니다」로 바꿨고(2026-12-13, 해시 6건 길이 −5~−6자 — 문구 외 변화 없음), 기준선을 그 문구로 다시 떴다.
  *  - 입력은 빈칸만 채운다 — ㉢ 지배주주·대표증여자·증여의제이익은 엔진 값 그대로.
  *  - ㉠ 「최대주주등 포함」은 일부만 응답하면 ⑨ 계를 그리지 않고 안내만 한다. 동명 수증자는 ③④⑤ 빈칸 + 안내.
  *  - ①+②−③·④−⑤−⑥ 불일치는 **차단 없이** 서식 화면의 안내로만 알린다.
@@ -185,9 +185,9 @@ describe("RS-2 본표 — 사례 1 김일감 전 칸 입력", () => {
     const b = deemed(res1(), 0);
     for (const k of ["⑱-direct", "⑲-direct", "⑳-direct", "㉒-direct", "㉒-total"]) expect(text(a, `rc-form-main-${k}`)).toBe(text(b, `rc-form-main-${k}`));
   });
-  it("입력이 있으면 「입력 칸이 없어」 안내는 사라진다(입력 칸이 생겼다)", () => {
+  it("입력이 있으면 「입력하지 않아 비워 두었습니다」 안내 대신 「입력한 칸만 적었습니다」 안내가 나온다", () => {
     const x = c();
-    expect(text(x, "rc-form-main-notes")).not.toContain("입력 칸이 없어");
+    expect(text(x, "rc-form-main-notes")).not.toContain("입력하지 않아 비워 두었");
   });
 });
 
@@ -271,7 +271,7 @@ describe("RS-4 부표1 — 가·나(㉠㉡)·다·라", () => {
     const note = text(x, "rc-form-s1-missing-note") ?? "";
     expect(note).toContain("개시일");
     expect(note).not.toContain("관계");
-    expect(note).not.toContain("입력 칸이 없어");
+    expect(note).not.toContain("입력하지 않아 비워 두었");
   });
 });
 
@@ -313,10 +313,10 @@ describe("RS-6 부표5 가 ①②④⑤ Q-13 — 채우고, 맞지 않으면 안
     rcIdentityOf({ ...ID2, statement: { operatingIncome: "", adjustPlus: "", adjustMinus: "", taxComputed: "", taxCredits: "", ...s } });
   const three = 25_600_000_000;
   const six = 4_360_000_000;
-  it("입력이 없으면 ①②④⑤ 빈칸 + 「입력 칸이 없어」 안내(PR-3 문구 그대로)", () => {
+  it("입력이 없으면 ①②④⑤ 빈칸 + 「입력하지 않아」 안내", () => {
     const x = deemed(res2(), 0);
     expect(text(x, "rc-form-s5-0-①")).toBe("");
-    expect(text(x, "rc-form-s5-note")).toContain("입력 칸이 없어");
+    expect(text(x, "rc-form-s5-note")).toContain("입력하지 않아");
   });
   it("맞는 입력은 칸만 채운다 · 안내 없음 · ③⑥은 엔진 입력값 그대로", () => {
     const x = deemed(res2(), 0, stmt({ operatingIncome: String(three - 100), adjustPlus: "150", adjustMinus: "50", taxComputed: String(six + 7), taxCredits: "7" }));

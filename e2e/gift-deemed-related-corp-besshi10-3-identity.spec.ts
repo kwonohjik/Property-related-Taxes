@@ -129,7 +129,7 @@ test("[PR-4 사례 1] 입력 전 칸 → 본표·부표1~5 칸 · 요청 본문�
   for (const [n, v] of [["⑫", "세무법인 가나"], ["⑬", BIZ(2)], ["⑭", "M-77"], ["⑮", "1970-01-01"], ["⑯", "02-000-0000"]] as const) {
     await expect(cell(page, `rc-form-main-${n}`)).toHaveText(v);
   }
-  await expect(cell(page, "rc-form-main-notes")).not.toContainText("입력 칸이 없어");
+  await expect(cell(page, "rc-form-main-notes")).not.toContainText("입력하지 않아 비워 두었");
   // 수증자를 정배우로 바꾸면 ③④⑤는 정배우의 값(김일감의 값이 섞이지 않는다)
   await page.getByTestId("rc-donee-selector").selectOption("1");
   await expect(cell(page, "rc-form-main-②")).toHaveText("정배우");
@@ -258,7 +258,7 @@ test("[PR-4 사례 2] 일반 규모 — 법인구분 선택(비움이 기본) ·
   await expect(cell(page, "rc-form-main-notes")).not.toContainText("일반 규모");
   await expect(cell(page, "rc-form-s1-④")).toHaveText("~ 2025.12.31."); // 개시일을 비우면 종료일만 — 되메우지 않는다
   await expect(cell(page, "rc-form-s1-missing-note")).toContainText("개시일");
-  await expect(cell(page, "rc-form-s1-missing-note")).not.toContainText("입력 칸이 없어");
+  await expect(cell(page, "rc-form-s1-missing-note")).toContainText("입력하지 않아 비워 둔 칸");
   // ㉠ 일부 응답 — 김납세 행만, ⑨ 계 비움 + 안내
   await expect(cell(page, "rc-form-s1-row0-⑥")).toHaveText("김납세");
   await expect(cell(page, "rc-form-s1-row0-⑦")).toHaveText("700101-1000000");
@@ -290,8 +290,8 @@ test("[PR-4] 입력 카드를 안 쓰면 PR-3 화면(안내 문구 포함) 그�
   await calc(page);
   await page.getByTestId("rc-form-section").getByRole("button", { name: /펼치기/ }).click();
   await expect(cell(page, "rc-form-main-③")).toHaveText("");
-  await expect(cell(page, "rc-form-main-notes")).toContainText("입력 칸이 없어");
-  await expect(cell(page, "rc-form-s1-missing-note")).toContainText("입력 칸이 없어");
+  await expect(cell(page, "rc-form-main-notes")).toContainText("입력하지 않아");
+  await expect(cell(page, "rc-form-s1-missing-note")).toContainText("입력하지 않아");
   await expect(cell(page, "rc-form-s1-④")).toHaveText("~ 2025.12.31.");
   await expect(cell(page, "rc-form-s1-row0-⑥")).toHaveText("김일감");
   await expect(cell(page, "rc-form-s1-row3-⑥")).toHaveText("㈜강남"); // ㉠ 후보 전체(응답이 없으면 PR-3 표시)

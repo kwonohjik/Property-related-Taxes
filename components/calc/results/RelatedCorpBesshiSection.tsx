@@ -51,12 +51,12 @@ function Form({ slim, tax, notes, identity }: { slim: RcBesshiResultLike; tax?: 
   const skipped = model.schedule5.filter((s) => s.sec13Excluded).length;
   const sheets = model.sheets;
   const hasSchedule4 = sheets.some((s) => s.schedule4);
-  // 표시 전용 입력이 하나라도 있으면 «입력 칸이 없어 비워 둠» 안내 대신 «입력한 칸만 적음» 안내를 쓴다(입력이 없으면 PR-3까지의 문구 그대로)
+  // 표시 전용 입력이 하나라도 있으면 «입력하지 않아 비워 둠» 안내 대신 «입력한 칸만 적음» 안내를 쓴다(입력이 없으면 PR-3까지의 문구 그대로)
   const hasInput = model.identity !== undefined;
   return (
     <>
       <RcBesshiMainForm model={model} recipientName={recipient.recipientName} tax={tax} notes={notes} />
-      {model.schedule1 && <RcBesshiSchedule1 model={model.schedule1} hasInput={hasInput} />}
+      {model.schedule1 && <RcBesshiSchedule1 model={model.schedule1} />}
       {model.schedule2 && <RcBesshiSchedule2 model={model.schedule2} hasInput={hasInput} />}
       {model.schedule3 && <RcBesshiSchedule3 model={model.schedule3} sec18Known={slim.sec18Classification !== undefined} hasInput={hasInput} />}
       {sheets.map((sheet, i) => (
@@ -66,7 +66,7 @@ function Form({ slim, tax, notes, identity }: { slim: RcBesshiResultLike; tax?: 
         <p className="text-micro text-muted-foreground" data-testid="rc-form-s4-note">
           {hasInput
             ? "부표 4의 ② 사업자등록번호·③ 특수관계유형·⑭ 대표증여자 사업자등록번호는 입력한 칸만 적었고(입력하지 않은 칸은 빈칸 — 특수관계유형은 자동으로 정하지 않습니다), "
-            : "부표 4의 ② 사업자등록번호·③ 특수관계유형·⑭ 대표증여자 사업자등록번호는 입력 칸이 없어 비워 두었고, "}
+            : "부표 4의 ② 사업자등록번호·③ 특수관계유형·⑭ 대표증여자 사업자등록번호는 입력하지 않아 비워 두었고, "}
           ⑤ (부칙)제외매출액은 2016.12.31. 이전에 종료하는 사업연도용 칸이라(이 계산은
           2018.1.1. 이후만 계산) 비워 두었습니다. ⑧ 사유는 ⑥·⑦에 동시에 해당하는 호가 둘 이상이면 모두 적습니다.
         </p>
@@ -81,7 +81,7 @@ function Form({ slim, tax, notes, identity }: { slim: RcBesshiResultLike; tax?: 
       <p className="text-micro text-muted-foreground" data-testid="rc-form-s5-note">
         {hasInput
           ? "부표 5의 ① 영업손익·② 세무조정·④ 산출세액·⑤ 공제·감면세액은 입력한 칸만 적었습니다(입력하지 않은 칸은 빈칸 — ③ 세무조정 후 영업손익·⑥ 차감후세액은 계산에 쓴 입력값 그대로이고 입력으로 덮어쓰지 않습니다). 부표 4 행과 ⑮·⑯이 같은 출자관계는 한 장에 함께 싣습니다."
-          : "부표 5의 ① 영업손익·② 세무조정·④ 산출세액·⑤ 공제·감면세액은 입력 칸이 없어 비워 두었습니다(③ 세무조정 후 영업손익·⑥ 차감후세액만 계산에 씁니다). 부표 4 행과 ⑮·⑯이 같은 출자관계는 한 장에 함께 싣습니다."}
+          : "부표 5의 ① 영업손익·② 세무조정·④ 산출세액·⑤ 공제·감면세액은 입력하지 않아 비워 두었습니다(③ 세무조정 후 영업손익·⑥ 차감후세액만 계산에 씁니다). 부표 4 행과 ⑮·⑯이 같은 출자관계는 한 장에 함께 싣습니다."}
         {skipped > 0 && ` 간접보유비율 1천분의 1 미만이라 이익 계산에서 제외된 출자관계 ${skipped}건은 싣지 않았습니다.`}
       </p>
     </>

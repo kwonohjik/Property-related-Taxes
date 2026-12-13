@@ -172,7 +172,7 @@ export function RcBesshiSchedule2({ model, hasInput = false }: { model: RcSchedu
       <p className="text-micro text-muted-foreground" data-testid="rc-form-s2-note">
         {hasInput
           ? "부표 2의 ⑭·㉣·㉩ 주민등록번호(사업자등록번호)와 법인의 사업자등록번호는 입력한 칸만 적었습니다(입력하지 않은 칸은 빈칸)."
-          : "부표 2의 ⑭·㉣·㉩ 주민등록번호(사업자등록번호)와 법인의 사업자등록번호는 입력 칸이 없어 비워 두었습니다."}{" "}
+          : "부표 2의 ⑭·㉣·㉩ 주민등록번호(사업자등록번호)와 법인의 사업자등록번호는 입력하지 않아 비워 두었습니다."}{" "}
         주주 행은 수혜법인 지배주주 판정용이라 지배주주 후보인 모든 개인 주주를 적습니다.
       </p>
     </>

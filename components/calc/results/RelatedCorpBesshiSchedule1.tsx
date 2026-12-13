@@ -31,7 +31,7 @@ const won = (n: number | undefined) => (n === undefined ? "" : n.toLocaleString(
 /** 데이터 행 수 — 서식 고정 행 수까지 빈 행을 더하고, 넘으면 모두 이어 그린다 */
 const rowsFor = (n: number, cap: number) => Math.max(n, cap);
 
-/** 입력 칸이 없어 비운 칸 안내 — 칸 번호와 사유(PR-4에서 입력 칸이 생기면 사라진다) */
+/** 입력하지 않아 비운 칸 안내 — 칸 번호와 사유(PR-4에서 입력 칸이 생기면 사라진다) */
 const MISSING_TEXT: Record<RcMissingInput, string> = {
   max_holder_flag: "㉠ 최대주주등 포함 여부(그래서 ㉠ 계 ⑨)",
   relation_label: "⑧·⑲ 관계",
@@ -48,7 +48,7 @@ function partnerCells(items: { name: string; value: string | undefined }[]): str
   return items.length === 1 ? (rows[0].value ?? "") : rows.map((x) => `${x.name} ${x.value}`).join(" / ");
 }
 
-export function RcBesshiSchedule1({ model, hasInput = false }: { model: RcSchedule1Model; hasInput?: boolean }) {
+export function RcBesshiSchedule1({ model }: { model: RcSchedule1Model }) {
   const t = (k: string) => `rc-form-s1-${k}`;
   const { holders, indirect, controller, donees, donor, maxHolders } = model;
   // ㉠에 실제로 적히는 행 — 「최대주주등 포함」 응답이 있으면 «포함» 행, 없으면 후보 전체(PR-3 표시)
@@ -286,7 +286,7 @@ export function RcBesshiSchedule1({ model, hasInput = false }: { model: RcSchedu
 
       {model.missingInputs.length > 0 && (
         <p className="text-micro text-muted-foreground" data-testid={t("missing-note")}>
-          {hasInput ? "입력하지 않아 비워 둔 칸" : "입력 칸이 없어 비워 둔 칸"}: {model.missingInputs.map((k) => MISSING_TEXT[k]).join(" · ")}.
+          입력하지 않아 비워 둔 칸: {model.missingInputs.map((k) => MISSING_TEXT[k]).join(" · ")}.
           {maxHolders ? "" : " ㉠에는 수혜법인의 직접 주주 전원을 적었으니 최대주주등이 아닌 주주는 지우고 ⑨ 계를 적으세요."}
         </p>
       )}

@@ -260,7 +260,7 @@ export function RcBesshiSchedule3({ model, sec18Known, hasInput = false }: { mod
       <p className="text-micro text-muted-foreground" data-testid="rc-form-s3-note">
         {hasInput
           ? "부표 3의 ④·⑩·⑯ 주민등록번호(사업자등록번호)와 ㉔ 관계 라벨(처·자 등)은 입력한 칸만 적었습니다(입력하지 않은 칸은 빈칸 — 첫 줄 「지배주주」는 서식 고정입니다)."
-          : "부표 3의 ④·⑩·⑯ 주민등록번호(사업자등록번호)와 ㉔ 관계 라벨(처·자 등)은 입력 칸이 없어 비워 두었습니다(첫 줄 「지배주주」만 적었습니다)."}
+          : "부표 3의 ④·⑩·⑯ 주민등록번호(사업자등록번호)와 ㉔ 관계 라벨(처·자 등)은 입력하지 않아 비워 두었습니다(첫 줄 「지배주주」만 적었습니다)."}
       </p>
     </>
   );
