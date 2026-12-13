@@ -32,7 +32,7 @@ const won = (n: number | undefined) => (n === undefined ? "" : n.toLocaleString(
 const rowsFor = (n: number, cap: number) => Math.max(n, cap);
 
 /** 입력하지 않아 비운 칸 안내 — 칸 번호와 사유(PR-4에서 입력 칸이 생기면 사라진다) */
-const MISSING_TEXT: Record<RcMissingInput, string> = {
+export const MISSING_TEXT: Record<RcMissingInput, string> = {
   max_holder_flag: "㉠ 최대주주등 포함 여부(그래서 ㉠ 계 ⑨)",
   relation_label: "⑧·⑲ 관계",
   corp_identity: "①·③ 수혜법인 법인명·소재지와 ㉔ 대표증여자 법인명 중 입력에 없는 것",
@@ -42,7 +42,7 @@ const MISSING_TEXT: Record<RcMissingInput, string> = {
 };
 
 /** 대표증여자 매출처별 값 — 한 곳이면 값만, 동액이라 여럿이면 「이름 값」으로 잇는다(어느 법인의 값인지 섞이지 않게). 값이 없으면 "" */
-function partnerCells(items: { name: string; value: string | undefined }[]): string {
+export function partnerCells(items: { name: string; value: string | undefined }[]): string {
   const rows = items.filter((x) => x.value);
   if (rows.length === 0) return "";
   return items.length === 1 ? (rows[0].value ?? "") : rows.map((x) => `${x.name} ${x.value}`).join(" / ");

@@ -25,7 +25,7 @@ const BOX = "border-2 border-black bg-white dark:bg-white p-3 text-black print:b
 const BLANK = " ";
 const CAP = RC_FORM_CAPACITY.schedule3;
 
-interface TierSpec {
+export interface TierSpec {
   corp: string;
   stake: string;
   owner: string;
@@ -35,7 +35,7 @@ interface TierSpec {
   heads: { corp: string; stake: string; owner: string; indirect: string };
   capacity: number;
 }
-const TIERS: TierSpec[] = [
+export const TIERS: TierSpec[] = [
   {
     corp: "①", stake: "②", owner: "③", id: "④", ownerStake: "⑤", indirect: "⑥",
     heads: { corp: "① 수혜법인의 법인주주", stake: "② 수혜법인 지분율", owner: "③ 주주명(지배주주등 및 법인주주)", indirect: "⑥ 간접보유비율(②×⑤)" },
@@ -52,15 +52,15 @@ const TIERS: TierSpec[] = [
     capacity: CAP.ownerRows.tier3,
   },
 ];
-const tierSpec = (tier: number): TierSpec => TIERS[Math.min(Math.max(tier, 1), 3) - 1];
+export const tierSpec = (tier: number): TierSpec => TIERS[Math.min(Math.max(tier, 1), 3) - 1];
 
-const SEC18_ROWS: { cell: string; label: string; pick: (m: RcSec18Mark) => boolean }[] = [
+export const SEC18_ROWS: { cell: string; label: string; pick: (m: RcSec18Mark) => boolean }[] = [
   { cell: "⑲", label: "⑲ 지배주주등이 30% 이상 출자", pick: (m) => m.clause1 },
   { cell: "⑳", label: "⑳ 지배주주등과 ⑲의 법인이 50% 이상 출자", pick: (m) => m.clause2 },
   { cell: "㉑", label: "㉑ 2차, 3차 등 법인이 위 ⑲ 또는 ⑳에 해당하는 경우 그 사이의 법인", pick: (m) => m.clause3 },
   { cell: "㉒", label: "㉒ 간접출자법인 해당 여부 판단", pick: (m) => m.counted },
 ];
-const TIER_COLS = [
+export const TIER_COLS = [
   { col: 1, label: "수혜법인의 법인주주(①)" },
   { col: 2, label: "2차 법인주주(⑦)" },
   { col: 3, label: "3차 법인주주(⑬)" },
@@ -130,7 +130,7 @@ function OwnerTable({ block, sheetNo, blockNo }: { block: RcTierBlock; sheetNo: 
 }
 
 /** ⑲~㉒ 한 칸 — 그 차수 열에 속한 법인(블록)의 표시를 「 / 」로 잇는다. 법인이 없으면 공란, 판정 재료(sec18)가 없으면 공란 */
-function markText(marks: RcSec18Mark[], col: number, pick: (m: RcSec18Mark) => boolean, known: boolean): string {
+export function markText(marks: RcSec18Mark[], col: number, pick: (m: RcSec18Mark) => boolean, known: boolean): string {
   if (!known) return "";
   return marks
     .filter((m) => (col === 4 ? m.tier >= 4 : m.tier === col))

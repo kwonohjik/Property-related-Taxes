@@ -430,3 +430,22 @@ test("[인쇄] A4 폭 — 서식 표가 잘리지 않고(overflow 풀림·min-w 
   expect(report.boxes[0]).not.toBe("page");
   for (const b of report.boxes.slice(1)) expect(b).toBe("page");
 });
+
+test("[PDF] 증여의제 결과 서식 카드의 「서식 PDF」 버튼이 별지 제10호의3서식 PDF를 실제로 내려받는다(파일명 = 사업연도 종료일)", async ({ page }) => {
+  test.setTimeout(240_000);
+  // 폰트 CDN은 E2E 우회 헤더가 CORS에 걸려 route에서 뗀다(정산 §45의4 PDF E2E와 같은 방식)
+  await page.route("https://cdn.jsdelivr.net/**", async (r) => {
+    const h = { ...r.request().headers() };
+    for (const k of Object.keys(h)) if (k.startsWith("x-e2e")) delete h[k];
+    await r.continue({ headers: h });
+  });
+  const dialog = await openForm(page);
+  await fillCase1(dialog);
+  await calc(page);
+  await expect(page.getByTestId("rc-recipient-row-0")).toContainText("29,160,000");
+  const btn = page.getByTestId("rc-form-pdf-button");
+  await expect(btn).toHaveText("📄 서식 PDF (세액 ㉓~㉝ 제외)", { timeout: 180_000 });
+  await expect(btn).toHaveAttribute("href", /^blob:/); // 주소가 붙은 뒤에만 눌러야 내려받아진다
+  const [download] = await Promise.all([page.waitForEvent("download", { timeout: 120_000 }), btn.click()]);
+  expect(download.suggestedFilename()).toBe("별지제10호의3_일감몰아주기_2025-12-31.pdf");
+});

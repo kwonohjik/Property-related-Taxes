@@ -32,7 +32,7 @@ const ALL_LEAVES: GiftPrintSectionId[] = [
   "filing-form-10",
   // §45의4 사업기회 별지 제10호의4서식·부표3(당초 신고) — 화면 전용
   "filing-form-10-4",
-  // §45의3 일감몰아주기 별지 제10호의3서식 본표·부표5 — 화면 전용(PDF는 후속 단계)
+  // §45의3 일감몰아주기 별지 제10호의3서식 본표·부표1~5 — 화면+PDF(PR-5)
   "filing-form-10-3",
   "simultaneous-filing-10",
   "valuation-form",
@@ -52,11 +52,12 @@ const ALL_LEAVES: GiftPrintSectionId[] = [
   "applied-laws",
 ];
 
-// PDF 채널 (PR-B2): tax-summary(계산표) + 별지4(별지10호·부표1·주식2) = 5종 + §45의4 별지 제10호의4서식.
+// PDF 채널 (PR-B2): tax-summary(계산표) + 별지4(별지10호·부표1·주식2) = 5종 + §45의4 별지 제10호의4서식 + §45의3 별지 제10호의3서식.
 const PDF_LEAVES: GiftPrintSectionId[] = [
   "tax-summary",
   "filing-form-10",
   "filing-form-10-4",
+  "filing-form-10-3",
   "valuation-form",
   "building-std-report",
   "unlisted-stock-besshi",

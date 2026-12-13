@@ -24,8 +24,8 @@ export function PdfRow({ no, label, value }: { no: string; label: string; value?
   );
 }
 
-/** 열 머리 + 행들 — 연차별 표(부표3·4·부표1·2)용. `flex` 가중치로 열 폭을 정한다 */
-export function PdfGrid({ head, rows, flex }: { head: string[]; rows: string[][]; flex?: number[] }) {
+/** 열 머리 + 행들 — 연차별 표(부표3·4·부표1·2)용. `flex` 가중치로 열 폭을, `align`으로 열별 글자 정렬을 정한다(기본: 첫 열 왼쪽·나머지 오른쪽) */
+export function PdfGrid({ head, rows, flex, align }: { head: string[]; rows: string[][]; flex?: number[]; align?: ("left" | "center" | "right")[] }) {
   const w = (i: number) => ({ flex: flex?.[i] ?? 1 });
   return (
     <View>
@@ -37,7 +37,7 @@ export function PdfGrid({ head, rows, flex }: { head: string[]; rows: string[][]
       {rows.map((r, ri) => (
         <View key={ri} style={s.tableRow} wrap={false}>
           {r.map((c, i) => (
-            <Text key={i} style={[s.cellLabel, w(i), { fontSize: 7.5, textAlign: i === 0 ? "left" : "right" }]}>{c}</Text>
+            <Text key={i} style={[s.cellLabel, w(i), { fontSize: 7.5, textAlign: align?.[i] ?? (i === 0 ? "left" : "right") }]}>{c}</Text>
           ))}
         </View>
       ))}

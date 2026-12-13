@@ -27,7 +27,7 @@ const wonOrBlank = (n: number | undefined) => (n ? n.toLocaleString("ko-KR") : "
 const tid = (cell: string) => `rc-form-main-${cell}`;
 
 /** 대표증여자 ⑦⑧ — 한 곳이면 값만, 동액이라 여럿이면 「이름 값」으로 이어 적는다(어느 법인의 값인지 섞이지 않게). 값이 없으면 undefined */
-function providerValue(provider: { name: string; bizNo?: string; address?: string; phone?: string }[], pick: "bizNo" | "address" | "phone"): string | undefined {
+export function providerValue(provider: { name: string; bizNo?: string; address?: string; phone?: string }[], pick: "bizNo" | "address" | "phone"): string | undefined {
   const rows = provider.filter((p) => p[pick]);
   if (rows.length === 0) return undefined;
   return provider.length === 1 ? rows[0][pick] : rows.map((p) => `${p.name} ${p[pick]}`).join(" / ");

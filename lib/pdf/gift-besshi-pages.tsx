@@ -4,7 +4,7 @@
  * GiftSelectedBesshiPages — 통합 결과 PDF(ResultPdfDocument)의 증여세 별지 선택 출력.
  *
  * selectedSectionIds(POST 선택 출력)에 따라 별지 Page를 조건부 렌더:
- *   filing-form-10(별지10호)·filing-form-10-4(§45의4 사업기회)·valuation-form(부표1)·listed/unlisted-stock-besshi(주식, 재사용).
+ *   filing-form-10(별지10호)·filing-form-10-4(§45의4 사업기회)·filing-form-10-3(§45의3 일감몰아주기)·valuation-form(부표1)·listed/unlisted-stock-besshi(주식, 재사용).
  * 데이터는 화면 결과뷰(GiftTaxResultView)와 동일 — besshi10Rows·valuationResults·estateItems 합성 → dual-truth 0.
  * 저장 input_data(=raw form)에서 화면과 동일 가공(estateItems = giftItems + stockItems).
  *
@@ -14,6 +14,8 @@
 import { isOrdinaryGiftStreamEmpty } from "@/lib/calc/gift-ordinary-stream-empty";
 import { FilingForm10PdfPage } from "./GiftFilingForm10PdfDocument";
 import { BoBesshiGiftPdfPages } from "./GiftBusinessOpportunityBesshiPdf";
+import { RcBesshiGiftPdfPages } from "./GiftRelatedCorpBesshiPdf";
+import { hasRcBesshiForm } from "@/lib/calc/gift-deemed-rc-form";
 import { GiftValuationFormPdfPage } from "./GiftValuationFormPdfDocument";
 import { ListedStockBesshiPages } from "./ListedStockBesshiPdfDocument";
 import { UnlistedStockBesshiPages } from "./UnlistedStockBesshiPdfDocument";
@@ -71,6 +73,9 @@ export function GiftSelectedBesshiPages({
   // 별지 제10호의4서식 (§45의4 사업기회) — 화면 GiftTaxResultView와 같이 이관된 첫 항목의 echo를 그린다
   const boItem = want("filing-form-10-4") ? estateItemsArr.find((it) => it.businessOpportunityDetail?.form) : undefined;
 
+  // 별지 제10호의3서식 (§45의3 일감몰아주기) — 화면 GiftTaxResultView와 같이 echo가 있는 첫 항목(`hasRcBesshiForm`)을 그린다
+  const rcItem = want("filing-form-10-3") ? estateItemsArr.find(hasRcBesshiForm) : undefined;
+
   // 동시증여 별지10호 (건 1..N) — simultaneous-filing-10 채널은 screen only; PDF 불포함
   // 향후 PDF 채널 승격 시 simFF10 게이트 추가 예정
   const simFF10 = want("simultaneous-filing-10") && simultaneousResults.length > 0;
@@ -111,6 +116,7 @@ export function GiftSelectedBesshiPages({
       {boItem?.businessOpportunityDetail && (
         <BoBesshiGiftPdfPages detail={boItem.businessOpportunityDetail} result={giftResult} singleItem={estateItemsArr.length === 1} identity={boItem.businessOpportunityIdentity} />
       )}
+      {rcItem && <RcBesshiGiftPdfPages item={rcItem} result={giftResult} singleItem={estateItemsArr.length === 1} giftDate={giftDateStr} />}
       {simFF10 &&
         simultaneousResults.map((sr, i) => {
           const rows = (sr.besshi10Rows ?? []) as FilingFormRow[];
