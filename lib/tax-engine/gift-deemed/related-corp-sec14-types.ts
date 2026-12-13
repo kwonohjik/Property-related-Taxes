@@ -118,6 +118,25 @@ export interface Sec18ClassificationItem {
 }
 
 /**
+ * ⑮ 배당공제 구성값 — 별지 제10호의3서식 부표5 마(㉔~㉟) 표시용. **계산에 실제로 쓴 값**을 그대로 싣는다
+ * (입력 재조회가 아니다 — 다층에서 `holdingInBeneficiary`는 입력만으로 안 보이는 경로합이다). 배당소득이 없으면 붙지 않는다.
+ *   1호(직접 출자관계 행): ㉕ income · ㉖ distributable · ㉗ directRatio — 공제액 ㉘은 `RcRelationRow.dividendDeduction`
+ *   2호(«수증자가 직접 보유한 법인» 묶음의 첫 간접 행): ㉚ income · ㉛ corpDistributable · ㉜ beneficiaryDistributable ·
+ *       ㉝ holdingInBeneficiary · ㉞ ownerRatio — 공제액 ㉟은 `dividendDeduction`
+ * `holdingInBeneficiary`는 약분 후에도 안전정수를 넘으면 생략한다(JSON·표시 정밀도 보호 — 이 경우 서식 ㉝은 빈칸).
+ */
+export interface RcDividendEcho {
+  clause1?: { income: number; distributable: number; directRatio: Ratio };
+  clause2?: {
+    income: number;
+    corpDistributable: number;
+    beneficiaryDistributable: number;
+    holdingInBeneficiary?: Ratio;
+    ownerRatio: Ratio;
+  };
+}
+
+/**
  * 수증자 1명의 «출자관계» 1개(직접 1 + 간접 경로마다 1)의 계산 명세 — 영 §34의3⑬ 「출자관계별로 각각 구분하여 계산」.
  * ⑭ 추가 과세제외매출액이 출자관계마다 달라질 수 있어(⑭1호·2호·4호는 해당 법인을 경유하는 출자관계에만) 과세매출비율·
  * 거래비율·세후영업이익·이익이 관계마다 다르다. 표시명만 쓴다(내부 id 금지).
@@ -147,4 +166,6 @@ export interface RcRelationRow {
   /** gain − dividendDeduction (Σ net === subtotal) */
   net: number;
   sec14Items: Sec14Item[];
+  /** ⑮ 배당공제 구성값 — 배당소득이 있는 관계에만. 옛 저장 결과에는 없다 */
+  dividend?: RcDividendEcho;
 }

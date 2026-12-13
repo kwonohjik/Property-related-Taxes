@@ -18,7 +18,7 @@
  */
 import { safeMultiplyThenDivide } from "../tax-utils";
 import type { RcIntermediaryCorpItem, RcRecipientBreakdown, RcSalesPartner, RcShareholder } from "./types";
-import type { RcRelationRow, Sec14Item } from "./related-corp-sec14-types";
+import type { RcDividendEcho, RcRelationRow, Sec14Item } from "./related-corp-sec14-types";
 import type { Frac } from "./related-corp-helpers";
 import { computeSec15Clause1 } from "./related-corp-helpers";
 import { computeSec15Clause2 } from "./related-corp-helpers";
@@ -45,6 +45,7 @@ import { toNotApplied } from "./related-corp-sec14";
 import type { Sec14Ctx } from "./related-corp-sec14";
 import type { Sec14Eval } from "./related-corp-sec14";
 import type { Sec14Collector } from "./related-corp-sec14-notices";
+import { exactNumberFrac } from "./related-corp-form";
 import { GIFT_RULING } from "../legal-codes/inheritance-gift";
 
 const RATIO_DENOM = 100;
@@ -244,6 +245,13 @@ export function buildRecipientRow(r: RcShareholder, recipientPaths: OwnershipPat
   const directGain = directOut?.raw ?? 0;
   const directBase = Math.max(0, directGain);
   const sec15n1 = Math.min(computeSec15Clause1(r.dividendFromBeneficiary ?? 0, directBase, ctx.distributableProfit, r.directRatio), directBase);
+  // 별지 제10호의3 부표5 마 ㉕㉖㉗ — 계산에 쓴 값을 관계 인덱스로 모은다(echo 전용, 산식 무관)
+  const dividendEcho = new Map<number, RcDividendEcho>();
+  if (directOut && (r.dividendFromBeneficiary ?? 0) > 0) {
+    dividendEcho.set(outs.indexOf(directOut), {
+      clause1: { income: r.dividendFromBeneficiary ?? 0, distributable: ctx.distributableProfit, directRatio: r.directRatio },
+    });
+  }
 
   const hopGain = new Map<number, number>();
   const hopHead = new Map<number, number>();
@@ -261,12 +269,23 @@ export function buildRecipientRow(r: RcShareholder, recipientPaths: OwnershipPat
     const corp = nodes[corpIdx];
     const owner = corp.owners.find((o) => o.individualId === r.id);
     if (!owner?.dividendIncome) continue;
+    const holding = holdingInBeneficiary(corpIdx, nodes);
     const deduction = Math.min(
-      computeSec15Clause2(owner.dividendIncome, pathGain, corp.distributableProfit ?? 0, ctx.distributableProfit, holdingInBeneficiary(corpIdx, nodes), owner.ratio),
+      computeSec15Clause2(owner.dividendIncome, pathGain, corp.distributableProfit ?? 0, ctx.distributableProfit, holding, owner.ratio),
       pathGain,
     );
     sec15n2 += deduction;
     deductionAt.set(hopHead.get(hop) as number, deduction);
+    const holdingExact = exactNumberFrac(holding);
+    dividendEcho.set(hopHead.get(hop) as number, {
+      clause2: {
+        income: owner.dividendIncome,
+        corpDistributable: corp.distributableProfit ?? 0,
+        beneficiaryDistributable: ctx.distributableProfit,
+        ...(holdingExact ? { holdingInBeneficiary: holdingExact } : {}),
+        ownerRatio: owner.ratio,
+      },
+    });
   }
 
   const indirectOuts = outs.filter((o) => o.d.kind === "indirect");
@@ -293,6 +312,7 @@ export function buildRecipientRow(r: RcShareholder, recipientPaths: OwnershipPat
       dividendDeduction,
       net: o.gain - dividendDeduction,
       sec14Items: o.items,
+      ...(dividendEcho.has(i) ? { dividend: dividendEcho.get(i) } : {}),
     };
   });
 
