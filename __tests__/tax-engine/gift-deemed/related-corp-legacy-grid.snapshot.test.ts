@@ -18,6 +18,8 @@
  *      probe로 실측(DIFF 0 · 부표4 행이 붙은 관계 2,823건 · ⑨ 음수 0건)한 뒤 새 키를 반영)
  *     (2026-12-13 재기록 — 별지 제10호의3 부표1·2·3 echo `relatedCorpForm.shared.controller`·`ownership` 추가: 이 두 키만 뺀 1,500건 digest가
  *      기존 v2와 byte 동일함을 probe로 실측(DIFF 0 · echo가 붙은 결과 432건 · 그중 ownership이 붙은 334건)한 뒤 새 키를 반영 — v2 digest가 바뀐 것도 정확히 그 432건)
+ *     (2026-12-14 재기록 — 별지 제10호의3 부표5 마 V-11 echo `relations[].hop`(간접 관계의 첫 단계 묶음 키, 표시 전용) 추가: 이 키만 뺀 1,500건 digest가
+ *      기존 v2와 byte 동일함을 probe로 실측(DIFF 0)한 뒤 새 키를 반영 — v2 digest가 바뀐 것은 간접 관계가 있는 574건)
  *
  * 구 스냅샷(`snapshot.json`)은 마스터 85590b0c9의 구 엔진 digest이고, `values.json`은 같은 격자를 변경 직전 엔진(2606702f6)으로
  * 계산한 값(`[총합, ...수증자별 subtotal]`, 차단은 "ERA")이다.

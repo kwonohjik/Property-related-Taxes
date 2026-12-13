@@ -465,7 +465,7 @@ describe("V-14 확인 — 사업연도 종료일 미입력(API 직접 호출): �
   });
 });
 
-describe("V-11 확인 — 한 단계(개인이 직접 보유한 법인)에 간접 관계가 둘 이상일 때 부표5 마 ㉙~㉟ (특성 고정: 값이 아니라 «서식 배치가 모호하다»는 사실)", () => {
+describe("V-11 확정 — 한 단계(개인이 직접 보유한 법인)에 간접 관계가 둘 이상일 때 부표5 마 ㉙~㉟: 묶음 공제를 관계 이익 비율로 나눠 시트마다 서식 산식과 맞춘다", () => {
   // 갑 → A 60% · A → 수혜법인 40% / A → B 50% · B → 수혜법인 40% ⇒ 간접 관계 2개(24% · 12%), 한계보유비율 10%는 작은 관계(12%)에서 먼저 차감
   const input = build(
     [gap(0), corpRow("A", 40), corpRow("B", 40), byung(20)],
@@ -476,21 +476,49 @@ describe("V-11 확인 — 한 단계(개인이 직접 보유한 법인)에 간�
     partnersBC(),
     { distributableProfit: 5_000_000_000 },
   );
-  const rels = calc(input).recipientBreakdown![0].relations!;
+  const res = calc(input);
+  const rels = res.recipientBreakdown![0].relations!;
 
-  it("배당공제 ㉟는 첫 관계 행에만 귀속되고 값은 단계(A) 전체 이익(76,800,000 + 6,400,000)으로 계산돼 있다", () => {
+  it("엔진 값은 그대로다 — 공제는 첫 관계 행에만 묶음 전체 이익(76,800,000 + 6,400,000) 기준 2,311,111, 두 관계 모두 같은 묶음 키(hop)", () => {
     expect(rels.map((x) => [x.gain, x.dividendDeduction])).toEqual([[76_800_000, 2_311_111], [6_400_000, 0]]);
     expect(rels[0].dividend?.clause2).toBeDefined();
     expect(rels[1].dividend).toBeUndefined();
+    expect(rels[0].hop).toBeDefined();
+    expect(rels[1].hop).toBe(rels[0].hop);
   });
 
-  it("그래서 첫 시트의 ㉓(76,800,000)만 서식 산식 ㉚×㉓/{(㉛+㉜×㉝)×㉞}에 넣으면 ㉟가 달라진다(2,133,333 ≠ 2,311,111) — 서식 배치는 확인 필요", () => {
-    const c2 = rels[0].dividend!.clause2!;
-    const holding = c2.holdingInBeneficiary!; // 3/5
-    // ㉚ × ㉓ / ((㉛ + ㉜×㉝) × ㉞)
-    const denomNum = BigInt(c2.corpDistributable) * BigInt(holding.denom) + BigInt(c2.beneficiaryDistributable) * BigInt(holding.numer); // (㉛ + ㉜×㉝) × holding.denom
-    const perRow = (BigInt(c2.income) * BigInt(rels[0].gain) * BigInt(holding.denom) * BigInt(c2.ownerRatio.denom)) / (denomNum * BigInt(c2.ownerRatio.numer));
-    expect(Number(perRow)).toBe(2_133_333);
-    expect(perRow).not.toBe(BigInt(rels[0].dividendDeduction));
+  it("부표5는 ㉟를 관계 이익 비율로 나눈다 — 합계 2,311,111 그대로, 첫 시트 ㉟ 2,133,333(그 시트 ㉓로 낸 서식 산식 값)·둘째 시트 ㉟ 177,778, ㊳ = ㉓ − ㉟", () => {
+    const m = deriveRcBesshi(res, 0);
+    const rows = m.sheets.flatMap((sh) => sh.schedule5.indirects);
+    expect(rows.map((x) => [x.gainIndirect, x.dividend2?.deduction, x.netIndirect])).toEqual([
+      [76_800_000, 2_133_333, 74_666_667],
+      [6_400_000, 177_778, 6_222_222],
+    ]);
+    expect(rows.reduce((a, x) => a + (x.dividend2?.deduction ?? 0), 0)).toBe(2_311_111);
+    // 둘째 시트에도 ㉚㉛㉜㉝㉞(입력 구성값)이 첫 시트와 같게 실린다
+    expect(rows[1].dividend2).toMatchObject({ income: rows[0].dividend2!.income, corpDistributable: rows[0].dividend2!.corpDistributable });
+    // 서식 산식 ㉚×㉓/{(㉛+㉜×㉝)×㉞}를 시트 ㉓로 낸 값과 1원 안에서 같다
+    const c2 = res.recipientBreakdown![0].relations![0].dividend!.clause2!; // 엔진 echo(정확 분수)
+    const holding = c2.holdingInBeneficiary!;
+    const denom = BigInt(c2.corpDistributable) * BigInt(holding.denom) + BigInt(c2.beneficiaryDistributable) * BigInt(holding.numer);
+    for (const x of rows) {
+      const formula = Number((BigInt(c2.income) * BigInt(x.gainIndirect!) * BigInt(holding.denom) * BigInt(c2.ownerRatio.denom)) / (denom * BigInt(c2.ownerRatio.numer)));
+      expect(Math.abs((x.dividend2?.deduction ?? 0) - formula)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("본표 ㉑·㉒·부표5 ㊴(합계)는 바뀌지 않는다", () => {
+    const m = deriveRcBesshi(res, 0);
+    expect(m.main!.total).toBe(res.recipientBreakdown![0].subtotal);
+    expect(m.main!.indirect!.dividendDeduction).toBe(2_311_111);
+    expect(m.main!.indirect!.value).toBe(76_800_000 + 6_400_000 - 2_311_111);
+    expect(m.sheets.at(-1)!.schedule5.subtotal).toBe(res.recipientBreakdown![0].subtotal);
+  });
+
+  it("옛 결과(hop 없음)는 그대로 — 첫 관계 행에 전액", () => {
+    const old = JSON.parse(JSON.stringify(res)) as DeemedGiftResult;
+    for (const x of old.recipientBreakdown![0].relations!) delete (x as { hop?: number }).hop;
+    const rows = deriveRcBesshi(old, 0).sheets.flatMap((sh) => sh.schedule5.indirects);
+    expect(rows.map((x) => x.dividend2?.deduction)).toEqual([2_311_111, undefined]);
   });
 });

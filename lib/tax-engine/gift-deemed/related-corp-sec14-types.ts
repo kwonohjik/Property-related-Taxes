@@ -200,4 +200,9 @@ export interface RcRelationRow {
   salesRows?: RcSalesRowEcho[];
   /** ⑮ 배당공제 구성값 — 배당소득이 있는 관계에만. 옛 저장 결과에는 없다 */
   dividend?: RcDividendEcho;
+  /**
+   * 간접 관계의 «수증자가 직접 보유한 법인»(첫 단계) 묶음 키 — 같은 값이면 같은 묶음. 표시 전용 echo(별지 제10호의3 부표5 마 ㉙~㉟를
+   * 묶음 안 관계별로 나눌 때만 쓴다). 직접 관계·`sec13Excluded` 관계는 없다. 옛 저장 결과에는 없다.
+   */
+  hop?: number;
 }
