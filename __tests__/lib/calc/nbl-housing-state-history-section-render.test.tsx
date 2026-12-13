@@ -211,7 +211,7 @@ describe("미리보기 구간표 · 고지", () => {
     expect(id("nbl-state-history-preview-row-2")).toBeNull();
     expect(text("nbl-state-history-preview-row-0")).toContain("없음(나대지)");
     expect(text("nbl-state-history-preview-row-1")).toContain("결과 계산 후 확정");
-    expect(text("nbl-state-history-preview-total")).toContain("3,651일");
+    expect(text("nbl-state-history-preview-total")).toContain("3,652일");
     expect(document.body.textContent).toContain("재산세 구분 · 배율 판정");
   });
 

@@ -115,12 +115,12 @@ describe("⑤ 술어 — effectiveOtherHasBuildingOf · nblOtherBuildingToggleHi
 describe("⑤ 미리보기 — M12(건물 불변 · 별도합산 → 종합합산 2022-06-01)", () => {
   const m12 = (over: Partial<AssetForm> = {}) => buildStateHistoryPreview(asset({ nblOtherStateEvents: [tax("2022-06-01", "separate")], ...over }), "2024-01-01");
 
-  it("구간 2개 · 3,072일(별도합산 충족) + 579일(꼬리) = 소유기간 3,651일 · 변경 전 구간의 구분은 사건의 직전 구분", () => {
+  it("구간 2개 · 3,072일(별도합산 충족) + 580일(꼬리 — 양도일 포함) = 소유기간 3,652일 · 변경 전 구간의 구분은 사건의 직전 구분", () => {
     const p = m12()!;
     expect(p.rows).toHaveLength(2);
     expect(p.rows[0]).toMatchObject({ start: "2014-01-02", lastDay: "2022-05-31", days: 3072, hasBuilding: true, propertyTaxType: "separate", isTail: false, meetsBuildingRequirement: true });
-    expect(p.rows[1]).toMatchObject({ start: "2022-06-01", lastDay: "2023-12-31", days: 579, hasBuilding: true, propertyTaxType: "comprehensive", isTail: true, meetsBuildingRequirement: null });
-    expect(p.totalDays).toBe(3651);
+    expect(p.rows[1]).toMatchObject({ start: "2022-06-01", lastDay: "2024-01-01", days: 580, hasBuilding: true, propertyTaxType: "comprehensive", isTail: true, meetsBuildingRequirement: null });
+    expect(p.totalDays).toBe(3652);
     expect(p.hasBuildingAtTransfer).toBe(true);
   });
   it("tax-only 이력의 미리보기 — E3-1b 의도된 반전: 토글 off(건축물 없는 구간의 구분 변경)여도 그려진다 · 나대지 선언이므로 변경 전 구간은 근거 없는 별도합산 → 종합합산(접힘)", () => {
@@ -154,7 +154,7 @@ describe("⑤ 미리보기 — M12(건물 불변 · 별도합산 → 종합합�
   it("UV-5 클립: 사건일 ≤ 소유 첫날이면 앞 구간 0일을 버린다 — 첫 행이 소유 첫날에서 시작", () => {
     const p = buildStateHistoryPreview(asset({ acquisitionDate: "2023-12-30", nblOtherStateEvents: [tax("2023-12-31", "separate")] }), "2024-01-01")!;
     expect(p.rows).toHaveLength(1);
-    expect(p.rows[0]).toMatchObject({ start: "2023-12-31", days: 1, isTail: true });
+    expect(p.rows[0]).toMatchObject({ start: "2023-12-31", days: 2, isTail: true });
   });
 });
 

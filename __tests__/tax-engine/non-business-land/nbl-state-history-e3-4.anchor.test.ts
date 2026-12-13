@@ -109,11 +109,11 @@ describe("E3e-1 echo — `periodEvaluation.vacantLot`(R-3 최상위) · 구간 `
     expect(j.periodEvaluation?.vacantLot?.houseOwnedDays).toBe(0);
   });
 
-  it("H4: 나지 2구간(2,190 + 214)이 병합 없이 두 구간으로 — 구간표 건물 구간(1,248일)에는 vacantLotDays 키가 없다", () => {
+  it("H4: 나지 2구간(2,190 + 215 — 꼬리는 양도일 포함)이 병합 없이 두 구간으로 — 구간표 건물 구간(1,248일)에는 vacantLotDays 키가 없다", () => {
     const j = judge(fromRaw(e3eRowRaw(row("H4"))));
-    expect(j.periodEvaluation?.vacantLot?.intervals.map((i) => i.days)).toEqual([2190, 214]);
+    expect(j.periodEvaluation?.vacantLot?.intervals.map((i) => i.days)).toEqual([2190, 215]);
     const rows = j.periodEvaluation!.stateHistory!.intervals;
-    expect(rows.map((x) => x.vacantLotDays)).toEqual([2190, undefined, 214]);
+    expect(rows.map((x) => x.vacantLotDays)).toEqual([2190, undefined, 215]);
   });
 });
 
@@ -179,26 +179,26 @@ describe("E3e-1 고지 — Q-5 (가) 변형 대체 · T-4 · D-2", () => {
 });
 
 describe("E3e-1 불변 경계 — H1 회귀 가드(T-1·P-8) · 일수 중복 제거(X2·V-8) · 호 없음", () => {
-  it("H1: 건물 구간(2014-01-02~2023-06-01 종합합산)은 13호 구간이 아니다 — 비사업용 유지 · 사업용 214일(꼬리)", () => {
+  it("H1: 건물 구간(2014-01-02~2023-06-01 종합합산)은 13호 구간이 아니다 — 비사업용 유지 · 사업용 215일(꼬리 — 양도일 포함)", () => {
     const j = judge(fromRaw(e3eRowRaw(row("H1"))));
-    expect([j.isNonBusinessLand, j.effectiveBusinessDays]).toEqual([true, 214]);
-    expect(j.periodEvaluation?.vacantLot?.intervals.map((i) => i.days)).toEqual([214]);
+    expect([j.isNonBusinessLand, j.effectiveBusinessDays]).toEqual([true, 215]);
+    expect(j.periodEvaluation?.vacantLot?.intervals.map((i) => i.days)).toEqual([215]);
   });
 
-  it("X2: 신축 앞 나지 구간을 E3-1b 선언(accepted)과 13호가 둘 다 사업용으로 선언해도 일수는 1배다(3,651 — 합집합)", () => {
+  it("X2: 신축 앞 나지 구간을 E3-1b 선언(accepted)과 13호가 둘 다 사업용으로 선언해도 일수는 1배다(3,652 — 합집합)", () => {
     const j = judge(fromRaw(e3eRowRaw(row("X2"))));
-    expect(j.effectiveBusinessDays).toBe(3651);
+    expect(j.effectiveBusinessDays).toBe(3652);
     expect(j.effectiveBusinessDays).toBeLessThanOrEqual(j.totalOwnershipDays);
     const rows = j.periodEvaluation!.stateHistory!.intervals;
     expect(rows[0].basisOutcome).toBe("accepted");
     expect(rows[0].vacantLotDays).toBe(rows[0].days); // 13호도 같은 구간을 센다 — 대체가 아니라 합집합
   });
 
-  it("호만 바꾼 대조: H2에서 13호 → 호 없음이면 현행 값(꼬리 214 · N) — 13호 선택이 이제 효과가 있다", () => {
+  it("호만 바꾼 대조: H2에서 13호 → 호 없음이면 현행 값(꼬리 215 · N) — 13호 선택이 이제 효과가 있다", () => {
     const on = judge(fromRaw(e3eRowRaw(row("H2"))));
     const off = judge(fromRaw({ ...e3eRowRaw(row("H2")), nblOtherRelatedBusinessType: "none" }));
-    expect([on.isNonBusinessLand, on.effectiveBusinessDays]).toEqual([false, 3651]);
-    expect([off.isNonBusinessLand, off.effectiveBusinessDays]).toEqual([true, 214]);
+    expect([on.isNonBusinessLand, on.effectiveBusinessDays]).toEqual([false, 3652]);
+    expect([off.isNonBusinessLand, off.effectiveBusinessDays]).toEqual([true, 215]);
   });
 });
 
@@ -211,7 +211,7 @@ describe("E3e-2 세대 주택 소유 기간 — 행을 읽는 경로 · 읽지 �
       expect(j.periodEvaluation?.stateHistory, id).toBeUndefined();
     }
     const w2 = judge(fromRaw(e3eRowRaw(row("W2")))).periodEvaluation!.vacantLot!;
-    expect(w2.intervals.map((i) => i.days)).toEqual([2190]);
+    expect(w2.intervals.map((i) => i.days)).toEqual([2191]); // W2는 주택 취득 2020-01-02(임계선 쌍 +1일 이동) → 무주택 [소유 첫날, 2020-01-02) = 2,191일
     expect(w2.houseOwnedDays).toBe(1461);
   });
 
@@ -251,9 +251,12 @@ describe("E3e-2 세대 주택 소유 기간 — 행을 읽는 경로 · 읽지 �
   });
 
   it("종료일 빈칸 = 양도일까지(D-7): W5b(종료일 = 양도일 명시)는 W2(빈칸)와 같은 값", () => {
-    const a = judge(fromRaw(e3eRowRaw(row("W2"))));
+    // 표 W2는 임계선 쌍으로 시작일이 2020-01-02로 옮겨졌고 W5b는 2020-01-01 그대로다 — 같은 시작일(2020-01-01)·종료일 빈칸으로 맞춰 비교한다.
+    const a = judge(fromRaw({ ...e3eRowRaw(row("W2")), nblOtherHouseholdHousePeriods: [{ startDate: "2020-01-01" }] }));
     const b = judge(fromRaw(e3eRowRaw(row("W5b"))));
     expect([b.isNonBusinessLand, b.effectiveBusinessDays]).toEqual([a.isNonBusinessLand, a.effectiveBusinessDays]);
+    // 독립 계산: 소유 (2014-01-01, 2024-01-01] 3,652일 − 주택 소유 2020-01-01~2024-01-01(양도일 포함) 1,462일 = 무주택 2,190일
+    expect(b.effectiveBusinessDays).toBe(2190);
   });
 
   it("행이 겹쳐도 병합된다(엔진 병합) — 같은 행 두 번 = 한 번 · 소유기간 앞에서 시작한 행은 잘린다", () => {
@@ -271,10 +274,10 @@ describe("E3e-2 세대 주택 소유 기간 — 행을 읽는 경로 · 읽지 �
     expect(withGrace.isNonBusinessLand).toBe(false);
   });
 
-  it("행 + 이력 `changed`: X1 — 행은 이력 구간 leaf에서도 같은 무주택 기간으로 읽는다(주택 소유 2023-01-01~ → 꼬리 나지 214일 제외)", () => {
+  it("행 + 이력 `changed`: X1 — 행은 이력 구간 leaf에서도 같은 무주택 기간으로 읽는다(주택 소유 2023-01-01~ → 꼬리 나지 215일 제외)", () => {
     const j = judge(fromRaw(e3eRowRaw(row("X1"))));
     expect(j.periodEvaluation?.vacantLot?.intervals.map((i) => i.days)).toEqual([2190]);
-    expect(j.periodEvaluation?.vacantLot?.houseOwnedDays).toBe(365); // 2023-01-01 ~ 2024-01-01
+    expect(j.periodEvaluation?.vacantLot?.houseOwnedDays).toBe(366); // 2023-01-01 ~ 양도일 2024-01-01(양 끝 포함)
   });
 });
 

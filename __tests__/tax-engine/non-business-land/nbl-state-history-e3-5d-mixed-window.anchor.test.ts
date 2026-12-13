@@ -168,7 +168,7 @@ describe("E3f-3 High-1 B — 엔진 raw → 판정·세액: 개시일 경계 표
     expect(N).toBe(275_800_000);
   });
 
-  // [개시일, 두 창?, 유효 사업용 일수, 비사업용?, 세액] — 종료일 2025-03-31 · 소유 2,893일
+  // [개시일, 두 창?, 유효 사업용 일수, 비사업용?, 세액] — 종료일 2025-03-31 · 소유 2,894일
   it.each([
     ["2023-09-02", false, 2102, false, B],
     ["2023-09-03", true, 2101, false, B],
@@ -177,7 +177,7 @@ describe("E3f-3 High-1 B — 엔진 raw → 판정·세액: 개시일 경계 표
   ] as const)("개시 %s → 두 창 %s · 유효 %i일 · 비사업용 %s · 세액 %i (오라클 합집합 일치)", (from, apart, eff, nonBiz, tax) => {
     const raw = row(S, PU(from, "2025-03-31"));
     const j = judge(raw);
-    expect(j.totalOwnershipDays).toBe(2893);
+    expect(j.totalOwnershipDays).toBe(2894);
     expect(j.effectiveBusinessDays).toBe(eff);
     expect(j.isNonBusinessLand).toBe(nonBiz);
     expect(taxRaw(raw)).toBe(tax);

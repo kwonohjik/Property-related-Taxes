@@ -14,6 +14,7 @@ import { houseOwnedDaysIn } from "@/lib/tax-engine/non-business-land/other-land-
 import { vacantLotBusinessIntervals } from "@/lib/tax-engine/non-business-land/other-land-vacant-lot-history";
 import type { DateInterval } from "@/lib/tax-engine/non-business-land/types";
 import { getOwnershipStart } from "@/lib/tax-engine/non-business-land/utils/period-math";
+import { getPeriodEnd } from "@/lib/tax-engine/non-business-land/utils/period-math";
 import { differenceInDays } from "@/lib/tax-engine/utc-date";
 import { buildStateHistoryPreview } from "./nbl-other-state-history-preview";
 import { housePriorHistoryIgnoredOf } from "./nbl-other-state-history-read";
@@ -42,7 +43,10 @@ export function buildVacantLotHouseholdPreview(asset: AssetForm, transferDate: s
   const rows = asset.nblOtherHouseholdHousePeriods ?? [];
   if (!acq || !transfer || rows.length === 0 || householdHousePeriodIssue(rows, { transferDate })) return null;
   // ⑭와 같다 — 종료일 비움 = 양도일까지(엔진이 소유기간으로 자른다).
-  const houseOwned: DateInterval[] = rows.map((r) => ({ start: toOptionalDate(r.startDate)!, end: (r.endDate ? toOptionalDate(r.endDate) : undefined) ?? transfer }));
+  const houseOwned: DateInterval[] = rows.map((r) => {
+    const end = (r.endDate ? toOptionalDate(r.endDate) : undefined) ?? transfer;
+    return { start: toOptionalDate(r.startDate)!, end: end.getTime() === transfer.getTime() ? getPeriodEnd(transfer) : end };
+  });
   const landArea = parseFloat((asset.acquisitionArea ?? "").replace(/,/g, "")) || 0;
 
   // 이력을 엔진이 읽는 상태(`changed` ∧ 의제·부분 면적 아님)에서 사건이 아직 미완성·결함이면 구간을 못 만든다 — 다른 경로 값을 «예상»이라며 보이지 않는다.
@@ -60,7 +64,7 @@ export function buildVacantLotHouseholdPreview(asset: AssetForm, transferDate: s
   }
   // 이력을 쓰지 않는 경로 — 소유기간의 끝은 양도일 의제 사유가 있으면 의제일(엔진 `getPeriodJudgmentDate`와 같은 값).
   const deemedEnd = stateHistoryDeemedBlocksOf(asset) ? toOptionalDate(asset.nblDeemedTransferDate) : undefined;
-  const ownership: DateInterval = { start: getOwnershipStart(acq), end: deemedEnd ?? transfer };
+  const ownership: DateInterval = { start: getOwnershipStart(acq), end: getPeriodEnd(deemedEnd ?? transfer) };
   if (ownership.end.getTime() <= ownership.start.getTime()) return null;
   return {
     scope: "whole_period",

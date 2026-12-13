@@ -182,7 +182,7 @@ describe("⑤ 미리보기 — 엔진 leaf 그대로", () => {
     expect(buildRevenuePeriodPreview({ ...base, nblRevenuePeriodOn: false }, T)).toBeNull();
     const p = buildRevenuePeriodPreview(base, T)!;
     expect(p.years.map((y) => [y.taxYear, y.source, y.known, y.pass])).toEqual([[2022, "row", true, true], [2023, "prior", true, true], [2024, "current", true, true]]);
-    expect(p.operatingDays).toBe(577);
+    expect(p.operatingDays).toBe(578);
   });
   it("행이 비면 모름(불통과) — 자동 채움·가정값 없음", () => {
     const p = buildRevenuePeriodPreview(asset({ nblRevenueCurrentBusinessStartDate: "2022-12-01", nblRevenueCurrentRevenue: "2600000", nblRevenueCurrentLandValue: "100000000" }), T)!;

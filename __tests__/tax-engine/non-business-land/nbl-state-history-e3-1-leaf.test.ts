@@ -10,6 +10,7 @@ import { expect } from "vitest";
 import { E3_ROWS } from "@/__tests__/tax-engine/_helpers/nbl-state-history-e3-1-table";
 import { type E3Row } from "@/__tests__/tax-engine/_helpers/nbl-state-history-e3-1-table";
 import { dayDate } from "@/__tests__/tax-engine/_helpers/nbl-state-history-day-table";
+import { nextDay } from "@/__tests__/tax-engine/_helpers/nbl-state-history-day-table";
 import { STATE_EVENT_KIND_LABEL } from "@/lib/tax-engine/non-business-land/other-land-state-history";
 import { deriveOtherLandStateIntervals } from "@/lib/tax-engine/non-business-land/other-land-state-history";
 import { effectiveOtherHasBuilding } from "@/lib/tax-engine/non-business-land/other-land-state-history";
@@ -38,8 +39,15 @@ function tailOf(row: E3Row) {
   return { hasBuilding, propertyTaxType: row.tail };
 }
 
+/** 표의 `transfer`는 양도일 — leaf는 소유기간의 반열린 끝(양도일 다음날)을 받는다. */
 function derive(row: E3Row) {
-  return deriveOtherLandStateIntervals(eventsOf(row), getOwnershipStart(dayDate(row.acq ?? "2014-01-01")), dayDate(row.transfer ?? T), tailOf(row));
+  return deriveOtherLandStateIntervals(eventsOf(row), getOwnershipStart(dayDate(row.acq ?? "2014-01-01")), nextDay(row.transfer ?? T), tailOf(row));
+}
+
+/** 표 `biz`의 «양도일까지»(`end === transfer`)는 양도일 당일 포함 — 반열린 끝으로는 양도일 다음날이다. */
+function bizOf(row: E3Row): Array<readonly [string, string]> {
+  const transfer = row.transfer ?? T;
+  return row.biz.map(([a, b]) => [a, b === transfer ? iso(nextDay(transfer)) : b] as const);
 }
 
 /** 인접 구간을 이어 붙여 정규화(반열린 `[start, end)`). */
@@ -64,7 +72,7 @@ describe("E3-1a leaf — §5 21행: 사건 → 구간 → 사업용 구간이 �
     const t = tailOf(row);
     const coreBusiness = t.hasBuilding && t.propertyTaxType !== "comprehensive";
     const biz = stateHistoryBusinessIntervals(intervals, { isBusiness: coreBusiness }).map((p) => [iso(p.start), iso(p.end)] as const);
-    expect(normalize(biz)).toEqual(normalize(row.biz));
+    expect(normalize(biz)).toEqual(normalize(bizOf(row)));
   });
 });
 
@@ -73,14 +81,14 @@ describe("E3-1a leaf — derive: Before 사슬 · 건축물 상태 replay", () =
     const iv = derive(E3_ROWS.find((r) => r.id === "T1")!);
     expect(iv.map((i) => [iso(i.start), iso(i.end), i.hasBuilding, i.propertyTaxType])).toEqual([
       ["2014-01-02", "2022-06-01", true, "separate"],
-      ["2022-06-01", "2024-01-01", true, "comprehensive"],
+      ["2022-06-01", "2024-01-02", true, "comprehensive"],
     ]);
   });
 
   it("T6: 구분 변경 3건 → 구간 4개 — 각 구간의 구분 = 그 구간을 닫는 사건의 Before(비과세 → 분리과세 → 별도합산), 꼬리는 입력(종합합산)", () => {
     const iv = derive(E3_ROWS.find((r) => r.id === "T6")!);
     expect(iv.map((i) => [iso(i.end), i.propertyTaxType])).toEqual([
-      ["2016-01-01", "exempt"], ["2018-01-01", "special_sum"], ["2021-01-01", "separate"], ["2024-01-01", "comprehensive"],
+      ["2016-01-01", "exempt"], ["2018-01-01", "special_sum"], ["2021-01-01", "separate"], ["2024-01-02", "comprehensive"],
     ]);
     expect(iv.every((i) => i.hasBuilding)).toBe(true);
   });
@@ -90,7 +98,7 @@ describe("E3-1a leaf — derive: Before 사슬 · 건축물 상태 replay", () =
     expect(iv.map((i) => [iso(i.end), i.hasBuilding, i.propertyTaxType])).toEqual([
       ["2019-01-01", true, "separate"],
       ["2021-01-01", true, "comprehensive"],
-      ["2024-01-01", false, "comprehensive"],
+      ["2024-01-02", false, "comprehensive"],
     ]);
   });
 
@@ -99,7 +107,7 @@ describe("E3-1a leaf — derive: Before 사슬 · 건축물 상태 replay", () =
     expect(iv.map((i) => [iso(i.end), i.hasBuilding, i.propertyTaxType])).toEqual([
       ["2019-01-01", false, "comprehensive"],
       ["2022-06-01", true, "separate"],
-      ["2024-01-01", true, "comprehensive"],
+      ["2024-01-02", true, "comprehensive"],
     ]);
   });
 

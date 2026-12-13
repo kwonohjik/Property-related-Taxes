@@ -13,7 +13,7 @@
  *   3. `closurePremise` — V-7: 규칙 §83의5①10호 «2년 이상 사업에 사용한 토지» 전제(영위 통산 일수).
  *   4. `revenueHistoryInputIssue` — ⑧·⑫ 공용 issue leaf(같은 판정·같은 문구).
  *
- * 날짜 규약: 영위 일수(연환산용)는 **초일산입**(양도연도는 양도일 포함 — 현행 `deriveBusinessDays`), 사업용 구간은 **반열린** `[start, end)`(양도일 제외 — `meetsPeriodCriteria`).
+ * 날짜 규약: 영위 일수(연환산용)는 **초일산입**(양도연도는 양도일 포함 — 현행 `deriveBusinessDays`), 사업용 구간은 **반열린** `[start, end)`(끝 = 양도일 다음 날 — `meetsPeriodCriteria`).
  * 개시일 = 처음 영업한 날 · 폐업일 = 영업을 하지 않게 된 첫날(휴업·폐업·이전). 소유 시작은 취득일(연환산 일수 — 현행 `deriveCurrentBusinessDays`와 같음)·구간은 취득일 다음 날.
  */
 import { toOptionalDate } from "@/lib/api/date-coerce";
@@ -31,6 +31,7 @@ import { revenueRowYearDuplicateMessage } from "./nbl-validation-messages";
 import { revenueRowYearInvalidMessage } from "./nbl-validation-messages";
 import { revenueRowYearTooLateMessage } from "./nbl-validation-messages";
 import { getOwnershipStart } from "./utils/period-math";
+import { getPeriodEnd } from "./utils/period-math";
 import { mergeOverlappingPeriods } from "./utils/period-math";
 import type { DateInterval } from "./types";
 import type { RevenueHistoryInput } from "./revenue-test.types";
@@ -150,13 +151,13 @@ function yearCell(y: number, transferYear: number, rt: RevenueTestInput, rows: R
 }
 
 /**
- * 영위 기간 → 연도별 수입금액비율 판정 → 사업용 구간. `revenueTest`가 업종을 정하고(`businessType`) T·T−1 칸을 준다. 소유기간 창 = `[취득일 다음 날, 양도일)`.
+ * 영위 기간 → 연도별 수입금액비율 판정 → 사업용 구간. `revenueTest`가 업종을 정하고(`businessType`) T·T−1 칸을 준다. 소유기간 창 = `[취득일 다음 날, 양도일 다음 날)`(양도일 산입 — 영 §168의6).
  *
  * 연도 y의 비율②에 쓰는 직전(y−1)은 **그 해에 영위일이 있고 입력이 갖춰졌을 때만** 쓴다 — 영위하지 않은 해의 칸·행은 읽지 않는다(폐업 후 남은 값이 닿지 않게).
  * 연환산 영위일수는 `currentBusinessDays`·`priorBusinessDays`를 **날짜에서 파생한 값**으로 덮는다(직접 입력한 직전 영위일수는 ON에서 쓰지 않는다).
  */
 export function evaluateRevenueHistory(history: RevenueHistoryInput, rt: RevenueTestInput, acquisitionDate: Date, transferDate: Date): RevenueHistoryEvaluation {
-  const window: DateInterval = { start: getOwnershipStart(acquisitionDate), end: transferDate };
+  const window: DateInterval = { start: getOwnershipStart(acquisitionDate), end: getPeriodEnd(transferDate) };
   const range = deriveOperatingRange(history, acquisitionDate, transferDate);
   const transferYear = transferDate.getUTCFullYear();
   const rows = new Map(history.rows.map((r) => [r.taxYear, r] as const)); // T·T−1 연도는 `yearCell`이 행을 보지 않고 기존 당해·직전 칸을 쓴다

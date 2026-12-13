@@ -87,8 +87,8 @@ describe("E2 route 관통 — 엔진 §6 «일 단위» 열 전 행(단건): 입
 });
 
 describe("E2 route 관통 — 다건·축 B 지분·이월과세 배제 입구", () => {
-  const M1 = E2_ROWS.find((r) => r.id === "M1")!; // 철거 후 나대지 → 사업용(2,556/3,651) · 이력 없으면 비사업용
-  const M6 = E2_ROWS.find((r) => r.id === "M6")!; // 신축 직후 → 비사업용(214/3,651) · 이력 없으면 사업용
+  const M1 = E2_ROWS.find((r) => r.id === "M1")!; // 철거 후 나대지 → 사업용(2,556/3,652) · 이력 없으면 비사업용
+  const M6 = E2_ROWS.find((r) => r.id === "M6")!; // 신축 직후 → 비사업용(215/3,652) · 이력 없으면 사업용
 
   it("다건 route(`multi/route-property-input.ts`): 같은 폼이 단건과 같은 판정·세액으로 이력에 닿는다", async () => {
     for (const row of [M1, M6]) {
@@ -128,11 +128,11 @@ describe("E2 route 관통 — 다건·축 B 지분·이월과세 배제 입구",
     expect(res.status, JSON.stringify(json).slice(0, 500)).toBe(200);
     const props = json.data.aggregated.properties as Loose[];
     const details = props.map((p) => p.nonBusinessLandJudgmentDetail);
-    // 지분1(취득 2014-01-01): 철거 2021-01-01 전 건축물(별도합산) 2,556일 → 사업용 · 지분2(취득 2021-06-01): 철거가 소유 전이라 클립 → 전 구간 나대지 0/943 → 비사업용
+    // 지분1(취득 2014-01-01): 철거 2021-01-01 전 건축물(별도합산) 2,556일 → 사업용 · 지분2(취득 2021-06-01): 철거가 소유 전이라 클립 → 전 구간 나대지 0/944 → 비사업용
     expect(details.map((d) => d?.periodEvaluation?.basis)).toEqual(["state_history", "state_history"]);
     expect(details.map((d) => [d?.isNonBusinessLand, d?.effectiveBusinessDays, d?.totalOwnershipDays])).toEqual([
-      [false, 2556, 3651],
-      [true, 0, 943],
+      [false, 2556, 3652],
+      [true, 0, 944],
     ]);
   });
 
@@ -169,7 +169,7 @@ describe("E2 route 관통 — 다건·축 B 지분·이월과세 배제 입구",
       expect(r.status, JSON.stringify(r.json).slice(0, 400)).toBe(200);
       expect(r.result.carryoverTaxationDetail).toMatchObject({ adoptedScenario: "B", exclusionReason: "period_exceeded" });
       // 시나리오 B의 NBL은 `IfCarryoverExcluded` 입력(수증일 기산)이다 — 이력이 그 입력에도 실렸으면 670일, 못 실렸으면(P-9) 전 구간 나대지 0일.
-      expect(r.nbl?.totalOwnershipDays).toBe(4111); // 2013-03-02 ~ 2024-06-03
+      expect(r.nbl?.totalOwnershipDays).toBe(4112); // 2013-03-02 ~ 2024-06-03(양도일 포함)
       expect(r.nbl?.effectiveBusinessDays).toBe(670); // 2013-03-02 ~ 2015-01-01
       expect(r.nbl?.isNonBusinessLand).toBe(true);
       expect(r.result.totalTax).toBe(control.result.totalTax);
@@ -181,8 +181,8 @@ describe("E2 route 관통 — 다건·축 B 지분·이월과세 배제 입구",
       const r = await runSingle(asCarryover(carry("2022-03-01", "2000-01-01", { giftDateValuation: "900000000" }), ev));
       expect(r.status, JSON.stringify(r.json).slice(0, 400)).toBe(200);
       expect(r.result.carryoverTaxationDetail?.adoptedScenario).toBe("A");
-      // 2000-01-02 ~ 2023-01-01 건축물(별도합산) 8,400일 사업용 · 철거 후 나대지 519일 → 직전 5년 비사업 519 ≤ 730 → 사업용
-      expect(r.nbl?.totalOwnershipDays).toBe(8919);
+      // 2000-01-02 ~ 2023-01-01 건축물(별도합산) 8,400일 사업용 · 철거 후 나대지 520일(양도일 포함) → 직전 5년 비사업 520 ≤ 730 → 사업용
+      expect(r.nbl?.totalOwnershipDays).toBe(8920);
       expect(r.nbl?.effectiveBusinessDays).toBe(8400);
       expect(r.nbl?.isNonBusinessLand).toBe(false);
     });
@@ -273,13 +273,13 @@ describe("E2 ⑫ — 직접 API 계약: `changed`일 때만 400 · `\"\"`·미�
 
 describe("E2 ⑫⑭ — hasBuilding 파생: `changed`이면 숨은 토글이 사건과 모순돼도 사건이 이긴다 (V-19 · P-15)", () => {
   const M6 = E2_ROWS.find((r) => r.id === "M6")!;
-  it("신축으로 끝나는데 raw 토글이 «건축물 없음»: 사건대로 «건축물 있음(별도합산 배율 이내)» 꼬리 — M6과 같은 판정(비사업용 214/3,651) · 토글을 그대로 읽었다면 나대지로 보아 별도합산이 무너진다", async () => {
+  it("신축으로 끝나는데 raw 토글이 «건축물 없음»: 사건대로 «건축물 있음(별도합산 배율 이내)» 꼬리 — M6과 같은 판정(비사업용 215/3,652) · 토글을 그대로 읽었다면 나대지로 보아 별도합산이 무너진다", async () => {
     const r = await runSingle(formOf(M6), (raw) => {
       raw.nblOtherHasBuilding = false;
     });
     expect(r.status, JSON.stringify(r.json).slice(0, 300)).toBe(200);
     expect(r.nbl?.isNonBusinessLand).toBe(true);
-    expect(r.nbl?.effectiveBusinessDays).toBe(214);
+    expect(r.nbl?.effectiveBusinessDays).toBe(215);
     const echo = r.nbl?.periodEvaluation?.stateHistory?.intervals as Loose[];
     expect(echo.map((i) => i.hasBuilding)).toEqual([false, true]);
   });

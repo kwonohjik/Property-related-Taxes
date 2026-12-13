@@ -28,6 +28,7 @@ import { resolveDeemedRentRate } from "../data/nbl-deemed-rent-rate";
 import { demolishedAreaClauseApplies } from "../data/nbl-historical-values-era";
 import { getZoneAreaMultiplier } from "../local-tax-zone-multiplier";
 import { demolishedOnForEngine } from "./demolished-input-issue";
+import { getPeriodEnd } from "./utils/period-math";
 import { propertyTaxBasisOptions, requiresDemolishedFloorArea, type PropertyTaxBasis } from "./property-tax-basis";
 import type { FactoryEntityType } from "../factory-employee-sports-standard";
 import { consumesHousingStateHistory } from "./land-category";
@@ -419,7 +420,10 @@ export function buildHouseholdHousePeriods(a: Record<string, unknown>, relatedBu
     const start = parseDate(asString(row.startDate));
     if (!start) return [];
     const endRaw = asString(row.endDate);
-    return [{ start, end: endRaw ? (parseDate(endRaw) ?? transferDate) : transferDate }];
+    // 종료일 빈칸·양도일 명시 = 양도일까지 소유 — 양도일 당일을 센다(말일산입 · 영 §168의6)이므로 반열린 끝은 양도일 다음 날.
+    const untilTransfer = getPeriodEnd(transferDate);
+    const end = endRaw ? parseDate(endRaw) : undefined;
+    return [{ start, end: !end || end.getTime() === transferDate.getTime() ? untilTransfer : end }];
   });
   return rows.length > 0 ? rows : undefined;
 }

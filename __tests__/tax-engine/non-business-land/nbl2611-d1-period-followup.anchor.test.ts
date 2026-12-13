@@ -73,17 +73,17 @@ describe("Q-3a — 주택부수토지 배율 초과분에 유예만 반영", () 
   });
 
   it("HG-3: 경계 — 양도일 직전 3년 중 유예 730일 → 사업용 · 729일 → 비사업용 (§168의6 1호 나목 「직전 3년 중 1년(365일) 초과」)", () => {
-    const at730 = judgeNonBusinessLand(housing({ gracePeriods: [grace("2022-01-01", "2024-01-01")] }), R);
+    const at730 = judgeNonBusinessLand(housing({ gracePeriods: [grace("2022-01-02", "2024-01-01")] }), R);
     expect(at730.gracePeriodDays).toBe(730);
     expect(at730.isNonBusinessLand).toBe(false);
-    const at729 = judgeNonBusinessLand(housing({ gracePeriods: [grace("2022-01-02", "2024-01-01")] }), R);
+    const at729 = judgeNonBusinessLand(housing({ gracePeriods: [grace("2022-01-03", "2024-01-01")] }), R);
     expect(at729.gracePeriodDays).toBe(729);
     expect(at729.isNonBusinessLand).toBe(true);
     expect(at729.surcharge.nonBusinessAreaRatio).toBe(0.5); // 면적 안분은 그대로
   });
 
   it("HG-4: 유예가 기간기준을 못 채우면 판정은 그대로이고 echo는 일수·미충족을 사실대로 말한다", () => {
-    const j = judgeNonBusinessLand(housing({ gracePeriods: [grace("2023-01-02", "2024-01-01")] }), R); // 364일
+    const j = judgeNonBusinessLand(housing({ gracePeriods: [grace("2023-01-03", "2024-01-01")] }), R); // 364일(양도일 포함)
     expect(j.isNonBusinessLand).toBe(true);
     expect(j.periodEvaluation?.basis).toBe("state_at_transfer");
     expect(j.periodEvaluation?.graceJudged).toEqual({ gracePeriodDays: 364, totalOwnershipDays: j.totalOwnershipDays, meets: false });
@@ -174,11 +174,11 @@ describe("Q-4 (나) DM-01 — 당해 사업개시일 + 직전 비율② 미통�
   });
 
   it("DM-5: 경계 — 사업 구간이 양도일 직전 3년 중 비사업 365일 이하면 사업용 · 366일이면 비사업용 (§168의6 1호 나목)", () => {
-    // 직전 3년 창 = 양도일 −3년(달력) ~ 양도일. 비사업 일수 = 창 길이 − (양도일 − 개시일).
+    // 직전 3년 창 = 양도일 다음날 −3년(달력) ~ 양도일(양도일 포함 · 민법 §160②). 비사업 일수 = 창 길이 − (양도일 − 개시일 + 1).
     const T = "2024-06-30";
     const win3 = Math.round((d(T).getTime() - d("2021-06-30").getTime()) / 86_400_000);
-    const sOk = minusDays(T, win3 - 365); // 비사업 365일 → 나목 미충족(초과 아님) → 사업용
-    const sNg = minusDays(T, win3 - 366); // 비사업 366일 → 나목 충족 → 가·다목도 충족 → 비사업용
+    const sOk = minusDays(T, win3 - 366); // 비사업 365일 → 나목 미충족(초과 아님) → 사업용
+    const sNg = minusDays(T, win3 - 367); // 비사업 366일 → 나목 충족 → 가·다목도 충족 → 비사업용
     expect(judgeNonBusinessLand(other({ currentBusinessStartDate: d(sOk) } as Partial<RT>), R).isNonBusinessLand).toBe(false);
     expect(judgeNonBusinessLand(other({ currentBusinessStartDate: d(sNg) } as Partial<RT>), R).isNonBusinessLand).toBe(true);
   });

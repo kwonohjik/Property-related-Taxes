@@ -148,7 +148,7 @@ describe("E3b-1 echo — 나대지 구간 선언의 근거 해석(`basisOutcome`
       [false, "comprehensive", false],
       [false, "separate", true], // 꼬리: core가 공지상태 별도합산(V1-A 근거 수용)으로 사업용 판정
     ]);
-    expect(iv.reduce((s, i) => s + i.businessDays, 0)).toBe(2039);
+    expect(iv.reduce((s, i) => s + i.businessDays, 0)).toBe(2040);
   });
 });
 
@@ -286,9 +286,9 @@ describe("E3b-1 Anchor 7 — Q-15 (가′) 교차: core 자체 사업기간(DM-0
     ...extra,
   });
 
-  it("공지상태 선언 구간 [소유 첫날, 2023-01-01) ∪ DM-01 [2022-01-01, 2024-06-30) = 소유기간 전체 3,832 — 겹치는 2022-01-01~2023-01-01(365일)을 두 번 세지 않는다", () => {
+  it("공지상태 선언 구간 [소유 첫날, 2023-01-01) ∪ DM-01 [2022-01-01, 2024-06-30) = 소유기간 전체 3,833 — 겹치는 2022-01-01~2023-01-01(365일)을 두 번 세지 않는다", () => {
     const j = judge(fromRaw(dm01({ nblOtherStateEvents: [{ kind: "tax_type_changed", date: "2023-01-01", propertyTaxTypeBefore: "separate", propertyTaxBasisBefore: "vacant_state", areaWithinLimitBefore: "within" }] })));
-    expect([j.effectiveBusinessDays, j.totalOwnershipDays, j.isNonBusinessLand]).toEqual([3832, 3832, false]);
+    expect([j.effectiveBusinessDays, j.totalOwnershipDays, j.isNonBusinessLand]).toEqual([3833, 3833, false]);
   });
 
   it("선언이 접히면(근거 모름) 나대지 구간은 비사업용이지만 DM-01 구간(개시일 이후)은 사업용으로 센다 — 구간 [소유 첫날, 2023-01-01) 3,286일 중 365일", () => {

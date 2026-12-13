@@ -23,15 +23,15 @@ const roundTrip = (j: NonBusinessLandJudgment) => JSON.parse(JSON.stringify(j)) 
 const STATE_AT_TRANSFER_NOTICE = "nbl-period-state-at-transfer-notice";
 
 describe("⑦ 13호 적용 기간 블록 — echo `vacantLot`", () => {
-  it("X1(이력 경로 · 주택 소유 365일): 13호로 사업용에 센 기간 2,190일 · 제외 365일 · 구간 · 범위 문구(건축물 없던 구간)", () => {
+  it("X1(이력 경로 · 주택 소유 366일 — 양도일 포함): 13호로 사업용에 센 기간 2,190일 · 제외 366일 · 구간 · 범위 문구(건축물 없던 구간)", () => {
     const r = mount(judgeRow("X1"));
-    expect(text(r.getByTestId("nbl-vacant-lot-period-summary"))).toBe("무주택1세대 1필지 나지 (13호)로 사업용에 센 기간 2,190일 · 세대 주택 소유로 제외한 기간 365일");
+    expect(text(r.getByTestId("nbl-vacant-lot-period-summary"))).toBe("무주택1세대 1필지 나지 (13호)로 사업용에 센 기간 2,190일 · 세대 주택 소유로 제외한 기간 366일");
     expect(text(r.getByTestId("nbl-vacant-lot-period-scope"))).toContain("건축물이 없던 구간");
     expect(text(r.getByTestId("nbl-vacant-lot-period-0"))).toBe("2014-01-02 ~ 2019-12-31 2,190일");
   });
   it("W2(이력 OFF + 행): 블록이 보이고(소유기간 중 무주택 기간) «양도일 현재 상태를 소유기간 전체에 적용» 거짓 안내는 없다(V-10)", () => {
     const r = mount(judgeRow("W2"));
-    expect(text(r.getByTestId("nbl-vacant-lot-period-summary"))).toContain("2,190일 · 세대 주택 소유로 제외한 기간 1,461일");
+    expect(text(r.getByTestId("nbl-vacant-lot-period-summary"))).toContain("2,191일 · 세대 주택 소유로 제외한 기간 1,461일");
     expect(text(r.getByTestId("nbl-vacant-lot-period-scope"))).toBe("소유기간 가운데 세대가 주택을 소유하지 않은 기간입니다.");
     expect(r.queryByTestId(STATE_AT_TRANSFER_NOTICE)).toBeNull();
     expect(r.container.textContent).not.toContain("양도일 현재의 이용 상태를 소유기간 전체에 적용");
@@ -58,10 +58,10 @@ describe("⑦ 구간표 «재산세 구분» 접미 — echo `vacantLotDays`", (
     expect(text(r.getByTestId("nbl-state-history-interval-0-vacant-lot"))).toBe("· 무주택1세대 1필지 나지 (13호) 인정 3,437일");
     expect(r.queryByTestId("nbl-state-history-interval-1-vacant-lot")).toBeNull();
   });
-  it("H1(철거 · 꼬리 나지만): 꼬리 행에 접미 214일 · 건물 구간 행은 없다", () => {
+  it("H1(철거 · 꼬리 나지만): 꼬리 행에 접미 215일 · 건물 구간 행은 없다", () => {
     const r = mount(judgeRow("H1"));
     expect(r.queryByTestId("nbl-state-history-interval-0-vacant-lot")).toBeNull();
-    expect(text(r.getByTestId("nbl-state-history-interval-1-vacant-lot"))).toContain("인정 214일");
+    expect(text(r.getByTestId("nbl-state-history-interval-1-vacant-lot"))).toContain("인정 215일");
   });
   it("호 없음(C1p)·11호(D1): 접미 없음 — echo 없는 기존 표는 종전과 바이트 동일", () => {
     for (const id of ["C1p", "D1", "C3p"]) {
@@ -93,7 +93,7 @@ describe("L-1 — 660㎡ 초과 + 꼬리 나지 + 행 + 유예: 기간 분석 �
     const r = mount(j);
     expect(text(r.getByTestId("nbl-vacant-lot-period-summary"))).toContain("3,286일");
     const g = text(r.getByTestId("nbl-vacant-lot-period-grace-judged"));
-    expect(g).toContain("유예기간 730일(소유기간 3,651일 중)");
+    expect(g).toContain("유예기간 730일(소유기간 3,652일 중)");
     expect(g).toContain("기간 분석»의 사업용 일수·비율은 이 재판정 기준");
   });
   it("세액 불변: 같은 입력에서 행 유무와 무관하게 판정·사업용 일수·면적 안분이 같다(행은 13호 echo만 더한다)", () => {

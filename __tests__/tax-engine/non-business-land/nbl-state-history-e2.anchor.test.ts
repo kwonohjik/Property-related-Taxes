@@ -57,28 +57,28 @@ describe("E2 Anchor 4 — Q-15 (가′): 이력 한 건이 core의 자체 사업
   const Q15A = E2_ROWS.find((r) => r.id === "Q15a")!;
   const withoutHistory = (row: E2Row) => ({ ...e2RowRaw(row), nblOtherStateHistoryMode: "", nblOtherStateEvents: [] });
 
-  it("V-21 3호: 이력 없음(현행 core) 730/1,094 사업용 = 이력 한 건 + (가′) 730/1,094 사업용 — 초판 (가) 문언 값 550 비사업용이 아니다", () => {
+  it("V-21 3호: 이력 없음(현행 core) 730/1,095 사업용 = 이력 한 건 + (가′) 730/1,095 사업용 — 초판 (가) 문언 값 550 비사업용이 아니다", () => {
     const control = judge(fromRaw(withoutHistory(V21_3HO)));
-    expect([control.isNonBusinessLand, control.effectiveBusinessDays, control.totalOwnershipDays]).toEqual([false, 730, 1094]);
+    expect([control.isNonBusinessLand, control.effectiveBusinessDays, control.totalOwnershipDays]).toEqual([false, 730, 1095]);
     const j = judge(fromRaw(e2RowRaw(V21_3HO)));
-    expect([j.isNonBusinessLand, j.effectiveBusinessDays, j.totalOwnershipDays]).toEqual([false, 730, 1094]);
+    expect([j.isNonBusinessLand, j.effectiveBusinessDays, j.totalOwnershipDays]).toEqual([false, 730, 1095]);
   });
 
-  it("V-21 DM-01: 이력 없음 911/3,832 사업용 = 이력 한 건 + (가′) 911/3,832 사업용 — 초판 (가) 문언 값 546 비사업용이 아니다", () => {
+  it("V-21 DM-01: 이력 없음 912/3,833 사업용 = 이력 한 건 + (가′) 912/3,833 사업용 — 초판 (가) 문언 값 546 비사업용이 아니다", () => {
     const control = judge(fromRaw(withoutHistory(V21_DM01)));
-    expect([control.isNonBusinessLand, control.effectiveBusinessDays, control.totalOwnershipDays]).toEqual([false, 911, 3832]);
+    expect([control.isNonBusinessLand, control.effectiveBusinessDays, control.totalOwnershipDays]).toEqual([false, 912, 3833]);
     const j = judge(fromRaw(e2RowRaw(V21_DM01)));
-    expect([j.isNonBusinessLand, j.effectiveBusinessDays, j.totalOwnershipDays]).toEqual([false, 911, 3832]);
+    expect([j.isNonBusinessLand, j.effectiveBusinessDays, j.totalOwnershipDays]).toEqual([false, 912, 3833]);
   });
 
-  it("Q15a: 이력 없음 비사업용 = 이력 한 건 + (가′) 비사업용(사업 850 = 건축물 729 + 개시일 이후 121) — 통합 Q-9 원안(DM-01 건너뜀 → 3,832/3,832 사업용 과소)이 아니다", () => {
+  it("Q15a: 이력 없음 비사업용 = 이력 한 건 + (가′) 비사업용(사업 851 = 건축물 729 + 개시일 이후 122 — 양도일 포함) — 통합 Q-9 원안(DM-01 건너뜀 → 3,833/3,833 사업용 과소)이 아니다", () => {
     const control = judge(fromRaw(withoutHistory(Q15A)));
-    expect([control.isNonBusinessLand, control.effectiveBusinessDays]).toEqual([true, 3832]); // core 비사업용(전 기간 표시값 아님 — 유예 없음 echo)
+    expect([control.isNonBusinessLand, control.effectiveBusinessDays]).toEqual([true, 3833]); // core 비사업용(전 기간 표시값 아님 — 유예 없음 echo)
     const j = judge(fromRaw(e2RowRaw(Q15A)));
-    expect([j.isNonBusinessLand, j.effectiveBusinessDays, j.totalOwnershipDays]).toEqual([true, 850, 3832]);
+    expect([j.isNonBusinessLand, j.effectiveBusinessDays, j.totalOwnershipDays]).toEqual([true, 851, 3833]);
     expect(j.periodEvaluation?.stateHistory?.intervals.map((i) => [i.days, i.businessDays])).toEqual([
       [729, 729], // 2014-01-02 ~ 2016-01-01 건물(별도합산) — 전 구간 사업용
-      [3103, 121], // 철거 후 나대지 — DM-01 개시일(2024-03-01) 이후 121일만 사업용
+      [3104, 122], // 철거 후 나대지 — DM-01 개시일(2024-03-01) 이후 122일(양도일 포함)만 사업용
     ]);
   });
 
@@ -90,14 +90,14 @@ describe("E2 Anchor 4 — Q-15 (가′): 이력 한 건이 core의 자체 사업
   });
 
   it("DM-01 구간이 기간기준을 못 채웠으나 꼬리(별도합산 건축물)가 사업용이면 꼬리 구간도 사업용으로 센다 — 법에 없는 «자체 사업기간이 있으면 양도일 현재 상태를 버린다» 제한을 두지 않는다", () => {
-    // 현행(이력 없음): DM-01(121일) 미충족 → Step 3-1 비종합합산 + 기간기준(fullPeriod) 충족 → 사업용.
+    // 현행(이력 없음): DM-01(122일) 미충족 → Step 3-1 비종합합산 + 기간기준(fullPeriod) 충족 → 사업용.
     const raw = { ...e2RowRaw(Q15A), nblZoneType: "general_residential", nblOtherPropertyTaxType: "separate", nblOtherHasBuilding: true, nblOtherBuildingFloorArea: "250", nblOtherStateEvents: [{ kind: "building_built", date: "2020-01-01" }] };
     const control = judge(fromRaw({ ...raw, nblOtherStateHistoryMode: "", nblOtherStateEvents: [] }));
     expect(control.isNonBusinessLand).toBe(false);
     const j = judge(fromRaw(raw));
-    // 사업용 구간 = 꼬리 [2020-01-01, 2024-06-30) ∪ DM-01 [2024-03-01, ..) = 꼬리 1,642일 — 꼬리를 세지 않으면 121일뿐이라 비사업용이 된다.
+    // 사업용 구간 = 꼬리 [2020-01-01, 2024-06-30) ∪ DM-01 [2024-03-01, ..) = 꼬리 1,643일(양도일 포함) — 꼬리를 세지 않으면 122일뿐이라 비사업용이 된다.
     expect(j.isNonBusinessLand).toBe(false);
-    expect(j.effectiveBusinessDays).toBe(3832 - 2190);
+    expect(j.effectiveBusinessDays).toBe(3833 - 2190);
   });
 });
 
@@ -113,7 +113,7 @@ describe("E2 Anchor 5 — 다목(호 인정·수입금액비율·레거시)은 �
     expect([j.isNonBusinessLand, j.effectiveBusinessDays, j.totalOwnershipDays]).toEqual([control.isNonBusinessLand, row.expect.eff, control.totalOwnershipDays]);
     expect(j.periodEvaluation?.basis).toBe("state_history");
   });
-  it("대조: 같은 시료에서 다목을 빼면(호 미설정) 이력은 그대로 건축물 축만 센다 — 철거 직전 종합합산이면 비사업용(214/3,651)", () => {
+  it("대조: 같은 시료에서 다목을 빼면(호 미설정) 이력은 그대로 건축물 축만 센다 — 철거 직전 종합합산이면 비사업용(215/3,652)", () => {
     const row = E2_ROWS.find((r) => r.id === "Da-1호다목-종합")!;
     const j = judge(fromRaw({ ...e2RowRaw(row), nblOtherRelatedBusinessType: "" }));
     expect([j.isNonBusinessLand, j.effectiveBusinessDays]).toEqual([true, 0]);
@@ -131,18 +131,18 @@ describe("E2 Anchor 6 — 경로 순서: 나목·수입금액비율이 먼저 PA
     expect(control.isNonBusinessLand).toBe(false);
     expect(j.isNonBusinessLand).toBe(false);
   });
-  it("대조: 호를 빼면(`none`) 같은 신축 이력은 나목(건축물 축)만 세어 비사업용(214/3,651) — 다목이 없을 때의 정상 동작", () => {
+  it("대조: 호를 빼면(`none`) 같은 신축 이력은 나목(건축물 축)만 세어 비사업용(215/3,652) — 다목이 없을 때의 정상 동작", () => {
     const row = E2_ROWS.find((r) => r.id === "Dn-1호다목-신축")!;
     const j = judge(fromRaw({ ...e2RowRaw(row), nblOtherRelatedBusinessType: "none" }));
-    expect([j.isNonBusinessLand, j.effectiveBusinessDays]).toEqual([true, 214]);
+    expect([j.isNonBusinessLand, j.effectiveBusinessDays]).toEqual([true, 215]);
   });
-  it("13호(나지)는 자체 구간으로 세지 않는다 — 건축물 있던 구간과 충돌하고 날짜별 적용 범위 미확인(확인 필요): 꼬리만 사업용(214/3,651 비사업용)", () => {
+  it("13호(나지)는 자체 구간으로 세지 않는다 — 건축물 있던 구간과 충돌하고 날짜별 적용 범위 미확인(확인 필요): 꼬리만 사업용(215/3,652 비사업용)", () => {
     const row = E2_ROWS.find((r) => r.id === "Da-1호다목-종합")!; // 철거 2023-06-01(종합합산) · 현재 나대지
     const vacant = { nblOtherRelatedBusinessType: "vacant_lot_1household", acquisitionArea: "600" }; // 13호 660㎡ 이내
     const control = judge(fromRaw({ ...e2RowRaw(row), ...vacant, nblOtherStateHistoryMode: "", nblOtherStateEvents: [] }));
     expect(control.isNonBusinessLand).toBe(false); // 이력 없음: 13호 나지 인정
     const j = judge(fromRaw({ ...e2RowRaw(row), ...vacant }));
-    expect([j.isNonBusinessLand, j.effectiveBusinessDays]).toEqual([true, 214]);
+    expect([j.isNonBusinessLand, j.effectiveBusinessDays]).toEqual([true, 215]);
   });
 });
 
@@ -171,23 +171,23 @@ describe("E2 판정 연결 — 고지·echo·미적용 경로", () => {
     expect(judge(fromRaw(e2RowRaw(E2_ROWS.find((r) => r.id === "M1")!))).warnings).not.toContain(NBL_STATE_HISTORY_REMOVED_TAX_TYPE_UNKNOWN_NOTICE);
   });
 
-  it("echo: 구간표 Σ days = 소유일수 · 구간별 사업용 일수 · 영 §168의6 가·나·다목 수치(M1: 1호 · 직전 5년 창 1,826일 중 1,095 비사업)", () => {
+  it("echo: 구간표 Σ days = 소유일수 · 구간별 사업용 일수 · 영 §168의6 가·나·다목 수치(M1: 1호 · 직전 5년 창 1,826일 중 1,096 비사업)", () => {
     const j = judge(fromRaw(e2RowRaw(E2_ROWS.find((r) => r.id === "M1")!)));
     const sh = j.periodEvaluation!.stateHistory!;
     expect(sh.intervals.reduce((s, i) => s + i.days, 0)).toBe(j.totalOwnershipDays);
     expect(sh.intervals.map((i) => [i.hasBuilding, i.propertyTaxType, i.days, i.businessDays, i.business])).toEqual([
       [true, "separate", 2556, 2556, true],
-      [false, "comprehensive", 1095, 0, false],
+      [false, "comprehensive", 1096, 0, false],
     ]);
     expect(sh.criteria).toEqual({
-      ownershipBucket: 1, window5Days: 1826, nonBizInWindow5: 1095, window3Days: 1095, nonBizInWindow3: 1095, nonBizTotal: 1095,
+      ownershipBucket: 1, window5Days: 1826, nonBizInWindow5: 1096, window3Days: 1095, nonBizInWindow3: 1095, nonBizTotal: 1096,
       limitGa: 730, limitNa: 365, limitDa: 1460,
     });
   });
 
-  it("echo 가목 임계: 소유 3~5년(2호)은 «소유기간 − 3년»(M17: 1,460 − 1,095 = 365) · 5년 이상(1호)은 730", () => {
+  it("echo 가목 임계: 소유 3~5년(2호)은 «소유기간 − 3년»(M17: 1,461 − 1,095 = 366) · 5년 이상(1호)은 730", () => {
     const two = judge(fromRaw(e2RowRaw(E2_ROWS.find((r) => r.id === "M17")!))).periodEvaluation!.stateHistory!.criteria;
-    expect([two.ownershipBucket, two.limitGa, two.limitNa, two.limitDa]).toEqual([2, 365, 365, 584]);
+    expect([two.ownershipBucket, two.limitGa, two.limitNa, two.limitDa]).toEqual([2, 366, 365, 584]);
   });
 
   it("echo 불변식(표 전수): 구간 Σ days = 소유일수 · 모든 구간 days > 0 · 사업용 일수 ≤ 일수 — 클립이 0일·음수 구간을 남기지 않는다(P-10)", () => {
@@ -203,9 +203,9 @@ describe("E2 판정 연결 — 고지·echo·미적용 경로", () => {
   });
 
   it("echo: 3호 버킷(소유 3년 미만)은 나목이 없다(`limitNa` null) · 소유 2년 미만이면 가목도 없다(`limitGa` null — 3호 단서)", () => {
-    const three = judge(fromRaw(e2RowRaw(E2_ROWS.find((r) => r.id === "P1")!))).periodEvaluation!.stateHistory!.criteria; // 소유 851일 → 3호 · 2년 미만 아님? 851 ≥ 730
-    expect([three.ownershipBucket, three.limitGa, three.limitNa, three.limitDa]).toEqual([3, 851 - 730, null, Math.floor((851 * 40) / 100)]);
-    const under2 = judge(fromRaw(e2RowRaw(E2_ROWS.find((r) => r.id === "M13")!))).periodEvaluation!.stateHistory!.criteria; // 소유 548일 < 730
+    const three = judge(fromRaw(e2RowRaw(E2_ROWS.find((r) => r.id === "P1")!))).periodEvaluation!.stateHistory!.criteria; // 소유 852일 → 3호 · 2년 미만 아님(852 ≥ 730)
+    expect([three.ownershipBucket, three.limitGa, three.limitNa, three.limitDa]).toEqual([3, 852 - 730, null, Math.floor((852 * 40) / 100)]);
+    const under2 = judge(fromRaw(e2RowRaw(E2_ROWS.find((r) => r.id === "M13")!))).periodEvaluation!.stateHistory!.criteria; // 소유 549일 < 730
     expect([under2.ownershipBucket, under2.limitGa, under2.limitNa]).toEqual([3, null, null]);
   });
 

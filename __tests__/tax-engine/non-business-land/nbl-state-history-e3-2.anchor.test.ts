@@ -62,15 +62,15 @@ describe("E3c-1 — 케이스 표(영위 기간 ON): 입력 → 판정·일수·
   it("echo(`periodEvaluation.revenueHistory`): 영위 구간·연도별 판정·사업용 구간이 표의 오라클과 일치 — M9p", () => {
     const j = judge(fromRaw(onRaw(row("M9p"))));
     const rh = j.periodEvaluation!.revenueHistory!;
-    expect(rh.operatingDays).toBe(577);
-    expect(days(rh.operatingInterval!)).toBe(577);
+    expect(rh.operatingDays).toBe(578);
+    expect(days(rh.operatingInterval!)).toBe(578);
     expect(rh.years.map((y) => [y.taxYear, y.operatingDays, y.yearDays, y.source, y.known, y.pass, y.businessDays])).toEqual([
       [2022, 31, 365, "row", true, true, 31],
       [2023, 365, 365, "prior", true, true, 365],
-      [2024, 182, 366, "current", true, true, 181],
+      [2024, 182, 366, "current", true, true, 182],
     ]);
-    expect(rh.businessDays).toBe(577);
-    expect(rh.businessIntervals.map(days)).toEqual([577]);
+    expect(rh.businessDays).toBe(578);
+    expect(rh.businessIntervals.map(days)).toEqual([578]);
     expect(rh.unknownYears).toEqual([]);
     expect(rh.meets).toBe(false);
     // 비사업용 결론은 이 경로의 기간 수치가 결과다 → `usage_periods`(전 기간 사업용으로 채운 표시값이 아니다)
@@ -108,18 +108,18 @@ describe("E3c-1 — 모름·누락: 행 누락 = 그 연도 불통과 + 확인 �
     expect(rh.unknownYears).toEqual([2022]);
   });
 
-  it("C12b: 개시일 칸 비움 + 연도 행 없음 — 2014~2022 9개 연도가 모두 모름(소유 시작부터 영위로 읽힘) · 2023·2024만 통과 546일 → 비사업용 + 확인 필요", () => {
+  it("C12b: 개시일 칸 비움 + 연도 행 없음 — 2014~2022 9개 연도가 모두 모름(소유 시작부터 영위로 읽힘) · 2023·2024만 통과 547일 → 비사업용 + 확인 필요", () => {
     const j = judge(fromRaw(onRaw(row("C12b"))));
     const rh = j.periodEvaluation!.revenueHistory!;
     expect(rh.unknownYears).toEqual([2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022]);
-    expect(rh.businessDays).toBe(546);
+    expect(rh.businessDays).toBe(547);
     expect(j.isNonBusinessLand).toBe(true);
     expect(j.warnings).toContain(NBL_REVENUE_HISTORY_ROW_UNKNOWN_NOTICE);
   });
 
   it("OFF의 같은 입력(C12 — 개시일 없음 · 직전 통과)은 현행대로 전 기간 사업용 B — ON으로 켤 때만 과거 연도를 묻는다(바이트 동일 계약)", () => {
     const off = judge(fromRaw(e3cRowRaw(row("C12b"), false)));
-    expect([off.isNonBusinessLand, off.effectiveBusinessDays]).toEqual([false, 3832]);
+    expect([off.isNonBusinessLand, off.effectiveBusinessDays]).toEqual([false, 3833]);
     expect(JSON.stringify(off)).not.toContain("revenueHistory");
   });
 
@@ -142,9 +142,9 @@ describe("E3c-1 — 영위 일수 규약: 초일산입 연환산 일수 ↔ 반�
     expect(rh.years.map((y) => y.taxYear)).toEqual([2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021]); // 폐업 후 2022~2024는 영위일이 없어 판정하지 않는다
   });
 
-  it("양도일은 영위일(연환산) · 사업용 구간 끝은 양도일(제외) — A-2515069 영위 306일(3/1~12/31) · 구간 305일", () => {
+  it("양도일은 영위일(연환산) · 사업용 구간도 양도일을 포함한다 — A-2515069 영위 306일(3/1~12/31) · 구간 306일", () => {
     const rh = judge(fromRaw(onRaw(row("A-2515069")))).periodEvaluation!.revenueHistory!;
-    expect([rh.years[0].operatingDays, rh.years[0].businessDays]).toEqual([306, 305]);
+    expect([rh.years[0].operatingDays, rh.years[0].businessDays]).toEqual([306, 306]);
   });
 
   it("윤년 총일수 366(양도연도 2024)·직전 365: L-1000000 영위 122일 → 총일수 366 환산", () => {
@@ -161,10 +161,10 @@ describe("E3c-1 — 영위 일수 규약: 초일산입 연환산 일수 ↔ 반�
 });
 
 describe("E3c-1 — Q-2 (가): 통과 과세기간 ∩ 영위일 — 개시 전·폐업 후는 사업용이 아니다 (X-1)", () => {
-  it("M9p: 개시 2022-12-01 — 2022 전체(역년)가 아니라 31일만 사업용(역년 전체면 911일 → 사업용으로 뒤집힌다)", () => {
+  it("M9p: 개시 2022-12-01 — 2022 전체(역년)가 아니라 31일만 사업용(역년 전체면 912일 → 사업용으로 뒤집힌다)", () => {
     const rh = judge(fromRaw(onRaw(row("M9p")))).periodEvaluation!.revenueHistory!;
-    expect(rh.businessDays).toBe(577);
-    expect(rh.businessDays).not.toBe(911);
+    expect(rh.businessDays).toBe(578);
+    expect(rh.businessDays).not.toBe(912);
   });
 
   it("M11p: 폐업 2021-06-01 — 2021 역년 전체(365일)가 아니라 151일만 · 폐업 후 2022~는 사업용이 아니다", () => {
@@ -214,20 +214,20 @@ describe("E3c-1 — DM-01 대체 (결정 ⑤ · X-2): ON이면 당해 사업개�
 });
 
 describe("E3c-1 — Q-15 (가′) 교차 (X-12): 건축물 이력 × 업종 영위 구간은 합집합 — 중복 계상 없음", () => {
-  it("C11: 건축물(별도합산) 철거 2016-01-01 + 영업 2022-12-01~ → 729 + 577 = 1,306일 · basis state_history · 현행(영업 전 기간)과 다르다", () => {
+  it("C11: 건축물(별도합산) 철거 2016-01-01 + 영업 2022-12-01~ → 729 + 578 = 1,307일 · basis state_history · 현행(영업 전 기간)과 다르다", () => {
     const j = judge(fromRaw(onRaw(row("C11"))));
     expect(j.periodEvaluation!.basis).toBe("state_history");
-    expect(j.effectiveBusinessDays).toBe(1306);
-    expect(j.periodEvaluation!.revenueHistory!.businessDays).toBe(577); // 건축물 구간(729)은 echo.businessIntervals에 섞이지 않는다
+    expect(j.effectiveBusinessDays).toBe(1307);
+    expect(j.periodEvaluation!.revenueHistory!.businessDays).toBe(578); // 건축물 구간(729)은 echo.businessIntervals에 섞이지 않는다
     expect(j.warnings).toContain(NBL_REVENUE_HISTORY_APPLIED_NOTICE);
     expect(j.warnings).toContain(NBL_REVENUE_HISTORY_PAST_YEARS_NOTICE);
   });
 
-  it("겹침: 건축물 구간이 영업 구간과 겹치면 중복 없이 합집합 — 철거 2023-01-01(건축물 [OS, 2023-01-01) = 3,287일) + 영업 2022-12-01~ → 3,287 + (2023-01-01 이후 영업 546) = 3,833이 아니라 합집합 3,832", () => {
+  it("겹침: 건축물 구간이 영업 구간과 겹치면 중복 없이 합집합 — 철거 2023-01-01(건축물 [OS, 2023-01-01) = 3,287일) + 영업 2022-12-01~ → 3,287 + (2023-01-01 이후 영업 547) = 3,834가 아니라 합집합 3,833", () => {
     const r: E3cRow = { ...row("C11"), buildingRemovedOn: "2023-01-01", biz: [] };
     const j = judge(fromRaw(onRaw(r)));
-    expect(j.totalOwnershipDays).toBe(3832);
-    expect(j.effectiveBusinessDays).toBe(3832);
+    expect(j.totalOwnershipDays).toBe(3833);
+    expect(j.effectiveBusinessDays).toBe(3833);
     expect(j.isNonBusinessLand).toBe(false);
   });
 });
@@ -258,7 +258,7 @@ describe("E3c-1 — 적용 제외: 양도일 의제(X-15)·도소매 시장 불�
       });
     const control = judge(fromRaw(wholesale("block", false)));
     expect(control.isNonBusinessLand).toBe(false); // 블록 도소매업 — 시장 요건 없음 · 기준 10% 통과
-    expect(control.periodEvaluation!.revenueHistory!.businessDays).toBe(911);
+    expect(control.periodEvaluation!.revenueHistory!.businessDays).toBe(912);
     const blocked = judge(fromRaw(wholesale("agricultural_product", false)));
     expect(blocked.isNonBusinessLand).toBe(true);
     expect(blocked.periodEvaluation!.revenueHistory!.businessIntervals).toEqual([]);
@@ -289,12 +289,12 @@ describe("E3c-1 — 유예와의 결합: 영위 구간 ∪ 유예(합집합) · 
 
   it("영위 구간과 겹치는 유예는 이중 계상하지 않는다(합집합) — 영위 중(개시 2022-12-01 계속)에 걸친 유예 [2023-01-01, 2024-01-01)는 가산 0", () => {
     const j = judge(fromRaw(onRaw({ ...row("M9p"), grace: [{ reasonCode: "use_prohibited", anchorDate: "2023-01-01", endDate: "2024-01-01" }] })));
-    expect([j.effectiveBusinessDays, j.gracePeriodDays]).toEqual([577, 0]);
+    expect([j.effectiveBusinessDays, j.gracePeriodDays]).toEqual([578, 0]);
   });
 });
 
 describe("E3c-1 — 끝 단계 기간 수치: 영위 구간 판정이 결과의 근거면 그 값을 쓴다(유예 단독 재판정이 덮지 않는다) · basis `usage_periods`", () => {
-  it("C4a + 짧은 유예(2019-01-01 ~ 07-01, 181일): 영위 1,825 ∪ 유예 181 = 2,006/3,832 비사업용 — 유예 단독(181)으로 수치를 덮어쓰지 않고 `graceJudged`도 없다", () => {
+  it("C4a + 짧은 유예(2019-01-01 ~ 07-01, 181일): 영위 1,825 ∪ 유예 181 = 2,006/3,833 비사업용 — 유예 단독(181)으로 수치를 덮어쓰지 않고 `graceJudged`도 없다", () => {
     const j = judge(fromRaw(onRaw({ ...row("C4a"), grace: [{ reasonCode: "use_prohibited", anchorDate: "2019-01-01", endDate: "2019-07-01" }] })));
     expect([j.isNonBusinessLand, j.effectiveBusinessDays, j.gracePeriodDays, j.periodEvaluation!.basis]).toEqual([true, 2006, 181, "usage_periods"]);
     expect(j.periodEvaluation!.graceJudged).toBeUndefined();
@@ -340,9 +340,9 @@ describe("E3c-1 — 방어: 입력이 모순돼도 엔진이 조용히 틀리지
 
 describe("E3c-2 — V-7: 규칙 §83의5①10호 «2년 이상 사업에 사용한 토지» 전제 — 영위 통산 일수가 기산일 − 2년 미만이면 그 10호 유예만 제외 + 고지 (X-8·X-9·X-10)", () => {
   const closing = (over: Partial<E3cRow> = {}): E3cRow => ({ ...row("V7b"), ...over });
-  const useProhibited = { reasonCode: "use_prohibited", anchorDate: "2023-03-01", endDate: "2024-06-30" } as const; // 10호와 같은 487일을 덮는 다른 사유
+  const useProhibited = { reasonCode: "use_prohibited", anchorDate: "2023-03-01", endDate: "2024-06-30" } as const; // 10호와 같은 488일을 덮는 다른 사유
 
-  it("V7b: 영위 181일 < 730 → 10호 유예 제외(유예 가산 0 · 181/729 비사업용 · 세액 +69,750,000 — 현행 B 257,010,000 → N 326,760,000) · echo `excludedGrace10` · 고지 1건", () => {
+  it("V7b: 영위 181일 < 730 → 10호 유예 제외(유예 가산 0 · 181/730 비사업용 · 세액 +69,750,000 — 현행 B 257,010,000 → N 326,760,000) · echo `excludedGrace10` · 고지 1건", () => {
     const input = fromRaw(onRaw(row("V7b")));
     expect(input.gracePeriods).toHaveLength(1); // ⑭는 입력 그대로 — 제외는 판정 진입 전 정리(`prepareRevenueHistory`)가 한다
     const j = judge(input);
@@ -357,7 +357,7 @@ describe("E3c-2 — V-7: 규칙 §83의5①10호 «2년 이상 사업에 사용�
     const met = judge(fromRaw(onRaw(row("V7c"))));
     expect(met.periodEvaluation!.revenueHistory!.excludedGrace10).toBeUndefined();
     expect(met.warnings).not.toContain(NBL_REVENUE_HISTORY_GRACE10_PREMISE_NOTICE);
-    expect(met.gracePeriodDays).toBe(213); // [2024-03-01, 양도일) — 유예 2년은 양도일까지만
+    expect(met.gracePeriodDays).toBe(214); // [2024-03-01, 양도일] — 유예 2년은 양도일(당일 포함)까지만
     const unmet = judge(fromRaw(onRaw(row("V7d"))));
     expect(unmet.periodEvaluation!.revenueHistory!.excludedGrace10).toEqual([{ anchorDate: new Date("2024-03-01T00:00:00Z"), operatingDaysBefore: 730, requiredDays: 731 }]);
     expect(unmet.gracePeriodDays).toBe(0);
@@ -367,13 +367,13 @@ describe("E3c-2 — V-7: 규칙 §83의5①10호 «2년 이상 사업에 사용�
     const j = judge(fromRaw(onRaw(closing({ acq: "2021-01-01", transfer: "2024-09-30", start: "2022-03-01", end: "2024-03-01", years: { 2022: [0, 100_000_000], 2023: [0, 100_000_000], 2024: [0, 100_000_000] }, grace: [{ reasonCode: "business_closure_relocation", anchorDate: "2024-03-01" }] }))));
     expect(j.periodEvaluation!.revenueHistory!.businessIntervals).toEqual([]);
     expect(j.periodEvaluation!.revenueHistory!.excludedGrace10).toBeUndefined();
-    expect(j.gracePeriodDays).toBe(213);
+    expect(j.gracePeriodDays).toBe(214);
   });
 
-  it("10호만 제외(X-10): 같은 입력에 다른 사유(법령상 사용 제한) 유예가 있으면 그것은 그대로 — 영위 181 ∪ 사용 제한 487 = 668/729 사업용", () => {
+  it("10호만 제외(X-10): 같은 입력에 다른 사유(법령상 사용 제한) 유예가 있으면 그것은 그대로 — 영위 181 ∪ 사용 제한 488 = 669/730 사업용", () => {
     const j = judge(fromRaw(onRaw(closing({ grace: [{ reasonCode: "business_closure_relocation", anchorDate: "2023-03-01" }, useProhibited] }))));
     expect(j.periodEvaluation!.revenueHistory!.excludedGrace10).toHaveLength(1);
-    expect([j.isNonBusinessLand, j.effectiveBusinessDays, j.gracePeriodDays]).toEqual([false, 668, 487]);
+    expect([j.isNonBusinessLand, j.effectiveBusinessDays, j.gracePeriodDays]).toEqual([false, 669, 488]);
   });
 
   it("10호 행이 둘이면 행마다 검사한다 — 기산일 이전 영위 통산이 충분한 행은 유지 · 모자란 행만 제외", () => {
@@ -385,11 +385,11 @@ describe("E3c-2 — V-7: 규칙 §83의5①10호 «2년 이상 사업에 사용�
     expect(ex[0].operatingDaysBefore).toBe(152);
   });
 
-  it("영위 기간 ON이 아니면 검사하지 않는다 — OFF(키 없음)·토글 꺼짐·양도일 의제는 10호 유예가 현행 그대로(V7b 입력의 현행 B 487/729)", () => {
+  it("영위 기간 ON이 아니면 검사하지 않는다 — OFF(키 없음)·토글 꺼짐·양도일 의제는 10호 유예가 현행 그대로(V7b 입력의 현행 B 488/730)", () => {
     const off = judge(fromRaw(e3cRowRaw(row("V7b"), false)));
-    expect([off.isNonBusinessLand, off.effectiveBusinessDays, off.gracePeriodDays]).toEqual([false, 487, 487]);
+    expect([off.isNonBusinessLand, off.effectiveBusinessDays, off.gracePeriodDays]).toEqual([false, 488, 488]);
     const toggledOff = judge(fromRaw({ ...e3cRowRaw(row("V7b"), true), nblRevenuePeriodOn: false }));
-    expect([toggledOff.isNonBusinessLand, toggledOff.gracePeriodDays]).toEqual([false, 487]);
+    expect([toggledOff.isNonBusinessLand, toggledOff.gracePeriodDays]).toEqual([false, 488]);
     const deemed = judge(fromRaw(onRaw(row("V7b"), { nblDeemedTransferReason: "auction", nblDeemedTransferDate: "2024-06-01" })));
     expect(deemed.warnings).not.toContain(NBL_REVENUE_HISTORY_GRACE10_PREMISE_NOTICE);
     expect(deemed.warnings).toContain(NBL_REVENUE_HISTORY_DEEMED_TRANSFER_NOTICE);

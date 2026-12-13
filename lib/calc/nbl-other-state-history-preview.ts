@@ -22,6 +22,7 @@ import { deriveOtherLandStateIntervals } from "@/lib/tax-engine/non-business-lan
 import { isStateIntervalBusiness } from "@/lib/tax-engine/non-business-land/other-land-state-history";
 import { stateEventSequenceIssue } from "@/lib/tax-engine/non-business-land/other-land-state-history";
 import { getOwnershipStart } from "@/lib/tax-engine/non-business-land/utils/period-math";
+import { getPeriodEnd } from "@/lib/tax-engine/non-business-land/utils/period-math";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 import { nblAcquisitionDateOf } from "./nbl-unconditional-exemption-status";
 import { housePriorFootprintIssueOf } from "./nbl-other-state-history-scope";
@@ -171,7 +172,7 @@ export function buildStateHistoryPreview(asset: AssetForm, transferDate: string 
   const intervals = deriveOtherLandStateIntervals(
     events,
     getOwnershipStart(acq),
-    transfer,
+    getPeriodEnd(transfer),
     house
       ? { hasBuilding: true, propertyTaxType: "unknown", buildingKind: "house", houseCtx: houseIntervalCtxOf(asset, transfer) }
       : {

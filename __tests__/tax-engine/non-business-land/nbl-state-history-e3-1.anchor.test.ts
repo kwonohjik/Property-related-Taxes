@@ -73,20 +73,20 @@ describe("E3-1a — 엔진 계획서 §5 21행: raw → ⑭ 매퍼 → 엔진 (�
     }
   });
 
-  it("echo: T1 구간표 — 건축물 있음·별도합산 3,072일(사업용) + 꼬리 건축물 있음·종합합산 579일(사업 0)", () => {
+  it("echo: T1 구간표 — 건축물 있음·별도합산 3,072일(사업용) + 꼬리 건축물 있음·종합합산 580일(사업 0)", () => {
     const iv = judge(fromRaw(e3RowRaw(row("T1")))).periodEvaluation!.stateHistory!.intervals;
     expect(iv.map((i) => [i.hasBuilding, i.propertyTaxType, i.days, i.businessDays, i.business])).toEqual([
       [true, "separate", 3072, 3072, true],
-      [true, "comprehensive", 579, 0, false],
+      [true, "comprehensive", 580, 0, false],
     ]);
   });
 
-  it("echo: T7 구간표 — 별도합산 1,825 · 종합합산(건축물 있음) 731 · 나대지 1,095 — 사업용은 앞 구간뿐", () => {
+  it("echo: T7 구간표 — 별도합산 1,825 · 종합합산(건축물 있음) 731 · 나대지 1,096 — 사업용은 앞 구간뿐", () => {
     const iv = judge(fromRaw(e3RowRaw(row("T7")))).periodEvaluation!.stateHistory!.intervals;
     expect(iv.map((i) => [i.hasBuilding, i.propertyTaxType, i.days, i.businessDays])).toEqual([
       [true, "separate", 1825, 1825],
       [true, "comprehensive", 731, 0],
-      [false, "comprehensive", 1095, 0],
+      [false, "comprehensive", 1096, 0],
     ]);
   });
 
@@ -106,7 +106,7 @@ describe("E3-1a — 엔진 계획서 §5 21행: raw → ⑭ 매퍼 → 엔진 (�
 });
 
 describe("E3-1a Anchor 3 — tax-only 이력(건축물 사건 0건): 양도일 현재 건축물 유무 = raw 토글 (M4 무방비 해소의 도달 경로)", () => {
-  it("토글 true: 엔진 input hasBuilding = true · 구간 건축물 있음 2개 — 사업용 3,072/3,651(T1)", () => {
+  it("토글 true: 엔진 input hasBuilding = true · 구간 건축물 있음 2개 — 사업용 3,072/3,652(T1)", () => {
     const input = fromRaw(e3RowRaw(row("T1")));
     expect(input.otherLand?.hasBuilding).toBe(true);
     expect(input.landStateHistory?.events.map((e) => e.kind)).toEqual(["tax_type_changed"]);
@@ -199,11 +199,11 @@ describe("E3-1a 고지 — 새 고지 2종은 구분 변경 사건이 있을 때
     expect(judge(fromRaw(raw)).warnings).not.toContain(NBL_STATE_HISTORY_TAX_CHANGE_UNKNOWN_NOTICE);
   });
 
-  it("T15 «모름» = 혜택 불성립: Before 모름 → 종합합산 접힘이라 사업용 구간이 꼬리뿐(579) — 알면(별도합산) 3,651이 될 시료와 대조", () => {
+  it("T15 «모름» = 혜택 불성립: Before 모름 → 종합합산 접힘이라 사업용 구간이 꼬리뿐(580) — 알면(별도합산) 3,652가 될 시료와 대조", () => {
     const unknown = judge(fromRaw(e3RowRaw(row("T15"))));
     const known = judge(fromRaw({ ...e3RowRaw(row("T15")), nblOtherStateEvents: [{ kind: "tax_type_changed", date: "2022-06-01", propertyTaxTypeBefore: "separate" }] }));
-    expect([unknown.isNonBusinessLand, unknown.effectiveBusinessDays]).toEqual([true, 579]);
-    expect([known.isNonBusinessLand, known.effectiveBusinessDays]).toEqual([false, 3651]);
+    expect([unknown.isNonBusinessLand, unknown.effectiveBusinessDays]).toEqual([true, 580]);
+    expect([known.isNonBusinessLand, known.effectiveBusinessDays]).toEqual([false, 3652]);
   });
 });
 
@@ -219,13 +219,13 @@ describe("E3-1a Anchor 7 — Q-15 (가′) 교차: core 자체 사업기간(DM-0
     ...extra,
   });
 
-  it("V21-DM01 동형: 개시일 2022-01-01 · 구분 변경 2023-01-01(별도 → 종합) · 양도 2024-06-30 — 사업용 = 건축물 구간 ∪ (소유기간 ∩ DM-01) = 전 구간 3,832(구분 변경이 DM-01 구간을 줄이지 않는다)", () => {
+  it("V21-DM01 동형: 개시일 2022-01-01 · 구분 변경 2023-01-01(별도 → 종합) · 양도 2024-06-30 — 사업용 = 건축물 구간 ∪ (소유기간 ∩ DM-01) = 전 구간 3,833(구분 변경이 DM-01 구간을 줄이지 않는다)", () => {
     const withTax = judge(fromRaw(dm01({ nblOtherStateEvents: [{ kind: "tax_type_changed", date: "2023-01-01", propertyTaxTypeBefore: "separate" }] })));
     const without = judge(fromRaw(dm01({ nblOtherStateHistoryMode: "", nblOtherStateEvents: [] })));
     expect(without.isNonBusinessLand).toBe(false);
     expect(withTax.isNonBusinessLand).toBe(false);
     // 사업용 구간 = 건축물(별도합산) [2014-01-02, 2023-01-01) ∪ DM-01 [2022-01-01, 2024-06-30) = 소유기간 전체
-    expect([withTax.effectiveBusinessDays, withTax.totalOwnershipDays]).toEqual([3832, 3832]);
+    expect([withTax.effectiveBusinessDays, withTax.totalOwnershipDays]).toEqual([3833, 3833]);
   });
 
   it("구분 변경 직전 «모름» + DM-01 — 모름 구간(비사업용)이어도 DM-01 구간(개시일 이후)은 사업용으로 센다(자체 구간 우선 — 법에 없는 불리 적용 금지)", () => {

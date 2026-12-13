@@ -27,6 +27,7 @@ import {
 import { computeResidencePeriods } from "./residence";
 import { isUrbanForForest } from "./urban-area";
 import { getOwnershipStart, threeYearsFrom } from "./utils/period-math";
+import { getPeriodEnd } from "./utils/period-math";
 
 /**
  * 공익·산림보호 임야 (§168-9 ①) 여부.
@@ -90,7 +91,7 @@ export function judgeForest(
   const ownershipStart = getOwnershipStart(input.acquisitionDate);
   // §168조의14② 양도일 의제 — §168조의6 기간기준 전용 (도시지역·편입유예는 실제 양도일)
   const pjDate = getPeriodJudgmentDate(input);
-  const totalOwnershipDays = Math.max(0, differenceInDays(pjDate, ownershipStart));
+  const totalOwnershipDays = Math.max(0, differenceInDays(getPeriodEnd(pjDate), ownershipStart));
 
   // ── Step 3-1: 재촌기간 기간기준 (주민등록 필수) ─────────────────────
   const residenceFromHistory = computeResidencePeriods(

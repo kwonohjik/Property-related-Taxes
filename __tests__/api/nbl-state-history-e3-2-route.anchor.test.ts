@@ -115,7 +115,7 @@ describe("E3c-1 route 관통 — 케이스 표(영위 기간 ON, 단건): 입력
     expect(closed.nbl?.periodEvaluation?.revenueHistory?.operatingDays).toBe(2707);
     const noEnd = await run(formOf(row("M11p")), (raw) => { raw.nblRevenueBusinessEndDate = ""; });
     expect(noEnd.status).toBe(200);
-    expect(noEnd.nbl?.periodEvaluation?.revenueHistory?.operatingDays).toBe(3832);
+    expect(noEnd.nbl?.periodEvaluation?.revenueHistory?.operatingDays).toBe(3833); // 폐업일 칸이 없으면 영위 구간 = 소유기간 전체(취득 다음날 ~ 양도일 포함)
     // 토글 칸도 — 켜지 않으면(미전송) 현행이다
     const noOn = await run(formOf(row("M11p")), (raw) => { delete raw.nblRevenuePeriodOn; });
     expect(noOn.nbl?.periodEvaluation?.revenueHistory).toBeUndefined();
@@ -216,7 +216,7 @@ describe("E3c-1 route 관통 — 다건 입구", () => {
 });
 
 describe("E3c-1 route 관통 — 축 B 지분(컴패니언 raw)", () => {
-  it("영위 기간은 땅 사실(첫 카드), 소유기간은 지분 취득일 — M11p: 지분1(2014) 2,707/3,832 사업용 · 지분2(2020-01-01 취득) 영위 516/1,641 비사업용(소유 전 연도 행은 읽지 않는다)", async () => {
+  it("영위 기간은 땅 사실(첫 카드), 소유기간은 지분 취득일 — M11p: 지분1(2014) 2,707/3,833 사업용 · 지분2(2020-01-01 취득) 영위 516/1,642 비사업용(소유 전 연도 행은 읽지 않는다)", async () => {
     const r = row("M11p");
     const f = createDefaultTransferFormData();
     f.transferDate = "2024-06-30";
@@ -244,8 +244,8 @@ describe("E3c-1 route 관통 — 축 B 지분(컴패니언 raw)", () => {
     const details = (res.json.data.aggregated.properties as Loose[]).map((p) => p.nonBusinessLandJudgmentDetail);
     expect(details.map((d) => d?.periodEvaluation?.revenueHistory !== undefined)).toEqual([true, true]);
     expect(details.map((d) => [d?.isNonBusinessLand, d?.effectiveBusinessDays, d?.totalOwnershipDays])).toEqual([
-      [false, 2707, 3832],
-      [true, 516, 1641],
+      [false, 2707, 3833],
+      [true, 516, 1642],
     ]);
   });
 });

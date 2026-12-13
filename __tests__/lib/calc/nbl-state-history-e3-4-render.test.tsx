@@ -171,13 +171,13 @@ describe("행 입력 — 추가·삭제·상한·요약·미리보기", () => {
     expect(screen.getByTestId("nbl-other-household-house-1-summary").textContent).toBe("계산에 쓰는 소유 기간: 2016-01-01 ~ 2016-12-31 (종료일 전날까지)");
     expect(screen.queryByTestId("nbl-other-household-house-2-summary")).toBeNull();
   });
-  it("미리보기(이력 OFF) — W2: 2020-01-01~ 소유 → 무주택 2,190일 / 소유기간 3,651일 · 제외 1,461일 (엔진 표 W2)", () => {
-    mount(owned([{ startDate: "2020-01-01", endDate: "" }]));
-    expect(screen.getByTestId("nbl-other-household-house-preview").textContent).toContain("13호로 인정되는 기간(예상): 2,190일 / 소유기간 3,651일 · 세대 주택 소유로 제외한 기간 1,461일");
+  it("미리보기(이력 OFF) — W2: 2020-01-02~ 소유 → 무주택 2,191일 / 소유기간 3,652일 · 제외 1,461일 (엔진 표 W2)", () => {
+    mount(owned([{ startDate: "2020-01-02", endDate: "" }]));
+    expect(screen.getByTestId("nbl-other-household-house-preview").textContent).toContain("13호로 인정되는 기간(예상): 2,191일 / 소유기간 3,652일 · 세대 주택 소유로 제외한 기간 1,461일");
   });
   it("미리보기(이력 changed) — X1: 건축물 구간 ∩ 무주택 = 2,190일(엔진 표 X1)", () => {
     mount(owned([{ startDate: "2023-01-01", endDate: "" }], { nblOtherStateHistoryMode: "changed", nblOtherStateEvents: [built("2020-01-01"), removed("2023-06-01")] }));
-    expect(screen.getByTestId("nbl-other-household-house-preview").textContent).toContain("13호로 인정되는 기간(예상): 2,190일 / 소유기간 3,651일 · 세대 주택 소유로 제외한 기간 365일");
+    expect(screen.getByTestId("nbl-other-household-house-preview").textContent).toContain("13호로 인정되는 기간(예상): 2,190일 / 소유기간 3,652일 · 세대 주택 소유로 제외한 기간 366일");
   });
   it("행에 ⑧ 결함이 있으면 미리보기를 그리지 않는다", () => {
     mount(owned([{ startDate: "2020-01-01", endDate: "2019-01-01" }]));

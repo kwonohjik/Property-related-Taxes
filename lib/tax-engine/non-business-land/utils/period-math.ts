@@ -5,7 +5,7 @@
  * 모든 기간 계산에 사용.
  */
 
-import { addYears, differenceInDays } from "../../utc-date";
+import { addDays, addYears, differenceInDays } from "../../utc-date";
 import type { DateInterval } from "../types";
 
 /**
@@ -105,6 +105,26 @@ export function invertPeriods(
   }
   if (cursor < boundingEnd) out.push({ start: cursor, end: new Date(boundingEnd) });
   return out;
+}
+
+/**
+ * 기간 반열린 구간 `[시작, 끝)`의 **끝** = 양도일 다음날 (말일산입 원칙).
+ *
+ * 영 §168의6 소유기간은 `(취득일, 양도일]` — 집행기준 104의3-168의6-2 「초일불산입 말일산입」 · 국기법 §4 → 민법 §157.
+ * 양도일(또는 §168의14② 의제일) 당일을 기간에 센다. `meetsPeriodCriteria`가 「양도일까지」 사용한 구간(`end === 양도일`)을
+ * 이 끝까지 늘리므로, 호출자가 만드는 전체 기간 구간은 `end: 양도일`로 두어도 된다 — 일수를 직접 셀 때만 이 헬퍼를 쓴다.
+ */
+export function getPeriodEnd(transferOrDeemedDate: Date): Date {
+  return addDays(transferOrDeemedDate, 1);
+}
+
+/**
+ * 「양도일까지」 사용한 구간(`end === 양도일`)을 양도일 당일까지 늘린다 — 말일산입. 양도일 이전에 끝난 구간은 그대로(배타 끝).
+ * `meetsPeriodCriteria`가 안에서 같은 규칙을 적용하므로 판정에는 호출자가 부를 필요가 없다. **판정과 같은 일수를 따로 세는 쪽**(구간 echo 등)이 쓴다.
+ */
+export function extendThroughTransfer(periods: ReadonlyArray<DateInterval>, transferOrDeemedDate: Date): DateInterval[] {
+  const periodEnd = getPeriodEnd(transferOrDeemedDate);
+  return periods.map((p) => (p.end.getTime() === transferOrDeemedDate.getTime() ? { start: p.start, end: periodEnd } : p));
 }
 
 /**

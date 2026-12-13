@@ -56,40 +56,40 @@ describe("E3f-0 Anchor 1 — 오라클 표: 판정 · 일수 (제안 모델 적�
     expect(res.totalOwnershipDays).toBe(r.expect.total);
   });
 
-  it("계획서 수치 대조: K-1 — 계획서 v4 774(창 [r, r+6개월) 182일 = 592 + 182) → E3f-2 재도출 775(창 [r, 만료일 + 1일) 183일 = 592 + 183) · 창 없음 592 비사업용", () => {
-    expect(oracle(row("K-1")).effectiveBusinessDays).toBe(775);
+  it("계획서 수치 대조: K-1 — 계획서 v4 775(창 [r, r+6개월) 182일 = 593 + 182) → E3f-2 재도출 776(창 [r, 만료일 + 1일) 183일 = 593 + 183) · 창 없음 593 비사업용 (양도일 당일 산입 — 종전 값 774/775/592에서 꼬리 양도일 하루가 더해졌다)", () => {
+    expect(oracle(row("K-1")).effectiveBusinessDays).toBe(776);
     const noWindow = evalDayRow({ acq: "2014-01-01", transfer: "2024-01-01", biz: [["2021-06-02", "2022-12-15"], ["2023-12-01", "2024-01-01"]] });
-    expect([noWindow.meets, noWindow.effectiveBusinessDays]).toEqual([false, 592]);
-    expect(775 - 592).toBe(183);
-    // 계획서 v4 창(철거일 + 6개월 직전까지 182일)은 774 — 만료일 당일(2023-06-15)을 «지남»으로 읽은 하루 불리(§7.5)
+    expect([noWindow.meets, noWindow.effectiveBusinessDays]).toEqual([false, 593]);
+    expect(776 - 593).toBe(183);
+    // 계획서 v4 창(철거일 + 6개월 직전까지 182일)은 775 — 만료일 당일(2023-06-15)을 «지남»으로 읽은 하루 불리(§7.5)
     const v4 = evalDayRow({ acq: "2014-01-01", transfer: "2024-01-01", biz: [["2021-06-02", "2022-12-15"], ["2022-12-15", "2023-06-15"], ["2023-12-01", "2024-01-01"]] });
-    expect(v4.effectiveBusinessDays).toBe(774);
+    expect(v4.effectiveBusinessDays).toBe(775);
   });
 
   // E3f-2가 재도출한 게이트: 철거 2022-12-01은 기산일 12-02 → 6개월 만료일 2023-06-01 = 과세기준일 → «6개월이 지나지 아니한» 한시 안 → 통과(계획서 v4는 «지남»으로 접고 578 비사업용).
   // 경계 쌍은 2022-11-30(K-2c — 만료일 2023-05-31 → 불성립) / 2022-12-01(K-2a — 통과). 엔진 게이트·창 경계는 e3-5c-bare-window anchor가 고정한다.
-  it("Q-4 게이트 효과(민법 만료일 재도출): 철거 2022-11-30은 게이트 실패(577 비사업용) · 2022-12-01은 통과(761) · 2022-12-02 통과(762) — 게이트가 없으면 11-30도 창을 받아 760대 사업용이 된다(법 근거 없는 최대 6개월 유리 인정)", () => {
+  it("Q-4 게이트 효과(민법 만료일 재도출): 철거 2022-11-30은 게이트 실패(578 비사업용) · 2022-12-01은 통과(762) · 2022-12-02 통과(763) — 게이트가 없으면 11-30도 창을 받아 760대 사업용이 된다(법 근거 없는 최대 6개월 유리 인정)", () => {
     const gateOff = evalDayRow({ acq: "2014-01-01", transfer: "2024-01-01", biz: [["2021-06-02", "2022-11-30"], ["2022-11-30", "2023-06-01"], ["2023-12-01", "2024-01-01"]] });
-    expect([gateOff.meets, gateOff.effectiveBusinessDays]).toEqual([true, 760]);
-    expect([oracle(row("K-2c")).meets, oracle(row("K-2c")).effectiveBusinessDays]).toEqual([false, 577]);
-    expect([oracle(row("K-2a")).meets, oracle(row("K-2a")).effectiveBusinessDays]).toEqual([true, 761]);
-    expect([oracle(row("K-2b")).meets, oracle(row("K-2b")).effectiveBusinessDays]).toEqual([true, 762]);
+    expect([gateOff.meets, gateOff.effectiveBusinessDays]).toEqual([true, 761]);
+    expect([oracle(row("K-2c")).meets, oracle(row("K-2c")).effectiveBusinessDays]).toEqual([false, 578]);
+    expect([oracle(row("K-2a")).meets, oracle(row("K-2a")).effectiveBusinessDays]).toEqual([true, 762]);
+    expect([oracle(row("K-2b")).meets, oracle(row("K-2b")).effectiveBusinessDays]).toEqual([true, 763]);
   });
 
-  it("K-3: 6개월 안에 과세기준일이 없는 철거(2022-07-01) — 창을 줘도 609일 비사업용(판정 같음·일수만 다름) · 접으면 425", () => {
+  it("K-3: 6개월 안에 과세기준일이 없는 철거(2022-07-01) — 창을 줘도 610일 비사업용(판정 같음·일수만 다름) · 접으면 426", () => {
     const withWindow = evalDayRow({ acq: "2014-01-01", transfer: "2024-01-01", biz: [["2021-06-02", "2022-07-01"], ["2022-07-01", "2023-01-01"], ["2023-12-01", "2024-01-01"]] });
-    expect([withWindow.meets, withWindow.effectiveBusinessDays]).toEqual([false, 609]);
-    expect([oracle(row("K-3")).meets, oracle(row("K-3")).effectiveBusinessDays]).toEqual([false, 425]);
+    expect([withWindow.meets, withWindow.effectiveBusinessDays]).toEqual([false, 610]);
+    expect([oracle(row("K-3")).meets, oracle(row("K-3")).effectiveBusinessDays]).toEqual([false, 426]);
   });
 
-  it("K-7 빈집 셀: 3년 창이면 사업용 1,463/2,283(계획서 v4 1,462 — 창 [r, 만료일 + 1일) 재도출) · 9호 단독 비사업용 1,096/2,283 — 판정이 뒤집히는 유일한 셀", () => {
+  it("K-7 빈집 셀: 3년 창이면 사업용 1,463/2,284(계획서 v4 1,462 — 창 [r, 만료일 + 1일) 재도출) · 9호 단독 비사업용 1,096/2,284 — 판정이 뒤집히는 유일한 셀", () => {
     const nine = evalDayRow({ acq: "2018-06-01", transfer: "2024-09-01", biz: [["2020-06-01", "2021-06-02"]], grace: [["2021-06-02", "2023-06-02"]] });
-    expect([nine.meets, nine.effectiveBusinessDays, nine.totalOwnershipDays]).toEqual([false, 1096, 2283]);
+    expect([nine.meets, nine.effectiveBusinessDays, nine.totalOwnershipDays]).toEqual([false, 1096, 2284]);
     expect([oracle(row("K-7")).meets, oracle(row("K-7")).effectiveBusinessDays]).toEqual([true, 1463]);
   });
 
-  it("K-8: 창 ∪ 9호 = 9호 단독과 같다(이중 계산 없음 — 합집합 943) · K-12a: 접음 + 9호 = 1,096", () => {
-    expect(oracle(row("K-8")).effectiveBusinessDays).toBe(943);
+  it("K-8: 창 ∪ 9호 = 9호 단독과 같다(이중 계산 없음 — 합집합 944) · K-12a: 접음 + 9호 = 1,096", () => {
+    expect(oracle(row("K-8")).effectiveBusinessDays).toBe(944);
     expect(oracle(row("K-12a")).effectiveBusinessDays).toBe(1096);
   });
 
@@ -112,6 +112,7 @@ describe("E3f-0 Anchor 2 — 현행 엔진 실측 (`current` 열) · 뒤집힘 i
     }
   });
 
+  // 아래 두 «반전 전 현행» 표의 일수는 **종전 규약(양도일 당일 미산입) 실측값**이다 — 반전 전 엔진이 더는 없어 새 규약으로 다시 재지 않는다. 사용처는 «어느 행의 판정·일수가 갈리는가»(id 목록) 대조뿐이다.
   /** E3f-1b가 뒤집은 행의 **반전 전 현행**(비사업용 여부 · 유효 일수). 반전 후 `current` = 오라클이고 `flipsIn`은 지웠다 — 이 표가 그 범위(판정 4건 + 일수 1건)를 고정한다. */
   const BEFORE_E3F_1B = { "K-11a": [false, 1094], "K-12": [false, 1826], "K-12a": [false, 1826], "D-1": [false, 3651], "D-1a": [false, 3651] } as const;
 
@@ -134,7 +135,7 @@ describe("E3f-0 Anchor 2 — 현행 엔진 실측 (`current` 열) · 뒤집힘 i
     expect(ids2.filter((id) => BEFORE_E3F_2[id][0] === row(id).expect.nonBusiness && BEFORE_E3F_2[id][1] !== row(id).expect.eff)).toEqual(["K-5"]);
     // 같은 값인 형제 행 — 접힘(K-2c·K-3)과 합집합(K-8)은 반전하지 않는다(공유 단언 반전이 형제 안전망을 지우지 않게)
     for (const id of ["K-2c", "K-3", "K-8"] as const) expect([row(id).current.nonBusiness, row(id).current.eff]).toEqual([row(id).expect.nonBusiness, row(id).expect.eff]);
-    expect([row("K-3").current.eff, row("K-2c").current.eff]).toEqual([425, 577]);
+    expect([row("K-3").current.eff, row("K-2c").current.eff]).toEqual([426, 578]);
   });
 
   it("K-12a(접음 + 9호): 세액 불변 — E3f-1b 전에도 B(1,826일) · 접은 뒤에도 B(1,096일) — 일수만 줄고 판정·세액은 같다(9호 입력자 세액 불변)", () => {
@@ -145,12 +146,12 @@ describe("E3f-0 Anchor 2 — 현행 엔진 실측 (`current` 열) · 뒤집힘 i
 describe("E3f-0 Anchor 2 ② — [E3f-1b 반전 완료] 꼬리 근거 «철거ㆍ멸실»은 철거일을 읽는다", () => {
   const demolishedTail = (removedOn: string, extra: Record<string, unknown> = {}) => fromRaw(e35Tail(removedOn, "2024-01-01", undefined, extra));
 
-  it("철거 6년 전(2018-01-01) · 꼬리 근거 → 한시 기간이 확실히 지나 접힘: 비사업용 1,460/3,651 · N 253,960,000 — 철거 6일 전(2023-12-26)은 한시 안이라 사업용 3,651 · B 198,210,000", () => {
+  it("철거 6년 전(2018-01-01) · 꼬리 근거 → 한시 기간이 확실히 지나 접힘: 비사업용 1,460/3,652 · N 253,960,000 — 철거 6일 전(2023-12-26)은 한시 안이라 사업용 3,652 · B 198,210,000", () => {
     const sixYears = demolishedTail("2018-01-01");
     const sixDays = demolishedTail("2023-12-26");
-    expect([judge(sixYears).isNonBusinessLand, judge(sixYears).effectiveBusinessDays, judge(sixYears).totalOwnershipDays]).toEqual([true, 1460, 3651]);
+    expect([judge(sixYears).isNonBusinessLand, judge(sixYears).effectiveBusinessDays, judge(sixYears).totalOwnershipDays]).toEqual([true, 1460, 3652]);
     expect(taxOf(sixYears)).toBe(E35_N);
-    expect([judge(sixDays).isNonBusinessLand, judge(sixDays).effectiveBusinessDays, judge(sixDays).totalOwnershipDays]).toEqual([false, 3651, 3651]);
+    expect([judge(sixDays).isNonBusinessLand, judge(sixDays).effectiveBusinessDays, judge(sixDays).totalOwnershipDays]).toEqual([false, 3652, 3652]);
     expect(taxOf(sixDays)).toBe(E35_B);
   });
 
@@ -167,10 +168,10 @@ describe("E3f-0 Anchor 2 ② — [E3f-1b 반전 완료] 꼬리 근거 «철거�
     expect(taxOf(both)).toBe(E35_N);
   });
 
-  it("경계 쌍 K-11a/K-11c (2026-11-24 정정 — 민법 §157·§160): 철거일이 하루(2022-11-30 vs 12-01) 달라 K-11a만 비사업용 546으로 접힌다 — K-11c(만료일 2023-06-01 당일 = 한시 안)·K-11b(12-02)는 사업용 1,094 그대로(접지 않는 정합 시료). 정정 전에는 12-01이 K-11a(547로 접힘)였다", () => {
+  it("경계 쌍 K-11a/K-11c (2026-11-24 정정 — 민법 §157·§160): 철거일이 하루(2022-11-30 vs 12-01) 달라 K-11a만 비사업용 546으로 접힌다 — K-11c(만료일 2023-06-01 당일 = 한시 안)·K-11b(12-02)는 사업용 1,095 그대로(접지 않는 정합 시료). 정정 전에는 12-01이 K-11a(547로 접힘)였다", () => {
     expect(row("K-11a").current).toMatchObject({ nonBusiness: true, eff: 546 });
-    expect(row("K-11c").current).toMatchObject({ nonBusiness: false, eff: 1094 });
-    expect(row("K-11b").current).toMatchObject({ nonBusiness: false, eff: 1094 });
+    expect(row("K-11c").current).toMatchObject({ nonBusiness: false, eff: 1095 });
+    expect(row("K-11b").current).toMatchObject({ nonBusiness: false, eff: 1095 });
     expect(oracle(row("K-11a")).meets).toBe(false);
     expect(oracle(row("K-11c")).meets).toBe(true);
     expect(oracle(row("K-11b")).meets).toBe(true);

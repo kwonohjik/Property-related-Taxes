@@ -13,6 +13,9 @@ import { it } from "vitest";
 import { expect } from "vitest";
 import { DAY_ROWS } from "@/__tests__/tax-engine/_helpers/nbl-state-history-day-table";
 import { dayDate } from "@/__tests__/tax-engine/_helpers/nbl-state-history-day-table";
+import { asTransferDate } from "@/__tests__/tax-engine/_helpers/nbl-state-history-day-table";
+import { nextDay } from "@/__tests__/tax-engine/_helpers/nbl-state-history-day-table";
+import { throughTransferIntervals } from "@/__tests__/tax-engine/_helpers/nbl-state-history-day-table";
 import { evalDayRow } from "@/__tests__/tax-engine/_helpers/nbl-state-history-day-table";
 import { type DayRow } from "@/__tests__/tax-engine/_helpers/nbl-state-history-day-table";
 import { consumesHousingStateHistory } from "@/lib/tax-engine/non-business-land/land-category";
@@ -64,7 +67,7 @@ const RM_2021 = [ev(R, "2021-01-01", SEP)];
 /** [행 id, 취득일, 양도일, 사건, core가 꼬리를 사업용으로 결론냈는가] — core 자체 사업기간 경로(DM-01·3호)는 아래 §6에서 따로 본다. */
 const EVENT_ROWS: ReadonlyArray<readonly [string, string, string, StateEvent[], boolean]> = [
   ["M1", A, T, RM_2021, false],
-  ["M2", A, T, RM_2021, false],
+  ["M2", A, T, [ev(R, "2021-01-02", SEP)], false], // 유예 앵커와 함께 +1일 — 직전 3년 창 시작(2021-01-02)에 유예 1일을 보존
   ["M3", A, T, [ev(R, "2019-01-01", SEP)], false],
   ["M4", A, T, [ev(R, "2022-06-01", SEP)], false],
   ["M4b", A, T, [ev(R, "2022-06-02", SEP)], false],
@@ -72,15 +75,15 @@ const EVENT_ROWS: ReadonlyArray<readonly [string, string, string, StateEvent[], 
   ["M6", A, T, [ev(B, "2023-06-01")], true],
   ["M6b", A, T, [ev(B, "2023-06-02")], true],
   ["M7", A, T, [ev(B, "2023-06-01")], true],
-  ["M8a", A, T, [ev(B, "2022-01-01")], true],
-  ["M8b", A, T, [ev(B, "2022-01-02")], true],
-  ["M8c-731", A, "2024-03-01", [ev(B, "2022-03-01")], true],
-  ["M8c-730", A, "2024-03-01", [ev(B, "2022-03-02")], true],
-  ["Z-1460", A, T, [ev(R, "2020-01-02", SEP)], false],
-  ["Z-1461", A, T, [ev(R, "2020-01-01", SEP)], false],
+  ["M8a", A, T, [ev(B, "2022-01-02")], true],
+  ["M8b", A, T, [ev(B, "2022-01-03")], true],
+  ["M8c-731", A, "2024-03-01", [ev(B, "2022-03-02")], true],
+  ["M8c-730", A, "2024-03-01", [ev(B, "2022-03-03")], true],
+  ["Z-1460", A, T, [ev(R, "2020-01-03", SEP)], false],
+  ["Z-1461", A, T, [ev(R, "2020-01-02", SEP)], false],
   ["Z-1462", A, T, [ev(R, "2019-12-31", SEP)], false],
-  ["GA-730", A, T, [ev(B, "2019-01-01"), ev(R, "2022-01-01", SEP)], false],
-  ["GA-731", A, T, [ev(B, "2019-01-01"), ev(R, "2021-12-31", SEP)], false],
+  ["GA-730", A, T, [ev(B, "2019-01-02"), ev(R, "2022-01-02", SEP)], false],
+  ["GA-731", A, T, [ev(B, "2019-01-02"), ev(R, "2022-01-01", SEP)], false],
   ["GA-729", A, T, [ev(B, "2019-01-01"), ev(R, "2022-01-02", SEP)], false],
   ["R1a", A, T, [ev(R, "2020-05-31", SEP)], false],
   ["R1b", A, T, [ev(R, "2020-06-02", SEP)], false],
@@ -97,7 +100,7 @@ const EVENT_ROWS: ReadonlyArray<readonly [string, string, string, StateEvent[], 
   ["M14-지분1", A, T, RM_2021, false],
   ["M14-지분2", "2020-01-01", T, RM_2021, false],
   ["M14-지분3", "2021-06-01", T, RM_2021, false],
-  ["M16", "2023-12-31", T, [], false],
+  ["M16", T, T, [], false],
   ["M16b-사업", "2023-12-30", T, [], true],
   ["M16b-나대지", "2023-12-30", T, [], false],
   ["M16c", "2023-12-30", T, [ev(B, "2023-12-31")], true],
@@ -114,14 +117,16 @@ describe("NBL-STATE-HISTORY-E1 — E0 정답표(DAY_ROWS) 재현", () => {
 
   it.each(EVENT_ROWS.map((r) => [r[0], r] as const))("%s — 사건에서 만든 사업용 구간이 정답표 biz와 같고 판정·일수가 같다", (id, [, acq, transfer, events, coreBusiness]) => {
     const row = DAY_ROWS.find((r) => r.id === id) as DayRow;
-    const intervals = derive(acq, transfer, events, coreBusiness);
+    // 표의 transfer = 양도일 — leaf는 소유기간의 반열린 끝(양도일 다음날)을 받는다.
+    const periodEnd = iso(nextDay(transfer));
+    const intervals = derive(acq, periodEnd, events, coreBusiness);
 
     // Σ 구간 일수 = 소유일수 · 빈틈·겹침 없음 · 0일 구간 없음
     const total = intervals.reduce((s, x) => s + (x.end.getTime() - x.start.getTime()) / 86_400_000, 0);
     expect(total).toBe(row.expect.total);
     if (intervals.length > 0) {
       expect(iso(intervals[0].start)).toBe(iso(getOwnershipStart(dayDate(acq))));
-      expect(iso(intervals[intervals.length - 1].end)).toBe(transfer);
+      expect(iso(intervals[intervals.length - 1].end)).toBe(periodEnd);
     }
     intervals.forEach((x, i) => {
       expect(x.end.getTime()).toBeGreaterThan(x.start.getTime());
@@ -131,7 +136,7 @@ describe("NBL-STATE-HISTORY-E1 — E0 정답표(DAY_ROWS) 재현", () => {
     // 사업용 구간 = 정답표 biz (병합 후 비교 — 0일 구간·인접 구간 표기 차이를 흡수)
     const biz = stateHistoryBusinessIntervals(intervals, { isBusiness: coreBusiness });
     const merged = mergeOverlappingPeriods(biz);
-    const expected = mergeOverlappingPeriods(row.biz.map(([a, b]) => ({ start: dayDate(a), end: dayDate(b) })));
+    const expected = mergeOverlappingPeriods(throughTransferIntervals(row.biz, transfer));
     expect(spans(merged)).toEqual(spans(expected));
 
     // 판정·일수 — 같은 구간을 영 §168조의6에 넣은 값이 정답표 기대값과 같다
@@ -427,7 +432,7 @@ describe("NBL-STATE-HISTORY-E1 — stateHistoryBusinessIntervals · Q-15 (가′
   const judge = (acq: string, transfer: string, events: StateEvent[], core: Parameters<typeof stateHistoryBusinessIntervals>[1]) => {
     const intervals = derive(acq, transfer, events, core.isBusiness);
     const biz = stateHistoryBusinessIntervals(intervals, core);
-    return { biz, r: meetsPeriodCriteria(biz, dayDate(acq), dayDate(transfer), "other_land", DEFAULT_NON_BUSINESS_LAND_RULES) };
+    return { biz, r: meetsPeriodCriteria(biz, dayDate(acq), asTransferDate(transfer), "other_land", DEFAULT_NON_BUSINESS_LAND_RULES) };
   };
   const own = (a: string, b: string) => [{ start: dayDate(a), end: dayDate(b) }];
 
@@ -452,7 +457,7 @@ describe("NBL-STATE-HISTORY-E1 — stateHistoryBusinessIntervals · Q-15 (가′
     const intervals = derive("2021-01-01", "2024-01-01", [ev(B, "2021-07-01")], true);
     const tail = intervals[intervals.length - 1];
     const gaWording = [{ start: tail.start, end: dayDate("2023-01-02") }];
-    const r = meetsPeriodCriteria(gaWording, dayDate("2021-01-01"), dayDate("2024-01-01"), "other_land", DEFAULT_NON_BUSINESS_LAND_RULES);
+    const r = meetsPeriodCriteria(gaWording, dayDate("2021-01-01"), asTransferDate("2024-01-01"), "other_land", DEFAULT_NON_BUSINESS_LAND_RULES);
     expect(r.effectiveBusinessDays).toBe(550);
     expect(r.meets).toBe(false);
   });
@@ -462,14 +467,14 @@ describe("NBL-STATE-HISTORY-E1 — stateHistoryBusinessIntervals · Q-15 (가′
     const { r } = judge(A, "2024-06-30", [ev(B, "2023-01-01")], { isBusiness: true, ownBusinessPeriods: own("2022-01-01", "2024-06-30") });
     expect(r.totalOwnershipDays).toBe(3832);
     expect(r.effectiveBusinessDays).toBe(911);
-    const noHistory = meetsPeriodCriteria(own("2022-01-01", "2024-06-30"), dayDate(A), dayDate("2024-06-30"), "other_land", DEFAULT_NON_BUSINESS_LAND_RULES);
+    const noHistory = meetsPeriodCriteria(own("2022-01-01", "2024-06-30"), dayDate(A), asTransferDate("2024-06-30"), "other_land", DEFAULT_NON_BUSINESS_LAND_RULES);
     expect(r.meets).toBe(noHistory.meets);
   });
 
   it("V-21 DM-01: (가) 문언(꼬리 ∩ 자체 사업기간)이었다면 546 비사업용 — (가′)의 911 사업용과 갈리는 지점", () => {
     const intervals = derive(A, "2024-06-30", [ev(B, "2023-01-01")], true);
     const tail = intervals[intervals.length - 1];
-    const r = meetsPeriodCriteria([{ start: tail.start, end: dayDate("2024-06-30") }], dayDate(A), dayDate("2024-06-30"), "other_land", DEFAULT_NON_BUSINESS_LAND_RULES);
+    const r = meetsPeriodCriteria([{ start: tail.start, end: dayDate("2024-06-30") }], dayDate(A), asTransferDate("2024-06-30"), "other_land", DEFAULT_NON_BUSINESS_LAND_RULES);
     expect(r.effectiveBusinessDays).toBe(546);
     expect(r.meets).toBe(false);
   });

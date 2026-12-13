@@ -182,7 +182,7 @@ describe("철거 행의 «철거 직전 그 토지의 재산세 구분»", () =>
 });
 
 describe("미리보기 — 엔진 leaf가 만든 일 단위 구간", () => {
-  it("철거 1건(M1 형태): 구간 2개 · 일수 2,556 + 1,095 = 소유기간 3,651 · 이전 구간 요건 충족/마지막 구간 결과 계산 후 확정", () => {
+  it("철거 1건(M1 형태): 구간 2개 · 일수 2,556 + 1,096 = 소유기간 3,652 · 이전 구간 요건 충족/마지막 구간 결과 계산 후 확정", () => {
     mount(asset({ nblOtherStateHistoryMode: "changed", nblOtherStateEvents: [removed("2021-01-01", "separate")] }));
     const r0 = screen.getByTestId("nbl-state-history-preview-row-0").textContent ?? "";
     const r1 = screen.getByTestId("nbl-state-history-preview-row-1").textContent ?? "";
@@ -191,10 +191,10 @@ describe("미리보기 — 엔진 leaf가 만든 일 단위 구간", () => {
     expect(r0).toContain("있음");
     expect(r0).toContain("별도합산(선언)");
     expect(r0).toContain("충족");
-    expect(r1).toContain("2021-01-01 ~ 2023-12-31");
-    expect(r1).toContain("1,095일");
+    expect(r1).toContain("2021-01-01 ~ 2024-01-01");
+    expect(r1).toContain("1,096일");
     expect(r1).toContain("결과 계산 후 확정");
-    expect(screen.getByTestId("nbl-state-history-preview-total").textContent).toContain("합계 3,651일 = 소유기간");
+    expect(screen.getByTestId("nbl-state-history-preview-total").textContent).toContain("합계 3,652일 = 소유기간");
   });
   it("재산세 구분 «모름»(\"\") 철거 구간은 «종합합산(선언 없음 — 확인 필요)» · 요건 미충족", () => {
     mount(asset({ nblOtherStateHistoryMode: "changed", nblOtherStateEvents: [removed("2021-01-01", "")] }));

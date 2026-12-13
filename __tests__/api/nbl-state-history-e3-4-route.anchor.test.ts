@@ -85,10 +85,10 @@ describe("E3e route 관통 — 케이스 표 전 행: 입력 → ⑫ → ⑭ →
     if (!ap || ap.nonBusinessRatio === 0 || ap.nonBusinessRatio === 1) expect(res.result?.calculatedTax, `${r.id} 세액`).toBe(e3eTax(r.expect.nonBusiness));
   });
 
-  it("⑫ 칸 도달 가드(P-7 — TS 미감지): W2는 세대 주택 소유 행이 서버에 닿아야 N(2,190/3,651)이다 — Zod가 칸을 strip하면 13호 선택만 남아 B(3,651)가 된다", async () => {
+  it("⑫ 칸 도달 가드(P-7 — TS 미감지): W2는 세대 주택 소유 행이 서버에 닿아야 N(2,191/3,652)이다 — Zod가 칸을 strip하면 13호 선택만 남아 B(3,652)가 된다", async () => {
     const res = await run(row("W2"));
     expect(res.nbl?.isNonBusinessLand).toBe(true);
-    expect(res.nbl?.effectiveBusinessDays).toBe(2190);
+    expect(res.nbl?.effectiveBusinessDays).toBe(2191); // 소유 3,652 − 세대 주택 소유 1,461(2020-01-02~양도일 포함)
     expect(res.nbl?.periodEvaluation?.basis).toBe("usage_periods");
     expect(res.nbl?.periodEvaluation?.vacantLot).toMatchObject({ scope: "whole_period", houseOwnedDays: 1461 });
     expect(res.nbl?.warnings).toContain(NBL_STATE_AT_TRANSFER_VACANT_LOT_HOUSE_PERIODS_APPLIED_NOTICE);
@@ -96,18 +96,18 @@ describe("E3e route 관통 — 케이스 표 전 행: 입력 → ⑫ → ⑭ →
     // 대조: 같은 행을 빼면 현행(B)
     const without = await run(row("W2"), undefined, { houseRows: false });
     expect(without.nbl?.isNonBusinessLand).toBe(false);
-    expect(without.nbl?.effectiveBusinessDays).toBe(3651);
+    expect(without.nbl?.effectiveBusinessDays).toBe(3652);
   });
 
-  it("종료일 칸 도달: W5(주택 소유 2018-01-01~2021-01-01)는 종료일이 닿아야 소유 구간만 제외(2,555일 B)다 — 종료일이 strip되면 양도일까지로 읽혀 N", async () => {
+  it("종료일 칸 도달: W5(주택 소유 2018-01-01~2021-01-01)는 종료일이 닿아야 소유 구간만 제외(2,556일 B)다 — 종료일이 strip되면 양도일까지로 읽혀 N", async () => {
     const res = await run(row("W5"));
     expect(res.nbl?.isNonBusinessLand).toBe(false);
-    expect(res.nbl?.effectiveBusinessDays).toBe(2555);
+    expect(res.nbl?.effectiveBusinessDays).toBe(2556);
   });
 
-  it("이력 경로 echo가 응답까지 닿는다(R-3): X1 — `periodEvaluation.vacantLot`(scope bare_intervals · 구간 2,190일 · 주택 소유 365일) + 구간표 `vacantLotDays`", async () => {
+  it("이력 경로 echo가 응답까지 닿는다(R-3): X1 — `periodEvaluation.vacantLot`(scope bare_intervals · 구간 2,190일 · 주택 소유 366일) + 구간표 `vacantLotDays`", async () => {
     const res = await run(row("X1"));
-    expect(res.nbl?.periodEvaluation?.vacantLot).toMatchObject({ scope: "bare_intervals", houseOwnedDays: 365 });
+    expect(res.nbl?.periodEvaluation?.vacantLot).toMatchObject({ scope: "bare_intervals", houseOwnedDays: 366 });
     expect(res.nbl?.periodEvaluation?.vacantLot.intervals.map((i: Loose) => i.days)).toEqual([2190]);
     expect((res.nbl?.periodEvaluation?.stateHistory.intervals as Loose[]).map((i) => i.vacantLotDays)).toEqual([2190, undefined, undefined]);
     expect(res.nbl?.warnings).toContain(NBL_STATE_HISTORY_VACANT_LOT_APPLIED_NOTICE);

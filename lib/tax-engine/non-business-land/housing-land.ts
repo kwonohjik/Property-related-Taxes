@@ -24,6 +24,7 @@ import type {
 import { HOUSING_METRO_DEFAULTED_WARNING, housingStateHistoryIsRead, judgeHousingLimit } from "./housing-limit";
 import { applyHousingStateHistory } from "./housing-state-history";
 import { getOwnershipStart } from "./utils/period-math";
+import { getPeriodEnd } from "./utils/period-math";
 import { NBL_STATE_AT_TRANSFER_APPLIED_NOTICE, NBL_STATE_HISTORY_HOUSING_PARTIAL_AREA_NOTICE } from "../nbl-confirm-notices";
 import { expropriationZoneBaseDateNotice } from "../appurtenant-land-rate";
 import { applyGraceToNonBusinessRemainder } from "./other-land-merge";
@@ -45,7 +46,7 @@ export function judgeHousingLand(
   const warnings: string[] = [];
 
   const ownershipStart = getOwnershipStart(input.acquisitionDate);
-  const totalOwnershipDays = Math.max(0, differenceInDays(input.transferDate, ownershipStart));
+  const totalOwnershipDays = Math.max(0, differenceInDays(getPeriodEnd(input.transferDate), ownershipStart));
 
   const footprint = input.housingFootprint ?? 0;
   if (footprint <= 0) {

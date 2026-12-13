@@ -120,9 +120,9 @@ describe("E3e-0 현행 열 — 같은 입력을 **세대 주택 소유 칸 없�
     expect(e3eTax(false)).toBe(E3E_B);
   });
 
-  it("기존 e2 anchor가 고정한 13호 «꼬리만 사업용(214/3,651 비사업용)»은 H1 — 신규 모델에서도 불변(건물 구간은 나지가 아니다)", () => {
-    expect(row("H1").expect).toEqual({ nonBusiness: true, eff: 214, total: 3651 });
-    expect(row("H1").current).toMatchObject({ nonBusiness: true, eff: 214 });
+  it("기존 e2 anchor가 고정한 13호 «꼬리만 사업용(215/3,652 비사업용 — 꼬리는 양도일 포함)»은 H1 — 신규 모델에서도 불변(건물 구간은 나지가 아니다)", () => {
+    expect(row("H1").expect).toEqual({ nonBusiness: true, eff: 215, total: 3652 });
+    expect(row("H1").current).toMatchObject({ nonBusiness: true, eff: 215 });
     expect(row("H1").changes).toBe(false);
   });
 });

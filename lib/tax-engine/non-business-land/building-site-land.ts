@@ -63,6 +63,7 @@ import type {
   NonBusinessLandJudgmentRules,
 } from "./types";
 import { getOwnershipStart } from "./utils/period-math";
+import { getPeriodEnd } from "./utils/period-math";
 
 /** NBL2611-V10-P — 건물 부수토지는 「지방세법 시행령」 §101①2호 배율 × 면적으로만 판정한다. 기간기준은 판정하지 않는다. */
 const BUILDING_SITE_PERIOD_EVALUATION = { basis: "not_judged", legalBasis: [NBL.BUILDING_SITE_MULTIPLIER] } as const;
@@ -76,7 +77,7 @@ export function judgeBuildingSiteLand(
   const warnings: string[] = [];
 
   const ownershipStart = getOwnershipStart(input.acquisitionDate);
-  const totalOwnershipDays = Math.max(0, differenceInDays(input.transferDate, ownershipStart));
+  const totalOwnershipDays = Math.max(0, differenceInDays(getPeriodEnd(input.transferDate), ownershipStart));
 
   // 정착면적 미입력을 「비사업용」으로 삼키지 않는다 — 근거 없이 불리한 판정이 된다.
   const footprint = input.buildingFootprint ?? 0;

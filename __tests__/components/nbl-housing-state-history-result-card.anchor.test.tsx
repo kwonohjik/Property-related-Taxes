@@ -30,7 +30,7 @@ describe("⑦ 구간표 — 주택 변형", () => {
     expect(text(rows[0])).toContain("2014-01-02 ~ 2023-05-31");
     expect(text(rows[0])).toContain("없음(나대지)");
     expect(text(rows[0])).toContain("비사업용");
-    expect(text(rows[1])).toContain("2023-06-01 ~ 2023-12-31");
+    expect(text(rows[1])).toContain("2023-06-01 ~ 2024-01-01");
     expect(text(rows[1])).toContain("있음");
     expect(text(rows[1])).toContain("양도일 현재 주택");
     expect(text(rows[1])).toContain("사업용");

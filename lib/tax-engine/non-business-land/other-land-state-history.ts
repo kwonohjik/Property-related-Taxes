@@ -536,8 +536,9 @@ export function bareIntervalTaxTypeText(
  *   · 재산세 과세 구분 변경은 건축물 유무를 바꾸지 않는다 — 닫는 구간이 건축물 있음이면 그 Before, 나대지이면 나대지 선언(`resolveBareDeclaration`)이다. 건축물 없는 구간 위 구분 변경은 더 이상 오류가 아니다.
  *   · 사건일 ≤ `ownershipStart`는 **클립**한다(축 B 늦은 지분 · 사건일 = 소유 첫날): 앞 구간이 0일이라 버려지고 그 사건 이후 상태가 소유 첫날 상태가 된다.
  *   · 소유 0일 이하(`endDate ≤ ownershipStart`)면 구간이 없다.
+ *   · `endDate` = 소유기간 `(취득일, 양도일]`의 **반열린 끝** = 양도일 다음날(`getPeriodEnd(양도일)` — 영 §168의6 말일산입). 호출자가 양도일(또는 의제일)에서 만들어 넘긴다.
  *
- * 사전 조건(⑧·⑫가 이미 막는다 — 어기면 침묵 보정하지 않고 오류): 사건일이 엄격 증가 · 건축물 사건이 번갈아 옴 · 마지막 사건일 < 양도일.
+ * 사전 조건(⑧·⑫가 이미 막는다 — 어기면 침묵 보정하지 않고 오류): 사건일이 엄격 증가 · 건축물 사건이 번갈아 옴 · 마지막 사건일 < `endDate`(양도일 당일에 일어난 사건이면 꼬리 구간은 양도일 하루다 — ⑧·⑫ 검증은 «양도일보다 앞»을 더 엄격히 요구한다).
  */
 export function deriveOtherLandStateIntervals(
   events: ReadonlyArray<StateEvent>,

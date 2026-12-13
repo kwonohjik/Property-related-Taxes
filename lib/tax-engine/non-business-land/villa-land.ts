@@ -20,6 +20,7 @@ import type {
 } from "./types";
 import { getPeriodJudgmentDate, meetsPeriodCriteria, type PeriodCriteriaResult } from "./period-criteria";
 import { getOwnershipStart, invertPeriods } from "./utils/period-math";
+import { getPeriodEnd } from "./utils/period-math";
 import { VILLA_REGION_LIST_EVOLVED_NOTICE, villaRuralValueLimit } from "../data/nbl-historical-values-era";
 import { NBL_STATE_AT_TRANSFER_APPLIED_NOTICE, NBL_VILLA_LAND_SCOPE_NOTICE } from "../nbl-confirm-notices";
 
@@ -39,7 +40,7 @@ export function judgeVillaLand(
   const ownershipStart = getOwnershipStart(input.acquisitionDate);
   // §168조의14② 양도일 의제 — §168조의6 기간기준 전용
   const pjDate = getPeriodJudgmentDate(input);
-  const totalOwnershipDays = Math.max(0, differenceInDays(pjDate, ownershipStart));
+  const totalOwnershipDays = Math.max(0, differenceInDays(getPeriodEnd(pjDate), ownershipStart));
 
   const v = input.villa;
   if (!v) {
