@@ -49,6 +49,20 @@ export function originAnswerResetPatchForAssetKind(
 }
 
 /**
+ * 「토지·건물 취득일 다름」(`hasSeperateLandAcquisitionDate`)과 토지 취득일은 주택·건물 화면의 칸이다 — **토지**로 바꾸면 끄는 수단이 사라지는데
+ * ④가 그대로 읽어 비사업용 토지의 위기 취득 배제가 사용자가 고르지 않은 토지 취득일로 판정됐다. 토지로 **들어올 때** 두 칸을 비운다.
+ * 읽는 쪽(`normalizeBuildingCauseInputs`)도 같은 범위를 막는다 — 복원분·옛 저장분이 이 patch를 거치지 않기 때문이다. 값이 없으면 빈 patch다.
+ */
+export function splitAcquisitionResetPatchForAssetKind(
+  asset: Pick<AssetForm, "assetKind" | "hasSeperateLandAcquisitionDate" | "landAcquisitionDate">,
+  nextKind: AssetForm["assetKind"],
+): Partial<AssetForm> {
+  if (nextKind !== "land" || asset.assetKind === "land") return {};
+  if (!asset.hasSeperateLandAcquisitionDate && !asset.landAcquisitionDate) return {};
+  return { hasSeperateLandAcquisitionDate: false, landAcquisitionDate: "" };
+}
+
+/**
  * 주택이 아닌 종류로 바꿀 때 비울 플래그. 주택으로 바꾸는 경우엔 빈 patch —
  * 되돌리면 사용자가 다시 켤 수 있고, 잔재 값을 지울 이유가 없다
  * (`redevSubjectPatchForAssetKind`의 「다른 종류의 잔재는 건드리지 않는다」와 같은 방침).

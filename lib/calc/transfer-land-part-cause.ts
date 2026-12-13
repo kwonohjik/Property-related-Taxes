@@ -202,6 +202,12 @@ export function normalizeBuildingCauseInputs<
     fixedAcquisitionPrice?: string;
   },
 >(asset: T): T {
+  // 토지 자산에는 「토지·건물 취득일 다름」 칸이 없다 — 주택·건물에서 종류를 바꾸며 남은 잔재를 ④·⑧이 읽으면 그 토지 취득일이 비사업용 토지의
+  // 위기 취득 배제(부칙 제9270호 §14①)를 사용자가 고르지 않은 날짜로 판정한다(실측: 양도차익 31억 1,319,350,000 → 1,049,600,000원).
+  // 저장값은 전환 patch(`splitAcquisitionResetPatchForAssetKind`)가 비우고, 이 사본은 복원분·옛 저장분의 잔재를 같이 막는다.
+  if (asset.assetKind === "land" && (asset.hasSeperateLandAcquisitionDate || asset.landAcquisitionDate)) {
+    return { ...asset, hasSeperateLandAcquisitionDate: false, landAcquisitionDate: "" };
+  }
   if (hasStaleSplitInput(asset)) return { ...asset, hasSeperateLandAcquisitionDate: false };
   // 매매 외 소유자 분리 — 실지거래가액(§163⑨ 평가액·증여자 취득가액)을 기준시가 비율로 안분한다(신축비용은 건물 몫 전액 — 아래 C-2).
   // 소유자 분리 진입에 토지 취득일은 필요하다(④ `calcSplitGain`). 이월과세는 본문 취득일과 같은 값(④ `carryoverAcquisitionDateFallback`) — 별개 취득이 아니다.
