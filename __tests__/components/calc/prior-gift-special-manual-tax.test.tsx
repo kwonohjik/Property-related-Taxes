@@ -191,7 +191,11 @@ describe("[O-1] applySpecialPriorGiftTaxMigration — manual·이력 행은 바�
 
   it("전제 가드 — 서버 route는 migration·정제본을 다시 돌리지 않는다(⑧·⑫·엔진이 같은 ④ 정제본을 본다)", () => {
     const src = readFileSync(join(process.cwd(), "app/api/calc/inheritance/route.ts"), "utf8");
-    expect(src).not.toMatch(/prior-gift-auto-tax|applySpecialPriorGiftTaxMigration|normalizeInheritancePriorGifts/);
+    // 금지: 표지(priorGiftTaxSource)·이력 행에 따라 달라지는 이관·fallback·합산 정제 — 화면 저장분 전용이다.
+    expect(src).not.toMatch(/applySpecialPriorGiftTaxMigration|normalizeInheritancePriorGifts|applyCorporateGiftTaxFallback/);
+    // 허용(RO2612 별건 Q 후속, 2026-12-13): 영리법인 행 과세표준 = 가액 — 표지와 무관하고 멱등이라 API 직접 호출에도 같은 값을 준다.
+    // prior-gift-auto-tax에서 가져오는 것은 이 하나뿐이어야 한다.
+    expect([...src.matchAll(/import \{([^}]*)\} from "@\/lib\/calc\/prior-gift-auto-tax"/g)].map((m) => m[1].trim())).toEqual(["applyCorporateGiftTaxBase"]);
     const form = readFileSync(join(process.cwd(), "components/calc/InheritanceTaxForm.tsx"), "utf8");
     expect(form).toMatch(/const normalizedPriorGifts = normalizeInheritancePriorGifts\(form\.priorGifts\);/);
   });
