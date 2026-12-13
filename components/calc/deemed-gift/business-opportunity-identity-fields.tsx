@@ -12,11 +12,10 @@ import { boIdNoRows } from "@/lib/calc/gift-deemed-bo-identity";
 import { isBoRosterMode } from "@/lib/calc/gift-deemed-bo-roster";
 import type { BoCorpKind, BusinessOpportunityIdentity } from "@/lib/tax-engine/gift-deemed/business-opportunity-identity";
 import { BO_CORP_KIND_OPTIONS, boIdentityOf } from "@/lib/tax-engine/gift-deemed/business-opportunity-identity";
+import { ID_INPUT as INPUT, IdAgentFields, IdBeneficiaryFields, IdTextField } from "./identity-common-fields";
 import type { DeemedFormState } from "./shared";
 
 type SetFn = (patch: Partial<DeemedFormState>) => void;
-
-const INPUT = "w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 type TextKey = Exclude<keyof BusinessOpportunityIdentity, "rosterIdNos" | "beneficiaryKind">;
 
@@ -25,9 +24,7 @@ export function BoIdentityFields({ form, set, sectionNum }: { form: DeemedFormSt
   const roster = isBoRosterMode(form);
   const patch = (p: Partial<BusinessOpportunityIdentity>) => set({ boIdentity: { ...id, ...p } });
   const text = (key: TextKey, label: string, testId: string, hint?: string) => (
-    <FieldCard label={label} hint={hint} stacked>
-      <input type="text" className={INPUT} value={id[key]} onChange={(e) => patch({ [key]: e.target.value })} data-testid={testId} />
-    </FieldCard>
+    <IdTextField label={label} hint={hint} value={id[key]} onChange={(v) => patch({ [key]: v })} testId={testId} />
   );
   const idNoRows = roster ? boIdNoRows(form) : [];
 
@@ -70,11 +67,7 @@ export function BoIdentityFields({ form, set, sectionNum }: { form: DeemedFormSt
 
       <fieldset className="space-y-2">
         <legend className="text-sm font-semibold">수혜법인 (⑨ 법인명 ⑩ 사업자등록번호 ⑪ 법인구분 · 부표1 ③ 소재지)</legend>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {text("beneficiaryName", "⑨ 법인명", "bo-id-beneficiary-name")}
-          {text("beneficiaryBizNo", "⑩ 사업자등록번호", "bo-id-beneficiary-bizno")}
-        </div>
-        {text("beneficiaryAddress", "소재지 (부표1 ③)", "bo-id-beneficiary-address")}
+        <IdBeneficiaryFields prefix="bo-id" values={id} onPatch={patch} />
         <RadioCardGroup
           name="bo-id-beneficiary-kind"
           tone="sky"
@@ -101,13 +94,7 @@ export function BoIdentityFields({ form, set, sectionNum }: { form: DeemedFormSt
 
       <fieldset className="space-y-2">
         <legend className="text-sm font-semibold">세무대리인 (⑫~⑯)</legend>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {text("agentName", "⑫ 성명(상호)", "bo-id-agent-name")}
-          {text("agentBizNo", "⑬ 사업자등록번호", "bo-id-agent-bizno")}
-          {text("agentMgmtNo", "⑭ 관리번호", "bo-id-agent-mgmtno")}
-          {text("agentBirthDate", "⑮ 생년월일", "bo-id-agent-birth", "관리번호가 없는 경우에만 적습니다(작성방법 7)")}
-          {text("agentPhone", "⑯ 전화번호", "bo-id-agent-phone")}
-        </div>
+        <IdAgentFields prefix="bo-id" values={id} onPatch={patch} />
       </fieldset>
 
       {roster && (

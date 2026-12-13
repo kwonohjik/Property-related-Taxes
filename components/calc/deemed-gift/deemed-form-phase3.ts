@@ -10,6 +10,8 @@ import type { ValueIncreaseAcquisitionCause, ValueIncreaseReason } from "@/lib/t
 import type { EdPriorGiftRow, EdShareholderRow, RcIntermediaryRow, RcSalesRow, RcShareholderRow, ScIntermediaryRow, ScPriorTxRow, ScShareholderRow } from "./deemed-form-rows";
 import type { ScCounterparty, ScTransactionType } from "@/lib/tax-engine/gift-deemed/types";
 import type { BusinessOpportunityIdentity } from "@/lib/tax-engine/gift-deemed/business-opportunity-identity";
+import type { RelatedCorpIdentity } from "@/lib/tax-engine/gift-deemed/related-corp-identity";
+import { rcIdentityOf } from "@/lib/tax-engine/gift-deemed/related-corp-identity";
 import { EMPTY_BO_IDENTITY } from "@/lib/tax-engine/gift-deemed/business-opportunity-identity";
 
 export interface DeemedPhase3Fields {
@@ -185,6 +187,11 @@ export interface DeemedPhase3Fields {
    * 특정법인 §45의5(`scSelectedDoneeIndex`)와 같은 축.
    */
   rcSelectedDoneeIndex: number;
+  /**
+   * 별지 제10호의3 인적사항·번호·관계 라벨·특수관계유형·법인구분·부표5 ①②④⑤ — **표시 전용**(계산·API·Zod에 쓰지 않는다 — 14지점 ⑨~⑭ 해당 없음).
+   * 빈 값은 서식 빈칸이며 어떤 값으로도 되메우지 않는다(fallback 없음). 옛 저장 폼에는 없다 → 읽을 때 `rcIdentityOf`로 보정. 키 규칙: `related-corp-identity.ts` 머리.
+   */
+  rcIdentity: RelatedCorpIdentity;
   // §45의5 확장 — 모드 토글 + 다주주 roster
   /** 입력 방식: "single"=지분율 직접 / "roster"=주주 명단 */
   scMode: "single" | "roster";
@@ -426,6 +433,7 @@ export const INITIAL_DEEMED_PHASE3: DeemedPhase3Fields = {
   rcIntermediaryCorps: [],
   rcSalesPartners: [],
   rcSelectedDoneeIndex: 0,
+  rcIdentity: rcIdentityOf(undefined),
   scMode: "single",
   scCorporateTaxMode: "direct",
   scPriorTransactions: undefined,

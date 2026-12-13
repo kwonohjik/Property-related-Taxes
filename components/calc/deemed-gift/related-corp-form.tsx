@@ -24,6 +24,7 @@ import { resolveRcForeignTestBand } from "@/lib/tax-engine/gift-deemed/related-c
 import { rcForeignTestBandText } from "@/lib/tax-engine/gift-deemed/related-corp-era";
 import { RelatedCorpCorpNodes } from "./related-corp-corp-nodes";
 import { RelatedCorpSec14Block } from "./related-corp-sec14-block";
+import { RelatedCorpIdentityFields } from "./related-corp-identity-fields";
 import { intermediaryLabel, isRcGraphVisible, isRcSec14Visible, onShareholdersChange } from "./related-corp-node-ops";
 import { rcNewId as newId, rcSelectClass as selectClass, rcTextClass as textClass } from "./related-corp-form-styles";
 import { GIFT_RULING } from "@/lib/tax-engine/legal-codes/inheritance-gift";
@@ -564,6 +565,8 @@ export function RelatedCorpFields({ form, set }: Props) {
         </div>
       </ToggleCard>
 
+      {/* ── 섹션 5: 별지 제10호의3서식 기재 사항(선택·표시 전용) — 계산에 쓰지 않는다. 맨 뒤 ── */}
+      <RelatedCorpIdentityFields form={form} set={set} sectionNum={5} />
     </div>
   );
 }

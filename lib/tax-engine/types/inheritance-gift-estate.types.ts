@@ -846,6 +846,12 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
    */
   relatedCorpForm?: import("../gift-deemed/related-corp-form-types").RcFormSlim;
   /**
+   * 표시 전용 — 별지 제10호의3서식 인적사항·번호·관계 라벨·특수관계유형·법인구분·부표5 ①②④⑤(`relatedCorpForm`과 함께 증여의제 입력 폼에서 이관).
+   * 계산에 쓰지 않으므로 Zod 스키마에 두지 않는다(API로 가면 strip — 의도). 증여세 계산 API로 가기 전
+   * `withoutRcIdentity`(lib/calc/gift-deemed-rc-form.ts)가 뗀다 — 주민등록번호가 서버로 가지 않게.
+   */
+  relatedCorpIdentity?: import("../gift-deemed/related-corp-identity").RelatedCorpIdentity;
+  /**
    * 상증법 §45의5② 증여세 한도 — 특정법인과의 거래 이익 증여의제 화면이 이관한다.
    * 「그 초과액은 없는 것으로 본다」는 세액 상한이므로 산출세액(§56+§57) 단계에서 잘린다.
    * 적용 조건·staleness 가드는 `lib/tax-engine/deemed-gift-tax-cap.ts` 참조.

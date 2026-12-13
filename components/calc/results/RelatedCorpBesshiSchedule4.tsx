@@ -7,7 +7,8 @@
  *
  * - 표기(책자 사례 1·2 부표4): 금액은 천 단위 콤마, ⑥·⑦은 0이면 공란(⑨·④는 0도 적는다 — 책자 ⑨ 「0」), ⑬·⑯는 소수 둘째 자리(66.67% · 58.33%),
  *   ⑮는 정수면 정수(사례 1 「60%」)·아니면 둘째 자리(사례 2 「79.33%」). 정확 분수는 `title`.
- * - ② 사업자등록번호·③ 특수관계유형·⑭ 대표증여자 사업자등록번호는 입력 칸이 PR-4에서 생기므로 지금은 빈칸(칸 번호·라벨은 그린다).
+ * - ② 사업자등록번호·③ 특수관계유형·⑭ 대표증여자 사업자등록번호는 표시 전용 입력(`RelatedCorpIdentity`, PR-4 — 매출처 id 키)이 있을 때만 채우고 없으면 빈칸(칸 번호·라벨은 그린다).
+ *   특수관계유형은 자동으로 정하지 않는다(6호·7호가 겹칠 수 있다).
  *   ⑤ (부칙)제외매출액은 2016.12.31. 이전 종료 사업연도용이라 이 계산(2018.1.1. 이후)에서는 항상 빈칸이다.
  * - 원문 ① 표에는 데이터 행 30개가 인쇄돼 있다(`RC_S4_FORM_ROWS`) — 데이터가 적으면 빈 행으로 채우고, 넘으면 자르지 않고 이어 그린다(안내).
  * - ⑪ 대표증여자 = ⑨ 조정후 매출액 최대 법인(작성방법 6). 동액이면 전원을 적고 「신고인이 선택」 안내.
@@ -15,6 +16,7 @@
 
 import type { RcSheet } from "@/lib/calc/gift-deemed-rc-besshi";
 import { rcFracTitle, rcPctText, rcPctTrimText, rcSheetTitle } from "@/lib/calc/gift-deemed-rc-form";
+import { rcSpecialRelationText } from "@/lib/tax-engine/gift-deemed/related-corp-identity";
 
 /** 원문 부표4 ① 표의 인쇄된 데이터 행 수 — KoreanLaw MCP get_annexes(2026-12-13) 두 번 계수 */
 export const RC_S4_FORM_ROWS = 30;
@@ -36,6 +38,11 @@ export function RcBesshiSchedule4Sheet({ sheet, index, total }: { sheet: RcSheet
   const title = rcSheetTitle(sheet, index + 1, total);
   const blanks = Math.max(0, RC_S4_FORM_ROWS - s4.rows.length);
   const rep = s4.representative;
+  // ⑭ 대표증여자 사업자등록번호 — 한 곳이면 값만, 동액이라 여럿이면 「이름 값」(입력 없는 법인은 뺀다). 표시 전용 입력이 없으면 빈칸
+  const repBizNo = (() => {
+    const rows = rep.names.map((name, i) => ({ name, no: rep.bizNos?.[i] ?? "" })).filter((x) => x.no);
+    return rows.length === 0 ? "" : rep.names.length === 1 ? rows[0].no : rows.map((x) => `${x.name} ${x.no}`).join(" / ");
+  })();
   return (
     <div className={BOX} data-testid={`rc-form-s4-${index}`}>
       <div className="space-y-1">
@@ -73,8 +80,8 @@ export function RcBesshiSchedule4Sheet({ sheet, index, total }: { sheet: RcSheet
               return (
                 <tr key={r.key} data-s4-row>
                   <td className={CELL} data-testid={c("①")}>{r.partnerName}</td>
-                  <td className={CELL} data-testid={c("②")} />
-                  <td className={`${CELL} text-center`} data-testid={c("③")} />
+                  <td className={CELL} data-testid={c("②")}>{r.bizNo}</td>
+                  <td className={`${CELL} text-center`} data-testid={c("③")}>{rcSpecialRelationText(r.specialRelation)}</td>
                   <td className={NUM} data-testid={c("④")}>{won(r.sales)}</td>
                   <td className={NUM} data-testid={c("⑤")} />
                   <td className={NUM} data-testid={c("⑥")}>{wonOrBlank(r.excluded10)}</td>
@@ -116,7 +123,7 @@ export function RcBesshiSchedule4Sheet({ sheet, index, total }: { sheet: RcSheet
             <th className={TH}>⑪ 대표 증여자 법인명(특수관계법인)</th>
             <td className={CELL} data-testid={t("11")}>{rep.names.join(" / ")}</td>
             <th className={TH}>⑭ 대표증여자 사업자등록번호</th>
-            <td className={CELL} data-testid={t("14")} />
+            <td className={CELL} data-testid={t("14")}>{repBizNo}</td>
           </tr>
           <tr>
             <th className={TH}>⑫ 수혜법인의 총매출액</th>

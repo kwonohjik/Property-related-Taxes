@@ -1,6 +1,7 @@
 "use client";
 
 import type { BusinessOpportunityIdentity } from "@/lib/tax-engine/gift-deemed/business-opportunity-identity";
+import type { RelatedCorpIdentity } from "@/lib/tax-engine/gift-deemed/related-corp-identity";
 import { useState } from "react";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { RelatedCorpResultSection } from "./RelatedCorpResultSection";
@@ -44,6 +45,7 @@ export function DeemedGiftResultView({
   selectedDoneeIndex = 0,
   onSelectDonee,
   boIdentity,
+  rcIdentity,
 }: {
   result: DeemedGiftAnyResult;
   onToGiftTax: () => void;
@@ -51,6 +53,8 @@ export function DeemedGiftResultView({
   onSelectDonee?: (i: number) => void;
   /** §45의4 별지 제10호의4 인적사항 — 입력 폼의 표시 전용 값(계산에 쓰지 않는다) */
   boIdentity?: BusinessOpportunityIdentity;
+  /** §45의3 별지 제10호의3 인적사항·번호·관계·특수관계유형·부표5 ①②④⑤ — 입력 폼의 표시 전용 값(계산에 쓰지 않는다). 옛 저장 폼은 부분 값일 수 있다 */
+  rcIdentity?: Partial<RelatedCorpIdentity>;
 }) {
   const [open, setOpen] = useState(true);
 
@@ -149,7 +153,7 @@ export function DeemedGiftResultView({
 
       {/* 별지 제10호의3서식(본표·부표5) — 위 수증자 선택을 따른다. 옛 이력(echo 없음)이면 그리지 않는다 */}
       {result.type === "related_corp" && result.applied && (
-        <RcBesshiDeemedSection result={result} selectedDoneeIndex={selectedDoneeIndex} />
+        <RcBesshiDeemedSection result={result} selectedDoneeIndex={selectedDoneeIndex} identity={rcIdentity} />
       )}
 
       {result.nomineeCapitalIncrease && (

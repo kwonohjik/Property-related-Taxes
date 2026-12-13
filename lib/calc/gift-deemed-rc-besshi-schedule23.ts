@@ -14,6 +14,7 @@ import { cellOf, cellOfFrac } from "@/lib/calc/gift-deemed-rc-pct";
 import type { RcPctCell } from "@/lib/calc/gift-deemed-rc-pct";
 import type { RcFormEcho, RcGraphNodeEcho, RcOwnershipEcho } from "@/lib/tax-engine/gift-deemed/related-corp-form-types";
 import type { Sec18ClassificationItem } from "@/lib/tax-engine/gift-deemed/related-corp-sec14-types";
+import type { RcIdLookup } from "@/lib/calc/gift-deemed-rc-identity";
 
 /**
  * 서식 원문(상증칙 별지 제10호의3서식 부표1·2·3, KoreanLaw MCP `get_annexes` 2026-12-13)의 고정 행 수 — 표의 `rowspan` 합으로 센 값(눈 계수, 프로그램 검증 못 함).
@@ -63,6 +64,8 @@ export interface RcOwnerRow {
   stake: RcPctCell;
   /** 간접보유비율 — 부표2 ⑯·㉥·㉫ / 부표3 ⑥·⑫·⑱ = 수혜법인 지분율 × 각 단계 지분율 */
   indirect: RcPctCell;
+  /** 주민등록번호(사업자등록번호) — 부표2 ⑭·㉣·㉩ / 부표3 ④·⑩·⑯. 표시 전용 입력이 있을 때만 */
+  idNo?: string;
 }
 
 /** 한 법인(수혜법인의 법인주주 또는 그 상위 법인) 블록 */
@@ -77,6 +80,8 @@ export interface RcTierBlock {
   stakeInLower: RcPctCell;
   /** 이 법인의 주주 행(입력 순서: 개인 → 상위 법인) */
   rows: RcOwnerRow[];
+  /** 이 법인의 사업자등록번호 — 표시 전용 입력이 있을 때만 */
+  corpBizNo?: string;
 }
 
 export interface RcSec18Mark {
@@ -101,6 +106,8 @@ export interface RcSheetBase {
   /** ⑫·② 수혜법인 지분율 */
   stake: RcPctCell;
   blocks: RcTierBlock[];
+  /** 1차 법인 사업자등록번호 — 표시 전용 입력이 있을 때만 */
+  corpBizNo?: string;
   /** 4차 이상 법인이 있다 — 서식 칸 밖(같은 방법으로 이어 적는다) */
   beyondForm: boolean;
   /** 같은 차수에 법인이 둘 이상 — 서식은 차수당 칸이 하나다(원문 확인 필요) */
@@ -115,6 +122,8 @@ export interface RcSchedule3Sum {
   /** 엔진이 정한 지배주주(㉢) 본인이다 — 서식의 첫 줄 «지배주주» */
   isController: boolean;
   groupRole: "self" | "relative";
+  /** ㉔ 관계 라벨 — 표시 전용 입력이 있을 때만(첫 줄 «지배주주»는 서식 고정이라 UI가 쓰지 않는다) */
+  relationLabel?: string;
   /** ㉕ 이 법인(㉒ 해당)을 통한 간접보유비율 — 엔진 recipient 모드 경로 합. 안전정수를 넘으면 없음 */
   indirect?: RcPctCell;
 }
@@ -142,6 +151,15 @@ export interface RcSchedule3Model {
 
 // ── 그래프 펼치기 ───────────────────────────────────────────────────────────
 
+const idNoField = (ids: RcIdLookup | undefined, key: string): { idNo?: string } => {
+  const v = ids?.idNo(key);
+  return v ? { idNo: v } : {};
+};
+const corpBizNoField = (ids: RcIdLookup | undefined, key: string): { corpBizNo?: string } => {
+  const v = ids?.idNo(key);
+  return v ? { corpBizNo: v } : {};
+};
+
 /**
  * 1차 법인 `top`의 상위 소유 구조를 차수별 블록으로 펼친다. 블록 순서 = 차수 오름차순(같은 차수는 상위 법인 입력 순서).
  * `filterIndividual`이 개인 보유자 행을 거른다(부표2 전원 · 부표3 지배주주·친족). `withCorpRows`면 상위 법인 보유자도 그 법인의 주주 행으로 적는다(부표3 ③·⑨·⑮).
@@ -151,6 +169,7 @@ function expandSheet(
   top: number,
   filterIndividual: (o: RcGraphNodeEcho["owners"][number]) => boolean,
   withCorpRows: boolean,
+  ids?: RcIdLookup,
 ): { blocks: RcTierBlock[]; beyondForm: boolean; crowdedTier: boolean } {
   const topStake = nodes[top].stake;
   if (!topStake) return { blocks: [], beyondForm: false, crowdedTier: false };
@@ -169,16 +188,17 @@ function expandSheet(
         relationRaw: o.relationRaw,
         stake: cellOfFrac(o.ratio),
         indirect: cellOfBig(mul(cur.cum, bigOf(o.ratio))),
+        ...idNoField(ids, o.key),
       }));
       for (const co of node.corpOwners) {
         if (cur.trail.includes(co.nodeIndex) || cur.tier >= MAX_TIER) continue; // 순환 방어 — 엔진(G-1)이 막는 입력
         const cum = mul(cur.cum, bigOf(co.ratio));
         if (withCorpRows) {
-          rows.push({ name: nodes[co.nodeIndex].name, isCorporate: true, stake: cellOfFrac(co.ratio), indirect: cellOfBig(cum) });
+          rows.push({ name: nodes[co.nodeIndex].name, isCorporate: true, stake: cellOfFrac(co.ratio), indirect: cellOfBig(cum), ...idNoField(ids, nodes[co.nodeIndex].key) });
         }
         next.push({ node: co.nodeIndex, tier: cur.tier + 1, cum, stakeInLower: cellOfFrac(co.ratio), trail: [...cur.trail, co.nodeIndex] });
       }
-      blocks.push({ tier: cur.tier, corpName: node.name, nodeIndex: cur.node, stakeInLower: cur.stakeInLower, rows });
+      blocks.push({ tier: cur.tier, corpName: node.name, nodeIndex: cur.node, stakeInLower: cur.stakeInLower, rows, ...corpBizNoField(ids, node.key) });
     }
     level = next;
   }
@@ -194,12 +214,13 @@ function expandSheet(
 /** 수혜법인에 직접 출자한 법인 노드 인덱스(입력 순서) — 1차 법인주주 = 장 1개 */
 const topNodes = (own: RcOwnershipEcho): number[] => own.nodes.flatMap((n, i) => (n.stake ? [i] : []));
 
-const baseSheet = (own: RcOwnershipEcho, top: number, filter: Parameters<typeof expandSheet>[2], withCorpRows: boolean): RcSheetBase => {
-  const { blocks, beyondForm, crowdedTier } = expandSheet(own.nodes, top, filter, withCorpRows);
+const baseSheet = (own: RcOwnershipEcho, top: number, filter: Parameters<typeof expandSheet>[2], withCorpRows: boolean, ids?: RcIdLookup): RcSheetBase => {
+  const { blocks, beyondForm, crowdedTier } = expandSheet(own.nodes, top, filter, withCorpRows, ids);
   return {
     corpName: own.nodes[top].name,
     nodeIndex: top,
     stake: cellOfFrac(own.nodes[top].stake ?? { numer: 0, denom: 1 }),
+    ...corpBizNoField(ids, own.nodes[top].key),
     blocks,
     beyondForm,
     crowdedTier,
@@ -223,24 +244,24 @@ export function rcNeedsSchedule2(echo: RcFormEcho): boolean {
   return topCorps.some((c) => nodes.some((n) => n.key === c.key && n.stake !== undefined && n.corpOwners.length > 0));
 }
 
-export function rcBesshiSchedule2(echo: RcFormEcho): RcSchedule2Model | undefined {
+export function rcBesshiSchedule2(echo: RcFormEcho, ids?: RcIdLookup): RcSchedule2Model | undefined {
   const own = echo.shared.ownership;
   if (!echo.shared.controller) return undefined;
   const needed = rcNeedsSchedule2(echo);
   if (!own) return { needed, sheets: [] };
-  return { needed, sheets: topNodes(own).map((top): RcSchedule2Sheet => baseSheet(own, top, () => true, false)) };
+  return { needed, sheets: topNodes(own).map((top): RcSchedule2Sheet => baseSheet(own, top, () => true, false, ids)) };
 }
 
 // ── 부표3 ───────────────────────────────────────────────────────────────────
 
-export function rcBesshiSchedule3(echo: RcFormEcho, sec18: readonly Sec18ClassificationItem[] | undefined): RcSchedule3Model | undefined {
+export function rcBesshiSchedule3(echo: RcFormEcho, sec18: readonly Sec18ClassificationItem[] | undefined, ids?: RcIdLookup): RcSchedule3Model | undefined {
   const own = echo.shared.ownership;
   const controller = echo.shared.controller;
   if (!controller) return undefined;
   if (!own) return { needed: false, sheets: [] };
   const candidateByKey = new Map(controller.candidates.map((c) => [c.key, c]));
   const sheets = topNodes(own).map((top): RcSchedule3Sheet => {
-    const base = baseSheet(own, top, (o) => o.relationRaw === "self" || o.relationRaw === "relative", true);
+    const base = baseSheet(own, top, (o) => o.relationRaw === "self" || o.relationRaw === "relative", true, ids);
     const flag = (nodeIndex: number) => sec18?.[nodeIndex];
     const marks: RcSec18Mark[] = base.blocks.map((b) => {
       const c = flag(b.nodeIndex);
@@ -263,6 +284,7 @@ export function rcBesshiSchedule3(echo: RcFormEcho, sec18: readonly Sec18Classif
             name: cand.name,
             isController: controller.statutoryKey === s.personKey,
             groupRole: cand.relationRaw,
+            ...(ids?.relationLabel(s.personKey) ? { relationLabel: ids.relationLabel(s.personKey) } : {}),
             ...(s.ratio ? { indirect: cellOfFrac(s.ratio) } : {}),
           },
         ];

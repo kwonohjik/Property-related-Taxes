@@ -11,6 +11,8 @@ import { boCorpKindText } from "@/lib/calc/gift-deemed-bo-identity";
 import { boInitialTaxCellsFromGift, type BoBesshiTaxCells } from "@/lib/calc/gift-deemed-bo-besshi";
 import { deriveRcBesshi, type RcPctCell, type RcSheet } from "@/lib/calc/gift-deemed-rc-besshi";
 import type { RcFormSlim } from "@/lib/tax-engine/gift-deemed/related-corp-form-types";
+import type { RcLargeCorpKind, RelatedCorpIdentity } from "@/lib/tax-engine/gift-deemed/related-corp-identity";
+import { isRcIdentityEmpty, rcCorpKindOf, rcIdentityOf } from "@/lib/tax-engine/gift-deemed/related-corp-identity";
 import type { DeemedGiftResult, RcRecipientBreakdown } from "@/lib/tax-engine/gift-deemed/types";
 import type { EstateItem, GiftTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 
@@ -47,6 +49,21 @@ export function rcFormCarry(
 export function withoutRcForm<T extends { relatedCorpForm?: unknown }>(item: T): T {
   if (item.relatedCorpForm === undefined) return item;
   const { relatedCorpForm: _form, ...rest } = item;
+  return rest as T;
+}
+
+/**
+ * 이관 항목에 실을 표시 전용 입력(인적사항 등) — 모든 칸이 비었으면 싣지 않는다(옛 항목과 같은 모양).
+ * 수증자 한 명분이 아니라 수혜법인 단위 입력 전체를 싣는다(부표1·2·3의 주주·법인 번호가 같은 값이고, 수증자별 값은 `parties[주주 key]`에 갈라져 있다).
+ */
+export function rcIdentityCarry(form: { rcIdentity?: Partial<RelatedCorpIdentity> }): { relatedCorpIdentity: RelatedCorpIdentity } | Record<string, never> {
+  return isRcIdentityEmpty(form.rcIdentity) ? {} : { relatedCorpIdentity: rcIdentityOf(form.rcIdentity) };
+}
+
+/** API 몸체로 가는 항목에서 인적사항 등 표시 전용 입력을 뗀다(주민등록번호가 서버로 가지 않게) — 다른 항목은 같은 참조를 돌려준다 */
+export function withoutRcIdentity<T extends { relatedCorpIdentity?: unknown }>(item: T): T {
+  if (item.relatedCorpIdentity === undefined) return item;
+  const { relatedCorpIdentity: _identity, ...rest } = item;
   return rest as T;
 }
 
@@ -123,9 +140,9 @@ export function rcSheetTitle(sheet: RcSheet, no: number, total: number): string 
 export const rcFracTitle = (cell: RcPctCell | undefined): string | undefined =>
   cell?.frac ? `${cell.frac.numer.toLocaleString("ko-KR")}/${cell.frac.denom.toLocaleString("ko-KR")}` : undefined;
 
-/** 본표 ⑪ 법인구분 — 중소·중견은 기업규모 입력에서, 일반 규모는 «일반/상호» 구분 입력이 PR-4라 고르지 않는다(빈 표시) */
-export function rcCorpKindText(size: "small" | "medium" | "large" | undefined): string {
-  return boCorpKindText(size === "small" ? "sme" : size === "medium" ? "midsize" : undefined);
+/** 본표 ⑪ 법인구분 — 중소·중견은 기업규모 입력에서, 일반 규모는 «일반/상호» 입력(`largeKind`, Q-12)으로 고른다. 안 고르면 빈 표시 */
+export function rcCorpKindText(size: "small" | "medium" | "large" | undefined, largeKind?: RcLargeCorpKind): string {
+  return boCorpKindText(rcCorpKindOf(size, largeKind));
 }
 
 /** 사업연도 종료일(YYYY-MM-DD) → 서식 표기(2025.12.31.). 비었거나 형식이 다르면 "" */

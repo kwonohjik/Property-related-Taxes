@@ -5,8 +5,9 @@
  * 서식 원문: 상증칙 [별지 제10호의3서식 부표 1] 〈개정 2023. 3. 20.〉(KoreanLaw MCP `get_annexes` 2026-12-13 조회). 칸 번호·testid(`rc-form-s1-…`)는 원문 번호 그대로.
  * 값은 `RcBesshiModel.schedule1`(`gift-deemed-rc-besshi-schedule1.ts`)만 읽는다 — 화면이 판정·비율을 다시 계산하지 않는다.
  *
- * - 입력 칸이 없는 값(최대주주등 포함 여부·관계 라벨·법인명·사업자등록번호·소재지·사업연도 개시일·㉖ 유형)은 PR-4 입력 전까지 **빈칸**이고, 모델의 `missingInputs`가
- *   어느 칸이 왜 비었는지 안내한다. 개시일을 종료일−12개월로 되메우지 않고 ㉢을 다른 값으로 대체하지 않는다(자동 fallback 금지). ㉠ 계 ⑨는 만들지 않는다.
+ * - 표시 전용 입력(최대주주등 포함 여부·관계 라벨·법인명·사업자등록번호·소재지·사업연도 개시일·㉖ 유형 — `RelatedCorpIdentity`, PR-4)이 없는 값은 **빈칸**이고, 모델의 `missingInputs`가
+ *   어느 칸이 왜 비었는지 안내한다(입력이 있으면 채운 종류는 빠진다). 개시일을 종료일−12개월로 되메우지 않고 ㉢을 다른 값으로 대체하지 않는다(자동 fallback 금지).
+ *   ㉠은 「최대주주등 포함」 응답이 있으면 «포함» 행만 그리고, 전원이 응답했을 때만 ⑨ 계를 적는다(일부 응답이면 부분 합계는 거짓이라 적지 않고 안내).
  * - 표기(책자 사례 1·2 부표1): ⑨ 지분율·㉚ 거래비율은 소수 둘째 자리(30.00% · 66.67%), ㉡ ⑯·다 ⑳㉑㉒는 정수면 정수·아니면 둘째 자리(8% · 37% · 1.35%),
  *   ㉓ 「여」「부」, ⑩ 「○」, ㉘ 제외매출액 「0」. 정확 분수는 `title`.
  * - 원문 고정 행 수(`RC_FORM_CAPACITY.schedule1`)까지 빈 행으로 채우고, 넘으면 자르지 않고 이어 그린다(안내).
@@ -14,7 +15,9 @@
 
 import type { RcSchedule1Model, RcMissingInput } from "@/lib/calc/gift-deemed-rc-besshi-schedule1";
 import { RC_FORM_CAPACITY } from "@/lib/calc/gift-deemed-rc-besshi-schedule23";
+import { boCorpKindText } from "@/lib/calc/gift-deemed-bo-identity";
 import { rcCorpKindText, rcDateText, rcFracTitle, rcPctText, rcPctTrimText } from "@/lib/calc/gift-deemed-rc-form";
+import { rcSpecialRelationText } from "@/lib/tax-engine/gift-deemed/related-corp-identity";
 
 const CELL = "border border-black p-1 align-middle text-caption";
 const TH = `${CELL} text-center font-medium`;
@@ -28,7 +31,7 @@ const won = (n: number | undefined) => (n === undefined ? "" : n.toLocaleString(
 /** 데이터 행 수 — 서식 고정 행 수까지 빈 행을 더하고, 넘으면 모두 이어 그린다 */
 const rowsFor = (n: number, cap: number) => Math.max(n, cap);
 
-/** 입력 칸이 없어 비운 칸 안내 — 칸 번호와 사유(PR-4에서 입력 칸이 생기면 사라진다) */
+/** 입력하지 않아 비운 칸 안내 — 칸 번호와 사유(PR-4에서 입력 칸이 생기면 사라진다) */
 const MISSING_TEXT: Record<RcMissingInput, string> = {
   max_holder_flag: "㉠ 최대주주등 포함 여부(그래서 ㉠ 계 ⑨)",
   relation_label: "⑧·⑲ 관계",
@@ -38,15 +41,30 @@ const MISSING_TEXT: Record<RcMissingInput, string> = {
   donor_type: "㉖ 유형(영 제2조의2제1항 3~8호)",
 };
 
+/** 대표증여자 매출처별 값 — 한 곳이면 값만, 동액이라 여럿이면 「이름 값」으로 잇는다(어느 법인의 값인지 섞이지 않게). 값이 없으면 "" */
+function partnerCells(items: { name: string; value: string | undefined }[]): string {
+  const rows = items.filter((x) => x.value);
+  if (rows.length === 0) return "";
+  return items.length === 1 ? (rows[0].value ?? "") : rows.map((x) => `${x.name} ${x.value}`).join(" / ");
+}
+
 export function RcBesshiSchedule1({ model }: { model: RcSchedule1Model }) {
   const t = (k: string) => `rc-form-s1-${k}`;
-  const { holders, indirect, controller, donees, donor } = model;
-  const holderRows = rowsFor(holders.length, CAP.maxHolderRows);
+  const { holders, indirect, controller, donees, donor, maxHolders } = model;
+  // ㉠에 실제로 적히는 행 — 「최대주주등 포함」 응답이 있으면 «포함» 행, 없으면 후보 전체(PR-3 표시)
+  const shown = maxHolders ? maxHolders.rows : holders;
+  const holderRows = rowsFor(shown.length, CAP.maxHolderRows);
   const indRows = rowsFor(indirect.rows.length, CAP.indirectRows);
   const doneeRows = rowsFor(donees.length, CAP.doneeRows);
   const topCorps = holders.filter((h) => h.isMax && h.isCorporate).length;
   const showFirstLabel = donees[0]?.isController === true;
   const endText = rcDateText(model.fiscalYearEnd);
+  // ④ 사업연도 — 개시일이 입력돼 있을 때만 「개시일 ~ 종료일」. 비우면 「~ 종료일」만(종료일에서 되메우지 않는다)
+  const startText = rcDateText(model.fiscalYearStart);
+  const periodText = endText ? (startText ? `${startText} ~ ${endText}` : `~ ${endText}`) : startText ? `${startText} ~` : BLANK;
+  const bene = model.beneficiary;
+  const donorBizNo = donor.partners ? partnerCells(donor.partners.map((p) => ({ name: p.name, value: p.bizNo }))) : "";
+  const donorRelation = donor.partners ? partnerCells(donor.partners.map((p) => ({ name: p.name, value: p.specialRelation ? rcSpecialRelationText(p.specialRelation) : undefined }))) : "";
   return (
     <div className={BOX} data-testid="rc-form-s1">
       <div className="space-y-1">
@@ -68,11 +86,11 @@ export function RcBesshiSchedule1({ model }: { model: RcSchedule1Model }) {
         </thead>
         <tbody>
           <tr>
-            <td className={C} data-testid={t("①")}>{BLANK}</td>
-            <td className={C} data-testid={t("②")}>{BLANK}</td>
-            <td className={C} data-testid={t("③")}>{BLANK}</td>
-            <td className={C} data-testid={t("④")}>{endText ? `~ ${endText}` : BLANK}</td>
-            <td className={C} data-testid={t("⑤")}>{rcCorpKindText(model.enterpriseSize)}</td>
+            <td className={C} data-testid={t("①")}>{bene?.name ?? BLANK}</td>
+            <td className={C} data-testid={t("②")}>{bene?.bizNo ?? BLANK}</td>
+            <td className={C} data-testid={t("③")}>{bene?.address ?? BLANK}</td>
+            <td className={C} data-testid={t("④")}>{periodText}</td>
+            <td className={C} data-testid={t("⑤")}>{model.corpKind ? boCorpKindText(model.corpKind) : rcCorpKindText(model.enterpriseSize)}</td>
           </tr>
         </tbody>
       </table>
@@ -88,13 +106,13 @@ export function RcBesshiSchedule1({ model }: { model: RcSchedule1Model }) {
         </thead>
         <tbody>
           {Array.from({ length: holderRows }, (_, i) => {
-            const h = holders[i];
+            const h = shown[i];
             const c = (k: string) => t(`row${i}-${k}`);
             return (
               <tr key={i} data-s1-holder-row>
                 <td className={C} data-testid={c("⑥")}>{h?.name ?? BLANK}</td>
-                <td className={C} data-testid={c("⑦")}>{BLANK}</td>
-                <td className={C} data-testid={c("⑧")}>{BLANK}</td>
+                <td className={C} data-testid={c("⑦")}>{h?.idNo ?? BLANK}</td>
+                <td className={C} data-testid={c("⑧")}>{h?.relationLabel ?? BLANK}</td>
                 <td className={NUM} data-testid={c("⑨")} title={rcFracTitle(h?.ratio)}>{rcPctText(h?.ratio)}</td>
                 <td className={C} data-testid={c("⑩")}>{h?.isMax ? "○" : BLANK}</td>
                 <td className={CELL} />
@@ -103,12 +121,17 @@ export function RcBesshiSchedule1({ model }: { model: RcSchedule1Model }) {
           })}
           <tr>
             <td className={C} colSpan={3}>계</td>
-            <td className={NUM} data-testid={t("sum-⑨")}>{BLANK}</td>
+            <td className={NUM} data-testid={t("sum-⑨")} title={rcFracTitle(maxHolders?.total)}>{maxHolders?.total ? rcPctText(maxHolders.total) : BLANK}</td>
             <td className={CELL} colSpan={2} />
           </tr>
         </tbody>
       </table>
-      {holders.length > CAP.maxHolderRows && (
+      {maxHolders?.status === "partial" && (
+        <p className="text-micro" data-testid={t("maxholder-note")}>
+          ㉠ 최대주주등: 일부 주주만 응답해 계를 적지 않았습니다 — 「포함」으로 답한 {maxHolders.rows.length}명만 표에 적었고, 아직 답하지 않은 주주 {maxHolders.undecided}명이 최대주주등에 해당하는지에 따라 ⑨ 계가 달라져 부분 합계는 적지 않았습니다.
+        </p>
+      )}
+      {shown.length > CAP.maxHolderRows && (
         <p className="text-micro" data-testid={t("overflow-holders")}>
           주주가 서식에 인쇄된 {CAP.maxHolderRows}행을 넘어 모두 이어 그렸습니다 — 인쇄 후 별지에 이어 적는 모양입니다.
         </p>
@@ -131,7 +154,14 @@ export function RcBesshiSchedule1({ model }: { model: RcSchedule1Model }) {
               <tr key={i} data-s1-ind-row>
                 {i === 0 ? (
                   <>
-                    <td className={C} data-testid={t("⑪")}>{indirect.corpName ?? BLANK}</td>
+                    <td className={C} data-testid={t("⑪")}>
+                      {indirect.corpName ?? BLANK}
+                      {indirect.corpBizNo && (
+                        <span className="block" data-testid={t("⑪-bizno")}>
+                          사업자등록번호 {indirect.corpBizNo}
+                        </span>
+                      )}
+                    </td>
                     <td className={NUM} data-testid={t("⑫")} title={rcFracTitle(indirect.corpStake)}>{rcPctText(indirect.corpStake)}</td>
                   </>
                 ) : (
@@ -141,7 +171,7 @@ export function RcBesshiSchedule1({ model }: { model: RcSchedule1Model }) {
                   </>
                 )}
                 <td className={C} data-testid={c("⑬")}>{r?.personName ?? BLANK}</td>
-                <td className={C} data-testid={c("⑭")}>{BLANK}</td>
+                <td className={C} data-testid={c("⑭")}>{r?.idNo ?? BLANK}</td>
                 <td className={NUM} data-testid={c("⑮")} title={rcFracTitle(r?.stake)}>{rcPctText(r?.stake)}</td>
                 <td className={NUM} data-testid={c("⑯")} title={rcFracTitle(r?.indirect)}>{rcPctTrimText(r?.indirect)}</td>
               </tr>
@@ -204,8 +234,8 @@ export function RcBesshiSchedule1({ model }: { model: RcSchedule1Model }) {
             return (
               <tr key={i} data-s1-donee-row>
                 <td className={C} data-testid={c("⑰")}>{d?.name ?? BLANK}</td>
-                <td className={C} data-testid={c("⑱")}>{BLANK}</td>
-                <td className={C} data-testid={c("⑲")}>{i === 0 && showFirstLabel ? "지배주주" : BLANK}</td>
+                <td className={C} data-testid={c("⑱")}>{d?.idNo ?? BLANK}</td>
+                <td className={C} data-testid={c("⑲")}>{i === 0 && showFirstLabel ? "지배주주" : (d?.relationLabel ?? BLANK)}</td>
                 <td className={NUM} data-testid={c("⑳")} title={rcFracTitle(d?.direct)}>{rcPctTrimText(d?.direct)}</td>
                 <td className={NUM} data-testid={c("㉑")} title={rcFracTitle(d?.indirect)}>{rcPctTrimText(d?.indirect)}</td>
                 <td className={NUM} data-testid={c("㉒")} title={rcFracTitle(d?.total)}>{rcPctTrimText(d?.total)}</td>
@@ -237,8 +267,8 @@ export function RcBesshiSchedule1({ model }: { model: RcSchedule1Model }) {
           <tbody>
             <tr>
               <td className={C} data-testid={t("㉔")}>{donor.labels.join(" / ") || BLANK}</td>
-              <td className={C} data-testid={t("㉕")}>{BLANK}</td>
-              <td className={C} data-testid={t("㉖")}>{BLANK}</td>
+              <td className={C} data-testid={t("㉕")}>{donorBizNo || BLANK}</td>
+              <td className={C} data-testid={t("㉖")}>{donorRelation || BLANK}</td>
               <td className={NUM} data-testid={t("㉗")}>{won(donor.relatedSales)}</td>
               <td className={NUM} data-testid={t("㉘")}>{won(donor.excludedSales)}</td>
               <td className={NUM} data-testid={t("㉙")}>{won(donor.taxableExcludedSales)}</td>
@@ -256,7 +286,8 @@ export function RcBesshiSchedule1({ model }: { model: RcSchedule1Model }) {
 
       {model.missingInputs.length > 0 && (
         <p className="text-micro text-muted-foreground" data-testid={t("missing-note")}>
-          입력 칸이 없어 비워 둔 칸: {model.missingInputs.map((k) => MISSING_TEXT[k]).join(" · ")}. ㉠에는 수혜법인의 직접 주주 전원을 적었으니 최대주주등이 아닌 주주는 지우고 ⑨ 계를 적으세요.
+          입력하지 않아 비워 둔 칸: {model.missingInputs.map((k) => MISSING_TEXT[k]).join(" · ")}.
+          {maxHolders ? "" : " ㉠에는 수혜법인의 직접 주주 전원을 적었으니 최대주주등이 아닌 주주는 지우고 ⑨ 계를 적으세요."}
         </p>
       )}
       <p className="text-right text-micro">210mm×297mm[백상지 80g/㎡(재활용품)]</p>

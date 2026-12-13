@@ -7,8 +7,8 @@
  *
  * - **Q-10(결정): ⑲⑳㉑은 해당하는 칸을 전부 ○** 한다. 국세청 책자(2026)는 복수 호에 해당해도 가장 낮은 호 하나만 ○하므로 책자와 다르다 — 서식 각주로 알린다.
  *   작성방법 9는 ⑲~㉑을 ○·×로 적고 ㉒에 결과를 ○ 표시하라고 하므로 해당하지 않는 칸은 ×(책자 사례도 같은 모양)이고, 그 차수에 법인이 없으면 공란이다.
- * - 4. ㉓~㉕는 ㉒ 간접출자법인에 해당하는 장(1차 법인)에만 적는다. ㉔ 관계는 입력 칸이 없어 첫 줄 「지배주주」만 적는다.
- * - 비율 표기는 책자 사례 1·2 부표3대로 전부 소수 둘째 자리(35.00% · 20.00% · 7.00% · 1.35%). ④·⑩·⑯ 주민등록번호(사업자등록번호)는 입력 칸이 없어 빈칸이다.
+ * - 4. ㉓~㉕는 ㉒ 간접출자법인에 해당하는 장(1차 법인)에만 적는다. ㉔ 관계는 첫 줄 「지배주주」가 서식 고정이고 나머지 줄은 표시 전용 입력(`RelatedCorpIdentity`, PR-4)이 있을 때만 적는다.
+ * - 비율 표기는 책자 사례 1·2 부표3대로 전부 소수 둘째 자리(35.00% · 20.00% · 7.00% · 1.35%). ④·⑩·⑯ 주민등록번호(사업자등록번호)·법인 사업자등록번호는 표시 전용 입력이 있을 때만 채운다.
  * - 서식 원문에 규정이 없는 처리(정직 표기): 같은 법인이 여러 경로에 걸치면 경로마다 별도 블록으로 적고, 한 차수의 법인이 둘 이상이면(원문 표는 차수마다 법인 1곳 칸 — 원문 표 눈 계수)
  *   이어 적으며, 4차 이상은 부표3 작성방법 8대로 ⑬ 칸과 같은 방법으로 이어 적는다.
  */
@@ -99,12 +99,19 @@ function OwnerTable({ block, sheetNo, blockNo }: { block: RcTierBlock; sheetNo: 
                 <tr key={i} data-s3-row>
                   {i === 0 ? (
                     <>
-                      <td className={C} rowSpan={rows} data-testid={t(spec.corp)}>{block.corpName}</td>
+                      <td className={C} rowSpan={rows} data-testid={t(spec.corp)}>
+                        {block.corpName}
+                        {block.corpBizNo && (
+                          <span className="block" data-testid={t(`${spec.corp}-bizno`)}>
+                            사업자등록번호 {block.corpBizNo}
+                          </span>
+                        )}
+                      </td>
                       <td className={NUM} rowSpan={rows} data-testid={t(spec.stake)} title={rcFracTitle(block.stakeInLower)}>{rcPctText(block.stakeInLower)}</td>
                     </>
                   ) : null}
                   <td className={C} data-testid={c(spec.owner)}>{r?.name ?? BLANK}</td>
-                  <td className={C} data-testid={c(spec.id)}>{BLANK}</td>
+                  <td className={C} data-testid={c(spec.id)}>{r?.idNo ?? BLANK}</td>
                   <td className={NUM} data-testid={c(spec.ownerStake)} title={rcFracTitle(r?.stake)}>{rcPctText(r?.stake)}</td>
                   <td className={NUM} data-testid={c(spec.indirect)} title={rcFracTitle(r?.indirect)}>{rcPctText(r?.indirect)}</td>
                 </tr>
@@ -214,7 +221,7 @@ function Sheet({ sheet, no, total, sec18Known }: { sheet: RcSchedule3Sheet; no: 
             return (
               <tr key={i} data-s3-sum-row>
                 <td className={C} data-testid={c("㉓")}>{s?.name ?? BLANK}</td>
-                <td className={C} data-testid={c("㉔")}>{s?.isController ? "지배주주" : BLANK}</td>
+                <td className={C} data-testid={c("㉔")}>{s?.isController ? "지배주주" : (s?.relationLabel ?? BLANK)}</td>
                 <td className={NUM} data-testid={c("㉕")} title={rcFracTitle(s?.indirect)}>{rcPctText(s?.indirect)}</td>
                 <td className={CELL} />
               </tr>
@@ -243,7 +250,7 @@ function Sheet({ sheet, no, total, sec18Known }: { sheet: RcSchedule3Sheet; no: 
 }
 
 /** 부표 3 — 수혜법인에 출자한 법인(소유 그래프)이 없으면(`needed` false) 아무것도 그리지 않는다 */
-export function RcBesshiSchedule3({ model, sec18Known }: { model: RcSchedule3Model; sec18Known: boolean }) {
+export function RcBesshiSchedule3({ model, sec18Known, hasInput = false }: { model: RcSchedule3Model; sec18Known: boolean; hasInput?: boolean }) {
   if (!model.needed || model.sheets.length === 0) return null;
   return (
     <>
@@ -251,7 +258,9 @@ export function RcBesshiSchedule3({ model, sec18Known }: { model: RcSchedule3Mod
         <Sheet key={`${sheet.nodeIndex}`} sheet={sheet} no={i} total={model.sheets.length} sec18Known={sec18Known} />
       ))}
       <p className="text-micro text-muted-foreground" data-testid="rc-form-s3-note">
-        부표 3의 ④·⑩·⑯ 주민등록번호(사업자등록번호)와 ㉔ 관계 라벨(처·자 등)은 입력 칸이 없어 비워 두었습니다(첫 줄 「지배주주」만 적었습니다).
+        {hasInput
+          ? "부표 3의 ④·⑩·⑯ 주민등록번호(사업자등록번호)와 ㉔ 관계 라벨(처·자 등)은 입력한 칸만 적었습니다(입력하지 않은 칸은 빈칸 — 첫 줄 「지배주주」는 서식 고정입니다)."
+          : "부표 3의 ④·⑩·⑯ 주민등록번호(사업자등록번호)와 ㉔ 관계 라벨(처·자 등)은 입력하지 않아 비워 두었습니다(첫 줄 「지배주주」만 적었습니다)."}
       </p>
     </>
   );

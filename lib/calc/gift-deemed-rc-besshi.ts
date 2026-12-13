@@ -11,17 +11,22 @@
  *   ⑱는 원 미만 절사한다. 그래서 ⑱×⑲×⑳은 ㉒와 일치하지 않을 수 있다(책자도 같다) — 화면·PDF는 각주로 알린다.
  * - 부표5 `schedule5`는 «출자관계 1개 = 행 1개»(PR-1 호환)이고, 시트 단위 병합(부표4 행·⑮⑯ 값이 같은 관계는 한 장 — Q-4)은
  *   `sheets[].schedule5`가 낸다. 화면·PDF는 `sheets`를 그린다. 시트 묶음·부표4·대표증여자·⑧ 사유는 `-sheets`·`-schedule4` 파일.
+ * - 표시 전용 입력(`RelatedCorpIdentity` — 인적사항·번호·관계 라벨·특수관계유형·법인구분·부표5 ①②④⑤)은 `deriveRcBesshi`의 세 번째 인자로 받아 **빈칸을 채우기만** 한다
+ *   (파생 헬퍼는 `gift-deemed-rc-identity.ts`). 입력이 없으면 이 파일의 출력은 PR-3까지와 byte 동일하다.
  * - 초과분이 없는 간접 관계의 ㉑·㉓·㊳은 «0.00%»·«0»이 아니라 공란이다(책자 사례 1 부표5 — ⑱ 7%는 적고 ㉑ ㉓ ㊳은 비운다).
  */
 import type { RcRecipientBreakdown } from "@/lib/tax-engine/gift-deemed/types";
 import type { RcRelationRow } from "@/lib/tax-engine/gift-deemed/related-corp-sec14-types";
 import type { RcFormEcho } from "@/lib/tax-engine/gift-deemed/related-corp-form-types";
 
-import { cellOf, cellOfFrac, gcd } from "@/lib/calc/gift-deemed-rc-pct";
+import { cellOf, cellOfFrac, sumFracs } from "@/lib/calc/gift-deemed-rc-pct";
 import { rcSheetGroups } from "@/lib/calc/gift-deemed-rc-besshi-sheets";
-import { rcBesshiDonor, rcBesshiSchedule4 } from "@/lib/calc/gift-deemed-rc-besshi-schedule4";
+import { rcBesshiDonor, rcBesshiSchedule4, representativeOf } from "@/lib/calc/gift-deemed-rc-besshi-schedule4";
+import { rcActiveIdentity, rcDonorPartners, rcIdLookup, rcMainIdentity, rcStatement } from "@/lib/calc/gift-deemed-rc-identity";
+import type { RcMainIdentity, RcS5Statement } from "@/lib/calc/gift-deemed-rc-identity";
+import type { RelatedCorpIdentity } from "@/lib/tax-engine/gift-deemed/related-corp-identity";
 import type { RcDonor, RcSchedule4 } from "@/lib/calc/gift-deemed-rc-besshi-schedule4";
-import type { Frac, RcPctCell } from "@/lib/calc/gift-deemed-rc-pct";
+import type { RcPctCell } from "@/lib/calc/gift-deemed-rc-pct";
 import { rcBesshiSchedule1 } from "@/lib/calc/gift-deemed-rc-besshi-schedule1";
 import type { RcSchedule1Model } from "@/lib/calc/gift-deemed-rc-besshi-schedule1";
 import { rcBesshiSchedule2, rcBesshiSchedule3 } from "@/lib/calc/gift-deemed-rc-besshi-schedule23";
@@ -30,19 +35,6 @@ import type { Sec18ClassificationItem } from "@/lib/tax-engine/gift-deemed/relat
 
 export { besshiPct2 } from "@/lib/calc/gift-deemed-rc-pct";
 export type { RcPctCell } from "@/lib/calc/gift-deemed-rc-pct";
-
-/** 분수 합 — 공통분모(최소공배수)로 통분한 BigInt 분수 */
-function sumFracs(fs: Frac[]): { numer: bigint; denom: bigint } {
-  const valid = fs.filter((f) => f.denom > 0); // 분모 0(전액 제외된 관계의 거래비율)은 0으로 본다 — BigInt 0 나눗셈 방지
-  let denom = 1n;
-  for (const f of valid) {
-    const d = BigInt(f.denom);
-    denom = (denom / gcd(denom, d)) * d;
-  }
-  let numer = 0n;
-  for (const f of valid) numer += BigInt(f.numer) * (denom / BigInt(f.denom));
-  return { numer, denom };
-}
 
 /** BigInt 내림 나눗셈(음수는 −∞ 방향) — 영업손실 관계가 섞여도 «원 미만 절사 = floor» 규칙을 그대로 */
 function floorDiv(a: bigint, b: bigint): bigint {
@@ -253,14 +245,22 @@ export interface RcSchedule5Sheet {
   netIndirect?: number;
   /** ㊴ 증여세 과세가액 합계 — 마지막 시트에만(= 본표 ㉒ 계) */
   subtotal?: number;
+  /** 가 ①②④⑤ — 표시 전용 입력이 있을 때만(수혜법인 단위 값이라 모든 시트가 같다). ③·⑥은 `head`의 엔진 입력값 그대로이고 안 맞으면 `*Mismatch` 안내만 한다(Q-13) */
+  statement?: RcS5Statement;
 }
 
 /** 시트별 부표5 — `rows`는 `rcBesshiSchedule5`가 만든 관계 단위 행 */
-function schedule5Sheets(rows: RcSchedule5Row[], groups: ReturnType<typeof rcSheetGroups>["groups"], subtotal: number): RcSchedule5Sheet[] {
+function schedule5Sheets(
+  rows: RcSchedule5Row[],
+  groups: ReturnType<typeof rcSheetGroups>["groups"],
+  subtotal: number,
+  identity?: RelatedCorpIdentity,
+): RcSchedule5Sheet[] {
   return groups.map((g, gi): RcSchedule5Sheet => {
     const members = g.relationIndexes.map((i) => rows[i]);
     const indirects = members.filter((x) => x.kind === "indirect");
     const withOver = indirects.filter((x) => x.overIndirect !== undefined);
+    const statement = identity ? rcStatement(identity, members[0].operatingIncomeAdjusted, members[0].corporateTaxNet) : undefined;
     return {
       relationIndexes: g.relationIndexes,
       head: members[0],
@@ -270,6 +270,7 @@ function schedule5Sheets(rows: RcSchedule5Row[], groups: ReturnType<typeof rcShe
         ? { gainIndirect: withOver.reduce((a, x) => a + (x.gainIndirect ?? 0), 0), netIndirect: withOver.reduce((a, x) => a + (x.netIndirect ?? 0), 0) }
         : {}),
       ...(gi === groups.length - 1 ? { subtotal } : {}),
+      ...(statement ? { statement } : {}),
     };
   });
 }
@@ -313,22 +314,32 @@ export interface RcBesshiModel {
   schedule2?: RcSchedule2Model;
   /** 부표3(수증자 간접보유비율, recipient 모드) — 옛 결과는 없다 */
   schedule3?: RcSchedule3Model;
+  /** 본표 인적사항(③④⑤·⑦⑧·⑨⑩·⑪·⑫~⑯) — 표시 전용 입력이 있을 때만. 입력이 없으면 필드 자체가 없다 */
+  identity?: RcMainIdentity;
 }
 
-/** 수증자 1명의 본표·부표4·부표5 모델. 재료가 없으면 `available: false`(throw하지 않는다) */
-export function deriveRcBesshi(result: RcBesshiResultLike, recipientIndex: number): RcBesshiModel {
+/**
+ * 수증자 1명의 본표·부표1~5 모델. 재료가 없으면 `available: false`(throw하지 않는다).
+ * `identity` = 표시 전용 입력(폼 상태 `rcIdentity` 또는 이관 항목 `relatedCorpIdentity`, 옛 값·부분 값 허용). 비었거나 없으면 PR-3까지와 같은 출력.
+ */
+export function deriveRcBesshi(result: RcBesshiResultLike, recipientIndex: number, identityRaw?: Partial<RelatedCorpIdentity> | null): RcBesshiModel {
   const echo = result.relatedCorpForm;
   const recipient = result.recipientBreakdown?.[recipientIndex];
   const main = recipient ? rcBesshiMain(recipient) : undefined;
   if (!echo || !recipient || !main || !recipient.relations?.length) return { available: false, schedule5: [], sheets: [] };
   const rels = recipient.relations;
+  const identity = rcActiveIdentity(identityRaw);
+  const ids = identity ? rcIdLookup(identity) : undefined;
   const schedule5 = rcBesshiSchedule5(echo, recipient);
   const { groups } = rcSheetGroups(rels);
-  const s5 = schedule5Sheets(schedule5, groups, recipient.subtotal);
+  const s5 = schedule5Sheets(schedule5, groups, recipient.subtotal, identity);
   const donor = rcBesshiDonor(rels, groups);
-  const schedule2 = rcBesshiSchedule2(echo);
-  const schedule1 = rcBesshiSchedule1(echo, recipient, donor, schedule2?.needed ?? false);
-  const schedule3 = rcBesshiSchedule3(echo, result.sec18Classification);
+  // 대표증여자 매출처 key — 표시 이름(`donor.representativeNames`)과 같은 순서. 시트 묶음의 기준 시트(첫 시트) 값이다
+  const donorKeys = donor && groups[0] ? representativeOf(rels[groups[0].relationIndexes[0]].salesRows ?? []).keys : [];
+  const donorPartners = identity && donor ? rcDonorPartners(identity, donor, donorKeys) : identity ? [] : undefined;
+  const schedule2 = rcBesshiSchedule2(echo, ids);
+  const schedule1 = rcBesshiSchedule1(echo, recipient, donor, schedule2?.needed ?? false, identity, donorPartners);
+  const schedule3 = rcBesshiSchedule3(echo, result.sec18Classification, ids);
   return {
     available: true,
     enterpriseSize: echo.shared.enterpriseSize,
@@ -336,12 +347,13 @@ export function deriveRcBesshi(result: RcBesshiResultLike, recipientIndex: numbe
     main,
     schedule5,
     sheets: groups.map((g, i): RcSheet => {
-      const schedule4 = rcBesshiSchedule4(echo.shared, rels[g.relationIndexes[0]]);
+      const schedule4 = rcBesshiSchedule4(echo.shared, rels[g.relationIndexes[0]], identity);
       return { relationIndexes: g.relationIndexes, ...(schedule4 ? { schedule4 } : {}), schedule5: s5[i] };
     }),
     ...(donor ? { donor } : {}),
     ...(schedule1 ? { schedule1 } : {}),
     ...(schedule2 ? { schedule2 } : {}),
     ...(schedule3 ? { schedule3 } : {}),
+    ...(identity ? { identity: rcMainIdentity(identity, echo, recipient, donorPartners ?? []) } : {}),
   };
 }

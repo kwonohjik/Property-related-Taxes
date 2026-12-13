@@ -4,13 +4,15 @@
  * 별지 제10호의3서식(본표) 재현 — §45의3 특수관계법인과의 거래를 통한 증여의제이익 신고용.
  * 서식 원문: 상증칙 [별지 제10호의3서식] 〈개정 2025. 3. 21.〉(KoreanLaw MCP 2026-12-13 조회). 칸 번호·testid는 **현행 원문** 번호
  * (⑫~⑯ 세무대리인, ⑰ 증여일, ⑱~㉒, ㉓~㉝) — 국세청 책자 본표의 구 번호(⑫ 증여일 …)와 다르다(계획서 F-2).
- * 인적사항 ③~⑤·⑦⑧·⑩·⑫~⑯은 입력 칸이 PR-4에서 생기므로 지금은 빈칸이다(칸 번호·라벨은 그린다). ② 성명은 선택 수증자 이름을 결과에서 채운다.
+ * 인적사항 ③~⑤·⑦⑧·⑨⑩·⑪·⑫~⑯은 표시 전용 입력(`RelatedCorpIdentity`, PR-4)이 있을 때만 `model.identity`로 채운다 — 입력이 없으면 빈칸이다(칸 번호·라벨은 그린다).
+ * ② 성명은 선택 수증자 이름을 결과에서 채운다. ⑥ 법인명은 엔진이 정한 대표증여자(입력으로 바꾸지 않는다).
  * ⑥ 증여자 법인명은 부표4 ⑪ 대표증여자(⑨ 조정후 매출액 최대 법인)에 「외 ○」(⑨가 있는 다른 법인 수)를 붙여 적는다(작성방법 2 · 계획서 Q-7).
  * 파생값은 `lib/calc/gift-deemed-rc-besshi.ts`(`RcBesshiModel`)만 읽는다 — 화면이 세액·이익을 다시 계산하지 않는다.
  */
 
 import type { RcBesshiModel, RcMainLine } from "@/lib/calc/gift-deemed-rc-besshi";
 import type { BoBesshiTaxCells } from "@/lib/calc/gift-deemed-bo-besshi";
+import { boCorpKindText } from "@/lib/calc/gift-deemed-bo-identity";
 import { rcCorpKindText, rcDateText, rcFracTitle, rcMainOwnershipText, rcPctText } from "@/lib/calc/gift-deemed-rc-form";
 
 const CELL = "border border-black p-1 align-middle text-caption";
@@ -24,12 +26,19 @@ const won = (n: number | undefined) => (n === undefined ? "" : n.toLocaleString(
 const wonOrBlank = (n: number | undefined) => (n ? n.toLocaleString("ko-KR") : "");
 const tid = (cell: string) => `rc-form-main-${cell}`;
 
-/** 인적사항 행 — 칸 번호·라벨만 그리고 값은 비운다. `value`가 있으면 채운다 */
-function IdCell({ no, label, value }: { no: string; label: string; value?: string }) {
+/** 대표증여자 ⑦⑧ — 한 곳이면 값만, 동액이라 여럿이면 「이름 값」으로 이어 적는다(어느 법인의 값인지 섞이지 않게). 값이 없으면 undefined */
+function providerValue(provider: { name: string; bizNo?: string; address?: string; phone?: string }[], pick: "bizNo" | "address" | "phone"): string | undefined {
+  const rows = provider.filter((p) => p[pick]);
+  if (rows.length === 0) return undefined;
+  return provider.length === 1 ? rows[0][pick] : rows.map((p) => `${p.name} ${p[pick]}`).join(" / ");
+}
+
+/** 인적사항 행 — 칸 번호·라벨만 그리고 값은 비운다. `value`가 있으면 채운다. 번호 없는 칸(전화번호)은 `testKey`로 testid를 정한다 */
+function IdCell({ no, label, value, testKey }: { no: string; label: string; value?: string; testKey?: string }) {
   return (
     <span>
       {no} {label}{" "}
-      <span className="inline-block min-w-12 border-b border-black px-1 text-center" data-testid={tid(no)}>
+      <span className="inline-block min-w-12 border-b border-black px-1 text-center" data-testid={tid(testKey ?? no)}>
         {value || " "}
       </span>
     </span>
@@ -76,6 +85,7 @@ export function RcBesshiMainForm({
 }) {
   const main = model.main;
   if (!main) return null;
+  const idn = model.identity;
   const rows: [string, string, string | undefined, string, string, string | undefined][] = [
     ["㉓ 증여세과세가액", "㉓", won(tax?.taxableValue), "㉙ 납부지연가산세", "㉙", wonOrBlank(tax?.latePaymentPenalty)],
     ["㉔ 과세표준", "㉔", won(tax?.taxBase), "㉚ 차가감 자진납부할 세액(㉖-㉗+㉘+㉙)", "㉚", won(tax?.payable)],
@@ -102,29 +112,31 @@ export function RcBesshiMainForm({
           </IdRow>
           <IdRow role="수증자">
             <IdCell no="②" label="성명" value={recipientName.trim()} />
-            <IdCell no="③" label="주민등록번호" />
-            <IdCell no="④" label="전자우편주소" />
-            <IdCell no="⑤" label="주소" />
+            <IdCell no="③" label="주민등록번호" value={idn?.donee.idNo} />
+            <IdCell no="④" label="전자우편주소" value={idn?.donee.email} />
+            <IdCell no="⑤" label="주소" value={idn?.donee.address} />
+            {idn && <IdCell no="" label="전화번호" value={idn.donee.phone} testKey="donee-phone" />}
           </IdRow>
           <IdRow role="증여자">
             <IdCell no="⑥" label="법인명" value={model.donor?.labels.join(" / ")} />
-            <IdCell no="⑦" label="사업자등록번호" />
-            <IdCell no="⑧" label="소재지" />
+            <IdCell no="⑦" label="사업자등록번호" value={idn && providerValue(idn.provider, "bizNo")} />
+            <IdCell no="⑧" label="소재지" value={idn && providerValue(idn.provider, "address")} />
+            {idn && <IdCell no="" label="전화번호" value={providerValue(idn.provider, "phone")} testKey="provider-phone" />}
           </IdRow>
           <IdRow role="수혜법인">
-            <IdCell no="⑨" label="법인명" />
-            <IdCell no="⑩" label="사업자등록번호" />
+            <IdCell no="⑨" label="법인명" value={idn?.beneficiary.name} />
+            <IdCell no="⑩" label="사업자등록번호" value={idn?.beneficiary.bizNo} />
             <span>
               ⑪ 법인구분{" "}
-              <span data-testid={tid("⑪")}>{rcCorpKindText(model.enterpriseSize)}</span>
+              <span data-testid={tid("⑪")}>{idn ? boCorpKindText(idn.corpKind) : rcCorpKindText(model.enterpriseSize)}</span>
             </span>
           </IdRow>
           <IdRow role="세무대리인">
-            <IdCell no="⑫" label="성명(상호)" />
-            <IdCell no="⑬" label="사업자등록번호" />
-            <IdCell no="⑭" label="관리번호" />
-            <IdCell no="⑮" label="생년월일" />
-            <IdCell no="⑯" label="전화번호" />
+            <IdCell no="⑫" label="성명(상호)" value={idn?.agent.name} />
+            <IdCell no="⑬" label="사업자등록번호" value={idn?.agent.bizNo} />
+            <IdCell no="⑭" label="관리번호" value={idn?.agent.mgmtNo} />
+            <IdCell no="⑮" label="생년월일" value={idn?.agent.birthDate} />
+            <IdCell no="⑯" label="전화번호" value={idn?.agent.phone} />
           </IdRow>
         </tbody>
       </table>
@@ -183,7 +195,16 @@ export function RcBesshiMainForm({
         요건을 충족하여 사업부문별 과세를 적용하는 경우 수혜법인 및 지배주주의 특수관계법인의 직전 2개 사업연도의 사업부문별 재무제표 · 수수료 없음
       </p>
       <ul className="list-disc pl-4 text-micro" data-testid="rc-form-main-notes">
-        <li>③~⑤·⑦⑧·⑩·⑫~⑯ 인적사항은 입력 칸이 없어 비워 두었습니다 — 출력 후 기재하세요. ② 성명은 선택한 수증자입니다.</li>
+        <li>
+          {idn
+            ? "③~⑤·⑦⑧·⑨⑩·⑫~⑯ 인적사항은 입력한 칸만 적었습니다 — 입력하지 않은 칸은 빈칸이니 출력 후 기재하세요. ② 성명은 선택한 수증자입니다."
+            : "③~⑤·⑦⑧·⑩·⑫~⑯ 인적사항은 입력하지 않아 비워 두었습니다 — 출력 후 기재하세요. ② 성명은 선택한 수증자입니다."}
+        </li>
+        {idn?.donee.ambiguous && (
+          <li data-testid="rc-form-main-note-donee-ambiguous">
+            ③④⑤ 수증자 인적사항: 같은 이름의 수증자가 둘 이상이라 어느 주주 항목인지 정할 수 없어 비워 두었습니다 — 주주 이름을 서로 다르게 하세요.
+          </li>
+        )}
         {model.donor && (
           <li data-testid="rc-form-main-note-donor">
             ⑥ 증여자는 부표 4 ⑪ 대표증여자(⑨ 조정후 매출액이 가장 많은 법인)에 「외 ○」(⑨ 조정후 매출액이 있는 다른 특수관계법인 수 — 부표 4 작성방법 6)를 붙여 적었습니다.
@@ -199,8 +220,11 @@ export function RcBesshiMainForm({
             출자관계 시트마다 대표증여자가 달라 ⑥은 첫 시트(부표 4 [1]) 기준입니다.
           </li>
         )}
-        {model.enterpriseSize === "large" && (
+        {model.enterpriseSize === "large" && !idn && (
           <li>⑪ 법인구분: 일반 규모 법인은 「상호」(상호출자제한기업집단)와 「일반」을 구분하는 입력이 없어 고르지 않았습니다 — 직접 표시하세요.</li>
+        )}
+        {model.enterpriseSize === "large" && idn && idn.corpKind === "" && (
+          <li>⑪ 법인구분: 일반 규모 법인의 「상호」(상호출자제한기업집단)·「일반」 구분을 입력하지 않아 고르지 않았습니다 — 서식 기재 사항 입력에서 고르거나 직접 표시하세요.</li>
         )}
         {!model.fiscalYearEnd && <li>⑰ 증여일은 수혜법인의 사업연도 종료일입니다 — 입력하지 않아 비워 두었습니다.</li>}
         {(notes ?? []).map((n) => (
