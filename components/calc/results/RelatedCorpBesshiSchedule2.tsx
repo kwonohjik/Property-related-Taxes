@@ -24,13 +24,13 @@ const BLANK = " ";
 const CAP = RC_FORM_CAPACITY.schedule2;
 
 /** 차수별 칸 번호·라벨 — 4차 이상은 ⓒ와 같은 칸을 쓴다(작성방법 4·6) */
-interface TierSpec {
+export interface TierSpec {
   mark: string;
   title: string;
   cells: { corp: string; stake: string; owner: string; id: string; ownerStake: string; indirect: string };
   heads: { corp: string; stake: string; owner: string; id: string; ownerStake: string; indirect: string };
 }
-const TIER_SPECS: TierSpec[] = [
+export const TIER_SPECS: TierSpec[] = [
   {
     mark: "ⓐ",
     title: "수혜법인에 출자한 법인",
@@ -51,10 +51,10 @@ const TIER_SPECS: TierSpec[] = [
   },
 ];
 
-const specOf = (tier: number): TierSpec => TIER_SPECS[Math.min(Math.max(tier, 1), 3) - 1];
+export const specOf = (tier: number): TierSpec => TIER_SPECS[Math.min(Math.max(tier, 1), 3) - 1];
 
 /** 블록 행 수 — 원문 고정 행 수(차수·그 차수의 몇째 법인인가)까지 채우고 넘으면 이어 그린다 */
-function capacityOf(tier: number, nth: number): number {
+export function capacityOf(tier: number, nth: number): number {
   if (tier <= 1) return CAP.ownerRowsPerCorp.tier1;
   if (tier === 2) return CAP.ownerRowsPerCorp.tier2;
   const t3 = CAP.ownerRowsPerCorp.tier3;

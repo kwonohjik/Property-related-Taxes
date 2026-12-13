@@ -7,8 +7,10 @@
  *   인적사항·번호·관계·특수관계유형·부표5 ①②④⑤는 입력 폼의 `rcIdentity`(표시 전용)를 `identity`로 받는다 — 없으면 PR-3까지와 같은 화면.
  * - `RcBesshiGiftSection`: 증여세 결과 화면. 이관 항목의 슬림 echo로 같은 서식을 그리고, 항목이 이것 하나이고 이관 금액이 그대로일 때만
  *   ㉓~㉝를 증여세 결과(`aggregationExcludedDetail`)에서 채운다(Q-6). 표시 전용 입력은 이관 항목의 `relatedCorpIdentity`에서 읽는다.
+ * PDF(PR-5): 증여세 결과 PDF의 `filing-form-10-3`은 `lib/pdf/GiftRelatedCorpBesshiPdf`가 같은 모델로 그리고, 증여의제 결과 카드 머리에는 `RcBesshiPdfButton`(세액 ㉓~㉝ 제외 서식 PDF)을 둔다.
  */
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import type { DeemedGiftResult } from "@/lib/tax-engine/gift-deemed/types";
 import type { EstateItem, GiftTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -24,12 +26,16 @@ import { RcBesshiSchedule3 } from "./RelatedCorpBesshiSchedule3";
 import { RcBesshiSchedule4Sheet } from "./RelatedCorpBesshiSchedule4";
 import { RcBesshiSchedule5Sheet } from "./RelatedCorpBesshiSchedule5";
 
-function Shell({ title, testId, children }: { title: string; testId: string; children: React.ReactNode }) {
+// react-pdf 번들은 무거워 PDF 버튼을 눌러 보는 화면에서만 불러온다 — 불러오기 전에는 아무것도 그리지 않는다(`BoSettlementPdfButton`과 같은 방식)
+const RcBesshiPdfButton = dynamic(() => import("./RcBesshiPdfButton").then((m) => m.RcBesshiPdfButton), { ssr: false });
+
+function Shell({ title, testId, children, action }: { title: string; testId: string; children: React.ReactNode; action?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="rounded-lg border p-3 space-y-2" data-testid={testId}>
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm font-semibold">{title}</span>
+        {action}
         <ExpandToggleButton open={open} onClick={() => setOpen(!open)} />
       </div>
       <div className={open ? "block space-y-3" : "hidden print:block print:space-y-3"}>{children}</div>
@@ -102,7 +108,7 @@ export function RcBesshiDeemedSection({
   const slim = recipient ? rcFormSlim(result, recipient) : undefined;
   if (!slim || !deriveRcBesshi(slim, 0).available) return null;
   return (
-    <Shell title={TITLE} testId="rc-form-section">
+    <Shell title={TITLE} testId="rc-form-section" action={<RcBesshiPdfButton result={result} selectedDoneeIndex={selectedDoneeIndex} identity={identity} />}>
       <Form
         slim={slim}
         identity={identity}

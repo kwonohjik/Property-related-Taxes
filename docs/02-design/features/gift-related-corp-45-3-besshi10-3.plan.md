@@ -103,6 +103,7 @@ Q 대응: 엔진 Q-1·Q-9 + UI Q-4 → Q-9 · 엔진 Q-2 + UI Q-9 → Q-3 · 엔
 | V-13 | PR-4 | 상호출자제한기업집단일 때 차감비율이 일반 규모와 같은지(법 §45의3① 본문) |
 | V-14 | PR-1 | 사업연도 종료일(증여일 ⑰) 미입력 시 — ⑧에서 이미 막히는지, 서식 빈칸 + 안내인지 |
 | V-15 | PR-5 | PDF 번들 글꼴에 ㊱~㊴ 글리프가 있는지 · `formula-fraction-render-path` 축 C가 서식 원문 `/` 라벨을 거르는지 |
+<!-- V-15 해소(2026-12-13): 아래 「PR-5 구현 결과」 -->
 
 ## 6. Pre-Do anchor (각 PR 착수 시 먼저 빨갛게)
 
@@ -618,3 +619,9 @@ interface RcControllerCandidate {
 
 
 > **PR-4 문구 정정(2026-12-13):** 입력 카드가 생긴 뒤에도 입력이 없을 때 서식 안내가 「입력 칸이 없어 비워 두었습니다」라고 해 사실과 달랐다 → 「입력하지 않아 비워 두었습니다」로 바꾸고(5개 컴포넌트), PR-3 화면 해시 기준선 6건을 그 문구로 다시 떴다(길이 −5~−6자, 문구 외 변화 없음). 부표1의 쓰지 않는 `hasInput` prop 제거.
+
+> **PR-5 구현 결과(2026-12-13, PDF):** `lib/pdf/GiftRelatedCorpBesshiPdf.tsx`(본표·부표1·조립) + `-Tiers`(부표2·3) + `-Sheets`(부표4·5) + `-Parts`(쪽 머리·각주). 증여세 결과 PDF의 `filing-form-10-3`(`lib/print/gift-print-sections.ts` SCREEN → SCREEN_PDF, `gift-besshi-pages.tsx`가 화면과 같은 `hasRcBesshiForm` 첫 항목으로 그린다). 증여의제 결과 카드 머리에 `RcBesshiPdfButton`(세액 ㉓~㉝ 제외 서식 PDF — 화면과 같은 빈칸) — `pdf-download-link-ready` 가드 목록에 추가.
+> - **모양:** §45의4 PDF와 같은 «칸 번호 | 구분 | 값» 행 + 열 표(병합 칸·빈 서식 행은 그리지 않는다). 쪽 순서 본표→부표1→부표2(`needed`일 때만)→부표3→부표4[n]→부표5[n]. 칸 명세(부표2·3 `TIER_SPECS`·`TIERS`·`SEC18_ROWS`·`markText`·`RC_S4_FORM_ROWS`·`MISSING_TEXT`·`providerValue`·`partnerCells`)는 화면 컴포넌트가 `export`한 것을 그대로 쓴다(복제 없음 — 화면 표시는 byte 동일, 해시 기준선 6건 불변). 각주 문구는 PDF에 같은 문자열로 따로 있다 → parity 테스트가 대조한다.
+> - **parity:** `__tests__/print/gift-rc-besshi-pdf.anchor.test.tsx` — 화면의 `rc-form-*` 값 칸 전부(사례 1·사례 1 정배우·사례 2·인적사항 전 칸 입력 4종, 60칸 이상)와 각주(본표 목록·`p.text-micro`)가 PDF 줄에 같은 문자열로 있다. 변형 확인: 부표5 ㊳ 값 삭제 → 사례 2 빨강, 본표 ⑥ 증여자 각주 삭제 → 4건 빨강.
+> - **V-15 해소:** ㊱~㊴(U+32B1~32B4)·㉑~㉟(3251~325F)·㉠~㉻(3260~327B)·ⓐ~ⓒ·㈜(321C)는 NanumGothic에 없고 폴백 BesshiEnclosed(IBM Plex Sans KR)와 HanjaFallback(Noto Sans KR)에 모두 있다(fontkit `hasGlyphForCodePoint` 실측 · CDN 원본 3종). 실제 글꼴로 만든 PDF를 래스터해 눈으로 확인(깨진 글리프 없음). 축 C(`formula-fraction-render-path`)는 `components/calc/results`·`components/calc/transfer`·`lib/tax-engine`만 훑어 `lib/pdf`는 대상 밖이고, 화면의 같은 `/` 라벨(부표5 ⑭ 등)은 현행 통과.
+> - **남은 한계:** 서식의 고정 빈 행(부표1 ㉠ 7행 등)은 PDF에 그리지 않는다(값이 있는 행만) · 본표 각주가 많은 사례 2도 A4 1쪽에 들어가나 각주가 더 길어지면 다음 쪽으로 이어진다 · 같은 결과 PDF에 §45의3 항목이 둘 이상이어도 첫 항목만 싣는다(화면과 같다).

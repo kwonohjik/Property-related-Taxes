@@ -22,13 +22,14 @@ const buttons = walk(ROOT)
   .filter(({ src }) => /<PDFDownloadLink[\s>]/.test(src));
 
 describe("PDFDownloadLink 버튼 — 준비 문구는 url 이후", () => {
-  it("G-1 버튼 6개(별지9호·공제 별지·상장·비상장·부표2·정산 §45의4)를 모두 찾는다(스캔이 비어 통과하는 것을 막는다)", () => {
+  it("G-1 버튼 7개(별지9호·공제 별지·상장·비상장·부표2·정산 §45의4·§45의3 별지 제10호의3)를 모두 찾는다(스캔이 비어 통과하는 것을 막는다)", () => {
     expect(buttons.map(({ f }) => path.basename(f)).sort()).toEqual([
       "BoSettlementPdfButton.tsx",
       "Buppyo2PdfDownloadButton.tsx",
       "DeductionBesshiPdfButtons.tsx",
       "FilingForm9PdfDownloadButton.tsx",
       "ListedStockBesshiPdfDownloadButton.tsx",
+      "RcBesshiPdfButton.tsx",
       "UnlistedStockBesshiPdfDownloadButton.tsx",
     ]);
   });
