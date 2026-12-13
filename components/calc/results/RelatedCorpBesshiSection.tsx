@@ -16,6 +16,9 @@ import type { BoBesshiTaxCells } from "@/lib/calc/gift-deemed-bo-besshi";
 import { pickRcRecipient, rcFormSlim, rcGiftSectionProps } from "@/lib/calc/gift-deemed-rc-form";
 import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggleButton";
 import { RcBesshiMainForm } from "./RelatedCorpBesshiMainForm";
+import { RcBesshiSchedule1 } from "./RelatedCorpBesshiSchedule1";
+import { RcBesshiSchedule2 } from "./RelatedCorpBesshiSchedule2";
+import { RcBesshiSchedule3 } from "./RelatedCorpBesshiSchedule3";
 import { RcBesshiSchedule4Sheet } from "./RelatedCorpBesshiSchedule4";
 import { RcBesshiSchedule5Sheet } from "./RelatedCorpBesshiSchedule5";
 
@@ -32,9 +35,12 @@ function Shell({ title, testId, children }: { title: string; testId: string; chi
   );
 }
 
-const TITLE = "신고서 양식 — 별지 제10호의3서식(본표)·부표 4·5";
+const TITLE = "신고서 양식 — 별지 제10호의3서식(본표)·부표 1~5";
 
-/** 본표 + 부표 4·5(시트마다 1장씩 — 부표4 행·⑮⑯이 같은 출자관계는 한 장). 모두 같은 `RcBesshiModel`에서만 읽는다 */
+/**
+ * 본표 → 부표1 → 부표2(작성 대상일 때만) → 부표3 → 부표4[n] → 부표5[n] — 서식 작성 순서. 부표4·5는 시트마다 1장씩(부표4 행·⑮⑯이 같은 출자관계는 한 장).
+ * 부표1·2·3이 없는 옛 결과(`controller`·`ownership` echo 없음)는 해당 부표만 숨긴다. 모두 같은 `RcBesshiModel`에서만 읽는다
+ */
 function Form({ slim, tax, notes }: { slim: RcBesshiResultLike; tax?: BoBesshiTaxCells; notes: string[] }) {
   const model = deriveRcBesshi(slim, 0);
   const recipient = slim.recipientBreakdown?.[0];
@@ -46,6 +52,9 @@ function Form({ slim, tax, notes }: { slim: RcBesshiResultLike; tax?: BoBesshiTa
   return (
     <>
       <RcBesshiMainForm model={model} recipientName={recipient.recipientName} tax={tax} notes={notes} />
+      {model.schedule1 && <RcBesshiSchedule1 model={model.schedule1} />}
+      {model.schedule2 && <RcBesshiSchedule2 model={model.schedule2} />}
+      {model.schedule3 && <RcBesshiSchedule3 model={model.schedule3} sec18Known={slim.sec18Classification !== undefined} />}
       {sheets.map((sheet, i) => (
         <RcBesshiSchedule4Sheet key={`s4-${sheet.relationIndexes[0]}`} sheet={sheet} index={i} total={sheets.length} />
       ))}

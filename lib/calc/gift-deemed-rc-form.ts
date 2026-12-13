@@ -24,13 +24,19 @@ export function pickRcRecipient(breakdown: RcRecipientBreakdown[] | undefined, s
 }
 
 /** 선택 수증자 1명의 슬림 사본 — 입력 echo가 없으면(옛 결과) undefined */
-export function rcFormSlim(result: Pick<DeemedGiftResult, "relatedCorpForm">, recipient: RcRecipientBreakdown): RcFormSlim | undefined {
-  return result.relatedCorpForm ? { relatedCorpForm: result.relatedCorpForm, recipientBreakdown: [recipient] } : undefined;
+export function rcFormSlim(result: Pick<DeemedGiftResult, "relatedCorpForm" | "sec18Classification">, recipient: RcRecipientBreakdown): RcFormSlim | undefined {
+  return result.relatedCorpForm
+    ? {
+        relatedCorpForm: result.relatedCorpForm,
+        recipientBreakdown: [recipient],
+        ...(result.sec18Classification ? { sec18Classification: result.sec18Classification } : {}),
+      }
+    : undefined;
 }
 
 /** 이관 항목에 실을 값 — echo가 없으면 아무것도 싣지 않는다(옛 항목과 같은 모양) */
 export function rcFormCarry(
-  result: Pick<DeemedGiftResult, "relatedCorpForm">,
+  result: Pick<DeemedGiftResult, "relatedCorpForm" | "sec18Classification">,
   recipient: RcRecipientBreakdown,
 ): { relatedCorpForm: RcFormSlim } | Record<string, never> {
   const slim = rcFormSlim(result, recipient);
