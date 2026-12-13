@@ -15,7 +15,7 @@ import { DIRECT_RESIDENCE } from "./_helpers/residence-direct";
 import { otherHouse } from "./_helpers/transfer-seed";
 import { seedWithDeclaredRoster } from "./_helpers/roster-for-declared-count";
 
-const TOGGLE = "출자한 토지가 상가였습니다 (원조합원)";
+const TOGGLE = "재건축으로 출자한 토지가 상가였습니다 (원조합원)";
 
 /** 토지만 출자한 원조합원 완공APT — 준공 2011-06-01(창 안) · 인가 2008-05-01 · 양도 2026-06-01 · 조정대상지역 · 명부 2채 */
 async function gotoRedevHoldings(page: Page, assetOver: Record<string, unknown> = {}) {

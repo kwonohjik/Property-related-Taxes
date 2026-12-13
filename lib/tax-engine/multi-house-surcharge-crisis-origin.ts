@@ -14,7 +14,7 @@
  *  · 이월과세(§97의2): `giftHouseholdBasis`가 A·B 양쪽 입력에 같이 실려 같은 사실로 읽는다. 시나리오 A의 판정일이 증여자 취득일인 기존 동작은 바꾸지 않는다.
  *  · 부담부증여 자체(증여자의 양도)·비사업용 토지·겸용주택 NBL은 대상이 아니다.
  *  · 도달 범위: 엔진은 양도 행만 판정한다. 증여·상속·이월과세(yes) 경위와 상가 원조합원 갈래(`original_member_shop`)는 계산기 UI·route까지 닿는다 — 상가 갈래는 양도 주택 취득 경위의
- *    「원조합원 — 상가·토지 등을 출자해 재건축된 주택」(`sellingHouseRebuildKind`)이 양도 행 `originalMemberNonHouse`·`originalMemberApprovalDate`로 싣는다. 재개발/재건축 APT 자산 종류는 토지만 출자한 원조합원 완공APT에서만 같은 갈래를 토글로 받고 인가일은 재개발 카드(`redevApprovalDate`)를 읽는다.
+ *    「원조합원 — 상가를 출자해 재건축된 주택」(`sellingHouseRebuildKind`)이 양도 행 `originalMemberNonHouse`·`originalMemberApprovalDate`로 싣는다. 재개발/재건축 APT 자산 종류는 토지만 출자한 원조합원 완공APT에서만 같은 갈래를 토글로 받고 인가일은 재개발 카드(`redevApprovalDate`)를 읽는다.
  */
 import { CRISIS_ACQ_EXCLUSION_WINDOW, CRISIS_ACQ_PRE_WINDOW_LAST_DAY, CRISIS_ACQ_SOURCES, isCrisisAcqExempt } from "./legal-codes";
 import { resolveSurchargeCrisisAcquisition } from "./multi-house-surcharge-holding-start";
@@ -134,7 +134,7 @@ export function crisisOriginNotice(bar: CrisisOriginBarEcho): string {
       );
     case "original_member_shop":
       return (
-        `양도 주택은 상가·토지 등을 출자한 원조합원의 완공 주택(${bar.date})으로 ${WINDOW} 취득에 해당하지만, ${CRISIS_ACQ_PRE_WINDOW_LAST_DAY} 이전에 소유하던 상가가 재건축조합원입주권을 거쳐 완공된 경우라 ` +
+        `양도 주택은 상가를 출자한 원조합원(재건축)의 완공 주택(${bar.date})으로 ${WINDOW} 취득에 해당하지만, ${CRISIS_ACQ_PRE_WINDOW_LAST_DAY} 이전에 소유하던 상가가 재건축조합원입주권을 거쳐 완공된 경우라 ` +
         `${CRISIS_ACQ_SOURCES.EXEC_SHOP}에 따라 이 특례의 기본세율을 적용하지 않고 다주택 중과세율을 적용했습니다. ` +
         (bar.confirmed
           ? ""
