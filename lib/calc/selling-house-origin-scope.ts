@@ -6,7 +6,8 @@
  * 읽혀 신규 주택 후보에서 빠진다. 헐기 전 주택 취득일을 따로 받아 §155① 종전주택 취득일로 쓴다.
  *
  * - 노출·적용: 양도 자산이 `housing`이고 보유 주택 명부에 행이 있을 때만(명부가 없으면 §155① 짝을 고를 대상이 없다).
- *   재개발 신축(`redevelopment_apt`)은 별도 축(`RedevelopmentFormSlice`)이라 이 질문을 받지 않는다.
+ *   재개발 신축(`redevelopment_apt`)은 별도 축(`RedevelopmentFormSlice`)이라 이 질문(헐기 전 주택 취득일)을 받지 않는다.
+ *   예외 — 토지만 출자한 원조합원 완공APT는 상가 출자 토글 하나만 받는다(`redevShopQuestionVisible` · 집행기준 104-0-9).
  * - 비운 칸은 「일반 취득」이다 — 취득일 그대로(종전 동작). 갈래만 고르고 날짜를 비우면 ⑧이 막는다.
  * - 이 날짜는 §155① 종전주택 취득일과 (원조합원이면) 다주택 중과 한시 유예 보유기간 기산(`sellingOriginalMemberHouseDate` — MHS2612-MS-16)에 쓴다.
  *   비과세 보유기간(§154①)·장기보유특별공제 기산은 그대로 양도 주택 「취득일」을 쓴다.
@@ -96,9 +97,22 @@ export function sellingOriginalMemberNonHouseFacts(
   primary: SellingAsset | undefined,
   houseCount: number | undefined,
 ): { originalMemberNonHouse: true; originalMemberApprovalDate?: string } | undefined {
-  if (!primary || !sellingHouseOriginQuestionVisible(primary, houseCount)) return undefined;
-  if (primary.sellingHouseRebuildKind !== "original_member_non_house") return undefined;
-  return { originalMemberNonHouse: true, ...(primary.sellingHouseApprovalDate ? { originalMemberApprovalDate: primary.sellingHouseApprovalDate } : {}) };
+  if (!primary || primary.sellingHouseRebuildKind !== "original_member_non_house") return undefined;
+  // 재개발/재건축 APT — 인가일은 재개발 카드의 `redevApprovalDate`를 그대로 읽는다(같은 사실을 두 번 묻지 않는다).
+  let approval: string | undefined;
+  if (redevShopQuestionVisible(primary, houseCount)) approval = primary.redevApprovalDate;
+  else if (sellingHouseOriginQuestionVisible(primary, houseCount)) approval = primary.sellingHouseApprovalDate;
+  else return undefined;
+  return { originalMemberNonHouse: true, ...(approval ? { originalMemberApprovalDate: approval } : {}) };
+}
+
+/**
+ * ⑤ 집행기준 104-0-9 — 「재개발/재건축 APT」 자산 종류에서 상가·토지 출자 질문을 여는가. **토지만 출자한 원조합원 완공APT**(`landContributedOriginalApt`)이고 명부에 행이 있을 때만이다.
+ * 승계조합원(입주권을 사서 취득)·주택 출자 원조합원(기존주택의 연장 — 취득 경위가 막지 않는다)·입주권 양도는 이 사실이 결론을 가르지 않아 묻지 않는다.
+ * 값은 주택 갈래와 같은 필드(`sellingHouseRebuildKind: "original_member_non_house"`)를 쓴다 — 두 자산 종류가 한 필드를 나눠 갖고, 인가일만 재개발 카드(`redevApprovalDate`)에서 읽는다.
+ */
+export function redevShopQuestionVisible(primary: SellingAsset | undefined, houseCount: number | undefined): boolean {
+  return !!primary && (houseCount ?? 0) > 0 && landContributedOriginalApt(primary as AssetForm);
 }
 
 /** ⑧ — 갈래를 골랐는데 헐기 전 주택 취득일이 비었거나 양도 주택 취득일보다 늦다. */
