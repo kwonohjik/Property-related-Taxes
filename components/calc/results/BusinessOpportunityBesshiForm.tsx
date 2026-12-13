@@ -102,8 +102,8 @@ export function BoBesshiMainForm({
       </table>
 
       <p className="text-xs font-semibold">증여재산가액</p>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[560px] border-collapse" aria-label="증여재산가액">
+      <div className="overflow-x-auto print:overflow-visible">
+        <table className="w-full min-w-[560px] print:min-w-0 border-collapse" aria-label="증여재산가액">
           <thead>
             <tr>
               <th className={TH}>⑰ 증여일</th>
@@ -246,8 +246,8 @@ export function BoBesshiScheduleB({ detail, form, identity }: { detail: Detail; 
       </table>
 
       <p className="text-xs font-semibold">나. 부문별 영업이익(실제이익을 계산할 수 없는 경우)</p>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[680px] border-collapse">
+      <div className="overflow-x-auto print:overflow-visible">
+        <table className="w-full min-w-[680px] print:min-w-0 border-collapse">
           <thead>
             <tr>
               {["구분", "⑥ 전체영업이익", "⑦ 세무조정(+)", "⑦ 세무조정(−)", "⑧ 세무조정후 전체영업이익", "⑨ 해당사업부분의 매출액", "⑩ 전체매출액", "⑪ 세무조정 후 수혜법인의 부문별 이익 {⑧×(⑨÷⑩)}", "⑫ 각 사업연도소득"].map((h) => (
