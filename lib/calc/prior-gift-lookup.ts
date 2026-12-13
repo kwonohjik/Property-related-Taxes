@@ -478,8 +478,8 @@ export function candidateToPriorGift(
       giftTaxBase: c.taxBase,
       beneficiaryType: "corporate",
       // §28① 증여세 산출세액 상당액 — 이 행의 가액(giftAmount, 순액)과 같은 값 기준 자동식(이력 ⑦ 아님, 사용자 결정 R-1). 이력이 공제 없이(비친족)
-      // 계산됐고 채무·비과세가 없으면 이력 ⑦과 같은 값이다. 영리법인 증여분 여러 건의 §47② 합산 여부·§28② 한도 분자는 직접 근거를
-      // 찾지 못했다(확인 필요 — 결정 문서 followupR).
+      // 계산됐고 채무·비과세가 없으면 이력 ⑦과 같은 값이다. 같은 영리법인 여러 건의 §47② 합산은 수증자(doneeId)를 지정한 뒤 화면 자동값·④ 정제가 처리한다(재산상속46014-2182, 2026-12-13 — 이력 행은 수증자 미지정이라
+      // 단건값). §28② 한도 분자는 직접 근거를 찾지 못했다(확인 필요 — 결정 문서 followupR).
       corporateGiftComputedTax: autoComputePriorGiftTax(giftAmount, undefined, c.giftDate),
       sourceCalculationId: c.calculationId,
       propertyCategory: c.propertyCategory,

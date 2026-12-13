@@ -116,6 +116,61 @@ function isAggregatable(g: PriorGift): boolean {
   );
 }
 
+/** 영리법인 합산 자동계산 대상 행 — 영리법인(수증자 지정)·가액·증여일이 있고 조특법 특례가 아닌 행 */
+function isCorporateAggregatable(g: PriorGift): boolean {
+  return (
+    Boolean(g.doneeId) &&
+    Boolean(g.giftDate) &&
+    (g.giftAmount ?? 0) > 0 &&
+    g.beneficiaryType === "corporate" &&
+    !g.specialTreatmentType
+  );
+}
+
+/**
+ * 영리법인 사전증여 1건의 증여세 산출세액 상당액 자동계산(⑩a) — 같은 영리법인의 앞 증여를 §47② 합산한다.
+ *
+ * 근거: 재산상속46014-2182(1999.12.31.) — 피상속인이 같은 영리법인에 합산기간 안에 두 번 증여하면 상속세 산출세액에서 공제할 증여세액은
+ * 「1차 증여재산에 대한 증여세 산출세액」과 「1·2차 증여재산을 합산한 금액에 대한 증여세산출세액에서 기납부세액(1차 증여재산에 대한
+ * 증여세 산출세액 상당액)을 차감한 후의 세액」을 합산한 금액이다. 영리법인은 §53 공제가 없어(별건 R) 합산 과세표준 = 가액 합계.
+ *
+ *   합산 산출세액 = §56 세율(§55② 과세최저한 포함) × (기간 안 앞 증여가액 + 이 회차 가액)   [기간: 10년, 1999.1.1. 전 증여분 5년]
+ *   이 회차 세액 = 합산 산출세액 − Σ앞 회차 세액(그 행에 입력된 ⑩a, 비었으면 같은 식으로 구한 자동값)
+ *
+ * 같은 영리법인 = 같은 `doneeId`(수증자 미지정 행은 같은 법인인지 알 수 없어 합산하지 않는다 — 단건 값). 같은 날은 입력 순서.
+ * 앞 회차에 §58② 한도(합산 산출세액 × 앞 회차 과세표준 ÷ 합산 과세표준)는 두지 않는다 — 회신에 없고, 공제 없는 누진세율에서는
+ * 앞 회차 단건 세액이 그 한도를 넘지 않는다(평균세율은 가액이 클수록 같거나 커진다). 직접 고쳐 쓴 앞 회차 값이 크면 이 회차가 그만큼 준다.
+ */
+export function autoComputeCorporateGiftTaxInList(gifts: PriorGift[], index: number): number {
+  const target = gifts[index];
+  // §53 공제 없음 — 관계(doneeRelation)를 넘기지 않는다(별건 R: 가액 전체에 세율)
+  const single = autoComputePriorGiftTax(target.giftAmount ?? 0, undefined, target.giftDate);
+  if (!isCorporateAggregatable(target)) return single;
+
+  const ref = parseISO(target.giftDate);
+  const isEarlier = (i: number) =>
+    gifts[i].giftDate < target.giftDate || (gifts[i].giftDate === target.giftDate && i < index);
+  const priorIdx = gifts
+    .map((_, i) => i)
+    .filter(
+      (i) =>
+        i !== index &&
+        isCorporateAggregatable(gifts[i]) &&
+        gifts[i].doneeId === target.doneeId &&
+        isEarlier(i) &&
+        isWithinSec47Window(gifts[i].giftDate, ref),
+    );
+  if (priorIdx.length === 0) return single;
+
+  const windowAmount = priorIdx.reduce((s, i) => s + gifts[i].giftAmount, target.giftAmount);
+  const aggregatedTax = estimateTax(windowAmount, target.giftDate);
+  const priorTax = priorIdx.reduce((s, i) => {
+    const entered = gifts[i].corporateGiftComputedTax;
+    return s + (entered !== undefined && entered > 0 ? entered : autoComputeCorporateGiftTaxInList(gifts, i));
+  }, 0);
+  return Math.max(0, aggregatedTax - priorTax);
+}
+
 /**
  * 상속세 사전증여 1건의 기납부 증여세 자동계산 — 같은 수증자의 앞 증여를 §47② 합산한다.
  *
@@ -145,6 +200,8 @@ function isAggregatable(g: PriorGift): boolean {
  */
 export function autoComputePriorGiftTaxInList(gifts: PriorGift[], index: number): number {
   const target = gifts[index];
+  // 영리법인 행 — 같은 영리법인의 앞 증여를 §47② 합산한다(재산상속46014-2182, 1999.12.31. — 사용자 결정 2026-12-13)
+  if (target.beneficiaryType === "corporate" && !target.specialTreatmentType) return autoComputeCorporateGiftTaxInList(gifts, index);
   // 조특법 특례 행 — 일반 산식(§53·§56)이 아니라 증여일 시행본 특례 공제·세율 (RO2612 확인 필요 2)
   if (target.specialTreatmentType && target.beneficiaryType !== "corporate") return specialPriorGiftTaxAt(gifts, index);
   const single = autoComputePriorGiftTax(target.giftAmount ?? 0, target.doneeRelation, target.giftDate);
@@ -426,14 +483,29 @@ export function refreshAggregatedPriorGiftTaxes(prev: PriorGift[], next: PriorGi
         (priorGiftTaxSourceIsAuto(prev[i]) ?? isAutoPriorGiftTax(prev, i)),
     ),
   );
+  // 영리법인 ⑩a — 앞 영리법인 증여가 바뀌면 같은 법인 뒤 회차 합산값이 달라진다(재산상속46014-2182). 표지가 auto로 남은 행만 —
+  // 표지 없는 옛 저장분·직접 친 값(manual)·이력 행은 건드리지 않는다.
+  const wasAutoCorporate = new Set(
+    prev.filter(
+      (g) =>
+        !g.sourceCalculationId &&
+        isCorporateAggregatable(g) &&
+        (g.corporateGiftComputedTax ?? 0) > 0 &&
+        g.priorGiftTaxSource === "auto",
+    ),
+  );
   const order = next
     .map((_, i) => i)
-    .filter((i) => wasAuto.has(next[i]))
+    .filter((i) => wasAuto.has(next[i]) || wasAutoCorporate.has(next[i]))
     .sort((a, b) => next[a].giftDate.localeCompare(next[b].giftDate) || a - b);
   if (order.length === 0) return next;
   const out = [...next];
   for (const i of order) {
     const tax = autoComputePriorGiftTaxInList(out, i);
+    if (wasAutoCorporate.has(next[i])) {
+      if (tax > 0 && tax !== out[i].corporateGiftComputedTax) out[i] = { ...out[i], corporateGiftComputedTax: tax, priorGiftTaxSource: "auto" };
+      continue;
+    }
     // 값이 바뀔 때만 쓴다 — 같으면 객체 동일성을 지키고 표지도 붙이지 않는다(추정 판정 결과를 영구 표지로 굳히지 않음).
     if (tax !== out[i].giftTaxPaid) out[i] = { ...out[i], giftTaxPaid: tax, priorGiftTaxSource: "auto" };
   }
@@ -457,18 +529,17 @@ export function refreshAggregatedPriorGiftTaxes(prev: PriorGift[], next: PriorGi
  * @returns corporate 미계산 항목만 cgct 채운 새 배열 (그 외 동일 참조)
  */
 export function applyCorporateGiftTaxFallback(gifts: PriorGift[]): PriorGift[] {
-  return gifts.map((g) =>
+  return gifts.map((g, i) =>
     g.beneficiaryType === "corporate" &&
     (g.corporateGiftComputedTax === undefined ||
       g.corporateGiftComputedTax <= 0) &&
     (g.giftAmount ?? 0) > 0
       ? {
           ...g,
-          corporateGiftComputedTax: autoComputePriorGiftTax(
-            g.giftAmount,
-            g.doneeRelation,
-            g.giftDate,
-          ),
+          // 수증자를 지정한 영리법인 행은 같은 법인의 앞 증여를 §47② 합산한 값(재산상속46014-2182) — 화면 자동값과 같다
+          corporateGiftComputedTax: isCorporateAggregatable(g)
+            ? autoComputeCorporateGiftTaxInList(gifts, i)
+            : autoComputePriorGiftTax(g.giftAmount, g.doneeRelation, g.giftDate),
         }
       : g,
   );
