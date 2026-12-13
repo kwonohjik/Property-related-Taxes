@@ -613,6 +613,7 @@ export function computeAggregateOnce(
       appliedRate: r.result.appliedRate,
       // 신고서 ③ 세율구분 코드의 단일 소스 — 자산 열도 엔진이 정한 호를 그대로 쓴다.
       rateClause: r.result.rateClause,
+      ...(r.result.rateSurchargeStatutoryExcluded ? { rateSurchargeStatutoryExcluded: true } : {}),
       ...(r.result.specialRateBasis ? { specialRateBasis: r.result.specialRateBasis } : {}),
       ...(r.result.nonBusinessLandShortTerm ? { nonBusinessLandShortTerm: true } : {}),
       ...(r.result.surchargeShortTermClause ? { surchargeShortTermClause: r.result.surchargeShortTermClause } : {}),
