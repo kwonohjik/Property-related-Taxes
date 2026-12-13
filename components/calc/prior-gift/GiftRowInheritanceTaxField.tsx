@@ -14,7 +14,6 @@
 
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
-import { autoComputePriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
 import type { specialPriorGiftDirectTaxReason } from "@/lib/calc/prior-gift-auto-tax";
 import { SPECIAL_PRIOR_AUTO_TAX_NOTE } from "@/lib/calc/special-treatment-era-rule";
 
@@ -24,6 +23,7 @@ export function GiftRowInheritanceTaxField({
   historyTaxLocked,
   displayGiftTaxPaid,
   specialDirectTaxReason,
+  corporateFallbackTax,
   onChange,
 }: {
   gift: PriorGift;
@@ -34,6 +34,8 @@ export function GiftRowInheritanceTaxField({
   /** 일반·특례 행 표시값(특례 행의 예전 일반 산식 자동값은 특례 자동값으로 표시 — ④ buildInput과 같은 헬퍼) */
   displayGiftTaxPaid: number;
   specialDirectTaxReason: ReturnType<typeof specialPriorGiftDirectTaxReason>;
+  /** 영리법인 ⑩a 진입 fallback 표시값 — 같은 영리법인의 앞 증여를 §47② 합산한 값(목록이 없으면 단건값) */
+  corporateFallbackTax: number;
   onChange: (v: string) => void;
 }) {
   const isCorporate = gift.beneficiaryType === "corporate";
@@ -44,7 +46,7 @@ export function GiftRowInheritanceTaxField({
     (gift.giftAmount ?? 0) > 0 &&
     !userTouchedTax;
   const taxValue = corpNeedsFallback
-    ? autoComputePriorGiftTax(gift.giftAmount ?? 0, gift.doneeRelation, gift.giftDate)
+    ? corporateFallbackTax
     : isCorporate
       ? gift.corporateGiftComputedTax ?? 0
       : displayGiftTaxPaid;
@@ -63,7 +65,7 @@ export function GiftRowInheritanceTaxField({
         onChange={onChange}
         hint={
           isCorporate
-            ? "영리법인 증여세는 비과세(§4의2③). §28 증여세액공제의 증여세 산출세액 상당액 — 증여일·증여재산가액·관계로 자동 산출(수정 가능)."
+            ? "영리법인 증여세는 비과세(§4의2③). §28 증여세액공제의 증여세 산출세액 상당액 — 증여일·증여재산가액으로 자동 산출(수정 가능). 같은 영리법인에게 이 증여 전 합산기간(10년) 안에 한 앞 증여가 있으면 함께 입력하세요 — 합산한 세액에서 앞 회차 세액을 뺀 값으로 계산합니다(재산상속46014-2182)."
             : "§28 증여세액공제 계산 — 증여일·증여재산가액·수증자 관계로 자동 산출(수정 가능). 이 증여 전 합산기간(10년, 1999.1.1. 전 증여는 5년) 안에 피상속인에게서 받은 앞 증여가 있으면 상속개시 10년 전 증여라도 함께 입력하세요. 앞 증여와 합산한 세액에서 앞 회차 세액을 뺀 값으로 계산합니다(서면4팀-1833)."
         }
       />
@@ -71,7 +73,7 @@ export function GiftRowInheritanceTaxField({
         <p className="text-caption text-emerald-700 dark:text-emerald-400">
           {gift.specialTreatmentType && !isCorporate
             ? SPECIAL_PRIOR_AUTO_TAX_NOTE
-            : "🧮 자동계산 (증여재산가액 − 증여일의 §53 공제 → §56 세율 · 같은 수증자의 앞 증여가 있으면 합산 세액 − 앞 회차 세액). 직접 입력 시 자동 갱신 중지."}
+            : "🧮 자동계산 (증여재산가액 − 증여일의 §53 공제(영리법인은 공제 없음) → §56 세율 · 같은 수증자의 앞 증여가 있으면 합산 세액 − 앞 회차 세액). 직접 입력 시 자동 갱신 중지."}
         </p>
       )}
     </div>

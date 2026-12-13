@@ -613,6 +613,13 @@ export function GiftRowEditor({
           historyTaxLocked={historyTaxLocked}
           displayGiftTaxPaid={displayGiftTaxPaid}
           specialDirectTaxReason={specialDirectTaxReason}
+          corporateFallbackTax={
+            !isCorporate
+              ? 0
+              : siblings && index < siblings.length
+                ? autoComputePriorGiftTaxInList(siblings.map((g, i) => (i === index ? gift : g)), index)
+                : autoComputePriorGiftTax(gift.giftAmount ?? 0, gift.doneeRelation, gift.giftDate)
+          }
           onChange={handleTaxAmountChange}
         />
       )}
