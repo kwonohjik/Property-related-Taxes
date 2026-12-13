@@ -16,7 +16,7 @@ import { buildOneHouseExemptionApiBody } from "@/lib/calc/one-house-exemption-ap
 import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
 import { sellingHouseOriginIssue } from "@/lib/calc/selling-house-origin-scope";
 import { rosterOriginQuestionOpen } from "@/lib/calc/roster-origin-question";
-import { swapSellingHouse, ROW_FIELD_DISPOSITION } from "@/lib/calc/swap-selling-house";
+import { swapSellingHouse, ROW_FIELD_DISPOSITION, SELLING_ORIGIN_ANSWER_NOTICE } from "@/lib/calc/swap-selling-house";
 import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
 import type { MultiHouseSurchargeJudgmentResponse } from "@/app/api/calc/multi-house-surcharge-judgment/route";
 import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
@@ -102,11 +102,11 @@ describe("SW-17 MHS2612-MS-16 원조합원 행 → 양도 주택 (모델 1)", ()
     expect(back.cleared).not.toContain("양도 주택의 그 밖의 입력");
   });
 
-  it("[17-7] 자가 재건축 양도 주택은 행으로 옮겨지지 않고 계속 「그 밖의 입력」으로 고지(O-8 — 범위 밖)", () => {
+  it("[17-7] 자가 재건축 양도 주택은 행으로 옮겨지지 않고 「취득 경위 답」 묶음으로 고지(O-8 — 범위 밖)", () => {
     const f = form([memberRow({ acquisitionOrigin: "general" }), C]);
     f.assets[0] = { ...f.assets[0], sellingHouseRebuildKind: "self_rebuild", sellingHouseExistingAcquisitionDate: "2004-01-01" };
     const { form: next, cleared } = swapSellingHouse(f, "B");
-    expect(cleared).toContain("양도 주택의 그 밖의 입력");
+    expect(cleared).toContain(SELLING_ORIGIN_ANSWER_NOTICE);
     expect(next.houses.find((h) => h.id === "B")!.acquisitionOrigin).not.toBe("self_rebuild");
   });
 
@@ -138,12 +138,27 @@ describe("SW-17 MHS2612-MS-16 원조합원 행 → 양도 주택 (모델 1)", ()
     }
   });
 
-  it("[17-11] 상속 양도 주택에 남은 원조합원 블록은 행으로 되돌리지 않고 「그 밖의 입력」으로 고지", () => {
+  it("[17-11] 상속 양도 주택에 남은 원조합원 블록은 행으로 되돌리지 않고 「취득 경위 답」 묶음으로 고지", () => {
     const f = form([memberRow({ acquisitionOrigin: "general" }), C]);
     f.assets[0] = { ...f.assets[0], acquisitionCause: "inheritance", sellingHouseRebuildKind: "original_member_house", sellingHouseExistingAcquisitionDate: "2004-01-01" };
     const { form: next, cleared } = swapSellingHouse(f, "B");
-    expect(cleared).toContain("양도 주택의 그 밖의 입력");
+    expect(cleared).toContain(SELLING_ORIGIN_ANSWER_NOTICE);
     expect(next.houses.find((h) => h.id === "B")!.rightAcquisitionDate).not.toBe("2004-01-01");
+  });
+
+  it("[17-12] 104-0-9 — 상가·토지 출자 원조합원 답(갈래 + 인가일)은 행으로 옮기지 못해 「취득 경위 답」 묶음으로 고지한다", () => {
+    const f = form([memberRow({ acquisitionOrigin: "general" }), C]);
+    f.assets[0] = { ...f.assets[0], sellingHouseRebuildKind: "original_member_non_house", sellingHouseApprovalDate: "2008-05-01" };
+    const { cleared } = swapSellingHouse(f, "B");
+    expect(cleared).toContain(SELLING_ORIGIN_ANSWER_NOTICE);
+  });
+
+  it("[17-13] 대조 — 취득 경위 답이 없으면 이 묶음을 고지하지 않는다(그 밖의 남은 칸이 이 이름으로 흘러들지 않는다)", () => {
+    const f = form([memberRow({ acquisitionOrigin: "general" }), C]);
+    f.assets[0] = { ...f.assets[0], isSelfBuilt: true };
+    const { cleared } = swapSellingHouse(f, "B");
+    expect(cleared).toContain("양도 주택의 그 밖의 입력");
+    expect(cleared).not.toContain(SELLING_ORIGIN_ANSWER_NOTICE);
   });
 
   it("[17-8] ROW_FIELD_DISPOSITION 값 불변 — 경위 세 칸은 그대로 고지 묶음 이름", () => {
