@@ -142,8 +142,8 @@ export function RcBesshiMainForm({
       </table>
 
       <p className="text-xs font-semibold">증여재산가액</p>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] border-collapse" aria-label="증여재산가액">
+      <div className="overflow-x-auto print:overflow-visible">
+        <table className="w-full min-w-[640px] print:min-w-0 border-collapse" aria-label="증여재산가액">
           <thead>
             <tr>
               <th className={TH}>⑰ 증여일</th>

@@ -21,7 +21,7 @@ const CELL = "border border-black p-1 align-middle text-caption";
 const TH = `${CELL} text-center font-medium`;
 const NUM = `${CELL} text-right font-mono tabular-nums whitespace-nowrap`;
 const C = `${CELL} text-center`;
-const BOX = "border-2 border-black bg-white dark:bg-white p-3 text-black print:bg-white print:text-black space-y-2";
+const BOX = "border-2 border-black bg-white dark:bg-white p-3 text-black print:bg-white print:text-black print:break-before-page space-y-2";
 const BLANK = " ";
 const CAP = RC_FORM_CAPACITY.schedule3;
 
@@ -79,8 +79,8 @@ function OwnerTable({ block, sheetNo, blockNo }: { block: RcTierBlock; sheetNo: 
           {block.tier}차 법인주주 — 서식에 칸이 없어 ⑬~⑱과 같은 방법으로 이어 적음(작성방법 8)
         </p>
       )}
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] border-collapse">
+      <div className="overflow-x-auto print:overflow-visible">
+        <table className="w-full min-w-[640px] print:min-w-0 border-collapse">
           <thead>
             <tr>
               <th className={TH}>{spec.heads.corp}</th>
@@ -171,8 +171,8 @@ function Sheet({ sheet, no, total, sec18Known }: { sheet: RcSchedule3Sheet; no: 
       )}
 
       <p className="text-xs font-semibold">3. 간접출자법인 해당 여부 판단</p>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] border-collapse">
+      <div className="overflow-x-auto print:overflow-visible">
+        <table className="w-full min-w-[640px] print:min-w-0 border-collapse">
           <thead>
             <tr>
               <th className={TH}>구분</th>
