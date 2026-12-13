@@ -7,7 +7,8 @@
  * 낸다(간접출자관계가 둘 이상이면 «각각을 구분하여» — 작성방법 12 → 둘째부터 testid 끝에 `-{j}`). 초과분이 없는 간접 관계의 ㉑·㉓·㊳은 공란(0을 만들어 적지 않는다 — 책자 사례 1).
  * ㊴는 마지막 시트에만 적는다.
  * 비율 칸은 책자대로 전부 소수 둘째 자리(60.00% · 35.00% …). 정확 분수는 `title`에 둔다.
- * ①②④⑤(영업손익·세무조정·산출세액·공제감면)는 엔진 입력이 ③⑥⑦뿐이라 입력 칸이 생기는 PR-4 전까지 빈칸이다.
+ * ①②④⑤(영업손익·세무조정·산출세액·공제감면)는 엔진 입력이 ③⑥⑦뿐이라 표시 전용 입력(`RelatedCorpIdentity.statement`, PR-4 Q-13)이 있을 때만 채우고 없으면 빈칸이다.
+ * ③·⑥은 엔진 입력값 그대로이고 입력으로 덮어쓰지 않는다 — ①+②(+)−②(−)≠③ 또는 ④−⑤≠⑥이면 **차단 없이** 안내만 한다(빈칸을 0으로 가정해 판정하지 않는다).
  */
 
 import type { RcSchedule5Row, RcSheet } from "@/lib/calc/gift-deemed-rc-besshi";
@@ -37,6 +38,7 @@ export function RcBesshiSchedule5Sheet({ sheet, index, total }: { sheet: RcSheet
   const dRows = Math.max(1, sh.indirects.length);
   const div2 = sh.indirects.map((x, j) => ({ x, j })).filter(({ x }) => x.dividend2);
   const title = rcSheetTitle(sheet, index + 1, total);
+  const st = sh.statement;
   return (
     <div className={BOX} data-testid={`rc-form-s5-${index}`}>
       <div className="space-y-1">
@@ -67,20 +69,20 @@ export function RcBesshiSchedule5Sheet({ sheet, index, total }: { sheet: RcSheet
           </thead>
           <tbody>
             <tr>
-              <td className={NUM} data-testid={t("①")}>{""}</td>
+              <td className={NUM} data-testid={t("①")}>{won(st?.operatingIncome)}</td>
               <td className={CELL}>
                 <div className="flex justify-between gap-2">
                   <span>+)</span>
-                  <span className="font-mono tabular-nums" data-testid={t("②+")}>{""}</span>
+                  <span className="font-mono tabular-nums" data-testid={t("②+")}>{won(st?.adjustPlus)}</span>
                 </div>
                 <div className="flex justify-between gap-2">
                   <span>−)</span>
-                  <span className="font-mono tabular-nums" data-testid={t("②−")}>{""}</span>
+                  <span className="font-mono tabular-nums" data-testid={t("②−")}>{won(st?.adjustMinus)}</span>
                 </div>
               </td>
               {num("③", won(row.operatingIncomeAdjusted))}
-              {num("④", "")}
-              {num("⑤", "")}
+              {num("④", won(st?.taxComputed))}
+              {num("⑤", won(st?.taxCredits))}
               {num("⑥", won(row.corporateTaxNet))}
             </tr>
             <tr>
@@ -96,6 +98,17 @@ export function RcBesshiSchedule5Sheet({ sheet, index, total }: { sheet: RcSheet
           </tbody>
         </table>
       </div>
+
+      {st?.incomeMismatch && (
+        <p className="text-micro" data-testid={t("income-mismatch")}>
+          입력한 ① 영업손익 ± ② 세무조정은 {won(st.incomeMismatch.expected)}원이어서 계산에 쓴 ③ 세무조정 후 영업손익 {won(st.incomeMismatch.engine)}원과 맞지 않습니다 — ③은 계산에 쓴 값 그대로 적었고 입력은 막지 않았으니 확인하세요.
+        </p>
+      )}
+      {st?.taxMismatch && (
+        <p className="text-micro" data-testid={t("tax-mismatch")}>
+          입력한 ④ 산출세액 − ⑤ 공제·감면세액은 {won(st.taxMismatch.expected)}원이어서 계산에 쓴 ⑥ 차감후세액 {won(st.taxMismatch.engine)}원과 맞지 않습니다 — ⑥은 계산에 쓴 값 그대로 적었고 입력은 막지 않았으니 확인하세요.
+        </p>
+      )}
 
       <p className="text-xs font-semibold">나. 정상거래비율을 초과하는 특수관계법인거래비율</p>
       <div className="overflow-x-auto">

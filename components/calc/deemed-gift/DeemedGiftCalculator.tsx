@@ -18,6 +18,7 @@ import {
   type DeemedFormState,
 } from "@/components/calc/deemed-gift/shared";
 import { DeemedDetailModal } from "@/components/calc/deemed-gift/DeemedDetailModal";
+import { applyDeemedPatch } from "@/components/calc/deemed-gift/related-corp-identity-ops";
 import { DeemedGiftResultView } from "@/components/calc/results/DeemedGiftResultView";
 import { buildDeemedGiftInput, buildGiftWizardPrefill } from "@/lib/calc/gift-deemed-api";
 import { validateDeemedInput } from "@/lib/calc/gift-deemed-validate";
@@ -58,7 +59,8 @@ export function DeemedGiftCalculator() {
   });
 
   const set = (patch: Partial<DeemedFormState>) => {
-    setForm((p) => ({ ...p, ...patch }));
+    // 행(주주·간접출자법인·매출처)을 바꾸는 patch는 같은 갱신에서 별지 제10호의3 표시 전용 입력(`rcIdentity`)의 고아 키도 정리한다(onChange 경로 — effect 아님)
+    setForm((p) => applyDeemedPatch(p, patch));
     setResult(null);
     setError(null); // 모달 내 편집 시 에러 잔존 방지
   };
@@ -190,6 +192,7 @@ export function DeemedGiftCalculator() {
           result={result}
           onToGiftTax={handleToGiftTax}
           boIdentity={form.boIdentity}
+          rcIdentity={form.rcIdentity}
           selectedDoneeIndex={
             result.type === "specific_corp"
               ? form.scSelectedDoneeIndex

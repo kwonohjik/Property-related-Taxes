@@ -5,7 +5,7 @@
  * 서식 원문: 상증칙 [별지 제10호의3서식 부표 2] 〈개정 2017. 3. 10.〉(KoreanLaw MCP `get_annexes` 2026-12-13 조회). 칸 번호·testid(`rc-form-s2-{장}-blk{k}-…`)는 원문 번호 그대로.
  * 작성 대상은 부표 1 ⑩의 최대주주가 법인(ⓐ)이면서 다른 법인주주가 있거나 그 법인주주의 주주 중 법인이 있는 경우뿐이다(작성방법 ※) — `schedule2.needed`가 아니면 그리지 않는다.
  * 값은 `RcSchedule2Model`(`gift-deemed-rc-besshi-schedule23.ts`)만 읽는다. 비율 표기는 책자 사례 1 부표2대로 전부 소수 둘째 자리(35.00% · 20.00% · 7.00%).
- * ⑭ 주민등록번호(사업자등록번호)·법인 사업자등록번호는 입력 칸이 없어 빈칸이다.
+ * ⑭ 주민등록번호(사업자등록번호)·법인 사업자등록번호는 표시 전용 입력(`RelatedCorpIdentity`, PR-4 — 주주·노드 key)이 있을 때만 채우고 없으면 빈칸이다.
  *
  * 서식 원문에 규정이 없는 처리(정직 표기): ① 4차 이상 법인은 칸이 없어 ⓒ와 같은 방법으로 이어 적고(`beyondForm`), ② 같은 법인이 서로 다른 경로에 걸치면 경로마다 별도 블록으로 적으며,
  * ③ 한 차수의 법인이 원문 표의 칸(차수마다 2곳 — 원문 표 눈 계수)을 넘으면 이어 적는다(`crowdedTier`). 모두 원문에 처리 규정이 없다.
@@ -90,12 +90,19 @@ function Block({ block, sheetNo, blockNo, nth }: { block: RcTierBlock; sheetNo: 
                 <tr key={i} data-s2-row>
                   {i === 0 ? (
                     <>
-                      <td className={C} rowSpan={rows} data-testid={t(spec.cells.corp)}>{block.corpName}</td>
+                      <td className={C} rowSpan={rows} data-testid={t(spec.cells.corp)}>
+                        {block.corpName}
+                        {block.corpBizNo && (
+                          <span className="block" data-testid={t(`${spec.cells.corp}-bizno`)}>
+                            사업자등록번호 {block.corpBizNo}
+                          </span>
+                        )}
+                      </td>
                       <td className={NUM} rowSpan={rows} data-testid={t(spec.cells.stake)} title={rcFracTitle(block.stakeInLower)}>{rcPctText(block.stakeInLower)}</td>
                     </>
                   ) : null}
                   <td className={C} data-testid={c(spec.cells.owner)}>{r?.name ?? BLANK}</td>
-                  <td className={C} data-testid={c(spec.cells.id)}>{BLANK}</td>
+                  <td className={C} data-testid={c(spec.cells.id)}>{r?.idNo ?? BLANK}</td>
                   <td className={NUM} data-testid={c(spec.cells.ownerStake)} title={rcFracTitle(r?.stake)}>{rcPctText(r?.stake)}</td>
                   <td className={NUM} data-testid={c(spec.cells.indirect)} title={rcFracTitle(r?.indirect)}>{rcPctText(r?.indirect)}</td>
                 </tr>
@@ -155,7 +162,7 @@ function Sheet({ sheet, no, total }: { sheet: RcSchedule2Sheet; no: number; tota
 }
 
 /** 부표 2 — 작성 대상이 아니면(`needed` false) 아무것도 그리지 않는다 */
-export function RcBesshiSchedule2({ model }: { model: RcSchedule2Model }) {
+export function RcBesshiSchedule2({ model, hasInput = false }: { model: RcSchedule2Model; hasInput?: boolean }) {
   if (!model.needed || model.sheets.length === 0) return null;
   return (
     <>
@@ -163,7 +170,10 @@ export function RcBesshiSchedule2({ model }: { model: RcSchedule2Model }) {
         <Sheet key={`${sheet.nodeIndex}`} sheet={sheet} no={i} total={model.sheets.length} />
       ))}
       <p className="text-micro text-muted-foreground" data-testid="rc-form-s2-note">
-        부표 2의 ⑭·㉣·㉩ 주민등록번호(사업자등록번호)와 법인의 사업자등록번호는 입력 칸이 없어 비워 두었습니다. 주주 행은 수혜법인 지배주주 판정용이라 지배주주 후보인 모든 개인 주주를 적습니다.
+        {hasInput
+          ? "부표 2의 ⑭·㉣·㉩ 주민등록번호(사업자등록번호)와 법인의 사업자등록번호는 입력한 칸만 적었습니다(입력하지 않은 칸은 빈칸)."
+          : "부표 2의 ⑭·㉣·㉩ 주민등록번호(사업자등록번호)와 법인의 사업자등록번호는 입력 칸이 없어 비워 두었습니다."}{" "}
+        주주 행은 수혜법인 지배주주 판정용이라 지배주주 후보인 모든 개인 주주를 적습니다.
       </p>
     </>
   );

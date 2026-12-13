@@ -1,0 +1,26 @@
+{
+  "deemed-case1-0": {
+    "sha256": "d991783bd9880f4caea398bcea448c83cc5000fb6804f57d569caabed64c8271",
+    "length": 110267
+  },
+  "gift-case1-0": {
+    "sha256": "f92d68cd5bbad3f196d89df7bb1172ac7c7eff43eb67ebb87f96d3ccd1e5a872",
+    "length": 110239
+  },
+  "deemed-case1-1": {
+    "sha256": "db8c9ccf925cd7df4a95e963afd6f23e95a20be4359f0d19f824ae650fcc1c78",
+    "length": 110537
+  },
+  "gift-case1-1": {
+    "sha256": "50fee47739b1e2eb1de64e584262e2e2e7a103c5dcda60ec1821847252534648",
+    "length": 110510
+  },
+  "deemed-case2-0": {
+    "sha256": "89d77930848c55c4f2dbf754a64350a7f91f2e48f38549f8e8ba254fbf1506e9",
+    "length": 182218
+  },
+  "gift-case2-0": {
+    "sha256": "930010d7d0e8cab25d8c705011eaa4b103e3c93dec88c99fefec77dcfaadd13e",
+    "length": 182212
+  }
+}
