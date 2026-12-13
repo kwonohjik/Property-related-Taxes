@@ -217,8 +217,8 @@ function calcMixedUseCore(
     : apportionmentBase;
 
   // ── 법 §104⑦ 다주택 중과 판정 + 감면주택 중과 배제 선판정(NH-09) — `transfer-tax-mixed-use-surcharge-judge.ts` ──
-  const { multiHouseSurcharge, reductionExclusion } = judgeMixedUseMultiHouseSurcharge({
-    asset, transferDate, transferPrice, apportionment, rentalResidence,
+  const { multiHouseSurcharge, reductionExclusion, sellingStdNotices } = judgeMixedUseMultiHouseSurcharge({
+    asset, transferDate, transferPrice, apportionment, derived, rentalResidence,
     rates: { houseCountExclusionRules, regulatedAreaHistory, surchargeSpecialRules },
     exemption: {
       meetsOneHouseRequirements,
@@ -229,6 +229,7 @@ function calcMixedUseCore(
       rightDeemingCitedByOldClause1,
     },
   });
+  warnings.push(...sellingStdNotices); // 소형주택·지방 저가 기준시가 판정 범위(집행기준 104-167의10-6) — 겸용 화면은 판정 echo의 warnings를 그리지 않는다
 
   // §95② 본문 괄호 — 「제104조 제7항 각 호에 따른 자산」의 장기보유특별공제 **배제**.
   //

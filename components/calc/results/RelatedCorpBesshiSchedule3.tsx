@@ -6,7 +6,7 @@
  * 값은 `RcSchedule3Model`(`gift-deemed-rc-besshi-schedule23.ts`)만 읽는다 — ⑲~㉒ 판정은 엔진 `sec18Classification`이고 화면이 다시 판정하지 않는다.
  *
  * - **Q-10(결정): ⑲⑳㉑은 해당하는 칸을 전부 ○** 한다. 국세청 책자(2026)는 복수 호에 해당해도 가장 낮은 호 하나만 ○하므로 책자와 다르다 — 서식 각주로 알린다.
- *   작성방법 9는 ⑲~㉑을 ○·×로 적고 ㉒에 결과를 ○ 표시하라고 하므로 해당하지 않는 칸은 ×(책자 사례도 같은 모양)이고, 그 차수에 법인이 없으면 공란이다.
+ *   작성방법 9는 ⑲~㉑을 ○·×로 적고 ㉒에 결과를 ○ 표시하라고 하므로 해당하지 않는 칸은 ×이다. 다만 ㉒ 간접출자법인에 해당하지 않는 법인은 국세청 책자 기재례대로 ⑲와 ㉒만 ×로 적고 ⑳·㉑은 공란이다(작성방법 사례는 모두 ×이나 책자를 따른다). 그 차수에 법인이 없으면 공란이다.
  * - 4. ㉓~㉕는 ㉒ 간접출자법인에 해당하는 장(1차 법인)에만 적는다. ㉔ 관계는 첫 줄 「지배주주」가 서식 고정이고 나머지 줄은 표시 전용 입력(`RelatedCorpIdentity`, PR-4)이 있을 때만 적는다.
  * - 비율 표기는 책자 사례 1·2 부표3대로 전부 소수 둘째 자리(35.00% · 20.00% · 7.00% · 1.35%). ④·⑩·⑯ 주민등록번호(사업자등록번호)·법인 사업자등록번호는 표시 전용 입력이 있을 때만 채운다.
  * - 서식 원문에 규정이 없는 처리(정직 표기): 같은 법인이 여러 경로에 걸치면 경로마다 별도 블록으로 적고, 한 차수의 법인이 둘 이상이면(원문 표는 차수마다 법인 1곳 칸 — 원문 표 눈 계수)
@@ -54,10 +54,11 @@ export const TIERS: TierSpec[] = [
 ];
 export const tierSpec = (tier: number): TierSpec => TIERS[Math.min(Math.max(tier, 1), 3) - 1];
 
-export const SEC18_ROWS: { cell: string; label: string; pick: (m: RcSec18Mark) => boolean }[] = [
+/** `blankIfNotCounted` — ㉒ 간접출자법인에 해당하지 않는 법인의 칸은 적지 않는다(국세청 책자 기재례: 비해당 시트는 ⑲와 ㉒만 ×, ⑳㉑은 공란) */
+export const SEC18_ROWS: { cell: string; label: string; pick: (m: RcSec18Mark) => boolean; blankIfNotCounted?: true }[] = [
   { cell: "⑲", label: "⑲ 지배주주등이 30% 이상 출자", pick: (m) => m.clause1 },
-  { cell: "⑳", label: "⑳ 지배주주등과 ⑲의 법인이 50% 이상 출자", pick: (m) => m.clause2 },
-  { cell: "㉑", label: "㉑ 2차, 3차 등 법인이 위 ⑲ 또는 ⑳에 해당하는 경우 그 사이의 법인", pick: (m) => m.clause3 },
+  { cell: "⑳", label: "⑳ 지배주주등과 ⑲의 법인이 50% 이상 출자", pick: (m) => m.clause2, blankIfNotCounted: true },
+  { cell: "㉑", label: "㉑ 2차, 3차 등 법인이 위 ⑲ 또는 ⑳에 해당하는 경우 그 사이의 법인", pick: (m) => m.clause3, blankIfNotCounted: true },
   { cell: "㉒", label: "㉒ 간접출자법인 해당 여부 판단", pick: (m) => m.counted },
 ];
 export const TIER_COLS = [
@@ -130,10 +131,11 @@ function OwnerTable({ block, sheetNo, blockNo }: { block: RcTierBlock; sheetNo: 
 }
 
 /** ⑲~㉒ 한 칸 — 그 차수 열에 속한 법인(블록)의 표시를 「 / 」로 잇는다. 법인이 없으면 공란, 판정 재료(sec18)가 없으면 공란 */
-export function markText(marks: RcSec18Mark[], col: number, pick: (m: RcSec18Mark) => boolean, known: boolean): string {
+export function markText(marks: RcSec18Mark[], col: number, pick: (m: RcSec18Mark) => boolean, known: boolean, blankIfNotCounted = false): string {
   if (!known) return "";
   return marks
     .filter((m) => (col === 4 ? m.tier >= 4 : m.tier === col))
+    .filter((m) => !(blankIfNotCounted && !m.counted))
     .map((m) => (pick(m) ? "○" : "×"))
     .join(" / ");
 }
@@ -187,7 +189,7 @@ function Sheet({ sheet, no, total, sec18Known }: { sheet: RcSchedule3Sheet; no: 
                 <th className={`${CELL} text-left font-medium`}>{row.label}</th>
                 {TIER_COLS.map((c) => (
                   <td key={c.col} className={C} data-testid={t(`${row.cell}-${c.col}`)}>
-                    {markText(sheet.marks, c.col, row.pick, sec18Known) || BLANK}
+                    {markText(sheet.marks, c.col, row.pick, sec18Known, row.blankIfNotCounted) || BLANK}
                   </td>
                 ))}
               </tr>
@@ -201,7 +203,7 @@ function Sheet({ sheet, no, total, sec18Known }: { sheet: RcSchedule3Sheet; no: 
         </p>
       )}
       <p className="text-micro" data-testid={t("q10-note")}>
-        ※ 국세청 안내 책자는 ⑲~㉑에 복수 호가 해당해도 가장 낮은 호 하나에만 ○하지만, 이 화면은 해당하는 칸을 모두 ○로 표시합니다(㉒ 해당 여부는 같습니다). 해당하지 않는 칸은 ×입니다(작성방법 9).
+        ※ 국세청 안내 책자는 ⑲~㉑에 복수 호가 해당해도 가장 낮은 호 하나에만 ○하지만, 이 화면은 해당하는 칸을 모두 ○로 표시합니다(㉒ 해당 여부는 같습니다). 해당하지 않는 칸은 ×입니다(작성방법 9). 다만 ㉒ 간접출자법인에 해당하지 않는 법인은 책자 기재례처럼 ⑲와 ㉒만 ×로 적고 ⑳·㉑은 비워 둡니다.
       </p>
 
       <p className="text-xs font-semibold">4. 지배주주 및 그의 친족의 간접보유비율 합계</p>
