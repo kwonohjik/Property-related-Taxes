@@ -391,31 +391,41 @@ export function calcHeirAllocation(
 
     if (isCorporate) {
       // 영리법인: §3의2② — 사전증여분 echo + 유증분 배부(=면제세액). inheritance-allocation-corporate.ts
-      perHeir[heir.id] = buildCorporateRow({
-        heirId: heir.id,
-        categoryBreakdown: categoryBreakdownByHeir.get(heir.id) ?? emptyCategoryBreakdown(),
-        giftAmount,
-        giftTaxBase,
-        // Phase B4 D-6: §3의2② 한도 echo (inheritance-corporate-exemption.ts와 동일 산식)
-        priorGiftLimit:
-          taxBase > 0 && giftTaxBase > 0
-            ? Math.floor((computedTax * giftTaxBase) / taxBase)
-            : 0,
-        priorGiftComputedTax:
-          corporateComputedTaxByDonee.get(heir.id) ??
-          (heir.corporateGiftComputedTax || 0), // ⑩a — PriorGift 단일 진실
-        directEstateAmount: estateByHeir.get(heir.id) ?? 0,
-        presumedAmount: presumedByHeir.get(heir.id) ?? 0,
-        debtPrincipalShare: debtPrincipalByHeir.get(heir.id) ?? 0,
-        publicChargeShare: publicChargeByHeir.get(heir.id) ?? 0,
-        funeralShare: funeralByHeir.get(heir.id) ?? 0,
-        nonTaxableShare: nonTaxableByHeir.get(heir.id) ?? 0,
-        notIncludedShare: notIncludedByHeir.get(heir.id) ?? 0,
-        indirectNumerator,
-        indirectDenominator,
-        distributableTax,
-        computedTaxShareDenominator,
-      });
+      // §28① 단서 전단 — 제척기간 만료 증여는 한도 분자에서 뺀다(inheritance-corporate-exemption-step.ts와 같은 기준). ⑥ 직접배부·⑩a는 그대로.
+      const corporateCreditTaxBase = credit.taxBaseByDonee.get(heir.id) ?? 0;
+      const corporateBarredTax =
+        (corporateComputedTaxByDonee.get(heir.id) ?? 0) - (credit.corporateComputedTaxByDonee.get(heir.id) ?? 0);
+      const corporateBarredTaxBase = giftTaxBase - corporateCreditTaxBase;
+      perHeir[heir.id] = {
+        ...buildCorporateRow({
+          heirId: heir.id,
+          categoryBreakdown: categoryBreakdownByHeir.get(heir.id) ?? emptyCategoryBreakdown(),
+          giftAmount,
+          giftTaxBase,
+          // Phase B4 D-6: §3의2② 한도 echo (inheritance-corporate-exemption.ts와 동일 산식)
+          priorGiftLimit:
+            taxBase > 0 && corporateCreditTaxBase > 0
+              ? Math.floor((computedTax * corporateCreditTaxBase) / taxBase)
+              : 0,
+          priorGiftComputedTax:
+            corporateComputedTaxByDonee.get(heir.id) ??
+            (heir.corporateGiftComputedTax || 0), // ⑩a — PriorGift 단일 진실
+          directEstateAmount: estateByHeir.get(heir.id) ?? 0,
+          presumedAmount: presumedByHeir.get(heir.id) ?? 0,
+          debtPrincipalShare: debtPrincipalByHeir.get(heir.id) ?? 0,
+          publicChargeShare: publicChargeByHeir.get(heir.id) ?? 0,
+          funeralShare: funeralByHeir.get(heir.id) ?? 0,
+          nonTaxableShare: nonTaxableByHeir.get(heir.id) ?? 0,
+          notIncludedShare: notIncludedByHeir.get(heir.id) ?? 0,
+          indirectNumerator,
+          indirectDenominator,
+          distributableTax,
+          computedTaxShareDenominator,
+        }),
+        ...(corporateBarredTax > 0 || corporateBarredTaxBase > 0
+          ? { priorGiftTimeBarredTax: corporateBarredTax, priorGiftTimeBarredTaxBase: corporateBarredTaxBase }
+          : {}),
+      };
       continue;
     }
 

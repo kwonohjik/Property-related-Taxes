@@ -5,8 +5,12 @@
  * 상속증여세과-544·재산세과-7·서면4팀-662, 계획서 inheritance-corporate-prior-gift-section28.plan.md).
  * 그래서 부표 5(④ = 분여·유증 재산가액)·주주 ⑪ 지분상당액을 만들지 않는다.
  * "§13에 따라 가산된" 증여재산만 대상 — isWithin13Cutoff로 aggregatePriorGiftsForInheritance와 단일 진실.
- * §28① 단서: 상속세 과세가액 5억원 이하면 공제하지 않는다 — 2016.1.1. 이후 상속개시분만
+ * §28① 단서 후단: 상속세 과세가액 5억원 이하면 공제하지 않는다 — 2016.1.1. 이후 상속개시분만
  *   (isGiftCreditExcludedByEstateThreshold — calcGiftTaxCredit·상속인별 배부와 같은 판정).
+ * §28① 단서 전단: 증여세 부과제척기간 만료 증여(PriorGift.giftTaxTimeBarred)는 공제 합계·한도 분자에서 뺀다
+ *   (filterCreditableGifts — calcGiftTaxCredit·상속인별 배부와 같은 판정). §13 가산(corporateGiftTaxBase)은 그대로 둔다.
+ *   영리법인 행에도 적용한다 — 사용자 결정(2026-12-13): 집행기준 28-0-2 ②가 사전증여재산 전체에 대한 문장이고
+ *   영리법인 제외 서술이 없다.
  *
  * STEP 13.2 mergeCorporateBequestExemption: 유증 영리법인 §3의2② 면제 + 부표 5.
  */
@@ -16,7 +20,10 @@ import {
   buildPerCorporateDetail,
 } from "./inheritance-corporate-exemption";
 import { isWithin13Cutoff } from "./inheritance-gift-common";
-import { isGiftCreditExcludedByEstateThreshold } from "./inheritance-gift-credit-proviso";
+import {
+  filterCreditableGifts,
+  isGiftCreditExcludedByEstateThreshold,
+} from "./inheritance-gift-credit-proviso";
 import { INH, TAX_CREDIT } from "./legal-codes";
 import type {
   PriorGift,
@@ -51,11 +58,33 @@ export function computeCorporateExemptionStep(
     (s, g) => s + (g.giftTaxBase ?? g.giftAmount),
     0,
   );
-  const corporateGiftComputedTax = corporateGifts.reduce(
+  // §28① 단서 전단 — 제척기간 만료 영리법인 증여는 공제 합계(⑩a)·한도 분자(⑩b)에서만 뺀다. 가산(corporateGiftTaxBase)은 유지.
+  const creditableGifts = filterCreditableGifts(corporateGifts);
+  const barredGifts = corporateGifts.filter((g) => g.giftTaxTimeBarred === true);
+  const barredComputedTax = barredGifts.reduce((s, g) => s + (g.corporateGiftComputedTax ?? 0), 0);
+  const creditableTaxBase = creditableGifts.reduce(
+    (s, g) => s + (g.giftTaxBase ?? g.giftAmount),
+    0,
+  );
+  const corporateGiftComputedTax = creditableGifts.reduce(
     (s, g) => s + (g.corporateGiftComputedTax ?? 0),
     0,
   );
+  const barredNote: CalculationStep[] =
+    barredComputedTax > 0
+      ? [
+          {
+            label: `영리법인 사전증여 중 증여세 부과제척기간 만료분 — 공제 제외 (증여세 산출세액 상당액 ${barredComputedTax.toLocaleString("ko-KR")}원, §13 가산은 유지)`,
+            amount: 0,
+            lawRef: `${TAX_CREDIT.GIFT_TAX_CREDIT} ① 단서`,
+          },
+        ]
+      : [];
   if (corporateGifts.length === 0 || corporateGiftComputedTax <= 0) {
+    if (barredNote.length > 0) {
+      appliedLaws.push(TAX_CREDIT.GIFT_TAX_CREDIT);
+      breakdown.push(...barredNote);
+    }
     return { corporateExemption: undefined, corporateGiftTaxBase, breakdown, appliedLaws };
   }
 
@@ -68,10 +97,11 @@ export function computeCorporateExemptionStep(
     });
     return { corporateExemption: undefined, corporateGiftTaxBase, breakdown, appliedLaws };
   }
+  breakdown.push(...barredNote);
 
   // 영리법인(doneeId)별 합산 — 배부표 ⑩c 열의 법인별 금액. doneeId 없는 증여는 집계에만 들어간다.
   const byCorporateId = new Map<string, { inheritedAmount: number; taxBase: number; computedTax: number }>();
-  for (const g of corporateGifts) {
+  for (const g of creditableGifts) {
     if (!g.doneeId) continue;
     const prev = byCorporateId.get(g.doneeId) ?? { inheritedAmount: 0, taxBase: 0, computedTax: 0 };
     byCorporateId.set(g.doneeId, {
@@ -89,7 +119,7 @@ export function computeCorporateExemptionStep(
   const calc = calcCorporateExemption(
     {
       corporateGiftComputedTax,
-      corporateGiftTaxBase,
+      corporateGiftTaxBase: creditableTaxBase, // 한도 분자 — 제척기간 만료분 제외(가산 corporateGiftTaxBase와 다르다)
       totalComputedTax: computedTax, // 할증 미포함 — PDF 책 1866
       totalTaxBase: taxBase,
     },
