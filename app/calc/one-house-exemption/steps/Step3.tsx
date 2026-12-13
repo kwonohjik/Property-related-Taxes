@@ -485,7 +485,7 @@ export function Step3({ form, onChange, menu = "one_house" }: Props) {
         {menu === "surcharge" && isRightSale && (
           <FieldCard
             label="종전 주택의 가격 (선택)"
-            hint="도시정비법 §74①5호 종전 주택의 가격입니다. 가액기준 지역이면 3억원 이하일 때 이 입주권을 주택 수에 넣지 않습니다(소득세법 시행령 §167의4②1호·§167의11②1호). 비우면 넣습니다."
+            hint="도시정비법 §74①5호 종전 주택의 가격(사업시행계획인가 고시가 있은 날을 기준으로 한 가격)입니다. 가액기준 지역이면 3억원 이하일 때 이 입주권을 주택 수에 넣지 않습니다(소득세법 시행령 §167의4②1호·§167의11②1호). 비우면 넣습니다."
           >
             <CurrencyInput
               data-testid="surcharge-selling-right-value"

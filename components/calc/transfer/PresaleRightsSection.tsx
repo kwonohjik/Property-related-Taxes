@@ -327,7 +327,7 @@ export function PresaleRightsSection({
                 label="가액(공급가격)"
                 value={r.rightValue ?? ""}
                 onChange={(v) => update(r.id, { rightValue: v })}
-                hint="분양권 공급가격/입주권 종전주택가격 — 가액기준 지역(군·읍·면과 그 밖의 지방) 3억 이하 시 주택 수 제외 (원)"
+                hint="분양권 공급가격/입주권 종전주택가격(사업시행계획인가 고시가 있은 날을 기준으로 한 가격 — 도시정비법 §74①5호) — 가액기준 지역(군·읍·면과 그 밖의 지방) 3억 이하 시 주택 수 제외 (원)"
               />
               <div className="space-y-1">
                 <span className="block text-caption text-muted-foreground font-medium">
