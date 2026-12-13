@@ -6,6 +6,8 @@
  * 비율은 전부 분수(`{numer, denom}`)다 — 부동소수 금지.
  */
 
+import type { RcExclusionType } from "./types";
+
 type Ratio = { numer: number; denom: number };
 
 /**
@@ -137,6 +139,34 @@ export interface RcDividendEcho {
 }
 
 /**
+ * 별지 제10호의3서식 **부표4** 1행 — 한 출자관계에서의 특수관계법인(`isRelated`) 매출처 1건. 입력 순서.
+ *   ④ salesAmount · ⑥ excluded10(영 §34의3⑩ 과세제외) · ⑦ additional14(⑭ 추가 과세제외) · ⑨ adjusted = ④ − ⑥ − ⑦ (≥ 0)
+ * ⑥ 호·⑦ 호는 «더 큰 금액에 해당하는 호»(부표4 작성방법 4)이고, **동액이면 전부** 싣는다(서식에 동액 규칙이 없어 표시층이 정한다).
+ * 호가 없는 금액 0 칸은 빈 배열. ⑦은 ⑩3호 잔여 매출액에 ⑭를 적용한 금액이다(기획재정부 재산세제과-228) — 그래서 ⑥과 ⑦이 한 행에 공존할 수 있다.
+ * Σ⑥ = `commonExclusion` · Σ⑦ = `sec14Exclusion` (불변식 — 계산을 바꾸지 않는 echo).
+ */
+export interface RcSalesRowEcho {
+  /** ① 법인명 — 표시명 */
+  partnerName: string;
+  /**
+   * 입력 행 id — 시트 사이에서 같은 매출처를 잇는 join용(「외 n」·대표증여자 합집합). **화면·PDF에 그리지 않는다**(내부 id).
+   */
+  key: string;
+  /** ④ 매출액 */
+  salesAmount: number;
+  /** ⑥ 과세제외매출액 = `exclusionAmount(p)` */
+  excluded10: number;
+  /** ⑥의 호 — 영 §34의3⑩ 호 중 금액이 최대인 호 전부(호 번호 오름차순). ⑥ = 0이면 빈 배열 */
+  excluded10Clauses: RcExclusionType[];
+  /** ⑦ 추가 과세제외매출액 = 이 출자관계의 ⑭ 채택 금액(`max(1호, 3호, 2호, 4호)`) */
+  additional14: number;
+  /** ⑦의 호 — ⑭ 호 중 금액이 최대인 호 전부(오름차순). ⑦ = 0이면 빈 배열 */
+  additional14Clauses: (1 | 2 | 3 | 4)[];
+  /** ⑨ 조정후 매출액 = ④ − ⑥ − ⑦ (≥ 0) */
+  adjusted: number;
+}
+
+/**
  * 수증자 1명의 «출자관계» 1개(직접 1 + 간접 경로마다 1)의 계산 명세 — 영 §34의3⑬ 「출자관계별로 각각 구분하여 계산」.
  * ⑭ 추가 과세제외매출액이 출자관계마다 달라질 수 있어(⑭1호·2호·4호는 해당 법인을 경유하는 출자관계에만) 과세매출비율·
  * 거래비율·세후영업이익·이익이 관계마다 다르다. 표시명만 쓴다(내부 id 금지).
@@ -166,6 +196,8 @@ export interface RcRelationRow {
   /** gain − dividendDeduction (Σ net === subtotal) */
   net: number;
   sec14Items: Sec14Item[];
+  /** 부표4 행 — 특수관계법인 매출처마다 1건(입력 순서). 옛 저장 결과에는 없다 */
+  salesRows?: RcSalesRowEcho[];
   /** ⑮ 배당공제 구성값 — 배당소득이 있는 관계에만. 옛 저장 결과에는 없다 */
   dividend?: RcDividendEcho;
 }

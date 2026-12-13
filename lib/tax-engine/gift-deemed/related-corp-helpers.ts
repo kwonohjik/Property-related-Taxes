@@ -256,6 +256,34 @@ export function exclusionAmount(p: RcSalesPartner): number {
 }
 
 /**
+ * `exclusionClausesOf` 정렬용 호 번호 순서(영 §34의3⑩ 1·2·3·4·5·5의2·5의3·6·7·8). `Record`라 호가 늘면 컴파일러가 누락을 잡는다.
+ */
+const SEC10_CLAUSE_RANK: Record<RcExclusionType, number> = {
+  sec10_1: 1,
+  sec10_2: 2,
+  sec10_3: 3,
+  sec10_4: 4,
+  sec10_5: 5,
+  sec10_5_2: 6,
+  sec10_5_3: 7,
+  sec10_6: 8,
+  sec10_7: 9,
+  sec10_8: 10,
+};
+
+/**
+ * ⑩ 과세제외금액(`exclusionAmount`)을 만든 호 — 별지 제10호의3 부표4 ⑧ 사유용. **금액이 최대인 호 전부**(동액이면 둘 이상),
+ * 호 번호 오름차순. 금액 0이면 빈 배열(없는 제외에 호를 붙이지 않는다). `exclusionAmount`와 같은 `clauseAmount`로 비교하므로
+ * 3호는 축소한 금액으로 겨룬다. 계산 경로(`exclusionAmount`·⑭)는 건드리지 않는다.
+ */
+export function exclusionClausesOf(p: RcSalesPartner): RcExclusionType[] {
+  const best = exclusionAmount(p);
+  if (best <= 0) return [];
+  const hit = (p.exclusionTypes ?? []).filter((t) => clauseAmount(p, t) === best);
+  return [...new Set(hit)].sort((a, b) => SEC10_CLAUSE_RANK[a] - SEC10_CLAUSE_RANK[b]);
+}
+
+/**
  * §⑩ 공통 과세제외매출액.
  * 규칙1: 같은 매출액이 ⑩호 복수 동시해당 → max 금액만 (§⑩ 후단) — `exclusionAmount`가 진다.
  * 규칙2: 서로 다른 매출처 간 합산 (§⑪ 「각각의 매출액을 모두 합하여 계산한다」).
