@@ -30,6 +30,25 @@ import { selfBuiltSectionApplicable } from "@/lib/calc/self-built-scope";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 
 /**
+ * 취득 경위 답(`sellingHouseRebuildKind`·`sellingHouseExistingAcquisitionDate`·`sellingHouseApprovalDate`)은 **주택**과 **재개발/재건축 APT**가 나눠 쓴다
+ * (집행기준 104-0-9 — 재개발 APT는 「상가 출자」 토글 하나, 주택은 3갈래 라디오). 한쪽에서 고른 답이 전환 뒤 상대 화면에 이미 골라진 채 나타나고
+ * 요청 본문에도 실려, 사용자가 **그 화면에서 고르지 않은 답**으로 위기 취득 특례가 배제된다.
+ *
+ * 두 종류 중 하나로 **들어올 때**(다른 종류에서) 비운다 — 그 밖의 종류로 나갈 때는 두 화면이 아니면 읽는 곳이 없고 되돌리면 복원되므로 건드리지 않는다.
+ * 토지 등에서 들어올 때도 비우는 것은 stale sessionStorage·이력 복원분이 남긴 답을 잡기 위해서다. 같은 종류를 다시 눌러도 지우지 않는다.
+ * 값이 없으면 빈 patch다(불필요한 쓰기 없음).
+ */
+export function originAnswerResetPatchForAssetKind(
+  asset: Pick<AssetForm, "assetKind" | "sellingHouseRebuildKind" | "sellingHouseExistingAcquisitionDate" | "sellingHouseApprovalDate">,
+  nextKind: AssetForm["assetKind"],
+): Partial<AssetForm> {
+  if (nextKind !== "housing" && nextKind !== "redevelopment_apt") return {};
+  if (asset.assetKind === nextKind) return {};
+  if (!asset.sellingHouseRebuildKind && !asset.sellingHouseExistingAcquisitionDate && !asset.sellingHouseApprovalDate) return {};
+  return { sellingHouseRebuildKind: undefined, sellingHouseExistingAcquisitionDate: undefined, sellingHouseApprovalDate: undefined };
+}
+
+/**
  * 주택이 아닌 종류로 바꿀 때 비울 플래그. 주택으로 바꾸는 경우엔 빈 patch —
  * 되돌리면 사용자가 다시 켤 수 있고, 잔재 값을 지울 이유가 없다
  * (`redevSubjectPatchForAssetKind`의 「다른 종류의 잔재는 건드리지 않는다」와 같은 방침).
