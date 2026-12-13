@@ -10,6 +10,7 @@
 import { inheritedShareResidenceMonths } from "@/lib/api/transfer-tax-schema-household-refines";
 import { shareStartsLaterThanPrimary } from "@/lib/api/transfer-tax-schema-household-refines";
 import { isOneHouseExemptionAsset } from "@/lib/calc/housing-like-asset";
+import { bundledCrisisOriginNotices } from "./bundled-crisis-origin-notice";
 import { bundledRightExemptionNotices } from "./bundled-right-4ho-notices";
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
 import type { TransferTaxInput } from "@/lib/tax-engine/transfer-tax";
@@ -483,6 +484,8 @@ export function calculateBundledTransfer(
       aggregated,
     );
     for (const n of rightNotices) if (!aggregated.warnings.includes(n)) aggregated.warnings.push(n);
+    // 두 번째 이후 주택은 증여·상속 취득 경위(집행기준 104-0-10)를 묻지 않아 위기 취득 특례가 그대로 남는다 — 그 사실을 고지한다(세액 불변).
+    for (const n of bundledCrisisOriginNotices(companions, aggregated)) if (!aggregated.warnings.includes(n)) aggregated.warnings.push(n);
   }
   // 늦게 취득한 지분 — 거주를 지분별 보유기간으로 판정했다. 매매 추가 취득은 정면 해석을 확인하지 못해 고지한다(`axis-b-share-residence-overcount.plan.md` Q-3 a).
   if (
