@@ -16,6 +16,7 @@ import { isInstallmentSplitEligible } from "@/lib/tax-engine/credits/installment
 import { hasBuildingStdReport } from "@/components/calc/results/BuildingStdPriceReportSection";
 import { hasGiftTwoStreamDetail } from "@/components/calc/results/GiftTwoStreamDetailSection";
 import { isOrdinaryGiftStreamEmpty } from "@/lib/calc/gift-ordinary-stream-empty";
+import { hasRcBesshiForm } from "@/lib/calc/gift-deemed-rc-form";
 
 export function buildGiftAvailablePrintIds({
   result,
@@ -53,6 +54,8 @@ export function buildGiftAvailablePrintIds({
   if (result.filingFormRows && result.filingFormRows.length > 0 && !isOrdinaryGiftStreamEmpty(items, priorGifts.length))
     s.add("filing-form-10");
   if (items.some((it) => it.businessOpportunityDetail?.form && !it.businessOpportunityDetail.settlement)) s.add("filing-form-10-4");
+  // 렌더 가드(GiftTaxResultView의 rcItem)와 같은 술어 — 화면에 있는 서식만 인쇄 선택에 뜬다
+  if (items.some(hasRcBesshiForm)) s.add("filing-form-10-3");
   if (result.aggregationExcludedDetail) s.add("aggregation-excluded");
   if (result.valuationResults.length > 0) s.add("valuation-form");
   if (hasBuildingStdReport({ estateItems: items })) s.add("building-std-report");

@@ -8,6 +8,7 @@
  */
 
 import { withoutBoIdentity } from "@/lib/calc/gift-deemed-bo-identity";
+import { withoutRcForm } from "@/lib/calc/gift-deemed-rc-form";
 import { parseAmount } from "@/lib/calc/number-parse";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import { injectUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
@@ -62,6 +63,8 @@ export function buildGiftTaxInput(form: FormState): GiftTaxInput {
   const allItems = [...form.giftItems, ...form.stockItems]
     // 별지 제10호의4 인적사항(주민등록번호 등)은 표시 전용 — 서버로 보내지 않는다
     .map(withoutBoIdentity)
+    // 별지 제10호의3 서식 echo(§45의3 이관)도 표시 전용 — 관계별 배열이 커서 요청 본문에서 뗀다
+    .map(withoutRcForm)
     .map(resolveActiveUnlistedValuation)
     // U-06 — V2 평가기준일 칸을 비우면 화면·⑧과 같은 fallback(단일 헬퍼)으로 채운다 — ⑫ 필수값
     .map((i) => injectUnlistedV2EvaluationDate(i, form.giftDate || undefined))

@@ -37,6 +37,7 @@ export type GiftPrintSectionId =
   | "prior-gift"
   | "filing-form-10"
   | "filing-form-10-4"
+  | "filing-form-10-3"
   | "simultaneous-filing-10"
   | "valuation-form"
   | "building-std-report"
@@ -74,6 +75,8 @@ export const GIFT_PRINT_SECTIONS: GiftPrintSectionGroup[] = [
       // PR-B2: GiftFilingForm10PdfDocument react-pdf 포팅 완료 → pdf 승격
       { id: "filing-form-10", label: "별지 제10호서식 (건 0)", channel: SCREEN_PDF },
       { id: "filing-form-10-4", label: "별지 제10호의4서식·부표1~4 (§45의4 사업기회)", channel: SCREEN_PDF },
+      // 본표·부표5 — 화면 전용(PDF는 부표1~4와 함께 별도 단계)
+      { id: "filing-form-10-3", label: "별지 제10호의3서식·부표5 (§45의3 일감몰아주기)", channel: SCREEN },
       { id: "simultaneous-filing-10", label: "동시증여 별지 제10호서식 (건 1..N)", channel: SCREEN },
       // PR-B2: GiftValuationFormPdfDocument 신규 완료 → pdf 승격
       { id: "valuation-form", label: "증여재산 및 평가명세서 (부표1)", channel: SCREEN_PDF },

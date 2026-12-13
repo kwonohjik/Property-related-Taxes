@@ -10,6 +10,8 @@
  * - 수증자·출자관계별 값(관계별 배당공제 구성값 등)은 `RcRecipientBreakdown.relations[]`(`RcRelationRow`)에 있다.
  */
 
+import type { RcRecipientBreakdown } from "./types";
+
 /** 수혜법인 단위 공통 echo — 본표 ⑪·⑰ · 부표5 가(③⑥⑦)·나(⑩⑪) */
 export interface RcFormShared {
   /** 본표 ⑪ 법인구분 — small=중소 · medium=중견 · large=일반/상호(엔진은 둘을 구분하지 않는다) */
@@ -32,4 +34,14 @@ export interface RcFormShared {
 
 export interface RcFormEcho {
   shared: RcFormShared;
+}
+
+/**
+ * 증여세 마법사로 이관하는 **수증자 1명 슬림 사본** — `EstateItem.relatedCorpForm`(표시 전용)이 싣는다.
+ * `DeemedGiftResult`에서 별지 제10호의3 파생 헬퍼(`deriveRcBesshi`)가 읽는 두 필드만 같은 이름으로 둔다
+ * (`recipientBreakdown`은 선택 수증자 1명뿐 — 그래서 `deriveRcBesshi(slim, 0)`이 그대로 동작한다).
+ */
+export interface RcFormSlim {
+  relatedCorpForm: RcFormEcho;
+  recipientBreakdown: RcRecipientBreakdown[];
 }

@@ -32,6 +32,8 @@ const ALL_LEAVES: GiftPrintSectionId[] = [
   "filing-form-10",
   // §45의4 사업기회 별지 제10호의4서식·부표3(당초 신고) — 화면 전용
   "filing-form-10-4",
+  // §45의3 일감몰아주기 별지 제10호의3서식 본표·부표5 — 화면 전용(PDF는 후속 단계)
+  "filing-form-10-3",
   "simultaneous-filing-10",
   "valuation-form",
   "building-std-report",

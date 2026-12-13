@@ -4,6 +4,7 @@ import type { BusinessOpportunityIdentity } from "@/lib/tax-engine/gift-deemed/b
 import { useState } from "react";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { RelatedCorpResultSection } from "./RelatedCorpResultSection";
+import { RcBesshiDeemedSection } from "./RelatedCorpBesshiSection";
 import { BusinessOpportunityResultSection } from "./BusinessOpportunityResultSection";
 import { BoBesshiDeemedSection } from "./BusinessOpportunityBesshiSection";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
@@ -144,6 +145,11 @@ export function DeemedGiftResultView({
           selectedDoneeIndex={selectedDoneeIndex}
           onSelectDonee={onSelectDonee}
         />
+      )}
+
+      {/* 별지 제10호의3서식(본표·부표5) — 위 수증자 선택을 따른다. 옛 이력(echo 없음)이면 그리지 않는다 */}
+      {result.type === "related_corp" && result.applied && (
+        <RcBesshiDeemedSection result={result} selectedDoneeIndex={selectedDoneeIndex} />
       )}
 
       {result.nomineeCapitalIncrease && (

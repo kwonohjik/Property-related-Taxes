@@ -839,6 +839,13 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
    */
   businessOpportunityIdentity?: import("../gift-deemed/business-opportunity-identity").BusinessOpportunityIdentity;
   /**
+   * 표시 전용 — §45의3 일감몰아주기 결과 echo의 «선택 수증자 1명» 슬림 사본(별지 제10호의3서식 본표·부표5).
+   * 증여이익 화면 → 증여세 마법사 이관(`gift-deemed-prefill.ts`)이 싣고 증여세 결과 화면이 폼 상태의 항목에서 읽는다.
+   * 계산에 쓰지 않으므로 Zod 스키마에 두지 않는다(API로 가면 strip — 의도). 그래도 관계별 배열이 커서
+   * 증여세 계산 API로 가기 전 `withoutRcForm`(lib/calc/gift-deemed-rc-form.ts)이 요청 본문에서 뗀다.
+   */
+  relatedCorpForm?: import("../gift-deemed/related-corp-form-types").RcFormSlim;
+  /**
    * 상증법 §45의5② 증여세 한도 — 특정법인과의 거래 이익 증여의제 화면이 이관한다.
    * 「그 초과액은 없는 것으로 본다」는 세액 상한이므로 산출세액(§56+§57) 단계에서 잘린다.
    * 적용 조건·staleness 가드는 `lib/tax-engine/deemed-gift-tax-cap.ts` 참조.
