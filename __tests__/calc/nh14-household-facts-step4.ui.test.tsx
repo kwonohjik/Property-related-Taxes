@@ -148,6 +148,20 @@ describe("NH-14 후속 ⑤ — 세대 축 섹션은 함께 양도 주택을 「�
   });
 });
 
+describe("집행기준 104-0-9 ⑤ — 계산기 Step4는 양도 주택의 상가·토지 출자 원조합원 갈래를 열고 답을 주택 카드에 저장한다", () => {
+  it("상가 출자 갈래 선택 → 주택 카드에 갈래가 저장되고 인가일 칸이 열린다", () => {
+    const onChange = vi.fn();
+    const f = form(["housing", "land"], { houses: [houseRow("o1", "2024-06-01")], householdHousingCount: "2" });
+    const { rerender } = render(<Step4 form={f} onChange={onChange} />);
+    fireEvent.click(screen.getByTestId("selling-house-origin-original_member_non_house"));
+    const patch = onChange.mock.calls.map((c) => c[0]).find((p: Partial<TransferFormData>) => p.assets) as Partial<TransferFormData>;
+    expect((patch.assets?.[0] as unknown as { sellingHouseRebuildKind?: string }).sellingHouseRebuildKind).toBe("original_member_non_house");
+    rerender(<Step4 form={{ ...f, assets: patch.assets! }} onChange={onChange} />);
+    expect(screen.queryByTestId("selling-house-approval-date")).not.toBeNull();
+    expect(screen.queryByTestId("selling-house-existing-acquisition-date")).toBeNull();
+  });
+});
+
 describe("NH-14 후속 2(F-1) ⑤ — ② 1세대1주택 비과세 판정 섹션은 함께 양도 주택 기준으로 열린다", () => {
   const SECTION2 = "② 1세대1주택 비과세 판정";
   it("🔴 첫 자산 토지 + 함께 양도 주택 → ② 섹션이 열리고, 거주기간은 **주택 카드**에 저장된다 (종전: 섹션 없음)", () => {
