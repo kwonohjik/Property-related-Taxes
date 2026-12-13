@@ -29,4 +29,6 @@ export const MIXED_USE = {
   HIGH_VALUE_WHOLE_BUILDING: "소득세법 시행령 §156 ②",
   /** 소득세법 시행령 §160 ① 괄호 — 고가주택 산식에서 주택 외의 부분은 주택으로 보지 않음 (L-10: 산식은 주택 부분) */
   HIGH_VALUE_FORMULA_HOUSING_ONLY: "소득세법 시행령 §160 ① 괄호",
+  /** 양도소득세 집행기준 104-167의10-6 — 겸용주택 중과 판정: 주택 면적 > 상가 면적이면 소형주택(기준시가) 판정은 건물 전체, 상가부분은 중과 비대상(행정해석) */
+  SURCHARGE_STD_PRICE_WHOLE: "양도소득세 집행기준 104-167의10-6",
 } as const;
