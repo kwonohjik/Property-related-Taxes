@@ -10,6 +10,7 @@
  */
 import { REGION_REASON_TEXT } from "@/lib/tax-engine/multi-house-surcharge-narrative-steps";
 import { SELLING_RIGHT_ROW_ID } from "@/lib/tax-engine/multi-house-surcharge-narrative-steps";
+import { isNewHouseBuilderInventory } from "@/lib/calc/inventory-house-scope";
 import { EXCLUDED_REASON_LABEL } from "@/components/calc/MultiHouseSurchargeDetailCard";
 import { HOLDING_START_INHERITANCE_BASIS } from "@/lib/tax-engine/multi-house-surcharge-holding-start";
 import { HOLDING_START_NOTICES } from "@/lib/tax-engine/multi-house-surcharge-holding-start";
@@ -261,7 +262,10 @@ export function SurchargeHouseTable({
               <tr key={h.id} data-testid={`surcharge-row-${h.id}`} className="border-b align-top text-muted-foreground">
                 <td className="px-2 py-2">{nameOf(h.id)}</td>
                 <td className="px-2 py-2" colSpan={5}>
-                  양도일 현재 보유하지 않음 — 주택 수에 넣지 않습니다
+                  {/* 신축판매업자 재고는 보유 중이어도 응답 명부에 없다(④가 빼서 보낸다) — 「보유하지 않음」이라 적으면 사실과 다르다. */}
+                  {isNewHouseBuilderInventory(h)
+                    ? "재고주택(주택신축판매업자) — 중과 주택 수에 넣지 않습니다"
+                    : "양도일 현재 보유하지 않음 — 주택 수에 넣지 않습니다"}
                 </td>
               </tr>
             ))}

@@ -200,7 +200,8 @@ export function exemptionCountExcludedHouseIdsExInventory(form: CandidateFormLik
  * (`inventoryHouseApplies` — ⑤ 위젯·④ 전송과 같은 술어) ③ 이미 다른 제외로 빠진 행은 건너뛴다(한 주택은 한 번만) ④ 개수 한도 없음 ⑤ 양도일 현재 보유 행만
  * (`housesOwnedAtTransfer`) + 취득일 있는 행만(④가 취득일 없는 행은 싣지 않는다 — 엔진 명부에 없다).
  *
- * 🔑 이 leaf는 **비과세 전용**이다 — `housesOwnedAtTransfer`·중과 payload·`householdHousingCount` 파생(`resolveHouseholdHousingCount`)에는 닿지 않는다(중과 주택 수 불변).
+ * 🔑 이 leaf는 **비과세 전용**이다 — 부동산매매업자·미선택 재고 행은 `housesOwnedAtTransfer`·중과 payload·`householdHousingCount` 파생에 닿지 않는다(중과 주택 수 불변).
+ * 주택신축판매업자 재고 행은 `housesOwnedAtTransfer`가 먼저 빼므로(집행기준 104-167의3-6) 이 leaf에도 도달하지 않는다 — 이중 차감 없음.
  */
 export function inventoryCountExcludedHouseIds(
   form: CandidateFormLike,

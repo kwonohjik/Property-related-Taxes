@@ -9,6 +9,7 @@ import { mergeHouseSideOf, mergeSideLabel, type MergeContext } from "@/lib/calc/
 import { isOwnedAtTransfer } from "@/lib/calc/household-house-count";
 import { isSameDayFirstTransferred, isSameDayOrderUndecided } from "@/lib/calc/same-day-transfer-order";
 import type { HouseEntry } from "@/lib/stores/calc-wizard-store";
+import { isNewHouseBuilderInventory } from "@/lib/calc/inventory-house-scope";
 
 // ============================================================
 // 특례 배지 (읽기 전용 요약)
@@ -140,7 +141,11 @@ export function HouseTableRow({ house, idx, onEdit, onRemove, mergeContext, coun
           )}
           {inventoryApplies && house.isInventoryHouse === true && (
             <span className={`${CHIP_BASE} ${CHIP_EMERALD}`} data-testid={`house-inventory-badge-${house.id}`}>
-              재고주택 — 비과세 판정 주택 수 제외{hideSurchargeInputs ? "" : " (중과 주택 수 포함)"}
+              {hideSurchargeInputs
+                ? "재고주택 — 비과세 판정 주택 수 제외"
+                : isNewHouseBuilderInventory(house)
+                  ? "재고주택(주택신축판매업자) — 비과세·중과 주택 수 모두 제외"
+                  : "재고주택 — 비과세 판정 주택 수 제외 (중과 주택 수 포함)"}
             </span>
           )}
           {exclusionLabel && (

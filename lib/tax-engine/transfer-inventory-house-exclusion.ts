@@ -4,7 +4,8 @@
  * 근거·한계는 `legal-codes/transfer-inventory-house.ts`(`INVENTORY_HOUSE`) 주석이 정본이다 — 소득세법 §19 본문에는 「재고」·「주택 수 제외」가 없고
  * 제외의 직접 근거는 집행기준 89-154-5(행정해석)다.
  *
- * 🔑 **비과세(§89①3호) 판정 한정** — 중과 주택 수는 불변이다(R-D 선례). 중과 판정에 넘기는 `knownHouseExclusionHouseIds`에는 이 행이 들지 않는다
+ * 🔑 **비과세(§89①3호) 판정 한정** — 중과 주택 수는 불변이다(R-D 선례). 다만 주택신축판매업자 재고 행은 이 엔진에 도달하지 않는다 —
+ *    클라이언트 `housesOwnedAtTransfer`가 중과 주택 수에서도 빼서 서버로 보내지 않는다(집행기준 104-167의3-6 · `lib/calc/inventory-house-scope.ts`). 중과 판정에 넘기는 `knownHouseExclusionHouseIds`에는 이 행이 들지 않는다
  *    (`resolveExemptionHouseCountExclusions`의 `knownHouseExclusionHouseIdsExInventory` — 중과 15호 ① 요소가 쓴다).
  *
  * 게이트 — 클라이언트 거울(`lib/calc/temp-two-house-candidate-exclusion.ts`)이 이것과 같아야 한다:

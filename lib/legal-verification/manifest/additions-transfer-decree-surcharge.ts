@@ -87,7 +87,7 @@ export const TRANSFER_DECREE_SURCHARGE_ADDITIONS: VerificationRule[] = [
   },
   {
     // 재고주택(`isInventoryHouse`) — 부동산매매업자 재고자산인 주택은 중과 주택 수에 포함(②3호). 엔진은 이 주택을 중과 주택 수에서 빼지 않는다(비과세 판정 한정 제외).
-    // 주택신축판매업자 재고는 이 호에 문언이 없다(확인 필요). 원문 MST 292131(시행 2026.12.3.) KoreanLaw MCP 실독 2026-12-12. 상수 `INVENTORY_HOUSE.SURCHARGE_COUNT_INCLUDED`.
+    // 주택신축판매업자 재고는 이 호에 문언이 없다 — 집행기준 104-167의3-6(행정해석)에 따라 클라이언트 명부가 그 행을 서버로 보내지 않는다. 원문 MST 292131(시행 2026.12.3.) KoreanLaw MCP 실독 2026-12-12. 상수 `INVENTORY_HOUSE.SURCHARGE_COUNT_INCLUDED`.
     id: "TRANSFER_DECREE.INVENTORY_HOUSE_COUNT_INCLUDED_167_3_2",
     citation: "소득세법 시행령 §167의3",
     keywords: [

@@ -68,9 +68,13 @@ import { mergeHouseSideOf } from "@/lib/calc/merge-house-origin";
 import type { MergeContext } from "@/lib/calc/merge-house-origin";
 import type { MergeOrigin } from "@/lib/tax-engine/types/multi-house-surcharge.types";
 import { isSameDayFirstTransferred, type SameDayOrderFacts } from "@/lib/calc/same-day-transfer-order";
+import { inventoryHouseApplies, isNewHouseBuilderInventory, type InventoryBusinessKind } from "@/lib/calc/inventory-house-scope";
 
 /** 명부 행 중 **주택 수에 세는** 것 — 취득일이 있어야 한다(⑧이 조건 없이 요구한다). */
 export interface HouseRowForCount extends SameDayOrderFacts {
+  /** 재고주택 표지 + 사업 유형 — 주택신축판매업자 재고만 이 술어에서 빠진다(`isNewHouseBuilderInventory`). */
+  isInventoryHouse?: boolean;
+  inventoryBusinessKind?: InventoryBusinessKind;
   /** 명부 행 id — 조특법 주택 수 제외 행을 신규 주택 후보에서 뺄 때 쓴다(`excludedHouseIds`). */
   id?: string;
   acquisitionDate?: string;
@@ -125,6 +129,10 @@ export function isOwnedAtTransfer(acquisitionDate: string | undefined, transferD
  *    「이 주택을 먼저 양도한 것으로 선택」한 행은 현재 양도일에 이미 양도한 뒤라 양도일 현재 보유 주택이 아니다(`same-day-transfer-order.ts`).
  *    주택 수·신규 주택 후보·엔진 명부(④ 페이로드)·조특법 제외 선언·§155⑥1호·⑦·⑧ 행 사실이 모두 이 한 술어를 거치므로
  *    같은 날 취득 행과 **같은 경로로** 빠진다(주택 수 이중 차감 없음).
+ *
+ * 🔑 **주택신축판매업자 재고주택도 뺀다**(집행기준 104-167의3-6 — 건설업 재고자산은 주택 수 계산에 포함하지 않는다). 영 §167의3②3호가 「포함한다」고
+ *    정한 것은 부동산매매업자 재고뿐이다(`inventory-house-scope.ts`). 비과세(집행기준 89-154-5)도 두 유형 모두 제외라 결론이 같다. 조합원입주권 양도에는
+ *    재고 표지가 닿지 않으므로 거르지 않는다(`inventoryHouseApplies`).
  */
 export function housesOwnedAtTransfer<T extends HouseRowForCount>(
   houses: readonly T[] | undefined,
@@ -138,8 +146,12 @@ export function housesOwnedAtTransfer<T extends HouseRowForCount>(
   primaryKind: string | undefined,
 ): T[] {
   const sameDayApplies = sameDayOrderApplies(primaryKind);
+  const inventoryApplies = inventoryHouseApplies(primaryKind);
   return (houses ?? []).filter(
-    (h) => isOwnedAtTransfer(h.acquisitionDate, transferDate) && !(sameDayApplies && isSameDayFirstTransferred(h)),
+    (h) =>
+      isOwnedAtTransfer(h.acquisitionDate, transferDate) &&
+      !(sameDayApplies && isSameDayFirstTransferred(h)) &&
+      !(inventoryApplies && isNewHouseBuilderInventory(h)),
   );
 }
 
