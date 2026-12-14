@@ -8,8 +8,8 @@
   "sha256": "7d8c43bda2337a1b5ead06f48ed7617889332bc6eb77804ae55fb762c68e9c01"
  },
  "farmland": {
-  "length": 62380,
-  "sha256": "0faae7c8959fa9ee8d285662519b93ad5369793ab9aad99b13b9b3a2f73d1007"
+  "length": 63611,
+  "sha256": "14a3f459b27b06bae00f46cfd1015324c904ed0bb485303b4c15dc78aae15782"
  },
  "forest": {
   "length": 46926,
@@ -32,11 +32,11 @@
   "sha256": "5d2faca9eb68182422638d6d192088e5cd08feb14bab90c21a8c9380f5395da1"
  },
  "exemptInheritance": {
-  "length": 63568,
-  "sha256": "567bf1a39540fa1c2935b2f653ea7eec3bfea1bd64f200ca641795841dde7069"
+  "length": 64799,
+  "sha256": "4f5277a8066b3b26d334e5b770a62e4c8dfc97475365f9abf11d644397a552b2"
  },
  "noTransferDate": {
-  "length": 62380,
-  "sha256": "0faae7c8959fa9ee8d285662519b93ad5369793ab9aad99b13b9b3a2f73d1007"
+  "length": 63611,
+  "sha256": "14a3f459b27b06bae00f46cfd1015324c904ed0bb485303b4c15dc78aae15782"
  }
 }
