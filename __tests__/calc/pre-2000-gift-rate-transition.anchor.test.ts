@@ -47,7 +47,8 @@ describe("상속 — 2000.1.1. 이후 상속개시", () => {
     const input = {
       deathDate: "2005-06-01",
       estateItems: [],
-      preGiftsWithin10Years: [heirGift("1999-03-01", 2_000_000_000), heirGift("1998-03-01", 1_500_000_000)],
+      // 1998.12.31. 이전 증여분은 종전 5년(법률 제5582호 부칙 ④)이라 2005 상속에서 1998-03-01은 합산기간 밖 — 1999년 회차 둘로 30억 초과
+      preGiftsWithin10Years: [heirGift("1999-03-01", 2_000_000_000), heirGift("1999-06-01", 1_500_000_000)],
     } as unknown as InheritanceTaxInput;
     expect(validateInheritanceTaxInput(input)).toBe(PRE_2000_GIFTS_OVER_30B_MESSAGE);
   });

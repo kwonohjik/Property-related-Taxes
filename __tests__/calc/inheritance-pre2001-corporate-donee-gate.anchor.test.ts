@@ -50,9 +50,11 @@ const zodMessages = (i: InheritanceTaxInput) => {
 };
 
 describe("술어", () => {
-  it("1999 개시 + 영리법인 1997 수증(§13 5년 안) → 차단", () => {
+  // 1998.12.31. 이전 증여분의 비상속인 합산기간은 종전 3년(법률 제5582호 부칙 ④) — 2000-12-31 개시면 1997-12-31부터
+  it("1999 개시 + 영리법인 1997 수증(§13 종전 3년 안) → 차단", () => {
     expect(inheritancePre2001CorporateDoneeGift("1999-06-01", [corpGift("1997-06-01")])).toBe(true);
-    expect(inheritancePre2001CorporateDoneeGift("2000-12-31", [corpGift("1997-06-01")])).toBe(true);
+    expect(inheritancePre2001CorporateDoneeGift("2000-12-31", [corpGift("1998-06-01")])).toBe(true);
+    expect(inheritancePre2001CorporateDoneeGift("2000-12-31", [corpGift("1997-06-01")])).toBe(false);
   });
   it("2001-01-01 개시 · 상속인 수증뿐 · 합산기간 밖 회차 · 증여 없음 → 통과", () => {
     expect(inheritancePre2001CorporateDoneeGift("2001-01-01", [corpGift("1997-06-01")])).toBe(false);
