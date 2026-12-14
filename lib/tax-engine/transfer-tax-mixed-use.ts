@@ -229,7 +229,9 @@ function calcMixedUseCore(
       rightDeemingCitedByOldClause1,
     },
   });
-  warnings.push(...sellingStdNotices); // 소형주택·지방 저가 기준시가 판정 범위(집행기준 104-167의10-6) — 겸용 화면은 판정 echo의 warnings를 그리지 않는다
+  // 겸용 결과 화면은 판정 echo(`multiHouseSurcharge.warnings`·`exclusionReasons`)를 그리지 않고 `warnings`만 그린다 — 정밀 판정의 「모름·미입력 = 혜택 불성립 + 확인 필요」·
+  // 위기취득 경위(집행기준 104-0-10) 고지가 화면에서 사라지지 않게 여기서 합류한다(중복 제거). `sellingStdNotices`는 기준시가 판정 범위 고지(집행기준 104-167의10-6)다.
+  for (const w of [...(multiHouseSurcharge?.warnings ?? []), ...sellingStdNotices]) if (!warnings.includes(w)) warnings.push(w);
 
   // §95② 본문 괄호 — 「제104조 제7항 각 호에 따른 자산」의 장기보유특별공제 **배제**.
   //

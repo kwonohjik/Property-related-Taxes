@@ -59,7 +59,10 @@ describe("[A08] §164⑨2호 — 엔진에 도달하는 경로에서만 요구�
   });
 
   it("A08-3: 토지·건물 분리취득은 요구하지 않는다 (calcSplitGain 별도 경로)", () => {
-    expect(V(auctionAsset({ hasSeperateLandAcquisitionDate: true }))).toBeNull();
+    // 분리취득 칸은 주택·건물 화면의 것이다 — 토지 자산의 잔재는 읽지 않는다(`normalizeBuildingCauseInputs`)이므로 건물로 대조한다.
+    expect(V(auctionAsset({ assetKind: "building", hasSeperateLandAcquisitionDate: true }))).toBeNull();
+    // 짝 — 토지에 남은 같은 플래그는 분리취득이 아니라 단건이라 종전대로 요구한다(잔재가 게이트를 닫지 못한다).
+    expect(V(auctionAsset({ hasSeperateLandAcquisitionDate: true }))).toMatch(/공매·경락가액을 입력하세요/);
   });
 
   it("A08-4: **주택** split도 막힌다 — 1호 술어(building 전용)를 복사했다면 남았을 경로", () => {

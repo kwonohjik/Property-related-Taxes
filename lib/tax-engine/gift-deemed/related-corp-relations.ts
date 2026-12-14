@@ -336,6 +336,7 @@ export function buildRecipientRow(r: RcShareholder, recipientPaths: OwnershipPat
       sec14Items: o.items,
       salesRows: o.salesRows,
       ...(dividendEcho.has(i) ? { dividend: dividendEcho.get(i) } : {}),
+      ...(o.d.kind === "indirect" && o.d.kept && o.d.path ? { hop: o.d.path.firstHopIndex ?? 0 } : {}),
     };
   });
 
