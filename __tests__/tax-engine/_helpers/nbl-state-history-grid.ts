@@ -11,7 +11,7 @@ const grace = (start: string, end: string): GracePeriod => ({ reasonCode: "use_p
 
 type OL = NonNullable<NonBusinessLandInput["otherLand"]>;
 
-/** 기타토지(잡종지) 1,000㎡ · 2014-01-01 → 2024-01-01(소유 3,651일) 기준 입력. */
+/** 기타토지(잡종지) 1,000㎡ · 2014-01-01 → 2024-01-01(소유 3,652일 — 양도일 당일 포함) 기준 입력. */
 function other(ol: Partial<OL> = {}, over: Partial<NonBusinessLandInput> = {}): NonBusinessLandInput {
   return {
     landType: "other_land",
@@ -49,10 +49,10 @@ export const GRID: Record<string, NonBusinessLandInput> = {
   "G12 수입금액비율 충족 · 개시일 없음 → 전 기간 사업용": other({}, { zoneType: "commercial", revenueTest: REVENUE } as Partial<NonBusinessLandInput>),
   "G13 3호 조성 완료 2014-01-01(사업용 기간 처음 2년뿐) → 비사업용": other({ relatedBusinessType: "private_investment_land", privateInvestmentCompletionDate: d("2014-01-01") }, { zoneType: "management" }),
   "G14 3호 조성 완료 2023-06-01 · 취득 2023-06-01 → 사업용": other({ relatedBusinessType: "private_investment_land", privateInvestmentCompletionDate: d("2023-06-01") }, { zoneType: "management", acquisitionDate: d("2023-06-01") }),
-  "G15 축 B 지분1(취득 2014-01-01 · 소유 3,651일) 나대지": other(),
-  "G16 축 B 지분2(취득 2020-01-01 · 소유 1,460일) 나대지": other({}, { acquisitionDate: d("2020-01-01") }),
-  "G17 축 B 지분3(취득 2021-06-01 · 소유 943일) 나대지": other({}, { acquisitionDate: d("2021-06-01") }),
-  "G18 소유 0일(취득 2023-12-31 · 양도 2024-01-01) 나대지": other({}, { acquisitionDate: d("2023-12-31") }),
+  "G15 축 B 지분1(취득 2014-01-01 · 소유 3,652일) 나대지": other(),
+  "G16 축 B 지분2(취득 2020-01-01 · 소유 1,461일) 나대지": other({}, { acquisitionDate: d("2020-01-01") }),
+  "G17 축 B 지분3(취득 2021-06-01 · 소유 944일) 나대지": other({}, { acquisitionDate: d("2021-06-01") }),
+  "G18 소유 0일(취득일 = 양도일 2024-01-01) 나대지": other({}, { acquisitionDate: d("2024-01-01") }),
   "G19 타 지목 — 주택부수토지 배율 초과(이력 칸을 소비하지 않는다)": {
     landType: "housing_site", landArea: 200, zoneType: "general_residential", acquisitionDate: d("2014-01-01"), transferDate: d("2024-01-01"),
     housingFootprint: 20, isMetropolitanArea: false, businessUsePeriods: [], gracePeriods: [],

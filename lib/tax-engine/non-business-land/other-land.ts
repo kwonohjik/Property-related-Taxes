@@ -22,6 +22,7 @@ import type {
 } from "./types";
 import { getPeriodJudgmentDate, meetsPeriodCriteria } from "./period-criteria";
 import { getOwnershipStart } from "./utils/period-math";
+import { getPeriodEnd } from "./utils/period-math";
 import { isAreaAtMost, isAreaOver, subtractAreas } from "../area-limit";
 import { computeAreaProportioning } from "./utils/area-proportioning";
 import { computeContiguousParcelNblAttribution } from "./utils/contiguous-parcel-proportioning";
@@ -145,7 +146,7 @@ function judgeOtherLandCore(
   const ownershipStart = getOwnershipStart(input.acquisitionDate);
   // §168조의14② 양도일 의제 — §168조의6 기간기준 전용
   const pjDate = getPeriodJudgmentDate(input);
-  const totalOwnershipDays = Math.max(0, differenceInDays(pjDate, ownershipStart));
+  const totalOwnershipDays = Math.max(0, differenceInDays(getPeriodEnd(pjDate), ownershipStart));
 
   const o = input.otherLand;
   if (!o) {
@@ -504,7 +505,7 @@ function judgeOtherLandCore(
   // relatedBusinessType(호) 우선, 미설정 시 legacy isRelatedToResidenceOrBusiness fallback.
   const relatedType = o.relatedBusinessType;
   // NBL2611-V7-DM02·V9-DM11 — 호의 면적 외 요건(5호 나목 용도지역 · 13호 나지)을 입력으로 판정할 수 있는 만큼 판정한다. 불충족이면 호를 인정하지 않는다.
-  const hoReq = judgeHoRequirements(relatedType, o, input.zoneType, { start: ownershipStart, end: pjDate });
+  const hoReq = judgeHoRequirements(relatedType, o, input.zoneType, { start: ownershipStart, end: getPeriodEnd(pjDate) });
   if (hoReq.failStep) steps.push(hoReq.failStep);
   // NBL2611-V7-S · Q-5 (나) — 14호처럼 호를 인정하지 않는 사유가 «확인 필요»를 동반하면 판정 경로와 무관하게 결과에 남긴다.
   if (hoReq.failNotice) warnings.push(hoReq.failNotice);
@@ -524,7 +525,7 @@ function judgeOtherLandCore(
     const r = meetsPeriodCriteria(hoReq.businessPeriods ?? householdFree ?? fullPeriod, input.acquisitionDate, pjDate, "other_land", rules, input.gracePeriods);
     if (hoReq.businessPeriods) markOwn(trace, hoReq.businessPeriods); // Q-15 (가′) — 3호 [조성 완료일, +2년)
     if (householdFree) {
-      trace.vacantLot = { echo: buildVacantLotEcho("whole_period", householdFree, { start: ownershipStart, end: pjDate }, o.householdHousePeriods), decided: !r.meets };
+      trace.vacantLot = { echo: buildVacantLotEcho("whole_period", householdFree, { start: ownershipStart, end: getPeriodEnd(pjDate) }, o.householdHousePeriods), decided: !r.meets };
       if (!warnings.includes(NBL_VACANT_LOT_HOUSE_PERIODS_NOTICE)) warnings.push(NBL_VACANT_LOT_HOUSE_PERIODS_NOTICE);
     }
     const legalBasis = resolveAreaLegalBasis(relatedType);

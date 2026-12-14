@@ -20,10 +20,10 @@ const text = (el: HTMLElement) => el.textContent?.replace(/\s+/g, " ") ?? "";
 const roundTrip = (j: NonBusinessLandJudgment): NonBusinessLandJudgment => JSON.parse(JSON.stringify(j));
 
 describe("⑦ 과세기간별 판정 표 — 영위 기간 ON", () => {
-  it("M9′: 연도 3행(2022 행 · 2023 직전 · 2024 당해) · 영위 2022-12-01 ~ 양도일 · 모두 충족 · 사업용 구간 · 합계 577일", () => {
+  it("M9′: 연도 3행(2022 행 · 2023 직전 · 2024 당해) · 영위 2022-12-01 ~ 양도일 · 모두 충족 · 사업용 구간 · 합계 578일", () => {
     const r = mount(judgeRow("M9p"));
     expect(r.getByTestId("nbl-revenue-period-result")).toBeTruthy();
-    expect(text(r.getByTestId("nbl-revenue-period-result-operating"))).toBe("소유기간 중 영위 기간 2022-12-01 ~ 2024-06-29 (577일)");
+    expect(text(r.getByTestId("nbl-revenue-period-result-operating"))).toBe("소유기간 중 영위 기간 2022-12-01 ~ 2024-06-30 (578일)");
     expect(r.getAllByTestId(/^nbl-revenue-period-result-year-\d{4}$/).map((e) => e.getAttribute("data-testid"))).toEqual([
       "nbl-revenue-period-result-year-2022", "nbl-revenue-period-result-year-2023", "nbl-revenue-period-result-year-2024",
     ]);
@@ -32,8 +32,8 @@ describe("⑦ 과세기간별 판정 표 — 영위 기간 ON", () => {
     expect(y2022).toContain("7,064,516"); // 연환산 후 연간수입금액(600,000 × 365/31)
     expect(text(r.getByTestId("nbl-revenue-period-result-year-2022-verdict"))).toBe("충족");
     expect(text(r.getByTestId("nbl-revenue-period-result-year-2024"))).toContain("182일 / 366일"); // 윤년 총일수
-    expect(text(r.getByTestId("nbl-revenue-period-result-total"))).toContain("577일");
-    expect(text(r.getByTestId("nbl-revenue-period-result-intervals"))).toContain("2022-12-01 ~ 2024-06-29");
+    expect(text(r.getByTestId("nbl-revenue-period-result-total"))).toContain("578일");
+    expect(text(r.getByTestId("nbl-revenue-period-result-intervals"))).toContain("2022-12-01 ~ 2024-06-30");
     expect(r.queryByTestId("nbl-revenue-period-result-unknown")).toBeNull();
   });
 

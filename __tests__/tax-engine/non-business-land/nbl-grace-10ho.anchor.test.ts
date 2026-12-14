@@ -87,7 +87,7 @@ describe("E3c-0 Anchor 3 ② — 합집합: 유예는 «사업용으로 본다»
   it("양도일 이후로 흘러가는 유예(2년)는 양도일까지만 센다 — 소유기간을 넘지 않는다", () => {
     const [iv] = resolveGraceIntervals(CODE, d("2024-03-01"), undefined, undefined, ctx("2024-06-30"));
     const r = meetsPeriodCriteria([], d("2014-01-01"), d("2024-06-30"), "other_land", DEFAULT_NON_BUSINESS_LAND_RULES, [{ reasonCode: CODE, startDate: iv.start, endDate: iv.end }]);
-    expect(r.gracePeriodDays).toBe(121); // 2024-03-01 ~ 2024-06-30 (끝 제외)
+    expect(r.gracePeriodDays).toBe(122); // 2024-03-01 ~ 2024-06-30 (양도일 포함)
   });
 });
 
@@ -108,9 +108,9 @@ describe("E3c-0 Anchor 3 ③ — 현행(영위 기간 OFF) 엔진 값 고정: 10
     expect([j.isNonBusinessLand, j.effectiveBusinessDays, j.gracePeriodDays]).toEqual([true, 730, 730]);
   });
 
-  it("V7a 현행(전제 미검사): 영업 이력을 말할 칸이 없어 유예 487/729(2023-03-01 ~ 양도일)가 사업용 비율 66.8%로 사업용 → B — 사용 181일뿐인 폐업도 유예가 그대로 먹는다", () => {
+  it("V7a 현행(전제 미검사): 영업 이력을 말할 칸이 없어 유예 488/730(2023-03-01 ~ 양도일 포함)이 사업용 비율 66.8%로 사업용 → B — 사용 181일뿐인 폐업도 유예가 그대로 먹는다", () => {
     const j = judgeOff("V7a");
-    expect([j.isNonBusinessLand, j.effectiveBusinessDays, j.gracePeriodDays, j.totalOwnershipDays]).toEqual([false, 487, 487, 729]);
+    expect([j.isNonBusinessLand, j.effectiveBusinessDays, j.gracePeriodDays, j.totalOwnershipDays]).toEqual([false, 488, 488, 730]);
   });
 
   it("전제 일수는 입력 어디에도 없다: 같은 유예 입력에 사용 일수를 바꿔도(= 현행에는 칸이 없어 바꿀 수 없다) 결과가 같다 — V7a·V7b는 현행에서 같은 값", () => {
@@ -119,8 +119,8 @@ describe("E3c-0 Anchor 3 ③ — 현행(영위 기간 OFF) 엔진 값 고정: 10
     expect([b.isNonBusinessLand, b.effectiveBusinessDays, b.gracePeriodDays]).toEqual([a.isNonBusinessLand, a.effectiveBusinessDays, a.gracePeriodDays]);
   });
 
-  it("유예 단독 판정의 일수 경계: 기산일 2021-06-01 유예는 2023-06-01에 끝난다 — 유예 종료 다음날부터 비사업(전 기간 3,832 중 730)", () => {
+  it("유예 단독 판정의 일수 경계: 기산일 2021-06-01 유예는 2023-06-01에 끝난다 — 유예 종료 다음날부터 비사업(전 기간 3,833 중 730)", () => {
     const j = judgeOff("M11p-10ho");
-    expect(j.totalOwnershipDays - j.effectiveBusinessDays).toBe(3102);
+    expect(j.totalOwnershipDays - j.effectiveBusinessDays).toBe(3103);
   });
 });

@@ -78,13 +78,13 @@ const PU = (from: string, to: string, over: Loose = {}) => ({ ...BASE_FACTS, dem
 const NO_PU = { ...BASE_FACTS, demolishedOtherUseBefore: "no" };
 
 describe("E3f-3 route — 하위 4칸 관통: ④ body → ⑫ Zod(침묵 strip 방지) → ⑭(날짜 문자열 → Date) → 단서 창 → 세액", () => {
-  it("E5-11b(P-1): 취득 2023-03-01 · 철거 2024-03-01 · 구간 끝 2026-12-01 · 양도 2027-01-15 · 사용 2025-01-01 ~ 2026-12-01 — body에 4칸 · 판정 사업용 1,064/1,415 · 세액 239,370,000(종전 접힘 304,920,000) · echo 공용 사용", async () => {
+  it("E5-11b(P-1): 취득 2023-03-01 · 철거 2024-03-01 · 구간 끝 2026-12-01 · 양도 2027-01-15 · 사용 2025-01-01 ~ 2026-12-01 — body에 4칸 · 판정 사업용 1,064/1,416 · 세액 239,370,000(종전 접힘 304,920,000) · echo 공용 사용", async () => {
     const r = await run(H(PU("2025-01-01", "2026-12-01")));
     expect(r.status, JSON.stringify(r.json).slice(0, 300)).toBe(200);
     // ⑬ 무변경 — 사건 배열이 통째로 실려 4칸이 body에 있다(날짜는 문자열)
     const wire = closing(r.body.nonBusinessLandRaw as Loose);
     expect(wire).toMatchObject({ demolishedPublicUseBefore: "yes", demolishedPublicUsePaidBefore: "yes", demolishedPublicUseFromBefore: "2025-01-01", demolishedPublicUseToBefore: "2026-12-01" });
-    expect([r.nbl?.isNonBusinessLand, r.nbl?.effectiveBusinessDays, r.nbl?.totalOwnershipDays]).toEqual([false, 1064, 1415]);
+    expect([r.nbl?.isNonBusinessLand, r.nbl?.effectiveBusinessDays, r.nbl?.totalOwnershipDays]).toEqual([false, 1064, 1416]);
     expect(r.result?.calculatedTax).toBe(239_370_000);
     const iv = intervalsOf(r.nbl).find((x) => x.basis === "demolished")!;
     expect(iv).toMatchObject({ basisOutcome: "accepted", temporaryStatusMonths: 36, temporaryStatusRemovedKind: "house", temporaryStatusPublicUse: true, businessDays: 699 });
@@ -101,10 +101,10 @@ describe("E3f-3 route — 하위 4칸 관통: ④ body → ⑫ Zod(침묵 strip 
     expect("temporaryStatusPublicUse" in intervalsOf(no.nbl).find((x) => x.basis === "demolished")!).toBe(false);
   });
 
-  it("E5-11a(Q1): K7 시료 + 사용 2024-01-01 ~ 2024-07-01 → 창 [2024-01-01, 2024-06-03) · 비사업용 520/2,283 · 세액 283,080,000(현행 접힘과 같음 — 일수 366 → 520 · echo만 달라진다)", async () => {
+  it("E5-11a(Q1): K7 시료 + 사용 2024-01-01 ~ 2024-07-01 → 창 [2024-01-01, 2024-06-03) · 비사업용 520/2,284 · 세액 283,080,000(현행 접힘과 같음 — 일수 366 → 520 · echo만 달라진다)", async () => {
     const r = await run(K7(PU("2024-01-01", "2024-07-01")));
     expect(r.status, JSON.stringify(r.json).slice(0, 300)).toBe(200);
-    expect([r.nbl?.isNonBusinessLand, r.nbl?.effectiveBusinessDays, r.nbl?.totalOwnershipDays, r.result?.calculatedTax]).toEqual([true, 520, 2283, 283_080_000]);
+    expect([r.nbl?.isNonBusinessLand, r.nbl?.effectiveBusinessDays, r.nbl?.totalOwnershipDays, r.result?.calculatedTax]).toEqual([true, 520, 2284, 283_080_000]);
     const iv = intervalsOf(r.nbl).find((x) => x.basis === "demolished")!;
     expect(iv).toMatchObject({ temporaryStatusPublicUse: true, businessDays: 154 });
     expect(String(iv.temporaryStatusWindow.end)).toContain("2024-06-03");

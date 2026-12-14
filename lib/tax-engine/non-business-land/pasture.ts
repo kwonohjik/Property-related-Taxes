@@ -28,6 +28,7 @@ import {
 import { isUrbanForPasture } from "./urban-area";
 import { isUrbanCriteriaRegion } from "./urban-region-scope";
 import { getOwnershipStart, threeYearsFrom } from "./utils/period-math";
+import { getPeriodEnd } from "./utils/period-math";
 import { isAreaOver } from "../area-limit";
 import { computeAreaProportioning } from "./utils/area-proportioning";
 import { getLivestockStandardArea } from "./data/livestock-standards";
@@ -77,7 +78,7 @@ export function judgePasture(
   const ownershipStart = getOwnershipStart(input.acquisitionDate);
   // §168조의14② 양도일 의제 — §168조의6 기간기준 전용 (도시지역·편입유예는 실제 양도일)
   const pjDate = getPeriodJudgmentDate(input);
-  const totalOwnershipDays = Math.max(0, differenceInDays(pjDate, ownershipStart));
+  const totalOwnershipDays = Math.max(0, differenceInDays(getPeriodEnd(pjDate), ownershipStart));
 
   // ── Step 3-1: 축산업 영위기간 기간기준 ──────────────────────────
   const livestockPeriods = getLivestockPeriods(input);

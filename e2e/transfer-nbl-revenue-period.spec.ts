@@ -192,7 +192,7 @@ test.describe("기타토지 업종 영위 기간(E3-②) — 입력 → 계산 �
     expect(on.req.nonBusinessLandRaw?.nblRevenueYearRows).toEqual([{ year: "2022", revenue: "600000", landValue: LV }]);
     expect(on.req.nonBusinessLandRaw?.nblRevenueCurrentBusinessStartDate, "개시일은 기존 키(단일 소스)").toBe("2022-12-01");
     await expect(banner.nonBusiness(page)).toBeVisible();
-    await expect(page.getByTestId("nbl-revenue-period-result-total")).toContainText("577일");
+    await expect(page.getByTestId("nbl-revenue-period-result-total")).toContainText("578일");
     for (const y of [2022, 2023, 2024]) await expect(page.getByTestId(`nbl-revenue-period-result-year-${y}-verdict`)).toHaveText("충족");
     console.log("[M9′] 산출세액 OFF", taxOf(off), "ON", taxOf(on), "차이", taxOf(on) - taxOf(off));
     expect(taxOf(on) - taxOf(off), "엔진 케이스 표(mock 세율)의 +55,750,000과 같은 세율표").toBe(55_750_000);

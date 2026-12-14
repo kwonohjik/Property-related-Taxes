@@ -17,7 +17,8 @@ import { computeRevenueTest } from "@/lib/tax-engine/non-business-land/revenue-t
 import { buildNblEngineInput } from "@/lib/calc/non-business-land-request";
 import { consumesRevenueHistory } from "@/lib/tax-engine/non-business-land/land-category";
 import { dayDate } from "@/__tests__/tax-engine/_helpers/nbl-state-history-day-table";
-import { E3C_ON_ROWS, E3C_ROWS, e3cRowRaw } from "@/__tests__/tax-engine/_helpers/nbl-state-history-e3-2-table";
+import { throughTransferIntervals } from "@/__tests__/tax-engine/_helpers/nbl-state-history-day-table";
+import { E3C_ON_ROWS, E3C_ROWS, E3C_TRANSFER_DEFAULT, e3cRowRaw } from "@/__tests__/tax-engine/_helpers/nbl-state-history-e3-2-table";
 import type { RevenueTestInput } from "@/lib/tax-engine/non-business-land/revenue-test.types";
 
 const d = dayDate;
@@ -68,15 +69,15 @@ describe("E3c-1 leaf — 표 전 행: 연도 판정 → 사업용 구간 = 손�
   it.each(E3C_ON_ROWS.filter((r) => !r.buildingRemovedOn).map((r) => [r.id, r.scenario, r] as const))("%s — %s", (_id, _s, r) => {
     const input = buildNblEngineInput(e3cRowRaw(r, true) as never)!;
     const ev = evaluateRevenueHistory(input.revenueHistory!, input.revenueTest!, input.acquisitionDate, input.transferDate);
-    // 정답 구간은 취득일 다음 날부터(소유 첫날)로 쓰였다 — 반열린 끝은 양도일(양도일 제외)
-    expect(ivs(ev.businessIntervals)).toEqual(r.biz.map(([a, b]) => [a, b]));
+    // 정답 구간은 취득일 다음 날부터(소유 첫날)로 쓰였다 — `end === 양도일`은 «양도일까지»(당일 포함)라 반열린 끝은 양도일 다음 날이다
+    expect(ivs(ev.businessIntervals)).toEqual(ivs(throughTransferIntervals(r.biz, r.transfer ?? E3C_TRANSFER_DEFAULT)));
   });
 
   it("C11(건축물 이력 동반)은 leaf가 영업 구간만 낸다 — 건축물 구간은 합집합 단계(applyStateHistory)가 더한다", () => {
     const r = E3C_ROWS.find((x) => x.id === "C11")!;
     const input = buildNblEngineInput(e3cRowRaw(r, true) as never)!;
     const ev = evaluateRevenueHistory(input.revenueHistory!, input.revenueTest!, input.acquisitionDate, input.transferDate);
-    expect(ivs(ev.businessIntervals)).toEqual([["2022-12-01", "2024-06-30"]]);
+    expect(ivs(ev.businessIntervals)).toEqual([["2022-12-01", "2024-07-01"]]); // 양도일(2024-06-30)까지 영위 — 반열린 끝은 양도일 다음 날
   });
 });
 

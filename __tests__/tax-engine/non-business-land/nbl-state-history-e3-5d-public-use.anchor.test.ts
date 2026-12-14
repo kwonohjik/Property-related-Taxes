@@ -243,14 +243,14 @@ describe("E3f-3 C — 엔진 raw → ⑭ → 판정·세액 (오라클 = `evalDa
     const o = oracle({ acq: ACQ, transfer: T, biz: [bldBiz, [windowDays[0], windowDays[1]]] });
     expect([o.meets, o.effectiveBusinessDays], "오라클").toEqual([!nonBiz, eff]);
     const j = judge(raw);
-    expect([j.isNonBusinessLand, j.effectiveBusinessDays, j.totalOwnershipDays]).toEqual([nonBiz, eff, 1415]);
+    expect([j.isNonBusinessLand, j.effectiveBusinessDays, j.totalOwnershipDays]).toEqual([nonBiz, eff, 1416]);
     expect(taxRaw(raw)).toBe(nonBiz ? N : B);
   });
 
   it.each([
     ["P-4 공용 사용 2024-07-01 ~ 2025-05-31 — 접힘 `demolished_public_use_no_base_date`", "2024-07-01", "2025-05-31"],
     ["P-5c 2025-06-02 ~ 2026-05-31", "2025-06-02", "2026-05-31"],
-  ])("%s · 비사업용 365/1,415 · N", (_n, from, to) => {
+  ])("%s · 비사업용 365/1,416 · N", (_n, from, to) => {
     const raw = H(PU(from, to));
     const j = judge(raw);
     expect([j.isNonBusinessLand, j.effectiveBusinessDays]).toEqual([true, 365]);
@@ -258,19 +258,19 @@ describe("E3f-3 C — 엔진 raw → ⑭ → 판정·세액 (오라클 = `evalDa
     expect(taxRaw(raw)).toBe(N);
   });
 
-  it("종래(E3f-2) 결과와 비교 — 건축 외 용도 «예»만(하위 칸 없음): 365/1,415 · N · `demolished_other_use` — P-1이 이 값에서 B로 뒤집힌다", () => {
+  it("종래(E3f-2) 결과와 비교 — 건축 외 용도 «예»만(하위 칸 없음): 365/1,416 · N · `demolished_other_use` — P-1이 이 값에서 B로 뒤집힌다", () => {
     const old = H({ demolishedPermitBefore: "yes", demolishedOtherUseBefore: "yes", demolishedVacantHouseBefore: "yes" });
     expect([judge(old).isNonBusinessLand, judge(old).effectiveBusinessDays, taxRaw(old)]).toEqual([true, 365, N]);
     expect(bare(old)).toMatchObject({ foldReason: "demolished_other_use" });
     expect(taxRaw(H(PU("2025-01-01", "2026-12-01")))).toBe(B);
   });
 
-  it("P-7: 공용 사용이 3년 만료일 뒤까지 · 구간 끝 2027-06-01 · 양도 2027-07-01 → 창 [2025-01-01, 2027-03-02) 790일 · 사업용 1,155/1,582", () => {
+  it("P-7: 공용 사용이 3년 만료일 뒤까지 · 구간 끝 2027-06-01 · 양도 2027-07-01 → 창 [2025-01-01, 2027-03-02) 790일 · 사업용 1,155/1,583", () => {
     const raw = H(PU("2025-01-01", "2028-01-01"), { closeOn: "2027-06-01", transfer: "2027-07-01" });
     const o = oracle({ acq: ACQ, transfer: "2027-07-01", biz: [bldBiz, ["2025-01-01", "2027-03-02"]] });
     expect([o.meets, o.effectiveBusinessDays]).toEqual([true, 1155]);
     const j = judge(raw);
-    expect([j.isNonBusinessLand, j.effectiveBusinessDays, j.totalOwnershipDays]).toEqual([false, 1155, 1582]);
+    expect([j.isNonBusinessLand, j.effectiveBusinessDays, j.totalOwnershipDays]).toEqual([false, 1155, 1583]);
     expect(taxRaw(raw)).toBe(bTax(ACQ, "2027-07-01"));
   });
 

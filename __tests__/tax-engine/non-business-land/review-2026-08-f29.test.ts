@@ -20,8 +20,8 @@
  *
  * # 시나리오 (전건 엔진 실측값)
  *
- * 농지 · 2014-01-01 취득 → 2024-01-01 양도(소유 3,651일) · 재촌 전 기간 ·
- * 자경 2022-07-01~2024-01-01(549일).
+ * 농지 · 2014-01-01 취득 → 2024-01-01 양도(소유 3,652일) · 재촌 전 기간 ·
+ * 자경 2022-07-01~2024-01-01(양도일 포함 550일).
  */
 import { describe, it, expect } from "vitest";
 import { meetsPeriodCriteria } from "@/lib/tax-engine/non-business-land/period-criteria";
@@ -38,7 +38,7 @@ import { DEFAULT_NON_BUSINESS_LAND_RULES } from "@/lib/tax-engine/non-business-l
 const R = DEFAULT_NON_BUSINESS_LAND_RULES;
 const d = (iso: string) => new Date(iso);
 
-/** 자경(=사업용 사용) 549일 */
+/** 자경(=사업용 사용) 550일 — 양도일(2024-01-01)까지 사용 = 당일 포함 */
 const SELF_FARMING: DateInterval[] = [{ start: d("2022-07-01"), end: d("2024-01-01") }];
 
 const grace = (start: string, end: string): GracePeriod[] => [
@@ -49,40 +49,40 @@ const run = (g?: GracePeriod[]) =>
   meetsPeriodCriteria(SELF_FARMING, d("2014-01-01"), d("2024-01-01"), "farmland", R, g);
 
 describe("F29 · 유예기간 × 사업용 사용기간 = 합집합", () => {
-  it("F29-1: 🔴 완전히 겹치는 유예기간은 사업용 일수를 늘리지 않는다 (정정 전 549→1,098 이중계산)", () => {
+  it("F29-1: 🔴 완전히 겹치는 유예기간은 사업용 일수를 늘리지 않는다 (정정 전 550→1,099 이중계산)", () => {
     // 9호 건축물 멸실 2022-07-01 → 자동 +5년(2027-07-01). 자경 구간을 통째로 덮는다.
     const r = run(grace("2022-07-01", "2027-07-01"));
-    expect(r.effectiveBusinessDays).toBe(549); // 정정 전 1,098
-    expect(r.gracePeriodDays).toBe(0); // 합집합 증가분 = 0 (정정 전 549)
-    expect(r.bizInLast3).toBe(549); // 정정 전 1,095 (창 길이로 min-clip → 비사업용 0일)
-    expect(r.bizInLast5).toBe(549); // 정정 전 1,098
+    expect(r.effectiveBusinessDays).toBe(550); // 정정 전 1,099
+    expect(r.gracePeriodDays).toBe(0); // 합집합 증가분 = 0 (정정 전 550)
+    expect(r.bizInLast3).toBe(550); // 정정 전 1,095 (창 길이로 min-clip → 비사업용 0일)
+    expect(r.bizInLast5).toBe(550); // 정정 전 1,099
     // 판정 자체가 뒤집혔던 지점 — 유예기간이 없을 때와 같은 결론이어야 한다.
     expect(r.meets).toBe(false); // 정정 전 true(사업용)
   });
 
   it("F29-2: 대조군 — 유예기간이 없으면 F29-1과 완전히 같다", () => {
     const r = run();
-    expect(r.effectiveBusinessDays).toBe(549);
+    expect(r.effectiveBusinessDays).toBe(550);
     expect(r.gracePeriodDays).toBe(0);
     expect(r.meets).toBe(false);
   });
 
   it("F29-3: 부분 겹침은 겹치지 않는 몫만 가산된다 (2021-07-01~2023-01-01 → +365일)", () => {
-    // 유예 549일 중 자경과 겹치지 않는 2021-07-01~2022-07-01(365일)만 늘어난다.
+    // 유예 550일 중 자경과 겹치지 않는 2021-07-01~2022-07-01(365일)만 늘어난다.
     const r = run(grace("2021-07-01", "2023-01-01"));
-    expect(r.effectiveBusinessDays).toBe(914); // 정정 전 1,098
-    expect(r.gracePeriodDays).toBe(365); // 정정 전 549
-    expect(r.bizInLast3).toBe(914); // 정정 전 1,095(min-clip)
-    expect(r.meets).toBe(true); // 직전3년 비사업 181일 ≤ 365 → 나목 미충족 → 사업용
+    expect(r.effectiveBusinessDays).toBe(915); // 정정 전 1,099
+    expect(r.gracePeriodDays).toBe(365); // 정정 전 550
+    expect(r.bizInLast3).toBe(915); // 정정 전 1,095(min-clip)
+    expect(r.meets).toBe(true); // 직전3년 비사업 180일 ≤ 365 → 나목 미충족 → 사업용
   });
 
   it("F29-4: 🛡️ 겹치지 않는 유예기간은 종전 그대로 전량 가산된다 (과잉교정 방지)", () => {
     // 이 단언이 깨지면 「유예기간을 아예 안 세는」 방향으로 잘못 고친 것이다.
     const r = run(grace("2018-01-01", "2019-01-01"));
-    expect(r.effectiveBusinessDays).toBe(914); // 549 + 365
+    expect(r.effectiveBusinessDays).toBe(915); // 550 + 365
     expect(r.gracePeriodDays).toBe(365);
-    expect(r.bizInLast3).toBe(549); // 직전 3년 창 밖 — 창별 일수는 늘지 않는다
-    expect(r.bizInLast5).toBe(549);
+    expect(r.bizInLast3).toBe(550); // 직전 3년 창 밖 — 창별 일수는 늘지 않는다
+    expect(r.bizInLast5).toBe(550);
     expect(r.meets).toBe(false);
   });
 });
@@ -107,8 +107,8 @@ describe("F29 · judge·세액까지 전파된다", () => {
   it("F29-5: judgeNonBusinessLand — 겹치는 유예기간으로 사업용이 되지 않는다", () => {
     const r = judgeNonBusinessLand(nblInput(grace("2022-07-01", "2027-07-01")), R);
     expect(r.isNonBusinessLand).toBe(true); // 정정 전 false
-    expect(r.effectiveBusinessDays).toBe(549); // 정정 전 1,098
-    expect(r.gracePeriodDays).toBe(0); // 정정 전 549
+    expect(r.effectiveBusinessDays).toBe(550); // 정정 전 1,099
+    expect(r.gracePeriodDays).toBe(0); // 정정 전 550
   });
 
   it("F29-6: 세액 — 양도 10억·취득 3억 토지 253,960,000원 (비사업용 +10%p 중과)", () => {

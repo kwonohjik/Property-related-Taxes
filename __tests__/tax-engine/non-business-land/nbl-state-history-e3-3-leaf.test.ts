@@ -315,11 +315,11 @@ describe("D-9 · D-4 회귀 가드 — 문구 기본값(건축물 사건)과 공
     expect(stateEventSameDayMessage(0, "2020-01-01", "tax_type_changed")).toMatch(/^재산세 과세 구분 변경 사건 1번째 행/);
   });
 
-  it("공용 echo helper(`intervalEcho`): 구간 일부만 사업용이면 `business`는 false · `businessDays`는 실제 일수 — 기타토지 DM-01(Q15a: 개시일 2024-03-01 → 나대지 구간 중 121일)", () => {
+  it("공용 echo helper(`intervalEcho`): 구간 일부만 사업용이면 `business`는 false · `businessDays`는 실제 일수 — 기타토지 DM-01(Q15a: 개시일 2024-03-01 → 나대지 구간 중 122일 — 양도일 2024-06-30 포함)", () => {
     const q15a = E2_ROWS.find((r) => r.id === "Q15a")!;
     const j = judgeNonBusinessLand(buildNblEngineInput(e2RowRaw(q15a) as never)!, DEFAULT_NON_BUSINESS_LAND_RULES);
     const iv = j.periodEvaluation!.stateHistory!.intervals;
-    expect(iv.map((v) => [v.hasBuilding, v.business, v.businessDays])).toEqual([[true, true, expect.any(Number)], [false, false, 121]]);
+    expect(iv.map((v) => [v.hasBuilding, v.business, v.businessDays])).toEqual([[true, true, expect.any(Number)], [false, false, 122]]);
     for (const v of iv) expect(v).not.toHaveProperty("buildingKind"); // 기타토지 echo에는 주택 키가 없다(종전과 바이트 동일)
   });
 });

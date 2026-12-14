@@ -21,6 +21,7 @@ import type {
 } from "./types";
 import { getPeriodJudgmentDate, meetsPeriodCriteria, type PeriodCriteriaResult } from "./period-criteria";
 import { getOwnershipStart } from "./utils/period-math";
+import { getPeriodEnd } from "./utils/period-math";
 
 /** 한 목이 사업용으로 인정한 면적(㎡). 전량 사업용이면 토지 전체, 면적 안분이 없는 비사업용(전량 비사업용)이면 0. */
 function businessAreaOf(r: CategoryJudgeResult, landArea: number): number {
@@ -157,7 +158,7 @@ export function judgeRevenueBusinessStart(
   const periods: DateInterval[] = start < pjDate ? [{ start, end: pjDate }] : [];
   const r = meetsPeriodCriteria(periods, input.acquisitionDate, pjDate, "other_land", rules, input.gracePeriods);
   const ownershipStart = getOwnershipStart(input.acquisitionDate);
-  const businessDays = start < pjDate ? Math.max(0, differenceInDays(pjDate, start < ownershipStart ? ownershipStart : start)) : 0;
+  const businessDays = start < pjDate ? Math.max(0, differenceInDays(getPeriodEnd(pjDate), start < ownershipStart ? ownershipStart : start)) : 0;
   const startIso = start.toISOString().slice(0, 10);
   return {
     step: {

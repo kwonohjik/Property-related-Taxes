@@ -58,6 +58,8 @@ import { meetsPeriodCriteria } from "./period-criteria";
 import { differenceInDays } from "../utc-date";
 import { getOverlappingPeriods } from "./utils/period-math";
 import { getOwnershipStart } from "./utils/period-math";
+import { extendThroughTransfer } from "./utils/period-math";
+import { getPeriodEnd } from "./utils/period-math";
 import type { DateInterval } from "./types";
 import type { LandStateInterval } from "./land-usage.types";
 import type { OtherLandOwnTrace } from "./other-land-helpers";
@@ -170,7 +172,7 @@ export function applyStateHistory(
 
   const o = input.otherLand!; // 호출자(`judgeOtherLand`)가 otherLand 없음을 먼저 걸렀다
   const pjDate = getPeriodJudgmentDate(input); // 의제 없음이 확정이라 양도일과 같다
-  const intervals = deriveOtherLandStateIntervals(history.events, getOwnershipStart(input.acquisitionDate), pjDate, {
+  const intervals = deriveOtherLandStateIntervals(history.events, getOwnershipStart(input.acquisitionDate), getPeriodEnd(pjDate), {
     hasBuilding: o.hasBuilding,
     propertyTaxType: o.propertyTaxType,
     // E3-③ B — «철거된 건축물 = 주택» 행의 배율 이내 판정 근거(카드의 토지 면적 · 용도지역 · 수도권 + 양도일). 주택 행이 없으면 leaf가 읽지 않는다(종전과 바이트 동일).
@@ -193,7 +195,7 @@ export function applyStateHistory(
   const r = meetsPeriodCriteria(businessIntervals, input.acquisitionDate, pjDate, "other_land", rules, input.gracePeriods);
 
   // E3-④ R-2 — 구간별 13호 일수(`vacantLotDays` — 없으면 키 부재 = 종전 echo와 바이트 동일). 13호 구간이 없는 구간에는 키를 만들지 않는다.
-  const echo = intervalEcho(intervals, businessIntervals).map((row) => {
+  const echo = intervalEcho(intervals, extendThroughTransfer(businessIntervals, pjDate)).map((row) => {
     const days = vacantEligible ? getOverlappingPeriods([{ start: row.start, end: row.end }], vacant).reduce((sum, p) => sum + differenceInDays(p.end, p.start), 0) : 0;
     return days > 0 ? { ...row, vacantLotDays: days } : row;
   });

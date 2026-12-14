@@ -12,7 +12,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "소득세법 §104조의3 ① 4호 가목·나목",
     ],
     "areaProportioning": undefined,
-    "businessUseDays": 3651,
+    "businessUseDays": 3652,
     "businessUseRatio": 1,
     "criteria": {
       "rule2of3Years": true,
@@ -20,7 +20,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "rule80Percent": true,
     },
     "deemedTransfer": undefined,
-    "effectiveBusinessDays": 3651,
+    "effectiveBusinessDays": 3652,
     "gracePeriodDays": 0,
     "isNonBusinessLand": true,
     "judgmentReason": "종합합산 + 거주·사업관련 미해당 → 비사업용",
@@ -77,7 +77,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "nonBusinessAreaRatio": 1,
       "surchargeType": "non_business_land",
     },
-    "totalOwnershipDays": 3651,
+    "totalOwnershipDays": 3652,
     "unconditionalExemption": undefined,
     "urbanIncorporationGrace": undefined,
     "warnings": [
@@ -106,7 +106,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "지방세법 §106 ① 2호 나목 + 지방세법 시행령 §101 ③",
     ],
     "areaProportioning": undefined,
-    "businessUseDays": 3651,
+    "businessUseDays": 3652,
     "businessUseRatio": 1,
     "criteria": {
       "rule2of3Years": true,
@@ -114,7 +114,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "rule80Percent": true,
     },
     "deemedTransfer": undefined,
-    "effectiveBusinessDays": 3651,
+    "effectiveBusinessDays": 3652,
     "gracePeriodDays": 0,
     "isNonBusinessLand": false,
     "judgmentReason": "재산세 별도합산 + 기간기준 충족",
@@ -169,7 +169,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "nonBusinessAreaRatio": 0,
       "surchargeType": "non_business_land",
     },
-    "totalOwnershipDays": 3651,
+    "totalOwnershipDays": 3652,
     "unconditionalExemption": undefined,
     "urbanIncorporationGrace": undefined,
     "warnings": [
@@ -200,7 +200,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "지방세법 시행령 §101 ① 2호 (같은 조 ② 적용배율)",
     ],
     "areaProportioning": undefined,
-    "businessUseDays": 3651,
+    "businessUseDays": 3652,
     "businessUseRatio": 1,
     "criteria": {
       "rule2of3Years": true,
@@ -208,7 +208,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "rule80Percent": true,
     },
     "deemedTransfer": undefined,
-    "effectiveBusinessDays": 3651,
+    "effectiveBusinessDays": 3652,
     "gracePeriodDays": 0,
     "isNonBusinessLand": false,
     "judgmentReason": "재산세 별도합산 + 기간기준 충족",
@@ -265,7 +265,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "nonBusinessAreaRatio": 0,
       "surchargeType": "non_business_land",
     },
-    "totalOwnershipDays": 3651,
+    "totalOwnershipDays": 3652,
     "unconditionalExemption": undefined,
     "urbanIncorporationGrace": undefined,
     "warnings": [
@@ -303,7 +303,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "nonBusinessRatio": 0.6,
       "totalArea": 1000,
     },
-    "businessUseDays": 3651,
+    "businessUseDays": 3652,
     "businessUseRatio": 0.4,
     "criteria": {
       "rule2of3Years": true,
@@ -311,7 +311,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "rule80Percent": true,
     },
     "deemedTransfer": undefined,
-    "effectiveBusinessDays": 3651,
+    "effectiveBusinessDays": 3652,
     "gracePeriodDays": 0,
     "isNonBusinessLand": true,
     "judgmentReason": "건물 부수토지 배율(4배) 초과 — 초과분 600㎡ 비사업용",
@@ -375,7 +375,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "nonBusinessAreaRatio": 0.6,
       "surchargeType": "non_business_land",
     },
-    "totalOwnershipDays": 3651,
+    "totalOwnershipDays": 3652,
     "unconditionalExemption": undefined,
     "urbanIncorporationGrace": undefined,
     "warnings": [
@@ -403,7 +403,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "소득세법 §104조의3 ① 4호 가목·나목",
     ],
     "areaProportioning": undefined,
-    "businessUseDays": 3651,
+    "businessUseDays": 3652,
     "businessUseRatio": 1,
     "criteria": {
       "rule2of3Years": true,
@@ -411,7 +411,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "rule80Percent": true,
     },
     "deemedTransfer": undefined,
-    "effectiveBusinessDays": 3651,
+    "effectiveBusinessDays": 3652,
     "gracePeriodDays": 0,
     "isNonBusinessLand": false,
     "judgmentReason": "재산세 분리과세 + 기간기준 충족",
@@ -461,7 +461,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "nonBusinessAreaRatio": 0,
       "surchargeType": "non_business_land",
     },
-    "totalOwnershipDays": 3651,
+    "totalOwnershipDays": 3652,
     "unconditionalExemption": undefined,
     "urbanIncorporationGrace": undefined,
     "warnings": [
@@ -489,7 +489,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "소득세법 §104조의3 ① 4호 가목·나목",
     ],
     "areaProportioning": undefined,
-    "businessUseDays": 3651,
+    "businessUseDays": 3652,
     "businessUseRatio": 1,
     "criteria": {
       "rule2of3Years": true,
@@ -497,7 +497,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "rule80Percent": true,
     },
     "deemedTransfer": undefined,
-    "effectiveBusinessDays": 3651,
+    "effectiveBusinessDays": 3652,
     "gracePeriodDays": 0,
     "isNonBusinessLand": false,
     "judgmentReason": "재산세 비과세·면제 + 기간기준 충족",
@@ -547,7 +547,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "nonBusinessAreaRatio": 0,
       "surchargeType": "non_business_land",
     },
-    "totalOwnershipDays": 3651,
+    "totalOwnershipDays": 3652,
     "unconditionalExemption": undefined,
     "urbanIncorporationGrace": undefined,
     "warnings": [
@@ -585,7 +585,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "nonBusinessRatio": 0.9,
       "totalArea": 1000,
     },
-    "businessUseDays": 3651,
+    "businessUseDays": 3652,
     "businessUseRatio": 0.09999999999999998,
     "criteria": {
       "rule2of3Years": true,
@@ -593,7 +593,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "rule80Percent": true,
     },
     "deemedTransfer": undefined,
-    "effectiveBusinessDays": 3651,
+    "effectiveBusinessDays": 3652,
     "gracePeriodDays": 0,
     "isNonBusinessLand": true,
     "judgmentReason": "건축물 바닥면적 100㎡ 별도합산 유지·잔여 900㎡ 비사업용 (§101①2호나목)",
@@ -650,7 +650,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "nonBusinessAreaRatio": 0.9,
       "surchargeType": "non_business_land",
     },
-    "totalOwnershipDays": 3651,
+    "totalOwnershipDays": 3652,
     "unconditionalExemption": undefined,
     "urbanIncorporationGrace": undefined,
     "warnings": [
@@ -679,7 +679,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "소득세법 시행령 §168조의14 ① (소득세법 시행규칙 §83의5①)",
     ],
     "areaProportioning": undefined,
-    "businessUseDays": 3651,
+    "businessUseDays": 3652,
     "businessUseRatio": 1,
     "criteria": {
       "rule2of3Years": true,
@@ -687,10 +687,10 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "rule80Percent": true,
     },
     "deemedTransfer": undefined,
-    "effectiveBusinessDays": 3651,
-    "gracePeriodDays": 3651,
+    "effectiveBusinessDays": 3652,
+    "gracePeriodDays": 3652,
     "isNonBusinessLand": false,
-    "judgmentReason": "유예기간(소득세법 시행령 §168조의14 ① (소득세법 시행규칙 §83의5①)) 3651일을 사업용으로 보아 기간기준 충족 — 비사업용 잔여분 없음",
+    "judgmentReason": "유예기간(소득세법 시행령 §168조의14 ① (소득세법 시행규칙 §83의5①)) 3652일을 사업용으로 보아 기간기준 충족 — 비사업용 잔여분 없음",
     "judgmentSteps": [
       {
         "detail": "사실상 지목: 기타토지(나대지·잡종지)",
@@ -728,7 +728,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
         "status": "NOT_APPLICABLE",
       },
       {
-        "detail": "유예기간 3651일을 사업용으로 보아 기간기준 충족 → 비사업용 잔여분 없음 — 사업용 — 1호(소유 5년 이상): 직전5년 비사업 0일(가 미충족), 직전3년 비사업 0일(나 미충족), 전체 비사업 0일(다 미충족) → 가·나·다 중 일부 미충족(사업용)",
+        "detail": "유예기간 3652일을 사업용으로 보아 기간기준 충족 → 비사업용 잔여분 없음 — 사업용 — 1호(소유 5년 이상): 직전5년 비사업 0일(가 미충족), 직전3년 비사업 0일(나 미충족), 전체 비사업 0일(다 미충족) → 가·나·다 중 일부 미충족(사업용)",
         "id": "other_grace_period",
         "label": "Step 4 유예기간(영 §168의14①) 기간기준",
         "legalBasis": "소득세법 시행령 §168조의14 ① (소득세법 시행규칙 §83의5①)",
@@ -739,9 +739,9 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
     "periodEvaluation": {
       "basis": "state_at_transfer",
       "graceJudged": {
-        "gracePeriodDays": 3651,
+        "gracePeriodDays": 3652,
         "meets": true,
-        "totalOwnershipDays": 3651,
+        "totalOwnershipDays": 3652,
       },
     },
     "propertyTaxBasis": undefined,
@@ -756,7 +756,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "nonBusinessAreaRatio": 0,
       "surchargeType": "non_business_land",
     },
-    "totalOwnershipDays": 3651,
+    "totalOwnershipDays": 3652,
     "unconditionalExemption": undefined,
     "urbanIncorporationGrace": undefined,
     "warnings": [
@@ -786,7 +786,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
     ],
     "areaProportioning": undefined,
     "businessUseDays": 365,
-    "businessUseRatio": 0.09997261024376883,
+    "businessUseRatio": 0.09994523548740417,
     "criteria": {
       "rule2of3Years": false,
       "rule5Years": false,
@@ -834,7 +834,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
         "status": "NOT_APPLICABLE",
       },
       {
-        "detail": "유예기간 365일을 사업용으로 보아도 기간기준 미충족 — 비사업용 — 1호(소유 5년 이상): 직전5년 비사업 1461일(가 충족), 직전3년 비사업 730일(나 충족), 전체 비사업 3286일(다 충족) → 모두 충족(비사업용)",
+        "detail": "유예기간 365일을 사업용으로 보아도 기간기준 미충족 — 비사업용 — 1호(소유 5년 이상): 직전5년 비사업 1461일(가 충족), 직전3년 비사업 730일(나 충족), 전체 비사업 3287일(다 충족) → 모두 충족(비사업용)",
         "id": "other_grace_period",
         "label": "Step 4 유예기간(영 §168의14①) 기간기준",
         "legalBasis": "소득세법 시행령 §168조의14 ① (소득세법 시행규칙 §83의5①)",
@@ -847,7 +847,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "graceJudged": {
         "gracePeriodDays": 365,
         "meets": false,
-        "totalOwnershipDays": 3651,
+        "totalOwnershipDays": 3652,
       },
     },
     "propertyTaxBasis": undefined,
@@ -862,7 +862,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "nonBusinessAreaRatio": 1,
       "surchargeType": "non_business_land",
     },
-    "totalOwnershipDays": 3651,
+    "totalOwnershipDays": 3652,
     "unconditionalExemption": undefined,
     "urbanIncorporationGrace": undefined,
     "warnings": [
@@ -890,7 +890,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "소득세법 §104조의3 ① 4호 가목·나목",
     ],
     "areaProportioning": undefined,
-    "businessUseDays": 2190,
+    "businessUseDays": 2191,
     "businessUseRatio": 1,
     "criteria": {
       "rule2of3Years": true,
@@ -901,7 +901,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "date": 2020-01-01T00:00:00.000Z,
       "reason": "auction",
     },
-    "effectiveBusinessDays": 2190,
+    "effectiveBusinessDays": 2191,
     "gracePeriodDays": 0,
     "isNonBusinessLand": true,
     "judgmentReason": "종합합산 + 거주·사업관련 미해당 → 비사업용",
@@ -958,7 +958,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "nonBusinessAreaRatio": 1,
       "surchargeType": "non_business_land",
     },
-    "totalOwnershipDays": 2190,
+    "totalOwnershipDays": 2191,
     "unconditionalExemption": undefined,
     "urbanIncorporationGrace": undefined,
     "warnings": [
@@ -987,7 +987,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "소득세법 시행령 §168조의11 ② + 소득세법 시행규칙 §83조의4",
     ],
     "areaProportioning": undefined,
-    "businessUseDays": 3832,
+    "businessUseDays": 3833,
     "businessUseRatio": 1,
     "criteria": {
       "rule2of3Years": true,
@@ -995,10 +995,10 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "rule80Percent": true,
     },
     "deemedTransfer": undefined,
-    "effectiveBusinessDays": 3832,
+    "effectiveBusinessDays": 3833,
     "gracePeriodDays": 0,
     "isNonBusinessLand": true,
-    "judgmentReason": "수입금액비율은 충족하나 당해 사업개시일 이후 기간으로는 기간기준 미충족 — 비사업용 — 1호(소유 5년 이상): 직전5년 비사업 1706일(가 충족), 직전3년 비사업 975일(나 충족), 전체 비사업 3711일(다 충족) → 모두 충족(비사업용) → 비사업용",
+    "judgmentReason": "수입금액비율은 충족하나 당해 사업개시일 이후 기간으로는 기간기준 미충족 — 비사업용 — 1호(소유 5년 이상): 직전5년 비사업 1705일(가 충족), 직전3년 비사업 974일(나 충족), 전체 비사업 3711일(다 충족) → 모두 충족(비사업용) → 비사업용",
     "judgmentSteps": [
       {
         "detail": "사실상 지목: 기타토지(나대지·잡종지)",
@@ -1029,7 +1029,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
         "status": "PASS",
       },
       {
-        "detail": "직전 비율②가 기준 미통과 — 사업 구간을 당해 사업개시일(2024-03-01)부터 양도일까지 121일로 보아 기간기준 미충족 — 비사업용 — 1호(소유 5년 이상): 직전5년 비사업 1706일(가 충족), 직전3년 비사업 975일(나 충족), 전체 비사업 3711일(다 충족) → 모두 충족(비사업용)",
+        "detail": "직전 비율②가 기준 미통과 — 사업 구간을 당해 사업개시일(2024-03-01)부터 양도일까지 122일로 보아 기간기준 미충족 — 비사업용 — 1호(소유 5년 이상): 직전5년 비사업 1705일(가 충족), 직전3년 비사업 974일(나 충족), 전체 비사업 3711일(다 충족) → 모두 충족(비사업용)",
         "id": "other_revenue_business_start",
         "label": "§168의11② 당해 사업개시일 기간기준",
         "legalBasis": "소득세법 시행령 §168조의11 ② + 소득세법 시행규칙 §83조의4",
@@ -1064,10 +1064,10 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "annualizedCurrentRevenue": 20000000,
       "annualizedPriorRevenue": undefined,
       "businessStartJudged": {
-        "businessDays": 121,
+        "businessDays": 122,
         "meets": false,
         "startDate": "2024-03-01",
-        "totalOwnershipDays": 3832,
+        "totalOwnershipDays": 3833,
       },
       "businessType": "parking_operation",
       "commonApportionedCurrent": 0,
@@ -1090,7 +1090,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "nonBusinessAreaRatio": 1,
       "surchargeType": "non_business_land",
     },
-    "totalOwnershipDays": 3832,
+    "totalOwnershipDays": 3833,
     "unconditionalExemption": undefined,
     "urbanIncorporationGrace": undefined,
     "warnings": [
@@ -1120,7 +1120,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "소득세법 시행령 §168조의11 ② + 소득세법 시행규칙 §83조의4",
     ],
     "areaProportioning": undefined,
-    "businessUseDays": 3651,
+    "businessUseDays": 3652,
     "businessUseRatio": 1,
     "criteria": {
       "rule2of3Years": true,
@@ -1128,7 +1128,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "rule80Percent": true,
     },
     "deemedTransfer": undefined,
-    "effectiveBusinessDays": 3651,
+    "effectiveBusinessDays": 3652,
     "gracePeriodDays": 0,
     "isNonBusinessLand": false,
     "judgmentReason": "수입금액비율 충족 (주차장운영업)",
@@ -1196,7 +1196,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "nonBusinessAreaRatio": 0,
       "surchargeType": "non_business_land",
     },
-    "totalOwnershipDays": 3651,
+    "totalOwnershipDays": 3652,
     "unconditionalExemption": undefined,
     "urbanIncorporationGrace": undefined,
     "warnings": [
@@ -1225,7 +1225,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
     ],
     "areaProportioning": undefined,
     "businessUseDays": 729,
-    "businessUseRatio": 0.19967132292522596,
+    "businessUseRatio": 0.19961664841182913,
     "criteria": {
       "rule2of3Years": false,
       "rule5Years": false,
@@ -1266,7 +1266,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
         "status": "FAIL",
       },
       {
-        "detail": "거주·사업관련이나 기간기준 미충족 — 비사업용 — 1호(소유 5년 이상): 직전5년 비사업 1826일(가 충족), 직전3년 비사업 1095일(나 충족), 전체 비사업 2922일(다 충족) → 모두 충족(비사업용)",
+        "detail": "거주·사업관련이나 기간기준 미충족 — 비사업용 — 1호(소유 5년 이상): 직전5년 비사업 1826일(가 충족), 직전3년 비사업 1095일(나 충족), 전체 비사업 2923일(다 충족) → 모두 충족(비사업용)",
         "id": "other_residence_business",
         "label": "Step 3-1-1 거주·사업관련 토지 + 기간기준",
         "legalBasis": "소득세법 시행령 §168조의11 ① 3호 + 소득세법 시행규칙 §83조의4 ⑦",
@@ -1289,7 +1289,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "nonBusinessAreaRatio": 1,
       "surchargeType": "non_business_land",
     },
-    "totalOwnershipDays": 3651,
+    "totalOwnershipDays": 3652,
     "unconditionalExemption": undefined,
     "urbanIncorporationGrace": undefined,
     "warnings": [
@@ -1319,7 +1319,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "소득세법 시행령 §168조의11 ① 3호 + 소득세법 시행규칙 §83조의4 ⑦",
     ],
     "areaProportioning": undefined,
-    "businessUseDays": 213,
+    "businessUseDays": 214,
     "businessUseRatio": 1,
     "criteria": {
       "rule2of3Years": false,
@@ -1327,7 +1327,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "rule80Percent": true,
     },
     "deemedTransfer": undefined,
-    "effectiveBusinessDays": 213,
+    "effectiveBusinessDays": 214,
     "gracePeriodDays": 0,
     "isNonBusinessLand": false,
     "judgmentReason": "거주·사업관련 토지 + 기간기준 충족",
@@ -1384,7 +1384,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "nonBusinessAreaRatio": 0,
       "surchargeType": "non_business_land",
     },
-    "totalOwnershipDays": 213,
+    "totalOwnershipDays": 214,
     "unconditionalExemption": undefined,
     "urbanIncorporationGrace": undefined,
     "warnings": [
@@ -1401,7 +1401,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
 }
 `;
 
-exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생성) > G15 축 B 지분1(취득 2014-01-01 · 소유 3,651일) 나대지 > G15 1`] = `
+exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생성) > G15 축 B 지분1(취득 2014-01-01 · 소유 3,652일) 나대지 > G15 1`] = `
 {
   "judgment": {
     "action": undefined,
@@ -1413,7 +1413,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "소득세법 §104조의3 ① 4호 가목·나목",
     ],
     "areaProportioning": undefined,
-    "businessUseDays": 3651,
+    "businessUseDays": 3652,
     "businessUseRatio": 1,
     "criteria": {
       "rule2of3Years": true,
@@ -1421,7 +1421,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "rule80Percent": true,
     },
     "deemedTransfer": undefined,
-    "effectiveBusinessDays": 3651,
+    "effectiveBusinessDays": 3652,
     "gracePeriodDays": 0,
     "isNonBusinessLand": true,
     "judgmentReason": "종합합산 + 거주·사업관련 미해당 → 비사업용",
@@ -1478,7 +1478,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "nonBusinessAreaRatio": 1,
       "surchargeType": "non_business_land",
     },
-    "totalOwnershipDays": 3651,
+    "totalOwnershipDays": 3652,
     "unconditionalExemption": undefined,
     "urbanIncorporationGrace": undefined,
     "warnings": [
@@ -1494,7 +1494,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
 }
 `;
 
-exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생성) > G16 축 B 지분2(취득 2020-01-01 · 소유 1,460일) 나대지 > G16 1`] = `
+exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생성) > G16 축 B 지분2(취득 2020-01-01 · 소유 1,461일) 나대지 > G16 1`] = `
 {
   "judgment": {
     "action": undefined,
@@ -1506,7 +1506,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "소득세법 §104조의3 ① 4호 가목·나목",
     ],
     "areaProportioning": undefined,
-    "businessUseDays": 1460,
+    "businessUseDays": 1461,
     "businessUseRatio": 1,
     "criteria": {
       "rule2of3Years": true,
@@ -1514,7 +1514,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "rule80Percent": true,
     },
     "deemedTransfer": undefined,
-    "effectiveBusinessDays": 1460,
+    "effectiveBusinessDays": 1461,
     "gracePeriodDays": 0,
     "isNonBusinessLand": true,
     "judgmentReason": "종합합산 + 거주·사업관련 미해당 → 비사업용",
@@ -1571,7 +1571,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "nonBusinessAreaRatio": 1,
       "surchargeType": "non_business_land",
     },
-    "totalOwnershipDays": 1460,
+    "totalOwnershipDays": 1461,
     "unconditionalExemption": undefined,
     "urbanIncorporationGrace": undefined,
     "warnings": [
@@ -1587,7 +1587,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
 }
 `;
 
-exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생성) > G17 축 B 지분3(취득 2021-06-01 · 소유 943일) 나대지 > G17 1`] = `
+exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생성) > G17 축 B 지분3(취득 2021-06-01 · 소유 944일) 나대지 > G17 1`] = `
 {
   "judgment": {
     "action": undefined,
@@ -1599,7 +1599,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "소득세법 §104조의3 ① 4호 가목·나목",
     ],
     "areaProportioning": undefined,
-    "businessUseDays": 943,
+    "businessUseDays": 944,
     "businessUseRatio": 1,
     "criteria": {
       "rule2of3Years": false,
@@ -1607,7 +1607,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "rule80Percent": true,
     },
     "deemedTransfer": undefined,
-    "effectiveBusinessDays": 943,
+    "effectiveBusinessDays": 944,
     "gracePeriodDays": 0,
     "isNonBusinessLand": true,
     "judgmentReason": "종합합산 + 거주·사업관련 미해당 → 비사업용",
@@ -1664,7 +1664,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "nonBusinessAreaRatio": 1,
       "surchargeType": "non_business_land",
     },
-    "totalOwnershipDays": 943,
+    "totalOwnershipDays": 944,
     "unconditionalExemption": undefined,
     "urbanIncorporationGrace": undefined,
     "warnings": [
@@ -1680,7 +1680,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
 }
 `;
 
-exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생성) > G18 소유 0일(취득 2023-12-31 · 양도 2024-01-01) 나대지 > G18 1`] = `
+exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생성) > G18 소유 0일(취득일 = 양도일 2024-01-01) 나대지 > G18 1`] = `
 {
   "judgment": {
     "action": undefined,
@@ -1793,7 +1793,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "nonBusinessRatio": 0.5,
       "totalArea": 200,
     },
-    "businessUseDays": 3651,
+    "businessUseDays": 3652,
     "businessUseRatio": 0.5,
     "criteria": {
       "rule2of3Years": false,
@@ -1801,7 +1801,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "rule80Percent": false,
     },
     "deemedTransfer": undefined,
-    "effectiveBusinessDays": 3651,
+    "effectiveBusinessDays": 3652,
     "gracePeriodDays": 0,
     "isNonBusinessLand": true,
     "judgmentReason": "배율(5배) 초과 — 초과분 100㎡ 비사업용",
@@ -1854,7 +1854,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "nonBusinessAreaRatio": 0.5,
       "surchargeType": "non_business_land",
     },
-    "totalOwnershipDays": 3651,
+    "totalOwnershipDays": 3652,
     "unconditionalExemption": undefined,
     "urbanIncorporationGrace": undefined,
     "warnings": [
@@ -1882,7 +1882,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "소득세법 시행령 §168조의6",
     ],
     "areaProportioning": undefined,
-    "businessUseDays": 3286,
+    "businessUseDays": 3287,
     "businessUseRatio": 1,
     "criteria": {
       "rule2of3Years": true,
@@ -1890,7 +1890,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "rule80Percent": true,
     },
     "deemedTransfer": undefined,
-    "effectiveBusinessDays": 3286,
+    "effectiveBusinessDays": 3287,
     "gracePeriodDays": 0,
     "isNonBusinessLand": false,
     "judgmentReason": "도시지역 밖 농지 + 사용기준 충족",
@@ -1945,7 +1945,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
       "nonBusinessAreaRatio": 0,
       "surchargeType": "non_business_land",
     },
-    "totalOwnershipDays": 3286,
+    "totalOwnershipDays": 3287,
     "unconditionalExemption": undefined,
     "urbanIncorporationGrace": undefined,
     "warnings": [

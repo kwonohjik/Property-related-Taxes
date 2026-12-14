@@ -202,11 +202,11 @@ describe("V2-C1 — 유예기간(영 §168의14①)을 기타토지 판정에 �
   });
 
   it("VC-3: 경계 — 양도일 직전 3년 중 유예 730일 → 사업용 · 729일 → 비사업용 (§168의6 1호 나목 「직전 3년 중 1년(365일) 초과」)", () => {
-    // 소유 10년 · 양도일 2024-01-01. 직전 3년 창 1,095일 − 유예 730일 = 비사업 365일(초과 아님 → 나목 미충족 → 사업용).
-    const at730 = judgeNonBusinessLand(bare([grace("2022-01-01", "2024-01-01")]), R);
+    // 소유 10년 · 양도일 2024-01-01(당일 포함). 직전 3년 창 1,095일 − 유예 730일(2022-01-02~양도일) = 비사업 365일(초과 아님 → 나목 미충족 → 사업용).
+    const at730 = judgeNonBusinessLand(bare([grace("2022-01-02", "2024-01-01")]), R);
     expect(at730.gracePeriodDays).toBe(730);
     expect(at730.isNonBusinessLand).toBe(false);
-    const at729 = judgeNonBusinessLand(bare([grace("2022-01-02", "2024-01-01")]), R);
+    const at729 = judgeNonBusinessLand(bare([grace("2022-01-03", "2024-01-01")]), R);
     expect(at729.gracePeriodDays).toBe(729);
     expect(at729.isNonBusinessLand).toBe(true);
   });

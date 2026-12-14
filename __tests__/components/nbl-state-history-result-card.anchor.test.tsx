@@ -29,7 +29,7 @@ const text = (el: HTMLElement) => el.textContent?.replace(/\s+/g, " ") ?? "";
 const crit = (r: ReturnType<typeof render>, key: string) => r.queryByTestId(`nbl-state-history-criterion-${key}`);
 
 describe("구간표 — 행 · 일수 합 · 열", () => {
-  it("M1: 2구간(건축물 있음·별도합산 2,556일 사업용 / 없음 1,095일 비사업용) · 합계 = 소유기간 3,651일 = Σ 구간 일수", () => {
+  it("M1: 2구간(건축물 있음·별도합산 2,556일 사업용 / 없음 1,096일 비사업용 — 양도일 포함) · 합계 = 소유기간 3,652일 = Σ 구간 일수", () => {
     const j = judgeRow("M1");
     const r = mount(j);
     const rows = r.getAllByTestId(/^nbl-state-history-interval-\d+$/);
@@ -39,12 +39,12 @@ describe("구간표 — 행 · 일수 합 · 열", () => {
     expect(text(rows[0])).toContain("있음");
     expect(text(rows[0])).toContain("별도합산");
     expect(text(rows[0])).toContain("사업용");
-    expect(text(rows[1])).toContain("2021-01-01 ~ 2023-12-31");
-    expect(text(rows[1])).toContain("1,095일");
+    expect(text(rows[1])).toContain("2021-01-01 ~ 2024-01-01");
+    expect(text(rows[1])).toContain("1,096일");
     expect(text(rows[1])).toContain("비사업용");
     const sum = j.periodEvaluation!.stateHistory!.intervals.reduce((s, iv) => s + iv.days, 0);
-    expect(sum).toBe(3651);
-    expect(text(r.getByTestId("nbl-state-history-total-row"))).toContain("3,651일");
+    expect(sum).toBe(3652);
+    expect(text(r.getByTestId("nbl-state-history-total-row"))).toContain("3,652일");
     expect(r.queryByTestId("nbl-state-history-grace-row")).toBeNull();
   });
 
@@ -58,15 +58,15 @@ describe("구간표 — 행 · 일수 합 · 열", () => {
     const j = judgeRow("M2");
     const r = mount(j);
     expect(text(r.getByTestId("nbl-state-history-grace-row"))).toContain("730일");
-    expect(text(r.getByTestId("nbl-state-history-criteria"))).toContain("(사업용 구간 2,556일 + 유예기간 가산 730일)");
-    expect(text(r.getByTestId("nbl-state-history-total-row"))).toContain("3,286일");
+    expect(text(r.getByTestId("nbl-state-history-criteria"))).toContain("(사업용 구간 2,557일 + 유예기간 가산 730일)");
+    expect(text(r.getByTestId("nbl-state-history-total-row"))).toContain("3,287일");
   });
 });
 
 describe("영 §168조의6 기준 — 가·나·다목 충족/미충족 · 버킷별 생략", () => {
-  it("M1(소유 5년 이상): 가·나·다 3행 — 가 충족(1,095 > 730) · 나 충족(1,095 > 365) · 다 미충족(1,095 ≤ 1,460) → 사업용", () => {
+  it("M1(소유 5년 이상): 가·나·다 3행 — 가 충족(1,096 > 730) · 나 충족(1,095 > 365) · 다 미충족(1,096 ≤ 1,460) → 사업용", () => {
     const r = mount(judgeRow("M1"));
-    expect(text(crit(r, "ga")!)).toContain("직전 5년(1,826일) 중 비사업용 기간 1,095일 — 기준 730일 초과");
+    expect(text(crit(r, "ga")!)).toContain("직전 5년(1,826일) 중 비사업용 기간 1,096일 — 기준 730일 초과");
     expect(text(crit(r, "ga")!)).toContain("→ 충족");
     expect(text(crit(r, "na")!)).toContain("직전 3년(1,095일) 중 비사업용 기간 1,095일 — 기준 365일 초과");
     expect(text(crit(r, "na")!)).toContain("→ 충족");
@@ -139,7 +139,7 @@ describe("와이어 경유(JSON — 날짜가 문자열)", () => {
     const j = JSON.parse(JSON.stringify(judgeRow("M1"))) as NonBusinessLandJudgment;
     const r = mount(j);
     expect(text(r.getByTestId("nbl-state-history-interval-0"))).toContain("2014-01-02 ~ 2020-12-31");
-    expect(text(r.getByTestId("nbl-state-history-interval-1"))).toContain("2021-01-01 ~ 2023-12-31");
+    expect(text(r.getByTestId("nbl-state-history-interval-1"))).toContain("2021-01-01 ~ 2024-01-01");
   });
 });
 
@@ -163,11 +163,12 @@ describe("이력 없음 — 기존 카드 그대로", () => {
   });
 });
 
-describe("소유기간 0일(M16 — 축 B 지분이 양도 전날 취득) — U3 probe 실측", () => {
+describe("소유기간 0일(M16 — 축 B 지분이 양도일에 취득: 취득일 = 양도일) — U3 probe 실측", () => {
   // 엔진은 0일 보유를 기간기준 비교 없이 비사업용으로 처리한다(`period-criteria.ts` 0일 가드 — 수치 echo 없음).
   // 종전 카드는 기준 행 «나목 0일 중 0일 — 100분의 40(0일) 초과 → 미충족»을 그리면서 판정 문구는 «모두 충족해 비사업용»이라 서로 어긋났다.
   it("M16: 비사업용인데 기준 행(미충족)을 그리지 않고, 엔진 처리(비교 없이 비사업용)를 밝힌다 — 행·«모두 충족» 문구와 모순 없음", () => {
-    const j = judgeRow("M16");
+    // 양도일 당일이 소유기간에 든다 — 0일은 취득일 = 양도일뿐이다(종전 «양도 전날 취득» = 이제 소유 1일).
+    const j = judgeRaw({ ...e2RowRaw(row("M16")), acquisitionDate: "2024-01-01" });
     expect(j.isNonBusinessLand).toBe(true);
     expect(j.periodEvaluation?.stateHistory?.intervals).toEqual([]);
     const r = mount(j);
@@ -191,7 +192,7 @@ describe("소유기간 0일(M16 — 축 B 지분이 양도 전날 취득) — U3
 describe("E3-① 재산세 과세 구분 변경 — 건축물 «있음» 두 구간이 재산세 구분만 달라도 표에서 읽힌다 (UV-8 · 열 추가 없음)", () => {
   const e3 = (id: string) => judgeRaw(e3RowRaw(E3_ROWS.find((r) => r.id === id)!));
 
-  it("T1(M12: 별도합산 → 종합합산 2022-06-01): 제목에 «재산세 구분 이력» · 두 행 모두 건축물 «있음» · 재산세 구분 열이 별도합산 / 종합합산으로 갈린다 · 사업용 3,072일 + 비사업용 579일", () => {
+  it("T1(M12: 별도합산 → 종합합산 2022-06-01): 제목에 «재산세 구분 이력» · 두 행 모두 건축물 «있음» · 재산세 구분 열이 별도합산 / 종합합산으로 갈린다 · 사업용 3,072일 + 비사업용 580일", () => {
     const j = e3("T1");
     expect(j.isNonBusinessLand).toBe(false);
     const r = mount(j);
@@ -203,12 +204,12 @@ describe("E3-① 재산세 과세 구분 변경 — 건축물 «있음» 두 구
     expect(text(rows[0])).toContain("있음");
     expect(text(rows[0])).toContain("별도합산");
     expect(text(rows[0])).toContain("사업용");
-    expect(text(rows[1])).toContain("2022-06-01 ~ 2023-12-31");
-    expect(text(rows[1])).toContain("579일");
+    expect(text(rows[1])).toContain("2022-06-01 ~ 2024-01-01");
+    expect(text(rows[1])).toContain("580일");
     expect(text(rows[1])).toContain("있음");
     expect(text(rows[1])).toContain("종합합산");
     expect(text(rows[1])).toContain("비사업용");
-    expect(text(r.getByTestId("nbl-state-history-total-row"))).toContain("3,651일");
+    expect(text(r.getByTestId("nbl-state-history-total-row"))).toContain("3,652일");
   });
 
   it("T1 고지: 구분 변경 사건이 있으면 변형 고지(TAX_CHANGE_APPLIED)가 한 번 · 종전 한정 고지는 함께 뜨지 않는다(대체)", () => {

@@ -134,6 +134,6 @@ describe("화면 경로 요점", () => {
     expect(away.raw.nblOtherHouseholdHousePeriods).toEqual([]);
     expect(away.issues).toEqual([]);
     const back = await run(r);
-    expect(back.raw.nblOtherHouseholdHousePeriods).toEqual([{ startDate: "2020-01-01" }]);
+    expect(back.raw.nblOtherHouseholdHousePeriods).toEqual([{ startDate: "2020-01-02" }]); // 표 W2(임계선 쌍 — 양도일 산입으로 +1일 옮긴 시작일)
   });
 });

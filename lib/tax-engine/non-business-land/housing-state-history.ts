@@ -31,6 +31,8 @@ import { bareDeclarationNotices } from "./state-history-echo";
 import { criteriaEcho } from "./state-history-echo";
 import { intervalEcho } from "./state-history-echo";
 import { getOwnershipStart } from "./utils/period-math";
+import { extendThroughTransfer } from "./utils/period-math";
+import { getPeriodEnd } from "./utils/period-math";
 import { housingStateHistoryIsRead } from "./housing-limit";
 import { judgeHousingLimit } from "./housing-limit";
 import type { CategoryJudgeResult } from "./types";
@@ -64,7 +66,7 @@ export function applyHousingStateHistory(core: CategoryJudgeResult, input: NonBu
   // ⑧·⑫가 먼저 막는다 — 직접 호출의 마지막 안전망. 사건 없는 `changed`를 «이력 없음»으로 조용히 읽지 않는다.
   if (history.events.length === 0) throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, stateEventsRequiredMessage("house"));
 
-  const intervals = deriveOtherLandStateIntervals(history.events, getOwnershipStart(input.acquisitionDate), input.transferDate, {
+  const intervals = deriveOtherLandStateIntervals(history.events, getOwnershipStart(input.acquisitionDate), getPeriodEnd(input.transferDate), {
     hasBuilding: true, // 양도일 현재 «주택 있음» — 주택부수토지 카드의 전제(T-4: 토글이 없어 항상 true)
     propertyTaxType: "unknown", // 주택 구간은 재산세 구분을 읽지 않는다(조심 2018서0295)
     buildingKind: "house",
@@ -110,7 +112,7 @@ export function applyHousingStateHistory(core: CategoryJudgeResult, input: NonBu
     businessUseRatio: r.ratio,
     criteria: r.criteria,
     businessPeriodsUsed: businessIntervals,
-    periodEvaluation: { basis: "state_history", stateHistory: { intervals: intervalEcho(intervals, businessIntervals), criteria: criteriaEcho(r) } },
+    periodEvaluation: { basis: "state_history", stateHistory: { intervals: intervalEcho(intervals, extendThroughTransfer(businessIntervals, input.transferDate)), criteria: criteriaEcho(r) } },
     warnings,
   };
 }

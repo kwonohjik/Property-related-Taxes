@@ -54,10 +54,11 @@ describe("[NBL-INONG] 갭2 이농 의제 (§83의5④2호)", () => {
   });
 
   it("대조: 양도 2010-06-01 (2009.12.31 초과) → 무조건 의제 미적용 · §168의8③3호(이농일부터 3년)로 사업용", () => {
-    const input = buildNblEngineInput(inongRaw({ transferDate: "2010-06-01" }) as never);
+    // 이농일 2005-06-02 — 양도일(2010-06-01)을 소유기간에 세므로 직전 5년 창은 2005-06-02~2010-06-01(1,826일). 이농일 다음날을 시작으로 해야 「2년 정확히」 경계가 종전과 같다.
+    const input = buildNblEngineInput(inongRaw({ transferDate: "2010-06-01", nblExemptInongDate: "2005-06-02" }) as never);
     const r = judgeNonBusinessLand(input!);
     expect(uncondStatus(r)).not.toBe("PASS");
-    // 이농 2005-06-01부터 3년을 사업용 기간으로 센다 — 직전 5년 중 비사업용 2년이 「2년 초과」가 아니다
+    // 이농 2005-06-02부터 3년을 사업용 기간으로 센다 — 직전 5년 중 비사업용 2년(730일)이 「2년 초과」가 아니다
     expect(r.isNonBusinessLand).toBe(false);
     expect(r.appliedLawArticles).toContain("소득세법 시행령 §168조의8 ③ 3호");
   });

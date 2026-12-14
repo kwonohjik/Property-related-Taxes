@@ -246,7 +246,7 @@ describe("E3d-2 함정 — T-5(숨은 stale)·T-6(모름 고지 오발동)·B14"
     expect(j.periodEvaluation!.stateHistory!.intervals.map((i) => [i.days, i.hasBuilding, i.buildingKind ?? null, i.houseOutcome ?? null, i.business])).toEqual([
       [1825, true, "house", "within", true],
       [731, false, null, null, false],
-      [1095, true, null, null, true],
+      [1096, true, null, null, true], // 꼬리 2021-01-01~양도일(2024-01-01) 양 끝 포함
     ]);
   });
 

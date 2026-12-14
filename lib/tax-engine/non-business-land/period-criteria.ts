@@ -40,6 +40,8 @@ import {
   mergeOverlappingPeriods,
   sumDaysInWindow,
 } from "./utils/period-math";
+import { extendThroughTransfer } from "./utils/period-math";
+import { getPeriodEnd } from "./utils/period-math";
 
 export type PeriodCriteriaUsed = "3y-2y" | "5y-3y" | "ratio" | "none";
 
@@ -159,9 +161,14 @@ export function meetsPeriodCriteria(
   rules: NonBusinessLandJudgmentRules = DEFAULT_NON_BUSINESS_LAND_RULES,
   gracePeriods?: GracePeriod[],
 ): PeriodCriteriaResult {
+  // 초일불산입·말일산입(집행기준 104의3-168의6-2 · 국기법 §4 → 민법 §157) — 소유기간 = (취득일, 양도일].
+  // 반열린 구간의 끝을 양도일 **다음날**로 두고, 「양도일까지」(end === 양도일) 사용한 구간은 양도일 당일까지 늘린다.
+  // 양도일 이전에 끝난 구간의 end는 종전과 같이 배타로 읽는다(사용 종료일 해석은 이 규칙의 범위 밖).
   const ownershipStart = getOwnershipStart(acquisitionDate);
-  const totalOwnershipDays = Math.max(0, differenceInDays(transferDate, ownershipStart));
-  const businessOnlyMerged = mergeOverlappingPeriods(effectivePeriods);
+  const periodEnd = getPeriodEnd(transferDate);
+  const periods = extendThroughTransfer(effectivePeriods, transferDate);
+  const totalOwnershipDays = Math.max(0, differenceInDays(periodEnd, ownershipStart));
+  const businessOnlyMerged = mergeOverlappingPeriods(periods);
 
   // 유예기간(§168조의14①)은 "사업용에 사용한 기간으로 본다"는 **의제**다 — 별도의 일수를
   // 덧붙이는 것이 아니라 그 날을 사업용 사용일로 보는 것이므로 사업용 사용기간과 **합집합**
@@ -170,25 +177,25 @@ export function meetsPeriodCriteria(
   // 창 길이를 넘을 수 없고, "창을 꽉 채운 것처럼 보이는" min-clip 인공물도 생기지 않는다.
   const graceIntervals: DateInterval[] =
     gracePeriods && gracePeriods.length > 0
-      ? gracePeriods.map((p) => ({ start: p.startDate, end: p.endDate }))
+      ? extendThroughTransfer(gracePeriods.map((p) => ({ start: p.startDate, end: p.endDate })), transferDate)
       : [];
   const merged =
     graceIntervals.length > 0
-      ? mergeOverlappingPeriods([...effectivePeriods, ...graceIntervals])
+      ? mergeOverlappingPeriods([...periods, ...graceIntervals])
       : businessOnlyMerged;
 
-  // 직전 3년 창
-  const threeYearsAgo = addYears(transferDate, -3);
+  // 직전 3년 창 — 양도일 말일 산입 N년의 시작 = (양도일+1) − N년(민법 §160② 역 계산)
+  const threeYearsAgo = addYears(periodEnd, -3);
   const windowStart3 = threeYearsAgo > ownershipStart ? threeYearsAgo : ownershipStart;
-  const window3Years: DateInterval = { start: windowStart3, end: transferDate };
+  const window3Years: DateInterval = { start: windowStart3, end: periodEnd };
 
   // 직전 5년 창
-  const fiveYearsAgo = addYears(transferDate, -5);
+  const fiveYearsAgo = addYears(periodEnd, -5);
   const windowStart5 = fiveYearsAgo > ownershipStart ? fiveYearsAgo : ownershipStart;
-  const window5Years: DateInterval = { start: windowStart5, end: transferDate };
+  const window5Years: DateInterval = { start: windowStart5, end: periodEnd };
 
   // 전체 보유기간 창
-  const windowFull: DateInterval = { start: ownershipStart, end: transferDate };
+  const windowFull: DateInterval = { start: ownershipStart, end: periodEnd };
 
   // 사업용 사용 일수 (각 창) — merged 는 이미 유예기간과의 합집합
   const effectiveBusinessDays3y = sumDaysInWindow(merged, window3Years.start, window3Years.end);

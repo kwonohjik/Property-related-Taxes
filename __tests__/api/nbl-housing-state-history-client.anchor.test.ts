@@ -110,11 +110,11 @@ describe("UI-A 관통 — 입력에서 엔진까지 닿는다는 가드(TS 미�
     expect(on.result.calculatedTax - off.result.calculatedTax).toBe(E3D_SWING_2014);
   });
 
-  it("⑫ 칸 도달(Y-8): H3b 철거 전 정착면적 100이 엔진에 닿아야 구옥 구간이 `within`(사업용 2,770/3,651) — 정착면적 50(초과)이면 같은 입력에서 접혀 N", async () => {
+  it("⑫ 칸 도달(Y-8): H3b 철거 전 정착면적 100이 엔진에 닿아야 구옥 구간이 `within`(사업용 2,771/3,652) — 정착면적 50(초과)이면 같은 입력에서 접혀 N", async () => {
     const r = row("H3b");
     const within = await run(formOf(r));
     expect(within.nbl?.isNonBusinessLand).toBe(false);
-    expect(within.nbl?.effectiveBusinessDays).toBe(2770);
+    expect(within.nbl?.effectiveBusinessDays).toBe(2771);
     const iv = within.nbl?.periodEvaluation?.stateHistory?.intervals as Loose[];
     expect(iv[0]).toMatchObject({ buildingKind: "house", houseOutcome: "within", business: true });
     expect(iv[0].houseCheck).toMatchObject({ footprint: 100, allowedArea: 500, landArea: 500 });
@@ -199,6 +199,6 @@ describe("UI-A — 사건일이 소유 시작 전(H3b) — ⑧만 차단 · ⑫ 
     expect(res.issues.map((i) => i.field)).toEqual(["nblOtherStateEvents.0.date"]);
     expect(res.status).toBe(200);
     expect(res.nbl?.isNonBusinessLand).toBe(false);
-    expect(res.nbl?.effectiveBusinessDays).toBe(30);
+    expect(res.nbl?.effectiveBusinessDays).toBe(31); // 소유 31일(2023-12-02~2024-01-01 — 양도일 포함) 전부 사업용
   });
 });

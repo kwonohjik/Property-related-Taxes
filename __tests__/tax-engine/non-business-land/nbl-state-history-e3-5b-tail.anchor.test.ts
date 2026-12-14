@@ -142,17 +142,17 @@ describe("E3f-1b B′ — 한시 기간 «끝» 경계 정정 (2026-11-24 · 지
 
   /** 뒤집힌 케이스 — 양도가 10억 · 취득가 3억 · 취득 2014-01-01 · `makeMockRates`. `before` = 정정 전 코드 실측(2026-11-24 · `git stash` 대조). 일수는 유효 사업용 일수. */
   const FLIPPED = [
-    { id: "K-11c", removed: "2022-12-01", transfer: "2024-05-31", bld: "2021-06-02", before: { nb: true, eff: 547, tax: 253_960_000 }, after: { nb: false, eff: 1094, tax: 198_210_000 } },
-    { id: "K-14a(3년)", removed: "2021-06-01", transfer: "2024-06-01", bld: "2019-01-01", before: { nb: true, eff: 882, tax: 253_960_000 }, after: { nb: false, eff: 1978, tax: 198_210_000 } },
-    { id: "3년 시행본 2025", removed: "2022-06-01", transfer: "2025-06-01", bld: "2019-01-01", before: { nb: true, eff: 1247, tax: 246_680_000 }, after: { nb: false, eff: 2343, tax: 192_330_000 } },
-    { id: "양도=과세기준일", removed: "2022-12-01", transfer: "2023-06-01", bld: "2021-06-02", before: { nb: true, eff: 547, tax: 261_240_000 }, after: { nb: true, eff: 729, tax: 261_240_000 } },
+    { id: "K-11c", removed: "2022-12-01", transfer: "2024-05-31", bld: "2021-06-02", before: { nb: true, eff: 547, tax: 253_960_000 }, after: { nb: false, eff: 1095, tax: 198_210_000 } },
+    { id: "K-14a(3년)", removed: "2021-06-01", transfer: "2024-06-01", bld: "2019-01-01", before: { nb: true, eff: 882, tax: 253_960_000 }, after: { nb: false, eff: 1979, tax: 198_210_000 } },
+    { id: "3년 시행본 2025", removed: "2022-06-01", transfer: "2025-06-01", bld: "2019-01-01", before: { nb: true, eff: 1247, tax: 246_680_000 }, after: { nb: false, eff: 2344, tax: 192_330_000 } },
+    { id: "양도=과세기준일", removed: "2022-12-01", transfer: "2023-06-01", bld: "2021-06-03", before: { nb: true, eff: 547, tax: 261_240_000 }, after: { nb: true, eff: 729, tax: 261_240_000 } },
   ] as const;
-  /** 하루 이른 철거일(만료일 하루 전 → 지남) — 정정 전후 같다. */
+  /** 하루 이른 철거일(만료일 하루 전 → 지남) — 정정 전후 같다. «양도=과세기준일» 쌍의 건물 시작일은 양도일 산입(영 §168의6)으로 직전 3년 창이 2020-06-02부터가 되어 나목 한도(365 초과)에 정확히 걸리던 종전 시료(건물 2021-06-02)가 판정이 갈리므로 하루 늦춘 2021-06-03으로 옮겼다 — 판정·세액은 종전과 같다. */
   const UNCHANGED = [
     { id: "K-11a", removed: "2022-11-30", transfer: "2024-05-31", bld: "2021-06-02", out: { nb: true, eff: 546, tax: 253_960_000 } },
     { id: "K-14a 전날", removed: "2021-05-31", transfer: "2024-06-01", bld: "2019-01-01", out: { nb: true, eff: 881, tax: 253_960_000 } },
     { id: "3년 시행본 2025 전날", removed: "2022-05-31", transfer: "2025-06-01", bld: "2019-01-01", out: { nb: true, eff: 1246, tax: 246_680_000 } },
-    { id: "양도=과세기준일 전날", removed: "2022-11-30", transfer: "2023-06-01", bld: "2021-06-02", out: { nb: true, eff: 546, tax: 261_240_000 } },
+    { id: "양도=과세기준일 전날", removed: "2022-11-30", transfer: "2023-06-01", bld: "2021-06-03", out: { nb: true, eff: 545, tax: 261_240_000 } },
   ] as const;
   const measure = (c: { removed: string; transfer: string; bld: string }) => {
     const input = fromRaw(e35Tail(c.removed, c.transfer, c.bld));

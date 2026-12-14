@@ -85,8 +85,8 @@ describe("E3b-0 Anchor 1 — 임계선 쌍: E2·E3-① 표와 일수·판정이 
 
   it("R1(공지상태 앞 나대지 · 이내)은 E3-① T9c(신축 앞 종합합산 고정)와 «같은 거래·같은 꼬리»에서 정확히 스윙만큼 다르다 — 표현력의 증거", () => {
     const t9c = E3_ROWS.find((r) => r.id === "T9c")!;
-    expect([t9c.expect.nonBusiness, t9c.expect.eff, t9c.expect.tax]).toEqual([true, 214, E3B_N]);
-    expect([rowOf("R1").expect.nonBusiness, rowOf("R1").expect.eff, rowOf("R1").expect.tax]).toEqual([false, 3651, E3B_B]);
+    expect([t9c.expect.nonBusiness, t9c.expect.eff, t9c.expect.tax]).toEqual([true, 215, E3B_N]);
+    expect([rowOf("R1").expect.nonBusiness, rowOf("R1").expect.eff, rowOf("R1").expect.tax]).toEqual([false, 3652, E3B_B]);
     expect(t9c.expect.tax! - rowOf("R1").expect.tax!).toBe(E3B_SWING);
   });
 });
@@ -107,19 +107,19 @@ function taxOf(input: NonBusinessLandInput, transferPrice = 1_000_000_000) {
 const e2Base = (events: E2Row["events"], extra: Record<string, unknown> = {}) => ({ ...e2RowRaw({ id: "x", scenario: "x", events, expect: { nonBusiness: false, eff: 0, total: 0 } }), ...extra });
 
 describe("E3b-0 Anchor 2 ① — 현행 엔진 실측: 이 표가 왜 필요한가 (이 값들은 E3b-1 이후에도 같다 — 새 칸 없이는 표현할 수 없는 입력의 값)", () => {
-  it("R1 현행: 신축 사건을 입력하면 앞 나대지는 종합합산 고정 → 비사업용 214/3,651 N · 이력 칸을 비우면(신축 사실을 숨기면) 꼬리가 전 기간 → B(3,651)", () => {
+  it("R1 현행: 신축 사건을 입력하면 앞 나대지는 종합합산 고정 → 비사업용 215/3,652 N · 이력 칸을 비우면(신축 사실을 숨기면) 꼬리가 전 기간 → B(3,652)", () => {
     const withHistory = judge(fromRaw(e2Base([["building_built", "2023-06-01"]])));
-    expect([withHistory.isNonBusinessLand, withHistory.effectiveBusinessDays]).toEqual([true, 214]);
+    expect([withHistory.isNonBusinessLand, withHistory.effectiveBusinessDays]).toEqual([true, 215]);
     expect(taxOf(fromRaw(e2Base([["building_built", "2023-06-01"]])))).toBe(E3B_N);
     const noHistory = fromRaw(e2Base([["building_built", "2023-06-01"]], { nblOtherStateHistoryMode: "", nblOtherStateEvents: [] }));
-    expect([judge(noHistory).isNonBusinessLand, judge(noHistory).effectiveBusinessDays]).toEqual([false, 3651]);
+    expect([judge(noHistory).isNonBusinessLand, judge(noHistory).effectiveBusinessDays]).toEqual([false, 3652]);
     expect(taxOf(noHistory)).toBe(E3B_B);
   });
 
-  it("R4 현행(이력 없음): 꼬리 = 공지상태 별도합산 → 소유기간 전체에 적용돼 사업용 3,651 B (기대 N — 과소 해소 +55,750,000)", () => {
+  it("R4 현행(이력 없음): 꼬리 = 공지상태 별도합산 → 소유기간 전체에 적용돼 사업용 3,652 B (기대 N — 과소 해소 +55,750,000)", () => {
     const input = fromRaw(e2Base([["building_removed", "2018-01-01"]], { nblOtherPropertyTaxType: "separate", nblOtherPropertyTaxBasis: "vacant_state", nblOtherStateHistoryMode: "", nblOtherStateEvents: [] }));
     expect(input.landStateHistory).toBeUndefined();
-    expect([judge(input).isNonBusinessLand, judge(input).effectiveBusinessDays, judge(input).totalOwnershipDays]).toEqual([false, 3651, 3651]);
+    expect([judge(input).isNonBusinessLand, judge(input).effectiveBusinessDays, judge(input).totalOwnershipDays]).toEqual([false, 3652, 3652]);
     expect(taxOf(input)).toBe(E3B_B);
   });
 
@@ -129,10 +129,10 @@ describe("E3b-0 Anchor 2 ① — 현행 엔진 실측: 이 표가 왜 필요한�
     expect(taxOf(input)).toBe(E3B_N);
   });
 
-  it("R10 현행 근사(철거 Before 별도합산 + 꼬리 공지상태): 2018~2022 종합합산 나대지 4.4년을 사업용으로 오계상 → B 3,651 (기대 N 2,039)", () => {
+  it("R10 현행 근사(철거 Before 별도합산 + 꼬리 공지상태): 2018~2022 종합합산 나대지 4.4년을 사업용으로 오계상 → B 3,652 (기대 N 2,040)", () => {
     const input = fromRaw(e2Base([["building_removed", "2018-01-01", "separate"]], { nblOtherPropertyTaxType: "separate", nblOtherPropertyTaxBasis: "vacant_state" }));
     const j = judge(input);
-    expect([j.isNonBusinessLand, j.effectiveBusinessDays]).toEqual([false, 3651]);
+    expect([j.isNonBusinessLand, j.effectiveBusinessDays]).toEqual([false, 3652]);
     expect(taxOf(input)).toBe(E3B_B);
   });
 });
@@ -150,7 +150,7 @@ describe("E3b-0 Anchor 2 ② — V-1 fixture: 신축 행에 stray 재산세 구�
 
   it("V-1 결과: 판정·구간은 세 fixture 모두 E2 M6과 같다(근거 없는 별도합산은 종합합산으로 접힌다) · `\"\"`·comprehensive는 경고·echo까지 바이트 동일 · separate(근거 없음)만 새 «근거 미확인» 고지가 추가된다", () => {
     const base = m6();
-    expect([base.isNonBusinessLand, base.effectiveBusinessDays]).toEqual([true, 214]);
+    expect([base.isNonBusinessLand, base.effectiveBusinessDays]).toEqual([true, 215]);
     for (const before of ["", "comprehensive"]) {
       const j = judge(stray(before));
       expect(j.warnings, before).toEqual(base.warnings);

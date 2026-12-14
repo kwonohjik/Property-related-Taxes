@@ -125,7 +125,7 @@ describe("E3b-1 route 관통 — 엔진 계획서 §5 R1~R18(+변형, 단건): �
     }
   });
 
-  it("R18 양도차손 실측: 사업용 판정(3,072/3,651) · 산출세액 0 — 판정과 세액이 독립이다", async () => {
+  it("R18 양도차손 실측: 사업용 판정(3,072/3,652) · 산출세액 0 — 판정과 세액이 독립이다", async () => {
     const res = await runRow(row("R18"));
     expect(res.status).toBe(200);
     expect([res.nbl?.isNonBusinessLand, res.nbl?.effectiveBusinessDays, res.result?.calculatedTax]).toEqual([false, 3072, 0]);
@@ -155,14 +155,14 @@ describe("E3b-1 ⑫ — 직접 API 계약: 새 칸은 enum(허용값 밖 400 · 
   it("칸 미전송은 400이 아니다(optional) — 선언 없음 = 신축 행 종합합산(종전 이력과 같다)", async () => {
     const r = await run(formOf(R1), [{ kind: "building_built", date: "2023-06-01" }]);
     expect(r.status).toBe(200);
-    expect([r.nbl?.isNonBusinessLand, r.nbl?.effectiveBusinessDays]).toEqual([true, 214]);
+    expect([r.nbl?.isNonBusinessLand, r.nbl?.effectiveBusinessDays]).toEqual([true, 215]);
     for (const text of Object.values(NOTICE)) expect(r.nbl?.warnings).not.toContain(text);
   });
 
-  it("V-1(직접 API stray): 신축 행에 근거 없는 `separate` Before — 판정은 종전과 같고(214 N) «근거 미확인» 고지만 더해진다", async () => {
+  it("V-1(직접 API stray): 신축 행에 근거 없는 `separate` Before — 판정은 종전과 같고(215 N) «근거 미확인» 고지만 더해진다", async () => {
     const r = await run(formOf(R1), [{ kind: "building_built", date: "2023-06-01", propertyTaxTypeBefore: "separate" }]);
     expect(r.status).toBe(200);
-    expect([r.nbl?.isNonBusinessLand, r.nbl?.effectiveBusinessDays]).toEqual([true, 214]);
+    expect([r.nbl?.isNonBusinessLand, r.nbl?.effectiveBusinessDays]).toEqual([true, 215]);
     expect(r.nbl?.warnings).toContain(NBL_STATE_HISTORY_BARE_BASIS_UNCONFIRMED_NOTICE);
   });
 
@@ -177,7 +177,7 @@ describe("E3b-1 ⑫ — 직접 API 계약: 새 칸은 enum(허용값 밖 400 · 
     expect(errorText(same)).toContain("같은 날");
   });
 
-  it("건축물 있는 구간 위 구분 변경의 숨은 stale 선언 칸(근거·한도)은 판정에 쓰이지 않는다(P-b10) — 토글 on + tax-only: 첫 구간은 건축물 별도합산(종전 E3-① T1과 같은 3,072/3,651)", async () => {
+  it("건축물 있는 구간 위 구분 변경의 숨은 stale 선언 칸(근거·한도)은 판정에 쓰이지 않는다(P-b10) — 토글 on + tax-only: 첫 구간은 건축물 별도합산(종전 E3-① T1과 같은 3,072/3,652)", async () => {
     const r = await run(formOf(row("R7")), [{ kind: "tax_type_changed", date: "2022-06-01", propertyTaxTypeBefore: "separate", propertyTaxBasisBefore: "unknown", areaWithinLimitBefore: "exceeded" }], (raw) => {
       raw.nblOtherHasBuilding = true;
       raw.nblOtherBuildingFloorArea = "250";
@@ -215,7 +215,7 @@ describe("E3b-1 route 관통 — 다건·축 B 지분 입구", () => {
     }
   });
 
-  it("축 B 지분(컴패니언 raw): 선언 사건은 땅 사실(첫 카드), 소유기간은 지분 취득일 — R7: 지분1(2014) 3,072/3,651 사업용 · 지분2(2020-01-01) 사건 2022-06-01 → 881/1,460 사업용", async () => {
+  it("축 B 지분(컴패니언 raw): 선언 사건은 땅 사실(첫 카드), 소유기간은 지분 취득일 — R7: 지분1(2014) 3,072/3,652 사업용 · 지분2(2020-01-01) 사건 2022-06-01 → 881/1,461 사업용", async () => {
     const R7 = row("R7");
     const f = createDefaultTransferFormData();
     f.transferDate = "2024-01-01";
@@ -237,8 +237,8 @@ describe("E3b-1 route 관통 — 다건·축 B 지분 입구", () => {
     const details = (json.data.aggregated.properties as Loose[]).map((p) => p.nonBusinessLandJudgmentDetail);
     expect(details.map((d) => d?.periodEvaluation?.basis)).toEqual(["state_history", "state_history"]);
     expect(details.map((d) => [d?.isNonBusinessLand, d?.effectiveBusinessDays, d?.totalOwnershipDays])).toEqual([
-      [false, 3072, 3651],
-      [false, 881, 1460],
+      [false, 3072, 3652],
+      [false, 881, 1461],
     ]);
   });
 });

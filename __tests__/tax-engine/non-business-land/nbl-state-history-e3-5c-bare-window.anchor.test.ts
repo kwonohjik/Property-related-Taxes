@@ -11,6 +11,7 @@
  *     철거된 날 기준 한시 안이라 어느 쪽이든 별도합산 기간이다 → 창이 r + 1일에서 시작하면 건축물 구간(`[…, r)`)과 창 사이에 하루가 빈다. r에서 시작하면 겹치지도 비지도 않는다(아래 «하루 중복·누락 없음» anchor).
  *   바뀐 오라클 행(전 → 후): K-1 774 → 775 · K-2a(철거 2022-12-01) 게이트 실패 578 비사업용 → **통과 761 사업용** · K-2b 761 → 762 · K-5 3195 → 3196 · K-7/K-7a 1462 → 1463 · (신규 K-2c 철거 2022-11-30 = 게이트 실패 경계 577 비사업용)
  *   K-8(943) · K-3(425)은 같다.
+ *   ※ 위 «전 → 후» 일수는 E3f-2 당시(양도일 당일 미산입) 값이다. 영 §168의6 양도일 산입(2026-12-14)으로 양도일까지 이어지는 꼬리가 있는 행의 일수·소유일수가 +1씩 늘었다(K-1 776 · K-2a 762 · K-2b 763 · K-2c 578 · K-3 426 · K-5 3,197 · K-8 944) — 판정은 같다.
  *
  * 구성
  *   A  leaf `demolishedRequiredFacts` — 사실 칸 요구 술어(후보 과세기준일 시행본 · 주택/비주택 · 읽음 게이트)
@@ -261,15 +262,15 @@ describe("E3f-2 B — `demolishedStatusWindow`: 게이트·창 경계(민법 §1
 // ── C. 엔진 raw → ⑭ → 판정·세액 ───────────────────────────────────────────────
 
 describe("E3f-2 C — §7.1 오라클 행: raw → ⑭ → 판정·세액 (오라클 = `meetsPeriodCriteria`에 창 구간 직접)", () => {
-  it("K-1: 철거 2022-12-15 · 신축 2023-12-01 — 창 [2022-12-15, 2023-06-16) → 사업용 775/3,651 · B(198,210,000) — 창 없음 비사업용 592 · N(253,960,000)", () => {
+  it("K-1: 철거 2022-12-15 · 신축 2023-12-01 — 창 [2022-12-15, 2023-06-16) → 사업용 776/3,652 · B(198,210,000) — 창 없음 비사업용 593 · N(253,960,000)", () => {
     const raw = decl("2022-12-15");
     const o = oracle({ biz: [["2021-06-02", "2022-12-15"], ["2022-12-15", "2023-06-16"], ["2023-12-01", "2024-01-01"]] });
-    expect([o.meets, o.effectiveBusinessDays]).toEqual([true, 775]);
+    expect([o.meets, o.effectiveBusinessDays]).toEqual([true, 776]);
     const j = judge(raw);
-    expect([j.isNonBusinessLand, j.effectiveBusinessDays, j.totalOwnershipDays]).toEqual([false, 775, 3651]);
+    expect([j.isNonBusinessLand, j.effectiveBusinessDays, j.totalOwnershipDays]).toEqual([false, 776, 3652]);
     expect(taxOf(fromRaw(raw))).toBe(E35_B);
     const noWindow = judge(decl("2022-12-15", { ...FACTS, demolishedPermitBefore: "unknown" }));
-    expect([noWindow.isNonBusinessLand, noWindow.effectiveBusinessDays]).toEqual([true, 592]);
+    expect([noWindow.isNonBusinessLand, noWindow.effectiveBusinessDays]).toEqual([true, 593]);
     expect(taxOf(fromRaw(decl("2022-12-15", { ...FACTS, demolishedPermitBefore: "unknown" })))).toBe(E35_N);
   });
 
@@ -283,40 +284,40 @@ describe("E3f-2 C — §7.1 오라클 행: raw → ⑭ → 판정·세액 (오�
     expect(bareIntervalTaxTypeText(bare(decl("2022-11-30")))).toContain("철거 후 한시 기간 안에 과세기준일 없음");
   });
 
-  it("K-2: 철거 2022-12-01은 게이트 통과(만료일 당일 = 과세기준일) → 사업용 761 · B / 2022-12-02 → 762 / 2022-11-30 → 불성립 577 · N (K-2c 경계 쌍)", () => {
+  it("K-2: 철거 2022-12-01은 게이트 통과(만료일 당일 = 과세기준일) → 사업용 762 · B / 2022-12-02 → 763 / 2022-11-30 → 불성립 578 · N (K-2c 경계 쌍)", () => {
     const a = judge(decl("2022-12-01"));
-    expect([a.isNonBusinessLand, a.effectiveBusinessDays]).toEqual([false, 761]);
+    expect([a.isNonBusinessLand, a.effectiveBusinessDays]).toEqual([false, 762]);
     expect(taxOf(fromRaw(decl("2022-12-01")))).toBe(E35_B);
     const b = judge(decl("2022-12-02"));
-    expect([b.isNonBusinessLand, b.effectiveBusinessDays]).toEqual([false, 762]);
+    expect([b.isNonBusinessLand, b.effectiveBusinessDays]).toEqual([false, 763]);
     const c = judge(decl("2022-11-30"));
-    expect([c.isNonBusinessLand, c.effectiveBusinessDays]).toEqual([true, 577]);
+    expect([c.isNonBusinessLand, c.effectiveBusinessDays]).toEqual([true, 578]);
     expect(taxOf(fromRaw(decl("2022-11-30")))).toBe(E35_N);
     expect(bare(decl("2022-11-30"))).toMatchObject({ basisOutcome: "unconfirmed", foldReason: "demolished_never_period", propertyTaxType: "comprehensive" });
     // 오라클 대조(창은 민법 만료일 당일까지)
-    expect(oracle({ biz: [["2021-06-02", "2022-12-01"], ["2022-12-01", "2023-06-02"], ["2023-12-01", "2024-01-01"]] }).effectiveBusinessDays).toBe(761);
-    expect(oracle({ biz: [["2021-06-02", "2022-12-02"], ["2022-12-02", "2023-06-03"], ["2023-12-01", "2024-01-01"]] }).effectiveBusinessDays).toBe(762);
+    expect(oracle({ biz: [["2021-06-02", "2022-12-01"], ["2022-12-01", "2023-06-02"], ["2023-12-01", "2024-01-01"]] }).effectiveBusinessDays).toBe(762);
+    expect(oracle({ biz: [["2021-06-02", "2022-12-02"], ["2022-12-02", "2023-06-03"], ["2023-12-01", "2024-01-01"]] }).effectiveBusinessDays).toBe(763);
   });
 
-  it("K-3: 6개월 안에 과세기준일 없음(2022-07-01) → 접음 `demolished_never_period` · 425 비사업용 · 칸을 요구하지 않는 시료 — 사실 칸이 비어도 같은 결과", () => {
+  it("K-3: 6개월 안에 과세기준일 없음(2022-07-01) → 접음 `demolished_never_period` · 426 비사업용 · 칸을 요구하지 않는 시료 — 사실 칸이 비어도 같은 결과", () => {
     for (const facts of [FACTS, {}]) {
       const raw = decl("2022-07-01", facts);
       const j = judge(raw);
-      expect([j.isNonBusinessLand, j.effectiveBusinessDays]).toEqual([true, 425]);
+      expect([j.isNonBusinessLand, j.effectiveBusinessDays]).toEqual([true, 426]);
       expect(bare(raw)).toMatchObject({ foldReason: "demolished_never_period", basisOutcome: "unconfirmed" });
     }
   });
 
-  it("K-4: 허가·사용승인 «아니오»·«모름»·미선택(엔진 안전망) → `demolished_permit` 접음 · 592 비사업용 · N", () => {
+  it("K-4: 허가·사용승인 «아니오»·«모름»·미선택(엔진 안전망) → `demolished_permit` 접음 · 593 비사업용 · N", () => {
     for (const permit of ["no", "unknown", ""]) {
       const raw = decl("2022-12-15", { ...FACTS, demolishedPermitBefore: permit });
-      expect([judge(raw).isNonBusinessLand, judge(raw).effectiveBusinessDays], permit).toEqual([true, 592]);
+      expect([judge(raw).isNonBusinessLand, judge(raw).effectiveBusinessDays], permit).toEqual([true, 593]);
       expect(bare(raw)).toMatchObject({ foldReason: "demolished_permit" });
       expect(taxOf(fromRaw(raw))).toBe(E35_N);
     }
   });
 
-  it("K-5: 철거 2018-03-01 · 신축 2019-12-01 — 후보 과세기준일 2018-06-01만(허가·건축 외 용도·바닥면적 칸 요구 없음 — 사실 칸이 비어도 성립) · 창 [2018-03-01, 2018-09-02) 185일 · 사업용 3,196", () => {
+  it("K-5: 철거 2018-03-01 · 신축 2019-12-01 — 후보 과세기준일 2018-06-01만(허가·건축 외 용도·바닥면적 칸 요구 없음 — 사실 칸이 비어도 성립) · 창 [2018-03-01, 2018-09-02) 185일 · 사업용 3,197", () => {
     const raw = e35Base({
       nblOtherPropertyTaxType: "separate", nblOtherHasBuilding: true, nblOtherBuildingFloorArea: "250", nblOtherStateHistoryMode: "changed",
       nblOtherStateEvents: [
@@ -325,8 +326,8 @@ describe("E3f-2 C — §7.1 오라클 행: raw → ⑭ → 판정·세액 (오�
       ],
     });
     const j = judge(raw);
-    expect([j.isNonBusinessLand, j.effectiveBusinessDays, j.totalOwnershipDays]).toEqual([false, 3196, 3651]);
-    expect(oracle({ biz: [["2014-01-02", "2018-03-01"], ["2018-03-01", "2018-09-02"], ["2019-12-01", "2024-01-01"]] }).effectiveBusinessDays).toBe(3196);
+    expect([j.isNonBusinessLand, j.effectiveBusinessDays, j.totalOwnershipDays]).toEqual([false, 3197, 3652]);
+    expect(oracle({ biz: [["2014-01-02", "2018-03-01"], ["2018-03-01", "2018-09-02"], ["2019-12-01", "2024-01-01"]] }).effectiveBusinessDays).toBe(3197);
     expect(taxOf(fromRaw(raw))).toBe(E35_B);
     const iv = bare(raw);
     expect([iso(iv.temporaryStatusWindow!.start), iso(iv.temporaryStatusWindow!.end), iv.businessDays]).toEqual(["2018-03-01", "2018-09-02", 185]);
@@ -357,10 +358,10 @@ describe("E3f-2 C — §7.1 오라클 행: raw → ⑭ → 판정·세액 (오�
     expect(bare(raw)).toMatchObject({ basisOutcome: "accepted", businessDays: 183 });
   });
 
-  it("K-7 빈집 셀: 주택 철거 2021-06-02(정착면적 400 · 배율 이내) · 닫는 행 2024-08-01(빈집정비 «예») → 창 [2021-06-02, 2024-06-03) 1,097일 · 사업용 1,463/2,283 · 9호 단독은 비사업용 1,096", () => {
+  it("K-7 빈집 셀: 주택 철거 2021-06-02(정착면적 400 · 배율 이내) · 닫는 행 2024-08-01(빈집정비 «예») → 창 [2021-06-02, 2024-06-03) 1,097일 · 사업용 1,463/2,284 · 9호 단독은 비사업용 1,096", () => {
     const raw = houseDecl({ removedOn: "2021-06-02", closeOn: "2024-08-01", transfer: "2024-09-01" }, { ...HOUSE_OK, demolishedVacantHouseBefore: "yes" });
     const j = judge(raw);
-    expect([j.isNonBusinessLand, j.effectiveBusinessDays, j.totalOwnershipDays]).toEqual([false, 1463, 2283]);
+    expect([j.isNonBusinessLand, j.effectiveBusinessDays, j.totalOwnershipDays]).toEqual([false, 1463, 2284]);
     expect(oracle({ acq: "2018-06-01", transfer: "2024-09-01", biz: [["2020-06-01", "2021-06-02"], ["2021-06-02", "2024-06-03"]] })).toMatchObject({ meets: true, effectiveBusinessDays: 1463 });
     const iv = bare(raw);
     expect([iso(iv.temporaryStatusWindow!.start), iso(iv.temporaryStatusWindow!.end), iv.temporaryStatusMonths, iv.temporaryStatusRemovedKind]).toEqual(["2021-06-02", "2024-06-03", 36, "house"]);
@@ -380,13 +381,13 @@ describe("E3f-2 C — §7.1 오라클 행: raw → ⑭ → 판정·세액 (오�
       expect(bare(raw), v).toMatchObject({ foldReason: "demolished_never_period" });
     }
     const c = judge(houseDecl({ removedOn: "2021-06-02", closeOn: "2024-08-01", transfer: "2025-03-21" }, yes));
-    expect([c.isNonBusinessLand, c.effectiveBusinessDays, c.totalOwnershipDays]).toEqual([false, 1463, 2484]);
+    expect([c.isNonBusinessLand, c.effectiveBusinessDays, c.totalOwnershipDays]).toEqual([false, 1463, 2485]);
   });
 
-  it("K-8: K-1 + 9호 2년 — 창 ∪ 9호 = 9호 단독과 같다(943 · 이중 계산 없음)", () => {
+  it("K-8: K-1 + 9호 2년 — 창 ∪ 9호 = 9호 단독과 같다(944 · 이중 계산 없음)", () => {
     const raw = decl("2022-12-15", FACTS, NINE("2022-12-15"));
-    expect([judge(raw).isNonBusinessLand, judge(raw).effectiveBusinessDays]).toEqual([false, 943]);
-    expect(oracle({ biz: [["2021-06-02", "2022-12-15"], ["2022-12-15", "2023-06-16"], ["2023-12-01", "2024-01-01"]], grace: [["2022-12-15", "2024-12-15"]] }).effectiveBusinessDays).toBe(943);
+    expect([judge(raw).isNonBusinessLand, judge(raw).effectiveBusinessDays]).toEqual([false, 944]);
+    expect(oracle({ biz: [["2021-06-02", "2022-12-15"], ["2022-12-15", "2023-06-16"], ["2023-12-01", "2024-01-01"]], grace: [["2022-12-15", "2024-12-15"]] }).effectiveBusinessDays).toBe(944);
   });
 
   it("K-10c: 철거 → 구분 변경 → 구분 변경(둘째 나대지 구간에도 근거 «철거ㆍ멸실»): 같은 철거일 창과 **각 구간 안의 과세기준일**로 판정 — 과세기준일이 없는 첫 조각은 접고 둘째 조각만 창 ∩ 구간", () => {
@@ -411,7 +412,7 @@ describe("E3f-2 C — §7.1 오라클 행: raw → ⑭ → 판정·세액 (오�
     expect(only2.map((x) => x.businessDays)).toEqual([0, 107]);
   });
 
-  it("K-24 일반 주택: 주택 철거 2022-12-15 · 신축 2023-12-01 · 빈집정비 «아니오» · 바닥면적 칸 없음 → K-1과 같은 일수·판정(775 · 일반 W 6개월) · 주택 면적 고지 · 빈집정비 3년 연장 미반영 고지는 «과세기준일 2024.6.1.이 구간 밖»이라 없음", () => {
+  it("K-24 일반 주택: 주택 철거 2022-12-15 · 신축 2023-12-01 · 빈집정비 «아니오» · 바닥면적 칸 없음 → K-1과 같은 일수·판정(776 · 일반 W 6개월) · 주택 면적 고지 · 빈집정비 3년 연장 미반영 고지는 «과세기준일 2024.6.1.이 구간 밖»이라 없음", () => {
     const raw = e35Base({
       nblOtherPropertyTaxType: "separate", nblOtherHasBuilding: true, nblOtherBuildingFloorArea: "250", nblIsMetropolitanArea: "no", nblOtherStateHistoryMode: "changed",
       nblOtherStateEvents: [
@@ -421,7 +422,7 @@ describe("E3f-2 C — §7.1 오라클 행: raw → ⑭ → 판정·세액 (오�
       ],
     });
     const j = judge(raw);
-    expect([j.isNonBusinessLand, j.effectiveBusinessDays]).toEqual([false, 775]);
+    expect([j.isNonBusinessLand, j.effectiveBusinessDays]).toEqual([false, 776]);
     expect(j.warnings).toContain(NBL_STATE_HISTORY_BARE_DEMOLISHED_HOUSE_AREA_NOTICE);
     expect(j.warnings).not.toContain(NBL_STATE_HISTORY_BARE_DEMOLISHED_VACANT_HOUSE_UNCONFIRMED_NOTICE);
     expect(bare(raw)).toMatchObject({ temporaryStatusMonths: 6, temporaryStatusRemovedKind: "house" });

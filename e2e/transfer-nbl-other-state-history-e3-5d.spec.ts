@@ -4,7 +4,7 @@
  * NBL-STATE-HISTORY-E3-⑤ E3f-3 U-4 — 빈집정비 철거 빈집 부속토지의 «국가 등 공용·공공용 사용» 예외(「지방세법 시행령」 §103의2 2호 단서) 하위 4칸 — 화면 E2E.
  * 계획서: docs/01-plan/features/nbl-state-history-e3-5d-vacant-public-use.ui.plan.md §3 · §6 · 엔진 계획서 §6.1
  *
- *  E5-11a  K-7 시료(취득 2018-06-01 · 주택 철거 2021-06-02 · 구분 변경 2024-08-01 · 양도 2024-09-01) — 건축 외 용도 «예» + 빈집정비 «예» → 공용 사용 «예» → 유료 «예» → 개시일·종료일 · 창 154일 · 비사업용 520/2,283 · 세액 283,080,000 불변 · «아니오»는 221,730,000
+ *  E5-11a  K-7 시료(취득 2018-06-01 · 주택 철거 2021-06-02 · 구분 변경 2024-08-01 · 양도 2024-09-01) — 건축 외 용도 «예» + 빈집정비 «예» → 공용 사용 «예» → 유료 «예» → 개시일·종료일 · 창 154일 · 비사업용 520/2,284 · 세액 283,080,000 불변 · «아니오»는 221,730,000
  *  E5-11b  세액이 바뀌는 시료(취득 2023-03-01 · 철거 2024-03-01 · 구간 끝 2026-12-01 · 양도 2027-01-15 · 공용 2025-01-01 ~ 2026-12-01) — 304,920,000 → 239,370,000
  *  E5-11c  ⑧ 차단 + 필드 점프: 공용 사용·유료 미선택 · 개시일 빈칸 · **종료일 빈칸(구간 끝으로 읽지 않는다)** → 요청이 나가지 않고 그 칸으로 점프
  *  E5-11d  유료 «아니오»(무상) — 막지 않고 `demolished_other_use` 접힘 + 「비과세·면제 토지」 안내 · 계산 가능(비사업용)
@@ -140,7 +140,7 @@ async function answerUpper(page: Page, otherUse: "yes" | "no" = "yes") {
 const dateIn = (page: Page, which: "from" | "to") => page.getByTestId(facts(2, `publicuse-${which}`));
 
 test.describe("E3-⑤ E3f-3 U-4 — 빈집 부속토지 국가 등 공용·공공용 사용 예외 하위 4칸", () => {
-  test("E5-11a: K-7 — 하위 칸이 사슬 순서로 열린다 · 창 154일(공용 사용 기간으로 한정) · 비사업용 520/2,283 · 세액 283,080,000 불변(현행 접힘과 같음) · 건축 외 용도 «아니오»는 221,730,000", async ({ page }) => {
+  test("E5-11a: K-7 — 하위 칸이 사슬 순서로 열린다 · 창 154일(공용 사용 기간으로 한정) · 비사업용 520/2,284 · 세액 283,080,000 불변(현행 접힘과 같음) · 건축 외 용도 «아니오»는 221,730,000", async ({ page }) => {
     test.setTimeout(300_000);
     await seed(page, [landAsset(K7())], FORM_K7);
     await gotoHolding(page);
@@ -190,7 +190,7 @@ test.describe("E3-⑤ E3f-3 U-4 — 빈집 부속토지 국가 등 공용·공�
     const nbl = nblOf(r);
     console.log("[E5-11a 공용 2024-01-01~2024-07-01] 산출세액", taxOf(r), "사업용일수", nbl?.effectiveBusinessDays, "/", nbl?.totalOwnershipDays);
     expect(taxOf(r)).toBe(283_080_000);
-    expect([nbl?.effectiveBusinessDays, nbl?.totalOwnershipDays]).toEqual([520, 2283]);
+    expect([nbl?.effectiveBusinessDays, nbl?.totalOwnershipDays]).toEqual([520, 2284]);
     const iv = page.getByTestId("nbl-state-history-interval-2");
     await expect(iv).toContainText("별도합산(나대지 — 철거·멸실 근거 · 한시 기간 중 공용 사용 기간만)");
     await expect(iv).toContainText("한시 지위 인정 2024-01-01 ~ 2024-06-02(154일 · 한시 기간 3년)");
@@ -208,7 +208,7 @@ test.describe("E3-⑤ E3f-3 U-4 — 빈집 부속토지 국가 등 공용·공�
     expect(taxOf(no)).toBe(221_730_000);
   });
 
-  test("E5-11b: 세액이 바뀌는 시료(P-1) — 공용 사용 2025-01-01 ~ 2026-12-01 → 사업용 1,064/1,415 · 239,370,000(종전 접힘 304,920,000) · 공용 사용 «아니오»는 접힘 304,920,000", async ({ page }) => {
+  test("E5-11b: 세액이 바뀌는 시료(P-1) — 공용 사용 2025-01-01 ~ 2026-12-01 → 사업용 1,064/1,416 · 239,370,000(종전 접힘 304,920,000) · 공용 사용 «아니오»는 접힘 304,920,000", async ({ page }) => {
     test.setTimeout(300_000);
     await seed(page, [landAsset(P1())], FORM_P1);
     await gotoHolding(page);
@@ -225,10 +225,10 @@ test.describe("E3-⑤ E3f-3 U-4 — 빈집 부속토지 국가 등 공용·공�
     const nbl = nblOf(r);
     console.log("[E5-11b 공용 2025-01-01~2026-12-01] 산출세액", taxOf(r), "사업용일수", nbl?.effectiveBusinessDays, "/", nbl?.totalOwnershipDays);
     expect(taxOf(r)).toBe(239_370_000);
-    expect([nbl?.isNonBusinessLand, nbl?.effectiveBusinessDays, nbl?.totalOwnershipDays]).toEqual([false, 1064, 1415]);
+    expect([nbl?.isNonBusinessLand, nbl?.effectiveBusinessDays, nbl?.totalOwnershipDays]).toEqual([false, 1064, 1416]);
     await expect(page.getByText("사업용 토지 — 일반세율이 적용됩니다.")).toBeVisible();
 
-    // 대조: 공용 사용 «아니오»(유료·날짜 stale 값은 저장돼 있다) → 접힘(종전과 같음) 304,920,000 · 비사업용 365/1,415
+    // 대조: 공용 사용 «아니오»(유료·날짜 stale 값은 저장돼 있다) → 접힘(종전과 같음) 304,920,000 · 비사업용 365/1,416
     await seed(page, [landAsset(withClosing(P1(), PU_ALL_P1))], FORM_P1);
     await gotoHolding(page);
     await pick(page.getByTestId(facts(2, "publicuse-no")));

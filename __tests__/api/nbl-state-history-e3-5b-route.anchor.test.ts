@@ -135,7 +135,8 @@ describe("E3f-1b route — 출처 ①(이력의 철거 행 날짜) · K-17 철�
   });
 
   it("K-12a 9호 입력자 세액 불변: 접어도 9호 2년이 철거 후 구간을 덮는다 — B 198,210,000 · 일수 1,096(종전 1,826)", async () => {
-    const withBuilding = e35Tail("2020-01-01", "2024-01-01", "2019-01-01", { nblGracePeriods: [{ reasonCode: "demolition", anchorDate: "2020-01-01" }] });
+    // 건물 시작·철거·9호 앵커를 +1일(양도일 산입으로 직전 5년 창이 2019-01-02부터) — 표 K-12a와 같은 경계 시료(비사업 730 = 가목 한도 초과 아님)
+    const withBuilding = e35Tail("2020-01-02", "2024-01-01", "2019-01-02", { nblGracePeriods: [{ reasonCode: "demolition", anchorDate: "2020-01-02" }] });
     const r = await run(withBuilding);
     expect([r.status, r.nbl?.effectiveBusinessDays, r.result?.calculatedTax]).toEqual([200, 1096, E35_B]);
   });

@@ -180,7 +180,7 @@ describe("E3d-1 §6.1 구간 echo — 주택 구간 종류·배율 판정 근거
     expect(iv[1].buildingKind).toBeUndefined();
     expect(iv[2]).toMatchObject({ hasBuilding: true, buildingKind: "house", business: true });
     expect(iv[2].houseOutcome).toBeUndefined();
-    expect(iv.reduce((n, v) => n + v.days, 0)).toBe(3651);
+    expect(iv.reduce((n, v) => n + v.days, 0)).toBe(3652); // 소유기간 (취득일, 양도일] — 양도일 당일 포함
   });
 
   it("H3f: 정착 50㎡ → 허용 250 < 토지 500 → `exceeded`(초과 250㎡ · 접힘 — 사업 일수 0) · `exceeded`와 `unconfirmed`(H3e)는 같은 수", () => {
@@ -213,8 +213,8 @@ describe("E3d-1 Q-8 (가) · Q-5 (나) · 고지 — 초과 구간 뒤 9호 유�
     const j = judge(fromRaw(e3dARowRaw(r)));
     expect(j.warnings.filter((w) => w === NBL_STATE_HISTORY_HOUSE_EXCEEDED_NOTICE)).toHaveLength(1);
     expect(j.warnings.filter((w) => w === NBL_STATE_HISTORY_HOUSE_EXCEEDED_GRACE_NOTICE)).toHaveLength(1);
-    // 유예 731일이 사업용 구간(꼬리 365)에 합집합 — 하나도 이중 계상되지 않는다: 365 + 731 = 1,096
-    expect(j.effectiveBusinessDays).toBe(1096);
+    // 유예 731일이 사업용 구간(꼬리 366 — 양도일 당일 포함)에 합집합 — 하나도 이중 계상되지 않는다: 366 + 731 = 1,097
+    expect(j.effectiveBusinessDays).toBe(1097);
     expect(j.gracePeriodDays).toBe(731);
     // 초과가 없으면(H3d) 이 고지는 없다
     expect(judge(fromRaw(e3dARowRaw(row("H3d")))).warnings).not.toContain(NBL_STATE_HISTORY_HOUSE_EXCEEDED_GRACE_NOTICE);

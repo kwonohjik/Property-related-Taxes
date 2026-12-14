@@ -52,9 +52,9 @@ describe("⑭ buildHouseholdHousePeriods", () => {
     expect(buildHouseholdHousePeriods({}, "vacant_lot_1household", tDate, parse)).toBeUndefined();
     expect(buildHouseholdHousePeriods(a([]), "vacant_lot_1household", tDate, parse)).toBeUndefined();
   });
-  it("종료일 빈칸 = 양도일(D-7) · 명시 종료일은 그대로 · 시작일을 읽을 수 없는 행은 건너뛴다", () => {
+  it("종료일 빈칸 = 양도일까지(D-7 — 양도일 당일 포함이라 반열린 끝은 양도일 다음날) · 명시 종료일은 그대로 · 시작일을 읽을 수 없는 행은 건너뛴다", () => {
     const out = buildHouseholdHousePeriods(a([{ startDate: "2020-01-01" }, { startDate: "2018-01-01", endDate: "2019-01-01" }, { startDate: "" }, { startDate: "zz" }]), "vacant_lot_1household", tDate, parse)!;
-    expect(out.map((p) => [p.start.toISOString().slice(0, 10), p.end.toISOString().slice(0, 10)])).toEqual([["2020-01-01", "2024-01-01"], ["2018-01-01", "2019-01-01"]]);
+    expect(out.map((p) => [p.start.toISOString().slice(0, 10), p.end.toISOString().slice(0, 10)])).toEqual([["2020-01-01", "2024-01-02"], ["2018-01-01", "2019-01-01"]]);
   });
 });
 

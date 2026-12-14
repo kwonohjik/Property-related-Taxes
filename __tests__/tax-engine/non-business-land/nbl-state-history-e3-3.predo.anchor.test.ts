@@ -76,9 +76,10 @@ describe("E3d-0 Anchor 1 — §6.1 A 행: 판정 · 일수 (일 단위 정답표
     expect(res.ownershipBucket).toBe(r.expect.bucket);
   });
 
-  it("M15 핵심 수치: 사업 214 · 직전5년 비사업 1,612 > 730 · 직전3년 비사업 881 > 365 · 총 비사업 3,437 > 1,460 (가·나·다 모두 충족 = 비사업용)", () => {
+  it("M15 핵심 수치: 사업 215(양도일 포함) · 직전5년 비사업 1,611 > 730 · 직전3년 비사업 880 > 365 · 총 비사업 3,437 > 1,460 (가·나·다 모두 충족 = 비사업용)", () => {
     const r = evalHouseRow(row("M15"));
-    expect([r.nonBizInWindow5, r.nonBizInWindow3, r.nonBizTotal]).toEqual([1612, 881, 3437]);
+    // 직전 5년 창 2019-01-02~2024-01-01(1,826일) − 사업 215 = 1,611 · 직전 3년 창 2021-01-02~2024-01-01(1,095일) − 215 = 880 · 소유 3,652 − 215 = 3,437
+    expect([r.nonBizInWindow5, r.nonBizInWindow3, r.nonBizTotal]).toEqual([1611, 880, 3437]);
   });
 
   it("경계쌍: 나목 365/366(M8a/M8b) · 윤일 낀 창 731/730(M8c) — 한 쌍은 판정이 갈린다", () => {

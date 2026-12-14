@@ -255,9 +255,9 @@ describe("E3f-1a C — 빈집 3년 셀 고지 (K-23 4축 경계 쌍)", () => {
 });
 
 describe("E3f-1a D — 판정·세액 불변: 셀 고지는 고지 한 줄만 더한다", () => {
-  it("K-7 시료(+9호 · 셀) — 고지를 빼면 입력만 달리한 셀 밖(철거 2022-06-02) 시료와 같은 구조 · 판정·일수는 현행(비사업용 1,096/2,283)", () => {
+  it("K-7 시료(+9호 · 셀) — 고지를 빼면 입력만 달리한 셀 밖(철거 2022-06-02) 시료와 같은 구조 · 판정·일수는 현행(비사업용 1,096/2,284)", () => {
     const j = judge(fromRaw(e35VacantCell({ nblGracePeriods: [{ reasonCode: "demolition", anchorDate: "2021-06-02" }] })));
-    expect([j.isNonBusinessLand, j.effectiveBusinessDays, j.totalOwnershipDays]).toEqual([true, 1096, 2283]);
+    expect([j.isNonBusinessLand, j.effectiveBusinessDays, j.totalOwnershipDays]).toEqual([true, 1096, 2284]);
     expect(j.warnings.filter((w) => w === NBL_PTAX_DEMOLISHED_VACANT_HOUSE_3Y_NOTICE)).toHaveLength(1);
   });
 

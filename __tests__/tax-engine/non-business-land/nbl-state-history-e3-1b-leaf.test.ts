@@ -12,6 +12,7 @@ import { it } from "vitest";
 import { expect } from "vitest";
 import { E3B_ROWS, type E3bRow } from "@/__tests__/tax-engine/_helpers/nbl-state-history-e3-1b-table";
 import { dayDate } from "@/__tests__/tax-engine/_helpers/nbl-state-history-day-table";
+import { nextDay } from "@/__tests__/tax-engine/_helpers/nbl-state-history-day-table";
 import { deriveOtherLandStateIntervals } from "@/lib/tax-engine/non-business-land/other-land-state-history";
 import { eventBasisOptions } from "@/lib/tax-engine/non-business-land/other-land-state-history";
 import { eventCarriesTaxTypeBefore } from "@/lib/tax-engine/non-business-land/other-land-state-history";
@@ -44,7 +45,13 @@ function tailOf(row: E3bRow) {
 }
 
 function derive(row: E3bRow) {
-  return deriveOtherLandStateIntervals(eventsOf(row), getOwnershipStart(dayDate(row.acq ?? "2014-01-01")), dayDate(row.transfer ?? T), tailOf(row));
+  return deriveOtherLandStateIntervals(eventsOf(row), getOwnershipStart(dayDate(row.acq ?? "2014-01-01")), nextDay(row.transfer ?? T), tailOf(row));
+}
+
+/** 표 `biz`의 «양도일까지»(`end === transfer`)는 양도일 당일 포함 — 반열린 끝으로는 양도일 다음날이다. */
+function bizOf(row: E3bRow): Array<readonly [string, string]> {
+  const transfer = row.transfer ?? T;
+  return row.biz.map(([a, b]) => [a, b === transfer ? iso(nextDay(transfer)) : b] as const);
 }
 
 /** core(꼬리) 사업용: 건축물 있음 + 비종합합산, 또는 나대지 + 비종합합산 + V1-A 근거 수용(공지상태). */
@@ -72,7 +79,7 @@ describe("E3b-1 leaf — R1~R19(+변형): 사건 → 구간 → 사업용 구간
     expect(days.reduce((s, x) => s + x, 0)).toBe(row.expect.total);
     for (const d of days) expect(d).toBeGreaterThan(0);
     const biz = stateHistoryBusinessIntervals(intervals, { isBusiness: coreBusinessOf(row) }).map((p) => [iso(p.start), iso(p.end)] as const);
-    expect(normalize(biz)).toEqual(normalize(row.biz));
+    expect(normalize(biz)).toEqual(normalize(bizOf(row)));
   });
 });
 

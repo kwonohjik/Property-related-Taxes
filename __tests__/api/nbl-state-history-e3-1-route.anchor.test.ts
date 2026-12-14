@@ -165,7 +165,7 @@ describe("E3-1a ⑫ — 직접 API 계약: 신규 종류는 400이 아니고(P-E
   it("⑫ 하한 규칙 없음(P-E3-7): 취득일 이전 구분 변경도 400이 아니다 — 엔진이 클립(T11b)", async () => {
     const r = await runRow(row("T11b"));
     expect(r.status, errorText(r).slice(0, 300)).toBe(200);
-    expect([r.nbl?.isNonBusinessLand, r.nbl?.effectiveBusinessDays, r.nbl?.totalOwnershipDays]).toEqual([true, 0, 486]);
+    expect([r.nbl?.isNonBusinessLand, r.nbl?.effectiveBusinessDays, r.nbl?.totalOwnershipDays]).toEqual([true, 0, 487]);
   });
 
   it("변경 직전 구분은 enum — 허용값 밖은 400(침묵 strip이 아니다) · `\"\"`(모름)은 200", async () => {
@@ -200,7 +200,7 @@ describe("E3-1a route 관통 — 다건·축 B 지분 입구", () => {
     }
   });
 
-  it("축 B 지분(컴패니언 raw): 구분 변경 사건은 땅 사실(첫 카드), 소유기간은 지분 취득일 — 지분1(2014) 3,072/3,651 사업용 · 지분2(2020-01-01) 881/1,460 사업용", async () => {
+  it("축 B 지분(컴패니언 raw): 구분 변경 사건은 땅 사실(첫 카드), 소유기간은 지분 취득일 — 지분1(2014) 3,072/3,652 사업용 · 지분2(2020-01-01) 881/1,461 사업용", async () => {
     const T1 = row("T1");
     const f = createDefaultTransferFormData();
     f.transferDate = "2024-01-01";
@@ -222,8 +222,8 @@ describe("E3-1a route 관통 — 다건·축 B 지분 입구", () => {
     const details = (json.data.aggregated.properties as Loose[]).map((p) => p.nonBusinessLandJudgmentDetail);
     expect(details.map((d) => d?.periodEvaluation?.basis)).toEqual(["state_history", "state_history"]);
     expect(details.map((d) => [d?.isNonBusinessLand, d?.effectiveBusinessDays, d?.totalOwnershipDays])).toEqual([
-      [false, 3072, 3651],
-      [false, 881, 1460],
+      [false, 3072, 3652],
+      [false, 881, 1461],
     ]);
   });
 });

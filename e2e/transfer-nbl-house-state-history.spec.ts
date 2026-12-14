@@ -184,8 +184,8 @@ test.describe("주택부수토지 소유기간 중 주택 신축·멸실 이력(
     await expect(page.getByTestId("nbl-state-history-at-transfer")).toContainText("양도일 현재 주택: 있음");
     await expect(page.getByTestId("nbl-state-history-preview-row-0")).toContainText("2014-01-02 ~ 2023-05-31");
     await expect(page.getByTestId("nbl-state-history-preview-row-0")).toContainText("없음(나대지)");
-    await expect(page.getByTestId("nbl-state-history-preview-row-1")).toContainText("2023-06-01 ~ 2023-12-31");
-    await expect(page.getByTestId("nbl-state-history-preview-total")).toContainText("3,651일");
+    await expect(page.getByTestId("nbl-state-history-preview-row-1")).toContainText("2023-06-01 ~ 2024-01-01");
+    await expect(page.getByTestId("nbl-state-history-preview-total")).toContainText("3,652일");
     // 입력 화면 고지 = 엔진 상수 단일 소스
     await expect(page.getByTestId("nbl-state-history-applied-notice")).toHaveText(NBL_STATE_HISTORY_HOUSING_APPLIED_NOTICE);
     await expect(page.getByTestId("nbl-state-history-daywise-notice")).toHaveText(NBL_STATE_HISTORY_DAYWISE_NO_RULING_NOTICE);
@@ -209,8 +209,8 @@ test.describe("주택부수토지 소유기간 중 주택 신축·멸실 이력(
     await expect(page.getByText(NBL_STATE_HISTORY_HOUSING_APPLIED_NOTICE).first()).toBeVisible();
     const n = nblOf(on);
     expect(n?.periodEvaluation?.basis).toBe("state_history");
-    expect(n?.effectiveBusinessDays).toBe(214); // 엔진 표 M15
-    expect(n?.totalOwnershipDays).toBe(3651);
+    expect(n?.effectiveBusinessDays).toBe(215); // 엔진 표 M15 (양도일 산입)
+    expect(n?.totalOwnershipDays).toBe(3652);
     console.log("[E1 M15] 산출세액", taxOf(on), "차액", taxOf(on) - baseTax);
     expect(taxOf(on) - baseTax, "과소 해소: 같은 세율표에서 전량 비사업용 − 전량 사업용").toBe(SWING);
   });
@@ -356,7 +356,7 @@ test.describe("주택부수토지 소유기간 중 주택 신축·멸실 이력(
     ]);
     const nw = nblOf(within);
     expect(nw?.isNonBusinessLand).toBe(true); // 엔진 표 H3c — 총 비사업 2,557 > 1,460
-    expect(nw?.effectiveBusinessDays).toBe(1094);
+    expect(nw?.effectiveBusinessDays).toBe(1095);
     const iv0 = nw?.periodEvaluation?.stateHistory?.intervals?.[0];
     expect(iv0).toMatchObject({ buildingKind: "house", houseOutcome: "within" });
     expect(iv0?.houseCheck).toMatchObject({ footprint: 100, allowedArea: 500, landArea: 500 });
@@ -378,7 +378,7 @@ test.describe("주택부수토지 소유기간 중 주택 신축·멸실 이력(
     const exceeded = await calc(page);
     expect(exceeded.status, JSON.stringify(exceeded.json).slice(0, 300)).toBe(200);
     const ne = nblOf(exceeded);
-    expect(ne?.effectiveBusinessDays).toBe(365); // 엔진 표 H3f
+    expect(ne?.effectiveBusinessDays).toBe(366); // 엔진 표 H3f (양도일 산입)
     expect(ne?.periodEvaluation?.stateHistory?.intervals?.[0]).toMatchObject({ houseOutcome: "exceeded" });
     await expect(intervalRow(page, 0)).toContainText("초과 250㎡");
     await expect(page.getByText(NBL_STATE_HISTORY_HOUSE_EXCEEDED_NOTICE).first()).toBeVisible();

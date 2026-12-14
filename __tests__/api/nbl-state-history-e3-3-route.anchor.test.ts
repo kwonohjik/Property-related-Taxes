@@ -107,10 +107,10 @@ describe("E3d-1 route 관통 — 엔진 계획서 §6.1 A 행(단건): 입력 �
     if (r.expect.nonBusiness) expect(res.nbl?.surcharge?.nonBusinessAreaRatio).toBe(1); // T-1
   });
 
-  it("⑫ 칸 도달 가드(Y-8 — TS 미감지): H3b는 철거 전 정착면적 100(이내)이 서버에 닿아야 사업용(2,770/3,651)이다 — Zod가 `houseFootprintBefore`를 strip하면 구옥 구간이 «모름»으로 접혀 N이 된다", async () => {
+  it("⑫ 칸 도달 가드(Y-8 — TS 미감지): H3b는 철거 전 정착면적 100(이내)이 서버에 닿아야 사업용(2,771/3,652)이다 — Zod가 `houseFootprintBefore`를 strip하면 구옥 구간이 «모름»으로 접혀 N이 된다", async () => {
     const res = await runRow(row("H3b"));
     expect(res.nbl?.isNonBusinessLand).toBe(false);
-    expect(res.nbl?.effectiveBusinessDays).toBe(2770);
+    expect(res.nbl?.effectiveBusinessDays).toBe(2771);
     const iv = res.nbl?.periodEvaluation?.stateHistory?.intervals as Loose[];
     expect(iv[0]).toMatchObject({ buildingKind: "house", houseOutcome: "within", business: true });
     expect(iv[0].houseCheck).toMatchObject({ footprint: 100, allowedArea: 500, landArea: 500 });

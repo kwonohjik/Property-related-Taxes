@@ -131,10 +131,10 @@ test.describe("기타토지 소유기간 중 건축물 이력 — 풀플로우",
     await expect(page.getByTestId("nbl-other-state-event-0-ptax-separate")).toBeChecked();
     await expect(page.getByTestId("nbl-other-state-event-0-ptax-unknown-notice")).toHaveCount(0);
 
-    // 미리보기 = 엔진 leaf 구간(취득일 다음날 ~ 철거 전날 · 철거일 ~ 양도일 전날)
+    // 미리보기 = 엔진 leaf 구간(취득일 다음날 ~ 철거 전날 · 철거일 ~ 양도일)
     await expect(page.getByTestId("nbl-state-history-preview-row-0")).toContainText("1997-02-04 ~ 2020-12-31");
     await expect(page.getByTestId("nbl-state-history-preview-row-0")).toContainText("별도합산(선언)");
-    await expect(page.getByTestId("nbl-state-history-preview-row-1")).toContainText("2021-01-01 ~ 2026-02-17");
+    await expect(page.getByTestId("nbl-state-history-preview-row-1")).toContainText("2021-01-01 ~ 2026-02-18");
     await expect(page.getByTestId("nbl-state-history-preview-total")).toContainText("= 소유기간");
 
     const raw = await calculate(page);

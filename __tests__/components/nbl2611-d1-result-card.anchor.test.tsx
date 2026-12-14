@@ -58,7 +58,7 @@ describe("기타토지 수입금액비율 — 당해 사업개시일 판정 echo
     const { getByTestId } = render(<NonBusinessLandResultCard judgment={j} />);
     const t = getByTestId("nbl-period-revenue-start-judged-notice").textContent ?? "";
     expect(t).toContain("2024-03-01");
-    expect(t).toContain("121일");
+    expect(t).toContain("122일");
     expect(t).toContain("충족하지 않습니다");
   });
 
