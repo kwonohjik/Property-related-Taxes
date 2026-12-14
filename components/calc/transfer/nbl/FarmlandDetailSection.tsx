@@ -5,6 +5,7 @@ import { SectionHeader } from "@/components/calc/shared/SectionHeader";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { FarmlandSickRentalPeriods } from "./FarmlandSickRentalPeriods";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { BusinessUsePeriodsInput } from "./shared/BusinessUsePeriodsInput";
 import { InheritanceWithin3YearsNotice } from "./shared/InheritanceWithin3YearsNotice";
@@ -194,7 +195,10 @@ export function FarmlandDetailSection({
         description="질병·고령·징집·취학·공직취임 등 부득이한 사유로 자경할 수 없어 임대한 농지입니다. 요건과 이 계산기의 처리는 아래 설명을 보세요."
         checked={asset.nblFarmlandIsSickElderlyRental}
         onCheckedChange={(v) => onAssetChange({ nblFarmlandIsSickElderlyRental: v })}
-      />
+      >
+        {/* 켰을 때만 마운트 — ⑧·⑫·④와 같은 술어(농지 ∧ 토글). 「해당기간」만 의제하므로 임대 기간을 받는다. */}
+        <FarmlandSickRentalPeriods asset={asset} onAssetChange={onAssetChange} />
+      </ToggleCard>
       {/* 150자 넘는 설명은 접힘 카드로 둔다(hint-length-policy) — 인쇄 시에는 본문이 자동 노출된다. */}
       <CollapsibleHintCard tone="sky" summary="부득이한 사유 임대 의제 — 요건·제출 서류와 이 계산기의 처리">
         <ul className="list-disc space-y-1 pl-4">
@@ -208,7 +212,7 @@ export function FarmlandDetailSection({
             이 계산기는 두 요건을 확인하지 않고 켠 대로 적용하니 직접 확인하세요. 양도소득세 과세표준 신고기한 내에 신청서와 사유 증빙서류를 제출해야 하며(같은 조 ⑦, 「소득세법 시행규칙」 §83의3④), 제출 여부도 확인하지 않습니다.
           </li>
           <li>
-            켜면 보유 기간 전체를 사업용으로 보고 기간기준을 다시 재는데, 집행기준은 「해당기간」만 비사업용 토지로 보지 않는다고 하므로 의제 범위는 확인 필요입니다.
+            켜면 위에 입력한 임대 기간만 사업용으로 보고 기간기준을 다시 잽니다(집행기준 「해당기간」). 입력하지 않은 기간(임대가 끝난 뒤 방치한 기간 등)은 의제하지 않습니다. 임대 시작일을 사유 발생일로 보는지는 확인 필요입니다.
           </li>
           <li>
             「그 밖의 부득이한 사유」는 시행규칙 §83의3③이 「농지법 시행령」 §24①2호를 인용하나 현행 호수와 맞는지도 확인 필요입니다.

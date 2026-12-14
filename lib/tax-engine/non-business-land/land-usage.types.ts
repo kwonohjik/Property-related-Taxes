@@ -303,6 +303,13 @@ export interface FarmlandDeemingInput {
   isPublicProjectUse?: boolean;
   isSickElderlyRental?: boolean;
   /**
+   * §168의8③7호 — 부득이한 사유로 자경하지 못하고 임대·사용대한 **기간**(집행기준 104의3-168의8-7 「해당기간」).
+   * 토글(`isSickElderlyRental`)이 켜져 있을 때만 읽고, 이 구간만 사업용 기간으로 센다(보유 전 기간을 의제하지 않는다).
+   * 토글이 켜졌는데 구간이 없으면 7호를 적용하지 않는다(자동으로 전 기간을 채우지 않는다).
+   * 구간은 `businessUsePeriods`와 같이 [시작일, 종료일) — `end === 양도일`이면 양도일 당일까지 센다(period-math `extendThroughTransfer`).
+   */
+  sickElderlyRentalPeriods?: DateInterval[];
+  /**
    * §168의8③2호 — 상속받은 농지의 상속개시일. 매퍼가 취득원인·취득일에서 정한다(상속인이 아닌 수유자는 비운다 —
    * 기준-2019-법령해석재산-0324). 상속개시일부터 3년을 사업용 기간으로 센다(`threeYearsFrom`).
    */
