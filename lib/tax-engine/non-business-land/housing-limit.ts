@@ -18,7 +18,7 @@ import type { ZoneType } from "./types";
 
 /** 수도권 여부 미제공 시의 보수적 기본값(수도권) 경고 — `judgeHousingLand`가 싣는 문구(바이트 동일). */
 export const HOUSING_METRO_DEFAULTED_WARNING =
-  "수도권 여부(isMetropolitanArea) 미제공 — 보수적 기본값(수도권)으로 배율 산정. 수도권 여부를 명시하면 정확한 배율이 적용됩니다.";
+  "수도권 여부 미제공 — 보수적 기본값(수도권)으로 배율 산정. 수도권 여부를 명시하면 정확한 배율이 적용됩니다.";
 
 export interface HousingLimitInput {
   zoneType: ZoneType;

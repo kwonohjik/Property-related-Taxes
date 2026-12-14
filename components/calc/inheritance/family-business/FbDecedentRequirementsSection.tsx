@@ -224,7 +224,7 @@ export function FbDecedentRequirementsSection({
           {openShare && (
             <div className="mt-1.5 space-y-1" data-testid="fb-override-decedent-share">
               <p className="text-micro text-muted-foreground">
-                계속 보유 확인 후 수동 보정. undefined로 되돌리면 자동판정으로 복귀합니다.
+                계속 보유 확인 후 수동 보정. 「자동 복귀」를 누르면 자동판정으로 돌아갑니다.
               </p>
               <div className="flex gap-2">
                 <button
@@ -314,7 +314,7 @@ export function FbDecedentRequirementsSection({
           {openCEO && (
             <div className="mt-1.5 space-y-1" data-testid="fb-override-decedent-ceo">
               <p className="text-micro text-muted-foreground">
-                2호(10년 승계 계속재직) 해당 또는 자동과 다른 경우. undefined로 되돌리면 자동판정으로 복귀합니다.
+                2호(10년 승계 계속재직) 해당 또는 자동과 다른 경우. 「자동 복귀」를 누르면 자동판정으로 돌아갑니다.
               </p>
               <div className="flex gap-2">
                 <button

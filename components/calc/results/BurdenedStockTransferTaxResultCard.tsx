@@ -208,7 +208,7 @@ function SingleStockTransferResultCard({
             </p>
           )}
           <p className="text-amber-700 dark:text-amber-400">
-            ※ 부담부증여(장외양도) — isOnMarketTransaction=false 고정 (§94①3가목2)
+            ※ 부담부증여(장외양도) — 장내 거래가 아닌 것으로 고정 (§94①3가목2)
           </p>
       </div>
     </div>

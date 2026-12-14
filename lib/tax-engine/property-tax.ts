@@ -431,7 +431,7 @@ export function calculatePropertyTax(
     case "building": {
       if (!input.buildingType) {
         warnings.push(
-          "건축물 유형(buildingType)이 입력되지 않아 일반 세율(0.25%)을 적용합니다.",
+          "건축물 유형이 입력되지 않아 일반 세율(0.25%)을 적용합니다.",
         );
       }
       const buildingResult = calcBuildingTax(taxBase, input.buildingType);

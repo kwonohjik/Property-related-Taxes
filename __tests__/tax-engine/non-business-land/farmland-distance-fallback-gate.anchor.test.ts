@@ -23,7 +23,7 @@
  * 전 보유기간을 재촌으로 간주할 근거가 없다. 저장소 정책(「자동 안분 fallback 금지」)과도 충돌한다.
  *
  * ⇒ 게이트를 「`residenceHistories`가 **아예 없을 때**」로 좁힌다. 그래야 `farmland.ts`의
- *   경고 문구(「주거 이력 미입력 — legacy 거리 스냅샷 fallback 사용」)와도 일치한다.
+ *   경고 문구(「주거 이력이 입력되지 않아 농지와 거주지 사이 거리 입력값으로 판정했습니다」)와도 일치한다.
  */
 import { describe, it, expect } from "vitest";
 import { judgeFarmland } from "@/lib/tax-engine/non-business-land/farmland";
@@ -79,13 +79,13 @@ describe("[U1-02] 거리 스냅샷 fallback 게이트", () => {
       }),
       RULES,
     );
-    expect((r.warnings ?? []).some((w) => w.includes("주거 이력 미입력"))).toBe(false);
+    expect((r.warnings ?? []).some((w) => w.includes("주거 이력이 입력되지 않아"))).toBe(false);
   });
 
   it("이력이 아예 없으면 종전대로 거리 fallback (legacy 호환 — 과차단 방지)", () => {
     const r = judgeFarmland(farm({ farmerResidenceDistance: 5 }), RULES);
     expect(r.isBusiness).toBe(true);
-    expect((r.warnings ?? []).some((w) => w.includes("주거 이력 미입력"))).toBe(true);
+    expect((r.warnings ?? []).some((w) => w.includes("주거 이력이 입력되지 않아"))).toBe(true);
   });
 
   it("빈 배열도 「없음」으로 본다 (UI가 행을 모두 지운 경우)", () => {

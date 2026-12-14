@@ -184,7 +184,7 @@ export function apportionBundledSale(
     }
     if (totalAcquisitionPrice !== undefined) {
       warnings.push(
-        "fixedAcquisitionPrice가 지정된 자산이 있어 totalAcquisitionPrice는 무시됩니다",
+        "자산별 취득가액이 지정된 자산이 있어 취득가액 총액은 무시됩니다",
       );
     }
   } else if (totalAcquisitionPrice !== undefined && totalAcquisitionPrice > 0) {

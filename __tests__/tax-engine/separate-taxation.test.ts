@@ -289,7 +289,7 @@ describe("P5-12: 중과 분리과세 (4%) — 대중제 배제 포함", () => {
 
     expect(result.isApplicable).toBe(false);
     expect(result.warnings.length).toBeGreaterThan(0);
-    expect(result.warnings[0]).toContain("golfCourseType");
+    expect(result.warnings[0]).toContain("골프장 유형이 입력되지 않았습니다");
   });
 
   it("TC-13: 고급오락장 → 4%, legalBasis = HEAVY_ENTERTAINMENT", () => {

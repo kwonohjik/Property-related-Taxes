@@ -274,7 +274,7 @@ export function evaluateOtherUnlistedHolding(h: OtherUnlistedHolding): OtherUnli
   // 시가·취득가액 둘 다 미입력
   warnings.push({
     reason: "no_method_available",
-    message: "marketValue·movingAverageAcquisitionValue 모두 미입력 — 평가 불가",
+    message: "시가와 이동평균법 취득가액이 모두 입력되지 않아 평가할 수 없습니다",
   });
   return {
     rowId: h.rowId,

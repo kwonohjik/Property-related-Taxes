@@ -563,7 +563,7 @@ function CollateralLeaseFields({
               })
             }
             disabled={!hasCohabitantChild}
-            disabledReason="상속인 구성(Step 0)에서 자녀의 동거(isCohabitant) 여부를 먼저 설정하세요."
+            disabledReason="상속인 구성(Step 0)에서 자녀의 동거 여부를 먼저 설정하세요."
           >
             {/* §23의2 자산 유형 선택 — 1+1·분양권 미적용 게이트 (CV-1: 미선택 경고) */}
             <div className="pt-1" data-testid={`cohabit-right-type-${item.id}`}>

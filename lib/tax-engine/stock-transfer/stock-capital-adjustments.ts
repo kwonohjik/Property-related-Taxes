@@ -71,7 +71,7 @@ export function adjustShareCountAndCost(
       baseTotalCost,
       adjustedPerShareCost: 0,
       applied,
-      warnings: ["baseShareCount <= 0 — 자본조정 미적용"],
+      warnings: ["기준 주식 수가 0 이하라 자본조정을 적용하지 않았습니다"],
       appliedRules,
     };
   }

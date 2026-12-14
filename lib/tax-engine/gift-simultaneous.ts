@@ -260,7 +260,7 @@ function mergeSameDonorGroupGifts(gifts: GiftTaxInput[]): MergeResult {
     );
     if (hasDifferentPriorUsed) {
       mergeWarnings.push(
-        `동일인(그룹 ${group}) 건들의 priorUsedDeduction이 서로 다릅니다. 최댓값(${maxPriorUsed.toLocaleString("ko-KR")})을 사용합니다.`,
+        `동일인(그룹 ${group}) 건들의 기사용 공제액이 서로 다릅니다. 최댓값(${maxPriorUsed.toLocaleString("ko-KR")})을 사용합니다.`,
       );
     }
 

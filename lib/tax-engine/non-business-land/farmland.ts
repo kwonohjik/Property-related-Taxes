@@ -185,7 +185,7 @@ export function judgeFarmland(
    * 관계로 판정되어야 하며, 입력되지 않은 과거 스냅샷으로 대체할 근거가 없다
    * (「자동 안분 fallback 금지」 정책과도 충돌).
    *
-   * ⇒ 「이력 자체가 없을 때」로 좁힌다. 아래 경고 문구(「주거 이력 미입력」)와도 이제 일치한다.
+   * ⇒ 「이력 자체가 없을 때」로 좁힌다. 아래 경고 문구(「주거 이력이 입력되지 않아 …」)와도 이제 일치한다.
    */
   const hasResidenceHistory = (input.ownerProfile?.residenceHistories?.length ?? 0) > 0;
   const fallbackResidence = !hasResidenceHistory
@@ -198,7 +198,7 @@ export function judgeFarmland(
     : [];
 
   if (fallbackResidence.length > 0) {
-    warnings.push("주거 이력 미입력 — legacy 거리 스냅샷 fallback 사용");
+    warnings.push("주거 이력이 입력되지 않아 농지와 거주지 사이 거리 입력값으로 판정했습니다");
   }
 
   const residencePeriods =

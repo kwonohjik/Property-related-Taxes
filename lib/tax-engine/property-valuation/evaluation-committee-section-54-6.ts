@@ -174,7 +174,7 @@ export function applyEvaluationCommittee(
   if (input.method === "other" && (!input.methodNotes || input.methodNotes.trim() === "")) {
     warnings.push({
       reason: "other_method_missing_notes",
-      message: "method=\"other\" 선택 시 methodNotes(평가법 사유) 필수 — §49의2⑤2호",
+      message: "평가방법을 「기타」로 선택하면 평가법 사유를 입력해야 합니다 — §49의2⑤2호",
     });
   }
 

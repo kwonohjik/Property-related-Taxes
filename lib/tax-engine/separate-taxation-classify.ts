@@ -572,7 +572,7 @@ export function classifyHeavy(
   if (input.isGolfCourse) {
     if (!input.golfCourseType) {
       warnings.push(
-        "골프장 유형(golfCourseType)이 입력되지 않았습니다. " +
+        "골프장 유형이 입력되지 않았습니다. " +
         "회원제(4% 중과)·대중제(배제)·간이(배제)를 확인하여 입력하세요. " +
         "현재는 중과를 적용하지 않습니다.",
       );
