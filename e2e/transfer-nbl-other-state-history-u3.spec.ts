@@ -9,7 +9,7 @@
  *  2) E3 질문 «모름»: body `unknown` · 현행 판정 유지 + 확인 필요 고지(사건 행 없음).
  *  3) E4 ⑧ 오류 3종을 화면 입력으로 재현 — ① 바뀐 적 있음 + 사건 0건 ② 같은 날·역순 ③ 소유 시작 전·양도일 이후 — 메시지 + 그 행의 칸으로 포커스(필드 점프). 고치면 계산이 진행된다.
  *  4) E5 축 B 지분: 질문은 첫 카드에만 · 하한일 = 번들 최이른 취득일(첫 카드가 가장 이르지 않아도) → 이른 날은 막고, 첫 카드 취득일보다 이르지만 번들 하한 이후인 날은 통과·400 아님.
- *  5) 일 단위 임계선 쌍(엔진 계획서 §6 M8a/M8b — 취득 2014-01-01 · 양도 2024-01-01): 준공 2022-01-01 → 사업용(사업 730), 2022-01-02 → 비사업용(사업 729). 하루 차이로 판정이 갈린다.
+ *  5) 일 단위 임계선 쌍(엔진 계획서 §6 M8a/M8b — 취득 2014-01-01 · 양도 2024-01-01): 준공 2022-01-02 → 사업용(사업 730), 2022-01-03 → 비사업용(사업 729) — 양도일 산입으로 준공일을 +1일. 하루 차이로 판정이 갈린다.
  *  6) UV-8 인쇄: «계산 결과 선택 출력»에서 「전체 선택」 → print 미디어 → 구간표·기준 풀이가 보이고 잘리지 않는다.
  *
  * 폼은 sessionStorage로 시드한다(입력 화면 풀플로우는 `transfer-nbl-other-state-history.spec.ts`가 검증). 사건 행은 화면에서 입력한다.
@@ -25,7 +25,7 @@ import { makeDefaultAsset } from "../lib/stores/calc-wizard-asset-factory";
 type Resp = { status: number; req: Record<string, any>; json: Record<string, any> };
 
 const BASE_FORM = { transferDate: "2024-01-01", filingDate: "2024-03-31", contractTotalPrice: "1000000000" };
-/** 기타토지 정밀 판정 ON · 취득 2014-01-01(소유 3,651일) · 양도 2024-01-01 — 엔진 계획서 §6 공통 시료. 질문(모드)은 비워 둔다(화면에서 답한다). */
+/** 기타토지 정밀 판정 ON · 취득 2014-01-01(소유 3,652일 — 양도일 산입) · 양도 2024-01-01 — 엔진 계획서 §6 공통 시료. 질문(모드)은 비워 둔다(화면에서 답한다). */
 const LAND = {
   assetKind: "land", acquisitionArea: "1000", transferArea: "1000", addressJibun: "서울 강남구 테스트동 1",
   acquisitionCause: "purchase", acquisitionDate: "2014-01-01", fixedAcquisitionPrice: "300000000", actualSalePrice: "1000000000", standardPriceAtTransfer: "500000000",
@@ -151,7 +151,7 @@ test.describe("기타토지 건축물 이력 U3 — 입력 → 계산 → 결과
     await addEvent(page, "built", "2023-06-01");
     await expect(page.getByTestId("nbl-state-history-at-transfer")).toContainText("양도일 현재 건축물: 있음");
     await expect(page.getByTestId("nbl-state-history-preview-row-0")).toContainText("2014-01-02 ~ 2023-05-31");
-    await expect(page.getByTestId("nbl-state-history-preview-row-1")).toContainText("2023-06-01 ~ 2023-12-31");
+    await expect(page.getByTestId("nbl-state-history-preview-row-1")).toContainText("2023-06-01 ~ 2024-01-01");
 
     const r = await calc(page);
     expect(r.status, JSON.stringify(r.json).slice(0, 300)).toBe(200);
@@ -165,12 +165,12 @@ test.describe("기타토지 건축물 이력 U3 — 입력 → 계산 → 결과
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(0)).toContainText("2014-01-02 ~ 2023-05-31");
     await expect(rows.nth(0)).toContainText("없음");
-    await expect(rows.nth(1)).toContainText("2023-06-01 ~ 2023-12-31");
+    await expect(rows.nth(1)).toContainText("2023-06-01 ~ 2024-01-01");
     await expect(rows.nth(1)).toContainText("있음");
-    // 엔진 계획서 §6 M6 — 사업 214일 / 소유 3,651일(가·나·다목 모두 충족 → 비사업용)
+    // 엔진 계획서 §6 M6 — 사업 215일 / 소유 3,652일 — 양도일 산입(가·나·다목 모두 충족 → 비사업용)
     const sh = periodOf(r)?.stateHistory;
     expect(sh, "periodEvaluation.stateHistory echo").toBeTruthy();
-    await expect(page.getByTestId("nbl-state-history-total-row")).toContainText("3,651");
+    await expect(page.getByTestId("nbl-state-history-total-row")).toContainText("3,652");
 
     // 대조군 — 같은 토지를 «바뀐 적 없습니다»(현행: 양도일 현재 건축물 있음·별도합산을 전 기간에 적용)로 넣으면 사업용이다. 이력이 결과를 정반대로 돌렸다.
     await seed(page, [landAsset({ ...BUILT_TAIL, nblOtherHasBuilding: true })]);
@@ -257,7 +257,7 @@ test.describe("기타토지 건축물 이력 U3 — ⑧ 오류 3종 + 필드 점
     await calcExpectBlocked(page);
     await expectJumpTo(page, /건축물 사건 1번째 행 — 사건일\(2024-01-01\)이 양도일\(2024-01-01\) 당일 또는 그 이후입니다/, "nblOtherStateEvents.0.date");
 
-    await setEventDate(page, 0, "2023-12-31"); // 양도일 전날 — 유효 경계(꼬리 1일)
+    await setEventDate(page, 0, "2023-12-31"); // 양도일 전날 — 유효 경계(꼬리 2일: 이날 + 양도일)
     const r = await calc(page);
     expect(r.status, JSON.stringify(r.json).slice(0, 300)).toBe(200);
   });
@@ -291,33 +291,15 @@ test.describe("기타토지 건축물 이력 U3 — 축 B 지분", () => {
   });
 });
 
-test.describe("기타토지 건축물 이력 U3 — 소유기간 0일(축 B 지분이 양도 전날 취득)", () => {
-  // 단건은 사건일이 («취득일 < 사건일 < 양도일») 구간이 없어 0일에서 `changed`에 닿을 수 없다(⑧). 도달 경로는 축 B뿐 — 첫 지분이 이르면 하한이 열려 둘째 지분(취득 = 양도 전날)이 0일로 계산된다.
-  // 엔진은 0일 보유를 기간기준 비교 없이 비사업용으로 처리하는데(수치 echo 없음) 종전 카드는 «나목 … 미충족» 행과 «모두 충족해 비사업용» 문구를 함께 그렸다.
-  test("둘째 지분 소유 0일: 첫 지분은 기준 3행 · 둘째 지분은 기준 행 없이 «비교 없이 비사업용»(모순 문구 없음)", async ({ page }) => {
-    test.setTimeout(150_000);
-    const first = landAsset({ ...BARE_TAIL, ...HALF, nblOtherStateHistoryMode: "changed", nblOtherStateEvents: [{ kind: "building_removed", date: "2021-01-01", propertyTaxTypeBefore: "separate" }] });
-    const second = { ...makeDefaultAsset(2), acquisitionCause: "purchase", acquisitionDate: "2023-12-31", fixedAcquisitionPrice: "300000000", ...HALF };
-    await seed(page, [first, second], "fractional");
-    const r = await calc(page);
-    expect(r.status, JSON.stringify(r.json).slice(0, 300)).toBe(200);
-    const periods = page.getByTestId("nbl-state-history-period");
-    await expect(periods).toHaveCount(2, { timeout: 20_000 });
-    await expect(periods.nth(0).getByTestId("nbl-state-history-criterion-da")).toBeVisible();
-    await expect(periods.nth(0).getByTestId("nbl-state-history-zero-days")).toHaveCount(0);
-    await expect(periods.nth(1).getByTestId("nbl-state-history-zero-days")).toContainText("소유기간이 0일");
-    await expect(periods.nth(1).getByTestId("nbl-state-history-total-row")).toContainText("0일");
-    await expect(periods.nth(1).getByTestId(/^nbl-state-history-criterion-/)).toHaveCount(0);
-    await expect(periods.nth(1).getByTestId("nbl-state-history-criteria-verdict")).toHaveCount(0);
-  });
-});
+// 소유기간 0일 카드(«비교 없이 비사업용»)는 E2E로 닿지 않는다 — 양도일을 소유일에 넣는 규약(§168의6 말일산입)에서 소유 0일은 취득일 = 양도일뿐인데
+// ⑧이 «취득일은 양도일보다 이전이어야 합니다»로 막는다. 카드 렌더는 `__tests__/components/nbl-state-history-result-card.anchor.test.tsx`가, 엔진 0일은 일 단위 표 M16이 고정한다.
 
 test.describe("기타토지 건축물 이력 U3 — 일 단위 임계선 쌍", () => {
   // 엔진 계획서 §6 M8a/M8b — 취득 2014-01-01 · 양도 2024-01-01 · 준공일만 하루 다르다. 나목 «직전 3년 중 1년 초과»(창 1,095일):
-  // 준공 2022-01-01 → 꼬리(건축물 있음) 730일 · 직전 3년 비사업 365일(1년 초과 아님) → 사업용 / 준공 2022-01-02 → 729일 · 366일 → 비사업용.
+  // 준공 2022-01-02 → 꼬리(건축물 있음) 730일 · 직전 3년 비사업 365일(1년 초과 아님) → 사업용 / 준공 2022-01-03 → 729일 · 366일 → 비사업용.
   const PAIR = [
-    { built: "2022-01-01", tailDays: "730일", nonBizIn3y: "365일", na: "미충족", nonBusiness: false },
-    { built: "2022-01-02", tailDays: "729일", nonBizIn3y: "366일", na: "충족", nonBusiness: true },
+    { built: "2022-01-02", tailDays: "730일", nonBizIn3y: "365일", na: "미충족", nonBusiness: false },
+    { built: "2022-01-03", tailDays: "729일", nonBizIn3y: "366일", na: "충족", nonBusiness: true },
   ] as const;
 
   for (const c of PAIR) {
@@ -329,7 +311,7 @@ test.describe("기타토지 건축물 이력 U3 — 일 단위 임계선 쌍", (
       await expect(c.nonBusiness ? banner.nonBusiness(page) : banner.business(page)).toBeVisible();
       // 구간표 — 건축물 있음 구간(꼬리)이 사업용 일수 그대로 730 / 729일
       const tail = page.getByTestId("nbl-state-history-interval-1");
-      await expect(tail).toContainText(c.built.replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$1-$2-$3") + " ~ 2023-12-31");
+      await expect(tail).toContainText(c.built.replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$1-$2-$3") + " ~ 2024-01-01");
       await expect(tail).toContainText(c.tailDays);
       // 나목(직전 3년 중 1년 초과) — 하루 차이로 충족/미충족이 갈린다
       const na = page.getByTestId("nbl-state-history-criterion-na");

@@ -165,8 +165,8 @@ test.describe("기타토지 재산세 과세 구분 변경 사건(E3-①) — �
     await expect(page.getByTestId("nbl-state-history-preview-row-0")).toContainText("3,072일");
     await expect(page.getByTestId("nbl-state-history-preview-row-0")).toContainText("별도합산(선언)");
     await expect(page.getByTestId("nbl-state-history-preview-row-0")).toContainText("충족");
-    await expect(page.getByTestId("nbl-state-history-preview-row-1")).toContainText("2022-06-01 ~ 2023-12-31");
-    await expect(page.getByTestId("nbl-state-history-preview-row-1")).toContainText("579일");
+    await expect(page.getByTestId("nbl-state-history-preview-row-1")).toContainText("2022-06-01 ~ 2024-01-01");
+    await expect(page.getByTestId("nbl-state-history-preview-row-1")).toContainText("580일");
     await expect(page.getByTestId("nbl-state-history-preview-row-1")).toContainText("결과 계산 후 확정");
 
     const r = await calc(page);
@@ -186,8 +186,8 @@ test.describe("기타토지 재산세 과세 구분 변경 사건(E3-①) — �
     await expect(rows.nth(0)).toContainText("있음");
     await expect(rows.nth(0)).toContainText("별도합산");
     await expect(rows.nth(0)).toContainText("사업용");
-    await expect(rows.nth(1)).toContainText("2022-06-01 ~ 2023-12-31");
-    await expect(rows.nth(1)).toContainText("579일");
+    await expect(rows.nth(1)).toContainText("2022-06-01 ~ 2024-01-01");
+    await expect(rows.nth(1)).toContainText("580일");
     await expect(rows.nth(1)).toContainText("있음");
     await expect(rows.nth(1)).toContainText("종합합산");
     await expect(page.getByTestId("nbl-state-history-period")).toContainText("재산세 구분 이력 반영");
@@ -301,7 +301,7 @@ test.describe("기타토지 재산세 과세 구분 변경 사건(E3-①) — �
       await expect(iv).toHaveCount(2);
       await expect(iv.nth(0)).toContainText("별도합산");
       await expect(iv.nth(1)).toContainText("종합합산");
-      await expect(iv.nth(1)).toContainText("2022-06-01 ~ 2023-12-31");
+      await expect(iv.nth(1)).toContainText("2022-06-01 ~ 2024-01-01");
     }
     await expect(periods.nth(0).getByTestId("nbl-state-history-interval-0")).toContainText("2014-01-02 ~ 2022-05-31");
     await expect(periods.nth(1).getByTestId("nbl-state-history-interval-0")).toContainText("2014-01-03 ~ 2022-05-31");

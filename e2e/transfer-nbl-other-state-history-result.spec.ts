@@ -54,7 +54,7 @@ test.describe("기타토지 건축물 이력 — 결과 카드 구간표", () =>
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(0)).toContainText("2014-01-03 ~ 2020-12-31");
     await expect(rows.nth(0)).toContainText("별도합산");
-    await expect(rows.nth(1)).toContainText("2021-01-01 ~ 2024-06-02");
+    await expect(rows.nth(1)).toContainText("2021-01-01 ~ 2024-06-03");
     await expect(rows.nth(1)).toContainText("종합합산");
     // 일수 합 = 소유기간(합계 행)
     const days = await rows.evaluateAll((els) => els.map((e) => Number((e.querySelectorAll("td")[1].textContent ?? "").replace(/[^0-9]/g, ""))));

@@ -5,8 +5,8 @@
  * (UI 계획서 `nbl-state-history-e3-4-ho13-bare-land.ui.plan.md` §11.2 E1~E7 · 엔진 케이스 표 `__tests__/tax-engine/_helpers/nbl-state-history-e3-4-table.ts` H·W·X·UI 시료).
  * 선례: `transfer-nbl-house-prior-demolished.spec.ts`(sessionStorage 시드 + 화면에서 입력) · `transfer-nbl-other-state-history-u3.spec.ts`(인쇄).
  *
- * 공통 시료(엔진 표): 기타토지(잡종지) 600㎡ · 일반주거 · 13호 · 취득 2014-01-01 → 양도 2024-01-01(소유 3,651일) · 취득가 3억 · 양도가 10억. 전량 사업용 B = 198,210,000 · 전량 비사업용 N = 253,960,000.
- *  E1  S2 철거 후 나지(H1): 13호 입력 안내 C-1 · 위젯 노출 · 결과 꼬리 행 접미 «13호 인정 214일» · 13호 변형 고지
+ * 공통 시료(엔진 표): 기타토지(잡종지) 600㎡ · 일반주거 · 13호 · 취득 2014-01-01 → 양도 2024-01-01(소유 3,652일) · 취득가 3억 · 양도가 10억. 전량 사업용 B = 198,210,000 · 전량 비사업용 N = 253,960,000.
+ *  E1  S2 철거 후 나지(H1): 13호 입력 안내 C-1 · 위젯 노출 · 결과 꼬리 행 접미 «13호 인정 215일» · 13호 변형 고지
  *  E2  S3 신축으로 끝(H2): 꼬리 건물이라 hoFail + 위젯·C-1(과거 나지 구간을 읽는다) · 13호는 N → B(차액 −55,750,000) · 같은 입력의 호 «해당 없음» 대조 = N
  *  E3  S5 660㎡ 초과(H5): C-4 부분 면적 안내 · 위젯 노출 · 결과 고지 PARTIAL · 엔진은 이력 미적용
  *  E4  호 전환: 13호 ↔ 해당 없음 — 위젯·안내 on/off · 저장 행은 되돌리면 복원
@@ -129,7 +129,7 @@ async function setRowDate(page: Page, i: number, which: "start" | "end", iso: st
 }
 
 test.describe("13호(무주택 1세대 1필지 나지) × 소유기간 중 이력 — 입력 → 계산 → 결과", () => {
-  test("E1 S2 철거 후 나지(H1): C-1 안내 · 위젯 노출 · 결과 꼬리 행 접미 «13호 인정 214일» · 13호 변형 고지", async ({ page }) => {
+  test("E1 S2 철거 후 나지(H1): C-1 안내 · 위젯 노출 · 결과 꼬리 행 접미 «13호 인정 215일» · 13호 변형 고지", async ({ page }) => {
     test.setTimeout(240_000);
     await seed(page, [landAsset({ nblOtherStateHistoryMode: "changed", nblOtherStateEvents: [REMOVED("2023-06-01")], nblOtherHouseholdHouseStatus: "none" })]);
     await gotoHolding(page);
@@ -142,13 +142,13 @@ test.describe("13호(무주택 1세대 1필지 나지) × 소유기간 중 이�
     expect(r.req.nonBusinessLandRaw?.nblOtherHouseholdHousePeriods, "질문 «없습니다» → 행 [] (질문 상태는 body에 없다)").toEqual([]);
     expect(r.req.nonBusinessLandRaw).not.toHaveProperty("nblOtherHouseholdHouseStatus");
     expect(nblOf(r)?.isNonBusinessLand).toBe(true);
-    expect(nblOf(r)?.effectiveBusinessDays).toBe(214);
+    expect(nblOf(r)?.effectiveBusinessDays).toBe(215);
     expect(taxOf(r)).toBe(N);
     const rows = page.getByTestId(/^nbl-state-history-interval-\d+$/);
     await expect(rows).toHaveCount(2);
     await expect(page.getByTestId("nbl-state-history-interval-0-vacant-lot")).toHaveCount(0);
-    await expect(page.getByTestId("nbl-state-history-interval-1-vacant-lot")).toContainText("무주택1세대 1필지 나지 (13호) 인정 214일");
-    await expect(page.getByTestId("nbl-vacant-lot-period-summary")).toContainText("214일 · 세대 주택 소유로 제외한 기간 0일");
+    await expect(page.getByTestId("nbl-state-history-interval-1-vacant-lot")).toContainText("무주택1세대 1필지 나지 (13호) 인정 215일");
+    await expect(page.getByTestId("nbl-vacant-lot-period-summary")).toContainText("215일 · 세대 주택 소유로 제외한 기간 0일");
     expect(warnings(r)).toContain(NBL_STATE_HISTORY_VACANT_LOT_APPLIED_NOTICE);
   });
 
@@ -171,7 +171,7 @@ test.describe("13호(무주택 1세대 1필지 나지) × 소유기간 중 이�
     const r = await calc(page);
     expect(r.status, JSON.stringify(r.json).slice(0, 300)).toBe(200);
     expect(nblOf(r)?.isNonBusinessLand).toBe(false);
-    expect(nblOf(r)?.effectiveBusinessDays).toBe(3651);
+    expect(nblOf(r)?.effectiveBusinessDays).toBe(3652);
     expect(taxOf(r)).toBe(B);
     expect(taxOf(control) - taxOf(r), "과거 나지 구간 13호 인정 — 현행 N에서 B로").toBe(N - B);
     await expect(page.getByTestId("nbl-state-history-interval-0-vacant-lot")).toContainText("인정 3,437일");
@@ -235,7 +235,7 @@ test.describe("13호(무주택 1세대 1필지 나지) × 소유기간 중 이�
     await gotoHolding(page);
     await setRowDate(page, 0, "start", "2020-01-01");
     await expect(page.getByTestId("nbl-other-household-house-0-summary")).toHaveText("계산에 쓰는 소유 기간: 2020-01-01 ~ 양도일까지 계속 소유");
-    await expect(page.getByTestId("nbl-other-household-house-preview")).toContainText("13호로 인정되는 기간(예상): 2,190일 / 소유기간 3,651일 · 세대 주택 소유로 제외한 기간 1,461일");
+    await expect(page.getByTestId("nbl-other-household-house-preview")).toContainText("13호로 인정되는 기간(예상): 2,190일 / 소유기간 3,652일 · 세대 주택 소유로 제외한 기간 1,462일");
     const r = await calc(page);
     expect(r.status, JSON.stringify(r.json).slice(0, 300)).toBe(200);
     expect(r.req.nonBusinessLandRaw?.nblOtherHouseholdHousePeriods, "Network body — 행 도달 · 종료일 비움은 키 생략").toEqual([{ startDate: "2020-01-01" }]);
@@ -244,7 +244,7 @@ test.describe("13호(무주택 1세대 1필지 나지) × 소유기간 중 이�
     expect(nblOf(r)?.effectiveBusinessDays).toBe(2190);
     expect(taxOf(r), "W2: 행 입력으로 B → N").toBe(N);
     expect(taxOf(r) - B).toBe(N - B);
-    expect(nblOf(r)?.periodEvaluation?.vacantLot).toMatchObject({ scope: "whole_period", houseOwnedDays: 1461 });
+    expect(nblOf(r)?.periodEvaluation?.vacantLot).toMatchObject({ scope: "whole_period", houseOwnedDays: 1462 });
   });
 
   test("E7 이력 OFF + 행(W2): «양도일 현재 상태를 소유기간 전체에 적용» 거짓 안내 없음 · 13호 적용 기간 블록 · 이력 OFF 변형 고지(V-10)", async ({ page }) => {
@@ -255,7 +255,7 @@ test.describe("13호(무주택 1세대 1필지 나지) × 소유기간 중 이�
     expect(nblOf(r)?.periodEvaluation?.basis).toBe("usage_periods");
     await expect(page.getByTestId("nbl-period-state-at-transfer-notice")).toHaveCount(0);
     await expect(page.getByText("양도일 현재의 이용 상태를 소유기간 전체에 적용해 판정했습니다")).toHaveCount(0);
-    await expect(page.getByTestId("nbl-vacant-lot-period-summary")).toContainText("무주택1세대 1필지 나지 (13호)로 사업용에 센 기간 2,190일 · 세대 주택 소유로 제외한 기간 1,461일");
+    await expect(page.getByTestId("nbl-vacant-lot-period-summary")).toContainText("무주택1세대 1필지 나지 (13호)로 사업용에 센 기간 2,190일 · 세대 주택 소유로 제외한 기간 1,462일");
     await expect(page.getByTestId("nbl-vacant-lot-period-scope")).toHaveText("소유기간 가운데 세대가 주택을 소유하지 않은 기간입니다.");
     expect(warnings(r)).toContain(NBL_STATE_AT_TRANSFER_VACANT_LOT_HOUSE_PERIODS_APPLIED_NOTICE);
     expect(warnings(r)).toContain(NBL_VACANT_LOT_HOUSE_PERIODS_NOTICE);
