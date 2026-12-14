@@ -156,7 +156,7 @@ export function GiftRowEditor({
     // 같은 수증자 앞 증여가 목록에 있으면 §47② 합산 세액 − 앞 회차 세액 (서면4팀-1833)
     const tax = siblings
       ? autoComputePriorGiftTaxInList(siblings.map((g, i) => (i === index ? next : g)), index)
-      : autoComputePriorGiftTax(next.giftAmount ?? 0, next.doneeRelation, next.giftDate);
+      : autoComputePriorGiftTax(next.giftAmount ?? 0, next.doneeRelation, next.giftDate, next.marriageBirthDeduction);
     if (next.beneficiaryType === "corporate") {
       // 세액 0(가액 미입력 등)이면 cgct를 undefined로 — 0 store 잔재 예방(빈칸 버그 발생 경로 차단).
       return {
@@ -601,7 +601,10 @@ export function GiftRowEditor({
         })()}
 
       {/* §53의2 혼인·출산 증여재산공제 — 상속세 모드 전용. 노출 조건(수증자 관계·증여일)은 블록 안 */}
-      {showIsHeir && <GiftRowMarriageBirthBlock gift={gift} set={set} />}
+      {/* §53의2 공제는 그 회차 증여세(§28① 「증여 당시의 그 증여재산에 대한 증여세산출세액」)를 바꾼다 — 같은 onChange에서 자동 기납부 재계산 */}
+      {showIsHeir && (
+        <GiftRowMarriageBirthBlock gift={gift} set={(patch) => set({ ...patch, ...computeTaxPatch({ ...gift, ...patch }) })} />
+      )}
 
       {/* 세액 입력란 — 자동계산(수정 가능). 영리법인은 §3의2② 산출세액 상당액, 그 외는 기납부 증여세(§28 증여세액공제용).
        * userTouchedTax 미터치 시 giftAmount·doneeRelation 변경마다 자동 재계산. 수동 수정 시 고정.
