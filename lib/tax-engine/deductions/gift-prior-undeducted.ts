@@ -21,6 +21,11 @@ export function priorUndeductedAmount(
   priorGifts: PriorGift[],
   aggregation: PriorAggregationResult,
   currentRelation: DonorRelation,
+  /**
+   * 합산 회차에서 받은 §53의2 혼인·출산 공제(부표 3 ⑨ 재차감액 R). ⑤는 그 공제까지 뺀 값이라 ⑤만으로는
+   * 「§53 미공제분」 하한이 R만큼 작아진다 — 하한 = ⑤ + R (2026-12-15: 당시 미성년 표지 없는 행에서 R 이중 공제 반례).
+   */
+  reappliedMarriageBirth = 0,
 ): number {
   const { matchedPriorGifts: matched, totalAmount } = aggregation;
   if (matched.length === 0) return 0;
@@ -41,10 +46,11 @@ export function priorUndeductedAmount(
   const undeducted = Math.max(0, totalAmount - deducted);
 
   const latestTaxBase = matched[0].giftTaxBase ?? 0;
+  const floor = latestTaxBase + reappliedMarriageBirth;
   const taxBaseCoversOnlyMatched =
     !aggregation.priorRoundHadDropout &&
     !aggregation.priorRoundHadDeceasedExclusion &&
     !matched.some((p) => p.farmlandReductionApplied) &&
-    latestTaxBase <= totalAmount;
-  return taxBaseCoversOnlyMatched ? Math.max(undeducted, latestTaxBase) : undeducted;
+    floor <= totalAmount;
+  return taxBaseCoversOnlyMatched ? Math.max(undeducted, floor) : undeducted;
 }

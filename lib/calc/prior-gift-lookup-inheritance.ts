@@ -47,17 +47,25 @@ export function isOppositeParentOfDecedent(
  * 그 회차에 실제로 공제된 §53의2 혼인·출산 공제(증여세 결과 deductionDetail) — 없거나 숫자가 아니면 0.
  * 증여세 엔진은 §53과 §53의2를 따로 정한 뒤 합계만 증여재산가액으로 자른다(`calcGiftDeductions` totalDeduction). 그래서
  * marriageBirthDeduction이 실제 공제 몫보다 클 수 있다(3천만 증여 + 혼인 7천만 → 관계 3천만·혼인 3천만·합계 3천만).
- * 실제 몫 = Min(혼인·출산, 합계 − §53) — 잘린 금액은 §53의2가 받은 것으로 보지 않는다(받지 않은 공제가 1억 한도를 쓰지 않게).
+ * 실제 몫 = Min(혼인·출산, 합계 − §53 − 앞 회차 재차감) — 잘린 금액은 §53의2가 받은 것으로 보지 않는다(받지 않은 공제가 1억 한도를 쓰지 않게).
+ * 앞 회차 재차감(`priorMarriageBirthReapplied`, 부표 3 ⑨)은 그 회차의 몫이 아니라 앞 회차 몫을 다시 뺀 값이라 합계에서 먼저 덜어낸다.
+ * 재차감 도입 전에 저장된 옛 결과에는 이 필드가 없다 — 0으로 본다.
  */
-function roundMarriageBirthDeduction(result: Record<string, unknown>): number {
+export function roundMarriageBirthDeduction(result: Record<string, unknown>): number {
   const detail = result.deductionDetail as
-    | { marriageBirthDeduction?: unknown; relationDeduction?: unknown; totalDeduction?: unknown }
+    | {
+        marriageBirthDeduction?: unknown;
+        relationDeduction?: unknown;
+        totalDeduction?: unknown;
+        priorMarriageBirthReapplied?: unknown;
+      }
     | undefined;
   const mb = detail?.marriageBirthDeduction;
   const rel = detail?.relationDeduction;
   const total = detail?.totalDeduction;
   if (typeof mb !== "number" || typeof rel !== "number" || typeof total !== "number") return 0;
-  return Math.max(0, Math.min(mb, total - rel));
+  const reapplied = typeof detail?.priorMarriageBirthReapplied === "number" ? detail.priorMarriageBirthReapplied : 0;
+  return Math.max(0, Math.min(mb, total - rel - reapplied));
 }
 
 // ============================================================

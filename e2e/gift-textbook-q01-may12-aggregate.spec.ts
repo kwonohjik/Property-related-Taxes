@@ -60,6 +60,8 @@ test("교재 회계사10 문제01 — 5/12 아버지 상가 증여: 어머니분
   const amount = prior.getByPlaceholder("금액 입력").first();
   await amount.fill("300000000");
   await amount.press("Tab");
+  // 2024.1.1. 이후 직계존속 합산 회차는 「그 회차 혼인·출산 공제액」이 필수 — 교재 사례에 혼인·출산 공제가 없으므로 0 (세액 불변)
+  await fillAndVerify(prior.getByTestId("gift-prior-round-marriage-birth"), "0");
 
   const taxBase = prior.getByRole("textbox", { name: "과세표준 ⑤" });
   const computedTax = prior.getByRole("textbox", { name: "산출세액 ⑦" });

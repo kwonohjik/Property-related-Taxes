@@ -99,6 +99,7 @@ export function MarriageBirthBlock({ form, set }: Props) {
         label="이미 공제받은 혼인·출산 공제액 (§53의2③)"
         value={form.priorUsedMarriageBirthDeduction}
         onChange={(v) => set({ priorUsedMarriageBirthDeduction: v })}
+        hint="수증자가 기간 제한 없이 직계존속으로부터 이미 공제받은 혼인·출산 공제의 총액입니다. 이번 증여에서 혼인·출산 공제를 받으려면 사전증여 행에 입력한 「그 회차 혼인·출산 공제액」 합계 이상이어야 합니다."
       />
     </div>
   );

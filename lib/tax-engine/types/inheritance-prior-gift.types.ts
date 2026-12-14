@@ -102,6 +102,13 @@ export interface PriorGift {
    */
   marriageBirthDeduction?: number;
   /**
+   * 증여세 모드 전용 — 그 회차 증여에서 실제로 공제받은 §53의2 혼인·출산 증여재산공제액(혼인+출산 합친 값).
+   * 별지 제10호서식 부표 3 ⑨ 「10년 이내에 이미 공제받은 금액」 — 이번 증여의 증여재산공제(⑯ = ⑨ + ⑭)에 다시 빼는 값이다.
+   * 상속세 모드의 `marriageBirthDeduction`(상속 §13 가산 이중차감 방지)과 의미가 달라 재사용하지 않는다.
+   * undefined는 입력 전(⑧·⑫가 합산 대상 행의 공란을 차단), 0은 그 회차에 혼인·출산 공제가 없음.
+   */
+  roundMarriageBirthDeduction?: number;
+  /**
    * [C] 증여 당시 수증자(상속인) 만 19세 미만 여부 — birthDate 미입력 시 fallback 토글.
    * §53 직계존속 공제 미성년 2천(성년 5천) 분기용. birthDate + giftDate가 있으면 자동 도출 우선.
    * doneeRelation(피상속인 관점, 자녀=lineal_descendant)을 수증자 관점 직계존속으로 변환할 때만 영향.
