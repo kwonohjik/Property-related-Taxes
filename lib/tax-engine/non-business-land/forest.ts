@@ -24,7 +24,8 @@ import {
   meetsPeriodCriteria,
   type PeriodCriteriaResult,
 } from "./period-criteria";
-import { computeResidencePeriods } from "./residence";
+import { computeResidencePeriods, isAdjacencyUnjudgedForLand } from "./residence";
+import { NBL_SEA_ADJACENCY_UNJUDGED_NOTICE } from "../nbl-confirm-notices";
 import { isUrbanForForest } from "./urban-area";
 import { getOwnershipStart, threeYearsFrom } from "./utils/period-math";
 import { getPeriodEnd } from "./utils/period-math";
@@ -210,6 +211,9 @@ export function judgeForest(
       detail: "공익·산림보호·거주/사업관련·시업중/특수지구 사유 모두 미해당",
       legalBasis: NBL.FOREST_BUSINESS,
     });
+    if (isAdjacencyUnjudgedForLand(input.landLocation, input.adjacentSigunguCodes, input.ownerProfile?.residenceHistories)) {
+      warnings.push(NBL_SEA_ADJACENCY_UNJUDGED_NOTICE);
+    }
     return buildFail("재촌 미충족 + 공익/사업관련/시업중 미해당 → 비사업용", steps, appliedLaws, warnings, {
       r: r1, totalOwnershipDays, residencePeriodsUsed: residencePeriods,
     });

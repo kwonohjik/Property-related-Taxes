@@ -185,3 +185,15 @@ export function fallbackResidenceFromDistance(
   if (ownerDistanceKm > distanceLimitKm) return [];
   return [{ start: new Date(acquisitionDate), end: new Date(transferDate) }];
 }
+
+/**
+ * 연접 판정이 비어 있는 토지 소재지인가 — 소재지 시·군·구 코드가 있고 연접 목록이 비었으며 거주 이력이 있다.
+ * 연접 목록은 육지 경계 접촉으로만 만들어 해상경계선 연접(집행기준 104의3-168의8-3)을 담지 못한다 — 재촌이 인정되지 않았을 때 고지(`NBL_SEA_ADJACENCY_UNJUDGED_NOTICE`)를 싣는 조건.
+ */
+export function isAdjacencyUnjudgedForLand(
+  landLocation: LocationInfo | undefined,
+  adjacentSigunguCodes: string[] | undefined,
+  histories: OwnerResidenceHistory[] | undefined,
+): boolean {
+  return !!landLocation?.sigunguCode && (adjacentSigunguCodes?.length ?? 0) === 0 && (histories?.length ?? 0) > 0;
+}
