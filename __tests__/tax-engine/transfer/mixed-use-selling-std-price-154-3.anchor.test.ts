@@ -26,7 +26,7 @@ const PRICE = 3_000_000_000;
 
 /**
  * 양도 행 officialPrice는 운영 경로와 같이 0(겸용 화면에 «양도 당시 기준시가» 칸이 없다).
- * 정비구역 답(9호 단서): `"no"`(아님) · `"yes"`(소재) · `"unanswered"` — 겸용 화면은 이 질문이 없어 운영 경로는 항상 미답이다.
+ * 정비구역 답(9호 단서): `"no"`(아님) · `"yes"`(소재) · `"unanswered"` — 화면 질문은 1억 이하 구간에서만 열린다(`mixed-use-selling-redev-zone-question.anchor.test.ts`). 범위 밖·옛 이력은 미답이다.
  * 9호 판정 자체를 고정하는 K-1~K-6은 «아니오»를 명시한다(미답은 K-8·K-9가 따로 고정).
  */
 type Zone = "no" | "yes" | "unanswered";
