@@ -1,6 +1,7 @@
 "use client";
 
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
+import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import { SectionHeader } from "@/components/calc/shared/SectionHeader";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import type { RadioCardOption } from "@/components/calc/inputs/RadioCardGroup";
@@ -327,9 +328,23 @@ export function OtherLandDetailSection({
 
         {asset.nblRevenueBusinessType && (
           <div className="space-y-2">
+            {/* 집행기준 104의3-168의11-15 — 임대 토지는 임차인의 수입금액으로 판정한다. 입력 칸·자동 판정은 만들지 않고 안내만 둔다(150자 넘는 설명은 접힘 카드 — hint-length-policy). */}
+            <CollapsibleHintCard tone="violet" summary="임대한 토지 — 어느 수입금액을 넣는지, 주차장운영업은 누가 운영해야 하는지">
+              <ul className="list-disc space-y-1 pl-4" data-testid="nbl-revenue-lessee-notice">
+                <li>
+                  토지를 임대해 임차인이 위 업종(주차장운영업 제외)에 쓰는 경우, 수입금액은 임차인의 그 사업 수입금액으로 판정합니다(집행기준 104의3-168의11-15).
+                  임대한 토지라면 소유자가 받는 임대료가 아니라 임차인의 사업 수입금액을 입력하세요.
+                </li>
+                <li>
+                  주차장운영업용 토지는 소유자 본인이 주차장을 운영하는 경우에 해당합니다(같은 집행기준 · 「소득세법 시행령」 §168의11①2호 다목).
+                  임차인이 운영하는 주차장은 이 업종에 해당하지 않으므로 업종을 「해당 없음」으로 두고 다른 요건을 확인하세요.
+                </li>
+                <li>이 계산기는 임대 여부를 묻지 않아 위 두 가지를 자동으로 가리지 않습니다. 입력한 수입금액을 그대로 계산합니다.</li>
+              </ul>
+            </CollapsibleHintCard>
             {/* NBL-STATE-HISTORY-E3-② — 업종 영위 기간(개시·폐업) 토글. 계산 순서(영위 기간 → 과세기간별 표 → 당해·직전)대로 당해 수입금액 칸 앞에 둔다. 꺼짐 = 현행. */}
             <RevenuePeriodSection asset={asset} onAssetChange={onAssetChange} transferDate={transferDate} />
-            <FieldCard field="nblRevenueCurrentRevenue" label="당해 과세기간 수입금액" unit="원" hint="해당 기간 중 실제 수입금액(연환산 전). 양도일까지 1과세기간 미만 영위 시 아래에서 1년으로 환산됩니다.">
+            <FieldCard field="nblRevenueCurrentRevenue" label="당해 과세기간 수입금액" unit="원" hint="해당 기간 중 실제 수입금액(연환산 전). 양도일까지 1과세기간 미만 영위 시 아래에서 1년으로 환산됩니다. 폐업한 뒤 양도했다면 위 「소유기간 중 이 업종을 개시했거나 폐업했습니다」를 켜고 폐업일을 입력하세요 — 끄면 영위 기간을 양도일까지로 셉니다.">
               <CurrencyInput label="당해 수입금액" hideLabel hideUnit value={asset.nblRevenueCurrentRevenue} onChange={(v) => onAssetChange({ nblRevenueCurrentRevenue: v })} />
             </FieldCard>
 
