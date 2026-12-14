@@ -134,7 +134,7 @@ export function HousingContribEstimatedSection({ asset, onChange }: Props) {
             </p>
           )}
           <p className="text-micro text-fuchsia-700 mt-0.5 dark:text-fuchsia-300">
-            ※ 실제 계산은 계산 시 정밀하게 처리됩니다. 위 값은 참고용 미리보기입니다.
+            ※ 실제 계산은 더 정밀하게 처리됩니다. 위 값은 참고용 미리보기입니다.
           </p>
         </div>
       )}
