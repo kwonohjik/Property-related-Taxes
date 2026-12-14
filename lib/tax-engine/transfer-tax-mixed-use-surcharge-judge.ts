@@ -101,8 +101,9 @@ export function judgeMixedUseMultiHouseSurcharge(args: MixedSurchargeJudgeArgs) 
               ? {
                   ...h,
                   transferOfficialPrice: sellingStd.price,
-                  // 9호 단서(정비구역·사업시행구역 소재는 배제 제외) — 겸용 화면은 이 질문이 없어(`isHouseSale`이 겸용을 뺀다) 미답이다. 엔진은 미답을 「정비구역 아님」으로
-                  // 읽으므로 그대로 두면 모른 채 배제한다 → 「모름 = 혜택 불성립 + 확인 필요」로 막는다. 답이 있는 행(직접 호출)은 건드리지 않는다.
+                  // 9호 단서(정비구역·사업시행구역 소재는 배제 제외) — 화면 질문(「보유 상황」 탭 · `sellingRedevZoneFactInScope`)이 1억 이하 구간에서 열려 ④가 답을 싣는다.
+                  // 답이 없는 행(범위 밖·옛 이력·직접 호출)은 미답이다. 엔진은 미답을 「정비구역 아님」으로 읽으므로 그대로 두면 모른 채 배제한다
+                  // → 「모름 = 혜택 불성립 + 확인 필요」로 막는다. 답이 있는 행(예·아니오·모름)은 건드리지 않는다.
                   ...(h.isRedevelopmentZone === undefined ? { redevelopmentZoneUnknown: true as const } : {}),
                 }
               : h,

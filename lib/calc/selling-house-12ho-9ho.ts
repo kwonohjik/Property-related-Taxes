@@ -17,7 +17,9 @@ import { MULTI_HOUSE_SURCHARGE_START_DATE } from "@/lib/tax-engine/data/multi-ho
 import { LOW_PRICE_SMALL_HOUSE_CAP } from "@/lib/tax-engine/multi-house-surcharge-exclusion";
 import { SMALL_NEW_HOUSE_TRANSFER_FROM_YMD } from "@/lib/tax-engine/multi-house-surcharge-12ho";
 import { calcEffectiveIsRegulatedAtTransfer } from "./effective-regulated-at-acquisition";
+import { isMixedUseSplitTransfer } from "@/lib/tax-engine/data/mixed-use-split-era";
 import { householdFactsFormView } from "./household-facts-view";
+import { mixedSellingStdPriceOfForm } from "./mixed-use-selling-std-form";
 import { housingPlusRightsAtTransfer } from "./household-house-count";
 import { isHouseSale, sellingHouseStdPriceAtTransfer } from "./selling-std-price-scope";
 import { isSurchargeSuppressedForPrimary } from "./surcharge-holding-start";
@@ -32,10 +34,21 @@ type SellingFactsIssue = { field: IssueField; message: string };
 
 // ── 와이어(④) 범위 — 사실 범위만. 주택 수·조정대상지역·창은 엔진이 건다 ─────────────────────────────
 
-/** 9호 사실 범위 — 주택 양도 ∧ 양도일 2018-04-01 이후 ∧ 0 < 양도 당시 기준시가 ≤ 1억 */
+/**
+ * 9호 사실 범위 — 양도일 2018-04-01 이후 ∧ 0 < 양도 당시 기준시가 ≤ 1억.
+ * 주택 양도는 `sellingHouseStdPriceAtTransfer`를, 겸용주택(양도일 2022-01-01 이후 분리계산)은 엔진이 9호에 쓰는 값
+ * (`mixedSellingStdPriceOfForm` — 주택>상가면 건물 전체, 아니면 주택분)을 본다 — 집행기준 104-167의10-6.
+ */
 export function sellingRedevZoneFactInScope(asset: AssetForm | undefined, transferDate: string | undefined): boolean {
-  if (!asset || !isHouseSale(asset) || !transferDate || transferDate < MULTI_HOUSE_SURCHARGE_START_DATE) return false;
-  const price = sellingHouseStdPriceAtTransfer(asset);
+  if (!asset || !transferDate || transferDate < MULTI_HOUSE_SURCHARGE_START_DATE) return false;
+  let price: number;
+  if (asset.isMixedUseHouse) {
+    if (asset.assetKind !== "housing" || !isMixedUseSplitTransfer(transferDate)) return false;
+    price = mixedSellingStdPriceOfForm(asset)?.price ?? 0;
+  } else {
+    if (!isHouseSale(asset)) return false;
+    price = sellingHouseStdPriceAtTransfer(asset);
+  }
   return price > 0 && price <= LOW_PRICE_SMALL_HOUSE_CAP;
 }
 
