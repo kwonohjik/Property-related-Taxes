@@ -7,7 +7,11 @@
  * 그 회차분은 증여재산가액을 넘을 수 없다. 넘으면 앞 회차를 합산한 신고서 과세표준(⑤)이 들어온 것이다(수정 전 이력 불러오기·
  * 2회차 이상 신고서 ⑤ 직접 입력). 조용히 계산하지 않고 막는다(엔진 불변).
  *
- * 범위(사용자 결정 3-2): 영리법인 행(§3의2② — 이력 asCorporate 경로가 합산 ⑤를 넣는다, 별건)·조특법 특례 행(특례 공제로 도출)은 뺀다.
+ * 범위(사용자 결정 3-2): 영리법인 행(§3의2② — 이력 asCorporate 경로가 합산 ⑤를 넣는다, 별건)은 뺀다.
+ * 조특법 특례 행도 막는다(2026-12-14 사용자 결정 — 결정 3-2의 「특례 공제로 도출」 전제가 직접 입력 모드와 어긋남): 상속 모드
+ * 「과세표준 직접 입력」(GiftTaxBaseModeBlock)은 특례 행에도 열려 있고, 특례 행 그 회차 과세표준은 가액 − 특례 공제
+ * (조특법 §30의5①·§30의6①)라 가액을 넘을 수 없다. 넘는 값이 그대로 가면 상속인별 과세표준 상당액·결정세액이 음수가 된다
+ * (실측: 창업자금 12억·과세표준 20억 → 다른 상속인 결정세액 −103,895,522).
  * 둘 중 하나라도 숫자가 아니면 판정하지 않는다(빈 과세표준은 자동 도출 — 다른 검사가 본다).
  * 놓치는 경우: 앞 회차 과세표준이 그 회차 공제 이하라 합산 ⑤가 가액을 넘지 않는 행 — 확인 필요.
  *
@@ -15,13 +19,13 @@
  */
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 
-type TaxBaseRow = Pick<PriorGift, "beneficiaryType" | "specialTreatmentType" | "giftTaxBase" | "giftAmount">;
+type TaxBaseRow = Pick<PriorGift, "beneficiaryType" | "giftTaxBase" | "giftAmount">;
 
 const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 
-/** 행 하나 — 영리법인·특례 행은 null */
+/** 행 하나 — 영리법인 행은 null */
 export function inheritancePriorGiftTaxBaseIssue(g: TaxBaseRow): string | null {
-  if (g.beneficiaryType === "corporate" || g.specialTreatmentType !== undefined) return null;
+  if (g.beneficiaryType === "corporate") return null;
   if (typeof g.giftTaxBase !== "number" || typeof g.giftAmount !== "number") return null;
   if (g.giftTaxBase <= g.giftAmount) return null;
   return (

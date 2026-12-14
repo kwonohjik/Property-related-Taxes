@@ -9,7 +9,8 @@
  * Pre-Do(수정 전 — 이 브랜치 eb264cfec, 술어 배선 전 실측): 아래 차단 격자 전부 ⑧ null·⑫ giftTaxBase 이슈 0건으로
  * 조용히 계산됐다(H2o 합산 ⑤ 행 토지 20억 결정세액 12,610,000 — 그 회차분 300,000,000이면 19,622,049).
  *
- * 범위 밖(통과): 영리법인 행(이력 asCorporate가 합산 ⑤를 넣는다 — 별건)·조특법 특례 행·과세표준 빈 행·같음.
+ * 범위 밖(통과): 영리법인 행(이력 asCorporate가 합산 ⑤를 넣는다 — 별건)·과세표준 빈 행·같음.
+ * 조특법 특례 행은 2026-12-14 사용자 결정으로 막는다(과세표준 직접 입력 모드가 특례 행에도 열려 있음 — 아래 「특례 행」 블록).
  * 정상 입력을 막지 않는지: 수정 후 이력 불러오기 행(H2o·부담부증여 X2·§71 감면 농지 단건)은 모두 가액 이하라 통과.
  */
 import { describe, it, expect } from "vitest";
@@ -100,13 +101,33 @@ describe("⑧ ↔ ⑫ 격자 — 차단(같은 문구 · ⑫ 두 목록 경로)"
   });
 });
 
+describe("조특법 특례 행도 막는다 (2026-12-14 사용자 결정 — 결정 3-2의 특례 제외 철회)", () => {
+  // 상속 모드 「과세표준 직접 입력」은 특례 행에도 열려 있다. 특례 행 그 회차 과세표준 = 가액 − 특례 공제(조특법 §30의5①·§30의6①) ≤ 가액.
+  it.each([
+    ["창업자금", "startup"],
+    ["가업승계", "family_business"],
+  ] as const)("%s 행 과세표준 6억 > 가액 5억 → ⑧·⑫ 같은 문구", (_l, type) => {
+    const { v8, z } = layers(iInput([row({ specialTreatmentType: type, giftAmount: 5 * EOK, giftTaxBase: 6 * EOK, giftTaxPaid: 0 })]));
+    expect(v8).toBe(`사전증여 1: ${OVER("600,000,000", "500,000,000")}`);
+    expect(z.map((i) => i.path)).toEqual(["preGiftsWithin10Years.0.giftTaxBase", "creditInput.priorGifts.0.giftTaxBase"]);
+    expect(z.every((i) => i.message === OVER("600,000,000", "500,000,000"))).toBe(true);
+  });
+
+  it("막지 않으면 상속인별 결정세액이 음수가 되는 입력이다(Pre-Do 실측 고정 — 엔진 불변)", () => {
+    const sp = row({ specialTreatmentType: "startup", giftDate: "2020-01-01", giftAmount: 12 * EOK, giftTaxBase: 20 * EOK, giftTaxPaid: 70_000_000 });
+    const r = calcInheritanceTax(iInput([sp], [sp], 5 * EOK));
+    expect(Object.values(r.heirAllocationResult?.perHeir ?? {}).some((h) => h.finalTax < 0)).toBe(true);
+  });
+});
+
 describe("⑧ ↔ ⑫ 격자 — 통과(이 차단은 나오지 않는다)", () => {
   it.each([
     ["같음(그 회차 공제 없음 — 서면4팀-916 가액 그대로)", row({ giftTaxBase: 300_000_000 })],
     ["작음", row({ giftTaxBase: 250_000_000 })],
     ["과세표준 0", row({ giftTaxBase: 0 })],
     ["과세표준 빈 행(자동 도출)", row({ giftTaxBase: undefined })],
-    ["조특법 특례 행(특례 공제로 도출)", row({ specialTreatmentType: "startup", giftAmount: 5 * EOK, giftTaxBase: 6 * EOK, giftTaxPaid: 0 })],
+    ["조특법 특례 행 — 과세표준 직접 입력이 가액 이하(그 회차분 = 가액 − 특례 공제)", row({ specialTreatmentType: "startup", giftAmount: 5 * EOK, giftTaxBase: 0, giftTaxPaid: 0 })],
+    ["조특법 특례 행 — 과세표준 빈 행(특례 공제로 도출)", row({ specialTreatmentType: "startup", giftAmount: 5 * EOK, giftTaxBase: undefined, giftTaxPaid: 0 })],
   ] as const)("%s → ⑧ null · ⑫ giftTaxBase 이슈 0건", (_l, g) => {
     const { v8, z } = layers(iInput([g]));
     expect(v8).toBeNull();
