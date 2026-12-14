@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 농지 §168의8③7호 「부득이한 사유로 자경할 수 없어 임대」의 **임대 기간** 입력 — 집행기준 104의3-168의8-7 「해당기간」.
+ * 농지 §168의8③7호 「부득이한 사유로 자경할 수 없어 임대」의 **자경하지 못한 기간** 입력 — 집행기준 104의3-168의8-7 「해당기간」. 행의 시작일 = 사유 발생일(사용자 입력 — 2026-12-14 확정).
  *
  * 토글을 켰을 때만 `ToggleCard` children으로 마운트된다(⑧ 검증·⑫ refine·④ 전송과 같은 술어: 농지 ∧ 토글).
  * 시작일·종료일 모두 필수 — 종료일 당일은 제외하는 반열린 구간(자경 기간 입력과 같다). 빈 칸을 양도일이나 보유 전 기간으로 채우지 않는다(⑧이 막는다).
@@ -49,7 +49,7 @@ export function FarmlandSickRentalPeriods({ asset, onAssetChange }: FarmlandSick
             key={i}
             tone="sky"
             sectionNum={i + 1}
-            title="자경하지 못하고 임대한 기간"
+            title="자경하지 못한 기간 (임대·사용대)"
             titleExtra={
               <button
                 type="button"
@@ -61,7 +61,7 @@ export function FarmlandSickRentalPeriods({ asset, onAssetChange }: FarmlandSick
               </button>
             }
           >
-            <FieldCard label="임대를 시작한 날" required hint="사유가 발생해 자경을 그만두고 임대한 날입니다.">
+            <FieldCard label="사유 발생일" required hint="질병·고령 등 사유가 발생해 자경을 못 하게 된 날입니다. 이 날부터 기간을 셉니다.">
               <DateInput
                 value={row.startDate}
                 onChange={(v) => patchRow(i, { startDate: v })}
@@ -91,7 +91,7 @@ export function FarmlandSickRentalPeriods({ asset, onAssetChange }: FarmlandSick
         className="w-full rounded-lg border border-dashed border-border py-2 text-xs text-primary hover:border-primary/50 hover:bg-primary/5 transition-colors"
         data-testid="nbl-farmland-sick-rental-add"
       >
-        + 임대 기간 추가
+        + 기간 추가
       </button>
     </div>
   );

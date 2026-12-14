@@ -347,7 +347,7 @@ export function validateNblDetailedJudgment(
     {
       // §168의8③7호 「해당기간」 — ⑤ 렌더(농지 ∧ 토글)·⑫ refine·④ 전송과 같은 게이트
       rows: asset.nblFarmlandSickRentalPeriods,
-      what: "부득이한 사유 임대 기간",
+      what: "부득이한 사유 임대 기간(시작일은 사유 발생일)",
       applies: asset.nblLandType === "farmland" && asset.nblFarmlandIsSickElderlyRental,
       fieldOf: (i, p) => `nblFarmlandSickRentalPeriods.${i}.${p}`,
     },
@@ -377,7 +377,7 @@ export function validateNblDetailedJudgment(
 
   // §168의8③7호 — 토글을 켰는데 임대 기간이 0행이면 의제할 기간이 없다. 보유 전 기간으로 대신 채우지 않는다(자동 fallback 금지).
   if (asset.nblLandType === "farmland" && asset.nblFarmlandIsSickElderlyRental && (asset.nblFarmlandSickRentalPeriods ?? []).length === 0)
-    return fieldError("nblFarmlandSickRentalPeriods", `${label}: 부득이한 사유로 자경할 수 없어 임대(의제자경)를 선택했습니다. 자경하지 못하고 임대한 기간(시작일·종료일)을 입력하세요. 입력한 기간만 사업용으로 봅니다.`);
+    return fieldError("nblFarmlandSickRentalPeriods", `${label}: 부득이한 사유로 자경할 수 없어 임대(의제자경)를 선택했습니다. 자경하지 못하고 임대한 기간을 입력하세요. 시작일은 사유 발생일, 종료일은 임대가 끝난 날(양도일까지 이어졌으면 양도일)입니다. 입력한 기간만 사업용으로 봅니다.`);
 
   // NBL2611-Q-12 (a) — 별장 사용기간이 0행이면 «사용 안 함»을 명시 확인해야 한다. 0행은 비별장 100%로 읽혀 주택부수토지로
   // 재분류되고(사업용 가능, −55,750,000) 형제 지목(농지 자경·목장 축산)은 0행이 불리 방향이라 같은 기준으로 맞춘다.

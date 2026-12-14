@@ -40,7 +40,7 @@ export interface NblBusinessUsePeriod {
   usageType: string;
 }
 
-/** §168의8③7호 — 부득이한 사유로 자경하지 못하고 임대한 기간 1건 (시작일·종료일 모두 필수 — 종료일 당일은 제외) */
+/** §168의8③7호 — 부득이한 사유로 자경하지 못하고 임대한 기간 1건 (시작일 = 사유 발생일 · 종료일 모두 필수 — 종료일 당일은 제외) */
 export interface NblSickRentalPeriod {
   startDate: string;
   endDate: string;
