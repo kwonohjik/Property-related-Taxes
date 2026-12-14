@@ -303,6 +303,11 @@ export interface AcquisitionTaxInput {
 
   // ─── 취득자 정보 ───
   acquiredBy: AcquirerType;
+  /**
+   * 「지방세법 시행령」 §22 비영리사업자 해당 — 상속 외 무상취득 표준세율 1천분의 28(§11①2호 단서).
+   * `acquiredBy === "nonprofit"`일 때만 반영한다(`isNonprofitBusinessOperatorInput`).
+   */
+  isNonprofitBusinessOperator?: boolean;
   /** 특수관계인 여부 (지방세기본법 §2④ 기준) */
   isRelatedParty?: boolean;
 

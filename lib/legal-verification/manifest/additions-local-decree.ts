@@ -390,4 +390,16 @@ export const LOCAL_DECREE_ADDITIONS: VerificationRule[] = [
     ],
     keywordMode: "ALL",
   },
+  {
+    /** acquisition.ts `NONPROFIT_BUSINESS_SCOPE` — §11①2호 단서 비영리사업자 범위(2026.12.3. 시행본 실독 2026-12-14) */
+    id: "LOCAL_DECREE.NONPROFIT_BUSINESS_SCOPE",
+    citation: "지방세법 시행령 §22",
+    keywords: [
+      "법 제11조제1항제2호 단서",
+      "종교 및 제사를 목적으로 하는 단체",
+      "「사회복지사업법」에 따라 설립된 사회복지법인",
+      "「정당법」에 따라 설립된 정당",
+    ],
+    keywordMode: "ALL",
+  },
 ];

@@ -42,6 +42,7 @@ import {
   housingShareRateBasis,
   housingShareRateBasisWarning,
   calcTaxWithAdditional,
+  isNonprofitBusinessOperatorInput,
   type AdditionalTaxResult,
 } from "./acquisition-tax-rate";
 import { assessSurcharge, resolveFinalRate } from "./acquisition-tax-surcharge";
@@ -246,7 +247,11 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
     acquisitionValue: taxBase,
     rateBasisValue: shareRateBasis,
     pre16855HousingRate: housingRateEra.era !== undefined,
+    nonprofitBusinessOperator: isNonprofitBusinessOperatorInput(input),
   });
+  if (rawBasicRateDecision.legalBasis === ACQUISITION.NONPROFIT_GRATUITOUS_RATE) {
+    legalBasis.push(ACQUISITION.NONPROFIT_GRATUITOUS_RATE, ACQUISITION.NONPROFIT_BUSINESS_SCOPE);
+  }
 
   // ── Step 5a: [P2-2] §13①② 법인·공장 중과 판정 ──
   // §13①②는 §13의2(다주택 중과)와 별개의 중과 체계.
@@ -483,6 +488,9 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
     acquisitionTax = bgResult.acquisitionTax;
     burdenedGiftBreakdown = bgResult.breakdown;
     burdenedAdditional = bgResult.additional; // [M5] 유상/무상 분리 부가세
+    if (isNonprofitBusinessOperatorInput(input) && bgResult.breakdown.gratuitousRate === 0.028) {
+      legalBasis.push(ACQUISITION.NONPROFIT_GRATUITOUS_RATE, ACQUISITION.NONPROFIT_BUSINESS_SCOPE);
+    }
   } else if (
     basicRateDecision.rateType === "linear_interpolation" &&
     !surchargeDecision.isSurcharged &&

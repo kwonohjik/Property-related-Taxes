@@ -222,6 +222,8 @@ export interface FormState {
   propertyType: string;
   acquisitionCause: string;
   acquiredBy: string;
+  /** 시행령 §22 비영리사업자 해당 — 상속 외 무상취득 2.8%(§11①2호 단서). 비영리법인 선택 시만 표시·전송 */
+  isNonprofitBusinessOperator: boolean;
   reportedPrice: string;
   marketValue: string;
   standardValue: string;
@@ -468,6 +470,7 @@ export const INITIAL_FORM: FormState = {
   propertyType: "housing",
   acquisitionCause: "purchase",
   acquiredBy: "individual",
+  isNonprofitBusinessOperator: false,
   reportedPrice: "",
   marketValue: "",
   standardValue: "",
