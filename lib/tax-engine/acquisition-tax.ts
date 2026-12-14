@@ -47,7 +47,8 @@ import {
 } from "./acquisition-tax-rate";
 import { assessSurcharge, resolveFinalRate } from "./acquisition-tax-surcharge";
 import { resolveBurdenedGiftRelation } from "./acquisition-surcharge/corp-house";
-import { computeBurdenedGiftResult } from "./acquisition-tax-burdened";
+import { computeBurdenedGiftResult, describeBurdenedSurcharge, type BurdenedGiftComputation } from "./acquisition-tax-burdened";
+import { isLuxuryCorpProvisoHousing } from "./acquisition-surcharge/luxury";
 import {
   buildMainTaxSteps,
   buildDetailResults,
@@ -453,6 +454,8 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
   let burdenedGiftBreakdown: BurdenedGiftBreakdown | undefined;
   // [M5] 부담부증여는 부가세도 유상/무상 분리 계산 → 여기에 담아 아래 additional 대체
   let burdenedAdditional: AdditionalTaxResult | undefined;
+  // 부담부증여 부분별 사치성 중과 — 있으면 최상위 중과 사유를 부분별 서술로 바꾼다
+  let burdenedLuxury: BurdenedGiftComputation["luxury"];
   // 과점주주 §15② 단서 물건별 구분 — 부담부증여와 같은 「분리 계산 후 합산」 구조
   let deemedBucketAdditional: AdditionalTaxResult | undefined;
   const deemedBuckets = deemedDetailResult?.buckets;
@@ -488,6 +491,17 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
     acquisitionTax = bgResult.acquisitionTax;
     burdenedGiftBreakdown = bgResult.breakdown;
     burdenedAdditional = bgResult.additional; // [M5] 유상/무상 분리 부가세
+    burdenedLuxury = bgResult.luxury;
+    if (burdenedLuxury) {
+      // 분리 전 단일 판정(전체를 한 세율로 본 사치성 사유)은 실제 부분별 세율과 다르다 → 부분별 사유로 교체
+      const wholeReasonAt = surchargeDecision.surchargeReason ? warnings.indexOf(surchargeDecision.surchargeReason) : -1;
+      if (wholeReasonAt >= 0) warnings.splice(wholeReasonAt, 1);
+      for (const [label, r] of [["유상분", burdenedLuxury.onerous], ["무상분", burdenedLuxury.gratuitous]] as const) {
+        if (!r) continue;
+        warnings.push(`부담부증여 ${label} — ${r.reason}`);
+        legalBasis.push(...r.legalBasis);
+      }
+    }
     if (isNonprofitBusinessOperatorInput(input) && bgResult.breakdown.gratuitousRate === 0.028) {
       legalBasis.push(ACQUISITION.NONPROFIT_GRATUITOUS_RATE, ACQUISITION.NONPROFIT_BUSINESS_SCOPE);
     }
@@ -554,9 +568,11 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
     const branch = (surchargeDecision as { appliedBranch?: string }).appliedBranch;
     if (branch === "luxury_solo") return "luxury_solo";
     if (branch === "luxury_multi") return "luxury_multi";
-    // [R3-05] §13⑦(사치성+대도시법인) 비주택 → 가목 ×300%. 주택 §13⑦은 §11①8 주택이면
-    //   나목이나 본 엔진 luxury_corp 주택은 저빈도·별건 → 현행(본문) 유지.
-    if (branch === "luxury_corp") return input.propertyType !== "housing" ? "section13_gamok" : undefined;
+    // [R3-05] §13⑦(사치성+대도시법인) 본문(비주택·§11①8호 외 주택) → 가목 ×300%. §13⑦ 단서(§11①8호
+    //   유상거래 주택)는 §151①1가 단서로 나목이나 본 엔진 luxury_corp 주택은 저빈도·별건 → 현행(본문) 유지.
+    if (branch === "luxury_corp") {
+      return isLuxuryCorpProvisoHousing(input.propertyType, effectiveInput.acquisitionCause) ? undefined : "section13_gamok";
+    }
     if (branch === "corp_housing") return "corp_metro";
     if (branch === "multi_house_8") return "multi_house_8";
     if (branch === "multi_house_12") return "multi_house_12";
@@ -649,7 +665,7 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
   }));
   // V-3: 부담부증여는 유상분(§13의2①)·무상분(§13의2②)을 따로 중과 판정한다 — 분리 전 단일 판정
   // (`surchargeDecision`)은 전체를 무상취득으로 보아 「중과 아님」이 된다. 부분 중 하나라도 중과면 최상위에 싣는다.
-  const burdenedSurchargeReason = describeBurdenedSurcharge(burdenedGiftBreakdown, pre17473 !== undefined);
+  const burdenedSurchargeReason = describeBurdenedSurcharge(burdenedGiftBreakdown, pre17473 !== undefined, burdenedLuxury);
 
   const { specialRateDetail, corpSurchargeDetail, selfCultivationReductionDetail } = buildDetailResults({
     input, specialRateType, specialRateResult, basicRateDecision, corpSurchargeResult, selfCultivResult,
@@ -667,7 +683,9 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
     appliedRate: finalRate,
     rateType: resolveResultRateType({ input, basicRateDecision, corpSurchargeResult, surchargeDecision }),
     isSurcharged: corpSurchargeResult.isSurcharged || surchargeDecision.isSurcharged || !!burdenedSurchargeReason,
-    surchargeReason: corpSurchargeResult.isSurcharged
+    surchargeReason: burdenedLuxury
+      ? burdenedSurchargeReason
+      : corpSurchargeResult.isSurcharged
       ? corpSurchargeResult.reason
       : surchargeDecision.surchargeReason ?? burdenedSurchargeReason,
 
@@ -714,18 +732,4 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
     warnings: [...new Set(warnings)], // 중복 제거
     legalBasis: [...new Set(legalBasis)],
   };
-}
-
-/** 부담부증여 부분별 중과 사유 — 중과된 부분이 없으면 undefined */
-function describeBurdenedSurcharge(
-  b: BurdenedGiftBreakdown | undefined,
-  /** 2020.8.12. 전 취득 — 중과는 §13의2가 아니라 종전 §13②(대도시 법인)뿐이다 */
-  isPre17473 = false
-): string | undefined {
-  if (!b || (!b.onerousSurcharged && !b.gratuitousSurcharged)) return undefined;
-  const pct = (r: number | undefined) => `${Math.floor((r ?? 0) * 100000) / 1000}%`;
-  const parts: string[] = [];
-  if (b.onerousSurcharged) parts.push(`유상분 ${isPre17473 ? "대도시 법인 중과(종전 §13②)" : "다주택 중과"} ${pct(b.onerousRate)}`);
-  if (b.gratuitousSurcharged) parts.push(`무상분 ${isPre17473 ? "대도시 법인 중과(종전 §13② 본문)" : "증여 중과"} ${pct(b.gratuitousRate)}`);
-  return `부담부증여 — ${parts.join(" · ")} (부분별 분리 계산)`;
 }
