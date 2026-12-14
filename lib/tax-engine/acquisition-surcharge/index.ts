@@ -385,6 +385,8 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
       multiHouseRate: multiHouseRateForLuxury,
       isCorpMetroSurcharge: input.isCorpMetroSurcharge,
       isHousing,
+      // §13⑦ 단서는 §11①8호(유상거래) 주택만 — 증여·상속·원시취득 주택은 본문
+      isOnerousHousing: isHousing && isOnerousForMultiHouseCheck(effectiveCause),
       luxuryType: input.luxuryType,
       acquisitionDate: input.acquisitionDate ?? input.balanceDate,
     });

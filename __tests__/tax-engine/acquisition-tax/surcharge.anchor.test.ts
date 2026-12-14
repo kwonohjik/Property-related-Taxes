@@ -559,8 +559,10 @@ describe("[Anchor] §13⑦ 사치성 + 대도시 법인 중복", () => {
     expect(Math.floor(1_000_000_000 * result.surchargeRate!)).toBe(200_000_000);
   });
 
-  it("#40-b 사치성 + 대도시 법인 비조정 증여 주택: §13의2② 미해당 → §13⑦ 단서 3.5% + 12%p = 15.5%", () => {
-    // §13의2①·②가 해당하지 않으면 §13의2③도 없다 — §13⑦ 단서 홀로(형제 안전망: #40이 20%로 바뀐 뒤 §13⑦ 단서 주택 분기 고정)
+  it("#40-b 사치성 + 대도시 법인 비조정 증여 주택: §13의2② 미해당 → §13⑦ 본문 3.5%×3 + 4%p = 14.5%", () => {
+    // §13의2①·②가 해당하지 않으면 §13의2③도 없다 — §13⑦ 홀로. 증여 주택은 §11①8호(유상거래 주택)가 아니어서
+    // 단서(해당 세율 + 12%p = 15.5%)가 아니라 본문(표준세율×300% + 중과기준세율×200%)이다.
+    // (§13⑦ 단서 주택 분기는 metro-corp-luxury-highest-rate 「2020.8.12. 전 취득」 매매 15%가 고정한다)
     const result = assessSurcharge({
       propertyType: "housing",
       acquisitionCause: "gift",
@@ -574,7 +576,7 @@ describe("[Anchor] §13⑦ 사치성 + 대도시 법인 중복", () => {
       standardValue: 1_000_000_000,
       wholeHouseStandardValue: 1_000_000_000,
     });
-    expect(result.surchargeRate).toBeCloseTo(0.155, 10);
+    expect(result.surchargeRate).toBeCloseTo(0.145, 10);
     expect(result.appliedBranch).toBe("luxury_corp");
   });
 });

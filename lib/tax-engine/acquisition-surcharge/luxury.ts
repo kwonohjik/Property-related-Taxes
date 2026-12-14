@@ -8,7 +8,8 @@
  * 지방세법 §13의2③: 사치성 + 다주택 중복 — §13의2① 세율 + 8%p
  * 지방세법 §13⑦: 사치성 + 대도시 법인 중복
  *   - 주택 외: 표준세율×300% + 중과기준세율×200% = 4%×3 + 4%p = 16%
- *   - 주택(§11①8): 해당 세율 + 중과기준세율×600% = basicRate + 12%p
+ *   - 주택(§11①8 — 유상거래 주택만): 해당 세율 + 중과기준세율×600% = basicRate + 12%p
+ *   - 증여·상속 등 무상취득 주택은 §11①8호가 아니므로 본문
  *
  * 사치성 재산 5종: 별장·골프장·고급주택·고급오락장·고급선박
  *
@@ -71,8 +72,13 @@ export interface LuxuryContext {
   multiHouseRate?: number;
   /** 대도시 법인(§13②) 중과 해당 여부 (§13⑦ 분기용) */
   isCorpMetroSurcharge?: boolean;
-  /** 주택 여부 (§13⑦ 주택/비주택 분기용) */
+  /** 주택 여부 */
   isHousing?: boolean;
+  /**
+   * §11①8호 주택(유상거래를 원인으로 취득하는 주택)인지 — §13⑦ 단서는 이 주택만이다.
+   * 증여·상속·원시취득 주택(§11①1~3호)은 §13⑦ 본문(표준세율×300% + 중과기준세율×200%).
+   */
+  isOnerousHousing?: boolean;
   /** 기본세율 (§13⑤ 및 §13⑦ 계산용) */
   basicRate: number;
   /** 사치성 재산 유형 */
@@ -96,8 +102,8 @@ export interface LuxurySurchargeResult {
  * 분기 1 (단독 사치성, §13⑤): basicRate + 8%p
  * 분기 2 (사치성 + 다주택 중복, §13의2③): multiHouseRate + 8%p
  * 분기 3 (사치성 + 대도시 법인 중복, §13⑦):
- *   - 주택: basicRate + 12%p
- *   - 주택 외: basicRate × 3 + 4%p
+ *   - §11①8호 주택(유상거래 주택): basicRate + 12%p (단서)
+ *   - 그 외(비주택·증여 등 무상취득 주택): basicRate × 3 + 4%p (본문)
  *
  * 예시 검산:
  * - 토지 매매 일반 4% → 사치성 단독: 4% + 8% = 12%
@@ -110,7 +116,7 @@ export interface LuxurySurchargeResult {
  *   해당하면 §13의2③(12% + 8%p = 20%)과 비교해 높은 세율(§16⑤). 2020.8.12. 이후 법인 주택 유상취득은 20%.
  */
 export function calcLuxurySurchargeRate(ctx: LuxuryContext): LuxurySurchargeResult {
-  const { basicRate, multiHouseRate, isCorpMetroSurcharge, isHousing, luxuryType, acquisitionDate } = ctx;
+  const { basicRate, multiHouseRate, isCorpMetroSurcharge, isHousing, isOnerousHousing, luxuryType, acquisitionDate } = ctx;
 
   // 별장 중과 폐지 확인 (§13⑤ 한정)
   if (luxuryType === "villa") {
@@ -126,7 +132,7 @@ export function calcLuxurySurchargeRate(ctx: LuxuryContext): LuxurySurchargeResu
 
   // 분기 3: 사치성 + 대도시 법인 중복 (§13⑦)
   if (isCorpMetroSurcharge) {
-    if (isHousing) {
+    if (isHousing && isOnerousHousing === true) {
       // §13⑦ 단서: 주택(§11①8) → 해당 세율 + 중과기준세율×600%(=12%p)
       const rate = basicRate + ACQUISITION_CONST.LUXURY_CORP_METRO_HOUSING_ADDITION;
       // 같은 주택에 §13의2①·②(법인 12%·증여 12% 등)도 해당하면 §13의2③(그 세율 + 8%p)도 해당한다 —
@@ -159,15 +165,34 @@ export function calcLuxurySurchargeRate(ctx: LuxuryContext): LuxurySurchargeResu
         legalBasis: [ACQUISITION.LUXURY_AND_CORP_METRO, ACQUISITION.LUXURY_SURCHARGE],
       };
     } else {
-      // §13⑦ 본문: 주택 외 → 표준세율×300% + 중과기준세율×200%(=4%p)
-      // 표준세율(§11①7나) = 4%이므로: 4%×3 + 4%p = 16%
+      // §13⑦ 본문: §11①8호 주택 외 → 표준세율×300% + 중과기준세율×200%(=4%p)
+      //   비주택 유상 4%: 4%×3 + 4%p = 16% · 증여 주택 3.5%: 3.5%×3 + 4%p = 14.5%
+      // 무상취득 주택은 §11①8호가 아니어서 단서가 아니라 본문이다. 다만 §13의2②(조정 증여 12%)도
+      //   해당하면 §13의2③(12% + 8%p)과 높은 세율(§16⑤) — 단서 분기와 같은 비교.
       const rate = basicRate * ACQUISITION_CONST.LUXURY_CORP_METRO_STANDARD_MULTIPLIER
         + ACQUISITION_CONST.LUXURY_CORP_METRO_ADDITION;
+      if (isHousing && multiHouseRate !== undefined && multiHouseRate > 0) {
+        const multiRate = multiHouseRate + ACQUISITION_CONST.LUXURY_SURCHARGE_ADDITION;
+        if (multiRate > rate) {
+          return {
+            isSurcharged: true,
+            surchargeRate: multiRate,
+            appliedBranch: "luxury_multi",
+            reason: `사치성 + 증여 중과 중복(§13의2③): ${(multiHouseRate * 100).toFixed(0)}% + 8%p = ${(multiRate * 100).toFixed(0)}% — 대도시 법인 중복(§13⑦ 본문) ${(rate * 100).toFixed(4).replace(/\.?0+$/, "")}%보다 높아 높은 세율 적용(${ACQUISITION.RATE_APPLICATION_HIGHEST})`,
+            legalBasis: [
+              ACQUISITION.LUXURY_AND_MULTI_HOUSE,
+              ACQUISITION.LUXURY_SURCHARGE,
+              ACQUISITION.LUXURY_AND_CORP_METRO,
+              ACQUISITION.RATE_APPLICATION_HIGHEST,
+            ],
+          };
+        }
+      }
       return {
         isSurcharged: true,
         surchargeRate: rate,
         appliedBranch: "luxury_corp",
-        reason: `사치성 + 대도시 법인 중복(§13⑦ 본문) 비주택: ${(basicRate * 100).toFixed(4)}%×3 + 4%p = ${(rate * 100).toFixed(4)}%`,
+        reason: `사치성 + 대도시 법인 중복(§13⑦ 본문) ${isHousing ? "§11①8호 외 주택" : "비주택"}: ${(basicRate * 100).toFixed(4)}%×3 + 4%p = ${(rate * 100).toFixed(4)}%`,
         legalBasis: [ACQUISITION.LUXURY_AND_CORP_METRO, ACQUISITION.LUXURY_SURCHARGE],
       };
     }
@@ -195,6 +220,14 @@ export function calcLuxurySurchargeRate(ctx: LuxuryContext): LuxurySurchargeResu
     reason: `사치성 재산 단독 중과(§13⑤): ${(basicRate * 100).toFixed(4).replace(/\.?0+$/, "")}% + 8%p = ${(rate * 100).toFixed(4).replace(/\.?0+$/, "")}%`,
     legalBasis: [ACQUISITION.LUXURY_SURCHARGE],
   };
+}
+
+/**
+ * §13⑦ 단서 대상인지 — §11①8호 주택(유상거래를 원인으로 취득하는 주택).
+ * 지방교육세도 이 주택만 §151①1가 단서(나목) 쪽이고, 나머지 §13⑦은 가목(본문액 × 300%)이다.
+ */
+export function isLuxuryCorpProvisoHousing(propertyType: string, acquisitionCause: string | undefined): boolean {
+  return propertyType === "housing" && ["purchase", "exchange", "auction", "in_kind_investment"].includes(acquisitionCause ?? "");
 }
 
 // ============================================================
