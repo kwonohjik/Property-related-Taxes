@@ -13,6 +13,7 @@
 
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
+import { DevelopmentRestrictionZoneLookup } from "./DevelopmentRestrictionZoneLookup";
 import { getLandCategoryGroup } from "@/lib/tax-engine/non-business-land/land-category";
 import type { LandType } from "@/lib/tax-engine/non-business-land/types";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
@@ -33,13 +34,16 @@ function lawBadgeOf(landType: AssetForm["nblLandType"]): { legalBasis: string; l
 export function DevelopmentRestrictionZoneField({ asset, onAssetChange }: DevelopmentRestrictionZoneFieldProps) {
   const law = lawBadgeOf(asset.nblLandType);
   return (
-    <ToggleCard
-      tone="rose"
-      title="개발제한구역 안의 토지"
-      description="토지이용계획확인원에 「개발제한구역」이 있으면 켜세요. 켜면 용도지역이 주거·상업·공업지역이어도 도시지역으로 보지 않습니다. 켜지 않으면 개발제한구역이 아닌 것으로 판정합니다."
-      trailing={<LawArticleModal legalBasis={law.legalBasis} label={law.label} />}
-      checked={asset.nblIsDevelopmentRestrictionZone === true}
-      onCheckedChange={(v) => onAssetChange({ nblIsDevelopmentRestrictionZone: v })}
-    />
+    <div>
+      <ToggleCard
+        tone="rose"
+        title="개발제한구역 안의 토지"
+        description="토지이용계획확인원에 「개발제한구역」이 있으면 켜세요. 켜면 용도지역이 주거·상업·공업지역이어도 도시지역으로 보지 않습니다. 켜지 않으면 개발제한구역이 아닌 것으로 판정합니다."
+        trailing={<LawArticleModal legalBasis={law.legalBasis} label={law.label} />}
+        checked={asset.nblIsDevelopmentRestrictionZone === true}
+        onCheckedChange={(v) => onAssetChange({ nblIsDevelopmentRestrictionZone: v })}
+      />
+      <DevelopmentRestrictionZoneLookup pnu={asset.addressPnu} jibun={asset.addressJibun} />
+    </div>
   );
 }
