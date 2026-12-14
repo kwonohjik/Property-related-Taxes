@@ -89,6 +89,12 @@ export interface PriorGiftCandidate {
    * 일반 행을 만들지 않는 이력(기간 밖 특례 등)은 비운다.
    */
   roundTaxBase?: number;
+  /**
+   * 상속 모드 후보만 — 그 회차에 적용된 §53의2 혼인·출산 공제(result.deductionDetail.marriageBirthDeduction, 0이면 비움).
+   * 상속 모드 사전증여 행 marriageBirthDeduction으로 옮겨, 과세표준은 그대로 두고 같은 수증자 다른 회차의 §53의2③ 1억 한도에서
+   * 빼게 한다(2026-12-14 사전증여 리뷰 4번 별건 ②). 일반 행을 만들지 않는 이력은 비운다.
+   */
+  marriageBirthDeduction?: number;
   /** result.computedTax = ⑦ */
   computedTax: number;
   /**
@@ -504,6 +510,8 @@ export function candidateToPriorGift(
     ...(options.forInheritance && c.donorRelation === "lineal_ascendant_minor"
       ? { doneeWasMinorAtGift: true }
       : {}),
+    // 상속: 그 회차에 적용된 §53의2 — 과세표준(roundTaxBase)에 이미 반영. 같은 수증자 다른 회차 1억 한도에서 뺀다(별건 ②)
+    ...(options.forInheritance && c.marriageBirthDeduction ? { marriageBirthDeduction: c.marriageBirthDeduction } : {}),
     donor: c.donor,
     computedTax: c.computedTax, // ⑦
     additionalGenerationSkipSurcharge: c.additionalGenerationSkipSurcharge, // ⑫
@@ -544,6 +552,7 @@ export function candidateToPriorGifts(
       computedTax: _computed,
       additionalGenerationSkipSurcharge: _surcharge,
       wasGenerationSkip: _skip,
+      marriageBirthDeduction: _mb, // §53의2는 일반 행 몫 — 특례 증여에는 없다
       ...common
     } = general;
     rows.push({
