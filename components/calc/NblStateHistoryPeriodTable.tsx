@@ -143,7 +143,7 @@ export function NblStateHistoryPeriodTable({ stateHistory, totalOwnershipDays, e
           <table className="w-full min-w-[34rem] text-xs" data-testid="nbl-state-history-intervals">
             <thead>
               <tr className="text-left text-muted-foreground">
-                <th className="py-1 pr-2 font-medium">구간(시작일 포함 ~ 종료일 전날)</th>
+                <th className="py-1 pr-2 font-medium">구간(첫날 ~ 마지막 날, 끝 구간은 양도일 포함)</th>
                 <th className="py-1 pr-2 text-right font-medium">일수</th>
                 <th className="py-1 pr-2 font-medium">{house ? "주택" : "건축물"}</th>
                 <th className="py-1 pr-2 font-medium">{house || mixedHouse ? "재산세 구분 · 배율 판정" : "재산세 구분"}</th>
