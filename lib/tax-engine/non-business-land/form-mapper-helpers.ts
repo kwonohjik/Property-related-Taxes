@@ -208,6 +208,7 @@ export function buildUnconditionalExemption(
 export function buildFarmlandDeeming(
   a: Record<string, unknown>,
   inheritanceStartDate: Date | undefined,
+  parseDate: ParseDate,
 ): FarmlandDeemingInput | undefined {
   const has =
     asBool(a.nblFarmlandIsWeekendFarm) || asBool(a.nblFarmlandIsConversionApproved) ||
@@ -223,7 +224,17 @@ export function buildFarmlandDeeming(
     isReclaimed:              asBool(a.nblFarmlandIsReclaimedLand),
     isPublicProjectUse:       asBool(a.nblFarmlandIsPublicProjectUse),
     isSickElderlyRental:      asBool(a.nblFarmlandIsSickElderlyRental),
+    // §168의8③7호 「해당기간」 — 토글이 켜졌을 때만 읽는다(숨은 stale 행은 싣지 않는다). 읽을 수 없거나 거꾸로인 행은 건너뛴다(⑧·⑫가 먼저 막는다).
+    ...(asBool(a.nblFarmlandIsSickElderlyRental) ? { sickElderlyRentalPeriods: buildSickRentalPeriods(a, parseDate) } : {}),
   };
+}
+
+function buildSickRentalPeriods(a: Record<string, unknown>, parseDate: ParseDate): DateInterval[] {
+  return asArray<{ startDate?: string; endDate?: string }>(a.nblFarmlandSickRentalPeriods).flatMap((row): DateInterval[] => {
+    const start = parseDate(asString(row.startDate));
+    const end = parseDate(asString(row.endDate));
+    return start && end && end.getTime() > start.getTime() ? [{ start, end }] : [];
+  });
 }
 
 /**

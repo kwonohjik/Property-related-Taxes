@@ -342,6 +342,8 @@ export const nonBusinessLandRawBaseSchema = z.object({
   nblBusinessIsRealEstateDealer: z.boolean().optional(),
   // 배열
   nblBusinessUsePeriods: z.array(nblPeriodRawSchema).optional(),
+  // §168의8③7호 「해당기간」 — 키가 없으면 z.object가 침묵 strip해 엔진에 닿지 않는다(⑫)
+  nblFarmlandSickRentalPeriods: z.array(nblPeriodRawSchema).optional(),
   nblResidenceHistories: z.array(nblResidenceHistoryRawSchema).optional(),
   nblGracePeriods: z.array(nblGracePeriodRawSchema).optional(),
 });

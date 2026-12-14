@@ -57,6 +57,8 @@ export interface NblRawRefineInput {
   nblDeemedTransferReason?: string;
   nblDeemedTransferDate?: string;
   nblBusinessUsePeriods?: DatedRow[];
+  nblFarmlandIsSickElderlyRental?: boolean;
+  nblFarmlandSickRentalPeriods?: DatedRow[];
   nblPastureLivestockPeriods?: DatedRow[];
   nblVillaUsePeriods?: DatedRow[];
   nblResidenceHistories?: DatedRow[];
@@ -149,6 +151,8 @@ export function refineNonBusinessLandRaw(raw: NblRawRefineInput, ctx: z.Refineme
   // NBL2611-V8-VL02 — 기간 행: 빈·해석 불가·역순·같은 날 (⑧ rowArrays와 같은 4종·같은 적용 지목)
   const rowArrays: ReadonlyArray<{ key: string; rows: DatedRow[] | undefined; what: string; applies: boolean }> = [
     { key: "nblBusinessUsePeriods", rows: raw.nblBusinessUsePeriods, what: "사업용 사용기간(자경 등)", applies: nblBusinessUsePeriodsApply(landType) },
+    // §168의8③7호 — ⑧ rowArrays와 같은 게이트(농지 ∧ 토글). 「토글 ON·0행」은 ⑧만 막는다(직접 API·엔진은 행 없음 = 7호 미적용 + 경고).
+    { key: "nblFarmlandSickRentalPeriods", rows: raw.nblFarmlandSickRentalPeriods, what: "부득이한 사유 임대 기간", applies: raw.nblLandType === "farmland" && !!raw.nblFarmlandIsSickElderlyRental },
     { key: "nblPastureLivestockPeriods", rows: raw.nblPastureLivestockPeriods, what: "목장 축산기간", applies: raw.nblLandType === "pasture" },
     { key: "nblVillaUsePeriods", rows: raw.nblVillaUsePeriods, what: "별장 사용기간", applies: raw.nblLandType === "villa_land" },
     { key: "nblResidenceHistories", rows: raw.nblResidenceHistories, what: "거주 이력", applies: nblResidenceHistoryApplies(landType) },
