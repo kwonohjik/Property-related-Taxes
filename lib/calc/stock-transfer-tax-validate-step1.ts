@@ -198,7 +198,7 @@ export function validateStep1Domestic(form: StockTransferFormData): StockValidat
   if (form.judgmentDateOverride && (!form.judgmentBasis || form.judgmentBasis === "default")) {
     errors.push({
       field: "judgmentBasis",
-      message: "판정 기준일 override 일자를 사용하려면 사유(합병/분할/신설법인)를 선택하세요",
+      message: "판정 기준일을 직접 지정하려면 사유(합병/분할/신설법인)를 선택하세요",
       severity: "warning",
     });
   }

@@ -145,7 +145,7 @@ test.describe("CB 부수토지 기준면적 초과분 중과", () => {
     // NBL2611-V10-BX06 — 결과 「확인이 필요한 사항」 목록에도 같은 고지가 실린다.
     await expect(page.getByText("확인이 필요한 사항").first()).toBeVisible();
     await expect(page.getByText(/부설주차장 설치기준면적 이내의 토지 등\).*판정하지 않았습니다 — 확인 필요/).first()).toBeVisible();
-    await page.getByRole("button", { name: /전체 엔진 계산 과정 보기/ }).first().click();
+    await page.getByRole("button", { name: /전체 계산 과정 보기/ }).first().click();
 
     // 판정 STEP 노출 — 산식에 배율·기준면적·초과면적이 들어간다
     await expect(

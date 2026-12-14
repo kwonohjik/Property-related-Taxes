@@ -1,7 +1,7 @@
 {
  "nonBusinessVacant": {
-  "length": 5509,
-  "sha256": "7c7f1b77e0219842301da6bef4eff50456d463c26c93eb00ce3508387351e5cc"
+  "length": 5508,
+  "sha256": "fd4503f2cd377d0c797df805b903db522df079ed1464d57e7bd51845bf1dd62d"
  },
  "businessFarmSelf": {
   "length": 4986,
@@ -16,8 +16,8 @@
   "sha256": "26ba80be6d26603235a10d8d2e4109720019545331dd4b555b4fa9969802e745"
  },
  "deemedAndGrace": {
-  "length": 7073,
-  "sha256": "d084df88ca993eaff4926f61e38faee6552fca0151f64c04b458157523875687"
+  "length": 7072,
+  "sha256": "2c6189a42a7786645f2910da0bf7d43eb66a03b769b0a959c99cd5f8cd5309ec"
  },
  "farmGrace": {
   "length": 4675,

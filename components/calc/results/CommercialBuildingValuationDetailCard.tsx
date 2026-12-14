@@ -247,7 +247,7 @@ export function CommercialBuildingValuationDetailCard({ detail, transferPrice: t
         </table>
         {swapApplied && (
           <p className="text-caption text-rose-700 mt-1 dark:text-rose-300">
-            ※ §97②2호 단서 swap 발동 — 위 개산공제(가목) 대신 자본적지출+양도비(나목)가 필요경비로 적용되었습니다(환산취득가 미차감).
+            ※ §97②2호 단서 적용 — 위 개산공제(가목) 대신 자본적지출+양도비(나목)가 필요경비로 적용되었습니다(환산취득가 미차감).
           </p>
         )}
       </div>

@@ -156,8 +156,8 @@ export function LotMatchingDetailCard({ detail, swapRemovedAcquisition }: Props)
       )}
 
       <p className="text-xs text-slate-600 dark:text-slate-400 mt-2">
-        ※ 결과 화면의 보유기간·산출세액 합계는 위 sub-lot 기준으로 산정됨.
-        대주주+비SME 케이스에서 단기/장기 sub-lot이 혼재된 경우 sub-lot별 세율 적용 후 합산.
+        ※ 결과 화면의 보유기간·산출세액 합계는 위 매수분(로트) 기준으로 산정됨.
+        대주주+비SME 케이스에서 단기/장기 매수분이 혼재된 경우 매수분별 세율 적용 후 합산.
       </p>
     </div>
   );

@@ -70,7 +70,7 @@ export function NblScreeningToggle({ asset, onChange, transferDate, idSuffix }: 
             {
               value: "detailed",
               label: "판정 도움 필요",
-              description: "지목·재촌·자경 입력으로 엔진이 자동 판정",
+              description: "지목·재촌·자경 입력으로 자동 판정",
             },
           ]}
         />

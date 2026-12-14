@@ -130,7 +130,7 @@ export async function fetchRtmsSimilarSales(
   try {
     data = (await res.json()) as RtmsAptTradeResponse;
   } catch {
-    return { code: "PARSE_ERROR", message: "RTMS 응답 파싱 실패" };
+    return { code: "PARSE_ERROR", message: "RTMS 응답을 읽지 못했습니다" };
   }
 
   // env 미설정 감지

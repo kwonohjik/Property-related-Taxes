@@ -610,7 +610,7 @@ export function StockTransferTaxResultView({
         )}
         {result.lotMatchingDetail && (
           <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-            ※ 분할 매수 시 sub-lot별 보유기간 상세는 아래 로트별 매칭 카드 참조
+            ※ 분할 매수 시 매수분별 보유기간 상세는 아래 로트별 매칭 카드 참조
           </p>
         )}
       </div>

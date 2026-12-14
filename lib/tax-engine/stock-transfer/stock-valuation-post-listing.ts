@@ -400,7 +400,7 @@ export function calcPostListingConversion(input: StockTransferInput): PostListin
     (acquisitionYearNetIncomePerShare === undefined && !acquisitionReason) ||
     acquisitionYearNetAssetPerShare === undefined
   ) {
-    warnings.push("취득 후 상장 환산에 필요한 입력값이 없습니다. validate에서 차단되어야 합니다.");
+    warnings.push("취득 후 상장 환산에 필요한 입력값이 없습니다. 입력 검증에서 걸러져야 하는 값입니다.");
     return {
       listingYearPerShareValue: 0,
       acquisitionYearPerShareValue: 0,

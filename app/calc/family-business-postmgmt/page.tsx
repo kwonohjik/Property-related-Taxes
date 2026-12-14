@@ -332,7 +332,7 @@ function FamilyBusinessPostMgmtPageInner() {
           />
           <div className="space-y-1">
             <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">
-              상속개시일 (사망일) — 5년 가드 기준
+              상속개시일 (사망일) — 5년 기간 기준
             </label>
             <DateInput value={deathDate} onChange={setDeathDate} />
           </div>

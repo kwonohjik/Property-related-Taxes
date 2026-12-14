@@ -370,6 +370,12 @@ const RULE_BADGE_LAW_MAP: Record<
   "본인미보유강제합산": "",
 };
 
+/** 배지에 보이는 글자 — 규칙 키(API `appliedRules`)는 그대로 두고 화면 말만 사용자 말로 바꾼다. 없으면 키를 그대로 쓴다. */
+const RULE_LABEL: Record<string, string> = {
+  "§97②단서swap": "§97②단서 적용(실제 경비)",
+  "다목요건미충족폴백": "다목 요건 미충족 — 일반 규정 적용",
+};
+
 export function RuleBadges({ appliedRules }: { appliedRules: StockTransferResult["appliedRules"] }) {
   if (!appliedRules || appliedRules.length === 0) return null;
   const badgeCls = "px-2 py-0.5 rounded border text-xs font-medium";
@@ -378,11 +384,12 @@ export function RuleBadges({ appliedRules }: { appliedRules: StockTransferResult
       {appliedRules.map((rule) => {
         const tone = RULE_BADGE[rule] ?? "bg-slate-100 text-slate-600 border-slate-200";
         const legalBasis = RULE_BADGE_LAW_MAP[rule];
+        const label = RULE_LABEL[rule] ?? rule;
         return legalBasis ? (
-          <LawArticleModal key={rule} legalBasis={legalBasis} label={rule} className={`${badgeCls} ${tone}`} />
+          <LawArticleModal key={rule} legalBasis={legalBasis} label={label} className={`${badgeCls} ${tone}`} />
         ) : (
           <span key={rule} className={`${badgeCls} ${tone}`}>
-            {rule}
+            {label}
           </span>
         );
       })}

@@ -121,7 +121,7 @@ test.describe("비사업용 토지 판정 메뉴", () => {
     // 용도지역 먼저 — 지목을 고르는 순간 의제가 성립해 지목별 입력 래퍼 전체가 비활성(inert)이 된다
     await chooseSelect(page, "nblZoneType", "농림지역", "농림지역");
     await chooseSelect(page, "nblLandType", "농지", "농지");
-    await expect(page.getByText("엔진이 무조건 사업용으로 판정합니다")).toBeVisible();
+    await expect(page.getByText("무조건 사업용으로 판정합니다")).toBeVisible();
     await expect(page.getByTestId("nbl-per-category")).toHaveAttribute("inert", "");
     await next(page, "③ 부득이한 사유·편입·의제일");
     await expect(page.getByTestId("nbl-judgment-grace-exempt-notice")).toBeVisible();

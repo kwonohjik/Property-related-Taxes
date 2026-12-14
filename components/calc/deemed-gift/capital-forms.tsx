@@ -289,7 +289,7 @@ export function CapitalIncreaseAllocationFields({ form, set }: Props) {
           <b> 종가평균</b>(권리락일 이후 2개월)으로 바뀔 수 있습니다.
         </p>
         <p className="text-xs text-amber-800 dark:text-amber-200">
-          <b>다주주 모드는 이 단서를 반영하지 않습니다.</b> 지분 증감(equity-delta) 방식이라 외생 시장가를
+          <b>다주주 모드는 이 단서를 반영하지 않습니다.</b> 지분 증감 방식이라 외생 시장가를
           넣으면 &ldquo;증여자 손해 합계 = 수증자 이익 합계&rdquo; 항등식이 깨지기 때문입니다. 상장법인은
           <b> 「증자 §39」 단일 모드</b>에서 <b>주권상장법인등</b> 토글을 켜고 계산하세요.
         </p>

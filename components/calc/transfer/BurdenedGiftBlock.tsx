@@ -294,7 +294,7 @@ export function BurdenedGiftBlock({ asset, onChange, transferDate, isFractionalS
           <p className="text-caption text-rose-700 dark:text-rose-300">
             공유지분({shareLabel}) 부담부증여 — 아래 채무·보증금·임대료는 <b>이 지분에 대응하는
             인수분</b>을 입력하세요. 기준시가·시가 등 <b>평가액은 물건 전체로 입력</b>하면
-            엔진이 지분분으로 환산합니다(소령 §159 — 평가액 A·C만 지분분, 채무 B는 실제 인수액).
+            지분분으로 환산합니다(소령 §159 — 평가액 A·C만 지분분, 채무 B는 실제 인수액).
           </p>
         )}
         {/* 컴패니언 × 공유지분 — 두 규약이 겹친다. 문구를 따로 띄우면 「인수분」과 「이 물건에 설정된 금액」이 다른 지시처럼 읽혀 한 문단으로 합친다(계획서 `bg-single-fractional-and-debt-excess.plan.md` 3). */}
@@ -302,7 +302,7 @@ export function BurdenedGiftBlock({ asset, onChange, transferDate, isFractionalS
           <p className="text-caption text-rose-700 dark:text-rose-300">
             공유지분({shareLabel}) 여러 물건 함께 부담부증여 — 아래 채무·보증금·임대료는 <b>이 물건에 설정된 금액 중
             이 지분에 대응하는 인수분</b>을 입력하세요. 채무가 없는 물건은 비워 둡니다. 기준시가·시가 등 <b>평가액은
-            물건 전체로 입력</b>하면 엔진이 지분분으로 환산하고, 하나의 증여계약이므로 시스템이 채무 합계를 <b>자산별
+            물건 전체로 입력</b>하면 지분분으로 환산하고, 하나의 증여계약이므로 시스템이 채무 합계를 <b>자산별
             평가액 비율로 재배분</b>합니다(소령 §159 — 평가액 A·C만 지분분, 채무 B는 실제 인수액, 채무비율 B/C는 증여계약 단위).
           </p>
         )}
@@ -702,8 +702,8 @@ export function BurdenedGiftBlock({ asset, onChange, transferDate, isFractionalS
           )}
           <p className="text-fuchsia-700 mt-1 dark:text-fuchsia-400">
             {isMarketMode
-              ? "* 시가·담보 평가액 중 큰 금액이 증여가액(분모) — 시가로 평가하면 임대평가(상증법 §61⑤)는 비교하지 않습니다. 엔진이 이 분모로 양도가·취득가를 자동 산정."
-              : "* 보충적·담보·임대 평가액 중 가장 큰 금액이 증여가액(분모) — 엔진이 이 분모로 양도가·취득가를 자동 산정."}
+              ? "* 시가·담보 평가액 중 큰 금액이 증여가액(분모) — 시가로 평가하면 임대평가(상증법 §61⑤)는 비교하지 않습니다. 이 분모로 양도가·취득가를 자동 산정."
+              : "* 보충적·담보·임대 평가액 중 가장 큰 금액이 증여가액(분모) — 이 분모로 양도가·취득가를 자동 산정."}
           </p>
         </div>
       </div>

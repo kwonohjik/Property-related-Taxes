@@ -102,6 +102,6 @@ describe("화면 — 「종중 소유」 토글 하나 · 날짜 칸 없음", ()
   it("옛 ③4호 저장값만 있으면 배지·배너가 없다", () => {
     const { container } = show({ nblExemptUrbanFarmlandJongjoong: true, nblExemptJongjoongAcqDate: "2000-01-01" });
     expect(container.textContent).not.toContain("요건 충족");
-    expect(container.textContent).not.toContain("엔진이 무조건 사업용으로 판정합니다");
+    expect(container.textContent).not.toContain("무조건 사업용으로 판정합니다");
   });
 });

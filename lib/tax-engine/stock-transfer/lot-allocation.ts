@@ -244,7 +244,7 @@ export function allocateLots(
 
   if (method === "specific") {
     if (!specificMatchings || specificMatchings.length === 0) {
-      warnings.push("specific 모드에서 매칭이 비어 있습니다");
+      warnings.push("지정 매칭 방식인데 매칭이 비어 있습니다");
       return {
         method, matched: [], totalTransferPrice: 0, totalAcquisitionPrice: 0,
         totalGain: 0, shortTermGain: 0, longTermGain: 0,

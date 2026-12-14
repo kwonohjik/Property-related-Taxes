@@ -56,7 +56,7 @@ export function computeNblJudgmentSummary(form: NblJudgmentFormData): NblJudgmen
   // 무조건 사업용 의제 — 선언이 아니라 엔진 실제 판정. 양도일이 없으면 판정할 수 없으니 묻지 않는다.
   const exempt = !!form.transferDate && evaluateUnconditionalExemption(a, form.transferDate).isExempt;
   if (exempt) {
-    push("무조건 사업용 의제", "성립 (엔진 판정)");
+    push("무조건 사업용 의제", "성립 (자동 판정)");
     return items; // 의제가 성립하면 유예·편입일·양도일 의제는 판정에 쓰이지 않는다(inputEffects `overridden_by_unconditional`)
   }
   // 아래 셋은 ④(`buildNonBusinessLandRaw`)·서버가 쓰는 같은 `consumes*` 술어로 거른다 — 지목이 읽지 않는 stale 값을 보이지 않는다.

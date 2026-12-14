@@ -441,7 +441,7 @@ export function GeneralBuildingExtensionSection({
                 건물2 취득가: {fmt(allocationPreview.b2Acq)}
                 {allocationPreview.extMode === "actual" ? " (실거래가)" : " (환산취득가)"}
               </p>
-              <p className="text-micro text-amber-700 dark:text-amber-300">엔진 실제 계산값은 결과 단계에서 확인됩니다.</p>
+              <p className="text-micro text-amber-700 dark:text-amber-300">실제 계산값은 결과 단계에서 확인됩니다.</p>
             </div>
           )}
         </ToneCard>

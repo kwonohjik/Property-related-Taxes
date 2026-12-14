@@ -57,11 +57,11 @@ describe("FB-CGT-CREDIT — 가업상속공제 양도세 상당액 공제 (§18�
     expect(r.breakdown[2].label).toBe("양도세 상당액 공제");
   });
 
-  it("FB-CGT-6: 음수 케이스 — breakdown 마지막 행 라벨에 '음수 → 0 가드' 표기", () => {
+  it("FB-CGT-6: 음수 케이스 — breakdown 마지막 행 라벨에 '음수는 0으로' 표기", () => {
     const r = calcFamilyBusinessCgtCredit(
       { cgtUnderSection97_2_4: 5_000_000, cgtUnderSection97: 12_000_000 },
       LAW_REF,
     );
-    expect(r.breakdown[2].label).toMatch(/음수 → 0 가드/);
+    expect(r.breakdown[2].label).toMatch(/음수는 0으로/);
   });
 });

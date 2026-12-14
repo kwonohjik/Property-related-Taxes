@@ -23,7 +23,7 @@ import {
 } from "./besshi-buppyo-2-constants";
 
 const CIRCLED = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩"];
-const SCROLL_HINT = "← → 좌우 스크롤 또는 thumb 드래그로 모든 컬럼 보기";
+const SCROLL_HINT = "← → 좌우 스크롤 또는 스크롤바 드래그로 모든 컬럼 보기";
 
 export function Buppyo2HeirSheet({
   heirData,

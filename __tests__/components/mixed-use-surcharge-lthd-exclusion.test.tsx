@@ -47,7 +47,7 @@ const precise = {
 
 /** 「전체 엔진 계산 과정」 표(산식 문장이 같은 문구를 되풀이한다) 밖의 카드 라벨만 센다 */
 const cardLabels = (re: RegExp) =>
-  screen.queryAllByText(re).filter((el) => !el.closest("section")?.textContent?.includes("전체 엔진 계산 과정 ("));
+  screen.queryAllByText(re).filter((el) => !el.closest("section")?.textContent?.includes("전체 계산 과정 ("));
 
 describe("겸용 결과 카드 — §95② 배제 표시", () => {
   it("MC-01: 🔴 **fallback 경로**에서도 「장기보유공제 (배제)」가 뜬다 (종전 「표1, 0.0%」)", () => {

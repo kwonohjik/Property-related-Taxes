@@ -113,7 +113,7 @@ export function GiftRowGenerationSkipBlock({ gift, set }: BlockProps) {
       <ToggleCard
         tone="rose"
         title="그 회차에 세대생략 할증 적용 (§57)"
-        description="조부모→손자 등 세대생략 증여 회차였으면 ON. donor=조부모 시 자동 ON 권장."
+        description="조부모→손자 등 세대생략 증여 회차였으면 ON. 증여자가 조부모면 자동 ON 권장."
         checked={gift.wasGenerationSkip ?? false}
         onCheckedChange={(v) => set({ wasGenerationSkip: v })}
       />

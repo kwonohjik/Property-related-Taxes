@@ -584,10 +584,10 @@ export function calcGiftTaxCredits(params: GiftTaxCreditParams): TaxCreditResult
     // Legacy: priorGiftTaxPaid 매개변수 (deprecated, 단순 산출세액 한도)
     priorPaidCredit = Math.min(priorGiftTaxPaid, totalComputedTax);
     allBreakdown.push({
-      label: `기납부세액공제 (${GIFT_LAW.PRIOR_TAX_CREDIT} ①) — Legacy 단순 차감`,
+      label: `기납부세액공제 (${GIFT_LAW.PRIOR_TAX_CREDIT} ①) — 종전 단순 차감`,
       amount: -priorPaidCredit,
       lawRef: GIFT_LAW.PRIOR_TAX_CREDIT,
-      note: `과거 납부액 ${priorGiftTaxPaid.toLocaleString("ko-KR")}, 산출세액 한도 적용 (Phase A 산식 미사용)`,
+      note: `과거 납부액 ${priorGiftTaxPaid.toLocaleString("ko-KR")}, 산출세액 한도 적용`,
     });
     appliedLaws.add(GIFT_LAW.PRIOR_TAX_CREDIT);
   }

@@ -183,7 +183,7 @@ export function ExcessShareholderTable({ rows, onChange }: Props) {
             </span>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
-            비례배당·초과배당금액은 계산 후 결과 화면에 엔진 산정값으로 표시됩니다.
+            비례배당·초과배당금액은 계산 후 결과 화면에 산정값으로 표시됩니다.
           </p>
         </div>
       )}

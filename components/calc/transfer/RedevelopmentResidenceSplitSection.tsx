@@ -59,7 +59,7 @@ export function RedevelopmentResidenceSplitSection({ asset, onChange, isOneHouse
       return {
         tone: "sky" as const,
         title: `C-1 — 양도가액 미입력, ${hv} 초과 여부 판정 불가`,
-        body: `이 모드에서는 자산-수준 양도가액을 입력하지 않으므로(지분 분할·안분 모드) ${hv} 초과 여부를 여기서 판정할 수 없습니다. 아래 거주개월 입력은 ${hv} 초과 시에만 세액에 반영되며, 최종 판정은 계산 시 엔진이 수행합니다.`,
+        body: `이 모드에서는 자산-수준 양도가액을 입력하지 않으므로(지분 분할·안분 모드) ${hv} 초과 여부를 여기서 판정할 수 없습니다. 아래 거주개월 입력은 ${hv} 초과 시에만 세액에 반영되며, 최종 판정은 계산 시 자동으로 수행합니다.`,
       };
     }
 
@@ -91,7 +91,7 @@ export function RedevelopmentResidenceSplitSection({ asset, onChange, isOneHouse
     return {
       tone: "amber" as const,
       title: "C-5 — 거주 2년 미충족 (두 분기 모두 표1)",
-      body: `${landContributed ? "신축주택" : "종전+신축 통산"} 거주월수가 24개월 미만이면 표2(80% 캡) 진입 가드 미충족. 기존건물분·청산금분 모두 §95② 본문 표1(30% 캡) 적용.`,
+      body: `${landContributed ? "신축주택" : "종전+신축 통산"} 거주월수가 24개월 미만이면 표2(80% 캡) 진입 조건 미충족. 기존건물분·청산금분 모두 §95② 본문 표1(30% 캡) 적용.`,
     };
   }, [asset.actualSalePrice, asset.redevPriorHouseResidenceMonths, asset.redevNewHouseResidenceMonths, landContributed, highValueThreshold, hv]);
 
@@ -129,7 +129,7 @@ export function RedevelopmentResidenceSplitSection({ asset, onChange, isOneHouse
 
       <ResidencePeriodGroup
         label="신축주택 거주기간"
-        hint="준공검사일(사용승인일)~양도일 사이 신축아파트 실거주 입주일·퇴거일을 입력하면 개월수가 자동 산정됩니다 (해석례 2020-386 — 청산금분 표2 진입 가드)."
+        hint="준공검사일(사용승인일)~양도일 사이 신축아파트 실거주 입주일·퇴거일을 입력하면 개월수가 자동 산정됩니다 (해석례 2020-386 — 청산금분 표2 진입 조건)."
         startValue={asset.redevNewResidenceStartDate}
         endValue={asset.redevNewResidenceEndDate}
         monthsValue={asset.redevNewHouseResidenceMonths}

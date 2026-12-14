@@ -289,7 +289,7 @@ export function PropertyCardEditor({
               placeholder=""
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
-            <p className="text-xs text-muted-foreground">과세표준 명세서 기재용 (엔진 미사용)</p>
+            <p className="text-xs text-muted-foreground">과세표준 명세서 기재용 (계산에는 쓰이지 않음)</p>
           </div>
         </div>
 

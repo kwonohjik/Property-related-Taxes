@@ -57,7 +57,7 @@ export function UnconditionalExemptionSection({
 
       {status.isExempt ? (
         <div className="rounded-md bg-emerald-50 border border-emerald-200 dark:bg-emerald-950/30 dark:border-emerald-800 px-4 py-2.5 text-sm text-emerald-700 dark:text-emerald-300">
-          엔진이 무조건 사업용으로 판정합니다
+          무조건 사업용으로 판정합니다
           {status.matched
             ? ` — ${status.matched.detail}${status.matched.legalBasis ? ` (${status.matched.legalBasis})` : ""}`
             : ""}

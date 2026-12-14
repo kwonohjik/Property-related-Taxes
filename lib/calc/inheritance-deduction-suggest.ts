@@ -317,7 +317,7 @@ export function suggestLegateeAmountNonHeir(
   breakdown.push(`상속외자 유증 합계: ${formatKrw(total)}원`);
   return {
     value: total,
-    reason: "협의분할 중 legatee/corporate 분배 합",
+    reason: "협의분할 중 수유자·법인 분배 합",
     breakdown,
     isApplicable: true,
   };
@@ -645,7 +645,7 @@ export function deriveCohabitHouseStdPrice(
   const breakdown: string[] = [
     `상속주택가액: ${formatKrw(houseValue)}원`,
     ...(securedDebt > 0
-      ? [`§23의2① 담보채무(저당) 차감(엔진): ${formatKrw(securedDebt)}원`]
+      ? [`§23의2① 담보채무(저당) 차감: ${formatKrw(securedDebt)}원`]
       : []),
   ];
   const notes: string[] = [];

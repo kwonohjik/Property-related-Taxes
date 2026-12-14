@@ -168,7 +168,7 @@ export function CombinedShareHintsCard() {
         <li className="flex items-start gap-2">
           <span className="font-medium text-amber-700 dark:text-amber-300">대차주식:</span>
           <span className="flex-1">
-            2013.2.15. 이후 대차거래는 대여자 주식으로 보아 대주주 판정. 지분율은 엔진이
+            2013.2.15. 이후 대차거래는 대여자 주식으로 보아 대주주 판정. 지분율은
             자동 가산하고, <strong>시가총액은 사용자가 사전 합산</strong>해 입력합니다.
             <LawArticleModal legalBasis="소득세법 시행령 §157" label="§157 (2013.2.15.)" className="ml-1" />
           </span>

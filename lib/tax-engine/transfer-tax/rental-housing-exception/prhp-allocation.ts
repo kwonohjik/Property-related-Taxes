@@ -54,28 +54,28 @@ export function validatePrices(
     return {
       valid: false,
       error: "P_ACQ_MISSING",
-      message: "PHRP 취득 당시 기준시가(P_acq)가 입력되지 않았습니다.",
+      message: "직전거주주택보유주택의 취득 당시 기준시가가 입력되지 않았습니다.",
     };
   }
   if (!P_prior || P_prior <= 0) {
     return {
       valid: false,
       error: "P_PRIOR_MISSING",
-      message: "직전거주주택 양도 당시 PHRP 기준시가(P_prior)가 입력되지 않았습니다.",
+      message: "직전거주주택을 양도한 때의 직전거주주택보유주택 기준시가가 입력되지 않았습니다.",
     };
   }
   if (!P_transfer || P_transfer <= 0) {
     return {
       valid: false,
       error: "P_TRANSFER_MISSING",
-      message: "PHRP 양도 당시 기준시가(P_transfer)가 입력되지 않았습니다.",
+      message: "직전거주주택보유주택의 양도 당시 기준시가가 입력되지 않았습니다.",
     };
   }
   if (P_transfer === P_acq) {
     return {
       valid: false,
       error: "DENOMINATOR_ZERO",
-      message: `기준시가 분모(P_transfer − P_acq)가 0입니다. P_transfer(${P_transfer})와 P_acq(${P_acq})가 동일합니다.`,
+      message: `양도 당시 기준시가와 취득 당시 기준시가가 같아(${P_transfer}) 안분 분모(양도 당시 − 취득 당시)가 0입니다.`,
     };
   }
   // 분모 음수(현 양도 당시 < 취득 당시 기준시가) — §161③이 예정한 입력이 아니고 해석례도 확보하지 못했다(결정 #22 S06-4).
@@ -84,7 +84,7 @@ export function validatePrices(
     return {
       valid: false,
       error: "DENOMINATOR_NEGATIVE",
-      message: `PHRP 양도 당시 기준시가(${P_transfer})가 취득 당시(${P_acq})보다 작아 §161 안분 분모(P_transfer − P_acq)가 음수입니다 — 계산기 미지원(해석례 미확보).`,
+      message: `직전거주주택보유주택의 양도 당시 기준시가(${P_transfer})가 취득 당시(${P_acq})보다 작아 §161 안분 분모(양도 당시 − 취득 당시)가 음수입니다 — 계산기 미지원(해석례 미확보).`,
     };
   }
   // P_prior는 P_acq ~ P_transfer 범위 내여야 논리적 (상승장 가정)
@@ -94,7 +94,7 @@ export function validatePrices(
     return {
       valid: false,
       error: "P_PRIOR_OUT_OF_RANGE",
-      message: `직전거주주택 양도 당시 기준시가(P_prior)가 음수입니다.`,
+      message: `직전거주주택 양도 당시 기준시가가 음수입니다.`,
     };
   }
   return { valid: true };

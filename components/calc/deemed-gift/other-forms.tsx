@@ -160,7 +160,7 @@ export function ExcessDividendFields({ form, set }: Props) {
               label="종합소득과세표준 ⓑ (초과배당 제외, 선택)"
               value={form.edComprehensiveTaxBaseExcluding}
               onChange={(v) => set({ edComprehensiveTaxBaseExcluding: v })}
-              hint="미입력 시 엔진이 ⓐ − 초과배당금액으로 자동 추정합니다"
+              hint="미입력 시 ⓐ − 초과배당금액으로 자동 추정합니다"
             />
             <FieldCard
               label="소득 귀속연도 (선택)"
@@ -178,7 +178,7 @@ export function ExcessDividendFields({ form, set }: Props) {
               />
             </FieldCard>
             <p className="text-xs text-muted-foreground">
-              (ⓐ과세표준 세율 적용액 − ⓑ차감액 세율 적용액)과 (초과배당금액 × 14%) 중 큰 금액 — 서버 계산 후 결과에
+              (ⓐ과세표준 세율 적용액 − ⓑ차감액 세율 적용액)과 (초과배당금액 × 14%) 중 큰 금액 — 계산 후 결과에
               표시됩니다.
             </p>
           </div>

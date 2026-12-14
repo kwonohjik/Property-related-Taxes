@@ -457,7 +457,7 @@ export function FarmingEligibilitySection({
                 tone="rose"
                 size="sm"
                 title="§16② 단서 — 영농상속 후 최대주주 사망 상속"
-                description="본 상속이 직전 영농상속 당시 최대주주(상속받지 않은 자) 사망으로 개시된 두 번째 상속인 경우 — 적용 배제 (rare)"
+                description="본 상속이 직전 영농상속 당시 최대주주(상속받지 않은 자) 사망으로 개시된 두 번째 상속인 경우 — 적용 배제"
                 checked={farming.isSecondaryAfterFarmingInheritance ?? false}
                 onCheckedChange={(v) =>
                   update({
@@ -658,7 +658,7 @@ export function FarmingEligibilitySection({
                 📍 거주지 좌표 자동 검증 (선택, §16②1호나)
               </p>
               <p className="text-micro text-emerald-700 dark:text-emerald-300">
-                Vworld 주소 검색 시 좌표 자동 저장 → 자산 소재지와 Haversine 30km 자동 비교
+                Vworld 주소 검색 시 좌표 자동 저장 → 자산 소재지와 직선거리 30km 자동 비교
                 (안내용 — 사용자 명시 토글 우선)
               </p>
               <ResidenceAddressField

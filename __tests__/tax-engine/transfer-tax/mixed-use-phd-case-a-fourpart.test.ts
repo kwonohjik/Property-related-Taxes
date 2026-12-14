@@ -15,7 +15,7 @@
 import { describe, it, expect } from "vitest";
 import { calcPreHousingDisclosureGain } from "@/lib/tax-engine/transfer-tax-pre-housing-disclosure";
 
-describe("PHD Case A 4부분 안분 — 엑셀 사례 재현", () => {
+describe("PHD 4부분 안분 — 엑셀 사례 재현", () => {
   const input = {
     firstDisclosureDate: new Date("2005-01-01"),
     firstDisclosureHousingPrice: 150_000_000,
@@ -118,7 +118,7 @@ describe("PHD Case A 4부분 안분 — 엑셀 사례 재현", () => {
   });
 });
 
-describe("PHD Case A 4부분 안분 — Mixed-Use 통합 (양도소득금액 anchor)", () => {
+describe("PHD 4부분 안분 — Mixed-Use 통합 (양도소득금액 anchor)", () => {
   it("양도소득금액 합계 = 850,433,845 (엑셀 C20)", async () => {
     const { calcMixedUseTransferTax } = await import("@/lib/tax-engine/transfer-tax-mixed-use");
     const { makeMockRates } = await import("../_helpers/mock-rates");
@@ -181,7 +181,7 @@ describe("PHD Case A 4부분 안분 — Mixed-Use 통합 (양도소득금액 anc
   }, 15000); // 무거운 4부분 안분 계산 — 병렬 부하 시 기본 5s timeout 초과 방지
 });
 
-describe("PHD Case A 4부분 안분 — 비활성화 케이스 (회귀)", () => {
+describe("PHD 4부분 안분 — 비활성화 케이스 (회귀)", () => {
   it("commercial 입력 누락 시 fourPartApportionment = undefined (기존 2부분 흐름 유지)", () => {
     const input = {
       firstDisclosureDate: new Date("2005-01-01"),

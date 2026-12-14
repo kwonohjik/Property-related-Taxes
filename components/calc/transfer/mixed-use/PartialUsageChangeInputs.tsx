@@ -155,7 +155,7 @@ export function PartialUsageChangeInputs({ asset, onChange, sectionNum }: Props)
         label={asset.usePreHousingDisclosure ? "용도변경일 (필수)" : "용도변경일 (선택)"}
         hint={
           asset.usePreHousingDisclosure
-            ? "3-시점 환산(§164⑦)을 함께 쓰면 필수입니다 — 환산 산식이 최초고시일과 용도변경일의 선후(Case A/B)에 따라 달라집니다."
+            ? "3-시점 환산(§164⑦)을 함께 쓰면 필수입니다 — 환산 산식이 최초고시일과 용도변경일의 선후에 따라 달라집니다."
             : "3-시점 환산(§164⑦)을 쓸 때만 계산에 쓰입니다 — 최초고시일과의 선후로 환산 산식이 갈립니다. 장기보유특별공제는 취득일부터 셉니다."
         }
       >

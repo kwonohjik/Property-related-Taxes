@@ -235,7 +235,7 @@ describe("A0-3 다건(aggregate) — 자산 열도 같은 축", () => {
 });
 
 // ── 예외 대조군 — swap은 종전 표시 유지 ─────────────────────────────
-describe("A0-4 대조군 — §97②2호 단서(swap)는 종전 표시를 유지한다", () => {
+describe("A0-4 대조군 — §97②2호 단서는 종전 표시를 유지한다", () => {
   it("swap이면 취득가액 칸 = 자본적지출, 필요경비 칸 = 양도비 (PR #1636)", () => {
     const { n, result } = single({
       useEstimatedAcquisition: true,

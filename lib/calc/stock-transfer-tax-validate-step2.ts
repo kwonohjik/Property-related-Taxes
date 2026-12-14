@@ -120,7 +120,7 @@ export function validateStep2Domestic(form: StockTransferFormData): StockValidat
     if (acquisitionMode !== "actual") {
       errors.push({
         field: "acquisitionMode",
-        message: "분할 모드에서는 취득가 산정방법으로 실가(actual)만 지원합니다 (C-8)",
+        message: "분할 모드에서는 취득가 산정방법으로 실가만 지원합니다",
         severity: "error",
       });
     }

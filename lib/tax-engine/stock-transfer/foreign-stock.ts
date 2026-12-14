@@ -203,7 +203,7 @@ export function calculateForeignStockTax(input: ForeignStockInput): ForeignStock
     if (receipts.length < 2) {
       warnings.push(
         `분할 수령: 수령 건수(${receipts.length}건)가 2건 미만입니다. ` +
-        "단일 수령(single 모드) 사용을 권장합니다.",
+        "단일 수령 방식 사용을 권장합니다.",
       );
     }
 

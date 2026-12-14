@@ -502,9 +502,9 @@ export function calcFamilyBusinessDeductionLegacy(
       appliedRate,
       usedDirectInput: false,
       breakdown: [
-        { label: "가업상속재산가액 (legacy)", amount: familyBusinessValue },
+        { label: "가업상속재산가액 (종전 방식)", amount: familyBusinessValue },
         {
-          label: `가업상속공제 (legacy ${operatingYears ?? "?"}년 / 한도 ${formatBillion(cap)})`,
+          label: `가업상속공제 (종전 방식 ${operatingYears ?? "?"}년 / 한도 ${formatBillion(cap)})`,
           amount: deduction,
           lawRef,
         },
@@ -535,7 +535,7 @@ function buildPhase2Breakdown(args: {
     steps.push({ label: "가업상속재산가액 (EstateItem 자동합산)", amount: autoDerivedValue });
   }
   if (manualValue !== undefined) {
-    steps.push({ label: "가업상속재산가액 (사용자 override)", amount: manualValue });
+    steps.push({ label: "가업상속재산가액 (사용자 직접 입력)", amount: manualValue });
   }
 
   // 복수가업 순차공제 (상증령 §15④ + 상증칙 §5) — 기업별 명세
@@ -565,7 +565,7 @@ function buildPhase2Breakdown(args: {
   });
   if (guard?.exceeded) {
     steps.push({
-      label: `§18의2② 200% 가드 — 외산 net ${guard.otherEstateNet.toLocaleString("ko-KR")} > 200% cap ${guard.cap200pct.toLocaleString("ko-KR")} → 공제 배제`,
+      label: `§18의2② 200% 한도 — 외산 net ${guard.otherEstateNet.toLocaleString("ko-KR")} > 200% cap ${guard.cap200pct.toLocaleString("ko-KR")} → 공제 배제`,
       amount: 0,
       lawRef,
     });

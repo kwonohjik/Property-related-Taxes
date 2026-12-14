@@ -242,8 +242,8 @@ function caseLabelOf(type: CaseType): string {
   switch (type) {
     case "case1_no_adjustment":       return "Case ① — 등급조정이 계속 없었던 경우";
     case "case2_no_1990_adjustment":  return "Case ② — 1990.1.1. 등급조정이 없는 경우";
-    case "case3_denominator_cap":     return "Case ③ — 분모가액이 90.8.30. 현재를 초과 (분모 capping)";
-    case "case4_ratio_cap":           return "Case ④ — 등급조정기간 동일 + 비율 100% 초과 (비율 capping)";
+    case "case3_denominator_cap":     return "Case ③ — 분모가액이 90.8.30. 현재를 초과 (분모 상한 적용)";
+    case "case4_ratio_cap":           return "Case ④ — 등급조정기간 동일 + 비율 100% 초과 (비율 상한 적용)";
     case "case5_ratio_no_cap":        return "Case ⑤ — 등급조정기간 상이 + 비율 100% 초과 (그대로 적용)";
     case "standard":                  return "표준 경로";
   }

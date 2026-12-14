@@ -74,7 +74,7 @@ const TYPE_OPTIONS: RadioCardOption<DeemedGiftType>[] = [
   { value: "free_loan", label: "금전 무상대출", description: "상증법 §41의4 — 적정이자율(대출받은 날 기준) 차액", testId: "deemed-type-free_loan" },
   { value: "merger", label: "합병에 따른 이익", description: "상증법 §38 — 주식교부·주식 외 재산교부", testId: "deemed-type-merger" },
   { value: "capital_increase", label: "증자에 따른 이익", description: "상증법 §39 — 저가/고가발행 (실권주·제3자·초과)", testId: "deemed-type-capital_increase" },
-  { value: "capital_increase_allocation", label: "증자에 따른 이익 — 주주별(cap-table)", description: "상증법 §39 — 자본구성표 기반 다수증자·다증여자·검증내역", testId: "deemed-type-capital_increase_allocation" },
+  { value: "capital_increase_allocation", label: "증자에 따른 이익 — 주주별", description: "상증법 §39 — 자본구성표 기반 다수증자·다증여자·검증내역", testId: "deemed-type-capital_increase_allocation" },
   { value: "convertible_stock", label: "전환주식에 따른 이익", description: "상증법 §39①3호 — 전환 시점 − 발행 시점 이익", testId: "deemed-type-convertible_stock" },
   { value: "capital_decrease", label: "감자에 따른 이익", description: "상증법 §39의2 — 저가/고가 소각", testId: "deemed-type-capital_decrease" },
   { value: "contribution", label: "현물출자에 따른 이익", description: "상증법 §39의3 — 저가/고가 인수", testId: "deemed-type-contribution" },

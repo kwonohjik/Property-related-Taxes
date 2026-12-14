@@ -133,7 +133,7 @@ export function SecurityMetadataBlock({
     ? KIWOOM_ERROR_DETAILS[nameFetchError.code]
     : showOffMasterNotice
       ? "비상장 종목은 키움 마스터(상장 전종목)에 없어 자동완성이 표시되지 않습니다. 종목명을 직접 입력하세요."
-      : "입력 시 키움 마스터(4,384종목) 자동완성 dropdown 표시. ↑↓ Enter로 선택";
+      : "입력 시 키움 마스터(4,384종목) 자동완성 목록 표시. ↑↓ Enter로 선택";
 
   const codeHint = codeFetchError
     ? KIWOOM_ERROR_DETAILS[codeFetchError.code]

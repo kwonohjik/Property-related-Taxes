@@ -143,7 +143,7 @@ export function LawArticleModal({ legalBasis, label, className }: Props) {
         // 개정본·부칙·「구」 인용은 현행 조문 팝업으로 열지 않는다(lib/utils/law-url.ts VERSIONED_SEGMENT_RE)
         message: versioned
           ? "개정 전 법령·부칙 인용은 현행 조문과 다를 수 있어 조문 팝업으로 열지 않습니다."
-          : "조문 정보를 파싱할 수 없습니다.",
+          : "조문 정보를 읽을 수 없습니다.",
       });
       return;
     }

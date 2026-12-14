@@ -179,7 +179,7 @@ export function MixedUseCalculationSections({
               return (
                 <>
                   <FLine>
-                    Case A 4부분 안분 — 주택부분 = 주택토지분 {fmtPlain(Math.floor(fp.housingLandAcqPrice))} +
+                    4부분 안분 — 주택부분 = 주택토지분 {fmtPlain(Math.floor(fp.housingLandAcqPrice))} +
                     주택건물분 {fmtPlain(Math.floor(fp.housingBuildingAcqPrice))}
                   </FLine>
                   <FLine>
@@ -331,7 +331,7 @@ export function MixedUseCalculationSections({
           );
           return (
             <Row
-              label={fp ? "  ▸ 환산 개별주택가격 (Case A 4부분 안분)" : "  ▸ 환산 개별주택가격"}
+              label={fp ? "  ▸ 환산 개별주택가격 (4부분 안분)" : "  ▸ 환산 개별주택가격"}
               value={fmtPlain(h.phdEstimatedAcqHousingPrice)}
               small
               formula={formula}

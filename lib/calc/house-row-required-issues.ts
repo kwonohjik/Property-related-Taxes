@@ -87,18 +87,18 @@ export function houseRentalTypeIssue(h: RentalFields): HouseRowIssue | null {
       return { field: "rentalCancellationDate", message: "자진·자동 말소일을 입력하세요." };
     // 사목 base 목(가·다·라·마) + 그 목의 "해당 목의 다른 요건"(임대기간요건 외) — 엔진 SAMOK_BASE_REQUIRED·base 게이트와 동기화
     const base = h.saMokBaseArticle;
-    if (!base) return { field: "saMokBaseArticle", message: "사목 — 말소 전 base 목(가·다·라·마)을 선택하세요." };
+    if (!base) return { field: "saMokBaseArticle", message: "사목 — 말소 전에 해당하던 목(가·다·라·마)을 선택하세요." };
     if ((base === "가" || base === "다" || base === "마") && !h.rentalStartOfficialPrice)
-      return { field: "rentalStartOfficialPrice", message: "사목 base 목의 임대개시 당시 공시가격을 입력하세요." };
+      return { field: "rentalStartOfficialPrice", message: "사목에서 말소 전에 해당하던 목의 임대개시 당시 공시가격을 입력하세요." };
     if (base === "라" && !h.acquisitionOfficialPrice)
-      return { field: "acquisitionOfficialPrice", message: "사목 base 라목의 취득 당시 공시가격을 입력하세요." };
+      return { field: "acquisitionOfficialPrice", message: "사목에서 말소 전에 해당하던 라목의 취득 당시 공시가격을 입력하세요." };
     if ((base === "다" || base === "라") && (!h.rentalLandArea || !h.rentalTotalFloorArea))
       return {
         field: !h.rentalLandArea ? "rentalLandArea" : "rentalTotalFloorArea",
-        message: "사목 base 목의 대지면적·연면적(㎡)을 입력하세요.",
+        message: "사목에서 말소 전에 해당하던 목의 대지면적·연면적(㎡)을 입력하세요.",
       };
     if (base === "라" && !h.firstSaleContractDate)
-      return { field: "firstSaleContractDate", message: "사목 base 라목의 최초 분양계약일을 입력하세요." };
+      return { field: "firstSaleContractDate", message: "사목에서 말소 전에 해당하던 라목의 최초 분양계약일을 입력하세요." };
   }
   return null;
 }

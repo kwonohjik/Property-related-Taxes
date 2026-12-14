@@ -272,7 +272,7 @@ export function FamilyBusinessInheritanceTransferSection({ asset, onChange, tran
             <div className="text-xs text-emerald-800 dark:text-emerald-200">
               <p className="font-semibold">상속세 이력에서 자동 채우기</p>
               <p className="text-micro text-emerald-700 mt-0.5 dark:text-emerald-400">
-                적용률·상속개시일·평가액 자동 prefill (원취득가액은 별도 입력)
+                적용률·상속개시일·평가액 자동 채움 (원취득가액은 별도 입력)
               </p>
             </div>
             <Button
@@ -492,7 +492,7 @@ export function FamilyBusinessInheritanceTransferSection({ asset, onChange, tran
                 <strong>{previewValue.toLocaleString("ko-KR")}</strong>
               </p>
               <p className="text-micro text-emerald-700 dark:text-emerald-400">
-                ※ 최종 의제 취득가액은 엔진 계산 결과로 확인하세요.
+                ※ 최종 의제 취득가액은 계산 결과로 확인하세요.
               </p>
             </div>
           )}

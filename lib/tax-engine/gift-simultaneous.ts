@@ -239,7 +239,7 @@ function mergeSameDonorGroupGifts(gifts: GiftTaxInput[]): MergeResult {
     // 동일인 병합
     const base = bucket[0];
     mergeWarnings.push(
-      `동일인(같은 그룹 ${group}) 건이 ${bucket.length}건 자동 합산됨 — UI에서 한 카드로 입력하세요.`,
+      `동일인(같은 그룹 ${group}) 건이 ${bucket.length}건 자동 합산됨 — 화면에서 한 카드로 입력하세요.`,
     );
 
     const mergedGiftItems = bucket.flatMap((g) => g.giftItems);

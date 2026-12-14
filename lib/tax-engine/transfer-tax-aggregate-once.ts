@@ -155,7 +155,7 @@ export function computeAggregateOnce(
 
   steps.push({
     label: "양도차손 통산 (§102② · 시행령 §167의2)",
-    formula: `그룹 내 통산 + 타군 pro-rata 안분 (잔여 차손 ${unusedLoss.toLocaleString("ko-KR")} 소멸, 이월 불인정)`,
+    formula: `그룹 내 통산 + 타군 비례 안분 (잔여 차손 ${unusedLoss.toLocaleString("ko-KR")} 소멸, 이월 불인정)`,
     amount: lossOffsetTable.reduce((s, r) => s + r.amount, 0),
     legalBasis: TRANSFER.LOSS_OFFSET,
   });

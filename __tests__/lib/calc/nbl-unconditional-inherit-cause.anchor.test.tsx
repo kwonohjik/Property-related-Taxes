@@ -103,13 +103,13 @@ describe("화면 — ③1호 입력 없음 · 상속 자산 자동 판정 안내
     expect(n).toContain("상속개시일(2000-01-01)로 자동 판정");
     expect(n).toContain("§168의14③1호");
     expect(n).toContain("③4호 나목");
-    expect(container.textContent).toContain("엔진이 무조건 사업용으로 판정합니다 — 2006.12.31 이전 상속(2000-01-01)");
+    expect(container.textContent).toContain("무조건 사업용으로 판정합니다 — 2006.12.31 이전 상속(2000-01-01)");
   });
 
   it("매매: 안내·배너 없음", () => {
     const { container } = show({ acquisitionCause: "purchase", acquisitionDate: "2000-01-01", ...OLD });
     expect(screen.queryByTestId("nbl-uncond-inherit-auto-notice")).toBeNull();
-    expect(container.textContent).not.toContain("엔진이 무조건 사업용으로 판정합니다");
+    expect(container.textContent).not.toContain("무조건 사업용으로 판정합니다");
   });
 
   it("③1호 토글·상속일 칸이 없고, ③4호 가목은 「종중 소유」 하나로 받는다", () => {

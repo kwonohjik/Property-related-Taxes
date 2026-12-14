@@ -144,7 +144,7 @@ export function FbHeirRequirementsSection({
         tone="sky"
         size="sm"
         title="상속인의 배우자가 가~라 요건 모두 충족 (간주)"
-        description="충족 시 상속인 본인의 4종 요건 평가 skip (상증령 §15③2호 후단 간주)"
+        description="충족 시 상속인 본인의 4종 요건 평가 생략 (상증령 §15③2호 후단 간주)"
         checked={fb.spouseFulfillsRequirements ?? false}
         onCheckedChange={(v) =>
           onChange({ spouseFulfillsRequirements: v ? true : undefined })

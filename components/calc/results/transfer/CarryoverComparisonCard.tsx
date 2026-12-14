@@ -237,11 +237,11 @@ function ScenarioBContent({ b, determinedTax, adopted, isComparisonExclusion, fi
  */
 const EXCLUSION_REASON_SOURCE = {
   expropriation: "사용자 선언",
-  one_house_exemption: "사용자 선언 또는 엔진 자동 판정",
-  period_exceeded: "엔진 자동 판정",
-  relation_invalid: "엔진 자동 판정",
+  one_house_exemption: "사용자 선언 또는 자동 판정",
+  period_exceeded: "자동 판정",
+  relation_invalid: "자동 판정",
   family_business: "사용자 선언",
-  tax_comparison: "엔진 자동 판정",
+  tax_comparison: "자동 판정",
 } as const satisfies Record<CarryoverExclusionReason, string>;
 
 // ── 메인 컴포넌트 ────────────────────────────────────────────────
@@ -254,7 +254,7 @@ interface Props {
 function exclusionSourceLabel(detail: CarryoverTaxationDetail): string {
   if (detail.exclusionReason === "one_house_exemption") {
     if (detail.oneHouseExclusionSource === "legacy_declaration") return "저장 당시 사용자 선언";
-    if (detail.oneHouseExclusionSource === "auto") return "엔진 자동 판정";
+    if (detail.oneHouseExclusionSource === "auto") return "자동 판정";
   }
   return (detail.exclusionReason && EXCLUSION_REASON_SOURCE[detail.exclusionReason]) ?? "판정 결과";
 }

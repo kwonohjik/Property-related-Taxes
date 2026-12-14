@@ -297,7 +297,7 @@ export function calcUnlistedValuation(
     if (transferStdPerShare <= 0) {
       warnings.push(
         niPerShare === 0 && naPerShare === 0
-          ? "양도연도 NI/NA 모두 미입력 — 환산취득가 산출 불가. validate에서 사전 차단 필요"
+          ? "양도연도 NI/NA 모두 미입력 — 환산취득가 산출 불가. 입력 검증에서 사전에 막아야 하는 값입니다"
           : "양도기준시가가 0 이하 — 환산취득가 산출 불가",
       );
       return {

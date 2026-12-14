@@ -120,7 +120,7 @@ function contributionLow(input: ContributionInput): DeemedGiftResult {
       amount: countedShares,
       note: publicOfferingNote(input, allocatedShares),
     },
-    { label: "증여재산가액 총액(gross)", amount: gross, lawRef: GIFT.CONTRIBUTION, note: "법문 §29의3①1호 — 증여자별 안분 전" },
+    { label: "증여재산가액 총액", amount: gross, lawRef: GIFT.CONTRIBUTION, note: "법문 §29의3①1호 — 증여자별 안분 전" },
   ];
 
   if (parties === undefined || parties.length === 0) {
@@ -220,7 +220,7 @@ function contributionHigh(input: ContributionInput): DeemedGiftResult {
       amount: countedShares,
       note: publicOfferingNote(input, allocatedShares),
     },
-    { label: "차액 × 인수신주(base)", amount: base, note: `특수관계인 지분비율 적용 전 · 과세 게이트 ${GIFT.CONTRIBUTION_RATIO_GATE}` },
+    { label: "차액 × 인수신주", amount: base, note: `특수관계인 지분비율 적용 전 · 과세 게이트 ${GIFT.CONTRIBUTION_RATIO_GATE}` },
   ];
 
   if (parties === undefined || parties.length === 0) {

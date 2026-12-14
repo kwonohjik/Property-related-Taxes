@@ -15,7 +15,7 @@ import { OneHouseAiVerifyBadge } from "./OneHouseAiVerifyBadge";
 export type OneHouseAiVerifyState = { loading: boolean; data: OneHouseAiVerifyData | null; error: string | null; onRetry: () => void };
 
 const AGREEMENT: Record<OneHouseAiOpinionData["opinion"]["engineAgreement"], { label: string; tone: "emerald" | "amber" | "slate" }> = {
-  consistent: { label: "엔진 결론과 같은 방향", tone: "emerald" },
+  consistent: { label: "계산기 결론과 같은 방향", tone: "emerald" },
   possible_difference: { label: "결론이 달라질 수 있는 쟁점이 있음", tone: "amber" },
   insufficient_basis: { label: "근거가 부족해 의견을 내기 어려움", tone: "slate" },
 };
@@ -38,7 +38,7 @@ export function OneHouseAiOpinionView({ data, verify }: { data: OneHouseAiOpinio
   return (
     <div className="space-y-3" data-testid="one-house-ai-opinion-view">
       <ToneCard tone={agreement.tone} title={`AI 참고 의견 — ${agreement.label}`}>
-        <p className="text-caption text-muted-foreground">판정의 정본은 위 엔진 결론입니다. 이 의견은 참고용입니다.</p>
+        <p className="text-caption text-muted-foreground">판정의 정본은 위 계산기 결론입니다. 이 의견은 참고용입니다.</p>
         <p className="text-sm">{opinion.summary}</p>
         {verify?.loading && <p className="text-caption text-muted-foreground" data-testid="one-house-ai-verify-status">원문 검증 중… 인용한 조문·해석례를 다시 받아 대조합니다</p>}
         {verify?.error && (

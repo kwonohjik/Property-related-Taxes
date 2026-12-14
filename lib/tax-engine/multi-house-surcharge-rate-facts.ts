@@ -126,5 +126,5 @@ export function simulationShortTermNote(transferDate: Date | undefined): string 
   const era = shortTermCompareEra(transferDate);
   if (!era) return null;
   const rates = era.clauses.map((c) => CLAUSE_LABEL[c]);
-  return `보유 ${era.thresholdMonths / 12}년 미만이면 엔진이 단기 보유 세율(${rates.join("·")})과 중과세율 중 큰 세액으로 계산합니다(${MULTI_HOUSE.SURCHARGE_SHORT_TERM_COMPARE}).`;
+  return `보유 ${era.thresholdMonths / 12}년 미만이면 단기 보유 세율(${rates.join("·")})과 중과세율 중 큰 세액으로 계산합니다(${MULTI_HOUSE.SURCHARGE_SHORT_TERM_COMPARE}).`;
 }

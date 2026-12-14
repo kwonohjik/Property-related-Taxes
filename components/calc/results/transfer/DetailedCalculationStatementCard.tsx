@@ -202,12 +202,12 @@ function EngineStepsSubToggle({ steps }: { steps: import("@/lib/tax-engine/trans
         className="print:hidden w-full flex items-center justify-between px-3 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
         aria-expanded={open}
       >
-        <span>전체 엔진 계산 과정 보기 ({steps.length}개 step)</span>
+        <span>전체 계산 과정 보기 ({steps.length}개 step)</span>
         <span className={expandToggleClass("slate")} aria-hidden>{expandToggleLabel(open)}</span>
       </button>
       {/* PDF 인쇄: 항상 표시 (헤더 텍스트도 화면 전용 → 인쇄용 별도 헤더 노출) */}
       <div className="hidden print:block px-3 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 border-b border-slate-200">
-        전체 엔진 계산 과정 ({steps.length}개 step)
+        전체 계산 과정 ({steps.length}개 step)
       </div>
       <div
         className={cn(

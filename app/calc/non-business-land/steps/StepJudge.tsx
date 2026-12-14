@@ -20,7 +20,7 @@ export function StepJudge({
 }) {
   return (
     <div className="space-y-4" data-testid="nbl-judgment-step-judge">
-      <SectionHeader title="② 사업용 의제·지목" description="무조건 사업용으로 보는 사유와 지목별 상세 정보를 입력하면 엔진이 사업용·비사업용을 판정합니다." />
+      <SectionHeader title="② 사업용 의제·지목" description="무조건 사업용으로 보는 사유와 지목별 상세 정보를 입력하면 자동으로 사업용·비사업용을 판정합니다." />
       <NblSectionContainer
         part="judge"
         asset={form.assets[0]}

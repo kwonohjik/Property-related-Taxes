@@ -141,7 +141,7 @@ test.describe("양도소득세 수정신고 입력 UI", () => {
     await expect(page.getByText(/50% 감면/)).toBeVisible();
   });
 
-  test("이력 → 수정신고 작성 → 배너 + 당초 결정세액 자동 prefill (faithful 진입)", async ({ page }) => {
+  test("이력 → 수정신고 작성 → 배너 + 당초 결정세액 자동 채움 (faithful 진입)", async ({ page }) => {
     // 1. 당초 신고 계산 → 결과 마운트 → 자동 저장
     await seedOriginalLandReturn(page);
     await expect(page.getByRole("button", { name: "다시 계산하기" })).toBeVisible({ timeout: 20000 });

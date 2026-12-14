@@ -153,7 +153,7 @@ export function runEstateValuationSteps(
     nonFuneralDebts = isNonResident ? 0 : input.debts;
     legacyAggregateDebts = nonFuneralDebts;
     allBreakdown.push({
-      label: isNonResident ? "공과금·채무 — 비거주자 §14② 배제 (미분류 legacy 채무)" : "공과금·채무 차감",
+      label: isNonResident ? "공과금·채무 — 비거주자 §14② 배제 (종전 입력의 미분류 채무)" : "공과금·채무 차감",
       amount: -nonFuneralDebts,
       lawRef: INH.DEBT_DEDUCTION,
     });

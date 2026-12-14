@@ -103,7 +103,7 @@ export function DebtItemEditor({ item, heirs, onUpdate }: DebtItemEditorProps) {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50/40 dark:bg-slate-800/20 p-2">
         <div>
           <label className="block text-caption font-medium text-slate-600 dark:text-slate-400 mb-1">
-            채권자 주소 (Table C)
+            채권자 주소 (요약표 C)
           </label>
           <input
             type="text"
@@ -117,7 +117,7 @@ export function DebtItemEditor({ item, heirs, onUpdate }: DebtItemEditorProps) {
         </div>
         <div>
           <label className="block text-caption font-medium text-slate-600 dark:text-slate-400 mb-1">
-            채무 발생일 (Table C 비고)
+            채무 발생일 (요약표 C 비고)
           </label>
           <DateInput
             value={item.incurredDate ?? ""}

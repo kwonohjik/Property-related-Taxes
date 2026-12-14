@@ -465,7 +465,7 @@ export function GiftTaxResultView({
           <span className={expandToggleClass("slate")} aria-hidden>{expandToggleLabel(showValuation)}</span>
         </button>
         {showValuation ? (
-          <HorizontalScrollContainer hint="← → 좌우 스크롤 또는 thumb 드래그로 모든 컬럼 보기">
+          <HorizontalScrollContainer hint="← → 좌우 스크롤 또는 스크롤바 드래그로 모든 컬럼 보기">
             <GiftTaxValuationFormTable
               valuationResults={result.valuationResults}
               estateItems={estateItems}

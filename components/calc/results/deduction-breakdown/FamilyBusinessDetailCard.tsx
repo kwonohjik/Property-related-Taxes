@@ -111,7 +111,7 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
           {detail.usedDirectInput && (
             <div className="mx-4 mb-2 rounded-md border border-violet-200 bg-violet-50 dark:bg-violet-950/20 dark:border-violet-800 p-2">
               <p className="text-caption text-violet-700 dark:text-violet-300">
-                ⓘ 가업상속공제 직접 입력 모드 — 요건 판정 우회 (한도 600억). 사후관리 위반 시 추징 (별도 Phase F).
+                ⓘ 가업상속공제 직접 입력 모드 — 요건 판정 우회 (한도 600억). 사후관리 위반 시 추징 (가업상속 사후관리 계산기에서 확인).
               </p>
             </div>
           )}
@@ -205,7 +205,7 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
           {/* 중견기업 200% 가드 */}
           {detail.mediumGuard && (
             <div className="mx-4 mb-2 rounded-md border border-sky-200 bg-sky-50/60 dark:bg-sky-950/20 dark:border-sky-800 p-2 text-micro text-sky-800 dark:text-sky-300">
-              <p className="font-semibold mb-1">§18의2② 200% 가드 (중견기업)</p>
+              <p className="font-semibold mb-1">§18의2② 200% 한도 (중견기업)</p>
               {detail.mediumGuard.active === false ? (
                 <p>
                   미공제 산출세액 미연동 — 200% 비교 보류, 공제 유지(가업외 상속재산 net{" "}

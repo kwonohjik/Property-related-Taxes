@@ -77,7 +77,7 @@ describe("AI 참고 의견 패널", () => {
     expect(fetchMock.mock.calls[0][0]).toBe("/api/one-house-ai/opinion");
     expect(sent).toMatchObject({ result: r1, sourceText: "원문", notes: [] });
     expect(view.textContent).toContain("결론이 달라질 수 있는 쟁점이 있음");
-    expect(view.textContent).toContain("판정의 정본은 위 엔진 결론입니다");
+    expect(view.textContent).toContain("판정의 정본은 위 계산기 결론입니다");
     expect(screen.getAllByRole("link", { name: "DOC-1" })[0].getAttribute("href")).toBe("https://example.test/1");
     expect(view.textContent).toContain("DOC-X");
     // 구조화 조문은 화면 표기로 · 실시간으로 읽은 문서는 [실시간] 표지 · 조회 기록은 실패까지

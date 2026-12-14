@@ -273,7 +273,7 @@ function buildSection30Formula(
           </div>
         )}
         <div className="text-micro text-gray-600 dark:text-gray-400">
-          ※ 상증법 §30②1호·집행 30-22-1② — 재산별 구분 계산 (원 단위 floor)
+          ※ 상증법 §30②1호·집행 30-22-1② — 재산별 구분 계산 (원 미만 절사)
         </div>
       </>
     );

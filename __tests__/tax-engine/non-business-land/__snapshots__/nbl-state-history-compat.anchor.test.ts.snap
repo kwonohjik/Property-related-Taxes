@@ -54,7 +54,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
         "status": "FAIL",
       },
       {
-        "detail": "거주·사업과 직접 관련 플래그 미설정",
+        "detail": "거주·사업과 직접 관련 표시 미설정",
         "id": "other_residence_business",
         "label": "Step 3-1-1 거주·사업관련 토지",
         "legalBasis": "소득세법 시행령 §168조의11 ①",
@@ -721,7 +721,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
         "status": "FAIL",
       },
       {
-        "detail": "거주·사업과 직접 관련 플래그 미설정",
+        "detail": "거주·사업과 직접 관련 표시 미설정",
         "id": "other_residence_business",
         "label": "Step 3-1-1 거주·사업관련 토지",
         "legalBasis": "소득세법 시행령 §168조의11 ①",
@@ -827,7 +827,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
         "status": "FAIL",
       },
       {
-        "detail": "거주·사업과 직접 관련 플래그 미설정",
+        "detail": "거주·사업과 직접 관련 표시 미설정",
         "id": "other_residence_business",
         "label": "Step 3-1-1 거주·사업관련 토지",
         "legalBasis": "소득세법 시행령 §168조의11 ①",
@@ -935,7 +935,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
         "status": "FAIL",
       },
       {
-        "detail": "거주·사업과 직접 관련 플래그 미설정",
+        "detail": "거주·사업과 직접 관련 표시 미설정",
         "id": "other_residence_business",
         "label": "Step 3-1-1 거주·사업관련 토지",
         "legalBasis": "소득세법 시행령 §168조의11 ①",
@@ -1043,7 +1043,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
         "status": "FAIL",
       },
       {
-        "detail": "거주·사업과 직접 관련 플래그 미설정",
+        "detail": "거주·사업과 직접 관련 표시 미설정",
         "id": "other_residence_business",
         "label": "Step 3-1-1 거주·사업관련 토지",
         "legalBasis": "소득세법 시행령 §168조의11 ①",
@@ -1455,7 +1455,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
         "status": "FAIL",
       },
       {
-        "detail": "거주·사업과 직접 관련 플래그 미설정",
+        "detail": "거주·사업과 직접 관련 표시 미설정",
         "id": "other_residence_business",
         "label": "Step 3-1-1 거주·사업관련 토지",
         "legalBasis": "소득세법 시행령 §168조의11 ①",
@@ -1548,7 +1548,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
         "status": "FAIL",
       },
       {
-        "detail": "거주·사업과 직접 관련 플래그 미설정",
+        "detail": "거주·사업과 직접 관련 표시 미설정",
         "id": "other_residence_business",
         "label": "Step 3-1-1 거주·사업관련 토지",
         "legalBasis": "소득세법 시행령 §168조의11 ①",
@@ -1641,7 +1641,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
         "status": "FAIL",
       },
       {
-        "detail": "거주·사업과 직접 관련 플래그 미설정",
+        "detail": "거주·사업과 직접 관련 표시 미설정",
         "id": "other_residence_business",
         "label": "Step 3-1-1 거주·사업관련 토지",
         "legalBasis": "소득세법 시행령 §168조의11 ①",
@@ -1734,7 +1734,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
         "status": "FAIL",
       },
       {
-        "detail": "거주·사업과 직접 관련 플래그 미설정",
+        "detail": "거주·사업과 직접 관련 표시 미설정",
         "id": "other_residence_business",
         "label": "Step 3-1-1 거주·사업관련 토지",
         "legalBasis": "소득세법 시행령 §168조의11 ①",
