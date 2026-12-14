@@ -34,6 +34,7 @@ import { FAMILY_BUSINESS_MULTI_DONEE_FROM } from "@/lib/calc/special-treatment-e
 import { familyBusinessMultiDonee } from "@/lib/calc/inheritance-required-inputs";
 import { SPECIAL_PRIOR_MULTI_DONEE_NOTE } from "@/lib/calc/special-treatment-era-rule";
 import { SPECIAL_PRIOR_NO_DONEE_NOTE } from "@/lib/calc/special-treatment-era-rule";
+import { makeMarriageBirthCapper } from "@/lib/calc/prior-gift-marriage-birth-cap";
 import type {
   DonorRelation,
   GiftDonorRelation,
@@ -48,6 +49,7 @@ function estimateTaxBase(
   giftAmount: number,
   relation: DonorRelation | undefined,
   giftDate: string,
+  marriageBirthDeduction = 0,
 ): number {
   if (giftAmount <= 0) return 0;
   if (!relation) return giftAmount;
@@ -57,7 +59,19 @@ function estimateTaxBase(
     giftAmount,
     giftDate,
   );
-  return Math.max(0, giftAmount - relationDeduction);
+  return Math.max(0, giftAmount - relationDeduction - marriageBirthDeduction);
+}
+
+/**
+ * 행마다 적용할 §53의2 혼인·출산 공제 — 엔진 `derivePriorGiftTaxBase`와 같은 캡(증여일 2024.1.1. 이후·수증자별 합산 1억,
+ * `makeMarriageBirthCapper`)을 엔진과 같은 순서(입력 순서)·같은 대상 행에 적용한다. 같은 수증자(doneeId) 행끼리 한도를 나눠 쓰고,
+ * 수증자가 없으면 행마다 1억. 과세표준을 직접 입력한 행(이력 행)·특례 행·관계 없는 행은 엔진이 세지 않으므로 여기서도 0.
+ */
+function marriageBirthDeductionsOf(gifts: readonly PriorGift[]): number[] {
+  const capper = makeMarriageBirthCapper();
+  return gifts.map((g) =>
+    g.giftTaxBase === undefined && g.specialTreatmentType === undefined && g.doneeRelation ? capper.take(g) : 0,
+  );
 }
 
 function estimateTax(taxBase: number, giftDate: string): number {
@@ -85,8 +99,10 @@ export function autoComputeGiftTaxBase(
   giftAmount: number,
   doneeRelation: DonorRelation | undefined,
   giftDate: string,
+  marriageBirthDeduction?: number,
 ): number {
-  return estimateTaxBase(giftAmount, inheritanceRowRelation(doneeRelation), giftDate);
+  const mb = marriageBirthDeductionsOf([{ giftDate, giftAmount, giftTaxPaid: 0, isHeir: true, doneeRelation, marriageBirthDeduction }])[0];
+  return estimateTaxBase(giftAmount, inheritanceRowRelation(doneeRelation), giftDate, mb);
 }
 
 /**
@@ -95,14 +111,16 @@ export function autoComputeGiftTaxBase(
  * @param giftAmount 증여재산가액 (원)
  * @param doneeRelation 수증자 관계(**피상속인 관점**). undefined(영리법인·비친족 수유자) → 공제 0.
  * @param giftDate 증여일 — §53 한도 기준. 관계가 있는데 비어 있으면 0.
+ * @param marriageBirthDeduction 그 증여에 적용된 §53의2 혼인·출산 공제(2024.1.1. 이후 증여·1억 한도) — §53과 별개로 과세가액에서 공제
  * @returns 산출세액 (원, 정수). giftAmount ≤ 0 또는 과세표준이 §55② 과세최저한 미만 → 0.
  */
 export function autoComputePriorGiftTax(
   giftAmount: number,
   doneeRelation: DonorRelation | undefined,
   giftDate: string,
+  marriageBirthDeduction?: number,
 ): number {
-  return estimateTax(autoComputeGiftTaxBase(giftAmount, doneeRelation, giftDate), giftDate);
+  return estimateTax(autoComputeGiftTaxBase(giftAmount, doneeRelation, giftDate, marriageBirthDeduction), giftDate);
 }
 
 /** 합산 자동계산 대상 행 — 수증자·가액·증여일이 있고, 영리법인·조특법 특례(§47② 합산 제외)가 아닌 행 */
@@ -204,7 +222,12 @@ export function autoComputePriorGiftTaxInList(gifts: PriorGift[], index: number)
   if (target.beneficiaryType === "corporate" && !target.specialTreatmentType) return autoComputeCorporateGiftTaxInList(gifts, index);
   // 조특법 특례 행 — 일반 산식(§53·§56)이 아니라 증여일 시행본 특례 공제·세율 (RO2612 확인 필요 2)
   if (target.specialTreatmentType && target.beneficiaryType !== "corporate") return specialPriorGiftTaxAt(gifts, index);
-  const single = autoComputePriorGiftTax(target.giftAmount ?? 0, target.doneeRelation, target.giftDate);
+  // §53의2 혼인·출산 공제 — 엔진 행 과세표준과 같은 캡(수증자별 합산 1억)으로 목록 전체에서 정한다
+  const mbs = marriageBirthDeductionsOf(gifts);
+  const single = estimateTax(
+    estimateTaxBase(target.giftAmount ?? 0, inheritanceRowRelation(target.doneeRelation), target.giftDate, mbs[index]),
+    target.giftDate,
+  );
   if (!isAggregatable(target)) return single;
 
   const ref = parseISO(target.giftDate);
@@ -230,11 +253,15 @@ export function autoComputePriorGiftTaxInList(gifts: PriorGift[], index: number)
           idx.map((i) => ({ giftDate: gifts[i].giftDate, donorRelation: relation, giftAmount: gifts[i].giftAmount })),
         )
       : idx.map(() => 0);
-  // 이번 합산의 과세표준 — 합산기간 안 증여에 §53 공제를 날짜순으로
+  // 이번 합산의 과세표준 — 합산기간 안 증여에 §53 공제를 날짜순으로 + 그 증여들에 적용된 §53의2 공제
+  // (§53의2①② 「§53 공제와 별개로 과세가액에서 공제」 · ③ 「공제받았거나 받을 금액」 합계 1억 — §53과 같은 문형)
   const windowDeductions = deductionsOf(windowIdx);
   const windowAmount = windowIdx.reduce((s, i) => s + gifts[i].giftAmount, 0);
-  const totalBase = Math.max(0, windowAmount - windowDeductions.reduce((s, d) => s + d, 0));
-  const currentDeduction = windowAmount - totalBase;
+  const relationTotal = windowDeductions.reduce((s, d) => s + d, 0);
+  const marriageBirthTotal = windowIdx.reduce((s, i) => s + mbs[i], 0);
+  const totalBase = Math.max(0, windowAmount - relationTotal - marriageBirthTotal);
+  // 「풀린 공제」 안분은 §53 공제만 — §53의2는 행마다 적용액이 정해져 있다
+  const currentDeduction = Math.min(relationTotal, windowAmount);
 
   // 앞 회차 과세표준(§58② 한도 분자) — 그 증여 당시 받은 공제(같은 수증자 전체 순차)로 판정
   const donorIdx = gifts
@@ -247,7 +274,7 @@ export function autoComputePriorGiftTaxInList(gifts: PriorGift[], index: number)
     const original = originalDeductionOf(i);
     const deduction =
       original > 0 ? original : safeMultiplyThenDivide(currentDeduction, amount, windowAmount);
-    return s + Math.max(0, amount - deduction);
+    return s + Math.max(0, amount - deduction - mbs[i]);
   }, 0);
 
   const aggregatedTax = estimateTax(totalBase, target.giftDate);
