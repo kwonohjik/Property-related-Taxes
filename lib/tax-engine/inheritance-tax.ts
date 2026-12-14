@@ -52,6 +52,7 @@ import { calcInheritanceTaxCredits } from "./inheritance-gift-tax-credit";
 import { buildFamilyBusinessPostMgmtMeta } from "./credits/family-business-postmgmt-orchestrator";
 import { computeCorporateExemptionStep } from "./inheritance-corporate-exemption-step";
 import { isGiftCreditExcludedByEstateThreshold } from "./inheritance-gift-credit-proviso";
+import { filterCreditableGifts } from "./inheritance-gift-credit-proviso";
 import { bequestExemptedPayableTotal } from "./inheritance-corporate-exemption";
 import { mergeCorporateBequestExemption } from "./inheritance-corporate-exemption-step";
 import { calcHeirAllocation } from "./inheritance-allocation";
@@ -468,7 +469,9 @@ export function calcInheritanceTax(
 
   // Phase B5: summaryTable 조립 (PDF 표8 합계행 echo, 산식 변경 0)
   // heir-allocation-summary-table.engine.design.md §B5
-  const corporateGiftTaxBaseForSummary = (preGifts ?? []).reduce(
+  //   분자는 법인 열(inheritance-allocation.ts priorGiftLimit)·실제 공제(inheritance-corporate-exemption-step.ts)와
+  //   같은 집합 — §13 가산 기간 안(cutoffFilteredGifts) + 제척기간 만료 제외(filterCreditableGifts) (2026-12-14).
+  const corporateGiftTaxBaseForSummary = filterCreditableGifts(cutoffFilteredGifts).reduce(
     (sum, g) => sum + (g.beneficiaryType === "corporate" ? (g.giftTaxBase ?? g.giftAmount) : 0),
     0,
   );
