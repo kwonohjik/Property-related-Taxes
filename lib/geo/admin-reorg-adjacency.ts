@@ -26,6 +26,7 @@
  *     (영종구 = 옛 중구) 옛 구끼리 맞닿음이 확정되는 것만 둔다.
  *   · 어느 쪽이든 현행 연접을 **좁히지 않는다**(합집합만).
  */
+import jemulpoBjdong from "./incheon-jemulpo-bjdong-old-gu.json";
 import { resolveAdjacentUnitCodes, resolveSigunguUnitCode } from "./sigungu-unit";
 
 interface ReorgBlock {
@@ -35,8 +36,22 @@ interface ReorgBlock {
   externalDerivable: boolean;
 }
 
+/**
+ * 옛 구 둘이 새 구 하나에 섞인 경우, 법정동으로 옛 구를 가려 바깥 맞닿음을 더한다.
+ * 법정동을 모르면(수동 시·군·구 선택·「입력한 주소 그대로」·옛 이력) 확장하지 않는다.
+ */
+interface DongSplit {
+  /** 옛 구가 섞인 새 시·군·구 코드(5자리) */
+  unit: string;
+  /** 법정동코드(10자리) → 옛 구 코드(5자리) */
+  oldGuOf: ReadonlyMap<string, string>;
+  /** 옛 구 → 그 옛 구와 맞닿음이 확정된 바깥 새 코드(5자리) — 옛 구 경계 폴리곤 실측(계획서 §9) */
+  touches: Readonly<Record<string, readonly string[]>>;
+}
+
 interface ReorgEvent {
   id: string;
+  dongSplit?: DongSplit;
   /** 경작개시 당시 맞닿았던 것이 확정된 새 코드 쌍(대칭) — 옛 구 경계 폴리곤 실측으로 확정한 것만. */
   links?: ReadonlyArray<readonly [string, string]>;
   /** 새 구역 시행일 — 경작개시일이 이 날 **전**이면 옛 구역을 포함해 연접을 본다. */
@@ -58,6 +73,12 @@ const EVENTS: readonly ReorgEvent[] = [
     id: "incheon-2026-07-01",
     effectiveDate: new Date("2026-07-01"),
     links: [["28155", "28177"]],
+    // 제물포구 = 옛 중구 법정동 44개(설치법 §2② 열거) + 옛 동구 전역 7개. 옛 동구–옛 서구는 4.1km 맞닿고 옛 중구–옛 서구는 해협 0.9km로 안 맞닿는다.
+    dongSplit: {
+      unit: "28125",
+      oldGuOf: new Map(jemulpoBjdong.map((r) => [r.code, r.oldGu])),
+      touches: { "28140": ["28275", "28290"] },
+    },
     blocks: [
       { members: ["28275", "28290"], externalDerivable: true },
       { members: ["28125", "28155"], externalDerivable: false },
@@ -113,4 +134,36 @@ export function resolveAdjacentUnitCodesAsOf(
     }
   }
   return [...out];
+}
+
+/**
+ * 법정동으로 가른 연접 — 제물포구 토지(또는 거주)가 옛 동구 몫이면 옛 서구(서해·검단)와 연접.
+ * `resolveAdjacentUnitCodesAsOf`(시·군·구 단위)로는 못 가르는 쌍만 다룬다. 모름 = false(확장 안 함).
+ *
+ * @param landBjdong      토지 법정동코드(10자리) — 주소 검색 PNU 앞 10자리
+ * @param residenceBjdong 거주지 법정동코드(10자리) — 거주 이력 주소 검색 PNU 앞 10자리
+ */
+export function isAdjacentByReorgBjdong(args: {
+  landUnit?: string;
+  landBjdong?: string;
+  residenceUnit?: string;
+  residenceBjdong?: string;
+  cultivationStart?: Date;
+}): boolean {
+  const { cultivationStart } = args;
+  if (!cultivationStart) return false;
+  const land = resolveSigunguUnitCode(args.landUnit);
+  const res = resolveSigunguUnitCode(args.residenceUnit);
+  if (!land || !res) return false;
+  for (const event of EVENTS) {
+    const split = event.dongSplit;
+    if (!split || cultivationStart.getTime() >= event.effectiveDate.getTime()) continue;
+    const touches = (unit: string, bjdong: string | undefined, other: string): boolean => {
+      if (unit !== split.unit || !bjdong) return false;
+      const oldGu = split.oldGuOf.get(bjdong);
+      return oldGu !== undefined && (split.touches[oldGu] ?? []).includes(other);
+    };
+    if (touches(land, args.landBjdong, res) || touches(res, args.residenceBjdong, land)) return true;
+  }
+  return false;
 }

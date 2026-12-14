@@ -109,6 +109,8 @@ export function ResidenceHistorySection({
                     sigunguName: extractSidoSigunguName(v.jibun || v.road) || h.sigunguName,
                     lat: v.lat || undefined,
                     lng: v.lng || undefined,
+                    // PNU 앞 10자리 = 법정동코드 — 인천 재편 옛 구 판정(제물포구↔검단구)용. 19자리 PNU가 아니면 모름.
+                    bjdongCode: v.pnu.length >= 10 ? v.pnu.slice(0, 10) : undefined,
                   });
                 }}
               />

@@ -30,6 +30,8 @@ export interface NblJudgmentFormSlice {
   // ── NBL 위치·거주 ──
   nblLandSigunguCode: string;
   nblLandSigunguName: string;
+  /** 토지 법정동코드(10자리) — 주소 검색 PNU 앞 10자리 파생. 빈 값 = 모름(제물포구↔검단구 옛 구 판정을 하지 않는다). 시·군·구와 어긋난 값은 판정 함수가 무시한다. */
+  nblLandBjdongCode: string;
   nblResidenceHistories: ResidenceHistoryInput[];
 
   // ── NBL 무조건 면제 §168-14③ ──

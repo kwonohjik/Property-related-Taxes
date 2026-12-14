@@ -51,6 +51,8 @@ export interface ResidenceHistoryInput {
   /** 거주지 좌표 (직선거리 30km 재촌 판정용, §153③3호) — 주소검색 파생. string 저장. */
   lat?: string;
   lng?: string;
+  /** 거주지 법정동코드(10자리) — 주소 검색 PNU 앞 10자리. 없으면 모름(옛 세션·수동 선택). */
+  bjdongCode?: string;
 }
 
 /** 사업용 사용기간 1건 — 목장 사육기간·별장 사용기간 등 (start/end 직접 입력) */
@@ -118,6 +120,7 @@ export const NBL_DEFAULTS = {
   nblBusinessUsePeriods: [] as NblBusinessUsePeriod[],
   nblLandSigunguCode: "",
   nblLandSigunguName: "",
+  nblLandBjdongCode: "",
   nblResidenceHistories: [] as ResidenceHistoryInput[],
   nblExemptInheritBefore2007: false,
   nblExemptInheritDate: "",

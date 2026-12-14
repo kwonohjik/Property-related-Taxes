@@ -93,3 +93,65 @@ test.describe("농지 재촌 — 인천 재편 전 연접", () => {
     expect(nbl?.residenceMatch?.matchType).not.toBe("adjacent");
   });
 });
+
+/**
+ * 법정동 — 주소 검색 PNU(앞 5자리 시·군·구 + 다음 5자리 법정동)가 입력에서 엔진까지 이어지는가.
+ * 제물포구 = 옛 중구 법정동 44개 + 옛 동구 7개(설치법 §2②). 옛 동구 몫이면 옛 서구(검단구)와 연접, 옛 중구 몫이면 아님.
+ * 주소 검색 응답의 PNU는 실측값 형식(2026-12-14: 제물포구 신흥동3가 1-1 → 2812513500…, 영종구 운서동 → 2815510300…)이다.
+ */
+const HITS: Record<string, { pnu: string; title: string; road: string; jibun: string }> = {
+  만석동: { pnu: "2812510100100010000", title: "만석동 1", road: "인천 제물포구 만석로 1", jibun: "인천광역시 제물포구 만석동 1" },
+  신흥동3가: { pnu: "2812513500100010001", title: "신흥동3가 1-1", road: "인천 제물포구 서해대로454번길 8", jibun: "인천광역시 제물포구 신흥동3가 1-1" },
+};
+
+async function mockAddressHits(page: Page) {
+  await page.route("**/api/address/search**", (route) => {
+    const q = decodeURIComponent(new URL(route.request().url()).search);
+    const key = Object.keys(HITS).find((k) => q.includes(k)) ?? "만석동";
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ results: [{ ...HITS[key], building: "", zipcode: "", lng: "", lat: "" }] }) });
+  });
+  await page.route("**/api/address/standard-price**", (route) => route.fulfill({ status: 404, contentType: "application/json", body: "{}" }));
+}
+
+async function pickAddress(page: Page, scopeTestId: string | undefined, key: keyof typeof HITS) {
+  const scope = scopeTestId ? page.getByTestId(scopeTestId) : page.locator('[data-asset-card-index="0"]');
+  const input = scope.getByPlaceholder("도로명 또는 지번 주소 입력").first();
+  await input.fill(HITS[key].title);
+  await scope.getByRole("button", { name: new RegExp(HITS[key].title) }).first().click();
+  await expect(input).toHaveValue(HITS[key].road, { timeout: 15_000 });
+}
+
+test.describe("농지 재촌 — 제물포구 ↔ 검단구 (법정동)", () => {
+  test.setTimeout(120_000);
+  const GEOMDAN_ROW = { sigunguCode: "28290", sigunguName: "인천 검단구", startDate: "2020-01-01", endDate: "2026-06-30", hasResidentRegistration: true };
+  const EMPTY_ROW = { sigunguCode: "", sigunguName: "", startDate: "2020-01-01", endDate: "2026-06-30", hasResidentRegistration: true };
+
+  test("[BR-4] 토지 주소 검색(제물포구 만석동=옛 동구) / 거주 검단구 → 연접(byReorg), 신흥동3가(=옛 중구) → 연접 아님", async ({ page }) => {
+    for (const [key, adjacent] of [["만석동", true], ["신흥동3가", false]] as const) {
+      await mockAddressHits(page);
+      const a = { ...land("", { code: "28290", name: "인천 검단구" }), addressJibun: "", nblLandSigunguCode: "", nblResidenceHistories: [GEOMDAN_ROW] };
+      await seed(page, a);
+      await pickAddress(page, undefined, key);
+      const nbl = await calc(page);
+      if (adjacent) {
+        expect(nbl?.residenceMatch?.matchType, `${key}: 옛 동구 몫`).toBe("adjacent");
+        expect(nbl?.residenceMatch?.byReorg).toBe(true);
+        expect(nbl?.isNonBusinessLand).toBe(false);
+      } else {
+        expect(nbl?.residenceMatch, `${key}: 옛 중구 몫`).toBeUndefined();
+        expect(nbl?.isNonBusinessLand).toBe(true);
+      }
+    }
+  });
+
+  test("[BR-5] 거주 이력 주소 검색(제물포구 만석동) / 토지 검단구 → 행에 법정동이 저장돼 연접(byReorg)", async ({ page }) => {
+    await mockAddressHits(page);
+    await seed(page, { ...land("28290", { code: "", name: "" }), nblResidenceHistories: [EMPTY_ROW] });
+    await page.getByRole("button", { name: "보유 상황" }).first().click();
+    await pickAddress(page, "nbl-residence-address-search", "만석동");
+    await expect(page.getByText(/자동 인식됨/).first()).toBeVisible({ timeout: 15_000 });
+    const nbl = await calc(page);
+    expect(nbl?.residenceMatch?.matchType).toBe("adjacent");
+    expect(nbl?.residenceMatch?.byReorg).toBe(true);
+  });
+});

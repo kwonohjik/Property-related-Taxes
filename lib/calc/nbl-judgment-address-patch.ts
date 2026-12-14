@@ -6,7 +6,7 @@
  * 농지·임야에서 사용자가 시·군·구를 손으로 골라야 한다(`nbl-land-sigungu.ts` 머리 주석).
  *
  * 계산기(`AssetSectionBasic`)·1주택 Step3의 복제는 건드리지 않는다(Surgical — 정리는 후속 후보 UV-8). 조정대상지역·공시가격용 파생(`regionCode`·`addressPnu`)은
- * 이 메뉴가 쓰지 않아 옮기지 않는다.
+ * 이 메뉴가 쓰지 않아 옮기지 않는다(예외: 법정동은 NBL 전용 `nblLandBjdongCode`로 옮긴다 — 인천 재편 옛 구 판정).
  */
 import type { AddressValue } from "@/components/ui/address-search";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
@@ -27,6 +27,9 @@ export async function addressValueToAssetPatch(v: AddressValue): Promise<Partial
   const latNum = v.lat ? parseFloat(v.lat) : NaN;
   const lngNum = v.lng ? parseFloat(v.lng) : NaN;
   const hasCoord = Number.isFinite(latNum) && Number.isFinite(lngNum);
+  // 법정동코드(PNU 앞 10자리) — 인천 재편 옛 구 판정용. 조정대상지역용 `regionCode`와 별개로 NBL 전용 키만 옮긴다.
+  if (v.pnu && v.pnu.length >= 10) patch.nblLandBjdongCode = v.pnu.slice(0, 10);
+  else if (addressCleared) patch.nblLandBjdongCode = "";
   if (v.pnu || hasCoord) {
     try {
       const outcome = await resolveSigunguCode(v.pnu || undefined, hasCoord ? latNum : undefined, hasCoord ? lngNum : undefined);

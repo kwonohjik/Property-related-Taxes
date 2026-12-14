@@ -25,7 +25,7 @@ import { consumesUrbanIncorporationDate } from "./land-category";
 import { housePriorNeedsMetropolitan } from "./house-prior-scope";
 import { parseTaxPeriodYears } from "./disqualified-tax-periods";
 import { lookupSigungu } from "@/lib/korean-law/sigungu-codes";
-import { resolveAdjacentUnitCodesAsOf } from "@/lib/geo/admin-reorg-adjacency";
+import { isAdjacentByReorgBjdong, resolveAdjacentUnitCodesAsOf } from "@/lib/geo/admin-reorg-adjacency";
 import { resolveAdjacentUnitCodes } from "@/lib/geo/sigungu-unit";
 import {
   asString, asBool, asArray,
@@ -142,6 +142,14 @@ export function mapAssetToNblInput(
     if (!s || !e) return [];
     const rLat = parseNumber(asString(r.lat ?? ""));
     const rLng = parseNumber(asString(r.lng ?? ""));
+    // 법정동으로 옛 구를 가른 연접(제물포구 ↔ 검단구) — 법정동을 모르면 확장하지 않는다.
+    const reorgAdjacent = isAdjacentByReorgBjdong({
+      landUnit: landSigunguCode,
+      landBjdong: asString(asset.nblLandBjdongCode),
+      residenceUnit: r.sigunguCode,
+      residenceBjdong: asString(r.bjdongCode ?? ""),
+      cultivationStart,
+    });
     return [{
       sigunguCode: r.sigunguCode,
       sigunguName: r.sigunguName,
@@ -150,6 +158,7 @@ export function mapAssetToNblInput(
       endDate: e,
       hasResidentRegistration: r.hasResidentRegistration,
       ...(rLat !== undefined && rLng !== undefined ? { lat: rLat, lng: rLng } : {}),
+      ...(reorgAdjacent ? { reorgAdjacent: true } : {}),
     }];
   });
 

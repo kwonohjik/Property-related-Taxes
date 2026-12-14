@@ -69,6 +69,9 @@ function matchHistoryResidence(
     return byReorg ? { matchType: "adjacent", byReorg: true } : { matchType: "adjacent" };
   }
 
+  // 2-1. 행정구역 개편 전 연접(소령 §153③ 괄호) — 법정동으로 확정된 행. 현행 연접(2)이 먼저라 byReorg 표시는 현행으로 안 되는 경우에만 붙는다.
+  if (history.reorgAdjacent) return { matchType: "adjacent", byReorg: true };
+
   // 3. 직선거리 30km 이내 (§153③3호) — 농지·거주지 좌표 모두 있을 때 haversine.
   //    좌표 결측 시 스킵(판정 축소 아님 — 1·2 유지). 알고리즘 미러: farming-residence-check.ts.
   if (

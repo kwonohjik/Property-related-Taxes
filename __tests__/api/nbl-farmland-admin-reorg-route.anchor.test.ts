@@ -84,3 +84,48 @@ describe("[REORG-ROUTE] 폼 → ⑧ → ④ → route → 엔진", () => {
     expect(r.nbl?.residenceMatch?.byReorg).toBeUndefined();
   });
 });
+
+describe("[REORG-ROUTE-BJDONG] 법정동 — 폼 → ④ → route(⑫ strip 없음) → 엔진", () => {
+  const MANSEOK = "2812510100"; // 제물포구 만석동 — 옛 동구
+  const SINHEUNG3 = "2812513500"; // 제물포구 신흥동3가 — 옛 중구
+  const base = (landBjdong: string, rowBjdong?: string): Partial<AssetForm> => ({
+    addressJibun: "인천 제물포구 테스트동 1",
+    nblLandSigunguCode: "28125",
+    nblLandBjdongCode: landBjdong,
+    nblResidenceHistories: [
+      { sigunguCode: "28290", sigunguName: "인천 검단구", startDate: "2015-01-01", endDate: "2026-06-30", hasResidentRegistration: true, ...(rowBjdong ? { bjdongCode: rowBjdong } : {}) },
+    ],
+  } as unknown as Partial<AssetForm>);
+
+  it("RT-B1 요청 본문에 토지 법정동이 실리고 · 옛 동구 몫이면 연접(byReorg)", async () => {
+    const r = await run(form(base(MANSEOK)));
+    expect(r.issues).toEqual([]);
+    expect(r.status).toBe(200);
+    expect((r.body as Loose).nonBusinessLandRaw?.nblLandBjdongCode).toBe(MANSEOK);
+    expect(r.nbl?.residenceMatch?.matchType).toBe("adjacent");
+    expect(r.nbl?.residenceMatch?.byReorg).toBe(true);
+  });
+
+  it("RT-B2 옛 중구 몫이면 연접으로 보지 않는다 · 법정동을 모르면 확장하지 않는다", async () => {
+    expect((await run(form(base(SINHEUNG3)))).nbl?.residenceMatch).toBeUndefined();
+    expect((await run(form(base("")))).nbl?.residenceMatch).toBeUndefined();
+  });
+
+  it("RT-B3 시·군·구를 직접 바꿔 법정동과 어긋나면 확장하지 않는다(판정 함수가 무시)", async () => {
+    const r = await run(form({ ...base(MANSEOK), nblLandSigunguCode: "41570" }));
+    expect(r.nbl?.residenceMatch?.byReorg).not.toBe(true);
+  });
+
+  it("RT-B4 거주 행 법정동(⑫ 행 스키마)이 strip되지 않는다 — 검단구 토지 / 제물포구 거주(옛 동구)", async () => {
+    const r = await run(form({
+      addressJibun: "인천 검단구 테스트동 1",
+      nblLandSigunguCode: "28290",
+      nblLandBjdongCode: "",
+      nblResidenceHistories: [
+        { sigunguCode: "28125", sigunguName: "인천 제물포구", startDate: "2015-01-01", endDate: "2026-06-30", hasResidentRegistration: true, bjdongCode: MANSEOK },
+      ],
+    } as unknown as Partial<AssetForm>));
+    expect(r.status).toBe(200);
+    expect(r.nbl?.residenceMatch?.byReorg).toBe(true);
+  });
+});

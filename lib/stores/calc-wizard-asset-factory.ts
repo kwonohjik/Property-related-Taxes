@@ -321,6 +321,7 @@ export function makeDefaultAsset(index: number = 1): AssetForm {
     nblBusinessUsePeriods: [],
     nblLandSigunguCode: "",
     nblLandSigunguName: "",
+    nblLandBjdongCode: "",
     nblResidenceHistories: [],
     nblExemptInheritBefore2007: false,
     nblExemptInheritDate: "",
