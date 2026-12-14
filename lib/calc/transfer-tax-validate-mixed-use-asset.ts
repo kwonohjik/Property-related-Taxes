@@ -301,10 +301,10 @@ export function mixedUsePhdFieldError(asset: AssetForm, label: string, formTrans
       parseAmount(asset.phdCommercialBuildingStdPriceAtAcq) ||
       parseAmount(asset.mixedAcqCommercialBuildingPrice);
     if (acqCommercialBuildingValue <= 0) {
-      return fieldError("mixedAcqCommercialBuildingPrice", `${label}: Case A 4부분 안분 — 취득시 상가건물 기준시가를 입력하세요. (홈택스 조회)`);
+      return fieldError("mixedAcqCommercialBuildingPrice", `${label}: 4부분 안분 — 취득시 상가건물 기준시가를 입력하세요. (홈택스 조회)`);
     }
     if (!asset.phdCommercialBuildingStdPriceAtFirst || parseAmount(asset.phdCommercialBuildingStdPriceAtFirst) <= 0) {
-      return fieldError("phdCommercialBuildingStdPriceAtFirst", `${label}: Case A 4부분 안분 — 최초고시 상가건물 기준시가를 입력하세요. (홈택스 조회)`);
+      return fieldError("phdCommercialBuildingStdPriceAtFirst", `${label}: 4부분 안분 — 최초고시 상가건물 기준시가를 입력하세요. (홈택스 조회)`);
     }
   }
   return null;

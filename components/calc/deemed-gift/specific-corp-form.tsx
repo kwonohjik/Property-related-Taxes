@@ -180,7 +180,7 @@ export function SpecificCorpFields({ form, set }: Props) {
                   {significanceEcho.rateThreshold.toLocaleString("ko-KR")}
                 </span>
                 원 · 3억원 → {significanceEcho.met ? "현저성 충족" : "현저성 미달 (이익 0원)"}
-                <span className="ml-1 opacity-70">(실계산은 엔진)</span>
+                <span className="ml-1 opacity-70">(실제 계산은 결과 화면에서)</span>
               </div>
             )}
           </>
@@ -315,7 +315,7 @@ export function SpecificCorpFields({ form, set }: Props) {
               <div className="rounded-md bg-amber-100/60 border border-amber-200 px-3 py-2 text-xs text-amber-800 dark:text-amber-200 dark:bg-amber-900/40">
                 안분 법인세 상당액 (표시용) ≈{" "}
                 <span className="font-mono tabular-nums font-bold" data-testid="sc-corp-tax-echo">{corpTaxEcho.toLocaleString("ko-KR")}</span>원
-                <span className="ml-1 text-amber-700 dark:text-amber-400">(실계산은 엔진)</span>
+                <span className="ml-1 text-amber-700 dark:text-amber-400">(실제 계산은 결과 화면에서)</span>
               </div>
             )}
           </div>

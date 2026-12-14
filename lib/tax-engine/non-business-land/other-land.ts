@@ -697,7 +697,7 @@ function judgeOtherLandCore(
     id: "other_residence_business",
     label: "Step 3-1-1 거주·사업관련 토지",
     status: "NOT_APPLICABLE",
-    detail: "거주·사업과 직접 관련 플래그 미설정",
+    detail: "거주·사업과 직접 관련 표시 미설정",
     legalBasis: NBL.OTHER_LAND_BUSINESS,
   });
   const dummyR = revenue.failedR ?? meetsPeriodCriteria(fullPeriod, input.acquisitionDate, pjDate, "other_land", rules, input.gracePeriods);

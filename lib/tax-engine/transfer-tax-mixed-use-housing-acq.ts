@@ -169,7 +169,7 @@ export function calcHousingEstimatedAcq(
     if (asset.acquisitionByInheritance || asset.acquisitionByGift) {
       if (phdResult.fourPartApportionment) {
         throw new Error(
-          "상속 취득 + PHD 4부분 안분(용도변경 결합) 조합은 아직 지원하지 않습니다 (Phase 2 예정).",
+          "상속 취득 + PHD 4부분 안분(용도변경 결합) 조합은 아직 지원하지 않습니다 (추후 지원 예정).",
         );
       }
       const inherited = resolveHousingInheritedAcqPhd(asset, phdResult);
@@ -205,7 +205,7 @@ export function calcHousingEstimatedAcq(
     if (asset.partialUsageChange) {
       throw new TaxCalculationError(
         TaxErrorCode.INVALID_INPUT,
-        "상속·증여 취득 + 보유 중 용도변경 조합은 아직 지원하지 않습니다 (Phase 2 예정).",
+        "상속·증여 취득 + 보유 중 용도변경 조합은 아직 지원하지 않습니다 (추후 지원 예정).",
       );
     }
     const inherited = resolveHousingInheritedAcqDirect(asset);

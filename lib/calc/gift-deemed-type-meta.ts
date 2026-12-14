@@ -20,7 +20,7 @@ export const DEEMED_TYPE_META: Record<
   // Phase 2 자본거래 (엔진 구현 — UI 입력폼은 후속)
   merger: { label: "합병에 따른 이익", law: "상증법 §38" },
   capital_increase: { label: "증자에 따른 이익", law: "상증법 §39" },
-  capital_increase_allocation: { label: "증자에 따른 이익 — 주주별(cap-table)", law: "상증법 §39" },
+  capital_increase_allocation: { label: "증자에 따른 이익 — 주주별", law: "상증법 §39" },
   capital_decrease: { label: "감자에 따른 이익", law: "상증법 §39의2" },
   contribution: { label: "현물출자에 따른 이익", law: "상증법 §39의3" },
   convertible_stock: { label: "전환주식에 따른 이익", law: "상증법 §39①3호" },

@@ -35,7 +35,7 @@ export function DeemedContributionGrossSection({
         <tbody>
           <tr className="border-t border-violet-100">
             <td className="py-1.5 pr-2 text-muted-foreground">
-              gross 이익 (법문 §39의3① 1호·2호 산식 총액)
+              총 이익 (법문 §39의3① 1호·2호 산식 총액)
             </td>
             <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
               {formatKRW(result.grossDeemedGiftValue)}

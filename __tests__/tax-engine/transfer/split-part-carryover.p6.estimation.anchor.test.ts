@@ -247,7 +247,7 @@ describe("E-B — 거짓 단서 비교 (증여세 상당액이 §97②2호 단�
     expect(land.directExpenses).toBe(20_000_000); // 증여자 자본적지출은 본문 갈래에서 차감하지 않는다 — 증여세만
   });
 
-  it("자본적지출 2,100만 > 20.6M → 단서 swap 발동, 증여세는 swap 뒤에 별도 산입 (141,100,000)", () => {
+  it("자본적지출 2,100만 > 20.6M → 단서 적용, 증여세는 swap 뒤에 별도 산입 (141,100,000)", () => {
     const r = run(A1({ ...L_EST, capex: 21_000_000 }));
     expect(r.determinedTax).toBe(141_100_000);
     const land = r.splitDetail!.land;

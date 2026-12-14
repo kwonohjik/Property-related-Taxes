@@ -122,7 +122,7 @@ export function calcStartupStream(
   if (creditInput.startupInvestmentCompleted === false) {
     return ineligibleStream(
       "창업자금 투자 완료 조건 미충족 (§30의5④)",
-      "창업자금 투자 완료 조건 미충족(§30의5④) — 특례 미적용, 일반 증여세 과세로 폴백",
+      "창업자금 투자 완료 조건 미충족(§30의5④) — 특례 미적용, 일반 증여세로 과세합니다",
     );
   }
 

@@ -102,7 +102,7 @@ export function SimilarListedComparisonFields({ value, onChange }: SimilarListed
           </FieldCard>
           <FieldCard
             label="평가대상 법인 — 1주당 순자산가액"
-            hint="직전 사업연도말 재무상태표 기준 (원) — 운영규정 §22⑤. 최소 평가액(80%)은 엔진이 계산한 1주당 순자산가치(영 §54②)로 따로 계산합니다."
+            hint="직전 사업연도말 재무상태표 기준 (원) — 운영규정 §22⑤. 최소 평가액(80%)은 계산기가 계산한 1주당 순자산가치(영 §54②)로 따로 계산합니다."
           >
             <CurrencyInput
               label="평가대상 1주당 순자산가액"

@@ -341,7 +341,7 @@ export function calculateMultiParcelTransfer(input: MultiParcelInput): MultiParc
         parcel.entitlementArea < parcel.allocatedArea
       ) {
         warnings.push(
-          `필지 ${parcel.id}: 증환지(권리면적 ${parcel.entitlementArea}㎡ < 교부면적 ${parcel.allocatedArea}㎡) — 증가면적은 별도 취득으로 분리 계산해야 합니다 (시행령 §162①9호 단서, 본 엔진 범위 외)`,
+          `필지 ${parcel.id}: 증환지(권리면적 ${parcel.entitlementArea}㎡ < 교부면적 ${parcel.allocatedArea}㎡) — 증가면적은 별도 취득으로 분리 계산해야 합니다 (시행령 §162①9호 단서, 본 계산기 범위 외)`,
         );
       }
 

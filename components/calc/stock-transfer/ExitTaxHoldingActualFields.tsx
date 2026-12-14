@@ -40,7 +40,7 @@ const FOREIGN_TAX_METHOD_OPTIONS = [
   {
     value: "foreign",
     label: "외화 + 납세일 기준환율로 입력",
-    description: `${TRANSFER_FOREIGN_RE.RULE_60_2_FTC_FX_RATE} — 외화 금액과 납세일 기준환율을 입력하면 엔진이 환산`,
+    description: `${TRANSFER_FOREIGN_RE.RULE_60_2_FTC_FX_RATE} — 외화 금액과 납세일 기준환율을 입력하면 자동 환산`,
   },
 ] as const;
 

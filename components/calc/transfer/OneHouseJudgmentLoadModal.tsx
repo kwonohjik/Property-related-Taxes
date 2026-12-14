@@ -113,7 +113,7 @@ export function OneHouseJudgmentLoadModal({
           <DialogTitle>판정 불러오기</DialogTitle>
           <DialogDescription className="text-xs">
             1세대1주택 비과세 판정 메뉴에서 저장한 판정을 골라 그 <b>사실</b>을 이 계산기로
-            가져옵니다. 계산기는 판정 결과를 복사하지 않고 <b>같은 엔진으로 다시 판정</b>합니다.
+            가져옵니다. 계산기는 판정 결과를 복사하지 않고 <b>같은 계산 방식으로 다시 판정</b>합니다.
             현재 입력한 자산·세대 정보는 <b>불러온 값으로 대체됩니다</b>.
           </DialogDescription>
         </DialogHeader>

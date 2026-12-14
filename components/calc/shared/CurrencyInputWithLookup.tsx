@@ -78,7 +78,7 @@ export function CurrencyInputWithLookup({
             title={
               isAutoLookupPhase2
                 ? `${lookupYear ?? ""}년 기준 공동주택가격 자동조회`
-                : "Phase 2 — 국토부 공동주택가격 API 연동 예정"
+                : "국토부 공동주택가격 연동 예정"
             }
             className={cn(
               "text-xs px-2 py-1 rounded border transition-colors",

@@ -132,7 +132,7 @@ describe("[⑧] validateUnlistedStockV2", () => {
       name: "test",
       category: "unlisted_stock",
     };
-    expect(validateUnlistedStockV2(item)).toMatch(/legacy 입력 또는 V2 입력 중 하나는 필수/);
+    expect(validateUnlistedStockV2(item)).toMatch(/종전 입력 또는 V2 입력 중 하나는 필수/);
   });
 
   it("V2 정상 입력 통과", () => {

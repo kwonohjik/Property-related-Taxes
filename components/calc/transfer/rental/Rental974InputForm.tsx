@@ -235,7 +235,7 @@ export function Rental974InputForm({ value, onChange, transferDate }: Props) {
           ))}
         </div>
         <p className="text-micro text-amber-700 dark:text-amber-300">
-          ※ 적용 추가율은 공실 차감 후 유효임대기간으로 엔진이 산정합니다.
+          ※ 적용 추가율은 공실 차감 후 유효임대기간으로 자동 산정합니다.
         </p>
       </ToneCard>
 
@@ -407,7 +407,7 @@ export function Rental974InputForm({ value, onChange, transferDate }: Props) {
           ※ 임대개시일은 임대일·임대사업자 등록일·세무서 사업자등록일 중 가장 늦은 날입니다 (조특령 §97의4②).
         </p>
         <p className="text-micro text-emerald-700 dark:text-emerald-300">
-          ※ 공실 차감 후 실제 유효임대기간과 적용 추가율은 엔진이 계산합니다.
+          ※ 공실 차감 후 실제 유효임대기간과 적용 추가율은 자동으로 계산합니다.
         </p>
       </div>
     </div>

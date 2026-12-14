@@ -411,7 +411,7 @@ export function Step4({
 
                 <div className="rounded-md border border-violet-200 bg-violet-50/60 dark:bg-violet-950/20 dark:border-violet-800 p-3 space-y-2">
                   <p className="text-xs font-semibold text-violet-800 dark:text-violet-200">
-                    직접 입력 모드 (Phase E escape hatch)
+                    직접 입력 모드
                   </p>
                   <p className="text-micro text-violet-700 dark:text-violet-300">
                     요건 판정 생략 — 입력값 그대로 적용 (한도 600억 유지). 위 가업재산가액 입력보다 우선.

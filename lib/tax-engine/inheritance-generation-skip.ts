@@ -159,7 +159,7 @@ export function computeGenerationSkipSurcharge(
     // 전원 대습(totalSurcharge 0)이어도 hasExcluded면 안내 step push (§27 단서 배제 노출)
     if (totalSurcharge > 0 || hasExcluded) {
       breakdown.push({
-        label: "세대생략 할증 (§27 per-heir)",
+        label: "세대생략 할증 (§27 상속인별)",
         amount: totalSurcharge,
         lawRef: INH.GENERATION_SKIP,
         note: rows

@@ -132,7 +132,7 @@ describe("D45 ⑤ CarryoverGiftExclusionSection", () => {
       ).carryoverTaxationDetail!;
 
     render(<CarryoverComparisonCard detail={detail({})} />);
-    expect(screen.getByText(/이월과세 적용배제 — 엔진 자동 판정/)).toBeTruthy();
+    expect(screen.getByText(/이월과세 적용배제 — 자동 판정/)).toBeTruthy();
     cleanup();
     render(<CarryoverComparisonCard detail={detail({ exclusionDeclared: { legacyOneHouseExemptionDeclared: true } }, "2023-06-01")} />);
     expect(screen.getByText(/이월과세 적용배제 — 저장 당시 사용자 선언/)).toBeTruthy();

@@ -239,7 +239,7 @@ export function KiwoomPostListingAutoFetchButton({
                 })}
               </div>
               <p className="text-micro text-emerald-700 pt-1 border-t border-emerald-100 sticky bottom-0 bg-white dark:bg-gray-900 dark:text-emerald-300">
-                합계 = {info.sum.toLocaleString("ko-KR")} · 거래일 = {info.tradingDays} · 평균 = floor(합계/거래일) = {info.average.toLocaleString("ko-KR")}
+                합계 = {info.sum.toLocaleString("ko-KR")} · 거래일 = {info.tradingDays} · 평균 = 합계를 거래일 수로 나눈 값(원 미만 절사) = {info.average.toLocaleString("ko-KR")}
               </p>
             </div>
           )}

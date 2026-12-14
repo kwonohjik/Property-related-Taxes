@@ -267,7 +267,7 @@ export function setAggregateProcedureItems(
       value: lossOffsetStep.amount,
       formula:
         lossOffsetStep.formula ??
-        "그룹 내 통산 + 타군 pro-rata 안분 (잔여 차손 소멸, 이월 불인정)",
+        "그룹 내 통산 + 타군 비례 안분 (잔여 차손 소멸, 이월 불인정)",
       legalBasis: lossOffsetStep.legalBasis ?? "소득세법 §102② · 시행령 §167의2",
       note: "다건 양도 시 자산별 차손을 다른 자산의 차익과 통산. 잔여 차손은 이월 불인정.",
       summaryOnly: true,

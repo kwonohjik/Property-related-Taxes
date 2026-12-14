@@ -43,7 +43,7 @@ export function CompanionAcqSpecialAssetNotices({ asset, shareCard }: { asset?: 
             취득가액 — 부담부증여 §159 자동 산정
           </p>
           <p className="text-xs text-fuchsia-800 dark:text-fuchsia-200">
-            부담부증여(소득세법 시행령 §159)는 취득가액을 <b>증여재산 평가방식</b>에 따라 엔진이 자동 산정합니다
+            부담부증여(소득세법 시행령 §159)는 취득가액을 <b>증여재산 평가방식</b>에 따라 자동 산정합니다
             — 기준시가 평가 시 취득기준시가 × 채무비율, 시가 평가 시 실지취득가액 또는 환산취득가액(<span data-testid="bg-acq-method-source">{methodSource}</span>).
             따라서 일반 취득가액 산정 방식·실거래가 입력은 여기서 표시하지 않습니다.
           </p>
@@ -106,7 +106,7 @@ export function CompanionAcqSpecialAssetNotices({ asset, shareCard }: { asset?: 
           </div>
           <p className="text-xs text-violet-800 dark:text-violet-200">
             재개발/재건축 양도에서 인가후 분의 분양가(= 권리가액 + 청산금 납부액 또는 권리가액 − 청산금 수령액)는
-            아래 <b>§166②1호 재개발 일정·금액</b> 섹션의 입력값에서 엔진이 자동 산정합니다.
+            아래 <b>§166②1호 재개발 일정·금액</b> 섹션의 입력값에서 자동 산정합니다.
             따라서 상단 일반 &ldquo;취득가액 산정 방식·취득가액&rdquo; 입력은 표시하지 않습니다.
           </p>
           <p className="text-caption text-violet-700 dark:text-violet-300">

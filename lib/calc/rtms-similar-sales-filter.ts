@@ -238,12 +238,12 @@ export function filterSimilarSales(
     targetStandardPrice !== undefined && targetStandardPrice > 0;
   if (!hasTargetStdPrice) {
     warnings.push(
-      "공동주택가격 미입력 — 시행규칙 §15③1호다목 공시가격 ±5% 필터 미적용 (Phase 2에서 자동 조회 예정)",
+      "공동주택가격 미입력 — 시행규칙 §15③1호다목 공시가격 ±5% 필터 미적용 (추후 자동 조회 예정)",
     );
   } else {
     // 대상 공시가격 있으나 후보별 공시가격 미확보 (Phase 1)
     warnings.push(
-      "공동주택가격 ±5% 필터 미적용 (후보 공시가격 미확보). 직접 확인 권장. (Phase 2에서 자동 적용 예정)",
+      "공동주택가격 ±5% 필터 미적용 (후보 공시가격 미확보). 직접 확인 권장. (추후 자동 적용 예정)",
     );
   }
 

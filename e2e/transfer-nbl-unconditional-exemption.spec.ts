@@ -79,7 +79,7 @@ test.describe("비사업용 토지 무조건 의제 — UI가 엔진 판정 반�
       page.getByText(/아직 무조건 사업용 의제 요건을 충족하지 않아/),
     ).toBeVisible();
     await expect(wrapper).not.toHaveClass(/pointer-events-none/);
-    await expect(page.getByText(/엔진이 무조건 사업용으로 판정합니다/)).toHaveCount(0);
+    await expect(page.getByText(/무조건 사업용으로 판정합니다/)).toHaveCount(0);
 
     // ── 고시일을 2005-01-01 로 변경 (가목: ≤2006.12.31 → 충족) ──
     await noticeGroup.getByLabel("연도", { exact: true }).fill("2005");
@@ -88,7 +88,7 @@ test.describe("비사업용 토지 무조건 의제 — UI가 엔진 판정 반�
 
     // ── 충족 단언: 확정 배너 + 충족 뱃지 + 지목별 건너뜀(비활성) ──
     await expect(page.getByText("요건 충족")).toBeVisible();
-    await expect(page.getByText(/엔진이 무조건 사업용으로 판정합니다/)).toBeVisible();
+    await expect(page.getByText(/무조건 사업용으로 판정합니다/)).toBeVisible();
     await expect(wrapper).toHaveClass(/pointer-events-none/);
 
     console.log("✅ NBL 무조건 의제 — 미충족 시 지목별 유지, 충족 시 건너뜀 확인");

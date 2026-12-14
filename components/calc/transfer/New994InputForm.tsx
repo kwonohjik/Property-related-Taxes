@@ -399,7 +399,7 @@ export function New994InputForm({ value, onChange, transferDate, rowFacts }: Pro
           </p>
         )}
         <p className="text-micro text-emerald-700 dark:text-emerald-300">
-          ※ 적격 여부·1세대1주택 판정은 계산 시 엔진이 수행합니다. 다주택 중과 주택 수에는
+          ※ 적격 여부·1세대1주택 판정은 계산 시 자동으로 수행합니다. 다주택 중과 주택 수에는
           반영되지 않습니다.
         </p>
         <p className="text-micro text-emerald-700 dark:text-emerald-300">

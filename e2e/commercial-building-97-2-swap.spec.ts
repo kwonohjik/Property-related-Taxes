@@ -64,7 +64,7 @@ async function seedAndCalc(page: Page, capitalExpenditure: string, transferExpen
   await page.getByText("신고서 양식", { exact: false }).first().waitFor({ timeout: 20000 });
 }
 
-const SWAP_CAVEAT = "§97②2호 단서 swap 발동";
+const SWAP_CAVEAT = "§97②2호 단서 적용";
 
 test.describe("상업용건물 환산 §97②2호 단서 swap (Phase 1 배선)", () => {
   test("나목(자본+양도비) > 가목 → swap 발동 caveat 표시", async ({ page }) => {

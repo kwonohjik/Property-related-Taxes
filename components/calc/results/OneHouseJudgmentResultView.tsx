@@ -492,7 +492,7 @@ export function OneHouseJudgmentResultView({ result, onCalculateTax, transferDat
         <ToneCard tone="emerald" sectionNum={nextNo()} title="이 결과로 세액 계산">
           <p className="text-sm leading-relaxed">
             여기서 입력한 <b>판정 사실</b>을 양도소득세 계산기로 그대로 넘깁니다. 계산기는 판정
-            결과를 복사하지 않고 <b>같은 엔진으로 다시 판정</b>하므로, 계산기에서 양도일·양도가액을
+            결과를 복사하지 않고 <b>같은 계산 방식으로 다시 판정</b>하므로, 계산기에서 양도일·양도가액을
             바꾸면 판정도 그에 맞게 바뀝니다.
           </p>
           <JudgmentHandoffNotes testIdPrefix="one-house-to-calculator" remainingInputs={remainingInputs} />

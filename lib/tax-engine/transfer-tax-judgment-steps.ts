@@ -315,7 +315,7 @@ export function runNonBusinessLandStep(
     // [I5] 입력 플래그와 판정 결과가 다를 때만 step 경고 기록
     if (nonBusinessLandJudgment.isNonBusinessLand !== workingInput.isNonBusinessLand) {
       steps.push({
-        label: "비사업용 토지 판정 (엔진 재판정)",
+        label: "비사업용 토지 판정 (계산기 재판정)",
         formula: `입력 플래그(${workingInput.isNonBusinessLand ? "비사업용" : "사업용"}) → 정밀 판정 결과: ${nonBusinessLandJudgment.isNonBusinessLand ? "비사업용" : "사업용"}`,
         amount: 0,
         legalBasis: NBL.MAIN,

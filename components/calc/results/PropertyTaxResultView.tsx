@@ -197,7 +197,7 @@ function CoOwnershipTable({
       {distribution.roundingDiff !== 0 && (
         <p className="text-caption text-muted-foreground px-3 py-1 border-t">
           안분 오차 {formatKRW(Math.abs(distribution.roundingDiff))}원이
-          마지막 공유자에게 흡수됩니다 (floor 잔액 흡수 원칙).
+          마지막 공유자에게 흡수됩니다 (절사 후 잔액 흡수 원칙).
         </p>
       )}
     </div>
@@ -289,7 +289,7 @@ function HouseSplitDistributionTable({
         </tfoot>
       </table>
       <p className="text-caption text-muted-foreground px-3 py-1.5 border-t">
-        건물분 비율 {(buildingRatio * 100).toFixed(1)}% · 안분 잔액은 토지분에 흡수 (floor 잔액 흡수 원칙)
+        건물분 비율 {(buildingRatio * 100).toFixed(1)}% · 안분 잔액은 토지분에 흡수 (절사 후 잔액 흡수 원칙)
       </p>
     </div>
   );

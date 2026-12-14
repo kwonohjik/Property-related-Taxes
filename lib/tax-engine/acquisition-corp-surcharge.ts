@@ -173,7 +173,7 @@ export function assessCorpSurcharge(input: CorpSurchargeInput): CorpSurchargeRes
 
   // 1. 법인 취득자 확인
   if (input.acquiredBy !== "corporation") {
-    return noSurcharge("개인(individual) 취득 — §13① §13② 법인 중과 미적용", false, false);
+    return noSurcharge("개인 취득 — §13① §13② 법인 중과 미적용", false, false);
   }
 
   // 2. 중과제외업종 해당 → §13② 배제

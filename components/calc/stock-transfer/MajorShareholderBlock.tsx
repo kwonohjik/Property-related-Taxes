@@ -552,7 +552,7 @@ export function MajorShareholderBlock({ form, onChange }: MajorShareholderBlockP
           </FieldCard>
           {f15f16Eligible && (parseDecimal(form.lentSharesCount) > 0 || parseDecimal(form.pefIndirectSharesCount) > 0) && (
             <p className="text-micro text-amber-700 bg-amber-100/70 px-2 py-1 rounded dark:text-amber-300 dark:bg-amber-900/40">
-              ✓ 양도일 2013.2.15. 이후 — 엔진이 지분율에 자동 가산합니다.
+              ✓ 양도일 2013.2.15. 이후 — 지분율에 자동 가산합니다.
               시가총액 가산은 사용자 입력 책임 (가격 외부 의존).
             </p>
           )}

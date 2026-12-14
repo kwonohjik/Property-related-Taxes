@@ -134,7 +134,7 @@ function DeductionLimitContent({
         />
       )}
       <SubTotalRow
-        label="§24 한도 (ceiling)"
+        label="§24 한도"
         value={formatKRW(detail.ceiling)}
       />
 

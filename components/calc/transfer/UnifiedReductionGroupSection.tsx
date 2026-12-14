@@ -305,7 +305,7 @@ export function GroupCategorySection({
               : !period.inPeriod
                 ? `⚠ ${period.failReason ?? "시한 외"}`
                 : !isFullyImplemented
-                  ? "📋 시한 통과 — Phase 2~ 본격 구현 예정"
+                  ? "📋 시한 통과 — 본격 구현 예정"
                   : undefined;
 
             // §97 시리즈 현재 선택된 variant 찾기

@@ -105,7 +105,7 @@ describe("N4 — 취득일이 같으므로 별개취득 규칙은 발동하지 �
     ).not.toThrow();
   });
 
-  it("개산공제는 없다 — 상속 평가액은 실지거래가액에 준하는 확정 가액(actual 모드)", () => {
+  it("개산공제는 없다 — 상속 평가액은 실지거래가액에 준하는 확정 가액(실가 방식)", () => {
     const r = calcSplitGain(input({ ...ACQ_STD, landAcquisitionDate: new Date("2020-03-15") }))!;
     expect(r.land.appraisalDeduction).toBe(0);
     expect(r.building.appraisalDeduction).toBe(0);

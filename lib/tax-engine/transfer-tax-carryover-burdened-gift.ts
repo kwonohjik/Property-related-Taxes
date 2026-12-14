@@ -74,7 +74,7 @@ function describeRequiredDonorFields(info: BurdenedGiftInfo): {
     };
   }
   return {
-    mode: "시가(legacy)",
+    mode: "시가(종전 방식)",
     satisfied: (d) => d.marketValueAtAcquisition !== undefined,
     hint: "당초 증여자 취득 당시의 시가 평가액",
   };

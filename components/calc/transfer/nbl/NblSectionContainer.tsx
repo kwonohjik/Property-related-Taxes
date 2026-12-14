@@ -120,7 +120,7 @@ export function NblSectionContainer({
         >
           <span className="font-medium">+ 상세 판정 시작</span>
           <span className="block text-xs text-muted-foreground mt-0.5">
-            지목·거주 이력·부득이한 사유 등을 입력하여 엔진이 자동으로 사업용/비사업용을 판정합니다.
+            지목·거주 이력·부득이한 사유 등을 입력하여 자동으로 사업용/비사업용을 판정합니다.
           </span>
         </button>
       </div>
@@ -131,7 +131,7 @@ export function NblSectionContainer({
     <div className="space-y-4">
       {part === undefined && (
       <div className="flex items-center justify-between">
-        <SectionHeader title="비사업용 토지 정밀 판정" description="지목별 상세 정보를 입력하면 엔진이 자동 판정합니다." />
+        <SectionHeader title="비사업용 토지 정밀 판정" description="지목별 상세 정보를 입력하면 자동 판정합니다." />
         <button
           type="button"
           onClick={() => onAssetChange({ nblUseDetailedJudgment: false })}

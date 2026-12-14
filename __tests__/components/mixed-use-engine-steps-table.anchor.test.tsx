@@ -47,7 +47,7 @@ const engineStep = (b: Breakdown, id: string) => b.steps.find((s) => s.id === id
 
 /** 「전체 엔진 계산 과정」 표의 행 — 라벨이 정확히 같은 행의 [산식, 금액] 텍스트 */
 function tableRows(container: HTMLElement): { label: string; formula: string; amount: string }[] {
-  const section = [...container.querySelectorAll("section")].find((s) => s.textContent?.includes("전체 엔진 계산 과정 ("));
+  const section = [...container.querySelectorAll("section")].find((s) => s.textContent?.includes("전체 계산 과정 ("));
   if (!section) return [];
   return [...section.querySelectorAll("div.py-2\\.5")].map((row) => {
     const ps = row.querySelectorAll("p");
@@ -56,7 +56,7 @@ function tableRows(container: HTMLElement): { label: string; formula: string; am
 }
 const rowsOf = (b: Breakdown) => tableRows(render(<MixedUseResultCard breakdown={b} />).container);
 
-describe("겸용 「전체 엔진 계산 과정」 표 — §99의3 주택분 차감 step", () => {
+describe("겸용 「전체 계산 과정」 표 — §99의3 주택분 차감 step", () => {
   const b = run({ reductions: [r993] });
   const rows = rowsOf(b);
   const ded = engineStep(b, DED_ID);
@@ -106,7 +106,7 @@ describe("겸용 「전체 엔진 계산 과정」 표 — §99의3 주택분 �
       const c = render(<MixedUseResultCard breakdown={bb} />).container;
       const t = c.querySelector('[data-print-id="detailed-statement"]')?.textContent ?? "";
       cleanup();
-      const i = t.indexOf("전체 엔진 계산 과정");
+      const i = t.indexOf("전체 계산 과정");
       return i < 0 ? t : t.slice(0, i);
     };
     const emptied = { ...b, steps: [] } as Breakdown;
@@ -114,7 +114,7 @@ describe("겸용 「전체 엔진 계산 과정」 표 — §99의3 주택분 �
   });
 });
 
-describe("겸용 「전체 엔진 계산 과정」 표 — §99 · 짝", () => {
+describe("겸용 「전체 계산 과정」 표 — §99 · 짝", () => {
   it("§99(1998 계약 · 1999 취득): 차감 step 행 금액이 엔진 값과 같다", () => {
     const b = run({ ...EARLY, reductions: [r99] });
     const ded = engineStep(b, DED_ID);

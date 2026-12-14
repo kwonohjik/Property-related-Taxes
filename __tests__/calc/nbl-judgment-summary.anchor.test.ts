@@ -43,7 +43,7 @@ describe("[SM-1] 사이드바 요약 — 입력으로 알 수 있는 항목만",
 
   it("무조건 사업용 의제는 입력 선언이 아니라 엔진 판정 — 요건 미충족 선언은 안 보인다", () => {
     const exempt = form({ acquisitionCause: "inheritance", acquisitionDate: "2005-03-01", decedentAcquisitionDate: "1990-01-01", nblLandType: "farmland", nblZoneType: "agriculture_forest" }, { transferDate: "2009-06-01" });
-    expect(valueOf(exempt, "무조건 사업용 의제")).toBe("성립 (엔진 판정)");
+    expect(valueOf(exempt, "무조건 사업용 의제")).toBe("성립 (자동 판정)");
     // 같은 선언이라도 양도일이 달라 요건이 안 맞으면(2024) 보이지 않는다
     const notExempt = form({ ...exempt.assets[0] }, { transferDate: "2024-06-01" });
     expect(valueOf(notExempt, "무조건 사업용 의제")).toBeUndefined();

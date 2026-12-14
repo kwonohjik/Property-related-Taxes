@@ -597,7 +597,7 @@ export function evaluateUnlistedStockV2(
     warnings.push("영업권 포함 순자산가액이 0 이하 — §55① 후단 0 처리");
   }
   if (perShareNetIncomes.some((v) => v < 0)) {
-    warnings.push("일부 사업연도 1주당 순손익액 음수 — §56① 가중평균 후 0 가드 적용");
+    warnings.push("일부 사업연도 1주당 순손익액 음수 — §56① 가중평균 후 음수는 0으로 처리");
   }
 
   // PR-P (§54③): 다른 비상장주식 10% 이하 보유 옵션 평가 (참고용 메타)

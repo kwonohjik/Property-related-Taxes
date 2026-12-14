@@ -10,6 +10,9 @@
  *  · `components`·`app`(단 `app/api` 제외)의 JSX 텍스트·문자열 속성·문자열 리터럴 중 한국어 문장
  * 제외: `app/api`·`lib/api` — 요청 필드를 가리키는 API 계약 문장(UI는 ⑧이 먼저 막는다)이라 필드명이 의도다.
  *
+ * 2차(내부 용어, 2026-12-14): 「엔진」·「sub-lot」·「가드」·「폴백」·「UI에서」·「서버 계산」·「파싱」·`legacy`·`override`·`Phase N`·`Case A`·`floor`·`swap`·`capping` 등
+ *  개발자 말투가 화면 문구에 들어가지 않는다 — 화면(components·app)은 0건, lib은 파일별 기준선(주로 개발자용 던지는 오류).
+ *
  * BASELINE = 점검 때 남긴 검증 오류 문장(요청 필드명을 가리키는 `*_MESSAGE`). 줄어들면 갱신하고, 늘면 그 문장을 사용자 말로 쓴다.
  * 불가피하게 식별자가 필요한 새 문장은 BASELINE에 사유와 함께 올린다 — 조용히 늘리지 않는다.
  */
@@ -37,11 +40,11 @@ const BASELINE: Record<string, number> = {
   "lib/calc/transfer-foreign-messages.ts": 1,
 };
 
-function walk(dir: string, out: string[]): string[] {
+function walk(dir: string, out: string[], skipDir: RegExp = /^$/): string[] {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) {
-      if (!/node_modules|__tests__|\.next|^api$/.test(e.name)) walk(p, out);
+      if (!/node_modules|__tests__|\.next|^api$/.test(e.name) && !skipDir.test(path.relative(ROOT, p))) walk(p, out, skipDir);
     } else if (/\.tsx?$/.test(e.name)) out.push(p);
   }
   return out;
@@ -107,6 +110,37 @@ function scanUi(file: string): Set<string> {
   return found;
 }
 
+
+/** 개발자 말투 — 문장 속에 있으면 사용자에게는 뜻이 없다. 외부 서비스 이름(법제처 Open API·키움 API)은 대상이 아니다. */
+const INTERNAL_TERM = /엔진|sub-?lot|가드|폴백|UI에서|서버 (계산|엔진)|파싱|\blegacy\b|\boverride\b|Phase [0-9A-Z]\b|Case [A-Z]\b|\bfloor\b|\bswap\b|\bcapping\b|\bthumb\b|\bpro-rata\b|\bprefill\b|\bdropdown\b/;
+
+/** 모든 한국어 문자열 리터럴·JSX 텍스트 중 내부 용어가 든 `파일:줄` */
+function scanTerms(file: string): Set<string> {
+  const text = fs.readFileSync(file, "utf8");
+  const found = new Set<string>();
+  if (!HAS_KOREAN.test(text) || !INTERNAL_TERM.test(text)) return found;
+  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const rel = path.relative(ROOT, file);
+  const visit = (n: ts.Node) => {
+    let t: string | null = null;
+    if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isJsxText(n) || ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n)) t = n.text;
+    const hidden = t !== null && (ts.isImportDeclaration(n.parent) || ts.isLiteralTypeNode(n.parent) || (ts.isPropertyAssignment(n.parent) && n.parent.name === n) || ts.isComputedPropertyName(n.parent));
+    if (t && HAS_KOREAN.test(t) && INTERNAL_TERM.test(t) && !hidden) found.add(`${rel}:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1}`);
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  return found;
+}
+
+/** lib의 개발자용 던지는 오류·내부 규칙 키 등 — 파일 → 허용 줄 수. 새로 늘리지 않는다. */
+const TERM_BASELINE: Record<string, number> = {
+  // appliedRules 규칙 키 — API 출력 값이다. 화면에는 `RuleBadges`의 RULE_LABEL이 사용자 말로 바꿔 보인다.
+  "lib/tax-engine/stock-transfer/stock-classification.ts": 1,
+  "lib/tax-engine/stock-transfer/stock-transfer-expenses.ts": 2,
+  // 개발자용 던지는 오류(「단건 엔진을 직접 호출하지 마세요」) — 사용자 경로에 닿지 않는다.
+  "lib/tax-engine/transfer-tax-carryover.ts": 1,
+};
+
 const byFile = (hits: Set<string>) => {
   const m: Record<string, number> = {};
   for (const h of hits) m[h.slice(0, h.lastIndexOf(":"))] = (m[h.slice(0, h.lastIndexOf(":"))] ?? 0) + 1;
@@ -128,6 +162,28 @@ describe("사용자 화면 문구에 개발자 식별자 금지 (전수 점검 �
     const hits = new Set<string>();
     for (const f of files) scanUi(f).forEach((h) => hits.add(h));
     expect([...hits]).toEqual([]);
+  });
+
+
+  it("[내부 용어] 화면 컴포넌트·페이지(app/api·admin·law 제외) — 0건", () => {
+    const files = [...walk(path.join(ROOT, "components"), [], /^components\/admin$/), ...walk(path.join(ROOT, "app"), [], /^app\/law$/)];
+    const hits = new Set<string>();
+    for (const f of files) scanTerms(f).forEach((h) => hits.add(h));
+    expect([...hits]).toEqual([]);
+  });
+
+  it("[내부 용어] lib의 문자열 — 기준선(개발자용 오류·규칙 키)보다 늘지 않는다", () => {
+    const files = [...walk(path.join(ROOT, "lib/tax-engine"), [], /^lib\/tax-engine\/data$/), ...walk(path.join(ROOT, "lib/calc"), [])];
+    const hits = new Set<string>();
+    for (const f of files) scanTerms(f).forEach((h) => hits.add(h));
+    const got = byFile(hits);
+    const over = Object.entries(got).filter(([f, n]) => n > (TERM_BASELINE[f] ?? 0));
+    expect(over.map(([f, n]) => `${f}: ${n}건(기준선 ${TERM_BASELINE[f] ?? 0}) — ${[...hits].filter((h) => h.startsWith(`${f}:`)).join(", ")}`)).toEqual([]);
+  });
+
+  it("[내부 용어] 구별력 — 옛 문구 모양을 잡는다", () => {
+    for (const t of ["엔진이 자동 판정합니다", "위 sub-lot 기준", "200% 가드 산정", "일반 증여세 과세로 폴백", "UI에서 한 카드로", "서버 계산 후 표시", "Phase 2 예정", "Case A 4부분 안분", "(원 단위 floor)"]) expect(INTERNAL_TERM.test(t)).toBe(true);
+    expect(INTERNAL_TERM.test("계산기가 자동으로 판정합니다")).toBe(false);
   });
 
   it("구별력 — 스캐너가 실제로 개발자 식별자를 잡는다(옛 문구 모양)", () => {

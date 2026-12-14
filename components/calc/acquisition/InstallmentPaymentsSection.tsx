@@ -119,7 +119,7 @@ export function InstallmentPaymentsSection({ installments, contractDate, onChang
       {isUnder2Years && (
         <div className="rounded-md border border-amber-300 dark:border-amber-800 bg-amber-100 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
           첫 회차 ~ 마지막 회차 간격이 2년 미만입니다. 연부취득 요건(§6 17호)을 확인하세요.
-          2년 미만 시 엔진에서 일반 매매로 처리됩니다.
+          2년 미만이면 일반 매매로 계산합니다.
         </div>
       )}
       {!isUnder2Years && firstDate && lastDate && (

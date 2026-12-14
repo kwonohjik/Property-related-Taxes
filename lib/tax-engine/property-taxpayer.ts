@@ -139,7 +139,7 @@ export function determineTaxpayer(
   if (input.isTrust) {
     if (!input.settlor) {
       warnings.push(
-        "신탁재산으로 표시되었으나 위탁자(settlor) 정보가 없습니다. 공부상 소유자로 처리합니다.",
+        "신탁재산으로 표시되었으나 위탁자 정보가 없습니다. 공부상 소유자로 처리합니다.",
       );
     } else {
       return {

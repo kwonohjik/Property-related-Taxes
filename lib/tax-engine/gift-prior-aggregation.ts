@@ -331,7 +331,7 @@ export function aggregatePriorGiftsForGift(
 
     if (!gift.donor) {
       warnings.push(
-        `사전증여 ${gift.giftDate} — donor 미입력으로 §47 합산 제외`,
+        `사전증여 ${gift.giftDate} — 증여자 미입력으로 §47 합산 제외`,
       );
       continue;
     }

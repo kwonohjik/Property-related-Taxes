@@ -159,7 +159,7 @@ export function MultiTransferHistoryLoadModal({
         )}
 
         <p className="border-t pt-3 text-xs text-muted-foreground">
-          ⓘ 불러온 결정세액은 기납부세액 <b>참고 추정값</b>으로 채워집니다. 확정 basis와 예정신고
+          ⓘ 불러온 결정세액은 기납부세액 <b>참고 추정값</b>으로 채워집니다. 확정 기준값과 예정신고
           산출세액은 다를 수 있으니 <b>실제 예정신고 납부액으로 확인</b>하세요.
         </p>
       </DialogContent>

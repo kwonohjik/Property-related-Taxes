@@ -52,12 +52,12 @@ function bannerText(reason: CarryoverTaxationDetail["exclusionReason"]): string 
 }
 
 describe("적용배제 배너 — 출처 표기", () => {
-  it("🔴 기간 초과는 「엔진 자동 판정」 (종전에는 「사용자 선언」이라 적었다)", () => {
-    expect(bannerText("period_exceeded")).toContain("엔진 자동 판정");
+  it("🔴 기간 초과는 「자동 판정」 (종전에는 「사용자 선언」이라 적었다)", () => {
+    expect(bannerText("period_exceeded")).toContain("자동 판정");
   });
 
-  it("🔴 관계 요건 미충족도 「엔진 자동 판정」", () => {
-    expect(bannerText("relation_invalid")).toContain("엔진 자동 판정");
+  it("🔴 관계 요건 미충족도 「자동 판정」", () => {
+    expect(bannerText("relation_invalid")).toContain("자동 판정");
   });
 
   it("수용(② 1호)은 「사용자 선언」 — 대조군", () => {
@@ -75,6 +75,6 @@ describe("적용배제 배너 — 출처 표기", () => {
   it("🟠 1세대1주택 비과세는 출처를 가릴 수 없어 둘 다 적는다", () => {
     const t = bannerText("one_house_exemption");
     expect(t).toContain("사용자 선언");
-    expect(t).toContain("엔진 자동 판정");
+    expect(t).toContain("자동 판정");
   });
 });

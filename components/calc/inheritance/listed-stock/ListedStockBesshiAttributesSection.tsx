@@ -233,7 +233,7 @@ export function ListedStockBesshiAttributesSection({ item, onUpdate, taxKind, va
               onChange={(v) => set({ faceValuePerShare: parseAmount(v) || undefined })}
             />
           </FieldCard>
-          <FieldCard label="⑪ 직전기 배당률 (decimal: 0.05 = 5%)">
+          <FieldCard label="⑪ 직전기 배당률 (소수: 0.05 = 5%)">
             <DecimalInput
               value={item.priorDividendRate?.toString() ?? ""}
               // 🔴 IG-051: `parseDecimal("0")`은 0이고 0은 falsy라 `|| undefined`가 0을 삼킨다.

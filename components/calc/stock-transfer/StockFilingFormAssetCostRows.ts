@@ -420,7 +420,7 @@ export function pushAssetAndCostRows(
       : null;
 
   rows.push({
-    label: "16.   매매수수료·기타 양도비용 (actual 모드)",
+    label: "16.   매매수수료·기타 양도비용 (실가 방식)",
     values: val(
       otherExpenses(result),
       // 🔑 바로 아래 17행(개산공제)과 **같은 모양**으로 집계한다. 종전에는 이 자리만

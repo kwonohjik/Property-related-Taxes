@@ -16,6 +16,6 @@ export const FOREIGN_TAX_EXCLUSION_OPTIONS = [
   {
     value: "step_up",
     label: "외국정부가 취득가액을 출국일 시가로 조정 (2호)",
-    description: "§118의13②2호 — step-up basis 적용: 외국에서 출국일 시가를 취득가액으로 인정",
+    description: "§118의13②2호 — 시가 취득가액 특례 적용: 외국에서 출국일 시가를 취득가액으로 인정",
   },
 ];

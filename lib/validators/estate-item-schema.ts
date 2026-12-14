@@ -182,7 +182,7 @@ export const unlistedStockItemSchema = baseItemSchema.extend({
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ["unlistedStockData"],
-      message: "비상장주식은 legacy 입력 또는 V2 입력 중 하나는 필수입니다.",
+      message: "비상장주식은 종전 입력 또는 V2 입력 중 하나는 필수입니다.",
     });
   }
   // 정식평가(V2) + 시가류 동시 입력 — 엔진은 V2만 본다(화면으로는 못 만드는 조합 · API 전용 차단)

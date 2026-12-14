@@ -69,7 +69,7 @@ test.describe("PR-L3: §63②3호 상장법인 증자 신주(미상장)", () => 
     const fieldCard = (label: string) =>
       page.getByText(label, { exact: true }).locator("xpath=ancestor::div[@data-slot='field-card']");
     await fieldCard("1주당 액면가 (원)").locator("input").fill("5000");
-    await fieldCard("⑪ 직전기 배당률 (decimal: 0.05 = 5%)").locator("input").fill("0.05");
+    await fieldCard("⑪ 직전기 배당률 (소수: 0.05 = 5%)").locator("input").fill("0.05");
     await fillDateAndVerify(page, { year: "2022", month: "7", day: "1" }, { scope: fieldCard("⑬ 배당기산일 (주금납입 다음날)") });
 
     // 사업연도개시일 미입력 — 직접 입력 칸 없이 산식 입력이 모자라면 박스가 이유를 안내한다
@@ -95,7 +95,7 @@ test.describe("PR-L3: §63②3호 상장법인 증자 신주(미상장)", () => 
     const fieldCard = (label: string) =>
       page.getByText(label, { exact: true }).locator("xpath=ancestor::div[@data-slot='field-card']");
     await fieldCard("1주당 액면가 (원)").locator("input").fill("5000");
-    await fieldCard("⑪ 직전기 배당률 (decimal: 0.05 = 5%)").locator("input").fill("0.05");
+    await fieldCard("⑪ 직전기 배당률 (소수: 0.05 = 5%)").locator("input").fill("0.05");
     await fillDateAndVerify(page, { year: "2022", month: "1", day: "1" }, { scope: page.getByTestId("ls-capinc-fiscal-year-start") });
     await fillDateAndVerify(page, { year: "2022", month: "7", day: "1" }, { scope: fieldCard("⑬ 배당기산일 (주금납입 다음날)") });
     await expect(page.getByTestId("ls-capinc-dividend-diff")).toHaveText("123원");

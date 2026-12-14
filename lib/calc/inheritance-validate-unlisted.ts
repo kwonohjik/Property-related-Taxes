@@ -169,7 +169,7 @@ export function validateUnlistedStockV2(
 
   // V1·V2 둘 중 하나 필수
   if (!item.unlistedStockData && !item.unlistedStockValuationV2) {
-    return `비상장주식 "${item.name}" — legacy 입력 또는 V2 입력 중 하나는 필수입니다.`;
+    return `비상장주식 "${item.name}" — 종전 입력 또는 V2 입력 중 하나는 필수입니다.`;
   }
 
   // U-06 — 간편평가(V1) 주식수: ⑫ unlistedStockDataSchema int().positive()와 짝. 새 카드 기본값이 0주다.

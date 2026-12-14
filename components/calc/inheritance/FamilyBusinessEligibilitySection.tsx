@@ -339,7 +339,7 @@ export function FamilyBusinessEligibilitySection({
                 value={familyBusiness.enterpriseSize}
                 options={[
                   { value: "sme", label: "중소기업", description: "자산총액 5천억 미만" },
-                  { value: "medium", label: "중견기업", description: "평균매출 5천억 미만 + 200% 가드 적용" },
+                  { value: "medium", label: "중견기업", description: "평균매출 5천억 미만 + 200% 한도 적용" },
                 ]}
                 onChange={(v) => update({ enterpriseSize: v })}
               />
@@ -442,11 +442,11 @@ export function FamilyBusinessEligibilitySection({
           {isMedium && (
             <div className="rounded-md border border-amber-300 bg-amber-50/70 dark:bg-amber-950/20 dark:border-amber-700 p-3 space-y-2">
               <p className="text-xs font-semibold text-amber-800 dark:text-amber-200">
-                §18의2② 200% 가드 산정 (중견기업 한정)
+                §18의2② 200% 한도 산정 (중견기업 한정)
               </p>
               <p className="text-micro text-amber-700 dark:text-amber-300">
                 가업상속인의 가업외 상속재산(채무 차감)이 납부세액의 200%를 초과하면 공제 배제됩니다.
-                미입력 시 가드 미계산 (적용 불명확).
+                미입력 시 200% 한도를 계산하지 않습니다 (적용 여부 불명확).
               </p>
               <CurrencyInput
                 label="가업외 상속재산가액 (원)"

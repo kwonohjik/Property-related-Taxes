@@ -54,7 +54,7 @@ describe("anchor A1 — 상가 환산 §97②2호 단서 swap (Phase 1 배선)",
     expect(r.swapApplied ?? false).toBe(false);
   });
 
-  it("§97②2호 단서 swap 발동 — transferGain 540,000,000 + swapApplied=true (Phase 1 배선)", () => {
+  it("§97②2호 단서 적용 — transferGain 540,000,000 + swapApplied=true (Phase 1 배선)", () => {
     const r = calculateTransferTax(
       cb({ capitalExpenditure: 450_000_000, transferExpense: 10_000_000 }),
       rates,

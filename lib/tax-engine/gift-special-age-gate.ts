@@ -40,7 +40,7 @@ export function specialTreatmentAgeIssue(
   return status === "unmet"
     ? {
         reason: `연령 요건 미충족 (${law})`,
-        warning: `${label} 특례 연령 요건 미충족(${law}) — 이 증여일 시행본은 ${requirement}: 특례 미적용, 일반 증여세 과세로 폴백`,
+        warning: `${label} 특례 연령 요건 미충족(${law}) — 이 증여일 시행본은 ${requirement}: 특례 미적용, 일반 증여세로 과세합니다`,
       }
     : {
         reason: `연령 요건 확인 필요 (${law})`,

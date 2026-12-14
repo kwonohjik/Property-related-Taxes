@@ -117,7 +117,7 @@ export function assessCorpHouseSurcharge(input: CorpHouseCheckInput): CorpHouseC
   if (!isCorporateHouseAcquirer(input.acquiredBy)) {
     return {
       isCorpSurcharged: false,
-      reason: "개인(individual) 취득 — 법인 중과 미적용",
+      reason: "개인 취득 — 법인 중과 미적용",
       legalBasis: [],
     };
   }

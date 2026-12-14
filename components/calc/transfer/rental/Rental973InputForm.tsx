@@ -432,7 +432,7 @@ export function Rental973InputForm({ value, onChange, transferDate, acquisitionD
         )}
         <p className="text-micro text-emerald-700 dark:text-emerald-300">
           ※ 2022.12.31 이전 등록분은 8년 이상 50%, 10년 이상 70%. 2023.1.1 이후 등록분은 10년 이상 70%만 적용됩니다.
-          공실 차감 후 실제 유효임대기간은 엔진이 계산합니다.
+          공실 차감 후 실제 유효임대기간은 자동으로 계산합니다.
         </p>
       </div>
     </div>

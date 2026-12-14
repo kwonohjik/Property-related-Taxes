@@ -254,7 +254,7 @@ export function filterPriorGiftCandidates(
       warnings.push({
         calculationId: record.id,
         reason: "donor_missing",
-        message: `${record.title}: 증여자 관계(donor) 미입력`,
+        message: `${record.title}: 증여자 관계 미입력`,
       });
       continue;
     }

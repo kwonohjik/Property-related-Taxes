@@ -55,7 +55,7 @@ export function calcFamilyBusinessCgtCredit(
       { label: "소법 §97 일반 양도세액", amount: input.cgtUnderSection97 },
       {
         label: rawDiff < 0
-          ? "양도세 상당액 공제 (음수 → 0 가드)"
+          ? "양도세 상당액 공제 (음수는 0으로)"
           : "양도세 상당액 공제",
         amount: creditAmount,
         lawRef,
