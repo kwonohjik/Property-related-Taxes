@@ -34,7 +34,7 @@ import { FAMILY_BUSINESS_MULTI_DONEE_FROM } from "@/lib/calc/special-treatment-e
 import { familyBusinessMultiDonee } from "@/lib/calc/inheritance-required-inputs";
 import { SPECIAL_PRIOR_MULTI_DONEE_NOTE } from "@/lib/calc/special-treatment-era-rule";
 import { SPECIAL_PRIOR_NO_DONEE_NOTE } from "@/lib/calc/special-treatment-era-rule";
-import { makeMarriageBirthCapper } from "@/lib/calc/prior-gift-marriage-birth-cap";
+import { marriageBirthDeductionsByDate } from "@/lib/calc/prior-gift-marriage-birth-cap";
 import type {
   DonorRelation,
   GiftDonorRelation,
@@ -64,13 +64,13 @@ function estimateTaxBase(
 
 /**
  * 행마다 적용할 §53의2 혼인·출산 공제 — 엔진 `derivePriorGiftTaxBase`와 같은 캡(증여일 2024.1.1. 이후·수증자별 합산 1억,
- * `makeMarriageBirthCapper`)을 엔진과 같은 순서(입력 순서)·같은 대상 행에 적용한다. 같은 수증자(doneeId) 행끼리 한도를 나눠 쓰고,
+ * `marriageBirthDeductionsByDate`)을 엔진과 같은 순서(증여일 순)·같은 대상 행에 적용한다. 같은 수증자(doneeId) 행끼리 한도를 나눠 쓰고,
  * 수증자가 없으면 행마다 1억. 과세표준을 직접 입력한 행(이력 행)·특례 행·관계 없는 행은 엔진이 세지 않으므로 여기서도 0.
  */
 function marriageBirthDeductionsOf(gifts: readonly PriorGift[]): number[] {
-  const capper = makeMarriageBirthCapper();
-  return gifts.map((g) =>
-    g.giftTaxBase === undefined && g.specialTreatmentType === undefined && g.doneeRelation ? capper.take(g) : 0,
+  return marriageBirthDeductionsByDate(
+    gifts,
+    (g) => g.giftTaxBase === undefined && g.specialTreatmentType === undefined && Boolean(g.doneeRelation),
   );
 }
 
