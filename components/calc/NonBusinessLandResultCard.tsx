@@ -51,6 +51,7 @@ function residenceMatchLabel(m: {
   matchType: "same" | "adjacent" | "within_30km";
   distanceKm?: number;
   landCategory?: "farmland" | "forest";
+  byReorg?: boolean;
 }): string {
   const isForest = m.landCategory === "forest";
   const subject = isForest ? "임야" : "농지";
@@ -59,6 +60,9 @@ function residenceMatchLabel(m: {
     case "same":
       return `${subject} 소재 시·군·구 내 거주 (${article}${isForest ? "" : "1호"})`;
     case "adjacent":
+      if (m.byReorg) {
+        return `경작개시 당시 행정구역으로는 ${subject}와 연접한 시·군·구 거주 (${article} 본문 괄호 — 행정구역 개편으로 연접하지 않게 된 지역 포함)`;
+      }
       return `${subject}와 연접한 시·군·구 거주 (${article}${isForest ? "" : "2호"})`;
     case "within_30km":
       return `직선거리 30km 이내 거주 (${article}${isForest ? "" : "3호"}${

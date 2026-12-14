@@ -113,6 +113,13 @@ export function mapBusinessUsePeriods(
     });
 }
 
+/** 사업용(자경) 사용기간 중 가장 이른 시작일 — 없으면 undefined(자동 추정 금지). 농지 「경작개시 당시」(소령 §153③ 괄호)에 쓴다. */
+export function earliestStart(periods: readonly BusinessUsePeriod[]): Date | undefined {
+  let min: Date | undefined;
+  for (const p of periods) if (!min || p.startDate.getTime() < min.getTime()) min = p.startDate;
+  return min;
+}
+
 // ============================================================
 // 지목별 서브 입력 빌더
 // ============================================================
