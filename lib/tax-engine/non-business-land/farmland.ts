@@ -22,7 +22,8 @@ import {
   meetsPeriodCriteria,
   type PeriodCriteriaResult,
 } from "./period-criteria";
-import { computeResidencePeriods, fallbackResidenceFromDistance } from "./residence";
+import { computeResidencePeriods, fallbackResidenceFromDistance, isAdjacencyUnjudgedForLand } from "./residence";
+import { NBL_SEA_ADJACENCY_UNJUDGED_NOTICE } from "../nbl-confirm-notices";
 import { excludeDisqualifiedTaxPeriods } from "./disqualified-tax-periods";
 import { isUrbanForFarmland } from "./urban-area";
 import { isUrbanCriteriaRegion } from "./urban-region-scope";
@@ -324,6 +325,9 @@ export function judgeFarmland(
   }
 
   if (!usageOk) {
+    if (isAdjacencyUnjudgedForLand(input.landLocation, input.adjacentSigunguCodes, input.ownerProfile?.residenceHistories)) {
+      warnings.push(NBL_SEA_ADJACENCY_UNJUDGED_NOTICE);
+    }
     return buildFail(
       "사용기준 미충족 (재촌·자경 + 사용의제 모두 미해당)",
       steps,
