@@ -101,7 +101,7 @@ export function FarmlandDetailSection({
 
       <ToggleCard
         tone="sky"
-        title="주말농장 (의제자경, 1,000㎡ 이하)"
+        title="주말농장 (의제자경, 1,000㎡ 미만)"
         checked={asset.nblFarmlandIsWeekendFarm}
         onCheckedChange={(v) => onAssetChange({ nblFarmlandIsWeekendFarm: v })}
       />

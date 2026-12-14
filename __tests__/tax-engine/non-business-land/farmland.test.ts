@@ -2,7 +2,7 @@
  * Phase C-1 유닛 테스트 — farmland.ts (PDF p.1698)
  */
 import { describe, it, expect } from "vitest";
-import { judgeFarmland } from "@/lib/tax-engine/non-business-land/farmland";
+import { checkFarmlandDeeming, judgeFarmland } from "@/lib/tax-engine/non-business-land/farmland";
 import type { NonBusinessLandInput } from "@/lib/tax-engine/non-business-land/types";
 import { DEFAULT_NON_BUSINESS_LAND_RULES } from "@/lib/tax-engine/non-business-land/types";
 
@@ -80,6 +80,23 @@ describe("C-1 농지 PDF p.1698 흐름도", () => {
     expect(r.isBusiness).toBe(true);
     expect(r.reason).toContain("도시지역 밖");
     expect(r.steps.some((s) => s.id === "farmland_deeming" && s.status === "PASS")).toBe(true);
+  });
+
+  it.each([
+    [999.99, true],
+    [1000, false],
+  ])("주말·체험영농 면적 %s㎡ → 의제 적용 %s (농지법 §7③ 「1천제곱미터 미만」)", (landArea, applies) => {
+    const r = checkFarmlandDeeming(
+      base({
+        farmingSelf: false,
+        landArea,
+        businessUsePeriods: [],
+        farmlandDeeming: { isWeekendFarm: true },
+        acquisitionDate: d("2010-01-01"),
+        transferDate: d("2020-01-01"),
+      }),
+    );
+    expect(r.applies).toBe(applies);
   });
 
   it("농지개발사업지구 사용의제(1,500㎡ 미만) + 도시지역 밖 → 사업용 (deemed 모드)", () => {

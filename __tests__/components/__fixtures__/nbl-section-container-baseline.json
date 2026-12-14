@@ -9,7 +9,7 @@
  },
  "farmland": {
   "length": 60825,
-  "sha256": "aef82f59cbfcfd48075826249b8275d57987dbef4848b78733037cb295e804dd"
+  "sha256": "97a07ef8f2927c87b5bfa2f03013261d8e93d5ba9c6dd0d3ff630955981ab09f"
  },
  "forest": {
   "length": 45715,
@@ -33,10 +33,10 @@
  },
  "exemptInheritance": {
   "length": 62013,
-  "sha256": "97d8ddfb5db1f1a92d229395d6dd9072a02902414be2efa7d8c207279d23fa6c"
+  "sha256": "6b5fa81132c979558db49e01dceb399d91bcb40f59abe9d790598df89ec748ce"
  },
  "noTransferDate": {
   "length": 60825,
-  "sha256": "aef82f59cbfcfd48075826249b8275d57987dbef4848b78733037cb295e804dd"
+  "sha256": "97a07ef8f2927c87b5bfa2f03013261d8e93d5ba9c6dd0d3ff630955981ab09f"
  }
 }
