@@ -119,35 +119,45 @@ export const SECTION24_GIFT_DEDUCTION_THRESHOLD = 500_000_000;
  * 사전증여를 `doneeRelation`(피상속인 관점)별로 묶어 §53 공제를 도출한다 — §24 3호와 화면 제안의 공용 산식.
  * 묶음 안에서 **각 사전증여일**의 한도로 날짜순 순차 공제하며, 관계는 수증자 관점으로 바꿔 넣는다.
  * `doneeRelation`이 없는 건은 빠진다.
+ *
+ * @param consumedOnly 공제 한도를 소비만 하고 결과 합계에는 넣지 않는 건 — 과세표준이 명시된 사전증여(그 공제 실액은 호출측이
+ *   `가액 − 과세표준`으로 따로 센다). 순차 공제에서 빼면 뒤 회차가 같은 공제를 다시 받는다(2026-12-14 사전증여 리뷰 확정 4번).
  */
 export function priorGiftRelationDeductions(
   gifts: PriorGift[],
+  consumedOnly: PriorGift[] = [],
 ): Map<DonorRelation, { giftAmount: number; deduction: number }> {
-  const groups = new Map<DonorRelation, PriorGift[]>();
-  for (const g of gifts) {
-    if (!g.doneeRelation) continue;
-    groups.set(g.doneeRelation, [...(groups.get(g.doneeRelation) ?? []), g]);
+  const groups = new Map<DonorRelation, { g: PriorGift; counted: boolean }[]>();
+  for (const [list, counted] of [[gifts, true], [consumedOnly, false]] as const) {
+    for (const g of list) {
+      if (!g.doneeRelation) continue;
+      groups.set(g.doneeRelation, [...(groups.get(g.doneeRelation) ?? []), { g, counted }]);
+    }
   }
   return new Map(
-    [...groups].map(([relation, rows]) => {
-      const deductions = sequentialRelationDeductions(
-        rows.map((g) => ({
-          giftDate: g.giftDate,
-          donorRelation: toGiftDeductionDonorRelation(
-            relation,
-            isDoneeMinorAtGift({ giftDate: g.giftDate, doneeWasMinorAtGift: g.doneeWasMinorAtGift }),
-          ),
-          giftAmount: g.giftAmount,
-        })),
-      );
-      return [
-        relation,
-        {
-          giftAmount: rows.reduce((s, g) => s + g.giftAmount, 0),
-          deduction: deductions.reduce((s, d) => s + d, 0),
-        },
-      ];
-    }),
+    [...groups]
+      .filter(([, rows]) => rows.some((r) => r.counted))
+      .map(([relation, rows]) => {
+        const deductions = sequentialRelationDeductions(
+          rows.map(({ g, counted }) => ({
+            giftDate: g.giftDate,
+            donorRelation: toGiftDeductionDonorRelation(
+              relation,
+              isDoneeMinorAtGift({ giftDate: g.giftDate, doneeWasMinorAtGift: g.doneeWasMinorAtGift }),
+            ),
+            giftAmount: g.giftAmount,
+            // 소비만 하는 건 = Min(규칙값, 실제 공제 합계 가액 − 과세표준) — §53 후단 「공제받은 금액」(§53의2 공제분 제외)
+            ...(!counted && g.giftTaxBase !== undefined ? { deductionCap: Math.max(0, g.giftAmount - g.giftTaxBase) } : {}),
+          })),
+        );
+        return [
+          relation,
+          {
+            giftAmount: rows.reduce((s, r) => s + (r.counted ? r.g.giftAmount : 0), 0),
+            deduction: deductions.reduce((s, d, k) => s + (rows[k].counted ? d : 0), 0),
+          },
+        ];
+      }),
   );
 }
 
@@ -177,6 +187,7 @@ export function computePriorGiftDeductionForLimit(
 
   let explicitTotal = 0; // giftTaxBase 명시 건의 공제 합
   const derivable: PriorGift[] = []; // giftTaxBase 미명시 + 관계 있는 건
+  const explicitRows: PriorGift[] = []; // giftTaxBase 명시 건 — 같은 관계 묶음의 §53 한도를 소비(합계에는 실액으로 따로 셈)
   // §53의2③ 수증자별 합산 1억 캡 (per-gift → per-donee). branch 2에서만 take.
   const mbCapper = makeMarriageBirthCapper();
 
@@ -187,6 +198,7 @@ export function computePriorGiftDeductionForLimit(
     if (g.specialTreatmentType !== undefined) continue;
     if (g.giftTaxBase !== undefined) {
       explicitTotal += Math.max(0, g.giftAmount - g.giftTaxBase);
+      explicitRows.push(g);
     } else if (g.doneeRelation) {
       derivable.push(g);
       // §53의2 (직계존속 혼인·출산) — branch 2(giftTaxBase 미설정)에서만 가산.
@@ -197,7 +209,7 @@ export function computePriorGiftDeductionForLimit(
     // 둘 다 미입력 → 공제 0 (보수적)
   }
 
-  const groupedTotal = [...priorGiftRelationDeductions(derivable).values()].reduce(
+  const groupedTotal = [...priorGiftRelationDeductions(derivable, explicitRows).values()].reduce(
     (s, group) => s + group.deduction,
     0,
   );
