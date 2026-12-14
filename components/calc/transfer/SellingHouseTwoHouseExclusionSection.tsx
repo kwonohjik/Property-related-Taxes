@@ -132,7 +132,7 @@ export function SellingHouseTwoHouseExclusionSection({ value, onChange }: Props)
           })
         }
         title="소송 취득·진행 중 주택"
-        description={`소유권에 관한 소송이 진행 중이거나 그 소송 결과로 취득 (소령 §167의10①7호 · 주택과 조합원입주권·분양권 각 1개 세대는 ${LITIGATION_PAIR})`}
+        description={`소유권에 관한 소송이 진행 중이거나 그 소송 결과로 취득 (소령 §167의10①7호 · 주택과 조합원입주권·분양권 각 1개 세대는 ${LITIGATION_PAIR}) — 이혼 재산분할청구권 행사로 취득한 주택은 해당하지 않습니다 (집행기준 104-167의10-2)`}
       >
         <div className="space-y-2 pt-1">
           {/* 7호 「소송이 진행 중이거나 … 확정판결일부터 3년」 — 확정판결일 또는 「진행 중」 택일(빈 값 = 모름은 ⑧이 막는다) */}
