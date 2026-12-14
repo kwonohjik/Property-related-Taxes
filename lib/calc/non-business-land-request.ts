@@ -18,6 +18,7 @@ import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { evaluateUnconditionalExemption } from "@/lib/calc/nbl-unconditional-exemption-status";
 import { buildUncondSourceRecord, nblAcquisitionDateOf } from "@/lib/calc/nbl-unconditional-exemption-status";
 import { nblLandSigunguCodeOf } from "./nbl-land-sigungu";
+import { nblDevelopmentRestrictionZoneOf } from "./nbl-development-restriction-zone";
 import { effectiveOtherHasBuildingOf } from "./nbl-other-state-history-scope";
 import { revenuePeriodWireFields } from "./nbl-revenue-period-scope";
 import { housePriorNeedsMetropolitanOf } from "./nbl-other-state-history-scope";
@@ -245,6 +246,8 @@ function buildNonBusinessLandRawBase(
     nblOwnershipRatio: String(deriveOwnershipRatio(asset)),
     nblUrbanIncorporationDate: consumes.incorporation ? resolveNblUrbanIncorporationDate(asset) : "",
     nblIsMetropolitanArea: consumes.metro ? asset.nblIsMetropolitanArea : "",
+    // 개발제한구역 — 칸이 보이는 조합에서만 값을 싣는다(⑤·⑧·⑭와 같은 술어). 안 보이는 조합의 stale true가 ⑫까지 가지 않게 false로 덮는다.
+    nblIsDevelopmentRestrictionZone: nblDevelopmentRestrictionZoneOf(asset),
     nblDeemedTransferReason: consumes.deemed ? asset.nblDeemedTransferReason : "none",
     nblDeemedTransferDate: consumes.deemed ? asset.nblDeemedTransferDate : "",
     nblLandSigunguCode: nblLandSigunguCodeOf(asset),

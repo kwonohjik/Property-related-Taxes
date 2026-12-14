@@ -30,7 +30,7 @@ import { TEN_YEAR_RULE_CUTOFF } from "@/lib/tax-engine/transfer-tax-carryover-el
 import { toOptionalDate } from "@/lib/api/date-coerce";
 
 /** 결과 머리의 전제 요약에 쓰는 사이드바 항목 — 소재지·지목·취득일(원인별)·양도일·면적·지분. */
-const PREMISE_LABELS = new Set(["소재지", "지목", "취득일", "상속개시일", "증여 등기접수일", "증여자 취득일", "양도일", "면적", "공유 지분"]);
+const PREMISE_LABELS = new Set(["소재지", "지목", "취득일", "상속개시일", "증여 등기접수일", "증여자 취득일", "양도일", "면적", "공유 지분", "개발제한구역"]);
 
 const VERDICT_BADGE: Record<NblVerdict["tone"], string> = {
   emerald: "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300",

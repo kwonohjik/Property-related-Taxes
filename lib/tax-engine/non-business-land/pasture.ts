@@ -25,7 +25,7 @@ import {
   meetsPeriodCriteria,
   type PeriodCriteriaResult,
 } from "./period-criteria";
-import { isUrbanForPasture } from "./urban-area";
+import { isUrbanForPasture, isUrbanResidentialCommercialIndustrial } from "./urban-area";
 import { isUrbanCriteriaRegion } from "./urban-region-scope";
 import { getOwnershipStart, threeYearsFrom } from "./utils/period-math";
 import { getPeriodEnd } from "./utils/period-math";
@@ -260,7 +260,7 @@ export function judgePasture(
       r: r1, totalOwnershipDays,
     });
   }
-  if (regionScope === undefined) {
+  if (regionScope === undefined && input.isDevelopmentRestrictionZone !== true) {
     warnings.push(
       "토지 소재지의 시·군·구 또는 읍·면 구분이 없어 「소득세법」 §104조의3①3호가목의 지역 열거" +
         "(광역시의 군·읍·면지역 제외)를 판정하지 못했습니다 — 도시지역 판정을 그대로 적용했습니다.",
@@ -268,14 +268,19 @@ export function judgePasture(
   }
 
   // ── Step 3-3: 도시지역 밖 목장? ─────────────────────────────────
-  const urban = isUrbanForPasture(input.zoneType, input.transferDate);
+  const urban = isUrbanForPasture(input.zoneType, input.transferDate, input.isDevelopmentRestrictionZone);
   if (!urban) {
+    // 용도지역은 주·상·공인데 개발제한구역이라 도시지역에서 빠진 경우 — 사유 문구에 그 근거를 밝힌다(영 §168의10④).
+    const byDevelopmentRestriction =
+      input.isDevelopmentRestrictionZone === true && isUrbanResidentialCommercialIndustrial(input.zoneType);
     appliedLaws.push(NBL.PASTURE_URBAN);
     steps.push({
       id: "pasture_urban",
       label: "Step 3-3 도시지역 밖 목장용지",
       status: "PASS",
-      detail: "도시지역 외 목장용지 → 사업용",
+      detail: byDevelopmentRestriction
+        ? "개발제한구역 안의 목장용지 — 「소득세법 시행령」 제168조의10 제4항은 법 제104조의3 제1항 제3호 가목의 도시지역에서 녹지지역 및 개발제한구역을 제외하므로 도시지역 밖의 목장용지로 봅니다 → 사업용"
+        : "도시지역 외 목장용지 → 사업용",
       legalBasis: NBL.PASTURE_URBAN,
     });
     return buildPass("도시지역 밖 + 축산업 영위 + 기준면적 이내", steps, appliedLaws, warnings, {

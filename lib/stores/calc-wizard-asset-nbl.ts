@@ -139,6 +139,7 @@ export const NBL_DEFAULTS = {
   nblUrbanIncorporationDate: "",
   nblIsMetropolitanArea: "" as "" | "yes" | "no" | "unknown",
   nblLandDivision: "" as "" | "dong" | "eup_myeon",
+  nblIsDevelopmentRestrictionZone: false,
   nblFarmingSelf: false,
   nblDisqualifiedTaxPeriods: "",
   nblFarmerResidenceDistance: "",

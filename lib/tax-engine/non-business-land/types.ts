@@ -258,6 +258,13 @@ export interface NonBusinessLandInput {
   landType: LandType;
   landArea: number;
   zoneType: ZoneType;
+  /**
+   * 「개발제한구역」 안의 토지인지 — 용도구역이라 `ZoneType`이 아닌 별도 사실로 받는다.
+   * 영 §168의8④(농지)·§168의10④(목장)는 법 §104의3①1호나목·3호가목의 「도시지역」에서 「녹지지역 및 개발제한구역」을 제외하고,
+   * §168의14③1의2호 단서(농지·임야·목장용지)도 같다. 미입력·false는 용도지역만으로 도시지역을 판정한다(종전과 같음).
+   * 임야 §168의9①2호 단서는 「보전녹지지역」만 제외해 이 값을 읽지 않는다(`isUrbanForForest`).
+   */
+  isDevelopmentRestrictionZone?: boolean;
   acquisitionDate: Date;
   transferDate: Date;
 

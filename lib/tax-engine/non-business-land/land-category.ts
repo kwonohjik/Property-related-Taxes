@@ -7,8 +7,9 @@
  * 으로 분류. 별도 `registeredLandType` 필드는 향후 확장.
  */
 
-import type { LandCategoryGroup, LandType, NonBusinessLandInput } from "./types";
+import type { LandCategoryGroup, LandType, NonBusinessLandInput, ZoneType } from "./types";
 import { isFarmlandType } from "./types";
+import { isUrbanResidentialCommercialIndustrial } from "./urban-area";
 
 export interface LandCategoryResult {
   category: LandType;
@@ -161,6 +162,26 @@ export function consumesRevenueHistory(landType: LandType | "" | undefined): boo
 /** 수도권 여부(영 §168의12 배율)를 판정에 쓰는 지목 — 주택부수토지, 그리고 재분류되는 별장. */
 export function consumesMetropolitanArea(landType: LandType | "" | undefined): boolean {
   return consumption(landType).metropolitanArea;
+}
+
+/**
+ * 「개발제한구역」 여부(영 §168의8④·§168의10④·§168의14③1의2호 단서)를 판정에 쓰는 조합 — ⑤ 렌더·④·⑧·⑭가 같은 술어를 읽는다.
+ *
+ * 개발제한구역은 용도지역(주·상·공)과 겹칠 때만 도시지역 판정을 바꾼다(녹지·관리·농림·자연환경보전·미지정은 이미 도시지역이 아니다).
+ * · 농지·목장용지 — 지역기준(법 §104의3①1호나목·3호가목)과 ③1의2호가 모두 닿는다.
+ * · 임야 — 지역기준(영 §168의9①2호 단서는 보전녹지만 제외)은 닿지 않고 ③1의2호(직계존속 8년 자경 후 상속·증여) 선언을 한 경우에만 닿는다.
+ * 그 밖의 지목(별장·주택부수·기타토지)은 읽지 않는다.
+ */
+export function consumesDevelopmentRestrictionZone(
+  landType: LandType | "" | undefined,
+  zoneType: string | undefined,
+  ancestor8YearFarmingDeclared: boolean,
+): boolean {
+  if (!landType) return false;
+  if (!isUrbanResidentialCommercialIndustrial((zoneType || "undesignated") as ZoneType)) return false;
+  const group = getLandCategoryGroup(landType);
+  if (group === "farmland" || group === "pasture") return true;
+  return group === "forest" && ancestor8YearFarmingDeclared;
 }
 
 export function classifyLandCategory(input: NonBusinessLandInput): LandCategoryResult {

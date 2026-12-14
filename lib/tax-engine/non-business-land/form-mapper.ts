@@ -22,6 +22,7 @@ import { isFarmlandType } from "./types";
 import { consumesMetropolitanArea } from "./land-category";
 import { consumesPeriodJudgmentDate } from "./land-category";
 import { consumesUrbanIncorporationDate } from "./land-category";
+import { consumesDevelopmentRestrictionZone } from "./land-category";
 import { housePriorNeedsMetropolitan } from "./house-prior-scope";
 import { parseTaxPeriodYears } from "./disqualified-tax-periods";
 import { lookupSigungu } from "@/lib/korean-law/sigungu-codes";
@@ -180,6 +181,16 @@ export function mapAssetToNblInput(
   const landDivision: LandDivision | undefined =
     divisionRaw === "dong" || divisionRaw === "eup_myeon" ? divisionRaw : undefined;
 
+  // 개발제한구역 — 그 값을 **판정에 쓰는 조합**(농지·목장 + 주·상·공 / 임야 + ③1의2호 선언 + 주·상·공)에만 싣는다.
+  // ⑤ 렌더·④·⑧과 같은 엔진 술어(`consumesDevelopmentRestrictionZone`) — 숨은 stale 값이 판정에 닿지 않게 한다.
+  const isDevelopmentRestrictionZone: boolean | undefined = consumesDevelopmentRestrictionZone(
+    landType,
+    zoneType,
+    asBool(asset.nblExemptAncestor8YearFarming),
+  )
+    ? asBool(asset.nblIsDevelopmentRestrictionZone)
+    : undefined;
+
   // 공동소유 지분 — engine.ts applyCoOwnershipRatio가 소비.
   // residenceHistories만 있어도, ratio≠1만 있어도 ownerProfile 생성.
   const ownershipRatio = parseOwnershipRatio(asset, parseNumber);
@@ -195,6 +206,7 @@ export function mapAssetToNblInput(
 
   return {
     landType, landArea, zoneType, acquisitionDate, transferDate,
+    isDevelopmentRestrictionZone,
     // §168조의14② 양도일 의제 (기간기준 전용)
     // 의제를 소비하지 않는 지목(주택·건물 부수토지)에는 싣지 않는다 — 적용되지 않은 의제를 적용했다고 말하지 않게(NBL2611-B1).
     deemedTransferReason: (consumesPeriodJudgmentDate(landType) ? (asString(asset.nblDeemedTransferReason) || "none") : "none") as DeemedTransferReason,

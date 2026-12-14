@@ -156,6 +156,7 @@ export const nonBusinessLandRawBaseSchema = z.object({
   nblUrbanIncorporationDate: z.string().optional(),
   nblIsMetropolitanArea: z.string().optional(),
   nblLandDivision: z.string().optional(),
+  nblIsDevelopmentRestrictionZone: z.boolean().optional(),
   /**
    * 공유 지분 [0..1] — **사용자 입력이 아니라 파생값**이다(2026-09-04).
    * ④ `buildNonBusinessLandRaw`가 자산-수준 「공유 지분율」(%)에서 계산해 싣는다.

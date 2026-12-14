@@ -57,6 +57,11 @@ export interface NblJudgmentFormSlice {
   nblIsMetropolitanArea: "" | "yes" | "no" | "unknown";
   /** 소재지 행정구역 단위 — 법 §104의3①1호나목·3호가목 지역 열거(읍·면 제외) 판정용 */
   nblLandDivision: "" | "dong" | "eup_myeon";
+  /**
+   * 개발제한구역 안의 토지인가 — 영 §168의8④(농지)·§168의10④(목장)·§168의14③1의2호 단서가 도시지역에서 제외한다.
+   * 기본 false(미체크 = 개발제한구역이 아닌 것으로 판정). 화면은 농지·목장 + 주·상·공(임야는 ③1의2호 선언 시)에만 보인다.
+   */
+  nblIsDevelopmentRestrictionZone: boolean;
   /*
    * `nblOwnershipRatio`는 2026-09-04에 **폼에서 제거**됐다. 공유 지분은 자산-수준
    * `ownershipNumerator`/`ownershipDenominator`(%) 단일 소스에서 파생한다

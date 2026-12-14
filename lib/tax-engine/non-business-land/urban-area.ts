@@ -26,22 +26,30 @@ export function isUrbanResidentialCommercialIndustrial(zoneType: ZoneType): bool
 }
 
 /**
- * §168-8 ④ 농지의 "도시지역" = 주거·상업·공업 (녹지·개발제한 제외).
+ * §168-8 ④ 농지의 "도시지역" = 주거·상업·공업 — 녹지지역(용도지역)과 **개발제한구역**(용도구역)은 제외.
+ * 개발제한구역은 `ZoneType`에 없어 두 번째 인자로 받는다. 인자를 **필수**로 둔 것은 호출처가 빠뜨리면 컴파일이 막게 하려는 것이다
+ * (구분을 모르는 호출은 `undefined`를 명시해 「입력 없음」임을 드러낸다).
  */
-export function isUrbanForFarmland(zoneType: ZoneType): boolean {
+export function isUrbanForFarmland(zoneType: ZoneType, isDevelopmentRestrictionZone: boolean | undefined): boolean {
+  if (isDevelopmentRestrictionZone === true) return false;
   return isUrbanResidentialCommercialIndustrial(zoneType);
 }
 
 /**
- * §168-10 ④ 목장의 "도시지역" = 주거·상업·공업 (녹지·개발제한 제외).
- * 2008.2.21 이전 양도분은 도시지역 전체 포함 (녹지도 포함).
+ * §168-10 ④ 목장의 "도시지역" = 주거·상업·공업 — 녹지지역과 **개발제한구역** 제외.
+ * 2008.2.21 이전 양도분은 도시지역 전체 포함 (녹지도 포함) — 지원 범위(2009.3.16. 이후) 밖의 분기라 개발제한구역을 따지지 않는다.
  */
-export function isUrbanForPasture(zoneType: ZoneType, transferDate: Date): boolean {
+export function isUrbanForPasture(
+  zoneType: ZoneType,
+  transferDate: Date,
+  isDevelopmentRestrictionZone: boolean | undefined,
+): boolean {
   const cutoff = new Date("2008-02-21");
   if (transferDate < cutoff) {
     // 2008.2.21 이전: 녹지까지 포함 — 이 조문에는 보전녹지 세분이 없다.
     return isUrbanResidentialCommercialIndustrial(zoneType) || isGreenZone(zoneType);
   }
+  if (isDevelopmentRestrictionZone === true) return false;
   return isUrbanResidentialCommercialIndustrial(zoneType);
 }
 

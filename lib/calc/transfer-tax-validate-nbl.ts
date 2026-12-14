@@ -14,6 +14,7 @@ import { graceRowIssue } from "@/lib/tax-engine/non-business-land/grace-row-issu
 import { evaluateUnconditionalExemption, nblAcquisitionDateOf } from "@/lib/calc/nbl-unconditional-exemption-status";
 import { isUrbanResidentialCommercialIndustrial } from "@/lib/tax-engine/non-business-land/urban-area";
 import { isUrbanForFarmland } from "@/lib/tax-engine/non-business-land/urban-area";
+import { nblDevelopmentRestrictionZoneOf } from "./nbl-development-restriction-zone";
 import { isUrbanForPasture } from "@/lib/tax-engine/non-business-land/urban-area";
 import { isUrbanForForest } from "@/lib/tax-engine/non-business-land/urban-area";
 import { isUrbanCriteriaRegion } from "@/lib/tax-engine/non-business-land/urban-region-scope";
@@ -81,11 +82,13 @@ function isUrbanForIncorporationGrace(
   ) {
     return false;
   }
-  if (landType === "farmland") return isUrbanForFarmland(zoneType);
+  // 개발제한구역 안이면 도시지역 판정을 하지 않으므로 편입일도 요구하지 않는다 — 엔진 leaf와 같은 인자(영 §168의8④·§168의10④).
+  const developmentRestriction = nblDevelopmentRestrictionZoneOf(asset);
+  if (landType === "farmland") return isUrbanForFarmland(zoneType, developmentRestriction);
   if (landType === "pasture")
     return transferDate
-      ? isUrbanForPasture(zoneType, transferDate)
-      : isUrbanResidentialCommercialIndustrial(zoneType);
+      ? isUrbanForPasture(zoneType, transferDate, developmentRestriction)
+      : isUrbanResidentialCommercialIndustrial(zoneType) && !developmentRestriction;
   if (landType === "forest")
     return (
       (asset.nblForestHasPlan === true || asset.nblForestIsProtected === true) &&
@@ -230,6 +233,8 @@ export function validateNblDetailedJudgment(
   if (
     (asset.nblLandType === "farmland" || asset.nblLandType === "pasture") &&
     isUrbanResidentialCommercialIndustrial(asset.nblZoneType as ZoneType) &&
+    // 개발제한구역 안이면 도시지역 판정을 하지 않아 읍·면 구분이 결과에 닿지 않는다 — 요구하지 않는다(엔진이 같은 조건에서 경고를 내지 않는다).
+    !nblDevelopmentRestrictionZoneOf(asset) &&
     isUrbanCriteriaRegion(nblLandSigunguCodeOf(asset), nblLandDivisionOf(asset)) === undefined &&
     // 🔴 ④·⑤와 **같은 fallback**을 본다(2026-09-07). 종전 `asset.nblLandSigunguCode`는
     //    자동 연동 상태에서 falsy라 이 차단이 통째로 건너뛰어졌다.

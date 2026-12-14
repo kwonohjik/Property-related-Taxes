@@ -20,6 +20,7 @@ import { hasDeclaredUnconditionalExemption } from "@/lib/tax-engine/non-business
 import { getLandCategoryGroup } from "@/lib/tax-engine/non-business-land/land-category";
 import { checkUnconditionalExemption } from "@/lib/tax-engine/non-business-land/unconditional-exemption";
 import { isUrbanForFarmland } from "@/lib/tax-engine/non-business-land/urban-area";
+import { nblDevelopmentRestrictionZoneOf } from "@/lib/calc/nbl-development-restriction-zone";
 import type {
   LandType,
   NonBusinessLandInput,
@@ -88,7 +89,7 @@ const TOGGLE_DEFS: readonly ToggleDef[] = [
     flagField: "nblExemptAncestor8YearFarming",
     uncondField: "isAncestor8YearFarming",
     requirementHint:
-      "직계존속·배우자가 8년 이상 재촌·자경한 농지·임야·목장을 상속·증여받고(취득원인이 상속·증여), 양도 당시 도시지역(주거·상업·공업)이 아니어야 확정됩니다.",
+      "직계존속·배우자가 8년 이상 재촌·자경한 농지·임야·목장을 상속·증여받고(취득원인이 상속·증여), 양도 당시 도시지역(주거·상업·공업)이 아니어야 확정됩니다. 개발제한구역 안의 토지는 도시지역에서 제외됩니다.",
   },
   {
     key: "publicExpropriation",
@@ -130,14 +131,16 @@ const TOGGLE_DEFS: readonly ToggleDef[] = [
  * 「종중 소유」 토글의 법령 배지 — 엔진 종중 분기(`unconditional-exemption.ts`)와 같은 기준으로 근거 조문을 고른다.
  * 지목 미선택이면 농지 조문을 「등」으로 보인다.
  */
-export function jongjoongLegalBadge(asset: Pick<AssetForm, "nblLandType" | "nblZoneType">): {
+export function jongjoongLegalBadge(
+  asset: Pick<AssetForm, "nblLandType" | "nblZoneType" | "nblExemptAncestor8YearFarming" | "nblIsDevelopmentRestrictionZone">,
+): {
   legalBasis: string;
   label: string;
 } {
   const group = getLandCategoryGroup((asset.nblLandType ?? "") as LandType);
   if (group === "forest") return { legalBasis: "소득세법시행령 §168조의9", label: "소득령 §168의9③8호" };
   if (group === "pasture") return { legalBasis: "소득세법시행령 §168조의10", label: "소득령 §168의10②2호" };
-  if (group === "farmland" && isUrbanForFarmland((asset.nblZoneType || "undesignated") as ZoneType)) {
+  if (group === "farmland" && isUrbanForFarmland((asset.nblZoneType || "undesignated") as ZoneType, nblDevelopmentRestrictionZoneOf(asset))) {
     return { legalBasis: "소득세법시행령 §168조의14", label: "소득령 §168의14③4호가목" };
   }
   if (group === "farmland") return { legalBasis: "소득세법시행령 §168조의8", label: "소득령 §168의8③6호" };
@@ -202,13 +205,16 @@ function buildMinimalInput(
   transferDate: Date,
   acquisitionDate: Date,
   zoneType: string,
+  isDevelopmentRestrictionZone: boolean,
 ): NonBusinessLandInput {
   // checkUnconditionalExemption 이 실제로 읽는 필드만 채워 넘긴다(재구현 아님).
+  // 🔴 새 필드를 엔진이 읽게 되면 여기에도 넘겨야 한다 — 안 넘기면 `as unknown as` 때문에 tsc는 통과하는데 배지·배너만 서버와 어긋난다.
   return {
     unconditionalExemption: uncond,
     transferDate,
     acquisitionDate,
     zoneType,
+    isDevelopmentRestrictionZone,
   } as unknown as NonBusinessLandInput;
 }
 
@@ -256,10 +262,11 @@ export function evaluateUnconditionalExemption(
   const transfer = toOptionalDate(transferDate) ?? INVALID_DATE;
   const acquisition = toOptionalDate(nblAcquisitionDateOf(asset)) ?? INVALID_DATE;
   const zoneType = asset.nblZoneType || "undesignated";
+  const developmentRestriction = nblDevelopmentRestrictionZoneOf(asset);
 
   // 전체 판정 — 배너 matched + isExempt
   const agg = checkUnconditionalExemption(
-    buildMinimalInput(uncond, transfer, acquisition, zoneType),
+    buildMinimalInput(uncond, transfer, acquisition, zoneType, developmentRestriction),
     categoryGroup,
   );
 
@@ -268,7 +275,7 @@ export function evaluateUnconditionalExemption(
   for (const def of TOGGLE_DEFS) {
     if (asset[def.flagField] !== true) continue;
     const res = checkUnconditionalExemption(
-      buildMinimalInput(isolate(uncond, def.uncondField), transfer, acquisition, zoneType),
+      buildMinimalInput(isolate(uncond, def.uncondField), transfer, acquisition, zoneType, developmentRestriction),
       categoryGroup,
     );
     perToggle[def.key] = {
