@@ -173,6 +173,29 @@ describe("G3 담보 시행시기 게이트 — 2026.2.27 부칙5", () => {
     const r = suggestFarmingAssetValue([allocated()], personalOk({ qualifiedHeirIds: ["h1"] }), "2026-03-01");
     expect(r.value).toBe(540_000_000);
   });
+
+  // 2026-12-15: 시행 전 안내가 「직접 입력 시 차감 후 금액 입력」으로 자기모순이었다 —
+  //   종전 시행령 §16⑤1호(2025.10.1. 시행본)는 「자산의 가액」뿐이라 직접 입력도 차감 전 금액이다.
+  it("FM-5: 시행 전 안내·근거 문구에 「담보채무를 뺀다」는 말이 없다", () => {
+    const r = suggestFarmingAssetValue(
+      [farmItem({ mortgageAmount: 200_000_000 })],
+      undefined,
+      "2025-12-01",
+    );
+    const texts = [r.reason, ...(r.notes ?? []), ...r.breakdown];
+    expect(texts.some((s) => s.includes("차감 후"))).toBe(false);
+    expect(texts.some((s) => s.includes("− 담보"))).toBe(false);
+    expect(r.notes?.some((s) => s.includes("빼지 않은 금액"))).toBe(true);
+  });
+  it("FM-6: 시행 후 근거 문구는 담보채무 차감을 유지", () => {
+    const r = suggestFarmingAssetValue(
+      [farmItem({ mortgageAmount: 200_000_000 })],
+      undefined,
+      "2026-03-01",
+    );
+    expect(r.reason).toContain("담보채무");
+    expect(r.breakdown.at(-1)).toContain("− 담보");
+  });
 });
 
 // ============================================================
