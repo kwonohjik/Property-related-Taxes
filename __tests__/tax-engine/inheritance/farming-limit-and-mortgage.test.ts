@@ -154,6 +154,25 @@ describe("G3 담보 시행시기 게이트 — 2026.2.27 부칙5", () => {
     );
     expect(r.value).toBe(800_000_000);
   });
+
+  // 2026-12-14 회귀: 협의분할(자격자 분배) 경로가 시행시기 게이트를 건너뛰고 담보채무를 뺐다.
+  //   부칙 <대통령령 제36131호, 2026.2.27.> 제5조 — §16⑤ 개정규정은 시행 이후 상속개시분부터.
+  const allocated = () =>
+    farmItem({
+      mortgageAmount: 100_000_000,
+      heirAllocations: [
+        { heirId: "h1", amount: 600_000_000 },
+        { heirId: "h2", amount: 400_000_000 },
+      ],
+    });
+  it("FM-3: 협의분할 + 시행 전(2025-06) → 자격자 분배분 6억 그대로 (담보 미차감)", () => {
+    const r = suggestFarmingAssetValue([allocated()], personalOk({ qualifiedHeirIds: ["h1"] }), "2025-06-01");
+    expect(r.value).toBe(600_000_000);
+  });
+  it("FM-4: 협의분할 + 시행 후(2026-03) → 6억 − 담보 1억×6/10 = 5.4억", () => {
+    const r = suggestFarmingAssetValue([allocated()], personalOk({ qualifiedHeirIds: ["h1"] }), "2026-03-01");
+    expect(r.value).toBe(540_000_000);
+  });
 });
 
 // ============================================================
