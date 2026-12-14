@@ -162,6 +162,14 @@ export function buildNonBusinessLandRaw(
     ...base,
     ...householdHouseWireFields(asset, () => engineReadsHouseholdHousePeriods(base)),
     /**
+     * §168의8③7호 «해당기간» — ⑤ 렌더·⑧ 검증·⑫ refine과 같은 술어(농지 ∧ 토글)가 거짓이면 `[]`로 덮어 쓴다. `nbl*` prefix-pick은 토글을 끄거나 지목을 바꾼 뒤 남은 stale 행을 그대로 싣고,
+     * 숨은 행이 닿으면 ⑧은 건너뛰는데 ⑫가 400을 만드는 막다른 길이 된다.
+     */
+    nblFarmlandSickRentalPeriods:
+      asset.nblLandType === "farmland" && asset.nblFarmlandIsSickElderlyRental
+        ? (asset.nblFarmlandSickRentalPeriods ?? []).map((r) => ({ startDate: r.startDate, endDate: r.endDate }))
+        : [],
+    /**
      * NBL-STATE-HISTORY-E3-⑤ E3f-1b — 꼬리 근거 «철거ㆍ멸실»의 철거ㆍ멸실일·종전 바닥면적. **⑤ 렌더·⑧ 검증·⑫′와 같은 엔진 술어**(`demolishedOnRequired`·`demolishedFloorAreaRequired`)가 거짓이면 `""`로 덮어 쓴다 —
      * `nbl*` prefix-pick은 저장된 stale 값(철거 행이 날짜를 대는데 남은 새 칸 값 · 종전 시행본으로 바뀐 뒤 남은 바닥면적)을 그대로 싣고, 숨은 값이 닿으면 ⑧은 건너뛰는데 ⑫′가 400을 만드는 막다른 길이 된다.
      */

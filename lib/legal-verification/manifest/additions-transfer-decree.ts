@@ -528,6 +528,18 @@ export const TRANSFER_DECREE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // ③7호 — 부득이한 사유로 자경할 수 없는 농지의 사업용 간주 요건 (`NBL.FARMLAND_SICK_RENTAL`).
+    // 키워드는 KoreanLaw MCP 현행 본문(시행 2026-12-03)의 verbatim — 「해당기간」은 법문이 아니라 집행기준 104의3-168의8-7의 문구라 넣지 않는다.
+    id: "TRANSFER_DECREE.NBL_FARMLAND_SICK_RENTAL",
+    citation: "소득세법 시행령 §168의8",
+    keywords: [
+      "질병, 고령, 징집, 취학, 선거에 의한 공직취임",
+      "해당 사유 발생일부터 소급하여 5년 이상 계속하여 재촌하면서 자경한 농지",
+      "「농지법」 제23조에 따라 농지를 임대하거나 사용대할 것",
+    ],
+    keywordMode: "ALL",
+  },
+  {
     id: "TRANSFER_DECREE.NBL_FOREST",
     citation: "소득세법 시행령 §168의9",
     keywords: [

@@ -219,7 +219,7 @@ export function mapAssetToNblInput(
     disqualifiedTaxPeriods:  parseTaxPeriodYears(asString(asset.nblDisqualifiedTaxPeriods)).years,
     farmerResidenceDistance: parseNumber(asString(asset.nblFarmerResidenceDistance)),
     // ③2호 상속 3년은 농지에만 싣는다(임야·목장 상속 3년은 각 빌더가 지목으로 거른다)
-    farmlandDeeming:         buildFarmlandDeeming(asset, isFarmlandType(landType) ? inheritanceStartDate : undefined),
+    farmlandDeeming:         buildFarmlandDeeming(asset, isFarmlandType(landType) ? inheritanceStartDate : undefined, parseDate),
     forestDetail:            buildForestDetail(asset, landType, inheritanceStartDate),
     pasture:                 buildPasture(asset, landType, parseDate, parseNumber, inheritanceStartDate),
     villa:                   buildVilla(asset, landType, parseDate, parseNumber),

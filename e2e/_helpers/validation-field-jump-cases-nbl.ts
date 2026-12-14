@@ -178,6 +178,10 @@ export const NBL_FIELD_JUMP_CASES: FieldJumpCase[] = [
   // 행 단위(기간·이력) — 키가 동적(`배열.i.startDate`)
   { name: "nbl: 자경기간 시작일", field: "nblBusinessUsePeriods.0.startDate", step: 0, assetIndex: A, message: /^자산: 사업용 사용기간\(자경 등\) 1번째 행 — 시작일/, form: nbl({ nblBusinessUsePeriods: [{ ...emptyRow }] }) },
   { name: "nbl: 자경기간 종료일", field: "nblBusinessUsePeriods.0.endDate", step: 0, assetIndex: A, message: /^자산: 사업용 사용기간\(자경 등\) 1번째 행 — 종료일/, form: nbl({ nblBusinessUsePeriods: [{ ...emptyRow, startDate: "2016-01-01" }] }) },
+  // §168의8③7호 부득이한 사유 임대 기간 — 토글 ON ∧ 농지에서만 칸이 있다(⑤ 렌더·⑧·⑫·④ 같은 게이트)
+  { name: "nbl: 부득이한 사유 임대 — 기간 0행", field: "nblFarmlandSickRentalPeriods", step: 0, assetIndex: A, message: /^자산: 부득이한 사유로 자경할 수 없어 임대\(의제자경\)를 선택했습니다\. 자경하지 못하고 임대한 기간/, form: nbl({ nblFarmlandIsSickElderlyRental: true, nblFarmlandSickRentalPeriods: [] }) },
+  { name: "nbl: 부득이한 사유 임대 — 시작일", field: "nblFarmlandSickRentalPeriods.0.startDate", step: 0, assetIndex: A, message: /^자산: 부득이한 사유 임대 기간 1번째 행 — 시작일/, form: nbl({ nblFarmlandIsSickElderlyRental: true, nblFarmlandSickRentalPeriods: [{ startDate: "", endDate: "" }] }) },
+  { name: "nbl: 부득이한 사유 임대 — 종료일", field: "nblFarmlandSickRentalPeriods.0.endDate", step: 0, assetIndex: A, message: /^자산: 부득이한 사유 임대 기간 1번째 행 — 종료일/, form: nbl({ nblFarmlandIsSickElderlyRental: true, nblFarmlandSickRentalPeriods: [{ startDate: "2017-01-01", endDate: "" }] }) },
   { name: "nbl: 축산기간 시작일", field: "nblPastureLivestockPeriods.0.startDate", step: 0, assetIndex: A, message: /^자산: 목장 축산기간 1번째 행 — 시작일/, form: nbl({ nblLandType: "pasture", nblPastureLivestockPeriods: [{ ...emptyRow }] }) },
   { name: "nbl: 축산기간 종료일", field: "nblPastureLivestockPeriods.0.endDate", step: 0, assetIndex: A, message: /^자산: 목장 축산기간 1번째 행 — 종료일/, form: nbl({ nblLandType: "pasture", nblPastureLivestockPeriods: [{ ...emptyRow, startDate: "2016-01-01" }] }) },
   { name: "nbl: 별장 사용기간 시작일", field: "nblVillaUsePeriods.0.startDate", step: 0, assetIndex: A, message: /^자산: 별장 사용기간 1번째 행 — 시작일/, form: nbl({ nblLandType: "villa_land", nblHousingFootprint: "100", nblVillaUsePeriods: [{ ...emptyRow }] }) },

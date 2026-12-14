@@ -351,6 +351,7 @@ export function makeDefaultAsset(index: number = 1): AssetForm {
     nblFarmlandIsReclaimedLand: false,
     nblFarmlandIsPublicProjectUse: false,
     nblFarmlandIsSickElderlyRental: false,
+    nblFarmlandSickRentalPeriods: [],
     nblForestHasPlan: false,
     nblForestIsPublicInterest: false,
     nblForestIsProtected: false,

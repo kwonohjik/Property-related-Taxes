@@ -7,7 +7,7 @@
  * 「5년 자경 후」로 확인된 것처럼 적히면 사용자는 요건이 검증된 것으로 오인한다.
  */
 import { describe, it, expect, afterEach } from "vitest";
-import { render, cleanup } from "@testing-library/react";
+import { render, cleanup, fireEvent } from "@testing-library/react";
 import { FarmlandDetailSection } from "@/components/calc/transfer/nbl/FarmlandDetailSection";
 import { checkFarmlandDeeming } from "@/lib/tax-engine/non-business-land/farmland";
 import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
@@ -27,7 +27,9 @@ describe("부득이한 사유 임대 토글 안내 (집행기준 104의3-168의8
       "두 요건을 확인하지 않고 켠 대로 적용",
       "신고기한 내에",
       "§83의3④",
-      "의제 범위는 확인 필요",
+      "위에 입력한 임대 기간만 사업용으로 보고",
+      "입력하지 않은 기간",
+      "임대 시작일을 사유 발생일로 보는지는 확인 필요",
     ]) {
       expect(text, must).toContain(must);
     }
@@ -35,7 +37,7 @@ describe("부득이한 사유 임대 토글 안내 (집행기준 104의3-168의8
   });
 });
 
-describe("부득이한 사유 임대 — 결과 사유문구", () => {
+describe("부득이한 사유 임대 — 전 기간 의제 사유가 아니다 (2026-12-14 · 「해당기간」만)", () => {
   const input = {
     landType: "farmland",
     landArea: 800,
@@ -44,10 +46,34 @@ describe("부득이한 사유 임대 — 결과 사유문구", () => {
     farmlandDeeming: { isSickElderlyRental: true },
   } as unknown as NonBusinessLandInput;
 
-  it("요건을 확인한 것처럼 「5년 자경 후」로 적지 않는다", () => {
+  it("`checkFarmlandDeeming`(보유 전 기간 의제)에 7호를 넣지 않는다 — 임대 기간만 세는 경로(farmland-sick-rental-period.anchor)가 맡는다", () => {
     const r = checkFarmlandDeeming(input);
-    expect(r.applies).toBe(true);
-    expect(r.reasons.join(" ")).not.toContain("5년 자경 후");
-    expect(r.reasons.join(" ")).toContain("입력한 대로 적용");
+    expect(r.applies).toBe(false);
+    expect(r.reasons).toEqual([]);
+  });
+});
+
+describe("부득이한 사유 임대 — 임대 기간 입력 (켰을 때만 노출 · ⑧·⑫·④와 같은 술어)", () => {
+  it("토글 OFF → 기간 입력이 DOM에 없다", () => {
+    const { container } = render(<FarmlandDetailSection asset={makeDefaultAsset(1)} onAssetChange={() => {}} />);
+    expect(container.querySelector('[data-field="nblFarmlandSickRentalPeriods"]')).toBeNull();
+  });
+
+  it("토글 ON → 기간 입력 + 행마다 시작일·종료일 앵커(⑧ 필드 키와 같다) · 「사용 형태」 칸은 없다", () => {
+    const asset = { ...makeDefaultAsset(1), nblFarmlandIsSickElderlyRental: true, nblFarmlandSickRentalPeriods: [{ startDate: "2017-01-01", endDate: "2019-01-01" }] };
+    const { container } = render(<FarmlandDetailSection asset={asset} onAssetChange={() => {}} />);
+    expect(container.querySelector('[data-field="nblFarmlandSickRentalPeriods"]')).not.toBeNull();
+    expect(container.querySelector('[data-field="nblFarmlandSickRentalPeriods.0.startDate"]')).not.toBeNull();
+    expect(container.querySelector('[data-field="nblFarmlandSickRentalPeriods.0.endDate"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="nbl-farmland-sick-rental-0-summary"]')?.textContent).toContain("2017-01-01 ~ 2019-01-01 (종료일 당일은 빼고, 종료일이 양도일이면 양도일까지 셉니다)");
+    expect(container.textContent).not.toContain("사용 형태");
+  });
+
+  it("「+ 임대 기간 추가」는 빈 행(시작일·종료일 모두 빈칸)을 더한다 — 빈칸을 양도일로 채우지 않는다", () => {
+    const calls: Array<Record<string, unknown>> = [];
+    const asset = { ...makeDefaultAsset(1), nblFarmlandIsSickElderlyRental: true, nblFarmlandSickRentalPeriods: [] };
+    const { container } = render(<FarmlandDetailSection asset={asset} onAssetChange={(p) => calls.push(p)} />);
+    fireEvent.click(container.querySelector('[data-testid="nbl-farmland-sick-rental-add"]')!);
+    expect(calls).toEqual([{ nblFarmlandSickRentalPeriods: [{ startDate: "", endDate: "" }] }]);
   });
 });

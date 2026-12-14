@@ -64,12 +64,12 @@ export function checkFarmlandDeeming(input: NonBusinessLandInput): {
   if (d.isMarginalFarmProject && input.landArea < FARM_DEV_MAX) reasons.push("한계농지정비사업지구 1,500㎡ 미만");
   if (d.isReclaimed) reasons.push("매립농지");
   if (d.isPublicProjectUse) reasons.push("공익·개발사업 관련 농지");
-  if (d.isSickElderlyRental) reasons.push("부득이한 사유로 자경할 수 없어 임대한 농지 (5년 재촌·자경, 임대 요건은 입력한 대로 적용)");
+  // ③7호(부득이한 사유 임대)는 「해당기간」만 의제한다 — 보유 전 기간을 의제하는 이 함수가 아니라 `farmlandPeriodDeemings`가 다룬다.
 
   return { applies: reasons.length > 0, reasons, legalBasis: NBL.FARMLAND_DEEM };
 }
 
-interface ThreeYearDeeming {
+interface PeriodDeeming {
   interval: DateInterval;
   label: string;
   legalBasis: string;
@@ -85,8 +85,8 @@ interface ThreeYearDeeming {
  *   이농일이 취득일보다 앞서면 적용하지 않는다.
  * 계획서 `docs/00-pm/nbl-farmland-inherit-inong-3y.plan.md`.
  */
-function farmlandThreeYearDeemings(input: NonBusinessLandInput): ThreeYearDeeming[] {
-  const out: ThreeYearDeeming[] = [];
+function farmlandPeriodDeemings(input: NonBusinessLandInput): PeriodDeeming[] {
+  const out: PeriodDeeming[] = [];
   const inherited = input.farmlandDeeming?.inheritanceStartDate;
   if (inherited) {
     out.push({ interval: threeYearsFrom(inherited), label: `상속개시일 ${ymd(inherited)}부터 3년`, legalBasis: NBL.FARMLAND_INHERIT_3Y });
@@ -94,6 +94,16 @@ function farmlandThreeYearDeemings(input: NonBusinessLandInput): ThreeYearDeemin
   const u = input.unconditionalExemption;
   if (u?.isInong && u.inongDate && u.inongDate >= input.acquisitionDate) {
     out.push({ interval: threeYearsFrom(u.inongDate), label: `이농일 ${ymd(u.inongDate)}부터 3년`, legalBasis: NBL.FARMLAND_INONG_3Y });
+  }
+  const sick = input.farmlandDeeming;
+  if (sick?.isSickElderlyRental) {
+    for (const iv of sick.sickElderlyRentalPeriods ?? []) {
+      out.push({
+        interval: iv,
+        label: `부득이한 사유 임대 기간 ${ymd(iv.start)}~${ymd(iv.end)}`,
+        legalBasis: NBL.FARMLAND_SICK_RENTAL,
+      });
+    }
   }
   return out;
 }
@@ -104,7 +114,7 @@ const FARMLAND_OWNERSHIP_CAP_M2 = 10_000;
  * 「농지법」 §7①(상속받고 농업경영을 하지 아니하는 사람)·②(8년 이상 농업경영 후 이농한 사람)의 소유 상한 1만㎡.
  * 상한 초과분에도 §168의8③2호·3호가 적용되는지는 직접 해석이 없다(계획서 §1-1 · Q-4 (a)) — 판정은 면적 전체에 적용하고 알린다.
  */
-function farmlandOwnershipCapNotice(input: NonBusinessLandInput, applied: ThreeYearDeeming[]): string | undefined {
+function farmlandOwnershipCapNotice(input: NonBusinessLandInput, applied: PeriodDeeming[]): string | undefined {
   if (input.landArea <= FARMLAND_OWNERSHIP_CAP_M2) return undefined;
   return (
     `${applied.map((l) => l.legalBasis).join("·")}을 이 농지 ${input.landArea.toLocaleString("ko-KR")}㎡ 전체에 적용했습니다. ` +
@@ -263,7 +273,13 @@ export function judgeFarmland(
   // ── Step 3-1-1: 사용의제 (재촌·자경 간주) ─────────────────────────
   if (!usageOk) {
     const deeming = checkFarmlandDeeming(input);
-    const limited = deeming.applies ? [] : farmlandThreeYearDeemings(input);
+    const limited = deeming.applies ? [] : farmlandPeriodDeemings(input);
+    if (!deeming.applies && input.farmlandDeeming?.isSickElderlyRental && !(input.farmlandDeeming.sickElderlyRentalPeriods ?? []).length) {
+      warnings.push(
+        "부득이한 사유로 자경할 수 없어 임대한 농지(" + NBL.FARMLAND_SICK_RENTAL + ")를 선택했으나 임대 기간이 없어 적용하지 않았습니다 — " +
+          "자경하지 못하고 임대한 기간을 입력해야 그 기간을 사업용으로 봅니다.",
+      );
+    }
     if (limited.length > 0) {
       // ③2호·3호는 3년 **기간**만 의제한다 — 재촌·자경 구간과 합쳐 기간기준을 다시 잰다(3년이 지난 뒤 양도해도 센다).
       const periods = [...realFarming, ...limited.map((l) => l.interval)];
@@ -284,7 +300,9 @@ export function judgeFarmland(
         effectivePeriodsForLastStep = periods;
         r = r3;
         appliedLaws.push(...limited.map((l) => l.legalBasis));
-        const capNotice = farmlandOwnershipCapNotice(input, limited);
+        // 「농지법」 §7①·② 상한 고지는 ③2호(상속)·3호(이농)에만 해당한다 — 7호 구간은 넘기지 않는다.
+        const capSubjects = limited.filter((l) => l.legalBasis !== NBL.FARMLAND_SICK_RENTAL);
+        const capNotice = capSubjects.length > 0 ? farmlandOwnershipCapNotice(input, capSubjects) : undefined;
         if (capNotice) warnings.push(capNotice);
       }
     } else if (deeming.applies) {

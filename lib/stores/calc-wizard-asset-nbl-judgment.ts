@@ -6,7 +6,7 @@
  * 기타토지(§168의11) 필드는 calc-wizard-asset-nbl-other.ts가 담당한다.
  * 필드 기본값·normalize는 calc-wizard-asset-factory.ts·calc-wizard-asset-nbl.ts.
  */
-import type { NblBusinessUsePeriod, ResidenceHistoryInput, NblGracePeriodInput } from "./calc-wizard-asset-nbl";
+import type { NblBusinessUsePeriod, ResidenceHistoryInput, NblGracePeriodInput, NblSickRentalPeriod } from "./calc-wizard-asset-nbl";
 
 export interface NblJudgmentFormSlice {
   // ── 비사업용 토지 정밀 판정 (assetKind === "land" 전용) ──
@@ -83,6 +83,8 @@ export interface NblJudgmentFormSlice {
   nblFarmlandIsReclaimedLand: boolean;
   nblFarmlandIsPublicProjectUse: boolean;
   nblFarmlandIsSickElderlyRental: boolean;
+  /** §168의8③7호 「해당기간」 — 토글이 켜졌을 때만 읽는다(⑤ 렌더·⑧ 검증·④ 전송이 같은 술어). */
+  nblFarmlandSickRentalPeriods: NblSickRentalPeriod[];
 
   // ── NBL 임야 세부 ──
   nblForestHasPlan: boolean;
