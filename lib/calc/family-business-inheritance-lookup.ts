@@ -207,7 +207,7 @@ export function filterFamilyBusinessInheritanceCandidates(
       warnings.push({
         calculationId: record.id,
         reason: "death_date_missing",
-        message: `${record.title}: 상속개시일(deathDate) 누락 또는 형식 오류`,
+        message: `${record.title}: 상속개시일 누락 또는 형식 오류`,
       });
       continue;
     }

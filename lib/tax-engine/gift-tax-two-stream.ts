@@ -82,7 +82,7 @@ export function calcGiftTaxTwoStream(
   if (partition.hasUnassignedItems) {
     // validation(⑧)이 차단해야 하지만 방어 처리: 미설정 자산을 일반 스트림으로 분류하고 경고
     allWarnings.push(
-      `혼합 자산 중 ${partition.unassignedCount}개 자산에 특례 귀속(isSpecialTreatmentAsset)이 미설정 — 일반 스트림으로 처리됨. 정확한 계산을 위해 귀속을 명시하세요.`,
+      `혼합 자산 중 ${partition.unassignedCount}개 자산에 특례 귀속이 미설정 — 일반 스트림으로 처리됨. 정확한 계산을 위해 귀속을 명시하세요.`,
     );
   }
 

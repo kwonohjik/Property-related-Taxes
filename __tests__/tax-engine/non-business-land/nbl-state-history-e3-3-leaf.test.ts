@@ -67,7 +67,7 @@ describe("housing-limit — 단일 소스 배율 helper (D-12 · Anchor 12) — 
     expect(j.multiplier).toBe(3); // 수도권 주·상·공 3배
     const input = { landType: "housing_site", landArea: 500, zoneType: "general_residential", acquisitionDate: d("2014-01-01"), transferDate: d("2024-01-01"), housingFootprint: 100, businessUsePeriods: [], gracePeriods: [] } as NonBusinessLandInput;
     expect(judgeHousingLand(input, DEFAULT_NON_BUSINESS_LAND_RULES).warnings).toContain(HOUSING_METRO_DEFAULTED_WARNING);
-    expect(HOUSING_METRO_DEFAULTED_WARNING).toBe("수도권 여부(isMetropolitanArea) 미제공 — 보수적 기본값(수도권)으로 배율 산정. 수도권 여부를 명시하면 정확한 배율이 적용됩니다.");
+    expect(HOUSING_METRO_DEFAULTED_WARNING).toBe("수도권 여부 미제공 — 보수적 기본값(수도권)으로 배율 산정. 수도권 여부를 명시하면 정확한 배율이 적용됩니다.");
   });
 });
 

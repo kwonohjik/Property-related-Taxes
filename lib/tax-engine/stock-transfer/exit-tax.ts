@@ -485,7 +485,7 @@ export function calculateExitTax(input: ExitTaxInput): ExitTaxResult {
         input.totalFaceValue * STOCK_EXIT_TAX_CONSTS.HOLDINGS_REPORT_PENALTY_RATE,
       );
     } else {
-      warnings.push("보유현황 가산세: 액면금액 합계(totalFaceValue) 미입력 — 가산세 금액 계산 불가");
+      warnings.push("보유현황 가산세: 액면금액 합계 미입력 — 가산세 금액 계산 불가");
     }
   }
 

@@ -306,7 +306,7 @@ describe("E3d-0 Anchor 12 — `judgeHousingLand` 결과 객체(steps·warnings·
   it("경계 판정값(스냅샷과 별개로 고정): 이내/초과/수도권 보수 기본값 경고", () => {
     expect(judge(L["이내"]).areaProportioning).toMatchObject({ nonBusinessRatio: 0, buildingMultiplier: 5 });
     expect(judge(L["초과"]).areaProportioning).toMatchObject({ nonBusinessArea: 500, nonBusinessRatio: 0.5 });
-    expect(judge(L["수도권 미제공(보수 기본값 경고)"]).warnings.some((w) => w.includes("수도권 여부(isMetropolitanArea) 미제공"))).toBe(true);
+    expect(judge(L["수도권 미제공(보수 기본값 경고)"]).warnings.some((w) => w.includes("수도권 여부 미제공"))).toBe(true);
     expect(judge(L["수도권 3배 이내(333.34)"]).areaProportioning?.nonBusinessRatio).toBe(0);
     expect(judge(L["수도권 3배 초과(333.33)"]).areaProportioning?.nonBusinessArea).toBe(0.01);
   });

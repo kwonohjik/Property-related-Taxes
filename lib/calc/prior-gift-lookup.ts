@@ -269,7 +269,7 @@ export function filterPriorGiftCandidates(
       warnings.push({
         calculationId: record.id,
         reason: "result_missing",
-        message: `${record.title}: 계산 결과 누락 (taxBase/computedTax/grossGiftValue/exemptAmount)`,
+        message: `${record.title}: 계산 결과 일부 누락 (과세표준·산출세액·증여재산가액·공제액)`,
       });
       continue;
     }

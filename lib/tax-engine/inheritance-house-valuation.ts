@@ -174,7 +174,7 @@ function resolveLandPriceAtInheritance(
   // 사용자 직접 입력 override (1990 이전/이후 모두)
   if (input.landPricePerSqmAtInheritance !== undefined) {
     if (isBefore1990 && input.pre1990) {
-      warnings.push("1990-08-30 이전이지만 landPricePerSqmAtInheritance 직접 입력값을 우선 사용합니다 (pre1990 등급가액 환산 무시)");
+      warnings.push("1990-08-30 이전이지만 상속개시일 ㎡당 개별공시지가 직접 입력값을 우선 사용합니다 (1990.8.30. 전 토지등급 환산 무시)");
     }
     return { landPricePerSqmAtInheritance: input.landPricePerSqmAtInheritance, pre1990Result: undefined };
   }

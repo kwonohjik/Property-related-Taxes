@@ -313,7 +313,7 @@ describe("엣지 케이스 및 잠재 버그 검증", () => {
     });
     const r = judgeNonBusinessLand(input);
     // warning이 발생해야 함
-    expect(r.warnings.some((w) => w.includes("legacy") || w.includes("fallback"))).toBe(true);
+    expect(r.warnings.some((w) => w.includes("주거 이력이 입력되지 않아"))).toBe(true);
     // 사업용으로 판정은 정상 (거리 30km 이내)
     expect(r.isNonBusinessLand).toBe(false);
   });

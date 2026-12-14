@@ -175,7 +175,7 @@ export function FbHeirRequirementsSection({
             {openAdult && (
               <div className="mt-1.5 space-y-1" data-testid="fb-override-adult">
                 <p className="text-micro text-muted-foreground">
-                  undefined로 되돌리면 자동판정으로 복귀합니다.
+                  「자동 복귀」를 누르면 자동판정으로 돌아갑니다.
                 </p>
                 <div className="flex gap-2">
                   <button

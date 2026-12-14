@@ -155,7 +155,7 @@ export function Page5GoodwillTable({
           data-testid="p5-zero-anomaly-footer"
         >
           ※ 나(가 × 50%) − 마(다 × 라) = {fmt(naMinusMa)} 양수이나 5년 PV 산식 적용 후 영업권 평가액이 0으로
-          산출되었습니다. 상세 근거는 엔진 출력 `appliedRules`·`warnings` 참조.
+          산출되었습니다. 상세 근거는 계산 결과의 적용 규칙·경고를 참고하세요.
         </p>
       )}
     </section>

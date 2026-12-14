@@ -1949,7 +1949,7 @@ exports[`NBL-STATE-HISTORY-E0 Anchor 2 — 격자 골든 스냅샷 (master 생�
     "unconditionalExemption": undefined,
     "urbanIncorporationGrace": undefined,
     "warnings": [
-      "주거 이력 미입력 — legacy 거리 스냅샷 fallback 사용",
+      "주거 이력이 입력되지 않아 농지와 거주지 사이 거리 입력값으로 판정했습니다",
       "토지 소재지의 시·군·구 또는 읍·면 구분이 없어 「소득세법」 §104조의3①1호나목의 지역 열거(광역시의 군·읍·면지역 제외)를 판정하지 못했습니다 — 도시지역 판정을 그대로 적용했습니다.",
     ],
   },

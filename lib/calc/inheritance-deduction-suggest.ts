@@ -257,7 +257,7 @@ export function suggestFamilyBusinessValue(
   const value = eligible.reduce((sum, i) => sum + resolveFamilyBusinessAssetValue(i, deathDate), 0);
   return {
     value,
-    reason: "isFamilyBusinessAsset=true 자산 합산 (법인=사업무관자산·개인가업=담보채무 차감)",
+    reason: "가업 자산으로 표시한 자산 합산 (법인=사업무관자산·개인가업=담보채무 차감)",
     breakdown: eligible.map((i) => {
       const adj = resolveFamilyBusinessAssetValue(i, deathDate);
       const raw = getValuatedAmount(i, deathDate);
@@ -470,7 +470,7 @@ export function suggestFarmingAssetValue(
   );
   const notes: string[] = [];
   if (value > 3_000_000_000) {
-    notes.push("💡 30억 한도 적용 시 cappedDeduction = 30억 (§18의3①)");
+    notes.push("💡 30억 한도 적용 시 공제액 = 30억 (§18의3①)");
   }
   if (useAllocation && qualifiedIds!.length === 0) {
     notes.push("⚠️ 자격 충족 상속인 0명 — 영농상속재산가액 0 (§16⑤ 본문)");
@@ -651,7 +651,7 @@ export function deriveCohabitHouseStdPrice(
   const notes: string[] = [];
   if (!hasCohabitantChild) {
     notes.push(
-      "ⓘ 동거(isCohabitant) 표시된 자녀 상속인이 없습니다 — §23의2 10년 동거·무주택 요건을 확인하세요.",
+      "ⓘ 동거로 표시된 자녀 상속인이 없습니다 — §23의2 10년 동거·무주택 요건을 확인하세요.",
     );
   }
 
@@ -720,7 +720,7 @@ export function suggestSpouseActualAmount(
   if (!hasAllocations) {
     return {
       value: 0,
-      reason: "협의분할 미입력 — 엔진 fallback(법정상속분) 사용",
+      reason: "협의분할 미입력 — 법정상속분으로 계산",
       breakdown: [],
       isApplicable: false,
     };

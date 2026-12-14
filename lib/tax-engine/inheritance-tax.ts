@@ -328,7 +328,7 @@ export function calcInheritanceTax(
 
   if (hasHeirAllocations && genSkipUnallocatable) {
     allWarnings.push(
-      "세대생략 할증(§27)이 전역 입력으로 지정되어 상속인별 배부표를 산출하지 않습니다. 할증은 특정 세대생략 상속인·수유자에게만 가산되므로, 정확한 배부표를 위해 해당 상속인을 세대생략 수유자로 개별 지정(isGenerationSkipBeneficiary)하세요. (결정세액에는 할증이 정상 반영됨)",
+      "세대생략 할증(§27)이 전역 입력으로 지정되어 상속인별 배부표를 산출하지 않습니다. 할증은 특정 세대생략 상속인·수유자에게만 가산되므로, 정확한 배부표를 위해 해당 상속인을 세대생략 수유자로 개별 지정하세요. (결정세액에는 할증이 정상 반영됨)",
     );
     if (hasCorporateBequest) {
       allWarnings.push(

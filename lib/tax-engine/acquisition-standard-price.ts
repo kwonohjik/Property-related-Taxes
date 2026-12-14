@@ -176,7 +176,7 @@ export function calcStandardPrice(
       // → 지방세법 §4①4: 지방자치단체장이 결정·고시
       // 여기서는 직접 입력값(standardValue) 필수
       warnings.push(
-        `${propertyType} 유형의 시가표준액은 지방자치단체장 고시 기준입니다. 직접 입력(standardValue)이 필요합니다.`
+        `${propertyType} 유형의 시가표준액은 지방자치단체장 고시 기준입니다. 고시된 시가표준액을 직접 입력해야 합니다.`
       );
       computed = 0;
       basis = "지방자치단체장 결정·고시 (지방세법 §4①4)";

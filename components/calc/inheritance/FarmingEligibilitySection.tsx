@@ -585,7 +585,7 @@ export function FarmingEligibilitySection({
                   ) : (
                     <p className="text-micro text-violet-700 dark:text-violet-300">
                       미체크 시 전체 상속인이 자격 충족된 것으로 간주 (전체 영농자산 합산). 1명 이상 체크하면
-                      heirAllocations 중 해당 상속인 분배분만 영농상속재산가액에 합산됩니다.
+                      해당 상속인 분배분만 영농상속재산가액에 합산됩니다.
                     </p>
                   )}
                 </>

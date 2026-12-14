@@ -60,7 +60,7 @@ export async function reverseGeocode(
   lng: number,
 ): Promise<ReverseGeocodeOutcome> {
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-    return { code: "INVALID_COORDINATES", message: "lat·lng 형식 오류 (NaN 또는 undefined)" };
+    return { code: "INVALID_COORDINATES", message: "위도·경도 형식 오류" };
   }
 
   const key = cacheKey(lat, lng);
@@ -103,7 +103,7 @@ export async function reverseGeocode(
 
   const success = data as Omit<ReverseGeocodeSuccess, "source">;
   if (!success.sigunguCode) {
-    return { code: "NO_SIGUNGU_CODE", message: "응답에 sigunguCode 없음" };
+    return { code: "NO_SIGUNGU_CODE", message: "응답에 시군구 코드 없음" };
   }
 
   // 3. 캐시 저장 (IndexedDB 무력 시 silent skip)

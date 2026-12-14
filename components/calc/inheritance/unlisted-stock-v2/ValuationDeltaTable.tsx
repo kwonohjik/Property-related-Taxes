@@ -492,7 +492,7 @@ export function ValuationDeltaTable({
             <div>
               <p className="text-caption font-bold text-emerald-900 dark:text-emerald-200">평가차액 (① − ②)</p>
               <p className="text-micro text-emerald-700 dark:text-emerald-300">
-                → 2쪽 4.가.② &quot;평가차액&quot;으로 자동 흡수 (엔진 resolveEvaluationDelta 처리)
+                → 2쪽 4.가.② &quot;평가차액&quot;으로 자동 흡수
               </p>
             </div>
             <span

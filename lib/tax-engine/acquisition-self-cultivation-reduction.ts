@@ -117,7 +117,7 @@ export function assessSelfCultivationReduction(
   // 물건 유형 확인: 농지여야 적용 (land_farmland)
   if (input.propertyType !== "land_farmland") {
     ineligibleReasons.push(
-      `취득 물건이 농지(land_farmland)가 아님 (현재: ${input.propertyType})`
+      `취득 물건이 농지가 아님`
     );
   }
 
