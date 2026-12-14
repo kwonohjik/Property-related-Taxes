@@ -349,8 +349,10 @@ export function AssetSectionBasic({
             // PNU 앞 10자리 = 법정동코드(regionCode) — 엔진 정밀 조정대상지역 판정에 사용.
             if (v.pnu && v.pnu.length >= 10) {
               patch.regionCode = v.pnu.slice(0, 10);
+              patch.nblLandBjdongCode = v.pnu.slice(0, 10); // 비사업용 토지 인천 재편 옛 구 판정용(어긋난 값은 판정 함수가 무시)
             } else if (addressCleared) {
               patch.regionCode = "";
+              patch.nblLandBjdongCode = "";
             }
             // 「지정 지구 안인가」 답은 그 소재지에 붙는다 — 법정동이 바뀌면 지운다.
             if (patch.regionCode !== undefined && patch.regionCode !== asset.regionCode) {

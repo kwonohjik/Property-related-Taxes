@@ -178,6 +178,7 @@ export function ReplotIncreaseFields({
       acquisitionSigunguCode: asset.acquisitionSigunguCode,
       nblLandSigunguCode: asset.nblLandSigunguCode,
       nblLandSigunguName: asset.nblLandSigunguName,
+      nblLandBjdongCode: asset.nblLandBjdongCode,
     });
   }
 

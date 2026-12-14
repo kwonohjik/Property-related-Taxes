@@ -145,6 +145,11 @@ export interface OwnerResidenceHistory {
   /** 거주지 좌표 (직선거리 30km 재촌 판정용, §153③3호). 주소검색 파생. */
   lat?: number;
   lng?: number;
+  /**
+   * 경작개시 당시 연접이던 곳으로 법정동에서 확정된 행(소령 §153③ 괄호 — 인천 제물포구 옛 동구 몫 ↔ 옛 서구).
+   * `form-mapper`가 토지·거주 법정동으로 계산해 싣는다. 엔진은 현행 연접 뒤에 이 플래그를 읽는다.
+   */
+  reorgAdjacent?: boolean;
 }
 
 /** 소유자 프로필 (신규) */

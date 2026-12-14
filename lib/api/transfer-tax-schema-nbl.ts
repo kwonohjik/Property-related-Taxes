@@ -51,6 +51,8 @@ const nblResidenceHistoryRawSchema = z.object({
   // 거주지 좌표 (직선거리 30km 재촌 판정, §153③3호) — 주소검색 파생. string→number는 form-mapper.
   lat: z.string().optional(),
   lng: z.string().optional(),
+  // 거주지 법정동코드(10자리, PNU 앞 10자리) — 인천 재편 옛 구 판정(제물포구↔검단구). 빠지면 침묵 strip.
+  bjdongCode: z.string().optional(),
 });
 
 /**
@@ -163,6 +165,8 @@ export const nonBusinessLandRawBaseSchema = z.object({
   nblFarmerResidenceDistance: z.string().optional(),
   nblLandSigunguCode: z.string().optional(),
   nblLandSigunguName: z.string().optional(),
+  // 토지 법정동코드(10자리, PNU 앞 10자리) — 인천 재편 옛 구 판정. 빠지면 침묵 strip.
+  nblLandBjdongCode: z.string().optional(),
   // 농지 좌표 (직선거리 30km 재촌 판정 기준점) — 양도 물건 주소검색 파생. string→number는 form-mapper.
   nblLandLat: z.string().optional(),
   nblLandLng: z.string().optional(),

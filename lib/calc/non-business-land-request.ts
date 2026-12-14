@@ -248,6 +248,8 @@ function buildNonBusinessLandRawBase(
     nblDeemedTransferReason: consumes.deemed ? asset.nblDeemedTransferReason : "none",
     nblDeemedTransferDate: consumes.deemed ? asset.nblDeemedTransferDate : "",
     nblLandSigunguCode: nblLandSigunguCodeOf(asset),
+    // 법정동코드(주소 검색 PNU 앞 10자리) — 인천 재편 옛 구 판정. 시·군·구와 어긋난 값은 판정 함수가 무시한다(표에 있고 토지 단위가 제물포구일 때만 쓴다).
+    nblLandBjdongCode: asset.nblLandBjdongCode ?? "",
     // 농지 좌표(직선거리 30km 재촌 판정 기준점) — 양도 물건 주소검색 시 세팅됨.
     nblLandLat: asset.latitude,
     nblLandLng: asset.longitude,
