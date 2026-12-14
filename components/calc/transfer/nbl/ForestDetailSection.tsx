@@ -64,6 +64,7 @@ export function ForestDetailSection({
             보호구역이 아님) · <strong>하천구역</strong>(12호는 홍수관리구역만) · <strong>수질보전특별대책지역</strong>
             (13호는 상수원보호구역만). 이 지역의 임야는 이 칸을 켜지 마세요.
           </p>
+          <p>해당하는 임야인데 이 칸을 켜지 않으면, 재촌 요건을 채우지 못한 임야는 비사업용 토지로 계산됩니다.</p>
         </div>
       </CollapsibleHintCard>
 
