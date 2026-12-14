@@ -130,6 +130,14 @@ test.describe("겸용주택 중과 — 양도 주택 기준시가 판정 범위 
     await expect(page.getByText(/^다주택 중과 배제 — 양도 당시 기준시가/)).toHaveCount(0);
   });
 
+  test("주소를 검색하지 않았을 때의 조정대상지역 고지가 사용자 말로 보인다 — 필드명(regionCode·isRegulatedArea) 노출 금지", async ({ page }) => {
+    test.setTimeout(90_000);
+    await seedAndCalc(page, mixedAsset(WHOLE_UNDER), { redevelopmentZoneAnswer: "unknown" });
+
+    await expect(page.getByText(/주소\(법정동코드\)가 입력되지 않아 조정대상지역 여부를 입력값으로 판정했습니다/).first()).toBeVisible();
+    await expect(page.getByText(/regionCode|isRegulatedArea/)).toHaveCount(0);
+  });
+
   test("건물 전체 1억 이하 · 정비구역 «예» → 중과 유지(고지 없음)", async ({ page }) => {
     test.setTimeout(90_000);
     await seedAndCalc(page, mixedAsset(WHOLE_UNDER), { redevelopmentZoneAnswer: "yes" });

@@ -150,6 +150,15 @@ describe("겸용주택 — 9호(1억 이하) 기준시가 범위 (집행기준 1
     expect(shown).toEqual(inEcho); // 한 번만, 같은 문장
   });
 
+  it("K-11 주소(법정동코드) 없이 직접 선택한 조정대상지역으로 판정한 고지가 화면 경고에 개발자 식별자 없이 실린다 (regionCode·isRegulatedArea 금지)", () => {
+    // `twoHouses`의 양도 행은 regionCode가 없다 — 엔진이 `isRegulatedArea` 플래그로 판정했다는 고지를 낸다. 합류로 겸용 화면에 보이게 된 문구라 사용자 말이어야 한다.
+    const r = run(mixed({ res: 201, non: 146, housing: 89_000_000, commercialBuilding: 30_000_000 }));
+    const shown = r.warnings.filter((w) => w.includes("주소(법정동코드)가 입력되지 않아"));
+    expect(shown).toHaveLength(1); // 구별력: 엔진은 실제로 이 고지를 냈다
+    expect(shown[0]).toContain("조정대상지역 여부");
+    expect(r.warnings.filter((w) => /regionCode|isRegulatedArea/.test(w))).toEqual([]);
+  });
+
   it("K-7 회귀: 판정(multiHouse) 미주입이면 중과 판정 자체가 없다", () => {
     const a = { ...mixed({ res: 201, non: 146, housing: 55_000_000, commercialBuilding: 20_000_000 }), multiHouse: undefined };
     expect(run(a as MixedUseAssetInput).multiHouseSurcharge).toBeUndefined();

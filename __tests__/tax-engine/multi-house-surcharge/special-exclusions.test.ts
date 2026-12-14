@@ -11,6 +11,7 @@ import {
   isLongTermRentalHousingExempt,
   isSmallNewHouseSpecial,
   isTaxIncentiveRentalHousingExempt,
+  REGION_CODE_MISSING_WARNING,
   type MultiHouseSurchargeInput,
   type HouseCountExclusionRules,
 } from "@/lib/tax-engine/multi-house-surcharge";
@@ -44,9 +45,9 @@ describe("통합: regionCode 미제공 → isRegulatedFallback 사용", () => {
     );
 
     expect(result.isRegulatedAtTransfer).toBe(true);
-    expect(result.warnings).toContain(
-      "양도 주택의 regionCode 미제공 — isRegulatedArea 플래그 사용",
-    );
+    expect(result.warnings).toContain(REGION_CODE_MISSING_WARNING);
+    // 화면에 그대로 나가는 문장 — 개발자 식별자 금지
+    expect(REGION_CODE_MISSING_WARNING).not.toMatch(/regionCode|isRegulatedArea/);
   });
 });
 
