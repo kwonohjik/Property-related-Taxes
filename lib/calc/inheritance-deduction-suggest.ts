@@ -445,10 +445,10 @@ export function suggestFarmingAssetValue(
       itemValue = item.heirAllocations
         .filter((a) => qualifiedIds!.includes(a.heirId))
         .reduce((sum, a) => sum + a.amount, 0);
-      // 담보채무도 자격자 분배 비율로 차감
+      // 담보채무도 자격자 분배 비율로 차감 — G3 시행시기 게이트(applyMortgage) 동일 적용(2026-12-14)
       const totalAllocated = item.heirAllocations.reduce((s, a) => s + a.amount, 0);
       itemMortgage =
-        totalAllocated > 0
+        applyMortgage && totalAllocated > 0
           ? safeMultiplyThenDivide(item.mortgageAmount ?? 0, itemValue, totalAllocated) // 비율 먼저 곱하면 1원 과소(2026-12-14)
           : 0;
     }
