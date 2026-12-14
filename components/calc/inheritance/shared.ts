@@ -17,6 +17,7 @@ import type { ExemptionCheckedItem } from "@/lib/tax-engine/exemption-evaluator"
 import type { AppraisalFeeFormFields } from "@/lib/calc/appraisal-fee-form";
 import { INITIAL_APPRAISAL_FEE_FIELDS } from "@/lib/calc/appraisal-fee-form";
 import { priorGiftTaxSourceBeforeDoneeClear } from "@/lib/calc/prior-gift-auto-tax";
+import { syncPriorGiftsToHeirs } from "@/lib/calc/prior-gift-heir-sync";
 import type { AddressValue } from "@/components/ui/address-search";
 import type {
   InheritanceGiftFilingStatus,
@@ -475,11 +476,13 @@ export function pruneOrphanHeirReferences(form: FormState): FormState {
   const debtItems = form.debtItems?.map(pruneAllocs);
 
   // 지우는 순간(지우기 전 목록 기준) 표지 없는 옛 저장분 자동값에 auto 표지 — 값은 그대로 둔다(사용자 결정 M-1·M-2, RO2612 별건 M).
-  const priorGifts = form.priorGifts.map((g, i) =>
+  const prunedGifts = form.priorGifts.map((g, i) =>
     g.doneeId && !heirIds.has(g.doneeId)
       ? { ...g, doneeId: undefined, ...priorGiftTaxSourceBeforeDoneeClear(form.priorGifts, i) }
       : g,
   );
+  // 남은 수증자 행은 지금 상속인으로 다시 파생 — 관계·상속인 여부를 바꿔도 §13 가산 기간·§53 관계가 따라가게(이력 복원 포함)
+  const priorGifts = syncPriorGiftsToHeirs(prunedGifts, form.heirs);
 
   let farming = form.farming;
   if (farming) {
