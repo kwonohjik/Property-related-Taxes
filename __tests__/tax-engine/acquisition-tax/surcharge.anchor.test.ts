@@ -538,8 +538,9 @@ describe("[Anchor] §13⑦ 사치성 + 대도시 법인 중복", () => {
     expect(Math.floor(400_000_000 * result.surchargeRate!)).toBe(64_000_000);
   });
 
-  it("#40 사치성 + 대도시 법인 9억 초과 주택: 3% + 12%p = 15%", () => {
-    // v3 F5: §13⑦ 단서 — 주택(§11①8): 해당 세율 + 중과기준세율×600%(=12%p)
+  it("#40 사치성 + 대도시 법인 9억 초과 주택 매매: §13⑦ 단서 15% < §13의2③ 12% + 8%p = 20% → 20%(§16⑤)", () => {
+    // §13⑦ 단서(3% + 12%p = 15%)와 §13의2③(법인 §13의2①1호 12% + 8%p = 20%)이 함께 해당 →
+    //   높은 세율(§16⑤). 종전 15%는 비대도시 법인 고급주택(20%)보다 낮은 역전이었다.
     const result = assessSurcharge({
       propertyType: "housing",
       acquisitionCause: "purchase",
@@ -551,11 +552,30 @@ describe("[Anchor] §13⑦ 사치성 + 대도시 법인 중복", () => {
       isCorpMetroSurcharge: true, // §13② 대도시 법인
     });
     expect(result.isSurcharged).toBe(true);
-    // 3% + 12%p = 15%
-    expect(result.surchargeRate).toBe(0.15);
+    expect(result.surchargeRate).toBe(0.2);
+    expect(result.appliedBranch).toBe("luxury_multi");
+    expect(result.legalBasis).toContain("지방세법 §16⑤");
+    // 세금액 anchor: 10억 × 20% = 2억
+    expect(Math.floor(1_000_000_000 * result.surchargeRate!)).toBe(200_000_000);
+  });
+
+  it("#40-b 사치성 + 대도시 법인 비조정 증여 주택: §13의2② 미해당 → §13⑦ 단서 3.5% + 12%p = 15.5%", () => {
+    // §13의2①·②가 해당하지 않으면 §13의2③도 없다 — §13⑦ 단서 홀로(형제 안전망: #40이 20%로 바뀐 뒤 §13⑦ 단서 주택 분기 고정)
+    const result = assessSurcharge({
+      propertyType: "housing",
+      acquisitionCause: "gift",
+      acquisitionValue: 1_000_000_000,
+      acquiredBy: "corporation",
+      isLuxuryProperty: true,
+      luxuryType: "luxury_housing",
+      basicRate: 0.035,
+      isCorpMetroSurcharge: true,
+      isRegulatedArea: false,
+      standardValue: 1_000_000_000,
+      wholeHouseStandardValue: 1_000_000_000,
+    });
+    expect(result.surchargeRate).toBeCloseTo(0.155, 10);
     expect(result.appliedBranch).toBe("luxury_corp");
-    // 세금액 anchor: 10억 × 15% = 1억 5천만
-    expect(Math.floor(1_000_000_000 * result.surchargeRate!)).toBe(150_000_000);
   });
 });
 

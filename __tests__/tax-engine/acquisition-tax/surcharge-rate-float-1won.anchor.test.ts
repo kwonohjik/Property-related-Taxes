@@ -37,8 +37,10 @@ describe("합성 세율 × 과세표준 — 원 미만 절사가 정수 경계�
     expect(r.acquisitionTax).toBe(60_528_375);
   });
 
-  it("사치성 + 대도시 법인 6.0225억 (§13⑦ 단서 1.02% + 12%) → 78,412,950", () => {
-    const r = calc({ ...METRO_CORP, isLuxuryProperty: true, luxuryType: "luxury_housing", reportedPrice: 602_250_000 });
+  // §13⑦ 단서가 홀로 남는 것은 §13의2가 없던 2020.8.12. 전 취득분이다 — 그 뒤 법인 주택 유상취득은
+  //   §13의2③(12% + 8%p = 20%)이 함께 해당해 높은 세율(§16⑤)이 된다(`metro-corp-luxury-highest-rate.anchor.test.ts`).
+  it("사치성 + 대도시 법인 6.0225억 2020-06-01 (§13⑦ 단서 1.02% + 12%) → 78,412,950", () => {
+    const r = calc({ ...METRO_CORP, isLuxuryProperty: true, luxuryType: "luxury_housing", reportedPrice: 602_250_000, balancePaymentDate: "2020-06-01" });
     expect(r.appliedRate).toBeCloseTo(0.1302, 10);
     expect(r.acquisitionTax).toBe(78_412_950);
   });
