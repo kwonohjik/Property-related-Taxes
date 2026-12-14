@@ -84,6 +84,10 @@ function specialDeductionByIndex(gifts: PriorGift[]): Map<number, number> {
 interface DeductionRow {
   giftDate: string;
   giftAmount: number;
+  /** 과세표준 명시 행의 실제 공제 합계(가액 − 과세표준) — §53 공제 상한(`SequentialDeductionRow.deductionCap`). 있으면 명시 행 */
+  deductionCap?: number;
+  /** 명시 행의 §53 관계(그 행의 미성년 여부) — 규칙값을 묶음 대표 관계가 아니라 그 회차 관계로 계산한다 */
+  ownRel?: DonorRelation;
 }
 
 /**
@@ -122,7 +126,12 @@ function freedDeductionTaxBase(
   if (windowPos.length < 2) return undefined;
 
   const windowDeductions = sequentialRelationDeductions(
-    windowPos.map((p) => ({ giftDate: rows[p].giftDate, donorRelation: rel, giftAmount: rows[p].giftAmount })),
+    windowPos.map((p) => ({
+      giftDate: rows[p].giftDate,
+      giftAmount: rows[p].giftAmount,
+      deductionCap: rows[p].deductionCap,
+      donorRelation: rows[p].ownRel ?? rel,
+    })),
   );
   const windowDeduction = windowDeductions.reduce((s, d) => s + d, 0);
   const originalDeduction = windowPos.reduce((s, p) => s + original[p], 0);
@@ -134,8 +143,15 @@ function freedDeductionTaxBase(
     .filter((p) => p !== k)
     .reduce((s, p) => {
       const amount = rows[p].giftAmount;
+      // 명시 행은 그 회차가 받은 §53(original — 전체 순서 값)으로. 공제 0이어도 안분 추정하지 않는다. 합산 과세표준이 §53만 뺀
+      // 값이라 앞 회차 과세표준도 §53만 뺀 값으로 맞춘다(§53의2는 끝에서 행마다 뺀다) — 명시 과세표준(§53의2·감정평가 수수료가
+      // 섞인 값)을 쓰면 「풀린 공제」 보정이 뒤 회차 공제를 빼앗는다(2026-12-14 검증 3차 반례).
       const deduction =
-        original[p] > 0 ? original[p] : safeMultiplyThenDivide(windowDeduction, amount, windowAmount);
+        rows[p].deductionCap !== undefined
+          ? original[p]
+          : original[p] > 0
+            ? original[p]
+            : safeMultiplyThenDivide(windowDeduction, amount, windowAmount);
       return s + Math.max(0, amount - deduction);
     }, 0);
   return Math.min(target.giftAmount, Math.max(0, windowTaxBase - priorTaxBase));
@@ -183,16 +199,18 @@ export function derivePriorGiftTaxBase(
     return toGiftDeductionDonorRelation(rel, minor);
   };
 
-  // doneeId 단위 묶음 — giftTaxBase 미명시 & 관계 도출 가능 건만 (§53 통산 대상).
+  // doneeId 단위 묶음 — 관계 도출 가능 건 (§53 통산 대상).
   // doneeId 없고 doneeRelation만 있는 건: 인덱스를 가상 키로 사용(단건 처리).
   const resolveKey = (g: PriorGift, idx: number): string | undefined => {
     if (!resolveRel(g)) return undefined; // ④ 관계 도출 불가
     return g.doneeId ?? `__rel_${idx}__`; // doneeId 우선, 없으면 인덱스 기반 단건 키
   };
 
+  // giftTaxBase 명시 건(① — 이력 행·직접 입력 모드)도 묶음에 넣는다: 자기 과세표준은 아래에서 그대로 두지만, 그 회차가 받은 공제는
+  // 같은 수증자 뒤 회차의 §53 한도에서 빠져야 한다(§53 후단 「그 증여를 받기 전 10년 이내에 공제받은 금액」). 빼면 뒤 회차가
+  // 같은 공제를 다시 받아, 두 회차를 모두 직접 입력한 결과와 달라진다(2026-12-14 사전증여 리뷰 확정 4번).
   const indexesByDonee = new Map<string, number[]>();
   gifts.forEach((g, i) => {
-    if (g.giftTaxBase !== undefined) return; // ① 명시 보존
     if (g.specialTreatmentType !== undefined) return; // 특례 증여 — §53 대신 특례 공제(아래)
     const key = resolveKey(g, i);
     if (!key) return; // ④ 도출 불가 제외
@@ -204,10 +222,27 @@ export function derivePriorGiftTaxBase(
   for (const indexes of indexesByDonee.values()) {
     // [C] 수증자 관점 + 미성년 변환된 관계로 §53 한도 적용 (피상속인 관점 직접 사용 금지).
     //   미성년 여부는 키의 대표 건(첫 입력 건) giftDate 기준 (v1 — 동일 수증자 혼합연령 다건은 후속).
-    const rel = resolveDeductionRel(gifts[indexes[0]]);
+    //   대표 건은 과세표준을 도출할 건(명시 건 아님) 중 첫 건 — 명시 건을 묶음에 넣으면서 대표가 바뀌지 않게 한다.
+    const autoIndexes = indexes.filter((i) => gifts[i].giftTaxBase === undefined);
+    if (autoIndexes.length === 0) continue; // 모두 명시 건 — 도출할 것이 없다
+    const rel = resolveDeductionRel(gifts[autoIndexes[0]]);
     if (!rel) continue;
-    const rows = indexes.map((i) => ({ giftDate: gifts[i].giftDate, giftAmount: gifts[i].giftAmount }));
-    const deductions = sequentialRelationDeductions(rows.map((r) => ({ ...r, donorRelation: rel })));
+    // 명시 건이 쓰는 §53 한도 = Min(규칙값, 실제 공제 합계 = 가액 − 과세표준). 규칙값만 쓰면 당시 공제를 덜 받은 회차가 뒤 회차
+    // 한도를 빼앗고(§53 후단 「공제받은 금액」), 합계만 쓰면 거기 섞인 §53의2 공제·§55① 감정평가 수수료까지 §53으로 센다.
+    // 한계: 입력에 없는 다른 증여(다른 직계존속 등)가 §53을 쓴 회차에 §53의2·수수료까지 섞이면 여전히 과다 소비할 수 있다.
+    const rows: DeductionRow[] = indexes.map((i) => {
+      const g = gifts[i];
+      return {
+        giftDate: g.giftDate,
+        giftAmount: g.giftAmount,
+        ...(g.giftTaxBase !== undefined
+          ? { deductionCap: Math.max(0, g.giftAmount - g.giftTaxBase), ownRel: resolveDeductionRel(g) ?? rel }
+          : {}),
+      };
+    });
+    const deductions = sequentialRelationDeductions(
+      rows.map((r) => ({ giftDate: r.giftDate, giftAmount: r.giftAmount, deductionCap: r.deductionCap, donorRelation: r.ownRel ?? rel })),
+    );
     indexes.forEach((i, k) => {
       // 풀린 공제 보정 — 합산 과세표준 − 앞 회차 과세표준 (없으면 순차 공제 그대로)
       const freedBase = freedDeductionTaxBase(rows, rel, deductions, k);

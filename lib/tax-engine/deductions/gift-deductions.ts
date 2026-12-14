@@ -167,6 +167,12 @@ export interface SequentialDeductionRow {
   giftDate: string;
   donorRelation: DonorRelation;
   giftAmount: number;
+  /**
+   * 그 증여가 실제로 받은 공제 합계(과세표준이 명시된 사전증여 — 가액 − 과세표준)를 이 행 §53 공제의 상한으로 쓴다.
+   * §53 후단은 「그 증여를 받기 전 10년 이내에 공제받은 금액(§53의2 공제분 제외)」을 빼므로 실제로 덜 받은 회차가 규칙값만큼
+   * 한도를 쓰면 안 된다. 다만 이 합계에는 §53의2 공제·§55① 감정평가 수수료가 섞일 수 있어 그대로 쓰지 않고, 규칙값과 작은 쪽.
+   */
+  deductionCap?: number;
 }
 
 /**
@@ -194,7 +200,7 @@ export function sequentialRelationDeductions(rows: SequentialDeductionRow[]): nu
       )
       .reduce((s, j) => s + deductions[j], 0);
     const remaining = Math.max(0, relationDeductionLimit(row.donorRelation, row.giftDate) - used);
-    deductions[i] = Math.max(0, Math.min(row.giftAmount, remaining));
+    deductions[i] = Math.max(0, Math.min(row.giftAmount, remaining, row.deductionCap ?? Infinity));
   });
   return deductions;
 }
