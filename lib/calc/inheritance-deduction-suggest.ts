@@ -467,7 +467,9 @@ export function suggestFarmingAssetValue(
   }
   const value = Math.max(0, totalValue - totalMortgage);
   breakdown.push(
-    `영농자산 합계: ${formatKrw(value)}원 (자산 ${formatKrw(totalValue)} − 담보 ${formatKrw(totalMortgage)}, 30억 한도 적용 전)`,
+    applyMortgage
+      ? `영농자산 합계: ${formatKrw(value)}원 (자산 ${formatKrw(totalValue)} − 담보 ${formatKrw(totalMortgage)}, 30억 한도 적용 전)`
+      : `영농자산 합계: ${formatKrw(value)}원 (30억 한도 적용 전)`,
   );
   const notes: string[] = [];
   if (value > 3_000_000_000) {
@@ -499,14 +501,16 @@ export function suggestFarmingAssetValue(
   }
   if (!applyMortgage) {
     notes.push(
-      "ℹ️ 2026.2.27 이전 상속 — 담보채무 차감 비적용 (시행령 부칙5). 직접 입력 시 차감 후 금액 입력",
+      // 종전 §16⑤1호(2025.10.1. 시행본)는 「영농에 사용한 자산의 가액」뿐 — 직접 입력도 차감 전 금액(2026-12-15)
+      "ℹ️ 2026.2.27. 전 상속개시 — 종전 시행령 §16⑤1호에는 담보채무를 빼는 규정이 없습니다(부칙 <대통령령 제36131호> 제5조). 직접 입력할 때도 담보채무를 빼지 않은 금액을 넣으세요.",
     );
   }
+  const mortgageReason = applyMortgage ? " − 담보채무" : "";
   return {
     value,
     reason: useAllocation
-      ? "영농상속 자산 합 (자격자 분배분) − 담보채무 (시행령 §16⑤)"
-      : "영농상속 자산 합 − 담보채무 (시행령 §16⑤)",
+      ? `영농상속 자산 합 (자격자 분배분)${mortgageReason} (시행령 §16⑤)`
+      : `영농상속 자산 합${mortgageReason} (시행령 §16⑤)`,
     breakdown,
     isApplicable: true,
     notes: notes.length > 0 ? notes : undefined,
