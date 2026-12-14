@@ -64,7 +64,7 @@ export function checkFarmlandDeeming(input: NonBusinessLandInput): {
   if (d.isMarginalFarmProject && input.landArea < FARM_DEV_MAX) reasons.push("한계농지정비사업지구 1,500㎡ 미만");
   if (d.isReclaimed) reasons.push("매립농지");
   if (d.isPublicProjectUse) reasons.push("공익·개발사업 관련 농지");
-  if (d.isSickElderlyRental) reasons.push("5년 자경 후 질병·고령 임대 농지");
+  if (d.isSickElderlyRental) reasons.push("부득이한 사유로 자경할 수 없어 임대한 농지 (5년 재촌·자경, 임대 요건은 입력한 대로 적용)");
 
   return { applies: reasons.length > 0, reasons, legalBasis: NBL.FARMLAND_DEEM };
 }
