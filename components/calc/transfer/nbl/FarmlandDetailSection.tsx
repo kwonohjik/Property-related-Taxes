@@ -117,6 +117,7 @@ export function FarmlandDetailSection({
       <ToggleCard
         tone="sky"
         title="주말농장 (의제자경, 1,000㎡ 미만)"
+        description="주말·체험영농 농지(「농지법」 §6②3호)는 세대원 전부가 소유한 총 면적이 1,000㎡ 미만이어야 합니다(§7③). 이 계산기는 이 농지의 면적만 비교하므로 다른 세대원이 소유한 농지가 있으면 직접 합산해 확인하세요. 양도일이 2022.1.1. 이후이면 이 항목을 켜도 적용하지 않습니다. 다만 2021.5.4. 전에 사업인정고시된 사업의 협의매수·수용이면 종전 규정을 적용하는데(「소득세법 시행령」 부칙 제31659호 제3조②), 이 예외는 반영하지 않으므로 확인 필요입니다."
         checked={asset.nblFarmlandIsWeekendFarm}
         onCheckedChange={(v) => onAssetChange({ nblFarmlandIsWeekendFarm: v })}
       />
