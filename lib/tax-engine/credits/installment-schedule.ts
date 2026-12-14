@@ -8,6 +8,7 @@
 
 import { addDays, addYears, differenceInCalendarDays } from "../utc-date";
 import { nationalTaxDeadlineEnd } from "../civil-period";
+import { safeMultiplyThenDivide } from "../tax-utils";
 import {
   CURRENT_SURCHARGE_RATE,
   SURCHARGE_TABLE_START,
@@ -560,7 +561,7 @@ export function calcInstallmentSchedule(
     const denom = familyBusiness.grossEstateValue - familyBusiness.familyBusinessDeduction;
     const numer = familyBusiness.familyBusinessValue - familyBusiness.familyBusinessDeduction;
     if (denom > 0 && numer > 0) {
-      fbTax = Math.floor((finalTax * numer) / denom);
+      fbTax = safeMultiplyThenDivide(finalTax, numer, denom); // 곱 2^53 초과 시 BigInt(2026-12-14)
       if (fbTax > finalTax) fbTax = finalTax;
       generalTax = finalTax - fbTax;
     } else {

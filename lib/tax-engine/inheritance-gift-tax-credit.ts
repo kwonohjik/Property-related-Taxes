@@ -41,6 +41,7 @@ import { filterCreditableGifts } from "./inheritance-gift-credit-proviso";
 import { isGiftCreditValueRatioEra } from "./inheritance-gift-credit-value-ratio";
 import { valueRatioLimit } from "./inheritance-gift-credit-value-ratio";
 import { giftPriorTaxCreditLimit } from "./inheritance-gift-credit-value-ratio";
+import { safeMultiplyThenDivide } from "./tax-utils";
 
 // ============================================================
 // 증여세액공제 (§28) — 10년 이내 증여재산 합산 시 중복 세부담 방지
@@ -180,7 +181,8 @@ export function calcGiftTaxCredit(
   const ratioLimit = valueRatio
     ? valueRatioLimit(computedTax, totalGiftTaxBase, denominator)
     : denominator > 0
-      ? Math.floor((totalGiftTaxBase * computedTax) / denominator)  // 곱셈 먼저
+      // 곱이 2^53을 넘으면 double 곱이 반올림돼 나누어떨어지는 입력에서 1원 과소 → BigInt 경로(2026-12-14)
+      ? safeMultiplyThenDivide(totalGiftTaxBase, computedTax, denominator)
       : computedTax;
   const creditAmount = Math.min(totalGiftTaxPaid, ratioLimit);
 

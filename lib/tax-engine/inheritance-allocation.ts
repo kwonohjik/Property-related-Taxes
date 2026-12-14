@@ -41,6 +41,7 @@ import { sumPriorGiftsByDonee } from "./inheritance-allocation-aggregate";
 import { filterCreditableGifts } from "./inheritance-gift-credit-proviso";
 import { heirValueRatioLimit } from "./inheritance-gift-credit-value-ratio";
 import { valueRatioLimit } from "./inheritance-gift-credit-value-ratio";
+import { safeMultiplyThenDivide } from "./tax-utils";
 // 800줄 정책 분리 — 기존 import 경로(inheritance-allocation) 유지용 re-export
 export {
   aggregateEstateByHeir,
@@ -262,6 +263,7 @@ export function calcHeirAllocation(
       //   added != totalAlloc 시 각 항목 독립 floor → Σshare < added 최대 (n-1)원.
       //   마지막 alloc에서 앞 항목 floor 합을 뺀 잔액을 배분하여 Σ == added 보장.
       //   통상 케이스(added == totalAlloc)에선 마지막 항목도 동일 floor 값 → 결과 불변.
+      //   곱이 2^53을 넘으면 double 곱이 반올림돼 통상 케이스에서도 1원이 옮겨 갔다 → BigInt 경로(2026-12-14).
       let allocatedSum = 0;
       const allocs = pi.heirAllocations;
       for (let ai = 0; ai < allocs.length; ai++) {
@@ -269,7 +271,7 @@ export function calcHeirAllocation(
         const isLast = ai === allocs.length - 1;
         const share = isLast
           ? added - allocatedSum  // 잔액 흡수 — Σ == added 보장
-          : Math.floor((added * alloc.amount) / totalAlloc);
+          : safeMultiplyThenDivide(added, alloc.amount, totalAlloc);
         allocatedSum += share;
         presumedByHeir.set(
           alloc.heirId,
@@ -328,7 +330,7 @@ export function calcHeirAllocation(
     const giftValue = credit.amountByDonee.get(id) ?? 0;
     const limit = valueRatioEcho
       ? valueRatioLimit(computedTax, giftValue, valueRatioEcho.taxableEstateValue)
-      : taxBase > 0 && gtb > 0 ? Math.floor((computedTax * gtb) / taxBase) : 0;
+      : taxBase > 0 && gtb > 0 ? safeMultiplyThenDivide(computedTax, gtb, taxBase) : 0;
     const giftTax = credit.computedTaxByDonee.get(id) ?? 0;
     return {
       limit,
@@ -413,7 +415,7 @@ export function calcHeirAllocation(
           // Phase B4 D-6: §3의2② 한도 echo (inheritance-corporate-exemption.ts와 동일 산식)
           priorGiftLimit:
             taxBase > 0 && corporateCreditTaxBase > 0
-              ? Math.floor((computedTax * corporateCreditTaxBase) / taxBase)
+              ? safeMultiplyThenDivide(computedTax, corporateCreditTaxBase, taxBase)
               : 0,
           priorGiftComputedTax:
             corporateComputedTaxByDonee.get(heir.id) ??

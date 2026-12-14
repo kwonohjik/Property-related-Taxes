@@ -11,7 +11,7 @@
 
 import { VALUATION } from "./legal-codes";
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
-import { safeMultiply } from "./tax-utils";
+import { safeMultiplyThenDivide } from "./tax-utils";
 import { coerceOptionalDate } from "./tax-utils";
 import type {
   EstateItem,
@@ -156,7 +156,9 @@ export function calcVacantPortionStandardPrice(item: EstateItem): number {
   if (vacantArea <= 0 || totalArea <= 0) return 0;
   const vacantBuildingStd = item.vacantBuildingStandardPrice ?? 0;
   const totalLandStd = item.appurtenantLandStandardPrice ?? 0;
-  const vacantLandStd = Math.floor(safeMultiply(totalLandStd, vacantArea) / totalArea);
+  // 곱 2^53 초과 시 몫을 double로 나누면 1원 과소, 면적이 소수면 safeMultiply가 면적을 절사했다 →
+  //   정수면 BigInt, 소수면 double 단일 floor(2026-12-14)
+  const vacantLandStd = safeMultiplyThenDivide(totalLandStd, vacantArea, totalArea);
   return vacantBuildingStd + vacantLandStd;
 }
 
@@ -214,9 +216,7 @@ function extraCollateralRows(
     if (hasVacant) {
       // 1동 일부 임대 — 임대분 환산 + 미임대분(건물·토지) 분해 표시 (§61⑤)
       const vacantBuildingStd = item.vacantBuildingStandardPrice ?? 0;
-      const vacantLandStd = Math.floor(
-        safeMultiply(item.appurtenantLandStandardPrice ?? 0, vacantArea) / totalArea,
-      );
+      const vacantLandStd = safeMultiplyThenDivide(item.appurtenantLandStandardPrice ?? 0, vacantArea, totalArea);
       rows.push({ label: "§61⑤ 임대료환산가액 (임대분)", amount: rentalValue, lawRef: VALUATION.RENTAL_CONVERSION, note });
       if (vacantBuildingStd > 0) {
         rows.push({ label: "미임대분 건물 기준시가", amount: vacantBuildingStd, lawRef: VALUATION.RENTAL_CONVERSION });

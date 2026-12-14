@@ -30,6 +30,7 @@ import type {
   DebtItem,
   ExemptionCheckedItem,
 } from "./types/inheritance-gift.types";
+import { safeMultiplyThenDivide } from "./tax-utils";
 
 /**
  * heir별 금액 집계 — `heirAllocations` 입력 자산은 그 합, **미입력(undefined/빈배열) 자산은
@@ -77,7 +78,8 @@ export function scaleMapToTotal(
   let running = 0;
   entries.forEach(([heirId, v], i) => {
     const isLast = i === entries.length - 1;
-    const amt = isLast ? target - running : Math.floor((target * v) / denom);
+    // 곱 2^53 초과 시 double 반올림으로 1원이 옮겨 가던 것 → BigInt 경로(2026-12-14)
+    const amt = isLast ? target - running : safeMultiplyThenDivide(target, v, denom);
     running += amt;
     out.set(heirId, amt);
   });

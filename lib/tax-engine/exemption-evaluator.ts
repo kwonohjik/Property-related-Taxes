@@ -227,7 +227,8 @@ function applyGraveGroupCap(itemResults: ExemptionItemResult[]): void {
   if (groupSum <= LIMIT) return;
 
   // 비율 안분 (정수 floor) — 잔액은 묘토 흡수 (합계 정확히 2억)
-  const cappedForest = forestIdx >= 0 ? Math.floor((LIMIT * forestExempt) / groupSum) : 0;
+  //   곱 2^53 초과 시 double 나눗셈이 반올림돼 금양임야가 1원 많아지던 것 → BigInt 경로(2026-12-14)
+  const cappedForest = forestIdx >= 0 ? safeMultiplyThenDivide(LIMIT, forestExempt, groupSum) : 0;
   const cappedGrave = LIMIT - cappedForest;
 
   if (forestIdx >= 0) {
