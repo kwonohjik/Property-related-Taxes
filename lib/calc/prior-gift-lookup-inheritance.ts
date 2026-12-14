@@ -43,6 +43,23 @@ export function isOppositeParentOfDecedent(
   return (decedentGender === "male" && donor === "mother") || (decedentGender === "female" && donor === "father");
 }
 
+/**
+ * 그 회차에 실제로 공제된 §53의2 혼인·출산 공제(증여세 결과 deductionDetail) — 없거나 숫자가 아니면 0.
+ * 증여세 엔진은 §53과 §53의2를 따로 정한 뒤 합계만 증여재산가액으로 자른다(`calcGiftDeductions` totalDeduction). 그래서
+ * marriageBirthDeduction이 실제 공제 몫보다 클 수 있다(3천만 증여 + 혼인 7천만 → 관계 3천만·혼인 3천만·합계 3천만).
+ * 실제 몫 = Min(혼인·출산, 합계 − §53) — 잘린 금액은 §53의2가 받은 것으로 보지 않는다(받지 않은 공제가 1억 한도를 쓰지 않게).
+ */
+function roundMarriageBirthDeduction(result: Record<string, unknown>): number {
+  const detail = result.deductionDetail as
+    | { marriageBirthDeduction?: unknown; relationDeduction?: unknown; totalDeduction?: unknown }
+    | undefined;
+  const mb = detail?.marriageBirthDeduction;
+  const rel = detail?.relationDeduction;
+  const total = detail?.totalDeduction;
+  if (typeof mb !== "number" || typeof rel !== "number" || typeof total !== "number") return 0;
+  return Math.max(0, Math.min(mb, total - rel));
+}
+
 // ============================================================
 // PR 1 (2026-05-22) — 상속세 모드 후보 추출 (옵션 B 전수 조회)
 // ============================================================
@@ -209,6 +226,9 @@ export function filterInheritancePriorGiftCandidates(
       finalTax: typeof result.finalTax === "number" ? result.finalTax : 0,
       taxBase: result.taxBase as number,
       ...(roundTax.roundTaxBase !== undefined ? { roundTaxBase: roundTax.roundTaxBase } : {}),
+      ...(generalRow && roundMarriageBirthDeduction(result) > 0
+        ? { marriageBirthDeduction: roundMarriageBirthDeduction(result) }
+        : {}),
       computedTax: result.computedTax as number,
       roundComputedTax: roundTax.roundComputedTax,
       ...(roundTax.grandparentMixNotice ? { grandparentMixNotice: true } : {}),

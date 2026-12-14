@@ -34,21 +34,42 @@ export interface MarriageBirthCapper {
 }
 
 /**
- * 행마다 적용할 §53의2 공제 — 증여일 순(같은 날은 입력 순)으로 수증자별 합산 1억 캡을 채운다. `applies`가 거짓인 행은 0이고
- * 한도도 쓰지 않는다. §53의2③ 「공제받았거나 받을 금액」은 먼저 증여받은 회차부터 쓰므로 입력 순서로 채우면 같은 사실을
- * 다른 순서로 넣었을 때 회차별 과세표준·기납부 증여세 자동값이 달라진다(2026-12-14 사전증여 리뷰 4번 별건 ④).
+ * 행마다 적용할 §53의2 공제 — 증여일 순(같은 날은 입력 순)으로 수증자별 합산 1억 캡을 채운다. §53의2③ 「공제받았거나 받을
+ * 금액」은 먼저 증여받은 회차부터 쓰므로 입력 순서로 채우면 같은 사실을 다른 순서로 넣었을 때 회차별 과세표준·기납부 증여세
+ * 자동값이 달라진다(2026-12-14 사전증여 리뷰 4번 별건 ④).
+ *
+ * 대상 행:
+ *   - `applies`가 참인 행 — 과세표준을 도출할 행.
+ *   - 과세표준 명시 행(이력 행·직접 입력 모드, 특례 행 제외) — 그 회차가 이미 받은 §53의2(행의 입력값)로 한도를 쓴다.
+ *     빼면 같은 수증자 뒤 회차가 1억을 다시 받는다(별건 ②). 반환값은 그 금액이다 — 명시 과세표준에 이미 반영돼 있으므로
+ *     엔진 호출처는 그 행 과세표준에서 다시 빼지 않는다(화면 합산 산식은 행마다 뺀다).
+ * 나머지 행은 0이고 한도도 쓰지 않는다.
  */
-export function marriageBirthDeductionsByDate<T extends { giftDate: string; doneeId?: string; marriageBirthDeduction?: number }>(
-  gifts: readonly T[],
-  applies: (g: T, i: number) => boolean,
-): number[] {
+export function marriageBirthDeductionsByDate<
+  T extends {
+    giftDate: string;
+    doneeId?: string;
+    marriageBirthDeduction?: number;
+    giftTaxBase?: number;
+    specialTreatmentType?: unknown;
+  },
+>(gifts: readonly T[], applies: (g: T, i: number) => boolean): number[] {
   const capper = makeMarriageBirthCapper();
   const out = gifts.map(() => 0);
+  const explicit = (g: T) => g.giftTaxBase !== undefined && g.specialTreatmentType === undefined;
+  // 같은 날은 명시 행(받은 공제가 정해진 행)을 먼저 — 남은 한도를 자동 행이 쓴다(입력 순서 무관, 특례 묶음과 같은 규칙)
+  const explicitFirst = (i: number) => (explicit(gifts[i]) ? 0 : 1);
   gifts
     .map((_, i) => i)
-    .sort((a, b) => (gifts[a].giftDate < gifts[b].giftDate ? -1 : gifts[a].giftDate > gifts[b].giftDate ? 1 : a - b))
+    .sort((a, b) =>
+      gifts[a].giftDate < gifts[b].giftDate
+        ? -1
+        : gifts[a].giftDate > gifts[b].giftDate
+          ? 1
+          : explicitFirst(a) - explicitFirst(b) || a - b,
+    )
     .forEach((i) => {
-      if (applies(gifts[i], i)) out[i] = capper.take(gifts[i]);
+      if (explicit(gifts[i]) || applies(gifts[i], i)) out[i] = capper.take(gifts[i]);
     });
   return out;
 }

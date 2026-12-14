@@ -5,7 +5,7 @@
  *
  * 게이트: 피상속인의 직계비속(자녀 등) 수증 + 사전증여일 2024.1.1. 이후(증여일 입력 전 포함).
  * 2024.1.1. 전 증여일에 값이 남아 있으면 칸을 유지하고 ⑧ 문구·지우기를 보인다(⑧·⑫와 같은 규칙).
- * giftTaxBase 입력 건은 §53의2 이미 반영 → 입력칸 대신 안내.
+ * giftTaxBase 입력 건(이력 행·직접 입력)은 과세표준에 반영된 금액을 받는다 — 같은 수증자 합산 1억 한도 소비용(과세표준은 그대로).
  */
 
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
@@ -28,12 +28,23 @@ export function GiftRowMarriageBirthBlock({ gift, set }: Props) {
     return null;
   }
 
+  // 과세표준을 직접 입력한 행(이력 행 포함)은 그 회차가 받은 §53의2를 받는다 — 과세표준에는 이미 반영돼 있으므로 다시 빼지 않고,
+  // 같은 수증자 다른 회차의 합산 1억 한도에서만 뺀다(2026-12-14 사전증여 리뷰 4번 별건 ②)
+  const explicitBase = gift.giftTaxBase != null;
   const input = (
     <CurrencyInput
-      label="§53의2 적용액 (혼인·출산 합산 최대 1억)"
+      label={
+        explicitBase
+          ? "§53의2 적용액 — 이 회차 과세표준에 반영된 금액"
+          : "§53의2 적용액 (혼인·출산 합산 최대 1억)"
+      }
       value={hasValue ? String(gift.marriageBirthDeduction) : ""}
       onChange={(v) => set({ marriageBirthDeduction: parseAmount(v) || undefined })}
-      hint="직계존속으로부터 혼인일 전후 2년 / 출생·입양 2년 내 증여에 적용된 §53의2 공제액. 합산 1억 한도."
+      hint={
+        explicitBase
+          ? "이 회차 신고 때 받은 혼인·출산 공제액. 직접 입력한 과세표준은 그대로 두고, 같은 수증자의 다른 회차가 쓸 수 있는 합산 1억 한도에서 뺍니다."
+          : "직계존속으로부터 혼인일 전후 2년 / 출생·입양 2년 내 증여에 적용된 §53의2 공제액. 합산 1억 한도."
+      }
     />
   );
 
@@ -55,10 +66,6 @@ export function GiftRowMarriageBirthBlock({ gift, set }: Props) {
           </div>
           {input}
         </>
-      ) : gift.giftTaxBase != null ? (
-        <p className="text-caption text-sky-700 dark:text-sky-400">
-          ⓘ 과세표준을 직접 입력한 경우 §53의2는 이미 반영된 것으로 간주합니다.
-        </p>
       ) : (
         input
       )}

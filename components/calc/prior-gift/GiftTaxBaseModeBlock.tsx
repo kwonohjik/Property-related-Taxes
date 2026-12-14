@@ -8,7 +8,7 @@
  *             조특법 특례 증여(창업자금·가업승계)는 §53 대신 특례 공제(§30의5①·§30의6①)로 도출한다.
  * - "manual": 그 회차 과세표준 직접 입력 → giftTaxBase 저장(2회차 이상 신고서 ⑤는 합산값 — 앞 회차분을 뺀다).
  *             모드 미설정 + giftTaxBase 있음(이력 행)도 manual로 표시한다.
- *             manual 선택 + giftTaxBase 입력 시 §53의2 위젯 자동 숨김 (GiftRowEditor :361).
+ *             manual 선택 + giftTaxBase 입력 시 §53의2 칸은 「이 회차 과세표준에 반영된 금액」을 받는다(같은 수증자 1억 한도 소비용 — GiftRowMarriageBirthBlock).
  *
  * 설계: docs/02-design/features/inheritance-prior-gift-followup-3items.ui.design.md §B
  */
@@ -93,7 +93,7 @@ export function GiftTaxBaseModeBlock({
           hint={
             isBeforeMarriageBirthEra(gift.giftDate)
               ? TAX_BASE_HINT
-              : `${TAX_BASE_HINT} 입력 시 §53의2 혼인·출산 위젯은 자동 숨김(이미 반영).`
+              : `${TAX_BASE_HINT} 이 회차에 혼인·출산 공제(§53의2)를 받았으면 아래 칸에 그 금액을 넣으세요 — 과세표준은 그대로 두고 같은 수증자의 1억 한도에서 뺍니다.`
           }
         />
       )}

@@ -62,6 +62,7 @@ export function checkMarriageBirthGiftRule(gift: {
   if (!isInheritancePriorGiftMarriageBirthEligible(gift.doneeRelation)) {
     return "§53의2는 피상속인의 직계비속(자녀 등)이 받은 사전증여에만 적용됩니다.";
   }
-  // (c) giftTaxBase 동시 입력은 차단 아님 — UI 안내로 갈음 (엔진이 이미 무시)
+  // (c) giftTaxBase 동시 입력은 차단 아님 — 그 회차 과세표준에 반영된 §53의2로 보고, 엔진은 과세표준에서 다시 빼지 않고
+  //     같은 수증자 합산 1억 한도에서만 뺀다(`marriageBirthDeductionsByDate`)
   return null;
 }
