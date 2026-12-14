@@ -2,6 +2,7 @@
 
 import { SectionHeader } from "@/components/calc/shared/SectionHeader";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
+import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { NBL } from "@/lib/tax-engine/legal-codes";
 import { InheritanceWithin3YearsNotice } from "./shared/InheritanceWithin3YearsNotice";
@@ -34,10 +35,34 @@ export function ForestDetailSection({
       <ToggleCard
         tone="sky"
         title="공익림 (산림보호구역·채종림·시험림·문화유산 보호구역 등)"
-        description="「소득세법 시행령」 §168조의9①1호·3~14호. 문화유산·자연유산 보호구역 안의 임야(§168조의9①6호)도 여기에 해당합니다."
+        description="「소득세법 시행령」 §168조의9①1호·3~14호. 이 계산기는 지역을 판정하지 않으니 해당하는 구역인지 아래 설명으로 확인하고 켜세요."
         checked={asset.nblForestIsPublicInterest}
         onCheckedChange={(v) => onAssetChange({ nblForestIsPublicInterest: v })}
       />
+      {/* 150자 넘는 설명은 접힘 카드로 둔다(hint-length-policy) — 인쇄 시에는 본문이 자동 노출된다. */}
+      <CollapsibleHintCard tone="sky" summary="공익림에 해당하는 임야와 해당하지 않는 임야 (집행기준 104의3-168의9-1·2)">
+        <div className="space-y-2">
+          <p>「소득세법 시행령」 §168조의9①의 다음 임야가 해당합니다(2호는 아래 별도 칸).</p>
+          <ul className="list-disc space-y-0.5 pl-4">
+            <li>1호 — 산림보호구역(산림보호법)·채종림·시험림</li>
+            <li>3호 — 사찰림·동유림</li>
+            <li>4호 — 공원자연보존지구·공원자연환경지구(자연공원법) 안의 임야</li>
+            <li>5호 — 도시공원 안의 임야</li>
+            <li>6호 — 문화유산·자연유산 보호구역 안의 임야</li>
+            <li>7호 — 전통사찰이 소유한 전통사찰보존지</li>
+            <li>8호 — 개발제한구역 안의 임야</li>
+            <li>9호 — 군사기지 및 군사시설 보호구역(통제·제한보호구역) 안의 임야</li>
+            <li>10호 — 접도구역 안의 임야 · 11호 — 철도보호지구 안의 임야</li>
+            <li>12호 — 홍수관리구역 안의 임야 · 13호 — 상수원보호구역 안의 임야</li>
+            <li>14호 — 그 밖에 재정경제부령으로 정하는 임야</li>
+          </ul>
+          <p>
+            다음 지역 안의 임야는 해당하지 않습니다: <strong>대공방어협조구역</strong>(군사기지법 §2 9호 — 9호의
+            보호구역이 아님) · <strong>하천구역</strong>(12호는 홍수관리구역만) · <strong>수질보전특별대책지역</strong>
+            (13호는 상수원보호구역만). 이 지역의 임야는 이 칸을 켜지 마세요.
+          </p>
+        </div>
+      </CollapsibleHintCard>
 
       {/*
         🔴 라벨 정정 (E3-02·U1-01, 2026-09-02 코드리뷰).
