@@ -106,7 +106,8 @@ export interface LuxurySurchargeResult {
  * - 조정 2주택 8% + 고급주택: 8% + 8% = 16%
  * - 조정 3주택 12% + 고급주택: 12% + 8% = 20%
  * - 대도시 법인 + 사치성 토지 4%: 4%×3 + 4%p = 16%
- * - 대도시 법인 + 사치성 9억 초과 주택 3%: 3% + 12%p = 15%
+ * - 대도시 법인 + 사치성 9억 초과 주택 3%: 3% + 12%p = 15% — 단, §13의2①·② 세율(multiHouseRate)도
+ *   해당하면 §13의2③(12% + 8%p = 20%)과 비교해 높은 세율(§16⑤). 2020.8.12. 이후 법인 주택 유상취득은 20%.
  */
 export function calcLuxurySurchargeRate(ctx: LuxuryContext): LuxurySurchargeResult {
   const { basicRate, multiHouseRate, isCorpMetroSurcharge, isHousing, luxuryType, acquisitionDate } = ctx;
@@ -128,6 +129,28 @@ export function calcLuxurySurchargeRate(ctx: LuxuryContext): LuxurySurchargeResu
     if (isHousing) {
       // §13⑦ 단서: 주택(§11①8) → 해당 세율 + 중과기준세율×600%(=12%p)
       const rate = basicRate + ACQUISITION_CONST.LUXURY_CORP_METRO_HOUSING_ADDITION;
+      // 같은 주택에 §13의2①·②(법인 12%·증여 12% 등)도 해당하면 §13의2③(그 세율 + 8%p)도 해당한다 —
+      //   두 세율이 해당하면 높은 세율(§16⑤). 2020.8.12. 개정으로 §13② 주택 세율이 §13의2①1호(12%)로
+      //   바뀌었는데 §13⑦ 단서(「해당 세율」+12%p)는 그대로라, §13⑦만 쓰면 대도시 법인 고급주택(15%)이
+      //   비대도시 법인 고급주택(§13의2③ 20%)보다 낮아지는 역전이 생긴다. §13의2가 없는 2020.8.12. 전
+      //   취득분은 호출부가 multiHouseRate를 넘기지 않아 §13⑦ 그대로다.
+      if (multiHouseRate !== undefined && multiHouseRate > 0) {
+        const multiRate = multiHouseRate + ACQUISITION_CONST.LUXURY_SURCHARGE_ADDITION;
+        if (multiRate > rate) {
+          return {
+            isSurcharged: true,
+            surchargeRate: multiRate,
+            appliedBranch: "luxury_multi",
+            reason: `사치성 + 법인·다주택·증여 중과 중복(§13의2③): ${(multiHouseRate * 100).toFixed(0)}% + 8%p = ${(multiRate * 100).toFixed(0)}% — 대도시 법인 중복(§13⑦ 단서) ${(rate * 100).toFixed(4).replace(/\.?0+$/, "")}%보다 높아 높은 세율 적용(${ACQUISITION.RATE_APPLICATION_HIGHEST})`,
+            legalBasis: [
+              ACQUISITION.LUXURY_AND_MULTI_HOUSE,
+              ACQUISITION.LUXURY_SURCHARGE,
+              ACQUISITION.LUXURY_AND_CORP_METRO,
+              ACQUISITION.RATE_APPLICATION_HIGHEST,
+            ],
+          };
+        }
+      }
       return {
         isSurcharged: true,
         surchargeRate: rate,
