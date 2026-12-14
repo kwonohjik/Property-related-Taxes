@@ -41,6 +41,9 @@ describe("구간표 — 행 · 일수 합 · 열", () => {
     expect(text(rows[0])).toContain("사업용");
     expect(text(rows[1])).toContain("2021-01-01 ~ 2024-01-01");
     expect(text(rows[1])).toContain("1,096일");
+    // 열 제목 — 끝 구간이 양도일까지이므로 «종료일 전날»로 읽히면 안 된다(마지막 행 2024-01-01 = 양도일)
+    expect(text(r.getByTestId("nbl-state-history-intervals"))).toContain("구간(첫날 ~ 마지막 날, 끝 구간은 양도일 포함)");
+    expect(text(r.getByTestId("nbl-state-history-intervals"))).not.toContain("종료일 전날");
     expect(text(rows[1])).toContain("비사업용");
     const sum = j.periodEvaluation!.stateHistory!.intervals.reduce((s, iv) => s + iv.days, 0);
     expect(sum).toBe(3652);
