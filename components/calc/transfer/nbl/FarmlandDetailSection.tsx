@@ -3,6 +3,7 @@
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { SectionHeader } from "@/components/calc/shared/SectionHeader";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { BusinessUsePeriodsInput } from "./shared/BusinessUsePeriodsInput";
 import { InheritanceWithin3YearsNotice } from "./shared/InheritanceWithin3YearsNotice";
@@ -48,6 +49,20 @@ export function FarmlandDetailSection({
           §168의8②)
         </p>
       </FieldCard>
+
+      {/*
+        집행기준 104의3-168의8-5(일시 휴경농지 보상금 기간은 비사업용 아님) — 입력 칸을 만들지 않고 안내만 둔다(2026-12-14 사용자 결정).
+        근거가 조문이 아니라 국세청 해석(서면인터넷방문상담5팀-857, 2006.11.17.)이고, 해석례(「§168의8②에 해당하지 아니하는 농지」)와
+        집행기준(「재촌·자경하는 농지」) 문언이 맞지 않아 어느 쪽이 대상인지 확인 필요. 법령 인용 키워드로 쓰는 조문 상수는 없다.
+      */}
+      <ToneCard tone="amber" title="일시 휴경농지 보상금 — 계산에 반영하지 않음">
+        <p className="text-caption" data-testid="nbl-fallow-notice">
+          정부로부터 일시 휴경농지로 선정되어 보상금을 받은 농지의 휴경기간은 비사업용 토지로 보지 않는다는 집행기준(104의3-168의8-5)이
+          있으나, 이 계산기에는 휴경기간을 입력하는 칸이 없어 반영하지 않습니다. 근거가 조문이 아니라 국세청 해석(서면인터넷방문상담5팀-857,
+          2006.11.17.)이고, 해석은 「재촌·자경 요건에 해당하지 아니하는 농지」, 집행기준은 「재촌·자경하는 농지」라고 달리 적고 있어 대상 농지의
+          범위는 확인 필요입니다. 해당하면 결과를 별도로 검토하세요.
+        </p>
+      </ToneCard>
 
       {/*
         E2-09 (2026-09-03) — §168의8② 후단이 자경기간 판정에 「조세특례제한법 시행령」 §66⑭를
