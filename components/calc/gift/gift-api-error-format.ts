@@ -34,6 +34,7 @@ const GIFT_FIELD_LABELS: Record<string, string> = {
   sameDonorAsCurrent: "이번 증여자와 같은 사람인지",
   giftTaxBase: "그 회차 합산과세표준 ⑤",
   computedTax: "그 회차 산출세액 ⑦",
+  roundMarriageBirthDeduction: "그 회차 혼인·출산 공제액",
   filedWithinDeadline: "법정신고기한 내 신고",
 };
 

@@ -354,6 +354,13 @@ export interface GiftDeductionResult {
   totalDeduction: number;
   breakdown: CalculationStep[];
   appliedLaws: string[];
+  /**
+   * 앞 회차에서 이미 공제받은 §53의2 혼인·출산 공제를 이번 증여재산공제에 다시 뺀 금액(부표 3 ⑨, 최대 1억원).
+   * `marriageBirthDeduction`은 이번 회차 몫(⑭)만이다. 0이면 생략.
+   */
+  priorMarriageBirthReapplied?: number;
+  /** 위 금액에 기여한 앞 회차 중 증여자가 이번 증여자와 다른 사람(부↔모)이 있음 — 결과 화면 「확인 필요」 안내용 */
+  priorMarriageBirthCrossDonor?: boolean;
   /** §46①2호 안분 산출근거 — 동시증여 없을 땐 undefined (회귀 보존) */
   apportionment?: GiftApportionment;
   /** 입력값을 반영하지 않은 사유 안내(§53의2 시행 전 증여) — 없으면 undefined */

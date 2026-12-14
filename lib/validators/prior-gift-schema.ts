@@ -81,6 +81,9 @@ export const priorGiftSchema = z
     isAttachedLandToBuilding: z.boolean().optional(),
     // §53의2 혼인·출산 증여재산공제 — 직계존속 giftTaxBase 미설정 분기에서 §24·§19 분자 차감용 (2026-06-07)
     marriageBirthDeduction: z.number().nonnegative().optional(),
+    // 증여세 모드 — 그 회차 혼인·출산 공제액(별지 제10호서식 부표 3 ⑨, 동기화 지점 ⑫ — 빠지면 침묵 strip). 필수 여부는 증여 route의 required refine
+    // 상속 모드 marriageBirthDeduction과 의미가 달라 따로 둔다(types/inheritance-prior-gift.types.ts PriorGift와 동기화)
+    roundMarriageBirthDeduction: z.number().nonnegative().optional(),
     // [C] 증여 당시 수증자 미성년 여부 — §53 직계존속 미성년 2천 분기 (birthDate 미입력 시 fallback)
     doneeWasMinorAtGift: z.boolean().optional(),
     // [B] 상속세 모드 과세표준 산정 방식 (UI 메타 — 엔진 무시, giftTaxBase 유무로 branch)

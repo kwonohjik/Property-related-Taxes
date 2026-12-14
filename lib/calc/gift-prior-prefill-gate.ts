@@ -47,7 +47,12 @@ function manWon(amount: number): string {
  * 게이트 미충족(증여자·금액·증여일 없음)이면 빈 patch.
  */
 export function buildPriorBaseTaxPrefillPatch(next: PriorGift): Partial<PriorGift> {
-  const prefill = computePriorGiftBaseTaxPrefill(next.donor, next.giftAmount ?? 0, next.giftDate);
+  const prefill = computePriorGiftBaseTaxPrefill(
+    next.donor,
+    next.giftAmount ?? 0,
+    next.giftDate,
+    next.roundMarriageBirthDeduction,
+  );
   if (!prefill) return {};
   return {
     giftTaxBase: prefill.giftTaxBase,
@@ -106,7 +111,7 @@ export function prefilledPriorRoundIssue(
   }
 
   // 3. 지금 산식의 추정과 다른 저장값
-  const fresh = computePriorGiftBaseTaxPrefill(g.donor, g.giftAmount ?? 0, g.giftDate);
+  const fresh = computePriorGiftBaseTaxPrefill(g.donor, g.giftAmount ?? 0, g.giftDate, g.roundMarriageBirthDeduction);
   if (!fresh || fresh.giftTaxBase !== (g.giftTaxBase ?? 0) || fresh.computedTax !== (g.computedTax ?? 0)) {
     return `${label}: 저장된 자동 채움 값이 증여일 기준 추정과 다릅니다. 증여재산가액을 다시 입력하거나, ${ask}`;
   }

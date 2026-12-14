@@ -6,6 +6,12 @@
  * 800줄 정책으로 `property-valuation-input.ts`·`estate-item-schema.ts`에서 분리.
  */
 import { nomineeAggregationGate } from "@/lib/tax-engine/gift-nominee-trust-era";
+import { isNomineeGeneralStreamFiling } from "@/lib/tax-engine/gift-nominee-trust-era";
+import { isMarriageBirthEraDate } from "@/lib/tax-engine/deductions/gift-deductions";
+import { isMarriageBirthEligibleRelation } from "@/lib/tax-engine/deductions/gift-deductions";
+import { roundMarriageBirthCumulativeIssue } from "@/lib/calc/gift-round-marriage-birth";
+import { roundMarriageBirthRowIssue } from "@/lib/calc/gift-round-marriage-birth";
+import { ROUND_MARRIAGE_BIRTH_MISSING_MESSAGE } from "@/lib/calc/gift-round-marriage-birth";
 import type { z } from "zod";
 import {
   ancillaryLandMissingKeys,
@@ -200,6 +206,7 @@ const PRIOR_MESSAGES: Record<PriorRoundRequiredField, string> = {
   giftTaxBase: "동일인 합산 회차는 그 회차 합산과세표준이 필요합니다 (상속세 및 증여세법 §58②)",
   computedTax: "동일인 합산 회차는 그 회차 산출세액이 필요합니다 (상속세 및 증여세법 §58①)",
   additionalGenerationSkipSurcharge: "세대생략 회차는 그 회차 추가 할증세액이 필요합니다 (상속세 및 증여세법 §57)",
+  roundMarriageBirthDeduction: ROUND_MARRIAGE_BIRTH_MISSING_MESSAGE,
 };
 
 interface GiftRequiredShape {
@@ -217,7 +224,10 @@ interface GiftRequiredShape {
     specialTreatmentDonorAge?: number;
     specialTreatmentDoneeMarried?: boolean;
   };
-  deductionInput: Pick<GiftDeductionInput, "donorRelation" | "spouseDeductedBefore2003" | "marriageExemption" | "birthExemption">;
+  deductionInput: Pick<
+    GiftDeductionInput,
+    "donorRelation" | "spouseDeductedBefore2003" | "marriageExemption" | "birthExemption" | "priorUsedMarriageBirthDeduction"
+  >;
   donorPaysGiftTax?: boolean;
   donorHasJointLiability?: boolean;
 }
@@ -239,8 +249,11 @@ export function refineGiftRequiredInputs(
     // 증여일 공란·이번 증여일보다 뒤(상증법 §47② — 같은 날은 허용) — ⑧ priorGiftRowsError와 같은 술어·문구
     const dateIssue = priorGiftDateIssue(p.giftDate, data.giftDate, "gift");
     if (dateIssue) add(ctx, ["priorGiftsWithin10Years", i, "giftDate"], dateIssue);
-    for (const f of missingPriorRoundInputs(p, data.donor, data.giftDate))
+    for (const f of missingPriorRoundInputs(p, data.donor, data.giftDate, isNomineeGeneralStreamFiling(data.giftItems, data.giftDate)))
       add(ctx, ["priorGiftsWithin10Years", i, f], PRIOR_MESSAGES[f]);
+    // 그 회차 혼인·출산 공제액 > 0 인데 쓸 수 없는 행(2024.1.1. 전·비직계존속·특례·§71 감면농지) — ⑧ priorGiftRowsError와 같은 술어
+    const roundMbIssue = roundMarriageBirthRowIssue(p);
+    if (roundMbIssue) add(ctx, ["priorGiftsWithin10Years", i, "roundMarriageBirthDeduction"], roundMbIssue);
     // 조특법 §30의5①·§30의6① 특례 증여자 요건 — 행의 donor로 판정(공용 priorGiftSchema 금지 · ⑧ priorGiftRowsError와 같은 술어)
     const specialDonor = giftPriorSpecialDonorIssue(p);
     if (specialDonor) add(ctx, ["priorGiftsWithin10Years", i, "specialTreatmentType"], specialDonor);
@@ -350,4 +363,14 @@ function refineGiftDateEraInputs(data: GiftRequiredShape, ctx: Ctx): void {
     const field = (d.marriageExemption ?? 0) > 0 ? "marriageExemption" : "birthExemption";
     add(ctx, ["deductionInput", field], MARRIAGE_BIRTH_BEFORE_ERA_MESSAGE);
   }
+  // 사전증여 행의 그 회차 혼인·출산 공제액 합 ↔ 이미 공제받은 혼인·출산 공제액(누계) — ⑧ `giftDeductionEraError`와 같은 술어
+  const cumulativeIssue = roundMarriageBirthCumulativeIssue(
+    data.priorGiftsWithin10Years,
+    (d.marriageExemption ?? 0) + (d.birthExemption ?? 0),
+    d.priorUsedMarriageBirthDeduction ?? 0,
+    !isNomineeGeneralStreamFiling(data.giftItems, data.giftDate) &&
+      isMarriageBirthEraDate(data.giftDate) &&
+      isMarriageBirthEligibleRelation(d.donorRelation),
+  );
+  if (cumulativeIssue) add(ctx, ["deductionInput", "priorUsedMarriageBirthDeduction"], cumulativeIssue);
 }

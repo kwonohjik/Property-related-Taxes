@@ -30,6 +30,8 @@ import { GIFT } from "../legal-codes";
 import { isWithinSec47Window } from "../gift-prior-aggregation";
 import { TaxCalculationError, TaxErrorCode } from "../tax-errors";
 import { parseISO } from "../utc-date";
+import { priorMarriageBirthReapplyStep } from "./gift-prior-marriage-birth";
+import type { PriorMarriageBirthReapply } from "./gift-prior-marriage-birth";
 import type {
   CalculationStep,
   DonorRelation,
@@ -59,6 +61,9 @@ export const GIFT_DEDUCTION_LIMIT: Record<DonorRelation, number> = {
 
 /** 혼인·출산 공제 최대 한도 (§53의2): 1억원 */
 const MARRIAGE_BIRTH_MAX = 100_000_000;
+
+/** 이번 회차 혼인·출산 공제 합계 행 라벨 — 앞 회차 재차감이 있으면 「이번 회차 혼인·출산 공제」로 바꿔 쓴다 */
+const MARRIAGE_BIRTH_TOTAL_LABEL = "혼인·출산 공제 합계 (최대 1억, 직계존속 한정)";
 
 /** 증여세 과세표준 면세 하한 (§55): 50만원 */
 const TAX_BASE_MIN = 500_000;
@@ -543,7 +548,7 @@ export function calcMarriageBirthDeduction(
     });
   }
   breakdown.push({
-    label: "혼인·출산 공제 합계 (최대 1억, 직계존속 한정)",
+    label: MARRIAGE_BIRTH_TOTAL_LABEL,
     amount: deduction,
     lawRef: GIFT.MARRIAGE_DEDUCTION,
   });
@@ -568,6 +573,20 @@ export function isBelowMinTaxBase(taxBase: number): boolean {
 // ============================================================
 
 /**
+ * 앞 회차 혼인·출산 공제 재차감(부표 3 ⑨)이 이번 증여에 실제로 적용되는 금액 — §53의2 시행일 이후 + 이번 증여 직계존속.
+ * `calcGiftDeductions`와 오케스트레이터의 §53 미공제분 하한(`priorUndeductedAmount`)이 같은 게이트를 쓴다.
+ */
+export function appliedPriorMarriageBirth(
+  reapply: PriorMarriageBirthReapply,
+  donorRelation: DonorRelation,
+  giftDate: string,
+): number {
+  return resolveGiftDeductionRule(giftDate).marriageBirth && isMarriageBirthEligibleRelation(donorRelation)
+    ? reapply.amount
+    : 0;
+}
+
+/**
  * 증여재산공제 전체 계산 (§53 + §53의2)
  *
  * @param input 증여공제 입력
@@ -585,6 +604,11 @@ export function calcGiftDeductions(
   currentNetGiftValue: number = grossGiftValue,
   /** 합산 사전증여 중 당시 미공제분 — §53 관계공제에만 쓴다 (`priorUndeductedAmount`) */
   priorUndeducted: number = 0,
+  /**
+   * 앞 회차 §53의2 혼인·출산 공제 재차감(부표 3 ⑨) — 오케스트레이터가 `computePriorMarriageBirthReapply`로 산출해 넘긴다.
+   * §53의2 시행일 이후 + 직계존속 증여일 때만 쓰며, 이번 요청의 혼인·출산 공제 유무와 무관하다.
+   */
+  priorMarriageBirth?: PriorMarriageBirthReapply,
 ): GiftDeductionResult {
   const { relationDeduction, breakdown: relBreakdown, apportionment } =
     calcRelationDeduction(input, grossGiftValue, giftDate, currentNetGiftValue, priorUndeducted);
@@ -615,9 +639,21 @@ export function calcGiftDeductions(
     isMarriageBirthEligibleRelation(input.donorRelation) &&
     (input.marriageExemption ?? 0) + (input.birthExemption ?? 0) > 0;
 
+  // 부표 3 ⑨ — 앞 회차에서 이미 공제받은 혼인·출산 공제를 다시 뺀다 (이번 요청 유무와 무관)
+  const reapply =
+    priorMarriageBirth && appliedPriorMarriageBirth(priorMarriageBirth, input.donorRelation, giftDate) > 0
+      ? priorMarriageBirth
+      : undefined;
+  const reappliedAmount = reapply?.amount ?? 0;
+  const mbStepsLabeled = reapply
+    ? mbBreakdown.map((s) =>
+        s.label === MARRIAGE_BIRTH_TOTAL_LABEL ? { ...s, label: "이번 회차 혼인·출산 공제" } : s,
+      )
+    : mbBreakdown;
+
   // 합계가 합산 증여재산가액을 초과하지 않도록 캡 적용
   // (관계공제 + 혼인·출산공제 각각 캡이 있어도, 합산 시 초과 가능)
-  const rawTotal = relationDeduction + marriageBirthDeduction;
+  const rawTotal = relationDeduction + reappliedAmount + marriageBirthDeduction;
   const totalDeduction = Math.min(rawTotal, Math.max(0, grossGiftValue));
 
   return {
@@ -626,7 +662,17 @@ export function calcGiftDeductions(
     totalDeduction,
     breakdown: [
       ...relBreakdown,
-      ...mbBreakdown,
+      ...(reapply ? [priorMarriageBirthReapplyStep(reapply)] : []),
+      ...mbStepsLabeled,
+      ...(reapply
+        ? [
+            {
+              label: "혼인·출산 공제 합계 (앞 회차 + 이번)",
+              amount: reappliedAmount + marriageBirthDeduction,
+              lawRef: GIFT.MARRIAGE_CUMULATIVE_LIMIT,
+            },
+          ]
+        : []),
       ...(marriageBirthIgnored
         ? [{ label: "혼인·출산 증여재산공제 — 2024.1.1. 전 증여라 적용 없음", amount: 0, lawRef: GIFT.MARRIAGE_BIRTH_ERA_ADDENDA }]
         : []),
@@ -637,6 +683,9 @@ export function calcGiftDeductions(
       ...(marriageBirthEra ? [GIFT.MARRIAGE_DEDUCTION] : []),
       ...(transitionRaised ? [GIFT.SPOUSE_DEDUCTION_TRANSITION_ADDENDA] : []),
     ],
+    ...(reapply
+      ? { priorMarriageBirthReapplied: reappliedAmount, priorMarriageBirthCrossDonor: reapply.crossDonor }
+      : {}),
     ...(marriageBirthIgnored
       ? {
           warnings: [

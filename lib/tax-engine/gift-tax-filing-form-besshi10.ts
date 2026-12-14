@@ -67,18 +67,30 @@ function deriveRelationDeductionSplit(
  * 원인을 가리지 않는다) 혼인 칸부터 채우고 나머지를 출산 칸에 싣는다
  * (부표3 작성방법 3: 공제받을 수 있는 금액을 한도로 「각각 구분하여」 적는다 — 구분은 신고인이 정한다).
  * 두 칸의 합은 항상 엔진 공제액이다(㉞ 자기정합).
+ *
+ * 앞 회차 혼인·출산 공제 재차감(부표3 ⑨, `priorMarriageBirthReapplied`)이 있으면 ⑯ = ⑨ + ⑭이므로 ㉙+㉚에 함께 싣는다.
+ * 실제 적용 몫 = 앞 회차 R + Min(이번 ⑭, 증여재산공제 합계 − 관계공제 − R) — 과세가액 한도로 합계가 잘리면 이번 몫이 먼저 줄어든다.
+ * 앞 회차 몫은 혼인·출산 구분 입력이 없어 혼인 칸에 싣는다(이번 몫은 현행대로 혼인부터).
  */
 function deriveMarriageBirthSplit(
   input: GiftTaxInput,
   d: GiftDeductionResult,
-): { marriage: number; birth: number; capped: boolean } {
-  const total = d.marriageBirthDeduction;
-  if (total <= 0) return { marriage: 0, birth: 0, capped: false };
+): { marriage: number; birth: number; capped: boolean; reapplied: number } {
+  // 합계 − 관계공제 안에서 앞 회차 몫 → 이번 몫 순으로 채운다 (㉞ 자기정합 — 합계를 넘겨 싣지 않는다)
+  const room = Math.max(0, d.totalDeduction - d.relationDeduction);
+  const reapplied = Math.min(Math.max(0, d.priorMarriageBirthReapplied ?? 0), room);
+  const total = Math.min(Math.max(0, d.marriageBirthDeduction), room - reapplied);
+  if (total <= 0 && reapplied <= 0) return { marriage: 0, birth: 0, capped: false, reapplied: 0 };
   const marriageIn = Math.max(0, input.deductionInput?.marriageExemption ?? 0);
   const birthIn = Math.max(0, input.deductionInput?.birthExemption ?? 0);
   const marriage = Math.min(marriageIn, total);
   const birth = total - marriage;
-  return { marriage, birth, capped: marriageIn > 0 && birthIn > 0 && marriageIn + birthIn > total };
+  return {
+    marriage: reapplied + marriage,
+    birth,
+    capped: marriageIn > 0 && birthIn > 0 && marriageIn + birthIn > total,
+    reapplied,
+  };
 }
 
 /** 현행 서식 판본 — 화면·PDF 헤더 표기 단일 소스 */
@@ -227,7 +239,12 @@ export function buildBesshi10Rows(
     { number: "㉖", column: "left", label: "증여재산공제 — 직계존속",         amount: split.ascendant,                           display: "amount", lawRef: GIFT.GIFT_DEDUCTION },
     { number: "㉗", column: "left", label: "증여재산공제 — 직계비속",         amount: split.descendant,                          display: "amount", lawRef: GIFT.GIFT_DEDUCTION },
     { number: "㉘", column: "left", label: "증여재산공제 — 그 밖의 친족",     amount: split.other,                               display: "amount", lawRef: GIFT.GIFT_DEDUCTION },
-    { number: "㉙", column: "left", label: "증여재산공제 — 혼인",             amount: mbSplit.marriage,                          display: "amount", ...(mbSplit.capped ? { formula: "공제받을 수 있는 금액으로 줄어 혼인부터 채움 — 구분은 신고인이 정함" } : {}), lawRef: GIFT.MARRIAGE_DEDUCTION },
+    { number: "㉙", column: "left", label: "증여재산공제 — 혼인",             amount: mbSplit.marriage,                          display: "amount", ...(mbSplit.capped || mbSplit.reapplied > 0
+      ? { formula: [
+          ...(mbSplit.reapplied > 0 ? ["앞 회차 몫은 혼인·출산 구분 입력이 없어 혼인 칸에 싣음"] : []),
+          ...(mbSplit.capped ? ["공제받을 수 있는 금액으로 줄어 혼인부터 채움 — 구분은 신고인이 정함"] : []),
+        ].join(" · ") }
+      : {}), lawRef: GIFT.MARRIAGE_DEDUCTION },
     { number: "㉚", column: "left", label: "증여재산공제 — 출산",             amount: mbSplit.birth,                             display: "amount", lawRef: GIFT.MARRIAGE_DEDUCTION },
     { number: "㉛", column: "left", label: "재해손실공제",                    amount: r.disasterLossDeduction ?? 0,              display: "amount", lawRef: "§54" },
     // ㉜ §55①3호 합산배제증여재산 3천만원 — 이 서식 행은 일반 스트림만 담는다(H-45·H-46: 합산배제분은 aggregationExcludedDetail 별도 카드).

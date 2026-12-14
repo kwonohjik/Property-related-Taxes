@@ -27,6 +27,8 @@ import { parseAmount } from "@/lib/calc/number-parse";
 import { resolveIsMinorDonee } from "@/lib/calc/gift-donee-minor";
 import { giftPre2000GiftsOver30B } from "@/lib/calc/pre-2000-gift-rate-transition";
 import { PRE_2000_GIFTS_OVER_30B_MESSAGE } from "@/lib/calc/pre-2000-gift-rate-transition";
+import { roundMarriageBirthRequired } from "@/lib/calc/gift-round-marriage-birth";
+import { roundMarriageBirthCumulativeIssue } from "@/lib/calc/gift-round-marriage-birth";
 import { specialTreatmentEraMessage } from "@/lib/calc/special-treatment-era-rule";
 import { priorGiftsSpecialTreatmentEraError } from "@/lib/calc/special-treatment-era-rule";
 
@@ -37,9 +39,12 @@ export type PriorRoundRequiredField =
   | "sameDonorAsCurrent"
   | "giftTaxBase"
   | "computedTax"
-  | "additionalGenerationSkipSurcharge";
+  | "additionalGenerationSkipSurcharge"
+  | "roundMarriageBirthDeduction";
 
 interface PriorRoundLike {
+  /** 그 회차 증여일 — 「그 회차 혼인·출산 공제액」 필수 판정에만 읽는다 */
+  giftDate?: string;
   giftAmount: number;
   donor?: GiftDonorRelation;
   sameDonorAsCurrent?: boolean;
@@ -51,6 +56,7 @@ interface PriorRoundLike {
   additionalGenerationSkipSurcharge?: number;
   farmlandReductionApplied?: boolean;
   farmlandReductionAmount?: number;
+  roundMarriageBirthDeduction?: number;
 }
 
 /**
@@ -65,11 +71,16 @@ interface PriorRoundLike {
  * - 동일인 합산 회차(비특례)의 과세표준 ⑤·산출세액 ⑦·(세대생략 회차) 추가 할증세액 ⑫ —
  *   상속세 및 증여세법 §58①·② 납부세액공제·한도와 §57 할증 산식에 쓰인다. **값의 존재만** 요구한다:
  *   공제 범위 안의 회차는 과세표준·산출세액·할증세액이 실제로 0이다.
+ * - 이번 증여의 §47② 합산 대상이면서 2024.1.1. 이후 직계존속 일반 회차의 「그 회차 혼인·출산 공제액」 — 별지 제10호서식 부표 3 ⑨.
+ *   공란이면 엔진이 앞 회차에서 받은 혼인·출산 공제를 0으로 읽어 과세표준이 부풀므로 차단한다. 「0」은 통과(그 회차에 공제가 없었음).
+ *   판정 단일 소스: `roundMarriageBirthRequired`(`gift-round-marriage-birth.ts`).
+ * @param nomineeGeneralStream 이번 증여가 명의신탁 일반 스트림이면 true — 증여재산공제가 없어(§55①1호) 재차감을 읽지 않는다
  */
 export function missingPriorRoundInputs(
   p: PriorRoundLike,
   currentDonor: GiftDonorRelation | "" | undefined,
   giftDate: string,
+  nomineeGeneralStream = false,
 ): PriorRoundRequiredField[] {
   if (!(p.giftAmount > 0)) return [];
   if (!p.donor) return ["donor"];
@@ -86,6 +97,13 @@ export function missingPriorRoundInputs(
     if (p.wasGenerationSkip && p.additionalGenerationSkipSurcharge == null) {
       missing.push("additionalGenerationSkipSurcharge");
     }
+  }
+  if (
+    p.roundMarriageBirthDeduction === undefined &&
+    p.giftDate !== undefined &&
+    roundMarriageBirthRequired({ ...p, giftDate: p.giftDate }, currentDonor, giftDate, nomineeGeneralStream)
+  ) {
+    missing.push("roundMarriageBirthDeduction");
   }
   return missing;
 }
@@ -295,14 +313,31 @@ export function giftDeductionEraError(form: GiftSubFormState): string | undefine
     const issue = spouseDeductedBefore2003Issue(parseSpouseDeductedBefore2003(form.spouseDeductedBefore2003));
     if (issue) return issue;
   }
-  return marriageBirthBeforeEra(
-    form.giftDate,
-    relation,
-    parseAmount(form.marriageExemption),
-    parseAmount(form.birthExemption),
-  )
-    ? MARRIAGE_BIRTH_BEFORE_ERA_MESSAGE
-    : undefined;
+  if (
+    marriageBirthBeforeEra(
+      form.giftDate,
+      relation,
+      parseAmount(form.marriageExemption),
+      parseAmount(form.birthExemption),
+    )
+  ) {
+    return MARRIAGE_BIRTH_BEFORE_ERA_MESSAGE;
+  }
+  return giftRoundMarriageBirthCumulativeIssue(form, relation);
+}
+
+/**
+ * 사전증여 행의 「그 회차 혼인·출산 공제액」 합과 「이미 공제받은 혼인·출산 공제액(누계)」 정합 — ⑫ `refineGiftDateEraInputs`와 같은 술어.
+ * 명의신탁 일반 스트림은 이번 증여에 증여재산공제가 없어 요청 규칙을 건너뛴다(한도 1억 합계 규칙은 유지).
+ */
+function giftRoundMarriageBirthCumulativeIssue(form: GiftSubFormState, relation: DonorRelation): string | undefined {
+  const nominee = isNomineeGeneralStreamFiling([...form.giftItems, ...form.stockItems], form.giftDate);
+  return roundMarriageBirthCumulativeIssue(
+    form.priorGifts,
+    parseAmount(form.marriageExemption) + parseAmount(form.birthExemption),
+    parseAmount(form.priorUsedMarriageBirthDeduction),
+    !nominee && isMarriageBirthEraDate(form.giftDate) && isMarriageBirthEligibleRelation(relation),
+  );
 }
 
 /**

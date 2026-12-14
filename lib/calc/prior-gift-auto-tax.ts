@@ -590,10 +590,12 @@ export function computePriorGiftBaseTaxPrefill(
   donor: GiftDonorRelation | undefined,
   giftAmount: number,
   giftDate: string,
+  /** 그 회차 혼인·출산 공제액(`roundMarriageBirthDeduction`) — 그 회차 과세표준에서 §53과 함께 뺀다. 공란은 0 */
+  roundMarriageBirthDeduction = 0,
 ): { giftTaxBase: number; computedTax: number } | null {
   if (!donor || giftAmount <= 0 || !giftDate) return null;
   // deriveDonorRelation은 이미 수증자 관점 — 다시 뒤집지 않는다.
-  const giftTaxBase = estimateTaxBase(giftAmount, deriveDonorRelation(donor, false), giftDate);
+  const giftTaxBase = estimateTaxBase(giftAmount, deriveDonorRelation(donor, false), giftDate, roundMarriageBirthDeduction);
   return { giftTaxBase, computedTax: estimateTax(giftTaxBase, giftDate) };
 }
 
@@ -615,13 +617,13 @@ export function isReplaceablePriorGiftTax(
 
 /** `isReplaceablePriorGiftTax`의 증여세 모드 ⑤·⑦ 판 */
 export function isReplaceablePriorGiftBaseTax(
-  current: { giftTaxBase?: number; computedTax?: number },
+  current: { giftTaxBase?: number; computedTax?: number; roundMarriageBirthDeduction?: number },
   donor: GiftDonorRelation | undefined,
   giftAmount: number,
 ): boolean {
   if (!current.giftTaxBase && !current.computedTax) return true;
   return DEDUCTION_ERA_SAMPLES.some((d) => {
-    const p = computePriorGiftBaseTaxPrefill(donor, giftAmount, d);
+    const p = computePriorGiftBaseTaxPrefill(donor, giftAmount, d, current.roundMarriageBirthDeduction);
     return (
       p !== null &&
       (p.giftTaxBase || undefined) === (current.giftTaxBase || undefined) &&

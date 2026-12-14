@@ -96,9 +96,9 @@ describe("교재 농지 재차증여 — ⑧ 차단과 신고서 값 입력", ()
 describe("앞 회차 조건 경계", () => {
   const giftDate = "2024-05-01";
   it("C4: 앞 회차가 그 회차(2024.4.1.) 기준 10년 밖(2014.3.31.) → 통과 · 경계일(2014.4.1.)은 차단", () => {
-    const form = makeForm([prefilled("2014-03-31", 30_000_000), prefilled("2024-04-01", 80_000_000)], { giftDate });
+    const form = makeForm([prefilled("2014-03-31", 30_000_000), { ...prefilled("2024-04-01", 80_000_000), roundMarriageBirthDeduction: 0 }], { giftDate });
     expect(validateStep(2, form)).toBeNull();
-    const onBoundary = makeForm([prefilled("2014-04-01", 30_000_000), prefilled("2024-04-01", 80_000_000)], { giftDate });
+    const onBoundary = makeForm([prefilled("2014-04-01", 30_000_000), { ...prefilled("2024-04-01", 80_000_000), roundMarriageBirthDeduction: 0 }], { giftDate });
     expect(validateStep(2, onBoundary)).toContain("사전증여 2");
   });
 

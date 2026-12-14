@@ -19,7 +19,9 @@ import type { TaxBracket } from "./types";
 import { evaluateAllEstateItems, resolveValuationMethod, COLLATERAL_DEBT_NOTICE } from "./property-valuation";
 import { evaluateExemptions } from "./exemption-evaluator";
 import { calcGiftDeductions } from "./deductions/gift-deductions";
+import { appliedPriorMarriageBirth } from "./deductions/gift-deductions";
 import { priorUndeductedAmount } from "./deductions/gift-prior-undeducted";
+import { computePriorMarriageBirthReapply } from "./deductions/gift-prior-marriage-birth";
 import { calcAppraisalFeeDeduction } from "./deductions/appraisal-fee-deduction";
 import {
   assessGiftPenaltyAndSplit,
@@ -283,10 +285,13 @@ export function calcGiftTaxTwoStream(
   // ─────────────────────────────────────────────
   // STEP 3 (일반 스트림): §53·§53의2 공제
   // ─────────────────────────────────────────────
+  // 부표 3 ⑨ — 일반 스트림만. N 하한에도 같은 값(gift-tax.ts와 같음)
+  const priorMarriageBirth = computePriorMarriageBirthReapply(priorAggregation.matchedPriorGifts, input.donor);
   const undeductedPrior = priorUndeductedAmount(
     input.priorGiftsWithin10Years,
     priorAggregation,
     input.deductionInput.donorRelation,
+    appliedPriorMarriageBirth(priorMarriageBirth, input.deductionInput.donorRelation, input.giftDate),
   );
   const deductionResult = calcGiftDeductions(
     input.deductionInput,
@@ -294,6 +299,7 @@ export function calcGiftTaxTwoStream(
     input.giftDate,
     ordinaryNetValue, // 합산 사전증여 P_i 도출용(안분 분자·분모는 합산 후 과세가액 V_i 가중)
     undeductedPrior,
+    priorMarriageBirth,
   );
   const totalDeduction = deductionResult.totalDeduction;
   allBreakdown.push(...deductionResult.breakdown);

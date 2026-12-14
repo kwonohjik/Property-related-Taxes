@@ -39,6 +39,8 @@ import { toDoneeRelationFromGiftDonorRelation } from "@/lib/calc/prior-gift-dedu
 import { exclusionClause } from "@/lib/tax-engine/gift-special-exclusion-gate";
 import { resolveRoundComputedTax } from "@/lib/calc/prior-gift-round-tax";
 import { autoComputePriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
+import { roundMarriageBirthDeduction } from "@/lib/calc/prior-gift-lookup-inheritance";
+import { roundMarriageBirthApplicableRow } from "@/lib/calc/gift-round-marriage-birth";
 import { isValidDonor } from "@/lib/calc/prior-gift-lookup-record";
 import { readSpecialHistory } from "@/lib/calc/prior-gift-lookup-record";
 import { keepOutsideWindow } from "@/lib/calc/prior-gift-lookup-record";
@@ -95,6 +97,12 @@ export interface PriorGiftCandidate {
    * 빼게 한다(2026-12-14 사전증여 리뷰 4번 별건 ②). 일반 행을 만들지 않는 이력은 비운다.
    */
   marriageBirthDeduction?: number;
+  /**
+   * 증여 모드 후보만 — 그 회차에 실제로 공제된 §53의2 혼인·출산 공제(별지 제10호서식 부표 3 ⑨ 재차감용, `roundMarriageBirthDeduction(result)`).
+   * 증여일 2024.1.1. 이후 직계존속 일반 회차에서만 채운다 — 0도 명시한다(공란은 ⑧·⑫가 차단하므로 「공제 없음」을 0으로 옮긴다).
+   * 상속 모드 후보·특례 행·그 밖의 회차는 비운다.
+   */
+  roundMarriageBirthDeduction?: number;
   /** result.computedTax = ⑦ */
   computedTax: number;
   /**
@@ -413,6 +421,10 @@ export function filterPriorGiftCandidates(
           ? result.additionalGenerationSkipSurcharge
           : 0,
       wasGenerationSkip: Boolean(input.isGenerationSkip),
+      ...(makesGeneralRow(result, specialHistory, ordinaryOutsideWindow) &&
+      roundMarriageBirthApplicableRow({ giftDate: inputGiftDate, donor: input.donor as GiftDonorRelation, specialTreatmentType: undefined })
+        ? { roundMarriageBirthDeduction: roundMarriageBirthDeduction(result) }
+        : {}),
       hasInnerPriorGifts,
       ...(droppedSubPriors.length > 0
         ? { droppedSubPriorDates: [...new Set(droppedSubPriors.map((g) => g.giftDate))].sort() }
@@ -512,6 +524,10 @@ export function candidateToPriorGift(
       : {}),
     // 상속: 그 회차에 적용된 §53의2 — 과세표준(roundTaxBase)에 이미 반영. 같은 수증자 다른 회차 1억 한도에서 뺀다(별건 ②)
     ...(options.forInheritance && c.marriageBirthDeduction ? { marriageBirthDeduction: c.marriageBirthDeduction } : {}),
+    // 증여: 그 회차에 실제로 공제된 §53의2 — 이번 증여의 증여재산공제에 다시 뺀다(부표 3 ⑨). 0도 채운다(공란은 ⑧·⑫ 차단)
+    ...(!options.forInheritance && c.roundMarriageBirthDeduction !== undefined
+      ? { roundMarriageBirthDeduction: c.roundMarriageBirthDeduction }
+      : {}),
     donor: c.donor,
     computedTax: c.computedTax, // ⑦
     additionalGenerationSkipSurcharge: c.additionalGenerationSkipSurcharge, // ⑫
@@ -553,6 +569,7 @@ export function candidateToPriorGifts(
       additionalGenerationSkipSurcharge: _surcharge,
       wasGenerationSkip: _skip,
       marriageBirthDeduction: _mb, // §53의2는 일반 행 몫 — 특례 증여에는 없다
+      roundMarriageBirthDeduction: _rmb, // 부표 3 ⑨ 재차감도 일반 행 몫
       ...common
     } = general;
     rows.push({

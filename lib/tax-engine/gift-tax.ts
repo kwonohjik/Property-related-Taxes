@@ -26,7 +26,9 @@ import type {
 import { evaluateAllEstateItems, resolveValuationMethod, COLLATERAL_DEBT_NOTICE } from "./property-valuation";
 import { evaluateExemptions } from "./exemption-evaluator";
 import { calcGiftDeductions } from "./deductions/gift-deductions";
+import { appliedPriorMarriageBirth } from "./deductions/gift-deductions";
 import { priorUndeductedAmount } from "./deductions/gift-prior-undeducted";
+import { computePriorMarriageBirthReapply } from "./deductions/gift-prior-marriage-birth";
 import { calcAppraisalFeeDeduction } from "./deductions/appraisal-fee-deduction";
 import {
   assessGiftPenaltyAndSplit,
@@ -197,10 +199,13 @@ export function calcGiftTax(
   const aggregatedNote = `금번 ${netCurrentGiftValue.toLocaleString("ko-KR")} + 기증여 ${priorAggregation.totalAmount.toLocaleString("ko-KR")}${donorPaidTaxAddition > 0 ? ` + 대납가산 ${donorPaidTaxAddition.toLocaleString("ko-KR")}` : ""}`;
   allBreakdown.push({ label: "10년 합산 증여가액 ③", amount: aggregatedGiftValue, lawRef: GIFT_LAW.TAXABLE_VALUE, note: aggregatedNote });
 
+  // 부표 3 ⑨ — 앞 회차 혼인·출산 공제 재차감액. N(§53 미공제분) 하한에도 같은 값을 더한다.
+  const priorMarriageBirth = computePriorMarriageBirthReapply(priorAggregation.matchedPriorGifts, input.donor);
   const undeductedPrior = priorUndeductedAmount(
     input.priorGiftsWithin10Years,
     priorAggregation,
     input.deductionInput.donorRelation,
+    appliedPriorMarriageBirth(priorMarriageBirth, input.deductionInput.donorRelation, input.giftDate),
   );
 
   // ─────────────────────────────────────────────
@@ -214,6 +219,7 @@ export function calcGiftTax(
         input.giftDate,
         netCurrentGiftValue, // 합산 사전증여 P_i 도출용(안분 분자·분모는 합산 후 과세가액 V_i 가중)
         undeductedPrior,
+        priorMarriageBirth, // 명의신탁 스트림은 공제 없음
       );
   const totalDeduction = deductionResult.totalDeduction;
   allBreakdown.push(...deductionResult.breakdown);

@@ -16,6 +16,8 @@ import { giftPriorSpecialDonorIssue } from "@/lib/calc/special-treatment-relatio
 import { giftPriorSpecialExclusionIssue } from "@/lib/calc/special-treatment-exclusion-rule";
 import type { SpecialExclusionPrior } from "@/lib/tax-engine/gift-special-exclusion-gate";
 import { priorGiftDateIssue } from "@/lib/calc/prior-gift-date-rule";
+import { roundMarriageBirthRowIssue } from "@/lib/calc/gift-round-marriage-birth";
+import { ROUND_MARRIAGE_BIRTH_MISSING_MESSAGE } from "@/lib/calc/gift-round-marriage-birth";
 
 /**
  * 사전증여 회차별 필수 입력·값 범위. 문제가 없으면 null.
@@ -27,6 +29,7 @@ export function priorGiftRowsError(form: GiftSubFormState, exclusionPriors: Read
   // 누락 판정은 ⑫와 같은 술어(`missingPriorRoundInputs`) — 동일인 합산 회차의 ⑤·⑦·⑫는
   // **존재**만 요구한다(공제 범위 안 회차는 실제 0 — 종전 `> 0`은 그 회차를 화면에서 막았다).
   // D2: 조특법 특례(§30의5/6) 회차는 §47 합산 제외 → §47 카드 미노출 → ⑤·⑦ 검증 면제(술어 안).
+  const nomineeGeneral = isNomineeGeneralStreamFiling([...form.giftItems, ...form.stockItems], form.giftDate);
   for (let i = 0; i < form.priorGifts.length; i++) {
     const p = form.priorGifts[i];
     // 증여일 공란·이번 증여일보다 뒤(상증법 §47② 「해당 증여일 전」 — 같은 날은 허용) — ⑫ refineGiftRequiredInputs와 같은 술어·문구
@@ -41,7 +44,7 @@ export function priorGiftRowsError(form: GiftSubFormState, exclusionPriors: Read
     // 조특법 §30의5⑭·§30의6⑦ 창업자금·가업승계 특례 행 공존 — ⑫ refineGiftRequiredInputs와 같은 술어
     const specialExclusion = giftPriorSpecialExclusionIssue(p, exclusionPriors);
     if (specialExclusion) return `사전증여 ${i + 1}: ${specialExclusion}`;
-    const missing = missingPriorRoundInputs(p, form.donor, form.giftDate);
+    const missing = missingPriorRoundInputs(p, form.donor, form.giftDate, nomineeGeneral);
     if (missing.includes("donor")) {
       return `사전증여 ${i + 1}: 증여자를 선택하세요 (§47 합산 그룹 판정).`;
     }
@@ -70,6 +73,12 @@ export function priorGiftRowsError(form: GiftSubFormState, exclusionPriors: Read
     if (missing.includes("additionalGenerationSkipSurcharge")) {
       return `사전증여 ${i + 1}: 세대생략 회차이면 추가 할증세액 ⑫를 입력하세요.`;
     }
+    // 그 회차 혼인·출산 공제액(부표 3 ⑨) — 합산 대상 2024.1.1. 이후 직계존속 회차의 공란은 차단, 0은 통과 (⑫와 같은 술어)
+    if (missing.includes("roundMarriageBirthDeduction")) {
+      return `사전증여 ${i + 1}: ${ROUND_MARRIAGE_BIRTH_MISSING_MESSAGE}`;
+    }
+    const roundMbIssue = roundMarriageBirthRowIssue(p);
+    if (roundMbIssue) return `사전증여 ${i + 1}: ${roundMbIssue}`;
   }
   return null;
 }

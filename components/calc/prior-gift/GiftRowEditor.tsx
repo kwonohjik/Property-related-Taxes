@@ -54,6 +54,8 @@ import { GiftTaxBaseModeBlock } from "@/components/calc/prior-gift/GiftTaxBaseMo
 import { needsSameDonorAnswer } from "@/lib/tax-engine/gift-prior-aggregation";
 import { GiftRowSameDonorBlock } from "@/components/calc/prior-gift/GiftRowSameDonorBlock";
 import { GiftRowMarriageBirthBlock } from "@/components/calc/prior-gift/GiftRowMarriageBirthBlock";
+import { GiftRowRoundMarriageBirthBlock } from "@/components/calc/prior-gift/GiftRowRoundMarriageBirthBlock";
+import { roundMarriageBirthShouldClear } from "@/lib/calc/gift-round-marriage-birth";
 import { MinorAtGiftToggleBlock } from "@/components/calc/prior-gift/MinorAtGiftToggleBlock";
 import { GiftRowBesshiSection } from "@/components/calc/prior-gift/GiftRowBesshiSection";
 import { GiftRowSpecialTypeCard } from "@/components/calc/prior-gift/GiftRowSpecialTypeCard";
@@ -196,7 +198,9 @@ export function GiftRowEditor({
    * 상속 모드는 세액 칸 표지(`priorGiftTaxSource`)를 먼저 본다 — 낡은 자동값을 막는 ⑧이 없다(RO2612 별건 M). 표지 없으면 저장값 추정.
    */
   function handleGiftDateChange(giftDate: string) {
-    const next = { ...gift, giftDate };
+    // 증여일이 2024.1.1. 전이 되면 「그 회차 혼인·출산 공제액」 칸이 사라지므로 같은 onChange에서 비운다(useEffect 미러링 아님)
+    const clearRound = roundMarriageBirthShouldClear({ ...gift, giftDate }) ? { roundMarriageBirthDeduction: undefined } : {};
+    const next = { ...gift, giftDate, ...clearRound };
     const replaceable =
       Boolean(giftDate) &&
       !gift.sourceCalculationId &&
@@ -208,7 +212,7 @@ export function GiftRowEditor({
             : isReplaceablePriorGiftTax(gift.giftTaxPaid, gift.giftAmount ?? 0, gift.doneeRelation) ||
               (siblings !== undefined && gift.giftTaxPaid === autoComputePriorGiftTaxInList(siblings, index))));
     const patch = !replaceable ? {} : showGiftPhaseA ? computeBaseTaxPatch(next) : computeTaxPatch(next);
-    set({ giftDate, ...patch });
+    set({ giftDate, ...clearRound, ...patch });
   }
 
   // ============================================================
@@ -333,6 +337,8 @@ export function GiftRowEditor({
       specialTreatmentType: v === "none" ? undefined : v,
       // 특례 타입 초기화 시 priorSpecialTaxPaid도 초기화
       ...(v === "none" ? { priorSpecialTaxPaid: undefined } : {}),
+      // 특례 행에는 혼인·출산 증여재산공제가 없다(칸이 사라진다) — 같은 onChange에서 비운다
+      ...(v !== "none" ? { roundMarriageBirthDeduction: undefined } : {}),
     };
     // 상속세 모드 — 일반 산식 ↔ 특례 산식이 바뀌므로 기납부 증여세 자동값을 다시 계산한다.
     // 이력 채움 행·직접 입력값은 덮지 않는다 — 바꾸기 전 행으로 판정(수정하면 sourceCalculationId가 지워진다).
@@ -434,11 +440,16 @@ export function GiftRowEditor({
               // 증여자를 「선택」으로 되돌리면 카드가 언마운트되는데 종전엔 `donorDeceasedDate`가
               // `""`로 남아 서버 Zod가 「증여자 사망일을 입력하세요」로 400을 냈다 —
               // 그 날짜를 넣거나 토글을 끌 UI가 화면에 없는 상태로. (IG-139)
+              // 직계존속이 아닌 증여자로 바꾸면 「그 회차 혼인·출산 공제액」 칸이 사라지므로 같은 onChange에서 비운다
+              const clearRound = roundMarriageBirthShouldClear({ ...gift, donor })
+                ? { roundMarriageBirthDeduction: undefined }
+                : {};
               set({
                 donor,
                 sameDonorAsCurrent: undefined,
                 ...(donor ? {} : { donorDeceasedDate: undefined }),
-                ...computeBaseTaxPatch({ ...gift, donor }),
+                ...clearRound,
+                ...computeBaseTaxPatch({ ...gift, donor, ...clearRound }),
               });
             }}
             className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -565,6 +576,18 @@ export function GiftRowEditor({
               : PRIOR_GIFT_NET_AMOUNT_HINT
         }
       />
+
+      {/* 그 회차 혼인·출산 공제액(부표 3 ⑨) — 증여세 모드 전용. 노출 조건(2024.1.1. 이후·직계존속 증여자·비특례)은 블록 안.
+       *  ⑤·⑦ 자동 채움이 이 값을 읽으므로 같은 onChange에서 prefill을 다시 계산한다(userTouchedBaseTax 미터치 시만). */}
+      {showGiftPhaseA && (
+        <GiftRowRoundMarriageBirthBlock
+          gift={gift}
+          set={(patch) => set({ ...patch, ...computeBaseTaxPatch({ ...gift, ...patch }) })}
+          currentDonor={currentDonor}
+          currentGiftDate={currentGiftDate}
+          nomineeAggregation={nomineeAggregation}
+        />
+      )}
 
       {/* ⑤·⑦·§71 — 증여세 모드 전용. D2: 조특법 특례 회차는 §47 합산 제외 → 숨김.
        *  prefill(store commit)·userTouchedBaseTax는 이 Editor가 유지. */}
