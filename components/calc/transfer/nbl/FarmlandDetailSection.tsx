@@ -3,6 +3,7 @@
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { SectionHeader } from "@/components/calc/shared/SectionHeader";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
+import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { BusinessUsePeriodsInput } from "./shared/BusinessUsePeriodsInput";
@@ -117,10 +118,24 @@ export function FarmlandDetailSection({
       <ToggleCard
         tone="sky"
         title="주말농장 (의제자경, 1,000㎡ 미만)"
-        description="주말·체험영농 농지(「농지법」 §6②3호)는 세대원 전부가 소유한 총 면적이 1,000㎡ 미만이어야 합니다(§7③). 이 계산기는 이 농지의 면적만 비교하므로 다른 세대원이 소유한 농지가 있으면 직접 합산해 확인하세요. 양도일이 2022.1.1. 이후이면 이 항목을 켜도 적용하지 않습니다. 다만 2021.5.4. 전에 사업인정고시된 사업의 협의매수·수용이면 종전 규정을 적용하는데(「소득세법 시행령」 부칙 제31659호 제3조②), 이 예외는 반영하지 않으므로 확인 필요입니다."
+        description="주말·체험영농 농지는 세대원 전부가 소유한 총 면적이 1,000㎡ 미만이어야 합니다. 요건과 이 계산기의 처리는 아래 설명을 보세요."
         checked={asset.nblFarmlandIsWeekendFarm}
         onCheckedChange={(v) => onAssetChange({ nblFarmlandIsWeekendFarm: v })}
       />
+      {/* 150자 넘는 설명은 접힘 카드로 둔다(hint-length-policy) — 인쇄 시에는 본문이 자동 노출된다. */}
+      <CollapsibleHintCard tone="sky" summary="주말·체험영농 의제 — 세대원 합산 면적과 종전규정 예외">
+        <ul className="list-disc space-y-1 pl-4">
+          <li>
+            주말·체험영농 농지(「농지법」 §6②3호)는 세대원 전부가 소유한 총 면적이 1,000㎡ 미만이어야 합니다(§7③). 이
+            계산기는 이 농지의 면적만 비교하므로 다른 세대원이 소유한 농지가 있으면 직접 합산해 확인하세요.
+          </li>
+          <li>양도일이 2022.1.1. 이후이면 이 항목을 켜도 적용하지 않습니다.</li>
+          <li>
+            다만 2021.5.4. 전에 사업인정고시된 사업의 협의매수·수용이면 종전 규정을 적용하는데(「소득세법 시행령」 부칙
+            제31659호 제3조②), 이 예외는 반영하지 않으므로 확인 필요입니다.
+          </li>
+        </ul>
+      </CollapsibleHintCard>
 
       {/*
         🔴 종전 제목은 「농지전용 허가·신고 (3년 이내)」였고 허가일 DateInput을 달고 있었다
