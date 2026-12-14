@@ -64,6 +64,7 @@ import { buildSummaryCategory } from "./inheritance-asset-category";
 import { computeLegalShares } from "./inheritance-legal-share";
 import { isForProfitCorporate } from "./inheritance-gift-common";
 import { toCollateralDebtItems } from "./inheritance-collateral-debt";
+import { safeMultiplyThenDivide } from "./tax-utils";
 import type { TaxBracket } from "./types";
 
 /**
@@ -478,7 +479,7 @@ export function calcInheritanceTax(
   //    사용자 결정 "법령 정합" → 할증 미포함 272,874,251로 정정. KoreanLaw 상증령 §3① mst283637.)
   const corporateExemptionLimitDisplay =
     corporateGiftTaxBaseForSummary > 0 && taxBase > 0
-      ? Math.floor((computedTax * corporateGiftTaxBaseForSummary) / taxBase)
+      ? safeMultiplyThenDivide(computedTax, corporateGiftTaxBaseForSummary, taxBase)
       : 0;
   const categoryTotals = (() => {
     const t = { financial: 0, realEstate: 0, stock: 0, other: 0 };

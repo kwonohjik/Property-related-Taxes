@@ -16,6 +16,7 @@ import {
   resolveFormFinancialAssetValue,
 } from "@/lib/calc/financial-deduction-resolver";
 import { deriveCollateralDebts } from "@/lib/tax-engine/inheritance-collateral-debt";
+import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 import { sumCollateralFinancialDebt } from "@/lib/tax-engine/inheritance-collateral-debt";
 import { priorGiftRelationDeductions } from "@/lib/tax-engine/deductions/inheritance-deduction-limit";
 import { calcCorporateStockAdjustedValue } from "@/lib/tax-engine/property-valuation-corporate";
@@ -448,7 +449,7 @@ export function suggestFarmingAssetValue(
       const totalAllocated = item.heirAllocations.reduce((s, a) => s + a.amount, 0);
       itemMortgage =
         totalAllocated > 0
-          ? Math.floor((item.mortgageAmount ?? 0) * (itemValue / totalAllocated))
+          ? safeMultiplyThenDivide(item.mortgageAmount ?? 0, itemValue, totalAllocated) // 비율 먼저 곱하면 1원 과소(2026-12-14)
           : 0;
     }
 

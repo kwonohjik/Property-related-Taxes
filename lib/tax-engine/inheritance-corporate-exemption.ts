@@ -22,6 +22,7 @@
  */
 
 import { TAX_CREDIT } from "./legal-codes";
+import { safeMultiplyThenDivide } from "./tax-utils";
 import type {
   CorporateExemptionResult,
   CalculationStep,
@@ -104,9 +105,8 @@ export function calcCorporateExemption(
   }
 
   // 한도(집계) = floor(산출세액 × 영리법인 과세표준 / 상속세 과세표준)
-  const limit = Math.floor(
-    (totalComputedTax * corporateGiftTaxBase) / totalTaxBase,
-  );
+  //   곱이 2^53을 넘으면 double 곱이 반올림돼 1원 과소 → BigInt 경로(2026-12-14)
+  const limit = safeMultiplyThenDivide(totalComputedTax, corporateGiftTaxBase, totalTaxBase);
 
   // 영리법인 별 명세가 있으면 법인별 독립 면제(⑤_i = Min(법인 증여세, 법인별 한도))의
   //   합계를 집계 면제세액으로 사용한다 (P-5). 법인별 한도는 §3의2② 지분상당액의
@@ -182,9 +182,7 @@ function distributePerCorporate(
 
   return inputs.map((inp) => {
     // 법인별 한도 = 상속세 산출세액을 법인 과세표준으로 안분(§3의2② "상속세 상당액").
-    const perCorporateLimit = Math.floor(
-      (totalComputedTax * inp.taxBase) / totalTaxBase,
-    );
+    const perCorporateLimit = safeMultiplyThenDivide(totalComputedTax, inp.taxBase, totalTaxBase);
     const exemptionAmount = Math.min(inp.computedTax, perCorporateLimit);
     return buildPerCorporateDetail(
       inp.corporateId,

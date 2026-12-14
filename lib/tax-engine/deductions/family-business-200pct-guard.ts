@@ -20,6 +20,7 @@ import type {
 import type { TaxBracket } from "../types";
 import { calcInheritanceDeductions } from "./inheritance-deductions";
 import { calcInheritanceGiftTax } from "../inheritance-gift-common";
+import { safeMultiplyThenDivide } from "../tax-utils";
 
 export interface TaxIfNoFBDArgs {
   /** orchestrator의 deductionInput (familyBusiness 포함 — 본 함수가 제거 후 PASS1 계산) */
@@ -109,7 +110,14 @@ export function computeTaxIfNoFamilyBusinessDeduction(
       ? Math.min(1, heirEstateShare / taxableEstateValue)
       : 0;
 
-  const taxIfNoFBD = Math.floor(computedTaxNoFBD * heirShareRatio);
+  // 비율(double)을 먼저 만들어 곱하면 나누어떨어지는 입력에서 1원 과소 → 곱셈 먼저·BigInt 경로(2026-12-14).
+  //   heirShareRatio는 표시용 echo로만 남긴다.
+  const taxIfNoFBD =
+    taxableEstateValue <= 0
+      ? 0
+      : heirEstateShare >= taxableEstateValue
+        ? computedTaxNoFBD
+        : safeMultiplyThenDivide(computedTaxNoFBD, heirEstateShare, taxableEstateValue);
 
   return {
     taxIfNoFBD,

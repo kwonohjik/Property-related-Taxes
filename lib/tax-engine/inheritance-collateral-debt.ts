@@ -17,6 +17,7 @@ import type {
   DerivedCollateralDebt,
   DebtItem,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { safeMultiplyThenDivide } from "./tax-utils";
 
 /**
  * E-1: 자산 분배(`assetAllocs`, amount 합=평가액)를 담보채무액(`collateralAmount`) 비율로 환산.
@@ -38,7 +39,7 @@ export function scaleAllocations(
     const isLast = i === assetAllocs.length - 1;
     const amount = isLast
       ? collateralAmount - running // 마지막 = 잔액 흡수
-      : Math.floor((collateralAmount * a.amount) / denom);
+      : safeMultiplyThenDivide(collateralAmount, a.amount, denom); // 곱 2^53 초과 시 BigInt(2026-12-14)
     running += amount;
     result.push({ heirId: a.heirId, amount });
   }
