@@ -93,4 +93,35 @@ describe("영리법인 사전증여 — 제척기간 만료 회차는 §28 공�
     );
     expect(r.corporateExemption?.priorGiftCreditByCorporate).toEqual({ msa: 40_000_000 });
   });
+
+  // 2026-12-14 회귀: 결과 요약표 ⑩b 합계(영리법인 한도)가 만료분·§13 기간 밖 증여를 빼지 않아
+  //   법인 열(한도 0)·실제 공제(0)와 어긋났다(만료 1건에 93,259,052 표시).
+  const columnLimitSum = (r: ReturnType<typeof calcInheritanceTax>) =>
+    Object.values(r.heirAllocationResult?.perHeir ?? {}).reduce(
+      (s, row) => s + ((row as { priorGiftCreditLimit?: number }).priorGiftCreditLimit ?? 0),
+      0,
+    );
+
+  it("T-7 요약표 ⑩b 합계 — 만료 증여만 있으면 0 (법인 열과 같다)", () => {
+    expect(barred.summaryTable?.corporateExemptionLimitDisplay).toBe(0);
+    expect(normal.summaryTable?.corporateExemptionLimitDisplay).toBe(columnLimitSum(normal));
+    expect(normal.summaryTable?.corporateExemptionLimitDisplay).toBeGreaterThan(0);
+  });
+
+  it("T-8 요약표 ⑩b 합계 — 일부만 만료면 만료 아닌 회차만 (법인 열과 같다)", () => {
+    const r = calcInheritanceTax(
+      inp(2_000_000_000, [
+        gift(),
+        gift({ giftDate: "2025-05-21", giftAmount: 200_000_000, corporateGiftComputedTax: 20_000_000, giftTaxTimeBarred: true }),
+      ]),
+    );
+    expect(r.summaryTable?.corporateExemptionLimitDisplay).toBe(columnLimitSum(r));
+    expect(r.summaryTable?.corporateExemptionLimitDisplay).toBe(r.corporateExemption?.limit);
+  });
+
+  it("T-9 요약표 ⑩b 합계 — §13 가산 기간(영리법인 5년) 밖 증여는 넣지 않는다", () => {
+    const r = calcInheritanceTax(inp(2_000_000_000, [gift({ giftDate: "2020-05-20" })]));
+    expect(columnLimitSum(r)).toBe(0);
+    expect(r.summaryTable?.corporateExemptionLimitDisplay).toBe(0);
+  });
 });
