@@ -25,7 +25,7 @@ import {
 import { computeResidencePeriods, fallbackResidenceFromDistance, isAdjacencyUnjudgedForLand } from "./residence";
 import { NBL_SEA_ADJACENCY_UNJUDGED_NOTICE } from "../nbl-confirm-notices";
 import { excludeDisqualifiedTaxPeriods } from "./disqualified-tax-periods";
-import { isUrbanForFarmland } from "./urban-area";
+import { isUrbanForFarmland, isUrbanResidentialCommercialIndustrial } from "./urban-area";
 import { isUrbanCriteriaRegion } from "./urban-region-scope";
 import { getOwnershipStart, getOverlappingPeriods, mergeOverlappingPeriods, sumDaysInWindow, threeYearsFrom } from "./utils/period-math";
 import { getPeriodEnd } from "./utils/period-math";
@@ -375,7 +375,8 @@ export function judgeFarmland(
       r, totalOwnershipDays, residencePeriodsUsed: residencePeriods,
     });
   }
-  if (regionScope === undefined) {
+  // 개발제한구역 안이면 도시지역 판정을 하지 않으므로(아래) 지역 열거를 못 가린 사실이 결과에 닿지 않는다 — 경고도 내지 않는다.
+  if (regionScope === undefined && input.isDevelopmentRestrictionZone !== true) {
     warnings.push(
       "토지 소재지의 시·군·구 또는 읍·면 구분이 없어 「소득세법」 §104조의3①1호나목의 지역 열거" +
         "(광역시의 군·읍·면지역 제외)를 판정하지 못했습니다 — 도시지역 판정을 그대로 적용했습니다.",
@@ -383,15 +384,20 @@ export function judgeFarmland(
   }
 
   // ── Step 3-2: 도시지역 밖 농지? ─────────────────────────────────
-  const urban = isUrbanForFarmland(input.zoneType);
+  const urban = isUrbanForFarmland(input.zoneType, input.isDevelopmentRestrictionZone);
   if (!urban) {
-    appliedLaws.push(NBL.CRITERIA);
+    // 용도지역은 주·상·공인데 개발제한구역이라 도시지역에서 빠진 경우 — 사유 문구에 그 근거를 밝힌다(영 §168의8④).
+    const byDevelopmentRestriction =
+      input.isDevelopmentRestrictionZone === true && isUrbanResidentialCommercialIndustrial(input.zoneType);
+    appliedLaws.push(byDevelopmentRestriction ? NBL.FARMLAND_URBAN_ZONE : NBL.CRITERIA);
     steps.push({
       id: "region_urban_outside",
       label: "Step 3-2 지역기준 (도시지역 밖 농지)",
       status: "PASS",
-      detail: "도시지역 외 농지 → 사업용",
-      legalBasis: NBL.MAIN,
+      detail: byDevelopmentRestriction
+        ? "개발제한구역 안의 농지 — 「소득세법 시행령」 제168조의8 제4항은 법 제104조의3 제1항 제1호 나목의 도시지역에서 녹지지역 및 개발제한구역을 제외하므로 도시지역 밖의 농지로 보아 지역기준을 적용하지 않습니다 → 사업용"
+        : "도시지역 외 농지 → 사업용",
+      legalBasis: byDevelopmentRestriction ? NBL.FARMLAND_URBAN_ZONE : NBL.MAIN,
     });
     return buildPass("도시지역 밖 농지 + 사용기준 충족", steps, appliedLaws, warnings, {
       r, totalOwnershipDays, residencePeriodsUsed: residencePeriods,

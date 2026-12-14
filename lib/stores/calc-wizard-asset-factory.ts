@@ -340,6 +340,7 @@ export function makeDefaultAsset(index: number = 1): AssetForm {
     nblUrbanIncorporationDate: "",
     nblIsMetropolitanArea: "",
     nblLandDivision: "",
+    nblIsDevelopmentRestrictionZone: false,
     nblFarmingSelf: false,
     nblDisqualifiedTaxPeriods: "",
     nblFarmerResidenceDistance: "",

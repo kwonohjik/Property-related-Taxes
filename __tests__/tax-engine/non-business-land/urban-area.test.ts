@@ -12,28 +12,28 @@ import {
 
 describe("isUrbanForFarmland — 주·상·공만 (녹지·개발제한 제외)", () => {
   it("일반주거 → 도시지역", () => {
-    expect(isUrbanForFarmland("general_residential")).toBe(true);
+    expect(isUrbanForFarmland("general_residential", undefined)).toBe(true);
   });
   it("상업 → 도시지역", () => {
-    expect(isUrbanForFarmland("commercial")).toBe(true);
+    expect(isUrbanForFarmland("commercial", undefined)).toBe(true);
   });
   it("녹지 → 비도시 (농지 도시지역 아님)", () => {
-    expect(isUrbanForFarmland("green")).toBe(false);
+    expect(isUrbanForFarmland("green", undefined)).toBe(false);
   });
   it("농림 → 비도시", () => {
-    expect(isUrbanForFarmland("agriculture_forest")).toBe(false);
+    expect(isUrbanForFarmland("agriculture_forest", undefined)).toBe(false);
   });
 });
 
 describe("isUrbanForPasture — 2008.2.21 경계", () => {
   it("2008.2.21 이후 + 녹지 → 비도시", () => {
-    expect(isUrbanForPasture("green", new Date("2010-01-01"))).toBe(false);
+    expect(isUrbanForPasture("green", new Date("2010-01-01"), undefined)).toBe(false);
   });
   it("2008.2.21 이전 + 녹지 → 도시지역 (레거시)", () => {
-    expect(isUrbanForPasture("green", new Date("2007-01-01"))).toBe(true);
+    expect(isUrbanForPasture("green", new Date("2007-01-01"), undefined)).toBe(true);
   });
   it("2008.2.21 이후 + 상업 → 도시지역", () => {
-    expect(isUrbanForPasture("commercial", new Date("2020-01-01"))).toBe(true);
+    expect(isUrbanForPasture("commercial", new Date("2020-01-01"), undefined)).toBe(true);
   });
 });
 

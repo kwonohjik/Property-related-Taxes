@@ -8,6 +8,7 @@
 import type { NblJudgmentFormData } from "@/lib/stores/nbl-judgment-form.types";
 import { evaluateUnconditionalExemption, nblAcquisitionDateOf } from "./nbl-unconditional-exemption-status";
 import { nblLandTypeLabel, nblZoneTypeLabel } from "./nbl-judgment-labels";
+import { nblDevelopmentRestrictionZoneOf } from "./nbl-development-restriction-zone";
 import { getOwnershipRatio } from "./transfer-tax-api-asset-basics";
 import { consumesGracePeriods } from "@/lib/tax-engine/non-business-land/land-category";
 import { consumesPeriodJudgmentDate } from "@/lib/tax-engine/non-business-land/land-category";
@@ -52,6 +53,8 @@ export function computeNblJudgmentSummary(form: NblJudgmentFormData): NblJudgmen
 
   push("지목", nblLandTypeLabel(a.nblLandType));
   push("용도지역", nblZoneTypeLabel(a.nblZoneType));
+  // 개발제한구역 — 칸이 보이는 조합에서 켠 경우만 전제로 보인다(꺼짐은 기본값이라 묻지 않은 것과 같다 · ④·⑧과 같은 술어).
+  if (nblDevelopmentRestrictionZoneOf(a)) push("개발제한구역", "안");
 
   // 무조건 사업용 의제 — 선언이 아니라 엔진 실제 판정. 양도일이 없으면 판정할 수 없으니 묻지 않는다.
   const exempt = !!form.transferDate && evaluateUnconditionalExemption(a, form.transferDate).isExempt;

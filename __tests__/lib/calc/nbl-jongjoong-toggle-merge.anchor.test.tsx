@@ -52,7 +52,7 @@ describe("배지 — 지목·도시지역에 따른 근거 조문", () => {
     ["pasture", "general_residential", "소득령 §168의10②2호", "소득세법시행령 §168조의10"],
     ["", "", "소득령 §168의8③6호 등", "소득세법시행령 §168조의8"],
   ] as const)("%s · %s → %s", (nblLandType, nblZoneType, label, legalBasis) => {
-    expect(jongjoongLegalBadge({ nblLandType, nblZoneType })).toEqual({ label, legalBasis });
+    expect(jongjoongLegalBadge({ nblLandType, nblZoneType, nblExemptAncestor8YearFarming: false, nblIsDevelopmentRestrictionZone: false })).toEqual({ label, legalBasis });
   });
 
   it.each([

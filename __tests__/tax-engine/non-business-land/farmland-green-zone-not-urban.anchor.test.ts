@@ -6,7 +6,7 @@
  * 같은 입력에서 용도지역만 주거지역으로 바꾸면 편입유예 경과로 비사업용이 되므로,
  * 짝(긍정·부정)으로 녹지 제외가 결과를 가른다는 것을 고정한다.
  *
- * 개발제한구역은 용도지역이 아니라 용도구역이라 `ZoneType`에 없다 — 이 anchor 범위 밖이다.
+ * 개발제한구역은 용도지역이 아니라 용도구역이라 `ZoneType`에 없다 — 별도 입력으로 받는다(`development-restriction-zone-not-urban.anchor.test.ts`).
  */
 import { describe, it, expect } from "vitest";
 import { judgeFarmland } from "@/lib/tax-engine/non-business-land/farmland";
@@ -49,7 +49,7 @@ describe("[GREEN-1] 농지 도시지역 판정 leaf — 주·상·공만 도시�
   it.each<ZoneType>(["green", "conservation_green", "management", "agriculture_forest", "natural_env"])(
     "%s → 도시지역 아님",
     (zone) => {
-      expect(isUrbanForFarmland(zone)).toBe(false);
+      expect(isUrbanForFarmland(zone, undefined)).toBe(false);
     },
   );
 
@@ -57,7 +57,7 @@ describe("[GREEN-1] 농지 도시지역 판정 leaf — 주·상·공만 도시�
   it.each<ZoneType>(["residential", "exclusive_residential", "general_residential", "semi_residential", "commercial", "industrial"])(
     "%s → 도시지역",
     (zone) => {
-      expect(isUrbanForFarmland(zone)).toBe(true);
+      expect(isUrbanForFarmland(zone, undefined)).toBe(true);
     },
   );
 });

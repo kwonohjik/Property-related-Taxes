@@ -15,7 +15,7 @@ import type {
   NonBusinessLandInput,
   UnconditionalExemptionReason,
 } from "./types";
-import { isUrbanForFarmland } from "./urban-area";
+import { isUrbanForFarmland, isUrbanResidentialCommercialIndustrial } from "./urban-area";
 import { NBL } from "../legal-codes/transfer-nbl";
 
 export interface UnconditionalExemptionResult {
@@ -71,13 +71,16 @@ export function checkUnconditionalExemption(
 
   // ③1의2호: 직계존속·배우자 8년 재촌자경 상속·증여 (양도 당시 도시지역 제외)
   if (u.isAncestor8YearFarming && isAgriLike) {
-    // 양도 당시 도시지역(주·상·공) 이면 의제 제외 (단, 녹지·개발제한 제외 = 녹지면 OK)
-    const atUrban = isUrbanForFarmland(input.zoneType);
+    // 양도 당시 도시지역(주·상·공) 이면 의제 제외 — 단서가 「녹지지역 및 개발제한구역은 제외한다」이므로 녹지·개발제한구역이면 의제 성립
+    const atUrban = isUrbanForFarmland(input.zoneType, input.isDevelopmentRestrictionZone);
     if (!atUrban) {
       return {
         isExempt: true,
         reason: "ancestor_8year_farming",
-        detail: "직계존속·배우자 8년 이상 재촌·자경(축산) 상속·증여",
+        detail:
+          input.isDevelopmentRestrictionZone === true && isUrbanResidentialCommercialIndustrial(input.zoneType)
+            ? "직계존속·배우자 8년 이상 재촌·자경(축산) 상속·증여 — 양도 당시 개발제한구역 안의 토지는 단서의 도시지역에서 제외됩니다"
+            : "직계존속·배우자 8년 이상 재촌·자경(축산) 상속·증여",
         legalBasis: NBL.UNCONDITIONAL_ANCESTOR,
       };
     }
@@ -114,7 +117,7 @@ export function checkUnconditionalExemption(
    * 가목(종중)은 아래 종중 분기가 도시지역 농지일 때 이 조문으로 인용한다 — 종중 소유는 지목·도시지역과 관계없이 사업용이고
    * 근거만 갈리므로 선언을 하나로 받는다(계획서 `docs/00-pm/nbl-jongjoong-toggle-merge.plan.md`).
    */
-  if (categoryGroup === "farmland" && isUrbanForFarmland(input.zoneType)) {
+  if (categoryGroup === "farmland" && isUrbanForFarmland(input.zoneType, input.isDevelopmentRestrictionZone)) {
     if (u.inheritanceDate && transferDate <= addYears(u.inheritanceDate, 5)) {
       return {
         isExempt: true,
@@ -166,7 +169,7 @@ export function checkUnconditionalExemption(
   if (u.isJongjoongOwned && u.jongjoongAcquisitionDate && isAgriLike) {
     if (u.jongjoongAcquisitionDate <= JONGJOONG_CUTOFF) {
       const acquired = u.jongjoongAcquisitionDate.toISOString().slice(0, 10);
-      if (categoryGroup === "farmland" && isUrbanForFarmland(input.zoneType)) {
+      if (categoryGroup === "farmland" && isUrbanForFarmland(input.zoneType, input.isDevelopmentRestrictionZone)) {
         return {
           isExempt: true,
           reason: "jongjoong_or_inherit_urban_farmland",

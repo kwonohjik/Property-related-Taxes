@@ -14,6 +14,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
+import { DevelopmentRestrictionZoneField } from "./shared/DevelopmentRestrictionZoneField";
+import { showsDevelopmentRestrictionZoneField } from "@/lib/calc/nbl-development-restriction-zone";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { SigunguSelect } from "./shared/SigunguSelect";
 import { extractSidoSigunguName } from "@/lib/calc/address-sigungu-name";
@@ -205,6 +207,13 @@ export function NblSectionContainer({
             </Select>
           </FieldCard>
         </div>
+
+        {/* 개발제한구역 — 용도지역(주·상·공)과 겹칠 때만 도시지역 판정을 바꾼다. 보이는 조합은 엔진 술어 한 곳(계산 순서 = 화면 순서: 용도지역 → 개발제한구역 → 소재지). */}
+        {showsDevelopmentRestrictionZoneField(asset) && (
+          <FieldCard field="nblIsDevelopmentRestrictionZone" label="개발제한구역">
+            <DevelopmentRestrictionZoneField asset={asset} onAssetChange={onAssetChange} />
+          </FieldCard>
+        )}
 
         {/*
           3. 소재지·재촌 — 농지·임야·목장 공통 블록이지만 **안의 요소는 지목별로 갈린다**.
