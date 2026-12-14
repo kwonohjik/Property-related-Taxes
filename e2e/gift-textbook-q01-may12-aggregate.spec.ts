@@ -66,6 +66,7 @@ test("교재 회계사10 문제01 — 5/12 아버지 상가 증여: 어머니분
   const taxBase = prior.getByRole("textbox", { name: "과세표준 ⑤" });
   const computedTax = prior.getByRole("textbox", { name: "산출세액 ⑦" });
   // 자동 채움 값(300M − 공제 5천만 기준)을 교재 값(공제 35M 기준)으로 덮어쓴다
+  await taxBase.click(); // 혼인·출산 칸 입력으로 포커스가 떠났다 — 포커스 시 raw 표시(콤마 없음)로 돌린 뒤 비교
   await expect(taxBase).toHaveValue("250000000");
   await fillAndVerify(taxBase, "265000000");
   await computedTax.click(); // 포커스 전환 재렌더(콤마 → raw) 완료 후 입력
