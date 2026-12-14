@@ -23,6 +23,7 @@
 
 import { TAX_CREDIT } from "./legal-codes";
 import { safeMultiplyThenDivide } from "./tax-utils";
+import { applyRatio } from "./tax-utils";
 import type {
   CorporateExemptionResult,
   CalculationStep,
@@ -208,7 +209,8 @@ export function buildPerCorporateDetail(
   const shareholderPayments: ShareholderPaymentDetail[] = shareholders.map((sh) => ({
     shareholderId: sh.id,
     shareRatio: sh.shareRatio,
-    paymentAmount: Math.floor(residualForShareholders * sh.shareRatio),
+    // 지분율은 화면 parseFloat(%)/100 double — 직접 곱하면 90,000 × 0.35 = 31,499.99…로 1원 과소 → 십진 분수 복원(2026-12-14)
+    paymentAmount: applyRatio(residualForShareholders, sh.shareRatio),
   }));
   return {
     corporateId,

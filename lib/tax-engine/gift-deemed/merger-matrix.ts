@@ -16,6 +16,21 @@ import type { DeemedGiftResult, MergerInput, MergerMatrix } from "./types";
 
 const ABSOLUTE_THRESHOLD = 300_000_000;
 
+/**
+ * 자기증여 = 이익 × (d × O) ÷ (k × U), 원 미만 반올림(safeMulDivRound와 같은 round-half-up).
+ * 주식수 곱 d × O·k × U를 double로 먼저 만들면 2^53을 넘을 때 곱이 반올림돼 ±1원 어긋났다(2026-12-14) →
+ * 모두 정수면 세 인수 곱을 BigInt로 계산. 정수가 아니면(⑫가 소수 주식수를 막지 않음) 종전 경로.
+ */
+function selfGiftRoundHalfUp(gain: number, d: number, overTotal: number, k: number, underTotal: number): number {
+  if (![gain, d, overTotal, k, underTotal].every(Number.isInteger)) {
+    return safeMulDivRound(gain, d * overTotal, k * underTotal);
+  }
+  const numer = BigInt(gain) * BigInt(d) * BigInt(overTotal);
+  const denom = BigInt(k) * BigInt(underTotal);
+  const q = numer / denom;
+  return Number((numer - q * denom) * 2n >= denom ? q + 1n : q);
+}
+
 export function calcMergerMatrix(input: MergerInput): DeemedGiftResult {
   const sh = input.shareholders!;
   const { mergedSharePrice: merged, computedSimpleAvg } = resolveMergedPrice(input);
@@ -43,7 +58,7 @@ export function calcMergerMatrix(input: MergerInput): DeemedGiftResult {
     const donorSelf = sh.undervalued.find((u) => isSameMergerShareholder(k.id, u.id));
     const selfGift =
       donorSelf && k.shares > 0 && underTotal > 0
-        ? safeMulDivRound(grossGain, donorSelf.shares * overTotal, k.shares * underTotal)
+        ? selfGiftRoundHalfUp(grossGain, donorSelf.shares, overTotal, k.shares, underTotal)
         : 0;
     const afterSelf = Math.max(0, grossGain - selfGift);
 
