@@ -110,6 +110,17 @@ export function calcLinearInterpolationTax(
 // ============================================================
 
 /**
+ * §11①2호 단서 「대통령령으로 정하는 비영리사업자」(시행령 §22) 해당 여부.
+ * 취득자가 비영리법인이고 사용자가 시행령 §22 해당을 선택한 경우만 — 다른 취득자의 남은 선택은 무시한다.
+ */
+export function isNonprofitBusinessOperatorInput(input: {
+  acquiredBy?: string;
+  isNonprofitBusinessOperator?: boolean;
+}): boolean {
+  return input.acquiredBy === "nonprofit" && input.isNonprofitBusinessOperator === true;
+}
+
+/**
  * 물건종류 × 취득원인 조합으로 기본세율 결정
  *
  * @returns 기본세율 (소수, 예: 0.03 = 3%)
@@ -124,6 +135,11 @@ export function getBasicRate(
      * 판정은 `acquisition-housing-rate-era.ts`.
      */
     pre16855HousingRate?: boolean;
+    /**
+     * 「지방세법 시행령」 §22 비영리사업자의 상속 외 무상취득 — 1천분의 28(§11①2호 단서).
+     * 판정은 `isNonprofitBusinessOperatorInput`.
+     */
+    nonprofitBusinessOperator?: boolean;
   }
 ): {
   rate: number;
@@ -148,10 +164,13 @@ export function getBasicRate(
     return { rate: 0.023, isLinearInterpolation: false, legalBasis: ACQUISITION.BASIC_RATE }; // 농지 상속 2.3%
   }
 
-  // ── 증여·기부 ──
+  // ── 증여·기부 (§11①2호 — 상속 외 무상취득) ──
   if (acquisitionCause === "gift" || acquisitionCause === "donation") {
-    const rate = propertyType === "housing" ? 0.035 : 0.035; // 3.5%
-    return { rate, isLinearInterpolation: false, legalBasis: ACQUISITION.BASIC_RATE };
+    // 단서: 대통령령(시행령 §22)으로 정하는 비영리사업자의 취득은 1천분의 28
+    if (opts?.nonprofitBusinessOperator) {
+      return { rate: 0.028, isLinearInterpolation: false, legalBasis: ACQUISITION.NONPROFIT_GRATUITOUS_RATE };
+    }
+    return { rate: 0.035, isLinearInterpolation: false, legalBasis: ACQUISITION.BASIC_RATE }; // 3.5%
   }
 
   // ── 원시취득 ──
@@ -243,6 +262,8 @@ interface RateDecisionInput {
   surchargeRate?: number;
   /** 종전 §11①8호(6억 초과 9억 이하 2%) — `acquisition-housing-rate-era.ts` */
   pre16855HousingRate?: boolean;
+  /** §11①2호 단서 비영리사업자(시행령 §22) — `isNonprofitBusinessOperatorInput` */
+  nonprofitBusinessOperator?: boolean;
 }
 
 /**
@@ -270,7 +291,7 @@ export function decideTaxRate(input: RateDecisionInput): TaxRateDecision {
     propertyType,
     acquisitionCause,
     input.rateBasisValue ?? acquisitionValue,
-    { pre16855HousingRate: input.pre16855HousingRate }
+    { pre16855HousingRate: input.pre16855HousingRate, nonprofitBusinessOperator: input.nonprofitBusinessOperator }
   );
 
   return {
@@ -604,7 +625,7 @@ export function calcTaxWithAdditional(
  * 부담부증여: 유상 부분과 무상 부분 세액을 각각 계산
  *
  * 유상 부분(채무액) → 매매세율 적용
- * 무상 부분(초과분) → 증여세율(3.5%) 적용
+ * 무상 부분(초과분) → §11①2호 표준세율(3.5% · 비영리사업자 2.8%) 적용
  */
 export function calcBurdenedGiftTax(
   onerousTaxBase: number,
@@ -618,6 +639,8 @@ export function calcBurdenedGiftTax(
     gratuitousRate?: number;
     /** 유상분 표준세율에 종전 §11①8호(6억 초과 9억 이하 2%) — 2020.1.1. 전 취득 */
     pre16855HousingRate?: boolean;
+    /** 무상분 표준세율에 §11①2호 단서(비영리사업자 2.8%) — `isNonprofitBusinessOperatorInput` */
+    nonprofitBusinessOperator?: boolean;
   }
 ): {
   onerousTax: number;
@@ -649,8 +672,12 @@ export function calcBurdenedGiftTax(
     }
   }
 
-  // 무상 부분: 증여 중과세율(§13의2②)이 있으면 그 세율, 없으면 증여 3.5%
-  const gratuitousRate = surchargeRates?.gratuitousRate ?? 0.035;
+  // 무상 부분: 증여 중과세율(§13의2②)이 있으면 그 세율, 없으면 §11①2호 표준세율(3.5% · 비영리사업자 2.8%)
+  const gratuitousRate =
+    surchargeRates?.gratuitousRate ??
+    getBasicRate(propertyType, "gift", acquisitionValue, {
+      nonprofitBusinessOperator: surchargeRates?.nonprofitBusinessOperator,
+    }).rate;
   const gratuitousTax = applyRate(gratuitousTaxBase, gratuitousRate);
 
   return { onerousTax, gratuitousTax, onerousRate, gratuitousRate };

@@ -62,6 +62,13 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    /** acquisition.ts `NONPROFIT_GRATUITOUS_RATE` — 비영리사업자 상속 외 무상취득 2.8%(MST 282559 실독 2026-12-14) */
+    id: "ACQUISITION.NONPROFIT_GRATUITOUS_RATE",
+    citation: "지방세법 §11①2호 단서",
+    keywords: ["제1호 외의 무상취득: 1천분의 35", "대통령령으로 정하는 비영리사업자의 취득은 1천분의 28로 한다"],
+    keywordMode: "ALL",
+  },
+  {
     id: "ACQUISITION.TAX_BASE_GRATUITOUS",
     citation: "지방세법 §10의2",
     keywords: ["무상취득", "시가인정액", "상속에 따른 무상취득", "시가불인정 감정기관"],

@@ -12,6 +12,7 @@ import { WizardSidebar } from "@/components/calc/shared/WizardSidebar";
 import type { WizardSidebarStep, WizardSidebarSummaryItem } from "@/components/calc/shared/WizardSidebar";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { linearInterpolationRate, getBasicRate } from "@/lib/tax-engine/acquisition-tax-rate";
+import { isNonprofitBusinessOperatorInput } from "@/lib/tax-engine/acquisition-tax-rate";
 import { housingShareRateBasis } from "@/lib/tax-engine/acquisition-tax-rate";
 import { SURCHARGE_RATES } from "@/lib/tax-engine/acquisition-surcharge/multi-house";
 import { isCorporateHouseAcquirer } from "@/lib/tax-engine/acquisition-surcharge/multi-house";
@@ -125,6 +126,7 @@ function estimateNonHousingRateLabel(form: FormState, acqValue: number): string 
     form.propertyType as PropertyObjectType,
     form.acquisitionCause as AcquisitionCause,
     acqValue,
+    { nonprofitBusinessOperator: isNonprofitBusinessOperatorInput(form) },
   );
   return pct(rate);
 }

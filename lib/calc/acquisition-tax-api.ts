@@ -305,6 +305,9 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
   // 특수관계인 토글은 유상거래 화면에서만 보인다(Step1) — 증여로 바꾼 뒤 남은 값은 보내지 않는다
   if (form.isRelatedParty && !isGift && form.acquisitionCause !== "donation") body.isRelatedParty = true;
 
+  // 시행령 §22 비영리사업자(§11①2호 단서 2.8%) — 비영리법인 선택 시만 보인다(Step0). 다른 취득자로 바꾼 뒤 남은 값은 보내지 않는다
+  if (form.acquiredBy === "nonprofit" && form.isNonprofitBusinessOperator) body.isNonprofitBusinessOperator = true;
+
   // ─── 주택 관련 ───
   if (isHousing) {
     // 전용면적 (소수점 허용 — areaSqm은 DecimalInput 값)

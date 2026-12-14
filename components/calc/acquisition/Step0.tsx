@@ -124,6 +124,17 @@ export function Step0({
           ]}
         />
         {form.acquiredBy === "nonprofit" && (
+          <ToggleCard
+            tone="violet"
+            size="sm"
+            data-testid="acq-nonprofit-business-operator-toggle"
+            title="대통령령으로 정하는 비영리사업자에 해당"
+            description={`종교·제사 단체, 학교·외국교육기관 경영자·평생교육단체, 사회복지법인(지방세특례제한법상 사회복지법인등 포함), 정당만 해당합니다. 켜면 증여·기부(부담부증여의 무상분 포함) 표준세율이 1천분의 35 대신 1천분의 28입니다(${ACQUISITION.NONPROFIT_GRATUITOUS_RATE} · ${ACQUISITION.NONPROFIT_BUSINESS_SCOPE}). 해당 여부를 모르면 끄세요.`}
+            checked={form.isNonprofitBusinessOperator}
+            onCheckedChange={(v) => set("isNonprofitBusinessOperator", v)}
+          />
+        )}
+        {form.acquiredBy === "nonprofit" && (
           <p className="text-xs text-muted-foreground">
             종교단체·향교가 종교행위·제사 사업에 직접 사용하려고 취득하는 부동산의 취득세 면제({ACQUISITION.RELIGIOUS_ORG_EXEMPTION})
             등 비영리법인 감면은 이 계산기는 반영하지 않습니다 — 감면 해당 여부는 확인 필요합니다.

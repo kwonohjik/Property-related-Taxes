@@ -389,6 +389,7 @@ export const acquisitionTaxInputSchema = z.object({
 
   // ─── 취득자 정보 ───
   acquiredBy: acquirerTypeSchema,
+  isNonprofitBusinessOperator: z.boolean().optional(),
   isRelatedParty: z.boolean().optional(),
 
   // ─── 주택 관련 ───

@@ -8,6 +8,7 @@
 
 import type { AcquisitionTaxInput, BurdenedGiftBreakdown } from "./types/acquisition.types";
 import { calcBurdenedGiftTax, calcTaxWithAdditional, getBasicRate, SURCHARGE_BASE_STANDARD_RATE, type AdditionalTaxResult } from "./acquisition-tax-rate";
+import { isNonprofitBusinessOperatorInput } from "./acquisition-tax-rate";
 import {
   assessMultiHouseSurcharge,
   assessGiftSurcharge,
@@ -64,12 +65,14 @@ export function computeBurdenedGiftResult(
   const pre17473 = input.propertyType === "housing" && isBeforeSurcharge17473(acquisitionDate);
   // 유상분 표준세율 — 2020.1.1. 전 취득이면 종전 §11①8호(6억 초과 9억 이하 2%, 법률 제16855호 부칙 제3조)
   const pre16855HousingRate = input.propertyType === "housing" && isPre16855HousingRateDate(acquisitionDate);
+  // 무상분 표준세율 — §11①2호 단서 비영리사업자(시행령 §22)면 2.8%
+  const nonprofitBusinessOperator = isNonprofitBusinessOperatorInput(input);
   if (pre17473 && input.acquiredBy !== "individual" && isCorpMetro) {
     onerousPre17473CorpRate =
       getBasicRate(input.propertyType, "purchase", taxBase, { pre16855HousingRate }).rate + ACQUISITION_CONST.HEAVY_TAX_BASE_RATE * 2;
     gratuitousPre17473CorpRate = Math.max(
       0,
-      getBasicRate(input.propertyType, "gift", taxBase).rate * ACQUISITION_CONST.METRO_CORP_MULTIPLIER -
+      getBasicRate(input.propertyType, "gift", taxBase, { nonprofitBusinessOperator }).rate * ACQUISITION_CONST.METRO_CORP_MULTIPLIER -
         ACQUISITION_CONST.METRO_CORP_DEDUCTION
     );
   } else if (pre17473) {
@@ -138,6 +141,7 @@ export function computeBurdenedGiftResult(
     onerousRate: onerousSurchargeRate ?? onerousPre17473FourHouseRate ?? onerousPre17473CorpRate,
     gratuitousRate: gratuitousSurchargeRate ?? gratuitousPre17473CorpRate,
     pre16855HousingRate,
+    nonprofitBusinessOperator,
   });
   const onerousCorpSurcharged = onerousPre17473CorpRate !== undefined;
   const gratuitousCorpSurcharged = gratuitousPre17473CorpRate !== undefined;
@@ -179,7 +183,7 @@ export function computeBurdenedGiftResult(
         gratuitousSurchargeRate !== undefined
           ? SURCHARGE_BASE_STANDARD_RATE
           : gratuitousCorpSurcharged
-          ? getBasicRate(input.propertyType, "gift", taxBase).rate
+          ? getBasicRate(input.propertyType, "gift", taxBase, { nonprofitBusinessOperator }).rate
           : bg.gratuitousRate,
     }
   );
