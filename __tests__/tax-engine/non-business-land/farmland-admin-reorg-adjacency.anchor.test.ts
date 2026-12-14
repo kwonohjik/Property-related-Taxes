@@ -15,6 +15,7 @@ import { mapAssetToNblInput } from "@/lib/tax-engine/non-business-land/form-mapp
 import { judgeNonBusinessLand } from "@/lib/tax-engine/non-business-land/engine";
 import { DEFAULT_NON_BUSINESS_LAND_RULES } from "@/lib/tax-engine/non-business-land/types";
 import { toOptionalDate } from "@/lib/api/date-coerce";
+import { NBL_SEA_ADJACENCY_UNJUDGED_NOTICE } from "@/lib/tax-engine/nbl-confirm-notices";
 
 const SEOHAE = "28275";
 const GIMPO = "41570";
@@ -118,6 +119,19 @@ describe("[REORG-JUDGE] 엔진 — 재촌 기간이 늘어 판정이 갈린다",
     });
     expect(r.residenceMatch?.matchType).toBe("adjacent");
     expect(r.residenceMatch?.byReorg).toBeUndefined();
+  });
+
+  it("J-5 영종구(현행 연접 목록이 빈 도서) — 확장으로 목록이 차도 해상경계선 미판정 고지는 현행 기준으로 유지된다", () => {
+    const input = map({
+      nblLandSigunguCode: "28155", // 영종구
+      nblResidenceHistories: [
+        { sigunguCode: "11110", sigunguName: "서울 종로구", startDate: "2015-01-01", endDate: "2026-06-30", hasResidentRegistration: true },
+      ],
+    });
+    expect(input.adjacentSigunguCodes).toContain("28125"); // 경작개시 당시 연접(제물포구 — 블록 안쪽)으로 목록은 찼다
+    const r = judgeNonBusinessLand(input, DEFAULT_NON_BUSINESS_LAND_RULES);
+    expect(r.isNonBusinessLand).toBe(true);
+    expect(r.warnings).toContain(NBL_SEA_ADJACENCY_UNJUDGED_NOTICE);
   });
 
   it("J-3 현행 연접(검단구 거주)은 개편 덕분이 아니므로 byReorg를 달지 않는다", () => {
