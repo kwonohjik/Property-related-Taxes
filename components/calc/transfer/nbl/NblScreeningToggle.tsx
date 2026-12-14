@@ -48,6 +48,10 @@ export function NblScreeningToggle({ asset, onChange, transferDate, idSuffix }: 
           <li>• 토지 소재지와 <strong>연접한 시·군·구</strong>에 거주</li>
           <li>• 토지 소재지와 거주지 사이 <strong>직선거리 30km 이내</strong></li>
         </ul>
+        <p className="text-caption" data-testid="nbl-farmland-reorg-note">
+          농지는 경작을 시작할 당시 연접이었던 지역이 이후 행정구역 개편으로 연접하지 않게 되어도 연접한 것으로 봅니다(소득세법 시행령 §153③ 본문 괄호).
+          현재 자동으로 반영하는 개편은 인천 구 재편(2026.7.1.)뿐이니, 그 밖의 개편은 직접 확인해 주세요.
+        </p>
         <p className="text-muted-foreground text-micro mt-1">
           소득세법 시행령 §168조의8 — 정밀 판정을 원하시면 세무사 확인 권장
         </p>

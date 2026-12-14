@@ -45,6 +45,8 @@ const AUDITED_FILES = [
   "lib/tax-engine/transfer-reductions/new-99-4-size.ts",
   // §155⑯ 판정 단위 — 전남광주통합특별시 안 옛 광주 5개 자치구(동·서·남·북·광산) — 리뷰 E-1(2026-11-12)
   "lib/geo/relocation-region-unit.ts",
+  // 농지 재촌 — 경작개시 당시 연접(인천 2026.7.1. 재편 승계 블록: 서해·검단 / 제물포·영종) — 계획서 nbl-farmland-admin-reorg-adjacency
+  "lib/geo/admin-reorg-adjacency.ts",
 ] as const;
 
 /**

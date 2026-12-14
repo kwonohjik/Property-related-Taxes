@@ -288,6 +288,11 @@ export interface NonBusinessLandInput {
   landLocation?: LocationInfo;
   ownerLocation?: LocationInfo;
   adjacentSigunguCodes?: string[];
+  /**
+   * `adjacentSigunguCodes` 중 **경작개시 당시에만** 연접이었던 지역(행정구역 개편으로 현행 연접에서 빠진 것) — 결과 echo 전용(판정 무영향).
+   * 소령 §153③ 본문 괄호 · 집행기준 104의3-168의8-4. 농지만 채운다.
+   */
+  reorgAdjacentSigunguCodes?: string[];
   farmlandDeeming?: FarmlandDeemingInput;
 
   // 임야
@@ -505,6 +510,8 @@ export interface NonBusinessLandJudgment {
     matchType: "same" | "adjacent" | "within_30km";
     distanceKm?: number;
     landCategory?: "farmland" | "forest";
+    /** 연접 인정이 「경작개시 당시 행정구역」 덕분일 때만 true(현행 연접으로는 안 닿음). */
+    byReorg?: boolean;
   };
 }
 

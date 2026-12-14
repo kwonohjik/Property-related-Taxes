@@ -22,6 +22,8 @@ export interface ComputeResidenceOptions {
   requireResidentRegistration?: boolean;
   /** 연접 시·군·구 코드 목록 (외부 GIS 서비스가 주입) */
   adjacentSigunguCodes?: string[];
+  /** 그중 경작개시 당시에만 연접이었던 지역(개편으로 현행 연접에서 빠짐) — echo 전용. */
+  reorgAdjacentSigunguCodes?: string[];
   /** 재촌 허용 거리 (km). 기본 30 */
   distanceLimitKm?: number;
 }
@@ -33,6 +35,8 @@ export type ResidenceMatchType = "same" | "adjacent" | "within_30km";
 export interface ResidenceMatchSummary {
   matchType: ResidenceMatchType;
   distanceKm?: number;
+  /** 연접 인정이 경작개시 당시 행정구역 덕분일 때 true(소령 §153③ 본문 괄호). */
+  byReorg?: boolean;
 }
 
 /**
@@ -44,6 +48,7 @@ function matchHistoryResidence(
   landLocation: LocationInfo | undefined,
   adjacent: string[],
   distanceLimitKm: number,
+  reorgOnly: readonly string[] = [],
 ): ResidenceMatchSummary | null {
   if (!landLocation) return null;
 
@@ -60,7 +65,8 @@ function matchHistoryResidence(
   // 2. 연접 시·군·구 (§153③2호) — 주입 목록도 단위 코드로 접어 비교한다.
   //    호출부는 `resolveAdjacentUnitCodes`로 형제 구 인접을 union해 넘긴다(매트릭스가 구 단위라서).
   if (historyUnit && adjacent.some((c) => resolveSigunguUnitCode(c) === historyUnit)) {
-    return { matchType: "adjacent" };
+    const byReorg = reorgOnly.some((c) => resolveSigunguUnitCode(c) === historyUnit);
+    return byReorg ? { matchType: "adjacent", byReorg: true } : { matchType: "adjacent" };
   }
 
   // 3. 직선거리 30km 이내 (§153③3호) — 농지·거주지 좌표 모두 있을 때 haversine.
@@ -107,6 +113,7 @@ export function computeResidenceMatchSummary(
   const {
     requireResidentRegistration = false,
     adjacentSigunguCodes = [],
+    reorgAdjacentSigunguCodes = [],
     distanceLimitKm = 30,
   } = options;
   const rank: Record<ResidenceMatchType, number> = { same: 3, adjacent: 2, within_30km: 1 };
@@ -115,11 +122,13 @@ export function computeResidenceMatchSummary(
   for (const h of histories) {
     if (requireResidentRegistration && !h.hasResidentRegistration) continue;
     if (h.endDate <= h.startDate) continue;
-    const m = matchHistoryResidence(h, landLocation, adjacentSigunguCodes, distanceLimitKm);
+    const m = matchHistoryResidence(h, landLocation, adjacentSigunguCodes, distanceLimitKm, reorgAdjacentSigunguCodes);
     if (!m) continue;
     if (
       !best ||
       rank[m.matchType] > rank[best.matchType] ||
+      // 같은 연접이면 현행 연접(개편 덕분이 아닌 쪽)을 근거로 보인다 — 근거 라벨이 이력 순서에 좌우되지 않게
+      (m.matchType === "adjacent" && best.matchType === "adjacent" && best.byReorg === true && m.byReorg !== true) ||
       (m.matchType === "within_30km" &&
         best.matchType === "within_30km" &&
         (m.distanceKm ?? Infinity) < (best.distanceKm ?? Infinity))

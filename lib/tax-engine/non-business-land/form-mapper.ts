@@ -25,10 +25,12 @@ import { consumesUrbanIncorporationDate } from "./land-category";
 import { housePriorNeedsMetropolitan } from "./house-prior-scope";
 import { parseTaxPeriodYears } from "./disqualified-tax-periods";
 import { lookupSigungu } from "@/lib/korean-law/sigungu-codes";
+import { resolveAdjacentUnitCodesAsOf } from "@/lib/geo/admin-reorg-adjacency";
 import { resolveAdjacentUnitCodes } from "@/lib/geo/sigungu-unit";
 import {
   asString, asBool, asArray,
   mapBusinessUsePeriods,
+  earliestStart,
   buildUnconditionalExemption,
   hasDeclaredUnconditionalExemption,
   buildFarmlandDeeming,
@@ -97,21 +99,24 @@ export function mapAssetToNblInput(
           ...(hasLandCoord ? { lat: landLat, lng: landLng } : {}),
         }
       : undefined;
-  const adjacentSigunguCodes: string[] | undefined = landSigunguCode
-    ? resolveAdjacentUnitCodes(
-        landSigunguCode,
-        (code) => lookupSigungu(code)?.adjacentCodes ?? [],
-      )
-    : undefined;
-
-  // §168의8③2호·§168의9③7호·§168의10②1호 상속개시일 — 취득원인·취득일 단일 소스
-  const inheritanceStartDate = resolveInheritanceStartDate(asset, acquisitionDate);
-
-  // 사업용 사용기간
+  // 사업용 사용기간 — 농지는 이 중 가장 이른 시작일이 「경작개시 당시」(소령 §153③ 괄호)다.
   const businessUsePeriods = mapBusinessUsePeriods(
     asArray<NblBusinessUsePeriod>(asset.nblBusinessUsePeriods),
     parseDate,
   );
+  // 행정구역 개편 전 연접 인정(소령 §153③ 괄호 · 집행기준 104의3-168의8-4) — **농지만**. 임야(§168의9②)는 법문에 같은 괄호가 없어 적용하지 않는다.
+  // 자경을 하지 않는다고 한 농지는 엔진이 자경 기간을 0으로 본다(`farmland.ts` `farmingSelf === false`) — 같은 기준으로 확장하지 않는다.
+  const cultivationStart = isFarmlandType(landType) && asBool(asset.nblFarmingSelf) ? earliestStart(businessUsePeriods) : undefined;
+  const rawAdjacent = (code: string) => lookupSigungu(code)?.adjacentCodes ?? [];
+  const adjacentSigunguCodes: string[] | undefined = landSigunguCode
+    ? resolveAdjacentUnitCodesAsOf(landSigunguCode, cultivationStart, rawAdjacent)
+    : undefined;
+  // 현행 연접에는 없고 경작개시 당시에만 연접이던 지역 — 결과 echo 전용
+  const currentAdjacent = landSigunguCode ? resolveAdjacentUnitCodes(landSigunguCode, rawAdjacent) : [];
+  const reorgAdjacentSigunguCodes = (adjacentSigunguCodes ?? []).filter((c) => !currentAdjacent.includes(c));
+
+  // §168의8③2호·§168의9③7호·§168의10②1호 상속개시일 — 취득원인·취득일 단일 소스
+  const inheritanceStartDate = resolveInheritanceStartDate(asset, acquisitionDate);
 
   // 유예기간 — 사유별 법정기간 자동산정 (§168의14①·§83의5①)
   const isRealEstateDealerMatter = asBool(asset.nblBusinessIsRealEstateDealer);
@@ -207,6 +212,7 @@ export function mapAssetToNblInput(
     isMetropolitanArea,
     ...(landLocation ? { landLocation } : {}),
     ...(adjacentSigunguCodes && adjacentSigunguCodes.length > 0 ? { adjacentSigunguCodes } : {}),
+    ...(reorgAdjacentSigunguCodes.length > 0 ? { reorgAdjacentSigunguCodes } : {}),
     ...(ownerProfile ? { ownerProfile } : {}),
     businessUsePeriods,
     gracePeriods,

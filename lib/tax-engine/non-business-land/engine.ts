@@ -331,6 +331,7 @@ function assemble(args: AssembleArgs): NonBusinessLandJudgment {
     input.landType === "farmland" || input.landType === "forest"
       ? computeResidenceMatchSummary(input.ownerProfile?.residenceHistories, input.landLocation, {
           adjacentSigunguCodes: input.adjacentSigunguCodes,
+          reorgAdjacentSigunguCodes: input.reorgAdjacentSigunguCodes,
           distanceLimitKm: rules.farmlandDistanceKm,
           requireResidentRegistration: input.landType === "forest",
         })

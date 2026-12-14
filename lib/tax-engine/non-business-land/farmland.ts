@@ -325,7 +325,9 @@ export function judgeFarmland(
   }
 
   if (!usageOk) {
-    if (isAdjacencyUnjudgedForLand(input.landLocation, input.adjacentSigunguCodes, input.ownerProfile?.residenceHistories)) {
+    // 해상경계선 미판정 고지는 **현행** 육지 연접 목록이 비었는가로 판단한다 — 경작개시 당시 연접(개편 전)으로 넓힌 분은 빼고 본다.
+    const currentAdjacent = (input.adjacentSigunguCodes ?? []).filter((c) => !(input.reorgAdjacentSigunguCodes ?? []).includes(c));
+    if (isAdjacencyUnjudgedForLand(input.landLocation, currentAdjacent, input.ownerProfile?.residenceHistories)) {
       warnings.push(NBL_SEA_ADJACENCY_UNJUDGED_NOTICE);
     }
     return buildFail(
