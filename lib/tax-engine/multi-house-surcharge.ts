@@ -171,8 +171,12 @@ const TAX_INCENTIVE_RENTAL_APT_GATE_UNKNOWN_WARNING =
   "아파트 양도기한을 적용했습니다(기한 경과 → 3호 불인정). 후단 대상이 아니면(건설임대 · 그 밖의 등록 유형 · " +
   "도시형 생활주택) 기한 없이 3호가 적용됩니다 — 확인 필요.";
 
-/** 양도 주택에 법정동코드가 없어 원시 플래그(`isRegulatedArea`)로 조정대상지역을 판정했다 — 설명문이 같은 사실을 풀어 쓴다 */
-export const REGION_CODE_MISSING_WARNING = "양도 주택의 regionCode 미제공 — isRegulatedArea 플래그 사용";
+/**
+ * 양도 주택에 법정동코드가 없어 직접 선택한 조정대상지역 여부(`isRegulatedArea`)로 판정했다 — 화면에 그대로 나가는 문장이라 필드명을 쓰지 않는다.
+ * 판정 설명문 ①단계(`multi-house-surcharge-narrative-steps.ts`)가 같은 사실을 풀어 쓰므로 그쪽은 이 문장을 거르고 자기 문장을 싣는다.
+ */
+export const REGION_CODE_MISSING_WARNING =
+  "양도 주택의 주소(법정동코드)가 입력되지 않아 조정대상지역 여부를 입력값으로 판정했습니다 — 주소를 입력하면 지정·해제 이력으로 판정합니다";
 
 /** 이 주택이 ①~⑨ 배제가 아니라 §167의3④ 의제로만 10호 판정에서 빠지는가 */
 function usesDutyPeriodPending(house: Parameters<typeof isGroupExcludable>[0], transferDate: Date): boolean {
