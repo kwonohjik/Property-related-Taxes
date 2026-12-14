@@ -132,7 +132,8 @@ describe("pruneOrphanHeirReferences", () => {
 
     it("직접 친 값(자동값 아님)·manual·이력 링크·영리법인·상속인이 남은 행에는 붙이지 않는다", () => {
       const corp = { giftDate: "2020-06-01", isHeir: false, doneeId: heirB.id, beneficiaryType: "corporate", giftAmount: 300_000_000, giftTaxPaid: 0, corporateGiftComputedTax: 33_000_000 } as PriorGift;
-      const kept = row({ doneeId: heirA.id, giftTaxPaid: 20_000_000 });
+      // 배우자 상속인을 고른 행 — handleDoneeSelect 파생값(spouse)과 같아야 상속인 재파생(syncPriorGiftsToHeirs)이 건드리지 않는다
+      const kept = row({ doneeId: heirA.id, doneeRelation: "spouse", giftTaxPaid: 20_000_000 });
       const out = prune([
         r18,
         row({ giftTaxPaid: 33_000_000 }),
