@@ -20,6 +20,10 @@
  *   · `externalDerivable: true` 블록 — 옛 단위 = 승계 코드들의 합집합이라 옛 단위의 연접 = 승계 코드들 연접의 합집합이 **정확**하다.
  *   · `externalDerivable: false` 블록 — 옛 단위 둘(중구·동구)이 새 구 둘에 섞여 승계돼(제물포구 = 중구 일부 + 동구 전역)
  *     새 구의 바깥 이웃이 옛 어느 단위 몫인지 시·군·구 단위 자료로는 가를 수 없다. **블록 안쪽만** 인정하고 바깥은 확장하지 않는다.
+ *     이 블록의 토지(제물포구)는 서해·검단 등 바깥 승계 블록과의 연접도 넓히지 않는다 — 옛 동구 몫이면 연접(옛 동구–옛 서구 4.1km)·
+ *     옛 중구 몫이면 비연접(해협 0.9km)이라 시·군·구 단위로는 못 가른다.
+ *   · `links` — 옛 구 경계 폴리곤으로 **구 단위에서 확정**된 쌍(계획서 §9). 모호 블록의 바깥 이웃 중 한쪽 단위가 한 옛 구에만 속해
+ *     (영종구 = 옛 중구) 옛 구끼리 맞닿음이 확정되는 것만 둔다.
  *   · 어느 쪽이든 현행 연접을 **좁히지 않는다**(합집합만).
  */
 import { resolveAdjacentUnitCodes, resolveSigunguUnitCode } from "./sigungu-unit";
@@ -33,6 +37,8 @@ interface ReorgBlock {
 
 interface ReorgEvent {
   id: string;
+  /** 경작개시 당시 맞닿았던 것이 확정된 새 코드 쌍(대칭) — 옛 구 경계 폴리곤 실측으로 확정한 것만. */
+  links?: ReadonlyArray<readonly [string, string]>;
   /** 새 구역 시행일 — 경작개시일이 이 날 **전**이면 옛 구역을 포함해 연접을 본다. */
   effectiveDate: Date;
   blocks: readonly ReorgBlock[];
@@ -42,11 +48,16 @@ interface ReorgEvent {
  * 인천 2026.7.1. — 「인천광역시 제물포구ㆍ영종구 및 검단구 설치 등에 관한 법률」 §2 (법령ID 014604, 2026-12-14 본문 확인).
  *   · 서구 → 서해구(개칭) + 검단구(§2② 서구 일부 · §2③ 서구 관할에서 검단구 제외) — 블록 1.
  *   · 중구·동구 → 제물포구(중구 일부 + 동구 전역) + 영종구(중구 중 제물포구 제외) — 블록 2.
+ *
+ * links — 영종구(= 옛 중구 전부) ↔ 미추홀구(= 옛 남구): 옛 중구와 옛 남구가 4.7km(통계청 2018 시·군·구 경계, 2013판 5.0km) 맞닿는다
+ *   (계획서 §9 · 같은 방법으로 현행 매트릭스의 인천 미변경 쌍 전부가 재현됨을 확인). 영종구↔서해·검단은 옛 중구–옛 서구가
+ *   해협 0.7~0.9km로 안 맞닿아(두 판 모두) 확장하지 않는 것이 정답이다.
  */
 const EVENTS: readonly ReorgEvent[] = [
   {
     id: "incheon-2026-07-01",
     effectiveDate: new Date("2026-07-01"),
+    links: [["28155", "28177"]],
     blocks: [
       { members: ["28275", "28290"], externalDerivable: true },
       { members: ["28125", "28155"], externalDerivable: false },
@@ -85,9 +96,20 @@ export function resolveAdjacentUnitCodesAsOf(
             if (unit && unit !== own && !ambiguous.has(unit)) out.add(unit);
           }
         }
-      } else if (block.externalDerivable && block.members.some((m) => base.includes(m))) {
+      } else if (
+        block.externalDerivable &&
+        !(own !== undefined && ambiguous.has(own)) &&
+        block.members.some((m) => base.includes(m))
+      ) {
         for (const m of block.members) if (m !== own) out.add(m);
       }
+    }
+  }
+  for (const event of EVENTS) {
+    if (cultivationStart.getTime() >= event.effectiveDate.getTime()) continue;
+    for (const [a, b] of event.links ?? []) {
+      if (own === a) out.add(b);
+      else if (own === b) out.add(a);
     }
   }
   return [...out];

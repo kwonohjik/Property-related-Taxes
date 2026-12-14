@@ -51,6 +51,7 @@ export function NblScreeningToggle({ asset, onChange, transferDate, idSuffix }: 
         <p className="text-caption" data-testid="nbl-farmland-reorg-note">
           농지는 경작을 시작할 당시 연접이었던 지역이 이후 행정구역 개편으로 연접하지 않게 되어도 연접한 것으로 봅니다(소득세법 시행령 §153③ 본문 괄호).
           현재 자동으로 반영하는 개편은 인천 구 재편(2026.7.1.)뿐이니, 그 밖의 개편은 직접 확인해 주세요.
+          인천 제물포구 소재 농지와 검단구 거주의 연접은 농지가 옛 중구·동구 중 어느 쪽인지 알아야 가려져서 자동 반영하지 않습니다.
         </p>
         <p className="text-muted-foreground text-micro mt-1">
           소득세법 시행령 §168조의8 — 정밀 판정을 원하시면 세무사 확인 권장
