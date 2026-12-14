@@ -53,11 +53,11 @@ export function checkFarmlandDeeming(input: NonBusinessLandInput): {
 
   if (
     d.isWeekendFarm &&
-    input.landArea <= WEEKEND_MAX &&
+    input.landArea < WEEKEND_MAX &&
     input.acquisitionDate >= WEEKEND_START &&
     input.transferDate <= WEEKEND_END
   ) {
-    reasons.push("주말·체험영농 (1,000㎡ 이하, 2003~2021 취득)");
+    reasons.push("주말·체험영농 (1,000㎡ 미만, 2003~2021 취득)");
   }
   if (d.isFarmConversionApproved) reasons.push("농지전용허가·협의 완료");
   if (d.isFarmDevZone && input.landArea < FARM_DEV_MAX) reasons.push("농지개발사업지구 1,500㎡ 미만");
