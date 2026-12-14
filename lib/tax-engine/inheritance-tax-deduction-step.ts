@@ -31,7 +31,7 @@ import { deriveLegateeAmountNonHeir } from "./inheritance-legal-share";
 import { buildPhaseDFinancialRows } from "./inheritance-tax-financial-rows";
 import { computeTaxIfNoFamilyBusinessDeduction } from "./deductions/family-business-200pct-guard";
 import { deriveFamilyBusinessValue } from "./deductions/family-business";
-import { makeMarriageBirthCapper } from "@/lib/calc/prior-gift-marriage-birth-cap";
+import { marriageBirthDeductionsByDate } from "@/lib/calc/prior-gift-marriage-birth-cap";
 import type { runEstateValuationSteps } from "./inheritance-tax-estate-steps";
 
 export function runInheritanceDeductionStep(
@@ -97,9 +97,12 @@ export function runInheritanceDeductionStep(
       // 배우자 사전증여 과세표준 — §13 cutoff 내 분만 합산 (M-1 수정)
       // giftTaxBase 명시 우선, 미설정 시 (giftAmount − §53 관계공제) 자동 도출.
       // (상속세 모드엔 giftTaxBase 입력 UI 없어 가액 fallback 시 과대 차감되던 버그 차단. 배우자 760m → 160m)
-      // §53의2③ 수증자별 합산 1억 캡 — spouse doneeId 기준 누적(캡 독립이라 다른 호출처와 정합).
-      const spouseMbCapper = makeMarriageBirthCapper();
       const spouseGifts = (cutoffFilteredGifts ?? []).filter((g) => g.doneeId === spouseHeir.id);
+      // §53의2③ 수증자별 합산 1억 캡 — 증여일 순(다른 호출처와 같은 헬퍼)
+      const spouseMbDeductions = marriageBirthDeductionsByDate(
+        spouseGifts,
+        (g) => g.giftTaxBase === undefined && Boolean(g.doneeRelation),
+      );
       // §53 — 과세표준이 없는 건만, 각 사전증여일의 한도로 날짜순 순차 공제
       const derivable = spouseGifts.filter((g) => g.giftTaxBase === undefined && g.doneeRelation);
       const derivedDeductions = sequentialRelationDeductions(
@@ -109,15 +112,13 @@ export function runInheritanceDeductionStep(
           giftAmount: g.giftAmount,
         })),
       );
-      const spouseGiftTaxBase = spouseGifts.reduce((s, g) => {
+      const spouseGiftTaxBase = spouseGifts.reduce((s, g, i) => {
         if (g.giftTaxBase !== undefined) return s + g.giftTaxBase;
         if (!g.doneeRelation) return s + g.giftAmount;
         const ded = derivedDeductions[derivable.indexOf(g)];
         // §53의2 (직계존속 혼인·출산) — branch 2(giftTaxBase 미설정)에서만 적용.
         // branch 1(giftTaxBase 명시)은 과세표준에 이미 반영 → 무시(이중차감 금지).
-        // 수증자별 합산 1억 캡: §53의2③ (capper.take — doneeId 기준 누적).
-        const mbDed = spouseMbCapper.take(g);
-        return s + Math.max(0, g.giftAmount - ded - mbDed);
+        return s + Math.max(0, g.giftAmount - ded - spouseMbDeductions[i]);
       }, 0);
       // 총상속재산 = grossEstateValue(본래+간주) + presumedTotal
       // 상속외자유증·재해손실은 deductionInput에서

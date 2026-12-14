@@ -14,7 +14,7 @@ import type { DonorRelation, PriorGift } from "../types/inheritance-gift.types";
 import type { DeductionLimitCeilingDetail } from "../types/inheritance-deduction-detail.types";
 import { sequentialRelationDeductions } from "./gift-deductions";
 import { isWithin13Cutoff } from "../inheritance-gift-common";
-import { makeMarriageBirthCapper } from "@/lib/calc/prior-gift-marriage-birth-cap";
+import { marriageBirthDeductionsByDate } from "@/lib/calc/prior-gift-marriage-birth-cap";
 import { isDoneeMinorAtGift } from "@/lib/calc/prior-gift-deduction-perspective";
 import { toGiftDeductionDonorRelation } from "@/lib/calc/prior-gift-deduction-perspective";
 
@@ -188,26 +188,24 @@ export function computePriorGiftDeductionForLimit(
   let explicitTotal = 0; // giftTaxBase 명시 건의 공제 합
   const derivable: PriorGift[] = []; // giftTaxBase 미명시 + 관계 있는 건
   const explicitRows: PriorGift[] = []; // giftTaxBase 명시 건 — 같은 관계 묶음의 §53 한도를 소비(합계에는 실액으로 따로 셈)
-  // §53의2③ 수증자별 합산 1억 캡 (per-gift → per-donee). branch 2에서만 take.
-  const mbCapper = makeMarriageBirthCapper();
 
-  for (const g of preGifts) {
-    if (!isWithin13Cutoff(g, deathDate)) continue;
-    // 조특법 §30의5⑨ 단서·§30의6⑤: 특례 prior는 §24 3호 분모 대상에서 제외
-    // "제24조제3호를 적용할 때에는 상속세 과세가액에 가산한 증여재산가액으로 보지 아니한다"
-    if (g.specialTreatmentType !== undefined) continue;
+  // 조특법 §30의5⑨ 단서·§30의6⑤: 특례 prior는 §24 3호 분모 대상에서 제외
+  // "제24조제3호를 적용할 때에는 상속세 과세가액에 가산한 증여재산가액으로 보지 아니한다"
+  const counted = preGifts.filter((g) => isWithin13Cutoff(g, deathDate) && g.specialTreatmentType === undefined);
+  // §53의2 (직계존속 혼인·출산) — branch 2(giftTaxBase 미설정)에서만 가산. branch 1(giftTaxBase 명시)은 과세표준에 이미 반영 →
+  // 무시(이중차감 금지). 수증자별 합산 1억 캡 §53의2③ — 증여일 순.
+  const mbDeductions = marriageBirthDeductionsByDate(counted, (g) => g.giftTaxBase === undefined && Boolean(g.doneeRelation));
+
+  counted.forEach((g, i) => {
     if (g.giftTaxBase !== undefined) {
       explicitTotal += Math.max(0, g.giftAmount - g.giftTaxBase);
       explicitRows.push(g);
     } else if (g.doneeRelation) {
       derivable.push(g);
-      // §53의2 (직계존속 혼인·출산) — branch 2(giftTaxBase 미설정)에서만 가산.
-      // branch 1(giftTaxBase 명시)은 과세표준에 이미 반영 → 무시(이중차감 금지).
-      // 수증자별 합산 1억 캡: §53의2③ 통합한도 (capper.take — doneeId 기준 누적).
-      explicitTotal += mbCapper.take(g);
+      explicitTotal += mbDeductions[i];
     }
     // 둘 다 미입력 → 공제 0 (보수적)
-  }
+  });
 
   const groupedTotal = [...priorGiftRelationDeductions(derivable, explicitRows).values()].reduce(
     (s, group) => s + group.deduction,

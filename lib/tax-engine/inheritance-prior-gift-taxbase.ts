@@ -39,7 +39,7 @@ import { safeMultiplyThenDivide } from "./tax-utils";
 import { parseISO } from "./utc-date";
 // 엔진→lib/calc import (선례: inheritance-farming-deduction.ts:20). derive는 types만 의존 → 순환 없음.
 import { deriveDoneeRelationFromHeir } from "@/lib/calc/prior-gift-donee-derive";
-import { makeMarriageBirthCapper } from "@/lib/calc/prior-gift-marriage-birth-cap";
+import { marriageBirthDeductionsByDate } from "@/lib/calc/prior-gift-marriage-birth-cap";
 import {
   toGiftDeductionDonorRelation,
   isDoneeMinorAtGift,
@@ -54,12 +54,12 @@ import { specialTreatmentDeductionAt } from "./special-treatment-eras";
 
 /**
  * 특례 증여(과세표준 미입력)의 공제액 — 수증자·특례 종류별로 날짜순 합산, 각 회차 증여일의 공제 한도에서 앞 회차가
- * 쓴 공제를 뺀 잔여를 이 회차에 쓴다(합산 과세표준 − 앞 회차 과세표준과 같다).
+ * 쓴 공제(과세표준 명시 회차 포함)를 뺀 잔여를 이 회차에 쓴다(합산 과세표준 − 앞 회차 과세표준과 같다).
  */
 function specialDeductionByIndex(gifts: PriorGift[]): Map<number, number> {
   const groups = new Map<string, number[]>();
   gifts.forEach((g, i) => {
-    if (g.specialTreatmentType === undefined || g.giftTaxBase !== undefined) return;
+    if (g.specialTreatmentType === undefined) return;
     // 수증자 미선택 행은 회차마다 따로 — 화면·API는 「상속인에게 증여」 켜진 미선택 특례 행을 막는다(special-treatment-era-rule.ts
     // `checkSpecialTreatmentDoneeRule`). 토글 꺼진 행·엔진 직접 호출을 위해 남긴다.
     const key = `${g.doneeId ?? `__sp_${i}__`}|${g.specialTreatmentType}`;
@@ -67,15 +67,24 @@ function specialDeductionByIndex(gifts: PriorGift[]): Map<number, number> {
   });
   const out = new Map<number, number>();
   for (const indexes of groups.values()) {
+    // 같은 날은 과세표준 명시 행(받은 공제가 정해진 행)을 먼저 — 남은 한도를 자동 행이 쓴다(입력 순서 무관)
+    const explicitFirst = (i: number) => (gifts[i].giftTaxBase !== undefined ? 0 : 1);
     const ordered = [...indexes].sort((a, b) =>
-      gifts[a].giftDate < gifts[b].giftDate ? -1 : gifts[a].giftDate > gifts[b].giftDate ? 1 : a - b,
+      gifts[a].giftDate < gifts[b].giftDate
+        ? -1
+        : gifts[a].giftDate > gifts[b].giftDate
+          ? 1
+          : explicitFirst(a) - explicitFirst(b) || a - b,
     );
     let used = 0;
     for (const i of ordered) {
       const g = gifts[i];
-      const ded = Math.min(g.giftAmount, Math.max(0, specialTreatmentDeductionAt(g.specialTreatmentType!, g.giftDate) - used));
+      const remaining = Math.max(0, specialTreatmentDeductionAt(g.specialTreatmentType!, g.giftDate) - used);
+      // 과세표준 명시 행(직접 입력 모드)도 한도를 쓴다 — 그 회차가 실제로 받은 공제(가액 − 과세표준)까지만. 빼면 뒤 회차가 같은
+      // 특례 공제를 다시 받는다(2026-12-14 사전증여 리뷰 4번 별건 ① — §53 묶음 확정 4번과 같은 Min 규칙). 명시 행 값은 그대로 둔다.
+      const ded = Math.min(g.giftAmount, remaining, g.giftTaxBase !== undefined ? Math.max(0, g.giftAmount - g.giftTaxBase) : Infinity);
       used += ded;
-      out.set(i, ded);
+      if (g.giftTaxBase === undefined) out.set(i, ded);
     }
   }
   return out;
@@ -250,9 +259,12 @@ export function derivePriorGiftTaxBase(
     });
   }
 
-  // §53의2③ 수증자별 합산 1억 캡 — branch 2(자동 도출) 건만 take (early-return 건 미호출, 순서 보존).
-  const mbCapper = makeMarriageBirthCapper();
   const specialDeduction = specialDeductionByIndex(gifts);
+  // §53의2③ 수증자별 합산 1억 캡 — branch 2(자동 도출) 건만, 증여일 순으로.
+  const mbDeductions = marriageBirthDeductionsByDate(
+    gifts,
+    (g, i) => g.giftTaxBase === undefined && !specialDeduction.has(i) && deductionByIndex.has(i),
+  );
 
   return gifts.map((g, i) => {
     if (g.giftTaxBase !== undefined) return g; // ① 보존
@@ -261,9 +273,7 @@ export function derivePriorGiftTaxBase(
     const deduction = deductionByIndex.get(i);
     if (deduction === undefined) return g; // ④ 도출 불가 — giftAmount 유지
 
-    // §53의2(혼인·출산) — branch 2(giftTaxBase 미설정) 자동 도출 시 추가 차감.
-    // 수증자별 합산 1억 캡: §53의2③ (capper.take — doneeId 기준 누적).
-    const mbDed = mbCapper.take(g);
-    return { ...g, giftTaxBase: Math.max(0, g.giftAmount - deduction - mbDed) };
+    // §53의2(혼인·출산) — branch 2(giftTaxBase 미설정) 자동 도출 시 추가 차감(수증자별 합산 1억 캡 §53의2③).
+    return { ...g, giftTaxBase: Math.max(0, g.giftAmount - deduction - mbDeductions[i]) };
   });
 }
