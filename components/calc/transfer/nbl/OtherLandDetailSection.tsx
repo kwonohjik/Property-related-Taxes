@@ -44,6 +44,7 @@ import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { PROPERTY_TAX_TYPE_LABEL } from "@/lib/tax-engine/non-business-land/property-tax-type-label";
 import { NBL_PROPERTY_TAX_TYPE_MIXED_NOTICE } from "@/lib/tax-engine/nbl-confirm-notices";
 import { NBL_PROPERTY_TAX_TYPE_SOURCE_HINT } from "@/lib/tax-engine/nbl-confirm-notices";
+import { NBL_REVENUE_PARKING_OPERATION_NOTICE } from "@/lib/tax-engine/nbl-confirm-notices";
 import { NBL_STATE_HISTORY_REVENUE_START_NOTICE } from "@/lib/tax-engine/nbl-confirm-notices";
 
 export interface OtherLandDetailSectionProps {
@@ -319,6 +320,12 @@ export function OtherLandDetailSection({
             </SelectContent>
           </Select>
         </FieldCard>
+
+        {asset.nblRevenueBusinessType === "parking_operation" && (
+          <ToneCard tone="amber">
+            <p className="text-caption leading-snug" data-testid="nbl-revenue-parking-operation-notice">{NBL_REVENUE_PARKING_OPERATION_NOTICE}</p>
+          </ToneCard>
+        )}
 
         {/* NBL2611-V7-S · Q-6 (다) — 12호 도소매업은 규칙 §83조의4⑭ 품목 한정(농·수·축산물은 시장·유사 장소 한정) */}
         {asset.nblRevenueBusinessType === "wholesale_retail" && (
