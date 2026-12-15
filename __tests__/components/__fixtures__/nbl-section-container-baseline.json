@@ -4,39 +4,39 @@
   "sha256": "cb010a14977b8257eab0edd92f14a9af11f96dd1690fcb25ae1741d44ec4cec9"
  },
  "noLandType": {
-  "length": 25186,
-  "sha256": "7d8c43bda2337a1b5ead06f48ed7617889332bc6eb77804ae55fb762c68e9c01"
+  "length": 25398,
+  "sha256": "5df9b64754e17084790c46ae9e09e3c5d35222f3851317fab530862a822b33a6"
  },
  "farmland": {
-  "length": 63883,
-  "sha256": "beb519c1f1ac755c20bcb86fbf1562bb44cbd41f3b0f8a1f78074bbe4d60d9a2"
+  "length": 64095,
+  "sha256": "343917269a7779daefe58c0e2e8f9b4cc0e2a4913ad0334b61be78160c86d344"
  },
  "forest": {
-  "length": 47040,
-  "sha256": "b2724a75609ab76317d28073e50edb81298e53d0c8bcf877bbd9bf8197792180"
+  "length": 47252,
+  "sha256": "80a2b97e5261309509c5e1169f823a03ec5a3167f40c55d53c1e9bf89afd9a29"
  },
  "pasture": {
-  "length": 52495,
-  "sha256": "4fbe0014a98faf61ab0f986ee11262550f2b3b9953e34cd17e3cb8f78d74aa3d"
+  "length": 52707,
+  "sha256": "c2c658ca54b029f1f6c61940903b2672e67fe3151fa2976e58c52e4d5eeadc5e"
  },
  "housing_site": {
-  "length": 35747,
-  "sha256": "63951700e9d1851d947049de49d59dbc9cf160d81d99067bc55d5473d9b573df"
+  "length": 35959,
+  "sha256": "824598532dfe37ccc5693557fbff5cd3da4354019521961e57c6c5ead6940242"
  },
  "villa_land": {
-  "length": 44876,
-  "sha256": "2fb1bbe2c594741160ff0d0b909af026d13f58759ed8dc8c2c6110905ee64a71"
+  "length": 45088,
+  "sha256": "7b71ac52df50eb2c0034b68178bb97a066af76d3e430a94a9a9340b593026e97"
  },
  "other_land": {
-  "length": 70272,
-  "sha256": "f1acedc0704cf93fcb16c6b12f4ff0edafbd154b7f35f9fe9cb23d93d14f5db6"
+  "length": 70484,
+  "sha256": "8a8ace3922d0c87d579750a20ac29ff271543ae92cb46ad92f43efc4a990938a"
  },
  "exemptInheritance": {
-  "length": 65071,
-  "sha256": "0c6c10aa696b9d86fea31e2af4ecde078dbc270056cf0e50ffac3af47d161628"
+  "length": 65283,
+  "sha256": "50c3c127c1160cc71b9998d6137fd09c4ab5a61ea28a189bbc1a50584750a593"
  },
  "noTransferDate": {
-  "length": 63883,
-  "sha256": "beb519c1f1ac755c20bcb86fbf1562bb44cbd41f3b0f8a1f78074bbe4d60d9a2"
+  "length": 64095,
+  "sha256": "343917269a7779daefe58c0e2e8f9b4cc0e2a4913ad0334b61be78160c86d344"
  }
 }
