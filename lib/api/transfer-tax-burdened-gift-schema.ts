@@ -8,6 +8,7 @@
 import { z } from "zod";
 import { bgDonorBuiltShape } from "./transfer-tax-schema-donor-built";
 import { toDate } from "./date-coerce";
+import { checkDeceasedDonorRule } from "@/lib/calc/prior-gift-deceased-rule";
 
 export const burdenedGiftInfoSchema = z.object({
   /** 양도(증여)시 평가 모드. */
@@ -178,6 +179,13 @@ export const burdenedGiftInfoSchema = z.object({
         giftTaxBase: z.number().int().nonnegative().optional(),
         // 부표 3 ⑨ — 그 회차 혼인·출산 공제액(§53의2). 🔴 등록하지 않으면 침묵 strip(⑫)
         roundMarriageBirthDeduction: z.number().int().nonnegative().optional(),
+        // 그 회차 증여자의 사망일 — 증여 API ⑫(`prior-gift-schema.ts`)와 같은 형식·같은 규칙. 🔴 등록하지 않으면 침묵 strip(⑫)
+        donorDeceasedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 형식").optional(),
+      }).superRefine((row, ctx) => {
+        const deceasedError = checkDeceasedDonorRule(row);
+        if (deceasedError !== null) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, message: deceasedError, path: ["donorDeceasedDate"] });
+        }
       }),
     )
     .optional(),

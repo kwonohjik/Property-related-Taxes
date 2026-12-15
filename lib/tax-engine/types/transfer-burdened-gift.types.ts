@@ -186,6 +186,8 @@ export interface BurdenedGiftInfo {
      * ⚠️ 이 입력 모델은 단일 증여자라 증여자가 다른 회차(부↔모)가 섞인 경우의 `crossDonor` 판정은 이 경로에서 할 수 없다.
      */
     roundMarriageBirthDeduction?: number;
+    /** 그 회차 증여자 사망일(YYYY-MM-DD) — `PriorGift.donorDeceasedDate`와 같은 뜻(이번 증여일 전이면 §47② 합산 제외·§58 곱셈 안분). */
+    donorDeceasedDate?: string;
   }>;
 
   // === 자산별 기준시가 — 보충적평가·취득가액 안분 (소령 §159 ① 1호) ===
