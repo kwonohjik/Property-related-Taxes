@@ -10,7 +10,7 @@ import type {
   RevenueTestResult,
 } from "./types";
 import type { PeriodCriteriaResult } from "./period-criteria";
-import type { RevenueHistoryEcho } from "./revenue-test.types";
+import type { RevenueHistoryEcho, RevenueParcelResult } from "./revenue-test.types";
 import type { VacantLotEcho } from "./land-usage.types";
 
 /**
@@ -59,6 +59,11 @@ export interface OtherLandOwnTrace {
    * `echo`는 `periodEvaluation.vacantLot`(이력 OFF 경로 = `whole_period`)으로 나가고, `decided`는 기간기준 미충족으로 끝난 경우다 — 그 `r`이 이미 유예와 합집합이라 «빈 사업기간 + 유예» 재판정이 기간 수치를 덮지 않게 한다.
    */
   vacantLot?: { echo: VacantLotEcho; decided: boolean };
+  /**
+   * 수입금액비율 «필지별 계산»(영 §168의11② 후단 — 2건 이상) 경로를 탔을 때만. `detail`은 최종 결과에 붙는 필지별 echo, `partial`은 일부 필지만 인정한 다목 부분 결과다
+   * (core의 나머지 경로 결과와 `finishRevenueParcels`가 넓은 쪽으로 합성한다). OFF·probe 재실행에는 없다.
+   */
+  revenueParcels?: { detail: RevenueParcelResult[]; partial?: CategoryJudgeResult };
 }
 
 /**

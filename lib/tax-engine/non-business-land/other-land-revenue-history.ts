@@ -31,6 +31,9 @@ import { deriveOperatingRange } from "./revenue-history";
 import { evaluateRevenueHistory } from "./revenue-history";
 import { getOwnershipStart } from "./utils/period-math";
 import { wholesaleItemIssue } from "./revenue-wholesale-item";
+import { judgeByParcels } from "./other-land-revenue-parcels";
+import { revenueParcelsOf } from "./revenue-parcels";
+import { singleRevenueTestOf } from "./revenue-parcels";
 import type { OtherLandOwnTrace } from "./other-land-helpers";
 import type { PeriodCriteriaResult } from "./period-criteria";
 import type { CategoryJudgeResult } from "./types";
@@ -93,9 +96,12 @@ export function judgeRevenueStep(c: RevenueStepCtx): RevenueStepResult {
   const { input, rules, steps, appliedLaws, warnings, trace, fullPeriod, pjDate, totalOwnershipDays } = c;
   const rt = input.revenueTest;
   if (!rt || rt.businessType === "none") return {};
+  // 영 §168의11② 후단 — 필지 2건 이상이면 필지마다 판정한다(필지 1건은 아래 단일 계산이 그 필지 값으로 돈다).
+  const parcels = revenueParcelsOf(rt);
+  if (parcels) return judgeByParcels(c, rt, parcels);
   if (revenueHistoryScope(input) === "on") return judgeByHistory(c, rt);
 
-  let revenueTestDetail: RevenueTestResult = computeRevenueTest(rt);
+  let revenueTestDetail: RevenueTestResult = computeRevenueTest(singleRevenueTestOf(rt));
   let revenueStartFailedReason: string | undefined;
   // NBL2611-V7-S · Q-6 (다) — 12호 도소매업은 규칙 §83조의4⑭ 열거 품목만(농·수·축산물은 시장·유사 장소 한정). 품목 미선택은 차단, 시장 요건 불충족은 불인정.
   const wholesale = wholesaleItemIssue(rt);

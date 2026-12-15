@@ -84,6 +84,11 @@ const revenue = (patch: Record<string, unknown> = {}) =>
 /** 기타토지 + 수입금액비율 업종 + 「영위 기간」 토글 ON (NBL-STATE-HISTORY-E3-②) */
 const period = (patch: Record<string, unknown> = {}) => revenue({ nblRevenuePeriodOn: true, ...patch });
 
+/** 기타토지 + 수입금액비율 «필지별 계산»(영 §168의11② 후단) ON — 행 키는 id다(`nblRevenueParcels.{id}.{칸}`). 기본 2필지 600㎡ + 400㎡ = 자산 면적 1,000㎡. */
+const parcelRow = (id: string, patch: Record<string, string> = {}) => ({ id, landArea: "500", currentRevenue: "6000000", currentLandValue: "100000000", priorRevenue: "", priorLandValue: "", ...patch });
+const perParcel = (rows: Array<ReturnType<typeof parcelRow>>, patch: Record<string, unknown> = {}) =>
+  revenue({ nblRevenuePerParcel: true, nblRevenueParcels: rows, ...patch });
+
 /** 기타토지 + 공장 부수토지 — 읍·면/산업단지 경로 */
 const factory = (patch: Record<string, unknown> = {}) =>
   other({ nblFactoryEnabled: true, nblFactoryLocationCategory: "eup_myeon_or_complex", nblFactoryTotalLandArea: "5000", ...patch });
@@ -253,6 +258,17 @@ export const NBL_FIELD_JUMP_CASES: FieldJumpCase[] = [
     name: "nbl: 다필지 건축물 바닥면적", field: "nblOtherParcels.0.buildingFootprintArea", step: 0, assetIndex: A, message: /^자산: 연접 다필지 — 필지 1은 건축물이 있어/,
     form: other({ nblOtherUseParcels: true, nblOtherParcels: [{ id: "p1", landArea: "500", acquisitionDate: "2016-01-01", hasBuilding: true, buildingFootprintArea: "" }] }),
   },
+
+  // 수입금액비율 필지별 계산(§168의11② 후단) — 행 키가 id라 정적 게이트(`*`로 정규화)가 행 단위 일치를 못 본다. 이 케이스들이 행 앵커의 안전망이다.
+  {
+    name: "nbl: 필지별 수입금액비율 — 영위 기간과 함께 켬", field: "nblRevenuePerParcel", step: 0, assetIndex: A, message: /^자산: 수입금액비율 필지별 계산 — 수입금액비율을 「필지별로 계산」하는 것과 「업종 영위 기간/,
+    form: perParcel([parcelRow("p1"), parcelRow("p2")], { nblRevenuePeriodOn: true }),
+  },
+  { name: "nbl: 필지별 수입금액비율 — 면적 합 불일치", field: "nblRevenueParcels", step: 0, assetIndex: A, message: /^자산: 수입금액비율 필지별 계산 — 필지 면적의 합\(800㎡\)이/, form: perParcel([parcelRow("p1", { landArea: "500" }), parcelRow("p2", { landArea: "300" })]) },
+  { name: "nbl: 필지별 수입금액비율 — 면적 빈칸", field: "nblRevenueParcels.p2.landArea", step: 0, assetIndex: A, message: /^자산: 수입금액비율 필지별 계산 — 필지 2번 — 면적\(㎡\)/, form: perParcel([parcelRow("p1"), parcelRow("p2", { landArea: "" })]) },
+  { name: "nbl: 필지별 수입금액비율 — 당해 수입금액 빈칸", field: "nblRevenueParcels.p1.currentRevenue", step: 0, assetIndex: A, message: /^자산: 수입금액비율 필지별 계산 — 필지 1번 — 당해 과세기간 수입금액을 입력하세요/, form: perParcel([parcelRow("p1", { currentRevenue: "" }), parcelRow("p2")]) },
+  { name: "nbl: 필지별 수입금액비율 — 당해 토지가액 빈칸", field: "nblRevenueParcels.p2.currentLandValue", step: 0, assetIndex: A, message: /^자산: 수입금액비율 필지별 계산 — 필지 2번 — 당해 토지가액/, form: perParcel([parcelRow("p1"), parcelRow("p2", { currentLandValue: "" })]) },
+  { name: "nbl: 필지별 수입금액비율 — 직전 수입금액만 입력(직전 토지가액 빈칸)", field: "nblRevenueParcels.p1.priorLandValue", step: 0, assetIndex: A, message: /^자산: 수입금액비율 필지별 계산 — 필지 1번 — 직전 과세기간 수입금액을 입력했으면 직전 토지가액도/, form: perParcel([parcelRow("p1", { priorRevenue: "4000000" }), parcelRow("p2")]) },
 
   // 복합용도 건축물 안분(§168의11⑥) — 건축물이 있어야 화면에 나온다
   { name: "nbl: 복합용도 단일건물 분자", field: "nblOtherMixedUseSpecificFloorArea", step: 0, assetIndex: A, message: /^자산: 복합용도 건축물 안분 — 특정용도분 면적과 전체/, form: other({ nblOtherHasBuilding: true, nblOtherBuildingFloorArea: "100", nblOtherMixedUseMode: "single_building" }) },

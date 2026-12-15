@@ -65,6 +65,53 @@ export interface RevenueTestInput {
   priorCommonRevenue?: number;
   /** 직전 그 밖의 토지가액 (원) */
   priorOtherLandValue?: number;
+
+  /**
+   * 영 §168의11② 후단 «필지별 수입금액비율» — 2건 이상이면 필지마다 `computeRevenueTest`를 따로 돌린다(키 부재 = 현행과 동일 · 1건 = 그 필지 값으로 단일 계산).
+   * 이 경우 위 자산 단위 금액 칸(`currentRevenue`·`currentLandValue`·`priorRevenue`·`priorLandValue`)과 ③1·2호(간주임대료·공통수입) 칸은 **읽지 않는다**(v1 미지원 — 사용자 결정 Q-B).
+   * 업종·영위일수·사업개시일·직전 영위일수·품목은 자산 단위를 필지가 공유한다.
+   */
+  parcels?: RevenueParcelInput[];
+}
+
+/** 필지 1건의 수입금액비율 입력(영 §168의11② 후단). `id`는 결과 echo의 조인 키(React key 겸용 — 중복 금지). */
+export interface RevenueParcelInput {
+  id: string;
+  /** 필지 면적(㎡) — Σ필지 면적 = 자산 면적(⑧·⑫ 차단, 엔진도 던진다) */
+  landArea: number;
+  /** 당해 과세기간 수입금액 (원) — 0은 허용(수입 없는 필지) */
+  currentRevenue: number;
+  /** 당해 과세기간 토지가액 (원) — 양도일 기준시가(§168의11④) */
+  currentLandValue: number;
+  /** 직전 과세기간 수입금액 (원). 미제공 시 비율② 생략 */
+  priorRevenue?: number;
+  /** 직전 과세기간 토지가액 (원). 직전 수입금액이 있으면 필수 */
+  priorLandValue?: number;
+}
+
+/**
+ * 필지별 판정 echo — `NonBusinessLandJudgment.revenueParcelDetail`(array · `id`로 조인, Map 금지).
+ * `pass` = 그 필지의 수입금액비율 기준 충족. `businessArea`/`nonBusinessArea` = **최종** 다목 인정 면적(통과 필지 = 면적 전부 · 그 밖 = 0) —
+ * 통과했어도 12호 도소매 품목·당해 사업개시일 기간기준 때문에 사업용으로 세지 않은 필지는 `notRecognizedReason`이 이유를 싣고 `businessArea`는 0이다.
+ */
+export interface RevenueParcelResult {
+  id: string;
+  landArea: number;
+  currentRevenue: number;
+  currentLandValue: number;
+  priorRevenue?: number;
+  priorLandValue?: number;
+  ratioCurrent: number;
+  ratioCombined?: number;
+  actualRatio: number;
+  threshold: number;
+  pass: boolean;
+  businessArea: number;
+  nonBusinessArea: number;
+  /** 통과했으나 다목으로 인정하지 않은 이유(도소매 품목·사업개시일 기간기준). 없으면 키 없음 */
+  notRecognizedReason?: string;
+  /** 당해 사업개시일을 기간기준에 쓴 경우의 사실(단일 계산의 `businessStartJudged`와 같은 뜻 — 통과 + 개시일 + 직전 비율② 미통과일 때만) */
+  businessStartJudged?: { startDate: string; businessDays: number; totalOwnershipDays: number; meets: boolean };
 }
 
 export interface RevenueTestResult {

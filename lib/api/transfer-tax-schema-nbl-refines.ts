@@ -41,6 +41,7 @@ import { REVENUE_START_DATE_AFTER_TRANSFER_MESSAGE } from "@/lib/tax-engine/non-
 import { hoRequiredInputIssue } from "@/lib/tax-engine/non-business-land/other-land-ho-meta";
 import { wholesaleItemIssue } from "@/lib/tax-engine/non-business-land/revenue-wholesale-item";
 import { revenueHistoryInputIssue } from "@/lib/tax-engine/non-business-land/revenue-history";
+import { revenueParcelsInputIssue, REVENUE_PARCEL_PERIOD_EXCLUSIVE_MESSAGE, type RevenueParcelRowRaw } from "@/lib/tax-engine/non-business-land/revenue-parcels-issue";
 import { householdHousePeriodIssue, type HouseholdHousePeriodRowLike } from "@/lib/tax-engine/non-business-land/household-house-period-issue";
 
 interface DatedRow {
@@ -98,6 +99,10 @@ export interface NblRawRefineInput {
   nblRevenuePeriodOn?: boolean;
   nblRevenueBusinessEndDate?: string;
   nblRevenueYearRows?: { year: string; revenue?: string; landValue?: string }[];
+  /** 수입금액비율 필지별 계산 — 공용 leaf `revenueParcelsInputIssue`가 읽는 칸(`RevenueParcelRowRaw` · 단일 소스) */
+  nblRevenuePerParcel?: boolean;
+  nblRevenueParcels?: RevenueParcelRowRaw[];
+  acquisitionArea?: string;
 }
 
 export function refineNonBusinessLandRaw(raw: NblRawRefineInput, ctx: z.RefinementCtx): void {
@@ -188,10 +193,13 @@ export function refineNonBusinessLandRaw(raw: NblRawRefineInput, ctx: z.Refineme
 
   // NBL2611-V9-DM06 — 직전 수입 쪽만 있고 직전 토지가액이 없으면 비율②가 조용히 빠진다 (업종 선택 시)
   const bt = raw.nblRevenueBusinessType;
+  // 필지별 계산이 켜지면 엔진이 자산 단위 금액 칸을 읽지 않는다 — 읽지 않는 칸을 막지 않는다(⑧도 같은 술어로 건너뛴다).
+  const perParcel = !!raw.nblRevenuePerParcel && (raw.nblRevenueParcels?.length ?? 0) >= 2;
   if (
     raw.nblLandType === "other_land" &&
     bt &&
     bt !== "none" &&
+    !perParcel &&
     priorRevenueWithoutLandValue({
       priorRevenue: parseAmount(raw.nblRevenuePriorRevenue || "0"),
       priorDeposit: parseAmount(raw.nblRevenuePriorDeposit || "0"),
@@ -217,6 +225,13 @@ export function refineNonBusinessLandRaw(raw: NblRawRefineInput, ctx: z.Refineme
   if (raw.nblLandType === "other_land" && bt && bt !== "none" && raw.nblRevenuePeriodOn) {
     const rh = revenueHistoryInputIssue({ startDate: raw.nblRevenueCurrentBusinessStartDate, endDate: raw.nblRevenueBusinessEndDate, transferDate: raw.transferDate, rows: raw.nblRevenueYearRows });
     if (rh) issue(rh.index === undefined ? [rh.field] : [rh.field, rh.index, rh.part!], rh.message);
+  }
+
+  // 수입금액비율 필지별 계산(영 §168의11② 후단) — 토글이 켜지고 필지가 2건 이상일 때만(⑧ 거울 — 같은 leaf · 같은 문구). 영위 기간과는 함께 쓸 수 없다(⑧ 같은 문구).
+  if (raw.nblLandType === "other_land" && bt && bt !== "none" && perParcel) {
+    if (raw.nblRevenuePeriodOn) issue(["nblRevenuePerParcel"], REVENUE_PARCEL_PERIOD_EXCLUSIVE_MESSAGE);
+    const rp = revenueParcelsInputIssue({ rows: raw.nblRevenueParcels, landArea: raw.acquisitionArea });
+    if (rp) issue(rp.index === undefined ? ["nblRevenueParcels"] : ["nblRevenueParcels", rp.index, rp.part], rp.message);
   }
 
   // NBL2611-V9-DM09 — 6호 휴양시설 2·3호는 «상한 이내 실제 면적» — 상한만 있고 실제 면적이 없으면 400 (⑧ 휴양시설 블록과 같은 술어·같은 문구)

@@ -21,6 +21,7 @@ import { nblLandSigunguCodeOf } from "./nbl-land-sigungu";
 import { nblDevelopmentRestrictionZoneOf } from "./nbl-development-restriction-zone";
 import { effectiveOtherHasBuildingOf } from "./nbl-other-state-history-scope";
 import { revenuePeriodWireFields } from "./nbl-revenue-period-scope";
+import { revenueParcelWireFields } from "./nbl-revenue-parcel-scope";
 import { housePriorNeedsMetropolitanOf } from "./nbl-other-state-history-scope";
 import { nblHousingStateHistoryApplies } from "./nbl-other-state-history-scope";
 import { nblOtherStateEventsInUse } from "./nbl-other-state-history-scope";
@@ -235,6 +236,11 @@ function buildNonBusinessLandRawBase(
      * 숨은 stale 값이 닿으면 ⑧은 건너뛰는데 ⑫가 400으로 막는다. 참이면 폐업일과 **표가 받는 연도의 행만** 싣는다(개시일은 기존 `nblRevenueCurrentBusinessStartDate`가 prefix-pick으로 간다).
      */
     ...revenuePeriodWireFields(asset, transferDate),
+    /**
+     * 수입금액비율 필지별 계산(영 §168의11② 후단) — **⑤ 렌더·⑧ 검증과 같은 술어**(`nblRevenuePerParcelOn`)가 거짓이면 `false`·`[]`로 덮어 쓰고, 참이면 읽히지 않는 자산 단위 금액 칸을 비워 싣는다
+     * (숨은 stale 값이 닿으면 ⑧은 건너뛰는데 ⑫가 400으로 막는다). 영위 기간과 배타 — 둘 다 켜진 저장 상태는 영위 기간이 이긴다.
+     */
+    ...revenueParcelWireFields(asset),
     /**
      * 공유 지분 — 자산-수준 「공유 지분율」(%) **단일 소스**에서 파생한다 (2026-09-04).
      *

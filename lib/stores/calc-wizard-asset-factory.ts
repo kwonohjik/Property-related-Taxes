@@ -440,6 +440,8 @@ export function makeDefaultAsset(index: number = 1): AssetForm {
     nblRevenuePeriodOn: false,
     nblRevenueBusinessEndDate: "",
     nblRevenueYearRows: [],
+    nblRevenuePerParcel: false,
+    nblRevenueParcels: [],
     nblGracePeriods: [],
     nblBusinessIsRealEstateDealer: false,
     inheritanceStartDate: "",
