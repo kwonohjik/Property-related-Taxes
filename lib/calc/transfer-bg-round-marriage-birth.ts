@@ -115,8 +115,9 @@ export function bgRoundMarriageBirthIssue(
 
 /**
  * ⑫ — 양도 API로 들어온 부담부증여 사전증여 행(숫자) 검증. ⑧과 같은 술어로 「쓰이지 않는 행의 값 > 0」·「합계 > 1억원」을 막는다.
- * 필수 행의 공란은 막지 않는다 — 증여세 마법사 경로(A)는 행 증여자·사망일을 이 입력에서 볼 수 없어(단일 증여자 설계)
- * 증여 ⑧이 필수로 보지 않는 행(증여자 사망 뒤 등)도 여기서는 필수로 보이기 때문이다. 공란은 엔진이 0으로 읽는다(종전 동작).
+ * 필수 행의 공란은 막지 않는다 — 증여세 마법사 경로(A)는 행 증여자를 이 입력에서 볼 수 없어(단일 증여자 설계)
+ * 증여 ⑧이 필수로 보지 않는 행도 여기서는 필수로 보일 수 있기 때문이다. 공란은 엔진이 0으로 읽는다(종전 동작).
+ * (사망일 `donorDeceasedDate`는 경로 A가 싣지만 이 술어는 읽지 않는다 — 사망 뒤 행은 엔진이 합산에서 빼므로 값이 있어도 무해.)
  */
 export function bgRoundMarriageBirthApiIssue(
   rows: ReadonlyArray<{ giftDate: string; giftAmount?: number; roundMarriageBirthDeduction?: number }>,
