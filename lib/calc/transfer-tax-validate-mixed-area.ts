@@ -12,6 +12,9 @@ import { round2 } from "@/lib/tax-engine/area-utils";
 import { computeDerivedAreas } from "@/lib/tax-engine/mixed-use-derived-areas";
 import { getHousingMultiplier } from "@/lib/tax-engine/non-business-land/urban-area";
 import { isMixedMetroSelectionRequired, MIXED_METRO_REQUIRED_DETAIL } from "@/lib/tax-engine/mixed-use-metro-required";
+import { MIXED_BUILDING_UNIT_REQUIRED_DETAIL, MIXED_UNIT_GU_EXTENSION_DETAIL } from "@/lib/tax-engine/mixed-use-building-unit-required";
+import { mixedBuildingUnitRequiredOfAsset, mixedUnitGuHasWholeExcessOfAsset } from "./mixed-building-unit-facts";
+import { mixedUseExtensionActive } from "./house-footprint-extension";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { APPURTENANT_ZONE_OPTIONS } from "@/components/calc/transfer/appurtenant-zone-options";
 import type { ZoneType } from "@/lib/tax-engine/non-business-land/types";
@@ -80,6 +83,19 @@ export function validateMixedUseAreas(
     const v = parseFloat(raw);
     if (!Number.isFinite(v) || v < 0 || v > max)
       return fieldError(field, `${label}: ${name} 면적은 0 이상 ${maxLabel} 이하로 입력하세요. (면적 정보)`);
+  }
+
+  /**
+   * ── 건물의 구분(1동/1구 — 「지방세법」 §106②) — 표시 순서(건물 구분 → 수도권 → 용도지역)대로 가장 먼저 묻는다 ──
+   *
+   * 판정은 엔진 leaf(`mixed-use-building-unit-required.ts`) — ⑫(`transfer-tax-schema-mixed-unit-refine.ts`)·엔진 가드와 같은 함수라 «⑧ 통과 ↔ ⑫ 400» 모순이 없다.
+   * 주거 ≥ 비주거이고 어느 해석에서든 배율 초과가 있을 때만 요구한다(수도권 미선택이면 두 배율 중 하나라도 초과가 있으면).
+   */
+  if (mixedBuildingUnitRequiredOfAsset(asset, formTransferDate)) {
+    return fieldError("mixedBuildingUnit", `${label}: ${MIXED_BUILDING_UNIT_REQUIRED_DETAIL} (면적 정보)`);
+  }
+  if (mixedUnitGuHasWholeExcessOfAsset(asset, formTransferDate) && mixedUseExtensionActive(asset)) {
+    return fieldError("mixedBuildingUnit", `${label}: ${MIXED_UNIT_GU_EXTENSION_DETAIL} (면적 정보)`);
   }
 
   /**

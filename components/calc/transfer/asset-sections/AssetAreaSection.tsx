@@ -314,7 +314,7 @@ export function AssetAreaSection({ asset, onChange, onAddAsset, hasIncrementAsse
                  같은 물건의 토지 면적을 두 번 넣게 되고, 카드 안의 겸용 토글은 이미
                  사라진 상태라 없앨 방법도 없었다(2026-09-07 UI 리뷰). */}
           {isMixedUseSeparated(asset) && (
-            <MixedUseAreaInputs asset={asset} onChange={onChange} sectionNum={1} />
+            <MixedUseAreaInputs asset={asset} onChange={onChange} sectionNum={1} transferDate={transferDate} />
           )}
           {/* ── 축 A: 토지 면적 (시나리오 분기) ──────────────────────────
               ⛔ **자산유형별로 축 A를 끄는 예외를 만들지 말 것**(2026-07-30 U-12).

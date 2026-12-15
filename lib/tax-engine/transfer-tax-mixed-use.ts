@@ -76,6 +76,7 @@ import { hasMixedBuildingExtras, isConversionAcq, prepareMixedSaleSplit, salePar
 import { assetContractDateForCause } from "./transfer-reductions/asset-contract-date";
 import { mixedNblDeemNotices, resolveMixedNblRate } from "./transfer-tax-mixed-use-nbl-rate";
 import { assertMixedMetroSelected } from "./mixed-use-metro-required";
+import { assertMixedBuildingUnitSelected } from "./mixed-use-building-unit-required";
 import { mixedUseExtensionAddedLandArea } from "./house-extension-land";
 import { mixedUseExtensionLandNotice } from "./house-extension-land";
 import { mixedCommercialLandUnjudgedNotice, mixedWholeBuildingLandBasisNotice } from "./transfer-tax-mixed-use-nbl-notices";
@@ -201,6 +202,7 @@ function calcMixedUseCore(
   // 파생값 (면적 비율)
   const derived = computeDerivedAreas(asset);
   // NBL2611-V4-HS06 — 수도권 여부 미선택 + 배율이 갈리면 기본값(수도권)으로 계산하지 않는다(⑧·⑫가 먼저 막으므로 직접·내부 호출 방어선).
+  assertMixedBuildingUnitSelected(asset, transferDate); // §106② 건물 구분 미선택 — 1동으로 간주해 계산하지 않는다(자동 fallback 금지)
   assertMixedMetroSelected(asset, transferDate);
   // 보유 중 일부 용도변경 시 취득시 면적 파생값 (시행령 §166⑥)
   const acqDerived = computeAcqDerivedAreas(asset, derived);
@@ -380,11 +382,11 @@ function calcMixedUseCore(
   // 「지방세법」 §106②2호 — 1구의 건물이고 주거 ≥ 50%면 비사업용 토지의 주택부속토지는 건물 전체 기준이다(법 §104의3①5호). 영 §154③(비과세 · 「초과」)과 독립 —
   // 정확히 50%·비과세 불성립·12억 초과에서도 켜진다. OH-17(`wholeBuildingDeemedHouse`)이 이미 전체 기준이면 그쪽이 먼저다(1동/1구 값은 쓰이지 않는다 — 계획서 Q-3).
   const nblUnitWhole = !wholeBuildingDeemedHouse && isNblWholeBuildingByUnit(asset);
-  if (nblUnitWhole) assertUnitGuWithoutExtension(asset);
   // 본문이면 토지 전부가 주택 부수토지 — 배율 한도는 건물 전체 정착면적 기준(§154④는 단서 전용).
   const excessResult = wholeBuildingDeemedHouse || nblUnitWhole
     ? calcWholeBuildingExcessLand(asset, splitExcessResult.multiplier)
     : splitExcessResult;
+  if (nblUnitWhole && excessResult.excessArea > 0) assertUnitGuWithoutExtension(asset); // 초과가 없으면 옮길 몫이 없어 증축 한도와 충돌하지 않는다
   // 주택 부분 증축(계획서 §11) — 늘어난 한도 내 주택부수토지. 보유요건 판정은 위 비과세 판정, 면적은 본문 여부·배율이 정해진 여기서 잰다.
   const extensionLand =
     extensionLandHeldTooShort && asset.houseExtension

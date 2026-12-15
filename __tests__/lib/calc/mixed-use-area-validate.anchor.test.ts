@@ -18,6 +18,7 @@ function asset(over: Partial<AssetForm> = {}): AssetForm {
     nonResidentialFloorArea: "100",
     mixedUseTotalLandArea: "200",
     buildingFootprintArea: "100",
+    mixedBuildingUnit: "dong", // §106② 건물의 구분 — 이 파일의 주제(부수토지 합계)가 새 필수 입력에 가려지지 않게 1동(종전 동작)으로 둔다
     ...over,
   };
 }

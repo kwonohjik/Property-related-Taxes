@@ -6,6 +6,8 @@ import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { APPURTENANT_ZONE_OPTIONS } from "@/components/calc/transfer/appurtenant-zone-options";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
+import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
+import { mixedBuildingUnitMattersOfAsset } from "@/lib/calc/mixed-building-unit-facts";
 import { computeDerivedAreas, round2 } from "@/lib/tax-engine/mixed-use-derived-areas";
 import { residualArea } from "@/lib/tax-engine/area-utils";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
@@ -14,6 +16,8 @@ interface Props {
   asset: AssetForm;
   onChange: (patch: Partial<AssetForm>) => void;
   sectionNum?: number;
+  /** 양도일(YYYY-MM-DD) — 배율 경과조치(2022.1.1.)와 「건물의 구분」 노출 판정에 쓴다. */
+  transferDate?: string;
 }
 
 /**
@@ -27,7 +31,7 @@ interface Props {
  * - PHD ON이면 부수토지 override는 배타(§164⑦ 법정 입력이 담당) → 두 칸 비활성.
  * - 수도권 배율 지역 토글(§168의12) 흡수.
  */
-export function MixedUseAreaInputs({ asset, onChange, sectionNum }: Props) {
+export function MixedUseAreaInputs({ asset, onChange, sectionNum, transferDate }: Props) {
   const residential = parseDecimal(asset.residentialFloorArea);
   const commercial = parseDecimal(asset.nonResidentialFloorArea);
   const total = residential + commercial;
@@ -361,6 +365,46 @@ export function MixedUseAreaInputs({ asset, onChange, sectionNum }: Props) {
           />
         )}
       </div>
+
+      {/*
+        건물의 구분(1동/1구) — 「지방세법」 §106②1호·2호 (법 §104의3①5호가 비사업용 토지의 주택부속토지 범위로 가리킨다).
+        표시 순서 = 계산 순서: 건물 범위(1동/1구)가 먼저 정해져야 그 다음 배율(수도권 → 용도지역)을 적용한다.
+        **세액에 닿을 때만** 보인다(주거 ≥ 50% · 어느 해석에서든 배율 초과) — 같은 술어를 ⑧·⑫·엔진 가드가 읽는다(`mixed-use-building-unit-required.ts`).
+        값은 숨겨져도 지우지 않는다(useEffect → store 금지) — ④가 같은 술어로 게이트해 숨겨진 값은 전송하지 않는다.
+      */}
+      {mixedBuildingUnitMattersOfAsset(asset, transferDate) && (
+        <div className="rounded-lg border border-sky-200 bg-sky-50/40 p-3 space-y-2 dark:bg-sky-950/40">
+          <FieldCard
+            label="건물의 구분"
+            field="mixedBuildingUnit"
+            hint="「지방세법」 §106②1호·2호 — 1구는 소유가 아니라 점유가 독립된 단위입니다. 배율 초과 부수토지(비사업용 토지)가 이 구분에 따라 달라집니다."
+          >
+            <RadioCardGroup
+              name={`mixed-unit-${asset.assetId}`}
+              layout="stack"
+              tone="sky"
+              value={asset.mixedBuildingUnit ?? ""}
+              onChange={(v) => onChange({ mixedBuildingUnit: v })}
+              options={[
+                { value: "dong", label: "1동의 건물", description: "주거용으로 쓰는 부분만 주택으로 보고, 부속토지는 주거·주거 외 면적비율로 나눕니다.", testId: "mixed-unit-dong" },
+                { value: "gu", label: "1구의 건물", description: "주거용 면적이 전체의 50% 이상이면 건물 전체를 주택으로 봅니다.", testId: "mixed-unit-gu" },
+              ]}
+            />
+          </FieldCard>
+          <CollapsibleHintCard tone="sky" summary="1동·1구는 어떻게 가르나요? (집행기준 104의3-168의12-3·-4)">
+            <div className="space-y-2">
+              <ul className="list-disc space-y-0.5 pl-4">
+                <li>1동의 건물이 주거와 주거 외의 용도로 쓰이면 주거용 부분만 주택이고, 건물의 부속토지는 두 용도의 면적비율로 나눕니다(「지방세법」 §106②1호).</li>
+                <li>1구의 건물이 주거와 주거 외의 용도로 쓰이면 주거용 면적이 전체의 50% 이상일 때 건물 전체가 주택이고, 이때 비사업용 토지는 건물 전체 정착면적 × 배율로 판정합니다(「지방세법」 §106②2호).</li>
+                <li>1구는 점유의 독립성으로 나눕니다. 합숙소·기숙사는 방 1개가 1구이고, 다가구주택은 침실·부엌·출입문이 독립되어야 1구입니다(집행기준 104의3-168의12-4).</li>
+                <li>주거용 면적이 정확히 50%이면 1세대1주택 비과세 판정(「소득세법 시행령」 §154③)은 주택 외 부분을 주택으로 보지 않지만, 비사업용 토지 판정은 1구의 건물이면 건물 전체를 주택으로 봅니다. 두 기준이 다릅니다.</li>
+                <li>1구이면서 주거용 면적이 50% 미만이면 「지방세법」 §106②2호가 정하지 않아 1동과 같은 방식으로 계산합니다 — 확인 필요.</li>
+                <li>1세대1주택 비과세가 성립하고 주택 연면적이 주택 외 연면적보다 크며 전체 12억원 이하이면 건물 전부를 주택으로 보는 별도 규정(시행령 §154③ 본문)이 먼저 적용되어 이 선택은 비사업용 토지 면적에 쓰이지 않습니다.</li>
+              </ul>
+            </div>
+          </CollapsibleHintCard>
+        </div>
+      )}
 
       {/* 지역 소그룹 (rose) */}
       <div className="rounded-lg border border-rose-200 bg-rose-50/40 p-3 space-y-2 dark:bg-rose-950/40">

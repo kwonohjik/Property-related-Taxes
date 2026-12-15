@@ -57,6 +57,7 @@ export const MIXED_USE_DEFAULTS: Pick<
   | "mixedAcqHousingBuildingStdPrice"
   | "mixedTransferHousingBuildingStdPrice"
   | "mixedIsMetropolitanArea"
+  | "mixedBuildingUnit"
   | "mixedZoneType"
   | "mixedHousingInheritedValueOverride"
   | "mixedCommercialInheritedValueOverride"
@@ -102,6 +103,7 @@ export const MIXED_USE_DEFAULTS: Pick<
   mixedTransferHousingBuildingStdPrice: "",
   /** 3-state 미선택(`undefined`) — 기본값 «수도권»을 두지 않는다(NBL2611-V4-HS06). */
   mixedIsMetropolitanArea: undefined,
+  mixedBuildingUnit: undefined,
   /**
    * 부수토지 배율 판정 용도지역 (영 §168의12·§154⑦) — `""`는 **미선택**이다 (2026-09-06 · UI 리뷰).
    *

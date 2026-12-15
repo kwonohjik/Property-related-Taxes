@@ -34,7 +34,7 @@ function asset(over: Record<string, unknown> = {}): MixedUseAssetInput {
     acquisitionStandardPrice: {
       housingPrice: 400_000_000, commercialBuildingPrice: 80_000_000, landPricePerSqm: 1_200_000, landPricePerSqmAtBuildingAcq: 1_800_000, housingBuildingPrice: 320_000_000,
     },
-    residencePeriodYears: 0, isMetropolitanArea: true, zoneType: "general_residential", isOneHouseExempt: false, ...over,
+    residencePeriodYears: 0, isMetropolitanArea: true, buildingUnit: "dong", zoneType: "general_residential", isOneHouseExempt: false, ...over,
   } as unknown as MixedUseAssetInput;
 }
 /** 토지 · 건물 실지 취득가액(별개 취득 파트 모델) — 차손 파트를 만드는 축. */

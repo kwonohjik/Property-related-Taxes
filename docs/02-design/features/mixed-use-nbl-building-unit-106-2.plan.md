@@ -3,7 +3,7 @@
 - 작성일: 2026-12-16
 - 대상: 양도소득세 > 겸용주택 > 면적·부수토지·지역 정보 카드(`MixedUseAreaInputs.tsx`) + 엔진 비사업용 토지 배율초과 판정
 - 규모 판정: **대** — 엔진 input 신규 필드 1개 → 14 동기화 지점 + 엔진 carve 신규 + 술어 leaf 신규
-- 상태: **계획 초안(Do 미착수)** — 결정 Q-2·Q-3·Q-4 사용자 답 대기(§3). 자가 검토 루프 미수행.
+- 상태: **PR-A(엔진) 머지 · PR-B(가드·Zod·화면·결과) 진행** — Q-2·Q-3·Q-4는 권장안대로 확정(사용자 «시작해», 2026-12-16). 자가 검토 루프 미수행.
 - 출처: 집행기준 104의3-168의12-3·-4 대조(2026-12-15, 메모리 `project_nbl_housing_scope_106_2`) → 세액 영향 실측(2026-12-16, §1-2) → 엔진·UI 시니어 조사 2건(§9 표기)
 - ⚠️ **G-4와 무관**: 다가구 구획 선택(§155⑮·집행기준 104-167의3-4)은 2026-12-13 종결 결정(재제안 금지)이다. 이 계획의 «1구»는 **지방세법 §106②의 건물 구분**이고 다가구 구획·중과 주택 수와 아무 관계가 없다. 칸 안내에 다가구 구획 선택을 넣지 않는다.
 
@@ -107,17 +107,22 @@
 - `buildTotalTax`·`mixedPartRateClauses`가 carve 후 상가 토지 소득을 어떻게 읽는지는 **확인 필요**(V-6).
 - 가드: `assertMixedBuildingUnitSelected`를 `:202` 옆에(PR-B). 미선택이면 엔진은 `dong` 취급.
 
-### 5-2. 술어 leaf (⑤·④·⑧·⑫·`appurtenant-excess-facts`가 같은 함수)
+### 5-2. 술어 leaf (⑤·④·⑧·⑫·`appurtenant-excess-facts`·엔진 가드가 같은 함수) — **PR-B 구현으로 정정**
+
+`lib/tax-engine/mixed-use-building-unit-required.ts` (`mixed-use-metro-required.ts`와 같은 모양):
 
 ```
-mixedBuildingUnitRequired(a, transferDate)  // lib/tax-engine/ leaf, mixed-use-metro-required.ts와 같은 모양
-  = unit === undefined && 주거 ≥ 비주거 && excess(dong) ≠ excess(gu)
-  excess(gu)   = calcWholeBuildingExcessLand 면적
-  excess(dong) = 주거 > 비주거 ? max(split, whole) : split     // OH-17 상위집합 — 클라이언트는 보유·거주·12억을 모른다(과다 질문 가능, 막다른 길은 없다)
-  배율         = isMetropolitanArea ?? true                      // 수도권 술어가 먼저 막는다
+mixedBuildingUnitMatters(a, date)        // ⑤ 노출 · ④ 전송 조건 (선택 여부와 무관)
+  = 주거 ≥ 비주거 && ( 1동 안분 초과 > 0 || 1구 전체 초과 > 0 )          // 후보 배율 전부(수도권 미선택이면 둘 다)
+isMixedBuildingUnitSelectionRequired     // ⑧ · ⑫ · 엔진 가드
+  = buildingUnit === undefined && mixedBuildingUnitMatters
+mixedUnitGuHasWholeExcess(a, date)       // 1구 + 증축 충돌(`MIXED_UNIT_GU_EXTENSION_DETAIL`)의 발동 조건 — ⑧·⑫·엔진 같은 조건
 ```
-- `mixedExcessAreaCandidate`는 `unit==="gu"`면 `주거≥비주거` whole, 미선택이면 상위집합으로 갱신. `isMixedMetroSelectionRequired`는 `주거==비주거`일 때 whole 후보를 추가.
-- 상위집합 원칙: 칸을 숨겼는데 엔진이 값을 쓰는 막다른 길을 만들지 않는다.
+- ⚠️ **초안(1동 쪽 = max(안분, 전체))은 틀렸다.** 주거 > 비주거에서 «OH-17이면 전체»라는 상위집합을 잡으면 두 값이 같아져 질문이 사라지는데, 비과세가 아니면 1동은 안분이라 결과가 갈린다 — 1구 건물이 조용히 1동으로 계산된다. 1동 쪽은 안분만 본다. 비과세·12억 이하·주거>비주거(OH-17)는 클라이언트가 모르므로 과다 질문이 남고, 그때 선택값은 쓰이지 않는다(Q-3 · 화면 접이식 안내에 적음).
+- ⚠️ «두 초과 **면적**이 다를 때»로 좁히지 않는다 — 면적이 같아도 옮기는 양도차익 몫(상가 토지분 × 초과 **비율**)이 달라질 수 있다. 어느 해석에서든 초과가 있으면 묻는다.
+- 묻는 순서: 건물의 구분 → 수도권 → 용도지역(수도권 판정이 이 값을 기다리지 않도록 미선택이면 두 배율을 모두 본다). ⑧·⑫·엔진 가드가 이 순서다.
+- 칸이 숨겨져도 선택값은 지우지 않는다(`useEffect → store` 금지). ④가 `mixedBuildingUnitMatters`로 게이트해 숨겨진 값은 전송하지 않는다(stale 방지).
+- 증축 충돌 가드는 «1구 + 전체 토지 기준 초과가 있을 때만»이다(초과가 없으면 옮길 몫이 없어 증축 한도와 충돌하지 않는다).
 
 ### 5-3. 경계 불일치
 

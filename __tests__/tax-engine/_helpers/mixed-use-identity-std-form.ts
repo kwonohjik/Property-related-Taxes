@@ -57,6 +57,8 @@ export function withIdentityHousingBuildingStdForm<A extends AssetForm>(asset: A
     trN
   )
     patch.mixedTransferHousingBuildingStdPrice = String(trN);
+  // 「건물의 구분」 미선택 시드는 1동(종전 동작)으로 채운다 — 위 엔진 shim과 같은 이유·같은 주의(필수 가드를 검증하는 테스트는 이 헬퍼를 거치지 않는다).
+  if (asset.mixedBuildingUnit === undefined) patch.mixedBuildingUnit = "dong";
   return { ...asset, ...patch };
 }
 

@@ -94,7 +94,10 @@ export function withIdentityHousingBuildingStd<T extends object>(asset: T, over?
     const perSqm = buildingDay && q.landPricePerSqmAtBuildingAcq ? q.landPricePerSqmAtBuildingAcq : q.landPricePerSqm;
     q.housingPrice = multiplyByArea(perSqm, acqDerived.residentialLandArea) + (q.housingBuildingPrice ?? 1);
   }
-  return { ...asset, transferStandardPrice: t, acquisitionStandardPrice: q } as T;
+  // 「건물의 구분」(지방세법 §106②) 미선택 시드는 **1동(종전 동작)**으로 채운다 — 이 헬퍼는 «기존 시드를 새 필수 입력과 상관없이 같은 값으로 통과시키는» 용도다.
+  // ⚠️ 필수 가드(엔진·⑧·⑫) 자체를 검증하는 테스트는 이 헬퍼를 거치면 안 된다(기본값이 가드를 가린다) — `mixed-use-nbl-building-unit-106-2.anchor`는 엔진을 직접 부른다.
+  const unit = a.buildingUnit === undefined ? { buildingUnit: "dong" as const } : {};
+  return { ...asset, ...unit, transferStandardPrice: t, acquisitionStandardPrice: q } as T;
 }
 
 /** `calcMixedUseTransferTax` — 나목이 없으면 항등 나목을 채워 호출한다. */

@@ -9,6 +9,7 @@ import { MIXED_USE } from "./legal-codes/transfer";
 import { buildCommercialPart } from "./transfer-tax-mixed-use-helpers";
 import type { CommercialGainSplit } from "./transfer-tax-mixed-use-commercial";
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
+import { MIXED_UNIT_GU_EXTENSION_DETAIL } from "./mixed-use-building-unit-required";
 import type { MixedUseAssetInput, MixedUseCommercialPart } from "./types/transfer-mixed-use.types";
 
 /**
@@ -17,10 +18,7 @@ import type { MixedUseAssetInput, MixedUseCommercialPart } from "./types/transfe
  */
 export function assertUnitGuWithoutExtension(asset: Pick<MixedUseAssetInput, "houseExtension">): void {
   if (asset.houseExtension) {
-    throw new TaxCalculationError(
-      TaxErrorCode.INVALID_INPUT,
-      "1구의 건물(주거 50% 이상)과 주택 부분 증축은 함께 계산하지 않습니다 — 증축 입력을 비우거나 건물의 구분을 바꾸세요.",
-    );
+    throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, `겸용주택: ${MIXED_UNIT_GU_EXTENSION_DETAIL}`);
   }
 }
 

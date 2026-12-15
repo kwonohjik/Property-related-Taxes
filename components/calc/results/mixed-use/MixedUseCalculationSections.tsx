@@ -33,6 +33,7 @@ import { MixedUseHousingStdSplit } from "@/components/calc/results/mixed-use/Mix
 import { MixedUseOneHouseExemptRow } from "@/components/calc/results/mixed-use/MixedUseOneHouseExemptRow";
 import { MixedUseExtensionExemptRow } from "@/components/calc/results/mixed-use/MixedUseExtensionLandRows";
 import { MixedUseExtensionProratedFormula } from "@/components/calc/results/mixed-use/MixedUseExtensionLandRows";
+import { MixedUseUnitCarveRow } from "@/components/calc/results/mixed-use/MixedUseUnitCarveRow";
 import { MixedUseExtensionCommercialRow } from "@/components/calc/results/mixed-use/MixedUseExtensionLandRows";
 import { MixedUseExtensionBelowThresholdFormula } from "@/components/calc/results/mixed-use/MixedUseExtensionLandRows";
 import { acqApportionFormula } from "@/components/calc/results/mixed-use/MixedUseAcqApportionFormula";
@@ -670,6 +671,7 @@ export function MixedUseCalculationSections({
           }
         />
         {breakdown.buildingExtras && <MixedBuildingExtrasNote extras={breakdown.buildingExtras} />}
+        <MixedUseUnitCarveRow c={c} />
         <DivRow />
         {!bgCommercialOn ? (
           bg && <MixedBgNotTransferred side="commercial" />
