@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * ⑤ UI 위젯 anchor — 「개발제한구역 조회」 버튼 (사용자 결정 2026-12-15: 수동 조회·결과로 토글을 바꾸지 않는다).
- * 현재 시점 자료라 양도일 당시와 다를 수 있다는 고지를 결과마다 단다. 「저촉」은 안 판정하고 확인 필요로 올린다.
+ * 현재 시점 자료라 양도일 당시와 다를 수 있다는 고지를 결과마다 단다. 「저촉」=토지 일부가 구역과 겹침(사용자 결정) — 전체를 구역 안으로 보는 판정은 안 하고 확인 필요로 올린다.
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
@@ -30,7 +30,7 @@ describe("개발제한구역 조회 버튼", () => {
 
   it.each([
     ["inside", "「포함」으로 나옵니다"],
-    ["partial", "「저촉」으로 나옵니다"],
+    ["partial", "토지 일부가 개발제한구역과 겹칩니다\\(「저촉」\\)"],
     ["adjacent", "「접함」으로만 나옵니다"],
     ["none", "나오지 않습니다"],
     ["unknown", "해석하지 못했습니다"],
