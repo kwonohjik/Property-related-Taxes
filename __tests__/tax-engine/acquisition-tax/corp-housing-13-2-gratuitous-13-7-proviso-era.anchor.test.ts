@@ -168,3 +168,21 @@ describe("2. §13⑦ 단서는 2016.1.1. 이후 취득분부터 (법률 제13636
     expect(r.surchargeRate).toBeCloseTo(0.15, 10);
   });
 });
+
+describe("3. 「중과 배제 적용 항목」 — 종전 §13② 세율이 사치성 중과에 밀리면 적용 세율을 붙인다", () => {
+  it("2019 대도시 법인 고급주택 매매 → 「종전 §13② 괄호 … 7%」 뒤에 「사치성 중과 세율(15%)이 더 높아」", () => {
+    const r = calc({ ...purchase("2019-06-01"), ...LUXURY });
+    const ex = r.surchargeDetail?.surchargeExceptions ?? [];
+    const corpLine = ex.find((e) => e.includes("종전 §13② 괄호"));
+    expect(corpLine).toContain("= 7%");
+    expect(corpLine).toContain(`사치성 중과 세율(15%)이 더 높아 그 세율 적용(${ACQUISITION.RATE_APPLICATION_HIGHEST})`);
+  });
+
+  it("형제: 사치성이 아니면(종전 §13② 7%가 적용 세율) 문구 그대로", () => {
+    const r = calc(purchase("2019-06-01"));
+    expect(r.acquisitionTax).toBe(70_000_000);
+    const corpLine = (r.surchargeDetail?.surchargeExceptions ?? []).find((e) => e.includes("종전 §13② 괄호"));
+    expect(corpLine).toContain("= 7%");
+    expect(corpLine).not.toContain("더 높아");
+  });
+});

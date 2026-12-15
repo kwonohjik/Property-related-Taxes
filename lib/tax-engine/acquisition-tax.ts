@@ -76,6 +76,7 @@ import {
   resolvePre17473Rate,
   countHousesForPre17473,
 } from "./acquisition-surcharge/transitional-17473";
+import { withOutrankedPre17473Exception } from "./acquisition-surcharge/transitional-17473";
 import type {
   AcquisitionTaxInput,
   AcquisitionTaxResult,
@@ -715,7 +716,7 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
     totalTaxAfterReduction,
 
     // P1 중과 판정 상세 결과
-    surchargeDetail: buildSurchargeDetail(surchargeDecision, resolvedHouseCount),
+    surchargeDetail: buildSurchargeDetail(withOutrankedPre17473Exception(surchargeDecision, pre17473?.exception, corpSurchargeResult, finalRate), resolvedHouseCount),
 
     // P2 상세 결과
     specialRateDetail,
