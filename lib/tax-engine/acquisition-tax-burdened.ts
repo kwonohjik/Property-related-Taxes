@@ -35,6 +35,7 @@ import {
   type LuxuryPropertyType,
 } from "./acquisition-surcharge/luxury";
 import { isPre16855HousingRateDate } from "./acquisition-housing-rate-era";
+import { assessAcquiredHouseExclusion } from "./acquisition-surcharge/acquired-house-exclusion";
 
 export interface BurdenedGiftComputation {
   acquisitionTax: number;
@@ -153,7 +154,18 @@ export function computeBurdenedGiftResult(
       newHouseRegion: input.newHouseRegion,
     }).isExcluded;
 
-    if (!lowValueExcluded && !tempTwoHouseExcluded) {
+    // §28의2 2~16·18호 — 유상분도 §13의2①이라 같은 예외(안내 문구는 메인 assessSurcharge가 낸다)
+    const acquiredExcluded = assessAcquiredHouseExclusion({
+      code: input.acquiredHouseExclusion,
+      acquisitionCause: "burdened_gift",
+      acquisitionDate,
+      areaSqm: input.areaSqm,
+      isMetropolitanRegion: input.isMetropolitanRegion,
+      wholeStdValue: input.wholeHouseStandardValue ?? input.standardValue,
+      specialRateType: input.specialRateType,
+    }).excluded;
+
+    if (!lowValueExcluded && !tempTwoHouseExcluded && !acquiredExcluded) {
       const multi = assessMultiHouseSurcharge({
         acquiredBy: input.acquiredBy,
         isHousing: true,

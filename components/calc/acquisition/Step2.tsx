@@ -16,6 +16,7 @@ import {
   createOwnedHouseInfo,
 } from "./shared";
 import { isSameDayOrderCandidate } from "@/lib/calc/acquisition-same-day-order";
+import { AcquiredHouseExclusionSection } from "./AcquiredHouseExclusionSection";
 
 interface Step2Props {
   form: FormState;
@@ -440,7 +441,8 @@ export function Step2({
         <div className={infoBannerCls}>
           <strong>법인 주택 취득 안내</strong><br />
           법인의 주택 유상취득에는 <strong>12% 중과세율</strong>이 적용됩니다 (지방세법 §13의2).
-          아래 주택 수·조정지역 설정에 관계없이 법인 중과가 우선 적용됩니다.
+          아래 주택 수·조정지역 설정에 관계없이 법인 중과가 우선 적용됩니다 — 다만 시가표준액 1억원(2025.1.2. 이후 취득한 수도권 외 주택은 2억원)
+          이하 주택이나 아래 「중과 제외 주택(시행령 §28의2)」에 해당하면 중과하지 않습니다.
         </div>
       )}
 
@@ -684,6 +686,8 @@ export function Step2({
           onCheckedChange={(v) => set("isHansiBenefitUnsoldApt", v)}
         />
       </ToneCard>
+
+      <AcquiredHouseExclusionSection form={form} set={set} sectionNum={4} />
     </div>
   );
 }

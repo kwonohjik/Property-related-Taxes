@@ -52,8 +52,6 @@ export interface OwnedHouseInfo {
   isUnsoldAptNonMetro?: boolean;
   /** 멸실 목적 취득 미분양 (시공자가 3년 한정 보유) */
   isUnsoldFromConstructor?: boolean;
-  /** 채권변제(경매·공매) 취득 (3년 내 처분 조건) */
-  isCreditorAcquisition?: boolean;
   /** 공공지원민간임대주택 (임대사업자 등록) */
   isPublicSupportedLeaseRegistered?: boolean;
   /** 인구감소지역 임대주택 (60일 내 등록) */
@@ -394,7 +392,6 @@ export type ExclusionReason =
   | "farmland_rural"           // 농어촌 주택
   | "unsold_apt_non_metro"     // 수도권 외 미분양 아파트
   | "unsold_constructor"       // 멸실 목적 미분양 시공자 취득
-  | "creditor_acquisition"     // 채권변제 취득
   | "public_supported_lease"   // 공공지원민간임대
   | "population_decline_lease" // 인구감소지역 임대
   | "staff_rental"             // 사원임대용 주택

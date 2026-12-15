@@ -22,6 +22,7 @@
  * 지방세법 §7④ 지목변경 간주취득 판정에 사용.
  * 28개 지목 전부를 열거하여 문자열 오타를 컴파일 타임에 차단.
  */
+import type { AcquiredHouseExclusionCode } from "../acquisition-surcharge/acquired-house-exclusion";
 import type { DeemedProviso } from "../acquisition-deemed-proviso";
 import type { FirstHomeRegime } from "../acquisition-first-home-era";
 
@@ -508,6 +509,11 @@ export interface AcquisitionTaxInput {
    * 2024.1.10~2025.12.31 수도권 외 85㎡·6억 이하
    */
   isHansiBenefitUnsoldApt?: boolean;
+  /**
+   * 지방세법 시행령 §28의2 2~16·18호 — 취득하는 주택 자체가 해당하는 「중과세 대상으로 보지 않는」 호.
+   * §13의2①(주택 유상거래 중과)만 뺀다. 판정: `acquisition-surcharge/acquired-house-exclusion.ts`
+   */
+  acquiredHouseExclusion?: AcquiredHouseExclusionCode;
   /**
    * [P3-1.5] 다가구주택 호별 전용면적 구분 기재 여부
    * 건축물대장 호수별 전용면적 기재된 경우만 60㎡ 한도 적용

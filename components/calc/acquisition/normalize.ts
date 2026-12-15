@@ -9,6 +9,7 @@
  */
 
 import { INITIAL_FORM, createOwnedHouseInfo, type FormState, type OwnedHouseInfo } from "./shared";
+import type { AcquiredHouseExclusionCode } from "@/lib/tax-engine/acquisition-surcharge/acquired-house-exclusion";
 
 // ============================================================
 // Legacy 폼 (18 필드 구버전) 타입
@@ -278,6 +279,9 @@ export function normalizeAcquisitionForm(
     isHansiBenefitUnsoldApt: typeof legacy.isHansiBenefitUnsoldApt === "boolean"
       ? (legacy.isHansiBenefitUnsoldApt as boolean)
       : INITIAL_FORM.isHansiBenefitUnsoldApt,
+    acquiredHouseExclusion: typeof legacy.acquiredHouseExclusion === "string"
+      ? (legacy.acquiredHouseExclusion as AcquiredHouseExclusionCode)
+      : INITIAL_FORM.acquiredHouseExclusion,
     isMultiHouseholdWithUnitArea: typeof legacy.isMultiHouseholdWithUnitArea === "boolean"
       ? (legacy.isMultiHouseholdWithUnitArea as boolean)
       : INITIAL_FORM.isMultiHouseholdWithUnitArea,

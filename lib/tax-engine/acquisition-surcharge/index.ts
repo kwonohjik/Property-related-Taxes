@@ -31,6 +31,7 @@ import {
   assessPreRegulationContract,
   assessUnsoldApt17hoExclusion,
 } from "./exclusion";
+import { assessAcquiredHouseExclusion } from "./acquired-house-exclusion";
 import { describeLowValueHouseLimit } from "./low-value-limit";
 import {
   assessMultiHouseSurcharge,
@@ -109,6 +110,8 @@ export interface SurchargeCheckInput {
   isMetropolitanRegion?: boolean;
   /** §28의2 17호 — 취득 주택이 비수도권 미분양 아파트라는 선언 */
   isUnsoldApt17ho?: boolean;
+  /** §28의2 2~16·18호 — 취득 주택 자체가 해당하는 호 (`acquired-house-exclusion.ts`) */
+  acquiredHouseExclusion?: string;
   /** 취득 주택 전용면적 ㎡ (§28의2 17호 85㎡ 판정) */
   areaSqm?: number;
   /** 정비구역(재개발·재건축·소규모정비) 소재 여부 */
@@ -324,6 +327,20 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
     }
   }
 
+  // ── 4.2단계: §28의2 2~16·18호 — 취득 주택 자체의 중과 예외 (§13의2①만 — 사치성·무상취득 중과는 그대로) ──
+  const acquiredExclusion = isHousing
+    ? assessAcquiredHouseExclusion({
+        code: input.acquiredHouseExclusion,
+        acquisitionCause: effectiveCause, // 배우자·직계존비속 부담부증여는 전부 증여(3단계) — §13의2① 없음
+        acquisitionDate: input.acquisitionDate ?? input.balanceDate ?? new Date().toISOString().slice(0, 10),
+        areaSqm: input.areaSqm,
+        isMetropolitanRegion: input.isMetropolitanRegion,
+        wholeStdValue: input.wholeHouseStandardValue ?? input.standardValue,
+        specialRateType: input.specialRateType,
+      })
+    : { excluded: false, warnings: [] as string[] };
+  warnings.push(...acquiredExclusion.warnings);
+
   // ── 5단계: 사치성 재산 중과 (P1-1, §13⑦) ──
   if (input.isLuxuryProperty) {
     // 별장 중과 폐지 시점 확인
@@ -344,7 +361,9 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
     // 사치성 + 다주택 중복 여부: 고급주택이면서 다주택 중과에도 해당 시
     let multiHouseRateForLuxury: number | undefined;
     if (input.pre17473Exception) exceptions.push(input.pre17473Exception);
-    if (isHousing && input.isLuxuryProperty && !input.pre17473Exception) {
+    // §28의2 예외 주택은 §13의2①이 아니다 — §13의2③(다주택 세율 + 8%p) 대신 §13⑤만
+    if (acquiredExclusion.exception) exceptions.push(acquiredExclusion.exception);
+    if (isHousing && input.isLuxuryProperty && !input.pre17473Exception && !acquiredExclusion.excluded) {
       const multiResult = assessMultiHouseSurcharge({
         acquiredBy: input.acquiredBy,
         isHousing,
@@ -464,6 +483,20 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
       exceptions,
       warnings,
       legalBasis: giftResult.legalBasis,
+    };
+  }
+
+  // ── 6.5단계: §28의2 2~16·18호 중과 예외 (4.2단계 판정) ──
+  if (acquiredExclusion.exception) {
+    exceptions.push(acquiredExclusion.exception);
+    return {
+      isSurcharged: false,
+      appliedBranch: "basic",
+      preRegulationContractApplied,
+      firstHomeReduction: calcFirstHomeReduction(input, undefined),
+      exceptions,
+      warnings,
+      legalBasis: [ACQUISITION.SURCHARGE_EXCLUSION],
     };
   }
 
