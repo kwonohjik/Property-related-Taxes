@@ -176,6 +176,8 @@ export const burdenedGiftInfoSchema = z.object({
         // §58 Phase A 안분 (PR3) — 당시 산출세액·과세표준
         computedTax: z.number().int().nonnegative().optional(),
         giftTaxBase: z.number().int().nonnegative().optional(),
+        // 부표 3 ⑨ — 그 회차 혼인·출산 공제액(§53의2). 🔴 등록하지 않으면 침묵 strip(⑫)
+        roundMarriageBirthDeduction: z.number().int().nonnegative().optional(),
       }),
     )
     .optional(),

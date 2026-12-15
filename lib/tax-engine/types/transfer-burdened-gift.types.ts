@@ -179,6 +179,13 @@ export interface BurdenedGiftInfo {
     computedTax?: number;
     /** 당시 증여세 과세표준 (§58 한도 분자 = 가산 증여재산 과세표준). Phase A 필수 */
     giftTaxBase?: number;
+    /**
+     * 그 회차 신고서에서 실제 공제받은 §53의2 혼인·출산 증여재산공제액 (별지 제10호서식 부표 3 ⑨ 재차감용).
+     * 이번 증여가 2024.1.1. 이후·증여자 직계존속일 때 합산 대상 앞 회차의 값을 이번 공제에 다시 넣는다
+     * (`calcGiftTax` · `computePriorMarriageBirthReapply`). 미입력 = 0(재차감 없음) — 화면·⑧·⑫가 필수 회차의 공란을 막는다.
+     * ⚠️ 이 입력 모델은 단일 증여자라 증여자가 다른 회차(부↔모)가 섞인 경우의 `crossDonor` 판정은 이 경로에서 할 수 없다.
+     */
+    roundMarriageBirthDeduction?: number;
   }>;
 
   // === 자산별 기준시가 — 보충적평가·취득가액 안분 (소령 §159 ① 1호) ===

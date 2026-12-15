@@ -15,13 +15,17 @@ import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { DateInput } from "@/components/ui/date-input";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
+import { bgRoundMarriageBirthRequired } from "@/lib/calc/transfer-bg-round-marriage-birth";
+import { parseAmount } from "@/lib/calc/number-parse";
 
 interface Props {
   asset: AssetForm;
   onChange: (patch: Partial<AssetForm>) => void;
+  /** 양도일 = 증여일 — 그 회차 혼인·출산 공제액 칸의 표시·필수 판정 기준(미입력이면 필수 판정을 하지 않는다) */
+  transferDate?: string;
 }
 
-export function BurdenedGiftPriorGiftsBlock({ asset, onChange }: Props) {
+export function BurdenedGiftPriorGiftsBlock({ asset, onChange, transferDate }: Props) {
   const rows = asset.bgPriorGifts ?? [];
 
   function addRow() {
@@ -157,6 +161,31 @@ export function BurdenedGiftPriorGiftsBlock({ asset, onChange }: Props) {
                   />
                 </div>
               </div>
+              {/* 부표 3 ⑨ — 그 회차 혼인·출산 공제액(§53의2). 이번 증여에 합산되는 2024.1.1. 이후 회차에서만 필수, 값이 남은 행은 지울 수 있게 보인다 */}
+              {(() => {
+                const required = bgRoundMarriageBirthRequired(row, transferDate, asset.bgDonorRelation);
+                if (!required && parseAmount(row.roundMarriageBirthDeduction) <= 0) return null; // 쓰이지 않는 행은 값이 남았을 때만 보인다(지울 수 있게)
+                return (
+                  <div className="rounded-md border border-violet-200 bg-violet-50/60 p-1.5 dark:bg-violet-950/40">
+                    <p className="text-micro text-violet-700 mb-0.5 dark:text-violet-300">
+                      그 회차 혼인·출산 공제액 (§53의2 · 부표 3 ⑨){required ? " *" : ""}
+                    </p>
+                    <CurrencyInput
+                      label=""
+                      hideUnit
+                      value={row.roundMarriageBirthDeduction ?? ""}
+                      data-field={`bgPriorGifts.${idx}.roundMarriageBirthDeduction`}
+                      onChange={(v) => updateRow(idx, { roundMarriageBirthDeduction: v })}
+                    />
+                    <p className="mt-0.5 text-caption text-violet-700 dark:text-violet-300">
+                      그 회차 신고서에서 실제 공제받은 혼인·출산 공제액(혼인과 출산을 합친 값)입니다. 없으면 0을 입력하세요.
+                      {required
+                        ? " 이번 증여에 합산되는 회차라 비워 둘 수 없습니다."
+                        : " 이 회차는 이번 증여에서 쓰이지 않으니 값을 지워 주세요."}
+                    </p>
+                  </div>
+                );
+              })()}
             </div>
           ))}
         </div>

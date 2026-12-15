@@ -204,6 +204,8 @@ export function buildGiftBurdenedTransferBody(
           giftTaxPaid: p.giftTaxPaid ?? 0,
           computedTax: p.computedTax || undefined,
           giftTaxBase: p.giftTaxBase || undefined,
+          // 부표 3 ⑨ — 증여 화면 행의 그 회차 혼인·출산 공제액. 0은 「공제 없음」 응답이라 보존하고 미입력만 생략한다
+          ...(p.roundMarriageBirthDeduction !== undefined ? { roundMarriageBirthDeduction: p.roundMarriageBirthDeduction } : {}),
         }))
     : undefined;
 

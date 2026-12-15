@@ -39,6 +39,7 @@ import {
 import { ASSET_KIND_LABELS } from "@/components/calc/transfer/asset-labels";
 import { isBgSuccessorRight } from "./transfer-successor-right";
 import { priorGiftDateAfterIssue } from "./prior-gift-date-rule";
+import { bgRoundMarriageBirthIssue } from "./transfer-bg-round-marriage-birth";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 import {
   BG_PRESUMED_LABEL,
@@ -695,13 +696,20 @@ export function validateBurdenedGiftAsset(
       // 증여일(= 양도일)보다 뒤인 행(상증법 §47② — 같은 날은 허용) — ⑫ refineBgPriorGiftDates와 같은 술어·문구
       const after = priorGiftDateAfterIssue(row.giftDate, formTransferDate, "gift");
       if (after) return fieldError(`bgPriorGifts.${i}.giftDate`, `${label}: 사전증여 #${i + 1} — ${after}`);
-      if ((parseAmount(row.computedTax) || 0) <= 0) {
-        return fieldError(`bgPriorGifts.${i}.computedTax`, `${label}: 사전증여 #${i + 1} — §58 기납부세액공제 적용을 위해 당시 산출세액을 입력하세요.`);
+      // 공란만 막고 「0」은 통과 — 공제로 과세표준·산출세액이 0이던 회차(예: §53 5천만 + 혼인 1억 = 1.5억)를 입력할 수 있어야 한다.
+      //   엔진은 0과 미입력을 같게 읽는다(§58 공제 0 — 2026-12-15 실측).
+      if ((row.computedTax ?? "").trim() === "") {
+        return fieldError(`bgPriorGifts.${i}.computedTax`, `${label}: 사전증여 #${i + 1} — §58 기납부세액공제 적용을 위해 당시 산출세액을 입력하세요(없으면 0).`);
       }
-      if ((parseAmount(row.giftTaxBase) || 0) <= 0) {
-        return fieldError(`bgPriorGifts.${i}.giftTaxBase`, `${label}: 사전증여 #${i + 1} — §58 한도 산정을 위해 당시 과세표준을 입력하세요.`);
+      if ((row.giftTaxBase ?? "").trim() === "") {
+        return fieldError(`bgPriorGifts.${i}.giftTaxBase`, `${label}: 사전증여 #${i + 1} — §58 한도 산정을 위해 당시 과세표준을 입력하세요(없으면 0).`);
       }
     }
+  }
+  // (6-b) 부표 3 ⑨ — 그 회차 혼인·출산 공제액(§53의2): 필수 행 공란·쓰이지 않는 행 값·합계 1억 초과 차단. 표시·④와 같은 술어(`lib/calc/transfer-bg-round-marriage-birth.ts`)
+  const roundMbIssue = bgRoundMarriageBirthIssue(priorGifts, formTransferDate, asset.bgDonorRelation);
+  if (roundMbIssue) {
+    return fieldError(`bgPriorGifts.${roundMbIssue.index}.roundMarriageBirthDeduction`, `${label}: 사전증여 #${roundMbIssue.index + 1} — ${roundMbIssue.message}`);
   }
 
   return null;

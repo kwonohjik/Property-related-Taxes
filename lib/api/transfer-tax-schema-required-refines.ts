@@ -13,6 +13,8 @@ import { redevGiftPriorResidenceBeforeGift } from "@/lib/tax-engine/one-house/re
 import { successorGiftHouseholdConsolidates } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
 import { successorGiftHouseholdStartIssue } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
 import { z } from "zod";
+import { bgRoundMarriageBirthApiIssue } from "@/lib/calc/transfer-bg-round-marriage-birth";
+import type { DonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes";
 import { successorAptMaxResidenceMonths } from "@/lib/tax-engine/redevelopment-lthd";
 import { toDate } from "./date-coerce";
@@ -560,7 +562,13 @@ function successorResidenceZodMessage(months: number, max: number, subjectLabel 
   );
 }
 
-type BgPriorRows = { priorGiftsWithin10Years?: ReadonlyArray<{ giftDate: string }> } | null | undefined;
+type BgPriorRows =
+  | {
+      donorRelation?: DonorRelation;
+      priorGiftsWithin10Years?: ReadonlyArray<{ giftDate: string; giftAmount?: number; roundMarriageBirthDeduction?: number }>;
+    }
+  | null
+  | undefined;
 
 /**
  * 부담부증여 사전증여 행 증여일 > 증여일(= 양도일 — 엔진 `transfer-tax-burdened-gift-step.ts`·합산 info route 모두 transferDate) 차단.
@@ -578,11 +586,15 @@ export function refineBgPriorGiftDates(
   ctx: z.RefinementCtx,
 ) {
   const issue = issuer(ctx);
-  const check = (info: BgPriorRows, base: (string | number)[]) =>
+  const check = (info: BgPriorRows, base: (string | number)[]) => {
     (info?.priorGiftsWithin10Years ?? []).forEach((p, i) => {
       const m = priorGiftDateAfterIssue(p.giftDate, data.transferDate, "gift");
       if (m) issue([...base, "priorGiftsWithin10Years", i, "giftDate"], m);
     });
+    // 부표 3 ⑨ 그 회차 혼인·출산 공제액 — 쓰이지 않는 행의 값·합계 1억 초과(⑧ `bgRoundMarriageBirthIssue`와 같은 술어·문구)
+    const mb = bgRoundMarriageBirthApiIssue(info?.priorGiftsWithin10Years ?? [], data.transferDate, info?.donorRelation);
+    if (mb) issue([...base, "priorGiftsWithin10Years", mb.index, "roundMarriageBirthDeduction"], mb.message);
+  };
   check(data.burdenedGiftInfo, ["burdenedGiftInfo"]);
   check(data.burdenedGiftWholeInfo, ["burdenedGiftWholeInfo"]);
   (data.companionAssets ?? []).forEach((c, i) => check(c.burdenedGiftInfo, ["companionAssets", i, "burdenedGiftInfo"]));

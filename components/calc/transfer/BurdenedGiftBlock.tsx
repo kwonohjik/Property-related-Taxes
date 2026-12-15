@@ -657,7 +657,7 @@ export function BurdenedGiftBlock({ asset, onChange, transferDate, isFractionalS
       <BurdenedGiftDonorTaxBlock asset={asset} onChange={onChange} transferDate={transferDate} />
 
       {/* ⑤ Phase 3 후속 — 10년 이내 사전증여 (상증법 §47② 합산) */}
-      <BurdenedGiftPriorGiftsBlock asset={asset} onChange={onChange} />
+      <BurdenedGiftPriorGiftsBlock asset={asset} onChange={onChange} transferDate={transferDate} />
 
       {/* ⑥ 양도가액 = 채무액 미리보기 (소령 §159, disabled) */}
       <div className="rounded-lg border border-fuchsia-300 bg-fuchsia-100/70 p-3 space-y-1 dark:bg-fuchsia-900/40">

@@ -91,6 +91,7 @@ export function buildBurdenedGiftGiftTax(params: {
       donor: giftDonor, // 단일 증여자 설계 — 입력모델(BurdenedGiftInfo)에 donor 필드 없음
       computedTax: p.computedTax,  // §58① 증여 당시 산출세액 (한도 분자·공제 대상)
       giftTaxBase: p.giftTaxBase,  // §58 한도 분자 = 가산 증여재산 과세표준
+      roundMarriageBirthDeduction: p.roundMarriageBirthDeduction, // 부표 3 ⑨ — §53의2 앞 회차 혼인·출산 공제 재차감
     })),
     isGenerationSkip: info.isGenerationSkip ?? false,
     isMinorDonee: info.isMinorDonee ?? false,
