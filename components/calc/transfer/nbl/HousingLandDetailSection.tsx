@@ -2,6 +2,7 @@
 
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { SectionHeader } from "@/components/calc/shared/SectionHeader";
+import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
 import { MetropolitanAreaField } from "./shared/MetropolitanAreaField";
@@ -36,6 +37,26 @@ export function HousingLandDetailSection({
         description="소득령 §168의12 주택 부속토지 배율 판정"
         action={<LawArticleModal legalBasis="소득세법 시행령 §168의12" label="§168의12 배율" />}
       />
+
+      {/* 계산 순서 = 표시 순서 — 어떤 건물이 「주택」인지(범위)가 먼저고, 그 정착면적 × 배율(아래)이 뒤다.
+          집행기준 104의3-168의12-2~4. 근거: 소득세법 §104의3①5호가 「지방세법」 §106②의 주택부속토지를 가리킨다(KoreanLaw MCP 2026-12-15).
+          이 카드는 구분을 판정하지 않는다 — 입력 칸 없음·안내만. */}
+      <CollapsibleHintCard tone="sky" summary="주택으로 보는 건물과 보지 않는 건물 (집행기준 104의3-168의12-2~4)">
+        <div className="space-y-2">
+          <p>이 칸의 「주택」은 「소득세법」 §104의3①5호가 가리키는 「지방세법」 §106②로 정해집니다.</p>
+          <ul className="list-disc space-y-0.5 pl-4">
+            <li>무허가 주택은 주택에 포함하고 컨테이너는 주택이 아닙니다(집행기준 104의3-168의12-2).</li>
+            <li>1동의 건물이 주거와 주거 외의 용도로 쓰이면 주거용으로 쓰는 부분만 주택으로 보고, 부속토지는 두 용도의 면적비율로 나눕니다(「지방세법」 §106②1호).</li>
+            <li>1구의 건물이 주거와 주거 외의 용도로 쓰이면 주거용 면적이 전체의 50% 이상일 때 건물 전체를 주택으로 봅니다(「지방세법」 §106②2호, 집행기준 104의3-168의12-3).</li>
+            <li>1구는 소유가 아니라 점유의 독립성으로 나눕니다. 합숙소·기숙사는 방 1개가 1구이고, 다가구주택은 침실·부엌·출입문이 독립되어야 1구입니다(집행기준 104의3-168의12-4).</li>
+          </ul>
+          <p>
+            다만 「지방세법」 §106②2호의2(2022.1.1. 시행)는 허가·사용승인 없이 주거용으로 쓰는 면적이 건축물 전체의 50% 이상이면 건축물 전체를 주택으로 보지 않고 그 부속토지를 종합합산 토지로 봅니다.
+            양도소득세의 비사업용 토지 판정에도 이 기준이 그대로 적용되는지는 확인 필요입니다.
+          </p>
+          <p>이 계산기는 위 구분을 판정하지 않습니다. 겸용주택이나 무허가 건물이면 주택으로 보는 부분을 직접 가려 아래 칸에 입력하세요 — 확인 필요.</p>
+        </div>
+      </CollapsibleHintCard>
 
       <MetropolitanAreaField asset={asset} onAssetChange={onAssetChange} transferDate={transferDate} />
 
