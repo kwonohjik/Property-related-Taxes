@@ -12,6 +12,7 @@ import { describe, it, expect } from "vitest";
 import { calcAcquisitionTax } from "@/lib/tax-engine/acquisition-tax";
 import { getExclusionReasonsForHouse } from "@/lib/tax-engine/house-count/exclusions";
 import { ACQUISITION_28_2 } from "@/lib/tax-engine/legal-codes";
+import { assessAcquiredHouseExclusion } from "@/lib/tax-engine/acquisition-surcharge/acquired-house-exclusion";
 import { buildAcquisitionTaxBody } from "@/lib/calc/acquisition-tax-api";
 import { INITIAL_FORM, type FormState } from "@/components/calc/acquisition/shared";
 import { acquisitionTaxInputSchema } from "@/lib/validators/acquisition-input";
@@ -169,5 +170,26 @@ describe("G5. 보유 주택 수 제외에 §28의2 10호 없음", () => {
   it("형제: ⑥1호나목의 노인복지주택(3호)은 그대로 뺀다", () => {
     const r = getExclusionReasonsForHouse(house({ isElderHousing: true }), "2026-11-01", "2026-11-01");
     expect(r.map((e) => e.reason)).toEqual(["elder_housing"]);
+  });
+});
+
+describe("8호 단서 사후 요건 — 취득일별 (제34080호 부칙 제5조 · 제35177호 부칙 제2조①)", () => {
+  const clawback = (code: "8_na_1to4" | "8_na_5" | "8_na_6", d: string) =>
+    assessAcquiredHouseExclusion({ code, acquisitionCause: "purchase", acquisitionDate: d }).warnings.join(" ");
+
+  it("나목1)~4) 2023.12.31. 취득 → 3년 멸실만 / 2024.1.1. 취득 → 7년 신축 추가", () => {
+    expect(clawback("8_na_1to4", "2023-12-31")).toContain("3년이 지날 때까지 해당 주택을 멸실시키지 않음");
+    expect(clawback("8_na_1to4", "2023-12-31")).not.toContain("7년");
+    expect(clawback("8_na_1to4", "2024-01-01")).toContain("7년이 지날 때까지 주택을 신축하지 않음");
+  });
+
+  it("나목5) 2023.12.31. 취득 → 2년 멸실만 / 2024.1.1. 취득 → 6년 신축 추가", () => {
+    expect(clawback("8_na_5", "2023-12-31")).toContain("2년이 지날 때까지 해당 주택을 멸실시키지 않음");
+    expect(clawback("8_na_5", "2023-12-31")).not.toContain("6년");
+    expect(clawback("8_na_5", "2024-01-01")).toContain("6년이 지날 때까지 주택을 신축하지 않음");
+  });
+
+  it("형제: 나목6) 2021.4.27. 취득도 현행 단서(5년 판매)", () => {
+    expect(clawback("8_na_6", "2021-04-27")).toContain("5년이 지날 때까지 신축 주택을 판매하지 않음");
   });
 });
