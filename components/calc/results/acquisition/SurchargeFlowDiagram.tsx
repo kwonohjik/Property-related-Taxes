@@ -20,6 +20,7 @@
  * 항상 렌더 — 중과 미적용 케이스에서도 "왜 기본세율인지" 시각화.
  */
 
+import { ACQUIRED_HOUSE_EXCLUSION_MARKER } from "@/lib/tax-engine/acquisition-surcharge/acquired-house-exclusion";
 import { useState } from "react";
 import type { AcquisitionTaxResult } from "@/lib/tax-engine/types/acquisition.types";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
@@ -82,6 +83,18 @@ function buildFlowSteps(result: AcquisitionTaxResult): FlowStep[] {
     detail: lowValueExcluded
       ? "시가표준액 한도 이하 — 중과 배제"
       : "해당 없음 (한도 초과 또는 비해당)",
+  });
+
+  // [3-2] 시행령 §28의2 2~16·18호 — 취득 주택 자체의 중과 예외(엔진 4.2단계 문구)
+  const acquiredHouseExclusion = (result.surchargeDetail?.surchargeExceptions ?? []).find((e) =>
+    e.includes(ACQUIRED_HOUSE_EXCLUSION_MARKER)
+  );
+  steps.push({
+    id: "acquired_house",
+    label: "중과 제외 주택 (§28의2 2~18호)",
+    legalBasis: ACQUISITION.SURCHARGE_EXCLUSION,
+    status: acquiredHouseExclusion ? "excluded" : "irrelevant",
+    detail: acquiredHouseExclusion ?? "해당 없음",
   });
 
   // [4] §13의2④ 지정 전 계약 보호

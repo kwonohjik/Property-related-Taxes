@@ -34,7 +34,6 @@ const EXCLUSION_TYPE_LABELS = {
   farmland_rural: "농어촌 주택",
   unsold_apt_non_metro: "수도권 밖 미분양 아파트",
   unsold_constructor: "멸실 목적 미분양 시공자 취득",
-  creditor_acquisition: "채권변제 취득",
   public_supported_lease: "공공지원민간임대주택",
   population_decline_lease: "인구감소지역 임대주택",
   staff_rental: "사원임대용",

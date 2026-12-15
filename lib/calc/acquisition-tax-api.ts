@@ -28,6 +28,7 @@ import { isOriginalCause } from "@/lib/calc/acquisition-cause-group";
 import type { AcquisitionTaxResult } from "@/lib/tax-engine/types/acquisition.types";
 import type { HouseCountInput, OwnedHouseInfo as EngineOwnedHouseInfo, RightAsset, OfficeAsset, PendingAcquisition } from "@/lib/tax-engine/house-count/types";
 import { resolveHouseCount } from "@/lib/tax-engine/house-count/index";
+import { isAcquiredHouseExclusionCause } from "@/lib/tax-engine/acquisition-surcharge/acquired-house-exclusion";
 
 // ============================================================
 // 헬퍼
@@ -384,6 +385,10 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
     if (form.isHansiBenefitNewBuild) body.isHansiBenefitNewBuild = true;
     if (form.isHansiBenefitLeaseRegistered) body.isHansiBenefitLeaseRegistered = true;
     if (form.isHansiBenefitUnsoldApt) body.isHansiBenefitUnsoldApt = true;
+    // §28의2 2~16·18호 — ⑤가 칸을 보여 주는 원인(유상거래·부담부증여)에서만
+    if (form.acquiredHouseExclusion && isAcquiredHouseExclusionCause(form.acquisitionCause)) {
+      body.acquiredHouseExclusion = form.acquiredHouseExclusion;
+    }
     if (form.isMultiHouseholdWithUnitArea) body.isMultiHouseholdWithUnitArea = true;
 
     // 신탁재산 위탁자 주택 수

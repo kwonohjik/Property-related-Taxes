@@ -12,7 +12,7 @@
  *   4. 농어촌 주택
  *   5. 수도권 외 미분양 아파트 (한시)
  *   6. 멸실 목적 미분양 시공자 취득 (3년)
- *   7. 채권변제(경매·공매) 취득
+ *   7. (삭제) 채권변제 취득 — §28의4⑥1호에 §28의2 10호 인용 없음
  *   8. 공공지원민간임대주택
  *   9. 인구감소지역 임대주택
  *  10. 사원임대용 주택
@@ -224,17 +224,9 @@ export function getExclusionReasonsForHouse(
     return excluded;
   }
 
-  // 7. 채권변제(경매·공매) 취득 (3년 내 처분 조건)
-  if (house.isCreditorAcquisition) {
-    excluded.push({
-      assetId: house.id,
-      assetType: "house",
-      reason: "creditor_acquisition",
-      legalBasis: ACQUISITION.SURCHARGE_EXCLUSION,
-      description: "채권변제(경매·공매) 취득 → 주택 수 제외",
-    });
-    return excluded;
-  }
+  // 7. (없음) §28의2 10호(금융기관 저당권 실행·채권변제 취득)는 취득하는 그 주택의 중과 제외일 뿐이다 —
+  //    보유 주택 수 제외(§28의4⑥1호 가~바목)는 1·3·4·5·6·8·9·11·12·17·18호만 인용하고 10호는 없다
+  //    (2020.8.12. 시행본 §28의4⑤1호부터 같다). 근거 없는 제외라 삭제했다.
 
   // 8. 공공지원민간임대주택 (임대사업자 등록)
   if (house.isPublicSupportedLeaseRegistered) {

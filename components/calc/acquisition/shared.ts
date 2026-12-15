@@ -10,6 +10,7 @@
 import { validateAcquisitionCrossFields } from "@/lib/calc/acquisition-tax-validate";
 import { isOnerousCause } from "@/lib/calc/acquisition-cause-group";
 import type { DeemedProviso } from "@/lib/tax-engine/acquisition-deemed-proviso";
+import type { AcquiredHouseExclusionCode } from "@/lib/tax-engine/acquisition-surcharge/acquired-house-exclusion";
 
 // ============================================================
 // 상수 레이블
@@ -378,6 +379,8 @@ export interface FormState {
   isHansiBenefitLeaseRegistered: boolean;
   /** 취득 주택 한시 특례 미분양 아파트 여부 */
   isHansiBenefitUnsoldApt: boolean;
+  /** 시행령 §28의2 2~16·18호 — 취득 주택 자체의 중과 예외 호 ("" = 해당 없음) */
+  acquiredHouseExclusion: AcquiredHouseExclusionCode | "";
   /** 다가구주택 호별 전용면적 구분 기재 여부 */
   isMultiHouseholdWithUnitArea: boolean;
 
@@ -570,6 +573,7 @@ export const INITIAL_FORM: FormState = {
   isHansiBenefitNewBuild: false,
   isHansiBenefitLeaseRegistered: false,
   isHansiBenefitUnsoldApt: false,
+  acquiredHouseExclusion: "",
   isMultiHouseholdWithUnitArea: false,
 
   // P3 세대 별도

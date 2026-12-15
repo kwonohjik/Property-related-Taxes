@@ -11,6 +11,7 @@
  * 컴파일 타임 가드가 키 누락·타입 드리프트를 차단한다.
  */
 
+import { ACQUIRED_HOUSE_EXCLUSION_CODES } from "@/lib/tax-engine/acquisition-surcharge/acquired-house-exclusion";
 import { z } from "zod";
 import { DEEMED_PROVISO_VALUES } from "@/lib/tax-engine/acquisition-deemed-proviso";
 import type { AcquisitionTaxInput } from "@/lib/tax-engine/types/acquisition.types";
@@ -215,7 +216,6 @@ const ownedHouseInfoSchema = z.object({
   isFarmlandRural: z.boolean().optional(),
   isUnsoldAptNonMetro: z.boolean().optional(),
   isUnsoldFromConstructor: z.boolean().optional(),
-  isCreditorAcquisition: z.boolean().optional(),
   isPublicSupportedLeaseRegistered: z.boolean().optional(),
   isPopulationDeclineLease: z.boolean().optional(),
   isStaffRentalHousing: z.boolean().optional(),
@@ -497,6 +497,7 @@ export const acquisitionTaxInputSchema = z.object({
   isHansiBenefitNewBuild: z.boolean().optional(),
   isHansiBenefitLeaseRegistered: z.boolean().optional(),
   isHansiBenefitUnsoldApt: z.boolean().optional(),
+  acquiredHouseExclusion: z.enum(ACQUIRED_HOUSE_EXCLUSION_CODES).optional(), // 시행령 §28의2 2~16·18호
   isMultiHouseholdWithUnitArea: z.boolean().optional(),
   separateHouseholdReason: z.enum([
     "under30_income", "over65_cohabitation", "overseas_90days", "relocate_60days",
