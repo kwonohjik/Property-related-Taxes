@@ -249,3 +249,25 @@ export function resolvePre17473Rate(args: {
     legalBasis,
   };
 }
+
+/**
+ * 종전 §13② 대도시 법인 세율이 더 높은 사치성 중과(§13⑦ · §16⑤)에 밀렸으면 배제 항목 문구에 그 사실을 붙인다 —
+ * 「종전 §13② 괄호 … = 7%」만 남으면 적용 세율(13%·15%)과 어긋난다.
+ */
+export function withOutrankedPre17473Exception<T extends { exceptions?: string[] }>(
+  decision: T,
+  exception: string | undefined,
+  corp: { isSurcharged: boolean; surchargeType: string },
+  appliedRate: number,
+): T {
+  // 종전 §13② 세율이 `demoteOutrankedCorpSurcharge`로 내려간 경우만(적용 세율이 아님)
+  const outranked = !corp.isSurcharged && corp.surchargeType.startsWith("pre17473_metro_corp");
+  if (!outranked || !exception || !decision.exceptions?.includes(exception)) return decision;
+  const pct = `${(appliedRate * 100).toFixed(4).replace(/\.?0+$/, "")}%`;
+  return {
+    ...decision,
+    exceptions: decision.exceptions.map((e) =>
+      e === exception ? `${e} — 사치성 중과 세율(${pct})이 더 높아 그 세율 적용(${ACQUISITION.RATE_APPLICATION_HIGHEST})` : e,
+    ),
+  };
+}

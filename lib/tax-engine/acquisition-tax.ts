@@ -65,6 +65,7 @@ import {
 import {
   assessCorpSurcharge,
 } from "./acquisition-corp-surcharge";
+import { demoteOutrankedCorpSurcharge } from "./acquisition-corp-surcharge";
 import {
   assessSelfCultivationReduction,
 } from "./acquisition-self-cultivation-reduction";
@@ -75,6 +76,7 @@ import {
   resolvePre17473Rate,
   countHousesForPre17473,
 } from "./acquisition-surcharge/transitional-17473";
+import { withOutrankedPre17473Exception } from "./acquisition-surcharge/transitional-17473";
 import type {
   AcquisitionTaxInput,
   AcquisitionTaxResult,
@@ -270,6 +272,8 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
     excludedBusinessType: input.excludedBusinessType,
     isDormantCorpAcquisition: input.isDormantCorpAcquisition,
     propertyType: effectiveInput.propertyType,
+    // 부담부증여는 유상분·무상분을 `acquisition-tax-burdened`가 따로 판정한다 — 전체 판정은 유상분 기준
+    acquisitionCause: effectiveInput.acquisitionCause === "burdened_gift" ? "purchase" : effectiveInput.acquisitionCause,
   });
 
   if (corpSurchargeResult.warnings.length > 0) {
@@ -443,13 +447,12 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
   // 더 높은 세율을 최종 세율로 적용한다(중복 적용이 아니라 max).
   // (기존 코드는 corp 세율을 무조건 우선해 §13의2①(법인주택 12%)·§13⑦(사치성) 등
   //  더 높은 중과를 침묵 override하는 결함이 있었음.)
-  const finalRate = (() => {
-    const nonCorpRate = resolveFinalRate(effectiveBasicRate, surchargeDecision);
-    if (corpSurchargeResult.isSurcharged && corpSurchargeResult.surchargeRate !== undefined) {
-      return Math.max(corpSurchargeResult.surchargeRate, nonCorpRate);
-    }
-    return nonCorpRate;
-  })();
+  const nonCorpRate = resolveFinalRate(effectiveBasicRate, surchargeDecision);
+  corpSurchargeResult = demoteOutrankedCorpSurcharge(corpSurchargeResult, nonCorpRate);
+  const finalRate =
+    corpSurchargeResult.isSurcharged && corpSurchargeResult.surchargeRate !== undefined
+      ? corpSurchargeResult.surchargeRate
+      : nonCorpRate;
 
   // ── Step 7: 세액 계산 ──
   let acquisitionTax: number;
@@ -555,15 +558,15 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
     if (pre17473?.fourHouseRate !== undefined) return "pre17473_four_house";
     // [E-6] 종전 §13② 대도시 법인 주택 → §151①1가 단서(법인 §11①8호 주택) → 나목 0.4%. 단서는 2020.8.12. 이후
     //   납세의무 성립분부터라(법률 제17473호 부칙 제2조) 그 전 취득은 가목(본문액 × 300%)
-    if (corpSurchargeResult.surchargeType === "pre17473_metro_corp_housing") return corpOnerousHousingEduType(timingResult.acquisitionDate);
+    if (corpSurchargeResult.isSurcharged && corpSurchargeResult.surchargeType === "pre17473_metro_corp_housing") return corpOnerousHousingEduType(timingResult.acquisitionDate);
     // 2020.8.12. 전 대도시 법인 무상취득 주택 → 종전 §13② 본문 → §151①1가 본문액×300%(§11①8호 주택 아님)
-    if (corpSurchargeResult.surchargeType === "pre17473_metro_corp_gratuitous") return "section13_gamok";
-    // [R3-05] 법인 §13②(대도시 5년내)·§13⑥(본점+대도시 중복) 비주택 중과 → §151①1가 본문×300%.
+    if (corpSurchargeResult.isSurcharged && corpSurchargeResult.surchargeType === "pre17473_metro_corp_gratuitous") return "section13_gamok";
+    // [R3-05] 법인 §13②(대도시 5년내)·§13⑥(본점+대도시 중복) 중과(§11①8호 주택 외) → §151①1가 본문×300%.
     //   §13①(본점·공장: headquarters_new_build/factory_*)는 §151①1가 열거 제외 → 본문(0.4%).
     //   §13② 중과는 corpSurchargeResult에서만 isSurcharged=true가 되므로 여기서 매핑.
     if (
       corpSurchargeResult.isSurcharged &&
-      input.propertyType !== "housing" &&
+      !isLuxuryCorpProvisoHousing(input.propertyType, effectiveInput.acquisitionCause) &&
       (corpSurchargeResult.surchargeType === "metro_corp_5yr" ||
         corpSurchargeResult.surchargeType === "headquarters_metro_combined")
     ) {
@@ -713,7 +716,7 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
     totalTaxAfterReduction,
 
     // P1 중과 판정 상세 결과
-    surchargeDetail: buildSurchargeDetail(surchargeDecision, resolvedHouseCount),
+    surchargeDetail: buildSurchargeDetail(withOutrankedPre17473Exception(surchargeDecision, pre17473?.exception, corpSurchargeResult, finalRate), resolvedHouseCount),
 
     // P2 상세 결과
     specialRateDetail,

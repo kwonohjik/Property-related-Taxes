@@ -67,9 +67,9 @@ function luxuryAdditionalType(
   return undefined;
 }
 
-/** 법인·공장 중과 → 지방교육세 유형 (메인 경로 `surchargeTypeForEdu`와 같은 매핑: §13②·§13⑥ 비주택만 가목) */
-function corpAdditionalType(r: CorpSurchargeResult, isHousing: boolean): AdditionalTaxInput["surchargeType"] {
-  return !isHousing && (r.surchargeType === "metro_corp_5yr" || r.surchargeType === "headquarters_metro_combined")
+/** 법인·공장 중과 → 지방교육세 유형 (메인 경로 `surchargeTypeForEdu`와 같은 매핑: §13②·§13⑥은 §11①8호 주택 외 가목) */
+function corpAdditionalType(r: CorpSurchargeResult, isOnerousHousing: boolean): AdditionalTaxInput["surchargeType"] {
+  return !isOnerousHousing && (r.surchargeType === "metro_corp_5yr" || r.surchargeType === "headquarters_metro_combined")
     ? "section13_gamok"
     : undefined;
 }
@@ -216,8 +216,9 @@ export function computeBurdenedGiftResult(
       : undefined;
 
   // §13①②⑥ 법인·공장 중과 — 메인 경로 `assessCorpSurcharge`와 같은 입력을 부분별 표준세율로 판정하고, 다른
-  //   중과와는 높은 세율(메인 `finalRate`의 max · §16⑤). 주택은 이 판정이 중과하지 않는다(§13의2①·종전 §13② 괄호가 맡는다).
-  const corpOf = (basicRate: number) => {
+  //   중과와는 높은 세율(메인 `finalRate`의 max · §16⑤). 유상분 주택(§11①8호)은 이 판정이 중과하지 않고(§13의2①·
+  //   종전 §13② 괄호가 맡는다), 무상분 주택은 §11①8호가 아니어서 §13② 본문이다.
+  const corpOf = (basicRate: number, acquisitionCause: "purchase" | "gift") => {
     const r = assessCorpSurcharge({
       basicRate,
       acquiredBy: input.acquiredBy,
@@ -229,13 +230,14 @@ export function computeBurdenedGiftResult(
       excludedBusinessType: input.excludedBusinessType,
       isDormantCorpAcquisition: input.isDormantCorpAcquisition,
       propertyType: input.propertyType,
+      acquisitionCause,
     });
     return r.isSurcharged && r.surchargeRate !== undefined ? r : undefined;
   };
   const onerousOtherRate = onerousLuxury?.surchargeRate ?? onerousSurchargeRate ?? onerousPre17473FourHouseRate ?? onerousPre17473CorpRate;
   const gratuitousOtherRate = gratuitousLuxury?.surchargeRate ?? gratuitousSurchargeRate ?? gratuitousPre17473CorpRate;
-  const rawOnerousCorp = corpOf(onerousBasicRate);
-  const rawGratuitousCorp = corpOf(gratuitousBasicRate);
+  const rawOnerousCorp = corpOf(onerousBasicRate, "purchase");
+  const rawGratuitousCorp = corpOf(gratuitousBasicRate, "gift");
   const onerousCorp =
     rawOnerousCorp && rawOnerousCorp.surchargeRate! > (onerousOtherRate ?? onerousBasicRate) ? rawOnerousCorp : undefined;
   const gratuitousCorp =
@@ -274,7 +276,7 @@ export function computeBurdenedGiftResult(
     gratuitousPre17473CorpRate !== undefined
       ? "section13_gamok"
       : gratuitousCorp
-      ? corpAdditionalType(gratuitousCorp, isHousing)
+      ? corpAdditionalType(gratuitousCorp, false)
       : gratuitousLuxuryApplied
       ? luxuryAdditionalType(gratuitousLuxuryApplied, false, acquisitionDate)
       : undefined;

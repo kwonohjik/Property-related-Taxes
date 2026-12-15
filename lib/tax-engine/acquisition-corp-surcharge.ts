@@ -15,6 +15,7 @@
  */
 
 import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
+import { isLuxuryCorpProvisoHousing } from "./acquisition-surcharge/luxury";
 
 // ============================================================
 // 중과제외업종 열거 (§13②단서 — 9종)
@@ -75,6 +76,11 @@ export interface CorpSurchargeInput {
   isDormantCorpAcquisition?: boolean;
   /** 물건 유형 (주택 여부 판단) */
   propertyType: string;
+  /**
+   * 취득 원인 — §13② 괄호는 §11①8호 주택(유상거래 주택)만 §13의2①1호로 보낸다. 증여·원시취득 주택은
+   * §13② 본문(표준세율 × 300% − 중과기준세율 × 200%)이다.
+   */
+  acquisitionCause?: string;
 }
 
 // ============================================================
@@ -168,6 +174,14 @@ export const CORP_SURCHARGE_TYPE_LABELS = {
  *    - 표준세율 × 3 - 4%p
  *    - 휴면법인: 과점주주 도달 시점을 설립 시점으로 기산
  */
+/**
+ * 다른 중과(§13의2②·§13⑤⑦ 등)가 더 높아 최종 세율이면(§16⑤) 법인 중과는 적용된 세율이 아니다 — 사유·
+ * 지방교육세 유형·법인 카드·계산 과정이 적용된 세율을 따르도록 `isSurcharged`를 내린다.
+ */
+export function demoteOutrankedCorpSurcharge(r: CorpSurchargeResult, otherRate: number): CorpSurchargeResult {
+  return r.isSurcharged && r.surchargeRate !== undefined && r.surchargeRate < otherRate ? { ...r, isSurcharged: false } : r;
+}
+
 export function assessCorpSurcharge(input: CorpSurchargeInput): CorpSurchargeResult {
   const warnings: string[] = [];
 
@@ -291,10 +305,10 @@ export function assessCorpSurcharge(input: CorpSurchargeInput): CorpSurchargeRes
     };
   }
 
-  // 8-0. 주택 유상취득은 §13의2①(법인 주택 중과)이 전속 적용 → §13②(대도시 법인) 미적용.
-  // §13②의 (표준세율×3 − 4%p) 산식을 주택 표준세율(1~3%)에 적용하면 음수→0%로 붕괴하므로
-  // 반드시 배제하고, 다주택 중과(assessSurcharge §13의2)가 최종세율을 결정하도록 넘긴다.
-  if (isMetroCorpSurcharge && input.propertyType === "housing") {
+  // 8-0. §11①8호 주택(유상거래 주택)은 §13② 괄호에 따라 §13의2①1호 세율 → 여기서 중과하지 않고
+  // 다주택 중과(assessSurcharge §13의2)가 최종세율을 결정하도록 넘긴다. 증여·원시취득 주택은 §11①8호가
+  // 아니어서 괄호가 아니라 아래 8. §13② 본문이다(표준세율 3.5%·2.8%라 ×3 − 4%p가 음수가 되지 않는다).
+  if (isMetroCorpSurcharge && isLuxuryCorpProvisoHousing(input.propertyType, input.acquisitionCause)) {
     warnings.push(
       "대도시 법인의 주택 유상취득은 §13②이 아닌 §13의2①(법인 주택 중과 12%)이 적용됩니다."
     );
@@ -306,7 +320,7 @@ export function assessCorpSurcharge(input: CorpSurchargeInput): CorpSurchargeRes
     );
   }
 
-  // 8. §13②: 대도시 법인 5년 이내 (표준세율 × 3 - 4%p) — 주택 외 부동산
+  // 8. §13②: 대도시 법인 5년 이내 (표준세율 × 3 - 4%p) — §11①8호 주택 외 부동산
   if (isMetroCorpSurcharge) {
     const multiplier = ACQUISITION_CONST.METRO_CORP_MULTIPLIER; // 3
     const deduction = ACQUISITION_CONST.METRO_CORP_DEDUCTION;   // 0.04
