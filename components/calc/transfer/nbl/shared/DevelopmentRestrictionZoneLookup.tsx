@@ -29,7 +29,7 @@ const RELATION_TEXT: Record<DevelopmentRestrictionRelation, { text: string; tone
     tone: "text-amber-700 dark:text-amber-400",
   },
   partial: {
-    text: "개발제한구역이 「저촉」으로 나옵니다. 이 조회로는 필지 전체가 구역 안인지 알 수 없으니 토지이용계획확인원으로 확인하세요 — 확인 필요.",
+    text: "토지 일부가 개발제한구역과 겹칩니다(「저촉」). 겹치는 정도는 이 조회로 알 수 없으니 토지 전체를 구역 안으로 볼지는 토지이용계획확인원과 도면으로 확인한 뒤 직접 판단해 켜세요 — 확인 필요.",
     tone: "text-amber-700 dark:text-amber-400",
   },
   adjacent: {

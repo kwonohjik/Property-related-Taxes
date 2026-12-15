@@ -1,6 +1,6 @@
 /**
  * 토지이용계획 행 → 개발제한구역 관계 판정 (2026-12-15 vWorld 실측 · 22필지 교차 비교로 정한 분류)
- * 포함=구역 안 · 접함=맞닿음 · 저촉=점조회가 놓친 필지 → 안 판정하고 확인 필요 · 이름이 다른 행은 무시.
+ * 포함=구역 안 · 접함=맞닿음 · 저촉=토지 일부가 구역 범위와 겹침(사용자 결정 2026-12-15 · 법령에 정의 없음) → 전체를 구역 안으로 보는 판정은 안 하고 확인 필요 · 이름이 다른 행은 무시.
  */
 import { describe, it, expect } from "vitest";
 import { classifyDevelopmentRestriction } from "@/lib/geo/development-restriction-zone";
