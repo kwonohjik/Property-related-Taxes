@@ -78,6 +78,7 @@ import {
   migrateLegacyOtherHeirs,
   resolveInheritanceFilingStatus,
 } from "@/components/calc/inheritance/shared";
+import { healHeirBirthDatesFromResidentNumber } from "@/components/calc/inheritance/shared";
 import { normalizeRestoredFormDates } from "@/components/calc/inheritance/normalize-restored-form-dates";
 import {
   Step0,
@@ -124,7 +125,9 @@ export function InheritanceTaxForm() {
       const migrated = migrateLegacyOtherHeirs(normalized);
       // 저장된 이력에 삭제된 상속인을 참조하는 고아 협의분할·doneeId가 남아 있을 수
       // 있으므로 복원 직후 정리(연쇄 삭제 미적용 시기에 저장된 레코드 healing).
-      setForm((prev) => pruneOrphanHeirReferences({ ...prev, ...migrated }));
+      // 주민번호는 있는데 생년월일이 지워진 채 저장된 상속인 healing — 채운 생년월일로 사전증여 자동 기납부도 다시 계산(prevHeirs)
+      const healed = healHeirBirthDatesFromResidentNumber(migrated);
+      setForm((prev) => pruneOrphanHeirReferences({ ...prev, ...healed }, migrated.heirs));
       setStep(0);
     } catch {
       // JSON 파싱 실패 시 무시 (빈 폼 유지)
