@@ -32,7 +32,7 @@ import { getPeriodEnd } from "./utils/period-math";
 import { isAreaOver } from "../area-limit";
 import { computeAreaProportioning } from "./utils/area-proportioning";
 import { getLivestockStandardArea } from "./data/livestock-standards";
-import { includedFacilityLabels } from "../livestock-standard-area";
+import { includedFacilityLabels, livestockCountUnit, livestockDisplayName } from "../livestock-standard-area";
 
 function getLivestockPeriods(input: NonBusinessLandInput): DateInterval[] {
   const p = input.pasture;
@@ -192,7 +192,7 @@ export function judgePasture(
       // 별표 1의3 제2호는 3가지 중 납세자가 선택하도록 정하는데 엔진은 입력값을 그대로 쓴다.
       // 어떤 전제로 산출됐는지 warning에 드러내 사용자가 대조할 수 있게 한다.
       warnings.push(
-        `기준면적 미입력 — 축종(${p.livestockType}) × 사육두수(${p.livestockCount}두) × ` +
+        `기준면적 미입력 — 축종(${livestockDisplayName(p.livestockType)}) × 사육두수(${p.livestockCount}${livestockCountUnit(p.livestockType)}) × ` +
         `보유시설(${includedFacilityLabels(facilities).join("·")}) = ${resolvedStandardArea}㎡ ` +
         "자동 산출 (소득세법 시행령 별표 1의3 §168조의10③). " +
         "사육두수는 입력값을 그대로 사용했습니다 — 별표 1의3 제2호의 3가지 산정방법(6과세기간 중 3 · " +
@@ -203,7 +203,7 @@ export function judgePasture(
       // 토지 전량이 초과분이 되어 조용히 비사업용으로 붕괴한다. 채택하지 않고 사유를 드러낸다 (E2-03).
       resolvedStandardArea = undefined;
       warnings.push(
-        `축산용 토지 기준면적을 산출하지 못했습니다(축종 ${p.livestockType} · 사육두수 ${p.livestockCount}두) — ` +
+        `축산용 토지 기준면적을 산출하지 못했습니다(축종 ${livestockDisplayName(p.livestockType)} · 사육두수 ${p.livestockCount}${livestockCountUnit(p.livestockType)}) — ` +
           "면적기준을 적용하지 않았습니다. 기준면적을 직접 입력하거나 축종·두수를 확인하세요 (소득세법 시행령 별표 1의3).",
       );
     }

@@ -16,6 +16,7 @@ import {
 import { BusinessUsePeriodsInput } from "./shared/BusinessUsePeriodsInput";
 import { InheritanceWithin3YearsNotice } from "./shared/InheritanceWithin3YearsNotice";
 import { NBL } from "@/lib/tax-engine/legal-codes";
+import { livestockCountUnit, livestockStandardSummary } from "@/lib/tax-engine/livestock-standard-area";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 
 export interface PastureDetailSectionProps {
@@ -79,7 +80,15 @@ export function PastureDetailSection({
         곱해지므로(§168의10③) 입력 오류가 곧바로 비사업용 면적비에 반영된다 — 한우 30두를
         10두로 넣으면 기준면적 한도가 3분의 1로 줄어 초과분이 통째로 중과 대상이 된다.
       */}
-      <FieldCard label="사육 두수" unit="두" hint="산정방법 3가지 중 납세자가 선택합니다.">
+      <FieldCard
+        label="사육 두수"
+        unit={livestockCountUnit(asset.nblPastureLivestockType ?? "")}
+        hint={
+          livestockStandardSummary(asset.nblPastureLivestockType ?? "")
+            ? `산정방법 3가지 중 납세자가 선택합니다. 별표 1의3 기준: ${livestockStandardSummary(asset.nblPastureLivestockType ?? "")}`
+            : "산정방법 3가지 중 납세자가 선택합니다."
+        }
+      >
         <DecimalInput
           value={asset.nblPastureLivestockCount}
           onChange={(v) => onAssetChange({ nblPastureLivestockCount: v })}

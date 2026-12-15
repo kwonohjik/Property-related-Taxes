@@ -81,6 +81,28 @@ export const LIVESTOCK_LABELS: Readonly<Record<string, string>> = Object.freeze(
   mink:             "밍크 사육사업 — 여우 포함",
 });
 
+/** 두수 단위 — 표 「가축두수」 열(1두당·100수당 등): 가금(양계)·밍크는 「수」, 그 밖은 「두」. */
+export function livestockCountUnit(livestockType: string): "두" | "수" {
+  return livestockType === "poultry" || livestockType === "mink" ? "수" : "두";
+}
+
+/**
+ * 선택한 축종의 표 원값 한 줄 요약 — 화면에서 사용자가 별표와 대조하게 한다. 미등재 축종이면 undefined.
+ * 초지·사료포는 표가 헥타르라 헥타르로 적는다(㎡ 저장값 ÷ 10,000 — 0.5·0.25·0.2·0.1은 정확히 표현된다).
+ */
+export function livestockStandardSummary(livestockType: string): string | undefined {
+  const s = LIVESTOCK_STANDARD[livestockType];
+  if (!s) return undefined;
+  const ha = (m2: number) => `${m2 / 10000}ha`;
+  const land = s.grasslandM2 > 0 ? `초지 ${ha(s.grasslandM2)} · 사료포 ${ha(s.fodderM2)}` : "초지·사료포 해당 없음";
+  return `${s.perUnit}${livestockCountUnit(livestockType)}당 — 축사 ${s.barn}㎡ · 부대시설 ${s.facility}㎡ · ${land}`;
+}
+
+/** 경고·안내에 쓰는 축종 이름 — 라벨 표에 없으면 입력값 그대로. */
+export function livestockDisplayName(livestockType: string): string {
+  return LIVESTOCK_LABELS[livestockType] ?? livestockType;
+}
+
 /** 부대시설·초지·사료포 보유 여부 — 축사는 축산업의 전제이므로 항상 포함한다. */
 export interface LivestockFacilities {
   /** 부대시설 보유 */
