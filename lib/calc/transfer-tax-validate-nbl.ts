@@ -392,8 +392,9 @@ export function validateNblDetailedJudgment(
     return fieldError("nblVillaNoUseConfirmed", `${label}: ${VILLA_NO_USE_REQUIRED_MESSAGE}`);
 
   // §168의14①·§83의5① 유예기간 — 사유별 필수 기산일/종료일 + 역순·같은 날 (자동 안분 fallback 금지) — ⑫와 같은 helper(`graceRowIssue`)
+  const graceCtx = { acquisitionDate: nblAcquisitionDateOf(asset), transferDate: formTransferDate, inherited: asset.acquisitionCause === "inheritance" };
   for (const [gi, g] of (asset.nblGracePeriods ?? []).entries()) {
-    const gIssue = graceRowIssue(g, gi);
+    const gIssue = graceRowIssue(g, gi, graceCtx);
     // 칸 키는 정적 앵커 게이트가 읽도록 리터럴 접미로 분기한다
     if (gIssue?.part === "secondaryDate") return fieldError(`nblGracePeriods.${gi}.secondaryDate`, `${label}: ${gIssue.message}`);
     if (gIssue?.part === "anchorDate") return fieldError(`nblGracePeriods.${gi}.anchorDate`, `${label}: ${gIssue.message}`);

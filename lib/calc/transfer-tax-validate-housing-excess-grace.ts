@@ -6,12 +6,14 @@
 import { graceRowIssue } from "@/lib/tax-engine/non-business-land/grace-row-issue";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { housingExcessGraceApplies } from "./appurtenant-excess-facts";
+import { housingExcessGraceAcquisitionDate } from "./appurtenant-excess-facts";
 import { fieldError } from "./transfer-tax-validate-field";
 
 export function validateHousingExcessGrace(asset: AssetForm, label: string, transferDate: string | undefined): string | null {
   if (!housingExcessGraceApplies(asset, transferDate)) return null;
+  const ctx = { acquisitionDate: housingExcessGraceAcquisitionDate(asset), transferDate, inherited: asset.acquisitionCause === "inheritance" };
   for (const [gi, g] of (asset.nblGracePeriods ?? []).entries()) {
-    const issue = graceRowIssue(g, gi);
+    const issue = graceRowIssue(g, gi, ctx);
     // 칸 키는 정적 앵커 게이트가 읽도록 리터럴 접미로 분기한다
     if (issue?.part === "secondaryDate") return fieldError(`nblGracePeriods.${gi}.secondaryDate`, `${label}: ${issue.message}`);
     if (issue?.part === "anchorDate") return fieldError(`nblGracePeriods.${gi}.anchorDate`, `${label}: ${issue.message}`);

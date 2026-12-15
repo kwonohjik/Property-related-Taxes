@@ -20,6 +20,7 @@ import {
 } from "@/lib/tax-engine/non-business-land/grace-reason-period";
 import { consumesGracePeriods } from "@/lib/tax-engine/non-business-land/land-category";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { GraceReasonGuide } from "./GraceReasonGuide";
 
 type ReasonCode = NblGracePeriodInput["reasonCode"];
 
@@ -162,6 +163,8 @@ export function GracePeriodSection({
               </Select>
             </FieldCard>
 
+            <GraceReasonGuide reasonCode={p.reasonCode} index={idx} />
+
             {/* event_window / 4호: 개시일·종료일 입력 */}
             {(kind === "event_window" || kind === "anchor_to_input_end") && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -192,7 +195,7 @@ export function GracePeriodSection({
               <>
                 <p className="text-xs text-violet-700 dark:text-violet-300">취득일부터 2년은 자산 취득일로 자동 가산됩니다. 착공일 이후 건설 진행 기간을 추가 입력하세요.</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <FieldCard field={`nblGracePeriods.${idx}.secondaryDate`} label="착공일">
+                  <FieldCard field={`nblGracePeriods.${idx}.secondaryDate`} label="착공일" hint="착공일이 불분명하면 착공신고서 제출일">
                     <DateInput value={p.secondaryDate ?? ""} onChange={(v) => updatePeriod(idx, { secondaryDate: v })} />
                   </FieldCard>
                   <FieldCard field={`nblGracePeriods.${idx}.endDate`} label="건설진행 종료일" hint="미입력 시 양도일까지 진행 가정">

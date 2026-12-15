@@ -52,12 +52,17 @@ function mixedExcessAreaOfAsset(asset: AssetForm, transferDate: string | undefin
   );
 }
 
+/** 배율 초과분 유예 구간의 소유기간 기산일 — 구간 산정(④)과 ⑧ 행 검증이 같은 값을 본다. */
+export function housingExcessGraceAcquisitionDate(asset: AssetForm): string {
+  // 겸용은 ④ `buildMixedUsePayload`가 토지 취득일을 `landAcquisitionDate || acquisitionDate`로 싣는다(별개 취득 토글이 없다) — 같은 값이어야 엔진 기산일과 갈리지 않는다.
+  return asset.isMixedUseHouse
+    ? asset.landAcquisitionDate || asset.acquisitionDate
+    : (asset.hasSeperateLandAcquisitionDate && asset.landAcquisitionDate) || nblAcquisitionDateOf(asset);
+}
+
 /** 유예 행 → 구간. 소유기간 기산은 NBL 엔진과 같다(토지 취득일 — 이월과세는 증여자 취득일). 풀리지 않는 행은 빈 배열이다(⑧이 먼저 막는다). */
 export function housingExcessGraceIntervals(asset: AssetForm, transferDate: string): { startDate: string; endDate: string }[] {
-  // 겸용은 ④ `buildMixedUsePayload`가 토지 취득일을 `landAcquisitionDate || acquisitionDate`로 싣는다(별개 취득 토글이 없다) — 같은 값이어야 엔진 기산일과 갈리지 않는다.
-  const acquisition = parseISO(
-    asset.isMixedUseHouse ? asset.landAcquisitionDate || asset.acquisitionDate : (asset.hasSeperateLandAcquisitionDate && asset.landAcquisitionDate) || nblAcquisitionDateOf(asset),
-  );
+  const acquisition = parseISO(housingExcessGraceAcquisitionDate(asset));
   const transfer = parseISO(transferDate);
   if (Number.isNaN(acquisition.getTime()) || Number.isNaN(transfer.getTime())) return [];
   const parse = (v: string | undefined) => (v ? parseISO(v) : undefined);
