@@ -93,6 +93,8 @@ export const mixedUseAssetSchema = z.object({
   // §154⑧3호 표2 '대상 판정'용 통산 거주 연수 (client-derived). 미제공 시 엔진이 residencePeriodYears fallback.
   table2ResidencePeriodYears: z.number().int().nonnegative().optional(),
   isMetropolitanArea: z.boolean().optional(),
+  // 건물의 구분(지방세법 §106②1호·2호) — 비사업용 토지의 주택부속토지 범위. 비엄격 z.object라 여기 없으면 침묵 strip된다. 미선택 필수 refine은 PR-B.
+  buildingUnit: z.enum(["dong", "gu"]).optional(),
   zoneType: z.enum([
     "residential", "exclusive_residential", "general_residential", "semi_residential",
     "commercial", "industrial", "green", "management",

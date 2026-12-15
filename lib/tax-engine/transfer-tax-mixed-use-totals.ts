@@ -86,7 +86,7 @@ export function buildNonBusinessPart(
     ...(rate.surchargeExcludedBy ? { surchargeExcludedBy: rate.surchargeExcludedBy } : {}),
     ...(rate.deemedBusiness ? { deemedBusiness: rate.deemedBusiness } : {}),
     ...(opts.excessBasis ? { excessBasis: opts.excessBasis } : {}),
-    ...(opts.excessBasis?.wholeBuildingDeemedHouse ? { commercialLandTransferredGain: additionalTransferredGain } : {}),
+    ...(opts.excessBasis?.wholeBuildingDeemedHouse || opts.excessBasis?.basis === "unit_gu_106_2" ? { commercialLandTransferredGain: additionalTransferredGain } : {}),
   };
 }
 

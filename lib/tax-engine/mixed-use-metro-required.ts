@@ -13,6 +13,7 @@
  */
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
 import { computeDerivedAreas } from "./mixed-use-derived-areas";
+import { isNblWholeBuildingByUnit } from "./mixed-use-building-unit";
 import { getHousingMultiplier } from "./non-business-land/urban-area";
 import type { ZoneType } from "./non-business-land/types";
 
@@ -35,6 +36,8 @@ export interface MixedMetroSource {
   zoneType?: ZoneType | string;
   /** 사용자가 고른 값 — `undefined`가 «미선택». */
   isMetropolitanArea?: boolean;
+  /** 건물의 구분(지방세법 §106②) — `"gu"`이고 주거 ≥ 비주거면 건물 전체 기준(`isNblWholeBuildingByUnit`). 미제공 = 종전. */
+  buildingUnit?: "dong" | "gu";
 }
 
 /**
@@ -66,7 +69,7 @@ export function isMixedMetroSelectionRequired(a: MixedMetroSource, transferDate?
     excess(derived.residentialLandArea, derived.residentialFootprintArea, metro) !==
     excess(derived.residentialLandArea, derived.residentialFootprintArea, outside);
   if (splitDiffers) return true;
-  if (a.residentialFloorArea > a.nonResidentialFloorArea) {
+  if (a.residentialFloorArea > a.nonResidentialFloorArea || isNblWholeBuildingByUnit(a)) {
     return excess(a.totalLandArea, a.buildingFootprintArea, metro) !== excess(a.totalLandArea, a.buildingFootprintArea, outside);
   }
   return false;
