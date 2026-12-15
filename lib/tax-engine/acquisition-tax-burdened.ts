@@ -4,13 +4,16 @@
  * 채무부담액(유상분)은 §10의3 유상승계, 잔액(무상분)은 §10의2 무상취득 과세표준.
  * 주택이면 유상분에 §13의2① 다주택 중과, 무상분에 §13의2② 증여 중과를 각각 반영하고,
  * 사치성 재산(§13⑤ 고급주택·골프장·고급오락장 등)이면 두 부분에 각각 사치성 중과(§13⑤·§13의2③·§13⑦)를
- * 반영하며, 농특세·지방교육세도 두 부분에 각각 산출 후 합산한다.
+ * 반영하며, 법인이면 §13①②⑥ 법인·공장 중과도 두 부분의 표준세율로 각각 판정해 높은 세율을 쓴다(§16⑤).
+ * 농특세·지방교육세도 두 부분에 각각 산출 후 합산한다.
  */
 
 import type { AcquisitionTaxInput, BurdenedGiftBreakdown } from "./types/acquisition.types";
 import { calcBurdenedGiftTax, calcTaxWithAdditional, getBasicRate, SURCHARGE_BASE_STANDARD_RATE, type AdditionalTaxResult } from "./acquisition-tax-rate";
 import type { AdditionalTaxInput } from "./acquisition-tax-rate";
 import { isNonprofitBusinessOperatorInput } from "./acquisition-tax-rate";
+import { corpOnerousHousingEduType } from "./acquisition-tax-rate";
+import { assessCorpSurcharge, CORP_SURCHARGE_TYPE_LABELS, type CorpSurchargeResult } from "./acquisition-corp-surcharge";
 import {
   assessMultiHouseSurcharge,
   assessGiftSurcharge,
@@ -39,18 +42,36 @@ export interface BurdenedGiftComputation {
   additional: AdditionalTaxResult;
   /** 부분별 사치성 중과(§13⑤·§13의2③·§13⑦) 판정 — 그 부분에 사치성 세율을 썼을 때만 */
   luxury?: { onerous?: LuxurySurchargeResult; gratuitous?: LuxurySurchargeResult };
+  /** 부분별 법인·공장 중과(§13①②⑥) 판정 — 그 부분에 그 세율을 썼을 때만 */
+  corp?: { onerous?: CorpSurchargeResult; gratuitous?: CorpSurchargeResult };
+  /** 부분별 부가세(계산 과정 표시용 echo) — 지방교육세 유형은 산식 문구를 고른다 */
+  parts: { onerous: BurdenedPartAdditional; gratuitous: BurdenedPartAdditional };
+}
+
+export interface BurdenedPartAdditional {
+  ruralSpecialTax: number;
+  localEducationTax: number;
+  eduSurchargeType: AdditionalTaxInput["surchargeType"];
 }
 
 /** 사치성 판정 결과 → 지방교육세·농특세 surchargeType (메인 경로 `surchargeTypeForEdu`와 같은 매핑) */
 function luxuryAdditionalType(
   r: LuxurySurchargeResult,
-  isProvisoHousing: boolean
+  isProvisoHousing: boolean,
+  acquisitionDate: string
 ): AdditionalTaxInput["surchargeType"] {
   if (r.appliedBranch === "luxury_solo") return "luxury_solo";
   if (r.appliedBranch === "luxury_multi") return "luxury_multi";
-  // §13⑦ 본문(비주택·§11①8호 외 주택) → §151①1가. 단서(§11①8호 주택)는 메인 경로와 같이 본문 유지.
-  if (r.appliedBranch === "luxury_corp") return isProvisoHousing ? undefined : "section13_gamok";
+  // §13⑦ 본문(비주택·§11①8호 외 주택) → §151①1가. 단서(법인 §11①8호 주택)는 §151①1가 단서 → 나목(2020.8.12.~).
+  if (r.appliedBranch === "luxury_corp") return isProvisoHousing ? corpOnerousHousingEduType(acquisitionDate) : "section13_gamok";
   return undefined;
+}
+
+/** 법인·공장 중과 → 지방교육세 유형 (메인 경로 `surchargeTypeForEdu`와 같은 매핑: §13②·§13⑥ 비주택만 가목) */
+function corpAdditionalType(r: CorpSurchargeResult, isHousing: boolean): AdditionalTaxInput["surchargeType"] {
+  return !isHousing && (r.surchargeType === "metro_corp_5yr" || r.surchargeType === "headquarters_metro_combined")
+    ? "section13_gamok"
+    : undefined;
 }
 
 /**
@@ -194,36 +215,77 @@ export function computeBurdenedGiftResult(
       ? rawGratuitousLuxury
       : undefined;
 
+  // §13①②⑥ 법인·공장 중과 — 메인 경로 `assessCorpSurcharge`와 같은 입력을 부분별 표준세율로 판정하고, 다른
+  //   중과와는 높은 세율(메인 `finalRate`의 max · §16⑤). 주택은 이 판정이 중과하지 않는다(§13의2①·종전 §13② 괄호가 맡는다).
+  const corpOf = (basicRate: number) => {
+    const r = assessCorpSurcharge({
+      basicRate,
+      acquiredBy: input.acquiredBy,
+      isMetropolitanCongestion: input.isMetropolitanCongestion,
+      isHeadquarterNewBuild: input.isHeadquarterNewBuild,
+      isNonUrbanFactory: input.isNonUrbanFactory,
+      factoryComponent: input.factoryComponent,
+      isWithin5YearsOfEstablishment: input.isWithin5YearsOfEstablishment,
+      excludedBusinessType: input.excludedBusinessType,
+      isDormantCorpAcquisition: input.isDormantCorpAcquisition,
+      propertyType: input.propertyType,
+    });
+    return r.isSurcharged && r.surchargeRate !== undefined ? r : undefined;
+  };
+  const onerousOtherRate = onerousLuxury?.surchargeRate ?? onerousSurchargeRate ?? onerousPre17473FourHouseRate ?? onerousPre17473CorpRate;
+  const gratuitousOtherRate = gratuitousLuxury?.surchargeRate ?? gratuitousSurchargeRate ?? gratuitousPre17473CorpRate;
+  const rawOnerousCorp = corpOf(onerousBasicRate);
+  const rawGratuitousCorp = corpOf(gratuitousBasicRate);
+  const onerousCorp =
+    rawOnerousCorp && rawOnerousCorp.surchargeRate! > (onerousOtherRate ?? onerousBasicRate) ? rawOnerousCorp : undefined;
+  const gratuitousCorp =
+    rawGratuitousCorp && rawGratuitousCorp.surchargeRate! > (gratuitousOtherRate ?? gratuitousBasicRate) ? rawGratuitousCorp : undefined;
+  // 법인 중과가 이긴 부분은 사치성 판정을 버린다(그 부분의 세율·사유·부가세 유형은 법인 중과다)
+  const onerousLuxuryApplied = onerousCorp ? undefined : onerousLuxury;
+  const gratuitousLuxuryApplied = gratuitousCorp ? undefined : gratuitousLuxury;
+
   const bg = calcBurdenedGiftTax(onerousTaxBase, gratuitousTaxBase, input.propertyType, taxBase, {
-    onerousRate: onerousLuxury?.surchargeRate ?? onerousSurchargeRate ?? onerousPre17473FourHouseRate ?? onerousPre17473CorpRate,
-    gratuitousRate: gratuitousLuxury?.surchargeRate ?? gratuitousSurchargeRate ?? gratuitousPre17473CorpRate,
+    onerousRate: onerousCorp?.surchargeRate ?? onerousOtherRate,
+    gratuitousRate: gratuitousCorp?.surchargeRate ?? gratuitousOtherRate,
     pre16855HousingRate,
     nonprofitBusinessOperator,
   });
-  const onerousCorpSurcharged = onerousPre17473CorpRate !== undefined && !onerousLuxury;
-  const gratuitousCorpSurcharged = gratuitousPre17473CorpRate !== undefined && !gratuitousLuxury;
+  const onerousCorpSurcharged = onerousPre17473CorpRate !== undefined && !onerousLuxuryApplied;
+  const gratuitousCorpSurcharged = gratuitousPre17473CorpRate !== undefined && !gratuitousLuxuryApplied;
 
   // [M5] 농특세·지방교육세도 유상분(매매세율)·무상분(증여세율)에 각각 산출 후 합산.
   // [R3-01/R3-02] 표준세율 기준 부가세: §13의2 중과분(유상 §13의2①·무상 §13의2②)은
   // §11①7나 4% 기준, 비중과분은 실제 적용세율(=표준세율) 기준.
+  // 종전 §11④2호 4%는 §11①8호 주택세율이 아니다 → §151①1 본문 (4% − 2%) × 20%
+  // 종전 §13② 대도시 법인 §11①8호 주택 → §151①1가(2020.8.12. 전 취득이라 단서 없음 — 본문액 × 300%)
+  // 법인 중과·사치성 → 메인 경로와 같은 매핑(종전 규정 유형이 먼저 — 메인 `surchargeTypeForEdu` 순서)
+  const onerousEduType: AdditionalTaxInput["surchargeType"] =
+    onerousPre17473FourHouseRate !== undefined
+      ? "pre17473_four_house"
+      : onerousPre17473CorpRate !== undefined
+      ? corpOnerousHousingEduType(acquisitionDate)
+      : onerousCorp
+      ? corpAdditionalType(onerousCorp, isHousing)
+      : onerousLuxuryApplied
+      ? luxuryAdditionalType(onerousLuxuryApplied, isHousing, acquisitionDate)
+      : undefined;
+  // 종전 §13② 본문(무상취득 주택은 §11①8호 아님) → §151①1가 본문액 × 300%
+  const gratuitousEduType: AdditionalTaxInput["surchargeType"] =
+    gratuitousPre17473CorpRate !== undefined
+      ? "section13_gamok"
+      : gratuitousCorp
+      ? corpAdditionalType(gratuitousCorp, isHousing)
+      : gratuitousLuxuryApplied
+      ? luxuryAdditionalType(gratuitousLuxuryApplied, false, acquisitionDate)
+      : undefined;
   const onerousAdd = calcTaxWithAdditional(
     onerousTaxBase, bg.onerousRate, bg.onerousTax, input.propertyType, input.areaSqm,
     {
       acquisitionCause: "purchase",
-      isSurcharged: onerousSurchargeRate !== undefined || onerousCorpSurcharged || !!onerousLuxury,
-      // 종전 §11④2호 4%는 §11①8호 주택세율이 아니다 → §151①1 본문 (4% − 2%) × 20%
-      // 종전 §13② 대도시 법인 §11①8호 주택 → §151①1가 단서 → 나목 0.4%
-      // 사치성 → 메인 경로와 같은 매핑(종전 규정 유형이 먼저 — 메인 `surchargeTypeForEdu` 순서)
-      surchargeType:
-        onerousPre17473FourHouseRate !== undefined
-          ? "pre17473_four_house"
-          : onerousPre17473CorpRate !== undefined
-          ? "pre17473_corp_metro_housing"
-          : onerousLuxury
-          ? luxuryAdditionalType(onerousLuxury, isHousing)
-          : undefined,
+      isSurcharged: onerousSurchargeRate !== undefined || onerousCorpSurcharged || !!onerousLuxuryApplied || !!onerousCorp,
+      surchargeType: onerousEduType,
       isRuralRegion: input.isRuralRegion,
-      basicRate: onerousLuxury
+      basicRate: onerousLuxuryApplied || onerousCorp
         ? onerousBasicRate
         : onerousSurchargeRate !== undefined
           ? SURCHARGE_BASE_STANDARD_RATE
@@ -236,15 +298,10 @@ export function computeBurdenedGiftResult(
     gratuitousTaxBase, bg.gratuitousRate, bg.gratuitousTax, input.propertyType, input.areaSqm,
     {
       acquisitionCause: "gift",
-      isSurcharged: gratuitousSurchargeRate !== undefined || gratuitousCorpSurcharged || !!gratuitousLuxury,
-      // 종전 §13② 본문(무상취득 주택은 §11①8호 아님) → §151①1가 본문액 × 300%
-      surchargeType: gratuitousPre17473CorpRate !== undefined
-        ? "section13_gamok"
-        : gratuitousLuxury
-        ? luxuryAdditionalType(gratuitousLuxury, false)
-        : undefined,
+      isSurcharged: gratuitousSurchargeRate !== undefined || gratuitousCorpSurcharged || !!gratuitousLuxuryApplied || !!gratuitousCorp,
+      surchargeType: gratuitousEduType,
       isRuralRegion: input.isRuralRegion,
-      basicRate: gratuitousLuxury
+      basicRate: gratuitousLuxuryApplied || gratuitousCorp
         ? gratuitousBasicRate
         : gratuitousSurchargeRate !== undefined
           ? SURCHARGE_BASE_STANDARD_RATE
@@ -263,9 +320,9 @@ export function computeBurdenedGiftResult(
       gratuitousTax: bg.gratuitousTax,
       // echo — 결과 화면이 부분별 세율·중과를 표시한다(최상위 appliedRate는 분리 전 단일 판정이다)
       onerousRate: bg.onerousRate,
-      onerousSurcharged: onerousSurchargeRate !== undefined || onerousCorpSurcharged || !!onerousLuxury,
+      onerousSurcharged: onerousSurchargeRate !== undefined || onerousCorpSurcharged || !!onerousLuxuryApplied || !!onerousCorp,
       gratuitousRate: bg.gratuitousRate,
-      gratuitousSurcharged: gratuitousSurchargeRate !== undefined || gratuitousCorpSurcharged || !!gratuitousLuxury,
+      gratuitousSurcharged: gratuitousSurchargeRate !== undefined || gratuitousCorpSurcharged || !!gratuitousLuxuryApplied || !!gratuitousCorp,
     },
     additional: {
       ruralSpecialTax: onerousAdd.ruralSpecialTax + gratuitousAdd.ruralSpecialTax,
@@ -273,8 +330,28 @@ export function computeBurdenedGiftResult(
       ruralTaxBasis: onerousAdd.ruralTaxBasis,
       eduTaxBasis: onerousAdd.eduTaxBasis,
     },
-    ...(onerousLuxury || gratuitousLuxury ? { luxury: { onerous: onerousLuxury, gratuitous: gratuitousLuxury } } : {}),
+    ...(onerousLuxuryApplied || gratuitousLuxuryApplied ? { luxury: { onerous: onerousLuxuryApplied, gratuitous: gratuitousLuxuryApplied } } : {}),
+    ...(onerousCorp || gratuitousCorp ? { corp: { onerous: onerousCorp, gratuitous: gratuitousCorp } } : {}),
+    parts: {
+      onerous: { ruralSpecialTax: onerousAdd.ruralSpecialTax, localEducationTax: onerousAdd.localEducationTax, eduSurchargeType: onerousEduType },
+      gratuitous: { ruralSpecialTax: gratuitousAdd.ruralSpecialTax, localEducationTax: gratuitousAdd.localEducationTax, eduSurchargeType: gratuitousEduType },
+    },
   };
+}
+
+/** 부분별 중과 사유·근거 — 그 부분에 쓴 법인 중과 또는 사치성 판정(분리 전 단일 판정 대신 싣는다) */
+export function burdenedPartNotices(c: BurdenedGiftComputation): { warnings: string[]; legalBasis: string[] } {
+  const warnings: string[] = [];
+  const legalBasis: string[] = [];
+  for (const [label, r] of [
+    ["유상분", c.corp?.onerous ?? c.luxury?.onerous],
+    ["무상분", c.corp?.gratuitous ?? c.luxury?.gratuitous],
+  ] as const) {
+    if (!r) continue;
+    warnings.push(`부담부증여 ${label} — ${r.reason}`);
+    legalBasis.push(...r.legalBasis);
+  }
+  return { warnings, legalBasis };
 }
 
 /** 부담부증여 부분별 중과 사유 — 중과된 부분이 없으면 undefined */
@@ -283,10 +360,15 @@ export function describeBurdenedSurcharge(
   /** 2020.8.12. 전 취득 — 중과는 §13의2가 아니라 종전 §13②(대도시 법인)뿐이다 */
   isPre17473 = false,
   /** 부분별 사치성 중과 — 그 부분은 사치성 분기 이름으로 적는다 */
-  luxury?: BurdenedGiftComputation["luxury"]
+  luxury?: BurdenedGiftComputation["luxury"],
+  /** 부분별 법인·공장 중과 — 그 부분은 중과 유형 이름으로 적는다 */
+  corp?: BurdenedGiftComputation["corp"]
 ): string | undefined {
   if (!b || (!b.onerousSurcharged && !b.gratuitousSurcharged)) return undefined;
-  const pct = (r: number | undefined) => `${Math.floor((r ?? 0) * 100000) / 1000}%`;
+  // 표시 전용 — §13② 세율(표준세율×3 − 4%p)은 부동소수로 0.07999…가 되어 내림하면 7.999%로 보인다
+  const pct = (r: number | undefined) => `${Number(((r ?? 0) * 100).toFixed(3))}%`;
+  const corpLabel = (r: CorpSurchargeResult | undefined) =>
+    r ? `법인 중과(${CORP_SURCHARGE_TYPE_LABELS[r.surchargeType]} — ${r.legalBasis.join("·")})` : undefined;
   const luxuryLabel = (branch: string | undefined) =>
     branch === "luxury_multi"
       ? "사치성 중과(§13의2③)"
@@ -297,8 +379,8 @@ export function describeBurdenedSurcharge(
       : undefined;
   const parts: string[] = [];
   if (b.onerousSurcharged)
-    parts.push(`유상분 ${luxuryLabel(luxury?.onerous?.appliedBranch) ?? (isPre17473 ? "대도시 법인 중과(종전 §13②)" : "다주택 중과")} ${pct(b.onerousRate)}`);
+    parts.push(`유상분 ${corpLabel(corp?.onerous) ?? luxuryLabel(luxury?.onerous?.appliedBranch) ?? (isPre17473 ? "대도시 법인 중과(종전 §13②)" : "다주택 중과")} ${pct(b.onerousRate)}`);
   if (b.gratuitousSurcharged)
-    parts.push(`무상분 ${luxuryLabel(luxury?.gratuitous?.appliedBranch) ?? (isPre17473 ? "대도시 법인 중과(종전 §13② 본문)" : "증여 중과")} ${pct(b.gratuitousRate)}`);
+    parts.push(`무상분 ${corpLabel(corp?.gratuitous) ?? luxuryLabel(luxury?.gratuitous?.appliedBranch) ?? (isPre17473 ? "대도시 법인 중과(종전 §13② 본문)" : "증여 중과")} ${pct(b.gratuitousRate)}`);
   return `부담부증여 — ${parts.join(" · ")} (부분별 분리 계산)`;
 }

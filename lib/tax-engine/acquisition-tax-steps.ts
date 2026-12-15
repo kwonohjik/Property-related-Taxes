@@ -19,6 +19,8 @@ import type { applySpecialRate } from "./acquisition-tax-rate-special";
 import type { assessSelfCultivationReduction } from "./acquisition-self-cultivation-reduction";
 import { selfCultivationShareText } from "./acquisition-self-cultivation-reduction";
 import type { AcquisitionReductionType, AcquisitionTaxInput, AcquisitionTaxResult, AcquisitionCalculationStep, TaxRateDecision } from "./types/acquisition.types";
+import type { BurdenedGiftBreakdown } from "./types/acquisition.types";
+import type { BurdenedPartAdditional } from "./acquisition-tax-burdened";
 import type { HouseCountResult } from "./house-count/types";
 
 type SurchargeDecisionResult = ReturnType<typeof assessSurcharge>;
@@ -48,13 +50,26 @@ export function buildMainTaxSteps(ctx: {
   totalTaxAfterReduction: number;
   /** 자경농지 면적 한도 초과 — 경감대상 비율(계산 과정 문구용) */
   selfCultivationShare?: { eligibleArea: number; totalArea: number };
+  /** 부담부증여 분리 계산 — 본세·부가세 산식을 유상분·무상분으로 나눠 적는다(최상위 세율은 분리 전 단일 판정) */
+  burdened?: { breakdown: BurdenedGiftBreakdown; parts: { onerous: BurdenedPartAdditional; gratuitous: BurdenedPartAdditional } };
 }): AcquisitionCalculationStep[] {
   const {
     input, effectiveInput, taxBaseResult, taxBase, basicRateDecision, corpSurchargeResult, surchargeDecision,
     specialRateResult, shareRateBasis, finalRate, acquisitionTax, ruralSpecialTax, additional, totalTax,
     surchargeTypeForEdu, reductionAmount, reductionType, bestReduction, totalTaxAfterReduction,
-    reductionSurtax, selfCultivationShare,
+    reductionSurtax, selfCultivationShare, burdened,
   } = ctx;
+  const won = (n: number) => n.toLocaleString("ko-KR");
+  const ratePct = (r: number | undefined) => `${((r ?? 0) * 100).toFixed(4).replace(/\.?0+$/, "")}%`;
+  // 부담부증여: 유상분(§10의3 — 매매로 보는 부분)·무상분(§10의2 — 증여로 보는 부분)을 각각 산출해 합한다
+  const bgParts = burdened
+    ? ([
+        ["유상분", burdened.breakdown.onerousTaxBase, burdened.breakdown.onerousRate, burdened.breakdown.onerousTax, burdened.parts.onerous, "purchase"],
+        ["무상분", burdened.breakdown.gratuitousTaxBase, burdened.breakdown.gratuitousRate, burdened.breakdown.gratuitousTax, burdened.parts.gratuitous, "gift"],
+      ] as const)
+    : undefined;
+  const bgSum = (line: (p: NonNullable<typeof bgParts>[number]) => string, total: number) =>
+    `${bgParts!.map(line).join(" + ")} = ${won(total)}`;
   const steps: AcquisitionCalculationStep[] = [];
   // 취득세 본세 세율 표현부(선두 "과세표준 × " 제외) — 과세표준값·결과값 인라인 조립용.
   const bonseRateExpr = corpSurchargeResult.isSurcharged
@@ -77,9 +92,13 @@ export function buildMainTaxSteps(ctx: {
     },
     {
       label: "취득세 본세",
-      formula: `과세표준 ${taxBase.toLocaleString("ko-KR")} × ${bonseRateExpr} = ${acquisitionTax.toLocaleString("ko-KR")}`,
+      formula: bgParts
+        ? bgSum(([label, base, rate, tax]) => `${label} 과세표준 ${won(base)} × ${ratePct(rate)} = ${won(tax)}`, acquisitionTax)
+        : `과세표준 ${taxBase.toLocaleString("ko-KR")} × ${bonseRateExpr} = ${acquisitionTax.toLocaleString("ko-KR")}`,
       amount: acquisitionTax,
-      legalBasis: corpSurchargeResult.isSurcharged
+      legalBasis: bgParts
+        ? ACQUISITION.BURDENED_GIFT
+        : corpSurchargeResult.isSurcharged
         ? corpSurchargeResult.legalBasis[0]
         : surchargeDecision.isSurcharged
           ? ACQUISITION.SURCHARGE
@@ -93,7 +112,10 @@ export function buildMainTaxSteps(ctx: {
   if (ruralSpecialTax > 0) {
     steps.push({
       label: "농어촌특별세",
-      formula: `(표준세율 2% + 중과분) × 과세표준 ${taxBase.toLocaleString("ko-KR")} × 10% = ${ruralSpecialTax.toLocaleString("ko-KR")} (${ACQUISITION.RURAL_SPECIAL_TAX})`,
+      // 부분별 합이 최상위 값과 같을 때만 나눠 적는다(자경농지 비과세 등으로 0이 되면 이 단계 자체가 없다)
+      formula: bgParts && bgParts[0][4].ruralSpecialTax + bgParts[1][4].ruralSpecialTax === ruralSpecialTax
+        ? `${bgSum(([label, base, , , part]) => `${label} (표준세율 2% + 중과분) × 과세표준 ${won(base)} × 10% = ${won(part.ruralSpecialTax)}`, ruralSpecialTax)} (${ACQUISITION.RURAL_SPECIAL_TAX})`
+        : `(표준세율 2% + 중과분) × 과세표준 ${taxBase.toLocaleString("ko-KR")} × 10% = ${ruralSpecialTax.toLocaleString("ko-KR")} (${ACQUISITION.RURAL_SPECIAL_TAX})`,
       amount: ruralSpecialTax,
       legalBasis: ACQUISITION.RURAL_SPECIAL_TAX_RATE_BASIS,
     });
@@ -102,7 +124,13 @@ export function buildMainTaxSteps(ctx: {
     // [C-3] 지방교육세 표시 산식을 실제 분기(§151①1)에 맞춰 동적 생성 (하드코딩 0.4% 제거).
     steps.push({
       label: "지방교육세",
-      formula: `${buildLocalEducationTaxFormula(surchargeTypeForEdu, input.propertyType, effectiveInput.acquisitionCause)} = ${additional.localEducationTax.toLocaleString("ko-KR")}`,
+      formula: bgParts
+        ? bgSum(
+            ([label, base, , , part, cause]) =>
+              `${label}(과세표준 ${won(base)}): ${buildLocalEducationTaxFormula(part.eduSurchargeType, input.propertyType, cause)} = ${won(part.localEducationTax)}`,
+            additional.localEducationTax
+          )
+        : `${buildLocalEducationTaxFormula(surchargeTypeForEdu, input.propertyType, effectiveInput.acquisitionCause)} = ${additional.localEducationTax.toLocaleString("ko-KR")}`,
       amount: additional.localEducationTax,
       legalBasis: ACQUISITION.LOCAL_EDUCATION_TAX,
     });

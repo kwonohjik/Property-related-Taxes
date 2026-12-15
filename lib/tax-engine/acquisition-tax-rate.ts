@@ -319,10 +319,11 @@ export interface AdditionalTaxInput {
   // [P4-2] 중과세 교육세 매트릭스
   // [R3-05] section13_gamok = §13②③⑥⑦ 비주택 중과 → §151①1가 본문액×300%
   // [E-6] pre17473_four_house = 법률 제17473호 부칙 제6조 → 종전 §11④2호 4%(§11①8호 미적용 → §151①1 본문)
-  //       pre17473_corp_metro_housing = 부칙 제6조 → 종전 §13② 대도시 법인 주택(§151①1가 단서 → 나목)
+  //       corp_onerous_housing_namok = 법인 §11①8호 주택의 §13②·§13⑦(종전 §13② 괄호·§13⑦ 단서) →
+  //       §151①1가 단서 → 나목. 그 단서는 2020.8.12. 이후 납세의무 성립분부터 — `corpOnerousHousingEduType`
   surchargeType?:
     | "multi_house_8" | "multi_house_12" | "luxury_solo" | "luxury_multi" | "corp_metro" | "gift_12" | "section13_gamok"
-    | "pre17473_four_house" | "pre17473_corp_metro_housing";
+    | "pre17473_four_house" | "corp_onerous_housing_namok";
   // [P4-4] 농특세 읍·면 지역 100㎡ 분기
   isRuralRegion?: boolean;
   /**
@@ -347,6 +348,18 @@ export interface AdditionalTaxResult {
   localEducationTax: number; // 지방교육세
   ruralTaxBasis: string;     // 농특세 계산 근거
   eduTaxBasis: string;       // 지방교육세 계산 근거
+}
+
+/**
+ * 법인이 §11①8호 주택(유상거래 주택)을 취득하며 §13②(종전 괄호)·§13⑦(단서)에 해당할 때의 지방교육세 유형.
+ *
+ * §151①1가 단서 「법인이 제11조제1항제8호에 따른 주택을 취득하는 경우에는 나목을 적용한다」는 법률 제17473호
+ * (2020.8.12.)가 넣었고 같은 법 부칙 제2조로 그 뒤 납세의무 성립분부터다(부칙 제6조 경과조치는 §13②·§13의2만
+ * 대상이라 §151은 취득일의 법이다). 그 전 취득은 단서 없는 가목 — 본문 계산방법(§11①8호 주택이면 표준세율 본세
+ * × 50% × 20%)으로 산출한 지방교육세액 × 300%.
+ */
+export function corpOnerousHousingEduType(acquisitionDate: string): AdditionalTaxInput["surchargeType"] {
+  return acquisitionDate < ACQUISITION_CONST.SURCHARGE_17473_FROM ? "section13_gamok" : "corp_onerous_housing_namok";
 }
 
 /** §11①7호나목(부동산 유상승계) 표준세율 4% — §13의2 중과의 표준세율 기준 */
@@ -480,7 +493,13 @@ export function calcLocalEducationTax(input: AdditionalTaxInput): number {
 
   // [R3-05] 가목 §13②③⑥⑦(대도시 법인 5년내·본점+대도시 중복·사치성+대도시법인) 비주택:
   //   본문 계산방법(표준세율−2%)×20%로 산출한 지방교육세액 × 300% (§151①1가).
-  //   ★ 법인 §11①8 주택은 §151①1가 단서로 나목(0.4%) — 라우터가 비주택만 이 값을 전달.
+  //   ★ 법인 §11①8 주택은 §151①1가 단서로 나목(0.4%) — 단서가 없던 2020.8.12. 전 취득만 이 값으로 오고
+  //   (`corpOnerousHousingEduType`), 그때 본문은 §11①8호 괄호(표준세율 본세 × 50% × 20%)다.
+  const isHousingOnerousCause =
+    propertyType === "housing" && ["purchase", "exchange", "auction", "in_kind_investment"].includes(acquisitionCause ?? "");
+  if (surchargeType === "section13_gamok" && isHousingOnerousCause) {
+    return Math.floor(applyRate(taxBase, basicRate) * 0.5 * ACQUISITION_CONST.EDU_RATE) * 3;
+  }
   if (surchargeType === "section13_gamok") {
     const RATE_SCALE = 100_000;
     const ratePoints = Math.round(basicRate * RATE_SCALE);
@@ -500,8 +519,8 @@ export function calcLocalEducationTax(input: AdditionalTaxInput): number {
     surchargeType === "gift_12" ||
     surchargeType === "luxury_multi" ||
     surchargeType === "corp_metro" ||
-    // [E-6] 종전 §13② 대도시 법인 주택 — 현행 §151①1가 단서 「법인이 §11①8호 주택을 취득하는 경우에는 나목」
-    surchargeType === "pre17473_corp_metro_housing";
+    // 법인 §11①8호 주택의 §13②·§13⑦ — §151①1가 단서 「법인이 §11①8호 주택을 취득하는 경우에는 나목」
+    surchargeType === "corp_onerous_housing_namok";
   if (isSection13of2) {
     return Math.floor(taxBase * ACQUISITION_CONST.RURAL_STANDARD_RATE * ACQUISITION_CONST.EDU_RATE); // 0.4%
   }
@@ -548,11 +567,16 @@ export function buildLocalEducationTaxFormula(
   propertyType: string,
   acquisitionCause: string
 ): string {
+  const isHousingOnerousCause =
+    propertyType === "housing" &&
+    ["purchase", "exchange", "auction", "in_kind_investment"].includes(acquisitionCause);
+  if (surchargeType === "section13_gamok" && isHousingOnerousCause)
+    return `취득세 본세(표준세율) × 50% × 20% × 300% (§151①1가: 2020.8.12. 전 취득 — 법인 §11①8호 주택을 나목으로 보내는 단서는 ${ACQUISITION.SURCHARGE_17473_GENERAL_APPLICATION}에 따라 그 뒤 취득분부터)`;
   if (surchargeType === "section13_gamok")
     return "본문 지방교육세액 × 300% (§151①1가: 법인 §13②③⑥⑦ 비주택)";
   if (surchargeType === "pre17473_four_house")
     return "과세표준 × (4% − 2%) × 20% (§151①1 본문: 종전 §11④2호 1세대 4주택 이상 — §11①8호 미적용)";
-  if (surchargeType === "pre17473_corp_metro_housing")
+  if (surchargeType === "corp_onerous_housing_namok")
     return "과세표준 × (4% − 2%) × 20% = 과세표준 × 0.4% (§151①1가 단서 → 나목: 법인 §11①8호 주택)";
   if (
     surchargeType === "multi_house_8" ||
@@ -562,10 +586,7 @@ export function buildLocalEducationTaxFormula(
     surchargeType === "corp_metro"
   )
     return "과세표준 × (4% − 2%) × 20% = 과세표준 × 0.4% (§151①1나: §13의2)";
-  const isHousingOnerous =
-    propertyType === "housing" &&
-    ["purchase", "exchange", "auction", "in_kind_investment"].includes(acquisitionCause);
-  if (isHousingOnerous)
+  if (isHousingOnerousCause)
     return "취득세 본세(표준세율) × 50% × 20% (§151①1 본문: §11①8 주택)";
   return "과세표준 × (표준세율 − 2%) × 20% (§151①1 본문)";
 }

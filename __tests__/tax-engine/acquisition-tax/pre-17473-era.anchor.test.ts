@@ -138,10 +138,14 @@ describe("부담부증여 유상분 — 종전 §11④2호 4주택 4%는 2020.1.
 });
 
 describe("법인 — 2020.8.12. 전이면 §13의2①1호 12% 대신 종전 §13②", () => {
-  it("대도시 법인 매매 2020-03-01 → 표준세율 + 4% = 5% 30,000,000 (부칙 제6조 경로와 같은 값)", () => {
+  it("대도시 법인 매매 2020-03-01 → 표준세율 + 4% = 5% 29,500,000 (세율은 부칙 제6조 경로와 같고 교육세만 가목)", () => {
     const r = onerous("purchase", "2020-03-01", 1, METRO_CORP);
     expect(r.appliedRate).toBe(0.05);
-    expect(r.totalTax).toBe(30_000_000);
+    // 지방교육세: §151①1가 단서(법인 §11①8호 주택 → 나목)는 법률 제17473호가 넣었고 같은 법 부칙 제2조로
+    //   2020.8.12. 이후 납세의무 성립분부터다 → 그 전 취득은 가목 = 본문(5억 × 1% × 50% × 20% = 500,000) × 300%.
+    //   부칙 제6조 경로(2020.8.12. 이후 취득)는 그 단서가 시행 중이라 나목 2,000,000(transitional-17473-e6).
+    expect(r.localEducationTax).toBe(1_500_000);
+    expect(r.totalTax).toBe(29_500_000);
   });
 
   it("비대도시 법인 매매 2020-03-01 → 1% 6,500,000", () => {
@@ -189,9 +193,10 @@ describe("대도시 법인 부담부증여 2020-03-01 — 종전 §13② 부분�
     expect(b?.onerousRate).toBe(0.05);
     expect(b?.gratuitousRate).toBe(0.065);
     expect(r.acquisitionTax).toBe(29_500_000); // 2억 × 5% + 3억 × 6.5%
-    // 교육세: 유상 §151①1가 단서→나목 0.4% × 2억 = 800,000 · 무상 가목 (3.5% − 2%) × 20% × 300% × 3억 = 2,700,000
-    expect(r.localEducationTax).toBe(3_500_000);
-    expect(r.totalTax).toBe(35_700_000);
+    // 교육세: 유상 가목 2억 × 1% × 50% × 20% × 300% = 600,000(2020.8.12. 전 취득 — §151①1가 단서 시행 전)
+    //   · 무상 가목 (3.5% − 2%) × 20% × 300% × 3억 = 2,700,000
+    expect(r.localEducationTax).toBe(3_300_000);
+    expect(r.totalTax).toBe(35_500_000);
     expect(r.isSurcharged).toBe(true);
     expect(r.surchargeReason).toContain("대도시 법인 중과(종전 §13②)");
     expect(r.surchargeReason).not.toContain("0%");
