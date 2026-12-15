@@ -10,6 +10,7 @@ import { PROPERTY_TAX_BASIS_LABEL, PROPERTY_TAX_BASIS_LEGAL, UNCONFIRMED_REASON_
 import { propertyTaxTypeLabel } from "@/lib/tax-engine/non-business-land/property-tax-type-label";
 import { NblStateHistoryPeriodTable } from "@/components/calc/NblStateHistoryPeriodTable";
 import { NblRevenuePeriodTable } from "@/components/calc/NblRevenuePeriodTable";
+import { NblRevenueParcelTable } from "@/components/calc/NblRevenueParcelTable";
 import { NblVacantLotPeriodNote } from "@/components/calc/NblVacantLotPeriodNote";
 import { nblVerdictOf } from "@/lib/calc/nbl-judgment-verdict";
 
@@ -226,6 +227,9 @@ export function NonBusinessLandResultCard({ judgment, nblSurchargeExcluded, nblS
           </div>
         </div>
       )}
+
+      {/* §168의11② 후단 필지별 계산 — 필지가 2건 이상일 때만 echo가 있다(단일 수입금액 격자 `revenueTestDetail`은 이 모드에서 비어 있다). */}
+      {judgment.revenueParcelDetail && judgment.revenueParcelDetail.length > 0 && <NblRevenueParcelTable parcels={judgment.revenueParcelDetail} />}
 
       {/* NBL2611-V1-A — 재산세 분류 «근거»(기타토지). 엔진 echo(`propertyTaxBasis`)가 있을 때만 — 선언·근거·판정에 쓴 분류를 한국어로 밝힌다. */}
       {judgment.propertyTaxBasis && (

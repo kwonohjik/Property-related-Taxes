@@ -9,6 +9,7 @@ import { OtherLandParcelSection } from "./OtherLandParcelSection";
 import { OtherLandHoSection } from "./OtherLandHoSection";
 import { OtherLandStateHistorySection } from "./OtherLandStateHistorySection";
 import { RevenuePeriodSection } from "./RevenuePeriodSection";
+import { RevenueParcelSection } from "./RevenueParcelSection";
 import { RevenueWholesaleItemField } from "./RevenueWholesaleItemField";
 import { OtherLandPropertyTaxBasisField } from "./OtherLandPropertyTaxBasisField";
 import { FactoryLandSection } from "./FactoryLandSection";
@@ -39,6 +40,7 @@ import { nblOtherBuildingToggleHidden } from "@/lib/calc/nbl-other-state-history
 import { nblOtherStateEventsInUse } from "@/lib/calc/nbl-other-state-history-scope";
 import { nblOtherStateHistoryApplies } from "@/lib/calc/nbl-other-state-history-scope";
 import { nblRevenuePeriodInUse } from "@/lib/calc/nbl-revenue-period-scope";
+import { nblRevenuePerParcelOn } from "@/lib/calc/nbl-revenue-parcel-scope";
 import { revenuePeriodRange } from "@/lib/calc/nbl-revenue-period-scope";
 import { operatingDaysInYear } from "@/lib/tax-engine/non-business-land/revenue-history";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
@@ -111,6 +113,8 @@ export function OtherLandDetailSection({
   // §168의11③3호 당해 연환산 preview — 엔진 헬퍼 단일 진실 (재구현 금지)
   const nblAcq = nblAcquisitionDateOf(asset); // 이월과세는 증여자 취득일 — 판정(④)과 같은 값
   // E3-② 「영위 기간」 — 켜지면 개시일 칸은 위 영위 기간 블록으로 옮겨 가고(같은 키 한 인스턴스), 당해 영위일수는 영위 기간(개시·폐업)에서 계산한 값이다.
+  // 영 §168의11② 후단 — 필지별 계산이 켜지면 자산 단위 당해·직전 금액·간주임대료·공통수입 칸은 엔진이 읽지 않아 숨긴다(꺼짐 = DOM 불변).
+  const parcelOn = nblRevenuePerParcelOn(asset);
   const periodOn = nblRevenuePeriodInUse(asset); // 양도일 의제로 영위 기간이 쓰이지 않으면 현행(OFF) 배치 — 엔진도 OFF 경로를 탄다
   // 영위 기간 ON — 엔진 leaf(`operatingDaysInYear`)와 같은 양도연도 영위일수(폐업일 전날까지). 0이면 이 해는 판정에 쓰지 않는다.
   const periodCurrentDays = periodOn && transferDate ? operatingDaysInYear(revenuePeriodRange(asset, transferDate), Number.parseInt(transferDate.slice(0, 4), 10)) : undefined;
@@ -350,10 +354,13 @@ export function OtherLandDetailSection({
               </ul>
             </CollapsibleHintCard>
             {/* NBL-STATE-HISTORY-E3-② — 업종 영위 기간(개시·폐업) 토글. 계산 순서(영위 기간 → 과세기간별 표 → 당해·직전)대로 당해 수입금액 칸 앞에 둔다. 꺼짐 = 현행. */}
+            <RevenueParcelSection asset={asset} onAssetChange={onAssetChange} />
             <RevenuePeriodSection asset={asset} onAssetChange={onAssetChange} transferDate={transferDate} />
-            <FieldCard field="nblRevenueCurrentRevenue" label="당해 과세기간 수입금액" unit="원" hint="해당 기간 중 실제 수입금액(연환산 전). 양도일까지 1과세기간 미만 영위 시 아래에서 1년으로 환산됩니다. 폐업한 뒤 양도했다면 위 「소유기간 중 이 업종을 개시했거나 폐업했습니다」를 켜고 폐업일을 입력하세요 — 끄면 영위 기간을 양도일까지로 셉니다.">
-              <CurrencyInput label="당해 수입금액" hideLabel hideUnit value={asset.nblRevenueCurrentRevenue} onChange={(v) => onAssetChange({ nblRevenueCurrentRevenue: v })} />
-            </FieldCard>
+            {!parcelOn && (
+              <FieldCard field="nblRevenueCurrentRevenue" label="당해 과세기간 수입금액" unit="원" hint="해당 기간 중 실제 수입금액(연환산 전). 양도일까지 1과세기간 미만 영위 시 아래에서 1년으로 환산됩니다. 폐업한 뒤 양도했다면 위 「소유기간 중 이 업종을 개시했거나 폐업했습니다」를 켜고 폐업일을 입력하세요 — 끄면 영위 기간을 양도일까지로 셉니다.">
+                <CurrencyInput label="당해 수입금액" hideLabel hideUnit value={asset.nblRevenueCurrentRevenue} onChange={(v) => onAssetChange({ nblRevenueCurrentRevenue: v })} />
+              </FieldCard>
+            )}
 
             {/* §168의11③3호 당해 연환산 — 사업개시일(선택) + 영위일수·환산 preview */}
             <div className="rounded-lg border border-amber-200 bg-amber-50/40 dark:bg-amber-950/20 dark:border-amber-800 p-3 space-y-2">
@@ -374,7 +381,9 @@ export function OtherLandDetailSection({
                   <p className="text-caption leading-snug" data-testid="nbl-state-history-revenue-start-notice">{NBL_STATE_HISTORY_REVENUE_START_NOTICE}</p>
                 </ToneCard>
               )}
-              {revenuePreview ? (
+              {parcelOn ? (
+                <p className="text-caption text-muted-foreground leading-snug" data-testid="nbl-revenue-parcel-annualize-note">필지별 계산에서도 개시일·영위일수로 각 필지의 당해 수입금액을 연환산합니다(§168의11③3호).</p>
+              ) : revenuePreview ? (
                 revenuePreview.applied ? (
                   <div className="rounded-md bg-amber-100/60 border border-amber-200 dark:bg-amber-950/40 dark:border-amber-800 px-3 py-2 text-xs text-amber-800 dark:text-amber-200 space-y-0.5">
                     <p>
@@ -394,76 +403,84 @@ export function OtherLandDetailSection({
                 <p className="text-caption text-muted-foreground">당해 수입금액·양도일·취득일 입력 시 연환산 금액이 표시됩니다.</p>
               )}
             </div>
-            <NblLandValueAutoFetchButton
-              jibun={asset.addressJibun}
-              area={parseFloat(asset.acquisitionArea || "0") || 0}
-              ratio={getOwnershipRatio(asset)}
-              transferDate={transferDate ?? ""}
-              currentValue={asset.nblRevenueCurrentLandValue}
-              priorValue={asset.nblRevenuePriorLandValue}
-              onResult={(cur, prior) =>
-                onAssetChange({ nblRevenueCurrentLandValue: cur, nblRevenuePriorLandValue: prior })
-              }
-            />
-            <FieldCard field="nblRevenueCurrentLandValue" label="당해 토지가액 (양도일 기준시가)" unit="원">
-              <CurrencyInput label="당해 토지가액" hideLabel hideUnit value={asset.nblRevenueCurrentLandValue} onChange={(v) => onAssetChange({ nblRevenueCurrentLandValue: v })} />
-            </FieldCard>
-            <FieldCard label="직전 과세기간 수입금액" unit="원" hint="입력 시 (당해+직전) 합산비율과 비교해 큰 값 적용 (§168의11②)">
-              <CurrencyInput label="직전 수입금액" hideLabel hideUnit value={asset.nblRevenuePriorRevenue} onChange={(v) => onAssetChange({ nblRevenuePriorRevenue: v })} />
-            </FieldCard>
+            {!parcelOn && (
+              <>
+                <NblLandValueAutoFetchButton
+                  jibun={asset.addressJibun}
+                  area={parseFloat(asset.acquisitionArea || "0") || 0}
+                  ratio={getOwnershipRatio(asset)}
+                  transferDate={transferDate ?? ""}
+                  currentValue={asset.nblRevenueCurrentLandValue}
+                  priorValue={asset.nblRevenuePriorLandValue}
+                  onResult={(cur, prior) =>
+                    onAssetChange({ nblRevenueCurrentLandValue: cur, nblRevenuePriorLandValue: prior })
+                  }
+                />
+                <FieldCard field="nblRevenueCurrentLandValue" label="당해 토지가액 (양도일 기준시가)" unit="원">
+                  <CurrencyInput label="당해 토지가액" hideLabel hideUnit value={asset.nblRevenueCurrentLandValue} onChange={(v) => onAssetChange({ nblRevenueCurrentLandValue: v })} />
+                </FieldCard>
+                <FieldCard label="직전 과세기간 수입금액" unit="원" hint="입력 시 (당해+직전) 합산비율과 비교해 큰 값 적용 (§168의11②)">
+                  <CurrencyInput label="직전 수입금액" hideLabel hideUnit value={asset.nblRevenuePriorRevenue} onChange={(v) => onAssetChange({ nblRevenuePriorRevenue: v })} />
+                </FieldCard>
+              </>
+            )}
             {/* 영위 기간 ON이면 직전 영위일수는 개시·폐업일에서 계산한다 — 직접 입력은 엔진이 읽지 않는다(`evaluateRevenueHistory`). */}
             {!periodOn && (
               <FieldCard label="직전 과세기간 영위일수" unit="일" hint="직전연도 중 사업을 개시·폐업하여 영위기간이 1년 미만인 경우만 입력. 미입력 시 직전 수입금액은 연환산하지 않습니다 (§168의11③3호).">
                 <DecimalInput value={asset.nblRevenuePriorBusinessDays} onChange={(v) => onAssetChange({ nblRevenuePriorBusinessDays: v })} />
               </FieldCard>
             )}
-            <FieldCard field="nblRevenuePriorLandValue" label="직전 토지가액" unit="원" hint="직전 수입금액을 입력했으면 필수입니다 — 없으면 (당해+직전) 합산비율②가 계산되지 않습니다.">
-              <CurrencyInput label="직전 토지가액" hideLabel hideUnit value={asset.nblRevenuePriorLandValue} onChange={(v) => onAssetChange({ nblRevenuePriorLandValue: v })} />
-            </FieldCard>
-
-            {/* §168의11③1호 간주임대료 — 전세금·보증금 (부가세령 §65①·시행규칙 §47) */}
-            <div className="rounded-lg border border-violet-200 bg-violet-50/40 dark:bg-violet-950/20 dark:border-violet-800 p-3 space-y-2">
-              <div className="flex items-center gap-2">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-violet-200 text-micro font-bold text-violet-800 select-none">임</span>
-                <p className="text-xs font-semibold text-violet-700 dark:text-violet-300">전세금·보증금 간주임대료 (§168의11③1호)</p>
-                <LawArticleModal legalBasis="부가가치세법 시행령 §65①" label="간주임대료" />
-              </div>
-              <p className="text-caption text-muted-foreground leading-snug">전세·임대보증금이 있으면 정기예금이자율(부가세칙 §47, 현행 연 3.1%)로 환산한 간주임대료를 수입금액에 합산합니다. 입력 시에만 적용.</p>
-              <FieldCard label="당해 전세금·보증금" unit="원">
-                <CurrencyInput label="당해 보증금" hideLabel hideUnit value={asset.nblRevenueCurrentDeposit} onChange={(v) => onAssetChange({ nblRevenueCurrentDeposit: v })} />
-              </FieldCard>
-              <FieldCard label="당해 임대 과세대상기간" unit="일" hint="해당 보증금의 임대 일수. 미입력 시 간주임대료 미적용.">
-                <DecimalInput value={asset.nblRevenueCurrentRentDays} onChange={(v) => onAssetChange({ nblRevenueCurrentRentDays: v })} />
-              </FieldCard>
-              <FieldCard label="직전 전세금·보증금" unit="원">
-                <CurrencyInput label="직전 보증금" hideLabel hideUnit value={asset.nblRevenuePriorDeposit} onChange={(v) => onAssetChange({ nblRevenuePriorDeposit: v })} />
-              </FieldCard>
-              <FieldCard label="직전 임대 과세대상기간" unit="일">
-                <DecimalInput value={asset.nblRevenuePriorRentDays} onChange={(v) => onAssetChange({ nblRevenuePriorRentDays: v })} />
-              </FieldCard>
-            </div>
-
-            {/* §168의11③2호 공통수입 안분 */}
-            <ToggleCard
-              tone="violet"
-              title="공통수입 안분 (§168의11③2호)"
-              description="당해 토지와 그 밖의 토지에 공통으로 관련된 수입금액의 실지귀속을 구분할 수 없을 때, 토지가액 비율로 안분해 합산합니다."
-              checked={asset.nblRevenueCommonApportion}
-              onCheckedChange={(c) => onAssetChange({ nblRevenueCommonApportion: c })}
-            >
-              <FieldCard field="nblRevenueCommonRevenue" label="당해 공통수입금액" unit="원">
-                <CurrencyInput label="당해 공통수입금액" hideLabel hideUnit value={asset.nblRevenueCommonRevenue} onChange={(v) => onAssetChange({ nblRevenueCommonRevenue: v })} />
-              </FieldCard>
-              <FieldCard field="nblRevenueOtherLandValue" label="당해 그 밖의 토지가액" unit="원" hint="안분 분모 = 당해 토지가액 + 그 밖의 토지가액">
-                <CurrencyInput label="당해 그 밖의 토지가액" hideLabel hideUnit value={asset.nblRevenueOtherLandValue} onChange={(v) => onAssetChange({ nblRevenueOtherLandValue: v })} />
-              </FieldCard>
-              <FieldCard field="nblRevenuePriorCommonRevenue" label="직전 공통수입금액" unit="원" hint="직전 과세기간도 공통수입이 있으면 입력(선택). 공통수입금액·그 밖의 토지가액을 함께 입력.">
-                <CurrencyInput label="직전 공통수입금액" hideLabel hideUnit value={asset.nblRevenuePriorCommonRevenue} onChange={(v) => onAssetChange({ nblRevenuePriorCommonRevenue: v })} />
-              </FieldCard>
-              <FieldCard field="nblRevenuePriorOtherLandValue" label="직전 그 밖의 토지가액" unit="원">
-                <CurrencyInput label="직전 그 밖의 토지가액" hideLabel hideUnit value={asset.nblRevenuePriorOtherLandValue} onChange={(v) => onAssetChange({ nblRevenuePriorOtherLandValue: v })} />
-              </FieldCard>
-            </ToggleCard>
+            {!parcelOn && (
+              <>
+                <FieldCard field="nblRevenuePriorLandValue" label="직전 토지가액" unit="원" hint="직전 수입금액을 입력했으면 필수입니다 — 없으면 (당해+직전) 합산비율②가 계산되지 않습니다.">
+                  <CurrencyInput label="직전 토지가액" hideLabel hideUnit value={asset.nblRevenuePriorLandValue} onChange={(v) => onAssetChange({ nblRevenuePriorLandValue: v })} />
+                </FieldCard>
+  
+                {/* §168의11③1호 간주임대료 — 전세금·보증금 (부가세령 §65①·시행규칙 §47) */}
+                <div className="rounded-lg border border-violet-200 bg-violet-50/40 dark:bg-violet-950/20 dark:border-violet-800 p-3 space-y-2">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-violet-200 text-micro font-bold text-violet-800 select-none">임</span>
+                    <p className="text-xs font-semibold text-violet-700 dark:text-violet-300">전세금·보증금 간주임대료 (§168의11③1호)</p>
+                    <LawArticleModal legalBasis="부가가치세법 시행령 §65①" label="간주임대료" />
+                  </div>
+                  <p className="text-caption text-muted-foreground leading-snug">전세·임대보증금이 있으면 정기예금이자율(부가세칙 §47, 현행 연 3.1%)로 환산한 간주임대료를 수입금액에 합산합니다. 입력 시에만 적용.</p>
+                  <FieldCard label="당해 전세금·보증금" unit="원">
+                    <CurrencyInput label="당해 보증금" hideLabel hideUnit value={asset.nblRevenueCurrentDeposit} onChange={(v) => onAssetChange({ nblRevenueCurrentDeposit: v })} />
+                  </FieldCard>
+                  <FieldCard label="당해 임대 과세대상기간" unit="일" hint="해당 보증금의 임대 일수. 미입력 시 간주임대료 미적용.">
+                    <DecimalInput value={asset.nblRevenueCurrentRentDays} onChange={(v) => onAssetChange({ nblRevenueCurrentRentDays: v })} />
+                  </FieldCard>
+                  <FieldCard label="직전 전세금·보증금" unit="원">
+                    <CurrencyInput label="직전 보증금" hideLabel hideUnit value={asset.nblRevenuePriorDeposit} onChange={(v) => onAssetChange({ nblRevenuePriorDeposit: v })} />
+                  </FieldCard>
+                  <FieldCard label="직전 임대 과세대상기간" unit="일">
+                    <DecimalInput value={asset.nblRevenuePriorRentDays} onChange={(v) => onAssetChange({ nblRevenuePriorRentDays: v })} />
+                  </FieldCard>
+                </div>
+  
+                {/* §168의11③2호 공통수입 안분 */}
+                <ToggleCard
+                  tone="violet"
+                  title="공통수입 안분 (§168의11③2호)"
+                  description="당해 토지와 그 밖의 토지에 공통으로 관련된 수입금액의 실지귀속을 구분할 수 없을 때, 토지가액 비율로 안분해 합산합니다."
+                  checked={asset.nblRevenueCommonApportion}
+                  onCheckedChange={(c) => onAssetChange({ nblRevenueCommonApportion: c })}
+                >
+                  <FieldCard field="nblRevenueCommonRevenue" label="당해 공통수입금액" unit="원">
+                    <CurrencyInput label="당해 공통수입금액" hideLabel hideUnit value={asset.nblRevenueCommonRevenue} onChange={(v) => onAssetChange({ nblRevenueCommonRevenue: v })} />
+                  </FieldCard>
+                  <FieldCard field="nblRevenueOtherLandValue" label="당해 그 밖의 토지가액" unit="원" hint="안분 분모 = 당해 토지가액 + 그 밖의 토지가액">
+                    <CurrencyInput label="당해 그 밖의 토지가액" hideLabel hideUnit value={asset.nblRevenueOtherLandValue} onChange={(v) => onAssetChange({ nblRevenueOtherLandValue: v })} />
+                  </FieldCard>
+                  <FieldCard field="nblRevenuePriorCommonRevenue" label="직전 공통수입금액" unit="원" hint="직전 과세기간도 공통수입이 있으면 입력(선택). 공통수입금액·그 밖의 토지가액을 함께 입력.">
+                    <CurrencyInput label="직전 공통수입금액" hideLabel hideUnit value={asset.nblRevenuePriorCommonRevenue} onChange={(v) => onAssetChange({ nblRevenuePriorCommonRevenue: v })} />
+                  </FieldCard>
+                  <FieldCard field="nblRevenuePriorOtherLandValue" label="직전 그 밖의 토지가액" unit="원">
+                    <CurrencyInput label="직전 그 밖의 토지가액" hideLabel hideUnit value={asset.nblRevenuePriorOtherLandValue} onChange={(v) => onAssetChange({ nblRevenuePriorOtherLandValue: v })} />
+                  </FieldCard>
+                </ToggleCard>
+              </>
+            )}
           </div>
         )}
       </div>
