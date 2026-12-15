@@ -34,6 +34,8 @@
  */
 
 import { sequentialRelationDeductions } from "./deductions/gift-deductions";
+import { windowRowsWithExplicitCaps } from "./deductions/prior-gift-window-caps";
+import { isDeductionExplainedByInput } from "./deductions/prior-gift-window-caps";
 import { isWithinSec47Window } from "./gift-prior-aggregation";
 import { safeMultiplyThenDivide } from "./tax-utils";
 import { parseISO } from "./utc-date";
@@ -97,6 +99,8 @@ interface DeductionRow {
   deductionCap?: number;
   /** 명시 행의 §53 관계(그 행의 미성년 여부) — 규칙값을 묶음 대표 관계가 아니라 그 회차 관계로 계산한다 */
   ownRel?: DonorRelation;
+  /** 명시 행에 적은 §53의2 공제 — 기록된 §53(가액 − 과세표준 − 이 값)이 입력으로 설명되는지 판정할 때 쓴다(별건 ③) */
+  marriageBirth?: number;
 }
 
 /**
@@ -134,14 +138,15 @@ function freedDeductionTaxBase(
     );
   if (windowPos.length < 2) return undefined;
 
-  const windowDeductions = sequentialRelationDeductions(
-    windowPos.map((p) => ({
-      giftDate: rows[p].giftDate,
-      giftAmount: rows[p].giftAmount,
-      deductionCap: rows[p].deductionCap,
-      donorRelation: rows[p].ownRel ?? rel,
-    })),
-  );
+  const full = rows.map((r) => ({
+    giftDate: r.giftDate,
+    giftAmount: r.giftAmount,
+    deductionCap: r.deductionCap,
+    donorRelation: r.ownRel ?? rel,
+    marriageBirth: r.marriageBirth,
+  }));
+  // 명시 행의 창 안 상한 = 당시 받은 공제 + 입력된 창 밖 앞 증여가 쓰던 몫(별건 ③ — 재산세과-289 사례를 명시 행으로 넣어도 같은 값)
+  const windowDeductions = sequentialRelationDeductions(windowRowsWithExplicitCaps(full, windowPos));
   const windowDeduction = windowDeductions.reduce((s, d) => s + d, 0);
   const originalDeduction = windowPos.reduce((s, p) => s + original[p], 0);
   if (windowDeduction <= originalDeduction) return undefined; // 풀린 공제 없음
@@ -152,15 +157,14 @@ function freedDeductionTaxBase(
     .filter((p) => p !== k)
     .reduce((s, p) => {
       const amount = rows[p].giftAmount;
-      // 명시 행은 그 회차가 받은 §53(original — 전체 순서 값)으로. 공제 0이어도 안분 추정하지 않는다. 합산 과세표준이 §53만 뺀
-      // 값이라 앞 회차 과세표준도 §53만 뺀 값으로 맞춘다(§53의2는 끝에서 행마다 뺀다) — 명시 과세표준(§53의2·감정평가 수수료가
-      // 섞인 값)을 쓰면 「풀린 공제」 보정이 뒤 회차 공제를 빼앗는다(2026-12-14 검증 3차 반례).
+      // 명시 행은 그 회차가 받은 §53(original — 전체 순서 값)으로. 합산 과세표준이 §53만 뺀 값이라 앞 회차 과세표준도 §53만 뺀
+      // 값으로 맞춘다(§53의2는 끝에서 행마다 뺀다) — 명시 과세표준(§53의2·감정평가 수수료가 섞인 값)을 쓰면 「풀린 공제」 보정이
+      // 뒤 회차 공제를 빼앗는다(2026-12-14 검증 3차 반례). 공제 0인 명시 행은 입력된 앞 증여로 그 0이 설명될 때만 자동 행과 같이
+      // 안분한다(별건 ③) — 설명하지 못하면 입력에 없는 증여가 공제를 쓴 것이라 추정하지 않는다.
       const deduction =
-        rows[p].deductionCap !== undefined
+        original[p] > 0 || !isDeductionExplainedByInput(full, p)
           ? original[p]
-          : original[p] > 0
-            ? original[p]
-            : safeMultiplyThenDivide(windowDeduction, amount, windowAmount);
+          : safeMultiplyThenDivide(windowDeduction, amount, windowAmount);
       return s + Math.max(0, amount - deduction);
     }, 0);
   return Math.min(target.giftAmount, Math.max(0, windowTaxBase - priorTaxBase));
@@ -245,7 +249,11 @@ export function derivePriorGiftTaxBase(
         giftDate: g.giftDate,
         giftAmount: g.giftAmount,
         ...(g.giftTaxBase !== undefined
-          ? { deductionCap: Math.max(0, g.giftAmount - g.giftTaxBase), ownRel: resolveDeductionRel(g) ?? rel }
+          ? {
+              deductionCap: Math.max(0, g.giftAmount - g.giftTaxBase),
+              ownRel: resolveDeductionRel(g) ?? rel,
+              marriageBirth: g.marriageBirthDeduction,
+            }
           : {}),
       };
     });

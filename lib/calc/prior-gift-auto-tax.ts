@@ -18,6 +18,8 @@
 
 import { calcRelationDeduction } from "@/lib/tax-engine/deductions/gift-deductions";
 import { sequentialRelationDeductions } from "@/lib/tax-engine/deductions/gift-deductions";
+import { windowRowsWithExplicitCaps } from "@/lib/tax-engine/deductions/prior-gift-window-caps";
+import { isDeductionExplainedByInput } from "@/lib/tax-engine/deductions/prior-gift-window-caps";
 import { isWithinSec47Window } from "@/lib/tax-engine/gift-prior-aggregation";
 import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 import { giftPriorTaxCreditLimit } from "@/lib/tax-engine/inheritance-gift-credit-value-ratio";
@@ -248,15 +250,32 @@ export function autoComputePriorGiftTaxInList(gifts: PriorGift[], index: number)
 
   const windowIdx = [...priorIdx, index];
   const relation = inheritanceRowRelation(target.doneeRelation);
-  const deductionsOf = (idx: number[]) =>
-    relation
-      ? sequentialRelationDeductions(
-          idx.map((i) => ({ giftDate: gifts[i].giftDate, donorRelation: relation, giftAmount: gifts[i].giftAmount })),
-        )
-      : idx.map(() => 0);
+  // 같은 수증자 전체 — 과세표준 명시 행(이력 행·직접 입력)은 그 회차가 실제로 받은 공제(가액 − 과세표준)까지만 §53 한도를 쓴다.
+  // 엔진 `derivePriorGiftTaxBase`와 같은 상한(확정 4번) — 종전에는 규칙값으로 소비해 엔진 행 과세표준과 갈렸다(별건 ③).
+  const donorIdx = gifts
+    .map((_, i) => i)
+    .filter((i) => isAggregatable(gifts[i]) && gifts[i].doneeId === target.doneeId);
+  const donorRows = donorIdx.map((i) => {
+    const g = gifts[i];
+    return {
+      giftDate: g.giftDate,
+      giftAmount: g.giftAmount,
+      donorRelation: relation!,
+      ...(g.giftTaxBase !== undefined
+        ? { deductionCap: Math.max(0, g.giftAmount - g.giftTaxBase), marriageBirth: g.marriageBirthDeduction }
+        : {}),
+    };
+  });
+  const originalDeductions = relation ? sequentialRelationDeductions(donorRows) : donorIdx.map(() => 0);
+  const posOf = (i: number) => donorIdx.indexOf(i);
+  const originalDeductionOf = (i: number) => originalDeductions[posOf(i)] ?? 0;
   // 이번 합산의 과세표준 — 합산기간 안 증여에 §53 공제를 날짜순으로 + 그 증여들에 적용된 §53의2 공제
-  // (§53의2①② 「§53 공제와 별개로 과세가액에서 공제」 · ③ 「공제받았거나 받을 금액」 합계 1억 — §53과 같은 문형)
-  const windowDeductions = deductionsOf(windowIdx);
+  // (§53의2①② 「§53 공제와 별개로 과세가액에서 공제」 · ③ 「공제받았거나 받을 금액」 합계 1억 — §53과 같은 문형).
+  // 명시 행의 창 안 상한은 입력된 창 밖 앞 증여가 쓰던 몫만큼 늘어난다(엔진 「풀린 공제」와 같은 헬퍼).
+  const windowPos = windowIdx.map(posOf).sort((a, b) => a - b);
+  const windowDeductions = relation
+    ? sequentialRelationDeductions(windowRowsWithExplicitCaps(donorRows, windowPos))
+    : windowPos.map(() => 0);
   const windowAmount = windowIdx.reduce((s, i) => s + gifts[i].giftAmount, 0);
   const relationTotal = windowDeductions.reduce((s, d) => s + d, 0);
   const marriageBirthTotal = windowIdx.reduce((s, i) => s + mbs[i], 0);
@@ -264,17 +283,15 @@ export function autoComputePriorGiftTaxInList(gifts: PriorGift[], index: number)
   // 「풀린 공제」 안분은 §53 공제만 — §53의2는 행마다 적용액이 정해져 있다
   const currentDeduction = Math.min(relationTotal, windowAmount);
 
-  // 앞 회차 과세표준(§58② 한도 분자) — 그 증여 당시 받은 공제(같은 수증자 전체 순차)로 판정
-  const donorIdx = gifts
-    .map((_, i) => i)
-    .filter((i) => isAggregatable(gifts[i]) && gifts[i].doneeId === target.doneeId);
-  const originalDeductions = deductionsOf(donorIdx);
-  const originalDeductionOf = (i: number) => originalDeductions[donorIdx.indexOf(i)] ?? 0;
+  // 앞 회차 과세표준(§58② 한도 분자) — 그 증여 당시 받은 공제(같은 수증자 전체 순차)로 판정. 공제 0인 명시 행은 입력된 앞 증여로
+  // 그 0이 설명될 때만 자동 행과 같이 안분한다(엔진과 같은 술어).
   const priorBase = priorIdx.reduce((s, i) => {
     const amount = gifts[i].giftAmount;
     const original = originalDeductionOf(i);
     const deduction =
-      original > 0 ? original : safeMultiplyThenDivide(currentDeduction, amount, windowAmount);
+      original > 0 || (relation !== undefined && !isDeductionExplainedByInput(donorRows, posOf(i)))
+        ? original
+        : safeMultiplyThenDivide(currentDeduction, amount, windowAmount);
     return s + Math.max(0, amount - deduction - mbs[i]);
   }, 0);
 
