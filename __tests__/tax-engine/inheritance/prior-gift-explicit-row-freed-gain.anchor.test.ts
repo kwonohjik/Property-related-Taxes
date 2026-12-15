@@ -111,24 +111,27 @@ describe("입력으로 설명되지 않는 명시 행은 종전대로 — 2026-1
 });
 
 describe("화면 — 기록이 정확한 명시 행은 자동 행·종전과 같다 (2026-12-15 2차 검증 반례)", () => {
-  it("R1-A1: 같은 날 명시 행(공제 0 기록)도 §58② 「적용되지 아니한 경우」 안분 → 6,800,000 (자동 행과 같다)", () => {
+  it("R1-A1: 같은 날 명시 행(공제 0 기록)도 자동 행과 같다 → 6,266,667", () => {
+    // 풀린 공제 없음(합산기간 밖으로 빠진 증여 없음) → 공제 0인 앞 회차도 가액 그대로(2026-12-15 사용자 결정 — 종전 안분 6,800,000).
+    //   합산 1.8억 − 3천만 = 1.5억 세액 2천만 − 2천만 × (7,900만 + 2,400만)/1.5억 = 6,266,667
     const ascendant = (amount: number, over: Partial<PriorGift> = {}) =>
       row("2011-04-18", amount, 1_000_000_000_000, { doneeRelation: "lineal_ascendant_adult", ...over });
     const auto = [ascendant(109_000_000), ascendant(24_000_000), ascendant(47_000_000)];
     const explicit = [ascendant(109_000_000), ascendant(24_000_000, { giftTaxBase: 24_000_000 }), ascendant(47_000_000)];
-    expect(autoComputePriorGiftTaxInList(auto, 2)).toBe(6_800_000);
-    expect(autoComputePriorGiftTaxInList(explicit, 2)).toBe(6_800_000);
+    expect(autoComputePriorGiftTaxInList(auto, 2)).toBe(6_266_667);
+    expect(autoComputePriorGiftTaxInList(explicit, 2)).toBe(6_266_667);
   });
 
-  it("R1-A2: 같은 날 명시 행이 앞 회차여도 자동 행과 같다 → 741,533", () => {
+  it("R1-A2: 같은 날 명시 행이 앞 회차여도 자동 행과 같다 → 509,804", () => {
+    // 풀린 공제 없음 → 안분 없음(종전 741,533). 합산 1.32억 − 3천만 = 1.02억 세액 1,040만 − 1,040만 × (8,700만 + 1천만)/1.02억
     const auto = [
       row("2011-09-08", 5_000_000, 1_000_000_000_000),
       row("2004-01-22", 117_000_000, 1_000_000_000_000),
       row("2004-01-22", 10_000_000, 1_000_000_000_000),
     ];
     const explicit = [auto[0], auto[1], { ...auto[2], giftTaxBase: 10_000_000 }];
-    expect(autoComputePriorGiftTaxInList(auto, 0)).toBe(741_533);
-    expect(autoComputePriorGiftTaxInList(explicit, 0)).toBe(741_533);
+    expect(autoComputePriorGiftTaxInList(auto, 0)).toBe(509_804);
+    expect(autoComputePriorGiftTaxInList(explicit, 0)).toBe(509_804);
   });
 
   it("R2: 미성년 때 받은 명시 행(미성년 한도를 앞 증여가 다 씀 → 공제 0 기록)은 화면도 상속인 생년월일로 엔진과 같이 설명되는 행", () => {
@@ -139,11 +142,11 @@ describe("화면 — 기록이 정확한 명시 행은 자동 행·종전과 같
       row("2012-06-01", 40_000_000, 0),
     ];
     expect(derivePriorGiftTaxBase(g, [minorChild]).map((x) => x.giftTaxBase)[2]).toBe(25_000_000);
-    // 화면: 명시 행은 상속인 생년월일로 엔진과 같이 미성년 판정 → 설명되는 행(남은 미성년 한도 0 = 기록 0). 나머지는 화면의 종전 규칙
-    //   (자동 행 성년 추정 · 공제 0 앞 회차 안분): 창 공제 3천만(2008분 1,500만 + 2012분 성년 추정 1,500만) → 합산 과세표준 2,500만
-    //   세액 250만 − Min(150만, 250만 × (1,500만 − 3천만×15/55 = 6,818,182)/2,500만 = 681,818) = 1,818,182.
-    //   종전 2,500,000은 명시 행 2008분을 성년 규칙값(1,500만)으로 소비한 값 — 기록(공제 0)과 맞지 않는다.
-    expect(autoComputePriorGiftTaxInList(g, 2, [minorChild])).toBe(1_818_182);
+    // 화면: 명시 행은 상속인 생년월일로 엔진과 같이 미성년 판정 → 설명되는 행(남은 미성년 한도 0 = 기록 0). 자동 행은 화면의 종전
+    //   성년 추정이라, 창 공제 3천만(2008분 1,500만 + 2012분 성년 추정 1,500만) = 당시 받은 공제 합(2008분 0 + 2012분 성년 3천만)
+    //   → 풀린 공제 없음 → 2008분은 가액 그대로 1,500만: 세액 250만 − Min(150만, 250만 × 1,500만/2,500만) = 1,000,000.
+    //   (2026-12-15 사용자 결정 전 always-안분 값 1,818,182 · 그 전 규칙값 소비 2,500,000. 자동 행 성년 추정은 남은 한계.)
+    expect(autoComputePriorGiftTaxInList(g, 2, [minorChild])).toBe(1_000_000);
     // 상속인을 넘기지 않으면(생년월일 모름) 성년 한도로 판정 → 기록 0 ≠ 남은 한도 1,500만 → 설명되지 않는 행(상한 유지)
     expect(autoComputePriorGiftTaxInList(g, 2)).toBe(1_000_000);
   });
@@ -213,13 +216,14 @@ describe("resolveExplicitRows — 같은 날 묶음 판정", () => {
 describe("화면 — 같은 날 자동 행과 섞인 명시 행은 종전(규칙값 소비)과 같다 (2026-12-15 4차 검증 반례)", () => {
   const asAuto = (g: PriorGift[]) => g.map(({ giftTaxBase: _base, ...rest }) => rest as PriorGift);
 
-  it("S1: 같은 날 [3천만 명시(공제 3천만) · 3천만 자동] 뒤 2020분 — 입력 순서와 관계없이 1,524,591(자동 행과 같다)", () => {
+  it("S1: 같은 날 [3천만 명시(공제 3천만) · 3천만 자동] 뒤 2020분 — 입력 순서와 관계없이 0(자동 행과 같다)", () => {
+    // 2020분 1백만은 남은 한도(5천만 − 3천만) 안이라 공제로 다 빠진다. 풀린 공제 없음 → 안분 없음(종전 안분 1,524,591).
     const e = row("2013-09-25", 30_000_000, 1_000_000_000_000, { giftTaxBase: 0 });
     const a = row("2013-09-25", 30_000_000, 1_000_000_000_000);
     const t = row("2020-06-01", 1_000_000, 0);
-    expect(autoComputePriorGiftTaxInList([e, a, t], 2, [CHILD])).toBe(1_524_591);
-    expect(autoComputePriorGiftTaxInList([a, e, t], 2, [CHILD])).toBe(1_524_591);
-    expect(autoComputePriorGiftTaxInList(asAuto([e, a, t]), 2, [CHILD])).toBe(1_524_591);
+    expect(autoComputePriorGiftTaxInList([e, a, t], 2, [CHILD])).toBe(0);
+    expect(autoComputePriorGiftTaxInList([a, e, t], 2, [CHILD])).toBe(0);
+    expect(autoComputePriorGiftTaxInList(asAuto([e, a, t]), 2, [CHILD])).toBe(0);
   });
 
   it("S2: 숨은 증여가 한도를 쓴 명시 행이 같은 날 자동 행과 섞여도 공제를 다시 풀지 않는다 → 2,500,000(종전과 같다)", () => {

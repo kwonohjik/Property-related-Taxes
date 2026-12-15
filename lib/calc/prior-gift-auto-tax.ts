@@ -246,6 +246,9 @@ export function autoComputeCorporateGiftTaxInList(gifts: PriorGift[], index: num
  *     합산 대상 증여재산가액 비율로 안분한 금액
  *   더 앞 증여가 합산기간 밖으로 빠진 3차 합산에서 차이가 난다
  *   (1997 4천만·2001 4천만·2009 2천만 → 2009분 1,000,000. 이번 합산 안 순차 공제로 나누면 2,000,000).
+ *   안분은 그렇게 풀린 공제가 있을 때만이다(엔진 `freedDeductionTaxBase`와 같다). 빠진 증여가 없으면 당시 공제 0인 회차도
+ *   가액 그대로 — 그 경우를 정한 해석례가 없고(안분 회신은 사실관계가 전부 drop-out), 안분하면 앞 회차가 다 쓴 공제를 한 번 더
+ *   빼 합계 세액이 일괄 과세보다 커진다(2015 5천만·2016 5천만·2017 1천만 → 2017분 1,000,000, 안분 시 3,272,728 · 사용자 결정 2026-12-15).
  *
  * 앞 회차 세액은 그 행에 입력된 「기납부 증여세」 값을 쓴다(신고서에서 옮긴 값 존중).
  * 같은 날 증여는 입력 순서로 앞뒤를 정한다. 앞 회차가 없으면 단순 1건 값과 같다.
@@ -329,11 +332,14 @@ export function autoComputePriorGiftTaxInList(gifts: PriorGift[], index: number,
 
   // 앞 회차 과세표준(§58② 한도 분자) — 그 증여 당시 받은 공제(같은 수증자 전체 순차)로 판정. 공제 0인 명시 행은 입력된 앞 증여로
   // 그 0이 설명될 때만 자동 행과 같이 안분한다(엔진과 같은 술어).
+  // 안분은 이번 합산의 공제가 창 안 증여들이 당시 받은 공제 합보다 클 때(합산기간 밖으로 빠진 증여가 쓰던 공제가 풀렸을 때)만 —
+  // 엔진 `freedDeductionTaxBase`와 같은 조건. 풀린 공제가 없으면 당시 공제 0인 회차도 가액 그대로다(사용자 결정 2026-12-15).
+  const freed = relationTotal > windowIdx.reduce((s, i) => s + originalDeductionOf(i), 0);
   const priorBase = priorIdx.reduce((s, i) => {
     const amount = gifts[i].giftAmount;
     const original = originalDeductionOf(i);
     const deduction =
-      original > 0 || (resolved !== undefined && !resolved.explained[posOf(i)])
+      !freed || original > 0 || (resolved !== undefined && !resolved.explained[posOf(i)])
         ? original
         : safeMultiplyThenDivide(currentDeduction, amount, windowAmount);
     return s + Math.max(0, amount - deduction - mbs[i]);
