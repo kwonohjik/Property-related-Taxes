@@ -98,7 +98,7 @@ export type GraceReasonCode =
   | "demolition"                    // 9호 건축물 멸실·철거·붕괴 (멸실일+5년)
   | "business_closure_relocation"   // 10호 휴·폐업·이전 (휴폐업·이전일+2년)
   | "natural_disaster_wasteland"    // 11호 천재지변 황지화 (사유발생일+2년)
-  | "other_justifiable";            // 12호 그 밖의 정당한 사유
+  | "other_justifiable";            // 12호 도시계획 변경 등 정당한 사유
 
 export interface BusinessUsePeriod {
   startDate: Date;

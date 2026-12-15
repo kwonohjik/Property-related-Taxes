@@ -53,7 +53,7 @@ export const GRACE_REASON_SPECS: Record<GraceReasonCode, GraceReasonSpec> = {
   demolition:            { code: "demolition", lengthKind: "fixed_from_anchor", fixedYears: 5, excludedForDealer: false, label: "건축물 멸실·철거·붕괴 (9호)", legalBasis: "소득세법 시행규칙 §83의5①9호" },
   business_closure_relocation: { code: "business_closure_relocation", lengthKind: "fixed_from_anchor", fixedYears: 2, excludedForDealer: false, label: "휴·폐업·이전 (10호)", legalBasis: "소득세법 시행규칙 §83의5①10호" },
   natural_disaster_wasteland: { code: "natural_disaster_wasteland", lengthKind: "fixed_from_anchor", fixedYears: 2, excludedForDealer: false, label: "천재지변 황지화 (11호)", legalBasis: "소득세법 시행규칙 §83의5①11호" },
-  other_justifiable:     { code: "other_justifiable", lengthKind: "event_window", excludedForDealer: false, requiresPostAcquisitionStart: true, label: "그 밖의 정당한 사유 (12호)", legalBasis: "소득세법 시행규칙 §83의5①12호" },
+  other_justifiable:     { code: "other_justifiable", lengthKind: "event_window", excludedForDealer: false, requiresPostAcquisitionStart: true, label: "도시계획 변경 등 정당한 사유 (12호)", legalBasis: "소득세법 시행규칙 §83의5①12호" },
 };
 
 /** 「토지를 취득한 후」 호인데 개시일이 취득일보다 앞서는가 — 같은 날은 앞서지 않는 것으로 본다. ⑧·⑫(`graceRowIssue`)와 엔진이 같은 술어를 쓴다. */
