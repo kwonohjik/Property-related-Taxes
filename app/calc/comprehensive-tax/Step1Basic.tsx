@@ -30,6 +30,7 @@ import type {
 import type { ComprehensiveFormData } from "@/lib/stores/comprehensive-wizard-store";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
+import { HouseholdScopeHint } from "@/components/calc/comprehensive/HouseholdScopeHint";
 
 // ============================================================
 // 법인 세부 유형 (시행령 §4의4) — Select 옵션·조건 요건 라벨·도출 배지
@@ -358,6 +359,9 @@ export function Step1Basic() {
           </div>
         </ToggleCard>
       )}
+
+      {/* 개인 선택 시만 — 혼인·동거봉양 합가 각각 1세대 안내 (시행령 §1의2④⑤, 집행기준 2-1의2-4) — 토글 OFF여도 노출 */}
+      {!isCorporate && <HouseholdScopeHint assessmentYear={selectedYear} />}
 
       {/* 개인 선택 시만 — 부부 공동명의 1주택자 특례 (§10의2) */}
       {!isCorporate && (

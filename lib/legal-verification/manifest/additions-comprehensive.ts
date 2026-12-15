@@ -44,6 +44,13 @@ export const COMPREHENSIVE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL"  },
 
   // ── 🆕 2026-08-05 시행령 커버리지 개방분 ────────────────────────────
+  /** §1의2④⑤ — 혼인 10년(제34994호 부칙 §2 2024년분부터)·동거봉양 합가 10년 각각 1세대(집행기준 2-1의2-4) */
+  {
+    id: "COMPREHENSIVE_DECREE.HOUSEHOLD_MARRIAGE_COHABIT",
+    citation: "종합부동산세법 시행령 §1의2",
+    keywords: ["혼인한 날부터 10년 동안은", "동거봉양(同居奉養)하기 위하여 합가(合家)함으로써", "합가한 날부터 10년 동안", "각각 1세대로 본다"],
+    keywordMode: "ALL",
+  },
   {
     id: "COMPREHENSIVE_DECREE.EXCLUDED_RENTAL_HOUSE",
     citation: "종합부동산세법 시행령 §3",
