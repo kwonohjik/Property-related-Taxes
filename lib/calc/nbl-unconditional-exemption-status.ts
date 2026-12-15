@@ -82,7 +82,7 @@ const TOGGLE_DEFS: readonly ToggleDef[] = [
     flagField: "nblExemptLongOwned20y",
     uncondField: "ownedOver20YearsBefore2007",
     requirementHint:
-      "2006.12.31. 이전 20년 이상 소유 + 2009.12.31.까지 양도, 지목이 농지·임야·목장이어야 확정됩니다.",
+      "2006.12.31. 이전 20년 이상 소유 + 2009.12.31.까지 양도, 지목이 농지·임야·목장이어야 확정됩니다. 소유기간 중 지목이 농지·임야·목장용지로 변경된 경우에도 그 소유기간을 합산합니다(집행기준 104의3-168의14-26).",
   },
   {
     key: "ancestor8Year",

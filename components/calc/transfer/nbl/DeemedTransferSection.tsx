@@ -5,6 +5,7 @@ import { RadioCardGroup, type RadioCardOption } from "@/components/calc/inputs/R
 import { DateInput } from "@/components/ui/date-input";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { NBL_DEEMED_NEWSPAPER_NOTICE, NBL_DEEMED_REPUBLICATION_NOTICE } from "@/lib/tax-engine/nbl-confirm-notices";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 
 type DeemedReason =
@@ -21,8 +22,8 @@ const DEEMED_OPTIONS: RadioCardOption<DeemedReason>[] = [
   { value: "auction", label: "민사집행법 경매 (1호)", description: "최초 경매기일을 양도일로 의제", testId: "nbl-deemed-auction" },
   { value: "public_sale", label: "국세징수법 공매 (2호)", description: "최초 공매일을 양도일로 의제", testId: "nbl-deemed-public_sale" },
   { value: "kamco_consignment", label: "캠코 매각위임 (§83의5②1호)", description: "한국자산관리공사 매각위임일을 양도일로 의제", testId: "nbl-deemed-kamco" },
-  { value: "newspaper_public_offering", label: "신문 매각공고 (§83의5②2호)", description: "3개 이상 일간신문 3일 이상 공고 + 1년 내 매각계약 → 최초 공고일", testId: "nbl-deemed-newspaper" },
-  { value: "republication", label: "매각 재공고 (§83의5②3호)", description: "직전 매각가 10% 차감 재공고 + 1년 내 계약 → 최초 공고일", testId: "nbl-deemed-republication" },
+  { value: "newspaper_public_offering", label: "신문 매각공고 (§83의5②2호)", description: "일간신문 공고 + 시가 이하 + 대금 70% 6개월 후 결제 + 1년 내 계약 → 최초 공고일", testId: "nbl-deemed-newspaper" },
+  { value: "republication", label: "매각 재공고 (§83의5②3호)", description: "매년 직전 매각가의 90% 이하로 재공고 + 재공고일부터 1년 내 계약 → 최초 공고일", testId: "nbl-deemed-republication" },
 ];
 
 /**
@@ -53,8 +54,23 @@ export function DeemedTransferSection({
         onChange={(v) => onAssetChange({ nblDeemedTransferReason: v })}
         options={DEEMED_OPTIONS}
       />
+      {(reason === "newspaper_public_offering" || reason === "republication") && (
+        <ToneCard tone="amber">
+          <p className="text-caption leading-snug" data-testid="nbl-deemed-offering-notice">
+            {reason === "republication" ? NBL_DEEMED_REPUBLICATION_NOTICE : NBL_DEEMED_NEWSPAPER_NOTICE}
+          </p>
+        </ToneCard>
+      )}
       {reason !== "none" && (
-        <FieldCard field="nblDeemedTransferDate" label="의제 양도일" hint="최초 경매기일·공매일·매각위임일·최초 공고일">
+        <FieldCard
+          field="nblDeemedTransferDate"
+          label="의제 양도일"
+          hint={
+            reason === "republication"
+              ? "재공고일이 아니라 최초 공고일"
+              : "최초 경매기일·공매일·매각위임일·최초 공고일"
+          }
+        >
           <DateInput
             value={asset.nblDeemedTransferDate}
             onChange={(v) => onAssetChange({ nblDeemedTransferDate: v })}

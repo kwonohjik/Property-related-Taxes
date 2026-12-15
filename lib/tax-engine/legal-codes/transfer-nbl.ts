@@ -215,6 +215,10 @@ export const NBL = {
   VILLA:                          "소득세법 시행령 §168조의13",
   UNAVOIDABLE_PERIOD:             "소득세법 시행령 §168조의14 ① (소득세법 시행규칙 §83의5①)",
   TRANSFER_DATE_PRESUMED:         "소득세법 시행령 §168조의14 ②",
+  /** 양도일 의제 — 신문 매각공고(최초 공고일) · 영 §168의14②3호의 위임 */
+  TRANSFER_DATE_PRESUMED_NEWSPAPER:   "소득세법 시행규칙 §83조의5 ② 2호",
+  /** 양도일 의제 — 매각 재공고(최초 공고일) */
+  TRANSFER_DATE_PRESUMED_REPUBLICATION: "소득세법 시행규칙 §83조의5 ② 3호",
   UNCONDITIONAL_ANCESTOR:         "소득세법 시행령 §168조의14 ③ 1의2호",
   UNCONDITIONAL_PUBLIC:           "소득세법 시행령 §168조의14 ③ 3호",
   UNCONDITIONAL_JONGJOONG_INHERIT: "소득세법 시행령 §168조의14 ③ 4호",
