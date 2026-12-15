@@ -478,7 +478,7 @@ export function pruneOrphanHeirReferences(form: FormState): FormState {
   // 지우는 순간(지우기 전 목록 기준) 표지 없는 옛 저장분 자동값에 auto 표지 — 값은 그대로 둔다(사용자 결정 M-1·M-2, RO2612 별건 M).
   const prunedGifts = form.priorGifts.map((g, i) =>
     g.doneeId && !heirIds.has(g.doneeId)
-      ? { ...g, doneeId: undefined, ...priorGiftTaxSourceBeforeDoneeClear(form.priorGifts, i) }
+      ? { ...g, doneeId: undefined, ...priorGiftTaxSourceBeforeDoneeClear(form.priorGifts, i, form.heirs) }
       : g,
   );
   // 남은 수증자 행은 지금 상속인으로 다시 파생 — 관계·상속인 여부를 바꿔도 §13 가산 기간·§53 관계가 따라가게(이력 복원 포함)

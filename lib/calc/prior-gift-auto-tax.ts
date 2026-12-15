@@ -18,6 +18,9 @@
 
 import { calcRelationDeduction } from "@/lib/tax-engine/deductions/gift-deductions";
 import { sequentialRelationDeductions } from "@/lib/tax-engine/deductions/gift-deductions";
+import { resolveExplicitRows } from "@/lib/tax-engine/deductions/prior-gift-window-caps";
+import { explicitRowsInMixedSameDateGroups } from "@/lib/tax-engine/deductions/prior-gift-window-caps";
+import type { ExplicitAwareRow, ResolvedExplicitRows } from "@/lib/tax-engine/deductions/prior-gift-window-caps";
 import { isWithinSec47Window } from "@/lib/tax-engine/gift-prior-aggregation";
 import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 import { giftPriorTaxCreditLimit } from "@/lib/tax-engine/inheritance-gift-credit-value-ratio";
@@ -26,6 +29,7 @@ import { calcInheritanceGiftTax } from "@/lib/tax-engine/inheritance-gift-common
 import { giftTaxBaseMinimum } from "@/lib/tax-engine/gift-tax-helpers";
 import { TAX_BASE_MIN } from "@/lib/tax-engine/gift-tax-helpers";
 import { toGiftDeductionDonorRelation } from "@/lib/calc/prior-gift-deduction-perspective";
+import { isDoneeMinorAtGift } from "@/lib/calc/prior-gift-deduction-perspective";
 import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
 import { calcSpecialTreatmentStream } from "@/lib/tax-engine/gift-special-stream";
 import { earlierSameDoneeSpecialIndices } from "@/lib/calc/special-treatment-era-rule";
@@ -38,6 +42,7 @@ import { marriageBirthDeductionsByDate } from "@/lib/calc/prior-gift-marriage-bi
 import type {
   DonorRelation,
   GiftDonorRelation,
+  Heir,
   PriorGift,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 
@@ -81,6 +86,17 @@ function estimateTax(taxBase: number, giftDate: string): number {
   return calcInheritanceGiftTax(taxBase); // §56 누진세율 (brackets 기본값 = 현행 · 2000.1.1.부터 같음)
 }
 
+/**
+ * 과세표준 명시 행의 §53 관계 — 엔진 `derivePriorGiftTaxBase`의 명시 행 관계(ownRel)와 같이 증여 당시 미성년 여부를 반영한다
+ * (상속인 생년월일 우선, 없으면 행의 미성년 표지). 명시 행이 입력으로 설명되는지(별건 ③)를 엔진과 같은 한도로 판정하려는 것.
+ */
+function explicitRowRelation(g: PriorGift, heirs: readonly Heir[] | undefined): DonorRelation | undefined {
+  if (!g.doneeRelation) return undefined;
+  const birthDate = g.doneeId ? heirs?.find((h) => h.id === g.doneeId)?.birthDate : undefined;
+  const minor = isDoneeMinorAtGift({ giftDate: g.giftDate, birthDate, doneeWasMinorAtGift: g.doneeWasMinorAtGift });
+  return toGiftDeductionDonorRelation(g.doneeRelation, minor);
+}
+
 /** 상속세 사전증여의 `doneeRelation`(피상속인 관점) → §53 관계. 미성년은 반영하지 않는다(성년 기준 추정). */
 function inheritanceRowRelation(doneeRelation: DonorRelation | undefined): DonorRelation | undefined {
   return doneeRelation ? toGiftDeductionDonorRelation(doneeRelation, false) : undefined;
@@ -122,6 +138,26 @@ export function autoComputePriorGiftTax(
   marriageBirthDeduction?: number,
 ): number {
   return estimateTax(autoComputeGiftTaxBase(giftAmount, doneeRelation, giftDate, marriageBirthDeduction), giftDate);
+}
+
+/**
+ * 같은 수증자 명시 행 판정 메모 — 목록 갱신은 행마다 `autoComputePriorGiftTaxInList`를 불러 같은 수증자 행을 같은 내용으로 다시
+ * 판정한다(행 수 n이면 n번). 판정은 O(명시 행 × n²)이라 50행 목록에서 수백 ms가 걸려(2026-12-15 실측) 내용을 키로 기억한다.
+ * 결과는 읽기 전용으로만 쓴다.
+ */
+const resolvedMemo = new Map<string, ResolvedExplicitRows>();
+const RESOLVED_MEMO_SIZE = 16;
+function resolveExplicitRowsMemo(rows: ExplicitAwareRow[]): ResolvedExplicitRows {
+  // String()으로 — JSON.stringify는 NaN·Infinity를 null로 써 서로 다른 입력을 같은 키로 묶는다
+  const key = rows
+    .map((r) => [r.giftDate, r.giftAmount, r.donorRelation, r.deductionCap, r.marriageBirth].map(String).join("|"))
+    .join(";");
+  const hit = resolvedMemo.get(key);
+  if (hit) return hit;
+  const resolved = resolveExplicitRows(rows);
+  if (resolvedMemo.size >= RESOLVED_MEMO_SIZE) resolvedMemo.delete(resolvedMemo.keys().next().value!);
+  resolvedMemo.set(key, resolved);
+  return resolved;
 }
 
 /** 합산 자동계산 대상 행 — 수증자·가액·증여일이 있고, 영리법인·조특법 특례(§47② 합산 제외)가 아닌 행 */
@@ -216,8 +252,9 @@ export function autoComputeCorporateGiftTaxInList(gifts: PriorGift[], index: num
  *
  * @param gifts 사전증여 목록 전체 (화면 입력 순서)
  * @param index 계산할 행
+ * @param heirs 상속인 — 과세표준 명시 행의 증여 당시 미성년 여부(생년월일)를 엔진과 같이 정한다. 없으면 행의 미성년 표지만 본다.
  */
-export function autoComputePriorGiftTaxInList(gifts: PriorGift[], index: number): number {
+export function autoComputePriorGiftTaxInList(gifts: PriorGift[], index: number, heirs?: readonly Heir[]): number {
   const target = gifts[index];
   // 영리법인 행 — 같은 영리법인의 앞 증여를 §47② 합산한다(재산상속46014-2182, 1999.12.31. — 사용자 결정 2026-12-13)
   if (target.beneficiaryType === "corporate" && !target.specialTreatmentType) return autoComputeCorporateGiftTaxInList(gifts, index);
@@ -225,6 +262,9 @@ export function autoComputePriorGiftTaxInList(gifts: PriorGift[], index: number)
   if (target.specialTreatmentType && target.beneficiaryType !== "corporate") return specialPriorGiftTaxAt(gifts, index);
   // §53의2 혼인·출산 공제 — 엔진 행 과세표준과 같은 캡(수증자별 합산 1억)으로 목록 전체에서 정한다
   const mbs = marriageBirthDeductionsOf(gifts);
+  // 한계(2026-12-15 3차 검증 F3): 앞 회차가 없는 단건은 과세표준 명시 행도 규칙값으로 추정한다(이력 행 가액을 고치면 규칙값으로 다시
+  // 계산하는 종전 결정) — 합산 경로는 명시 행을 상한으로 소비하므로, 설명되지 않는 같은 날 명시 행 묶음에서는 「첫 행」이 입력 순서에
+  // 따라 바뀌어 행별 값이 갈릴 수 있다.
   const single = estimateTax(
     estimateTaxBase(target.giftAmount ?? 0, inheritanceRowRelation(target.doneeRelation), target.giftDate, mbs[index]),
     target.giftDate,
@@ -248,15 +288,38 @@ export function autoComputePriorGiftTaxInList(gifts: PriorGift[], index: number)
 
   const windowIdx = [...priorIdx, index];
   const relation = inheritanceRowRelation(target.doneeRelation);
-  const deductionsOf = (idx: number[]) =>
-    relation
-      ? sequentialRelationDeductions(
-          idx.map((i) => ({ giftDate: gifts[i].giftDate, donorRelation: relation, giftAmount: gifts[i].giftAmount })),
-        )
-      : idx.map(() => 0);
+  // 같은 수증자 전체 — 과세표준 명시 행(이력 행·직접 입력)은 그 회차가 실제로 받은 공제(가액 − 과세표준)까지만 §53 한도를 쓴다.
+  // 엔진 `derivePriorGiftTaxBase`와 같은 상한(확정 4번) — 종전에는 규칙값으로 소비해 엔진 행 과세표준과 갈렸다(별건 ③).
+  // 단 기록이 입력된 앞 증여로 설명되는 명시 행은 자동 행과 같이 다룬다(`resolveExplicitRows`). 명시 행의 §53 관계는 엔진과 같이
+  // 그 행의 증여 당시 미성년 여부로 정한다(자동 행은 종전대로 성년 추정 — 엔진은 첫 자동 행 관계).
+  const donorIdx = gifts
+    .map((_, i) => i)
+    .filter((i) => isAggregatable(gifts[i]) && gifts[i].doneeId === target.doneeId);
+  // 같은 날 자동 행과 함께 있는 명시 행은 종전처럼 규칙값으로 소비한다(판정할 수 없는 묶음 — `explicitRowsInMixedSameDateGroups`).
+  const mixedSameDate = explicitRowsInMixedSameDateGroups(
+    donorIdx.map((i) => ({ giftDate: gifts[i].giftDate, deductionCap: gifts[i].giftTaxBase === undefined ? undefined : 0 })),
+  );
+  const donorRows = donorIdx.map((i, pos) => {
+    const g = gifts[i];
+    const explicit = g.giftTaxBase !== undefined && !mixedSameDate[pos];
+    return {
+      giftDate: g.giftDate,
+      giftAmount: g.giftAmount,
+      donorRelation: explicit ? explicitRowRelation(g, heirs) ?? relation! : relation!,
+      ...(explicit ? { deductionCap: Math.max(0, g.giftAmount - g.giftTaxBase!), marriageBirth: g.marriageBirthDeduction } : {}),
+    };
+  });
+  const resolved = relation ? resolveExplicitRowsMemo(donorRows) : undefined;
+  const originalDeductions = resolved ? sequentialRelationDeductions(resolved.rows) : donorIdx.map(() => 0);
+  const posOf = (i: number) => donorIdx.indexOf(i);
+  const originalDeductionOf = (i: number) => originalDeductions[posOf(i)] ?? 0;
   // 이번 합산의 과세표준 — 합산기간 안 증여에 §53 공제를 날짜순으로 + 그 증여들에 적용된 §53의2 공제
-  // (§53의2①② 「§53 공제와 별개로 과세가액에서 공제」 · ③ 「공제받았거나 받을 금액」 합계 1억 — §53과 같은 문형)
-  const windowDeductions = deductionsOf(windowIdx);
+  // (§53의2①② 「§53 공제와 별개로 과세가액에서 공제」 · ③ 「공제받았거나 받을 금액」 합계 1억 — §53과 같은 문형).
+  // 설명되는 명시 행은 입력된 창 밖 앞 증여가 쓰던 몫을 자동 행과 같이 받는다(엔진 「풀린 공제」와 같은 판정).
+  const windowPos = windowIdx.map(posOf).sort((a, b) => a - b);
+  const windowDeductions = resolved
+    ? sequentialRelationDeductions(windowPos.map((p) => resolved.windowRows[p]))
+    : windowPos.map(() => 0);
   const windowAmount = windowIdx.reduce((s, i) => s + gifts[i].giftAmount, 0);
   const relationTotal = windowDeductions.reduce((s, d) => s + d, 0);
   const marriageBirthTotal = windowIdx.reduce((s, i) => s + mbs[i], 0);
@@ -264,17 +327,15 @@ export function autoComputePriorGiftTaxInList(gifts: PriorGift[], index: number)
   // 「풀린 공제」 안분은 §53 공제만 — §53의2는 행마다 적용액이 정해져 있다
   const currentDeduction = Math.min(relationTotal, windowAmount);
 
-  // 앞 회차 과세표준(§58② 한도 분자) — 그 증여 당시 받은 공제(같은 수증자 전체 순차)로 판정
-  const donorIdx = gifts
-    .map((_, i) => i)
-    .filter((i) => isAggregatable(gifts[i]) && gifts[i].doneeId === target.doneeId);
-  const originalDeductions = deductionsOf(donorIdx);
-  const originalDeductionOf = (i: number) => originalDeductions[donorIdx.indexOf(i)] ?? 0;
+  // 앞 회차 과세표준(§58② 한도 분자) — 그 증여 당시 받은 공제(같은 수증자 전체 순차)로 판정. 공제 0인 명시 행은 입력된 앞 증여로
+  // 그 0이 설명될 때만 자동 행과 같이 안분한다(엔진과 같은 술어).
   const priorBase = priorIdx.reduce((s, i) => {
     const amount = gifts[i].giftAmount;
     const original = originalDeductionOf(i);
     const deduction =
-      original > 0 ? original : safeMultiplyThenDivide(currentDeduction, amount, windowAmount);
+      original > 0 || (resolved !== undefined && !resolved.explained[posOf(i)])
+        ? original
+        : safeMultiplyThenDivide(currentDeduction, amount, windowAmount);
     return s + Math.max(0, amount - deduction - mbs[i]);
   }, 0);
 
@@ -293,10 +354,10 @@ export function autoComputePriorGiftTaxInList(gifts: PriorGift[], index: number)
 }
 
 /** 그 행의 기납부 증여세가 자동값(합산값 또는 어느 시기의 단순 1건 추정값)인가 */
-export function isAutoPriorGiftTax(gifts: PriorGift[], index: number): boolean {
+export function isAutoPriorGiftTax(gifts: PriorGift[], index: number, heirs?: readonly Heir[]): boolean {
   const g = gifts[index];
   return (
-    g.giftTaxPaid === autoComputePriorGiftTaxInList(gifts, index) ||
+    g.giftTaxPaid === autoComputePriorGiftTaxInList(gifts, index, heirs) ||
     isReplaceablePriorGiftTax(g.giftTaxPaid, g.giftAmount ?? 0, g.doneeRelation) ||
     (isSpecialAutoRow(g) && isLegacyGeneralAutoTax(g))
   );
@@ -495,7 +556,11 @@ export function normalizeInheritancePriorGifts(gifts: PriorGift[]): PriorGift[] 
  * 행은 객체 동일성으로 대응한다 — 수정된 행(새 객체)은 그 카드가 이미 처리했으므로 건드리지 않는다.
  * 앞 회차 값이 뒤 회차 계산에 쓰이므로 증여일 순서로 갱신한다.
  */
-export function refreshAggregatedPriorGiftTaxes(prev: PriorGift[], next: PriorGift[]): PriorGift[] {
+export function refreshAggregatedPriorGiftTaxes(
+  prev: PriorGift[],
+  next: PriorGift[],
+  heirs?: readonly Heir[],
+): PriorGift[] {
   // 특례 행도 — 앞 회차 특례 증여가 바뀌면 같은 수증자 뒤 회차 특례 자동값이 달라진다(§30의5① 후단 합산).
   // 자동값이던 특례 행이 직접 입력 사유(§30의6② 다수 수증자 등)에 걸리면 그 자동값은 더 이상 맞지 않아 0으로 비우고,
   // ⑧·⑫(`specialPriorGiftDirectTaxIssue`)가 직접 입력을 요구한다 — 옛 단독 자동값을 남기면 막을 표지가 없다.
@@ -508,7 +573,7 @@ export function refreshAggregatedPriorGiftTaxes(prev: PriorGift[], next: PriorGi
       (_, i) =>
         !prev[i].sourceCalculationId &&
         (isAggregatable(prev[i]) || isSpecialAutoRow(prev[i])) &&
-        (priorGiftTaxSourceIsAuto(prev[i]) ?? isAutoPriorGiftTax(prev, i)),
+        (priorGiftTaxSourceIsAuto(prev[i]) ?? isAutoPriorGiftTax(prev, i, heirs)),
     ),
   );
   // 영리법인 ⑩a — 앞 영리법인 증여가 바뀌면 같은 법인 뒤 회차 합산값이 달라진다(재산상속46014-2182). 표지가 auto로 남은 행만 —
@@ -529,7 +594,7 @@ export function refreshAggregatedPriorGiftTaxes(prev: PriorGift[], next: PriorGi
   if (order.length === 0) return next;
   const out = [...next];
   for (const i of order) {
-    const tax = autoComputePriorGiftTaxInList(out, i);
+    const tax = autoComputePriorGiftTaxInList(out, i, heirs);
     if (wasAutoCorporate.has(next[i])) {
       if (tax > 0 && tax !== out[i].corporateGiftComputedTax) out[i] = { ...out[i], corporateGiftComputedTax: tax, priorGiftTaxSource: "auto" };
       continue;
@@ -674,7 +739,7 @@ export function priorGiftTaxSourceIsAuto(g: PriorGift): boolean | undefined {
  *       자동값은 true다(그 칸을 비우면 자동 복귀). 수증자를 지운 합산 자동값은 지우는 순간 auto 표지를 붙인다
  *       (`priorGiftTaxSourceBeforeDoneeClear` — 사용자 결정 M-1). 이미 doneeId가 지워진 채 저장된 행은 한계로 남는다.
  */
-export function isUserEnteredPriorGiftTax(gifts: PriorGift[], index: number): boolean {
+export function isUserEnteredPriorGiftTax(gifts: PriorGift[], index: number, heirs?: readonly Heir[]): boolean {
   const g = gifts[index];
   const marked = priorGiftTaxSourceIsAuto(g);
   if (marked !== undefined) return !marked;
@@ -683,7 +748,7 @@ export function isUserEnteredPriorGiftTax(gifts: PriorGift[], index: number): bo
   if (g.beneficiaryType === "corporate") {
     return !isReplaceablePriorGiftTax(g.corporateGiftComputedTax, g.giftAmount ?? 0, g.doneeRelation);
   }
-  return !isAutoPriorGiftTax(gifts, index);
+  return !isAutoPriorGiftTax(gifts, index, heirs);
 }
 
 /**
@@ -694,12 +759,16 @@ export function isUserEnteredPriorGiftTax(gifts: PriorGift[], index: number): bo
  * 한계: 추정 판정 결과가 영구 표지가 된다 — 사용자 값이 어느 시기 추정값과 우연히 같으면 auto로 굳는다(지금도 auto로 분류되던 값).
  * 이력 복원 직후(InheritanceTaxForm 복원 → prune)에도 불린다.
  */
-export function priorGiftTaxSourceBeforeDoneeClear(gifts: PriorGift[], index: number): Partial<PriorGift> {
+export function priorGiftTaxSourceBeforeDoneeClear(
+  gifts: PriorGift[],
+  index: number,
+  heirs?: readonly Heir[],
+): Partial<PriorGift> {
   const g = gifts[index];
   return g.priorGiftTaxSource === undefined &&
     !g.sourceCalculationId &&
     g.beneficiaryType !== "corporate" &&
-    isAutoPriorGiftTax(gifts, index)
+    isAutoPriorGiftTax(gifts, index, heirs)
     ? { priorGiftTaxSource: "auto" }
     : {};
 }
