@@ -28,7 +28,18 @@ import {
   refreshAggregatedPriorGiftTaxes,
 } from "@/lib/calc/prior-gift-auto-tax";
 
-export function syncPriorGiftsToHeirs(gifts: PriorGift[], heirs: readonly Heir[]): PriorGift[] {
+/** 상속인 생년월일이 바뀌었는가 — 행별 §53 관계(증여 당시 미성년 여부)가 달라져 자동 기납부 증여세가 바뀔 수 있다 */
+function birthDateChanged(prevHeirs: readonly Heir[] | undefined, heirs: readonly Heir[]): boolean {
+  if (!prevHeirs) return false;
+  const prevById = new Map(prevHeirs.map((h) => [h.id, h.birthDate]));
+  return heirs.some((h) => prevById.has(h.id) && prevById.get(h.id) !== h.birthDate);
+}
+
+/**
+ * @param prevHeirs 바뀌기 전 상속인 — 주면 생년월일만 바뀐 경우에도 자동값 행을 다시 계산한다(사용자 결정 2026-12-16 — 행별 미성년 판정).
+ *   이력·저장분 복원 경로는 넘기지 않는다(복원한 값을 그대로 둔다).
+ */
+export function syncPriorGiftsToHeirs(gifts: PriorGift[], heirs: readonly Heir[], prevHeirs?: readonly Heir[]): PriorGift[] {
   const byId = new Map(heirs.map((h) => [h.id, h]));
   const changed: number[] = [];
   const out = gifts.map((g, i) => {
@@ -47,7 +58,9 @@ export function syncPriorGiftsToHeirs(gifts: PriorGift[], heirs: readonly Heir[]
       ...(isInheritancePriorGiftMarriageBirthEligible(doneeRelation) ? {} : { marriageBirthDeduction: undefined }),
     };
   });
-  if (changed.length === 0) return gifts;
+  // 파생 필드가 그대로여도 생년월일이 바뀌면 자동값 행(같은 객체)을 다시 계산한다 — `refreshAggregatedPriorGiftTaxes`는 같은 객체로
+  // 남은 자동값 행을 지금 상속인으로 다시 계산하고 값이 바뀐 행만 새 객체로 쓴다(직접 친 값·이력 행은 건드리지 않는다).
+  if (changed.length === 0) return birthDateChanged(prevHeirs, heirs) ? refreshAggregatedPriorGiftTaxes(gifts, gifts, heirs) : gifts;
 
   // 앞 회차 값이 뒤 회차 합산 자동값에 쓰이므로 증여일 순서로 세액을 정한다.
   changed.sort((a, b) => out[a].giftDate.localeCompare(out[b].giftDate) || a - b);

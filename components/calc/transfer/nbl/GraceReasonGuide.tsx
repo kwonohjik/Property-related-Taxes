@@ -22,6 +22,7 @@ const GUIDES: Partial<Record<GraceReasonCode, string[]>> = {
   inherited_restricted: [
     "피상속인이 토지를 취득한 뒤에 사용이 제한된 경우만 해당합니다. 피상속인이 취득하기 전부터 제한된 토지는 해당하지 않습니다 (집행기준 168의14-1·-3).",
     "기간은 상속개시일부터 계산합니다 (영 §168의14①3호).",
+    "상속인이 상속받은 토지만 해당합니다. 상속인이 아닌 사람이 유증·사인증여로 받은 토지와 매매·증여로 취득한 토지는 해당하지 않습니다 — 취득 뒤에 제한됐다면 ①1호·①2호를 선택합니다.",
   ],
   building_permit_restricted: [
     AFTER_ACQUISITION,

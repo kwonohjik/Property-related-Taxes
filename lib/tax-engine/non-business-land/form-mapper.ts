@@ -130,7 +130,13 @@ export function mapAssetToNblInput(
       parseDate(asString(p.anchorDate)),
       parseDate(asString(p.endDate)),
       parseDate(asString(p.secondaryDate ?? "")),
-      { transferDate, acquisitionDate, isRealEstateDealerMatter },
+      {
+        transferDate,
+        acquisitionDate,
+        isRealEstateDealerMatter,
+        // ①3호 — 상속인이 상속받은 토지만(상속 특례와 같은 선: `resolveInheritanceStartDate`)
+        heirDecedentAcquisitionDate: inheritanceStartDate ? parseDate(asString(asset.decedentAcquisitionDate)) : undefined,
+      },
     );
     return intervals.map((iv) => ({ reasonCode, startDate: iv.start, endDate: iv.end }));
   });

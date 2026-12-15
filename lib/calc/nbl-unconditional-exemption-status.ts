@@ -82,7 +82,7 @@ const TOGGLE_DEFS: readonly ToggleDef[] = [
     flagField: "nblExemptLongOwned20y",
     uncondField: "ownedOver20YearsBefore2007",
     requirementHint:
-      "2006.12.31. 이전 20년 이상 소유 + 2009.12.31.까지 양도, 지목이 농지·임야·목장이어야 확정됩니다.",
+      "2006.12.31. 이전 20년 이상 소유 + 2009.12.31.까지 양도, 지목이 농지·임야·목장이어야 확정됩니다. 소유기간 중 지목이 농지·임야·목장용지로 변경된 경우에도 그 소유기간을 합산합니다(집행기준 104의3-168의14-26).",
   },
   {
     key: "ancestor8Year",
@@ -187,6 +187,14 @@ export function buildUncondSourceRecord(asset: AssetForm): Record<string, unknow
  */
 export function nblAcquisitionDateOf(asset: AssetForm): string {
   return asset.acquisitionCause === "carryover_gift" ? asset.carryover?.donorAcquisitionDate ?? "" : asset.acquisitionDate;
+}
+
+/**
+ * 영 §168의14①3호(사용제한 토지의 상속)가 보는 피상속인 취득일 — 상속인이 상속받은 토지만(수유자 제외). 그 밖의 토지는 "".
+ * 서버 매퍼(`form-mapper.ts` 유예 행 → `resolveInheritanceStartDate`)와 같은 선이다.
+ */
+export function nblHeirDecedentAcquisitionDateOf(asset: AssetForm): string {
+  return asset.acquisitionCause === "inheritance" && asset.nonHeirBequest !== true ? asset.decedentAcquisitionDate ?? "" : "";
 }
 
 /**

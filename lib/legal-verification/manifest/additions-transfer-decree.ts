@@ -773,6 +773,10 @@ export const TRANSFER_DECREE_ADDITIONS: VerificationRule[] = [
       "멸실ㆍ철거되거나 무너진 날부터 5년",
       // NBL2611-B2 — ④3~7호 «지원하지 않음» 고지(`NBL_UNCONDITIONAL_RULE_4_UNSUPPORTED_NOTICE`)가 기댄 사유 문언.
       "부실징후기업과 채권금융기관협의회", "회생계획의 수행을 위하여 양도하는 토지",
+      // 양도일 의제 ②2·3호(신문 매각공고·재공고 요건 안내 `NBL_DEEMED_NEWSPAPER_NOTICE`가 기댄 문언)
+      "전국을 보급지역으로 하는 일간신문을 포함한 3개 이상의 일간신문",
+      "매각대금의 100분의 70이상을 매각계약 체결일부터 6월 이후에 결제할 것",
+      "직전 매각공고시의 매각예정가격에서 동 금액의 100분의 10을 차감한 금액 이하",
     ],
     keywordMode: "ALL",
   },

@@ -8,35 +8,35 @@
   "sha256": "5df9b64754e17084790c46ae9e09e3c5d35222f3851317fab530862a822b33a6"
  },
  "farmland": {
-  "length": 64095,
-  "sha256": "343917269a7779daefe58c0e2e8f9b4cc0e2a4913ad0334b61be78160c86d344"
+  "length": 64119,
+  "sha256": "e06ed0322230cfb71a81f249356447ea655fd229ebf9121719d339601a865064"
  },
  "forest": {
-  "length": 47252,
-  "sha256": "80a2b97e5261309509c5e1169f823a03ec5a3167f40c55d53c1e9bf89afd9a29"
+  "length": 47276,
+  "sha256": "72f0646f5309011f55febcd4c1ea9ffa8d806181baa6b6faa1d8cb7e2bff3fee"
  },
  "pasture": {
-  "length": 52707,
-  "sha256": "c2c658ca54b029f1f6c61940903b2672e67fe3151fa2976e58c52e4d5eeadc5e"
+  "length": 52731,
+  "sha256": "60b1fd583e383bc92af76d533d6978db44e9bd08a0f57ac73e1e203644023eaa"
  },
  "housing_site": {
   "length": 35959,
   "sha256": "824598532dfe37ccc5693557fbff5cd3da4354019521961e57c6c5ead6940242"
  },
  "villa_land": {
-  "length": 45088,
-  "sha256": "7b71ac52df50eb2c0034b68178bb97a066af76d3e430a94a9a9340b593026e97"
+  "length": 45112,
+  "sha256": "c84d873b280325c27e6f9c1cd30b5371068613bf92fe383e48fb76d5da28ae58"
  },
  "other_land": {
-  "length": 70484,
-  "sha256": "8a8ace3922d0c87d579750a20ac29ff271543ae92cb46ad92f43efc4a990938a"
+  "length": 70508,
+  "sha256": "e29effb26a780b222270b4c717f7b12a276404563b595646ec8bf5af10fb36c3"
  },
  "exemptInheritance": {
-  "length": 65283,
-  "sha256": "50c3c127c1160cc71b9998d6137fd09c4ab5a61ea28a189bbc1a50584750a593"
+  "length": 65307,
+  "sha256": "647f255f7a3a076f4d1b6d54eb5e4a101e746b8d10c09c5c86b2d8d5a3b74b13"
  },
  "noTransferDate": {
-  "length": 64095,
-  "sha256": "343917269a7779daefe58c0e2e8f9b4cc0e2a4913ad0334b61be78160c86d344"
+  "length": 64119,
+  "sha256": "e06ed0322230cfb71a81f249356447ea655fd229ebf9121719d339601a865064"
  }
 }

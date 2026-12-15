@@ -97,8 +97,8 @@ interface DeductionRow {
   giftAmount: number;
   /** 과세표준 명시 행의 실제 공제 합계(가액 − 과세표준) — §53 공제 상한(`SequentialDeductionRow.deductionCap`). 있으면 명시 행 */
   deductionCap?: number;
-  /** 명시 행의 §53 관계(그 행의 미성년 여부) — 규칙값을 묶음 대표 관계가 아니라 그 회차 관계로 계산한다 */
-  ownRel?: DonorRelation;
+  /** 그 행의 §53 관계(그 증여일의 미성년 여부) — 행마다 정한다(재산상속46014-1664: 미성년 때 공제받고 성년이 된 뒤 증여는 성년 한도 − 이미 공제받은 금액) */
+  rel: DonorRelation;
   /** 명시 행에 적은 §53의2 공제 — 기록된 §53(가액 − 과세표준 − 이 값)이 입력으로 설명되는지 판정할 때 쓴다(별건 ③) */
   marriageBirth?: number;
 }
@@ -229,12 +229,10 @@ export function derivePriorGiftTaxBase(
   const deductionByIndex = new Map<number, number>();
   for (const indexes of indexesByDonee.values()) {
     // [C] 수증자 관점 + 미성년 변환된 관계로 §53 한도 적용 (피상속인 관점 직접 사용 금지).
-    //   미성년 여부는 키의 대표 건(첫 입력 건) giftDate 기준 (v1 — 동일 수증자 혼합연령 다건은 후속).
-    //   대표 건은 과세표준을 도출할 건(명시 건 아님) 중 첫 건 — 명시 건을 묶음에 넣으면서 대표가 바뀌지 않게 한다.
-    const autoIndexes = indexes.filter((i) => gifts[i].giftTaxBase === undefined);
-    if (autoIndexes.length === 0) continue; // 모두 명시 건 — 도출할 것이 없다
-    const rel = resolveDeductionRel(gifts[autoIndexes[0]]);
-    if (!rel) continue;
+    //   미성년 여부는 행마다 그 증여일 기준이다(§53 2호 단서 「미성년자가 … 증여를 받은 경우」 · 서일46014-10069 「증여일 현재」).
+    //   직계존속 성년·미성년은 같은 호라 순차 공제가 10년 안 앞 공제를 뺀다(재산상속46014-1664). 종전에는 첫 자동 행의 관계
+    //   하나를 묶음 전체에 써 미성년→성년 혼합에서 과세표준이 입력 순서에 따라 갈렸다(사용자 결정 2026-12-16).
+    if (indexes.every((i) => gifts[i].giftTaxBase !== undefined)) continue; // 모두 명시 건 — 도출할 것이 없다
     // 명시 건이 쓰는 §53 한도 = Min(규칙값, 실제 공제 합계 = 가액 − 과세표준). 규칙값만 쓰면 당시 공제를 덜 받은 회차가 뒤 회차
     // 한도를 빼앗고(§53 후단 「공제받은 금액」), 합계만 쓰면 거기 섞인 §53의2 공제·§55① 감정평가 수수료까지 §53으로 센다.
     // 한계: 입력에 없는 다른 증여(다른 직계존속 등)가 §53을 쓴 회차에 §53의2·수수료까지 섞이면 여전히 과다 소비할 수 있다.
@@ -243,10 +241,10 @@ export function derivePriorGiftTaxBase(
       return {
         giftDate: g.giftDate,
         giftAmount: g.giftAmount,
+        rel: resolveDeductionRel(g)!, // 묶음 키가 resolveRel로 정해져 같은 행에서 undefined일 수 없다
         ...(g.giftTaxBase !== undefined
           ? {
               deductionCap: Math.max(0, g.giftAmount - g.giftTaxBase),
-              ownRel: resolveDeductionRel(g) ?? rel,
               marriageBirth: g.marriageBirthDeduction,
             }
           : {}),
@@ -258,7 +256,7 @@ export function derivePriorGiftTaxBase(
         giftDate: r.giftDate,
         giftAmount: r.giftAmount,
         deductionCap: r.deductionCap,
-        donorRelation: r.ownRel ?? rel,
+        donorRelation: r.rel,
         marriageBirth: r.marriageBirth,
       })),
     );

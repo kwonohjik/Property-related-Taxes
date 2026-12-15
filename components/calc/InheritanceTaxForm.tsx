@@ -184,7 +184,7 @@ export function InheritanceTaxForm() {
   // 상속인 변경 전용 — 삭제 시 그 상속인을 참조하던 협의분할·doneeId·영농 자격자를
   // 연쇄 정리하여 고아 참조(validateHeirReferences 차단)를 사전 차단.
   const setHeirs = (heirs: FormState["heirs"]) =>
-    setForm((prev) => pruneOrphanHeirReferences({ ...prev, heirs }));
+    setForm((prev) => pruneOrphanHeirReferences({ ...prev, heirs }, prev.heirs));
 
   const handleNext = () => {
     const errs = collectStepErrors(step, form);

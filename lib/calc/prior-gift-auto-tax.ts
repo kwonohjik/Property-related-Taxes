@@ -87,17 +87,20 @@ function estimateTax(taxBase: number, giftDate: string): number {
 }
 
 /**
- * 과세표준 명시 행의 §53 관계 — 엔진 `derivePriorGiftTaxBase`의 명시 행 관계(ownRel)와 같이 증여 당시 미성년 여부를 반영한다
- * (상속인 생년월일 우선, 없으면 행의 미성년 표지). 명시 행이 입력으로 설명되는지(별건 ③)를 엔진과 같은 한도로 판정하려는 것.
+ * 사전증여 1행의 §53 관계 — 엔진 `derivePriorGiftTaxBase`와 같이 행마다 그 증여일의 미성년 여부를 반영한다
+ * (상속인 생년월일 우선, 없으면 행의 미성년 표지). 자동 행·과세표준 명시 행 모두(사용자 결정 2026-12-16 — 종전 자동 행은 성년 추정).
  */
-function explicitRowRelation(g: PriorGift, heirs: readonly Heir[] | undefined): DonorRelation | undefined {
+function rowDeductionRelation(g: PriorGift, heirs: readonly Heir[] | undefined): DonorRelation | undefined {
   if (!g.doneeRelation) return undefined;
   const birthDate = g.doneeId ? heirs?.find((h) => h.id === g.doneeId)?.birthDate : undefined;
   const minor = isDoneeMinorAtGift({ giftDate: g.giftDate, birthDate, doneeWasMinorAtGift: g.doneeWasMinorAtGift });
   return toGiftDeductionDonorRelation(g.doneeRelation, minor);
 }
 
-/** 상속세 사전증여의 `doneeRelation`(피상속인 관점) → §53 관계. 미성년은 반영하지 않는다(성년 기준 추정). */
+/**
+ * 상속세 사전증여의 `doneeRelation`(피상속인 관점) → §53 관계. 미성년은 반영하지 않는다(성년 기준 추정) — 행·상속인을 받지 않는
+ * 단건 함수(`autoComputeGiftTaxBase`·`autoComputePriorGiftTax`) 전용. 목록 계산은 `rowDeductionRelation`.
+ */
 function inheritanceRowRelation(doneeRelation: DonorRelation | undefined): DonorRelation | undefined {
   return doneeRelation ? toGiftDeductionDonorRelation(doneeRelation, false) : undefined;
 }
@@ -269,7 +272,7 @@ export function autoComputePriorGiftTaxInList(gifts: PriorGift[], index: number,
   // 계산하는 종전 결정) — 합산 경로는 명시 행을 상한으로 소비하므로, 설명되지 않는 같은 날 명시 행 묶음에서는 「첫 행」이 입력 순서에
   // 따라 바뀌어 행별 값이 갈릴 수 있다.
   const single = estimateTax(
-    estimateTaxBase(target.giftAmount ?? 0, inheritanceRowRelation(target.doneeRelation), target.giftDate, mbs[index]),
+    estimateTaxBase(target.giftAmount ?? 0, rowDeductionRelation(target, heirs), target.giftDate, mbs[index]),
     target.giftDate,
   );
   if (!isAggregatable(target)) return single;
@@ -290,11 +293,11 @@ export function autoComputePriorGiftTaxInList(gifts: PriorGift[], index: number,
   if (priorIdx.length === 0) return single;
 
   const windowIdx = [...priorIdx, index];
-  const relation = inheritanceRowRelation(target.doneeRelation);
+  const relation = rowDeductionRelation(target, heirs);
   // 같은 수증자 전체 — 과세표준 명시 행(이력 행·직접 입력)은 그 회차가 실제로 받은 공제(가액 − 과세표준)까지만 §53 한도를 쓴다.
   // 엔진 `derivePriorGiftTaxBase`와 같은 상한(확정 4번) — 종전에는 규칙값으로 소비해 엔진 행 과세표준과 갈렸다(별건 ③).
-  // 단 기록이 입력된 앞 증여로 설명되는 명시 행은 자동 행과 같이 다룬다(`resolveExplicitRows`). 명시 행의 §53 관계는 엔진과 같이
-  // 그 행의 증여 당시 미성년 여부로 정한다(자동 행은 종전대로 성년 추정 — 엔진은 첫 자동 행 관계).
+  // 단 기록이 입력된 앞 증여로 설명되는 명시 행은 자동 행과 같이 다룬다(`resolveExplicitRows`). §53 관계는 엔진과 같이 행마다
+  // 그 증여일의 미성년 여부로 정한다(자동 행·명시 행 모두).
   const donorIdx = gifts
     .map((_, i) => i)
     .filter((i) => isAggregatable(gifts[i]) && gifts[i].doneeId === target.doneeId);
@@ -308,7 +311,7 @@ export function autoComputePriorGiftTaxInList(gifts: PriorGift[], index: number,
     return {
       giftDate: g.giftDate,
       giftAmount: g.giftAmount,
-      donorRelation: explicit ? explicitRowRelation(g, heirs) ?? relation! : relation!,
+      donorRelation: rowDeductionRelation(g, heirs) ?? relation!,
       ...(explicit ? { deductionCap: Math.max(0, g.giftAmount - g.giftTaxBase!), marriageBirth: g.marriageBirthDeduction } : {}),
     };
   });
