@@ -11,7 +11,7 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import { changeHeirRelation, HeirEditor } from "@/components/calc/HeirEditor";
-import { healHeirBirthDatesFromResidentNumber, INITIAL_FORM, pruneOrphanHeirReferences } from "@/components/calc/inheritance/shared";
+import { applyRestoredInheritanceForm, healHeirBirthDatesFromResidentNumber, INITIAL_FORM } from "@/components/calc/inheritance/shared";
 import { withResidentNumberBirthDate } from "@/lib/calc/heir-birth-date";
 import { calcPersonalDeductions } from "@/lib/tax-engine/deductions/personal-deduction-calc";
 import type { Heir, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -52,11 +52,12 @@ describe("관계 변경 — 주민번호 생년월일은 지워지지 않는다"
 });
 
 describe("헬퍼 withResidentNumberBirthDate", () => {
+  const bd = (h: Pick<Heir, "relation" | "birthDate" | "residentNumber">) => withResidentNumberBirthDate(h).birthDate;
   it("빈 생년월일만 채우고, 있는 값·해석 안 되는 주민번호·법인은 그대로", () => {
-    expect(withResidentNumberBirthDate({ relation: "spouse", residentNumber: "1503103123456" }).birthDate).toBe("2015-03-10");
-    expect(withResidentNumberBirthDate({ relation: "child", residentNumber: "1503103123456", birthDate: "2000-01-01" }).birthDate).toBe("2000-01-01");
-    expect(withResidentNumberBirthDate({ relation: "child", residentNumber: "1513103123456" }).birthDate).toBeUndefined(); // 13월
-    expect(withResidentNumberBirthDate({ relation: "corporate", residentNumber: "1503103123456" }).birthDate).toBeUndefined();
+    expect(bd({ relation: "spouse", residentNumber: "1503103123456" })).toBe("2015-03-10");
+    expect(bd({ relation: "child", residentNumber: "1503103123456", birthDate: "2000-01-01" })).toBe("2000-01-01");
+    expect(bd({ relation: "child", residentNumber: "1513103123456" })).toBeUndefined(); // 13월
+    expect(bd({ relation: "corporate", residentNumber: "1503103123456" })).toBeUndefined();
   });
 });
 
@@ -81,9 +82,8 @@ describe("저장된 이력 복원 healing", () => {
       doneeRelation: "lineal_descendant",
       priorGiftTaxSource: "auto",
     };
-    const saved = { heirs: [lost], priorGifts: [gift] };
-    const healed = healHeirBirthDatesFromResidentNumber(saved);
-    const form = pruneOrphanHeirReferences({ ...INITIAL_FORM, deathDate: DEATH, ...healed }, saved.heirs);
+    const form = applyRestoredInheritanceForm({ ...INITIAL_FORM, deathDate: DEATH }, { heirs: [lost], priorGifts: [gift] });
+    expect(form.heirs[0].birthDate).toBe("2015-03-10");
     expect(form.priorGifts[0].giftTaxPaid).toBe(1_000_000);
   });
 });

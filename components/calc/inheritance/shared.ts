@@ -470,6 +470,15 @@ export function healHeirBirthDatesFromResidentNumber<T extends { heirs?: Heir[] 
   return heirs.some((h, i) => h !== form.heirs![i]) ? { ...form, heirs } : form;
 }
 
+/**
+ * 이력 「수정」 복원의 마지막 단계 — 생년월일 healing 뒤 고아 참조 정리. healing으로 생년월일이 채워진 상속인은 사전증여 자동
+ * 기납부를 다시 계산한다(prevHeirs = healing 전 상속인).
+ */
+export function applyRestoredInheritanceForm(prev: FormState, restored: Partial<FormState>): FormState {
+  const healed = healHeirBirthDatesFromResidentNumber(restored);
+  return pruneOrphanHeirReferences({ ...prev, ...healed }, restored.heirs);
+}
+
 /** @param prevHeirs 바뀌기 전 상속인(상속인 편집 경로) — 생년월일만 바뀌어도 사전증여 자동 기납부를 다시 계산한다(`syncPriorGiftsToHeirs`) */
 export function pruneOrphanHeirReferences(form: FormState, prevHeirs?: FormState["heirs"]): FormState {
   const heirIds = new Set(form.heirs.map((h) => h.id));
