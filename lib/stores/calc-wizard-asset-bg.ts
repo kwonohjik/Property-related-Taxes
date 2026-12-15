@@ -205,5 +205,11 @@ export interface BurdenedGiftFormSlice {
     computedTax?: string;
     /** 당시 증여세 과세표준 (원, string) — §58 한도 분자 (PR3) */
     giftTaxBase?: string;
+    /**
+     * 그 회차 신고서에서 실제 공제받은 §53의2 혼인·출산 증여재산공제액 (원, string · 별지 제10호서식 부표 3 ⑨).
+     * 3-state — undefined/"" = 미입력(이번 증여 합산 대상 회차면 ⑧ 차단), "0" = 공제 없음(통과), 양수 = 실제 공제액.
+     * 옛 저장분엔 없다 — normalize가 "0"으로 채우지 않는다(자동 채움 금지).
+     */
+    roundMarriageBirthDeduction?: string;
   }>;
 }

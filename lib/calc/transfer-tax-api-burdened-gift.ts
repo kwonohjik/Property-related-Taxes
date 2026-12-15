@@ -352,6 +352,11 @@ export function buildBurdenedGiftInfo(
               // §58 Phase A — 당시 산출세액·과세표준 (미입력 시 undefined → §58 미적용, validate에서 강제)
               computedTax: parseAmount(p.computedTax) || undefined,
               giftTaxBase: parseAmount(p.giftTaxBase) || undefined,
+              // 부표 3 ⑨ — 그 회차 혼인·출산 공제액. 3-state: 공란 → undefined(미입력), "0" → 0(공제 없음 — 보존), 양수 → 값.
+              // `|| undefined`로 쓰면 입력한 0이 미입력으로 둔갑한다. 필수 판정은 ⑧(`bgRoundMarriageBirthIssue`)이 한다.
+              ...((p.roundMarriageBirthDeduction ?? "").trim() !== ""
+                ? { roundMarriageBirthDeduction: parseAmount(p.roundMarriageBirthDeduction) }
+                : {}),
             }))
         : undefined,
   };

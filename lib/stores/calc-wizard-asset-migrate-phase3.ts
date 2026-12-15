@@ -198,6 +198,7 @@ export function applyPhase3Normalize(a: Record<string, unknown>): void {
   if (a.bgIsFiledOnTime === undefined) a.bgIsFiledOnTime = true;
   if (typeof a.bgPriorUsedDeduction !== "string") a.bgPriorUsedDeduction = "";
   if (!Array.isArray(a.bgPriorGifts)) a.bgPriorGifts = [];
+  // bgPriorGifts[].roundMarriageBirthDeduction(부표 3 ⑨)은 옛 저장분에 없다 — 0으로 채우지 않는다(공란 = 미입력, 필수 회차는 ⑧이 차단)
   if (a.bgGiftBuildingStdPriceAtTransfer === undefined) a.bgGiftBuildingStdPriceAtTransfer = "";
   // 겸용주택 × 부담부증여 — 채무 귀속·구분 감정평가 선언 (옛 저장분엔 없다 → 빈 문자열 = 미선택)
   if (a.bgDepositAttribution === undefined) a.bgDepositAttribution = "";
