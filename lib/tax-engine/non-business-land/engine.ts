@@ -379,6 +379,7 @@ function assemble(args: AssembleArgs): NonBusinessLandJudgment {
         ? { reason: input.deemedTransferReason, date: input.deemedTransferDate }
         : undefined,
     revenueTestDetail: categoryResult?.revenueTestDetail,
+    ...(categoryResult?.revenueParcelDetail ? { revenueParcelDetail: categoryResult.revenueParcelDetail } : {}),
     surcharge: {
       surchargeType: "non_business_land",
       additionalRate: isNonBusinessLand ? 0.10 : 0,

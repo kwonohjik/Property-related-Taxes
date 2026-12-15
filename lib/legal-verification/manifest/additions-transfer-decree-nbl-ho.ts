@@ -53,4 +53,15 @@ export const TRANSFER_DECREE_NBL_HO_ADDITIONS: VerificationRule[] = [
     ],
     keywordMode: "ALL",
   },
+  {
+    // ② 후단(필지별 수입금액비율) · ③2호(공통수입 안분) · ④(토지가액 기준시) — 수입금액비율 «필지별 계산»이 그대로 옮긴 문언(KoreanLaw 현행 본문 영 시행 2026-12-03, 2026-12-15 조회)
+    id: "TRANSFER_DECREE.NBL_REVENUE_RATIO_PARCEL",
+    citation: "소득세법 시행령 §168의11",
+    keywords: [
+      "당해 토지에서 발생한 수입금액을 토지의 필지별로 구분할 수 있는 경우에는 필지별로 수입금액비율을 계산한다",
+      "공통으로 관련되고 있어 그 실지귀속을 구분할 수 없는 경우",
+      "당해 과세기간 종료일(과세기간 중에 양도한 경우에는 양도일)의 기준시가",
+    ],
+    keywordMode: "ALL",
+  },
 ];

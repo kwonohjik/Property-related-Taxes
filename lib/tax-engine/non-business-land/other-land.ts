@@ -63,6 +63,7 @@ import { finishRevenueHistory } from "./other-land-revenue-history";
 import { judgeRevenueStep } from "./other-land-revenue-history";
 import { markRevenueDecided } from "./other-land-revenue-history";
 import { prepareRevenueHistory } from "./other-land-revenue-history";
+import { finishRevenueParcels } from "./other-land-revenue-parcels";
 
 export { isBareLand };
 
@@ -134,7 +135,12 @@ export function otherLandStateHistoryIsRead(rawInput: NonBusinessLandInput, rule
   return stateHistoryReadPrecondition(rawInput) && !otherLandAreaIsPartial(rawInput, rules);
 }
 
-function judgeOtherLandCore(
+/** 수입금액비율 필지별 계산(영 §168의11② 후단)의 합성·echo는 끝에서 한 번 — 경로가 20여 곳이라 본체 return마다 붙이지 않는다. 필지별 계산을 타지 않으면 본체 결과 그대로다. */
+function judgeOtherLandCore(input: NonBusinessLandInput, rules: NonBusinessLandJudgmentRules, trace: OtherLandOwnTrace): CategoryJudgeResult {
+  return finishRevenueParcels(judgeOtherLandCoreBody(input, rules, trace), trace, input.landArea);
+}
+
+function judgeOtherLandCoreBody(
   input: NonBusinessLandInput,
   rules: NonBusinessLandJudgmentRules,
   trace: OtherLandOwnTrace,

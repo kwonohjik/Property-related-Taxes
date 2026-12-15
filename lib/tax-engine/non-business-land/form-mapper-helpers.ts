@@ -47,6 +47,7 @@ import type { StateEvent } from "./land-usage.types";
 import type { StateHistoryMode } from "./land-usage.types";
 import type { RevenueHistoryInput } from "./revenue-test.types";
 import type { RevenueYearRow } from "./revenue-test.types";
+import { buildRevenueParcels } from "./form-mapper-revenue-parcels";
 
 // ============================================================
 // Raw 입력 타입 (store 필드 그대로)
@@ -625,6 +626,8 @@ export function buildRevenueTest(
 
   // §168의11③2호 공통수입 안분 — 토글 ON 시에만 매핑
   const commonOn = asBool(a.nblRevenueCommonApportion);
+  // 영 §168의11② 후단 — 필지별 계산(2건 이상일 때만 키가 생긴다)
+  const parcels = buildRevenueParcels(a, parseNumber);
 
   return {
     businessType:     bt as NblRevenueBusinessType,
@@ -656,6 +659,7 @@ export function buildRevenueTest(
     otherLandValue:     commonOn ? parseNumber(asString(a.nblRevenueOtherLandValue)) : undefined,
     priorCommonRevenue: commonOn ? parseNumber(asString(a.nblRevenuePriorCommonRevenue)) : undefined,
     priorOtherLandValue: commonOn ? parseNumber(asString(a.nblRevenuePriorOtherLandValue)) : undefined,
+    ...(parcels ? { parcels } : {}),
   };
 }
 
