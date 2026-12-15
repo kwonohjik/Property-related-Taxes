@@ -458,7 +458,8 @@ export function migrateLegacyOtherHeirs<T extends { heirs?: Heir[] }>(
   return changed ? { ...form, heirs } : form;
 }
 
-export function pruneOrphanHeirReferences(form: FormState): FormState {
+/** @param prevHeirs 바뀌기 전 상속인(상속인 편집 경로) — 생년월일만 바뀌어도 사전증여 자동 기납부를 다시 계산한다(`syncPriorGiftsToHeirs`) */
+export function pruneOrphanHeirReferences(form: FormState, prevHeirs?: FormState["heirs"]): FormState {
   const heirIds = new Set(form.heirs.map((h) => h.id));
 
   const pruneAllocs = <T extends { heirAllocations?: { heirId: string }[] }>(
@@ -482,7 +483,7 @@ export function pruneOrphanHeirReferences(form: FormState): FormState {
       : g,
   );
   // 남은 수증자 행은 지금 상속인으로 다시 파생 — 관계·상속인 여부를 바꿔도 §13 가산 기간·§53 관계가 따라가게(이력 복원 포함)
-  const priorGifts = syncPriorGiftsToHeirs(prunedGifts, form.heirs);
+  const priorGifts = syncPriorGiftsToHeirs(prunedGifts, form.heirs, prevHeirs);
 
   let farming = form.farming;
   if (farming) {

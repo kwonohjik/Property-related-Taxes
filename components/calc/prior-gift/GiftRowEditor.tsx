@@ -617,7 +617,8 @@ export function GiftRowEditor({
           return (
             <MinorAtGiftToggleBlock
               gift={gift}
-              set={set}
+              // 증여 당시 미성년 여부는 그 회차 §53 한도(기납부 증여세)를 바꾼다 — 같은 onChange에서 자동 기납부 재계산(사용자 결정 2026-12-16)
+              set={(patch) => set({ ...patch, ...computeTaxPatch({ ...gift, ...patch }) })}
               heirBirthDate={matchedHeir?.birthDate}
             />
           );
