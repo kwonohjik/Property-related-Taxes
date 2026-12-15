@@ -102,6 +102,19 @@ const nblRevenueYearRowRawSchema = z.object({
   landValue: z.string().optional(),
 });
 
+/**
+ * 수입금액비율 «필지별 계산»(영 §168의11② 후단) 필지 행 — 전부 문자열(빈 칸 = 미입력). 검증은 `nblRevenuePerParcel`이 켜졌을 때만 ⑫ refine(공용 leaf `revenueParcelsInputIssue`)이 한다.
+ * 빠지면 필지 칸이 **침묵 strip**돼 엔진에 닿지 않고 현행(합산 1개) 판정으로 남는다(TS 미감지 — route 관통 anchor가 고정).
+ */
+const nblRevenueParcelRawSchema = z.object({
+  id: z.string(),
+  landArea: z.string().optional(),
+  currentRevenue: z.string().optional(),
+  currentLandValue: z.string().optional(),
+  priorRevenue: z.string().optional(),
+  priorLandValue: z.string().optional(),
+});
+
 /** 별표6 2호다 — 업종별 (연면적, 기준공장면적률). 값은 UI 문자열 그대로, 파싱은 form-mapper. */
 const nblFactorySegmentRawSchema = z.object({
   id: z.string(),
@@ -323,6 +336,9 @@ export const nonBusinessLandRawBaseSchema = z.object({
   nblRevenueBusinessEndDate: z.string().optional(),
   /** 양도연도 T−2 이전 과세기간 행. T·T−1은 위 당해·직전 칸이 말한다. */
   nblRevenueYearRows: z.array(nblRevenueYearRowRawSchema).optional(),
+  // 수입금액비율 필지별 계산(영 §168의11② 후단) — 토글 OFF·미전송 = 현행(키 부재 — 바이트 동일). 켜고 필지가 2건 이상이어야 판정에 쓰인다. 업종 영위 기간(`nblRevenuePeriodOn`)과 함께 쓰면 400.
+  nblRevenuePerParcel: z.boolean().optional(),
+  nblRevenueParcels: z.array(nblRevenueParcelRawSchema).optional(),
   // NBL2611-V7-S · Q-6 (다) — 12호 도소매업 품목(규칙 §83조의4⑭)·시장 운영 여부
   nblRevenueWholesaleItem: z.enum(WHOLESALE_ITEM_VALUES).or(z.literal("")).optional(),
   nblRevenueWholesaleInMarket: z.boolean().optional(),

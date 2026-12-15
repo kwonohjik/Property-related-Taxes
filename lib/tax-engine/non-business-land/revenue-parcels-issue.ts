@@ -30,6 +30,10 @@ export interface RevenueParcelInputIssue {
   message: string;
 }
 
+/** 영위 기간(과세기간별 판정)과 함께 켠 입력 — ⑧·⑫·엔진이 같은 문구. 필지×연도 표는 v1 범위 밖이다. */
+export const REVENUE_PARCEL_PERIOD_EXCLUSIVE_MESSAGE =
+  "수입금액비율을 「필지별로 계산」하는 것과 「업종 영위 기간(과세기간별 판정)」은 함께 쓸 수 없습니다. 하나를 끄세요. (영 §168의11②)";
+
 /** 엔진(`judgeByParcels`)도 이 문구로 던진다. */
 export function revenueParcelAreaSumMessage(sum: number, landArea: number): string {
   return `필지 면적의 합(${sum}㎡)이 양도하는 토지 면적(${landArea}㎡)과 다릅니다. 필지별 면적의 합이 토지 면적과 같아야 합니다.`;

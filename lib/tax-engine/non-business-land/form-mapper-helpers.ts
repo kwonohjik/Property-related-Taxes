@@ -626,8 +626,8 @@ export function buildRevenueTest(
 
   // §168의11③2호 공통수입 안분 — 토글 ON 시에만 매핑
   const commonOn = asBool(a.nblRevenueCommonApportion);
-  // 영 §168의11② 후단 — 필지별 계산(2건 이상일 때만 키가 생긴다)
-  const parcels = buildRevenueParcels(a, parseNumber);
+  // 영 §168의11② 후단 — 필지별 계산(2건 이상일 때만 키가 생긴다 · 영위 기간과 같은 지목 술어 — ④⑤⑧⑫ 같은 술어)
+  const parcels = consumesRevenueHistory(landType) ? buildRevenueParcels(a, parseNumber) : undefined;
 
   return {
     businessType:     bt as NblRevenueBusinessType,

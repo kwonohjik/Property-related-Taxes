@@ -20,7 +20,7 @@ import { judgeRevenueBusinessStart, pickWiderExclusion } from "./other-land-merg
 import { meetsPeriodCriteria } from "./period-criteria";
 import { computeRevenueTest, REVENUE_BUSINESS_TYPE_LABEL } from "./revenue-test";
 import { parcelAreaProportioning, parcelAreasMatch, revenueTestOfParcel, sumParcelAreas } from "./revenue-parcels";
-import { revenueParcelAreaSumMessage } from "./revenue-parcels-issue";
+import { REVENUE_PARCEL_PERIOD_EXCLUSIVE_MESSAGE, revenueParcelAreaSumMessage } from "./revenue-parcels-issue";
 import { wholesaleItemIssue } from "./revenue-wholesale-item";
 import type { RevenueStepCtx, RevenueStepResult } from "./other-land-revenue-history";
 import type { CategoryJudgeResult, JudgmentStep, RevenueParcelInput, RevenueParcelResult, RevenueTestInput } from "./types";
@@ -32,7 +32,7 @@ const pct = (v: number) => `${(v * 100).toFixed(2)}%`;
 export function judgeByParcels(c: RevenueStepCtx, rt: RevenueTestInput, parcels: readonly RevenueParcelInput[]): RevenueStepResult {
   const { input, rules, steps, appliedLaws, warnings, trace, fullPeriod, pjDate, totalOwnershipDays } = c;
   // 영위 기간(과세기간별 판정)과는 함께 쓸 수 없다 — 필지×연도 표는 v1 범위 밖이다(⑧ 차단 · ⑫ 거울 · ④ 단일 술어가 먼저 막지만 엔진도 막는다).
-  if (input.revenueHistory) throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, "수입금액비율 필지별 계산과 업종 영위 기간(과세기간별 판정)은 함께 쓸 수 없습니다.");
+  if (input.revenueHistory) throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, REVENUE_PARCEL_PERIOD_EXCLUSIVE_MESSAGE);
   if (!parcelAreasMatch(parcels, input.landArea)) throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, revenueParcelAreaSumMessage(sumParcelAreas(parcels), input.landArea));
   const wholesale = wholesaleItemIssue(rt);
   if (wholesale?.kind === "missing") throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, wholesale.message);

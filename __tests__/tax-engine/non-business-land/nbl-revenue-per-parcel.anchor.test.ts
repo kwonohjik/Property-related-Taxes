@@ -111,7 +111,7 @@ describe("부분 통과 × 건축물 이력 · 유예", () => {
   it("부분 통과(R3) + 건축물 이력: 이력을 읽지 않는다(면적 일부만 비사업용인 core는 `applyStateHistory`가 건드리지 않는다) — 고지 + basis `state_at_transfer`", () => {
     const j = judgeRaw(parcelRaw(c("R3"), hist));
     expect(j.areaProportioning?.nonBusinessRatio).toBe(0.4);
-    expect(j.periodEvaluation.basis).toBe("state_at_transfer");
+    expect(j.periodEvaluation?.basis).toBe("state_at_transfer");
     expect(j.warnings.some((w) => w.includes("면적의 일부만 비사업용"))).toBe(true);
     expect(j.revenueParcelDetail).toHaveLength(2);
   });
@@ -119,7 +119,7 @@ describe("부분 통과 × 건축물 이력 · 유예", () => {
   it("전부 미달(R7)·전부 통과(R6) + 건축물 이력: 이력 경로(`state_history`)를 타고 필지 echo가 남는다", () => {
     for (const id of ["R7", "R6"]) {
       const j = judgeRaw(parcelRaw(c(id), hist));
-      expect(j.periodEvaluation.basis, id).toBe("state_history");
+      expect(j.periodEvaluation?.basis, id).toBe("state_history");
       expect(j.revenueParcelDetail, id).toHaveLength(2);
     }
   });

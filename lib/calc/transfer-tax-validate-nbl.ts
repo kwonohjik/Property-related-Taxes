@@ -27,6 +27,8 @@ import { validateNblOtherLand } from "./transfer-tax-validate-nbl-other";
 import { validateNblStateHistory } from "./transfer-tax-validate-nbl-state-history";
 import { nblHousingStateHistoryApplies } from "./nbl-other-state-history-scope";
 import { validateNblRevenuePeriod } from "./transfer-tax-validate-nbl-revenue-period";
+import { validateNblRevenueParcels } from "./transfer-tax-validate-nbl-revenue-parcel";
+import { nblRevenuePerParcelOn } from "./nbl-revenue-parcel-scope";
 import { revenuePeriodReadsYear } from "./nbl-revenue-period-scope";
 import { parseTaxPeriodYears } from "@/lib/tax-engine/non-business-land/disqualified-tax-periods";
 import { nblLandSigunguCodeOf } from "./nbl-land-sigungu";
@@ -284,15 +286,19 @@ export function validateNblDetailedJudgment(
     // NBL-STATE-HISTORY-E3-② — 「영위 기간」 토글 ON이면 개시일·폐업일·연도 행을 ⑫와 같은 leaf로 검증한다(OFF·술어 거짓은 null — 현행). 칸 순서 = 화면 순서(영위 기간 → 표 → 기존 당해·직전 칸).
     const periodErr = validateNblRevenuePeriod(asset, label, { transferDate: formTransferDate, floorDate: stateHistory?.floorDate });
     if (periodErr) return periodErr;
+    // 영 §168의11② 후단 — 필지별 계산이면 필지 행을 ⑫와 같은 leaf로 검증하고, 읽히지 않는 자산 단위 금액·간주임대료·공통수입 칸의 «필수» 규칙은 건너뛴다(화면에 없는 칸 — 막다른 길 방지).
+    const parcelErr = validateNblRevenueParcels(asset, label);
+    if (parcelErr) return parcelErr;
+    const perParcel = nblRevenuePerParcelOn(asset);
     // ON에서 양도연도에 영위일이 없는 경우(폐업이 직전연도 이전)는 엔진이 당해 칸을 읽지 않는다 — 읽지 않는 칸의 «필수» 입력을 요구하면 막다른 길이다. OFF는 항상 true.
     // 직전 칸은 «필수» 규칙이 없고 아래 «직전 수입만 있고 토지가액 없음»(DM06)은 ⑫가 같은 술어로 거울이라(ON·OFF 무관) 건너뛰지 않는다 — 그래야 ⑧ 통과 ↔ ⑫ 400 모순이 없다.
-    const readsCurrent = revenuePeriodReadsYear(asset, formTransferDate, "current");
+    const readsCurrent = !perParcel && revenuePeriodReadsYear(asset, formTransferDate, "current");
     if (readsCurrent && (!asset.nblRevenueCurrentRevenue || parseAmount(asset.nblRevenueCurrentRevenue) <= 0))
       return fieldError("nblRevenueCurrentRevenue", `${label}: 수입금액비율 업종 선택 시 당해 과세기간 수입금액을 입력하세요.`);
     if (readsCurrent && (!asset.nblRevenueCurrentLandValue || parseAmount(asset.nblRevenueCurrentLandValue) <= 0))
       return fieldError("nblRevenueCurrentLandValue", `${label}: 수입금액비율 업종 선택 시 당해 토지가액을 입력하세요.`);
     // §168의11③2호 공통수입 안분 토글 ON → 당해 공통수입·그 밖의 토지가액 필수쌍
-    if (asset.nblRevenueCommonApportion) {
+    if (asset.nblRevenueCommonApportion && !perParcel) {
       if (readsCurrent && (!asset.nblRevenueCommonRevenue || parseAmount(asset.nblRevenueCommonRevenue) <= 0))
         return fieldError("nblRevenueCommonRevenue", `${label}: 공통수입 안분 시 당해 공통수입금액을 입력하세요.`);
       if (readsCurrent && (!asset.nblRevenueOtherLandValue || parseAmount(asset.nblRevenueOtherLandValue) <= 0))
@@ -309,6 +315,7 @@ export function validateNblDetailedJudgment(
       return fieldError("nblRevenueCurrentBusinessStartDate", `${label}: ${REVENUE_START_DATE_AFTER_TRANSFER_MESSAGE}`);
     // NBL2611-V9-DM06 — (더 구체적인 위 공통쌍 오류가 먼저 나오도록 그 뒤에 둔다) 직전 수입 쪽만 넣고 직전 토지가액을 비우면 비율②(당해+직전)가 조용히 빠진다. 직전 토지가액만 있는 쪽은 ②≤①이라 막지 않는다.
     if (
+      !perParcel &&
       priorRevenueWithoutLandValue({
         priorRevenue: parseAmount(asset.nblRevenuePriorRevenue || "0"),
         priorDeposit: parseAmount(asset.nblRevenuePriorDeposit || "0"),
