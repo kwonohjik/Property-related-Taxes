@@ -11,6 +11,7 @@
 import { describe, it, expect } from "vitest";
 import { derivePriorGiftTaxBase } from "@/lib/tax-engine/inheritance-prior-gift-taxbase";
 import { autoComputePriorGiftTaxInList } from "@/lib/calc/prior-gift-auto-tax";
+import { resolveExplicitRows } from "@/lib/tax-engine/deductions/prior-gift-window-caps";
 import type { Heir, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 const CHILD: Heir = { id: "c1", name: "자녀", relation: "child", birthDate: "1960-01-01" };
@@ -88,13 +89,24 @@ describe("입력으로 설명되지 않는 명시 행은 종전대로 — 2026-1
     expect(bases([A, M, H, K])[3]).toBe(0);
   });
 
-  it("D3-2: 같은 날 명시 행 둘(공제 0 기록 · 2천만 기록) — 둘 다 설명돼도 상한을 지우지 않아 입력 순서와 관계없이 0", () => {
+  it("D3-2: 같은 날 명시 행 둘(공제 0 · 2천만 기록)은 같은 날 묶음 단위로 설명된다 → 입력 순서와 관계없이 1천만(자동 행 [M,H] 순서 값)", () => {
     const A = row("2008-06-01", 30_000_000, 0);
     const H0 = row("2016-03-01", 60_000_000, 0, { giftTaxBase: 60_000_000 });
     const M2 = row("2016-03-01", 30_000_000, 0, { giftTaxBase: 10_000_000 });
     const K = row("2025-06-01", 10_000_000, 0);
-    expect(bases([A, H0, M2, K])[3]).toBe(0);
-    expect(bases([A, M2, H0, K])[3]).toBe(0);
+    expect(bases([A, H0, M2, K])[3]).toBe(10_000_000);
+    expect(bases([A, M2, H0, K])[3]).toBe(10_000_000);
+    // 기록(H0 0 · M2 2천만)은 자동 행을 [M, H] 순서로 넣었을 때의 공제와 같다
+    expect(bases([A, row("2016-03-01", 30_000_000, 0), row("2016-03-01", 60_000_000, 0), K])[3]).toBe(10_000_000);
+  });
+
+  it("F4: 같은 날 명시 행 둘이 모두 정확히 기록(앞 2004분이 한도를 다 써 0)되면 자동 행과 같다 → 엔진 6,666,666 · 화면 자동 행 값", () => {
+    const g = (over: Partial<PriorGift> = {}) => row("2008-06-01", 10_000_000, 1_000_000_000_000, over);
+    const auto = [row("2004-06-01", 30_000_000, 1_000_000_000_000), g(), g(), row("2015-06-01", 40_000_000, 0)];
+    const explicit = [auto[0], g({ giftTaxBase: 10_000_000 }), g({ giftTaxBase: 10_000_000 }), auto[3]];
+    expect(bases(auto)[3]).toBe(6_666_666);
+    expect(bases(explicit)[3]).toBe(6_666_666);
+    expect(autoComputePriorGiftTaxInList(explicit, 3)).toBe(autoComputePriorGiftTaxInList(auto, 3));
   });
 });
 
@@ -119,7 +131,7 @@ describe("화면 — 기록이 정확한 명시 행은 자동 행·종전과 같
     expect(autoComputePriorGiftTaxInList(explicit, 0)).toBe(741_533);
   });
 
-  it("R2: 미성년 때 받은 명시 행(미성년 한도를 앞 증여가 다 씀 → 공제 0 기록)은 화면도 설명되는 행 → 2,500,000 (엔진 과세표준 2,500만과 맞다)", () => {
+  it("R2: 미성년 때 받은 명시 행(미성년 한도를 앞 증여가 다 씀 → 공제 0 기록)은 화면도 상속인 생년월일로 엔진과 같이 설명되는 행", () => {
     const minorChild: Heir = { id: "c1", name: "자녀", relation: "child", birthDate: "2000-01-01" };
     const g = [
       row("2001-06-01", 15_000_000, 0),
@@ -127,8 +139,38 @@ describe("화면 — 기록이 정확한 명시 행은 자동 행·종전과 같
       row("2012-06-01", 40_000_000, 0),
     ];
     expect(derivePriorGiftTaxBase(g, [minorChild]).map((x) => x.giftTaxBase)[2]).toBe(25_000_000);
-    expect(autoComputePriorGiftTaxInList(g, 2)).toBe(2_500_000);
+    // 화면: 명시 행은 상속인 생년월일로 엔진과 같이 미성년 판정 → 설명되는 행(남은 미성년 한도 0 = 기록 0). 나머지는 화면의 종전 규칙
+    //   (자동 행 성년 추정 · 공제 0 앞 회차 안분): 창 공제 3천만(2008분 1,500만 + 2012분 성년 추정 1,500만) → 합산 과세표준 2,500만
+    //   세액 250만 − Min(150만, 250만 × (1,500만 − 3천만×15/55 = 6,818,182)/2,500만 = 681,818) = 1,818,182.
+    //   종전 2,500,000은 명시 행 2008분을 성년 규칙값(1,500만)으로 소비한 값 — 기록(공제 0)과 맞지 않는다.
+    expect(autoComputePriorGiftTaxInList(g, 2, [minorChild])).toBe(1_818_182);
+    // 상속인을 넘기지 않으면(생년월일 모름) 성년 한도로 판정 → 기록 0 ≠ 남은 한도 1,500만 → 설명되지 않는 행(상한 유지)
+    expect(autoComputePriorGiftTaxInList(g, 2)).toBe(1_000_000);
   });
+
+  it("F1: 성년 수증자의 숨은 증여 기록(남은 한도 500만 ≠ 기록 0)은 미성년 한도로 맞춰 보지 않는다 → 1,000,000(종전과 같다)", () => {
+    const g = [
+      row("2011-03-03", 100_000_000, 1_000_000_000_000, { giftTaxBase: 75_000_000 }),
+      row("2012-01-03", 10_000_000, 1_000_000_000_000, { giftTaxBase: 10_000_000 }),
+    ];
+    expect(autoComputePriorGiftTaxInList(g, 1, [CHILD])).toBe(1_000_000);
+  });
+
+  it("성년 수증자 기록 §53이 미성년 한도(2천만)와 우연히 같아도 설명되지 않는다 → 엔진과 같은 상한 → 7,000,000", () => {
+    const g = [row("2016-03-01", 50_000_000, 3_000_000, { giftTaxBase: 30_000_000 }), row("2019-03-01", 100_000_000, 0)];
+    expect(bases(g)).toEqual([30_000_000, 70_000_000]);
+    expect(autoComputePriorGiftTaxInList(g, 1, [CHILD])).toBe(7_000_000);
+  });
+
+  it("F2: 같은 날 [3천만 자동 · 2백만 명시(공제 0) · 2백만 자동] — 입력 순서와 관계없이 같은 값", () => {
+    const big = row("2018-03-05", 30_000_000, 1_000_000_000_000);
+    const exp = row("2018-03-05", 2_000_000, 1_000_000_000_000, { giftTaxBase: 2_000_000 });
+    const small = row("2018-03-05", 2_000_000, 1_000_000_000_000);
+    const a = autoComputePriorGiftTaxInList([big, exp, small], 2, [CHILD]);
+    const b = autoComputePriorGiftTaxInList([exp, big, small], 2, [CHILD]);
+    expect(a).toBe(b);
+  });
+
 });
 
 describe("③ 본문 — 입력이 설명하지 못하는 덜 받은 공제는 풀지 않는다(엔진과 같은 상한)", () => {
@@ -139,5 +181,19 @@ describe("③ 본문 — 입력이 설명하지 못하는 덜 받은 공제는 �
   });
   it("화면: 2019분 = 합산 1억 세액 1천만 − Min(5백만, 1천만 × 5천만/1억) = 5,000,000 (종전 규칙값 소비 10,000,000)", () => {
     expect(autoComputePriorGiftTaxInList(HIDDEN, 1)).toBe(5_000_000);
+  });
+});
+
+describe("resolveExplicitRows — 같은 날 묶음 판정", () => {
+  it("묶음 안 행의 §53 관계가 다르면(미성년 명시 행 + 성년 추정 자동 행) 한도가 달라 설명되지 않는 것으로 둔다", () => {
+    const rows = [
+      { giftDate: "2001-06-01", giftAmount: 15_000_000, donorRelation: "lineal_ascendant_adult" as const },
+      { giftDate: "2008-06-01", giftAmount: 15_000_000, donorRelation: "lineal_ascendant_adult" as const },
+      { giftDate: "2008-06-01", giftAmount: 15_000_000, donorRelation: "lineal_ascendant_minor" as const, deductionCap: 0 },
+    ];
+    expect(resolveExplicitRows(rows).explained).toEqual([true, true, false]);
+    // 같은 관계면 같은 기록이 묶음으로 설명된다(묶음 앞 남은 한도 1,500만을 자동 행이 다 받고 명시 행 0 = 기록)
+    const same = rows.map((r) => ({ ...r, donorRelation: "lineal_ascendant_adult" as const }));
+    expect(resolveExplicitRows(same).explained).toEqual([true, true, true]);
   });
 });

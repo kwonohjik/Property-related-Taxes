@@ -139,9 +139,9 @@ function freedDeductionTaxBase(
     );
   if (windowPos.length < 2) return undefined;
 
-  // 설명되는 명시 행은 상한이 지워져 있다 — 입력된 창 밖 앞 증여가 쓰던 몫을 자동 행과 같이 받는다(별건 ③ — 재산세과-289 사례를
+  // 설명되는 명시 행은 창 안에서 상한을 지운다 — 입력된 창 밖 앞 증여가 쓰던 몫을 자동 행과 같이 받는다(별건 ③ — 재산세과-289 사례를
   // 명시 행으로 넣어도 같은 값). 설명되지 않는 명시 행은 Min(규칙값, 가액 − 과세표준) 상한 그대로(확정 4번).
-  const windowDeductions = sequentialRelationDeductions(windowPos.map((p) => resolved.rows[p]));
+  const windowDeductions = sequentialRelationDeductions(windowPos.map((p) => resolved.windowRows[p]));
   const windowDeduction = windowDeductions.reduce((s, d) => s + d, 0);
   const originalDeduction = windowPos.reduce((s, p) => s + original[p], 0);
   if (windowDeduction <= originalDeduction) return undefined; // 풀린 공제 없음
@@ -252,7 +252,7 @@ export function derivePriorGiftTaxBase(
           : {}),
       };
     });
-    // 명시 행 판정(별건 ③) — 설명되는 명시 행은 상한을 지워도 전체 순차 값이 같다(남은 한도를 전부 받았다)
+    // 명시 행 판정(별건 ③) — 전체 순차 공제는 상한 그대로(종전 값), 합산 창에서만 설명되는 명시 행의 상한을 지운다
     const resolved = resolveExplicitRows(
       rows.map((r) => ({
         giftDate: r.giftDate,

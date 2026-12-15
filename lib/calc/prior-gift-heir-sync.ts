@@ -55,8 +55,8 @@ export function syncPriorGiftsToHeirs(gifts: PriorGift[], heirs: readonly Heir[]
     const prev = gifts[i];
     const next = out[i];
     const crossesCorporate = (prev.beneficiaryType === "corporate") !== (next.beneficiaryType === "corporate");
-    if (!crossesCorporate && (prev.sourceCalculationId || isUserEnteredPriorGiftTax(gifts, i))) continue;
-    const tax = autoComputePriorGiftTaxInList(out, i);
+    if (!crossesCorporate && (prev.sourceCalculationId || isUserEnteredPriorGiftTax(gifts, i, heirs))) continue;
+    const tax = autoComputePriorGiftTaxInList(out, i, heirs);
     out[i] =
       next.beneficiaryType === "corporate"
         ? {
@@ -69,5 +69,5 @@ export function syncPriorGiftsToHeirs(gifts: PriorGift[], heirs: readonly Heir[]
           }
         : { ...next, giftTaxPaid: tax, priorGiftTaxSource: "auto" };
   }
-  return refreshAggregatedPriorGiftTaxes(gifts, out);
+  return refreshAggregatedPriorGiftTaxes(gifts, out, heirs);
 }

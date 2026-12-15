@@ -126,7 +126,7 @@ export function GiftRowEditor({
   // 카드-local useState (showAutoBadge가 render에 영향 → ref 아닌 state. useEffect→store 미러링 아님).
   // 대화상자를 닫으면 언마운트돼 초기화되므로 초기값은 저장값 판정(지연 초기화) — 다시 열어도 직접 친 값을 덮지 않는다(RO2612 별건 L1).
   const [userTouchedTax, setUserTouchedTax] = useState(() =>
-    !showGiftPhaseA && (siblings && index < siblings.length ? isUserEnteredPriorGiftTax(siblings, index) : isUserEnteredPriorGiftTax([gift], 0)),
+    !showGiftPhaseA && (siblings && index < siblings.length ? isUserEnteredPriorGiftTax(siblings, index, heirs) : isUserEnteredPriorGiftTax([gift], 0, heirs)),
   );
 
   // 증여세 모드 ⑤·⑦ prefill 수동 수정 여부 — 자동 덮어쓰기 차단.
@@ -157,7 +157,7 @@ export function GiftRowEditor({
     if (historyTaxLocked && (next.beneficiaryType === "corporate") === isCorporate && !hasUserEditedFields(gift, next)) return {};
     // 같은 수증자 앞 증여가 목록에 있으면 §47② 합산 세액 − 앞 회차 세액 (서면4팀-1833)
     const tax = siblings
-      ? autoComputePriorGiftTaxInList(siblings.map((g, i) => (i === index ? next : g)), index)
+      ? autoComputePriorGiftTaxInList(siblings.map((g, i) => (i === index ? next : g)), index, heirs)
       : autoComputePriorGiftTax(next.giftAmount ?? 0, next.doneeRelation, next.giftDate, next.marriageBirthDeduction);
     if (next.beneficiaryType === "corporate") {
       // 세액 0(가액 미입력 등)이면 cgct를 undefined로 — 0 store 잔재 예방(빈칸 버그 발생 경로 차단).
@@ -210,7 +210,7 @@ export function GiftRowEditor({
           (isCorporate
             ? isReplaceablePriorGiftTax(gift.corporateGiftComputedTax, gift.giftAmount ?? 0, gift.doneeRelation)
             : isReplaceablePriorGiftTax(gift.giftTaxPaid, gift.giftAmount ?? 0, gift.doneeRelation) ||
-              (siblings !== undefined && gift.giftTaxPaid === autoComputePriorGiftTaxInList(siblings, index))));
+              (siblings !== undefined && gift.giftTaxPaid === autoComputePriorGiftTaxInList(siblings, index, heirs))));
     const patch = !replaceable ? {} : showGiftPhaseA ? computeBaseTaxPatch(next) : computeTaxPatch(next);
     set({ giftDate, ...clearRound, ...patch });
   }
@@ -224,7 +224,7 @@ export function GiftRowEditor({
       // "선택 안 함" → doneeId 제거, 나머지 기존값 유지 (수동 경로 복귀). 지우기 전 목록으로 옛 저장분 자동값에 auto 표지(사용자 결정 M-1).
       const inList = siblings !== undefined && index < siblings.length;
       const before = inList ? siblings.map((g, i) => (i === index ? gift : g)) : [gift];
-      set({ doneeId: undefined, ...(showGiftPhaseA ? {} : priorGiftTaxSourceBeforeDoneeClear(before, inList ? index : 0)) });
+      set({ doneeId: undefined, ...(showGiftPhaseA ? {} : priorGiftTaxSourceBeforeDoneeClear(before, inList ? index : 0, heirs)) });
       return;
     }
     const selectedHeir = (heirs ?? []).find((h) => h.id === heirId);
@@ -347,7 +347,7 @@ export function GiftRowEditor({
       !isCorporate &&
       siblings !== undefined &&
       !gift.sourceCalculationId &&
-      (!gift.giftTaxPaid || (priorGiftTaxSourceIsAuto(gift) ?? isAutoPriorGiftTax(siblings, index)));
+      (!gift.giftTaxPaid || (priorGiftTaxSourceIsAuto(gift) ?? isAutoPriorGiftTax(siblings, index, heirs)));
     set({ ...typePatch, ...(recompute ? computeTaxPatch({ ...gift, ...typePatch }) : {}) });
   }
 
@@ -643,7 +643,7 @@ export function GiftRowEditor({
             !isCorporate
               ? 0
               : siblings && index < siblings.length
-                ? autoComputePriorGiftTaxInList(siblings.map((g, i) => (i === index ? gift : g)), index)
+                ? autoComputePriorGiftTaxInList(siblings.map((g, i) => (i === index ? gift : g)), index, heirs)
                 : autoComputePriorGiftTax(gift.giftAmount ?? 0, gift.doneeRelation, gift.giftDate)
           }
           onChange={handleTaxAmountChange}
