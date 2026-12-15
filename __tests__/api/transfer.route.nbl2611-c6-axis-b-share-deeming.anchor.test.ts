@@ -205,10 +205,19 @@ describe("C6 — 토지 지분은 변하지 않는다(이미 `buildFractionalSha
     expect(c.nonBusinessLandRaw).toBeDefined();
   });
 
-  it("첫 카드의 유예 행도 같다: 194,931,000(수정 전과 같다)", async () => {
-    const r = await run(landForm({ nblGracePeriods: [USE_PROHIBITED] }));
+  // 둘째 지분(2019-06-03 취득)은 첫 카드의 유예 행을 자기 취득일로 판정한다. 그 지분 취득 뒤에 시작한 제한은 그 지분에 들어간다.
+  it("첫 카드의 유예 행도 같다: 194,931,000(수정 전과 같다) — 개시일이 둘째 지분 취득일 이후", async () => {
+    const r = await run(landForm({ nblGracePeriods: [{ ...USE_PROHIBITED, anchorDate: "2019-06-03" }] }));
+    expect(r.status).toBe(200);
     expect(r.total).toBe(194_931_000);
     expect(r.body.companionAssets[0]).not.toHaveProperty("appurtenantExcessFacts");
+  });
+  // 집행기준 104의3-168의14-3 — 둘째 지분 취득 전부터 이어진 제한은 그 지분에 인정되지 않는다. 지분 카드에는 고칠 칸이 없어 ⑫는 막지 않고(200),
+  //   엔진이 그 지분에서만 행을 뺀다 → 유예 없는 값(위 197,692,000)과 같다. 첫 지분(2014-01-02 취득)은 수용 의제라 유예와 무관하다.
+  it("집행기준 168의14-3 — 개시일이 둘째 지분 취득 전이면 그 지분에는 유예가 들어가지 않는다: 197,692,000 · ⑫ 200", async () => {
+    const r = await run(landForm({ nblGracePeriods: [{ ...USE_PROHIBITED, anchorDate: "2014-01-02" }] }));
+    expect(r.status).toBe(200);
+    expect(r.total).toBe(197_692_000);
   });
 });
 

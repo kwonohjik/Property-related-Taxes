@@ -171,8 +171,11 @@ export function refineNonBusinessLandRaw(raw: NblRawRefineInput, ctx: z.Refineme
   }
 
   // NBL2611-V8-VL02 — 유예 행(⑧ `nblGracePeriods` 검증과 같은 helper) — 칸은 지목과 무관하게 화면에 있다
+  // 「취득 전 개시일」(집행기준 104의3-168의14-3)은 여기서 막지 않는다(취득일을 넘기지 않는다) — 축 B 둘째 이후 지분은 첫 카드의 유예 행을
+  // 자기 취득일로 싣는데(`buildFractionalShareNblRecord`) 그 지분에는 고칠 칸이 없다. 그 지분 취득 전부터 이어진 제한은 그 지분에 인정되지 않으므로
+  // 엔진(`resolveGraceIntervals`)이 그 행을 그 지분에서만 뺀다. 첫 카드의 행은 ⑧이 막는다.
   (raw.nblGracePeriods ?? []).forEach((g, gi) => {
-    const gIssue = graceRowIssue(g, gi);
+    const gIssue = graceRowIssue(g, gi, { transferDate: raw.transferDate });
     if (gIssue) issue(["nblGracePeriods", gi, gIssue.part], gIssue.message);
   });
 

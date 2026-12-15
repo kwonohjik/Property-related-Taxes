@@ -80,8 +80,13 @@ describe("⑧ validateHousingExcessGrace — 사유별 필수 입력·역순(자
     const err = validateHousingExcessGrace(withRow({ reasonCode: "use_prohibited", anchorDate: "2014-01-01", endDate: "2013-01-01", description: "" }), "주택", TRANSFER);
     expect(err).toContain("종료일");
   });
+  // 개시일은 취득일(2015-01-01) 이후 — 취득 전부터 제한된 행은 집행기준 104의3-168의14-3으로 막힌다(아래).
   it("정상 행은 통과", () => {
-    expect(validateHousingExcessGrace(withRow({ reasonCode: "use_prohibited", anchorDate: "2014-01-01", endDate: "2023-12-31", description: "" }), "주택", TRANSFER)).toBeNull();
+    expect(validateHousingExcessGrace(withRow({ reasonCode: "use_prohibited", anchorDate: "2015-01-01", endDate: "2023-12-31", description: "" }), "주택", TRANSFER)).toBeNull();
+  });
+  it("집행기준 168의14-3 — 개시일이 토지 취득일보다 빠르면 개시일 칸에서 막는다", () => {
+    const err = validateHousingExcessGrace(withRow({ reasonCode: "use_prohibited", anchorDate: "2014-12-31", endDate: "2023-12-31", description: "" }), "주택", TRANSFER);
+    expect(err).toContain("개시일(2014-12-31)이 토지 취득일(2015-01-01)보다 빠릅니다");
   });
   it("입력이 보이지 않는 자산(초과분 없음)의 남은 잘못된 행은 막지 않는다 — UI 통과 ↔ validate 차단 모순 금지", () => {
     const a = house({ acquisitionArea: "250", nblGracePeriods: [{ reasonCode: "use_prohibited", anchorDate: "2014-01-01", endDate: "", description: "" }] });
