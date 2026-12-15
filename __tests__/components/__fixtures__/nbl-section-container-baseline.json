@@ -4,39 +4,39 @@
   "sha256": "cb010a14977b8257eab0edd92f14a9af11f96dd1690fcb25ae1741d44ec4cec9"
  },
  "noLandType": {
-  "length": 25186,
-  "sha256": "7d8c43bda2337a1b5ead06f48ed7617889332bc6eb77804ae55fb762c68e9c01"
+  "length": 25398,
+  "sha256": "5df9b64754e17084790c46ae9e09e3c5d35222f3851317fab530862a822b33a6"
  },
  "farmland": {
-  "length": 63907,
-  "sha256": "1ef67935878012dd517f69f20d5d4b7d958b2338fb96cfec6cb3c5b696068a49"
+  "length": 64119,
+  "sha256": "e06ed0322230cfb71a81f249356447ea655fd229ebf9121719d339601a865064"
  },
  "forest": {
-  "length": 47064,
-  "sha256": "5ad74d91ffbc394739c1e4adced17afd8977c366c9b8e7fe22dff6484509c8ce"
+  "length": 47276,
+  "sha256": "72f0646f5309011f55febcd4c1ea9ffa8d806181baa6b6faa1d8cb7e2bff3fee"
  },
  "pasture": {
-  "length": 52519,
-  "sha256": "9a1e8a2007c8b3ffdebaaddb2f5653789d965e079b34d3c55a278858006280f4"
+  "length": 52731,
+  "sha256": "60b1fd583e383bc92af76d533d6978db44e9bd08a0f57ac73e1e203644023eaa"
  },
  "housing_site": {
-  "length": 35747,
-  "sha256": "63951700e9d1851d947049de49d59dbc9cf160d81d99067bc55d5473d9b573df"
+  "length": 35959,
+  "sha256": "824598532dfe37ccc5693557fbff5cd3da4354019521961e57c6c5ead6940242"
  },
  "villa_land": {
-  "length": 44900,
-  "sha256": "695e8573de7ebc76b8fe4049885f4481aaa5f5efe232c95e797eab618bd7d9a0"
+  "length": 45112,
+  "sha256": "c84d873b280325c27e6f9c1cd30b5371068613bf92fe383e48fb76d5da28ae58"
  },
  "other_land": {
-  "length": 70296,
-  "sha256": "4139454e797df0276cdbdeeeb79b7fa38f0f21d415a8117206a60df54e70b74b"
+  "length": 70508,
+  "sha256": "e29effb26a780b222270b4c717f7b12a276404563b595646ec8bf5af10fb36c3"
  },
  "exemptInheritance": {
-  "length": 65095,
-  "sha256": "314c6f8beb6643b5e0bd9c28873b714eb4b57e14e45160635cfa91cb3b9d5494"
+  "length": 65307,
+  "sha256": "647f255f7a3a076f4d1b6d54eb5e4a101e746b8d10c09c5c86b2d8d5a3b74b13"
  },
  "noTransferDate": {
-  "length": 63907,
-  "sha256": "1ef67935878012dd517f69f20d5d4b7d958b2338fb96cfec6cb3c5b696068a49"
+  "length": 64119,
+  "sha256": "e06ed0322230cfb71a81f249356447ea655fd229ebf9121719d339601a865064"
  }
 }

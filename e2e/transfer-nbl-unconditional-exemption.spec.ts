@@ -62,8 +62,8 @@ test.describe("비사업용 토지 무조건 의제 — UI가 엔진 판정 반�
     await page.getByRole("switch", { name: /비사업용 토지/ }).click();
     await page.getByText("판정 도움 필요", { exact: true }).click();
 
-    // 무조건 사업용 판정 섹션 — 공익사업으로 수용 토글 ON
-    await page.getByRole("switch", { name: /공익사업으로 수용/ }).click();
+    // 무조건 사업용 판정 섹션 — 공익사업으로 협의매수·수용 토글 ON
+    await page.getByRole("switch", { name: /공익사업으로 협의매수·수용/ }).click();
 
     // 사업인정고시일 2017-04-23 (취득일 2015 → 5년 이내 → 미충족)
     const noticeGroup = page.locator('label:has-text("사업인정고시일")').locator("xpath=..");
@@ -129,7 +129,7 @@ test.describe("비사업용 토지 무조건 의제 — UI가 엔진 판정 반�
     await page.getByRole("button", { name: "보유 상황" }).first().click();
     await page.getByRole("switch", { name: /비사업용 토지/ }).click();
     await page.getByText("판정 도움 필요", { exact: true }).click();
-    await page.getByRole("switch", { name: /공익사업으로 수용/ }).click();
+    await page.getByRole("switch", { name: /공익사업으로 협의매수·수용/ }).click();
     const noticeGroup = page.locator('label:has-text("사업인정고시일")').locator("xpath=..");
     await noticeGroup.getByLabel("연도", { exact: true }).fill("2005");
     await noticeGroup.getByLabel("월", { exact: true }).fill("01");

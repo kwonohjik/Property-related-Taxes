@@ -364,7 +364,7 @@ const SELF_FARMING = table("self_farming", standalone("self_farming"), { farming
 const PUBLIC_EXPROPRIATION = table("public_expropriation", standalone("public_expropriation"), { expropriationCash: "100000000", expropriationApprovalDate: "2020-01-01" }, {}, [
   { name: "보상액", prop: "expropriationCash", message: /^현금 또는 채권 보상액/, patch: { expropriationCash: "0" } },
   { name: "사업인정고시일", prop: "expropriationApprovalDate", message: /^사업인정고시일을 선택하세요\.$/, patch: { expropriationApprovalDate: "" } },
-  { name: "고시일 ≥ 양도일", prop: "expropriationApprovalDate", message: /^사업인정고시일은 양도일보다 이전/, patch: { expropriationApprovalDate: "2024-06-01" } },
+  // 「고시일 ≥ 양도일」 차단은 없앴다 — 조특법 §77① 고시 전 양도(집행기준 104의3-168의14-32). anchor: expropriation-notice-after-transfer-77.anchor.test.ts
 ]);
 
 const gbOk = { gbBranch: "in_zone", gbPurchaseRoute: "negotiated", gbDesignationDate: "1990-01-01", gbTriggerDate: "2015-01-01" };
