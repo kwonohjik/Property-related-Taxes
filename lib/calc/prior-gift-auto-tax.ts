@@ -18,8 +18,8 @@
 
 import { calcRelationDeduction } from "@/lib/tax-engine/deductions/gift-deductions";
 import { sequentialRelationDeductions } from "@/lib/tax-engine/deductions/gift-deductions";
-import { windowRowsWithExplicitCaps } from "@/lib/tax-engine/deductions/prior-gift-window-caps";
-import { isDeductionExplainedByInput } from "@/lib/tax-engine/deductions/prior-gift-window-caps";
+import { resolveExplicitRows } from "@/lib/tax-engine/deductions/prior-gift-window-caps";
+import type { ExplicitAwareRow, ResolvedExplicitRows } from "@/lib/tax-engine/deductions/prior-gift-window-caps";
 import { isWithinSec47Window } from "@/lib/tax-engine/gift-prior-aggregation";
 import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 import { giftPriorTaxCreditLimit } from "@/lib/tax-engine/inheritance-gift-credit-value-ratio";
@@ -124,6 +124,23 @@ export function autoComputePriorGiftTax(
   marriageBirthDeduction?: number,
 ): number {
   return estimateTax(autoComputeGiftTaxBase(giftAmount, doneeRelation, giftDate, marriageBirthDeduction), giftDate);
+}
+
+/**
+ * 같은 수증자 명시 행 판정 메모 — 목록 갱신은 행마다 `autoComputePriorGiftTaxInList`를 불러 같은 수증자 행을 같은 내용으로 다시
+ * 판정한다(행 수 n이면 n번). 판정은 O(명시 행 × n²)이라 50행 목록에서 수백 ms가 걸려(2026-12-15 실측) 내용을 키로 기억한다.
+ * 결과는 읽기 전용으로만 쓴다.
+ */
+const resolvedMemo = new Map<string, ResolvedExplicitRows>();
+const RESOLVED_MEMO_SIZE = 16;
+function resolveExplicitRowsMemo(rows: ExplicitAwareRow[]): ResolvedExplicitRows {
+  const key = JSON.stringify(rows);
+  const hit = resolvedMemo.get(key);
+  if (hit) return hit;
+  const resolved = resolveExplicitRows(rows);
+  if (resolvedMemo.size >= RESOLVED_MEMO_SIZE) resolvedMemo.delete(resolvedMemo.keys().next().value!);
+  resolvedMemo.set(key, resolved);
+  return resolved;
 }
 
 /** 합산 자동계산 대상 행 — 수증자·가액·증여일이 있고, 영리법인·조특법 특례(§47② 합산 제외)가 아닌 행 */
@@ -252,6 +269,8 @@ export function autoComputePriorGiftTaxInList(gifts: PriorGift[], index: number)
   const relation = inheritanceRowRelation(target.doneeRelation);
   // 같은 수증자 전체 — 과세표준 명시 행(이력 행·직접 입력)은 그 회차가 실제로 받은 공제(가액 − 과세표준)까지만 §53 한도를 쓴다.
   // 엔진 `derivePriorGiftTaxBase`와 같은 상한(확정 4번) — 종전에는 규칙값으로 소비해 엔진 행 과세표준과 갈렸다(별건 ③).
+  // 단 기록이 입력된 앞 증여로 설명되는 명시 행은 자동 행과 같이 다룬다(`resolveExplicitRows`). 화면은 증여 당시 나이를 몰라 성년으로
+  // 추정하므로, 미성년 한도로 계산해도 설명되는 행도 설명되는 행으로 본다(엔진은 그 행의 실제 관계로 판정한다).
   const donorIdx = gifts
     .map((_, i) => i)
     .filter((i) => isAggregatable(gifts[i]) && gifts[i].doneeId === target.doneeId);
@@ -262,19 +281,24 @@ export function autoComputePriorGiftTaxInList(gifts: PriorGift[], index: number)
       giftAmount: g.giftAmount,
       donorRelation: relation!,
       ...(g.giftTaxBase !== undefined
-        ? { deductionCap: Math.max(0, g.giftAmount - g.giftTaxBase), marriageBirth: g.marriageBirthDeduction }
+        ? {
+            deductionCap: Math.max(0, g.giftAmount - g.giftTaxBase),
+            marriageBirth: g.marriageBirthDeduction,
+            explainAlsoAs: toGiftDeductionDonorRelation(target.doneeRelation!, true),
+          }
         : {}),
     };
   });
-  const originalDeductions = relation ? sequentialRelationDeductions(donorRows) : donorIdx.map(() => 0);
+  const resolved = relation ? resolveExplicitRowsMemo(donorRows) : undefined;
+  const originalDeductions = resolved ? sequentialRelationDeductions(resolved.rows) : donorIdx.map(() => 0);
   const posOf = (i: number) => donorIdx.indexOf(i);
   const originalDeductionOf = (i: number) => originalDeductions[posOf(i)] ?? 0;
   // 이번 합산의 과세표준 — 합산기간 안 증여에 §53 공제를 날짜순으로 + 그 증여들에 적용된 §53의2 공제
   // (§53의2①② 「§53 공제와 별개로 과세가액에서 공제」 · ③ 「공제받았거나 받을 금액」 합계 1억 — §53과 같은 문형).
-  // 명시 행의 창 안 상한은 입력된 창 밖 앞 증여가 쓰던 몫만큼 늘어난다(엔진 「풀린 공제」와 같은 헬퍼).
+  // 설명되는 명시 행은 입력된 창 밖 앞 증여가 쓰던 몫을 자동 행과 같이 받는다(엔진 「풀린 공제」와 같은 판정).
   const windowPos = windowIdx.map(posOf).sort((a, b) => a - b);
-  const windowDeductions = relation
-    ? sequentialRelationDeductions(windowRowsWithExplicitCaps(donorRows, windowPos))
+  const windowDeductions = resolved
+    ? sequentialRelationDeductions(windowPos.map((p) => resolved.rows[p]))
     : windowPos.map(() => 0);
   const windowAmount = windowIdx.reduce((s, i) => s + gifts[i].giftAmount, 0);
   const relationTotal = windowDeductions.reduce((s, d) => s + d, 0);
@@ -289,7 +313,7 @@ export function autoComputePriorGiftTaxInList(gifts: PriorGift[], index: number)
     const amount = gifts[i].giftAmount;
     const original = originalDeductionOf(i);
     const deduction =
-      original > 0 || (relation !== undefined && !isDeductionExplainedByInput(donorRows, posOf(i)))
+      original > 0 || (resolved !== undefined && !resolved.explained[posOf(i)])
         ? original
         : safeMultiplyThenDivide(currentDeduction, amount, windowAmount);
     return s + Math.max(0, amount - deduction - mbs[i]);

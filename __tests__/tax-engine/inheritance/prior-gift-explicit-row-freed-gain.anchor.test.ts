@@ -87,6 +87,48 @@ describe("입력으로 설명되지 않는 명시 행은 종전대로 — 2026-1
     expect(bases([A, H, M, K])[3]).toBe(0);
     expect(bases([A, M, H, K])[3]).toBe(0);
   });
+
+  it("D3-2: 같은 날 명시 행 둘(공제 0 기록 · 2천만 기록) — 둘 다 설명돼도 상한을 지우지 않아 입력 순서와 관계없이 0", () => {
+    const A = row("2008-06-01", 30_000_000, 0);
+    const H0 = row("2016-03-01", 60_000_000, 0, { giftTaxBase: 60_000_000 });
+    const M2 = row("2016-03-01", 30_000_000, 0, { giftTaxBase: 10_000_000 });
+    const K = row("2025-06-01", 10_000_000, 0);
+    expect(bases([A, H0, M2, K])[3]).toBe(0);
+    expect(bases([A, M2, H0, K])[3]).toBe(0);
+  });
+});
+
+describe("화면 — 기록이 정확한 명시 행은 자동 행·종전과 같다 (2026-12-15 2차 검증 반례)", () => {
+  it("R1-A1: 같은 날 명시 행(공제 0 기록)도 §58② 「적용되지 아니한 경우」 안분 → 6,800,000 (자동 행과 같다)", () => {
+    const ascendant = (amount: number, over: Partial<PriorGift> = {}) =>
+      row("2011-04-18", amount, 1_000_000_000_000, { doneeRelation: "lineal_ascendant_adult", ...over });
+    const auto = [ascendant(109_000_000), ascendant(24_000_000), ascendant(47_000_000)];
+    const explicit = [ascendant(109_000_000), ascendant(24_000_000, { giftTaxBase: 24_000_000 }), ascendant(47_000_000)];
+    expect(autoComputePriorGiftTaxInList(auto, 2)).toBe(6_800_000);
+    expect(autoComputePriorGiftTaxInList(explicit, 2)).toBe(6_800_000);
+  });
+
+  it("R1-A2: 같은 날 명시 행이 앞 회차여도 자동 행과 같다 → 741,533", () => {
+    const auto = [
+      row("2011-09-08", 5_000_000, 1_000_000_000_000),
+      row("2004-01-22", 117_000_000, 1_000_000_000_000),
+      row("2004-01-22", 10_000_000, 1_000_000_000_000),
+    ];
+    const explicit = [auto[0], auto[1], { ...auto[2], giftTaxBase: 10_000_000 }];
+    expect(autoComputePriorGiftTaxInList(auto, 0)).toBe(741_533);
+    expect(autoComputePriorGiftTaxInList(explicit, 0)).toBe(741_533);
+  });
+
+  it("R2: 미성년 때 받은 명시 행(미성년 한도를 앞 증여가 다 씀 → 공제 0 기록)은 화면도 설명되는 행 → 2,500,000 (엔진 과세표준 2,500만과 맞다)", () => {
+    const minorChild: Heir = { id: "c1", name: "자녀", relation: "child", birthDate: "2000-01-01" };
+    const g = [
+      row("2001-06-01", 15_000_000, 0),
+      row("2008-06-01", 15_000_000, 1_500_000, { giftTaxBase: 15_000_000 }),
+      row("2012-06-01", 40_000_000, 0),
+    ];
+    expect(derivePriorGiftTaxBase(g, [minorChild]).map((x) => x.giftTaxBase)[2]).toBe(25_000_000);
+    expect(autoComputePriorGiftTaxInList(g, 2)).toBe(2_500_000);
+  });
 });
 
 describe("③ 본문 — 입력이 설명하지 못하는 덜 받은 공제는 풀지 않는다(엔진과 같은 상한)", () => {

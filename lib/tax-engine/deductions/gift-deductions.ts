@@ -188,7 +188,20 @@ export interface SequentialDeductionRow {
  * @returns 입력 순서와 같은 공제액 배열
  */
 export function sequentialRelationDeductions(rows: SequentialDeductionRow[]): number[] {
+  return sequentialRelationDeductionsWithRemaining(rows).deductions;
+}
+
+/**
+ * `sequentialRelationDeductions`와 같은 순차 공제 + 각 행 앞에 남은 §53 한도(그 행 증여일 한도 − 앞 행들이 쓴 같은 호 공제, 가액·상한
+ * 적용 전). 과세표준 명시 행이 당시 받은 공제를 입력으로 설명할 수 있는지 판정할 때 쓴다(`prior-gift-window-caps.ts`).
+ * 증여일이 비어 있는 행의 남은 한도는 0.
+ */
+export function sequentialRelationDeductionsWithRemaining(rows: readonly SequentialDeductionRow[]): {
+  deductions: number[];
+  remaining: number[];
+} {
   const deductions = rows.map(() => 0);
+  const remainingBefore = rows.map(() => 0);
   const order = rows
     .map((_, i) => i)
     .filter((i) => rows[i].giftDate)
@@ -205,9 +218,10 @@ export function sequentialRelationDeductions(rows: SequentialDeductionRow[]): nu
       )
       .reduce((s, j) => s + deductions[j], 0);
     const remaining = Math.max(0, relationDeductionLimit(row.donorRelation, row.giftDate) - used);
+    remainingBefore[i] = remaining;
     deductions[i] = Math.max(0, Math.min(row.giftAmount, remaining, row.deductionCap ?? Infinity));
   });
-  return deductions;
+  return { deductions, remaining: remainingBefore };
 }
 
 // ============================================================
