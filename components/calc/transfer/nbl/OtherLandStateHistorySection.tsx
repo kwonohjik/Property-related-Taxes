@@ -33,6 +33,7 @@ import { buildHouseFootprintPreview } from "@/lib/calc/nbl-other-state-history-p
 import { buildStateHistoryPreview } from "@/lib/calc/nbl-other-state-history-preview";
 import { housingAreaLimitState } from "@/lib/calc/nbl-other-state-history-preview";
 import { housePriorHistoryIgnoredOf } from "@/lib/calc/nbl-other-state-history-read";
+import { deriveOwnershipRatio } from "@/lib/calc/nbl-ownership-ratio";
 import { nblStateHistoryIsRead } from "@/lib/calc/nbl-other-state-history-read";
 import { demolishedRowViewOf } from "@/lib/calc/nbl-demolished-row-scope";
 import { buildNonBusinessLandRaw } from "@/lib/calc/non-business-land-request";
@@ -196,7 +197,7 @@ export function OtherLandStateHistorySection({ asset, onAssetChange, transferDat
   // A — 양도일 현재 배율 초과면 엔진이 이력을 읽지 않는다: 미리보기·정착면적 필수 표시를 하지 않는다(⑧ H9와 같은 판정 — `housingAreaLimitState`). B도 엔진이 읽지 않으면 같은 표시를 한다(칸 값은 보존).
   const historyIgnored = (house && areaLimit === "exceeded") || otherIgnored;
   // E3-④ Q-5 (가) — 13호가 건축물 없는 구간에 구간별로 적용되는 상태(660㎡ 이내 · 엔진이 이력을 읽음): «호별 용도는 소유기간 전체에 적용» 한정 고지가 13호와 모순이라 엔진이 싣는 13호 변형으로 보인다(`applyStateHistory`와 같은 조건).
-  const vacantLotApplied = !house && asset.nblOtherRelatedBusinessType === VACANT_LOT_HO && !otherIgnored && vacantLotWithinAreaLimit(parseDecimal(asset.acquisitionArea));
+  const vacantLotApplied = !house && asset.nblOtherRelatedBusinessType === VACANT_LOT_HO && !otherIgnored && vacantLotWithinAreaLimit(parseDecimal(asset.acquisitionArea), deriveOwnershipRatio(asset));
   // 수도권 칸은 철거된 주택 구간의 배율 전용이다 — 엔진이 그 구간을 읽지 않으면 쓰이지 않으므로 보이지 않는다(저장값은 지우지 않는다).
   const needsMetro = housePriorNeedsMetropolitanOf(asset, transferDate) && !otherIgnored;
 

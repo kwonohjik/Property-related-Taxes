@@ -427,7 +427,7 @@ export const NBL_STATE_HISTORY_VACANT_LOT_TAX_CHANGE_APPLIED_NOTICE =
 
 /** E3-④ D-2 — 13호 + 이력 `changed` + 660㎡ 초과 + 양도일 현재 건축물: 660㎡ 초과분과 이력을 함께 판정하지 않아 13호 구간을 인정하지 않았다(면적 × 이력 미반영 — 통합 Q-8과 같은 방침 · 자동 안분 없음). */
 export const NBL_STATE_HISTORY_VACANT_LOT_AREA_NOTICE =
-  `${NBL.OTHER_LAND_HO_VACANT_LOT}(무주택 1세대 1필지 나지)는 660㎡ 이내에 한하는데 이 토지는 660㎡를 넘어, 소유기간 중 건축물이 없던 구간의 면적 한도와 기간을 함께 판정하지 않고 ` +
+  `${NBL.OTHER_LAND_HO_VACANT_LOT}(무주택 1세대 1필지 나지)는 660㎡ 이내에 한하는데 이 토지(공동소유는 소유 지분의 면적)는 660㎡를 넘어, 소유기간 중 건축물이 없던 구간의 면적 한도와 기간을 함께 판정하지 않고 ` +
   `그 구간에 13호를 적용하지 않았습니다(면적과 이력을 함께 따지는 판정은 지원하지 않습니다) — 확인 필요.`;
 
 /**

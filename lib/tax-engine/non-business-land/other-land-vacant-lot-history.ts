@@ -8,7 +8,7 @@
  * 법 §104의3①4호 가·나·다목은 병렬 제외 사유라 이 구간은 `applyStateHistory`에서 **합집합 항**으로 더해진다(Q-15 (가′) 식 불변 — D-3).
  * `markOwn`·`trace.own`을 거치지 않는다(T-1·T-2) — 13호는 건축물 의존이라 «이력과 독립한 다목 축»이 아니다.
  */
-import { isAreaOver } from "../area-limit";
+import { isAreaOver, snapArea } from "../area-limit";
 import { differenceInDays } from "../utc-date";
 import { NBL_AREA_MULTIPLIER } from "./data/area-standards";
 import { getOverlappingPeriods, mergeOverlappingPeriods, subtractPeriods, sumDaysInWindow } from "./utils/period-math";
@@ -21,9 +21,19 @@ export const VACANT_LOT_HO = "vacant_lot_1household";
 /** 13호 면적 한도(㎡) — 호 메타 표·`resolveAreaLimit`과 같은 단일 소스(`NBL_AREA_MULTIPLIER`). */
 export const VACANT_LOT_AREA_LIMIT = NBL_AREA_MULTIPLIER.VACANT_LOT_1HOUSEHOLD;
 
-/** 13호 면적 한도 이내인가(영 «660제곱미터 이내에 한한다») — 술어·leaf·`applyStateHistory`가 같은 판정(`isAreaOver` 단일 소스)을 쓴다. */
-export function vacantLotWithinAreaLimit(landArea: number): boolean {
-  return !isAreaOver(landArea, VACANT_LOT_AREA_LIMIT);
+/**
+ * 13호 면적 한도를 **필지 전체 면적**에 대고 비교하는 값(㎡). 공동소유면 660㎡는 «그 1세대가 소유하는 지분의 토지면적»에 대한 한도라
+ * (집행기준 104의3-168의11-23) 전체 면적 기준으로는 660 ÷ 지분율이다. 지분율이 없거나 1 이상·0 이하면 660 그대로(단독 소유 — 종전과 같다).
+ * 엔진은 전체 면적으로 안분한 뒤 지분율을 곱하므로(`applyCoOwnershipRatio`) 이 값을 쓰면 사업용 면적이 지분 기준 660㎡가 된다.
+ */
+export function vacantLotAreaLimitWhole(ownershipRatio?: number): number {
+  if (ownershipRatio === undefined || !Number.isFinite(ownershipRatio) || ownershipRatio <= 0 || ownershipRatio >= 1) return VACANT_LOT_AREA_LIMIT;
+  return snapArea(VACANT_LOT_AREA_LIMIT / ownershipRatio);
+}
+
+/** 13호 면적 한도 이내인가(영 «660제곱미터 이내에 한한다») — 술어·leaf·`applyStateHistory`가 같은 판정(`isAreaOver` 단일 소스)을 쓴다. `landArea`는 필지 전체 면적, 공동소유는 `ownershipRatio`(0~1)를 함께 준다. */
+export function vacantLotWithinAreaLimit(landArea: number, ownershipRatio?: number): boolean {
+  return !isAreaOver(landArea, vacantLotAreaLimitWhole(ownershipRatio));
 }
 
 export interface VacantLotReadArgs {
@@ -35,8 +45,10 @@ export interface VacantLotReadArgs {
   historyChanged: boolean;
   /** 양도일 의제 사유가 선택돼 엔진이 이력을 읽지 않는가 — `stateHistoryDeemedBlocks`. */
   historyDeemedBlocked: boolean;
-  /** 토지 면적(㎡). */
+  /** 토지 면적(㎡) — 필지 전체. */
   landArea: number;
+  /** 공유 지분율(0~1). 없으면 단독 소유 — 660㎡ 한도를 지분 면적에 적용한다(집행기준 104의3-168의11-23). */
+  ownershipRatio?: number;
 }
 
 /**
@@ -50,7 +62,7 @@ export interface VacantLotReadArgs {
 export function vacantLotHousePeriodsRead(a: VacantLotReadArgs): boolean {
   if (a.relatedBusinessType !== VACANT_LOT_HO) return false;
   if (!a.tailHasBuilding) return true;
-  return a.historyChanged && !a.historyDeemedBlocked && vacantLotWithinAreaLimit(a.landArea);
+  return a.historyChanged && !a.historyDeemedBlocked && vacantLotWithinAreaLimit(a.landArea, a.ownershipRatio);
 }
 
 /**
@@ -71,6 +83,8 @@ export function houseOwnedDaysIn(ownership: DateInterval, houseOwned: ReadonlyAr
 
 export interface VacantLotIntervalOpts {
   landArea: number;
+  /** 공유 지분율(0~1) — 없으면 단독 소유. */
+  ownershipRatio?: number;
   houseOwned?: ReadonlyArray<DateInterval>;
 }
 
@@ -81,7 +95,7 @@ export interface VacantLotIntervalOpts {
  */
 export function vacantLotBusinessIntervals(intervals: ReadonlyArray<LandStateInterval>, opts: VacantLotIntervalOpts): DateInterval[] {
   if (intervals.length === 0) return [];
-  if (!vacantLotWithinAreaLimit(opts.landArea)) return [];
+  if (!vacantLotWithinAreaLimit(opts.landArea, opts.ownershipRatio)) return [];
   const bare = intervals.filter((iv) => !iv.hasBuilding).map(({ start, end }) => ({ start, end }));
   if (bare.length === 0) return [];
   const ownership: DateInterval = { start: intervals[0].start, end: intervals[intervals.length - 1].end };

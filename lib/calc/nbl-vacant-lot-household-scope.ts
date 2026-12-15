@@ -10,6 +10,7 @@
  * 이 파일은 서버 모듈(`non-business-land-request.ts`)이 import하므로 React·request를 import하지 않는다(순환 방지).
  */
 import { parseDecimal } from "@/lib/calc/number-parse";
+import { deriveOwnershipRatio } from "@/lib/calc/nbl-ownership-ratio";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { vacantLotHousePeriodsRead } from "@/lib/tax-engine/non-business-land/other-land-vacant-lot-history";
 import { effectiveOtherHasBuildingOf } from "./nbl-other-state-history-scope";
@@ -25,6 +26,7 @@ export function vacantLotHousePeriodsPrecondition(asset: AssetForm): boolean {
     historyChanged: nblOtherStateEventsInUse(asset),
     historyDeemedBlocked: stateHistoryDeemedBlocksOf(asset),
     landArea: parseDecimal(asset.acquisitionArea),
+    ownershipRatio: deriveOwnershipRatio(asset),
   });
 }
 

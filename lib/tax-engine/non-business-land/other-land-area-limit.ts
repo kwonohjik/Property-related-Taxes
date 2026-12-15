@@ -38,6 +38,7 @@ import { getZoneAreaMultiplier } from "../local-tax-zone-multiplier";
 import { consumedSportsInputs, heldSportsEvents } from "./sports-input-consumption";
 import { resortAreaIssue } from "./resort-area-issue";
 import { otherLandHoLegalBasis, type UnlimitedHo } from "./other-land-ho-meta";
+import { vacantLotAreaLimitWhole } from "./other-land-vacant-lot-history";
 
 /**
  * NBL2611-V7-E — 「지방세법 시행령」 제101조 제2항 용도지역별 적용배율은 **정본 진입점 `getZoneAreaMultiplier`로만** 읽는다.
@@ -107,12 +108,12 @@ function applySportsNotes(
  * 호별 기준면적(㎡). NBL2611-V9-I — 표값 합·`min(바닥, 표값) × 배율`·종목 가산이 부동소수로 합쳐지므로(예: 100.1 × 3 = 300.29999999999995)
  * 결과는 `snapArea`로 이진 잡음을 지운 값이다. 이 값을 토지 면적과 비교하는 곳은 `area-limit.ts`(`isAreaOver`·`judgeAreaLimit`)를 쓴다.
  */
-export function resolveAreaLimit(o: OtherLandUsage, zoneType?: ZoneType): number | undefined {
-  const limit = resolveAreaLimitRaw(o, zoneType);
+export function resolveAreaLimit(o: OtherLandUsage, zoneType?: ZoneType, ownershipRatio?: number): number | undefined {
+  const limit = resolveAreaLimitRaw(o, zoneType, ownershipRatio);
   return limit === undefined ? undefined : snapArea(limit);
 }
 
-function resolveAreaLimitRaw(o: OtherLandUsage, zoneType?: ZoneType): number | undefined {
+function resolveAreaLimitRaw(o: OtherLandUsage, zoneType?: ZoneType, ownershipRatio?: number): number | undefined {
   const zoneMul = zoneType ? getZoneAreaMultiplier(zoneType)?.multiplier : undefined;
   switch (o.relatedBusinessType) {
     case "hatchang":
@@ -122,7 +123,8 @@ function resolveAreaLimitRaw(o: OtherLandUsage, zoneType?: ZoneType): number | u
     case "parking_garage":
       return o.minGarageArea !== undefined ? o.minGarageArea * NBL_AREA_MULTIPLIER.GARAGE_MULTIPLIER : undefined;
     case "vacant_lot_1household":
-      return NBL_AREA_MULTIPLIER.VACANT_LOT_1HOUSEHOLD;
+      // 공동소유면 660㎡는 지분 면적 한도 — 필지 전체 면적에 대는 값으로 환산한다(집행기준 104의3-168의11-23). 단독 소유는 660 그대로.
+      return vacantLotAreaLimitWhole(ownershipRatio);
     case "sports": {
       // F2 Phase B — 체육시설 유형 분기: workplace(별표3)·business(별표4)·employee(별표5). 기본 workplace.
       const cat = o.sportsCategory ?? "workplace";

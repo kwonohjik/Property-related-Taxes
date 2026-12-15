@@ -55,23 +55,23 @@ const revenueRows = ["p1", "p2"].map((id, i) => ({ id, landArea: i === 0 ? "600"
 const CASES: Record<string, { asset: AssetForm; expected: { length: number; sha256: string } }> = {
   "업종=주차장 · 필지별 OFF": {
     asset: land({ ...base, nblRevenueBusinessType: "parking_operation" }),
-    expected: { length: 88237, sha256: "2614a3eeec2a6816a9de6180fba9b3d321d580e0eb7efb32a2f78fe1406223e1" },
+    expected: { length: 88263, sha256: "bd7b278bc9a385508bf33d2f99c25636bbf4c27cf1c842d34d3b892ae452c61f" },
   },
   "업종=도소매 · 필지별 OFF": {
     asset: land({ ...base, nblRevenueBusinessType: "wholesale_retail" }),
-    expected: { length: 90623, sha256: "54b2f9f842975aa86f62b3fffe46643e5ce2b15276102e5356314ee774167fda" },
+    expected: { length: 90649, sha256: "8ec5ae1e848f881f619f70fd50b6766c02d51facf9d782349bde27ce72d43f49" },
   },
   "업종=주차장 + 영위 기간 ON · 필지별 OFF": {
     asset: land({ ...base, nblRevenueBusinessType: "parking_operation", nblRevenuePeriodOn: true }),
-    expected: { length: 110610, sha256: "f17043394d489f6a9de1599a1b6e489c25fc151d540a8aebb0879ffc6a3b1026" },
+    expected: { length: 110636, sha256: "e24e5bc43dfb6f9ec827b66d46d01ffe7038ca289588ef6b37d96419826163b3" },
   },
   "업종 없음 · 필지별 ON 2필지(토글 비노출)": {
     asset: land({ ...base, nblRevenuePerParcel: true, nblRevenueParcels: revenueRows }),
-    expected: { length: 70206, sha256: "2a122c2542451b9e7df87ae500d8fcbc3b654e75490a2580f54c9b737e044bfe" },
+    expected: { length: 70232, sha256: "907898ec7786ca3f82063ab74df970b3ff248557e4771d9b15bdd1090ef2d671" },
   },
   "업종 없음 · §168의11⑤ 연접 다필지 2필지": {
     asset: land({ ...base, nblOtherUseParcels: true, nblOtherParcels: [parcel("p1", "600", "2015-03-01", true, "100"), parcel("p2", "400", "2016-03-01", false, "")] }),
-    expected: { length: 75879, sha256: "bb9cc60dd9f6905ce61352464dc882c356faedd244b88ec01878699f392828db" },
+    expected: { length: 75905, sha256: "2613873ac6882199c7362610f15714fca608d9e261bbb3cc70723f9a89126350" },
   },
 };
 

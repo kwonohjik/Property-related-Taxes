@@ -15,6 +15,7 @@ import { mapAssetToNblInput } from "@/lib/tax-engine/non-business-land/form-mapp
 import type { NonBusinessLandInput } from "@/lib/tax-engine/non-business-land/types";
 import type { nonBusinessLandRawSchema } from "@/lib/api/transfer-tax-schema-sub";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
+import { deriveOwnershipRatio } from "./nbl-ownership-ratio";
 import { evaluateUnconditionalExemption } from "@/lib/calc/nbl-unconditional-exemption-status";
 import { buildUncondSourceRecord, nblAcquisitionDateOf } from "@/lib/calc/nbl-unconditional-exemption-status";
 import { nblLandSigunguCodeOf } from "./nbl-land-sigungu";
@@ -38,17 +39,6 @@ import { consumesUrbanIncorporationDate } from "@/lib/tax-engine/non-business-la
 
 /** Zod 검증 후 출력(z.infer = z.output) — 빌더의 z.input과 구분 */
 type NonBusinessLandRaw = z.infer<typeof nonBusinessLandRawSchema>;
-
-/**
- * 자산-수준 「공유 지분율」(%) → [0..1] 비율. `getOwnershipRatio`와 **동치**여야 한다
- * (동치는 `__tests__/lib/calc/nbl-ownership-ratio-resort-gate.anchor.test.tsx`가 지킨다).
- */
-function deriveOwnershipRatio(asset: AssetForm): number {
-  const n = parseFloat(asset.ownershipNumerator || "100");
-  const d = parseFloat(asset.ownershipDenominator || "100");
-  if (!isFinite(n) || !isFinite(d) || d <= 0 || n <= 0) return 1;
-  return Math.min(n / d, 1);
-}
 
 export function parseRawNumber(s: string): number | undefined {
   const n = parseFloat(String(s).replace(/,/g, ""));
