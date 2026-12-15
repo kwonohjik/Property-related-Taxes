@@ -61,6 +61,21 @@ export function startsBeforeAcquisition(reasonCode: GraceReasonCode, anchorDate:
   return GRACE_REASON_SPECS[reasonCode]?.requiresPostAcquisitionStart === true && anchorDate.getTime() < acquisitionDate.getTime();
 }
 
+/**
+ * ①3호(사용제한 토지의 상속)가 성립하지 않는 까닭 — 법문 「제1호 및 제2호에 해당되는 토지로서 상속받은 토지」.
+ * - `not_inherited`: 상속인이 상속받은 토지가 아니다(수유자 제외 — `isNonHeirBequest`와 같은 선, 계획서 `docs/00-pm/nbl-bequest-non-heir.plan.md` §1-4).
+ * - `before_decedent_acquisition`: 피상속인이 취득하기 전부터 제한된 토지다(집행기준 104의3-168의14-1·-3 — 상속받은 토지는 피상속인 취득일 기준). 같은 날은 인정한다.
+ */
+export function inheritedRestrictionIssue(
+  reasonCode: GraceReasonCode,
+  anchorDate: Date,
+  heirDecedentAcquisitionDate: Date | undefined,
+): "not_inherited" | "before_decedent_acquisition" | null {
+  if (reasonCode !== "inherited_restricted") return null;
+  if (!heirDecedentAcquisitionDate) return "not_inherited";
+  return anchorDate.getTime() < heirDecedentAcquisitionDate.getTime() ? "before_decedent_acquisition" : null;
+}
+
 /** 5호 착공일이 양도일보다 늦은가(착공 전 양도) — 같은 날은 늦지 않은 것으로 본다. */
 export function constructionStartsAfterTransfer(constructionStart: Date, transferDate: Date): boolean {
   return constructionStart.getTime() > transferDate.getTime();
@@ -70,6 +85,8 @@ export interface GraceResolveContext {
   transferDate: Date;
   acquisitionDate: Date;
   isRealEstateDealerMatter: boolean;
+  /** 상속인이 상속받은 토지의 피상속인 취득일 — 그 밖의 토지는 undefined(①3호 행을 가산하지 않는다). */
+  heirDecedentAcquisitionDate?: Date;
 }
 
 /**
@@ -100,6 +117,7 @@ export function resolveGraceIntervals(
       // [개시일, 종료일] — 둘 다 입력 필수 (자동 안분 fallback 금지)
       if (!anchorDate || !endDateInput) return [];
       if (startsBeforeAcquisition(reasonCode, anchorDate, ctx.acquisitionDate)) return [];
+      if (inheritedRestrictionIssue(reasonCode, anchorDate, ctx.heirDecedentAcquisitionDate)) return [];
       return [{ start: anchorDate, end: endDateInput }];
     }
     case "compound_5": {
