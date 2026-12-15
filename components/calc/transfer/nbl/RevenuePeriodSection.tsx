@@ -19,6 +19,7 @@ import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { DateInput } from "@/components/ui/date-input";
 import { buildRevenuePeriodPreview } from "@/lib/calc/nbl-revenue-period-preview";
+import { nblRevenuePerParcelOn } from "@/lib/calc/nbl-revenue-parcel-scope";
 import { nblRevenuePeriodInUse } from "@/lib/calc/nbl-revenue-period-scope";
 import { revenuePeriodRowOf } from "@/lib/calc/nbl-revenue-period-scope";
 import { revenuePeriodRowYears } from "@/lib/calc/nbl-revenue-period-scope";
@@ -65,6 +66,8 @@ function judgmentText(j: RevenueYearJudgment | undefined): string {
 
 export function RevenuePeriodSection({ asset, onAssetChange, transferDate }: RevenuePeriodSectionProps) {
   const on = asset.nblRevenuePeriodOn === true;
+  // 필지별 계산(영 §168의11② 후단)이 켜져 있으면 영위 기간은 켤 수 없다(배타). 둘 다 켜진 저장 상태는 이 술어가 거짓이라 막지 않는다(끌 수 있어야 풀린다).
+  const blockedByParcel = nblRevenuePerParcelOn(asset);
   const rows = asset.nblRevenueYearRows ?? [];
   // 양도일 의제 사유가 선택돼 있으면 엔진은 영위 기간을 읽지 않고 현행(OFF) 경로를 탄다 — 판정 미리보기·개시일 칸 이동을 하지 않고 고지만 한다(입력 칸은 ⑧·⑫가 검증하므로 남긴다).
   const inUse = nblRevenuePeriodInUse(asset);
@@ -135,6 +138,8 @@ export function RevenuePeriodSection({ asset, onAssetChange, transferDate }: Rev
       description="끄면(기본) 양도일 현재 업종을 소유기간 전체에 적용합니다. 켜면 개시일·폐업일과 과세기간별 수입금액으로 사업용으로 본 기간을 나눕니다(영 §168의11②). 모르면 끄세요 — 이 경우 확인 필요로 표시합니다."
       checked={on}
       onCheckedChange={(c) => onAssetChange({ nblRevenuePeriodOn: c })}
+      disabled={blockedByParcel}
+      disabledReason="위 「이 토지의 수입금액을 필지별로 구분할 수 있습니다」를 켠 상태에서는 쓸 수 없습니다. 그 토글을 끄면 켤 수 있습니다."
     >
       <div className="space-y-3" data-testid="nbl-revenue-period">
         {deemed && (

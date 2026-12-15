@@ -251,6 +251,26 @@ export interface NblOtherFormSlice {
   nblRevenueBusinessEndDate: string;
   /** 양도연도 T−2 이전 과세기간별 수입금액·토지가액 — 연도 키 희소 목록(개시일을 바꿔도 값이 밀리지 않는다). T·T−1은 위 당해·직전 칸이 말한다. */
   nblRevenueYearRows: NblRevenueYearRowInput[];
+  /**
+   * 영 §168의11② 후단 「필지별로 수입금액비율 계산」 토글 — 당해 토지의 수입금액을 필지별로 구분할 수 있는 경우. 기본 꺼짐 = 현행(합산 1개).
+   * 켜고 필지가 **2건 이상**이어야 판정에 쓰인다(적용 판단은 `nbl-revenue-parcel-scope.ts`의 단일 술어 — 영위 기간 토글과 배타).
+   */
+  nblRevenuePerParcel: boolean;
+  /** 필지별 수입금액 행(`nblOtherParcels`(연접 다필지 §168의11⑤)와 무관한 별도 목록). 자산마다 새 배열 인스턴스. */
+  nblRevenueParcels: NblRevenueParcelFormItem[];
+}
+
+/**
+ * 수입금액비율 필지 1건(폼 — 전부 string). 엔진 `RevenueParcelInput`(number)과 별개. `id`는 React key이자 결과 echo의 조인 키다.
+ * 빈칸은 빈칸이다(표시 fallback·가정값 없음) — 면적·당해 수입금액·당해 토지가액은 ⑧이 막고, 당해 수입금액 `"0"`은 허용(수입 없는 필지).
+ */
+export interface NblRevenueParcelFormItem {
+  id: string;
+  landArea: string;
+  currentRevenue: string;
+  currentLandValue: string;
+  priorRevenue: string;
+  priorLandValue: string;
 }
 
 /** 영위 기간 표의 한 해 — 전부 문자열(폼 규칙). 금액이 비면 «모름»(그 연도 불통과 + 확인 필요 — 차단하지 않는다). */

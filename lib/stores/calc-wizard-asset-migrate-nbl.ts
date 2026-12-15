@@ -24,6 +24,7 @@ import { PROPERTY_TAX_TYPE_LABEL } from "@/lib/tax-engine/non-business-land/prop
 export function migrateNblB1Fields(a: Record<string, unknown>): void {
   migrateNblStateHistory(a);
   migrateNblRevenuePeriod(a);
+  migrateNblRevenueParcels(a);
   migrateNblHouseholdHouse(a);
   // NBL2611-V1-A (Q-1) — 구 이력에는 «재산세 분류 근거» 칸이 없다 → 미선택. 건축물 없는 토지의 비종합합산 선언은 종전에도 종합합산이었고(PR#291 override)
   // 이제 «근거 미선택 → 종합합산 + 확인 필요»로 읽혀 세액은 그대로다. 사용자가 근거를 고르면 그 근거로 판정한다.
@@ -126,6 +127,30 @@ function migrateNblRevenuePeriod(a: Record<string, unknown>): void {
     byYear.set(r.year, { year: r.year, revenue: typeof r.revenue === "string" ? r.revenue : "", landValue: typeof r.landValue === "string" ? r.landValue : "" });
   }
   a.nblRevenueYearRows = [...byYear.values()];
+}
+
+/**
+ * 수입금액비율 필지별 계산(`nblRevenuePerParcel`·`nblRevenueParcels`) 복원 정규화 — 키가 없던 구 저장값에는 «꺼짐·빈 목록»만 채운다(= 종전 판정과 같다 — 현행 경로).
+ * 이미 값이 있으면 **형만** 방어한다: 토글이 boolean이 아니면 꺼짐 · 목록이 배열이 아니면 `[]` · 행은 객체일 때만 남기고 각 칸이 문자열이 아니면 `""`.
+ * `id`가 없거나 겹치면 새로 매긴다(조인 키 — 값은 지우지 않는다). 금액·면적의 형식은 지우지 않는다(잘못된 값은 ⑧이 막아야 침묵 소실이 없다).
+ */
+function migrateNblRevenueParcels(a: Record<string, unknown>): void {
+  if (typeof a.nblRevenuePerParcel !== "boolean") a.nblRevenuePerParcel = false;
+  if (!Array.isArray(a.nblRevenueParcels)) {
+    a.nblRevenueParcels = [];
+    return;
+  }
+  const seen = new Set<string>();
+  const str = (v: unknown): string => (typeof v === "string" ? v : "");
+  a.nblRevenueParcels = (a.nblRevenueParcels as unknown[])
+    .filter((row) => row && typeof row === "object")
+    .map((row, i) => {
+      const r = row as Record<string, unknown>;
+      let id = str(r.id).trim();
+      if (id === "" || seen.has(id)) id = `parcel-${i + 1}-${seen.size}`;
+      seen.add(id);
+      return { id, landArea: str(r.landArea), currentRevenue: str(r.currentRevenue), currentLandValue: str(r.currentLandValue), priorRevenue: str(r.priorRevenue), priorLandValue: str(r.priorLandValue) };
+    });
 }
 
 /**

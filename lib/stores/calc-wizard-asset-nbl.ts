@@ -9,6 +9,7 @@ import type { NblOtherStateEventInput } from "./calc-wizard-asset-nbl-other";
 import type { NblHouseholdHousePeriodInput } from "./calc-wizard-asset-nbl-other";
 import type { NblHouseholdHouseStatus } from "./calc-wizard-asset-nbl-other";
 import type { NblRevenueYearRowInput } from "./calc-wizard-asset-nbl-other";
+import type { NblRevenueParcelFormItem } from "./calc-wizard-asset-nbl-other";
 import type { StateHistoryMode } from "@/lib/tax-engine/non-business-land/land-usage.types";
 
 // 분리된 장기임대 선언 타입 — 기존 import 경로(`calc-wizard-asset-nbl`)를 유지한다.
@@ -236,6 +237,9 @@ export const NBL_DEFAULTS = {
   nblRevenuePeriodOn: false,
   nblRevenueBusinessEndDate: "",
   nblRevenueYearRows: [] as NblRevenueYearRowInput[],
+  // 수입금액비율 필지별 계산(영 §168의11② 후단) — 꺼짐 = 현행(합산 1개)
+  nblRevenuePerParcel: false,
+  nblRevenueParcels: [] as NblRevenueParcelFormItem[],
   nblGracePeriods: [] as NblGracePeriodInput[],
   // §83의5① 단서 — 부동산매매업 매매용부동산(1·2호 배제) 게이트
 nblOtherMixedUseMode: "",

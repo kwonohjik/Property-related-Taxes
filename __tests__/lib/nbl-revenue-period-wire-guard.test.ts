@@ -55,9 +55,11 @@ describe("E3-② 영위 기간 칸 배선 — 허용 목록", () => {
         "lib/stores/calc-wizard-asset-factory.ts", // ② factory
         "lib/stores/calc-wizard-asset-migrate-nbl.ts", // ③ 복원
         SCOPE, // ④⑤⑧ 공용 술어(와이어 3칸 덮어쓰기 포함)
+        "lib/calc/nbl-revenue-parcel-scope.ts", // 필지별 계산 술어 — 영위 기간과 배타라 `nblRevenuePeriodOn`을 읽는다(우선순위 고정)
         "lib/calc/nbl-revenue-period-preview.ts", // ⑤ 미리보기(와이어 레코드로 ⑭ 빌더 호출)
         VALIDATE, // ⑧
         "components/calc/transfer/nbl/RevenuePeriodSection.tsx", // ⑤ 위젯
+        "components/calc/transfer/nbl/RevenueParcelSection.tsx", // ⑤ 필지별 계산 위젯 — 영위 기간 ON이면 토글을 막는다(배타). 술어 함수 `nblRevenuePeriodOn`을 부르고 칸을 직접 읽지 않는다
         "lib/tax-engine/non-business-land/revenue-history.ts", // ⑧⑫ 공용 issue leaf(결함 칸 이름)
         SCHEMA, // ⑫ Zod
         REFINES, // ⑫ refine
