@@ -190,6 +190,14 @@ export function nblAcquisitionDateOf(asset: AssetForm): string {
 }
 
 /**
+ * 영 §168의14①3호(사용제한 토지의 상속)가 보는 피상속인 취득일 — 상속인이 상속받은 토지만(수유자 제외). 그 밖의 토지는 "".
+ * 서버 매퍼(`form-mapper.ts` 유예 행 → `resolveInheritanceStartDate`)와 같은 선이다.
+ */
+export function nblHeirDecedentAcquisitionDateOf(asset: AssetForm): string {
+  return asset.acquisitionCause === "inheritance" && asset.nonHeirBequest !== true ? asset.decedentAcquisitionDate ?? "" : "";
+}
+
+/**
  * 서버 매퍼(`buildUnconditionalExemption`)의 `has` 게이트와 **동일 조건**.
  *
  * 종전 `anyToggleOn`은 `nblExempt*` 8토글만 봤는데, 서버는 「양도원인 = 공익수용」 단독으로도

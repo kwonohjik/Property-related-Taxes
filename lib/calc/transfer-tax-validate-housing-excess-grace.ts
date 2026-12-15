@@ -7,11 +7,17 @@ import { graceRowIssue } from "@/lib/tax-engine/non-business-land/grace-row-issu
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { housingExcessGraceApplies } from "./appurtenant-excess-facts";
 import { housingExcessGraceAcquisitionDate } from "./appurtenant-excess-facts";
+import { nblHeirDecedentAcquisitionDateOf } from "./nbl-unconditional-exemption-status";
 import { fieldError } from "./transfer-tax-validate-field";
 
 export function validateHousingExcessGrace(asset: AssetForm, label: string, transferDate: string | undefined): string | null {
   if (!housingExcessGraceApplies(asset, transferDate)) return null;
-  const ctx = { acquisitionDate: housingExcessGraceAcquisitionDate(asset), transferDate, inherited: asset.acquisitionCause === "inheritance" };
+  const ctx = {
+    acquisitionDate: housingExcessGraceAcquisitionDate(asset),
+    transferDate,
+    inherited: asset.acquisitionCause === "inheritance" && asset.nonHeirBequest !== true,
+    decedentAcquisitionDate: nblHeirDecedentAcquisitionDateOf(asset),
+  };
   for (const [gi, g] of (asset.nblGracePeriods ?? []).entries()) {
     const issue = graceRowIssue(g, gi, ctx);
     // 칸 키는 정적 앵커 게이트가 읽도록 리터럴 접미로 분기한다

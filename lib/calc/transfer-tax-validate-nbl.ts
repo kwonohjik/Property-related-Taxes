@@ -12,6 +12,7 @@ import { parseAmount } from "@/lib/calc/number-parse";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 import { graceRowIssue } from "@/lib/tax-engine/non-business-land/grace-row-issue";
 import { evaluateUnconditionalExemption, nblAcquisitionDateOf } from "@/lib/calc/nbl-unconditional-exemption-status";
+import { nblHeirDecedentAcquisitionDateOf } from "@/lib/calc/nbl-unconditional-exemption-status";
 import { isUrbanResidentialCommercialIndustrial } from "@/lib/tax-engine/non-business-land/urban-area";
 import { isUrbanForFarmland } from "@/lib/tax-engine/non-business-land/urban-area";
 import { nblDevelopmentRestrictionZoneOf } from "./nbl-development-restriction-zone";
@@ -392,7 +393,13 @@ export function validateNblDetailedJudgment(
     return fieldError("nblVillaNoUseConfirmed", `${label}: ${VILLA_NO_USE_REQUIRED_MESSAGE}`);
 
   // §168의14①·§83의5① 유예기간 — 사유별 필수 기산일/종료일 + 역순·같은 날 (자동 안분 fallback 금지) — ⑫와 같은 helper(`graceRowIssue`)
-  const graceCtx = { acquisitionDate: nblAcquisitionDateOf(asset), transferDate: formTransferDate, inherited: asset.acquisitionCause === "inheritance" };
+  const heirDecedent = nblHeirDecedentAcquisitionDateOf(asset);
+  const graceCtx = {
+    acquisitionDate: nblAcquisitionDateOf(asset),
+    transferDate: formTransferDate,
+    inherited: asset.acquisitionCause === "inheritance" && asset.nonHeirBequest !== true,
+    decedentAcquisitionDate: heirDecedent,
+  };
   for (const [gi, g] of (asset.nblGracePeriods ?? []).entries()) {
     const gIssue = graceRowIssue(g, gi, graceCtx);
     // 칸 키는 정적 앵커 게이트가 읽도록 리터럴 접미로 분기한다

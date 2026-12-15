@@ -19,6 +19,7 @@ import type { AppurtenantExcessFactsWire } from "@/lib/api/appurtenant-excess-co
 import { mixedExcessAreaCandidate } from "@/lib/tax-engine/mixed-use-excess-area";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { nblAcquisitionDateOf } from "./nbl-unconditional-exemption-status";
+import { nblHeirDecedentAcquisitionDateOf } from "./nbl-unconditional-exemption-status";
 import { housingExcessAreaOfAsset } from "./housing-excess-split";
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -71,6 +72,7 @@ export function housingExcessGraceIntervals(asset: AssetForm, transferDate: stri
       transferDate: transfer,
       acquisitionDate: acquisition,
       isRealEstateDealerMatter: asset.nblBusinessIsRealEstateDealer === true,
+      heirDecedentAcquisitionDate: parse(nblHeirDecedentAcquisitionDateOf(asset)),
     }).map((iv) => ({ startDate: iso(iv.start), endDate: iso(iv.end) })),
   );
 }

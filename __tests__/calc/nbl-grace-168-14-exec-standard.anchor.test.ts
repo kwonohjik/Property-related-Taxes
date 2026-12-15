@@ -30,7 +30,8 @@ describe("-3 엔진 — 취득 전 개시일 행은 가산하지 않는다", () 
       expect(resolveGraceIntervals(code, d("2018-01-01"), d("2023-12-31"), undefined, ctx)).toEqual([{ start: d("2018-01-01"), end: d("2023-12-31") }]);
     },
   );
-  it.each(["inherited_restricted", "access_road", "public_open_space"] as const)("%s — 법문에 「취득한 후」가 없어 취득 전 개시일도 그대로", (code) => {
+  // ①3호(inherited_restricted)는 피상속인 취득일 기준 — `nbl-grace-168-14-3-inherited.anchor.test.ts`
+  it.each(["access_road", "public_open_space"] as const)("%s — 법문에 「취득한 후」가 없어 취득 전 개시일도 그대로", (code) => {
     expect(resolveGraceIntervals(code, d("2017-12-31"), d("2023-12-31"), undefined, ctx)).toEqual([{ start: d("2017-12-31"), end: d("2023-12-31") }]);
   });
 

@@ -8,7 +8,7 @@
  * 막지 않으면 사용자는 입력한 유예기간이 왜 반영되지 않았는지 알 수 없다. 날짜 맥락(`ctx`)이 없으면 이 두 검사는 건너뛴다.
  */
 import { toOptionalDate } from "@/lib/api/date-coerce";
-import { GRACE_REASON_SPECS, constructionStartsAfterTransfer, startsBeforeAcquisition } from "./grace-reason-period";
+import { GRACE_REASON_SPECS, constructionStartsAfterTransfer, inheritedRestrictionIssue, startsBeforeAcquisition } from "./grace-reason-period";
 import { periodRowIssue, periodRowIssueMessage } from "./period-row-issue";
 
 export interface GraceRowLike {
@@ -22,8 +22,10 @@ export interface GraceRowContext {
   /** 소유기간 기산일(엔진 `acquisitionDate`와 같은 값 — 이월과세는 증여자 취득일) */
   acquisitionDate?: string;
   transferDate?: string;
-  /** 상속받은 토지 — 영 ①3호 안내를 덧붙인다 */
+  /** 상속인이 상속받은 토지(수유자 제외) — 영 ①3호 안내를 덧붙이고, ①3호 행을 검사한다. 없으면(⑫) ①3호 검사를 건너뛴다. */
   inherited?: boolean;
+  /** 피상속인 취득일 — `inherited`일 때 ①3호 개시일과 비교한다 */
+  decedentAcquisitionDate?: string;
 }
 
 /** 결함 칸(`nblGracePeriods.{i}.{part}`의 part)과 문구(라벨 접두 제외). 이상 없거나 알 수 없는 사유면 null. */
@@ -61,6 +63,21 @@ export function graceRowIssue(
   const kind = periodRowIssue(g.anchorDate, g.endDate);
   if (kind) return { part: "endDate", message: periodRowIssueMessage(`${spec.label} 유예기간`, index, kind, g.anchorDate, g.endDate) };
   const anchor = toOptionalDate(g.anchorDate);
+  if (anchor && ctx.inherited !== undefined) {
+    const decedent = ctx.inherited ? toOptionalDate(ctx.decedentAcquisitionDate) : undefined;
+    // 상속인데 피상속인 취득일이 비었으면 그 칸 검증이 먼저 막는다 — 여기서 「상속 아님」으로 오인하지 않는다
+    const issue = ctx.inherited && !decedent ? null : inheritedRestrictionIssue(spec.code, anchor, decedent);
+    if (issue === "not_inherited")
+      return {
+        part: "anchorDate",
+        message: `${spec.label} 유예기간 — 이 사유(영 §168의14①3호)는 상속인이 상속받은 토지에만 적용됩니다. 토지를 취득한 뒤에 제한됐다면 「법령상 사용 금지·제한 (영 §168의14①1호)」 또는 「문화·자연유산 보호구역 (영 §168의14①2호)」을 선택하세요.`,
+      };
+    if (issue === "before_decedent_acquisition")
+      return {
+        part: "anchorDate",
+        message: `${spec.label} 유예기간 — 개시일(${g.anchorDate})이 피상속인 취득일(${ctx.decedentAcquisitionDate})보다 빠릅니다. 상속받은 토지는 피상속인이 취득한 뒤에 생긴 제한만 인정되고, 피상속인 취득 전부터 제한된 토지는 해당하지 않습니다(집행기준 104의3-168의14-1·-3). 취득 뒤에 제한 기간이 연장됐다면 연장된 기간의 개시일을 입력하세요(집행기준 104의3-168의14-4).`,
+      };
+  }
   const acquisition = toOptionalDate(ctx.acquisitionDate);
   if (anchor && acquisition && startsBeforeAcquisition(spec.code, anchor, acquisition)) {
     const inheritedHint =
