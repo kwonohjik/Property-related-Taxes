@@ -17,6 +17,7 @@ import { getOwnershipStart } from "@/lib/tax-engine/non-business-land/utils/peri
 import { getPeriodEnd } from "@/lib/tax-engine/non-business-land/utils/period-math";
 import { differenceInDays } from "@/lib/tax-engine/utc-date";
 import { buildStateHistoryPreview } from "./nbl-other-state-history-preview";
+import { deriveOwnershipRatio } from "./nbl-ownership-ratio";
 import { housePriorHistoryIgnoredOf } from "./nbl-other-state-history-read";
 import { nblOtherStateEventsInUse } from "./nbl-other-state-history-scope";
 import { stateHistoryDeemedBlocksOf } from "./nbl-other-state-history-scope";
@@ -57,7 +58,7 @@ export function buildVacantLotHouseholdPreview(asset: AssetForm, transferDate: s
     const ownership: DateInterval = { start: history.intervals[0].start, end: history.intervals[history.intervals.length - 1].end };
     return {
       scope: "bare_intervals",
-      businessDays: sumDays(vacantLotBusinessIntervals(history.intervals, { landArea, houseOwned })),
+      businessDays: sumDays(vacantLotBusinessIntervals(history.intervals, { landArea, ownershipRatio: deriveOwnershipRatio(asset), houseOwned })),
       ownershipDays: history.totalDays,
       houseOwnedDays: houseOwnedDaysIn(ownership, houseOwned),
     };

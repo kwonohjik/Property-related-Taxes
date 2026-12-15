@@ -11,6 +11,7 @@ import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { VACANT_LOT_HO } from "@/lib/tax-engine/non-business-land/other-land-vacant-lot-history";
 import { vacantLotWithinAreaLimit } from "@/lib/tax-engine/non-business-land/other-land-vacant-lot-history";
 import { parseDecimal } from "./number-parse";
+import { deriveOwnershipRatio } from "./nbl-ownership-ratio";
 import { housePriorHistoryIgnoredOf } from "./nbl-other-state-history-read";
 import { nblOtherStateEventsInUse } from "./nbl-other-state-history-scope";
 
@@ -19,5 +20,5 @@ export type VacantLotHistoryNoticeKind = "bare_only" | "area_over";
 export function vacantLotHistoryNoticeOf(asset: AssetForm, transferDate: string | undefined): VacantLotHistoryNoticeKind | null {
   if (asset.nblOtherRelatedBusinessType !== VACANT_LOT_HO || !nblOtherStateEventsInUse(asset)) return null;
   if (housePriorHistoryIgnoredOf(asset, transferDate)) return null;
-  return vacantLotWithinAreaLimit(parseDecimal(asset.acquisitionArea)) ? "bare_only" : "area_over";
+  return vacantLotWithinAreaLimit(parseDecimal(asset.acquisitionArea), deriveOwnershipRatio(asset)) ? "bare_only" : "area_over";
 }

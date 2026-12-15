@@ -189,8 +189,8 @@ export function applyStateHistory(
     ? daMokAndNaMok({ ...input, otherLand: { ...o, relatedBusinessType: "none" } }, { ...core, isBusiness: off.isBusiness }, off.trace, probe)
     : daMokAndNaMok(input, core, trace, probe);
   const ownBusinessPeriods = da.own && da.naMokTail && tail ? [...da.own, { start: tail.start, end: tail.end }] : da.own;
-  const vacantEligible = ho13 && vacantLotWithinAreaLimit(input.landArea);
-  const vacant = vacantEligible ? vacantLotBusinessIntervals(intervals, { landArea: input.landArea, houseOwned: o.householdHousePeriods }) : [];
+  const vacantEligible = ho13 && vacantLotWithinAreaLimit(input.landArea, input.ownerProfile?.ownershipRatio);
+  const vacant = vacantEligible ? vacantLotBusinessIntervals(intervals, { landArea: input.landArea, ownershipRatio: input.ownerProfile?.ownershipRatio, houseOwned: o.householdHousePeriods }) : [];
   const businessIntervals = [...stateHistoryBusinessIntervals(intervals, { isBusiness: coreIsBusiness, ownBusinessPeriods }), ...vacant];
   const r = meetsPeriodCriteria(businessIntervals, input.acquisitionDate, pjDate, "other_land", rules, input.gracePeriods);
 

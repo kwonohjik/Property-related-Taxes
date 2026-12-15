@@ -596,7 +596,7 @@ function judgeOtherLandCoreBody(
 
     appliedLaws.push(legalBasis);
 
-    const areaLimit = resolveAreaLimit(o, input.zoneType);
+    const areaLimit = resolveAreaLimit(o, input.zoneType, input.ownerProfile?.ownershipRatio);
 
     // ── §168의11⑤ 연접 다필지 취득시기순 안분 (parcels 제공 시 — 호별 기준면적 초과분을 늦은 필지부터 귀속) ──
     if (o.parcels && o.parcels.length > 0 && areaLimit !== undefined) {
