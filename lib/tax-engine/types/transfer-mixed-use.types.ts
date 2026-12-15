@@ -231,6 +231,14 @@ export interface MixedUseAssetInput extends MixedUseSaleSplitFields {
    */
   table2ResidencePeriodYears?: number;
 
+  /**
+   * 건물의 구분 — 「지방세법」 §106②1호(1동) · 2호(1구)가 정하는 **비사업용 토지의 주택부속토지 범위**(법 §104의3①5호).
+   * `"gu"` && 주거 연면적 ≥ 주택 외 연면적이면 건물 전체를 주택으로 보아 전체 토지 × 건물 전체 정착면적 한도로 배율 초과를 잰다.
+   * `"dong"`·미제공 = 종전(주택 부수토지 면적비율 안분). 영 §154③(비과세 — 「초과」)과 경계가 다르므로 `wholeBuildingDeemedHouse`와 독립이다.
+   * 판정은 사용자 선언이다(점유 독립성은 사실판단 — 자동 판정 없음). 계획서 `docs/02-design/features/mixed-use-nbl-building-unit-106-2.plan.md`.
+   */
+  buildingUnit?: "dong" | "gu";
+
   /** 수도권 여부 — 배율 판정용 (미제공 시 true로 보수 처리) */
   isMetropolitanArea?: boolean;
   /** 도시지역 용도지역 — 배율 판정용 (non-business-land ZoneType과 동일) */
@@ -922,6 +930,12 @@ export interface MixedUseCommercialPart {
    * (`exemptCommercialPartAsHouse` · 계획서 §11 Q-11 a). 장기보유특별공제는 그 상가 토지분의 종전 공제율이다.
    */
   extensionLandGain?: number;
+  /**
+   * [echo] 「지방세법」 §106②2호(1구·주거 ≥ 50%)로 상가 토지분 중 배율 초과 몫을 비사업용 토지 파트로 옮긴 양도차익(`carveCommercialLandForUnit`).
+   * `transferGain`·`landIncomeAmount`·`incomeAmount`·장특은 **옮기고 남은 값**이고, `landTransferGain`·가액·취득가 echo는 옮기기 전 총액이다(산식 표시용).
+   * 비과세 전용 `deemedHouseBy154_3Main`과 다르다 — 상가 건물·잔여 토지는 그대로 과세한다.
+   */
+  nblCarvedLandGain?: number;
   /** 상가부분 환산취득가액 */
   estimatedAcquisitionPrice: number;
   /** 상가부분 양도차익 합계 */
@@ -1022,7 +1036,13 @@ export interface MixedUseNonBusinessLandPart {
    * 단서 경로는 주택 부수토지 × 주택 정착면적, OH-17(`wholeBuildingDeemedHouse`)은 **전체 토지 × 건물 전체 정착면적**이라
    * 표시가 한 가지 문구로 고정되면 값과 어긋난다.
    */
-  excessBasis?: { landArea: number; footprintArea: number; wholeBuildingDeemedHouse: boolean };
+  excessBasis?: {
+    landArea: number;
+    footprintArea: number;
+    wholeBuildingDeemedHouse: boolean;
+    /** `"unit_gu_106_2"` = 「지방세법」 §106②2호(1구의 건물, 주거 ≥ 50%)로 건물 전체를 주택으로 본 경로 — 영 §154③이 아니다. 없으면 `wholeBuildingDeemedHouse`로 가른다. */
+    basis?: "unit_gu_106_2";
+  };
   /** OH-17 — 상가 부수토지분 양도차익 중 이 파트로 옮긴 몫(`transferGain`에 이미 포함). OH-17이 아니면 없다. */
   commercialLandTransferredGain?: number;
 }

@@ -325,7 +325,7 @@ export function buildNonBusinessStep(
   derived: ReturnType<typeof computeDerivedAreas>,
 ): MixedUseStep {
   // V10-BX09 — OH-17(§154③ 본문)은 한도가 「전체 토지 × 건물 전체 정착면적」이라 주택 부수토지·주택 정착면적을 적으면 값이 어긋난다.
-  const basis = nb.excessBasis?.wholeBuildingDeemedHouse
+  const basis = nb.excessBasis?.wholeBuildingDeemedHouse || nb.excessBasis?.basis === "unit_gu_106_2"
     ? { landLabel: "전체 토지 면적", footprintLabel: "건물 전체 정착면적", land: nb.excessBasis.landArea, footprint: nb.excessBasis.footprintArea }
     : { landLabel: "주택부수토지 면적", footprintLabel: "주택 정착면적", land: derived.residentialLandArea, footprint: derived.residentialFootprintArea };
   return {

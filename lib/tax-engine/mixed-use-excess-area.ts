@@ -11,6 +11,7 @@
  */
 import { areaTimes, judgeAreaLimit } from "./area-limit";
 import { computeDerivedAreas } from "./mixed-use-derived-areas";
+import { isNblWholeBuildingByUnit } from "./mixed-use-building-unit";
 import type { MixedMetroSource } from "./mixed-use-metro-required";
 import { getHousingMultiplier } from "./non-business-land/urban-area";
 import type { ZoneType } from "./non-business-land/types";
@@ -29,7 +30,7 @@ export function mixedExcessAreaCandidate(a: MixedMetroSource, transferDate?: Dat
   });
   const housing = judgeAreaLimit(derived.residentialLandArea, areaTimes(derived.residentialFootprintArea, multiplier)).excess;
   const whole =
-    a.residentialFloorArea > a.nonResidentialFloorArea
+    a.residentialFloorArea > a.nonResidentialFloorArea || isNblWholeBuildingByUnit(a)
       ? judgeAreaLimit(a.totalLandArea, areaTimes(a.buildingFootprintArea, multiplier)).excess
       : 0;
   return Math.max(housing, whole);
