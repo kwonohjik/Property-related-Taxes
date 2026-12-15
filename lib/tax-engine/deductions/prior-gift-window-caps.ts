@@ -14,8 +14,13 @@
  *   ① 명시 행마다 받은 공제 = 기록된 §53   (기록이 입력보다 크지 않다 — 반례 D1: 앞 자동 행이 숨은 증여 몫까지 썼거나 수수료가 섞임)
  *   ② 묶음 공제 합계 = Min(묶음 가액 합, R) (기록이 입력보다 작지 않다 — 반례 D2: 입력에 없는 증여가 한도를 씀. 그 증여는 창 안
  *      뒤 자동 행의 한도도 줄이는데 자동 행은 그것을 보지 못해, 이 행만 풀면 공제가 이중으로 풀린다)
- * 이면 그 묶음의 명시 행은 **설명되는 행**이다. 1건 묶음에서는 「기록된 §53 = Min(가액, R)」과 같다. 묶음 안 행의 관계가 다르면
- * (미성년·성년 명시 행이 같은 날) 한도가 달라 설명되지 않는 것으로 둔다.
+ * 이면 그 묶음의 명시 행은 **설명되는 행**이다. 1건 묶음에서는 「기록된 §53 = Min(가액, R)」과 같다. 명시 행만 있는 묶음에서는
+ * 판정이 입력 순서와 무관하다(기록 합 ≤ R이면 어느 순서든 각자 기록만큼 받는다). 묶음 안 행의 관계가 다르면 한도가 달라 설명되지
+ * 않는 것으로 둔다.
+ *
+ * **같은 날 자동 행이 섞인 묶음은 판정하지 않는다(종전 동작)** — 자동 행은 입력에 없는 증여가 쓴 한도까지 받아 ②를 채우고, 같은 날
+ * 자동 행의 소비가 입력 순서에 따라 갈려, 기록이 입력으로 설명되는지 가릴 수 없다(2026-12-15 4차 검증 반례 — 화면에서 순서에 따라
+ * 값이 갈리고 숨은 증여 몫이 다시 풀림). 화면은 그 명시 행을 종전처럼 규칙값으로 소비한다(`explicitRowsInMixedSameDateGroups`).
  *
  * 설명되는 행: 합산 창 안에서 상한을 지운다(입력된 창 밖 앞 증여가 쓰던 몫을 자동 행과 같이 받는다)·§58② 안분도 자동 행과 같다.
  * 전체 순차 공제는 상한 그대로 둔다 — 묶음 공제 합계가 같아(②) 뒤 행의 남은 한도가 바뀌지 않고, 묶음 안 배분은 기록대로다.
@@ -49,7 +54,22 @@ const toSequential = (r: ExplicitAwareRow): SequentialDeductionRow => ({
   ...(r.deductionCap !== undefined ? { deductionCap: r.deductionCap } : {}),
 });
 
-/** 같은 증여일 묶음(입력 순서)이 기록대로 설명되는가 — 위 ①② */
+/**
+ * 같은 증여일에 자동 행과 함께 있는 명시 행 — 판정하지 않는 묶음(위 주석). 화면은 이 행을 종전처럼 규칙값으로 소비한다.
+ * @returns 행마다 true/false (자동 행·증여일 없는 행은 false)
+ */
+export function explicitRowsInMixedSameDateGroups(
+  rows: readonly { giftDate: string; deductionCap?: number }[],
+): boolean[] {
+  return rows.map(
+    (r, i) =>
+      r.deductionCap !== undefined &&
+      Boolean(r.giftDate) &&
+      rows.some((x, j) => j !== i && x.giftDate === r.giftDate && x.deductionCap === undefined),
+  );
+}
+
+/** 같은 증여일 묶음(입력 순서, 명시 행만)이 기록대로 설명되는가 — 위 ①② */
 function isGroupExplained(full: readonly ExplicitAwareRow[], group: readonly number[], remainingBefore: number): boolean {
   if (group.some((i) => full[i].donorRelation !== full[group[0]].donorRelation)) return false;
   let available = remainingBefore;
@@ -57,9 +77,9 @@ function isGroupExplained(full: readonly ExplicitAwareRow[], group: readonly num
   let amount = 0;
   for (const i of group) {
     const r = full[i];
-    const cap = r.deductionCap === undefined ? Infinity : recordedSec53(r);
+    const cap = recordedSec53(r);
     const received = Math.max(0, Math.min(r.giftAmount, available, cap));
-    if (r.deductionCap !== undefined && received !== cap) return false; // ①
+    if (received !== cap) return false; // ①
     available -= received;
     total += received;
     amount += r.giftAmount;
@@ -83,6 +103,7 @@ export function resolveExplicitRows(full: readonly ExplicitAwareRow[]): Resolved
   });
   for (const group of groups.values()) {
     if (group.every((i) => full[i].deductionCap === undefined)) continue;
+    if (group.some((i) => full[i].deductionCap === undefined)) continue; // 자동 행이 섞인 같은 날 묶음 — 판정하지 않는다
     // 묶음 앞 남은 한도 = 묶음 첫 행(입력 순서)의 남은 한도 — 같은 날 앞 행이 없다
     if (!isGroupExplained(full, group, remaining[group[0]])) continue;
     for (const i of group) {

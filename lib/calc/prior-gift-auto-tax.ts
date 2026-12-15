@@ -19,6 +19,7 @@
 import { calcRelationDeduction } from "@/lib/tax-engine/deductions/gift-deductions";
 import { sequentialRelationDeductions } from "@/lib/tax-engine/deductions/gift-deductions";
 import { resolveExplicitRows } from "@/lib/tax-engine/deductions/prior-gift-window-caps";
+import { explicitRowsInMixedSameDateGroups } from "@/lib/tax-engine/deductions/prior-gift-window-caps";
 import type { ExplicitAwareRow, ResolvedExplicitRows } from "@/lib/tax-engine/deductions/prior-gift-window-caps";
 import { isWithinSec47Window } from "@/lib/tax-engine/gift-prior-aggregation";
 import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
@@ -294,15 +295,18 @@ export function autoComputePriorGiftTaxInList(gifts: PriorGift[], index: number,
   const donorIdx = gifts
     .map((_, i) => i)
     .filter((i) => isAggregatable(gifts[i]) && gifts[i].doneeId === target.doneeId);
-  const donorRows = donorIdx.map((i) => {
+  // 같은 날 자동 행과 함께 있는 명시 행은 종전처럼 규칙값으로 소비한다(판정할 수 없는 묶음 — `explicitRowsInMixedSameDateGroups`).
+  const mixedSameDate = explicitRowsInMixedSameDateGroups(
+    donorIdx.map((i) => ({ giftDate: gifts[i].giftDate, deductionCap: gifts[i].giftTaxBase === undefined ? undefined : 0 })),
+  );
+  const donorRows = donorIdx.map((i, pos) => {
     const g = gifts[i];
+    const explicit = g.giftTaxBase !== undefined && !mixedSameDate[pos];
     return {
       giftDate: g.giftDate,
       giftAmount: g.giftAmount,
-      donorRelation: g.giftTaxBase !== undefined ? explicitRowRelation(g, heirs) ?? relation! : relation!,
-      ...(g.giftTaxBase !== undefined
-        ? { deductionCap: Math.max(0, g.giftAmount - g.giftTaxBase), marriageBirth: g.marriageBirthDeduction }
-        : {}),
+      donorRelation: explicit ? explicitRowRelation(g, heirs) ?? relation! : relation!,
+      ...(explicit ? { deductionCap: Math.max(0, g.giftAmount - g.giftTaxBase!), marriageBirth: g.marriageBirthDeduction } : {}),
     };
   });
   const resolved = relation ? resolveExplicitRowsMemo(donorRows) : undefined;

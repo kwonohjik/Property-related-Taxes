@@ -185,15 +185,58 @@ describe("③ 본문 — 입력이 설명하지 못하는 덜 받은 공제는 �
 });
 
 describe("resolveExplicitRows — 같은 날 묶음 판정", () => {
-  it("묶음 안 행의 §53 관계가 다르면(미성년 명시 행 + 성년 추정 자동 행) 한도가 달라 설명되지 않는 것으로 둔다", () => {
+  const adult = "lineal_ascendant_adult" as const;
+  const minor = "lineal_ascendant_minor" as const;
+  const first = { giftDate: "2001-06-01", giftAmount: 15_000_000, donorRelation: adult };
+
+  it("명시 행만 있는 묶음은 기록 합이 남은 한도와 맞으면 설명된다 — 관계가 다르면(미성년·성년) 설명되지 않는다", () => {
+    const same = [
+      first,
+      { giftDate: "2008-06-01", giftAmount: 15_000_000, donorRelation: adult, deductionCap: 15_000_000 },
+      { giftDate: "2008-06-01", giftAmount: 15_000_000, donorRelation: adult, deductionCap: 0 },
+    ];
+    expect(resolveExplicitRows(same).explained).toEqual([true, true, true]);
+    const mixedRel = [same[0], same[1], { ...same[2], donorRelation: minor }];
+    expect(resolveExplicitRows(mixedRel).explained).toEqual([true, false, false]);
+  });
+
+  it("같은 날 자동 행이 섞인 묶음은 판정하지 않는다(자동 행이 숨은 증여 몫을 받아도 가릴 수 없다)", () => {
     const rows = [
-      { giftDate: "2001-06-01", giftAmount: 15_000_000, donorRelation: "lineal_ascendant_adult" as const },
-      { giftDate: "2008-06-01", giftAmount: 15_000_000, donorRelation: "lineal_ascendant_adult" as const },
-      { giftDate: "2008-06-01", giftAmount: 15_000_000, donorRelation: "lineal_ascendant_minor" as const, deductionCap: 0 },
+      first,
+      { giftDate: "2008-06-01", giftAmount: 15_000_000, donorRelation: adult },
+      { giftDate: "2008-06-01", giftAmount: 15_000_000, donorRelation: adult, deductionCap: 0 },
     ];
     expect(resolveExplicitRows(rows).explained).toEqual([true, true, false]);
-    // 같은 관계면 같은 기록이 묶음으로 설명된다(묶음 앞 남은 한도 1,500만을 자동 행이 다 받고 명시 행 0 = 기록)
-    const same = rows.map((r) => ({ ...r, donorRelation: "lineal_ascendant_adult" as const }));
-    expect(resolveExplicitRows(same).explained).toEqual([true, true, true]);
+  });
+});
+
+describe("화면 — 같은 날 자동 행과 섞인 명시 행은 종전(규칙값 소비)과 같다 (2026-12-15 4차 검증 반례)", () => {
+  const asAuto = (g: PriorGift[]) => g.map(({ giftTaxBase: _base, ...rest }) => rest as PriorGift);
+
+  it("S1: 같은 날 [3천만 명시(공제 3천만) · 3천만 자동] 뒤 2020분 — 입력 순서와 관계없이 1,524,591(자동 행과 같다)", () => {
+    const e = row("2013-09-25", 30_000_000, 1_000_000_000_000, { giftTaxBase: 0 });
+    const a = row("2013-09-25", 30_000_000, 1_000_000_000_000);
+    const t = row("2020-06-01", 1_000_000, 0);
+    expect(autoComputePriorGiftTaxInList([e, a, t], 2, [CHILD])).toBe(1_524_591);
+    expect(autoComputePriorGiftTaxInList([a, e, t], 2, [CHILD])).toBe(1_524_591);
+    expect(autoComputePriorGiftTaxInList(asAuto([e, a, t]), 2, [CHILD])).toBe(1_524_591);
+  });
+
+  it("S2: 숨은 증여가 한도를 쓴 명시 행이 같은 날 자동 행과 섞여도 공제를 다시 풀지 않는다 → 2,500,000(종전과 같다)", () => {
+    const g = [
+      row("2014-05-22", 60_000_000, 1_000_000_000_000, { giftTaxBase: 40_000_000 }),
+      row("2014-05-22", 25_000_000, 1_000_000_000_000, { giftTaxBase: 25_000_000 }),
+      row("2014-05-22", 150_000_000, 1_000_000_000_000),
+    ];
+    expect(autoComputePriorGiftTaxInList(g, 1, [CHILD])).toBe(2_500_000);
+  });
+
+  it("M2: 같은 날 [3천만 명시(공제 2,900만) · 1백만 · 1백만] — 어느 순서든 자동 행과 같다", () => {
+    const e = row("2006-06-03", 30_000_000, 1_000_000_000_000, { giftTaxBase: 1_000_000 });
+    const a1 = row("2006-06-03", 1_000_000, 1_000_000_000_000);
+    const a2 = row("2006-06-03", 1_000_000, 1_000_000_000_000);
+    for (const [list, i] of [[[e, a1, a2], 1], [[a1, e, a2], 2], [[a1, a2, e], 1]] as const) {
+      expect(autoComputePriorGiftTaxInList([...list], i, [CHILD])).toBe(autoComputePriorGiftTaxInList(asAuto([...list]), i, [CHILD]));
+    }
   });
 });
