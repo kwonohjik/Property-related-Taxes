@@ -217,8 +217,8 @@ export function validateStep2Reductions(step: number, form: TransferFormData): V
           // 축 B 지분 카드는 첫 카드 값(C9 — ④·⑤와 같은 leaf `reductionNoticeDateOf`)
           const approvalDate = r.expropriationApprovalDate || reductionNoticeDateOf(form, ai);
           if (!approvalDate) return fail(fieldError("reduction.public_expropriation.expropriationApprovalDate", "사업인정고시일을 선택하세요."));
-          if (form.transferDate && approvalDate >= form.transferDate)
-            return fail(fieldError("reduction.public_expropriation.expropriationApprovalDate", "사업인정고시일은 양도일보다 이전이어야 합니다."));
+          // 고시일이 양도일 이후여도 막지 않는다 — 조특법 §77①이 「사업인정고시일(사업인정고시일 전에 양도하는 경우에는 양도일)」로
+          //   고시 전 양도(협의매수 뒤 사업인정고시 — 집행기준 104의3-168의14-32)를 정하고, 엔진(`public-expropriation-reduction.ts`)이 둘 중 앞선 날을 쓴다.
         }
         if (r.type === "gb_designated_land") {
           // ① 매수 경로 — §17(매수대상토지)과 §20(토지등)은 대상 범위가 달라 사용자 사실 입력이 필요하다.

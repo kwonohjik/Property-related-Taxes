@@ -3,6 +3,7 @@ import { DateInput } from "@/components/ui/date-input";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { ExpropriationNoticeDateGuide } from "./ExpropriationNoticeDateGuide";
 import { normalizeBuildingCauseInputs } from "@/lib/calc/transfer-land-part-cause";
 import { preDeemedExprFacts } from "@/lib/calc/expropriation-pre-deemed-facts";
 import { isPreDeemedPerSqmStdInputActive } from "@/lib/calc/transfer-tax-validate-expropriation";
@@ -200,6 +201,8 @@ export function ExpropriationBlock({
           data-testid="expr-bond"
         />
       </div>
+
+      <ExpropriationNoticeDateGuide tone="rose" />
 
       <div className="space-y-1.5">
         <label className="block text-sm font-medium">채권 만기특약</label>

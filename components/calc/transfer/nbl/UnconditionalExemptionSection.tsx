@@ -5,6 +5,7 @@ import { DateInput } from "@/components/ui/date-input";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
+import { ExpropriationNoticeDateGuide } from "../ExpropriationNoticeDateGuide";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 import type {
   NblExemptionEval,
@@ -126,7 +127,8 @@ export function UnconditionalExemptionSection({
 
       <ToggleCard
         tone="violet"
-        title="공익사업으로 수용"
+        title="공익사업으로 협의매수·수용"
+        description="소유자가 잔여지 매수를 청구해 사업시행자가 협의매수한 토지도 해당합니다. 도시계획시설 사업시행자로 지정되지 않은 자에게 양도했거나 공익사업시행자로 지정되기 전에 양도한 토지는 해당하지 않습니다(집행기준 104의3-168의14-35·36)."
         trailing={
           <LawArticleModal
             legalBasis="소득세법시행령 §168조의14"
@@ -147,6 +149,9 @@ export function UnconditionalExemptionSection({
           <p className="mt-1 text-micro text-muted-foreground">
             양도 정보에서 공익수용을 입력한 경우 그 사업인정고시일이 자동 반영 · 다르면 직접 수정
           </p>
+          <div className="mt-2">
+            <ExpropriationNoticeDateGuide tone="violet" />
+          </div>
         </div>
         <ExemptionStatusBadge status={status.perToggle.publicExpropriation} />
       </ToggleCard>
