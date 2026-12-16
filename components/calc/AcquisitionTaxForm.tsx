@@ -355,6 +355,7 @@ export function AcquisitionTaxForm() {
                 result={result}
                 isRegulatedArea={form.isRegulatedArea}
                 isCorporation={isCorporation}
+                isIndividual={isIndividual}
                 onGoToStep={handleStepJump}
                 installmentRows={form.installments?.map((r) => ({ label: r.label, paymentDate: r.paymentDate, amount: r.amount }))}
                 savedId={autoSave.savedId ?? undefined}
@@ -422,6 +423,7 @@ export function AcquisitionTaxForm() {
                 result={result}
                 isRegulatedArea={form.isRegulatedArea}
                 isCorporation={isCorporation}
+                isIndividual={isIndividual}
                 onGoToStep={handleStepJump}
                 installmentRows={form.installments?.map((r) => ({ label: r.label, paymentDate: r.paymentDate, amount: r.amount }))}
                 savedId={autoSave.savedId ?? undefined}

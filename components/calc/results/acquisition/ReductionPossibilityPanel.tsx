@@ -15,6 +15,8 @@ import type { AcquisitionTaxResult } from "@/lib/tax-engine/types/acquisition.ty
 
 interface Props {
   result: AcquisitionTaxResult;
+  /** 개인 취득자 — 생애최초 감면(지방세특례제한법 §36의3)은 개인만 신청할 수 있다(Step5 감면 칸과 같은 조건) */
+  isIndividual?: boolean;
   /** 단계로 이동하는 콜백 (0-based index) */
   onGoToStep?: (step: number) => void;
 }
@@ -27,12 +29,13 @@ interface PossibleItem {
   badge?: string;
 }
 
-export function ReductionPossibilityPanel({ result, onGoToStep }: Props) {
+export function ReductionPossibilityPanel({ result, isIndividual = true, onGoToStep }: Props) {
   const items: PossibleItem[] = [];
 
   // 생애최초 감면 미적용 (주택 유상취득이고 감면 미적용 시) — §36의3 연혁 구간은 엔진 단일 소스
   const firstHomeRegime = resolveFirstHomeRegime(result.acquisitionDate);
   if (
+    isIndividual &&
     result.propertyType === "housing" &&
     result.acquisitionCause === "purchase" &&
     result.reductionType !== "first_home" &&

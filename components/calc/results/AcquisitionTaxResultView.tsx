@@ -341,6 +341,8 @@ interface Props {
   /** 원본 폼 데이터 (시뮬레이션 표용) */
   isRegulatedArea?: boolean;
   isCorporation?: boolean;
+  /** 개인 취득자 — 생애최초 감면 제안은 개인만(Step5 감면 칸과 같은 조건). 생략하면 개인으로 본다 */
+  isIndividual?: boolean;
   /** 해당 단계로 이동 (감면 가능성 패널 클릭용) */
   onGoToStep?: (step: number) => void;
   /** 연부취득 폼 회차 데이터 (엔진 결과에 amount 없을 경우 보충용) */
@@ -353,7 +355,7 @@ interface Props {
   savedId?: string;
 }
 
-export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCorporation = false, onGoToStep, installmentRows }: Props) {
+export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCorporation = false, isIndividual = true, onGoToStep, installmentRows }: Props) {
   const [showSteps, setShowSteps] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [selectedPrintIds, setSelectedPrintIds] = useState<Set<string>>(
@@ -614,7 +616,7 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
               isShareBasis={result.housingShareRateBasis !== undefined}
             />
           )}
-          <ReductionPossibilityPanel result={result} onGoToStep={onGoToStep} />
+          <ReductionPossibilityPanel result={result} isIndividual={isIndividual} onGoToStep={onGoToStep} />
         </PrintSection>
       )}
 

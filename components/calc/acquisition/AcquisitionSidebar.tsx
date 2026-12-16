@@ -26,6 +26,10 @@ import { isPre16855MidBracket } from "@/lib/tax-engine/acquisition-housing-rate-
 import { effectiveSaleContractDate } from "@/lib/calc/acquisition-sale-contract-transition";
 import { isPre16855ContractDate } from "@/lib/calc/acquisition-sale-contract-transition";
 import { ACQUISITION_CONST } from "@/lib/tax-engine/legal-codes";
+import { isExemptFromSurcharge_LowValue } from "@/lib/tax-engine/acquisition-surcharge/exclusion";
+import { assessUnsoldApt17hoExclusion } from "@/lib/tax-engine/acquisition-surcharge/exclusion";
+import { assessAcquiredHouseExclusion } from "@/lib/tax-engine/acquisition-surcharge/acquired-house-exclusion";
+import { isAcquiredHouseExclusionCause } from "@/lib/tax-engine/acquisition-surcharge/acquired-house-exclusion";
 import type { PropertyObjectType, AcquisitionCause } from "@/lib/tax-engine/types/acquisition.types";
 import type { FormState } from "./shared";
 import { STEPS, isDeemedAcquisitionCause, validateStep } from "./shared";
@@ -85,6 +89,44 @@ function isPre16855HousingRateForm(form: FormState, rateBasisValue: number): boo
   );
 }
 
+/**
+ * 시행령 §28의2 중과 제외 주택 여부 — 엔진 판정 함수(1호 저가·17호 미분양·2~16·18호 선택)를 ④와 같은 입력으로 부른다.
+ * 취득일을 모르면 판정하지 않는다(엔진은 오늘 날짜로 대신하지만 예상 세율은 입력 전 값을 단정하지 않는다).
+ */
+function isSection28_2Excluded(form: FormState, acqValue: number): boolean {
+  if (!isAcquiredHouseExclusionCause(form.acquisitionCause)) return false;
+  const date = formAcquisitionDate(form);
+  if (!date) return false;
+  const area = parseFloat(form.areaSqm);
+  const areaSqm = Number.isFinite(area) && area > 0 ? area : undefined;
+  const wholeStd = parseAmount(form.wholeHouseStandardValue) || undefined;
+  if (wholeStd && isExemptFromSurcharge_LowValue(wholeStd, form.isMetropolitanRegion, form.isUrbanRegenerationArea, date)) {
+    return true;
+  }
+  if (
+    assessUnsoldApt17hoExclusion({
+      isUnsoldApt: form.isHansiBenefitUnsoldApt,
+      acquisitionCause: form.acquisitionCause,
+      acquisitionDate: date,
+      areaSqm,
+      acquisitionValue: acqValue,
+      isMetropolitanRegion: form.isMetropolitanRegion,
+    }).excluded
+  ) {
+    return true;
+  }
+  if (!form.acquiredHouseExclusion) return false;
+  return assessAcquiredHouseExclusion({
+    code: form.acquiredHouseExclusion,
+    acquisitionCause: form.acquisitionCause,
+    acquisitionDate: date,
+    areaSqm,
+    isMetropolitanRegion: form.isMetropolitanRegion,
+    wholeStdValue: wholeStd ?? (parseAmount(form.standardValue) || undefined),
+    specialRateType: form.specialRateType || undefined,
+  }).excluded;
+}
+
 /** 주택 유상취득 예상 세율 라벨 — 중과 임계·선형보간 모두 엔진 값 사용 */
 function estimateHousingRateLabel(
   acqValue: number,
@@ -92,7 +134,11 @@ function estimateHousingRateLabel(
   regulated: boolean,
   isCorp: boolean,
   pre16855 = false,
+  surchargeExcluded = false,
 ): string {
+  if (surchargeExcluded) {
+    return `${estimateHousingRateLabel(acqValue, 1, false, false, pre16855)} (중과 제외 §28의2)`;
+  }
   if (isCorp) return `${pct(SURCHARGE_RATES.CORP)} (법인 중과)`;
   if (regulated && houseCount >= 3) return `${pct(SURCHARGE_RATES.MULTI_HOUSE_12)} (조정 3주택+)`;
   if (regulated && houseCount === 2) return `${pct(SURCHARGE_RATES.MULTI_HOUSE_8)} (조정 2주택)`;
@@ -305,6 +351,7 @@ export function computeAcquisitionSummary(form: FormState): AcquisitionSummary {
             form.isRegulatedArea,
             isCorporateHouseAcquirer(form.acquiredBy),
             isPre16855HousingRateForm(form, housingRateBasisOf(form, acqValue)),
+            isSection28_2Excluded(form, acqValue),
           );
     } else {
       estimatedBaseRate = estimateNonHousingRateLabel(form, acqValue ?? 0);
@@ -349,6 +396,7 @@ export function computeAcquisitionSummary(form: FormState): AcquisitionSummary {
           form.isRegulatedArea,
           isCorporateHouseAcquirer(form.acquiredBy),
           isPre16855HousingRateForm(form, housingRateBasisOf(form, acqValue)),
+          isSection28_2Excluded(form, acqValue),
         );
   } else {
     estimatedBaseRate = estimateNonHousingRateLabel(form, acqValue ?? 0);
