@@ -402,6 +402,8 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
     firstHomeIncomeWithin70M: input.firstHomeIncomeWithin70M,
     isSmallHouseFirstHome: input.isSmallHouseFirstHome,
     isDepopulationAreaFirstHome: input.isDepopulationAreaFirstHome,
+    acquisitionOwnershipShare: input.acquisitionOwnershipShare,
+    firstHomeCoAcquirersReduction: input.firstHomeCoAcquirersReduction,
     // [P1-0] 별장 폐지 판단용 잔금일
     balanceDate: input.balancePaymentDate,
     // §28의2 1호 저가주택 한도 연혁(대통령령 제35477호 부칙 제2조) — 취득하는 주택의 §20 취득일

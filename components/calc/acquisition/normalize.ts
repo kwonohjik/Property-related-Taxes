@@ -162,6 +162,9 @@ export function normalizeAcquisitionForm(
     isDepopulationAreaFirstHome: typeof legacy.isDepopulationAreaFirstHome === "boolean"
       ? (legacy.isDepopulationAreaFirstHome as boolean)
       : INITIAL_FORM.isDepopulationAreaFirstHome,
+    firstHomeCoAcquirersReduction: typeof legacy.firstHomeCoAcquirersReduction === "string"
+      ? legacy.firstHomeCoAcquirersReduction
+      : INITIAL_FORM.firstHomeCoAcquirersReduction,
     firstHomeIncomeWithin70M: typeof legacy.firstHomeIncomeWithin70M === "boolean"
       ? (legacy.firstHomeIncomeWithin70M as boolean)
       : INITIAL_FORM.firstHomeIncomeWithin70M,

@@ -357,6 +357,11 @@ export interface AcquisitionTaxInput {
    * 생애최초 인구감소지역 주택 (지방세특례제한법 §36의3①1호 라목 · 2026.1.1. 이후 취득) — 면적·가액 요건 없이 300만원
    */
   isDepopulationAreaFirstHome?: boolean;
+  /**
+   * §36의3② 같은 주택을 함께 취득한 다른 사람이 받는 생애최초 감면액 합계(원, 없으면 0).
+   * 지분 취득(acquisitionOwnershipShare < 1)이고 한도 구간(2022.6.21.~)이면 필요 — 미입력은 감면하지 않는다.
+   */
+  firstHomeCoAcquirersReduction?: number;
 
   // ─── [P1] 다주택·중과 정밀화 ───
   /** [P1-4] 정비구역(재개발·재건축·소규모정비) 소재 여부 — 1억/2억 이하 중과 배제 시 제외 */

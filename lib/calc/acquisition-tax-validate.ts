@@ -25,6 +25,7 @@ import { formReportedPrice } from "@/lib/calc/acquisition-form-price";
 import { smallHouseRequirementIssue } from "@/lib/tax-engine/acquisition-first-home-era";
 import { smallHouseIssueMessage } from "@/lib/tax-engine/acquisition-first-home-era";
 import { isSmallHouseCheckApplicable } from "@/lib/tax-engine/acquisition-first-home-era";
+import { resolveFirstHomeRegime } from "@/lib/tax-engine/acquisition-first-home-era";
 import { formAcquisitionDate } from "@/lib/calc/acquisition-form-date";
 import { format } from "@/lib/tax-engine/utc-date";
 import { localTodayAsUtc } from "@/lib/tax-engine/utc-date";
@@ -79,6 +80,17 @@ export function validateAcquisitionCrossFields(
       isMetropolitanRegion: form.isMetropolitanRegion,
     });
     if (small) return smallHouseIssueMessage(small, form.isMetropolitanRegion);
+  }
+
+  // ── step 5 (감면) — 생애최초 지분 취득(지특법 §36의3②): 공동취득 총 감면액 한도는 다른 공동취득자 감면액 없이 정할 수 없다 ──
+  // 한도가 있는 구간(2022.6.21. 이후 취득 · 감면 기한 안)만 — 엔진(`acquisition-surcharge` calcFirstHomeReduction)과 같은 술어.
+  if (step === 5 && form.propertyType === "housing" && form.acquiredBy === "individual" && form.isFirstHome) {
+    const share = parseFloat(form.acquisitionOwnershipShare);
+    const regime = resolveFirstHomeRegime(formAcquisitionDate(form) ?? format(localTodayAsUtc(), "yyyy-MM-dd"));
+    const capped = regime !== "pre_19232" && regime !== "before_36_3" && regime !== "sunset";
+    if (capped && share < 1 && !form.firstHomeCoAcquirersReduction.trim()) {
+      return "생애최초 감면 — 지분 취득이면 같은 주택을 함께 취득한 다른 사람이 받는 생애최초 감면액 합계를 입력하세요 (없으면 0, 지방세특례제한법 §36의3②)";
+    }
   }
 
   // ── step 5 (감면) — 출산·양육(지특법 §36의5①): 출산일 없이는 기간 요건을 판정할 수 없다 (⑫와 같은 술어) ──

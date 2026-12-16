@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
+import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { TaxHelp } from "@/components/calc/inputs/TaxHelp";
 import { formAcquisitionDate } from "@/lib/calc/acquisition-form-date";
@@ -309,6 +310,16 @@ export function Step5({
             checked={form.coOwnersAllInHousehold}
             onCheckedChange={(v) => set("coOwnersAllInHousehold", v)}
           />
+          {/* §36의3② 공동취득 총 감면액 한도 — 생애최초 감면을 신청하고 한도가 있는 구간(2022.6.21.~)일 때만 */}
+          {isIndividual && form.isFirstHome && firstHomeRegime !== "pre_19232" && !firstHomeUnavailable && (
+            <CurrencyInput
+              label="함께 취득한 다른 사람이 받는 생애최초 감면액 합계"
+              value={form.firstHomeCoAcquirersReduction}
+              onChange={(v) => set("firstHomeCoAcquirersReduction", v)}
+              placeholder="다른 공동취득자 감면액"
+              hint={`2인 이상이 공동으로 주택을 취득하면 그 주택의 생애최초 총 감면액은 ${smallTierInForce || depopTierInForce ? "300만원(소형·인구감소지역 주택) 또는 " : ""}200만원 이하입니다 — 이 금액을 빼고 남은 한도까지만 감면합니다. 다른 사람이 감면을 받지 않거나 혼자 지분을 취득했으면 0 (${ACQUISITION.FIRST_HOME_JOINT_CAP})`}
+            />
+          )}
         </ToggleCard>
       )}
 

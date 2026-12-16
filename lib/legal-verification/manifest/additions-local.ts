@@ -362,6 +362,12 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    /** acquisition.ts `FIRST_HOME_JOINT_CAP` — 공동취득 총 감면액 한도(현행 실독 2026-12-16) */
+    id: "ACQUISITION.FIRST_HOME_JOINT_CAP",
+    citation: "지방세특례제한법 §36의3②",
+    keywords: ["2인 이상이 공동으로 주택을 취득하는 경우에는 해당 주택에 대한 제1항제1호에 따른 총 감면액은 300만원 이하로 하고"],
+  },
+  {
     /** acquisition.ts `SELF_CULTIVATION_CRITERIA` — 자경농민·경감 기준(2026.12.3. 시행본 실독 2026-12-16) */
     id: "ACQUISITION.SELF_CULTIVATION_CRITERIA",
     citation: "지방세특례제한법 시행령 §3",

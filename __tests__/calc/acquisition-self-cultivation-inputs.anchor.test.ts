@@ -75,3 +75,28 @@ describe("③ 복원 — 옛 저장본엔 새 칸이 없다", () => {
     expect(f.existingFarmlandArea).toBe("");
   });
 });
+
+describe("생애최초 지분 취득 §36의3② — ④ 변환 · ⑧ 검증", () => {
+  const fh = (p: Partial<FormState> = {}): FormState => ({
+    ...INITIAL_FORM,
+    propertyType: "housing",
+    acquisitionCause: "purchase",
+    acquiredBy: "individual",
+    reportedPrice: "250000000",
+    balancePaymentDate: "2026-03-01",
+    isFirstHome: true,
+    acquisitionOwnershipShare: "0.5",
+    ...p,
+  });
+  it("④ 0원도 싣는다 · 단독 취득이면 싣지 않는다", () => {
+    expect(buildAcquisitionTaxBody(fh({ firstHomeCoAcquirersReduction: "0" })).firstHomeCoAcquirersReduction).toBe(0);
+    expect(buildAcquisitionTaxBody(fh({ firstHomeCoAcquirersReduction: "1,250,000" })).firstHomeCoAcquirersReduction).toBe(1_250_000);
+    expect(buildAcquisitionTaxBody(fh({ acquisitionOwnershipShare: "1", firstHomeCoAcquirersReduction: "0" })).firstHomeCoAcquirersReduction).toBeUndefined();
+  });
+  it("⑧ 지분 취득 + 미입력 → 막힘 · 단독·종전 구간은 막지 않음", () => {
+    expect(validateStep(5, fh())).toMatch(/함께 취득한 다른 사람이 받는 생애최초 감면액/);
+    expect(validateStep(5, fh({ firstHomeCoAcquirersReduction: "0" }))).toBeNull();
+    expect(validateStep(5, fh({ acquisitionOwnershipShare: "1" }))).toBeNull();
+    expect(validateStep(5, fh({ balancePaymentDate: "2022-06-20" }))).toBeNull();
+  });
+});
