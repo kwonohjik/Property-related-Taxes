@@ -179,7 +179,7 @@ export function Step5RentalBusiness({ form, set }: Props) {
               <DecimalInput value={form.areaSqm} onChange={(v) => set("areaSqm", v)} unit="㎡" />
             )}
             <p className={hintCls}>
-              {isLand ? "토지는 건축할 공동주택의 전용면적 기준으로 감면율을 판정합니다 — 해석례가 없어 확인 필요" : "60㎡ 이하 면제 · 60㎡ 초과 85㎡ 이하 장기임대 경감 · 85㎡ 초과 제외"}
+              {isLand ? "토지는 건축할 임대형기숙사·공동주택의 전용면적으로 감면율을 판정합니다 — 2025.1.1. 이후 취득은 §31의3① 문언, 그 전 취득은 확인 필요" : "60㎡ 이하 면제 · 60㎡ 초과 85㎡ 이하 장기임대 경감 · 85㎡ 초과 제외"}
             </p>
           </div>
         )}
@@ -202,7 +202,7 @@ export function Step5RentalBusiness({ form, set }: Props) {
             tone="violet"
             size="sm"
             title="장기임대주택 20호 이상 취득·보유"
-            description="전용면적 60㎡ 초과 85㎡ 이하 — 해당 주택을 포함해 20호 이상을 취득하거나 보유한 경우(합산). 선택하지 않으면 감면하지 않습니다"
+            description="전용면적 60㎡ 초과 85㎡ 이하 — 한 번에 20호 이상 취득하거나, 20호 이상 보유 중 추가 취득한 경우. 추가 취득으로 20호 이상이 되었으면 이 주택이 20호째 이후일 때만 선택합니다. 선택하지 않으면 감면하지 않습니다"
             checked={form.rentalLongTerm20Units}
             onCheckedChange={(v) => set("rentalLongTerm20Units", v)}
           />

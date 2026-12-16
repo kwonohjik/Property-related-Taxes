@@ -68,7 +68,15 @@ describe("토지 (① 가목) — 2022.1.1. 이후 취득", () => {
     const r = land("2025-06-10", "2025-08-01", "2025-07-01");
     expect(r.acquisitionTax).toBe(8_000_000);
     expect(r.reductionAmount).toBe(6_800_000);
-    expect(r.warnings.join(" ")).toContain("건축할 공동주택의 전용면적");
+    // V-5 — §31의3①1호 가목 「…을 건축하기 위하여 토지를 취득하는 경우」 문언 근거
+    expect(r.warnings.join(" ")).toContain("§31의3①1호 가목");
+    expect(r.warnings.join(" ")).not.toContain("§31①은 토지의 감면율을 따로 정하지 않아");
+  });
+  it("2023-06 취득(§31①) 토지 → 감면 + §31①은 토지 감면율 규정 없음 확인 필요 고지", () => {
+    const r = land("2023-06-10", "2023-08-01", "2023-07-01");
+    expect(r.reductionAmount).toBe(6_800_000);
+    expect(r.warnings.join(" ")).toContain("§31①은 토지의 감면율을 따로 정하지 않아 확인 필요");
+    expect(r.warnings.join(" ")).toContain("2024지2062");
   });
   it("#18 2021-12-31 취득 → 2022.1.1. 전 토지 → 0 + 확인 필요", () => {
     const r = land("2021-12-31", "2022-01-20", "2022-01-10");
@@ -144,19 +152,26 @@ describe("등록 기한 · 주택거래신고지역 · 일몰", () => {
   });
 });
 
-describe("농특세 비과세 시점 (농특세령 §4⑦5호 — §31의3 2025.2.28. 추가)", () => {
-  it("2025-01-15 취득 · 국민주택규모 이하 주택(55㎡) → 농특세 비과세(§4 9호) → 감면분 농특세 0", () => {
+describe("농특세 비과세 시점 (농특세령 §4⑦5호 — §31의3 추가 영 제35360호 부칙 제2조③: 2025.1.1. 감면분부터)", () => {
+  it("2025-01-15 취득 · 국민주택규모 이하 주택(55㎡) → 감면분 농특세 0", () => {
     const r = rentalBuy(150_000_000, "2025-01-15");
     expect(r.ruralSpecialTaxOnReduction ?? 0).toBe(0);
   });
-  it("2025-01-15 취득 · 오피스텔(주택 아님) 감면 6,800,000 → 감면분 20% 부과 + 확인 필요", () => {
-    // 오피스텔은 주택이 아니라 국민주택규모 판정 불성립 → 6,800,000 × 20% = 1,360,000
+  it("2025-01-15 취득 · 오피스텔(주택 아님) → 부칙 소급으로 감면분 농특세 비과세 · 근거 §4⑦5호", () => {
+    // 영 제35360호(2025.2.28.) 부칙 제2조③ — 법률 제20632호 시행(2025.1.1.) 이후 감면분부터 적용 → 2025.1.1.~2.27. 공백 없음
     const r = rentalBuy(200_000_000, "2025-01-15", { propertyType: "building", areaSqm: 50, rentalUnitKind: "officetel" });
-    expect(r.ruralSpecialTaxOnReduction).toBe(1_360_000);
-    expect(r.warnings.join(" ")).toContain("확인 필요");
+    expect(r.reductionAmount).toBe(6_800_000);
+    expect(r.ruralSpecialTaxOnReduction ?? 0).toBe(0);
+    expect(r.legalBasis).toContain("농어촌특별세법 시행령 §4⑦5호");
+    expect(r.warnings.join(" ")).not.toContain("감면분 농어촌특별세 부과");
   });
-  it("2025-02-28 취득은 §31의3 등재 후 → 감면분 농특세 비과세", () => {
+  it("2025-02-28 취득 · 오피스텔 → 감면분 농특세 비과세", () => {
     const r = rentalBuy(200_000_000, "2025-02-28", { propertyType: "building", areaSqm: 50, rentalUnitKind: "officetel" });
+    expect(r.ruralSpecialTaxOnReduction ?? 0).toBe(0);
+  });
+  it("2024-06-15 취득(§31②) · 오피스텔 → 감면분 농특세 비과세", () => {
+    const r = rentalBuy(200_000_000, "2024-06-15", { propertyType: "building", areaSqm: 50, rentalUnitKind: "officetel" });
+    expect(r.reductionAmount).toBeGreaterThan(0);
     expect(r.ruralSpecialTaxOnReduction ?? 0).toBe(0);
   });
 });

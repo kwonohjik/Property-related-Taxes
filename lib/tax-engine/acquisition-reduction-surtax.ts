@@ -10,7 +10,7 @@
  *
  * 원 미만: 교육세 감면액을 절사하고 남은 금액 = 교육세 − 감면액 — 본세 감면(§6① 50% 경감액 절사)과 같은 방식.
  */
-import { ACQUISITION, ACQUISITION_CONST, ACQUISITION_RENTAL, ACQUISITION_RENTAL_CONST } from "./legal-codes";
+import { ACQUISITION, ACQUISITION_CONST, ACQUISITION_RENTAL } from "./legal-codes";
 import { applyRate } from "./tax-utils";
 import { safeMultiplyThenDivide } from "./tax-utils";
 import { isNationalHousingScale } from "./acquisition-tax-rate";
@@ -55,8 +55,6 @@ export function computeReductionSurtax(args: {
   firstHome?: { regime: FirstHomeRegime; acquisitionValue: number; maxReductionAmount?: number };
   /** 출산·양육(§36의5)·전세사기(§36의4) — 같은 정액 공제 규칙(한도)을 6호 과세표준에 다시 적용 (결정 Q-2 (가)) */
   fixedDeductionCap?: number;
-  /** 민간임대사업자(§31·§31의3) — 감면분 농특세 비과세 시점 판정(2025.2.28. 전 §31의3 목록 미등재) */
-  acquisitionDate?: string;
 }): ReductionSurtaxResult {
   const none: ReductionSurtaxResult = {
     localEducationTaxReduction: 0, ruralSpecialTaxOnReduction: 0, ruralSpecialTaxReduction: 0, warnings: [], legalBasis: [],
@@ -78,19 +76,10 @@ export function computeReductionSurtax(args: {
   let ruralSpecialTaxOnReduction = 0;
   if (args.reductionType === "self_cultivation") {
     legalBasis.push(ACQUISITION.RURAL_EXEMPT_FARMLAND);
-  } else if (args.reductionType === "private_rental" && args.acquisitionDate !== undefined) {
-    // 농특세령 §4⑦5호 — §31①② · §31의3①②(2025.2.28. 추가). 그 사이(2025.1.1.~2.27.)는 목록에 없어
-    // 서민주택(§4 9호)이 아니면 감면분 농특세를 부과한다(영 부칙 소급 여부는 확인 필요 — 계획서 V-3).
-    const d = args.acquisitionDate;
-    const inGap = d >= ACQUISITION_RENTAL_CONST.SECTION_31_3_FROM && d < ACQUISITION_RENTAL_CONST.RURAL_EXEMPT_31_3_FROM;
-    if (inGap && !isNationalHousingScale(args)) {
-      ruralSpecialTaxOnReduction = applyRate(args.reductionAmount, ACQUISITION_CONST.RURAL_ON_REDUCTION_RATE);
-      legalBasis.push(ACQUISITION.RURAL_ON_REDUCTION);
-      warnings.push("감면분 농어촌특별세 부과(확인 필요) — 취득일이 농어촌특별세법 시행령 §4⑦5호에 §31의3①②가 추가되기(2025.2.28.) 전이라 비과세 목록에 없습니다. 영 부칙의 소급 적용 여부는 확인이 필요합니다.");
-    } else {
-      // §31①(~③)은 2011.1.1.(당시 ⑥5호)·2018.3.27.·2024.2.29. 시행본 모두 등재 확인
-      legalBasis.push(inGap ? ACQUISITION.RURAL_EXEMPT_SEOMIN_REDUCTION : ACQUISITION_RENTAL.RURAL_EXEMPT_RENTAL);
-    }
+  } else if (args.reductionType === "private_rental") {
+    // 농특세령 §4⑦5호 — §31①②(2011.1.1.(당시 ⑥5호)·2018.3.27.·2024.2.29. 시행본 등재 확인) · §31의3①②(영 제35360호 추가).
+    // 영 제35360호 부칙 제2조③: 법률 제20632호(2025.1.1. 시행) 시행 이후 감면분부터 적용 → 공백 없음(계획서 V-3 해소)
+    legalBasis.push(ACQUISITION_RENTAL.RURAL_EXEMPT_RENTAL);
   } else if (isNationalHousingScale(args)) {
     legalBasis.push(ACQUISITION.RURAL_EXEMPT_SEOMIN_REDUCTION);
   } else {

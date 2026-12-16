@@ -74,6 +74,8 @@ describe("전용면적 · 장기임대 20호", () => {
     expect(r.privateRentalDetail?.tier).toBe("half");
     expect(r.privateRentalDetail?.minTaxApplied).toBe(false);
     expect(r.localEducationTaxReduction).toBe(150_000);
+    // V-6 — 「추가로 취득한 결과로 20호 이상을 보유하게 되었을 때에는 그 20호부터 초과분까지를 포함」
+    expect(r.warnings.join(" ")).toContain("20호째부터 초과분까지만 경감 대상");
   });
 
   it("#10 70㎡ 20호 미만 → 0", () => {

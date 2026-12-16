@@ -567,6 +567,9 @@ export const COMMON_ADDITIONS: VerificationRule[] = [
       "제95조의2, 제98조의3, 제98조의5, 제99조의9",
       // ⑤ 법 §4 9호·11호 서민주택 = 국민주택 규모 (ACQUISITION.RURAL_RURAL_REGION_EXEMPT)
       "「주택법」 제2조제6호에 따른 국민주택 규모",
+      // ⑦5호 민간임대사업자 취득세 감면분 비과세 (ACQUISITION_RENTAL.RURAL_EXEMPT_RENTAL) — §31의3은 영 제35360호(2025.2.28.)
+      // 추가 · 부칙 제2조③으로 법률 제20632호 시행(2025.1.1.) 이후 감면분부터 적용. 현행 본문 KoreanLaw 실독 2026-12-17
+      "제31조제1항ㆍ제2항, 제31조의3제1항ㆍ제2항",
     ],
     keywordMode: "ALL",
   },
