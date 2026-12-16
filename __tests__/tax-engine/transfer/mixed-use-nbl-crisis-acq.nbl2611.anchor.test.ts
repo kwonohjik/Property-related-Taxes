@@ -159,12 +159,12 @@ describe("NBL2611-V4-BX04·BX05 — 상가 부수토지 판정 한계 고지 (�
     expect(w).toMatch(/확인 필요/);
   });
 
-  it("OH-17 1동은 비과세 한도 축이 겹쳐 판정하지 않는다(계획서 Q-C 보류) — «기준면적을 판정하지 않습니다» 고지(BX04)가 남는다 — 바닥면적 필요 명시", () => {
+  it("OH-17 1동도 판정한다(PR-A3 · 계획서 Q-C ⓐ) — 미판정 고지(BX04)가 없고 판정 고지가 나온다(시드 바닥면적은 한도 안 — 세액 불변)", () => {
     const r = calcMixedUseTransferTax(1_000_000_000, TD, asset("2021-06-01", { buildingUnit: "dong" }), rates);
-    const w = r.warnings.find((x) => /기준면적을 판정하지 않습니다/.test(x));
+    expect(r.warnings.some((x) => /기준면적을 판정하지 않습니다/.test(x))).toBe(false);
+    const w = r.warnings.find((x) => /바닥면적 기준/.test(x));
     expect(w).toBeDefined();
     expect(w).toMatch(/지방세법 시행령」 제101조 제1항 제2호·제2항/);
-    expect(w).toMatch(/바닥면적/);
     expect(w).toMatch(/확인 필요/);
   });
 });

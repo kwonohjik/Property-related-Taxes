@@ -948,6 +948,8 @@ export interface MixedUseCommercialPart {
   /**
    * [echo] OH-17(비과세) · 1동(「지방세법」 §106②1호) — 상가 토지분 중 **비과세 한도(건물 전체 정착면적 × 배율, 소득세법 §89①3호)를 넘는 몫**. 한도 밖이라 과세하되 «주택 부속토지»가 아니므로
    * 비사업용 토지가 아니다(+10%p 없음) — 상가 토지로 일반 과세하고 장특은 상가 토지 종전 공제율이다(`landIncomeAmount`·`incomeAmount`·장특에 포함). 비사업용 파트로 옮기지 않는다.
+   * 상가 부수토지 기준면적(「지방세법 시행령」 §101①2호·②)을 판정했으면 그 기준도 넘는 몫은 비사업용 파트로 옮기고(`nonBusinessLandPart.commercialSite.oh17Dong`) **남은 몫만** 싣는다 —
+   * 남은 몫이 0이면 없다(PR-A3 · 계획서 Q-C ⓐ).
    */
   limitExcessTaxableLandGain?: number;
   /** 상가부분 환산취득가액 */
@@ -1076,6 +1078,12 @@ export interface MixedUseNonBusinessLandPart {
     unapprovedBuilding: boolean;
     /** 상가 토지분 양도차익 중 이 파트로 옮긴 몫 */
     carvedGain: number;
+    /**
+     * OH-17 · 1동(비과세 성립 · 12억 이하 · 주거 > 비주거)에서만 있다 — 비과세 한도(건물 정착면적 × 주택 배율, 소득세법 §89①3호) 밖의 상가 토지분 중
+     * 기준면적(§101①2호·②)도 넘는 몫만 옮긴다(계획서 Q-C ⓐ — 비과세 몫을 기준면적 안쪽에 먼저 둔다).
+     * `limitExcessRatio` = 상가 토지분 중 비과세 한도 초과 비율 · `appliedRatio` = 실제로 옮긴 비율 = min(`limitExcessRatio`, `nonBusinessRatio`).
+     */
+    oh17Dong?: { limitExcessRatio: number; appliedRatio: number };
   };
 }
 

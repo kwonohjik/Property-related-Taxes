@@ -188,8 +188,8 @@ describe("판정 경로·가드", () => {
     expect(r.total.transferTax).toBe(run(o).total.transferTax);
   });
 
-  it("1구(주거 ≥ 50%)·OH-17(비과세 · 주거 > 비주거)은 판정하지 않는다 — 입력이 있어도 없을 때와 같다", () => {
-    for (const o of [{ buildingUnit: "gu" as const }, { isOneHouseExempt: true }]) {
+  it("1구(주거 ≥ 50%)·OH-17(비과세 · 주거 > 비주거) 1구는 판정하지 않는다 — 입력이 있어도 없을 때와 같다 (OH-17 1동은 PR-A3에서 판정 — `mixed-use-commercial-site-oh17-dong.anchor.test.ts`)", () => {
+    for (const o of [{ buildingUnit: "gu" as const }, { isOneHouseExempt: true, buildingUnit: "gu" as const }]) {
       const withInput = run({ ...o, commercialBuildingBaseArea: 100 });
       const without = run(o);
       expect(withInput.total.transferTax).toBe(without.total.transferTax);

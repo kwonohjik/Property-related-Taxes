@@ -353,6 +353,15 @@ export function buildNonBusinessStep(
               { label: `상가 부수토지 면적 ${nb.commercialSite.landArea.toFixed(2)} ㎡ 중 기준면적 초과`, value: `${nb.commercialSite.excessArea.toFixed(2)} ㎡` },
             ]
         : []),
+      // OH-17 · 1동(PR-A3) — 비과세 한도 초과분과 기준면적 초과분 중 작은 쪽만 비사업용(계획서 Q-C ⓐ · 확인 필요)
+      ...(nb.commercialSite?.oh17Dong
+        ? [
+            {
+              label: `상가 부수토지 중 비과세 한도 초과 비율 ${pctText(nb.commercialSite.oh17Dong.limitExcessRatio)} · 기준면적 초과 비율 ${pctText(nb.commercialSite.nonBusinessRatio)} 중 작은 쪽을 비사업용으로 봄 (확인 필요)`,
+              value: pctText(nb.commercialSite.oh17Dong.appliedRatio),
+            },
+          ]
+        : []),
       { label: "비사업용 양도차익", value: nb.transferGain },
       { label: `장기보유공제 (표1, ${(nb.longTermDeductionRate * 100).toFixed(0)}%)`, value: nb.longTermDeductionAmount },
       {
@@ -457,4 +466,9 @@ export function buildPartialUsageChangeMeta(
         phdScopeBranch,
       }
     : undefined;
+}
+
+/** 비율 표시(소수 둘째 자리까지, 끝 0 생략) — 상가 부수토지 겹침 행 전용. */
+function pctText(r: number): string {
+  return `${Number((r * 100).toFixed(2))}%`;
 }

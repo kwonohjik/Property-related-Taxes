@@ -111,3 +111,28 @@ describe("④ · ⑫ · 엔진 — 화면 경로 전체", () => {
     expect(JSON.stringify(r.json)).toContain("mixedUse.zoneType");
   });
 });
+
+/**
+ * PR-A3 — OH-17(1세대1주택 비과세 · 12억 이하 · 주거 150 > 상가 100) · 1동: 화면 경로에서도 엔진이 바닥면적을 읽는다.
+ * 토지 1000㎡ · 정착 100㎡ · F=100 → 상가 토지 400㎡ · 비과세 한도 초과 비율 0.7 · 기준면적 초과 비율 0.6 → 비사업용 0.6(작은 쪽 · 계획서 Q-C ⓐ).
+ */
+describe("PR-A3 — OH-17 · 1동 화면 경로", () => {
+  // 거주 3년(취득일~양도일) — 1세대1주택 비과세 요건(영 §154①)을 채워 OH-17 경로에 들어간다.
+  const OH17 = {
+    residentialFloorArea: "150", nonResidentialFloorArea: "100", mixedUseTotalLandArea: "1000", mixedBuildingUnit: "dong",
+    residenceInputMode: "interval", residencePeriods: [{ id: "p1", moveInDate: "2021-06-01", moveOutDate: "2024-06-01" }],
+  };
+  it("⑧: 바닥면적 미입력이면 묻는다(엔진이 읽는 값) · 입력하면 통과", () => {
+    expect(issues(mixedForm(OH17)).join("|")).toMatch(/건물 전체의 바닥면적\(㎡\)을 입력하세요/);
+    expect(issues(mixedForm({ ...OH17, mixedCommercialBaseArea: "100" }))).toEqual([]);
+  });
+  it("🔑 ④ → ⑫ → 엔진: 200 · 상가 판정 echo에 겹침 비율(한도 초과 0.7 · 적용 0.6) · 상가 몫 54,600,000 비사업용", async () => {
+    const r = await run(mixedForm({ ...OH17, mixedCommercialBaseArea: "100" }));
+    expect(r.body.mixedUse?.commercialBuildingBaseArea).toBe(100);
+    expect(r.status).toBe(200);
+    const res = (r.json as { data: { result: { commercialPart: { deemedHouseBy154_3Main?: boolean; limitExcessTaxableLandGain?: number } } } }).data.result;
+    expect(res.commercialPart.deemedHouseBy154_3Main).toBe(true); // OH-17 경로 확인
+    expect(nb(r.json)?.commercialSite).toMatchObject({ allocatedBaseArea: 40, landArea: 400, allowedLandArea: 160, nonBusinessRatio: 0.6, oh17Dong: { limitExcessRatio: 0.7, appliedRatio: 0.6 } });
+    expect(res.commercialPart.limitExcessTaxableLandGain).toBeGreaterThan(0); // 남은 몫은 일반 과세
+  });
+});

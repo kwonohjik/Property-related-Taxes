@@ -207,11 +207,23 @@ export function buildMixedUsePartCards(
    */
   const limitExcessCard = cp.limitExcessTaxableLandGain !== undefined;
   // 상가 부수토지의 기준면적 판정(`nb.commercialSite` — 「지방세법 시행령」 §101①2호)은 비율이 주택분과 다르다 — 엔진이 옮긴 비율을 그대로 쓴다.
-  const commercialRatio = nb?.commercialSite?.nonBusinessRatio ?? ratio;
+  //   OH-17(주택으로 본 상가)은 한도 초과 몫 전체가 주택분과 같은 비율이다 — 기준면적 판정은 그 안에서 비사업용 몫을 가를 뿐이다(아래 `siteSplit`).
+  const commercialRatio = wholeHouse ? ratio : (nb?.commercialSite?.nonBusinessRatio ?? ratio);
   const cnbGain = carveCommercialLand ? Math.floor(cp.landTransferGain * commercialRatio) : 0; // 토지 차손이면 배율 초과 몫도 차손(엔진 `exemptCommercialPartAsHouse`·`carveCommercialLandForUnit`과 같은 값)
   const cnblA = carveCommercialLand ? Math.floor(cp.landAcqPrice * commercialRatio) : 0;
   const cnblE = carveCommercialLand ? Math.floor(cp.landAppraisalDed * commercialRatio) : 0;
   const cnblT = cnbGain !== 0 || cnblA > 0 || cnblE > 0 ? cnbGain + cnblA + cnblE : 0;
+  /**
+   * OH-17 · 1동 + 상가 기준면적 판정(PR-A3 · 계획서 Q-C ⓐ) — 한도 초과 몫 중 기준면적도 넘는 몫(`commercialSite.oh17Dong.appliedRatio` — 두 비율 중 작은 쪽)은
+   * 비사업용 카드로, 나머지만 «비과세 한도 초과분» 카드로 간다. 같은 절사 규약(`floor(값 × 비율)`)이라 비사업용 몫 양도차익이 엔진 `carvedGain`과 같고,
+   * 한도 초과 카드는 잔액(한도 초과 − 비사업용)이라 엔진 `limitExcessTaxableLandGain`과 같다. 남은 몫이 0이면 엔진이 echo를 싣지 않아 아래 `limitExcessCard`가 꺼지고
+   * 한도 초과 몫 전체가 비사업용 카드로 간다(종전 OH-17 · 1구와 같은 분기).
+   */
+  const siteApplied = limitExcessCard ? (nb?.commercialSite?.oh17Dong?.appliedRatio ?? 0) : 0;
+  const snGain = siteApplied > 0 ? Math.floor(cp.landTransferGain * siteApplied) : 0;
+  const snA = siteApplied > 0 ? Math.floor(cp.landAcqPrice * siteApplied) : 0;
+  const snE = siteApplied > 0 ? Math.floor(cp.landAppraisalDed * siteApplied) : 0;
+  const snT = snGain !== 0 || snA > 0 || snE > 0 ? snGain + snA + snE : 0;
 
   /**
    * 주택 부분 증축(`houseExtension`) — 늘어난 한도 내 토지는 비과세에서 빠져 과세된다. 겸용 엔진이 그 몫을 주택분(`extensionLandPart.gain`)과 상가분(`extensionLandGain`)으로
@@ -424,7 +436,7 @@ export function buildMixedUsePartCards(
             "land",
             false,
             limitExcessCard
-              ? { transferPrice: nblT, acquisitionPrice: nblA, expenses: nblE }
+              ? { transferPrice: nblT + snT, acquisitionPrice: nblA + snA, expenses: nblE + snE }
               : { transferPrice: nblT + cnblT, acquisitionPrice: nblA + cnblA, expenses: nblE + cnblE },
             landAcqDate,
             // NBL2611-C5 — 수용 의제·유예로 비사업용이 아닌 초과분은 같은 토지 카드이되 중과(+10%p)가 없다(단일 주택 `buildNblPartRateInput`과 같은 규칙).
@@ -432,8 +444,8 @@ export function buildMixedUsePartCards(
           ),
         ]
       : []),
-    ...(limitExcessCard && cnblT !== 0
-      ? [card(MIXED_USE_PART_IDS.commercialLandExcess, "상가 부수토지(비과세 한도 초과분)", "land", false, { transferPrice: cnblT, acquisitionPrice: cnblA, expenses: cnblE }, landAcqDate, nonHousing)]
+    ...(limitExcessCard && cnblT - snT !== 0
+      ? [card(MIXED_USE_PART_IDS.commercialLandExcess, "상가 부수토지(비과세 한도 초과분)", "land", false, { transferPrice: cnblT - snT, acquisitionPrice: cnblA - snA, expenses: cnblE - snE }, landAcqDate, nonHousing)]
       : []),
     ...(cExtT !== 0
       ? [card(MIXED_USE_PART_IDS.commercialLandExtension, "상가 부수토지(증축 증가분)", "land", false, { transferPrice: cExtT, acquisitionPrice: cExtA, expenses: cExtE }, landAcqDate, nonHousing)]
