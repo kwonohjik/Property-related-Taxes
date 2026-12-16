@@ -414,7 +414,7 @@ describe("E3f-2 U-3 E — ⑧↔⑫′ parity × ⑤ 렌더 격자(실제 ⑧ ·
     expect(seen.rendered).toBeGreaterThanOrEqual(30);
     expect(seen.blockedAnchorChecked).toBe(seen.eight);
     expect(seen.hiddenNotRead).toBeGreaterThan(40);
-  });
+  }, 30_000); // 격자 렌더 30+회 — 단독 0.6s지만 pre-push 전체 병렬 실행에서 5s 기본 제한을 넘김(2026-12-16 3회 실측 5,077~5,526ms)
 
   it("⑧ 통과 ∧ ⑫′ 400인 격자 행 0 · ⑫′ 통과 ∧ ⑧ 차단인 행 0 — 엔진이 읽는 이력의 사실 칸은 같은 술어를 쓴다", () => {
     let eightPassTwelveFail = 0;
