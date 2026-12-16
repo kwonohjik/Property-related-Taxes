@@ -28,6 +28,7 @@ import { CohabitRequirementBlock } from "@/components/calc/inheritance/CohabitRe
 import { SubstituteHeirPanel } from "@/components/calc/inheritance/SubstituteHeirPanel";
 import { DisabledLifeExpectancyField } from "@/components/calc/inheritance/DisabledLifeExpectancyField";
 import { parseResidentNumber } from "@/lib/calc/resident-number";
+import { withResidentNumberBirthDate } from "@/lib/calc/heir-birth-date";
 
 // ============================================================
 // 관계 메타 (라벨은 공유 모듈에서 import)
@@ -95,8 +96,11 @@ export function changeHeirRelation(heir: Heir, newRelation: HeirRelation): Heir 
       next.isMinorOverride = undefined;
       next.isSubstituteInheritance = undefined;
     }
-    // 생년월일 UI 비대상 관계면 제거 (보이지 않는 데이터의 공제 영향 차단)
+    // 직접 입력한 생년월일은 배우자·기타로 가면 정리한다(종전 규칙 — 그 관계의 생년월일 칸은 주민번호가 해석되지 않을 때만 보인다).
+    // 주민번호에서 나온 생년월일은 화면에 「자동 도출」로 보이는 값이라 아래에서 다시 채운다 — 종전에는 지운 뒤 되돌려도 복구되지 않아
+    // 화면은 정상인데 미성년자·연로자·장애인 공제가 조용히 0원이 됐다(사용자 결정 2026-12-16).
     if (!showBirthDate) next.birthDate = undefined;
+    next.birthDate = withResidentNumberBirthDate(next).birthDate;
   }
 
   // 대습상속(§1001) 필드는 "기타(other)" 전용 — 다른 관계로 변경 시 정리(stale 법정상속분 오염 차단)
@@ -219,12 +223,6 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
   const [changingRelation, setChangingRelation] = useState(false);
 
   const isLegatee = heir.relation === "legatee";
-  // B-2 (2026-06-01): legatee 추가 (§27 미성년 판정용)
-  const showBirthDate =
-    heir.relation === "child" ||
-    heir.relation === "lineal_ascendant" ||
-    heir.relation === "sibling" ||
-    isLegatee;
   // Phase 2 G5: 엔진 헬퍼로 §23의2①1호 적격 관계 판정
   const showCohabitant = isCohabitDeductionEligibleRelation(heir, deathDate);
   const isCorporate = heir.relation === "corporate";
@@ -366,8 +364,9 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
         </div>
       )}
 
-      {/* 생년월일 — 주민번호로 도출되지 않은 경우의 보조입력 */}
-      {showBirthDate && !hasDerivedBirthDate && (
+      {/* 생년월일 — 주민번호로 도출되지 않은 경우의 보조입력. 배우자·기타도 — ⑧·⑫가 생년월일 원천을 요구하는데(장애인공제 기대여명,
+       * 기타는 미성년자·연로자 공제도) 칸이 없어 막히던 경로(사용자 결정 2026-12-16) */}
+      {!isCorporate && !hasDerivedBirthDate && (
         <div className="space-y-1">
           <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">
             생년월일{" "}
@@ -379,6 +378,12 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
             )}
             {isLegatee && (
               <span className="text-rose-700 dark:text-rose-400">(40% 할증·미성년 판별용 — §27②)</span>
+            )}
+            {heir.relation === "spouse" && (
+              <span className="text-amber-700 dark:text-amber-400">(장애인공제 기대여명 판별용)</span>
+            )}
+            {heir.relation === "other" && (
+              <span className="text-amber-700 dark:text-amber-400">(미성년자·연로자·장애인 공제 판별용)</span>
             )}
           </label>
           <DateInput

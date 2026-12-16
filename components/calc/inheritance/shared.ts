@@ -18,6 +18,7 @@ import type { AppraisalFeeFormFields } from "@/lib/calc/appraisal-fee-form";
 import { INITIAL_APPRAISAL_FEE_FIELDS } from "@/lib/calc/appraisal-fee-form";
 import { priorGiftTaxSourceBeforeDoneeClear } from "@/lib/calc/prior-gift-auto-tax";
 import { syncPriorGiftsToHeirs } from "@/lib/calc/prior-gift-heir-sync";
+import { withResidentNumberBirthDate } from "@/lib/calc/heir-birth-date";
 import type { AddressValue } from "@/components/ui/address-search";
 import type {
   InheritanceGiftFilingStatus,
@@ -456,6 +457,26 @@ export function migrateLegacyOtherHeirs<T extends { heirs?: Heir[] }>(
     return h;
   });
   return changed ? { ...form, heirs } : form;
+}
+
+/**
+ * 저장된 이력 복원 — 주민번호는 있는데 생년월일이 빈 자연인 상속인을 주민번호 생년월일로 채운다(사용자 결정 2026-12-16).
+ * 관계를 배우자·기타로 바꿨다 되돌려 생년월일이 지워진 채 저장된 레코드 healing(`withResidentNumberBirthDate`).
+ * 참조 변경 없으면 원본 반환.
+ */
+export function healHeirBirthDatesFromResidentNumber<T extends { heirs?: Heir[] }>(form: T): T {
+  if (!form.heirs) return form;
+  const heirs = form.heirs.map(withResidentNumberBirthDate);
+  return heirs.some((h, i) => h !== form.heirs![i]) ? { ...form, heirs } : form;
+}
+
+/**
+ * 이력 「수정」 복원의 마지막 단계 — 생년월일 healing 뒤 고아 참조 정리. healing으로 생년월일이 채워진 상속인은 사전증여 자동
+ * 기납부를 다시 계산한다(prevHeirs = healing 전 상속인).
+ */
+export function applyRestoredInheritanceForm(prev: FormState, restored: Partial<FormState>): FormState {
+  const healed = healHeirBirthDatesFromResidentNumber(restored);
+  return pruneOrphanHeirReferences({ ...prev, ...healed }, restored.heirs);
 }
 
 /** @param prevHeirs 바뀌기 전 상속인(상속인 편집 경로) — 생년월일만 바뀌어도 사전증여 자동 기납부를 다시 계산한다(`syncPriorGiftsToHeirs`) */
