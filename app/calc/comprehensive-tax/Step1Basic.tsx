@@ -31,6 +31,7 @@ import type { ComprehensiveFormData } from "@/lib/stores/comprehensive-wizard-st
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import { HouseholdScopeHint } from "@/components/calc/comprehensive/HouseholdScopeHint";
+import { HoldingPeriodHint } from "@/components/calc/comprehensive/HoldingPeriodHint";
 
 // ============================================================
 // 법인 세부 유형 (시행령 §4의4) — Select 옵션·조건 요건 라벨·도출 배지
@@ -356,6 +357,7 @@ export function Step1Basic() {
             <p className="text-xs text-muted-foreground">
               5년 이상: 20%, 10년: 40%, 15년: 50% (고령자공제 합산 최대 80%)
             </p>
+            <HoldingPeriodHint assessmentYear={selectedYear} />
           </div>
         </ToggleCard>
       )}
@@ -422,6 +424,7 @@ export function Step1Basic() {
             <p className="text-xs text-muted-foreground">
               5년 이상: 20%, 10년: 40%, 15년: 50% (고령자공제 합산 최대 80%)
             </p>
+            <HoldingPeriodHint assessmentYear={selectedYear} />
           </div>
         </ToggleCard>
       )}
@@ -459,6 +462,7 @@ export function Step1Basic() {
             <p className="text-xs text-muted-foreground">
               5년 이상: 20%, 10년: 40%, 15년: 50% (고령자공제 합산 최대 80%)
             </p>
+            <HoldingPeriodHint assessmentYear={selectedYear} />
           </div>
         </div>
       )}
