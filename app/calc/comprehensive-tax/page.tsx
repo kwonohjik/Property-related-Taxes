@@ -209,6 +209,9 @@ function Step2Properties() {
         isCorporate={(formData.taxpayerType ?? "individual") !== "individual"}
         referenceDate={`${formData.assessmentYear}-06-01`}
         capMode={isCorporateSpecial ? "none" : capMode}
+        isJointOwnership={
+          (formData.taxpayerType ?? "individual") === "individual" && (formData.isJointOwnershipSpecialCase ?? false)
+        }
         onAdd={addProperty}
         onRemove={removeProperty}
         onUpdate={updateProperty}

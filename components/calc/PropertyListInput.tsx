@@ -61,6 +61,8 @@ interface Props {
   referenceDate?: string;
   /** 세부담상한 모드 — "auto"일 때만 모달에 직전연도 공시가격 섹션 노출 */
   capMode: "none" | "auto";
+  /** 부부 공동명의 특례(§10의2) ON — 지분율 칸에 배우자 지분 합산 안내 */
+  isJointOwnership?: boolean;
   /** 새 주택 추가 후 그 id 반환 — 추가 직후 자동 모달 오픈에 사용 */
   onAdd: () => string;
   onRemove: (id: string) => void;
@@ -76,6 +78,7 @@ export function PropertyListInput({
   isCorporate = false,
   referenceDate,
   capMode,
+  isJointOwnership = false,
   onAdd,
   onRemove,
   onUpdate,
@@ -161,6 +164,7 @@ export function PropertyListInput({
                 isCorporate={isCorporate}
                 referenceDate={referenceDate}
                 capMode={capMode}
+                isJointOwnership={isJointOwnership}
                 onUpdate={(data) => onUpdate(selectedProperty.id, data)}
               />
             )}

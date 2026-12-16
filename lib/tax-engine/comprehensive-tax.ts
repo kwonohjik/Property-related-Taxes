@@ -39,6 +39,7 @@ import { buildHousingPropertyTaxWithCap } from "./comprehensive-housing-tax-cap"
 import { resolveCorporateHousingClass } from "./comprehensive-corporate-class";
 import { legacyCorporateTypeNotice } from "./comprehensive-corporate-class";
 import { rateCountExcludedCount } from "./comprehensive-rate-count-requirements";
+import { jointOwnershipWarnings } from "./comprehensive-joint-ownership";
 import type { CorporateHousingClass } from "./types/comprehensive-corporate.types";
 import { calculateSeparateAggregateLandTax } from "./comprehensive-separate-land";
 import {
@@ -703,9 +704,12 @@ export function calculateComprehensiveTax(
     (separateLandTax?.totalTax ?? 0);
 
   if (isJointApplied) {
-    warnings.push(
-      "§10의2 부부 공동명의 1주택자 특례 적용 — 주택 공시가격은 배우자 지분 합산(전체 금액) 기준이며, 세액공제는 납세의무자(합의로 정한 자)의 연령·보유기간 기준입니다. 특례 신청 기한은 해당 연도 9월 16일~30일입니다.",
-    );
+    const houses = input.properties.map((p) => ({
+      ownershipRatio: p.ownershipRatio,
+      section8para4Type: p.section8para4Type,
+      isExcluded: exclusionMap.get(p.propertyId)?.isExcluded ?? false,
+    }));
+    warnings.push(...jointOwnershipWarnings(houses, input.assessmentYear));
   } else if (!isCorporate) {
     warnings.push(
       "본 계산은 개인 단독명의 기준입니다. 부부 공동명의 1주택이면 1단계에서 §10의2 특례 신청 여부를 선택할 수 있습니다.",

@@ -69,6 +69,18 @@ export const COMPREHENSIVE_ADDITIONS: VerificationRule[] = [
     ],
     keywordMode: "ALL",
   },
+  /** §5의2 — 부부 공동명의 1주택자 특례: 거주자 요건·납세의무자(2026.2.27. 개정 = 합의)·변경신청·배우자 지분 합산. 집행기준 10의2-5의2-1 */
+  {
+    id: "COMPREHENSIVE_DECREE.JOINT_OWNERSHIP_ONE_HOUSE",
+    citation: "종합부동산세법 시행령 §5의2",
+    keywords: [
+      "공동 소유자간 합의로 정한 사람",
+      "변경된 경우 법 제10조의2제2항에서 정한 기간에 변경신청을 해야 한다",
+      "그 배우자 소유의 주택지분을 합산하여 계산한다",
+      "해당 과세대상 1주택 지분 전체에 대하여 계산한 금액으로 한다",
+    ],
+    keywordMode: "ALL",
+  },
   {
     id: "COMPREHENSIVE_DECREE.EXCLUDED_RENTAL_HOUSE",
     citation: "종합부동산세법 시행령 §3",
