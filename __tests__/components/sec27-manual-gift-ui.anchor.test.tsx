@@ -1,0 +1,111 @@
+/**
+ * §27 × 수동 사전증여 행 — 화면 (사용자 결정 2026-12-16)
+ *
+ * - 수동 행 이름이 세대생략 수유자 카드와 같으면 amber 문구가 「계산할 수 없습니다」로 바뀌고 사전증여 단계 오류가 막는다(D2).
+ * - 「상속인에게 증여」 + 직계비속 수동 행 — 포기 손자녀 §27 할증 0 + 확인 필요 안내(Q-3).
+ * - 결과 화면 §27 산식 — 분모 차감 행(D1 echo)·분자 사전증여 「확인 필요」(Q-4, 서면4팀-1447).
+ */
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { render, screen, cleanup } from "@testing-library/react";
+import { GiftRowEditor } from "@/components/calc/prior-gift/GiftRowEditor";
+import { GenerationSkipFormulaRows } from "@/components/calc/results/allocation-breakdown/GenerationSkipFormulaRows";
+import { collectStepErrors } from "@/components/calc/InheritanceTaxFormErrors";
+import { INITIAL_FORM, type FormState } from "@/components/calc/inheritance/shared";
+import { manualNameGenSkipCardMessage } from "@/lib/calc/prior-gift-manual-row-rule";
+import type { Heir, InheritanceGenerationSkipDetail } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { PriorGift } from "@/lib/tax-engine/types/inheritance-prior-gift.types";
+
+afterEach(cleanup);
+
+const SPOUSE: Heir = { id: "s", name: "김배우", relation: "spouse", birthDate: "1955-01-01" };
+const GRAND: Heir = { id: "g", name: "손자 김민준", relation: "legatee", birthDate: "2000-01-01", isGenerationSkipBeneficiary: true };
+const OTHER_LEGATEE: Heir = { id: "o", name: "이웃", relation: "legatee", birthDate: "1970-01-01", legateeKinship: "none" };
+const row = (over: Partial<PriorGift> = {}): PriorGift => ({
+  giftDate: "2023-03-01",
+  giftAmount: 100_000_000,
+  giftTaxPaid: 5_000_000,
+  isHeir: false,
+  beneficiaryType: "legatee",
+  doneeRelation: "lineal_descendant",
+  doneeWasMinorAtGift: false,
+  priorGiftTaxSource: "auto",
+  ...over,
+});
+const renderRow = (g: PriorGift, heirs: Heir[] = [SPOUSE, GRAND, OTHER_LEGATEE]) =>
+  render(<GiftRowEditor gift={g} index={0} showIsHeir showGiftPhaseA={false} onUpdate={vi.fn()} onRemove={vi.fn()} heirs={heirs} siblings={[g]} />);
+
+describe("D2 — 세대생략 수유자 카드와 같은 이름", () => {
+  it("amber 문구가 계산 불가로 바뀐다(공백 무시) · 일반 카드 + 「상속인에게 증여」 끔 = 분모 문구 · 켬 = 종전 안내", () => {
+    renderRow(row({ manualDoneeName: "손자김민준" }));
+    expect(screen.getByTestId("gift-manual-donee-name-heir-match").textContent).toContain("세대생략 할증 대상 수유자 카드에");
+    cleanup();
+    renderRow(row({ manualDoneeName: "이웃" }));
+    const excluded = screen.getByTestId("gift-manual-donee-name-heir-match").textContent ?? "";
+    expect(excluded).toContain("분모에서 빼므로");
+    expect(excluded).toContain("계산할 수 없습니다");
+    cleanup();
+    renderRow(row({ manualDoneeName: "이웃", isHeir: true, beneficiaryType: "heir" }));
+    const plain = screen.getByTestId("gift-manual-donee-name-heir-match").textContent ?? "";
+    expect(plain).not.toContain("계산할 수 없습니다");
+    expect(plain).toContain("공제 한도가 합쳐지지 않습니다");
+  });
+
+  it("같은 이름 카드가 둘이면 세대생략 수유자 카드를 먼저 본다(계산 불가 문구)", () => {
+    const sameNamePlain: Heir = { ...OTHER_LEGATEE, id: "o2", name: "손자 김민준" };
+    renderRow(row({ manualDoneeName: "손자 김민준" }), [SPOUSE, sameNamePlain, GRAND]);
+    expect(screen.getByTestId("gift-manual-donee-name-heir-match").textContent).toContain("세대생략 할증 대상 수유자 카드에");
+  });
+
+  it("사전증여 단계 오류", () => {
+    const form: FormState = { ...INITIAL_FORM, deathDate: "2026-05-21", heirs: [SPOUSE, GRAND], priorGifts: [row({ manualDoneeName: "손자 김민준" })] };
+    expect(collectStepErrors(3, form)).toContain(`사전증여 1: ${manualNameGenSkipCardMessage("손자 김민준")}`);
+  });
+});
+
+describe("Q-3 — 포기 손자녀 안내", () => {
+  it("「상속인에게 증여」 + 직계비속일 때만", () => {
+    renderRow(row({ isHeir: true, beneficiaryType: "heir" }));
+    expect(screen.getByTestId("gift-manual-renounced-grandchild-note").textContent).toContain("확인 필요");
+    cleanup();
+    renderRow(row());
+    expect(screen.queryByTestId("gift-manual-renounced-grandchild-note")).toBeNull();
+    cleanup();
+    renderRow(row({ isHeir: true, beneficiaryType: "heir", doneeRelation: "spouse" }));
+    expect(screen.queryByTestId("gift-manual-renounced-grandchild-note")).toBeNull();
+  });
+});
+
+describe("결과 §27 산식 — 분모 차감 행(D1) · 분자 사전증여 확인 필요(Q-4)", () => {
+  const detail = (over: Partial<InheritanceGenerationSkipDetail> = {}, priorGiftPart = 200_000_000): InheritanceGenerationSkipDetail => ({
+    denominator: 1_195_000_000,
+    computedTax: 49_000_000,
+    rows: [{ heirId: "g", heirName: "손자", numerator: 200_000_000, priorGiftPart, rate: 0.3, isMinor: false, surcharge: 2_460_251 }],
+    total: 2_460_251,
+    prorationActive: true,
+    ...over,
+  });
+
+  it("excludedGifts가 있으면 분모 = 과세가액 − 차감액 행", () => {
+    render(<GenerationSkipFormulaRows detail={detail({ excludedGifts: 100_000_000 })} />);
+    const t = screen.getByTestId("generation-skip-denominator-excluded").textContent ?? "";
+    expect(t).toContain("1,195,000,000");
+    expect(t).toContain("1,295,000,000");
+    expect(t).toContain("100,000,000");
+    cleanup();
+    render(<GenerationSkipFormulaRows detail={detail()} />);
+    expect(screen.queryByTestId("generation-skip-denominator-excluded")).toBeNull();
+  });
+
+  it("분자에 사전증여가 있으면 서면4팀-1447 확인 필요, 없으면 없음", () => {
+    render(<GenerationSkipFormulaRows detail={detail()} />);
+    expect(screen.getByTestId("generation-skip-prior-gift-note").textContent).toContain("서면4팀-1447");
+    cleanup();
+    render(<GenerationSkipFormulaRows detail={detail({}, 0)} />);
+    expect(screen.queryByTestId("generation-skip-prior-gift-note")).toBeNull();
+    cleanup();
+    // 대습상속 배제 행(할증 0)의 사전증여만 있으면 표기하지 않는다
+    const sub = detail();
+    render(<GenerationSkipFormulaRows detail={{ ...sub, rows: [{ ...sub.rows[0], rate: 0, surcharge: 0, excludedBySubstitution: true }] }} />);
+    expect(screen.queryByTestId("generation-skip-prior-gift-note")).toBeNull();
+  });
+});

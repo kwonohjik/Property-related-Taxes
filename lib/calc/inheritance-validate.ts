@@ -291,8 +291,8 @@ export function validateInheritanceTaxInput(
   if (kinshipErr) return kinshipErr;
   // 수증자를 고르지 않은 행의 관계·증여 당시 미성년 여부 미선택 — 자동 성년·공제 0으로 두지 않는다 (⑫와 같은 술어)
   const manualErr =
-    inheritanceManualPriorGiftsError(input.preGiftsWithin10Years, input.deathDate) ??
-    inheritanceManualPriorGiftsError(input.creditInput?.priorGifts ?? [], input.deathDate);
+    inheritanceManualPriorGiftsError(input.preGiftsWithin10Years, input.deathDate, input.heirs) ??
+    inheritanceManualPriorGiftsError(input.creditInput?.priorGifts ?? [], input.deathDate, input.heirs);
   if (manualErr) return manualErr;
   // 조특법 §30의5①·§30의6① 한도 초과 특례 행 — ⑫ refineInheritanceRequiredInputs와 같은 술어 (결정 2-1 ①)
   const specialLimitErr =

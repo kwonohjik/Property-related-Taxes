@@ -21,11 +21,13 @@
  *   - 1개뿐이면 위 PR-1 규칙(과세표준 자동 도출·합산 기간 안 행만) 그대로다.
  */
 import { GIFT } from "@/lib/tax-engine/legal-codes";
+import { INH } from "@/lib/tax-engine/legal-codes";
 import { isWithin13Cutoff } from "@/lib/tax-engine/inheritance-gift-common";
 import { isManualGeneralPriorGift } from "@/lib/tax-engine/inheritance-prior-gift-donee-key";
 import { normalizeManualDoneeName } from "@/lib/tax-engine/inheritance-prior-gift-donee-key";
 import { priorGiftDoneeKey } from "@/lib/tax-engine/inheritance-prior-gift-donee-key";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-prior-gift.types";
+import type { Heir } from "@/lib/tax-engine/types/inheritance-gift-heir.types";
 
 type ManualRow = Pick<
   PriorGift,
@@ -41,7 +43,9 @@ type ManualRow = Pick<
   | "sourceCalculationId"
 >;
 
-type ManualField = "doneeRelation" | "doneeWasMinorAtGift" | "manualDoneeName" | "isHeir";
+type ManualField = "doneeRelation" | "doneeWasMinorAtGift" | "manualDoneeName" | "isHeir" | "doneeId";
+/** 이름 대조에 쓰는 상속인·수유자 카드 필드 */
+type NameCard = Pick<Heir, "name" | "isGenerationSkipBeneficiary">;
 type ManualIssue = { field: ManualField; message: string };
 
 /** 수증자 미선택 자연인 일반 행 중 §53 공제를 엔진이 자동 도출하는 행인가 */
@@ -67,6 +71,64 @@ export function manualNameRelationConflictMessage(name: string): string {
 
 export function manualNameHeirConflictMessage(name: string): string {
   return `같은 수증자 이름(「${name}」)인데 「상속인에게 증여」가 다릅니다 — 한 사람의 상속인 여부는 하나입니다. 맞추거나, 다른 사람이면 이름을 구별되게 적으세요.`;
+}
+
+/**
+ * 세대생략 할증 대상 수유자 카드와 이름이 같은 수동 행 — 그 카드를 수증자로 고르라는 문구(사용자 결정 2026-12-16 D2).
+ * §27 분자(「상속인이나 수유자가 받은 증여재산」 포함)는 카드(doneeId)로 고른 사전증여만 모은다(`aggregatePriorGiftByDonee`) —
+ * 같은 사람을 수동 행으로 넣으면 그 증여가 할증 분자에서 빠지고 분모에는 남아 할증이 줄어든다.
+ */
+export function manualNameGenSkipCardMessage(name: string): string {
+  return (
+    `수증자 이름(「${name}」)이 세대생략 할증 대상 수유자 카드와 같습니다 — 같은 사람이면 위 「수증자」에서 그 카드를 고르세요` +
+    `(고르지 않으면 이 증여가 세대생략 할증(${INH.GENERATION_SKIP}) 계산에서 빠집니다). 다른 사람이면 이름을 구별되게 적으세요.`
+  );
+}
+
+/**
+ * 「상속인에게 증여」를 끈 수동 행이 1단계 카드(세대생략 아님)와 이름이 같을 때 — 세대생략 할증 분모(§27)는 그 행을 상속인·수유자가
+ * 아닌 사람의 증여로 보아 뺀다(`isGiftToNonHeirNonLegatee`). 같은 사람(수유자·상속인)이면 분모에 남아야 하므로 카드를 고르게 한다
+ * (사용자 결정 2026-12-16 — 독립 검토 실측: 사위 수유자 본인 증여를 수동 행으로 넣으면 손자 할증 2,270,270 → 2,460,251).
+ */
+export function manualNameCardExcludedMessage(name: string): string {
+  return (
+    `수증자 이름(「${name}」)이 1단계 상속인·수유자 카드와 같습니다 — 같은 사람이면 위 「수증자」에서 그 카드를 고르세요` +
+    `(고르지 않고 「상속인에게 증여」를 끄면 상속인·수유자가 아닌 사람의 증여로 보아 세대생략 할증(${INH.GENERATION_SKIP}) 분모에서 뺍니다). ` +
+    "다른 사람이면 이름을 구별되게 적으세요."
+  );
+}
+
+/**
+ * 수동 행 이름이 카드와 같아 계산을 막는 경우 — 화면 안내(GiftRowManualDoneeBlock)와 ⑧·⑫·단계 오류가 같은 술어를 쓴다.
+ *   - "gen_skip": 세대생략 수유자 카드와 같은 이름(D2 — 분자에서 빠진다).
+ *   - "excluded": 세대생략 카드가 하나라도 있는 사건에서, 「상속인에게 증여」를 끈 행이 다른 카드와 같은 이름(분모에서 잘못 빠진다).
+ *     세대생략 카드가 없으면 분모를 쓰지 않으므로 막지 않는다.
+ * 이름 비교는 NFC·공백 무시(`normalizeManualDoneeName`). 특례·영리법인 행은 이름 칸이 없어 대상이 아니다.
+ */
+export function manualNameCardBlock(
+  g: ManualRow,
+  heirs: readonly NameCard[] | undefined,
+): { kind: "gen_skip" | "excluded"; cardName: string } | null {
+  if (!heirs?.length || !isManualGeneralPriorGift(g)) return null;
+  const name = normalizeManualDoneeName(g.manualDoneeName);
+  if (!name) return null;
+  const same = heirs.filter((h) => normalizeManualDoneeName(h.name) === name);
+  const genSkip = same.find((h) => h.isGenerationSkipBeneficiary);
+  if (genSkip) return { kind: "gen_skip", cardName: genSkip.name ?? "" };
+  if (!g.isHeir && same.length > 0 && heirs.some((h) => h.isGenerationSkipBeneficiary))
+    return { kind: "excluded", cardName: same[0].name ?? "" };
+  return null;
+}
+
+/** i번째 행의 카드 이름 이슈 */
+function genSkipCardNameIssueAt(g: ManualRow, heirs: readonly NameCard[] | undefined): ManualIssue | null {
+  const block = manualNameCardBlock(g, heirs);
+  if (!block) return null;
+  const name = g.manualDoneeName!.trim();
+  return {
+    field: "doneeId",
+    message: block.kind === "gen_skip" ? manualNameGenSkipCardMessage(name) : manualNameCardExcludedMessage(name),
+  };
 }
 
 /** 수증자 미선택 자연인 일반 행이 2개 이상인가 — 이름 필수·관계 확대 요구의 조건 */
@@ -108,13 +170,16 @@ function relationIssueAt(gifts: readonly ManualRow[], i: number, deathDate: stri
   return null;
 }
 
-/** 사전증여 i번째 회차의 차단 이슈 전부(이름 → 관계·미성년) — ⑫(회차 경로)·단계 오류용 */
+/** 사전증여 i번째 회차의 차단 이슈 전부(세대생략 카드 이름 → 이름 → 관계·미성년) — ⑫(회차 경로)·단계 오류용 */
 export function inheritanceManualPriorGiftIssuesAt(
   gifts: readonly ManualRow[],
   i: number,
   deathDate: string | undefined,
+  heirs?: readonly NameCard[],
 ): ManualIssue[] {
-  return [nameIssueAt(gifts, i), relationIssueAt(gifts, i, deathDate)].filter((x): x is ManualIssue => x !== null);
+  return [genSkipCardNameIssueAt(gifts[i], heirs), nameIssueAt(gifts, i), relationIssueAt(gifts, i, deathDate)].filter(
+    (x): x is ManualIssue => x !== null,
+  );
 }
 
 /** 화면 — 이 행에서 증여 당시 미성년 여부를 골라야 계산되는가(안내 문구용, ⑧과 같은 술어) */
@@ -125,9 +190,13 @@ export function isManualMinorAnswerRequired(gifts: readonly ManualRow[], i: numb
 }
 
 /** 사전증여 목록(⑧) — 첫 위반 회차를 「사전증여 N: …」으로 */
-export function inheritanceManualPriorGiftsError(gifts: readonly ManualRow[], deathDate: string | undefined): string | null {
+export function inheritanceManualPriorGiftsError(
+  gifts: readonly ManualRow[],
+  deathDate: string | undefined,
+  heirs?: readonly NameCard[],
+): string | null {
   for (let i = 0; i < gifts.length; i++) {
-    const [iss] = inheritanceManualPriorGiftIssuesAt(gifts, i, deathDate);
+    const [iss] = inheritanceManualPriorGiftIssuesAt(gifts, i, deathDate, heirs);
     if (iss) return `사전증여 ${i + 1}: ${iss.message}`;
   }
   return null;

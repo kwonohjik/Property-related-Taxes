@@ -51,6 +51,14 @@ export interface GenerationSkipComputation {
   nonHeirNonLegateeGifts: number;
 }
 
+/**
+ * §27 분모에서 빼는 사전증여 — 「상속인이나 수유자가 받은」 것이 아닌 가산 증여재산.
+ * 영리법인 행 + 수증자(카드)를 고르지 않고 「상속인에게 증여」를 끈 행(사용자 결정 2026-12-16 D1).
+ */
+export function isGiftToNonHeirNonLegatee(g: Pick<PriorGift, "beneficiaryType" | "doneeId" | "isHeir">): boolean {
+  return g.beneficiaryType === "corporate" || (!g.doneeId && !g.isHeir);
+}
+
 const MINOR_SURCHARGE_THRESHOLD = 2_000_000_000; // §27② 20억
 
 export function computeGenerationSkipSurcharge(
@@ -85,12 +93,19 @@ export function computeGenerationSkipSurcharge(
     amountByDoneeForGenSkip = aggregatePriorGiftByDonee(cutoffFilteredGifts);
   }
 
-  // ── 분모 = 상속세 과세가액 − 영리법인 사전증여 (PDF 책 1864) ──────
+  // ── 분모 = 상속세 과세가액 − 상속인·수유자가 아닌 자가 받은 사전증여 (PDF 책 1864) ──────
+  // §27 본칙 괄호: 이 조의 상속재산은 「제13조에 따라 상속재산에 가산한 증여재산 중 상속인이나 수유자가 받은 증여재산을 포함」 —
+  //   그 밖의 사람이 받은 가산 증여재산은 분모에서 뺀다(서면4팀-1447 2008.6.17. · 상속증여세과-1016 2016.9.20. 재인용).
+  //   대상: 영리법인 행(종전) + 수증자를 고르지 않은 「상속인에게 증여」 꺼진 행(사용자 결정 2026-12-16 D1 — 유증받는 사람은
+  //   1단계 카드가 있으므로 수동 비상속인 행 = 상속인·수유자 아님. 세대생략 카드가 있는 사건에서 그 행 이름이 어느 카드와 같으면
+  //   ⑧·⑫·단계 오류가 막는다 — prior-gift-manual-row-rule.ts `manualNameCardBlock`). 수동 행의 beneficiaryType은 화면이 isHeir에서
+  //   붙인 값이라 보지 않는다. 남은 한계: 2000.1.1. 전 개시분에서 채무가 재산을 넘으면(과세가액 = max(0, 순재산 + 증여)) 차감액이
+  //   과세가액에 남은 증여보다 커 분모가 0 이하가 될 수 있다 — 그때 할증 0(종전 영리법인 행과 같음, 안분 근거 확인 필요).
   // §27 본칙: "제13조에 따라 상속재산에 가산한 증여재산" — cutoff 내 분만.
   // taxableEstateValue는 cutoffFilteredGifts 기준으로 산출되므로 분모도 동일 기준으로 정합.
   // M-4 수정: preGifts(raw) → cutoffFilteredGifts(§13 cutoff 내 분만) 적용.
   const nonHeirNonLegateeGifts = (cutoffFilteredGifts ?? []).reduce(
-    (sum, g) => sum + (g.beneficiaryType === "corporate" ? g.giftAmount : 0),
+    (sum, g) => sum + (isGiftToNonHeirNonLegatee(g) ? g.giftAmount : 0),
     0,
   );
   const adjustedDenominator = taxableEstateValue - nonHeirNonLegateeGifts;
@@ -108,9 +123,8 @@ export function computeGenerationSkipSurcharge(
       if (!heir.isGenerationSkipBeneficiary) continue;
       if (heir.relation === "corporate") continue;
 
-      const numerator =
-        (estateByHeirForGenSkip?.get(heir.id) ?? 0) +
-        (amountByDoneeForGenSkip?.get(heir.id) ?? 0);
+      const priorGiftPart = amountByDoneeForGenSkip?.get(heir.id) ?? 0;
+      const numerator = (estateByHeirForGenSkip?.get(heir.id) ?? 0) + priorGiftPart;
 
       const isMinor = resolveMinorBeneficiary(heir, input.deathDate);
 
@@ -121,6 +135,7 @@ export function computeGenerationSkipSurcharge(
           heirId: heir.id,
           heirName: heir.name,
           numerator,
+          priorGiftPart,
           rate: 0,
           isMinor,
           surcharge: 0,
@@ -142,7 +157,7 @@ export function computeGenerationSkipSurcharge(
           ? safeMultiplyThenDivide(computedTax * rateTenths, numerator, adjustedDenominator * 10)
           : 0;
 
-      rows.push({ heirId: heir.id, heirName: heir.name, numerator, rate, isMinor, surcharge });
+      rows.push({ heirId: heir.id, heirName: heir.name, numerator, priorGiftPart, rate, isMinor, surcharge });
       perHeirMap[heir.id] = surcharge;
     }
 
@@ -153,7 +168,14 @@ export function computeGenerationSkipSurcharge(
     // prorationActive: true — per-heir 경로. 산식 = computedTax × numerator × rate / denominator
     generationSkipDetail =
       rows.length > 0
-        ? { denominator: adjustedDenominator, computedTax, rows, total: totalSurcharge, prorationActive: true }
+        ? {
+            denominator: adjustedDenominator,
+            ...(nonHeirNonLegateeGifts > 0 ? { excludedGifts: nonHeirNonLegateeGifts } : {}),
+            computedTax,
+            rows,
+            total: totalSurcharge,
+            prorationActive: true,
+          }
         : null;
 
     // 전원 대습(totalSurcharge 0)이어도 hasExcluded면 안내 step push (§27 단서 배제 노출)
