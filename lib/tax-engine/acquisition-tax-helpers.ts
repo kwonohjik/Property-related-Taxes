@@ -20,6 +20,7 @@
  */
 
 import { assessDeemedAcquisition } from "./acquisition-deemed";
+import { deemedProvisoRate, deemedRateLegalBasis, type DeemedProviso } from "./acquisition-deemed-proviso";
 import type {
   AcquisitionTaxInput,
   AcquisitionTaxResult,
@@ -245,4 +246,28 @@ export function buildZeroResult(
     warnings,
     legalBasis: [],
   };
+}
+
+/**
+ * 간주취득 **세율 근거** 확정 — 「지방세법」 §15② 본문/단서.
+ *
+ * 결과 카드의 「적용 세율 (근거)」 칸이 종전에 `deemedDetail.legalBasis`(=§7)를 썼는데,
+ * §7④⑤는 「취득으로 본다」는 **납세의무** 근거일 뿐 세율 근거가 아니다.
+ *
+ * ⚠️ 플래그가 아니라 **실제 산출된 세율**에서 역으로 읽는다. `isLuxuryProperty`가 켜져
+ *    있어도 별장 폐지(2023-03-14~)처럼 중과가 죽는 경로가 있어, 플래그로 판정하면
+ *    세율 2%인데 근거만 「단서」로 뜨는 드리프트가 생긴다.
+ * ⚠️ 「10% 이상일 때만 단서」가 아니다 — §15② 단서에는 §13①(×300% = 6%)도 있다.
+ *    본문(중과기준세율)을 **넘는 순간** 그 세율은 단서에서 나온 것이다.
+ *    (10%만 보던 종전 판정은 6%를 「본문」으로 잘못 표기했다 — 실측 2026-09-12)
+ */
+export function withDeemedRateBasis(
+  detail: AcquisitionTaxResult["deemedDetail"],
+  buckets: { proviso?: string }[] | undefined,
+  finalRate: number,
+): AcquisitionTaxResult["deemedDetail"] {
+  if (!detail) return detail;
+  const provisoApplied: DeemedProviso =
+    (buckets?.some((b) => b.proviso === "luxury") ?? false) || finalRate > deemedProvisoRate("none") ? "luxury" : "none";
+  return { ...detail, rateLegalBasis: deemedRateLegalBasis(provisoApplied) };
 }

@@ -27,12 +27,8 @@ import {
   runDeemedAcquisitionStep,
   buildSurchargeDetail,
   buildZeroResult,
+  withDeemedRateBasis,
 } from "./acquisition-tax-helpers";
-import {
-  deemedProvisoRate,
-  deemedRateLegalBasis,
-  type DeemedProviso,
-} from "./acquisition-deemed-proviso";
 import { determineAcquisitionTiming } from "./acquisition-timing";
 import { resolveHousingRateEra } from "./acquisition-housing-rate-era";
 import { determineTaxBase } from "./acquisition-tax-base";
@@ -45,13 +41,12 @@ import {
   isNonprofitBusinessOperatorInput,
   type AdditionalTaxResult,
 } from "./acquisition-tax-rate";
-import { corpOnerousHousingEduType } from "./acquisition-tax-rate";
 import { assessSurcharge, resolveFinalRate } from "./acquisition-tax-surcharge";
 import { resolveBurdenedGiftRelation } from "./acquisition-surcharge/corp-house";
 import { chooseFirstHomeLiftScenario } from "./acquisition-first-home-lift";
 import { computeBurdenedGiftResult, describeBurdenedSurcharge, type BurdenedGiftComputation } from "./acquisition-tax-burdened";
 import { burdenedPartNotices } from "./acquisition-tax-burdened";
-import { isLuxuryCorpProvisoHousing } from "./acquisition-surcharge/luxury";
+import { resolveSurchargeTypeForEdu } from "./acquisition-tax-edu-type";
 import {
   buildMainTaxSteps,
   buildDetailResults,
@@ -535,69 +530,15 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
     acquisitionTax = applyRate(taxBase, finalRate);
   }
 
-  /**
-   * 간주취득 **세율 근거** 확정 — 「지방세법」 §15② 본문/단서.
-   *
-   * 결과 카드의 「적용 세율 (근거)」 칸이 종전에 `deemedDetail.legalBasis`(=§7)를 썼는데,
-   * §7④⑤는 「취득으로 본다」는 **납세의무** 근거일 뿐 세율 근거가 아니다.
-   *
-   * ⚠️ 플래그가 아니라 **실제 산출된 세율**에서 역으로 읽는다. `isLuxuryProperty`가 켜져
-   *    있어도 별장 폐지(2023-03-14~)처럼 중과가 죽는 경로가 있어, 플래그로 판정하면
-   *    세율 2%인데 근거만 「단서」로 뜨는 드리프트가 생긴다.
-   */
-  if (deemedDetailResult) {
-    // ⚠️ 「10% 이상일 때만 단서」가 아니다 — §15② 단서에는 §13①(×300% = 6%)도 있다.
-    //    본문(중과기준세율)을 **넘는 순간** 그 세율은 단서에서 나온 것이다.
-    //    (10%만 보던 종전 판정은 6%를 「본문」으로 잘못 표기했다 — 실측 2026-09-12)
-    const provisoApplied: DeemedProviso =
-      (deemedBuckets?.some((b) => b.proviso === "luxury") ?? false) ||
-      finalRate > deemedProvisoRate("none")
-        ? "luxury"
-        : "none";
-    deemedDetailResult = {
-      ...deemedDetailResult,
-      rateLegalBasis: deemedRateLegalBasis(provisoApplied),
-    };
-  }
+  // 간주취득 세율 근거 확정 (「지방세법」 §15② 본문/단서 — 실제 산출 세율에서 역으로 읽는다)
+  deemedDetailResult = withDeemedRateBasis(deemedDetailResult, deemedBuckets, finalRate);
 
   // ── 부가세 계산 ──
   // [P4-2] 사치성 교육세 매트릭스 분기 — surchargeDecision의 appliedBranch 사용
-  const surchargeTypeForEdu = ((): import("./acquisition-tax-rate").AdditionalTaxInput["surchargeType"] => {
-    // [E-6] 종전 §11④2호 4%는 §11①8호 주택세율이 아니다 → §151①1 본문 (표준세율 4% − 2%) × 20%
-    if (pre17473?.fourHouseRate !== undefined) return "pre17473_four_house";
-    // [E-6] 종전 §13② 대도시 법인 주택 → §151①1가 단서(법인 §11①8호 주택) → 나목 0.4%. 단서는 2020.8.12. 이후
-    //   납세의무 성립분부터라(법률 제17473호 부칙 제2조) 그 전 취득은 가목(본문액 × 300%)
-    if (corpSurchargeResult.isSurcharged && corpSurchargeResult.surchargeType === "pre17473_metro_corp_housing") return corpOnerousHousingEduType(timingResult.acquisitionDate);
-    // 2020.8.12. 전 대도시 법인 무상취득 주택 → 종전 §13② 본문 → §151①1가 본문액×300%(§11①8호 주택 아님)
-    if (corpSurchargeResult.isSurcharged && corpSurchargeResult.surchargeType === "pre17473_metro_corp_gratuitous") return "section13_gamok";
-    // [R3-05] 법인 §13②(대도시 5년내)·§13⑥(본점+대도시 중복) 중과(§11①8호 주택 외) → §151①1가 본문×300%.
-    //   §13①(본점·공장: headquarters_new_build/factory_*)는 §151①1가 열거 제외 → 본문(0.4%).
-    //   §13② 중과는 corpSurchargeResult에서만 isSurcharged=true가 되므로 여기서 매핑.
-    if (
-      corpSurchargeResult.isSurcharged &&
-      !isLuxuryCorpProvisoHousing(input.propertyType, effectiveInput.acquisitionCause) &&
-      (corpSurchargeResult.surchargeType === "metro_corp_5yr" ||
-        corpSurchargeResult.surchargeType === "headquarters_metro_combined")
-    ) {
-      return "section13_gamok";
-    }
-    if (!surchargeDecision.isSurcharged) return undefined;
-    const branch = (surchargeDecision as { appliedBranch?: string }).appliedBranch;
-    if (branch === "luxury_solo") return "luxury_solo";
-    if (branch === "luxury_multi") return "luxury_multi";
-    // [R3-05] §13⑦(사치성+대도시법인) 본문(비주택·§11①8호 외 주택) → 가목 ×300%. §13⑦ 단서(법인 §11①8호
-    //   유상거래 주택)는 §151①1가 단서로 나목(2020.8.12. 전 취득은 단서 없는 가목 — `corpOnerousHousingEduType`).
-    if (branch === "luxury_corp") {
-      return isLuxuryCorpProvisoHousing(input.propertyType, effectiveInput.acquisitionCause)
-        ? corpOnerousHousingEduType(timingResult.acquisitionDate)
-        : "section13_gamok";
-    }
-    if (branch === "corp_housing") return "corp_metro";
-    if (branch === "multi_house_8") return "multi_house_8";
-    if (branch === "multi_house_12") return "multi_house_12";
-    if (branch === "gift_12") return "gift_12";
-    return undefined;
-  })();
+  const surchargeTypeForEdu = resolveSurchargeTypeForEdu({
+    pre17473, corpSurchargeResult, surchargeDecision, acquisitionDate: timingResult.acquisitionDate,
+    propertyType: input.propertyType, effectiveCause: effectiveInput.acquisitionCause,
+  });
 
   // [P2-5] 자경농지 50% 감면 판정 (지특법 §6①) — R3-09 농특세 §4 10호 비과세 선행 판단.
   const selfCultivResult = assessSelfCultivationReduction({
@@ -667,6 +608,8 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
     taxBase,
     acquisitionTax,
     baseRateTax,
+    isCorpSurcharged13: corpSurchargeResult.isSurcharged,
+    isOtherSurcharged: surchargeDecision.isSurcharged,
     firstHomeInfo: surchargeDecision.firstHomeReduction,
     selfCultivResult,
     additional,
@@ -738,6 +681,7 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
     specialRateDetail,
     corpSurchargeDetail,
     selfCultivationReductionDetail,
+    privateRentalDetail: reduction.privateRentalDetail,
 
     // 간주취득 판정 상세
     deemedDetail: deemedDetailResult,

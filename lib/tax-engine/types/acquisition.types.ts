@@ -25,6 +25,7 @@
 import type { AcquiredHouseExclusionCode } from "../acquisition-surcharge/acquired-house-exclusion";
 import type { DeemedProviso } from "../acquisition-deemed-proviso";
 import type { FirstHomeRegime } from "../acquisition-first-home-era";
+import type { PrivateRentalDetail, RentalReductionInput } from "./acquisition-rental.types";
 
 /**
  * 지목변경 간주취득 과세표준의 산정 근거 (「지방세법」 §10의6)
@@ -119,7 +120,7 @@ export type AcquisitionCause =
  * 취득자 유형
  */
 /** 취득세 감면 종류 — 후보 중 감면세액이 큰 1건(지특법 §180) */
-export type AcquisitionReductionType = "first_home" | "self_cultivation" | "birth_childcare" | "jeonse_fraud";
+export type AcquisitionReductionType = "first_home" | "self_cultivation" | "birth_childcare" | "jeonse_fraud" | "private_rental";
 
 export type AcquirerType = "individual" | "corporation" | "government" | "nonprofit";
 
@@ -279,7 +280,7 @@ export interface InstallmentPayment {
 /**
  * 취득세 계산기 메인 입력 타입
  */
-export interface AcquisitionTaxInput {
+export interface AcquisitionTaxInput extends RentalReductionInput {
   // ─── 물건 정보 ───
   propertyType: PropertyObjectType;
   acquisitionCause: AcquisitionCause;
@@ -751,6 +752,8 @@ export interface AcquisitionTaxResult {
     ineligibleReasons?: string[];
     warnings: string[];
   };
+  /** 민간임대사업자 감면(지특법 §31·§31의3·§177의2) 판정 — 토글을 켠 경우만 */
+  privateRentalDetail?: PrivateRentalDetail;
 
   // ─── [P1] 중과 판정 상세 (결과 화면 표시용) ───
   /**

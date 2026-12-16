@@ -411,6 +411,19 @@ export const acquisitionTaxInputSchema = z.object({
   /** 종전 지특법 §36의3①(2022.6.20. 이전 취득) 합산소득 7천만원 이하 */
   firstHomeIncomeWithin70M: z.boolean().optional(),
 
+  // ─── 민간임대사업자 감면 (지특법 §31·§31의3·§177의2 — 계획 acquisition-private-rental-31-3) ───
+  // 필수값 미입력은 엔진이 감면 불성립 + 사유로 처리한다(차단은 화면 ⑧ 몫)
+  isPrivateRentalReduction: z.boolean().optional(),
+  rentalRegistrationType: z.enum(["public_support", "long_general", "short_term", "short_converted"]).optional(),
+  rentalRegistrationDate: dateStrOrEmpty,
+  rentalRegistrationApplyDate: dateStrOrEmpty,
+  rentalPermitDate: dateStrOrEmpty,
+  rentalUnitKind: z.enum(["apartment", "other_multi_unit", "officetel", "dormitory"]).optional(),
+  rentalFirstFromBuilder: z.boolean().optional(),
+  rentalLongTerm20Units: z.boolean().optional(),
+  rentalInHousingTradeReportArea: z.boolean().optional(),
+  minTaxSameOwnerPriorTax: z.number().nonnegative().optional(),
+
   // ─── [P4] 부가세 정밀화 ───
   isRuralRegion: z.boolean().optional(),
   isSmallHouseFirstHome: z.boolean().optional(),
