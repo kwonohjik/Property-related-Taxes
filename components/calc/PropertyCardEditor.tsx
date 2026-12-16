@@ -19,6 +19,7 @@ import { StandardPriceInput } from "@/components/calc/inputs/StandardPriceInput"
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
+import { COMPREHENSIVE } from "@/lib/tax-engine/legal-codes/comprehensive";
 import { DateInput } from "@/components/ui/date-input";
 import { DecimalInput, parseDecimal } from "@/components/calc/inputs/DecimalInput";
 import { ReferenceSiteLinks, REFERENCE_SITES } from "@/components/calc/inputs/ReferenceSiteLink";
@@ -233,8 +234,10 @@ export function PropertyCardEditor({
                 onUpdate({ reductionRate: v });
               }}
             />
-            <p className="text-xs text-muted-foreground">
-              지자체 조례에 의한 재산세 감면율. 감면 없으면 입력 불필요.
+            <p className="text-xs text-muted-foreground" data-testid="comprehensive-reduction-rate-hint">
+              재산세 비과세·과세면제·경감(지방세특례제한법·조세특례제한법·감면조례 등)의 감면율. 비과세·과세면제는 100.
+              감면 없으면 입력 불필요.{" "}
+              <LawArticleModal legalBasis={COMPREHENSIVE.PROPERTY_TAX_REDUCTION_PRICE} label="§6③" />
             </p>
           </div>
         </div>

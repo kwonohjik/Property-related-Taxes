@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { LandParcelTableView } from "./LandParcelTableView";
 import { LandParcelEditor } from "./LandParcelEditor";
+import { LandReductionNotice } from "./LandReductionNotice";
 import {
   useComprehensiveWizardStore,
   type LandParcelForm,
@@ -102,6 +103,9 @@ export function LandParcelSection({ kind }: { kind: Kind }) {
           { value: "parcels", label: "필지별 자동 계산", description: "필지 입력 → 재산세·세부담상한 자동" },
         ]}
       />
+
+      {/* 재산세 감면 토지 공시가격 안내 (§6③ · 집행기준 6-0-1) — 필지 모드엔 감면 칸이 없다 */}
+      <LandReductionNotice kind={kind} mode={mode} />
 
       {mode === "parcels" && (
         <div className="space-y-3">
