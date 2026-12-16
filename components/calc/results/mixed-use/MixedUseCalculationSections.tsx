@@ -676,7 +676,7 @@ export function MixedUseCalculationSections({
         {!bgCommercialOn ? (
           bg && <MixedBgNotTransferred side="commercial" />
         ) : c.deemedHouseBy154_3Main && c.limitExcessTaxableLandGain !== undefined ? (
-          <MixedUseLimitExcessRow c={c} laterLandExcluded={h.laterLandExemptExcluded} />
+          <MixedUseLimitExcessRow c={c} laterLandExcluded={h.laterLandExemptExcluded} site={nb?.commercialSite} />
         ) : c.deemedHouseBy154_3Main && h.laterLandExemptExcluded ? (
           // #2141 — 주택으로 본 상가 부분도 나중에 취득한 토지분은 보유요건 미달로 과세(건물분은 비과세). 장특은 보유 미달로 0.
           <Row

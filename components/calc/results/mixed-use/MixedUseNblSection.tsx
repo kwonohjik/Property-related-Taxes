@@ -77,7 +77,7 @@ export function MixedUseNblSection({ nb, landTransferGain, nonBusinessTransferRa
           whole && nb.excessBasis
             ? `전체 토지 ${fmtPlain(nb.excessBasis.landArea)}㎡ - (건물 전체 정착면적 ${fmtPlain(nb.excessBasis.footprintArea)}㎡ × ${nb.appliedMultiplier}배) — ${unitGu ? `1구의 건물이고 주거용 면적이 전체의 50% 이상이라 토지 전부가 주택 부수토지(「${MIXED_USE.HOUSE_RANGE_106_2_GU}」)` : "주택 연면적이 더 커 토지 전부가 주택 부수토지(시행령 §154③ 본문)"}`
             : unitDong
-              ? `주택부수토지 면적 - (주택 정착면적 × 배율) — 1동의 건물이라 주택 부속토지는 주거용 부분만입니다(「${MIXED_USE.HOUSE_RANGE_106_2_DONG}」). 비과세 한도를 넘는 상가 토지분은 비사업용 토지가 아니라 상가 토지로 과세합니다`
+              ? `주택부수토지 면적 - (주택 정착면적 × 배율) — 1동의 건물이라 주택 부속토지는 주거용 부분만입니다(「${MIXED_USE.HOUSE_RANGE_106_2_DONG}」). 비과세 한도를 넘는 상가 토지분은 ${site?.oh17Dong ? "아래 상가 부수토지 기준면적 판정으로 나눕니다" : "비사업용 토지가 아니라 상가 토지로 과세합니다"}`
               : "주택부수토지 면적 - (주택 정착면적 × 배율)"
         }
       />
@@ -110,6 +110,14 @@ export function MixedUseNblSection({ nb, landTransferGain, nonBusinessTransferRa
               />
             </>
           )}
+          {site.oh17Dong && (
+            // OH-17 · 1동(PR-A3) — 비과세 한도 초과분과 기준면적 초과분이 겹친다. 비과세 몫을 기준면적 안쪽에 먼저 두어 작은 쪽만 비사업용(계획서 Q-C ⓐ).
+            <Row
+              label="비사업용으로 보는 상가 토지분 비율 (두 초과 비율 중 작은 쪽)"
+              value={fmtPct(site.oh17Dong.appliedRatio)}
+              formula={`비과세 한도(건물 정착면적 × 배율, 소득세법 §89①3호) 초과 비율 ${fmtPct(site.oh17Dong.limitExcessRatio)}와 기준면적 초과 비율 ${fmtPct(site.nonBusinessRatio)} 중 작은 쪽 — 비과세 한도 안의 토지를 기준면적 안쪽에 먼저 둔 계산입니다. 두 한도가 겹칠 때의 배분을 정한 규정·해석례는 확인하지 못했습니다(확인 필요)`}
+            />
+          )}
         </>
       )}
       <Row
@@ -117,7 +125,7 @@ export function MixedUseNblSection({ nb, landTransferGain, nonBusinessTransferRa
         value={fmt(nb.transferGain)}
         formula={
           site
-            ? `${nb.excessArea > 0 ? `주택 토지분 양도차익 ${fmtPlain(landTransferGain)} × 배율초과 비율 ${fmtPct(nonBusinessTransferRatio)} + ` : ""}상가 부수토지분 양도차익 ${fmtPlain(commercialLandTransferGain ?? 0)} × 상가 초과 비율 ${fmtPct(site.nonBusinessRatio)} = ${fmtPlain(site.carvedGain)} (각각 원 미만 절사)`
+            ? `${nb.excessArea > 0 ? `주택 토지분 양도차익 ${fmtPlain(landTransferGain)} × 배율초과 비율 ${fmtPct(nonBusinessTransferRatio)} + ` : ""}상가 부수토지분 양도차익 ${fmtPlain(commercialLandTransferGain ?? 0)} × ${site.oh17Dong ? `비사업용으로 보는 비율 ${fmtPct(site.oh17Dong.appliedRatio)}` : `상가 초과 비율 ${fmtPct(site.nonBusinessRatio)}`} = ${fmtPlain(site.carvedGain)} (각각 원 미만 절사)`
             : whole && commercialLandTransferGain !== undefined
             ? `주택 토지분 양도차익 ${fmtPlain(landTransferGain)} × 배율초과 비율 ${fmtPct(nonBusinessTransferRatio)} + 상가 부수토지분 양도차익 ${fmtPlain(commercialLandTransferGain)} × 같은 비율 (각각 원 미만 절사)`
             : `주택 토지분 양도차익 ${fmtPlain(landTransferGain)} × 배율초과 비율 ${fmtPct(nonBusinessTransferRatio)}`

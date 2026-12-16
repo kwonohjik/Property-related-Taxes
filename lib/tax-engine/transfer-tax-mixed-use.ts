@@ -492,24 +492,33 @@ function calcMixedUseCore(
   if (landAppurtenant?.changedFromOwnYears && !housingPart.isExempt) {
     warnings.push(appurtenantLandLthdNoticeText({ landHoldingYears: housingGainSplit.landHoldingYears, ...landAppurtenant }));
   }
+  // 상가 부수토지가 «건축물 부속토지»로 남는 경로(1동 · 주거 < 50% 1구 · 단서 · OH-17 1동) — 건축물 바닥면적 × §101② 배율 초과 비율(입력이 있을 때만 · 계획서 PR-A1·A3).
+  const nblRate = resolveMixedNblRate(asset, transferDate); // NBL2611-C5 — 수용 의제·유예도 같은 자리에서(가산율 0 + deemedBusiness)
+  const siteJudgement = resolveMixedCommercialSite(asset, derived.commercialLandArea, nblUnitWhole, wholeBuildingDeemedHouse, nblRate, oh17Dong);
   // OH-17 — §154③ 본문 + 전체 12억 이하 비과세: 상가 부분도 주택 → 소득금액 0, 배율 초과 토지분만 비사토로.
+  //   1동이면 한도 초과 몫은 일반 과세이되, 그중 기준면적(§101)도 넘는 몫(두 비율 중 작은 쪽 · 계획서 Q-C ⓐ)만 비사업용이다.
+  const oh17SiteRatio = oh17Dong ? siteJudgement.site?.nonBizRatio : undefined;
   const commercialAsHouse = wholeBuildingDeemedHouse
-    ? exemptCommercialPartAsHouse(splitCommercialPart, excessResult.nonBizRatio, laterLandExemptExcluded, extensionLand, oh17Dong)
+    ? exemptCommercialPartAsHouse(splitCommercialPart, excessResult.nonBizRatio, laterLandExemptExcluded, extensionLand, oh17Dong, oh17SiteRatio)
     : undefined;
   // §106②2호(1구) — 비과세가 아니므로 상가 건물·잔여 토지는 그대로 과세하고 상가 토지분의 배율 초과 몫만 비사업용 토지로 옮긴다(`exemptCommercialPartAsHouse`와 다르다).
   const unitCarve = nblUnitWhole ? carveCommercialLandForUnit(commercialGainSplit, excessResult.nonBizRatio, isUnregistered) : undefined;
-  // 상가 부수토지가 «건축물 부속토지»로 남는 경로(1동 · 주거 < 50% 1구 · 단서) — 건축물 바닥면적 × §101② 배율 초과 몫을 비사업용으로 옮긴다(입력이 있을 때만 · 계획서 PR-A1).
-  const nblRate = resolveMixedNblRate(asset, transferDate); // NBL2611-C5 — 수용 의제·유예도 같은 자리에서(가산율 0 + deemedBusiness)
-  const siteJudgement = resolveMixedCommercialSite(asset, derived.commercialLandArea, nblUnitWhole, wholeBuildingDeemedHouse, nblRate);
-  const siteCarve = siteJudgement.site && siteJudgement.site.nonBizRatio > 0
+  const siteCarve = !commercialAsHouse && siteJudgement.site && siteJudgement.site.nonBizRatio > 0
     ? carveCommercialLandForUnit(commercialGainSplit, siteJudgement.site.nonBizRatio, isUnregistered)
     : undefined;
+  // OH-17 · 1동 — 판정 echo에 비과세 한도와의 겹침(실제로 옮긴 비율)을 싣는다. 결과 산식·함께 양도 카드가 이 비율을 그대로 쓴다.
+  const siteEcho = siteJudgement.site
+    ? oh17SiteRatio !== undefined
+      ? { ...siteJudgement.site.echo, oh17Dong: { limitExcessRatio: excessResult.nonBizRatio, appliedRatio: Math.min(excessResult.nonBizRatio, oh17SiteRatio) } }
+      : siteJudgement.site.echo
+    : undefined;
+  const oh17SiteMoved = oh17SiteRatio !== undefined && siteEcho?.oh17Dong !== undefined && siteEcho.oh17Dong.appliedRatio > 0;
   const commercialPart = commercialAsHouse?.part ?? unitCarve?.part ?? siteCarve?.part ?? splitCommercialPart;
   if (housingPart.extensionLandPart) {
     warnings.push(mixedUseExtensionLandNotice({ area: housingPart.extensionLandPart, housingGain: housingPart.extensionLandPart.gain, commercialGain: commercialAsHouse?.part.extensionLandGain }));
   }
   if (commercialAsHouse && oh17Dong) {
-    warnings.push(...mixedOh17DongNotices(asset, nblBasis));
+    warnings.push(...mixedOh17DongNotices(asset, nblBasis, siteJudgement.site !== undefined));
   } else if (commercialAsHouse) {
     warnings.push(
       `주택 연면적(${asset.residentialFloorArea}㎡)이 주택 외 연면적(${asset.nonResidentialFloorArea}㎡)보다 커 ` +
@@ -527,7 +536,7 @@ function calcMixedUseCore(
           surchargeApplication.isRateSurchargeApplied && surchargeApplication.effectiveSurchargeType !== "none",
         )
       : siteJudgement.site
-        ? mixedCommercialSiteNotice(siteJudgement.site.echo)
+        ? mixedCommercialSiteNotice(siteEcho ?? siteJudgement.site.echo)
         : (siteJudgement.notice ?? mixedCommercialLandUnjudgedNotice(derived.commercialLandArea));
   if (landNotice) warnings.push(landNotice);
 
@@ -544,7 +553,11 @@ function calcMixedUseCore(
     {
       additionalTransferredGain: commercialAsHouse?.nonBusinessTransferredGain ?? unitCarve?.carvedGain ?? siteCarve?.carvedGain ?? 0,
       rate: nblRate,
-      ...(siteCarve && siteJudgement.site ? { commercialSite: { ...siteJudgement.site.echo, carvedGain: siteCarve.carvedGain } } : {}),
+      ...(siteCarve && siteJudgement.site
+        ? { commercialSite: { ...siteJudgement.site.echo, carvedGain: siteCarve.carvedGain } }
+        : oh17SiteMoved && siteEcho && commercialAsHouse
+          ? { commercialSite: { ...siteEcho, carvedGain: commercialAsHouse.nonBusinessTransferredGain } }
+          : {}),
       excessBasis: oh17Dong && nblBasis.nblExcess !== excessResult
         ? { landArea: derived.residentialLandArea, footprintArea: derived.residentialFootprintArea, wholeBuildingDeemedHouse: false, basis: "unit_dong_106_2" }
         : wholeBuildingDeemedHouse

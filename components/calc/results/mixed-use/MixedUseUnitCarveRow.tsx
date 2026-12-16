@@ -41,7 +41,16 @@ export function MixedUseUnitCarveRow({ c, site }: { c: MixedUseCommercialPart; s
  * 그 몫은 «주택 부속토지»가 아니라 비사업용 토지(+10%p)가 아니다 — 상가 토지로 일반 과세하고 장특은 상가 토지 종전 공제율이다(`limitExcessTaxableLandGain`).
  * 나중에 취득한 토지분(#2141)·증축 증가분은 같은 행 값(`incomeAmount`)에 이미 들어 있어 문구에 덧붙인다.
  */
-export function MixedUseLimitExcessRow({ c, laterLandExcluded = false }: { c: MixedUseCommercialPart; laterLandExcluded?: boolean }) {
+export function MixedUseLimitExcessRow({
+  c,
+  laterLandExcluded = false,
+  site,
+}: {
+  c: MixedUseCommercialPart;
+  laterLandExcluded?: boolean;
+  /** 상가 부수토지 기준면적 판정 echo — OH-17 · 1동에서 한도 초과 몫 중 기준면적도 넘는 몫을 ④로 옮겼으면(`oh17Dong`) 그 몫을 밝힌다(PR-A3). */
+  site?: NonNullable<MixedUseNonBusinessLandPart["commercialSite"]>;
+}) {
   if (c.limitExcessTaxableLandGain === undefined) return null;
   return (
     <Row
@@ -50,8 +59,10 @@ export function MixedUseLimitExcessRow({ c, laterLandExcluded = false }: { c: Mi
       highlight
       formula={
         `주택 연면적이 주택 외 연면적보다 커 건물 전부를 주택으로 보고(소득세법 시행령 §154③ 본문) 전체 실지거래가액이 12억 이하라 건물분과 한도 내 토지분은 비과세입니다(§156②). ` +
-        `비과세는 건물 정착면적 × 배율 이내의 토지에만 미치므로(소득세법 §89①3호) 한도를 넘는 상가 토지분 양도차익 ${fmtPlain(c.limitExcessTaxableLandGain)}은 과세합니다 — ` +
-        `1동의 건물이라 비사업용 토지가 아니라 상가 토지로 일반 과세합니다(「${MIXED_USE.HOUSE_RANGE_106_2_DONG}」)` +
+        (site?.oh17Dong
+          ? `비과세는 건물 정착면적 × 배율 이내의 토지에만 미치므로(소득세법 §89①3호) 한도를 넘는 상가 토지분은 과세합니다 — 그중 상가 부수토지 기준면적(건물 바닥면적 × 배율, 「지방세법 시행령」 §101①2호)도 넘는 몫 ${fmtPlain(site.carvedGain)}은 ④ 비사업용토지로 옮기고, 나머지 ${fmtPlain(c.limitExcessTaxableLandGain)}은 1동의 건물이라 상가 토지로 일반 과세합니다(「${MIXED_USE.HOUSE_RANGE_106_2_DONG}」)`
+          : `비과세는 건물 정착면적 × 배율 이내의 토지에만 미치므로(소득세법 §89①3호) 한도를 넘는 상가 토지분 양도차익 ${fmtPlain(c.limitExcessTaxableLandGain)}은 과세합니다 — ` +
+            `1동의 건물이라 비사업용 토지가 아니라 상가 토지로 일반 과세합니다(「${MIXED_USE.HOUSE_RANGE_106_2_DONG}」)`) +
         (laterLandExcluded ? " · 나중에 취득한 토지분도 보유요건 미달로 과세(장특 0)" : "") +
         (c.extensionLandGain !== undefined ? ` · 증축으로 늘어난 주택부수토지분 ${fmtPlain(c.extensionLandGain)} 과세` : "") +
         ` · 장기보유특별공제 ${fmtPlain(c.longTermDeductionAmount)} 차감`

@@ -9,8 +9,10 @@
  * 판정 정본은 단독 토지·GB·CB가 공유하는 `judgeAppurtenantLandExcess`다 — 규칙을 여기서 다시 쓰지 않는다.
  *
  * ── 경로 ──
- *  · 판정하는 경로: 상가 부수토지가 «건축물 부속토지»로 남는 경로 — 1동 · 주거 < 50% 1구 · 단서(주거 ≤ 비주거). 1구(주거 ≥ 50%)는 건물 전체가 주택이라 상가 토지가 주택 부속토지로 흡수되고(`carveCommercialLandForUnit`),
- *    OH-17은 비과세 한도 축이 겹쳐 별도 설계(계획서 Q-C — 이번 범위 밖)라 건드리지 않는다.
+ *  · 판정하는 경로: 상가 부수토지가 «건축물 부속토지»로 남는 경로 — 1동 · 주거 < 50% 1구 · 단서(주거 ≤ 비주거) · **OH-17 · 1동**(PR-A3).
+ *    1구(주거 ≥ 50%)는 건물 전체가 주택이라 상가 토지가 주택 부속토지로 흡수되고(`carveCommercialLandForUnit`), OH-17 · 1구·미선택도 같다(한도 초과 전부 비사업용).
+ *  · OH-17 · 1동은 비과세 한도(§89①3호) 축이 겹친다 — 이 leaf는 기준면적 초과 비율만 정하고, 비과세 한도 초과분과의 겹침(작은 쪽)은
+ *    `exemptCommercialPartAsHouse`가 정한다(계획서 Q-C ⓐ · 사용자 결정 2026-12-17 — 근거 조문·해석례 없음, «확인 필요» 고지).
  *  · 수용 의제·유예(`nblRate.deemedBusiness`)가 있으면 판정하지 않는다 — 한 비사업용 파트의 가산율은 하나뿐인데 유예(주택 배율 축 한정)와 상가 몫의 가산율이 갈리기 때문이다(계획서 Q-D). «확인 필요» 고지만 낸다.
  */
 import { judgeAppurtenantLandExcess, type AppurtenantLandExcessResult } from "./appurtenant-land-excess";
@@ -36,8 +38,10 @@ export function isMixedCommercialSiteJudged(
   commercialLandArea: number,
   nblUnitWhole: boolean,
   wholeBuildingDeemedHouse: boolean,
+  /** OH-17 · 1동 — 비과세가 성립해도 상가 토지분이 «건축물 부속토지»로 남는다(「지방세법」 §106②1호). */
+  oh17Dong = false,
 ): boolean {
-  if (nblUnitWhole || wholeBuildingDeemedHouse) return false;
+  if (nblUnitWhole || (wholeBuildingDeemedHouse && !oh17Dong)) return false;
   if (!(commercialLandArea > 0)) return false;
   return asset.commercialUnapprovedBuilding === true || asset.commercialBuildingBaseArea !== undefined;
 }
@@ -50,8 +54,9 @@ export function resolveMixedCommercialSite(
   nblUnitWhole: boolean,
   wholeBuildingDeemedHouse: boolean,
   nblRate: MixedNblRate,
+  oh17Dong = false,
 ): { site?: MixedCommercialSite; notice?: string } {
-  if (!isMixedCommercialSiteJudged(asset, commercialLandArea, nblUnitWhole, wholeBuildingDeemedHouse)) return {};
+  if (!isMixedCommercialSiteJudged(asset, commercialLandArea, nblUnitWhole, wholeBuildingDeemedHouse, oh17Dong)) return {};
   if (nblRate.deemedBusiness) {
     return {
       notice:
@@ -99,6 +104,7 @@ export function mixedCommercialSiteNotice(echo: Omit<SiteEcho, "carvedGain">): s
   const open =
     " 겸용 건물의 상가 몫 바닥면적은 입력하신 건물 전체 바닥면적을 연면적 비율로 나눈 값입니다(「소득세법 시행령」 제168조의11 제6항 제1호) — 이 방식을 직접 다룬 해석례는 확인하지 못했습니다(확인 필요)." +
     " 건축물 시가표준액이 부속토지 시가표준액의 100분의 2에 미달하는 경우(같은 호 나목)는 판정하지 않았습니다.";
+  if (echo.oh17Dong && (echo.unapprovedBuilding || echo.excessArea > 0)) return oh17DongSiteNotice(echo, echo.oh17Dong, echo.unapprovedBuilding ? "" : open, state);
   if (echo.unapprovedBuilding) {
     return (
       `허가·사용승인을 받지 않은 건축물의 부속토지는 별도합산과세대상이 아니므로(「지방세법 시행령」 제101조 제1항 단서) 상가 부수토지(${echo.landArea}㎡) 전부를 비사업용 토지로 계산했습니다` +
@@ -114,5 +120,29 @@ export function mixedCommercialSiteNotice(echo: Omit<SiteEcho, "carvedGain">): s
   return (
     `상가 부수토지(${echo.landArea}㎡)가 건축물 바닥면적 기준(상가 몫 ${echo.allocatedBaseArea}㎡ × 용도지역별 적용배율 ${echo.multiplier}배 = ${echo.allowedLandArea}㎡, 「지방세법 시행령」 제101조 제1항 제2호·제2항)을 ` +
     `${echo.excessArea}㎡ 넘어 그 초과 부분의 양도차익을 비사업용 토지로 계산했습니다(「소득세법」 제104조의3 제1항 제4호 나목).` + open + state
+  );
+}
+
+const pct = (r: number) => `${Number((r * 100).toFixed(2))}%`;
+
+/**
+ * OH-17 · 1동 — 비과세 한도 초과분과 기준면적 초과분이 겹친다. 비과세 몫을 기준면적 안쪽에 먼저 두어 비사업용 몫 = 두 초과 비율 중 작은 쪽(계획서 Q-C ⓐ).
+ * 이 배분을 정한 규정·해석례가 없어 «확인 필요»를 붙인다.
+ */
+function oh17DongSiteNotice(
+  echo: Omit<SiteEcho, "carvedGain">,
+  o: NonNullable<SiteEcho["oh17Dong"]>,
+  open: string,
+  state: string,
+): string {
+  const siteBasis = echo.unapprovedBuilding
+    ? "허가·사용승인을 받지 않은 건축물의 부속토지라 별도합산과세대상이 아니어서(「지방세법 시행령」 제101조 제1항 단서) 전부가 기준면적을 넘는 것으로 보고"
+    : `건축물 바닥면적 기준(상가 몫 ${echo.allocatedBaseArea}㎡ × 용도지역별 적용배율 ${echo.multiplier}배 = ${echo.allowedLandArea}㎡, 「지방세법 시행령」 제101조 제1항 제2호·제2항)을 넘는 부분(${pct(echo.nonBusinessRatio)})과 겹치는`;
+  return (
+    `상가 부수토지(${echo.landArea}㎡) 중 비과세 한도(건물 정착면적 × 배율, 「소득세법」 제89조 제1항 제3호)를 넘는 부분(${pct(o.limitExcessRatio)})은 과세하고, 그중 ${siteBasis} ` +
+    `몫(${pct(o.appliedRatio)})을 비사업용 토지로 계산했습니다(「소득세법」 제104조의3 제1항 제4호 나목). 나머지 한도 초과분은 상가 토지로 일반 과세했습니다.` +
+    " 비과세 한도 안의 토지는 기준면적 안쪽에 먼저 있는 것으로 보아 비사업용 몫을 두 초과분 중 작은 쪽으로 정했습니다 — 두 한도가 겹칠 때의 배분을 정한 규정·해석례는 확인하지 못했습니다(확인 필요)." +
+    open +
+    state
   );
 }
