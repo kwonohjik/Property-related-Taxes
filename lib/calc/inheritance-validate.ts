@@ -21,6 +21,7 @@ import { priorGiftsSpecialTreatmentDoneeError } from "./special-treatment-era-ru
 import { inheritancePriorGiftsSpecialExclusionError } from "./special-treatment-exclusion-rule";
 import { inheritancePriorGiftsSpecialDoneeError } from "./special-treatment-relation-rule";
 import { inheritancePriorGiftsLegateeKinshipError } from "./prior-gift-legatee-kinship-rule";
+import { inheritanceManualPriorGiftsError } from "./prior-gift-manual-row-rule";
 import { priorGiftsSpecialDirectTaxError } from "./prior-gift-auto-tax";
 import { priorGiftsDateError } from "./prior-gift-date-rule";
 import { inheritancePriorGiftsTaxBaseError } from "./prior-gift-tax-base-rule";
@@ -288,6 +289,11 @@ export function validateInheritanceTaxInput(
     inheritancePriorGiftsLegateeKinshipError(input.preGiftsWithin10Years, input.heirs) ??
     inheritancePriorGiftsLegateeKinshipError(input.creditInput?.priorGifts ?? [], input.heirs);
   if (kinshipErr) return kinshipErr;
+  // 수증자를 고르지 않은 행의 관계·증여 당시 미성년 여부 미선택 — 자동 성년·공제 0으로 두지 않는다 (⑫와 같은 술어)
+  const manualErr =
+    inheritanceManualPriorGiftsError(input.preGiftsWithin10Years, input.deathDate) ??
+    inheritanceManualPriorGiftsError(input.creditInput?.priorGifts ?? [], input.deathDate);
+  if (manualErr) return manualErr;
   // 조특법 §30의5①·§30의6① 한도 초과 특례 행 — ⑫ refineInheritanceRequiredInputs와 같은 술어 (결정 2-1 ①)
   const specialLimitErr =
     priorGiftsSpecialTreatmentLimitError(input.preGiftsWithin10Years) ??

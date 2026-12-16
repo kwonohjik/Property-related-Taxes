@@ -549,7 +549,9 @@ export function GiftRowEditor({
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="">선택</option>
-              {DONOR_RELATION_LIST.map((r) => (
+              {/* 「직계존속 (미성년자 기준)」은 상속세 관점(피상속인의 부모)에서 「직계존속 (성인)」과 같은 결과라 숨긴다 —
+                  수증자의 증여 당시 미성년 여부는 아래 「증여 당시 수증자 나이」에서 고른다. 옛 저장값이면 그대로 보인다. */}
+              {DONOR_RELATION_LIST.filter((r) => r !== "lineal_ascendant_minor" || gift.doneeRelation === r).map((r) => (
                 <option key={r} value={r}>
                   {DONOR_RELATION_LABELS[r]}
                 </option>
@@ -620,6 +622,8 @@ export function GiftRowEditor({
               // 증여 당시 미성년 여부는 그 회차 §53 한도(기납부 증여세)를 바꾼다 — 같은 onChange에서 자동 기납부 재계산(사용자 결정 2026-12-16)
               set={(patch) => set({ ...patch, ...computeTaxPatch({ ...gift, ...patch }) })}
               heirBirthDate={matchedHeir?.birthDate}
+              manual={!gift.doneeId}
+              groupName={`doneeWasMinorAtGift-${index}`}
             />
           );
         })()}
