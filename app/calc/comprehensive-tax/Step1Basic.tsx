@@ -16,8 +16,8 @@ import { ResetButton } from "@/components/calc/shared/ResetButton";
 import { useComprehensiveWizardStore } from "@/lib/stores/comprehensive-wizard-store";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import {
-  COMPREHENSIVE_SUPPORTED_YEARS,
   getComprehensiveParams,
+  getComprehensiveSelectableYears,
 } from "@/lib/tax-engine/data/comprehensive-historical";
 import {
   resolveCorporateHousingClass,
@@ -161,12 +161,8 @@ export function Step1Basic() {
   const { formData, updateFormData, reset, setResult } = useComprehensiveWizardStore();
   const currentYear = new Date().getFullYear();
   const selectedYear = parseInt(formData.assessmentYear) || currentYear;
-  // 지원 연도 상수(2021~2025)에 현재연도가 없으면 보강 — 매년 상수 갱신 없이 현재연도 선택 가능
-  const supportedYears = (
-    COMPREHENSIVE_SUPPORTED_YEARS as readonly number[]
-  ).includes(currentYear)
-    ? [...COMPREHENSIVE_SUPPORTED_YEARS]
-    : [...COMPREHENSIVE_SUPPORTED_YEARS, currentYear];
+  // 최초 지원연도(2021)~현재연도 전부 — 매년 상수 갱신 없이, 연도가 바뀌어도 직전 연도가 빠지지 않는다
+  const supportedYears = getComprehensiveSelectableYears(currentYear);
 
   const params = getComprehensiveParams(selectedYear);
   // 법인 여부 파생 (dual-truth 금지 — 별도 isCorporate store 필드 없음)
@@ -220,7 +216,7 @@ export function Step1Basic() {
           name="assessmentYear"
           tone="sky"
           layout="inline"
-          value={formData.assessmentYear as (typeof COMPREHENSIVE_SUPPORTED_YEARS)[number] extends number ? string : string}
+          value={formData.assessmentYear}
           onChange={handleYearChange}
           options={supportedYears.map((y) => ({
             value: String(y),
