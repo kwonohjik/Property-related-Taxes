@@ -12,11 +12,12 @@
  *
  * 검증(실측): 배우자 760m → 22,000,000 / 영리법인 700m(공제 0) → 150,000,000.
  *
+ * 파일: 단건 추정 산식 prior-gift-auto-tax-single.ts · 특례 행 prior-gift-auto-tax-special.ts (2026-12-16 분리 — 이 파일이 재수출)
+ *
  * Plan:   docs/00-pm/inheritance-prior-gift-donee-phase2.plan.md
  * Design: docs/02-design/features/inheritance-prior-gift-donee-phase2.design.md
  */
 
-import { calcRelationDeduction } from "@/lib/tax-engine/deductions/gift-deductions";
 import { priorGiftDoneeKey } from "@/lib/tax-engine/inheritance-prior-gift-donee-key";
 import { sequentialRelationDeductions } from "@/lib/tax-engine/deductions/gift-deductions";
 import { resolveExplicitRows } from "@/lib/tax-engine/deductions/prior-gift-window-caps";
@@ -26,66 +27,37 @@ import { isWithinSec47Window } from "@/lib/tax-engine/gift-prior-aggregation";
 import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 import { giftPriorTaxCreditLimit } from "@/lib/tax-engine/inheritance-gift-credit-value-ratio";
 import { parseISO } from "@/lib/tax-engine/utc-date";
-import { calcInheritanceGiftTax } from "@/lib/tax-engine/inheritance-gift-common";
-import { giftTaxBaseMinimum } from "@/lib/tax-engine/gift-tax-helpers";
-import { TAX_BASE_MIN } from "@/lib/tax-engine/gift-tax-helpers";
 import { toGiftDeductionDonorRelation } from "@/lib/calc/prior-gift-deduction-perspective";
 import { isDoneeMinorAtGift } from "@/lib/calc/prior-gift-deduction-perspective";
-import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
-import { calcSpecialTreatmentStream } from "@/lib/tax-engine/gift-special-stream";
-import { earlierSameDoneeSpecialIndices } from "@/lib/calc/special-treatment-era-rule";
-import { specialTreatmentBeforeEnactment } from "@/lib/calc/special-treatment-era-rule";
-import { FAMILY_BUSINESS_MULTI_DONEE_FROM } from "@/lib/calc/special-treatment-era-rule";
-import { familyBusinessMultiDonee } from "@/lib/calc/inheritance-required-inputs";
-import { SPECIAL_PRIOR_MULTI_DONEE_NOTE } from "@/lib/calc/special-treatment-era-rule";
-import { SPECIAL_PRIOR_NO_DONEE_NOTE } from "@/lib/calc/special-treatment-era-rule";
-import { marriageBirthDeductionsByDate } from "@/lib/calc/prior-gift-marriage-birth-cap";
 import type {
   DonorRelation,
-  GiftDonorRelation,
   Heir,
   PriorGift,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { estimateTaxBase } from "@/lib/calc/prior-gift-auto-tax-single";
+import { estimateTax } from "@/lib/calc/prior-gift-auto-tax-single";
+import { marriageBirthDeductionsOf } from "@/lib/calc/prior-gift-auto-tax-single";
+import { autoComputePriorGiftTax } from "@/lib/calc/prior-gift-auto-tax-single";
+import { isReplaceablePriorGiftTax } from "@/lib/calc/prior-gift-auto-tax-single";
+import { isReplaceablePriorGiftBaseTax } from "@/lib/calc/prior-gift-auto-tax-single";
+import { isSpecialAutoRow } from "@/lib/calc/prior-gift-auto-tax-special";
+import { isLegacyGeneralAutoTax } from "@/lib/calc/prior-gift-auto-tax-special";
+import { specialPriorGiftTaxAt } from "@/lib/calc/prior-gift-auto-tax-special";
+import { applySpecialPriorGiftTaxMigration } from "@/lib/calc/prior-gift-auto-tax-special";
 
-/**
- * 단순 1건 추정의 과세표준 — `relation`은 §53 관계(**수증자 관점**: 증여자가 수증자의 무엇인가).
- * 관계가 있는데 증여일이 비어 있으면 어느 시기의 한도인지 알 수 없어 0(추정하지 않음).
- */
-function estimateTaxBase(
-  giftAmount: number,
-  relation: DonorRelation | undefined,
-  giftDate: string,
-  marriageBirthDeduction = 0,
-): number {
-  if (giftAmount <= 0) return 0;
-  if (!relation) return giftAmount;
-  if (!giftDate) return 0;
-  const { relationDeduction } = calcRelationDeduction(
-    { donorRelation: relation, priorUsedDeduction: 0 },
-    giftAmount,
-    giftDate,
-  );
-  return Math.max(0, giftAmount - relationDeduction - marriageBirthDeduction);
-}
-
-/**
- * 행마다 적용할 §53의2 혼인·출산 공제 — 엔진 `derivePriorGiftTaxBase`와 같은 캡(증여일 2024.1.1. 이후·수증자별 합산 1억,
- * `marriageBirthDeductionsByDate`)을 엔진과 같은 순서(증여일 순)·같은 대상 행에 적용한다. 같은 수증자(doneeId) 행끼리 한도를 나눠 쓰고,
- * 수증자가 없으면 행마다 1억. 과세표준을 직접 입력한 행(이력 행)은 그 회차가 받은 §53의2 입력값(엔진과 같이 한도를 쓴다 — 별건 ②),
- * 특례 행·관계 없는 행은 0.
- */
-function marriageBirthDeductionsOf(gifts: readonly PriorGift[]): number[] {
-  return marriageBirthDeductionsByDate(
-    gifts,
-    (g) => g.giftTaxBase === undefined && g.specialTreatmentType === undefined && Boolean(g.doneeRelation),
-  );
-}
-
-function estimateTax(taxBase: number, giftDate: string): number {
-  const minimum = giftDate ? giftTaxBaseMinimum(giftDate) : TAX_BASE_MIN;
-  if (taxBase < minimum) return 0; // §55② 과세최저한 — 미만이면 부과하지 않음
-  return calcInheritanceGiftTax(taxBase); // §56 누진세율 (brackets 기본값 = 현행 · 2000.1.1.부터 같음)
-}
+// 분리한 단건 산식·특례 행 함수 — 호출처 import 경로를 바꾸지 않도록 여기서 다시 내보낸다
+export { autoComputeGiftTaxBase } from "@/lib/calc/prior-gift-auto-tax-single";
+export { autoComputePriorGiftTax } from "@/lib/calc/prior-gift-auto-tax-single";
+export { computePriorGiftBaseTaxPrefill } from "@/lib/calc/prior-gift-auto-tax-single";
+export { isReplaceablePriorGiftTax } from "@/lib/calc/prior-gift-auto-tax-single";
+export { isReplaceablePriorGiftBaseTax } from "@/lib/calc/prior-gift-auto-tax-single";
+export type { SpecialPriorDirectTaxReason } from "@/lib/calc/prior-gift-auto-tax-special";
+export { specialPriorGiftDirectTaxReason } from "@/lib/calc/prior-gift-auto-tax-special";
+export { specialPriorGiftAutoTaxApplies } from "@/lib/calc/prior-gift-auto-tax-special";
+export { specialPriorGiftDirectTaxIssue } from "@/lib/calc/prior-gift-auto-tax-special";
+export { priorGiftsSpecialDirectTaxError } from "@/lib/calc/prior-gift-auto-tax-special";
+export { specialPriorGiftTaxAt } from "@/lib/calc/prior-gift-auto-tax-special";
+export { applySpecialPriorGiftTaxMigration } from "@/lib/calc/prior-gift-auto-tax-special";
 
 /**
  * 사전증여 1행의 §53 관계 — 엔진 `derivePriorGiftTaxBase`와 같이 행마다 그 증여일의 미성년 여부를 반영한다
@@ -96,52 +68,6 @@ function rowDeductionRelation(g: PriorGift, heirs: readonly Heir[] | undefined):
   const birthDate = g.doneeId ? heirs?.find((h) => h.id === g.doneeId)?.birthDate : undefined;
   const minor = isDoneeMinorAtGift({ giftDate: g.giftDate, birthDate, doneeWasMinorAtGift: g.doneeWasMinorAtGift });
   return toGiftDeductionDonorRelation(g.doneeRelation, minor);
-}
-
-/**
- * 상속세 사전증여의 `doneeRelation`(피상속인 관점) → §53 관계. 미성년은 반영하지 않는다(성년 기준 추정) — 행·상속인을 받지 않는
- * 단건 함수(`autoComputeGiftTaxBase`·`autoComputePriorGiftTax`) 전용. 목록 계산은 `rowDeductionRelation`.
- */
-function inheritanceRowRelation(doneeRelation: DonorRelation | undefined): DonorRelation | undefined {
-  return doneeRelation ? toGiftDeductionDonorRelation(doneeRelation, false) : undefined;
-}
-
-/**
- * 사전증여 1건의 증여세 과세표준 자동계산 (증여재산가액 − 증여일 기준 §53 관계별 공제).
- *
- * 상속세 모드 사전증여엔 과세표준(giftTaxBase) 입력 UI가 없어(증여세 모드 전용),
- * 배우자 법정상속분(§19) 산정의 spouseGiftTaxBase가 giftAmount로 fallback되는 버그를 차단.
- *   배우자 760m → 760m − 600m(§53 배우자공제) = 160m.
- *
- * @param doneeRelation 상속세 사전증여의 수증자 관계(**피상속인 관점**)
- * @returns 과세표준 (원, 정수). §55 단서(50만원 미만)는 적용 안 함 — 한도 분자 차감용 raw 과세표준.
- */
-export function autoComputeGiftTaxBase(
-  giftAmount: number,
-  doneeRelation: DonorRelation | undefined,
-  giftDate: string,
-  marriageBirthDeduction?: number,
-): number {
-  const mb = marriageBirthDeductionsOf([{ giftDate, giftAmount, giftTaxPaid: 0, isHeir: true, doneeRelation, marriageBirthDeduction }])[0];
-  return estimateTaxBase(giftAmount, inheritanceRowRelation(doneeRelation), giftDate, mb);
-}
-
-/**
- * 사전증여 1건의 증여세 산출세액 자동계산 (단순 1건 독립).
- *
- * @param giftAmount 증여재산가액 (원)
- * @param doneeRelation 수증자 관계(**피상속인 관점**). undefined(영리법인·비친족 수유자) → 공제 0.
- * @param giftDate 증여일 — §53 한도 기준. 관계가 있는데 비어 있으면 0.
- * @param marriageBirthDeduction 그 증여에 적용된 §53의2 혼인·출산 공제(2024.1.1. 이후 증여·1억 한도) — §53과 별개로 과세가액에서 공제
- * @returns 산출세액 (원, 정수). giftAmount ≤ 0 또는 과세표준이 §55② 과세최저한 미만 → 0.
- */
-export function autoComputePriorGiftTax(
-  giftAmount: number,
-  doneeRelation: DonorRelation | undefined,
-  giftDate: string,
-  marriageBirthDeduction?: number,
-): number {
-  return estimateTax(autoComputeGiftTaxBase(giftAmount, doneeRelation, giftDate, marriageBirthDeduction), giftDate);
 }
 
 /**
@@ -375,157 +301,6 @@ export function isAutoPriorGiftTax(gifts: PriorGift[], index: number, heirs?: re
   );
 }
 
-// ─── 조특법 §30의5(창업자금)·§30의6(가업승계) 특례 행 (RO2612 확인 필요 2) ───
-
-/** 특례 산식 자동값 대상 — 특례 표시이고 영리법인이 아닌 행 */
-function isSpecialAutoRow(g: PriorGift): boolean {
-  return Boolean(g.specialTreatmentType) && g.beneficiaryType !== "corporate";
-}
-
-/** 특례 행인데 자동값을 계산하지 않고 기납부 증여세를 직접 입력받아야 하는 이유 */
-export type SpecialPriorDirectTaxReason = "no_donee" | "multi_donee";
-
-/**
- * 증여일이 있고 신설 후인 특례 행 중 자동값을 계산하지 않는 행과 그 이유.
- *   - no_donee: 수증자를 고르지 않았다 — 같은 수증자의 앞 특례 증여(합산)와 다른 수증자를 가릴 수 없다.
- *   - multi_donee: §30의6②(2020.1.1. 이후 증여) 가업승계 수증자 2명 이상 — 1인이 모두 받은 것으로 보아 과세하고 각자 세액은
- *     대통령령으로 정하는 방법으로 나눈다. 각자 세액은 계산하지 않는다(확인 필요). 수증자 구분은 `familyBusinessMultiDonee`.
- */
-export function specialPriorGiftDirectTaxReason(
-  gifts: readonly PriorGift[],
-  index: number,
-): SpecialPriorDirectTaxReason | null {
-  const g = gifts[index];
-  if (!isSpecialAutoRow(g) || !g.giftDate || specialTreatmentBeforeEnactment(g.specialTreatmentType, g.giftDate)) return null;
-  // 「상속인에게 증여」 켜진 미선택 행은 ⑧·⑫가 먼저 수증자 선택을 요구한다(`checkSpecialTreatmentDoneeRule`) — 이 분기는 토글 꺼진 행
-  // (상속인이 아닌 사람)·이력·직접 호출 경로의 자동값 0 유지용으로 남긴다
-  if (!g.doneeId) return "no_donee";
-  return g.specialTreatmentType === "family_business" &&
-    g.giftDate >= FAMILY_BUSINESS_MULTI_DONEE_FROM &&
-    familyBusinessMultiDonee(gifts)
-    ? "multi_donee"
-    : null;
-}
-
-/** 특례 행 자동값을 계산할 수 있는가 — 증여일이 있고 신설 후이며, 직접 입력 사유(`specialPriorGiftDirectTaxReason`)가 없는 행 */
-export function specialPriorGiftAutoTaxApplies(gifts: readonly PriorGift[], index: number): boolean {
-  const g = gifts[index];
-  if (!isSpecialAutoRow(g) || !g.giftDate || specialTreatmentBeforeEnactment(g.specialTreatmentType, g.giftDate)) return false;
-  return specialPriorGiftDirectTaxReason(gifts, index) === null;
-}
-
-/** 특례 스트림 세액 — 증여일 구간 가장 큰 한도 옵션 · 사전증여 행은 연령 요건을 다시 묻지 않는다 */
-function specialStreamTax(t: PriorGift, priors: PriorGift[]): number {
-  return calcSpecialTreatmentStream(
-    t.giftAmount ?? 0,
-    priors,
-    {
-      isFiledOnTime: false, // 특례 스트림은 읽지 않는다(§69는 §30의5⑪로 배제)
-      specialTreatment: t.specialTreatmentType,
-      startupNewHiresAtLeast10: true,
-      familyBusinessYears: 30,
-    },
-    t.giftDate,
-    // 사전증여 행은 「특례로 과세된 회차」의 기록이다 — 증여자·연령 요건(§30의5①·§30의6①)을 다시 묻지 않는다.
-    //   중복 적용 배제(§30의5⑭·§30의6⑦)도 다시 판정하지 않는다("recorded") — 같은 수증자 두 유형 기록 행은 상속 ⑧·⑫가 막는다.
-    "recorded",
-    [],
-    { ageRequirementRecorded: true },
-  ).finalTax;
-}
-
-/**
- * ⑧·⑫ 단일 술어 — 자동값을 계산하지 않는 특례 행의 기납부 증여세가 비었거나 예전 일반 산식 자동값이면 직접 입력을 요구하는 문구.
- * 빈 값은 그 행 혼자 특례 세액이 0보다 클 때만 막는다 — 같은 수증자 합산 세액(앞 회차 공제 사용)이나 1인 의제 안분 세액은
- * 그보다 작을 수 없어 0이 될 수 없고, 혼자 세액이 0인 금액(공제 이하)은 0이 맞을 수 있다.
- * 이력에서 불러온 행·직접 입력한 값은 막지 않는다.
- */
-export function specialPriorGiftDirectTaxIssue(gifts: readonly PriorGift[], index: number): string | null {
-  const reason = specialPriorGiftDirectTaxReason(gifts, index);
-  if (!reason) return null;
-  const g = gifts[index];
-  const stale = g.giftTaxPaid ? isLegacyGeneralAutoTax(g) : specialStreamTax(g, []) > 0;
-  if (!stale) return null;
-  return reason === "multi_donee" ? SPECIAL_PRIOR_MULTI_DONEE_NOTE : SPECIAL_PRIOR_NO_DONEE_NOTE;
-}
-
-/** 사전증여 목록 — 첫 위반 회차를 「사전증여 N: …」으로 (⑧). ⑫는 회차 경로마다 같은 문구 */
-export function priorGiftsSpecialDirectTaxError(gifts: readonly PriorGift[] | undefined): string | null {
-  const list = gifts ?? [];
-  for (let i = 0; i < list.length; i++) {
-    const m = specialPriorGiftDirectTaxIssue(list, i);
-    if (m) return `사전증여 ${i + 1}: ${m}`;
-  }
-  return null;
-}
-
-/**
- * 상속세 사전증여 특례 행의 기납부 증여세 자동값 — 상증법 §28① 「증여 당시의 그 증여재산에 대한 증여세산출세액」.
- *
- * 증여세 계산기와 같은 산식(gift-special-stream.ts calcSpecialTreatmentStream · 연혁표 special-treatment-eras.ts)을
- * 그 행 증여일로 부른다. 같은 수증자·같은 유형 앞 회차(증여일 순, 같은 날이면 입력 순)는 합산하고 그 행에 입력된
- * 기납부 증여세를 기납부 특례세액으로 뺀다(창업자금 §30의5① 후단. 가업승계 합산 근거는 확인 필요 —
- * `earlierSameDoneeSpecialIndices`).
- * 한도는 증여일 구간에서 가능한 가장 큰 한도(10명 이상 신규 고용·영위 30년)로 둔다 — 그보다 큰 금액은 ⑧·⑫가 막고
- * (`checkSpecialTreatmentLimitRule`), 가장 작은 한도와 가장 큰 한도 사이 금액은 특례 세율 산식이 한도와 무관하므로
- * 최소 한도로 자르면 자동값이 과소해진다.
- * 증여일이 비었거나 신설 전이면 0, 직접 입력 사유(`specialPriorGiftDirectTaxReason`)가 있으면 0 — 그 값은 ⑧·⑫
- * (`specialPriorGiftDirectTaxIssue`)가 직접 입력을 요구한다.
- */
-export function specialPriorGiftTaxAt(gifts: readonly PriorGift[], index: number): number {
-  if (!specialPriorGiftAutoTaxApplies(gifts, index)) return 0;
-  const priors = earlierSameDoneeSpecialIndices(gifts, index).map((i) => ({
-    ...gifts[i],
-    priorSpecialTaxPaid: gifts[i].giftTaxPaid ?? 0,
-  }));
-  return specialStreamTax(gifts[index], priors);
-}
-
-/**
- * 특례 행에 남은 예전 자동값인가 — 이 수정 전에는 특례 행도 일반 산식(§53 공제 + §56 세율, 그 행 증여일 또는 시기 표본)으로
- * 채웠다. 이력에서 불러온 행(sourceCalculationId)·사용자가 친 값(manual 표지)·0은 아니다.
- * ⑧·⑫ 공용 — manual 항은 ⑫ priorGiftSchema가 표지를 통과시켜야 성립한다(RO2612 별건 O 사용자 결정 O-2: 직접 입력 사유 행에
- * 예전 값과 같은 사실값을 치면 ⑧·⑫가 함께 막던 막다른 길을 푼다).
- */
-function isLegacyGeneralAutoTax(g: PriorGift): boolean {
-  const v = g.giftTaxPaid;
-  if (!v || g.sourceCalculationId || g.priorGiftTaxSource === "manual") return false;
-  const amount = g.giftAmount ?? 0;
-  return v === autoComputePriorGiftTax(amount, g.doneeRelation, g.giftDate) || isReplaceablePriorGiftTax(v, amount, g.doneeRelation);
-}
-
-/**
- * 저장된 특례 행의 예전 일반 산식 자동값을 특례 자동값으로 바꾼다 (사용자 결정 2-2 ② — ④ API 변환·화면 표시 공용).
- * 그 행 뒤 같은 수증자 특례 행이 자동값이면 함께 다시 계산한다(앞 회차 세액을 빼므로). 직접 입력한 값은 그대로 둔다.
- * manual 표지 행·이력에서 불러온 행(sourceCalculationId)은 예전 일반 산식 값이나 그때 특례 자동값과 같아도 바꾸지 않는다 —
- * 사용자가 친 값·이력 값은 그 회차의 사실값이다(상증법 §28① · RO2612 별건 O 메인 판단 O-1 · 별건 3). 교체 대상 확인과 순서 필터
- * 두 곳에 같은 술어 — 순서 필터에서 빠지면 둘째 항(그때 특례 자동값과 같음)으로 앞 회차 교체 뒤 manual·이력 뒤 회차가 덮인다.
- * 확인 쪽은 `isLegacyGeneralAutoTax`가 manual·이력 행을 이미 거짓으로 보아(사용자 결정 O-2) 지금은 중복이다 — 그 술어가 바뀌어도
- * 「바꿀 것이 없으면 같은 배열」을 지키도록 둔다.
- * 이 함수는 ④(InheritanceTaxForm buildInput)·화면만 돌린다 — ⑧은 ④ 정제본을, ⑫는 같은 body를 검사하고 route는 다시 돌리지 않아
- * 표지를 읽어도 ⑧·⑫가 갈리지 않는다. 표지 없는 옛 저장분은 종전대로 추정한다(친 값이 예전 값과 같으면 교체 — 칸도 교체값 표시).
- * store는 바꾸지 않는다(엔진 전달·표시용). 바꿀 것이 없으면 같은 배열을 돌려준다.
- */
-export function applySpecialPriorGiftTaxMigration(gifts: PriorGift[]): PriorGift[] {
-  const kept = (g: PriorGift) => g.priorGiftTaxSource === "manual" || Boolean(g.sourceCalculationId);
-  if (!gifts.some((g, i) => !kept(g) && specialPriorGiftAutoTaxApplies(gifts, i) && isLegacyGeneralAutoTax(g))) return gifts;
-  const order = gifts
-    .map((_, i) => i)
-    .filter(
-      (i) =>
-        !kept(gifts[i]) &&
-        specialPriorGiftAutoTaxApplies(gifts, i) &&
-        (isLegacyGeneralAutoTax(gifts[i]) || gifts[i].giftTaxPaid === specialPriorGiftTaxAt(gifts, i)),
-    )
-    .sort((a, b) => gifts[a].giftDate.localeCompare(gifts[b].giftDate) || a - b);
-  const out = [...gifts];
-  for (const i of order) {
-    const tax = specialPriorGiftTaxAt(out, i);
-    if (tax !== out[i].giftTaxPaid) out[i] = { ...out[i], giftTaxPaid: tax };
-  }
-  return out;
-}
-
 /**
  * 영리법인 행의 과세표준 = 증여재산가액 (엔진 전달용 정제 — store 불변, RO2612 별건 Q).
  *
@@ -648,65 +423,6 @@ export function applyCorporateGiftTaxFallback(gifts: PriorGift[]): PriorGift[] {
         }
       : g,
   );
-}
-
-/**
- * 증여세 모드 사전증여 ⑤ 합산과세표준·⑦ 산출세액 prefill (store commit — D1).
- *
- * 증여자(donor) + 증여재산가액에서 §53 관계를 deriveDonorRelation으로 도출하여
- * 단순 1건 독립 기준 ⑤·⑦ 추정값을 산정. UI(GiftRowEditor)가 미터치·비특례 시
- * 실제 store에 set하여 validate(동일그룹 ⑤·⑦ 필수)를 통과시킨다.
- *
- * 게이트: donor 미선택·giftAmount ≤ 0·증여일 공란 → null (prefill 안 함).
- * 미성년 직계존속 공제는 성인 기준 추정 — 사용자 수정으로 커버.
- * 그 회차가 또 합산됐거나 2000.1.1. 전 세율이면 실제 신고서 ⑤·⑦로 수정 필요(⑧ `gift-prior-prefill-gate.ts`).
- *
- * @returns { giftTaxBase, computedTax } 또는 null (게이트 미충족)
- */
-export function computePriorGiftBaseTaxPrefill(
-  donor: GiftDonorRelation | undefined,
-  giftAmount: number,
-  giftDate: string,
-  /** 그 회차 혼인·출산 공제액(`roundMarriageBirthDeduction`) — 그 회차 과세표준에서 §53과 함께 뺀다. 공란은 0 */
-  roundMarriageBirthDeduction = 0,
-): { giftTaxBase: number; computedTax: number } | null {
-  if (!donor || giftAmount <= 0 || !giftDate) return null;
-  // deriveDonorRelation은 이미 수증자 관점 — 다시 뒤집지 않는다.
-  const giftTaxBase = estimateTaxBase(giftAmount, deriveDonorRelation(donor, false), giftDate, roundMarriageBirthDeduction);
-  return { giftTaxBase, computedTax: estimateTax(giftTaxBase, giftDate) };
-}
-
-/** 증여일 규칙이 갈리는 시기의 대표 날짜 — 저장된 값이 «자동 추정값»인지 가리는 데만 쓴다 */
-const DEDUCTION_ERA_SAMPLES = ["1997-01-01", "2003-01-01", "2008-01-01", "2014-01-01", "2016-01-01"];
-
-/**
- * 증여일을 고칠 때 기납부 증여세를 다시 추정해도 되는가 — 비어 있거나 어느 시기의 추정값과 같을 때만.
- * 사용자가 신고서에서 옮긴 값은 덮지 않는다.
- */
-export function isReplaceablePriorGiftTax(
-  value: number | undefined,
-  giftAmount: number,
-  doneeRelation: DonorRelation | undefined,
-): boolean {
-  if (!value) return true;
-  return DEDUCTION_ERA_SAMPLES.some((d) => autoComputePriorGiftTax(giftAmount, doneeRelation, d) === value);
-}
-
-/** `isReplaceablePriorGiftTax`의 증여세 모드 ⑤·⑦ 판 */
-export function isReplaceablePriorGiftBaseTax(
-  current: { giftTaxBase?: number; computedTax?: number; roundMarriageBirthDeduction?: number },
-  donor: GiftDonorRelation | undefined,
-  giftAmount: number,
-): boolean {
-  if (!current.giftTaxBase && !current.computedTax) return true;
-  return DEDUCTION_ERA_SAMPLES.some((d) => {
-    const p = computePriorGiftBaseTaxPrefill(donor, giftAmount, d, current.roundMarriageBirthDeduction);
-    return (
-      p !== null &&
-      (p.giftTaxBase || undefined) === (current.giftTaxBase || undefined) &&
-      (p.computedTax || undefined) === (current.computedTax || undefined)
-    );
-  });
 }
 
 // ─── 다시 연 편집 대화상자의 「사용자가 친 값」 판정 (RO2612 별건 L1) ───
