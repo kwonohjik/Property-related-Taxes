@@ -80,8 +80,8 @@ import { assertMixedBuildingUnitSelected } from "./mixed-use-building-unit-requi
 import { mixedUseExtensionAddedLandArea } from "./house-extension-land";
 import { mixedUseExtensionLandNotice } from "./house-extension-land";
 import { mixedCommercialLandUnjudgedNotice, mixedWholeBuildingLandBasisNotice } from "./transfer-tax-mixed-use-nbl-notices";
-import { isNblWholeBuildingByUnit } from "./mixed-use-building-unit";
-import { assertUnitGuWithoutExtension, carveCommercialLandForUnit, mixedUnitGuWholeBuildingNotice } from "./transfer-tax-mixed-use-nbl-unit";
+import { carveCommercialLandForUnit, mixedUnitGuWholeBuildingNotice } from "./transfer-tax-mixed-use-nbl-unit";
+import { mixedOh17DongNotices, resolveMixedNblBasis } from "./transfer-tax-mixed-use-nbl-basis";
 
 // ──────────────────────────────────────────
 // 메인 함수
@@ -379,14 +379,9 @@ function calcMixedUseCore(
     isOneHouseExempt &&
     mainTextWholeHouse &&
     wholeBuildingPrice <= resolveHighValueHouseThreshold(transferDate);
-  // 「지방세법」 §106②2호 — 1구의 건물이고 주거 ≥ 50%면 비사업용 토지의 주택부속토지는 건물 전체 기준이다(법 §104의3①5호). 영 §154③(비과세 · 「초과」)과 독립 —
-  // 정확히 50%·비과세 불성립·12억 초과에서도 켜진다. OH-17(`wholeBuildingDeemedHouse`)이 이미 전체 기준이면 그쪽이 먼저다(1동/1구 값은 쓰이지 않는다 — 계획서 Q-3).
-  const nblUnitWhole = !wholeBuildingDeemedHouse && isNblWholeBuildingByUnit(asset);
-  // 본문이면 토지 전부가 주택 부수토지 — 배율 한도는 건물 전체 정착면적 기준(§154④는 단서 전용).
-  const excessResult = wholeBuildingDeemedHouse || nblUnitWhole
-    ? calcWholeBuildingExcessLand(asset, splitExcessResult.multiplier)
-    : splitExcessResult;
-  if (nblUnitWhole && excessResult.excessArea > 0) assertUnitGuWithoutExtension(asset); // 초과가 없으면 옮길 몫이 없어 증축 한도와 충돌하지 않는다
+  // 비과세 축(영 §154③ — OH-17은 건물 전체 한도)과 비사업용 축(「지방세법」 §106② — 1동 안분 · 1구 ≥ 50% 전체)을 가른다 — `resolveMixedNblBasis`(계획서 §12).
+  const nblBasis = resolveMixedNblBasis(asset, wholeBuildingDeemedHouse, splitExcessResult);
+  const { nblUnitWhole, oh17Dong, excessResult } = nblBasis;
   // 주택 부분 증축(계획서 §11) — 늘어난 한도 내 주택부수토지. 보유요건 판정은 위 비과세 판정, 면적은 본문 여부·배율이 정해진 여기서 잰다.
   const extensionLand =
     extensionLandHeldTooShort && asset.houseExtension
@@ -497,7 +492,7 @@ function calcMixedUseCore(
   }
   // OH-17 — §154③ 본문 + 전체 12억 이하 비과세: 상가 부분도 주택 → 소득금액 0, 배율 초과 토지분만 비사토로.
   const commercialAsHouse = wholeBuildingDeemedHouse
-    ? exemptCommercialPartAsHouse(splitCommercialPart, excessResult.nonBizRatio, laterLandExemptExcluded, extensionLand)
+    ? exemptCommercialPartAsHouse(splitCommercialPart, excessResult.nonBizRatio, laterLandExemptExcluded, extensionLand, oh17Dong)
     : undefined;
   // §106②2호(1구) — 비과세가 아니므로 상가 건물·잔여 토지는 그대로 과세하고 상가 토지분의 배율 초과 몫만 비사업용 토지로 옮긴다(`exemptCommercialPartAsHouse`와 다르다).
   const unitCarve = nblUnitWhole ? carveCommercialLandForUnit(commercialGainSplit, excessResult.nonBizRatio, isUnregistered) : undefined;
@@ -505,7 +500,9 @@ function calcMixedUseCore(
   if (housingPart.extensionLandPart) {
     warnings.push(mixedUseExtensionLandNotice({ area: housingPart.extensionLandPart, housingGain: housingPart.extensionLandPart.gain, commercialGain: commercialAsHouse?.part.extensionLandGain }));
   }
-  if (commercialAsHouse) {
+  if (commercialAsHouse && oh17Dong) {
+    warnings.push(...mixedOh17DongNotices(asset, nblBasis));
+  } else if (commercialAsHouse) {
     warnings.push(
       `주택 연면적(${asset.residentialFloorArea}㎡)이 주택 외 연면적(${asset.nonResidentialFloorArea}㎡)보다 커 ` +
         `건물 전부를 주택으로 봅니다(소득세법 시행령 §154③ 본문) — 전체 실지거래가액이 고가주택 기준 이하라 ` +
@@ -514,7 +511,7 @@ function calcMixedUseCore(
   }
 
   // NBL2611-V4-BX04·BX05 — 상가 부수토지의 비사업용 판정 한계 고지(세액 불변 · Q-8 (가)). OH-17이면 상가 부수토지를 주택 배율로 가른 사실, 아니면 기준면적 미판정.
-  const landNotice = commercialAsHouse
+  const landNotice = commercialAsHouse && !oh17Dong
     ? (excessResult.excessArea > 0 ? mixedWholeBuildingLandBasisNotice(excessResult.multiplier) : undefined)
     : nblUnitWhole
       ? mixedUnitGuWholeBuildingNotice(excessResult.multiplier, asset.residentialFloorArea, asset.nonResidentialFloorArea)
@@ -529,13 +526,15 @@ function calcMixedUseCore(
   const nblRate = resolveMixedNblRate(asset, transferDate); // NBL2611-C5 — 수용 의제·유예도 같은 자리에서(가산율 0 + deemedBusiness)
   const nonBusinessLandPart = buildNonBusinessPart(
     housingPart,
-    excessResult,
+    nblBasis.nblExcess,
     housingGainSplit.landHoldingYears,
     isUnregistered,
     {
       additionalTransferredGain: commercialAsHouse?.nonBusinessTransferredGain ?? unitCarve?.carvedGain ?? 0,
       rate: nblRate,
-      excessBasis: wholeBuildingDeemedHouse
+      excessBasis: oh17Dong && nblBasis.nblExcess !== excessResult
+        ? { landArea: derived.residentialLandArea, footprintArea: derived.residentialFootprintArea, wholeBuildingDeemedHouse: false, basis: "unit_dong_106_2" }
+        : wholeBuildingDeemedHouse
         ? { landArea: asset.totalLandArea, footprintArea: asset.buildingFootprintArea, wholeBuildingDeemedHouse: true }
         : nblUnitWhole
           ? { landArea: asset.totalLandArea, footprintArea: asset.buildingFootprintArea, wholeBuildingDeemedHouse: false, basis: "unit_gu_106_2" }

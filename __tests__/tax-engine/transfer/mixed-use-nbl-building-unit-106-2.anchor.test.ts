@@ -176,7 +176,7 @@ describe("1구 · 양도 30억(주택 토지분 차손 포함 시료)", () => {
   });
 });
 
-describe("OH-17 경로(비과세 성립 · ≤12억 · 주거 > 비주거)는 1동/1구 값과 무관하다 — 계획서 Q-3", () => {
+describe("OH-17 경로(비과세 성립 · ≤12억 · 주거 > 비주거) — 1구는 전체 기준 그대로, 1동은 PR-C(계획서 §12)", () => {
   const a3 = (over: Partial<MixedUseAssetInput>): MixedUseAssetInput => ({
     isMixedUseHouse: true,
     residentialFloorArea: 150,
@@ -194,20 +194,24 @@ describe("OH-17 경로(비과세 성립 · ≤12억 · 주거 > 비주거)는 1�
     ...over,
   });
   const TD = new Date("2024-06-01");
-  it("1구를 골라도 결과 전체가 같고 근거는 «§154③ 본문» 경로다", () => {
-    const none = calc(1_000_000_000, TD, a3({}), rates);
+  it("1구는 건물 전체 기준 + 상가 토지분 몫도 비사업용(근거 «§154③ 본문»·전체 기준) — 종전과 같다", () => {
     const gu = calc(1_000_000_000, TD, a3({ buildingUnit: "gu" }), rates);
-    expect(none.nonBusinessLandPart?.excessBasis?.wholeBuildingDeemedHouse).toBe(true);
-    expect(gu.nonBusinessLandPart?.excessBasis).toEqual(none.nonBusinessLandPart?.excessBasis);
-    expect(gu.total).toEqual(none.total);
-    expect(gu.commercialPart).toEqual(none.commercialPart);
-  });
-  it("OH-17이 이미 전체 기준이면 1구 + 주택 부분 증축도 막지 않는다 — 증축 충돌 가드는 OH-17이 아닐 때만(1구 값은 읽히지 않는다)", () => {
-    const ext = { extensionDate: new Date("2023-01-01"), preExtensionResidentialFloorArea: 100, preExtensionFootprintArea: 100 };
-    const none = calc(1_000_000_000, TD, a3({ houseExtension: ext }), rates);
-    const gu = calc(1_000_000_000, TD, a3({ houseExtension: ext, buildingUnit: "gu" }), rates);
-    expect(gu.total).toEqual(none.total);
     expect(gu.nonBusinessLandPart?.excessBasis?.wholeBuildingDeemedHouse).toBe(true);
+    expect(gu.nonBusinessLandPart?.commercialLandTransferredGain).toBeGreaterThan(0);
+    expect(gu.commercialPart.limitExcessTaxableLandGain).toBeUndefined();
+  });
+  it("1동은 상가 토지분 한도 초과 몫이 비사업용이 아니라 일반 과세다 — 산출세액이 1구보다 작다(정확한 값은 mixed-use-nbl-oh17-dong anchor)", () => {
+    const gu = calc(1_000_000_000, TD, a3({ buildingUnit: "gu" }), rates);
+    const dong = calc(1_000_000_000, TD, a3({ buildingUnit: "dong" }), rates);
+    expect(dong.nonBusinessLandPart?.commercialLandTransferredGain).toBeUndefined();
+    expect(dong.commercialPart.limitExcessTaxableLandGain).toBeGreaterThan(0);
+    expect(dong.total.transferTax).toBeLessThan(gu.total.transferTax);
+  });
+  it("OH-17 + 주택 부분 증축 — 1구도 1동도 증축 충돌로 막지 않는다(증축 한도는 비과세 축 — 건물 전체 기준이라 1동/1구와 무관)", () => {
+    const ext = { extensionDate: new Date("2023-01-01"), preExtensionResidentialFloorArea: 100, preExtensionFootprintArea: 100 };
+    for (const unit of ["gu", "dong"] as const) {
+      expect(() => calc(1_000_000_000, TD, a3({ houseExtension: ext, buildingUnit: unit }), rates)).not.toThrow();
+    }
   });
 });
 

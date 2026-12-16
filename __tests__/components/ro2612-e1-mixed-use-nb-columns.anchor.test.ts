@@ -23,6 +23,7 @@ function rowsOf(res: number, nonres: number, price = 1_000_000_000) {
     transferStandardPrice: { housingPrice: 500_000_000, commercialBuildingPrice: 100_000_000, landPricePerSqm: 2_000_000 },
     acquisitionStandardPrice: { housingPrice: 300_000_000, commercialBuildingPrice: 70_000_000, landPricePerSqm: 1_200_000 },
     residencePeriodYears: 9, isMetropolitanArea: true, zoneType: "residential", isOneHouseExempt: true,
+    buildingUnit: "gu", // PR-C: OH-17의 «전체 기준·비사업용» 의미를 단언하는 시드 — 1동이면 안분(§12)이므로 1구로 둔다
   } as never, makeMockRates());
   const r = mixedUseToFilingResult(b as never);
   const fd = { transferDate: "2024-06-01", filingDate: "2024-08-31", assets: [{ acquisitionDate: "2015-01-01" }] } as never;

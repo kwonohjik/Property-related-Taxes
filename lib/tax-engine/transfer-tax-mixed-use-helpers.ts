@@ -650,23 +650,35 @@ export function exemptCommercialPartAsHouse(
    * 비과세 대상이 아니라 과세하고, 장기보유특별공제는 그 상가 토지분의 종전 공제율이다(Q-7 a — 기산 해석례 미확인).
    */
   extensionLand?: HouseExtensionLandArea,
+  /**
+   * OH-17 · 1동(「지방세법」 §106②1호) — 한도 초과 몫을 비사업용 토지로 보내지 않고 **상가 토지분으로 과세**한다(비과세 한도 밖 · 비사업용 아님 · 장특은 상가 토지 종전 공제율).
+   * `nonBusinessTransferredGain`은 0을 돌려주고 몫은 `part.limitExcessTaxableLandGain`에 싣는다. 증축 몫·나중 취득 토지분의 «배율 초과 몫을 뺀 토지분» 기준은 그대로다.
+   */
+  excessAsOrdinary = false,
 ): { part: MixedUseCommercialPart; nonBusinessTransferredGain: number } {
   // 토지 차손이면 배율 초과 몫도 차손이다 — 주택 부분 ①(`buildHousingPart`)과 같이 부호 그대로 옮긴다(비사업용 토지는 비과세 대상이 아니라
   //   과세분 차손 — 계획서 p3 §1). 비과세인 나머지 토지분 차손은 통산하지 않는다(0 — 상속증여세과-209). G-3이면 나머지 토지분도 비과세 대상이
   //   아니라 차손 그대로 둔다.
-  const nonBusinessTransferredGain = Math.floor(part.landTransferGain * nonBizRatio);
-  const extGain = !laterLandExemptExcluded && extensionLand ? houseExtensionLandGain(part.landTransferGain - nonBusinessTransferredGain, extensionLand) : 0;
-  const extRate = extGain > 0 ? (part.partLthd?.land.longTermRate ?? 0) : 0;
+  const excessGain = Math.floor(part.landTransferGain * nonBizRatio);
+  const nonBusinessTransferredGain = excessAsOrdinary ? 0 : excessGain;
+  const extGain = !laterLandExemptExcluded && extensionLand ? houseExtensionLandGain(part.landTransferGain - excessGain, extensionLand) : 0;
+  // 1동 — 한도 초과 몫은 상가 토지분으로 과세(장특 = 상가 토지 종전 공제율). 비사업용으로 옮기는 경로는 0.
+  const ordinaryExcess = excessAsOrdinary ? excessGain : 0;
+  const landRate = part.partLthd?.land.longTermRate ?? 0;
+  const extRate = extGain > 0 || ordinaryExcess > 0 ? landRate : 0;
   const extDeduction = applyFairMarketRatio(Math.max(extGain, 0), extRate);
-  const landIncomeAmount = laterLandExemptExcluded ? part.landTransferGain - nonBusinessTransferredGain : extGain - extDeduction;
+  const ordinaryDeduction = applyFairMarketRatio(Math.max(ordinaryExcess, 0), extRate);
+  const landIncomeAmount =
+    (laterLandExemptExcluded ? part.landTransferGain - excessGain : extGain - extDeduction) + (ordinaryExcess - ordinaryDeduction);
   return {
     part: {
       ...part,
       landIncomeAmount,
       buildingIncomeAmount: 0,
       longTermDeductionRate: extRate,
-      longTermDeductionAmount: extDeduction,
+      longTermDeductionAmount: extDeduction + ordinaryDeduction,
       ...(extensionLand && !laterLandExemptExcluded ? { extensionLandGain: extGain } : {}),
+      ...(excessAsOrdinary && excessGain !== 0 ? { limitExcessTaxableLandGain: excessGain } : {}),
       // 위 스프레드가 실어 온 상가 파트 장특 echo는 더 이상 사실이 아니다(장특 0) — 남기지 않는다. 신고서는 이 경우 자체 분기를 쓴다.
       partLthd: undefined,
       incomeAmount: landIncomeAmount,

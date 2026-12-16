@@ -3,7 +3,7 @@
 - 작성일: 2026-12-16
 - 대상: 양도소득세 > 겸용주택 > 면적·부수토지·지역 정보 카드(`MixedUseAreaInputs.tsx`) + 엔진 비사업용 토지 배율초과 판정
 - 규모 판정: **대** — 엔진 input 신규 필드 1개 → 14 동기화 지점 + 엔진 carve 신규 + 술어 leaf 신규
-- 상태: **PR-A(엔진)·PR-B(가드·Zod·화면·결과) 머지 · PR-C(OH-17 경로의 1동) 계획 수정 중(§12)** — Q-2·Q-3·Q-4는 권장안대로 확정(사용자 «시작해», 2026-12-16). 자가 검토 루프 미수행.
+- 상태: **PR-A(엔진)·PR-B(가드·Zod·화면·결과) 머지 · PR-C(OH-17 경로의 1동) 구현 — Q-8·Q-9 권장안대로 확정(사용자 «시작해», 2026-12-16), 한 PR로 구현(§12-7)** — Q-2·Q-3·Q-4는 권장안대로 확정(사용자 «시작해», 2026-12-16). 자가 검토 루프 미수행.
 - 출처: 집행기준 104의3-168의12-3·-4 대조(2026-12-15, 메모리 `project_nbl_housing_scope_106_2`) → 세액 영향 실측(2026-12-16, §1-2) → 엔진·UI 시니어 조사 2건(§9 표기)
 - ⚠️ **G-4와 무관**: 다가구 구획 선택(§155⑮·집행기준 104-167의3-4)은 2026-12-13 종결 결정(재제안 금지)이다. 이 계획의 «1구»는 **지방세법 §106②의 건물 구분**이고 다가구 구획·중과 주택 수와 아무 관계가 없다. 칸 안내에 다가구 구획 선택을 넣지 않는다.
 
@@ -240,7 +240,7 @@ mixedUnitGuHasWholeExcess(a, date)       // 1구 + 증축 충돌(`MIXED_UNIT_GU_
 ### 12-2. 설계
 
 - **엔진(PR-C1)**: OH-17 && `buildingUnit === "dong"`일 때만 — (a) 주택분은 현행(비과세 한도 비율로 비사업용 이동. 자동 안분이면 §106②1호 안분 비율과 같다). (b) `exemptCommercialPartAsHouse`가 상가 토지분 초과 몫을 비사업용 파트로 보내지 않고 **상가 파트에 «과세 토지분»으로 남긴다** — 장특은 그 상가 토지분 종전 공제율, 건물분은 비과세 그대로, `deemedHouseBy154_3Main`·`laterLandExemptExcluded`·증축 분기와의 합성은 §12-4. (c) `nonBusinessLandPart.additionalTransferredGain`은 0, `excessBasis.basis = "unit_dong_106_2"`(근거 문구가 «§154③ 본문»·«§106②2호»가 아니라 «§106②1호»가 되도록).
-- **술어(PR-C1)**: `mixedExcessAreaCandidate`는 `unit==="dong"`이면 안분 기준만(전체 제외) — 유예 입력 칸 게이트가 따라간다. `isMixedMetroSelectionRequired`의 whole 조건은 `res > non && unit !== "dong"`. `mixedBuildingUnitMatters`·필수 판정은 그대로(이미 어느 해석에서든 초과면 묻는다) — **이제 OH-17에서도 선택이 쓰이므로 «과다 질문»이 아니다**.
+- **술어(PR-C)**: **바꾸지 않는다**(초안 정정). 주택분은 OH-17에서 1동이어도 비과세 한도(건물 전체 기준) 비율을 쓰므로 «배율이 세액에 닿는가»(`isMixedMetroSelectionRequired`)·유예 입력 칸 게이트(`mixedExcessAreaCandidate`)는 전체 기준 후보를 계속 포함해야 한다(상위집합). `mixedBuildingUnitMatters`·필수 판정도 그대로 — **이제 OH-17에서도 선택이 쓰이므로 «과다 질문»이 아니다**.
 - **소비처(PR-C2)**: 함께 양도 카드(`mixed-use-part-cards.ts`) — 상가 토지 카드(주택형·비과세)에서 초과 몫을 떼어 **새 카드 «상가 부수토지(비과세 한도 초과분)»**(`land` · 비주거 축 · `isNonBusinessLand: false`)로 보낸다(현행 `cnbGain` 계산이 `ratio × 상가 토지 양도차익`을 «비사업용 카드»에만 넣는다 — 새 echo `nonBusinessLandPart.commercialLandRatio`로 가르고 1동이면 0). 어댑터·신고서 상가 토지 열(과세대상 = 초과 몫 · 비과세 = 나머지 · 소득금액 = 초과 몫 − 장특) · 결과 행 문구(「배율 초과 토지분은 ④ 비사업용토지로 이전」 → 1동이면 「한도 초과 토지분은 상가 토지로 과세」) · 접이식 안내(마지막 항목의 «이 선택은 비사업용 토지 면적에 쓰이지 않습니다» 삭제 · 새 설명) · ④ 섹션 근거 문구.
 - **기존 시드**: 시드 보정 헬퍼가 미선택을 `"dong"`으로 채운다 → PR-C 뒤에는 **OH-17 시드의 의미가 바뀐다**(전체 → 안분). 영향 anchor는 착수 전 인벤토리(V-14)로 가르고, 종전 «전체 기준» 의미를 단언하는 것은 `buildingUnit: "gu"`로 옮기거나 값을 갱신한다(가드 검증 테스트는 헬퍼를 거치지 않는 원칙 유지).
 
@@ -281,3 +281,12 @@ mixedUnitGuHasWholeExcess(a, date)       // 1구 + 증축 충돌(`MIXED_UNIT_GU_
 1. 사용자: Q-8 · Q-9 확인(Q-10은 권장대로).
 2. Pre-Do: V-14 인벤토리 + V-12 손계산(증축·나중 토지 합성) + 새 카드가 합산에 들어가는지 하네스 확인.
 3. PR-C1 → PR-C2.
+
+### 12-7. 구현 결과 (2026-12-16)
+
+- **한 PR로 구현** — 계획의 PR-C1(엔진) / PR-C2(소비처) 분할을 합쳤다. 엔진만 먼저 머지하면 함께 양도 카드가 엔진과 어긋난 채(카드는 OH-17 상가 몫을 비사업용 카드로 보냄) 유지되기 때문이다. 커밋은 둘로 나눴다.
+- **엔진**: `transfer-tax-mixed-use-nbl-basis.ts`(`resolveMixedNblBasis` — 오케스트레이터 749줄 유지) · `exemptCommercialPartAsHouse`의 `excessAsOrdinary` 모드(`limitExcessTaxableLandGain` echo · 장특 = 상가 토지 종전 공제율 · 증축 몫·나중 취득 토지분 기준은 «배율 초과 몫을 뺀 토지분» 그대로 — 겹치지 않는 구조) · 비사업용 파트 `excessBasis.basis = "unit_dong_106_2"`(자동 안분이면 §106②1호 안분 면적을 싣는다).
+- **소비처**: 함께 양도 카드에 «상가 부수토지(비과세 한도 초과분)»(`mu-comm-land-excess`) · 결과 행 `MixedUseLimitExcessRow` · ④ 섹션 문구 · 위젯 안내 문구. 신고서(`FilingFormTableFinancials`)·결과 카드 어댑터는 `deemedHouseBy154_3Main` 분기가 `incomeAmount + 장특`을 과세대상으로 읽어 **코드 변경 없이** 맞는다(anchor로 확인).
+- **검증**: 새 anchor 23건(Pre-Do — 계획서 §1-3 정정표 5건과 원 단위 일치 · 카드 합 = 단건 ±1 · 신고서 열 항등식 · 변이 3종 검출) · 기존 anchor 28건은 OH-17의 «전체 기준·비사업용» 의미를 단언하던 시드라 `buildingUnit: "gu"`로 옮김(값 불변).
+- **Q-8 구현**: 주택분 = 비과세 한도 비율. override로 비율이 갈리면 «확인 필요» 고지(`ratioMismatch`) — 단위 anchor는 없다(V-13 미작성).
+- **남은 것**: V-12 증축 합성 anchor 없음 · V-13 override anchor 없음 · 상가 토지분의 영 §168의8 판정 없음 · 한 픽스처 · 다주택 중과 미포함 · 브라우저 확인 없음(CI E2E).
