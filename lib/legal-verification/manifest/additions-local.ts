@@ -430,6 +430,43 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
     keywords: ["100분의 85에 해당하는 감면율", "제13조제1항부터 제4항까지의 세율은 적용하지 아니한 감면율", "취득세: 200만원 이하"],
     keywordMode: "ALL",
   },
+  // ── 토지수용 등 대체취득 §73 · 영 §34 · §177의2①2호 — KoreanLaw MCP 본문 실독 2026-12-17 (현행 2026.6.2.·영 2026.12.3. 시행본) ──
+  {
+    id: "LOCAL_SPECIAL.REPLACEMENT_73_1",
+    citation: "지방세특례제한법 §73",
+    keywords: [
+      "대체취득할 부동산등에 관한 계약을 체결하거나 건축허가를 받고",
+      "그 보상금을 마지막으로 받은 날",
+      "건축 중인 주택을 분양받는 경우에는 분양계약을 체결한 때를 말한다",
+      "그 초과액에 대해서는 취득세를 부과하며",
+    ],
+    keywordMode: "ALL",
+  },
+  {
+    id: "LOCAL_SPECIAL.REPLACEMENT_73_2_3",
+    citation: "지방세특례제한법 §73",
+    keywords: [
+      "대통령령으로 정하는 부재부동산 소유자가 부동산을 대체취득하는 경우에는 취득세를 부과한다",
+      "환매권을 행사하여 매수하는 부동산에 대해서는 취득세를 면제한다",
+    ],
+    keywordMode: "ALL",
+  },
+  {
+    id: "LOCAL_SPECIAL.REPLACEMENT_73_DECREE_34",
+    citation: "지방세특례제한법 시행령 §34",
+    keywords: [
+      "매수ㆍ수용ㆍ철거된 부동산등의 보상금액을 뺀 금액",
+      "계약일(사업인정고시일 전에 체결된 경우로 한정한다) 또는 사업인정고시일 현재 1년 전부터 계속하여",
+      "농지의 소재지로부터 30킬로미터 이내의 지역",
+    ],
+    keywordMode: "ALL",
+  },
+  {
+    id: "LOCAL_SPECIAL.REPLACEMENT_73_MIN_TAX_EXCLUDED",
+    citation: "지방세특례제한법 §177의2",
+    keywords: ["제66조, 제73조, 제74조의2제1항"],
+    keywordMode: "ALL",
+  },
   {
     id: "LOCAL_TAX.CORP_SURCHARGE_13",
     citation: "지방세법 §13",

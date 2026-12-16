@@ -7,4 +7,5 @@ export const ACQUISITION_REDUCTION_NAMES: Record<AcquisitionReductionType, strin
   birth_childcare: "출산·양육",
   jeonse_fraud: "전세사기피해자",
   private_rental: "민간임대사업자",
+  replacement: "토지수용 대체취득",
 };

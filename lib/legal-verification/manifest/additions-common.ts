@@ -570,6 +570,9 @@ export const COMMON_ADDITIONS: VerificationRule[] = [
       // ⑦5호 민간임대사업자 취득세 감면분 비과세 (ACQUISITION_RENTAL.RURAL_EXEMPT_RENTAL) — §31의3은 영 제35360호(2025.2.28.)
       // 추가 · 부칙 제2조③으로 법률 제20632호 시행(2025.1.1.) 이후 감면분부터 적용. 현행 본문 KoreanLaw 실독 2026-12-17
       "제31조제1항ㆍ제2항, 제31조의3제1항ㆍ제2항",
+      // ⑦5호 토지수용 대체취득 감면분 비과세 (ACQUISITION_REPLACEMENT.RURAL_EXEMPT_REPLACEMENT) · ④ 환매권 매수분 (RURAL_EXEMPT_REPURCHASE) — 현행 본문 실독 2026-12-17
+      "제72조제1항, 제73조제1항, 제73조의2",
+      "제73조제3항, 제74조제4항ㆍ제5항",
     ],
     keywordMode: "ALL",
   },

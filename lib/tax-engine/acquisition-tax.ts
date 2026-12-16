@@ -559,23 +559,24 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
     acquisitionDate: timingResult.acquisitionDate,
   });
 
+  const additionalOptions = {
+    acquisitionCause: effectiveInput.acquisitionCause,
+    isSurcharged: surchargeDecision.isSurcharged || corpSurchargeResult.isSurcharged,
+    surchargeType: surchargeTypeForEdu,
+    isRuralRegion: input.isRuralRegion,
+    // [R3-01/R3-02] 부가세 산정 기준 표준세율(중과 전). 사치성=물건 표준율 기준·
+    // §13의2=4% 기준 판정에 사용. 법인 §13② 비주택은 default(basicRate) — R3-05 별도.
+    // §15① 특례는 특례 전 §11·§12 세율 — §151①1호 본문의 기준이 §11·§12 세율이다.
+    basicRate: specialRateResult.isApplied ? specialRateResult.basicRate : effectiveBasicRate,
+    isSpecialRate: specialRateResult.isApplied,
+  };
   const additional = burdenedAdditional ?? deemedBucketAdditional ?? calcTaxWithAdditional(
     taxBase,
     finalRate,
     acquisitionTax,
     input.propertyType,
     input.areaSqm,
-    {
-      acquisitionCause: effectiveInput.acquisitionCause,
-      isSurcharged: surchargeDecision.isSurcharged || corpSurchargeResult.isSurcharged,
-      surchargeType: surchargeTypeForEdu,
-      isRuralRegion: input.isRuralRegion,
-      // [R3-01/R3-02] 부가세 산정 기준 표준세율(중과 전). 사치성=물건 표준율 기준·
-      // §13의2=4% 기준 판정에 사용. 법인 §13② 비주택은 default(basicRate) — R3-05 별도.
-      // §15① 특례는 특례 전 §11·§12 세율 — §151①1호 본문의 기준이 §11·§12 세율이다.
-      basicRate: specialRateResult.isApplied ? specialRateResult.basicRate : effectiveBasicRate,
-      isSpecialRate: specialRateResult.isApplied,
-    }
+    additionalOptions
   );
 
   // [R3-09] 농특세법 §4 10호: 지특법 §6① 적용대상 농지·임야 취득세는 농특세 비과세.
@@ -601,6 +602,12 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
         ? calcLinearInterpolationTax(taxBase, shareRateBasis)
         : applyRate(taxBase, basicRateDecision.appliedRate)
       : acquisitionTax;
+  // §73 초과액 세액·부가세 — 본세와 같은 경로(선형보간 구간은 전체가액 기준 세율 · Q-1, 중과는 finalRate · Q-2)
+  const isPlainLinear = basicRateDecision.rateType === "linear_interpolation" && !surchargeDecision.isSurcharged && !specialRateResult.isApplied && !corpSurchargeResult.isSurcharged;
+  const recalcOnExcess = (excess: number) => {
+    const tax = isPlainLinear ? calcLinearInterpolationTax(excess, shareRateBasis ?? taxBase) : applyRate(excess, finalRate);
+    return { tax, additional: calcTaxWithAdditional(excess, finalRate, tax, input.propertyType, input.areaSqm, additionalOptions) };
+  };
   const reduction = selectAcquisitionReduction({
     input,
     effectiveInput,
@@ -615,6 +622,9 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
     additional,
     ruralSpecialTax,
     totalTax,
+    replacementRecalc: recalcOnExcess,
+    appliedRate: finalRate,
+    isAnySurcharged: surchargeDecision.isSurcharged || corpSurchargeResult.isSurcharged,
   });
   const { reductionAmount, reductionType, bestReduction, reductionSurtax, totalTaxAfterReduction } = reduction;
   warnings.push(...reduction.warnings);
@@ -682,6 +692,7 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
     corpSurchargeDetail,
     selfCultivationReductionDetail,
     privateRentalDetail: reduction.privateRentalDetail,
+    replacementDetail: reduction.replacementDetail,
 
     // 간주취득 판정 상세
     deemedDetail: deemedDetailResult,

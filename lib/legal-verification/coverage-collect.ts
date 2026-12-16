@@ -37,6 +37,7 @@ import * as transferForeignRealestate from "@/lib/tax-engine/legal-codes/transfe
 import * as stockExitTax2027 from "@/lib/tax-engine/legal-codes/stock-exit-tax-2027";
 import * as acquisition282Exclusion from "@/lib/tax-engine/legal-codes/acquisition-28-2-exclusion";
 import * as acquisitionRental from "@/lib/tax-engine/legal-codes/acquisition-rental";
+import * as acquisitionReplacement from "@/lib/tax-engine/legal-codes/acquisition-replacement";
 
 import { isLegalCitation } from "./coverage";
 import { parseCitations, LAW_ALIAS } from "./citation-parser";
@@ -69,6 +70,7 @@ const MODULES: unknown[] = [
   stockExitTax2027,
   acquisition282Exclusion,
   acquisitionRental,
+  acquisitionReplacement,
 ];
 
 /** 객체/배열을 재귀 순회하며 모든 문자열 leaf를 수집한다. */

@@ -10,7 +10,7 @@
  *
  * 원 미만: 교육세 감면액을 절사하고 남은 금액 = 교육세 − 감면액 — 본세 감면(§6① 50% 경감액 절사)과 같은 방식.
  */
-import { ACQUISITION, ACQUISITION_CONST, ACQUISITION_RENTAL } from "./legal-codes";
+import { ACQUISITION, ACQUISITION_CONST, ACQUISITION_RENTAL, ACQUISITION_REPLACEMENT } from "./legal-codes";
 import { applyRate } from "./tax-utils";
 import { safeMultiplyThenDivide } from "./tax-utils";
 import { isNationalHousingScale } from "./acquisition-tax-rate";
@@ -55,6 +55,8 @@ export function computeReductionSurtax(args: {
   firstHome?: { regime: FirstHomeRegime; acquisitionValue: number; maxReductionAmount?: number };
   /** 출산·양육(§36의5)·전세사기(§36의4) — 같은 정액 공제 규칙(한도)을 6호 과세표준에 다시 적용 (결정 Q-2 (가)) */
   fixedDeductionCap?: number;
+  /** 토지수용 대체취득(§73) — 후보가 초과액 재계산으로 구한 교육세·6호 감면. 감면율이 없고 감면분 농특세는 비과세 */
+  replacementSurtax?: { localEducationTaxReduction: number; ruralSpecialTaxReduction: number; isRepurchase: boolean };
 }): ReductionSurtaxResult {
   const none: ReductionSurtaxResult = {
     localEducationTaxReduction: 0, ruralSpecialTaxOnReduction: 0, ruralSpecialTaxReduction: 0, warnings: [], legalBasis: [],
@@ -63,6 +65,16 @@ export function computeReductionSurtax(args: {
 
   const warnings: string[] = [];
   const legalBasis: string[] = [];
+
+  // 토지수용 대체취득 — 초과액으로 다시 계산한 교육세·6호 차이를 그대로 쓴다(D-5). 영 §4⑦5호(§73①) · ④(§73③) 비과세
+  if (args.reductionType === "replacement" && args.replacementSurtax) {
+    const r = args.replacementSurtax;
+    legalBasis.push(r.isRepurchase ? ACQUISITION_REPLACEMENT.RURAL_EXEMPT_REPURCHASE : ACQUISITION_REPLACEMENT.RURAL_EXEMPT_REPLACEMENT);
+    return {
+      localEducationTaxReduction: r.localEducationTaxReduction, ruralSpecialTaxOnReduction: 0,
+      ruralSpecialTaxReduction: r.ruralSpecialTaxReduction, warnings, legalBasis,
+    };
+  }
 
   // 경감대상 지방교육세 — 본세(`acquisition-self-cultivation-reduction.ts` eligibleBaseTax)와 같은 한도 면적 비율·절사
   const share = args.eligibleAreaShare;
