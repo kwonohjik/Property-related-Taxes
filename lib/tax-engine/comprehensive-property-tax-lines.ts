@@ -106,6 +106,7 @@ export function calcHousingPropertyTaxLines(
         isOneHouseholdForProp,
         `${input.assessmentYear - 1}-06-01`,
         rates,
+        isCorporate,
       );
       propTax = cap.cappedTax;
       imposedTax = applyEffectiveFactor(propTax, rate, ratio, appurtenant);
@@ -139,6 +140,7 @@ export function calcHousingPropertyTaxLines(
         isOneHouseholdForProp,
         `${input.assessmentYear - 1}-06-01`,
         rates,
+        isCorporate,
       );
       propTax = cap.cappedTax;
       imposedTax = applyEffectiveFactor(propTax, rate, ratio, appurtenant);
