@@ -11,6 +11,7 @@
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { DateInput } from "@/components/ui/date-input";
+import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { HomeButton } from "@/components/calc/shared/HomeButton";
 import { ResetButton } from "@/components/calc/shared/ResetButton";
 import { useComprehensiveWizardStore } from "@/lib/stores/comprehensive-wizard-store";
@@ -212,23 +213,24 @@ export function Step1Basic() {
         <label className="block text-sm font-medium">
           과세연도 <span className="text-destructive">*</span>
         </label>
-        <RadioCardGroup
-          name="assessmentYear"
-          tone="sky"
-          layout="inline"
+        <Select
           value={formData.assessmentYear}
-          onChange={handleYearChange}
-          options={supportedYears.map((y) => ({
-            value: String(y),
-            label: String(y),
-            trailing:
-              y === currentYear ? (
-                <span className="rounded-full bg-sky-200 px-1.5 py-0.5 text-micro font-bold text-sky-800">
-                  현재
-                </span>
-              ) : undefined,
-          }))}
-        />
+          onValueChange={(v) => { if (v) handleYearChange(v); }}
+        >
+          <SelectTrigger className="w-36" aria-label="과세연도" data-testid="assessment-year-select">
+            <span>{formData.assessmentYear}년</span>
+          </SelectTrigger>
+          <SelectContent>
+            {[...supportedYears].reverse().map((y) => (
+              <SelectItem key={y} value={String(y)}>
+                {y}년
+                {y === currentYear && (
+                  <span className="rounded-full bg-sky-200 dark:bg-sky-800 px-1.5 py-0.5 text-micro font-bold text-sky-800 dark:text-sky-200">현재</span>
+                )}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <YearLawHintCard year={selectedYear} isCorporate={isCorporate} />
         <p className="text-xs text-muted-foreground">
           과세기준일: {formData.assessmentYear}-06-01 (

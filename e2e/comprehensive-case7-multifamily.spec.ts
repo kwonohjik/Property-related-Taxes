@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 import { openHouseModal, closeHouseModal, expandHouseAdvanced } from "./_helpers/tax-flow";
 
 /**
@@ -45,7 +46,7 @@ test.describe("종합부동산세 사례7 — 다가구 면적안분 자동(floo
     await page.goto(PAGE);
 
     // Step1: 2022 과세연도, 1세대1주택 OFF (다가구 ≠ 1세대1주택)
-    await page.getByRole("radio", { name: "2022" }).check();
+    await selectAssessmentYear(page, 2022);
     await clickNext(page);
 
     // Step2: 통합공시 8억 (부과재산세는 입력하지 않음 — floorUnits 자동 경로)

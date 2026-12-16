@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 import { openHouseModal, addHouse, closeHouseModal, expandHouseAdvanced } from "./_helpers/tax-flow";
 
 /**
@@ -45,12 +46,12 @@ test.describe("종합부동산세 사례5 — 부부특례+지방저가+직전 �
     await page.goto(PAGE);
 
     // Step1: 2022 + §10의2 부부특례(두 번째 switch) + 70세(1952-01-01)·취득 2018-01-01
-    await page.getByRole("radio", { name: "2022" }).check();
+    await selectAssessmentYear(page, 2022);
     await page.getByRole("switch").nth(1).click();
-    await page.getByLabel("연도").first().fill("1952");
+    await page.getByLabel("연도", { exact: true }).first().fill("1952");
     await page.getByLabel("월").first().fill("1");
     await page.getByLabel("일").first().fill("1");
-    await page.getByLabel("연도").nth(1).fill("2018");
+    await page.getByLabel("연도", { exact: true }).nth(1).fill("2018");
     await page.getByLabel("월").nth(1).fill("1");
     await page.getByLabel("일").nth(1).fill("1");
     await clickNext(page); // → Step2

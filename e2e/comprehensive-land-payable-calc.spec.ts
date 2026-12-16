@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 
 /**
  * 종부세 토지분 "납부할세액의 계산" 카드 E2E — 사례10 종합합산 필지 입력 → 카드 검증.
@@ -46,7 +47,7 @@ test.describe("종합합산토지분 종합부동산세 납부할 세액 산출 
     page.on("pageerror", (e) => consoleErrors.push(`pageerror: ${e.message}`));
 
     await page.goto(PAGE);
-    await page.getByRole("radio", { name: "2022" }).check();
+    await selectAssessmentYear(page, 2022);
     await clickNext(page); // → Step2 주택
     await clickNext(page); // → Step3 합산배제
     await clickNext(page); // → Step4 토지

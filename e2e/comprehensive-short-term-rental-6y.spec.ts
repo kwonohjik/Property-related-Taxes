@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 import {
   openHouseModal,
   closeHouseModal,
@@ -26,7 +27,7 @@ async function clickNext(page: Page): Promise<void> {
 }
 
 async function fillDate(page: Page, idx: number, y: string, m: string, d: string): Promise<void> {
-  await page.getByLabel("연도").nth(idx).fill(y);
+  await page.getByLabel("연도", { exact: true }).nth(idx).fill(y);
   await page.getByLabel("월").nth(idx).fill(m);
   await page.getByLabel("일").nth(idx).fill(d);
 }
@@ -36,13 +37,13 @@ async function fillStep3(page: Page, opts: { acquisition?: boolean } = {}): Prom
   await fillDate(page, 0, "2025", "7", "1"); // 임대사업자 등록일(2025.9.30. 이전)
   if (opts.acquisition) {
     const acq = page.getByTestId("comprehensive-8na-acquisition-date");
-    await acq.getByLabel("연도").fill("2018");
+    await acq.getByLabel("연도", { exact: true }).fill("2018");
     await acq.getByLabel("월").fill("1");
     await acq.getByLabel("일").fill("2");
   }
   await page.getByTestId("comprehensive-8na-apartment-no").check();
   const startBox = page.locator('div.space-y-1\\.5:has(> label:has-text("임대개시일"))');
-  await startBox.getByLabel("연도").fill("2024");
+  await startBox.getByLabel("연도", { exact: true }).fill("2024");
   await startBox.getByLabel("월").fill("1");
   await startBox.getByLabel("일").fill("1");
 }
@@ -68,7 +69,7 @@ test.describe("종부세 단기민간임대 6년 합산배제", () => {
     await page.goto(PAGE);
 
     // Step1: 과세연도
-    await page.getByRole("radio", { name: "2025" }).check();
+    await selectAssessmentYear(page, 2025);
     await clickNext(page);
 
     // Step2: 공시 5억·면적 100㎡·수도권·합산배제 단기건설 (모두 주택 편집 모달 안)
@@ -110,7 +111,7 @@ test.describe("종부세 단기민간임대 6년 합산배제", () => {
     await page.goto(PAGE);
 
     // Step1
-    await page.getByRole("radio", { name: "2025" }).check();
+    await selectAssessmentYear(page, 2025);
     await clickNext(page);
 
     // Step2: 공시 2억·면적 200㎡(매입은 면적조건 없음)·비수도권·합산배제 단기매입 (모달 안)
@@ -145,7 +146,7 @@ test.describe("종부세 단기민간임대 6년 합산배제", () => {
   test("STR6Y-E2E-3: 2024 과세연도 매입 단기 → 시행 전 불성립", async ({ page }) => {
     test.setTimeout(90_000);
     await page.goto(PAGE);
-    await page.getByRole("radio", { name: "2024" }).check();
+    await selectAssessmentYear(page, 2024);
     await clickNext(page);
 
     await openHouseModal(page, 0);

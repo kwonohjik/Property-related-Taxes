@@ -22,8 +22,8 @@ import { test, expect, type Page } from "@playwright/test";
 /** 종부세 마법사 첫 화면(Step1 기본 정보) 도달 */
 async function gotoComprehensiveStep1(page: Page) {
   await page.goto("/calc/comprehensive-tax");
-  // 연도 선택 라디오가 보이면 Step1 도달
-  await page.getByRole("radio", { name: String(new Date().getFullYear()) }).waitFor();
+  // 과세연도 드롭다운이 보이면 Step1 도달
+  await page.getByRole("combobox", { name: "과세연도" }).waitFor();
 }
 
 test.describe("종합부동산세 마법사 법조문 링크 → 조문 팝업", () => {

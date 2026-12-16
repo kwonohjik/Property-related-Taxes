@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 import { openHouseModal, closeHouseModal, expandHouseAdvanced } from "./_helpers/tax-flow";
 
 /**
@@ -42,7 +43,7 @@ test.describe("종합부동산세 사례6 — 건물·부속토지 소유자 분
     await page.goto(PAGE);
 
     // Step1: 2022 + ≠1세대1주택 (부부특례 미선택)
-    await page.getByRole("radio", { name: "2022" }).check();
+    await selectAssessmentYear(page, 2022);
     await clickNext(page); // → Step2
 
     // Step2: 공시 15억 + 직전공시 14억 + 건물·부속토지 분리 ON + 시가표준액 — 모두 주택 편집 모달 안.

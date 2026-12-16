@@ -12,6 +12,7 @@
   - `getByLabel("일", { exact: true })` — substring 오매칭 차단.
   - 깊은 인덱스 `.nth(2+)`는 금지 → 해당 날짜를 감싸는 컨테이너로 `scope` 한정.
   - `.nth(0)`/`.nth(1)`(페이지 상단 양도일·신고일)도 인덱스 시프트 위험이 잠재하니 가능하면 스코프.
+  - ⚠️ 종부세 Step1에는 「과세연도」 드롭다운(`combobox`, 이름 «과세연도»)이 있어 `getByLabel("연도")`가 그것까지 잡는다 — `exact: true` 필수(anchor: `__tests__/e2e-config/comprehensive-year-label-exact.anchor.test.ts`). 연도 선택은 `_helpers/comprehensive-year.ts`의 `selectAssessmentYear`.
 
 ## 2. 선택지 카드 — `name` + `exact:true` 는 설명 텍스트 합쳐짐 주의
 

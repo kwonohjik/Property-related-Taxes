@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 import { openHouseModal, closeHouseModal } from "./_helpers/tax-flow";
 
 /**
@@ -48,7 +49,7 @@ async function fillCase3ToStep2(page: Page): Promise<void> {
   await page.goto(PAGE);
 
   // Step1: 2022 과세연도 선택 (1세대1주택 스위치 OFF — 기본값 유지)
-  await page.getByRole("radio", { name: "2022" }).check();
+  await selectAssessmentYear(page, 2022);
   await clickNext(page); // → Step2
 
   // Step2: 주택 행 클릭 → 모달 안 공시가격 15억 + 지분율 70% 입력
@@ -192,7 +193,7 @@ test.describe("종합부동산세 공유지분(사례3) — 폼→결과 전수 
     await page.goto(PAGE);
 
     // Step1: 2022, 1세대1주택 OFF
-    await page.getByRole("radio", { name: "2022" }).check();
+    await selectAssessmentYear(page, 2022);
     await clickNext(page);
 
     // Step2: 공시가격 15억, 지분율 미입력 (기본 100% 표시) — 세부담상한 적용 안 함(none 기본)
@@ -241,7 +242,7 @@ test.describe("사례2 감면율 회귀 (지분율 위젯 추가 후)", () => {
     await page.goto(PAGE);
 
     // Step1: 2022, 1세대1주택 OFF
-    await page.getByRole("radio", { name: "2022" }).check();
+    await selectAssessmentYear(page, 2022);
     await clickNext(page);
 
     // Step2: 공시가격 10억 + 감면율 25% (지분율은 기본 100% 유지) + 자동계산 모드 + 직전 공시 9억

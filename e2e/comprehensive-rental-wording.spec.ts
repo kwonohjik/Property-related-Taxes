@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 import { openHouseModal, closeHouseModal, expandHouseAdvanced } from "./_helpers/tax-flow";
 
 /**
@@ -17,14 +18,14 @@ async function clickNext(page: Page): Promise<void> {
 
 async function fillDateIn(page: Page, testId: string, y: string, m: string, d: string): Promise<void> {
   const box = page.getByTestId(testId);
-  await box.getByLabel("연도").fill(y);
+  await box.getByLabel("연도", { exact: true }).fill(y);
   await box.getByLabel("월").fill(m);
   await box.getByLabel("일").fill(d);
 }
 
 async function fillLabeledDate(page: Page, label: string, y: string, m: string, d: string): Promise<void> {
   const box = page.locator(`div.space-y-1\\.5:has(> label:has-text("${label}"))`);
-  await box.getByLabel("연도").fill(y);
+  await box.getByLabel("연도", { exact: true }).fill(y);
   await box.getByLabel("월").fill(m);
   await box.getByLabel("일").fill(d);
 }
@@ -32,7 +33,7 @@ async function fillLabeledDate(page: Page, label: string, y: string, m: string, 
 /** 2024 과세연도 · 장기일반 매입(8호) · 2017 등록·임대개시 · 처음 쓴 계약(기본 ON) — Step3까지 */
 async function toStep3(page: Page): Promise<void> {
   await page.goto(PAGE);
-  await page.getByRole("radio", { name: "2024" }).check();
+  await selectAssessmentYear(page, 2024);
   await clickNext(page);
 
   await openHouseModal(page, 0);
@@ -46,7 +47,7 @@ async function toStep3(page: Page): Promise<void> {
   await closeHouseModal(page);
   await clickNext(page);
 
-  await page.getByLabel("연도").first().fill("2017");
+  await page.getByLabel("연도", { exact: true }).first().fill("2017");
   await page.getByLabel("월").first().fill("1");
   await page.getByLabel("일").first().fill("10");
   await fillDateIn(page, "comprehensive-business-registration-date", "2017", "1", "10");

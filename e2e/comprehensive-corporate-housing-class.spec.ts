@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 import { openHouseModal, closeHouseModal } from "./_helpers/tax-flow";
 
 /**
@@ -24,7 +25,7 @@ test.describe("종부세 법인 §9②1·2호 자동판정 (§4의4)", () => {
     test.setTimeout(60_000);
     await page.goto(PAGE);
 
-    await page.getByRole("radio", { name: "2024" }).check();
+    await selectAssessmentYear(page, 2024);
     await page.getByRole("radio", { name: "법인" }).check();
 
     // 세부유형 = 공익법인등 (조건부 유형)
@@ -50,7 +51,7 @@ test.describe("종부세 법인 §9②1·2호 자동판정 (§4의4)", () => {
     test.setTimeout(90_000);
     await page.goto(PAGE);
 
-    await page.getByRole("radio", { name: "2024" }).check();
+    await selectAssessmentYear(page, 2024);
     await page.getByRole("radio", { name: "법인" }).check();
 
     // 사회적기업(조건부) 선택 후 요건 미응답

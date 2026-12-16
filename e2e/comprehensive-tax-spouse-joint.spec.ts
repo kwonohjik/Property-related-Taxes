@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 import { openHouseModal, closeHouseModal } from "./_helpers/tax-flow";
 
 /**
@@ -75,7 +76,7 @@ test.describe("종합부동산세 부부 공동명의 1주택자 특례 §10의2
       await page.goto(PAGE);
 
       // Step1: 2024 선택
-      await page.getByRole("radio", { name: "2024" }).check();
+      await selectAssessmentYear(page, 2024);
 
       // 부부 특례 ToggleCard ON (두 번째 switch — 1세대1주택 다음)
       const switches = page.getByRole("switch");
@@ -83,12 +84,12 @@ test.describe("종합부동산세 부부 공동명의 1주택자 특례 §10의2
 
       // 신청인 생년월일 1953-01-01 입력 (DateInput: 연/월/일)
       // 특례 ON 시 DateInput 2개 렌더 (생년월일 + 취득일)
-      await page.getByLabel("연도").first().fill("1953");
+      await page.getByLabel("연도", { exact: true }).first().fill("1953");
       await page.getByLabel("월").first().fill("1");
       await page.getByLabel("일").first().fill("1");
 
       // 신청인 최초 취득일 2008-01-01 입력
-      await page.getByLabel("연도").nth(1).fill("2008");
+      await page.getByLabel("연도", { exact: true }).nth(1).fill("2008");
       await page.getByLabel("월").nth(1).fill("1");
       await page.getByLabel("일").nth(1).fill("1");
 

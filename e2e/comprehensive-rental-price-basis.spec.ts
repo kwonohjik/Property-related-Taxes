@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 import { openHouseModal, closeHouseModal, expandHouseAdvanced } from "./_helpers/tax-flow";
 
 /**
@@ -18,7 +19,7 @@ async function clickNext(page: Page): Promise<void> {
 
 async function fillDateIn(page: Page, testId: string, y: string, m: string, d: string): Promise<void> {
   const box = page.getByTestId(testId);
-  await box.getByLabel("연도").fill(y);
+  await box.getByLabel("연도", { exact: true }).fill(y);
   await box.getByLabel("월").fill(m);
   await box.getByLabel("일").fill(d);
 }
@@ -26,7 +27,7 @@ async function fillDateIn(page: Page, testId: string, y: string, m: string, d: s
 /** 2025 과세연도 · 2호 민간매입(단기) 수도권 · 2017 등록·사업자등록·임대개시 — Step3까지 */
 async function toStep3(page: Page, assessed: string): Promise<void> {
   await page.goto(PAGE);
-  await page.getByRole("radio", { name: "2025" }).check();
+  await selectAssessmentYear(page, 2025);
   await clickNext(page);
 
   await openHouseModal(page, 0);
@@ -41,12 +42,12 @@ async function toStep3(page: Page, assessed: string): Promise<void> {
   await closeHouseModal(page);
   await clickNext(page);
 
-  await page.getByLabel("연도").first().fill("2017");
+  await page.getByLabel("연도", { exact: true }).first().fill("2017");
   await page.getByLabel("월").first().fill("3");
   await page.getByLabel("일").first().fill("1");
   await fillDateIn(page, "comprehensive-business-registration-date", "2017", "3", "1");
   const startBox = page.locator('div.space-y-1\\.5:has(> label:has-text("임대개시일"))');
-  await startBox.getByLabel("연도").fill("2017");
+  await startBox.getByLabel("연도", { exact: true }).fill("2017");
   await startBox.getByLabel("월").fill("4");
   await startBox.getByLabel("일").fill("1");
 }

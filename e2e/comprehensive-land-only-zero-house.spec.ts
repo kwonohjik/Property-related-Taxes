@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 
 /**
  * 종부세 "주택 0채" 허용 — 토지전용(사례10 종합합산) 입력 흐름 E2E.
@@ -46,7 +47,7 @@ test.describe("종부세 토지전용 (주택 0채)", () => {
     page.on("pageerror", (e) => consoleErrors.push(`pageerror: ${e.message}`));
 
     await page.goto(PAGE);
-    await page.getByRole("radio", { name: "2022" }).check();
+    await selectAssessmentYear(page, 2022);
     await clickNext(page); // → Step2 주택
 
     // 초기 1채 행 클릭 → 모달 → 삭제 → 0채

@@ -1,11 +1,12 @@
 import { test, expect, type Page } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 import { openHouseModal, closeHouseModal, expandHouseAdvanced } from "./_helpers/tax-flow";
 
 /**
  * 종부세 합산배제 §3①2호 — 2020.2.11. 전 세무서에만 등록한 다가구(T-14 · 부칙<제30404호> 제6조) 폼 → 결과.
  * 다가구 층별 입력 켜기 → 합산배제 2호 → 토글 ON → 구별 공시가격 → 계산 → ④ 본문(지자체 날짜 없음 · deemedMultiFamily) → 결과 근거 경고.
  * 2025 과세 · 건물 7.5억 · 3구 각 40㎡·2.5억 · 세무서 2015-03-01 · 임대개시 2015-07-01 · 전환 없음.
- * 토글 OFF에서는 지자체 등록일 칸이 그대로(날짜 칸 개수 불변 — 기존 spec의 `getByLabel("연도").first()` 가정 보호).
+ * 토글 OFF에서는 지자체 등록일 칸이 그대로(날짜 칸 개수 불변 — 기존 spec의 `getByLabel("연도", { exact: true }).first()` 가정 보호).
  *
  * worktree 실행: E2E_PORT=3104 npx playwright test e2e/comprehensive-rental-multifamily-deemed.spec.ts
  */
@@ -13,7 +14,7 @@ const TOGGLE = "comprehensive-deemed-multifamily-toggle";
 
 async function toStep3(page: Page) {
   await page.goto("/calc/comprehensive-tax");
-  await page.getByRole("radio", { name: "2025" }).check();
+  await selectAssessmentYear(page, 2025);
   await page.getByRole("button", { name: /^다음/ }).click();
   await openHouseModal(page, 0);
   await page.getByPlaceholder("금액 입력").first().fill("750000000");
@@ -36,7 +37,7 @@ async function toStep3(page: Page) {
 }
 
 async function fillDate(scope: ReturnType<Page["getByTestId"]>, y: string, m: string, d: string) {
-  await scope.getByLabel("연도").fill(y);
+  await scope.getByLabel("연도", { exact: true }).fill(y);
   await scope.getByLabel("월").fill(m);
   await scope.getByLabel("일", { exact: true }).fill(d);
 }
@@ -80,7 +81,7 @@ test("MFD-E2E-1: 토글 ON → 구별 공시가격 → 성립 · 지자체 날�
 test("MFD-E2E-2: 토글 OFF 기본 화면 — 날짜 칸 개수 불변 · ON이면 지자체 칸 1개 감소 · 다시 OFF면 복귀", async ({ page }) => {
   test.setTimeout(90_000);
   await toStep3(page);
-  const years = page.getByLabel("연도");
+  const years = page.getByLabel("연도", { exact: true });
   const off = await years.count();
   expect(off).toBeGreaterThanOrEqual(2);
   await expect(page.getByText("지방자치단체 임대사업자 등록증의 등록일")).toBeVisible();

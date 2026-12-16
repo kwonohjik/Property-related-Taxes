@@ -62,7 +62,7 @@ export async function fillDateAndVerify(
   opts: { scope?: Locator } = {},
 ): Promise<void> {
   const root = opts.scope ?? page;
-  const yearInput = root.getByLabel("연도").first();
+  const yearInput = root.getByLabel("연도", { exact: true }).first();
   await yearInput.fill(date.year);
   await root.getByLabel("월").first().fill(date.month);
   await root.getByLabel("일").first().fill(date.day);

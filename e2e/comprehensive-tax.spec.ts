@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 import { openHouseModal, closeHouseModal } from "./_helpers/tax-flow";
 
 /**
@@ -43,7 +44,7 @@ test.describe("종합부동산세 마법사", () => {
     await page.goto(PAGE);
 
     // Step1: 과세연도
-    await page.getByRole("radio", { name: "2024" }).check();
+    await selectAssessmentYear(page, 2024);
     await clickNext(page);
 
     // Step2: 주택 행 클릭 → 모달에서 공시가격 + 면적
@@ -70,13 +71,13 @@ test.describe("종합부동산세 마법사", () => {
     await page.goto(PAGE);
 
     // Step1: 과세연도 + 1세대1주택 ToggleCard ON
-    await page.getByRole("radio", { name: "2024" }).check();
+    await selectAssessmentYear(page, 2024);
     await page.getByRole("switch").first().click(); // 1세대1주택자
     // 펼쳐진 생년월일·취득일 (DateInput: 연/월/일 라벨)
-    await page.getByLabel("연도").first().fill("1955");
+    await page.getByLabel("연도", { exact: true }).first().fill("1955");
     await page.getByLabel("월").first().fill("1");
     await page.getByLabel("일").first().fill("1");
-    await page.getByLabel("연도").nth(1).fill("2010");
+    await page.getByLabel("연도", { exact: true }).nth(1).fill("2010");
     await page.getByLabel("월").nth(1).fill("1");
     await page.getByLabel("일").nth(1).fill("1");
     await clickNext(page);
@@ -102,7 +103,7 @@ test.describe("종합부동산세 마법사", () => {
     await page.goto(PAGE);
 
     // Step1
-    await page.getByRole("radio", { name: "2024" }).check();
+    await selectAssessmentYear(page, 2024);
     await clickNext(page);
 
     // Step2: 주택 행 클릭 → 모달 공시 5억 (기본공제 이하)

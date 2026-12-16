@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 import { openHouseModal, closeHouseModal, expandHouseAdvanced } from "./_helpers/tax-flow";
 
 /**
@@ -17,7 +18,7 @@ async function clickNext(page: Page): Promise<void> {
 
 async function fillDateIn(page: Page, testId: string, y: string, m: string, d: string): Promise<void> {
   const box = page.getByTestId(testId);
-  await box.getByLabel("연도").fill(y);
+  await box.getByLabel("연도", { exact: true }).fill(y);
   await box.getByLabel("월").fill(m);
   await box.getByLabel("일").fill(d);
 }
@@ -26,7 +27,7 @@ test("8NA-E2E-1: 장기일반 매입 · 2020-07-20 단기→장기 변경신고 
   test.setTimeout(90_000);
   await page.goto(PAGE);
 
-  await page.getByRole("radio", { name: "2024" }).check();
+  await selectAssessmentYear(page, 2024);
   await clickNext(page);
 
   await openHouseModal(page, 0);
@@ -41,7 +42,7 @@ test("8NA-E2E-1: 장기일반 매입 · 2020-07-20 단기→장기 변경신고 
   await clickNext(page);
 
   // Step3: 등록일(첫 DateInput) → 8호 나목 칸 → 임대개시일(마지막 DateInput)
-  await page.getByLabel("연도").first().fill("2017");
+  await page.getByLabel("연도", { exact: true }).first().fill("2017");
   await page.getByLabel("월").first().fill("1");
   await page.getByLabel("일").first().fill("10");
   // 세무서 사업자등록일 — §3① 각 호 외의 부분(T-13)
@@ -51,7 +52,7 @@ test("8NA-E2E-1: 장기일반 매입 · 2020-07-20 단기→장기 변경신고 
   await page.getByTestId("comprehensive-8na-converted-yes").check();
   await fillDateIn(page, "comprehensive-8na-conversion-date", "2020", "7", "20");
   const startBox = page.locator('div.space-y-1\\.5:has(> label:has-text("임대개시일"))');
-  await startBox.getByLabel("연도").fill("2017");
+  await startBox.getByLabel("연도", { exact: true }).fill("2017");
   await startBox.getByLabel("월").fill("2");
   await startBox.getByLabel("일").fill("1");
   await clickNext(page);
