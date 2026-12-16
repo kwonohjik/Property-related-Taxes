@@ -119,6 +119,8 @@ export interface InheritanceGenerationSkipHeirRow {
   heirName?: string;
   /** 분자 = 직접 유증·상속분 + §13 cutoff 내 사전증여 */
   numerator: number;
+  /** 분자 중 §13 cutoff 내 사전증여분(증여재산가액) — 결과 화면 「확인 필요」 표기 조건(서면4팀-1447과 다름, 사용자 결정 2026-12-16) */
+  priorGiftPart?: number;
   /** 할증율 0.30 / 0.40 */
   rate: number;
   /** 미성년 여부 (resolveMinorBeneficiary 도출) */
@@ -140,6 +142,8 @@ export interface InheritanceGenerationSkipHeirRow {
 export interface InheritanceGenerationSkipDetail {
   /** adjustedDenominator = taxableEstateValue − nonHeirNonLegateeGifts */
   denominator: number;
+  /** 분모에서 뺀 「상속인·수유자가 아닌 자가 받은」 사전증여(영리법인 + 수증자 미선택 비상속인 행) — 0이면 생략 */
+  excludedGifts?: number;
   /** 산출세액 (할증 전) */
   computedTax: number;
   /** per-heir 할증 행 배열 */

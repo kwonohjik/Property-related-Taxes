@@ -5,7 +5,8 @@
  *
  * 계산 순서 = 표시 순서: 수증자 이름(같은 수증자 묶음 키) → 상속인에게 증여(§13 기간) → 수증인과의 관계(§53 호).
  * 수증자 이름은 수동 행끼리 같은 사람을 가려 §53·§53의2 한도를 통산하는 데만 쓴다(`priorGiftDoneeKey` — 사용자 결정 2026-12-16).
- * 수동 행이 2개 이상이면 필수(⑧·⑫·단계 오류 — prior-gift-manual-row-rule.ts). 상속인 카드와 같은 이름이면 안내만 하고 자동으로 고르지 않는다.
+ * 수동 행이 2개 이상이면 필수(⑧·⑫·단계 오류 — prior-gift-manual-row-rule.ts). 상속인 카드와 같은 이름이면 안내만 하고 자동으로 고르지 않는다 —
+ * 세대생략 할증 대상 수유자 카드와 같은 이름이면 ⑧·⑫·단계 오류가 막는다(§27 분자는 카드로 고른 증여만 모은다, 사용자 결정 2026-12-16 D2).
  * 핸들러는 자동 기납부 재계산(computeTaxPatch) 때문에 GiftRowEditor에 남기고 prop으로 받는다.
  */
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
@@ -13,6 +14,7 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { DONOR_RELATION_LABELS } from "@/components/calc/prior-gift/meta";
 import { DONOR_RELATION_LIST } from "@/components/calc/prior-gift/meta";
 import { manualDoneeNameRequired } from "@/lib/calc/prior-gift-manual-row-rule";
+import { manualNameCardBlock } from "@/lib/calc/prior-gift-manual-row-rule";
 import { normalizeManualDoneeName } from "@/lib/tax-engine/inheritance-prior-gift-donee-key";
 import { priorGiftDoneeKey } from "@/lib/tax-engine/inheritance-prior-gift-donee-key";
 import type { DonorRelation, Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -34,7 +36,12 @@ export function GiftRowManualDoneeBlock({ gift, index, list, heirs, onNameChange
   const key = priorGiftDoneeKey(gift);
   const sameName = key ? list.filter((g) => priorGiftDoneeKey(g) === key).length : 0;
   const normalized = normalizeManualDoneeName(gift.manualDoneeName);
-  const heirMatch = normalized ? heirs.find((h) => normalizeManualDoneeName(h.name) === normalized) : undefined;
+  // 같은 이름 카드 중 세대생략 수유자 카드를 먼저 — 계산 차단 여부는 ⑧·⑫와 같은 술어(`manualNameCardBlock`)
+  const sameNameCards = normalized ? heirs.filter((h) => normalizeManualDoneeName(h.name) === normalized) : [];
+  const heirMatch = sameNameCards.find((h) => h.isGenerationSkipBeneficiary) ?? sameNameCards[0];
+  const cardBlock = manualNameCardBlock(gift, heirs);
+  // 상속을 포기한 손자녀가 상속분 없이 받은 사전증여 — §27 할증 여부 확인 필요(사용자 결정 2026-12-16: 할증 0 + 안내)
+  const renouncedGrandchildNote = Boolean(gift.isHeir) && gift.doneeRelation === "lineal_descendant";
 
   return (
     <>
@@ -66,10 +73,24 @@ export function GiftRowManualDoneeBlock({ gift, index, list, heirs, onNameChange
         {heirMatch && (
           <div data-testid="gift-manual-donee-name-heir-match">
             <ToneCard tone="amber">
-              <p className="text-xs">
-                상속인·수유자 목록에 같은 이름({heirMatch.name})이 있습니다 — 같은 사람이면 위 「수증자」에서 고르세요. 고르지 않으면 그
-                사람을 수증자로 고른 회차와 공제 한도가 합쳐지지 않습니다.
-              </p>
+              {cardBlock?.kind === "gen_skip" ? (
+                <p className="text-xs">
+                  세대생략 할증 대상 수유자 카드에 같은 이름({heirMatch.name})이 있습니다 — 같은 사람이면 위 「수증자」에서 그 카드를
+                  고르세요. 고르지 않으면 이 증여가 세대생략 할증(§27) 계산에서 빠지므로, 이름을 바꾸거나 카드를 고르기 전에는 계산할 수
+                  없습니다.
+                </p>
+              ) : cardBlock?.kind === "excluded" ? (
+                <p className="text-xs">
+                  상속인·수유자 목록에 같은 이름({heirMatch.name})이 있습니다 — 같은 사람이면 위 「수증자」에서 고르세요. 고르지 않고
+                  「상속인에게 증여」를 끄면 상속인·수유자가 아닌 사람의 증여로 보아 세대생략 할증(§27) 분모에서 빼므로, 이름을 바꾸거나
+                  카드를 고르기 전에는 계산할 수 없습니다.
+                </p>
+              ) : (
+                <p className="text-xs">
+                  상속인·수유자 목록에 같은 이름({heirMatch.name})이 있습니다 — 같은 사람이면 위 「수증자」에서 고르세요. 고르지 않으면 그
+                  사람을 수증자로 고른 회차와 공제 한도가 합쳐지지 않습니다.
+                </p>
+              )}
             </ToneCard>
           </div>
         )}
@@ -99,6 +120,13 @@ export function GiftRowManualDoneeBlock({ gift, index, list, heirs, onNameChange
           ))}
         </select>
       </div>
+      {renouncedGrandchildNote && (
+        <p data-testid="gift-manual-renounced-grandchild-note" className="text-caption text-sky-700 dark:text-sky-300">
+          ⓘ 상속을 포기한 손자녀(자녀를 제외한 직계비속)가 상속분 없이 받은 사전증여는 세대생략 할증(§27)을 하지 않고 계산합니다 —
+          확인 필요: 상속인에는 상속포기자가 포함되지만(§2 4호), 국세청 회신(재삼46014-99)은 상속받은 재산이 없는 손자에게 할증하지
+          않는다고 봅니다. 유증받는 손자녀라면 1단계 수유자 카드를 수증자로 고르세요.
+        </p>
+      )}
     </>
   );
 }

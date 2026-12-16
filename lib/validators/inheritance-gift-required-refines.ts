@@ -183,8 +183,8 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   refinePriorGiftTaxBase(d.preGiftsWithin10Years as PriorGift[] | undefined, ["preGiftsWithin10Years"], ctx);
   refinePriorGiftTaxBase(d.creditInput?.priorGifts as PriorGift[] | undefined, ["creditInput", "priorGifts"], ctx);
   // 수증자를 고르지 않은 행의 관계·증여 당시 미성년 여부(§53) — ⑧ validateInheritanceTaxInput과 같은 술어
-  refineManualPriorGift(d.preGiftsWithin10Years as PriorGift[] | undefined, d.deathDate, ["preGiftsWithin10Years"], ctx);
-  refineManualPriorGift(d.creditInput?.priorGifts as PriorGift[] | undefined, d.deathDate, ["creditInput", "priorGifts"], ctx);
+  refineManualPriorGift(d.preGiftsWithin10Years as PriorGift[] | undefined, d.deathDate, d.heirs, ["preGiftsWithin10Years"], ctx);
+  refineManualPriorGift(d.creditInput?.priorGifts as PriorGift[] | undefined, d.deathDate, d.heirs, ["creditInput", "priorGifts"], ctx);
   refineStockPremiumEra(d.estateItems, d.deathDate, "estateItems", ctx);
   refineStockAppraisal(d.estateItems, d.deathDate, "estateItems", ctx);
   refineTrustFirstIncome(d.estateItems, d.deathDate, "estateItems", ctx);
@@ -315,10 +315,16 @@ function refineSpecialDonee(
 }
 
 /** 상속세 사전증여 수증자 미선택 행의 수증자 이름·관계·미성년 — 회차 경로마다 같은 문구(⑧은 「사전증여 N: …」 첫 위반) */
-function refineManualPriorGift(rows: PriorGift[] | undefined, deathDate: string, base: Path, ctx: Ctx): void {
+function refineManualPriorGift(
+  rows: PriorGift[] | undefined,
+  deathDate: string,
+  heirs: readonly Heir[] | undefined,
+  base: Path,
+  ctx: Ctx,
+): void {
   const list = rows ?? [];
   list.forEach((_, i) => {
-    for (const iss of inheritanceManualPriorGiftIssuesAt(list, i, deathDate || undefined)) add(ctx, [...base, i, iss.field], iss.message);
+    for (const iss of inheritanceManualPriorGiftIssuesAt(list, i, deathDate || undefined, heirs)) add(ctx, [...base, i, iss.field], iss.message);
   });
 }
 

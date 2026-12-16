@@ -269,7 +269,7 @@ export function collectStepErrors(step: number, form: FormState): string[] {
   if (step === 3) {
     // 수증자를 고르지 않은 행의 관계·증여 당시 미성년 여부(§53) — 칸이 이 단계 사전증여 행에 있다. 최종 ⑧과 같은 술어
     form.priorGifts.forEach((_, i) => {
-      for (const iss of inheritanceManualPriorGiftIssuesAt(form.priorGifts, i, form.deathDate || undefined))
+      for (const iss of inheritanceManualPriorGiftIssuesAt(form.priorGifts, i, form.deathDate || undefined, form.heirs))
         errors.push(`사전증여 ${i + 1}: ${iss.message}`);
     });
   }

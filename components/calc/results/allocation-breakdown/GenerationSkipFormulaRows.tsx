@@ -6,7 +6,12 @@
  * 독립 카드(InheritanceGenerationSkipDetailCard) 폐지 → ComputedTaxDetailCard ⑧ 행 펼침에 통합.
  * DetailTable(divide-y) 컨텍스트 안에서 렌더되므로 행(Fragment)만 반환.
  * 증여세 GenerationSkipSurchargeBreakdownCard(§57)와 도메인이 다르므로 직접 재사용 금지.
+ *
+ * 분모 = 과세가액 − 상속인·수유자가 아닌 자가 받은 사전증여(`excludedGifts` — 영리법인·수증자 미선택 비상속인 행, 사용자 결정 2026-12-16 D1).
+ * 분자에 사전증여분이 있으면 「확인 필요」를 단다 — §27 본문 괄호(사전증여 포함)대로 계산하지만 국세청 서면4팀-1447(2008.6.17.)은
+ * 분자에서 사전증여를 뺀다고 회신했다(사용자 결정 2026-12-16: 문언 유지 + 표기).
  */
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 
 import { Fragment } from "react";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
@@ -23,6 +28,9 @@ export function GenerationSkipFormulaRows({
   detail: InheritanceGenerationSkipDetail;
 }) {
   const multi = detail.rows.length > 1;
+  // 대습상속 배제 행(§27 단서 — 할증 0)은 해석이 갈려도 결과가 같아 표기하지 않는다
+  const hasPriorGiftInNumerator =
+    detail.prorationActive && detail.rows.some((r) => !r.excludedBySubstitution && (r.priorGiftPart ?? 0) > 0);
 
   return (
     <div data-testid="generation-skip-formula-rows">
@@ -31,13 +39,33 @@ export function GenerationSkipFormulaRows({
         <span className="font-semibold">§27 산식 </span>
         {detail.prorationActive ? (
           <>
-            할증 = 산출세액 × <Frac top="유증·상속분 + §13 내 사전증여" bottom="과세가액" /> ×
+            할증 = 산출세액 ×{" "}
+            <Frac top="유증·상속분 + §13 내 사전증여" bottom="과세가액 − 상속인·수유자가 아닌 자가 받은 사전증여" /> ×
             할증율(30% / 미성년+20억초과 40%)
           </>
         ) : (
           "할증 = 산출세액 × 할증율(30% / 미성년+20억초과 40%) — 전부 할증 경로"
         )}
       </div>
+
+      {detail.prorationActive && (detail.excludedGifts ?? 0) > 0 && (
+        <div data-testid="generation-skip-denominator-excluded" className="px-3 py-2 text-caption text-muted-foreground border-b border-border">
+          분모 {formatKRW(detail.denominator)} = 과세가액 {formatKRW(detail.denominator + (detail.excludedGifts ?? 0))} − 상속인·수유자가
+          아닌 자(영리법인·수증자를 고르지 않은 비상속인)가 받은 사전증여 {formatKRW(detail.excludedGifts ?? 0)}
+        </div>
+      )}
+
+      {hasPriorGiftInNumerator && (
+        <div data-testid="generation-skip-prior-gift-note" className="px-3 py-2 border-b border-border">
+          <ToneCard tone="amber">
+            <p className="text-xs">
+              분자에 그 사람이 받은 사전증여를 넣었습니다 — 상증법 §27 본문 괄호(「상속재산에 가산한 증여재산 중 상속인이나 수유자가 받은
+              증여재산을 포함한다」)에 따른 계산입니다. 국세청 서면4팀-1447(2008.6.17.)은 분자에서 사전증여를 빼는 것으로 회신해 결과가
+              다릅니다 — 확인 필요.
+            </p>
+          </ToneCard>
+        </div>
+      )}
 
       <div className="divide-y divide-border">
         {detail.rows.map((row, i) => {
