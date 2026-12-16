@@ -252,12 +252,17 @@ export function buildTotalTax(
     // 전 파트가 2년 이상이고 중과도 없으면 §55① 누진 하나뿐 — 1호와 같아지므로 진입 의미가 없다.
     if (rates.every((r) => r === null) && rateParts.every((_, i) => addonOf(i) === 0)) return null;
 
-    // 기본공제는 세율이 가장 높은 파트에 전액 귀속(납세자 유리 — §103② 취지).
+    // 기본공제의 기준(기본) 순서 — 세율이 가장 높은 파트부터 전액 귀속(§103② 취지). 최종 순서는 아래에서 후보를 모두 평가해 정한다.
     // 누진 파트의 한계세율은 최고 45%이고, 중과 파트는 거기에 가산율이 더해진다.
     const TOP = brackets[brackets.length - 1].rate;
     const effRate = (i: number) =>
       addonOf(i) > 0 ? Math.max(TOP + addonOf(i), rates[i] ?? 0) : rates[i] ?? TOP;
-    const order = rateParts.map((_, i) => i).sort((a, b) => effRate(b) - effRate(a));
+    // 🔑 어느 파트부터 공제하느냐는 신고 전체 세액을 바꾼다 — 법문(§103②)은 «먼저 양도한 자산»만 정하고 같은 날 한 물건의 파트 사이는 침묵한다.
+    //   같은 날 양도 순서는 「납세자에게 유리하다고 판단되는 양도자산의 양도소득금액에서부터」(재일46014-1685)이므로 합산 엔진(`transfer-tax-aggregate-once.ts`)과
+    //   같이 **후보 순서마다 2호 세액을 구해 가장 작은 순서**를 고른다(계획서 `mixed-use-commercial-land-nbl-and-surcharge.plan.md` Q-M2 (a)).
+    //   기준 순서(`TOP+가산율` 큰 파트부터)를 먼저 평가하고 **엄격히 작을 때만** 바꾼다 — 같으면 종전 값·종전 echo 그대로다.
+    const defaultOrder = rateParts.map((_, i) => i).sort((a, b) => effRate(b) - effRate(a));
+    const evaluate = (order: number[]) => {
     let remaining = Math.min(BASIC_DEDUCTION, aggregateIncome);
     const bases = new Array<number>(rateParts.length).fill(0);
     for (const i of order) {
@@ -328,6 +333,14 @@ export function buildTotalTax(
       terms.push({ kinds: progressiveKinds, taxBase: progressiveBase, tax: progressiveTax, applied: "progressive" });
     }
     return { tax: sum, maxRate: Math.max(...rateParts.map((_, i) => effRate(i))), terms };
+    };
+    let best = evaluate(defaultOrder);
+    for (const order of permutationsOf(rateParts.length)) {
+      if (order.every((v, k) => v === defaultOrder[k])) continue;
+      const candidate = evaluate(order);
+      if (candidate.tax < best.tax) best = candidate;
+    }
+    return best;
   })();
   // 적용된 누진세율 구간 추출 (UI 산식 표시용)
   const applicable = brackets.find((b) => taxBase <= (b.max ?? Infinity)) ?? brackets[brackets.length - 1];
@@ -712,4 +725,19 @@ function computeMixedUsePostTax(
 /** 파트별 적용 호 echo — 있을 때만 싣는다(신고서 ③ 표시 전용). */
 function withPartRateClauses(c: ReturnType<typeof mixedPartRateClauses>) {
   return c ? { partRateClauses: c } : {};
+}
+
+/** 0..n-1의 모든 순열(n ≤ 4 — 겸용 파트는 주택·상가 토지·상가 건물·배율 초과분뿐이다). */
+function permutationsOf(n: number): number[][] {
+  if (n <= 1) return [Array.from({ length: n }, (_, i) => i)];
+  const out: number[][] = [];
+  const rec = (head: number[], rest: number[]) => {
+    if (rest.length === 0) {
+      out.push(head);
+      return;
+    }
+    rest.forEach((v, k) => rec([...head, v], [...rest.slice(0, k), ...rest.slice(k + 1)]));
+  };
+  rec([], Array.from({ length: n }, (_, i) => i));
+  return out;
 }

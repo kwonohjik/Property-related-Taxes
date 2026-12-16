@@ -9,8 +9,8 @@
  *    기대 세액은 리터럴이고, 같은 값을 `handTax(파트 소득금액 리터럴)`이 재현해야 한다(둘 다 단언).
  *  · **파트 소득금액**은 계획서 §1-3의 검증된 시료(양도 10억 · 정착 100㎡ · 주거 150/상가 100 · 수도권 3배 · 2021-06-01 취득)에서 나온 리터럴이다.
  *    1동↔1구 비사업용 몫 차이가 §1-3 표의 «상가 몫»(500㎡ 23,200,000 · 1000㎡ 63,699,999 · 2000㎡ 106,128,572)과 원 단위로 일치한다.
- *  · 기본공제 귀속 규칙은 **현행 단건 겸용 규칙**(`transfer-tax-mixed-use-totals.ts:258-260` — 중과 파트 TOP+가산율, 그 밖 TOP, 큰 쪽부터 전액)을 그대로 고정한다.
- *    합산 엔진(카드)은 «신고 전체 세액이 가장 작은 순서»라 갈린다 → G-1(아래 `it.fails`).
+ *  · 기본공제 귀속 = «신고 전체 세액이 가장 작은 순서»(재일46014-1685 — 같은 날 양도 순서). 단건 겸용과 합산 엔진(카드)이 같은 규칙이다(PR-M1 — 계획서 Q-M2 (a)).
+ *    종전 단건 겸용은 «TOP+가산율» 고정 순서라 중과 + 비사업용 + 2호 채택 칸에서 카드 합과 갈렸다(G-1 — 1000㎡ 1구 250,000원 · 2000㎡ 1구 505,321원).
  */
 import { describe, it, expect } from "vitest";
 import { calcMixedUseTransferTaxIdN as calc, withIdentityHousingBuildingStd } from "../_helpers/mixed-use-identity-std";
@@ -67,23 +67,28 @@ const prog = (x: number) => {
 };
 type Part = { income: number; addon: number };
 /**
- * 1호 = 합산 과세표준 누진. 2호 = 누진 파트(가산 0)는 합산 1회 · 중과(§104⑦)·비사업용(①8호) 파트는 단독 + 가산율. 기본공제는 («TOP 45% + 가산율» 큰 파트부터) 전액 귀속.
- * 결과 = max(1호, 2호). 보유 2년 미만(단기세율)은 이 격자에 없다.
+ * 1호 = 합산 과세표준 누진. 2호 = 누진 파트(가산 0)는 합산 1회 · 중과(§104⑦)·비사업용(①8호) 파트는 단독 + 가산율.
+ * 기본공제 250만원은 **어느 그룹부터 전액 공제하느냐**(순열)를 모두 평가해 2호가 가장 작은 순서를 쓴다(재일46014-1685). 결과 = max(1호, 최소 2호).
+ * 보유 2년 미만(단기세율)은 이 격자에 없다.
  */
 function handTax(parts: Part[]): { clause1: number; clause2: number; tax: number } {
   const total = parts.reduce((s, p) => s + p.income, 0);
   const clause1 = prog(total - 2_500_000);
   const plain = parts.filter((p) => p.addon === 0).reduce((s, p) => s + p.income, 0);
   const groups: Part[] = [...(plain > 0 ? [{ income: plain, addon: 0 }] : []), ...parts.filter((p) => p.addon > 0)];
-  const order = [...groups].sort((a, b) => b.addon - a.addon); // 가산 있는 파트(TOP+가산)가 먼저, 가산 큰 순
-  let remaining = 2_500_000;
-  let clause2 = 0;
-  for (const g of order) {
-    const used = Math.min(remaining, g.income);
-    remaining -= used;
-    const base = g.income - used;
-    clause2 += prog(base) + Math.floor(base * g.addon);
-  }
+  const perms = (xs: Part[]): Part[][] => (xs.length <= 1 ? [xs] : xs.flatMap((x, i) => perms([...xs.slice(0, i), ...xs.slice(i + 1)]).map((r) => [x, ...r])));
+  const clause2For = (order: Part[]) => {
+    let remaining = 2_500_000;
+    let sum = 0;
+    for (const g of order) {
+      const used = Math.min(remaining, g.income);
+      remaining -= used;
+      const base = g.income - used;
+      sum += prog(base) + Math.floor(base * g.addon);
+    }
+    return sum;
+  };
+  const clause2 = Math.min(...perms(groups).map(clause2For));
   return { clause1, clause2, tax: Math.max(clause1, clause2) };
 }
 
@@ -101,15 +106,15 @@ const GRID = [
   [1, 500, "dong", 142_200_000, 72_540_000, 31_320_000, 79_614_600],
   [1, 500, "gu", 142_200_000, 51_660_000, 52_200_000, 80_021_400],
   [1, 1000, "dong", 41_850_001, 97_740_000, 87_885_000, 65_550_500],
-  [1, 1000, "gu", 41_850_001, 40_410_001, 145_215_000, 67_220_750],
+  [1, 1000, "gu", 41_850_001, 40_410_001, 145_215_000, 66_970_750],
   [1, 2000, "dong", 14_496_429, 123_068_573, 73_931_787, 59_478_779],
-  [1, 2000, "gu", 14_496_429, 27_552_858, 169_447_502, 67_386_798],
+  [1, 2000, "gu", 14_496_429, 27_552_858, 169_447_502, 66_881_477],
   [2, 500, "dong", 142_200_000, 72_540_000, 31_320_000, 93_584_600],
   [2, 500, "gu", 142_200_000, 51_660_000, 52_200_000, 93_991_400],
   [2, 1000, "dong", 41_850_001, 97_740_000, 87_885_000, 65_550_500],
   [2, 1000, "gu", 41_850_001, 40_410_001, 145_215_000, 71_155_750],
   [2, 2000, "dong", 14_496_429, 123_068_573, 73_931_787, 59_478_779],
-  [2, 2000, "gu", 14_496_429, 27_552_858, 169_447_502, 68_586_441],
+  [2, 2000, "gu", 14_496_429, 27_552_858, 169_447_502, 68_331_120],
 ] as const;
 
 describe("중과 × 1동/1구 — 격자 18칸(비중과·2주택·3주택 × 토지 500·1000·2000㎡ × 1동/1구)", () => {
@@ -178,26 +183,26 @@ describe("중과 한시 유예 경계(영 §167의3①12의2 · 2026-05-09까지
     // 독립 손계산(가산 없음 → 1호 = 2호의 누진 합산 + 비사업용 단독)
     expect(handTax([{ income: 38_502_001, addon: 0 }, { income: 99_912_000, addon: 0 }, { income: 89_838_000, addon: 0.1 }]).tax).toBe(65_845_760);
   });
-  it("유예 밖(2026-05-10): 중과 적용 — 1동 67,118,000 · 1구 68,807,600 (하루 차이로 1동↔1구 차이가 0 → 1,689,600)", () => {
+  it("유예 밖(2026-05-10): 중과 적용 — 1동 67,118,000 · 1구 68,557,600 (하루 차이로 1동↔1구 차이가 0 → 1,439,600)", () => {
     const dong = run({ buildingUnit: "dong", multiHouse: multiHouse(1) }, D("2026-05-10"), sr);
     const gu = run({ buildingUnit: "gu", multiHouse: multiHouse(1) }, D("2026-05-10"), sr);
     expect(dong.multiHouseSurcharge?.surchargeApplicable).toBe(true);
     expect(dong.total.transferTax).toBe(67_118_000);
-    expect(gu.total.transferTax).toBe(68_807_600);
+    expect(gu.total.transferTax).toBe(68_557_600);
     expect(handTax([{ income: 41_850_001, addon: 0.2 }, { income: 99_912_000, addon: 0 }, { income: 89_838_000, addon: 0.1 }]).tax).toBe(67_118_000);
-    expect(handTax([{ income: 41_850_001, addon: 0.2 }, { income: 41_308_001, addon: 0 }, { income: 148_442_000, addon: 0.1 }]).tax).toBe(68_807_600);
+    expect(handTax([{ income: 41_850_001, addon: 0.2 }, { income: 41_308_001, addon: 0 }, { income: 148_442_000, addon: 0.1 }]).tax).toBe(68_557_600);
   });
 });
 
 describe("1구의 «주거 ≥ 50%» 경계 × 중과 — 1000㎡ 2주택", () => {
-  it("정확히 50%(100/100): 1구 = 건물 전체 주택 — 1동 64,003,728 ≠ 1구 65,366,749", () => {
+  it("정확히 50%(100/100): 1구 = 건물 전체 주택 — 1동 64,003,728 ≠ 1구 65,116,749", () => {
     const o = { residentialFloorArea: 100, nonResidentialFloorArea: 100, multiHouse: multiHouse(1) };
     const dong = run({ ...o, buildingUnit: "dong" });
     const gu = run({ ...o, buildingUnit: "gu" });
     expect(dong.total.transferTax).toBe(64_003_728);
-    expect(gu.total.transferTax).toBe(65_366_749);
+    expect(gu.total.transferTax).toBe(65_116_749);
     expect(handTax([{ income: 37_759_092, addon: 0.2 }, { income: 106_351_365, addon: 0 }, { income: 79_294_092, addon: 0.1 }]).tax).toBe(64_003_728);
-    expect(handTax([{ income: 37_759_092, addon: 0.2 }, { income: 41_847_956, addon: 0 }, { income: 143_797_500, addon: 0.1 }]).tax).toBe(65_366_749);
+    expect(handTax([{ income: 37_759_092, addon: 0.2 }, { income: 41_847_956, addon: 0 }, { income: 143_797_500, addon: 0.1 }]).tax).toBe(65_116_749);
   });
   it("주거 < 50%(60/140): 1구도 1동과 같다(계획서 Q-2 안 B — 현행 안분 유지) — 62,703,789", () => {
     const o = { residentialFloorArea: 60, nonResidentialFloorArea: 140, multiHouse: multiHouse(1) };
@@ -210,7 +215,7 @@ describe("1구의 «주거 ≥ 50%» 경계 × 중과 — 1000㎡ 2주택", () =
 describe("명부 없는 원시 플래그 fallback = 명부 경로 (같은 값)", () => {
   it.each([
     ["dong", 65_550_500],
-    ["gu", 67_220_750],
+    ["gu", 66_970_750],
   ] as const)("%s", (unit, expected) => {
     const r = run({ buildingUnit: unit, surchargeFallback: { isRegulatedArea: true, householdHousingCount: 2 } });
     expect(r.multiHouseSurcharge).toBeUndefined(); // fallback 경로
@@ -259,9 +264,9 @@ const companion = (): TransferTaxItemInput =>
     acquisitionDate: D("2021-06-01"), isOneHousehold: false, householdHousingCount: 2, residencePeriodMonths: 0, isRegulatedArea: true,
     wasRegulatedAtAcquisition: false, isUnregistered: false, useEstimatedAcquisition: false, isNonBusinessLand: false, reductions: [],
   }) as TransferTaxItemInput;
-const cardTax = (over: Partial<MixedUseAssetInput>) => {
+const cardTax = (over: Partial<MixedUseAssetInput>, householdHousingCount = 2) => {
   const a = asset(over);
-  const cards = buildMixedUsePartCards(companion(), withIdentityHousingBuildingStd(a), PRICE, AFTER, rates, "c1", "자산 2");
+  const cards = buildMixedUsePartCards({ ...companion(), householdHousingCount }, withIdentityHousingBuildingStd(a), PRICE, AFTER, rates, "c1", "자산 2");
   return calculateTransferTaxAggregate({ taxYear: 2026, properties: cards, annualBasicDeductionUsed: 0 }, rates);
 };
 
@@ -275,21 +280,49 @@ describe("함께 양도 파트 카드 합 = 단건 겸용 — 중과 2주택", (
     expect(Math.abs(agg.determinedTax - single.total.transferTax)).toBeLessThanOrEqual(1);
   });
 
-  // 🔴 G-1(계획서 §5-4 · Q-M2) — 단건 겸용은 기본공제를 «TOP+가산율» 정렬로 중과 주택 파트에 귀속하고, 합산 엔진은 «신고 전체 세액이 가장 작은 순서»(재일46014-1685)로 고른다.
-  //    2호가 채택되고 비사업용 파트의 실제 한계세율이 중과 주택분보다 높은 칸에서 산출세액이 갈린다. 과세표준은 같다. 결정(Q-M2) 전에는 현행 불일치를 `it.fails`로 표시한다 —
-  //    통일되면 이 두 건이 «통과»로 뒤집혀 `it.fails`가 실패하므로 `it`으로 바꾼다.
-  it.fails("G-1 · 1000㎡ 1구: 카드 합 = 단건 (현재 단건 67,220,750 ↔ 카드 66,970,750 — 250,000원 차이 = 2,500,000 × (45% − 35%))", () => {
-    const single = run({ buildingUnit: "gu", multiHouse: multiHouse(1) });
-    const agg = cardTax({ buildingUnit: "gu", multiHouse: multiHouse(1) });
-    expect(agg.determinedTax).toBe(single.total.transferTax);
+  // G-1(계획서 §5-4 · Q-M2 (a)) — 종전에는 단건 겸용이 기본공제를 «TOP+가산율» 고정 순서로 중과 주택 파트에 귀속해 카드 합과 갈렸다(1000㎡ 1구 단건 67,220,750 ↔ 카드 66,970,750).
+  //   PR-M1: 단건도 «신고 전체 세액이 가장 작은 순서»를 고른다 → 카드 합과 같다(과세표준·결정세액).
+  it.each([
+    [1, 1000, "gu", 66_970_750],
+    [1, 2000, "gu", 66_881_477],
+    [2, 1000, "gu", 71_155_750],
+    [2, 2000, "gu", 68_331_120],
+  ] as const)("G-1 해소 · 추가 주택 %i · 토지 %i㎡ · %s — 카드 합 = 단건 %i", (extra, land, unit, expected) => {
+    const single = run({ totalLandArea: land, buildingUnit: unit, multiHouse: multiHouse(extra) });
+    const agg = cardTax({ totalLandArea: land, buildingUnit: unit, multiHouse: multiHouse(extra) }, extra + 1);
+    expect(single.total.transferTax).toBe(expected);
+    expect(agg.taxBase).toBe(single.total.taxBase);
+    expect(Math.abs(agg.determinedTax - single.total.transferTax)).toBeLessThanOrEqual(1);
   });
-  it.fails("G-1 · 2000㎡ 1구: 카드 합 = 단건 (현재 단건 67,386,798 ↔ 카드 66,881,477 — 505,321원 차이)", () => {
-    const single = run({ totalLandArea: 2000, buildingUnit: "gu", multiHouse: multiHouse(1) });
-    const agg = cardTax({ totalLandArea: 2000, buildingUnit: "gu", multiHouse: multiHouse(1) });
-    expect(agg.determinedTax).toBe(single.total.transferTax);
+  it("G-1 해소 · 유예 밖(2026-05-10) 1000㎡ 1구와 정확히 50% 1구도 카드 합 = 단건", () => {
+    const sr = ratesWithSuspension();
+    const a = asset({ buildingUnit: "gu", multiHouse: multiHouse(1) });
+    const cards = buildMixedUsePartCards({ ...companion(), transferDate: D("2026-05-10") }, withIdentityHousingBuildingStd(a), PRICE, D("2026-05-10"), sr, "c1", "자산 2");
+    const agg = calculateTransferTaxAggregate({ taxYear: 2026, properties: cards, annualBasicDeductionUsed: 0 }, sr);
+    expect(Math.abs(agg.determinedTax - 68_557_600)).toBeLessThanOrEqual(1);
+    const half = { residentialFloorArea: 100, nonResidentialFloorArea: 100, buildingUnit: "gu" as const, multiHouse: multiHouse(1) };
+    expect(Math.abs(cardTax(half).determinedTax - run(half).total.transferTax)).toBeLessThanOrEqual(1);
   });
-  it("G-1 현재값 고정 — 카드 합 결정세액 66,970,750 · 66,881,477 (단건보다 작다)", () => {
-    expect(cardTax({ buildingUnit: "gu", multiHouse: multiHouse(1) }).determinedTax).toBe(66_970_750);
-    expect(cardTax({ totalLandArea: 2000, buildingUnit: "gu", multiHouse: multiHouse(1) }).determinedTax).toBe(66_881_477);
+});
+
+// ─── 카드 합 = 단건 — 넓은 격자(중과 2·3주택 × 구분 × 면적·토지·양도가·취득일) ───────────────────────────
+// PR-M1 전에는 같은 격자(2,016칸 스캔)에서 185칸이 갈렸다(1구 + 중과 + 2호 채택 칸 25,000 ~ 550,000원). 아래는 그 부분집합을 영구 고정한다.
+describe("카드 합 = 단건 — 중과 격자", () => {
+  const cases: [number, number, "dong" | "gu", number, number, string][] = [];
+  for (const price of [800_000_000, PRICE]) for (const land of [300, 500, 800, 1000, 2000]) for (const unit of ["dong", "gu"] as const)
+    for (const [res, non] of [[150, 100], [200, 60]]) for (const extra of [1, 2]) for (const acq of ["2021-06-01", "2018-03-01"]) cases.push([price, land, unit, res * 1000 + non, extra, acq]);
+  it(`${cases.length}칸 — 과세표준 같고 산출세액 ±1원`, () => {
+    let checked = 0;
+    for (const [price, land, unit, area, extra, acq] of cases) {
+      const o = { totalLandArea: land, buildingUnit: unit, residentialFloorArea: Math.floor(area / 1000), nonResidentialFloorArea: area % 1000, landAcquisitionDate: D(acq), buildingAcquisitionDate: D(acq), multiHouse: multiHouse(extra, acq) };
+      const a = asset(o);
+      const single = calc(price, AFTER, a, rates);
+      const cards = buildMixedUsePartCards({ ...companion(), transferPrice: price, acquisitionDate: D(acq), householdHousingCount: extra + 1 }, withIdentityHousingBuildingStd(a), price, AFTER, rates, "c1", "자산 2");
+      const agg = calculateTransferTaxAggregate({ taxYear: 2026, properties: cards, annualBasicDeductionUsed: 0 }, rates);
+      expect(agg.taxBase, `${price / 1e8}억 ${land}㎡ ${unit} ${area} x${extra} ${acq}`).toBe(single.total.taxBase);
+      expect(Math.abs(agg.determinedTax - single.total.transferTax), `${price / 1e8}억 ${land}㎡ ${unit} ${area} x${extra} ${acq}`).toBeLessThanOrEqual(1);
+      checked++;
+    }
+    expect(checked).toBe(cases.length);
   });
 });
