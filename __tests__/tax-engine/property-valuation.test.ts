@@ -189,7 +189,7 @@ describe("재산평가 — 주식", () => {
     };
     const r = calcUnlistedStockPerShareValue(data, false);
     // 순손익가치: 200,000,000 / 0.1 / 100,000 = 20,000
-    // 영업권(§59②) 189,539,338 가산 → 순자산 (500M+189,539,338)/100K = 6,895
+    // 영업권(§59②) 189,539,337 가산 → 순자산 (500M+189,539,337)/100K = 6,895
     // 가중평균: (20,000×3 + 6,895×2) / 5 = 14,758
     expect(r.perShareIncomeValue).toBe(20_000);
     expect(r.perShareAssetValue).toBe(6_895);

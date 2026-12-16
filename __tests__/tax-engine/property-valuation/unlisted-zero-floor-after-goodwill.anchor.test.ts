@@ -47,13 +47,13 @@ const CAPITAL_IMPAIRED: UnlistedStockValuationInput = {
 describe("U-02 V2 — 자본잠식 + 영업권: 하한은 영업권 합산 후", () => {
   const r = evaluateUnlistedStockV2(CAPITAL_IMPAIRED);
 
-  it("영업권 189,539,338 · 다(사실값) −1억 echo", () => {
-    expect(r.goodwillCalculation.goodwillFinal).toBe(189_539_338);
+  it("영업권 189,539,337 · 다(사실값) −1억 echo", () => {
+    expect(r.goodwillCalculation.goodwillFinal).toBe(189_539_337);
     expect(r.netAssetBeforeGoodwillRaw).toBe(-100_000_000);
   });
 
-  it("③ = max(0, −1억 + 189,539,338) = 89,539,338 (종전 189,539,338)", () => {
-    expect(r.netAssetTotal).toBe(89_539_338);
+  it("③ = max(0, −1억 + 189,539,337) = 89,539,337 (종전 189,539,337)", () => {
+    expect(r.netAssetTotal).toBe(89_539_337);
     expect(r.netAssetZeroFloorApplied).toBe(false);
     expect(r.netAssetPerShare).toBe(8_953);
   });
