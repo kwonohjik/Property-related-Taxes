@@ -29,6 +29,7 @@ import { SubstituteHeirPanel } from "@/components/calc/inheritance/SubstituteHei
 import { DisabledLifeExpectancyField } from "@/components/calc/inheritance/DisabledLifeExpectancyField";
 import { parseResidentNumber } from "@/lib/calc/resident-number";
 import { withResidentNumberBirthDate } from "@/lib/calc/heir-birth-date";
+import { residentNumberEditPatch } from "@/lib/calc/heir-birth-date";
 
 // ============================================================
 // 관계 메타 (라벨은 공유 모듈에서 import)
@@ -237,20 +238,8 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
 
   const hasDerivedBirthDate = parsedRrn !== null;
 
-  // 주민번호 입력 처리 — 파싱 성공 시 birthDate·gender 동시 set
-  const setResidentNumber = (raw: string) => {
-    const value = raw || undefined;
-    const parsed = raw ? parseResidentNumber(raw) : null;
-    if (parsed) {
-      set({
-        residentNumber: value,
-        birthDate: parsed.birthDate,
-        gender: parsed.gender,
-      });
-    } else {
-      set({ residentNumber: value });
-    }
-  };
+  // 주민번호 입력 처리 — 파싱 성공 시 birthDate·gender 동시 set, 해석되던 주민번호가 해석 불가가 되면 둘 다 비움
+  const setResidentNumber = (raw: string) => set(residentNumberEditPatch(heir.residentNumber, raw));
 
   // B-3 미성년 자동 판정 — birthDate + deathDate 있을 때만
   const autoIsMinor = useMemo(() => {
