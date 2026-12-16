@@ -95,6 +95,9 @@ export const mixedUseAssetSchema = z.object({
   isMetropolitanArea: z.boolean().optional(),
   // 건물의 구분(지방세법 §106②1호·2호) — 비사업용 토지의 주택부속토지 범위. 비엄격 z.object라 여기 없으면 침묵 strip된다. 미선택 필수 refine은 PR-B.
   buildingUnit: z.enum(["dong", "gu"]).optional(),
+  // 상가 부수토지 비사업용 판정(지방세법 시행령 §101①2호) — 건물 전체 바닥면적(㎡)·허가·사용승인 미이행. 비엄격 z.object라 여기 없으면 침묵 strip된다. 필수 refine은 PR-A2(UI와 함께).
+  commercialBuildingBaseArea: z.number().positive().optional(),
+  commercialUnapprovedBuilding: z.boolean().optional(),
   zoneType: z.enum([
     "residential", "exclusive_residential", "general_residential", "semi_residential",
     "commercial", "industrial", "green", "management",
