@@ -19,6 +19,7 @@ import { NavButton, CtaButton, WizardBackNav } from "@/components/calc/shared/Wi
 import { StepIndicator } from "@/components/calc/StepIndicator";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { callComprehensiveApi, validateLandParcels, validateAppurtenantSplit, validateMultiFamily, validatePriorAssessedValue, validateOneHouseConsistency, deriveCorporateClass } from "@/lib/calc/comprehensive-api";
+import { validateSection8para4Requirements } from "@/lib/calc/comprehensive-api";
 import { validateRequiredExclusionAndLandInputs } from "@/lib/calc/comprehensive-api";
 import { requiredCorporateReqKey } from "@/lib/tax-engine/comprehensive-corporate-class";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
@@ -467,6 +468,12 @@ export default function ComprehensiveTaxPage() {
         setError(oneHouseError);
         return;
       }
+      // §8④2~4호 의제 요건 (⑧ — 령 §4의2: 기간·지분·공시가격·소재지. Zod superRefine과 같은 판정)
+      const s84Error = validateSection8para4Requirements(formData);
+      if (s84Error) {
+        setError(s84Error);
+        return;
+      }
       const priorError = validatePriorAssessedValue(formData);
       if (priorError) {
         setError(priorError);
@@ -493,6 +500,13 @@ export default function ComprehensiveTaxPage() {
     const oneHouseConsistencyError = validateOneHouseConsistency(formData);
     if (oneHouseConsistencyError) {
       setError(oneHouseConsistencyError);
+      return;
+    }
+
+    // §8④2~4호 의제 요건 재검증 (⑧ — 1단계 과세연도를 나중에 바꾼 경로 방어)
+    const s84RequirementError = validateSection8para4Requirements(formData);
+    if (s84RequirementError) {
+      setError(s84RequirementError);
       return;
     }
 
