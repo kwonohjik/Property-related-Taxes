@@ -14,7 +14,7 @@ import {
  *
  * - CPT-S8-E2E-1: 2024, 12억(일반)+3억(지방저가 비수도권) §8④4호 → 기본공제 12억 의제 + §8④4호 배지
  * - CPT-S8-E2E-2: 사례5 — 2022 + §10의2 + 4호 + 70세 → 결정세액 969,711
- * - CPT-S8-E2E-3: 수도권 주택에서 §8④4호 지방저가 옵션 disabled (UI 사전 차단)
+ * - CPT-S8-E2E-3: 수도권 주택 §8④4호 — 소재 군(령 §4의2③2호 라목) 미선택이면 ⑧ 차단, 연천·강화·옹진 고르면 통과
  *
  * worktree: E2E_PORT=3100 npx playwright test e2e/comprehensive-tax-section8-4.spec.ts
  */
@@ -141,26 +141,36 @@ test.describe("종합부동산세 §8④ 1세대1주택자 의제", () => {
   );
 
   test(
-    "CPT-S8-E2E-3: 수도권 주택 → §8④4호 지방저가 옵션 disabled (사전 차단)",
+    "CPT-S8-E2E-3: 수도권 주택 §8④4호 — 소재 군 미선택 ⑧ 차단 → 연천·강화·옹진 선택 시 통과",
     async ({ page }) => {
       test.setTimeout(60_000);
       await page.goto(PAGE);
 
-      await clickNext(page); // Step1 → Step2 (기본 2024·개인)
+      await clickNext(page); // Step1 → Step2 (기본 연도·개인)
 
       // 주택1 기본 location=수도권. 행 클릭 → 모달 → 고급옵션 펼침 → §8④ ToggleCard ON (모달 안 마지막 switch)
       await openHouseModal(page, 0);
       await expandHouseAdvanced(page);
       await page.getByRole("dialog").getByRole("switch").last().click();
 
-      // 지방 저가주택 라디오가 disabled (수도권이므로) — 모달 안
-      await expect(
-        page.getByRole("radio", { name: /지방 저가주택/ }),
-      ).toBeDisabled({ timeout: 10_000 });
-      // 사유 힌트 표시
-      await expect(
-        page.getByText(/수도권.*설정되어 선택할 수 없습니다/),
-      ).toBeVisible({ timeout: 5_000 });
+      // 수도권이어도 지방 저가주택을 고를 수 있다 (령 §4의2③2호 라목 — 2023 귀속부터)
+      const regional = page.getByRole("dialog").getByRole("radio", { name: /지방 저가주택/ });
+      await expect(regional).toBeEnabled({ timeout: 10_000 });
+      await regional.check();
+      const area = page.getByRole("dialog").locator('input[type="radio"][name^="regional-metro-area-"]');
+      await expect(area).toHaveCount(2);
+      await closeHouseModal(page);
+
+      // 소재 군 미선택 → 다음 단계 차단 (⑧ validateSection8para4Requirements)
+      await clickNext(page);
+      await expect(page.getByText(/소재 군을 고르거나 지정을 해제하세요/)).toBeVisible({ timeout: 10_000 });
+
+      // 연천·강화·옹진 선택 → 통과
+      await openHouseModal(page, 0);
+      await page.getByRole("dialog").getByRole("radio", { name: /연천군/ }).check();
+      await closeHouseModal(page);
+      await clickNext(page);
+      await expect(page.getByText(/소재 군을 고르거나 지정을 해제하세요/)).toHaveCount(0);
     },
   );
 });

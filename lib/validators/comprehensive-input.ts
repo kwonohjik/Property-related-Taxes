@@ -8,6 +8,7 @@
 import { z } from "zod";
 import { requiredCorporateReqKey } from "@/lib/tax-engine/comprehensive-corporate-class";
 import { rentalExclusionInfoSchema } from "./comprehensive-rental-info";
+import { section8para4RequirementIssue } from "@/lib/tax-engine/comprehensive-s84-requirements";
 
 // ============================================================
 // 합산배제 유형 enum
@@ -137,6 +138,9 @@ export const comprehensivePropertySchema = z
       .max(100, { message: "지분율은 100% 이하여야 합니다." })
       .optional(),
 
+    /** §8④4호 수도권 소재 지방 저가주택 지역 (령 §4의2③2호 라목·칙 §4의6) — 검증 전용 (엔진 미전달) */
+    regionalLowPriceMetroArea: z.enum(["yeoncheon_ganghwa_ongjin", "gapyeong"]).optional(),
+
     /**
      * 지자체 조례 재산세 감면율 (0~1, 예: 25% → 0.25).
      * 미입력 시 0으로 처리 (감면 없음). T-07 ⑨ 동기화.
@@ -200,18 +204,8 @@ export const comprehensivePropertySchema = z
 
     /** 기타 합산배제 상세 정보 */
     otherInfo: otherExclusionInfoSchema.optional(),
-  })
-  .refine(
-    // ⑧ §8④4호 지방 저가주택은 수도권·광역시·세종 외 소재 (령 §4의2③2호) — location 차단 (안정 요건).
-    //   공시 기준액(현행 4억)은 2022 귀속 축자 불가 → 금액 비차단(엔진 신뢰 입력·UI 안내), 후속 자동판정.
-    (v) =>
-      !(v.section8para4Type === "regional_low_price" && v.location === "metro"),
-    {
-      message:
-        "§8④4호 지방 저가주택은 수도권·광역시·특별자치시 외 지역(비수도권)에 소재해야 합니다.",
-      path: ["section8para4Type"],
-    },
-  );
+  });
+// §8④2~4호 요건(령 §4의2)은 과세연도·과세기준일이 필요해 최상위 superRefine에서 판정한다.
 
 // ============================================================
 // 종합합산 토지 입력 스키마
@@ -539,7 +533,17 @@ export const comprehensiveTaxInputSchema = z.object({
     (v.landAggregateParcels?.length ?? 0) > 0 ||
     (v.landSeparateParcels?.length ?? 0) > 0,
   { message: "주택 또는 토지를 1건 이상 입력해주세요.", path: ["properties"] },
-);
+).superRefine((v, ctx) => {
+  // ⑧ §8④2~4호 1세대 1주택자 의제 요건 (령 §4의2) — 화면 `validateSection8para4Requirements`와 같은 판정.
+  //   엔진은 지정만 보고 의제하므로 요건 미충족 지정은 여기서 막는다. 법인은 ④가 지정을 뺀다.
+  if ((v.taxpayerType ?? "individual") !== "individual") return;
+  const baseDate = v.targetDate ?? `${v.assessmentYear}-06-01`;
+  v.properties.forEach((p, i) => {
+    if ((p.exclusionType ?? "none") !== "none") return; // 화면 ⑤·⑧과 같이 — 합산배제 신청 주택에는 §8④ 카드가 없다
+    const issue = section8para4RequirementIssue(p, v.assessmentYear, baseDate);
+    if (issue) ctx.addIssue({ code: "custom", message: issue, path: ["properties", i, "section8para4Type"] });
+  });
+});
 // (Phase B 통합 — comprehensive-prior-year-2step) refine ⑫ priorAssessedValue ↔
 //   previousYearAuto.priorHouseValues 상호배타 제거: 직전공시 단일 입력원에서 변환이 둘 다
 //   파생하므로 중복이 아님. dual-truth 방지는 변환의 단일 소스(priorAssessedValue)로 보장.

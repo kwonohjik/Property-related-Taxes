@@ -552,6 +552,7 @@ export function PropertyCardEditor({
                           newHouseAcquisitionDate: "",
                           inheritanceOpenDate: "",
                           inheritanceShareRatio: "",
+                          regionalLowPriceMetroArea: "",
                         },
                   )
                 }
@@ -566,7 +567,7 @@ export function PropertyCardEditor({
                     {
                       value: "temporary_two_house",
                       label: "일시적 2주택 (§8④2호)",
-                      description: "1주택 양도 전 신규주택 취득 — 취득일부터 3년 이내",
+                      description: "1주택 양도 전 신규주택 취득 — 과세기준일 현재 취득일부터 3년 이내 (2022 귀속은 2년)",
                       trailing: (
                         <LawArticleModal
                           legalBasis="종합부동산세법 시행령 §4의2 ①"
@@ -578,7 +579,7 @@ export function PropertyCardEditor({
                     {
                       value: "inherited_house",
                       label: "상속주택 (§8④3호)",
-                      description: "상속개시 5년 미경과 / 지분 40% 이하 / 지분 공시 6억(비수도권 3억) 이하 중 하나",
+                      description: "상속개시 5년 미경과 / 지분 40% 이하 / 지분 상당 공시가격 6억(수도권 밖 3억) 이하 중 하나",
                       trailing: (
                         <LawArticleModal
                           legalBasis="종합부동산세법 시행령 §4의2 ②"
@@ -590,18 +591,13 @@ export function PropertyCardEditor({
                     {
                       value: "regional_low_price",
                       label: "지방 저가주택 (§8④4호)",
-                      description: "공시가격 4억원 이하 + 수도권·광역시·특별자치시 외 소재",
+                      description: "공시가격 4억원 이하(2024 귀속까지 3억) + 수도권 밖(광역시·세종은 군·읍·면만) 또는 수도권 중 연천·강화·옹진·가평",
                       trailing: (
                         <LawArticleModal
                           legalBasis="종합부동산세법 시행령 §4의2 ③"
                           label="령 §4의2③"
                         />
                       ),
-                      hint:
-                        property.location === "metro"
-                          ? "현재 '수도권'으로 설정되어 선택할 수 없습니다 — 비수도권 주택만 해당"
-                          : undefined,
-                      disabled: property.location === "metro",
                       testId: `s84-regional-${property.id}`,
                     },
                     {
@@ -615,14 +611,15 @@ export function PropertyCardEditor({
 
                 {/* 2호 — 신규주택 취득일 */}
                 {property.section8para4Type === "temporary_two_house" && (
-                  <div className="space-y-1.5">
+                  <div className="space-y-1.5" data-testid={`s84-new-house-date-${property.id}`}>
                     <label className="block text-sm font-medium">신규주택 취득일</label>
                     <DateInput
                       value={property.newHouseAcquisitionDate}
                       onChange={(v) => onUpdate({ newHouseAcquisitionDate: v })}
                     />
                     <p className="text-xs text-muted-foreground">
-                      과세기준일 현재 취득일부터 3년 이내여야 합니다 (령 §4의2①)
+                      과세기준일 현재 취득일부터 3년(2022 귀속은 2년)이 지나지 않아야 합니다 (령 §4의2①).
+                      조정대상지역 종전주택을 가진 채 2026.8.4. 이후 조정대상지역 신규주택을 취득했다면 2년입니다 — 계산기는 3년으로 봅니다, 확인 필요.
                     </p>
                   </div>
                 )}
@@ -644,6 +641,42 @@ export function PropertyCardEditor({
                         onChange={(v) => onUpdate({ inheritanceShareRatio: v })}
                       />
                     </div>
+                  </div>
+                )}
+                {property.section8para4Type === "inherited_house" && (
+                  <p className="text-xs text-muted-foreground">
+                    두 칸 모두 입력하세요 — 상속개시 5년 미경과 · 지분 40% 이하 · 지분 상당 공시가격 6억(수도권 밖 3억) 이하 중 하나만 맞으면 됩니다 (령 §4의2②).
+                  </p>
+                )}
+
+                {/* 4호 라목 — 서울 외 수도권 인구감소·접경 지역 (령 §4의2③2호 라목·칙 §4의6) */}
+                {property.section8para4Type === "regional_low_price" && property.location === "metro" && (
+                  <div className="space-y-1.5">
+                    <label className="block text-sm font-medium">수도권 소재 군</label>
+                    <RadioCardGroup<"yeoncheon_ganghwa_ongjin" | "gapyeong">
+                      name={`regional-metro-area-${property.id}`}
+                      tone="violet"
+                      layout="stack"
+                      value={(property.regionalLowPriceMetroArea ?? "") as "yeoncheon_ganghwa_ongjin" | "gapyeong" | ""}
+                      onChange={(v) => onUpdate({ regionalLowPriceMetroArea: v })}
+                      options={[
+                        {
+                          value: "yeoncheon_ganghwa_ongjin",
+                          label: "경기 연천군 · 인천 강화군 · 옹진군",
+                          description: "2023 귀속부터",
+                          testId: `s84-metro-area-yeoncheon-${property.id}`,
+                        },
+                        {
+                          value: "gapyeong",
+                          label: "경기 가평군",
+                          description: "2025 귀속부터 (시행규칙 2025.3.21. 개정)",
+                          testId: `s84-metro-area-gapyeong-${property.id}`,
+                        },
+                      ]}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      수도권 주택은 이 4개 군에 있을 때만 지방 저가주택입니다 (령 §4의2③2호 라목, 시행규칙 §4의6).
+                    </p>
                   </div>
                 )}
               </ToggleCard>

@@ -49,6 +49,7 @@ const FIELD_LABEL: Record<string, string> = {
   floorUnits: "다가구 층별 면적",
   newHouseAcquisitionDate: "신규주택 취득일",
   inheritanceOpenDate: "상속개시일",
+  regionalLowPriceMetroArea: "수도권 지방 저가주택 지역",
   inheritanceShareRatio: "상속 지분율",
   // 중첩: 임대주택 합산배제(rentalInfo)
   rentalInfo: "임대주택 합산배제 정보",
