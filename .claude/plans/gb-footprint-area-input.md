@@ -29,7 +29,7 @@
 ### ① 폼 타입 (1번째 동기화 지점)
 - `lib/stores/calc-wizard-asset.ts` (line 706~ 부근, gb* 필드 정의)
   - `gbBuildingFloors: string` 필드 **제거**
-  - `gbBuildingFootprintArea: string` 필드 **추가** — JSDoc: "건물 수평투영면적(㎡). 건축물대장 건축면적 또는 1층 바닥면적. 비사업용토지 판정 기준 (소득세법 시행령 §168의8)"
+  - `gbBuildingFootprintArea: string` 필드 **추가** — JSDoc: "건물 수평투영면적(㎡). 건축물대장 건축면적 또는 1층 바닥면적. 비사업용토지 판정 기준 (「지방세법 시행령」 §101①2호 — 소득세법 시행령 §168의8은 농지 조문)"
 
 ### ② 초기값 (2번째 동기화 지점)
 - `lib/stores/calc-wizard-asset-factory.ts:241` 부근 `makeDefaultAsset`
