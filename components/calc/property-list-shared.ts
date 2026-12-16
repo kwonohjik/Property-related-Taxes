@@ -42,6 +42,21 @@ export const EXCLUSION_TYPE_OPTIONS: [string, string][] = [
   ["employee_housing", "사원용 주택 (시행령 §4①1호)"],
   ["cultural_heritage", "등록문화유산 (시행령 §4①8호)"],
   ["senior_welfare", "노인복지주택 (시행령 §4①12호)"],
+  ["dormitory", "기숙사 (시행령 §4①2호)"],
+  ["in_kind_unsold", "공사대금으로 받은 미분양주택 (시행령 §4①5호)"],
+  ["research_staff_housing", "정부출연연구기관 연구원용 (시행령 §4①7호)"],
+  ["gyohyang_land", "향교 소유 주택의 부속토지 (시행령 §4①13호)"],
+  ["power_line_purchase", "송·변전설비 주택매수청구 주택 (시행령 §4①18호)"],
+  ["slb_reit_purchase", "세일앤리스백 리츠 등 매입 주택 (시행령 §4①19호)"],
+  ["land_lease_land", "토지임대부 분양주택의 부속토지 (시행령 §4①20호)"],
+  ["land_lease_public_purchase", "토지임대부 분양주택 공공매입 (시행령 §4①20의2호)"],
+  ["demolition_planned", "멸실 예정 주택 (시행령 §4①21호)"],
+  ["public_rental_land", "공공임대주택의 부속토지 (시행령 §4①22호)"],
+  ["long_term_rental_land", "장기일반민간임대주택등의 부속토지 (시행령 §4①23호)"],
+  ["temple_land", "전통사찰보존지 내 주택의 부속토지 (시행령 §4①24호)"],
+  ["equity_accumulation", "지분적립형 분양주택 (시행령 §4①25호)"],
+  ["reit_unsold_after_completion", "기업구조조정 리츠 미분양주택 (시행령 §4①26호)"],
+  ["airport_noise_purchase", "공항소음 매수청구 취득 주택 (시행령 §4①27호)"],
 ];
 
 // 선택지에서는 뺐지만 이미 저장된 값의 이름은 남긴다(③ normalize가 화면 상태에서는 바꾼다)

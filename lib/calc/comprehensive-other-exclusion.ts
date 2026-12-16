@@ -10,8 +10,15 @@ import { employeeHousingPriceCap } from "@/lib/tax-engine/comprehensive-exclusio
 import { unsoldPermitProvisoApplies } from "@/lib/tax-engine/comprehensive-exclusion-other";
 import { daycareKindAsked, daycareOperatedFiveYears } from "@/lib/tax-engine/comprehensive-exclusion-daycare";
 import { parseISO } from "@/lib/tax-engine/utc-date";
+import {
+  askedChecklistFacts,
+  checklistInForce,
+  checklistSpec,
+  type ChecklistCtx,
+  type ChecklistSpec,
+} from "@/lib/tax-engine/comprehensive-exclusion-checklist";
 
-export type OtherExclusionKind = "unsold" | "daycare" | "employee" | "heritage" | "senior" | "repealed";
+export type OtherExclusionKind = "unsold" | "daycare" | "employee" | "heritage" | "senior" | "repealed" | "checklist";
 
 const KIND_BY_TYPE: Record<string, OtherExclusionKind> = {
   unsold_housing: "unsold",
@@ -25,7 +32,23 @@ const KIND_BY_TYPE: Record<string, OtherExclusionKind> = {
 
 /** 이 합산배제 유형이 §4 기타 유형인가. 아니면 null. */
 export function otherExclusionKind(exclusionType: string): OtherExclusionKind | null {
-  return KIND_BY_TYPE[exclusionType] ?? null;
+  return KIND_BY_TYPE[exclusionType] ?? (checklistSpec(exclusionType) ? "checklist" : null);
+}
+
+/** 요건 확인형 호의 스펙(15종) — 그 밖 유형이면 null */
+export function checklistSpecOf(exclusionType: string): ChecklistSpec | null {
+  return checklistSpec(exclusionType);
+}
+
+/** 사용자가 입력한 날짜(YYYY-MM-DD)를 엔진이 보는 UTC 날짜로 — 비었거나 잘못되면 undefined */
+export function checklistContext(spec: ChecklistSpec, p: PropertyEntry, assessmentYear: string): ChecklistCtx {
+  const dates: ChecklistCtx["dates"] = {};
+  for (const d of spec.dates ?? []) {
+    const raw = p.section4Dates?.[d.id];
+    const v = raw ? parseISO(raw) : undefined;
+    dates[d.id] = v && !Number.isNaN(v.getTime()) ? v : undefined;
+  }
+  return { asmt: assessmentDateOf(assessmentYear), dates };
 }
 
 const HEADER_BY_KIND: Record<OtherExclusionKind, string> = {
@@ -35,11 +58,13 @@ const HEADER_BY_KIND: Record<OtherExclusionKind, string> = {
   heritage: "등록문화유산 주택 합산배제",
   senior: "노인복지주택 합산배제",
   repealed: "합산배제",
+  checklist: "합산배제",
 };
 
 /** 카드 머리글 — §4 기타 유형이 아니면 null */
 export function otherExclusionLabel(exclusionType: string): string | null {
   const kind = otherExclusionKind(exclusionType);
+  if (kind === "checklist") return `${checklistSpec(exclusionType)?.title.replace(/\s*\(.*\)\s*$/, "")} 합산배제`;
   return kind ? HEADER_BY_KIND[kind] : null;
 }
 
@@ -80,6 +105,22 @@ export function asksDaycareDeemedReason(p: PropertyEntry, assessmentYear: string
 type Tri = "" | "yes" | "no";
 const tri = (v: Tri | undefined): boolean | undefined => (v === "yes" ? true : v === "no" ? false : undefined);
 
+function checklistApiFields(p: PropertyEntry, assessmentYear: string): Record<string, unknown> {
+  const spec = checklistSpec(p.exclusionType);
+  if (!spec) return {};
+  const ctx = checklistContext(spec, p, assessmentYear);
+  const facts: Record<string, boolean> = {};
+  for (const f of askedChecklistFacts(spec, ctx)) {
+    const v = tri(p.section4Facts?.[f.id]);
+    if (v !== undefined) facts[f.id] = v;
+  }
+  const dates: Record<string, string> = {};
+  for (const d of spec.dates ?? []) {
+    if (p.section4Dates?.[d.id]) dates[d.id] = p.section4Dates[d.id];
+  }
+  return { section4Facts: facts, section4Dates: dates };
+}
+
 /** ④ otherInfo 본문 — 유형에 맞는 칸만 값을 싣는다(빈 칸은 undefined=엔진 「모름」) */
 export function otherExclusionApiFields(p: PropertyEntry, assessmentYear: string): Record<string, unknown> {
   const kind = otherExclusionKind(p.exclusionType);
@@ -111,6 +152,7 @@ export function otherExclusionApiFields(p: PropertyEntry, assessmentYear: string
           employeeExcludedRelation: tri(p.employeeExcludedRelation),
         }
       : {}),
+    ...(kind === "checklist" ? checklistApiFields(p, assessmentYear) : {}),
     ...(kind === "heritage" ? { heritageRegistered: tri(p.heritageRegistered) } : {}),
     ...(kind === "senior" ? { seniorHousingInstaller: tri(p.seniorHousingInstaller) } : {}),
   };
@@ -144,6 +186,17 @@ export function validateOtherExclusionInputs(p: PropertyEntry, label: string, as
       if (p.employeeDeposit.trim() === "") return `${label}: 사원용 주택은 전세금·임대보증금(월세는 1년 환산액 포함)을 입력하세요 — 없으면 0원 (종합부동산세법 시행규칙 §2의3).`;
       if (!p.employeeExcludedRelation) return `${label}: 사원용 주택은 제공받는 종업원이 제외 대상(친족·과점주주 등)인지 고르세요 (종합부동산세법 시행령 §4①1호 단서).`;
       return null;
+    case "checklist": {
+      const spec = checklistSpec(p.exclusionType);
+      if (!spec || !checklistInForce(spec, assessmentDateOf(assessmentYear))) return null; // 시행 전 호는 엔진이 사유를 낸다
+      for (const d of spec.dates ?? []) {
+        if (!p.section4Dates?.[d.id]) return `${label}: ${spec.title.replace(/\s*\(.*\)\s*$/, "")} — ${d.label}을(를) 입력하세요 (종합부동산세법 시행령 §4①${spec.ho}호).`;
+      }
+      for (const f of askedChecklistFacts(spec, checklistContext(spec, p, assessmentYear))) {
+        if (!p.section4Facts?.[f.id]) return `${label}: ${spec.title.replace(/\s*\(.*\)\s*$/, "")} — 「${f.label}」 여부를 고르세요 (종합부동산세법 시행령 §4①${spec.ho}호).`;
+      }
+      return null;
+    }
     case "heritage":
       return p.heritageRegistered ? null : `${label}: 등록문화유산 등록 여부를 고르세요 (종합부동산세법 시행령 §4①8호).`;
     case "senior":
