@@ -43,6 +43,7 @@ function entry(patch: Partial<PropertyEntry> = {}): PropertyEntry {
     newHouseAcquisitionDate: "",
     inheritanceOpenDate: "",
     inheritanceShareRatio: "",
+    regionalLowPriceMetroArea: "",
     jibun: "",
     road: "",
     building: "",
@@ -127,49 +128,50 @@ describe("[AT-PCE] §1 §8④ 의제 유형 — 4값이 «값으로» 제공된�
       newHouseAcquisitionDate: "",
       inheritanceOpenDate: "",
       inheritanceShareRatio: "",
+      regionalLowPriceMetroArea: "",
     });
   });
 });
 
-describe("[AT-PCE] §2 지방 저가주택(§8④4호)은 수도권에서 고를 수 없다", () => {
+describe("[AT-PCE] §2 지방 저가주택(§8④4호) — 수도권은 소재 군(령 §4의2③2호 라목)을 고른다", () => {
   /**
-   * 시행령 §4의2③ — 「수도권·광역시·특별자치시 **외** 지역」 요건이 UI 게이트로 구현돼 있다.
-   * 라벨만 보면 「선택지가 있다」까지밖에 못 말한다 — **고를 수 있는지**는 다른 축이다.
+   * 시행령 §4의2③2호 라목(2023 귀속~) — 서울 외 수도권 중 칙 §4의6 지역(연천·강화·옹진, 2025.3.21.~ 가평)도
+   * 지방 저가주택이다. 예전 화면은 수도권이면 선택지를 잠가 이 4개 군 보유자가 의제를 받을 수 없었다.
+   * 요건(연도·공시가격·소재 군)은 ⑧ `validateSection8para4Requirements`·Zod가 판정한다 — 여기는 «고를 수 있는가»와 값 축.
    */
-  it("[AT-PCE-10] 수도권이면 regional_low_price 가 disabled", () => {
-    const { container } = renderCard({
-      section8para4Type: "temporary_two_house",
-      location: "metro",
-    });
-    const regional = container.querySelector<HTMLInputElement>(
-      `input[type="radio"][name^="${S84}"][value="regional_low_price"]`,
-    );
-    expect(regional).toBeTruthy();
-    expect(regional!.disabled).toBe(true);
-  });
+  const AREA = "regional-metro-area-";
 
-  it("[AT-PCE-11] 〔역방향〕 비수도권이면 활성이다 — 게이트가 항상 잠그는 것이 아니다", () => {
-    const { container } = renderCard({
-      section8para4Type: "temporary_two_house",
-      location: "non_metro",
-    });
-    const regional = container.querySelector<HTMLInputElement>(
-      `input[type="radio"][name^="${S84}"][value="regional_low_price"]`,
-    );
-    expect(regional!.disabled).toBe(false);
-  });
-
-  it("[AT-PCE-12] 나머지 세 유형은 수도권에서도 활성이다 (게이트가 과잉 확장되지 않는다)", () => {
-    const { container } = renderCard({
-      section8para4Type: "temporary_two_house",
-      location: "metro",
-    });
+  it("[AT-PCE-10] 수도권이어도 regional_low_price 를 고를 수 있다", () => {
+    const { container } = renderCard({ section8para4Type: "temporary_two_house", location: "metro" });
     const enabled = Array.from(
       container.querySelectorAll<HTMLInputElement>(`input[type="radio"][name^="${S84}"]`),
     )
       .filter((el) => !el.disabled)
       .map((el) => el.value);
-    expect(enabled).toEqual(["temporary_two_house", "inherited_house", "appurtenant_land_only"]);
+    expect(enabled).toEqual(["temporary_two_house", "inherited_house", "regional_low_price", "appurtenant_land_only"]);
+  });
+
+  it("[AT-PCE-11] 수도권 + 지방 저가주택이면 소재 군 두 값이 «값으로» 제공된다", () => {
+    const { container } = renderCard({ section8para4Type: "regional_low_price", location: "metro" });
+    expect(radioValues(container, AREA)).toEqual(["yeoncheon_ganghwa_ongjin", "gapyeong"]);
+    expect(checkedRadioValue(container, AREA)).toBeUndefined();
+  });
+
+  it("[AT-PCE-12] 고른 소재 군이 그 값으로 저장된다", () => {
+    const { container, onUpdate } = renderCard({ section8para4Type: "regional_low_price", location: "metro" });
+    const gapyeong = container.querySelector<HTMLInputElement>(`input[type="radio"][name^="${AREA}"][value="gapyeong"]`);
+    fireEvent.click(gapyeong!);
+    expect(onUpdate).toHaveBeenCalledWith({ regionalLowPriceMetroArea: "gapyeong" });
+  });
+
+  it("[AT-PCE-13] 〔역방향〕 수도권 밖이면 소재 군 칸이 없다", () => {
+    const { container } = renderCard({ section8para4Type: "regional_low_price", location: "non_metro" });
+    expect(radioValues(container, AREA)).toEqual([]);
+  });
+
+  it("[AT-PCE-14] 〔역방향〕 다른 유형이면 수도권이어도 소재 군 칸이 없다", () => {
+    const { container } = renderCard({ section8para4Type: "temporary_two_house", location: "metro" });
+    expect(radioValues(container, AREA)).toEqual([]);
   });
 });
 

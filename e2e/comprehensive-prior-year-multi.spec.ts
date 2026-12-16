@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { openHouseModal, addHouse, closeHouseModal, expandHouseAdvanced } from "./_helpers/tax-flow";
+import { fillDateAndVerify } from "./_helpers/tax-flow";
 
 /**
  * 종합부동산세 — 직전연도 자동계산 다주택 중과세율 (사례4) E2E
@@ -59,8 +60,12 @@ test.describe("종합부동산세 사례4 — 직전연도 다주택 중과 자�
     // 주택2 §8④ ToggleCard ON — 고급 옵션 펼친 뒤 모달 안 마지막 switch(§8④ 의제)
     await expandHouseAdvanced(page);
     await page.getByRole("dialog").getByRole("switch").last().click();
-    // 일시적 2주택 (§8④2호) 라디오 (신규취득일은 검증 전용 optional — 미입력) — 모달 안
+    // 일시적 2주택 (§8④2호) 라디오 — 모달 안
     await page.getByRole("dialog").getByRole("radio", { name: /일시적 2주택/ }).check();
+    // 신규주택 취득일 — ⑧이 령 §4의2① 기간(2022 귀속 2년)을 본다. 엔진 미전달 · 2022-06-01 기준 2년 이내 날짜
+    await fillDateAndVerify(page, { year: "2021", month: "1", day: "15" }, {
+      scope: page.getByRole("dialog").locator('[data-testid^="s84-new-house-date-"]'),
+    });
     await closeHouseModal(page);
 
     // Step2: 자동계산 모드 (공통설정·모달 밖, 직전 공시 단일 입력원)
