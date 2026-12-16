@@ -94,6 +94,7 @@
 
 - **(정정 #3) 1주택·다주택 단일 소스화**: 현행 1주택=`AutoAssessedValue`(단일) / 다주택=`AutoHouseValues`(배열) 이원 분기를 **`properties[].priorAssessedValue` 단일 소스로 통합**(1주택도 `properties[0].priorAssessedValue`). 분기 제거.
 - **(정정 #6) 합산배제 주택 포함 정책**: `priorHouseValues`는 직전 **재산세상당액** 합산용(`comprehensive-prior-year.ts`). 합산배제 주택도 직전 재산세는 부과되므로 **직전공시 포함**(종부세 과세 제외와 별개). → 변환에서 `exclusionType` 무관하게 전 주택 `priorAssessedValue` 합산. 케이스 C9'로 anchor.
+  - ⛔ **2026-12-16 폐기**: 시행령 §5②는 재산세상당액·종부세상당액 모두 「해당 연도의 과세표준합산주택」만 대상(집행기준 10-5-8). 변환은 전 주택을 그대로 보내고 **엔진이 합산배제 판정 주택을 인덱스로 뺀다**(`restrictPriorAutoToIncluded`). C9' anchor는 4,842,000으로 정정.
 - refine ⑫(:566~579) **제거**(단일 원천이므로 중복 아님). direct↔auto 상호배타 refine(:538)은 direct 경로 폐기로 **불필요 → 제거**.
 - ⚠️ dual-truth 방지: `priorAssessedValue` 단일 진실, `previousYearAuto.priorHouseValues`는 변환 파생만(사용자 직접 입력란 없음).
 
@@ -123,7 +124,7 @@
 | C7 | 다주택(3+) | ② 자동 | 2022 | OFF | - | 3주택 자동 중과 |
 | C8 | 다주택 | ② 자동 | 2022 | - | - | §8④ 특례주택 혼재 시 직전 안분(`priorSection8Para4Value`) |
 | **C0** | 1/다주택 | ②(또는 ①) | - | - | - | **법인 corporate_special**: 세부담상한 배제(`tax.ts:409·443` undefined) — 직전공시 입력해도 미적용 (정정 #4) |
-| **C9'** | 다주택 | ② 자동 | 2022 | - | - | **합산배제 주택 혼재**: exclusionType≠none 주택도 직전 재산세상당액 합산에 직전공시 포함(종부세 과세 제외와 별개) (정정 #6) |
+| **C9'** | 다주택 | ② 자동 | 2022 | - | - | **합산배제 주택 혼재**: ~~exclusionType≠none 주택도 직전 재산세상당액 합산에 직전공시 포함~~ → 2026-12-16 정정: 합산배제 판정 주택은 직전 상당액에서 제외(영 §5②) |
 
 > 각 케이스를 기존 교재 anchor(사례4·5·6·8·9)에 매핑하여 **숫자 무변경** 회귀로 고정.
 
