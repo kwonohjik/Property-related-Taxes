@@ -609,6 +609,7 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
     isSuccessorFarmer: input.isSuccessorFarmer,
     nonFarmIncomeBelowLimit: input.nonFarmIncomeBelowLimit,
     farmlandOutsideUrbanArea: input.farmlandOutsideUrbanArea,
+    selfCultivationLandKind: input.selfCultivationLandKind,
     existingFarmlandArea: input.existingFarmlandArea,
     isFarmlandPromotionArea: input.isFarmlandPromotionArea,
     acquisitionTax,

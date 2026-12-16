@@ -360,7 +360,8 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
     id: "LOCAL_SPECIAL.FARMLAND_REDUCTION",
     citation: "지방세특례제한법 §6",
     // 「2026년 12월 31일까지 경감한다」 — ACQUISITION_CONST.SELF_CULTIVATION_UNTIL 일몰 게이트(연장되면 이 키워드가 깨진다)
-    keywords: ["자경농민", "직접 경작", "취득세의 100분의 50", "2년 이상 영농", "2026년 12월 31일까지 경감한다", "청년창업형 후계농업경영인"],
+    // 「농지를 조성하기 위하여 취득하는 임야」 — 물건 유형 「토지」의 임야 감면(acquisition-self-cultivation-reduction.ts forest)
+    keywords: ["자경농민", "직접 경작", "취득세의 100분의 50", "2년 이상 영농", "2026년 12월 31일까지 경감한다", "청년창업형 후계농업경영인", "농지를 조성하기 위하여 취득하는 임야"],
     keywordMode: "ALL",
   },
   {
@@ -379,6 +380,8 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
       "도시지역(개발제한구역과 녹지지역은 제외한다",
       "새로 취득하는 농지 및 임야를 모두 합한 면적이 논, 밭, 과수원은 3만제곱미터",
       "농업진흥지역 안의 논, 밭, 과수원은 20만제곱미터로 한다",
+      // `SELF_CULTIVATION_MAX_AREA_PASTURE`·`_FOREST` — 지목별 한도
+      "목장용지는 25만제곱미터, 임야는 30만제곱미터 이내일 것",
       "그 초과부분만을 경감대상에서 제외한다",
     ],
     keywordMode: "ALL",

@@ -447,7 +447,7 @@ test("[감면갭 R3~R5] 농지 2억 매매 2026-06-01 · 자경농지 새 요건
   await open(page);
   await page
     .locator("select")
-    .filter({ has: page.locator("option", { hasText: "농지 (전·답·과수원)" }) })
+    .filter({ has: page.locator("option", { hasText: "농지 (전·답·과수원·축산용 목장용지)" }) })
     .selectOption("land_farmland");
   await fillAndVerify(page.getByPlaceholder("계약서상 거래금액"), "200000000");
   await fillFirstDate(page, "2026", "06", "01");
@@ -456,13 +456,13 @@ test("[감면갭 R3~R5] 농지 2억 매매 2026-06-01 · 자경농지 새 요건
   await turnOn(page, "직전 연도 농업 외 종합소득금액이 기준 금액 미만");
   await turnOn(page, "농지가 도시지역 밖에 있음");
   await fillAndVerify(page.getByPlaceholder("영농 종사 연수"), "5");
-  await fillAndVerify(page.getByPlaceholder("농지 경작 거리"), "10");
-  await fillAndVerify(page.getByPlaceholder("취득 농지 면적"), "3000");
+  await fillAndVerify(page.getByPlaceholder("소재지에서 거주지까지 거리"), "10");
+  await fillAndVerify(page.getByPlaceholder("취득 면적"), "3000");
   // 기존 소유 면적 비움 → ⑧ 차단
   const calcBtn = page.getByRole("button", { name: /취득세 계산/ });
   for (let i = 0; i < 5 && !(await calcBtn.isVisible()); i++) await next(page);
   await calcBtn.click();
-  await expect(page.getByText(/이미 소유한 농지·임야 면적을 입력하세요/).first()).toBeVisible();
+  await expect(page.getByText(/이미 소유한 논·밭·과수원 면적을 입력하세요/).first()).toBeVisible();
   await fillAndVerify(page.getByPlaceholder("이미 소유한 면적"), "0");
 
   const reqP = page.waitForRequest((r) => r.url().includes("/api/calc/acquisition") && r.method() === "POST");
@@ -471,9 +471,68 @@ test("[감면갭 R3~R5] 농지 2억 매매 2026-06-01 · 자경농지 새 요건
   expect(body).toMatchObject({
     isSelfCultivatedFarmer: true, nonFarmIncomeBelowLimit: true, farmlandOutsideUrbanArea: true,
     existingFarmlandArea: 0, farmlandArea: 3000, farmlandLocationDistance: 10, farmingYears: 5,
+    selfCultivationLandKind: "field",
   });
   expect(data.acquisitionTax).toBe(6_000_000);
   expect(data.reductionType).toBe("self_cultivation");
+  expect(data.reductionAmount).toBe(3_000_000);
+});
+
+/** 지특령 §3②3호 지목별 한도(목장용지 25만·임야 30만㎡) · 지특법 §6① 농지 조성용 임야(물건 유형 「토지」) */
+test("[감면갭 지목] 토지 2억 2026-06-01 · 농지 조성용 임야 290,000㎡ 보유 + 20,000㎡ → 경감대상 10,000㎡ · 감면 2,000,000", async ({ page }) => {
+  await open(page);
+  await page
+    .locator("select")
+    .filter({ has: page.locator("option", { hasText: "토지 (주택 외)" }) })
+    .selectOption("land");
+  await fillAndVerify(page.getByPlaceholder("계약서상 거래금액"), "200000000");
+  await fillFirstDate(page, "2026", "06", "01");
+  const title = "자경농민의 농지 조성용 임야 50% 감면 신청";
+  for (let i = 0; i < 6 && !(await toggleSwitch(page, title).isVisible()); i++) await next(page);
+  await turnOn(page, title);
+  await expect(page.getByText("취득 농지 지목")).toHaveCount(0);
+  await expect(page.getByText("농업진흥지역 안의 논·밭·과수원")).toHaveCount(0);
+  await turnOn(page, "직전 연도 농업 외 종합소득금액이 기준 금액 미만");
+  await turnOn(page, "임야가 도시지역 밖에 있음");
+  await fillAndVerify(page.getByPlaceholder("영농 종사 연수"), "5");
+  await fillAndVerify(page.getByPlaceholder("소재지에서 거주지까지 거리"), "10");
+  await fillAndVerify(page.getByPlaceholder("취득 면적"), "20000");
+  await expect(page.getByText(/본인·배우자가 이미 소유한 임야 면적/)).toBeVisible();
+  await fillAndVerify(page.getByPlaceholder("이미 소유한 면적"), "290000");
+
+  const reqP = page.waitForRequest((r) => r.url().includes("/api/calc/acquisition") && r.method() === "POST");
+  const data = await calc(page);
+  const body = (await reqP).postDataJSON() as Record<string, unknown>;
+  expect(body).toMatchObject({ propertyType: "land", isSelfCultivatedFarmer: true, selfCultivationLandKind: "forest", farmlandArea: 20000, existingFarmlandArea: 290000 });
+  expect(data.acquisitionTax).toBe(8_000_000);
+  expect(data.reductionType).toBe("self_cultivation");
+  expect(data.reductionAmount).toBe(2_000_000);
+  expect(data.ruralSpecialTax).toBe(0);
+});
+
+test("[감면갭 지목] 농지 2억 2026-06-01 · 목장용지 30,000㎡ 보유 + 3,000㎡ → 한도 25만 이내 · 감면 3,000,000", async ({ page }) => {
+  await open(page);
+  await page
+    .locator("select")
+    .filter({ has: page.locator("option", { hasText: "농지 (전·답·과수원·축산용 목장용지)" }) })
+    .selectOption("land_farmland");
+  await fillAndVerify(page.getByPlaceholder("계약서상 거래금액"), "200000000");
+  await fillFirstDate(page, "2026", "06", "01");
+  for (let i = 0; i < 6 && !(await toggleSwitch(page, "자경농지 50% 감면 신청").isVisible()); i++) await next(page);
+  await turnOn(page, "자경농지 50% 감면 신청");
+  await page.getByRole("radio", { name: /목장용지/ }).check();
+  await expect(page.getByText("농업진흥지역 안의 논·밭·과수원")).toHaveCount(0);
+  await turnOn(page, "직전 연도 농업 외 종합소득금액이 기준 금액 미만");
+  await turnOn(page, "농지가 도시지역 밖에 있음");
+  await fillAndVerify(page.getByPlaceholder("영농 종사 연수"), "5");
+  await fillAndVerify(page.getByPlaceholder("소재지에서 거주지까지 거리"), "10");
+  await fillAndVerify(page.getByPlaceholder("취득 면적"), "3000");
+  await fillAndVerify(page.getByPlaceholder("이미 소유한 면적"), "30000");
+
+  const reqP = page.waitForRequest((r) => r.url().includes("/api/calc/acquisition") && r.method() === "POST");
+  const data = await calc(page);
+  const body = (await reqP).postDataJSON() as Record<string, unknown>;
+  expect(body).toMatchObject({ selfCultivationLandKind: "pasture", existingFarmlandArea: 30000 });
   expect(data.reductionAmount).toBe(3_000_000);
 });
 

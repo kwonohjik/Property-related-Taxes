@@ -205,7 +205,6 @@ export function AcquisitionTaxForm() {
   const isInheritance = isInheritanceCause(form.acquisitionCause);
   const isGiftLike = isGiftLikeCause(form.acquisitionCause);
   const isHousing = form.propertyType === "housing";
-  const isFarmland = form.propertyType === "land_farmland";
   const isLand = form.propertyType === "land" || form.propertyType === "land_farmland";
   const isIndividual = form.acquiredBy === "individual";
   const isCorporation = form.acquiredBy === "corporation";
@@ -438,7 +437,6 @@ export function AcquisitionTaxForm() {
               set={set}
               isHousing={isHousing}
               isIndividual={isIndividual}
-              isFarmland={isFarmland}
               isGiftLike={isGiftLike}
             />
           )}

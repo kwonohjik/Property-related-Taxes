@@ -13,6 +13,8 @@ import type { FormState, OwnedHouseInfo as FormOwnedHouseInfo } from "@/componen
 // 간주취득 판별 leaf — ⑤·⑧과 같은 술어를 쓴다(손술어 사본 금지)
 import { isDeemedAcquisitionCause } from "@/components/calc/acquisition/shared";
 import { isFixedDeductionReductionVisible } from "@/components/calc/acquisition/shared";
+import { isSelfCultivationVisible } from "@/components/calc/acquisition/shared";
+import { resolveSelfCultivationLandKind } from "@/components/calc/acquisition/shared";
 // 법률 제17473호 부칙 제6조 입력 게이트 leaf — ⑤와 같은 술어
 import { effectiveSaleContractDate } from "@/lib/calc/acquisition-sale-contract-transition";
 import { isPre17473ContractDate } from "@/lib/calc/acquisition-sale-contract-transition";
@@ -481,9 +483,10 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
     if (form.isSelfCultivatedFarmlandInheritance) body.isSelfCultivatedFarmlandInheritance = true;
   }
 
-  // ─── 자경농지 50% 감면 ───
-  if (form.isSelfCultivatedFarmer) {
+  // ─── 자경농지 50% 감면 ─── (화면에 보일 때만 — 개인 · 농지 또는 농지 조성용 임야)
+  if (form.isSelfCultivatedFarmer && isSelfCultivationVisible(form)) {
     body.isSelfCultivatedFarmer = true;
+    body.selfCultivationLandKind = resolveSelfCultivationLandKind(form);
     const fy = parseIntOrUndef(form.farmingYears);
     if (fy) body.farmingYears = fy;
     const fa = parseFloatOrUndef(form.farmlandArea);
@@ -497,7 +500,7 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
     if (form.farmlandOutsideUrbanArea) body.farmlandOutsideUrbanArea = true;
     const efa = parseFloatOrUndef(form.existingFarmlandArea);
     if (efa !== undefined) body.existingFarmlandArea = efa;
-    if (form.isFarmlandPromotionArea) body.isFarmlandPromotionArea = true;
+    if (form.isFarmlandPromotionArea && body.selfCultivationLandKind === "field") body.isFarmlandPromotionArea = true;
   }
 
   // ─── 무상취득 관계 ───

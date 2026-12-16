@@ -65,6 +65,9 @@ export type LandCategory =
   | "묘지"         // 사람의 시체·유골 매장 토지
   | "잡종지";      // 기타 지목에 해당하지 않는 토지
 
+/** 자경농민 감면 지목 구분 — 지특령 §3②3호 면적 한도가 지목마다 다르다(3만·진흥 20만 / 25만 / 30만㎡) */
+export type SelfCultivationLandKind = "field" | "pasture" | "forest";
+
 /**
  * 과세 대상 물건 유형 (지방세법 §7 열거주의 — 8종 + 기타)
  */
@@ -465,7 +468,12 @@ export interface AcquisitionTaxInput {
   nonFarmIncomeBelowLimit?: boolean;
   /** 지특령 §3②1호 농지가 도시지역(개발제한구역·녹지지역 제외) 밖 */
   farmlandOutsideUrbanArea?: boolean;
-  /** 지특령 §3②3호 본인·배우자가 이미 소유한 농지·임야 면적(㎡) */
+  /**
+   * 지특령 §3②3호 지목 구분 — 「논, 밭, 과수원」·「목장용지」(지방세법 시행령 §21 농지 → land_farmland)·
+   * 「임야」(지특법 §6① 「농지를 조성하기 위하여 취득하는 임야」 → land). 미입력 + 농지 → 논·밭·과수원.
+   */
+  selfCultivationLandKind?: SelfCultivationLandKind;
+  /** 지특령 §3②3호 본인·배우자가 이미 소유한, 취득 토지와 같은 지목(논·밭·과수원 / 목장용지 / 임야)의 면적(㎡) */
   existingFarmlandArea?: number;
   /** 지특령 §3②3호 괄호 농업진흥지역 안의 논·밭·과수원 (한도 20만㎡) */
   isFarmlandPromotionArea?: boolean;

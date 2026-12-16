@@ -7,7 +7,10 @@
  *   - 본문(§6①): 자경농민(2년 이상 영농 — 시행령 §3① · 또는 후계농업경영인·청년창업형 후계농업경영인)
  *     이 직접 경작 목적으로 「취득하는」 농지 — 취득원인 제한 없음(조심 2026방2669: 상속)
  *   - 시행령 §3①(2년 영농형): 2년 영농 + 동일·인접 시·군·구 또는 30km(2021.1.1. 전 20km) 거주 + 농업 외 소득 미만(2015.1.1.~)
- *   - 시행령 §3②(모두): 도시지역 밖 + 주소지 요건 + 본인·배우자 소유 농지·임야와 합계 3만㎡(농업진흥지역 20만㎡) — 초과부분만 제외
+ *   - 대상: 농지(지방세법 시행령 §21 — 논·밭·과수원 + 축산용 목장용지 → land_farmland)
+ *     · 「관계 법령에 따라 농지를 조성하기 위하여 취득하는 임야」(→ land)
+ *   - 시행령 §3②(모두): 도시지역 밖 + 주소지 요건 + 본인·배우자 소유분과 합한 면적이 지목별 한도 이내
+ *     (논·밭·과수원 3만㎡·농업진흥지역 20만㎡ / 목장용지 25만㎡ / 임야 30만㎡) — 초과부분만 제외
  *   - 「확인되지 않음」은 요건 불성립 + 확인 필요(memory `feedback_unknown_fact_applies_unfavorably`)
  *
  * 감면액: 취득세 본세 × 50%
@@ -19,6 +22,14 @@
 
 import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
 import { round2 } from "./area-utils";
+import type { SelfCultivationLandKind } from "./types/acquisition.types";
+
+/** 지특령 §3②3호 지목 표기 */
+export const SELF_CULTIVATION_LAND_KIND_LABEL: Record<SelfCultivationLandKind, string> = {
+  field: "논·밭·과수원",
+  pasture: "목장용지",
+  forest: "임야",
+};
 
 // ============================================================
 // 자경농지 감면 입력 타입
@@ -53,7 +64,9 @@ export interface SelfCultivationInput {
   nonFarmIncomeBelowLimit?: boolean;
   /** 영 §3②1호 농지 소재지가 도시지역(개발제한구역·녹지지역 제외) 밖 — 미확인이면 불성립 */
   farmlandOutsideUrbanArea?: boolean;
-  /** 영 §3②3호 본인·배우자가 이미 소유한 농지·임야 면적(㎡, 도시지역 안 포함) — 미입력이면 불성립 */
+  /** 영 §3②3호 지목 구분 — 미입력 + 농지(land_farmland)는 논·밭·과수원 */
+  selfCultivationLandKind?: SelfCultivationLandKind;
+  /** 영 §3②3호 본인·배우자가 이미 소유한 같은 지목의 면적(㎡, 도시지역 안 포함) — 미입력이면 불성립 */
   existingFarmlandArea?: number;
   /** 영 §3②3호 괄호 — 농업진흥지역 안의 논·밭·과수원(한도 20만㎡) */
   isFarmlandPromotionArea?: boolean;
@@ -134,12 +147,20 @@ export function assessSelfCultivationReduction(
     };
   }
 
-  // 물건 유형 확인: 농지여야 적용 (land_farmland)
-  if (input.propertyType !== "land_farmland") {
+  // 물건 유형 — 농지(논·밭·과수원·목장용지)는 land_farmland, 농지 조성용 임야는 land
+  const kind: SelfCultivationLandKind | undefined =
+    input.selfCultivationLandKind ?? (input.propertyType === "land_farmland" ? "field" : undefined);
+  if (kind === "forest") {
+    if (input.propertyType !== "land") {
+      ineligibleReasons.push(`임야는 물건 유형 「토지」로 계산합니다 — 지방세법 시행령 §21의 농지가 아닙니다 (${ACQUISITION.SELF_CULTIVATION_REDUCTION}①)`);
+    }
+  } else if (input.propertyType !== "land_farmland") {
     ineligibleReasons.push(
       `취득 물건이 농지가 아님`
     );
   }
+  const kindLabel = SELF_CULTIVATION_LAND_KIND_LABEL[kind ?? "field"];
+  const isForest = kind === "forest";
 
   // 일몰: §6① 「2026년 12월 31일까지 경감한다」
   if (input.acquisitionDate.slice(0, 10) > ACQUISITION_CONST.SELF_CULTIVATION_UNTIL) {
@@ -152,7 +173,9 @@ export function assessSelfCultivationReduction(
   if (NON_FARMLAND_ACQUISITION_CAUSES.includes(input.acquisitionCause)) {
     ineligibleReasons.push(`자경농지 감면은 농지를 취득하는 경우에 적용 (현재 원인: ${input.acquisitionCause})`);
   }
-  if (input.acquisitionCause === "inheritance" || input.acquisitionCause === "inheritance_farmland") {
+  if (isForest && (input.acquisitionCause === "inheritance" || input.acquisitionCause === "inheritance_farmland")) {
+    warnings.push(`상속 임야 — ${ACQUISITION.SELF_CULTIVATION_REDUCTION}①은 취득 원인을 한정하지 않아 감면 대상으로 계산했습니다. 「지방세법」 §15①2호 나목 세율 특례는 감면대상 「농지」 상속에만 적용되어 임야에는 적용하지 않습니다.`);
+  } else if (input.acquisitionCause === "inheritance" || input.acquisitionCause === "inheritance_farmland") {
     warnings.push("상속 농지 — 조세심판원 2026방2669(2026.11.19.)는 상속 취득에도 §6①과 시행령 §3 요건을 적용했습니다. 감면은 「지방세법」 §15①2호 나목 세율 특례(표준세율에서 중과기준세율을 뺀 세율)로 산출한 세액에 적용합니다 — 조세심판원 2020지0918(2020.10.30.)은 특례세율 0.3%로 산출한 세액의 50%를 감면세액으로 보았고, 감면세액을 추징해도 세율 특례는 유지된다고 판단했습니다.");
   }
 
@@ -200,18 +223,23 @@ export function assessSelfCultivationReduction(
     }
   }
 
-  // 영 §3②3호 — 본인·배우자 소유 농지·임야 + 새로 취득하는 농지 합계 3만㎡(농업진흥지역 20만㎡). 초과부분만 경감 제외.
+  // 영 §3②3호 — 본인·배우자 소유분 + 새로 취득하는 면적의 합이 지목별 한도 이내
+  //   (논·밭·과수원 3만㎡·농업진흥지역 20만㎡ / 목장용지 25만㎡ / 임야 30만㎡). 초과부분만 경감 제외.
   const farmlandArea = input.farmlandArea;
   const existingArea = input.existingFarmlandArea;
-  const maxArea = input.isFarmlandPromotionArea ? C.SELF_CULTIVATION_MAX_AREA_PROMOTION : C.SELF_CULTIVATION_MAX_AREA;
+  const maxArea =
+    kind === "pasture" ? C.SELF_CULTIVATION_MAX_AREA_PASTURE
+    : isForest ? C.SELF_CULTIVATION_MAX_AREA_FOREST
+    : input.isFarmlandPromotionArea ? C.SELF_CULTIVATION_MAX_AREA_PROMOTION
+    : C.SELF_CULTIVATION_MAX_AREA;
   if (farmlandArea === undefined || farmlandArea <= 0) {
-    ineligibleReasons.push(`(확인 필요) 취득 농지 면적이 없어 면적 한도를 판정할 수 없습니다 (${D}②3호)`);
+    ineligibleReasons.push(`(확인 필요) 취득 ${kindLabel} 면적이 없어 면적 한도를 판정할 수 없습니다 (${D}②3호)`);
   }
   if (existingArea === undefined) {
-    ineligibleReasons.push(`(확인 필요) 본인·배우자가 이미 소유한 농지·임야 면적(없으면 0)이 없어 면적 한도를 판정할 수 없습니다 (${D}②3호)`);
+    ineligibleReasons.push(`(확인 필요) 본인·배우자가 이미 소유한 ${kindLabel} 면적(없으면 0)이 없어 면적 한도를 판정할 수 없습니다 (${D}②3호)`);
   } else if (existingArea >= maxArea) {
     ineligibleReasons.push(
-      `면적 한도 초과 — 이미 소유한 농지·임야 ${existingArea.toLocaleString("ko-KR")}㎡가 한도 ${maxArea.toLocaleString("ko-KR")}㎡ 이상이라 새로 취득하는 농지 전부가 초과부분입니다 (${D}②3호)`
+      `면적 한도 초과 — 이미 소유한 ${kindLabel} ${existingArea.toLocaleString("ko-KR")}㎡가 ${kindLabel} 한도 ${maxArea.toLocaleString("ko-KR")}㎡ 이상이라 새로 취득하는 ${kindLabel} 전부가 초과부분입니다 (${D}②3호)`
     );
   }
 
@@ -238,7 +266,7 @@ export function assessSelfCultivationReduction(
 
   if (isAreaExceeded) {
     warnings.push(
-      `이미 소유한 농지·임야 ${(existingArea as number).toLocaleString("ko-KR")}㎡와 취득 농지 ${newArea.toLocaleString("ko-KR")}㎡의 합계가 한도 ${maxArea.toLocaleString("ko-KR")}㎡ 초과 — ` +
+      `이미 소유한 ${kindLabel} ${(existingArea as number).toLocaleString("ko-KR")}㎡와 취득 ${kindLabel} ${newArea.toLocaleString("ko-KR")}㎡의 합계가 ${kindLabel} 한도 ${maxArea.toLocaleString("ko-KR")}㎡ 초과 — ` +
       `초과분은 경감대상에서 제외되어 경감대상 면적 ${eligibleArea.toLocaleString("ko-KR")}㎡분만 감면 적용 (${D}②3호).`
     );
   }
@@ -253,8 +281,11 @@ export function assessSelfCultivationReduction(
 
   // 사후 관리 안내 (추징 사유 — §6① 단서 1·2호)
   warnings.push(
-    `자경농지 감면 적용 — ${L}. ` +
-    "정당한 사유 없이 취득일부터 2년이 지날 때까지 직접 경작하지 않거나, 직접 경작한 기간이 2년 미만인 상태에서 매각·증여하거나 다른 용도로 사용하면 감면세액을 추징합니다."
+    isForest
+      ? `자경농민의 농지 조성용 임야 감면 적용 — ${L}①. ` +
+        "정당한 사유 없이 취득일부터 2년이 지날 때까지 농지 조성을 시작하지 않거나, 직접 경작한 기간이 2년 미만인 상태에서 매각·증여하거나 다른 용도로 사용하면 감면세액을 추징합니다."
+      : `자경농지 감면 적용 — ${L}. ` +
+        "정당한 사유 없이 취득일부터 2년이 지날 때까지 직접 경작하지 않거나, 직접 경작한 기간이 2년 미만인 상태에서 매각·증여하거나 다른 용도로 사용하면 감면세액을 추징합니다."
   );
 
   return {

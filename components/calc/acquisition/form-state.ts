@@ -233,7 +233,12 @@ export interface FormState {
   nonFarmIncomeBelowLimit: boolean;
   /** 지특령 §3②1호 농지가 도시지역(개발제한구역·녹지지역 제외) 밖 */
   farmlandOutsideUrbanArea: boolean;
-  /** 지특령 §3②3호 본인·배우자가 이미 소유한 농지·임야 면적 (㎡, 없으면 0) */
+  /**
+   * 지특령 §3②3호 농지 지목 — 논·밭·과수원(3만㎡·진흥 20만㎡) / 목장용지(25만㎡). 물건 유형 「토지」는 임야로 본다
+   * (`resolveSelfCultivationLandKind` — 화면·④·⑧ 단일 술어).
+   */
+  selfCultivationLandKind: "field" | "pasture";
+  /** 지특령 §3②3호 본인·배우자가 이미 소유한, 취득 토지와 같은 지목의 면적 (㎡, 없으면 0) */
   existingFarmlandArea: string;
   /** 지특령 §3②3호 괄호 농업진흥지역 안의 논·밭·과수원 */
   isFarmlandPromotionArea: boolean;
@@ -445,6 +450,7 @@ export const INITIAL_FORM: FormState = {
   isSuccessorFarmer: false,
   nonFarmIncomeBelowLimit: false,
   farmlandOutsideUrbanArea: false,
+  selfCultivationLandKind: "field",
   existingFarmlandArea: "",
   isFarmlandPromotionArea: false,
 

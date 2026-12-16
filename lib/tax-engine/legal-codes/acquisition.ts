@@ -623,6 +623,10 @@ export const ACQUISITION_CONST = {
   SELF_CULTIVATION_30KM_FROM: "2021-01-01",
   /** 농업진흥지역 안의 논·밭·과수원 면적 한도 20만㎡ (지특령 §3②3호 괄호) */
   SELF_CULTIVATION_MAX_AREA_PROMOTION: 200_000,
+  /** 목장용지 면적 한도 25만㎡ (지특령 §3②3호 — 2011.1.1. 시행본부터 같은 숫자) */
+  SELF_CULTIVATION_MAX_AREA_PASTURE: 250_000,
+  /** 임야 면적 한도 30만㎡ (지특령 §3②3호 — 2011.1.1. 시행본부터 같은 숫자) */
+  SELF_CULTIVATION_MAX_AREA_FOREST: 300_000,
   /** 지특령 §3①3호 소득 요건 시행 — 대통령령 제25556호 부칙 제1조 단서(제3조 개정규정 2015.1.1. 시행) */
   SELF_CULTIVATION_INCOME_TEST_FROM: "2015-01-01",
   /** §3①3호가 가리키는 직불법 시행령 §6①(3,700만원) 삭제 시행일 — 2026.11.13. */

@@ -10,6 +10,7 @@
 import { validateAcquisitionCrossFields } from "@/lib/calc/acquisition-tax-validate";
 import { isOnerousCause } from "@/lib/calc/acquisition-cause-group";
 import type { DeemedProviso } from "@/lib/tax-engine/acquisition-deemed-proviso";
+import type { SelfCultivationLandKind } from "@/lib/tax-engine/types/acquisition.types";
 import type { FormState } from "./form-state";
 
 // 폼 상태·초기값은 `form-state.ts` — 기존 import 경로 유지를 위해 재수출한다.
@@ -23,7 +24,7 @@ export type { FormState, OwnedHouseInfo } from "./form-state";
 export const PROPERTY_TYPE_LABELS: [string, string][] = [
   ["housing", "주택 (아파트·단독·연립·다세대)"],
   ["land", "토지 (주택 외)"],
-  ["land_farmland", "농지 (전·답·과수원)"],
+  ["land_farmland", "농지 (전·답·과수원·축산용 목장용지)"],
   ["building", "건물 (비주거용)"],
   ["vehicle", "차량"],
   ["machinery", "기계장비"],
@@ -121,6 +122,21 @@ export function isDeemedAcquisitionCause(cause: string): boolean {
  */
 export function isFixedDeductionReductionVisible(form: Pick<FormState, "propertyType" | "acquiredBy" | "acquisitionCause">): boolean {
   return form.propertyType === "housing" && form.acquiredBy === "individual" && !isDeemedAcquisitionCause(form.acquisitionCause);
+}
+
+/**
+ * 자경농민 감면(지특법 §6①) 카드가 화면에 보이는가 — 개인이 농지(land_farmland) 또는 농지 조성용 임야(land)를 취득.
+ * Step5(⑤)·④(body)·⑧(validate)이 같은 술어를 써서, 숨은 토글 값이 body에 실리거나 계산을 막지 않게 한다(3중 패턴).
+ */
+export function isSelfCultivationVisible(form: Pick<FormState, "propertyType" | "acquiredBy">): boolean {
+  return (form.propertyType === "land_farmland" || form.propertyType === "land") && form.acquiredBy === "individual";
+}
+
+/** 지특령 §3②3호 지목 — 「토지」는 농지 조성용 임야, 농지는 폼 선택(기본 논·밭·과수원). 화면·④·⑧ 단일 소스 */
+export function resolveSelfCultivationLandKind(
+  form: Pick<FormState, "propertyType" | "selfCultivationLandKind">,
+): SelfCultivationLandKind {
+  return form.propertyType === "land" ? "forest" : form.selfCultivationLandKind === "pasture" ? "pasture" : "field";
 }
 
 export const STEPS = [

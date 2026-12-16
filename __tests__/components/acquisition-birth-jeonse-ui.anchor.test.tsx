@@ -28,7 +28,7 @@ const form = (over: Partial<FormState>): FormState => ({
 });
 
 const step5 = (f: FormState, isHousing = true, isIndividual = true) =>
-  render(<Step5 form={f} set={() => {}} isHousing={isHousing} isIndividual={isIndividual} isFarmland={false} isGiftLike={false} />).container;
+  render(<Step5 form={f} set={() => {}} isHousing={isHousing} isIndividual={isIndividual} isGiftLike={false} />).container;
 
 describe("⑤ Step5 칸", () => {
   it("주택·개인 → 출산·양육 · 전세사기피해자 토글 카드", () => {
