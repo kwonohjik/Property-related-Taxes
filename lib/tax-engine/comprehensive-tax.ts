@@ -61,6 +61,7 @@ import {
 import {
   calcPreviousYearEquivalent,
   getHousingTaxCapPct,
+  restrictPriorAutoToIncluded,
 } from "./comprehensive-prior-year";
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
 import type {
@@ -491,7 +492,15 @@ export function calculateComprehensiveTax(
   //   previousYearAuto 입력 시에만 산출. previousYearTotalTax(직접입력)와 상호배타(Zod refine).
   const previousYearEquivalent =
     !isCorporate && input.previousYearAuto
-      ? calcPreviousYearEquivalent(input.previousYearAuto, input.assessmentYear)
+      ? calcPreviousYearEquivalent(
+          // 과세표준합산주택만 (시행령 §5② — 합산배제 주택의 직전 공시·주택 수 제외)
+          restrictPriorAutoToIncluded(
+            input.previousYearAuto,
+            input.properties.map((p) => p.propertyId),
+            excludedIdSet,
+          ),
+          input.assessmentYear,
+        )
       : undefined;
 
   // ── Step 6: 재산세 비율 안분 공제 (종합부동산세법 §9③·시행령 §4의3) ──
@@ -629,7 +638,7 @@ export function calculateComprehensiveTax(
 
   if (prevTotalForCap === undefined && corporateClass !== "corporate_special") {
     warnings.push(
-      "전년도 재산세·종부세 고지서의 합계 세액을 입력하시면 세부담 상한이 자동 적용됩니다.",
+      "세부담 상한(§10)을 계산하려면 「직전 공시가격으로 자동 계산」을 선택하고 각 주택의 직전연도 공시가격을 입력하세요 — 직전연도 고지서 금액이 아니라 직전연도 세법으로 다시 계산한 상당액이 기준입니다(시행령 §5②).",
     );
   }
 

@@ -218,3 +218,34 @@ export function getHousingTaxCapPct(
   }
   return PROPERTY_CONST.HOUSING_TAX_CAP_PCT_3;
 }
+
+/**
+ * 직전연도 상당액 입력을 「해당 연도의 과세표준합산주택」으로 좁힌다 (시행령 §5②, 집행기준 10-5-8).
+ *
+ * 화면은 주택 카드 순서대로 직전 공시가격(priorHouseValues)을 모든 주택에 대해 보낸다 — 합산배제는 엔진이
+ * 판정하므로 화면이 미리 거를 수 없다. 배열 길이가 당해 주택 수와 같을 때만 인덱스로 대응시켜
+ * 합산배제로 판정된 주택의 공시·감면율·지분율을 빼고, 세율 주택 수도 그만큼 줄인다.
+ * 길이가 다르면(교재 사례 등 직접 구성 입력) 대응을 알 수 없어 그대로 둔다.
+ */
+export function restrictPriorAutoToIncluded(
+  auto: PreviousYearAutoInput,
+  propertyIds: string[],
+  excludedIds: ReadonlySet<string>,
+): PreviousYearAutoInput {
+  const values = auto.priorHouseValues;
+  if (!values || values.length !== propertyIds.length) return auto;
+  const keep = propertyIds.map((id) => !excludedIds.has(id));
+  const removed = keep.filter((k) => !k).length;
+  if (removed === 0) return auto;
+  const pick = <T,>(arr: T[] | undefined) =>
+    arr && arr.length === propertyIds.length ? arr.filter((_, i) => keep[i]) : arr;
+  const priorHouseValues = values.filter((_, i) => keep[i]);
+  return {
+    ...auto,
+    assessedValue: priorHouseValues.reduce((a, b) => a + b, 0),
+    priorHouseValues,
+    priorHouseReductionRates: pick(auto.priorHouseReductionRates),
+    priorHouseOwnershipRatios: pick(auto.priorHouseOwnershipRatios),
+    taxableHouseCount: Math.max((auto.taxableHouseCount ?? values.length) - removed, 0),
+  };
+}

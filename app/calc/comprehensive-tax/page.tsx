@@ -156,7 +156,7 @@ function Step2Properties() {
               {
                 value: "auto",
                 label: "직전 공시가격으로 자동 계산",
-                description: "각 주택의 직전연도 공시가격 입력 시 상당액 자동 산출 (§10의2 준용)",
+                description: "각 주택의 직전연도 공시가격 입력 시 직전연도 세액상당액 자동 산출 (시행령 §5②)",
                 testId: "cap-mode-auto",
               },
             ]}
