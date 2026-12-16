@@ -236,37 +236,39 @@ describe("validateOtherExclusion — 기타 합산배제", () => {
     location: "metro",
     exclusionType: "unsold_housing",
   };
+  // 영 §4①3호 · 규칙 §4 — 사업계획승인자가 건축·소유 · 사업자등록 · 재산세 최초 성립일부터 5년 미경과
+  const unsoldBase: OtherExclusionInput = {
+    unsoldApprovalKind: "housing_act_15",
+    unsoldBusinessRegistered: true,
+    unsoldBuiltAndOwned: true,
+  };
 
-  // T07: 미분양주택 — 4년 경과 → 5년 미만 → 합산배제
-  it("T07: 미분양주택 4년 경과 (5년 미만) → 합산배제", () => {
-    const info: OtherExclusionInput = {
-      isFirstSale: true,
-      recruitmentNoticeDate: "2019-01-01",
-      acquisitionDate: "2020-03-01",  // 4년 경과 (2024-06-01 기준)
-    };
+  // T07: 미분양주택 — 재산세 최초 성립일 2020.6.1. → 2024.6.1. 현재 4년 경과(5년 미경과) → 합산배제
+  it("T07: 미분양주택 재산세 최초 성립 4년 경과 (5년 미경과) → 합산배제", () => {
+    const info: OtherExclusionInput = { ...unsoldBase, unsoldFirstPropertyTaxDate: new Date("2020-06-01") };
     const result = validateOtherExclusion(baseProp, "unsold_housing", info, ASSESSMENT_DATE);
     expect(result.isExcluded).toBe(true);
     expect(result.reason).toBe(COMPREHENSIVE_EXCL.UNSOLD_HOUSING);
   });
 
-  // T08: 미분양주택 — 취득 후 6년 경과 → 5년 만료 → 배제 불가
-  it("T08: 미분양주택 취득 6년 경과 → 5년 만료 → 배제 불가", () => {
-    const info: OtherExclusionInput = {
-      isFirstSale: true,
-      recruitmentNoticeDate: "2017-01-01",
-      acquisitionDate: "2018-03-01",  // 6년 이상 경과
-    };
+  // T08: 2018.6.1. 최초 성립 → 2024.6.1. 현재 6년 경과 → 5년 만료(2024는 경과조치 없음)
+  it("T08: 미분양주택 최초 성립 6년 경과 → 5년 만료 → 배제 불가", () => {
+    const info: OtherExclusionInput = { ...unsoldBase, unsoldFirstPropertyTaxDate: new Date("2018-06-01") };
     const result = validateOtherExclusion(baseProp, "unsold_housing", info, ASSESSMENT_DATE);
     expect(result.isExcluded).toBe(false);
     expect(result.reason).toBe(COMPREHENSIVE_EXCL.UNSOLD_PERIOD_EXPIRED);
   });
 
-  // T09: 미분양주택 — 최초 매각 아님 → 배제 불가
-  it("T09: 미분양주택 최초 매각 아님 → 배제 불가", () => {
-    const info: OtherExclusionInput = { isFirstSale: false };
+  // T09: 사업자등록을 하지 않은 자 → 배제 불가 (구 「최초 매각」 요건은 법령에 없다)
+  it("T09: 미분양주택 과세기준일 현재 사업자등록 없음 → 배제 불가", () => {
+    const info: OtherExclusionInput = {
+      ...unsoldBase,
+      unsoldBusinessRegistered: false,
+      unsoldFirstPropertyTaxDate: new Date("2023-06-01"),
+    };
     const result = validateOtherExclusion(baseProp, "unsold_housing", info, ASSESSMENT_DATE);
     expect(result.isExcluded).toBe(false);
-    expect(result.reason).toBe(COMPREHENSIVE_EXCL.UNSOLD_NOT_FIRST_SALE);
+    expect(result.reason).toBe(COMPREHENSIVE_EXCL.UNSOLD_NO_BUSINESS_REGISTRATION);
   });
 
   // T10: 가정어린이집 — 인가증 보유, 실사용 중 → 합산배제
@@ -280,25 +282,28 @@ describe("validateOtherExclusion — 기타 합산배제", () => {
     expect(result.reason).toBe(COMPREHENSIVE_EXCL.DAYCARE_HOUSING);
   });
 
-  // T11: 사원용 주택 — 시세 40% 제공, 80㎡ → 합산배제
-  it("T11: 사원용 주택 시세 40% 제공, 80㎡ → 합산배제", () => {
+  // T11: 사원용 주택 — 무상 제공(보증금 0), 80㎡(국민주택규모 이하), 제외 대상 종업원 아님 → 합산배제
+  it("T11: 사원용 주택 무상 제공, 80㎡ → 합산배제", () => {
     const info: OtherExclusionInput = {
       isProvidedToEmployee: true,
-      rentalFeeRate: 0.40,
+      employeeDepositWon: 0,
+      employeeExcludedRelation: false,
     };
-    const result = validateOtherExclusion(baseProp, "employee_housing", info, ASSESSMENT_DATE);
+    const result = validateOtherExclusion({ ...baseProp, exclusionType: "employee_housing" }, "employee_housing", info, ASSESSMENT_DATE);
     expect(result.isExcluded).toBe(true);
     expect(result.reason).toBe(COMPREHENSIVE_EXCL.EMPLOYEE_HOUSING);
   });
 
-  // T12: 사원용 주택 — 시세 60% 제공 → 50% 초과 → 배제 불가
-  it("T12: 사원용 주택 임대료율 60% (50% 초과) → 배제 불가", () => {
+  // T12: 사원용 주택 — 보증금이 공시가격 4억의 10%(4천만원)를 넘으면 저가 제공이 아니다
+  it("T12: 사원용 주택 보증금이 공시가격의 10% 초과 → 배제 불가", () => {
     const info: OtherExclusionInput = {
       isProvidedToEmployee: true,
-      rentalFeeRate: 0.60,
+      employeeDepositWon: 40_000_001,
+      employeeExcludedRelation: false,
     };
-    const result = validateOtherExclusion(baseProp, "employee_housing", info, ASSESSMENT_DATE);
+    const result = validateOtherExclusion({ ...baseProp, exclusionType: "employee_housing" }, "employee_housing", info, ASSESSMENT_DATE);
     expect(result.isExcluded).toBe(false);
+    expect(result.reason).toBe(COMPREHENSIVE_EXCL.EMPLOYEE_NOT_LOW_PRICE);
   });
 });
 

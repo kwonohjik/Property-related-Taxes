@@ -1,0 +1,155 @@
+"use client";
+
+/**
+ * 종부령 §4① 사원용주택등 입력 칸 — 사원용 1호 · 미분양 3호 · 등록문화유산 8호 · 노인복지주택 12호.
+ * 묻는 조건은 `otherExclusionKind`·`asksUnsoldPermitProviso`(⑧ 차단·④ 전송과 같은 술어, lib/calc/comprehensive-other-exclusion.ts).
+ * 판정은 엔진 `lib/tax-engine/comprehensive-exclusion-other.ts` — 빈 칸은 「모름」=불성립이라 ⑧이 먼저 막는다.
+ */
+import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
+import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
+import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { DateField, YesNoField } from "@/components/calc/comprehensive/RentalExclusion8NaFields";
+import type { PropertyEntry } from "@/lib/stores/comprehensive-wizard-store";
+import { useComprehensiveWizardStore } from "@/lib/stores/comprehensive-wizard-store";
+import {
+  asksUnsoldPermitProviso,
+  employeePriceCapLabel,
+  employeeRelationLabel,
+  type OtherExclusionKind,
+} from "@/lib/calc/comprehensive-other-exclusion";
+
+type Update = (data: Partial<PropertyEntry>) => void;
+type Approval = "housing_act_15" | "building_act_11";
+const APPROVAL_OPTIONS: { value: Approval; label: string; testId: string }[] = [
+  { value: "housing_act_15", label: "사업계획승인 (주택법 §15)", testId: "comprehensive-unsold-approval-housing" },
+  { value: "building_act_11", label: "건축허가 (건축법 §11)", testId: "comprehensive-unsold-approval-building" },
+];
+
+function UnsoldFields({ property, onUpdate, assessmentYear }: { property: PropertyEntry; onUpdate: Update; assessmentYear: string }) {
+  return (
+    <ToneCard tone="slate" title="미분양주택 요건 (시행령 §4①3호 · 시행규칙 §4)" bodyClassName="space-y-3">
+      <p className="text-xs text-muted-foreground">
+        주택을 신축하여 판매하는 자가 건축하여 소유하는 미분양 주택입니다(수탁자 지위로 소유한 주택은 2026년분부터 포함). 주택분 재산세 납세의무가 최초로
+        성립한 날부터 5년이 지나면 제외됩니다 — 2025 과세기준일 현재 4년 이상 지났으면 6년, 5년 이상 지났으면 7년까지 늘어납니다(시행규칙 §4).
+      </p>
+      <div className="space-y-1.5">
+        <label className="block text-sm font-medium">
+          받은 승인·허가 <span className="text-destructive">*</span>
+        </label>
+        <RadioCardGroup<Approval>
+          name="comprehensive-unsold-approval"
+          data-testid="comprehensive-unsold-approval"
+          layout="inline"
+          tone="sky"
+          value={property.unsoldApprovalKind || ("" as Approval)}
+          onChange={(v) => onUpdate({ unsoldApprovalKind: v })}
+          options={APPROVAL_OPTIONS}
+        />
+      </div>
+      <YesNoField
+        label="과세기준일 현재 사업자등록을 함"
+        name="comprehensive-unsold-biz-reg"
+        value={property.unsoldBusinessRegistered}
+        onChange={(v) => onUpdate({ unsoldBusinessRegistered: v })}
+        yes="사업자등록 함"
+        no="사업자등록 안 함"
+      />
+      <YesNoField
+        label="그 자가 건축하여 소유하는 미분양 주택"
+        name="comprehensive-unsold-built-owned"
+        value={property.unsoldBuiltAndOwned}
+        onChange={(v) => onUpdate({ unsoldBuiltAndOwned: v })}
+        yes="건축하여 소유하는 미분양 주택"
+        no="아님"
+      />
+      <DateField
+        label="주택분 재산세 납세의무 최초 성립일"
+        testId="comprehensive-unsold-first-tax-date"
+        value={property.unsoldFirstPropertyTaxDate}
+        onChange={(v) => onUpdate({ unsoldFirstPropertyTaxDate: v })}
+        hint="주택분 재산세가 처음 부과된 해의 과세기준일(6월 1일)입니다. 2005.1.1. 이후여야 합니다."
+      />
+      {asksUnsoldPermitProviso(property, assessmentYear) && (
+        <YesNoField
+          label="주택법 §54에 따라 공급하지 않았고 타인이 1년 이상 거주한 주택"
+          name="comprehensive-unsold-permit-proviso"
+          value={property.unsoldOccupiedOver1yNotSupplied}
+          onChange={(v) => onUpdate({ unsoldOccupiedOver1yNotSupplied: v })}
+          yes="해당함(제외)"
+          no="해당하지 않음"
+        />
+      )}
+    </ToneCard>
+  );
+}
+
+function EmployeeFields({ property, onUpdate, assessmentYear }: { property: PropertyEntry; onUpdate: Update; assessmentYear: string }) {
+  return (
+    <ToneCard tone="slate" title="사원용 주택 요건 (시행령 §4①1호 · 시행규칙 §2의3)" bodyClassName="space-y-3">
+      <p className="text-xs text-muted-foreground">
+        사용자 소유 주택을 종업원에게 무상이나 저가로 제공하고, 국민주택규모(85㎡) 이하이거나 과세기준일 현재 공시가격이{" "}
+        {employeePriceCapLabel(assessmentYear)} 이하여야 합니다. 둘 중 하나만 충족하면 됩니다. 해당 연도 중 9개월 이상 제공하고 그 밖의 기간에 다른 용도로
+        쓰지 않았다면 과세기준일 현재 계속 제공한 것으로 봅니다(2025년분부터).
+      </p>
+      <ToggleCard
+        tone="violet"
+        title="과세기준일 현재 종업원에게 무상 또는 저가로 제공"
+        checked={property.isProvidedToEmployee}
+        onCheckedChange={(v) => onUpdate({ isProvidedToEmployee: v })}
+      />
+      <CurrencyInput
+        label="전세금·임대보증금 (월세는 1년 환산액 포함)"
+        value={property.employeeDeposit}
+        onChange={(v) => onUpdate({ employeeDeposit: v })}
+        hint="공시가격의 10% 이하여야 저가로 제공한 것입니다(시행규칙 §2의3). 무상이면 0원을 입력하세요."
+      />
+      <YesNoField
+        label={`제공받는 종업원이 제외 대상 — ${employeeRelationLabel(assessmentYear)}`}
+        name="comprehensive-employee-excluded-relation"
+        value={property.employeeExcludedRelation}
+        onChange={(v) => onUpdate({ employeeExcludedRelation: v })}
+        yes="제외 대상에 해당함"
+        no="해당하지 않음"
+      />
+    </ToneCard>
+  );
+}
+
+export function OtherExclusionFields({ property, kind, onUpdate }: { property: PropertyEntry; kind: OtherExclusionKind; onUpdate: Update }) {
+  const assessmentYear = useComprehensiveWizardStore((s) => s.formData.assessmentYear);
+  switch (kind) {
+    case "unsold":
+      return <UnsoldFields property={property} onUpdate={onUpdate} assessmentYear={assessmentYear} />;
+    case "employee":
+      return <EmployeeFields property={property} onUpdate={onUpdate} assessmentYear={assessmentYear} />;
+    case "heritage":
+      return (
+        <ToneCard tone="slate" title="등록문화유산 주택 요건 (시행령 §4①8호)" bodyClassName="space-y-3">
+          <YesNoField
+            label="등록문화유산(옛 등록문화재)으로 등록된 주택"
+            name="comprehensive-heritage-registered"
+            value={property.heritageRegistered}
+            onChange={(v) => onUpdate({ heritageRegistered: v })}
+            yes="등록된 주택"
+            no="아님"
+          />
+        </ToneCard>
+      );
+    case "senior":
+      return (
+        <ToneCard tone="slate" title="노인복지주택 요건 (시행령 §4①12호)" bodyClassName="space-y-3">
+          <YesNoField
+            label="노인복지법 §33②에 따라 노인복지주택을 설치한 자가 소유한 그 주택"
+            name="comprehensive-senior-installer"
+            value={property.seniorHousingInstaller}
+            onChange={(v) => onUpdate({ seniorHousingInstaller: v })}
+            yes="설치한 자가 소유함"
+            no="아님"
+          />
+        </ToneCard>
+      );
+    default:
+      return null;
+  }
+}

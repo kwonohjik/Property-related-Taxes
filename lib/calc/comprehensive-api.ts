@@ -25,6 +25,9 @@ import { rental459hoApiFields } from "./comprehensive-rental-459ho";
 import { validate459hoInputs } from "./comprehensive-rental-459ho";
 import { rentIncreaseLimitApplies } from "@/lib/tax-engine/comprehensive-exclusion";
 import { asksThirtyPlusUnits } from "./comprehensive-rental-price-basis";
+import { otherExclusionApiFields } from "./comprehensive-other-exclusion";
+import { otherExclusionKind } from "./comprehensive-other-exclusion";
+import { validateOtherExclusionInputs } from "./comprehensive-other-exclusion";
 import { asksBusinessRegistrationField } from "./comprehensive-rental-business-reg";
 import { businessRegistrationRequiredMessage } from "./comprehensive-rental-business-reg";
 import { isVacantEntry, rentalVacancyApiFields, validateVacancyInputs } from "./comprehensive-rental-vacancy";
@@ -115,6 +118,11 @@ export function validateRequiredExclusionAndLandInputs(formData: ComprehensiveFo
   for (const [i, p] of formData.properties.entries()) {
     if (RETIRED_EXCLUSION_TYPES.has(p.exclusionType)) {
       return `주택 ${i + 1}: 합산배제 유형을 다시 고르세요 — 공공지원민간임대는 건설(시행령 §3①7호)과 매입(§3①8호)으로 나뉩니다.`;
+    }
+    if (otherExclusionKind(p.exclusionType)) {
+      const otherError = validateOtherExclusionInputs(p, `주택 ${i + 1}`, formData.assessmentYear);
+      if (otherError) return otherError;
+      continue;
     }
     if (!RENTAL_TYPES.has(p.exclusionType)) continue;
     const label = `주택 ${i + 1}`;
@@ -318,11 +326,8 @@ export function isRentalExclusionType(exclusionType: string): boolean {
 const RETIRED_EXCLUSION_TYPES = new Set(["public_support_rental"]);
 
 // 기타 합산배제 유형 (otherInfo 필드 구성에 사용)
-const OTHER_INFO_TYPES = new Set([
-  "unsold_housing",
-  "daycare_housing",
-  "employee_housing",
-]);
+// 유형 → 묻는 칸의 단일 소스는 comprehensive-other-exclusion.ts(`otherExclusionKind`). 종전엔 3종만 보내 나머지 4종은 otherInfo가 없어
+// 요건을 갖췄다고 답해도 늘 「합산배제 미신청」으로 나왔다.
 
 // store의 exclusionType → validator의 registrationType 매핑
 // (임대주택 합산배제 신청 시 UI 선택값을 API 검증 스키마 값으로 변환)
@@ -487,20 +492,9 @@ export async function callComprehensiveApi(
       };
     }
 
-    // 기타 합산배제 상세
-    if (OTHER_INFO_TYPES.has(p.exclusionType)) {
-      return {
-        ...base,
-        otherInfo: {
-          recruitmentNoticeDate: p.recruitmentNoticeDate || undefined,
-          acquisitionDate: p.acquisitionDate || undefined,
-          isFirstSale: p.isFirstSale,
-          hasDaycarePermit: p.hasDaycarePermit,
-          isActuallyUsedAsDaycare: p.isActuallyUsedAsDaycare,
-          isProvidedToEmployee: p.isProvidedToEmployee,
-          rentalFeeRate: p.rentalFeeRate ? parseFloat(p.rentalFeeRate) / 100 : undefined,
-        },
-      };
+    // 기타 합산배제 상세 (시행령 §4)
+    if (otherExclusionKind(p.exclusionType)) {
+      return { ...base, otherInfo: otherExclusionApiFields(p, formData.assessmentYear) };
     }
 
     return base;

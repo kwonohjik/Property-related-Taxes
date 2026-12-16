@@ -1,0 +1,124 @@
+/**
+ * 종부령 §4① 사원용주택등(기타 합산배제) 화면 파이프라인의 단일 소스 — 어떤 유형이 어떤 칸을 묻는가.
+ * ⑤ 칸 표시(ExclusionInfoInput) · ⑧ 차단(`validateOtherExclusionInputs`) · ④ 전송(`otherExclusionApiFields`)이 모두 `otherExclusionKind`를 쓴다.
+ * 판정은 엔진 `lib/tax-engine/comprehensive-exclusion-other.ts`(사원용 1호·미분양 3호·등록문화유산 8호·노인복지 12호)와
+ * `validateOtherExclusion`(어린이집 4호). 빈 칸은 ⑧이 막는다(엔진은 「모름」=불성립 + 확인 필요).
+ */
+import type { PropertyEntry } from "@/lib/stores/comprehensive-wizard-store";
+import { parseAmount } from "@/lib/calc/number-parse";
+import { employeeHousingPriceCap } from "@/lib/tax-engine/comprehensive-exclusion-other";
+import { unsoldPermitProvisoApplies } from "@/lib/tax-engine/comprehensive-exclusion-other";
+
+export type OtherExclusionKind = "unsold" | "daycare" | "employee" | "heritage" | "senior" | "repealed";
+
+const KIND_BY_TYPE: Record<string, OtherExclusionKind> = {
+  unsold_housing: "unsold",
+  developer_unsold: "unsold", // 같은 §4①3호 — 기존 저장값 호환(화면 선택지에서는 뺐다)
+  daycare_housing: "daycare",
+  employee_housing: "employee",
+  cultural_heritage: "heritage",
+  senior_welfare: "senior",
+  religious: "repealed", // §4①6호 2012.2.2. 삭제 — 기존 저장값 호환(화면 선택지에서는 뺐다)
+};
+
+/** 이 합산배제 유형이 §4 기타 유형인가. 아니면 null. */
+export function otherExclusionKind(exclusionType: string): OtherExclusionKind | null {
+  return KIND_BY_TYPE[exclusionType] ?? null;
+}
+
+const HEADER_BY_KIND: Record<OtherExclusionKind, string> = {
+  unsold: "미분양주택 합산배제",
+  daycare: "가정어린이집 합산배제",
+  employee: "사원용 주택 합산배제",
+  heritage: "등록문화유산 주택 합산배제",
+  senior: "노인복지주택 합산배제",
+  repealed: "합산배제",
+};
+
+/** 카드 머리글 — §4 기타 유형이 아니면 null */
+export function otherExclusionLabel(exclusionType: string): string | null {
+  const kind = otherExclusionKind(exclusionType);
+  return kind ? HEADER_BY_KIND[kind] : null;
+}
+
+/** 해당 과세연도 6월 1일(UTC 자정) — 엔진이 보는 과세기준일과 같다 */
+export function assessmentDateOf(assessmentYear: string): Date {
+  return new Date(Date.UTC(Number(assessmentYear), 5, 1));
+}
+
+/** 2021~2022 과세기준일 · 건축허가자에게만 묻는 단서 칸(영 §4①3호 · 규칙 §4 2호 — 2022.7.27. 전 시행본) */
+export function asksUnsoldPermitProviso(p: PropertyEntry, assessmentYear: string): boolean {
+  return p.unsoldApprovalKind === "building_act_11" && unsoldPermitProvisoApplies(assessmentDateOf(assessmentYear));
+}
+
+/** 사원용 주택 공시가격 상한 안내(「6억원」) — 엔진과 같은 함수 */
+export function employeePriceCapLabel(assessmentYear: string): string {
+  return `${employeeHousingPriceCap(assessmentDateOf(assessmentYear)) / 100_000_000}억원`;
+}
+
+/** 단서 — 제외 대상 종업원. 법인 사용자 쪽은 2026 과세기준일 시행본부터 「주주 또는 출자자인 임원(소액주주등 제외)」(2025는 과점주주) */
+export function employeeRelationLabel(assessmentYear: string): string {
+  const corp = Number(assessmentYear) >= 2026 ? "해당 법인의 주주 또는 출자자인 임원(소액주주등은 제외)" : "「국세기본법」 §39 2호의 과점주주";
+  return `개인 사용자와 「국세기본법 시행령」 §1의2 친족관계에 있는 사람, 또는 법인 사용자의 ${corp}`;
+}
+
+type Tri = "" | "yes" | "no";
+const tri = (v: Tri | undefined): boolean | undefined => (v === "yes" ? true : v === "no" ? false : undefined);
+
+/** ④ otherInfo 본문 — 유형에 맞는 칸만 값을 싣는다(빈 칸은 undefined=엔진 「모름」) */
+export function otherExclusionApiFields(p: PropertyEntry, assessmentYear: string): Record<string, unknown> {
+  const kind = otherExclusionKind(p.exclusionType);
+  return {
+    ...(kind === "unsold"
+      ? {
+          unsoldApprovalKind: p.unsoldApprovalKind || undefined,
+          unsoldBusinessRegistered: tri(p.unsoldBusinessRegistered),
+          unsoldBuiltAndOwned: tri(p.unsoldBuiltAndOwned),
+          unsoldFirstPropertyTaxDate: p.unsoldFirstPropertyTaxDate || undefined,
+          unsoldOccupiedOver1yNotSupplied: asksUnsoldPermitProviso(p, assessmentYear)
+            ? tri(p.unsoldOccupiedOver1yNotSupplied)
+            : undefined,
+        }
+      : {}),
+    ...(kind === "daycare"
+      ? { hasDaycarePermit: p.hasDaycarePermit, isActuallyUsedAsDaycare: p.isActuallyUsedAsDaycare }
+      : {}),
+    ...(kind === "employee"
+      ? {
+          isProvidedToEmployee: p.isProvidedToEmployee,
+          employeeDepositWon: p.employeeDeposit.trim() === "" ? undefined : parseAmount(p.employeeDeposit),
+          employeeExcludedRelation: tri(p.employeeExcludedRelation),
+        }
+      : {}),
+    ...(kind === "heritage" ? { heritageRegistered: tri(p.heritageRegistered) } : {}),
+    ...(kind === "senior" ? { seniorHousingInstaller: tri(p.seniorHousingInstaller) } : {}),
+  };
+}
+
+/**
+ * ⑧ 필수 칸 — 비우면 엔진이 「모름」=불성립으로 보므로 화면에서 먼저 입력하게 한다(⑤가 보이는 칸과 같은 술어).
+ * 어린이집(4호)은 이번 범위 밖이라 종전 검증(없음)을 유지한다.
+ */
+export function validateOtherExclusionInputs(p: PropertyEntry, label: string, assessmentYear: string): string | null {
+  switch (otherExclusionKind(p.exclusionType)) {
+    case "unsold":
+      if (!p.unsoldApprovalKind) return `${label}: 미분양주택은 사업계획승인(주택법 §15)과 건축허가(건축법 §11) 중 어느 쪽인지 고르세요 (종합부동산세법 시행령 §4①3호).`;
+      if (!p.unsoldBusinessRegistered) return `${label}: 미분양주택은 과세기준일 현재 사업자등록 여부를 고르세요 (종합부동산세법 시행령 §4①3호).`;
+      if (!p.unsoldBuiltAndOwned) return `${label}: 미분양주택은 그 자가 건축하여 소유하는 미분양 주택인지 고르세요 (종합부동산세법 시행규칙 §4).`;
+      if (!p.unsoldFirstPropertyTaxDate) return `${label}: 미분양주택은 주택분 재산세 납세의무가 최초로 성립한 날을 입력하세요 (종합부동산세법 시행규칙 §4).`;
+      if (asksUnsoldPermitProviso(p, assessmentYear) && !p.unsoldOccupiedOver1yNotSupplied) {
+        return `${label}: 2021~2022년분 건축허가자 주택은 주택법 §54 비공급·타인 거주 1년 이상 여부를 고르세요 (종합부동산세법 시행규칙 §4).`;
+      }
+      return null;
+    case "employee":
+      if (p.employeeDeposit.trim() === "") return `${label}: 사원용 주택은 전세금·임대보증금(월세는 1년 환산액 포함)을 입력하세요 — 없으면 0원 (종합부동산세법 시행규칙 §2의3).`;
+      if (!p.employeeExcludedRelation) return `${label}: 사원용 주택은 제공받는 종업원이 제외 대상(친족·과점주주 등)인지 고르세요 (종합부동산세법 시행령 §4①1호 단서).`;
+      return null;
+    case "heritage":
+      return p.heritageRegistered ? null : `${label}: 등록문화유산 등록 여부를 고르세요 (종합부동산세법 시행령 §4①8호).`;
+    case "senior":
+      return p.seniorHousingInstaller ? null : `${label}: 노인복지주택 설치자 소유 여부를 고르세요 (종합부동산세법 시행령 §4①12호).`;
+    default:
+      return null;
+  }
+}

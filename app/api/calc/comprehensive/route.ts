@@ -48,7 +48,7 @@ function parseDate(dateStr: string): Date {
  *
  * Zod 스키마는 날짜를 string으로 받고, 엔진은 Date 객체를 요구함.
  * RentalExclusionInput의 rentalRegistrationDate, rentalStartDate,
- * OtherExclusionInput의 recruitmentNoticeDate, acquisitionDate를 변환.
+ * OtherExclusionInput의 unsoldFirstPropertyTaxDate를 변환.
  */
 function toEngineInput(
   schema: ComprehensiveTaxInputSchema,
@@ -105,11 +105,8 @@ function toEngineInput(
     const otherInfo: OtherExclusionInput | undefined = p.otherInfo
       ? {
           ...p.otherInfo,
-          recruitmentNoticeDate: p.otherInfo.recruitmentNoticeDate
-            ? parseDate(p.otherInfo.recruitmentNoticeDate)
-            : undefined,
-          acquisitionDate: p.otherInfo.acquisitionDate
-            ? parseDate(p.otherInfo.acquisitionDate)
+          unsoldFirstPropertyTaxDate: p.otherInfo.unsoldFirstPropertyTaxDate
+            ? parseDate(p.otherInfo.unsoldFirstPropertyTaxDate)
             : undefined,
         }
       : undefined;

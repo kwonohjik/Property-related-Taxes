@@ -5,10 +5,9 @@
  *
  * 합산배제 유형에 따라 해당하는 입력 필드만 표시:
  * - 임대주택 (private_xxx/public_xxx): 등록일, 임대개시일, 임대료 등
- * - 미분양주택 (unsold_housing): 모집공고일, 취득일, 최초매각 여부
- * - 가정어린이집 (daycare_housing): 인가증, 실사용 여부
- * - 사원용 주택 (employee_housing): 임대료율
- * - 기타 (cultural_heritage, religious, senior_welfare, developer_unsold): 별도 정보 불필요
+ * - 미분양주택 (unsold_housing, §4①3호) · 사원용 주택 (employee_housing, §4①1호) · 등록문화유산(§4①8호) · 노인복지주택(§4①12호):
+ *   `OtherExclusionFields` (묻는 칸은 lib/calc/comprehensive-other-exclusion.ts 단일 소스)
+ * - 어린이집용 주택 (daycare_housing, §4①4호): 인가증, 실사용 여부
  *
  * 종합부동산세법 시행령 §3·§4 기반
  */
@@ -39,6 +38,9 @@ import { ho459 } from "@/lib/calc/comprehensive-rental-459ho";
 import { isOwnedRentalType } from "@/lib/calc/comprehensive-rental-459ho";
 import { priceRegistrationType } from "@/lib/calc/comprehensive-rental-459ho";
 import { asksRegistrationRevokedDate } from "@/lib/calc/comprehensive-rental-459ho";
+import { OtherExclusionFields } from "@/components/calc/comprehensive/OtherExclusionFields";
+import { otherExclusionKind } from "@/lib/calc/comprehensive-other-exclusion";
+import { otherExclusionLabel } from "@/lib/calc/comprehensive-other-exclusion";
 import { RentalExclusionMultiFamilyFields } from "@/components/calc/comprehensive/RentalExclusionMultiFamilyFields";
 import { deemedMultiFamilyApplies } from "@/lib/calc/comprehensive-rental-multifamily";
 import { DEEMED_BUSINESS_REG_HINT } from "@/lib/calc/comprehensive-rental-multifamily";
@@ -80,14 +82,6 @@ const RENTAL_EXCLUSION_TYPES = new Set([
   "vacant_construction_rental",
   "reit_purchase_rental",
   "public_conversion_pending_rental",
-]);
-
-// 기타 합산배제 (별도 상세정보 불필요)
-const OTHER_AUTO_EXCLUSION_TYPES = new Set([
-  "developer_unsold",
-  "cultural_heritage",
-  "religious",
-  "senior_welfare",
 ]);
 
 // ============================================================
@@ -370,54 +364,6 @@ function RentalExclusionDetail({
 }
 
 // ============================================================
-// 미분양주택 상세 입력
-// ============================================================
-
-function UnsoldHousingDetail({
-  property,
-  onUpdate,
-}: {
-  property: PropertyEntry;
-  onUpdate: (data: Partial<PropertyEntry>) => void;
-}) {
-  return (
-    <div className="space-y-4">
-      {/* 최초 매각 여부 */}
-      <ToggleCard
-        tone="violet"
-        title="최초 매각"
-        description="주택건설사업자로부터 직접 취득"
-        checked={property.isFirstSale}
-        onCheckedChange={(v) => onUpdate({ isFirstSale: v })}
-      />
-
-      {/* 입주자 모집공고일 */}
-      <div className="space-y-1.5">
-        <label className="block text-sm font-medium">입주자 모집공고일</label>
-        <DateInput
-          value={property.recruitmentNoticeDate}
-          onChange={(v) => onUpdate({ recruitmentNoticeDate: v })}
-        />
-      </div>
-
-      {/* 취득일 */}
-      <div className="space-y-1.5">
-        <label className="block text-sm font-medium">
-          취득일 <span className="text-destructive">*</span>
-        </label>
-        <DateInput
-          value={property.acquisitionDate}
-          onChange={(v) => onUpdate({ acquisitionDate: v })}
-        />
-        <p className="text-xs text-muted-foreground">
-          취득일로부터 5년 이내에만 합산배제 적용 (시행령 §4①1호)
-        </p>
-      </div>
-    </div>
-  );
-}
-
-// ============================================================
 // 가정어린이집 상세 입력
 // ============================================================
 
@@ -457,61 +403,6 @@ function DaycareHousingDetail({
 }
 
 // ============================================================
-// 사원용 주택 상세 입력
-// ============================================================
-
-function EmployeeHousingDetail({
-  property,
-  onUpdate,
-}: {
-  property: PropertyEntry;
-  onUpdate: (data: Partial<PropertyEntry>) => void;
-}) {
-  const feeRate = parseFloat(property.rentalFeeRate || "0");
-  const isRateExceeded = feeRate > 0.5;
-
-  return (
-    <div className="space-y-4">
-      <ToggleCard
-        tone="violet"
-        title="종업원에게 무상 또는 저가로 제공"
-        checked={property.isProvidedToEmployee}
-        onCheckedChange={(v) => onUpdate({ isProvidedToEmployee: v })}
-      />
-
-      <div className="space-y-1.5">
-        <label className="block text-sm font-medium">
-          임대료율 (시세 대비 %) <span className="text-destructive">*</span>
-        </label>
-        <div className="relative">
-          <input
-            type="text"
-            inputMode="decimal"
-            value={property.rentalFeeRate}
-            onChange={(e) =>
-              onUpdate({ rentalFeeRate: e.target.value.replace(/[^0-9.]/g, "") })
-            }
-            placeholder="0"
-            className="w-full rounded-md border border-input bg-background px-3 py-2 pr-8 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-          <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
-            %
-          </span>
-        </div>
-        <p className="text-xs text-muted-foreground">
-          시세 대비 임대료율. 50% 이하여야 합산배제 적용 (시행령 §4①3호)
-        </p>
-        {isRateExceeded && (
-          <p className="text-xs text-destructive">
-            ⚠ 임대료율이 50%를 초과하여 합산배제 요건을 충족하지 못합니다.
-          </p>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// ============================================================
 // 메인 컴포넌트
 // ============================================================
 
@@ -520,37 +411,12 @@ export function ExclusionInfoInput({ index, property, onUpdate }: Props) {
 
   // 합산배제 미신청 — 이 컴포넌트 표시 안 함
   if (exclusionType === "none") return null;
-
-  // 자동 인정 유형 (추가 정보 불필요)
-  if (OTHER_AUTO_EXCLUSION_TYPES.has(exclusionType)) {
-    const labels: Record<string, string> = {
-      developer_unsold: "주택건설사업자 미분양주택",
-      cultural_heritage: "문화재 주택",
-      religious: "종교단체 소유 주택",
-      senior_welfare: "노인복지주택",
-    };
-    return (
-      <div className="rounded-lg border bg-blue-50/50 border-blue-200 p-4 dark:bg-blue-950/40">
-        <p className="text-sm text-blue-800 dark:text-blue-200">
-          <span className="font-medium">주택 {index + 1}</span> — {labels[exclusionType] ?? exclusionType}
-        </p>
-        <p className="mt-1 text-xs text-blue-700 dark:text-blue-400">
-          해당 유형은 별도 요건 정보 입력 없이 합산배제가 신청됩니다.
-        </p>
-      </div>
-    );
-  }
+  const otherKind = otherExclusionKind(exclusionType);
 
   const exclusionLabel =
     RENTAL_EXCLUSION_TYPES.has(exclusionType)
       ? "임대주택 합산배제"
-      : exclusionType === "unsold_housing"
-      ? "미분양주택 합산배제"
-      : exclusionType === "daycare_housing"
-      ? "가정어린이집 합산배제"
-      : exclusionType === "employee_housing"
-      ? "사원용 주택 합산배제"
-      : "합산배제";
+      : otherExclusionLabel(exclusionType) ?? "합산배제";
 
   return (
     <div className="rounded-lg border p-4 space-y-4">
@@ -568,14 +434,11 @@ export function ExclusionInfoInput({ index, property, onUpdate }: Props) {
       {RENTAL_EXCLUSION_TYPES.has(exclusionType) && (
         <RentalExclusionDetail property={property} onUpdate={onUpdate} />
       )}
-      {exclusionType === "unsold_housing" && (
-        <UnsoldHousingDetail property={property} onUpdate={onUpdate} />
+      {otherKind && otherKind !== "daycare" && (
+        <OtherExclusionFields property={property} kind={otherKind} onUpdate={onUpdate} />
       )}
-      {exclusionType === "daycare_housing" && (
+      {otherKind === "daycare" && (
         <DaycareHousingDetail property={property} onUpdate={onUpdate} />
-      )}
-      {exclusionType === "employee_housing" && (
-        <EmployeeHousingDetail property={property} onUpdate={onUpdate} />
       )}
 
       {/* 신고 기간 안내 */}
