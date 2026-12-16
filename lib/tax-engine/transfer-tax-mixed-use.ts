@@ -81,6 +81,7 @@ import { mixedUseExtensionLandNotice } from "./house-extension-land";
 import { mixedCommercialLandUnjudgedNotice, mixedWholeBuildingLandBasisNotice } from "./transfer-tax-mixed-use-nbl-notices";
 import { carveCommercialLandForUnit, mixedUnitGuWholeBuildingNotice } from "./transfer-tax-mixed-use-nbl-unit";
 import { mixedOh17DongNotices, resolveMixedNblBasis } from "./transfer-tax-mixed-use-nbl-basis";
+import { resolveMixedCommercialSite, mixedCommercialSiteNotice } from "./transfer-tax-mixed-use-commercial-site";
 
 // ──────────────────────────────────────────
 // 메인 함수
@@ -495,7 +496,13 @@ function calcMixedUseCore(
     : undefined;
   // §106②2호(1구) — 비과세가 아니므로 상가 건물·잔여 토지는 그대로 과세하고 상가 토지분의 배율 초과 몫만 비사업용 토지로 옮긴다(`exemptCommercialPartAsHouse`와 다르다).
   const unitCarve = nblUnitWhole ? carveCommercialLandForUnit(commercialGainSplit, excessResult.nonBizRatio, isUnregistered) : undefined;
-  const commercialPart = commercialAsHouse?.part ?? unitCarve?.part ?? splitCommercialPart;
+  // 상가 부수토지가 «건축물 부속토지»로 남는 경로(1동 · 주거 < 50% 1구 · 단서) — 건축물 바닥면적 × §101② 배율 초과 몫을 비사업용으로 옮긴다(입력이 있을 때만 · 계획서 PR-A1).
+  const nblRate = resolveMixedNblRate(asset, transferDate); // NBL2611-C5 — 수용 의제·유예도 같은 자리에서(가산율 0 + deemedBusiness)
+  const siteJudgement = resolveMixedCommercialSite(asset, derived.commercialLandArea, nblUnitWhole, wholeBuildingDeemedHouse, nblRate);
+  const siteCarve = siteJudgement.site && siteJudgement.site.nonBizRatio > 0
+    ? carveCommercialLandForUnit(commercialGainSplit, siteJudgement.site.nonBizRatio, isUnregistered)
+    : undefined;
+  const commercialPart = commercialAsHouse?.part ?? unitCarve?.part ?? siteCarve?.part ?? splitCommercialPart;
   if (housingPart.extensionLandPart) {
     warnings.push(mixedUseExtensionLandNotice({ area: housingPart.extensionLandPart, housingGain: housingPart.extensionLandPart.gain, commercialGain: commercialAsHouse?.part.extensionLandGain }));
   }
@@ -514,7 +521,9 @@ function calcMixedUseCore(
     ? (excessResult.excessArea > 0 ? mixedWholeBuildingLandBasisNotice(excessResult.multiplier) : undefined)
     : nblUnitWhole
       ? mixedUnitGuWholeBuildingNotice(excessResult.multiplier, asset.residentialFloorArea, asset.nonResidentialFloorArea)
-      : mixedCommercialLandUnjudgedNotice(derived.commercialLandArea);
+      : siteJudgement.site
+        ? mixedCommercialSiteNotice(siteJudgement.site.echo)
+        : (siteJudgement.notice ?? mixedCommercialLandUnjudgedNotice(derived.commercialLandArea));
   if (landNotice) warnings.push(landNotice);
 
   steps.push(buildHousingStep(housingPart, apportionment));
@@ -522,15 +531,15 @@ function calcMixedUseCore(
 
   // STEP 8: 비사업용토지 부분 (배율초과 시)
   // NBL2611-V4-HS01 — 위기취득(2009.3.16.~2012.12.31. 토지 취득)이면 +10%p 가산 배제(부칙 제9270호 §14①) · V10-BX09 — 한도 비교 대상 echo.
-  const nblRate = resolveMixedNblRate(asset, transferDate); // NBL2611-C5 — 수용 의제·유예도 같은 자리에서(가산율 0 + deemedBusiness)
   const nonBusinessLandPart = buildNonBusinessPart(
     housingPart,
     nblBasis.nblExcess,
     housingGainSplit.landHoldingYears,
     isUnregistered,
     {
-      additionalTransferredGain: commercialAsHouse?.nonBusinessTransferredGain ?? unitCarve?.carvedGain ?? 0,
+      additionalTransferredGain: commercialAsHouse?.nonBusinessTransferredGain ?? unitCarve?.carvedGain ?? siteCarve?.carvedGain ?? 0,
       rate: nblRate,
+      ...(siteCarve && siteJudgement.site ? { commercialSite: { ...siteJudgement.site.echo, carvedGain: siteCarve.carvedGain } } : {}),
       excessBasis: oh17Dong && nblBasis.nblExcess !== excessResult
         ? { landArea: derived.residentialLandArea, footprintArea: derived.residentialFootprintArea, wholeBuildingDeemedHouse: false, basis: "unit_dong_106_2" }
         : wholeBuildingDeemedHouse

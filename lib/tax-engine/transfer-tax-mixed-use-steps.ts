@@ -333,9 +333,26 @@ export function buildNonBusinessStep(
     title: "비사업용토지 부분 (주택부수토지 배율초과)",
     legalBasis: MIXED_USE.LAND_RATIO,
     values: [
-      { label: basis.landLabel, value: `${basis.land.toFixed(2)} ㎡` },
-      { label: `적용 배율 (${excess.multiplier}배) × ${basis.footprintLabel}`, value: `${(basis.footprint * excess.multiplier).toFixed(2)} ㎡` },
-      { label: "배율초과 면적", value: `${nb.excessArea.toFixed(2)} ㎡` },
+      ...(nb.excessArea > 0
+        ? [
+            { label: basis.landLabel, value: `${basis.land.toFixed(2)} ㎡` },
+            { label: `적용 배율 (${excess.multiplier}배) × ${basis.footprintLabel}`, value: `${(basis.footprint * excess.multiplier).toFixed(2)} ㎡` },
+            { label: "배율초과 면적", value: `${nb.excessArea.toFixed(2)} ㎡` },
+          ]
+        : []),
+      // 상가 부수토지(건축물 부속토지) — 「지방세법 시행령」 §101①2호: 건축물 바닥면적 × 용도지역별 적용배율을 넘는 몫
+      ...(nb.commercialSite
+        ? nb.commercialSite.unapprovedBuilding
+          ? [
+              { label: "상가 부수토지 면적", value: `${nb.commercialSite.landArea.toFixed(2)} ㎡` },
+              { label: "허가·사용승인 미이행 건축물 — 상가 부수토지 전부를 비사업용 토지로 봄", value: `${nb.commercialSite.excessArea.toFixed(2)} ㎡` },
+            ]
+          : [
+              { label: "상가 몫 건축물 바닥면적 (건물 전체 바닥면적을 연면적 비율로 안분)", value: `${nb.commercialSite.allocatedBaseArea.toFixed(2)} ㎡` },
+              { label: `적용 배율 (${nb.commercialSite.multiplier}배) × 상가 몫 바닥면적 = 인정 기준면적`, value: `${nb.commercialSite.allowedLandArea.toFixed(2)} ㎡` },
+              { label: `상가 부수토지 면적 ${nb.commercialSite.landArea.toFixed(2)} ㎡ 중 기준면적 초과`, value: `${nb.commercialSite.excessArea.toFixed(2)} ㎡` },
+            ]
+        : []),
       { label: "비사업용 양도차익", value: nb.transferGain },
       { label: `장기보유공제 (표1, ${(nb.longTermDeductionRate * 100).toFixed(0)}%)`, value: nb.longTermDeductionAmount },
       {

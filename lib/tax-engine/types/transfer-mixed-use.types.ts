@@ -239,6 +239,15 @@ export interface MixedUseAssetInput extends MixedUseSaleSplitFields {
    */
   buildingUnit?: "dong" | "gu";
 
+  /**
+   * 건물 전체의 **바닥면적**(㎡) — 상가 부수토지의 비사업용 판정용(「지방세법 시행령」 §101①2호 · 건축법 시행령 §119①3호: 지하층을 포함한 각 층의 바닥면적 중 가장 넓은 것).
+   * 정착면적(`buildingFootprintArea` = 건축면적)·연면적과 다른 값이다(서면-2018-부동산-3849). 상가 몫은 연면적 비율로 안분한다(「소득세법 시행령」 §168의11⑥1호 — 정면 해석례 없음, 확인 필요).
+   * 미제공이면 판정하지 않는다(종전 — 「확인 필요」 고지). 판정 경로 = 1구(주거 ≥ 비주거)·OH-17이 아닌 경로. 계획서 `mixed-use-commercial-land-nbl-and-surcharge.plan.md` §4.
+   */
+  commercialBuildingBaseArea?: number;
+  /** 허가·사용승인을 받지 않은 건축물 — 부속토지는 별도합산 대상이 아니라 상가 부수토지 전부가 비사업용이다(「지방세법 시행령」 §101① 단서). 바닥면적을 읽지 않는다. */
+  commercialUnapprovedBuilding?: boolean;
+
   /** 수도권 여부 — 배율 판정용 (미제공 시 true로 보수 처리) */
   isMetropolitanArea?: boolean;
   /** 도시지역 용도지역 — 배율 판정용 (non-business-land ZoneType과 동일) */
@@ -1050,6 +1059,24 @@ export interface MixedUseNonBusinessLandPart {
   };
   /** OH-17 — 상가 부수토지분 양도차익 중 이 파트로 옮긴 몫(`transferGain`에 이미 포함). OH-17이 아니면 없다. */
   commercialLandTransferredGain?: number;
+  /**
+   * 상가 부수토지의 기준면적 판정 echo(「지방세법 시행령」 §101①2호 — 계획서 `mixed-use-commercial-land-nbl-and-surcharge.plan.md` §4). 상가 몫이 옮겨 온 경우에만 있다.
+   * `transferGain`에는 `carvedGain`이 이미 포함돼 있다. 주택 배율 초과분이 없어도(`excessArea` 0) 이 판정만으로 파트가 생길 수 있다.
+   */
+  commercialSite?: {
+    /** 입력한 건물 전체 바닥면적 · 상가 몫으로 안분한 바닥면적(연면적비) · 상가 토지분 면적 */
+    buildingBaseArea: number;
+    allocatedBaseArea: number;
+    landArea: number;
+    /** §101② 적용 배율(허가·사용승인 미이행이면 0) · 인정 기준면적 = 안분 바닥면적 × 배율 */
+    multiplier: number;
+    allowedLandArea: number;
+    excessArea: number;
+    nonBusinessRatio: number;
+    unapprovedBuilding: boolean;
+    /** 상가 토지분 양도차익 중 이 파트로 옮긴 몫 */
+    carvedGain: number;
+  };
 }
 
 /** 합산 세액 */

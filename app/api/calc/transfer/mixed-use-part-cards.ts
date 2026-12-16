@@ -206,9 +206,11 @@ export function buildMixedUsePartCards(
    * 비사업용 토지(+10%p)가 아니다(엔진 `exemptCommercialPartAsHouse`의 `excessAsOrdinary` — `limitExcessTaxableLandGain` echo).
    */
   const limitExcessCard = cp.limitExcessTaxableLandGain !== undefined;
-  const cnbGain = carveCommercialLand ? Math.floor(cp.landTransferGain * ratio) : 0; // 토지 차손이면 배율 초과 몫도 차손(엔진 `exemptCommercialPartAsHouse`·`carveCommercialLandForUnit`과 같은 값)
-  const cnblA = carveCommercialLand ? Math.floor(cp.landAcqPrice * ratio) : 0;
-  const cnblE = carveCommercialLand ? Math.floor(cp.landAppraisalDed * ratio) : 0;
+  // 상가 부수토지의 기준면적 판정(`nb.commercialSite` — 「지방세법 시행령」 §101①2호)은 비율이 주택분과 다르다 — 엔진이 옮긴 비율을 그대로 쓴다.
+  const commercialRatio = nb?.commercialSite?.nonBusinessRatio ?? ratio;
+  const cnbGain = carveCommercialLand ? Math.floor(cp.landTransferGain * commercialRatio) : 0; // 토지 차손이면 배율 초과 몫도 차손(엔진 `exemptCommercialPartAsHouse`·`carveCommercialLandForUnit`과 같은 값)
+  const cnblA = carveCommercialLand ? Math.floor(cp.landAcqPrice * commercialRatio) : 0;
+  const cnblE = carveCommercialLand ? Math.floor(cp.landAppraisalDed * commercialRatio) : 0;
   const cnblT = cnbGain !== 0 || cnblA > 0 || cnblE > 0 ? cnbGain + cnblA + cnblE : 0;
 
   /**

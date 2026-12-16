@@ -65,9 +65,11 @@ export function buildNonBusinessPart(
     rate?: MixedNblRate;
     /** 결과 산식 표시용 한도 비교 대상(NBL2611-V10-BX09) — 값에는 영향이 없다. */
     excessBasis?: NonNullable<MixedUseNonBusinessLandPart["excessBasis"]>;
+    /** 상가 부수토지의 기준면적 판정 echo(옮긴 몫 = `additionalTransferredGain`) — 주택 배율 초과분이 없어도 이 판정만으로 파트가 생긴다. */
+    commercialSite?: NonNullable<MixedUseNonBusinessLandPart["commercialSite"]>;
   } = {},
 ): MixedUseNonBusinessLandPart | null {
-  if (excessResult.excessArea <= 0) return null;
+  if (excessResult.excessArea <= 0 && !opts.commercialSite) return null;
 
   const additionalTransferredGain = opts.additionalTransferredGain ?? 0;
   const rate = opts.rate ?? { additionalRate: MIXED_NBL_ADDITIONAL_RATE };
@@ -86,6 +88,7 @@ export function buildNonBusinessPart(
     ...(rate.surchargeExcludedBy ? { surchargeExcludedBy: rate.surchargeExcludedBy } : {}),
     ...(rate.deemedBusiness ? { deemedBusiness: rate.deemedBusiness } : {}),
     ...(opts.excessBasis ? { excessBasis: opts.excessBasis } : {}),
+    ...(opts.commercialSite ? { commercialSite: opts.commercialSite } : {}),
     ...(opts.excessBasis?.wholeBuildingDeemedHouse || opts.excessBasis?.basis === "unit_gu_106_2" ? { commercialLandTransferredGain: additionalTransferredGain } : {}),
   };
 }
