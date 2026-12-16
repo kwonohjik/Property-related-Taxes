@@ -26,6 +26,7 @@ import {
   calcHousingTax,
   getHousingStandardRateBracket,
   getHousingSpecialRateBracket,
+  isOneHouseSpecialRateYear,
 } from "./property-tax";
 import { calcHousingTaxAmount } from "./comprehensive-tax";
 import { getSeniorRate, getLongTermRate, applyEffectiveFactor, toAppurtenantFraction } from "./comprehensive-tax-helpers";
@@ -113,8 +114,7 @@ export function calcPreviousYearEquivalent(
   // 직전연도 재산세 FMR (2021 1주택 특례 없음 → 60%, getPropertyFmrForProration이 분기)
   const propertyFMR = getPropertyFmrForProration(py, auto.isOneHouseOwner);
   // §111의2 특례세율 적용 연도 — 법률 제17769호 부칙(2021~2026 성립분). v ≤ 9억 판정은 calcHousingTax가 수행.
-  const specialRateYear =
-    py >= PROPERTY_CONST.ONE_HOUSE_SPECIAL_FIRST_YEAR && py <= PROPERTY_CONST.ONE_HOUSE_SPECIAL_LAST_YEAR;
+  const specialRateYear = isOneHouseSpecialRateYear(py);
   const useSpecialRate = (opts?.oneHouseSpecial ?? false) && specialRateYear;
   // ⑦ 재산세상당액 = 직전연도 지방세법 재산세 (영 §5②1호 — 1세대1주택은 §111의2 특례세율, 그 외 표준세율. 감면전 원공시 기준으로 먼저 산출)
   //   ★ 주택별 합산 — 누진세율이므로 합산 단일(priorSum) ≠ 주택별 합산. 교재 사례4 나① 4,740,000

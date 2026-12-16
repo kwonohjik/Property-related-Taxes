@@ -6,7 +6,7 @@
  * Layer 2 순수 함수 — DB 호출 없음. 경고는 호출측 warnings 배열에 push한다(순서 보존).
  */
 
-import { calculatePropertyTax } from "./property-tax";
+import { calculatePropertyTax, oneHouseSpecialLapsedWarning } from "./property-tax";
 import { calcMultiFamilyHousingTax } from "./multi-family-housing-tax";
 import { buildHousingPropertyTaxWithCap } from "./comprehensive-housing-tax-cap";
 import { applyEffectiveFactor, toAppurtenantFraction } from "./comprehensive-tax-helpers";
@@ -69,6 +69,13 @@ export function calcHousingPropertyTaxLines(
 
     const exclusionResult = exclusionMap.get(prop.propertyId);
     const isExcluded = exclusionResult?.isExcluded ?? false;
+
+    // §111의2 특례 유효기간(2026 성립분까지) 이후 연도 — 자동 산출 경로(고지서 직접입력 제외)의 1세대 1주택 고지.
+    //   calculatePropertyTax가 연도 게이트로 표준세율을 쓰므로 그 사실만 알린다. 1세대 1주택 = 아래 isOneHouseholdForProp와 같은 조건.
+    if (prop.propertyTaxAmount === undefined && !isCorporate && input.isOneHouseOwner && input.properties.length === 1) {
+      const lapsed = oneHouseSpecialLapsedWarning(input.assessmentYear, prop.assessedValue);
+      if (lapsed) warnings.push(lapsed);
+    }
 
     let propTax = 0;
     // D-2 (B 지점): 지분후·감면후·안분후 실부과 재산세 = 비율 안분 공제 ⓐ
