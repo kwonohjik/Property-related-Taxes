@@ -333,7 +333,7 @@ export interface ComprehensiveTaxInput {
    * 부부 공동명의 1주택자 특례 신청 (§10의2). 미입력 = false.
    * true 시 공동명의 1주택자를 1세대1주택자로 보아 과세표준·세율·세액공제 계산 (§10의2③).
    * - properties: 지분 안분 없이 주택 전체 공시가격 입력 (령 §5의2⑥ — 배우자 지분 합산)
-   * - birthDate/acquisitionDate: 납세의무자(공동 소유자간 합의로 정한 자, 령 §5의2③) 기준 (령 §5의2⑧)
+   * - birthDate/acquisitionDate: 납세의무자(령 §5의2③ — 2026년분부터 합의로 정한 자, 2025년분까지 지분율이 높은 자·같으면 합의) 기준 (령 §5의2⑧)
    * - isOneHouseOwner와 상호배타 (Zod refine 차단), 법인(taxpayerType ≠ individual)이면 무시
    */
   isJointOwnershipSpecialCase?: boolean;

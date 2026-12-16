@@ -85,6 +85,8 @@ export interface PropertyCardEditorProps {
   referenceDate?: string;
   /** 세부담상한 모드 — "auto"일 때만 직전연도 공시가격 섹션 노출 */
   capMode: "none" | "auto";
+  /** 부부 공동명의 특례(§10의2) ON — 지분율 칸에 배우자 지분 합산 안내 (시행령 §5의2⑥⑦) */
+  isJointOwnership?: boolean;
   onUpdate: (data: Partial<PropertyEntry>) => void;
 }
 
@@ -93,6 +95,7 @@ export function PropertyCardEditor({
   isCorporate,
   referenceDate,
   capMode,
+  isJointOwnership = false,
   onUpdate,
 }: PropertyCardEditorProps) {
   // 직전연도 공시가격 조회용 기준일 (당해 referenceDate의 연도 − 1)
@@ -218,7 +221,11 @@ export function PropertyCardEditor({
                 onUpdate({ ownershipRatio: v });
               }}
             />
-            <p className="text-xs text-muted-foreground">단독 소유면 100. 공유지분만 변경.</p>
+            <p className="text-xs text-muted-foreground" data-testid="property-ownership-ratio-hint">
+              {isJointOwnership
+                ? "부부 공동명의 특례: 배우자 지분을 합산합니다 — 부부 둘만 소유하면 100."
+                : "단독 소유면 100. 공유지분만 변경."}
+            </p>
             <ReferenceSiteLinks sites={[REFERENCE_SITES.realEstateRegister]} />
           </div>
           <div className="space-y-1.5">

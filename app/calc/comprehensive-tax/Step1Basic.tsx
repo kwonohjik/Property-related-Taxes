@@ -29,6 +29,7 @@ import type {
 } from "@/lib/tax-engine/types/comprehensive-corporate.types";
 import type { ComprehensiveFormData } from "@/lib/stores/comprehensive-wizard-store";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
+import { JointOwnershipGuide } from "@/components/calc/comprehensive/JointOwnershipGuide";
 import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import { HouseholdScopeHint } from "@/components/calc/comprehensive/HouseholdScopeHint";
 import { HoldingPeriodHint } from "@/components/calc/comprehensive/HoldingPeriodHint";
@@ -389,25 +390,8 @@ export function Step1Basic() {
           disabled={formData.isOneHouseOwner}
           disabledReason="1세대1주택자와 동시 적용 불가 — §10의2 특례는 1세대1주택자로 보는 의제입니다"
         >
-          {/* 안내 — 공시가격 입력 주의 · 납세의무자 안내 · 부속토지 제외 */}
-          <div className="rounded-md border border-sky-200 bg-sky-50/60 px-3 py-2 text-xs text-sky-900 space-y-1 dark:text-sky-200 dark:bg-sky-950/40">
-            <p>
-              <span className="font-semibold">주택 공시가격 입력:</span>{" "}
-              지분 안분 없이{" "}
-              <span className="font-semibold">전체 금액</span>으로 입력하세요
-              (배우자 지분 합산 — 령 §5의2⑥)
-            </p>
-            <p>
-              <span className="font-semibold">납세의무자:</span>{" "}
-              공동 소유자간{" "}
-              <span className="font-semibold">합의로 정한 사람</span>입니다
-              (령 §5의2③). 신청 기한: 해당 연도 9월 16일 ~ 30일
-            </p>
-            <p>
-              배우자가 다른 주택의 부속토지를 소유한 경우 특례 대상에서 제외됩니다
-              (령 §5의2② 단서)
-            </p>
-          </div>
+          {/* 안내 — 지분 합산 · 납세의무자(연도별) · 거주자 · 계속 적용 · §8④ 병용 (집행기준 10의2-5의2-1) */}
+          <JointOwnershipGuide assessmentYear={selectedYear} />
 
           {/* 납세의무자(신청인) 생년월일 */}
           <div className="space-y-1.5">
