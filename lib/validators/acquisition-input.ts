@@ -490,6 +490,7 @@ export const acquisitionTaxInputSchema = z.object({
   isSuccessorFarmer: z.boolean().optional(),
   nonFarmIncomeBelowLimit: z.boolean().optional(),
   farmlandOutsideUrbanArea: z.boolean().optional(),
+  selfCultivationLandKind: z.enum(["field", "pasture", "forest"]).optional(),
   existingFarmlandArea: z.number().nonnegative().optional(),
   isFarmlandPromotionArea: z.boolean().optional(),
 

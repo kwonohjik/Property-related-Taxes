@@ -24,7 +24,7 @@ const form = (over: Partial<FormState>): FormState => ({
 });
 
 const step5 = (f: FormState) =>
-  render(<Step5 form={f} set={() => {}} isHousing isIndividual isFarmland={false} isGiftLike={false} />).container;
+  render(<Step5 form={f} set={() => {}} isHousing isIndividual isGiftLike={false} />).container;
 
 describe("⑤ Step5 — 취득일별 생애최초 칸", () => {
   it("잔금 2021-03-01 → 「부부 합산소득 7천만원 이하」 토글 · 소형주택 토글 비활성", () => {

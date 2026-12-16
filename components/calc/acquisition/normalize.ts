@@ -248,6 +248,10 @@ export function normalizeAcquisitionForm(
     isSuccessorFarmer: legacy.isSuccessorFarmer === true,
     nonFarmIncomeBelowLimit: legacy.nonFarmIncomeBelowLimit === true,
     farmlandOutsideUrbanArea: legacy.farmlandOutsideUrbanArea === true,
+    // 저장값 보존 — 이상값은 `resolveSelfCultivationLandKind`(화면·④·⑧ 공용)가 논·밭·과수원으로 읽는다
+    selfCultivationLandKind: typeof legacy.selfCultivationLandKind === "string"
+      ? (legacy.selfCultivationLandKind as FormState["selfCultivationLandKind"])
+      : INITIAL_FORM.selfCultivationLandKind,
     existingFarmlandArea: typeof legacy.existingFarmlandArea === "string"
       ? legacy.existingFarmlandArea
       : INITIAL_FORM.existingFarmlandArea,

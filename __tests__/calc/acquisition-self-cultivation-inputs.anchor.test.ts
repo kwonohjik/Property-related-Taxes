@@ -51,10 +51,10 @@ describe("⑧ 검증 — 숫자 없이 판정할 수 없는 칸은 막는다 (�
     expect(validateStep(5, farm())).toBeNull();
   });
   it("취득 농지 면적 비움 → 막힘", () => {
-    expect(validateStep(5, farm({ farmlandArea: "" }))).toMatch(/취득 농지 면적/);
+    expect(validateStep(5, farm({ farmlandArea: "" }))).toMatch(/취득 논·밭·과수원 면적/);
   });
   it("기존 소유 면적 비움 → 막힘", () => {
-    expect(validateStep(5, farm({ existingFarmlandArea: "" }))).toMatch(/이미 소유한 농지·임야 면적/);
+    expect(validateStep(5, farm({ existingFarmlandArea: "" }))).toMatch(/이미 소유한 논·밭·과수원 면적/);
   });
   it("거리 비움 → 막힘 · 동일·인접 시·군·구 거주면 통과", () => {
     expect(validateStep(5, farm({ farmlandLocationDistance: "" }))).toMatch(/거리\(km\)/);
@@ -96,5 +96,35 @@ describe("생애최초 지분 취득 §36의3② — ④ 변환 · ⑧ 검증", 
   });
   it("⑧ 지분 취득도 감면 단계에서 막지 않는다", () => {
     expect(validateStep(5, fh())).toBeNull();
+  });
+});
+
+describe("지목(논·밭·과수원/목장용지/임야) — 지특령 §3②3호 · ③④⑧ 3중", () => {
+  it("④ 농지 기본 → field · 목장용지 → pasture · 토지 → forest", () => {
+    expect(buildAcquisitionTaxBody(farm()).selfCultivationLandKind).toBe("field");
+    expect(buildAcquisitionTaxBody(farm({ selfCultivationLandKind: "pasture" })).selfCultivationLandKind).toBe("pasture");
+    // 토지에서는 폼에 남은 pasture 값과 무관하게 임야
+    expect(buildAcquisitionTaxBody(farm({ propertyType: "land", selfCultivationLandKind: "pasture" })).selfCultivationLandKind).toBe("forest");
+  });
+  it("④ 농업진흥지역 토글은 논·밭·과수원일 때만 실린다", () => {
+    expect(buildAcquisitionTaxBody(farm({ isFarmlandPromotionArea: true })).isFarmlandPromotionArea).toBe(true);
+    expect(buildAcquisitionTaxBody(farm({ isFarmlandPromotionArea: true, selfCultivationLandKind: "pasture" })).isFarmlandPromotionArea).toBeUndefined();
+    expect(buildAcquisitionTaxBody(farm({ isFarmlandPromotionArea: true, propertyType: "land" })).isFarmlandPromotionArea).toBeUndefined();
+  });
+  it("④ 화면에 안 보이면(법인·주택) 숨은 토글을 싣지 않는다", () => {
+    expect(buildAcquisitionTaxBody(farm({ acquiredBy: "corporation" })).isSelfCultivatedFarmer).toBeUndefined();
+    expect(buildAcquisitionTaxBody(farm({ propertyType: "housing" })).isSelfCultivatedFarmer).toBeUndefined();
+  });
+  it("⑧ 토지(임야) — 문구가 임야 · 법인이면 막지 않는다", () => {
+    expect(validateStep(5, farm({ propertyType: "land", existingFarmlandArea: "" }))).toMatch(/이미 소유한 임야 면적/);
+    expect(validateStep(5, farm({ propertyType: "land", acquiredBy: "corporation", existingFarmlandArea: "" }))).toBeNull();
+  });
+  it("③ 복원 — 없으면 field · pasture 유지 · 이상값은 보존하되 ④가 field로 읽는다", () => {
+    const { selfCultivationLandKind: _drop, ...legacy } = farm();
+    void _drop;
+    expect(normalizeAcquisitionForm(legacy as unknown as Record<string, unknown>).selfCultivationLandKind).toBe("field");
+    expect(normalizeAcquisitionForm({ ...farm(), selfCultivationLandKind: "pasture" } as unknown as Record<string, unknown>).selfCultivationLandKind).toBe("pasture");
+    const odd = normalizeAcquisitionForm({ ...farm(), selfCultivationLandKind: "forest" } as unknown as Record<string, unknown>);
+    expect(buildAcquisitionTaxBody(odd).selfCultivationLandKind).toBe("field");
   });
 });

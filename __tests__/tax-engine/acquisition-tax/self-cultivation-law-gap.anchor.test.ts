@@ -58,7 +58,7 @@ describe("R3 거주·면적 미입력 — 판정할 수 없으면 감면 없음 
   it("취득 농지 면적 없음 → 0", () => {
     const r = farm({ farmlandArea: undefined });
     expect(r.reductionAmount).toBe(0);
-    expect(reasons(r)).toContain("취득 농지 면적이 없어");
+    expect(reasons(r)).toContain("취득 논·밭·과수원 면적이 없어");
   });
   it("거리 연혁 — 2020-12-31 취득 25km는 20km 초과로 0 · 2021-01-01 취득 25km는 30km 이내로 감면 (대통령령 제31344호 부칙 제2조)", () => {
     const before = farm({ balancePaymentDate: "2020-12-31", farmlandLocationDistance: 25 });
@@ -85,7 +85,7 @@ describe("R4 면적 한도 — 본인·배우자 소유 농지·임야와 합계
   it("기존 소유 면적 미입력 → 0 + 확인 필요", () => {
     const r = farm({ existingFarmlandArea: undefined });
     expect(r.reductionAmount).toBe(0);
-    expect(reasons(r)).toContain("이미 소유한 농지·임야 면적(없으면 0)이 없어");
+    expect(reasons(r)).toContain("이미 소유한 논·밭·과수원 면적(없으면 0)이 없어");
   });
 });
 
