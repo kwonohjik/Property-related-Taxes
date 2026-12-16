@@ -61,7 +61,6 @@ import {
   calcHousingGainSplit,
   calcCommercialGainSplit,
   calcExcessLandRatio,
-  calcWholeBuildingExcessLand,
   exemptCommercialPartAsHouse,
   buildHousingPart,
   buildCommercialPart,
