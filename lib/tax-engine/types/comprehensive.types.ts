@@ -377,7 +377,7 @@ export interface ComprehensiveTaxInput {
   landAggregateParcels?: LandParcelInput[];
   landSeparateParcels?: LandParcelInput[];
   landAggregatePreviousYearTotalTax?: number; // 종합합산 직전연도 총세액 직접입력 (direct 서브모드)
-  landSeparatePreviousYearTotalTax?: number;  // 별도합산 직전연도 총세액 직접입력 (G-3 — 직접 서브모드)
+  landSeparatePreviousYearTotalTax?: number;  // 별도합산 직전연도 총세액 직접입력 (G-3 — 필지 direct 서브모드 · 합계 입력 모드 landSeparate)
 
   // ── 계산 기준일 오버라이드 (테스트용) ──
   targetDate?: string;  // YYYY-MM-DD (기본값: assessmentYear-06-01)
