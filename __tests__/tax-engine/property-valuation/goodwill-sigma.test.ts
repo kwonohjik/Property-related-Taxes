@@ -3,8 +3,12 @@
  *
  * 검증 대상 (계획서 §4-2 + 디자인 §6-2):
  *   GW-1 사례 6 음수 가드 (Σ 합산이 음수일 때 영업권 0)
- *   GW-2 Σ 합산 정확값 (자기자본 1억 + 가중평균 5천만 → 초과이익 양수)
- *   GW-3 Σ 직접 합산 vs 3.7908 일괄 곱셈 결과 1원 이내 동일성
+ *   GW-2 Σ 합산값 (자기자본 1억 + 가중평균 5천만 → 초과이익 양수)
+ *   GW-3 해마다 절사 합산 vs 한 번 절사 vs 3.7908 일괄 곱셈 — 차이 분석
+ *   GW-4 교재 사례7(평가기준일 2025.5.10.) 755,124,118 · 초과이익 1원 → 영업권 0
+ *
+ * 절사 방식 (사용자 결정 2026-12-17): 해마다 할인한 금액 (나−마)/(1.1)ⁿ을 원 미만 절사한 뒤 합산한다.
+ *   지상권 평가(property-valuation-special-rights.ts)와 같은 방식이고, 교재 사례7 표(755,124,118)와 같다.
  *
  * 본칙 3중 인용:
  *   상증령 §59② "초과이익금액을 평가기준일 이후의 영업권지속연수(원칙적으로 5년으로 한다)를
@@ -19,8 +23,6 @@
 import { describe, it, expect } from "vitest";
 import { calcGoodwill } from "@/lib/tax-engine/property-valuation/goodwill";
 
-// 5년 연금현가 (r=0.1) 정확 계수: (1 − 1.1^-5)/0.1 = 3.79078676940...
-const ANNUITY_5Y_FACTOR = 3.79078676940;
 // 별지 양식 본문 표기 (4자리 반올림)
 const ANNUITY_5Y_ROUNDED = 3.7908;
 
@@ -57,19 +59,16 @@ describe("[GW-1] 사례 6 음수 가드 — 나 < 마 → 영업권 0", () => {
 });
 
 // ============================================================
-// GW-2 — Σ 합산 정확값
+// GW-2 — Σ 합산값 (해마다 절사)
 // ============================================================
 
-describe("[GW-2] Σ 합산 정확값 — 초과이익 양수 시", () => {
-  it("GW-2: 자기자본 1억 + 가중평균 5천만 → 초과이익 1.5천만 → 사 = 56,861,801", () => {
+describe("[GW-2] Σ 합산값 — 초과이익 양수 시", () => {
+  it("GW-2: 자기자본 1억 + 가중평균 5천만 → 초과이익 1.5천만 → 사 = 56,861,799", () => {
     // 시나리오:
-    //   가 = 50,000,000
-    //   나 = floor(50M × 0.5) = 25,000,000
-    //   다 = 100,000,000
-    //   라 = 0.1
-    //   마 = floor(100M × 0.1) = 10,000,000
-    //   초과이익 = 25M − 10M = 15,000,000
-    //   사 = Σ[15M / 1.1^n] for n=1..5 = 15M × 3.79078676... = 56,861,801.5 → floor 56,861,801
+    //   가 = 50,000,000 · 나 = 25,000,000 · 다 = 100,000,000 · 라 = 0.1 · 마 = 10,000,000
+    //   초과이익 = 15,000,000
+    //   사 = floor(15M/1.1) + floor(15M/1.1²) + floor(15M/1.1³) + floor(15M/1.1⁴) + floor(15M/1.1⁵)
+    //      = 13,636,363 + 12,396,694 + 11,269,722 + 10,245,201 + 9,313,819 = 56,861,799
     const result = calcGoodwill({
       weightedAvg3y: 50_000_000,
       selfCapital: 100_000_000,
@@ -79,81 +78,34 @@ describe("[GW-2] Σ 합산 정확값 — 초과이익 양수 시", () => {
     expect(result.weightedAvgHalf).toBe(25_000_000);
     expect(result.selfCapitalRate).toBe(10_000_000);
     expect(result.annualExcessProfit).toBe(15_000_000);
-
-    // Σ 직접 합산 (엔진 구현)
-    // (1.1)⁻¹ + (1.1)⁻² + (1.1)⁻³ + (1.1)⁻⁴ + (1.1)⁻⁵
-    // = 0.9090909... + 0.8264462... + 0.7513148... + 0.6830134... + 0.6209213...
-    // = 3.79078676940...
-    // × 15,000,000 = 56,861,801.541... → floor 56,861,801
-    const expectedSigma = Math.floor(15_000_000 * ANNUITY_5Y_FACTOR);
-    expect(result.goodwillCalc).toBe(expectedSigma);
-    expect(result.goodwillFinal).toBe(expectedSigma);
+    expect(result.goodwillCalc).toBe(56_861_799);
+    expect(result.goodwillFinal).toBe(56_861_799);
   });
 });
 
 // ============================================================
-// GW-3 — Σ 직접 합산 vs 3.7908 일괄 곱셈 동일성
+// GW-3 — 해마다 절사 vs 한 번 절사 vs 3.7908 일괄 곱셈
 // ============================================================
 
-describe("[GW-3] Σ 직접 합산 vs 3.7908 일괄 곱셈 — 차이 분석", () => {
+describe("[GW-3] 절사 방식별 차이 — 엔진은 해마다 절사", () => {
   /**
-   * 본칙은 Σ[n=1→5] [(나−마)/(1+0.1)ⁿ]
-   * 실무는 5년 연금현가 계수 3.7908 일괄 곱셈
-   *
-   * 두 방식 차이:
-   *   - 정확 계수: 3.79078676940...
-   *   - 표 계수:   3.7908 (4자리 반올림)
-   *   - 차이:     0.00001323... (+1.323×10⁻⁵)
-   *
-   * 초과이익 15M 기준:
-   *   - 정확: 15M × 3.79078676940... = 56,861,801.541
-   *   - 표:  15M × 3.7908 = 56,862,000
-   *   - 차이: 198.4원 (표가 더 큼)
-   *
-   * floor 적용 후:
-   *   - 정확 floor: 56,861,801
-   *   - 표 floor:   56,862,000
-   *   - 차이: 199원 (PDF anchor와 1~250원 범위 차이 발생 가능)
-   *
-   * → "1원 이내 일치"는 성립하지 않음. 별지 양식 본문 표기(3.7908)와 정확 Σ는 다른 결과.
-   * → 본 PR 엔진은 Σ 직접 합산을 사용 (정확값).
-   * → PDF anchor와 차이 발생 시 "PDF 표 4자리 반올림 사유" 명시 필요 (사례 5에서 110원 차이 확인됨)
+   * 본칙은 Σ[n=1→5] [(나−마)/(1+0.1)ⁿ] — 끝수 처리 명문 없음.
+   *   - 해마다 절사 합산(엔진): 15M → 56,861,799 · 8,375,000 → 31,747,837
+   *   - 합산 후 한 번 절사(종전 엔진): 15M → 56,861,801 · 8,375,000 → 31,747,839
+   *   - 3.7908 일괄 곱셈(교재 간편법): 15M → 56,862,000 · 8,375,000 → 31,747,950
    */
-  it("GW-3a: 엔진 Σ 직접 합산 값 = floor(15M × 3.79078676940)", () => {
+  it("GW-3a: 3.7908 일괄 곱셈은 엔진 결과보다 201원 큼 (15M 기준)", () => {
     const result = calcGoodwill({
       weightedAvg3y: 50_000_000,
       selfCapital: 100_000_000,
       rate: 0.10,
     });
-
-    const sigmaExact = Math.floor(15_000_000 * ANNUITY_5Y_FACTOR);
-    expect(result.goodwillCalc).toBe(sigmaExact);
-  });
-
-  it("GW-3b: 3.7908 일괄 곱셈은 엔진 결과보다 약 199원 큼 (사례 5에서 PDF 110원 차 원인)", () => {
-    const result = calcGoodwill({
-      weightedAvg3y: 50_000_000,
-      selfCapital: 100_000_000,
-      rate: 0.10,
-    });
-
-    const sigmaExact = result.goodwillCalc;
     const sigmaRounded = Math.floor(15_000_000 * ANNUITY_5Y_ROUNDED);
-    const diff = sigmaRounded - sigmaExact;
-
-    // 3.7908 일괄 곱셈이 정확 Σ보다 199원 큼 (15M 기준)
-    expect(diff).toBe(199);
-    // "1원 이내 일치" 가설은 기각. PDF 표 반올림 사유로 명시 필요
+    expect(sigmaRounded - result.goodwillCalc).toBe(201);
   });
 
-  it("GW-3c: 본 PR 엔진은 Σ 직접 합산을 사용 (정확값) — 사례 5 영업권 31,747,839 anchor 검증", () => {
-    // PDF 사례 5: 초과이익 8,375,000 + 5년 연금현가
-    //   정확: 8,375,000 × 3.79078676940... = 31,747,838.83... → floor 31,747,838
-    //   표:   8,375,000 × 3.7908 = 31,747,950 → floor 31,747,950
-    //   엔진 결과 (case-3 anchor U-19): 31,747,839
-    //   PDF 책 값: 31,747,950 (110원 차이 — 표 4자리 반올림 사유)
-    //
-    // 본 PR 엔진의 Σ 합산은 floor 반올림 + 부동소수 누적으로 +1원 발생 가능
+  it("GW-3b: 사례 5 초과이익 8,375,000 → 영업권 31,747,837 (교재 표 계수 31,747,950)", () => {
+    // 해마다 절사: 7,613,636 + 6,921,487 + 6,292,261 + 5,720,237 + 5,200,216 = 31,747,837
     const result = calcGoodwill({
       weightedAvg3y: 28_750_000, // 가
       selfCapital: 60_000_000, // 다
@@ -163,11 +115,48 @@ describe("[GW-3] Σ 직접 합산 vs 3.7908 일괄 곱셈 — 차이 분석", ()
     expect(result.weightedAvgHalf).toBe(14_375_000); // 나
     expect(result.selfCapitalRate).toBe(6_000_000); // 마
     expect(result.annualExcessProfit).toBe(8_375_000);
+    expect(result.goodwillCalc).toBe(31_747_837);
+    expect(result.goodwillFinal).toBe(31_747_837);
+  });
+});
 
-    // Σ 직접 합산: 8,375,000 × 3.79078676940 = 31,747,838.83...
-    // floor 후 31,747,838 또는 부동소수 누적으로 31,747,839
-    // case-3 anchor U-19 는 31,747,839 → 엔진은 이 값 사용
-    expect(result.goodwillCalc).toBe(31_747_839);
-    expect(result.goodwillFinal).toBe(31_747_839);
+// ============================================================
+// GW-4 — 교재 사례7 · 경계
+// ============================================================
+
+describe("[GW-4] 교재 사례7 「법인의 영업권 평가방법」 · 초과이익 경계", () => {
+  it("GW-4a: 평가기준일 2025.5.10. — 가중평균 1,694,587,246 · 자기자본 6,480,937,822 → 영업권 755,124,118 (교재 표)", () => {
+    // 가 = (1,801,591,174×3 + 1,646,964,831×2 + 1,468,820,296) ÷ 6 = 1,694,587,246
+    // 초과이익 = 847,293,623 − 648,093,782 = 199,199,841
+    // 사 = 181,090,764 + 164,627,967 + 149,661,788 + 136,056,171 + 123,687,428 = 755,124,118
+    //   (교재 해설 첫 줄 755,124,167은 계수 3.790787 곱셈 — 표·⑤ 계산식은 755,124,118)
+    const result = calcGoodwill({
+      weightedAvg3y: 1_694_587_246,
+      selfCapital: 8_494_199_647 - 2_013_261_825,
+    });
+
+    expect(result.weightedAvgHalf).toBe(847_293_623);
+    expect(result.selfCapital).toBe(6_480_937_822);
+    expect(result.selfCapitalRate).toBe(648_093_782);
+    expect(result.annualExcessProfit).toBe(199_199_841);
+    expect(result.goodwillCalc).toBe(755_124_118);
+    expect(result.goodwillFinal).toBe(755_124_118);
+  });
+
+  it("GW-4b: 초과이익 1원 → 해마다 floor(1 ÷ 1.1ⁿ) = 0 → 영업권 0 · 2원 → 5(해마다 1원)", () => {
+    const one = calcGoodwill({ weightedAvg3y: 2 * (100_000 + 1), selfCapital: 1_000_000 });
+    expect(one.annualExcessProfit).toBe(1);
+    expect(one.goodwillCalc).toBe(0);
+    expect(one.goodwillFinal).toBe(0);
+    expect(one.excludedByLaw).toBeUndefined();
+
+    const two = calcGoodwill({ weightedAvg3y: 2 * (100_000 + 2), selfCapital: 1_000_000 });
+    expect(two.annualExcessProfit).toBe(2);
+    expect(two.goodwillCalc).toBe(5);
+  });
+
+  it("GW-4c: 입력 미완성(가중평균 NaN) — throw 없이 종전처럼 NaN (도구 화면 간편평가 숨은 V2 경로)", () => {
+    const r = calcGoodwill({ weightedAvg3y: Number.NaN, selfCapital: 1_000_000 });
+    expect(Number.isNaN(r.goodwillCalc)).toBe(true);
   });
 });

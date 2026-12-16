@@ -54,9 +54,9 @@ const base = (
 });
 
 describe("영업권 교재 사례 — 3년 순손익액부터 영업권 평가액까지", () => {
-  it("[GW-TB-1] 영업권 계산사례(상증기준 64-59-2) — 가중평균 90,000,000 · 초과이익 15,000,000 · 영업권 56,861,801(교재 56,861천원)", () => {
+  it("[GW-TB-1] 영업권 계산사례(상증기준 64-59-2) — 가중평균 90,000,000 · 초과이익 15,000,000 · 영업권 56,861,799(교재 56,861천원)", () => {
     // 2022년 50M ×3 + 2021년 150M ×2 + 2020년 90M ×1 = 540M ÷ 6 = 90M
-    // 나 45M − 자기자본 300M × 10% 30M = 15M → Σ 15M ÷ 1.1ⁿ(n=1~5) = 56,861,801.54 → 원 미만 버림
+    // 나 45M − 자기자본 300M × 10% 30M = 15M → Σ floor(15M ÷ 1.1ⁿ)(n=1~5, 해마다 원 미만 버림) = 56,861,799
     // 교재는 천원 미만을 버린 56,861천원(간편법 계수 3.79079로도 56,861,850 → 같은 천원 단위)
     const r = evaluateUnlistedStockV2(
       base(
@@ -75,8 +75,8 @@ describe("영업권 교재 사례 — 3년 순손익액부터 영업권 평가�
     expect(gw.selfCapital).toBe(300_000_000);
     expect(gw.selfCapitalRate).toBe(30_000_000);
     expect(gw.annualExcessProfit).toBe(15_000_000);
-    expect(gw.goodwillCalc).toBe(56_861_801);
-    expect(gw.goodwillFinal).toBe(56_861_801);
+    expect(gw.goodwillCalc).toBe(56_861_799);
+    expect(gw.goodwillFinal).toBe(56_861_799);
     expect(gw.excludedByLaw).toBeUndefined();
   });
 

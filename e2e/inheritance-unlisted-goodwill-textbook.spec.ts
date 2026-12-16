@@ -21,7 +21,7 @@ import {
  *
  * ⚠️ 교재 산식의 분모 «(1 + 0.1)⁵»는 오기다 — (1 + 0.1)ⁿ이어야 56,861천원이 나온다.
  * ⚠️ 교재 간편법 56,862천원(15,000 × 3.7908)은 연금현가 계수를 4자리로 반올림한 값이다.
- *    화면은 Σ를 그대로 계산해 56,861,801원(교재 정식 계산 56,861천원과 같다)을 보인다.
+ *    화면은 해마다 원 미만 절사해 합산한 56,861,799원(교재 정식 계산 56,861천원과 같다)을 보인다.
  *
  * 화면 입력: 순손익액 = 연도별 ①소득금액(법인세 등 차감 없음). 자기자본 = 자산 400,000,000 − 부채 100,000,000.
  * 평가기준일 이전 1·2·3년 = 2022·2021·2020년(col 0·1·2).
@@ -49,7 +49,7 @@ function p5Amount(page: Page, testid: string) {
   return page.getByTestId(testid).locator("td").nth(2);
 }
 
-test("교재 영업권 사례 — 가중평균 90,000,000 · 초과이익 15,000,000 · 영업권 56,861,801(교재 56,861천원)", async ({ page }) => {
+test("교재 영업권 사례 — 가중평균 90,000,000 · 초과이익 15,000,000 · 영업권 56,861,799(교재 56,861천원)", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/calc/inheritance-tax");
   await fillDateAndVerify(page, { year: "2023", month: "2", day: "20" });
@@ -80,8 +80,8 @@ test("교재 영업권 사례 — 가중평균 90,000,000 · 초과이익 15,000
   await expect(dialog.getByRole("row", { name: /^다\. 평가기준일 현재 자기자본 .* 300,000,000원$/ })).toBeVisible();
   await expect(dialog.getByRole("row", { name: /^마\. 다 × 라 30,000,000원$/ })).toBeVisible();
   await expect(dialog.getByRole("row", { name: /^초과이익\. \(나 − 마\) 15,000,000원$/ })).toBeVisible();
-  await expect(dialog.getByRole("row", { name: /^사\. 영업권 계산액 .* 56,861,801원$/ })).toBeVisible();
-  await expect(dialog.getByRole("row", { name: /^자\. 영업권 평가액 = 사 − 아 \(음수면 0\) 56,861,801원$/ })).toBeVisible();
+  await expect(dialog.getByRole("row", { name: /^사\. 영업권 계산액 .* 56,861,799원$/ })).toBeVisible();
+  await expect(dialog.getByRole("row", { name: /^자\. 영업권 평가액 = 사 − 아 \(음수면 0\) 56,861,799원$/ })).toBeVisible();
 
   // 결과 화면 — 별지 제4호 부표3 제5쪽 6. 영업권
   await closeStockModal(page);
@@ -96,6 +96,6 @@ test("교재 영업권 사례 — 가중평균 90,000,000 · 초과이익 15,000
   await expect(p5Amount(page, "p5-나")).toHaveText("45,000,000");
   await expect(p5Amount(page, "p5-다")).toHaveText("300,000,000");
   await expect(p5Amount(page, "p5-마")).toHaveText("30,000,000");
-  await expect(p5Amount(page, "p5-사")).toHaveText("56,861,801");
-  await expect(p5Amount(page, "p5-자")).toHaveText("56,861,801");
+  await expect(p5Amount(page, "p5-사")).toHaveText("56,861,799");
+  await expect(p5Amount(page, "p5-자")).toHaveText("56,861,799");
 });

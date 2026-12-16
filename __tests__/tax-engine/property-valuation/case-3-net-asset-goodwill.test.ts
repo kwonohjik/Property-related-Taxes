@@ -9,7 +9,7 @@
  *   U-12: 사례 6 영업권 포함 전 순자산가액 = 489,351,700원
  *   U-13: 사례 6 영업권 = 0원 (초과이익 음수)
  *   U-15: 사례 6 1주당 순자산가치 = 9,787원
- *   U-19: 사례 5 영업권 = 31,747,839원 (PDF 표 3.7908 사용 시 31,747,950, 110원 차)
+ *   U-19: 사례 5 영업권 = 31,747,837원 (해마다 절사 합산 · PDF 표 3.7908 사용 시 31,747,950)
  *
  * Plan: docs/00-pm/inheritance-unlisted-stock-valuation-besshi-4-buppyo-3.plan.md
  * Design: docs/02-design/features/inheritance-unlisted-stock-valuation.engine.design.md §4
@@ -104,7 +104,7 @@ describe("[U-12·U-13·U-15] 사례 6 — 종합평가 net-asset + goodwill", ()
 // ============================================================
 
 describe("[U-19] 사례 5 — 영업권 평가", () => {
-  it("[U-19] 영업권 = {28,750,000×50% − 60,000,000×10%} × ∑(1/1.1^n) = 31,747,839원", () => {
+  it("[U-19] 영업권 = {28,750,000×50% − 60,000,000×10%} → Σ floor(÷1.1ⁿ) = 31,747,837원", () => {
     // PDF 사례 5 자료:
     //   가중평균 = 28,750,000 (유상증자 가산 후)
     //   자기자본 = 60,000,000
@@ -123,19 +123,19 @@ describe("[U-19] 사례 5 — 영업권 평가", () => {
     // 초과이익 = 14,375,000 − 6,000,000 = 8,375,000
     expect(result.annualExcessProfit).toBe(8_375_000);
 
-    // 사 = 8,375,000 × ∑(1/1.1^n, n=1..5) = 8,375,000 × 3.79078676... = 31,747,839
-    //   ★ PDF 표 3.7908 사용 시 31,747,950 (110원 차이 — 5년 연금현가표 4자리 반올림)
-    //   본 엔진은 정확한 ∑ 사용 → 별지 양식 본문 산식 정합
-    expect(result.goodwillCalc).toBe(31_747_839);
+    // 사 = Σ floor(8,375,000 ÷ 1.1ⁿ, n=1..5) = 7,613,636 + 6,921,487 + 6,292,261 + 5,720,237 + 5,200,216 = 31,747,837
+    //   ★ PDF 표 3.7908 사용 시 31,747,950 (5년 연금현가표 4자리 반올림)
+    //   본 엔진은 해마다 원 미만 절사 후 합산 (사용자 결정 2026-12-17 · 지상권 평가와 같은 방식)
+    expect(result.goodwillCalc).toBe(31_747_837);
 
-    // 자 = 31,747,839 (무체재산권 차감 없음, §55③ 미배제)
-    expect(result.goodwillFinal).toBe(31_747_839);
+    // 자 = 31,747,837 (무체재산권 차감 없음, §55③ 미배제)
+    expect(result.goodwillFinal).toBe(31_747_837);
     expect(result.excludedByLaw).toBeUndefined();
   });
 
   it("[U-19b] PDF 표 3.7908 정합 검증 — 8,375,000 × 3.7908 = 31,747,950 (참고)", () => {
     // 실무 보조 — 5년 연금현가표 4자리 반올림 사용 시 PDF 정합
-    // (Math 정밀도 한계로 표 값과 정확 ∑ 110원 차이 — anchor는 정확 ∑ 채택)
+    // (표 값과 해마다 절사 합산 113원 차이 — anchor는 해마다 절사 합산 채택)
     const tableValue = 3.7908;
     const annualExcess = 8_375_000;
     const pdfStyleGoodwill = Math.floor(annualExcess * tableValue);
@@ -180,7 +180,7 @@ describe("[D-13] §55③ 영업권 자동 배제 4사유", () => {
 
   it("§55③ 사유 없음 — 정상 산식 적용 (가>마 양수일 때)", () => {
     // 가중평균 100M × 50% = 50M / 자기자본 50M × 10% = 5M
-    // 초과이익 = 45M / 사 = 45M × 3.79078676... = 170,585,404 (정확 ∑)
+    // 초과이익 = 45M / 사 = Σ floor(45M ÷ 1.1ⁿ) = 170,585,402
     const result = calcGoodwill(baseInput);
     expect(result.annualExcessProfit).toBe(45_000_000);
     expect(result.goodwillCalc).toBeGreaterThan(0);

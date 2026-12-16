@@ -167,12 +167,12 @@ describe("1주당 순자산가치 — calcPerShareNetAssetValue", () => {
 describe("비상장주식 1주당 가중평균 — calcUnlistedStockPerShareValue", () => {
   it("[S17] 일반법인 60:40 가중치 검증 (§55③ 영업권 가산)", () => {
     // 순손익가치: 200M / 0.1 / 100K = 20,000원
-    // 영업권(§59②): 나=200M×50%=100M, 마=500M×10%=50M, 초과이익 50M → 50M×3.79078676=189,539,338
-    // 순자산가치: (500M + 189,539,338) / 100K = 689,539,338/100K = 6,895원
+    // 영업권(§59②): 나=200M×50%=100M, 마=500M×10%=50M, 초과이익 50M → Σ floor(50M÷1.1ⁿ)=189,539,337
+    // 순자산가치: (500M + 189,539,337) / 100K = 689,539,337/100K = 6,895원
     // 가중평균: (20,000×3 + 6,895×2) / 5 = 73,790/5 = 14,758원
     const r = calcUnlistedStockPerShareValue(baseData, false);
     expect(r.perShareIncomeValue).toBe(20_000);
-    expect(r.goodwill.goodwillFinal).toBe(189_539_338);
+    expect(r.goodwill.goodwillFinal).toBe(189_539_337);
     expect(r.perShareAssetValue).toBe(6_895);
     expect(r.perShareWeightedValue).toBe(14_758);
     expect(r.perShareMinValue).toBe(5_516); // 6,895 * 80%
@@ -215,7 +215,7 @@ describe("비상장주식 1주당 가중평균 — calcUnlistedStockPerShareValu
     };
     const r = calcUnlistedStockPerShareValue(data, false);
     // 순손익가치: 10B / 0.1 / 100K = 1,000,000
-    // 영업권: 나=10B×50%=5B, 마=1M×10%=100K, 초과이익 4,999,900,000 → ×3.79078676
+    // 영업권: 나=10B×50%=5B, 마=1M×10%=100K, 초과이익 4,999,900,000 → Σ floor(÷1.1ⁿ)
     // 순자산가치(영업권 포함): (1M + 영업권) / 100K = 189,545
     expect(r.perShareIncomeValue).toBe(1_000_000);
     expect(r.perShareAssetValue).toBe(189_545);
@@ -286,8 +286,8 @@ describe("비상장주식 1주당 가중평균 — calcUnlistedStockPerShareValu
       assetValueOnlyReason: "remaining_3y",
     };
     const r = calcUnlistedStockPerShareValue(data, false);
-    // remaining_3y(6호)는 §55③ 배제 대상 아님 → 영업권 가산(189,539,338), 무조건 순자산
-    expect(r.goodwill.goodwillFinal).toBe(189_539_338);
+    // remaining_3y(6호)는 §55③ 배제 대상 아님 → 영업권 가산(189,539,337), 무조건 순자산
+    expect(r.goodwill.goodwillFinal).toBe(189_539_337);
     expect(r.perShareFinalValue).toBe(6_895);
   });
 
@@ -301,11 +301,11 @@ describe("비상장주식 1주당 가중평균 — calcUnlistedStockPerShareValu
       netAssetValue: -1_000_000, // 음수 (자본잠식)
     };
     const r = calcUnlistedStockPerShareValue(data, false);
-    // §55① 후단: 자기자본(다)은 0으로 가드 → 마=0, 초과이익=나=100M → 영업권 379,078,676
+    // §55① 후단: 자기자본(다)은 0으로 가드 → 마=0, 초과이익=나=100M → 영업권 379,078,675
     expect(r.goodwill.selfCapital).toBe(0);
-    expect(r.goodwill.goodwillFinal).toBe(379_078_676);
-    // 순자산 = max(0, −1,000,000 + 379,078,676) = 378,078,676 ÷ 100K = 3,780 (종전 영업권 전 하한 3,790)
-    expect(r.netAssetWithGoodwill).toBe(378_078_676);
+    expect(r.goodwill.goodwillFinal).toBe(379_078_675);
+    // 순자산 = max(0, −1,000,000 + 379,078,675) = 378,078,675 ÷ 100K = 3,780 (종전 영업권 전 하한 3,790)
+    expect(r.netAssetWithGoodwill).toBe(378_078_675);
     expect(r.perShareAssetValue).toBe(3_780);
   });
 
@@ -456,8 +456,8 @@ describe("3년치 순손익 가중평균 — calcCompanyWeightedNetIncome3Y + re
   it("[C-5] 3년치 + isRealEstateHeavy=true 결합 (영업권 가산)", () => {
     // Y1=300M, Y2=240M, Y3=180M → 가중평균 260M
     // 1주당 순손익가치: 260M / (100K × 0.1) = 26,000
-    // 영업권: 나=260M×50%=130M, 마=500M×10%=50M, 초과이익 80M → 80M×3.79078676=303,262,941
-    // 순자산가치(영업권 포함): (500M + 303,262,941) / 100K = 8,032
+    // 영업권: 나=260M×50%=130M, 마=500M×10%=50M, 초과이익 80M → Σ floor(80M÷1.1ⁿ)=303,262,939
+    // 순자산가치(영업권 포함): (500M + 303,262,939) / 100K = 8,032
     // 부동산과다 가중치 2:3 → (26,000×2 + 8,032×3) / 5 = 76,096/5 = 15,219
     const data3y: UnlistedStockData = {
       totalShares: 100_000,
