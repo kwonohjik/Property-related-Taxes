@@ -163,6 +163,10 @@ describe("⑧ 검증 — 엔진 「…입력 필요」 필수값 1:1", () => {
     expect(validateStep(5, house(p))).toMatch(re);
   });
   it("충당 보상금 0은 통과(빈칸과 구분)", () => expect(validateStep(5, house({ replacementCompensationUsed: "0" }))).toBeNull());
+  it("충당 보상금 > 보상금 합계는 입력 모순으로 차단 · 같으면 통과", () => {
+    expect(validateStep(5, house({ replacementCompensationTotal: "100000000", replacementCompensationUsed: "200000000" }))).toMatch(/보상금 합계를 넘습니다/);
+    expect(validateStep(5, house({ replacementCompensationTotal: "100000000", replacementCompensationUsed: "100000000" }))).toBeNull();
+  });
   it("협의매수 계약일 라벨 · 신축 건축허가일 라벨", () => {
     expect(validateStep(5, house({ replacementStartKind: "negotiated_contract", replacementStartDate: "" }))).toMatch(/협의매수 계약일/);
     expect(validateStep(5, house({ acquisitionCause: "new_construction", usageApprovalDate: "2025-06-10", replacementContractDate: "" }))).toMatch(/건축허가일/);

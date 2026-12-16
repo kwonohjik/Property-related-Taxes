@@ -122,7 +122,7 @@ describe("⑦ 결과 카드", () => {
 
   it("성립 — 산식(한국어 풀어쓰기)·초과액 세액·면제액·근거", () => {
     const d = run({}).replacementDetail!;
-    const t = render(<ReplacementReductionDetailCard detail={d} />).container.textContent ?? "";
+    const t = render(<ReplacementReductionDetailCard detail={d} applied />).container.textContent ?? "";
     expect(t).toContain("초과액 = 취득세 과세표준");
     expect(t).toContain("사용 가능 보상금");
     expect(t).toContain("2,000,000원");
@@ -132,13 +132,23 @@ describe("⑦ 결과 카드", () => {
   });
   it("환매권 — 전액 면제 표시", () => {
     const d = run({ replacementPath: "repurchase" }).replacementDetail!;
-    const t = render(<ReplacementReductionDetailCard detail={d} />).container.textContent ?? "";
+    const t = render(<ReplacementReductionDetailCard detail={d} applied />).container.textContent ?? "";
     expect(t).toContain("환매권 행사 매수(§73③)");
     expect(t).toContain("5,000,000원");
   });
+  it("성립했지만 §180으로 다른 감면이 적용 — 미적용 표시", () => {
+    const d = run({}).replacementDetail!;
+    const r = render(<ReplacementReductionDetailCard detail={d} applied={false} />);
+    expect(r.getByTestId("replacement-not-applied").textContent).toContain("§180");
+    expect(r.container.textContent).toContain("면제 취득세(미적용)");
+  });
+  it("적용됐으면 미적용 문구가 없다", () => {
+    const d = run({}).replacementDetail!;
+    expect(render(<ReplacementReductionDetailCard detail={d} applied />).queryByTestId("replacement-not-applied")).toBeNull();
+  });
   it("불성립 — 사유(엔진 문구)·요건 미충족", () => {
     const d = run({ replacementAbsentee: "yes" }).replacementDetail!;
-    const t = render(<ReplacementReductionDetailCard detail={d} />).container.textContent ?? "";
+    const t = render(<ReplacementReductionDetailCard detail={d} applied />).container.textContent ?? "";
     expect(t).toContain("요건 미충족");
     expect(t).toContain("부재부동산 소유자");
   });

@@ -185,6 +185,9 @@ function validateReplacement(form: FormState): string | null {
   if (!form.replacementStartDate) return `${head} — ${form.replacementStartKind === "project_notice" ? "사업인정고시일" : "협의매수 계약일"}을 입력하세요.`;
   if (!form.replacementCompensationTotal.trim()) return `${head} — 보상금 합계를 입력하세요 (지장물 보상금 제외).`;
   if (!form.replacementCompensationUsed.trim()) return `${head} — 이미 다른 대체취득에 충당한 보상금을 입력하세요 (없으면 0).`;
+  if (parseAmount(form.replacementCompensationUsed) > parseAmount(form.replacementCompensationTotal)) {
+    return `${head} — 이미 충당한 보상금이 보상금 합계를 넘습니다. 두 금액을 확인하세요.`;
+  }
   if (!form.replacementBasisKind) return `${head} — 보상금을 마지막으로 받은 날의 종류를 선택하세요.`;
   if (!form.replacementBasisDate) return `${head} — 보상금을 마지막으로 받은 날(또는 해당 예외의 날)을 입력하세요.`;
   if (!form.replacementContractDate) return `${head} — ${f.newConstruction ? "건축허가일" : "대체 부동산 계약일"}을 입력하세요.`;

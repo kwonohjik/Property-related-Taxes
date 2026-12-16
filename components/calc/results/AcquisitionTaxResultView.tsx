@@ -640,7 +640,7 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
       {result.privateRentalDetail && <RentalReductionDetailCard detail={result.privateRentalDetail} />}
 
       {/* 토지수용 등 대체취득 감면 상세 */}
-      {result.replacementDetail && <ReplacementReductionDetailCard detail={result.replacementDetail} />}
+      {result.replacementDetail && <ReplacementReductionDetailCard detail={result.replacementDetail} applied={result.reductionType === "replacement"} />}
       </PrintSection>
 
       {/* 실효 주택 수·검산·시뮬레이션 — 간주취득 시 숨김 */}
