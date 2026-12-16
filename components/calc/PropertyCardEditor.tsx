@@ -247,6 +247,10 @@ export function PropertyCardEditor({
               감면 없으면 입력 불필요.{" "}
               <LawArticleModal legalBasis={COMPREHENSIVE.PROPERTY_TAX_REDUCTION_PRICE} label="§6③" />
             </p>
+            <p className="text-xs text-muted-foreground" data-testid="comprehensive-reduction-house-count-hint">
+              100% 경감 주택도 세율 적용 주택 수에는 포함됩니다. 비과세·과세면제 주택(과세권 없음)의 주택 수 포함 여부는
+              확인이 필요합니다 — 이 계산기는 포함해 계산합니다.
+            </p>
           </div>
         </div>
       </SectionCard>
