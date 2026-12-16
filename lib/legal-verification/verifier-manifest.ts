@@ -322,7 +322,15 @@ const BASE_MANIFEST: VerificationRule[] = [
   {
     id: "ACQUISITION.FIRST_HOME_REDUCTION",
     citation: "지방세특례제한법 §36의3",
-    keywords: ["생애최초", "12억원", "취득"],
+    // 현행(법률 제21309호, 2026.1.1. 시행) 실독 2026-12-16 — 기한(`FIRST_HOME_UNTIL`)·국민·거주 목적 요건 고지의 근거.
+    // 연장·개정되면 여기서 깨진다.
+    keywords: [
+      "12억원 이하인 주택을 유상거래(부담부증여는 제외한다)로 취득하는 경우",
+      "2028년 12월 31일까지 지방세를 감면",
+      "본인(대한민국 국민으로 한정한다)",
+      "본인이 거주할 목적으로",
+    ],
+    keywordMode: "ALL",
   },
 ];
 
