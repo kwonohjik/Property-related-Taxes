@@ -18,6 +18,9 @@ const farmland = (farmlandArea: number) =>
     reportedPrice: 300_000_000,
     balancePaymentDate: "2024-03-01",
     isSelfCultivatedFarmer: true,
+    farmlandOutsideUrbanArea: true,
+    nonFarmIncomeBelowLimit: true,
+    existingFarmlandArea: 0,
     farmingYears: 5,
     farmlandArea,
     farmlandLocationDistance: 10,
@@ -36,8 +39,8 @@ describe("AQ-1 자경농지 면적 한도 초과 — 지방교육세 감면도 �
 
   it("계산 과정 문구 — 본세·교육세 모두 경감대상 비율을 말한다", () => {
     const steps = farmland(60_000).steps.map((s) => `${s.label}: ${s.formula}`);
-    expect(steps.find((s) => s.startsWith("자경농지 감면"))).toContain("한도 30,000㎡를 취득 면적 60,000㎡로 나눈 비율");
-    expect(steps.find((s) => s.startsWith("지방교육세 감면"))).toContain("경감대상(한도 30,000㎡를 취득 면적 60,000㎡로 나눈 비율) 300,000 × 취득세 감면율 50% = 150,000");
+    expect(steps.find((s) => s.startsWith("자경농지 감면"))).toContain("경감대상(30,000㎡를 취득 면적 60,000㎡로 나눈 비율)");
+    expect(steps.find((s) => s.startsWith("지방교육세 감면"))).toContain("경감대상(30,000㎡를 취득 면적 60,000㎡로 나눈 비율) 300,000 × 취득세 감면율 50% = 150,000");
   });
 
   it("짝 — 한도 이내(20,000㎡)는 종전대로 교육세 전체 × 50%", () => {

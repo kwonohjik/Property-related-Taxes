@@ -459,6 +459,16 @@ export interface AcquisitionTaxInput {
   farmlandLocationDistance?: number;
   /** [R3-12] 농지 소재 시·군·구 또는 인접 시·군·구 거주 여부 (§3①2호 OR 거리요건) */
   residesInSameOrAdjacentJurisdiction?: boolean;
+  /** §6① 후계농업경영인·청년창업형 후계농업경영인 — 2년 영농 요건 대신 */
+  isSuccessorFarmer?: boolean;
+  /** 지특령 §3①3호 직전 연도 농업 외 종합소득금액 기준 미만 */
+  nonFarmIncomeBelowLimit?: boolean;
+  /** 지특령 §3②1호 농지가 도시지역(개발제한구역·녹지지역 제외) 밖 */
+  farmlandOutsideUrbanArea?: boolean;
+  /** 지특령 §3②3호 본인·배우자가 이미 소유한 농지·임야 면적(㎡) */
+  existingFarmlandArea?: number;
+  /** 지특령 §3②3호 괄호 농업진흥지역 안의 논·밭·과수원 (한도 20만㎡) */
+  isFarmlandPromotionArea?: boolean;
 
   // ─── [P3] 주택 수 자동 산정 입력 (6차원 매트릭스) ───
   /**

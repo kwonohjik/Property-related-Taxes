@@ -221,12 +221,22 @@ export interface FormState {
   isSelfCultivatedFarmer: boolean;
   /** 영농 종사 연수 */
   farmingYears: string;
-  /** 농지 면적 (㎡) — 면적 한도 20,000㎡ 판정 */
+  /** 취득 농지 면적 (㎡) — 지특령 §3②3호 면적 한도(기존 소유와 합계 3만㎡·농업진흥지역 20만㎡) 판정 */
   farmlandArea: string;
   /** 농지 소재지에서 거주지까지 거리 (km) */
   farmlandLocationDistance: string;
   /** [R3-12] 농지 소재 시·군·구 또는 인접 시·군·구 거주 (§3①2호 OR 거리요건) */
   residesInSameOrAdjacentJurisdiction: boolean;
+  /** §6① 후계농업경영인·청년창업형 후계농업경영인 (2년 영농 요건 대신) */
+  isSuccessorFarmer: boolean;
+  /** 지특령 §3①3호 직전 연도 농업 외 종합소득금액 기준 미만 */
+  nonFarmIncomeBelowLimit: boolean;
+  /** 지특령 §3②1호 농지가 도시지역(개발제한구역·녹지지역 제외) 밖 */
+  farmlandOutsideUrbanArea: boolean;
+  /** 지특령 §3②3호 본인·배우자가 이미 소유한 농지·임야 면적 (㎡, 없으면 0) */
+  existingFarmlandArea: string;
+  /** 지특령 §3②3호 괄호 농업진흥지역 안의 논·밭·과수원 */
+  isFarmlandPromotionArea: boolean;
 
   // ─── [P3] 주택 수 정교화 ───
   /** 보유 주택 카드 배열 (입주권·분양권·오피스텔은 카드의 propertyType으로 입력) */
@@ -432,6 +442,11 @@ export const INITIAL_FORM: FormState = {
   farmlandArea: "",
   farmlandLocationDistance: "",
   residesInSameOrAdjacentJurisdiction: false,
+  isSuccessorFarmer: false,
+  nonFarmIncomeBelowLimit: false,
+  farmlandOutsideUrbanArea: false,
+  existingFarmlandArea: "",
+  isFarmlandPromotionArea: false,
 
   // P3 주택 수
   ownedHouses: [],

@@ -487,6 +487,11 @@ export const acquisitionTaxInputSchema = z.object({
   farmlandArea: z.number().nonnegative().optional(),
   farmlandLocationDistance: z.number().nonnegative().optional(),
   residesInSameOrAdjacentJurisdiction: z.boolean().optional(),
+  isSuccessorFarmer: z.boolean().optional(),
+  nonFarmIncomeBelowLimit: z.boolean().optional(),
+  farmlandOutsideUrbanArea: z.boolean().optional(),
+  existingFarmlandArea: z.number().nonnegative().optional(),
+  isFarmlandPromotionArea: z.boolean().optional(),
 
   // ─── [P3] 주택 수 자동 산정 ───
   houseCountInput: houseCountInputSchema.optional(),

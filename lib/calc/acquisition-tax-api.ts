@@ -488,9 +488,16 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
     if (fy) body.farmingYears = fy;
     const fa = parseFloatOrUndef(form.farmlandArea);
     if (fa) body.farmlandArea = fa;
+    // 0km·0㎡도 값이다 — 미입력(undefined)만 빠진다(엔진은 미입력을 「확인 필요 · 불성립」으로 본다)
     const fld = parseFloatOrUndef(form.farmlandLocationDistance);
-    if (fld) body.farmlandLocationDistance = fld;
+    if (fld !== undefined) body.farmlandLocationDistance = fld;
     if (form.residesInSameOrAdjacentJurisdiction) body.residesInSameOrAdjacentJurisdiction = true;
+    if (form.isSuccessorFarmer) body.isSuccessorFarmer = true;
+    if (form.nonFarmIncomeBelowLimit) body.nonFarmIncomeBelowLimit = true;
+    if (form.farmlandOutsideUrbanArea) body.farmlandOutsideUrbanArea = true;
+    const efa = parseFloatOrUndef(form.existingFarmlandArea);
+    if (efa !== undefined) body.existingFarmlandArea = efa;
+    if (form.isFarmlandPromotionArea) body.isFarmlandPromotionArea = true;
   }
 
   // ─── 무상취득 관계 ───

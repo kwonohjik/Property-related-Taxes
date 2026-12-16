@@ -158,60 +158,73 @@ export function Step5({
         <ToggleCard
           tone="violet"
           title="자경농지 50% 감면 신청"
-          description="지방세특례제한법 §6 — 2년 이상 영농 + 거주지 요건 충족 시"
+          description="지방세특례제한법 §6① — 자경농민의 농지 취득 · 2026.12.31.까지 취득분"
           checked={form.isSelfCultivatedFarmer}
           onCheckedChange={(v) => set("isSelfCultivatedFarmer", v)}
           trailing={
             <TaxHelp
-              title="자경농지 취득세 감면 (지특법 §6)"
-              summary="2년 이상 영농 + 거주지·거리 요건 충족 시 취득세 50% 감면."
-              details={`## 자경농지 감면 요건 (지특법 §6)
+              title="자경농지 취득세 감면 (지특법 §6①)"
+              summary="자경농민이 직접 경작할 목적으로 취득하는 농지 — 취득세 50% 경감."
+              details={`## 자경농민 (지특법 §6① · 시행령 §3①)
+- **2년 이상 영농**에 종사 + 농지 소재 시·군·구(인접 포함) 또는 **30km 이내** 거주(2021.1.1. 전 취득은 20km)
+- 직전 연도 **농업 외 종합소득금액이 기준 금액 미만** (2015.1.1. 이후 취득)
+- 또는 **후계농업경영인·청년창업형 후계농업경영인**
 
-## 거주 요건
-- 농지 소재지 시·군·구 또는 인접 시·군·구 거주
-- 또는 농지로부터 **직선거리 30km 이내** 거주
+## 경감 기준 (시행령 §3②)
+- 농지가 **도시지역 밖**(개발제한구역·녹지지역은 밖으로 봄)
+- 농지 소재 시·군·구(인접 포함) 또는 **30km 이내** 거주
+- 본인·배우자가 이미 소유한 농지·임야 + 새로 취득하는 농지 합계 **3만㎡**(농업진흥지역 논·밭·과수원 **20만㎡**) 이내 — 초과부분만 경감 제외
 
-## 영농 요건
-- **2년 이상** 직접 영농에 종사
-- 영농 외 다른 직업 없음 (비농업 소득 3,700만 원 이하)
-
-## 면적 한도
-개인 소유 농지 합계 **20,000㎡(2만㎡)** 이하
-
-## 감면 내용
-취득세 **50% 감면** (취득가액 × 취득세율 × 50%)
-
-## 추징 사유
-- 취득 후 **5년 이내 처분·증여·임대**
-- 직접 영농 중단
-추징 시 감면세액 + 이자 상당액 납부`}
-              legalBasis="지방세특례제한법 제6조"
+## 추징 (§6① 단서)
+- 정당한 사유 없이 취득일부터 **2년**이 지날 때까지 직접 경작하지 않는 경우
+- 직접 경작한 기간이 **2년 미만**인 상태에서 매각·증여하거나 다른 용도로 사용하는 경우`}
+              legalBasis={ACQUISITION.SELF_CULTIVATION_REDUCTION}
             />
           }
         >
           <div className="space-y-3">
-            <div>
-              <p className="text-xs font-medium mb-1">영농 종사 연수 (년)</p>
-              <DecimalInput
-                value={form.farmingYears}
-                onChange={(v) => set("farmingYears", v)}
-                placeholder="영농 종사 연수"
-                unit="년"
-              />
-            </div>
-            <div>
-              <p className="text-xs font-medium mb-1">농지 면적 (㎡)</p>
-              <DecimalInput
-                value={form.farmlandArea}
-                onChange={(v) => set("farmlandArea", v)}
-                placeholder="취득 농지 면적"
-                unit="㎡"
-              />
-            </div>
             <ToggleCard
               tone="violet"
+              size="sm"
+              title="후계농업경영인·청년창업형 후계농업경영인"
+              description="해당하면 2년 영농·소득 요건(시행령 §3①) 대신 자경농민으로 봅니다"
+              checked={form.isSuccessorFarmer}
+              onCheckedChange={(v) => set("isSuccessorFarmer", v)}
+            />
+            {!form.isSuccessorFarmer && (
+              <>
+                <div>
+                  <p className="text-xs font-medium mb-1">영농 종사 연수 (년)</p>
+                  <DecimalInput
+                    value={form.farmingYears}
+                    onChange={(v) => set("farmingYears", v)}
+                    placeholder="영농 종사 연수"
+                    unit="년"
+                  />
+                </div>
+                <ToggleCard
+                  tone="violet"
+                  size="sm"
+                  title="직전 연도 농업 외 종합소득금액이 기준 금액 미만"
+                  description="시행령 §3①3호 — 2015.1.1. 이후 취득에 적용. 선택하지 않으면 감면하지 않습니다"
+                  checked={form.nonFarmIncomeBelowLimit}
+                  onCheckedChange={(v) => set("nonFarmIncomeBelowLimit", v)}
+                />
+              </>
+            )}
+            <ToggleCard
+              tone="violet"
+              size="sm"
+              title="농지가 도시지역 밖에 있음"
+              description="시행령 §3②1호 — 개발제한구역·녹지지역은 도시지역 밖으로 봅니다. 선택하지 않으면 감면하지 않습니다"
+              checked={form.farmlandOutsideUrbanArea}
+              onCheckedChange={(v) => set("farmlandOutsideUrbanArea", v)}
+            />
+            <ToggleCard
+              tone="violet"
+              size="sm"
               title="농지 소재 시·군·구 또는 인접 시·군·구 거주"
-              description="해당 시 아래 거리(30km) 요건과 무관하게 거주 요건이 충족됩니다 (지특령 §3①2호 선택 요건)"
+              description="해당하면 아래 거리 요건과 무관하게 거주 요건을 충족합니다 (시행령 §3①2호·②2호)"
               checked={form.residesInSameOrAdjacentJurisdiction}
               onCheckedChange={(v) => set("residesInSameOrAdjacentJurisdiction", v)}
             />
@@ -225,9 +238,35 @@ export function Step5({
                 disabled={form.residesInSameOrAdjacentJurisdiction}
               />
             </div>
-            <div className="rounded-md bg-violet-50/70 border border-violet-200 p-2 text-xs text-violet-700 space-y-1 dark:text-violet-300 dark:bg-violet-950/40">
-              <p>요건: 2년 이상 영농 + 거주 기준 충족 + 면적 한도</p>
-              <p>감면 후 5년 이내 처분 시 감면세액 추징</p>
+            <div>
+              <p className="text-xs font-medium mb-1">취득 농지 면적 (㎡)</p>
+              <DecimalInput
+                value={form.farmlandArea}
+                onChange={(v) => set("farmlandArea", v)}
+                placeholder="취득 농지 면적"
+                unit="㎡"
+              />
+            </div>
+            <div>
+              <p className="text-xs font-medium mb-1">본인·배우자가 이미 소유한 농지·임야 면적 (㎡ · 없으면 0)</p>
+              <DecimalInput
+                value={form.existingFarmlandArea}
+                onChange={(v) => set("existingFarmlandArea", v)}
+                placeholder="이미 소유한 면적"
+                unit="㎡"
+              />
+            </div>
+            <ToggleCard
+              tone="violet"
+              size="sm"
+              title="농업진흥지역 안의 논·밭·과수원"
+              description="면적 한도 20만㎡ (그 밖의 논·밭·과수원 3만㎡ — 시행령 §3②3호)"
+              checked={form.isFarmlandPromotionArea}
+              onCheckedChange={(v) => set("isFarmlandPromotionArea", v)}
+            />
+            <div className={warnBannerCls}>
+              <strong>추징 주의사항</strong><br />
+              정당한 사유 없이 취득일부터 2년이 지날 때까지 직접 경작하지 않거나, 직접 경작한 기간이 2년 미만인 상태에서 매각·증여하거나 다른 용도로 사용하면 감면세액이 추징됩니다 (§6① 단서).
             </div>
           </div>
         </ToggleCard>

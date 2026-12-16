@@ -245,6 +245,13 @@ export function normalizeAcquisitionForm(
     residesInSameOrAdjacentJurisdiction: typeof legacy.residesInSameOrAdjacentJurisdiction === "boolean"
       ? (legacy.residesInSameOrAdjacentJurisdiction as boolean)
       : INITIAL_FORM.residesInSameOrAdjacentJurisdiction,
+    isSuccessorFarmer: legacy.isSuccessorFarmer === true,
+    nonFarmIncomeBelowLimit: legacy.nonFarmIncomeBelowLimit === true,
+    farmlandOutsideUrbanArea: legacy.farmlandOutsideUrbanArea === true,
+    existingFarmlandArea: typeof legacy.existingFarmlandArea === "string"
+      ? legacy.existingFarmlandArea
+      : INITIAL_FORM.existingFarmlandArea,
+    isFarmlandPromotionArea: legacy.isFarmlandPromotionArea === true,
 
     // 행 단위 기본값 보강 — 이후 추가된 칸(contractDate·otherTiedHeirResides 등)이 없는 저장본도
     // 폼 계약(모든 칸 존재)을 지키게 한다.

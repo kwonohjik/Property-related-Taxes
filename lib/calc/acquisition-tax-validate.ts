@@ -86,6 +86,16 @@ export function validateAcquisitionCrossFields(
     return "출산·양육 감면(지방세특례제한법 §36의5①)은 자녀 출산일이 필요합니다";
   }
 
+  // ── step 5 (감면) — 자경농지(지특령 §3②2·3호): 면적 한도·거주 요건은 숫자 없이 판정할 수 없다 ──
+  // 화면 노출 조건(농지·개인·신청)과 같은 술어. 엔진은 미입력을 「확인 필요 · 불성립」으로 계산한다.
+  if (step === 5 && form.propertyType === "land_farmland" && form.acquiredBy === "individual" && form.isSelfCultivatedFarmer) {
+    if (!form.farmlandArea.trim()) return "자경농지 감면 — 취득 농지 면적(㎡)을 입력하세요 (지방세특례제한법 시행령 §3②3호)";
+    if (!form.existingFarmlandArea.trim()) return "자경농지 감면 — 본인·배우자가 이미 소유한 농지·임야 면적을 입력하세요 (없으면 0, 지방세특례제한법 시행령 §3②3호)";
+    if (!form.residesInSameOrAdjacentJurisdiction && !form.farmlandLocationDistance.trim()) {
+      return "자경농지 감면 — 농지 소재 시·군·구(인접 포함) 거주가 아니면 농지까지 거리(km)를 입력하세요 (지방세특례제한법 시행령 §3②2호)";
+    }
+  }
+
   // ── step 3 (중과 분기) ──
   if (step === 3) {
     // 일시적 2주택 처분기한(시행령 §28의5)은 종전·신규 주택 지역 조합으로
