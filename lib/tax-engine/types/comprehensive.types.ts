@@ -375,8 +375,8 @@ export interface OneHouseDeductionResult {
    * deduction = floor(base × main/total × combinedRate)
    */
   apportionmentRatio?: {
-    mainHouseAssessedValue: number;  // 안분 분자 (특례주택 제외 공시 합산)
-    totalAssessedValue: number;      // 안분 분모 (전체 과세 공시 합산)
+    mainHouseAssessedValue: number;  // 안분 분자 (특례주택 제외 공시 합산 — 지분·감면·부속토지 안분 반영)
+    totalAssessedValue: number;      // 안분 분모 (합산배제 후 과세 공시 합산 — 지분·감면·부속토지 안분 반영)
   };
 }
 
