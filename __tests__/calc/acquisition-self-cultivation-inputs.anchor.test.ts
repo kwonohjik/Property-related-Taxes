@@ -88,15 +88,13 @@ describe("생애최초 지분 취득 §36의3② — ④ 변환 · ⑧ 검증", 
     acquisitionOwnershipShare: "0.5",
     ...p,
   });
-  it("④ 0원도 싣는다 · 단독 취득이면 싣지 않는다", () => {
-    expect(buildAcquisitionTaxBody(fh({ firstHomeCoAcquirersReduction: "0" })).firstHomeCoAcquirersReduction).toBe(0);
-    expect(buildAcquisitionTaxBody(fh({ firstHomeCoAcquirersReduction: "1,250,000" })).firstHomeCoAcquirersReduction).toBe(1_250_000);
-    expect(buildAcquisitionTaxBody(fh({ acquisitionOwnershipShare: "1", firstHomeCoAcquirersReduction: "0" })).firstHomeCoAcquirersReduction).toBeUndefined();
+  // 한도 = 총 한도 × 지분(조세심판원 2025지2487) — 다른 공동취득자 감면액은 받지 않는다.
+  it("④ 지분만 싣는다 — 다른 공동취득자 감면액 필드는 없다", () => {
+    const body = buildAcquisitionTaxBody(fh()) as Record<string, unknown>;
+    expect(body.acquisitionOwnershipShare).toBe(0.5);
+    expect(body).not.toHaveProperty("firstHomeCoAcquirersReduction");
   });
-  it("⑧ 지분 취득 + 미입력 → 막힘 · 단독·종전 구간은 막지 않음", () => {
-    expect(validateStep(5, fh())).toMatch(/함께 취득한 다른 사람이 받는 생애최초 감면액/);
-    expect(validateStep(5, fh({ firstHomeCoAcquirersReduction: "0" }))).toBeNull();
-    expect(validateStep(5, fh({ acquisitionOwnershipShare: "1" }))).toBeNull();
-    expect(validateStep(5, fh({ balancePaymentDate: "2022-06-20" }))).toBeNull();
+  it("⑧ 지분 취득도 감면 단계에서 막지 않는다", () => {
+    expect(validateStep(5, fh())).toBeNull();
   });
 });

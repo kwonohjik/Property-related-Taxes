@@ -153,7 +153,7 @@ export function assessSelfCultivationReduction(
     ineligibleReasons.push(`자경농지 감면은 농지를 취득하는 경우에 적용 (현재 원인: ${input.acquisitionCause})`);
   }
   if (input.acquisitionCause === "inheritance" || input.acquisitionCause === "inheritance_farmland") {
-    warnings.push("상속 농지 — 조세심판원 2026방2669(2026.11.19.)는 상속 취득에도 §6①과 시행령 §3 요건을 적용했습니다. 「지방세법」 §15①2호 나목 세율 특례와 함께 적용하는지는 확인 필요입니다.");
+    warnings.push("상속 농지 — 조세심판원 2026방2669(2026.11.19.)는 상속 취득에도 §6①과 시행령 §3 요건을 적용했습니다. 감면은 「지방세법」 §15①2호 나목 세율 특례(표준세율에서 중과기준세율을 뺀 세율)로 산출한 세액에 적용합니다 — 조세심판원 2020지0918(2020.10.30.)은 특례세율 0.3%로 산출한 세액의 50%를 감면세액으로 보았고, 감면세액을 추징해도 세율 특례는 유지된다고 판단했습니다.");
   }
 
   const L = ACQUISITION.SELF_CULTIVATION_REDUCTION;

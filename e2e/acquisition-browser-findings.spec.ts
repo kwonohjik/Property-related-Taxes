@@ -477,7 +477,7 @@ test("[감면갭 R3~R5] 농지 2억 매매 2026-06-01 · 자경농지 새 요건
   expect(data.reductionAmount).toBe(3_000_000);
 });
 
-test("[감면갭 R6] 5억 주택 지분 50% 2026-03-01 · 생애최초 · 다른 공동취득자 1,250,000 → 감면 750,000", async ({ page }) => {
+test("[감면갭 R6] 5억 주택 지분 50% 2026-03-01 · 생애최초 → 한도 200만 × 1/2 = 감면 1,000,000 (조심 2025지2487)", async ({ page }) => {
   await open(page);
   await fillAndVerify(page.getByPlaceholder("계약서상 거래금액"), "250000000");
   await fillFirstDate(page, "2026", "03", "01");
@@ -489,15 +489,15 @@ test("[감면갭 R6] 5억 주택 지분 50% 2026-03-01 · 생애최초 · 다른
   await turnOn(page, "지분 취득 (공유지분)");
   const calcBtn = page.getByRole("button", { name: /취득세 계산/ });
   for (let i = 0; i < 5 && !(await calcBtn.isVisible()); i++) await next(page);
-  await calcBtn.click();
-  await expect(page.getByText(/함께 취득한 다른 사람이 받는 생애최초 감면액 합계를 입력하세요/).first()).toBeVisible();
-  await fillAndVerify(page.getByPlaceholder("다른 공동취득자 감면액"), "1250000");
+  // 다른 공동취득자 감면액 칸은 없다 — 한도는 지분으로만 정한다
+  await expect(page.getByPlaceholder("다른 공동취득자 감면액")).toHaveCount(0);
 
   const reqP = page.waitForRequest((r) => r.url().includes("/api/calc/acquisition") && r.method() === "POST");
   const data = await calc(page);
   const body = (await reqP).postDataJSON() as Record<string, unknown>;
   expect(body.acquisitionOwnershipShare).toBe(0.5);
-  expect(body.firstHomeCoAcquirersReduction).toBe(1_250_000);
+  expect(body).not.toHaveProperty("firstHomeCoAcquirersReduction");
+  expect(data.acquisitionTax).toBe(2_500_000);
   expect(data.reductionType).toBe("first_home");
-  expect(data.reductionAmount).toBe(750_000);
+  expect(data.reductionAmount).toBe(1_000_000);
 });

@@ -516,10 +516,6 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
     if (form.isDepopulationAreaFirstHome) body.isDepopulationAreaFirstHome = true;
     // 종전 §36의3①(2022.6.20. 이전 취득) 소득 요건 — 엔진은 그 구간에서만 읽는다(구간 판정은 엔진 단일 소스)
     if (form.firstHomeIncomeWithin70M) body.firstHomeIncomeWithin70M = true;
-    // §36의3② 공동취득 한도 — 지분 칸(위 공유지분 블록)과 같은 술어로만 싣는다. 0원도 값이다.
-    const share = parseFloatOrUndef(form.acquisitionOwnershipShare);
-    const others = form.firstHomeCoAcquirersReduction.trim() === "" ? undefined : parseAmount(form.firstHomeCoAcquirersReduction);
-    if (share && share < 1 && others !== undefined) body.firstHomeCoAcquirersReduction = others;
   }
 
   // ─── 출산·양육(지특법 §36의5) · 전세사기피해자(§36의4) 감면 — 칸이 보이는 경우(주택·개인·간주취득 아님)만 ───

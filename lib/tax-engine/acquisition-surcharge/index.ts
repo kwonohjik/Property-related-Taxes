@@ -22,6 +22,7 @@ import { judgeFirstHomeEligibility } from "../acquisition-first-home-era";
 import { calcFirstHomeReductionAmount } from "../acquisition-first-home-era";
 import { FIRST_HOME_ONEROUS_CAUSES } from "../acquisition-first-home-era";
 import { ACQUISITION, ACQUISITION_CONST } from "../legal-codes";
+import { applyRate } from "../tax-utils";
 import type { SurchargeDecision } from "../types/acquisition.types";
 
 import {
@@ -164,8 +165,6 @@ export interface SurchargeCheckInput {
   isDepopulationAreaFirstHome?: boolean;
   /** 취득 지분율 (0~1) — 1 미만이면 §36의3② 공동취득 총 감면액 한도를 본다 */
   acquisitionOwnershipShare?: number;
-  /** §36의3② 같은 주택을 함께 취득한 다른 사람이 받는 생애최초 감면액 합계 (원) */
-  firstHomeCoAcquirersReduction?: number;
 }
 
 // ============================================================
@@ -659,7 +658,7 @@ function calcFirstHomeReduction(
   input: Pick<SurchargeCheckInput,
     | "isFirstHome" | "propertyType" | "acquisitionCause" | "acquisitionValue" | "acquisitionTax"
     | "acquisitionDate" | "balanceDate" | "isMetropolitanRegion" | "firstHomeIncomeWithin70M" | "isSmallHouseFirstHome"
-    | "isDepopulationAreaFirstHome" | "areaSqm" | "acquisitionOwnershipShare" | "firstHomeCoAcquirersReduction"
+    | "isDepopulationAreaFirstHome" | "areaSqm" | "acquisitionOwnershipShare"
   >,
 ): ExtendedSurchargeDecision["firstHomeReduction"] {
   if (!input.isFirstHome) return undefined;
@@ -693,26 +692,15 @@ function calcFirstHomeReduction(
   }
 
   // §36의3② 「2인 이상이 공동으로 주택을 취득하는 경우에는 해당 주택에 대한 … 총 감면액은 300만원(200만원) 이하」
-  //   — 2022.6.21. 이후 취득(법률 제19232호 부칙 제5조) = 한도가 있는 구간. 남은 한도 = 한도 − 다른 공동취득자 감면액.
+  //   — 2022.6.21. 이후 취득(법률 제19232호 부칙 제5조) = 한도가 있는 구간. 취득자별 한도 = 총 한도 × 취득 지분.
+  //   다른 공동취득자의 감면 여부와 무관하다(조세심판원 2025지2487, 2026.5.28. — 행정안전부 지방세특례제도과-1198, 2023.5.11.).
   let maxReductionAmount = judged.maxReductionAmount;
   const warnings = [...judged.warnings];
   const share = input.acquisitionOwnershipShare;
-  if (maxReductionAmount !== undefined && share !== undefined && share < 1) {
-    const others = input.firstHomeCoAcquirersReduction;
-    if (others === undefined) {
-      return {
-        isEligible: false, reductionAmount: 0, maxReductionAmount, regime,
-        warnings: [...warnings, `(확인 필요) 지분 취득 — 같은 주택을 함께 취득한 다른 사람이 받는 생애최초 감면액 합계(없으면 0)가 없어 감면하지 않습니다. 공동취득은 그 주택의 총 감면액이 ${maxReductionAmount.toLocaleString("ko-KR")}원 이하입니다 (${ACQUISITION.FIRST_HOME_JOINT_CAP}).`],
-      };
-    }
-    const remaining = Math.max(0, maxReductionAmount - others);
-    if (others > 0) {
-      warnings.push(`공동취득 — 그 주택의 총 감면액 한도 ${maxReductionAmount.toLocaleString("ko-KR")}원에서 다른 공동취득자 감면액 ${others.toLocaleString("ko-KR")}원을 뺀 ${remaining.toLocaleString("ko-KR")}원이 이 취득자의 한도입니다 (${ACQUISITION.FIRST_HOME_JOINT_CAP}).`);
-    }
-    if (remaining === 0) {
-      warnings.push(`(확인 필요) 남은 공동취득 한도가 0원입니다 — 이때도 §36의3① 괄호(「지방세법」 제13조의2 세율 미적용)를 적용하는지는 확인 필요입니다.`);
-    }
-    maxReductionAmount = remaining;
+  if (maxReductionAmount !== undefined && share !== undefined && share > 0 && share < 1) {
+    const total = maxReductionAmount;
+    maxReductionAmount = applyRate(total, share);
+    warnings.push(`공동취득 — 그 주택의 총 감면액 한도 ${total.toLocaleString("ko-KR")}원에 취득 지분 ${share}를 곱한 ${maxReductionAmount.toLocaleString("ko-KR")}원이 이 취득자의 한도입니다. 다른 공동취득자가 감면을 받는지와 관계없습니다 (${ACQUISITION.FIRST_HOME_JOINT_CAP} · 조세심판원 2025지2487).`);
   }
 
   const acquisitionTax = input.acquisitionTax ?? 0;

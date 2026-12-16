@@ -145,8 +145,6 @@ export interface FormState {
   isDepopulationAreaFirstHome: boolean;
   /** 종전 지특법 §36의3①(2022.6.20. 이전 취득) — 부부 합산소득 7천만원 이하 */
   firstHomeIncomeWithin70M: boolean;
-  /** 지특법 §36의3② 같은 주택을 함께 취득한 다른 사람이 받는 생애최초 감면액 합계 (원, 없으면 0) */
-  firstHomeCoAcquirersReduction: string;
 
   // ─── [P1] 다주택·중과 정밀화 ───
   /** 정비구역 소재 여부 (재개발·재건축·소규모정비) */
@@ -395,7 +393,6 @@ export const INITIAL_FORM: FormState = {
   isSmallHouseFirstHome: false,
   isDepopulationAreaFirstHome: false,
   firstHomeIncomeWithin70M: false,
-  firstHomeCoAcquirersReduction: "",
 
   // P1 다주택
   isUrbanRegenerationArea: false,
