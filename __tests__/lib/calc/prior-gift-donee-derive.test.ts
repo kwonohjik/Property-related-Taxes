@@ -17,27 +17,71 @@ function makeHeir(relation: HeirRelation, overrides: Partial<Heir> = {}): Heir {
   return { id: "h1", relation, ...overrides };
 }
 
-describe("A1 — deriveDoneeRelationFromHeir (Heir.relation → DonorRelation)", () => {
+describe("A1 — deriveDoneeRelationFromHeir (Heir → DonorRelation, 피상속인 관점)", () => {
   it("spouse → spouse", () => {
-    expect(deriveDoneeRelationFromHeir("spouse")).toBe("spouse");
+    expect(deriveDoneeRelationFromHeir(makeHeir("spouse"))).toBe("spouse");
   });
   it("child → lineal_descendant", () => {
-    expect(deriveDoneeRelationFromHeir("child")).toBe("lineal_descendant");
+    expect(deriveDoneeRelationFromHeir(makeHeir("child"))).toBe("lineal_descendant");
   });
   it("lineal_ascendant → lineal_ascendant_adult", () => {
-    expect(deriveDoneeRelationFromHeir("lineal_ascendant")).toBe("lineal_ascendant_adult");
+    expect(deriveDoneeRelationFromHeir(makeHeir("lineal_ascendant"))).toBe("lineal_ascendant_adult");
   });
   it("sibling → other_relative", () => {
-    expect(deriveDoneeRelationFromHeir("sibling")).toBe("other_relative");
+    expect(deriveDoneeRelationFromHeir(makeHeir("sibling"))).toBe("other_relative");
   });
   it("other → other_relative", () => {
-    expect(deriveDoneeRelationFromHeir("other")).toBe("other_relative");
+    expect(deriveDoneeRelationFromHeir(makeHeir("other"))).toBe("other_relative");
   });
-  it("legatee → undefined (§53 공제 대상 아님)", () => {
-    expect(deriveDoneeRelationFromHeir("legatee")).toBeUndefined();
+  it("legatee 관계 미입력 → undefined (⑧·⑫가 막는다)", () => {
+    expect(deriveDoneeRelationFromHeir(makeHeir("legatee"))).toBeUndefined();
   });
   it("corporate → undefined", () => {
-    expect(deriveDoneeRelationFromHeir("corporate")).toBeUndefined();
+    expect(deriveDoneeRelationFromHeir(makeHeir("corporate"))).toBeUndefined();
+  });
+});
+
+// §53은 증여자·수증자 관계만 묻는다 — 수유자 여부는 요건이 아니다(사용자 결정 2026-12-16)
+describe("A1b — 수유자·대습 손자녀의 §53 관계", () => {
+  it("세대생략 수유자(손자녀) → lineal_descendant(§53 2호)", () => {
+    expect(deriveDoneeRelationFromHeir(makeHeir("legatee", { isGenerationSkipBeneficiary: true }))).toBe("lineal_descendant");
+  });
+  it("세대생략 ON이면 관계 칸 값이 남아 있어도 무시", () => {
+    expect(
+      deriveDoneeRelationFromHeir(makeHeir("legatee", { isGenerationSkipBeneficiary: true, legateeKinship: "none" })),
+    ).toBe("lineal_descendant");
+  });
+  it("수유자 직계존속 → lineal_ascendant_adult(수증자 관점 §53 3호)", () => {
+    expect(deriveDoneeRelationFromHeir(makeHeir("legatee", { legateeKinship: "lineal_ascendant" }))).toBe(
+      "lineal_ascendant_adult",
+    );
+  });
+  it("수유자 계부·계모 → lineal_ascendant_adult(§53 3호 괄호 — 수증자와 혼인 중인 배우자의 직계비속)", () => {
+    expect(deriveDoneeRelationFromHeir(makeHeir("legatee", { legateeKinship: "stepparent" }))).toBe("lineal_ascendant_adult");
+  });
+  it("수유자 의붓자녀 → lineal_descendant(§53 2호 괄호 — 수증자의 직계존속과 혼인 중인 배우자)", () => {
+    expect(deriveDoneeRelationFromHeir(makeHeir("legatee", { legateeKinship: "stepchild" }))).toBe("lineal_descendant");
+  });
+  it("수유자 기타 친족 → other_relative(§53 4호)", () => {
+    expect(deriveDoneeRelationFromHeir(makeHeir("legatee", { legateeKinship: "other_relative" }))).toBe("other_relative");
+  });
+  it("수유자 친족 아님 → none(공제 없음)", () => {
+    expect(deriveDoneeRelationFromHeir(makeHeir("legatee", { legateeKinship: "none" }))).toBe("none");
+  });
+  it("대습상속 손자녀(자녀를 갈음한 직계비속) → lineal_descendant(§53 2호 — 종전 other_relative 1천만)", () => {
+    expect(
+      deriveDoneeRelationFromHeir(makeHeir("other", { substituteRole: "descendant", substituteForRelation: "child" })),
+    ).toBe("lineal_descendant");
+  });
+  it("대습 조카(형제를 갈음한 직계비속) → other_relative", () => {
+    expect(
+      deriveDoneeRelationFromHeir(makeHeir("other", { substituteRole: "descendant", substituteForRelation: "sibling" })),
+    ).toBe("other_relative");
+  });
+  it("대습 배우자(며느리 등) → other_relative", () => {
+    expect(
+      deriveDoneeRelationFromHeir(makeHeir("other", { substituteRole: "spouse", substituteForRelation: "child" })),
+    ).toBe("other_relative");
   });
 });
 

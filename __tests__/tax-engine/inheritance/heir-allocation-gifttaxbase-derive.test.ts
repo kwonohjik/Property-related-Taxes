@@ -361,7 +361,8 @@ describe("derivePriorGiftTaxBase 단위 헬퍼", () => {
     expect(result[0].giftTaxBase).toBe(1_450_000_000);
   });
 
-  it("legatee → §53 공제 대상 아님, giftTaxBase 미도출 (undefined 유지)", () => {
+  // 사용자 결정 2026-12-16: §53은 수증자 지위를 묻지 않는다 — 세대생략 수유자(손자녀)는 직계존속으로부터의 증여(§53 2호 5천만)
+  it("세대생략 수유자(손자녀) → §53 2호 5천만 공제, 과세표준 450,000,000", () => {
     const gifts: PriorGift[] = [
       {
         giftDate: "2022-01-01",
@@ -374,8 +375,8 @@ describe("derivePriorGiftTaxBase 단위 헬퍼", () => {
       },
     ];
     const result = derivePriorGiftTaxBase(gifts, MOCK_HEIRS);
-    // legatee → undefined 유지 (§53 공제 대상 아님)
-    expect(result[0].giftTaxBase).toBeUndefined();
+    // 5억 − 5천만(성년 — birthDate 없음·미성년 표지 없음)
+    expect(result[0].giftTaxBase).toBe(450_000_000);
   });
 
   it("corporate → §53 공제 대상 아님, giftTaxBase 미도출 (undefined 유지)", () => {

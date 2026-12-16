@@ -14,6 +14,7 @@ import type {
 import { DateInput } from "@/components/ui/date-input";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { useState, useMemo } from "react";
 import { differenceInYears } from "@/lib/tax-engine/utc-date";
 import { CorporateHeirFields } from "@/components/calc/inheritance/CorporateHeirFields";
@@ -103,6 +104,9 @@ export function changeHeirRelation(heir: Heir, newRelation: HeirRelation): Heir 
     if (!showBirthDate) next.birthDate = undefined;
     next.birthDate = withResidentNumberBirthDate(next).birthDate;
   }
+
+  // 수유자의 피상속인과의 관계(§53)는 legatee 전용 — 법인 분기까지 포함해 legatee 밖이면 정리
+  if (newRelation !== "legatee") next.legateeKinship = undefined;
 
   // 대습상속(§1001) 필드는 "기타(other)" 전용 — 다른 관계로 변경 시 정리(stale 법정상속분 오염 차단)
   if (newRelation !== "other") {
@@ -395,9 +399,74 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
                 isGenerationSkipBeneficiary: v || undefined,
                 isMinorOverride: v ? heir.isMinorOverride : undefined,
                 isSubstituteInheritance: v ? heir.isSubstituteInheritance : undefined,
+                // 켜면 직계비속으로 도출하므로 관계 칸 값은 쓰이지 않는다 — 남기지 않는다
+                legateeKinship: v ? undefined : heir.legateeKinship,
               })
             }
           />
+
+          {/* 사전증여 증여재산공제(§53) 관계 — 세대생략 수유자는 직계비속 고정, 그 밖에는 고른다(미입력 + 사전증여 수증자면 ⑧ 차단) */}
+          {heir.isGenerationSkipBeneficiary ? (
+            <div data-testid={`legatee-kinship-fixed-${index}`}>
+              <ToneCard tone="violet" title="피상속인과의 관계 — 직계비속 (§53 2호)">
+                <p className="text-xs">
+                  세대생략 수유자(손자녀 등 피상속인의 자녀를 제외한 직계비속)가 피상속인에게서 받은 사전증여는 직계존속으로부터
+                  받은 증여로 증여재산공제를 계산합니다(증여 당시 미성년이면 미성년 공제액).
+                </p>
+              </ToneCard>
+            </div>
+          ) : (
+            <ToneCard tone="violet" title="피상속인과의 관계 (사전증여 증여재산공제 §53)">
+              <p className="text-caption text-muted-foreground">
+                이 수유자를 사전증여 수증자로 고르면 이 관계로 증여재산공제를 정합니다 — 고르기 전에는 계산이 막힙니다. 손자녀·증손이면
+                위 세대생략 토글을 켜세요.
+              </p>
+              <RadioCardGroup
+                name={`legateeKinship-${heir.id}`}
+                tone="violet"
+                layout="stack"
+                lawLinks="상증법"
+                data-testid={`legatee-kinship-${index}`}
+                aria-label="피상속인과의 관계"
+                value={heir.legateeKinship ?? ""}
+                onChange={(v) => set({ legateeKinship: v })}
+                options={[
+                  {
+                    value: "lineal_ascendant",
+                    label: "피상속인의 직계존속 (부모·조부모)",
+                    description: "직계비속(피상속인)으로부터 받은 증여 — §53 3호",
+                    testId: `legatee-kinship-lineal_ascendant-${index}`,
+                  },
+                  {
+                    value: "stepparent",
+                    label: "피상속인의 계부·계모 (피상속인의 부모와 법률혼 중)",
+                    description: "증여 당시 피상속인의 부모와 혼인 중이던 배우자 — §53 3호 괄호(2010. 1. 1. 이후 증여)",
+                    testId: `legatee-kinship-stepparent-${index}`,
+                  },
+                  {
+                    value: "stepchild",
+                    label: "피상속인 배우자의 자녀 (의붓자녀)",
+                    description:
+                      "증여 당시 피상속인이 그 자녀의 부모와 법률혼 중 — §53 2호 괄호(2010. 1. 1. 이후 증여 · 미성년이면 미성년 공제액)",
+                    testId: `legatee-kinship-stepchild-${index}`,
+                  },
+                  {
+                    value: "other_relative",
+                    label: "기타 친족 — 사위·며느리·형제자매·조카 등 (§53 4호)",
+                    description:
+                      "2025. 3. 14. 이후 증여: 4촌 이내 혈족·3촌 이내 인척 / 그 전 증여: 6촌 이내 혈족·4촌 이내 인척",
+                    testId: `legatee-kinship-other_relative-${index}`,
+                  },
+                  {
+                    value: "none",
+                    label: "친족 아님 — 증여재산공제 없음",
+                    description: "위 친족 범위 밖(§53 각 호에 해당하지 않음)",
+                    testId: `legatee-kinship-none-${index}`,
+                  },
+                ]}
+              />
+            </ToneCard>
+          )}
 
           {/* §27 단서 — 대습상속 할증 배제 (gen-skip ON일 때만) */}
           {heir.isGenerationSkipBeneficiary && (

@@ -16,6 +16,8 @@ import { donorSummaryLabel } from "@/components/calc/prior-gift/meta";
 import { deriveIsHeirFromHeir } from "@/lib/calc/prior-gift-donee-derive";
 import { deriveBeneficiaryTypeFromHeir } from "@/lib/calc/prior-gift-donee-derive";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { isLegateeKinshipMissing } from "@/lib/calc/prior-gift-legatee-kinship-rule";
+import { legateeKinshipMissingMessage } from "@/lib/calc/prior-gift-legatee-kinship-rule";
 
 export function GiftRowDoneeSelect({
   gift,
@@ -62,6 +64,15 @@ export function GiftRowDoneeSelect({
           {deriveBeneficiaryTypeFromHeir(matchedHeir) === "heir"
             ? "상속인 · §13①1호 10년 합산"
             : "비상속인 · §13①2호 5년 합산"}
+        </div>
+      )}
+
+      {/* 피상속인과의 관계 미입력 수유자 — ⑧·⑫와 같은 술어·문구로 미리 알린다 */}
+      {gift.doneeId && matchedHeir && isLegateeKinshipMissing(matchedHeir) && (
+        <div data-testid="gift-donee-legatee-kinship-missing">
+          <ToneCard tone="amber">
+            <p className="text-xs">{legateeKinshipMissingMessage(matchedHeir.name)}</p>
+          </ToneCard>
         </div>
       )}
 

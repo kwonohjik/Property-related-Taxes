@@ -133,7 +133,7 @@ export interface BurdenedGiftInfo {
    * - "lineal_ascendant_minor": 증여자가 직계존속, 수증자 미성년. 공제 2천만.
    * - "lineal_descendant": 증여자가 직계비속(자녀·손자녀가 부모·조부모에게). 공제 5천만.
    * - "spouse": 배우자. 공제 6억.
-   * - "other_relative": 기타 친족 (6촌 이내 혈족·4촌 이내 인척). 공제 1천만.
+   * - "other_relative": 기타 친족 (2025.3.14. 이후 증여: 4촌 이내 혈족·3촌 이내 인척 / 그 전 증여: 6촌 이내 혈족·4촌 이내 인척 — 상증법 §53 4호·법률 제20777호 부칙 제4조). 공제 1천만.
    * 미입력 시 "lineal_ascendant_adult" 기본값(부모 → 성년 자녀).
    */
   donorRelation?:

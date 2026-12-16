@@ -137,7 +137,23 @@ describe("GiftRowEditor — 수증자 select (2-B anchor)", () => {
     expect(updated.doneeId).toBe(HEIR_LEGATEE.id);
     expect(updated.isHeir).toBe(false);
     expect(updated.beneficiaryType).toBe("legatee");
-    expect(updated.doneeRelation).toBeUndefined(); // §53 공제 대상 아님
+    expect(updated.doneeRelation).toBeUndefined(); // 피상속인과의 관계 미입력 — ⑧·⑫가 막는다(2026-12-16)
+  });
+
+  // §53은 수증자 지위를 묻지 않는다 — 수유자의 관계는 세대생략 토글·피상속인과의 관계 칸에서(사용자 결정 2026-12-16)
+  it.each([
+    ["세대생략 수유자", { isGenerationSkipBeneficiary: true }, "lineal_descendant", 5_000_000],
+    ["기타 친족 수유자", { legateeKinship: "other_relative" }, "other_relative", 9_000_000],
+  ] as const)("T-06b: %s 선택 → doneeRelation·자동 기납부(1억)", (_d, patch, rel, tax) => {
+    const legatee = { ...HEIR_LEGATEE, ...patch };
+    const { onUpdate } = renderEditor(makeGift({ isHeir: true }), {
+      showIsHeir: true,
+      heirs: [HEIR_CHILD, HEIR_SPOUSE, legatee],
+    });
+    fireEvent.change(screen.getByTestId("gift-donee-select"), { target: { value: legatee.id } });
+    const updated: PriorGift = onUpdate.mock.calls[0][0];
+    expect(updated.doneeRelation).toBe(rel);
+    expect(updated.giftTaxPaid).toBe(tax);
   });
 
   it("T-07: '선택 안 함' 선택 시 doneeId=undefined, isHeir 기존값 유지", () => {

@@ -47,6 +47,7 @@ import { inheritancePriorSpecialExclusionIssue } from "@/lib/calc/special-treatm
 import { giftPriorSpecialExclusionIssue } from "@/lib/calc/special-treatment-exclusion-rule";
 import type { SpecialExclusionPrior } from "@/lib/tax-engine/gift-special-exclusion-gate";
 import { inheritancePriorSpecialDoneeIssue } from "@/lib/calc/special-treatment-relation-rule";
+import { inheritancePriorGiftLegateeKinshipIssue } from "@/lib/calc/prior-gift-legatee-kinship-rule";
 import { giftPriorSpecialDonorIssue } from "@/lib/calc/special-treatment-relation-rule";
 import { specialPriorGiftDirectTaxIssue } from "@/lib/calc/prior-gift-auto-tax";
 import { priorGiftDateIssue } from "@/lib/calc/prior-gift-date-rule";
@@ -123,7 +124,15 @@ interface InheritanceRequiredShape {
   preGiftsWithin10Years?: readonly unknown[];
   heirs: Pick<
     Heir,
-    "id" | "relation" | "birthDate" | "residentNumber" | "substituteRole" | "substituteForRelation" | "isGenerationSkipBeneficiary"
+    | "id"
+    | "name"
+    | "relation"
+    | "birthDate"
+    | "residentNumber"
+    | "substituteRole"
+    | "substituteForRelation"
+    | "isGenerationSkipBeneficiary"
+    | "legateeKinship"
   >[];
   deductionInput: Pick<
     InheritanceDeductionInput,
@@ -160,6 +169,9 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   // 조특법 §30의5①·§30의6① 특례 증여자 요건 — 상속인 관계로 판정(공용 priorGiftSchema 금지 · ⑧ validateInheritanceTaxInput과 같은 술어)
   refineSpecialDonee(d.preGiftsWithin10Years as PriorGift[] | undefined, d.heirs, ["preGiftsWithin10Years"], ctx);
   refineSpecialDonee(d.creditInput?.priorGifts as PriorGift[] | undefined, d.heirs, ["creditInput", "priorGifts"], ctx);
+  // 수증자가 피상속인과의 관계를 고르지 않은 수유자(§53) — ⑧ validateInheritanceTaxInput과 같은 술어
+  refineLegateeKinship(d.preGiftsWithin10Years as PriorGift[] | undefined, d.heirs, ["preGiftsWithin10Years"], ctx);
+  refineLegateeKinship(d.creditInput?.priorGifts as PriorGift[] | undefined, d.heirs, ["creditInput", "priorGifts"], ctx);
   // 조특법 §30의5①·§30의6① 한도 초과 특례 행 — ⑧ validateInheritanceTaxInput과 같은 술어 (결정 2-1 ①)
   refineSpecialTreatmentLimit(d.preGiftsWithin10Years as PriorGift[] | undefined, ["preGiftsWithin10Years"], ctx);
   refineSpecialTreatmentLimit(d.creditInput?.priorGifts as PriorGift[] | undefined, ["creditInput", "priorGifts"], ctx);
@@ -295,6 +307,19 @@ function refineSpecialDonee(
   (rows ?? []).forEach((g, i) => {
     const m = inheritancePriorSpecialDoneeIssue(g, heirs);
     if (m) add(ctx, [...base, i, "specialTreatmentType"], m);
+  });
+}
+
+/** 상속세 사전증여 수증자가 관계 미입력 수유자 — 회차 경로(doneeId)마다 같은 문구(⑧은 「사전증여 N: …」) */
+function refineLegateeKinship(
+  rows: PriorGift[] | undefined,
+  heirs: InheritanceRequiredShape["heirs"],
+  base: Path,
+  ctx: Ctx,
+): void {
+  (rows ?? []).forEach((g, i) => {
+    const m = inheritancePriorGiftLegateeKinshipIssue(g, heirs);
+    if (m) add(ctx, [...base, i, "doneeId"], m);
   });
 }
 

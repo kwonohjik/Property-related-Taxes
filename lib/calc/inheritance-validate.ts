@@ -20,6 +20,7 @@ import { priorGiftsSpecialTreatmentLimitError } from "./special-treatment-era-ru
 import { priorGiftsSpecialTreatmentDoneeError } from "./special-treatment-era-rule";
 import { inheritancePriorGiftsSpecialExclusionError } from "./special-treatment-exclusion-rule";
 import { inheritancePriorGiftsSpecialDoneeError } from "./special-treatment-relation-rule";
+import { inheritancePriorGiftsLegateeKinshipError } from "./prior-gift-legatee-kinship-rule";
 import { priorGiftsSpecialDirectTaxError } from "./prior-gift-auto-tax";
 import { priorGiftsDateError } from "./prior-gift-date-rule";
 import { inheritancePriorGiftsTaxBaseError } from "./prior-gift-tax-base-rule";
@@ -282,6 +283,11 @@ export function validateInheritanceTaxInput(
     inheritancePriorGiftsSpecialDoneeError(input.preGiftsWithin10Years, input.heirs) ??
     inheritancePriorGiftsSpecialDoneeError(input.creditInput?.priorGifts ?? [], input.heirs);
   if (specialDoneeErr) return specialDoneeErr;
+  // 수증자가 피상속인과의 관계를 고르지 않은 수유자 — 증여재산공제(§53)를 정할 수 없다 (⑫와 같은 술어)
+  const kinshipErr =
+    inheritancePriorGiftsLegateeKinshipError(input.preGiftsWithin10Years, input.heirs) ??
+    inheritancePriorGiftsLegateeKinshipError(input.creditInput?.priorGifts ?? [], input.heirs);
+  if (kinshipErr) return kinshipErr;
   // 조특법 §30의5①·§30의6① 한도 초과 특례 행 — ⑫ refineInheritanceRequiredInputs와 같은 술어 (결정 2-1 ①)
   const specialLimitErr =
     priorGiftsSpecialTreatmentLimitError(input.preGiftsWithin10Years) ??
