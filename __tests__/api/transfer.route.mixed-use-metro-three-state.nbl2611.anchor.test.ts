@@ -83,6 +83,7 @@ const MIXED = {
   buildingFootprintArea: "50",
   mixedUseTotalLandArea: "600",
   mixedZoneType: "general_residential",
+  mixedBuildingUnit: "gu", // PR-C: OH-17의 «전체 기준·비사업용» 의미를 단언하는 시드 — 1동이면 안분(§12)이므로 1구로 둔다
   mixedTransferHousingPrice: "900000000",
   mixedTransferCommercialBuildingPrice: "300000000",
   mixedTransferLandPricePerSqm: "2000000",

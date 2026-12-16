@@ -161,7 +161,7 @@ async function calc(over: Record<string, unknown>) {
 
 describe("컴패니언 겸용주택 1세대1주택 — 주택 토지 카드 비과세 보유 기산일", () => {
   it("대조: 토지·건물 같은 날(2009) → 주택 카드 둘 다 비과세", async () => {
-    const { a, card } = await calc({ acquisitionDate: "2009-03-01", useEstimatedAcquisition: false, fixedAcquisitionPrice: "400000000" });
+    const { a, card } = await calc({ acquisitionDate: "2009-03-01", useEstimatedAcquisition: false, fixedAcquisitionPrice: "400000000", mixedBuildingUnit: "gu" }); // PR-C: 총세액 99,834,623은 OH-17의 «전체 기준·비사업용» 값 — 1동이면 안분(§12)이므로 이 케이스만 1구. 나머지(보유 미달 = 비OH-17)는 1동 기본값 그대로
     expect(card("mu-house-land").isExempt).toBe(true);
     expect(card("mu-house-bld").isExempt).toBe(true);
     expect(a.totalTax).toBe(99_834_623);

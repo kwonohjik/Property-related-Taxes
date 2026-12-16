@@ -119,7 +119,7 @@ describe("확인 필요 ① — 겸용 단건 = 파트 카드 (차손 파트)", 
 
 describe("확인 필요 ① — §154③ 본문(건물 전부 주택 · 전체 12억 이하) 경로", () => {
   /** 주택 연면적 150 > 상가 50 · 1세대1주택 · 전체 11억 · 토지 1000㎡(배율 초과). */
-  const MAIN = { residentialFloorArea: 150, nonResidentialFloorArea: 50, ...EXCESS, ...ONE };
+  const MAIN = { residentialFloorArea: 150, nonResidentialFloorArea: 50, buildingUnit: "gu", ...EXCESS, ...ONE }; // PR-C: OH-17의 «전체 기준·비사업용» 의미를 단언하는 시드 — 1동이면 안분(§12)이므로 1구로 둔다
   const W = 1_100_000_000;
 
   it("b1 토지 차손 — 상가 토지분의 배율 초과 몫도 차손으로 비사업용 파트에 옮긴다(나머지 토지분 차손은 비과세라 버림)", () => {

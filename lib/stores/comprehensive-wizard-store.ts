@@ -92,14 +92,19 @@ export interface PropertyEntry {
   isInitialContract: boolean;
   actualRentalYears: string;       // 실제 임대 경과 연수 (시행령 §3⑦ 합산, 선택)
   registrationRevokedDate: string; // 임대등록 말소일 YYYY-MM-DD (선택, 과세기준일 당일까지 말소면 배제 거부 — §3①)
-  // ── 기타 합산배제 상세 ──
-  recruitmentNoticeDate: string;   // 미분양: 입주자모집공고일
-  acquisitionDate: string;         // 미분양: 취득일
-  isFirstSale: boolean;
+  // ── 기타 합산배제 상세 (시행령 §4 · 판정 lib/calc/comprehensive-other-exclusion.ts) — "" = 아직 답하지 않음(엔진 「모름」) ──
+  unsoldApprovalKind: "" | "housing_act_15" | "building_act_11"; // 3호 미분양: 사업계획승인 / 건축허가
+  unsoldBusinessRegistered: "" | "yes" | "no";    // 3호: 과세기준일 현재 사업자등록
+  unsoldBuiltAndOwned: "" | "yes" | "no";         // 3호: 건축하여 소유하는 미분양 주택
+  unsoldFirstPropertyTaxDate: string;             // 3호: 주택분 재산세 납세의무 최초 성립일 YYYY-MM-DD
+  unsoldOccupiedOver1yNotSupplied: "" | "yes" | "no"; // 3호: 2021~2022 건축허가자 단서(제외 사유)
   hasDaycarePermit: boolean;
   isActuallyUsedAsDaycare: boolean;
   isProvidedToEmployee: boolean;
-  rentalFeeRate: string;           // 사원용: 임대료율 (%)
+  employeeDeposit: string;                        // 1호 사원용: 전세금·임대보증금(월세 1년 환산 포함, 원). 0=무상
+  employeeExcludedRelation: "" | "yes" | "no";    // 1호 단서: 친족·과점주주 등 제외 대상 종업원
+  heritageRegistered: "" | "yes" | "no";          // 8호 등록문화유산
+  seniorHousingInstaller: "" | "yes" | "no";      // 12호 노인복지주택 설치자 소유
   // ── 지자체 조례 재산세 감면 (T-08 ⑤ UI 시니어 담당, 여기는 타입만) ──
   reductionRate: string;           // 감면율 % (예: "25" → 25% → 0.25). 빈 문자열 = 감면 없음
   // ── 공유지분율 (⑤ UI 시니어 담당, 여기는 타입만) ──
@@ -249,13 +254,18 @@ function makeProperty(): PropertyEntry {
     isInitialContract: true,
     actualRentalYears: "",
     registrationRevokedDate: "",
-    recruitmentNoticeDate: "",
-    acquisitionDate: "",
-    isFirstSale: true,
+    unsoldApprovalKind: "",
+    unsoldBusinessRegistered: "",
+    unsoldBuiltAndOwned: "",
+    unsoldFirstPropertyTaxDate: "",
+    unsoldOccupiedOver1yNotSupplied: "",
     hasDaycarePermit: false,
     isActuallyUsedAsDaycare: false,
     isProvidedToEmployee: false,
-    rentalFeeRate: "",
+    employeeDeposit: "",
+    employeeExcludedRelation: "",
+    heritageRegistered: "",
+    seniorHousingInstaller: "",
     reductionRate: "",  // 지자체 조례 재산세 감면율 % (빈 문자열 = 감면 없음)
     ownershipRatio: "100",  // 공유지분율 % (디폴트 100 = 단독 소유)
     // 사례6: 건물·부속토지 소유자 분리 (디폴트 OFF)
@@ -422,6 +432,23 @@ export function normalizeComprehensiveFormData(raw: ComprehensiveFormData): Comp
       isEupMyeonArea: p.isEupMyeonArea ?? false,
       // ③ normalize: 30호 이상 여부 (§3①1·2·7·8호 공시가격 tier) — 구 세션 누락 시 false
       isThirtyPlusUnits: p.isThirtyPlusUnits ?? false,
+      // ③ normalize: 기타 합산배제(시행령 §4) — 구 세션 누락 시 「아직 답하지 않음」
+      unsoldApprovalKind: p.unsoldApprovalKind ?? "",
+      unsoldBusinessRegistered: p.unsoldBusinessRegistered ?? "",
+      unsoldBuiltAndOwned: p.unsoldBuiltAndOwned ?? "",
+      unsoldFirstPropertyTaxDate: p.unsoldFirstPropertyTaxDate ?? "",
+      unsoldOccupiedOver1yNotSupplied: p.unsoldOccupiedOver1yNotSupplied ?? "",
+      employeeDeposit: p.employeeDeposit ?? "",
+      employeeExcludedRelation: p.employeeExcludedRelation ?? "",
+      heritageRegistered: p.heritageRegistered ?? "",
+      seniorHousingInstaller: p.seniorHousingInstaller ?? "",
+      // 레거시 유형 — 건설사업자 미분양은 같은 §4①3호(미분양주택)로 합치고, 종교단체(§4①6호 2012.2.2. 삭제)는 합산배제 미신청으로 돌린다
+      exclusionType:
+        (p.exclusionType as string) === "developer_unsold"
+          ? "unsold_housing"
+          : (p.exclusionType as string) === "religious"
+            ? "none"
+            : p.exclusionType,
     }));
   }
   // ── 세부담상한 2단계 통합 마이그레이션 (comprehensive-prior-year-2step) ──

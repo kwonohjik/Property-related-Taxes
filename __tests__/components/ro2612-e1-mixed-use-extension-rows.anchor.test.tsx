@@ -18,7 +18,9 @@ const asset = (over: Record<string, unknown>) => ({
   landAcquisitionDate: D("2015-01-01"), buildingAcquisitionDate: D("2015-01-01"),
   transferStandardPrice: { housingPrice: 500_000_000, commercialBuildingPrice: 100_000_000, landPricePerSqm: 2_000_000 },
   acquisitionStandardPrice: { housingPrice: 300_000_000, commercialBuildingPrice: 70_000_000, landPricePerSqm: 1_200_000 },
-  residencePeriodYears: 9, isMetropolitanArea: true, zoneType: "residential", isOneHouseExempt: true, ...over,
+  residencePeriodYears: 9, isMetropolitanArea: true, zoneType: "residential", isOneHouseExempt: true,
+  buildingUnit: "gu", // PR-C: OH-17의 «전체 기준·비사업용» 의미를 단언하는 시드 — 1동이면 안분(§12)이므로 1구로 둔다
+  ...over,
 });
 type B = {
   housingPart: { extensionLandPart?: { addedArea: number; withinLimitArea: number; gain: number }; proratedTaxableGain: number; highValueBase: number };

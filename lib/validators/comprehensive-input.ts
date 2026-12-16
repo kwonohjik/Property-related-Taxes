@@ -43,30 +43,30 @@ const exclusionTypeSchema = z.enum([
 // 기타 합산배제 입력 스키마 (시행령 §4)
 // ============================================================
 
-const otherExclusionInfoSchema = z.object({
-  // 미분양주택 (시행령 §4①1호)
-  recruitmentNoticeDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional(),
-  acquisitionDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional(),
-  isFirstSale: z.boolean().optional(),
+const dateStringSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
-  // 가정어린이집 (시행령 §4①2호)
+const otherExclusionInfoSchema = z.object({
+  // 미분양주택 (시행령 §4①3호 · 시행규칙 §4) — 값이 없으면 「모름」(불성립 + 확인 필요)
+  unsoldApprovalKind: z.enum(["housing_act_15", "building_act_11"]).optional(),
+  unsoldBusinessRegistered: z.boolean().optional(),
+  unsoldBuiltAndOwned: z.boolean().optional(),
+  /** 주택분 재산세 납세의무 최초 성립일 */
+  unsoldFirstPropertyTaxDate: dateStringSchema.optional(),
+  unsoldOccupiedOver1yNotSupplied: z.boolean().optional(),
+
+  // 어린이집용 주택 (시행령 §4①4호)
   hasDaycarePermit: z.boolean().optional(),
   isActuallyUsedAsDaycare: z.boolean().optional(),
 
-  // 사원용 주택 (시행령 §4①3호)
+  // 사원용 주택 (시행령 §4①1호 · 시행규칙 §2의3)
   isProvidedToEmployee: z.boolean().optional(),
-  /** 임대료율 (시세 대비 비율, 0~1) */
-  rentalFeeRate: z
-    .number()
-    .min(0)
-    .max(1)
-    .optional(),
+  /** 전세금·임대보증금(월세 1년 환산 포함, 원) */
+  employeeDepositWon: z.number().int().nonnegative().optional(),
+  employeeExcludedRelation: z.boolean().optional(),
+
+  // 등록문화유산(§4①8호) · 노인복지주택(§4①12호)
+  heritageRegistered: z.boolean().optional(),
+  seniorHousingInstaller: z.boolean().optional(),
 });
 
 // ============================================================

@@ -44,6 +44,7 @@ export function MixedUseNblSection({ nb, landTransferGain, nonBusinessTransferRa
   // V10-BX09 — OH-17(§154③ 본문)이면 한도는 「전체 토지 × 건물 전체 정착면적」, 양도차익은 주택·상가 토지분의 합이다. 문구가 한 가지로 고정되면 값과 어긋난다.
   // 「지방세법」 §106②2호 1구 경로(`basis: "unit_gu_106_2"`)도 한도가 «전체 토지 × 건물 전체 정착면적»이다 — 근거만 다르다(영 §154③ 본문이 아니다).
   const unitGu = nb.excessBasis?.basis === "unit_gu_106_2";
+  const unitDong = nb.excessBasis?.basis === "unit_dong_106_2";
   const whole = nb.excessBasis?.wholeBuildingDeemedHouse === true || unitGu;
   const addPct = Math.round(nb.additionalRate * 100);
   // R-c02-06 — 배율 구분은 영 §168의12 각 호·목 그대로 적는다. 엔진(`getHousingMultiplier`)과 같은 상수·같은 변환으로 양도일을 가른다.
@@ -71,7 +72,9 @@ export function MixedUseNblSection({ nb, landTransferGain, nonBusinessTransferRa
         formula={
           whole && nb.excessBasis
             ? `전체 토지 ${fmtPlain(nb.excessBasis.landArea)}㎡ - (건물 전체 정착면적 ${fmtPlain(nb.excessBasis.footprintArea)}㎡ × ${nb.appliedMultiplier}배) — ${unitGu ? `1구의 건물이고 주거용 면적이 전체의 50% 이상이라 토지 전부가 주택 부수토지(「${MIXED_USE.HOUSE_RANGE_106_2_GU}」)` : "주택 연면적이 더 커 토지 전부가 주택 부수토지(시행령 §154③ 본문)"}`
-            : "주택부수토지 면적 - (주택 정착면적 × 배율)"
+            : unitDong
+              ? `주택부수토지 면적 - (주택 정착면적 × 배율) — 1동의 건물이라 주택 부속토지는 주거용 부분만입니다(「${MIXED_USE.HOUSE_RANGE_106_2_DONG}」). 비과세 한도를 넘는 상가 토지분은 비사업용 토지가 아니라 상가 토지로 과세합니다`
+              : "주택부수토지 면적 - (주택 정착면적 × 배율)"
         }
       />
       <Row

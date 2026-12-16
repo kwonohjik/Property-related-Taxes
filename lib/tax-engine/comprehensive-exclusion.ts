@@ -3,7 +3,6 @@
  * 종합부동산세법 §8②, 시행령 §3(임대주택)·§4(기타)
  */
 
-import { addYears } from "./utc-date";
 import { excludedUnder8hoNa } from "./comprehensive-exclusion-8ho-na";
 import { unsoldPurchase6hoIssues } from "./comprehensive-exclusion-6ho";
 import { builtRentalBaseCap } from "./comprehensive-exclusion-price-era";
@@ -17,6 +16,7 @@ import { filingDeadlineApplies, filingPeriodEnd, businessRegistrationIssue } fro
 import { vacancyCheck, isVacantAtAssessment } from "./comprehensive-exclusion-vacancy";
 import { validateDeemedMultiFamily } from "./comprehensive-exclusion-multifamily";
 import { rentViolationIssue } from "./comprehensive-exclusion-rent-violation";
+import { validateSection4Type } from "./comprehensive-exclusion-other";
 import {
   COMPREHENSIVE_EXCL,
   COMPREHENSIVE_EXCL_CONST,
@@ -513,63 +513,15 @@ export function validateOtherExclusion(
   info: OtherExclusionInput,
   assessmentDate: Date,
 ): ExclusionValidationResult {
+  const section4 = validateSection4Type(prop, type, info, assessmentDate);
+  if (section4) return section4;
   switch (type) {
-    case "unsold_housing": {
-      if (!info.isFirstSale) {
-        return { isExcluded: false, reason: COMPREHENSIVE_EXCL.UNSOLD_NOT_FIRST_SALE };
-      }
-      if (!info.recruitmentNoticeDate || !info.acquisitionDate) {
-        return { isExcluded: false, reason: COMPREHENSIVE_EXCL.UNSOLD_BEFORE_NOTICE };
-      }
-      const acquisitionDate = new Date(info.acquisitionDate);
-      const noticeDate = new Date(info.recruitmentNoticeDate);
-      if (acquisitionDate < noticeDate) {
-        return { isExcluded: false, reason: COMPREHENSIVE_EXCL.UNSOLD_BEFORE_NOTICE };
-      }
-      const exclusionEndDate = addYears(
-        acquisitionDate,
-        COMPREHENSIVE_EXCL_CONST.UNSOLD_EXCLUSION_YEARS,
-      );
-      if (assessmentDate > exclusionEndDate) {
-        return { isExcluded: false, reason: COMPREHENSIVE_EXCL.UNSOLD_PERIOD_EXPIRED };
-      }
-      return { isExcluded: true, reason: COMPREHENSIVE_EXCL.UNSOLD_HOUSING };
-    }
-
     case "daycare_housing": {
       if (!info.hasDaycarePermit || !info.isActuallyUsedAsDaycare) {
         return { isExcluded: false, reason: COMPREHENSIVE_EXCL.NOT_APPLIED };
       }
       return { isExcluded: true, reason: COMPREHENSIVE_EXCL.DAYCARE_HOUSING };
     }
-
-    case "employee_housing": {
-      if (!info.isProvidedToEmployee) {
-        return { isExcluded: false, reason: COMPREHENSIVE_EXCL.NOT_APPLIED };
-      }
-      if (
-        info.rentalFeeRate !== undefined &&
-        info.rentalFeeRate > COMPREHENSIVE_EXCL_CONST.EMPLOYEE_HOUSING_RENT_RATE_LIMIT
-      ) {
-        return { isExcluded: false, reason: COMPREHENSIVE_EXCL.NOT_APPLIED };
-      }
-      if (prop.area !== undefined && prop.area > COMPREHENSIVE_EXCL_CONST.AREA_LIMIT_NATIONAL_HOUSING) {
-        return { isExcluded: false, reason: COMPREHENSIVE_EXCL.AREA_EXCEEDED };
-      }
-      return { isExcluded: true, reason: COMPREHENSIVE_EXCL.EMPLOYEE_HOUSING };
-    }
-
-    case "developer_unsold":
-      return { isExcluded: true, reason: COMPREHENSIVE_EXCL.DEVELOPER_UNSOLD };
-
-    case "cultural_heritage":
-      return { isExcluded: true, reason: COMPREHENSIVE_EXCL.CULTURAL_HERITAGE };
-
-    case "religious":
-      return { isExcluded: true, reason: COMPREHENSIVE_EXCL.RELIGIOUS_HOUSING };
-
-    case "senior_welfare":
-      return { isExcluded: true, reason: COMPREHENSIVE_EXCL.SENIOR_WELFARE_HOUSING };
 
     default:
       return { isExcluded: false, reason: COMPREHENSIVE_EXCL.NOT_APPLIED };

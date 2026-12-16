@@ -54,7 +54,8 @@ async function runSingleMixed(f: TransferFormData) {
 const MIXED = {
   assetKind: "housing", isMixedUseHouse: true, acquisitionCause: "purchase", acquisitionDate: "2009-03-01", useEstimatedAcquisition: true,
   addressRoad: "서울 강남구 테헤란로 1", residentialFloorArea: "60", nonResidentialFloorArea: "40", buildingFootprintArea: "50",
-  mixedUseTotalLandArea: "600", mixedZoneType: "general_residential", mixedIsMetropolitanArea: true, mixedTransferHousingPrice: "900000000",
+  mixedUseTotalLandArea: "600", mixedZoneType: "general_residential", mixedIsMetropolitanArea: true,
+  mixedTransferHousingPrice: "900000000",
   mixedTransferCommercialBuildingPrice: "300000000", mixedTransferLandPricePerSqm: "2000000", mixedAcqHousingPrice: "300000000",
   mixedAcqCommercialBuildingPrice: "100000000", mixedAcqLandPricePerSqm: "1000000",
 };
@@ -85,7 +86,8 @@ describe("GC-5 겸용주택 증여 — 묻는다(겸용 엔진이 세대 사실�
   });
 
   it("[GC-5c] ④⑫⑭ — 「예」를 실어 겸용 엔진까지 닿는다: 「예」 140,178,570(§154③ 본문 전부 주택 비과세 · 배율 초과 토지만 과세) · 「아니오」 305,678,571(종전 305,678,570 — 상가 40% 합산 1회 절사 +1)", async () => {
-    const yes = await runSingleMixed(mixedForm({ ...MIXED_GIFT, giftSameHousehold: "yes", giftHouseholdHoldingStartDate: "2000-01-01" }));
+    // 「예」는 OH-17(비과세 · 전체 기준 · 비사업용) — 1동이면 상가 몫이 일반 과세가 되므로(PR-C §12) 이 케이스만 1구로 둔다. 「아니오」(비과세 불성립)는 1동 기본값 그대로.
+    const yes = await runSingleMixed(mixedForm({ ...MIXED_GIFT, mixedBuildingUnit: "gu", giftSameHousehold: "yes", giftHouseholdHoldingStartDate: "2000-01-01" }));
     expect(yes.status, JSON.stringify(yes.json).slice(0, 300)).toBe(200);
     expect(yes.body.giftSameHouseholdContinuous).toBe(true);
     expect(yes.body.giftHouseholdHoldingStartDate).toBe("2000-01-01");

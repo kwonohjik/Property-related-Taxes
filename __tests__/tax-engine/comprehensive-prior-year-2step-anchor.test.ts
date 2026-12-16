@@ -144,8 +144,13 @@ describe("Phase A — 직전 공시 2단계 통합 Pre-Do anchor", () => {
           propertyId: "p2",
           assessedValue: 1_400_000_000,
           exclusionType: "unsold_housing",
-          // 미분양 합산배제 3요건(comprehensive-exclusion.ts): isFirstSale + 모집공고일 + 취득일(≥공고일)
-          otherInfo: { isFirstSale: true, recruitmentNoticeDate: "2019-01-01", acquisitionDate: "2019-06-01" },
+          // 미분양 합산배제(영 §4①3호 · 규칙 §4) — 재산세 최초 성립일 2019.6.1.부터 5년(2022 과세기준일 현재 3년)
+          otherInfo: {
+            unsoldApprovalKind: "housing_act_15",
+            unsoldBusinessRegistered: true,
+            unsoldBuiltAndOwned: true,
+            unsoldFirstPropertyTaxDate: new Date("2019-06-01"),
+          },
           priorAssessedValue: 1_300_000_000,
         },
       ],

@@ -83,6 +83,8 @@ export const MIXED_USE_PART_IDS = {
   commercialLand: "mu-comm-land",
   commercialBuilding: "mu-comm-bld",
   nonBusinessLand: "mu-nbl",
+  /** OH-17 · 1동 — 상가 토지분 중 비과세 한도(건물 전체 정착면적 × 배율)를 넘는 몫. 비사업용이 아니라 상가 토지로 일반 과세한다(계획서 §12). */
+  commercialLandExcess: "mu-comm-land-excess",
 } as const;
 
 export function buildMixedUsePartCards(
@@ -195,6 +197,11 @@ export function buildMixedUsePartCards(
    * 두 경로 모두 엔진이 `floor(상가 토지분 양도차익 × 초과 비율)`로 옮기므로 카드 몫도 같은 식이다.
    */
   const carveCommercialLand = wholeHouse || cp.nblCarvedLandGain !== undefined;
+  /**
+   * OH-17 · 1동(「지방세법」 §106②1호) — 같은 몫을 비사업용 카드가 아니라 **별도 «상가 부수토지(비과세 한도 초과분)» 카드**로 보낸다: 비과세 한도 밖이라 과세하되 «주택 부속토지»가 아니라
+   * 비사업용 토지(+10%p)가 아니다(엔진 `exemptCommercialPartAsHouse`의 `excessAsOrdinary` — `limitExcessTaxableLandGain` echo).
+   */
+  const limitExcessCard = cp.limitExcessTaxableLandGain !== undefined;
   const cnbGain = carveCommercialLand ? Math.floor(cp.landTransferGain * ratio) : 0; // 토지 차손이면 배율 초과 몫도 차손(엔진 `exemptCommercialPartAsHouse`·`carveCommercialLandForUnit`과 같은 값)
   const cnblA = carveCommercialLand ? Math.floor(cp.landAcqPrice * ratio) : 0;
   const cnblE = carveCommercialLand ? Math.floor(cp.landAppraisalDed * ratio) : 0;
@@ -396,12 +403,17 @@ export function buildMixedUsePartCards(
             "주택 부수토지(배율초과)",
             "land",
             false,
-            { transferPrice: nblT + cnblT, acquisitionPrice: nblA + cnblA, expenses: nblE + cnblE },
+            limitExcessCard
+              ? { transferPrice: nblT, acquisitionPrice: nblA, expenses: nblE }
+              : { transferPrice: nblT + cnblT, acquisitionPrice: nblA + cnblA, expenses: nblE + cnblE },
             landAcqDate,
             // NBL2611-C5 — 수용 의제·유예로 비사업용이 아닌 초과분은 같은 토지 카드이되 중과(+10%p)가 없다(단일 주택 `buildNblPartRateInput`과 같은 규칙).
             { ...nonHousing, isNonBusinessLand: !nb.deemedBusiness },
           ),
         ]
+      : []),
+    ...(limitExcessCard && cnblT !== 0
+      ? [card(MIXED_USE_PART_IDS.commercialLandExcess, "상가 부수토지(비과세 한도 초과분)", "land", false, { transferPrice: cnblT, acquisitionPrice: cnblA, expenses: cnblE }, landAcqDate, nonHousing)]
       : []),
   ];
 

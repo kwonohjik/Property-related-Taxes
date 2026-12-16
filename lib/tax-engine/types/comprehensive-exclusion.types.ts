@@ -37,13 +37,13 @@ export type ExclusionType =
   | "vacant_construction_rental"    // 미임대 민간건설임대 (시행령 §3①4호)
   | "reit_purchase_rental"          // 부동산투자회사 2008 취득 매입임대 (시행령 §3①5호)
   | "public_conversion_pending_rental" // 분양전환공공임대 임대의무기간 만료 후 2년 (시행령 §3①9호)
-  | "unsold_housing"                // 미분양주택 (시행령 §4①1호)
-  | "daycare_housing"               // 가정어린이집용 (시행령 §4①2호)
-  | "employee_housing"              // 사원용 (시행령 §4①3호)
-  | "developer_unsold"              // 주택건설사업자 미분양 (시행령 §4①4호)
-  | "cultural_heritage"             // 문화재 (시행령 §4①5호)
-  | "religious"                     // 종교단체 (시행령 §4①6호)
-  | "senior_welfare"                // 노인복지주택 (시행령 §4①7호)
+  | "unsold_housing"                // 미분양주택 (시행령 §4①3호)
+  | "daycare_housing"               // 가정어린이집용 (시행령 §4①4호)
+  | "employee_housing"              // 사원용 (시행령 §4①1호)
+  | "developer_unsold"              // 주택건설사업자 미분양 (시행령 §4①3호 — unsold_housing과 같은 호, 기존 저장값 호환용)
+  | "cultural_heritage"             // 등록문화유산 (시행령 §4①8호)
+  | "religious"                     // 종교단체 (시행령 §4①6호 — 2012.2.2. 삭제, 기존 저장값 호환용 · 항상 불성립)
+  | "senior_welfare"                // 노인복지주택 (시행령 §4①12호)
   | "none";                         // 합산배제 미신청
 
 /**
@@ -124,18 +124,33 @@ export interface RentalExclusionInput
  * 기타 합산배제 주택 입력 (시행령 §4 요건 판정용)
  */
 export interface OtherExclusionInput {
-  // 미분양주택 (시행령 §4①1호)
-  recruitmentNoticeDate?: Date | string;    // 입주자 모집공고일 (Date 또는 "YYYY-MM-DD")
-  acquisitionDate?: Date | string;          // 취득일 (Date 또는 "YYYY-MM-DD")
-  isFirstSale?: boolean;                    // 최초 매각 여부
+  // ── 미분양주택 (시행령 §4①3호 · 시행규칙 §4) — `developer_unsold`도 같은 호라 같은 칸을 쓴다 ──
+  /** 사업계획승인(주택법 §15)을 얻은 자인가, 건축허가(건축법 §11)를 받은 자인가 — 없으면 확인 필요 */
+  unsoldApprovalKind?: "housing_act_15" | "building_act_11";
+  /** 과세기준일 현재 사업자등록을 했는가 */
+  unsoldBusinessRegistered?: boolean;
+  /** 그 자가 건축하여 소유(수탁자 지위 포함 — 2026년분~)하는 미분양 주택인가 */
+  unsoldBuiltAndOwned?: boolean;
+  /** 해당 주택분 재산세의 납세의무가 최초로 성립한 날(규칙 §4 — 2005.1.1. 이후, 5년·경과조치 6·7년 미경과) */
+  unsoldFirstPropertyTaxDate?: Date;
+  /** 2021~2022 과세기준일 · 건축허가자 — 주택법 §54에 따라 공급하지 않은 주택으로서 타인 거주 1년 이상(true면 제외) */
+  unsoldOccupiedOver1yNotSupplied?: boolean;
 
-  // 가정어린이집 (시행령 §4①2호)
+  // ── 가정어린이집 (시행령 §4①4호) ──
   hasDaycarePermit?: boolean;      // 인가증 보유 여부
   isActuallyUsedAsDaycare?: boolean; // 실제 사용 여부
 
-  // 사원용 주택 (시행령 §4①3호)
-  isProvidedToEmployee?: boolean;  // 종업원 제공 여부
-  rentalFeeRate?: number;          // 임대료율 (시세 대비 비율)
+  // ── 사원용 주택 (시행령 §4①1호) ──
+  isProvidedToEmployee?: boolean;  // 과세기준일 현재 종업원에게 무상·저가 제공 여부
+  /** 전세금·임대보증금(종업원이 내는 월세는 1년 환산액 포함, 원) — 공시가격의 10% 이하여야 저가(시행규칙 §2의3). 0원=무상 */
+  employeeDepositWon?: number;
+  /** 제공받는 종업원이 개인 사용자의 친족 · 법인 사용자의 과점주주(2026년분~ 주주·출자자인 임원)인가(true면 제외) */
+  employeeExcludedRelation?: boolean;
+
+  // ── 등록문화유산 (시행령 §4①8호) · 노인복지주택 (같은 항 12호) ──
+  heritageRegistered?: boolean;
+  /** 노인복지법 §33②에 따라 노인복지주택을 설치한 자가 소유하는 그 주택인가 */
+  seniorHousingInstaller?: boolean;
 }
 
 /**

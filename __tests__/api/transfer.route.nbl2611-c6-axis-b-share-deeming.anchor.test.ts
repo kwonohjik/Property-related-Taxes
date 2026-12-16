@@ -275,7 +275,8 @@ describe("C6 — 겸용 지분 · 수용 의제와 유예", () => {
   const R = (n: string) => ({ ownershipNumerator: n, ownershipDenominator: "100" });
   /** 주택 150㎡ > 상가 100㎡(OH-17) · 정착 100㎡ · 대지 400㎡ · 수도권 일반주거(3배) → 초과 100㎡ (C5 시료와 같다) */
   const OBJECT = {
-    assetKind: "housing", isMixedUseHouse: true, mixedZoneType: "general_residential", mixedIsMetropolitanArea: true, residentialFloorArea: "150",
+    assetKind: "housing", isMixedUseHouse: true, mixedZoneType: "general_residential", mixedIsMetropolitanArea: true, mixedBuildingUnit: "gu", // PR-C: OH-17의 «전체 기준·비사업용» 의미를 단언하는 시드 — 1동이면 안분(§12)이므로 1구로 둔다
+    residentialFloorArea: "150",
     nonResidentialFloorArea: "100", buildingFootprintArea: "100", mixedUseTotalLandArea: "400", mixedTransferHousingPrice: "500000000",
     mixedTransferCommercialBuildingPrice: "100000000", mixedTransferLandPricePerSqm: "2000000",
   };
