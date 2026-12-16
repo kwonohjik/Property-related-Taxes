@@ -233,6 +233,16 @@ export const comprehensivePropertySchema = z
       .nonnegative({ message: "직전연도 공시가격은 0원 이상이어야 합니다." })
       .optional(),
 
+    /**
+     * 직전 연도 고지서 주택 재산세 본세(원, 감면·지분 반영 후) — 영 부칙 제35352호 제6조① 경과조치(2024~2028 귀속).
+     * 양수=상한 적용 · 0=직전 과세 없음(신축 등, 미적용) · 미입력=미적용+경고. 정수(원), 0 이상.
+     */
+    previousYearHousingBaseTax: z
+      .number()
+      .int({ message: "직전 연도 재산세(본세)는 원 단위 정수여야 합니다." })
+      .nonnegative({ message: "직전 연도 재산세(본세)는 0원 이상이어야 합니다." })
+      .optional(),
+
     /** 임대주택 합산배제 상세 정보 */
     rentalInfo: rentalExclusionInfoSchema.optional(),
 

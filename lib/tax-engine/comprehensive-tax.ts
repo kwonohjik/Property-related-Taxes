@@ -33,9 +33,8 @@ import {
   getPropertyFmrForProration,
   COMPREHENSIVE_MIN_SUPPORTED_YEAR,
 } from "./data/comprehensive-historical";
-import { calculatePropertyTax, calcHousingTax } from "./property-tax";
-import { calcMultiFamilyHousingTax } from "./multi-family-housing-tax";
-import { buildHousingPropertyTaxWithCap } from "./comprehensive-housing-tax-cap";
+import { calcHousingTax } from "./property-tax";
+import { calcHousingPropertyTaxLines } from "./comprehensive-property-tax-lines";
 import { resolveCorporateHousingClass } from "./comprehensive-corporate-class";
 import { legacyCorporateTypeNotice } from "./comprehensive-corporate-class";
 import { rateCountExcludedCount } from "./comprehensive-rate-count-requirements";
@@ -176,159 +175,19 @@ export function calculateComprehensiveTax(
   const exclusionMap = new Map(
     aggregationExclusion.propertyResults.map((r) => [r.propertyId, r]),
   );
-  const propertyResults: ComprehensiveTaxResult["properties"] = [];
-  let totalPropertyTaxAmount = 0;  // ⓐ: 부과세액 합계 (determinedTax, 감면후)
-  let totalAssessedValueFromLoop = 0;
-  // A 지점: 감면후 유효 공시가격 합산 (과세표준·②ⓒ 분모용)
-  // 합산배제 전 전체 합산 (합산배제 판정 후 Step 2에서 exclusion 차감)
-  let effectiveTotalFromLoop = 0;
-
-  for (const prop of input.properties) {
-    totalAssessedValueFromLoop += prop.assessedValue;
-    const rate = (prop.reductionRate ?? 0);
-    const ratio = prop.ownershipRatio;
-    // 사례6: 건물·부속토지 시가표준액 비율 안분 분수 (미입력 시 undefined → 비율 1)
-    const appurtenant = toAppurtenantFraction(prop.appurtenantSplit);
-    // D-1 (A-1 지점): 감면후·지분후·안분후 유효 공시가격 = floor(assessedValue × effectiveFactor(rate, ratio) × 안분)
-    // effectiveFactor = ownershipRatio × (1 − reductionRate) × (시가표준액 안분). 기본값: ratio=1(단독), rate=0(감면없음), 안분=1
-    // 합산배제 요건 판정은 원공시(assessedValue) 기준 — R-5 분리 유지
-    const effectiveAssessedValue = applyEffectiveFactor(prop.assessedValue, rate, ratio, appurtenant);
-    effectiveTotalFromLoop += effectiveAssessedValue;
-
-    const exclusionResult = exclusionMap.get(prop.propertyId);
-    const isExcluded = exclusionResult?.isExcluded ?? false;
-
-    let propTax = 0;
-    // D-2 (B 지점): 지분후·감면후·안분후 실부과 재산세 = 비율 안분 공제 ⓐ
-    let imposedTax: number;
-    // 트랙 A: 다가구 구별 면적안분 echo (floorUnits 입력 시만 — 결과 카드 ⑦)
-    let multiFamilyBreakdown: ComprehensiveTaxResult["properties"][number]["multiFamilyBreakdown"];
-    // 트랙 B: 주택 세부담상한 echo (priorAssessedValue 입력 시만 — 결과 카드 ⑦)
-    let housingTaxCapDetail: ComprehensiveTaxResult["properties"][number]["housingTaxCapDetail"];
-    if (prop.propertyTaxAmount !== undefined) {
-      // 사례7·8·9: 재산세 부과세액 직접입력. 이미 감면·지분·세부담상한(105/110/130%)·
-      // 다가구 면적안분이 반영된 고지서 실부과액 → applyEffectiveFactor 후곱 금지(이중적용 방지).
-      // 자동계산 propTax는 산출 생략 (override 경로는 effectiveFactor와 직교).
-      imposedTax = prop.propertyTaxAmount;
-    } else if (
-      prop.floorUnits &&
-      prop.floorUnits.length > 0 &&
-      prop.priorAssessedValue != null
-    ) {
-      // R-6 결합 (사례789엔 미발생, 가드): 다가구 Σ를 당해 표준세율로 삼아 §122 세부담상한 적용.
-      const isOneHouseholdForProp =
-        !isCorporate && input.isOneHouseOwner && input.properties.length === 1;
-      const mf = calcMultiFamilyHousingTax(
-        prop.assessedValue,
-        prop.floorUnits,
-        isOneHouseholdForProp,
-        assessmentDateStr,
-        rates,
-      );
-      multiFamilyBreakdown = mf.perUnit;
-      const cap = buildHousingPropertyTaxWithCap(
-        mf.total,
-        prop.priorAssessedValue,
-        input.assessmentYear,
-        prop.assessedValue,
-        isOneHouseholdForProp,
-        `${input.assessmentYear - 1}-06-01`,
-        rates,
-      );
-      propTax = cap.cappedTax;
-      imposedTax = applyEffectiveFactor(propTax, rate, ratio, appurtenant);
-      housingTaxCapDetail = { ...cap, imposedTax };
-    } else if (prop.priorAssessedValue != null) {
-      // 트랙 B (사례8·9): 주택 세부담상한 §122 단서. 당해 표준세율(감면전) → min(직전표준 × 105/110/130%)
-      //   → 감면·지분 후곱. 시행령 §118 제3호(당해 감면을 직전에도 적용)와 대수적 동일.
-      const isOneHouseholdForProp =
-        !isCorporate && input.isOneHouseOwner && input.properties.length === 1;
-      let curStd = 0;
-      try {
-        curStd = calculatePropertyTax(
-          {
-            objectType: "housing",
-            publishedPrice: prop.assessedValue,
-            isOneHousehold: isOneHouseholdForProp,
-            targetDate: assessmentDateStr,
-          },
-          rates,
-        ).determinedTax;
-      } catch {
-        warnings.push(
-          `주택(${prop.propertyId}) 재산세 계산 오류 — 비율 안분 공제에서 제외됩니다.`,
-        );
-      }
-      const cap = buildHousingPropertyTaxWithCap(
-        curStd,
-        prop.priorAssessedValue,
-        input.assessmentYear,
-        prop.assessedValue,
-        isOneHouseholdForProp,
-        `${input.assessmentYear - 1}-06-01`,
-        rates,
-      );
-      propTax = cap.cappedTax;
-      imposedTax = applyEffectiveFactor(propTax, rate, ratio, appurtenant);
-      housingTaxCapDetail = { ...cap, imposedTax };
-    } else if (prop.floorUnits && prop.floorUnits.length > 0) {
-      // 트랙 A (사례7): 다가구 1동 통합공시를 구별 면적안분 후 누진세율 개별 적용·합산.
-      // calculatePropertyTax 단일 경로 재사용 → FMR·누진·주택 세부담상한 패스스루 일치(drift 0).
-      const isOneHouseholdForProp =
-        !isCorporate && input.isOneHouseOwner && input.properties.length === 1;
-      const mf = calcMultiFamilyHousingTax(
-        prop.assessedValue,
-        prop.floorUnits,
-        isOneHouseholdForProp,
-        assessmentDateStr,
-        rates,
-      );
-      propTax = mf.total;
-      multiFamilyBreakdown = mf.perUnit;
-      // 통합공시(100% 지분) 기준 → 지분·감면·시가표준액 안분 후 곱 (단일 경로와 동일)
-      imposedTax = applyEffectiveFactor(propTax, rate, ratio, appurtenant);
-    } else {
-      try {
-        const ptResult = calculatePropertyTax(
-          {
-            objectType: "housing",
-            publishedPrice: prop.assessedValue,
-            // 재산세 1세대1주택 특례세율은 개인 전용 — 법인은 일반세율
-            isOneHousehold: !isCorporate && input.isOneHouseOwner && input.properties.length === 1,
-            targetDate: assessmentDateStr,
-          },
-          rates,
-        );
-        propTax = ptResult.determinedTax;
-      } catch {
-        warnings.push(
-          `주택(${prop.propertyId}) 재산세 계산 오류 — 비율 안분 공제에서 제외됩니다.`,
-        );
-      }
-
-      // propTax는 100% 지분 기준 determinedTax — 지분·감면·시가표준액 안분을 후 곱으로 결합
-      // (사례6: 100% 재산세 2,970,000 × (토지 8억/전체 10억) = 부과 2,376,000)
-      imposedTax = applyEffectiveFactor(propTax, rate, ratio, appurtenant);
-    }
-    // 합산배제 주택은 비율안분 합계에 포함하지 않음
-    if (!isExcluded) {
-      totalPropertyTaxAmount += imposedTax;
-    }
-
-    propertyResults.push({
-      propertyId: prop.propertyId,
-      assessedValue: prop.assessedValue,
-      isExcluded,
-      // 감면후 실부과 재산세 — 최상위 totalPropertyTax("재산세 참고", 토지분 ⓐ와 합산)·grandTotal 집계용
-      propertyTax: imposedTax,
-      // ② ⓐ 재산세 주택별 산출근거 표시용 echo (감면·지분·감면후 공시 — 계산 무변경)
-      reductionRate: rate,
-      ownershipRatio: ratio ?? 1,
-      effectiveAssessedValue,
-      multiFamilyBreakdown,
-      housingTaxCapDetail,
-    });
-  }
+  const {
+    propertyResults,
+    totalPropertyTaxAmount, // ⓐ: 부과세액 합계 (determinedTax, 감면후)
+    totalAssessedValueFromLoop,
+    effectiveTotalFromLoop, // A 지점: 감면후 유효 공시가격 합산 (합산배제 전 전체)
+  } = calcHousingPropertyTaxLines({
+    input,
+    exclusionMap,
+    isCorporate,
+    assessmentDateStr,
+    rates,
+    warnings,
+  });
 
   // ── Step 2: 합산배제 후 공시가격 합산 ──
   const totalAssessedValue = totalAssessedValueFromLoop;

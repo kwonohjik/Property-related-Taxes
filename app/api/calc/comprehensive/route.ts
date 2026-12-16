@@ -138,6 +138,8 @@ function toEngineInput(
       floorUnits: p.floorUnits,
       // ⑭ pass-through: 트랙 B 직전연도 공시가격 (숫자, Date 변환 불요)
       priorAssessedValue: p.priorAssessedValue,
+      // ⑭ pass-through: 직전 연도 고지서 재산세 본세 (영 부칙 제35352호 제6조① 경과조치 — 숫자, Date 변환 불요)
+      previousYearHousingBaseTax: p.previousYearHousingBaseTax,
       rentalInfo,
       otherInfo,
     };

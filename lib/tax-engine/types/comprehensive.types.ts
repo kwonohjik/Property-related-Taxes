@@ -184,6 +184,14 @@ export interface ComprehensiveProperty {
    */
   priorAssessedValue?: number;
   /**
+   * 직전 연도 고지서 주택 재산세 본세(원, 감면·지분 반영 후 — 재산세 계산기 `previousYearHousingBaseTax`와 같은 의미).
+   * 영 부칙 제35352호 제6조①: 2024.1.1. 전 과세된 주택은 귀속 2024~2028 재산세 ⓐ를 종전 §122 상한
+   * (직전 본세 × 105/110/130%, 당해 공시 구간)으로 산출. 지방세법 시행령 §118 2호 가목 단서(직전 실제 과세액).
+   *   · 양수: 상한 적용 · 0: 「직전 과세 없음(신축 등)」 = 미적용(경고 없음) · 미입력: 미적용 + 경고(확인 필요)
+   * 귀속연도 2024~2028 밖·propertyTaxAmount(고지서 직접입력)·법인 §9②3호는 무시. 2024.6.1. 이후 처음 과세된 신축은 입력하지 않는다.
+   */
+  previousYearHousingBaseTax?: number;
+  /**
    * §8④ 1세대1주택자 의제 특례 유형 (미입력 = "none").
    * 의제 성립(일반주택 정확히 1채 + 특례주택 ≥ 1)·세액공제 안분(§9⑦⑨)·세율 주택 수 제외(령 §4의3③) 판정에 사용.
    * 요건(취득일·상속개시일·지분율)은 UI·Zod 검증 전용 — 엔진은 유형 지정을 신뢰 (자동 요건 판정은 후속).
@@ -561,7 +569,20 @@ export interface ComprehensiveTaxResult {
       capPct: number | null;      // 105 | 110 | 130 | null(2024+)
       capAmount: number | null;   // floor(직전표준 × capPct/100)
       cappedTax: number;          // min(standardTax, capAmount) — 감면전
-      imposedTax: number;         // applyEffectiveFactor(cappedTax, 감면·지분) = ⓐ
+      imposedTax: number;         // applyEffectiveFactor(cappedTax, 감면·지분) = ⓐ (경과조치 상한 적용 시 그 후 값)
+    };
+    /**
+     * 2024~2028 주택 세부담상한 경과조치(영 부칙 제35352호 제6조①) echo — previousYearHousingBaseTax > 0으로 상한 적용 시에만.
+     * UI가 상한율·상한액을 재계산하지 않도록 내린다. 이력 저장분 미존재.
+     */
+    housingTransitionalCap?: {
+      applied: true;
+      previousYearBaseTax: number; // 직전 연도 고지서 본세 (입력값)
+      capRate: number;             // 개인 1.05 | 1.10 | 1.30 (당해 공시 구간) · 법인 소유 주택 1.5 (종전 §122 본문)
+      capLimit: number;            // floor(직전 본세 × capRate)
+      calculatedTax: number;       // 상한 전 당해 재산세 (표준세율·감면·지분 반영 후)
+      determinedTax: number;       // min(calculatedTax, capLimit) = ⓐ
+      legalBasis: string;
     };
   }[];
 

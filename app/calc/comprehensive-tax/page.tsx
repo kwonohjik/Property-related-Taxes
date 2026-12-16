@@ -20,8 +20,11 @@ import { StepIndicator } from "@/components/calc/StepIndicator";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { callComprehensiveApi, validateLandParcels, validateAppurtenantSplit, validateMultiFamily, validatePriorAssessedValue, validateOneHouseConsistency, deriveCorporateClass } from "@/lib/calc/comprehensive-api";
 import { validateSection8para4Requirements } from "@/lib/calc/comprehensive-api";
+import { validateHousingTransitionalCap, isHousingTransitionalCapYear } from "@/lib/calc/comprehensive-housing-transitional-cap";
 import { isPriorOneHouseSpecialRateYear } from "@/lib/calc/comprehensive-prior-special-rate";
 import { PROPERTY, PROPERTY_CONST } from "@/lib/tax-engine/legal-codes";
+import { COMPREHENSIVE } from "@/lib/tax-engine/legal-codes/comprehensive";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { validateRateCountExclusions } from "@/lib/calc/comprehensive-rate-count";
 import { validateRequiredExclusionAndLandInputs } from "@/lib/calc/comprehensive-api";
 import { requiredCorporateReqKey } from "@/lib/tax-engine/comprehensive-corporate-class";
@@ -98,6 +101,7 @@ function Step2Properties() {
   const corporateClass = deriveCorporateClass(formData);
   const isCorporateSpecial = corporateClass === "corporate_special"; // §9②3호: 세부담상한 미적용
   const isCorporateGeneral = corporateClass === "corporate_general"; // §9②1호: 주택 수 무관
+  const isCorporateOwner = (formData.taxpayerType ?? "individual") !== "individual"; // 법인(§9② 전 유형) — PropertyListInput isCorporate와 같은 판정
   const capMode = formData.previousYearCapMode ?? "none";
   const isMultiHouse = formData.properties.length > 1;
   // 1세대1주택자 토글 ↔ 일반주택 수 정합성 — 계산 차단 전 조기 안내 (validate와 단일 진실)
@@ -208,6 +212,27 @@ function Step2Properties() {
             세부담 상한이 적용되지 않습니다. 직전연도 공시가격 입력이 필요하지 않습니다.
           </p>
         </div>
+      )}
+
+      {/* 주택 세부담상한 경과조치 안내 — 재산세 ⓐ 산정의 일부라 직전연도 자동계산 모드·법인 §9②3호(종부세 §10 상한 미적용)와 무관. 귀속 2024~2028만 */}
+      {isHousingTransitionalCapYear(year) && (
+        <ToneCard tone="amber" title="주택 재산세 세부담상한 경과조치 (2028년까지)" bodyClassName="space-y-1">
+          <p className="text-xs text-amber-900 dark:text-amber-200" data-testid="transitional-cap-notice">
+            2024년 1월 1일 전에 재산세가 과세된 주택은 2028년 12월 31일까지 재산세 부과세액에 종전 지방세법 제122조의 세부담상한이 적용됩니다
+            ({COMPREHENSIVE.TAX_CAP_HOUSING_TRANSITIONAL}①).{" "}
+            {isCorporateOwner ? (
+              <>법인 소유 주택은 직전 연도 재산세액 상당액의 {PROPERTY_CONST.HOUSING_TAX_CAP_PCT_CORPORATE}%입니다(종전 제122조 본문).</>
+            ) : (
+              <>
+                공시가격 {PROPERTY_CONST.HOUSING_TAX_CAP_BRACKET_1 / 100_000_000}억원 이하 {PROPERTY_CONST.HOUSING_TAX_CAP_PCT_1}%·
+                {PROPERTY_CONST.HOUSING_TAX_CAP_BRACKET_2 / 100_000_000}억원 이하 {PROPERTY_CONST.HOUSING_TAX_CAP_PCT_2}%·
+                그 초과 {PROPERTY_CONST.HOUSING_TAX_CAP_PCT_3}%입니다.
+              </>
+            )}{" "}
+            각 주택 편집 창의 「직전 연도 재산세(본세)」에 직전 연도 고지서의 재산세를 입력하면 반영합니다.
+            재산세 부과세액(직접입력)을 넣은 주택은 이미 반영된 금액이라 따로 입력하지 않습니다.
+          </p>
+        </ToneCard>
       )}
 
       <PropertyListInput
@@ -495,6 +520,12 @@ export default function ComprehensiveTaxPage() {
         setError(priorError);
         return;
       }
+      // 주택 세부담상한 경과조치 직전 연도 재산세 (⑧ — 값이 있으면 0 이상 정수. 빈칸은 막지 않음)
+      const transitionalError = validateHousingTransitionalCap(formData);
+      if (transitionalError) {
+        setError(transitionalError);
+        return;
+      }
     }
 
     if (currentStep < STEPS.length - 1) {
@@ -542,6 +573,18 @@ export default function ComprehensiveTaxPage() {
     const multiFamilyError = validateMultiFamily(formData);
     if (multiFamilyError) {
       setError(multiFamilyError);
+      return;
+    }
+
+    // 직전공시·경과조치 직전 연도 재산세 재검증 (⑧ — 1단계 과세연도·모드를 나중에 바꾼 경로 방어)
+    const priorRecheck = validatePriorAssessedValue(formData);
+    if (priorRecheck) {
+      setError(priorRecheck);
+      return;
+    }
+    const transitionalRecheck = validateHousingTransitionalCap(formData);
+    if (transitionalRecheck) {
+      setError(transitionalRecheck);
       return;
     }
 

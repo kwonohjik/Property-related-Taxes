@@ -279,6 +279,12 @@ export const PROPERTY_CONST = {
   HOUSING_TAX_CAP_PCT_1: 105,
   HOUSING_TAX_CAP_PCT_2: 110,
   HOUSING_TAX_CAP_PCT_3: 130,
+  /**
+   * 법인(국세기본법 §13에 따라 법인으로 보는 단체 포함) 소유 주택의 종전 §122 상한율 (150%).
+   * 종전 §122(2023.7.10. 시행본) 단서가 「주택[법인 소유의 주택은 제외한다]」이라 법인 주택은 단서(105/110/130)가 아니라
+   * 본문 100분의 150을 받는다. 경과조치(법률 제19230호 부칙 제15조)도 종전 규정을 따른다.
+   */
+  HOUSING_TAX_CAP_PCT_CORPORATE: 150,
   /** 주택 세부담상한 폐지 시행연도 (이후 Min 미적용) */
   HOUSING_TAX_CAP_ABOLISHED_YEAR: 2024,
   /**
