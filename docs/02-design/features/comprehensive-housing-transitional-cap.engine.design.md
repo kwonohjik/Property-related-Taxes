@@ -72,6 +72,22 @@
 
 법인 일반(§9②1·2호 `corporate_general`)·§9②3호(`corporate_special`) 동일. 빈칸 경고는 법인이면 「법인 소유 주택은 직전 연도 재산세액 상당액의 150%」 문구.
 
-## 8. 별건 확인(수정 범위 밖) — ≤2023 주택별 §122 경로의 법인
+## 8. ≤2023 기존 경로(주택별 §122)의 법인 — 수정 완료 (2026-12-16)
 
-`comprehensive-housing-tax-cap.ts` `buildHousingPropertyTaxWithCap`는 `getHousingTaxCapPct`(105/110/130, `comprehensive-prior-year.ts`)를 법인 구분 없이 쓴다. 2022 귀속 법인(공공주택사업자) 단일 16억·직전 5억 `priorAssessedValue` 실측: `capPct` 130, `capAmount` 741,000 — 개인과 동일. 종전 §122 문언대로면 법인은 150%(855,000). 집계 G-5 Min(`comprehensive-tax.ts`)은 법인이면 `previousYearEquivalent`가 없어 해당 없음. 화면은 법인에도 per-house `priorAssessedValue`를 보낸다(`lib/calc/comprehensive-api.ts:286`).
+`buildHousingPropertyTaxWithCap`(`comprehensive-housing-tax-cap.ts`)가 법인 구분 없이 `getHousingTaxCapPct`(105/110/130)를 써서, 2022 귀속 법인(공공주택사업자) 단일 16억·직전 공시 5억이 개인과 같은 `capPct` 130·`capAmount` 741,000이 나오던 것을 수정했다. 종전 §122 문언대로 법인 소유 주택은 단서 제외 → 본문 150%(855,000).
+
+**연도별 시행본 실독(KoreanLaw `get_law_text` efYd)**
+
+| 귀속(과세기준일) | 적용 시행본 | 법인 괄호 | 법인 상한율 |
+|---|---|---|---|
+| 2021 (2021.6.1.) | 2021.6.1. 시행(제17473호) — 개정 2011.12.31, 2016.12.27 | 없음 | 개인과 동일 105/110/130 |
+| 2022 (2022.6.1.) | 2022.1.1. 시행(제18655호, 2021.12.28. 공포) — 「주택[법인(…) 소유의 주택은 제외한다]」 신설 | 있음 | 150 |
+| 2023 (2023.6.1.) | 2023.3.14. 시행(제19230호) — 괄호 유지 | 있음 | 150 |
+
+제18655호 부칙 제2조: 「이 법 시행 이후 납세의무가 성립하는 경우부터 적용」 → 과세기준일 2022.6.1.부터. 그래서 연도 게이트 `PROPERTY_CONST.HOUSING_TAX_CAP_CORPORATE_FIRST_YEAR = 2022`(2021 귀속 법인은 개인과 같은 구간별). 2024+는 폐지(null) 후 경과조치 경로(§2) 소관.
+
+**구현**: `getHousingTaxCapPct(year, 공시, isCorporate = false)` — 법인이면 2022~2023 귀속 150. `buildHousingPropertyTaxWithCap(…, rates, isCorporate = false)` — 호출부(`comprehensive-property-tax-lines.ts` 다가구 결합·단일 2곳)가 §9② 전 유형의 `isCorporate`를 전달. 법인 판별은 경과조치 경로(§2)와 동일 술어. 직접입력(`propertyTaxAmount`)은 상한 경로를 타지 않아 불변. 집계 G-5 Min(`comprehensive-tax.ts`)은 법인이면 `previousYearEquivalent`가 없어 해당 없음(미변경).
+
+**anchor**(probe 실측, 단일 16억·직전 5억, 직전 표준 570,000·당해 표준 3,210,000): 2022·2023 법인 150% → 상한 855,000(개인 741,000) / 2021 법인 130% 741,000. 공시 2억·직전 1억: 개인 105% 63,000 vs 법인 150% 90,000 / 4억·직전 3억: 110% 297,000 vs 150% 405,000. `__tests__/tax-engine/comprehensive-housing-cap-corporate-pre2024.test.ts`.
+
+**화면**: 결과 카드는 `capPct` echo(`HousingPayableTaxCalcCard.tsx` `cap.capPct`)를 읽어 별도 수정 없음. 직전 공시 칸 hint(`PropertyCardEditor.tsx` `priorCapHint`)는 「105/110/130」을 말하지 않아 수정 없음.
