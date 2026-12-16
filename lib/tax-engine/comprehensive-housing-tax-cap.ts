@@ -17,7 +17,6 @@
 
 import { calculatePropertyTax } from "./property-tax";
 import { getHousingTaxCapPct } from "./comprehensive-prior-year";
-import { PROPERTY_CONST } from "./legal-codes";
 
 export interface HousingTaxCapResult {
   /** 당해 표준세율 재산세 (감면전·cap전) — 호출측 주입 */
@@ -59,11 +58,8 @@ export function buildHousingPropertyTaxWithCap(
     {
       objectType: "housing",
       publishedPrice: priorAssessedValue,
-      // §111의2 특례세율은 직전연도가 적용 연도 범위(2021~2026)일 때만 — comprehensive-prior-year.ts와 정렬
-      isOneHousehold:
-        isOneHousehold &&
-        assessmentYear - 1 >= PROPERTY_CONST.ONE_HOUSE_SPECIAL_FIRST_YEAR &&
-        assessmentYear - 1 <= PROPERTY_CONST.ONE_HOUSE_SPECIAL_LAST_YEAR,
+      // §111의2 특례세율의 연도 게이트(2021~2026)는 calculatePropertyTax(targetDate=직전연도 과세기준일)가 판정 — 단일 소스
+      isOneHousehold,
       targetDate: priorTargetDate,
     },
     rates,

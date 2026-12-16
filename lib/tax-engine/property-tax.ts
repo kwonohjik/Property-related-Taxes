@@ -276,6 +276,38 @@ export function getHousingSpecialRateBracket(
 }
 
 /**
+ * 1세대 1주택 세율 특례(지방세법 §111의2)가 적용되는 납세의무 성립연도인가 — 단일 소스.
+ *
+ * 재산세 납세의무는 과세기준일(6.1.)에 성립(지방세기본법 §34①8호)하므로 `taxYear` = 과세기준일의 연도.
+ * 범위는 `PROPERTY_CONST.ONE_HOUSE_SPECIAL_FIRST_YEAR`~`LAST_YEAR`(법률 제17769호 부칙 제1조·제2조).
+ * 재산세 계산기(`calculatePropertyTax`)·종부세 당해 재산세·종부세 직전연도 재산세상당액이 모두 이 술어를 쓴다
+ * (직전연도 경로는 과세연도 − 1을 넘긴다).
+ */
+export function isOneHouseSpecialRateYear(taxYear: number): boolean {
+  return (
+    taxYear >= PROPERTY_CONST.ONE_HOUSE_SPECIAL_FIRST_YEAR &&
+    taxYear <= PROPERTY_CONST.ONE_HOUSE_SPECIAL_LAST_YEAR
+  );
+}
+
+/**
+ * §111의2 특례 유효기간이 끝난 연도(2027~)에 1세대 1주택 9억 이하 주택을 계산할 때의 고지 — 해당 없으면 null.
+ * 현행법은 부칙 제2조에 따라 2026년 성립분까지만 적용한다(이후 입법 연장 여부는 이 엔진이 알 수 없다).
+ */
+export function oneHouseSpecialLapsedWarning(
+  taxYear: number,
+  publishedPrice: number,
+): string | null {
+  if (taxYear <= PROPERTY_CONST.ONE_HOUSE_SPECIAL_LAST_YEAR) return null;
+  if (publishedPrice > PROPERTY_CONST.ONE_HOUSE_SPECIAL_THRESHOLD) return null;
+  return (
+    `1세대 1주택 세율 특례(${PROPERTY.ONE_HOUSE_SPECIAL})는 ${PROPERTY_CONST.ONE_HOUSE_SPECIAL_LAST_YEAR}년 과세기준일까지 ` +
+    `성립한 납세의무에만 적용됩니다(${PROPERTY.ONE_HOUSE_SPECIAL_VALIDITY}). ` +
+    `${taxYear}년분은 표준세율(${PROPERTY.TAX_RATE})로 계산했습니다 — 이후 연장 여부 확인 필요.`
+  );
+}
+
+/**
  * 주택 재산세 산출세액 계산
  *
  * @param taxBase      과세표준 (원)
@@ -432,11 +464,13 @@ export function calculatePropertyTax(
 
   switch (input.objectType) {
     case "housing": {
-      const housingResult = calcHousingTax(
-        effectiveTaxBase,
-        input.publishedPrice,
-        input.isOneHousehold ?? false,
-      );
+      // §111의2 특례세율은 납세의무 성립연도가 유효기간(2021~2026) 안일 때만 — 밖이면 표준세율(부칙 제2조)
+      const oneHouseInYear = (input.isOneHousehold ?? false) && isOneHouseSpecialRateYear(taxYear);
+      if (input.isOneHousehold) {
+        const lapsed = oneHouseSpecialLapsedWarning(taxYear, input.publishedPrice);
+        if (lapsed) warnings.push(lapsed);
+      }
+      const housingResult = calcHousingTax(effectiveTaxBase, input.publishedPrice, oneHouseInYear);
       calculatedTax = housingResult.tax;
       appliedRate = housingResult.appliedRate;
       oneHouseSpecialApplied = housingResult.oneHouseSpecialApplied;
