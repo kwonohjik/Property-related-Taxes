@@ -17,6 +17,7 @@
 
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
+import { isManualAutoDeductionRow } from "@/lib/calc/prior-gift-manual-row-rule";
 import { civilAdultAge } from "@/lib/tax-engine/civil-adult-age";
 import { resolveGiftDeductionRule } from "@/lib/tax-engine/deductions/gift-deductions";
 import { formatDeductionLimit } from "@/lib/calc/gift-deduction-era-notes";
@@ -86,7 +87,9 @@ export function MinorAtGiftToggleBlock({
           ]}
         />
         <p className="text-caption text-muted-foreground">
-          {linealAscendantDeductionText(gift.giftDate)} 고르기 전에는 계산할 수 없습니다.
+          {linealAscendantDeductionText(gift.giftDate)}
+          {/* 차단은 공제를 자동 도출하는 행만(과세표준 직접 입력·이력 행·특례 행은 막지 않는다 — ⑧·⑫와 같은 술어) */}
+          {isManualAutoDeductionRow(gift) && " 고르기 전에는 계산할 수 없습니다(상속세 합산 기간 밖 증여는 제외)."}
         </p>
       </div>
     );

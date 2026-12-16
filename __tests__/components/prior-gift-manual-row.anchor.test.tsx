@@ -88,6 +88,11 @@ describe("사전증여 단계 오류(collectStepErrors 3) — ⑧과 같은 문�
   it("미성년 미선택", () => {
     expect(collectStepErrors(3, form([manual()]))).toContain(`사전증여 1: ${MANUAL_MINOR_MISSING_MESSAGE}`);
   });
+  it("여러 행이면 전부 한 번에(단계 오류는 두더지잡기 없이)", () => {
+    const errs = collectStepErrors(3, form([manual({ doneeRelation: undefined }), manual()]));
+    expect(errs).toContain(`사전증여 1: ${MANUAL_RELATION_MISSING_MESSAGE}`);
+    expect(errs).toContain(`사전증여 2: ${MANUAL_MINOR_MISSING_MESSAGE}`);
+  });
   it("답하면 없음", () => {
     const errs = collectStepErrors(3, form([manual({ doneeWasMinorAtGift: false })])).join("\n");
     expect(errs).not.toContain(MANUAL_MINOR_MISSING_MESSAGE);
