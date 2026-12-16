@@ -28,6 +28,8 @@ import { LinearInterpolationGraph } from "./acquisition/LinearInterpolationGraph
 import { ReductionPossibilityPanel } from "./acquisition/ReductionPossibilityPanel";
 import { DeemedAcquisitionResultCard } from "./acquisition/DeemedAcquisitionResultCard";
 import { InstallmentResultCard } from "./acquisition/InstallmentResultCard";
+import { SelfCultivationDetailCard } from "./acquisition/SelfCultivationDetailCard";
+import { RentalReductionDetailCard } from "./acquisition/RentalReductionDetailCard";
 import { EXEMPTION_TYPE_LABELS } from "./acquisition/acquisition-result-labels";
 import { corpSurchargeTypeLabel } from "./acquisition/acquisition-result-labels";
 import { DisclaimerBanner } from "@/components/calc/shared/DisclaimerBanner";
@@ -155,33 +157,6 @@ function CorpSurchargeDetailCard({ detail }: { detail: NonNullable<AcquisitionTa
         <p>{detail.reason}</p>
         {detail.legalBasis.map((b, i) => (
           <LawArticleModal key={i} legalBasis={b} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-// ============================================================
-// 자경농지 감면 상세 카드
-// ============================================================
-
-function SelfCultivationDetailCard({ detail }: { detail: NonNullable<AcquisitionTaxResult["selfCultivationReductionDetail"]> }) {
-  return (
-    <div className="rounded-lg border border-violet-200 bg-violet-50/30 p-3 text-sm dark:bg-violet-950/40">
-      <p className="font-semibold text-violet-800 mb-1 dark:text-violet-200">자경농지 감면 (지특법 §6)</p>
-      <div className="space-y-1 text-muted-foreground text-xs">
-        {detail.isEligible ? (
-          <p>감면액: {formatKRW(detail.reductionAmount)} (50% 감면)</p>
-        ) : (
-          <>
-            <p className="text-amber-700 dark:text-amber-300">요건 미충족 — 감면 미적용</p>
-            {detail.ineligibleReasons?.map((r, i) => (
-              <p key={i}>• {r}</p>
-            ))}
-          </>
-        )}
-        {detail.warnings.map((w, i) => (
-          <p key={i} className="text-amber-700 dark:text-amber-400">• {w}</p>
         ))}
       </div>
     </div>
@@ -659,6 +634,9 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
       {result.selfCultivationReductionDetail && (
         <SelfCultivationDetailCard detail={result.selfCultivationReductionDetail} />
       )}
+
+      {/* 민간임대사업자 감면 상세 */}
+      {result.privateRentalDetail && <RentalReductionDetailCard detail={result.privateRentalDetail} />}
       </PrintSection>
 
       {/* 실효 주택 수·검산·시뮬레이션 — 간주취득 시 숨김 */}

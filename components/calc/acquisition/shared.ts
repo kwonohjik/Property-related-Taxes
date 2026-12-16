@@ -11,6 +11,9 @@ import { validateAcquisitionCrossFields } from "@/lib/calc/acquisition-tax-valid
 import { isOnerousCause } from "@/lib/calc/acquisition-cause-group";
 import type { DeemedProviso } from "@/lib/tax-engine/acquisition-deemed-proviso";
 import type { SelfCultivationLandKind } from "@/lib/tax-engine/types/acquisition.types";
+import type { RentalReductionPath, RentalUnitKind } from "@/lib/tax-engine/types/acquisition-rental.types";
+import { RENTAL_UNIT_KINDS_BY_PROPERTY } from "@/lib/tax-engine/acquisition-private-rental-reduction";
+import { resolveRentalPath } from "@/lib/tax-engine/acquisition-private-rental-reduction";
 import type { FormState } from "./form-state";
 
 // 폼 상태·초기값은 `form-state.ts` — 기존 import 경로 유지를 위해 재수출한다.
@@ -137,6 +140,31 @@ export function resolveSelfCultivationLandKind(
   form: Pick<FormState, "propertyType" | "selfCultivationLandKind">,
 ): SelfCultivationLandKind {
   return form.propertyType === "land" ? "forest" : form.selfCultivationLandKind === "pasture" ? "pasture" : "field";
+}
+
+/**
+ * 민간임대사업자 감면(지특법 §31·§31의3) 카드가 화면에 보이는가 — 경로는 엔진 `resolveRentalPath` 단일 소스
+ * (신축=건축 · 매매=최초 분양·유상취득 · 토지+매매=토지) + 공동주택·오피스텔·임대형기숙사를 담는 물건 유형만.
+ * Step5(⑤)·④(body)·⑧(validate)이 같은 술어를 쓴다(3중 패턴) — 증여 등으로 바꾼 뒤 남은 숨은 값이 body에 실리거나 계산을 막지 않게.
+ */
+export function rentalReductionPath(form: Pick<FormState, "propertyType" | "acquisitionCause">): RentalReductionPath | undefined {
+  if (!RENTAL_UNIT_KINDS_BY_PROPERTY[form.propertyType]) return undefined;
+  return resolveRentalPath(form.propertyType, form.acquisitionCause);
+}
+
+export function isRentalReductionVisible(form: Pick<FormState, "propertyType" | "acquisitionCause">): boolean {
+  return rentalReductionPath(form) !== undefined;
+}
+
+/** 이 물건·경로에서 고를 수 있는 대상 구분 — 오피스텔은 분양(최초 유상취득) 경로만(엔진 사유와 같은 조건) */
+export function rentalUnitKindChoices(form: Pick<FormState, "propertyType" | "acquisitionCause">): readonly RentalUnitKind[] {
+  const path = rentalReductionPath(form);
+  return (RENTAL_UNIT_KINDS_BY_PROPERTY[form.propertyType] ?? []).filter((k) => k !== "officetel" || path === "presale");
+}
+
+/** 저장값이 지금 물건·경로에 맞지 않으면 미선택("")으로 읽는다 — 화면·④·⑧ 단일 해석 */
+export function resolveRentalUnitKind(form: Pick<FormState, "propertyType" | "acquisitionCause" | "rentalUnitKind">): "" | RentalUnitKind {
+  return form.rentalUnitKind && rentalUnitKindChoices(form).includes(form.rentalUnitKind) ? form.rentalUnitKind : "";
 }
 
 export const STEPS = [

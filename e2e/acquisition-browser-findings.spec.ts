@@ -560,3 +560,108 @@ test("[감면갭 R6] 5억 주택 지분 50% 2026-03-01 · 생애최초 → 한�
   expect(data.reductionType).toBe("first_home");
   expect(data.reductionAmount).toBe(1_000_000);
 });
+
+/**
+ * 민간임대사업자 감면(지특법 §31·§31의3·§177의2) — 계획 acquisition-private-rental-31-3 PR-B.
+ * 카드는 5단계(감면 확인)에 있고, 계산 요청 body에 임대 칸이 실린다.
+ */
+async function goToStep5(page: Page, isHousing: boolean) {
+  if (isHousing) {
+    await next(page); // 0 → 1
+    await next(page); // 1 → 2
+    await selectHouseCountOne(page);
+    await next(page); // 2 → 3
+  } else {
+    await next(page); // 0 → 1
+    await next(page); // 1 → 3 (비주택은 주택 현황 건너뜀)
+  }
+  await next(page); // 3 → 4
+  await next(page); // 4 → 5
+}
+
+async function calcWithBody(page: Page) {
+  const respP = page.waitForResponse(
+    (r) => r.url().includes("/api/calc/acquisition") && r.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: /취득세 계산/ }).click();
+  const resp = await respP;
+  expect(resp.status()).toBe(200);
+  const json = (await resp.json()) as Record<string, unknown>;
+  await expect(page.getByText(/납부세액 합계|최종 납부세액/).first()).toBeVisible();
+  return { data: (json.data ?? json) as Record<string, unknown>, body: resp.request().postDataJSON() as Record<string, unknown> };
+}
+
+test("[RENTAL-a] 2025 분양 오피스텔 50㎡ 2억 — 감면 85% 6,800,000 · 요청 body에 임대 칸", async ({ page }) => {
+  await open(page);
+  await page
+    .locator("select")
+    .filter({ has: page.locator("option", { hasText: "건물 (비주거용)" }) })
+    .selectOption("building");
+  await fillAndVerify(page.getByPlaceholder("계약서상 거래금액"), "200000000");
+  await fillFirstDate(page, "2025", "06", "10");
+  await goToStep5(page, false);
+
+  await turnOn(page, "민간임대사업자 취득세 감면 신청");
+  await page.getByRole("radio", { name: /장기일반민간임대주택/ }).check();
+  await fillFirstDate(page, "2025", "06", "20");
+  await page.getByRole("radio", { name: /^오피스텔/ }).check();
+  await fillAndVerify(page.getByPlaceholder("숫자 입력").first(), "50");
+  await turnOn(page, "건축주로부터 실제 입주한 사실이 없는");
+  await fillAndVerify(page.getByPlaceholder("금액 입력"), "0");
+
+  const { data, body } = await calcWithBody(page);
+  expect(body).toMatchObject({
+    isPrivateRentalReduction: true, rentalRegistrationType: "long_general", rentalRegistrationDate: "2025-06-20",
+    rentalUnitKind: "officetel", rentalFirstFromBuilder: true, areaSqm: 50, minTaxSameOwnerPriorTax: 0,
+  });
+  expect(data.reductionType).toBe("private_rental");
+  expect(data.reductionAmount).toBe(6_800_000);
+  await expect(page.getByTestId("rental-reduction-detail")).toContainText("6,800,000원");
+});
+
+test("[RENTAL-b] 2025 분양 아파트 외 공동주택 70㎡ 20호 3억 — 50% 경감 1,500,000", async ({ page }) => {
+  await open(page);
+  await fillAndVerify(page.getByPlaceholder("계약서상 거래금액"), "300000000");
+  await fillFirstDate(page, "2025", "06", "10");
+  await next(page); // 0 → 1
+  await fillAndVerify(page.getByPlaceholder("85㎡ 이하이면 농특세 면제"), "70");
+  await next(page); // 1 → 2
+  await selectHouseCountOne(page);
+  await next(page); // 2 → 3
+  await next(page); // 3 → 4
+  await next(page); // 4 → 5
+
+  await turnOn(page, "민간임대사업자 취득세 감면 신청");
+  await page.getByRole("radio", { name: /장기일반민간임대주택/ }).check();
+  await fillFirstDate(page, "2025", "06", "20");
+  await page.getByRole("radio", { name: /^아파트 외 공동주택/ }).check();
+  await turnOn(page, "건축주로부터 실제 입주한 사실이 없는");
+  await turnOn(page, "장기임대주택 20호 이상 취득·보유");
+
+  const { data, body } = await calcWithBody(page);
+  expect(body).toMatchObject({
+    isPrivateRentalReduction: true, rentalUnitKind: "other_multi_unit", rentalLongTerm20Units: true, areaSqm: 70,
+  });
+  expect(data.reductionType).toBe("private_rental");
+  expect(data.reductionAmount).toBe(1_500_000);
+});
+
+test("[RENTAL-c] 증여 선택 — 민간임대사업자 카드 미노출", async ({ page }) => {
+  await open(page);
+  await page
+    .locator("select")
+    .filter({ has: page.locator("option", { hasText: "건물 (비주거용)" }) })
+    .selectOption("building");
+  await page
+    .locator("select")
+    .filter({ has: page.locator("option", { hasText: "농지 상속" }) })
+    .selectOption("gift");
+  await fillFirstDate(page, "2025", "06", "10");
+  await next(page); // 0 → 1
+  await fillAndVerify(page.getByPlaceholder("없으면 신고가액으로 과세"), "300000000");
+  await next(page); // 1 → 3
+  await next(page); // 3 → 4
+  await next(page); // 4 → 5
+  await expect(page.getByRole("button", { name: /취득세 계산/ })).toBeVisible(); // 마지막 단계(감면 확인)까지 도달했다
+  await expect(page.getByText("민간임대사업자 취득세 감면 신청")).toHaveCount(0);
+});

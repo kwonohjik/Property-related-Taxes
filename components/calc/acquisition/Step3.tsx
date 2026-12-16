@@ -151,7 +151,7 @@ export function Step3({
       <ToggleCard
         tone="rose"
         title="수도권 소재"
-        description="수도권(서울·경기·인천) 소재 — 시가표준액 중과 배제 한도 1억 / 비수도권 2억"
+        description="수도권(서울·경기·인천) 소재 — 시가표준액 중과 배제 한도 1억 / 비수도권 2억 · 민간임대사업자 분양 감면(§31의3②)의 취득가액 한도 6억 / 3억 판정에도 사용"
         checked={form.isMetropolitanRegion}
         onCheckedChange={(v) => set("isMetropolitanRegion", v)}
       />

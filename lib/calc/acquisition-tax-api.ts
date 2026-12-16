@@ -14,6 +14,7 @@ import type { FormState, OwnedHouseInfo as FormOwnedHouseInfo } from "@/componen
 import { isDeemedAcquisitionCause } from "@/components/calc/acquisition/shared";
 import { isFixedDeductionReductionVisible } from "@/components/calc/acquisition/shared";
 import { isSelfCultivationVisible } from "@/components/calc/acquisition/shared";
+import { rentalReductionBody } from "@/lib/calc/acquisition-tax-api-rental";
 import { resolveSelfCultivationLandKind } from "@/components/calc/acquisition/shared";
 // 법률 제17473호 부칙 제6조 입력 게이트 leaf — ⑤와 같은 술어
 import { effectiveSaleContractDate } from "@/lib/calc/acquisition-sale-contract-transition";
@@ -502,6 +503,9 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
     if (efa !== undefined) body.existingFarmlandArea = efa;
     if (form.isFarmlandPromotionArea && body.selfCultivationLandKind === "field") body.isFarmlandPromotionArea = true;
   }
+
+  // ─── 민간임대사업자 감면(지특법 §31·§31의3) — 카드가 보이는 경우만(⑤·⑧과 같은 술어) ───
+  Object.assign(body, rentalReductionBody(form));
 
   // ─── 무상취득 관계 ───
   if (isGift) {
