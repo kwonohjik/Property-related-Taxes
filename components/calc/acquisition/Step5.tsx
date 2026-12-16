@@ -13,10 +13,12 @@ import { format } from "@/lib/tax-engine/utc-date";
 import { ACQUISITION } from "@/lib/tax-engine/legal-codes";
 import { SELF_CULTIVATION_LAND_KIND_LABEL } from "@/lib/tax-engine/acquisition-self-cultivation-reduction";
 import { Step5BirthJeonse } from "./Step5BirthJeonse";
+import { Step5RentalBusiness } from "./Step5RentalBusiness";
 import {
   infoBannerCls,
   warnBannerCls,
   isSelfCultivationVisible,
+  isRentalReductionVisible,
   resolveSelfCultivationLandKind,
   type FormState,
 } from "./shared";
@@ -169,6 +171,9 @@ export function Step5({
 
       {/* 출산·양육(§36의5) · 전세사기피해자(§36의4) — 정액 공제형 */}
       {isHousing && isIndividual && <Step5BirthJeonse form={form} set={set} />}
+
+      {/* 민간임대사업자(§31·§31의3) — 공동주택·오피스텔·임대형기숙사 신축/분양, 건축할 토지 */}
+      {isRentalReductionVisible(form) && <Step5RentalBusiness form={form} set={set} />}
 
       {/* 자경농지 50% 감면 — 농지(논·밭·과수원·목장용지) 또는 농지 조성용 임야 */}
       {isSelfCultivationVisible(form) && (

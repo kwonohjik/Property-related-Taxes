@@ -257,6 +257,32 @@ export function normalizeAcquisitionForm(
       : INITIAL_FORM.existingFarmlandArea,
     isFarmlandPromotionArea: legacy.isFarmlandPromotionArea === true,
 
+    // 민간임대사업자 감면 — 저장 문자열 그대로 보존(RA-3). 이상값은 `resolveRentalUnitKind`·엔진이 미선택·불성립으로 읽는다
+    isPrivateRentalReduction: legacy.isPrivateRentalReduction === true,
+    rentalRegistrationType: typeof legacy.rentalRegistrationType === "string"
+      ? (legacy.rentalRegistrationType as FormState["rentalRegistrationType"])
+      : INITIAL_FORM.rentalRegistrationType,
+    rentalRegistrationDate: typeof legacy.rentalRegistrationDate === "string"
+      ? legacy.rentalRegistrationDate
+      : INITIAL_FORM.rentalRegistrationDate,
+    rentalRegistrationApplyDate: typeof legacy.rentalRegistrationApplyDate === "string"
+      ? legacy.rentalRegistrationApplyDate
+      : INITIAL_FORM.rentalRegistrationApplyDate,
+    rentalPermitDate: typeof legacy.rentalPermitDate === "string"
+      ? legacy.rentalPermitDate
+      : INITIAL_FORM.rentalPermitDate,
+    rentalUnitKind: typeof legacy.rentalUnitKind === "string"
+      ? (legacy.rentalUnitKind as FormState["rentalUnitKind"])
+      : INITIAL_FORM.rentalUnitKind,
+    rentalFirstFromBuilder: legacy.rentalFirstFromBuilder === true,
+    rentalLongTerm20Units: legacy.rentalLongTerm20Units === true,
+    rentalInHousingTradeReportArea: typeof legacy.rentalInHousingTradeReportArea === "string"
+      ? (legacy.rentalInHousingTradeReportArea as FormState["rentalInHousingTradeReportArea"])
+      : INITIAL_FORM.rentalInHousingTradeReportArea,
+    minTaxSameOwnerPriorTax: typeof legacy.minTaxSameOwnerPriorTax === "string"
+      ? legacy.minTaxSameOwnerPriorTax
+      : INITIAL_FORM.minTaxSameOwnerPriorTax,
+
     // 행 단위 기본값 보강 — 이후 추가된 칸(contractDate·otherTiedHeirResides 등)이 없는 저장본도
     // 폼 계약(모든 칸 존재)을 지키게 한다.
     ownedHouses: Array.isArray(legacy.ownedHouses)

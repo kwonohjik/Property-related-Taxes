@@ -11,7 +11,13 @@ import type { FormState } from "@/components/calc/acquisition/shared";
 
 /** 주택 취득만 · 날짜 칸이 비면 null (엔진은 오늘을 쓰므로 현행 체계) */
 export function formAcquisitionDate(form: FormState): string | null {
-  if (form.propertyType !== "housing" || !hasAcquisitionDateInput(form)) return null;
+  if (form.propertyType !== "housing") return null;
+  return formAcquisitionDateAnyProperty(form);
+}
+
+/** 물건 유형 무관 — 오피스텔(건물)·토지 취득의 연혁 판정용(민간임대사업자 감면). 날짜 칸이 비면 null */
+export function formAcquisitionDateAnyProperty(form: FormState): string | null {
+  if (!hasAcquisitionDateInput(form)) return null;
   const body = buildAcquisitionTaxBody(form);
   const str = (k: string) => (typeof body[k] === "string" ? (body[k] as string) : undefined);
   const { acquisitionDate } = determineAcquisitionTiming({

@@ -6,6 +6,8 @@
 
 import type { DeemedAssetBucketRow } from "./shared";
 import type { AcquiredHouseExclusionCode } from "@/lib/tax-engine/acquisition-surcharge/acquired-house-exclusion";
+import type { RentalRegistrationType } from "@/lib/tax-engine/types/acquisition-rental.types";
+import type { RentalUnitKind } from "@/lib/tax-engine/types/acquisition-rental.types";
 // ============================================================
 // 보유 주택 정보 (주택 현황 Step에서 배열로 관리)
 // ============================================================
@@ -243,6 +245,28 @@ export interface FormState {
   /** 지특령 §3②3호 괄호 농업진흥지역 안의 논·밭·과수원 */
   isFarmlandPromotionArea: boolean;
 
+  // ─── 민간임대사업자 취득세 감면(지특법 §31·§31의3·§177의2) — 칸 가시성은 `isRentalReductionVisible`(shared.ts) ───
+  /** 카드 토글 — 켜지 않으면 후보를 만들지 않는다 */
+  isPrivateRentalReduction: boolean;
+  /** 임대사업자 등록 유형 — 미선택 "" */
+  rentalRegistrationType: "" | RentalRegistrationType;
+  /** 임대사업자 등록일(YYYY-MM-DD) — 기한은 엔진이 날짜로 판정 */
+  rentalRegistrationDate: string;
+  /** 임대사업자등록 신청일 — 장기일반 + 아파트 + 2022.1.1. 이후 취득 + 분양 경로만 */
+  rentalRegistrationApplyDate: string;
+  /** 사업계획승인(주택법 §15)·건축허가(건축법 §11)를 받은 날 — 토지 경로만 */
+  rentalPermitDate: string;
+  /** 대상 구분 — 물건 유형·경로에 맞지 않는 저장값은 `resolveRentalUnitKind`가 미선택으로 읽는다 */
+  rentalUnitKind: "" | RentalUnitKind;
+  /** ② 경로 — 건축주로부터 최초 분양(2025.1.1.~ 실제 입주한 사실 없는 최초 유상거래) 확인 */
+  rentalFirstFromBuilder: boolean;
+  /** 60㎡ 초과 85㎡ 이하 — 장기임대주택 20호 이상(취득·보유 합산) */
+  rentalLongTerm20Units: boolean;
+  /** ② 경로 + 2015.7.24. 전 취득 — 주택거래신고지역 소재 여부(미입력 ""과 아니오 "no"를 구분) */
+  rentalInHousingTradeReportArea: "" | "yes" | "no";
+  /** §177의2 — 1년 이내 동일 소유자·연접 부동산 취득세 합계(원). 미입력 ""과 없음 "0"을 구분 */
+  minTaxSameOwnerPriorTax: string;
+
   // ─── [P3] 주택 수 정교화 ───
   /** 보유 주택 카드 배열 (입주권·분양권·오피스텔은 카드의 propertyType으로 입력) */
   ownedHouses: OwnedHouseInfo[];
@@ -453,6 +477,18 @@ export const INITIAL_FORM: FormState = {
   selfCultivationLandKind: "field",
   existingFarmlandArea: "",
   isFarmlandPromotionArea: false,
+
+  // 민간임대사업자 감면
+  isPrivateRentalReduction: false,
+  rentalRegistrationType: "",
+  rentalRegistrationDate: "",
+  rentalRegistrationApplyDate: "",
+  rentalPermitDate: "",
+  rentalUnitKind: "",
+  rentalFirstFromBuilder: false,
+  rentalLongTerm20Units: false,
+  rentalInHousingTradeReportArea: "",
+  minTaxSameOwnerPriorTax: "",
 
   // P3 주택 수
   ownedHouses: [],

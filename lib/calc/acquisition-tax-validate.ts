@@ -29,6 +29,8 @@ import { smallHouseRequirementIssue } from "@/lib/tax-engine/acquisition-first-h
 import { smallHouseIssueMessage } from "@/lib/tax-engine/acquisition-first-home-era";
 import { isSmallHouseCheckApplicable } from "@/lib/tax-engine/acquisition-first-home-era";
 import { formAcquisitionDate } from "@/lib/calc/acquisition-form-date";
+import { rentalFieldFlags } from "@/lib/calc/acquisition-rental-fields";
+import { isRentalReductionVisible } from "@/components/calc/acquisition/shared";
 import { format } from "@/lib/tax-engine/utc-date";
 import { localTodayAsUtc } from "@/lib/tax-engine/utc-date";
 
@@ -100,6 +102,12 @@ export function validateAcquisitionCrossFields(
     }
   }
 
+  // ── step 5 (감면) — 민간임대사업자(지특법 §31·§31의3): 엔진이 「불성립」으로 흡수할 미입력을 명시 차단 ──
+  if (step === 5 && isRentalReductionVisible(form) && form.isPrivateRentalReduction) {
+    const msg = validatePrivateRental(form);
+    if (msg) return msg;
+  }
+
   // ── step 3 (중과 분기) ──
   if (step === 3) {
     // 일시적 2주택 처분기한(시행령 §28의5)은 종전·신규 주택 지역 조합으로
@@ -120,6 +128,37 @@ export function validateAcquisitionCrossFields(
     if (msg) return msg;
   }
 
+  return null;
+}
+
+/**
+ * 민간임대사업자 감면 필수 입력 — ⑤(Step5RentalBusiness)·④(`rentalReductionBody`)와 같은 술어·같은 시점 게이트(엔진 era 단일 소스).
+ * 토글류(최초 취득·20호)는 막지 않는다 — 꺼짐 = 불성립(엔진이 사유를 알린다).
+ * 수도권(3억 초과~6억 이하 한도)은 3단계 토글이 항상 예/아니오 값이라 「미입력」 상태가 없다 — 차단 대상 아님.
+ */
+function validatePrivateRental(form: FormState): string | null {
+  const head = "민간임대사업자 감면(지방세특례제한법 §31·§31의3)";
+  const f = rentalFieldFlags(form);
+  if (!form.rentalRegistrationType) return `${head} — 임대사업자 등록 유형을 선택하세요.`;
+  if (!form.rentalRegistrationDate) return `${head} — 임대사업자 등록일을 입력하세요.`;
+  if (f.permitDate && !form.rentalPermitDate) {
+    return `${head} — 토지는 사업계획승인(주택법 §15) 또는 건축허가(건축법 §11)를 받은 날을 입력하세요.`;
+  }
+  if (!f.kind) return `${head} — 대상 구분(공동주택·오피스텔·임대형기숙사)을 선택하세요.`;
+  if (f.kind !== "dormitory" && f.area === undefined) {
+    return `${head} — 전용면적(㎡)을 입력하세요${form.propertyType === "housing" ? " (1단계 물건 상세)" : ""}.`;
+  }
+  if (f.applyDate && !form.rentalRegistrationApplyDate) {
+    return `${head} — 장기일반민간임대주택 아파트는 임대사업자등록 신청일을 입력하세요 (2020.7.11. 이후 신청분 제외 판정).`;
+  }
+  if (f.tradeReportArea && form.rentalInHousingTradeReportArea !== "yes" && form.rentalInHousingTradeReportArea !== "no") {
+    return `${head} — 2015.7.24. 전 취득은 주택거래신고지역 소재 여부를 선택하세요.`;
+  }
+  // 엔진은 이번 산출세액 200만원 이하일 때만 합산분을 요구하지만 화면은 산출세액을 모르므로
+  // 「면제 경로 + 2022.1.1. 이후 취득」이면 입력을 받는다(없으면 0).
+  if (f.minTaxPrior && !form.minTaxSameOwnerPriorTax.trim()) {
+    return `${head} — 1년 이내 동일 소유자·연접 부동산에서 산출한 취득세 합계를 입력하세요 (없으면 0, 지방세특례제한법 §177의2①).`;
+  }
   return null;
 }
 

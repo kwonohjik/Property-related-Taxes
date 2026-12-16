@@ -41,7 +41,7 @@ describe("④ buildRentalReductionBody", () => {
     propertyType: "housing", acquisitionCause: "purchase", isPrivateRentalReduction: true,
     rentalRegistrationType: "long_general", rentalRegistrationDate: "2025-06-10", rentalRegistrationApplyDate: "2020-08-01",
     rentalPermitDate: "2025-01-01", rentalUnitKind: "apartment", rentalFirstFromBuilder: true, rentalLongTerm20Units: false,
-    rentalInHousingTradeReportArea: false, minTaxSameOwnerPriorTax: "1,000,000",
+    rentalInHousingTradeReportArea: "no", minTaxSameOwnerPriorTax: "1,000,000", areaSqm: "55", isMetropolitanRegion: false,
   };
   it("토글 꺼짐 → 빈 body", () => {
     expect(buildRentalReductionBody({ ...form, isPrivateRentalReduction: false })).toEqual({});
