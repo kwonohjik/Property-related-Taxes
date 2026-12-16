@@ -220,7 +220,7 @@ describe("실제 PDF 렌더·글리프(V-15)", () => {
       );
       expect(buf.length).toBeGreaterThan(8000);
     }
-  });
+  }, 30_000); // 실제 PDF 3건 렌더 — 단독 1.0s지만 pre-push 전체 병렬 실행에서 5s 기본 제한을 넘김(2026-12-16 2회 실측 5,005~5,012ms)
   it("P-12 증여의제 결과 화면용 PDF 한 벌(세액 칸 제외)도 만든다", async () => {
     registerLocalTestFonts();
     const buf = await renderToBuffer(<RcBesshiDeemedPdfDocument result={res1()} selectedDoneeIndex={0} />);
