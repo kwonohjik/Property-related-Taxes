@@ -64,7 +64,7 @@ export function holdingPeriodFromDates(acq?: string, transfer?: string): string 
 }
 
 /** 겸용 파트 카드 중 토지 파트 — `app/api/calc/transfer/mixed-use-part-cards.ts` `MIXED_USE_PART_IDS` */
-const MIXED_USE_LAND_CARD_IDS = new Set(["mu-house-land", "mu-comm-land", "mu-nbl"]);
+const MIXED_USE_LAND_CARD_IDS = new Set(["mu-house-land", "mu-comm-land", "mu-nbl", "mu-comm-land-excess", "mu-comm-land-ext"]);
 
 // ── 장특공제 보유/거주 분할 ────────────────────────────────────
 

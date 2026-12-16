@@ -580,6 +580,18 @@ export const TRANSFER_DECREE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // ⑥ — 하나의 건축물이 복합용도일 때 «바닥면적 및 부속토지면적» 중 특정용도분의 계산(`NBL.OTHER_LAND_MIXED_USE_FLOOR`·`_FOOTPRINT`). 겸용 상가 토지분 판정 계획의 안분 근거
+    // (계획서 `mixed-use-commercial-land-nbl-and-surcharge.plan.md` §3-1 · 2026-12-16 현행 본문 실독).
+    id: "TRANSFER_DECREE.NBL_MIXED_USE_BUILDING_SPLIT",
+    citation: "소득세법 시행령 §168의11",
+    keywords: [
+      "건축물의 바닥면적 및 부속토지면적",
+      "하나의 건축물이 복합용도로 사용되는 경우",
+      "동일경계 안에 용도가 다른 다수의 건축물이 있는 경우",
+    ],
+    keywordMode: "ALL",
+  },
+  {
     id: "TRANSFER_DECREE.NBL_HOUSE_APPURTENANT",
     citation: "소득세법 시행령 §168의12",
     keywords: ["지역별로 대통령령으로 정하는 배율", "3배", "5배", "10배", "사업인정 고시일 전날 현재 해당 토지의 용도지역을 적용한다"],
