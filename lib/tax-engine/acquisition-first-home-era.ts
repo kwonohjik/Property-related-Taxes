@@ -113,7 +113,7 @@ export interface FirstHomeEligibility {
 function clawbackNotice(acquisitionDate: string): string {
   const d = acquisitionDate.slice(0, 10);
   const C = ACQUISITION_CONST;
-  const current = `취득일(임대인 지위를 승계한 경우 남은 임대차기간 만료일)부터 3년 이내 매각·증여(배우자 지분 제외)하거나 다른 용도(임대 포함)로 사용하면 감면세액을 추징합니다 (${ACQUISITION.FIRST_HOME_CLAWBACK}).`;
+  const current = `취득일부터 3년 이내 매각·증여(배우자 지분 제외)하거나 다른 용도(임대 포함)로 사용하면 감면세액을 추징합니다. 임대인 지위를 승계했고 그 임차인이 계속 거주하며 취득일 기준 남은 임대차기간이 1년 이내이면 그 임대차기간 만료일부터 3년입니다 (${ACQUISITION.FIRST_HOME_CLAWBACK}).`;
   if (d >= C.FIRST_HOME_DEPOP_FROM) return current;
   if (d < C.FIRST_HOME_CLAWBACK_18656_FROM) {
     return `취득일부터 3개월 이내 상시 거주를 시작하지 않거나 1가구 1주택이 되지 않은 경우, 상시 거주 3년 미만 상태에서 매각·증여하거나 다른 용도(임대 포함)로 사용한 경우 감면세액을 추징합니다 (2020.8.12. 시행 ${ACQUISITION.FIRST_HOME_CLAWBACK}).`;
@@ -222,6 +222,11 @@ export function judgeFirstHomeEligibility(args: {
   if (args.isDepopulationAreaFirstHome && !depopInForce) {
     warnings.push(
       `인구감소지역 주택(${ACQUISITION.FIRST_HOME_DEPOP_HOUSE})은 2026.1.1. 이후 취득분부터입니다 (${ACQUISITION.FIRST_HOME_21309_APPLICATION}) — 200만원 한도로 계산했습니다.`,
+    );
+  }
+  if (depopInForce) {
+    warnings.push(
+      `2026.1.1. 이후 취득은 본인이 대한민국 국민이고 본인이 거주할 목적으로 취득해야 감면합니다 (${ACQUISITION.FIRST_HOME_REDUCTION}① · ${ACQUISITION.FIRST_HOME_21309_APPLICATION}①) — 이 계산은 두 요건을 갖춘 것으로 보고 감면했습니다.`,
     );
   }
   warnings.push(`생애최초 주택 취득 감면 적용. ${clawbackNotice(args.acquisitionDate)}`);
