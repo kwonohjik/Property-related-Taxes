@@ -153,7 +153,7 @@ export function findApplicableBracket(
  * @param generationSkipAssetAmount 세대생략 해당 상속재산가액 (안분용, 상속세만)
  * @param totalEstateValue 전체 상속재산가액 (안분용, 상속세만)
  * @param nonHeirNonLegateeGifts 상속인·수유자 외 자(영리법인 등)가 받은 사전증여 가산가액
- *   서서이-1447, 2008.6.17.: §27 ① 분모 "총상속재산가액"에서 영리법인 등의 증여재산은 차감.
+ *   서면인터넷방문상담4팀-1447, 2008.6.17.: §27 ① 분모 "총상속재산가액"에서 상속인·수유자가 아닌 자(영리법인 등)의 증여재산은 차감.
  *   분모 = totalEstateValue − nonHeirNonLegateeGifts. 상속세만 적용 (gift 모드는 무시).
  * @param assetValueForThreshold 40% 판정 기준 재산가액 (미제공 시 상속: generationSkipAssetAmount ?? totalEstateValue, 증여: taxBase로 fallback)
  * @param eventDate 상속개시일·증여일(YYYY-MM-DD) — 2016.1.1. 전이면 40% 없이 30%(`isGenerationSkip40Era`). 미전달 = 현행.

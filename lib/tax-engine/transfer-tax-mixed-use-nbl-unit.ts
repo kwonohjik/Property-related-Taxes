@@ -45,7 +45,13 @@ export function carveCommercialLandForUnit(
 }
 
 /** 1구 경로 고지 — 정확히 50%에서 비과세 판정(영 §154③ «적거나 같으면 주택 외 부분은 주택이 아님»)과 경계가 다르다는 사실도 함께 적는다. */
-export function mixedUnitGuWholeBuildingNotice(multiplier: number, residentialFloorArea: number, nonResidentialFloorArea: number): string {
+export function mixedUnitGuWholeBuildingNotice(
+  multiplier: number,
+  residentialFloorArea: number,
+  nonResidentialFloorArea: number,
+  /** 다주택 중과(§104⑦)가 이 양도에 켜져 있는가 — 켜져 있을 때만 «중과 범위» 한 줄을 더한다(계획서 §5-4 G-4 · Q-M4). */
+  multiHouseSurchargeApplied = false,
+): string {
   const boundary =
     residentialFloorArea === nonResidentialFloorArea
       ? " 주거용 면적이 정확히 50%라서 1세대1주택 비과세 판정(「소득세법 시행령」 §154③)은 주택 외 부분을 주택으로 보지 않지만, 비사업용 토지 판정은 이 경계에서 건물 전체를 주택으로 봅니다."
@@ -54,6 +60,9 @@ export function mixedUnitGuWholeBuildingNotice(multiplier: number, residentialFl
     `1구의 건물이고 주거용 면적(${residentialFloorArea}㎡)이 전체의 100분의 50 이상이라 「${MIXED_USE.HOUSE_RANGE_106_2_GU}」에 따라 건물 전체를 주택으로 보고, ` +
     `상가 부수토지까지 주택 부속토지로 보아 건물 전체 정착면적 × ${multiplier}배를 넘는 부분을 비사업용 토지로 계산했습니다(「소득세법」 제104조의3 제1항 제5호).` +
     boundary +
-    " 1구에 해당하는지(점유의 독립성)는 입력하신 구분을 따랐습니다."
+    " 1구에 해당하는지(점유의 독립성)는 입력하신 구분을 따랐습니다." +
+    (multiHouseSurchargeApplied
+      ? " 다주택 중과(「소득세법」 제104조 제7항)는 주택 부분(주거용 연면적 몫)에만 적용하고, 상가 부수토지 중 기준면적 이내 부분은 중과 없이 계산했습니다. 1구로 보는 건물의 상가 부분이 중과의 «주택»에도 포함되는지는 법문이 정하지 않고 직접 해석례도 확인하지 못했습니다(확인 필요)."
+      : "")
   );
 }

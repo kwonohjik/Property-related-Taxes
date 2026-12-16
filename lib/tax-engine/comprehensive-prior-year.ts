@@ -26,6 +26,7 @@ import {
   calcHousingTax,
   getHousingStandardRateBracket,
   getHousingSpecialRateBracket,
+  isOneHouseSpecialRateYear,
 } from "./property-tax";
 import { calcHousingTaxAmount } from "./comprehensive-tax";
 import { getSeniorRate, getLongTermRate, applyEffectiveFactor, toAppurtenantFraction } from "./comprehensive-tax-helpers";
@@ -113,8 +114,7 @@ export function calcPreviousYearEquivalent(
   // 직전연도 재산세 FMR (2021 1주택 특례 없음 → 60%, getPropertyFmrForProration이 분기)
   const propertyFMR = getPropertyFmrForProration(py, auto.isOneHouseOwner);
   // §111의2 특례세율 적용 연도 — 법률 제17769호 부칙(2021~2026 성립분). v ≤ 9억 판정은 calcHousingTax가 수행.
-  const specialRateYear =
-    py >= PROPERTY_CONST.ONE_HOUSE_SPECIAL_FIRST_YEAR && py <= PROPERTY_CONST.ONE_HOUSE_SPECIAL_LAST_YEAR;
+  const specialRateYear = isOneHouseSpecialRateYear(py);
   const useSpecialRate = (opts?.oneHouseSpecial ?? false) && specialRateYear;
   // ⑦ 재산세상당액 = 직전연도 지방세법 재산세 (영 §5②1호 — 1세대1주택은 §111의2 특례세율, 그 외 표준세율. 감면전 원공시 기준으로 먼저 산출)
   //   ★ 주택별 합산 — 누진세율이므로 합산 단일(priorSum) ≠ 주택별 합산. 교재 사례4 나① 4,740,000
@@ -225,13 +225,20 @@ export function calcPreviousYearEquivalent(
  * 당해연도 ⓐ(부과 재산세) Min 상한율 — 구 지방세법 §122 단서 (공시가격 구간).
  * 직전연도 자동계산 모드에서 ⓐ = min(표준세율 재산세, 직전 재산세상당 × pct/100)에 사용.
  *
+ * 법인(국세기본법 §13 단체 포함) 소유 주택은 2022 귀속부터 단서가 아니라 본문 150% — 단서가 「주택[법인 소유의 주택은 제외]」
+ * (법률 제18655호). 2021 귀속 단서에는 그 괄호가 없어 법인도 구간별 105/110/130%. 기본값 false = 개인.
+ *
  * @returns 상한율(%) 또는 null (2024+ 폐지 — Min 미적용)
  */
 export function getHousingTaxCapPct(
   assessmentYear: number,
   assessedValue: number,
+  isCorporate = false,
 ): number | null {
   if (assessmentYear >= PROPERTY_CONST.HOUSING_TAX_CAP_ABOLISHED_YEAR) return null;
+  if (isCorporate && assessmentYear >= PROPERTY_CONST.HOUSING_TAX_CAP_CORPORATE_FIRST_YEAR) {
+    return PROPERTY_CONST.HOUSING_TAX_CAP_PCT_CORPORATE;
+  }
   if (assessedValue <= PROPERTY_CONST.HOUSING_TAX_CAP_BRACKET_1) {
     return PROPERTY_CONST.HOUSING_TAX_CAP_PCT_1;
   }

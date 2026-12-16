@@ -522,7 +522,10 @@ function calcMixedUseCore(
   const landNotice = commercialAsHouse && !oh17Dong
     ? (excessResult.excessArea > 0 ? mixedWholeBuildingLandBasisNotice(excessResult.multiplier) : undefined)
     : nblUnitWhole
-      ? mixedUnitGuWholeBuildingNotice(excessResult.multiplier, asset.residentialFloorArea, asset.nonResidentialFloorArea)
+      ? mixedUnitGuWholeBuildingNotice(
+          excessResult.multiplier, asset.residentialFloorArea, asset.nonResidentialFloorArea,
+          surchargeApplication.isRateSurchargeApplied && surchargeApplication.effectiveSurchargeType !== "none",
+        )
       : siteJudgement.site
         ? mixedCommercialSiteNotice(siteJudgement.site.echo)
         : (siteJudgement.notice ?? mixedCommercialLandUnjudgedNotice(derived.commercialLandArea));

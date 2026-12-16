@@ -2,10 +2,10 @@
  * 취득세 감면 후보 수집·선택 — 지방세특례제한법 §180 중복배제(감면세액 큰 1건)
  * (`acquisition-tax.ts`가 800줄 상한을 넘어 분리 — 동작은 그대로)
  *
- * 후보: 생애최초(§36의3) · 자경농지(§6) · 출산·양육(§36의5) · 전세사기피해자(§36의4).
+ * 후보: 생애최초(§36의3) · 자경농지(§6) · 출산·양육(§36의5) · 전세사기피해자(§36의4) · 민간임대사업자(§31·§31의3).
  * 선택 뒤 감면받은 취득세의 부가세(지방교육세 감면·감면분 농특세·6호 농특세 재산정)까지 계산한다.
  */
-import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
+import { ACQUISITION, ACQUISITION_CONST, ACQUISITION_RENTAL } from "./legal-codes";
 import { calcFirstHomeReductionAmount } from "./acquisition-first-home-era";
 import { collectFixedDeductionCandidates } from "./acquisition-fixed-deduction-reductions";
 import { computeReductionSurtax } from "./acquisition-reduction-surtax";
@@ -13,6 +13,8 @@ import type { ReductionSurtaxResult } from "./acquisition-reduction-surtax";
 import type { AdditionalTaxResult } from "./acquisition-tax-rate";
 import type { assessSelfCultivationReduction } from "./acquisition-self-cultivation-reduction";
 import type { ExtendedSurchargeDecision } from "./acquisition-surcharge";
+import { assessPrivateRentalReduction } from "./acquisition-private-rental-reduction";
+import type { PrivateRentalDetail } from "./types/acquisition-rental.types";
 import type { AcquisitionReductionType, AcquisitionTaxInput } from "./types/acquisition.types";
 
 export interface ReductionCandidate {
@@ -38,6 +40,8 @@ export interface ReductionSelection {
   totalTaxAfterReduction: number;
   warnings: string[];
   legalBasis: string[];
+  /** 민간임대사업자 판정 — 토글을 켠 경우만 */
+  privateRentalDetail?: PrivateRentalDetail;
 }
 
 export function selectAcquisitionReduction(args: {
@@ -48,8 +52,11 @@ export function selectAcquisitionReduction(args: {
   acquisitionDate: string;
   taxBase: number;
   acquisitionTax: number;
-  /** 출산·양육 산출세액 — §11① 세율 적용액(중과 배제) */
+  /** 출산·양육 산출세액 — §11① 세율 적용액(중과 배제) · 민간임대 §177의2 85% 대상(§13①~④ 중과분 제외) */
   baseRateTax: number;
+  /** 민간임대 §177의2 — §13①~④ 법인·공장 중과 해당 · §13의2·사치성 등 그 밖의 중과 해당 */
+  isCorpSurcharged13: boolean;
+  isOtherSurcharged: boolean;
   firstHomeInfo: ExtendedSurchargeDecision["firstHomeReduction"];
   selfCultivResult: ReturnType<typeof assessSelfCultivationReduction>;
   additional: AdditionalTaxResult;
@@ -119,6 +126,34 @@ export function selectAcquisitionReduction(args: {
   // 한다 — 다른 감면은 중과세율로 다시 계산한 시나리오와 견준다(`acquisition-first-home-lift.ts`).
   if (firstHomeInfo?.liftedSurchargeRate === undefined) reductionCandidates.push(...fixedDeduction.candidates);
 
+  // 후보 5: 민간임대사업자(지특법 §31①②·§31의3①②) — 중과 반영 세액에 건다(Q-1) · §177의2 85%는 §13①~④ 중과분 제외 세액
+  let privateRentalDetail: PrivateRentalDetail | undefined;
+  if (input.isPrivateRentalReduction) {
+    privateRentalDetail = assessPrivateRentalReduction({
+      input,
+      propertyType: effectiveInput.propertyType,
+      acquisitionCause: effectiveInput.acquisitionCause,
+      acquisitionDate: args.acquisitionDate,
+      taxBase,
+      acquisitionTax,
+      minTaxBaseTax: args.isCorpSurcharged13 ? args.baseRateTax : acquisitionTax,
+      isCorpSurcharged13: args.isCorpSurcharged13,
+      isOtherSurcharged: args.isOtherSurcharged,
+      isLuxuryProperty: input.isLuxuryProperty,
+    });
+    warnings.push(...privateRentalDetail.warnings, ...privateRentalDetail.ineligibleReasons.map((r) => `민간임대사업자 감면 불성립 — ${r}`));
+    if (privateRentalDetail.isEligible) {
+      reductionCandidates.push({
+        amount: privateRentalDetail.amount,
+        type: "private_rental",
+        legalBasis: privateRentalDetail.provision === "sec31_3" ? ACQUISITION_RENTAL.SECTION_31_3 : ACQUISITION_RENTAL.SECTION_31,
+        label: "민간임대사업자 감면",
+        formula: privateRentalDetail.formula,
+        reductionRate: privateRentalDetail.reductionRate,
+      });
+    }
+  }
+
 
   // 감면되는 세액이 큰 1건 선택 (지방세특례제한법 §180)
   const bestReduction = reductionCandidates.reduce(
@@ -135,6 +170,7 @@ export function selectAcquisitionReduction(args: {
     reductionRate: bestReduction.reductionRate,
     eligibleAreaShare: bestReduction.eligibleAreaShare,
     fixedDeductionCap: bestReduction.fixedDeductionCap,
+    acquisitionDate: args.acquisitionDate,
     localEducationTax: additional.localEducationTax,
     propertyType: input.propertyType,
     areaSqm: input.areaSqm,
@@ -147,6 +183,7 @@ export function selectAcquisitionReduction(args: {
   });
   warnings.push(...reductionSurtax.warnings);
   if (reductionType) legalBasis.push(...reductionSurtax.legalBasis);
+  if (reductionType === "private_rental" && privateRentalDetail) legalBasis.push(...privateRentalDetail.legalBasis);
   const totalTaxAfterReduction = Math.max(
     0,
     args.totalTax - reductionAmount - reductionSurtax.localEducationTaxReduction - reductionSurtax.ruralSpecialTaxReduction
@@ -154,5 +191,5 @@ export function selectAcquisitionReduction(args: {
   );
 
 
-  return { reductionAmount, reductionType, bestReduction, reductionSurtax, totalTaxAfterReduction, warnings, legalBasis };
+  return { reductionAmount, reductionType, bestReduction, reductionSurtax, totalTaxAfterReduction, warnings, legalBasis, privateRentalDetail };
 }

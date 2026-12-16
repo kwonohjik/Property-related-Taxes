@@ -411,6 +411,31 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
     keywords: ["장기일반민간임대주택", "공공지원민간임대주택", "임대사업자", "임대의무기간"],
     keywordMode: "ALL",
   },
+  // ── 민간임대사업자 취득세 감면 §31①②(~2024.12.31.) · §31의3①②(2025.1.1.~) · §177의2 최소납부 — KoreanLaw MCP 본문 실독 2026-12-16 ──
+  {
+    id: "LOCAL_SPECIAL.PRIVATE_RENTAL_31_3_CORE",
+    citation: "지방세특례제한법 §31의3",
+    keywords: ["임대형기숙사 또는 공동주택을 건축하기 위하여 취득하는 토지", "최초로 유상거래", "3억원(수도권은 6억원으로 한다)을 초과하는 공동주택과 오피스텔은 감면 대상에서 제외한다", "2027년 12월 31일까지"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "LOCAL_SPECIAL.PRIVATE_RENTAL_31_3_LAND_DEADLINE",
+    citation: "지방세특례제한법 §31의3",
+    keywords: ["사업계획승인을 받은 날 또는", "건축허가를 받은 날부터 60일 이내로서 토지 취득일부터 1년 6개월 이내"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "LOCAL_SPECIAL.MIN_TAX_177_2",
+    citation: "지방세특례제한법 §177의2",
+    keywords: ["100분의 85에 해당하는 감면율", "제13조제1항부터 제4항까지의 세율은 적용하지 아니한 감면율", "취득세: 200만원 이하"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "LOCAL_TAX.CORP_SURCHARGE_13",
+    citation: "지방세법 §13",
+    keywords: ["과밀억제권역", "대도시", "중과기준세율"],
+    keywordMode: "ALL",
+  },
   {
     id: "LOCAL_SPECIAL.FIRST_HOME_NEWLYWED",
     citation: "지방세특례제한법 §36의2",

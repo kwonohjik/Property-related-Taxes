@@ -561,7 +561,11 @@ export function calculateComprehensiveTax(
         input.landSeparatePreviousYearTotalTax,
       )
     : input.landSeparate && input.landSeparate.length > 0
-      ? calculateSeparateAggregateLandTax(input.landSeparate, yearParams.fairMarketRatioLand)
+      ? calculateSeparateAggregateLandTax(
+          input.landSeparate,
+          yearParams.fairMarketRatioLand,
+          input.landSeparatePreviousYearTotalTax, // 합계 입력 모드 「전년도 세액」(§15②·영 §7②)
+        )
       : undefined;
 
   // ── 최종 합계 ──
