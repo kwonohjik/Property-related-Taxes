@@ -41,7 +41,7 @@ const GRACE_REASON_OPTIONS: { value: ReasonCode; label: string }[] = [
   { value: "demolition", label: "건축물 멸실·철거·붕괴 (9호)" },
   { value: "business_closure_relocation", label: "휴·폐업·이전 (10호)" },
   { value: "natural_disaster_wasteland", label: "천재지변 황지화 (11호)" },
-  { value: "other_justifiable", label: "그 밖의 정당한 사유 (12호)" },
+  { value: "other_justifiable", label: "도시계획 변경 등 정당한 사유 (12호)" },
 ];
 
 const toDate = (s: string | undefined): Date | undefined => {
