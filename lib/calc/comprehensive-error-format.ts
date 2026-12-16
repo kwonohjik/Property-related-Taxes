@@ -50,6 +50,12 @@ const FIELD_LABEL: Record<string, string> = {
   newHouseAcquisitionDate: "신규주택 취득일",
   inheritanceOpenDate: "상속개시일",
   regionalLowPriceMetroArea: "수도권 지방 저가주택 지역",
+  rateCountExclusionType: "세율 적용 주택 수 제외",
+  rateCountAcquisitionDate: "취득일(주택 수 제외)",
+  rateCountAcquisitionPrice: "취득가액(주택 수 제외)",
+  rateCountCompletionDate: "준공일(주택 수 제외)",
+  rateCountAcquisitionStdPrice: "취득일 기준시가 합계(주택 수 제외)",
+  rateCountDeclared: "주택 수 제외 요건 확인",
   inheritanceShareRatio: "상속 지분율",
   // 중첩: 임대주택 합산배제(rentalInfo)
   rentalInfo: "임대주택 합산배제 정보",

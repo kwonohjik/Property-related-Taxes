@@ -27,6 +27,13 @@ export interface PropertyEntry {
   inheritanceShareRatio: string;   // §8④3호 상속 지분율 % (검증용)
   /** §8④4호 수도권 지방 저가주택 지역 (령 §4의2③2호 라목) — "" | yeoncheon_ganghwa_ongjin | gapyeong (검증용) */
   regionalLowPriceMetroArea: string;
+  // ── 세율 적용 주택 수 제외 (령 §4의3③3호 다목·바목) — 유형만 엔진 전달, 나머지는 검증용 ──
+  rateCountExclusionType: string;       // none | unlicensed_land | small_new_build | unsold_after_completion | population_decline | population_interest
+  rateCountAcquisitionDate: string;     // 취득일 YYYY-MM-DD (바목)
+  rateCountAcquisitionPrice: string;    // 취득가액 원 (바목1·2)
+  rateCountCompletionDate: string;      // 준공일 YYYY-MM-DD (바목1)
+  rateCountAcquisitionStdPrice: string; // 취득일 현재 주택·토지 기준시가 합계 원 (바목3·4)
+  rateCountDeclared: boolean;           // 계산기가 확인할 수 없는 법정 요건을 모두 갖췄다는 확인
   // ── 소재지 (공시가격 조회용) ──
   jibun: string;                   // 지번 주소
   road: string;                    // 도로명 주소
@@ -240,6 +247,12 @@ function makeProperty(): PropertyEntry {
     inheritanceOpenDate: "",
     inheritanceShareRatio: "",
     regionalLowPriceMetroArea: "",
+    rateCountExclusionType: "none",
+    rateCountAcquisitionDate: "",
+    rateCountAcquisitionPrice: "",
+    rateCountCompletionDate: "",
+    rateCountAcquisitionStdPrice: "",
+    rateCountDeclared: false,
     jibun: "",
     road: "",
     building: "",
@@ -412,6 +425,12 @@ export function normalizeComprehensiveFormData(raw: ComprehensiveFormData): Comp
       inheritanceOpenDate: p.inheritanceOpenDate ?? "",
       inheritanceShareRatio: p.inheritanceShareRatio ?? "",
       regionalLowPriceMetroArea: p.regionalLowPriceMetroArea ?? "",
+      rateCountExclusionType: p.rateCountExclusionType ?? "none",
+      rateCountAcquisitionDate: p.rateCountAcquisitionDate ?? "",
+      rateCountAcquisitionPrice: p.rateCountAcquisitionPrice ?? "",
+      rateCountCompletionDate: p.rateCountCompletionDate ?? "",
+      rateCountAcquisitionStdPrice: p.rateCountAcquisitionStdPrice ?? "",
+      rateCountDeclared: p.rateCountDeclared ?? false,
       // 서식 표시 전용 — 구 세션 누락 시 빈문자열
       landArea: p.landArea ?? "",
       // ③ normalize: 지자체 조례 재산세 감면율 — 구 세션 누락 시 빈문자열 (감면 없음)

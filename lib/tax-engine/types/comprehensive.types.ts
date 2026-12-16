@@ -92,6 +92,22 @@ export type {
  * - regional_low_price:    §8④4호 — 지방 저가주택 (공시 4억 이하 + 수도권·광역시·세종 외 소재, 령 §4의2③).
  *                          §4의3③3호 마목 주택 수 제외(의제 성립 시).
  */
+/**
+ * 세율 적용 주택 수 제외 유형 (종합부동산세법 시행령 §4의3③3호 · 집행기준 9-4의3-7)
+ * - unlicensed_land:          다목 — 무허가·무권원 건축 주택의 부속토지 (2022 귀속~)
+ * - small_new_build:          바목1) — 소형 신축주택 (2024 귀속~)
+ * - unsold_after_completion:  바목2) — 준공 후 미분양주택 (2024 귀속~)
+ * - population_decline:       바목3) — 인구감소지역 주택 (2026 귀속~, 2026.1.1. 이후 취득)
+ * - population_interest:      바목4) — 인구감소관심지역 주택 (2026 귀속~, 2026.1.1. 이후 취득)
+ */
+export type RateCountExclusionType =
+  | "none"
+  | "unlicensed_land"
+  | "small_new_build"
+  | "unsold_after_completion"
+  | "population_decline"
+  | "population_interest";
+
 export type Section8Para4Type =
   | "none"
   | "appurtenant_land_only"
@@ -173,6 +189,11 @@ export interface ComprehensiveProperty {
    * 요건(취득일·상속개시일·지분율)은 UI·Zod 검증 전용 — 엔진은 유형 지정을 신뢰 (자동 요건 판정은 후속).
    */
   section8para4Type?: Section8Para4Type;
+  /**
+   * 세율 적용 주택 수 제외 유형 (령 §4의3③3호 다목·바목, 미입력 = "none") — 세율(§9①·②) 주택 수에서만 뺀다.
+   * 요건(취득일·취득가액·준공일 등)은 화면 ⑧·Zod가 `rateCountExclusionIssue`로 판정 — 엔진은 지정을 신뢰한다.
+   */
+  rateCountExclusionType?: RateCountExclusionType;
   rentalInfo?: RentalExclusionInput;
   otherInfo?: OtherExclusionInput;
 }

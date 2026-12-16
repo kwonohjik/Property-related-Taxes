@@ -65,6 +65,19 @@ export function regionalLowPriceLimit(assessmentYear: number): number {
 const won = (n: number) => `${n / 100_000_000}억원`;
 
 /**
+ * 2021 귀속 상속주택 — 의제(§8④3호)는 없고, 구 영 §4의2③1호 단서(2021.2.17. 본)의 세율 주택 수 제외만 있다:
+ * 「상속을 통해 공동 소유한 주택은 … 소유 지분율 20퍼센트 이하 · 지분율 상당 공시가격 3억원 이하 요건을 모두 갖춘 경우에만 주택 수에서 제외」.
+ * 엔진은 2021 상속 지정을 의제에서 빼고 세율 주택 수에서만 뺀다(`comprehensive-tax.ts` s84Properties).
+ */
+function legacyInheritedShareIssue(p: Section8Para4RequirementInput): string | null {
+  const ratio = p.inheritanceShareRatio;
+  if (ratio === undefined || !Number.isFinite(ratio)) return "2021 귀속 상속주택은 상속 지분율을 입력해야 합니다.";
+  const shareValue = Math.floor((p.assessedValue * ratio) / 100);
+  if (ratio <= 20 && shareValue <= 300_000_000) return null;
+  return "2021 귀속 상속주택은 공동상속 지분율 20% 이하이면서 지분 상당 공시가격 3억원 이하일 때만 세율 주택 수에서 빠집니다 (구 시행령 §4의2③1호 단서). 1세대 1주택 의제는 2022 귀속부터입니다 — 해당하지 않으면 지정을 해제하세요.";
+}
+
+/**
  * 요건 미충족 사유 (충족·해당 없음이면 null).
  * @param baseDate 과세기준일 YYYY-MM-DD (`targetDate ?? ${assessmentYear}-06-01`)
  */
@@ -77,7 +90,8 @@ export function section8para4RequirementIssue(
   if (kind === "none" || kind === "appurtenant_land_only") return null;
 
   if (assessmentYear < 2022) {
-    return "일시적 2주택·상속주택·지방 저가주택의 1세대 1주택 의제(종합부동산세법 §8④2~4호)는 2022 귀속부터 적용됩니다. 이 연도에는 지정을 해제하세요.";
+    if (kind === "inherited_house") return legacyInheritedShareIssue(p);
+    return "일시적 2주택·지방 저가주택의 1세대 1주택 의제(종합부동산세법 §8④2·4호)는 2022 귀속부터 적용됩니다. 이 연도에는 지정을 해제하세요.";
   }
 
   if (kind === "temporary_two_house") {
@@ -126,4 +140,15 @@ export function section8para4RequirementIssue(
     return "수도권 주택은 연천군·강화군·옹진군·가평군 소재일 때만 지방 저가주택(§8④4호)에 해당합니다 — 소재 군을 고르거나 지정을 해제하세요 (종합부동산세법 시행령 §4의2③2호 라목).";
   }
   return "지방 저가주택(§8④4호)은 소재지(수도권 여부)를 입력해야 합니다.";
+}
+
+/**
+ * 1세대 1주택자(§8①1호)·부부 특례 정합 검사에서 「일반주택」으로 셀지.
+ * §8④ 지정 주택은 빼되, 2021 귀속 상속 지정은 의제가 아니라 세율 주택 수 제외일 뿐이라 일반주택으로 센다
+ * (2021.2.17. 본 영 §2의3②은 1세대 1주택 판정에서 상속 공동지분을 빼지 않는다).
+ */
+export function countsAsNormalHouse(section8para4Type: string | undefined, assessmentYear: number): boolean {
+  const kind = section8para4Type ?? "none";
+  if (kind === "none") return true;
+  return Number.isFinite(assessmentYear) && assessmentYear < 2022 && kind !== "appurtenant_land_only";
 }

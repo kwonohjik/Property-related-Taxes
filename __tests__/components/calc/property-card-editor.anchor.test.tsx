@@ -44,6 +44,12 @@ function entry(patch: Partial<PropertyEntry> = {}): PropertyEntry {
     inheritanceOpenDate: "",
     inheritanceShareRatio: "",
     regionalLowPriceMetroArea: "",
+    rateCountExclusionType: "none",
+    rateCountAcquisitionDate: "",
+    rateCountAcquisitionPrice: "",
+    rateCountCompletionDate: "",
+    rateCountAcquisitionStdPrice: "",
+    rateCountDeclared: false,
     jibun: "",
     road: "",
     building: "",
@@ -217,5 +223,34 @@ describe("[AT-PCE] §4 §8④1호 소유 부분 — 토지/건물", () => {
       appurtenantOwnedPart: "building",
     });
     expect(checkedRadioValue(container, PART)).toBe("building");
+  });
+});
+
+describe("[AT-PCE] §4 세율 적용 주택 수 제외(령 §4의3③3호 다목·바목) — 값 축", () => {
+  const RC = "rate-count-";
+  const switchOf = (title: RegExp) => screen.getByRole("switch", { name: title });
+
+  it("[AT-PCE-30] 켜면 소형 신축으로 시작 · 5개 유형이 «값으로» 제공된다", () => {
+    const { onUpdate } = renderCard();
+    fireEvent.click(switchOf(/세율 적용 주택 수 제외/));
+    expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({ rateCountExclusionType: "small_new_build", rateCountDeclared: false }));
+    cleanup();
+    const { container } = renderCard({ rateCountExclusionType: "small_new_build" });
+    expect(radioValues(container, RC)).toEqual(["small_new_build", "unsold_after_completion", "population_decline", "population_interest", "unlicensed_land"]);
+    expect(checkedRadioValue(container, RC)).toBe("small_new_build");
+  });
+
+  it("[AT-PCE-31] 유형을 바꾸면 요건 칸을 함께 비운다 (stale 방지)", () => {
+    const { container, onUpdate } = renderCard({ rateCountExclusionType: "small_new_build", rateCountAcquisitionPrice: "500,000,000", rateCountDeclared: true });
+    fireEvent.click(container.querySelector<HTMLInputElement>(`input[type="radio"][name^="${RC}"][value="population_decline"]`)!);
+    expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({ rateCountExclusionType: "population_decline", rateCountAcquisitionPrice: "", rateCountDeclared: false }));
+  });
+
+  it("[AT-PCE-32] 법인에게도 보인다 · 합산배제 신청 주택에는 없다", () => {
+    const corp = renderCard({ rateCountExclusionType: "unlicensed_land" }, { isCorporate: true });
+    expect(radioValues(corp.container, RC)).toHaveLength(5);
+    cleanup();
+    const excl = renderCard({ rateCountExclusionType: "unlicensed_land", exclusionType: "employee_housing" });
+    expect(radioValues(excl.container, RC)).toEqual([]);
   });
 });

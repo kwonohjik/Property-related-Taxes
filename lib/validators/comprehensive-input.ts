@@ -9,6 +9,9 @@ import { z } from "zod";
 import { requiredCorporateReqKey } from "@/lib/tax-engine/comprehensive-corporate-class";
 import { rentalExclusionInfoSchema } from "./comprehensive-rental-info";
 import { section8para4RequirementIssue } from "@/lib/tax-engine/comprehensive-s84-requirements";
+import { countsAsNormalHouse } from "@/lib/tax-engine/comprehensive-s84-requirements";
+import { rateCountExclusionIssue } from "@/lib/tax-engine/comprehensive-rate-count-requirements";
+import { rateCountRequirementInputOf } from "@/lib/tax-engine/comprehensive-rate-count-requirements";
 
 // ============================================================
 // 합산배제 유형 enum
@@ -140,6 +143,17 @@ export const comprehensivePropertySchema = z
 
     /** §8④4호 수도권 소재 지방 저가주택 지역 (령 §4의2③2호 라목·칙 §4의6) — 검증 전용 (엔진 미전달) */
     regionalLowPriceMetroArea: z.enum(["yeoncheon_ganghwa_ongjin", "gapyeong"]).optional(),
+
+    /** 세율 적용 주택 수 제외 유형 (령 §4의3③3호 다목·바목) — 엔진 전달 */
+    rateCountExclusionType: z
+      .enum(["none", "unlicensed_land", "small_new_build", "unsold_after_completion", "population_decline", "population_interest"])
+      .optional(),
+    /** 이하 rateCount* — 다목·바목 요건 검증 전용 (엔진 미전달) */
+    rateCountAcquisitionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: "YYYY-MM-DD 형식이어야 합니다." }).optional(),
+    rateCountAcquisitionPrice: z.number().int().nonnegative().optional(),
+    rateCountCompletionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: "YYYY-MM-DD 형식이어야 합니다." }).optional(),
+    rateCountAcquisitionStdPrice: z.number().int().nonnegative().optional(),
+    rateCountDeclared: z.boolean().optional(),
 
     /**
      * 지자체 조례 재산세 감면율 (0~1, 예: 25% → 0.25).
@@ -478,7 +492,7 @@ export const comprehensiveTaxInputSchema = z.object({
     if ((v.taxpayerType ?? "individual") !== "individual") return true;
     if (!v.isOneHouseOwner && !v.isJointOwnershipSpecialCase) return true;
     const normal = v.properties.filter(
-      (p) => (p.exclusionType ?? "none") === "none" && (p.section8para4Type ?? "none") === "none",
+      (p) => (p.exclusionType ?? "none") === "none" && countsAsNormalHouse(p.section8para4Type, v.assessmentYear),
     ).length;
     return normal < 2;
   },
@@ -497,7 +511,7 @@ export const comprehensiveTaxInputSchema = z.object({
   // C-15: 법인 조건부 세부유형(민간건설임대·도시개발·사회적기업·공익법인)은 요건 충족 여부 필수 (미응답 차단)
   (v) => {
     if ((v.taxpayerType ?? "individual") !== "corporate") return true;
-    const reqKey = requiredCorporateReqKey(v.corporateHousingType ?? "general_corp");
+    const reqKey = requiredCorporateReqKey(v.corporateHousingType ?? "general_corp", v.assessmentYear);
     return reqKey === null || v[reqKey] !== undefined;
   },
   {
@@ -536,12 +550,15 @@ export const comprehensiveTaxInputSchema = z.object({
 ).superRefine((v, ctx) => {
   // ⑧ §8④2~4호 1세대 1주택자 의제 요건 (령 §4의2) — 화면 `validateSection8para4Requirements`와 같은 판정.
   //   엔진은 지정만 보고 의제하므로 요건 미충족 지정은 여기서 막는다. 법인은 ④가 지정을 뺀다.
-  if ((v.taxpayerType ?? "individual") !== "individual") return;
+  //   다목·바목 세율 주택 수 제외(령 §4의3③3호)는 법인에도 적용 — `validateRateCountExclusions`와 같은 판정.
+  const isIndividual = (v.taxpayerType ?? "individual") === "individual";
   const baseDate = v.targetDate ?? `${v.assessmentYear}-06-01`;
   v.properties.forEach((p, i) => {
-    if ((p.exclusionType ?? "none") !== "none") return; // 화면 ⑤·⑧과 같이 — 합산배제 신청 주택에는 §8④ 카드가 없다
-    const issue = section8para4RequirementIssue(p, v.assessmentYear, baseDate);
+    if ((p.exclusionType ?? "none") !== "none") return; // 화면 ⑤·⑧과 같이 — 합산배제 신청 주택에는 두 카드가 없다
+    const issue = isIndividual ? section8para4RequirementIssue(p, v.assessmentYear, baseDate) : null;
     if (issue) ctx.addIssue({ code: "custom", message: issue, path: ["properties", i, "section8para4Type"] });
+    const rcIssue = rateCountExclusionIssue(rateCountRequirementInputOf(p), v.assessmentYear, baseDate);
+    if (rcIssue) ctx.addIssue({ code: "custom", message: rcIssue, path: ["properties", i, "rateCountExclusionType"] });
   });
 });
 // (Phase B 통합 — comprehensive-prior-year-2step) refine ⑫ priorAssessedValue ↔

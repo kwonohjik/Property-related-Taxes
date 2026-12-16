@@ -64,9 +64,9 @@ test.describe("종합부동산세 §8④ 1세대1주택자 의제", () => {
         .first()
         .selectOption("non_metro");
 
-      // 주택2 §8④ ToggleCard ON — 고급옵션 펼친 뒤 모달 안 마지막 switch
+      // 주택2 §8④ ToggleCard ON — 고급옵션 펼친 뒤 모달 안 「1세대 1주택 의제」 switch
       await expandHouseAdvanced(page);
-      await page.getByRole("dialog").getByRole("switch").last().click();
+      await page.getByRole("dialog").getByRole("switch", { name: /1세대 1주택 의제/ }).click();
       // 지방 저가주택 (§8④4호) 라디오 선택 (모달 안 RadioCardGroup)
       await page.getByRole("radio", { name: /지방 저가주택/ }).check();
       await closeHouseModal(page);
@@ -123,9 +123,9 @@ test.describe("종합부동산세 §8④ 1세대1주택자 의제", () => {
         .locator('select:has(option[value="non_metro"])')
         .first()
         .selectOption("non_metro");
-      // 주택2 §8④ ON — 고급옵션 펼친 뒤 모달 안 마지막 switch → 지방저가
+      // 주택2 §8④ ON — 고급옵션 펼친 뒤 모달 안 「1세대 1주택 의제」 switch → 지방저가
       await expandHouseAdvanced(page);
-      await page.getByRole("dialog").getByRole("switch").last().click();
+      await page.getByRole("dialog").getByRole("switch", { name: /1세대 1주택 의제/ }).click();
       await page.getByRole("radio", { name: /지방 저가주택/ }).check();
       await closeHouseModal(page);
 
@@ -148,10 +148,10 @@ test.describe("종합부동산세 §8④ 1세대1주택자 의제", () => {
 
       await clickNext(page); // Step1 → Step2 (기본 연도·개인)
 
-      // 주택1 기본 location=수도권. 행 클릭 → 모달 → 고급옵션 펼침 → §8④ ToggleCard ON (모달 안 마지막 switch)
+      // 주택1 기본 location=수도권. 행 클릭 → 모달 → 고급옵션 펼침 → §8④ ToggleCard ON (모달 안 「1세대 1주택 의제」 switch — 뒤에 주택 수 제외 카드가 있어 이름으로 찾는다)
       await openHouseModal(page, 0);
       await expandHouseAdvanced(page);
-      await page.getByRole("dialog").getByRole("switch").last().click();
+      await page.getByRole("dialog").getByRole("switch", { name: /1세대 1주택 의제/ }).click();
 
       // 수도권이어도 지방 저가주택을 고를 수 있다 (령 §4의2③2호 라목 — 2023 귀속부터)
       const regional = page.getByRole("dialog").getByRole("radio", { name: /지방 저가주택/ });

@@ -57,9 +57,9 @@ test.describe("종합부동산세 사례4 — 직전연도 다주택 중과 자�
     // 주택2 추가 + 공시 14억 (모달 안 금액 first)
     await addHouse(page);
     await page.getByPlaceholder("금액 입력").first().fill("1400000000");
-    // 주택2 §8④ ToggleCard ON — 고급 옵션 펼친 뒤 모달 안 마지막 switch(§8④ 의제)
+    // 주택2 §8④ ToggleCard ON — 고급 옵션 펼친 뒤 모달 안 「1세대 1주택 의제」 switch
     await expandHouseAdvanced(page);
-    await page.getByRole("dialog").getByRole("switch").last().click();
+    await page.getByRole("dialog").getByRole("switch", { name: /1세대 1주택 의제/ }).click();
     // 일시적 2주택 (§8④2호) 라디오 — 모달 안
     await page.getByRole("dialog").getByRole("radio", { name: /일시적 2주택/ }).check();
     // 신규주택 취득일 — ⑧이 령 §4의2① 기간(2022 귀속 2년)을 본다. 엔진 미전달 · 2022-06-01 기준 2년 이내 날짜

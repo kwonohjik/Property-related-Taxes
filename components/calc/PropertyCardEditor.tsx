@@ -18,6 +18,7 @@ import { AddressSearch, type AddressValue } from "@/components/ui/address-search
 import { StandardPriceInput } from "@/components/calc/inputs/StandardPriceInput";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
+import { RateCountExclusionCard } from "@/components/calc/comprehensive/RateCountExclusionCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { COMPREHENSIVE } from "@/lib/tax-engine/legal-codes/comprehensive";
 import { DateInput } from "@/components/ui/date-input";
@@ -579,7 +580,7 @@ export function PropertyCardEditor({
                     {
                       value: "inherited_house",
                       label: "상속주택 (§8④3호)",
-                      description: "상속개시 5년 미경과 / 지분 40% 이하 / 지분 상당 공시가격 6억(수도권 밖 3억) 이하 중 하나",
+                      description: "상속개시 5년 미경과 / 지분 40% 이하 / 지분 상당 공시가격 6억(수도권 밖 3억) 이하 중 하나 — 일반주택이 2채 이상이어도 지정하면 세율 주택 수에서 빠집니다 (2021 귀속은 공동상속 지분 20%·3억 이하만, 의제 없음)",
                       trailing: (
                         <LawArticleModal
                           legalBasis="종합부동산세법 시행령 §4의2 ②"
@@ -680,6 +681,11 @@ export function PropertyCardEditor({
                   </div>
                 )}
               </ToggleCard>
+            )}
+
+            {/* 세율 적용 주택 수 제외 (령 §4의3③3호 다목·바목) — 개인·법인 공통, 합산배제 미신청 주택만 */}
+            {property.exclusionType === "none" && (
+              <RateCountExclusionCard property={property} onUpdate={onUpdate} />
             )}
           </div>
         )}
