@@ -37,6 +37,8 @@ import { calculatePropertyTax, calcHousingTax } from "./property-tax";
 import { calcMultiFamilyHousingTax } from "./multi-family-housing-tax";
 import { buildHousingPropertyTaxWithCap } from "./comprehensive-housing-tax-cap";
 import { resolveCorporateHousingClass } from "./comprehensive-corporate-class";
+import { legacyCorporateTypeNotice } from "./comprehensive-corporate-class";
+import { rateCountExcludedCount } from "./comprehensive-rate-count-requirements";
 import type { CorporateHousingClass } from "./types/comprehensive-corporate.types";
 import { calculateSeparateAggregateLandTax } from "./comprehensive-separate-land";
 import {
@@ -129,8 +131,12 @@ export function calculateComprehensiveTax(
         corpHoldsOnlyPublicPurposeHousing: input.corpHoldsOnlyPublicPurposeHousing,
         corpHoldsQualifyingRentalHousingOnly: input.corpHoldsQualifyingRentalHousingOnly,
         corpMeetsSocialEnterpriseRequirements: input.corpMeetsSocialEnterpriseRequirements,
-      })
+      }, input.assessmentYear)
     : undefined;
+  const legacyCorpNotice = isCorporate
+    ? legacyCorporateTypeNotice(input.corporateHousingType ?? "general_corp", input.assessmentYear)
+    : null;
+  if (legacyCorpNotice) warnings.push(legacyCorpNotice);
 
   // ── §10의2 부부 공동명의 1주택자 특례 — 1세대1주택자 의제 (§10의2③) ──
   // 법인이면 무시. isOneHouseOwner와 상호배타는 Zod refine이 차단 (방어적 OR 처리).
@@ -355,8 +361,12 @@ export function calculateComprehensiveTax(
       .filter((r) => r.isExcluded)
       .map((r) => r.propertyId),
   );
-  const s84Properties = input.properties.filter(
+  const s84Designated = input.properties.filter(
     (p) => (p.section8para4Type ?? "none") !== "none" && !excludedIdSet.has(p.propertyId),
+  );
+  // §8④2~4호는 2022 귀속부터(법 §8④ 2022.9.15. 개정) — 2021 상속 지정은 구 §4의2③1호 단서 주택 수 제외로만 쓴다
+  const s84Properties = s84Designated.filter(
+    (p) => input.assessmentYear >= 2022 || p.section8para4Type === "appurtenant_land_only",
   );
   // 일반주택(특례 미지정·합산배제 제외) 수
   const normalHouseCount = aggregationExclusion.includedCount - s84Properties.length;
@@ -387,7 +397,7 @@ export function calculateComprehensiveTax(
   );
   // 세율 주택 수 (령 §4의3③3호): 나목(상속) 무전제 제외 · 라마목(2·4호) 의제 성립 시 제외
   //   1호(부속토지)·법인은 미제외 (R-8·R-9). 가목(합산배제)은 includedCount에서 이미 빠짐.
-  const s84InheritedCount = s84Properties.filter(
+  const s84InheritedCount = s84Designated.filter(
     (p) => p.section8para4Type === "inherited_house",
   ).length;
   const s84ConditionalCount = s84Properties.filter(
@@ -395,11 +405,17 @@ export function calculateComprehensiveTax(
       p.section8para4Type === "temporary_two_house" ||
       p.section8para4Type === "regional_low_price",
   ).length;
+  // 다목·바목(무허가 부속토지·소형 신축·준공 후 미분양·인구감소) — 개인·법인 공통 (령 §4의3③은 §9①·② 주택 수)
+  const rateCountExcluded = rateCountExcludedCount(input.properties, excludedIdSet);
+  if (rateCountExcluded > 0) {
+    warnings.push(`세율 적용 주택 수에서 ${rateCountExcluded}채를 뺐습니다(시행령 §4의3③3호 다목·바목) — 보유현황 신고기간에 「세율 적용 시 주택 수 산정 제외 신청서」를 내야 합니다(시행령 §4의3④).`);
+  }
   const rateHouseCount = isCorporate
-    ? aggregationExclusion.includedCount
+    ? aggregationExclusion.includedCount - rateCountExcluded
     : aggregationExclusion.includedCount -
       s84InheritedCount -
-      (isSection8para4Applied ? s84ConditionalCount : 0);
+      (isSection8para4Applied ? s84ConditionalCount : 0) -
+      rateCountExcluded;
 
   // ── 연도별 세법 파라미터 로드 (과세귀속연도 기준) ──
   const yearParams = getComprehensiveParams(input.assessmentYear);

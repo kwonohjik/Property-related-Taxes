@@ -84,13 +84,23 @@ const BADGE_TONE_CLASSES: Record<string, string> = {
 // 관계 컬럼 표시 헬퍼
 // ============================================================
 
+const LEGATEE_KINSHIP_LABEL = {
+  lineal_ascendant: "직계존속",
+  stepparent: "계부·계모",
+  stepchild: "의붓자녀",
+  other_relative: "기타 친족",
+  none: "친족 아님",
+} satisfies Record<NonNullable<Heir["legateeKinship"]>, string>;
+
 function deriveRelationDisplay(heir: Heir): string {
   const kind = deriveHeirKind(heir);
   switch (kind) {
     case "heir":
       return HEIR_RELATION_LABELS[heir.relation];
     case "legatee":
-      return heir.isGenerationSkipBeneficiary ? "손자녀 (세대생략)" : "—";
+      if (heir.isGenerationSkipBeneficiary) return "손자녀 (세대생략)";
+      // 피상속인과의 관계(§53) — 미입력이면 「—」(사전증여 수증자면 1단계에서 막힌다)
+      return heir.legateeKinship ? LEGATEE_KINSHIP_LABEL[heir.legateeKinship] : "—";
     case "substitute": {
       const baseLabel =
         heir.substituteForRelation === "child" ? "자녀 대습"

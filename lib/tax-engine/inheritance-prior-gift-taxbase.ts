@@ -11,13 +11,14 @@
  *
  * 법령 (KoreanLaw 상증법 mst 276123 §53, 2026-06-01 검증):
  *   상증법 §53 — "수증자를 기준으로" 10년 통산 공제. 현행: 배우자 6억·직계존속 5천(미성년 2천)·
- *   직계비속 5천·6촌이내 혈족·4촌이내 인척 1천·그 외 0. → doneeId(수증자) 단위 통산.
+ *   직계비속 5천·4촌 이내 혈족·3촌 이내 인척 1천(2025.3.14. 전 증여는 6촌 이내 혈족·4촌 이내 인척 — 법률 제20777호
+ *   부칙 제4조)·그 외 0. → doneeId(수증자) 단위 통산.
  *
  * 도출 우선순위:
  *   ① giftTaxBase 명시 → 그대로 (수동 override·증여세 이력 보존)
  *   ② doneeRelation → §53 관계공제
  *   ③ doneeId → heirs.relation 매핑 → §53 관계공제
- *   ④ 도출 불가(legatee·corporate·orphan·doneeId 無) → giftAmount 유지 (§53 대상 아님)
+ *   ④ 도출 불가(관계 미입력 수유자·corporate·orphan·doneeId 無) → giftAmount 유지 (관계 미입력 수유자는 ⑧·⑫가 막는다)
  *
  * 풀린 공제 보정(`freedDeductionTaxBase`): 합산기간 밖으로 빠진 더 앞 증여가 쓰던 공제가 그 증여의
  * 합산에서 다시 생기면, 순차 공제는 그 공제를 전부 이 증여에 배정해 과세표준이 0(음수)이 된다.
@@ -178,20 +179,18 @@ export function derivePriorGiftTaxBase(
 ): PriorGift[] {
   if (gifts.length === 0) return gifts;
 
-  const relById = new Map<string, Heir["relation"]>(
-    heirs.map((h) => [h.id, h.relation]),
-  );
+  const heirById = new Map<string, Heir>(heirs.map((h) => [h.id, h]));
   // [C] 미성년 도출용 birthDate 맵 — §53 직계존속 미성년 2천 분기.
   const birthDateById = new Map<string, string | undefined>(
     heirs.map((h) => [h.id, h.birthDate]),
   );
 
-  // 관계 도출 (피상속인 관점): ② doneeRelation 우선, ③ doneeId→relation. legatee·corporate·orphan → undefined.
+  // 관계 도출 (피상속인 관점): ② doneeRelation 우선, ③ doneeId→상속인. 관계 미입력 수유자·corporate·orphan → undefined.
   const resolveRel = (g: PriorGift): DonorRelation | undefined => {
     if (g.doneeRelation) return g.doneeRelation;
     if (!g.doneeId) return undefined;
-    const r = relById.get(g.doneeId);
-    return r ? deriveDoneeRelationFromHeir(r) : undefined;
+    const h = heirById.get(g.doneeId);
+    return h ? deriveDoneeRelationFromHeir(h) : undefined;
   };
 
   // [C] §53/§53의2 공제 관계 (수증자 관점) — doneeRelation(피상속인 관점)을 변환.

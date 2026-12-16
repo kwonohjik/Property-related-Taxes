@@ -83,7 +83,7 @@ test.describe("종부세 1세대1주택자 ↔ 주택 수 정합성", () => {
       .selectOption("non_metro");
     // §8④ ToggleCard ON → 지방 저가주택 라디오
     await expandHouseAdvanced(page);
-    await page.getByRole("dialog").getByRole("switch").last().click();
+    await page.getByRole("dialog").getByRole("switch", { name: /1세대 1주택 의제/ }).click();
     await page.getByRole("radio", { name: /지방 저가주택/ }).check();
     await closeHouseModal(page);
 

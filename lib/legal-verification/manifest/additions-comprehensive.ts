@@ -58,6 +58,17 @@ export const COMPREHENSIVE_ADDITIONS: VerificationRule[] = [
     keywords: ["혼인한 날부터 10년 동안은", "동거봉양(同居奉養)하기 위하여 합가(合家)함으로써", "합가한 날부터 10년 동안", "각각 1세대로 본다"],
     keywordMode: "ALL",
   },
+  /** §4의5①② — 보유기간별 공제 보유기간 기산일 특례: 멸실 재건축·재개발(멸실 주택 취득일)·배우자 상속(피상속인 취득일). 집행기준 9-4의5-1 */
+  {
+    id: "COMPREHENSIVE_DECREE.HOLDING_PERIOD_START",
+    citation: "종합부동산세법 시행령 §4의5",
+    keywords: [
+      "주택 보유기간의 산정",
+      "멸실되어 재건축 또는 재개발하는 주택에 대하여는 그 멸실된 주택을 취득한 날부터 보유기간을 계산한다",
+      "배우자로부터 상속받은 주택에 대하여는 피상속인이 해당 주택을 취득한 날부터 보유기간을 계산한다",
+    ],
+    keywordMode: "ALL",
+  },
   {
     id: "COMPREHENSIVE_DECREE.EXCLUDED_RENTAL_HOUSE",
     citation: "종합부동산세법 시행령 §3",
@@ -410,6 +421,33 @@ export const COMPREHENSIVE_ADDITIONS: VerificationRule[] = [
     id: "COMPREHENSIVE_RULE.METRO_REGIONAL_LOW_PRICE_AREA",
     citation: "종합부동산세법 시행규칙 §4의6",
     keywords: ["경기도 가평군 및 연천군", "인천광역시 강화군 및 옹진군"],
+    keywordMode: "ALL",
+  },
+  /** §4의3③3호 다목·바목 — 세율 적용 주택 수 제외(무허가 부속토지·소형 신축·준공 후 미분양·인구감소·관심지역). 집행기준 9-4의3-7 */
+  {
+    id: "COMPREHENSIVE_DECREE.RATE_HOUSE_COUNT_EXCLUSION",
+    citation: "종합부동산세법 시행령 §4의3",
+    keywords: [
+      "토지를 사용할 수 있는 권원이 없는 자가",
+      "전용면적이 60제곱미터 이하일 것",
+      "취득가액이 7억원 이하일 것",
+      "2026년 1월 1일 이후 취득하는 주택으로서",
+      "인구감소관심지역",
+    ],
+    keywordMode: "ALL",
+  },
+  /** 칙 §4의8 — 바목1)마)·2)라) 요건(사업주체·분양사업자에게서 최초 계약 · 입주 사실 없음 · 준공 후 미분양 확인) */
+  {
+    id: "COMPREHENSIVE_RULE.SMALL_NEW_UNSOLD_REQUIREMENTS",
+    citation: "종합부동산세법 시행규칙 §4의8",
+    keywords: ["최초로 체결한 자일 것", "다른 자가 해당 주택에 입주한 사실이 없을 것", "준공 후 미분양주택이라는 확인을 받은 주택일 것"],
+    keywordMode: "ALL",
+  },
+  /** §4의4① — 일반 누진세율 법인(5의2호 도시개발·6호 사회적기업등·7호 종중 포함). 집행기준 9-4의4-1 */
+  {
+    id: "COMPREHENSIVE_DECREE.GENERAL_RATE_CORPORATIONS",
+    citation: "종합부동산세법 시행령 §4의4",
+    keywords: ["일반 누진세율이 적용되는 법인 등", "「도시개발법」 제21조의3제1항", "사회적협동조합", "종중(宗中)"],
     keywordMode: "ALL",
   },
 ];

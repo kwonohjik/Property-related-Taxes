@@ -7,6 +7,7 @@
 "use client";
 
 import type { PriorGift, GiftPriorPropertyCategory } from "@/lib/tax-engine/types/inheritance-prior-gift.types";
+import type { DonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { resolveBeneficiaryLabel } from "./source-summary-constants";
 import { formatCellOrDash, formatGiftDate } from "./source-summary-helpers";
 
@@ -29,13 +30,15 @@ const PROPERTY_CATEGORY_LABEL: Record<GiftPriorPropertyCategory, string> = {
   other: "기타",
 };
 
-const DONOR_RELATION_LABEL: Record<string, string> = {
+// satisfies — DonorRelation 키가 빠지면 컴파일러가 잡는다(빠진 키는 `?? rel`로 원문 「none」이 보였다)
+const DONOR_RELATION_LABEL = {
   spouse: "배우자",
   lineal_descendant: "직계비속",
   lineal_ascendant_adult: "직계존속",
   lineal_ascendant_minor: "직계존속(미성년)",
   other_relative: "기타친족",
-};
+  none: "비친족",
+} satisfies Record<DonorRelation, string>;
 
 function resolveDoneeRelationLabel(gift: PriorGift): string | undefined {
   const rel = gift.doneeRelation;

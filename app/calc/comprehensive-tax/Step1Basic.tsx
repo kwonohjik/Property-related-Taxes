@@ -31,6 +31,7 @@ import type { ComprehensiveFormData } from "@/lib/stores/comprehensive-wizard-st
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import { HouseholdScopeHint } from "@/components/calc/comprehensive/HouseholdScopeHint";
+import { HoldingPeriodHint } from "@/components/calc/comprehensive/HoldingPeriodHint";
 
 // ============================================================
 // 법인 세부 유형 (시행령 §4의4) — Select 옵션·조건 요건 라벨·도출 배지
@@ -81,6 +82,12 @@ const CORP_CLASS_BADGE: Record<CorporateHousingClass, { ho: string; desc: string
     ho: "§9②3호",
     desc: "단일 비례세율 · 기본공제 0 · 세부담상한 미적용 (§10 단서)",
   },
+};
+
+/** 2021·2022 귀속 목록 법인 — 구 §9② 괄호로 법인 세율에서 빠져 §9① 각호(개인과 같은 세율) */
+const LEGACY_LISTED_CORP_BADGE = {
+  ho: "구 §9② 괄호(법인 세율 제외)",
+  desc: "§9① 각호(주택 수·조정대상지역 2주택 중과 분기) · 기본공제 6억 · 세부담상한 적용",
 };
 
 // ============================================================
@@ -159,10 +166,15 @@ export function Step1Basic() {
         corpHoldsOnlyPublicPurposeHousing: formData.corpHoldsOnlyPublicPurposeHousing,
         corpHoldsQualifyingRentalHousingOnly: formData.corpHoldsQualifyingRentalHousingOnly,
         corpMeetsSocialEnterpriseRequirements: formData.corpMeetsSocialEnterpriseRequirements,
-      })
+      }, selectedYear)
     : undefined;
-  const corpReqKey = isCorporate ? requiredCorporateReqKey(formData.corporateHousingType) : null;
+  const corpReqKey = isCorporate ? requiredCorporateReqKey(formData.corporateHousingType, selectedYear) : null;
   const corpReqValue = corpReqKey ? formData[corpReqKey] : undefined;
+  const corpBadge = corporateClass
+    ? corporateClass === "corporate_public" && selectedYear <= 2022
+      ? LEGACY_LISTED_CORP_BADGE
+      : CORP_CLASS_BADGE[corporateClass]
+    : undefined;
   // §8④ 의제 지정 주택 존재 여부 (Step2에서 지정 — 개인 전용). 1세대1주택·부부특례 미선택이어도 의제로 공제 적용.
   const hasSection8para4 =
     !isCorporate &&
@@ -290,12 +302,12 @@ export function Step1Basic() {
             <div className="rounded-md bg-amber-100/60 border border-amber-200 px-3 py-2 text-xs text-amber-900 dark:text-amber-200 dark:bg-amber-900/40">
               요건 충족 여부를 선택하면 적용 세율 특례(§9② 호)가 결정됩니다.
             </div>
-          ) : corporateClass ? (
+          ) : corpBadge ? (
             <div className="rounded-md bg-violet-100/60 border border-violet-200 px-3 py-2 text-xs text-violet-900 space-y-1 dark:text-violet-200 dark:bg-violet-900/40">
               <p className="font-semibold">
-                적용: {CORP_CLASS_BADGE[corporateClass].ho} 법인 주택분 특례
+                적용: {corpBadge.ho} 법인 주택분 특례
               </p>
-              <p>{CORP_CLASS_BADGE[corporateClass].desc}</p>
+              <p>{corpBadge.desc}</p>
               {corporateClass === "corporate_special" && (
                 <p>
                   세율: 2주택 이하 {(params.corporateRate2HouseOrLess * 100).toFixed(1)}% / 3주택 이상{" "}
@@ -356,6 +368,7 @@ export function Step1Basic() {
             <p className="text-xs text-muted-foreground">
               5년 이상: 20%, 10년: 40%, 15년: 50% (고령자공제 합산 최대 80%)
             </p>
+            <HoldingPeriodHint assessmentYear={selectedYear} />
           </div>
         </ToggleCard>
       )}
@@ -422,6 +435,7 @@ export function Step1Basic() {
             <p className="text-xs text-muted-foreground">
               5년 이상: 20%, 10년: 40%, 15년: 50% (고령자공제 합산 최대 80%)
             </p>
+            <HoldingPeriodHint assessmentYear={selectedYear} />
           </div>
         </ToggleCard>
       )}
@@ -459,6 +473,7 @@ export function Step1Basic() {
             <p className="text-xs text-muted-foreground">
               5년 이상: 20%, 10년: 40%, 15년: 50% (고령자공제 합산 최대 80%)
             </p>
+            <HoldingPeriodHint assessmentYear={selectedYear} />
           </div>
         </div>
       )}

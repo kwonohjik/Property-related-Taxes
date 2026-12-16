@@ -236,7 +236,7 @@ export function GiftRowEditor({
       doneeId: heirId,
       isHeir: deriveIsHeirFromHeir(selectedHeir),
       beneficiaryType: deriveBeneficiaryTypeFromHeir(selectedHeir),
-      doneeRelation: deriveDoneeRelationFromHeir(selectedHeir.relation),
+      doneeRelation: deriveDoneeRelationFromHeir(selectedHeir),
     };
     const crossesCorporate = (corePatch.beneficiaryType === "corporate") !== isCorporate;
     if (crossesCorporate) setUserTouchedTax(false);

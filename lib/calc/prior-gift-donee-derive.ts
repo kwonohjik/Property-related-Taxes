@@ -67,17 +67,26 @@ export function deriveBeneficiaryTypeFromHeir(
   return "heir";
 }
 
+/** §53 관계 도출에 쓰는 상속인 필드 */
+export type DoneeRelationSourceHeir = Pick<
+  Heir,
+  "relation" | "isGenerationSkipBeneficiary" | "legateeKinship" | "substituteRole" | "substituteForRelation"
+>;
+
 /**
- * Heir.relation → DonorRelation (§53 증여재산공제 관계 도출, 제안값).
+ * Heir → DonorRelation (§53 증여재산공제 관계 도출 — 피상속인 관점 라벨).
  *
- * 미성년 직계존속(lineal_ascendant_minor)·미성년 직계비속(child+미성년)은
- * 본 PR 미도출(성인 기준 제안값, 사용자 수정 가능) — 정밀 판정은 후속.
- * legatee·corporate는 §53 공제 대상 아님 → undefined.
+ * 증여 당시 미성년 여부는 여기서 보지 않는다 — 엔진·화면이 행마다 `toGiftDeductionDonorRelation`으로 바꿀 때 판정한다.
+ * §53은 증여자와 수증자의 관계만 묻는다(수증자가 상속인인지 수유자인지는 요건이 아니다 — 사용자 결정 2026-12-16):
+ *   - 대습상속 손자녀(relation "other" + 자녀를 갈음한 직계비속) → 직계비속(§53 2호). 대습 배우자·조카는 기타 친족.
+ *   - 세대생략 수유자(손자녀·증손) → 직계비속(§53 2호). §27 「피상속인의 자녀를 제외한 직계비속」과 같은 신호다.
+ *   - 그 밖의 수유자 → `legateeKinship`. 미입력이면 undefined(⑧·⑫가 막는다 — prior-gift-legatee-kinship-rule.ts).
+ * 영리·비영리 법인 → undefined(§53 「거주자가」 — 법인은 대상이 아니다).
  */
 export function deriveDoneeRelationFromHeir(
-  relation: HeirRelation,
+  heir: DoneeRelationSourceHeir,
 ): DonorRelation | undefined {
-  switch (relation) {
+  switch (heir.relation) {
     case "spouse":
       return "spouse"; // 배우자 6억
     case "child":
@@ -85,11 +94,28 @@ export function deriveDoneeRelationFromHeir(
     case "lineal_ascendant":
       return "lineal_ascendant_adult"; // 직계존속 5천
     case "sibling":
+      return "other_relative"; // 기타 친족 1천
     case "other":
+      // 사망·결격된 자녀를 갈음한 직계비속(손자녀) — special-treatment-relation-rule.ts와 같은 술어
+      if (heir.substituteRole === "descendant" && heir.substituteForRelation === "child") return "lineal_descendant";
       return "other_relative"; // 기타 친족 1천
     case "legatee":
+      if (heir.isGenerationSkipBeneficiary === true) return "lineal_descendant";
+      switch (heir.legateeKinship) {
+        case "lineal_ascendant":
+        case "stepparent": // §53 3호 괄호 — 피상속인은 「수증자와 혼인 중인 배우자의 직계비속」
+          return "lineal_ascendant_adult";
+        case "stepchild": // §53 2호 괄호 — 피상속인은 「수증자의 직계존속과 혼인 중인 배우자」
+          return "lineal_descendant";
+        case "other_relative":
+          return "other_relative";
+        case "none":
+          return "none";
+        default:
+          return undefined; // 관계 미입력
+      }
     case "corporate":
-      return undefined; // 비친족·법인 — §53 공제 대상 아님
+      return undefined; // 법인 — §53 공제 대상 아님
   }
 }
 

@@ -93,6 +93,6 @@ export const DONOR_RELATION_OPTIONS = [
   {
     value: "other_relative",
     label: "기타 친족",
-    description: "6촌 이내 혈족·4촌 이내 인척",
+    description: "2025. 3. 14. 이후 증여: 4촌 이내 혈족·3촌 이내 인척 / 그 전 증여: 6촌 이내 혈족·4촌 이내 인척",
   },
 ] as const;

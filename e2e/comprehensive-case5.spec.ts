@@ -70,9 +70,9 @@ test.describe("종합부동산세 사례5 — 부부특례+지방저가+직전 �
       .locator('select:has(option[value="non_metro"])')
       .first()
       .selectOption("non_metro");
-    // 고급 옵션 펼침 → §8④ 의제 토글 ON (모달 안 마지막 switch) → 지방저가주택 라디오
+    // 고급 옵션 펼침 → §8④ 의제 토글 ON (모달 안 「1세대 1주택 의제」 switch — 뒤에 주택 수 제외 카드가 있어 이름으로 찾는다) → 지방저가주택 라디오
     await expandHouseAdvanced(page);
-    await page.getByRole("dialog").getByRole("switch").last().click();
+    await page.getByRole("dialog").getByRole("switch", { name: /1세대 1주택 의제/ }).click();
     await page.getByRole("dialog").getByRole("radio", { name: /지방 저가주택/ }).check();
     await closeHouseModal(page);
 

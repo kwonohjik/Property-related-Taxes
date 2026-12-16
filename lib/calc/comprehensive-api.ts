@@ -7,6 +7,8 @@
 
 import { parseAmount } from "@/lib/calc/number-parse";
 import { section8para4RequirementIssue } from "@/lib/tax-engine/comprehensive-s84-requirements";
+import { countsAsNormalHouse } from "@/lib/tax-engine/comprehensive-s84-requirements";
+import { rateCountApiFields } from "./comprehensive-rate-count";
 import type { RegionalLowPriceMetroArea } from "@/lib/tax-engine/comprehensive-s84-requirements";
 import { parseDecimal } from "@/lib/calc/number-parse";
 import type { ComprehensiveFormData, LandParcelForm } from "@/lib/stores/comprehensive-wizard-store";
@@ -50,7 +52,7 @@ export function deriveCorporateClass(formData: ComprehensiveFormData) {
         corpHoldsOnlyPublicPurposeHousing: formData.corpHoldsOnlyPublicPurposeHousing,
         corpHoldsQualifyingRentalHousingOnly: formData.corpHoldsQualifyingRentalHousingOnly,
         corpMeetsSocialEnterpriseRequirements: formData.corpMeetsSocialEnterpriseRequirements,
-      })
+      }, parseInt(formData.assessmentYear) || undefined)
     : undefined;
 }
 
@@ -316,7 +318,7 @@ export function validateOneHouseConsistency(formData: ComprehensiveFormData): st
     formData.isOneHouseOwner || (formData.isJointOwnershipSpecialCase ?? false);
   if (!claimsOneHouse) return null;
   const normalHouseCount = formData.properties.filter(
-    (p) => p.exclusionType === "none" && (p.section8para4Type ?? "none") === "none",
+    (p) => p.exclusionType === "none" && countsAsNormalHouse(p.section8para4Type, parseInt(formData.assessmentYear)),
   ).length;
   if (normalHouseCount >= 2) {
     const label = formData.isJointOwnershipSpecialCase
@@ -435,6 +437,8 @@ export async function callComprehensiveApi(
         s84Type === "regional_low_price" && p.location === "metro" && p.regionalLowPriceMetroArea
           ? (p.regionalLowPriceMetroArea as RegionalLowPriceMetroArea)
           : undefined,
+      // ⑬ 세율 주택 수 제외 (령 §4의3③3호 다목·바목) — 유형은 엔진, 요건 칸은 Zod 검증
+      ...rateCountApiFields(p),
       // ⑬ T-08: 지자체 조례 재산세 감면율 (0~1). UI 입력 %(0~100) → /100 변환. 미입력·빈 문자열은 undefined
       reductionRate: p.reductionRate ? parseFloat(p.reductionRate) / 100 : undefined,
       // ⑬ 공유지분율 (0~1). UI 입력 %(0~100) → /100. 미입력·빈 문자열·"100"은 undefined/1 (엔진 ??1=단독)
