@@ -72,14 +72,27 @@ export interface PreviousYearAutoInput {
 export interface PriorPropertyTaxLine {
   assessedValue: number;   // 주택 직전 공시가격
   taxBase: number;         // 재산세 과세표준 = floor(공시 × 재산세FMR)
-  standardTax: number;     // 표준세율 재산세 (감면·지분 전)
+  /**
+   * 세율 적용 재산세 산출세액 (감면·지분 전). 이름은 이력 호환으로 유지 —
+   * oneHouseSpecialApplied=true면 표준세율이 아니라 지방세법 §111의2 특례세율로 산출한 값이다.
+   */
+  standardTax: number;
   reductionRate: number;   // 적용 감면율 (0~1)
   ownershipRatio: number;  // 적용 지분율 (0~1)
   reducedTax: number;      // 감면·지분 반영 후 재산세상당액 (합계 분자)
+  /**
+   * 지방세법 §111의2 1세대 1주택 특례세율 적용 여부 (영 §5②1호 — §111③만 제외하므로 직전연도 상당액에 포함).
+   * 미존재(이력 저장분) = 표준세율로 해석.
+   */
+  oneHouseSpecialApplied?: boolean;
+  /** 과세표준 구간 적용 세율 (표시용 echo — 화면이 구간을 재계산하지 않도록). 이력 저장분은 미존재 */
+  appliedRate?: number;
+  /** 과세표준 구간 누진공제액 (표시용 echo). 이력 저장분은 미존재 */
+  progressiveDeduction?: number;
 }
 
 export interface PreviousYearEquivalentResult {
-  propertyTaxEquiv: number;        // ⑬(제35호서식)/⑦(부표) 직전연도 재산세상당액 (표준세율 재계산)
+  propertyTaxEquiv: number;        // ⑬(제35호서식)/⑦(부표) 직전연도 재산세상당액 (직전연도 지방세법 재계산 — 1세대 1주택은 §111의2 특례세율)
   comprehensiveTaxEquiv: number;   // ⑭(제35호서식)/⑫(부표) 직전연도 종합부동산세상당액
   total: number;                   // ⑮(제35호서식) = propertyTaxEquiv + comprehensiveTaxEquiv
   detail: {
