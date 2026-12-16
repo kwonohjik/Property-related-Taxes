@@ -1,13 +1,14 @@
 /**
  * 자경농지 취득세 감면 — 지방세특례제한법 §6
  *
- * [P2-5] 2년 이상 직접 경작 농민의 농지 취득세 50% 감면 (지특법 §6①, 2026.12.31까지)
+ * [P2-5] 자경농민이 직접 경작할 목적으로 취득하는 농지 취득세 50% 경감 (지특법 §6①, 2026.12.31.까지)
  *
  * 감면 요건:
- *   - 본문(§6①): 2년 이상 영농 종사 + 직접 경작 목적 농지 취득 → 50% 경감
- *   - 시행령(지특법 시행령 §3): 거주·거리·면적 등 세부 기준
- *     · 농지 소재지로부터 30km 이내 거주 (시행령 §3①2호·§3②2호 — 귀농인 §6④ 본문과 동일)
- *     · 취득 농지 면적 한도 (시행령 기준)
+ *   - 본문(§6①): 자경농민(2년 이상 영농 — 시행령 §3① · 또는 후계농업경영인·청년창업형 후계농업경영인)
+ *     이 직접 경작 목적으로 「취득하는」 농지 — 취득원인 제한 없음(조심 2026방2669: 상속)
+ *   - 시행령 §3①(2년 영농형): 2년 영농 + 동일·인접 시·군·구 또는 30km(2021.1.1. 전 20km) 거주 + 농업 외 소득 미만(2015.1.1.~)
+ *   - 시행령 §3②(모두): 도시지역 밖 + 주소지 요건 + 본인·배우자 소유 농지·임야와 합계 3만㎡(농업진흥지역 20만㎡) — 초과부분만 제외
+ *   - 「확인되지 않음」은 요건 불성립 + 확인 필요(memory `feedback_unknown_fact_applies_unfavorably`)
  *
  * 감면액: 취득세 본세 × 50%
  *
@@ -17,6 +18,7 @@
  */
 
 import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
+import { round2 } from "./area-utils";
 
 // ============================================================
 // 자경농지 감면 입력 타입
@@ -41,10 +43,20 @@ export interface SelfCultivationInput {
   acquisitionTax: number;
   /** 물건 유형 (농지 여부 확인) */
   propertyType: string;
-  /** 취득 원인 (유상취득 여부 확인) */
+  /** 취득 원인 (원시·간주취득 제외) */
   acquisitionCause: string;
-  /** §20 취득일 (YYYY-MM-DD) — §6① 일몰 판정 */
+  /** §20 취득일 (YYYY-MM-DD) — §6① 일몰·영 §3 연혁 판정 */
   acquisitionDate: string;
+  /** §6① 「후계농업경영인 및 청년창업형 후계농업경영인」 — 2년 영농(영 §3①) 대신 자경농민 */
+  isSuccessorFarmer?: boolean;
+  /** 영 §3①3호 직전 연도 농업 외 종합소득금액이 기준 금액 미만 — 미확인이면 불성립 */
+  nonFarmIncomeBelowLimit?: boolean;
+  /** 영 §3②1호 농지 소재지가 도시지역(개발제한구역·녹지지역 제외) 밖 — 미확인이면 불성립 */
+  farmlandOutsideUrbanArea?: boolean;
+  /** 영 §3②3호 본인·배우자가 이미 소유한 농지·임야 면적(㎡, 도시지역 안 포함) — 미입력이면 불성립 */
+  existingFarmlandArea?: number;
+  /** 영 §3②3호 괄호 — 농업진흥지역 안의 논·밭·과수원(한도 20만㎡) */
+  isFarmlandPromotionArea?: boolean;
 }
 
 // ============================================================
@@ -69,10 +81,16 @@ export interface SelfCultivationReductionResult {
   eligibleAreaShare?: { eligibleArea: number; totalArea: number };
 }
 
-/** 한도 면적 비율 문구 — 「한도 30,000㎡를 취득 면적 60,000㎡로 나눈 비율」 (계산 과정 표시용) */
+/** 경감대상 면적 비율 문구 — 「30,000㎡를 취득 면적 60,000㎡로 나눈 비율」 (계산 과정 「경감대상(…)」 안에 들어간다) */
 export function selfCultivationShareText(share: { eligibleArea: number; totalArea: number }): string {
-  return `한도 ${share.eligibleArea.toLocaleString("ko-KR")}㎡를 취득 면적 ${share.totalArea.toLocaleString("ko-KR")}㎡로 나눈 비율`;
+  return `${share.eligibleArea.toLocaleString("ko-KR")}㎡를 취득 면적 ${share.totalArea.toLocaleString("ko-KR")}㎡로 나눈 비율`;
 }
+
+/** 지특법 §6① 「취득하는」 — 취득원인 제한 없음(조심 2026방2669: 상속 농지에도 §6①·영 §3 적용). 원시·간주취득은 농지 취득이 아니다. */
+const NON_FARMLAND_ACQUISITION_CAUSES = [
+  "new_construction", "extension", "reconstruction", "reclamation",
+  "deemed_major_shareholder", "deemed_land_category", "deemed_renovation",
+];
 
 // ============================================================
 // 메인 함수: assessSelfCultivationReduction
@@ -130,65 +148,102 @@ export function assessSelfCultivationReduction(
     );
   }
 
-  // 취득 원인 확인: 유상취득만 해당 (매매·공매경매 등)
-  const onerousCauses = ["purchase", "exchange", "auction", "in_kind_investment"];
-  if (!onerousCauses.includes(input.acquisitionCause)) {
-    ineligibleReasons.push(
-      `자경농지 감면은 유상취득(매매·공매경매 등)에만 적용 (현재 원인: ${input.acquisitionCause})`
-    );
+  // 취득 원인 — §6①은 원인을 한정하지 않는다(유상·상속·증여 모두 「취득」)
+  if (NON_FARMLAND_ACQUISITION_CAUSES.includes(input.acquisitionCause)) {
+    ineligibleReasons.push(`자경농지 감면은 농지를 취득하는 경우에 적용 (현재 원인: ${input.acquisitionCause})`);
+  }
+  if (input.acquisitionCause === "inheritance" || input.acquisitionCause === "inheritance_farmland") {
+    warnings.push("상속 농지 — 조세심판원 2026방2669(2026.11.19.)는 상속 취득에도 §6①과 시행령 §3 요건을 적용했습니다. 「지방세법」 §15①2호 나목 세율 특례와 함께 적용하는지는 확인 필요입니다.");
   }
 
-  // 요건 1: 2년 이상 영농 종사
-  const farmingYears = input.farmingYears ?? 0;
-  if (farmingYears < ACQUISITION_CONST.SELF_CULTIVATION_MIN_YEARS) {
-    ineligibleReasons.push(
-      `영농 종사 연수 부족 (현재 ${farmingYears}년, 요건 ${ACQUISITION_CONST.SELF_CULTIVATION_MIN_YEARS}년 이상)`
-    );
+  const L = ACQUISITION.SELF_CULTIVATION_REDUCTION;
+  const D = ACQUISITION.SELF_CULTIVATION_CRITERIA;
+  const C = ACQUISITION_CONST;
+  const acq = input.acquisitionDate.slice(0, 10);
+
+  // 자경농민: 「2년 이상 영농에 종사한 사람」(영 §3①) 또는 「후계농업경영인 및 청년창업형 후계농업경영인」(§6①)
+  if (input.isSuccessorFarmer) {
+    warnings.push(`후계농업경영인·청년창업형 후계농업경영인(「후계농어업인 및 청년농어업인 육성ㆍ지원에 관한 법률」 제8조) 해당 여부는 입력값을 그대로 믿고 계산합니다 — 영농 연수·소득 요건(${D}①)은 보지 않습니다.`);
+  } else {
+    const farmingYears = input.farmingYears ?? 0;
+    if (farmingYears < C.SELF_CULTIVATION_MIN_YEARS) {
+      ineligibleReasons.push(
+        `영농 종사 연수 부족 (현재 ${farmingYears}년, 요건 ${C.SELF_CULTIVATION_MIN_YEARS}년 이상)`
+      );
+    }
+    // 영 §3①3호 — 2015.1.1. 이후 취득부터(대통령령 제25556호 부칙 제1조 단서·제3조)
+    if (acq >= C.SELF_CULTIVATION_INCOME_TEST_FROM && !input.nonFarmIncomeBelowLimit) {
+      ineligibleReasons.push(`(확인 필요) 직전 연도 농업 외 종합소득금액이 기준 금액 미만인지 확인되지 않았습니다 (${D}①3호)`);
+    }
+    if (acq >= C.SELF_CULTIVATION_INCOME_REF_DELETED_FROM) {
+      warnings.push(`${D}①3호가 가리키는 「농업ㆍ농촌 공익기능 증진 직접지불제도 운영에 관한 법률 시행령」 제6조제1항(3,700만원)이 2026.11.13. 삭제되어, 그 뒤 취득분의 소득 기준 금액은 확인 필요입니다.`);
+    }
   }
 
-  // 요건 2: [R3-12] 거주 요건 OR (지특령 §3①2호·§3②2호) —
-  //   (가) 농지 소재 시·군·구 또는 잇닿은 시·군·구 거주 OR (나) 직선 30km 이내 거주.
-  //   동일·인접 시군구 거주면 거리(km)와 무관하게 충족. 거리요건만으로 전부 거부하지 않는다.
+  // 영 §3②1호 — 농지 소재지가 도시지역(개발제한구역·녹지지역 제외) 밖
+  if (!input.farmlandOutsideUrbanArea) {
+    ineligibleReasons.push(`(확인 필요) 농지가 도시지역(개발제한구역·녹지지역 제외) 밖에 있는지 확인되지 않았습니다 (${D}②1호)`);
+  }
+
+  // 영 §3①2호·②2호 거주 — 동일·인접 시·군·구 거주 또는 거리 이내(2021.1.1. 전 취득 20km — 대통령령 제31344호 부칙 제2조)
+  const maxKm = acq < C.SELF_CULTIVATION_30KM_FROM
+    ? C.SELF_CULTIVATION_MAX_DISTANCE_KM_PRE_2021
+    : C.SELF_CULTIVATION_MAX_DISTANCE_KM;
   const distanceKm = input.farmlandLocationDistance;
-  const residesInJurisdiction = input.residesInSameOrAdjacentJurisdiction === true;
-  if (
-    !residesInJurisdiction &&
-    distanceKm !== undefined &&
-    distanceKm > ACQUISITION_CONST.SELF_CULTIVATION_MAX_DISTANCE_KM
-  ) {
+  if (input.residesInSameOrAdjacentJurisdiction !== true) {
+    if (distanceKm === undefined) {
+      ineligibleReasons.push(`(확인 필요) 거주 요건을 판정할 수 없습니다 — 동일·인접 시·군·구 거주 여부나 농지까지 거리를 입력하세요 (${D}②2호)`);
+    } else if (distanceKm > maxKm) {
+      ineligibleReasons.push(
+        `거주 요건 미충족 — 동일·인접 시·군·구 미거주 + 거리 초과 (현재 ${distanceKm}km, 요건 ${maxKm}km 이내)`
+      );
+    }
+  }
+
+  // 영 §3②3호 — 본인·배우자 소유 농지·임야 + 새로 취득하는 농지 합계 3만㎡(농업진흥지역 20만㎡). 초과부분만 경감 제외.
+  const farmlandArea = input.farmlandArea;
+  const existingArea = input.existingFarmlandArea;
+  const maxArea = input.isFarmlandPromotionArea ? C.SELF_CULTIVATION_MAX_AREA_PROMOTION : C.SELF_CULTIVATION_MAX_AREA;
+  if (farmlandArea === undefined || farmlandArea <= 0) {
+    ineligibleReasons.push(`(확인 필요) 취득 농지 면적이 없어 면적 한도를 판정할 수 없습니다 (${D}②3호)`);
+  }
+  if (existingArea === undefined) {
+    ineligibleReasons.push(`(확인 필요) 본인·배우자가 이미 소유한 농지·임야 면적(없으면 0)이 없어 면적 한도를 판정할 수 없습니다 (${D}②3호)`);
+  } else if (existingArea >= maxArea) {
     ineligibleReasons.push(
-      `거주 요건 미충족 — 동일·인접 시·군·구 미거주 + 거리 초과 (현재 ${distanceKm}km, 요건 ${ACQUISITION_CONST.SELF_CULTIVATION_MAX_DISTANCE_KM}km 이내)`
+      `면적 한도 초과 — 이미 소유한 농지·임야 ${existingArea.toLocaleString("ko-KR")}㎡가 한도 ${maxArea.toLocaleString("ko-KR")}㎡ 이상이라 새로 취득하는 농지 전부가 초과부분입니다 (${D}②3호)`
     );
   }
 
-  // 요건 3: 면적 — 논·밭·과수원 30,000㎡(지특령 §3②3호). 초과 시 감면 전액 거부가 아니라
-  // "그 초과부분만을 경감대상에서 제외"(부분감면). 초과분 비율만큼 경감대상 세액을 축소한다.
-  const farmlandArea = input.farmlandArea;
-  const maxArea = ACQUISITION_CONST.SELF_CULTIVATION_MAX_AREA;
-  const isAreaExceeded =
-    farmlandArea !== undefined && farmlandArea > maxArea && farmlandArea > 0;
-
-  // 요건 불충족(면적 외) 시 감면 불가
+  // 요건 불충족 시 감면 불가
   if (ineligibleReasons.length > 0) {
     return {
       isEligible: false,
       reductionAmount: 0,
       ineligibleReasons,
-      legalBasis: ACQUISITION.SELF_CULTIVATION_REDUCTION,
+      legalBasis: L,
       warnings,
     };
   }
 
-  // 경감대상 본세: 면적 한도 초과 시 한도까지의 비율만 경감대상 (초과분 제외)
+  const newArea = farmlandArea as number;
+  // 면적은 반올림 2자리(area-utils) — 소수 면적 뺄셈의 부동소수 꼬리를 남기지 않는다
+  const eligibleArea = Math.min(newArea, round2(maxArea - (existingArea as number)));
+  const isAreaExceeded = eligibleArea < newArea;
+
+  // 경감대상 본세: 합계 면적 한도 초과 시 경감대상 면적 비율만 (초과분 제외)
   const eligibleBaseTax = isAreaExceeded
-    ? Math.floor((input.acquisitionTax * maxArea) / (farmlandArea as number))
+    ? Math.floor((input.acquisitionTax * eligibleArea) / newArea)
     : input.acquisitionTax;
 
   if (isAreaExceeded) {
     warnings.push(
-      `취득 농지 면적(${(farmlandArea as number).toLocaleString("ko-KR")}㎡)이 경감대상 한도 ${maxArea.toLocaleString("ko-KR")}㎡ 초과 — ` +
-      `초과분은 경감대상에서 제외되어 한도 비율(${maxArea.toLocaleString("ko-KR")}㎡분)만 감면 적용 (지특령 §3②3호).`
+      `이미 소유한 농지·임야 ${(existingArea as number).toLocaleString("ko-KR")}㎡와 취득 농지 ${newArea.toLocaleString("ko-KR")}㎡의 합계가 한도 ${maxArea.toLocaleString("ko-KR")}㎡ 초과 — ` +
+      `초과분은 경감대상에서 제외되어 경감대상 면적 ${eligibleArea.toLocaleString("ko-KR")}㎡분만 감면 적용 (${D}②3호).`
     );
+  }
+  if (acq < C.SELF_CULTIVATION_INCOME_TEST_FROM) {
+    warnings.push(`2015.1.1. 전 취득 — 농업 외 소득 요건(${D}①3호)은 2015.1.1. 이후 취득분부터 적용되어 보지 않았습니다.`);
   }
 
   // 감면액 계산: 경감대상 본세 × 50%
@@ -196,18 +251,18 @@ export function assessSelfCultivationReduction(
     eligibleBaseTax * ACQUISITION_CONST.SELF_CULTIVATION_REDUCTION_RATE
   );
 
-  // 사후 관리 안내 (추징 사유)
+  // 사후 관리 안내 (추징 사유 — §6① 단서 1·2호)
   warnings.push(
-    `자경농지 감면 적용 — ${ACQUISITION.SELF_CULTIVATION_REDUCTION}. ` +
-    "취득일로부터 3년 내 농업 외 용도 변경·매도 시 감면세액 추징됩니다."
+    `자경농지 감면 적용 — ${L}. ` +
+    "정당한 사유 없이 취득일부터 2년이 지날 때까지 직접 경작하지 않거나, 직접 경작한 기간이 2년 미만인 상태에서 매각·증여하거나 다른 용도로 사용하면 감면세액을 추징합니다."
   );
 
   return {
     isEligible: true,
     reductionAmount,
     ineligibleReasons: [],
-    legalBasis: ACQUISITION.SELF_CULTIVATION_REDUCTION,
+    legalBasis: L,
     warnings,
-    ...(isAreaExceeded ? { eligibleAreaShare: { eligibleArea: maxArea, totalArea: farmlandArea as number } } : {}),
+    ...(isAreaExceeded ? { eligibleAreaShare: { eligibleArea, totalArea: newArea } } : {}),
   };
 }

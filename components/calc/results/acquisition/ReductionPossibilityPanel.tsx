@@ -83,12 +83,14 @@ export function ReductionPossibilityPanel({ result, isIndividual = true, onGoToS
     (result.propertyType === "land_farmland" || result.propertyType === "land") &&
     result.reductionType !== "self_cultivation" &&
     result.reductionAmount === 0 &&
-    result.selfCultivationReductionDetail?.isEligible === false
+    result.selfCultivationReductionDetail?.isEligible === false &&
+    // 일몰(§6① 2026.12.31.) 뒤 취득은 요건을 채워도 감면이 없다 — 가능성으로 안내하지 않는다
+    !result.selfCultivationReductionDetail.ineligibleReasons?.some((r) => r.startsWith("감면 기한 경과"))
   ) {
     items.push({
       id: "self_cultivation",
       label: "자경농지 50% 감면",
-      description: "2년 이상 영농 + 거주지 요건 충족 시 취득세 50% 감면",
+      description: "자경농민(2년 이상 영농 등)이 도시지역 밖 농지를 취득하고 거주·면적 요건을 충족하면 취득세 50% 감면",
       step: 5,
       badge: "50% 감면",
     });
