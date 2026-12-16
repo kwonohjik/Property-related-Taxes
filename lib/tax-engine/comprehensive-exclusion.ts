@@ -17,6 +17,7 @@ import { vacancyCheck, isVacantAtAssessment } from "./comprehensive-exclusion-va
 import { validateDeemedMultiFamily } from "./comprehensive-exclusion-multifamily";
 import { rentViolationIssue } from "./comprehensive-exclusion-rent-violation";
 import { validateSection4Type } from "./comprehensive-exclusion-other";
+import { daycareHousingResult } from "./comprehensive-exclusion-daycare";
 import {
   COMPREHENSIVE_EXCL,
   COMPREHENSIVE_EXCL_CONST,
@@ -515,17 +516,8 @@ export function validateOtherExclusion(
 ): ExclusionValidationResult {
   const section4 = validateSection4Type(prop, type, info, assessmentDate);
   if (section4) return section4;
-  switch (type) {
-    case "daycare_housing": {
-      if (!info.hasDaycarePermit || !info.isActuallyUsedAsDaycare) {
-        return { isExcluded: false, reason: COMPREHENSIVE_EXCL.NOT_APPLIED };
-      }
-      return { isExcluded: true, reason: COMPREHENSIVE_EXCL.DAYCARE_HOUSING };
-    }
-
-    default:
-      return { isExcluded: false, reason: COMPREHENSIVE_EXCL.NOT_APPLIED };
-  }
+  if (type === "daycare_housing") return daycareHousingResult(info, assessmentDate);
+  return { isExcluded: false, reason: COMPREHENSIVE_EXCL.NOT_APPLIED };
 }
 
 // ============================================================

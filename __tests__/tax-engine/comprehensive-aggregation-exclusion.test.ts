@@ -18,6 +18,13 @@ import type {
 import { NA8_NOT_APPLICABLE } from "./_helpers/comprehensive-8na-not-applicable";
 
 const ASSESSMENT_DATE = new Date("2024-06-01");
+/** 영 §4①4호 — 세대원 인가·현재 운영·고유번호 2015.6.1. 부여(2024.6.1. 현재 9년) */
+const DAYCARE_OK = {
+  daycareKind: "licensed_non_public",
+  daycareHouseholdOperated: true,
+  daycareOperatingNow: true,
+  daycareNumberDate: new Date("2015-06-01"),
+} satisfies OtherExclusionInput;
 
 // ============================================================
 // 임대주택 합산배제 (시행령 §3)
@@ -272,11 +279,8 @@ describe("validateOtherExclusion — 기타 합산배제", () => {
   });
 
   // T10: 가정어린이집 — 인가증 보유, 실사용 중 → 합산배제
-  it("T10: 가정어린이집 인가증 보유 + 실사용 → 합산배제", () => {
-    const info: OtherExclusionInput = {
-      hasDaycarePermit: true,
-      isActuallyUsedAsDaycare: true,
-    };
+  it("T10: 어린이집 — 세대원 인가·현재 운영·고유번호 부여 후 5년 이상 → 합산배제", () => {
+    const info: OtherExclusionInput = DAYCARE_OK;
     const result = validateOtherExclusion(baseProp, "daycare_housing", info, ASSESSMENT_DATE);
     expect(result.isExcluded).toBe(true);
     expect(result.reason).toBe(COMPREHENSIVE_EXCL.DAYCARE_HOUSING);
@@ -393,10 +397,7 @@ describe("applyAggregationExclusion — 일괄 판정", () => {
         area: 75,
         location: "non_metro",
         exclusionType: "daycare_housing",
-        otherInfo: {
-          hasDaycarePermit: true,
-          isActuallyUsedAsDaycare: true,
-        },
+        otherInfo: DAYCARE_OK,
       },
     ];
 

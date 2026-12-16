@@ -244,6 +244,18 @@ export const COMPREHENSIVE_ADDITIONS: VerificationRule[] = [
     ],
     keywordMode: "ALL",
   },
+  /** 영 §4①4호·③ — 어린이집용 주택: 세대원이 인가·위탁받은 어린이집 · 고유번호 부여 후 5년 · 충족 간주 (2026.12.3. 시행본 실독 2026-12-16) */
+  {
+    id: "COMPREHENSIVE_DECREE.EXCLUDED_DAYCARE_4HO",
+    citation: "종합부동산세법 시행령 §4",
+    keywords: [
+      "다음 각 목의 어린이집으로 사용하는 주택으로서 세대원이",
+      "전환하기 전의 운영기간을 포함하며",
+      "이상 계속하여 어린이집으로 운영하는 주택",
+      "어린이집용 주택의 의무운영기간을 충족하는 것으로 본다",
+    ],
+    keywordMode: "ALL",
+  },
   /** 시행규칙 §2의3 — 「저가로 제공」 = 전세금·임대보증금이 공시가격의 10% 이하 */
   {
     id: "COMPREHENSIVE_RULE.EMPLOYEE_LOW_PRICE",

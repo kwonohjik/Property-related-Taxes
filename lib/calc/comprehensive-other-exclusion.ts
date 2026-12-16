@@ -8,6 +8,8 @@ import type { PropertyEntry } from "@/lib/stores/comprehensive-wizard-store";
 import { parseAmount } from "@/lib/calc/number-parse";
 import { employeeHousingPriceCap } from "@/lib/tax-engine/comprehensive-exclusion-other";
 import { unsoldPermitProvisoApplies } from "@/lib/tax-engine/comprehensive-exclusion-other";
+import { daycareKindAsked, daycareOperatedFiveYears } from "@/lib/tax-engine/comprehensive-exclusion-daycare";
+import { parseISO } from "@/lib/tax-engine/utc-date";
 
 export type OtherExclusionKind = "unsold" | "daycare" | "employee" | "heritage" | "senior" | "repealed";
 
@@ -62,6 +64,19 @@ export function employeeRelationLabel(assessmentYear: string): string {
   return `개인 사용자와 「국세기본법 시행령」 §1의2 친족관계에 있는 사람, 또는 법인 사용자의 ${corp}`;
 }
 
+/** 어린이집 가목/나목 구분을 묻는가(2022.2.15. 이후 시행본 — 2021은 가정어린이집 인가뿐) */
+export function asksDaycareKind(assessmentYear: string): boolean {
+  return daycareKindAsked(assessmentDateOf(assessmentYear));
+}
+
+/** ③ 충족 간주 사유 칸 — 고유번호 부여일을 넣었는데 과세기준일 현재 5년이 안 찼을 때만 묻는다(엔진과 같은 함수) */
+export function asksDaycareDeemedReason(p: PropertyEntry, assessmentYear: string): boolean {
+  if (!p.daycareNumberDate) return false;
+  const start = parseISO(p.daycareNumberDate);
+  if (Number.isNaN(start.getTime())) return false;
+  return !daycareOperatedFiveYears(start, assessmentDateOf(assessmentYear));
+}
+
 type Tri = "" | "yes" | "no";
 const tri = (v: Tri | undefined): boolean | undefined => (v === "yes" ? true : v === "no" ? false : undefined);
 
@@ -81,7 +96,13 @@ export function otherExclusionApiFields(p: PropertyEntry, assessmentYear: string
         }
       : {}),
     ...(kind === "daycare"
-      ? { hasDaycarePermit: p.hasDaycarePermit, isActuallyUsedAsDaycare: p.isActuallyUsedAsDaycare }
+      ? {
+          daycareKind: asksDaycareKind(assessmentYear) ? p.daycareKind || undefined : undefined,
+          daycareHouseholdOperated: tri(p.daycareHouseholdOperated),
+          daycareOperatingNow: tri(p.daycareOperatingNow),
+          daycareNumberDate: p.daycareNumberDate || undefined,
+          daycareDeemedReason: asksDaycareDeemedReason(p, assessmentYear) ? tri(p.daycareDeemedReason) : undefined,
+        }
       : {}),
     ...(kind === "employee"
       ? {
@@ -108,6 +129,15 @@ export function validateOtherExclusionInputs(p: PropertyEntry, label: string, as
       if (!p.unsoldFirstPropertyTaxDate) return `${label}: 미분양주택은 주택분 재산세 납세의무가 최초로 성립한 날을 입력하세요 (종합부동산세법 시행규칙 §4).`;
       if (asksUnsoldPermitProviso(p, assessmentYear) && !p.unsoldOccupiedOver1yNotSupplied) {
         return `${label}: 2021~2022년분 건축허가자 주택은 주택법 §54 비공급·타인 거주 1년 이상 여부를 고르세요 (종합부동산세법 시행규칙 §4).`;
+      }
+      return null;
+    case "daycare":
+      if (asksDaycareKind(assessmentYear) && !p.daycareKind) return `${label}: 어린이집은 인가받은 국공립 외 어린이집과 운영을 위탁받은 국공립어린이집 중 어느 쪽인지 고르세요 (종합부동산세법 시행령 §4①4호 가·나목).`;
+      if (!p.daycareHouseholdOperated) return `${label}: 어린이집은 세대원이 인가를 받았거나 운영을 위탁받았는지 고르세요 (종합부동산세법 시행령 §4①4호).`;
+      if (!p.daycareOperatingNow) return `${label}: 어린이집은 과세기준일 현재 운영 중인지 고르세요 (종합부동산세법 시행령 §4①4호).`;
+      if (!p.daycareNumberDate) return `${label}: 어린이집은 사업자 고유번호 부여일을 입력하세요 — 상호 전환했다면 전환 전 부여일 (종합부동산세법 시행령 §4①4호).`;
+      if (asksDaycareDeemedReason(p, assessmentYear) && !p.daycareDeemedReason) {
+        return `${label}: 운영 5년이 안 찼습니다 — 사망·공익사업 수용·천재지변 등 충족 간주 사유가 있는지 고르세요 (종합부동산세법 시행령 §4③).`;
       }
       return null;
     case "employee":

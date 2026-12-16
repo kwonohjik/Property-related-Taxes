@@ -98,8 +98,11 @@ export interface PropertyEntry {
   unsoldBuiltAndOwned: "" | "yes" | "no";         // 3호: 건축하여 소유하는 미분양 주택
   unsoldFirstPropertyTaxDate: string;             // 3호: 주택분 재산세 납세의무 최초 성립일 YYYY-MM-DD
   unsoldOccupiedOver1yNotSupplied: "" | "yes" | "no"; // 3호: 2021~2022 건축허가자 단서(제외 사유)
-  hasDaycarePermit: boolean;
-  isActuallyUsedAsDaycare: boolean;
+  daycareKind: "" | "licensed_non_public" | "entrusted_public"; // 4호 어린이집: 가목 인가 국공립 외 / 나목 운영위탁 국공립
+  daycareHouseholdOperated: "" | "yes" | "no";    // 4호: 세대원이 인가·위탁
+  daycareOperatingNow: "" | "yes" | "no";         // 4호: 과세기준일 현재 운영 중
+  daycareNumberDate: string;                      // 4호: 사업자 고유번호 부여일 YYYY-MM-DD
+  daycareDeemedReason: "" | "yes" | "no";         // 4호 ③: 의무운영기간 충족 간주 사유
   isProvidedToEmployee: boolean;
   employeeDeposit: string;                        // 1호 사원용: 전세금·임대보증금(월세 1년 환산 포함, 원). 0=무상
   employeeExcludedRelation: "" | "yes" | "no";    // 1호 단서: 친족·과점주주 등 제외 대상 종업원
@@ -259,8 +262,11 @@ function makeProperty(): PropertyEntry {
     unsoldBuiltAndOwned: "",
     unsoldFirstPropertyTaxDate: "",
     unsoldOccupiedOver1yNotSupplied: "",
-    hasDaycarePermit: false,
-    isActuallyUsedAsDaycare: false,
+    daycareKind: "",
+    daycareHouseholdOperated: "",
+    daycareOperatingNow: "",
+    daycareNumberDate: "",
+    daycareDeemedReason: "",
     isProvidedToEmployee: false,
     employeeDeposit: "",
     employeeExcludedRelation: "",
@@ -438,6 +444,11 @@ export function normalizeComprehensiveFormData(raw: ComprehensiveFormData): Comp
       unsoldBuiltAndOwned: p.unsoldBuiltAndOwned ?? "",
       unsoldFirstPropertyTaxDate: p.unsoldFirstPropertyTaxDate ?? "",
       unsoldOccupiedOver1yNotSupplied: p.unsoldOccupiedOver1yNotSupplied ?? "",
+      daycareKind: p.daycareKind ?? "",
+      daycareHouseholdOperated: p.daycareHouseholdOperated ?? "",
+      daycareOperatingNow: p.daycareOperatingNow ?? "",
+      daycareNumberDate: p.daycareNumberDate ?? "",
+      daycareDeemedReason: p.daycareDeemedReason ?? "",
       employeeDeposit: p.employeeDeposit ?? "",
       employeeExcludedRelation: p.employeeExcludedRelation ?? "",
       heritageRegistered: p.heritageRegistered ?? "",

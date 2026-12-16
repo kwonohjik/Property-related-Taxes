@@ -7,7 +7,7 @@
  * - 임대주택 (private_xxx/public_xxx): 등록일, 임대개시일, 임대료 등
  * - 미분양주택 (unsold_housing, §4①3호) · 사원용 주택 (employee_housing, §4①1호) · 등록문화유산(§4①8호) · 노인복지주택(§4①12호):
  *   `OtherExclusionFields` (묻는 칸은 lib/calc/comprehensive-other-exclusion.ts 단일 소스)
- * - 어린이집용 주택 (daycare_housing, §4①4호): 인가증, 실사용 여부
+ * - 어린이집용 주택 (daycare_housing, §4①4호) 포함 — `OtherExclusionFields`
  *
  * 종합부동산세법 시행령 §3·§4 기반
  */
@@ -364,45 +364,6 @@ function RentalExclusionDetail({
 }
 
 // ============================================================
-// 가정어린이집 상세 입력
-// ============================================================
-
-function DaycareHousingDetail({
-  property,
-  onUpdate,
-}: {
-  property: PropertyEntry;
-  onUpdate: (data: Partial<PropertyEntry>) => void;
-}) {
-  return (
-    <div className="space-y-3">
-      <ToggleCard
-        tone="violet"
-        title="가정어린이집 인가증 보유"
-        checked={property.hasDaycarePermit}
-        onCheckedChange={(v) => onUpdate({ hasDaycarePermit: v })}
-      />
-
-      <ToggleCard
-        tone="violet"
-        title="실제 가정어린이집으로 사용 중"
-        description="과세기준일 현재"
-        checked={property.isActuallyUsedAsDaycare}
-        onCheckedChange={(v) => onUpdate({ isActuallyUsedAsDaycare: v })}
-      />
-
-      {(!property.hasDaycarePermit || !property.isActuallyUsedAsDaycare) && (
-        <div className="rounded-md bg-amber-50 border border-amber-200 p-3 dark:bg-amber-950/40">
-          <p className="text-xs text-amber-700 dark:text-amber-300">
-            인가증 보유 및 실사용 두 요건 모두 충족해야 합산배제가 적용됩니다.
-          </p>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ============================================================
 // 메인 컴포넌트
 // ============================================================
 
@@ -434,12 +395,7 @@ export function ExclusionInfoInput({ index, property, onUpdate }: Props) {
       {RENTAL_EXCLUSION_TYPES.has(exclusionType) && (
         <RentalExclusionDetail property={property} onUpdate={onUpdate} />
       )}
-      {otherKind && otherKind !== "daycare" && (
-        <OtherExclusionFields property={property} kind={otherKind} onUpdate={onUpdate} />
-      )}
-      {otherKind === "daycare" && (
-        <DaycareHousingDetail property={property} onUpdate={onUpdate} />
-      )}
+      {otherKind && <OtherExclusionFields property={property} kind={otherKind} onUpdate={onUpdate} />}
 
       {/* 신고 기간 안내 */}
       <div className="rounded-md bg-amber-50 border border-amber-100 p-3 dark:bg-amber-950/40">

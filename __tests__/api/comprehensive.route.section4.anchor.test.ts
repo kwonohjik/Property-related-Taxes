@@ -161,3 +161,31 @@ describe("③ normalize — 기존 저장값(레거시 유형)", () => {
     expect(p.heritageRegistered).toBe("");
   });
 });
+
+describe("어린이집(4호) — ⑧④⑭ → 엔진", () => {
+  const daycare: Partial<PropertyEntry> = {
+    exclusionType: "daycare_housing",
+    daycareKind: "licensed_non_public",
+    daycareHouseholdOperated: "yes",
+    daycareOperatingNow: "yes",
+    daycareNumberDate: "2015-06-01",
+  };
+  it("⑧ 비운 칸은 화면에서 막는다 — 구분·세대원·운영·부여일 순", () => {
+    expect(validateRequiredExclusionAndLandInputs(form({ exclusionType: "daycare_housing" }))).toMatch(/인가받은 국공립 외/);
+    expect(validateRequiredExclusionAndLandInputs(form({ ...daycare, daycareHouseholdOperated: "" }))).toMatch(/세대원이 인가/);
+    expect(validateRequiredExclusionAndLandInputs(form({ ...daycare, daycareOperatingNow: "" }))).toMatch(/운영 중/);
+    expect(validateRequiredExclusionAndLandInputs(form({ ...daycare, daycareNumberDate: "" }))).toMatch(/고유번호 부여일/);
+  });
+  it("⑧ 2021년분은 어린이집 구분을 묻지 않고, 5년이 안 찼을 때만 충족 간주 사유를 묻는다", () => {
+    expect(validateRequiredExclusionAndLandInputs(form({ ...daycare, daycareKind: "" }, "2021"))).toBeNull();
+    expect(validateRequiredExclusionAndLandInputs(form({ ...daycare, daycareNumberDate: "2023-06-01" }))).toMatch(/충족 간주 사유/);
+    expect(validateRequiredExclusionAndLandInputs(form({ ...daycare, daycareNumberDate: "2023-06-01", daycareDeemedReason: "no" }))).toBeNull();
+  });
+  it("요건을 갖추면 성립 · 고유번호 부여일이 Date로 바뀌어 5년을 계산한다", async () => {
+    const { excl, body } = await run(form(daycare));
+    expect(body.properties[0].otherInfo).toMatchObject({ daycareKind: "licensed_non_public", daycareNumberDate: "2015-06-01", daycareHouseholdOperated: true });
+    expect(excl.propertyResults[0].isExcluded).toBe(true);
+    const short = await run(form({ ...daycare, daycareNumberDate: "2023-06-01", daycareDeemedReason: "no" }));
+    expect(short.excl.propertyResults[0].failReasons).toEqual([E.DAYCARE_PERIOD_SHORT]);
+  });
+});

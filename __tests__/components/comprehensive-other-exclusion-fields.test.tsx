@@ -79,3 +79,25 @@ describe("등록문화유산 8호 · 노인복지주택 12호", () => {
     expect(has("comprehensive-senior-installer")).toBe(true);
   });
 });
+
+describe("어린이집용 주택 (§4①4호 · ③)", () => {
+  it("구분(가목/나목)·세대원 인가·운영·고유번호 부여일 칸이 있고 옛 칸(인가증·실사용 토글)은 없다", () => {
+    renderType({ exclusionType: "daycare_housing" });
+    for (const id of ["comprehensive-daycare-kind", "comprehensive-daycare-household", "comprehensive-daycare-operating", "comprehensive-daycare-number-date"]) {
+      expect(has(id), id).toBe(true);
+    }
+    expect(screen.queryByText("가정어린이집 인가증 보유")).toBeNull();
+  });
+  it("구분 칸은 2022년분부터 — 2021년분에는 묻지 않는다", () => {
+    setYear("2021");
+    renderType({ exclusionType: "daycare_housing" });
+    expect(has("comprehensive-daycare-kind")).toBe(false);
+  });
+  it("충족 간주 사유 칸은 5년이 안 찼을 때만 — 2023.6.1. 부여(2025년분)는 보이고 2015.6.1. 부여는 안 보인다", () => {
+    renderType({ exclusionType: "daycare_housing", daycareNumberDate: "2023-06-01" });
+    expect(has("comprehensive-daycare-deemed")).toBe(true);
+    cleanup();
+    renderType({ exclusionType: "daycare_housing", daycareNumberDate: "2015-06-01" });
+    expect(has("comprehensive-daycare-deemed")).toBe(false);
+  });
+});

@@ -136,9 +136,17 @@ export interface OtherExclusionInput {
   /** 2021~2022 과세기준일 · 건축허가자 — 주택법 §54에 따라 공급하지 않은 주택으로서 타인 거주 1년 이상(true면 제외) */
   unsoldOccupiedOver1yNotSupplied?: boolean;
 
-  // ── 가정어린이집 (시행령 §4①4호) ──
-  hasDaycarePermit?: boolean;      // 인가증 보유 여부
-  isActuallyUsedAsDaycare?: boolean; // 실제 사용 여부
+  // ── 어린이집용 주택 (시행령 §4①4호 · ③) — 값이 없으면 「모름」(불성립 + 확인 필요) ──
+  /** 2022.2.15. 이후: 가목 인가받은 국공립 외 어린이집 / 나목 운영을 위탁받은 국공립어린이집. 2021은 가정어린이집(인가)뿐이라 묻지 않는다 */
+  daycareKind?: "licensed_non_public" | "entrusted_public";
+  /** 세대원이 인가를 받았거나 운영을 위탁받았는가 */
+  daycareHouseholdOperated?: boolean;
+  /** 과세기준일 현재 어린이집으로 운영 중인가 */
+  daycareOperatingNow?: boolean;
+  /** 사업자 고유번호 부여일(어린이집끼리 상호 전환하면 전환 전 부여일) — 이날부터 과세기준일 현재 5년 이상 계속 운영 */
+  daycareNumberDate?: Date;
+  /** ③ 의무운영기간 충족 간주 사유(소유자·운영 세대원 사망 / 공익사업 수용 / 천재지변 등 부득이한 사유)가 있는가 — 5년이 안 찼을 때만 묻는다 */
+  daycareDeemedReason?: boolean;
 
   // ── 사원용 주택 (시행령 §4①1호) ──
   isProvidedToEmployee?: boolean;  // 과세기준일 현재 종업원에게 무상·저가 제공 여부
