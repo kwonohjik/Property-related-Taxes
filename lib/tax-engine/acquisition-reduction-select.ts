@@ -170,7 +170,6 @@ export function selectAcquisitionReduction(args: {
     reductionRate: bestReduction.reductionRate,
     eligibleAreaShare: bestReduction.eligibleAreaShare,
     fixedDeductionCap: bestReduction.fixedDeductionCap,
-    acquisitionDate: args.acquisitionDate,
     localEducationTax: additional.localEducationTax,
     propertyType: input.propertyType,
     areaSqm: input.areaSqm,
