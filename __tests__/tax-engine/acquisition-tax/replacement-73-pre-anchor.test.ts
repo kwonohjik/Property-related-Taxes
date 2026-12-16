@@ -56,8 +56,11 @@ describe("Pre-Do anchor", () => {
     expect(r.reductionAmount).toBe(36_000_000);
     expect(r.localEducationTaxReduction).toBe(1_200_000);
     expect(r.ruralSpecialTaxReduction).toBe(3_000_000);
-    // 계획서 §8 #12는 합계를 25,600,000으로 적었으나 67,000,000 − 36,000,000 − 1,200,000 − 3,000,000 = 26,800,000 (계획서 산술 오기)
+    // 67,000,000 − 36,000,000 − 1,200,000 − 3,000,000 = 26,800,000 (계획서 §8 #12 정정분)
     expect(r.totalTaxAfterReduction).toBe(26_800_000);
     expect(r.replacementDetail?.warnings.join(" ")).toContain("중과세율이 함께 걸려");
+    // V-3 해소: 영 §28의2·§28의4에 수용 대체취득 주택 제외 규정 없음 — 중과가 걸린 주택에만 안내
+    expect(r.replacementDetail?.warnings.join(" ")).toContain("§28의4(주택 수 산정)에는 수용 대체취득 주택을 빼는 규정이 없어");
+    expect(replBuy(500_000_000, 300_000_000, D).replacementDetail?.warnings.join(" ")).not.toContain("§28의4");
   });
 });

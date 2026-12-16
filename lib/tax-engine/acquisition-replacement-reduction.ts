@@ -179,7 +179,7 @@ export function assessReplacementReduction(args: ReplacementArgs): ReplacementDe
   if (args.propertyType === "housing" && input.replacementIsSelfFarmer === true) {
     warnings.push("자경농민이 농지 경작을 위해 총 보상금액의 100분의 50 미만으로 취득하는 주택은 §73①2호가 농지의 지역 기준을 쓰도록 정하지만, 이 계산기는 농지 외 부동산(1호) 지역으로 판정했습니다(확인 필요).");
   }
-  if (args.propertyType === "housing") warnings.push("수용 대체취득 주택의 주택 수·중과 배제 규정 여부는 확인하지 못했습니다(확인 필요).");
+  if (args.propertyType === "housing" && args.isSurcharged) warnings.push("지방세법 시행령 §28의2(중과 제외 주택)·§28의4(주택 수 산정)에는 수용 대체취득 주택을 빼는 규정이 없어 중과 판정은 일반 주택과 같습니다.");
 
   return {
     isEligible: true, path: "replacement", amount, excess, excessTax, excessMethod: method, usableCompensation: usable, deadline,
