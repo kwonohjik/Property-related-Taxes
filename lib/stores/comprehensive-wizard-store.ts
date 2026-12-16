@@ -222,7 +222,7 @@ export interface ComprehensiveFormData {
   landSeparateParcels: LandParcelForm[];
   landAggregatePriorMode: LandPriorMode; // 기본 "none"
   landSeparatePriorMode: LandPriorMode;
-  landSeparatePreviousYearTotalTax: string; // 별도합산 직전연도 총세액 직접입력 (direct 서브모드)
+  landSeparatePreviousYearTotalTax: string; // 별도합산 직전연도 총세액 직접입력 (필지 direct 서브모드 · 합계 입력 모드 공용)
 
   // ── 주택 세부담 상한 (직전 공시가격 단일 입력원 — 2단계 통합) ──
   /** 세부담 상한 모드 — "none"(적용 안 함, 기본) | "auto"(직전 공시가격 자동계산).

@@ -407,8 +407,10 @@ export async function callComprehensiveApi(
             propertyTaxAmount: parseAmount(l.propertyTaxAmount),
           }))
       : undefined;
+  // 직전 총세액 직접입력: 필지 모드는 direct 서브모드일 때만, 합계 입력 모드는 「전년도 세액」 칸(종합합산 landAggregate와 같은 방식)
   const landSeparatePreviousYearTotalTax =
-    sepParcelsMode && formData.landSeparatePriorMode === "direct" && formData.landSeparatePreviousYearTotalTax
+    (sepParcelsMode ? formData.landSeparatePriorMode === "direct" : landSeparate !== undefined) &&
+    formData.landSeparatePreviousYearTotalTax
       ? parseAmount(formData.landSeparatePreviousYearTotalTax) || undefined
       : undefined;
 

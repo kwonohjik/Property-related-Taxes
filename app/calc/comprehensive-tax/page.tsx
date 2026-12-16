@@ -425,6 +425,13 @@ function Step4Land() {
             >
               + 토지 추가
             </button>
+            <CurrencyInput
+              label="전년도 세액 (원, 선택)"
+              value={formData.landSeparatePreviousYearTotalTax}
+              onChange={(v) => updateFormData({ landSeparatePreviousYearTotalTax: v })}
+              placeholder="0"
+              hint="올해 보유 토지를 직전연도 세법으로 다시 계산한 재산세·종합부동산세 본세 합계 — 직전연도 고지서 금액 아님(탄력세율·세부담 상한 적용 전, 시행령 §7②). 미입력 시 상한(§15② 150%) 생략"
+            />
         </div>
         )}
       </ToggleCard>
