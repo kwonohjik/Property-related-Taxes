@@ -49,7 +49,9 @@ export {
   validateMultiFamily,
   validateSection8para4Requirements,
   validateOneHouseConsistency,
+  validateBlankHouseRows,
 } from "./comprehensive-validate";
+import { isBlankHouseRow } from "./comprehensive-validate";
 
 
 /**
@@ -198,8 +200,14 @@ export function toRegistrationType(exclusionType: string): string {
 }
 
 export async function callComprehensiveApi(
-  formData: ComprehensiveFormData,
+  inputFormData: ComprehensiveFormData,
 ): Promise<ComprehensiveTaxResult> {
+  // 주택 칸이 모두 비면(공시가격 미입력) 주택 0채로 보낸다 — 토지만 계산하는 흐름에서 처음부터 있던 빈 칸이
+  // 0원 주택 1채로 엔진에 가지 않게. 일부만 빈 경우는 ⑧ validateBlankHouseRows가 막는다(Zod는 0원 거부).
+  const formData =
+    inputFormData.properties.length > 0 && inputFormData.properties.every(isBlankHouseRow)
+      ? { ...inputFormData, properties: [] }
+      : inputFormData;
 
   // ④ 법인 여부 파생 — 법인은 §8④ 의제 미적용 (3중 패턴: 엔진 1차·API strip 2차)
   const taxpayerType = formData.taxpayerType ?? "individual";

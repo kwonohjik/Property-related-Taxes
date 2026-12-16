@@ -125,7 +125,8 @@ export const comprehensivePropertySchema = z
     assessedValue: z
       .number()
       .int({ message: "공시가격은 원 단위 정수여야 합니다." })
-      .nonnegative({ message: "공시가격은 0원 이상이어야 합니다." }),
+      // 0원 = 입력하지 않은 주택 칸 — 세율 주택 수에 들어가지 않게 막는다(⑧ validateBlankHouseRows와 동기화)
+      .positive({ message: "주택 공시가격을 입력하세요 — 비어 있는 주택도 주택 수에 들어가 세율이 달라집니다." }),
 
     /** 전용면적 (㎡, 합산배제 판정 시 필요) */
     area: z

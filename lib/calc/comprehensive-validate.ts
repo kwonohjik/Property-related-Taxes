@@ -197,6 +197,23 @@ export function validateSection8para4Requirements(formData: ComprehensiveFormDat
   return null;
 }
 
+/** 공시가격을 넣지 않은(0원) 주택 칸 — 화면이 처음부터 두는 빈 칸·추가만 하고 비운 칸. */
+export function isBlankHouseRow(p: { assessedValue: string }): boolean {
+  return parseAmount(p.assessedValue) <= 0;
+}
+
+/**
+ * 빈 주택 칸 (⑧ — Zod assessedValue 양수와 동기화). 모든 칸이 비면 API가 주택 0채로 보내므로 통과(토지만 계산하는 흐름).
+ * 일부만 비면 그 칸이 공시가격 0원 주택 1채로 세율 주택 수에 들어가 세율이 바뀌므로(2채 → 3주택 이상) 막는다.
+ */
+export function validateBlankHouseRows(formData: ComprehensiveFormData): string | null {
+  if (formData.properties.every(isBlankHouseRow)) return null;
+  const i = formData.properties.findIndex(isBlankHouseRow);
+  return i < 0
+    ? null
+    : `${i + 1}번째 주택의 공시가격을 입력하거나 그 주택을 삭제하세요 — 비어 있는 주택도 주택 수에 들어가 세율이 달라집니다.`;
+}
+
 export function validateOneHouseConsistency(formData: ComprehensiveFormData): string | null {
   const isCorporate = (formData.taxpayerType ?? "individual") !== "individual";
   if (isCorporate) return null;

@@ -20,6 +20,7 @@ import { StepIndicator } from "@/components/calc/StepIndicator";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { callComprehensiveApi, validateLandParcels, validateAppurtenantSplit, validateMultiFamily, validatePriorAssessedValue, validateOneHouseConsistency, deriveCorporateClass } from "@/lib/calc/comprehensive-api";
 import { validateSection8para4Requirements } from "@/lib/calc/comprehensive-api";
+import { validateBlankHouseRows } from "@/lib/calc/comprehensive-api";
 import { validateHousingTransitionalCap, isHousingTransitionalCapYear } from "@/lib/calc/comprehensive-housing-transitional-cap";
 import { isPriorOneHouseSpecialRateYear } from "@/lib/calc/comprehensive-prior-special-rate";
 import { PROPERTY, PROPERTY_CONST } from "@/lib/tax-engine/legal-codes";
@@ -505,6 +506,12 @@ export default function ComprehensiveTaxPage() {
 
     // 2단계(주택 목록) → 다음: 세부담상한 auto 모드 직전공시 전 주택 필수 (⑧ — 혼재 침묵누락 차단)
     if (currentStep === 1) {
+      // 빈 주택 칸 (⑧ — 일부만 비면 0원 주택이 주택 수에 들어감. 다른 검증의 「N채」 안내보다 먼저)
+      const blankHouseError = validateBlankHouseRows(formData);
+      if (blankHouseError) {
+        setError(blankHouseError);
+        return;
+      }
       // 1세대1주택자 토글 ↔ 일반주택 수 정합성 (⑧ — 토글 ON + 일반 2채 시 12억 과도공제 차단)
       const oneHouseError = validateOneHouseConsistency(formData);
       if (oneHouseError) {
@@ -549,6 +556,13 @@ export default function ComprehensiveTaxPage() {
         setError("법인 세부 유형의 요건 충족 여부를 선택해주세요 (시행령 §4의4).");
         return;
       }
+    }
+
+    // 빈 주택 칸 재검증 (⑧ — 1단계 이후 주택을 추가·비운 경로 방어)
+    const blankHouseRowsError = validateBlankHouseRows(formData);
+    if (blankHouseRowsError) {
+      setError(blankHouseRowsError);
+      return;
     }
 
     // 1세대1주택자 토글 ↔ 일반주택 수 정합성 재검증 (⑧ — 1단계 토글을 나중에 켠 경로 방어)
