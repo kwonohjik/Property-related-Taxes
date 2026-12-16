@@ -513,7 +513,8 @@ export function calculateComprehensiveTax(
           capRate,
         );
 
-  if (prevTotalForCap === undefined && corporateClass !== "corporate_special") {
+  // 주택분 납세의무가 없으면(기본공제 이하·주택 0채) 세부담 상한은 의미가 없어 안내하지 않는다
+  if (isSubjectToHousingTax && prevTotalForCap === undefined && corporateClass !== "corporate_special") {
     warnings.push(
       "세부담 상한(§10)을 계산하려면 「직전 공시가격으로 자동 계산」을 선택하고 각 주택의 직전연도 공시가격을 입력하세요 — 직전연도 고지서 금액이 아니라 직전연도 세법으로 다시 계산한 상당액이 기준입니다(시행령 §5②).",
     );
@@ -590,7 +591,7 @@ export function calculateComprehensiveTax(
       isExcluded: exclusionMap.get(p.propertyId)?.isExcluded ?? false,
     }));
     warnings.push(...jointOwnershipWarnings(houses, input.assessmentYear));
-  } else if (!isCorporate) {
+  } else if (!isCorporate && input.properties.length > 0) {
     warnings.push(
       "본 계산은 개인 단독명의 기준입니다. 부부 공동명의 1주택이면 1단계에서 §10의2 특례 신청 여부를 선택할 수 있습니다.",
     );
