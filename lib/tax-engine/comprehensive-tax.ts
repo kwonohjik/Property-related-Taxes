@@ -371,9 +371,17 @@ export function calculateComprehensiveTax(
   // 1세대1주택자 취급 여부 (기본공제 §8①1호 + 세액공제 §9⑤~⑨ 공통 게이트)
   const oneHouseTreatment =
     !isCorporate && (input.isOneHouseOwner || isJointApplied || isSection8para4Applied);
-  // §8④ 특례주택 공시 합산 (§9⑦⑨ 안분 분자 = includedAssessedValue − 이 값)
+  // §8④ 특례주택 공시 합산 (§9⑦⑨ 안분 분자 = effectiveIncludedAssessedValue − 이 값)
+  //   과세표준과 같은 기준 — 지분·감면(법 §6③)·부속토지 안분 반영 공시가격 (집행기준 9-0-3·9-0-4)
   const excludedAssessedValueS84 = s84Properties.reduce(
-    (s, p) => s + p.assessedValue,
+    (s, p) =>
+      s +
+      applyEffectiveFactor(
+        p.assessedValue,
+        p.reductionRate,
+        p.ownershipRatio,
+        toAppurtenantFraction(p.appurtenantSplit),
+      ),
     0,
   );
   // 세율 주택 수 (령 §4의3③3호): 나목(상속) 무전제 제외 · 라마목(2·4호) 의제 성립 시 제외
@@ -556,8 +564,8 @@ export function calculateComprehensiveTax(
     const apportionment =
       isSection8para4Applied && excludedAssessedValueS84 > 0
         ? {
-            mainHouseAssessedValue: includedAssessedValue - excludedAssessedValueS84,
-            totalAssessedValue: includedAssessedValue,
+            mainHouseAssessedValue: effectiveIncludedAssessedValue - excludedAssessedValueS84,
+            totalAssessedValue: effectiveIncludedAssessedValue,
           }
         : undefined;
     oneHouseDeduction = applyOneHouseDeduction(
@@ -575,7 +583,7 @@ export function calculateComprehensiveTax(
       appliedTypes: Array.from(
         new Set(s84Properties.map((p) => p.section8para4Type ?? "none")),
       ),
-      mainHouseAssessedValue: includedAssessedValue - excludedAssessedValueS84,
+      mainHouseAssessedValue: effectiveIncludedAssessedValue - excludedAssessedValueS84,
       excludedAssessedValue: excludedAssessedValueS84,
     };
   }

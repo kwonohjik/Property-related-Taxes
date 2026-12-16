@@ -314,7 +314,7 @@ function Step4Land() {
               }
               placeholder="0"
               required
-              hint="재산세 고지서의 부과세액"
+              hint="재산세 본세 합계 (도시지역분·지방교육세 제외, 세부담 상한 적용 후)"
             />
             <CurrencyInput
               label="전년도 세액 (원, 선택)"
@@ -378,6 +378,7 @@ function Step4Land() {
                   onChange={(v) => updateSeparateLand(land.id, { propertyTaxAmount: v })}
                   placeholder="0"
                   required
+                  hint="재산세 본세 (도시지역분·지방교육세 제외, 세부담 상한 적용 후)"
                 />
               </div>
             ))}

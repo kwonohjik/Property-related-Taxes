@@ -323,10 +323,10 @@ export function PropertyCardEditor({
             onChange={(v) => onUpdate({ propertyTaxAmount: v })}
             hideUnit
           />
-          <p className="text-xs text-muted-foreground">
-            재산세 고지서의 부과세액을 입력하면 비율 안분 공제(ⓐ)에 그대로 사용됩니다. 다가구주택
-            구별 합산액, 세부담 상한·감면이 적용된 실부과액에 사용. 비워두면 공시가격으로 자동
-            계산됩니다.
+          <p className="text-xs text-muted-foreground" data-testid="comprehensive-property-tax-amount-hint">
+            재산세 본세만 입력하세요(도시지역분·지방교육세 제외, 탄력세율·세부담 상한·감면 적용 후).
+            고지서 합계액을 넣으면 공제가 커집니다. 다가구주택은 구별 합산액. 입력값은 비율 안분
+            공제(ⓐ)에 그대로 쓰이고, 비워두면 공시가격으로 자동 계산됩니다.
           </p>
         </div>
       </SectionCard>
