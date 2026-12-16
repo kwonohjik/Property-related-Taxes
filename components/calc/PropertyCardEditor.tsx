@@ -21,6 +21,8 @@ import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { RateCountExclusionCard } from "@/components/calc/comprehensive/RateCountExclusionCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { COMPREHENSIVE } from "@/lib/tax-engine/legal-codes/comprehensive";
+import { PROPERTY_CONST } from "@/lib/tax-engine/legal-codes";
+import { housingTransitionalCapInputApplies } from "@/lib/calc/comprehensive-housing-transitional-cap";
 import { DateInput } from "@/components/ui/date-input";
 import { DecimalInput, parseDecimal } from "@/components/calc/inputs/DecimalInput";
 import { ReferenceSiteLinks, REFERENCE_SITES } from "@/components/calc/inputs/ReferenceSiteLink";
@@ -103,6 +105,20 @@ export function PropertyCardEditor({
     const y = parseInt(referenceDate?.slice(0, 4) ?? "", 10);
     return Number.isFinite(y) ? `${y - 1}-06-01` : undefined;
   })();
+
+  // 주택 세부담상한 경과조치(2024~2028) — 직전 연도 재산세 칸 노출 술어 (④ API 변환·⑧ validate와 같은 leaf)
+  const assessmentYearNum = parseInt(referenceDate?.slice(0, 4) ?? "", 10);
+  const showTransitionalCap =
+    Number.isFinite(assessmentYearNum) &&
+    housingTransitionalCapInputApplies({
+      assessmentYear: assessmentYearNum,
+      propertyTaxAmount: property.propertyTaxAmount,
+    });
+  // 직전 공시 칸 hint — 재산세 §122 상한(구법)은 2024 귀속부터 직전 공시로 계산하지 않는다(재산세 경과조치는 아래 「직전 연도 재산세」 칸)
+  const priorCapHint =
+    Number.isFinite(assessmentYearNum) && assessmentYearNum >= PROPERTY_CONST.HOUSING_TAX_CAP_ABOLISHED_YEAR
+      ? "종부세 세부담 상한(150%)의 직전연도 상당액 계산용"
+      : "종부세 세부담 상한(150%)·재산세 세부담 상한 계산용";
 
   const addressValue: AddressValue = {
     road: property.road,
@@ -270,7 +286,7 @@ export function PropertyCardEditor({
             label="직전연도 공시가격"
             hideLabel
             required
-            hint="직전연도 6월 1일 기준 — 종부세 세부담 상한(150%)·재산세 세부담 상한 계산용. 합산배제로 판정된 주택은 계산에서 빠집니다. 같은 지번으로 직전연도가 조회됩니다."
+            hint={`직전연도 6월 1일 기준 — ${priorCapHint}. 합산배제로 판정된 주택은 계산에서 빠집니다. 같은 지번으로 직전연도가 조회됩니다.`}
           />
         </SectionCard>
       )}
@@ -334,6 +350,7 @@ export function PropertyCardEditor({
             value={property.propertyTaxAmount}
             onChange={(v) => onUpdate({ propertyTaxAmount: v })}
             hideUnit
+            data-testid="comprehensive-property-tax-amount-input"
           />
           <p className="text-xs text-muted-foreground" data-testid="comprehensive-property-tax-amount-hint">
             재산세 본세만 입력하세요(도시지역분·지방교육세 제외, 탄력세율·세부담 상한·감면 적용 후).
@@ -341,6 +358,32 @@ export function PropertyCardEditor({
             공제(ⓐ)에 그대로 쓰이고, 비워두면 공시가격으로 자동 계산됩니다.
           </p>
         </div>
+
+        {/* 주택 세부담상한 경과조치 — 직전 연도 고지서 재산세(본세). 직접입력이 없는 주택만(직접입력 금액엔 이미 반영됨).
+            0원 입력 가능(= 직전 과세 없음) — 빈칸과 구분되므로 blank→0 변환 금지 */}
+        {showTransitionalCap && (
+          <div className="space-y-1.5" data-testid="comprehensive-transitional-cap-field">
+            <label className="block text-sm font-medium">
+              직전 연도 재산세 (본세){" "}
+              <span className="font-normal text-muted-foreground text-xs">선택</span>
+            </label>
+            <CurrencyInput
+              label="직전 연도 재산세(본세)"
+              hideLabel
+              value={property.previousYearHousingBaseTax}
+              onChange={(v) => onUpdate({ previousYearHousingBaseTax: v })}
+              hideUnit
+              data-testid="comprehensive-transitional-cap-input"
+            />
+            <p className="text-xs text-muted-foreground" data-testid="comprehensive-transitional-cap-hint">
+              2024년 1월 1일 전에 재산세가 과세된 주택만 입력합니다. 2024년 6월 1일 이후 처음 과세된 신축주택은
+              0원을 입력합니다. 직전 연도 고지서의 재산세 본세(도시지역분·지방교육세 제외, 감면·지분 적용 후)를
+              넣으면 재산세 부과세액에 종전 지방세법 §122 세부담상한({COMPREHENSIVE.TAX_CAP_HOUSING_TRANSITIONAL}①)을
+              적용합니다{isCorporate ? ` — 법인 소유 주택은 직전 연도 재산세의 ${PROPERTY_CONST.HOUSING_TAX_CAP_PCT_CORPORATE}%` : ""}.
+              비워두면 이 상한을 적용하지 않고 계산합니다.
+            </p>
+          </div>
+        )}
       </SectionCard>
 
       {/* ▸ 고급 옵션 (접이식) */}

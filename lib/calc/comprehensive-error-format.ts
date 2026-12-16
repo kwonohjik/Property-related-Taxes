@@ -46,6 +46,7 @@ const FIELD_LABEL: Record<string, string> = {
   ownershipRatio: "공유지분율",
   propertyTaxAmount: "재산세 부과세액",
   priorAssessedValue: "직전연도 공시가격(세부담상한)",
+  previousYearHousingBaseTax: "직전 연도 재산세(본세)",
   floorUnits: "다가구 층별 면적",
   newHouseAcquisitionDate: "신규주택 취득일",
   inheritanceOpenDate: "상속개시일",

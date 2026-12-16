@@ -19,6 +19,7 @@ import { getHousingStandardRateBracket } from "@/lib/tax-engine/property-tax";
 import { applyEffectiveFactor } from "@/lib/tax-engine/comprehensive-tax-helpers";
 import { won, eok, pct, StepLine, Bullet, GaNaDaLine } from "./payable-calc-helpers";
 import { PriorYearBreakdown } from "./PriorYearBreakdown";
+import { TransitionalCapRows } from "./TransitionalCapRows";
 import { expandToggleClass, expandToggleLabel } from "../shared/ExpandToggleButton";
 import { Frac } from "../shared/FormulaParts";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
@@ -204,6 +205,8 @@ function Step2({
   const apOwnLand = (apProp?.appurtenantOwnedPart ?? "land") === "land";
   const apNum = apOwnLand ? apLand : apBldg;
   const hasAppurtenant = !!apProp?.appurtenantSplitEnabled && apTotal > 0 && apNum > 0;
+  // 사례6(건물·부속토지 분리)은 첫 주택만 이 분기로 그린다 — 경과조치 echo도 첫 과세 주택 것
+  const appurtenantTc = curIncludedProps[0]?.housingTransitionalCap;
   // 사례7·8·9: 재산세 부과세액 직접입력 시 ⓐ는 고지서 실부과액 합계 — 자동계산 산식 대신 직접입력 표시
   const hasManualPropertyTax =
     properties?.some((p) => p.propertyTaxAmount && parseAmount(p.propertyTaxAmount) > 0) ?? false;
@@ -260,9 +263,18 @@ function Step2({
               </Bullet>
             </>
           )}
-          <Bullet indent={2}>
-            부과된 재산세액 : {won(p100AfterCap)} × ({apOwnLand ? "토지" : "건물"} 시가표준액 {eok(apNum)} / 전체 {eok(apTotal)}) = {won(c.totalPropertyTax)}
-          </Bullet>
+          {appurtenantTc ? (
+            <>
+              <Bullet indent={2}>
+                세부담 상한 적용 전 재산세 : {won(p100AfterCap)} × ({apOwnLand ? "토지" : "건물"} 시가표준액 {eok(apNum)} / 전체 {eok(apTotal)}) = {won(appurtenantTc.calculatedTax)}
+              </Bullet>
+              <TransitionalCapRows tc={appurtenantTc} indent={2} />
+            </>
+          ) : (
+            <Bullet indent={2}>
+              부과된 재산세액 : {won(p100AfterCap)} × ({apOwnLand ? "토지" : "건물"} 시가표준액 {eok(apNum)} / 전체 {eok(apTotal)}) = {won(c.totalPropertyTax)}
+            </Bullet>
+          )}
         </>
       ) : (
         <>
@@ -271,6 +283,7 @@ function Step2({
             const tb = Math.floor((p.assessedValue * Math.round(fmr * 100)) / 100);
             const b = getHousingStandardRateBracket(tb);
             const cap = p.housingTaxCapDetail;
+            const tc = p.housingTransitionalCap; // 2024~2028 경과조치 echo (없으면 undefined)
             const std = cap?.standardTax ?? Math.max(Math.floor(tb * b.rate) - b.deduction, 0);
             const hasRed = (p.reductionRate ?? 0) > 0;
             const hasRatio = (p.ownershipRatio ?? 1) < 1;
@@ -297,7 +310,19 @@ function Step2({
                     </Bullet>
                   </>
                 )}
-                {hasFactor ? (
+                {tc ? (
+                  <>
+                    {/* 경과조치 적용 주택 — 감면·지분을 먼저 곱한 값에 상한을 적용한다(직전 본세가 감면·지분 후 고지액이므로) */}
+                    {hasFactor && (
+                      <Bullet indent={lv}>
+                        세부담 상한 적용 전 재산세(감면·지분 적용 후) : {won(beforeFactor)}
+                        {hasRed && ` × (1−${pct(p.reductionRate ?? 0)})`}
+                        {hasRatio && ` × ${pct(p.ownershipRatio ?? 1)}(지분)`} = {won(tc.calculatedTax)}
+                      </Bullet>
+                    )}
+                    <TransitionalCapRows tc={tc} indent={lv} />
+                  </>
+                ) : hasFactor ? (
                   <Bullet indent={lv}>
                     부과된 재산세액 : {won(beforeFactor)}
                     {hasRed && ` × (1−${pct(p.reductionRate ?? 0)})`}
@@ -316,10 +341,13 @@ function Step2({
               × {capPct}% = {won(capLimit)}
             </Bullet>
           )}
-          <Bullet indent={2}>
-            부과된 재산세액{curMultiHouse ? " 합계" : ""} : {won(c.totalPropertyTax)}
-            {showCapRow ? `[= ${won(c.propertyTaxBase)}과 ${won(capLimit)} 중 작은 금액]` : ""}
-          </Bullet>
+          {/* 경과조치 적용 1주택은 위 주택별 행의 「부과된 재산세액 [= … 중 작은 금액]」이 같은 값이라 합계 행을 생략(중복 방지) */}
+          {!(!curMultiHouse && curIncludedProps[0]?.housingTransitionalCap) && (
+            <Bullet indent={2}>
+              부과된 재산세액{curMultiHouse ? " 합계" : ""} : {won(c.totalPropertyTax)}
+              {showCapRow ? `[= ${won(c.propertyTaxBase)}과 ${won(capLimit)} 중 작은 금액]` : ""}
+            </Bullet>
+          )}
         </>
       )}
 

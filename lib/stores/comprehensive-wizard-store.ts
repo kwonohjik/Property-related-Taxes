@@ -138,6 +138,8 @@ export interface PropertyEntry {
   deemedNoConversionAfterCutoff: "" | "yes" | "no"; // 2020.2.11. 전부터 본인이 계속 임대(그 뒤 상속·취득·전환·폐업 없음)
   // ── 주택 세부담상한 (직전 공시가격 단일 입력원 — 모드가 표시 제어, 2단계 통합) ──
   priorAssessedValue: string;          // 직전연도 주택공시가격 (원, CurrencyInput 문자열)
+  // ── 주택 세부담상한 경과조치 (2024~2028 귀속 — 영 부칙 제35352호 제6조①) ──
+  previousYearHousingBaseTax: string;  // 직전 연도 고지서 주택 재산세 본세 (원). 빈 문자열=미입력(미적용+경고), "0"=직전 과세 없음(신축 등)
 }
 
 // ============================================================
@@ -305,6 +307,8 @@ function makeProperty(): PropertyEntry {
     deemedNoConversionAfterCutoff: "",
     // ② initial: 주택 세부담상한 (직전 공시가격 단일 입력원)
     priorAssessedValue: "",
+    // ② initial: 직전 연도 재산세 본세 — 빈 문자열 = 미입력
+    previousYearHousingBaseTax: "",
   };
 }
 
@@ -457,6 +461,8 @@ export function normalizeComprehensiveFormData(raw: ComprehensiveFormData): Comp
       deemedNoConversionAfterCutoff: p.deemedNoConversionAfterCutoff ?? "",
       // ③ normalize: 주택 세부담상한 (직전 공시가격 단일 입력원) — 구 세션 누락 시 기본값
       priorAssessedValue: p.priorAssessedValue ?? "",
+      // ③ normalize: 직전 연도 재산세 본세(경과조치) — 구 세션·옛 이력 누락 시 빈 문자열(미입력)
+      previousYearHousingBaseTax: p.previousYearHousingBaseTax ?? "",
       // ③ normalize: 읍·면 지역 여부 (existing_rental §3①3호 전용) — 구 세션 누락 시 false
       isEupMyeonArea: p.isEupMyeonArea ?? false,
       // ③ normalize: 30호 이상 여부 (§3①1·2·7·8호 공시가격 tier) — 구 세션 누락 시 false

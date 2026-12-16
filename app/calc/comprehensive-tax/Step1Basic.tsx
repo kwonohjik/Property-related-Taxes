@@ -33,6 +33,9 @@ import { JointOwnershipGuide } from "@/components/calc/comprehensive/JointOwners
 import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import { HouseholdScopeHint } from "@/components/calc/comprehensive/HouseholdScopeHint";
 import { HoldingPeriodHint } from "@/components/calc/comprehensive/HoldingPeriodHint";
+import { isHousingTransitionalCapYear } from "@/lib/calc/comprehensive-housing-transitional-cap";
+import { COMPREHENSIVE } from "@/lib/tax-engine/legal-codes/comprehensive";
+import { PROPERTY_CONST } from "@/lib/tax-engine/legal-codes";
 
 // ============================================================
 // 법인 세부 유형 (시행령 §4의4) — Select 옵션·조건 요건 라벨·도출 배지
@@ -95,7 +98,7 @@ const LEGACY_LISTED_CORP_BADGE = {
 // 연도별 세법 요약 힌트 카드
 // ============================================================
 
-function YearLawHintCard({ year }: { year: number }) {
+function YearLawHintCard({ year, isCorporate }: { year: number; isCorporate: boolean }) {
   const currentYear = new Date().getFullYear();
   const params = getComprehensiveParams(year);
   const hasMultiHouseCap = year < 2023;
@@ -136,6 +139,13 @@ function YearLawHintCard({ year }: { year: number }) {
           <p>
             세부담 상한: 전년도 세액의 150% (
             <LawArticleModal legalBasis="종합부동산세법 §10" label="§10" />)
+          </p>
+        )}
+        {isHousingTransitionalCapYear(year) && (
+          <p>
+            재산세: 2024.1.1. 전 과세 주택은 2028.12.31.까지 재산세에 종전 지방세법 §122 세부담상한 적용
+            {isCorporate ? ` — 법인 소유 주택은 ${PROPERTY_CONST.HOUSING_TAX_CAP_PCT_CORPORATE}%` : ""}{" "}
+            ({COMPREHENSIVE.TAX_CAP_HOUSING_TRANSITIONAL}①)
           </p>
         )}
       </div>
@@ -223,7 +233,7 @@ export function Step1Basic() {
               ) : undefined,
           }))}
         />
-        <YearLawHintCard year={selectedYear} />
+        <YearLawHintCard year={selectedYear} isCorporate={isCorporate} />
         <p className="text-xs text-muted-foreground">
           과세기준일: {formData.assessmentYear}-06-01 (
           <LawArticleModal legalBasis="종합부동산세법 §3" label="§3" />)
