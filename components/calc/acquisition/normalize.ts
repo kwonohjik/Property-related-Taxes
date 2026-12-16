@@ -283,6 +283,53 @@ export function normalizeAcquisitionForm(
       ? legacy.minTaxSameOwnerPriorTax
       : INITIAL_FORM.minTaxSameOwnerPriorTax,
 
+    // 토지수용 등 대체취득 감면 — 저장 문자열 그대로 보존. 이상값은 ⑧·엔진이 미입력·불성립으로 읽는다
+    isReplacementReduction: legacy.isReplacementReduction === true,
+    replacementPath: typeof legacy.replacementPath === "string"
+      ? (legacy.replacementPath as FormState["replacementPath"])
+      : INITIAL_FORM.replacementPath,
+    replacementStartKind: typeof legacy.replacementStartKind === "string"
+      ? (legacy.replacementStartKind as FormState["replacementStartKind"])
+      : INITIAL_FORM.replacementStartKind,
+    replacementRegion: typeof legacy.replacementRegion === "string"
+      ? (legacy.replacementRegion as FormState["replacementRegion"])
+      : INITIAL_FORM.replacementRegion,
+    replacementInDesignatedArea: typeof legacy.replacementInDesignatedArea === "string"
+      ? (legacy.replacementInDesignatedArea as FormState["replacementInDesignatedArea"])
+      : INITIAL_FORM.replacementInDesignatedArea,
+    replacementAbsentee: typeof legacy.replacementAbsentee === "string"
+      ? (legacy.replacementAbsentee as FormState["replacementAbsentee"])
+      : INITIAL_FORM.replacementAbsentee,
+    replacementPriceProven: typeof legacy.replacementPriceProven === "string"
+      ? (legacy.replacementPriceProven as FormState["replacementPriceProven"])
+      : INITIAL_FORM.replacementPriceProven,
+    replacementBasisKind: typeof legacy.replacementBasisKind === "string" && legacy.replacementBasisKind
+      ? (legacy.replacementBasisKind as FormState["replacementBasisKind"])
+      : INITIAL_FORM.replacementBasisKind,
+    replacementStartDate: typeof legacy.replacementStartDate === "string"
+      ? legacy.replacementStartDate
+      : INITIAL_FORM.replacementStartDate,
+    replacementCompensationTotal: typeof legacy.replacementCompensationTotal === "string"
+      ? legacy.replacementCompensationTotal
+      : INITIAL_FORM.replacementCompensationTotal,
+    replacementCompensationUsed: typeof legacy.replacementCompensationUsed === "string"
+      ? legacy.replacementCompensationUsed
+      : INITIAL_FORM.replacementCompensationUsed,
+    replacementBasisDate: typeof legacy.replacementBasisDate === "string"
+      ? legacy.replacementBasisDate
+      : INITIAL_FORM.replacementBasisDate,
+    replacementContractDate: typeof legacy.replacementContractDate === "string"
+      ? legacy.replacementContractDate
+      : INITIAL_FORM.replacementContractDate,
+    replacementPresaleDate: typeof legacy.replacementPresaleDate === "string"
+      ? legacy.replacementPresaleDate
+      : INITIAL_FORM.replacementPresaleDate,
+    replacementOldStandardValue: typeof legacy.replacementOldStandardValue === "string"
+      ? legacy.replacementOldStandardValue
+      : INITIAL_FORM.replacementOldStandardValue,
+    replacementIsPresale: legacy.replacementIsPresale === true,
+    replacementIsSelfFarmer: legacy.replacementIsSelfFarmer === true,
+
     // 행 단위 기본값 보강 — 이후 추가된 칸(contractDate·otherTiedHeirResides 등)이 없는 저장본도
     // 폼 계약(모든 칸 존재)을 지키게 한다.
     ownedHouses: Array.isArray(legacy.ownedHouses)

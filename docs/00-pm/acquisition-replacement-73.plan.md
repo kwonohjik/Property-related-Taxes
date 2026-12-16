@@ -1,6 +1,6 @@
 # 취득세 토지수용 등 대체취득 감면 — 지특법 §73 계획서
 
-> 상태: **PR-A 구현 완료(엔진+API · 2026-12-17) — PR-B(UI) 대기** · 「1,2,3,5 : 권고안으로 하고, 4는 공매 경매 교환 모두 포함」
+> 상태: **PR-A 구현 완료(엔진+API · 2026-12-17) · PR-B(UI) 구현 완료(2026-12-17) — Check(sync-checker·갭) 대기** · 「1,2,3,5 : 권고안으로 하고, 4는 공매 경매 교환 모두 포함」
 > 설계: 엔진(`acquisition-tax-senior`)·UI(`acquisition-tax-ui-senior`) 병렬 Plan 보고를 합쳤다. 법령·부칙·해석례는 KoreanLaw MCP로 직접 조회했다. 엔진 baseline 수치는 throwaway probe(`acquisition-tax.ts` 실행)로 실측했다.
 > 산출물: 통합 계획서 1개(케이스 매트릭스 + 설계 + 테스트 계획) · PR 2개(엔진+API → UI) — §31의3 계획서(`acquisition-private-rental-31-3.plan.md`)와 같은 구조
 
@@ -203,5 +203,6 @@
 ## 11. 진행
 
 1. ✅ PR-A 엔진+API: 법령 상수·manifest(`npm run verify:legal`) → Pre-Do anchor 4건(#1·#3·#8·#12) → era·서브엔진·select·surtax → Zod ⑨⑫ → 케이스 매트릭스 anchor(`__tests__/tax-engine/acquisition-tax/replacement-73-*.test.ts`).
-2. PR-B UI: ①~⑧ · 카드 · 결과 카드 · 컴포넌트 테스트(`.test.tsx`) · E2E 3건(`e2e/acquisition-replacement-73.spec.ts` — 매매 주택 초과액 / 보상금 ≥ 가액 전액 면제 / 증여 전환 시 body에서 빠짐, Network body 확인) · 브라우저 수동 확인.
+2. ✅ PR-B UI: ①~⑧ · 카드 · 결과 카드 · 컴포넌트 테스트(`.test.tsx`) · E2E 3건(`e2e/acquisition-replacement-73.spec.ts` — 매매 주택 초과액 / 보상금 ≥ 가액 전액 면제 / 증여 전환 시 body에서 빠짐, Network body 확인) · 브라우저 수동 확인.
+   - 구현 메모: 칸 술어 `lib/calc/acquisition-replacement-fields.ts` · ④ `lib/calc/acquisition-tax-api-replacement.ts`(body 조립 도중 취득일이 필요해 `acquisition-date-from-body.ts`로 body→취득일 변환을 분리 — 폼 body 재조립 순환 회피) · V-4 확인: `standardValue`는 Step1 물건 상세에 4종 모두 노출(주택·토지·농지 `StandardPriceInput`, 건물 `CurrencyInput`) → 카드는 같은 필드를 읽기 전용으로 보이고 ⑧이 비면 막는다.
 3. Check: `ui-engine-sync-checker`(14지점) · 계획 대비 갭 점검.

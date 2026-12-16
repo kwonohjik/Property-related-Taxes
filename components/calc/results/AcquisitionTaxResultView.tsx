@@ -30,6 +30,7 @@ import { DeemedAcquisitionResultCard } from "./acquisition/DeemedAcquisitionResu
 import { InstallmentResultCard } from "./acquisition/InstallmentResultCard";
 import { SelfCultivationDetailCard } from "./acquisition/SelfCultivationDetailCard";
 import { RentalReductionDetailCard } from "./acquisition/RentalReductionDetailCard";
+import { ReplacementReductionDetailCard } from "./acquisition/ReplacementReductionDetailCard";
 import { EXEMPTION_TYPE_LABELS } from "./acquisition/acquisition-result-labels";
 import { corpSurchargeTypeLabel } from "./acquisition/acquisition-result-labels";
 import { DisclaimerBanner } from "@/components/calc/shared/DisclaimerBanner";
@@ -637,6 +638,9 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
 
       {/* 민간임대사업자 감면 상세 */}
       {result.privateRentalDetail && <RentalReductionDetailCard detail={result.privateRentalDetail} />}
+
+      {/* 토지수용 등 대체취득 감면 상세 */}
+      {result.replacementDetail && <ReplacementReductionDetailCard detail={result.replacementDetail} />}
       </PrintSection>
 
       {/* 실효 주택 수·검산·시뮬레이션 — 간주취득 시 숨김 */}
