@@ -37,13 +37,15 @@ test.describe("종합부동산세 법인 §9②", () => {
       test.setTimeout(60_000);
       await page.goto(PAGE);
 
-      // 기본값은 개인 — 1세대1주택 토글이 보여야 함
-      await expect(page.getByText(/1세대 1주택자/)).toBeVisible({ timeout: 10_000 });
+      // 기본값은 개인 — 1세대1주택 토글이 보여야 함.
+      // 토글 제목은 exact로 잡는다 — 토글 아래 혼인·합가 안내(시행령 §1의2) 본문에도 「1세대 1주택자」가 있다.
+      await expect(page.getByText("1세대 1주택자", { exact: true })).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByTestId("comprehensive-household-scope-hint")).toBeVisible();
 
       // [법인] 라디오 선택
       await page.getByRole("radio", { name: "법인" }).check();
 
-      // 1세대1주택 ToggleCard 숨김 확인
+      // 1세대1주택 ToggleCard·혼인·합가 안내 모두 숨김 확인 (정규식 — 안내 본문까지 0건이어야 한다)
       await expect(page.getByText(/1세대 1주택자/)).toHaveCount(0);
 
       // 법인 세부유형 Select(native) 노출 확인 — 9종 옵션
