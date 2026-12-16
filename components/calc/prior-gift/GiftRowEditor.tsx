@@ -534,6 +534,7 @@ export function GiftRowEditor({
           index={index}
           list={siblings && index < siblings.length ? siblings.map((g, i) => (i === index ? gift : g)) : [gift]}
           heirs={heirs ?? []}
+          deathDate={currentDeathDate}
           onNameChange={(name) => set({ manualDoneeName: name, ...computeTaxPatch({ ...gift, manualDoneeName: name }) })}
           onIsHeirChange={(v) => set({ isHeir: v, beneficiaryType: v ? "heir" : "legatee" })}
           onRelationChange={handleManualRelationChange}

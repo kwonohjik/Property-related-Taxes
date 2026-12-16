@@ -204,6 +204,12 @@ export interface HeirAllocationResult {
    * 결과 카드가 산식을 그대로 적을 수 있도록 노출한다(역산으로는 복구 불가). 0이면 생략 가능.
    */
   nonPayerNaturalGiftCredit: number;
+  /**
+   * 수증자를 고르지 않은 비상속인 사전증여 행(「상속인에게 증여」 끔) — 상속인별 열 없이 합계로만 배부한다(사용자 결정 2026-12-17).
+   * 과세표준은 간접배부 분자·산출세액 배부 분모에서 빼고(상증령 §3①2호), 공제(credit)는 `nonPayerNaturalGiftCredit`에 합쳐
+   * 배부대상 산출세액에서 뺀다 — 비납부 카드와 같은 산식. 그런 행이 없으면 undefined. inheritance-allocation-manual-non-heir.ts
+   */
+  manualNonHeirGifts?: ManualNonHeirGiftAllocation;
   /** 간접배부 분모 = grossEstateWithGifts − Σ(상속인·수유자 외 자 사전증여 가액) */
   indirectDistributionBase: number;
   /** 간접배부 분자 = taxBase − Σ직접배부 − corporateGiftTaxBase */
@@ -304,4 +310,23 @@ export interface ShareholderPaymentDetail {
   shareRatio: number;
   /** 부표 5 ⑪ 면제분 납부세액 */
   paymentAmount: number;
+}
+
+/** 수증자를 고르지 않은 비상속인 사전증여 행 합계 echo — 배부표 ⑥㉠·⑩a·⑩b·⑩c 합계에 더해 별도 행으로 보인다 */
+export interface ManualNonHeirGiftAllocation {
+  /** 행 수 */
+  count: number;
+  /** 증여재산가액 합 */
+  giftAmount: number;
+  /** 증여세 과세표준 합(제척기간 만료분 포함) — ⑥㉠ 직접배부와 같은 칸 */
+  giftTaxBase: number;
+  /** 증여세 산출세액 합(제척기간 만료분 포함) — ⑩a */
+  giftTax: number;
+  /** §28② 본문 한도 합(같은 수증자 묶음별) — ⑩b */
+  creditLimit: number;
+  /** 공제액 합 = Σ 묶음별 Min(증여세, 한도) — ⑩c · §28① 단서면 0 */
+  credit: number;
+  /** §28① 단서 전단 — 증여세 부과제척기간 만료로 공제에서 뺀 증여세·과세표준(giftTax·giftTaxBase에 포함, 있을 때만) */
+  timeBarredTax?: number;
+  timeBarredTaxBase?: number;
 }

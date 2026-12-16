@@ -14,8 +14,7 @@
  * 결정세액: normalizeInheritancePriorGifts → JSON 왕복 → ⑧ validateInheritanceTaxInput → ⑫ inheritanceTaxInputSchema →
  * calcInheritanceTax(토지, 상속인 배우자·자녀, 개시 2026-06-01).
  */
-import { MANUAL_MINOR_MISSING_MESSAGE } from "@/lib/calc/prior-gift-manual-row-rule";
-import { MANUAL_NAME_MISSING_MESSAGE } from "@/lib/calc/prior-gift-manual-row-rule";
+import { MANUAL_HEIR_WITHOUT_DONEE_MESSAGE } from "@/lib/calc/prior-gift-manual-row-rule";
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
 import { useState } from "react";
@@ -531,20 +530,13 @@ describe("[M-P] 수증자를 잃은 행 — 지우는 순간 auto 보정 · 그 
   const prune = (rows: PriorGift[], heirs: Heir[]) =>
     pruneOrphanHeirReferences({ ...I_INITIAL, heirs, priorGifts: rows } as unknown as IFormState).priorGifts as PriorGift[];
 
-  it("옛 저장분(표지 없음) 합산 자동값 35,000,000: 상속인 h1 삭제 순간 auto · 값 유지(토지 20억 36,684,700) · 다시 열면 안내 · 2.5억 → 단건 30,000,000", async () => {
+  it("옛 저장분(표지 없음) 합산 자동값 35,000,000: 상속인 h1 삭제 순간 auto · 값 유지 · 계산은 수증자 재선택까지 막힘 · 다시 열면 안내 · 2.5억 → 단건 30,000,000", async () => {
     const pruned = prune([r18, r20], [SPOUSE, CHILD2]);
     expect(pruned[1]).toMatchObject({ doneeId: undefined, giftTaxPaid: 35_000_000, priorGiftTaxSource: "auto" });
-    // 수증자를 잃은 행이 2개 — 같은 사람인지 알 수 없어 「수증자 이름」부터 요구하고(사용자 결정 2026-12-16 — 자동 추정 없음),
-    // 직계비속 행은 증여 당시 미성년 여부도 골라야 계산된다(자동 성년 없음)
-    expect(inhFinalTax(pruned, 20 * EOK, [SPOUSE, CHILD2])).toBe(`⑧ 사전증여 1: ${MANUAL_NAME_MISSING_MESSAGE}`);
-    const named = (a: string, b: string) => pruned.map((g, i) => ({ ...g, manualDoneeName: i ? b : a }));
-    expect(inhFinalTax(named("자녀", "자녀"), 20 * EOK, [SPOUSE, CHILD2])).toBe(`⑧ 사전증여 1: ${MANUAL_MINOR_MISSING_MESSAGE}`);
-    // 지운 자녀 h1은 1990년생 — 두 증여 모두 성년. 다른 이름이면 종전(행마다 단건) 값 그대로
-    const adult = (rows: PriorGift[]) => rows.map((g) => ({ ...g, doneeWasMinorAtGift: false }));
-    expect(inhFinalTax(adult(named("자녀1", "자녀2")), 20 * EOK, [SPOUSE, CHILD2])).toBe(36_684_700);
-    // 같은 이름 — 같은 수증자로 §53 한도를 통산한다(앞 회차가 5천만을 받아 뒤 회차 과세표준이 커져 §28 한도 분자가 커진다).
-    // 저장된 기납부 35,000,000은 수증자를 지우기 전 같은 수증자 합산으로 낸 값이라 같은 이름으로 묶어야 그 값과 맞는다
-    expect(inhFinalTax(adult(named("자녀", "자녀")), 20 * EOK, [SPOUSE, CHILD2])).toBe(32_010_000);
+    // 수증자를 잃은 행은 「상속인에게 증여」가 켜진 채 남는다 — 받은 상속인을 알 수 없어 수증자를 다시 고를 때까지 계산을 막는다
+    // (사용자 결정 2026-12-17). 종전 이름·미성년 질문과 이름별 통산 값(36,684,700 / 32,010,000)은 켠 수동 행이 없어져 닿지 않는다 —
+    // 이름 통산은 끈 행으로 __tests__/calc/prior-gift-manual-donee-name.anchor.test.ts가 본다.
+    expect(inhFinalTax(pruned, 20 * EOK, [SPOUSE, CHILD2])).toBe(`⑧ 사전증여 1: ${MANUAL_HEIR_WITHOUT_DONEE_MESSAGE}`);
     const on = vi.fn();
     render(<Harness heirs={[SPOUSE, CHILD2]} initial={pruned} onChange={on} />);
     const d = await open(1);

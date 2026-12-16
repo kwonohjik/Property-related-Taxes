@@ -113,9 +113,10 @@ export function HeirAllocationSummaryTable({
             className="mb-3 rounded-md bg-sky-100/70 dark:bg-sky-900/40 px-3 py-2 text-xs text-sky-800 dark:text-sky-200"
             data-testid="prior-gift-donee-missing-badge"
           >
-            ⓘ 사전증여 합계·증여세액공제(§28)는 <strong>과세가액·세액공제 합계에 이미 반영</strong>되었으나,
-            수증자(상속인)가 지정되지 않아 ②·⑩·⑫ <strong>인별 배부만 생략</strong>되었습니다.
-            사전증여 입력에서 수증자를 선택하면 인별 배부가 표시됩니다.
+            ⓘ 수증자를 고르지 않은 사전증여는 <strong>과세가액·세액공제 합계에 반영</strong>했지만 상속인 열(②)에는 나누지 않았습니다.
+            {result.heirAllocationResult?.manualNonHeirGifts &&
+              "상속인·수유자가 아닌 사람이 받은 증여는 상속인이 나눌 과세표준·세액에서 빼고 ⑥㉠·⑩ 합계 행에 따로 적었습니다. "}
+            상속인·수유자가 받은 증여라면 사전증여 입력에서 그 수증자를 고르세요.
           </div>
         );
       })()}

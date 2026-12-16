@@ -16,6 +16,7 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { MANUAL_HEIR_WITHOUT_DONEE_MESSAGE } from "@/lib/calc/prior-gift-manual-row-rule";
 import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
 import { FAMILY_BUSINESS_MULTI_DONEE_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
@@ -147,11 +148,17 @@ describe("막지 않는 짝", () => {
     expect(zodIssues(input(gifts))).toEqual([]);
   });
 
-  it("일반 사전증여 행 미선택(S6)은 이 규칙 밖", () => {
+  it("일반 사전증여 행 미선택(S6)은 이 규칙 밖 — 특례 문구가 아니라 켠 수동 행 차단(2026-12-17)만 걸린다", () => {
     // 수동 경로 직계비속 행은 증여 당시 미성년 여부가 필요하다(prior-gift-manual-row-rule.ts) — 이 테스트의 주제가 아니라 답을 넣는다
     const gifts = [sp("2020-06-01", 5 * EOK, 80_000_000, { specialTreatmentType: undefined, doneeWasMinorAtGift: false })];
-    expect(validateInheritanceTaxInput(input(gifts))).toBeNull();
-    expect(doneePaths(input(gifts))).toEqual([]);
+    expect(validateInheritanceTaxInput(input(gifts))).toBe(`사전증여 1: ${MANUAL_HEIR_WITHOUT_DONEE_MESSAGE}`);
+    const msgs = zodIssues(input(gifts)).filter((x) => x.path.endsWith(".doneeId")).map((x) => x.message);
+    expect(msgs.length).toBeGreaterThan(0);
+    expect(msgs.every((m) => m === MANUAL_HEIR_WITHOUT_DONEE_MESSAGE)).toBe(true);
+    // 「상속인에게 증여」를 끈 비상속인 일반 행이면 아무 규칙에도 걸리지 않는다
+    const off = [sp("2021-06-01", 5 * EOK, 80_000_000, { specialTreatmentType: undefined, isHeir: false, beneficiaryType: "legatee", doneeRelation: "other_relative" })];
+    expect(validateInheritanceTaxInput(input(off))).toBeNull();
+    expect(doneePaths(input(off))).toEqual([]);
   });
 
   it("영리법인 특례 행은 기존 규칙(doneeId 필수 — prior-gift-corporate-rule.ts) 그대로, 수증자 문구 없음", () => {
