@@ -88,6 +88,13 @@ export function TaxBaseShareDetailCard({
               </div>
             );
           })}
+          {/* 수증자를 고르지 않은 비상속인 증여 — 상속인 열 없이 직접배부 합계(간접배부 분자에서 이미 뺐다, 상증령 §3①2호 · 사용자 결정 2026-12-17) */}
+          {a?.manualNonHeirGifts && (
+            <DetailRow
+              label={`수증자를 고르지 않은 비상속인 증여 ${a.manualNonHeirGifts.count}건 ㉠ 직접배부 (사전증여 과세표준 — 상속인별로 나누지 않음)`}
+              value={formatKRW(a.manualNonHeirGifts.giftTaxBase)}
+            />
+          )}
           <SubTotalRow label="*3 상속인등 과세표준상당액 (영리법인 제외)" value={formatKRW(star3)} />
           {allocDenom !== star3 && (
             <DetailRow label="⑪ 배부 분모 (영리법인 유증분 포함)" value={formatKRW(allocDenom)} muted />

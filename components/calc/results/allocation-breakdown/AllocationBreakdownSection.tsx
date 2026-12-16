@@ -30,7 +30,9 @@ export function AllocationBreakdownSection({ result, heirs }: Props) {
 
   // ⑩ 대상 = 엔진 isTaxPayer === false(영리법인 + 상속인 외 자연인) — 집계표와 같은 집합 (RO2612 view-inheritance-07)
   const perHeir = result.heirAllocationResult.perHeir;
-  const hasNonPayer = heirs.some((h) => perHeir[h.id]?.isTaxPayer === false);
+  //   수증자를 고르지 않은 비상속인 증여(상속인 열 없음 — manualNonHeirGifts)도 ⑩ 대상(사용자 결정 2026-12-17)
+  const hasNonPayer =
+    heirs.some((h) => perHeir[h.id]?.isTaxPayer === false) || result.heirAllocationResult.manualNonHeirGifts !== undefined;
 
   return (
     <div className="border rounded-xl overflow-hidden" data-testid="allocation-breakdown-section">

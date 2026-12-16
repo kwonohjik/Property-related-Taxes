@@ -259,11 +259,13 @@ export function buildSummaryTable(
     perHeir: headerOnly(),
   });
 
+  // 수증자를 고르지 않은 비상속인 증여(상속인 열 없음) — ⑥㉠·⑩a·⑩b·⑩c 합계에 더하고 합계만 있는 행으로 밝힌다(사용자 결정 2026-12-17)
+  const manualNonHeir = result.heirAllocationResult?.manualNonHeirGifts;
+  const manualNonHeirLabel = `수증자 미선택 비상속인 증여 ${manualNonHeir?.count ?? 0}건`;
   // ⑥ ㉠ 직접배부
-  const directTotal = Object.values(perHeirEngine).reduce(
-    (s, p) => s + (p?.directTaxBaseShare ?? 0),
-    0,
-  );
+  const directTotal =
+    Object.values(perHeirEngine).reduce((s, p) => s + (p?.directTaxBaseShare ?? 0), 0) +
+    (manualNonHeir?.giftTaxBase ?? 0);
   rows.push({
     rowId: "row-6a-direct",
     groupId: "taxBase",
@@ -273,6 +275,16 @@ export function buildSummaryTable(
     total: directTotal || null,
     perHeir: buildPerHeir(sorted, (h) => get(h.id)?.directTaxBaseShare),
   });
+  if (manualNonHeir) {
+    rows.push({
+      rowId: "row-6a-manualNonHeir",
+      groupId: "taxBase",
+      label: `㉠ 중 ${manualNonHeirLabel}`,
+      isGroupChild: true,
+      total: manualNonHeir.giftTaxBase,
+      perHeir: headerOnly(),
+    });
+  }
 
   // ⑥ ㉡ 간접배부
   const indirectTotal = Object.values(perHeirEngine).reduce(
@@ -359,19 +371,17 @@ export function buildSummaryTable(
   //   isNonPayer = isTaxPayer===false (영리법인 ∪ 후순위 비상속인 자연인).
   const isNonPayer = (id: string) => perHeirEngine[id]?.isTaxPayer === false;
   // 비상속인 자연인 합 (corp는 nonHeirGiftCredit*=undefined → 0)
-  const nonPayerNaturalLimitSum = Object.values(perHeirEngine).reduce(
-    (s, p) => s + (p?.nonHeirGiftCreditLimit ?? 0),
-    0,
-  );
-  const nonPayerNaturalCreditSum = Object.values(perHeirEngine).reduce(
-    (s, p) => s + (p?.nonHeirGiftCredit ?? 0),
-    0,
-  );
+  const nonPayerNaturalLimitSum =
+    Object.values(perHeirEngine).reduce((s, p) => s + (p?.nonHeirGiftCreditLimit ?? 0), 0) +
+    (manualNonHeir?.creditLimit ?? 0);
+  const nonPayerNaturalCreditSum =
+    Object.values(perHeirEngine).reduce((s, p) => s + (p?.nonHeirGiftCredit ?? 0), 0) + (manualNonHeir?.credit ?? 0);
   // §28① 단서 — 공제하지 않은 사유를 ⑩c·⑫c 라벨에 밝힌다(a 칸은 서식대로 가산 증여 전체의 증여세)
   const provisoNote =
     result.heirAllocationResult?.giftCreditExcludedByThreshold
       ? ` — 상속세 과세가액 5억원 이하라 공제 없음(${TAX_CREDIT.GIFT_TAX_CREDIT}① 단서)`
-      : Object.values(perHeirEngine).some((p) => (p?.priorGiftTimeBarredTax ?? 0) > 0)
+      : Object.values(perHeirEngine).some((p) => (p?.priorGiftTimeBarredTax ?? 0) > 0) ||
+          (manualNonHeir?.timeBarredTax ?? 0) > 0
         ? ` — a 중 증여세 부과제척기간 만료분은 공제 제외(${TAX_CREDIT.GIFT_TAX_CREDIT}① 단서)`
         : "";
   rows.push({
@@ -384,7 +394,7 @@ export function buildSummaryTable(
       Object.values(perHeirEngine).reduce(
         (s, p) => (p?.isTaxPayer === false ? s + (p?.priorGiftComputedTax ?? 0) : s),
         0,
-      ) || null,
+      ) + (manualNonHeir?.giftTax ?? 0) || null,
     perHeir: buildPerHeir(sorted, (h) =>
       isNonPayer(h.id) ? get(h.id)?.priorGiftComputedTax : null,
     ),
@@ -435,6 +445,18 @@ export function buildSummaryTable(
       return p.nonHeirGiftCredit ?? null;
     }),
   });
+  if (manualNonHeir) {
+    rows.push({
+      rowId: "row-10-manualNonHeir",
+      groupId: "credit10",
+      label: `c 중 ${manualNonHeirLabel} (a ${fmt(manualNonHeir.giftTax)}${
+        manualNonHeir.timeBarredTax ? ` 중 제척기간 만료 ${fmt(manualNonHeir.timeBarredTax)} 제외` : ""
+      } · b ${fmt(manualNonHeir.creditLimit)})`,
+      isGroupChild: true,
+      total: manualNonHeir.credit,
+      perHeir: headerOnly(),
+    });
+  }
 
   if (bequestExemptionTotal > 0) {
     rows.push({

@@ -91,14 +91,18 @@ async function addPriorGift(page: Page) {
 }
 
 /**
- * 수증자 미지정 행의 관계·증여 당시 나이 — 고르지 않으면 계산이 막힌다(2026-12-16 사용자 결정).
- * 수증자 자녀(주민번호 700101 — 성년)에게 한 증여를 수동 경로로 입력한다.
+ * 수증자 미지정 행 — 상속인이 받은 증여는 수증자 카드를 골라야 계산된다(2026-12-17 사용자 결정: 「상속인에게 증여」를 켠 수동 행 차단).
+ * 그래서 수동 경로는 상속인·수유자가 아닌 사람(며느리 — 기타 친족)의 증여로 입력한다: 토글을 끄면 rose 차단 안내가 사라진다.
+ * 관계는 고르지 않으면 계산이 막힌다(2026-12-16 사용자 결정).
  */
 async function fillManualDoneeRelation(page: Page) {
   const giftCard = page.getByTestId("prior-gift-edit-dialog");
-  await giftCard.locator("select").nth(1).selectOption("lineal_descendant");
-  await giftCard.getByTestId("prior-gift-minor-at-gift-adult").click();
-  await expect(giftCard.locator('input[name^="doneeWasMinorAtGift-"][value="adult"]')).toBeChecked();
+  await expect(giftCard.getByTestId("gift-manual-heir-without-donee-block")).toBeVisible();
+  const heirSwitch = giftCard.getByRole("switch", { name: "상속인에게 증여" });
+  if ((await heirSwitch.getAttribute("aria-checked")) === "true") await heirSwitch.click();
+  await expect(heirSwitch).toHaveAttribute("aria-checked", "false");
+  await expect(giftCard.getByTestId("gift-manual-heir-without-donee-block")).toHaveCount(0);
+  await giftCard.locator("select").nth(1).selectOption("other_relative");
 }
 
 /** Step3 → Step4(공제) → 계산하기 → 결과 대기 */
@@ -217,7 +221,7 @@ test.describe("사전증여 수증자 select — 인별 배부 검증 (2-B)", ()
   );
 
   test(
-    "PG-5: 수증자 미지정으로 계산 → ② 미지정 안내 배지 표시",
+    "PG-5: 수증자 미지정(비상속인)으로 계산 → ② 미지정 안내 배지 + ⑥㉠·⑩ 합계 전용 행",
     async ({ page }) => {
       test.setTimeout(90_000);
 
@@ -234,7 +238,10 @@ test.describe("사전증여 수증자 select — 인별 배부 검증 (2-B)", ()
       // ② 미지정 안내 배지 표시 확인
       const badge = page.getByTestId("prior-gift-donee-missing-badge");
       await expect(badge).toBeVisible({ timeout: 5_000 });
-      await expect(badge).toContainText("수증자(상속인)가 지정되지 않아");
+      await expect(badge).toContainText("상속인 열(②)에는 나누지 않았습니다");
+      // 수증자를 고르지 않은 비상속인 증여 — 상속인 열 없이 합계 전용 행(사용자 결정 2026-12-17)
+      await expect(page.getByTestId("heir-summary-row-row-6a-manualNonHeir")).toBeVisible();
+      await expect(page.getByTestId("heir-summary-row-row-10-manualNonHeir")).toBeVisible();
     },
   );
 

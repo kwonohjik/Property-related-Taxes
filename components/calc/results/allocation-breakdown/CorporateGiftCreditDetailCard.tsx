@@ -35,14 +35,18 @@ export function CorporateGiftCreditDetailCard({
   const a = result.heirAllocationResult;
   const perHeir = a?.perHeir ?? {};
   const corps = sortHeirs(heirs).filter((h) => perHeir[h.id]?.isTaxPayer === false);
-  if (corps.length === 0) return null;
+  // 수증자를 고르지 않은 비상속인 증여 — 상속인 열이 없어 합계로만(사용자 결정 2026-12-17, 엔진 echo manualNonHeirGifts)
+  const manual = a?.manualNonHeirGifts;
+  if (corps.length === 0 && !manual) return null;
 
   const exemption =
     (result.corporateExemption?.priorGiftCreditAmount ?? 0) +
-    corps.reduce((s, h) => s + (perHeir[h.id]?.nonHeirGiftCredit ?? 0), 0);
+    corps.reduce((s, h) => s + (perHeir[h.id]?.nonHeirGiftCredit ?? 0), 0) +
+    (manual?.credit ?? 0);
   const excludedByThreshold = a?.giftCreditExcludedByThreshold === true;
   const valueRatio = a?.giftCreditValueRatio;
-  const hasBarred = corps.some((h) => (perHeir[h.id]?.priorGiftTimeBarredTax ?? 0) > 0);
+  const hasBarred =
+    corps.some((h) => (perHeir[h.id]?.priorGiftTimeBarredTax ?? 0) > 0) || (manual?.timeBarredTax ?? 0) > 0;
   const bequestExemption = corps.reduce(
     (s, h) => s + (perHeir[h.id]?.corporateBequestExemption ?? 0),
     0,
@@ -134,6 +138,46 @@ export function CorporateGiftCreditDetailCard({
               </div>
             );
           })}
+          {manual && (
+            <div data-testid="calc-basis-manual-non-heir">
+              <DetailRow
+                label={`수증자를 고르지 않은 비상속인 증여 ${manual.count}건 ⓐ 증여세 산출세액`}
+                value={formatKRW(manual.giftTax)}
+              />
+              {(manual.timeBarredTax ?? 0) > 0 && (
+                <DetailRow
+                  label={`ⓐ 중 증여세 부과제척기간 만료분 — 공제 제외 (${TAX_CREDIT.GIFT_TAX_CREDIT}① 단서)`}
+                  value={`−${formatKRW(manual.timeBarredTax ?? 0)}`}
+                  indent
+                  muted
+                />
+              )}
+              <DetailRow label="수증자를 고르지 않은 비상속인 증여 ⓑ 공제 한도" value={formatKRW(manual.creditLimit)} />
+              <DetailRow
+                label={
+                  valueRatio ? (
+                    <>
+                      = 같은 이름끼리 묶어 산출세액 {formatKRW(valueRatio.computedTax)} ×{" "}
+                      <Frac top="증여재산가액" bottom={`상속세 과세가액 ${formatKRW(valueRatio.taxableEstateValue)}`} />의 합
+                    </>
+                  ) : (
+                    <>
+                      = 같은 이름끼리 묶어 산출세액 {formatKRW(result.computedTax)} ×{" "}
+                      <Frac top="증여재산 과세표준" bottom={`과세표준 ${formatKRW(result.taxBase)}`} />의 합 (공제 대상 과세표준 합계{" "}
+                      {formatKRW(manual.giftTaxBase - (manual.timeBarredTaxBase ?? 0))})
+                    </>
+                  )
+                }
+                value=""
+                indent
+                muted
+              />
+              <DetailRow
+                label="수증자를 고르지 않은 비상속인 증여 ⓒ 공제액 = 같은 이름끼리 묶어 ⓐ와 ⓑ 중 작은 금액의 합"
+                value={formatKRW(manual.credit)}
+              />
+            </div>
+          )}
           <SubTotalRow
             label={
               excludedByThreshold

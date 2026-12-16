@@ -19,9 +19,17 @@
  *     같은 수증자 뒤 회차의 §53 한도를 쓰기 때문이다(엔진은 §13 필터 전 전체 목록에서 도출한다). 다만 이력에서 불러온 행의 관계는
  *     요구하지 않는다 — 관계를 고치면 이력 연결이 풀리고 기납부 증여세가 자동값으로 덮인다(남은 한계: 관계가 빈 이력 행은 묶음에서 빠진다).
  *   - 1개뿐이면 위 PR-1 규칙(과세표준 자동 도출·합산 기간 안 행만) 그대로다.
+ *
+ * 「상속인에게 증여」를 켠 수동 행 차단(사용자 결정 2026-12-17): 받은 상속인을 알 수 없어 상속인별 배부(상증령 §3①1호 직접배부)와
+ *   §28② 후단 상속인별 한도를 낼 수 없다 — 종전에는 그 과세표준이 상속인 모두에게 간접배부되고 §28 공제는 배부표 어디에도 빠지지 않아
+ *   배부표 Σ⑮가 결정세액보다 컸다(2026-12-17 실측 +15,695,942). 수증자 카드를 고르게 한다. 대상은 과세표준 직접 입력 행·이력 행도
+ *   포함하고(배부는 과세표준과 무관), §13 합산 기간 밖 행만 뺀다. 새 행 기본값·이력에서 불러온 일반 행이 켜짐이라 수증자를 고를
+ *   때까지 막힌다(이력 행은 수증자를 골라도 이력 세액이 유지된다). 남은 한계: 상속을 포기한 자녀·손자녀는 1단계 카드로 만들 수 없어
+ *   그 사람의 증여(10년 합산)를 넣을 경로가 없다.
  */
 import { GIFT } from "@/lib/tax-engine/legal-codes";
 import { INH } from "@/lib/tax-engine/legal-codes";
+import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { isWithin13Cutoff } from "@/lib/tax-engine/inheritance-gift-common";
 import { isManualGeneralPriorGift } from "@/lib/tax-engine/inheritance-prior-gift-donee-key";
 import { normalizeManualDoneeName } from "@/lib/tax-engine/inheritance-prior-gift-donee-key";
@@ -131,6 +139,20 @@ function genSkipCardNameIssueAt(g: ManualRow, heirs: readonly NameCard[] | undef
   };
 }
 
+export const MANUAL_HEIR_WITHOUT_DONEE_MESSAGE =
+  "수증자를 고르지 않은 행은 「상속인에게 증여」를 켤 수 없습니다 — 그 증여를 받은 상속인을 알 수 없어 " +
+  `상속인별 세액 배부(${INH.TAXPAYER_SHARE_RATIO})와 증여세액공제 상속인별 한도(${TAX_CREDIT.GIFT_TAX_CREDIT}② 후단)를 ` +
+  "계산할 수 없습니다. 위 「수증자」에서 그 상속인 카드를 고르세요(상속인·수유자가 아니면 「상속인에게 증여」를 끄세요).";
+
+/**
+ * 「상속인에게 증여」를 켠 수동 행인가(차단 대상 — 머리 주석). §13 합산 기간 밖이면 가산되지 않아 배부와 무관하므로 뺀다
+ * (증여일·상속개시일이 다 있을 때만 판정 — 공란은 다른 검사가 막는다). 화면 안내(GiftRowManualDoneeBlock)와 ⑧·⑫·단계 오류가 같은 술어.
+ */
+export function isManualHeirWithoutDonee(g: ManualRow, deathDate: string | undefined): boolean {
+  if (!isManualGeneralPriorGift(g) || !g.isHeir) return false;
+  return !(deathDate && g.giftDate && !isWithin13Cutoff(g as PriorGift, deathDate));
+}
+
 /** 수증자 미선택 자연인 일반 행이 2개 이상인가 — 이름 필수·관계 확대 요구의 조건 */
 export function manualDoneeNameRequired(gifts: readonly ManualRow[]): boolean {
   return gifts.filter(isManualGeneralPriorGift).length >= 2;
@@ -170,14 +192,17 @@ function relationIssueAt(gifts: readonly ManualRow[], i: number, deathDate: stri
   return null;
 }
 
-/** 사전증여 i번째 회차의 차단 이슈 전부(세대생략 카드 이름 → 이름 → 관계·미성년) — ⑫(회차 경로)·단계 오류용 */
+/** 사전증여 i번째 회차의 차단 이슈 전부(세대생략 카드 이름 → 켠 수동 행 → 이름 → 관계·미성년) — ⑫(회차 경로)·단계 오류용 */
 export function inheritanceManualPriorGiftIssuesAt(
   gifts: readonly ManualRow[],
   i: number,
   deathDate: string | undefined,
   heirs?: readonly NameCard[],
 ): ManualIssue[] {
-  return [genSkipCardNameIssueAt(gifts[i], heirs), nameIssueAt(gifts, i), relationIssueAt(gifts, i, deathDate)].filter(
+  const heirIssue: ManualIssue | null = isManualHeirWithoutDonee(gifts[i], deathDate)
+    ? { field: "doneeId", message: MANUAL_HEIR_WITHOUT_DONEE_MESSAGE }
+    : null;
+  return [genSkipCardNameIssueAt(gifts[i], heirs), heirIssue, nameIssueAt(gifts, i), relationIssueAt(gifts, i, deathDate)].filter(
     (x): x is ManualIssue => x !== null,
   );
 }
