@@ -130,11 +130,11 @@ describe("Phase A — 직전 공시 2단계 통합 Pre-Do anchor", () => {
     expect(r.determinedHousingTax).toBe(16_747_099); // ⑤ (집계 §122 단서 스킵 — 교재 보존)
   });
 
-  // A-C9'합산배제: 다주택 중 1채 합산배제(미분양) + 직전공시 전체(auto). 당해는 합산배제로
-  //   1주택 과세이나 직전은 priorHouseValues 2개 전체로 세부담상한 분모를 산정(직전 보유 = 직전 과세
-  //   가정 — 현행 동작 보존, engine.design C9'/D2). §10 상한이 직전 2주택 기준이라 당해 1주택보다 커 미발동.
-  //   ★ 통합 변환(B-4)이 합산배제 주택 직전공시를 priorHouseValues에 포함시킨 동작과 정합.
-  it("A-C9'합산배제: 당해 1주택 과세 vs 직전 2주택 세부담상한 분모 (현행 동작 고정)", () => {
+  // A-C9'합산배제: 다주택 중 1채 합산배제(미분양) + 직전공시 전체(auto). 화면 변환(B-4)은 전 주택의
+  //   직전공시를 priorHouseValues로 보내지만, 엔진이 합산배제 판정 주택을 인덱스로 빼고 직전 상당액을 산정한다
+  //   — 시행령 §5② 「해당 연도의 과세표준합산주택」(집행기준 10-5-8). 2026-12-16 정정: 종전 고정값
+  //   (직전 2주택 분모 21,996,223 — engine.design C9' 「직전 재산세는 부과되므로 포함」)은 §5② 본문과 어긋났다.
+  it("A-C9'합산배제: 당해 1주택 과세 → 직전 상당액도 과세표준합산주택(p1)만 (시행령 §5②)", () => {
     const input: ComprehensiveTaxInput = {
       assessmentYear: 2022,
       isOneHouseOwner: false,
@@ -164,8 +164,10 @@ describe("Phase A — 직전 공시 2단계 통합 Pre-Do anchor", () => {
     const r = calculateComprehensiveTax(input);
     expect(r.properties.find((p) => p.propertyId === "p2")?.isExcluded).toBe(true); // 합산배제 판정
     expect(r.calculatedTax).toBe(2_760_000); // ① 당해 1주택(p1 13억)만 과세 (p2 배제)
-    expect(r.previousYearEquivalent?.total).toBe(21_996_223); // 직전 2주택 분모(priorHouseValues 전체)
-    expect(r.taxCap?.isApplied).toBe(false); // §10 상한(직전 2주택×150%=32,994,334)이 당해보다 커 미발동
+    expect(r.previousYearEquivalent?.detail.assessedValue).toBe(1_200_000_000); // p2 직전공시 제외
+    expect(r.previousYearEquivalent?.total).toBe(4_842_000); // 종전(2주택 포함) 21,996,223
+    expect(r.taxCap?.capAmount).toBe(7_263_000); // 4,842,000 × 150%
+    expect(r.taxCap?.isApplied).toBe(false); // 당해 총세액(ⓐ + 종부세)이 7,263,000 이하 → 미발동
     expect(r.determinedHousingTax).toBe(1_752_000); // ⑤
   });
 });
