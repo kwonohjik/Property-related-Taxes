@@ -21,6 +21,7 @@ import { toOptionalDate } from "@/lib/api/date-coerce";
 import { nblAcquisitionDateOf } from "./nbl-unconditional-exemption-status";
 import { nblHeirDecedentAcquisitionDateOf } from "./nbl-unconditional-exemption-status";
 import { housingExcessAreaOfAsset } from "./housing-excess-split";
+import { mixedMetroSourceOfAsset } from "./mixed-building-unit-facts";
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -30,27 +31,9 @@ export function housingExcessGraceApplies(asset: AssetForm, transferDate: string
   return asset.isMixedUseHouse ? mixedExcessAreaOfAsset(asset, transferDate) > 0 : housingExcessAreaOfAsset(asset, transferDate) > 0;
 }
 
-/** 겸용 폼 → 엔진 면적 판정 입력 — ④ `buildMixedUsePayload`가 보내는 값과 같은 three-state(빈 칸 = 자동 안분, "0" = 적법한 0). */
+/** 겸용 폼 → 엔진 면적 판정 입력 — ④ `buildMixedUsePayload`가 보내는 값과 같은 three-state(`mixedMetroSourceOfAsset` 단일 소스). 건물의 구분(1동/1구)도 같이 넘긴다. */
 function mixedExcessAreaOfAsset(asset: AssetForm, transferDate: string | undefined): number {
-  const num = (v: string | undefined) => parseFloat(v ?? "") || 0;
-  const override = (v: string | undefined) => ((v ?? "").trim() !== "" ? parseFloat(v!) || 0 : undefined);
-  const land = override(asset.mixedResidentialLandAreaOverride);
-  const commercialLand = override(asset.mixedCommercialLandAreaOverride);
-  const footprint = override(asset.mixedResidentialFootprintOverride);
-  return mixedExcessAreaCandidate(
-    {
-      residentialFloorArea: num(asset.residentialFloorArea),
-      nonResidentialFloorArea: num(asset.nonResidentialFloorArea),
-      buildingFootprintArea: num(asset.buildingFootprintArea),
-      totalLandArea: num(asset.mixedUseTotalLandArea),
-      ...(land !== undefined ? { residentialLandAreaOverride: land } : {}),
-      ...(commercialLand !== undefined ? { commercialLandAreaOverride: commercialLand } : {}),
-      ...(footprint !== undefined ? { residentialFootprintOverride: footprint } : {}),
-      ...((asset.mixedZoneType ?? "").trim() ? { zoneType: asset.mixedZoneType } : {}),
-      isMetropolitanArea: asset.mixedIsMetropolitanArea,
-    },
-    toOptionalDate(transferDate),
-  );
+  return mixedExcessAreaCandidate(mixedMetroSourceOfAsset(asset), toOptionalDate(transferDate));
 }
 
 /** 배율 초과분 유예 구간의 소유기간 기산일 — 구간 산정(④)과 ⑧ 행 검증이 같은 값을 본다. */

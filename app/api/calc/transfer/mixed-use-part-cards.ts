@@ -190,9 +190,14 @@ export function buildMixedUsePartCards(
   const housingTotal = wholeHouse
     ? (r.burdenedGift?.highValue.judgmentBase ?? mixedAsset.totalPropertyTransferPrice ?? partTransferPrice)
     : housingTotalSplit;
-  const cnbGain = wholeHouse ? Math.floor(cp.landTransferGain * ratio) : 0; // 토지 차손이면 배율 초과 몫도 차손(엔진 `exemptCommercialPartAsHouse`와 같은 값)
-  const cnblA = wholeHouse ? Math.floor(cp.landAcqPrice * ratio) : 0;
-  const cnblE = wholeHouse ? Math.floor(cp.landAppraisalDed * ratio) : 0;
+  /**
+   * 상가 토지분의 배율 초과 몫을 비사토 카드로 옮기는가 — OH-17(비과세, 상가 카드도 주택 카드)과 「지방세법」 §106②2호 1구 경로(`nblCarvedLandGain` — 비과세 아님, 상가 카드는 상가 그대로)가 같은 몫을 옮긴다.
+   * 두 경로 모두 엔진이 `floor(상가 토지분 양도차익 × 초과 비율)`로 옮기므로 카드 몫도 같은 식이다.
+   */
+  const carveCommercialLand = wholeHouse || cp.nblCarvedLandGain !== undefined;
+  const cnbGain = carveCommercialLand ? Math.floor(cp.landTransferGain * ratio) : 0; // 토지 차손이면 배율 초과 몫도 차손(엔진 `exemptCommercialPartAsHouse`·`carveCommercialLandForUnit`과 같은 값)
+  const cnblA = carveCommercialLand ? Math.floor(cp.landAcqPrice * ratio) : 0;
+  const cnblE = carveCommercialLand ? Math.floor(cp.landAppraisalDed * ratio) : 0;
   const cnblT = cnbGain !== 0 || cnblA > 0 || cnblE > 0 ? cnbGain + cnblA + cnblE : 0;
 
   /**

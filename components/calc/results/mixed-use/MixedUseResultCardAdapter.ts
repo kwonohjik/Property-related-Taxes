@@ -118,7 +118,8 @@ export function mixedUseToFilingResult(b: MixedUseGainBreakdown): TransferTaxRes
     b.housingPart.longTermDeductionAmount + b.commercialPart.longTermDeductionAmount + nbLtDeduction;
   return {
     isExempt: false,
-    transferGain: b.housingPart.transferGain + b.commercialPart.transferGain,
+    // 1구 경로(`nblCarvedLandGain`)는 상가 `transferGain`이 옮기고 남은 값이라 옮긴 몫을 더해 총 양도차익으로 되돌린다(OH-17은 총액 그대로라 0).
+    transferGain: b.housingPart.transferGain + b.commercialPart.transferGain + (b.commercialPart.nblCarvedLandGain ?? 0),
     taxableGain,
     usedEstimatedAcquisition: !isDeemedOrActual,
     // 환산·추계 분기: 취득가액(추계)·개산공제를 실제 값으로 표시. 실가/의제는 undefined(실가 역산 분기 사용).

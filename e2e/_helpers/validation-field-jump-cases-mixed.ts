@@ -27,7 +27,7 @@ const mixedAsset = {
   // S3-2 — 주택건물 기준시가(나목, 비례 분모): 항등(N = H − 가목) 값 — 취득 300M − 2.5M×100㎡ · 양도 600M − 5M×100㎡
   mixedAcqHousingBuildingStdPrice: "50000000",
   mixedTransferHousingBuildingStdPrice: "100000000",
-  mixedIsMetropolitanArea: true,
+  mixedIsMetropolitanArea: true, mixedBuildingUnit: "dong",
   fixedAcquisitionPrice: "700000000",
 };
 /** 겸용 × 부담부증여 정상 시드(귀속만 비움) — 엔진 anchor M-0과 같은 입력. 양도시 4부분 기준시가 합 12억. */
@@ -122,6 +122,11 @@ export const MIXED_FIELD_JUMP_CASES: FieldJumpCase[] = [
   {
     name: "mixed: mixedResidentialFootprintOverride (범위)", field: "mixedResidentialFootprintOverride", step: 0, assetIndex: A, message: /^자산: 주택 정착면적 면적은 0 이상/,
     form: mixed({ mixedResidentialFootprintOverride: "999" }),
+  },
+  {
+    // 「지방세법」 §106② 건물의 구분(1동/1구) 미선택 + 주거 ≥ 50% + 배율 초과(전체 토지 2000㎡ > 건물 전체 정착 100㎡ × 3배) → 건물의 구분 칸으로 이동. 표시 순서상 수도권·용도지역보다 먼저 묻는다.
+    name: "mixed: mixedBuildingUnit", field: "mixedBuildingUnit", step: 0, assetIndex: A, message: /^자산: 건물의 구분/,
+    form: mixed({ mixedUseTotalLandArea: "2000", mixedBuildingUnit: undefined }),
   },
   {
     // 주택 부수토지 1000㎡ > 주택 정착 50㎡ × 3배 → 배율이 세액을 가른다

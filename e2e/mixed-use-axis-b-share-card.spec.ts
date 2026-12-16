@@ -13,7 +13,7 @@ import { seedWithDeclaredRoster } from "./_helpers/roster-for-declared-count";
 import { MIXED_SHARE_PHD_ERA_MESSAGE } from "../lib/calc/transfer-tax-validate-mixed-use-share";
 
 const OBJECT = {
-  assetKind: "housing", isMixedUseHouse: true, mixedZoneType: "green", addressJibun: "제주특별자치도 강남구 테스트동 1-1",
+  assetKind: "housing", isMixedUseHouse: true, mixedZoneType: "green", mixedBuildingUnit: "dong", addressJibun: "제주특별자치도 강남구 테스트동 1-1",
   residentialFloorArea: "60", nonResidentialFloorArea: "40", buildingFootprintArea: "50", mixedUseTotalLandArea: "300",
   mixedTransferHousingPrice: "1600000000", mixedTransferCommercialBuildingPrice: "200000000", mixedTransferLandPricePerSqm: "1000000",
 };

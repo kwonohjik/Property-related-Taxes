@@ -369,6 +369,8 @@ export interface GeneralBuildingFormSlice {
    * 종전에는 기본값이 `true`라 수도권 밖 입력자가 토글을 건드리지 않으면 3배로 계산돼 초과분이 비사업용 토지(+10%p·장특 배제)로 넘어갔다.
    */
   mixedIsMetropolitanArea?: boolean;
+  /** 건물의 구분(「지방세법」 §106②1호 1동 · 2호 1구) — `undefined` = 미선택. 배율 초과가 1동/1구에 따라 갈릴 때만 ⑧이 요구한다. */
+  mixedBuildingUnit?: "dong" | "gu";
   /**
    * 부수토지 배율 판정 용도지역 (「소득세법 시행령」 §168의12·§154⑦). `""` = 미선택.
    *

@@ -172,6 +172,7 @@ describe("NBL2611-V4-HS06 — ④ · ⑫ · 엔진", () => {
       transferStandardPrice: { housingPrice: 900_000_000, commercialBuildingPrice: 300_000_000, landPricePerSqm: 2_000_000, housingBuildingPrice: 400_000_000 },
       acquisitionStandardPrice: { housingPrice: 300_000_000, commercialBuildingPrice: 100_000_000, landPricePerSqm: 1_000_000, housingBuildingPrice: 120_000_000 },
       residencePeriodYears: 0, zoneType: "general_residential", isOneHouseExempt: false,
+      buildingUnit: "dong", // 수도권 가드가 주제 — 건물의 구분(§106②)은 1동으로 고정해 그 가드가 먼저 걸리지 않게 한다
     } as never;
     expect(() => calcMixedUseTransferTax(1_200_000_000, new Date("2024-06-01"), asset, makeMockRates())).toThrow(MIXED_METRO_REQUIRED_MESSAGE);
   });

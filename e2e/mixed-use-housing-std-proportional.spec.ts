@@ -46,7 +46,7 @@ function mixedAsset(over: Record<string, unknown> = {}) {
     mixedAcqCommercialBuildingPrice: "50000000",
     mixedAcqHousingBuildingStdPrice: "150000000",
     mixedTransferHousingBuildingStdPrice: "300000000",
-    mixedIsMetropolitanArea: true,
+    mixedIsMetropolitanArea: true, mixedBuildingUnit: "dong",
     useEstimatedAcquisition: true,
     fixedAcquisitionPrice: "700000000",
     actualSalePrice: "1500000000",

@@ -65,6 +65,7 @@ function base(over: Record<string, unknown> = {}): MixedUseAssetInput {
     acquisitionStandardPrice: { housingPrice: 400_000_000, commercialBuildingPrice: 80_000_000, landPricePerSqm: 1_200_000, housingBuildingPrice: 380_000_000 },
     residencePeriodYears: 0,
     isMetropolitanArea: true,
+    buildingUnit: "dong" as const, // §106② 건물의 구분 — 1동(종전 동작)
     zoneType: "general_residential",
     isOneHouseExempt: false,
     ...over,
@@ -356,6 +357,7 @@ function body(mu: Record<string, unknown> = {}) {
       residencePeriodYears: 0,
       isOneHouseExempt: false,
       isMetropolitanArea: true,
+      buildingUnit: "dong" as const, // §106② 건물의 구분 — 1동(종전 동작)
       zoneType: "general_residential" as const,
       ...mu,
     },
@@ -499,6 +501,7 @@ const MIXED_FIELDS = {
   buildingFootprintArea: "50",
   mixedUseTotalLandArea: "600",
   mixedZoneType: "general_residential", mixedIsMetropolitanArea: true,
+  mixedBuildingUnit: "dong", // §106② 건물의 구분 — 1동(종전 동작). 이 테스트의 주제는 나목이라 새 필수 입력이 400의 원인이 되지 않게 한다
   mixedTransferHousingPrice: "900000000",
   mixedTransferCommercialBuildingPrice: "300000000",
   mixedTransferLandPricePerSqm: "2000000",

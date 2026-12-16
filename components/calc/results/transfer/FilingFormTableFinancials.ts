@@ -84,6 +84,8 @@ export function fourPartFinancials(
       ? hp.proratedTaxableGain - laterLandGain
       : Math.floor(hp.buildingTransferGain * housingExemptRatio);
   const commercialExempt = cp.deemedHouseBy154_3Main === true;
+  // 「지방세법」 §106②2호 1구 경로 — 상가 토지분 몫이 비사업용 파트로 옮겨 갔다(비과세 아님 · `nblCarvedLandGain`). 소득금액·장특은 옮기고 남은 값이라 열 값을 따로 읽는다.
+  const unitCarve = cp.nblCarvedLandGain !== undefined;
   // 주택으로 본 상가 부분의 과세 토지분(#2141 — 장특 0) — 그 밖에는 0.
   const commercialLandLaterTaxable = commercialExempt ? cp.incomeAmount + cp.longTermDeductionAmount : 0;
   setNum("taxableGain", "housingLand", housingLandTaxable);
@@ -132,7 +134,9 @@ export function fourPartFinancials(
   const cpPart = commercialExempt ? undefined : cp.partLthd;
   const cpIncomeLand = commercialExempt
     ? cp.incomeAmount
-    : cpPart
+    : unitCarve
+      ? (cp.landIncomeAmount ?? 0)
+      : cpPart
       ? cp.landTransferGain - cpPart.land.longTermDeduction
       : Math.floor(cp.incomeAmount * cpLandRatio);
   const cpIncomeBuilding = commercialExempt
@@ -150,7 +154,7 @@ export function fourPartFinancials(
   setNum("ltDeduction", "housingLand", hpLtLand + hpNbLt);
   setNum("ltDeduction", "housingBuilding", hpLtBuilding);
   // 주택으로 본 상가 부분은 건물분이 비과세라 장특(증축 증가분 토지 몫 — 계획서 §11)은 전부 토지 열이다. 종전 결과는 0이라 값 불변.
-  setNum("ltDeduction", "commercialLand", commercialExempt ? cp.longTermDeductionAmount + cpNbLt : cpPart ? cpPart.land.longTermDeduction : Math.floor(cp.longTermDeductionAmount * cpLandRatio));
+  setNum("ltDeduction", "commercialLand", commercialExempt ? cp.longTermDeductionAmount + cpNbLt : cpPart ? cpPart.land.longTermDeduction + (unitCarve ? cpNbLt : 0) : Math.floor(cp.longTermDeductionAmount * cpLandRatio));
   setNum("ltDeduction", "commercialBuilding", commercialExempt ? 0 : cpPart ? cpPart.building.longTermDeduction : Math.floor(cp.longTermDeductionAmount * cpBuildRatio));
   setNum("incomeAmount", "housingLand", hpIncomeLand + hpNbIncome);
   setNum("incomeAmount", "housingBuilding", hpIncomeBuilding);
@@ -296,7 +300,14 @@ export function fourPartLthdSplitRows(
       ? [cpPart.land.holdingDeductionAmount, cpPart.building.holdingDeductionAmount]
       : [Math.floor(cp.longTermDeductionAmount * cpLandRatioFb), Math.floor(cp.longTermDeductionAmount * (1 - cpLandRatioFb))];
     const cpRes = cpPart ? [cpPart.land.residenceDeductionAmount, cpPart.building.residenceDeductionAmount] : [0, 0];
-    const hold = [hpPart.land.holdingDeductionAmount + nbLtDeduction, hpPart.building.holdingDeductionAmount, ...cpHold];
+    // 「지방세법」 §106②2호 1구 경로 — 비사업용 파트 장특을 주택분 토지 몫과 옮겨 온 상가 토지 몫으로 나눈다(장특 행 `fourPartFinancials`와 같은 안분). 그 밖에는 종전대로 전부 주택분 토지 열.
+    const nbGain = mu.nonBusinessLandPart?.transferGain ?? 0;
+    const hpNbLt =
+      cp.nblCarvedLandGain !== undefined && nbGain !== 0
+        ? safeMultiplyThenDivide(nbLtDeduction, mu.housingPart.nonBusinessTransferredGain, nbGain)
+        : nbLtDeduction;
+    const cpNbLt = nbLtDeduction - hpNbLt;
+    const hold = [hpPart.land.holdingDeductionAmount + hpNbLt, hpPart.building.holdingDeductionAmount, cpHold[0] + cpNbLt, cpHold[1]];
     const res = [hpPart.land.residenceDeductionAmount, hpPart.building.residenceDeductionAmount, ...cpRes];
     const cols = ["housingLand", "housingBuilding", "commercialLand", "commercialBuilding"] as const;
     cols.forEach((c, i) => {

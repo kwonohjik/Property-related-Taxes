@@ -84,6 +84,7 @@ function base(over: Record<string, unknown> = {}, n?: { a?: number | null; t?: n
     } as StdWithN,
     residencePeriodYears: 0,
     isMetropolitanArea: true,
+    buildingUnit: "dong" as const, // §106② 건물의 구분 — 1동(종전 동작)
     zoneType: "general_residential",
     isOneHouseExempt: false,
     ...over,
@@ -449,6 +450,7 @@ function body(opts: { nT?: number; nA?: number; landPerSqmAtBuildingAcq?: number
       residencePeriodYears: 0,
       isOneHouseExempt: false,
       isMetropolitanArea: true,
+      buildingUnit: "dong" as const, // §106② 건물의 구분 — 1동(종전 동작)
       zoneType: "general_residential" as const,
     },
   };
