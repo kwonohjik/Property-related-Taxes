@@ -109,6 +109,9 @@ function toEngineInput(
             ? parseDate(p.otherInfo.unsoldFirstPropertyTaxDate)
             : undefined,
           daycareNumberDate: p.otherInfo.daycareNumberDate ? parseDate(p.otherInfo.daycareNumberDate) : undefined,
+          section4Dates: p.otherInfo.section4Dates
+            ? Object.fromEntries(Object.entries(p.otherInfo.section4Dates).map(([k, v]) => [k, parseDate(v)]))
+            : undefined,
         }
       : undefined;
 

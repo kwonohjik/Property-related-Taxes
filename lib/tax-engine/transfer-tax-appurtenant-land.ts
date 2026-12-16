@@ -636,5 +636,10 @@ export function applyHousingLandExclusions(args: {
 
 /** STEP 1a 전액 비과세 조기 반환을 억제해야 하는가 (G-2 · G-3 · 증축 증가분) */
 export function hasHousingLandExemptExclusion(input: TransferTaxInput): boolean {
-  return isLaterAcquiredLandExemptExcluded(input) || resolveAppurtenantLandExcess(input) !== null || resolveHouseExtensionLandExclusion(input) !== null;
+  return (
+    isLaterAcquiredLandExemptExcluded(input) ||
+    resolveAppurtenantLandExcess(input) !== null ||
+    resolveHouseExtensionLandExclusion(input) !== null ||
+    (input.houseExtensionLandShare ?? 0) !== 0
+  );
 }

@@ -25,6 +25,7 @@ import { formReportedPrice } from "@/lib/calc/acquisition-form-price";
 import { smallHouseRequirementIssue } from "@/lib/tax-engine/acquisition-first-home-era";
 import { smallHouseIssueMessage } from "@/lib/tax-engine/acquisition-first-home-era";
 import { isSmallHouseCheckApplicable } from "@/lib/tax-engine/acquisition-first-home-era";
+import { resolveFirstHomeRegime } from "@/lib/tax-engine/acquisition-first-home-era";
 import { formAcquisitionDate } from "@/lib/calc/acquisition-form-date";
 import { format } from "@/lib/tax-engine/utc-date";
 import { localTodayAsUtc } from "@/lib/tax-engine/utc-date";
@@ -81,9 +82,30 @@ export function validateAcquisitionCrossFields(
     if (small) return smallHouseIssueMessage(small, form.isMetropolitanRegion);
   }
 
+  // ── step 5 (감면) — 생애최초 지분 취득(지특법 §36의3②): 공동취득 총 감면액 한도는 다른 공동취득자 감면액 없이 정할 수 없다 ──
+  // 한도가 있는 구간(2022.6.21. 이후 취득 · 감면 기한 안)만 — 엔진(`acquisition-surcharge` calcFirstHomeReduction)과 같은 술어.
+  if (step === 5 && form.propertyType === "housing" && form.acquiredBy === "individual" && form.isFirstHome) {
+    const share = parseFloat(form.acquisitionOwnershipShare);
+    const regime = resolveFirstHomeRegime(formAcquisitionDate(form) ?? format(localTodayAsUtc(), "yyyy-MM-dd"));
+    const capped = regime !== "pre_19232" && regime !== "before_36_3" && regime !== "sunset";
+    if (capped && share < 1 && !form.firstHomeCoAcquirersReduction.trim()) {
+      return "생애최초 감면 — 지분 취득이면 같은 주택을 함께 취득한 다른 사람이 받는 생애최초 감면액 합계를 입력하세요 (없으면 0, 지방세특례제한법 §36의3②)";
+    }
+  }
+
   // ── step 5 (감면) — 출산·양육(지특법 §36의5①): 출산일 없이는 기간 요건을 판정할 수 없다 (⑫와 같은 술어) ──
   if (step === 5 && isFixedDeductionReductionVisible(form) && form.isBirthChildcare && !form.childBirthDate) {
     return "출산·양육 감면(지방세특례제한법 §36의5①)은 자녀 출산일이 필요합니다";
+  }
+
+  // ── step 5 (감면) — 자경농지(지특령 §3②2·3호): 면적 한도·거주 요건은 숫자 없이 판정할 수 없다 ──
+  // 화면 노출 조건(농지·개인·신청)과 같은 술어. 엔진은 미입력을 「확인 필요 · 불성립」으로 계산한다.
+  if (step === 5 && form.propertyType === "land_farmland" && form.acquiredBy === "individual" && form.isSelfCultivatedFarmer) {
+    if (!form.farmlandArea.trim()) return "자경농지 감면 — 취득 농지 면적(㎡)을 입력하세요 (지방세특례제한법 시행령 §3②3호)";
+    if (!form.existingFarmlandArea.trim()) return "자경농지 감면 — 본인·배우자가 이미 소유한 농지·임야 면적을 입력하세요 (없으면 0, 지방세특례제한법 시행령 §3②3호)";
+    if (!form.residesInSameOrAdjacentJurisdiction && !form.farmlandLocationDistance.trim()) {
+      return "자경농지 감면 — 농지 소재 시·군·구(인접 포함) 거주가 아니면 농지까지 거리(km)를 입력하세요 (지방세특례제한법 시행령 §3②2호)";
+    }
   }
 
   // ── step 3 (중과 분기) ──

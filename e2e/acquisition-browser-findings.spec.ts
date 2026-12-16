@@ -439,3 +439,65 @@ test("[36의4] 전세사기피해자 ON → 산출세액 500만 → 200만원 �
   expect(data.reductionAmount).toBe(2_000_000);
   await expect(page.getByText("전세사기피해자 감면 — 취득세 (-)").first()).toBeVisible();
 });
+
+/**
+ * 취득세 감면 법령 갭 2026-12-16 — 자경농지 지특령 §3 요건(R3~R5) · 생애최초 §36의3② 공동취득 한도(R6)
+ */
+test("[감면갭 R3~R5] 농지 2억 매매 2026-06-01 · 자경농지 새 요건 → 면적 비우면 막힘 · 채우면 50% 3,000,000", async ({ page }) => {
+  await open(page);
+  await page
+    .locator("select")
+    .filter({ has: page.locator("option", { hasText: "농지 (전·답·과수원)" }) })
+    .selectOption("land_farmland");
+  await fillAndVerify(page.getByPlaceholder("계약서상 거래금액"), "200000000");
+  await fillFirstDate(page, "2026", "06", "01");
+  for (let i = 0; i < 6 && !(await toggleSwitch(page, "자경농지 50% 감면 신청").isVisible()); i++) await next(page);
+  await turnOn(page, "자경농지 50% 감면 신청");
+  await turnOn(page, "직전 연도 농업 외 종합소득금액이 기준 금액 미만");
+  await turnOn(page, "농지가 도시지역 밖에 있음");
+  await fillAndVerify(page.getByPlaceholder("영농 종사 연수"), "5");
+  await fillAndVerify(page.getByPlaceholder("농지 경작 거리"), "10");
+  await fillAndVerify(page.getByPlaceholder("취득 농지 면적"), "3000");
+  // 기존 소유 면적 비움 → ⑧ 차단
+  const calcBtn = page.getByRole("button", { name: /취득세 계산/ });
+  for (let i = 0; i < 5 && !(await calcBtn.isVisible()); i++) await next(page);
+  await calcBtn.click();
+  await expect(page.getByText(/이미 소유한 농지·임야 면적을 입력하세요/).first()).toBeVisible();
+  await fillAndVerify(page.getByPlaceholder("이미 소유한 면적"), "0");
+
+  const reqP = page.waitForRequest((r) => r.url().includes("/api/calc/acquisition") && r.method() === "POST");
+  const data = await calc(page);
+  const body = (await reqP).postDataJSON() as Record<string, unknown>;
+  expect(body).toMatchObject({
+    isSelfCultivatedFarmer: true, nonFarmIncomeBelowLimit: true, farmlandOutsideUrbanArea: true,
+    existingFarmlandArea: 0, farmlandArea: 3000, farmlandLocationDistance: 10, farmingYears: 5,
+  });
+  expect(data.acquisitionTax).toBe(6_000_000);
+  expect(data.reductionType).toBe("self_cultivation");
+  expect(data.reductionAmount).toBe(3_000_000);
+});
+
+test("[감면갭 R6] 5억 주택 지분 50% 2026-03-01 · 생애최초 · 다른 공동취득자 1,250,000 → 감면 750,000", async ({ page }) => {
+  await open(page);
+  await fillAndVerify(page.getByPlaceholder("계약서상 거래금액"), "250000000");
+  await fillFirstDate(page, "2026", "03", "01");
+  await next(page);
+  await next(page);
+  await selectHouseCountOne(page);
+  for (let i = 0; i < 5 && !(await toggleSwitch(page, "생애최초 주택 구매 감면 신청").isVisible()); i++) await next(page);
+  await turnOn(page, "생애최초 주택 구매 감면 신청");
+  await turnOn(page, "지분 취득 (공유지분)");
+  const calcBtn = page.getByRole("button", { name: /취득세 계산/ });
+  for (let i = 0; i < 5 && !(await calcBtn.isVisible()); i++) await next(page);
+  await calcBtn.click();
+  await expect(page.getByText(/함께 취득한 다른 사람이 받는 생애최초 감면액 합계를 입력하세요/).first()).toBeVisible();
+  await fillAndVerify(page.getByPlaceholder("다른 공동취득자 감면액"), "1250000");
+
+  const reqP = page.waitForRequest((r) => r.url().includes("/api/calc/acquisition") && r.method() === "POST");
+  const data = await calc(page);
+  const body = (await reqP).postDataJSON() as Record<string, unknown>;
+  expect(body.acquisitionOwnershipShare).toBe(0.5);
+  expect(body.firstHomeCoAcquirersReduction).toBe(1_250_000);
+  expect(data.reductionType).toBe("first_home");
+  expect(data.reductionAmount).toBe(750_000);
+});

@@ -39,6 +39,22 @@ const exclusionTypeSchema = z.enum([
   "cultural_heritage",
   "religious",
   "senior_welfare",
+  // 요건 확인형 호(영 §4①2·5·7·13·18~27호) — comprehensive-exclusion-checklist.ts
+  "dormitory",
+  "in_kind_unsold",
+  "research_staff_housing",
+  "gyohyang_land",
+  "power_line_purchase",
+  "slb_reit_purchase",
+  "land_lease_land",
+  "land_lease_public_purchase",
+  "demolition_planned",
+  "public_rental_land",
+  "long_term_rental_land",
+  "temple_land",
+  "equity_accumulation",
+  "reit_unsold_after_completion",
+  "airport_noise_purchase",
   "none",
 ]);
 
@@ -70,6 +86,10 @@ const otherExclusionInfoSchema = z.object({
   /** 전세금·임대보증금(월세 1년 환산 포함, 원) */
   employeeDepositWon: z.number().int().nonnegative().optional(),
   employeeExcludedRelation: z.boolean().optional(),
+
+  // 요건 확인형 호(15종) — 키는 CHECKLIST_SPECS의 fact·date id
+  section4Facts: z.record(z.string(), z.boolean()).optional(),
+  section4Dates: z.record(z.string(), dateStringSchema).optional(),
 
   // 등록문화유산(§4①8호) · 노인복지주택(§4①12호)
   heritageRegistered: z.boolean().optional(),

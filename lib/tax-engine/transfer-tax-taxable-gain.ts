@@ -69,6 +69,30 @@ export function resolveTaxableGain(args: {
     steps.push(exclusion.step);
     return exclusion.taxableGain;
   }
+  /**
+   * 겸용 파트 카드 — 주택 부수토지 카드가 겸용 엔진이 낸 «증축 증가분» 몫을 받은 경우. 몫은 비과세에서 빠져 전액 과세하고, 나머지는 종전대로
+   * (전액 비과세 0 · 일부 비과세는 안분 — 단위 배율 초과분 몫이 있으면 재산세제과-915 회신 방식). 겸용 엔진 `buildHousingPart`의 `proratedLandGain`과 같은 식이다.
+   */
+  const extShare = effectiveInput.houseExtensionLandShare ?? 0;
+  if (extShare !== 0 && !splitDetail && (isExempt || isPartialExempt)) {
+    const rest = transferGain - extShare;
+    const unit = effectiveInput.highValueExcessShare ?? 0;
+    const restTaxable = isExempt
+      ? 0
+      : unit !== 0 && rest !== 0
+        ? highValueExcessLandTaxableGain({ landGain: rest + unit, excessGain: unit, prorate })
+        : prorate(rest);
+    const taxable = extShare + restTaxable;
+    steps.push({
+      label: "부수토지 비과세 제외 (증축 증가분)",
+      formula:
+        `증축으로 늘어난 한도 내 토지분 양도차익 ${extShare.toLocaleString("ko-KR")}은 비과세 대상이 아니라 전액 과세 + ` +
+        `나머지 토지분 ${rest.toLocaleString("ko-KR")}은 ${isExempt ? "비과세" : "고가주택 안분 후 과세분 " + restTaxable.toLocaleString("ko-KR")}`,
+      amount: taxable,
+      legalBasis: TRANSFER.ONE_HOUSE_EXEMPT,
+    });
+    return taxable;
+  }
   if (isExempt && hasHousingLandExemptExclusion(effectiveInput)) {
     // G-3 때문에 전액 비과세 조기 반환을 건너뛰었는데 분리 결과가 없다 — 비과세를 유지한다
     // (조용한 전액 과세 금지).

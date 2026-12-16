@@ -289,12 +289,16 @@ describe("[P2-Anchor #P2-5] 자경농지 50% 감면 — §6", () => {
     // 농지 매매 3%를 가정: 과세표준 1억, 본세 300만원 → 150만원 감면
     const result = assessSelfCultivationReduction({
       isSelfCultivatedFarmer: true,
+      farmlandOutsideUrbanArea: true,
+      nonFarmIncomeBelowLimit: true,
+      existingFarmlandArea: 0,
       farmingYears: 3,
       farmlandArea: 5000,
       farmlandLocationDistance: 15,
       acquisitionTax: 3_000_000,
       propertyType: "land_farmland",
       acquisitionCause: "purchase",
+      acquisitionDate: "2026-06-01",
     });
     expect(result.isEligible).toBe(true);
     // 3,000,000 × 50% = 1,500,000
@@ -305,12 +309,16 @@ describe("[P2-Anchor #P2-5] 자경농지 50% 감면 — §6", () => {
     // 농지 5억, 세율 3% → 취득세 본세 15,000,000 → 감면 7,500,000
     const result = assessSelfCultivationReduction({
       isSelfCultivatedFarmer: true,
+      farmlandOutsideUrbanArea: true,
+      nonFarmIncomeBelowLimit: true,
+      existingFarmlandArea: 0,
       farmingYears: 5,
       farmlandArea: 3000,
       farmlandLocationDistance: 10,
       acquisitionTax: 15_000_000,
       propertyType: "land_farmland",
       acquisitionCause: "purchase",
+      acquisitionDate: "2026-06-01",
     });
     expect(result.isEligible).toBe(true);
     expect(result.reductionAmount).toBe(7_500_000);
@@ -319,12 +327,16 @@ describe("[P2-Anchor #P2-5] 자경농지 50% 감면 — §6", () => {
   it("#C3 영농 연수 미달 (1년) → 감면 불가", () => {
     const result = assessSelfCultivationReduction({
       isSelfCultivatedFarmer: true,
+      farmlandOutsideUrbanArea: true,
+      nonFarmIncomeBelowLimit: true,
+      existingFarmlandArea: 0,
       farmingYears: 1, // 요건: 2년 이상
       farmlandArea: 5000,
       farmlandLocationDistance: 15,
       acquisitionTax: 3_000_000,
       propertyType: "land_farmland",
       acquisitionCause: "purchase",
+      acquisitionDate: "2026-06-01",
     });
     expect(result.isEligible).toBe(false);
     expect(result.reductionAmount).toBe(0);
@@ -334,12 +346,16 @@ describe("[P2-Anchor #P2-5] 자경농지 50% 감면 — §6", () => {
   it("#C4 거리 초과 (40km) → 감면 불가", () => {
     const result = assessSelfCultivationReduction({
       isSelfCultivatedFarmer: true,
+      farmlandOutsideUrbanArea: true,
+      nonFarmIncomeBelowLimit: true,
+      existingFarmlandArea: 0,
       farmingYears: 5,
       farmlandArea: 5000,
       farmlandLocationDistance: 40, // 요건: 30km 이내
       acquisitionTax: 3_000_000,
       propertyType: "land_farmland",
       acquisitionCause: "purchase",
+      acquisitionDate: "2026-06-01",
     });
     expect(result.isEligible).toBe(false);
     expect(result.reductionAmount).toBe(0);
@@ -348,6 +364,9 @@ describe("[P2-Anchor #P2-5] 자경농지 50% 감면 — §6", () => {
   it("#C4b [R3-12] 거리 40km이나 동일·인접 시·군·구 거주 → 감면 가능 (§3①2호 OR)", () => {
     const result = assessSelfCultivationReduction({
       isSelfCultivatedFarmer: true,
+      farmlandOutsideUrbanArea: true,
+      nonFarmIncomeBelowLimit: true,
+      existingFarmlandArea: 0,
       farmingYears: 5,
       farmlandArea: 5000,
       farmlandLocationDistance: 40, // 30km 초과이나
@@ -355,6 +374,7 @@ describe("[P2-Anchor #P2-5] 자경농지 50% 감면 — §6", () => {
       acquisitionTax: 3_000_000,
       propertyType: "land_farmland",
       acquisitionCause: "purchase",
+      acquisitionDate: "2026-06-01",
     });
     // 거주 프롱 충족 → 감면 가능. (구 버그: 거리 40km만으로 부당거부)
     expect(result.isEligible).toBe(true);
@@ -364,12 +384,16 @@ describe("[P2-Anchor #P2-5] 자경농지 50% 감면 — §6", () => {
   it("#C5 면적 25,000㎡ (한도 30,000㎡ 이내) → 전액 감면 (지특령 §3②3호)", () => {
     const result = assessSelfCultivationReduction({
       isSelfCultivatedFarmer: true,
+      farmlandOutsideUrbanArea: true,
+      nonFarmIncomeBelowLimit: true,
+      existingFarmlandArea: 0,
       farmingYears: 5,
       farmlandArea: 25_000, // 논·밭·과수원 한도 30,000㎡ 이내
       farmlandLocationDistance: 15,
       acquisitionTax: 3_000_000,
       propertyType: "land_farmland",
       acquisitionCause: "purchase",
+      acquisitionDate: "2026-06-01",
     });
     expect(result.isEligible).toBe(true);
     expect(result.reductionAmount).toBe(1_500_000); // 3,000,000 × 50%
@@ -379,12 +403,16 @@ describe("[P2-Anchor #P2-5] 자경농지 50% 감면 — §6", () => {
     // 경감대상 = 본세 × (30,000/60,000) = 1,500,000, 감면 = × 50% = 750,000
     const result = assessSelfCultivationReduction({
       isSelfCultivatedFarmer: true,
+      farmlandOutsideUrbanArea: true,
+      nonFarmIncomeBelowLimit: true,
+      existingFarmlandArea: 0,
       farmingYears: 5,
       farmlandArea: 60_000, // 한도 30,000㎡ 2배 초과
       farmlandLocationDistance: 15,
       acquisitionTax: 3_000_000,
       propertyType: "land_farmland",
       acquisitionCause: "purchase",
+      acquisitionDate: "2026-06-01",
     });
     expect(result.isEligible).toBe(true);
     expect(result.reductionAmount).toBe(750_000);
@@ -393,12 +421,16 @@ describe("[P2-Anchor #P2-5] 자경농지 50% 감면 — §6", () => {
   it("#C6 농지가 아닌 물건 → 자경 감면 미적용", () => {
     const result = assessSelfCultivationReduction({
       isSelfCultivatedFarmer: true,
+      farmlandOutsideUrbanArea: true,
+      nonFarmIncomeBelowLimit: true,
+      existingFarmlandArea: 0,
       farmingYears: 5,
       farmlandArea: 5000,
       farmlandLocationDistance: 15,
       acquisitionTax: 3_000_000,
       propertyType: "housing", // 주택 → 감면 불가
       acquisitionCause: "purchase",
+      acquisitionDate: "2026-06-01",
     });
     expect(result.isEligible).toBe(false);
   });
@@ -412,6 +444,7 @@ describe("[P2-Anchor #P2-5] 자경농지 50% 감면 — §6", () => {
       acquisitionTax: 3_000_000,
       propertyType: "land_farmland",
       acquisitionCause: "purchase",
+      acquisitionDate: "2026-06-01",
     });
     expect(result.isEligible).toBe(false);
     expect(result.reductionAmount).toBe(0);
@@ -521,6 +554,9 @@ describe("[P2-Anchor #P2-통합] calcAcquisitionTax P2 모듈 통합", () => {
       reportedPrice: 100_000_000,
       acquiredBy: "individual",
       isSelfCultivatedFarmer: true,
+      farmlandOutsideUrbanArea: true,
+      nonFarmIncomeBelowLimit: true,
+      existingFarmlandArea: 0,
       farmingYears: 5,
       farmlandArea: 3000,
       farmlandLocationDistance: 10,

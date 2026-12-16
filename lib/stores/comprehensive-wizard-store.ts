@@ -113,6 +113,8 @@ export interface PropertyEntry {
   isProvidedToEmployee: boolean;
   employeeDeposit: string;                        // 1호 사원용: 전세금·임대보증금(월세 1년 환산 포함, 원). 0=무상
   employeeExcludedRelation: "" | "yes" | "no";    // 1호 단서: 친족·과점주주 등 제외 대상 종업원
+  section4Facts: Record<string, "" | "yes" | "no">; // 요건 확인형 15개 호 — 키는 CHECKLIST_SPECS fact id
+  section4Dates: Record<string, string>;            // 요건 확인형 호의 날짜(YYYY-MM-DD) — 키는 CHECKLIST_SPECS date id
   heritageRegistered: "" | "yes" | "no";          // 8호 등록문화유산
   seniorHousingInstaller: "" | "yes" | "no";      // 12호 노인복지주택 설치자 소유
   // ── 지자체 조례 재산세 감면 (T-08 ⑤ UI 시니어 담당, 여기는 타입만) ──
@@ -285,6 +287,8 @@ function makeProperty(): PropertyEntry {
     employeeExcludedRelation: "",
     heritageRegistered: "",
     seniorHousingInstaller: "",
+    section4Facts: {},
+    section4Dates: {},
     reductionRate: "",  // 지자체 조례 재산세 감면율 % (빈 문자열 = 감면 없음)
     ownershipRatio: "100",  // 공유지분율 % (디폴트 100 = 단독 소유)
     // 사례6: 건물·부속토지 소유자 분리 (디폴트 OFF)
@@ -470,6 +474,8 @@ export function normalizeComprehensiveFormData(raw: ComprehensiveFormData): Comp
       daycareDeemedReason: p.daycareDeemedReason ?? "",
       employeeDeposit: p.employeeDeposit ?? "",
       employeeExcludedRelation: p.employeeExcludedRelation ?? "",
+      section4Facts: p.section4Facts ?? {},
+      section4Dates: p.section4Dates ?? {},
       heritageRegistered: p.heritageRegistered ?? "",
       seniorHousingInstaller: p.seniorHousingInstaller ?? "",
       // 레거시 유형 — 건설사업자 미분양은 같은 §4①3호(미분양주택)로 합치고, 종교단체(§4①6호 2012.2.2. 삭제)는 합산배제 미신청으로 돌린다

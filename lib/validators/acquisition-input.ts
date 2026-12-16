@@ -416,6 +416,7 @@ export const acquisitionTaxInputSchema = z.object({
   isSmallHouseFirstHome: z.boolean().optional(),
   /** 지특법 §36의3①1호 라목 인구감소지역 주택 (2026.1.1. 이후 취득) */
   isDepopulationAreaFirstHome: z.boolean().optional(),
+  firstHomeCoAcquirersReduction: z.number().int().nonnegative().optional(),
 
   // ─── [P1] 다주택·중과 정밀화 ───
   isUrbanRegenerationArea: z.boolean().optional(),
@@ -487,6 +488,11 @@ export const acquisitionTaxInputSchema = z.object({
   farmlandArea: z.number().nonnegative().optional(),
   farmlandLocationDistance: z.number().nonnegative().optional(),
   residesInSameOrAdjacentJurisdiction: z.boolean().optional(),
+  isSuccessorFarmer: z.boolean().optional(),
+  nonFarmIncomeBelowLimit: z.boolean().optional(),
+  farmlandOutsideUrbanArea: z.boolean().optional(),
+  existingFarmlandArea: z.number().nonnegative().optional(),
+  isFarmlandPromotionArea: z.boolean().optional(),
 
   // ─── [P3] 주택 수 자동 산정 ───
   houseCountInput: houseCountInputSchema.optional(),

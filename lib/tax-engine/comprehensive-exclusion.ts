@@ -18,6 +18,7 @@ import { validateDeemedMultiFamily } from "./comprehensive-exclusion-multifamily
 import { rentViolationIssue } from "./comprehensive-exclusion-rent-violation";
 import { validateSection4Type } from "./comprehensive-exclusion-other";
 import { daycareHousingResult } from "./comprehensive-exclusion-daycare";
+import { validateChecklistType } from "./comprehensive-exclusion-checklist";
 import {
   COMPREHENSIVE_EXCL,
   COMPREHENSIVE_EXCL_CONST,
@@ -517,6 +518,8 @@ export function validateOtherExclusion(
   const section4 = validateSection4Type(prop, type, info, assessmentDate);
   if (section4) return section4;
   if (type === "daycare_housing") return daycareHousingResult(info, assessmentDate);
+  const checklist = validateChecklistType(prop, type, info, assessmentDate);
+  if (checklist) return checklist;
   return { isExcluded: false, reason: COMPREHENSIVE_EXCL.NOT_APPLIED };
 }
 

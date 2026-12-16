@@ -48,6 +48,7 @@ import {
 import { corpOnerousHousingEduType } from "./acquisition-tax-rate";
 import { assessSurcharge, resolveFinalRate } from "./acquisition-tax-surcharge";
 import { resolveBurdenedGiftRelation } from "./acquisition-surcharge/corp-house";
+import { chooseFirstHomeLiftScenario } from "./acquisition-first-home-lift";
 import { computeBurdenedGiftResult, describeBurdenedSurcharge, type BurdenedGiftComputation } from "./acquisition-tax-burdened";
 import { burdenedPartNotices } from "./acquisition-tax-burdened";
 import { isLuxuryCorpProvisoHousing } from "./acquisition-surcharge/luxury";
@@ -96,6 +97,13 @@ import type { HouseCountResult } from "./house-count/types";
  * @returns 취득세 계산 결과 (취득세 본세 + 농특세 + 지방교육세 + 감면)
  */
 export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxResult {
+  const result = calcAcquisitionTaxOnce(input);
+  // 지특법 §36의3① 괄호(§13의2 중과 배제) × 출산·양육·전세사기 감면 — 생애최초 없이 다시 계산해 견준다
+  if (!input.isFirstHome || !(input.isBirthChildcare || input.isJeonseFraudVictim)) return result;
+  return chooseFirstHomeLiftScenario(result, calcAcquisitionTaxOnce({ ...input, isFirstHome: false }));
+}
+
+function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResult {
   const warnings: string[] = [];
   const legalBasis: string[] = [];
   const steps: AcquisitionCalculationStep[] = [];
@@ -394,6 +402,8 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
     firstHomeIncomeWithin70M: input.firstHomeIncomeWithin70M,
     isSmallHouseFirstHome: input.isSmallHouseFirstHome,
     isDepopulationAreaFirstHome: input.isDepopulationAreaFirstHome,
+    acquisitionOwnershipShare: input.acquisitionOwnershipShare,
+    firstHomeCoAcquirersReduction: input.firstHomeCoAcquirersReduction,
     // [P1-0] 별장 폐지 판단용 잔금일
     balanceDate: input.balancePaymentDate,
     // §28의2 1호 저가주택 한도 연혁(대통령령 제35477호 부칙 제2조) — 취득하는 주택의 §20 취득일
@@ -597,9 +607,15 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
     farmlandArea: input.farmlandArea,
     farmlandLocationDistance: input.farmlandLocationDistance,
     residesInSameOrAdjacentJurisdiction: input.residesInSameOrAdjacentJurisdiction,
+    isSuccessorFarmer: input.isSuccessorFarmer,
+    nonFarmIncomeBelowLimit: input.nonFarmIncomeBelowLimit,
+    farmlandOutsideUrbanArea: input.farmlandOutsideUrbanArea,
+    existingFarmlandArea: input.existingFarmlandArea,
+    isFarmlandPromotionArea: input.isFarmlandPromotionArea,
     acquisitionTax,
     propertyType: effectiveInput.propertyType,
     acquisitionCause: effectiveInput.acquisitionCause,
+    acquisitionDate: timingResult.acquisitionDate,
   });
 
   const additional = burdenedAdditional ?? deemedBucketAdditional ?? calcTaxWithAdditional(

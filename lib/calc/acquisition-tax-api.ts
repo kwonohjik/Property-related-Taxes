@@ -488,9 +488,16 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
     if (fy) body.farmingYears = fy;
     const fa = parseFloatOrUndef(form.farmlandArea);
     if (fa) body.farmlandArea = fa;
+    // 0km·0㎡도 값이다 — 미입력(undefined)만 빠진다(엔진은 미입력을 「확인 필요 · 불성립」으로 본다)
     const fld = parseFloatOrUndef(form.farmlandLocationDistance);
-    if (fld) body.farmlandLocationDistance = fld;
+    if (fld !== undefined) body.farmlandLocationDistance = fld;
     if (form.residesInSameOrAdjacentJurisdiction) body.residesInSameOrAdjacentJurisdiction = true;
+    if (form.isSuccessorFarmer) body.isSuccessorFarmer = true;
+    if (form.nonFarmIncomeBelowLimit) body.nonFarmIncomeBelowLimit = true;
+    if (form.farmlandOutsideUrbanArea) body.farmlandOutsideUrbanArea = true;
+    const efa = parseFloatOrUndef(form.existingFarmlandArea);
+    if (efa !== undefined) body.existingFarmlandArea = efa;
+    if (form.isFarmlandPromotionArea) body.isFarmlandPromotionArea = true;
   }
 
   // ─── 무상취득 관계 ───
@@ -509,6 +516,10 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
     if (form.isDepopulationAreaFirstHome) body.isDepopulationAreaFirstHome = true;
     // 종전 §36의3①(2022.6.20. 이전 취득) 소득 요건 — 엔진은 그 구간에서만 읽는다(구간 판정은 엔진 단일 소스)
     if (form.firstHomeIncomeWithin70M) body.firstHomeIncomeWithin70M = true;
+    // §36의3② 공동취득 한도 — 지분 칸(위 공유지분 블록)과 같은 술어로만 싣는다. 0원도 값이다.
+    const share = parseFloatOrUndef(form.acquisitionOwnershipShare);
+    const others = form.firstHomeCoAcquirersReduction.trim() === "" ? undefined : parseAmount(form.firstHomeCoAcquirersReduction);
+    if (share && share < 1 && others !== undefined) body.firstHomeCoAcquirersReduction = others;
   }
 
   // ─── 출산·양육(지특법 §36의5) · 전세사기피해자(§36의4) 감면 — 칸이 보이는 경우(주택·개인·간주취득 아님)만 ───

@@ -357,6 +357,11 @@ export interface AcquisitionTaxInput {
    * 생애최초 인구감소지역 주택 (지방세특례제한법 §36의3①1호 라목 · 2026.1.1. 이후 취득) — 면적·가액 요건 없이 300만원
    */
   isDepopulationAreaFirstHome?: boolean;
+  /**
+   * §36의3② 같은 주택을 함께 취득한 다른 사람이 받는 생애최초 감면액 합계(원, 없으면 0).
+   * 지분 취득(acquisitionOwnershipShare < 1)이고 한도 구간(2022.6.21.~)이면 필요 — 미입력은 감면하지 않는다.
+   */
+  firstHomeCoAcquirersReduction?: number;
 
   // ─── [P1] 다주택·중과 정밀화 ───
   /** [P1-4] 정비구역(재개발·재건축·소규모정비) 소재 여부 — 1억/2억 이하 중과 배제 시 제외 */
@@ -459,6 +464,16 @@ export interface AcquisitionTaxInput {
   farmlandLocationDistance?: number;
   /** [R3-12] 농지 소재 시·군·구 또는 인접 시·군·구 거주 여부 (§3①2호 OR 거리요건) */
   residesInSameOrAdjacentJurisdiction?: boolean;
+  /** §6① 후계농업경영인·청년창업형 후계농업경영인 — 2년 영농 요건 대신 */
+  isSuccessorFarmer?: boolean;
+  /** 지특령 §3①3호 직전 연도 농업 외 종합소득금액 기준 미만 */
+  nonFarmIncomeBelowLimit?: boolean;
+  /** 지특령 §3②1호 농지가 도시지역(개발제한구역·녹지지역 제외) 밖 */
+  farmlandOutsideUrbanArea?: boolean;
+  /** 지특령 §3②3호 본인·배우자가 이미 소유한 농지·임야 면적(㎡) */
+  existingFarmlandArea?: number;
+  /** 지특령 §3②3호 괄호 농업진흥지역 안의 논·밭·과수원 (한도 20만㎡) */
+  isFarmlandPromotionArea?: boolean;
 
   // ─── [P3] 주택 수 자동 산정 입력 (6차원 매트릭스) ───
   /**
@@ -605,6 +620,8 @@ export interface SurchargeDecision {
     regime?: FirstHomeRegime;
     /** 300만원 한도 근거 — ①1호 가~다목 소형주택 / 라목 인구감소지역 */
     smallTierBasis?: "small_house" | "depopulation_area";
+    /** 감면 요건 충족으로 적용하지 않은 §13의2① 다주택 중과세율(지특법 §36의3① 괄호) */
+    liftedSurchargeRate?: number;
     warnings: string[];          // 추징 주의사항
   };
   // 일시적 2주택 정보 (P1-5 추가)

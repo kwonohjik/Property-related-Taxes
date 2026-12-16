@@ -123,7 +123,7 @@ function clawbackNotice(acquisitionDate: string): string {
 
 /**
  * 구간별 감면 대상 판정 — 12억(현행)·3억/4억+소득(종전) 요건과 고지.
- * 중과세율 배제(「§13의2의 세율을 적용하지 아니한다」 전 구간 공통)는 호출부가 먼저 본다.
+ * 「§13의2의 세율을 적용하지 아니한다」(전 구간 공통)는 호출부(`acquisition-surcharge` 8단계)가 다주택 중과를 걷어 반영한다.
  */
 export function judgeFirstHomeEligibility(args: {
   regime: FirstHomeRegime;

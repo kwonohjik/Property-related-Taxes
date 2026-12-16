@@ -235,7 +235,36 @@ describe("함께 양도 파트 카드 — override 합성", () => {
     expect(Math.abs(agg.taxBase - single.total.taxBase)).toBeLessThanOrEqual(1);
   });
 
-  // 실측(별건 — 이 PR 범위 밖): 증축(`houseExtension`)을 넣으면 카드 합 과세표준이 단건보다 11,493,600 작다(단건 160,662,600 · 카드 149,169,000).
-  //   파트 카드 빌더(`mixed-use-part-cards.ts`)가 증축 몫(주택 8,370,000 · 상가 5,460,000 → 장특 뒤 6,361,200 + 5,132,400)을 카드에 싣지 않는다. 1구·1동 모두 같다(1동 전용 결함이 아니다).
-  it.todo("함께 양도 파트 카드가 증축 몫을 싣는다 — 카드 합 과세표준 = 단건 160,662,600 (현재 149,169,000)");
+  // 증축(`houseExtension`) — 카드 빌더가 증축 몫을 싣는다: 주택 부수토지 카드는 `houseExtensionLandShare`(8,370,000)로 비과세에서 떼고,
+  //   상가 증축분(5,460,000)은 상가 토지 카드에서 «상가 부수토지(증축 증가분)» 카드로 떼어 일반 과세한다(장특 6%). 종전엔 둘 다 카드 합에서 빠져 과세표준이 11,493,600 작았다.
+  it.each([
+    ["1동", "dong" as const],
+    ["1구", "gu" as const],
+  ])("증축 · %s — 카드 합 과세표준 = 단건 160,662,600", (_n, unit) => {
+    const over = { ...EXT, buildingUnit: unit };
+    const single = run(over);
+    const { cards, agg } = cardsAgg(over);
+    expect(single.total.taxBase).toBe(160_662_600);
+    const ext = cards.find((c) => c.propertyId.startsWith("mu-comm-land-ext#"));
+    expect(ext).toBeDefined();
+    expect(ext!.propertyType).toBe("land");
+    expect(ext!.isNonBusinessLand).toBe(false);
+    expect(ext!.transferPrice - ext!.acquisitionPrice - ext!.expenses).toBe(5_460_000); // 엔진 extensionLandGain
+    const hl = cards.find((c) => c.propertyId.startsWith("mu-house-land#"))!;
+    expect(hl.houseExtensionLandShare).toBe(8_370_000); // 엔진 extensionLandPart.gain
+    expect(Math.abs(agg.taxBase - single.total.taxBase)).toBeLessThanOrEqual(1);
+  });
+
+  it("증축 · 1동 — 카드 합 산출세액 = 단건 41,111,788(±1원)", () => {
+    const over = { ...EXT, buildingUnit: "dong" as const };
+    const single = run(over);
+    const { agg } = cardsAgg(over);
+    expect(Math.abs(agg.determinedTax - single.total.transferTax)).toBeLessThanOrEqual(1);
+  });
+
+  it("증축이 없으면 새 카드·필드가 없다(종전 그대로)", () => {
+    const { cards } = cardsAgg({ buildingUnit: "dong" });
+    expect(cards.some((c) => c.propertyId.startsWith("mu-comm-land-ext#"))).toBe(false);
+    expect(cards.every((c) => c.houseExtensionLandShare === undefined)).toBe(true);
+  });
 });
