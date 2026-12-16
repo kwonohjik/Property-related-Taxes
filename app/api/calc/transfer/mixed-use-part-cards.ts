@@ -65,6 +65,8 @@ import { resolveRateBasisAcquisitionDate } from "@/lib/tax-engine/transfer-rate-
 import { resolveBaseHoldingStartDate } from "@/lib/tax-engine/transfer-tax-exemption-holding";
 import { giftHouseholdHoldingStart } from "@/lib/tax-engine/one-house/gift-household-basis";
 import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
+import { toAreaMicro } from "@/lib/tax-engine/area-limit";
+import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 
 /** 상가분이 주택에서 갈라진 카드(land·building)에서 그 종류에 허용되지 않는 감면을 뺀다. 주택 카드·모르는 종류는 그대로. */
 function reductionsForCommercialCard(
@@ -85,6 +87,8 @@ export const MIXED_USE_PART_IDS = {
   nonBusinessLand: "mu-nbl",
   /** OH-17 · 1동 — 상가 토지분 중 비과세 한도(건물 전체 정착면적 × 배율)를 넘는 몫. 비사업용이 아니라 상가 토지로 일반 과세한다(계획서 §12). */
   commercialLandExcess: "mu-comm-land-excess",
+  /** 주택 부분 증축으로 늘어난 한도 내 토지 중 상가 부수토지 몫 — 비과세 대상이 아니라 상가 토지로 과세한다(겸용 엔진 `exemptCommercialPartAsHouse`의 `extensionLandGain`). */
+  commercialLandExtension: "mu-comm-land-ext",
 } as const;
 
 export function buildMixedUsePartCards(
@@ -206,6 +210,18 @@ export function buildMixedUsePartCards(
   const cnblA = carveCommercialLand ? Math.floor(cp.landAcqPrice * ratio) : 0;
   const cnblE = carveCommercialLand ? Math.floor(cp.landAppraisalDed * ratio) : 0;
   const cnblT = cnbGain !== 0 || cnblA > 0 || cnblE > 0 ? cnbGain + cnblA + cnblE : 0;
+
+  /**
+   * 주택 부분 증축(`houseExtension`) — 늘어난 한도 내 토지는 비과세에서 빠져 과세된다. 겸용 엔진이 그 몫을 주택분(`extensionLandPart.gain`)과 상가분(`extensionLandGain`)으로
+   * 이미 계산했다. 주택 부수토지 카드는 몫(`houseExtensionLandShare`)을 받아 카드 엔진이 같은 식으로 과세하고, 상가분은 상가 토지 카드에서 떼어 별도 «증축분» 카드로 보낸다
+   * (비과세 대상이 아닌 일반 상가 토지 — 장특 = 상가 토지 종전 공제율). 상가분은 한도 초과 몫을 뺀 토지분(`L − E`)에서 늘어난 면적 비율만큼이라 한도 초과 카드와 겹치지 않는다.
+   * 취득가액·경비는 같은 면적 비율(마이크로㎡ 정수)로 나누고 양도가액이 잔액을 흡수한다 — 카드 양도차익이 엔진 `extensionLandGain`과 정확히 같다(비사업용 카드와 같은 규약).
+   */
+  const extArea = hp.extensionLandPart;
+  const cExtGain = cp.extensionLandGain ?? 0;
+  const cExtA = extArea && cExtGain !== 0 ? safeMultiplyThenDivide(cp.landAcqPrice - cnblA, toAreaMicro(extArea.addedArea), toAreaMicro(extArea.withinLimitArea)) : 0;
+  const cExtE = extArea && cExtGain !== 0 ? safeMultiplyThenDivide(cp.landAppraisalDed - cnblE, toAreaMicro(extArea.addedArea), toAreaMicro(extArea.withinLimitArea)) : 0;
+  const cExtT = cExtGain !== 0 ? cExtGain + cExtA + cExtE : 0;
 
   /**
    * 두 축을 **명시적으로 중화**한다 — `companionEngine` 스프레드가 실어 오지만 파트 카드에서는
@@ -346,6 +362,8 @@ export function buildMixedUsePartCards(
         // 고가주택 + 배율 초과 — 겸용 엔진이 재산세제과-915 회신 방식으로 계산했으면(`highValueExcessRuling` echo) 카드도 같은 산식이어야 한다.
         // 이 카드의 양도차익은 배율 초과분을 뗀 한도 내 토지분(L − X)이라 X를 몫으로 싣는다(엔진 `resolveTaxableGain`이 max(0, 안분(L) − X)).
         ...(hp.highValueExcessRuling ? { highValueExcessShare: hp.nonBusinessTransferredGain } : {}),
+        // 증축 증가분 — 겸용 엔진이 비과세에서 뗀 몫(주택분)을 카드 엔진이 같은 식으로 과세하도록 싣는다.
+        ...(extArea && extArea.gain !== 0 ? { houseExtensionLandShare: extArea.gain } : {}),
         // 기본통칙 95-0…1 — 카드는 취득일이 토지 취득일뿐이라 «주택 부수토지로서의 보유기간»(건물 보유기간)을 모른다.
         //   겸용 엔진(`buildHousingPart`)과 같은 표1·표2 비교를 단건 엔진이 하도록 건물 취득일을 싣는다.
         appurtenantHouseAcquisitionDate: bldAcqDate,
@@ -372,9 +390,9 @@ export function buildMixedUsePartCards(
       wholeHouse ? "housing" : "land",
       false,
       {
-        transferPrice: cp.landTransferPrice - cnblT,
-        acquisitionPrice: cp.landAcqPrice - cnblA,
-        expenses: cp.landAppraisalDed - cnblE,
+        transferPrice: cp.landTransferPrice - cnblT - cExtT,
+        acquisitionPrice: cp.landAcqPrice - cnblA - cExtA,
+        expenses: cp.landAppraisalDed - cnblE - cExtE,
       },
       landAcqDate,
       wholeHouse ? { totalPropertyTransferPrice: housingTotal } : nonHousing,
@@ -414,6 +432,9 @@ export function buildMixedUsePartCards(
       : []),
     ...(limitExcessCard && cnblT !== 0
       ? [card(MIXED_USE_PART_IDS.commercialLandExcess, "상가 부수토지(비과세 한도 초과분)", "land", false, { transferPrice: cnblT, acquisitionPrice: cnblA, expenses: cnblE }, landAcqDate, nonHousing)]
+      : []),
+    ...(cExtT !== 0
+      ? [card(MIXED_USE_PART_IDS.commercialLandExtension, "상가 부수토지(증축 증가분)", "land", false, { transferPrice: cExtT, acquisitionPrice: cExtA, expenses: cExtE }, landAcqDate, nonHousing)]
       : []),
   ];
 
