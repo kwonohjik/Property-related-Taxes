@@ -6,6 +6,8 @@
  */
 
 import { parseAmount } from "@/lib/calc/number-parse";
+import { section8para4RequirementIssue } from "@/lib/tax-engine/comprehensive-s84-requirements";
+import type { RegionalLowPriceMetroArea } from "@/lib/tax-engine/comprehensive-s84-requirements";
 import { parseDecimal } from "@/lib/calc/number-parse";
 import type { ComprehensiveFormData, LandParcelForm } from "@/lib/stores/comprehensive-wizard-store";
 import type { ComprehensiveTaxResult } from "@/lib/tax-engine/types/comprehensive.types";
@@ -266,6 +268,39 @@ export function validateMultiFamily(formData: ComprehensiveFormData): string | n
  *   "확실한 일반주택 ≥ 2"만 차단한다. 정확히 1채(또는 §8④ 의제 1+특례)일 때만 통과.
  *   법인은 토글 자체가 strip되어(comprehensive-api.ts:455) 미적용.
  */
+/**
+ * ⑧ §8④2~4호 1세대 1주택자 의제 요건 (종합부동산세법 시행령 §4의2) — Zod superRefine과 같은 판정
+ * (`section8para4RequirementIssue` 단일 소스). 엔진은 지정만 보고 의제하므로 요건 미충족 지정은 계산 전에 막는다.
+ * 값은 ④(`callComprehensiveApi`)가 보내는 그대로 읽는다 — 공시가격 `parseAmount` · 지분율 `parseFloat`.
+ */
+export function validateSection8para4Requirements(formData: ComprehensiveFormData): string | null {
+  if ((formData.taxpayerType ?? "individual") !== "individual") return null;
+  const year = parseInt(formData.assessmentYear);
+  if (!Number.isFinite(year)) return null;
+  const baseDate = `${year}-06-01`;
+  for (const [i, p] of formData.properties.entries()) {
+    if (p.exclusionType !== "none") continue; // ⑤: 합산배제 신청 주택은 §8④ 카드가 없다
+    const issue = section8para4RequirementIssue(
+      {
+        section8para4Type: p.section8para4Type,
+        assessedValue: parseAmount(p.assessedValue),
+        location: p.location,
+        newHouseAcquisitionDate: p.newHouseAcquisitionDate || undefined,
+        inheritanceOpenDate: p.inheritanceOpenDate || undefined,
+        inheritanceShareRatio: p.inheritanceShareRatio ? parseFloat(p.inheritanceShareRatio) : undefined,
+        regionalLowPriceMetroArea:
+          p.location === "metro" && p.regionalLowPriceMetroArea
+            ? (p.regionalLowPriceMetroArea as RegionalLowPriceMetroArea)
+            : undefined,
+      },
+      year,
+      baseDate,
+    );
+    if (issue) return `주택 ${i + 1}: ${issue}`;
+  }
+  return null;
+}
+
 export function validateOneHouseConsistency(formData: ComprehensiveFormData): string | null {
   const isCorporate = (formData.taxpayerType ?? "individual") !== "individual";
   if (isCorporate) return null;
@@ -377,7 +412,7 @@ export async function callComprehensiveApi(
       location: p.location,
       exclusionType: p.exclusionType !== "none" ? p.exclusionType : undefined,
       section8para4Type: s84Type,
-      // §8④ 요건 필드 — Zod 검증 통과용 (엔진 미사용). 4호는 요건 입력 없음
+      // §8④ 요건 필드 — Zod superRefine이 령 §4의2 요건을 판정한다 (엔진 미사용)
       newHouseAcquisitionDate:
         s84Type === "temporary_two_house" && p.newHouseAcquisitionDate
           ? p.newHouseAcquisitionDate
@@ -389,6 +424,11 @@ export async function callComprehensiveApi(
       inheritanceShareRatio:
         s84Type === "inherited_house" && p.inheritanceShareRatio
           ? parseFloat(p.inheritanceShareRatio)
+          : undefined,
+      // ⑬ §8④4호 수도권 지방 저가주택 지역 (령 §4의2③2호 라목) — 수도권일 때만. Zod 검증 전용
+      regionalLowPriceMetroArea:
+        s84Type === "regional_low_price" && p.location === "metro" && p.regionalLowPriceMetroArea
+          ? (p.regionalLowPriceMetroArea as RegionalLowPriceMetroArea)
           : undefined,
       // ⑬ T-08: 지자체 조례 재산세 감면율 (0~1). UI 입력 %(0~100) → /100 변환. 미입력·빈 문자열은 undefined
       reductionRate: p.reductionRate ? parseFloat(p.reductionRate) / 100 : undefined,

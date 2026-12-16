@@ -317,4 +317,24 @@ export const COMPREHENSIVE_ADDITIONS: VerificationRule[] = [
     ],
     keywordMode: "ALL",
   },
+  /** §4의2 — §8④2~4호 1세대 1주택자 의제 요건(일시적 2주택 기간·상속주택 3요건·지방 저가주택 공시가격·지역). 집행기준 8-4의2-1 */
+  {
+    id: "COMPREHENSIVE_DECREE.ONE_HOUSE_DEEMED_SCOPE",
+    citation: "종합부동산세법 시행령 §4의2",
+    keywords: [
+      "신규주택을 취득한 날부터 다음 각 호의 구분에 따른 기간이 경과하지 않은 경우",
+      "과세기준일 현재 상속개시일부터 5년이 경과하지 않은 주택",
+      "지분율이 100분의 40 이하인 주택",
+      "공시가격이 4억원 이하일 것",
+      "서울특별시를 제외한 수도권 중",
+    ],
+    keywordMode: "ALL",
+  },
+  /** 칙 §4의6 — 영 §4의2③2호 라목 수도권 지방 저가주택 지역(가평·연천·강화·옹진) */
+  {
+    id: "COMPREHENSIVE_RULE.METRO_REGIONAL_LOW_PRICE_AREA",
+    citation: "종합부동산세법 시행규칙 §4의6",
+    keywords: ["경기도 가평군 및 연천군", "인천광역시 강화군 및 옹진군"],
+    keywordMode: "ALL",
+  },
 ];
