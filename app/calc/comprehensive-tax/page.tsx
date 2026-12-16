@@ -20,6 +20,7 @@ import { StepIndicator } from "@/components/calc/StepIndicator";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { callComprehensiveApi, validateLandParcels, validateAppurtenantSplit, validateMultiFamily, validatePriorAssessedValue, validateOneHouseConsistency, deriveCorporateClass } from "@/lib/calc/comprehensive-api";
 import { validateSection8para4Requirements } from "@/lib/calc/comprehensive-api";
+import { validateRateCountExclusions } from "@/lib/calc/comprehensive-rate-count";
 import { validateRequiredExclusionAndLandInputs } from "@/lib/calc/comprehensive-api";
 import { requiredCorporateReqKey } from "@/lib/tax-engine/comprehensive-corporate-class";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
@@ -474,6 +475,12 @@ export default function ComprehensiveTaxPage() {
         setError(s84Error);
         return;
       }
+      // 세율 주택 수 제외 요건 (⑧ — 령 §4의3③3호 다목·바목. Zod superRefine과 같은 판정)
+      const rateCountError = validateRateCountExclusions(formData);
+      if (rateCountError) {
+        setError(rateCountError);
+        return;
+      }
       const priorError = validatePriorAssessedValue(formData);
       if (priorError) {
         setError(priorError);
@@ -489,7 +496,7 @@ export default function ComprehensiveTaxPage() {
     // 마지막 단계(토지 정보) → 계산 전 전체 검증 (⑧ 동기화)
     // C-15: 법인 조건부 세부유형(민간건설임대·도시개발·사회적기업·공익법인) 요건 미응답 차단 (시행령 §4의4)
     if ((formData.taxpayerType ?? "individual") === "corporate") {
-      const reqKey = requiredCorporateReqKey(formData.corporateHousingType);
+      const reqKey = requiredCorporateReqKey(formData.corporateHousingType, parseInt(formData.assessmentYear) || undefined);
       if (reqKey && formData[reqKey] === undefined) {
         setError("법인 세부 유형의 요건 충족 여부를 선택해주세요 (시행령 §4의4).");
         return;
@@ -507,6 +514,11 @@ export default function ComprehensiveTaxPage() {
     const s84RequirementError = validateSection8para4Requirements(formData);
     if (s84RequirementError) {
       setError(s84RequirementError);
+      return;
+    }
+    const rateCountRequirementError = validateRateCountExclusions(formData);
+    if (rateCountRequirementError) {
+      setError(rateCountRequirementError);
       return;
     }
 

@@ -124,6 +124,8 @@ function toEngineInput(
       // ⑭ §8④ 의제 유형 (요건 필드 newHouseAcquisitionDate·inheritanceOpenDate·inheritanceShareRatio는
       //    UI·Zod 검증 전용 — 엔진 input에 없으므로 매핑하지 않음)
       section8para4Type: p.section8para4Type ?? "none",
+      // ⑭ 세율 주택 수 제외 유형 (령 §4의3③3호 다목·바목) — 요건 필드(rateCount*)는 Zod 검증 전용, 매핑하지 않음
+      rateCountExclusionType: p.rateCountExclusionType ?? "none",
       // ⑭ T-09 pass-through: 지자체 조례 재산세 감면율 (Zod optional → 엔진 optional)
       reductionRate: p.reductionRate,
       // ⑭ pass-through: 공유지분율 (Zod optional → 엔진 optional, 미입력=단독100%)

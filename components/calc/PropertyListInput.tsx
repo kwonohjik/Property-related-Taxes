@@ -44,6 +44,7 @@ function isEmptyProperty(p: PropertyEntry): boolean {
     blank(p.landArea) &&
     (p.exclusionType ?? "none") === "none" &&
     (p.section8para4Type ?? "none") === "none" &&
+    (p.rateCountExclusionType ?? "none") === "none" &&
     !p.appurtenantSplitEnabled
   );
 }

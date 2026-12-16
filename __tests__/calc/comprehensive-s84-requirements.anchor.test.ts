@@ -21,7 +21,8 @@ const issue = (p: Section8Para4RequirementInput, year: number, base = `${year}-0
   section8para4RequirementIssue(p, year, base);
 
 describe("연도 — §8④2~4호는 2022 귀속부터 (법 §8④ 2022.9.15. 개정)", () => {
-  it.each(["temporary_two_house", "inherited_house", "regional_low_price"])("2021 귀속 %s → 차단", (t) => {
+  // 2021 상속 지정은 의제가 아니라 구 §4의2③1호 단서 세율 주택 수 제외 — comprehensive-house-count-corp-era.anchor.test.ts
+  it.each(["temporary_two_house", "regional_low_price"])("2021 귀속 %s → 차단", (t) => {
     expect(issue({ section8para4Type: t, assessedValue: 100_000_000, location: "non_metro", newHouseAcquisitionDate: "2021-01-01", inheritanceOpenDate: "2021-01-01", inheritanceShareRatio: 10 }, 2021)).toMatch(/2022 귀속부터/);
   });
   it("1호(부속토지)·미지정은 연도와 무관하게 통과", () => {

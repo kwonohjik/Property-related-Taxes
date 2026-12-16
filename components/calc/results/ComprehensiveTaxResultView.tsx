@@ -160,7 +160,9 @@ function HousingTaxSection({
     if (result.corporateHousingClass === "corporate_general")
       return `§9②1호 ${corpType ?? "공공주택사업자 등"} — 일반 누진세율 (주택 수 무관)`;
     if (result.corporateHousingClass === "corporate_public")
-      return `§9②2호 ${corpType ?? "공익법인등"} — §9①각호 세율`;
+      return parseInt(result.assessmentDate.slice(0, 4)) <= 2022
+        ? `구 §9② 괄호 ${corpType ?? "목록 법인"}(법인 세율 제외) — §9①각호 세율`
+        : `§9②2호 ${corpType ?? "공익법인등"} — §9①각호 세율`;
     if (result.isJointOwnershipApplied) return "§10의2 부부 공동명의 특례";
     if (result.section8para4Detail) {
       const TYPE_LABEL: Record<string, string> = {
