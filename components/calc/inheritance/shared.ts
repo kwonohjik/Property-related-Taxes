@@ -18,7 +18,7 @@ import type { AppraisalFeeFormFields } from "@/lib/calc/appraisal-fee-form";
 import { INITIAL_APPRAISAL_FEE_FIELDS } from "@/lib/calc/appraisal-fee-form";
 import { priorGiftTaxSourceBeforeDoneeClear } from "@/lib/calc/prior-gift-auto-tax";
 import { syncPriorGiftsToHeirs } from "@/lib/calc/prior-gift-heir-sync";
-import { withResidentNumberBirthDate } from "@/lib/calc/heir-birth-date";
+import { withResidentNumberIdentity } from "@/lib/calc/heir-birth-date";
 import type { AddressValue } from "@/components/ui/address-search";
 import type {
   InheritanceGiftFilingStatus,
@@ -460,13 +460,13 @@ export function migrateLegacyOtherHeirs<T extends { heirs?: Heir[] }>(
 }
 
 /**
- * 저장된 이력 복원 — 주민번호는 있는데 생년월일이 빈 자연인 상속인을 주민번호 생년월일로 채운다(사용자 결정 2026-12-16).
- * 관계를 배우자·기타로 바꿨다 되돌려 생년월일이 지워진 채 저장된 레코드 healing(`withResidentNumberBirthDate`).
- * 참조 변경 없으면 원본 반환.
+ * 저장된 이력 복원 — 주민번호가 해석되는 자연인 상속인의 생년월일·성별을 주민번호 값으로 맞춘다(사용자 결정 2026-12-16).
+ * 관계를 배우자·기타로 바꿨다 되돌려 생년월일이 지워진 채 저장된 레코드, 2026-06-08 전 따로 입력해 주민번호와 어긋난 레코드
+ * healing(`withResidentNumberIdentity`). 참조 변경 없으면 원본 반환.
  */
 export function healHeirBirthDatesFromResidentNumber<T extends { heirs?: Heir[] }>(form: T): T {
   if (!form.heirs) return form;
-  const heirs = form.heirs.map(withResidentNumberBirthDate);
+  const heirs = form.heirs.map(withResidentNumberIdentity);
   return heirs.some((h, i) => h !== form.heirs![i]) ? { ...form, heirs } : form;
 }
 

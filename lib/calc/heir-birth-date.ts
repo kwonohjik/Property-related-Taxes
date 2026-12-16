@@ -14,3 +14,32 @@ export function withResidentNumberBirthDate<T extends Pick<Heir, "relation" | "b
   const parsed = parseResidentNumber(heir.residentNumber ?? "");
   return parsed ? { ...heir, birthDate: parsed.birthDate } : heir;
 }
+
+/**
+ * 저장된 이력 복원 — 주민번호가 해석되면 생년월일·성별을 그 값으로 맞춘다(빈 값 채우기 + 어긋난 값 덮어쓰기).
+ * 화면은 주민번호가 해석되면 생년월일·성별 칸을 숨기고 주민번호 파싱값을 보여 주므로 저장값이 다르면 표시와 엔진이 갈린다
+ * (2026-06-08 전에는 둘을 따로 입력 — 실측: 미성년자공제 9천만 → 0, 장애인공제 성별 기대여명 ±5천만. 사용자 결정 2026-12-16).
+ * 바뀐 것 없으면 같은 객체.
+ */
+export function withResidentNumberIdentity<T extends Pick<Heir, "relation" | "birthDate" | "gender" | "residentNumber">>(heir: T): T {
+  if (heir.relation === "corporate") return heir;
+  const parsed = parseResidentNumber(heir.residentNumber ?? "");
+  if (!parsed || (heir.birthDate === parsed.birthDate && heir.gender === parsed.gender)) return heir;
+  return { ...heir, birthDate: parsed.birthDate, gender: parsed.gender };
+}
+
+/**
+ * 주민번호 칸 수정 patch — 해석되면 생년월일·성별을 그 값으로 쓴다. 해석되지 않으면(비움·날짜가 틀린 13자리 등) 직전 주민번호가
+ * 해석되던 경우에만 생년월일·성별을 비운다: 그 값은 직전 주민번호에서 나온 것이라, 남기면 「직접 입력하세요」 칸에 옛 값이 채워진
+ * 채 ⑧·⑫를 통과해 계산된다(사용자 결정 2026-12-16). 직전에도 해석되지 않았으면 직접 입력한 값이므로 둔다.
+ */
+export function residentNumberEditPatch(
+  prevResidentNumber: string | undefined,
+  raw: string,
+): Pick<Heir, "residentNumber" | "birthDate" | "gender"> {
+  const residentNumber = raw || undefined;
+  const parsed = raw ? parseResidentNumber(raw) : null;
+  if (parsed) return { residentNumber, birthDate: parsed.birthDate, gender: parsed.gender };
+  if (parseResidentNumber(prevResidentNumber ?? "")) return { residentNumber, birthDate: undefined, gender: undefined };
+  return { residentNumber };
+}
