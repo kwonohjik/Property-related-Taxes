@@ -43,6 +43,8 @@ export interface SelfCultivationInput {
   propertyType: string;
   /** 취득 원인 (유상취득 여부 확인) */
   acquisitionCause: string;
+  /** §20 취득일 (YYYY-MM-DD) — §6① 일몰 판정 */
+  acquisitionDate: string;
 }
 
 // ============================================================
@@ -118,6 +120,13 @@ export function assessSelfCultivationReduction(
   if (input.propertyType !== "land_farmland") {
     ineligibleReasons.push(
       `취득 물건이 농지가 아님`
+    );
+  }
+
+  // 일몰: §6① 「2026년 12월 31일까지 경감한다」
+  if (input.acquisitionDate.slice(0, 10) > ACQUISITION_CONST.SELF_CULTIVATION_UNTIL) {
+    ineligibleReasons.push(
+      `감면 기한 경과 — ${ACQUISITION.SELF_CULTIVATION_REDUCTION}①은 2026년 12월 31일까지 취득하는 농지에 적용합니다 (취득일 ${input.acquisitionDate.slice(0, 10)})`
     );
   }
 

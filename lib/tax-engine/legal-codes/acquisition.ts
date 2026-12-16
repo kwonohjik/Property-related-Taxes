@@ -605,6 +605,8 @@ export const ACQUISITION_CONST = {
   METRO_CORP_SURCHARGE_YEARS: 5,
   /** 자경농지 감면 비율 (50%) — 지특법 §6 */
   SELF_CULTIVATION_REDUCTION_RATE: 0.5,
+  /** 지특법 §6① 「2026년 12월 31일까지 경감한다」 — 이 날 뒤 취득은 감면 없음(연장 개정 공포 전) */
+  SELF_CULTIVATION_UNTIL: "2026-12-31",
   /** 자경농지 감면 최소 영농 연수 (2년) */
   SELF_CULTIVATION_MIN_YEARS: 2,
   /** 자경농지 경감대상 면적 한도 (논·밭·과수원 30,000㎡ — 지특령 §3②3호). 초과분만 경감 제외(부분감면) */

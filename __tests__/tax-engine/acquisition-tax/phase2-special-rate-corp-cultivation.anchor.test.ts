@@ -295,6 +295,7 @@ describe("[P2-Anchor #P2-5] 자경농지 50% 감면 — §6", () => {
       acquisitionTax: 3_000_000,
       propertyType: "land_farmland",
       acquisitionCause: "purchase",
+      acquisitionDate: "2026-06-01",
     });
     expect(result.isEligible).toBe(true);
     // 3,000,000 × 50% = 1,500,000
@@ -311,6 +312,7 @@ describe("[P2-Anchor #P2-5] 자경농지 50% 감면 — §6", () => {
       acquisitionTax: 15_000_000,
       propertyType: "land_farmland",
       acquisitionCause: "purchase",
+      acquisitionDate: "2026-06-01",
     });
     expect(result.isEligible).toBe(true);
     expect(result.reductionAmount).toBe(7_500_000);
@@ -325,6 +327,7 @@ describe("[P2-Anchor #P2-5] 자경농지 50% 감면 — §6", () => {
       acquisitionTax: 3_000_000,
       propertyType: "land_farmland",
       acquisitionCause: "purchase",
+      acquisitionDate: "2026-06-01",
     });
     expect(result.isEligible).toBe(false);
     expect(result.reductionAmount).toBe(0);
@@ -340,6 +343,7 @@ describe("[P2-Anchor #P2-5] 자경농지 50% 감면 — §6", () => {
       acquisitionTax: 3_000_000,
       propertyType: "land_farmland",
       acquisitionCause: "purchase",
+      acquisitionDate: "2026-06-01",
     });
     expect(result.isEligible).toBe(false);
     expect(result.reductionAmount).toBe(0);
@@ -355,6 +359,7 @@ describe("[P2-Anchor #P2-5] 자경농지 50% 감면 — §6", () => {
       acquisitionTax: 3_000_000,
       propertyType: "land_farmland",
       acquisitionCause: "purchase",
+      acquisitionDate: "2026-06-01",
     });
     // 거주 프롱 충족 → 감면 가능. (구 버그: 거리 40km만으로 부당거부)
     expect(result.isEligible).toBe(true);
@@ -370,6 +375,7 @@ describe("[P2-Anchor #P2-5] 자경농지 50% 감면 — §6", () => {
       acquisitionTax: 3_000_000,
       propertyType: "land_farmland",
       acquisitionCause: "purchase",
+      acquisitionDate: "2026-06-01",
     });
     expect(result.isEligible).toBe(true);
     expect(result.reductionAmount).toBe(1_500_000); // 3,000,000 × 50%
@@ -385,6 +391,7 @@ describe("[P2-Anchor #P2-5] 자경농지 50% 감면 — §6", () => {
       acquisitionTax: 3_000_000,
       propertyType: "land_farmland",
       acquisitionCause: "purchase",
+      acquisitionDate: "2026-06-01",
     });
     expect(result.isEligible).toBe(true);
     expect(result.reductionAmount).toBe(750_000);
@@ -399,6 +406,7 @@ describe("[P2-Anchor #P2-5] 자경농지 50% 감면 — §6", () => {
       acquisitionTax: 3_000_000,
       propertyType: "housing", // 주택 → 감면 불가
       acquisitionCause: "purchase",
+      acquisitionDate: "2026-06-01",
     });
     expect(result.isEligible).toBe(false);
   });
@@ -412,6 +420,7 @@ describe("[P2-Anchor #P2-5] 자경농지 50% 감면 — §6", () => {
       acquisitionTax: 3_000_000,
       propertyType: "land_farmland",
       acquisitionCause: "purchase",
+      acquisitionDate: "2026-06-01",
     });
     expect(result.isEligible).toBe(false);
     expect(result.reductionAmount).toBe(0);

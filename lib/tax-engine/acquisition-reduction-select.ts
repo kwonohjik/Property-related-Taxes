@@ -115,7 +115,9 @@ export function selectAcquisitionReduction(args: {
     acquisitionTax,
   });
   warnings.push(...fixedDeduction.warnings);
-  reductionCandidates.push(...fixedDeduction.candidates);
+  // 생애최초 감면으로 §13의2 중과를 걷은 계산(§36의3① 괄호)에서는 기본세율 세액이 생애최초 감면을 전제로
+  // 한다 — 다른 감면은 중과세율로 다시 계산한 시나리오와 견준다(`acquisition-first-home-lift.ts`).
+  if (firstHomeInfo?.liftedSurchargeRate === undefined) reductionCandidates.push(...fixedDeduction.candidates);
 
 
   // 감면되는 세액이 큰 1건 선택 (지방세특례제한법 §180)

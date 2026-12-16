@@ -12,7 +12,7 @@
  * 6. [P1-3] 무상취득(증여) 중과 (§13의2② 3분기 흐름)
  * 7. [P1-5] 일시적 2주택 배제
  * 8. [P1-2] 다주택 중과 (§13의2① — 법인/조정/비조정 × 주택 수)
- * 9. 생애최초 감면 (중과 미적용 시에만)
+ * 9. 생애최초 감면 — 요건 충족 시 8단계 §13의2① 중과를 적용하지 않는다(지특법 §36의3① 괄호)
  *
  * 지방세법 §13⑤·§13의2·시행령 §28의2~§28의6
  */
@@ -261,7 +261,7 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
       isSurcharged: false,
       appliedBranch: "basic",
       preRegulationContractApplied,
-      firstHomeReduction: calcFirstHomeReduction(input, undefined),
+      firstHomeReduction: calcFirstHomeReduction(input),
       exceptions,
       warnings,
       legalBasis: [
@@ -288,7 +288,7 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
           `시가표준액 ${stdValue.toLocaleString("ko-KR")}원이 ${limit}원 이하 — 중과 배제 (${ACQUISITION.SURCHARGE_EXCLUSION} 1호)`
         );
         // 생애최초 감면 처리 후 배제 결과 반환
-        const firstHomeReduction = calcFirstHomeReduction(input, undefined);
+        const firstHomeReduction = calcFirstHomeReduction(input);
         return {
           isSurcharged: false,
           appliedBranch: "basic",
@@ -321,7 +321,7 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
         appliedBranch: "basic",
         exceptions,
         warnings,
-        firstHomeReduction: calcFirstHomeReduction(input, undefined),
+        firstHomeReduction: calcFirstHomeReduction(input),
         legalBasis: [ACQUISITION.SURCHARGE_EXCLUSION_UNSOLD_17HO],
       };
     }
@@ -347,7 +347,7 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
     // 기준일 = §20 취득일 (법률 제19230호 부칙 제2조). balanceDate는 하위 엔진 직접 호출자용 fallback.
     if (input.luxuryType === "villa" && !isVillaLuxurySurchargeApplicable(input.acquisitionDate ?? input.balanceDate)) {
       exceptions.push(VILLA_ABOLISHED_MESSAGE);
-      const firstHomeReduction = calcFirstHomeReduction(input, undefined);
+      const firstHomeReduction = calcFirstHomeReduction(input);
       return {
         isSurcharged: false,
         appliedBranch: "villa_abolished",
@@ -468,9 +468,8 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
       exceptions.push(giftResult.reason);
     }
 
-    const firstHomeReduction = giftResult.isSurcharged
-      ? calcFirstHomeReduction(input, giftResult.surchargeRate)
-      : calcFirstHomeReduction(input, undefined);
+    // 증여는 유상거래가 아니어서 §36의3 감면 대상이 아니다(calcFirstHomeReduction이 원인으로 거른다)
+    const firstHomeReduction = calcFirstHomeReduction(input);
 
     return {
       isSurcharged: giftResult.isSurcharged,
@@ -493,7 +492,7 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
       isSurcharged: false,
       appliedBranch: "basic",
       preRegulationContractApplied,
-      firstHomeReduction: calcFirstHomeReduction(input, undefined),
+      firstHomeReduction: calcFirstHomeReduction(input),
       exceptions,
       warnings,
       legalBasis: [ACQUISITION.SURCHARGE_EXCLUSION],
@@ -518,7 +517,7 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
     exceptions.push(`일시적 2주택 — 중과 배제 (${ACQUISITION.TEMP_2HOUSE_EXCLUSION})`);
     if (tempTwoHouseResult.warning) warnings.push(tempTwoHouseResult.warning);
 
-    const firstHomeReduction = calcFirstHomeReduction(input, undefined);
+    const firstHomeReduction = calcFirstHomeReduction(input);
     return {
       isSurcharged: false,
       appliedBranch: "basic",
@@ -545,8 +544,25 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
     });
 
     if (multiResult.isSurcharged) {
+      // 지특법 §36의3① 「감면(이 경우 「지방세법」 제13조의2의 세율을 적용하지 아니한다)」 — 생애최초
+      // 감면 요건을 충족하면 다주택 중과 대신 §11①8호 세율로 산출하고 감면한다. 조합원입주권·주택분양권·
+      // 주거용 오피스텔(지방세법 §13의3 — 주택 수에 가산, §36의3 주택 소유엔 불포함)이나 ③ 의제 무주택으로 닿는다.
+      const firstHomeReduction = calcFirstHomeReduction(input);
+      if (firstHomeReduction?.isEligible) {
+        exceptions.push(
+          `생애최초 감면 대상 — 「지방세법」 제13조의2의 세율(${((multiResult.surchargeRate ?? 0) * 100).toFixed(0)}%)을 적용하지 아니하고 기본세율로 산출합니다 (${ACQUISITION.FIRST_HOME_REDUCTION}①)`,
+        );
+        return {
+          isSurcharged: false,
+          appliedBranch: "basic",
+          preRegulationContractApplied,
+          firstHomeReduction: { ...firstHomeReduction, liftedSurchargeRate: multiResult.surchargeRate },
+          exceptions,
+          warnings,
+          legalBasis: [ACQUISITION.FIRST_HOME_REDUCTION],
+        };
+      }
       warnings.push(multiResult.reason);
-      const firstHomeReduction = calcFirstHomeReduction(input, multiResult.surchargeRate);
       return {
         isSurcharged: true,
         surchargeRate: multiResult.surchargeRate,
@@ -572,8 +588,8 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
     exceptions.push("비주택 취득 — 다주택 중과 §13의2① 미적용");
   }
 
-  // ── 9단계: 생애최초 감면 (중과 미적용 시) ──
-  const firstHomeReduction = isHousing ? calcFirstHomeReduction(input, undefined) : undefined;
+  // ── 9단계: 생애최초 감면 (다주택 중과 미해당) ──
+  const firstHomeReduction = isHousing ? calcFirstHomeReduction(input) : undefined;
 
   return {
     isSurcharged: false,
@@ -641,7 +657,6 @@ function calcFirstHomeReduction(
     | "acquisitionDate" | "balanceDate" | "isMetropolitanRegion" | "firstHomeIncomeWithin70M" | "isSmallHouseFirstHome"
     | "isDepopulationAreaFirstHome" | "areaSqm"
   >,
-  surchargeRate: number | undefined
 ): ExtendedSurchargeDecision["firstHomeReduction"] {
   if (!input.isFirstHome) return undefined;
   if (input.propertyType !== "housing") return undefined;
@@ -671,19 +686,6 @@ function calcFirstHomeReduction(
   });
   if (!judged.isEligible) {
     return { isEligible: false, reductionAmount: 0, maxReductionAmount: judged.maxReductionAmount, regime, warnings: judged.warnings };
-  }
-
-  // 중과세가 적용되면 감면 불가 (전 구간 ① 「제13조의2의 세율을 적용하지 아니한다」 — 그 밖의 중과)
-  if (surchargeRate && surchargeRate > 0.03) {
-    return {
-      isEligible: false,
-      reductionAmount: 0,
-      maxReductionAmount: judged.maxReductionAmount,
-      regime,
-      warnings: [
-        `생애최초 감면 불가 — 중과세율(${(surchargeRate * 100).toFixed(1)}%) 적용 대상 (${ACQUISITION.FIRST_HOME_REDUCTION} 제외 사유)`,
-      ],
-    };
   }
 
   const acquisitionTax = input.acquisitionTax ?? 0;
