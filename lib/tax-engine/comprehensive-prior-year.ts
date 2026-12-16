@@ -5,8 +5,9 @@
  * 직전연도 공시가격으로부터 직전연도 세법(공정시장가액비율·세율·기본공제)을 적용해
  * 재산세상당액 + 종합부동산세상당액을 산출한다.
  *
- * 시행령 §5② 축자 (KoreanLaw 2026-06-12):
+ * 시행령 §5② 축자 (KoreanLaw 2026-06-12·2026-12-16):
  *   - 직전 연도 「지방세법」(§110③·§111③·§112①2호 제외)을 적용한 재산세액상당액
+ *     → §111의2(1세대 1주택 세율 특례)는 제외 목록에 없으므로 직전연도 상당액에 포함된다(②2호 후단도 같다).
  *   - 직전 연도 종부세법(§10 제외)을 적용한 종부세액상당액
  *   - 1세대1주택자는 "직전 연도 과세기준일 현재 연령 및 주택 보유기간"을 적용 (재판정)
  *
@@ -21,7 +22,11 @@ import { PROPERTY_CONST } from "./legal-codes";
 import { getComprehensiveParams } from "./data/comprehensive-historical";
 import { getPropertyFmrForProration } from "./data/comprehensive-historical";
 import { isMultiHouseRate } from "./data/comprehensive-historical";
-import { calcHousingTax } from "./property-tax";
+import {
+  calcHousingTax,
+  getHousingStandardRateBracket,
+  getHousingSpecialRateBracket,
+} from "./property-tax";
 import { calcHousingTaxAmount } from "./comprehensive-tax";
 import { getSeniorRate, getLongTermRate, applyEffectiveFactor, toAppurtenantFraction } from "./comprehensive-tax-helpers";
 import { COMPREHENSIVE_CONST } from "./legal-codes";
@@ -37,6 +42,10 @@ import type {
  * @param auto        직전연도 자동계산 입력 (공시가격·1주택 여부·연령·취득일·감면율)
  * @param currentYear 당해 과세귀속연도 (직전연도 = currentYear − 1)
  *
+ * @param opts.oneHouseSpecial 직전연도 재산세상당액에 지방세법 §111의2 1세대 1주택 특례세율을 적용할지.
+ *        호출측이 당해 재산세 경로와 같은 술어(개인·1세대1주택·합산배제 포함 주택 1채)로 판정해 전달한다.
+ *        직전연도가 [FIRST_YEAR, LAST_YEAR] 밖이면 값과 무관하게 표준세율. 기본 false(직접 호출 하위호환).
+ *
  * 법령 원칙3: 세부담상한 직전연도 상당액 계산 시, 직전연도 감면 여부와 무관하게
  * "해당연도 감면비율"을 적용한다 (교재 사례2 ④나① 1,530,000 × (1−25%) = 1,147,500).
  * → auto.reductionRate에 해당연도 감면율을 전달할 것 (PreviousYearAutoInput.reductionRate).
@@ -44,6 +53,7 @@ import type {
 export function calcPreviousYearEquivalent(
   auto: PreviousYearAutoInput,
   currentYear: number,
+  opts?: { oneHouseSpecial?: boolean },
 ): PreviousYearEquivalentResult {
   const py = currentYear - 1;
   const p = getComprehensiveParams(py);
@@ -102,17 +112,25 @@ export function calcPreviousYearEquivalent(
   // ── (2) 종합부동산세 상당액 ──
   // 직전연도 재산세 FMR (2021 1주택 특례 없음 → 60%, getPropertyFmrForProration이 분기)
   const propertyFMR = getPropertyFmrForProration(py, auto.isOneHouseOwner);
-  // ⑦ 재산세상당액 = 직전연도 표준세율 재산세 (감면전 원공시 기준으로 먼저 산출)
+  // §111의2 특례세율 적용 연도 — 법률 제17769호 부칙(2021~2026 성립분). v ≤ 9억 판정은 calcHousingTax가 수행.
+  const specialRateYear =
+    py >= PROPERTY_CONST.ONE_HOUSE_SPECIAL_FIRST_YEAR && py <= PROPERTY_CONST.ONE_HOUSE_SPECIAL_LAST_YEAR;
+  const useSpecialRate = (opts?.oneHouseSpecial ?? false) && specialRateYear;
+  // ⑦ 재산세상당액 = 직전연도 지방세법 재산세 (영 §5②1호 — 1세대1주택은 §111의2 특례세율, 그 외 표준세율. 감면전 원공시 기준으로 먼저 산출)
   //   ★ 주택별 합산 — 누진세율이므로 합산 단일(priorSum) ≠ 주택별 합산. 교재 사례4 나① 4,740,000
   //     = 12억(2,250,000) + 13억(2,490,000). 단일 25억(5,370,000) 아님.
-  //   C 지점: 표준세율 산출 후 × factor = 감면후 재산세상당액 (교재 1,530,000 × 0.75 = 1,147,500)
+  //   C 지점: 세율(표준 또는 §111의2 특례) 산출 후 × factor = 감면후 재산세상당액 (교재 1,530,000 × 0.75 = 1,147,500)
   // D-5 (C 지점): 주택별 표준세율 재산세 산출 후 주택별 감면·지분 결합 → 합산
   //   (④나① = Σ 주택별[표준세율 재산세 × factor_i]). 주택별 감면율 상이 케이스 정확(사례9).
   //   주택별 내역(propertyTaxBreakdown)은 산출근거 표시용 echo — 합계(propertyTaxEquiv)는 동일.
   const propertyTaxBreakdown: PriorPropertyTaxLine[] = [];
   const propertyTaxEquiv = priorHouses.reduce((sum, v, i) => {
     const base = Math.floor((v * Math.round(propertyFMR * 100)) / 100);
-    const std = calcHousingTax(base, v, false).tax; // 표준세율 강제
+    const housing = calcHousingTax(base, v, useSpecialRate);
+    const std = housing.tax; // 변수명은 이력 호환 — 특례 적용 시 특례세율 산출세액(PriorPropertyTaxLine.standardTax 주석)
+    const bracket = housing.oneHouseSpecialApplied
+      ? getHousingSpecialRateBracket(base)
+      : getHousingStandardRateBracket(base);
     const reduced = applyEffectiveFactor(std, houseRate(i), houseRatio(i), appurtenant);
     propertyTaxBreakdown.push({
       assessedValue: v,
@@ -121,6 +139,9 @@ export function calcPreviousYearEquivalent(
       reductionRate: houseRate(i),
       ownershipRatio: houseRatio(i),
       reducedTax: reduced,
+      oneHouseSpecialApplied: housing.oneHouseSpecialApplied,
+      appliedRate: bracket.rate,
+      progressiveDeduction: bracket.deduction,
     });
     return sum + reduced;
   }, 0);
@@ -135,10 +156,11 @@ export function calcPreviousYearEquivalent(
     (taxBase * Math.round(propertyFMR * 100) * 4) / 100_000,
   );
   // ⑨ 총표준세율 재산세액 = 감면후 유효 공시기준 표준세율 재산세 (D 지점: effectiveAssessedValue 기준)
+  //   영 §4의3① 분모 「주택분 재산세 표준세율로 계산한 재산세 상당액」 — §111의2 특례세율이 아니라 표준세율 유지(⑦과 다름).
   const stdTaxDenominator = calcHousingTax(
     propertyTaxBase,
     effectiveAssessedValue,
-    false, // 표준세율 강제
+    false, // 영 §4의3① 표준세율 — 특례세율 배제(⑦ 분자만 §111의2 반영)
   ).tax;
   // ⑩ 공제할 재산세액 = round-half-up(propertyTaxEquiv × ⑧ / ⑨), ⑥ 상한 (§4의3 교재·실무 반올림)
   const creditRaw =
@@ -194,7 +216,7 @@ export function calcPreviousYearEquivalent(
       propertyFairMarketRatio: propertyFMR,     // 교재 ⑤나 "× 60%" echo
       propertyTaxBaseAmount: propertyTaxBase,   // 교재 ⑤나 감면후 재산세 과세표준 echo
       effectiveAssessedValue,                   // ②ⓐⓑ 라벨용 — 감면후 공시 합 echo
-      propertyTaxBreakdown,                     // ① 주택별 산출 내역 (산출근거 표시용)
+      propertyTaxBreakdown,                     // ① 주택별 산출 내역 (산출근거 표시용 — oneHouseSpecialApplied·appliedRate·progressiveDeduction echo 포함)
     },
   };
 }

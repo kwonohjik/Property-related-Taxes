@@ -12,6 +12,7 @@
  */
 
 import type { ComprehensiveTaxResult } from "@/lib/tax-engine/types/comprehensive.types";
+import { PROPERTY } from "@/lib/tax-engine/legal-codes";
 import {
   BESSHI_ROW,
   BESSHI_ROW_TOTAL,
@@ -46,6 +47,8 @@ export function ComprehensiveFilingFormBuppyo5Sub({ result }: Props) {
   if (!pyEquiv) return null;
 
   const d = pyEquiv.detail;
+  // 직전연도 재산세상당액(⑦)에 §111의2 특례세율이 쓰인 주택이 있는지 — 엔진 echo(이력 저장분은 미존재 → 각주 없음)
+  const hasSpecialRate = d.propertyTaxBreakdown?.some((l) => l.oneHouseSpecialApplied === true) ?? false;
 
   return (
     <div className="print:break-inside-avoid text-xs">
@@ -256,6 +259,14 @@ export function ComprehensiveFilingFormBuppyo5Sub({ result }: Props) {
           </tbody>
         </table>
       </div>
+      {hasSpecialRate && (
+        <p
+          className="mt-1 text-micro text-gray-600 dark:text-gray-400"
+          data-testid="comp-b5sub-note-special-rate"
+        >
+          ※ ⑦ 재산세 상당액에는 직전연도 1세대 1주택 특례세율({PROPERTY.ONE_HOUSE_SPECIAL})이 적용되었습니다. ⑧·⑨는 표준세율입니다.
+        </p>
+      )}
     </div>
   );
 }

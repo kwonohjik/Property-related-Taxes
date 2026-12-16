@@ -20,6 +20,8 @@ import { StepIndicator } from "@/components/calc/StepIndicator";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { callComprehensiveApi, validateLandParcels, validateAppurtenantSplit, validateMultiFamily, validatePriorAssessedValue, validateOneHouseConsistency, deriveCorporateClass } from "@/lib/calc/comprehensive-api";
 import { validateSection8para4Requirements } from "@/lib/calc/comprehensive-api";
+import { isPriorOneHouseSpecialRateYear } from "@/lib/calc/comprehensive-prior-special-rate";
+import { PROPERTY, PROPERTY_CONST } from "@/lib/tax-engine/legal-codes";
 import { validateRateCountExclusions } from "@/lib/calc/comprehensive-rate-count";
 import { validateRequiredExclusionAndLandInputs } from "@/lib/calc/comprehensive-api";
 import { requiredCorporateReqKey } from "@/lib/tax-engine/comprehensive-corporate-class";
@@ -178,7 +180,11 @@ function Step2Properties() {
               <ToggleCard
                 tone="violet"
                 title="직전연도 1세대1주택자"
-                description="직전연도에 1세대1주택 특례를 적용받은 경우 켜세요"
+                description={`직전연도에 1세대1주택 특례를 적용받은 경우 켜세요${
+                  isPriorOneHouseSpecialRateYear(year)
+                    ? `\n직전 공시가격이 ${PROPERTY_CONST.ONE_HOUSE_SPECIAL_THRESHOLD / 100_000_000}억원 이하이고 입력한 주택이 1채이면 직전연도 재산세상당액에 특례세율(${PROPERTY.ONE_HOUSE_SPECIAL})을 적용합니다`
+                    : ""
+                }`}
                 checked={formData.previousYearAutoIsOneHouse}
                 onCheckedChange={(v) => updateFormData({ previousYearAutoIsOneHouse: v })}
               />

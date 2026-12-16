@@ -500,6 +500,12 @@ export function calculateComprehensiveTax(
             excludedIdSet,
           ),
           input.assessmentYear,
+          // 영 §5②1호 — 직전연도 상당액에 지방세법 §111의2 특례세율. 당해 재산세 경로(:243·:296·:516)와 같은 술어
+          // (합산배제 주택도 센 properties.length) + 직전연도 1세대1주택 여부. 법인은 위 !isCorporate로 이미 제외.
+          {
+            oneHouseSpecial:
+              input.isOneHouseOwner && input.properties.length === 1 && input.previousYearAuto.isOneHouseOwner,
+          },
         )
       : undefined;
 

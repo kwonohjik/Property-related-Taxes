@@ -260,6 +260,22 @@ export function getHousingStandardRateBracket(
 }
 
 /**
+ * 1세대 1주택 특례세율(지방세법 §111의2) 적용 구간(세율·누진공제) 조회 — 종부세 직전연도 재산세상당액 산식 표시용(single-source).
+ * `getHousingStandardRateBracket`과 짝 — UI가 구간을 다시 계산하지 않도록 엔진 echo의 근거 표를 공유한다.
+ */
+export function getHousingSpecialRateBracket(
+  taxBase: number,
+): { rate: number; deduction: number } {
+  for (const bracket of HOUSING_SPECIAL_BRACKETS) {
+    if (bracket.max === undefined || taxBase <= bracket.max) {
+      return { rate: bracket.rate, deduction: bracket.deduction };
+    }
+  }
+  const last = HOUSING_SPECIAL_BRACKETS[HOUSING_SPECIAL_BRACKETS.length - 1];
+  return { rate: last.rate, deduction: last.deduction };
+}
+
+/**
  * 주택 재산세 산출세액 계산
  *
  * @param taxBase      과세표준 (원)
