@@ -42,6 +42,7 @@ import { safeMultiplyThenDivide } from "./tax-utils";
 import { parseISO } from "./utc-date";
 // 엔진→lib/calc import (선례: inheritance-farming-deduction.ts:20). derive는 types만 의존 → 순환 없음.
 import { deriveDoneeRelationFromHeir } from "@/lib/calc/prior-gift-donee-derive";
+import { priorGiftDoneeKey } from "./inheritance-prior-gift-donee-key";
 import { marriageBirthDeductionsByDate } from "@/lib/calc/prior-gift-marriage-birth-cap";
 import {
   toGiftDeductionDonorRelation,
@@ -206,11 +207,11 @@ export function derivePriorGiftTaxBase(
     return toGiftDeductionDonorRelation(rel, minor);
   };
 
-  // doneeId 단위 묶음 — 관계 도출 가능 건 (§53 통산 대상).
-  // doneeId 없고 doneeRelation만 있는 건: 인덱스를 가상 키로 사용(단건 처리).
+  // 수증자 단위 묶음 — 관계 도출 가능 건 (§53 통산 대상). doneeId, 없으면 수동 행의 「수증자 이름」(priorGiftDoneeKey).
+  // 둘 다 없는 건: 인덱스를 가상 키로 사용(단건 처리 — 2개 이상이면 ⑧·⑫가 이름을 요구한다).
   const resolveKey = (g: PriorGift, idx: number): string | undefined => {
     if (!resolveRel(g)) return undefined; // ④ 관계 도출 불가
-    return g.doneeId ?? `__rel_${idx}__`; // doneeId 우선, 없으면 인덱스 기반 단건 키
+    return priorGiftDoneeKey(g) ?? `__rel_${idx}__`;
   };
 
   // giftTaxBase 명시 건(① — 이력 행·직접 입력 모드)도 묶음에 넣는다: 자기 과세표준은 아래에서 그대로 두지만, 그 회차가 받은 공제는

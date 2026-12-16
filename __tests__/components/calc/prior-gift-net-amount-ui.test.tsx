@@ -124,7 +124,9 @@ describe("[NET-UI-X] 제외 목록 — 옛 방식으로 총액을 합산한 뒤 
 describe("[NET-UI-H] GiftRowEditor 「증여재산가액」 hint", () => {
   const hintOf = () => {
     const label = screen.getByText("증여재산가액", { selector: "label" });
-    return label.parentElement!.parentElement!.querySelector("p.text-muted-foreground")?.textContent ?? null;
+    // 라벨 뒤의 첫 hint — 같은 묶음 위에 수동 경로 「수증자 이름」 hint가 먼저 그려진다(2026-12-16)
+    const hints = Array.from(label.parentElement!.parentElement!.querySelectorAll("p.text-muted-foreground"));
+    return hints.find((p) => label.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING)?.textContent ?? null;
   };
   const mount = (gift: PriorGift, mode: "gift" | "inheritance", nomineeAggregation = false) =>
     render(

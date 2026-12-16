@@ -27,7 +27,7 @@ import { isRealIsoDate } from "@/lib/tax-engine/utc-date";
 import { isSplitPaymentBeforeEnactment } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { inheritancePriorGiftsLegateeKinshipError } from "@/lib/calc/prior-gift-legatee-kinship-rule";
-import { inheritanceManualPriorGiftIssue } from "@/lib/calc/prior-gift-manual-row-rule";
+import { inheritanceManualPriorGiftIssuesAt } from "@/lib/calc/prior-gift-manual-row-rule";
 
 
 
@@ -122,6 +122,7 @@ const INHERITANCE_FIELD_LABELS: Record<string, string> = {
 
   // ── priorGiftSchema (사전증여 행)
   doneeId: "수증자",
+  manualDoneeName: "수증자 이름",
 
   // ── estateItemSchema (주요 필드)
   category: "재산 종류",
@@ -267,9 +268,9 @@ export function collectStepErrors(step: number, form: FormState): string[] {
   }
   if (step === 3) {
     // 수증자를 고르지 않은 행의 관계·증여 당시 미성년 여부(§53) — 칸이 이 단계 사전증여 행에 있다. 최종 ⑧과 같은 술어
-    form.priorGifts.forEach((g, i) => {
-      const iss = inheritanceManualPriorGiftIssue(g, form.deathDate || undefined);
-      if (iss) errors.push(`사전증여 ${i + 1}: ${iss.message}`);
+    form.priorGifts.forEach((_, i) => {
+      for (const iss of inheritanceManualPriorGiftIssuesAt(form.priorGifts, i, form.deathDate || undefined))
+        errors.push(`사전증여 ${i + 1}: ${iss.message}`);
     });
   }
   if (step === 4) {

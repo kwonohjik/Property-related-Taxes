@@ -189,7 +189,7 @@ function renderGiftRow(
   const isCorporate = gift.beneficiaryType === "corporate";
   const recipient = gift.doneeId
     ? heirById.get(gift.doneeId)?.name ?? gift.propertyLocation ?? "—"
-    : gift.propertyLocation ?? "—";
+    : gift.manualDoneeName?.trim() || (gift.propertyLocation ?? "—");
   const relationLabel = isCorporate
     ? "영리법인"
     : gift.doneeRelation

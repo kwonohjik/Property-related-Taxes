@@ -21,16 +21,24 @@
  */
 
 import { isMarriageBirthEraDate } from "@/lib/tax-engine/deductions/gift-deductions";
+import { priorGiftDoneeKey } from "@/lib/tax-engine/inheritance-prior-gift-donee-key";
+import type { PriorGift } from "@/lib/tax-engine/types/inheritance-prior-gift.types";
 
 /** §53의2 통합 한도 (혼인+출산) */
 const MARRIAGE_BIRTH_MAX = 100_000_000;
+
+/** 캡 대상 행 — 같은 수증자 키(`priorGiftDoneeKey`: doneeId, 없으면 수동 행 「수증자 이름」)로 1억을 통산한다 */
+type MarriageBirthCapGift = Pick<PriorGift, "doneeId" | "beneficiaryType" | "specialTreatmentType" | "manualDoneeName"> & {
+  giftDate: string;
+  marriageBirthDeduction?: number;
+};
 
 export interface MarriageBirthCapper {
   /**
    * gift의 §53의2 공제액에 수증자별 합산 1억 캡을 적용한 유효액 반환.
    * 동일 doneeId 누적이 1억 도달 시 이후 0(경계 건은 잔여만). doneeId 없으면 단건(per-gift 1억).
    */
-  take(gift: { giftDate: string; doneeId?: string; marriageBirthDeduction?: number }): number;
+  take(gift: MarriageBirthCapGift): number;
 }
 
 /**
@@ -46,12 +54,8 @@ export interface MarriageBirthCapper {
  * 나머지 행은 0이고 한도도 쓰지 않는다.
  */
 export function marriageBirthDeductionsByDate<
-  T extends {
-    giftDate: string;
-    doneeId?: string;
-    marriageBirthDeduction?: number;
+  T extends MarriageBirthCapGift & {
     giftTaxBase?: number;
-    specialTreatmentType?: unknown;
   },
 >(gifts: readonly T[], applies: (g: T, i: number) => boolean): number[] {
   const capper = makeMarriageBirthCapper();
@@ -81,7 +85,7 @@ export function makeMarriageBirthCapper(): MarriageBirthCapper {
     take(gift) {
       const raw = Math.min(gift.marriageBirthDeduction ?? 0, MARRIAGE_BIRTH_MAX);
       if (raw <= 0 || !isMarriageBirthEraDate(gift.giftDate)) return 0;
-      const key = gift.doneeId ?? `__mb_solo_${solo++}__`;
+      const key = priorGiftDoneeKey(gift) ?? `__mb_solo_${solo++}__`;
       const remaining = Math.max(0, MARRIAGE_BIRTH_MAX - (used.get(key) ?? 0));
       const effective = Math.min(raw, remaining);
       used.set(key, (used.get(key) ?? 0) + effective);

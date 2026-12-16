@@ -17,6 +17,7 @@
  */
 
 import { calcRelationDeduction } from "@/lib/tax-engine/deductions/gift-deductions";
+import { priorGiftDoneeKey } from "@/lib/tax-engine/inheritance-prior-gift-donee-key";
 import { sequentialRelationDeductions } from "@/lib/tax-engine/deductions/gift-deductions";
 import { resolveExplicitRows } from "@/lib/tax-engine/deductions/prior-gift-window-caps";
 import { explicitRowsInMixedSameDateGroups } from "@/lib/tax-engine/deductions/prior-gift-window-caps";
@@ -163,10 +164,12 @@ function resolveExplicitRowsMemo(rows: ExplicitAwareRow[]): ResolvedExplicitRows
   return resolved;
 }
 
-/** 합산 자동계산 대상 행 — 수증자·가액·증여일이 있고, 영리법인·조특법 특례(§47② 합산 제외)가 아닌 행 */
+/** 합산 자동계산 대상 행 — 수증자(doneeId 또는 수동 행 「수증자 이름」)·가액·증여일이 있고, 영리법인·조특법 특례(§47② 합산 제외)가 아닌 행 */
 function isAggregatable(g: PriorGift): boolean {
   return (
-    Boolean(g.doneeId) &&
+    priorGiftDoneeKey(g) !== undefined &&
+    // 수증자 미선택 행은 관계가 있어야 엔진이 같은 수증자 묶음에 넣는다(derivePriorGiftTaxBase resolveKey) — 관계 없는 이름 행은 화면도 뺀다
+    (Boolean(g.doneeId) || g.doneeRelation !== undefined) &&
     Boolean(g.giftDate) &&
     (g.giftAmount ?? 0) > 0 &&
     g.beneficiaryType !== "corporate" &&
@@ -286,7 +289,7 @@ export function autoComputePriorGiftTaxInList(gifts: PriorGift[], index: number,
       (i) =>
         i !== index &&
         isAggregatable(gifts[i]) &&
-        gifts[i].doneeId === target.doneeId &&
+        priorGiftDoneeKey(gifts[i]) === priorGiftDoneeKey(target) &&
         isEarlier(i) &&
         isWithinSec47Window(gifts[i].giftDate, ref),
     );
@@ -300,7 +303,7 @@ export function autoComputePriorGiftTaxInList(gifts: PriorGift[], index: number,
   // 그 증여일의 미성년 여부로 정한다(자동 행·명시 행 모두).
   const donorIdx = gifts
     .map((_, i) => i)
-    .filter((i) => isAggregatable(gifts[i]) && gifts[i].doneeId === target.doneeId);
+    .filter((i) => isAggregatable(gifts[i]) && priorGiftDoneeKey(gifts[i]) === priorGiftDoneeKey(target));
   // 같은 날 자동 행과 함께 있는 명시 행은 종전처럼 규칙값으로 소비한다(판정할 수 없는 묶음 — `explicitRowsInMixedSameDateGroups`).
   const mixedSameDate = explicitRowsInMixedSameDateGroups(
     donorIdx.map((i) => ({ giftDate: gifts[i].giftDate, deductionCap: gifts[i].giftTaxBase === undefined ? undefined : 0 })),
