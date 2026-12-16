@@ -1949,6 +1949,15 @@ export interface TransferTaxInput {
   highValueExcessShare?: number;
 
   /**
+   * **겸용주택 파트 카드 전용 — 주택 부수토지 카드에서 «증축 증가분»(늘어난 한도 내 토지)의 양도차익 몫** (엔진 내부 값 — `mixed-use-part-cards.ts`가 주입).
+   *
+   * 겸용 엔진(`buildHousingPart`)은 증축으로 늘어난 한도 내 토지분(`extensionLandPart.gain`)을 비과세에서 떼어 전액 과세한다(재일46014-2028 · 계획서 house-extension §11).
+   * 파트 카드는 증축 입력(면적·증축일)을 몰라 이 몫을 스스로 계산할 수 없으므로 겸용 엔진이 낸 값을 싣는다. 이 카드 과세 양도차익 = 몫 + (전액 비과세 0 · 일부 비과세 안분(이 카드 − 몫)).
+   * 미주입(또는 0)이면 종전 계산이다. API 입력(⑫)이 아니다 — Zod에 없다.
+   */
+  houseExtensionLandShare?: number;
+
+  /**
    * **겸용주택 파트 카드 전용 — 주택 부수토지 카드의 「주택(건물) 취득일」** (엔진 내부 값 — `mixed-use-part-cards.ts`가 주입).
    *
    * 소득세법 기본통칙 95-0…1: 1세대1주택에 딸린 토지로서 주택보다 보유기간이 오래된 부수토지의 장특은 표1(토지 전체 보유기간)과
