@@ -119,10 +119,25 @@ describe("R7 취득원인 — §6① 「취득하는」은 원인을 한정하�
     expect(r.reductionType).toBe("self_cultivation");
     expect(r.reductionAmount).toBe(Math.floor(r.acquisitionTax / 2));
   });
-  it("상속 농지 → 감면 + 2026방2669·§15①2호 나목 확인 필요 안내", () => {
+  it("상속 농지 → 감면 + 2026방2669 안내", () => {
     const r = farm({ acquisitionCause: "inheritance", reportedPrice: 0, standardValue: 200_000_000 });
     expect(r.reductionType).toBe("self_cultivation");
     expect(r.reductionAmount).toBe(Math.floor(r.acquisitionTax / 2));
     expect(warns(r)).toContain("2026방2669");
+  });
+  it("상속 농지 + §15①2호 나목 세율 특례 → 0.3% 산출세액의 50% (조심 2020지0918)", () => {
+    const r = farm({
+      acquisitionCause: "inheritance", reportedPrice: 0, standardValue: 200_000_000,
+      specialRateType: "inheritance_one_house", isSelfCultivatedFarmlandInheritance: true,
+    });
+    expect(r.appliedRate).toBeCloseTo(0.003, 6);
+    expect(r.acquisitionTax).toBe(600_000);
+    expect(r.reductionAmount).toBe(300_000);
+    expect(r.localEducationTax).toBe(120_000);
+    expect(r.localEducationTaxReduction).toBe(60_000);
+    expect(r.ruralSpecialTax).toBe(0);
+    expect(r.totalTaxAfterReduction).toBe(360_000);
+    expect(warns(r)).toContain("2020지0918");
+    expect(warns(r)).not.toContain("확인 필요");
   });
 });
