@@ -13,6 +13,8 @@ import { DateField, YesNoField } from "@/components/calc/comprehensive/RentalExc
 import type { PropertyEntry } from "@/lib/stores/comprehensive-wizard-store";
 import { useComprehensiveWizardStore } from "@/lib/stores/comprehensive-wizard-store";
 import {
+  asksDaycareDeemedReason,
+  asksDaycareKind,
   asksUnsoldPermitProviso,
   employeePriceCapLabel,
   employeeRelationLabel,
@@ -116,11 +118,79 @@ function EmployeeFields({ property, onUpdate, assessmentYear }: { property: Prop
   );
 }
 
+type DaycareKind = "licensed_non_public" | "entrusted_public";
+const DAYCARE_KIND_OPTIONS: { value: DaycareKind; label: string; testId: string }[] = [
+  { value: "licensed_non_public", label: "인가받은 국공립 외 어린이집 (가목)", testId: "comprehensive-daycare-kind-licensed" },
+  { value: "entrusted_public", label: "운영을 위탁받은 국공립어린이집 (나목)", testId: "comprehensive-daycare-kind-entrusted" },
+];
+
+function DaycareFields({ property, onUpdate, assessmentYear }: { property: PropertyEntry; onUpdate: Update; assessmentYear: string }) {
+  return (
+    <ToneCard tone="slate" title="어린이집용 주택 요건 (시행령 §4①4호 · ③)" bodyClassName="space-y-3">
+      <p className="text-xs text-muted-foreground">
+        세대원이 {asksDaycareKind(assessmentYear) ? "인가를 받았거나 운영을 위탁받은 어린이집" : "인가를 받은 가정어린이집"}으로 쓰는 주택입니다. 사업자 고유번호를 부여받은 날부터
+        과세기준일 현재 5년 이상 계속 운영해야 합니다(5주년 당일까지는 5년이 안 찬 것으로 봅니다 — 확인 필요).
+      </p>
+      {asksDaycareKind(assessmentYear) && (
+        <div className="space-y-1.5">
+          <label className="block text-sm font-medium">
+            어린이집 구분 <span className="text-destructive">*</span>
+          </label>
+          <RadioCardGroup<DaycareKind>
+            name="comprehensive-daycare-kind"
+            data-testid="comprehensive-daycare-kind"
+            layout="inline"
+            tone="sky"
+            value={property.daycareKind || ("" as DaycareKind)}
+            onChange={(v) => onUpdate({ daycareKind: v })}
+            options={DAYCARE_KIND_OPTIONS}
+          />
+        </div>
+      )}
+      <YesNoField
+        label="세대원이 인가를 받았거나 운영을 위탁받음"
+        name="comprehensive-daycare-household"
+        value={property.daycareHouseholdOperated}
+        onChange={(v) => onUpdate({ daycareHouseholdOperated: v })}
+        yes="세대원이 받음"
+        no="아님"
+      />
+      <YesNoField
+        label="과세기준일 현재 어린이집으로 운영 중"
+        name="comprehensive-daycare-operating"
+        value={property.daycareOperatingNow}
+        onChange={(v) => onUpdate({ daycareOperatingNow: v })}
+        yes="운영 중"
+        no="운영하지 않음"
+      />
+      <DateField
+        label="사업자 고유번호 부여일"
+        testId="comprehensive-daycare-number-date"
+        value={property.daycareNumberDate}
+        onChange={(v) => onUpdate({ daycareNumberDate: v })}
+        hint="어린이집끼리 상호 전환해 운영했다면 전환하기 전 어린이집의 고유번호 부여일을 넣으세요(전환 전 운영기간을 포함합니다)."
+      />
+      {asksDaycareDeemedReason(property, assessmentYear) && (
+        <YesNoField
+          label="의무운영기간 충족 간주 사유 — 소유자·운영 세대원 사망, 공익사업 수용, 천재·지변 등 부득이한 사유"
+          name="comprehensive-daycare-deemed"
+          value={property.daycareDeemedReason}
+          onChange={(v) => onUpdate({ daycareDeemedReason: v })}
+          yes="사유가 있음"
+          no="사유 없음"
+        />
+      )}
+    </ToneCard>
+  );
+}
+
 export function OtherExclusionFields({ property, kind, onUpdate }: { property: PropertyEntry; kind: OtherExclusionKind; onUpdate: Update }) {
   const assessmentYear = useComprehensiveWizardStore((s) => s.formData.assessmentYear);
   switch (kind) {
     case "unsold":
       return <UnsoldFields property={property} onUpdate={onUpdate} assessmentYear={assessmentYear} />;
+    case "daycare":
+      return <DaycareFields property={property} onUpdate={onUpdate} assessmentYear={assessmentYear} />;
     case "employee":
       return <EmployeeFields property={property} onUpdate={onUpdate} assessmentYear={assessmentYear} />;
     case "heritage":

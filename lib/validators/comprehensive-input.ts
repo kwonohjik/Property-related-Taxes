@@ -53,9 +53,13 @@ const otherExclusionInfoSchema = z.object({
   unsoldFirstPropertyTaxDate: dateStringSchema.optional(),
   unsoldOccupiedOver1yNotSupplied: z.boolean().optional(),
 
-  // 어린이집용 주택 (시행령 §4①4호)
-  hasDaycarePermit: z.boolean().optional(),
-  isActuallyUsedAsDaycare: z.boolean().optional(),
+  // 어린이집용 주택 (시행령 §4①4호 · ③)
+  daycareKind: z.enum(["licensed_non_public", "entrusted_public"]).optional(),
+  daycareHouseholdOperated: z.boolean().optional(),
+  daycareOperatingNow: z.boolean().optional(),
+  /** 사업자 고유번호 부여일 */
+  daycareNumberDate: dateStringSchema.optional(),
+  daycareDeemedReason: z.boolean().optional(),
 
   // 사원용 주택 (시행령 §4①1호 · 시행규칙 §2의3)
   isProvidedToEmployee: z.boolean().optional(),
