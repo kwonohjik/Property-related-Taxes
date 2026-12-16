@@ -38,7 +38,7 @@ export type ExclusionType =
   | "reit_purchase_rental"          // 부동산투자회사 2008 취득 매입임대 (시행령 §3①5호)
   | "public_conversion_pending_rental" // 분양전환공공임대 임대의무기간 만료 후 2년 (시행령 §3①9호)
   | "unsold_housing"                // 미분양주택 (시행령 §4①3호)
-  | "daycare_housing"               // 어린이집용 (시행령 §4①4호)
+  | "daycare_housing"               // 가정어린이집용 (시행령 §4①4호)
   | "employee_housing"              // 사원용 (시행령 §4①1호)
   | "developer_unsold"              // 주택건설사업자 미분양 (시행령 §4①3호 — unsold_housing과 같은 호, 기존 저장값 호환용)
   | "cultural_heritage"             // 등록문화유산 (시행령 §4①8호)

@@ -38,7 +38,7 @@ export const EXCLUSION_TYPE_OPTIONS: [string, string][] = [
   ["reit_purchase_rental", "부동산투자회사 2008 매입임대 (시행령 §3①5호)"],
   ["public_conversion_pending_rental", "분양전환공공임대 만료 후 2년 (시행령 §3①9호)"],
   ["unsold_housing", "미분양주택 (시행령 §4①3호)"],
-  ["daycare_housing", "어린이집용 (시행령 §4①4호)"],
+  ["daycare_housing", "가정어린이집용 (시행령 §4①4호)"],
   ["employee_housing", "사원용 주택 (시행령 §4①1호)"],
   ["cultural_heritage", "등록문화유산 (시행령 §4①8호)"],
   ["senior_welfare", "노인복지주택 (시행령 §4①12호)"],

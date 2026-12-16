@@ -28,7 +28,7 @@ export function otherExclusionKind(exclusionType: string): OtherExclusionKind | 
 
 const HEADER_BY_KIND: Record<OtherExclusionKind, string> = {
   unsold: "미분양주택 합산배제",
-  daycare: "어린이집용 주택 합산배제",
+  daycare: "가정어린이집 합산배제",
   employee: "사원용 주택 합산배제",
   heritage: "등록문화유산 주택 합산배제",
   senior: "노인복지주택 합산배제",
