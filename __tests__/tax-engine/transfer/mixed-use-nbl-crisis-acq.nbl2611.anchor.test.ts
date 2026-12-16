@@ -145,13 +145,22 @@ describe("NBL2611-V4-BX04·BX05 — 상가 부수토지 판정 한계 고지 (�
     expect(r.warnings.some((w) => /기준면적을 판정하지 않습니다/.test(w))).toBe(false);
   });
 
-  it("단서 경로의 상가 부수토지는 «기준면적 미판정» 고지(BX04)를 낸다 — 바닥면적 필요 명시", () => {
+  it("단서 경로의 상가 부수토지는 이제 바닥면적으로 기준면적을 판정한다 — «판정하지 않습니다» 고지 대신 판정 고지(근거·해석례 확인 필요)", () => {
     const r = calcMixedUseTransferTax(
       1_000_000_000,
       TD,
-      asset("2021-06-01", { residentialFloorArea: 100, nonResidentialFloorArea: 150 }),
+      asset("2021-06-01", { residentialFloorArea: 100, nonResidentialFloorArea: 150, commercialBuildingBaseArea: 50, zoneType: "general_residential" }),
       rates,
     );
+    expect(r.warnings.some((x) => /기준면적을 판정하지 않습니다/.test(x))).toBe(false);
+    const w = r.warnings.find((x) => /바닥면적 기준/.test(x));
+    expect(w).toBeDefined();
+    expect(w).toMatch(/지방세법 시행령」 제101조 제1항 제2호·제2항/);
+    expect(w).toMatch(/확인 필요/);
+  });
+
+  it("OH-17 1동은 비과세 한도 축이 겹쳐 판정하지 않는다(계획서 Q-C 보류) — «기준면적을 판정하지 않습니다» 고지(BX04)가 남는다 — 바닥면적 필요 명시", () => {
+    const r = calcMixedUseTransferTax(1_000_000_000, TD, asset("2021-06-01", { buildingUnit: "dong" }), rates);
     const w = r.warnings.find((x) => /기준면적을 판정하지 않습니다/.test(x));
     expect(w).toBeDefined();
     expect(w).toMatch(/지방세법 시행령」 제101조 제1항 제2호·제2항/);

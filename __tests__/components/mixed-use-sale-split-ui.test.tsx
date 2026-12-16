@@ -72,7 +72,7 @@ describe("⑤ MixedUseSaleSplitSection", () => {
 /** 사례 p.772 — 엔진 결과를 그대로 렌더한다(anchor `mixed-use-sale-split-basis.anchor.test.ts`와 같은 입력). */
 function caseResult(extra: Partial<MixedUseAssetInput>, transferPrice = 200_000_000) {
   const asset: MixedUseAssetInput = {
-    isMixedUseHouse: true, residentialFloorArea: 30, nonResidentialFloorArea: 70, buildingFootprintArea: 100, totalLandArea: 400,
+    isMixedUseHouse: true, commercialBuildingBaseArea: 99_999, residentialFloorArea: 30, nonResidentialFloorArea: 70, buildingFootprintArea: 100, totalLandArea: 400,
     landAcquisitionDate: new Date("2020-12-01"), buildingAcquisitionDate: new Date("2023-03-20"),
     transferStandardPrice: { housingPrice: 57_000_000, housingBuildingPrice: 27_000_000, commercialBuildingPrice: 63_000_000, landPricePerSqm: 250_000 },
     acquisitionStandardPrice: { housingPrice: 0, housingBuildingPrice: 18_000_000, commercialBuildingPrice: 42_000_000, landPricePerSqm: 100_000, landPricePerSqmAtBuildingAcq: 100_000 },

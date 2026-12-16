@@ -63,6 +63,7 @@ export const CASE14_COMMERCIAL_BUILDING_AT_ACQ = 30_000_000;
 export function mixedUseCase14(): MixedUseAssetInput {
   return {
     isMixedUseHouse: true,
+    commercialBuildingBaseArea: 99_999, // 판정 무영향(최소 배율로도 한도 안) — 상가 부수토지 판정의 필수 입력(시행령 §101①2호)
     residentialFloorArea: CASE14_RESIDENTIAL_FLOOR,
     nonResidentialFloorArea: CASE14_COMMERCIAL_FLOOR,
     buildingFootprintArea: CASE14_BUILDING_FOOTPRINT,
@@ -184,6 +185,7 @@ export function mixedUsePdfGap(
 ): MixedUseAssetInput {
   return {
     isMixedUseHouse: true,
+    commercialBuildingBaseArea: 99_999, // 판정 무영향(최소 배율로도 한도 안) — 상가 부수토지 판정의 필수 입력(시행령 §101①2호)
     residentialFloorArea: GAP_RESIDENTIAL_FLOOR,
     nonResidentialFloorArea: GAP_NON_RESIDENTIAL_FLOOR,
     buildingFootprintArea: GAP_BUILDING_FOOTPRINT,

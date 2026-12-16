@@ -49,6 +49,7 @@ function pp(over: Partial<AssetForm> = {}): AssetForm {
     ...makeDefaultAsset(1),
     assetKind: "housing",
     isMixedUseHouse: true,
+    mixedCommercialBaseArea: "99999",
     acquisitionCause: "purchase",
     hasSeperateLandAcquisitionDate: true,
     landAcquisitionDate: "2005-06-10",
@@ -495,6 +496,7 @@ describe("⑥ 사이드바 ↔ ⑦ 결과 — §97②2호 단서가 나목을 �
   function engineInput(capex: number): MixedUseAssetInput {
     return {
       isMixedUseHouse: true,
+      commercialBuildingBaseArea: 99_999,
       residentialFloorArea: 100,
       nonResidentialFloorArea: 100,
       buildingFootprintArea: 100,

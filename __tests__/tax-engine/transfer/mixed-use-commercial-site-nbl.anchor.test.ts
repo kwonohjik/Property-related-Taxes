@@ -229,10 +229,10 @@ describe("판정 경로·가드", () => {
     expect(r.nonBusinessLandPart?.incomeAmount).toBe(152_250_000 - Math.floor(152_250_000 * 0.28));
   });
 
-  it("입력이 없으면 종전 그대로 — 상가 판정 echo 없음 · 기존 «판정하지 않습니다» 고지 유지", () => {
+  it("판정 무영향 바닥면적(시드 shim — 최소 배율로도 한도 안)은 옮길 몫이 없다 — 상가 판정 echo 없음", () => {
     const r = run();
     expect(r.nonBusinessLandPart?.commercialSite).toBeUndefined();
-    expect(r.warnings.some((w) => w.includes("비사업용 토지 기준면적을 판정하지 않습니다"))).toBe(true);
+    expect(r.commercialPart.nblCarvedLandGain).toBeUndefined();
   });
 
   it("고지에 엔진·가드·fallback 같은 내부 용어가 없다 · 해석례 확인 필요를 밝힌다", () => {

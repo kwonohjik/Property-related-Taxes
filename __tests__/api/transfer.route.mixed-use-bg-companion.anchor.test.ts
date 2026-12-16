@@ -50,7 +50,7 @@ const house = (id: number, debt: string, ...over: Partial<AssetForm>[]) => Objec
 /** 겸용(기준시가 모드) — 주택 100㎡·상가 100㎡ · 양도시 6억 + 상가 6억 · 취득시 3억 + 3억 */
 const mixed = (id: number, debt: string, ...over: Partial<AssetForm>[]) => Object.assign({ ...makeDefaultAsset(id) }, x({
   assetId: `m${id}`, addressJibun: `제주특별자치도 강남구 테스트동 ${id}-${id}`, assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2010-03-15",
-  isMixedUseHouse: true, mixedAcqPerPartMode: false, residentialFloorArea: "100", nonResidentialFloorArea: "100", mixedUseTotalLandArea: "200", buildingFootprintArea: "100",
+  isMixedUseHouse: true, mixedCommercialBaseArea: "99999", mixedAcqPerPartMode: false, residentialFloorArea: "100", nonResidentialFloorArea: "100", mixedUseTotalLandArea: "200", buildingFootprintArea: "100",
   mixedTransferHousingPrice: "600000000", mixedTransferLandPricePerSqm: "5000000", mixedTransferCommercialBuildingPrice: "100000000",
   mixedAcqHousingPrice: "300000000", mixedAcqLandPricePerSqm: "2500000", mixedAcqCommercialBuildingPrice: "50000000",
   mixedAcqHousingBuildingStdPrice: "50000000", mixedTransferHousingBuildingStdPrice: "100000000", mixedIsMetropolitanArea: true,
@@ -320,7 +320,7 @@ describe("파트 카드 leaf — BG 키 중화", () => {
     debtAttribution: { housing: 0, commercial: 0, unallocated: 600e6 }, housingAppraisal: { exists: false },
   } as BurdenedGiftInfo;
   const a = {
-    isMixedUseHouse: true, residentialFloorArea: 150, nonResidentialFloorArea: 50, buildingFootprintArea: 100, totalLandArea: 200, landAcquisitionDate: ACQ, buildingAcquisitionDate: ACQ,
+    isMixedUseHouse: true, commercialBuildingBaseArea: 99_999, residentialFloorArea: 150, nonResidentialFloorArea: 50, buildingFootprintArea: 100, totalLandArea: 200, landAcquisitionDate: ACQ, buildingAcquisitionDate: ACQ,
     transferStandardPrice: { housingPrice: 900e6, commercialBuildingPrice: 50e6, landPricePerSqm: 5_000_000, housingBuildingPrice: 150e6 },
     acquisitionStandardPrice: { housingPrice: 450e6, commercialBuildingPrice: 25e6, landPricePerSqm: 2_500_000, housingBuildingPrice: 75e6 },
     residencePeriodYears: 10, isMetropolitanArea: true, zoneType: "residential", isOneHouseExempt: true, acquisitionCause: "purchase", burdenedGift: info,

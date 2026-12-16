@@ -39,6 +39,7 @@ const NR = "4682025021";
 /** 겸용주택 — 주택 연면적 100 · 주택 외 60(주택 > 주택 외) */
 const MIXED = {
   isMixedUseHouse: true,
+  mixedCommercialBaseArea: "99999",
   residentialFloorArea: "100",
   nonResidentialFloorArea: "60",
   mixedUseTotalLandArea: "200",

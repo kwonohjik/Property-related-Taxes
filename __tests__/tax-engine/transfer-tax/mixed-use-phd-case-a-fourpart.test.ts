@@ -125,7 +125,7 @@ describe("PHD 4부분 안분 — Mixed-Use 통합 (양도소득금액 anchor)", 
     const rates = makeMockRates();
 
     const asset = {
-      isMixedUseHouse: true as const,
+      isMixedUseHouse: true as const, commercialBuildingBaseArea: 99_999,
       residentialFloorArea: 37.79,
       nonResidentialFloorArea: 80.23,
       buildingFootprintArea: 118.02, // 단일층 가정 (배율초과 미발생을 위해 충분히 큼)

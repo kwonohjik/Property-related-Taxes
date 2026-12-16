@@ -55,6 +55,7 @@ const bigProp = (H: number, L: number, N: number) => Number((BigInt(H) * BigInt(
 function base(over: Record<string, unknown> = {}): MixedUseAssetInput {
   return {
     isMixedUseHouse: true,
+    commercialBuildingBaseArea: 99_999,
     residentialFloorArea: 100,
     nonResidentialFloorArea: 100,
     buildingFootprintArea: 100,
@@ -345,7 +346,7 @@ function body(mu: Record<string, unknown> = {}) {
     residencePeriodMonths: 0,
     propertyType: "mixed-use-house" as const,
     mixedUse: {
-      isMixedUseHouse: true as const,
+      isMixedUseHouse: true as const, commercialBuildingBaseArea: 99_999,
       residentialFloorArea: 100,
       nonResidentialFloorArea: 100,
       buildingFootprintArea: 100,
@@ -493,6 +494,7 @@ describe("(R) 개별주택가격 필수 — ⑫가 엔진과 같은 조건으로
 const MIXED_FIELDS = {
   assetKind: "housing",
   isMixedUseHouse: true,
+  mixedCommercialBaseArea: "99999",
   acquisitionCause: "purchase",
   acquisitionDate: "2009-03-01",
   useEstimatedAcquisition: false,

@@ -671,7 +671,7 @@ export function MixedUseCalculationSections({
           }
         />
         {breakdown.buildingExtras && <MixedBuildingExtrasNote extras={breakdown.buildingExtras} />}
-        <MixedUseUnitCarveRow c={c} />
+        <MixedUseUnitCarveRow c={c} site={nb?.commercialSite} />
         <DivRow />
         {!bgCommercialOn ? (
           bg && <MixedBgNotTransferred side="commercial" />

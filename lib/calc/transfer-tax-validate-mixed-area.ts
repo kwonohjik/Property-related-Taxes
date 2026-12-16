@@ -14,6 +14,8 @@ import { getHousingMultiplier } from "@/lib/tax-engine/non-business-land/urban-a
 import { isMixedMetroSelectionRequired, MIXED_METRO_REQUIRED_DETAIL } from "@/lib/tax-engine/mixed-use-metro-required";
 import { MIXED_BUILDING_UNIT_REQUIRED_DETAIL, MIXED_UNIT_GU_EXTENSION_DETAIL } from "@/lib/tax-engine/mixed-use-building-unit-required";
 import { mixedBuildingUnitRequiredOfAsset, mixedUnitGuHasWholeExcessOfAsset } from "./mixed-building-unit-facts";
+import { mixedCommercialBaseRequiredOfAsset, mixedCommercialZoneRequiredOfAsset } from "./mixed-commercial-site-facts";
+import { MIXED_COMMERCIAL_BASE_REQUIRED_DETAIL, MIXED_COMMERCIAL_ZONE_REQUIRED_DETAIL } from "@/lib/tax-engine/mixed-use-commercial-site-required";
 import { mixedUseExtensionActive } from "./house-footprint-extension";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { APPURTENANT_ZONE_OPTIONS } from "@/components/calc/transfer/appurtenant-zone-options";
@@ -91,6 +93,10 @@ export function validateMixedUseAreas(
    * 판정은 엔진 leaf(`mixed-use-building-unit-required.ts`) — ⑫(`transfer-tax-schema-mixed-unit-refine.ts`)·엔진 가드와 같은 함수라 «⑧ 통과 ↔ ⑫ 400» 모순이 없다.
    * 주거 ≥ 비주거이고 어느 해석에서든 배율 초과가 있을 때만 요구한다(수도권 미선택이면 두 배율 중 하나라도 초과가 있으면).
    */
+  // 상가 부수토지 판정의 바닥면적(시행령 §101①2호) — 건물의 구분보다 먼저(구분 질문이 바닥면적을 입력한 뒤에야 서는 경우가 있다). 판정은 엔진 leaf — ⑫·엔진 가드와 같은 함수.
+  if (mixedCommercialBaseRequiredOfAsset(asset, formTransferDate)) {
+    return fieldError("mixedCommercialBaseArea", `${label}: ${MIXED_COMMERCIAL_BASE_REQUIRED_DETAIL} (면적 정보)`);
+  }
   if (mixedBuildingUnitRequiredOfAsset(asset, formTransferDate)) {
     return fieldError("mixedBuildingUnit", `${label}: ${MIXED_BUILDING_UNIT_REQUIRED_DETAIL} (면적 정보)`);
   }
@@ -167,6 +173,11 @@ export function validateMixedUseAreas(
     ) {
       return fieldError("mixedZoneType", `${label}: 부수토지가 정착면적의 ${minMultiplier}배를 넘습니다 — 배율(3·5·10배)이 세액을 가르므로 용도지역을 선택하세요 (「소득세법 시행령」 §168의12·§154⑦). (면적 정보)`);
     }
+  }
+
+  // 상가 부수토지 판정의 용도지역(세분) — 표시 순서상 주택 쪽 용도지역 검사 뒤. 바닥면적이 있고 최소 배율(3배)로도 넘을 수 있는데 §101② 표에 없는 용도지역일 때만.
+  if (mixedCommercialZoneRequiredOfAsset(asset, formTransferDate)) {
+    return fieldError("mixedZoneType", `${label}: ${MIXED_COMMERCIAL_ZONE_REQUIRED_DETAIL} (면적 정보)`);
   }
 
   // ── V2 부수토지 합계 ──

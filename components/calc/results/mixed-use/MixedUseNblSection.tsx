@@ -47,16 +47,20 @@ export function MixedUseNblSection({ nb, landTransferGain, nonBusinessTransferRa
   const unitDong = nb.excessBasis?.basis === "unit_dong_106_2";
   const whole = nb.excessBasis?.wholeBuildingDeemedHouse === true || unitGu;
   const addPct = Math.round(nb.additionalRate * 100);
+  // 상가 부수토지 기준면적 판정(「지방세법 시행령」 §101①2호·②) — 주택 배율 초과가 없어도 이 판정만으로 파트가 생길 수 있다.
+  const site = nb.commercialSite;
   // R-c02-06 — 배율 구분은 영 §168의12 각 호·목 그대로 적는다. 엔진(`getHousingMultiplier`)과 같은 상수·같은 변환으로 양도일을 가른다.
   const trnDate = toOptionalDate(transferDate);
   const preSplit = trnDate !== undefined && trnDate < HOUSING_MULTIPLIER_SPLIT_EFFECTIVE_DATE;
   return (
     <ResultSection
-      title="④ 비사업용토지 (주택부수토지 배율초과)"
-      basis={`${NBL.MAIN} + ${MIXED_USE.LAND_RATIO}`}
+      title={site ? "④ 비사업용토지 (부수토지 기준면적 초과)" : "④ 비사업용토지 (주택부수토지 배율초과)"}
+      basis={site ? `${NBL.MAIN} + ${MIXED_USE.LAND_RATIO} + ${NBL.BUILDING_SITE_MULTIPLIER}` : `${NBL.MAIN} + ${MIXED_USE.LAND_RATIO}`}
       open={open}
       onToggle={onToggle}
     >
+      {nb.excessArea > 0 && (
+        <>
       <Row
         label={`적용 배율`}
         value={`${nb.appliedMultiplier}배`}
@@ -77,11 +81,44 @@ export function MixedUseNblSection({ nb, landTransferGain, nonBusinessTransferRa
               : "주택부수토지 면적 - (주택 정착면적 × 배율)"
         }
       />
+        </>
+      )}
+      {site && (
+        <>
+          {site.unapprovedBuilding ? (
+            <Row
+              label="상가 부수토지 면적 (허가·사용승인 미이행 — 전부 비사업용)"
+              value={fmtSqm(site.excessArea)}
+              formula={`허가·사용승인을 받지 않은 건축물의 부속토지는 별도합산과세대상이 아니라 상가 부수토지 ${fmtPlain(site.landArea)}㎡ 전부가 비사업용 토지입니다(「지방세법 시행령」 제101조 제1항 단서 · 「소득세법」 제104조의3 제1항 제4호 나목)`}
+            />
+          ) : (
+            <>
+              <Row
+                label="상가 몫 건축물 바닥면적"
+                value={fmtSqm(site.allocatedBaseArea)}
+                formula={`건물 전체 바닥면적 ${fmtPlain(site.buildingBaseArea)}㎡ × 상가(주택 외) 연면적 ÷ 전체 연면적 — 복합용도 건축물의 안분(「소득세법 시행령」 제168조의11 제6항 제1호). 이 안분을 직접 다룬 해석례는 확인하지 못했습니다(확인 필요)`}
+              />
+              <Row
+                label={`상가 부수토지 인정 기준면적 (적용 배율 ${site.multiplier}배)`}
+                value={fmtSqm(site.allowedLandArea)}
+                formula={`상가 몫 바닥면적 ${fmtPlain(site.allocatedBaseArea)}㎡ × 용도지역별 적용배율 ${site.multiplier}배 (「지방세법 시행령」 제101조 제1항 제2호·제2항)`}
+              />
+              <Row
+                label="상가 부수토지 기준면적 초과 면적"
+                value={fmtSqm(site.excessArea)}
+                formula={`상가 부수토지 ${fmtPlain(site.landArea)}㎡ - 인정 기준면적 ${fmtPlain(site.allowedLandArea)}㎡ (초과 비율 ${fmtPct(site.nonBusinessRatio)})`}
+              />
+            </>
+          )}
+        </>
+      )}
       <Row
         label="비사업용 양도차익"
         value={fmt(nb.transferGain)}
         formula={
-          whole && commercialLandTransferGain !== undefined
+          site
+            ? `${nb.excessArea > 0 ? `주택 토지분 양도차익 ${fmtPlain(landTransferGain)} × 배율초과 비율 ${fmtPct(nonBusinessTransferRatio)} + ` : ""}상가 부수토지분 양도차익 ${fmtPlain(commercialLandTransferGain ?? 0)} × 상가 초과 비율 ${fmtPct(site.nonBusinessRatio)} = ${fmtPlain(site.carvedGain)} (각각 원 미만 절사)`
+            : whole && commercialLandTransferGain !== undefined
             ? `주택 토지분 양도차익 ${fmtPlain(landTransferGain)} × 배율초과 비율 ${fmtPct(nonBusinessTransferRatio)} + 상가 부수토지분 양도차익 ${fmtPlain(commercialLandTransferGain)} × 같은 비율 (각각 원 미만 절사)`
             : `주택 토지분 양도차익 ${fmtPlain(landTransferGain)} × 배율초과 비율 ${fmtPct(nonBusinessTransferRatio)}`
         }

@@ -14,6 +14,7 @@ function asset(over: Partial<AssetForm> = {}): AssetForm {
   return {
     ...makeDefaultAsset(1),
     isMixedUseHouse: true,
+    mixedCommercialBaseArea: "99999",
     residentialFloorArea: "100",
     nonResidentialFloorArea: "100",
     mixedUseTotalLandArea: "200",

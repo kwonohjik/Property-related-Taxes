@@ -74,6 +74,7 @@ async function post(body: unknown) {
 const MIXED = {
   assetKind: "housing",
   isMixedUseHouse: true,
+  mixedCommercialBaseArea: "99999",
   acquisitionCause: "purchase",
   acquisitionDate: "2015-03-01",
   useEstimatedAcquisition: true,
@@ -168,7 +169,7 @@ describe("NBL2611-V4-HS06 — ④ · ⑫ · 엔진", () => {
 
   it("엔진 가드 — 직접 호출도 미선택 + 배율이 갈리면 던진다 (기본값으로 계산하지 않는다)", () => {
     const asset = {
-      isMixedUseHouse: true, residentialFloorArea: 60, nonResidentialFloorArea: 40, buildingFootprintArea: 50, totalLandArea: 600,
+      isMixedUseHouse: true, commercialBuildingBaseArea: 99_999, residentialFloorArea: 60, nonResidentialFloorArea: 40, buildingFootprintArea: 50, totalLandArea: 600,
       landAcquisitionDate: new Date("2015-03-01"), buildingAcquisitionDate: new Date("2015-03-01"),
       transferStandardPrice: { housingPrice: 900_000_000, commercialBuildingPrice: 300_000_000, landPricePerSqm: 2_000_000, housingBuildingPrice: 400_000_000 },
       acquisitionStandardPrice: { housingPrice: 300_000_000, commercialBuildingPrice: 100_000_000, landPricePerSqm: 1_000_000, housingBuildingPrice: 120_000_000 },

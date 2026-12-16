@@ -97,7 +97,15 @@ export function withIdentityHousingBuildingStd<T extends object>(asset: T, over?
   // 「건물의 구분」(지방세법 §106②) 미선택 시드는 **1동(종전 동작)**으로 채운다 — 이 헬퍼는 «기존 시드를 새 필수 입력과 상관없이 같은 값으로 통과시키는» 용도다.
   // ⚠️ 필수 가드(엔진·⑧·⑫) 자체를 검증하는 테스트는 이 헬퍼를 거치면 안 된다(기본값이 가드를 가린다) — `mixed-use-nbl-building-unit-106-2.anchor`는 엔진을 직접 부른다.
   const unit = a.buildingUnit === undefined ? { buildingUnit: "dong" as const } : {};
-  return { ...asset, ...unit, transferStandardPrice: t, acquisitionStandardPrice: q } as T;
+  // 「상가 건축물 바닥면적」(지방세법 시행령 §101①2호) 미제공 시드는 **판정 무영향** 값으로 채운다 — 최소 배율(3배)로도 상가 부수토지가 한도 안이라 용도지역을 읽지 않고 옮길 몫도 없다
+  //   (상가 몫 바닥면적 = F × 비주거 ÷ 연면적 ≥ 상가 토지 ÷ 3 ⇐ F ≥ 전체 토지 ÷ 3). 기존 시드의 기대값을 바꾸지 않는다.
+  // ⚠️ 필수 가드(엔진·⑧·⑫) 자체를 검증하는 테스트는 이 헬퍼를 거치면 안 된다 — `mixed-use-commercial-site-required.anchor`는 엔진을 직접 부른다.
+  //   상가 토지분 override(`commercialLandAreaOverride`)가 있으면 그 값 기준이다 — F ≥ 상가 토지 × (연면적 ÷ 비주거) ÷ 3.
+  const base =
+    a.commercialBuildingBaseArea === undefined && a.commercialUnapprovedBuilding !== true && (a.totalLandArea ?? 0) > 0 && (a.nonResidentialFloorArea ?? 0) > 0
+      ? { commercialBuildingBaseArea: Math.ceil((derived.commercialLandArea * (a.residentialFloorArea + a.nonResidentialFloorArea)) / a.nonResidentialFloorArea / 3) + 1 }
+      : {};
+  return { ...asset, ...unit, ...base, transferStandardPrice: t, acquisitionStandardPrice: q } as T;
 }
 
 /** `calcMixedUseTransferTax` — 나목이 없으면 항등 나목을 채워 호출한다. */

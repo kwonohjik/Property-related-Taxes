@@ -55,6 +55,7 @@ beforeEach(() => {
 const CASE_A = {
   assetKind: "housing",
   isMixedUseHouse: true,
+  mixedCommercialBaseArea: "99999",
   hasPartialUsageChange: true,
   partialChangeDirection: "house_to_commercial",
   partialChangeDate: "2018-06-01",

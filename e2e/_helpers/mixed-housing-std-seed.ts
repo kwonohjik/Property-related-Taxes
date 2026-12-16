@@ -30,8 +30,16 @@ export function withMixedHousingStd(asset: Seed, over: { acqN?: number; transfer
   const separate = !!asset.landAcquisitionDate && asset.landAcquisitionDate !== asset.acquisitionDate;
   const landA = (separate ? num(asset.mixedAcqLandPricePerSqmAtBuildingAcq) : 0) || num(asset.mixedAcqLandPricePerSqm) || num(asset.phdLandPricePerSqmAtAcq);
   const nA = num(asset.mixedAcqHousingPrice) - multiplyByArea(landA, derived.residentialLandArea);
+  // 「상가 건축물 바닥면적」(지방세법 시행령 §101①2호 — 상가 부수토지 판정의 필수 입력) 미입력 시드는 **판정 무영향** 값으로 채운다 — 최소 배율(3배)로도 상가 부수토지가 한도 안이라 용도지역을 읽지 않고 옮길 몫이 없다.
+  //   (F ≥ 상가 토지 × 연면적 ÷ 비주거 연면적 ÷ 3). 이미 값이 있거나 허가·사용승인 미이행이 켜진 시드는 건드리지 않는다.
+  const nonRes = num(asset.nonResidentialFloorArea);
+  const baseFill =
+    !asset.mixedCommercialBaseArea && asset.mixedCommercialUnapproved !== true && nonRes > 0 && derived.commercialLandArea > 0
+      ? { mixedCommercialBaseArea: String(Math.ceil((derived.commercialLandArea * (num(asset.residentialFloorArea) + nonRes)) / nonRes / 3) + 1) }
+      : {};
   return {
     ...asset,
+    ...baseFill,
     ...(asset.mixedAcqHousingBuildingStdPrice ? {} : { mixedAcqHousingBuildingStdPrice: String(over.acqN ?? (nA > 0 ? nA : 1)) }),
     ...(asset.mixedTransferHousingBuildingStdPrice ? {} : { mixedTransferHousingBuildingStdPrice: String(over.transferN ?? (nT > 0 ? nT : 1)) }),
   };

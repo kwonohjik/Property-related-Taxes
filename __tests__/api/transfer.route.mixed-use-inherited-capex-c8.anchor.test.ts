@@ -32,7 +32,7 @@ function body(mu: Record<string, unknown>) {
     wasRegulatedAtAcquisition: false, isUnregistered: false, isNonBusinessLand: false, isOneHousehold: false,
     reductions: [], annualBasicDeductionUsed: 0, residencePeriodMonths: 0, propertyType: "mixed-use-house",
     mixedUse: {
-      isMixedUseHouse: true, residentialFloorArea: 100, nonResidentialFloorArea: 100, buildingFootprintArea: 100,
+      isMixedUseHouse: true, commercialBuildingBaseArea: 99_999, residentialFloorArea: 100, nonResidentialFloorArea: 100, buildingFootprintArea: 100,
       totalLandArea: 200, landAcquisitionDate: "2010-03-15", buildingAcquisitionDate: "2010-03-15",
       transferStandardPrice: { housingPrice: 1_600_000_000, commercialBuildingPrice: 100_000_000, landPricePerSqm: 12_000_000, housingBuildingPrice: 800_000_000 },
       residencePeriodYears: 0, isOneHouseExempt: false, isMetropolitanArea: true, zoneType: "general_residential",

@@ -23,6 +23,7 @@ function caseAsset(over: Record<string, unknown> = {}) {
     assetKind: "housing",
     acquisitionCause: "purchase",
     isMixedUseHouse: true,
+    mixedCommercialBaseArea: "99999",
     hasSeperateLandAcquisitionDate: true,
     landAcquisitionDate: "2020-12-01",
     acquisitionDate: "2023-03-20",

@@ -27,6 +27,7 @@ const PRICE = 3_000_000_000;
 function asset(over: Record<string, unknown> = {}): MixedUseAssetInput {
   return {
     isMixedUseHouse: true,
+    commercialBuildingBaseArea: 99_999,
     residentialFloorArea: 100,
     nonResidentialFloorArea: 100,
     buildingFootprintArea: 100,

@@ -58,6 +58,8 @@ export const MIXED_USE_DEFAULTS: Pick<
   | "mixedTransferHousingBuildingStdPrice"
   | "mixedIsMetropolitanArea"
   | "mixedBuildingUnit"
+  | "mixedCommercialBaseArea"
+  | "mixedCommercialUnapproved"
   | "mixedZoneType"
   | "mixedHousingInheritedValueOverride"
   | "mixedCommercialInheritedValueOverride"
@@ -104,6 +106,8 @@ export const MIXED_USE_DEFAULTS: Pick<
   /** 3-state 미선택(`undefined`) — 기본값 «수도권»을 두지 않는다(NBL2611-V4-HS06). */
   mixedIsMetropolitanArea: undefined,
   mixedBuildingUnit: undefined,
+  mixedCommercialBaseArea: "",
+  mixedCommercialUnapproved: false,
   /**
    * 부수토지 배율 판정 용도지역 (영 §168의12·§154⑦) — `""`는 **미선택**이다 (2026-09-06 · UI 리뷰).
    *
@@ -202,6 +206,9 @@ export function migrateMixedUseFields(a: Record<string, unknown>): void {
   // NBL2611-V4-HS06 — 부재 = **미선택**이다. 종전에는 `true`(수도권)를 지어 넣어 사용자가 고르지 않은 값이 선택된 것처럼 복원됐다.
   //   저장된 `true`/`false`는 그 값으로 계산된 이력이라 그대로 복원한다(기본값으로 둔 `true`와 구별할 수 없다 — 남은 한계).
   if (a.mixedZoneType === undefined) a.mixedZoneType = "";
+  // 상가 부수토지 판정(시행령 §101①2호) — 부재 = 미입력 · 미이행 아님. 구 이력은 재계산 시 ⑧이 바닥면적을 묻는다.
+  if (!a.mixedCommercialBaseArea) a.mixedCommercialBaseArea = "";
+  if (a.mixedCommercialUnapproved === undefined) a.mixedCommercialUnapproved = false;
 
   // 상속 취득 겸용주택 — §163⑨ 취득가액 직접 산정 (신규 — 엔진 정합)
   if (!a.mixedHousingInheritedValueOverride) a.mixedHousingInheritedValueOverride = "";

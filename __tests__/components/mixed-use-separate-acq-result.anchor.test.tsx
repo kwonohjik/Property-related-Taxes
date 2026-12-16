@@ -30,6 +30,7 @@ const TD = D("2024-08-20");
 function base(over: Record<string, unknown> = {}): MixedUseAssetInput {
   return {
     isMixedUseHouse: true,
+    commercialBuildingBaseArea: 99_999,
     residentialFloorArea: 100,
     nonResidentialFloorArea: 100,
     buildingFootprintArea: 100,

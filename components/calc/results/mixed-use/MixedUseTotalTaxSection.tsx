@@ -40,7 +40,7 @@ const PART_LABEL = {
   housing: "주택부분",
   commercial_land: "상가 부수토지",
   commercial_building: "상가 건물",
-  non_business_land: "비사업용토지(배율 초과)",
+  non_business_land: "비사업용토지(배율·기준면적 초과)",
 } as const;
 
 /** 겸용이 주택부분 양도소득금액에서 차감하는 조특법 조문(NH-33 · US-13) — 엔진 `MIXED_INCOME_DEDUCTION_COMPUTED_IDS`와 같은 집합. */

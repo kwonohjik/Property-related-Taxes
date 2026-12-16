@@ -57,7 +57,7 @@ function body(r: number, extra: Record<string, unknown> = {}) {
     residencePeriodMonths: 36,
     propertyType: "mixed-use-house" as const,
     mixedUse: {
-      isMixedUseHouse: true as const,
+      isMixedUseHouse: true as const, commercialBuildingBaseArea: 99_999,
       residentialFloorArea: 30,
       nonResidentialFloorArea: 70,
       buildingFootprintArea: 100,
@@ -160,7 +160,7 @@ describe("④ — 공유지분일 때만 계약서(100%) 금액을 싣는다", (
       return { ok: true, json: async () => ({ mode: "mixed-use", result: {} }) } as unknown as Response;
     }));
     const asset = {
-      ...makeDefaultAsset(1), assetKind: "housing", isMixedUseHouse: true, acquisitionCause: "purchase",
+      ...makeDefaultAsset(1), assetKind: "housing", isMixedUseHouse: true, mixedCommercialBaseArea: "99999", acquisitionCause: "purchase",
       acquisitionDate: "2023-03-20", landAcquisitionDate: "2020-12-01", hasSeperateLandAcquisitionDate: true,
       residentialFloorArea: "30", nonResidentialFloorArea: "70", buildingFootprintArea: "100", mixedUseTotalLandArea: "400",
       saleSplitMode: "actual", landTransferPrice: String(A.land), buildingTransferPrice: String(A.building), ...over,

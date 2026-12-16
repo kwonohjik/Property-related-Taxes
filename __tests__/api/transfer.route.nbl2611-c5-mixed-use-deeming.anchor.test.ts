@@ -65,6 +65,7 @@ async function pipeline(form: TransferFormData) {
 const MIXED_FIELDS = {
   assetKind: "housing",
   isMixedUseHouse: true,
+  mixedCommercialBaseArea: "99999",
   acquisitionCause: "purchase",
   acquisitionDate: "2015-06-01",
   // 겸용 취득 실거래가 + 공익수용 조합은 엔진이 지원하지 않는다(`calcHousingEstimatedAcq`) — 환산 모드로 둔다.

@@ -41,6 +41,7 @@ const PRICE = 3_000_000_000;
 function base(over: Record<string, unknown> = {}): MixedUseAssetInput {
   return {
     isMixedUseHouse: true,
+    commercialBuildingBaseArea: 99_999,
     residentialFloorArea: 100,
     nonResidentialFloorArea: 100,
     buildingFootprintArea: 100,
@@ -416,7 +417,7 @@ describe("지분·미등기 개산공제 · 조합 · echo", () => {
 
 describe("⑫ Zod — 중첩 객체 정의(strip 아님) · 모드 키 필수 술어 · 제외 조합 경로", () => {
   const payload = (over: Record<string, unknown> = {}, sepOver: Record<string, unknown> | null = AA) => ({
-    isMixedUseHouse: true as const,
+    isMixedUseHouse: true as const, commercialBuildingBaseArea: 99_999,
     residentialFloorArea: 100,
     nonResidentialFloorArea: 100,
     buildingFootprintArea: 100,

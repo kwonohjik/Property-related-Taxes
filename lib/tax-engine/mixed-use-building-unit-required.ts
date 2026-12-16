@@ -15,9 +15,12 @@
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
 import { areaTimes, isAreaAtMost, judgeAreaLimit } from "./area-limit";
 import { computeDerivedAreas } from "./mixed-use-derived-areas";
-import type { MixedMetroSource } from "./mixed-use-metro-required";
 import { getHousingMultiplier } from "./non-business-land/urban-area";
 import type { ZoneType } from "./non-business-land/types";
+import { mixedCommercialSiteExcessPossibleOnDong, type MixedCommercialSiteSource } from "./mixed-use-commercial-site-required";
+
+/** 이 leaf가 읽는 입력 — 상가 판정 입력(`commercialBuildingBaseArea`·`commercialUnapprovedBuilding`)을 함께 받는다(Q-G). */
+type MixedMetroSource = MixedCommercialSiteSource;
 
 /** 라벨(「자산 1」·「겸용주택」)을 뗀 본문 — ⑧은 자기 라벨을, 엔진·⑫는 「겸용주택」을 앞에 붙인다. */
 export const MIXED_BUILDING_UNIT_REQUIRED_DETAIL =
@@ -65,10 +68,14 @@ export function mixedUnitGuHasWholeExcess(a: MixedMetroSource, transferDate?: Da
 export function mixedBuildingUnitMatters(a: MixedMetroSource, transferDate?: Date): boolean {
   if (!isAreaAtMost(a.nonResidentialFloorArea, a.residentialFloorArea)) return false;
   const derived = derivedOf(a);
-  return candidateMultipliers(a, transferDate).some(
-    (m) =>
-      judgeAreaLimit(derived.residentialLandArea, areaTimes(derived.residentialFootprintArea, m)).excess > 0 ||
-      judgeAreaLimit(a.totalLandArea, areaTimes(a.buildingFootprintArea, m)).excess > 0,
+  return (
+    candidateMultipliers(a, transferDate).some(
+      (m) =>
+        judgeAreaLimit(derived.residentialLandArea, areaTimes(derived.residentialFootprintArea, m)).excess > 0 ||
+        judgeAreaLimit(a.totalLandArea, areaTimes(a.buildingFootprintArea, m)).excess > 0,
+    ) ||
+    // 계획서 Q-G — 1동이면 상가 부수토지가 «건축물 부속토지»로 남아 바닥면적 × §101② 배율을 넘는 몫이 비사업용으로 가는데, 1구면 흡수돼 달라진다(바닥면적을 입력한 뒤에야 알 수 있다).
+    mixedCommercialSiteExcessPossibleOnDong(a)
   );
 }
 

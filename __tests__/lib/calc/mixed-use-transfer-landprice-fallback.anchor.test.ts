@@ -35,6 +35,7 @@ function mixedForm(over: { mixed?: string; phd?: string }) {
     ...form.assets[0],
     assetKind: "housing",
     isMixedUseHouse: true,
+    mixedCommercialBaseArea: "99999",
     hasPartialUsageChange: false,
     useEstimatedAcquisition: true,
     acquisitionDate: "1997-05-01",

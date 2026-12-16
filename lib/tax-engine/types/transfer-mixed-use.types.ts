@@ -242,7 +242,7 @@ export interface MixedUseAssetInput extends MixedUseSaleSplitFields {
   /**
    * 건물 전체의 **바닥면적**(㎡) — 상가 부수토지의 비사업용 판정용(「지방세법 시행령」 §101①2호 · 건축법 시행령 §119①3호: 지하층을 포함한 각 층의 바닥면적 중 가장 넓은 것).
    * 정착면적(`buildingFootprintArea` = 건축면적)·연면적과 다른 값이다(서면-2018-부동산-3849). 상가 몫은 연면적 비율로 안분한다(「소득세법 시행령」 §168의11⑥1호 — 정면 해석례 없음, 확인 필요).
-   * 미제공이면 판정하지 않는다(종전 — 「확인 필요」 고지). 판정 경로 = 1구(주거 ≥ 비주거)·OH-17이 아닌 경로. 계획서 `mixed-use-commercial-land-nbl-and-surcharge.plan.md` §4.
+   * 판정 경로(상가 부수토지가 있고 1구(주거 ≥ 비주거)가 아닌 경로)에서는 **필수**다 — 미제공이면 가드(`assertMixedCommercialSiteInputs`)·⑧·⑫가 막는다(자동 안분·판정 생략 fallback 금지). OH-17은 엔진이 읽지 않는다(계획서 Q-C 보류). 계획서 `mixed-use-commercial-land-nbl-and-surcharge.plan.md` §4.
    */
   commercialBuildingBaseArea?: number;
   /** 허가·사용승인을 받지 않은 건축물 — 부속토지는 별도합산 대상이 아니라 상가 부수토지 전부가 비사업용이다(「지방세법 시행령」 §101① 단서). 바닥면적을 읽지 않는다. */

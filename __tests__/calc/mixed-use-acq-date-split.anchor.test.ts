@@ -26,6 +26,7 @@ function mixed(over: Partial<AssetForm> = {}): AssetForm {
     ...makeDefaultAsset(1),
     assetKind: "housing",
     isMixedUseHouse: true,
+    mixedCommercialBaseArea: "99999",
     acquisitionCause: "purchase",
     useEstimatedAcquisition: true,
     // B1 — 이 격자는 **총액 모델**(토글 OFF)의 술어를 본다. 신규 자산 initial이 파트 모델 ON이라 명시한다(시드 보강 — 의도 반전 아님).

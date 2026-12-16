@@ -19,6 +19,7 @@ const DEP = 10_000_000;
 
 const BASE: MixedUseAssetInput = {
   isMixedUseHouse: true,
+  commercialBuildingBaseArea: 99_999,
   residentialFloorArea: 30,
   nonResidentialFloorArea: 70,
   buildingFootprintArea: 100,
