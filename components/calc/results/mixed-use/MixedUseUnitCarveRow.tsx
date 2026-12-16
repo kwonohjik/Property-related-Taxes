@@ -20,3 +20,27 @@ export function MixedUseUnitCarveRow({ c }: { c: MixedUseCommercialPart }) {
     />
   );
 }
+
+/**
+ * OH-17 · 1동(「지방세법」 §106②1호) — 상가 부분: 건물분·한도 내 토지분은 비과세, **비과세 한도(건물 전체 정착면적 × 배율 — 소득세법 §89①3호)를 넘는 상가 토지분만 과세**한다.
+ * 그 몫은 «주택 부속토지»가 아니라 비사업용 토지(+10%p)가 아니다 — 상가 토지로 일반 과세하고 장특은 상가 토지 종전 공제율이다(`limitExcessTaxableLandGain`).
+ * 나중에 취득한 토지분(#2141)·증축 증가분은 같은 행 값(`incomeAmount`)에 이미 들어 있어 문구에 덧붙인다.
+ */
+export function MixedUseLimitExcessRow({ c, laterLandExcluded = false }: { c: MixedUseCommercialPart; laterLandExcluded?: boolean }) {
+  if (c.limitExcessTaxableLandGain === undefined) return null;
+  return (
+    <Row
+      label="주택으로 봄 → 건물분·한도 내 토지분 비과세 · 한도 초과 토지분 과세"
+      value={fmt(c.incomeAmount)}
+      highlight
+      formula={
+        `주택 연면적이 주택 외 연면적보다 커 건물 전부를 주택으로 보고(소득세법 시행령 §154③ 본문) 전체 실지거래가액이 12억 이하라 건물분과 한도 내 토지분은 비과세입니다(§156②). ` +
+        `비과세는 건물 정착면적 × 배율 이내의 토지에만 미치므로(소득세법 §89①3호) 한도를 넘는 상가 토지분 양도차익 ${fmtPlain(c.limitExcessTaxableLandGain)}은 과세합니다 — ` +
+        `1동의 건물이라 비사업용 토지가 아니라 상가 토지로 일반 과세합니다(「${MIXED_USE.HOUSE_RANGE_106_2_DONG}」)` +
+        (laterLandExcluded ? " · 나중에 취득한 토지분도 보유요건 미달로 과세(장특 0)" : "") +
+        (c.extensionLandGain !== undefined ? ` · 증축으로 늘어난 주택부수토지분 ${fmtPlain(c.extensionLandGain)} 과세` : "") +
+        ` · 장기보유특별공제 ${fmtPlain(c.longTermDeductionAmount)} 차감`
+      }
+    />
+  );
+}

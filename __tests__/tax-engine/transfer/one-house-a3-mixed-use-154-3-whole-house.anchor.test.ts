@@ -41,6 +41,7 @@ function asset(over: Partial<MixedUseAssetInput> = {}): MixedUseAssetInput {
     isMetropolitanArea: true,
     zoneType: "residential",
     isOneHouseExempt: true,
+    buildingUnit: "gu", // §106②·PR-C: OH-17(비과세·12억 이하·주거>비주거)의 «전체 기준·비사업용» 의미를 단언하는 시드 — 1동이면 안분이 되므로(§12) 1구로 둔다
     ...over,
   };
 }

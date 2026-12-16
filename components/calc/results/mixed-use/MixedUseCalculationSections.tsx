@@ -33,7 +33,7 @@ import { MixedUseHousingStdSplit } from "@/components/calc/results/mixed-use/Mix
 import { MixedUseOneHouseExemptRow } from "@/components/calc/results/mixed-use/MixedUseOneHouseExemptRow";
 import { MixedUseExtensionExemptRow } from "@/components/calc/results/mixed-use/MixedUseExtensionLandRows";
 import { MixedUseExtensionProratedFormula } from "@/components/calc/results/mixed-use/MixedUseExtensionLandRows";
-import { MixedUseUnitCarveRow } from "@/components/calc/results/mixed-use/MixedUseUnitCarveRow";
+import { MixedUseLimitExcessRow, MixedUseUnitCarveRow } from "@/components/calc/results/mixed-use/MixedUseUnitCarveRow";
 import { MixedUseExtensionCommercialRow } from "@/components/calc/results/mixed-use/MixedUseExtensionLandRows";
 import { MixedUseExtensionBelowThresholdFormula } from "@/components/calc/results/mixed-use/MixedUseExtensionLandRows";
 import { acqApportionFormula } from "@/components/calc/results/mixed-use/MixedUseAcqApportionFormula";
@@ -675,6 +675,8 @@ export function MixedUseCalculationSections({
         <DivRow />
         {!bgCommercialOn ? (
           bg && <MixedBgNotTransferred side="commercial" />
+        ) : c.deemedHouseBy154_3Main && c.limitExcessTaxableLandGain !== undefined ? (
+          <MixedUseLimitExcessRow c={c} laterLandExcluded={h.laterLandExemptExcluded} />
         ) : c.deemedHouseBy154_3Main && h.laterLandExemptExcluded ? (
           // #2141 — 주택으로 본 상가 부분도 나중에 취득한 토지분은 보유요건 미달로 과세(건물분은 비과세). 장특은 보유 미달로 0.
           <Row

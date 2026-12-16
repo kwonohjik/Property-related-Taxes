@@ -936,6 +936,11 @@ export interface MixedUseCommercialPart {
    * 비과세 전용 `deemedHouseBy154_3Main`과 다르다 — 상가 건물·잔여 토지는 그대로 과세한다.
    */
   nblCarvedLandGain?: number;
+  /**
+   * [echo] OH-17(비과세) · 1동(「지방세법」 §106②1호) — 상가 토지분 중 **비과세 한도(건물 전체 정착면적 × 배율, 소득세법 §89①3호)를 넘는 몫**. 한도 밖이라 과세하되 «주택 부속토지»가 아니므로
+   * 비사업용 토지가 아니다(+10%p 없음) — 상가 토지로 일반 과세하고 장특은 상가 토지 종전 공제율이다(`landIncomeAmount`·`incomeAmount`·장특에 포함). 비사업용 파트로 옮기지 않는다.
+   */
+  limitExcessTaxableLandGain?: number;
   /** 상가부분 환산취득가액 */
   estimatedAcquisitionPrice: number;
   /** 상가부분 양도차익 합계 */
@@ -1041,7 +1046,7 @@ export interface MixedUseNonBusinessLandPart {
     footprintArea: number;
     wholeBuildingDeemedHouse: boolean;
     /** `"unit_gu_106_2"` = 「지방세법」 §106②2호(1구의 건물, 주거 ≥ 50%)로 건물 전체를 주택으로 본 경로 — 영 §154③이 아니다. 없으면 `wholeBuildingDeemedHouse`로 가른다. */
-    basis?: "unit_gu_106_2";
+    basis?: "unit_gu_106_2" | "unit_dong_106_2";
   };
   /** OH-17 — 상가 부수토지분 양도차익 중 이 파트로 옮긴 몫(`transferGain`에 이미 포함). OH-17이 아니면 없다. */
   commercialLandTransferredGain?: number;
