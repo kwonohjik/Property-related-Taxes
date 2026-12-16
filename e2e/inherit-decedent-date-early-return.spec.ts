@@ -12,7 +12,7 @@ import { seedWithDeclaredRoster } from "./_helpers/roster-for-declared-count";
 
 const MIXED = {
   ...makeDefaultAsset(1), addressJibun: "서울 강남구 테스트동 8-8", assetKind: "housing", mixedAcqPerPartMode: false, acquisitionDate: "2010-03-15",
-  isMixedUseHouse: true, residentialFloorArea: "100", nonResidentialFloorArea: "100", mixedUseTotalLandArea: "200", buildingFootprintArea: "100",
+  isMixedUseHouse: true, mixedCommercialBaseArea: "99999", residentialFloorArea: "100", nonResidentialFloorArea: "100", mixedUseTotalLandArea: "200", buildingFootprintArea: "100",
   mixedTransferHousingPrice: "600000000", mixedTransferLandPricePerSqm: "5000000", mixedTransferCommercialBuildingPrice: "100000000",
   mixedTransferHousingBuildingStdPrice: "100000000", mixedAcqHousingPrice: "300000000", mixedAcqLandPricePerSqm: "2500000",
   mixedAcqCommercialBuildingPrice: "50000000", mixedAcqHousingBuildingStdPrice: "50000000", mixedIsMetropolitanArea: true,

@@ -22,7 +22,7 @@ const D = (s: string) => new Date(s);
 const TD = D("2024-08-20");
 const PRICE = 3_000_000_000;
 const asset = (over: Record<string, unknown>): MixedUseAssetInput => ({
-  isMixedUseHouse: true, residentialFloorArea: 100, nonResidentialFloorArea: 100, buildingFootprintArea: 100, totalLandArea: 200,
+  isMixedUseHouse: true, commercialBuildingBaseArea: 99_999, residentialFloorArea: 100, nonResidentialFloorArea: 100, buildingFootprintArea: 100, totalLandArea: 200,
   landAcquisitionDate: D("2005-06-10"), buildingAcquisitionDate: D("2010-03-15"),
   transferStandardPrice: { housingPrice: 1_600_000_000, commercialBuildingPrice: 100_000_000, landPricePerSqm: 12_000_000, housingBuildingPrice: 800_000_000 },
   acquisitionStandardPrice: { housingPrice: 400_000_000, commercialBuildingPrice: 80_000_000, landPricePerSqm: 1_200_000, landPricePerSqmAtBuildingAcq: 1_800_000, housingBuildingPrice: 320_000_000 },

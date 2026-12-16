@@ -27,7 +27,7 @@ const R = 0.5;
 
 function asset(fx: Fx, over: Partial<MixedUseAssetInput> = {}): MixedUseAssetInput {
   return {
-    isMixedUseHouse: true, residentialFloorArea: fx.res, nonResidentialFloorArea: fx.non, buildingFootprintArea: 100, totalLandArea: 200,
+    isMixedUseHouse: true, commercialBuildingBaseArea: 99_999, residentialFloorArea: fx.res, nonResidentialFloorArea: fx.non, buildingFootprintArea: 100, totalLandArea: 200,
     landAcquisitionDate: ACQ, buildingAcquisitionDate: ACQ,
     transferStandardPrice: { housingPrice: fx.T.H, commercialBuildingPrice: fx.T.cb, landPricePerSqm: 5_000_000, housingBuildingPrice: fx.T.hb },
     acquisitionStandardPrice: { housingPrice: fx.A.H, commercialBuildingPrice: fx.A.cb, landPricePerSqm: 2_500_000, housingBuildingPrice: fx.A.hb },

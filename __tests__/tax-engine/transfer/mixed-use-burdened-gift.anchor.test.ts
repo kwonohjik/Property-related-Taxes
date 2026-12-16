@@ -32,6 +32,7 @@ const F2: Fx = { res: 150, non: 50, T: { H: 900e6, hb: 150e6, cb: 50e6 }, A: { H
 function asset(fx: Fx, over: Partial<MixedUseAssetInput> = {}): MixedUseAssetInput {
   return {
     isMixedUseHouse: true,
+    commercialBuildingBaseArea: 99_999,
     residentialFloorArea: fx.res,
     nonResidentialFloorArea: fx.non,
     buildingFootprintArea: 100,

@@ -28,7 +28,7 @@ const P = 3_000_000_000;
 /** 주택 100㎡ · 상가 100㎡ · 정착 100㎡ · 토지 200㎡(일반주거) · 토지 2005 · 건물 2010 취득. */
 function asset(over: Record<string, unknown> = {}): MixedUseAssetInput {
   return {
-    isMixedUseHouse: true, residentialFloorArea: 100, nonResidentialFloorArea: 100, buildingFootprintArea: 100, totalLandArea: 200,
+    isMixedUseHouse: true, commercialBuildingBaseArea: 99_999, residentialFloorArea: 100, nonResidentialFloorArea: 100, buildingFootprintArea: 100, totalLandArea: 200,
     landAcquisitionDate: D("2005-06-10"), buildingAcquisitionDate: D("2010-03-15"),
     transferStandardPrice: { housingPrice: 1_600_000_000, commercialBuildingPrice: 100_000_000, landPricePerSqm: 12_000_000, housingBuildingPrice: 800_000_000 },
     acquisitionStandardPrice: {

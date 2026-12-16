@@ -32,6 +32,7 @@ function formOf(scenario: "A" | "B") {
       ...makeDefaultAsset(1),
       assetId: "mx1", addressJibun: "경상남도 창원시 테스트동 1", regionCode: NC, assetKind: "housing", acquisitionCause: "purchase",
       acquisitionDate: "2019-08-08", isMixedUseHouse: true,
+      mixedCommercialBaseArea: "99999",
       residentialFloorArea: "100", nonResidentialFloorArea: "60", mixedUseTotalLandArea: "200", buildingFootprintArea: "100",
       mixedTransferHousingPrice: "600000000", mixedTransferLandPricePerSqm: "5000000", mixedTransferCommercialBuildingPrice: "100000000",
       mixedAcqHousingPrice: "300000000", mixedAcqLandPricePerSqm: "2500000", mixedAcqCommercialBuildingPrice: "50000000",

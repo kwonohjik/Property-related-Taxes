@@ -14,6 +14,7 @@ const mixedAsset = {
   acquisitionCause: "purchase",
   acquisitionDate: "2010-03-15",
   isMixedUseHouse: true,
+  mixedCommercialBaseArea: "99999",
   residentialFloorArea: "100",
   nonResidentialFloorArea: "100",
   mixedUseTotalLandArea: "200",
@@ -122,6 +123,16 @@ export const MIXED_FIELD_JUMP_CASES: FieldJumpCase[] = [
   {
     name: "mixed: mixedResidentialFootprintOverride (범위)", field: "mixedResidentialFootprintOverride", step: 0, assetIndex: A, message: /^자산: 주택 정착면적 면적은 0 이상/,
     form: mixed({ mixedResidentialFootprintOverride: "999" }),
+  },
+  {
+    // 상가 부수토지 비사업용 판정(「지방세법 시행령」 §101①2호·②) — 판정 경로(1동)에서 건물 전체 바닥면적 미입력 → 바닥면적 칸으로 이동. 표시 순서상 건물의 구분보다 먼저 묻는다.
+    name: "mixed: mixedCommercialBaseArea", field: "mixedCommercialBaseArea", step: 0, assetIndex: A, message: /^자산: 건물 전체의 바닥면적/,
+    form: mixed({ mixedCommercialBaseArea: "" }),
+  },
+  {
+    // 바닥면적 입력 + 용도지역 미선택 — 상가 부수토지 100㎡ > 상가 몫 바닥면적 4㎡ × 최소 배율 3배 → 용도지역 칸으로 이동(상가 판정 문구). 토지 200㎡는 주택 쪽 질문이 서지 않는 크기다.
+    name: "mixed: mixedZoneType (상가 판정)", field: "mixedZoneType", step: 0, assetIndex: A, message: /^자산: 용도지역을 세분해 선택하세요 — 상가 부수토지가 건물 바닥면적의 최소 배율/,
+    form: mixed({ mixedCommercialBaseArea: "8", mixedZoneType: "" }),
   },
   {
     // 「지방세법」 §106② 건물의 구분(1동/1구) 미선택 + 주거 ≥ 50% + 배율 초과(전체 토지 2000㎡ > 건물 전체 정착 100㎡ × 3배) → 건물의 구분 칸으로 이동. 표시 순서상 수도권·용도지역보다 먼저 묻는다.

@@ -36,6 +36,7 @@ const T = 3_000_000_000;
 const MIX = {
   assetKind: "housing",
   isMixedUseHouse: true,
+  mixedCommercialBaseArea: "99999",
   addressJibun: "서울 강남구 역삼동 1",
   acquisitionCause: "inheritance",
   acquisitionDate: "1980-03-01",

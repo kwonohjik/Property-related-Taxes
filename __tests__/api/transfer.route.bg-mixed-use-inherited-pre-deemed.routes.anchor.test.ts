@@ -37,6 +37,7 @@ const MIXED: Loose = {
   assetKind: "housing",
   mixedAcqPerPartMode: false,
   isMixedUseHouse: true,
+  mixedCommercialBaseArea: "99999",
   residentialFloorArea: "100",
   nonResidentialFloorArea: "100",
   mixedUseTotalLandArea: "200",

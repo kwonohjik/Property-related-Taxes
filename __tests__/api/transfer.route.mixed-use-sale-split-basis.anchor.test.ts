@@ -41,7 +41,7 @@ function body(extra: Record<string, unknown> = {}) {
     residencePeriodMonths: 36,
     propertyType: "mixed-use-house" as const,
     mixedUse: {
-      isMixedUseHouse: true as const,
+      isMixedUseHouse: true as const, commercialBuildingBaseArea: 99_999,
       residentialFloorArea: 30,
       nonResidentialFloorArea: 70,
       buildingFootprintArea: 100,

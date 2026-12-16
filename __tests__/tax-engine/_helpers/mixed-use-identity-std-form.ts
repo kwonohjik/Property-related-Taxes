@@ -59,6 +59,9 @@ export function withIdentityHousingBuildingStdForm<A extends AssetForm>(asset: A
     patch.mixedTransferHousingBuildingStdPrice = String(trN);
   // 「건물의 구분」 미선택 시드는 1동(종전 동작)으로 채운다 — 위 엔진 shim과 같은 이유·같은 주의(필수 가드를 검증하는 테스트는 이 헬퍼를 거치지 않는다).
   if (asset.mixedBuildingUnit === undefined) patch.mixedBuildingUnit = "dong";
+  // 「상가 건축물 바닥면적」 미입력 시드는 판정 무영향 값(전체 토지 ÷ 3 이상 — 최소 배율로도 한도 안)으로 채운다 — 엔진 shim과 같은 값(`filled`가 이미 같은 식으로 채웠다).
+  const filledBase = (filled as unknown as { commercialBuildingBaseArea?: number }).commercialBuildingBaseArea;
+  if (!(parseFloat(asset.mixedCommercialBaseArea ?? "") > 0) && asset.mixedCommercialUnapproved !== true && filledBase) patch.mixedCommercialBaseArea = String(filledBase);
   return { ...asset, ...patch };
 }
 

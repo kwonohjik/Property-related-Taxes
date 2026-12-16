@@ -420,7 +420,7 @@ export function buildMixedUsePartCards(
       ? [
           card(
             MIXED_USE_PART_IDS.nonBusinessLand,
-            "주택 부수토지(배율초과)",
+            nb.commercialSite ? "부수토지(배율·기준면적 초과)" : "주택 부수토지(배율초과)", // 상가 부수토지 기준면적 판정 몫이 합류하면 주택 전용 라벨이 틀리다(계획서 Q-I)
             "land",
             false,
             limitExcessCard

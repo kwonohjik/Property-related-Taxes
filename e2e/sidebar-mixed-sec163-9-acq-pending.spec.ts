@@ -8,7 +8,7 @@ import { test, expect } from "@playwright/test";
 import { housing, seedWizard, singleSeed } from "./_helpers/split-acq-display";
 
 const MIXED = {
-  isMixedUseHouse: true, hasSeperateLandAcquisitionDate: false, landAcquisitionDate: "", residentialFloorArea: "100", nonResidentialFloorArea: "60",
+  isMixedUseHouse: true, mixedCommercialBaseArea: "99999", hasSeperateLandAcquisitionDate: false, landAcquisitionDate: "", residentialFloorArea: "100", nonResidentialFloorArea: "60",
   buildingFootprintArea: "100", mixedUseTotalLandArea: "200", mixedTransferHousingPrice: "600000000", mixedTransferLandPricePerSqm: "5000000",
   mixedTransferCommercialBuildingPrice: "100000000", mixedAcqHousingPrice: "300000000", mixedAcqLandPricePerSqm: "2500000",
   mixedAcqCommercialBuildingPrice: "50000000", mixedAcqHousingBuildingStdPrice: "50000000", mixedTransferHousingBuildingStdPrice: "100000000",

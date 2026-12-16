@@ -127,6 +127,7 @@ describe("⑧ validate · ④ 전송 — 같은 술어, 표시 순서 건물 구
     nonResidentialFloorArea: "100",
     buildingFootprintArea: "100",
     mixedUseTotalLandArea: "1000",
+    mixedCommercialBaseArea: "99999", // 판정 무영향 — 이 파일의 주제는 건물의 구분(상가 판정의 바닥면적은 `mixed-use-commercial-site-required.anchor`)
     mixedIsMetropolitanArea: true,
     mixedZoneType: "residential",
     ...over,

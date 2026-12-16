@@ -30,6 +30,7 @@ function ppAsset(over: Record<string, unknown> = {}) {
     acquisitionCause: "purchase",
     isOneHousehold: false,
     isMixedUseHouse: true,
+    mixedCommercialBaseArea: "99999",
     hasSeperateLandAcquisitionDate: true,
     landAcquisitionDate: "2005-06-10",
     acquisitionDate: "2010-03-15",

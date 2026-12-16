@@ -67,6 +67,7 @@ type StdWithN = { housingBuildingPrice?: number };
 function base(over: Record<string, unknown> = {}): MixedUseAssetInput {
   return {
     isMixedUseHouse: true,
+    commercialBuildingBaseArea: 99_999,
     residentialFloorArea: 100,
     nonResidentialFloorArea: 100,
     buildingFootprintArea: 100,
@@ -318,7 +319,7 @@ function body(over: Record<string, unknown> = {}, mixedOver: Record<string, unkn
     propertyType: "mixed-use-house" as const,
     ...over,
     mixedUse: {
-      isMixedUseHouse: true as const,
+      isMixedUseHouse: true as const, commercialBuildingBaseArea: 99_999,
       residentialFloorArea: 100,
       nonResidentialFloorArea: 100,
       buildingFootprintArea: 100,

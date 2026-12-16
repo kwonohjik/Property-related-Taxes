@@ -33,6 +33,7 @@ function mixedAsset(over: Record<string, unknown> = {}) {
     acquisitionCause: "purchase",
     isOneHousehold: false,
     isMixedUseHouse: true,
+    mixedCommercialBaseArea: "99999",
     acquisitionDate: "2010-03-15",
     residentialFloorArea: "100",
     nonResidentialFloorArea: "100",

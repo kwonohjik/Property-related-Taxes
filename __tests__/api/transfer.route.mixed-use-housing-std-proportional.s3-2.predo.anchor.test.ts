@@ -64,6 +64,7 @@ function base(over: Record<string, unknown> = {}, n?: { a?: number | null; t?: n
   const nT = n?.t === undefined ? 800_000_000 : n.t;
   return {
     isMixedUseHouse: true,
+    commercialBuildingBaseArea: 99_999,
     residentialFloorArea: 100,
     nonResidentialFloorArea: 100,
     buildingFootprintArea: 100,
@@ -427,7 +428,7 @@ function body(opts: { nT?: number; nA?: number; landPerSqmAtBuildingAcq?: number
     residencePeriodMonths: 0,
     propertyType: "mixed-use-house" as const,
     mixedUse: {
-      isMixedUseHouse: true as const,
+      isMixedUseHouse: true as const, commercialBuildingBaseArea: 99_999,
       residentialFloorArea: 100,
       nonResidentialFloorArea: 100,
       buildingFootprintArea: 100,

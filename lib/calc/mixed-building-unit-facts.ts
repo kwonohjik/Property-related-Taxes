@@ -10,11 +10,11 @@ import {
   mixedBuildingUnitMatters,
   mixedUnitGuHasWholeExcess,
 } from "@/lib/tax-engine/mixed-use-building-unit-required";
-import type { MixedMetroSource } from "@/lib/tax-engine/mixed-use-metro-required";
+import type { MixedCommercialSiteSource } from "@/lib/tax-engine/mixed-use-commercial-site-required";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 
 /** 겸용 폼 → 엔진 면적 판정 입력(③ three-state). */
-export function mixedMetroSourceOfAsset(asset: AssetForm): MixedMetroSource {
+export function mixedMetroSourceOfAsset(asset: AssetForm): MixedCommercialSiteSource {
   const num = (v: string | undefined) => parseFloat(v ?? "") || 0;
   const override = (v: string | undefined) => ((v ?? "").trim() !== "" ? parseFloat(v!) || 0 : undefined);
   const land = override(asset.mixedResidentialLandAreaOverride);
@@ -31,6 +31,8 @@ export function mixedMetroSourceOfAsset(asset: AssetForm): MixedMetroSource {
     ...((asset.mixedZoneType ?? "").trim() ? { zoneType: asset.mixedZoneType } : {}),
     isMetropolitanArea: asset.mixedIsMetropolitanArea,
     ...(asset.mixedBuildingUnit !== undefined ? { buildingUnit: asset.mixedBuildingUnit } : {}),
+    ...(parseFloat(asset.mixedCommercialBaseArea ?? "") > 0 ? { commercialBuildingBaseArea: parseFloat(asset.mixedCommercialBaseArea) } : {}),
+    ...(asset.mixedCommercialUnapproved === true ? { commercialUnapprovedBuilding: true } : {}),
   };
 }
 

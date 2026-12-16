@@ -106,7 +106,7 @@ describe("함께 양도 계산 후 사이드바 — 취득가액·필요경비�
     gbTransferLandPricePerSqm: "2000000", gbTransferBuildingValue: "300000000", gbAcqLandPricePerSqm: "1000000", gbAcqBuildingValue: "150000000", ...o,
   });
   const MIXED = (o: A = {}): A => ({
-    addressJibun: "서울 강남구 테스트동 4-1", assetKind: "housing", isMixedUseHouse: true, residentialFloorArea: "100", nonResidentialFloorArea: "100", mixedUseTotalLandArea: "200", buildingFootprintArea: "100", acquisitionCause: "purchase", transferType: "regular", acquisitionDate: "2015-06-01",
+    addressJibun: "서울 강남구 테스트동 4-1", assetKind: "housing", isMixedUseHouse: true, mixedCommercialBaseArea: "99999", residentialFloorArea: "100", nonResidentialFloorArea: "100", mixedUseTotalLandArea: "200", buildingFootprintArea: "100", acquisitionCause: "purchase", transferType: "regular", acquisitionDate: "2015-06-01",
     actualSalePrice: "500,000,000", fixedSalePrice: "500,000,000", standardPriceAtTransfer: "500000000", fixedAcquisitionPrice: "700,000,000", mixedTransferHousingPrice: "600000000", mixedTransferLandPricePerSqm: "5000000", mixedTransferCommercialBuildingPrice: "100000000",
     mixedAcqHousingPrice: "300000000", mixedAcqLandPricePerSqm: "2500000", mixedAcqCommercialBuildingPrice: "50000000", mixedAcqHousingBuildingStdPrice: "50000000", mixedTransferHousingBuildingStdPrice: "100000000", mixedIsMetropolitanArea: true, ...o,
   });

@@ -1,6 +1,6 @@
 "use client";
 
-import type { MixedUseCommercialPart } from "@/lib/tax-engine/types/transfer-mixed-use.types";
+import type { MixedUseCommercialPart, MixedUseNonBusinessLandPart } from "@/lib/tax-engine/types/transfer-mixed-use.types";
 import { fmt, fmtPlain, Row } from "@/components/calc/results/mixed-use/MixedUseResultCardParts";
 import { MIXED_USE } from "@/lib/tax-engine/legal-codes/transfer";
 
@@ -9,8 +9,23 @@ import { MIXED_USE } from "@/lib/tax-engine/legal-codes/transfer";
  * 위 «토지분»·«건물분» 행은 옮기기 전 총액이고 «상가 양도차익»·장기보유공제·«양도소득금액»은 옮기고 남은 값이라, 이 행이 둘을 잇는다.
  * 비과세 전용 «주택으로 봄 → 비과세» 행(영 §154③ 본문)과 다르다 — 건물·잔여 토지는 그대로 과세한다.
  */
-export function MixedUseUnitCarveRow({ c }: { c: MixedUseCommercialPart }) {
+export function MixedUseUnitCarveRow({ c, site }: { c: MixedUseCommercialPart; site?: NonNullable<MixedUseNonBusinessLandPart["commercialSite"]> }) {
   if (c.nblCarvedLandGain === undefined) return null;
+  // 상가 부수토지 기준면적 판정(「지방세법 시행령」 §101①2호·②) — 1구 경로가 아니라 건축물 부속토지의 바닥면적 기준 초과 몫이다.
+  if (site) {
+    return (
+      <Row
+        label="  ▸ ④ 비사업용토지로 옮긴 몫"
+        value={`△ ${fmt(c.nblCarvedLandGain)}`}
+        small
+        formula={
+          site.unapprovedBuilding
+            ? `허가·사용승인을 받지 않은 건축물의 부속토지는 별도합산과세대상이 아니므로(「지방세법 시행령」 §101① 단서) 상가 토지분 양도차익 ${fmtPlain(c.landTransferGain)} 전부를 비사업용 토지로 옮깁니다. 건물분은 그대로 과세`
+            : `상가 부수토지 ${fmtPlain(site.landArea)}㎡가 건물 바닥면적 기준(${fmtPlain(site.allocatedBaseArea)}㎡ × ${site.multiplier}배 = ${fmtPlain(site.allowedLandArea)}㎡, 「지방세법 시행령」 §101①2호·②)을 ${fmtPlain(site.excessArea)}㎡ 넘어, 상가 토지분 양도차익 ${fmtPlain(c.landTransferGain)} 중 초과 비율만큼을 비사업용 토지로 옮깁니다(원 미만 절사). 건물분과 나머지 토지분은 그대로 과세`
+        }
+      />
+    );
+  }
   return (
     <Row
       label="  ▸ ④ 비사업용토지로 옮긴 몫"

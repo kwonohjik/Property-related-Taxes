@@ -35,7 +35,7 @@ type Over = Record<string, unknown>;
 
 const OBJECT = {
   assetKind: "housing", isMixedUseHouse: true,
-  residentialFloorArea: "100", nonResidentialFloorArea: "100", mixedUseTotalLandArea: "200", buildingFootprintArea: "100",
+  residentialFloorArea: "100", nonResidentialFloorArea: "100", mixedUseTotalLandArea: "200", mixedCommercialBaseArea: "200", buildingFootprintArea: "100",
   mixedTransferHousingPrice: "600000000", mixedTransferLandPricePerSqm: "5000000", mixedTransferCommercialBuildingPrice: "100000000",
   mixedTransferHousingBuildingStdPrice: "100000000", mixedIsMetropolitanArea: true,
 };

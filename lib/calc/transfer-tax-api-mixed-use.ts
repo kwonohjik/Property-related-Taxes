@@ -39,6 +39,7 @@ import { consolidateResidenceMonths } from "@/lib/tax-engine/transfer-tax-exempt
 import { derivePre1990PhdLandPricePerSqmAtAcq } from "./transfer-pre1990-phd-bridge";
 import { getOwnershipRatio } from "./transfer-tax-api-helpers";
 import { mixedBuildingUnitPayload } from "./mixed-building-unit-facts";
+import { mixedCommercialSitePayload } from "./mixed-commercial-site-facts";
 import { isFullFractionalBundle } from "./transfer-tax-api-asset-basics";
 import { resolveHouseholdHousingCount } from "./household-house-count";
 import { isMixedBurdenedGift, resolveMixedBgAcquisition } from "./burdened-gift-mixed-use-scope";
@@ -302,6 +303,8 @@ export function buildMixedUsePayload(primary: AssetForm, form: TransferFormData)
     isMetropolitanArea: primary.mixedIsMetropolitanArea,
     // 건물의 구분(§106②) — 칸이 보일 때만 싣는다(`mixedBuildingUnitPayload`). 미선택은 키를 싣지 않는다(필수면 ⑧·⑫가 먼저 막는다).
     ...mixedBuildingUnitPayload(primary, form.transferDate),
+    // 상가 부수토지 비사업용 판정(시행령 §101①2호) — 칸이 보일 때만 싣는다(`mixedCommercialSitePayload`). 미입력은 키를 싣지 않는다(필수면 ⑧·⑫가 먼저 막는다).
+    ...mixedCommercialSitePayload(primary, form.transferDate),
     /**
      * 🔴 종전에는 `zoneType: "residential" as const` **하드코딩**이었다 (2026-09-06 · UI 리뷰
      *   `desc-promises-unreachable-branch`).

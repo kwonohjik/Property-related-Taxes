@@ -110,6 +110,7 @@ test("[CCX-3] 겸용주택 — 행 ⑥ 농어촌주택이 본문에 행 id로 �
       acquisitionDate: "2014-03-15",
       fixedAcquisitionPrice: "700000000",
       isMixedUseHouse: true,
+      mixedCommercialBaseArea: "99999",
       residentialFloorArea: "100",
       nonResidentialFloorArea: "100",
       mixedUseTotalLandArea: "200",

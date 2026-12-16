@@ -76,6 +76,7 @@ import { assetContractDateForCause } from "./transfer-reductions/asset-contract-
 import { mixedNblDeemNotices, resolveMixedNblRate } from "./transfer-tax-mixed-use-nbl-rate";
 import { assertMixedMetroSelected } from "./mixed-use-metro-required";
 import { assertMixedBuildingUnitSelected } from "./mixed-use-building-unit-required";
+import { assertMixedCommercialSiteInputs } from "./mixed-use-commercial-site-required";
 import { mixedUseExtensionAddedLandArea } from "./house-extension-land";
 import { mixedUseExtensionLandNotice } from "./house-extension-land";
 import { mixedCommercialLandUnjudgedNotice, mixedWholeBuildingLandBasisNotice } from "./transfer-tax-mixed-use-nbl-notices";
@@ -202,6 +203,7 @@ function calcMixedUseCore(
   // 파생값 (면적 비율)
   const derived = computeDerivedAreas(asset);
   // NBL2611-V4-HS06 — 수도권 여부 미선택 + 배율이 갈리면 기본값(수도권)으로 계산하지 않는다(⑧·⑫가 먼저 막으므로 직접·내부 호출 방어선).
+  assertMixedCommercialSiteInputs(asset); // 상가 부수토지 판정의 바닥면적·용도지역 미제공 — 판정을 생략하고 계산하지 않는다(자동 fallback 금지 · 시행령 §101①2호)
   assertMixedBuildingUnitSelected(asset, transferDate); // §106② 건물 구분 미선택 — 1동으로 간주해 계산하지 않는다(자동 fallback 금지)
   assertMixedMetroSelected(asset, transferDate);
   // 보유 중 일부 용도변경 시 취득시 면적 파생값 (시행령 §166⑥)

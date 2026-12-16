@@ -35,6 +35,7 @@ function premise(label: string, a: number, b: number, c: number, exact: number) 
 function asset(acq: { h: number; p: number; c: number; n: number }, tr: { h: number; p: number; c: number; n: number }, over: Record<string, unknown> = {}): MixedUseAssetInput {
   return {
     isMixedUseHouse: true,
+    commercialBuildingBaseArea: 99_999,
     residentialFloorArea: 100,
     nonResidentialFloorArea: 100,
     buildingFootprintArea: 100,
@@ -206,6 +207,7 @@ describe("A6 사이드바 겸용 양도가액 안분은 엔진과 같다", () =>
       ...makeDefaultAsset(1),
       assetKind: "housing",
       isMixedUseHouse: true,
+      mixedCommercialBaseArea: "99999",
       acquisitionCause: "purchase",
       acquisitionDate: "2010-03-15",
       residentialFloorArea: "100",

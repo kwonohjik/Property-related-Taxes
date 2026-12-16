@@ -95,6 +95,7 @@ const mixed = {
   acquisitionCause: "purchase",
   acquisitionDate: "2010-03-15",
   isMixedUseHouse: true,
+  mixedCommercialBaseArea: "99999",
   residentialFloorArea: "100",
   nonResidentialFloorArea: "100",
   mixedUseTotalLandArea: "200",

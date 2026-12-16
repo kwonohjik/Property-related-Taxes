@@ -300,9 +300,9 @@ export function setLongTermDeductionItems(
     const nbPart = mu.nonBusinessLandPart;
     if (nbPart) {
       items.set("ltNonBusinessPart", {
-        label: " 배율초과 부수토지(비사업용) 장특",
+        label: " 비사업용 부수토지(배율·기준면적 초과) 장특",
         value: nbPart.longTermDeductionAmount,
-        formula: `배율초과 부수토지 양도차익 ${nbPart.transferGain.toLocaleString("ko-KR")} × 표1 ${pct(nbPart.longTermDeductionRate)} = ${nbPart.longTermDeductionAmount.toLocaleString("ko-KR")} (거주기간 공제 없음)`,
+        formula: `비사업용 부수토지 양도차익 ${nbPart.transferGain.toLocaleString("ko-KR")} × 표1 ${pct(nbPart.longTermDeductionRate)} = ${nbPart.longTermDeductionAmount.toLocaleString("ko-KR")} (거주기간 공제 없음)`,
         legalBasis: "소득세법 §95② 표1",
       });
     }

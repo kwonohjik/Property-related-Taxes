@@ -8,6 +8,8 @@ import { APPURTENANT_ZONE_OPTIONS } from "@/components/calc/transfer/appurtenant
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import { mixedBuildingUnitMattersOfAsset } from "@/lib/calc/mixed-building-unit-facts";
+import { mixedCommercialSiteJudgedOfAsset } from "@/lib/calc/mixed-commercial-site-facts";
+import { MixedUseCommercialSiteInputs } from "./MixedUseCommercialSiteInputs";
 import { computeDerivedAreas, round2 } from "@/lib/tax-engine/mixed-use-derived-areas";
 import { residualArea } from "@/lib/tax-engine/area-utils";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
@@ -32,6 +34,7 @@ interface Props {
  * - 수도권 배율 지역 토글(§168의12) 흡수.
  */
 export function MixedUseAreaInputs({ asset, onChange, sectionNum, transferDate }: Props) {
+  const siteJudged = mixedCommercialSiteJudgedOfAsset(asset, transferDate);
   const residential = parseDecimal(asset.residentialFloorArea);
   const commercial = parseDecimal(asset.nonResidentialFloorArea);
   const total = residential + commercial;
@@ -340,7 +343,11 @@ export function MixedUseAreaInputs({ asset, onChange, sectionNum, transferDate }
             label="상가 부수토지 (㎡)"
             field="mixedCommercialLandAreaOverride"
             stacked
-            hint="상가 부수토지는 비사업용 토지 기준면적(건축물 바닥면적 × 용도지역별 배율 — 지방세법 시행령 §101②)을 판정하지 않습니다. 넘는 부분이 있을 수 있으면 확인이 필요합니다."
+            hint={
+              siteJudged
+                ? "상가 부수토지는 건물 바닥면적 × 용도지역별 배율(지방세법 시행령 §101①2호·②)을 넘는 부분이 비사업용 토지입니다 — 아래 ‘상가 부수토지 비사업용 판정’에서 바닥면적을 입력하세요."
+                : "건물 전체를 주택으로 보는 경우(1구의 건물)에는 상가 부수토지도 주택 부속토지로 보아 주택 정착면적 × 배율로 판정합니다. 비과세 1세대1주택이면 그 한도를 넘는 토지만 과세합니다."
+            }
             badge={
               <AreaBadge
                 manual={hasCommLandOv}
@@ -422,7 +429,7 @@ export function MixedUseAreaInputs({ asset, onChange, sectionNum, transferDate }
         <FieldCard
           label="수도권 여부"
           field="mixedIsMetropolitanArea"
-          hint="배율은 용도지역과 함께 정해집니다 — 수도권 주·상·공 3배 / 수도권 녹지·수도권 밖 도시 5배 / 도시지역 밖 10배 (시행령 §168의12). 부수토지가 인정 면적을 넘을 수 있으면 반드시 선택하세요."
+          hint={`배율은 용도지역과 함께 정해집니다 — 수도권 주·상·공 3배 / 수도권 녹지·수도권 밖 도시 5배 / 도시지역 밖 10배 (시행령 §168의12). 부수토지가 인정 면적을 넘을 수 있으면 반드시 선택하세요.${siteJudged ? " 상가 부수토지 판정(지방세법 시행령 §101②)에는 수도권 구분이 없어 이 선택이 쓰이지 않습니다." : ""}`}
         >
           <RadioCardGroup
             name={`mixed-metro-${asset.assetId}`}
@@ -451,7 +458,7 @@ export function MixedUseAreaInputs({ asset, onChange, sectionNum, transferDate }
         <FieldCard
           label="용도지역"
           field="mixedZoneType"
-          hint="미선택 시 종전과 같이 주거지역(수도권 3배 / 그 밖 5배)으로 계산합니다. 부수토지가 인정 면적을 넘을 수 있으면 반드시 선택하세요."
+          hint={`주택 부수토지는 미선택 시 종전과 같이 주거지역(수도권 3배 / 그 밖 5배)으로 계산합니다. 부수토지가 인정 면적을 넘을 수 있으면 반드시 선택하세요.${siteJudged ? " 상가 부수토지 판정에는 세분한 용도지역(전용주거 5·준주거·상업 3·일반주거·공업 4·녹지 7·도시지역 외 7배)이 필요합니다 — 바닥면적을 입력했는데 상가 부수토지가 그 3배를 넘을 수 있으면 반드시 선택하세요." : ""}`}
         >
           <RadioCardGroup
             name={`mixed-zone-${asset.assetId}`}
@@ -463,6 +470,9 @@ export function MixedUseAreaInputs({ asset, onChange, sectionNum, transferDate }
           />
         </FieldCard>
       </div>
+
+      {/* 상가 부수토지 비사업용 판정 — 위 용도지역을 그대로 쓰므로 그 뒤에 둔다(계산 순서: 건물 구분 → 지역 → 상가 판정). 노출 술어는 ④·⑧·⑫·엔진 가드와 같다. */}
+      <MixedUseCommercialSiteInputs asset={asset} onChange={onChange} transferDate={transferDate} />
     </div>
   );
 }

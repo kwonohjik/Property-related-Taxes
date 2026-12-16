@@ -41,6 +41,7 @@ const SAME_DAY_TEXT = /같은 날.*확인 필요/;
 /** 겸용주택 — 주택 연면적 100 · 주택 외 60 · 지방(배율) */
 const MIXED = {
   isMixedUseHouse: true,
+  mixedCommercialBaseArea: "99999",
   residentialFloorArea: "100",
   nonResidentialFloorArea: "60",
   mixedUseTotalLandArea: "200",

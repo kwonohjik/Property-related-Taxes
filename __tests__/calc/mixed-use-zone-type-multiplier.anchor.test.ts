@@ -25,6 +25,7 @@ function asset(over: Record<string, unknown> = {}): AssetForm {
     ...makeDefaultAsset(1),
     assetKind: "housing",
     isMixedUseHouse: true,
+    mixedCommercialBaseArea: "99999",
     residentialFloorArea: "100",
     nonResidentialFloorArea: "100",
     buildingFootprintArea: "200",
