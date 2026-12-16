@@ -30,7 +30,7 @@ afterEach(cleanup);
 const seed = (over: Partial<AssetForm> = {}): AssetForm => ({
   ...makeDefaultAsset(1),
   assetId: "m2", assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2010-03-15", isMixedUseHouse: true, mixedAcqPerPartMode: false,
-  residentialFloorArea: "100", nonResidentialFloorArea: "100", mixedUseTotalLandArea: "200", buildingFootprintArea: "100",
+  residentialFloorArea: "100", nonResidentialFloorArea: "100", mixedUseTotalLandArea: "200", mixedCommercialBaseArea: "200", buildingFootprintArea: "100",
   mixedTransferHousingPrice: "600000000", mixedTransferLandPricePerSqm: "5000000", mixedTransferCommercialBuildingPrice: "100000000", mixedTransferHousingBuildingStdPrice: "100000000",
   mixedAcqHousingPrice: "300000000", mixedAcqLandPricePerSqm: "2500000", mixedAcqCommercialBuildingPrice: "50000000", mixedAcqHousingBuildingStdPrice: "50000000", mixedIsMetropolitanArea: true,
   transferType: "burdened_gift", bgValuationMode: "sangjeungbeop_standard", bgDonorRelation: "lineal_descendant", bgMortgageDebtAmount: "600000000",
@@ -107,7 +107,7 @@ describe("MBU-2 · 계산 범위 안내 문구(⑤)", () => {
 const TD = new Date("2024-03-01");
 const ACQ = new Date("2010-03-15");
 const mixedInput = (): MixedUseAssetInput => ({
-  isMixedUseHouse: true, residentialFloorArea: 100, nonResidentialFloorArea: 100, buildingFootprintArea: 100, totalLandArea: 200,
+  isMixedUseHouse: true, residentialFloorArea: 100, nonResidentialFloorArea: 100, buildingFootprintArea: 100, totalLandArea: 200, commercialBuildingBaseArea: 200,
   landAcquisitionDate: ACQ, buildingAcquisitionDate: ACQ,
   transferStandardPrice: { housingPrice: 600e6, commercialBuildingPrice: 100e6, landPricePerSqm: 5_000_000, housingBuildingPrice: 100e6 },
   acquisitionStandardPrice: { housingPrice: 300e6, commercialBuildingPrice: 50e6, landPricePerSqm: 2_500_000, housingBuildingPrice: 50e6 },

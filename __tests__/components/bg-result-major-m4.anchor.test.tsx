@@ -48,7 +48,7 @@ const mixed = {
   isMixedUseHouse: true,
   residentialFloorArea: "100",
   nonResidentialFloorArea: "100",
-  mixedUseTotalLandArea: "200",
+  mixedUseTotalLandArea: "200", mixedCommercialBaseArea: "200",
   buildingFootprintArea: "100",
   mixedTransferHousingPrice: "600000000",
   mixedTransferLandPricePerSqm: "5000000",

@@ -128,7 +128,7 @@ export function MixedUseCommercialSiteInputs({
                   <span className="font-semibold tabular-nums">
                     {preview.allocatedBaseArea.toFixed(2)} ㎡
                   </span>{" "}
-                  (건물 전체 바닥면적 × 상가 연면적 ÷ 전체 연면적)
+                  (건물 전체 바닥면적 × 상가 연면적이 전체 연면적에서 차지하는 비율)
                 </p>
                 {preview.multiplier === undefined ? (
                   <p>

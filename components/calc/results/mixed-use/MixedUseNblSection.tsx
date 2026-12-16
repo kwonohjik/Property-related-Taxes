@@ -96,7 +96,7 @@ export function MixedUseNblSection({ nb, landTransferGain, nonBusinessTransferRa
               <Row
                 label="상가 몫 건축물 바닥면적"
                 value={fmtSqm(site.allocatedBaseArea)}
-                formula={`건물 전체 바닥면적 ${fmtPlain(site.buildingBaseArea)}㎡ × 상가(주택 외) 연면적 ÷ 전체 연면적 — 복합용도 건축물의 안분(「소득세법 시행령」 제168조의11 제6항 제1호). 이 안분을 직접 다룬 해석례는 확인하지 못했습니다(확인 필요)`}
+                formula={`건물 전체 바닥면적 ${fmtPlain(site.buildingBaseArea)}㎡ × 상가(주택 외) 연면적이 전체 연면적에서 차지하는 비율 — 복합용도 건축물의 안분(「소득세법 시행령」 제168조의11 제6항 제1호). 이 안분을 직접 다룬 해석례는 확인하지 못했습니다(확인 필요)`}
               />
               <Row
                 label={`상가 부수토지 인정 기준면적 (적용 배율 ${site.multiplier}배)`}

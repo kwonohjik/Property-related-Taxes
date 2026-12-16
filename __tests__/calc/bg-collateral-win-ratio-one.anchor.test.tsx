@@ -140,7 +140,7 @@ describe("CW-2 ⑧ 차단 유지 — 정당하지 않은 경우와 범위 밖", 
 
   it("겸용주택 — 담보 승도 계산한다(종전 MB-7 차단 · 사용자 결정 H-1 2026-11-16): ⑧ 통과 · 시가 취득 칸 대신 강제 안내 · 구분 감정평가 선언 숨김", () => {
     const mixed = house({
-      acquisitionDate: "2010-03-15", isMixedUseHouse: true, residentialFloorArea: "100", nonResidentialFloorArea: "100", mixedUseTotalLandArea: "200",
+      acquisitionDate: "2010-03-15", isMixedUseHouse: true, residentialFloorArea: "100", nonResidentialFloorArea: "100", mixedUseTotalLandArea: "200", mixedCommercialBaseArea: "200",
       buildingFootprintArea: "100", mixedTransferHousingPrice: "600000000", mixedTransferLandPricePerSqm: "5000000", mixedTransferCommercialBuildingPrice: "100000000",
       mixedAcqHousingPrice: "300000000", mixedAcqLandPricePerSqm: "2500000", mixedAcqCommercialBuildingPrice: "50000000", mixedAcqHousingBuildingStdPrice: "50000000",
       mixedTransferHousingBuildingStdPrice: "100000000", mixedIsMetropolitanArea: true, fixedAcquisitionPrice: "700000000", bgActualAcquisitionTotal: "700000000",
