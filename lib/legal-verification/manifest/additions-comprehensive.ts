@@ -58,6 +58,17 @@ export const COMPREHENSIVE_ADDITIONS: VerificationRule[] = [
     keywords: ["혼인한 날부터 10년 동안은", "동거봉양(同居奉養)하기 위하여 합가(合家)함으로써", "합가한 날부터 10년 동안", "각각 1세대로 본다"],
     keywordMode: "ALL",
   },
+  /** §4의5①② — 보유기간별 공제 보유기간 기산일 특례: 멸실 재건축·재개발(멸실 주택 취득일)·배우자 상속(피상속인 취득일). 집행기준 9-4의5-1 */
+  {
+    id: "COMPREHENSIVE_DECREE.HOLDING_PERIOD_START",
+    citation: "종합부동산세법 시행령 §4의5",
+    keywords: [
+      "주택 보유기간의 산정",
+      "멸실되어 재건축 또는 재개발하는 주택에 대하여는 그 멸실된 주택을 취득한 날부터 보유기간을 계산한다",
+      "배우자로부터 상속받은 주택에 대하여는 피상속인이 해당 주택을 취득한 날부터 보유기간을 계산한다",
+    ],
+    keywordMode: "ALL",
+  },
   {
     id: "COMPREHENSIVE_DECREE.EXCLUDED_RENTAL_HOUSE",
     citation: "종합부동산세법 시행령 §3",
