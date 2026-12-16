@@ -605,6 +605,8 @@ export interface SurchargeDecision {
     regime?: FirstHomeRegime;
     /** 300만원 한도 근거 — ①1호 가~다목 소형주택 / 라목 인구감소지역 */
     smallTierBasis?: "small_house" | "depopulation_area";
+    /** 감면 요건 충족으로 적용하지 않은 §13의2① 다주택 중과세율(지특법 §36의3① 괄호) */
+    liftedSurchargeRate?: number;
     warnings: string[];          // 추징 주의사항
   };
   // 일시적 2주택 정보 (P1-5 추가)

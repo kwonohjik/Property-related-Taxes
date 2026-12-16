@@ -48,6 +48,7 @@ import {
 import { corpOnerousHousingEduType } from "./acquisition-tax-rate";
 import { assessSurcharge, resolveFinalRate } from "./acquisition-tax-surcharge";
 import { resolveBurdenedGiftRelation } from "./acquisition-surcharge/corp-house";
+import { chooseFirstHomeLiftScenario } from "./acquisition-first-home-lift";
 import { computeBurdenedGiftResult, describeBurdenedSurcharge, type BurdenedGiftComputation } from "./acquisition-tax-burdened";
 import { burdenedPartNotices } from "./acquisition-tax-burdened";
 import { isLuxuryCorpProvisoHousing } from "./acquisition-surcharge/luxury";
@@ -96,6 +97,13 @@ import type { HouseCountResult } from "./house-count/types";
  * @returns 취득세 계산 결과 (취득세 본세 + 농특세 + 지방교육세 + 감면)
  */
 export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxResult {
+  const result = calcAcquisitionTaxOnce(input);
+  // 지특법 §36의3① 괄호(§13의2 중과 배제) × 출산·양육·전세사기 감면 — 생애최초 없이 다시 계산해 견준다
+  if (!input.isFirstHome || !(input.isBirthChildcare || input.isJeonseFraudVictim)) return result;
+  return chooseFirstHomeLiftScenario(result, calcAcquisitionTaxOnce({ ...input, isFirstHome: false }));
+}
+
+function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResult {
   const warnings: string[] = [];
   const legalBasis: string[] = [];
   const steps: AcquisitionCalculationStep[] = [];

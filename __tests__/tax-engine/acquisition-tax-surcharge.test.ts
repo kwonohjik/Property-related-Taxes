@@ -317,7 +317,7 @@ describe("assessSurcharge — 생애최초 감면", () => {
     expect(result.firstHomeReduction?.reductionAmount).toBe(1_000_000); // 본세 100만원 < 200만원 한도
   });
 
-  it("생애최초 + 조정지역 2주택 중과: 감면 불가 (surchargeRate > 3%)", () => {
+  it("생애최초 + 조정지역 2주택: §13의2 세율을 적용하지 아니하고 감면 (지특법 §36의3① 괄호)", () => {
     const result = assessSurcharge({
       propertyType: "housing",
       acquisitionCause: "purchase",
@@ -329,8 +329,26 @@ describe("assessSurcharge — 생애최초 감면", () => {
       houseCountAfter: 2,
       acquisitionTax: 24_000_000,
     });
+    expect(result.isSurcharged).toBe(false);
+    expect(result.appliedBranch).toBe("basic");
+    expect(result.firstHomeReduction?.isEligible).toBe(true);
+    expect(result.firstHomeReduction?.liftedSurchargeRate).toBe(0.08);
+    expect(result.exceptions.join(" ")).toContain("제13조의2의 세율(8%)을 적용하지 아니하고");
+  });
+
+  it("생애최초 아님 + 조정지역 2주택: 8% 중과 유지", () => {
+    const result = assessSurcharge({
+      propertyType: "housing",
+      acquisitionCause: "purchase",
+      acquisitionValue: 300_000_000,
+      acquiredBy: "individual",
+      isFirstHome: false,
+      isMetropolitan: false,
+      isRegulatedArea: true,
+      houseCountAfter: 2,
+    });
     expect(result.isSurcharged).toBe(true);
-    expect(result.firstHomeReduction?.isEligible).toBe(false);
+    expect(result.surchargeRate).toBe(0.08);
   });
 
   it("isFirstHome=false: firstHomeReduction=undefined", () => {
