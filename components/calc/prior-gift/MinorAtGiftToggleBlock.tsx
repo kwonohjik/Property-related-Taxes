@@ -16,6 +16,7 @@
  */
 
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
+import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { civilAdultAge } from "@/lib/tax-engine/civil-adult-age";
 import { resolveGiftDeductionRule } from "@/lib/tax-engine/deductions/gift-deductions";
 import { formatDeductionLimit } from "@/lib/calc/gift-deduction-era-notes";
@@ -29,6 +30,13 @@ interface MinorAtGiftToggleBlockProps {
   set: (patch: Partial<PriorGift>) => void;
   /** 매칭된 Heir의 생년월일 (있으면 자동 도출, 없으면 토글 표시) */
   heirBirthDate?: string;
+  /**
+   * 수증자를 고르지 않은 행(수동 경로) — 생년월일을 받을 곳이 없어 이 답이 계산을 정한다.
+   * 성년·미성년을 고르는 라디오(기본값 없음)로 보이고, 고르지 않으면 ⑧·⑫가 막는다(prior-gift-manual-row-rule.ts — 사용자 결정 2026-12-16).
+   */
+  manual?: boolean;
+  /** 수동 경로 라디오 name — 행마다 달라야 한다 */
+  groupName?: string;
 }
 
 /** 자동 판정 결과의 §53 한도 — 사전증여일 기준 */
@@ -43,6 +51,8 @@ export function MinorAtGiftToggleBlock({
   gift,
   set,
   heirBirthDate,
+  manual = false,
+  groupName = "doneeWasMinorAtGift",
 }: MinorAtGiftToggleBlockProps) {
   // birthDate + giftDate 모두 있으면 자동 판정 안내만 표시
   if (heirBirthDate && gift.giftDate) {
@@ -55,6 +65,30 @@ export function MinorAtGiftToggleBlock({
         ⓘ 증여 당시 만 {ageAtGift}세 (자동 판정 — §53 공제 자동 적용).
         {adultLimitText(gift.giftDate, ageAtGift < civilAdultAge(gift.giftDate))}
       </p>
+    );
+  }
+
+  // 수동 경로 — 성년·미성년을 고르게 한다(종전 토글은 끈 상태가 「성년」과 「모름」을 가르지 못했다)
+  if (manual) {
+    return (
+      <div className="space-y-1" data-testid="prior-gift-minor-at-gift-radio">
+        <p className="text-xs font-medium">증여 당시 수증자 나이</p>
+        <RadioCardGroup
+          name={groupName}
+          tone="amber"
+          layout="inline"
+          aria-label="증여 당시 수증자 나이"
+          value={gift.doneeWasMinorAtGift === true ? "minor" : gift.doneeWasMinorAtGift === false ? "adult" : ""}
+          onChange={(v) => set({ doneeWasMinorAtGift: v === "minor" })}
+          options={[
+            { value: "minor", label: "증여 당시 미성년", testId: "prior-gift-minor-at-gift-minor" },
+            { value: "adult", label: "증여 당시 성년", testId: "prior-gift-minor-at-gift-adult" },
+          ]}
+        />
+        <p className="text-caption text-muted-foreground">
+          {linealAscendantDeductionText(gift.giftDate)} 고르기 전에는 계산할 수 없습니다.
+        </p>
+      </div>
     );
   }
 

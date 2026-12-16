@@ -48,6 +48,7 @@ import { giftPriorSpecialExclusionIssue } from "@/lib/calc/special-treatment-exc
 import type { SpecialExclusionPrior } from "@/lib/tax-engine/gift-special-exclusion-gate";
 import { inheritancePriorSpecialDoneeIssue } from "@/lib/calc/special-treatment-relation-rule";
 import { inheritancePriorGiftLegateeKinshipIssue } from "@/lib/calc/prior-gift-legatee-kinship-rule";
+import { inheritanceManualPriorGiftIssue } from "@/lib/calc/prior-gift-manual-row-rule";
 import { giftPriorSpecialDonorIssue } from "@/lib/calc/special-treatment-relation-rule";
 import { specialPriorGiftDirectTaxIssue } from "@/lib/calc/prior-gift-auto-tax";
 import { priorGiftDateIssue } from "@/lib/calc/prior-gift-date-rule";
@@ -181,6 +182,9 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   // 사전증여 행 과세표준 > 증여재산가액(앞 회차 합산 ⑤ 오입력) — ⑧ validateInheritanceTaxInput과 같은 술어·문구(RO2612 별건 3 결정 3-2)
   refinePriorGiftTaxBase(d.preGiftsWithin10Years as PriorGift[] | undefined, ["preGiftsWithin10Years"], ctx);
   refinePriorGiftTaxBase(d.creditInput?.priorGifts as PriorGift[] | undefined, ["creditInput", "priorGifts"], ctx);
+  // 수증자를 고르지 않은 행의 관계·증여 당시 미성년 여부(§53) — ⑧ validateInheritanceTaxInput과 같은 술어
+  refineManualPriorGift(d.preGiftsWithin10Years as PriorGift[] | undefined, d.deathDate, ["preGiftsWithin10Years"], ctx);
+  refineManualPriorGift(d.creditInput?.priorGifts as PriorGift[] | undefined, d.deathDate, ["creditInput", "priorGifts"], ctx);
   refineStockPremiumEra(d.estateItems, d.deathDate, "estateItems", ctx);
   refineStockAppraisal(d.estateItems, d.deathDate, "estateItems", ctx);
   refineTrustFirstIncome(d.estateItems, d.deathDate, "estateItems", ctx);
@@ -307,6 +311,14 @@ function refineSpecialDonee(
   (rows ?? []).forEach((g, i) => {
     const m = inheritancePriorSpecialDoneeIssue(g, heirs);
     if (m) add(ctx, [...base, i, "specialTreatmentType"], m);
+  });
+}
+
+/** 상속세 사전증여 수증자 미선택 행의 관계·미성년 미선택 — 회차 경로마다 같은 문구(⑧은 「사전증여 N: …」) */
+function refineManualPriorGift(rows: PriorGift[] | undefined, deathDate: string, base: Path, ctx: Ctx): void {
+  (rows ?? []).forEach((g, i) => {
+    const iss = inheritanceManualPriorGiftIssue(g, deathDate || undefined);
+    if (iss) add(ctx, [...base, i, iss.field], iss.message);
   });
 }
 

@@ -40,7 +40,7 @@ export function GiftRowDoneeSelect({
         onChange={(e) => onSelect(e.target.value)}
         className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <option value="">선택 안 함 (인별 배부 생략)</option>
+        <option value="">선택 안 함 (수증자에게 직접 배부하지 않음)</option>
         {heirs.map((h) => (
           <option key={h.id} value={h.id}>
             {donorSummaryLabel(h)}
@@ -89,7 +89,7 @@ export function GiftRowDoneeSelect({
       {/* 미선택 안내 */}
       {!gift.doneeId && (
         <p className="text-caption text-sky-700 dark:text-sky-400">
-          ⓘ 수증자를 지정하면 상속인별 배부표 ② 사전증여 열에 반영됩니다. (미지정 시 합산만)
+          ⓘ 수증자를 지정하면 상속인별 배부표 ② 사전증여 열에 그 수증자 몫으로 반영됩니다. 지정하지 않으면 상속세 과세가액에는 합산되지만 그 몫은 상속인들의 과세표준 비율로 나뉩니다.
         </p>
       )}
 

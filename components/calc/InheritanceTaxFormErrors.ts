@@ -27,6 +27,7 @@ import { isRealIsoDate } from "@/lib/tax-engine/utc-date";
 import { isSplitPaymentBeforeEnactment } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { inheritancePriorGiftsLegateeKinshipError } from "@/lib/calc/prior-gift-legatee-kinship-rule";
+import { inheritanceManualPriorGiftsError } from "@/lib/calc/prior-gift-manual-row-rule";
 
 
 
@@ -263,6 +264,11 @@ export function collectStepErrors(step: number, form: FormState): string[] {
         }
       }
     }
+  }
+  if (step === 3) {
+    // 수증자를 고르지 않은 행의 관계·증여 당시 미성년 여부(§53) — 칸이 이 단계 사전증여 행에 있다. 최종 ⑧과 같은 술어
+    const manualErr = inheritanceManualPriorGiftsError(form.priorGifts, form.deathDate || undefined);
+    if (manualErr) errors.push(manualErr);
   }
   if (step === 4) {
     // 연부연납 (§71·§72) — 활성 시 희망기간·미래율 검증

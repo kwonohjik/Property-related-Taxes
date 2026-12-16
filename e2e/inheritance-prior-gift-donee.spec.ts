@@ -90,6 +90,17 @@ async function addPriorGift(page: Page) {
   await giftAmountInput.press("Tab");
 }
 
+/**
+ * 수증자 미지정 행의 관계·증여 당시 나이 — 고르지 않으면 계산이 막힌다(2026-12-16 사용자 결정).
+ * 수증자 자녀(주민번호 700101 — 성년)에게 한 증여를 수동 경로로 입력한다.
+ */
+async function fillManualDoneeRelation(page: Page) {
+  const giftCard = page.getByTestId("prior-gift-edit-dialog");
+  await giftCard.locator("select").nth(1).selectOption("lineal_descendant");
+  await giftCard.getByTestId("prior-gift-minor-at-gift-adult").click();
+  await expect(giftCard.locator('input[name^="doneeWasMinorAtGift-"][value="adult"]')).toBeChecked();
+}
+
 /** Step3 → Step4(공제) → 계산하기 → 결과 대기 */
 async function proceedToResult(page: Page) {
   // 편집 모달 열려 있으면 닫기 (backdrop 제거 후 단계 이동 가능)
@@ -215,6 +226,7 @@ test.describe("사전증여 수증자 select — 인별 배부 검증 (2-B)", ()
       await proceedToStep2(page);
       await proceedToStep3(page);
       await addPriorGift(page);
+      await fillManualDoneeRelation(page);
 
       // 수증자 미지정 상태로 계산 진행
       await proceedToResult(page);
@@ -248,6 +260,7 @@ test.describe("사전증여 수증자 select — 인별 배부 검증 (2-B)", ()
       await proceedToStep2(page);
       await proceedToStep3(page);
       await addPriorGift(page);
+      await fillManualDoneeRelation(page);
       // 계산 → 결과 → 자동저장(status="saved") 발동
       await proceedToResult(page);
 
