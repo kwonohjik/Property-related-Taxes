@@ -222,7 +222,7 @@ export function LandParcelSection({ kind }: { kind: Kind }) {
                     : updateFormData({ landSeparatePreviousYearTotalTax: v })
                 }
                 placeholder="0"
-                hint="직전연도 재산세·종합부동산세 본세 합계 (지방교육세·지역자원시설세·농특세 등 부가세 제외)"
+                hint={`올해 보유 토지를 직전연도 세법으로 다시 계산한 재산세·종합부동산세 본세 합계 — 직전연도 고지서 금액 아님(탄력세율·세부담 상한 적용 전, 부가세 제외, 시행령 ${kind === "aggregate" ? "§6②" : "§7②"})`}
               />
             )}
           </div>
