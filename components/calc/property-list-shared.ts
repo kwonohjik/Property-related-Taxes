@@ -37,16 +37,19 @@ export const EXCLUSION_TYPE_OPTIONS: [string, string][] = [
   ["vacant_construction_rental", "미임대 민간건설임대 (시행령 §3①4호)"],
   ["reit_purchase_rental", "부동산투자회사 2008 매입임대 (시행령 §3①5호)"],
   ["public_conversion_pending_rental", "분양전환공공임대 만료 후 2년 (시행령 §3①9호)"],
-  ["unsold_housing", "미분양주택 (시행령 §4①1호)"],
-  ["daycare_housing", "가정어린이집용 (시행령 §4①2호)"],
-  ["employee_housing", "사원용 주택 (시행령 §4①3호)"],
-  ["developer_unsold", "주택건설사업자 미분양 (시행령 §4①4호)"],
-  ["cultural_heritage", "문화재 (시행령 §4①5호)"],
-  ["religious", "종교단체 (시행령 §4①6호)"],
-  ["senior_welfare", "노인복지주택 (시행령 §4①7호)"],
+  ["unsold_housing", "미분양주택 (시행령 §4①3호)"],
+  ["daycare_housing", "어린이집용 (시행령 §4①4호)"],
+  ["employee_housing", "사원용 주택 (시행령 §4①1호)"],
+  ["cultural_heritage", "등록문화유산 (시행령 §4①8호)"],
+  ["senior_welfare", "노인복지주택 (시행령 §4①12호)"],
 ];
 
-const EXCLUSION_LABEL_MAP = new Map(EXCLUSION_TYPE_OPTIONS);
+// 선택지에서는 뺐지만 이미 저장된 값의 이름은 남긴다(③ normalize가 화면 상태에서는 바꾼다)
+const EXCLUSION_LABEL_MAP = new Map<string, string>([
+  ...EXCLUSION_TYPE_OPTIONS,
+  ["developer_unsold", "미분양주택 (시행령 §4①3호)"],
+  ["religious", "종교단체 (시행령 §4①6호 — 2012.2.2. 삭제)"],
+]);
 
 /** 합산배제 유형 전체 라벨 (조문 괄호 포함) */
 export function exclusionTypeLabel(type: string): string {

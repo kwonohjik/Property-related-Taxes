@@ -490,7 +490,12 @@ describe("D2: §8④ 1세대1주택자 의제 — 안분·주택 수 제외", ()
           location: "non_metro",
           exclusionType: "unsold_housing",
           section8para4Type: "regional_low_price",   // 태그가 있어도 합산배제 우선
-          otherInfo: { isFirstSale: true, recruitmentNoticeDate: "2021-01-01", acquisitionDate: "2022-03-01" },
+          otherInfo: {
+            unsoldApprovalKind: "housing_act_15",
+            unsoldBusinessRegistered: true,
+            unsoldBuiltAndOwned: true,
+            unsoldFirstPropertyTaxDate: new Date("2022-06-01"),
+          },
         },
       ],
     });
