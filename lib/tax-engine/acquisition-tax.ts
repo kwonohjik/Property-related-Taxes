@@ -608,6 +608,7 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
     acquisitionTax,
     propertyType: effectiveInput.propertyType,
     acquisitionCause: effectiveInput.acquisitionCause,
+    acquisitionDate: timingResult.acquisitionDate,
   });
 
   const additional = burdenedAdditional ?? deemedBucketAdditional ?? calcTaxWithAdditional(

@@ -357,7 +357,8 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
   {
     id: "LOCAL_SPECIAL.FARMLAND_REDUCTION",
     citation: "지방세특례제한법 §6",
-    keywords: ["자경농민", "직접 경작", "취득세의 100분의 50", "2년 이상 영농"],
+    // 「2026년 12월 31일까지 경감한다」 — ACQUISITION_CONST.SELF_CULTIVATION_UNTIL 일몰 게이트(연장되면 이 키워드가 깨진다)
+    keywords: ["자경농민", "직접 경작", "취득세의 100분의 50", "2년 이상 영농", "2026년 12월 31일까지 경감한다"],
     keywordMode: "ALL",
   },
   {
