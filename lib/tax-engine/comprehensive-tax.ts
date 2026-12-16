@@ -414,12 +414,23 @@ export function calculateComprehensiveTax(
   //   (properties[0])로만 반영해 다주택+감면에서 ⓐ를 왜곡(교재 사례8 16,747,099 → 17,001,297).
   //   → 주택별 §122가 하나라도 적용되면 집계 단서 스킵(주택별이 정확). 종부세 §10(prevTotalForCap)은 별개 유지.
   const hasHouseLevelCap = input.properties.some((p) => p.priorAssessedValue != null);
+  // 고지서 직접입력(propertyTaxAmount) 주택: 입력값이 이미 §122 상한 적용 후 「부과된 세액」(§9③)이므로
+  //   집계 Min이 다시 깎으면 이중 적용 → 직접입력 주택이 하나라도 있으면 집계 Min 생략.
+  //   합산배제 주택은 ⓐ에 안 들어가므로 과세 주택만 본다.
+  //   한계: 일부만 직접입력(혼재)이면 자동 산출 주택분에도 집계 상한이 걸리지 않는다 → 경고로 고지.
+  const includedProps = input.properties.filter((p) => !excludedIdSet.has(p.propertyId));
+  const directCount = includedProps.filter((p) => p.propertyTaxAmount !== undefined).length;
   if (previousYearEquivalent && !hasHouseLevelCap) {
-    priorPropertyTaxCapPct = getHousingTaxCapPct(input.assessmentYear, effectiveIncludedAssessedValue);
-    if (priorPropertyTaxCapPct !== null) {
+    const capPct = getHousingTaxCapPct(input.assessmentYear, effectiveIncludedAssessedValue);
+    if (capPct !== null && directCount === 0) {
+      priorPropertyTaxCapPct = capPct;
       aValue = Math.min(
         aValue,
-        Math.floor((previousYearEquivalent.propertyTaxEquiv * priorPropertyTaxCapPct) / 100),
+        Math.floor((previousYearEquivalent.propertyTaxEquiv * capPct) / 100),
+      );
+    } else if (capPct !== null && directCount < includedProps.length) {
+      warnings.push(
+        "재산세 부과세액을 직접 입력한 주택은 고지서 금액을 그대로 쓰고, 나머지 자동 산출 주택에는 직전연도 기준 재산세 세부담상한(구 지방세법 §122 단서)을 적용하지 않았습니다. 모든 주택의 고지서 금액을 입력하면 이 차이가 없습니다.",
       );
     }
   }

@@ -75,3 +75,12 @@
 ## 8. 별건 확인(수정 범위 밖) — ≤2023 주택별 §122 경로의 법인
 
 `comprehensive-housing-tax-cap.ts` `buildHousingPropertyTaxWithCap`는 `getHousingTaxCapPct`(105/110/130, `comprehensive-prior-year.ts`)를 법인 구분 없이 쓴다. 2022 귀속 법인(공공주택사업자) 단일 16억·직전 5억 `priorAssessedValue` 실측: `capPct` 130, `capAmount` 741,000 — 개인과 동일. 종전 §122 문언대로면 법인은 150%(855,000). 집계 G-5 Min(`comprehensive-tax.ts`)은 법인이면 `previousYearEquivalent`가 없어 해당 없음. 화면은 법인에도 per-house `priorAssessedValue`를 보낸다(`lib/calc/comprehensive-api.ts:286`).
+
+## 9. G-5 집계 Min과 직접입력 (귀속 ≤2023, probe 실측 2026-12-16)
+
+집계 Min(`comprehensive-tax.ts` Step 6 「ⓐ」: `min(ⓐ, 직전 재산세상당액 × 105/110/130%)`)은 **엔진이 자동 산출한 ⓐ**에 §122 단서 상한을 대신 씌우는 경로다. 고지서 직접입력(`propertyTaxAmount`)은 법 §9③ 「부과된 세액」(상한 적용 후)이라 다시 깎으면 이중 적용이다.
+
+- 결정: 과세(합산배제 제외) 주택 중 `propertyTaxAmount`가 있는 주택이 하나라도 있으면 집계 Min 생략 → `priorPropertyTaxCapPct = null`(결과 카드 「세부담 상한액」 행은 `capPct != null`일 때만 그려져 자연히 사라진다).
+- 실측(2022, 공시 10억 1주택, 직전 9억 자동): 고지서 2,500,000 → ⓐ 변경 전 1,989,000 → 후 2,500,000, 공제 647,268 → 813,559, 결정(주택분) 792,732 → 626,441. 2021: 공제 1,024,841 → 1,288,136, 결정 306,000 → 0. 2023: 공제 161,817 → 203,390, 결정 138,183 → 96,610. 직접입력 없음 = 불변(ⓐ 1,770,000·130%).
+- 한계(혼재): 일부 주택만 직접입력하면 자동 산출 주택분에도 집계 상한이 걸리지 않는다 — 집계 직전 상당액이 직접입력 주택까지 포함해 자동분만 분리 비교할 수 없기 때문. 경고로 고지한다. 주택별 §122는 `priorAssessedValue` 경로가 정본(그 경로가 있으면 집계 Min 자체가 생략됨 — 기존).
+- 2024+ 경과조치(`comprehensive-property-tax-lines.ts`)는 이미 `propertyTaxAmount === undefined`일 때만 상한을 건다 — 같은 원칙.
