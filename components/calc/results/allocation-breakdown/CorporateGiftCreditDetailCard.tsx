@@ -155,15 +155,27 @@ export function CorporateGiftCreditDetailCard({
               <DetailRow label="수증자를 고르지 않은 비상속인 증여 ⓑ 공제 한도" value={formatKRW(manual.creditLimit)} />
               <DetailRow
                 label={
-                  valueRatio
-                    ? `= 같은 이름끼리 묶어 산출세액 ${formatKRW(valueRatio.computedTax)} × 증여재산가액 ÷ 상속세 과세가액 ${formatKRW(valueRatio.taxableEstateValue)}의 합`
-                    : `= 같은 이름끼리 묶어 산출세액 ${formatKRW(result.computedTax)} × 증여재산 과세표준 ÷ 과세표준 ${formatKRW(result.taxBase)}의 합 (공제 대상 과세표준 합계 ${formatKRW(manual.giftTaxBase - (manual.timeBarredTaxBase ?? 0))})`
+                  valueRatio ? (
+                    <>
+                      = 같은 이름끼리 묶어 산출세액 {formatKRW(valueRatio.computedTax)} ×{" "}
+                      <Frac top="증여재산가액" bottom={`상속세 과세가액 ${formatKRW(valueRatio.taxableEstateValue)}`} />의 합
+                    </>
+                  ) : (
+                    <>
+                      = 같은 이름끼리 묶어 산출세액 {formatKRW(result.computedTax)} ×{" "}
+                      <Frac top="증여재산 과세표준" bottom={`과세표준 ${formatKRW(result.taxBase)}`} />의 합 (공제 대상 과세표준 합계{" "}
+                      {formatKRW(manual.giftTaxBase - (manual.timeBarredTaxBase ?? 0))})
+                    </>
+                  )
                 }
                 value=""
                 indent
                 muted
               />
-              <DetailRow label="수증자를 고르지 않은 비상속인 증여 ⓒ 공제액 = 묶음별 Min(ⓐ, ⓑ)의 합" value={formatKRW(manual.credit)} />
+              <DetailRow
+                label="수증자를 고르지 않은 비상속인 증여 ⓒ 공제액 = 같은 이름끼리 묶어 ⓐ와 ⓑ 중 작은 금액의 합"
+                value={formatKRW(manual.credit)}
+              />
             </div>
           )}
           <SubTotalRow
