@@ -48,7 +48,7 @@ import { giftPriorSpecialExclusionIssue } from "@/lib/calc/special-treatment-exc
 import type { SpecialExclusionPrior } from "@/lib/tax-engine/gift-special-exclusion-gate";
 import { inheritancePriorSpecialDoneeIssue } from "@/lib/calc/special-treatment-relation-rule";
 import { inheritancePriorGiftLegateeKinshipIssue } from "@/lib/calc/prior-gift-legatee-kinship-rule";
-import { inheritanceManualPriorGiftIssue } from "@/lib/calc/prior-gift-manual-row-rule";
+import { inheritanceManualPriorGiftIssuesAt } from "@/lib/calc/prior-gift-manual-row-rule";
 import { giftPriorSpecialDonorIssue } from "@/lib/calc/special-treatment-relation-rule";
 import { specialPriorGiftDirectTaxIssue } from "@/lib/calc/prior-gift-auto-tax";
 import { priorGiftDateIssue } from "@/lib/calc/prior-gift-date-rule";
@@ -314,11 +314,11 @@ function refineSpecialDonee(
   });
 }
 
-/** 상속세 사전증여 수증자 미선택 행의 관계·미성년 미선택 — 회차 경로마다 같은 문구(⑧은 「사전증여 N: …」) */
+/** 상속세 사전증여 수증자 미선택 행의 수증자 이름·관계·미성년 — 회차 경로마다 같은 문구(⑧은 「사전증여 N: …」 첫 위반) */
 function refineManualPriorGift(rows: PriorGift[] | undefined, deathDate: string, base: Path, ctx: Ctx): void {
-  (rows ?? []).forEach((g, i) => {
-    const iss = inheritanceManualPriorGiftIssue(g, deathDate || undefined);
-    if (iss) add(ctx, [...base, i, iss.field], iss.message);
+  const list = rows ?? [];
+  list.forEach((_, i) => {
+    for (const iss of inheritanceManualPriorGiftIssuesAt(list, i, deathDate || undefined)) add(ctx, [...base, i, iss.field], iss.message);
   });
 }
 

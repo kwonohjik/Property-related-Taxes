@@ -51,6 +51,8 @@ export const priorGiftSchema = z
     wasGenerationSkip: z.boolean().optional(),
     // 종합사례 PDF 확장 — 상속인별 배부·영리법인 면제
     doneeId: z.string().min(1).optional(),
+    // 수증자 미선택 행의 수증자 이름 — 같은 이름끼리 §53 통산(엔진 priorGiftDoneeKey). 빠지면 Zod가 지워 서버 엔진이 묶지 못한다(⑫ strip 방지)
+    manualDoneeName: z.string().optional(),
     beneficiaryType: z.enum(["heir", "legatee", "corporate"]).optional(),
     corporateGiftComputedTax: z.number().nonnegative().optional(),
     // UI 메타 (이력 조회 출처) — 엔진 무시. buildInput에서 strip(④) 누락 안전망(⑨).

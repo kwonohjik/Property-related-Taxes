@@ -18,8 +18,6 @@ import {
 import { DateInput } from "@/components/ui/date-input";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import {
-  DONOR_RELATION_LABELS,
-  DONOR_RELATION_LIST,
   GIFT_DONOR_LABELS,
   GIFT_DONOR_LIST,
 } from "@/components/calc/prior-gift/meta";
@@ -57,6 +55,9 @@ import { GiftRowMarriageBirthBlock } from "@/components/calc/prior-gift/GiftRowM
 import { GiftRowRoundMarriageBirthBlock } from "@/components/calc/prior-gift/GiftRowRoundMarriageBirthBlock";
 import { roundMarriageBirthShouldClear } from "@/lib/calc/gift-round-marriage-birth";
 import { MinorAtGiftToggleBlock } from "@/components/calc/prior-gift/MinorAtGiftToggleBlock";
+import { GiftRowManualDoneeBlock } from "@/components/calc/prior-gift/GiftRowManualDoneeBlock";
+import { isManualMinorAnswerRequired } from "@/lib/calc/prior-gift-manual-row-rule";
+import { manualDoneeNameRequired } from "@/lib/calc/prior-gift-manual-row-rule";
 import { GiftRowBesshiSection } from "@/components/calc/prior-gift/GiftRowBesshiSection";
 import { GiftRowSpecialTypeCard } from "@/components/calc/prior-gift/GiftRowSpecialTypeCard";
 import type { PriorGiftSpecialTypeOption } from "@/components/calc/prior-gift/GiftRowSpecialTypeCard";
@@ -234,6 +235,8 @@ export function GiftRowEditor({
     }
     const corePatch: Partial<PriorGift> = {
       doneeId: heirId,
+      // 수증자를 고르면 수동 행 이름은 쓰이지 않는다(묶음 키는 doneeId) — 숨은 값이 남지 않게 같은 patch에서 비운다
+      manualDoneeName: undefined,
       isHeir: deriveIsHeirFromHeir(selectedHeir),
       beneficiaryType: deriveBeneficiaryTypeFromHeir(selectedHeir),
       doneeRelation: deriveDoneeRelationFromHeir(selectedHeir),
@@ -339,6 +342,8 @@ export function GiftRowEditor({
       ...(v === "none" ? { priorSpecialTaxPaid: undefined } : {}),
       // 특례 행에는 혼인·출산 증여재산공제가 없다(칸이 사라진다) — 같은 onChange에서 비운다
       ...(v !== "none" ? { roundMarriageBirthDeduction: undefined } : {}),
+      // 특례 행은 이름으로 묶지 않는다(§30의5·§30의6 — priorGiftDoneeKey 범위 밖) — 같은 onChange에서 비운다
+      ...(v !== "none" ? { manualDoneeName: undefined } : {}),
     };
     // 상속세 모드 — 일반 산식 ↔ 특례 산식이 바뀌므로 기납부 증여세 자동값을 다시 계산한다.
     // 이력 채움 행·직접 입력값은 덮지 않는다 — 바꾸기 전 행으로 판정(수정하면 sourceCalculationId가 지워진다).
@@ -520,45 +525,19 @@ export function GiftRowEditor({
         <GiftRowDoneeSelect gift={gift} heirs={heirs ?? []} onSelect={handleDoneeSelect} />
       )}
 
-      {/* ⑤ 상속인에게 증여 토글 + ⑥ 수증인과의 관계 — 상속세 모드 doneeId 미선택 시에만 (수동 경로).
-       * isHeir(§13 게이트)가 doneeRelation(§53 관계)보다 위 — 사용자 지적 반영.
-       * 관계 수동 선택 시 자동계산(P6 경로2).
-       */}
+      {/* 수동 경로(상속세 모드·수증자 미선택) — 수증자 이름 → 상속인에게 증여(§13 게이트) → 수증인과의 관계(§53). 관계 선택 시 자동계산(P6 경로2).
+       *  이름은 같은 수증자 회차끼리 §53·§53의2 한도 통산 키(사용자 결정 2026-12-16) — 바꾸면 같은 onChange에서 이 행 자동 기납부를 다시 계산하고,
+       *  같은 이름 다른 행은 목록 갱신(refreshAggregatedPriorGiftTaxes)이 따라온다. */}
       {showIsHeir && !isCorporate && !gift.doneeId && (
-        <>
-          <ToggleCard
-            tone="violet"
-            title="상속인에게 증여"
-            description="상속인: 10년 이내 합산 (§13①1호) / 비상속인: 5년 이내 합산 (§13①2호)"
-            checked={gift.isHeir}
-            onCheckedChange={(v) =>
-              set({ isHeir: v, beneficiaryType: v ? "heir" : "legatee" })
-            }
-          />
-          <div className="space-y-1">
-            <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">
-              수증인과의 관계
-            </label>
-            <select
-              value={gift.doneeRelation ?? ""}
-              onChange={(e) =>
-                handleManualRelationChange(
-                  (e.target.value || undefined) as DonorRelation | undefined,
-                )
-              }
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <option value="">선택</option>
-              {/* 「직계존속 (미성년자 기준)」은 상속세 관점(피상속인의 부모)에서 「직계존속 (성인)」과 같은 결과라 숨긴다 —
-                  수증자의 증여 당시 미성년 여부는 아래 「증여 당시 수증자 나이」에서 고른다. 옛 저장값이면 그대로 보인다. */}
-              {DONOR_RELATION_LIST.filter((r) => r !== "lineal_ascendant_minor" || gift.doneeRelation === r).map((r) => (
-                <option key={r} value={r}>
-                  {DONOR_RELATION_LABELS[r]}
-                </option>
-              ))}
-            </select>
-          </div>
-        </>
+        <GiftRowManualDoneeBlock
+          gift={gift}
+          index={index}
+          list={siblings && index < siblings.length ? siblings.map((g, i) => (i === index ? gift : g)) : [gift]}
+          heirs={heirs ?? []}
+          onNameChange={(name) => set({ manualDoneeName: name, ...computeTaxPatch({ ...gift, manualDoneeName: name }) })}
+          onIsHeirChange={(v) => set({ isHeir: v, beneficiaryType: v ? "heir" : "legatee" })}
+          onRelationChange={handleManualRelationChange}
+        />
       )}
 
       {/* 증여가액 — 입력 시 자동 세액 재계산. hint = 합산·가산하는 값은 그 회차 과세가액 중 이번 회차분(상증법 §47① — 인수 채무 차감,
@@ -624,6 +603,13 @@ export function GiftRowEditor({
               heirBirthDate={matchedHeir?.birthDate}
               manual={!gift.doneeId}
               groupName={`doneeWasMinorAtGift-${index}`}
+              answerRequired={(() => {
+                if (gift.doneeId) return false;
+                const inList = siblings !== undefined && index < siblings.length;
+                const list = inList ? siblings.map((g, i) => (i === index ? gift : g)) : [gift];
+                if (!isManualMinorAnswerRequired(list, inList ? index : 0, undefined)) return false;
+                return manualDoneeNameRequired(list) ? "all" : "inWindow";
+              })()}
             />
           );
         })()}

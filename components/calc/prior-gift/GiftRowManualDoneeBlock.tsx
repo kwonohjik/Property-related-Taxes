@@ -1,0 +1,104 @@
+"use client";
+
+/**
+ * GiftRowManualDoneeBlock — 상속세 사전증여 수증자 미선택 행(수동 경로) 입력 묶음 (GiftRowEditor에서 분리)
+ *
+ * 계산 순서 = 표시 순서: 수증자 이름(같은 수증자 묶음 키) → 상속인에게 증여(§13 기간) → 수증인과의 관계(§53 호).
+ * 수증자 이름은 수동 행끼리 같은 사람을 가려 §53·§53의2 한도를 통산하는 데만 쓴다(`priorGiftDoneeKey` — 사용자 결정 2026-12-16).
+ * 수동 행이 2개 이상이면 필수(⑧·⑫·단계 오류 — prior-gift-manual-row-rule.ts). 상속인 카드와 같은 이름이면 안내만 하고 자동으로 고르지 않는다.
+ * 핸들러는 자동 기납부 재계산(computeTaxPatch) 때문에 GiftRowEditor에 남기고 prop으로 받는다.
+ */
+import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { DONOR_RELATION_LABELS } from "@/components/calc/prior-gift/meta";
+import { DONOR_RELATION_LIST } from "@/components/calc/prior-gift/meta";
+import { manualDoneeNameRequired } from "@/lib/calc/prior-gift-manual-row-rule";
+import { normalizeManualDoneeName } from "@/lib/tax-engine/inheritance-prior-gift-donee-key";
+import { priorGiftDoneeKey } from "@/lib/tax-engine/inheritance-prior-gift-donee-key";
+import type { DonorRelation, Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { PriorGift } from "@/lib/tax-engine/types/inheritance-prior-gift.types";
+
+interface Props {
+  gift: PriorGift;
+  index: number;
+  /** 사전증여 목록 전체(이 행은 아직 store 반영 전일 수 있다 — 호출처가 바꿔 끼운 목록) */
+  list: readonly PriorGift[];
+  heirs: readonly Heir[];
+  onNameChange: (name: string | undefined) => void;
+  onIsHeirChange: (isHeir: boolean) => void;
+  onRelationChange: (rel: DonorRelation | undefined) => void;
+}
+
+export function GiftRowManualDoneeBlock({ gift, index, list, heirs, onNameChange, onIsHeirChange, onRelationChange }: Props) {
+  const required = manualDoneeNameRequired(list);
+  const key = priorGiftDoneeKey(gift);
+  const sameName = key ? list.filter((g) => priorGiftDoneeKey(g) === key).length : 0;
+  const normalized = normalizeManualDoneeName(gift.manualDoneeName);
+  const heirMatch = normalized ? heirs.find((h) => normalizeManualDoneeName(h.name) === normalized) : undefined;
+
+  return (
+    <>
+      {/* 조특법 특례 행은 이름으로 묶지 않는다(§30의5·§30의6 — priorGiftDoneeKey 범위 밖) */}
+      {!gift.specialTreatmentType && (
+      <div className="space-y-1">
+        <label htmlFor={`gift-manual-donee-name-${index}`} className="block text-xs font-medium text-gray-600 dark:text-gray-400">
+          수증자 이름{required ? " *" : " (선택)"}
+        </label>
+        <input
+          id={`gift-manual-donee-name-${index}`}
+          data-testid="gift-manual-donee-name-input"
+          type="text"
+          value={gift.manualDoneeName ?? ""}
+          onChange={(e) => onNameChange(e.target.value || undefined)}
+          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        />
+        <p className="text-caption text-muted-foreground">
+          수증자를 고르지 않은 행끼리 같은 사람인지 가리는 데 씁니다 — 같은 사람이 받은 회차는 같은 이름으로 적으면 증여재산공제(§53) 한도를
+          합쳐 계산합니다. 동명이인은 구별되게 적으세요. 수증자를 고르지 않은 행이 2개 이상이면 꼭 적어야 합니다.
+        </p>
+        {key && (
+          <p data-testid="gift-manual-donee-name-count" className="text-caption text-violet-700 dark:text-violet-300">
+            {sameName >= 2
+              ? `같은 이름 행 ${sameName}건 — 증여재산공제 한도를 함께 계산합니다.`
+              : "같은 이름 행이 없습니다 — 다른 사람으로 계산합니다."}
+          </p>
+        )}
+        {heirMatch && (
+          <div data-testid="gift-manual-donee-name-heir-match">
+            <ToneCard tone="amber">
+              <p className="text-xs">
+                상속인·수유자 목록에 같은 이름({heirMatch.name})이 있습니다 — 같은 사람이면 위 「수증자」에서 고르세요. 고르지 않으면 그
+                사람을 수증자로 고른 회차와 공제 한도가 합쳐지지 않습니다.
+              </p>
+            </ToneCard>
+          </div>
+        )}
+      </div>
+      )}
+      <ToggleCard
+        tone="violet"
+        title="상속인에게 증여"
+        description="상속인: 10년 이내 합산 (§13①1호) / 비상속인: 5년 이내 합산 (§13①2호)"
+        checked={gift.isHeir}
+        onCheckedChange={onIsHeirChange}
+      />
+      <div className="space-y-1">
+        <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">수증인과의 관계</label>
+        <select
+          value={gift.doneeRelation ?? ""}
+          onChange={(e) => onRelationChange((e.target.value || undefined) as DonorRelation | undefined)}
+          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <option value="">선택</option>
+          {/* 「직계존속 (미성년자 기준)」은 상속세 관점(피상속인의 부모)에서 「직계존속 (성인)」과 같은 결과라 숨긴다 —
+              수증자의 증여 당시 미성년 여부는 아래 「증여 당시 수증자 나이」에서 고른다. 옛 저장값이면 그대로 보인다. */}
+          {DONOR_RELATION_LIST.filter((r) => r !== "lineal_ascendant_minor" || gift.doneeRelation === r).map((r) => (
+            <option key={r} value={r}>
+              {DONOR_RELATION_LABELS[r]}
+            </option>
+          ))}
+        </select>
+      </div>
+    </>
+  );
+}

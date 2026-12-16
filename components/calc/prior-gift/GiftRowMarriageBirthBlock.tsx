@@ -69,11 +69,11 @@ export function GiftRowMarriageBirthBlock({ gift, set }: Props) {
       ) : (
         input
       )}
-      {/* MBC-07 — 수동 경로(doneeId 없음)는 동일 수증자 합산 1억 캡 보장 불가 안내 */}
+      {/* MBC-07 — 수동 경로(doneeId 없음) — 같은 「수증자 이름」 행끼리만 합산 1억 캡을 통산한다(priorGiftDoneeKey) */}
       {!beforeEra && !gift.doneeId && hasValue && (
         <p className="text-caption text-sky-700 dark:text-sky-400">
-          ⓘ 동일 수증자에게 혼인·출산을 여러 건 입력할 때는 위 <strong>수증자 선택</strong>으로
-          지정하세요. 수증자를 지정하지 않으면 합산 1억 한도가 건별로 적용됩니다(§53의2③).
+          ⓘ 동일 수증자에게 혼인·출산을 여러 건 입력할 때는 위 <strong>수증자 선택</strong>으로 지정하거나 같은
+          <strong> 수증자 이름</strong>을 적으세요. 둘 다 없으면 합산 1억 한도가 건별로 적용됩니다(§53의2③).
         </p>
       )}
     </ToneCard>

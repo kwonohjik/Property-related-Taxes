@@ -17,7 +17,6 @@
 
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
-import { isManualAutoDeductionRow } from "@/lib/calc/prior-gift-manual-row-rule";
 import { civilAdultAge } from "@/lib/tax-engine/civil-adult-age";
 import { resolveGiftDeductionRule } from "@/lib/tax-engine/deductions/gift-deductions";
 import { formatDeductionLimit } from "@/lib/calc/gift-deduction-era-notes";
@@ -38,6 +37,11 @@ interface MinorAtGiftToggleBlockProps {
   manual?: boolean;
   /** 수동 경로 라디오 name — 행마다 달라야 한다 */
   groupName?: string;
+  /**
+   * 수동 경로 — 이 답을 골라야 계산되는가(⑧과 같은 술어 `isManualMinorAnswerRequired`, 목록이 필요해 Editor가 계산해 넘긴다).
+   * "inWindow" = 수동 행 1개 — §13 합산 기간 안일 때만 막는다(화면은 상속개시일을 몰라 단서를 붙인다) · "all" = 2개 이상 — 기간 밖도 막는다.
+   */
+  answerRequired?: false | "inWindow" | "all";
 }
 
 /** 자동 판정 결과의 §53 한도 — 사전증여일 기준 */
@@ -54,6 +58,7 @@ export function MinorAtGiftToggleBlock({
   heirBirthDate,
   manual = false,
   groupName = "doneeWasMinorAtGift",
+  answerRequired = false,
 }: MinorAtGiftToggleBlockProps) {
   // birthDate + giftDate 모두 있으면 자동 판정 안내만 표시
   if (heirBirthDate && gift.giftDate) {
@@ -88,8 +93,9 @@ export function MinorAtGiftToggleBlock({
         />
         <p className="text-caption text-muted-foreground">
           {linealAscendantDeductionText(gift.giftDate)}
-          {/* 차단은 공제를 자동 도출하는 행만(과세표준 직접 입력·이력 행·특례 행은 막지 않는다 — ⑧·⑫와 같은 술어) */}
-          {isManualAutoDeductionRow(gift) && " 고르기 전에는 계산할 수 없습니다(상속세 합산 기간 밖 증여는 제외)."}
+          {/* 차단 대상일 때만(⑧·⑫와 같은 술어 — 수동 행 1개면 공제 자동 도출 행만, 2개 이상이면 같은 수증자 통산에 쓰여 모두) */}
+          {answerRequired === "all" && " 고르기 전에는 계산할 수 없습니다."}
+          {answerRequired === "inWindow" && " 고르기 전에는 계산할 수 없습니다(상속세 합산 기간 밖 증여는 제외)."}
         </p>
       </div>
     );

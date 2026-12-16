@@ -65,11 +65,12 @@ function resolveDoneeDisplay(
     if (gift.doneeId && !matched) {
       return { label: "수증자 삭제됨", sub: "재지정 필요", warn: true };
     }
-    // 3. 수동 경로 (doneeId 미지정) — isHeir 게이트 + doneeRelation
-    return {
-      label: gift.isHeir ? "상속인 증여" : "비상속인 증여",
-      sub: gift.doneeRelation ? DONOR_RELATION_LABELS[gift.doneeRelation] : "관계 미지정",
-    };
+    // 3. 수동 경로 (doneeId 미지정) — 수증자 이름(있으면) + isHeir 게이트 + doneeRelation
+    const relation = gift.doneeRelation ? DONOR_RELATION_LABELS[gift.doneeRelation] : "관계 미지정";
+    const name = gift.manualDoneeName?.trim();
+    return name
+      ? { label: name, sub: `${gift.isHeir ? "상속인 증여" : "비상속인 증여"} · ${relation}` }
+      : { label: gift.isHeir ? "상속인 증여" : "비상속인 증여", sub: relation };
   }
   // 증여세 모드 (heirs 없음) — 표시 대상은 «증여자»(donor)다.
   //
