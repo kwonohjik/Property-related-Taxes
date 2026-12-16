@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 import { openHouseModal, closeHouseModal, expandHouseAdvanced } from "./_helpers/tax-flow";
 
 /**
@@ -10,7 +11,7 @@ import { openHouseModal, closeHouseModal, expandHouseAdvanced } from "./_helpers
 
 async function pickExclusion(page: Page, value: string): Promise<void> {
   await page.goto("/calc/comprehensive-tax");
-  await page.getByRole("radio", { name: "2025" }).check();
+  await selectAssessmentYear(page, 2025);
   await page.getByRole("button", { name: /^다음/ }).click();
   await openHouseModal(page, 0);
   await page.getByPlaceholder("금액 입력").first().fill("500000000");

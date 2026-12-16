@@ -6,6 +6,7 @@
  * 여기서는 칸이 실제로 보이고, 요건 칸이 본문에 실리고, 결과에 주택 수 제외 안내가 뜨는지 본다.
  */
 import { test, expect, type Page } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 import { openHouseModal, addHouse, closeHouseModal, expandHouseAdvanced, fillDateAndVerify } from "./_helpers/tax-flow";
 
 const PAGE = "/calc/comprehensive-tax";
@@ -17,7 +18,7 @@ async function clickNext(page: Page): Promise<void> {
 test("RC-E2E-1: 2026 3주택 — 소형 신축 지정 → 본문 전송 · 주택 수 제외 안내 · 3주택 중과 없음", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto(PAGE);
-  await page.getByRole("radio", { name: "2026" }).check();
+  await selectAssessmentYear(page, 2026);
   await clickNext(page);
 
   await openHouseModal(page, 0);

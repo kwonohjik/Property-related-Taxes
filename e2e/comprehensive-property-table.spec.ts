@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 
 /**
  * 종합부동산세 주택분 — 요약 테이블 + 편집 모달 전환 E2E (신규)
@@ -23,7 +24,7 @@ async function clickNext(page: Page): Promise<void> {
 
 async function gotoStep2(page: Page): Promise<void> {
   await page.goto(PAGE);
-  await page.getByRole("radio", { name: "2024" }).check();
+  await selectAssessmentYear(page, 2024);
   await clickNext(page);
 }
 

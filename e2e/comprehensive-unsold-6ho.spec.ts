@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 import { openHouseModal, closeHouseModal, expandHouseAdvanced } from "./_helpers/tax-flow";
 
 /**
@@ -17,14 +18,14 @@ async function clickNext(page: Page): Promise<void> {
 
 async function fillDateIn(page: Page, testId: string, y: string, m: string, d: string): Promise<void> {
   const box = page.getByTestId(testId);
-  await box.getByLabel("연도").fill(y);
+  await box.getByLabel("연도", { exact: true }).fill(y);
   await box.getByLabel("월").fill(m);
   await box.getByLabel("일").fill(d);
 }
 
 async function toStep3(page: Page): Promise<void> {
   await page.goto(PAGE);
-  await page.getByRole("radio", { name: "2025" }).check();
+  await selectAssessmentYear(page, 2025);
   await clickNext(page);
   await openHouseModal(page, 0);
   await page.getByPlaceholder("금액 입력").first().fill("250000000");
@@ -43,7 +44,7 @@ async function toStep3(page: Page): Promise<void> {
 
 /** 등록일(첫 DateInput) → 6호 칸 → 임대개시일 */
 async function fill6ho(page: Page, reg: [string, string, string], application?: [string, string, string]): Promise<void> {
-  await page.getByLabel("연도").first().fill(reg[0]);
+  await page.getByLabel("연도", { exact: true }).first().fill(reg[0]);
   await page.getByLabel("월").first().fill(reg[1]);
   await page.getByLabel("일").first().fill(reg[2]);
   // 세무서 사업자등록일 — §3① 각 호 외의 부분(T-13)
@@ -55,7 +56,7 @@ async function fill6ho(page: Page, reg: [string, string, string], application?: 
   await page.getByTestId("comprehensive-6ho-kind-short_term").check();
   if (application) await fillDateIn(page, "comprehensive-6ho-rental-application-date", ...application);
   const startBox = page.locator('div.space-y-1\\.5:has(> label:has-text("임대개시일"))');
-  await startBox.getByLabel("연도").fill("2020");
+  await startBox.getByLabel("연도", { exact: true }).fill("2020");
   await startBox.getByLabel("월").fill("9");
   await startBox.getByLabel("일").fill("1");
   await clickNext(page);

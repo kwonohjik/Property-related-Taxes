@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 import {
   openHouseModal,
   addHouse,
@@ -33,7 +34,7 @@ test.describe("종부세 1세대1주택자 ↔ 주택 수 정합성", () => {
   }) => {
     test.setTimeout(90_000);
     await page.goto(PAGE);
-    await page.getByRole("radio", { name: "2024" }).check();
+    await selectAssessmentYear(page, 2024);
 
     // Step1: 1세대1주택자 토글 ON (개인 첫 switch)
     await page.getByRole("switch").first().click();
@@ -65,7 +66,7 @@ test.describe("종부세 1세대1주택자 ↔ 주택 수 정합성", () => {
   }) => {
     test.setTimeout(90_000);
     await page.goto(PAGE);
-    await page.getByRole("radio", { name: "2024" }).check();
+    await selectAssessmentYear(page, 2024);
     await page.getByRole("switch").first().click(); // 1세대1주택 ON
     await clickNext(page);
 

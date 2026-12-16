@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 import { openHouseModal, addHouse, closeHouseModal, expandHouseAdvanced } from "./_helpers/tax-flow";
 import { fillDateAndVerify } from "./_helpers/tax-flow";
 
@@ -47,7 +48,7 @@ test.describe("종합부동산세 사례4 — 직전연도 다주택 중과 자�
     await page.goto(PAGE);
 
     // Step1: 2022, 1세대1주택 OFF (기본 — 일시적2주택 의제는 §8④로 자동)
-    await page.getByRole("radio", { name: "2022" }).check();
+    await selectAssessmentYear(page, 2022);
     await clickNext(page);
 
     // Step2: 주택1 공시 13억 (모달 안 금액 first)
@@ -111,7 +112,7 @@ test.describe("종합부동산세 사례4 — 직전연도 다주택 중과 자�
     await page.goto(PAGE);
 
     // Step1: 2022, 1세대1주택 OFF
-    await page.getByRole("radio", { name: "2022" }).check();
+    await selectAssessmentYear(page, 2022);
     await clickNext(page);
 
     // Step2: 단일 주택 공시 10억 + 감면율 25% + 자동모드 + 단일 직전 공시 9억

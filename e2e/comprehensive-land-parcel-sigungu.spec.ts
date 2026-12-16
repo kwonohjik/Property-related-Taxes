@@ -11,6 +11,7 @@
  * 실행: E2E_PORT=3124 npx playwright test e2e/comprehensive-land-parcel-sigungu.spec.ts
  */
 import { test, expect, type Page } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 
 const RESULTS: Record<string, { pnu: string; road: string; jibun: string }> = {
   "석촌동 276-1": { pnu: "1171010500102760001", road: "가락로 100", jibun: "서울특별시 송파구 석촌동 276-1" },
@@ -32,7 +33,7 @@ async function mockSearch(page: Page) {
 test("LS-1: 지번 검색으로 고르면 시군구가 채워지고, 시군구를 못 뽑는 주소로 바꾸면 비워져 계산이 막힌다", async ({ page }) => {
   await mockSearch(page);
   await page.goto("/calc/comprehensive-tax");
-  await page.getByRole("radio", { name: "2024" }).check();
+  await selectAssessmentYear(page, 2024);
   for (let i = 0; i < 3; i++) await page.getByRole("button", { name: /^다음/ }).click(); // → 토지
   await page.getByText("종합합산 토지 보유").click();
   await page.getByRole("radio", { name: /필지별 자동 계산/ }).first().check();

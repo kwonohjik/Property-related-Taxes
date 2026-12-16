@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 
 /**
  * 종합부동산세 YearLawHintCard 접기 (도움말 간소화 declutter §5-B C1)
@@ -19,7 +20,7 @@ test.describe("종부세 YearLawHintCard 접기 (declutter)", () => {
   }) => {
     test.setTimeout(60_000);
     await page.goto(PAGE);
-    await page.getByRole("radio", { name: "2024" }).check();
+    await selectAssessmentYear(page, 2024);
 
     // summary(요약 한 줄)는 항상 노출
     await expect(

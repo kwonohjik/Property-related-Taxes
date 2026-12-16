@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 import { openHouseModal, closeHouseModal } from "./_helpers/tax-flow";
 
 /**
@@ -68,7 +69,7 @@ test.describe("종합부동산세 법인 §9②", () => {
       await page.goto(PAGE);
 
       // Step1: 2024 선택
-      await page.getByRole("radio", { name: "2024" }).check();
+      await selectAssessmentYear(page, 2024);
 
       // 납세의무자 유형 → 법인 (세부유형 기본 general_corp)
       await page.getByRole("radio", { name: "법인" }).check();

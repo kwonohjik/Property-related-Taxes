@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 import { openHouseModal, closeHouseModal } from "./_helpers/tax-flow";
 
 /**
@@ -51,7 +52,7 @@ async function fillCase2ToStep2(page: Page): Promise<void> {
   await page.goto(PAGE);
 
   // Step1: 2022 과세연도 선택 (1세대1주택 스위치 OFF — 기본값 유지)
-  await page.getByRole("radio", { name: "2022" }).check();
+  await selectAssessmentYear(page, 2022);
   await clickNext(page); // → Step2
 
   // Step2: 주택 행 클릭 → 모달 안 공시가격 10억 + 감면율 25% 입력
@@ -196,7 +197,7 @@ test.describe("종합부동산세 재산세 감면율(사례2) — 폼→결과 
     await page.goto(PAGE);
 
     // Step1: 2022 과세연도, 1세대1주택 OFF
-    await page.getByRole("radio", { name: "2022" }).check();
+    await selectAssessmentYear(page, 2022);
     await clickNext(page);
 
     // Step2: 공시가격 10억, 감면율 미입력 (세부담상한 적용 안 함 — none 기본)
@@ -246,12 +247,12 @@ test.describe("종합부동산세 사례12 회귀 (감면율 기능 추가 후)"
     await page.goto(PAGE);
 
     // Step1: 2022, 1세대1주택 ON + 생년·취득일
-    await page.getByRole("radio", { name: "2022" }).check();
+    await selectAssessmentYear(page, 2022);
     await page.getByRole("switch").first().click();
-    await page.getByLabel("연도").first().fill("1955");
+    await page.getByLabel("연도", { exact: true }).first().fill("1955");
     await page.getByLabel("월").first().fill("3");
     await page.getByLabel("일").first().fill("1");
-    await page.getByLabel("연도").nth(1).fill("2012");
+    await page.getByLabel("연도", { exact: true }).nth(1).fill("2012");
     await page.getByLabel("월").nth(1).fill("1");
     await page.getByLabel("일").nth(1).fill("1");
     await clickNext(page);

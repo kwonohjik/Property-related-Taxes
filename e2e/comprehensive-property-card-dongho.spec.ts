@@ -13,6 +13,7 @@
  * 실행: E2E_PORT=3111 npx playwright test e2e/comprehensive-property-card-dongho.spec.ts
  */
 import { test, expect, type Page } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 
 const JIBUN = "서울 강남구 대치동 316";
 type Unit = { dong: string; ho: string; floor: string; price: number; year: string };
@@ -79,7 +80,7 @@ async function reopenCard(page: Page) {
 /** 2단계 주택 카드에서 소재지를 고르고, `pick`이 있으면 세대를 고른다 */
 async function selectAddress(page: Page, pick?: { dong?: string; ho: string }) {
   await page.goto("/calc/comprehensive-tax");
-  await page.getByRole("radio", { name: "2024" }).check();
+  await selectAssessmentYear(page, 2024);
   await page.getByRole("button", { name: /^다음/ }).click();
   await openCard(page);
   const input = page.getByPlaceholder("도로명 또는 지번 주소 입력").first();

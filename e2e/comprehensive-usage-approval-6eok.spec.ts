@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 import { openHouseModal, closeHouseModal, expandHouseAdvanced } from "./_helpers/tax-flow";
 
 /**
@@ -9,7 +10,7 @@ import { openHouseModal, closeHouseModal, expandHouseAdvanced } from "./_helpers
  */
 async function run(page: import("@playwright/test").Page, approval: [string, string, string]) {
   await page.goto("/calc/comprehensive-tax");
-  await page.getByRole("radio", { name: "2023" }).check();
+  await selectAssessmentYear(page, 2023);
   await page.getByRole("button", { name: /^다음/ }).click();
   await openHouseModal(page, 0);
   await page.getByPlaceholder("금액 입력").first().fill("800000000");
@@ -21,17 +22,17 @@ async function run(page: import("@playwright/test").Page, approval: [string, str
     .selectOption("public_construction_rental");
   await closeHouseModal(page);
   await page.getByRole("button", { name: /^다음/ }).click();
-  await page.getByLabel("연도").first().fill("2018");
+  await page.getByLabel("연도", { exact: true }).first().fill("2018");
   await page.getByLabel("월").first().fill("1");
   await page.getByLabel("일").first().fill("10");
   const approvalBox = page.getByTestId("comprehensive-usage-approval-date");
-  await approvalBox.getByLabel("연도").fill(approval[0]);
+  await approvalBox.getByLabel("연도", { exact: true }).fill(approval[0]);
   await approvalBox.getByLabel("월").fill(approval[1]);
   await approvalBox.getByLabel("일").fill(approval[2]);
   // §3①1호 「2호 이상」 — 이 스펙은 가격 축만 본다
   await page.getByTestId("comprehensive-qualifying-unit-count").locator("input").fill("2");
   const startBox = page.locator('div.space-y-1\\.5:has(> label:has-text("임대개시일"))');
-  await startBox.getByLabel("연도").fill("2018");
+  await startBox.getByLabel("연도", { exact: true }).fill("2018");
   await startBox.getByLabel("월").fill("2");
   await startBox.getByLabel("일").fill("1");
   await page.getByRole("button", { name: /^다음/ }).click();

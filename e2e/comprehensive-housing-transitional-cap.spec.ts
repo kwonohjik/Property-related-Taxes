@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { openHouseModal, closeHouseModal } from "./_helpers/tax-flow";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 
 /**
  * 종합부동산세 — 주택 세부담상한 경과조치(2024~2028 귀속) 「직전 연도 재산세(본세)」 입력 E2E
@@ -38,7 +39,7 @@ async function toStep2(page: Page, year: string, opts: { corporate?: boolean } =
     const el = document.querySelector('[role="switch"]');
     return !!el && Object.keys(el).some((k) => k.startsWith("__react"));
   });
-  await page.getByRole("radio", { name: year }).check();
+  await selectAssessmentYear(page, year);
   if (opts.corporate) await page.getByRole("radio", { name: "법인" }).check(); // 세부유형 기본 general_corp → §9②3호
   await clickNext(page); // → Step2
   await openHouseModal(page, 0);

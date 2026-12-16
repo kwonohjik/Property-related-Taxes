@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 import { openHouseModal, addHouse, closeHouseModal } from "./_helpers/tax-flow";
 
 /**
@@ -47,7 +48,7 @@ test.describe("종합부동산세 사례8 — 주택 세부담상한 자동(prio
     await page.goto(PAGE);
 
     // Step1: 2022, 1세대1주택 OFF
-    await page.getByRole("radio", { name: "2022" }).check();
+    await selectAssessmentYear(page, 2022);
     await clickNext(page);
 
     // ★ Step2: 공시·감면율은 각 주택 편집 모달 안에서 입력 (모달엔 한 주택만 보이므로 .first()).

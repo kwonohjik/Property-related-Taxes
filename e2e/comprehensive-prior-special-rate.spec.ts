@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 import { openHouseModal, closeHouseModal } from "./_helpers/tax-flow";
 
 /**
@@ -36,12 +37,12 @@ async function runCase(page: Page, priorValue: string): Promise<void> {
     const el = document.querySelector('[role="switch"]');
     return !!el && Object.keys(el).some((k) => k.startsWith("__react"));
   });
-  await page.getByRole("radio", { name: "2022" }).check();
+  await selectAssessmentYear(page, 2022);
   await page.getByRole("switch").first().click();
-  await page.getByLabel("연도").first().fill("1955");
+  await page.getByLabel("연도", { exact: true }).first().fill("1955");
   await page.getByLabel("월").first().fill("3");
   await page.getByLabel("일").first().fill("1");
-  await page.getByLabel("연도").nth(1).fill("2012");
+  await page.getByLabel("연도", { exact: true }).nth(1).fill("2012");
   await page.getByLabel("월").nth(1).fill("1");
   await page.getByLabel("일").nth(1).fill("1");
   await clickNext(page); // → Step2

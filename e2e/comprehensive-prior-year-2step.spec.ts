@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 import { openHouseModal, addHouse, closeHouseModal } from "./_helpers/tax-flow";
 
 /**
@@ -46,7 +47,7 @@ test.describe("종부세 직전연도 2단계 통합 — 직전 공시 단일 �
     await page.goto(PAGE);
 
     // Step1: 2022, 1세대1주택 OFF
-    await page.getByRole("radio", { name: "2022" }).check();
+    await selectAssessmentYear(page, 2022);
     await clickNext(page);
 
     // Step2: 당해 공시·감면율은 각 주택 편집 모달 안 (모달엔 한 주택만 → .first())
@@ -92,7 +93,7 @@ test.describe("종부세 직전연도 2단계 통합 — 직전 공시 단일 �
     page,
   }) => {
     await page.goto(PAGE);
-    await page.getByRole("radio", { name: "2022" }).check();
+    await selectAssessmentYear(page, 2022);
     await clickNext(page);
 
     // 직전공시 입력란은 주택 편집 모달 안(capMode auto일 때만 §② 섹션 렌더).
@@ -121,7 +122,7 @@ test.describe("종부세 직전연도 2단계 통합 — 직전 공시 단일 �
     page,
   }) => {
     await page.goto(PAGE);
-    await page.getByRole("radio", { name: "2022" }).check();
+    await selectAssessmentYear(page, 2022);
     await clickNext(page);
 
     // 당해 공시 (각 주택 모달 안 금액 first)

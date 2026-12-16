@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 import { openHouseModal, addHouse, closeHouseModal } from "./_helpers/tax-flow";
 
 /**
@@ -46,7 +47,7 @@ test.describe("종합부동산세 사례7·8 — 재산세 부과세액 직접�
     await page.goto(PAGE);
 
     // Step1: 2022 과세연도, 1세대1주택 OFF (다가구 ≠ 1세대1주택)
-    await page.getByRole("radio", { name: "2022" }).check();
+    await selectAssessmentYear(page, 2022);
     await clickNext(page);
 
     // Step2: 공시가격 8억(통합공시) + 부과재산세 714,000 (구별 면적안분 합산)
@@ -97,7 +98,7 @@ test.describe("종합부동산세 사례7·8 — 재산세 부과세액 직접�
     await page.goto(PAGE);
 
     // Step1: 2022, 1세대1주택 OFF
-    await page.getByRole("radio", { name: "2022" }).check();
+    await selectAssessmentYear(page, 2022);
     await clickNext(page);
 
     // Step2 주택1(서초): 공시 20억, 감면율 30%, 부과재산세 2,702,700

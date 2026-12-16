@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 import { expectDarkContrast, expectLightContrast } from "./_helpers/dark-contrast";
 import {
   openHouseModal,
@@ -44,7 +45,7 @@ test.describe("종합부동산세 §8④ 1세대1주택자 의제", () => {
       test.setTimeout(90_000);
       await page.goto(PAGE);
 
-      await page.getByRole("radio", { name: "2024" }).check();
+      await selectAssessmentYear(page, 2024);
       await clickNext(page); // Step1 → Step2
 
       // 주택1: 일반 12억 — 행 클릭 → 모달 안 공시·면적 입력
@@ -96,14 +97,14 @@ test.describe("종합부동산세 §8④ 1세대1주택자 의제", () => {
       test.setTimeout(90_000);
       await page.goto(PAGE);
 
-      await page.getByRole("radio", { name: "2022" }).check();
+      await selectAssessmentYear(page, 2022);
       // §10의2 부부 특례 ON (Step1 두 번째 switch)
       await page.getByRole("switch").nth(1).click();
       // 신청인 70세(1952-01-01) · 취득 2018-01-01 (장기 0%)
-      await page.getByLabel("연도").first().fill("1952");
+      await page.getByLabel("연도", { exact: true }).first().fill("1952");
       await page.getByLabel("월").first().fill("1");
       await page.getByLabel("일").first().fill("1");
-      await page.getByLabel("연도").nth(1).fill("2018");
+      await page.getByLabel("연도", { exact: true }).nth(1).fill("2018");
       await page.getByLabel("월").nth(1).fill("1");
       await page.getByLabel("일").nth(1).fill("1");
 

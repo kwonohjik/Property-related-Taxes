@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 import { openHouseModal, addHouse, closeHouseModal } from "./_helpers/tax-flow";
 
 /**
@@ -38,7 +39,7 @@ test.describe("종합부동산세 과세연도별 세법", () => {
     test.setTimeout(90_000);
     await page.goto(PAGE);
 
-    await page.getByRole("radio", { name: "2022" }).check();
+    await selectAssessmentYear(page, 2022);
     await clickNext(page); // Step1 → Step2
     await openHouseModal(page, 0);
     await page.getByPlaceholder("금액 입력").first().fill("950000000");
@@ -60,7 +61,7 @@ test.describe("종합부동산세 과세연도별 세법", () => {
   }) => {
     test.setTimeout(90_000);
     await page.goto(PAGE);
-    await page.getByRole("radio", { name: "2022" }).check();
+    await selectAssessmentYear(page, 2022);
     await clickNext(page); // → Step2 (주택 목록 — 당해 조정대상지역 2주택 토글이 cap-mode 위)
     await expect(
       page.getByText(/조정대상지역 2주택 이상 \(당해연도\)/).first(),
@@ -73,7 +74,7 @@ test.describe("종합부동산세 과세연도별 세법", () => {
   }) => {
     test.setTimeout(90_000);
     await page.goto(PAGE);
-    await page.getByRole("radio", { name: "2024" }).check();
+    await selectAssessmentYear(page, 2024);
     await clickNext(page); // → Step2 (주택 목록)
     await expect(page.getByText(/조정대상지역 2주택 이상 \(당해연도\)/)).toHaveCount(0);
   });
@@ -84,7 +85,7 @@ test.describe("종합부동산세 과세연도별 세법", () => {
     test.setTimeout(90_000);
     await page.goto(PAGE);
 
-    await page.getByRole("radio", { name: "2022" }).check();
+    await selectAssessmentYear(page, 2022);
     await clickNext(page); // → Step2
 
     // 주택 3채: 14억 + 10억 + 5억 = 29억
@@ -119,7 +120,7 @@ test.describe("종합부동산세 과세연도별 세법", () => {
     test.setTimeout(90_000);
     await page.goto(PAGE);
 
-    await page.getByRole("radio", { name: "2021" }).check();
+    await selectAssessmentYear(page, 2021);
     await clickNext(page); // → Step2
     await openHouseModal(page, 0);
     await page.getByPlaceholder("금액 입력").first().fill("500000000");
