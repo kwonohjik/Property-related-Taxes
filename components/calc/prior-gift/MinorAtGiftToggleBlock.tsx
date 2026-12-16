@@ -63,7 +63,7 @@ export function MinorAtGiftToggleBlock({
     <ToggleCard
       tone="amber"
       title="증여 당시 미성년이었음"
-      description={`${linealAscendantDeductionText(gift.giftDate)} 수증자(상속인) 생년월일 미입력 시 토글로 지정하세요.`}
+      description={`${linealAscendantDeductionText(gift.giftDate)} 수증자 생년월일(1단계) 미입력 시 토글로 지정하세요.`}
       checked={gift.doneeWasMinorAtGift === true}
       onCheckedChange={(v) => set({ doneeWasMinorAtGift: v || undefined })}
     />

@@ -224,7 +224,7 @@ const BASE_MANIFEST: VerificationRule[] = [
   {
     id: "GIFT.GIFT_DEDUCTION",
     citation: "상증법 §53",
-    keywords: ["배우자", "6억원", "5천만원", "직계존속"],
+    keywords: ["배우자", "6억원", "5천만원", "직계존속", "4촌 이내의 혈족, 3촌 이내의 인척"],
   },
   {
     id: "GIFT.MARRIAGE_DEDUCTION",

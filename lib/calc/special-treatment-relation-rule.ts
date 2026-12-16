@@ -9,7 +9,7 @@
  * 관점이 모드마다 반대라 공용 `priorGiftSchema`에 넣지 않는다(prior-gift-marriage-birth-rule.ts 「관점 주의」):
  *   - 상속세 행 — 증여자는 언제나 피상속인. 수증자(doneeId로 찾은 상속인)가 피상속인의 자녀·자녀를 대신한 대습상속인
  *     (substituteRole "descendant" + substituteForRelation "child")·세대생략 수유자(isGenerationSkipBeneficiary)여야 한다.
- *     doneeRelation은 대습 손자녀가 other_relative로 도출되어 쓸 수 없다. 이력에서 온 donor(수증자 관점)도 쓰지 않는다.
+ *     doneeRelation은 자녀와 손자녀를 모두 lineal_descendant로 도출해 둘을 가르지 못한다. 이력에서 온 donor(수증자 관점)도 쓰지 않는다.
  *     ⑧ `validateInheritanceTaxInput`(heirs를 받는 루프) · ⑫ `refineInheritanceRequiredInputs`(상속세 입력 스키마 수준).
  *   - 증여세 행 — 행의 증여자(donor, 수증자 관점)가 부·모·조부모여야 한다. 조부모 행은 과세 기록이라 부·모 사망을 다시
  *     묻지 않는다(연령과 같은 원칙). ⑧ `priorGiftRowsError` · ⑫ `refineGiftRequiredInputs`(증여세 입력 스키마 수준).
