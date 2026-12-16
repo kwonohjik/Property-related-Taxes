@@ -14,7 +14,7 @@ import {
  * - STR6Y-E2E-3: 2024 과세연도 → 10·11호 시행(2025.6.4.) 전이라 불성립
  *
  * 과세연도 2025 = 부칙<대통령령 제35352호> 제3조 특례(2025.9.30.까지 단기 등록 · 아파트 아님).
- * 2026은 Step1 선택지(COMPREHENSIVE_SUPPORTED_YEARS)에 없다.
+ * 2026 이후 과세연도는 이 스펙 범위 밖이다.
  *
  * worktree 실행: E2E_PORT=3102 npx playwright test e2e/comprehensive-short-term-rental-6y.spec.ts
  */

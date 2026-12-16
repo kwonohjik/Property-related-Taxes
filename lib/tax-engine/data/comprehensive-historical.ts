@@ -162,8 +162,14 @@ const YEAR_PARAMS: readonly ComprehensiveYearParams[] = [
 /** 지원 연도 하한 (이 미만은 미지원 — 조용한 잘못된 계산 방지) */
 export const COMPREHENSIVE_MIN_SUPPORTED_YEAR = 2021;
 
-/** UI 연도 선택용 — 2021 ~ 현재연도 (현재연도는 호출부에서 보강 가능) */
-export const COMPREHENSIVE_SUPPORTED_YEARS = [2021, 2022, 2023, 2024, 2025] as const;
+/**
+ * UI 연도 선택용 — 최초 지원연도 ~ 현재연도 전부.
+ * 고정 목록 + 현재연도 보강 방식은 연도가 바뀌면 직전 연도가 빠진다(2027이 되면 2026 누락) — 범위로 생성한다.
+ */
+export function getComprehensiveSelectableYears(currentYear: number): number[] {
+  const last = Math.max(currentYear, COMPREHENSIVE_MIN_SUPPORTED_YEAR);
+  return Array.from({ length: last - COMPREHENSIVE_MIN_SUPPORTED_YEAR + 1 }, (_, i) => COMPREHENSIVE_MIN_SUPPORTED_YEAR + i);
+}
 
 /**
  * 과세귀속연도로 세법 파라미터 반환.
