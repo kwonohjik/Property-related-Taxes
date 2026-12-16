@@ -44,6 +44,22 @@ export type ExclusionType =
   | "cultural_heritage"             // 등록문화유산 (시행령 §4①8호)
   | "religious"                     // 종교단체 (시행령 §4①6호 — 2012.2.2. 삭제, 기존 저장값 호환용 · 항상 불성립)
   | "senior_welfare"                // 노인복지주택 (시행령 §4①12호)
+  // 요건 확인형 호 — 요건·연혁은 comprehensive-exclusion-checklist.ts(CHECKLIST_SPECS)
+  | "dormitory"                     // 기숙사 (시행령 §4①2호)
+  | "in_kind_unsold"                // 시공자가 공사대금으로 받은 미분양주택 (§4①5호)
+  | "research_staff_housing"        // 정부출연연구기관 연구원용 (§4①7호)
+  | "gyohyang_land"                 // 향교 소유 주택 부속토지 (§4①13호)
+  | "power_line_purchase"           // 송·변전설비 주변 주택매수청구 (§4①18호)
+  | "slb_reit_purchase"             // 세일앤리스백 리츠 등 매입 (§4①19호)
+  | "land_lease_land"               // 토지임대부 분양주택 부속토지 (§4①20호)
+  | "land_lease_public_purchase"    // 토지임대부 분양주택 공공매입 (§4①20의2호)
+  | "demolition_planned"            // 멸실 예정 주택 (§4①21호)
+  | "public_rental_land"            // 공공임대주택 부속토지 (§4①22호)
+  | "long_term_rental_land"         // 장기일반민간임대주택등 부속토지 (§4①23호)
+  | "temple_land"                   // 전통사찰보존지 내 주택 부속토지 (§4①24호)
+  | "equity_accumulation"           // 지분적립형 분양주택 (§4①25호)
+  | "reit_unsold_after_completion"  // 기업구조조정 리츠 미분양주택 (§4①26호)
+  | "airport_noise_purchase"        // 공항소음 매수청구 취득 주택 (§4①27호)
   | "none";                         // 합산배제 미신청
 
 /**
@@ -154,6 +170,10 @@ export interface OtherExclusionInput {
   employeeDepositWon?: number;
   /** 제공받는 종업원이 개인 사용자의 친족 · 법인 사용자의 과점주주(2026년분~ 주주·출자자인 임원)인가(true면 제외) */
   employeeExcludedRelation?: boolean;
+
+  // ── 요건 확인형 호(15종) — 키는 CHECKLIST_SPECS의 fact·date id. 값이 없으면 「모름」(불성립 + 확인 필요) ──
+  section4Facts?: Record<string, boolean>;
+  section4Dates?: Record<string, Date>;
 
   // ── 등록문화유산 (시행령 §4①8호) · 노인복지주택 (같은 항 12호) ──
   heritageRegistered?: boolean;

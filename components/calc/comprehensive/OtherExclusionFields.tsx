@@ -10,9 +10,12 @@ import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { DateField, YesNoField } from "@/components/calc/comprehensive/RentalExclusion8NaFields";
+import { askedChecklistFacts, checklistInForce } from "@/lib/tax-engine/comprehensive-exclusion-checklist";
 import type { PropertyEntry } from "@/lib/stores/comprehensive-wizard-store";
 import { useComprehensiveWizardStore } from "@/lib/stores/comprehensive-wizard-store";
 import {
+  checklistContext,
+  checklistSpecOf,
   asksDaycareDeemedReason,
   asksDaycareKind,
   asksUnsoldPermitProviso,
@@ -184,11 +187,54 @@ function DaycareFields({ property, onUpdate, assessmentYear }: { property: Prope
   );
 }
 
+function ChecklistFields({ property, onUpdate, assessmentYear }: { property: PropertyEntry; onUpdate: Update; assessmentYear: string }) {
+  const spec = checklistSpecOf(property.exclusionType);
+  if (!spec) return null;
+  const ctx = checklistContext(spec, property, assessmentYear);
+  if (!checklistInForce(spec, ctx.asmt)) {
+    return (
+      <ToneCard tone="amber" title={spec.title} bodyClassName="space-y-2">
+        <p className="text-xs text-amber-800 dark:text-amber-200" data-testid="comprehensive-s4-not-in-force">
+          이 호는 {new Date(spec.from as number).getUTCFullYear()}년분부터 있는 규정입니다. 선택한 과세연도({assessmentYear}년분)에는 합산배제 근거가 없어 계산에서 제외됩니다.
+        </p>
+      </ToneCard>
+    );
+  }
+  return (
+    <ToneCard tone="slate" title={spec.title} bodyClassName="space-y-3">
+      <p className="text-xs text-muted-foreground">{spec.intro}</p>
+      {(spec.dates ?? []).map((d) => (
+        <DateField
+          key={d.id}
+          label={d.label}
+          testId={`comprehensive-s4-date-${d.id}`}
+          value={property.section4Dates?.[d.id] ?? ""}
+          onChange={(v) => onUpdate({ section4Dates: { ...property.section4Dates, [d.id]: v } })}
+          hint={d.hint}
+        />
+      ))}
+      {askedChecklistFacts(spec, ctx).map((f) => (
+        <YesNoField
+          key={f.id}
+          label={f.label}
+          name={`comprehensive-s4-${f.id}`}
+          value={property.section4Facts?.[f.id] ?? ""}
+          onChange={(v) => onUpdate({ section4Facts: { ...property.section4Facts, [f.id]: v } })}
+          yes={f.yes}
+          no={f.no}
+        />
+      ))}
+    </ToneCard>
+  );
+}
+
 export function OtherExclusionFields({ property, kind, onUpdate }: { property: PropertyEntry; kind: OtherExclusionKind; onUpdate: Update }) {
   const assessmentYear = useComprehensiveWizardStore((s) => s.formData.assessmentYear);
   switch (kind) {
     case "unsold":
       return <UnsoldFields property={property} onUpdate={onUpdate} assessmentYear={assessmentYear} />;
+    case "checklist":
+      return <ChecklistFields property={property} onUpdate={onUpdate} assessmentYear={assessmentYear} />;
     case "daycare":
       return <DaycareFields property={property} onUpdate={onUpdate} assessmentYear={assessmentYear} />;
     case "employee":

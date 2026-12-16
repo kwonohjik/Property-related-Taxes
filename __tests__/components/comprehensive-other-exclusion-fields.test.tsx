@@ -101,3 +101,45 @@ describe("어린이집용 주택 (§4①4호 · ③)", () => {
     expect(has("comprehensive-daycare-deemed")).toBe(false);
   });
 });
+
+describe("요건 확인형 호 (§4①2·5·7·13·18~27호)", () => {
+  it("스펙의 확인 칸이 그대로 보인다 — 19호는 4칸", () => {
+    renderType({ exclusionType: "slb_reit_purchase" });
+    for (const id of ["buyer", "resident", "lease5y", "price5eok"]) expect(has(`comprehensive-s4-${id}`), id).toBe(true);
+  });
+  it("날짜가 필요한 호는 날짜 칸이 있다 — 5호·21호·26호", () => {
+    renderType({ exclusionType: "in_kind_unsold" });
+    expect(has("comprehensive-s4-date-firstTaxDate")).toBe(true);
+    cleanup();
+    renderType({ exclusionType: "demolition_planned" });
+    expect(has("comprehensive-s4-date-acquisitionDate")).toBe(true);
+  });
+  it("5호 건축허가자 단서 칸은 2022.8.2. 전 시행본(2021·2022년분)에만", () => {
+    setYear("2022");
+    renderType({ exclusionType: "in_kind_unsold" });
+    expect(has("comprehensive-s4-occupied1y")).toBe(true);
+    cleanup();
+    setYear("2023");
+    renderType({ exclusionType: "in_kind_unsold" });
+    expect(has("comprehensive-s4-occupied1y")).toBe(false);
+  });
+  it("21호 「정당한 사유」 칸은 취득 3년이 지났을 때만", () => {
+    renderType({ exclusionType: "demolition_planned", section4Dates: { acquisitionDate: "2024-06-01" } });
+    expect(has("comprehensive-s4-justified")).toBe(false);
+    cleanup();
+    renderType({ exclusionType: "demolition_planned", section4Dates: { acquisitionDate: "2021-06-01" } });
+    expect(has("comprehensive-s4-justified")).toBe(true);
+  });
+  it("시행 전 과세연도에는 입력 칸 대신 안내만 — 25호를 2023년분으로", () => {
+    setYear("2023");
+    renderType({ exclusionType: "equity_accumulation" });
+    expect(has("comprehensive-s4-not-in-force")).toBe(true);
+    expect(has("comprehensive-s4-house")).toBe(false);
+  });
+  it("예를 고르면 section4Facts에 yes가 담긴다", () => {
+    const onUpdate = vi.fn();
+    renderType({ exclusionType: "dormitory" }, onUpdate);
+    fireEvent.click(document.querySelector('[data-testid="comprehensive-s4-dorm-yes"]') as Element);
+    expect(onUpdate).toHaveBeenCalledWith({ section4Facts: { dorm: "yes" } });
+  });
+});

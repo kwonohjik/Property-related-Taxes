@@ -189,3 +189,43 @@ describe("어린이집(4호) — ⑧④⑭ → 엔진", () => {
     expect(short.excl.propertyResults[0].failReasons).toEqual([E.DAYCARE_PERIOD_SHORT]);
   });
 });
+
+describe("요건 확인형 호(2·5·7·13·18~27호) — ⑧④⑭ → 엔진", () => {
+  it("⑧ 비운 칸은 화면에서 막는다 — 날짜 먼저, 그다음 확인 칸", () => {
+    expect(validateRequiredExclusionAndLandInputs(form({ exclusionType: "dormitory" }))).toMatch(/기숙사/);
+    expect(validateRequiredExclusionAndLandInputs(form({ exclusionType: "demolition_planned" }))).toMatch(/취득일/);
+    const dated: Partial<PropertyEntry> = { exclusionType: "demolition_planned", section4Dates: { acquisitionDate: "2024-06-01" } };
+    expect(validateRequiredExclusionAndLandInputs(form(dated))).toMatch(/멸실시킬 목적/);
+  });
+  it("⑧ 3년이 지난 21호만 「정당한 사유」 칸을 묻는다", () => {
+    const base: Partial<PropertyEntry> = { exclusionType: "demolition_planned", section4Facts: { builder: "yes" } };
+    expect(validateRequiredExclusionAndLandInputs(form({ ...base, section4Dates: { acquisitionDate: "2024-06-01" } }))).toBeNull();
+    expect(validateRequiredExclusionAndLandInputs(form({ ...base, section4Dates: { acquisitionDate: "2021-06-01" } }))).toMatch(/정당한 사유/);
+  });
+  it("⑧ 시행 전 호는 막지 않고 엔진이 「○년분부터」 사유를 낸다", async () => {
+    const { excl } = await run(form({ exclusionType: "equity_accumulation" }, "2023"));
+    expect(excl.propertyResults[0].isExcluded).toBe(false);
+    expect(excl.propertyResults[0].failReasons?.[0]).toContain("2024년분부터");
+  });
+  it("기숙사: 예 → 성립 · otherInfo에 확인 사실이 전송된다(종전엔 선택지가 없었다)", async () => {
+    const { excl, body } = await run(form({ exclusionType: "dormitory", section4Facts: { dorm: "yes" } }));
+    expect(body.properties[0].otherInfo).toEqual({ section4Facts: { dorm: true }, section4Dates: {} });
+    expect(excl.propertyResults[0].isExcluded).toBe(true);
+  });
+  it("공사대금으로 받은 미분양(5호): 날짜가 body에서 Date로 바뀌어 5년을 계산한다", async () => {
+    const facts = { received: "yes" as const };
+    const fresh = await run(form({ exclusionType: "in_kind_unsold", section4Facts: facts, section4Dates: { firstTaxDate: "2023-06-01" } }));
+    expect(fresh.body.properties[0].otherInfo).toMatchObject({ section4Dates: { firstTaxDate: "2023-06-01" } });
+    expect(fresh.excl.propertyResults[0].isExcluded).toBe(true);
+    const old = await run(form({ exclusionType: "in_kind_unsold", section4Facts: facts, section4Dates: { firstTaxDate: "2018-06-01" } }));
+    expect(old.excl.propertyResults[0].isExcluded).toBe(false);
+  });
+  it("③ normalize — 기존 저장값에 없는 section4 칸은 빈 객체로 채운다", () => {
+    const legacy = { ...makeProperty() } as Record<string, unknown>;
+    delete legacy.section4Facts;
+    delete legacy.section4Dates;
+    const p = normalizeComprehensiveFormData({ ...defaultFormData, properties: [legacy] } as unknown as ComprehensiveFormData).properties[0];
+    expect(p.section4Facts).toEqual({});
+    expect(p.section4Dates).toEqual({});
+  });
+});
