@@ -312,7 +312,7 @@ function Step4Land() {
               }
               placeholder="0"
               required
-              hint="비율 안분 공제 계산용 — 재산세 고지서에서 확인"
+              hint="비율 안분 공제 계산용 — 재산세 고지서에서 확인 (재산세 감면 토지는 감면 후 공시가격 합산 × 70%)"
             />
             <CurrencyInput
               label="재산세 부과세액 (원)"
@@ -381,6 +381,7 @@ function Step4Land() {
                   onChange={(v) => updateSeparateLand(land.id, { propertyTaxBase: v })}
                   placeholder="0"
                   required
+                  hint="비율 안분 공제 계산용 — 재산세 고지서에서 확인 (재산세 감면 토지는 감면 후 공시가격 × 70%)"
                 />
                 <CurrencyInput
                   label="재산세 부과세액 (원)"
