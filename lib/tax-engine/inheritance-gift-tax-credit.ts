@@ -42,6 +42,7 @@ import { isGiftCreditValueRatioEra } from "./inheritance-gift-credit-value-ratio
 import { valueRatioLimit } from "./inheritance-gift-credit-value-ratio";
 import { giftPriorTaxCreditLimit } from "./inheritance-gift-credit-value-ratio";
 import { safeMultiplyThenDivide } from "./tax-utils";
+import { priorGiftDoneeKey } from "./inheritance-prior-gift-donee-key";
 
 // ============================================================
 // 증여세액공제 (§28) — 10년 이내 증여재산 합산 시 중복 세부담 방지
@@ -172,19 +173,37 @@ export function calcGiftTaxCredit(
   // 분모: 과세표준(taxBase) 우선, 미제공 시 과세가액(taxableEstateValue) fallback
   // 2001.1.1. 전 상속개시분 — 구 §28② 전단 재산가액 비율: 산출세액 × 가산 증여재산가액 ÷ 상속세 과세가액
   //   (과세가액에 §13 가산 증여가 이미 들어 있다 — inheritance-gift-credit-value-ratio.ts)
+  // 수증자별(사용자 결정 2026-12-17 「전부 수증자별」): 수증자(doneeId · 수동 행 이름 키 · 그 밖은 회차)마다 Min(증여세, 한도)을 내어
+  //   더한다 — 상속인별 배부(비납부 카드·수동 비상속인 행)·영리법인 공제(distributePerCorporate, P-5)와 같은 단위.
+  //   종전 합산 Min은 비상속인이 2명 이상이고 한 명이 자기 한도를 넘으면 다른 사람의 남는 한도까지 써서 배부표와 어긋났다
+  //   (실측 9,712,151 경고). 전단 문언에 「각자」가 없어 합산으로 읽을 여지가 있다 — 이를 다룬 해석례·집행기준은 찾지 못했다(확인 필요).
   const valueRatio = isGiftCreditValueRatioEra(deathDate) && taxableEstateValue !== undefined;
-  const totalGiftTaxBase = creditableGifts.reduce(
-    (sum, g) => sum + (valueRatio ? g.giftAmount : (g.giftTaxBase ?? g.giftAmount)),
-    0,
-  );
   const denominator = valueRatio ? taxableEstateValue : taxBase > 0 ? taxBase : (taxableEstateValue ?? 0);
-  const ratioLimit = valueRatio
-    ? valueRatioLimit(computedTax, totalGiftTaxBase, denominator)
-    : denominator > 0
-      // 곱이 2^53을 넘으면 double 곱이 반올림돼 나누어떨어지는 입력에서 1원 과소 → BigInt 경로(2026-12-14)
-      ? safeMultiplyThenDivide(totalGiftTaxBase, computedTax, denominator)
-      : computedTax;
-  const creditAmount = Math.min(totalGiftTaxPaid, ratioLimit);
+  const limitOf = (base: number) =>
+    valueRatio
+      ? valueRatioLimit(computedTax, base, denominator)
+      : denominator > 0
+        // 곱이 2^53을 넘으면 double 곱이 반올림돼 나누어떨어지는 입력에서 1원 과소 → BigInt 경로(2026-12-14)
+        ? safeMultiplyThenDivide(base, computedTax, denominator)
+        : computedTax;
+  const byDonee = new Map<string, { tax: number; base: number }>();
+  creditableGifts.forEach((g, i) => {
+    const key = priorGiftDoneeKey(g) ?? `__row_${i}__`;
+    const prev = byDonee.get(key) ?? { tax: 0, base: 0 };
+    byDonee.set(key, {
+      tax: prev.tax + g.giftTaxPaid,
+      base: prev.base + (valueRatio ? g.giftAmount : (g.giftTaxBase ?? g.giftAmount)),
+    });
+  });
+  let totalGiftTaxBase = 0;
+  let ratioLimit = 0;
+  let creditAmount = 0;
+  for (const d of byDonee.values()) {
+    const lim = limitOf(d.base);
+    totalGiftTaxBase += d.base;
+    ratioLimit += lim;
+    creditAmount += Math.min(d.tax, lim);
+  }
 
   const breakdown: CalculationStep[] = [
     ...timeBarredBreakdown,
@@ -203,15 +222,18 @@ export function calcGiftTaxCredit(
         : `${TAX_CREDIT.GIFT_TAX_CREDIT} ① 안분 한도 (산출세액(세대생략 할증 제외)에 상속세 과세표준 중 증여세 과세표준이 차지하는 비율을 곱한 금액)`,
       amount: ratioLimit,
       ...(valueRatio ? { lawRef: TAX_CREDIT.GIFT_TAX_CREDIT_PRE2001 } : {}),
-      note: `${num} ${totalGiftTaxBase.toLocaleString("ko-KR")} / ${den} ${denominator.toLocaleString("ko-KR")}`,
+      note:
+        byDonee.size > 1
+          ? `수증자 ${byDonee.size}명 각자의 한도 합 — ${num} 합계 ${totalGiftTaxBase.toLocaleString("ko-KR")} / ${den} ${denominator.toLocaleString("ko-KR")} (수증자별로 계산 — 비상속인 합산 여부 확인 필요)`
+          : `${num} ${totalGiftTaxBase.toLocaleString("ko-KR")} / ${den} ${denominator.toLocaleString("ko-KR")}`,
     });
   }
 
-  if (totalGiftTaxPaid > ratioLimit) {
+  if (totalGiftTaxPaid > creditAmount) {
     breakdown.push({
-      label: "안분 한도 적용 후 증여세액공제",
+      label: byDonee.size > 1 ? "안분 한도 적용 후 증여세액공제 (수증자별 증여세와 한도 중 작은 금액의 합)" : "안분 한도 적용 후 증여세액공제",
       amount: creditAmount,
-      note: `초과 ${(totalGiftTaxPaid - ratioLimit).toLocaleString("ko-KR")} 불공제`,
+      note: `초과 ${(totalGiftTaxPaid - creditAmount).toLocaleString("ko-KR")} 불공제`,
     });
   }
 
@@ -305,9 +327,11 @@ export function calcInheritanceTaxCredits(
     ? allPriorGifts.filter((gift) => isWithin13Cutoff(gift, deathDate))
     : allPriorGifts;
 
-  // 일반 prior: §28① 안분 한도 적용
+  // 일반 prior: §28① 안분 한도 적용. 영리법인 행은 STEP 10(computeCorporateExemptionStep — 법인별 Min, P-5)이 따로 공제하므로
+  //   뺀다 — 넣으면 그 과세표준이 비상속인 한도 분자에 한 번 더 쓰여 공제가 과다했다(2026-12-17 실측: 영리법인 7억(증여세 2.5억)
+  //   + 며느리 1억(6천만) → 공제 합 299,928,443 > 합산 한도 270,776,386). 영리법인 행의 giftTaxPaid는 0이다(prior-gift-corporate-rule).
   const normalPriorGifts = eligiblePriorGifts.filter(
-    (g) => g.specialTreatmentType === undefined,
+    (g) => g.specialTreatmentType === undefined && g.beneficiaryType !== "corporate",
   );
   // 특례 prior: §30의5⑩ 직접 공제 대상 (창업자금·가업승계)
   const specialPriorGifts = eligiblePriorGifts.filter(
