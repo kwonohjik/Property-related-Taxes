@@ -22,7 +22,12 @@ export type CrossCheckKind =
   | "quote_unparseable"
   | "quote_amount_mismatch"
   | "amount_without_quote"
-  | "text_layer_not_found";
+  | "text_layer_not_found"
+  // 분류·추출 단계(classify.ts · pipeline.ts)
+  | "duplicate_document"
+  | "missing_fiscal_year"
+  | "basis_date_mismatch"
+  | "extraction_failed";
 
 export type CrossCheckFinding = {
   id: string;
@@ -254,7 +259,8 @@ export type PageLookup = (fileIndex: number, page: number) => { hasTextLayer: bo
 export function checkTextLayer(d: ExtractedDocument, pages: PageLookup): CrossCheckFinding[] {
   const out: CrossCheckFinding[] = [];
   for (const { path, amount } of sourcedAmounts(d.data)) {
-    if (amount.quote.trim() === "" || amount.page <= 0) continue;
+    // 숫자 없는 인쇄(빈 칸·「-」)는 텍스트에서 찾을 것이 없다
+    if (!/\d/.test(amount.quote) || amount.page <= 0) continue;
     if (textCheck(amount.quote, pages(d.fileIndex, amount.page)) === "mismatch") {
       out.push({ id: `text_layer_not_found:${d.docKey}:${path}`, kind: "text_layer_not_found", severity: "info", docRefs: [d.docKey], message: `${path} — 「${amount.quote}」를 ${amount.page}쪽 텍스트에서 찾지 못했습니다(굵은 글씨·이미지 숫자일 수 있음)` });
     }

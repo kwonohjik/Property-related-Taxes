@@ -1,5 +1,5 @@
 /**
- * 비상장주식 PDF 자동 입력 — route 계약(화면·서버 공용 이름). 서버 전용 모듈을 import하지 않는다.
+ * 비상장주식 PDF 자동 입력 — route 계약(화면·서버 공용 이름). 서버 전용 모듈을 import하지 않는다(타입만).
  * 설계: docs/02-design/features/unlisted-stock-pdf-auto-valuation.engine.design.md §1.2
  */
 export const UNLISTED_AI_ROUTE = "/api/unlisted-stock-ai/extract";
@@ -39,3 +39,28 @@ export type UnlistedAiUsage = {
   costUsd: number;
   costPartial: boolean;
 };
+
+import type { ClassifiedDocument } from "./classify";
+import type { ExtractedDocument } from "./document-schemas";
+import type { CrossCheckFinding } from "./cross-check";
+
+/**
+ * 추출 결과(PR-2b) — 칸 매핑(`fragment`)·질문·출처 배지는 PR-3이 이 `bundle`로 만든다.
+ * `blockers`가 있으면 종목을 만들지 않는다(D-12 평가기준일 재무상태표 없음 · D-14 보험업).
+ */
+export type UnlistedAiExtractResult = {
+  documents: ClassifiedDocument[];
+  bundle: ExtractedDocument[];
+  findings: CrossCheckFinding[];
+  blockers: string[];
+  notices: string[];
+  usage: UnlistedAiUsage;
+};
+
+export type UnlistedAiStage = "inspect" | "classify" | "extract" | "crosscheck";
+
+export type UnlistedAiStreamEvent =
+  | { type: "stage"; stage: UnlistedAiStage; done: number; total: number; label?: string }
+  | { type: "usage"; usage: UnlistedAiUsage }
+  | { type: "result"; data: UnlistedAiExtractResult }
+  | { type: "error"; code: UnlistedAiErrorCode; message: string };

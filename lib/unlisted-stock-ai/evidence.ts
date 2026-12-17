@@ -10,24 +10,37 @@ import { TEXT_LAYER_MIN_AMOUNTS } from "./limits";
 
 export type ParsedQuote = { value: number; parenthesized: boolean };
 
-const GROUPED = /^\d{1,3}(,\d{3})+$/;
-const PLAIN = /^\d+$/;
+/** 빈 칸 대신 인쇄된 줄표(「-」 — V-1 실측: 기타사항 표의 0) */
+const DASH_ONLY = /^[-–—]$/;
+
+/**
+ * 자리 구분자는 콤마와 공백 둘 다로 본다(V-1 실측: 모델이 스캔 쪽 콤마를 공백으로 옮긴다 — 「9 900 900」).
+ * 공백을 그냥 지우면 「220 5511 214」 같은 인쇄 오기를 정상 숫자로 읽게 되므로, 구분자가 있으면 첫 묶음 1~3자리 · 나머지 3자리여야 한다.
+ */
+function readDigits(core: string): number | null {
+  if (!/^\d[\d,\s]*$/.test(core) || /[,\s]$/.test(core)) return null;
+  const parts = core.split(/[,\s]+/);
+  if (parts.length > 1 && !(/^\d{1,3}$/.test(parts[0]) && parts.slice(1).every((g) => /^\d{3}$/.test(g)))) return null;
+  const n = Number(parts.join(""));
+  return Number.isSafeInteger(n) ? n : null;
+}
 
 export function parseKrwQuote(quote: string): ParsedQuote | null {
-  let s = quote.replace(/\s/g, "").replace(/원$/, "");
+  // 「@10,000」 단가 기호·「₩」·끝의 「원」은 숫자가 아니다(V-1 실측: 자본금 변동 1주당 납입금액)
+  let s = quote.trim().replace(/^[@₩]\s*/, "").replace(/\s*원$/, "");
+  if (DASH_ONLY.test(s)) return { value: 0, parenthesized: false };
   let negative = false;
   let parenthesized = false;
   if (/^\(.*\)$/.test(s)) {
     parenthesized = true;
-    s = s.slice(1, -1);
+    s = s.slice(1, -1).trim();
   }
   if (/^[△▲-]/.test(s)) {
     negative = true;
-    s = s.slice(1);
+    s = s.slice(1).trim();
   }
-  if (!(GROUPED.test(s) || PLAIN.test(s))) return null;
-  const n = Number(s.replace(/,/g, ""));
-  if (!Number.isSafeInteger(n)) return null;
+  const n = readDigits(s);
+  if (n === null) return null;
   return { value: negative ? -n : n, parenthesized };
 }
 

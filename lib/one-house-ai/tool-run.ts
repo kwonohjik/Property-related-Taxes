@@ -15,7 +15,8 @@ export type ToolRunResult<T> = { parsed: T; model: string; usage: AiUsage; itera
 /** 도구 없는 단발 구조화 호출(원문 검증의 2차 대조) — 추출·의견과 같은 호출 방식 */
 export async function runStructured<T>(params: {
   system: string;
-  user: string;
+  /** 문자열 또는 콘텐츠 블록(비상장주식 PDF 자동 입력 — PDF 문서 블록 + 지시) */
+  user: string | Anthropic.Beta.BetaContentBlockParam[];
   schema: z.ZodType<T>;
   maxTokens: number;
   client?: Anthropic;
