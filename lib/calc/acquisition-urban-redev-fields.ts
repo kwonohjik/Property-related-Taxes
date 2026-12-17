@@ -11,7 +11,7 @@ import { formAcquisitionDateAnyProperty } from "@/lib/calc/acquisition-form-date
 import { isUrbanRedevReductionVisible } from "@/components/calc/acquisition/shared";
 import { isReplacementReductionVisible } from "@/components/calc/acquisition/shared";
 import { parseAmount } from "@/lib/calc/number-parse";
-import { formReportedPrice } from "@/lib/calc/acquisition-form-price";
+import { formKnownEngineTaxBase } from "@/lib/calc/acquisition-form-price";
 import { round2 } from "@/lib/tax-engine/area-utils";
 import type { FormState } from "@/components/calc/acquisition/shared";
 import { resolveUrbanRedevRegime } from "@/lib/tax-engine/acquisition-urban-redev-era";
@@ -111,10 +111,12 @@ export function urbanRedevFieldFlags(form: FormState, acquisitionDate?: string):
   const successorPriorBase = composite && isSuccessor;
   // 종전 ⑤3호 경감은 과세분이 있을 때만 — 청산금이 0이고 승계도 아니면 과세분이 없다
   // 과세분 P = min(과세표준, max(청산금, 초과액)) > 0 일 때만 — 초과액 = 취득 과세표준 − 승계 당시 과세표준(승계취득자만).
-  // 과세표준은 ④가 보내는 취득가액(`formReportedPrice`)으로 본다 — 알 수 없으면(신축 등 가액 칸이 다름) 초과액을 보지 않아 열지 않는다
+  // 과세표준은 엔진이 정한다(특수관계 시가인정액·시가표준액 등으로 거래금액과 다를 수 있음) — 화면이 확실히 아는 경우
+  // (`formKnownEngineTaxBase`)에만 초과액 ≤ 0으로 닫고, 모르면 연다(⑧이 더 엄격한 쪽은 막다른 길이 아니다)
   const liquidationPositive = form.urbanRedevLiquidationAmount.trim() !== "" && parseAmount(form.urbanRedevLiquidationAmount) > 0;
   const priorBaseBlank = form.urbanRedevSuccessorPriorBase.trim() === "";
-  const excessPositive = isSuccessor && (priorBaseBlank || formReportedPrice(form) - parseAmount(form.urbanRedevSuccessorPriorBase) > 0);
+  const knownTaxBase = formKnownEngineTaxBase(form);
+  const excessPositive = isSuccessor && (priorBaseBlank || knownTaxBase === undefined || knownTaxBase - parseAmount(form.urbanRedevSuccessorPriorBase) > 0);
   const taxablePossible = composite && (liquidationPositive || excessPositive);
   const reliefHousehold = taxablePossible && route === "legacy_bc" && housing;
 
