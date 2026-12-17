@@ -9,6 +9,7 @@
  *   - ./legal-codes/acquisition      — ACQUISITION, ACQUISITION_CONST
  *   - ./legal-codes/acquisition-rental — ACQUISITION_RENTAL, ACQUISITION_RENTAL_CONST (민간임대사업자 §31·§31의3·§177의2)
  *   - ./legal-codes/acquisition-replacement — ACQUISITION_REPLACEMENT, ACQUISITION_REPLACEMENT_CONST (토지수용 대체취득 §73)
+ *   - ./legal-codes/acquisition-urban-redev — ACQUISITION_URBAN_REDEV, ACQUISITION_URBAN_REDEV_CONST (주거환경개선·재개발 §74④⑤)
  *   - ./legal-codes/property         — PROPERTY_EXEMPT, PROPERTY, PROPERTY_CONST, PROPERTY_CAL, PROPERTY_SEPARATE, PROPERTY_SEPARATE_CONST
  *   - ./legal-codes/comprehensive    — COMPREHENSIVE*, COMPREHENSIVE_LAND*, COMPREHENSIVE_EXCL*
  *   - ./legal-codes/inheritance-gift — INH, GIFT, VALUATION, EXEMPTION, TAX_CREDIT
@@ -27,6 +28,7 @@ export * from "./legal-codes/surcharge-co-inherited-self";
 export * from "./legal-codes/acquisition";
 export * from "./legal-codes/acquisition-rental";
 export * from "./legal-codes/acquisition-replacement";
+export * from "./legal-codes/acquisition-urban-redev";
 export * from "./legal-codes/acquisition-28-2-exclusion";
 export * from "./legal-codes/property";
 export * from "./legal-codes/comprehensive";
