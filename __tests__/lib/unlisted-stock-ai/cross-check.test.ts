@@ -171,6 +171,11 @@ describe("CC-8 인쇄 근거 대조", () => {
 
 describe("CC-9 텍스트 층 대조 — 못 찾으면 info(질문 아님)", () => {
   const doc = { docKey: "bs", fileIndex: 0, pages: [10], kind: "bs_valuation", data: bs() } as ExtractedDocument;
+  it("숫자 없는 인쇄(「-」)는 텍스트 대조를 하지 않는다(V-1 실측 오경보)", () => {
+    const dash = { docKey: "m", fileIndex: 0, pages: [3], kind: "form3", data: { ...form3_2022(), codes: { "05": a(0, 1, "-") } } } as ExtractedDocument;
+    expect(checkTextLayer(dash, () => ({ hasTextLayer: true, text: "1,000 2,000 3,000" }))).toEqual([]);
+    expect(checkQuotes(dash)).toEqual([]);
+  });
   it("스캔 쪽 → finding 없음 · 텍스트 쪽에서 못 찾은 숫자만 info", () => {
     expect(checkTextLayer(doc, () => ({ hasTextLayer: false, text: "" }))).toEqual([]);
     const text = "2,986,106,372 (29,861,058) 4,789,670,627 2,532,771,590 9,999 1,000,000,000 4,213,144,351 1,000,000,000";

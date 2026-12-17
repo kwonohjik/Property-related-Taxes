@@ -334,6 +334,8 @@ corpTaxReservedRows?: import("@/lib/tax-engine/property-valuation/corp-tax-reser
 
 ### 8.1 단계 (`app/api/unlisted-stock-ai/extract/route.ts`, `POST`, multipart `files`[] + 선택 `evaluationDate`)
 
+> **구현(PR-2b, 2026-12-17)**: 선택 `evaluationDate`는 받지 않는다(평가기준일은 기본정보 문서에서 읽고 D-12 점검에 쓴다 — 화면 확인은 PR-4). `maxDuration` 300(사례 K 75~90초). 결과 `UnlistedAiExtractResult` = `{ documents; bundle; findings; blockers; notices; usage }` — `fragment`·`fieldSources`·`questions`는 PR-3이 `bundle`로 만든다. 분류 스키마에 `alsoContains`(계획 §3.8 구현 결과 1). 스트림 단계는 `inspect·classify·extract·crosscheck`(`map`은 PR-3).
+
 | # | 단계 | 실패 |
 |---|---|---|
 | 0 | `checkRateLimit("unlisted-stock-ai-extract:${ip}", { limit:5, windowMs:60_000, bypass: aiRateLimitBypass(shouldBypassRateLimit(req)) })` — 1주택 선례(`one-house-ai/extract/route.ts:77`). 업로드 1회 = 요청 1회 | 429 `RATE_LIMITED` |
