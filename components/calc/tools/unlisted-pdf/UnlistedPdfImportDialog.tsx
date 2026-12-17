@@ -26,8 +26,17 @@ import { UnlistedPdfQuestionTable } from "./UnlistedPdfQuestionTable";
 
 type Step = "upload" | "progress" | "review";
 
-export function UnlistedPdfImportDialog({ valuationDate, onAdd }: { valuationDate: string; onAdd: (item: EstateItem, evaluationDate: string) => void }) {
-  const [open, setOpen] = useState(false);
+export function UnlistedPdfImportDialog({
+  valuationDate,
+  onAdd,
+  defaultOpen = false,
+}: {
+  valuationDate: string;
+  onAdd: (item: EstateItem, evaluationDate: string) => void;
+  /** 홈 「주식 평가」 하위 메뉴(`?pdf=1`)로 들어오면 열린 채로 시작 */
+  defaultOpen?: boolean;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
   const [confirmClose, setConfirmClose] = useState(false);
   const [step, setStep] = useState<Step>("upload");
   const [files, setFiles] = useState<File[]>([]);

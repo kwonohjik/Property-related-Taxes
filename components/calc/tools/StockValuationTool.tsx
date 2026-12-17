@@ -41,7 +41,7 @@ const AMOUNT_CELL = "text-right font-mono tabular-nums whitespace-nowrap";
 /**
  * @param pdfImportEnabled 「PDF로 비상장주식 추가」 — 로컬 개발 서버 + API 키 + opt-in일 때만(서버 페이지가 계산 · D-1·D-5)
  */
-export function StockValuationTool({ pdfImportEnabled = false }: { pdfImportEnabled?: boolean } = {}) {
+export function StockValuationTool({ pdfImportEnabled = false, openPdfImportOnLoad = false }: { pdfImportEnabled?: boolean; openPdfImportOnLoad?: boolean } = {}) {
   const { formData, setFormData, reset } = useStockValuationStore();
   // 편집 Dialog 대상 — PDF로 추가한 종목을 바로 연다(UI ephemeral — store 금지)
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
@@ -106,7 +106,7 @@ export function StockValuationTool({ pdfImportEnabled = false }: { pdfImportEnab
       <div className="print:hidden space-y-6">
         {pdfImportEnabled && (
           <div className="flex justify-end" data-testid="unlisted-pdf-launcher">
-            <UnlistedPdfImportDialog valuationDate={formData.valuationDate} onAdd={addFromPdf} />
+            <UnlistedPdfImportDialog valuationDate={formData.valuationDate} onAdd={addFromPdf} defaultOpen={openPdfImportOnLoad} />
           </div>
         )}
         {pdfDateNotice && (

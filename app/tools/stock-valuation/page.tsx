@@ -14,6 +14,9 @@ export const metadata = {
   description: "상장주식(전후 2개월 종가평균)·비상장주식(보충적 평가)을 상속세및증여세법 §63·시행령 §54 기준으로 평가합니다.",
 };
 
-export default function StockValuationPage() {
-  return <StockValuationTool pdfImportEnabled={isUnlistedStockAiEnabled()} />;
+/** `?pdf=1`(홈 「주식 평가」 하위 메뉴) — PDF 추가 창을 연 채로 시작한다 */
+export default async function StockValuationPage({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
+  const pdfImportEnabled = isUnlistedStockAiEnabled();
+  const openPdf = pdfImportEnabled && (await searchParams).pdf === "1";
+  return <StockValuationTool pdfImportEnabled={pdfImportEnabled} openPdfImportOnLoad={openPdf} />;
 }
