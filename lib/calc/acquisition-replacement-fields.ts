@@ -11,8 +11,7 @@ import { isReplacementReductionVisible } from "@/components/calc/acquisition/sha
 import type { FormState } from "@/components/calc/acquisition/shared";
 import { resolveReplacementEra } from "@/lib/tax-engine/acquisition-replacement-era";
 import type { ReplacementRegime } from "@/lib/tax-engine/acquisition-replacement-era";
-import { format } from "@/lib/tax-engine/utc-date";
-import { localTodayAsUtc } from "@/lib/tax-engine/utc-date";
+import { acquisitionTimingToday } from "@/lib/tax-engine/acquisition-timing";
 
 export interface ReplacementFieldFlags {
   visible: boolean;
@@ -39,11 +38,9 @@ export interface ReplacementFieldFlags {
   askStandardValues: boolean;
 }
 
-export const replacementToday = () => format(localTodayAsUtc(), "yyyy-MM-dd");
-
 /** `acquisitionDate`를 넘기면 그 날짜로 판정한다 — ④가 body 조립 도중 부를 때(폼 body를 다시 만들면 순환) */
 export function replacementFieldFlags(form: FormState, acquisitionDate?: string): ReplacementFieldFlags {
-  const date = acquisitionDate ?? formAcquisitionDateAnyProperty(form) ?? replacementToday();
+  const date = acquisitionDate ?? formAcquisitionDateAnyProperty(form) ?? acquisitionTimingToday();
   const regime = resolveReplacementEra(date);
   const visible = isReplacementReductionVisible(form);
   const repurchase = visible && form.replacementPath === "repurchase";

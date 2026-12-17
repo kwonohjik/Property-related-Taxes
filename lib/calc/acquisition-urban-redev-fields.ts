@@ -7,6 +7,7 @@
  * 엔진이 「…입력 필요」로 불성립 처리하는 칸은 모두 이 플래그가 켜진 칸이다 — ⑧이 같은 플래그로 막는다.
  * 경로(route)는 필요한 인가일이 입력돼야 정해진다 — 경로 미정이면 경로 하위 칸은 모두 숨는다(엔진도 인가일 미입력이면 거기서 멈춘다).
  */
+import { acquisitionTimingToday } from "@/lib/tax-engine/acquisition-timing";
 import { formAcquisitionDateAnyProperty } from "@/lib/calc/acquisition-form-date";
 import { isUrbanRedevReductionVisible } from "@/components/calc/acquisition/shared";
 import { isReplacementReductionVisible } from "@/components/calc/acquisition/shared";
@@ -63,12 +64,9 @@ export interface UrbanRedevFieldFlags {
   replacementConflict: boolean;
 }
 
-/** 취득일 칸이 비었을 때의 판정일 — 엔진 `acquisition-timing.ts` `today()`와 같은 UTC 날짜 */
-export const urbanRedevToday = () => new Date().toISOString().slice(0, 10);
-
 /** `acquisitionDate`를 넘기면 그 날짜로 판정한다 — ④가 body 조립 도중 부를 때(폼 body를 다시 만들면 순환) */
 export function urbanRedevFieldFlags(form: FormState, acquisitionDate?: string): UrbanRedevFieldFlags {
-  const date = acquisitionDate ?? formAcquisitionDateAnyProperty(form) ?? urbanRedevToday();
+  const date = acquisitionDate ?? formAcquisitionDateAnyProperty(form) ?? acquisitionTimingToday();
   const project = form.urbanRedevProject || undefined;
   const clause = form.urbanRedevClause || undefined;
   const regime = resolveUrbanRedevRegime({
