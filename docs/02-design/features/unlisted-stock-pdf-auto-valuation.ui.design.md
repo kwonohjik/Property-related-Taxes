@@ -121,6 +121,14 @@
 - PDF: `UnlistedStockBesshiPdfDocument`에 같은 명세 추가 — 766줄이라 고치면 쪽 단위 파일로 기회주의 분리(계획서 §3.6). 화면·PDF 문구는 `besshi-form-constants.ts` 공유.
 - 화면 입력 위젯 전체는 인쇄 대상 아님(`print:hidden` 부모 안). 인쇄에는 별지 영역만 나온다(기존 `StockValuationTool`의 `print:hidden` 구조 유지).
 
+### 3.4.1 구현 결과 (PR-0c, 2026-12-17)
+- 위젯 `ReserveRowsInput.tsx`(201줄) — 토글·행·합계 줄·오류·폐기 확인을 모두 담고, `NetAssetCalculationTable`(377줄)은 ③ 줄 아래에서 호출만 한다. 폐기는 카드 핸들러 없이 `onChange` 한 번(행 비움 + ③ 산입액 이월)으로 쓴다 — 표가 `netAssetValueRaw` 전체를 넘기는 구조라 U-11 조건을 그대로 만족한다.
+- 처리 라디오 라벨에 사유를 붙였다(「㉠ 뺌 · 보험 책임준비금 등」 …) — inline 배치에선 `description`이 보이지 않는다(브라우저 실측).
+- 행이 하나도 없는데 토글이 켜져 있으면 「행이 없으면 위 ③ 총액 칸의 금액을 씁니다」를 보인다(엔진 = 총액 경로).
+- 별지 명세표: 화면은 `Page2NetAssetTable` 안 `ReserveRowsSpecTable`, PDF는 `UnlistedStockBesshiPdfNetAssetPages.tsx`의 `ReserveRowsPdf`(제2쪽과 함께 분리). 문구는 `BESSHI_P2_RESERVE_ROWS` 단일 출처. 제2쪽 분량 초과 여부는 「확인 필요」 그대로(PDF는 `wrap={false}`로 표가 쪽을 넘으면 다음 쪽으로 통째 이동).
+- testid: `reserve-rows-toggle` · `reserve-row-add` · `reserve-row-account-{rowId}` · `reserve-row-balance-{rowId}` · `reserve-row-treatment-{rowId}-{value}` · `reserve-row-remove-{rowId}` · `reserve-rows-summary`·`-total`·`-excluded`·`-amount` · `reserve-rows-error` · 입력표 칸 `net-asset-{field}` · 별지 `p2-reserve-rows`·`p2-reserve-row-{rowId}`·`p2-reserve-total`·`-excluded`·`-amount`.
+- ⑥ 마법사 사이드바: 엔진 결과 합만 읽어 변경 없음. 수동 브라우저: 상속 마법사 정식평가 편집창에서 행 2개 입력·처리 선택·합계 줄·③ 잠금·OFF 이월 확인(throwaway Playwright). API 요청 본문의 행 도달은 ⑫ strip 단언으로 대신했다(브라우저 Network 확인은 미수행).
+
 ### 3.5 파일 크기·톤
 `NetAssetCalculationTable.tsx` 364 + 약 110 ≈ 475줄. 행 목록 JSX는 `ReserveRowsInput.tsx`(신규, 같은 폴더)로 분리해 표는 호출만 한다. 톤: ToggleCard·라디오 violet(표 카드가 violet — 평가차액 표가 emerald 카드에 emerald 토글을 쓰는 선례), 행 영역 안쪽 박스 `border-violet-200 bg-violet-50/60 dark:bg-violet-950/40`, ⑧ 오류 rose `ToneCard`.
 

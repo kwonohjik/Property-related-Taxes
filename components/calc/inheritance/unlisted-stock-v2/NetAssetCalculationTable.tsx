@@ -31,6 +31,8 @@ import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { withResolvedEvaluationDelta } from "@/lib/tax-engine/property-valuation/evaluation-delta";
+import { withResolvedCorpTaxReserved } from "@/lib/tax-engine/property-valuation/corp-tax-reserved";
+import { ReserveRowsInput } from "./ReserveRowsInput";
 import type { UnlistedNetAssetCalculation } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 
 interface AssetRow {
@@ -152,8 +154,10 @@ export function NetAssetCalculationTable({
 
   // 행 단위 평가차액 입력 시 ②(assetValuationDelta)를 보정값으로 치환 (엔진 단일 진실 일치)
   const isDeltaRowMode = (netAssetValueRaw.evaluationDeltaRows?.length ?? 0) > 0;
+  // PR-0c — ③ 유보금액 행 단위 입력 시 ③을 「포함」 행 합으로 치환 (엔진 net-asset-calc와 같은 함수)
+  const isReserveRowMode = (netAssetValueRaw.corpTaxReservedRows?.length ?? 0) > 0;
   const effectiveRaw = useMemo(
-    () => withResolvedEvaluationDelta(netAssetValueRaw, undefined, evaluationDate),
+    () => withResolvedCorpTaxReserved(withResolvedEvaluationDelta(netAssetValueRaw, undefined, evaluationDate)),
     [netAssetValueRaw, evaluationDate],
   );
 
@@ -209,9 +213,9 @@ export function NetAssetCalculationTable({
         {ASSET_ROWS.map((row) => {
           // ② 평가차액은 행 단위 입력(4번 표) 활성 시 read-only + 보정값 표시 (dual-truth 방지)
           const isDeltaRowLocked = row.key === "assetValuationDelta" && isDeltaRowMode;
-          const displayValue = isDeltaRowLocked
-            ? effectiveRaw.assetValuationDelta
-            : netAssetValueRaw[row.key];
+          const isReserveRowLocked = row.key === "corpTaxReservedAmount" && isReserveRowMode;
+          const isLocked = isDeltaRowLocked || isReserveRowLocked;
+          const displayValue = isLocked ? effectiveRaw[row.key] : netAssetValueRaw[row.key];
           return (
             <Fragment key={row.key}>
             <div className="grid grid-cols-[16rem_1fr] items-center gap-2 py-0.5">
@@ -228,6 +232,11 @@ export function NetAssetCalculationTable({
                     ④ 평가차액 표(자산 합 − 부채 합)에서 자동 계산
                   </span>
                 )}
+                {isReserveRowLocked && (
+                  <span className="block text-micro text-violet-700 dark:text-violet-300">
+                    아래 유보금액 행(「포함」 행 합)에서 자동 계산
+                  </span>
+                )}
               </div>
               <CurrencyInput
                 label={row.label}
@@ -237,9 +246,13 @@ export function NetAssetCalculationTable({
                 onChange={(v) => update(row.key, parseAmount(v))}
                 placeholder="0"
                 hideUnit
-                disabled={isDeltaRowLocked}
+                disabled={isLocked}
+                data-testid={`net-asset-${row.key}`}
               />
             </div>
+            {row.key === "corpTaxReservedAmount" && (
+              <ReserveRowsInput netAssetValueRaw={netAssetValueRaw} onChange={onChange} />
+            )}
             {row.key === "assetValuationDelta" && crossHoldingInjectionNames.length > 0 && (
               <ToneCard tone="amber" className="py-2">
                 <p data-testid="net-asset-delta-cross-holding-notice" className="text-caption">

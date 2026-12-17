@@ -24,6 +24,7 @@
  * Plan: docs/00-pm/inheritance-unlisted-stock-valuation-besshi-4-buppyo-3.plan.md
  */
 
+import { resolveCorpTaxReserved } from "./corp-tax-reserved";
 import type { UnlistedNetAssetCalculation } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 
 export interface NetAssetCalcResult {
@@ -53,7 +54,7 @@ export function calcNetAssetTotal(
   const totalAssets =
     input.bsTotalAssets +
     input.assetValuationDelta +
-    input.corpTaxReservedAmount +
+    resolveCorpTaxReserved(input).amount + // ③ — 행 단위 입력이면 「포함」 행 합(PR-0c)
     input.paidInCapitalIncrease +
     input.otherEarnedRights -
     input.prepaidExpenses -

@@ -1,5 +1,6 @@
 import type { UnlistedStockValuationInput } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 import type { EvaluationDeltaRow } from "@/lib/tax-engine/property-valuation/evaluation-delta";
+import type { CorpTaxReservedRow } from "@/lib/tax-engine/property-valuation/corp-tax-reserved";
 
 /**
  * 사례 K(교재 종합사례, 평가기준일 2025.3.20.) 해답 칸값 입력 — 숫자만(교재 원문·PDF는 저장소 밖).
@@ -84,3 +85,16 @@ export const caseK = (): UnlistedStockValuationInput => ({
   isMaxShareholder: false,
   companySize: "small",
 });
+
+/**
+ * 사례 K 제50호(을) 기말잔액 행(PR-0c) — 합계 1,501,396,038. 교재 해답 ③ 265,465,336 = 「미확정비용」 한 행만 포함.
+ * 나머지 행의 처리(㉠·㉡·㉢)는 교재가 제외한 결과를 재현하기 위한 값이다(행별 사유 판단 근거는 아니다).
+ */
+export const caseKReservedRows = (): CorpTaxReservedRow[] => [
+  { rowId: "r-1", accountName: "감가상각비", endingBalance: 927_040_654, treatment: "excluded_valued_asset" },
+  { rowId: "r-2", accountName: "미수수익", endingBalance: -12_058_493, treatment: "excluded_valued_asset" },
+  { rowId: "r-3", accountName: "미확정비용", endingBalance: 265_465_336, treatment: "included" },
+  { rowId: "r-4", accountName: "재고자산평가충당금", endingBalance: 335_458_281, treatment: "excluded_allowance" },
+  { rowId: "r-5", accountName: "퇴직급여충당부채", endingBalance: 131_243_260, treatment: "excluded_allowance" },
+  { rowId: "r-6", accountName: "퇴직연금부담금", endingBalance: -145_753_000, treatment: "excluded_allowance" },
+];

@@ -19,11 +19,18 @@
 import type { UnlistedNetAssetCalculation } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 import { withResolvedEvaluationDelta } from "@/lib/tax-engine/property-valuation/evaluation-delta";
 import type { CrossHoldingDeltaSource } from "@/lib/tax-engine/property-valuation/evaluation-delta";
+import {
+  resolveCorpTaxReserved,
+  withResolvedCorpTaxReserved,
+  type CorpTaxReservedResolution,
+} from "@/lib/tax-engine/property-valuation/corp-tax-reserved";
 import { fmt, SectionTitle } from "./BesshiSharedAtoms";
+import { renderDelta } from "./BesshiSharedAtoms";
 import {
   BESSHI_P2_SECTION4,
   BESSHI_P2_ASSET_ROWS,
   BESSHI_P2_LIABILITY_ROWS,
+  BESSHI_P2_RESERVE_ROWS,
   sumNetAssetRows,
 } from "./besshi-form-constants";
 
@@ -46,7 +53,9 @@ export function Page2NetAssetTable({
 }: Page2NetAssetTableProps) {
   // ② 평가차액: 행 단위 입력 시 resolveEvaluationDelta 보정값으로 치환 (raw.assetValuationDelta 직접 사용 시 행 모드 stale)
   //   + 10% 초과 보유주식 주입액(엔진 STEP 6과 같은 ②) — 빠지면 다+라≠마(U-13)
-  const eff = withResolvedEvaluationDelta(raw, crossHolding, evaluationDate);
+  //   + ③ 유보금액 행 단위 입력이면 「포함」 행 합(PR-0c — 엔진 net-asset-calc와 같은 함수)
+  const eff = withResolvedCorpTaxReserved(withResolvedEvaluationDelta(raw, crossHolding, evaluationDate));
+  const reserve = resolveCorpTaxReserved(raw);
   // 화면·PDF·엔진(`net-asset-calc`) 동일 부호 — ⑮은 가산
   const assetSubtotal = sumNetAssetRows(BESSHI_P2_ASSET_ROWS, eff);
   const liabilitySubtotal = sumNetAssetRows(BESSHI_P2_LIABILITY_ROWS, eff);
@@ -72,7 +81,14 @@ export function Page2NetAssetTable({
             </td>
           </tr>
           {BESSHI_P2_ASSET_ROWS.map((row) => (
-            <NetAssetTr key={row.cellNum} cellNum={row.cellNum} label={row.label} amount={eff[row.field] ?? 0} refText={row.ref} testid={row.cellNum} />
+            <NetAssetTr
+              key={row.cellNum}
+              cellNum={row.cellNum}
+              label={row.label}
+              amount={eff[row.field] ?? 0}
+              refText={row.field === "corpTaxReservedAmount" && reserve.source === "rows" ? BESSHI_P2_RESERVE_ROWS.ref : row.ref}
+              testid={row.cellNum}
+            />
           ))}
           <NetAssetTr cellNum="⑧" label={BESSHI_P2_SECTION4.assetSubtotalFormula} amount={assetSubtotal} testid="⑧" emphasis />
 
@@ -107,7 +123,56 @@ export function Page2NetAssetTable({
           <NetAssetTr cellNum="마" label={BESSHI_P2_SECTION4.netAssetLabel} amount={netAssetTotal} refText={zeroFloored ? BESSHI_P2_SECTION4.netAssetZeroFloorRef : undefined} testid="마" final />
         </tbody>
       </table>
+      {reserve.source === "rows" && <ReserveRowsSpecTable reserve={reserve} />}
     </section>
+  );
+}
+
+/** ③ 유보금액 행 명세 (별지 서식 외 부속 — PR-0c). PDF `ReserveRowsPdf`와 같은 열·문구 */
+function ReserveRowsSpecTable({ reserve }: { reserve: CorpTaxReservedResolution }) {
+  const R = BESSHI_P2_RESERVE_ROWS;
+  const amt = "border border-black p-1 text-right font-mono tabular-nums whitespace-nowrap w-32";
+  return (
+    <div className="mb-3 print:break-inside-avoid" data-testid="p2-reserve-rows">
+      <p className="text-micro font-bold mb-1">{R.title}</p>
+      <table className="w-full border-collapse border border-black text-micro">
+        <thead>
+          <tr className="bg-gray-50 font-bold print:bg-gray-50">
+            {R.columns.map((c) => (
+              <th key={c} className="border border-black p-1">{c}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {reserve.rows.map((r) => (
+            <tr key={r.rowId} data-testid={`p2-reserve-row-${r.rowId}`}>
+              <td className="border border-black p-1">{r.accountName}</td>
+              <td className={amt}>{renderDelta(r.endingBalance)}</td>
+              <td className="border border-black p-1 w-40">{r.treatment ? R.treatmentLabels[r.treatment] : R.untreatedLabel}</td>
+              <td className={amt}>{r.counted ? renderDelta(r.endingBalance) : ""}</td>
+            </tr>
+          ))}
+          <tr className="bg-yellow-50 font-bold print:bg-yellow-50 dark:bg-yellow-950/40">
+            <td className="border border-black p-1">{R.totalLabel}</td>
+            <td className={amt} data-testid="p2-reserve-total">{renderDelta(reserve.rowsTotal)}</td>
+            <td className="border border-black p-1" />
+            <td className="border border-black p-1" />
+          </tr>
+          <tr>
+            <td className="border border-black p-1">{R.excludedLabel}</td>
+            <td className={amt} data-testid="p2-reserve-excluded">{renderDelta(reserve.excludedTotal)}</td>
+            <td className="border border-black p-1" />
+            <td className="border border-black p-1" />
+          </tr>
+          <tr className="bg-emerald-50 font-bold print:bg-emerald-50 dark:bg-emerald-950/40">
+            <td className="border border-black p-1">{R.amountLabel}</td>
+            <td className="border border-black p-1" />
+            <td className="border border-black p-1" />
+            <td className={amt} data-testid="p2-reserve-amount">{renderDelta(reserve.amount)}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   );
 }
 
