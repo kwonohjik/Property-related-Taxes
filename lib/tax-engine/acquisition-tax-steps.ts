@@ -6,8 +6,10 @@
  */
 
 import { ACQUISITION } from "./legal-codes";
+import { ACQUISITION_REPLACEMENT } from "./legal-codes";
 import { ACQUISITION_REDUCTION_NAMES } from "./acquisition-reduction-names";
 import type { ReductionSurtaxResult } from "./acquisition-reduction-surtax";
+import type { StackedSelection } from "./acquisition-reduction-select";
 import { buildLocalEducationTaxFormula } from "./acquisition-tax-rate";
 import type { AdditionalTaxInput, AdditionalTaxResult } from "./acquisition-tax-rate";
 import type { determineTaxBase } from "./acquisition-tax-base";
@@ -50,6 +52,8 @@ export function buildMainTaxSteps(ctx: {
   totalTaxAfterReduction: number;
   /** 자경농지 면적 한도 초과 — 경감대상 비율(계산 과정 문구용) */
   selfCultivationShare?: { eligibleArea: number; totalArea: number };
+  /** §73 면제와 함께 적용된 다른 감면(지특법 §180 단서) — 있으면 `reductionAmount`·`reductionSurtax`는 합계 */
+  stacked?: StackedSelection;
   /** 부담부증여 분리 계산 — 본세·부가세 산식을 유상분·무상분으로 나눠 적는다(최상위 세율은 분리 전 단일 판정) */
   burdened?: { breakdown: BurdenedGiftBreakdown; parts: { onerous: BurdenedPartAdditional; gratuitous: BurdenedPartAdditional } };
 }): AcquisitionCalculationStep[] {
@@ -57,7 +61,7 @@ export function buildMainTaxSteps(ctx: {
     input, effectiveInput, taxBaseResult, taxBase, basicRateDecision, corpSurchargeResult, surchargeDecision,
     specialRateResult, shareRateBasis, finalRate, acquisitionTax, ruralSpecialTax, additional, totalTax,
     surchargeTypeForEdu, reductionAmount, reductionType, bestReduction, totalTaxAfterReduction,
-    reductionSurtax, selfCultivationShare, burdened,
+    reductionSurtax, selfCultivationShare, burdened, stacked,
   } = ctx;
   const won = (n: number) => n.toLocaleString("ko-KR");
   const ratePct = (r: number | undefined) => `${((r ?? 0) * 100).toFixed(4).replace(/\.?0+$/, "")}%`;
@@ -140,6 +144,58 @@ export function buildMainTaxSteps(ctx: {
     formula: `취득세 ${acquisitionTax.toLocaleString("ko-KR")} + 농특세 ${ruralSpecialTax.toLocaleString("ko-KR")} + 지방교육세 ${additional.localEducationTax.toLocaleString("ko-KR")} = ${totalTax.toLocaleString("ko-KR")}`,
     amount: totalTax,
   });
+  if (reductionAmount > 0 && stacked) {
+    // 지방세특례제한법 §180 단서 — §73 면제를 먼저 적용하고 남은 초과액 세액에 다른 감면 1건(순서·계산 방식 확인 필요)
+    const st = stacked.reduction;
+    const repAmount = reductionAmount - st.amount;
+    const { localEducationTaxReduction: eduCut, ruralSpecialTaxReduction: ruralCut } = reductionSurtax;
+    steps.push({
+      label: bestReduction.label,
+      formula: bestReduction.formula ?? `취득세 본세 감면 = ${won(repAmount)}`,
+      amount: -repAmount,
+      legalBasis: bestReduction.legalBasis,
+    });
+    steps.push({
+      label: `${st.label} (§73 면제 뒤 남은 초과액 세액에 적용)`,
+      formula: st.formula ?? `남은 초과액 세액 ${won(st.remainingTax)} 감면 = ${won(st.amount)}`,
+      amount: -st.amount,
+      legalBasis: `${ACQUISITION_REPLACEMENT.DUPLICATE_EXCLUSION_180} · ${st.legalBasis}`,
+    });
+    if (eduCut > 0) {
+      steps.push({
+        label: "지방교육세 감면",
+        formula: `대체취득 면제분 ${won(stacked.replacementEdu)} + ${st.label}분 ${won(st.localEducationTaxReduction)} = ${won(eduCut)}`,
+        amount: -eduCut,
+        legalBasis: ACQUISITION.LOCAL_EDU_REDUCTION_LINK,
+      });
+    }
+    if (ruralCut > 0) {
+      steps.push({
+        label: "농어촌특별세 부과분 감면",
+        formula: `대체취득 면제분 ${won(stacked.replacementRural6)} + ${st.label}분 ${won(st.ruralSpecialTaxReduction)} = ${won(ruralCut)}`,
+        amount: -ruralCut,
+        legalBasis: ACQUISITION.RURAL_BASE_AFTER_REDUCTION,
+      });
+    }
+    if (st.ruralSpecialTaxOnReduction > 0) {
+      steps.push({
+        label: "감면분 농어촌특별세",
+        formula: `${st.label} 감면세액 ${won(st.amount)} × 20% = ${won(st.ruralSpecialTaxOnReduction)} (대체취득 면제분은 비과세)`,
+        amount: st.ruralSpecialTaxOnReduction,
+        legalBasis: ACQUISITION.RURAL_ON_REDUCTION,
+      });
+    }
+    steps.push({
+      label: "감면 후 최종 납부세액",
+      formula: `합계 ${won(totalTax)} − ${bestReduction.label} ${won(repAmount)} − ${st.label} ${won(st.amount)}${
+        eduCut > 0 ? ` − 지방교육세 감면 ${won(eduCut)}` : ""
+      }${ruralCut > 0 ? ` − 농어촌특별세 부과분 감면 ${won(ruralCut)}` : ""}${
+        st.ruralSpecialTaxOnReduction > 0 ? ` + 감면분 농어촌특별세 ${won(st.ruralSpecialTaxOnReduction)}` : ""
+      } = ${won(totalTaxAfterReduction)}`,
+      amount: totalTaxAfterReduction,
+    });
+    return steps;
+  }
   if (reductionAmount > 0) {
     steps.push({
       label: bestReduction.label,

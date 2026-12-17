@@ -224,7 +224,12 @@ function AcquisitionSection({ r, selectedSectionIds }: { r: R; selectedSectionId
         {num(r.totalTax) !== undefined && (
           <View style={s.rowBg}><Text style={s.lbl}>총 납부세액 (감면 전)</Text><Text style={s.valAccent}>{fmt(r.totalTax)}</Text></View>
         )}
-        {num(r.reductionAmount) !== undefined && (r.reductionAmount as number) > 0 && (
+        {num(r.reductionAmount) !== undefined && (r.reductionAmount as number) > 0 && isRecord(r.stackedReduction) && num(r.stackedReduction.amount) !== undefined ? (
+          <>
+            <View style={s.row}><Text style={s.lbl}>{`${ACQUISITION_REDUCTION_NAMES.replacement} 감면 — 취득세`}</Text><Text style={s.val}>- {fmt((r.reductionAmount as number) - (r.stackedReduction.amount as number))}</Text></View>
+            <View style={s.row}><Text style={s.lbl}>{`${ACQUISITION_REDUCTION_NAMES[r.stackedReduction.type as AcquisitionReductionType] ?? "다른"} 감면 — 남은 초과액 세액`}</Text><Text style={s.val}>- {fmt(r.stackedReduction.amount)}</Text></View>
+          </>
+        ) : num(r.reductionAmount) !== undefined && (r.reductionAmount as number) > 0 && (
           <View style={s.row}><Text style={s.lbl}>{`${ACQUISITION_REDUCTION_NAMES[r.reductionType as AcquisitionReductionType] ?? "생애최초"} 감면 — 취득세`}</Text><Text style={s.val}>- {fmt(r.reductionAmount)}</Text></View>
         )}
         {num(r.localEducationTaxReduction) !== undefined && (r.localEducationTaxReduction as number) > 0 && (

@@ -71,7 +71,7 @@ export function Step5Replacement({ form, set }: Props) {
 
 ## 기타
 - 최소납부 85%(§177의2)는 적용하지 않고 전액 면제 · 감면분 농어촌특별세는 비과세
-- 다른 감면과 함께 신청하면 감면세액이 큰 1건만 적용(§180)`}
+- 다른 감면(생애최초 등)과 함께 적용됩니다 — §73으로 먼저 면제하고 남은 초과액 세액에 다른 감면 1건을 적용(지방세특례제한법 §180 단서)`}
           legalBasis={[ACQUISITION_REPLACEMENT.SECTION_73, ACQUISITION_REPLACEMENT.DECREE_34_1, ACQUISITION_REPLACEMENT.DECREE_34_2]}
         />
       }
@@ -284,7 +284,7 @@ export function Step5Replacement({ form, set }: Props) {
 
         <ToneCard tone="amber" title="안내">
           <ul className="list-disc space-y-1 pl-4 text-sm text-amber-800 dark:text-amber-300">
-            <li>다른 감면과 함께 신청하면 감면세액이 큰 1건만 적용됩니다(지방세특례제한법 §180).</li>
+            <li>다른 감면(생애최초 등)과 함께 적용됩니다 — §73으로 먼저 면제하고 남은 초과액 세액에 다른 감면 1건을 적용합니다({ACQUISITION_REPLACEMENT.DUPLICATE_EXCLUSION_180} 단서). 순서·계산 방식은 해석례를 찾지 못했습니다(확인 필요).</li>
             <li>지장물 보상금은 면제 금액에 포함되지 않습니다. 보상금을 공탁한 경우 마지막으로 받은 날은 공탁통지를 받은 날입니다.</li>
             <li>공매는 영 §34①1호가 대체취득의 한 유형으로 적습니다. 경매·교환은 직접 해석례를 찾지 못했습니다(확인 필요).</li>
           </ul>

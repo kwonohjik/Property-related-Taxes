@@ -1,4 +1,6 @@
 import type { ReplacementDetail } from "@/lib/tax-engine/types/acquisition-replacement.types";
+import type { StackedReduction } from "@/lib/tax-engine/types/acquisition-replacement.types";
+import { ACQUISITION_REPLACEMENT } from "@/lib/tax-engine/legal-codes";
 import { FormulaText } from "@/components/calc/results/shared/FormulaParts";
 
 const won = (n: number) => n.toLocaleString("ko-KR");
@@ -7,8 +9,9 @@ const AMOUNT_CLS = "text-right font-mono tabular-nums whitespace-nowrap";
 /**
  * 토지수용 등 대체취득 취득세 면제 상세 — 지특법 §73 · 영 §34
  * `replacementDetail`(엔진 `assessReplacementReduction`)을 그대로 보여준다. 산식 문장은 엔진이 한국어로 만든다.
+ * 성립하면 항상 적용된다 — 다른 감면은 §180 단서로 함께 적용(`stacked`: §73 면제 뒤 남은 초과액 세액에 적용한 1건).
  */
-export function ReplacementReductionDetailCard({ detail, applied }: { detail: ReplacementDetail; applied: boolean }) {
+export function ReplacementReductionDetailCard({ detail, stacked }: { detail: ReplacementDetail; stacked?: StackedReduction }) {
   return (
     <div data-testid="replacement-reduction-detail" className="rounded-lg border border-violet-200 bg-violet-50/30 p-3 text-sm dark:border-violet-800 dark:bg-violet-950/40">
       <p className="font-semibold text-violet-800 mb-1 dark:text-violet-200">토지수용 등 대체취득 면제 (지특법 §73)</p>
@@ -24,13 +27,8 @@ export function ReplacementReductionDetailCard({ detail, applied }: { detail: Re
                 <span className={AMOUNT_CLS}>{won(detail.excessTax)}원</span>
               </div>
             )}
-            {!applied && (
-              <p data-testid="replacement-not-applied" className="text-amber-700 dark:text-amber-300">
-                요건은 충족하지만 지방세특례제한법 §180에 따라 감면세액이 더 큰 다른 감면 1건이 적용되어 이 면제는 적용되지 않았습니다.
-              </p>
-            )}
             <div className="flex justify-between border-t pt-1 mt-1 text-foreground">
-              <span>{applied ? "면제 취득세" : "면제 취득세(미적용)"}</span>
+              <span>면제 취득세</span>
               <span className={AMOUNT_CLS}>{won(detail.amount)}원</span>
             </div>
             {detail.localEducationTaxReduction > 0 && (
@@ -43,6 +41,19 @@ export function ReplacementReductionDetailCard({ detail, applied }: { detail: Re
               <div className="flex justify-between">
                 <span>줄어드는 농어촌특별세(본세분)</span>
                 <span className={AMOUNT_CLS}>{won(detail.ruralSpecialTaxReduction)}원</span>
+              </div>
+            )}
+            {stacked && (
+              <div data-testid="replacement-stacked" className="mt-1 space-y-1 border-t pt-1">
+                <p className="text-foreground">
+                  함께 적용된 다른 감면 — {stacked.label} ({ACQUISITION_REPLACEMENT.DUPLICATE_EXCLUSION_180} 단서)
+                </p>
+                <p>§73 면제 뒤 남은 초과액 세액 {won(stacked.remainingTax)}원에 적용합니다.</p>
+                {stacked.formula && <p>산식: <FormulaText value={stacked.formula} /></p>}
+                <div className="flex justify-between text-foreground">
+                  <span>{stacked.label} 취득세 감면</span>
+                  <span className={AMOUNT_CLS}>{won(stacked.amount)}원</span>
+                </div>
               </div>
             )}
           </>
