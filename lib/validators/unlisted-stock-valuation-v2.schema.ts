@@ -20,6 +20,7 @@ import { SME_REASON_LARGE_SIZE_MESSAGE } from "@/lib/tax-engine/property-valuati
 import { premiumEraInputIssues } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
 import { payablePvIssue } from "@/lib/calc/payable-pv-validate";
 import { bookFloorIssue } from "@/lib/calc/book-floor-validate";
+import { corpTaxReservedRowsIssue } from "@/lib/calc/corp-tax-reserved-validate";
 import { findLinkedInjectionConflicts } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
 import { linkedInjectionConflictMessage } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
 import { selectCrossHoldingInjectionTargets } from "@/lib/tax-engine/property-valuation/cross-holding-equations";
@@ -159,6 +160,29 @@ export const unlistedNetAssetCalculationSchema = z.object({
   insuranceReservePolicy: z.number().nonnegative().optional(),
   insuranceExtraordinaryReserve: z.number().nonnegative().optional(),
   insuranceSurrenderReserve: z.number().nonnegative().optional(),
+  // PR-0c — ③ 유보금액 행(제50호(을) 과목·기말잔액·처리). 선언하지 않으면 z.object가 조용히 지워 총액으로 계산된다.
+  // 형식(과목 공백·정수·처리 미선택·행 수)은 ⑧과 같은 leaf `corpTaxReservedRowsIssue`가 아래 superRefine에서 막는다.
+  corpTaxReservedRows: z
+    .array(
+      z.object({
+        rowId: z.string().min(1),
+        accountName: z.string(),
+        endingBalance: z.number(),
+        treatment: z
+          .enum(["excluded_insurance_reserve", "excluded_allowance", "excluded_valued_asset", "included"])
+          .optional(),
+      }),
+    )
+    .optional()
+    .superRefine((rows, ctx) => {
+      const issue = corpTaxReservedRowsIssue(rows);
+      if (!issue) return;
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: issue.index === undefined ? [] : [issue.index, ...(issue.field ? [issue.field] : [])],
+        message: issue.message,
+      });
+    }),
   // PR-N: 평가차액 행 단위 입력 (자산 50행·부채 30행 한도)
   evaluationDeltaRows: z
     .array(evaluationDeltaRowSchema)

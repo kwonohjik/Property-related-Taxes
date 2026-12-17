@@ -22,6 +22,7 @@ import { unlistedV2EvaluationDateMismatch } from "@/lib/calc/unlisted-valuation-
 import { unlistedV2EvaluationDateMismatchMessage } from "@/lib/calc/unlisted-valuation-mode";
 import { validatePayablePvRows } from "@/lib/calc/payable-pv-validate";
 import { validateBookFloorRows } from "@/lib/calc/book-floor-validate";
+import { validateCorpTaxReservedRows } from "@/lib/calc/corp-tax-reserved-validate";
 import { hasSection56PaidInRule } from "@/lib/tax-engine/property-valuation/section-56-paid-in-era";
 
 /**
@@ -410,6 +411,9 @@ export function validateUnlistedStockV2(
     );
     if (bookFloorErr) return bookFloorErr;
   }
+  // PR-0c — ③ 유보금액 행(과목·정수·처리 ㉠/㉡/㉢/포함 미선택·행 수) — ⑫ superRefine과 같은 leaf·문구
+  const reservedErr = validateCorpTaxReservedRows(v2.netAssetValueRaw.corpTaxReservedRows, item.name);
+  if (reservedErr) return reservedErr;
 
   /**
    * 🔴 IG-057: 평가심의위 신청(§54⑥) 토글은 ON 시 `taxpayerPerShareValuation: 0`을 주입하고

@@ -504,7 +504,7 @@ export function filterUnlistedStockCandidates(
  * Q1 B안 — 법인 정보만 prefill:
  *   ✅ 포함: corpName·representative·businessStartDate·faceValuePerShare·totalShares·
  *           isRealEstateHeavy·isSection22MajorShareholder·netAssetOnlyReason·
- *           fiscalYears·capitalChanges·netAssetValueRaw(17 + evaluationDeltaRows + 보험 3)·
+ *           fiscalYears·capitalChanges·netAssetValueRaw(17 + evaluationDeltaRows + corpTaxReservedRows + 보험 3 — 통째 복사)·
  *           isContinuousLossLastThreeYears·capitalizationRate·goodwillRate·companySize
  *   ❌ 제외: evaluationDate·ownedShares·isMaxShareholder·isMaxShareholderOver50 (사용자 입력 보존 — Q1·Q7 B안, 50% 초과는 평가기준일의 보유비율)
  */

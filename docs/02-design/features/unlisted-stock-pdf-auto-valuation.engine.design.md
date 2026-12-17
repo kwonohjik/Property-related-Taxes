@@ -27,7 +27,7 @@
 | `CorpTaxReservedTreatment` | `…/property-valuation/corp-tax-reserved.ts`(신규) | `"excluded_insurance_reserve" \| "excluded_allowance" \| "excluded_valued_asset" \| "included"` — 부표3 제2쪽 작성방법 3 ㉠/㉡/㉢/포함 (정정 — 4회차: 「반영됨/안 됨」 2값 `CorpTaxReservedReflection`을 대체) |
 | `CorpTaxReservedRow` | 동상 | `{ rowId: string; accountName: string; endingBalance: number /*정수 원, 음수=△유보*/; treatment?: CorpTaxReservedTreatment }` |
 | `UnlistedNetAssetCalculation.corpTaxReservedRows?` | `types/unlisted-stock-valuation.types.ts` | `CorpTaxReservedRow[]` — ③ 행별 필드 |
-| `resolveCorpTaxReserved(raw)` | `corp-tax-reserved.ts` | `{ amount; source: "rows"\|"total"; rows: (CorpTaxReservedRow & { counted: boolean })[] }` |
+| `resolveCorpTaxReserved(raw)` | `corp-tax-reserved.ts` | `{ amount; source: "rows"\|"total"; rowsTotal; excludedTotal; rows: (CorpTaxReservedRow & { counted: boolean })[] }` (정정 — PR-0c 구현: 화면 합계 줄·별지 명세표용 `rowsTotal`·`excludedTotal` 추가) |
 | `withResolvedCorpTaxReserved(raw)` | 동상 | `corpTaxReservedAmount`를 행 합으로 치환한 사본(행 없으면 같은 참조) — `withResolvedEvaluationDelta`의 짝 |
 | `CORP_TAX_RESERVED_ROWS_MAX` | 동상 | `50` (화면·⑧·⑫ 공용 상수 — 법령 상한 아님) |
 | `corpTaxReservedRowsIssue(rows)` · `validateCorpTaxReservedRows(rows, itemName)` | `lib/calc/corp-tax-reserved-validate.ts`(신규) | ⑧·⑫ 공용 leaf |
@@ -401,6 +401,8 @@ corpTaxReservedRows?: import("@/lib/tax-engine/property-valuation/corp-tax-reser
 | P-8 | ⑧ 매핑을 18+45로 | `mapping-case-k` 2022 ⑧ 596,112,288 (오기 시 596,113,188) |
 
 - P-10은 계획 §6.1이 「기존 anchor 중 ③ 총액이 있는 것」을 기대했으나 확인 결과 `__tests__`의 `corpTaxReservedAmount:` 리터럴 중 0이 아닌 값이 없다(grep 0건) → 신규 anchor가 필수다.
+  - 정정(PR-0c 구현): PR-0a 사례 K 픽스처(③ 총액 265,465,336)가 생겨 기준선 CK-1·CK-3도 잡는다. 신규 CR-1·2·K3와 함께 실측 실패 확인.
+- PR-0c 테스트 파일 실제 이름: `corp-tax-reserved-rows.test.ts`(CR-1~8·K1~K3) · `__tests__/calc/unlisted-corp-tax-reserved-fe8-12-parity.anchor.test.ts`(격자 9칸·strip·③ 복원 — 위 표의 `lookup-rows` 몫 포함) · `__tests__/components/net-asset-corp-tax-reserved-rows.anchor.test.tsx`(UI-CR-1~8 — 위 표의 `display-parity` 몫) · `__tests__/lib/pdf/besshi-page2-reserve-rows.anchor.test.tsx`(PDF-CR-1~2).
 
 ## 10. 계획서와의 모순·갭
 

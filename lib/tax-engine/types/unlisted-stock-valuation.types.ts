@@ -128,6 +128,12 @@ export interface UnlistedNetAssetCalculation {
    * Plan: docs/00-pm/inheritance-unlisted-stock-valuation-ui-integration.plan.md §2-1
    */
   evaluationDeltaRows?: import("@/lib/tax-engine/property-valuation/evaluation-delta").EvaluationDeltaRow[];
+
+  /**
+   * ③ 유보금액 행 단위 입력 (PR-0c · D-8) — 제50호(을) 과목별 기말잔액 + 처리(㉠/㉡/㉢/포함).
+   * 행이 있으면 ③ = 「포함」 행 합(`resolveCorpTaxReserved`), 없으면 `corpTaxReservedAmount` 총액.
+   */
+  corpTaxReservedRows?: import("@/lib/tax-engine/property-valuation/corp-tax-reserved").CorpTaxReservedRow[];
 }
 
 /** 비상장주식 V2 평가 입력 (별지 부표3 양식 1:1 매핑) */

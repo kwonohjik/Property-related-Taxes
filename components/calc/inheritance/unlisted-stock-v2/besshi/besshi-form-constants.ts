@@ -155,6 +155,28 @@ export const BESSHI_P2_ASSET_ROWS: NetAssetRowDef[] = [
 ];
 
 /**
+ * ③ 유보금액 행 명세 (PR-0c · D-8) — 별지 서식 밖 부속 표. 화면 `Page2NetAssetTable`·PDF 제2쪽 공용 문구.
+ * 행 단위 입력일 때만 그린다(총액 입력 = 현행 표시). 처리 라벨은 부표3 제2쪽 작성방법 3의 ㉠·㉡·㉢.
+ */
+export const BESSHI_P2_RESERVE_ROWS = {
+  /** 제2쪽 ③ 회색 참조열 (행 단위 입력일 때) */
+  ref: "아래 ③ 유보금액 행 명세 참조",
+  title: "③ 유보금액 행 명세 (별지 서식 외 부속)",
+  columns: ["과목", "기말잔액", "처리", "③ 산입액"] as const,
+  treatmentLabels: {
+    excluded_insurance_reserve: "㉠ 뺌(보험 책임준비금 등)",
+    excluded_allowance: "㉡ 뺌(제충당금·제준비금)",
+    excluded_valued_asset: "㉢ 뺌(상증령으로 평가한 자산)",
+    included: "포함",
+  } as const,
+  /** 처리 미선택 행 — ⑧·⑫가 막으므로 계산 화면에는 나오지 않는다(엔진 방어로는 포함) */
+  untreatedLabel: "미선택(포함으로 계산)",
+  totalLabel: "기말잔액 합계",
+  excludedLabel: "③에서 뺀 유보(㉠·㉡·㉢)",
+  amountLabel: "③ 법인세법상 유보금액",
+} as const;
+
+/**
  * 나. 부채총액 ⑨~⑱ (⑮ 가산) + 보험준비금 3항목 (M-6 추가)
  *
  * 보험준비금 (§17의2 4호 단서 나·다목):
