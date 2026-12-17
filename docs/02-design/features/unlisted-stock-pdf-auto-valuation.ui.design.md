@@ -31,21 +31,24 @@
 
 ---
 
-## 2. PR-0b — 평가차액 자산 행의 「§60③·§66 평가 자산」 표시 + 정당한 사유 3-state
+## 2. PR-0b — 평가차액 자산 행의 평가 방법 + §55① 장부가액 + 정당한 사유
 
 ### 2.1 위치·순서
 `ValuationDeltaTable` **자산 행**(F-6). 엔진 순서(평가액 vs 장부 → 하한 판정 → 차액)대로 **평가액·장부 입력 직후, 차액 열 앞뒤가 아니라 행 아래 줄**에 둔다(「연결할 보유주식」 줄과 같은 형제 줄). 부채 행에는 두지 않는다(§55① 후단은 자산 평가 하한).
 
-### 2.2 행 레이아웃 (표시 ON · 평가액 < 장부 · 사유 「없음」)
+### 2.2 행 레이아웃 (평가 방법 보충적 · 평가액 < §55① 장부가액 · 사유 「없음」)
 ```
-계정과목     평가액           장부             차액    ×
+계정과목     평가액           장부(재무상태표)  차액    ×
 [건물A    ] [ 4,100,000,000] [ 4,300,000,000]  0   [×]
- (ToggleCard chip tone=amber) ☑ §60③·§66 평가 자산
+ 평가 방법 (RadioCardGroup inline)  (●) 보충적 §60③·§66  ( ) 시가  ( ) 기타
+ §55① 장부가액(취득가액 − 감가상각누계) [ 4,300,000,000 ]  [재무상태표 금액과 같음]
  정당한 사유 (RadioCardGroup inline tone=amber)
    ( ) 있음   (●) 없음
  ┌ 적용액 4,300,000,000원 — 장부가액 하한 적용(입력 평가액 4,100,000,000원) ┐  ← read-only, amber
 ```
-- 칩 라벨 「§60③·§66 평가 자산」(title), description 「평가액이 장부가액보다 작으면 정당한 사유가 있을 때만 평가액을 씁니다 (상증령 §55① 후단)」. **조문 표기는 V-8(연혁) 확인 전까지 「확인 필요」** — 문구 최종은 엔진 문서의 연혁 결정을 따른다.
+- 칩 라벨 「§60③·§66 평가 자산」(title), description 「평가액이 장부가액보다 작으면 정당한 사유가 있을 때만 평가액을 씁니다 (상증령 §55① 후단)」. **평가기준일 ≥ 2004.1.1.에만 §55① 장부가액·정당한 사유 줄을 보인다**(V-8 ✅ — 대통령령 제18177호 부칙 제2조). 그 전 평가기준일은 평가 방법이 보충적이어도 두 줄을 숨기고 하한이 없다.
+- §55① 장부가액 칸: `CurrencyInput`(정수 원, 빈 칸 시작 — 자동 채움 금지), `data-testid="delta-floor-statutory-book-{rowId}"`. 옆 버튼 「재무상태표 금액과 같음」(공용 `Button`, 런처 아님)은 **누를 때만** 행의 장부(재무상태표) 금액을 이 칸에 넣는다(onChange 경로 — `useEffect` 미러링 금지). hint: 「취득가액에서 감가상각누계액을 뺀 금액입니다(감가상각 대상이 아니면 취득가액). 재무상태표 금액이 아닙니다(대법원 2024두41069). 상각부인액이 있는 자산은 회계상·세무상 누계 중 무엇을 쓰는지 근거가 확인되지 않았습니다.」(V-11 ✅·V-14)
+- 하한 판정과 적용액은 이 칸(엔진 `bookFloor.statutoryBookAmount`) 기준이다 — 행의 장부(재무상태표) 칸이 아니다.
 - 사유 RadioCardGroup `name={`delta-floor-reason-${rowId}`}`, 옵션 `있음|없음`(value `justified|not_justified` — 엔진 `BookFloorJustification`, D-11), `testId`는 `delta-floor-reason-{rowId}-justified|not_justified`. 미선택이 초기값(자동 선택 금지).
 - 칩 `data-testid="delta-floor-marker-{rowId}"`. 새 행(`makeNewRow`) 기본 = **표시 OFF(미입력 속성)** → 기존 입력·저장값은 지금과 같게 계산(계획서 §3.6 「미입력 행 = 지금과 같게」, P-9).
 
@@ -53,13 +56,14 @@
 
 ### 2.3 표시 분기 표
 
-| 표시 | 평가액 vs 장부 | 사유 | 평가액 칸 | 적용액 줄 | 차액 열 | 확인 필요 칩 |
+| 평가 방법 | 평가액 vs §55① 장부가액 | 사유 | 평가액 칸 | 적용액 줄 | 차액 열 | 확인 필요 칩 |
 |---|---|---|---|---|---|---|
-| OFF | 무관 | (숨김) | 입력값 | 없음 | 입력 평가액 − 장부 (현행) | 없음 |
-| ON | 평가액 ≥ 장부 | 라디오 노출(「이상이면 사유와 무관하게 평가액」 caption) | 입력값 | 없음 | 평가액 − 장부 | 없음 |
-| ON | 평가액 < 장부 | 있음 | 입력값 | 없음 | 평가액 − 장부(△) | 없음 |
-| ON | 평가액 < 장부 | 없음 | 입력값 | **장부가액 하한 적용** | 0 | 없음 |
-| ON | 평가액 < 장부 | 미선택 | 입력값 | 없음 | — | rose 줄 + ⑧ 차단 문구(§5) |
+| 미지정(이전 입력)·시가·기타·평가기준일 < 2004.1.1. | 무관 | (숨김) | 입력값 | 없음 | 입력 평가액 − 장부 (현행) | 없음 |
+| 보충적 | §55① 장부가액 미입력 | 무관 | 입력값 | 없음 | — | rose 줄 + ⑧ 차단 문구(§5) |
+| 보충적 | 평가액 ≥ §55① 장부가액 | 라디오 노출(「이상이면 사유와 무관하게 평가액」 caption) | 입력값 | 없음 | 평가액 − 장부 | 없음 |
+| 보충적 | 평가액 < §55① 장부가액 | 있음 | 입력값 | 없음 | 평가액 − 장부(△) | 없음 |
+| 보충적 | 평가액 < §55① 장부가액 | 없음 | 입력값 | **장부가액 하한 적용** | 0 | 없음 |
+| 보충적 | 평가액 < §55① 장부가액 | 미선택 | 입력값 | 없음 | — | rose 줄 + ⑧ 차단 문구(§5) |
 
 - **적용액·차액·합계는 엔진 `resolveEvaluationDelta`의 행 도출값(「(엔진 문서 이름 계약 따름) 행별 적용액」)을 읽는다.** UI가 하한을 따로 계산하면 dual-truth다 — 현재 자산 행이 `evaluationAmount − bookAmount`를 직접 쓰는 부분(F-6)을 `resolved` 읽기로 바꾼다(부채 현가 행의 `derivedLiabilityAmount` 맵과 같은 모양). 입력 평가액 칸은 **고치지 않고** 그대로 둔다(저장값=사용자 입력).
 - 합계 줄(① 자산 합계·평가차액)은 이미 `resolved`라 자동으로 따라온다.
@@ -89,16 +93,16 @@
 ③ + 법인세법상 유보금액              [ 265,465,336 ]  ← 행 모드 ON이면 disabled·계산값
  ┌ ToggleCard variant=card tone=violet ─────────────────────────────┐
  │ ☑ 행 단위 입력 모드   유보금액을 제50호(을) 행(과목)별로 입력      │
- │  과목        기말잔액(△ 가능)     평가차액 등에 이미 반영?   ×    │
- │  [대손충당금][ -12,000,000 ]  (●)반영됨 ( )반영 안 됨 [×] │
- │  [재고자산 ][  80,000,000 ]  ( )반영됨 (●)반영 안 됨 [×] │
+ │  과목        기말잔액(△ 가능)   ③에서 빼는 유보인가          ×  │
+ │  [대손충당금][ -12,000,000 ] ( )㉠ (●)㉡ ( )㉢ ( )포함  [×] │
+ │  [감가상각비][  80,000,000 ] ( )㉠ ( )㉡ ( )㉢ (●)포함  [×] │
  │  [+ 유보 행 추가]                                                 │
- │  행 합계 xxx원 − 반영됨 행 xxx원 = ③ 산입액 xxx원                  │
+ │  행 합계 xxx원 − 빼는 행(㉠·㉡·㉢) xxx원 = ③ 산입액 xxx원          │
  └───────────────────────────────────────────────────────────────────┘
 ```
-- 행 = 과목(text) · 기말잔액(`CurrencyInput allowNegative hideLabel hideUnit`) · 반영 여부(`RadioCardGroup layout="inline" tone="violet"`, `반영됨|반영 안 됨`) · 삭제 ×. 행 추가 버튼은 `ValuationDeltaTable`의 행 추가 버튼 모양을 따른다(런처 아님).
+- 행 = 과목(text) · 기말잔액(`CurrencyInput allowNegative hideLabel hideUnit`) · 처리(`RadioCardGroup layout="inline" tone="violet"`, `㉠|㉡|㉢|포함` — value는 엔진 `CorpTaxReservedTreatment`, 각 옵션 `description`에 사유 전문: ㉠ 보험업법 책임준비금·비상위험준비금 부인 유보 / ㉡ 제충당금·제준비금 부인 유보 / ㉢ 상증령으로 평가한 자산의 가액에 포함된 부인 유보 / 포함 = 그 밖의 유보) · 삭제 ×. 행 추가 버튼은 `ValuationDeltaTable`의 행 추가 버튼 모양을 따른다(런처 아님).
 - 행 한도: 「(엔진 문서 이름 계약 따름) 행 최대 수」 — 초과 시 추가 버튼 disabled + `n/최대` 표시(평가차액 표 `MAX_ASSET_ROWS` 패턴).
-- 안내(`text-caption`): 「반영됨 = 이미 ② 평가차액·⑭ 퇴직급여추계액 등에 반영한 유보라 ③에서 제외합니다. **이 구분의 법령 근거는 아직 확인되지 않았습니다(확인 필요, V-4)**」 — 계획서 J-1의 「질문 문구에 그 사실을 밝힌다」 이행. 최종 문구는 V-4 결과로 갱신.
+- 안내(`text-caption`): 「㉠·㉡·㉢은 평가서 작성방법이 ③에서 빼라고 정한 유보입니다(「평가심의위원회 운영 규정」 별지 제4호 서식 부표3 작성방법 3). 평가차액 행으로 다시 평가한 자산·예금의 유보는 ㉢입니다. 퇴직연금부담금처럼 ㉠~㉢에 이름이 없는 과목은 근거가 확인되지 않았습니다.」(V-4 ✅·잔여)
 - 합계 줄은 세 숫자를 분리해 보인다(행 합계 / 제외 / ③ 산입액) — 이 값들은 엔진 도출값(「(엔진 문서 이름 계약 따름) ③ 행 도출 결과」)을 읽고 UI가 합산 술어를 복제하지 않는다.
 - 엔진 `warnings`와 ③ 산입액 표시는 `useMemo(withResolvedEvaluationDelta …)` 경로 옆에서 같은 도출 함수로 미리보기 ⑧소계에 반영한다(`effectiveRaw` 확장 — 미리보기와 엔진 불일치 방지).
 
@@ -195,13 +199,15 @@ app/tools/stock-valuation/page.tsx        (server — "use client" 제거, metad
 
 | J·F | 위젯 | 옵션 (확정 답만 — D-11) |
 |---|---|---|
-| J-1 행별 | `RadioCardGroup inline` | 반영됨 · 반영 안 됨 (+ 근거 미확인 고지 V-4) |
-| J-2 행별 | 〃 | 있음 · 없음 |
+| J-1 행별 | `RadioCardGroup inline` | ㉠ · ㉡ · ㉢ · 포함 (§3.2와 같은 위젯) |
+| J-2 행별 | `CurrencyInput` + 〃 | (a) §55① 장부가액 금액(「재무상태표 금액과 같음」 버튼) · (b) 있음 · 없음 — 평가기준일 ≥ 2004.1.1.만 |
 | J-3 종목별 | `RadioCardGroup stack` | 시가(금액) · 이동평균법 취득가액(금액) · 보충적 |
-| J-4 항목별 | `stack` | ⑩ 벌금·과태료·가산금 / ⑪ 의무 아닌 공과금 / ⑫ §21의2·§27 / ⑬ 징수불이행 세액 / 차감 대상 아님 |
+| J-4 항목별 | `stack` | ⑩ 벌금·과료·과태료·가산금·강제징수비 / ⑪ 의무 아닌 공과금 / ⑫ §21의2·§27 / ⑬ 징수불이행 세액 본세 / ⑬ 관련 가산세(0이 아니면 종목 생성 불가 — V-16) / 차감 대상 아님 — 패널 머리 caption: 「그 해 법인세 가산세는 법인세액(⑧)에 이미 들어 있어 여기서 다시 빼지 않습니다」 |
 | J-5 | `inline` | 확정분 · 아님 |
 | J-6 | `CurrencyInput`(없으면 0 입력) | 금액 |
-| J-7·J-8·J-9·J-10·J-11 | `inline` 있음·없음 + 「있음」이면 `CurrencyInput`(금액) | 있음 / 없음 |
+| J-7·J-8·J-9·J-10·J-11(a)(b)·J-15 | `inline` 있음·없음 + 「있음」이면 `CurrencyInput`(금액) | 있음 / 없음 |
+| J-13 행별 | `inline` | §25 손금불산입(처분 오기) · §25 밖 조정 |
+| J-14 연도별 | `CurrencyInput` | 이월결손금 공제 전 소득 기준 법인세액 — hint: 「서식 08·09는 이월결손금 때문에 0으로 적혀 있을 수 있어 자동 계산하지 않습니다」 |
 | J-12 | §4.7 | 추출 오류 / 원본 오기 |
 | F-1 | `CurrencyInput`(주식수) | 숫자 |
 | F-2·F-4·F-5 | `inline` | 해당 / 해당 안 함 (F-4는 계산한 비율 참고 caption) |
@@ -263,8 +269,8 @@ app/tools/stock-valuation/page.tsx        (server — "use client" 제거, metad
 | ⑫ Zod(참고) | `evaluationDeltaRowSchema` 속성 선언(미선언 시 침묵 strip, F-14) | `netAssetValueRaw` 행 배열 선언 + `accountName.min(1)`(⑧ 짝) | 해당 없음 |
 
 **⑧ 문구 초안** (엔진 문서가 확정하면 조정 — UI가 먼저 보여 줘야 하는 것들):
-- PR-0b: 「비상장주식 "{종목}" — 평가차액 자산 "{과목}"은 평가액이 장부가액보다 작아 정당한 사유 여부(있음·없음)를 선택해야 합니다.」
-- PR-0c: 「비상장주식 "{종목}" — 유보금액 행 "{과목}"의 반영 여부(반영됨·반영 안 됨)를 선택해야 합니다.」 / 「… 유보금액 행의 과목을 입력해야 합니다.」 / 「… 유보금액 행은 최대 {n}개까지 입력할 수 있습니다.」
+- PR-0b: 「비상장주식 "{종목}" — 평가차액 자산 "{과목}"은 평가액이 장부가액보다 작아 정당한 사유 여부(있음·없음)를 선택해야 합니다.」 / 「… 평가차액 자산 "{과목}"의 §55① 장부가액(취득가액 − 감가상각누계)을 입력해야 합니다.」
+- PR-0c: 「비상장주식 "{종목}" — 유보금액 행 "{과목}"의 처리(㉠·㉡·㉢·포함)를 선택해야 합니다.」 / 「… 유보금액 행의 과목을 입력해야 합니다.」 / 「… 유보금액 행은 최대 {n}개까지 입력할 수 있습니다.」
 - 3중 패턴: UI display fallback 없음(미선택=차단)이라 API·validate 모두 「미선택=차단」으로 동일해야 한다.
 
 ---
@@ -282,7 +288,7 @@ app/tools/stock-valuation/page.tsx        (server — "use client" 제거, metad
 | placeholder | 숫자 예시 없음. 형식 설명은 `FieldCard hint`. 기존 `placeholder="상증법"`·`"0"` 같은 줄은 건드리지 않되 새 칸에는 쓰지 않는다 |
 | useEffect 미러링 | 없음 — ③ 모드·선택 상태는 파생/핸들러, 컨트롤러는 시작 핸들러, provenance는 렌더 파생. `useEffect`는 언마운트 abort·객체 URL 해제 cleanup에만 |
 | 포커스 시 전체 선택 | `SelectOnFocusProvider`가 `app/layout.tsx`에 전역 적용(확인함) — 개별 `onFocus` 추가 안 함 |
-| 결과 산식 | 한국어 풀어쓰기(「행 합계 − 반영됨 행 = ③ 산입액」). 변수 약어·`floor()` 노출 없음 |
+| 결과 산식 | 한국어 풀어쓰기(「행 합계 − 빼는 행(㉠·㉡·㉢) = ③ 산입액」). 변수 약어·`floor()` 노출 없음 |
 | 법령 | 조문 상수 문자열 리터럴 금지 → 새 조문 인용은 엔진 문서의 `legal-codes` 상수를 쓰고 `manifest/additions-*.ts` 등록은 엔진 소관 |
 | Date | 클라이언트에서 `new Date(x)` 직접 호출 금지 — 병합 함수가 `lib/api/date-coerce.ts`(`toDate`/`toOptionalDate`)·UTC 달력으로 변환 |
 | 800줄 | `ValuationDeltaTable` ≈630 · `NetAssetCalculationTable` ≈475 · Dialog 파일군 각 ≤300 · `UnlistedStockV2Card` 497+소량 · 별지 PDF 766 → 고치면 분리 |
@@ -311,10 +317,10 @@ app/tools/stock-valuation/page.tsx        (server — "use client" 제거, metad
 | # | UI가 필요로 하는 것 | 엔진 이름(엔진 문서 §1) |
 |---|---|---|
 | E-1 | §60③·§66 평가 자산 표시 | `EvaluationDeltaRow.bookFloor?: BookFloorSpec` — 있으면 ON |
-| E-2 | 정당한 사유 2값 | `BookFloorJustification` = `"justified" \| "not_justified"` · 미선택 = `justification` 없음(⑧ 차단) |
+| E-2 | §55① 장부가액 · 정당한 사유 2값 | `BookFloorSpec.statutoryBookAmount?: number` · `BookFloorJustification` = `"justified" \| "not_justified"` · 미입력·미선택 = ⑧ 차단 |
 | E-3 | 행별 적용액·하한 적용 여부 | `resolveEvaluationDelta().assetRows: EvaluationDeltaResultRow[]`(`bookFloorApplied`·`enteredEvaluationAmount`) |
 | E-4 | 자산 행 한도 | 기존 `MAX_ASSET_ROWS` 유지 |
-| E-5 | ③ 행 배열 | `netAssetValueRaw.corpTaxReservedRows?: CorpTaxReservedRow[]`(`rowId`·`accountName`·`endingBalance`·`reflection?: "reflected" \| "not_reflected"`) |
+| E-5 | ③ 행 배열 | `netAssetValueRaw.corpTaxReservedRows?: CorpTaxReservedRow[]`(`rowId`·`accountName`·`endingBalance`·`treatment?: CorpTaxReservedTreatment` — ㉠/㉡/㉢/포함 4값) |
 | E-6 | ③ 행 도출 결과 | `resolveCorpTaxReserved(raw)` → `{ amount; source; rows[].counted }` · 미리보기는 `withResolvedCorpTaxReserved` |
 | E-7 | ③ 행 최대 수 | `CORP_TAX_RESERVED_ROWS_MAX = 50` |
 | E-8 | 별지 부속 명세·각주 라벨 | `besshi-form-constants.ts`에 UI가 추가(소유 = UI) |
@@ -350,3 +356,4 @@ app/tools/stock-valuation/page.tsx        (server — "use client" 제거, metad
 - Q-UI-3(문서 단위 재시도) → v1 범위 밖(계획서 §7). Q-UI-5(③ 행 폐기 이월) → 평가차액 표 선례(총액 이월 + 확인 Dialog 고지)로 확정.
 - **사용자 결정 대기**: Q-UI-4 → 계획서 **Q-6**, Q-UI-1 → 계획서 **Q-7**.
 - **D-11(2026-12-17)**: 「모름」 선택지 삭제 — C-4(J-3 필수)·C-5·Q-UI-1은 소멸. 모든 질문은 확정 답만, 미답이면 종목을 만들지 않는다.
+- **4회차 법령 확인(2026-12-17, 계획 §8)**: §2 §55① 장부가액 칸·2004.1.1. 노출 게이트 · §3 처리 4값(㉠/㉡/㉢/포함, 근거 문구 확정) · §4.6 J-2(a)·J-4 가산세·J-13~J-15 반영.
