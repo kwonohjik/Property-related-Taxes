@@ -4,7 +4,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { mapFiscalYears } from "@/lib/unlisted-stock-ai/map-fiscal-years";
-import type { FyAmountField } from "@/lib/unlisted-stock-ai/mapping-dictionary";
+import { needsJ4, type FyAmountField } from "@/lib/unlisted-stock-ai/mapping-dictionary";
 import type { PendingItem } from "@/lib/unlisted-stock-ai/pending";
 import { caseKIncomeBundle, a, form3, form15 } from "./_case-k-income.fixture";
 import { caseK } from "@/__tests__/tax-engine/_helpers/unlisted-case-k.fixture";
@@ -58,15 +58,24 @@ describe("MF-1 사례 K — 기계 매핑 + 교재가 고른 답 = 해답 칸값
     expect(m.years[0]!.sources.subAdditionalTaxes!.every((s) => s.docKey.startsWith("misc_notes"))).toBe(true);
   });
 
-  it("인쇄 오기 「18,7263,640」 행 — 금액 null로 질문(값을 조용히 쓰지 않는다)", () => {
-    const p = byAccount(m.pending, "2023-12-31", "J-4", "퇴직급여충당부채");
-    expect(p).toMatchObject({ amount: null, quote: "18,7263,640" });
+  it("D-18 — J-4는 문서로 답이 정해지지 않는 행만: 손금산입 측·유보 일시적 차이 과목은 묻지 않는다 (사례 K 42 → 6건)", () => {
+    expect(m.pending.filter((p) => p.code === "J-4").map((p) => `${p.fiscalYearEnd?.slice(0, 4)} ${p.account} ${p.disposition}`)).toEqual([
+      "2024 잡손실 기타사외유출",
+      "2024 연차수당 기타사외유출",
+      "2023 잡손실 기타사외유출",
+      "2023 재고자산평가충당금 기타사외유출",
+      "2022 세금과공과금 기타사외유출",
+      "2022 잡손실 기타사외유출",
+    ]);
   });
 
-  it("연도마다 J-9·J-10·J-15 질문", () => {
-    for (const end of ["2024-12-31", "2023-12-31", "2022-12-31"]) {
-      expect(m.pending.filter((p) => p.fiscalYearEnd === end && ["J-9", "J-10", "J-15"].includes(p.code)).map((p) => p.code)).toEqual(["J-9", "J-10", "J-15"]);
-    }
+  it("D-18 — 서식으로 판정할 수 없는 J-9·J-10·J-15는 전체 1회(하단 묶음) · J-9에 손금산입 감가상각 행을 참고로", () => {
+    const outside = m.pending.filter((p) => p.outsideDocuments);
+    expect(outside.map((p) => p.code)).toEqual(["J-9", "J-10", "J-15"]);
+    expect(outside.every((p) => p.fiscalYearEnd === undefined)).toBe(true);
+    expect(outside[0].related).toEqual([
+      { label: "2024-12-31 감가상각비", amount: 122_030_499 },
+    ]);
   });
 });
 
@@ -116,3 +125,17 @@ describe("MF-2 분기", () => {
     expect(m.pending.find((p) => p.code === "J-4")).toMatchObject({ field: "subExcessiveExpenses", amount: 30 });
   });
 });
+
+describe("MF-3 needsJ4 (D-18)", () => {
+  it.each([
+    ["deduction", "잡손실", "기타사외유출", false],
+    ["addback", "감가상각비", "유보", false],
+    ["addback", "대손충당금", "△유보", false],
+    ["addback", "재고자산평가충당금", "기타사외유출", true],
+    ["addback", "가지급금인정이자", "유보", true],
+    ["addback", "잡손실", "기타사외유출", true],
+  ] as const)("%s %s %s → %s", (side, account, disposition, expected) => {
+    expect(needsJ4(side, account, disposition)).toBe(expected);
+  });
+});
+

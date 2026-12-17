@@ -74,4 +74,6 @@ export type PendingItem = {
   related?: { label: string; amount: number }[];
   /** 문서에 적힌 날짜·비율 등 참고 문자열 */
   note?: string;
+  /** 업로드 서식으로 판정할 수 없는 사항 — 질문 표 맨 아래 묶음에서 전체 1회 묻는다(D-18) */
+  outsideDocuments?: true;
 };
