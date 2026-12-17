@@ -12,7 +12,7 @@ import { addHeir, fillDateAndVerify, nextSteps } from "./_helpers/tax-flow";
  *
  * 비교평가 숫자는 기존 교재 사례(inheritance-unlisted-similar-listed-textbook.spec.ts)의 F·I·J·K를 A·B·D·E에 대응시켜 재사용한다.
  *   A=F(종가 1,957 · 경상이익 296 · 순자산 7,506)  B=I(725·309·2,881)  D=J(6,244·3,628·23,057)  E=K(650·182·987)
- *   평가대상 1주당 경상이익 4,205 · 순자산 28,832 → 비율 10.06·12.17·1.20·25.55, 합계 52,609 · 평균 13,152
+ *   평가대상 1주당 경상이익 4,205 · 순자산 28,832 → 비율 10.06·12.17·1.20·25.55, 합계 52,609 · 평균 13,150
  *   최소 평가액 28,832 × 80% = 23,065 → 비교평가액 23,065
  * 선정된 법인은 자본이익률 내림차순(B .10 → A .08 → D .05 → E .03)으로 비교평가표에 나온다.
  *
@@ -117,7 +117,7 @@ test("유형 ⓐ — 후보 6개 중 A·B·D·E 자동 선정 → 비교평가�
     await expect(page.getByTestId(`similar-listed-value-${i}`)).toHaveText(value);
   }
   await expect(page.getByTestId("similar-listed-sum")).toHaveText("52,609");
-  await expect(page.getByTestId("similar-listed-average")).toHaveText("13,152");
+  await expect(page.getByTestId("similar-listed-average")).toHaveText("13,150");
   await expect(page.getByTestId("similar-listed-minimum")).toHaveText("23,065");
   await expect(page.getByTestId("similar-listed-comparison-value")).toHaveText("23,065");
 });

@@ -255,7 +255,7 @@ describe("결과 표 — 유형 ⓐ", () => {
     // 선정된 법인은 자본이익률 내림차순 B A D E (비교평가표)
     expect([0, 1, 2, 3].map((i) => text(`similar-listed-ratio-${i}`))).toEqual(["12.17", "10.06", "1.20", "25.55"]);
     expect(text("similar-listed-sum")).toBe("52,609");
-    expect(text("similar-listed-average")).toBe("13,152");
+    expect(text("similar-listed-average")).toBe("13,150");
     expect(text("similar-listed-comparison-value")).toBe("23,065");
     expect(screen.queryByTestId("similar-listed-sel-blocked")).toBeNull();
   });

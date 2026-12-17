@@ -209,7 +209,7 @@ blocked일 때도 `verdicts`가 있으면 선정표는 **그대로 그린다**(`
 - 교재 유형 ⓐ(Plan §3): 평가대상 자본이익률 0.06 → 자산총계 1,000,000,000 · 매출액 2,000,000,000 · 당기순이익 60,000,000 · 월수 12 · 업종코드 6곳 모두 같은 5자리.
 - 후보 6개(모두 일반기준 ON·제외 OFF·자산총계·매출액은 평가대상의 5배 이하): C .11 · B .10 · A .08 · D .05 · E .03 · F .02.
 - 선정될 4개(A·B·D·E)에 **기존 교재 사례 숫자**를 매핑 → 기대 결과를 새로 계산하지 않고 재사용: A=F(1,957/296/7,506), B=I(725/309/2,881), D=J(6,244/3,628/23,057), E=K(650/182/987) (종가평균/1주당 경상이익/1주당 순자산가액). C·F는 임의 양수(종가평균 비움 — 탈락이라 필수 아님을 확인).
-- 단언: `similar-listed-sel-level`=세세분류 · 행 결과 `상위 선정`(A·B)·`하위 선정`(D·E)·C·F `상·하위 2위 밖` · 비교평가표 `similar-listed-row-*` 4행의 비율 10.06·12.17·1.20·25.55, 합계 52,609 · 평균 13,152 · 최소 평가액 23,065 · 비교평가액 23,065(`similar-listed-sum/average/minimum/comparison-value`).
+- 단언: `similar-listed-sel-level`=세세분류 · 행 결과 `상위 선정`(A·B)·`하위 선정`(D·E)·C·F `상·하위 2위 밖` · 비교평가표 `similar-listed-row-*` 4행의 비율 10.06·12.17·1.20·25.55, 합계 52,609 · 평균 13,150 · 최소 평가액 23,065 · 비교평가액 23,065(`similar-listed-sum/average/minimum/comparison-value`).
 - ※ 위 기대값은 **A·B·D·E를 교재 F·I·J·K 값으로 넣었을 때** 기존 anchor(`similar-listed-comparison.anchor.test.ts`)와 같은 입력이 되므로 성립한다. 엔진 Pre-Do anchor 실측 전 확정 아님.
 - 추가 E2E 2건: ① 동률(B와 같은 .10 후보 추가) → `similar-listed-sel-blocked`(`data-reason=tie_at_boundary`)·비교평가표 없음·계산 차단 ② 모드 전환 Dialog(취소 시 입력 유지). 음수 자본이익률은 컴포넌트 테스트로만(E2E 생략).
 - `fillCurrency`는 `getByLabel(label,{exact:true})`를 쓰므로 위 aria-label이 후보마다 유일해야 한다(`후보 {n} …` 접두 필수).

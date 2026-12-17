@@ -4,7 +4,7 @@
  * SimilarListedComparisonResultTable — 유사상장법인 주가 비교평가액 계산 표 (별지 제4호 서식 3·4번 재현)
  *
  * 법인별: 2개월간 종가평균액 · 1주당 경상이익 · 1주당 순자산가액 · 비교평가비율 · 비교평가액(종가평균 × 비율)
- * 하단: 합계 · 평균(원 미만 절사) · 최소 평가액(순자산가치 × 80%) · 비교평가액(큰 금액) · 최대주주 할증평가액
+ * 하단: 합계 · 평균(원 단위 이하 절사) · 최소 평가액(순자산가치 × 80%) · 비교평가액(큰 금액) · 최대주주 할증평가액
  */
 
 import type { EvaluationCommitteeResult } from "@/lib/tax-engine/property-valuation/evaluation-committee-section-54-6";
@@ -54,7 +54,7 @@ export function SimilarListedComparisonResultTable({
               <td className={NUM} data-testid="similar-listed-sum">{fmt(result.sum)}</td>
             </tr>
             <tr className="border-t border-emerald-100 font-semibold">
-              <td className="px-2 py-1" colSpan={5}>평균값 (합계를 유사상장법인 수 {result.rows.length}로 나눈 값, 원 미만 절사)</td>
+              <td className="px-2 py-1" colSpan={5}>평균값 (합계를 유사상장법인 수 {result.rows.length}로 나눈 값, 원 단위 이하 절사)</td>
               <td className={NUM} data-testid="similar-listed-average">{fmt(result.average)}</td>
             </tr>
           </tbody>

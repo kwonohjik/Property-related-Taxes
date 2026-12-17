@@ -9,7 +9,7 @@ import { addHeir, fillDateAndVerify, nextSteps } from "./_helpers/tax-flow";
  * 교재 자료: 평가기준일 2022.2.1. · 발행주식 600,000주 · 순자산가액 17,299,200,000원(1주당 28,832원)
  *   평가대상 1주당 경상이익 4,205 · 1주당 순자산가액 28,832
  *   F 1,957/296/7,506 · I 725/309/2,881 · J 6,244/3,628/23,057 · K 650/182/987
- * 교재 해답: 비율 10.06·12.17·1.20·25.55 → 19,687·8,823·7,492·16,607 · 합계 52,609 · 평균 13,152
+ * 교재 해답: 비율 10.06·12.17·1.20·25.55 → 19,687·8,823·7,492·16,607 · 합계 52,609 · 평균 13,150
  *   최소 평가액 28,832 × 80% = 23,065 → 비교평가액 23,065
  *   (교재 4) 제목의 「23,832원」은 본문 ③ 23,065원의 오기)
  *
@@ -30,7 +30,7 @@ const COMPANIES: Array<[string, string, string, string]> = [
   ["K", "650", "182", "987"],
 ];
 
-test("교재 유사상장법인 비교평가 — 평균 13,152 · 최소 평가액 23,065 → 비교평가액 23,065", async ({ page }) => {
+test("교재 유사상장법인 비교평가 — 평균 13,150 · 최소 평가액 23,065 → 비교평가액 23,065", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/calc/inheritance-tax");
   await fillDateAndVerify(page, { year: "2022", month: "2", day: "1" });
@@ -81,7 +81,7 @@ test("교재 유사상장법인 비교평가 — 평균 13,152 · 최소 평가�
     await expect(page.getByTestId(`similar-listed-value-${i}`)).toHaveText(value);
   }
   await expect(page.getByTestId("similar-listed-sum")).toHaveText("52,609");
-  await expect(page.getByTestId("similar-listed-average")).toHaveText("13,152");
+  await expect(page.getByTestId("similar-listed-average")).toHaveText("13,150");
   await expect(page.getByTestId("similar-listed-minimum")).toHaveText("23,065");
   await expect(page.getByTestId("similar-listed-comparison-value")).toHaveText("23,065");
   await expect(table).toContainText("1주당 순자산가치 28,832원 × 80%");
