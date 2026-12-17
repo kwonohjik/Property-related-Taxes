@@ -5,7 +5,7 @@
  * 후보: 생애최초(§36의3) · 자경농지(§6) · 출산·양육(§36의5) · 전세사기피해자(§36의4) · 민간임대사업자(§31·§31의3).
  * 선택 뒤 감면받은 취득세의 부가세(지방교육세 감면·감면분 농특세·6호 농특세 재산정)까지 계산한다.
  */
-import { ACQUISITION, ACQUISITION_CONST, ACQUISITION_RENTAL } from "./legal-codes";
+import { ACQUISITION, ACQUISITION_CONST, ACQUISITION_RENTAL, ACQUISITION_REPLACEMENT } from "./legal-codes";
 import { calcFirstHomeReductionAmount } from "./acquisition-first-home-era";
 import { collectFixedDeductionCandidates } from "./acquisition-fixed-deduction-reductions";
 import { computeReductionSurtax } from "./acquisition-reduction-surtax";
@@ -14,7 +14,10 @@ import type { AdditionalTaxResult } from "./acquisition-tax-rate";
 import type { assessSelfCultivationReduction } from "./acquisition-self-cultivation-reduction";
 import type { ExtendedSurchargeDecision } from "./acquisition-surcharge";
 import { assessPrivateRentalReduction } from "./acquisition-private-rental-reduction";
+import { assessReplacementReduction } from "./acquisition-replacement-reduction";
+import type { ReplacementRecalc } from "./acquisition-replacement-reduction";
 import type { PrivateRentalDetail } from "./types/acquisition-rental.types";
+import type { ReplacementDetail } from "./types/acquisition-replacement.types";
 import type { AcquisitionReductionType, AcquisitionTaxInput } from "./types/acquisition.types";
 
 export interface ReductionCandidate {
@@ -30,6 +33,8 @@ export interface ReductionCandidate {
   eligibleAreaShare?: { eligibleArea: number; totalArea: number };
   /** 출산·양육·전세사기 정액 한도 — 6호 농특세 재산정 */
   fixedDeductionCap?: number;
+  /** 토지수용 대체취득 — 초과액으로 다시 계산한 지방교육세·6호 감면(감면율 없음) */
+  replacementSurtax?: { localEducationTaxReduction: number; ruralSpecialTaxReduction: number; isRepurchase: boolean };
 }
 
 export interface ReductionSelection {
@@ -42,6 +47,8 @@ export interface ReductionSelection {
   legalBasis: string[];
   /** 민간임대사업자 판정 — 토글을 켠 경우만 */
   privateRentalDetail?: PrivateRentalDetail;
+  /** 토지수용 대체취득 판정 — 토글을 켠 경우만 */
+  replacementDetail?: ReplacementDetail;
 }
 
 export function selectAcquisitionReduction(args: {
@@ -62,6 +69,10 @@ export function selectAcquisitionReduction(args: {
   additional: AdditionalTaxResult;
   ruralSpecialTax: number;
   totalTax: number;
+  /** 토지수용 대체취득 — 초과액 세액·부가세 재계산(중과·세율 맥락은 호출부가 닫는다) · 적용 세율 · §13의2 등 중과 여부 */
+  replacementRecalc: ReplacementRecalc;
+  appliedRate: number;
+  isAnySurcharged: boolean;
 }): ReductionSelection {
   const { input, effectiveInput, taxBase, acquisitionTax, firstHomeInfo, selfCultivResult, additional, ruralSpecialTax } = args;
   const warnings: string[] = [];
@@ -154,6 +165,38 @@ export function selectAcquisitionReduction(args: {
     }
   }
 
+  // 후보 6: 토지수용 등 대체취득(지특법 §73) — 동액이면 나중에 push한 후보가 이긴다(`>=`)
+  let replacementDetail: ReplacementDetail | undefined;
+  if (input.isReplacementReduction) {
+    replacementDetail = assessReplacementReduction({
+      input,
+      propertyType: effectiveInput.propertyType,
+      acquisitionCause: effectiveInput.acquisitionCause,
+      acquisitionDate: args.acquisitionDate,
+      taxBase,
+      acquisitionTax,
+      appliedRate: args.appliedRate,
+      additional,
+      ruralSpecialTax,
+      recalc: args.replacementRecalc,
+      isSurcharged: args.isAnySurcharged,
+    });
+    warnings.push(...replacementDetail.warnings, ...replacementDetail.ineligibleReasons.map((r) => `토지수용 대체취득 감면 불성립 — ${r}`));
+    if (replacementDetail.isEligible) {
+      reductionCandidates.push({
+        amount: replacementDetail.amount,
+        type: "replacement",
+        legalBasis: replacementDetail.path === "repurchase" ? ACQUISITION_REPLACEMENT.SECTION_73_3 : ACQUISITION_REPLACEMENT.SECTION_73,
+        label: "토지수용 대체취득 감면",
+        formula: replacementDetail.formula,
+        replacementSurtax: {
+          localEducationTaxReduction: replacementDetail.localEducationTaxReduction,
+          ruralSpecialTaxReduction: replacementDetail.ruralSpecialTaxReduction,
+          isRepurchase: replacementDetail.path === "repurchase",
+        },
+      });
+    }
+  }
 
   // 감면되는 세액이 큰 1건 선택 (지방세특례제한법 §180)
   const bestReduction = reductionCandidates.reduce(
@@ -170,6 +213,7 @@ export function selectAcquisitionReduction(args: {
     reductionRate: bestReduction.reductionRate,
     eligibleAreaShare: bestReduction.eligibleAreaShare,
     fixedDeductionCap: bestReduction.fixedDeductionCap,
+    replacementSurtax: bestReduction.replacementSurtax,
     localEducationTax: additional.localEducationTax,
     propertyType: input.propertyType,
     areaSqm: input.areaSqm,
@@ -183,6 +227,7 @@ export function selectAcquisitionReduction(args: {
   warnings.push(...reductionSurtax.warnings);
   if (reductionType) legalBasis.push(...reductionSurtax.legalBasis);
   if (reductionType === "private_rental" && privateRentalDetail) legalBasis.push(...privateRentalDetail.legalBasis);
+  if (reductionType === "replacement" && replacementDetail) legalBasis.push(...replacementDetail.legalBasis);
   const totalTaxAfterReduction = Math.max(
     0,
     args.totalTax - reductionAmount - reductionSurtax.localEducationTaxReduction - reductionSurtax.ruralSpecialTaxReduction
@@ -190,5 +235,5 @@ export function selectAcquisitionReduction(args: {
   );
 
 
-  return { reductionAmount, reductionType, bestReduction, reductionSurtax, totalTaxAfterReduction, warnings, legalBasis, privateRentalDetail };
+  return { reductionAmount, reductionType, bestReduction, reductionSurtax, totalTaxAfterReduction, warnings, legalBasis, privateRentalDetail, replacementDetail };
 }

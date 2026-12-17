@@ -424,6 +424,26 @@ export const acquisitionTaxInputSchema = z.object({
   rentalInHousingTradeReportArea: z.boolean().optional(),
   minTaxSameOwnerPriorTax: z.number().nonnegative().optional(),
 
+  // ─── 토지수용 등 대체취득 감면 (지특법 §73 — 계획 acquisition-replacement-73) ───
+  // 필수값 미입력은 엔진이 감면 불성립 + 「…입력 필요」 사유로 처리한다(차단은 화면 ⑧ 몫)
+  isReplacementReduction: z.boolean().optional(),
+  replacementPath: z.enum(["replacement", "repurchase"]).optional(),
+  replacementStartKind: z.enum(["project_notice", "negotiated_contract"]).optional(),
+  replacementStartDate: dateStrOrEmpty,
+  replacementCompensationTotal: z.number().nonnegative().optional(),
+  replacementCompensationUsed: z.number().nonnegative().optional(),
+  replacementBasisKind: z.enum(["last_payment", "operator_reason", "land_compensation", "bond_maturity"]).optional(),
+  replacementBasisDate: dateStrOrEmpty,
+  replacementContractDate: dateStrOrEmpty,
+  replacementIsPresale: z.boolean().optional(),
+  replacementPresaleDate: dateStrOrEmpty,
+  replacementRegion: z.enum(["same_sido", "adjacent_sigungu", "adjacent_sido", "other"]).optional(),
+  replacementInDesignatedArea: z.boolean().optional(),
+  replacementIsSelfFarmer: z.boolean().optional(),
+  replacementAbsentee: z.enum(["yes", "no"]).optional(),
+  replacementPriceProven: z.boolean().optional(),
+  replacementOldStandardValue: z.number().nonnegative().optional(),
+
   // ─── [P4] 부가세 정밀화 ───
   isRuralRegion: z.boolean().optional(),
   isSmallHouseFirstHome: z.boolean().optional(),
