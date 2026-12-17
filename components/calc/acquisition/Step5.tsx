@@ -8,8 +8,7 @@ import { TaxHelp } from "@/components/calc/inputs/TaxHelp";
 import { formAcquisitionDate } from "@/lib/calc/acquisition-form-date";
 import { resolveFirstHomeRegime } from "@/lib/tax-engine/acquisition-first-home-era";
 import { isFirstHomeSmallTierInForce } from "@/lib/tax-engine/acquisition-first-home-era";
-import { localTodayAsUtc } from "@/lib/tax-engine/utc-date";
-import { format } from "@/lib/tax-engine/utc-date";
+import { acquisitionTimingToday } from "@/lib/tax-engine/acquisition-timing";
 import { ACQUISITION } from "@/lib/tax-engine/legal-codes";
 import { SELF_CULTIVATION_LAND_KIND_LABEL } from "@/lib/tax-engine/acquisition-self-cultivation-reduction";
 import { Step5BirthJeonse } from "./Step5BirthJeonse";
@@ -57,7 +56,7 @@ export function Step5({
   // 지특법 §36의3 연혁 구간 — 엔진 단일 소스(`acquisition-first-home-era.ts`)에 화면 취득일을 넣는다.
   // 날짜 칸이 비면 엔진은 오늘을 쓴다.
   const firstHomeRegime = useMemo(
-    () => resolveFirstHomeRegime(formAcquisitionDate(form) ?? format(localTodayAsUtc(), "yyyy-MM-dd")),
+    () => resolveFirstHomeRegime(formAcquisitionDate(form) ?? acquisitionTimingToday()),
     [form],
   );
   const smallTierInForce = isFirstHomeSmallTierInForce(firstHomeRegime);

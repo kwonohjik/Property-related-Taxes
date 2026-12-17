@@ -6,6 +6,8 @@ import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { INITIAL_FORM, type FormState } from "@/components/calc/acquisition/shared";
 import { replacementFieldFlags } from "@/lib/calc/acquisition-replacement-fields";
 import { urbanRedevFieldFlags } from "@/lib/calc/acquisition-urban-redev-fields";
+import { rentalFieldFlags } from "@/lib/calc/acquisition-rental-fields";
+import { readFileSync } from "node:fs";
 import { determineAcquisitionTiming } from "@/lib/tax-engine/acquisition-timing";
 
 const form: FormState = {
@@ -37,5 +39,24 @@ describe("빈 취득일 — 화면과 엔진이 같은 날(UTC)을 쓴다", () =
   });
   it("§74 화면 판정일 = 엔진", () => {
     expect(urbanRedevFieldFlags(form).acquisitionDate).toBe("2025-06-09");
+  });
+  it("§31의3 민간임대 화면 판정일 = 엔진", () => {
+    expect(rentalFieldFlags(form).acquisitionDate).toBe("2025-06-09");
+  });
+});
+
+// 생애최초 연혁(Step5)·출산양육 연혁(Step5BirthJeonse)·소형주택 요건(validate)도 빈 취득일에 엔진 오늘을 쓴다 —
+// 로컬 날짜 헬퍼로 되돌아가면 KST 새벽에 하루 어긋난다
+describe("빈 취득일 대체값 — 취득세 화면은 엔진 오늘 헬퍼만 쓴다", () => {
+  const files = [
+    "lib/calc/acquisition-rental-fields.ts",
+    "lib/calc/acquisition-tax-validate.ts",
+    "components/calc/acquisition/Step5.tsx",
+    "components/calc/acquisition/Step5BirthJeonse.tsx",
+  ];
+  it.each(files)("%s — localTodayAsUtc 없음 · acquisitionTimingToday 사용", (f) => {
+    const src = readFileSync(f, "utf8");
+    expect(src).not.toMatch(/localTodayAsUtc/);
+    expect(src).toMatch(/acquisitionTimingToday\(\)/);
   });
 });

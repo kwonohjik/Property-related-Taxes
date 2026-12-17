@@ -12,8 +12,7 @@ import type { FormState } from "@/components/calc/acquisition/shared";
 import { resolveRentalRegime } from "@/lib/tax-engine/acquisition-private-rental-era";
 import type { RentalRegime } from "@/lib/tax-engine/acquisition-private-rental-era";
 import type { RentalReductionPath, RentalUnitKind } from "@/lib/tax-engine/types/acquisition-rental.types";
-import { format } from "@/lib/tax-engine/utc-date";
-import { localTodayAsUtc } from "@/lib/tax-engine/utc-date";
+import { acquisitionTimingToday } from "@/lib/tax-engine/acquisition-timing";
 
 export interface RentalFieldFlags {
   path: RentalReductionPath | undefined;
@@ -38,7 +37,7 @@ export interface RentalFieldFlags {
 export function rentalFieldFlags(form: FormState): RentalFieldFlags {
   const path = rentalReductionPath(form);
   const kind = resolveRentalUnitKind(form);
-  const acquisitionDate = formAcquisitionDateAnyProperty(form) ?? format(localTodayAsUtc(), "yyyy-MM-dd");
+  const acquisitionDate = formAcquisitionDateAnyProperty(form) ?? acquisitionTimingToday();
   const regime = resolveRentalRegime(acquisitionDate);
   const parsed = parseFloat(form.areaSqm);
   const area = Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
