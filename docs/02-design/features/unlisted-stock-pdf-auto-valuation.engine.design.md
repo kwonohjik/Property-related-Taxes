@@ -381,7 +381,7 @@ corpTaxReservedRows?: import("@/lib/tax-engine/property-valuation/corp-tax-reser
 | | `__tests__/lib/unlisted-stock-ai/proxy-matcher.test.ts` · boundary 목록 추가(§8.2) | |
 | PR-3 | `__tests__/lib/unlisted-stock-ai/{mapping,questions}.test.ts` · `mapping-case-k.anchor.test.ts` | 서식 칸값 → 매핑 → 칸별 anchor(§2 #7·8·10) · 답 → 조각 표(§7.7) 전 행 · 미답 1건이면 `blocked` |
 | PR-4 | `e2e/tools-stock-valuation-pdf-ai.spec.ts` + `e2e/_helpers/unlisted-ai-mock.ts` | **합성 서식 PDF**(임의 숫자, 스크립트로 생성) + `page.route`로 `UNLISTED_AI_ROUTE`의 NDJSON fixture 응답. 게이트는 서버 렌더라 `page.route`로 못 막는다(`e2e/CLAUDE.md` §5-1) → `playwright.config.ts` `webServer.env`에 `UNLISTED_STOCK_AI_DEV: "1"`·`ANTHROPIC_API_KEY ?? "e2e-dummy"` 폴백(`KOREAN_LAW_OC` 선례). E2E는 dev 서버(`npm run dev`)라 NODE_ENV=development로 게이트가 열린다(확인) |
-| 저장소 밖 | `~/tax-knowledge-private/unlisted-stock-ai/` (경로는 환경변수) | 교재 PDF·정답표·칸별 채점(V-1 일치율). 채점 러너 위치는 1주택 AI와 같은 방식 — **러너 소재 확인 필요** |
+| 저장소 밖 | `~/tax-knowledge-private/unlisted-stock-ai/` (경로는 환경변수) | 교재 PDF·정답표·칸별 채점(V-1 일치율). PR-1 ✅: `tools/score.mjs`(칸별 채점 — 추출 금액은 숫자 또는 `SourcedAmount`, 행은 측·과목 키) · `selfcheck.mjs`(정답표 §7.5 등식) · `textlayer.mjs`(텍스트 층 기준선) — 독립 Node 스크립트(저장소 코드 import 없음). PR-2 추출 결과는 정답표와 같은 문서 모양(`docKey`·`kind`)으로 내보내 채점한다 |
 
 ### mutation probe (무력화 → 실패해야 할 테스트)
 
