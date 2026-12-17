@@ -80,6 +80,7 @@ import {
 } from "@/components/calc/inheritance/shared";
 import { applyRestoredInheritanceForm } from "@/components/calc/inheritance/shared";
 import { normalizeRestoredFormDates } from "@/components/calc/inheritance/normalize-restored-form-dates";
+import { legacyGlobalGenerationSkipError } from "@/lib/calc/inheritance-legacy-generation-skip";
 import {
   Step0,
   Step1,
@@ -458,7 +459,9 @@ export function InheritanceTaxForm() {
       //    input 에 없어서 `validateInheritanceTaxInput`이 볼 수 없는 축이다. 켜 두고 칸을
       //    비우면 ④가 키를 빼고 엔진이 `LATE_PAYMENT_ZERO`를 돌려줘 조용히 0원이 된다.
       //    조건·문구는 증여와 공용 leaf (2026-09-11 별건 정리).
-      const preErr = validateLatePaymentFields(form) ?? validateInheritanceTaxInput(input);
+      //    옛 이력의 세대생략 할증 전역 입력도 폼에서 본다 — 화면에 칸이 없고 엔진 전역 경로는 API 직접 호출용으로 남긴다(1단계 단계 오류와 같은 술어).
+      const preErr =
+        legacyGlobalGenerationSkipError(form) ?? validateLatePaymentFields(form) ?? validateInheritanceTaxInput(input);
       if (preErr) {
         setError(preErr);
         setLoading(false);
