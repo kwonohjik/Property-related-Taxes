@@ -273,3 +273,47 @@ describe("③ 복원 — 저장 문자열 보존 · 옛 저장본 기본값", ()
     });
   });
 });
+
+describe("동기화 검사 수정 — ⑧ 누락·과잉·85㎡ 경계·취득일 비었을 때", () => {
+  /** §73 대체취득(경로 replacement) 입력을 엔진이 성립으로 읽는 값으로 채운다 — 취득 2023-06-10 */
+  const withRepl = (p: Partial<FormState> = {}) => legacyA({
+    balancePaymentDate: "2023-06-10", areaSqm: "90", urbanRedevLiquidationAmount: "100,000,000",
+    isReplacementReduction: true, replacementPath: "replacement", replacementStartKind: "project_notice", replacementStartDate: "2022-12-01",
+    replacementCompensationTotal: "300,000,000", replacementCompensationUsed: "0", replacementBasisKind: "last_payment",
+    replacementBasisDate: "2023-01-10", replacementContractDate: "2023-05-20", replacementRegion: "same_sido", replacementAbsentee: "no",
+    ...p,
+  });
+  it("1. §73 대체취득 + 종전 ① 소유자 과세분 존재(2023 이후 취득·관리처분 2023 이후) — 엔진이 나눔 계산 미지원으로 불성립 → ⑧ 차단", () => {
+    const f = withRepl();
+    expect(urbanRedevFieldFlags(f).regime.stackWithOthers).toBe(false);
+    expect((engineOf(f).urbanRedevDetail?.ineligibleReasons ?? []).join(" ")).toContain("나눔 계산을 지원하지 않습니다");
+    expect(validateStep(5, f)).toMatch(/나눔 계산을 지원하지 않습니다/);
+  });
+  it("1. 과세분이 없거나(청산금 0·원조합원) 환매권이면 막지 않는다", () => {
+    expect(validateStep(5, withRepl({ urbanRedevLiquidationAmount: "0" }))).toBeNull();
+    expect(validateStep(5, withRepl({ replacementPath: "repurchase" }))).toBeNull();
+    expect(validateStep(5, withRepl({ isReplacementReduction: false }))).toBeNull();
+  });
+  it("2. 승계 「예」·청산금 0·승계 당시 과표 ≥ 취득가액이면 과세분 0 — 세대·면적을 열지 않는다", () => {
+    const base = legacyB({ urbanRedevIsSuccessor: "yes", urbanRedevLiquidationAmount: "0", urbanRedevHousehold: "" });
+    expect(urbanRedevFieldFlags({ ...base, urbanRedevSuccessorPriorBase: "500,000,000" }).reliefHousehold).toBe(false);
+    expect(urbanRedevFieldFlags({ ...base, urbanRedevSuccessorPriorBase: "600,000,000" }).reliefHousehold).toBe(false);
+    expect(validateStep(5, { ...base, urbanRedevSuccessorPriorBase: "500,000,000" })).toBeNull();
+    const d = engineOf({ ...base, urbanRedevSuccessorPriorBase: "500,000,000" }).urbanRedevDetail;
+    expect(d?.isEligible).toBe(true);
+    expect(d?.taxablePartTax ?? 0).toBe(0);
+    // 과표가 취득가액보다 작으면(초과액 > 0) 연다
+    expect(urbanRedevFieldFlags({ ...base, urbanRedevSuccessorPriorBase: "350,000,000" }).reliefHousehold).toBe(true);
+    expect(validateStep(5, { ...base, urbanRedevSuccessorPriorBase: "350,000,000" })).toMatch(/세대의 주택 보유/);
+  });
+  it("3. 85㎡ 경계 — 엔진은 round2 뒤 비교: 85.004는 85.00이라 4호 면제 경로, 85.005는 85.01이라 아니다", () => {
+    expect(urbanRedevFieldFlags(legacyA({ areaSqm: "85.004" })).shortcut4).toBe(true);
+    expect(urbanRedevFieldFlags(legacyA({ areaSqm: "85.005" })).shortcut4).toBe(false);
+    expect(urbanRedevFieldFlags(legacyA({ areaSqm: "85" })).shortcut4).toBe(true);
+    expect(urbanRedevFieldFlags(legacyA({ areaSqm: "85.01" })).shortcut4).toBe(false);
+  });
+  it("4. 취득일 칸이 비면 화면도 엔진과 같은 기준(UTC 날짜 — acquisition-timing today())", () => {
+    const f = urbanRedevFieldFlags(house({ balancePaymentDate: "", registrationDate: "" }));
+    expect(f.acquisitionDate).toBe(new Date().toISOString().slice(0, 10));
+  });
+});

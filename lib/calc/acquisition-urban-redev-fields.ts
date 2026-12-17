@@ -11,13 +11,13 @@ import { formAcquisitionDateAnyProperty } from "@/lib/calc/acquisition-form-date
 import { isUrbanRedevReductionVisible } from "@/components/calc/acquisition/shared";
 import { isReplacementReductionVisible } from "@/components/calc/acquisition/shared";
 import { parseAmount } from "@/lib/calc/number-parse";
+import { formReportedPrice } from "@/lib/calc/acquisition-form-price";
+import { round2 } from "@/lib/tax-engine/area-utils";
 import type { FormState } from "@/components/calc/acquisition/shared";
 import { resolveUrbanRedevRegime } from "@/lib/tax-engine/acquisition-urban-redev-era";
 import type { UrbanRedevRegime } from "@/lib/tax-engine/acquisition-urban-redev-era";
 import { ACQUISITION_RENTAL_CONST as RC } from "@/lib/tax-engine/legal-codes";
 import { ACQUISITION_URBAN_REDEV_CONST as C } from "@/lib/tax-engine/legal-codes";
-import { format } from "@/lib/tax-engine/utc-date";
-import { localTodayAsUtc } from "@/lib/tax-engine/utc-date";
 
 export interface UrbanRedevFieldFlags {
   visible: boolean;
@@ -57,11 +57,14 @@ export interface UrbanRedevFieldFlags {
   minTaxPrior: boolean;
   /** 읽기 전용 전용면적 칩 */
   showArea: boolean;
+  /** §73 대체취득(경로 대체취득)과 종전 ① 소유자 면제분·과세분 나눔이 겹침 — 2023.1.1. 이후 현행 단서 경로에서 엔진이 지원하지 않는다(inStack) */
+  replacementInStackConflict: boolean;
   /** §73 대체취득과 함께 켠 §180 종전 단서 적용 취득 — 비교 방식 해석례 없음(엔진 불성립 · ⑧ 차단) */
   replacementConflict: boolean;
 }
 
-export const urbanRedevToday = () => format(localTodayAsUtc(), "yyyy-MM-dd");
+/** 취득일 칸이 비었을 때의 판정일 — 엔진 `acquisition-timing.ts` `today()`와 같은 UTC 날짜 */
+export const urbanRedevToday = () => new Date().toISOString().slice(0, 10);
 
 /** `acquisitionDate`를 넘기면 그 날짜로 판정한다 — ④가 body 조립 도중 부를 때(폼 body를 다시 만들면 순환) */
 export function urbanRedevFieldFlags(form: FormState, acquisitionDate?: string): UrbanRedevFieldFlags {
@@ -81,7 +84,8 @@ export function urbanRedevFieldFlags(form: FormState, acquisitionDate?: string):
   const owner = clause === "owner";
   const housing = form.propertyType === "housing";
   const parsed = parseFloat(form.areaSqm);
-  const area = housing && Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+  // 엔진은 `round2(areaSqm)` 뒤 비교한다 — 화면도 같은 값으로 본다
+  const area = housing && Number.isFinite(parsed) && parsed > 0 ? round2(parsed) : undefined;
 
   const planDate = picked && regime.needsPlanDate;
   const mgmtDate = picked && regime.needsMgmtDate;
@@ -106,8 +110,13 @@ export function urbanRedevFieldFlags(form: FormState, acquisitionDate?: string):
   const liquidation = composite;
   const successorPriorBase = composite && isSuccessor;
   // 종전 ⑤3호 경감은 과세분이 있을 때만 — 청산금이 0이고 승계도 아니면 과세분이 없다
+  // 과세분 P = min(과세표준, max(청산금, 초과액)) > 0 일 때만 — 초과액 = 취득 과세표준 − 승계 당시 과세표준(승계취득자만).
+  // 과세표준은 ④가 보내는 취득가액(`formReportedPrice`)으로 본다 — 알 수 없으면(신축 등 가액 칸이 다름) 초과액을 보지 않아 열지 않는다
   const liquidationPositive = form.urbanRedevLiquidationAmount.trim() !== "" && parseAmount(form.urbanRedevLiquidationAmount) > 0;
-  const reliefHousehold = composite && route === "legacy_bc" && housing && (isSuccessor || liquidationPositive);
+  const priorBaseBlank = form.urbanRedevSuccessorPriorBase.trim() === "";
+  const excessPositive = isSuccessor && (priorBaseBlank || formReportedPrice(form) - parseAmount(form.urbanRedevSuccessorPriorBase) > 0);
+  const taxablePossible = composite && (liquidationPositive || excessPositive);
+  const reliefHousehold = taxablePossible && route === "legacy_bc" && housing;
 
   // §177의2 — 면제 경로(④3호 현행·종전 ①·③ 면제 경로)에 2022.1.1. 이후 취득이면 합산분 입력
   const exemptPath = routeKnown && (
@@ -120,6 +129,7 @@ export function urbanRedevFieldFlags(form: FormState, acquisitionDate?: string):
     planDate, mgmtDate, routeKnown, ownerStatus, improveMethod, areaForMethod4, household, oldScopeType,
     successor, shortcut4, liquidation, successorPriorBase, reliefHousehold, minTaxPrior,
     showArea: areaForMethod4 || household || reliefHousehold || shortcut4,
+    replacementInStackConflict: taxablePossible && !regime.stackWithOthers && form.isReplacementReduction && isReplacementReductionVisible(form) && form.replacementPath === "replacement",
     replacementConflict: picked && regime.stackWithOthers && form.isReplacementReduction && isReplacementReductionVisible(form),
   };
 }

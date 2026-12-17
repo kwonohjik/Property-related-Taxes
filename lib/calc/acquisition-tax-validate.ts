@@ -245,6 +245,9 @@ function validateUrbanRedev(form: FormState): string | null {
   if (f.successor && !form.urbanRedevIsSuccessor) return `${head} — 사업시행인가 이후 환지 이전 승계취득 여부를 선택하세요.`;
   if (f.liquidation && !form.urbanRedevLiquidationAmount.trim()) return `${head} — 청산금 부담액을 입력하세요 (없으면 0).`;
   if (f.successorPriorBase && !form.urbanRedevSuccessorPriorBase.trim()) return `${head} — 승계취득 당시 취득세 과세표준을 입력하세요.`;
+  if (f.replacementInStackConflict && f.liquidation && form.urbanRedevLiquidationAmount.trim() && (!f.successorPriorBase || form.urbanRedevSuccessorPriorBase.trim())) {
+    return `${head} — 토지수용 대체취득(§73) 면제 뒤 남은 세액에는 종전 소유자 면제분·과세분 나눔 계산을 지원하지 않습니다(확인 필요). 둘 중 하나만 켜거나 청산금 부담이 없는 경우로 계산하세요.`;
+  }
   if (f.reliefHousehold && !form.urbanRedevHousehold) return `${head} — 취득일 현재 세대의 주택 보유(1가구 1주택 / 일시적 2주택 / 그 밖)를 선택하세요.`;
   if (f.reliefHousehold && f.area === undefined) return `${head} — 전용면적(㎡)을 입력하세요 (1단계 물건 상세).`;
   if (f.minTaxPrior && !form.minTaxSameOwnerPriorTax.trim()) {

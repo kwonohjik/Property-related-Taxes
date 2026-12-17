@@ -105,6 +105,12 @@ export function Step5UrbanRedevelopment({ form, set }: Props) {
           </div>
         )}
 
+        {f.replacementInStackConflict && (
+          <div data-testid="urban-redev-replacement-instack" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
+            토지수용 대체취득(§73) 면제 뒤 남은 세액에는 종전 소유자 면제분·과세분 나눔 계산을 지원하지 않습니다(확인 필요). 둘 중 하나만 켜세요.
+          </div>
+        )}
+
         <div>
           <p className={labelCls}>사업 구분</p>
           <RadioCardGroup
