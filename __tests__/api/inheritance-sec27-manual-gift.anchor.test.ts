@@ -165,10 +165,10 @@ describe("세대생략 카드가 있는 사건 — 「상속인에게 증여」 
     expect(d.rows[0].surcharge).toBe(2_270_270);
   });
 
-  it("막지 않는 경우: 「상속인에게 증여」 켠 행 · 세대생략 카드가 없는 사건", () => {
-    expect(validateInheritanceTaxInput(withSil([grandGift, { ...silManual, isHeir: true, beneficiaryType: "heir" }]) as unknown as InheritanceTaxInput) ?? "").not.toContain("세대생략");
+  it("「상속인에게 증여」 켠 행은 이름 대신 켠 행 차단 문구 · 세대생략 카드가 없는 사건도 같은 이름이면 막는다(2026-12-17)", () => {
+    expect(validateInheritanceTaxInput(withSil([grandGift, { ...silManual, isHeir: true, beneficiaryType: "heir" }]) as unknown as InheritanceTaxInput) ?? "").not.toContain("1단계 카드와 같습니다");
     const noGenSkip = withSil([silManual], [SPOUSE, CHILD, SON_IN_LAW]);
-    expect(validateInheritanceTaxInput(noGenSkip as unknown as InheritanceTaxInput) ?? "").not.toContain("세대생략");
+    expect(validateInheritanceTaxInput(noGenSkip as unknown as InheritanceTaxInput)).toBe(`사전증여 1: ${manualNameCardExcludedMessage("사위")}`);
   });
 });
 

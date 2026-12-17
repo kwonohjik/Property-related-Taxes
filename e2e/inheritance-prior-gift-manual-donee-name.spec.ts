@@ -6,14 +6,23 @@
  *  MN-1: 같은 사람(상속인 목록에 없는 손자)에게 2회 증여 — 두 행 모두 수증자 미선택·관계 직계비속·성년·같은 이름
  *        → 둘째 행 자동 기납부 15,000,000(1억 × 2회, 앞 회차 5천만 공제 소진) · 요청 body에 manualDoneeName이 실리고 계산 완료.
  *  MN-2: 이름 없이 두 행이면 사전증여 단계에서 「다음」이 이름 누락 문구로 막힌다.
+ *  MN-3: 세대생략 카드가 없는 사건에서 「상속인에게 증여」를 끈 수동 행 이름이 자녀 카드 이름과 같으면 amber 문구가 계산 불가로 바뀌고
+ *        사전증여 단계 「다음」이 막힌다(사용자 결정 2026-12-17 — 종전에는 안내만 해 5년 기간으로 합산에서 빠질 수 있었다).
  */
 import { test, expect, type Page } from "@playwright/test";
-import { fillDateAndVerify, addLandAsset, fillAndVerify, nextSteps, calcAndWaitResult, addHeir } from "./_helpers/tax-flow";
+import { fillDateAndVerify, addLandAsset, fillAndVerify, nextSteps, calcAndWaitResult, addHeir, closeHeirEditModal } from "./_helpers/tax-flow";
 
-async function toPriorGiftStep(page: Page) {
+async function toPriorGiftStep(page: Page, childName?: string) {
   await page.goto("/calc/inheritance-tax");
   await fillDateAndVerify(page, { year: "2026", month: "5", day: "21" });
-  await addHeir(page, "heir", "child");
+  await addHeir(page, "heir", "child", { keepModalOpen: Boolean(childName) });
+  if (childName) {
+    const dialog = page.getByRole("dialog", { name: "상속인 편집" });
+    const name = dialog.getByPlaceholder("예: 홍길동");
+    await name.fill(childName);
+    await expect(name).toHaveValue(childName);
+    await closeHeirEditModal(page);
+  }
   await nextSteps(page, 1);
   await addLandAsset(page, { area: "300", unitPrice: "1000000" });
   await nextSteps(page, 2);
@@ -73,5 +82,15 @@ test.describe("사전증여 수증자 이름 — 같은 수증자 §53 통산", 
     await closeGift(page);
     await nextSteps(page, 1);
     await expect(page.getByText(/「수증자 이름」을 적으세요/).first()).toBeVisible({ timeout: 10_000 });
+  });
+
+  test("MN-3: 자녀 카드와 같은 이름 · 「상속인에게 증여」 끔 → 계산 불가 안내 · 단계 막힘", async ({ page }) => {
+    test.setTimeout(120_000);
+    await toPriorGiftStep(page, "김장남");
+    const gift = await addManualGift(page, { year: "2019", month: "3", day: "1" }, "김 장남");
+    await expect(gift.getByTestId("gift-manual-donee-name-heir-match")).toContainText("계산할 수 없습니다");
+    await closeGift(page);
+    await nextSteps(page, 1);
+    await expect(page.getByText(/1단계 카드와 같습니다/).first()).toBeVisible({ timeout: 10_000 });
   });
 });

@@ -94,23 +94,28 @@ export function manualNameGenSkipCardMessage(name: string): string {
 }
 
 /**
- * 「상속인에게 증여」를 끈 수동 행이 1단계 카드(세대생략 아님)와 이름이 같을 때 — 세대생략 할증 분모(§27)는 그 행을 상속인·수유자가
- * 아닌 사람의 증여로 보아 뺀다(`isGiftToNonHeirNonLegatee`). 같은 사람(수유자·상속인)이면 분모에 남아야 하므로 카드를 고르게 한다
- * (사용자 결정 2026-12-16 — 독립 검토 실측: 사위 수유자 본인 증여를 수동 행으로 넣으면 손자 할증 2,270,270 → 2,460,251).
+ * 「상속인에게 증여」를 끈 수동 행이 1단계 카드(세대생략 아님)와 이름이 같을 때 — 엔진은 그 행을 상속인·수유자가 아닌 사람의 증여로
+ * 본다: §13 합산 기간 5년, 상속인별 배부에서 비납부 자로 빼고(상증령 §3①2호), §27 분모에서도 뺀다(`isGiftToNonHeirNonLegatee`).
+ * 같은 사람이 상속인·수유자면 모두 틀리고, 그 카드로 고른 회차와 §53 한도도 합쳐지지 않으므로 카드를 고르게 한다.
+ *   - 사용자 결정 2026-12-16: 세대생략 카드가 있는 사건(사위 수유자 수동 행 → 손자 할증 2,270,270 → 2,460,251).
+ *   - 사용자 결정 2026-12-17: 모든 사건·모든 카드로 넓힘 — 실측(상속재산 20억·배우자+장남+사위 수유자, 증여 3억):
+ *     사위 수유자 카드와 같은 이름 → 사위 ⑮ 91,273,320 → 17,406,516 · 장남 카드와 같은 이름(2019년 증여) → 5년 밖으로 빠져
+ *     결정세액 347,260,000 → 231,345,000. 며느리 등 비납부 카드는 결과가 같아도 §53 통산을 위해 함께 막는다.
  */
 export function manualNameCardExcludedMessage(name: string): string {
   return (
-    `수증자 이름(「${name}」)이 1단계 상속인·수유자 카드와 같습니다 — 같은 사람이면 위 「수증자」에서 그 카드를 고르세요` +
-    `(고르지 않고 「상속인에게 증여」를 끄면 상속인·수유자가 아닌 사람의 증여로 보아 세대생략 할증(${INH.GENERATION_SKIP}) 분모에서 뺍니다). ` +
-    "다른 사람이면 이름을 구별되게 적으세요."
+    `수증자 이름(「${name}」)이 1단계 카드와 같습니다 — 같은 사람이면 위 「수증자」에서 그 카드를 고르세요` +
+    `(고르지 않고 「상속인에게 증여」를 끄면 상속인·수유자가 아닌 사람의 증여로 보아 합산 기간(${INH.TAXABLE_VALUE})·` +
+    `상속인별 세액 배부(${INH.TAXPAYER_SHARE_RATIO})·세대생략 할증(${INH.GENERATION_SKIP}) 분모를 계산하고, ` +
+    `그 카드로 고른 회차와 증여재산공제(${GIFT.GIFT_DEDUCTION}) 한도도 합쳐지지 않습니다). 다른 사람이면 이름을 구별되게 적으세요.`
   );
 }
 
 /**
  * 수동 행 이름이 카드와 같아 계산을 막는 경우 — 화면 안내(GiftRowManualDoneeBlock)와 ⑧·⑫·단계 오류가 같은 술어를 쓴다.
  *   - "gen_skip": 세대생략 수유자 카드와 같은 이름(D2 — 분자에서 빠진다).
- *   - "excluded": 세대생략 카드가 하나라도 있는 사건에서, 「상속인에게 증여」를 끈 행이 다른 카드와 같은 이름(분모에서 잘못 빠진다).
- *     세대생략 카드가 없으면 분모를 쓰지 않으므로 막지 않는다.
+ *   - "excluded": 「상속인에게 증여」를 끈 행이 다른 카드와 같은 이름(합산 기간·배부·§27 분모·§53 통산이 카드와 달라진다 —
+ *     2026-12-17부터 세대생략 카드가 없는 사건도 막는다). §13 합산 기간 밖이어도 막는다 — 기간이 「상속인에게 증여」로 정해지기 때문이다.
  * 이름 비교는 NFC·공백 무시(`normalizeManualDoneeName`). 특례·영리법인 행은 이름 칸이 없어 대상이 아니다.
  */
 export function manualNameCardBlock(
@@ -123,8 +128,7 @@ export function manualNameCardBlock(
   const same = heirs.filter((h) => normalizeManualDoneeName(h.name) === name);
   const genSkip = same.find((h) => h.isGenerationSkipBeneficiary);
   if (genSkip) return { kind: "gen_skip", cardName: genSkip.name ?? "" };
-  if (!g.isHeir && same.length > 0 && heirs.some((h) => h.isGenerationSkipBeneficiary))
-    return { kind: "excluded", cardName: same[0].name ?? "" };
+  if (!g.isHeir && same.length > 0) return { kind: "excluded", cardName: same[0].name ?? "" };
   return null;
 }
 

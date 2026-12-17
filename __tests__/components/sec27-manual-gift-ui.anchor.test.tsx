@@ -42,7 +42,7 @@ describe("D2 — 세대생략 수유자 카드와 같은 이름", () => {
     cleanup();
     renderRow(row({ manualDoneeName: "이웃" }));
     const excluded = screen.getByTestId("gift-manual-donee-name-heir-match").textContent ?? "";
-    expect(excluded).toContain("분모에서 빼므로");
+    expect(excluded).toContain("합산 기간(§13)·상속인별 세액 배부·세대생략 할증(§27)");
     expect(excluded).toContain("계산할 수 없습니다");
     cleanup();
     renderRow(row({ manualDoneeName: "이웃", isHeir: true, beneficiaryType: "heir" }));
