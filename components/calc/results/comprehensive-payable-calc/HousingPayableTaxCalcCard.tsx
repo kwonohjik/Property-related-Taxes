@@ -210,6 +210,11 @@ function Step2({
   // 사례7·8·9: 재산세 부과세액 직접입력 시 ⓐ는 고지서 실부과액 합계 — 자동계산 산식 대신 직접입력 표시
   const hasManualPropertyTax =
     properties?.some((p) => p.propertyTaxAmount && parseAmount(p.propertyTaxAmount) > 0) ?? false;
+  // 직접입력 주택 판별은 엔진 echo(propertyTaxDirectInput) 우선 — 폼 입력(properties)은 이력 재현 등에서 없을 수 있다.
+  //   일부 주택만 직접입력(혼재)이면 ⓐ 전체를 「직접입력 합계」로 묶을 수 없어 주택별로 그린다.
+  const directIncludedCount = curIncludedProps.filter((p) => p.propertyTaxDirectInput).length;
+  const isMixedHouseLevel = directIncludedCount > 0 && directIncludedCount < curIncludedProps.length;
+  const isAllDirect = directIncludedCount > 0 && directIncludedCount === curIncludedProps.length;
   // 100% 지분 재산세 (안분 전): 과세표준 = 원공시 × FMR, 표준세율 누진 1회
   const p100Base = Math.floor((result.includedAssessedValue * Math.round(fmr * 100)) / 100);
   const p100Bracket = getHousingStandardRateBracket(p100Base);
@@ -260,7 +265,7 @@ function Step2({
             </>
           )}
         </>
-      ) : hasManualPropertyTax ? (
+      ) : (hasManualPropertyTax || isAllDirect) && !isMixedHouseLevel ? (
         <Bullet indent={2}>
           재산세 부과세액(고지서 기재) 직접입력 합계 : {won(c.totalPropertyTax)}
         </Bullet>
@@ -311,6 +316,15 @@ function Step2({
             const hasFactor = hasRed || hasRatio;
             const beforeFactor = cap?.cappedTax ?? std; // 감면·지분 적용 전 (상한후 또는 표준)
             const lv = curMultiHouse ? 3 : 2;
+            if (p.propertyTaxDirectInput) {
+              // 고지서 직접입력 주택 — 이미 상한·감면 적용 후 「부과된 세액」(§9③)이라 표준세율 산출 행을 그리지 않는다
+              return (
+                <Fragment key={p.propertyId ?? i}>
+                  {curMultiHouse && <Bullet indent={2}>≪주택 {i + 1}≫</Bullet>}
+                  <Bullet indent={lv}>재산세 부과세액(고지서 기재) : {won(p.propertyTax)}</Bullet>
+                </Fragment>
+              );
+            }
             return (
               <Fragment key={p.propertyId ?? i}>
                 {curMultiHouse && <Bullet indent={2}>≪주택 {i + 1}≫</Bullet>}

@@ -568,7 +568,9 @@ export interface ComprehensiveTaxResult {
     propertyId: string;
     assessedValue: number;
     isExcluded: boolean;
-    propertyTax: number;      // 개별 주택 재산세 (자동 계산)
+    propertyTax: number;      // 개별 주택 재산세 (자동 계산 — 직접입력 주택은 고지서 금액)
+    /** 재산세 부과세액을 고지서에서 직접입력한 주택(true일 때만 존재) — 결과 카드 ⑦ 혼재(직접·자동) 표기용 */
+    propertyTaxDirectInput?: boolean;
     /** ② ⓐ 재산세 주택별 산출근거 표시용 echo (감면·지분·감면후 공시 — 결과 카드 ⑦) */
     reductionRate?: number;           // 적용 감면율 (0~1)
     ownershipRatio?: number;          // 적용 지분율 (0~1)
