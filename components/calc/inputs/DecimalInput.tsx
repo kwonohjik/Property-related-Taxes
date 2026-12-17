@@ -30,6 +30,10 @@ export interface DecimalInputProps {
   "data-testid"?: string;
   /** 검증 오류 → 입력칸 이동 앵커(`data-field`) — 래퍼에 단다. 검증의 `ValidationIssue.field`와 같은 값 */
   "data-field"?: string;
+  /** 음수 입력 허용 (선행 `-` 1개). 기본 false — 기존 사용처 동작 보존. `CurrencyInput.allowNegative`와 같은 이름 */
+  allowNegative?: boolean;
+  /** 접근성 이름 — 외부 라벨이 없는 표·카드 셀용 (내부 input에 전달) */
+  "aria-label"?: string;
 }
 
 /** 소수점 유지하며 정수부에 천단위 콤마 적용. */
@@ -51,18 +55,21 @@ export function DecimalInput({
   id,
   "data-testid": dataTestId,
   "data-field": dataField,
+  allowNegative = false,
+  "aria-label": ariaLabel,
 }: DecimalInputProps) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
     const raw = e.target.value;
-    // 콤마 제거 후 소수점 1개 + 숫자만 허용 (음수 제외)
-    const cleaned = raw
+    // 콤마 제거 후 소수점 1개 + 숫자만 허용 (음수는 allowNegative일 때 선행 `-` 1개만)
+    const negative = allowNegative && raw.trimStart().startsWith("-");
+    const digits = raw
       .replace(/,/g, "")                // 콤마 제거 (천단위 구분자)
       .replace(/[^0-9.]/g, "")          // 숫자·소수점 외 제거
       .replace(/^\./, "")               // 선행 소수점 제거
       .replace(/(\..*)\./g, "$1");      // 소수점 중복 제거
-    onChange(cleaned);
+    onChange(negative ? `-${digits}` : digits);
   }
 
   const displayValue = thousandSeparator
@@ -74,6 +81,7 @@ export function DecimalInput({
       <input
         ref={inputRef}
         id={id}
+        aria-label={ariaLabel}
         type="text"
         inputMode="decimal"
         value={displayValue}

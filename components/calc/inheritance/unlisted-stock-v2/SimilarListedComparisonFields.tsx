@@ -10,7 +10,7 @@
 
 import { useState } from "react";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
-import { FieldCard } from "@/components/calc/inputs/FieldCard";
+import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import {
@@ -26,6 +26,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { SimilarListedSelectionFields } from "./SimilarListedSelectionFields";
+import { SimilarListedTargetPerShareFields } from "./SimilarListedTargetPerShareFields";
+import { hasCompaniesData, hasSelectionData, makeEmptySelection } from "./similar-listed-selection-form";
+
+type InputMode = "direct" | "auto";
 
 const EMPTY_COMPANY: SimilarListedCompany = {
   name: "",
@@ -57,6 +62,28 @@ export interface SimilarListedComparisonFieldsProps {
 export function SimilarListedComparisonFields({ value, onChange }: SimilarListedComparisonFieldsProps) {
   const isOn = value !== undefined;
   const [discardOpen, setDiscardOpen] = useState(false);
+  /** 입력이 사라지는 방식 전환을 확인 중인 대상 방식 (null = 확인 없음) — UI 일시 상태 */
+  const [pendingMode, setPendingMode] = useState<InputMode | null>(null);
+  /** 입력 방식은 저장하지 않고 `selection` 유무에서 파생한다 */
+  const mode: InputMode = value?.selection ? "auto" : "direct";
+
+  const applyMode = (next: InputMode) => {
+    if (!value) return;
+    onChange(
+      next === "auto"
+        ? { ...value, companies: [], selection: makeEmptySelection() }
+        : { ...value, selection: undefined, companies: [{ ...EMPTY_COMPANY }] },
+    );
+    setPendingMode(null);
+  };
+
+  const requestMode = (next: InputMode) => {
+    if (!value || next === mode) return;
+    // 버려지는 쪽에 입력이 있을 때만 확인 — 평가대상 1주당 두 값은 두 방식 공용이라 보존된다
+    const loses = next === "auto" ? hasCompaniesData(value.companies) : !!value.selection && hasSelectionData(value.selection);
+    if (loses) setPendingMode(next);
+    else applyMode(next);
+  };
 
   const handleToggle = (next: boolean) => {
     if (next) {
@@ -88,30 +115,25 @@ export function SimilarListedComparisonFields({ value, onChange }: SimilarListed
     >
       {isOn && value && (
         <div className="space-y-3 mt-2" data-testid="similar-listed-form">
-          <FieldCard
-            label="평가대상 법인 — 1주당 경상이익"
-            hint="직전·직전전 사업연도 경상이익 평균을 발행주식총수로 나눈 금액 (원) — 운영규정 §22①"
-          >
-            <CurrencyInput
-              label="평가대상 1주당 경상이익"
-              hideLabel
-              hideUnit
-              value={String(value.targetPerShareOrdinaryIncome || "")}
-              onChange={(raw) => onChange({ ...value, targetPerShareOrdinaryIncome: parseAmount(raw) })}
-            />
-          </FieldCard>
-          <FieldCard
-            label="평가대상 법인 — 1주당 순자산가액"
-            hint="직전 사업연도말 재무상태표 기준 (원) — 운영규정 §22⑤. 최소 평가액(80%)은 계산기가 계산한 1주당 순자산가치(영 §54②)로 따로 계산합니다."
-          >
-            <CurrencyInput
-              label="평가대상 1주당 순자산가액"
-              hideLabel
-              hideUnit
-              value={String(value.targetPerShareNetAsset || "")}
-              onChange={(raw) => onChange({ ...value, targetPerShareNetAsset: parseAmount(raw) })}
-            />
-          </FieldCard>
+          <RadioCardGroup
+            name="similar-listed-input-mode"
+            tone="emerald"
+            layout="inline"
+            aria-label="유사상장법인 입력 방식"
+            data-testid="similar-listed-sel-mode"
+            value={mode}
+            onChange={requestMode}
+            options={[
+              { value: "direct", label: "직접 입력", testId: "similar-listed-sel-mode-direct" },
+              { value: "auto", label: "후보에서 자동 선정", testId: "similar-listed-sel-mode-auto" },
+            ]}
+          />
+
+          {value.selection ? (
+            <SimilarListedSelectionFields value={value} selection={value.selection} onChange={onChange} />
+          ) : (
+            <>
+          <SimilarListedTargetPerShareFields value={value} onChange={onChange} />
 
           <div className="space-y-2" data-testid="similar-listed-companies">
             <div className="overflow-x-auto rounded-md border border-emerald-200 dark:border-emerald-800">
@@ -195,6 +217,8 @@ export function SimilarListedComparisonFields({ value, onChange }: SimilarListed
               (운영규정 §20②). 선정 요건(§19) 충족 여부는 직접 확인해야 합니다.
             </p>
           </div>
+            </>
+          )}
         </div>
       )}
     </ToggleCard>
@@ -230,6 +254,37 @@ export function SimilarListedComparisonFields({ value, onChange }: SimilarListed
         </DialogFooter>
       </DialogContent>
     </Dialog>
+
+    <Dialog open={pendingMode !== null} onOpenChange={(open) => !open && setPendingMode(null)}>
+      <DialogContent data-testid="similar-listed-sel-mode-discard-dialog">
+        <DialogHeader>
+          <DialogTitle>입력 방식 전환</DialogTitle>
+          <DialogDescription>
+            {pendingMode === "auto"
+              ? "직접 입력한 유사상장법인 정보가 폐기됩니다. 계속 진행할까요?"
+              : "자동 선정용 평가대상·후보 입력이 폐기됩니다. 계속 진행할까요?"}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter className="gap-2">
+          <button
+            type="button"
+            onClick={() => setPendingMode(null)}
+            className="px-3 py-1.5 text-sm rounded-md border border-input bg-background hover:bg-muted"
+            data-testid="similar-listed-sel-mode-discard-cancel"
+          >
+            취소 (입력 유지)
+          </button>
+          <button
+            type="button"
+            onClick={() => pendingMode && applyMode(pendingMode)}
+            className="px-3 py-1.5 text-sm rounded-md bg-rose-600 text-white hover:bg-rose-700"
+            data-testid="similar-listed-sel-mode-discard-confirm"
+          >
+            폐기 후 전환
+          </button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
     </>
   );
 }
@@ -239,8 +294,7 @@ export function hasSimilarListedData(v: SimilarListedComparisonInput): boolean {
   return (
     v.targetPerShareOrdinaryIncome > 0 ||
     v.targetPerShareNetAsset > 0 ||
-    v.companies.some(
-      (c) => c.name.trim() !== "" || c.avgClosingPrice > 0 || c.perShareOrdinaryIncome > 0 || c.perShareNetAsset > 0,
-    )
+    hasCompaniesData(v.companies) ||
+    (v.selection !== undefined && hasSelectionData(v.selection))
   );
 }
