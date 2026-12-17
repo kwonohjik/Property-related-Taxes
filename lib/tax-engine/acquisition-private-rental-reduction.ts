@@ -9,6 +9,7 @@
  */
 import { ACQUISITION_RENTAL, ACQUISITION_RENTAL_CONST as C } from "./legal-codes";
 import { resolveRentalRegime } from "./acquisition-private-rental-era";
+import { calcMinTax177_2 } from "./acquisition-min-tax-177-2";
 import { applyRate } from "./tax-utils";
 import { addDays, addMonths, format, parseISO } from "./utc-date";
 import type {
@@ -189,13 +190,14 @@ export function assessPrivateRentalReduction(args: PrivateRentalArgs): PrivateRe
       reasons.push("2022.1.1. 이후 취득은 1년 이내 동일 소유자·연접 부동산에서 산출한 취득세 합계(없으면 0)를 입력해야 최소납부(200만원) 판정을 할 수 있습니다.");
       return fail();
     }
-    minTaxJudgedTax = acquisitionTax + (prior ?? 0);
+    const minTax = calcMinTax177_2({ acquisitionTax, priorTax: prior ?? 0, minTaxBaseTax: args.minTaxBaseTax, exemptAmount: amount });
+    minTaxJudgedTax = minTax.judgedTax;
     legalBasis.push(ACQUISITION_RENTAL.MIN_TAX);
-    if (minTaxJudgedTax > C.MIN_TAX_CAP) {
+    if (minTax.applied) {
       minTaxApplied = true;
       tier = "exempt_min_tax";
       rate = C.MIN_TAX_RATE;
-      amount = Math.min(acquisitionTax, applyRate(args.minTaxBaseTax, rate));
+      amount = minTax.amount;
       formula = `산출세액 ${won(minTaxJudgedTax)}원 > ${won(C.MIN_TAX_CAP)}원 — 최소납부 100분의 85 감면 = ${won(args.minTaxBaseTax)} × 85% = ${won(amount)}`;
       if (args.isCorpSurcharged13) {
         legalBasis.push(ACQUISITION_RENTAL.SURCHARGE_13);

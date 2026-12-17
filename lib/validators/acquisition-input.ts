@@ -444,6 +444,21 @@ export const acquisitionTaxInputSchema = z.object({
   replacementPriceProven: z.boolean().optional(),
   replacementOldStandardValue: z.number().nonnegative().optional(),
 
+  // ─── 주거환경개선·재개발 감면 (지특법 §74④⑤ — 계획 acquisition-redevelopment-74) ───
+  // 필수값 미입력은 엔진이 감면 불성립 + 「…입력 필요」 사유로 처리한다(차단은 화면 ⑧ 몫)
+  isUrbanRedevReduction: z.boolean().optional(),
+  urbanRedevProject: z.enum(["housing_improvement", "redevelopment"]).optional(),
+  urbanRedevClause: z.enum(["developer_site", "developer_reserved", "developer_plan_house", "owner"]).optional(),
+  urbanRedevPlanApprovalDate: dateStrOrEmpty,
+  urbanRedevMgmtPlanDate: dateStrOrEmpty,
+  urbanRedevOwnerStatus: z.enum(["owner", "heir", "none"]).optional(),
+  urbanRedevImproveMethod: z.enum(["self_improve", "method_4"]).optional(),
+  urbanRedevHousehold: z.enum(["one_house", "temp_two", "other"]).optional(),
+  urbanRedevLiquidationAmount: z.number().nonnegative().optional(),
+  urbanRedevIsSuccessor: z.boolean().optional(),
+  urbanRedevSuccessorPriorBase: z.number().nonnegative().optional(),
+  urbanRedevOldScopeType: z.boolean().optional(),
+
   // ─── [P4] 부가세 정밀화 ───
   isRuralRegion: z.boolean().optional(),
   isSmallHouseFirstHome: z.boolean().optional(),

@@ -2,12 +2,16 @@
  * 취득세 감면 후보 수집·선택 — 지방세특례제한법 §180 중복배제(감면세액 큰 1건)
  * (`acquisition-tax.ts`가 800줄 상한을 넘어 분리 — 동작은 그대로)
  *
- * 후보: 생애최초(§36의3) · 자경농지(§6) · 출산·양육(§36의5) · 전세사기피해자(§36의4) · 민간임대사업자(§31·§31의3) — 이들끼리는 큰 1건(§180 본문).
+ * 후보: 생애최초(§36의3) · 자경농지(§6) · 출산·양육(§36의5) · 전세사기피해자(§36의4) · 민간임대사업자(§31·§31의3) ·
+ * 주거환경개선·재개발(§74④⑤ — 2023.1.1. 이후 취득) — 이들끼리는 큰 1건(§180 본문).
+ * 주거환경개선·재개발이 2022.12.31. 이전 취득(또는 2023.1.1. 전 관리처분 인가 재개발 소유자)이면 §180 종전 단서로 §73처럼 먼저
+ * 적용하고 남은 세액에 다른 감면 1건을 건다(순차 적용 — 판정이 `stackWithOthers`로 알린다).
  * 토지수용 대체취득(§73)은 §180 단서로 다른 특례와 모두 적용한다 — 후보 경쟁에 넣지 않고, §73으로 먼저 면제한 뒤
  * 남은 초과액 세액에 다른 감면 1건을 건다(순차 적용 · `acquisition-reduction-stack.ts`). §73 불성립·환매권(전액 면제)은 종전 그대로다.
  * 선택 뒤 감면받은 취득세의 부가세(지방교육세 감면·감면분 농특세·6호 농특세 재산정)까지 계산한다.
  */
 import { ACQUISITION, ACQUISITION_CONST, ACQUISITION_RENTAL, ACQUISITION_REPLACEMENT } from "./legal-codes";
+import { ACQUISITION_URBAN_REDEV } from "./legal-codes";
 import { calcFirstHomeReductionAmount } from "./acquisition-first-home-era";
 import { collectFixedDeductionCandidates } from "./acquisition-fixed-deduction-reductions";
 import { computeReductionSurtax } from "./acquisition-reduction-surtax";
@@ -22,6 +26,11 @@ import type { PrivateRentalDetail } from "./types/acquisition-rental.types";
 import type { ReplacementDetail } from "./types/acquisition-replacement.types";
 import type { StackedReduction } from "./types/acquisition-replacement.types";
 import { applyStackedReduction } from "./acquisition-reduction-stack";
+import { STACKED_REDUCTION_WARNING } from "./acquisition-reduction-stack";
+import { URBAN_REDEV_STACKED_WARNING } from "./acquisition-reduction-stack";
+import type { PrimaryReduction } from "./acquisition-reduction-stack";
+import { assessUrbanRedevReduction } from "./acquisition-urban-redev-reduction";
+import type { UrbanRedevDetail } from "./types/acquisition-urban-redev.types";
 import { safeMultiplyThenDivide } from "./tax-utils";
 import type { AcquisitionReductionType, AcquisitionTaxInput } from "./types/acquisition.types";
 
@@ -40,6 +49,8 @@ export interface ReductionCandidate {
   fixedDeductionCap?: number;
   /** 토지수용 대체취득 — 초과액으로 다시 계산한 지방교육세·6호 감면(감면율 없음) */
   replacementSurtax?: { localEducationTaxReduction: number; ruralSpecialTaxReduction: number; isRepurchase: boolean };
+  /** 주거환경개선·재개발 종전 소유자 — 면제분·과세분별로 구한 교육세·6호 감면(감면율 없음) */
+  urbanRedevSurtax?: { localEducationTaxReduction: number; ruralSpecialTaxReduction: number };
 }
 
 export interface ReductionSelection {
@@ -54,7 +65,9 @@ export interface ReductionSelection {
   privateRentalDetail?: PrivateRentalDetail;
   /** 토지수용 대체취득 판정 — 토글을 켠 경우만 */
   replacementDetail?: ReplacementDetail;
-  /** §73 면제와 함께 적용된 다른 감면(§180 단서) — 있으면 위 `reductionAmount`·`reductionSurtax`는 합계 */
+  /** 주거환경개선·재개발 판정 — 토글을 켠 경우만 */
+  urbanRedevDetail?: UrbanRedevDetail;
+  /** 먼저 적용한 감면(§73 · 종전 §74)과 함께 적용된 다른 감면(§180 단서) — 있으면 위 `reductionAmount`·`reductionSurtax`는 합계 */
   stacked?: StackedSelection;
 }
 
@@ -63,9 +76,12 @@ export interface StackedSelection {
   reduction: StackedReduction;
   surtax: ReductionSurtaxResult;
   eligibleAreaShare?: { eligibleArea: number; totalArea: number };
-  /** 합계에 들어간 §73분 지방교육세·6호 감면 */
+  /** 합계에 들어간 먼저 적용한 감면분(§73 · 종전 §74) 지방교육세·6호 감면 */
   replacementEdu: number;
   replacementRural6: number;
+  /** 계산 과정 문구 — 「대체취득 면제분」 · 「주거환경개선·재개발 감면분」 */
+  primaryPartLabel: string;
+  primaryNote: string;
 }
 
 export interface SelectArgs {
@@ -96,10 +112,10 @@ export interface SelectArgs {
 
 type SelfCultivResult = ReturnType<typeof assessSelfCultivationReduction>;
 
-/** 후보 1~5(생애최초·자경농지·출산·양육·전세사기·민간임대) 수집 — 산출세액만 바꿔 두 번(전체·§73 뒤 남은 세액) 부를 수 있다 */
+/** 후보 1~6(생애최초·자경농지·출산·양육·전세사기·민간임대·주거환경개선·재개발) 수집 — 산출세액만 바꿔 두 번(전체·먼저 적용한 감면 뒤 남은 세액) 부를 수 있다 */
 function collectOtherCandidates(
   args: SelectArgs,
-  ctx: { acquisitionTax: number; baseRateTax: number; selfCultivResult: SelfCultivResult },
+  ctx: { acquisitionTax: number; baseRateTax: number; selfCultivResult: SelfCultivResult; urbanRedevDetail?: UrbanRedevDetail },
 ): { candidates: ReductionCandidate[]; warnings: string[]; privateRentalDetail?: PrivateRentalDetail } {
   const { input, effectiveInput, taxBase, firstHomeInfo } = args;
   const { acquisitionTax, baseRateTax, selfCultivResult } = ctx;
@@ -190,7 +206,26 @@ function collectOtherCandidates(
     }
   }
 
+  // 후보 6: 주거환경개선·재개발(지특법 §74④⑤) — 판정은 호출부가 맞는 산출세액으로 해 넘긴다(고지는 호출부가 한 번만 싣는다)
+  if (ctx.urbanRedevDetail?.isEligible) reductionCandidates.push(toUrbanRedevCandidate(ctx.urbanRedevDetail));
+
   return { candidates: reductionCandidates, warnings, privateRentalDetail };
+}
+
+/** 주거환경개선·재개발 감면 후보 — 감면율이 하나면 감면율 경로, 면제분·과세분이 갈리면(종전 소유자) 판정이 구한 교육세·6호 감면 */
+function toUrbanRedevCandidate(d: UrbanRedevDetail): ReductionCandidate {
+  const isHI = d.project === "housing_improvement";
+  return {
+    amount: d.amount,
+    type: "urban_redev",
+    legalBasis: isHI ? ACQUISITION_URBAN_REDEV.SECTION_74_4 : ACQUISITION_URBAN_REDEV.SECTION_74_5,
+    label: isHI ? "주거환경개선사업 감면" : "재개발사업 감면",
+    formula: d.formula,
+    reductionRate: d.reductionRate,
+    urbanRedevSurtax: d.reductionRate === undefined
+      ? { localEducationTaxReduction: d.localEducationTaxReduction ?? 0, ruralSpecialTaxReduction: d.ruralSpecialTaxReduction ?? 0 }
+      : undefined,
+  };
 }
 
 /** 토지수용 대체취득(§73) 감면 후보 — 단독 적용(환매권 등 순차 적용 아님)일 때 §180 큰 1건 경쟁에 넣는다 */
@@ -232,29 +267,84 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
     });
   }
   // 순차 적용 대상 — 대체취득(§73①)이 성립해 초과액에 부과가 남는 경우. 환매권(§73③ 전액 면제)·불성립·감면액 0은 종전 그대로
-  const stackRemaining =
+  const replacementRemaining =
     replacementDetail?.isEligible && replacementDetail.path === "replacement" && replacementDetail.amount > 0
       ? Math.max(0, acquisitionTax - replacementDetail.amount)
       : undefined;
 
+  // 주거환경개선·재개발(지특법 §74④⑤) 판정 — 세액이 달라지는 맥락마다 판정한다(전체 · §73 뒤 남은 세액)
+  const assessUrban = (tax: number, baseTax: number, inStack: boolean): UrbanRedevDetail => assessUrbanRedevReduction({
+    input,
+    propertyType: effectiveInput.propertyType,
+    acquisitionCause: effectiveInput.acquisitionCause,
+    acquisitionDate: args.acquisitionDate,
+    taxBase,
+    acquisitionTax: tax,
+    minTaxBaseTax: args.isCorpSurcharged13 ? baseTax : tax,
+    isCorpSurcharged13: args.isCorpSurcharged13,
+    isOtherSurcharged: args.isOtherSurcharged,
+    recalc: args.replacementRecalc,
+    additional,
+    ruralSpecialTax,
+    replacementEligible: replacementDetail?.isEligible === true,
+    inStack,
+  });
+  const stackedBaseOf = (remaining: number) => safeMultiplyThenDivide(args.baseRateTax, remaining, acquisitionTax);
+  let urbanDetail: UrbanRedevDetail | undefined;
+  let urbanPrimaryRemaining: number | undefined;
+  if (input.isUrbanRedevReduction) {
+    urbanDetail = replacementRemaining === undefined
+      ? assessUrban(acquisitionTax, args.baseRateTax, false)
+      : assessUrban(replacementRemaining, stackedBaseOf(replacementRemaining), true);
+    warnings.push(...urbanDetail.warnings, ...urbanDetail.ineligibleReasons.map((r) => `주거환경개선·재개발 감면 불성립 — ${r}`));
+    // §180 종전 단서 — 2022.12.31. 이전 취득 등은 §74 감면을 먼저 적용하고 남은 세액에 다른 감면 1건(§73과 같은 순차 적용)
+    if (replacementRemaining === undefined && urbanDetail.isEligible && urbanDetail.stackWithOthers && urbanDetail.amount > 0) {
+      urbanPrimaryRemaining = Math.max(0, acquisitionTax - urbanDetail.amount);
+    }
+  }
+  const stackRemaining = replacementRemaining ?? urbanPrimaryRemaining;
+
   // 남은 세액 기준 산출세액 — 출산·양육 §11① 세율분·민간임대 §177의2 85% 대상(중과분 제외)은 같은 비율로 줄인다(확인 필요)
-  const stackedBaseRateTax = stackRemaining === undefined ? args.baseRateTax : safeMultiplyThenDivide(args.baseRateTax, stackRemaining, acquisitionTax);
+  const stackedBaseRateTax = stackRemaining === undefined ? args.baseRateTax : stackedBaseOf(stackRemaining);
   const others = collectOtherCandidates(
     args,
     stackRemaining === undefined
-      ? { acquisitionTax, baseRateTax: args.baseRateTax, selfCultivResult: args.selfCultivResult }
-      : { acquisitionTax: stackRemaining, baseRateTax: stackedBaseRateTax, selfCultivResult: args.assessSelfCultivation(stackRemaining) },
+      ? { acquisitionTax, baseRateTax: args.baseRateTax, selfCultivResult: args.selfCultivResult, urbanRedevDetail: urbanDetail }
+      : { acquisitionTax: stackRemaining, baseRateTax: stackedBaseRateTax, selfCultivResult: args.assessSelfCultivation(stackRemaining),
+          urbanRedevDetail: urbanPrimaryRemaining === undefined ? urbanDetail : undefined },
   );
   warnings.push(...others.warnings);
   if (replacementDetail) {
     warnings.push(...replacementDetail.warnings, ...replacementDetail.ineligibleReasons.map((r) => `토지수용 대체취득 감면 불성립 — ${r}`));
   }
 
-  if (replacementDetail && stackRemaining !== undefined) {
+  // 먼저 적용하는 감면(1차) — §73 초과액 또는 종전 §74. 이 뒤 남은 세액에 다른 감면 1건을 건다
+  let primary: PrimaryReduction | undefined;
+  if (replacementDetail && replacementRemaining !== undefined) {
+    const cand = toReplacementCandidate(replacementDetail);
+    primary = {
+      type: "replacement", candidate: cand, amount: replacementDetail.amount,
+      surtaxArgs: { replacementSurtax: cand.replacementSurtax },
+      remainingRuralBase: args.replacementRecalc(replacementDetail.excess ?? 0).additional.ruralSpecialTaxBase,
+      stackedWarning: STACKED_REDUCTION_WARNING, partLabel: "대체취득 면제분", note: "§73 면제 뒤 남은 초과액 세액에 적용",
+    };
+  } else if (urbanDetail && urbanPrimaryRemaining !== undefined) {
+    const cand = toUrbanRedevCandidate(urbanDetail);
+    primary = {
+      type: "urban_redev", candidate: cand, amount: urbanDetail.amount,
+      surtaxArgs: {
+        reductionRate: cand.reductionRate, urbanRedevSurtax: cand.urbanRedevSurtax, areaSqm: input.areaSqm, isRuralRegion: input.isRuralRegion,
+        ruralSpecialTax, ruralSpecialTaxBase: additional.ruralSpecialTaxBase,
+      },
+      remainingRuralBase: additional.ruralSpecialTaxBase === undefined ? undefined : safeMultiplyThenDivide(additional.ruralSpecialTaxBase, urbanPrimaryRemaining, acquisitionTax),
+      stackedWarning: URBAN_REDEV_STACKED_WARNING, partLabel: "주거환경개선·재개발 감면분", note: "§74 감면 뒤 남은 세액에 적용",
+    };
+  }
+
+  if (primary && stackRemaining !== undefined) {
     const stacked = applyStackedReduction({
       args,
-      replacementDetail,
-      replacementCandidate: toReplacementCandidate(replacementDetail),
+      primary,
       otherCandidates: others.candidates,
       remainingTax: stackRemaining,
       baseRateProrated: stackedBaseRateTax !== stackRemaining && args.baseRateTax !== acquisitionTax,
@@ -262,10 +352,11 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
     warnings.push(...stacked.warnings);
     legalBasis.push(...stacked.legalBasis);
     if (stacked.stacked?.reduction.type === "private_rental" && others.privateRentalDetail) legalBasis.push(...others.privateRentalDetail.legalBasis);
-    legalBasis.push(...replacementDetail.legalBasis);
+    if (replacementDetail && primary.type === "replacement") legalBasis.push(...replacementDetail.legalBasis);
+    if (urbanDetail && primary.type === "urban_redev") legalBasis.push(...urbanDetail.legalBasis);
     return {
       reductionAmount: stacked.reductionAmount,
-      reductionType: "replacement",
+      reductionType: primary.type,
       bestReduction: stacked.bestReduction,
       reductionSurtax: stacked.reductionSurtax,
       totalTaxAfterReduction: stacked.totalTaxAfterReduction,
@@ -273,6 +364,7 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
       legalBasis,
       privateRentalDetail: others.privateRentalDetail,
       replacementDetail,
+      urbanRedevDetail: urbanDetail,
       stacked: stacked.stacked,
     };
   }
@@ -298,6 +390,7 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
     eligibleAreaShare: bestReduction.eligibleAreaShare,
     fixedDeductionCap: bestReduction.fixedDeductionCap,
     replacementSurtax: bestReduction.replacementSurtax,
+    urbanRedevSurtax: bestReduction.urbanRedevSurtax,
     localEducationTax: additional.localEducationTax,
     propertyType: input.propertyType,
     areaSqm: input.areaSqm,
@@ -312,6 +405,7 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
   if (reductionType) legalBasis.push(...reductionSurtax.legalBasis);
   if (reductionType === "private_rental" && privateRentalDetail) legalBasis.push(...privateRentalDetail.legalBasis);
   if (reductionType === "replacement" && replacementDetail) legalBasis.push(...replacementDetail.legalBasis);
+  if (reductionType === "urban_redev" && urbanDetail) legalBasis.push(...urbanDetail.legalBasis);
   const totalTaxAfterReduction = Math.max(
     0,
     args.totalTax - reductionAmount - reductionSurtax.localEducationTaxReduction - reductionSurtax.ruralSpecialTaxReduction
@@ -319,5 +413,5 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
   );
 
 
-  return { reductionAmount, reductionType, bestReduction, reductionSurtax, totalTaxAfterReduction, warnings, legalBasis, privateRentalDetail, replacementDetail };
+  return { reductionAmount, reductionType, bestReduction, reductionSurtax, totalTaxAfterReduction, warnings, legalBasis, privateRentalDetail, replacementDetail, urbanRedevDetail: urbanDetail };
 }

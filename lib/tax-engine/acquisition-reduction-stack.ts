@@ -20,13 +20,15 @@
  * | 민간임대 | 감면율 × R · §177의2 85% 최소납부 판정·대상 세액도 R 기준(§13①~④ 중과분 제외 세액은 비율로 줄임) |
  * 부가세: 지방교육세는 §73분을 뺀 남은 교육세에 감면율 · 6호 농특세는 §73분을 뺀 남은 6호·초과액 기준 과세표준에 각 감면 규칙 ·
  * 감면분 농특세는 다른 감면분만(§73분은 영 §4⑦5호 비과세).
+ *
+ * 1차 감면은 §73 외에 주거환경개선·재개발(§74 — 2022.12.31. 이전 취득 · 종전 §180 단서 「제73조, 제74조 및 제92조의 규정과 다른 규정은
+ * 두 개의 감면규정을 모두 적용할 수 있다」)도 받는다 — `PrimaryReduction`으로 일반화(§73 계산은 그대로).
  */
 import { ACQUISITION_REPLACEMENT } from "./legal-codes";
 import { computeReductionSurtax } from "./acquisition-reduction-surtax";
 import type { ReductionSurtaxResult } from "./acquisition-reduction-surtax";
 import { selfCultivationShareText } from "./acquisition-self-cultivation-reduction";
 import type { ReductionCandidate, SelectArgs, StackedSelection } from "./acquisition-reduction-select";
-import type { ReplacementDetail } from "./types/acquisition-replacement.types";
 import type { StackedReduction } from "./types/acquisition-replacement.types";
 
 const won = (n: number) => n.toLocaleString("ko-KR");
@@ -34,11 +36,27 @@ const won = (n: number) => n.toLocaleString("ko-KR");
 export const STACKED_REDUCTION_WARNING =
   `${ACQUISITION_REPLACEMENT.DUPLICATE_EXCLUSION_180} 단서로 토지수용 대체취득(§73) 면제와 다른 감면을 함께 적용했습니다 — §73 면제를 먼저 적용하고 남은 초과액 세액에 다른 감면 1건을 적용하는 순서·계산 방식은 해석례를 찾지 못했습니다(확인 필요).`;
 
+export const URBAN_REDEV_STACKED_WARNING =
+  `${ACQUISITION_REPLACEMENT.DUPLICATE_EXCLUSION_180} 종전 단서로 주거환경개선·재개발(§74) 감면과 다른 감면을 함께 적용했습니다 — §74 감면을 먼저 적용하고 남은 세액에 다른 감면 1건을 적용하는 순서·계산 방식은 해석례를 찾지 못했습니다(확인 필요).`;
+
+/** 먼저 적용하는 감면(1차) — 성립했고 감면액 > 0 */
+export interface PrimaryReduction {
+  type: "replacement" | "urban_redev";
+  candidate: ReductionCandidate;
+  amount: number;
+  /** 1차 감면의 부가세 계산 인자(감면율·초과액 재계산 교육세·6호 등) — 전체 세액 기준 */
+  surtaxArgs: Partial<Parameters<typeof computeReductionSurtax>[0]>;
+  /** 1차 감면 뒤 남은 세액 기준 6호 과세표준 — 다른 감면의 6호 재계산에 쓴다 */
+  remainingRuralBase: number | undefined;
+  /** 순차 적용 고지 · 계산 과정 문구 */
+  stackedWarning: string;
+  partLabel: string;
+  note: string;
+}
+
 export function applyStackedReduction(a: {
   args: SelectArgs;
-  /** 성립한 대체취득(§73①) — 감면액 > 0 */
-  replacementDetail: ReplacementDetail;
-  replacementCandidate: ReductionCandidate;
+  primary: PrimaryReduction;
   /** 남은 초과액 세액 기준으로 다시 산출한 다른 감면 후보들(이들끼리는 §180 본문 큰 1건) */
   otherCandidates: ReductionCandidate[];
   remainingTax: number;
@@ -53,17 +71,18 @@ export function applyStackedReduction(a: {
   warnings: string[];
   legalBasis: string[];
 } {
-  const { args, replacementDetail: d, replacementCandidate, remainingTax } = a;
+  const { args, primary, remainingTax } = a;
+  const replacementCandidate = primary.candidate;
   const warnings: string[] = [];
   const legalBasis: string[] = [];
 
-  // §73분 부가세 — 초과액으로 다시 계산한 교육세·6호 차이, 감면분 농특세 비과세
+  // 1차 감면분 부가세 — §73은 초과액으로 다시 계산한 교육세·6호 차이(감면분 농특세 비과세), §74는 감면율 경로
   const repSurtax = computeReductionSurtax({
-    reductionType: "replacement",
-    reductionAmount: d.amount,
-    replacementSurtax: replacementCandidate.replacementSurtax,
+    reductionType: primary.type,
+    reductionAmount: primary.amount,
     localEducationTax: args.additional.localEducationTax,
     propertyType: args.input.propertyType,
+    ...primary.surtaxArgs,
   });
   legalBasis.push(...repSurtax.legalBasis);
 
@@ -78,34 +97,34 @@ export function applyStackedReduction(a: {
 
   if (!best) {
     return {
-      reductionAmount: d.amount,
+      reductionAmount: primary.amount,
       bestReduction: replacementCandidate,
       reductionSurtax: repSurtax,
-      totalTaxAfterReduction: totalWithout(d.amount, repSurtax.localEducationTaxReduction, repSurtax.ruralSpecialTaxReduction, 0),
+      totalTaxAfterReduction: totalWithout(primary.amount, repSurtax.localEducationTaxReduction, repSurtax.ruralSpecialTaxReduction, 0),
       warnings,
       legalBasis,
     };
   }
 
   // 다른 감면분 부가세 — §73 뒤 남은 교육세·6호, 초과액 기준 6호 과세표준
-  const excessBase = args.replacementRecalc(d.excess ?? 0).additional.ruralSpecialTaxBase;
+  const excessBase = primary.remainingRuralBase;
   const st = computeReductionSurtax({
     reductionType: best.type,
     reductionAmount: best.amount,
     reductionRate: best.reductionRate,
     eligibleAreaShare: best.eligibleAreaShare,
     fixedDeductionCap: best.fixedDeductionCap,
-    localEducationTax: Math.max(0, args.additional.localEducationTax - d.localEducationTaxReduction),
+    localEducationTax: Math.max(0, args.additional.localEducationTax - repSurtax.localEducationTaxReduction),
     propertyType: args.input.propertyType,
     areaSqm: args.input.areaSqm,
     isRuralRegion: args.input.isRuralRegion,
-    ruralSpecialTax: Math.max(0, args.ruralSpecialTax - d.ruralSpecialTaxReduction),
+    ruralSpecialTax: Math.max(0, args.ruralSpecialTax - repSurtax.ruralSpecialTaxReduction),
     ruralSpecialTaxBase: excessBase,
     firstHome: best.type === "first_home" && args.firstHomeInfo?.regime
       ? { regime: args.firstHomeInfo.regime, acquisitionValue: args.taxBase, maxReductionAmount: args.firstHomeInfo.maxReductionAmount }
       : undefined,
   });
-  warnings.push(...st.warnings, STACKED_REDUCTION_WARNING);
+  warnings.push(...st.warnings, primary.stackedWarning);
   if (a.baseRateProrated) {
     warnings.push("중과가 함께 걸려 출산·양육의 §11① 세율분·민간임대 §177의2 85% 대상 세액은 본세 대비 남은 세액의 비율로 줄여 계산했습니다(확인 필요).");
   }
@@ -136,7 +155,7 @@ export function applyStackedReduction(a: {
     warnings: [...repSurtax.warnings, ...st.warnings],
     legalBasis: [...repSurtax.legalBasis, ...st.legalBasis],
   };
-  const reductionAmount = d.amount + best.amount;
+  const reductionAmount = primary.amount + best.amount;
   return {
     reductionAmount,
     bestReduction: replacementCandidate,
@@ -148,6 +167,8 @@ export function applyStackedReduction(a: {
       eligibleAreaShare: best.eligibleAreaShare,
       replacementEdu: repSurtax.localEducationTaxReduction,
       replacementRural6: repSurtax.ruralSpecialTaxReduction,
+      primaryPartLabel: primary.partLabel,
+      primaryNote: primary.note,
     },
     warnings,
     legalBasis,
