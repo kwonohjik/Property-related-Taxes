@@ -15,12 +15,14 @@ import { SELF_CULTIVATION_LAND_KIND_LABEL } from "@/lib/tax-engine/acquisition-s
 import { Step5BirthJeonse } from "./Step5BirthJeonse";
 import { Step5RentalBusiness } from "./Step5RentalBusiness";
 import { Step5Replacement } from "./Step5Replacement";
+import { Step5UrbanRedevelopment } from "./Step5UrbanRedevelopment";
 import {
   infoBannerCls,
   warnBannerCls,
   isSelfCultivationVisible,
   isRentalReductionVisible,
   isReplacementReductionVisible,
+  isUrbanRedevReductionVisible,
   resolveSelfCultivationLandKind,
   type FormState,
 } from "./shared";
@@ -179,6 +181,9 @@ export function Step5({
 
       {/* 토지수용 등 대체취득(§73) — 주택·토지·농지·건물 + 매매·신축·공매경매·교환 */}
       {isReplacementReductionVisible(form) && <Step5Replacement form={form} set={set} />}
+
+      {/* 주거환경개선·재개발(§74④⑤) — 주택·토지·농지·건물 + 신축·매매 */}
+      {isUrbanRedevReductionVisible(form) && <Step5UrbanRedevelopment form={form} set={set} />}
 
       {/* 자경농지 50% 감면 — 농지(논·밭·과수원·목장용지) 또는 농지 조성용 임야 */}
       {isSelfCultivationVisible(form) && (
