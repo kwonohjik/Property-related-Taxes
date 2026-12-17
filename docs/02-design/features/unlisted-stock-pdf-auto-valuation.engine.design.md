@@ -287,7 +287,7 @@ corpTaxReservedRows?: import("@/lib/tax-engine/property-valuation/corp-tax-reser
 | J-1 | `corpTaxReservedRows[].treatment` = ㉠ `"excluded_insurance_reserve"` · ㉡ `"excluded_allowance"` · ㉢ `"excluded_valued_asset"` · 포함 `"included"` | PR-0c |
 | J-2 | `evaluationDeltaRows[].bookFloor = { statutoryBookAmount, justification: "justified" \| "not_justified" }` (D-10 `assetValuationBasis = "supplementary"` 행만 · 평가기준일 ≥ 2004.1.1.만) | PR-0b |
 | J-3 | 시가 → `marketValue` · 취득가액 → `movingAverageAcquisitionValue` · 보충적 → 둘 다 미설정(엔진 본칙) — `otherUnlistedHoldings[]` **+ 그 종목의 평가차액 행 `evaluationAmount` = 고른 값**(정정 — 5회차) | §54③ |
-| J-4 | 고른 칸에 금액: `subFines`(⑩)·`subCompulsoryPublicCharges`(⑪)·`subPunitiveDamages`(⑫ §21의2)·`subWithholdingPenalty`(⑬ — 범위는 계획 Q-8)·`subExcessiveExpenses`(⑭ §26)·`subNonBusinessExpenses`(⑰ §27) · 「차감 대상 아님」 → 넣지 않음. 대상 = 사전에 걸리지 않은 제15호 행 전부(처분 무관) | `FiscalYearAdjustment` |
+| J-4 | 고른 칸에 금액: `subFines`(⑩)·`subCompulsoryPublicCharges`(⑪)·`subPunitiveDamages`(⑫ §21의2)·`subWithholdingPenalty`(⑬ — §21 1호·영 §21 의무불이행 세액·가산세, D-15. 그 해 법인세 가산세는 ⑧에 있어 제외 — 불변식·anchor P-19. ⑬ > 0이면 `buildFragment().notices`에 법령 문언 차이 고지)·`subExcessiveExpenses`(⑭ §26)·`subNonBusinessExpenses`(⑰ §27) · 「차감 대상 아님」 → 넣지 않음. 대상 = 사전에 걸리지 않은 제15호 행 전부(처분 무관) | `FiscalYearAdjustment` |
 | J-5 | 충당금만: 확정분 → **어느 칸에도 넣지 않는다**(재무상태표 부채·자산 순액에 그대로) · 아님 → 부채 계상 충당금은 `allowanceExcluded`(⑰), 자산 차감계정은 평가차액 행 (정정 — 5회차: 확정분 → `otherProvision`(⑮)은 이중 계상. 준비금은 J-5에서 빼 ⑯ 자동) | `netAssetValueRaw` |
 | J-6 | `otherEarnedRights` = 확정 권리 − 장부 중복분 | `netAssetValueRaw` |
 | J-7 | 있음 → 해당 자산 평가차액 행 평가액 = 시가 | `evaluationDeltaRows` |
@@ -438,3 +438,4 @@ corpTaxReservedRows?: import("@/lib/tax-engine/property-valuation/corp-tax-reser
 - §55③2호 단서(가·나목 모두 해당) → 신규 선택 필드. 해당이면 `lt3y`(사업개시 3년 미만)여도 영업권을 합산한다(`goodwill.ts:98-99` 「단서 미적용」 주석 해소).
 - §59② 괄호(개인사업 기간 포함 가중평균) → 개인사업 기간 순손익 입력. 산정 방법은 계획 V-18 해소 후 정한다 — **V-18 전 착수 금지**.
 - 14지점 1세트 · 미입력 = 지금과 같게(회귀 0 — mutation probe로 확인) · anchor(매입 영업권 이중 계상 · 법인전환 단서) · P-18.
+- D-15(2026-12-17, 계획 Q-8): ⑬ = 평가서 작성방법 13 문언(의무불이행 세액·가산세) · V-16 차단 폐기 · 법령 문언 차이 고지.
