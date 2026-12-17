@@ -156,7 +156,7 @@ export function buildMainTaxSteps(ctx: {
       legalBasis: bestReduction.legalBasis,
     });
     steps.push({
-      label: `${st.label} (§73 면제 뒤 남은 초과액 세액에 적용)`,
+      label: `${st.label} (${stacked.primaryNote})`,
       formula: st.formula ?? `남은 초과액 세액 ${won(st.remainingTax)} 감면 = ${won(st.amount)}`,
       amount: -st.amount,
       legalBasis: `${ACQUISITION_REPLACEMENT.DUPLICATE_EXCLUSION_180} · ${st.legalBasis}`,
@@ -164,7 +164,7 @@ export function buildMainTaxSteps(ctx: {
     if (eduCut > 0) {
       steps.push({
         label: "지방교육세 감면",
-        formula: `대체취득 면제분 ${won(stacked.replacementEdu)} + ${st.label}분 ${won(st.localEducationTaxReduction)} = ${won(eduCut)}`,
+        formula: `${stacked.primaryPartLabel} ${won(stacked.replacementEdu)} + ${st.label}분 ${won(st.localEducationTaxReduction)} = ${won(eduCut)}`,
         amount: -eduCut,
         legalBasis: ACQUISITION.LOCAL_EDU_REDUCTION_LINK,
       });
@@ -172,7 +172,7 @@ export function buildMainTaxSteps(ctx: {
     if (ruralCut > 0) {
       steps.push({
         label: "농어촌특별세 부과분 감면",
-        formula: `대체취득 면제분 ${won(stacked.replacementRural6)} + ${st.label}분 ${won(st.ruralSpecialTaxReduction)} = ${won(ruralCut)}`,
+        formula: `${stacked.primaryPartLabel} ${won(stacked.replacementRural6)} + ${st.label}분 ${won(st.ruralSpecialTaxReduction)} = ${won(ruralCut)}`,
         amount: -ruralCut,
         legalBasis: ACQUISITION.RURAL_BASE_AFTER_REDUCTION,
       });
@@ -180,7 +180,7 @@ export function buildMainTaxSteps(ctx: {
     if (st.ruralSpecialTaxOnReduction > 0) {
       steps.push({
         label: "감면분 농어촌특별세",
-        formula: `${st.label} 감면세액 ${won(st.amount)} × 20% = ${won(st.ruralSpecialTaxOnReduction)} (대체취득 면제분은 비과세)`,
+        formula: `${st.label} 감면세액 ${won(st.amount)} × 20% = ${won(st.ruralSpecialTaxOnReduction)} (${stacked.primaryPartLabel}은 비과세)`,
         amount: st.ruralSpecialTaxOnReduction,
         legalBasis: ACQUISITION.RURAL_ON_REDUCTION,
       });

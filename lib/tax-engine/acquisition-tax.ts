@@ -695,6 +695,7 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
     selfCultivationReductionDetail,
     privateRentalDetail: reduction.privateRentalDetail,
     replacementDetail: reduction.replacementDetail,
+    urbanRedevDetail: reduction.urbanRedevDetail,
     stackedReduction: stacked?.reduction,
 
     // 간주취득 판정 상세
