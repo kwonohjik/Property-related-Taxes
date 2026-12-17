@@ -242,11 +242,18 @@ export interface MixedUseAssetInput extends MixedUseSaleSplitFields {
   /**
    * 건물 전체의 **바닥면적**(㎡) — 상가 부수토지의 비사업용 판정용(「지방세법 시행령」 §101①2호 · 건축법 시행령 §119①3호: 지하층을 포함한 각 층의 바닥면적 중 가장 넓은 것).
    * 정착면적(`buildingFootprintArea` = 건축면적)·연면적과 다른 값이다(서면-2018-부동산-3849). 상가 몫은 연면적 비율로 안분한다(「소득세법 시행령」 §168의11⑥1호 — 정면 해석례 없음, 확인 필요).
-   * 판정 경로(상가 부수토지가 있고 1구(주거 ≥ 비주거)가 아닌 경로)에서는 **필수**다 — 미제공이면 가드(`assertMixedCommercialSiteInputs`)·⑧·⑫가 막는다(자동 안분·판정 생략 fallback 금지). OH-17은 엔진이 읽지 않는다(계획서 Q-C 보류). 계획서 `mixed-use-commercial-land-nbl-and-surcharge.plan.md` §4.
+   * 판정 경로(상가 부수토지가 있고 1구(주거 ≥ 비주거)가 아닌 경로)에서는 **필수**다 — 미제공이면 가드(`assertMixedCommercialSiteInputs`)·⑧·⑫가 막는다(자동 안분·판정 생략 fallback 금지). OH-17 · 1동도 읽는다(PR-A3 · 계획서 Q-C ⓐ — OH-17 · 1구는 판정 경로가 아니다). 계획서 `mixed-use-commercial-land-nbl-and-surcharge.plan.md` §4.
    */
   commercialBuildingBaseArea?: number;
   /** 허가·사용승인을 받지 않은 건축물 — 부속토지는 별도합산 대상이 아니라 상가 부수토지 전부가 비사업용이다(「지방세법 시행령」 §101① 단서). 바닥면적을 읽지 않는다. */
   commercialUnapprovedBuilding?: boolean;
+  /**
+   * 상가 부분 **건축물 시가표준액**(원) — 「지방세법」 §4②(지방자치단체의 장이 결정한 가액)·양도일 이전 마지막 재산세 과세기준일(6월 1일) 현재.
+   * 국세청 상가건물 기준시가(`transferStandardPrice.commercialBuildingPrice`)와 다른 값이다 — 대체하지 않는다.
+   * 「지방세법 시행령」 §101①2호 나목: 상가 부수토지 시가표준액(양도시 개별공시지가 × 상가 부수토지 면적, 「지방세법」 §4①)의 100분의 2에 미달하면
+   * 바닥면적을 넘는 상가 부수토지는 별도합산과세대상이 아니다(기준면적 = 상가 몫 바닥면적 × 1). 미제공이면 나목을 판정하지 않는다(계획서 `mixed-use-commercial-site-2pct.plan.md`).
+   */
+  commercialBuildingLocalStdPrice?: number;
 
   /** 수도권 여부 — 배율 판정용 (미제공 시 true로 보수 처리) */
   isMetropolitanArea?: boolean;
@@ -1084,6 +1091,11 @@ export interface MixedUseNonBusinessLandPart {
      * `limitExcessRatio` = 상가 토지분 중 비과세 한도 초과 비율 · `appliedRatio` = 실제로 옮긴 비율 = min(`limitExcessRatio`, `nonBusinessRatio`).
      */
     oh17Dong?: { limitExcessRatio: number; appliedRatio: number };
+    /**
+     * 「지방세법 시행령」 §101①2호 나목 판정 — 상가 건물 시가표준액을 입력했을 때만 있다. `below`면 기준면적이 상가 몫 바닥면적 × 1(`multiplier` 1)이다.
+     * `landStdPrice` = floor(양도시 개별공시지가 × 상가 부수토지 면적) · 미달 = 50 × `buildingStdPrice` < `landStdPrice`(«100분의 2에 미달»을 정수로).
+     */
+    stdPriceTest?: { buildingStdPrice: number; landStdPrice: number; below: boolean };
   };
 }
 

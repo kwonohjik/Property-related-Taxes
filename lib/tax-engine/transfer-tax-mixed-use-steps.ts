@@ -349,7 +349,21 @@ export function buildNonBusinessStep(
             ]
           : [
               { label: "상가 몫 건축물 바닥면적 (건물 전체 바닥면적을 연면적 비율로 안분)", value: `${nb.commercialSite.allocatedBaseArea.toFixed(2)} ㎡` },
-              { label: `적용 배율 (${nb.commercialSite.multiplier}배) × 상가 몫 바닥면적 = 인정 기준면적`, value: `${nb.commercialSite.allowedLandArea.toFixed(2)} ㎡` },
+              // 「지방세법 시행령」 §101①2호 나목 — 상가 건물 시가표준액을 입력했을 때만(상가 부분끼리 비교 · 확인 필요)
+              ...(nb.commercialSite.stdPriceTest
+                ? [
+                    {
+                      label: `상가 건물 시가표준액 ${nb.commercialSite.stdPriceTest.buildingStdPrice.toLocaleString("ko-KR")}원 · 상가 부수토지 시가표준액(양도시 개별공시지가 × 면적) ${nb.commercialSite.stdPriceTest.landStdPrice.toLocaleString("ko-KR")}원의 100분의 2와 비교 (상가 부분끼리 비교 — 확인 필요)`,
+                      value: nb.commercialSite.stdPriceTest.below ? "미달" : "미달 아님",
+                    },
+                  ]
+                : []),
+              {
+                label: nb.commercialSite.stdPriceTest?.below
+                  ? "시가표준액 100분의 2 미달 — 배율 없이 상가 몫 바닥면적까지 = 인정 기준면적"
+                  : `적용 배율 (${nb.commercialSite.multiplier}배) × 상가 몫 바닥면적 = 인정 기준면적`,
+                value: `${nb.commercialSite.allowedLandArea.toFixed(2)} ㎡`,
+              },
               { label: `상가 부수토지 면적 ${nb.commercialSite.landArea.toFixed(2)} ㎡ 중 기준면적 초과`, value: `${nb.commercialSite.excessArea.toFixed(2)} ㎡` },
             ]
         : []),

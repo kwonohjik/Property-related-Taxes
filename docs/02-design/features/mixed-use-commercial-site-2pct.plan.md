@@ -201,3 +201,15 @@
 | **PR-A4b** 14지점·UI | 입력 칸 · ⑧ · ⑫ refine · 엔진 가드 · 구분 질문 확장 · 결과 행 · 시드 shim | 4자 동치(⑤⇔④⇔⑧⇔⑫⇔가드) · `ui-engine-sync-checker` · 화면→라우트 · E2E 1건(미달 칸) + 로컬 Playwright 캡처 | Q-2 |
 
 **800줄**: `transfer-tax-mixed-use.ts` 774(위험구간 — 이번 변경은 leaf 안에서 끝내 오케스트레이터는 건드리지 않는 것이 목표) · `transfer-tax-mixed-use-helpers.ts` 699(변경 없음 예상) · leaf 148 · 필수 leaf 106 · `appurtenant-land-excess.ts` 157 · `MixedUseCommercialSiteInputs.tsx` 180.
+
+## 9. 진행 기록
+
+- **결정(2026-12-17 · 사용자 «모두 권장안으로»)** — Q-1 (a) 상가 부분끼리 비교 · Q-2 필수(영향 있을 때만) · Q-3 파생 · Q-4 한 시점 + 가정 고지 · Q-6 겸용만.
+- **Pre-Do(2026-12-17)**
+  - V-2 해소: 대통령령 제22178호 부칙 제2조 «제131조의2제1항제2호나목 … 개정규정은 2010년 6월 1일 현재 납세의무가 성립하는 것부터 적용» — §4-2 분기 기준과 같다.
+  - **Q-5 변경**: 겸용 분리계산은 엔진이 2022.1.1. 전 양도를 거부한다(`transfer-tax-mixed-use.ts:142` `isMixedUseSplitTransfer`) → 판정 시점은 항상 2021.6.1. 이후라 구 규정(100분의 3 · 전부) 분기는 도달 불가. 분기를 만들지 않고 전제를 주석(`judgeMixedCommercialStdPrice`)에 남겼다(게이트를 완화하면 분기 필요).
+  - V-3 해소: 화면 경로는 ⑧이 양도시 개별공시지가 0을 이미 막는다(`transfer-tax-validate-mixed-use-asset.ts:83`) — API 직접 호출만 엔진 가드로 막는다.
+  - V-4: 별도 처리 없음 — 고지가 «양도일 이전 마지막 재산세 과세기준일 현재 시가표준액 비교 결과가 소유기간 내내 같다»는 가정을 밝힌다.
+- **PR-A4a 엔진(2026-12-17)** — 입력 `commercialBuildingLocalStdPrice`(optional — 미제공이면 종전 + «판정하지 않았습니다») · `judgeMixedCommercialStdPrice`(필수 leaf — 정수 비교 50 × B < Lv) · `judgeAppurtenantLandExcess` `footprintOnly`(배율 1 · 용도지역 미검사 · 단서 우선) · 단락 배율(미달이면 1) · 용도지역 필수·「건물의 구분」 초과 가능 술어가 미달을 반영 · echo `commercialSite.stdPriceTest` · 고지·계산 단계 문장 · Zod ⑫(정수 양수). 세액은 §4-6 probe 표와 원 단위 일치.
+  - 검증: 엔진 anchor 29건(독립 oracle `handTax` · 경계 8,000,000 · OH-17 E 상한 · 카드 합 = 단건 5격자) · 라우트 2건(⑫ 도달·400) · 뮤테이션 6종 검출(100분의 1 · `<=` · footprintOnly 무시 · 단락 3배 유지 · 용도지역 필수 예외 제거 · ⑫ 필드 제거) · 겸용·부속토지·NBL 관련 616개 파일 10,872건 통과.
+  - 남은 것(PR-A4b): 입력 칸(⑤) · ④ 전송 · ⑧ · ⑫ refine · 엔진 가드(필수) · 결과 화면 행 · 시드 shim.

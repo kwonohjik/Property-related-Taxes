@@ -98,6 +98,8 @@ export const mixedUseAssetSchema = z.object({
   // 상가 부수토지 비사업용 판정(지방세법 시행령 §101①2호) — 건물 전체 바닥면적(㎡)·허가·사용승인 미이행. 비엄격 z.object라 여기 없으면 침묵 strip된다. 판정 경로의 필수 refine은 `transfer-tax-schema-mixed-site-refine.ts`.
   commercialBuildingBaseArea: z.number().positive().optional(),
   commercialUnapprovedBuilding: z.boolean().optional(),
+  // 상가 부분 건축물 시가표준액(원 — 지방세법 §4②) — 지방세법 시행령 §101①2호 나목(100분의 2 미달) 판정. 비엄격 z.object라 여기 없으면 침묵 strip된다.
+  commercialBuildingLocalStdPrice: z.number().int().positive().optional(),
   zoneType: z.enum([
     "residential", "exclusive_residential", "general_residential", "semi_residential",
     "commercial", "industrial", "green", "management",

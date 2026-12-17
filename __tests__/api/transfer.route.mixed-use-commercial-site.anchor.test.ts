@@ -136,3 +136,25 @@ describe("PR-A3 — OH-17 · 1동 화면 경로", () => {
     expect(res.commercialPart.limitExcessTaxableLandGain).toBeGreaterThan(0); // 남은 몫은 일반 과세
   });
 });
+
+// ─── PR-A4a — 「지방세법 시행령」 §101①2호 나목(상가 건물 시가표준액 100분의 2 미달) · ⑫ · ⑭ ───
+// 화면 칸(④)은 PR-A4b — 여기서는 화면 body에 값을 넣어 직접 보내 ⑫가 strip하지 않고 엔진까지 닿는지만 고정한다.
+describe("PR-A4a — 나목 ⑫ · ⑭ 도달", () => {
+  async function postWithStd(f: Form, std: number | string) {
+    const r = await run(f);
+    const body = { ...(r.body as Record<string, unknown>), mixedUse: { ...r.body.mixedUse, commercialBuildingLocalStdPrice: std } };
+    const res = await POST(new NextRequest("http://localhost/api/calc/transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+    return { status: res.status, json: await res.json() };
+  }
+  it("🔑 상가 건물 4,799,999원 < 상가 부수토지(240㎡ × 1,000,000 = 240,000,000)의 100분의 2 → 200 · 기준면적 = 상가 몫 36㎡ × 1 · 초과 204㎡", async () => {
+    const r = await postWithStd(mixedForm({ mixedCommercialBaseArea: "60" }), 4_799_999);
+    expect(r.status).toBe(200);
+    expect(nb(r.json)?.commercialSite).toMatchObject({
+      allocatedBaseArea: 36, landArea: 240, multiplier: 1, allowedLandArea: 36, excessArea: 204,
+      stdPriceTest: { buildingStdPrice: 4_799_999, landStdPrice: 240_000_000, below: true },
+    });
+  });
+  it("⑫: 정수 양수만 받는다 — 0·소수는 400", async () => {
+    for (const bad of [0, 1.5]) expect((await postWithStd(mixedForm({ mixedCommercialBaseArea: "60" }), bad)).status).toBe(400);
+  });
+});
