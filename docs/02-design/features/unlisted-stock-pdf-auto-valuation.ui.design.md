@@ -5,7 +5,7 @@
 > 작성일: 2026-12-17 · 검증 깊이 L3 · 세목: 상속·증여 평가 엔진을 쓰는 `/tools/stock-valuation` (+ 같은 카드를 쓰는 상속·증여 마법사는 PR-0b·0c 위젯만 영향)
 
 **이름 규칙** — 이 문서의 「(엔진 문서 이름 계약 따름)」은 자리표시자다. 엔진 문서가 확정하면 §8 표의 행 단위로 치환한다. 이 문서가 확정하는 이름은 컴포넌트·`data-testid`·화면 문구뿐이다.
-**원칙** — LLM은 읽기만, 세무 판단은 질문(D-3), 계산은 기존 엔진. 모든 「모름」 방향은 계획서 §3.5 표를 그대로 따른다(이 문서가 방향을 새로 정하지 않는다).
+**원칙** — LLM은 읽기만, 세무 판단은 질문(D-3), 계산은 기존 엔진. 「모름」 선택지는 없다(D-11) — 모든 질문은 확정 답만 받고, 미답이 있으면 종목을 만들지 않는다.
 
 ---
 
@@ -42,12 +42,14 @@
 [건물A    ] [ 4,100,000,000] [ 4,300,000,000]  0   [×]
  (ToggleCard chip tone=amber) ☑ §60③·§66 평가 자산
  정당한 사유 (RadioCardGroup inline tone=amber)
-   ( ) 있음   (●) 없음   ( ) 모름
+   ( ) 있음   (●) 없음
  ┌ 적용액 4,300,000,000원 — 장부가액 하한 적용(입력 평가액 4,100,000,000원) ┐  ← read-only, amber
 ```
 - 칩 라벨 「§60③·§66 평가 자산」(title), description 「평가액이 장부가액보다 작으면 정당한 사유가 있을 때만 평가액을 씁니다 (상증령 §55① 후단)」. **조문 표기는 V-8(연혁) 확인 전까지 「확인 필요」** — 문구 최종은 엔진 문서의 연혁 결정을 따른다.
-- 사유 RadioCardGroup `name={`delta-floor-reason-${rowId}`}`, 옵션 `있음|없음|모름`(value `justified|not_justified|unknown` — 엔진 `BookFloorJustification`), `testId`는 `delta-floor-reason-{rowId}-justified|not_justified|unknown`. 미선택이 초기값(자동 선택 금지).
+- 사유 RadioCardGroup `name={`delta-floor-reason-${rowId}`}`, 옵션 `있음|없음`(value `justified|not_justified` — 엔진 `BookFloorJustification`, D-11), `testId`는 `delta-floor-reason-{rowId}-justified|not_justified`. 미선택이 초기값(자동 선택 금지).
 - 칩 `data-testid="delta-floor-marker-{rowId}"`. 새 행(`makeNewRow`) 기본 = **표시 OFF(미입력 속성)** → 기존 입력·저장값은 지금과 같게 계산(계획서 §3.6 「미입력 행 = 지금과 같게」, P-9).
+
+- **D-10(2026-12-17)**: 새 자산 행은 칩 대신 「평가 방법」 `RadioCardGroup`(보충적 §60③·§66 / 시가 / 기타, 미선택 시작)을 먼저 보인다. 보충적을 고르면 정당한 사유 라디오가 나온다. 결정 전 저장 행(속성 없음)은 지금처럼 계산하고 「평가 방법 미지정(이전 입력)」 caption만 단다. 이름은 엔진 문서 §10.1.
 
 ### 2.3 표시 분기 표
 
@@ -57,7 +59,6 @@
 | ON | 평가액 ≥ 장부 | 라디오 노출(「이상이면 사유와 무관하게 평가액」 caption) | 입력값 | 없음 | 평가액 − 장부 | 없음 |
 | ON | 평가액 < 장부 | 있음 | 입력값 | 없음 | 평가액 − 장부(△) | 없음 |
 | ON | 평가액 < 장부 | 없음 | 입력값 | **장부가액 하한 적용** | 0 | 없음 |
-| ON | 평가액 < 장부 | 모름 | 입력값 | **장부가액 하한 적용 + 「확인 필요」 칩** | 0 | amber 칩 |
 | ON | 평가액 < 장부 | 미선택 | 입력값 | 없음 | — | rose 줄 + ⑧ 차단 문구(§5) |
 
 - **적용액·차액·합계는 엔진 `resolveEvaluationDelta`의 행 도출값(「(엔진 문서 이름 계약 따름) 행별 적용액」)을 읽는다.** UI가 하한을 따로 계산하면 dual-truth다 — 현재 자산 행이 `evaluationAmount − bookAmount`를 직접 쓰는 부분(F-6)을 `resolved` 읽기로 바꾼다(부채 현가 행의 `derivedLiabilityAmount` 맵과 같은 모양). 입력 평가액 칸은 **고치지 않고** 그대로 둔다(저장값=사용자 입력).
@@ -69,8 +70,8 @@
 - 칩 `tone="amber"`, 사유 라디오 `tone="amber"`(분리계산·특례 모드 의미 — 가이드 표). 미선택 옵션도 톤 배경 유지(컴포넌트 기본).
 
 ### 2.5 별지·결과 표시 (⑦)
-- **제4쪽 `Page4ValuationDeltaTable`**: 자산 행 「평가액」 열에 **적용액**을 찍어 `평가액 − 장부 = 차액`이 닫히게 한다. 하한 적용 행은 계정과목 끝에 `*`, 표 아래(양식 틀 밖) 각주 1줄: 「* 장부가액 하한 적용 행 — 입력 평가액 N원, 정당한 사유 없음(모름 포함)」. 문구·열 구성은 `besshi-form-constants.ts`에 단일 출처로 두고 PDF(`UnlistedStockBesshiPdfDocument`)와 공유한다. 공식 서식 replica 표는 gray 유지(톤 색 금지).
-- 도구 「평가 고지」·카드: 「모름」 행의 확인 필요는 엔진 `warnings`가 아니라 **`listUnknownAnswerNotices(v2)`**(엔진 문서 §1.2 — 저장된 입력에서 도출)의 문구를 그대로 보여 준다. UI가 문구를 만들지 않는다(통합 검토 R-1).
+- **제4쪽 `Page4ValuationDeltaTable`**: 자산 행 「평가액」 열에 **적용액**을 찍어 `평가액 − 장부 = 차액`이 닫히게 한다. 하한 적용 행은 계정과목 끝에 `*`, 표 아래(양식 틀 밖) 각주 1줄: 「* 장부가액 하한 적용 행 — 입력 평가액 N원, 정당한 사유 없음」. 문구·열 구성은 `besshi-form-constants.ts`에 단일 출처로 두고 PDF(`UnlistedStockBesshiPdfDocument`)와 공유한다. 공식 서식 replica 표는 gray 유지(톤 색 금지).
+- 「모름」·「확인 필요」 고지는 없다(D-11). 하한 적용은 적용액 줄과 별지 각주로만 알린다.
 - 마법사(상속·증여)에서도 같은 카드이므로 위젯이 그대로 나타난다 — 기본 OFF라 기존 입력 회귀 0(P-9 anchor는 엔진 쪽).
 
 ### 2.6 파일 크기
@@ -89,16 +90,16 @@
  ┌ ToggleCard variant=card tone=violet ─────────────────────────────┐
  │ ☑ 행 단위 입력 모드   유보금액을 제50호(을) 행(과목)별로 입력      │
  │  과목        기말잔액(△ 가능)     평가차액 등에 이미 반영?   ×    │
- │  [대손충당금][ -12,000,000 ]  (●)반영됨 ( )반영 안 됨 ( )모름 [×] │
- │  [재고자산 ][  80,000,000 ]  ( )반영됨 (●)반영 안 됨 ( )모름 [×] │
+ │  [대손충당금][ -12,000,000 ]  (●)반영됨 ( )반영 안 됨 [×] │
+ │  [재고자산 ][  80,000,000 ]  ( )반영됨 (●)반영 안 됨 [×] │
  │  [+ 유보 행 추가]                                                 │
  │  행 합계 xxx원 − 반영됨 행 xxx원 = ③ 산입액 xxx원                  │
  └───────────────────────────────────────────────────────────────────┘
 ```
-- 행 = 과목(text) · 기말잔액(`CurrencyInput allowNegative hideLabel hideUnit`) · 반영 여부(`RadioCardGroup layout="inline" tone="violet"`, `반영됨|반영 안 됨|모름`) · 삭제 ×. 행 추가 버튼은 `ValuationDeltaTable`의 행 추가 버튼 모양을 따른다(런처 아님).
+- 행 = 과목(text) · 기말잔액(`CurrencyInput allowNegative hideLabel hideUnit`) · 반영 여부(`RadioCardGroup layout="inline" tone="violet"`, `반영됨|반영 안 됨`) · 삭제 ×. 행 추가 버튼은 `ValuationDeltaTable`의 행 추가 버튼 모양을 따른다(런처 아님).
 - 행 한도: 「(엔진 문서 이름 계약 따름) 행 최대 수」 — 초과 시 추가 버튼 disabled + `n/최대` 표시(평가차액 표 `MAX_ASSET_ROWS` 패턴).
 - 안내(`text-caption`): 「반영됨 = 이미 ② 평가차액·⑭ 퇴직급여추계액 등에 반영한 유보라 ③에서 제외합니다. **이 구분의 법령 근거는 아직 확인되지 않았습니다(확인 필요, V-4)**」 — 계획서 J-1의 「질문 문구에 그 사실을 밝힌다」 이행. 최종 문구는 V-4 결과로 갱신.
-- 「모름」 행은 산입(불리 방향)이며 행에 amber 「확인 필요」 칩. 합계 줄은 세 숫자를 분리해 보인다(행 합계 / 제외 / ③ 산입액) — 이 값들은 엔진 도출값(「(엔진 문서 이름 계약 따름) ③ 행 도출 결과」)을 읽고 UI가 합산 술어를 복제하지 않는다.
+- 합계 줄은 세 숫자를 분리해 보인다(행 합계 / 제외 / ③ 산입액) — 이 값들은 엔진 도출값(「(엔진 문서 이름 계약 따름) ③ 행 도출 결과」)을 읽고 UI가 합산 술어를 복제하지 않는다.
 - 엔진 `warnings`와 ③ 산입액 표시는 `useMemo(withResolvedEvaluationDelta …)` 경로 옆에서 같은 도출 함수로 미리보기 ⑧소계에 반영한다(`effectiveRaw` 확장 — 미리보기와 엔진 불일치 방지).
 
 ### 3.3 모드 전환 (평가차액 표 선례 + 보험법인 토글 파생 선례)
@@ -110,7 +111,7 @@
 
 ### 3.4 별지 제2쪽 ③ 표시·인쇄
 - `Page2NetAssetTable`의 ③ 줄은 **산입액 총액**을 찍는다(양식 틀 유지). 참조열(`BESSHI_P2_ASSET_ROWS[③].ref`)에 행 모드일 때 「행 명세 참조」를 넣는다(문구는 `besshi-form-constants.ts` 단일 출처).
-- 표 아래(양식 틀 밖)에 **부속 명세표** 「③ 유보금액 행 명세 (별지 서식 외 부속)」: 열 `과목 | 기말잔액(△) | 반영 여부 | ③ 산입액`, 합계·제외 줄, 「모름」 행 `확인 필요`. gray replica 스타일(`border border-black text-micro`, 금액 `text-right font-mono tabular-nums`), `print:break-inside-avoid`. 행 모드가 아니면 렌더하지 않는다(총액 모드 = 현행 표시, 회귀 0).
+- 표 아래(양식 틀 밖)에 **부속 명세표** 「③ 유보금액 행 명세 (별지 서식 외 부속)」: 열 `과목 | 기말잔액(△) | 반영 여부 | ③ 산입액`, 합계·제외 줄. gray replica 스타일(`border border-black text-micro`, 금액 `text-right font-mono tabular-nums`), `print:break-inside-avoid`. 행 모드가 아니면 렌더하지 않는다(총액 모드 = 현행 표시, 회귀 0).
 - 제2쪽 분량 초과 여부는 **「확인 필요」** — 인쇄 미리보기로 실측 후, 넘치면 명세를 제2쪽→제4쪽 break 사이 자체 쪽으로 분리(제3쪽은 현재 미사용 — F-8).
 - PDF: `UnlistedStockBesshiPdfDocument`에 같은 명세 추가 — 766줄이라 고치면 쪽 단위 파일로 기회주의 분리(계획서 §3.6). 화면·PDF 문구는 `besshi-form-constants.ts` 공유.
 - 화면 입력 위젯 전체는 인쇄 대상 아님(`print:hidden` 부모 안). 인쇄에는 별지 영역만 나온다(기존 `StockValuationTool`의 `print:hidden` 구조 유지).
@@ -187,26 +188,29 @@ app/tools/stock-valuation/page.tsx        (server — "use client" 제거, metad
 | 스캔 쪽 | 「스캔 — 원문 대조 불가, 검산으로만 확인」 caption |
 
 - **누락 처리**: 빠진 항목은 amber 줄로 「이 문서가 없으면 해당 칸은 비워 두고, 계산 시 입력 누락으로 막힙니다.」 + 두 버튼 `[파일 추가하고 다시 분석]`(업로드 단계 복귀, 목록 유지) / `[없는 채로 계속]`. 값을 추정해 채우지 않는다.
-- **분류 점검 질문(계획서 §3.2 결정론 점검 → 질문)** — 이 문서에서 UI 로컬 번호 C-1~C-4: C-1 같은 문서·연도 중복(라디오: 쪽 선택) · C-2 직전 3개 사업연도 누락(위 누락 처리와 통합) · C-3 법인명·사업자등록번호 불일치(라디오: 같은 법인의 표기 차이 / 다른 법인 쪽이라 제외) · C-4 제50호(을)↔재무상태표 기준일 불일치(라디오: 어느 쪽 기준일이 맞는지 + 모름=그 칸 비움). 답이 없으면 확인 버튼 비활성.
+- **분류 점검 질문(계획서 §3.2 결정론 점검 → 질문)** — 이 문서에서 UI 로컬 번호 C-1~C-4: C-1 같은 문서·연도 중복(라디오: 쪽 선택) · C-2 직전 3개 사업연도 누락(위 누락 처리와 통합) · C-3 법인명·사업자등록번호 불일치(라디오: 같은 법인의 표기 차이 / 다른 법인 쪽이라 제외) · C-4 제50호(을)↔재무상태표 기준일 불일치(라디오: 어느 쪽 기준일이 맞는지). 답이 없으면 확인 버튼 비활성.
 
 ### 4.6 J-1~J-12 질문 패널 (D-3)
-`<ToneCard tone="amber" title="세무 판단 질문 {n}건 — 답하지 않으면 종목을 만들 수 없습니다">`, 질문마다 하위 카드: 번호 배지 `J-2`(`TONE.amber.badge`) + 질문문 + 대상 줄 목록(자산 행·제50호(을) 행 등 — 행마다 답) + 「모름」 안내 한 줄.
+`<ToneCard tone="amber" title="세무 판단 질문 {n}건 — 답하지 않으면 종목을 만들 수 없습니다">`, 질문마다 하위 카드: 번호 배지 `J-2`(`TONE.amber.badge`) + 질문문 + 대상 줄 목록(자산 행·제50호(을) 행 등 — 행마다 답).
 
-| J | 위젯 | 옵션 (value) | 「모름」 안내 caption (계획서 §3.5) |
-|---|---|---|---|
-| J-1 행별 | `RadioCardGroup inline` | 반영됨·반영 안 됨·모름 | 「모름 → 반영 안 됨으로 계산(③ 포함)」+ 근거 미확인 고지 |
-| J-2 행별 | 〃 | 있음·없음·모름 | 「모름 → 장부가액 적용」 |
-| J-3 종목별 | `RadioCardGroup stack` | 시가 있음(금액)·취득가액·보충적·모름 | 「모름 → 본칙 보충적 평가」 |
-| J-4 항목별 | `stack` | ⑩ 벌금·과태료·가산금 / ⑪ 의무 아닌 공과금 / ⑫ §21의2·§27 / ⑬ 징수불이행 세액 / 차감 대상 아님 / 모름 | 「모름 → 차감 안 함」 |
-| J-5 | `inline` | 확정분·아님·모름 | 「모름 → 아님」 |
-| J-6·J-8·J-9·J-10·J-11 | `inline` 있음·없음·모름 + 「있음」이면 `CurrencyInput`(금액) | 있음/없음/모름 | J-6 가산 · J-8 보충적+확인 필요 · J-9 조정 안 함 · J-10 신고서 금액 · J-11 차감 안 함 |
-| J-7 | 〃 + 금액 | 있음(금액)·없음·모름 | 「모름 → 보충적 + 확인 필요」 |
-| J-12 | §4.7 | | |
+| J·F | 위젯 | 옵션 (확정 답만 — D-11) |
+|---|---|---|
+| J-1 행별 | `RadioCardGroup inline` | 반영됨 · 반영 안 됨 (+ 근거 미확인 고지 V-4) |
+| J-2 행별 | 〃 | 있음 · 없음 |
+| J-3 종목별 | `RadioCardGroup stack` | 시가(금액) · 이동평균법 취득가액(금액) · 보충적 |
+| J-4 항목별 | `stack` | ⑩ 벌금·과태료·가산금 / ⑪ 의무 아닌 공과금 / ⑫ §21의2·§27 / ⑬ 징수불이행 세액 / 차감 대상 아님 |
+| J-5 | `inline` | 확정분 · 아님 |
+| J-6 | `CurrencyInput`(없으면 0 입력) | 금액 |
+| J-7·J-8·J-9·J-10·J-11 | `inline` 있음·없음 + 「있음」이면 `CurrencyInput`(금액) | 있음 / 없음 |
+| J-12 | §4.7 | 추출 오류 / 원본 오기 |
+| F-1 | `CurrencyInput`(주식수) | 숫자 |
+| F-2·F-4·F-5 | `inline` | 해당 / 해당 안 함 (F-4는 계산한 비율 참고 caption) |
+| F-3 | `inline` | 중소 / 중견 / 일반 |
 
-- **미선택 초기값(자동 선택 없음)**. 확인 버튼은 모든 J(및 C) 질문에 답(「모름」 포함)이 있어야 활성. 상단 「답하지 않은 질문 {n}건」 카운터 + 첫 미답 질문으로 이동 버튼(`scrollIntoView`).
-- 「모름」을 고른 질문은 caption 아래 amber 칩 「확인 필요 — 결과에 고지됩니다」. 라벨은 엔진·계획서의 방향을 **그대로 옮기며** UI가 방향을 바꾸지 않는다.
+- **미선택 초기값(자동 선택 없음)**. 확인 버튼은 모든 J·F(및 C) 질문에 답이 있어야 활성. 상단 「답하지 않은 질문 {n}건」 카운터 + 첫 미답 질문으로 이동 버튼(`scrollIntoView`).
+- 「모름」 선택지는 두지 않는다(D-11). 패널 머리에 「사실을 확인할 수 없는 질문이 있으면 종목을 만들 수 없습니다 — 확인 후 다시 진행하세요」를 둔다.
 - 금액 칸은 `CurrencyInput`(소수 없음), placeholder에 숫자 예시 금지 — 형식 설명은 `FieldCard hint`.
-- J-1·J-2 답은 확인 후 **행 속성(PR-0b·0c)에 저장**되어 편집창에서 다시 보인다. J-3~J-11의 답 중 입력값에 흔적이 안 남는 「모름」은 §9 Q-UI-1.
+- J-1·J-2 답은 확인 후 **행 속성(PR-0b·0c)에 저장**되어 편집창에서 다시 보인다. J-3~J-11 답은 확정 사실이라 입력값 자체가 답을 담는다(D-11로 Q-UI-1 소멸).
 
 ### 4.7 교차검증 불일치 패널 (J-12 · 계획서 §3.4)
 `<ToneCard tone="rose" title="검산이 맞지 않는 칸 {n}건">` — 불일치 1건당:
@@ -216,11 +220,10 @@ app/tools/stock-valuation/page.tsx        (server — "use client" 제거, metad
  후보 행: 퇴직급여충당부채 「원문 숫자 문구」 [해당 쪽 열기]
  (●) 원본 오기 — 사용할 값 선택 → ( ) 행 합 값  ( ) 합계 행 값
  ( ) 추출 오류 — 원본을 보고 직접 입력 → [CurrencyInput]
- ( ) 모름 — 이 칸을 비워 둠 → 종목을 만들 수 없습니다
 ```
 - 값을 고쳐 넣지 않는다 — 사용자가 고른 값만 반영(계획서 §3.4). 숫자는 `text-right font-mono tabular-nums`.
 - 「[해당 쪽 열기]」 = `URL.createObjectURL(file) + "#page=N"` 새 탭 링크. 브라우저별 `#page` 지원은 **「확인 필요」**(Playwright로 확인 불가 — 수동). 객체 URL은 Dialog 닫힘·언마운트 때 `revokeObjectURL`.
-- J-12 「모름」 처리: 계획서는 「그 칸 비움 → ⑧ 차단」이나 필드가 `number`(빈 값 = 0)라 기존 ⑧이 막지 못한다(§9 C-2). **이 문서는 확인 단계에서 막는다** — J-12 모름이 하나라도 있으면 `[확인하고 종목 만들기]`를 비활성화하고 「검산 불일치를 해결해야 종목을 만들 수 있습니다」를 표시(확정 — 계획서 §8 2회차 R-4).
+- J-12는 둘 중 하나를 골라야 한다. 고르지 않으면 `[확인하고 종목 만들기]`가 비활성이고 「검산 불일치를 해결해야 종목을 만들 수 있습니다」를 표시한다(D-11 · 계획서 §8 2회차 R-4).
 
 ### 4.8 출처 배지 · 확인 → 종목 생성
 - 확인 단계의 「채울 칸 미리보기」: 섹션(법인 기본정보 / 1~3년전 사업연도 가산·차감 / 순자산 ①~⑱ / 평가차액 행 / ③ 행)별 `<details>`로 접되, **질문·불일치가 걸린 섹션은 열어** 둔다. 줄 = 칸 라벨 · 값(`text-right font-mono tabular-nums whitespace-nowrap`) · 출처 배지 · 대조 상태.
@@ -256,13 +259,13 @@ app/tools/stock-valuation/page.tsx        (server — "use client" 제거, metad
 | ⑤ 위젯 | §2 `ValuationDeltaTable` 자산 행 칩+라디오+적용액 | §3 `NetAssetCalculationTable` ③ 행 모드 + `ReserveRowsInput` | §4 런처·Dialog 5단계·질문·불일치·확인 · `StockValuationForm` controlled 선택 prop |
 | ⑥ 사이드바 | 도구는 사이드바 없음(F-2). 마법사 사이드바 selector 경로 **실측 확인 필요** | 〃 | 해당 없음 |
 | ⑦ 결과 | Page4 적용액·각주·PDF · 도구 고지(엔진 `warnings`) | Page2 ③ 참조·부속 명세 · PDF(766줄 기회주의 분리) | 확인 단계 미리보기 + provenance 카드(결과 화면 산식은 기존 부표3 그대로 — 엔진 무변경) |
-| ⑧ validate | 마커 ON·평가액<장부·사유 미선택 → 차단. **두 곳**: `validateUnlistedStockV2` + `buildStockValuationResult`(F-10) | 행 과목 비어 있음·반영 여부 미선택·행 수 초과 → 차단. 같은 두 곳 | 확인 단계 가드(질문 미답·J-12 모름) · 생성된 종목의 ⑧은 기존 필수 칸 문구 |
+| ⑧ validate | 마커 ON·평가액<장부·사유 미선택 → 차단. **두 곳**: `validateUnlistedStockV2` + `buildStockValuationResult`(F-10) | 행 과목 비어 있음·반영 여부 미선택·행 수 초과 → 차단. 같은 두 곳 | 확인 단계 가드(질문 미답) · 생성된 종목의 ⑧은 기존 필수 칸 문구 |
 | ⑫ Zod(참고) | `evaluationDeltaRowSchema` 속성 선언(미선언 시 침묵 strip, F-14) | `netAssetValueRaw` 행 배열 선언 + `accountName.min(1)`(⑧ 짝) | 해당 없음 |
 
 **⑧ 문구 초안** (엔진 문서가 확정하면 조정 — UI가 먼저 보여 줘야 하는 것들):
-- PR-0b: 「비상장주식 "{종목}" — 평가차액 자산 "{과목}"은 평가액이 장부가액보다 작아 정당한 사유 여부(있음·없음·모름)를 선택해야 합니다.」
-- PR-0c: 「비상장주식 "{종목}" — 유보금액 행 "{과목}"의 반영 여부(반영됨·반영 안 됨·모름)를 선택해야 합니다.」 / 「… 유보금액 행의 과목을 입력해야 합니다.」 / 「… 유보금액 행은 최대 {n}개까지 입력할 수 있습니다.」
-- 3중 패턴: UI display fallback 없음(미선택=차단)이라 API·validate 모두 「미선택=차단」으로 동일해야 한다. 「모름」은 세 층 모두 **유효 답**이다.
+- PR-0b: 「비상장주식 "{종목}" — 평가차액 자산 "{과목}"은 평가액이 장부가액보다 작아 정당한 사유 여부(있음·없음)를 선택해야 합니다.」
+- PR-0c: 「비상장주식 "{종목}" — 유보금액 행 "{과목}"의 반영 여부(반영됨·반영 안 됨)를 선택해야 합니다.」 / 「… 유보금액 행의 과목을 입력해야 합니다.」 / 「… 유보금액 행은 최대 {n}개까지 입력할 수 있습니다.」
+- 3중 패턴: UI display fallback 없음(미선택=차단)이라 API·validate 모두 「미선택=차단」으로 동일해야 한다.
 
 ---
 
@@ -295,7 +298,7 @@ app/tools/stock-valuation/page.tsx        (server — "use client" 제거, metad
 - **서버 게이트는 `page.route`로 못 연다**(e2e/CLAUDE.md §5-1 — 서버 렌더 게이트). `playwright.config.ts` `webServer.env`에 opt-in 변수=1과 더미 `ANTHROPIC_API_KEY`를 추가해야 한다(워크트리 `.env.local` 없음 선례). 이미 떠 있는 dev 서버를 재사용하면 env가 안 들어가므로 런처 부재 시 원인 안내 메시지로 실패시킨다. 게이트 OFF 렌더는 vitest 서버 컴포넌트 테스트(P-5)로 확인.
 - 셀렉터: `data-testid`(§4.2·4.3 표기) 우선, 질문 라디오는 `getByRole("radio", { name })`(설명 합쳐짐 주의 — §2) · 질문별 `data-testid="unlisted-pdf-question-J-n"`로 스코프 · 날짜는 `fillDateAndVerify(scope)`.
 - **hydration 대기(§6)**: 첫 단언 전 `waitForFunction`으로 런처/도구 루트 요소의 `__react` 키 확인. 토글·라디오 클릭 뒤 `aria-checked`/`toBeChecked` 결과를 단언하고 넘어간다(재클릭 재시도 금지). Dialog 재오픈 직후 `fill`은 초점 가로채기(메모리) — `toBeFocused` 대기.
-- 시나리오: E-1 런처 노출→업로드 Dialog에 D-9 문구 · E-2 비PDF·중복·초과 거부 · E-3 정상(텍스트+스캔 혼합) 진행→분류 요약→J 답→확인→새 종목+편집 Dialog 열림+값 일치 · E-4 누락 문서 「없는 채로 계속」 · E-5 J-12 모름 → 확인 비활성 · E-6 중단(abort)·500·429 · E-7 PR-0b: 마커 ON·평가액<장부·사유별 적용액/차이/고지 · E-8 PR-0c: 행 모드 ON/OFF 폐기 확인·③ 산입액·△ 입력 · E-9 새로고침 후 편집창이 행 속성·답 그대로(U-08 유형) · E-10 별지 제2·4쪽 표시(인쇄는 「전체 선택」 먼저).
+- 시나리오: E-1 런처 노출→업로드 Dialog에 D-9 문구 · E-2 비PDF·중복·초과 거부 · E-3 정상(텍스트+스캔 혼합) 진행→분류 요약→J 답→확인→새 종목+편집 Dialog 열림+값 일치 · E-4 누락 문서 「없는 채로 계속」 · E-5 질문 미답·J-12 미선택 → 확인 비활성 · E-6 중단(abort)·500·429 · E-7 PR-0b: 마커 ON·평가액<장부·사유별 적용액/차이/고지 · E-8 PR-0c: 행 모드 ON/OFF 폐기 확인·③ 산입액·△ 입력 · E-9 새로고침 후 편집창이 행 속성·답 그대로(U-08 유형) · E-10 별지 제2·4쪽 표시(인쇄는 「전체 선택」 먼저).
 - vitest(컴포넌트 `.test.tsx`): 질문 미답 시 버튼 비활성, `ConfirmDialog` 문구, ⑧ 두 곳 동일 술어(F-10) anchor.
 
 ### 7.2 수동 브라우저 확인 체크리스트 (미수행 시 보고서에 「미수행」 명시)
@@ -308,14 +311,14 @@ app/tools/stock-valuation/page.tsx        (server — "use client" 제거, metad
 | # | UI가 필요로 하는 것 | 엔진 이름(엔진 문서 §1) |
 |---|---|---|
 | E-1 | §60③·§66 평가 자산 표시 | `EvaluationDeltaRow.bookFloor?: BookFloorSpec` — 있으면 ON |
-| E-2 | 정당한 사유 3-state | `BookFloorJustification` = `"justified" \| "not_justified" \| "unknown"` · 미선택 = `justification` 없음(⑧ 차단) |
+| E-2 | 정당한 사유 2값 | `BookFloorJustification` = `"justified" \| "not_justified"` · 미선택 = `justification` 없음(⑧ 차단) |
 | E-3 | 행별 적용액·하한 적용 여부 | `resolveEvaluationDelta().assetRows: EvaluationDeltaResultRow[]`(`bookFloorApplied`·`enteredEvaluationAmount`) |
 | E-4 | 자산 행 한도 | 기존 `MAX_ASSET_ROWS` 유지 |
-| E-5 | ③ 행 배열 | `netAssetValueRaw.corpTaxReservedRows?: CorpTaxReservedRow[]`(`rowId`·`accountName`·`endingBalance`·`reflection?: "reflected" \| "not_reflected" \| "unknown"`) |
+| E-5 | ③ 행 배열 | `netAssetValueRaw.corpTaxReservedRows?: CorpTaxReservedRow[]`(`rowId`·`accountName`·`endingBalance`·`reflection?: "reflected" \| "not_reflected"`) |
 | E-6 | ③ 행 도출 결과 | `resolveCorpTaxReserved(raw)` → `{ amount; source; rows[].counted }` · 미리보기는 `withResolvedCorpTaxReserved` |
 | E-7 | ③ 행 최대 수 | `CORP_TAX_RESERVED_ROWS_MAX = 50` |
 | E-8 | 별지 부속 명세·각주 라벨 | `besshi-form-constants.ts`에 UI가 추가(소유 = UI) |
-| E-9 | 「모름」 확인 필요 문구 | `listUnknownAnswerNotices(v2)`(엔진 `warnings` 아님) |
+| E-9 | 「모름」 확인 필요 문구 | **없음** — D-11로 폐기 |
 | E-10 | 게이트 | `isUnlistedStockAiEnabled()` · 환경변수 `UNLISTED_STOCK_AI_DEV="1"` · prop `pdfAiEnabled`(본문 `pdfImportEnabled` → `pdfAiEnabled`로 읽는다) |
 | E-11 | route·이벤트·오류 | `UNLISTED_AI_ROUTE` · `UnlistedAiStreamEvent`(`stage`·`usage`·`result`·`error`) · `UnlistedAiErrorCode` |
 | E-12 | 크기 상한 | `UNLISTED_AI_LIMITS`(값은 V-2) |
@@ -346,3 +349,4 @@ app/tools/stock-valuation/page.tsx        (server — "use client" 제거, metad
 - C-1 → 계획서 §3.1에 controlled 선택 prop 반영. C-2(Q-UI-2) → **확인 단계 차단으로 확정**(엔진 필드 추가 안 함). C-4 → J-3 필수 응답 확정. C-6 → 엔진 문서 §6.2 ⑥(사이드바는 엔진 결과 합 `sumEstateItemsValuation`) — 신규 항목 없음.
 - Q-UI-3(문서 단위 재시도) → v1 범위 밖(계획서 §7). Q-UI-5(③ 행 폐기 이월) → 평가차액 표 선례(총액 이월 + 확인 Dialog 고지)로 확정.
 - **사용자 결정 대기**: Q-UI-4 → 계획서 **Q-6**, Q-UI-1 → 계획서 **Q-7**.
+- **D-11(2026-12-17)**: 「모름」 선택지 삭제 — C-4(J-3 필수)·C-5·Q-UI-1은 소멸. 모든 질문은 확정 답만, 미답이면 종목을 만들지 않는다.
