@@ -18,6 +18,7 @@ import { PriorGiftInput } from "@/components/calc/PriorGiftInput";
 import { parseResidentNumber } from "@/lib/calc/resident-number";
 import { HeirComposition } from "@/components/calc/HeirComposition";
 import { CohabitantDependentSection } from "./CohabitantDependentSection";
+import { LegacyGenerationSkipCard } from "./LegacyGenerationSkipCard";
 import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
@@ -140,6 +141,9 @@ export function Step0({
           />
         </div>
       </ToneCard>
+
+      {/* 옛 이력의 세대생략 할증 전역 입력 — 지우기 전에는 1단계·계산이 막힌다(lib/calc/inheritance-legacy-generation-skip.ts) */}
+      <LegacyGenerationSkipCard form={form} onClear={set} />
 
       {/* 섹션 ② — 상속인·수유자 구성 (violet tone). 헤더(번호·제목·6명·추가버튼)는 HeirComposition이 렌더 */}
       <ToneCard tone="violet" bodyClassName="space-y-3">

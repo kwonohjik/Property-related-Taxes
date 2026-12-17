@@ -28,6 +28,7 @@ import { isSplitPaymentBeforeEnactment } from "@/lib/calc/inheritance-gift-filin
 import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { inheritancePriorGiftsLegateeKinshipError } from "@/lib/calc/prior-gift-legatee-kinship-rule";
 import { inheritanceManualPriorGiftIssuesAt } from "@/lib/calc/prior-gift-manual-row-rule";
+import { legacyGlobalGenerationSkipError } from "@/lib/calc/inheritance-legacy-generation-skip";
 
 
 
@@ -196,6 +197,9 @@ export function collectStepErrors(step: number, form: FormState): string[] {
     // 사전증여 수증자인 수유자의 피상속인과의 관계(§53) — 칸이 이 단계 수유자 카드에 있다. 최종 ⑧과 같은 술어
     const kinshipErr = inheritancePriorGiftsLegateeKinshipError(form.priorGifts, form.heirs);
     if (kinshipErr) errors.push(kinshipErr);
+    // 옛 이력의 세대생략 할증 전역 입력 — 칸(지우기 버튼)이 이 단계에 있다. 계산 직전 폼 검사와 같은 술어·문구
+    const legacyGenSkipErr = legacyGlobalGenerationSkipError(form);
+    if (legacyGenSkipErr) errors.push(legacyGenSkipErr);
   }
   if (step === 1) {
     const total = form.estateItems.length + form.stockItems.length;
