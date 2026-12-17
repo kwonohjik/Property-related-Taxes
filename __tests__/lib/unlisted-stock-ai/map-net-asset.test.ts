@@ -49,8 +49,8 @@ describe("MN-2 사례 K — 행과 질문", () => {
     expect(floored("토지")).toBe(kRow("토지").evaluationAmount);
     expect(floored("건물")).toBe(kRow("건물").evaluationAmount);
     expect(re.filter((r) => r.accountName.startsWith("토지")).reduce((n, r) => n + r.bookAmount, 0)).toBe(kRow("토지").bookAmount);
-    // D-18: J-2는 평가액 < 장부가액인 행만(토지 2 · 건물 2) · J-8은 채권액이 적힌 행만(없음) · J-7은 하단 묶음 1회
-    expect(codes("J-2").map((p) => p.account)).toEqual(["토지 2", "건물 2"]);
+    // J-2: 문서에 취득가액이 없으면 §55① 장부가액을 문서로 정할 수 없어 전부 묻는다 · J-8은 채권액이 적힌 행만(없음) · J-7은 하단 묶음 1회
+    expect(codes("J-2").map((p) => p.account)).toEqual(["토지 1", "토지 2", "건물 1", "건물 2"]);
     expect(codes("J-8")).toEqual([]);
     expect(codes("J-7")).toMatchObject([{ outsideDocuments: true }]);
   });
@@ -131,10 +131,12 @@ describe("MN-4 D-18 — 문서에 근거가 있을 때만 질문", () => {
     expect(codesOf([re({})], "J-8")).toEqual([]);
     expect(codesOf([re({ mortgageAmount: a(200, 1) })], "J-8")).toMatchObject([{ amount: 200 }]);
   });
-  it("J-2 — 평가액 ≥ 재무상태표 장부라도 취득가액 − 감가상각누계액이 더 크면 묻는다", () => {
-    expect(codesOf([re({})], "J-2")).toEqual([]);
-    expect(codesOf([re({ acquisitionCost: a(300, 1), accumulatedDepreciation: a(100, 1) })], "J-2")).toHaveLength(1);
-    expect(codesOf([re({ standardPrice: a(90, 1) })], "J-2")).toHaveLength(1);
+  it("J-2 — 취득가액이 문서에 없으면 평가액 ≥ 장부여도 묻는다 · 있으면 평가액 ≥ 취득가액 − 감가상각누계일 때만 묻지 않고 하한 금액을 넣는다", () => {
+    expect(codesOf([re({})], "J-2")).toMatchObject([{ amount: 100 }]);
+    expect(codesOf([re({ acquisitionCost: a(300, 1), accumulatedDepreciation: a(100, 1) })], "J-2")).toMatchObject([{ amount: 200 }]);
+    const ok = mapNetAsset([re({ acquisitionCost: a(130, 1), accumulatedDepreciation: a(10, 1) })]);
+    expect(ok.pending.filter((p) => p.code === "J-2")).toEqual([]);
+    expect(ok.deltaRows[0].bookFloor).toEqual({ statutoryBookAmount: 120 });
   });
   it("자본금 변동 기록 없음 → J-22 없음 · 받을 권리·배당·세금 참고 금액 없음 → J-6·J-17·J-18 없음 · 퇴직 계정 없음 → J-19 없음", () => {
     const corp = { docKey: "c", fileIndex: 0, pages: [1], kind: "corp_info", data: { corpName: "", bizNo: "", representative: "", evaluationDate: "", businessStartDate: "", fiscalYearStartMonthDay: "", isSme: "not_stated", amounts: [], capitalChanges: [] } } as ExtractedDocument;

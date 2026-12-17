@@ -53,7 +53,19 @@ export type PendingCode =
   /** 외국법인세액 (연도별) */
   | "J-15"
   /** 문서에 금액이 없어 직접 넣어야 하는 칸 */
-  | "missing_amount";
+  | "missing_amount"
+  /** 기본정보에 없음 — 영업권 상당 매입 무체재산권(감가상각 후) */
+  | "J-23"
+  /** 사업개시 3년 미만 — §55③2호 단서·개인사업 기간 */
+  | "J-24"
+  /** 재무상태표에 없거나 다시 평가할 계정(하단 묶음) */
+  | "J-16"
+  /** 증자일 전 잉여금 유보액 */
+  | "J-21"
+  /** 부동산과다보유법인 */
+  | "F-4"
+  /** §54④ 순자산가치만 평가 사유 */
+  | "F-6";
 
 export type PendingItem = {
   /** 연도·문서·행까지 포함한 고정 키 — 답을 다시 붙일 때 쓴다 */
@@ -61,6 +73,8 @@ export type PendingItem = {
   code: PendingCode;
   fiscalYearEnd?: string;
   docKey?: string;
+  /** 문서 안 금액 경로(`codes.41` · `rows[3].amount` 등) — J-12 답으로 값을 고칠 때 쓴다 */
+  path?: string;
   /** 제15호 행 번호(0부터) */
   rowIndex?: number;
   account?: string;

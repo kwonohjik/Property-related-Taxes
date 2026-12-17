@@ -66,7 +66,7 @@ class Collector {
   /** 인쇄 문자열이 금액과 맞으면 금액, 아니면 null + J-12 */
   checked(docKey: string, path: string, s: SourcedAmount): number | null {
     if (quoteAgreesWithAmount(s.quote, s.amount) === "ok") return s.amount;
-    this.pending.push({ id: `J-12:${docKey}:${path}`, code: "J-12", docKey, quote: s.quote, amount: null });
+    this.pending.push({ id: `J-12:${docKey}:${path}`, code: "J-12", docKey, path, quote: s.quote, amount: null });
     return null;
   }
 
@@ -114,6 +114,12 @@ function mapBalanceSheet(c: Collector, bs: DocOf<"bs_fiscal" | "bs_valuation">, 
     }
   });
 }
+
+/** J-19 답(추계액)을 넣을 때 ⑰로 옮길 재무상태표 퇴직급여충당부채 */
+const retirementLines = (bs: DocOf<"bs_fiscal" | "bs_valuation"> | undefined) =>
+  (bs?.data.lines ?? [])
+    .filter((l) => l.section === "liability" && !l.isSubtotal && RETIREMENT.test(normalizeAccount(l.account)) && !isBlank(l.amount))
+    .map((l) => ({ label: l.account, amount: l.amount.amount }));
 
 /** 기타사항 문서에 이미 있는 금액은 한 번만 보인다 */
 const mergeRefs = (base: { label: string; amount: number }[], extra: { label: string; amount: number }[]) => [
@@ -169,7 +175,7 @@ export function mapNetAsset(bundle: readonly ExtractedDocument[]): NetAssetMappi
   const retirementIdx = item("retirementEstimate");
   if (misc && retirementIdx >= 0) c.add("retirementProvision", misc.docKey, `items[${retirementIdx}].amount`, misc.data.items[retirementIdx].amount);
   // 추계액이 없고 재무상태표에 퇴직급여 관련 계정이 있을 때만 묻는다
-  else if (bsLine(/퇴직/)) c.pending.push({ id: "J-19", code: "J-19", field: "retirementProvision" });
+  else if (bsLine(/퇴직/)) c.pending.push({ id: "J-19", code: "J-19", field: "retirementProvision", related: retirementLines(bs) });
   if (bs) mapBalanceSheet(c, bs, deltaRows, c.values.retirementProvision !== undefined);
 
   if (f50) {
@@ -198,10 +204,13 @@ export function mapNetAsset(bundle: readonly ExtractedDocument[]): NetAssetMappi
         ...(isBlank(r.acquisitionCost) ? [] : [{ label: "취득가액", amount: r.acquisitionCost.amount }]),
         ...(isBlank(r.accumulatedDepreciation) ? [] : [{ label: "감가상각누계액", amount: r.accumulatedDepreciation.amount }]),
       ];
-      // J-2: 평가액이 장부가액(재무상태표 금액, 문서에 취득가액이 있으면 취득가액 − 감가상각누계액과 큰 쪽)보다 적을 때만 하한이 걸릴 수 있다
-      const statutory = isBlank(r.acquisitionCost) ? 0 : r.acquisitionCost.amount - (isBlank(r.accumulatedDepreciation) ? 0 : r.accumulatedDepreciation.amount);
-      if (price === null || price < Math.max(book, statutory)) {
-        c.pending.push({ id: `J-2:${rowId}`, code: "J-2", docKey: delta.docKey, account: r.label, amount: book, related: related.length ? related : undefined, note: r.acquisitionDate });
+      // J-2: §55① 장부가액 = 취득가액 − 감가상각누계액(재무상태표 금액과 다를 수 있다 — 대법원 2024두41069 · 엔진 PR-0b가 필수로 받는다).
+      // 문서에 취득가액이 있고 평가액이 그 이상이면 하한이 걸리지 않으므로 묻지 않고 그 금액을 넣는다. 그 밖에는 묻는다(D-18 정정).
+      const statutory = isBlank(r.acquisitionCost) ? null : r.acquisitionCost.amount - (isBlank(r.accumulatedDepreciation) ? 0 : r.accumulatedDepreciation.amount);
+      if (statutory !== null && price !== null && price >= statutory) {
+        deltaRows[deltaRows.length - 1].bookFloor = { statutoryBookAmount: statutory };
+      } else {
+        c.pending.push({ id: `J-2:${rowId}`, code: "J-2", docKey: delta.docKey, account: r.label, amount: statutory ?? book, related: related.length ? related : undefined, note: r.acquisitionDate });
       }
       if (!isBlank(r.mortgageAmount)) c.pending.push({ id: `J-8:${rowId}`, code: "J-8", docKey: delta.docKey, account: r.label, amount: r.mortgageAmount.amount });
     });
