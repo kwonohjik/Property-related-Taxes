@@ -130,7 +130,7 @@ function assessCurrentUrbanRedev(ctx: UrbanRedevCtx): UrbanRedevDetail {
   if (!status) reasons.push("정비구역지정 고시일 현재 지위(소유자 / 상속인 / 해당 없음)를 선택해야 합니다.");
   else if (status === "none") reasons.push("정비구역지정 고시일 현재 부동산의 소유자(상속인 포함)가 아니면 소유자 호 감면 대상이 아닙니다.");
   else if (status === "heir" && !ctx.regime.heirAllowed) {
-    reasons.push("「상속인을 포함한다」는 2026.1.1. 시행 개정부터이고 적용례 부칙이 없어, 취득일이 2026.1.1. 전인 상속인은 고시일 현재 소유자로 보지 않았습니다(확인 필요).");
+    reasons.push("취득일이 2023.1.1.~2025.12.31.인 상속인은 소유자로 보지 않았습니다 — 종전 §74①의 「(상속인을 포함한다. 이하 이 조에서 같다)」 정의가 2023.3.14. 삭제되었고 ④3호·⑤3호 본문에는 2026.1.1. 시행 개정 전까지 상속인 문언이 없습니다(확인 필요).");
   }
   if (reasons.length > 0) return fail();
   const area = input.areaSqm === undefined ? undefined : round2(input.areaSqm);

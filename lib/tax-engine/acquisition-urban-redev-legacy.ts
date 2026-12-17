@@ -85,7 +85,6 @@ export function assessLegacyUrbanRedev(ctx: UrbanRedevCtx): UrbanRedevDetail {
   if (isHI) {
     // 종전 §74③5호 — 고시일 소유자가 스스로 개량하거나 도시정비법 §23①4호 방법의 85㎡ 이하 주택 → 면제 → §177의2(2019.1.1.~)
     if (!input.urbanRedevOldScopeType) reasons.push("종전 §74③은 주거환경개선사업을 도시저소득 주민이 집단거주하는 지역으로서 정비기반시설이 극히 열악하고 노후·불량건축물이 과도하게 밀집한 지역의 주거환경을 개선하는 경우로 한정합니다 — 해당하지 않으면 소유자 면제 대상이 아닙니다.");
-    if (status === "heir") reasons.push("종전 §74③5호는 「고시일 현재 부동산의 소유자」만 대상이며 상속인 포함 문언은 2026.1.1. 시행 개정부터입니다(확인 필요).");
     const method = input.urbanRedevImproveMethod;
     if (!method) reasons.push("개량 방법(스스로 개량 / 사업 시행)을 선택해야 합니다.");
     else if (method === "method_4") {
@@ -108,7 +107,7 @@ export function assessLegacyUrbanRedev(ctx: UrbanRedevCtx): UrbanRedevDetail {
   const isSuccessor = input.urbanRedevIsSuccessor === true;
 
   // 종전 §74③4호 — 대상 유형 + 고시일 소유자(승계 아님) + 주택 전용 85㎡ 이하: 청산금 상당 부동산까지 전부 면제
-  if (regime.route === "legacy_a" && input.urbanRedevOldScopeType === true && !isSuccessor && status === "owner" && housing && area !== undefined && area <= C.AREA_85) {
+  if (regime.route === "legacy_a" && input.urbanRedevOldScopeType === true && !isSuccessor && housing && area !== undefined && area <= C.AREA_85) {
     const ex = exemptWithMinTax(ctx, { exemptAmount: acquisitionTax, minTaxBaseTax: args.minTaxBaseTax });
     if (!ex) return fail();
     return {
@@ -146,9 +145,7 @@ function compositeOwner(ctx: UrbanRedevCtx, o: { relief: boolean; isSuccessor: b
   // 과세분 경감 — 종전 ⑤3호(경로 ⓑⓒ): 1가구 1주택 · 전용 60㎡ 이하 75% · 85㎡ 이하 50%
   let reliefRate = 0;
   if (o.relief && taxableTax > 0) {
-    if (input.urbanRedevOwnerStatus === "heir") {
-      warnings.push("종전 ⑤3호는 「고시일 현재 부동산의 소유자」만 대상이며 상속인 포함 문언은 2026.1.1. 시행 개정부터라 과세분 경감은 적용하지 않았습니다(확인 필요).");
-    } else if (!housing) {
+    if (!housing) {
       warnings.push("종전 ⑤3호는 주택 취득만 대상이라 과세분 경감은 적용하지 않았습니다.");
     } else {
       const household = input.urbanRedevHousehold;

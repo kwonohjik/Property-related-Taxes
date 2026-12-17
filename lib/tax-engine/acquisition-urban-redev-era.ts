@@ -28,7 +28,7 @@ export interface UrbanRedevRegime {
   needsMgmtDate: boolean;
   /** 경로 — 필요한 날짜가 없으면 undefined */
   route?: UrbanRedevRoute;
-  /** 「상속인을 포함한다」(④3호·⑤3호) 적용 취득 — 2026.1.1. 이후 */
+  /** 상속인을 소유자에 포함하는 취득 — 종전 경로 · 2022.12.31. 이전(종전 ① 정의) · 2026.1.1. 이후(본문). 2023.1.1.~2025.12.31. 현행 경로만 false */
   heirAllowed: boolean;
   /** §180 종전 단서 — 다른 감면과 함께 적용(순차) · 그 밖은 큰 1건 */
   stackWithOthers: boolean;
@@ -51,7 +51,6 @@ export function resolveUrbanRedevRegime(a: {
   const needsMgmtDate = redevOwner && d >= C.MGMT_PLAN_FROM;
   const plan = a.planApprovalDate;
   const mgmt = a.mgmtPlanDate;
-  const heirAllowed = d >= C.HEIR_FROM;
   const mgmtBefore2023 = redevOwner && mgmt !== undefined && mgmt < C.MGMT_PLAN_FROM;
   const stackWithOthers = d <= C.LEGACY_180_UNTIL || mgmtBefore2023;
 
@@ -63,6 +62,8 @@ export function resolveUrbanRedevRegime(a: {
     else route = "current";
   }
   if (needsMgmtDate && mgmt === undefined) route = undefined;
+  // 상속인 — 종전 §74①(2023.3.14. 삭제) 「(상속인을 포함한다. 이하 이 조에서 같다)」가 있던 취득(~2022.12.31.)과 종전 규정 경로, 그리고 2026.1.1. 이후 본문 문언
+  const heirAllowed = route === "legacy_a" || route === "legacy_bc" || d <= C.LEGACY_180_UNTIL || d >= C.HEIR_FROM;
   const overlapV10 = route === "legacy_a" && redevOwner && mgmtBefore2023 && d >= C.MGMT_PLAN_FROM;
   return { outOfRange, needsPlanDate, needsMgmtDate, route, heirAllowed, stackWithOthers, overlapV10 };
 }

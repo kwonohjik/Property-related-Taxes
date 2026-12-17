@@ -54,14 +54,17 @@ describe("경로 ⓑ — 재개발 원조합원 · 관리처분 인가 2022-12-3
     expect(liqBigger.urbanRedevDetail?.taxablePart).toBe(200_000_000);
     expect(r.urbanRedevDetail?.warnings.join(" ")).toContain("큰 쪽을 과세분으로");
   });
-  it("과세분 경감 — 세대 other · 85㎡ 초과 · 상속인은 경감 없이 면제분만", () => {
+  it("과세분 경감 — 세대 other · 85㎡ 초과는 경감 없이 면제분만", () => {
     const base = { ...B_OWNER, urbanRedevLiquidationAmount: 100_000_000 };
     const other = urbanBuild(500_000_000, 59, "2024-06-10", { ...base, urbanRedevHousehold: "other" });
     expect(other.reductionAmount).toBe(9_520_000);
-    const heir = urbanBuild(500_000_000, 59, "2024-06-10", { ...base, urbanRedevOwnerStatus: "heir" });
-    expect(heir.reductionAmount).toBe(9_520_000);
     const big = urbanBuild(500_000_000, 90, "2024-06-10", base);
     expect(big.reductionAmount).toBe(9_520_000);
+  });
+  it("ⓑ 상속인 — 종전 ① 「상속인을 포함한다. 이하 이 조에서 같다」 → 소유자와 같은 경감(#13과 동일 11,620,000)", () => {
+    const r = urbanBuild(500_000_000, 59, "2024-06-10", { ...B_OWNER, urbanRedevOwnerStatus: "heir", urbanRedevLiquidationAmount: 100_000_000 });
+    expect(r.urbanRedevDetail?.route).toBe("legacy_bc");
+    expect(r.reductionAmount).toBe(11_620_000);
   });
   it("미입력은 불성립 사유 — 청산금 · 승계 여부 · 승계 당시 과표 · 세대", () => {
     const noLiq = urbanBuild(500_000_000, 59, "2024-06-10", B_OWNER);
@@ -117,6 +120,12 @@ describe("경로 ⓐ — 사업시행계획 인가 2019-12-31 (종전 §74①·�
     // 6호 1,000,000 → 과표 1,000만 중 과세분 200만 · 면제분 800만 × 15% = 120만 → (200+120)만 × 10% = 32만 → 감면 68만
     expect([r.localEducationTaxReduction, r.ruralSpecialTaxReduction]).toEqual([544_000, 680_000]);
     expect(r.totalTaxAfterReduction).toBe(5_056_000);
+  });
+  it("ⓐ 상속인 — 종전 ③4호 전부 면제 → 85% (#14와 동일)", () => {
+    const r = urbanBuild(500_000_000, 59, D, { ...A_OWNER, urbanRedevOwnerStatus: "heir" });
+    expect(r.urbanRedevDetail?.route).toBe("legacy_a");
+    expect(r.urbanRedevDetail?.formula).toContain("③4호");
+    expect(r.reductionAmount).toBe(11_900_000);
   });
   it("대상 유형이 아니면 ③4호 대신 종전 ① 면제분(청산금 과세분 제외)", () => {
     const r = urbanBuild(500_000_000, 59, D, { ...A_OWNER, urbanRedevOldScopeType: false, urbanRedevLiquidationAmount: 100_000_000 });

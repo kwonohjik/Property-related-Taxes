@@ -143,13 +143,22 @@ describe("취득 원인 · 사치성 · 상속인", () => {
     expect(r.urbanRedevDetail?.isEligible).toBe(false);
     expect(r.urbanRedevDetail?.ineligibleReasons.join(" ")).toContain("신축(원시취득)·매매");
   });
-  it("#15 ⑤3호 상속인 — 취득 2025-12-31 불성립 / 2026-01-01 성립(Q-5)", () => {
-    const before = urbanBuild(500_000_000, 59, "2025-12-31", { ...RD_OWNER, urbanRedevOwnerStatus: "heir" });
-    expect(before.reductionAmount).toBe(0);
-    expect(before.urbanRedevDetail?.ineligibleReasons.join(" ")).toContain("2026.1.1.");
-    const after = urbanBuild(500_000_000, 59, "2026-01-01", { ...RD_OWNER, urbanRedevOwnerStatus: "heir" });
-    expect(after.reductionType).toBe("urban_redev");
-    expect(after.reductionAmount).toBe(10_500_000);
+  it("#15 현행 경로 상속인 — 취득 2022-12-31 성립 / 2023-01-01 불성립 / 2025-12-31 불성립 / 2026-01-01 성립(종전 ① 정의·2023.3.14. 삭제·본문 개정)", () => {
+    const heir = { ...HI_OWNER, urbanRedevImproveMethod: "self_improve", urbanRedevOwnerStatus: "heir" } as const;
+    const at2022 = urbanBuild(500_000_000, 59, "2022-12-31", heir);
+    expect(at2022.urbanRedevDetail?.route).toBe("current");
+    expect(at2022.reductionType).toBe("urban_redev");
+    for (const d of ["2023-01-01", "2025-12-31"]) {
+      const x = urbanBuild(500_000_000, 59, d, heir);
+      expect(x.reductionAmount).toBe(0);
+      const why = x.urbanRedevDetail?.ineligibleReasons.join(" ") ?? "";
+      expect(why).toContain("2023.3.14. 삭제");
+      expect(why).toContain("확인 필요");
+    }
+    const at2026 = urbanBuild(500_000_000, 59, "2026-01-01", heir);
+    expect(at2026.reductionType).toBe("urban_redev");
+    const rd = urbanBuild(500_000_000, 59, "2026-01-01", { ...RD_OWNER, urbanRedevOwnerStatus: "heir" });
+    expect(rd.reductionAmount).toBe(10_500_000);
   });
 });
 

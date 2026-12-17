@@ -79,9 +79,10 @@ describe("resolveUrbanRedevRegime — 경계 당일은 새 체계", () => {
     expect(r({ d: "2024-01-01", mgmtPlanDate: "2022-12-31" }).stackWithOthers).toBe(true);
     expect(r({ d: "2024-01-01", mgmtPlanDate: "2023-01-01" }).stackWithOthers).toBe(false);
   });
-  it("상속인 포함 — 취득 2025-12-31 불허 / 2026-01-01 허용", () => {
-    expect(r({ d: "2025-12-31" }).heirAllowed).toBe(false);
-    expect(r({ d: "2026-01-01" }).heirAllowed).toBe(true);
+  it("상속인 포함 — 현행 경로 2022-12-31 허용 / 2023-01-01~2025-12-31 불허 / 2026-01-01 허용 · 종전 경로 항상 허용", () => {
+    const h = (d: string) => r({ d, project: "housing_improvement" }).heirAllowed;
+    expect([h("2022-12-31"), h("2023-01-01"), h("2025-12-31"), h("2026-01-01")]).toEqual([true, false, false, true]);
+    expect(r({ d: "2025-12-31", mgmtPlanDate: "2022-12-31" }).heirAllowed).toBe(true);
   });
   it("주거환경개선 체비지·보류지는 인가일 게이트가 없다", () => {
     const x = resolveUrbanRedevRegime({ acquisitionDate: "2025-06-10", project: "housing_improvement", clause: "developer_reserved" });
