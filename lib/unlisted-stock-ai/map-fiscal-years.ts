@@ -50,7 +50,7 @@ class YearBuilder {
     if (isBlank(s)) return;
     const end = this.year.fiscalYearEnd;
     if (quoteAgreesWithAmount(s.quote, s.amount) !== "ok") {
-      this.pending.push({ id: `J-12:${docKey}:${path}`, code: "J-12", fiscalYearEnd: end, docKey, field, quote: s.quote, amount: null });
+      this.pending.push({ id: `J-12:${docKey}:${path}`, code: "J-12", fiscalYearEnd: end, docKey, path, field, quote: s.quote, amount: null });
       this.poisoned.add(field);
       return;
     }
