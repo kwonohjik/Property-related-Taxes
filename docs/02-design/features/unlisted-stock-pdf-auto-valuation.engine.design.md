@@ -241,10 +241,10 @@ corpTaxReservedRows?: import("@/lib/tax-engine/property-valuation/corp-tax-reser
 | `form15Schema` | `rows: { side:"addback"\|"deduction"; account: string; amount: SourcedAmount; disposition: string; code: string }[]` + `totals: { addback; deduction }` |
 | `form50eulSchema` | `baseDate` · `rows: { account; opening; decrease; increase; ending: SourcedAmount }[]` · `total` |
 | `balanceSheetSchema` | `baseDate` · `lines: { account; amount; isContra: boolean }[]` · `totalAssets/Liabilities/Equity` |
-| `incomeStmtSchema` | `netIncome` · `forexGain` · `forexLoss` · `incomeTaxExpense` |
-| `corpInfoSchema` | `corpName` · `bizNo` · `evaluationDate` · `totalShares` · `faceValue` · `businessStartDate` · `capital` · `capitalChanges: { date; shares; pricePerShare; kind }[]` · `isSme` |
-| `deltaDataSchema` | `realEstateRows: { kind; label; acquisitionDate; bookAmount; acquisitionCost?; accumulatedDepreciation?; standardPrice; mortgageAmount }[]`(취득가액·감가상각누계는 문서에 있을 때만 — J-2 (a) 금액 칸에 출처 배지와 함께 미리 보여 주고 확정은 사용자, V-11) · `securitiesRows: { issuer; shares; ratio; acquisitionCost; bookAmount; supplementaryValue; hasMarketPrice }[]` |
-| `miscNotesSchema` | `taxesToValuationDate: { corporateTax; farmSurtax; localIncomeTax }` · `retirementEstimate` · `confirmedDividend` · `confirmedRights` · `yearlyLocalTaxes: { fiscalYearEnd; localIncomeTax; farmSurtax }[]` |
+| `incomeStmtSchema` | `netIncome` · `forexGain` · `forexLoss` · `incomeTaxExpense` · `revenue`(F-3 중견 참고값 — 5회차) |
+| `corpInfoSchema` | `corpName` · `bizNo` · `representative`(5회차) · `evaluationDate` · `totalShares`(평가기준일 현재 — §54⑤) · `faceValue` · `businessStartDate`(F-7 확인 질문의 초기값일 뿐 — 그대로 넣지 않는다) · `fiscalYearStartDates` · `capital` · `capitalChanges: { date; shares; kind: "paid_in"\|"free_issue"\|"capital_reduction"\|"free_reduction"; paidInPricePerShare?; reductionPaymentPerShare? }[]`(정정 — 5회차: 3값 `kind`·`pricePerShare` 하나로는 유상/무상 감자와 액면가를 가리지 못했다. 엔진 `changeType`(`types:41`) 4값에 맞추고, 엔진 `pricePerShare`에는 증자 = 납입금액, 유상감자 = 지급액을 넣는다) · `isSme` |
+| `deltaDataSchema` | `realEstateRows: { kind; label; acquisitionDate; bookAmount; acquisitionCost?; accumulatedDepreciation?; standardPrice; mortgageAmount }[]`(취득가액·감가상각누계는 문서에 있을 때만 — J-2 (a) 금액 칸에 출처 배지와 함께 미리 보여 주고 확정은 사용자, V-11) · `securitiesRows: { issuer; shares; ratio; acquisitionCost; bookAmount; supplementaryValue; hasMarketPrice }[]` · `otherRows: { category: "asset"\|"liability"; bsAccount?; label; bookAmount; evaluationAmount?; basis? }[]`(5회차 — 부동산·유가증권 밖의 행·미계상 자산·부채를 버리지 않는다) |
+| `miscNotesSchema` | `taxesToValuationDate: { corporateTax; farmSurtax; localIncomeTax }` · `retirementEstimate` · `confirmedPayables: { dividend; officerBonus; otherConfirmed; resolutionDate }`(정정 — 5회차: 배당만 있었다. 결의일 > 평가기준일이면 넣지 않는다) · `confirmedRights` · `yearlyLocalTaxes: { fiscalYearEnd; localIncomeTax; farmSurtax }[]`(총결정세액) |
 
 - 스키마는 plain Zod 타입만 쓴다(1주택 `extraction-schema.ts` 선례 — `betaZodOutputFormat` 제약은 PR-2 실호출로 확인 필요). 인용(citations)과 구조화 출력(`output_config.format`)을 같이 쓰면 400이다 — claude-api 스킬 문서 「Document & File Input」에서 확인(통합 검토 R-9). 쓰지 않는다.
 - 텍스트 층 쪽(`pdf-inspect`의 `hasTextLayer`)은 `numberInPageText(quote, pageText)`로 대조 → `textCheck: "match" | "mismatch"`. 층이 없는 쪽(스캔 — 계획 §2.1의 199·200·201·203·206쪽 유형)은 `"scan_unverified"`로 배지를 달고 검산(§7.5)만 믿는다. 숫자가 텍스트 항목 여러 개로 쪼개지는 경우는 V-7(미검증).
@@ -266,7 +266,7 @@ corpTaxReservedRows?: import("@/lib/tax-engine/property-valuation/corp-tax-reser
 
 ### 7.6 매핑 (`mapping-dictionary.ts` · `build-fragment.ts`)
 
-- 사전 키는 **(측, 과목)**이다. 항목 = `{ side; accountPatterns: string[]; target: fieldPath; sources: string[] }`. 대상은 `FiscalYearAdjustment`의 필드명(`types:50-88`): ① `taxableIncome`←3호 06 · ② `addRefundInterest` · ③ `addLossFromDividend` · ④ `addCarriedDonation`←3호 54 · ⑤ `addCarriedCarPayment`(**손금산입 측** 승용차) · ⑧ `subCorporateTax`←3호 21 + 41 + 61 + 62 + J-15(07 ≠ 0이면 21 대신 J-14 · 29·63 ≠ 0이면 `blocked` — V-15) · ⑨ `subAdditionalTaxes`←기타사항 연도별 표 · ⑮ `subDonationExcess`←3호 05 + 15호 비지정기부금 · ⑯ `subEntertainmentExcess`←15호 기업업무추진비(처분 무관) · ⑱ `subNonBusinessCarExpenses`(**손금불산입 측** 승용차) · ⑲ `subInterestPayment`.
+- 사전 키는 **(측, 과목)**이다. 항목 = `{ side; accountPatterns: string[]; target: fieldPath; sources: string[] }`. 대상은 `FiscalYearAdjustment`의 필드명(`types:50-88`): ① `taxableIncome`←3호 06 · ② `addRefundInterest` · ③ `addLossFromDividend` · ④ `addCarriedDonation`←3호 54 · ⑤ `addCarriedCarPayment`(**손금산입 측** 승용차) · ⑧ `subCorporateTax`←3호 21 + 41 + 61 + 62 + J-15(07 ≠ 0이면 21 대신 J-14 · 29·63 ≠ 0이면 `blocked` — V-15) · ⑨ `subAdditionalTaxes`←기타사항 연도별 표 · ⑮ `subDonationExcess`←3호 05 + 15호 비지정기부금 · ⑭ `subExcessiveExpenses`←15호 §26 과목(5회차) · ⑯ `subEntertainmentExcess`←15호 기업업무추진비(기타사외유출 자동, 그 밖 J-13 — 정정: 「처분 무관」은 §7.6 아래 규칙과 어긋났다) · ⑰ `subNonBusinessExpenses`←J-4 「§27」(5회차) · ⑱ `subNonBusinessCarExpenses`(**손금불산입 측** 승용차) · ⑲ `subInterestPayment`←§28①1~4호·② 과목(「지급이자」·「채권자불분명사채이자」·「건설자금이자」 등) · ② 패턴에 「국세환급가산금」·「지방세환급가산금」 추가. 사전에 걸리지 않은 제15호 행(「법인세등」 제외)은 처분과 무관하게 J-4로 올린다(조용히 빠지는 행 0 — anchor로 고정). ⑦ `addOtherByOrdinance`·㉒ `subOtherByOrdinance`는 V-27(위임 규정 확인) 전까지 매핑하지 않는다.
 - 불변식(테스트로 고정): 「법인세등」 행은 어느 칸에도 안 간다 · 코드 17 → ⑨ 금지 · ⑧은 18+45가 아니다 · ⑧에 20(법인세 가산세)이 21을 거쳐 들어 있으므로 J-4에서 법인세 가산세를 다시 빼지 않는다.
 - ⑧ 범위(V-3 ✅): 법인세 총결정세액 = 21(18−19+20) + 토지등 41 + 미환류 61·62 + 외국법인세액(J-15). 07(이월결손금) ≠ 0인 연도는 21 대신 J-14 금액(이월결손금 공제 전 소득 기준 — 서식 08·09가 0으로 적혀 있을 수 있어 칸값으로 다시 계산하지 않는다). 29·63은 근거 없음(V-15) → 0이 아니면 `blocked`.
 - ⑯(V-10 ✅): 처분 「기타사외유출」인 기업업무추진비 행은 자동, 그 밖의 처분 행은 J-13.
@@ -274,7 +274,9 @@ corpTaxReservedRows?: import("@/lib/tax-engine/property-valuation/corp-tax-reser
 - 사업연도 → `fiscalYears[0..2]`(종료일 최신순 = ×3·×2·×1). 사용자가 직접 정하는 칸이 아니므로 `missing_fiscal_year` finding이 있으면 해당 슬롯은 비우고 질문한다(자동 채움 금지).
 - ③: 50호(을) 행 → `corpTaxReservedRows` 행(과목·기말·J-1 답 → `treatment`). 평가차액: 평가차이 자료의 **필지·건물·종목별 행** → `evaluationDeltaRows`(계정 합계 한 줄 금지), 평가액 = 사용자 확인값, `bookFloor` 부착 여부는 J-2.
 - 자산 차감계정 충당금(대손충당금·재고자산평가충당금 등)을 J-5에서 「아님」으로 답하면 **평가차액 행**(평가액 = 차감 전 금액, 장부 = 순액)으로 되돌린다 — 교재 사례 K 제4쪽 방식. ⑰ 「제충당금」 칸은 부채로 계상된 충당금에만 쓴다(통합 검토 R-15).
-- 순자산 칸 매핑(계획 §3.5): 제2쪽 ① ⑨ ← 평가기준일 재무상태표 자산·부채총계, ⑩⑪⑫ ← 기타사항, ⑬ `dividendPayable`·⑭ `retirementProvision` ← 기타사항. 확정 숫자만 채우고, 문서에 없으면 비운 뒤 질문(자동 안분·기본값 금지).
+- 순자산 칸 매핑(계획 §3.5): 제2쪽 ① ⑨ ← 평가기준일 재무상태표 자산·부채총계 — **평가기준일 재무상태표가 없거나 기준일이 다르면 `blocked`**(D-12) · ④ `paidInCapitalIncrease` = 0 고정(D-12) · ⑦ `preGiftRetainedEarnings` ← J-21 · ⑩⑪⑫ ← 기타사항 − 재무상태표 계상분(J-18) · ⑬ `dividendPayable` ← 배당금 + 임원 상여금 + 기타 확정 지급의무(J-17) · ⑭ `retirementProvision` ← 기타사항 또는 J-19 · ⑮ `otherProvision` ← J-20(피상속인 사망 퇴직수당금 등 — 2026판 작성방법 13) **만** · ⑯ `reserveExcluded` ← 재무상태표 제준비금 합계(보험업은 `blocked`, D-14) · ⑰ `allowanceExcluded` ← J-5 「아님」 부채 계상 충당금(+ ⑭를 채운 경우 재무상태표 퇴직급여충당부채). 확정 숫자만 채우고, 문서에 없으면 해당 금액 질문(J-17~J-19)으로 받는다 — 기본값 0으로 진행하지 않는다(정정 — 5회차: 질문 코드가 정의돼 있지 않았다).
+- 평가차액 행(5회차): `otherRows`·J-16 → `evaluationDeltaRows`(부채는 `category: "liability"`, §58② 현재가치는 기존 `valuationMethod` — `deemed_5y`는 회수기간 미정 시설물이용권 입회금·보증금에만, 2010.2.18. 게이트) · 예금 행(J-11(b)) · 10% 이하 주식 행 평가액 = J-3 답(`otherUnlistedHoldings`의 메타만으로는 ②에 안 닿는다 — `unlisted-orchestrator.ts:603-612`) · 10% 초과 주식 = J-3b · `accountName` = 재무상태표 계정명(+ 식별 괄호).
+- 자본금 변동(5회차): `capitalChanges` → 엔진 `capitalChanges`(종류 4값) · `fiscalYearStartDates` → `fiscalYearStartDate`(월할 기산점 — 없으면 엔진이 12개월로 가정, `capital-increase-adjustment.ts:76-86`) · J-22 「없음」이면 빈 배열(답 없이 빈 배열로 두지 않는다).
 
 ### 7.7 질문 모델 (D-3 — 판단은 전부 질문)
 
@@ -284,26 +286,42 @@ corpTaxReservedRows?: import("@/lib/tax-engine/property-valuation/corp-tax-reser
 |---|---|---|
 | J-1 | `corpTaxReservedRows[].treatment` = ㉠ `"excluded_insurance_reserve"` · ㉡ `"excluded_allowance"` · ㉢ `"excluded_valued_asset"` · 포함 `"included"` | PR-0c |
 | J-2 | `evaluationDeltaRows[].bookFloor = { statutoryBookAmount, justification: "justified" \| "not_justified" }` (D-10 `assetValuationBasis = "supplementary"` 행만 · 평가기준일 ≥ 2004.1.1.만) | PR-0b |
-| J-3 | 시가 → `marketValue` · 취득가액 → `movingAverageAcquisitionValue` · 보충적 → 둘 다 미설정(엔진 본칙) — `otherUnlistedHoldings[]` | §54③ |
-| J-4 | 고른 칸에 금액: `subFines`(⑩)·`subCompulsoryPublicCharges`(⑪)·`subPunitiveDamages`(⑫)·`subWithholdingPenalty`(⑬ — 징수불이행 세액 본세) · ⑬ 관련 가산세 ≠ 0 → `blocked`(V-16) · 「차감 대상 아님」(그 밖의 의무·납부불이행 가산세 등) → 넣지 않음 | `FiscalYearAdjustment` |
-| J-5 | 확정분 → `otherProvision`(⑮) · 아님 → 부채 계상 충당금은 `allowanceExcluded`(⑰), 자산 차감계정은 평가차액 행 | `netAssetValueRaw` |
+| J-3 | 시가 → `marketValue` · 취득가액 → `movingAverageAcquisitionValue` · 보충적 → 둘 다 미설정(엔진 본칙) — `otherUnlistedHoldings[]` **+ 그 종목의 평가차액 행 `evaluationAmount` = 고른 값**(정정 — 5회차) | §54③ |
+| J-4 | 고른 칸에 금액: `subFines`(⑩)·`subCompulsoryPublicCharges`(⑪)·`subPunitiveDamages`(⑫ §21의2)·`subWithholdingPenalty`(⑬ — 범위는 계획 Q-8)·`subExcessiveExpenses`(⑭ §26)·`subNonBusinessExpenses`(⑰ §27) · 「차감 대상 아님」 → 넣지 않음. 대상 = 사전에 걸리지 않은 제15호 행 전부(처분 무관) | `FiscalYearAdjustment` |
+| J-5 | 충당금만: 확정분 → **어느 칸에도 넣지 않는다**(재무상태표 부채·자산 순액에 그대로) · 아님 → 부채 계상 충당금은 `allowanceExcluded`(⑰), 자산 차감계정은 평가차액 행 (정정 — 5회차: 확정분 → `otherProvision`(⑮)은 이중 계상. 준비금은 J-5에서 빼 ⑯ 자동) | `netAssetValueRaw` |
 | J-6 | `otherEarnedRights` = 확정 권리 − 장부 중복분 | `netAssetValueRaw` |
 | J-7 | 있음 → 해당 자산 평가차액 행 평가액 = 시가 | `evaluationDeltaRows` |
 | J-8 | 있음 → 평가액 = max(보충적 평가액, 채권액) | `evaluationDeltaRows` |
-| J-9 | 있음 → `subDepreciationShortage`·`subForexValuationLoss`·`addForexValuationGain`·환입 안분 | `FiscalYearAdjustment` |
+| J-9 | ⑳ `subDepreciationShortage` = (a) 시인부족액 − (b) §32① 추인액(정정 — 5회차) · `subForexValuationLoss`·`addForexValuationGain`·환입 안분 | `FiscalYearAdjustment` |
 | J-10 | 있음 → `subCorporateTax` = 경정 후 세액 | `FiscalYearAdjustment` |
-| J-11 | (a) 있음 → `prepaidExpenses`(선급비용 확정분, ⑥) · (b) 있음 → 해당 예금 평가차액 행 평가액에서 원천징수 상당액 차감(상증법 §63④) | `netAssetValueRaw` · `evaluationDeltaRows` |
+| J-11 | (a) 있음 → `prepaidExpenses`(선급비용 확정분, ⑥) · (b) 예금 평가차액 행(재무상태표 예금 계정에서 생성) 평가액 = 예입총액 + 미수이자 − 원천징수 상당액(상증법 §63④) | `netAssetValueRaw` · `evaluationDeltaRows` |
 | J-12 | 고른 값(추출 오류 → 직접 입력값 · 원본 오기 → 선택값)을 해당 칸에 | 해당 칸 |
 | J-13 | §25 손금불산입 → `subEntertainmentExcess`(⑯)에 합산 · §25 밖 → 넣지 않음 | `FiscalYearAdjustment`(`types:81`) |
 | J-14 | 금액 → 그 연도 `subCorporateTax`의 21 자리를 대체 | `FiscalYearAdjustment` |
 | J-15 | 있음 → `subCorporateTax`에 더함 | `FiscalYearAdjustment` |
+| J-3b | 상호보유 → `blocked` · 아님 → 종목 행 `evaluationAmount` = 1주당 금액 × 보유주식수 | `evaluationDeltaRows` |
+| J-16 | 행마다 → `evaluationDeltaRows`(자산/부채, 계정명, 평가액, 장부 = 재무상태표 금액 또는 0) | `evaluationDeltaRows` |
+| J-17 | → `dividendPayable`(⑬) | `netAssetValueRaw` |
+| J-18 | → `corporateTaxPayable`·`farmingSurtax`·`localIncomeTax`(⑩⑪⑫ — `types:103-105`) | `netAssetValueRaw` |
+| J-19 | → `retirementProvision`(⑭) + 재무상태표 퇴직급여충당부채 → `allowanceExcluded`(⑰) | `netAssetValueRaw` |
+| J-20 | → `otherProvision`(⑮) | `netAssetValueRaw` |
+| J-21 | → `preGiftRetainedEarnings`(⑦) | `netAssetValueRaw` |
+| J-22 | → `capitalChanges`(종류 4값·1주당 납입/지급액) · 없음 → `[]` | 입력 |
+| J-23 | → PR-0d 신규 필드(매입 무체재산권 감가상각 후 금액 — §12) | 입력 |
+| J-24 | → PR-0d 신규 필드(법인전환 단서·개인사업 기간 순손익 — §12, V-18) | 입력 |
 | F-1 | 보유주식수 → `ownedShares` | |
-| F-2 | 최대주주 등 → `isMaxShareholder`·`isSection22MajorShareholder`·`isMaxShareholderOver50` | |
+| F-2a | 최대주주등 → `isMaxShareholder` | |
+| F-2b | (평가기준일 2000.1.1.~2019.12.31.) → `isMaxShareholderOver50` | |
+| F-2c | §53⑧ 2~8호 → `premiumExclusionReason`(2호면 `section53_8_2`) · 없음 → 미설정 (정정 — 5회차: `isSection22MajorShareholder`는 F-2 답으로 채우지 않는다 — `types:155-161` 「§63③와 다른 개념」) | |
 | F-3 | 기업 규모 → `companySize` | |
 | F-4 | 부동산과다보유법인 → `isRealEstateHeavy` (참고 비율 표시) | |
-| F-5 | 직전 3년 계속 결손 → `isContinuousLossLastThreeYears` | |
+| F-5 | 3년 계속 결손 → `isContinuousLossLastThreeYears`(영업권 배제 §55③3호 + 할증 배제 §53⑧1호) · 평가기준일 < 2018.2.13.이고 해당 → `blocked` | |
+| F-6 | §54④ 사유 → `netAssetOnlyReason`(가 `liquidation` · 나 `lt3y` · 라 `real_estate_80` · 마 `stock_holding_80` · 바 `remaining_3y` — `types:16-21`) · 해당 없음 → 미설정 · 여러 개 → `blocked` | |
+| F-7 | 확인한 사업개시일 → `businessStartDate` | |
+| F-8 | → `faceValuePerShare` | |
+| F-9 | 보험업 → `blocked`(D-14) | |
 
-- F-1~F-5는 계획서 J 표에 없지만 `UnlistedStockValuationInput`의 **필수 판단 필드**(`types:150·153·235·243`)라 D-3상 질문이어야 한다(§10 갭 #1). `netAssetOnlyReason`(§54④)은 계획 §7 범위 밖이라 질문하지 않고 비워 둔다(사용자가 카드에서 직접 고른다).
+- F-1~F-5는 계획서 J 표에 없지만 `UnlistedStockValuationInput`의 **필수 판단 필드**(`types:150·153·235·243`)라 D-3상 질문이어야 한다(§10 갭 #1). `netAssetOnlyReason`(§54④)은 F-6으로 묻는다(정정 — 5회차: 계획 §7이 범위 밖으로 뺀 것은 「자동 판정」뿐이었는데 이 문서가 「질문하지 않음」으로 읽었다. 비워 두면 「해당 없음」이 기본값이 되어 D-3과 어긋난다).
 - 질문 `basis`는 `legal-codes` 상수(J-1은 §3의 훈령 상수, J-2는 `VALUATION.UNLISTED_NET_ASSET_BOOK_FLOOR`) — 문자열 리터럴 인용 금지. J-1에서 퇴직연금부담금 △유보처럼 ㉠~㉢ 문언에 이름이 없는 과목은 질문에 「근거 미확인」을 밝힌다(V-4 잔여). J-2 (a)에는 「상각부인액이 있는 자산은 회계상·세무상 누계 중 무엇인지 근거 미확인」을 밝힌다(V-14).
 - 날짜는 전부 서버에서 문자열 → `toOptionalDate`(`lib/api/date-coerce.ts:55`)로 변환. 클라이언트가 조각을 입력에 넣을 때는 `reviveUnlistedV2Dates`(`lib/calc/unlisted-v2-restore-dates.ts:84`)를 거친다 — V2에 Date 필드를 새로 만들지 않으므로 `UNLISTED_V2_DATE_FIELDS`의 `satisfies` 게이트는 영향 없다.
 
@@ -412,3 +430,11 @@ corpTaxReservedRows?: import("@/lib/tax-engine/property-valuation/corp-tax-reser
 - R-2 미선택 차단 · R-3 J-3 필수 · R-4 J-12 확인 단계 차단 · R-6 ⑧ 두 호출처 · R-8 P-1 설명 · R-9 스킬 문서 확인 · R-15 자산 차감 충당금 → 평가차액 행. 상세는 계획서 §8 2회차 표.
 - D-11(2026-12-17): 「모름」 선택지 삭제 — 타입 2값 · `listUnknownAnswerNotices`/`unknown-notices.ts` 폐기 · 미답 = `blocked`.
 - 4회차 법령 확인(2026-12-17, 계획 §8): `statutoryBookAmount` 신설(V-11) · 게이트 2004-01-01(V-8) · `CorpTaxReservedTreatment` 4값(V-4) · ⑧ 범위(V-3) · J-4 가산세(V-9) · J-11 정정·J-13~J-15 추가 · 개발비·이연법인세 자동(V-13).
+- 5회차 평가서 작성요령 대조(2026-12-17, 계획 §8): J-4 ⑭·⑰ 분리 · J-5 확정분 정정 · J-9 ⑳ 두 금액 · J-3 → 종목 행 평가액 · J-3b·J-16~J-24 · F-2a~c·F-6~F-9 · 스키마(`representative`·`revenue`·`otherRows`·`confirmedPayables`·`capitalChanges` 4값) · D-12 차단 · PR-0d(§12).
+
+## 12. PR-0d — 영업권 엔진 보완 (D-13 · 초안, 이름은 착수 시 확정)
+
+- 매입 무체재산권(영업권 상당액에 포함되는 것)의 평가기준일까지 감가상각 공제 후 금액 → `UnlistedStockValuationInput` 신규 선택 필드 → `calcGoodwill`의 「아」 공제. 지금은 orchestrator가 이 값을 넘기지 않아(`unlisted-orchestrator.ts:341-348`) 「아」가 늘 0이다. 상증령 §59② 단서(「별도로 평가하지 않되, 해당 무체재산권의 평가액이 환산한 가액보다 큰 경우에는 해당 가액을 영업권의 평가액으로」)의 비교도 함께 둔다.
+- §55③2호 단서(가·나목 모두 해당) → 신규 선택 필드. 해당이면 `lt3y`(사업개시 3년 미만)여도 영업권을 합산한다(`goodwill.ts:98-99` 「단서 미적용」 주석 해소).
+- §59② 괄호(개인사업 기간 포함 가중평균) → 개인사업 기간 순손익 입력. 산정 방법은 계획 V-18 해소 후 정한다 — **V-18 전 착수 금지**.
+- 14지점 1세트 · 미입력 = 지금과 같게(회귀 0 — mutation probe로 확인) · anchor(매입 영업권 이중 계상 · 법인전환 단서) · P-18.
