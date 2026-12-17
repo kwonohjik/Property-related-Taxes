@@ -29,10 +29,11 @@
  *
  * ## 미구현 (입력 부재)
  *
- * §101①2호 **가목**(법 §106①3호다목 토지 안의 건축물 부속토지)·**나목**(건축물 시가표준액이
- * 부속토지 시가표준액의 100분의 2 미달 시 바닥면적을 제외한 부속토지)은 이 헬퍼가 다루지
- * 않는다 — 판정에 필요한 입력이 GB/CB 폼에 없다. 나목은 별도 경로
- * (`non-business-land/other-land.ts` `isBareLand`)가 `land` 자산에 한해 처리한다.
+ * §101①2호 **가목**(법 §106①3호다목 토지 안의 건축물 부속토지)은 이 헬퍼가 다루지 않는다.
+ * **나목**(건축물 시가표준액이 부속토지 시가표준액의 100분의 2 미달 시 바닥면적을 제외한 부속토지)은
+ * 미달 **판정 결과**만 `footprintOnly`로 받는다(배율 1 — 바닥면적까지만). 미달 여부는 호출부가 정한다:
+ * 겸용 상가 부수토지(`transfer-tax-mixed-use-commercial-site.ts`)만 넘기고, GB/CB 폼에는 입력이 없다.
+ * `land` 자산은 별도 경로(`non-business-land/other-land.ts` `isBareLand`)가 처리한다.
  *
  * ## 배율 정본
  *
@@ -47,6 +48,8 @@ import type { PublicExpropriationDeemResult } from "./non-business-land/public-e
 
 /** §101① 단서 해당 시 표시 문구 — 배율 없이 전량 비사업용. */
 const UNAPPROVED_DETAIL = "허가·사용승인 미이행 건축물 — 전체 비사업용 (「지방세법 시행령」 제101조 제1항 단서)";
+/** §101①2호 나목 미달 시 표시 문구 — 배율 없이 바닥면적까지만. */
+const FOOTPRINT_ONLY_DETAIL = "건축물 시가표준액이 부속토지 시가표준액의 100분의 2 미달 — 바닥면적까지만 (「지방세법 시행령」 제101조 제1항 제2호 나목)";
 
 export interface AppurtenantLandExcessInput {
   /** 부속토지 전체 면적 (㎡) */
@@ -61,6 +64,12 @@ export interface AppurtenantLandExcessInput {
    */
   unapprovedBuilding?: boolean;
   /**
+   * 「지방세법 시행령」 §101①2호 나목 미달 — 건축물 시가표준액이 부속토지 시가표준액의 100분의 2에 미달한다(호출부가 판정).
+   * true면 «그 건축물의 바닥면적을 제외한 부속토지»가 빠져 기준면적이 바닥면적 × 1이다 — 용도지역(배율)을 읽지 않는다.
+   * `unapprovedBuilding`(단서 — 전량)이 우선한다.
+   */
+  footprintOnly?: boolean;
+  /**
    * NBL2611-C4(R16) — 영 §168의14③3호 공익수용 무조건 의제가 **성립**했다는 판정(`judgePublicExpropriationDeemed`). 있으면 초과면적이 있어도
    * 비사업용으로 보지 않는다(기간·지역·면적 기준과 무관한 강행 의제 — Q-3b). 입구가 자기 취득 경위(소급 취득일)로 판정해 넘긴다.
    * 유예기간(①)은 영 §168의12 주택 배율 축이라 이 건물 부속토지 판정에는 넣지 않는다.
@@ -74,7 +83,7 @@ export interface AppurtenantLandExcessInput {
 }
 
 export interface AppurtenantLandExcessResult {
-  /** 적용배율 (§101② 표). §101① 단서 해당 시 0. */
+  /** 적용배율 (§101② 표). §101① 단서 해당 시 0 · §101①2호 나목 미달(`footprintOnly`) 시 1. */
   multiplier: number;
   /** 배율 산정 근거 표시 문구 */
   multiplierDetail: string;
@@ -99,7 +108,7 @@ export interface AppurtenantLandExcessResult {
 export function judgeAppurtenantLandExcess(
   input: AppurtenantLandExcessInput,
 ): AppurtenantLandExcessResult {
-  const { landArea, buildingFootprintArea, zoneType, unapprovedBuilding, context } = input;
+  const { landArea, buildingFootprintArea, zoneType, unapprovedBuilding, footprintOnly, context } = input;
 
   let multiplier: number;
   let multiplierDetail: string;
@@ -110,6 +119,11 @@ export function judgeAppurtenantLandExcess(
     multiplier = 0;
     multiplierDetail = UNAPPROVED_DETAIL;
     allowedLandArea = 0;
+  } else if (footprintOnly) {
+    // §101①2호 나목 — 바닥면적을 넘는 부속토지가 빠진다(배율 없음).
+    multiplier = 1;
+    multiplierDetail = FOOTPRINT_ONLY_DETAIL;
+    allowedLandArea = areaTimes(buildingFootprintArea, 1);
   } else {
     if (!zoneType) {
       throw new TaxCalculationError(

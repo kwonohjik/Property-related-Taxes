@@ -16,7 +16,7 @@
  */
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
 import { areaTimes, isAreaAtMost, isAreaOver } from "./area-limit";
-import { round2 } from "./area-utils";
+import { multiplyByArea, round2 } from "./area-utils";
 import { computeDerivedAreas } from "./mixed-use-derived-areas";
 import { isNblWholeBuildingByUnit } from "./mixed-use-building-unit";
 import { getZoneAreaMultiplier, LOCAL_TAX_ZONE_AREA_MULTIPLIER } from "./local-tax-zone-multiplier";
@@ -27,6 +27,10 @@ export interface MixedCommercialSiteSource extends MixedMetroSource {
   /** 건물 전체 바닥면적(㎡) — 양수만 유효(0·미입력 = 미제공). */
   commercialBuildingBaseArea?: number;
   commercialUnapprovedBuilding?: boolean;
+  /** 상가 부분 건축물 시가표준액(원 — 「지방세법」 §4②) — 「지방세법 시행령」 §101①2호 나목. 미제공 = 나목 미판정. */
+  commercialBuildingLocalStdPrice?: number;
+  /** 양도시 개별공시지가 — 나목의 상가 부수토지 시가표준액(「지방세법」 §4① — 공시된 개별공시지가)을 구한다. */
+  transferStandardPrice?: { landPricePerSqm: number };
 }
 
 /** 라벨(「자산 1」·「겸용주택」)을 뗀 본문 — ⑧은 자기 라벨을, 엔진·⑫는 「겸용주택」을 앞에 붙인다. */
@@ -62,6 +66,40 @@ export function allocatedCommercialBaseArea(a: MixedCommercialSiteSource, base: 
   return round2((base * a.nonResidentialFloorArea) / (a.residentialFloorArea + a.nonResidentialFloorArea));
 }
 
+/**
+ * 「지방세법 시행령」 §101①2호 나목 — 상가 건물 시가표준액(B)이 상가 부수토지 시가표준액(Lv = floor(양도시 개별공시지가 × 상가 부수토지 면적))의
+ * 100분의 2에 **미달**하는가. 정수 비교 50 × B < Lv(정확히 2%는 미달이 아니다).
+ * 비교 대상은 상가 부분끼리다(「지방세법」 §106②1호 — 1동의 «건축물»은 주거 외 부분 · 주택 부분은 개별주택가격(토지 포함)이라 건물분 시가표준액이 따로 없다).
+ * 이 읽기를 직접 다룬 해석례는 없다(계획서 `mixed-use-commercial-site-2pct.plan.md` Q-1 — 확인 필요).
+ * B가 없거나 개별공시지가가 양수가 아니면 `undefined`(판정할 수 없다 — 엔진 leaf는 B가 있는데 공시지가가 없으면 막는다).
+ *
+ * 연혁: 2010.5.31. 시행본(대통령령 제22178호, 부칙 제2조 — 2010.6.1. 현재 납세의무 성립분부터)부터 «100분의 2 · 바닥면적을 제외한 부속토지»다.
+ * 그 전은 «100분의 3 · 부속토지 전부»(구 §131의2①2호 나목)였는데, 겸용 분리계산은 2022.1.1. 이후 양도만 받으므로(`isMixedUseSplitTransfer` —
+ * `calcMixedUseTransferTax`가 거부) 판정 시점(양도일 이전 마지막 과세기준일)이 항상 2021.6.1. 이후라 구 규정 분기를 두지 않는다.
+ * ⚠️ 그 게이트를 완화하면 여기에 연혁 분기가 필요하다.
+ */
+export interface MixedCommercialStdPriceTest {
+  buildingStdPrice: number;
+  landStdPrice: number;
+  below: boolean;
+}
+
+export function judgeMixedCommercialStdPrice(
+  a: Pick<MixedCommercialSiteSource, "commercialBuildingLocalStdPrice" | "transferStandardPrice">,
+  commercialLandArea: number,
+): MixedCommercialStdPriceTest | undefined {
+  const b = a.commercialBuildingLocalStdPrice;
+  const unit = a.transferStandardPrice?.landPricePerSqm;
+  if (b === undefined || unit === undefined || !(unit > 0)) return undefined;
+  const landStdPrice = multiplyByArea(unit, commercialLandArea);
+  return { buildingStdPrice: b, landStdPrice, below: 50 * b < landStdPrice };
+}
+
+/** 초과 여부를 미리 볼 때 쓰는 가장 작은 배율 — 나목 미달이면 1(바닥면적까지만), 아니면 §101② 표의 최소(3배). */
+function floorMultiplierOf(a: MixedCommercialSiteSource, commercialLand: number): number {
+  return judgeMixedCommercialStdPrice(a, commercialLand)?.below ? 1 : MIN_MULTIPLIER;
+}
+
 /** 이 경로에서 상가 부수토지를 건축물 부속토지로 판정하는가 — 상가 부수토지가 있고 1구(주거 ≥ 50%)로 건물 전체를 주택으로 보는 경우가 아니다. */
 export function mixedCommercialSiteJudged(a: MixedCommercialSiteSource): boolean {
   return derivedOf(a).commercialLandArea > 0 && !isNblWholeBuildingByUnit(a);
@@ -73,7 +111,7 @@ export function isMixedCommercialBaseAreaRequired(a: MixedCommercialSiteSource):
 }
 
 /**
- * 1동 해석에서 상가 부수토지가 «어느 용도지역이든 초과할 수 있는가» — 허가 미이행이면 전량, 바닥면적이 있으면 최소 배율(3배)로 초과가 있는지.
+ * 1동 해석에서 상가 부수토지가 «어느 용도지역이든 초과할 수 있는가» — 허가 미이행이면 전량, 바닥면적이 있으면 최소 배율(3배 · 나목 미달이면 1배)로 초과가 있는지.
  * 「건물의 구분」 질문이 세액에 닿는 조건의 한 항이다(`mixedBuildingUnitMatters`) — 1구면 상가 토지가 주택 부속토지로 흡수돼 결과가 갈린다.
  * 1구 여부와 무관하게 «1동 해석이라면»을 묻는다(그래서 `mixedCommercialSiteJudged`를 쓰지 않는다).
  */
@@ -83,7 +121,7 @@ export function mixedCommercialSiteExcessPossibleOnDong(a: MixedCommercialSiteSo
   if (a.commercialUnapprovedBuilding === true) return true;
   const base = baseAreaOf(a);
   if (base === undefined) return false;
-  return isAreaOver(commercialLand, areaTimes(allocatedCommercialBaseArea(a, base), MIN_MULTIPLIER));
+  return isAreaOver(commercialLand, areaTimes(allocatedCommercialBaseArea(a, base), floorMultiplierOf(a, commercialLand)));
 }
 
 /** 용도지역이 §101② 표에 대응하는가(미선택·세분 전 `residential`은 아니다). */
@@ -96,6 +134,7 @@ export function isMixedCommercialZoneRequired(a: MixedCommercialSiteSource): boo
   if (base === undefined) return false; // 바닥면적이 먼저
   const commercialLand = derivedOf(a).commercialLandArea;
   if (isAreaAtMost(commercialLand, areaTimes(allocatedCommercialBaseArea(a, base), MIN_MULTIPLIER))) return false;
+  if (judgeMixedCommercialStdPrice(a, commercialLand)?.below) return false; // 나목 미달 — 배율을 읽지 않는다
   return !isMixedCommercialZoneResolved(a.zoneType as string | undefined);
 }
 
