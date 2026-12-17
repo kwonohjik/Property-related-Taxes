@@ -19,6 +19,7 @@ import { isSmeReasonWithLargeSize } from "@/lib/tax-engine/property-valuation/ma
 import { SME_REASON_LARGE_SIZE_MESSAGE } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
 import { premiumEraInputIssues } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
 import { payablePvIssue } from "@/lib/calc/payable-pv-validate";
+import { bookFloorIssue } from "@/lib/calc/book-floor-validate";
 import { findLinkedInjectionConflicts } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
 import { linkedInjectionConflictMessage } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
 import { selectCrossHoldingInjectionTargets } from "@/lib/tax-engine/property-valuation/cross-holding-equations";
@@ -126,6 +127,14 @@ export const evaluationDeltaRowSchema = z.object({
     .max(100)
     .optional(),
   payablePrincipal: z.number().nonnegative().optional(),
+  // 자산 행 평가 방법(D-10)·§55① 후단 장부가액 하한 — 선언하지 않으면 z.object가 조용히 지워 하한 없이 계산된다.
+  assetValuationBasis: z.enum(["supplementary", "market", "other", "unset"]).optional(),
+  bookFloor: z
+    .object({
+      statutoryBookAmount: z.number().int().nonnegative().optional(),
+      justification: z.enum(["justified", "not_justified"]).optional(),
+    })
+    .optional(),
 });
 
 /** 순자산가액 계산 입력 — 별지 2~3쪽 (§55① + §17의2) */
@@ -453,6 +462,15 @@ export const unlistedStockValuationV2Schema = z
           code: z.ZodIssueCode.custom,
           path: ["netAssetValueRaw", "evaluationDeltaRows", i, issue.field],
           message: issue.message,
+        });
+      }
+      // PR-0b — 자산 행 평가 방법(D-10)·§55① 후단 장부가액 하한 — ⑧과 같은 leaf·문구
+      const floorIssue = bookFloorIssue(row, evalISO);
+      if (floorIssue) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["netAssetValueRaw", "evaluationDeltaRows", i, floorIssue.field],
+          message: floorIssue.message,
         });
       }
     });

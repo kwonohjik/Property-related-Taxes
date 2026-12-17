@@ -26,6 +26,29 @@ import {
   type PayableInstallment,
   type PayableValuationMethod,
 } from "../property-valuation-payable";
+import { parseISO } from "../utc-date";
+import { hasSection55BookFloorRule } from "./section-55-book-floor-era";
+
+/**
+ * 자산 행의 평가 방법 (D-10 — 새 자산 행은 선택 필수).
+ * - `supplementary`: 법 §60③·§66(보충적) 평가 → §55① 후단 장부가액 하한 대상
+ * - `market`·`other`: 하한 없음
+ * - `unset`: 화면이 새로 만든 미선택 행 → ⑧·⑫ 차단(엔진은 하한 없이 계산)
+ * - 미입력(`undefined`): 이 속성 도입 전 저장 행 → 지금처럼 하한 없이 계산
+ */
+export type AssetValuationBasis = "supplementary" | "market" | "other" | "unset";
+
+/** §55① 후단 단서 「장부가액보다 적은 정당한 사유」 있음/없음 (「모름」 없음 — D-11) */
+export type BookFloorJustification = "justified" | "not_justified";
+
+export interface BookFloorSpec {
+  /**
+   * §55① 장부가액 = 취득가액 − 감가상각누계(감가상각 대상이 아니면 취득가액). 정수 원.
+   * 재무상태표 금액(`bookAmount`)과 별개다(대법원 2024.9.12. 2024두41069) — 비어 있으면 대신 쓰지 않는다.
+   */
+  statutoryBookAmount?: number;
+  justification?: BookFloorJustification;
+}
 
 /**
  * 평가차액 입력 행 (자산 또는 부채 1개 계정과목)
@@ -57,7 +80,27 @@ export interface EvaluationDeltaRow {
   payableSchedule?: PayableInstallment[];
   /** `deemed_5y` — 시설물이용권 입회금·보증금 원본 */
   payablePrincipal?: number;
+  /** 자산 행 평가 방법 (D-10). 부채 행에는 쓰지 않는다(⑧·⑫ 차단) */
+  assetValuationBasis?: AssetValuationBasis;
+  /** `assetValuationBasis === "supplementary"`인 자산 행의 §55① 후단 장부가액 하한 입력 */
+  bookFloor?: BookFloorSpec;
   // 차액(evaluationAmount − bookAmount)은 derive — 자동 계산
+}
+
+/** 장부가액 하한 적용 echo */
+interface BookFloorEcho {
+  /** 장부가액 하한이 실제로 평가액을 바꾼 행 (`evaluationAmount` = §55① 장부가액) */
+  bookFloorApplied?: true;
+  /** 하한 적용 시 사용자가 입력한 원래 평가액 */
+  enteredEvaluationAmount?: number;
+}
+
+/** 반환 행 — 차액 derive + 장부가액 하한 적용 echo */
+export type EvaluationDeltaResultRow = EvaluationDeltaRow & BookFloorEcho & { delta: number };
+
+/** §55① 후단 장부가액 하한 대상 행인가 — 자산 행 + 평가 방법 「보충적(§60③·§66)」 */
+export function isBookFloorRow(row: Pick<EvaluationDeltaRow, "category" | "assetValuationBasis">): boolean {
+  return row.category === "asset" && row.assetValuationBasis === "supplementary";
 }
 
 /**
@@ -72,10 +115,10 @@ export interface EvaluationDeltaResult {
   evaluationDelta: number;
   /** 행 단위 입력 사용 여부 — 총액 fallback과 구분 */
   source: "rows" | "total";
-  /** 자산 행 (차액 derive 포함) */
-  assetRows: Array<EvaluationDeltaRow & { delta: number }>;
+  /** 자산 행 (차액 derive · 장부가액 하한 echo 포함) */
+  assetRows: EvaluationDeltaResultRow[];
   /** 부채 행 (차액 derive 포함) */
-  liabilityRows: Array<EvaluationDeltaRow & { delta: number }>;
+  liabilityRows: EvaluationDeltaResultRow[];
 }
 
 /**
@@ -88,7 +131,7 @@ function sumDelta(rows: EvaluationDeltaRow[]): number {
 /**
  * 행에 차액 derive 부착
  */
-function withDelta(rows: EvaluationDeltaRow[]): Array<EvaluationDeltaRow & { delta: number }> {
+function withDelta(rows: EvaluationDeltaRow[]): EvaluationDeltaResultRow[] {
   return rows.map((row) => ({
     ...row,
     delta: row.evaluationAmount - row.bookAmount,
@@ -119,6 +162,44 @@ function withPayablePv(
   });
 }
 
+function toEvaluationDate(v: Date | string | undefined): Date | undefined {
+  if (v == null || v === "") return undefined;
+  return v instanceof Date ? v : parseISO(v);
+}
+
+/**
+ * 상증령 §55① 후단 — 보충적(§60③·§66) 평가 자산 행의 평가액이 §55① 장부가액보다 적고 정당한 사유가 없으면
+ * 장부가액으로 바꾼 사본(`withPayablePv`와 같은 모양 — 합계·반환 행·별지 4쪽·PDF 단일 출처). 행 단위로 건다.
+ * - 평가기준일 < 2004.1.1.(후단 시행 전)이면 하한 없음.
+ * - §55① 장부가액 미입력: `strict`(엔진 계산)는 throw, 표시는 입력 그대로(재무상태표 금액으로 대신하지 않는다).
+ * - 사유 미선택은 ⑧·⑫가 막는다 — 엔진은 「없음」과 같게 계산한다(입증은 납세자 몫).
+ */
+function withBookFloor(
+  rows: EvaluationDeltaRow[],
+  valuationDate: Date | string | undefined,
+  strict: boolean,
+): Array<EvaluationDeltaRow & BookFloorEcho> {
+  if (!hasSection55BookFloorRule(toEvaluationDate(valuationDate))) return rows;
+  return rows.map((row) => {
+    if (!isBookFloorRow(row)) return row;
+    const floor = row.bookFloor?.statutoryBookAmount;
+    if (floor === undefined) {
+      if (strict) {
+        throw new TaxCalculationError(
+          TaxErrorCode.INVALID_INPUT,
+          `자산 평가차액 "${row.accountName}" — ${BOOK_FLOOR_AMOUNT_MISSING_MESSAGE}`,
+        );
+      }
+      return row;
+    }
+    if (row.evaluationAmount >= floor || row.bookFloor?.justification === "justified") return row;
+    return { ...row, evaluationAmount: floor, bookFloorApplied: true, enteredEvaluationAmount: row.evaluationAmount };
+  });
+}
+
+export const BOOK_FLOOR_AMOUNT_MISSING_MESSAGE =
+  "§55① 장부가액(취득가액 − 감가상각누계액)을 입력하세요. 재무상태표 금액과 다를 수 있습니다.";
+
 /**
  * 평가차액 행 단위 입력 → 총액 환산 (3중 패턴)
  *
@@ -136,12 +217,12 @@ export function resolveEvaluationDelta(input: {
   liabilityDeltaRows?: EvaluationDeltaRow[];
   assetEvaluationDeltaTotal?: number;
   liabilityEvaluationDeltaTotal?: number;
-  /** 평가기준일 — 부채 현가 방식 행(상증령 §58②) 도출용 */
+  /** 평가기준일 — 부채 현가 방식 행(상증령 §58②) 도출 · 장부가액 하한(§55① 후단) 연혁 게이트 */
   valuationDate?: Date | string;
-  /** true(엔진 계산): 현가 방식 행을 도출할 수 없으면 throw. 표시용 호출은 생략(0으로 표시) */
+  /** true(엔진 계산): 현가 방식 행을 도출할 수 없거나 §55① 장부가액이 비면 throw. 표시용 호출은 생략 */
   strict?: boolean;
 }): EvaluationDeltaResult {
-  const assetRowsRaw = input.assetDeltaRows ?? [];
+  const assetRowsRaw = withBookFloor(input.assetDeltaRows ?? [], input.valuationDate, input.strict === true);
   const liabilityRowsRaw = withPayablePv(input.liabilityDeltaRows ?? [], input.valuationDate, input.strict === true);
   const hasRows = assetRowsRaw.length > 0 || liabilityRowsRaw.length > 0;
 

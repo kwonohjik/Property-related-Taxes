@@ -22,6 +22,7 @@ import { unlistedSimplePremiumError } from "@/lib/calc/inheritance-validate-unli
 import { unlistedV2LinkedInjectionRowError } from "@/lib/calc/inheritance-validate-unlisted";
 import { unlistedV2PremiumEraError } from "@/lib/calc/inheritance-validate-unlisted";
 import { resolveUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
+import { validateBookFloorRows } from "@/lib/calc/book-floor-validate";
 
 export interface StockValuationToolItemResult {
   id: string;
@@ -110,7 +111,15 @@ export function buildStockValuationResult(
               resolveUnlistedV2EvaluationDate(item.unlistedStockValuationV2?.evaluationDate, premiumDate),
             ) ??
             stockSmeReasonLargeSizeError(item) ??
-            unlistedV2LinkedInjectionRowError(item))
+            unlistedV2LinkedInjectionRowError(item) ??
+            // PR-0b — 평가 방법(D-10)·§55① 장부가액 하한 (⑧ validateUnlistedStockV2와 같은 술어·문구)
+            validateBookFloorRows(
+              item.unlistedStockValuationV2?.netAssetValueRaw?.evaluationDeltaRows,
+              resolveUnlistedV2EvaluationDate(item.unlistedStockValuationV2?.evaluationDate, premiumDate)
+                ?.toISOString()
+                .slice(0, 10),
+              item.name,
+            ))
           : unlistedSimplePremiumError(item, premiumDate);
     if (blocked) {
       errors.push({ id: item.id, message: blocked });

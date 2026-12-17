@@ -28,6 +28,7 @@ import { isPayablePvMethod } from "@/lib/tax-engine/property-valuation-payable";
 import { Button } from "@/components/ui/button";
 import { PayablePvDialog } from "./PayablePvDialog";
 import { PayablePvBreakdownCard } from "./PayablePvBreakdownCard";
+import { BookFloorRowFields } from "./BookFloorRowFields";
 import type { OtherUnlistedHolding } from "@/lib/tax-engine/property-valuation/other-unlisted-holdings";
 import { selectCrossHoldingInjectionTargets } from "@/lib/tax-engine/property-valuation/cross-holding-equations";
 import { findLinkedInjectionConflicts } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
@@ -91,6 +92,8 @@ function makeNewRow(category: "asset" | "liability"): EvaluationDeltaRow {
     accountName: "",
     evaluationAmount: 0,
     bookAmount: 0,
+    // D-10 — 새 자산 행은 평가 방법(보충적 §60③·§66 / 시가 / 기타)을 골라야 계산된다(⑧·⑫). 미입력 속성 = 이전 저장 행
+    ...(category === "asset" ? { assetValuationBasis: "unset" as const } : {}),
   };
 }
 
@@ -136,6 +139,8 @@ export function ValuationDeltaTable({
   const liabilityTotal = resolved.liabilityDelta;
   const evaluationDelta = resolved.evaluationDelta;
   const derivedLiabilityAmount = new Map(resolved.liabilityRows.map((r) => [r.rowId, r.evaluationAmount]));
+  // 자산 행 적용액(§55① 후단 장부가액 하한 반영) — 엔진 도출값. 입력 평가액 칸은 사용자 입력 그대로 둔다
+  const resolvedAssetRow = new Map(resolved.assetRows.map((r) => [r.rowId, r]));
   const pvDialogRow = liabilityRows.find((r) => r.rowId === pvDialogRowId);
 
   // 보유주식 연결 — 렌더 중 계산(저장값은 지우지 않는다: 삭제된 보유주식 id는 「연결 안 함」으로 보일 뿐)
@@ -283,7 +288,7 @@ export function ValuationDeltaTable({
             )}
 
             {assetRows.map((row, assetIndex) => {
-              const delta = row.evaluationAmount - row.bookAmount;
+              const delta = resolvedAssetRow.get(row.rowId)?.delta ?? row.evaluationAmount - row.bookAmount;
               const conflictMessage = conflictMessageByRowId.get(row.rowId);
               return (
                 <div key={row.rowId} className="space-y-1">
@@ -314,6 +319,7 @@ export function ValuationDeltaTable({
                       hideUnit
                     />
                     <div
+                      data-testid={`valuation-delta-row-delta-${row.rowId}`}
                       className={`text-caption font-mono tabular-nums text-right ${
                         delta < 0 ? "text-rose-700 dark:text-rose-300" : "text-sky-900 dark:text-sky-200"
                       }`}
@@ -329,6 +335,12 @@ export function ValuationDeltaTable({
                       ×
                     </button>
                   </div>
+                  <BookFloorRowFields
+                    row={row}
+                    resolvedRow={resolvedAssetRow.get(row.rowId)}
+                    evaluationDate={evaluationDate}
+                    onPatch={(patch) => updateRow(row.rowId, patch)}
+                  />
                   {otherUnlistedHoldings.length > 0 && (
                     <label className="flex items-center gap-1.5 text-caption text-sky-800 dark:text-sky-200">
                       <span className="shrink-0">연결할 보유주식</span>

@@ -21,6 +21,7 @@ import { resolveUnlistedMode } from "@/lib/calc/unlisted-valuation-mode";
 import { unlistedV2EvaluationDateMismatch } from "@/lib/calc/unlisted-valuation-mode";
 import { unlistedV2EvaluationDateMismatchMessage } from "@/lib/calc/unlisted-valuation-mode";
 import { validatePayablePvRows } from "@/lib/calc/payable-pv-validate";
+import { validateBookFloorRows } from "@/lib/calc/book-floor-validate";
 import { hasSection56PaidInRule } from "@/lib/tax-engine/property-valuation/section-56-paid-in-era";
 
 /**
@@ -401,6 +402,13 @@ export function validateUnlistedStockV2(
       item.name,
     );
     if (payableErr) return payableErr;
+    // PR-0b — 자산 행 평가 방법(D-10)·§55① 후단 장부가액 하한(2004.1.1.~) — ⑫ superRefine과 같은 leaf·문구
+    const bookFloorErr = validateBookFloorRows(
+      deltaRows,
+      effectiveEvaluationDate?.toISOString().slice(0, 10),
+      item.name,
+    );
+    if (bookFloorErr) return bookFloorErr;
   }
 
   /**

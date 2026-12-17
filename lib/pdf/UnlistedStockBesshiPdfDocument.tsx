@@ -50,6 +50,7 @@ import {
   withResolvedEvaluationDelta,
 } from "@/lib/tax-engine/property-valuation/evaluation-delta";
 import type { CrossHoldingDeltaSource } from "@/lib/tax-engine/property-valuation/evaluation-delta";
+import { bookFloorAppliedNote } from "@/lib/calc/book-floor-display";
 import type {
   UnlistedStockValuationInput,
   UnlistedStockValuationResult,
@@ -352,6 +353,7 @@ function Page4ValuationDelta({
   const assetRows = resolved.assetRows;
   const liabilityRows = resolved.liabilityRows;
   const isTotalMode = resolved.source === "total";
+  const floorNote = bookFloorAppliedNote(assetRows);
 
   const assetEvalSum = assetRows.reduce((sum, r) => sum + r.evaluationAmount, 0);
   const assetBookSum = assetRows.reduce((sum, r) => sum + r.bookAmount, 0);
@@ -412,6 +414,7 @@ function Page4ValuationDelta({
         <Text style={{ ...s.cellLabel, flex: 1 }}>{C5.deltaLabel}</Text>
         <Text style={{ ...s.cellAmount, width: 120 }}>{renderDelta(resolved.evaluationDelta)}</Text>
       </View>
+      {floorNote && <Text style={s.amberFooter}>{floorNote}</Text>}
       {/* 사용자 총액분만 본다 — 주입된 보유주식 행은 명세가 있다(화면 Page4ValuationDeltaTable과 같은 조건, U-13 후속) */}
       {isTotalMode && raw.assetValuationDelta !== 0 && (
         <Text style={s.amberFooter}>{C5.totalModeNote}</Text>

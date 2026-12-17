@@ -53,6 +53,7 @@
 - 칩 `data-testid="delta-floor-marker-{rowId}"`. 새 행(`makeNewRow`) 기본 = **표시 OFF(미입력 속성)** → 기존 입력·저장값은 지금과 같게 계산(계획서 §3.6 「미입력 행 = 지금과 같게」, P-9).
 
 - **D-10(2026-12-17)**: 새 자산 행은 칩 대신 「평가 방법」 `RadioCardGroup`(보충적 §60③·§66 / 시가 / 기타, 미선택 시작)을 먼저 보인다. 보충적을 고르면 정당한 사유 라디오가 나온다. 결정 전 저장 행(속성 없음)은 지금처럼 계산하고 「평가 방법 미지정(이전 입력)」 caption만 단다. 이름은 엔진 문서 §10.1.
+- **구현(PR-0b, 2026-12-17)**: 위젯은 `BookFloorRowFields.tsx`(별도 파일 — `ValuationDeltaTable` 583줄 유지). 이전 저장 행에도 평가 방법 라디오를 보인다(미선택 상태 + caption — 고르지 않으면 지금처럼 계산). 칩(`delta-floor-marker`)은 만들지 않았다 — 평가 방법 라디오가 그 역할을 한다. testid: `delta-basis-{rowId}-{supplementary|market|other}` · `delta-floor-statutory-book-{rowId}` · `delta-floor-copy-book-{rowId}` · `delta-floor-reason-{rowId}-{justified|not_justified}` · `delta-floor-applied-{rowId}` · `delta-floor-error-{rowId}` · 행 차액 `valuation-delta-row-delta-{rowId}` · 제4쪽 부기 `p4-book-floor-note`.
 
 ### 2.3 표시 분기 표
 
