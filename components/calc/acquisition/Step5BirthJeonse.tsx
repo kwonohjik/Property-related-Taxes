@@ -6,7 +6,7 @@ import { TaxHelp } from "@/components/calc/inputs/TaxHelp";
 import { useMemo } from "react";
 import { formAcquisitionDate } from "@/lib/calc/acquisition-form-date";
 import { resolveBirthChildcareRegime } from "@/lib/tax-engine/acquisition-fixed-deduction-reductions";
-import { format, localTodayAsUtc } from "@/lib/tax-engine/utc-date";
+import { acquisitionTimingToday } from "@/lib/tax-engine/acquisition-timing";
 import { ACQUISITION } from "@/lib/tax-engine/legal-codes";
 import { labelCls, warnBannerCls, type FormState } from "./shared";
 
@@ -23,7 +23,7 @@ interface Props {
 export function Step5BirthJeonse({ form, set }: Props) {
   // 추징 사유가 2025.12.31. 개정 전후로 다르다 — 엔진 단일 소스에 화면 취득일을 넣는다(비면 엔진처럼 오늘).
   const regime = useMemo(
-    () => resolveBirthChildcareRegime(formAcquisitionDate(form) ?? format(localTodayAsUtc(), "yyyy-MM-dd")),
+    () => resolveBirthChildcareRegime(formAcquisitionDate(form) ?? acquisitionTimingToday()),
     [form],
   );
   return (

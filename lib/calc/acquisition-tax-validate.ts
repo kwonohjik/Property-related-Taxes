@@ -35,8 +35,7 @@ import { isReplacementReductionVisible } from "@/components/calc/acquisition/sha
 import { replacementFieldFlags } from "@/lib/calc/acquisition-replacement-fields";
 import { isUrbanRedevReductionVisible } from "@/components/calc/acquisition/shared";
 import { urbanRedevFieldFlags } from "@/lib/calc/acquisition-urban-redev-fields";
-import { format } from "@/lib/tax-engine/utc-date";
-import { localTodayAsUtc } from "@/lib/tax-engine/utc-date";
+import { acquisitionTimingToday } from "@/lib/tax-engine/acquisition-timing";
 
 /**
  * 단계 공통 cross-field 검증.
@@ -77,7 +76,7 @@ export function validateAcquisitionCrossFields(
     step === 5 && form.propertyType === "housing" && form.isFirstHome && form.isSmallHouseFirstHome &&
     isSmallHouseCheckApplicable({
       acquisitionCause: form.acquisitionCause,
-      acquisitionDate: formAcquisitionDate(form) ?? format(localTodayAsUtc(), "yyyy-MM-dd"),
+      acquisitionDate: formAcquisitionDate(form) ?? acquisitionTimingToday(),
     })
   ) {
     const area = parseFloat(form.areaSqm);
