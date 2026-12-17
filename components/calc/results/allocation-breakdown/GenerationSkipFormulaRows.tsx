@@ -7,7 +7,8 @@
  * DetailTable(divide-y) 컨텍스트 안에서 렌더되므로 행(Fragment)만 반환.
  * 증여세 GenerationSkipSurchargeBreakdownCard(§57)와 도메인이 다르므로 직접 재사용 금지.
  *
- * 분모 = 과세가액 − 상속인·수유자가 아닌 자가 받은 사전증여(`excludedGifts` — 영리법인·수증자 미선택 비상속인 행, 사용자 결정 2026-12-16 D1).
+ * 분모 = 과세가액 − 상속인·수유자가 아닌 자가 받은 사전증여(`excludedGifts` — 영리법인·수증자 미선택 비상속인 행(사용자 결정 2026-12-16 D1)·
+ *   상속인·수유자 아닌 카드(며느리·후순위 형제 등, 2026-12-17)를 고른 행).
  * 분자에 사전증여분이 있으면 「확인 필요」를 단다 — §27 본문 괄호(사전증여 포함)대로 계산하지만 국세청 서면4팀-1447(2008.6.17.)은
  * 분자에서 사전증여를 뺀다고 회신했다(사용자 결정 2026-12-16: 문언 유지 + 표기).
  */
@@ -51,7 +52,7 @@ export function GenerationSkipFormulaRows({
       {detail.prorationActive && (detail.excludedGifts ?? 0) > 0 && (
         <div data-testid="generation-skip-denominator-excluded" className="px-3 py-2 text-caption text-muted-foreground border-b border-border">
           분모 {formatKRW(detail.denominator)} = 과세가액 {formatKRW(detail.denominator + (detail.excludedGifts ?? 0))} − 상속인·수유자가
-          아닌 자(영리법인·수증자를 고르지 않은 비상속인)가 받은 사전증여 {formatKRW(detail.excludedGifts ?? 0)}
+          아닌 자(영리법인·며느리 등 비상속인)가 받은 사전증여 {formatKRW(detail.excludedGifts ?? 0)}
         </div>
       )}
 
