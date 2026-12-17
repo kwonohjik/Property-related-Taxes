@@ -115,6 +115,12 @@ export interface StockValuationFormProps {
   valuationOnly?: boolean;
   /** 법정신고기한 `YYYY-MM-DD` — 평가심의위 신청·통지 기한용(상속 §67④ 비거주자 · 증여 §68① 단서). 없으면 기준일에서 파생 */
   filingDeadline?: string;
+  /**
+   * 편집 Dialog 대상 종목 (controlled). onSelectedItemIdChange와 함께 주면 바깥 상태를 쓴다 —
+   * PDF로 추가한 종목의 편집 Dialog를 도구가 바로 연다(비상장주식 PDF 자동 입력 PR-4 · 설계 §4.1). 미전달 시 내부 상태.
+   */
+  selectedItemId?: string | null;
+  onSelectedItemIdChange?: (id: string | null) => void;
 }
 
 export function StockValuationForm({
@@ -128,6 +134,8 @@ export function StockValuationForm({
   onAddPanelOpenChange,
   valuationOnly = false,
   filingDeadline,
+  selectedItemId: controlledSelectedId,
+  onSelectedItemIdChange,
 }: StockValuationFormProps) {
   // 부동산과다보유법인 여부는 unlistedStockData.isRealEstateHeavy(store)에 저장 — heavyMap local state 폐지.
   const [internalAddPanel, setInternalAddPanel] = useState(false);
@@ -136,7 +144,10 @@ export function StockValuationForm({
   const setShowAddPanel = onAddPanelOpenChange ?? setInternalAddPanel;
 
   // 편집 모달 대상 (UI ephemeral — zustand store 금지)
-  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [internalSelectedId, setInternalSelectedId] = useState<string | null>(null);
+  const isSelectControlled = onSelectedItemIdChange !== undefined;
+  const selectedItemId = isSelectControlled ? (controlledSelectedId ?? null) : internalSelectedId;
+  const setSelectedItemId = isSelectControlled ? onSelectedItemIdChange : setInternalSelectedId;
   const selectedIndex = items.findIndex((it) => it.id === selectedItemId);
   const selectedItem = selectedIndex >= 0 ? items[selectedIndex] : null;
 

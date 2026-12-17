@@ -5,24 +5,11 @@
 import { describe, it, expect } from "vitest";
 import { buildFragment } from "@/lib/unlisted-stock-ai/build-fragment";
 import { runCrossCheck } from "@/lib/unlisted-stock-ai/cross-check";
-import type { UnlistedAiAnswer, UnlistedAiAnswers, UnlistedAiBasics } from "@/lib/unlisted-stock-ai/answers";
+import type { UnlistedAiAnswer, UnlistedAiAnswers } from "@/lib/unlisted-stock-ai/answers";
 import type { PendingItem } from "@/lib/unlisted-stock-ai/pending";
 import { evaluateUnlistedStockV2 } from "@/lib/tax-engine/property-valuation/unlisted-orchestrator";
-import { caseKIncomeBundle } from "./_case-k-income.fixture";
-import { caseKNetAssetBundle } from "./_case-k-net-asset.fixture";
+import { caseKBundle, CASE_K_BASICS } from "./_case-k-bundle.fixture";
 import { caseKReservedRows } from "@/__tests__/tax-engine/_helpers/unlisted-case-k.fixture";
-
-export const caseKBundle = () => [...caseKNetAssetBundle().filter((d) => d.kind !== "misc_notes"), ...caseKIncomeBundle().filter((d) => d.kind !== "misc_notes"), mergedMisc()];
-/** 사례 K 기타사항은 한 문서(연도별 지방세 표 + 평가기준일 항목) */
-function mergedMisc() {
-  const a = caseKNetAssetBundle().find((d) => d.kind === "misc_notes")!;
-  const b = caseKIncomeBundle().find((d) => d.kind === "misc_notes")!;
-  return { ...a, data: { ...(a.data as object), yearlyLocalTaxes: (b.data as { yearlyLocalTaxes: unknown[] }).yearlyLocalTaxes } } as typeof a;
-}
-
-export const CASE_K_BASICS: UnlistedAiBasics = {
-  purpose: "gift", evaluationDate: "2025-03-20", ownedShares: 10_000, isMaxShareholder: false, premiumExclusionReason: "none", companySize: "small",
-};
 
 const TREATMENT = Object.fromEntries(caseKReservedRows().map((r) => [r.accountName, r.treatment]));
 
