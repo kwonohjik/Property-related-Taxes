@@ -24,6 +24,7 @@ import { unlistedV2PremiumEraError } from "@/lib/calc/inheritance-validate-unlis
 import { resolveUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
 import { validateBookFloorRows } from "@/lib/calc/book-floor-validate";
 import { validateCorpTaxReservedRows } from "@/lib/calc/corp-tax-reserved-validate";
+import { validateGoodwillInputs } from "@/lib/calc/goodwill-inputs-validate";
 
 export interface StockValuationToolItemResult {
   id: string;
@@ -122,7 +123,13 @@ export function buildStockValuationResult(
               item.name,
             ) ??
             // PR-0c — ③ 유보금액 행 (⑧ validateUnlistedStockV2와 같은 술어·문구)
-            validateCorpTaxReservedRows(item.unlistedStockValuationV2?.netAssetValueRaw?.corpTaxReservedRows, item.name))
+            validateCorpTaxReservedRows(item.unlistedStockValuationV2?.netAssetValueRaw?.corpTaxReservedRows, item.name) ??
+            // PR-0d — 영업권 보완 입력 (⑧ validateUnlistedStockV2와 같은 술어·문구)
+            validateGoodwillInputs(
+              item.unlistedStockValuationV2,
+              resolveUnlistedV2EvaluationDate(item.unlistedStockValuationV2?.evaluationDate, premiumDate),
+              item.name,
+            ))
           : unlistedSimplePremiumError(item, premiumDate);
     if (blocked) {
       errors.push({ id: item.id, message: blocked });

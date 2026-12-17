@@ -37,6 +37,7 @@ import type { UnlistedNetAssetOnlyReason, UnlistedCapitalChange } from "@/lib/ta
 import { resolveSection54_4_2ByBusinessStart } from "@/lib/tax-engine/property-valuation/section-54-4-2-business-period";
 import { isSection54_4_2ByBusinessStart } from "@/lib/tax-engine/property-valuation/section-54-4-2-business-period";
 import { SECTION_55_3_2_PROVISO_NOTICE } from "@/lib/tax-engine/property-valuation/section-54-4-2-business-period";
+import { hasSection55_3_2Proviso } from "@/lib/tax-engine/property-valuation/goodwill-section-55-3-2";
 import { section54_4_2OverlapNote } from "@/lib/tax-engine/property-valuation/section-54-4-2-business-period";
 import { VALUATION } from "@/lib/tax-engine/legal-codes";
 import { hasSection56PaidInRule } from "@/lib/tax-engine/property-valuation/section-56-paid-in-era";
@@ -176,6 +177,8 @@ export interface CorporateInfoSectionProps {
   taxKind?: "inheritance" | "gift";
   /** 자기주식 보유 시 평가방법 (상증령 §54②·§55①). undefined = 미보유 */
   treasuryStock?: { shares: number; purpose: "temporary_holding" | "cancellation" };
+  /** PR-0d — §55③2호 단서 가·나목 해당(영업권 입력) — 자동 판정 카드의 영업권 문구를 바꾼다(표시 전용) */
+  section55_3_2Proviso?: boolean;
   /** 자본금 변동(증자·감자) 이력 — 섹션 1 내부에 임베드 (§56③·⑤ + §17의3⑤) */
   capitalChanges: UnlistedCapitalChange[];
   onCapitalChangesChange: (next: UnlistedCapitalChange[]) => void;
@@ -223,6 +226,7 @@ export function CorporateInfoSection({
   section53_8_2,
   taxKind,
   treasuryStock,
+  section55_3_2Proviso,
   capitalChanges,
   onCapitalChangesChange,
   onChange,
@@ -252,9 +256,13 @@ export function CorporateInfoSection({
   const businessPeriodAuto = isSection54_4_2ByBusinessStart(businessPeriod);
   // §55③ 영업권 배제 라벨 — 엔진 goodwillReason과 같다: 청산·부동산 80%(1·3호)는 1호, 그 밖에는 2호
   const goodwillExcludedBy1Ho = netAssetOnlyReason === "liquidation" || netAssetOnlyReason === "real_estate_80";
+  // PR-0d — §55③2호 단서(2015.2.3.~): 켜져 있으면 2호여도 영업권 합산(엔진 resolveGoodwillProviso와 같은 술어)
+  const provisoEra = hasSection55_3_2Proviso(resolveUnlistedV2EvaluationDate(evaluationDate, evaluationDateFallback));
+  const goodwillProvisoOn = !goodwillExcludedBy1Ho && provisoEra && section55_3_2Proviso === true;
   const overlapNote = section54_4_2OverlapNote(
     netAssetOnlyReason,
     resolveUnlistedV2EvaluationDate(evaluationDate, evaluationDateFallback),
+    goodwillProvisoOn,
   );
   // U-25 — 표시 파생(useEffect·store 쓰기 없음). 저장값은 그대로 둔다.
   const evaluationDateMismatch = evaluationDateMustMatch
@@ -410,15 +418,22 @@ export function CorporateInfoSection({
                 {businessPeriod.status === "pre_start"
                   ? "평가기준일이 사업개시일 전 — 사업개시 전의 법인"
                   : `사업개시 후 3년 미만 — 3년 만료일 ${dateToStr(businessPeriod.threeYearsEndDate)}(그날까지 3년 미만)`}
-                {" · "}영업권 합산 안 함(
-                {goodwillExcludedBy1Ho
-                  ? VALUATION.UNLISTED_GOODWILL_EXCLUDE_LIQUIDATION_REAL_ESTATE
-                  : VALUATION.UNLISTED_GOODWILL_EXCLUDE_BUSINESS_PERIOD}
-                )
+                {" · "}
+                {goodwillProvisoOn ? (
+                  <>영업권 합산({VALUATION.UNLISTED_GOODWILL_BUSINESS_PERIOD_PROVISO})</>
+                ) : (
+                  <>
+                    영업권 합산 안 함(
+                    {goodwillExcludedBy1Ho
+                      ? VALUATION.UNLISTED_GOODWILL_EXCLUDE_LIQUIDATION_REAL_ESTATE
+                      : VALUATION.UNLISTED_GOODWILL_EXCLUDE_BUSINESS_PERIOD}
+                    )
+                  </>
+                )}
               </p>
               {overlapNote && <p>{overlapNote}</p>}
-              {/* 엔진과 같은 조건 — 영업권 배제가 2호일 때만 2호 단서 가·나목 고지 */}
-              {!goodwillExcludedBy1Ho && <p>{SECTION_55_3_2_PROVISO_NOTICE}</p>}
+              {/* 엔진과 같은 조건 — 영업권 배제가 2호이고 단서가 있는 시기(2015.2.3.~)일 때만 2호 단서 가·나목 안내 */}
+              {!goodwillExcludedBy1Ho && provisoEra && !goodwillProvisoOn && <p>{SECTION_55_3_2_PROVISO_NOTICE}</p>}
             </div>
           </ToneCard>
         )}

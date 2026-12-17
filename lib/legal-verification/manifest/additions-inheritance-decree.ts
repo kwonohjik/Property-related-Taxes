@@ -263,6 +263,9 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
       // PR-0b — §55① 후단 장부가액 하한·정당한 사유 단서(VALUATION.UNLISTED_NET_ASSET_BOOK_FLOOR)
       "법 제60조제3항 및 법 제66조의 규정에 의하여 평가한 가액이 장부가액",
       "장부가액보다 적은 정당한 사유가 있는 경우",
+      // PR-0d — §55③2호 단서 가·나목(VALUATION.UNLISTED_GOODWILL_BUSINESS_PERIOD_PROVISO)
+      "그 법인이 해당 사업용 무형자산을 소유하면서 사업용으로 계속 사용하는 경우",
+      "개인사업자와 법인의 사업 영위기간의 합계가 3년 이상인 경우",
     ],
     keywordMode: "ALL",
   },
@@ -296,6 +299,9 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
       "초과이익금액",
       "영업권지속연수",
       "특허권ㆍ실용신안권ㆍ상표권ㆍ디자인권 및 저작권",
+      // PR-0d — §59② 단서 「아」(UNLISTED_GOODWILL_PURCHASED_INTANGIBLE) · 괄호 개인사업 기간(UNLISTED_GOODWILL_PERSONAL_PERIOD)
+      "매입한 무체재산권으로서 그 성질상 영업권에 포함시켜 평가되는 무체재산권",
+      "개인사업자로서 사업을 영위한 기간을 포함한다",
     ],
     keywordMode: "ALL",
   },

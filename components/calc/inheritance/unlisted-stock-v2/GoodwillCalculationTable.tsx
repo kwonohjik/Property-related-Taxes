@@ -31,14 +31,8 @@ export interface GoodwillCalculationTableProps {
 }
 
 /**
- * ⚠️ 「아. 매입 무체재산권 차감액」은 현재 **입력 경로가 없다** (IG-135).
- *
- * 종전에는 `onIntangibleDeductionChange?: (value: number) => void`가 「선택 입력」이라는
- * 주석과 함께 선언돼 있었지만, 컴포넌트가 구조분해조차 하지 않았고 부모도 넘기지 않았다.
- * 아 행은 read-only로만 렌더되고 값은 엔진 기본 0으로 고정된다(goodwill.ts). 즉 «입력
- * 가능한 것처럼 보이는 죽은 계약»이었고, 나중에 이 prop을 넘기는 호출자가 생기면 조용히
- * 무시된다. ⇒ 계약을 사실과 맞춘다(prop 제거).
- * 입력을 지원하려면 ①폼~⑫Zod~⑭엔진 전달까지 함께 배선해야 한다.
+ * 「아. 매입 무체재산권 차감액」 입력은 GoodwillInputsSection(PR-0d — 종전 IG-135 「입력 경로 없음」 해소).
+ * 이 표는 엔진 결과만 표시한다.
  */
 
 function fmt(n: number): string {
@@ -63,6 +57,11 @@ export function GoodwillCalculationTable({ goodwill, sectionNum = 6 }: GoodwillC
         </p>
       </div>
 
+      {goodwill.section55_3_2ProvisoApplied && !isExcluded && (
+        <p data-testid="goodwill-proviso-applied" className="text-caption text-amber-800 dark:text-amber-200">
+          §55③2호 단서 가·나목 — 사업개시 3년 미만(§54④2호)이지만 법인전환 요건을 갖춰 영업권을 합산합니다.
+        </p>
+      )}
       {isExcluded ? (
         <div className="rounded border border-rose-300 bg-rose-100/60 p-3 text-xs text-rose-800 dark:text-rose-200 dark:bg-rose-900/40">
           ⚠️ <strong>영업권 자동 배제 (상증령 §55 ③)</strong>
@@ -77,7 +76,19 @@ export function GoodwillCalculationTable({ goodwill, sectionNum = 6 }: GoodwillC
       ) : (
         <table className="w-full text-caption">
           <tbody>
-            <RowDisplay cellNum="가" label="3년 가중평균 순손익액" value={goodwill.weightedAvg3y} hint="§59③ 준용 §56① — 회사 전체" />
+            <RowDisplay
+              cellNum="가"
+              label="3년 가중평균 순손익액"
+              value={goodwill.weightedAvg3y}
+              hint={
+                goodwill.personalPeriodSlotsUsed?.some((u) => u)
+                  ? `§59③ 준용 §56① — 회사 전체 · 개인사업 기간 포함(§59② 괄호 — ${goodwill.personalPeriodSlotsUsed
+                      .map((u, i) => (u ? `${i + 1}년전` : null))
+                      .filter(Boolean)
+                      .join("·")} 직접 입력)`
+                  : "§59③ 준용 §56① — 회사 전체"
+              }
+            />
             <RowDisplay cellNum="나" label="가 × 50%" value={goodwill.weightedAvgHalf} />
             <RowDisplay cellNum="다" label="평가기준일 현재 자기자본" value={goodwill.selfCapital} hint="§55① 영업권 포함 전 순자산가액" />
             <RowDisplay cellNum="라" label="이자율" value={Math.floor(goodwill.rate * 100)} unit="%" hint="상증규 §19 ①" />
@@ -96,7 +107,7 @@ export function GoodwillCalculationTable({ goodwill, sectionNum = 6 }: GoodwillC
               value={goodwill.goodwillCalc}
               hint="(나 − 마)를 1년차부터 5년차까지 각각 연 10% 할인율로 현재가치 환산해 합한 금액"
             />
-            <RowDisplay cellNum="아" label="매입 무체재산권 차감액" value={goodwill.intangibleDeduction} />
+            <RowDisplay cellNum="아" label="매입 무체재산권 차감액" value={goodwill.intangibleDeduction} hint="§59② 단서 — 감가상각 후 금액" />
             <tr className="border-t-2 border-amber-400 bg-amber-100/60 dark:bg-amber-900/40">
               <td className="py-2 pr-2 font-bold text-amber-900 dark:text-amber-200">자.</td>
               <td className="py-2 px-1 font-bold text-amber-900 dark:text-amber-200">영업권 평가액 = 사 − 아 (음수면 0)</td>

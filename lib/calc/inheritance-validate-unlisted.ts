@@ -23,6 +23,7 @@ import { unlistedV2EvaluationDateMismatchMessage } from "@/lib/calc/unlisted-val
 import { validatePayablePvRows } from "@/lib/calc/payable-pv-validate";
 import { validateBookFloorRows } from "@/lib/calc/book-floor-validate";
 import { validateCorpTaxReservedRows } from "@/lib/calc/corp-tax-reserved-validate";
+import { validateGoodwillInputs } from "@/lib/calc/goodwill-inputs-validate";
 import { hasSection56PaidInRule } from "@/lib/tax-engine/property-valuation/section-56-paid-in-era";
 
 /**
@@ -414,6 +415,9 @@ export function validateUnlistedStockV2(
   // PR-0c — ③ 유보금액 행(과목·정수·처리 ㉠/㉡/㉢/포함 미선택·행 수) — ⑫ superRefine과 같은 leaf·문구
   const reservedErr = validateCorpTaxReservedRows(v2.netAssetValueRaw.corpTaxReservedRows, item.name);
   if (reservedErr) return reservedErr;
+  // PR-0d — 영업권 보완 입력(「아」·§55③2호 단서 2020.2.11. 전 차단·개인사업 기간 금액) — ⑫ superRefine과 같은 leaf·문구
+  const goodwillErr = validateGoodwillInputs(v2, effectiveEvaluationDate, item.name);
+  if (goodwillErr) return goodwillErr;
 
   /**
    * 🔴 IG-057: 평가심의위 신청(§54⑥) 토글은 ON 시 `taxpayerPerShareValuation: 0`을 주입하고

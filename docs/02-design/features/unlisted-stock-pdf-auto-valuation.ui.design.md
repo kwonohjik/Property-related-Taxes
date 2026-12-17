@@ -134,6 +134,14 @@
 
 ---
 
+## 3A. PR-0d — 영업권 입력 (구현 2026-12-17 · 초안 없이 구현 — 계획 D-13·D-16)
+
+- 위치: `UnlistedStockV2Card` 영업권 표(섹션 8) 바로 앞, 번호 없는 amber `ToneCard` 「영업권 입력」(`GoodwillInputsSection.tsx`) — 계산 순서(입력 → 영업권 표). 번호를 달지 않아 뒤 섹션 번호가 그대로다.
+- 칸: ① 「아. 매입 무체재산권(감가상각 후)」 `FieldCard`+`CurrencyInput`(`goodwill-intangible-input` · 빈칸 = undefined) ② 2호(사업개시일 자동 또는 칩) + 상속개시일·증여일 2015.2.3. 이후일 때만 `ToggleCard` 「§55③2호 단서 해당」(`goodwill-proviso-toggle` · 끄면 개인 기간 칸도 지운다) ③ 단서 ON + 2020.2.11. 이후: 연도 3칸마다 `RadioCardGroup inline`(`goodwill-slot-kind-{i}` 값 `corporate`/`personal`) + 직접 입력이면 `CurrencyInput allowNegative`(`goodwill-personal-amount-{i}`) · 칸 옆 법인 사업연도 순손익액(참고값) ④ 단서 ON + 2020.2.11. 전: rose 차단 안내(`goodwill-proviso-pre2020`) ⑤ 오류 rose(`goodwill-inputs-error` — ⑧·⑫와 같은 leaf 문구).
+- 연동 표시: `CorporateInfoSection` 자동 판정 카드가 단서 ON이면 「영업권 합산(§55③2호 단서)」, 아니면 종전 문구 + 「해당하면 영업권 입력에서 켜세요」(2015.2.3. 전에는 안내 없음). 영업권 표: 단서 적용 한 줄(`goodwill-proviso-applied`) · 가 hint에 직접 입력 연도 · 아 hint 「§59② 단서」.
+- 별지 제5쪽(화면·PDF)은 종전 「아」 칸이 엔진 값을 그대로 읽는다(변경 없음).
+- 브라우저 확인(2026-12-17, 일회성 Playwright probe — 커밋 안 함): 상속 2025-06-30 · 사업개시 2023-03-01 · 순손익 5억·3억·0 · 자산 10억 → 단서 ON 영업권 284,309,007 → 2022 칸 직접 입력 1.2억 322,216,873 → 「아」 22,216,873 → 300,000,000 · 계산 요청 본문 `"goodwillInputs":{"section55_3_2Proviso":true,"personalPeriodSlots":[null,null,{"amount":120000000}],"purchasedIntangibleNet":22216873}` · API 정상 응답. 기존 `inheritance-unlisted-goodwill-textbook` E2E 통과.
+
 ## 4. PR-4 — PDF로 비상장주식 추가 (진입·분석·확인)
 
 ### 4.1 서버 래퍼 + prop 체인 (D-6)

@@ -327,6 +327,11 @@ function restoreUnlistedStockInput(raw: UnlistedStockV2Lite): UnlistedStockValua
     isContinuousLossLastThreeYears: Boolean(raw.isContinuousLossLastThreeYears),
     capitalizationRate: typeof raw.capitalizationRate === "number" ? raw.capitalizationRate : 0.10,
     goodwillRate: typeof raw.goodwillRate === "number" ? raw.goodwillRate : undefined,
+    // PR-0d 영업권 보완 입력 — 객체 통째(형식 검사는 ⑧·⑫)
+    goodwillInputs:
+      raw.goodwillInputs && typeof raw.goodwillInputs === "object"
+        ? (raw.goodwillInputs as UnlistedStockValuationInput["goodwillInputs"])
+        : undefined,
     isMaxShareholder: Boolean(raw.isMaxShareholder),
     companySize: (raw.companySize as "small" | "medium" | "large") ?? "large",
   };
@@ -505,7 +510,7 @@ export function filterUnlistedStockCandidates(
  *   ✅ 포함: corpName·representative·businessStartDate·faceValuePerShare·totalShares·
  *           isRealEstateHeavy·isSection22MajorShareholder·netAssetOnlyReason·
  *           fiscalYears·capitalChanges·netAssetValueRaw(17 + evaluationDeltaRows + corpTaxReservedRows + 보험 3 — 통째 복사)·
- *           isContinuousLossLastThreeYears·capitalizationRate·goodwillRate·companySize
+ *           isContinuousLossLastThreeYears·capitalizationRate·goodwillRate·goodwillInputs·companySize
  *   ❌ 제외: evaluationDate·ownedShares·isMaxShareholder·isMaxShareholderOver50 (사용자 입력 보존 — Q1·Q7 B안, 50% 초과는 평가기준일의 보유비율)
  */
 export function candidateToUnlistedStockInput(
@@ -536,6 +541,8 @@ export function candidateToUnlistedStockInput(
     isContinuousLossLastThreeYears: src.isContinuousLossLastThreeYears,
     capitalizationRate: src.capitalizationRate,
     goodwillRate: src.goodwillRate,
+    // PR-0d 영업권 보완 입력(「아」·§55③2호 단서·개인사업 기간) — 법인 정보
+    goodwillInputs: src.goodwillInputs,
 
     // 회사 규모 (할증 배제 분기)
     companySize: src.companySize,

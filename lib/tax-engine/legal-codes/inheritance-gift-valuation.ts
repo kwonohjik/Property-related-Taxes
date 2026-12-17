@@ -77,8 +77,14 @@ export const VALUATION = {
   UNLISTED_GOODWILL_INCLUDE: "상증령 §55 ③",
   /** 상증령 §55 ③ 1호 — §54④1호(청산)·3호(부동산 80%) 법인은 영업권 합산 안 함 */
   UNLISTED_GOODWILL_EXCLUDE_LIQUIDATION_REAL_ESTATE: "상증령 §55 ③ 1호",
-  /** 상증령 §55 ③ 2호 — §54④2호 법인은 영업권 합산 안 함 (단서 가·나목 법인전환 예외는 미구현 · U-10) */
+  /** 상증령 §55 ③ 2호 — §54④2호 법인은 영업권 합산 안 함 (단서 가·나목 법인전환 예외는 UNLISTED_GOODWILL_BUSINESS_PERIOD_PROVISO · U-10) */
   UNLISTED_GOODWILL_EXCLUDE_BUSINESS_PERIOD: "상증령 §55 ③ 2호",
+  /** 상증령 §55 ③ 2호 단서 가·나목 — 개인사업자 법인전환 + 사업용 무형자산 계속 사용 + 개인·법인 사업기간 합계 3년 이상 → 영업권 합산 (2015.2.3.~ · PR-0d) */
+  UNLISTED_GOODWILL_BUSINESS_PERIOD_PROVISO: "상증령 §55 ③ 2호 단서",
+  /** 상증령 §59 ② 괄호 — §55③2호 각 목 해당 시 가중평균에 개인사업자로서 사업을 영위한 기간 포함 (2020.2.11.~ · PR-0d) */
+  UNLISTED_GOODWILL_PERSONAL_PERIOD: "상증령 §59 ② 괄호",
+  /** 상증령 §59 ② 단서 — 매입 무체재산권(영업권 포함 평가)은 별도 평가 않되 평가액이 환산가액보다 크면 그 가액 (부표3 제5쪽 「아」 · PR-0d) */
+  UNLISTED_GOODWILL_PURCHASED_INTANGIBLE: "상증령 §59 ② 단서",
   /** 상증령 §56 ① — 1주당 최근 3년간 순손익액 가중평균 (3·2·1/6), 음수 시 0 */
   UNLISTED_NET_INCOME_FORMULA: "상증령 §56 ①",
   /** 상증령 §56 ② + 상증규 §17의3 ① — 추정이익 옵션 (신용평가전문기관·회계법인·세무법인 둘 이상 평균, 8가지 사유) */

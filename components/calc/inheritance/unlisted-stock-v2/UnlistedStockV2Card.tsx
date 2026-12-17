@@ -38,6 +38,7 @@ import { PreIpoListingToggle } from "./PreIpoListingToggle";
 import { localTodayAsUtc } from "@/lib/tax-engine/utc-date";
 import { resolveUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
 import { evaluateUnlistedStockV2 } from "@/lib/tax-engine/property-valuation/unlisted-orchestrator";
+import { GoodwillInputsSection } from "./GoodwillInputsSection";
 import type {
   UnlistedStockValuationInput,
   FiscalYearAdjustment,
@@ -341,6 +342,7 @@ export function UnlistedStockV2Card({
         section53_8_2={input.section53_8_2}
         taxKind={taxKind}
         treasuryStock={input.treasuryStock}
+        section55_3_2Proviso={input.goodwillInputs?.section55_3_2Proviso}
         capitalChanges={input.capitalChanges}
         onCapitalChangesChange={updateCapitalChanges}
         onChange={(patch) => {
@@ -410,6 +412,11 @@ export function UnlistedStockV2Card({
       {/* 7. 영업권 평가 (자동 표시) — effectiveInput 사용으로 evaluationDate fallback 적용 */}
       {/* 번호는 «렌더 순서»를 따른다 — ToneCard가 sectionNum을 그대로 배지로 찍기 때문에
           (ToneCard.tsx:52-58) 순서와 어긋나면 화면에 11 → 8 → 9 → 10으로 나온다. */}
+      {/* PR-0d — 영업권 보완 입력(「아」·§55③2호 단서·§59② 개인사업 기간) — 계산 순서대로 영업권 표 바로 앞 · 번호 없음(뒤 번호 유지) */}
+      <GoodwillInputsSection
+        input={effectiveInput}
+        onChange={(goodwillInputs) => wrappedOnChange({ ...input, goodwillInputs })}
+      />
       <GoodwillPanel input={effectiveInput} sectionNum={8} />
 
       {/* 8. §22② 최대주주 해당 여부 토글 — 금융재산공제 배제 */}

@@ -20,6 +20,7 @@ import { SME_REASON_LARGE_SIZE_MESSAGE } from "@/lib/tax-engine/property-valuati
 import { premiumEraInputIssues } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
 import { payablePvIssue } from "@/lib/calc/payable-pv-validate";
 import { bookFloorIssue } from "@/lib/calc/book-floor-validate";
+import { goodwillInputsIssue } from "@/lib/calc/goodwill-inputs-validate";
 import { corpTaxReservedRowsIssue } from "@/lib/calc/corp-tax-reserved-validate";
 import { findLinkedInjectionConflicts } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
 import { linkedInjectionConflictMessage } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
@@ -217,6 +218,9 @@ function dropIneffectiveCounterparty(row: unknown): unknown {
 }
 
 /** 비상장주식 V2 평가 입력 — 별지 양식 1:1 매핑 */
+/** PR-0d §59② 괄호 개인사업 기간 칸 — null = 법인 사업연도 금액 그대로 */
+const personalPeriodSlotSchema = z.object({ amount: z.number().optional() }).nullable();
+
 export const unlistedStockValuationV2Schema = z
   .object({
     corpName: z.string().min(1),
@@ -238,6 +242,16 @@ export const unlistedStockValuationV2Schema = z
     isContinuousLossLastThreeYears: z.boolean(),
     capitalizationRate: z.number().min(0.01).max(1).default(0.10),
     goodwillRate: z.number().min(0.01).max(1).optional(),
+    // PR-0d 영업권 보완 입력 — 형식·연혁 차단은 ⑧과 같은 leaf goodwillInputsIssue(아래 superRefine)
+    goodwillInputs: z
+      .object({
+        purchasedIntangibleNet: z.number().optional(),
+        section55_3_2Proviso: z.boolean().optional(),
+        personalPeriodSlots: z
+          .tuple([personalPeriodSlotSchema, personalPeriodSlotSchema, personalPeriodSlotSchema])
+          .optional(),
+      })
+      .optional(),
     isMaxShareholder: z.boolean(),
     companySize: z.enum(["small", "medium", "large"]),
     // §63③ 최대주주등 100분의 50 초과 보유 — 평가기준일 2000.1.1.~2019.12.31.에만 가산율이 갈린다(3-state, 기본값 없음)
@@ -607,6 +621,15 @@ export const unlistedStockValuationV2Schema = z
             message: "피합병법인 사업연도 개시일은 종료일 이전이어야 합니다.",
           });
         }
+      });
+    }
+    // PR-0d — 영업권 보완 입력(「아」 정수 · 2020.2.11. 전 단서 차단 · 개인사업 기간 금액 미입력) — ⑧과 같은 leaf·문구
+    const goodwillIssue = goodwillInputsIssue(input, input.evaluationDate);
+    if (goodwillIssue) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["goodwillInputs", ...goodwillIssue.path],
+        message: goodwillIssue.message,
       });
     }
   });

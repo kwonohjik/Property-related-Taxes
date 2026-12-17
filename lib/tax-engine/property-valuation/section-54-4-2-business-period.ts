@@ -21,6 +21,7 @@ import { VALUATION } from "@/lib/tax-engine/legal-codes";
 import { PERIOD_CALCULATION_4 } from "@/lib/tax-engine/legal-codes";
 import type { UnlistedNetAssetOnlyReason } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 import { hasSection54_4Proviso } from "./section-54-4-proviso-era";
+import { hasSection55_3_2Proviso } from "./goodwill-section-55-3-2";
 
 export type Section54_4_2BusinessPeriodStatus =
   | "pre_start" // 평가기준일 < 사업개시일 — 사업개시 전의 법인
@@ -59,13 +60,15 @@ export function isSection54_4_2ByBusinessStart(period: Section54_4_2BusinessPeri
 }
 
 /**
- * §55③2호 단서 가·나목(개인사업자 법인전환 + 개인·법인 사업기간 합계 3년 이상 → 영업권 합산) 미반영 고지 — Q-2.
- * 엔진은 단서 요건을 입력받지 않아 2호이면 영업권을 늘 뺀다. 엔진 warnings와 화면 ToneCard가 같은 문구를 쓴다.
+ * §55③2호 단서 가·나목(개인사업자 법인전환 + 개인·법인 사업기간 합계 3년 이상 → 영업권 합산) 안내 — Q-2 · PR-0d.
+ * 단서는 영업권 입력(goodwillInputs.section55_3_2Proviso)으로 받는다 — 켜지 않아 2호로 영업권이 빠졌을 때만 보인다.
+ * 상속개시일·증여일 2015.2.3. 전이면 단서가 없어 보이지 않는다(hasSection55_3_2Proviso).
+ * 엔진 warnings와 화면 ToneCard가 같은 문구를 쓴다.
  */
 export const SECTION_55_3_2_PROVISO_NOTICE =
   `${VALUATION.UNLISTED_GOODWILL_EXCLUDE_BUSINESS_PERIOD} 단서 가·나목 — 개인사업자가 무체재산권 현물출자나 사업 양도·양수로 ` +
-  "법인전환하여 그 법인이 사업용 무형자산을 계속 사용하고 개인·법인 사업기간 합계가 3년 이상이면 영업권을 합산해야 함 " +
-  "— 이 계산기는 미반영, 확인 필요";
+  "법인전환하여 그 법인이 사업용 무형자산을 계속 사용하고 개인·법인 사업기간 합계가 3년 이상이면 영업권을 합산합니다 " +
+  "— 해당하면 영업권 입력에서 「§55③2호 단서 해당」을 켜세요";
 
 const OVERLAP_HO: Partial<Record<UnlistedNetAssetOnlyReason, string>> = {
   real_estate_80: "3호",
@@ -81,11 +84,15 @@ const OVERLAP_HO: Partial<Record<UnlistedNetAssetOnlyReason, string>> = {
 export function section54_4_2OverlapNote(
   userReason: UnlistedNetAssetOnlyReason | undefined,
   evaluationDate: Date | undefined,
+  /** PR-0d — §55③2호 단서 적용 중(영업권 합산) */
+  goodwillProvisoOn = false,
 ): string | null {
   const ho = userReason ? OVERLAP_HO[userReason] : undefined;
   if (!ho) return null;
   if (userReason === "remaining_3y") {
-    return `선택한 순자산가치 사유(${ho})와 2호가 함께 해당 — 둘 다 무조건 순자산가치 · 영업권은 2호로 합산 안 함`;
+    return goodwillProvisoOn
+      ? `선택한 순자산가치 사유(${ho})와 2호가 함께 해당 — 둘 다 무조건 순자산가치 · 영업권은 2호 단서로 합산`
+      : `선택한 순자산가치 사유(${ho})와 2호가 함께 해당 — 둘 다 무조건 순자산가치 · 영업권은 2호로 합산 안 함`;
   }
   return hasSection54_4Proviso(evaluationDate)
     ? `선택한 순자산가치 사유(${ho})와 2호가 함께 해당 — 2호 우선(${ho} 단서 판정 없이 순자산가치)`
@@ -126,6 +133,8 @@ export function section54_4_2Notices(args: {
         "(처음 재화·용역을 공급한 날, 폐업 후 재개한 법인은 재개 후 처음 공급한 날)이 다른 경우에만 2호 — 확인 필요",
     );
   }
-  if (args.goodwillExcludedByLaw === "lt3y") warnings.push(SECTION_55_3_2_PROVISO_NOTICE);
+  if (args.goodwillExcludedByLaw === "lt3y" && hasSection55_3_2Proviso(args.evaluationDate)) {
+    warnings.push(SECTION_55_3_2_PROVISO_NOTICE);
+  }
   return { appliedRules, warnings };
 }

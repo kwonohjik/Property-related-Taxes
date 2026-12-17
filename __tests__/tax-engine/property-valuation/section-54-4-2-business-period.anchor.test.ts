@@ -112,8 +112,8 @@ describe("U-10 엔진 — §54④2호 자동 적용", () => {
     expect(r.section54_4_2ByBusinessStart?.status).toBe("under_3y");
     expect(r.section54_4_2ByBusinessStart?.threeYearsEndDate.toISOString().slice(0, 10)).toBe("2026-03-01");
     expect(r.appliedRules.some((x) => x.includes("상증령 §54 ④ 2호") && x.includes("2026-03-01"))).toBe(true);
-    // Q-2 — §55③2호 단서 가·나목 미반영 고지
-    expect(r.warnings.some((x) => x.includes("가·나목") && x.includes("확인 필요"))).toBe(true);
+    // Q-2 · PR-0d — §55③2호 단서 가·나목을 켜지 않아 2호로 빠졌으면 입력 안내
+    expect(r.warnings.some((x) => x.includes("가·나목") && x.includes("§55③2호 단서 해당"))).toBe(true);
   });
 
   it("같은 입력에 lt3y 칩을 켠 값과 같다", () => {

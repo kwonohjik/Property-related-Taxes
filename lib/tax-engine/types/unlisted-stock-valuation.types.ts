@@ -189,6 +189,12 @@ export interface UnlistedStockValuationInput {
   goodwillRate?: number;
 
   /**
+   * PR-0d 영업권 보완 입력(D-13) — 미입력이면 종전과 같다(「아」 0 · 2호면 영업권 배제 · 법인 사업연도 금액만).
+   * 판정·연혁 게이트: lib/tax-engine/property-valuation/goodwill-section-55-3-2.ts
+   */
+  goodwillInputs?: UnlistedGoodwillInputs;
+
+  /**
    * PR-P (§54③): 평가법인이 다른 비상장주식 10% 이하 보유 시 이동평균법 취득가액 갈음 옵션.
    * 미입력·빈 배열 → 옵션 미적용.
    * Plan: docs/00-pm/inheritance-unlisted-stock-other-holdings-section-54-3.plan.md
@@ -294,6 +300,39 @@ export interface FiscalYearBreakdown {
   subOtherByOrdinance?: number;        // ㉒
 }
 
+/**
+ * 영업권 개인사업 기간 칸 하나(상증령 §59② 괄호 · D-16) — 법인 사업연도 금액 대신 직접 넣는 순손익액.
+ * amount 미입력은 ⑧·⑫가 막는다(엔진은 방어적으로 법인 금액을 쓴다).
+ */
+export interface UnlistedPersonalPeriodSlot {
+  /** 개인사업 기간 순손익액 — 법인전환 연도는 개인 부분 + 법인 부분 합계 */
+  amount?: number;
+}
+
+/** PR-0d 영업권 보완 입력 (D-13 · D-16) */
+export interface UnlistedGoodwillInputs {
+  /**
+   * 아. 매입한 무체재산권으로서 영업권에 포함해 평가하는 것의 평가기준일까지 감가상각비를 뺀 금액
+   * (상증령 §59② 단서 · 부표3 제5쪽 「아」). 재무상태표 장부가액이 순자산에 남아 있어 「사」에서 뺀다.
+   */
+  purchasedIntangibleNet?: number;
+  /**
+   * 상증령 §55③2호 단서 가·나목 모두 해당 — 개인사업자의 무체재산권 현물출자 또는 조특령 §29② 사업 양도·양수로
+   * 법인전환 + 그 법인이 사업용 무형자산을 계속 사용 + 개인·법인 사업기간 합계 3년 이상.
+   * 2호(§54④2호)일 때만 읽는다 · 상속개시일·증여일 2015.2.3. 전이면 무시(단서 신설 전).
+   */
+  section55_3_2Proviso?: boolean;
+  /**
+   * §59② 괄호 — 개인사업 기간 순손익액(인덱스 0=1년전 ×3 · 1=2년전 ×2 · 2=3년전 ×1).
+   * null = 그 연도는 법인 사업연도 금액 그대로. 단서가 적용되고 상속개시일·증여일이 2020.2.11. 이후일 때만 읽는다.
+   */
+  personalPeriodSlots?: [
+    UnlistedPersonalPeriodSlot | null,
+    UnlistedPersonalPeriodSlot | null,
+    UnlistedPersonalPeriodSlot | null,
+  ];
+}
+
 /** 영업권 평가 결과 (별지 5쪽) */
 export interface UnlistedGoodwillResult {
   weightedAvg3y: number;          // 가. 3년 순손익액 가중평균 (§59③ 준용 §56①)
@@ -307,6 +346,10 @@ export interface UnlistedGoodwillResult {
   intangibleDeduction: number;    // 아. 매입 무체재산권 감가상각비 차감
   goodwillFinal: number;          // 자. max(사 − 아, 0)
   excludedByLaw?: "liquidation" | "real_estate_80" | "lt3y" | "continuous_loss_3y"; // §55③ 자동 배제
+  /** §55③2호 단서 가·나목 적용 — 2호여도 영업권 합산 (PR-0d) */
+  section55_3_2ProvisoApplied?: true;
+  /** §59② 괄호 — 가. 가중평균에 개인사업 기간 금액을 쓴 연도(인덱스 0=1년전) (PR-0d · D-16) */
+  personalPeriodSlotsUsed?: [boolean, boolean, boolean];
 }
 
 /** 비상장주식 V2 평가 결과 (별지 부표3 1쪽 ③~⑨ 매핑) */
