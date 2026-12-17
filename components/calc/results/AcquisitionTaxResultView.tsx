@@ -30,6 +30,7 @@ import { DeemedAcquisitionResultCard } from "./acquisition/DeemedAcquisitionResu
 import { InstallmentResultCard } from "./acquisition/InstallmentResultCard";
 import { SelfCultivationDetailCard } from "./acquisition/SelfCultivationDetailCard";
 import { RentalReductionDetailCard } from "./acquisition/RentalReductionDetailCard";
+import { ReplacementReductionDetailCard } from "./acquisition/ReplacementReductionDetailCard";
 import { EXEMPTION_TYPE_LABELS } from "./acquisition/acquisition-result-labels";
 import { corpSurchargeTypeLabel } from "./acquisition/acquisition-result-labels";
 import { DisclaimerBanner } from "@/components/calc/shared/DisclaimerBanner";
@@ -511,11 +512,28 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
 
         {result.reductionAmount > 0 && (
           <>
-            <TaxRow
-              label={`${result.reductionType ? ACQUISITION_REDUCTION_NAMES[result.reductionType] : "감면"} 감면 — 취득세 (-)`}
-              amount={result.reductionAmount}
-              sub
-            />
+            {result.stackedReduction ? (
+              <>
+                {/* 지방세특례제한법 §180 단서 — §73 면제 먼저, 남은 초과액 세액에 다른 감면 1건 */}
+                <TaxRow
+                  label={`${ACQUISITION_REDUCTION_NAMES.replacement} 감면 — 취득세 (-)`}
+                  amount={result.reductionAmount - result.stackedReduction.amount}
+                  sub
+                />
+                <TaxRow
+                  label={`${ACQUISITION_REDUCTION_NAMES[result.stackedReduction.type]} 감면 — 남은 초과액 세액 (-)`}
+                  amount={result.stackedReduction.amount}
+                  sub
+                />
+                <TaxRow label="감면 합계 — 취득세 (-)" amount={result.reductionAmount} sub />
+              </>
+            ) : (
+              <TaxRow
+                label={`${result.reductionType ? ACQUISITION_REDUCTION_NAMES[result.reductionType] : "감면"} 감면 — 취득세 (-)`}
+                amount={result.reductionAmount}
+                sub
+              />
+            )}
             {/* 지방세법 §151①1호 다목1) — 취득세 감면율로 지방교육세 감면 */}
             {(result.localEducationTaxReduction ?? 0) > 0 && (
               <TaxRow label="지방교육세 감면 (-)" amount={result.localEducationTaxReduction ?? 0} sub />
@@ -637,6 +655,9 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
 
       {/* 민간임대사업자 감면 상세 */}
       {result.privateRentalDetail && <RentalReductionDetailCard detail={result.privateRentalDetail} />}
+
+      {/* 토지수용 등 대체취득 감면 상세 */}
+      {result.replacementDetail && <ReplacementReductionDetailCard detail={result.replacementDetail} stacked={result.stackedReduction} />}
       </PrintSection>
 
       {/* 실효 주택 수·검산·시뮬레이션 — 간주취득 시 숨김 */}

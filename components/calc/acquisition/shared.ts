@@ -14,6 +14,7 @@ import type { SelfCultivationLandKind } from "@/lib/tax-engine/types/acquisition
 import type { RentalReductionPath, RentalUnitKind } from "@/lib/tax-engine/types/acquisition-rental.types";
 import { RENTAL_UNIT_KINDS_BY_PROPERTY } from "@/lib/tax-engine/acquisition-private-rental-reduction";
 import { resolveRentalPath } from "@/lib/tax-engine/acquisition-private-rental-reduction";
+import { REPLACEMENT_CAUSES } from "@/lib/tax-engine/acquisition-replacement-reduction";
 import type { FormState } from "./form-state";
 
 // 폼 상태·초기값은 `form-state.ts` — 기존 import 경로 유지를 위해 재수출한다.
@@ -165,6 +166,14 @@ export function rentalUnitKindChoices(form: Pick<FormState, "propertyType" | "ac
 /** 저장값이 지금 물건·경로에 맞지 않으면 미선택("")으로 읽는다 — 화면·④·⑧ 단일 해석 */
 export function resolveRentalUnitKind(form: Pick<FormState, "propertyType" | "acquisitionCause" | "rentalUnitKind">): "" | RentalUnitKind {
   return form.rentalUnitKind && rentalUnitKindChoices(form).includes(form.rentalUnitKind) ? form.rentalUnitKind : "";
+}
+
+/**
+ * 토지수용 등 대체취득 감면(지특법 §73) 카드가 화면에 보이는가 — 물건 4종 + 원인(엔진 `REPLACEMENT_CAUSES` 단일 소스).
+ * Step5(⑤)·④(body)·⑧(validate)이 같은 술어를 쓴다(3중 패턴). 개인·법인 모두(문언 제한 없음).
+ */
+export function isReplacementReductionVisible(form: Pick<FormState, "propertyType" | "acquisitionCause">): boolean {
+  return ["housing", "land", "land_farmland", "building"].includes(form.propertyType) && REPLACEMENT_CAUSES.includes(form.acquisitionCause);
 }
 
 export const STEPS = [

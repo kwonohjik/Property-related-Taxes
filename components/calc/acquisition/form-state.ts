@@ -8,6 +8,10 @@ import type { DeemedAssetBucketRow } from "./shared";
 import type { AcquiredHouseExclusionCode } from "@/lib/tax-engine/acquisition-surcharge/acquired-house-exclusion";
 import type { RentalRegistrationType } from "@/lib/tax-engine/types/acquisition-rental.types";
 import type { RentalUnitKind } from "@/lib/tax-engine/types/acquisition-rental.types";
+import type { ReplacementBasisKind } from "@/lib/tax-engine/types/acquisition-replacement.types";
+import type { ReplacementPath } from "@/lib/tax-engine/types/acquisition-replacement.types";
+import type { ReplacementRegion } from "@/lib/tax-engine/types/acquisition-replacement.types";
+import type { ReplacementStartKind } from "@/lib/tax-engine/types/acquisition-replacement.types";
 // ============================================================
 // 보유 주택 정보 (주택 현황 Step에서 배열로 관리)
 // ============================================================
@@ -267,6 +271,39 @@ export interface FormState {
   /** §177의2 — 1년 이내 동일 소유자·연접 부동산 취득세 합계(원). 미입력 ""과 없음 "0"을 구분 */
   minTaxSameOwnerPriorTax: string;
 
+  // ─── 토지수용 등 대체취득 감면(지특법 §73) — 칸 가시성은 `replacementFieldFlags`(lib/calc) · 카드 노출은 `isReplacementReductionVisible`(shared.ts) ───
+  /** 카드 토글 — 켜지 않으면 후보를 만들지 않는다 */
+  isReplacementReduction: boolean;
+  /** §73① 대체취득 / §73③ 환매권 행사 매수 — 미선택 "" */
+  replacementPath: "" | ReplacementPath;
+  /** 기간의 시기 종류 — 미선택 "" */
+  replacementStartKind: "" | ReplacementStartKind;
+  /** 사업인정고시일 또는 그 전 협의매수 계약일(YYYY-MM-DD) */
+  replacementStartDate: string;
+  /** 보상금 합계(원) — 미입력 ""과 "0"을 구분 */
+  replacementCompensationTotal: string;
+  /** 이미 다른 대체취득에 충당한 보상금(원) — 미입력 ""과 없음 "0"을 구분 */
+  replacementCompensationUsed: string;
+  /** 「보상금을 마지막으로 받은 날」과 괄호 예외 3종 — 실값 기본 last_payment */
+  replacementBasisKind: ReplacementBasisKind;
+  replacementBasisDate: string;
+  /** 매매·공매·교환: 대체 부동산 계약일 · 신축: 건축허가일 */
+  replacementContractDate: string;
+  /** 건축 중인 주택 분양(주택 매매만) */
+  replacementIsPresale: boolean;
+  replacementPresaleDate: string;
+  replacementRegion: "" | ReplacementRegion;
+  /** 연접 시·도·그 밖 지역의 지정지역 소재 — 미입력 ""과 아니오 "no"를 구분 */
+  replacementInDesignatedArea: "" | "yes" | "no";
+  /** 농지 — 자경농민 요건 충족(2년 기한) */
+  replacementIsSelfFarmer: boolean;
+  /** 종전 부동산 기준 부재부동산 소유자 — 미선택 "" */
+  replacementAbsentee: "" | "yes" | "no";
+  /** 2018.12.31. 이전 취득 — 사실상 취득가격 입증 취득 여부(미선택 "") */
+  replacementPriceProven: "" | "yes" | "no";
+  /** 2018.12.31. 이전 + 입증 아님 — 사업인정고시일 현재 종전 부동산 시가표준액(원) */
+  replacementOldStandardValue: string;
+
   // ─── [P3] 주택 수 정교화 ───
   /** 보유 주택 카드 배열 (입주권·분양권·오피스텔은 카드의 propertyType으로 입력) */
   ownedHouses: OwnedHouseInfo[];
@@ -489,6 +526,25 @@ export const INITIAL_FORM: FormState = {
   rentalLongTerm20Units: false,
   rentalInHousingTradeReportArea: "",
   minTaxSameOwnerPriorTax: "",
+
+  // 토지수용 등 대체취득 감면
+  isReplacementReduction: false,
+  replacementPath: "",
+  replacementStartKind: "",
+  replacementStartDate: "",
+  replacementCompensationTotal: "",
+  replacementCompensationUsed: "",
+  replacementBasisKind: "last_payment",
+  replacementBasisDate: "",
+  replacementContractDate: "",
+  replacementIsPresale: false,
+  replacementPresaleDate: "",
+  replacementRegion: "",
+  replacementInDesignatedArea: "",
+  replacementIsSelfFarmer: false,
+  replacementAbsentee: "",
+  replacementPriceProven: "",
+  replacementOldStandardValue: "",
 
   // P3 주택 수
   ownedHouses: [],

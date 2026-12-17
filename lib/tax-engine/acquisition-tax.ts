@@ -541,7 +541,7 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
   });
 
   // [P2-5] 자경농지 50% 감면 판정 (지특법 §6①) — R3-09 농특세 §4 10호 비과세 선행 판단.
-  const selfCultivResult = assessSelfCultivationReduction({
+  const assessSelfCultivation = (tax: number) => assessSelfCultivationReduction({
     isSelfCultivatedFarmer: input.isSelfCultivatedFarmer,
     farmingYears: input.farmingYears,
     farmlandArea: input.farmlandArea,
@@ -553,11 +553,12 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
     selfCultivationLandKind: input.selfCultivationLandKind,
     existingFarmlandArea: input.existingFarmlandArea,
     isFarmlandPromotionArea: input.isFarmlandPromotionArea,
-    acquisitionTax,
+    acquisitionTax: tax,
     propertyType: effectiveInput.propertyType,
     acquisitionCause: effectiveInput.acquisitionCause,
     acquisitionDate: timingResult.acquisitionDate,
   });
+  const selfCultivResult = assessSelfCultivation(acquisitionTax);
 
   const additionalOptions = {
     acquisitionCause: effectiveInput.acquisitionCause,
@@ -619,6 +620,7 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
     isOtherSurcharged: surchargeDecision.isSurcharged,
     firstHomeInfo: surchargeDecision.firstHomeReduction,
     selfCultivResult,
+    assessSelfCultivation,
     additional,
     ruralSpecialTax,
     totalTax,
@@ -626,7 +628,7 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
     appliedRate: finalRate,
     isAnySurcharged: surchargeDecision.isSurcharged || corpSurchargeResult.isSurcharged,
   });
-  const { reductionAmount, reductionType, bestReduction, reductionSurtax, totalTaxAfterReduction } = reduction;
+  const { reductionAmount, reductionType, bestReduction, reductionSurtax, totalTaxAfterReduction, stacked } = reduction;
   warnings.push(...reduction.warnings);
   legalBasis.push(...reduction.legalBasis);
 
@@ -640,7 +642,7 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
     input, effectiveInput, taxBaseResult, taxBase, basicRateDecision, corpSurchargeResult, surchargeDecision,
     specialRateResult, shareRateBasis, finalRate, acquisitionTax, ruralSpecialTax, additional, totalTax,
     surchargeTypeForEdu, reductionAmount, reductionType, bestReduction, totalTaxAfterReduction,
-    reductionSurtax, selfCultivationShare: bestReduction.eligibleAreaShare,
+    reductionSurtax, selfCultivationShare: bestReduction.eligibleAreaShare, stacked,
     burdened: burdenedGiftBreakdown && burdenedParts ? { breakdown: burdenedGiftBreakdown, parts: burdenedParts } : undefined,
   }));
   // V-3: 부담부증여는 유상분(§13의2①)·무상분(§13의2②)을 따로 중과 판정한다 — 분리 전 단일 판정
@@ -693,6 +695,7 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
     selfCultivationReductionDetail,
     privateRentalDetail: reduction.privateRentalDetail,
     replacementDetail: reduction.replacementDetail,
+    stackedReduction: stacked?.reduction,
 
     // 간주취득 판정 상세
     deemedDetail: deemedDetailResult,

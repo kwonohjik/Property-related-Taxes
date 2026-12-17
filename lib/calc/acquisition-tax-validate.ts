@@ -31,6 +31,8 @@ import { isSmallHouseCheckApplicable } from "@/lib/tax-engine/acquisition-first-
 import { formAcquisitionDate } from "@/lib/calc/acquisition-form-date";
 import { rentalFieldFlags } from "@/lib/calc/acquisition-rental-fields";
 import { isRentalReductionVisible } from "@/components/calc/acquisition/shared";
+import { isReplacementReductionVisible } from "@/components/calc/acquisition/shared";
+import { replacementFieldFlags } from "@/lib/calc/acquisition-replacement-fields";
 import { format } from "@/lib/tax-engine/utc-date";
 import { localTodayAsUtc } from "@/lib/tax-engine/utc-date";
 
@@ -108,6 +110,12 @@ export function validateAcquisitionCrossFields(
     if (msg) return msg;
   }
 
+  // ── step 5 (감면) — 토지수용 등 대체취득(지특법 §73): 엔진이 「…입력 필요」로 불성립 처리하는 미입력을 명시 차단 ──
+  if (step === 5 && isReplacementReductionVisible(form) && form.isReplacementReduction) {
+    const msg = validateReplacement(form);
+    if (msg) return msg;
+  }
+
   // ── step 3 (중과 분기) ──
   if (step === 3) {
     // 일시적 2주택 처분기한(시행령 §28의5)은 종전·신규 주택 지역 조합으로
@@ -158,6 +166,41 @@ function validatePrivateRental(form: FormState): string | null {
   // 「면제 경로 + 2022.1.1. 이후 취득」이면 입력을 받는다(없으면 0).
   if (f.minTaxPrior && !form.minTaxSameOwnerPriorTax.trim()) {
     return `${head} — 1년 이내 동일 소유자·연접 부동산에서 산출한 취득세 합계를 입력하세요 (없으면 0, 지방세특례제한법 §177의2①).`;
+  }
+  return null;
+}
+
+/**
+ * 토지수용 등 대체취득 필수 입력 — ⑤(Step5Replacement)·④(`replacementReductionBody`)와 같은 칸 술어(`replacementFieldFlags`).
+ * 엔진 `assessReplacementReduction`이 「…입력 필요」 사유로 처리하는 칸과 1:1 — 토글류(분양·자경농민)는 막지 않는다(꺼짐 = 해당 없음).
+ * 취득일이 2011.1.1. 전이면 엔진이 입력 검사 전에 불성립 처리하므로 막지 않는다.
+ */
+function validateReplacement(form: FormState): string | null {
+  const head = "토지수용 등 대체취득 감면(지방세특례제한법 §73)";
+  const f = replacementFieldFlags(form);
+  if (f.regime.outOfRange) return null;
+  if (!form.replacementPath) return `${head} — 대체취득인지 환매권 행사 매수인지 선택하세요.`;
+  if (!f.replacement) return null; // 환매권 — 요건을 묻지 않는다(전액 면제)
+  if (!form.replacementStartKind) return `${head} — 기간의 시기 종류(사업인정고시일 / 그 전 협의매수 계약일)를 선택하세요.`;
+  if (!form.replacementStartDate) return `${head} — ${form.replacementStartKind === "project_notice" ? "사업인정고시일" : "협의매수 계약일"}을 입력하세요.`;
+  if (!form.replacementCompensationTotal.trim()) return `${head} — 보상금 합계를 입력하세요 (지장물 보상금 제외).`;
+  if (!form.replacementCompensationUsed.trim()) return `${head} — 이미 다른 대체취득에 충당한 보상금을 입력하세요 (없으면 0).`;
+  if (parseAmount(form.replacementCompensationUsed) > parseAmount(form.replacementCompensationTotal)) {
+    return `${head} — 이미 충당한 보상금이 보상금 합계를 넘습니다. 두 금액을 확인하세요.`;
+  }
+  if (!form.replacementBasisKind) return `${head} — 보상금을 마지막으로 받은 날의 종류를 선택하세요.`;
+  if (!form.replacementBasisDate) return `${head} — 보상금을 마지막으로 받은 날(또는 해당 예외의 날)을 입력하세요.`;
+  if (!form.replacementContractDate) return `${head} — ${f.newConstruction ? "건축허가일" : "대체 부동산 계약일"}을 입력하세요.`;
+  if (f.presale && !form.replacementPresaleDate) return `${head} — 건축 중인 주택 분양계약일을 입력하세요.`;
+  if (!form.replacementRegion) return `${head} — 대체 부동산이 있는 지역을 선택하세요.`;
+  if (f.designatedAsk && !form.replacementInDesignatedArea) return `${head} — 「소득세법」 §104의2① 지정지역 소재 여부를 선택하세요.`;
+  if (!form.replacementAbsentee) return `${head} — 종전 부동산 기준 부재부동산 소유자 여부를 선택하세요.`;
+  if (f.askPriceProven && !form.replacementPriceProven) {
+    return `${head} — 2018.12.31. 이전 취득은 사실상 취득가격 입증 취득(영 §34①1호 각 목) 여부를 선택하세요.`;
+  }
+  if (f.askStandardValues) {
+    if (!form.replacementOldStandardValue.trim()) return `${head} — 사업인정고시일 현재 종전 부동산의 시가표준액을 입력하세요.`;
+    if (!(parseAmount(form.standardValue) > 0)) return `${head} — 입증 취득이 아니면 새로 취득한 부동산의 시가표준액이 필요합니다 (1단계 물건 상세).`;
   }
   return null;
 }

@@ -72,3 +72,22 @@ export interface ReplacementDetail {
   ineligibleReasons: string[];
   legalBasis: string[];
 }
+
+/**
+ * §73 면제와 함께 적용된 다른 감면 1건 — 지방세특례제한법 §180 단서(2011.1.1. 이후 현행 모두 §73은 다른 특례와 함께 적용)
+ * §73로 먼저 면제하고 남은 초과액 세액에 거는 순차 적용(사용자 결정 2026-12-17 · 해석례 없음 — 확인 필요).
+ * 최상위 `reductionAmount`·감면 부가세 3종은 §73분과 이 감면분의 합계다.
+ */
+export interface StackedReduction {
+  type: "first_home" | "self_cultivation" | "birth_childcare" | "jeonse_fraud" | "private_rental";
+  label: string;
+  legalBasis: string;
+  /** 남은 초과액 세액에 대한 취득세 감면세액 */
+  amount: number;
+  /** §73 면제 뒤 남은 초과액 세액(이 감면의 산출세액) */
+  remainingTax: number;
+  formula?: string;
+  localEducationTaxReduction: number;
+  ruralSpecialTaxReduction: number;
+  ruralSpecialTaxOnReduction: number;
+}

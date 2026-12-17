@@ -462,6 +462,16 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // §180 본문(큰 1건)·단서(§73은 다른 특례와 모두 적용) — 2023.12.29. 개정본 시행 이후 현행. KoreanLaw MCP 본문 실독 2026-12-17
+    id: "LOCAL_SPECIAL.DUPLICATE_EXCLUSION_180",
+    citation: "지방세특례제한법 §180",
+    keywords: [
+      "감면되는 세액이 큰 것 하나만을 적용한다",
+      "제66조제1항, 제73조, 제74조의2제1항, 제92조 및 제92조의2와 다른 지방세 특례 규정이 함께 적용되는 경우에는 해당 특례 규정을 모두 적용하되",
+    ],
+    keywordMode: "ALL",
+  },
+  {
     id: "LOCAL_SPECIAL.REPLACEMENT_73_MIN_TAX_EXCLUDED",
     citation: "지방세특례제한법 §177의2",
     keywords: ["제66조, 제73조, 제74조의2제1항"],

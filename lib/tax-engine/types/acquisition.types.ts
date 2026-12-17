@@ -27,6 +27,7 @@ import type { DeemedProviso } from "../acquisition-deemed-proviso";
 import type { FirstHomeRegime } from "../acquisition-first-home-era";
 import type { PrivateRentalDetail, RentalReductionInput } from "./acquisition-rental.types";
 import type { ReplacementDetail } from "./acquisition-replacement.types";
+import type { StackedReduction } from "./acquisition-replacement.types";
 import type { ReplacementReductionInput } from "./acquisition-replacement.types";
 
 /**
@@ -758,6 +759,8 @@ export interface AcquisitionTaxResult {
   privateRentalDetail?: PrivateRentalDetail;
   /** 토지수용 대체취득 감면(지특법 §73) 판정 — 토글을 켠 경우만 */
   replacementDetail?: ReplacementDetail;
+  /** §73 면제와 함께 적용된 다른 감면 1건(지특법 §180 단서) — 있으면 `reductionAmount`·감면 부가세는 §73분과의 합계 */
+  stackedReduction?: StackedReduction;
 
   // ─── [P1] 중과 판정 상세 (결과 화면 표시용) ───
   /**

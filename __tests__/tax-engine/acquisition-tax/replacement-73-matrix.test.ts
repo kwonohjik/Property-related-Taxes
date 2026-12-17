@@ -199,15 +199,19 @@ describe("#16 2011.1.1. 전 취득", () => {
   });
 });
 
-describe("#17 §180 중복배제 — 감면세액 큰 1건", () => {
-  it("생애최초(2백만원 한도)와 대체취득 중 큰 쪽 1건만", () => {
+describe("#17 §180 단서 — §73은 다른 감면과 함께 적용(순차 · 상세는 replacement-73-stack.test.ts)", () => {
+  it("3억 생애최초 + 대체취득 — §73 먼저, 남은 초과액 세액에 생애최초 (큰 1건이 아니다)", () => {
+    // 본세 3,000,000 · 보상금 1억 → 초과액 2억 × 1% = 2,000,000 → §73 1,000,000 + 남은 2,000,000(≤200만) 생애최초 면제
     const a = replBuy(300_000_000, 100_000_000, D, { isFirstHome: true });
+    expect(a.replacementDetail?.amount).toBe(1_000_000);
+    expect(a.stackedReduction).toMatchObject({ type: "first_home", amount: 2_000_000, remainingTax: 2_000_000 });
+    expect(a.reductionAmount).toBe(3_000_000);
+    expect(a.reductionType).toBe("replacement");
+    // 보상금 2.9억 → 초과액 1천만 → 남은 100,000 → §73 2,900,000 + 생애최초 100,000(남은 세액까지)
     const b = replBuy(300_000_000, 290_000_000, D, { isFirstHome: true });
-    const only = replBuy(300_000_000, 100_000_000, D);
-    const firstOnly = replBuy(300_000_000, 100_000_000, D, { isReplacementReduction: false, isFirstHome: true });
-    expect(a.reductionAmount).toBe(Math.max(only.reductionAmount, firstOnly.reductionAmount));
-    expect(b.reductionAmount).toBe(Math.max(replBuy(300_000_000, 290_000_000, D).reductionAmount, firstOnly.reductionAmount));
-    expect(a.reductionType).toBe(firstOnly.reductionAmount > only.reductionAmount ? "first_home" : "replacement");
+    expect(b.replacementDetail?.amount).toBe(2_900_000);
+    expect(b.stackedReduction?.amount).toBe(100_000);
+    expect(b.reductionAmount).toBe(3_000_000);
   });
   it("토글 꺼짐 → 후보·detail 없음", () => {
     const r = replBuy(500_000_000, 300_000_000, D, { isReplacementReduction: false });

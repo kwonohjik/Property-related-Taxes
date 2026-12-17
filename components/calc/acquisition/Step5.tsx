@@ -14,11 +14,13 @@ import { ACQUISITION } from "@/lib/tax-engine/legal-codes";
 import { SELF_CULTIVATION_LAND_KIND_LABEL } from "@/lib/tax-engine/acquisition-self-cultivation-reduction";
 import { Step5BirthJeonse } from "./Step5BirthJeonse";
 import { Step5RentalBusiness } from "./Step5RentalBusiness";
+import { Step5Replacement } from "./Step5Replacement";
 import {
   infoBannerCls,
   warnBannerCls,
   isSelfCultivationVisible,
   isRentalReductionVisible,
+  isReplacementReductionVisible,
   resolveSelfCultivationLandKind,
   type FormState,
 } from "./shared";
@@ -174,6 +176,9 @@ export function Step5({
 
       {/* 민간임대사업자(§31·§31의3) — 공동주택·오피스텔·임대형기숙사 신축/분양, 건축할 토지 */}
       {isRentalReductionVisible(form) && <Step5RentalBusiness form={form} set={set} />}
+
+      {/* 토지수용 등 대체취득(§73) — 주택·토지·농지·건물 + 매매·신축·공매경매·교환 */}
+      {isReplacementReductionVisible(form) && <Step5Replacement form={form} set={set} />}
 
       {/* 자경농지 50% 감면 — 농지(논·밭·과수원·목장용지) 또는 농지 조성용 임야 */}
       {isSelfCultivationVisible(form) && (
