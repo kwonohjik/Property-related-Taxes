@@ -9,7 +9,9 @@
  *  · 바닥면적: 허가·사용승인 미이행이 아니면 필수(엔진이 읽는다). 0·빈칸은 «적법한 0»이 아니다(한도 0이면 전부 초과가 된다).
  *  · 용도지역: 바닥면적이 있고 **최소 배율(3배)로도 한도를 넘을 수 있는데** 표(§101②)에 없는 용도지역(미선택·세분 전 `residential`)이면 필수 — 추정 배율 금지.
  *    최소 배율로도 한도 안이면 용도지역을 읽지 않는다(기존 입력 보호).
- *  · 허가·사용승인 미이행이 켜져 있으면 엔진이 바닥면적·배율을 읽지 않으므로 둘 다 묻지 않는다(읽히지 않는 필수 입력 = 막다른 길 방지).
+ *  · 상가 건물 시가표준액(§101①2호 나목): 바닥면적이 있고 상가 부수토지가 상가 몫 바닥면적을 넘으면 필수(나목 미달이면 기준면적이 바닥면적까지라 결과가 갈린다).
+ *    순서: 바닥면적 → 시가표준액 → 용도지역(나목 미달이면 용도지역을 읽지 않는다).
+ *  · 허가·사용승인 미이행이 켜져 있으면 엔진이 바닥면적·배율·시가표준액을 읽지 않으므로 묻지 않는다(읽히지 않는 필수 입력 = 막다른 길 방지).
  *
  * OH-17(비과세·12억 이하·주거 > 비주거) · 1동도 엔진이 이 값을 읽는다(PR-A3 · 계획서 Q-C ⓐ) — 비과세 한도 밖 상가 토지분 중 기준면적도 넘는 몫이 비사업용이다.
  *    OH-17 · 1구는 위 «1구로 건물 전체를 주택으로 보는 경우»라 묻지 않는다(클라이언트는 OH-17을 몰라도 1구 여부로 같은 결론이다).
@@ -40,7 +42,11 @@ export const MIXED_COMMERCIAL_BASE_REQUIRED_DETAIL =
 export const MIXED_COMMERCIAL_ZONE_REQUIRED_DETAIL =
   "용도지역을 세분해 선택하세요 — 상가 부수토지가 건물 바닥면적의 최소 배율(3배)을 넘을 수 있어 용도지역별 배율(전용주거 5·준주거·상업 3·일반주거·공업 4·녹지 7·도시지역 외 7배, 「지방세법 시행령」 §101②)이 비사업용 토지 판정을 가릅니다.";
 
+export const MIXED_COMMERCIAL_STD_REQUIRED_DETAIL =
+  "상가 부분 건물의 시가표준액(원)을 입력하세요 — 상가 건물 시가표준액이 상가 부수토지 시가표준액(양도시 개별공시지가 × 면적)의 100분의 2에 미달하면 바닥면적을 넘는 상가 부수토지가 비사업용 토지입니다(「지방세법 시행령」 §101①2호 나목). 재산세 과세기준일(6월 1일) 현재 지방자치단체가 정한 건물 시가표준액이며, 국세청 상가건물 기준시가와 다른 값입니다.";
+
 export const MIXED_COMMERCIAL_BASE_REQUIRED_MESSAGE = `겸용주택: ${MIXED_COMMERCIAL_BASE_REQUIRED_DETAIL}`;
+export const MIXED_COMMERCIAL_STD_REQUIRED_MESSAGE = `겸용주택: ${MIXED_COMMERCIAL_STD_REQUIRED_DETAIL}`;
 export const MIXED_COMMERCIAL_ZONE_REQUIRED_MESSAGE = `겸용주택: ${MIXED_COMMERCIAL_ZONE_REQUIRED_DETAIL}`;
 
 const MIN_MULTIPLIER = Math.min(...Object.values(LOCAL_TAX_ZONE_AREA_MULTIPLIER));
@@ -105,6 +111,22 @@ export function mixedCommercialSiteJudged(a: MixedCommercialSiteSource): boolean
   return derivedOf(a).commercialLandArea > 0 && !isNblWholeBuildingByUnit(a);
 }
 
+/**
+ * 나목(100분의 2)이 판정을 가를 수 있는가 — 판정 경로 · 허가 미이행 아님 · 바닥면적 있음 · **상가 부수토지 > 상가 몫 바닥면적**
+ * (바닥면적 이하이면 미달이어도 기준면적 안이라 결과가 같다). ⑤ 칸 노출·④ 전송·필수 판정이 이 술어를 쓴다(PR-A4b · 계획서 §4-4).
+ */
+export function mixedCommercialStdPriceMatters(a: MixedCommercialSiteSource): boolean {
+  if (!mixedCommercialSiteJudged(a) || a.commercialUnapprovedBuilding === true) return false;
+  const base = baseAreaOf(a);
+  if (base === undefined) return false;
+  return isAreaOver(derivedOf(a).commercialLandArea, allocatedCommercialBaseArea(a, base));
+}
+
+/** 판정에 상가 건물 시가표준액이 필요한데 없다(양수만 유효 — 0은 «적법한 0»이 아니다). */
+export function isMixedCommercialStdPriceRequired(a: MixedCommercialSiteSource): boolean {
+  return mixedCommercialStdPriceMatters(a) && !(a.commercialBuildingLocalStdPrice !== undefined && a.commercialBuildingLocalStdPrice > 0);
+}
+
 /** 판정에 바닥면적이 필요한데 없다 — 허가·사용승인 미이행이면 읽지 않는다. */
 export function isMixedCommercialBaseAreaRequired(a: MixedCommercialSiteSource): boolean {
   return mixedCommercialSiteJudged(a) && a.commercialUnapprovedBuilding !== true && baseAreaOf(a) === undefined;
@@ -132,6 +154,7 @@ export function isMixedCommercialZoneRequired(a: MixedCommercialSiteSource): boo
   if (!mixedCommercialSiteJudged(a) || a.commercialUnapprovedBuilding === true) return false;
   const base = baseAreaOf(a);
   if (base === undefined) return false; // 바닥면적이 먼저
+  if (isMixedCommercialStdPriceRequired(a)) return false; // 시가표준액이 먼저(미달이면 용도지역을 읽지 않는다)
   const commercialLand = derivedOf(a).commercialLandArea;
   if (isAreaAtMost(commercialLand, areaTimes(allocatedCommercialBaseArea(a, base), MIN_MULTIPLIER))) return false;
   if (judgeMixedCommercialStdPrice(a, commercialLand)?.below) return false; // 나목 미달 — 배율을 읽지 않는다
@@ -141,5 +164,6 @@ export function isMixedCommercialZoneRequired(a: MixedCommercialSiteSource): boo
 /** 엔진 진입 가드 — ⑧·⑫가 먼저 막으므로 API 직접·내부 호출 방어용이다(미제공을 «판정 생략»으로 두고 계산하지 않는다 — 자동 안분 fallback 금지). */
 export function assertMixedCommercialSiteInputs(a: MixedCommercialSiteSource): void {
   if (isMixedCommercialBaseAreaRequired(a)) throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, MIXED_COMMERCIAL_BASE_REQUIRED_MESSAGE);
+  if (isMixedCommercialStdPriceRequired(a)) throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, MIXED_COMMERCIAL_STD_REQUIRED_MESSAGE);
   if (isMixedCommercialZoneRequired(a)) throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, MIXED_COMMERCIAL_ZONE_REQUIRED_MESSAGE);
 }

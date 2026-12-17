@@ -2,6 +2,7 @@
 
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
+import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import {
   ReferenceSiteLinks,
@@ -14,6 +15,7 @@ import {
   mixedCommercialSiteJudgedOfAsset,
   mixedCommercialSitePreviewOfAsset,
 } from "@/lib/calc/mixed-commercial-site-facts";
+import { mixedCommercialStdPriceMattersOfAsset } from "@/lib/calc/mixed-commercial-site-facts";
 import { mixedBuildingUnitMattersOfAsset } from "@/lib/calc/mixed-building-unit-facts";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 
@@ -50,6 +52,9 @@ export function MixedUseCommercialSiteInputs({
       ? { ...patch, mixedBuildingUnit: undefined }
       : patch;
   const preview = mixedCommercialSitePreviewOfAsset(asset);
+  // §101①2호 나목 — 상가 부수토지가 상가 몫 바닥면적을 넘을 때만 묻는다(④·⑧과 같은 술어).
+  const stdMatters = mixedCommercialStdPriceMattersOfAsset(asset, transferDate);
+  const stdTest = stdMatters ? preview?.stdPriceTest : undefined;
 
   return (
     <div data-testid="mixed-commercial-site">
@@ -74,7 +79,9 @@ export function MixedUseCommercialSiteInputs({
         </div>
         <p className="text-caption text-rose-700 dark:text-rose-400">
           상가 부수토지는 <strong>건물 바닥면적</strong> × 용도지역별 배율
-          이내만 사업용 토지이고, 넘는 부분은 비사업용 토지(+10%p)입니다. 1구의
+          이내만 사업용 토지이고, 넘는 부분은 비사업용 토지(+10%p)입니다. 상가
+          건물 시가표준액이 토지 시가표준액의 100분의 2에 못 미치면 배율 없이
+          바닥면적까지만 사업용입니다. 1구의
           건물로 건물 전체를 주택으로 보는 경우에는 이 판정에 쓰이지 않습니다.
           1세대1주택 비과세로 건물 전체를 주택으로 보더라도 1동의 건물이면
           비과세 한도를 넘는 상가 토지분에 이 판정을 씁니다.
@@ -119,6 +126,25 @@ export function MixedUseCommercialSiteInputs({
               sites={[REFERENCE_SITES.landUsePlan]}
             />
 
+            {stdMatters && (
+              <FieldCard
+                label="상가 부분 건물 시가표준액 (원)"
+                field="mixedCommercialLocalStdPrice"
+                hint="재산세 과세기준일(6월 1일) 현재 지방자치단체가 정한 상가 부분 건물 시가표준액입니다(위택스 조회·재산세 고지서). 국세청 기준시가와 다릅니다. 상가 부수토지 시가표준액의 100분의 2에 못 미치면 바닥면적 밖 토지는 비사업용입니다."
+                stacked
+              >
+                <CurrencyInput
+                  label="상가 부분 건물 시가표준액"
+                  hideLabel
+                  hideUnit
+                  value={asset.mixedCommercialLocalStdPrice ?? ""}
+                  onChange={(v) => onChange(patchWithUnitReset({ mixedCommercialLocalStdPrice: v }))}
+                  placeholder="재산세 과세기준일 현재 시가표준액"
+                  data-testid="mixed-commercial-local-std-price"
+                />
+              </FieldCard>
+            )}
+
             {preview && (
               <div
                 className="rounded bg-rose-100/60 border border-rose-200 px-3 py-2 text-xs text-rose-800 space-y-0.5 dark:text-rose-200 dark:bg-rose-900/40"
@@ -131,6 +157,22 @@ export function MixedUseCommercialSiteInputs({
                   </span>{" "}
                   (건물 전체 바닥면적 × 상가 연면적이 전체 연면적에서 차지하는 비율)
                 </p>
+                {stdTest && (
+                  <p data-testid="mixed-commercial-std-test">
+                    상가 건물 시가표준액{" "}
+                    <span className="font-semibold tabular-nums">
+                      {stdTest.buildingStdPrice.toLocaleString("ko-KR")}원
+                    </span>{" "}
+                    · 상가 부수토지 시가표준액{" "}
+                    <span className="font-semibold tabular-nums">
+                      {stdTest.landStdPrice.toLocaleString("ko-KR")}원
+                    </span>{" "}
+                    의 100분의 2 →{" "}
+                    <span className="font-semibold">
+                      {stdTest.below ? "미달 (배율 없이 바닥면적까지만 사업용)" : "미달 아님"}
+                    </span>
+                  </p>
+                )}
                 {preview.multiplier === undefined ? (
                   <p>
                     용도지역을 아래 ‘부수토지 배율 지역’에서 선택하면 인정
@@ -141,7 +183,7 @@ export function MixedUseCommercialSiteInputs({
                     <p>
                       인정 한도: 상가 몫 바닥면적{" "}
                       {preview.allocatedBaseArea.toFixed(2)}㎡ ×{" "}
-                      {preview.multiplier}배 ={" "}
+                      {stdTest?.below ? "1 (시가표준액 100분의 2 미달)" : `${preview.multiplier}배`} ={" "}
                       <span className="font-semibold tabular-nums">
                         {preview.allowedLandArea!.toFixed(2)} ㎡
                       </span>{" "}

@@ -31,6 +31,7 @@ export const MIXED_SHARE_OBJECT_FIELDS = [
   "mixedBuildingUnit",
   "mixedCommercialBaseArea",
   "mixedCommercialUnapproved",
+  "mixedCommercialLocalStdPrice",
   "mixedZoneType",
 ] as const satisfies readonly (keyof AssetForm)[];
 

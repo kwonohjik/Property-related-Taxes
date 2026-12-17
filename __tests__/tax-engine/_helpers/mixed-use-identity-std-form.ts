@@ -62,6 +62,9 @@ export function withIdentityHousingBuildingStdForm<A extends AssetForm>(asset: A
   // 「상가 건축물 바닥면적」 미입력 시드는 판정 무영향 값(전체 토지 ÷ 3 이상 — 최소 배율로도 한도 안)으로 채운다 — 엔진 shim과 같은 값(`filled`가 이미 같은 식으로 채웠다).
   const filledBase = (filled as unknown as { commercialBuildingBaseArea?: number }).commercialBuildingBaseArea;
   if (!(parseFloat(asset.mixedCommercialBaseArea ?? "") > 0) && asset.mixedCommercialUnapproved !== true && filledBase) patch.mixedCommercialBaseArea = String(filledBase);
+  // 「상가 건물 시가표준액」(§101①2호 나목) — 엔진 shim이 «미달 아님» 값을 채웠으면 폼에도 같은 값을 둔다.
+  const filledStd = (filled as unknown as { commercialBuildingLocalStdPrice?: number }).commercialBuildingLocalStdPrice;
+  if (!(parseFloat(asset.mixedCommercialLocalStdPrice ?? "") > 0) && filledStd) patch.mixedCommercialLocalStdPrice = String(filledStd);
   return { ...asset, ...patch };
 }
 

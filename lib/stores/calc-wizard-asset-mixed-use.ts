@@ -60,6 +60,7 @@ export const MIXED_USE_DEFAULTS: Pick<
   | "mixedBuildingUnit"
   | "mixedCommercialBaseArea"
   | "mixedCommercialUnapproved"
+  | "mixedCommercialLocalStdPrice"
   | "mixedZoneType"
   | "mixedHousingInheritedValueOverride"
   | "mixedCommercialInheritedValueOverride"
@@ -108,6 +109,7 @@ export const MIXED_USE_DEFAULTS: Pick<
   mixedBuildingUnit: undefined,
   mixedCommercialBaseArea: "",
   mixedCommercialUnapproved: false,
+  mixedCommercialLocalStdPrice: "",
   /**
    * 부수토지 배율 판정 용도지역 (영 §168의12·§154⑦) — `""`는 **미선택**이다 (2026-09-06 · UI 리뷰).
    *
@@ -209,6 +211,8 @@ export function migrateMixedUseFields(a: Record<string, unknown>): void {
   // 상가 부수토지 판정(시행령 §101①2호) — 부재 = 미입력 · 미이행 아님. 구 이력은 재계산 시 ⑧이 바닥면적을 묻는다.
   if (!a.mixedCommercialBaseArea) a.mixedCommercialBaseArea = "";
   if (a.mixedCommercialUnapproved === undefined) a.mixedCommercialUnapproved = false;
+  // §101①2호 나목 — 부재 = 미입력. 구 이력은 재계산 시 ⑧이 필요할 때 묻는다.
+  if (!a.mixedCommercialLocalStdPrice) a.mixedCommercialLocalStdPrice = "";
 
   // 상속 취득 겸용주택 — §163⑨ 취득가액 직접 산정 (신규 — 엔진 정합)
   if (!a.mixedHousingInheritedValueOverride) a.mixedHousingInheritedValueOverride = "";

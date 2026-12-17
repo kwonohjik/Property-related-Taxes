@@ -7,8 +7,10 @@
 import { z } from "zod";
 import {
   isMixedCommercialBaseAreaRequired,
+  isMixedCommercialStdPriceRequired,
   isMixedCommercialZoneRequired,
   MIXED_COMMERCIAL_BASE_REQUIRED_MESSAGE,
+  MIXED_COMMERCIAL_STD_REQUIRED_MESSAGE,
   MIXED_COMMERCIAL_ZONE_REQUIRED_MESSAGE,
   type MixedCommercialSiteSource,
 } from "@/lib/tax-engine/mixed-use-commercial-site-required";
@@ -21,6 +23,7 @@ export function refineMixedCommercialSiteInputs(
     if (!m) return;
     const a = m as MixedCommercialSiteSource;
     if (isMixedCommercialBaseAreaRequired(a)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [...path, "commercialBuildingBaseArea"], message: MIXED_COMMERCIAL_BASE_REQUIRED_MESSAGE });
+    else if (isMixedCommercialStdPriceRequired(a)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [...path, "commercialBuildingLocalStdPrice"], message: MIXED_COMMERCIAL_STD_REQUIRED_MESSAGE });
     else if (isMixedCommercialZoneRequired(a)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [...path, "zoneType"], message: MIXED_COMMERCIAL_ZONE_REQUIRED_MESSAGE });
   };
   if (data.propertyType === "mixed-use-house") check(data.mixedUse, ["mixedUse"]);

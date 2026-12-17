@@ -98,10 +98,21 @@ export function MixedUseNblSection({ nb, landTransferGain, nonBusinessTransferRa
                 value={fmtSqm(site.allocatedBaseArea)}
                 formula={`건물 전체 바닥면적 ${fmtPlain(site.buildingBaseArea)}㎡ × 상가(주택 외) 연면적이 전체 연면적에서 차지하는 비율 — 복합용도 건축물의 안분(「소득세법 시행령」 제168조의11 제6항 제1호). 이 안분을 직접 다룬 해석례는 확인하지 못했습니다(확인 필요)`}
               />
+              {site.stdPriceTest && (
+                <Row
+                  label="상가 건물과 토지 시가표준액(100분의 2) 비교"
+                  value={site.stdPriceTest.below ? "미달" : "미달 아님"}
+                  formula={`상가 건물 시가표준액 ${fmtPlain(site.stdPriceTest.buildingStdPrice)}과 상가 부수토지 시가표준액(양도시 개별공시지가 × 상가 부수토지 면적) ${fmtPlain(site.stdPriceTest.landStdPrice)}의 100분의 2를 비교 — ${site.stdPriceTest.below ? "미달이라 바닥면적을 넘는 상가 부수토지는 별도합산과세대상이 아닙니다" : "미달이 아니라 용도지역별 배율을 적용합니다"}(「지방세법 시행령」 제101조 제1항 제2호 나목). 겸용 건물에서 상가 부분끼리 비교한 방식을 직접 다룬 해석례는 확인하지 못했습니다(확인 필요)`}
+                />
+              )}
               <Row
-                label={`상가 부수토지 인정 기준면적 (적용 배율 ${site.multiplier}배)`}
+                label={site.stdPriceTest?.below ? "상가 부수토지 인정 기준면적 (배율 없이 바닥면적까지)" : `상가 부수토지 인정 기준면적 (적용 배율 ${site.multiplier}배)`}
                 value={fmtSqm(site.allowedLandArea)}
-                formula={`상가 몫 바닥면적 ${fmtPlain(site.allocatedBaseArea)}㎡ × 용도지역별 적용배율 ${site.multiplier}배 (「지방세법 시행령」 제101조 제1항 제2호·제2항)`}
+                formula={
+                  site.stdPriceTest?.below
+                    ? `상가 몫 바닥면적 ${fmtPlain(site.allocatedBaseArea)}㎡ — 시가표준액 100분의 2 미달이라 배율을 곱하지 않습니다(「지방세법 시행령」 제101조 제1항 제2호 나목)`
+                    : `상가 몫 바닥면적 ${fmtPlain(site.allocatedBaseArea)}㎡ × 용도지역별 적용배율 ${site.multiplier}배 (「지방세법 시행령」 제101조 제1항 제2호·제2항)`
+                }
               />
               <Row
                 label="상가 부수토지 기준면적 초과 면적"

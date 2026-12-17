@@ -23,6 +23,10 @@ import {
 } from "@/lib/tax-engine/mixed-use-housing-std";
 import { calcMixedUseTransferTax } from "@/lib/tax-engine/transfer-tax-mixed-use";
 import type { MixedUseAssetInput } from "@/lib/tax-engine/types/transfer-mixed-use.types";
+import { isMixedCommercialStdPriceRequired } from "@/lib/tax-engine/mixed-use-commercial-site-required";
+
+/** 「지방세법 시행령」 §101①2호 나목 «미달 아님» shim 값 — 50 × 1조 원은 어떤 시드의 상가 부수토지 시가표준액보다 크다. */
+export const NOT_BELOW_LOCAL_STD_PRICE = 1_000_000_000_000;
 
 type Std = { housingPrice?: number; landPricePerSqm: number; housingBuildingPrice?: number; landPricePerSqmAtBuildingAcq?: number };
 
@@ -101,11 +105,16 @@ export function withIdentityHousingBuildingStd<T extends object>(asset: T, over?
   //   (상가 몫 바닥면적 = F × 비주거 ÷ 연면적 ≥ 상가 토지 ÷ 3 ⇐ F ≥ 전체 토지 ÷ 3). 기존 시드의 기대값을 바꾸지 않는다.
   // ⚠️ 필수 가드(엔진·⑧·⑫) 자체를 검증하는 테스트는 이 헬퍼를 거치면 안 된다 — `mixed-use-commercial-site-required.anchor`는 엔진을 직접 부른다.
   //   상가 토지분 override(`commercialLandAreaOverride`)가 있으면 그 값 기준이다 — F ≥ 상가 토지 × (연면적 ÷ 비주거) ÷ 3.
+  // PR-A4b — 바닥면적 shim은 **배율 1**로도 한도 안이 되게 채운다(상가 몫 바닥면적 ≥ 상가 토지) — 그래야 나목(시가표준액 100분의 2)도 결과를 가를 수 없어 묻지 않는다.
   const base =
     a.commercialBuildingBaseArea === undefined && a.commercialUnapprovedBuilding !== true && (a.totalLandArea ?? 0) > 0 && (a.nonResidentialFloorArea ?? 0) > 0
-      ? { commercialBuildingBaseArea: Math.ceil((derived.commercialLandArea * (a.residentialFloorArea + a.nonResidentialFloorArea)) / a.nonResidentialFloorArea / 3) + 1 }
+      ? { commercialBuildingBaseArea: Math.ceil((derived.commercialLandArea * (a.residentialFloorArea + a.nonResidentialFloorArea)) / a.nonResidentialFloorArea) + 1 }
       : {};
-  return { ...asset, ...unit, ...base, transferStandardPrice: t, acquisitionStandardPrice: q } as T;
+  // 「상가 건물 시가표준액」(§101①2호 나목) — 바닥면적을 직접 준 시드가 나목 판정 경로에 들면 **미달 아님**(판정 무영향 — 배율 판정 그대로)으로 채운다.
+  //   ⚠️ 나목·필수 가드 자체를 검증하는 테스트는 이 헬퍼를 거치지 않거나 값을 직접 준다(`mixed-use-commercial-site-2pct.anchor`).
+  const withBase = { ...asset, ...unit, ...base, transferStandardPrice: t, acquisitionStandardPrice: q } as unknown as MixedUseAssetInput;
+  const std = isMixedCommercialStdPriceRequired(withBase) ? { commercialBuildingLocalStdPrice: NOT_BELOW_LOCAL_STD_PRICE } : {};
+  return { ...withBase, ...std } as T;
 }
 
 /** `calcMixedUseTransferTax` — 나목이 없으면 항등 나목을 채워 호출한다. */

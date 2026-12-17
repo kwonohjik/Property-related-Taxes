@@ -16,6 +16,8 @@ import { MIXED_BUILDING_UNIT_REQUIRED_DETAIL, MIXED_UNIT_GU_EXTENSION_DETAIL } f
 import { mixedBuildingUnitRequiredOfAsset, mixedUnitGuHasWholeExcessOfAsset } from "./mixed-building-unit-facts";
 import { mixedCommercialBaseRequiredOfAsset, mixedCommercialZoneRequiredOfAsset } from "./mixed-commercial-site-facts";
 import { MIXED_COMMERCIAL_BASE_REQUIRED_DETAIL, MIXED_COMMERCIAL_ZONE_REQUIRED_DETAIL } from "@/lib/tax-engine/mixed-use-commercial-site-required";
+import { MIXED_COMMERCIAL_STD_REQUIRED_DETAIL } from "@/lib/tax-engine/mixed-use-commercial-site-required";
+import { mixedCommercialStdRequiredOfAsset } from "./mixed-commercial-site-facts";
 import { mixedUseExtensionActive } from "./house-footprint-extension";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { APPURTENANT_ZONE_OPTIONS } from "@/components/calc/transfer/appurtenant-zone-options";
@@ -96,6 +98,10 @@ export function validateMixedUseAreas(
   // 상가 부수토지 판정의 바닥면적(시행령 §101①2호) — 건물의 구분보다 먼저(구분 질문이 바닥면적을 입력한 뒤에야 서는 경우가 있다). 판정은 엔진 leaf — ⑫·엔진 가드와 같은 함수.
   if (mixedCommercialBaseRequiredOfAsset(asset, formTransferDate)) {
     return fieldError("mixedCommercialBaseArea", `${label}: ${MIXED_COMMERCIAL_BASE_REQUIRED_DETAIL} (면적 정보)`);
+  }
+  // §101①2호 나목 — 바닥면적 다음(상가 부수토지가 상가 몫 바닥면적을 넘을 때만). 판정은 같은 엔진 leaf.
+  if (mixedCommercialStdRequiredOfAsset(asset, formTransferDate)) {
+    return fieldError("mixedCommercialLocalStdPrice", `${label}: ${MIXED_COMMERCIAL_STD_REQUIRED_DETAIL} (면적 정보)`);
   }
   if (mixedBuildingUnitRequiredOfAsset(asset, formTransferDate)) {
     return fieldError("mixedBuildingUnit", `${label}: ${MIXED_BUILDING_UNIT_REQUIRED_DETAIL} (면적 정보)`);
