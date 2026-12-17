@@ -74,7 +74,11 @@ describe("1000㎡ · 1동 · 비중과 — F 별 판정", () => {
   ] as const)("F=%i㎡ → 상가 몫 %i㎡ · 기준 %i㎡ · 초과 %i㎡ (q=%f) · 옮기는 양도차익 %i", (f, alloc, allowed, excess, q, carved) => {
     const r = run({ commercialBuildingBaseArea: f });
     const site = r.nonBusinessLandPart?.commercialSite;
-    expect(site).toEqual({ buildingBaseArea: f, allocatedBaseArea: alloc, landArea: 400, multiplier: 4, allowedLandArea: allowed, excessArea: excess, nonBusinessRatio: q, unapprovedBuilding: false, carvedGain: carved });
+    // 나목(PR-A4b 필수)은 시드 shim이 «미달 아님»(1조 원)으로 채운다 — 배율 판정 그대로
+    expect(site).toEqual({
+      buildingBaseArea: f, allocatedBaseArea: alloc, landArea: 400, multiplier: 4, allowedLandArea: allowed, excessArea: excess, nonBusinessRatio: q, unapprovedBuilding: false, carvedGain: carved,
+      stdPriceTest: { buildingStdPrice: 1_000_000_000_000, landStdPrice: 400_000_000, below: false },
+    });
     expect(Math.floor(L1000 * q)).toBe(carved); // 손계산
     // 상가: 옮기고 남은 토지 + 건물 — 장특 6%
     expect(r.commercialPart.nblCarvedLandGain).toBe(carved);

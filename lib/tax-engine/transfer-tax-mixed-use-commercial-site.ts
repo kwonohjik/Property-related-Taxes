@@ -121,7 +121,7 @@ export function mixedCommercialSiteNotice(echo: Omit<SiteEcho, "carvedGain">): s
     : " 양도일 현재의 건축물·용도지역 상태가 소유기간 내내 같았다고 보고 계산했습니다.";
   const open =
     " 겸용 건물의 상가 몫 바닥면적은 입력하신 건물 전체 바닥면적을 연면적 비율로 나눈 값입니다(「소득세법 시행령」 제168조의11 제6항 제1호) — 이 방식을 직접 다룬 해석례는 확인하지 못했습니다(확인 필요)." +
-    stdPriceSentence(echo.stdPriceTest);
+    stdPriceSentence(echo.stdPriceTest, echo.landArea <= echo.allocatedBaseArea);
   if (echo.oh17Dong && (echo.unapprovedBuilding || echo.excessArea > 0)) return oh17DongSiteNotice(echo, echo.oh17Dong, echo.unapprovedBuilding ? "" : open, state);
   if (echo.unapprovedBuilding) {
     return (
@@ -151,8 +151,9 @@ const won = (n: number) => n.toLocaleString("ko-KR");
  * 「지방세법 시행령」 §101①2호 나목 문장 — 입력이 없으면 «판정하지 않음», 있으면 비교 결과와 비교 대상(상가 부분끼리 — 해석례 없음, 확인 필요).
  * 미달 기준값(부속토지 시가표준액의 100분의 2)은 원 미만이 생길 수 있어 금액으로 적지 않는다(판정은 정수 비교 50 × 건물 < 토지).
  */
-function stdPriceSentence(t: SiteEcho["stdPriceTest"]): string {
-  if (!t) return " 건축물 시가표준액이 부속토지 시가표준액의 100분의 2에 미달하는 경우(같은 호 나목)는 판정하지 않았습니다.";
+function stdPriceSentence(t: SiteEcho["stdPriceTest"], withinFootprint: boolean): string {
+  // 상가 부수토지가 상가 몫 바닥면적 이하이면 미달이어도 기준면적 안이다 — 나목은 결과를 바꾸지 않아 묻지도 적지도 않는다.
+  if (!t) return withinFootprint ? "" : " 건축물 시가표준액이 부속토지 시가표준액의 100분의 2에 미달하는 경우(같은 호 나목)는 판정하지 않았습니다.";
   const compared =
     `상가 건물 시가표준액(${won(t.buildingStdPrice)}원)이 상가 부수토지 시가표준액(양도시 개별공시지가 × 면적 = ${won(t.landStdPrice)}원, 「지방세법」 제4조 제1항)의 100분의 2`;
   return (

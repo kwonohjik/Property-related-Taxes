@@ -78,7 +78,7 @@ async function calc(page: Page) {
   await page.getByRole("button", { name: "가산세", exact: true }).first().click();
   const reqP = page.waitForRequest((r) => r.url().includes("/api/calc/transfer") && r.method() === "POST");
   await page.getByRole("button", { name: "세금 계산하기" }).click();
-  return (await reqP).postDataJSON() as { mixedUse?: { commercialBuildingBaseArea?: number; commercialUnapprovedBuilding?: boolean } };
+  return (await reqP).postDataJSON() as { mixedUse?: { commercialBuildingBaseArea?: number; commercialUnapprovedBuilding?: boolean; commercialBuildingLocalStdPrice?: number } };
 }
 
 test.describe("겸용주택 상가 부수토지 비사업용 판정 — 바닥면적 입력", () => {
@@ -95,9 +95,13 @@ test.describe("겸용주택 상가 부수토지 비사업용 판정 — 바닥�
     await expect(preview).toContainText("144.00 ㎡");
     await expect(preview).toContainText("96.00");
     await expect(preview).toContainText("40.0");
+    // PR-A4b — 상가 부수토지(240㎡) > 상가 몫 바닥면적(36㎡)이라 «상가 부분 건물 시가표준액» 칸이 선다. 1억 원은 상가 부수토지 시가표준액 2.4억 원의 100분의 2(480만 원) 이상 → 배율 그대로
+    await page.getByTestId("mixed-commercial-local-std-price").fill("100000000");
+    await expect(page.getByTestId("mixed-commercial-std-test")).toContainText("미달 아님");
 
     const body = await calc(page);
     expect(body.mixedUse?.commercialBuildingBaseArea).toBe(60);
+    expect(body.mixedUse?.commercialBuildingLocalStdPrice).toBe(100_000_000);
     expect(body.mixedUse?.commercialUnapprovedBuilding).toBeUndefined();
     await expect(page.getByText("④ 비사업용토지 (부수토지 기준면적 초과)").filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 });
   });
@@ -135,7 +139,8 @@ test.describe("겸용주택 상가 부수토지 비사업용 판정 — 바닥�
     test.setTimeout(150_000);
     // 토지 1000㎡ · 정착 100㎡ · 주거 150/상가 100 → 상가 토지 400㎡ · 비과세 한도(300㎡)의 상가 몫 120㎡ → 한도 초과 비율 70%
     // 바닥면적 100㎡ → 상가 몫 40㎡ × 4배 = 160㎡ → 기준면적 초과 비율 60% → 비사업용 60%(작은 쪽)
-    await seed(page, { residentialFloorArea: "150", nonResidentialFloorArea: "100", mixedUseTotalLandArea: "1000", mixedBuildingUnit: "dong", mixedCommercialBaseArea: "100" });
+    // 상가 건물 시가표준액 1억 원 ≥ 상가 부수토지 4억 원의 100분의 2(800만 원) — 나목 미달 아님(배율 4배 그대로)
+    await seed(page, { residentialFloorArea: "150", nonResidentialFloorArea: "100", mixedUseTotalLandArea: "1000", mixedBuildingUnit: "dong", mixedCommercialBaseArea: "100", mixedCommercialLocalStdPrice: "100000000" });
     await expandAssetSection(page, 1);
     const card = page.getByTestId("mixed-commercial-site");
     await expect(card).toBeVisible();
@@ -158,5 +163,30 @@ test.describe("겸용주택 상가 부수토지 비사업용 판정 — 바닥�
     await expect(page.getByText(/④ 비사업용토지로 옮기고, 나머지 [\d,]+은 1동의 건물이라 상가 토지로 일반 과세/).filter({ visible: true }).first()).toBeVisible();
     await row.scrollIntoViewIfNeeded();
     await page.screenshot({ path: "test-results/oh17-dong-site-result.png", fullPage: false });
+  });
+
+  test("C6: 상가 건물 시가표준액이 상가 부수토지 시가표준액의 100분의 2 미달 — 기준면적이 바닥면적까지(배율 없음) · body · 결과 비교 행", async ({ page }) => {
+    test.setTimeout(150_000);
+    await seed(page, { mixedCommercialBaseArea: "60" });
+    await expandAssetSection(page, 1);
+    // 상가 부수토지 240㎡ × 1,000,000 = 240,000,000원 → 100분의 2 = 4,800,000원. 4,799,999원은 미달 → 인정 기준 = 상가 몫 36㎡ × 1 → 초과 204㎡(85%)
+    await page.getByTestId("mixed-commercial-local-std-price").fill("4799999");
+    const preview = page.getByTestId("mixed-commercial-site-preview");
+    await expect(page.getByTestId("mixed-commercial-std-test")).toContainText("미달 (배율 없이 바닥면적까지만 사업용)");
+    await expect(preview).toContainText("× 1 (시가표준액 100분의 2 미달)");
+    await expect(preview).toContainText("204.00");
+    await expect(preview).toContainText("85.0");
+
+    const resP = page.waitForResponse((r) => r.url().includes("/api/calc/transfer") && r.request().method() === "POST");
+    const body = await calc(page);
+    expect(body.mixedUse?.commercialBuildingLocalStdPrice).toBe(4_799_999);
+    const json = (await (await resP).json()) as { data: { result: { nonBusinessLandPart?: { commercialSite?: { multiplier: number; allowedLandArea: number; stdPriceTest?: { landStdPrice: number; below: boolean } } } } } };
+    expect(json.data.result.nonBusinessLandPart?.commercialSite).toMatchObject({ multiplier: 1, allowedLandArea: 36, stdPriceTest: { landStdPrice: 240_000_000, below: true } });
+
+    const row = page.getByText("상가 건물과 토지 시가표준액(100분의 2) 비교").filter({ visible: true }).first();
+    await expect(row).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("상가 부수토지 인정 기준면적 (배율 없이 바닥면적까지)").filter({ visible: true }).first()).toBeVisible();
+    await row.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: "test-results/commercial-site-2pct-result.png", fullPage: false });
   });
 });

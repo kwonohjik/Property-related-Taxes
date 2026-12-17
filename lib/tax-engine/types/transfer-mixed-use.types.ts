@@ -1077,7 +1077,7 @@ export interface MixedUseNonBusinessLandPart {
     buildingBaseArea: number;
     allocatedBaseArea: number;
     landArea: number;
-    /** §101② 적용 배율(허가·사용승인 미이행이면 0) · 인정 기준면적 = 안분 바닥면적 × 배율 */
+    /** §101② 적용 배율(허가·사용승인 미이행이면 0 · 「지방세법 시행령」 §101①2호 나목 미달이면 1) · 인정 기준면적 = 안분 바닥면적 × 배율 */
     multiplier: number;
     allowedLandArea: number;
     excessArea: number;

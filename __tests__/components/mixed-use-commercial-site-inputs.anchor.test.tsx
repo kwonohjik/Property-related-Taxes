@@ -134,3 +134,83 @@ describe("⑤ 숨은 «건물의 구분» 잔재 — 바닥면적을 입력해 �
     expect(patches.at(-1)).toStrictEqual({ mixedCommercialBaseArea: "20" });
   });
 });
+
+// ─── PR-A4b — 「지방세법 시행령」 §101①2호 나목(상가 건물 시가표준액 100분의 2) ───
+describe("PR-A4b ⑤ 상가 건물 시가표준액 칸 · 미리보기", () => {
+  // 상가 토지 160㎡ · 양도시 개별공시지가 1,000,000 → 상가 부수토지 시가표준액 160,000,000 → 100분의 2 = 3,200,000
+  const a = (over: Partial<AssetForm>) => asset({ mixedTransferLandPricePerSqm: "1000000", ...over });
+  it("상가 부수토지 > 상가 몫 바닥면적일 때만 보인다(F=60 → 24㎡ < 160㎡) · F=400(160㎡)이면 숨는다 · 허가 미이행이면 숨는다", () => {
+    expect(render1(a({ mixedCommercialBaseArea: "60" })).queryByTestId("mixed-commercial-local-std-price")).toBeTruthy();
+    cleanup();
+    expect(render1(a({ mixedCommercialBaseArea: "400" })).queryByTestId("mixed-commercial-local-std-price")).toBeNull();
+    cleanup();
+    expect(render1(a({ mixedCommercialBaseArea: "60", mixedCommercialUnapproved: true })).queryByTestId("mixed-commercial-local-std-price")).toBeNull();
+    cleanup();
+    expect(render1(a({})).queryByTestId("mixed-commercial-local-std-price")).toBeNull(); // 바닥면적이 먼저
+  });
+  it("입력은 store로 전달된다(문자열)", () => {
+    const patches: Partial<AssetForm>[] = [];
+    const { getByTestId } = render1(a({ mixedCommercialBaseArea: "60" }), (p) => patches.push(p));
+    fireEvent.change(getByTestId("mixed-commercial-local-std-price"), { target: { value: "3199999" } });
+    expect(patches.at(-1)?.mixedCommercialLocalStdPrice?.replace(/,/g, "")).toBe("3199999");
+  });
+  it("미달(3,199,999원): 미리보기가 배율 1로 — 기준 24㎡ · 초과 136㎡(85%) · 용도지역을 고르지 않아도 그린다", () => {
+    const t = render1(a({ mixedCommercialBaseArea: "60", mixedCommercialLocalStdPrice: "3199999", mixedZoneType: "" })).getByTestId("mixed-commercial-site-preview").textContent ?? "";
+    expect(t).toContain("160,000,000원");
+    expect(t).toContain("미달 (배율 없이 바닥면적까지만 사업용)");
+    expect(t).toContain("× 1 (시가표준액 100분의 2 미달)");
+    expect(t).toContain("136.00");
+    expect(t).toContain("85.0");
+  });
+  it("미달 아님(3,200,000원 — 정확히 100분의 2): 4배 미리보기 그대로", () => {
+    const t = render1(a({ mixedCommercialBaseArea: "60", mixedCommercialLocalStdPrice: "3200000" })).getByTestId("mixed-commercial-site-preview").textContent ?? "";
+    expect(t).toContain("미달 아님");
+    expect(t).toContain("× 4배");
+    expect(t).toContain("96.00 ㎡");
+  });
+});
+
+describe("PR-A4b ⑦ 결과 — 나목 비교 행 · 기준면적 행 문구", () => {
+  const nbOf = (site: NonNullable<MixedUseNonBusinessLandPart["commercialSite"]>): MixedUseNonBusinessLandPart => ({
+    excessArea: 0, appliedMultiplier: 3, transferGain: site.carvedGain, longTermDeductionRate: 0.06, longTermDeductionAmount: 0, incomeAmount: 0, additionalRate: 0.1, commercialSite: site,
+  });
+  const below: NonNullable<MixedUseNonBusinessLandPart["commercialSite"]> = {
+    buildingBaseArea: 100, allocatedBaseArea: 40, landArea: 400, multiplier: 1, allowedLandArea: 40, excessArea: 360, nonBusinessRatio: 0.9, unapprovedBuilding: false, carvedGain: 81_900_000,
+    stdPriceTest: { buildingStdPrice: 7_999_999, landStdPrice: 400_000_000, below: true },
+  };
+  it("미달: «100분의 2 비교 = 미달» 행 · 기준면적 행은 «배율 없이 바닥면적까지» · 확인 필요 · 내부 용어·나눗셈 기호 없음", () => {
+    const t = render(<MixedUseNblSection nb={nbOf(below)} landTransferGain={0} nonBusinessTransferRatio={0} commercialLandTransferGain={91_000_000} open onToggle={() => undefined} />).container.textContent ?? "";
+    expect(t).toContain("상가 건물과 토지 시가표준액(100분의 2) 비교");
+    expect(t).toContain("상가 건물 시가표준액 7,999,999과 상가 부수토지 시가표준액(양도시 개별공시지가 × 상가 부수토지 면적) 400,000,000의 100분의 2");
+    expect(t).toContain("인정 기준면적 (배율 없이 바닥면적까지)");
+    expect(t).toContain("확인 필요");
+    expect(t).not.toMatch(/엔진|가드|fallback|÷/);
+  });
+  it("미달 아님: 비교 행은 «미달 아님» · 기준면적 행은 «적용 배율 4배» · 입력이 없던 결과(stdPriceTest 없음)는 비교 행 없음", () => {
+    const notBelow = { ...below, multiplier: 4, allowedLandArea: 160, excessArea: 240, nonBusinessRatio: 0.6, carvedGain: 54_600_000, stdPriceTest: { ...below.stdPriceTest!, buildingStdPrice: 8_000_000, below: false } };
+    const t = render(<MixedUseNblSection nb={nbOf(notBelow)} landTransferGain={0} nonBusinessTransferRatio={0} commercialLandTransferGain={91_000_000} open onToggle={() => undefined} />).container.textContent ?? "";
+    expect(t).toContain("미달 아님");
+    expect(t).toContain("인정 기준면적 (적용 배율 4배)");
+    cleanup();
+    const { stdPriceTest: _omit, ...legacy } = notBelow;
+    void _omit;
+    const t2 = render(<MixedUseNblSection nb={nbOf(legacy)} landTransferGain={0} nonBusinessTransferRatio={0} commercialLandTransferGain={91_000_000} open onToggle={() => undefined} />).container.textContent ?? "";
+    expect(t2).not.toContain("토지 시가표준액(100분의 2) 비교");
+  });
+  it("옮긴 몫 행: 미달이면 «배율 없이 바닥면적까지 · 나목»", () => {
+    const c = { landTransferGain: 91_000_000, nblCarvedLandGain: 81_900_000 } as MixedUseCommercialPart;
+    const t = render(<MixedUseUnitCarveRow c={c} site={below} />).container.textContent ?? "";
+    expect(t).toContain("배율 없이 바닥면적까지");
+    expect(t).toContain("§101①2호 나목");
+  });
+});
+
+describe("PR-A4b ⑤ 숨은 시가표준액 — 미리보기가 읽지 않는다(④와 같은 조건)", () => {
+  it("F=400(상가 몫 160㎡ = 상가 토지) · 남은 미달 값(3,199,999) → 칸 숨김 · 미리보기 배율은 4배(× 1 아님)", () => {
+    const { queryByTestId, getByTestId } = render1(asset({ mixedTransferLandPricePerSqm: "1000000", mixedCommercialBaseArea: "400", mixedCommercialLocalStdPrice: "3199999" }));
+    expect(queryByTestId("mixed-commercial-local-std-price")).toBeNull();
+    const t = getByTestId("mixed-commercial-site-preview").textContent ?? "";
+    expect(t).toContain("× 4배");
+    expect(t).not.toContain("100분의 2");
+  });
+});

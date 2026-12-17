@@ -158,3 +158,32 @@ describe("PR-A4a — 나목 ⑫ · ⑭ 도달", () => {
     for (const bad of [0, 1.5]) expect((await postWithStd(mixedForm({ mixedCommercialBaseArea: "60" }), bad)).status).toBe(400);
   });
 });
+
+// ─── PR-A4b — 나목 화면 경로(폼 → ④ → ⑫ → 엔진) · ⑧ ───
+describe("PR-A4b — 상가 건물 시가표준액 화면 경로", () => {
+  it("⑧: 상가 부수토지(240㎡) > 상가 몫 바닥면적(36㎡)인데 시가표준액이 비면 묻는다 · 입력하면 통과", () => {
+    const f = mixedForm({ mixedCommercialBaseArea: "60" });
+    f.assets[0] = { ...f.assets[0], mixedCommercialLocalStdPrice: "" };
+    expect(issues(f).some((m) => m.includes("상가 부분 건물의 시가표준액"))).toBe(true);
+    f.assets[0] = { ...f.assets[0], mixedCommercialLocalStdPrice: "4,799,999" };
+    expect(issues(f).some((m) => m.includes("상가 부분 건물의 시가표준액"))).toBe(false);
+  });
+  it("🔑 4,799,999원 입력 → ④ 전송 → ⑫ → 엔진 200 · 100분의 2 미달 · 기준면적 = 상가 몫 36㎡ × 1", async () => {
+    const r = await run(mixedForm({ mixedCommercialBaseArea: "60", mixedCommercialLocalStdPrice: "4,799,999" }));
+    expect(r.body.mixedUse?.commercialBuildingLocalStdPrice).toBe(4_799_999);
+    expect(r.status).toBe(200);
+    expect(nb(r.json)?.commercialSite).toMatchObject({ multiplier: 1, allowedLandArea: 36, excessArea: 204, stdPriceTest: { landStdPrice: 240_000_000, below: true } });
+  });
+  it("④: 바닥면적이 상가 부수토지 이상(F=400 → 상가 몫 240㎡)이면 칸이 숨고 값도 싣지 않는다", async () => {
+    const r = await run(mixedForm({ mixedCommercialBaseArea: "400", mixedCommercialLocalStdPrice: "4,799,999" }));
+    expect(r.body.mixedUse?.commercialBuildingLocalStdPrice).toBeUndefined();
+    expect(r.status).toBe(200);
+  });
+  it("⑫: 시가표준액을 못 싣는 body는 400(mixedUse.commercialBuildingLocalStdPrice) — ⑧을 우회한 직접 호출 방어", async () => {
+    const f = mixedForm({ mixedCommercialBaseArea: "60" });
+    f.assets[0] = { ...f.assets[0], mixedCommercialLocalStdPrice: "" };
+    const r = await run(f);
+    expect(r.status).toBe(400);
+    expect(JSON.stringify(r.json)).toContain("mixedUse.commercialBuildingLocalStdPrice");
+  });
+});

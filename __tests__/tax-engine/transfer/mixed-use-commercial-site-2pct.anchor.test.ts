@@ -214,8 +214,10 @@ describe("OH-17 · 1동 — 나목은 기준면적 초과 비율만 바꾸고, �
 
 describe("고지·계산 단계", () => {
   const notice = (over: Partial<MixedUseAssetInput>) => run(over).warnings.filter((w) => w.includes("바닥면적 기준")).join("\n");
-  it("입력 없음 → «판정하지 않았습니다» · 미달 → 비교 금액·«미달해» · 미달 아님 → «해당하지 않습니다» — 비교 대상은 확인 필요", () => {
-    expect(notice({ commercialBuildingBaseArea: 100 })).toContain("100분의 2에 미달하는 경우(같은 호 나목)는 판정하지 않았습니다");
+  it("상가 부수토지 ≤ 상가 몫 바닥면적이면 나목 문장 없음(결과를 바꿀 수 없다) · 미달 → 비교 금액·«미달해» · 미달 아님 → «해당하지 않습니다» — 비교 대상은 확인 필요", () => {
+    const within = notice({ commercialBuildingBaseArea: 1000 });
+    expect(within).toContain("이내라 사업용으로 보았습니다");
+    expect(within).not.toContain("100분의 2");
     const below = notice({ commercialBuildingBaseArea: 100, commercialBuildingLocalStdPrice: BELOW });
     expect(below).toContain("상가 건물 시가표준액(7,999,999원)이 상가 부수토지 시가표준액(양도시 개별공시지가 × 면적 = 400,000,000원");
     expect(below).toContain("미달해 바닥면적을 넘는 상가 부수토지는 별도합산과세대상이 아닌 것으로 보았습니다");
@@ -238,9 +240,9 @@ describe("고지·계산 단계", () => {
 
 describe("필수·노출 술어 — 나목 미달이면 배율 1로 본다", () => {
   const src = (over: Partial<MixedUseAssetInput>) => asset({ commercialBuildingBaseArea: 400, ...over });
-  it("용도지역: 미달이면 묻지 않는다(배율을 읽지 않음) · 미달 아님·미입력이면 종전대로", () => {
+  it("용도지역: 미달이면 묻지 않는다(배율을 읽지 않음) · 미달 아님이면 묻는다 · 미입력이면 시가표준액이 먼저(PR-A4b)", () => {
     const base = { commercialBuildingBaseArea: 100, zoneType: "residential" as const };
-    expect(isMixedCommercialZoneRequired(asset(base))).toBe(true);
+    expect(isMixedCommercialZoneRequired(asset(base))).toBe(false);
     expect(isMixedCommercialZoneRequired(asset({ ...base, commercialBuildingLocalStdPrice: EXACT }))).toBe(true);
     expect(isMixedCommercialZoneRequired(asset({ ...base, commercialBuildingLocalStdPrice: BELOW }))).toBe(false);
   });

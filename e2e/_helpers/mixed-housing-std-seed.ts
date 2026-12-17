@@ -35,7 +35,7 @@ export function withMixedHousingStd(asset: Seed, over: { acqN?: number; transfer
   const nonRes = num(asset.nonResidentialFloorArea);
   const baseFill =
     !asset.mixedCommercialBaseArea && asset.mixedCommercialUnapproved !== true && nonRes > 0 && derived.commercialLandArea > 0
-      ? { mixedCommercialBaseArea: String(Math.ceil((derived.commercialLandArea * (num(asset.residentialFloorArea) + nonRes)) / nonRes / 3) + 1) }
+      ? { mixedCommercialBaseArea: String(Math.ceil((derived.commercialLandArea * (num(asset.residentialFloorArea) + nonRes)) / nonRes) + 1) }
       : {};
   return {
     ...asset,

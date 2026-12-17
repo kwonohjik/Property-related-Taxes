@@ -379,6 +379,12 @@ export interface GeneralBuildingFormSlice {
   /** 허가·사용승인을 받지 않은 건축물 — 켜면 상가 부수토지 전부가 비사업용이고 바닥면적·용도지역은 읽지 않는다(시행령 §101① 단서). */
   mixedCommercialUnapproved: boolean;
   /**
+   * 상가 부분 **건축물 시가표준액**(원 — 「지방세법」 §4② 지방자치단체의 장이 결정한 가액, 양도일 이전 마지막 재산세 과세기준일 현재). `""` = 미입력.
+   * 국세청 상가건물 기준시가(`mixedTransferCommercialBuildingPrice`)와 다르다. 「지방세법 시행령」 §101①2호 나목(100분의 2 미달) 판정에 쓴다 —
+   * 바닥면적을 넘는 상가 부수토지가 있을 때만 필수(`mixed-use-commercial-site-required.ts`). 지분과 무관한 물건 전체 값이다.
+   */
+  mixedCommercialLocalStdPrice: string;
+  /**
    * 부수토지 배율 판정 용도지역 (「소득세법 시행령」 §168의12·§154⑦). `""` = 미선택.
    *
    * 수도권 여부와 **2축**으로 배율이 갈린다(3배 / 5배 / 10배). 이 축이 없으면 엔진이

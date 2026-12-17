@@ -12,6 +12,8 @@ import {
 } from "@/lib/tax-engine/mixed-use-building-unit-required";
 import type { MixedCommercialSiteSource } from "@/lib/tax-engine/mixed-use-commercial-site-required";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
+import { parseAmount } from "@/lib/calc/number-parse";
+import { mixedTransferLandPricePerSqm } from "./mixed-use-std-fallback";
 
 /** 겸용 폼 → 엔진 면적 판정 입력(③ three-state). */
 export function mixedMetroSourceOfAsset(asset: AssetForm): MixedCommercialSiteSource {
@@ -33,6 +35,9 @@ export function mixedMetroSourceOfAsset(asset: AssetForm): MixedCommercialSiteSo
     ...(asset.mixedBuildingUnit !== undefined ? { buildingUnit: asset.mixedBuildingUnit } : {}),
     ...(parseFloat(asset.mixedCommercialBaseArea ?? "") > 0 ? { commercialBuildingBaseArea: parseFloat(asset.mixedCommercialBaseArea) } : {}),
     ...(asset.mixedCommercialUnapproved === true ? { commercialUnapprovedBuilding: true } : {}),
+    // §101①2호 나목 — 상가 건물 시가표준액(양수만) · 비교할 양도시 개별공시지가(④와 같은 PHD 폴백 — `mixedTransferLandPricePerSqm`)
+    ...(parseAmount(asset.mixedCommercialLocalStdPrice ?? "") > 0 ? { commercialBuildingLocalStdPrice: parseAmount(asset.mixedCommercialLocalStdPrice) } : {}),
+    transferStandardPrice: { landPricePerSqm: mixedTransferLandPricePerSqm(asset) },
   };
 }
 
