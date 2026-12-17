@@ -472,6 +472,8 @@ function UnlistedStockCard({
           filingDeadline={valuationOnly ? undefined : filingDeadline}
           // U-25 — 상속·증여 마법사만 평가기준일 = 상속개시일·증여일 안내(평가 도구 valuationOnly 제외 · ⑧과 같은 범위)
           evaluationDateMustMatch={!valuationOnly}
+          // 평가 도구는 평가기준일을 첫 화면 한 칸에서만 받는다(도구가 그 날을 V2에 맞춰 넣는다 — applyToolValuationDate)
+          hideEvaluationDate={valuationOnly}
           // 🔴 IG-063: 넘기지 않으면 UnlistedStockV2Card의 기본값 `null`이 이력 조회 모달로
           // 그대로 흘러가고, 필터가 `record.clientId !== currentClientId`인 레코드를
           // `different_client`로 전부 걸러낸다. 이력은 `clientId: activeClientId`로 저장되므로

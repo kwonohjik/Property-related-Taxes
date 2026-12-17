@@ -13,6 +13,7 @@
  */
 
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { evaluateUnlistedSimpleStock } from "@/lib/tax-engine/property-valuation-stock";
 import { computeStockValuation, resolveUnlistedDisplayMode } from "@/lib/calc/stock-valuation";
@@ -121,6 +122,10 @@ export interface StockValuationFormProps {
    */
   selectedItemId?: string | null;
   onSelectedItemIdChange?: (id: string | null) => void;
+  /** 처음부터 「추가할 주식 종류 선택」을 연 채로 — 평가 도구 첫 화면(클릭 한 번 줄임) */
+  defaultAddPanelOpen?: boolean;
+  /** 「추가할 주식 종류 선택」의 세 번째 카드(평가 도구 「PDF로 비상장주식 추가」). 인자는 패널 닫기 */
+  addPanelExtra?: (closePanel: () => void) => ReactNode;
 }
 
 export function StockValuationForm({
@@ -136,9 +141,11 @@ export function StockValuationForm({
   filingDeadline,
   selectedItemId: controlledSelectedId,
   onSelectedItemIdChange,
+  defaultAddPanelOpen = false,
+  addPanelExtra,
 }: StockValuationFormProps) {
   // 부동산과다보유법인 여부는 unlistedStockData.isRealEstateHeavy(store)에 저장 — heavyMap local state 폐지.
-  const [internalAddPanel, setInternalAddPanel] = useState(false);
+  const [internalAddPanel, setInternalAddPanel] = useState(defaultAddPanelOpen);
   const isAddControlled = onAddPanelOpenChange !== undefined;
   const showAddPanel = addPanelOpen ?? internalAddPanel;
   const setShowAddPanel = onAddPanelOpenChange ?? setInternalAddPanel;
@@ -281,7 +288,7 @@ export function StockValuationForm({
           <p className="text-xs font-medium text-gray-600 dark:text-gray-400">
             추가할 주식 종류 선택
           </p>
-          <div className="grid grid-cols-2 gap-3">
+          <div className={`grid gap-3 ${addPanelExtra ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2"}`}>
             <button
               type="button"
               onClick={() => handleAdd("listed_stock")}
@@ -308,6 +315,7 @@ export function StockValuationForm({
                 장외 거래 법인 주식·지분
               </span>
             </button>
+            {addPanelExtra?.(() => setShowAddPanel(false))}
           </div>
           <button
             type="button"

@@ -300,13 +300,16 @@ describe("U-08 주식 평가 도구 — 새로고침·이력 재개", () => {
     expect(isoStringsLeft(v2)).toEqual([]);
   });
 
-  it("새로고침 뒤 종목 편집 모달 — 크래시 없음 · 사업개시일·평가기준일·§63② 신고일 표시(수정 전 TypeError d.getUTCFullYear)", async () => {
+  it("새로고침 뒤 종목 편집 모달 — 크래시 없음 · 사업개시일·§63② 신고일 표시(수정 전 TypeError d.getUTCFullYear) · 평가기준일 칸 없음", async () => {
     await persistAndRehydrate();
     render(<StockValuationTool />);
     fireEvent.click(screen.getAllByTestId("stock-card")[0]);
-    const shown = shownDates(screen.getByTestId("stock-edit-dialog"));
+    const dialog = screen.getByTestId("stock-edit-dialog");
+    const shown = shownDates(dialog);
     expect(shown).toContain("2000-01-01");
-    expect(shown).toContain("2024-01-20");
+    // 도구는 평가기준일을 첫 화면 한 칸에서만 받는다(2026-12-18 사용자 요청) — 편집 창에는 그 칸이 없다
+    expect(shown).not.toContain("2024-01-20");
+    expect(within(dialog).queryByText("평가기준일", { exact: true, selector: "label span" })).toBeNull();
     expect(shown).toContain("2024-08-01");
   });
 

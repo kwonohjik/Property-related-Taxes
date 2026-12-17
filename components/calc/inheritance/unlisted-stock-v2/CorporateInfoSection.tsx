@@ -159,6 +159,8 @@ export interface CorporateInfoSectionProps {
    * rose 안내(⑧ validateUnlistedStockV2 requireEvaluationDateMatch와 같은 술어·문구). 평가 도구는 넘기지 않는다.
    */
   evaluationDateMustMatch?: boolean;
+  /** 평가 도구 — 평가기준일은 도구 첫 화면 한 칸에서만 받는다(종목마다 묻지 않음). 도구가 그 날을 이 종목에 맞춰 넣는다 */
+  hideEvaluationDate?: boolean;
   faceValuePerShare: number;
   totalShares: number;
   ownedShares: number;
@@ -213,6 +215,7 @@ export function CorporateInfoSection({
   evaluationDate,
   evaluationDateFallback,
   evaluationDateMustMatch = false,
+  hideEvaluationDate = false,
   faceValuePerShare,
   totalShares,
   ownedShares,
@@ -320,8 +323,8 @@ export function CorporateInfoSection({
             />
           </FieldCard>
         </div>
-        {/* 행 2 — 사업개시일·평가기준일·보유 주식수 (3열, 라벨 상단 stacked) */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {/* 행 2 — 사업개시일·평가기준일·보유 주식수 (3열, 라벨 상단 stacked · 평가 도구는 평가기준일 없이 2열) */}
+        <div className={`grid grid-cols-1 gap-3 ${hideEvaluationDate ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
           <FieldCard
             label="사업개시일"
             required
@@ -334,6 +337,7 @@ export function CorporateInfoSection({
               onChange={(s) => onChange({ businessStartDate: strToDate(s) })}
             />
           </FieldCard>
+          {!hideEvaluationDate && (
           <FieldCard
             label="평가기준일"
             required
@@ -345,6 +349,7 @@ export function CorporateInfoSection({
               onChange={(s) => onChange({ evaluationDate: strToDate(s) })}
             />
           </FieldCard>
+          )}
           <FieldCard label="보유 주식수" required stacked unit="주" hint="피상속인·수증인 소유">
             <CurrencyInput
               label="보유 주식수"
