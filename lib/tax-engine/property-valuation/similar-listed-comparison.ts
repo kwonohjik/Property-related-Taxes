@@ -7,11 +7,12 @@
  *   §21②   유사상장법인별 비교평가액 = 1주당 가액 × {(경상이익 비 × 3) + (순자산 비 × 2)} ÷ 5
  *          단서: 부동산과다보유법인(소법 §94①4호다목)은 경상이익 2 · 순자산 3
  *   §21③   1주당 가액 = 평가기준일 이전 2개월간 보통주 종가평균액
- *   별지 제4호 서식 작성요령 7 — 평균값은 원 단위 이하 절사
+ *   별지 제4호 서식 작성요령 7 — 「⑲란은 ⑱란의 합계액을 유사상장법인의 숫자로 나누어서 원단위 이하는 절사한 금액」
  *
  * 반올림(사용자 결정 2026-12-06): 비교평가비율은 소수점 셋째 자리에서 반올림(교재 방식).
  *   규정 §21 본문·별지 제4호 작성요령에는 반올림 문구가 없다 — 화면에 그 사실을 고지한다.
- * 절사: 법인별 비교평가액·평균·80% 하한 모두 원 미만 절사(교재·작성요령 7).
+ * 절사: 평균값은 원 단위 이하 절사 = 10원 미만 절사(작성요령 7 문언 · 교재 사례1 본문 88,290원 · 사용자 결정 2026-12-17).
+ *   법인별 비교평가액·80% 하한은 원 미만 절사.
  *
  * 순수 함수 — 최대주주 할증(§63③)은 오케스트레이터가 같은 할증 함수로 적용한다(단일 소스).
  */
@@ -63,7 +64,7 @@ export interface SimilarListedComparisonResult {
   netAssetWeight: 2 | 3;
   /** 법인별 비교평가액 합계 */
   sum: number;
-  /** 단순평균 (원 미만 절사) — §21①1호 */
+  /** 단순평균 (원 단위 이하 절사 = 10원 미만 절사, 작성요령 7) — §21①1호 */
   average: number;
   /** 영 §54② 1주당 순자산가치 — 하한 계산 기준 */
   netAssetValuePerShare: number;
@@ -173,7 +174,7 @@ export function calcSimilarListedComparison(
   });
 
   const sum = rows.reduce((s, r) => s + r.comparisonValue, 0);
-  const average = rows.length > 0 ? Math.floor(sum / rows.length) : 0;
+  const average = rows.length > 0 ? Math.floor(sum / (rows.length * 10)) * 10 : 0;
   const netAssetValuePerShare = opts.netAssetValuePerShare;
   const minimumValue =
     netAssetValuePerShare > 0 ? safeMultiplyThenDivide(netAssetValuePerShare, 80, 100) : 0;

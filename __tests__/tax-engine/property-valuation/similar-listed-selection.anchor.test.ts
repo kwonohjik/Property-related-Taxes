@@ -297,11 +297,11 @@ describe("비교평가 연결 (Q-3)", () => {
     selection: { target: target(60_000), candidates: TEXTBOOK_CANDIDATES },
   };
 
-  it("선정된 F·I·J·K로 교재 (4) 사례 값 재현 — 평균 13,152 · 비교평가액 23,065", () => {
+  it("선정된 F·I·J·K로 교재 (4) 사례 값 재현 — 평균 13,150 · 비교평가액 23,065", () => {
     const r = calcSimilarListedComparison(input, { isRealEstateHeavy: false, netAssetValuePerShare: 28_832 });
     expect(r.rows.map((x) => x.name)).toEqual(["I", "F", "J", "K"]);
     expect(r.sum).toBe(52_609);
-    expect(r.average).toBe(13_152);
+    expect(r.average).toBe(13_150);
     expect(r.comparisonValue).toBe(23_065);
     expect(r.selection?.status).toBe("selected");
     expect(similarListedInputError(input)).toBeNull();

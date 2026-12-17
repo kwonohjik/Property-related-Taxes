@@ -3,7 +3,8 @@
  *
  * 평가대상 甲: 1주당 경상이익 4,205 · 1주당 순자산가액 28,832 · 순자산가치(영 §54②) 28,832
  * 유사상장법인 F·I·J·K → 비교평가비율 10.06·12.17·1.20·25.55 → 19,687·8,823·7,492·16,607
- * 합계 52,609 · 평균 13,152 · 80% 하한 23,065 → 비교평가액 23,065
+ * 합계 52,609 · 평균 13,150 · 80% 하한 23,065 → 비교평가액 23,065
+ *   (교재 표의 평균 13,152는 원 미만 절사 — 별지 제4호 작성요령 7 「원단위 이하는 절사」에 따라 10원 미만을 버린다 · 사용자 결정 2026-12-17)
  * (교재 4) 제목의 「23,832원」은 본문 ③ 23,065원의 오기)
  *
  * 근거: 국세청 「평가심의위원회 운영 규정」 §20②·§21 (훈령 제2752호, 2026.7.7.)
@@ -41,9 +42,9 @@ describe("유사상장법인 비교평가 — 교재 사례", () => {
     expect(r.netAssetWeight).toBe(2);
   });
 
-  it("합계 52,609 · 평균 13,152 · 80% 하한 23,065 → 비교평가액 23,065", () => {
+  it("합계 52,609 · 평균 13,150 · 80% 하한 23,065 → 비교평가액 23,065", () => {
     expect(r.sum).toBe(52_609);
-    expect(r.average).toBe(13_152);
+    expect(r.average).toBe(13_150);
     expect(r.minimumValue).toBe(23_065);
     expect(r.comparisonValue).toBe(23_065);
     expect(r.minimumApplied).toBe(true);
@@ -69,7 +70,7 @@ describe("유사상장법인 비교평가 — 분기", () => {
       netAssetValuePerShare: 10_000,
     });
     expect(r.minimumValue).toBe(8_000);
-    expect(r.comparisonValue).toBe(13_152);
+    expect(r.comparisonValue).toBe(13_150);
     expect(r.minimumApplied).toBe(false);
   });
 
@@ -133,9 +134,9 @@ describe("유사상장법인 비교평가 — 오케스트레이터", () => {
     const ec = r.evaluationCommitteeApplied!;
     const minimum = Math.floor((base.netAssetPerShare * 80) / 100);
     expect(ec.similarListed?.netAssetValuePerShare).toBe(base.netAssetPerShare);
-    expect(ec.similarListed?.average).toBe(13_152);
+    expect(ec.similarListed?.average).toBe(13_150);
     expect(ec.similarListed?.minimumValue).toBe(minimum);
-    expect(ec.similarListed?.comparisonValue).toBe(Math.max(13_152, minimum));
+    expect(ec.similarListed?.comparisonValue).toBe(Math.max(13_150, minimum));
     expect(ec.taxpayerPerShareValuation).toBe(ec.similarListed?.comparisonValue);
     expect(ec.supplementary).toBe(base.finalPerShareValue);
     expect(r.totalValuation).toBe(base.totalValuation);
@@ -165,5 +166,36 @@ describe("유사상장법인 비교평가 — 오케스트레이터", () => {
   it("순자산 단독 사유(부동산 80%) → 신청요건 확인 경고", () => {
     const r = withClm({ netAssetOnlyReason: "real_estate_80" });
     expect(r.warnings.some((w) => w.includes("운영규정 §18①2호·5호"))).toBe(true);
+  });
+});
+
+describe("평균값 원 단위 이하 절사 — 교재 비교요소일람표 적용사례 1 (평가기준일 2023.8.1.)", () => {
+  // 甲: 1주당 경상이익 4,205 · 1주당 순자산가액 36,983 · 1주당 순자산가치 28,832
+  // 선정 A·D·E → 비율 8.28·7.05·16.95 → 90,765·57,513·116,599 · 합계 264,877
+  // 264,877 ÷ 3 = 88,292.33 → 본문 ③ 「88,290원(원단위 이하 절사)」 (별지 제4호 작성요령 7)
+  const r = calcSimilarListedComparison(
+    {
+      targetPerShareOrdinaryIncome: 4_205,
+      targetPerShareNetAsset: 36_983,
+      companies: [
+        { name: "A", avgClosingPrice: 10_962, perShareOrdinaryIncome: 526, perShareNetAsset: 4_246 },
+        { name: "D", avgClosingPrice: 8_158, perShareOrdinaryIncome: 530, perShareNetAsset: 6_475 },
+        { name: "E", avgClosingPrice: 6_879, perShareOrdinaryIncome: 182, perShareNetAsset: 4_793 },
+      ],
+    },
+    { isRealEstateHeavy: false, netAssetValuePerShare: 28_832 },
+  );
+
+  it("비율·법인별 비교평가액·합계 = 교재", () => {
+    expect(r.rows.map((x) => x.ratioHundredths)).toEqual([828, 705, 1695]);
+    expect(r.rows.map((x) => x.comparisonValue)).toEqual([90_765, 57_513, 116_599]);
+    expect(r.sum).toBe(264_877);
+  });
+
+  it("평균 88,290 (10원 미만 절사) → 최소 평가액 23,065보다 커서 비교평가액 88,290", () => {
+    expect(r.average).toBe(88_290);
+    expect(r.minimumValue).toBe(23_065);
+    expect(r.minimumApplied).toBe(false);
+    expect(r.comparisonValue).toBe(88_290);
   });
 });
