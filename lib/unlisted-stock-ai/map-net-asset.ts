@@ -7,7 +7,8 @@
  * - ⑭ ← 기타사항 퇴직급여추계액 · 그때 재무상태표 퇴직급여충당부채 → ⑰(상증칙 §17의2 3호 다)
  * - ⑯ ← 재무상태표 부채의 준비금 합계(보험업은 classify가 차단, D-14) · ⑱ ← 이연법인세부채 · 이연법인세자산 → 평가차액 행 평가액 0(V-13)
  * 질문으로 남김: ③ 행별 J-1 · 부동산 행 J-2·J-7·J-8 · 주식 행 J-3/J-3b · 충당금 J-5 · ⑤ J-6 · J-11 · ⑬ J-17 · ⑩⑪⑫ J-18 · ⑭ 없으면 J-19 · ⑮ J-20 · 자본금 변동 J-22 · 사업개시일 F-7 · 액면가 F-8.
- * 값을 기본값으로 채우지 않는다 — 문서에 없으면 질문이다(D-3).
+ * 값을 기본값으로 채우지 않는다. 질문은 **문서에 근거가 있을 때만** 낸다(D-18) — 담보 채권액이 적힌 행만 J-8, 평가액 < 장부가액인 행만 J-2,
+ * 자본금 변동 기록이 있을 때만 J-22 등. 서식으로 판정할 수 없는 J-7(평가기간 내 시가)·J-20(상속만)은 전체 1회(`outsideDocuments`).
  */
 import type { UnlistedNetAssetCalculation } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 import type { EvaluationDeltaRow } from "@/lib/tax-engine/property-valuation/evaluation-delta";
@@ -125,7 +126,7 @@ export function mapNetAsset(bundle: readonly ExtractedDocument[]): NetAssetMappi
   const find = <K extends ExtractedDocument["kind"]>(kind: K) => bundle.find((d): d is DocOf<K> => d.kind === kind);
   const corp = find("corp_info");
   const misc = find("misc_notes");
-  const bs = find("bs_valuation");
+  const bs = bundle.find((d): d is DocOf<"bs_fiscal" | "bs_valuation"> => d.kind === "bs_valuation");
   const f50 = find("form50eul");
   const delta = find("delta_data");
   const deltaRows: DraftDeltaRow[] = [];
@@ -161,12 +162,14 @@ export function mapNetAsset(bundle: readonly ExtractedDocument[]): NetAssetMappi
     c.pending.push({ id: "F-7", code: "F-7" });
   }
   if (page1.faceValuePerShare === undefined) c.pending.push({ id: "F-8", code: "F-8" });
-  c.pending.push({ id: "J-22", code: "J-22", note: `${page1.capitalChanges.length}건` });
+  if ((corp?.data.capitalChanges.length ?? 0) > 0) c.pending.push({ id: "J-22", code: "J-22", note: `${page1.capitalChanges.length}건` });
 
   // ── 제2~4쪽 ──
+  const bsLine = (re: RegExp) => bs?.data.lines.some((l) => !l.isSubtotal && !isBlank(l.amount) && l.amount.amount !== 0 && re.test(normalizeAccount(l.account))) ?? false;
   const retirementIdx = item("retirementEstimate");
   if (misc && retirementIdx >= 0) c.add("retirementProvision", misc.docKey, `items[${retirementIdx}].amount`, misc.data.items[retirementIdx].amount);
-  else c.pending.push({ id: "J-19", code: "J-19", field: "retirementProvision" });
+  // 추계액이 없고 재무상태표에 퇴직급여 관련 계정이 있을 때만 묻는다
+  else if (bsLine(/퇴직/)) c.pending.push({ id: "J-19", code: "J-19", field: "retirementProvision" });
   if (bs) mapBalanceSheet(c, bs, deltaRows, c.values.retirementProvision !== undefined);
 
   if (f50) {
@@ -195,9 +198,12 @@ export function mapNetAsset(bundle: readonly ExtractedDocument[]): NetAssetMappi
         ...(isBlank(r.acquisitionCost) ? [] : [{ label: "취득가액", amount: r.acquisitionCost.amount }]),
         ...(isBlank(r.accumulatedDepreciation) ? [] : [{ label: "감가상각누계액", amount: r.accumulatedDepreciation.amount }]),
       ];
-      c.pending.push({ id: `J-2:${rowId}`, code: "J-2", docKey: delta.docKey, account: r.label, amount: book, related: related.length ? related : undefined, note: r.acquisitionDate });
-      c.pending.push({ id: `J-7:${rowId}`, code: "J-7", docKey: delta.docKey, account: r.label });
-      c.pending.push({ id: `J-8:${rowId}`, code: "J-8", docKey: delta.docKey, account: r.label, amount: isBlank(r.mortgageAmount) ? undefined : r.mortgageAmount.amount });
+      // J-2: 평가액이 장부가액(재무상태표 금액, 문서에 취득가액이 있으면 취득가액 − 감가상각누계액과 큰 쪽)보다 적을 때만 하한이 걸릴 수 있다
+      const statutory = isBlank(r.acquisitionCost) ? 0 : r.acquisitionCost.amount - (isBlank(r.accumulatedDepreciation) ? 0 : r.accumulatedDepreciation.amount);
+      if (price === null || price < Math.max(book, statutory)) {
+        c.pending.push({ id: `J-2:${rowId}`, code: "J-2", docKey: delta.docKey, account: r.label, amount: book, related: related.length ? related : undefined, note: r.acquisitionDate });
+      }
+      if (!isBlank(r.mortgageAmount)) c.pending.push({ id: `J-8:${rowId}`, code: "J-8", docKey: delta.docKey, account: r.label, amount: r.mortgageAmount.amount });
     });
     delta.data.securitiesRows.forEach((r, i) => {
       const path = `securitiesRows[${i}]`;
@@ -237,11 +243,18 @@ export function mapNetAsset(bundle: readonly ExtractedDocument[]): NetAssetMappi
       const i = item(k);
       return i >= 0 && misc && !isBlank(misc.data.items[i].amount) ? [{ label: k, amount: misc.data.items[i].amount.amount }] : [];
     });
-  c.pending.push({ id: "J-6", code: "J-6", field: "otherEarnedRights", related: refs("confirmedRights") });
-  c.pending.push({ id: "J-11", code: "J-11", field: "prepaidExpenses" });
-  c.pending.push({ id: "J-17", code: "J-17", field: "dividendPayable", related: refs("dividend", "officerBonus", "otherConfirmedPayable"), note: misc?.data.payableResolutionDate || undefined });
-  c.pending.push({ id: "J-18", code: "J-18", field: "corporateTaxPayable", related: mergeRefs(refs("corporateTax", "farmSurtax", "localIncomeTax"), movedToMisc) });
-  c.pending.push({ id: "J-20", code: "J-20", field: "otherProvision" });
+  const rights = refs("confirmedRights");
+  if (rights.length) c.pending.push({ id: "J-6", code: "J-6", field: "otherEarnedRights", related: rights });
+  if (bsLine(/^선급비용$|예금|금융상품|미수수익/)) c.pending.push({ id: "J-11", code: "J-11", field: "prepaidExpenses" });
+  const payables = refs("dividend", "officerBonus", "otherConfirmedPayable");
+  if (payables.length || bsLine(/미지급배당금/)) {
+    c.pending.push({ id: "J-17", code: "J-17", field: "dividendPayable", related: payables, note: misc?.data.payableResolutionDate || undefined });
+  }
+  const taxes = mergeRefs(refs("corporateTax", "farmSurtax", "localIncomeTax"), movedToMisc);
+  if (taxes.length || bsLine(/미지급(법인)?세/)) c.pending.push({ id: "J-18", code: "J-18", field: "corporateTaxPayable", related: taxes });
+  // 서식으로 판정할 수 없는 사항(D-18) — 전체 1회
+  if (bs) c.pending.push({ id: "J-7", code: "J-7", outsideDocuments: true });
+  c.pending.push({ id: "J-20", code: "J-20", field: "otherProvision", outsideDocuments: true, note: "상속만" });
 
   return { page1, values: c.values, sources: c.sources, reservedRows, deltaRows, pending: c.pending };
 }

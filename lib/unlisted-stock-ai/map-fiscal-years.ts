@@ -8,9 +8,10 @@
  * - ⑦·㉒ = 0(V-27) — 칸을 만들지 않는다.
  * - 인쇄 문자열(quote)이 금액과 맞지 않는 출처는 칸에 넣지 않고 J-12로 남긴다(인쇄 오기를 조용히 쓰지 않는다).
  * - 사업연도 = 평가기준일 전에 끝난 제3호 사업연도 중 최근 3개(종료일 최신순 = ×3·×2·×1). 모자라면 그 자리는 null.
+ * - 질문은 문서에 근거가 있을 때만(D-18). 서식으로 판정할 수 없는 J-9·J-10·J-15는 전체 1회(`outsideDocuments`).
  */
 import type { ExtractedDocument, Form15Doc, Form3Doc, SourcedAmount } from "./document-schemas";
-import { matchForm15Rule, isOtherOutflow, type FyAmountField, type Form15Side } from "./mapping-dictionary";
+import { matchForm15Rule, isOtherOutflow, needsJ4, isDepreciationReversal, type FyAmountField, type Form15Side } from "./mapping-dictionary";
 import { quoteAgreesWithAmount } from "./evidence";
 import type { PendingItem } from "./pending";
 
@@ -93,7 +94,7 @@ function mapForm3(b: YearBuilder, f3: DocOf<"form3">, pending: PendingItem[], bl
   for (const code of ["41", "61", "62"]) put("subCorporateTax", code);
 }
 
-function mapForm15(b: YearBuilder, f15: Form15Doc & { docKey: string }, pending: PendingItem[]): void {
+function mapForm15(b: YearBuilder, f15: Form15Doc & { docKey: string }, pending: PendingItem[], reversals: { label: string; amount: number }[]): void {
   const end = b.year.fiscalYearEnd;
   f15.rows.forEach((row, i) => {
     const side = row.side as Form15Side;
@@ -103,6 +104,8 @@ function mapForm15(b: YearBuilder, f15: Form15Doc & { docKey: string }, pending:
     const agreed = quoteAgreesWithAmount(row.amount.quote, row.amount.amount) === "ok";
     const amountOrNull = agreed ? row.amount.amount : null;
     if (!rule) {
+      if (isDepreciationReversal(side, row.account) && amountOrNull !== null) reversals.push({ label: `${end} ${row.account}`, amount: amountOrNull });
+      if (!needsJ4(side, row.account, row.disposition)) return;
       pending.push({ id: `J-4:${f15.docKey}:${i}`, code: "J-4", ...base, amount: amountOrNull, quote: row.amount.quote });
       return;
     }
@@ -143,6 +146,7 @@ export function mapFiscalYears(bundle: readonly ExtractedDocument[], evaluationD
     .slice(0, 3);
 
   const misc = bundle.find((d): d is DocOf<"misc_notes"> => d.kind === "misc_notes");
+  const reversals: { label: string; amount: number }[] = [];
   const years = ([0, 1, 2] as const).map((slot) => {
     const end = ends[slot];
     if (!end) return null;
@@ -151,7 +155,7 @@ export function mapFiscalYears(bundle: readonly ExtractedDocument[], evaluationD
     mapForm3(b, f3, pending, blockers);
 
     const f15 = firstBy("form15", end);
-    if (f15) mapForm15(b, { ...(f15.data as Form15Doc), docKey: f15.docKey }, pending);
+    if (f15) mapForm15(b, { ...(f15.data as Form15Doc), docKey: f15.docKey }, pending, reversals);
     else pending.push({ id: `missing_amount:${end}:form15`, code: "missing_amount", fiscalYearEnd: end });
 
     const local = misc?.data.yearlyLocalTaxes.findIndex((t) => t.fiscalYearEnd === end) ?? -1;
@@ -162,8 +166,13 @@ export function mapFiscalYears(bundle: readonly ExtractedDocument[], evaluationD
     } else {
       pending.push({ id: `missing_amount:${end}:subAdditionalTaxes`, code: "missing_amount", fiscalYearEnd: end, field: "subAdditionalTaxes" });
     }
-    for (const code of ["J-9", "J-10", "J-15"] as const) pending.push({ id: `${code}:${end}`, code, fiscalYearEnd: end });
     return b.finish();
   });
+  // 서식으로 판정할 수 없는 사항 — 연도별이 아니라 전체 1회(D-18). 「있음」이면 연도별 금액을 받는다(답 반영 PR-3d)
+  if (ends.length > 0) {
+    pending.push({ id: "J-9", code: "J-9", outsideDocuments: true, related: reversals.length ? reversals : undefined });
+    pending.push({ id: "J-10", code: "J-10", outsideDocuments: true });
+    pending.push({ id: "J-15", code: "J-15", outsideDocuments: true });
+  }
   return { years: [years[0], years[1], years[2]], pending, blockers };
 }

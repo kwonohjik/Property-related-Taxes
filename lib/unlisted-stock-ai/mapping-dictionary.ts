@@ -2,7 +2,10 @@
  * 제15호(소득금액조정합계표) 과목 → 별지 부표3 제6쪽 칸 사전 — 계획 §3.5 「기계 매핑」 · 설계 §7.6.
  *
  * - 키는 **(측, 과목)**이다. 같은 「업무용승용차」라도 손금산입 측은 ⑤(이월 손금산입 — §27의2③④), 손금불산입 측은 ⑱이다.
- * - 사전에 걸리지 않은 행은 처분과 무관하게 전부 질문(J-4)으로 올린다 — 조용히 빠지는 행을 막는다(계획 5회차).
+ * - 사전에 걸리지 않은 행은 질문(J-4)으로 올린다 — 단 **문서로 답이 정해지는 행은 묻지 않는다(D-18)**:
+ *   손금산입·익금불산입 측 행(⑩~⑰은 「손금에 산입되지 아니한 금액」을 빼는 칸 — 상증령 §56④2호) ·
+ *   손금불산입 측 유보 행 중 일시적 차이 과목(충당금·감가상각·미수수익·미확정비용·선급비용·퇴직급여·재고평가·대손).
+ *   사전에 없는 과목·유보가 아닌 처분은 계속 묻는다(조용히 빠지는 행 방지 — 계획 5회차).
  * - 「법인세등」은 어느 칸에도 넣지 않는다(⑧·⑨와 이중 차감).
  */
 import type { FiscalYearAdjustment } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
@@ -46,3 +49,16 @@ export function matchForm15Rule(side: Form15Side, account: string): Form15Rule |
 }
 
 export const isOtherOutflow = (disposition: string) => normalizeAccount(disposition) === "기타사외유출";
+
+/** 일시적 차이(유보) 과목 — 손금불산입 측이라도 처분이 유보면 ⑩~⑰ 대상이 아니다(D-18) */
+const TEMP_DIFF_ACCOUNT = /충당(금|부채)|감가상각|미수수익|미확정비용|선급비용|퇴직(급여|연금)|재고자산평가|대손/;
+const isRetained = (disposition: string) => /유보/.test(normalizeAccount(disposition));
+
+/** 사전에 없는 제15호 행을 J-4로 물어야 하는가(D-18) */
+export function needsJ4(side: Form15Side, account: string, disposition: string): boolean {
+  if (side === "deduction") return false;
+  return !(isRetained(disposition) && TEMP_DIFF_ACCOUNT.test(normalizeAccount(account)));
+}
+
+/** 손금산입 측 감가상각 행 — J-9 (b) 「§32① 추인액」 참고 금액 */
+export const isDepreciationReversal = (side: Form15Side, account: string) => side === "deduction" && /감가상각/.test(normalizeAccount(account));
