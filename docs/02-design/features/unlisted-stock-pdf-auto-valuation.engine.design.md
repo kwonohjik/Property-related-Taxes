@@ -16,14 +16,14 @@
 
 | 이름 | 위치 | 형태 / 값 |
 |---|---|---|
-| `BookFloorJustification` | `lib/tax-engine/property-valuation/evaluation-delta.ts` | `"justified" \| "not_justified" \| "unknown"` (정당한 사유 있음 / 없음 / 모름) |
-| `BookFloorSpec` | 동상 | `{ justification?: BookFloorJustification }` — 미입력은 `"unknown"`과 같다 |
+| `BookFloorJustification` | `lib/tax-engine/property-valuation/evaluation-delta.ts` | `"justified" \| "not_justified"` (정당한 사유 있음 / 없음 — D-11) |
+| `BookFloorSpec` | 동상 | `{ justification?: BookFloorJustification }` — 미입력 = ⑧·⑫ 차단(엔진은 방어로 장부가액) |
 | `EvaluationDeltaRow.bookFloor?` | 동상 | `BookFloorSpec` — **있으면 「법 §60③·§66 평가 자산」**, 없으면 지금과 같다 |
 | `EvaluationDeltaResultRow` | 동상 | `EvaluationDeltaRow & { delta; bookFloorApplied?: true; enteredEvaluationAmount?: number }` — `EvaluationDeltaResult.assetRows/liabilityRows`의 원소 타입 |
 | `isBookFloorRow(row)` | 동상 | 자산 행 + `bookFloor` 있음 |
 | `hasSection55BookFloorRule(evaluationDate)` · `SECTION_55_BOOK_FLOOR_FROM` | `…/section-55-book-floor-era.ts`(신규) | 연혁 게이트 (V-8) |
 | `bookFloorIssue(row, valuationDateISO?)` · `validateBookFloorRows(rows, iso, itemName)` | `lib/calc/book-floor-validate.ts`(신규) | ⑧·⑫ 공용 leaf |
-| `CorpTaxReservedReflection` | `…/property-valuation/corp-tax-reserved.ts`(신규) | `"reflected" \| "not_reflected" \| "unknown"` |
+| `CorpTaxReservedReflection` | `…/property-valuation/corp-tax-reserved.ts`(신규) | `"reflected" \| "not_reflected"` (D-11) |
 | `CorpTaxReservedRow` | 동상 | `{ rowId: string; accountName: string; endingBalance: number /*정수 원, 음수=△유보*/; reflection?: CorpTaxReservedReflection }` |
 | `UnlistedNetAssetCalculation.corpTaxReservedRows?` | `types/unlisted-stock-valuation.types.ts` | `CorpTaxReservedRow[]` — ③ 행별 필드 |
 | `resolveCorpTaxReserved(raw)` | `corp-tax-reserved.ts` | `{ amount; source: "rows"\|"total"; rows: (CorpTaxReservedRow & { counted: boolean })[] }` |
@@ -49,11 +49,10 @@
 | `UnlistedAiSourceBadge` | 동상 | `{ label: string /*"199쪽 코드 06"*/; docKey: string; page: number; code?: string; textCheck: "match" \| "mismatch" \| "scan_unverified" }` |
 | `fieldSources` | 동상 | `Record<fieldPath, UnlistedAiSourceBadge[]>` — `fieldPath` = 엔진 입력의 점·대괄호 경로(`fiscalYears[0].subCorporateTax` · `netAssetValueRaw.corpTaxReservedRows[<rowId>]`) |
 | `UnlistedAiQuestionCode` | 동상 | `"J-1"…"J-12" \| "F-1"…"F-5"` |
-| `UnlistedAiQuestion` | 동상 | `{ id; code; scope?:{fiscalYearIndex?; rowId?; findingId?}; prompt; kind:"choice"\|"amount"\|"choice_amount"; options?:{value;label}[]; unknownLabel:"모름"; onUnknownNote:string; basis:string; blocksCalculation:boolean; badges:UnlistedAiSourceBadge[] }` |
-| `UnlistedAiAnswer` · `UnlistedAiAnswerMap` | 동상 | `{ choice?:string; amount?:number; unknown?:true }` · `Record<questionId, UnlistedAiAnswer>` |
+| `UnlistedAiQuestion` | 동상 | `{ id; code; scope?:{fiscalYearIndex?; rowId?; findingId?}; prompt; kind:"choice"\|"amount"\|"choice_amount"; options?:{value;label}[]; basis:string; badges:UnlistedAiSourceBadge[] }` |
+| `UnlistedAiAnswer` · `UnlistedAiAnswerMap` | 동상 | `{ choice?:string; amount?:number }` · `Record<questionId, UnlistedAiAnswer>` |
 | `CrossCheckFinding` | `cross-check.ts` | `{ id; kind; severity:"mismatch"\|"info"; docRefs; expected?; actual?; diff?; message }` — `mismatch`마다 J-12 질문 1건 |
 | `buildFragment(bundle, answers)` | `build-fragment.ts` | 순수 — `{ fragment; fieldSources; questions; notices; blocked:boolean }`. **서버(답 `{}`)와 클라이언트(답 입력 시)가 같은 함수** |
-| `listUnknownAnswerNotices(v2)` | `unknown-notices.ts` | 저장된 V2 입력의 `reflection:"unknown"`·`bookFloor.justification:"unknown"` 등에서 「확인 필요」 고지를 도출 — 다시 연 화면도 같은 고지 |
 | `buildUnlistedItemFromAi(result, answers, base)` | `lib/calc/unlisted-stock-ai-apply.ts`(클라이언트) | `EstateItem`(비상장·정식평가) 반환. `base = { id; valuationDate }` |
 | 서버 전용 | `llm/*`·`pipeline.ts` | UI는 import 금지(boundary 테스트가 막는다) |
 
@@ -65,7 +64,7 @@
 | 2 | 필지·건물별 행 + 하한(건물 장부=재무상태표 / 197쪽 합) | D-7 · J-2 | 301,746 / 301,887(손계산 — PR-0b에서 실측 확정) | `book-value-floor-case-k.anchor.test.ts` | ☐ PR-0b |
 | 3 | 평가액<장부 + 정당한 사유 | 상증령 §55① 후단 단서 | 평가액 유지 | `book-value-floor.test.ts` | ☐ PR-0b |
 | 4 | `bookFloor` 미입력 = 현행(사례 6 자산 8행 −2,000,000 등) | D-7 | 91,548,350 | 기존 `evaluation-delta-rows.test.ts` N-1 | ✅ 존재(P-9가 겨냥) |
-| 5 | ③ 행 합(반영 안 됨·모름 포함) | D-8 · J-1 | 265,465,336 | `corp-tax-reserved-rows.test.ts` | ☐ PR-0c |
+| 5 | ③ 행 합(「반영 안 됨」 행만) | D-8 · J-1 | 265,465,336 | `corp-tax-reserved-rows.test.ts` | ☐ PR-0c |
 | 6 | ③ 행 없음 = 총액 칸 그대로 | D-8 | 기존 값 | 동상(+기존 `case-*`) | ☐ PR-0c |
 | 7 | 2022 ⑧ = 21+41 (45 오기 9,900,900) | 계획 §3.5 | 596,112,288 (18+45면 596,113,188) | `mapping-case-k.anchor.test.ts` | ☐ PR-3 |
 | 8 | 2022 ⑤ 손금산입측 승용차 · ⑱ 손금불산입측 | 계획 §3.5 (측,과목) | 4,265,934 · 39,911,926 | 동상 | ☐ PR-3 |
@@ -89,7 +88,7 @@ KoreanLaw MCP로 2026-12-17 조회한 현행 상증령 §55① (시행 2026-10-0
 ### 4.1 타입 변경 (`evaluation-delta.ts`)
 
 ```ts
-export type BookFloorJustification = "justified" | "not_justified" | "unknown";
+export type BookFloorJustification = "justified" | "not_justified"; // D-11 — 「모름」 없음
 export interface BookFloorSpec { justification?: BookFloorJustification }
 export interface EvaluationDeltaRow {
   /* …기존 필드 불변… */
@@ -112,11 +111,11 @@ export type EvaluationDeltaResultRow = EvaluationDeltaRow & {
 | `bookFloor` 없음 | 입력 그대로 (**현행**) |
 | `bookFloor` 있음 · 평가액 ≥ 장부 | 입력 그대로 (`bookFloorApplied` 없음) |
 | `bookFloor` 있음 · 평가액 < 장부 · `justification === "justified"` | 입력 그대로 |
-| `bookFloor` 있음 · 평가액 < 장부 · `"not_justified"`·`"unknown"`·미입력 | **`bookAmount`** (`bookFloorApplied: true`, `enteredEvaluationAmount` 보존) |
+| `bookFloor` 있음 · 평가액 < 장부 · `"not_justified"`(미입력은 ⑧·⑫ 차단 — 방어상 같게 계산) | **`bookAmount`** (`bookFloorApplied: true`, `enteredEvaluationAmount` 보존) |
 | 부채 행 | 무시 (⑧·⑫가 `bookFloor` 부착을 막는다) |
 
-- 미선택(`justification` 없음)은 ⑧·⑫가 막는다(통합 검토 R-2 — UI의 「미선택=차단」 3중 패턴과 일치). 엔진이 미입력을 「모름」처럼 계산하는 것은 ⑧을 건너뛴 입력에 대한 방어일 뿐이다.
-- 「모름」·미입력 = 장부가액: 전문이 「장부가액으로 하되 정당한 사유가 있으면 그러하지 아니하다」이고 입증은 납세자 몫(plan J-2)이라 사유가 확인되지 않으면 하한이 걸린다. D-3의 불리 방향과 같다.
+- 미선택(`justification` 없음)은 ⑧·⑫가 막는다(통합 검토 R-2 — UI의 「미선택=차단」 3중 패턴과 일치). 엔진이 미입력을 「없음」처럼 계산하는 것은 ⑧을 건너뛴 입력에 대한 방어일 뿐이다.
+- 「없음」 = 장부가액: 본문이 「장부가액으로 하되 정당한 사유가 있으면 그러하지 아니하다」이고 입증은 납세자 몫(plan J-2)이라 사유가 없으면 하한이 걸린다.
 - 행 단위다 — 합계 한 줄로 합치면 하한이 사라진다(plan §3.5·재검토 #21). `sumDelta`/`withDelta`는 치환된 행을 읽으므로 합계·`assetRows`·별지 제4쪽(`Page4ValuationDeltaTable.tsx:41·97`)·PDF가 모두 같은 값이다.
 - **연혁 게이트**(V-8 열림): `section-55-book-floor-era.ts`에 `SECTION_55_BOOK_FLOOR_FROM: Date`(UTC 자정)와 `hasSection55BookFloorRule(evaluationDate: Date | undefined): boolean`을 둔다 — 모양은 `section-56-paid-in-era.ts`의 `SECTION_56_PAID_IN_FROM`·`hasSection56PaidInRule`과 같다(날짜 모르면 현행). **상수 값은 이 문서에 쓰지 않는다**: 계획서가 말한 것은 「2003.10.1. 시행본에 없음 · 개정 표기 2003.12.30.」뿐이고, 현행 본문의 개정 표기(1998.12.31·2000.12.29·2003.12.30·2009.2.4)만으로는 후단 신설 시점·「정당한 사유」 단서 추가 시점이 같은지 알 수 없다. 개정본 MST 부칙 조회(V-8)가 끝나야 값을 넣는다 — **V-8 미해결이면 PR-0b를 머지하지 않는다**. 시기별 문언이 둘 이상이면 반환 타입을 boolean에서 유니언으로 넓힌다(호출부 1곳).
 - 게이트 밖(평가기준일 < FROM) + `bookFloor` 부착: 선례(`payablePvIssue`·엔진 `strict` throw)와 같게 ⑧·⑫가 막고, 엔진 `strict: true` 호출은 `TaxCalculationError(INVALID_INPUT)`, 표시용(비-strict)은 하한 없이 입력 그대로.
@@ -124,7 +123,7 @@ export type EvaluationDeltaResultRow = EvaluationDeltaRow & {
 
 ### 4.3 호출 경로 — `unlisted-orchestrator.ts`(751줄)는 수정하지 않는다
 
-`resolveEvaluationDelta`는 이미 `valuationDate`·`strict`를 받는다(`unlisted-orchestrator.ts:274-284`). 하한은 그 함수 안에서 걸리므로 orchestrator diff는 0이다. 결과 echo(`bookFloorApplied`·`enteredEvaluationAmount`)는 `EvaluationDeltaResult.assetRows`로 UI가 읽는다 — `UnlistedStockValuationResult`에 필드를 늘리지 않는다. 「모름」 고지는 엔진 `warnings`가 아니라 `listUnknownAnswerNotices`(§1.2)가 입력에서 도출한다. 이를 어기고 orchestrator를 열게 되면(751줄 ≥ 750) 루트 CLAUDE.md의 기회주의적 분리를 먼저 한다.
+`resolveEvaluationDelta`는 이미 `valuationDate`·`strict`를 받는다(`unlisted-orchestrator.ts:274-284`). 하한은 그 함수 안에서 걸리므로 orchestrator diff는 0이다. 결과 echo(`bookFloorApplied`·`enteredEvaluationAmount`)는 `EvaluationDeltaResult.assetRows`로 UI가 읽는다 — `UnlistedStockValuationResult`에 필드를 늘리지 않는다. 「모름」 고지는 없다(D-11). 이를 어기고 orchestrator를 열게 되면(751줄 ≥ 750) 루트 CLAUDE.md의 기회주의적 분리를 먼저 한다.
 
 ## 5. PR-0c — ③ 유보금액 행별 필드
 
@@ -138,11 +137,10 @@ corpTaxReservedRows?: import("@/lib/tax-engine/property-valuation/corp-tax-reser
 | 상태 | ③ (`resolveCorpTaxReserved(raw).amount`) |
 |---|---|
 | `corpTaxReservedRows` 없음 또는 빈 배열 | `corpTaxReservedAmount` 총액 그대로 (**현행**, `source: "total"`) |
-| 행 ≥ 1 | Σ `endingBalance` (행 중 `reflection !== "reflected"`) — `"not_reflected"`·`"unknown"`·미입력 포함 (`source: "rows"`). 미입력은 ⑧·⑫가 막는다(방어 규칙) |
+| 행 ≥ 1 | Σ `endingBalance` (행 중 `reflection === "not_reflected"`, `source: "rows"`). 미입력은 ⑧·⑫가 막고, 엔진은 방어로 포함(불리) |
 | 행 ≥ 1, 전부 「반영됨」 | 0 (**총액 칸으로 되돌아가지 않는다** — 행 존재가 우선) |
 
 - 부호: `endingBalance`는 음수 허용(△유보). 합은 부호 그대로 더한다 — `△`행이 「반영됨」이면 합에서 빠진다.
-- 「모름」 포함은 D-3의 불리 방향(평가액이 커지는 쪽 — 계획 §2.4에서 전체 포함 시 +8,989/주).
 - 행 상한 `CORP_TAX_RESERVED_ROWS_MAX = 50`, 정수만(`Number.isInteger`).
 - 위치: 로직은 신규 `corp-tax-reserved.ts`. `net-asset-calc.ts`(108줄)는 `input.corpTaxReservedAmount` 한 곳(`:56`)을 `resolveCorpTaxReserved(input).amount`로 바꾸는 **1줄**만 고친다. `calcNetAssetTotal` 호출부(orchestrator `:288`·`:316`)는 `...input.netAssetValueRaw`를 통째로 넘기므로 행이 그대로 닿는다 → **orchestrator diff 0**.
 - 선례 모양: `evaluationDeltaRows`(`resolveEvaluationDelta` — 행이 있으면 총액보다 우선, `evaluation-delta.ts:146`). 표시용은 `withResolvedEvaluationDelta`의 짝으로 `withResolvedCorpTaxReserved`.
@@ -173,7 +171,7 @@ corpTaxReservedRows?: import("@/lib/tax-engine/property-valuation/corp-tax-reser
 | ⑦ | `Page4ValuationDeltaTable.tsx`·`UnlistedStockBesshiPdfDocument.tsx:351` | `resolveBesshiEvaluationDelta`의 치환 행을 이미 읽는다. 「하한 적용(입력 N원)」 표시만 추가 — 공식 서식 replica 표라 별도 부기 행 |
 | ⑧ | `inheritance-validate-unlisted.ts:380-` 평가차액 행 블록 **+ 도구 빌더 `lib/calc/stock-valuation-tool.ts:104-115`**(도구는 `validateUnlistedStockV2` 전체를 부르지 않고 술어 3개만 부른다 — 통합 검토 R-6) | `validateBookFloorRows`(자산 행 전용 · 게이트 밖 날짜 · **평가액 < 장부인데 사유 미선택 → 차단**) — 두 곳 같은 술어 |
 | ⑨⑩⑪ | 양도세 전용 | 해당 없음 |
-| ⑫ | `unlisted-stock-valuation-v2.schema.ts:113` `evaluationDeltaRowSchema` | `bookFloor: z.object({ justification: z.enum(["justified","not_justified","unknown"]).optional() }).optional()` — **선언 안 하면 strip**. superRefine(`:449` 부근)에서 `bookFloorIssue` |
+| ⑫ | `unlisted-stock-valuation-v2.schema.ts:113` `evaluationDeltaRowSchema` | `bookFloor: z.object({ justification: z.enum(["justified","not_justified"]).optional() }).optional()` — **선언 안 하면 strip**. superRefine(`:449` 부근)에서 `bookFloorIssue` |
 
 ### 6.3 PR-0c (`corpTaxReservedRows`)
 
@@ -207,7 +205,7 @@ corpTaxReservedRows?: import("@/lib/tax-engine/property-valuation/corp-tax-reser
 | `document-schemas.ts` | 문서별 Zod(§7.2) | 공용 |
 | `evidence.ts` | `parseKrwQuote`·`numberInPageText`(§7.4) | 공용 |
 | `cross-check.ts` | §7.5 등식 함수 | 공용 |
-| `mapping-dictionary.ts` · `build-fragment.ts` · `questions.ts` · `unknown-notices.ts` | 매핑·질문(§7.6~7.7) | 공용 |
+| `mapping-dictionary.ts` · `build-fragment.ts` · `questions.ts` | 매핑·질문(§7.6~7.7) | 공용 |
 | `usage.ts` | `sumUsage(calls) → UnlistedAiUsage` | 공용 |
 | `pipeline.ts` | `runUnlistedAiPipeline({ files, hint, signal, emit })` | O |
 
@@ -259,7 +257,7 @@ corpTaxReservedRows?: import("@/lib/tax-engine/property-valuation/corp-tax-reser
 | `checkIncomeStmtVsForm3` | 손익계산서 당기순이익 = 3호 01 |
 | `checkDeltaBookVsBs` | 평가차이 자료 장부 합 = 재무상태표 해당 계정(사례 K 건물 불일치 2,237,515,286 vs 2,256,899,037 → J-12) |
 | `checkQuoteVsAmount` · `checkTextLayer` | §7.4 |
-- `mismatch` finding마다 J-12 질문 1건(`scope.findingId`). 선택지: 「추출 오류 — 직접 입력」 / 「원본 오기 — 값 선택」. **「모름」 = `blocksCalculation: true` → `buildFragment().blocked` → 종목 생성 불가**(통합 검토 R-4 — 칸을 0으로 비워 두면 ⑧이 「비움」과 0을 구별하지 못해 조용히 계산된다).
+- `mismatch` finding마다 J-12 질문 1건(`scope.findingId`). 선택지: 「추출 오류 — 직접 입력」 / 「원본 오기 — 값 선택」. 「모름」 선택지는 없다(D-11) — 둘 중 하나를 고르기 전에는 `buildFragment().blocked`라 종목을 만들지 않는다(칸을 0으로 비우면 ⑧이 「비움」과 0을 구별하지 못한다 — 2회차 R-4).
 
 ### 7.6 매핑 (`mapping-dictionary.ts` · `build-fragment.ts`)
 
@@ -268,30 +266,31 @@ corpTaxReservedRows?: import("@/lib/tax-engine/property-valuation/corp-tax-reser
 - ⑧ 범위(가산세 20·외국법인세액·미환류 59~64·29)는 V-3, ⑯ 유보 포함은 V-10 — 해당 사전 항목은 `blockedBy: "V-3"` 표식을 달고 PR-3 착수 조건이 풀리기 전에는 구현하지 않는다.
 - 사업연도 → `fiscalYears[0..2]`(종료일 최신순 = ×3·×2·×1). 사용자가 직접 정하는 칸이 아니므로 `missing_fiscal_year` finding이 있으면 해당 슬롯은 비우고 질문한다(자동 채움 금지).
 - ③: 50호(을) 행 → `corpTaxReservedRows` 행(과목·기말·J-1 답 → `reflection`). 평가차액: 평가차이 자료의 **필지·건물·종목별 행** → `evaluationDeltaRows`(계정 합계 한 줄 금지), 평가액 = 사용자 확인값, `bookFloor` 부착 여부는 J-2.
-- 자산 차감계정 충당금(대손충당금·재고자산평가충당금 등)을 J-5에서 「아님」(또는 「모름」)으로 답하면 **평가차액 행**(평가액 = 차감 전 금액, 장부 = 순액)으로 되돌린다 — 교재 사례 K 제4쪽 방식. ⑰ 「제충당금」 칸은 부채로 계상된 충당금에만 쓴다(통합 검토 R-15).
+- 자산 차감계정 충당금(대손충당금·재고자산평가충당금 등)을 J-5에서 「아님」으로 답하면 **평가차액 행**(평가액 = 차감 전 금액, 장부 = 순액)으로 되돌린다 — 교재 사례 K 제4쪽 방식. ⑰ 「제충당금」 칸은 부채로 계상된 충당금에만 쓴다(통합 검토 R-15).
 - 순자산 칸 매핑(계획 §3.5): 제2쪽 ① ⑨ ← 평가기준일 재무상태표 자산·부채총계, ⑩⑪⑫ ← 기타사항, ⑬ `dividendPayable`·⑭ `retirementProvision` ← 기타사항. 확정 숫자만 채우고, 문서에 없으면 비운 뒤 질문(자동 안분·기본값 금지).
 
 ### 7.7 질문 모델 (D-3 — 판단은 전부 질문)
 
-`questions.ts`가 질문 정의 `QUESTION_DEFS: Record<UnlistedAiQuestionCode, { build(ctx): UnlistedAiQuestion[]; apply(draft, answer): void; onUnknown: … }>`를 둔다. `buildFragment`가 정의를 순회해 답이 없으면 질문으로 남기고, 답이 있으면 `apply`가 조각을 바꾼다. 「모름」은 사실을 몰라 혜택 요건이 입증 안 된 상태로 계산한다(계획 §3.5).
+`questions.ts`가 질문 정의 `QUESTION_DEFS: Record<UnlistedAiQuestionCode, { build(ctx): UnlistedAiQuestion[]; apply(draft, answer): void }>`를 둔다. `buildFragment`가 정의를 순회해 답이 없으면 질문으로 남기고, 답이 있으면 `apply`가 조각을 바꾼다. **미답 질문이 1건이라도 있으면 `blocked: true`** — 「모름」 선택지는 없다(D-11).
 
-| 코드 | 「모름」일 때 조각 | 결과 칸 |
+| 코드 | 답 → 조각 | 결과 칸 |
 |---|---|---|
-| J-1 | `corpTaxReservedRows[].reflection = "unknown"` (③ 포함) | PR-0c |
-| J-2 | `evaluationDeltaRows[].bookFloor = { justification: "unknown" }` (장부가액) | PR-0b |
-| J-3 | **필수 응답** — 「모름」 = 본칙 보충적 (`otherUnlistedHoldings[]`의 `movingAverageAcquisitionValue`·`marketValue` 미설정). 통합 검토 R-3: 「선택 없음 = 기본값」은 D-3 위반 | §54③ |
-| J-4 | 차감 안 함 (⑩~⑬ 비움) | `FiscalYearAdjustment.subFines`·`subCompulsoryPublicCharges`·`subPunitiveDamages`·`subWithholdingPenalty` |
-| J-5 | 아님 = 확정분 가산 안 함 (`otherProvision` 비움 · ⑯⑰ 차감 유지) | `otherProvision` |
-| J-6 | 가산 (`otherEarnedRights`에 확인된 권리 금액을 넣고 장부 중복은 차감 안 함) | `otherEarnedRights` |
-| J-7·J-8 | 시가·담보채권 없음 + 보충적 + 「확인 필요」 | `evaluationDeltaRows` 평가액 |
-| J-9 | 조정 안 함 | `subDepreciationShortage`·`subForexValuationLoss`·`addForexValuationGain` |
-| J-10 | 신고서 금액 그대로 | `subCorporateTax` |
-| J-11 | 차감 안 함 | `prepaidExpenses`(선급비용 비용 확정분) — 이연법인세자산·미수수익 원천징수의 칸은 V-13 전 **확인 필요** |
-| J-12 | **확인 단계 차단** — 「모름」이 하나라도 있으면 `buildFragment`의 `blocked: true`, 종목을 만들지 않는다(통합 검토 R-4: 금액 칸이 `number`라 「비움」을 ⑧이 구별하지 못한다) | — |
-| F-1 | 보유주식수 → `ownedShares` (모름 = 비움, ⑧이 막음) | |
+| J-1 | `corpTaxReservedRows[].reflection = "reflected" \| "not_reflected"` | PR-0c |
+| J-2 | `evaluationDeltaRows[].bookFloor = { justification: "justified" \| "not_justified" }` (D-10 `assetValuationBasis = "supplementary"` 행만) | PR-0b |
+| J-3 | 시가 → `marketValue` · 취득가액 → `movingAverageAcquisitionValue` · 보충적 → 둘 다 미설정(엔진 본칙) — `otherUnlistedHoldings[]` | §54③ |
+| J-4 | 고른 칸에 금액: `subFines`(⑩)·`subCompulsoryPublicCharges`(⑪)·`subPunitiveDamages`(⑫)·`subWithholdingPenalty`(⑬) · 「차감 대상 아님」 → 넣지 않음 | `FiscalYearAdjustment` |
+| J-5 | 확정분 → `otherProvision`(⑮) · 아님 → 부채 계상 충당금은 `allowanceExcluded`(⑰), 자산 차감계정은 평가차액 행 | `netAssetValueRaw` |
+| J-6 | `otherEarnedRights` = 확정 권리 − 장부 중복분 | `netAssetValueRaw` |
+| J-7 | 있음 → 해당 자산 평가차액 행 평가액 = 시가 | `evaluationDeltaRows` |
+| J-8 | 있음 → 평가액 = max(보충적 평가액, 채권액) | `evaluationDeltaRows` |
+| J-9 | 있음 → `subDepreciationShortage`·`subForexValuationLoss`·`addForexValuationGain`·환입 안분 | `FiscalYearAdjustment` |
+| J-10 | 있음 → `subCorporateTax` = 경정 후 세액 | `FiscalYearAdjustment` |
+| J-11 | 있음 → `prepaidExpenses`(선급비용 확정분) · 이연법인세자산·미수수익 원천징수의 칸은 V-13 전 **확인 필요** | `netAssetValueRaw` |
+| J-12 | 고른 값(추출 오류 → 직접 입력값 · 원본 오기 → 선택값)을 해당 칸에 | 해당 칸 |
+| F-1 | 보유주식수 → `ownedShares` | |
 | F-2 | 최대주주 등 → `isMaxShareholder`·`isSection22MajorShareholder`·`isMaxShareholderOver50` | |
 | F-3 | 기업 규모 → `companySize` | |
-| F-4 | 부동산과다보유법인 → `isRealEstateHeavy` | |
+| F-4 | 부동산과다보유법인 → `isRealEstateHeavy` (참고 비율 표시) | |
 | F-5 | 직전 3년 계속 결손 → `isContinuousLossLastThreeYears` | |
 
 - F-1~F-5는 계획서 J 표에 없지만 `UnlistedStockValuationInput`의 **필수 판단 필드**(`types:150·153·235·243`)라 D-3상 질문이어야 한다(§10 갭 #1). `netAssetOnlyReason`(§54④)은 계획 §7 범위 밖이라 질문하지 않고 비워 둔다(사용자가 카드에서 직접 고른다).
@@ -352,7 +351,7 @@ corpTaxReservedRows?: import("@/lib/tax-engine/property-valuation/corp-tax-reser
 | PR-2 | `__tests__/lib/unlisted-stock-ai/{access-guard,route-limits,evidence,cross-check,usage,pdf-inspect}.test.ts` | 게이트 4조합 · 숫자 대조 · §7.5 등식 전부(사례 K 오기 2건 포함) · 합산 · 텍스트 층 유무 |
 | | `__tests__/lib/unlisted-stock-ai/pipeline.test.ts` | LLM 호출을 fake `PdfSourceProvider`·fake runner로 주입 — 문서 1건 실패 시 나머지 계속 · abort 시 추가 호출 0 |
 | | `__tests__/lib/unlisted-stock-ai/proxy-matcher.test.ts` · boundary 목록 추가(§8.2) | |
-| PR-3 | `__tests__/lib/unlisted-stock-ai/{mapping,questions}.test.ts` · `mapping-case-k.anchor.test.ts` | 서식 칸값 → 매핑 → 칸별 anchor(§2 #7·8·10) · 「모름」 방향 표(§7.7) 전 행 |
+| PR-3 | `__tests__/lib/unlisted-stock-ai/{mapping,questions}.test.ts` · `mapping-case-k.anchor.test.ts` | 서식 칸값 → 매핑 → 칸별 anchor(§2 #7·8·10) · 답 → 조각 표(§7.7) 전 행 · 미답 1건이면 `blocked` |
 | PR-4 | `e2e/tools-stock-valuation-pdf-ai.spec.ts` + `e2e/_helpers/unlisted-ai-mock.ts` | **합성 서식 PDF**(임의 숫자, 스크립트로 생성) + `page.route`로 `UNLISTED_AI_ROUTE`의 NDJSON fixture 응답. 게이트는 서버 렌더라 `page.route`로 못 막는다(`e2e/CLAUDE.md` §5-1) → `playwright.config.ts` `webServer.env`에 `UNLISTED_STOCK_AI_DEV: "1"`·`ANTHROPIC_API_KEY ?? "e2e-dummy"` 폴백(`KOREAN_LAW_OC` 선례). E2E는 dev 서버(`npm run dev`)라 NODE_ENV=development로 게이트가 열린다(확인) |
 | 저장소 밖 | `~/tax-knowledge-private/unlisted-stock-ai/` (경로는 환경변수) | 교재 PDF·정답표·칸별 채점(V-1 일치율). 채점 러너 위치는 1주택 AI와 같은 방식 — **러너 소재 확인 필요** |
 
@@ -368,7 +367,7 @@ corpTaxReservedRows?: import("@/lib/tax-engine/property-valuation/corp-tax-reser
 | P-4 | 사전 키에서 측(side) 제거 | `mapping-case-k` ⑤ 4,265,934 · ⑱ 39,911,926 |
 | P-5 | `checkUnlistedStockAiAccess` 항상 ok | `access-guard.test.ts` |
 | P-6 | `numberInPageText` 항상 true | `evidence.test.ts` 불일치 경고 |
-| P-7 | J-2 「모름」 → `justified`로 반전 | `questions.test.ts` J-2 모름 = 장부가액 |
+| P-7 | J-2 「없음」 → `justified`로 반전 | `questions.test.ts` J-2 없음 = 장부가액 |
 | P-8 | ⑧ 매핑을 18+45로 | `mapping-case-k` 2022 ⑧ 596,112,288 (오기 시 596,113,188) |
 
 - P-10은 계획 §6.1이 「기존 anchor 중 ③ 총액이 있는 것」을 기대했으나 확인 결과 `__tests__`의 `corpTaxReservedAmount:` 리터럴 중 0이 아닌 값이 없다(grep 0건) → 신규 anchor가 필수다.
@@ -387,6 +386,18 @@ corpTaxReservedRows?: import("@/lib/tax-engine/property-valuation/corp-tax-reser
 
 미해결(착수 조건): V-2(`PdfSourceProvider` 구현·`UNLISTED_AI_LIMITS`·동시성·`maxDuration`) · V-3(⑧ 범위) · V-4(③ 근거 — PR-0c) · V-8(연혁 게이트 값 — PR-0b) · V-9(J-4 선택지) · V-11(장부가액 정의 — PR-0b) · V-12(제3호 등식) · V-13(J-11 칸).
 
+## 10.1 D-10 반영 (사용자 결정 2026-12-17 — 계획 Q-6 (b))
+
+- 새 자산 행은 「평가 방법」 선택이 필수다. 기존 저장 행과 새 미선택 행을 ⑧이 구별해야 하므로 속성을 하나 더 둔다(착수 시 이름 확정 — 초안):
+  `EvaluationDeltaRow.assetValuationBasis?: "supplementary" | "market" | "other" | "unset"`
+  - `undefined` = 이 결정 전 저장 행 → 지금처럼 계산(하한 없음, P-9 불변).
+  - `"unset"` = `makeNewRow`가 만든 새 자산 행 → ⑧·⑫ 차단(「평가 방법을 고르세요」).
+  - `"supplementary"`(§60③·§66) → `bookFloor` 필수(정당한 사유 있음/없음, §4.2 그대로).
+  - `"market"`·`"other"` → `bookFloor` 없음(하한 없음).
+- 14지점: §6.2 표에 ①②⑤⑧⑫를 같은 자리로 더한다. 부채 행에는 붙이지 않는다.
+- 결정 전 저장값과 새 입력이 같은 화면에 섞인다. 기존 행에는 「평가 방법 미지정(이전 입력)」 caption을 단다(UI 문서 §2.2).
+
 ## 11. 통합 검토 반영 (2026-12-17, 계획서 §8 2회차)
 
 - R-2 미선택 차단 · R-3 J-3 필수 · R-4 J-12 확인 단계 차단 · R-6 ⑧ 두 호출처 · R-8 P-1 설명 · R-9 스킬 문서 확인 · R-15 자산 차감 충당금 → 평가차액 행. 상세는 계획서 §8 2회차 표.
+- D-11(2026-12-17): 「모름」 선택지 삭제 — 타입 2값 · `listUnknownAnswerNotices`/`unknown-notices.ts` 폐기 · 미답 = `blocked`.
