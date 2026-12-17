@@ -231,6 +231,7 @@ export function calcHousingPropertyTaxLines(
       isExcluded,
       // 감면후 실부과 재산세 — 최상위 totalPropertyTax("재산세 참고", 토지분 ⓐ와 합산)·grandTotal 집계용
       propertyTax: imposedTax,
+      ...(prop.propertyTaxAmount !== undefined ? { propertyTaxDirectInput: true } : {}),
       // ② ⓐ 재산세 주택별 산출근거 표시용 echo (감면·지분·감면후 공시 — 계산 무변경)
       reductionRate: rate,
       ownershipRatio: ratio ?? 1,
