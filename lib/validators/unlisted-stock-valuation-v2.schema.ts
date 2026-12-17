@@ -301,6 +301,32 @@ export const unlistedStockValuationV2Schema = z
                 perShareNetAsset: z.number().finite(),
               }),
             ),
+            // 「후보에서 자동 선정」 방식 (운영규정 §19·§20) — 없으면 Zod strip으로 직접 입력 방식으로 오해석된다
+            selection: z
+              .object({
+                target: z.object({
+                  industryCode: z.string(),
+                  totalAssets: z.number().finite(),
+                  sales: z.number().finite(),
+                  netIncome: z.number().finite(),
+                  fiscalMonths: z.number().finite(),
+                }),
+                candidates: z.array(
+                  z.object({
+                    name: z.string(),
+                    industryCode: z.string(),
+                    roe: z.string(),
+                    totalAssets: z.number().finite(),
+                    sales: z.number().finite(),
+                    perShareOrdinaryIncome: z.number().finite(),
+                    perShareNetAsset: z.number().finite(),
+                    avgClosingPrice: z.number().finite().optional(),
+                    generalCriteriaMet: z.boolean(),
+                    excludedEntity: z.boolean(),
+                  }),
+                ),
+              })
+              .optional(),
           })
           .optional(),
       })
