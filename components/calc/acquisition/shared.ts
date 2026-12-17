@@ -15,6 +15,7 @@ import type { RentalReductionPath, RentalUnitKind } from "@/lib/tax-engine/types
 import { RENTAL_UNIT_KINDS_BY_PROPERTY } from "@/lib/tax-engine/acquisition-private-rental-reduction";
 import { resolveRentalPath } from "@/lib/tax-engine/acquisition-private-rental-reduction";
 import { REPLACEMENT_CAUSES } from "@/lib/tax-engine/acquisition-replacement-reduction";
+import { URBAN_REDEV_CAUSES } from "@/lib/tax-engine/acquisition-urban-redev-common";
 import type { FormState } from "./form-state";
 
 // 폼 상태·초기값은 `form-state.ts` — 기존 import 경로 유지를 위해 재수출한다.
@@ -174,6 +175,14 @@ export function resolveRentalUnitKind(form: Pick<FormState, "propertyType" | "ac
  */
 export function isReplacementReductionVisible(form: Pick<FormState, "propertyType" | "acquisitionCause">): boolean {
   return ["housing", "land", "land_farmland", "building"].includes(form.propertyType) && REPLACEMENT_CAUSES.includes(form.acquisitionCause);
+}
+
+/**
+ * 주거환경개선·재개발 감면(지특법 §74④⑤) 카드가 화면에 보이는가 — 물건 4종 + 원인(엔진 `URBAN_REDEV_CAUSES` 단일 소스: 신축·매매).
+ * Step5(⑤)·④(body)·⑧(validate)이 같은 술어를 쓴다(3중 패턴).
+ */
+export function isUrbanRedevReductionVisible(form: Pick<FormState, "propertyType" | "acquisitionCause">): boolean {
+  return ["housing", "land", "land_farmland", "building"].includes(form.propertyType) && URBAN_REDEV_CAUSES.includes(form.acquisitionCause);
 }
 
 export const STEPS = [

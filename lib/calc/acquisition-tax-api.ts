@@ -16,6 +16,7 @@ import { isFixedDeductionReductionVisible } from "@/components/calc/acquisition/
 import { isSelfCultivationVisible } from "@/components/calc/acquisition/shared";
 import { rentalReductionBody } from "@/lib/calc/acquisition-tax-api-rental";
 import { replacementReductionBody } from "@/lib/calc/acquisition-tax-api-replacement";
+import { urbanRedevReductionBody } from "@/lib/calc/acquisition-tax-api-urban-redev";
 import { resolveSelfCultivationLandKind } from "@/components/calc/acquisition/shared";
 // 법률 제17473호 부칙 제6조 입력 게이트 leaf — ⑤와 같은 술어
 import { effectiveSaleContractDate } from "@/lib/calc/acquisition-sale-contract-transition";
@@ -591,6 +592,9 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
 
   // ─── 토지수용 등 대체취득 감면(지특법 §73) — 취득 시기 칸이 채워진 뒤 · 카드가 보이는 경우만(⑤·⑧과 같은 술어) ───
   Object.assign(body, replacementReductionBody(form, body));
+
+  // ─── 주거환경개선·재개발 감면(지특법 §74④⑤) — 취득 시기·전용면적·민간임대 합산분이 채워진 뒤 · 카드가 보이는 경우만(⑤·⑧과 같은 술어) ───
+  Object.assign(body, urbanRedevReductionBody(form, body));
 
   // ─── 간주취득 ───
   const isDeemedMajor = form.acquisitionCause === "deemed_major_shareholder";
