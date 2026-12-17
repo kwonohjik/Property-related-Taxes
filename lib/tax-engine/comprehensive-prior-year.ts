@@ -35,6 +35,7 @@ import type {
   PreviousYearAutoInput,
   PreviousYearEquivalentResult,
   PriorPropertyTaxLine,
+  PropertyTaxCredit,
 } from "./types/comprehensive.types";
 
 /**
@@ -277,4 +278,40 @@ export function restrictPriorAutoToIncluded(
     priorHouseOwnershipRatios: pick(auto.priorHouseOwnershipRatios),
     taxableHouseCount: Math.max((auto.taxableHouseCount ?? values.length) - removed, 0),
   };
+}
+
+/** 혼재 ⓐ 구성 결과 — `PropertyTaxCredit.mixedDirectAuto`와 같은 모양 */
+export type MixedDirectAutoCap = NonNullable<PropertyTaxCredit["mixedDirectAuto"]>;
+
+/**
+ * 혼재(과세 주택 중 일부만 고지서 직접입력)의 ⓐ 구성 — 직접입력분은 고지서 금액 그대로(법 §9③ 「부과된 세액」, 이미 상한 적용 후),
+ * **자동 산출 주택분에만** 구 지방세법 §122 단서 상한(직전연도 상당액 × 105/110/130%)을 건다.
+ *
+ * 직전연도 상당액은 주택별로 계산되므로(`detail.propertyTaxBreakdown`) 자동 주택들의 합을 따로 구할 수 있다 — 안분이 아니다.
+ * 상한율 구간은 자동 주택들의 감면후 공시 합 기준(전부 자동이면 종전 집계 Min과 같은 값).
+ *
+ * @param houses 과세표준합산주택(합산배제 제외)을 당해 입력 순서대로
+ * @param priorLines 같은 순서의 직전연도 주택별 상당액. 대응을 알 수 없으면 null — 상한 없이 합계만 돌려준다
+ */
+export function calcMixedDirectAutoCap(
+  assessmentYear: number,
+  houses: ReadonlyArray<{ isAuto: boolean; tax: number; effectiveAssessedValue: number }>,
+  priorLines: ReadonlyArray<{ reducedTax: number }> | null,
+): MixedDirectAutoCap {
+  let directTotal = 0;
+  let autoTotal = 0;
+  let autoValue = 0;
+  let priorEquiv = 0;
+  houses.forEach((h, i) => {
+    if (!h.isAuto) {
+      directTotal += h.tax;
+      return;
+    }
+    autoTotal += h.tax;
+    autoValue += h.effectiveAssessedValue;
+    if (priorLines) priorEquiv += priorLines[i].reducedTax;
+  });
+  const capPct = priorLines ? getHousingTaxCapPct(assessmentYear, autoValue) : null;
+  if (capPct === null) return { directTotal, autoTotal };
+  return { directTotal, autoTotal, cap: { priorEquiv, capPct, capAmount: Math.floor((priorEquiv * capPct) / 100) } };
 }

@@ -434,6 +434,19 @@ export interface PropertyTaxCredit {
   propertyFairMarketRatio?: number;   // 재산세 공정시장가액비율 (②ⓐ "× 45%" — getPropertyFmrForProration)
   propertyTaxBaseAmount?: number;     // 재산세 과세표준 (②ⓐ 공시가격 × FMR — aggregatedPropertyTaxBase)
   priorPropertyTaxCapPct?: number | null; // 재산세 세부담상한율 (②ⓐ §122 단서 — 자동모드만, 2024+/비자동=null)
+  /**
+   * 혼재 echo — 과세 주택 중 일부만 고지서 직접입력(≥1채 직접 · ≥1채 자동)일 때만. 직접입력 합계는 그대로, 자동 산출 주택분에만
+   * §122 단서 상한. `cap` 없음 = 직전 공시 배열이 주택 수와 대응되지 않아 상한을 못 건 경우(경고로 고지).
+   */
+  mixedDirectAuto?: {
+    directTotal: number;  // 직접입력(고지서) 주택 부과세액 합
+    autoTotal: number;    // 자동 산출 주택 부과세액 합 (상한 적용 전)
+    cap?: {
+      priorEquiv: number; // 자동 주택들의 직전연도 재산세상당액 합
+      capPct: number;     // 자동 주택들의 감면후 공시 합 기준 105/110/130
+      capAmount: number;  // priorEquiv × capPct
+    };
+  };
 }
 
 /**
