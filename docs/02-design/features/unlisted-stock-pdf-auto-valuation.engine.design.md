@@ -266,7 +266,7 @@ corpTaxReservedRows?: import("@/lib/tax-engine/property-valuation/corp-tax-reser
 
 ### 7.6 매핑 (`mapping-dictionary.ts` · `build-fragment.ts`)
 
-- 사전 키는 **(측, 과목)**이다. 항목 = `{ side; accountPatterns: string[]; target: fieldPath; sources: string[] }`. 대상은 `FiscalYearAdjustment`의 필드명(`types:50-88`): ① `taxableIncome`←3호 06 · ② `addRefundInterest` · ③ `addLossFromDividend` · ④ `addCarriedDonation`←3호 54 · ⑤ `addCarriedCarPayment`(**손금산입 측** 승용차) · ⑧ `subCorporateTax`←3호 21 + 41 + 61 + 62 + J-15(07 ≠ 0이면 21 대신 J-14 · 29·63 ≠ 0이면 `blocked` — V-15) · ⑨ `subAdditionalTaxes`←기타사항 연도별 표 · ⑮ `subDonationExcess`←3호 05 + 15호 비지정기부금 · ⑭ `subExcessiveExpenses`←15호 §26 과목(5회차) · ⑯ `subEntertainmentExcess`←15호 기업업무추진비(기타사외유출 자동, 그 밖 J-13 — 정정: 「처분 무관」은 §7.6 아래 규칙과 어긋났다) · ⑰ `subNonBusinessExpenses`←J-4 「§27」(5회차) · ⑱ `subNonBusinessCarExpenses`(**손금불산입 측** 승용차) · ⑲ `subInterestPayment`←§28①1~4호·② 과목(「지급이자」·「채권자불분명사채이자」·「건설자금이자」 등) · ② 패턴에 「국세환급가산금」·「지방세환급가산금」 추가. 사전에 걸리지 않은 제15호 행(「법인세등」 제외)은 처분과 무관하게 J-4로 올린다(조용히 빠지는 행 0 — anchor로 고정). ⑦ `addOtherByOrdinance`·㉒ `subOtherByOrdinance`는 V-27(위임 규정 확인) 전까지 매핑하지 않는다.
+- 사전 키는 **(측, 과목)**이다. 항목 = `{ side; accountPatterns: string[]; target: fieldPath; sources: string[] }`. 대상은 `FiscalYearAdjustment`의 필드명(`types:50-88`): ① `taxableIncome`←3호 06 · ② `addRefundInterest` · ③ `addLossFromDividend` · ④ `addCarriedDonation`←3호 54 · ⑤ `addCarriedCarPayment`(**손금산입 측** 승용차) · ⑧ `subCorporateTax`←3호 21 + 41 + 61 + 62 + J-15(07 ≠ 0이면 21 대신 J-14 · 29·63 ≠ 0이면 `blocked` — V-15) · ⑨ `subAdditionalTaxes`←기타사항 연도별 표 · ⑮ `subDonationExcess`←3호 05 + 15호 비지정기부금 · ⑭ `subExcessiveExpenses`←15호 §26 과목(5회차) · ⑯ `subEntertainmentExcess`←15호 기업업무추진비(기타사외유출 자동, 그 밖 J-13 — 정정: 「처분 무관」은 §7.6 아래 규칙과 어긋났다) · ⑰ `subNonBusinessExpenses`←J-4 「§27」(5회차) · ⑱ `subNonBusinessCarExpenses`(**손금불산입 측** 승용차) · ⑲ `subInterestPayment`←§28①1~4호·② 과목(「지급이자」·「채권자불분명사채이자」·「건설자금이자」 등) · ② 패턴에 「국세환급가산금」·「지방세환급가산금」 추가. 사전에 걸리지 않은 제15호 행(「법인세등」 제외)은 처분과 무관하게 J-4로 올린다(조용히 빠지는 행 0 — anchor로 고정). ⑦ `addOtherByOrdinance`·㉒ `subOtherByOrdinance`는 매핑하지 않고 0으로 둔다 — 상증령 §56④1호마목·2호다목의 위임을 받는 상증칙 조항이 없다(계획 V-27 ✅ 6회차). PDF 경로가 이 두 칸에 쓰면 anchor가 실패해야 한다(P-20).
 - 불변식(테스트로 고정): 「법인세등」 행은 어느 칸에도 안 간다 · 코드 17 → ⑨ 금지 · ⑧은 18+45가 아니다 · ⑧에 20(법인세 가산세)이 21을 거쳐 들어 있으므로 J-4에서 법인세 가산세를 다시 빼지 않는다.
 - ⑧ 범위(V-3 ✅): 법인세 총결정세액 = 21(18−19+20) + 토지등 41 + 미환류 61·62 + 외국법인세액(J-15). 07(이월결손금) ≠ 0인 연도는 21 대신 J-14 금액(이월결손금 공제 전 소득 기준 — 서식 08·09가 0으로 적혀 있을 수 있어 칸값으로 다시 계산하지 않는다). 29·63은 근거 없음(V-15) → 0이 아니면 `blocked`.
 - ⑯(V-10 ✅): 처분 「기타사외유출」인 기업업무추진비 행은 자동, 그 밖의 처분 행은 J-13.
@@ -308,7 +308,7 @@ corpTaxReservedRows?: import("@/lib/tax-engine/property-valuation/corp-tax-reser
 | J-21 | → `preGiftRetainedEarnings`(⑦) | `netAssetValueRaw` |
 | J-22 | → `capitalChanges`(종류 4값·1주당 납입/지급액) · 없음 → `[]` | 입력 |
 | J-23 | → PR-0d 신규 필드(매입 무체재산권 감가상각 후 금액 — §12) | 입력 |
-| J-24 | → PR-0d 신규 필드(법인전환 단서·개인사업 기간 순손익 — §12, V-18) | 입력 |
+| J-24 | → PR-0d 신규 필드(법인전환 단서·개인사업 기간 연도별 순손익 — §12, D-16) | 입력 |
 | F-1 | 보유주식수 → `ownedShares` | |
 | F-2a | 최대주주등 → `isMaxShareholder` | |
 | F-2b | (평가기준일 2000.1.1.~2019.12.31.) → `isMaxShareholderOver50` | |
@@ -431,11 +431,13 @@ corpTaxReservedRows?: import("@/lib/tax-engine/property-valuation/corp-tax-reser
 - D-11(2026-12-17): 「모름」 선택지 삭제 — 타입 2값 · `listUnknownAnswerNotices`/`unknown-notices.ts` 폐기 · 미답 = `blocked`.
 - 4회차 법령 확인(2026-12-17, 계획 §8): `statutoryBookAmount` 신설(V-11) · 게이트 2004-01-01(V-8) · `CorpTaxReservedTreatment` 4값(V-4) · ⑧ 범위(V-3) · J-4 가산세(V-9) · J-11 정정·J-13~J-15 추가 · 개발비·이연법인세 자동(V-13).
 - 5회차 평가서 작성요령 대조(2026-12-17, 계획 §8): J-4 ⑭·⑰ 분리 · J-5 확정분 정정 · J-9 ⑳ 두 금액 · J-3 → 종목 행 평가액 · J-3b·J-16~J-24 · F-2a~c·F-6~F-9 · 스키마(`representative`·`revenue`·`otherRows`·`confirmedPayables`·`capitalChanges` 4값) · D-12 차단 · PR-0d(§12).
+- 6회차 법령 확인(2026-12-17, 계획 §8): ⑦·㉒ = 0(V-27 — 위임 조항 없음) · PR-0d 개인사업 기간 연도별 직접 입력(D-16) · 연혁 게이트 2015.2.3.(§55③2호 단서)·2020.2.11.(§59② 괄호).
 
 ## 12. PR-0d — 영업권 엔진 보완 (D-13 · 초안, 이름은 착수 시 확정)
 
 - 매입 무체재산권(영업권 상당액에 포함되는 것)의 평가기준일까지 감가상각 공제 후 금액 → `UnlistedStockValuationInput` 신규 선택 필드 → `calcGoodwill`의 「아」 공제. 지금은 orchestrator가 이 값을 넘기지 않아(`unlisted-orchestrator.ts:341-348`) 「아」가 늘 0이다. 상증령 §59② 단서(「별도로 평가하지 않되, 해당 무체재산권의 평가액이 환산한 가액보다 큰 경우에는 해당 가액을 영업권의 평가액으로」)의 비교도 함께 둔다.
 - §55③2호 단서(가·나목 모두 해당) → 신규 선택 필드. 해당이면 `lt3y`(사업개시 3년 미만)여도 영업권을 합산한다(`goodwill.ts:98-99` 「단서 미적용」 주석 해소).
-- §59② 괄호(개인사업 기간 포함 가중평균) → 개인사업 기간 순손익 입력. 산정 방법은 계획 V-18 해소 후 정한다 — **V-18 전 착수 금지**.
+- §59② 괄호(개인사업 기간 포함 가중평균) → 개인사업 기간 **연도별 순손익액 직접 입력**(계획 D-16 — 법령·상증칙·작성방법에 산정 방법이 없다). 법인전환 연도는 개인+법인 합계 1칸(법인 부분은 참고값만). 엔진은 받은 금액을 `weightedAvg3y`를 만드는 기존 §56① 산식(3·2·1)의 해당 연도 자리에 넣기만 하고, 결과에 「법령에 산정 방법 없음 — 확인 필요」 notice를 싣는다.
+- 연혁 게이트 2개(상속개시일·증여일 기준, 평가 실행일 아님): §55③2호 단서는 2015.2.3. 이후(대통령령 제26069호 부칙 제2조) — 그 전이면 단서 입력을 무시하고 `lt3y` 배제 유지 · §59② 괄호는 2020.2.11. 이후(대통령령 제30391호 부칙 제9조③·제18조) — 그 전이면 개인 기간 금액을 가중평균에 넣지 않는다(P-21).
 - 14지점 1세트 · 미입력 = 지금과 같게(회귀 0 — mutation probe로 확인) · anchor(매입 영업권 이중 계상 · 법인전환 단서) · P-18.
 - D-15(2026-12-17, 계획 Q-8): ⑬ = 평가서 작성방법 13 문언(의무불이행 세액·가산세) · V-16 차단 폐기 · 법령 문언 차이 고지.
