@@ -239,7 +239,28 @@ function Step2({
         indent={1}
         testId="payable-step2-a"
       />
-      {hasManualPropertyTax ? (
+      {c.mixedDirectAuto ? (
+        // 일부 주택만 고지서 직접입력 — 직접입력분은 그대로, 자동 산출 주택분에만 세부담상한(구 §122 단서)
+        <>
+          <Bullet indent={2}>
+            재산세 부과세액(고지서 기재) 직접입력 합계 : {won(c.mixedDirectAuto.directTotal)}
+          </Bullet>
+          <Bullet indent={2}>자동 산출 주택 재산세액 : {won(c.mixedDirectAuto.autoTotal)}</Bullet>
+          {c.mixedDirectAuto.cap && (
+            <>
+              <Bullet indent={2}>
+                자동 산출 주택 세부담 상한액 : 직전연도 재산세상당액 {won(c.mixedDirectAuto.cap.priorEquiv)} ×{" "}
+                {c.mixedDirectAuto.cap.capPct}% = {won(c.mixedDirectAuto.cap.capAmount)}
+              </Bullet>
+              <Bullet indent={2}>
+                세부담 상한후 자동 산출 주택 재산세액 :{" "}
+                {won(Math.min(c.mixedDirectAuto.autoTotal, c.mixedDirectAuto.cap.capAmount))} [= Min(
+                {won(c.mixedDirectAuto.autoTotal)}, {won(c.mixedDirectAuto.cap.capAmount)})]
+              </Bullet>
+            </>
+          )}
+        </>
+      ) : hasManualPropertyTax ? (
         <Bullet indent={2}>
           재산세 부과세액(고지서 기재) 직접입력 합계 : {won(c.totalPropertyTax)}
         </Bullet>

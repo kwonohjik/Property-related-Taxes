@@ -59,10 +59,12 @@ import {
   calculateAggregateLandTax,
 } from "./comprehensive-land-aggregate";
 import {
+  calcMixedDirectAutoCap,
   calcPreviousYearEquivalent,
   getHousingTaxCapPct,
   restrictPriorAutoToIncluded,
 } from "./comprehensive-prior-year";
+import type { MixedDirectAutoCap } from "./comprehensive-prior-year";
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
 import type {
   ComprehensiveBracket,
@@ -417,7 +419,9 @@ export function calculateComprehensiveTax(
   // 고지서 직접입력(propertyTaxAmount) 주택: 입력값이 이미 §122 상한 적용 후 「부과된 세액」(§9③)이므로
   //   집계 Min이 다시 깎으면 이중 적용 → 직접입력 주택이 하나라도 있으면 집계 Min 생략.
   //   합산배제 주택은 ⓐ에 안 들어가므로 과세 주택만 본다.
-  //   한계: 일부만 직접입력(혼재)이면 자동 산출 주택분에도 집계 상한이 걸리지 않는다 → 경고로 고지.
+  //   일부만 직접입력(혼재)이면 직접입력분은 그대로 두고 자동 산출 주택분에만 상한을 건다(calcMixedDirectAutoCap).
+  //   직전 공시 배열이 주택 수와 대응되지 않으면 자동분을 가를 수 없어 상한 없이 경고로 고지한다.
+  let mixedDirectAuto: MixedDirectAutoCap | undefined;
   const includedProps = input.properties.filter((p) => !excludedIdSet.has(p.propertyId));
   const directCount = includedProps.filter((p) => p.propertyTaxAmount !== undefined).length;
   if (previousYearEquivalent && !hasHouseLevelCap) {
@@ -429,9 +433,30 @@ export function calculateComprehensiveTax(
         Math.floor((previousYearEquivalent.propertyTaxEquiv * capPct) / 100),
       );
     } else if (capPct !== null && directCount < includedProps.length) {
-      warnings.push(
-        "재산세 부과세액을 직접 입력한 주택은 고지서 금액을 그대로 쓰고, 나머지 자동 산출 주택에는 직전연도 기준 재산세 세부담상한(구 지방세법 §122 단서)을 적용하지 않았습니다. 모든 주택의 고지서 금액을 입력하면 이 차이가 없습니다.",
+      const includedResults = propertyResults.filter((r) => !r.isExcluded);
+      const breakdown = previousYearEquivalent.detail.propertyTaxBreakdown;
+      // 직전 공시 배열이 당해 주택 수와 같을 때만 인덱스 대응(restrictPriorAutoToIncluded와 같은 조건)
+      const aligned =
+        input.previousYearAuto?.priorHouseValues?.length === input.properties.length &&
+        breakdown?.length === includedResults.length &&
+        includedResults.length === includedProps.length;
+      const propById = new Map(input.properties.map((p) => [p.propertyId, p]));
+      mixedDirectAuto = calcMixedDirectAutoCap(
+        input.assessmentYear,
+        includedResults.map((r) => ({
+          isAuto: propById.get(r.propertyId)?.propertyTaxAmount === undefined,
+          tax: r.propertyTax,
+          effectiveAssessedValue: r.effectiveAssessedValue ?? r.assessedValue,
+        })),
+        aligned && breakdown ? breakdown : null,
       );
+      if (mixedDirectAuto.cap) {
+        aValue = mixedDirectAuto.directTotal + Math.min(mixedDirectAuto.autoTotal, mixedDirectAuto.cap.capAmount);
+      } else {
+        warnings.push(
+          "재산세 부과세액을 직접 입력한 주택은 고지서 금액을 그대로 쓰고, 나머지 자동 산출 주택에는 직전연도 기준 재산세 세부담상한(구 지방세법 §122 단서)을 적용하지 않았습니다. 직전연도 공시가격을 주택마다 입력하면 자동 산출 주택에도 상한을 적용하고, 모든 주택의 고지서 금액을 입력하면 이 차이가 없습니다.",
+        );
+      }
     }
   }
   // 공제 상한 = 산출세액(calculatedTax — §9③ 공제는 산출세액에서)
@@ -445,6 +470,7 @@ export function calculateComprehensiveTax(
   propertyTaxCredit.propertyFairMarketRatio = propertyFMR;
   propertyTaxCredit.propertyTaxBaseAmount = aggregatedPropertyTaxBase;
   propertyTaxCredit.priorPropertyTaxCapPct = priorPropertyTaxCapPct;
+  if (mixedDirectAuto) propertyTaxCredit.mixedDirectAuto = mixedDirectAuto;
   const taxAfterPropertyCredit = Math.max(
     calculatedTax - propertyTaxCredit.creditAmount,
     0,

@@ -116,21 +116,7 @@ describe("G-5 Min — 혼재·합산배제", () => {
       previousYearAuto,
     } as unknown as ComprehensiveTaxInput);
 
-  it("혼재(p1 직접 5,000,000 · p2 자동) — 직접입력 주택은 그대로, 자동분은 집계 상한 미적용 + 경고(한계)", () => {
-    const r = run([{ ...g1, propertyTaxAmount: 5_000_000 }, g2], {
-      assessedValue: 1_800_000_000,
-      isOneHouseOwner: false,
-      priorHouseValues: [1_100_000_000, 700_000_000],
-      priorHouseReductionRates: [0, 0],
-      priorHouseOwnershipRatios: [1, 1],
-      taxableHouseCount: 2,
-    });
-    const p1 = r.properties.find((p) => p.propertyId === "p1");
-    expect(p1?.propertyTax).toBe(5_000_000);
-    expect(r.propertyTaxCredit.totalPropertyTax).toBe(6_770_000); // 5,000,000 + p2 자동 1,770,000
-    expect(r.propertyTaxCredit.priorPropertyTaxCapPct).toBeNull();
-    expect(r.warnings.filter((w) => w.includes(MIXED_WARNING))).toHaveLength(1);
-  });
+  // 혼재(일부만 직접입력)는 자동분에만 상한을 거는 쪽으로 바뀌었다 — comprehensive-direct-input-g5-min-mixed.test.ts
 
   it("직접입력 주택이 합산배제 — ⓐ에 안 들어가므로 과세 주택(자동)에는 집계 Min 그대로", () => {
     const r = run([g1, g2, { ...RENTAL, propertyTaxAmount: 400_000 }], prior3);
