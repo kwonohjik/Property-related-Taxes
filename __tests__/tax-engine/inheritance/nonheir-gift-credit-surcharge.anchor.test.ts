@@ -70,9 +70,10 @@ const gapWarnings = (r: InheritanceTaxResult) => r.warnings.filter((w) => w.incl
 describe("S1 세대생략 수유자 + 며느리 증여세 4억(전단 한도 걸림) — 2020-06-01", () => {
   const r = calcInheritanceTax(mk("2020-06-01", [SP, CH, GC, DL], ITEMS, [giftDL(400_000_000)]));
 
-  it("전제: 산출세액 1,287,500,000 · 할증 55,218,012 · 과세표준 3,495,000,000", () => {
+  it("전제: 산출세액 1,287,500,000 · 할증 64,428,690 · 과세표준 3,495,000,000", () => {
     expect(r.computedTax).toBe(1_287_500_000);
-    expect(r.generationSkipSurcharge).toBe(55_218_012);
+    // §27 분모에서 며느리(상속인·수유자 아님) 증여 10억을 뺀다(2026-12-17 — 종전 55,218,012)
+    expect(r.generationSkipSurcharge).toBe(64_428_690);
     expect(r.taxBase).toBe(3_495_000_000);
   });
 
@@ -81,11 +82,11 @@ describe("S1 세대생략 수유자 + 며느리 증여세 4억(전단 한도 걸
     expect(per(r, "dl").nonHeirGiftCredit).toBe(364_699_570);
   });
 
-  it("§69 기준 978,018,442 = Σ⑬ · 결정세액 948,677,889 = Σ⑮ (종전 933,505,970)", () => {
-    expect(r.creditDetail!.filingCreditBase).toBe(978_018_442);
-    expect(s13(r)).toBe(978_018_442);
-    // §69 = round(978,018,442 × 3%) = round(29,340,553.26) = 29,340,553 — 총액 반올림(RO2612 별건 1, 종전 상속인별 합 기준 948,677,888)
-    expect(r.finalTax).toBe(948_677_889);
+  it("§69 기준 987,229,120 = Σ⑬ · 결정세액 957,612,246 = Σ⑮ (종전 933,505,970)", () => {
+    expect(r.creditDetail!.filingCreditBase).toBe(987_229_120);
+    expect(s13(r)).toBe(987_229_120);
+    // §69 = round(987,229,120 × 3%) = round(29,616,873.6) = 29,616,874 — 총액 반올림(RO2612 별건 1, 종전 상속인별 합 기준 948,677,888)
+    expect(r.finalTax).toBe(957_612_246);
     expect(s15(r)).toBe(r.finalTax);
     expect(gapWarnings(r)).toEqual([]);
   });
@@ -93,7 +94,7 @@ describe("S1 세대생략 수유자 + 며느리 증여세 4억(전단 한도 걸
   it("별지 제9호 ㉚ = 요약 §28 · ㊲ = 결정세액", () => {
     const v = buildFilingForm9Data(r, [SP, CH, GC, DL], "2020-06-01").values;
     expect(v["㉚"]).toBe(364_699_570);
-    expect(v["㊲"]).toBe(948_677_889);
+    expect(v["㊲"]).toBe(957_612_246);
   });
 
   it("요약 breakdown 전단 한도 라벨에 「세대생략 할증 제외」", () => {
@@ -105,9 +106,9 @@ describe("S1 세대생략 수유자 + 며느리 증여세 4억(전단 한도 걸
 describe("S4 세대생략 + 며느리 4억 + 장남 증여(후단) 혼합", () => {
   const r = calcInheritanceTax(mk("2020-06-01", [SP, CH, GC, DL], ITEMS, [giftDL(400_000_000), giftCH(80_000_000)]));
 
-  it("요약 §28 461,007,509 · 결정세액 1,103,892,512 = Σ⑮ (종전 1,089,099,560)", () => {
+  it("요약 §28 461,007,509 · 결정세액 1,113,083,397 = Σ⑮ (종전 1,089,099,560)", () => {
     expect(r.creditDetail!.giftTaxCredit).toBe(461_007_509);
-    expect(r.finalTax).toBe(1_103_892_512);
+    expect(r.finalTax).toBe(1_113_083_397);
     expect(s15(r)).toBe(r.finalTax);
   });
 
@@ -120,10 +121,10 @@ describe("S4 세대생략 + 며느리 4억 + 장남 증여(후단) 혼합", () =
 describe("S5 1999-06-01 개시 — 구 §28② 재산가액 비율 전단도 §26 산출세액", () => {
   const r = calcInheritanceTax(mk("1999-06-01", [SP, CH, GC, DL], ITEMS, [giftDL(400_000_000, "1996-06-01")]));
 
-  it("요약 §28 176,983,559 = ⑩c · 결정세액 1,002,700,357 = Σ⑮ (종전 995,868,970)", () => {
+  it("요약 §28 176,983,559 = ⑩c · 결정세액 1,010,671,260 = Σ⑮ (종전 995,868,970)", () => {
     expect(r.creditDetail!.giftTaxCredit).toBe(176_983_559);
     expect(per(r, "dl").nonHeirGiftCredit).toBe(176_983_559);
-    expect(r.finalTax).toBe(1_002_700_357);
+    expect(r.finalTax).toBe(1_010_671_260);
     expect(s15(r)).toBe(r.finalTax);
   });
 });
@@ -137,10 +138,10 @@ describe("레거시 전역 세대생략(배부표 없음) — 전단도 §26 산
     expect(r.finalTax).toBe(902_085_100);
   });
 
-  it("S6 며느리 증여세 4억: 결정세액 948,677,889 (S1과 1원 차 — 배부표 없어 요약 §69 floor)", () => {
+  it("S6 며느리 증여세 4억: 결정세액 957,612,246 (S1과 같음)", () => {
     const r = calcInheritanceTax(mk("2020-06-01", [SP, CH, DL], ITEMS_NO_GC, [giftDL(400_000_000)], LEGACY_SKIP));
     expect(r.creditDetail!.giftTaxCredit).toBe(364_699_570);
-    expect(r.finalTax).toBe(948_677_889);
+    expect(r.finalTax).toBe(957_612_246);
   });
 });
 
@@ -165,16 +166,16 @@ describe("N1 수증자 미지정 상속인 증여(전단 경로) + 세대생략 
 
 describe("§29 잔액 클램프 — §28이 줄면 외국납부세액공제 여유가 그만큼 커진다", () => {
   // S1 + 외국납부세액 10억(국외 과세표준 = 전체 → §29 한도 = 할증 포함 산출세액). 종전: §28 380,340,724 ·
-  //   §29 = 잔액 962,377,288 · 결정 0 인데 배부표 Σ⑮ 15,171,919(불일치). 수정 후 §29 = 잔액 978,018,442.
+  //   §29 = 잔액 962,377,288 · 결정 0 인데 배부표 Σ⑮ 15,171,919(불일치). 수정 후 §29 = 잔액 978,018,442 → 2026-12-17 §27 분모에서 며느리 증여를 빼 할증이 64,428,690이 되어 잔액 987,229,120.
   const inp = mk("2020-06-01", [SP, CH, GC, DL], ITEMS, [giftDL(400_000_000)]);
   const r = calcInheritanceTax({
     ...inp,
     creditInput: { ...inp.creditInput, foreignTaxPaid: 1_000_000_000, foreignInheritanceTaxBase: 3_495_000_000 },
   } as InheritanceTaxInput);
 
-  it("§28 364,699,570 · §29 978,018,442 · 결정세액 0 = Σ⑮ · 경고 없음", () => {
+  it("§28 364,699,570 · §29 987,229,120 · 결정세액 0 = Σ⑮ · 경고 없음", () => {
     expect(r.creditDetail!.giftTaxCredit).toBe(364_699_570);
-    expect(r.creditDetail!.foreignTaxCredit).toBe(978_018_442);
+    expect(r.creditDetail!.foreignTaxCredit).toBe(987_229_120);
     expect(r.finalTax).toBe(0);
     expect(s15(r)).toBe(0);
     expect(gapWarnings(r)).toEqual([]);
@@ -182,9 +183,9 @@ describe("§29 잔액 클램프 — §28이 줄면 외국납부세액공제 여�
 });
 
 describe("불변 — 할증 없음·한도 미달·상속인 증여만", () => {
-  it("S2 며느리 증여세 1억(한도 미달): 결정세액 1,205,436,472 = Σ⑮", () => {
+  it("S2 며느리 증여세 1억(한도 미달): 결정세액 1,214,370,829 = Σ⑮", () => {
     const r = calcInheritanceTax(mk("2020-06-01", [SP, CH, GC, DL], ITEMS, [giftDL(100_000_000)]));
-    expect(r.finalTax).toBe(1_205_436_472);
+    expect(r.finalTax).toBe(1_214_370_829);
     expect(s15(r)).toBe(r.finalTax);
     expect(gapWarnings(r)).toEqual([]);
   });
