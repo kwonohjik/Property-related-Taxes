@@ -238,3 +238,14 @@ describe("사업 시행 계획 인가 게이트 — 부칙 2020.1.1.", () => {
     expect(urbanBuild(500_000_000, 59, D, { ...HI_SELF, urbanRedevPlanApprovalDate: "2019-12-31", urbanRedevOldScopeType: true }).urbanRedevDetail?.route).toBe("legacy_a");
   });
 });
+
+describe("근거 조문 중복 없음 (화면·PDF가 따로 거르지 않아도 된다)", () => {
+  it.each([
+    ["④3호 주거환경개선", HI_SELF, 59],
+    ["⑤3호 재개발", RD_OWNER, 59],
+  ])("%s", (_n, red, area) => {
+    const b = urbanBuild(500_000_000, area, D, red).urbanRedevDetail!.legalBasis;
+    expect(b.length).toBeGreaterThan(0);
+    expect(b).toEqual([...new Set(b)]);
+  });
+});

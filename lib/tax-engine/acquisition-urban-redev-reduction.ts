@@ -82,7 +82,8 @@ export function assessUrbanRedevReduction(args: UrbanRedevArgs): UrbanRedevDetai
         : "추징 사유: 취득일부터 5년 이내에 지방세법 §13⑤1호~4호(별장·골프장·고급주택·고급오락장)에 해당하는 부동산이 되거나 관계 법령을 위반하여 건축한 경우 · 일시적 2주택으로 경감받은 사람이 취득일부터 3년 이내에 1가구 1주택이 되지 않은 경우(계산에 반영하지 않음).",
     );
   }
-  return detail;
+  // 근거 조문은 경로마다 겹쳐 쌓인다(초기 §74④/⑤ + 경로별 추가) — 한 번씩만 싣는다(화면·PDF가 따로 거르지 않게)
+  return { ...detail, legalBasis: [...new Set(detail.legalBasis)] };
 }
 
 /** 현행 §74④⑤ — 사업시행계획 인가 2020.1.1. 이후(또는 ④2호 체비지·보류지) */
