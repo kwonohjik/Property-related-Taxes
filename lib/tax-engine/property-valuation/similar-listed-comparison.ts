@@ -17,6 +17,11 @@
  */
 
 import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
+import {
+  selectSimilarListedCompanies,
+  type SimilarListedSelectionInput,
+  type SimilarListedSelectionResult,
+} from "./similar-listed-selection";
 
 /** 유사상장법인 최대 수 — 운영규정 §20② (상위 2 + 하위 2) */
 export const SIMILAR_LISTED_MAX_COMPANIES = 4;
@@ -37,8 +42,10 @@ export interface SimilarListedComparisonInput {
   targetPerShareOrdinaryIncome: number;
   /** 평가대상 비상장법인의 1주당 순자산가액 (원) — §22⑤ (직전 사업연도말 재무상태표) */
   targetPerShareNetAsset: number;
-  /** 선정된 유사상장법인 (1~4개) */
+  /** 선정된 유사상장법인 (1~4개) — 직접 입력 방식. 자동 선정 방식이면 반드시 빈 배열 */
   companies: SimilarListedCompany[];
+  /** 있으면 「후보에서 자동 선정」 방식 — 운영규정 §19·§20 (similar-listed-selection.ts) */
+  selection?: SimilarListedSelectionInput;
 }
 
 export interface SimilarListedComparisonRow extends SimilarListedCompany {
@@ -66,6 +73,8 @@ export interface SimilarListedComparisonResult {
   comparisonValue: number;
   /** 최소 평가액이 적용됐는지 (평균 < 최소 평가액) */
   minimumApplied: boolean;
+  /** 자동 선정 방식일 때의 선정 결과 (blocked이면 rows=[]·금액 0) */
+  selection?: SimilarListedSelectionResult;
 }
 
 /** 계산기가 켜져 있는지 — 엔진·⑧·⑫·UI 공용 판정 (평가방법이 유사상장사례비교법일 때만) */
@@ -85,6 +94,20 @@ const isPositiveInt = (v: number) => Number.isInteger(v) && v > 0;
 export function similarListedInputError(sl: SimilarListedComparisonInput): string | null {
   if (!isPositiveInt(sl.targetPerShareOrdinaryIncome) || !isPositiveInt(sl.targetPerShareNetAsset)) {
     return "유사상장법인 비교평가 — 평가대상 법인의 1주당 경상이익·1주당 순자산가액을 양수로 입력하세요. (평가심의위원회 운영규정 §18①3호)";
+  }
+  if (sl.selection) {
+    if (sl.companies.length > 0) {
+      return "유사상장법인 비교평가 — 「직접 입력」과 「후보에서 자동 선정」은 함께 쓸 수 없습니다. 한쪽 입력을 비우세요. (평가심의위원회 운영규정 §20)";
+    }
+    const sel = selectSimilarListedCompanies(sl.selection);
+    if (sel.status === "blocked") return sel.blockedMessage ?? "유사상장법인 비교평가 — 자동 선정 불가";
+    for (let i = 0; i < sel.selectedCompanies.length; i++) {
+      const c = sel.selectedCompanies[i];
+      if (!isPositiveInt(c.avgClosingPrice)) {
+        return `유사상장법인 비교평가 — 선정된 ${i + 1}번째 유사상장법인${c.name.trim() ? `(${c.name.trim()})` : ""}의 2개월 종가평균액을 양수로 입력하세요. (평가심의위원회 운영규정 §21③)`;
+      }
+    }
+    return null;
   }
   if (sl.companies.length < 1 || sl.companies.length > SIMILAR_LISTED_MAX_COMPANIES) {
     return `유사상장법인 비교평가 — 유사상장법인을 1개 이상 ${SIMILAR_LISTED_MAX_COMPANIES}개 이하로 입력하세요. (평가심의위원회 운영규정 §20②)`;
@@ -131,7 +154,9 @@ export function calcSimilarListedComparison(
   const incomeWeight = opts.isRealEstateHeavy ? 2 : 3;
   const netAssetWeight = opts.isRealEstateHeavy ? 3 : 2;
 
-  const rows: SimilarListedComparisonRow[] = input.companies.map((c) => {
+  const selection = input.selection ? selectSimilarListedCompanies(input.selection) : undefined;
+  const companies = selection ? selection.selectedCompanies : input.companies;
+  const rows: SimilarListedComparisonRow[] = companies.map((c) => {
     const r = ratioHundredths(
       input.targetPerShareOrdinaryIncome,
       input.targetPerShareNetAsset,
@@ -152,7 +177,9 @@ export function calcSimilarListedComparison(
   const netAssetValuePerShare = opts.netAssetValuePerShare;
   const minimumValue =
     netAssetValuePerShare > 0 ? safeMultiplyThenDivide(netAssetValuePerShare, 80, 100) : 0;
-  const minimumApplied = average < minimumValue;
+  // 자동 선정이 막히면(blocked) 비교평가액을 내지 않는다 — 최소 평가액으로 채우지 않음
+  const blocked = selection?.status === "blocked";
+  const minimumApplied = !blocked && average < minimumValue;
 
   return {
     rows,
@@ -162,7 +189,8 @@ export function calcSimilarListedComparison(
     average,
     netAssetValuePerShare,
     minimumValue,
-    comparisonValue: minimumApplied ? minimumValue : average,
+    comparisonValue: blocked ? 0 : minimumApplied ? minimumValue : average,
     minimumApplied,
+    ...(selection ? { selection } : {}),
   };
 }

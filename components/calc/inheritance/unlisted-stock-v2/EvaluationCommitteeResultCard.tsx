@@ -15,6 +15,7 @@
 import { useMemo } from "react";
 import { EvaluationCommitteeRangeIndicator } from "./EvaluationCommitteeRangeIndicator";
 import { SimilarListedComparisonResultTable } from "./SimilarListedComparisonResultTable";
+import { SimilarListedSelectionResultTable } from "./SimilarListedSelectionResultTable";
 import {
   METHOD_LABEL,
   type EvaluationCommitteeResult,
@@ -83,6 +84,8 @@ export function EvaluationCommitteeResultCard({
 
   if (!result) return null;
 
+  // 자동 선정이 막히면(동률·후보 0개·입력 형식 오류) 엔진이 비교평가액을 0으로 돌려준다 — 편차·범위·경고는 무의미해 숨긴다
+  const selectionBlocked = result.similarListed?.selection?.status === "blocked";
   const deviationPctStr = (result.deviationPct * 100).toFixed(2);
   const deviationSign = result.deviationPct >= 0 ? "+" : "";
 
@@ -103,6 +106,7 @@ export function EvaluationCommitteeResultCard({
         납세자가 별도로 신고서에 반영해야 합니다.
       </p>
 
+      {!selectionBlocked && (
       <div className="grid grid-cols-2 gap-2 text-xs">
         <div className="rounded border border-emerald-200 bg-white dark:bg-gray-900 p-2">
           <p className="text-emerald-700 text-micro dark:text-emerald-300/70">적용 평가방법</p>
@@ -126,16 +130,20 @@ export function EvaluationCommitteeResultCard({
           </p>
         </div>
       </div>
+      )}
 
-      {result.similarListed && <SimilarListedComparisonResultTable result={result.similarListed} />}
+      {result.similarListed?.selection && <SimilarListedSelectionResultTable selection={result.similarListed.selection} />}
+      {result.similarListed && !selectionBlocked && <SimilarListedComparisonResultTable result={result.similarListed} />}
 
-      <EvaluationCommitteeRangeIndicator
-        supplementary={result.supplementary}
-        taxpayer={taxpayerPerShareValuation}
-        lower={result.lower}
-        upper={result.upper}
-        isWithinRange={result.isWithinRange}
-      />
+      {!selectionBlocked && (
+        <EvaluationCommitteeRangeIndicator
+          supplementary={result.supplementary}
+          taxpayer={taxpayerPerShareValuation}
+          lower={result.lower}
+          upper={result.upper}
+          isWithinRange={result.isWithinRange}
+        />
+      )}
 
       {deadlineInfo && (
         <div
@@ -173,7 +181,7 @@ export function EvaluationCommitteeResultCard({
         </div>
       )}
 
-      {result.warnings.length > 0 && (
+      {!selectionBlocked && result.warnings.length > 0 && (
         <div
           className="rounded border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 p-2 text-xs text-rose-800 dark:text-rose-200"
           data-testid="evaluation-committee-result-warnings"

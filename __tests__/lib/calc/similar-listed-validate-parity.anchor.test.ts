@@ -51,7 +51,28 @@ const zodIssue = (ec: unknown) => {
   return r.success ? null : r.error.issues.find((i) => i.path[0] === "evaluationCommittee")?.message ?? null;
 };
 
+// 자동 선정 방식 (운영규정 §19·§20)
+const cand = (name: string, roe: string, extra: Record<string, unknown> = {}) => ({
+  name, industryCode: "26110", roe, totalAssets: 1_000_000, sales: 1_000_000,
+  perShareOrdinaryIncome: 296, perShareNetAsset: 7_506, avgClosingPrice: 1_957,
+  generalCriteriaMet: true, excludedEntity: false, ...extra,
+});
+const selTarget = { industryCode: "26110", totalAssets: 1_000_000, sales: 1_000_000, netIncome: 60_000, fiscalMonths: 12 };
+const selSl = (candidates: unknown[], companies: unknown[] = []) => ({
+  targetPerShareOrdinaryIncome: 4_205, targetPerShareNetAsset: 28_832, companies,
+  selection: { target: selTarget, candidates },
+});
+const clm = (similarListed: unknown) => ({ method: "clm", taxpayerPerShareValuation: 0, similarListed });
+
 const GRID: Array<[string, unknown, string | null]> = [
+  ["자동 선정 · 정상", clm(selSl([cand("A", "0.08"), cand("B", "0.05")])), null],
+  ["자동 선정 · 직접 입력과 함께", clm(selSl([cand("A", "0.08"), cand("B", "0.05")], [company])), "함께 쓸 수 없습니다"],
+  ["자동 선정 · 자격 후보 0", clm(selSl([cand("A", "0.08", { generalCriteriaMet: false })])), "자동 선정 불가"],
+  ["자동 선정 · 동률(가)", clm(selSl([cand("A", "0.06"), cand("B", "0.05")])), "「직접 입력」으로"],
+  ["자동 선정 · 동률(나)", clm(selSl([cand("A", "0.07"), cand("B", "0.08"), cand("C", "0.08")])), "「직접 입력」으로"],
+  ["자동 선정 · 선정 법인 종가 0", clm(selSl([cand("A", "0.08", { avgClosingPrice: 0 }), cand("B", "0.05")])), "2개월 종가평균액을 양수"],
+  ["자동 선정 · 자본이익률 형식 오류", clm(selSl([cand("A", "abc")])), "자본이익률"],
+  ["자동 선정 입력 있으나 DCF → 신청 평가액 0 차단", { method: "dcf", taxpayerPerShareValuation: 0, similarListed: selSl([cand("A", "0.08")]) }, "평가심의위 신청 평가액"],
   ["계산기 ON · 입력 정상 · 신청 평가액 0", { method: "clm", taxpayerPerShareValuation: 0, similarListed: sl }, null],
   ["계산기 ON · 평가대상 경상이익 0", { method: "clm", taxpayerPerShareValuation: 0, similarListed: { ...sl, targetPerShareOrdinaryIncome: 0 } }, "1주당 경상이익·1주당 순자산가액을 양수로"],
   ["계산기 ON · 유사법인 0개", { method: "clm", taxpayerPerShareValuation: 0, similarListed: { ...sl, companies: [] } }, "1개 이상 4개 이하"],
@@ -76,4 +97,14 @@ describe("⑧ ↔ ⑫ 격자", () => {
       }
     });
   }
+});
+
+describe("⑫ strip 가드 — selection이 Zod를 통과해 살아남는다", () => {
+  it("parse 결과에 evaluationCommittee.similarListed.selection 보존", () => {
+    const r = unlistedStockValuationV2Schema.safeParse({ ...v2Base, evaluationCommittee: clm(selSl([cand("A", "0.08"), cand("B", "0.05")])) });
+    expect(r.success).toBe(true);
+    const sel = (r as { data: { evaluationCommittee?: { similarListed?: { selection?: { candidates: unknown[] } } } } }).data
+      .evaluationCommittee?.similarListed?.selection;
+    expect(sel?.candidates).toHaveLength(2);
+  });
 });
