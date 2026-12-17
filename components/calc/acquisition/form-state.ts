@@ -12,6 +12,11 @@ import type { ReplacementBasisKind } from "@/lib/tax-engine/types/acquisition-re
 import type { ReplacementPath } from "@/lib/tax-engine/types/acquisition-replacement.types";
 import type { ReplacementRegion } from "@/lib/tax-engine/types/acquisition-replacement.types";
 import type { ReplacementStartKind } from "@/lib/tax-engine/types/acquisition-replacement.types";
+import type { UrbanRedevProject } from "@/lib/tax-engine/types/acquisition-urban-redev.types";
+import type { UrbanRedevClause } from "@/lib/tax-engine/types/acquisition-urban-redev.types";
+import type { UrbanRedevOwnerStatus } from "@/lib/tax-engine/types/acquisition-urban-redev.types";
+import type { UrbanRedevImproveMethod } from "@/lib/tax-engine/types/acquisition-urban-redev.types";
+import type { UrbanRedevHousehold } from "@/lib/tax-engine/types/acquisition-urban-redev.types";
 // ============================================================
 // 보유 주택 정보 (주택 현황 Step에서 배열로 관리)
 // ============================================================
@@ -304,6 +309,32 @@ export interface FormState {
   /** 2018.12.31. 이전 + 입증 아님 — 사업인정고시일 현재 종전 부동산 시가표준액(원) */
   replacementOldStandardValue: string;
 
+  // ─── 주거환경개선·재개발 감면(지특법 §74④⑤) — 칸 가시성은 `urbanRedevFieldFlags`(lib/calc) · 카드 노출은 `isUrbanRedevReductionVisible`(shared.ts) ───
+  /** 카드 토글 — 켜지 않으면 후보를 만들지 않는다 */
+  isUrbanRedevReduction: boolean;
+  /** ④ 주거환경개선사업 / ⑤ 재개발사업 — 미선택 "" */
+  urbanRedevProject: "" | UrbanRedevProject;
+  /** 감면 근거 호 — 미선택 "" */
+  urbanRedevClause: "" | UrbanRedevClause;
+  /** 사업시행계획 인가일(YYYY-MM-DD) — ④2호(체비지·보류지) 외 */
+  urbanRedevPlanApprovalDate: string;
+  /** 관리처분계획 인가일(YYYY-MM-DD) — 재개발 소유자 · 취득 2023.1.1. 이후 */
+  urbanRedevMgmtPlanDate: string;
+  /** 정비구역지정 고시일 현재 지위 — 미선택 "" */
+  urbanRedevOwnerStatus: "" | UrbanRedevOwnerStatus;
+  /** ④3호 개량 방법 — 미선택 "" */
+  urbanRedevImproveMethod: "" | UrbanRedevImproveMethod;
+  /** ⑤3호 취득일 현재 세대 주택 — 미선택 "" */
+  urbanRedevHousehold: "" | UrbanRedevHousehold;
+  /** 종전 ① 소유자 — 청산금 부담액(원). 미입력 ""과 없음 "0"을 구분 */
+  urbanRedevLiquidationAmount: string;
+  /** 종전 ① 소유자 — 사업시행인가 이후 환지 이전 승계취득 여부(미선택 "") */
+  urbanRedevIsSuccessor: "" | "yes" | "no";
+  /** 승계취득자 — 승계취득 당시 취득세 과세표준(원). 미입력 ""과 "0"을 구분 */
+  urbanRedevSuccessorPriorBase: string;
+  /** 종전 §74③ 대상 유형 해당(미선택 "") */
+  urbanRedevOldScopeType: "" | "yes" | "no";
+
   // ─── [P3] 주택 수 정교화 ───
   /** 보유 주택 카드 배열 (입주권·분양권·오피스텔은 카드의 propertyType으로 입력) */
   ownedHouses: OwnedHouseInfo[];
@@ -545,6 +576,20 @@ export const INITIAL_FORM: FormState = {
   replacementAbsentee: "",
   replacementPriceProven: "",
   replacementOldStandardValue: "",
+
+  // 주거환경개선·재개발 감면
+  isUrbanRedevReduction: false,
+  urbanRedevProject: "",
+  urbanRedevClause: "",
+  urbanRedevPlanApprovalDate: "",
+  urbanRedevMgmtPlanDate: "",
+  urbanRedevOwnerStatus: "",
+  urbanRedevImproveMethod: "",
+  urbanRedevHousehold: "",
+  urbanRedevLiquidationAmount: "",
+  urbanRedevIsSuccessor: "",
+  urbanRedevSuccessorPriorBase: "",
+  urbanRedevOldScopeType: "",
 
   // P3 주택 수
   ownedHouses: [],

@@ -33,6 +33,8 @@ import { rentalFieldFlags } from "@/lib/calc/acquisition-rental-fields";
 import { isRentalReductionVisible } from "@/components/calc/acquisition/shared";
 import { isReplacementReductionVisible } from "@/components/calc/acquisition/shared";
 import { replacementFieldFlags } from "@/lib/calc/acquisition-replacement-fields";
+import { isUrbanRedevReductionVisible } from "@/components/calc/acquisition/shared";
+import { urbanRedevFieldFlags } from "@/lib/calc/acquisition-urban-redev-fields";
 import { format } from "@/lib/tax-engine/utc-date";
 import { localTodayAsUtc } from "@/lib/tax-engine/utc-date";
 
@@ -113,6 +115,12 @@ export function validateAcquisitionCrossFields(
   // ── step 5 (감면) — 토지수용 등 대체취득(지특법 §73): 엔진이 「…입력 필요」로 불성립 처리하는 미입력을 명시 차단 ──
   if (step === 5 && isReplacementReductionVisible(form) && form.isReplacementReduction) {
     const msg = validateReplacement(form);
+    if (msg) return msg;
+  }
+
+  // ── step 5 (감면) — 주거환경개선·재개발(지특법 §74④⑤): 엔진이 「…입력 필요」로 불성립 처리하는 미입력 + §73 동시 적용을 명시 차단 ──
+  if (step === 5 && isUrbanRedevReductionVisible(form) && form.isUrbanRedevReduction) {
+    const msg = validateUrbanRedev(form);
     if (msg) return msg;
   }
 
@@ -201,6 +209,46 @@ function validateReplacement(form: FormState): string | null {
   if (f.askStandardValues) {
     if (!form.replacementOldStandardValue.trim()) return `${head} — 사업인정고시일 현재 종전 부동산의 시가표준액을 입력하세요.`;
     if (!(parseAmount(form.standardValue) > 0)) return `${head} — 입증 취득이 아니면 새로 취득한 부동산의 시가표준액이 필요합니다 (1단계 물건 상세).`;
+  }
+  return null;
+}
+
+/**
+ * 주거환경개선·재개발 필수 입력 — ⑤(Step5UrbanRedevelopment)·④(`urbanRedevReductionBody`)와 같은 칸 술어(`urbanRedevFieldFlags`).
+ * 엔진 `assessUrbanRedevReduction`·`assessLegacyUrbanRedev`가 「…입력 필요」 사유로 처리하는 칸과 1:1(엔진 입력 검사 순서와 같다).
+ * 취득일이 판정 범위(2020.1.1.~2028.12.31.) 밖이면 엔진이 입력 검사 전에 불성립 처리하므로 막지 않는다.
+ * 「해당 없음」·「85㎡ 초과」처럼 사용자가 고른 값이 불성립을 만드는 경우는 막지 않는다 — 결과 화면이 사유를 보여준다.
+ * §177의2 합산분은 엔진이 이번 산출세액 200만원 이하일 때만 요구하지만 화면은 산출세액을 모르므로 면제 경로 + 2022.1.1. 이후 취득이면 받는다(없으면 0).
+ */
+function validateUrbanRedev(form: FormState): string | null {
+  const head = "주거환경개선·재개발 감면(지방세특례제한법 §74④⑤)";
+  const f = urbanRedevFieldFlags(form);
+  if (f.regime.outOfRange) return null;
+  if (!form.urbanRedevProject) return `${head} — 사업 구분(주거환경개선사업 / 재개발사업)을 선택하세요.`;
+  if (!form.urbanRedevClause) return `${head} — 감면 근거 호(시행자 취득 / 고시일 현재 소유자)를 선택하세요.`;
+  if (f.planDate && !form.urbanRedevPlanApprovalDate) return `${head} — 사업시행계획 인가일을 입력하세요 (2020.1.1. 전 인가 사업은 종전 규정 적용).`;
+  if (f.mgmtDate && !form.urbanRedevMgmtPlanDate) {
+    return `${head} — 취득일 2023.1.1. 이후 재개발 소유자는 관리처분계획 인가일을 입력하세요 (2023.1.1. 전 인가는 종전 규정 적용).`;
+  }
+  if (f.replacementConflict) {
+    return `${head} — 2022.12.31. 이전 취득(또는 2023.1.1. 전 관리처분계획 인가 재개발 소유자)은 지방세특례제한법 §180 종전 단서가 적용되어 토지수용 대체취득(§73)과 함께 적용할 때 감면율 비교 방식의 해석례가 없습니다. 둘 중 하나만 켜세요.`;
+  }
+  if (!f.routeKnown) return null;
+  if (!form.urbanRedevOldScopeType && f.oldScopeType) {
+    return `${head} — 종전 §74③ 대상 유형 해당 여부를 선택하세요 (재개발 = 주거환경개선형 / 주거환경개선 = 도시저소득 주민 집단거주·극히 열악한 지역).`;
+  }
+  if (f.ownerStatus && !form.urbanRedevOwnerStatus) return `${head} — 정비구역지정 고시일 현재 지위(소유자 / 상속인 / 해당 없음)를 선택하세요.`;
+  if (f.improveMethod && !form.urbanRedevImproveMethod) return `${head} — 개량 방법(스스로 개량 / 사업 시행)을 선택하세요.`;
+  if (f.areaForMethod4 && f.area === undefined) return `${head} — 사업 시행 방법은 전용면적(㎡)이 필요합니다 (1단계 물건 상세).`;
+  if (f.household && !form.urbanRedevHousehold) return `${head} — 취득일 현재 세대의 주택 보유(1가구 1주택 / 일시적 2주택 / 그 밖)를 선택하세요.`;
+  if (f.household && f.area === undefined) return `${head} — 전용면적(㎡)을 입력하세요 (1단계 물건 상세).`;
+  if (f.successor && !form.urbanRedevIsSuccessor) return `${head} — 사업시행인가 이후 환지 이전 승계취득 여부를 선택하세요.`;
+  if (f.liquidation && !form.urbanRedevLiquidationAmount.trim()) return `${head} — 청산금 부담액을 입력하세요 (없으면 0).`;
+  if (f.successorPriorBase && !form.urbanRedevSuccessorPriorBase.trim()) return `${head} — 승계취득 당시 취득세 과세표준을 입력하세요.`;
+  if (f.reliefHousehold && !form.urbanRedevHousehold) return `${head} — 취득일 현재 세대의 주택 보유(1가구 1주택 / 일시적 2주택 / 그 밖)를 선택하세요.`;
+  if (f.reliefHousehold && f.area === undefined) return `${head} — 전용면적(㎡)을 입력하세요 (1단계 물건 상세).`;
+  if (f.minTaxPrior && !form.minTaxSameOwnerPriorTax.trim()) {
+    return `${head} — 1년 이내 동일 소유자·연접 부동산에서 산출한 취득세 합계를 입력하세요 (없으면 0, 지방세특례제한법 §177의2①).`;
   }
   return null;
 }

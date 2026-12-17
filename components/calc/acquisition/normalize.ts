@@ -330,6 +330,42 @@ export function normalizeAcquisitionForm(
     replacementIsPresale: legacy.replacementIsPresale === true,
     replacementIsSelfFarmer: legacy.replacementIsSelfFarmer === true,
 
+    // 주거환경개선·재개발 감면 — 저장 문자열 그대로 보존. 이상값은 ⑧·엔진이 미입력·불성립으로 읽는다
+    isUrbanRedevReduction: legacy.isUrbanRedevReduction === true,
+    urbanRedevProject: typeof legacy.urbanRedevProject === "string"
+      ? (legacy.urbanRedevProject as FormState["urbanRedevProject"])
+      : INITIAL_FORM.urbanRedevProject,
+    urbanRedevClause: typeof legacy.urbanRedevClause === "string"
+      ? (legacy.urbanRedevClause as FormState["urbanRedevClause"])
+      : INITIAL_FORM.urbanRedevClause,
+    urbanRedevOwnerStatus: typeof legacy.urbanRedevOwnerStatus === "string"
+      ? (legacy.urbanRedevOwnerStatus as FormState["urbanRedevOwnerStatus"])
+      : INITIAL_FORM.urbanRedevOwnerStatus,
+    urbanRedevImproveMethod: typeof legacy.urbanRedevImproveMethod === "string"
+      ? (legacy.urbanRedevImproveMethod as FormState["urbanRedevImproveMethod"])
+      : INITIAL_FORM.urbanRedevImproveMethod,
+    urbanRedevHousehold: typeof legacy.urbanRedevHousehold === "string"
+      ? (legacy.urbanRedevHousehold as FormState["urbanRedevHousehold"])
+      : INITIAL_FORM.urbanRedevHousehold,
+    urbanRedevIsSuccessor: typeof legacy.urbanRedevIsSuccessor === "string"
+      ? (legacy.urbanRedevIsSuccessor as FormState["urbanRedevIsSuccessor"])
+      : INITIAL_FORM.urbanRedevIsSuccessor,
+    urbanRedevOldScopeType: typeof legacy.urbanRedevOldScopeType === "string"
+      ? (legacy.urbanRedevOldScopeType as FormState["urbanRedevOldScopeType"])
+      : INITIAL_FORM.urbanRedevOldScopeType,
+    urbanRedevPlanApprovalDate: typeof legacy.urbanRedevPlanApprovalDate === "string"
+      ? legacy.urbanRedevPlanApprovalDate
+      : INITIAL_FORM.urbanRedevPlanApprovalDate,
+    urbanRedevMgmtPlanDate: typeof legacy.urbanRedevMgmtPlanDate === "string"
+      ? legacy.urbanRedevMgmtPlanDate
+      : INITIAL_FORM.urbanRedevMgmtPlanDate,
+    urbanRedevLiquidationAmount: typeof legacy.urbanRedevLiquidationAmount === "string"
+      ? legacy.urbanRedevLiquidationAmount
+      : INITIAL_FORM.urbanRedevLiquidationAmount,
+    urbanRedevSuccessorPriorBase: typeof legacy.urbanRedevSuccessorPriorBase === "string"
+      ? legacy.urbanRedevSuccessorPriorBase
+      : INITIAL_FORM.urbanRedevSuccessorPriorBase,
+
     // 행 단위 기본값 보강 — 이후 추가된 칸(contractDate·otherTiedHeirResides 등)이 없는 저장본도
     // 폼 계약(모든 칸 존재)을 지키게 한다.
     ownedHouses: Array.isArray(legacy.ownedHouses)
