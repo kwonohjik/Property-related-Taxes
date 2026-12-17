@@ -352,7 +352,9 @@ corpTaxReservedRows?: import("@/lib/tax-engine/property-valuation/corp-tax-reser
 - **사용량 합산**: `runStructured`가 호출마다 `{ model, usage }`를 돌려준다. `sumUsage`가 토큰 4종을 합하고 `estimateUsageCostUsd`를 호출마다 적용해 더한다(응답 `model`이 단가표에 없으면 그 호출은 금액 제외·`costPartial: true`). 스트림에 `{type:"usage"}`를 단계마다 보낸다.
 - **boundary 테스트**: `__tests__/lib/one-house-ai/server-route-client-boundary.test.ts:50`의 `it.each` 목록에 `"app/api/unlisted-stock-ai/extract/route.ts"`를 추가한다(진입 파일에서 `"use client"` 모듈이 닿으면 실패 — `lib/calc/unlisted-stock-ai-apply.ts`는 route가 import하지 않는다).
 
-### 8.3 문서 재사용 전략 — **V-2 열림, 추정으로 고르지 않는다**
+### 8.3 문서 재사용 전략 — **V-2 ✅ → 계획 D-17 쪽 분할 (2026-12-17 실측)**
+
+> 결과: 출력 스키마가 다르면 프롬프트 캐시를 공유하지 못한다(같은 스키마 재호출만 적중 — 새 접두 재측정으로 확인). 아래 (a)(b)는 문서 종류마다 스키마가 달라 절약이 없거나 더 비싸다(캐시 쓰기 1시간 = 정가 2배). 사용자 결정 D-17: 분류는 파일 전체 base64 1회, 추출은 `extractPdfPages`(pdf-lib)로 그 문서 쪽만. 상수 이름은 `UNLISTED_AI_DOC_REUSE` 대신 `UNLISTED_AI_DOC_TRANSPORT = "page_split"`(`limits.ts`), `PdfSourceProvider` 3구현은 만들지 않는다. 분할 함수는 `pdf-inspect.ts`에 같이 둔다(§7.1 표의 `llm/pdf-source.ts` 대신). 한도·동시성 값은 `limits.ts` 머리말.
 
 같은 PDF를 분류 1회 + 문서 종류 최대 8회 보낸다. 세 전략은 모두 `PdfSourceProvider`(`prepare(files) → PreparedDoc[]`, `blocks(doc, pages) → BetaContentBlockParam[]`, `dispose()`)를 구현하고 `pipeline.ts`는 인터페이스만 안다 — 결정은 구현 1개를 고르는 일이 된다.
 
