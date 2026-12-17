@@ -13,7 +13,7 @@
  * Plan: docs/00-pm/stock-valuation-tool.plan.md
  */
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Printer } from "lucide-react";
 import { DateInput } from "@/components/ui/date-input";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
@@ -33,11 +33,29 @@ import { useAutoSaveCalculation } from "@/lib/storage/use-auto-save-calculation"
 import { useProfessionalStore } from "@/lib/stores/professional-store";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
+import { UnlistedPdfImportDialog } from "@/components/calc/tools/unlisted-pdf/UnlistedPdfImportDialog";
+import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 const AMOUNT_CELL = "text-right font-mono tabular-nums whitespace-nowrap";
 
-export function StockValuationTool() {
+/**
+ * @param pdfImportEnabled 「PDF로 비상장주식 추가」 — 로컬 개발 서버 + API 키 + opt-in일 때만(서버 페이지가 계산 · D-1·D-5)
+ */
+export function StockValuationTool({ pdfImportEnabled = false }: { pdfImportEnabled?: boolean } = {}) {
   const { formData, setFormData, reset } = useStockValuationStore();
+  // 편집 Dialog 대상 — PDF로 추가한 종목을 바로 연다(UI ephemeral — store 금지)
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [pdfDateNotice, setPdfDateNotice] = useState<string | null>(null);
+  const addFromPdf = (item: EstateItem, evaluationDate: string) => {
+    setFormData({ stockItems: [...formData.stockItems, item], ...(formData.valuationDate ? {} : { valuationDate: evaluationDate }) });
+    setPdfDateNotice(
+      formData.valuationDate && formData.valuationDate !== evaluationDate
+        ? `PDF로 추가한 「${item.name}」의 평가기준일(${evaluationDate})이 도구의 평가기준일(${formData.valuationDate})과 다릅니다 — 그 종목은 자기 평가기준일로 평가합니다.`
+        : null,
+    );
+    // 업로드 Dialog가 닫힌 다음 틱에 편집 Dialog를 연다(두 Dialog 중첩 방지 — 설계 §4.8)
+    setTimeout(() => setEditingItemId(item.id), 0);
+  };
   // 홈 카드(?new=1) 진입 = 새 계산 → 빈 폼으로 초기화 (작업 중 새로고침은 보존)
   useResetOnNewParam(reset);
   const { valuationDate, stockItems } = formData;
@@ -86,6 +104,18 @@ export function StockValuationTool() {
       </header>
 
       <div className="print:hidden space-y-6">
+        {pdfImportEnabled && (
+          <div className="flex justify-end" data-testid="unlisted-pdf-launcher">
+            <UnlistedPdfImportDialog valuationDate={formData.valuationDate} onAdd={addFromPdf} />
+          </div>
+        )}
+        {pdfDateNotice && (
+          <div data-testid="unlisted-pdf-date-notice">
+            <ToneCard tone="amber">
+              <p className="text-sm">{pdfDateNotice}</p>
+            </ToneCard>
+          </div>
+        )}
         {/* 평가기준일 */}
         <FieldCard
           label="평가기준일"
@@ -105,6 +135,8 @@ export function StockValuationTool() {
           mode="gift"
           valuationDate={valuationDate}
           valuationOnly
+          selectedItemId={editingItemId}
+          onSelectedItemIdChange={setEditingItemId}
         />
       </div>
 

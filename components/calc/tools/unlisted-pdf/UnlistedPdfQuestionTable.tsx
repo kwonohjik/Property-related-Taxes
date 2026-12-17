@@ -1,0 +1,73 @@
+"use client";
+
+/**
+ * 질문 표 — 문서에 근거가 있는 질문 + 맨 아래 「문서로 확인할 수 없는 사항」 묶음(D-18). 행마다 답(「모름」 없음 — D-11).
+ * 미답 질문은 rose 테두리. 설계 §4.6.
+ */
+import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { TONE } from "@/components/calc/shared/tones";
+import { questionText } from "@/lib/calc/unlisted-stock-ai-questions";
+import type { PendingItem } from "@/lib/unlisted-stock-ai/pending";
+import type { UnlistedAiAnswer, UnlistedAiAnswers } from "@/lib/unlisted-stock-ai/answers";
+import { UnlistedPdfAnswerField, type AnswerContext } from "./UnlistedPdfAnswerField";
+
+function QuestionCard({ p, answer, open, onAnswer, ctx }: { p: PendingItem; answer: UnlistedAiAnswer | undefined; open: boolean; onAnswer: (a: UnlistedAiAnswer) => void; ctx: AnswerContext }) {
+  const t = questionText(p);
+  return (
+    <li
+      className={`space-y-2 rounded-md border p-3 ${open ? "border-rose-300 dark:border-rose-800" : "border-border"}`}
+      data-testid={`unlisted-pdf-q-${p.id.replace(/[^\w-]/g, "_")}`}
+      data-answered={open ? "no" : "yes"}
+    >
+      <p className="text-sm">
+        <span className={`mr-2 rounded px-1.5 py-0.5 text-micro ${TONE.amber.badge}`}>{p.code}</span>
+        {t.title}
+      </p>
+      {t.detail && <p className="text-caption text-muted-foreground">{t.detail}</p>}
+      {p.related && p.related.length > 0 && (
+        <ul className="text-caption text-muted-foreground">
+          {p.related.map((r) => (
+            <li key={`${r.label}-${r.amount}`}>
+              참고 — {r.label}: <span className="font-mono tabular-nums">{r.amount.toLocaleString("ko-KR")}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <UnlistedPdfAnswerField p={p} value={answer} onChange={onAnswer} ctx={ctx} />
+    </li>
+  );
+}
+
+export function UnlistedPdfQuestionTable({
+  questions,
+  unanswered,
+  answers,
+  onAnswer,
+  ctx,
+}: {
+  questions: PendingItem[];
+  unanswered: PendingItem[];
+  answers: UnlistedAiAnswers;
+  onAnswer: (id: string, a: UnlistedAiAnswer) => void;
+  ctx: AnswerContext;
+}) {
+  const open = new Set(unanswered.map((p) => p.id));
+  const docs = questions.filter((p) => !p.outsideDocuments);
+  const outside = questions.filter((p) => p.outsideDocuments);
+  const list = (items: PendingItem[]) => (
+    <ol className="space-y-2">
+      {items.map((p) => (
+        <QuestionCard key={p.id} p={p} answer={answers[p.id]} open={open.has(p.id)} onAnswer={(a) => onAnswer(p.id, a)} ctx={ctx} />
+      ))}
+    </ol>
+  );
+  return (
+    <div className="space-y-3" data-testid="unlisted-pdf-questions">
+      <p className="text-sm" data-testid="unlisted-pdf-unanswered-count">
+        질문 {questions.length}건 · 답하지 않은 질문 <b>{unanswered.length}</b>건 — 사실을 확인할 수 없는 질문이 있으면 종목을 만들 수 없습니다.
+      </p>
+      {docs.length > 0 && <ToneCard tone="amber" title={`문서에서 확인한 질문 ${docs.length}건`}>{list(docs)}</ToneCard>}
+      {outside.length > 0 && <ToneCard tone="violet" title={`문서로 확인할 수 없는 사항 ${outside.length}건`}>{list(outside)}</ToneCard>}
+    </div>
+  );
+}
