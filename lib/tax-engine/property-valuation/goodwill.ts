@@ -15,7 +15,8 @@
  *
  * §55③ 자동 배제 사유 (KoreanLaw 검증):
  *   1호: §54④ 1호(청산) 또는 3호(부동산 80%) → 영업권 가산 X
- *   2호: §54④ 2호(3년 미만) → 단, 무체재산권 현물출자+합산 3년 이상 시 가산
+ *   2호: §54④ 2호(3년 미만) → 단, 단서 가·나목(법인전환·사업기간 합계 3년 이상) 해당이면 가산
+ *        (section55_3_2ProvisoApplies — 판정·연혁 게이트는 goodwill-section-55-3-2.ts · PR-0d)
  *   3호: 평가기준일 직전 3년 계속 결손 → 영업권 가산 X
  *
  * 별지 양식 5쪽 산식:
@@ -27,7 +28,7 @@
  *   바. 영업권 지속연수 = 5년
  *   사. ∑ floor[(나−마)/(1+0.1)^n] for n=1..5 — 해마다 원 미만 절사 후 합산
  *       (지상권 §61③과 같은 방식 · 교재 사례7 표 755,124,118 · 사용자 결정 2026-12-17)
- *   아. 매입 무체재산권 가액 중 감가상각비 차감 금액 (선택)
+ *   아. 매입 무체재산권 가액 중 감가상각비 차감 금액 (선택 · §59② 단서 — 장부가액이 순자산에 남아 「사」에서 뺀다)
  *   자. 영업권 평가액 = max(사 − 아, 0)
  *
  * Plan: docs/00-pm/inheritance-unlisted-stock-valuation-besshi-4-buppyo-3.plan.md
@@ -51,6 +52,8 @@ export interface GoodwillInput {
   netAssetOnlyReason?: UnlistedNetAssetOnlyReason;
   /** §55③ 3호 — 평가기준일 직전 3년 계속 결손 법인 */
   isContinuousLossLastThreeYears?: boolean;
+  /** §55③2호 단서 가·나목 적용(resolveGoodwillProviso) — 2호여도 배제하지 않는다. 3호는 그대로 본다 */
+  section55_3_2ProvisoApplies?: boolean;
 }
 
 /**
@@ -95,8 +98,8 @@ export function calcGoodwill(input: GoodwillInput): UnlistedGoodwillResult {
     excludedByLaw = "liquidation"; // §55③ 1호 (§54④ 1호)
   } else if (input.netAssetOnlyReason === "real_estate_80") {
     excludedByLaw = "real_estate_80"; // §55③ 1호 (§54④ 3호)
-  } else if (input.netAssetOnlyReason === "lt3y") {
-    excludedByLaw = "lt3y"; // §55③ 2호 (§54④ 2호) — 본 PR은 단서(무체재산권 현물출자) 미적용
+  } else if (input.netAssetOnlyReason === "lt3y" && !input.section55_3_2ProvisoApplies) {
+    excludedByLaw = "lt3y"; // §55③ 2호 (§54④ 2호) — 단서 가·나목 해당이면 아래 3호만 본다
   } else if (input.isContinuousLossLastThreeYears) {
     excludedByLaw = "continuous_loss_3y"; // §55③ 3호
   }
@@ -152,5 +155,8 @@ export function calcGoodwill(input: GoodwillInput): UnlistedGoodwillResult {
     intangibleDeduction,
     goodwillFinal,
     excludedByLaw,
+    ...(input.netAssetOnlyReason === "lt3y" && input.section55_3_2ProvisoApplies
+      ? { section55_3_2ProvisoApplied: true as const }
+      : {}),
   };
 }

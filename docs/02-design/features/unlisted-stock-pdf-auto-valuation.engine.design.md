@@ -437,7 +437,9 @@ corpTaxReservedRows?: import("@/lib/tax-engine/property-valuation/corp-tax-reser
 - 5회차 평가서 작성요령 대조(2026-12-17, 계획 §8): J-4 ⑭·⑰ 분리 · J-5 확정분 정정 · J-9 ⑳ 두 금액 · J-3 → 종목 행 평가액 · J-3b·J-16~J-24 · F-2a~c·F-6~F-9 · 스키마(`representative`·`revenue`·`otherRows`·`confirmedPayables`·`capitalChanges` 4값) · D-12 차단 · PR-0d(§12).
 - 6회차 법령 확인(2026-12-17, 계획 §8): ⑦·㉒ = 0(V-27 — 위임 조항 없음) · PR-0d 개인사업 기간 연도별 직접 입력(D-16) · 연혁 게이트 2015.2.3.(§55③2호 단서)·2020.2.11.(§59② 괄호).
 
-## 12. PR-0d — 영업권 엔진 보완 (D-13 · 초안, 이름은 착수 시 확정)
+## 12. PR-0d — 영업권 엔진 보완 (D-13 · 구현 2026-12-17)
+
+> **구현 결과** — 이름: `UnlistedStockValuationInput.goodwillInputs?: UnlistedGoodwillInputs`(`purchasedIntangibleNet` · `section55_3_2Proviso` · `personalPeriodSlots: [slot|null ×3]`, slot = `{ amount?: number }`). 결과: `UnlistedGoodwillResult.section55_3_2ProvisoApplied?` · `personalPeriodSlotsUsed?`. 판정 leaf `lib/tax-engine/property-valuation/goodwill-section-55-3-2.ts`(`resolveGoodwillExclusionReason` · `resolveGoodwillProviso` · `applyPersonalPeriodSlots` · 연혁 상수 2개) · ⑧·⑫ leaf `lib/calc/goodwill-inputs-validate.ts`. 아래 초안 중 **2020.2.11. 전 처리는 정정** — 「개인 기간을 넣지 않는다」가 아니라 그 구간 + 단서를 ⑧·⑫가 막는다(구 §59② 「당해 연수」 가중평균 미지원 · 계획 PR-0d 구현 결과 정정 1). 테스트: `__tests__/tax-engine/property-valuation/goodwill-pr0d-proviso.anchor.test.ts` · `__tests__/calc/unlisted-goodwill-inputs-fe8-12-parity.anchor.test.ts` · `__tests__/components/goodwill-inputs-section.anchor.test.tsx`.
 
 - 매입 무체재산권(영업권 상당액에 포함되는 것)의 평가기준일까지 감가상각 공제 후 금액 → `UnlistedStockValuationInput` 신규 선택 필드 → `calcGoodwill`의 「아」 공제. 지금은 orchestrator가 이 값을 넘기지 않아(`unlisted-orchestrator.ts:341-348`) 「아」가 늘 0이다. 상증령 §59② 단서(「별도로 평가하지 않되, 해당 무체재산권의 평가액이 환산한 가액보다 큰 경우에는 해당 가액을 영업권의 평가액으로」)의 비교도 함께 둔다.
 - §55③2호 단서(가·나목 모두 해당) → 신규 선택 필드. 해당이면 `lt3y`(사업개시 3년 미만)여도 영업권을 합산한다(`goodwill.ts:98-99` 「단서 미적용」 주석 해소).
