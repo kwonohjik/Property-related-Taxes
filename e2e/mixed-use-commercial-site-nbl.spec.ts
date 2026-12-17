@@ -5,6 +5,7 @@
  *   C2. 허가·사용승인 미이행 → 바닥면적 칸이 사라지고 body는 그것만 싣는다 → 결과 ④ «전부 비사업용»
  *   C3. 1구(주거 ≥ 50% · 구분 칸이 보이는 경우)는 상가 판정 칸이 없다
  *   C4. 바닥면적 미입력 → 계산 차단 + 오류 문구
+ *   C5. OH-17(1세대1주택 비과세 · 12억 이하 · 주거 150 > 상가 100) · 1동 — 엔진이 바닥면적을 읽어 비과세 한도 초과분과 기준면적 초과분 중 작은 쪽만 비사업용(PR-A3 · 계획서 Q-C ⓐ)
  *
  * ⚠️ 세액 정본은 vitest anchor(`__tests__/tax-engine/transfer/mixed-use-commercial-site-nbl.anchor.test.ts`)다 — 여기는 화면 → body → 엔진 → 결과 화면 배선과 필수 입력 확인이다.
  */
@@ -128,5 +129,34 @@ test.describe("겸용주택 상가 부수토지 비사업용 판정 — 바닥�
     await page.getByRole("button", { name: "가산세", exact: true }).first().click();
     await page.getByRole("button", { name: "세금 계산하기" }).click();
     await expect(page.getByText(/건물 전체의 바닥면적\(㎡\)을 입력하세요/).filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 });
+  });
+
+  test("C5: OH-17 · 1동 — 바닥면적을 읽어 두 초과 비율 중 작은 쪽(60%)만 비사업용 · 나머지는 일반 과세", async ({ page }) => {
+    test.setTimeout(150_000);
+    // 토지 1000㎡ · 정착 100㎡ · 주거 150/상가 100 → 상가 토지 400㎡ · 비과세 한도(300㎡)의 상가 몫 120㎡ → 한도 초과 비율 70%
+    // 바닥면적 100㎡ → 상가 몫 40㎡ × 4배 = 160㎡ → 기준면적 초과 비율 60% → 비사업용 60%(작은 쪽)
+    await seed(page, { residentialFloorArea: "150", nonResidentialFloorArea: "100", mixedUseTotalLandArea: "1000", mixedBuildingUnit: "dong", mixedCommercialBaseArea: "100" });
+    await expandAssetSection(page, 1);
+    const card = page.getByTestId("mixed-commercial-site");
+    await expect(card).toBeVisible();
+    await expect(card).toContainText("1동의 건물이면 비과세 한도를 넘는 상가 토지분에 이 판정을 씁니다");
+
+    const resP = page.waitForResponse((r) => r.url().includes("/api/calc/transfer") && r.request().method() === "POST");
+    const body = await calc(page);
+    expect(body.mixedUse?.commercialBuildingBaseArea).toBe(100);
+    const json = (await (await resP).json()) as {
+      data: { result: { commercialPart: { deemedHouseBy154_3Main?: boolean; limitExcessTaxableLandGain?: number }; nonBusinessLandPart?: { commercialSite?: { nonBusinessRatio: number; oh17Dong?: { limitExcessRatio: number; appliedRatio: number } } } } };
+    };
+    const res = json.data.result;
+    expect(res.commercialPart.deemedHouseBy154_3Main).toBe(true); // OH-17 경로
+    expect(res.nonBusinessLandPart?.commercialSite?.nonBusinessRatio).toBe(0.6);
+    expect(res.nonBusinessLandPart?.commercialSite?.oh17Dong).toEqual({ limitExcessRatio: 0.7, appliedRatio: 0.6 });
+    expect(res.commercialPart.limitExcessTaxableLandGain ?? 0).toBeGreaterThan(0);
+
+    const row = page.getByText("비사업용으로 보는 상가 토지분 비율 (두 초과 비율 중 작은 쪽)").filter({ visible: true }).first();
+    await expect(row).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/④ 비사업용토지로 옮기고, 나머지 [\d,]+은 1동의 건물이라 상가 토지로 일반 과세/).filter({ visible: true }).first()).toBeVisible();
+    await row.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: "test-results/oh17-dong-site-result.png", fullPage: false });
   });
 });

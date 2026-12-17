@@ -42,6 +42,7 @@ import { filterCreditableGifts } from "./inheritance-gift-credit-proviso";
 import { heirValueRatioLimit } from "./inheritance-gift-credit-value-ratio";
 import { valueRatioLimit } from "./inheritance-gift-credit-value-ratio";
 import { safeMultiplyThenDivide } from "./tax-utils";
+import { sumManualNonHeirGifts } from "./inheritance-allocation-manual-non-heir";
 // 800줄 정책 분리 — 기존 import 경로(inheritance-allocation) 유지용 re-export
 export {
   aggregateEstateByHeir,
@@ -325,16 +326,16 @@ export function calcHeirAllocation(
       .filter((g) => g.doneeId === id && g.specialTreatmentType === undefined)
       .reduce((s, g) => s + g.giftAmount, 0);
   /** 상속인·수유자 외 자연인 ⑩b·⑩c — 한도 분자·증여세 모두 공제 대상(제척기간 만료 제외) 증여만 */
-  const nonHeirCreditOf = (id: string) => {
-    const gtb = credit.taxBaseByDonee.get(id) ?? 0;
-    const giftValue = credit.amountByDonee.get(id) ?? 0;
+  const nonHeirCreditOfAmounts = (gtb: number, giftValue: number, giftTax: number) => {
     const limit = valueRatioEcho
       ? valueRatioLimit(computedTax, giftValue, valueRatioEcho.taxableEstateValue)
       : taxBase > 0 && gtb > 0 ? safeMultiplyThenDivide(computedTax, gtb, taxBase) : 0;
-    const giftTax = credit.computedTaxByDonee.get(id) ?? 0;
+    return { limit, credit: giftCreditExcludedByThreshold ? 0 : Math.min(giftTax, limit) };
+  };
+  const nonHeirCreditOf = (id: string) => {
+    const giftValue = credit.amountByDonee.get(id) ?? 0;
     return {
-      limit,
-      credit: giftCreditExcludedByThreshold ? 0 : Math.min(giftTax, limit),
+      ...nonHeirCreditOfAmounts(credit.taxBaseByDonee.get(id) ?? 0, giftValue, credit.computedTaxByDonee.get(id) ?? 0),
       ...(valueRatioEcho ? { valueRatioGiftValue: giftValue } : {}),
     };
   };
@@ -357,13 +358,14 @@ export function calcHeirAllocation(
   const nonPayerNaturals = heirs.filter(
     (h) => !isForProfitCorporate(h) && !isInheritanceTaxPayer(h, legalShares),
   );
-  const nonPayerNaturalGiftTaxBase = nonPayerNaturals.reduce(
-    (s, h) => s + (taxBaseByDonee.get(h.id) ?? 0),
-    0,
-  );
+  // 수증자를 고르지 않은 비상속인 행(카드 없음)도 같은 산식 — 상증령 §3①2호(inheritance-allocation-manual-non-heir.ts)
+  const manualNonHeir = sumManualNonHeirGifts(priorGifts, filterCreditableGifts(priorGifts), nonHeirCreditOfAmounts);
+  const nonPayerNaturalGiftTaxBase =
+    nonPayerNaturals.reduce((s, h) => s + (taxBaseByDonee.get(h.id) ?? 0), 0) + (manualNonHeir?.giftTaxBase ?? 0);
   // §28② 본문 공제 합 = Σ Min(증여세 산출세액, floor(computedTax × giftTaxBase / taxBase))
   //   (§3의2② 영리법인 면제와 동일 산식 — inheritance-corporate-exemption.ts:102). §28① 단서는 nonHeirCreditOf.
-  const nonPayerNaturalGiftCredit = nonPayerNaturals.reduce((s, h) => s + nonHeirCreditOf(h.id).credit, 0);
+  const nonPayerNaturalGiftCredit =
+    nonPayerNaturals.reduce((s, h) => s + nonHeirCreditOf(h.id).credit, 0) + (manualNonHeir?.credit ?? 0);
 
   // 직접배부 합계 = Σ상속인 사전증여 과세표준 (영리법인 + 비상속인 자연인 제외)
   // PDF 책 1864 ② 간접배부대상 = taxBase − 상속인 직접 − 비납세의무자 사전증여 과세표준
@@ -744,6 +746,7 @@ export function calcHeirAllocation(
     perHeir,
     distributableTax,
     nonPayerNaturalGiftCredit,
+    ...(manualNonHeir ? { manualNonHeirGifts: manualNonHeir } : {}),
     indirectDistributionBase: indirectDenominator,
     indirectNumerator,
     computedTaxShareDenominator,

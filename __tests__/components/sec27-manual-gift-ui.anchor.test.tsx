@@ -2,7 +2,8 @@
  * §27 × 수동 사전증여 행 — 화면 (사용자 결정 2026-12-16)
  *
  * - 수동 행 이름이 세대생략 수유자 카드와 같으면 amber 문구가 「계산할 수 없습니다」로 바뀌고 사전증여 단계 오류가 막는다(D2).
- * - 「상속인에게 증여」 + 직계비속 수동 행 — 포기 손자녀 §27 할증 0 + 확인 필요 안내(Q-3).
+ * - 「상속인에게 증여」를 켠 수동 행 — 2026-12-17부터 계산을 막는다(Q-3 포기 손자녀 안내는 그 차단 안내로 바뀌었다 —
+ *   __tests__/calc/prior-gift-manual-heir-without-donee.anchor.test.ts).
  * - 결과 화면 §27 산식 — 분모 차감 행(D1 echo)·분자 사전증여 「확인 필요」(Q-4, 서면4팀-1447).
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
@@ -47,7 +48,8 @@ describe("D2 — 세대생략 수유자 카드와 같은 이름", () => {
     renderRow(row({ manualDoneeName: "이웃", isHeir: true, beneficiaryType: "heir" }));
     const plain = screen.getByTestId("gift-manual-donee-name-heir-match").textContent ?? "";
     expect(plain).not.toContain("계산할 수 없습니다");
-    expect(plain).toContain("공제 한도가 합쳐지지 않습니다");
+    expect(plain).toContain("공제 한도가 합쳐지지 않고");
+    expect(plain).toContain("상속인별 세액 배부에서 뺍니다");
   });
 
   it("같은 이름 카드가 둘이면 세대생략 수유자 카드를 먼저 본다(계산 불가 문구)", () => {
@@ -62,16 +64,24 @@ describe("D2 — 세대생략 수유자 카드와 같은 이름", () => {
   });
 });
 
-describe("Q-3 — 포기 손자녀 안내", () => {
-  it("「상속인에게 증여」 + 직계비속일 때만", () => {
+describe("「상속인에게 증여」를 켠 수동 행 — 차단 안내(사용자 결정 2026-12-17)", () => {
+  it("켜면 관계와 무관하게 rose 안내 · 끄면 없음 · 수증자를 고르면 수동 블록 자체가 없다", () => {
     renderRow(row({ isHeir: true, beneficiaryType: "heir" }));
-    expect(screen.getByTestId("gift-manual-renounced-grandchild-note").textContent).toContain("확인 필요");
-    cleanup();
-    renderRow(row());
-    expect(screen.queryByTestId("gift-manual-renounced-grandchild-note")).toBeNull();
+    expect(screen.getByTestId("gift-manual-heir-without-donee-block").textContent).toContain("그 상속인 카드를 고르세요");
     cleanup();
     renderRow(row({ isHeir: true, beneficiaryType: "heir", doneeRelation: "spouse" }));
-    expect(screen.queryByTestId("gift-manual-renounced-grandchild-note")).toBeNull();
+    expect(screen.getByTestId("gift-manual-heir-without-donee-block")).toBeTruthy();
+    cleanup();
+    renderRow(row());
+    expect(screen.queryByTestId("gift-manual-heir-without-donee-block")).toBeNull();
+    cleanup();
+    renderRow(row({ isHeir: true, beneficiaryType: "heir", doneeId: "s" }));
+    expect(screen.queryByTestId("gift-manual-heir-without-donee-block")).toBeNull();
+    cleanup();
+    // 상속개시일을 알면 ⑧과 같이 합산 기간(상속인 10년) 밖 행은 안내하지 않는다
+    const old = row({ isHeir: true, beneficiaryType: "heir", giftDate: "2012-01-01" });
+    render(<GiftRowEditor gift={old} index={0} showIsHeir showGiftPhaseA={false} onUpdate={vi.fn()} onRemove={vi.fn()} heirs={[SPOUSE]} siblings={[old]} currentDeathDate="2026-05-21" />);
+    expect(screen.queryByTestId("gift-manual-heir-without-donee-block")).toBeNull();
   });
 });
 

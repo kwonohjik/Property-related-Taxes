@@ -63,7 +63,7 @@ test.describe("비상장 간편: 영업권(§59②) 가산", () => {
     await fillCase25(page);
 
     await expect(page.getByRole("button", { name: /㉯ 영업권 평가액 \(§59②\)/ })).toBeVisible();
-    await expect(page.getByText("31,747,839").first()).toBeVisible();
+    await expect(page.getByText("31,747,837").first()).toBeVisible();
     await expect(page.getByText(/㉱ 1주당 순자산가치 \(영업권 포함\)/)).toBeVisible();
     await expect(page.getByText("4,587", { exact: true }).first()).toBeVisible();
   });

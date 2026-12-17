@@ -94,12 +94,9 @@ describe("D1 — §27 분모에서 상속인·수유자가 아닌 자의 사전�
     expect([taxable, d.computedTax, d.rows[0].surcharge, r.finalTax]).toEqual(MEASURED_D1);
   });
 
-  it("며느리 행 「상속인에게 증여」를 켜면(상속인 — 포기자 등) 분모에 남는다(차감 0)", async () => {
-    const { status, json } = await post(body([grandGift, { ...manualNonHeir, isHeir: true, beneficiaryType: "heir" }]));
-    expect(status).toBe(200);
-    const d = json.result.generationSkipDetail!;
-    expect(d.excludedGifts).toBeUndefined();
-    expect(d.denominator).toBe(json.result.taxableEstateValue);
+  it("며느리 행 「상속인에게 증여」를 켜면 — 2026-12-17부터 수증자를 고를 때까지 막는다(받은 상속인을 정할 수 없다)", async () => {
+    const { status } = await post(body([grandGift, { ...manualNonHeir, isHeir: true, beneficiaryType: "heir" }]));
+    expect(status).toBe(400);
   });
 });
 

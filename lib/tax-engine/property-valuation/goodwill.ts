@@ -25,8 +25,8 @@
  *   라. 이자율 10% (상증규 §19①)
  *   마. 다 × 라
  *   바. 영업권 지속연수 = 5년
- *   사. ∑[(나−마)/(1+0.1)^n] for n=1..5
- *       ※ 매년 동일 상수일 때 ∑ = (나−마) × 3.79078676... ≈ 3.7908 (5년 연금현가)
+ *   사. ∑ floor[(나−마)/(1+0.1)^n] for n=1..5 — 해마다 원 미만 절사 후 합산
+ *       (지상권 §61③과 같은 방식 · 교재 사례7 표 755,124,118 · 사용자 결정 2026-12-17)
  *   아. 매입 무체재산권 가액 중 감가상각비 차감 금액 (선택)
  *   자. 영업권 평가액 = max(사 − 아, 0)
  *
@@ -63,10 +63,10 @@ export interface GoodwillInput {
  *   라 = 10%
  *   마 = 6,000,000
  *   초과이익 = 8,375,000
- *   사 = 8,375,000 × ∑(1/1.1^n, n=1..5) = 8,375,000 × 3.79078676... = 31,747,839
+ *   사 = Σ floor(8,375,000 ÷ 1.1ⁿ, n=1..5) = 31,747,837
  *     ★ PDF는 3.7908 (5년 연금현가표 4자리 반올림) 사용 → 31,747,950 (PDF 정합)
- *     본 엔진은 정확한 ∑ 계산 → 31,747,839 (110원 차이는 PDF 표 반올림 사유)
- *   자 = 31,747,839 (무체재산권 차감 없음)
+ *     본 엔진은 해마다 원 미만 절사 후 합산 → 31,747,837 (113원 차이는 PDF 표 반올림 사유)
+ *   자 = 31,747,837 (무체재산권 차감 없음)
  *
  * @example PDF 사례 6 (p1548)
  *   가중평균 = 58,341,511
@@ -106,14 +106,31 @@ export function calcGoodwill(input: GoodwillInput): UnlistedGoodwillResult {
   const selfCapitalRate = Math.floor(input.selfCapital * rate); // 마
   const annualExcessProfit = Math.max(0, weightedAvgHalf - selfCapitalRate); // (나−마, 음수 0)
 
-  // 사. ∑[(나−마)/(1+r)^n] for n=1..5
-  // ★ 매년 상수일 때 ∑ = annualExcessProfit × annuityPresentValueFactor(5, r)
-  // 5년 연금현가 정확값 (r=0.1): (1 − 1.1^-5)/0.1 = 3.79078676940...
-  let goodwillCalc = 0;
-  for (let n = 1; n <= durationYears; n++) {
-    goodwillCalc += annualExcessProfit / Math.pow(1 + rate, n);
+  // 사. ∑ floor[(나−마)/(1+r)^n] for n=1..5 — 해마다 할인한 금액을 원 미만 절사한 뒤 합산
+  //   (지상권 property-valuation-special-rights.ts와 같은 방식 · 교재 사례7 표 755,124,118).
+  //   BigInt 분수: (1+r) = (1,000,000 + r백만분율) / 1,000,000 — 부동소수 누적 없이 각 항 정확 floor.
+  //   r백만분율 변환은 applyRate와 같은 비율 상수 정수화(금액 반올림 아님).
+  //   초과이익이 유한 정수가 아니면(입력 미완성 경로의 NaN 등) 종전 부동소수 합산 그대로 — BigInt 변환이 throw하지 않게.
+  let goodwillCalc: number;
+  if (Number.isInteger(annualExcessProfit) && Number.isFinite(rate)) {
+    const rateMicro = BigInt(Math.round(rate * 1_000_000));
+    const excessBig = BigInt(annualExcessProfit);
+    let sumBig = 0n;
+    let num = 1n;
+    let den = 1n;
+    for (let n = 1; n <= durationYears; n++) {
+      num *= 1_000_000n;
+      den *= 1_000_000n + rateMicro;
+      sumBig += (excessBig * num) / den;
+    }
+    goodwillCalc = Number(sumBig);
+  } else {
+    goodwillCalc = 0;
+    for (let n = 1; n <= durationYears; n++) {
+      goodwillCalc += annualExcessProfit / Math.pow(1 + rate, n);
+    }
+    goodwillCalc = Math.floor(goodwillCalc);
   }
-  goodwillCalc = Math.floor(goodwillCalc);
 
   // 자. 영업권 평가액 = max(사 − 아, 0)
   let goodwillFinal = Math.max(0, goodwillCalc - intangibleDeduction);
