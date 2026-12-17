@@ -28,9 +28,10 @@ import { LinearInterpolationGraph } from "./acquisition/LinearInterpolationGraph
 import { ReductionPossibilityPanel } from "./acquisition/ReductionPossibilityPanel";
 import { DeemedAcquisitionResultCard } from "./acquisition/DeemedAcquisitionResultCard";
 import { InstallmentResultCard } from "./acquisition/InstallmentResultCard";
-import { SelfCultivationDetailCard } from "./acquisition/SelfCultivationDetailCard";
-import { RentalReductionDetailCard } from "./acquisition/RentalReductionDetailCard";
-import { ReplacementReductionDetailCard } from "./acquisition/ReplacementReductionDetailCard";
+import { ReductionAmountRows } from "./acquisition/AcquisitionReductionCards";
+import { ReductionDetailCards } from "./acquisition/AcquisitionReductionCards";
+import { TaxRow } from "./acquisition/AcquisitionTaxRow";
+import { formatKRW } from "./acquisition/AcquisitionTaxRow";
 import { EXEMPTION_TYPE_LABELS } from "./acquisition/acquisition-result-labels";
 import { corpSurchargeTypeLabel } from "./acquisition/acquisition-result-labels";
 import { DisclaimerBanner } from "@/components/calc/shared/DisclaimerBanner";
@@ -45,15 +46,10 @@ import {
 } from "@/lib/print/acquisition-print-sections";
 import { displayLocalDueDate } from "@/lib/calc/filing-deadline";
 import { extendedLocalFilingDeadline } from "@/lib/calc/filing-deadline";
-import { ACQUISITION_REDUCTION_NAMES } from "@/lib/tax-engine/acquisition-reduction-names";
 
 // ============================================================
 // 포맷 유틸
 // ============================================================
-
-function formatKRW(amount: number): string {
-  return amount.toLocaleString("ko-KR");
-}
 
 function formatRate(rate: number): string {
   return (rate * 100).toFixed(5).replace(/\.?0+$/, "") + "%";
@@ -85,35 +81,6 @@ function FilingDeadlineCounter({ deadline }: { deadline: string }) {
     }`}>
       {isPast ? `D+${Math.abs(dday)} 기한 초과` : dday === 0 ? "D-day" : `D-${dday}`}
     </span>
-  );
-}
-
-// ============================================================
-// 세목 행
-// ============================================================
-
-function TaxRow({
-  label,
-  amount,
-  highlight = false,
-  sub = false,
-}: {
-  label: string;
-  amount: number;
-  highlight?: boolean;
-  sub?: boolean;
-}) {
-  return (
-    <div className={`flex items-center justify-between py-2 ${
-      highlight
-        ? "border-t-2 border-foreground font-bold text-base"
-        : sub
-        ? "pl-4 text-sm text-muted-foreground"
-        : "text-sm"
-    }`}>
-      <span>{label}</span>
-      <span className={highlight ? "text-primary" : ""}>{formatKRW(amount)}</span>
-    </div>
   );
 }
 
@@ -510,49 +477,7 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
         <div className="my-2 border-t" />
         <TaxRow label="납부세액 합계" amount={result.totalTax} />
 
-        {result.reductionAmount > 0 && (
-          <>
-            {result.stackedReduction ? (
-              <>
-                {/* 지방세특례제한법 §180 단서 — §73 면제 먼저, 남은 초과액 세액에 다른 감면 1건 */}
-                <TaxRow
-                  label={`${ACQUISITION_REDUCTION_NAMES.replacement} 감면 — 취득세 (-)`}
-                  amount={result.reductionAmount - result.stackedReduction.amount}
-                  sub
-                />
-                <TaxRow
-                  label={`${ACQUISITION_REDUCTION_NAMES[result.stackedReduction.type]} 감면 — 남은 초과액 세액 (-)`}
-                  amount={result.stackedReduction.amount}
-                  sub
-                />
-                <TaxRow label="감면 합계 — 취득세 (-)" amount={result.reductionAmount} sub />
-              </>
-            ) : (
-              <TaxRow
-                label={`${result.reductionType ? ACQUISITION_REDUCTION_NAMES[result.reductionType] : "감면"} 감면 — 취득세 (-)`}
-                amount={result.reductionAmount}
-                sub
-              />
-            )}
-            {/* 지방세법 §151①1호 다목1) — 취득세 감면율로 지방교육세 감면 */}
-            {(result.localEducationTaxReduction ?? 0) > 0 && (
-              <TaxRow label="지방교육세 감면 (-)" amount={result.localEducationTaxReduction ?? 0} sub />
-            )}
-            {/* 농어촌특별세법 §5①6호 — 2% 치환 세액에 같은 감면(생애최초·출산·양육·전세사기)을 재적용(신고서 「부과분」 ②감면세액) */}
-            {(result.ruralSpecialTaxReduction ?? 0) > 0 && (
-              <TaxRow label="농어촌특별세 부과분 감면 (-)" amount={result.ruralSpecialTaxReduction ?? 0} sub />
-            )}
-            {/* 농어촌특별세법 §5①1호 — 감면세액 × 20% */}
-            {(result.ruralSpecialTaxOnReduction ?? 0) > 0 && (
-              <TaxRow label="감면분 농어촌특별세 (+)" amount={result.ruralSpecialTaxOnReduction ?? 0} sub />
-            )}
-            <TaxRow
-              label="감면 후 최종 납부세액"
-              amount={result.totalTaxAfterReduction}
-              highlight
-            />
-          </>
-        )}
+        <ReductionAmountRows result={result} />
 
         {result.reductionAmount === 0 && (
           <div className="mt-2 flex items-center justify-between border-t-2 border-foreground pt-2 font-bold">
@@ -648,16 +573,8 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
       {/* 법인 중과 상세 */}
       {result.corpSurchargeDetail && <CorpSurchargeDetailCard detail={result.corpSurchargeDetail} />}
 
-      {/* 자경농지 감면 상세 */}
-      {result.selfCultivationReductionDetail && (
-        <SelfCultivationDetailCard detail={result.selfCultivationReductionDetail} />
-      )}
-
-      {/* 민간임대사업자 감면 상세 */}
-      {result.privateRentalDetail && <RentalReductionDetailCard detail={result.privateRentalDetail} />}
-
-      {/* 토지수용 등 대체취득 감면 상세 */}
-      {result.replacementDetail && <ReplacementReductionDetailCard detail={result.replacementDetail} stacked={result.stackedReduction} />}
+      {/* 감면 상세 — 자경농지·민간임대·토지수용 대체취득·주거환경개선·재개발 */}
+      <ReductionDetailCards result={result} />
       </PrintSection>
 
       {/* 실효 주택 수·검산·시뮬레이션 — 간주취득 시 숨김 */}
