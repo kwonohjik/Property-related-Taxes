@@ -260,6 +260,9 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
       "제54조제4항제2호에 해당하는 경우",
       // U-10 F — §55③1호 「제54조제4항제1호 또는 제3호에 해당하는 경우」(화면 영업권 배제 라벨)
       "제54조제4항제1호 또는 제3호에 해당하는 경우",
+      // PR-0b — §55① 후단 장부가액 하한·정당한 사유 단서(VALUATION.UNLISTED_NET_ASSET_BOOK_FLOOR)
+      "법 제60조제3항 및 법 제66조의 규정에 의하여 평가한 가액이 장부가액",
+      "장부가액보다 적은 정당한 사유가 있는 경우",
     ],
     keywordMode: "ALL",
   },

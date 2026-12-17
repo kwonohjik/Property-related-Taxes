@@ -20,7 +20,8 @@
 | `BookFloorSpec` | 동상 | `{ statutoryBookAmount?: number; justification?: BookFloorJustification }` — `statutoryBookAmount` = §55① 장부가액(취득가액 − 감가상각누계, 정수 원 — V-11 ✅). 둘 다 미입력 = ⑧·⑫ 차단 |
 | `EvaluationDeltaRow.bookFloor?` | 동상 | `BookFloorSpec` — **있으면 「법 §60③·§66 평가 자산」**, 없으면 지금과 같다 |
 | `EvaluationDeltaResultRow` | 동상 | `EvaluationDeltaRow & { delta; bookFloorApplied?: true; enteredEvaluationAmount?: number }` — `EvaluationDeltaResult.assetRows/liabilityRows`의 원소 타입 |
-| `isBookFloorRow(row)` | 동상 | 자산 행 + `bookFloor` 있음 |
+| `isBookFloorRow(row)` | 동상 | 자산 행 + `assetValuationBasis === "supplementary"` (정정 — PR-0b 구현: 초판 「`bookFloor` 있음」. D-10 평가 방법과 두 속성이 같은 사실을 말하지 않게 평가 방법 하나로 판정) |
+| `AssetValuationBasis` · `EvaluationDeltaRow.assetValuationBasis?` | 동상 | `"supplementary" \| "market" \| "other" \| "unset"` (§10.1 초안 이름 그대로 확정) |
 | `hasSection55BookFloorRule(evaluationDate)` · `SECTION_55_BOOK_FLOOR_FROM` | `…/section-55-book-floor-era.ts`(신규) | 연혁 게이트 — `new Date(Date.UTC(2004, 0, 1))`, boolean (V-8 ✅) |
 | `bookFloorIssue(row, valuationDateISO?)` · `validateBookFloorRows(rows, iso, itemName)` | `lib/calc/book-floor-validate.ts`(신규) | ⑧·⑫ 공용 leaf |
 | `CorpTaxReservedTreatment` | `…/property-valuation/corp-tax-reserved.ts`(신규) | `"excluded_insurance_reserve" \| "excluded_allowance" \| "excluded_valued_asset" \| "included"` — 부표3 제2쪽 작성방법 3 ㉠/㉡/㉢/포함 (정정 — 4회차: 「반영됨/안 됨」 2값 `CorpTaxReservedReflection`을 대체) |
@@ -61,8 +62,8 @@
 | # | 시나리오 | 근거 | anchor 값 | 테스트 파일 | 상태 |
 |---|---|---|---|---|---|
 | 1 | 사례 K 교재 해답 입력 → 1주당 | plan §1 | 301,746 | `__tests__/tax-engine/property-valuation/unlisted-case-k-anchor.test.ts` | ☐ PR-0a |
-| 2 | 필지·건물별 행 + 하한(건물 장부=재무상태표 / 197쪽 합) | D-7 · J-2 | 301,746 / 301,887(손계산 — PR-0b에서 실측 확정) | `book-value-floor-case-k.anchor.test.ts` | ☐ PR-0b |
-| 3 | 평가액<장부 + 정당한 사유 | 상증령 §55① 후단 단서 | 평가액 유지 | `book-value-floor.test.ts` | ☐ PR-0b |
+| 2 | 필지·건물별 행 + 하한(건물 장부=재무상태표 / 197쪽 합) | D-7 · J-2 | 301,746 / 301,887(실측 확정) | `book-value-floor-case-k.anchor.test.ts` | ✅ PR-0b |
+| 3 | 평가액<장부 + 정당한 사유 | 상증령 §55① 후단 단서 | 평가액 유지 | `book-value-floor.test.ts` | ✅ PR-0b |
 | 4 | `bookFloor` 미입력 = 현행(사례 6 자산 8행 −2,000,000 등) | D-7 | 91,548,350 | 기존 `evaluation-delta-rows.test.ts` N-1 | ✅ 존재(P-9가 겨냥) |
 | 5 | ③ 행 합(「반영 안 됨」 행만) | D-8 · J-1 | 265,465,336 | `corp-tax-reserved-rows.test.ts` | ☐ PR-0c |
 | 6 | ③ 행 없음 = 총액 칸 그대로 | D-8 | 기존 값 | 동상(+기존 `case-*`) | ☐ PR-0c |
@@ -123,7 +124,7 @@ export type EvaluationDeltaResultRow = EvaluationDeltaRow & {
 - 「없음」 = 장부가액: 본문이 「장부가액으로 하되 정당한 사유가 있으면 그러하지 아니하다」이고 입증은 납세자 몫(plan J-2)이라 사유가 없으면 하한이 걸린다.
 - 행 단위다 — 합계 한 줄로 합치면 하한이 사라진다(plan §3.5·재검토 #21). `sumDelta`/`withDelta`는 치환된 행을 읽으므로 합계·`assetRows`·별지 제4쪽(`Page4ValuationDeltaTable.tsx:41·97`)·PDF가 모두 같은 값이다.
 - **연혁 게이트**(V-8 ✅): `section-55-book-floor-era.ts`에 `SECTION_55_BOOK_FLOOR_FROM = new Date(Date.UTC(2004, 0, 1))`와 `hasSection55BookFloorRule(evaluationDate: Date | undefined): boolean`(`>=`, 날짜 모르면 현행 = true)을 둔다 — 모양은 `section-56-paid-in-era.ts`의 `SECTION_56_PAID_IN_FROM`·`hasSection56PaidInRule`과 같다. 근거: 후단 전체(장부가액 정의 괄호·「정당한 사유」 단서 포함)가 대통령령 제18177호(2003.12.30. 공포, 2004.1.1. 시행, MST 58826)로 한 번에 신설됐고, 부칙 제2조가 「이 영 시행후 상속이 개시되거나 증여하는 분부터 적용한다」(제9조는 §54④·§55③만). 2003.10.1. 시행본(MST 60433)에는 없고 2009.2.4. 개정(제21292호)은 전단 0원 하한만 넣었다 → 시기별 문언은 1종이라 boolean으로 충분하다.
-- 게이트 밖(평가기준일 < FROM) + `bookFloor` 부착: 선례(`payablePvIssue`·엔진 `strict` throw)와 같게 ⑧·⑫가 막고, 엔진 `strict: true` 호출은 `TaxCalculationError(INVALID_INPUT)`, 표시용(비-strict)은 하한 없이 입력 그대로.
+- 게이트 밖(평가기준일 < FROM) + 보충적 행: ~~⑧·⑫가 막고 엔진 strict는 throw~~ → **정정(PR-0b 구현): 막지 않고 하한 없이 계산한다.** UI 설계 §2.2가 그 시기에 두 칸을 숨기므로, 막으면 사용자가 지울 칸을 볼 수 없다. 남은 `bookFloor` 값은 엔진이 쓰지 않는다(`withBookFloor`가 게이트를 먼저 본다).
 - 정수 연산만 쓴다 — `Math.max(evaluationAmount, statutoryBookAmount)`.
 
 ### 4.3 호출 경로 — `unlisted-orchestrator.ts`(751줄)는 수정하지 않는다
@@ -372,7 +373,8 @@ corpTaxReservedRows?: import("@/lib/tax-engine/property-valuation/corp-tax-reser
 | PR-0b | `…/property-valuation/book-value-floor.test.ts` | §4.2 표 전 행 · 부채 행 무시 · 행 단위(합계 한 줄이면 하한 소멸) |
 | | `…/book-value-floor-case-k.anchor.test.ts` | 필지·건물별 행: 건물 장부 출처별 기대값(301,746 / 301,887 — 실측 후 확정) |
 | | `…/section-55-book-floor-era.anchor.test.ts` | 2003-12-31 → false · 2004-01-01 → true · 날짜 미상 → true (P-11) |
-| | `__tests__/calc/unlisted-book-floor-fe8-12-parity.anchor.test.ts` | ⑧(`validateBookFloorRows`)↔⑫ 같은 술어·문구, 격자 전수(`feedback_fe8_vs_12_parity_grid`) |
+| | `__tests__/calc/unlisted-book-floor-fe8-12-parity.anchor.test.ts` | ⑧(`validateBookFloorRows`)↔⑫↔도구 같은 술어·문구, 격자 전수(`feedback_fe8_vs_12_parity_grid`) + ③ 세션 복원·이력 채움 보존 ✅ |
+| | `__tests__/components/valuation-delta-book-floor-row.anchor.test.tsx` | 새 행 unset · 라디오 값 · 적용액·행 차액·① 합계 = 엔진 값 · 2004 전 숨김 · 「재무상태표 금액과 같음」 · 제4쪽 부기 ✅ |
 | PR-0c | `…/property-valuation/corp-tax-reserved-rows.test.ts` | §5.1 표 전 행 · 부호 · ③ 265,465,336 · 전부 ㉠~㉢ = 0 |
 | | `__tests__/calc/unlisted-corp-tax-reserved-display-parity.anchor.test.tsx` | 엔진 ③ = `NetAssetCalculationTable` 합계 = `Page2NetAssetTable` ③ (PDF는 `sumNetAssetRows(eff)` 동일 입력 단위로) |
 | | `__tests__/calc/unlisted-stock-valuation-lookup-rows.anchor.test.ts` | 이력 복원 후 `corpTaxReservedRows`·`bookFloor` 보존(③) |

@@ -17,6 +17,7 @@ import type { UnlistedNetAssetCalculation } from "@/lib/tax-engine/types/unliste
 import { fmt, renderDelta, SectionTitle } from "./BesshiSharedAtoms";
 import { BESSHI_P4_SECTION5 } from "./besshi-form-constants";
 import { resolveBesshiEvaluationDelta } from "@/lib/tax-engine/property-valuation/evaluation-delta";
+import { bookFloorAppliedNote } from "@/lib/calc/book-floor-display";
 import type { CrossHoldingDeltaSource } from "@/lib/tax-engine/property-valuation/evaluation-delta";
 
 export interface Page4ValuationDeltaTableProps {
@@ -37,6 +38,7 @@ export function Page4ValuationDeltaTable({ raw, crossHolding, evaluationDate }: 
   const assetRows = resolved.assetRows;
   const liabilityRows = resolved.liabilityRows;
   const isTotalMode = resolved.source === "total";
+  const floorNote = bookFloorAppliedNote(assetRows);
 
   const assetEvalSum = assetRows.reduce((s, r) => s + r.evaluationAmount, 0);
   const assetBookSum = assetRows.reduce((s, r) => s + r.bookAmount, 0);
@@ -111,6 +113,12 @@ export function Page4ValuationDeltaTable({ raw, crossHolding, evaluationDate }: 
           </tr>
         </tbody>
       </table>
+
+      {floorNote && (
+        <p className="text-micro text-gray-700 px-1 mb-3 dark:text-gray-300" data-testid="p4-book-floor-note">
+          {floorNote}
+        </p>
+      )}
 
       {/* 사용자 총액분만 본다 — 주입된 보유주식 행은 명세가 있으므로 안내 대상이 아니다(U-13 후속) */}
       {isTotalMode && raw.assetValuationDelta !== 0 && (

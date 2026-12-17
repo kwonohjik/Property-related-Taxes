@@ -87,6 +87,15 @@ async function fillDeltaRows(page: Page) {
     await evalInputs.nth(i).fill(evaluation);
     if (book) await bookInputs.nth(i).fill(book);
   }
+
+  // D-10 — 새 자산 행은 평가 방법을 골라야 계산된다. 교재 해답은 §55① 후단 장부가액 하한을 따지지 않았으므로 「기타」.
+  const otherBasis = page.locator('input[data-testid^="delta-basis-"][data-testid$="-other"]');
+  await expect(otherBasis).toHaveCount(ASSET_ROWS.length);
+  for (let i = 0; i < ASSET_ROWS.length; i++) {
+    await otherBasis.nth(i).check();
+    await expect(otherBasis.nth(i)).toBeChecked();
+  }
+  await expect(page.locator('[data-testid^="delta-floor-error-"]')).toHaveCount(0);
 }
 
 /** 행 안에 그 금액이 «통째로» 있다(앞뒤에 숫자·콤마 없음) */
