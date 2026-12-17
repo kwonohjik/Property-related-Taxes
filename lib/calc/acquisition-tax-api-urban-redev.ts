@@ -10,7 +10,8 @@
 import { parseAmount } from "@/lib/calc/number-parse";
 import { hasAcquisitionDateInput } from "@/lib/calc/acquisition-cause-group";
 import { acquisitionDateFromBody } from "@/lib/calc/acquisition-date-from-body";
-import { urbanRedevFieldFlags, urbanRedevToday } from "@/lib/calc/acquisition-urban-redev-fields";
+import { acquisitionTimingToday } from "@/lib/tax-engine/acquisition-timing";
+import { urbanRedevFieldFlags } from "@/lib/calc/acquisition-urban-redev-fields";
 import type { FormState } from "@/components/calc/acquisition/shared";
 
 const strOrUndef = (v: string) => (v.trim() ? v.trim() : undefined);
@@ -19,7 +20,7 @@ const amountOrUndef = (v: string) => (v.trim() ? parseAmount(v) : undefined);
 /** `body`는 취득 시기 칸이 채워진 뒤의 메인 body — 엔진과 같은 §20 취득일로 경로·칸 노출을 정한다 */
 export function urbanRedevReductionBody(form: FormState, body: Record<string, unknown>): Record<string, unknown> {
   if (!form.isUrbanRedevReduction) return {};
-  const date = hasAcquisitionDateInput(form) ? acquisitionDateFromBody(form.acquisitionCause, body) : urbanRedevToday();
+  const date = hasAcquisitionDateInput(form) ? acquisitionDateFromBody(form.acquisitionCause, body) : acquisitionTimingToday();
   const f = urbanRedevFieldFlags(form, date);
   if (!f.visible) return {};
   const out: Record<string, unknown> = { isUrbanRedevReduction: true };

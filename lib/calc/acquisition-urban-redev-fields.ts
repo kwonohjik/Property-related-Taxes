@@ -7,11 +7,12 @@
  * 엔진이 「…입력 필요」로 불성립 처리하는 칸은 모두 이 플래그가 켜진 칸이다 — ⑧이 같은 플래그로 막는다.
  * 경로(route)는 필요한 인가일이 입력돼야 정해진다 — 경로 미정이면 경로 하위 칸은 모두 숨는다(엔진도 인가일 미입력이면 거기서 멈춘다).
  */
+import { acquisitionTimingToday } from "@/lib/tax-engine/acquisition-timing";
 import { formAcquisitionDateAnyProperty } from "@/lib/calc/acquisition-form-date";
 import { isUrbanRedevReductionVisible } from "@/components/calc/acquisition/shared";
 import { isReplacementReductionVisible } from "@/components/calc/acquisition/shared";
 import { parseAmount } from "@/lib/calc/number-parse";
-import { formReportedPrice } from "@/lib/calc/acquisition-form-price";
+import { formKnownEngineTaxBase } from "@/lib/calc/acquisition-form-price";
 import { round2 } from "@/lib/tax-engine/area-utils";
 import type { FormState } from "@/components/calc/acquisition/shared";
 import { resolveUrbanRedevRegime } from "@/lib/tax-engine/acquisition-urban-redev-era";
@@ -63,12 +64,9 @@ export interface UrbanRedevFieldFlags {
   replacementConflict: boolean;
 }
 
-/** 취득일 칸이 비었을 때의 판정일 — 엔진 `acquisition-timing.ts` `today()`와 같은 UTC 날짜 */
-export const urbanRedevToday = () => new Date().toISOString().slice(0, 10);
-
 /** `acquisitionDate`를 넘기면 그 날짜로 판정한다 — ④가 body 조립 도중 부를 때(폼 body를 다시 만들면 순환) */
 export function urbanRedevFieldFlags(form: FormState, acquisitionDate?: string): UrbanRedevFieldFlags {
-  const date = acquisitionDate ?? formAcquisitionDateAnyProperty(form) ?? urbanRedevToday();
+  const date = acquisitionDate ?? formAcquisitionDateAnyProperty(form) ?? acquisitionTimingToday();
   const project = form.urbanRedevProject || undefined;
   const clause = form.urbanRedevClause || undefined;
   const regime = resolveUrbanRedevRegime({
@@ -111,10 +109,12 @@ export function urbanRedevFieldFlags(form: FormState, acquisitionDate?: string):
   const successorPriorBase = composite && isSuccessor;
   // 종전 ⑤3호 경감은 과세분이 있을 때만 — 청산금이 0이고 승계도 아니면 과세분이 없다
   // 과세분 P = min(과세표준, max(청산금, 초과액)) > 0 일 때만 — 초과액 = 취득 과세표준 − 승계 당시 과세표준(승계취득자만).
-  // 과세표준은 ④가 보내는 취득가액(`formReportedPrice`)으로 본다 — 알 수 없으면(신축 등 가액 칸이 다름) 초과액을 보지 않아 열지 않는다
+  // 과세표준은 엔진이 정한다(특수관계 시가인정액·시가표준액 등으로 거래금액과 다를 수 있음) — 화면이 확실히 아는 경우
+  // (`formKnownEngineTaxBase`)에만 초과액 ≤ 0으로 닫고, 모르면 연다(⑧이 더 엄격한 쪽은 막다른 길이 아니다)
   const liquidationPositive = form.urbanRedevLiquidationAmount.trim() !== "" && parseAmount(form.urbanRedevLiquidationAmount) > 0;
   const priorBaseBlank = form.urbanRedevSuccessorPriorBase.trim() === "";
-  const excessPositive = isSuccessor && (priorBaseBlank || formReportedPrice(form) - parseAmount(form.urbanRedevSuccessorPriorBase) > 0);
+  const knownTaxBase = formKnownEngineTaxBase(form);
+  const excessPositive = isSuccessor && (priorBaseBlank || knownTaxBase === undefined || knownTaxBase - parseAmount(form.urbanRedevSuccessorPriorBase) > 0);
   const taxablePossible = composite && (liquidationPositive || excessPositive);
   const reliefHousehold = taxablePossible && route === "legacy_bc" && housing;
 

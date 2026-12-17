@@ -317,3 +317,59 @@ describe("동기화 검사 수정 — ⑧ 누락·과잉·85㎡ 경계·취득�
     expect(f.acquisitionDate).toBe(new Date().toISOString().slice(0, 10));
   });
 });
+
+describe("종전 ⑤3호 세대·면적 칸 개방 — 과세표준은 엔진이 정한 값 기준(거래금액이 곧 과세표준일 때만 화면이 안다)", () => {
+  /** 승계취득 · 청산금 0 · 승계 당시 과세표준 3.5억 — 취득 과세표준이 3.5억을 넘으면 초과액 > 0 → 과세분 경감 세대·면적 필요 */
+  const succ = (p: Partial<FormState> = {}) => legacyB({
+    urbanRedevIsSuccessor: "yes", urbanRedevLiquidationAmount: "0", urbanRedevSuccessorPriorBase: "350,000,000",
+    urbanRedevHousehold: "", areaSqm: "", ...p,
+  });
+  const inputNeeded = (f: FormState) => (engineOf(f).urbanRedevDetail?.ineligibleReasons ?? []).filter((x) => /입력|선택해야/.test(x));
+  it("특수관계 저가 매매 — 거래금액 3억(≤3.5억)이어도 엔진 과세표준은 시가인정액 6억 → 칸을 열고 ⑧이 막는다", () => {
+    const f = succ({ reportedPrice: "300,000,000", isRelatedParty: true, marketValue: "600,000,000", standardValue: "400,000,000" });
+    expect(engineOf(f).taxBase).toBe(600_000_000);
+    expect(urbanRedevFieldFlags(f).reliefHousehold).toBe(true);
+    expect(validateStep(5, f)).toMatch(/세대의 주택 보유/);
+    const filled = { ...f, urbanRedevHousehold: "one_house" as const, areaSqm: "59" };
+    expect(validateStep(5, filled)).toBeNull();
+    expect(inputNeeded(filled)).toEqual([]);
+  });
+  it("신축 — 거래금액 칸이 없다(0). 공사비 5억이 과세표준이면 초과액 > 0 → 연다", () => {
+    const f = succ({ acquisitionCause: "new_construction", reportedPrice: "", constructionCost: "500,000,000", usageApprovalDate: "2024-06-10", balancePaymentDate: "" });
+    expect(engineOf(f).taxBase).toBe(500_000_000);
+    expect(urbanRedevFieldFlags(f).reliefHousehold).toBe(true);
+    expect(validateStep(5, f)).toMatch(/세대의 주택 보유/);
+  });
+  it("신축 — 공사비 미입력이면 과세표준은 시가표준액(화면이 모른다) → 연다", () => {
+    const f = succ({ acquisitionCause: "new_construction", reportedPrice: "", constructionCost: "", usageApprovalDate: "2024-06-10", balancePaymentDate: "", standardValue: "600,000,000" });
+    expect(urbanRedevFieldFlags(f).reliefHousehold).toBe(true);
+  });
+  it("거래금액이 곧 과세표준인 일반 매매는 초과액 ≤ 0이면 닫는다(기존 동작 유지)", () => {
+    const f = succ({ reportedPrice: "350,000,000" });
+    expect(engineOf(f).taxBase).toBe(350_000_000);
+    expect(urbanRedevFieldFlags(f).reliefHousehold).toBe(false);
+    expect(validateStep(5, f)).toBeNull();
+    expect(inputNeeded(f)).toEqual([]);
+  });
+  it("연부취득 — 회차 합산이 과세표준 → 합산 기준으로 닫고 연다", () => {
+    const pay = (a: string, d: string) => ({ id: d, paymentDate: d, amount: a, label: "" });
+    const inst = (a: string, b: string) => succ({ isInstallmentAcquisition: true, installments: [pay(a, "2022-01-10"), pay(b, "2024-06-10")], reportedPrice: "" });
+    const closed = inst("100,000,000", "200,000,000");
+    expect(engineOf(closed).taxBase).toBe(300_000_000);
+    expect(urbanRedevFieldFlags(closed).reliefHousehold).toBe(false);
+    expect(inputNeeded(closed)).toEqual([]);
+    const open = inst("200,000,000", "300,000,000");
+    expect(urbanRedevFieldFlags(open).reliefHousehold).toBe(true);
+  });
+  it("격자 — ⑧ 통과 body는 엔진이 입력 필요로 불성립 처리하지 않는다", () => {
+    const grid = [
+      succ({ reportedPrice: "300,000,000", isRelatedParty: true, marketValue: "600,000,000", urbanRedevHousehold: "one_house", areaSqm: "59" }),
+      succ({ reportedPrice: "300,000,000", isRelatedParty: true, marketValue: "310,000,000" }),
+      succ({ reportedPrice: "0", standardValue: "600,000,000", urbanRedevHousehold: "one_house", areaSqm: "59" }),
+      succ({ reportedPrice: "350,000,000" }), succ({ reportedPrice: "400,000,000", urbanRedevHousehold: "one_house", areaSqm: "59" }),
+    ];
+    for (const f of grid) {
+      if (validateStep(5, f) === null) expect(inputNeeded(f)).toEqual([]);
+    }
+  });
+});

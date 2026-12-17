@@ -99,7 +99,7 @@ export function UrbanRedevReductionDetailCard({ detail, stacked }: { detail: Urb
         {detail.warnings.map((w, i) => (
           <p key={i} className="text-amber-700 dark:text-amber-400">• {w}</p>
         ))}
-        {detail.legalBasis.length > 0 && <p>근거: {[...new Set(detail.legalBasis)].join(" · ")}</p>}
+        {detail.legalBasis.length > 0 && <p>근거: {detail.legalBasis.join(" · ")}</p>}
       </div>
     </div>
   );

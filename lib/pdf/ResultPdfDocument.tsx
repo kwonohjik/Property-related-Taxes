@@ -12,6 +12,7 @@ import { type R, C, s, fmt, fmtRate, num, str, bool } from "./ResultPdfPrimitive
 import { isRecord } from "./ResultPdfPrimitives";
 import { InheritanceGiftSection } from "./sections/inheritance-gift-section";
 import { InheritanceCulturalDeferralPdfNotes } from "./sections/inheritance-cultural-deferral-notes";
+import { AcquisitionUrbanRedevPdf } from "./sections/acquisition-urban-redev-section";
 import { fmtArea } from "./ResultPdfPrimitives";
 import { fmtRatePrecise } from "./ResultPdfPrimitives";
 import { PROPERTY } from "@/lib/tax-engine/legal-codes/property";
@@ -245,6 +246,7 @@ function AcquisitionSection({ r, selectedSectionIds }: { r: R; selectedSectionId
           <View style={s.rowLast}><Text style={s.lbl}>감면 후 납부세액</Text><Text style={s.val}>{fmt(r.totalTaxAfterReduction)}</Text></View>
         )}
       </View>
+      <AcquisitionUrbanRedevPdf r={r} />
       {str(r.filingDeadline) && (
         <Text style={{ fontSize: 8, color: C.muted, marginTop: 3 }}>신고기한: {displayLocalDueDate(str(r.filingDeadline)!)}</Text>
       )}
