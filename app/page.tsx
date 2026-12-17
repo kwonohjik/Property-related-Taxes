@@ -1,6 +1,13 @@
 import Link from "next/link";
 import { LegalVerifyPanel } from "@/components/admin/LegalVerifyPanel";
 import { GIFT_DEEMED_SCOPE_SHORT } from "@/lib/calc/gift-deemed-type-meta";
+import { isUnlistedStockAiEnabled } from "@/lib/unlisted-stock-ai/access-guard";
+
+/**
+ * 「주식 평가」 하위 메뉴 — PDF로 비상장주식 자동 입력(개발 서버 전용 · D-1). 기능과 같은 게이트로만 그린다 —
+ * 배포 화면·E2E 레이아웃(`home-menu-layout` 1280×720)은 그대로다.
+ */
+const STOCK_PDF_SUB = { parentHref: "/tools/stock-valuation?new=1", href: "/tools/stock-valuation?new=1&pdf=1", title: "PDF로 비상장주식 자동 입력" } as const;
 
 type Tone =
   | "sky"
@@ -190,6 +197,7 @@ const MENU = [
 }>;
 
 export default function HomePage() {
+  const stockPdfEnabled = isUnlistedStockAiEnabled();
   return (
     <main className="flex flex-1 flex-col items-center px-4 py-8 sm:py-10">
       <div className="flex w-full max-w-5xl flex-1 flex-col">
@@ -210,11 +218,12 @@ export default function HomePage() {
         <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-3 lg:grid-cols-4">
           {MENU.map((item) => {
             const tone = TONE_STYLE[item.tone];
-            return (
+            const sub = stockPdfEnabled && item.href === STOCK_PDF_SUB.parentHref ? STOCK_PDF_SUB : null;
+            const card = (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`group flex flex-col rounded-xl border p-4 transition-all hover:shadow-sm sm:p-5 ${tone.card}`}
+                className={`group flex flex-col rounded-xl border p-4 transition-all hover:shadow-sm sm:p-5 ${tone.card} ${sub ? "h-full pb-12 sm:pb-12 lg:pb-5" : ""}`}
               >
                 <div className="flex items-center gap-3">
                   <span
@@ -232,6 +241,22 @@ export default function HomePage() {
                   {item.subtitle}
                 </p>
               </Link>
+            );
+            if (!sub) return card;
+            // 링크 안에 링크를 둘 수 없어 카드 위에 겹쳐 둔다. lg(4열)는 머리 줄 오른쪽 빈 곳 — 카드 높이가 그대로라 1280×720 한 화면 제약을 지킨다.
+            // 그보다 좁으면 제목과 겹치므로 카드 아래쪽(카드 링크가 pb로 자리를 비운다 — 이 폭에는 한 화면 제약이 없다)
+            return (
+              <div key={item.href} className="relative" data-testid="home-stock-valuation-card">
+                {card}
+                <Link
+                  href={sub.href}
+                  data-testid="home-stock-pdf-import"
+                  title={sub.title}
+                  className={`absolute bottom-3 left-4 rounded-md px-2 py-1 text-xs font-medium sm:left-5 lg:bottom-auto lg:left-auto lg:right-4 lg:top-4 ${tone.chip} hover:underline`}
+                >
+                  PDF 자동 입력
+                </Link>
+              </div>
             );
           })}
         </div>
