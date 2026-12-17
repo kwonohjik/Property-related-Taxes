@@ -41,7 +41,7 @@ const EXTRACT: Record<ExtractableKind, string> = {
   corp_info:
     "회사 기본정보에서 법인명, 사업자등록번호, 대표자, 평가기준일, 사업개시일, 사업연도 개시 월일(MM-DD), 중소기업 여부(적혀 있으면 yes/no, 없으면 not_stated)를 옮기고, amounts에 totalShares(발행주식총수 — 주 단위), faceValue(1주당 액면가액), capital(자본금)을 있는 것만. capitalChanges에는 자본금 변동마다 date, kind(유상증자 paid_in · 무상증자 free_issue · 유상감자 capital_reduction · 무상감자 free_reduction), shares(증감 주식수), pricePerShare(유상증자 1주당 납입금액 또는 유상감자 1주당 지급액 — 액면가가 아니다. 무상이면 빈 칸).",
   delta_data:
-    "평가차이 자료를 옮겨라. realEstateRows: 토지 land · 건물 building · 그 밖 other로 kind, label, 취득일, 장부가액, 기준시가, 근저당 채권액, 취득가액·감가상각누계액(적혀 있을 때만, 없으면 빈 칸). securitiesRows: 발행회사, 보유주식수, 지분율(인쇄 그대로), 취득원가, 장부가액, 보충적 평가액, 시가 유무(yes/no/not_stated). otherRows: 부동산·유가증권 밖의 자산·부채 행(재무상태표 미계상이면 bsAccount 빈 문자열·장부가액 빈 칸).",
+    "평가차이 자료를 옮겨라. realEstateRows: 토지 land · 건물 building · 그 밖 other로 kind, label, 취득일, 장부가액, 기준시가, 근저당 채권액, 취득가액·감가상각누계액(적혀 있을 때만, 없으면 빈 칸). securitiesRows: 발행회사, 보유주식수, 지분율(인쇄 그대로), 취득원가, 장부가액, 보충적 평가액, 시가 유무(yes/no/not_stated). otherRows: 부동산·유가증권 밖의 자산·부채 행(재무상태표 미계상이면 bsAccount 빈 문자열·장부가액 빈 칸). 평가기준일까지의 법인세·농어촌특별세·지방소득세, 퇴직급여추계액, 확정 배당·상여는 otherRows에 넣지 않는다(기타사항 문서에서 따로 옮긴다).",
   misc_notes:
     "평가 참고 사항에서 items에 평가기준일까지의 corporateTax(법인세)·farmSurtax(농어촌특별세)·localIncomeTax(지방소득세), retirementEstimate(퇴직급여추계액), dividend(확정 배당금)·officerBonus(임원 상여금)·otherConfirmedPayable(그 밖의 지급의무 확정액), confirmedRights(받을 권리가 확정된 금액)를 있는 것만 옮겨라. payableResolutionDate는 배당 등 결의일. yearlyLocalTaxes는 사업연도별 지방소득세·농어촌특별세(총결정세액) 표.",
 };
