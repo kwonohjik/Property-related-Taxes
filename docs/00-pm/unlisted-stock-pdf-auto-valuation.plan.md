@@ -35,7 +35,7 @@
 - **계산·결과**: `UnlistedStockV2Card`가 엔진 입력 타입 `UnlistedStockValuationInput`을 `input`/`onChange`로 받는다.
   경로(정정): 도구 `/tools/stock-valuation`·상속·증여 마법사 모두 `StockValuationForm` → `StockItemEditor`(**Dialog 내용물**) → 카드.
   `app/tools/stock-valuation/page.tsx`는 `"use client"` — 서버 환경변수를 읽지 못한다.
-- **사례 K 재현**: 교재 해답 입력 → 1주당 301,746원, 교재와 원 단위 일치(2026-12-17 엔진 직접 호출·Playwright 화면). **커밋된 anchor는 없다**(PR-0a).
+- **사례 K 재현**: 교재 해답 입력 → 1주당 301,746원, 교재와 원 단위 일치(2026-12-17 엔진 직접 호출·Playwright 화면). 기준 anchor `__tests__/tax-engine/property-valuation/unlisted-case-k-baseline.anchor.test.ts`(PR-0a — CK-1~3). 교재 제2쪽 「다」 41,490,185,111은 교재 자신의 ⑧ − ⑲ = 41,490,185,071과 40원 다른 뺄셈 실수다(엔진이 맞음 · 1주당 ④ 377,183은 같음).
   교재 오기 2건(제2쪽 순자산 41,490,185,111 → 41,490,185,071 · 제5쪽 「마」 4,149,018,111)은 1주당 가액 무관.
 - **1주택 AI** `lib/one-house-ai/`(정정 — 「모듈 재사용」이 아니라 **패턴 재사용**이다):
   - 그대로 쓸 수 있는 것: `usage-cost.ts`(호출 1회 단가 — 다회 합산은 새로) · `model.ts`. `evidence-check.ts`는 공백·따옴표만 지워 콤마·△ 숫자 대조에 부족하다 → 숫자 전용 대조 함수 신규(정정 — 2회차 R-11).
@@ -371,7 +371,7 @@
 
 | PR | 내용 | 착수 조건 | 검증 |
 |---|---|---|---|
-| PR-0a | 사례 K 기준 anchor(엔진 무변경) | 없음 | 301,746 고정 |
+| PR-0a ✅ | 사례 K 기준 anchor(엔진 무변경) | 없음 | 301,746 고정 · CK-1~3 · mutation 2건(③ 유보 누락 → CK-1·3 실패 · ⑬ 누락 → CK-1~3 실패) |
 | PR-1 | 평가셋(저장소 밖) + 칸별 채점 러너 | 없음 | 기준선 기록 |
 | PR-0b | §55① 후단 장부가액 하한(D-7·D-10) — 게이트 2004.1.1.·§55① 장부가액 칸 | 없음(V-8·V-11 ✅) | anchor + 14지점 + P-1·P-9·P-11 |
 | PR-0c | ③ 유보금액 행별 필드(D-8) — 처리 ㉠/㉡/㉢/포함 | 없음(V-4 ✅) | anchor(③ 265,465,336) + 14지점 + P-2·P-10 |
