@@ -2,7 +2,8 @@
 
 /**
  * PDF로 비상장주식 추가 — 업로드(+ 문서에 없는 사실 D-19) → 분석 진행 → 검토·질문(D-18) → 새 종목. 설계 §4.
- * 개발 서버 전용(D-1) — 런처는 서버 페이지가 `pdfImportEnabled`일 때만 그린다.
+ * 개발 서버 전용(D-1) — 도구가 `pdfImportEnabled`일 때만 그리고, 여는 카드는 「추가할 주식 종류 선택」에 있다.
+ * 평가기준일은 묻지 않는다 — 도구 첫 화면의 평가기준일을 쓴다(사용자 요청 2026-12-18: 같은 날을 두 번 받지 않는다).
  * 분석 중 닫기는 확인 후 중단 · 화면이 사라지면 중단(언마운트). 부분 결과로 종목을 만들지 않는다.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -29,19 +30,20 @@ type Step = "upload" | "progress" | "review";
 export function UnlistedPdfImportDialog({
   valuationDate,
   onAdd,
-  defaultOpen = false,
+  open,
+  onOpenChange: setOpen,
 }: {
+  /** 도구 첫 화면의 평가기준일 — 분석·질문·평가에 쓴다 */
   valuationDate: string;
-  onAdd: (item: EstateItem, evaluationDate: string) => void;
-  /** 홈 「주식 평가」 하위 메뉴(`?pdf=1`)로 들어오면 열린 채로 시작 */
-  defaultOpen?: boolean;
+  onAdd: (item: EstateItem) => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
   const [confirmClose, setConfirmClose] = useState(false);
   const [step, setStep] = useState<Step>("upload");
   const [files, setFiles] = useState<File[]>([]);
   const [fileErrors, setFileErrors] = useState<string[]>([]);
-  const [draft, setDraft] = useState<BasicsDraft>(() => emptyBasicsDraft(valuationDate));
+  const [draft, setDraft] = useState<BasicsDraft>(() => emptyBasicsDraft());
   const [progress, setProgress] = useState<ProgressState>(initialProgress);
   const [failure, setFailure] = useState<string | null>(null);
   const [result, setResult] = useState<UnlistedAiExtractResult | null>(null);
@@ -50,7 +52,7 @@ export function UnlistedPdfImportDialog({
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
 
-  const resolved = resolveBasics(draft);
+  const resolved = resolveBasics({ ...draft, evaluationDate: valuationDate });
   const canStart = files.length > 0 && resolved.basics !== null;
 
   const fragment = useMemo(
@@ -113,7 +115,7 @@ export function UnlistedPdfImportDialog({
   };
   const add = () => {
     if (!fragment?.input || !basics) return;
-    onAdd(makeUnlistedStockItem(fragment.input), basics.evaluationDate);
+    onAdd(makeUnlistedStockItem(fragment.input));
     reset();
     setFiles([]);
     setOpen(false);
@@ -121,10 +123,6 @@ export function UnlistedPdfImportDialog({
 
   return (
     <>
-      <Button type="button" variant="modalLauncher" size="sm" data-testid="unlisted-pdf-import-open"
-        title="신고서·재무제표 PDF를 올려 비상장주식 평가 입력을 채웁니다(개발 서버 전용)" onClick={() => setOpen(true)}>
-        PDF로 비상장주식 추가
-      </Button>
       <Dialog open={open} onOpenChange={requestClose}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl" data-testid="unlisted-pdf-import-dialog">
           <DialogHeader>
@@ -153,6 +151,7 @@ export function UnlistedPdfImportDialog({
               onRemoveFile={(i) => setFiles(files.filter((_, j) => j !== i))}
               draft={draft}
               onDraftChange={setDraft}
+              valuationDate={valuationDate}
             />
           )}
           {step === "progress" && <UnlistedPdfProgressStep progress={progress} />}

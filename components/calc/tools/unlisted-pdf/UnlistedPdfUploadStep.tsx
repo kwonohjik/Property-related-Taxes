@@ -6,7 +6,6 @@
  */
 import { useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { DateInput } from "@/components/ui/date-input";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
@@ -25,6 +24,7 @@ export function UnlistedPdfUploadStep({
   onRemoveFile,
   draft,
   onDraftChange,
+  valuationDate,
 }: {
   files: File[];
   fileErrors: string[];
@@ -32,6 +32,8 @@ export function UnlistedPdfUploadStep({
   onRemoveFile: (index: number) => void;
   draft: BasicsDraft;
   onDraftChange: (d: BasicsDraft) => void;
+  /** 도구 첫 화면의 평가기준일 — 여기서는 다시 묻지 않는다 */
+  valuationDate: string;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const total = files.reduce((n, f) => n + f.size, 0);
@@ -90,6 +92,17 @@ export function UnlistedPdfUploadStep({
 
       <section className="space-y-3" data-testid="unlisted-pdf-basics">
         <h3 className="text-sm font-semibold">문서에 없는 사실</h3>
+        {valuationDate ? (
+          <p className="text-caption text-muted-foreground" data-testid="unlisted-pdf-evaluation-date">
+            평가기준일 {valuationDate.replace(/-/g, ".")} — 주식 평가 첫 화면의 날짜로 분석합니다. 문서의 평가기준일과 다르면 분석 결과에서 알려 드립니다.
+          </p>
+        ) : (
+          <div role="alert" data-testid="unlisted-pdf-evaluation-date-missing">
+            <ToneCard tone="amber">
+              <p className="text-sm">주식 평가 첫 화면에서 평가기준일을 먼저 입력하세요 — 분석·평가에 그 날을 씁니다.</p>
+            </ToneCard>
+          </div>
+        )}
         <FieldCard label="평가 목적" required>
           <RadioCardGroup
             name="unlisted-pdf-purpose"
@@ -101,9 +114,6 @@ export function UnlistedPdfUploadStep({
               { value: "gift", label: "증여", testId: "unlisted-pdf-purpose-gift" },
             ]}
           />
-        </FieldCard>
-        <FieldCard label="평가기준일" required hint="상속개시일 또는 증여일 — 문서의 평가기준일과 다르면 분석 결과에서 알려 드립니다.">
-          <DateInput value={draft.evaluationDate} onChange={(v) => onDraftChange({ ...draft, evaluationDate: v })} data-testid="unlisted-pdf-evaluation-date" />
         </FieldCard>
         <FieldCard label="보유주식수" required unit="주" hint="피상속인·수증인이 가진 평가 대상 법인 주식수">
           <CurrencyInput
@@ -119,7 +129,7 @@ export function UnlistedPdfUploadStep({
           item={premiumItem}
           set={(patch) => onDraftChange({ ...draft, premium: { ...draft.premium, ...patch } as BasicsDraft["premium"] })}
           taxKind={draft.purpose || undefined}
-          valuationDate={draft.evaluationDate}
+          valuationDate={valuationDate}
         />
       </section>
     </div>

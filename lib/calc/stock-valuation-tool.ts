@@ -22,6 +22,7 @@ import { unlistedSimplePremiumError } from "@/lib/calc/inheritance-validate-unli
 import { unlistedV2LinkedInjectionRowError } from "@/lib/calc/inheritance-validate-unlisted";
 import { unlistedV2PremiumEraError } from "@/lib/calc/inheritance-validate-unlisted";
 import { resolveUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
+import { toOptionalDate } from "@/lib/api/date-coerce";
 import { validateBookFloorRows } from "@/lib/calc/book-floor-validate";
 import { validateCorpTaxReservedRows } from "@/lib/calc/corp-tax-reserved-validate";
 import { validateGoodwillInputs } from "@/lib/calc/goodwill-inputs-validate";
@@ -86,6 +87,21 @@ export function extractShares(item: EstateItem): number {
 }
 
 /**
+ * 평가 도구의 평가기준일은 첫 화면 한 칸뿐이다 — 정식평가(V2) 종목의 평가기준일을 그 날로 맞춘 사본.
+ * 도구는 이 사본을 목록·편집 창·결과에 함께 쓴다(store write 없음 · 편집하면 맞춘 날이 그대로 저장된다).
+ * 칸이 비었으면 손대지 않는다 — 그때 정식평가 종목은 `buildStockValuationResult`가 막는다.
+ */
+export function applyToolValuationDate(items: EstateItem[], valuationDate: string): EstateItem[] {
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(valuationDate) ? toOptionalDate(valuationDate) : undefined;
+  if (!date) return items;
+  return items.map((it) =>
+    it.category === "unlisted_stock" && it.unlistedStockValuationV2 && toOptionalDate(it.unlistedStockValuationV2.evaluationDate)?.getTime() !== date.getTime()
+      ? { ...it, unlistedStockValuationV2: { ...it.unlistedStockValuationV2, evaluationDate: date } }
+      : it,
+  );
+}
+
+/**
  * 주식 목록 → 평가 결과 빌더.
  * 평가액 0(미입력·계산불가) 종목은 결과에서 제외(요약·합계 정합).
  */
@@ -104,7 +120,10 @@ export function buildStockValuationResult(
     // 간편평가는 item 수준 §63③ 할증 입력을 본다(U-26 — 상속·증여 ⑧과 같은 술어)
     const premiumDate = valuationDate || undefined;
     const blocked =
-      item.category === "listed_stock"
+      // 정식평가는 첫 화면 평가기준일로 평가한다(종목마다 묻지 않는다 — applyToolValuationDate) · 칸이 비면 숨은 날짜로 계산하지 않는다
+      item.category === "unlisted_stock" && resolveUnlistedDisplayMode(item) === "formal" && !/^\d{4}-\d{2}-\d{2}$/.test(valuationDate)
+        ? `「${item.name}」: 평가기준일을 입력하세요.`
+        : item.category === "listed_stock"
         ? // 신주(§63②3호)의 배당차액 입력이 모자라면 금액 0으로 조용히 빠지지 않고 오류로 보인다(⑧과 같은 술어)
           (listedStockPremiumError(item, premiumDate) ?? listedNewShareDividendError(item))
         : resolveUnlistedDisplayMode(item) === "formal"

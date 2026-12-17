@@ -2,7 +2,7 @@
  * E2E: 주식 평가 독립 도구 (/tools/stock-valuation)
  *
  * 시나리오:
- *   SV-1: 홈 메뉴 "주식 평가" 카드 → 도구 진입
+ *   SV-1: 홈 메뉴 "주식 평가" 카드 → 도구 진입 · 첫 화면 = 주식 종류 선택(열린 상태)
  *   SV-2: 평가기준일 + 상장주식(종가평균×주식수) 입력 → 요약·합계·평가조서(갑·을) 표시
  *   SV-3: 평가 전용 — 협의분할·부담부증여 채무 섹션 미노출 (valuationOnly)
  *   SV-4: 비상장 정식평가 종목 → 새로고침 → 편집 모달이 입력값 그대로 열린다 (U-08 — 수정 전 TypeError로 모달 렌더 실패)
@@ -18,7 +18,7 @@ import { clickAndExpectUrl } from "./_helpers/navigation";
 import { fillDateAndVerify, closeStockModal } from "./_helpers/tax-flow";
 
 async function addListedStock(page: Page, avg: number, shares: number) {
-  await page.getByRole("button", { name: /주식·지분 추가/ }).click();
+  // 첫 화면 = 「추가할 주식 종류 선택」이 열린 상태(2026-12-18 — 「주식·지분 추가」 클릭 없이 바로 고른다)
   await page.getByText("상장주식", { exact: true }).click();
   const dialog = page.getByTestId("stock-edit-dialog");
   await expect(dialog).toBeVisible();
@@ -32,6 +32,9 @@ test.describe("SV: 주식 평가 독립 도구", () => {
     await page.goto("/");
     await clickAndExpectUrl(page, page.getByRole("link", { name: /주식 평가/ }), /\/tools\/stock-valuation/);
     await expect(page.getByRole("heading", { name: "주식 평가" })).toBeVisible();
+    // 첫 화면에서 바로 종류를 고른다 — 「주식·지분 추가」를 먼저 누를 필요가 없다
+    await expect(page.getByText("추가할 주식 종류 선택")).toBeVisible();
+    await expect(page.getByTestId("stock-add-bottom")).toHaveCount(0);
   });
 
   test("SV-2: 평가기준일 + 상장주식 입력 → 요약·합계·평가조서 표시", async ({ page }) => {
@@ -69,8 +72,8 @@ test.describe("SV: 주식 평가 독립 도구", () => {
     page.on("pageerror", (e) => pageErrors.push(e.message));
     await page.goto("/tools/stock-valuation");
     await fillDateAndVerify(page, { year: "2026", month: "6", day: "1" });
-    await page.getByRole("button", { name: /주식·지분 추가/ }).click();
-    await page.getByRole("button", { name: /비상장주식/ }).click();
+    // PDF 게이트가 열린 개발 서버에서는 「PDF로 비상장주식 추가」 카드도 같은 줄에 있다 — 아이콘으로 구분
+    await page.getByRole("button", { name: /^📋 비상장주식/ }).click();
     await page.getByText("정식평가", { exact: true }).click();
     const company = page.getByTestId("unlisted-v2-corp-name");
     await expect(company).toBeVisible();
@@ -95,7 +98,6 @@ test.describe("SV: 주식 평가 독립 도구", () => {
   async function addListedMajorShareholder(page: Page, date: { year: string; month: string; day: string }) {
     await page.goto("/tools/stock-valuation");
     await fillDateAndVerify(page, date);
-    await page.getByRole("button", { name: /주식·지분 추가/ }).click();
     await page.getByText("상장주식", { exact: true }).click();
     const dialog = page.getByTestId("stock-edit-dialog");
     await expect(dialog).toBeVisible();

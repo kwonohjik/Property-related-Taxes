@@ -25,6 +25,7 @@ import { HomeButton } from "@/components/calc/shared/HomeButton";
 import { useStockValuationStore } from "@/lib/stores/calc-stock-valuation-store";
 import { useResetOnNewParam } from "@/lib/hooks/use-reset-on-new-param";
 import { buildStockValuationResult } from "@/lib/calc/stock-valuation-tool";
+import { applyToolValuationDate } from "@/lib/calc/stock-valuation-tool";
 import {
   computeStockValuation,
   resolveUnlistedDisplayMode,
@@ -45,20 +46,21 @@ export function StockValuationTool({ pdfImportEnabled = false, openPdfImportOnLo
   const { formData, setFormData, reset } = useStockValuationStore();
   // 편집 Dialog 대상 — PDF로 추가한 종목을 바로 연다(UI ephemeral — store 금지)
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
-  const [pdfDateNotice, setPdfDateNotice] = useState<string | null>(null);
-  const addFromPdf = (item: EstateItem, evaluationDate: string) => {
-    setFormData({ stockItems: [...formData.stockItems, item], ...(formData.valuationDate ? {} : { valuationDate: evaluationDate }) });
-    setPdfDateNotice(
-      formData.valuationDate && formData.valuationDate !== evaluationDate
-        ? `PDF로 추가한 「${item.name}」의 평가기준일(${evaluationDate})이 도구의 평가기준일(${formData.valuationDate})과 다릅니다 — 그 종목은 자기 평가기준일로 평가합니다.`
-        : null,
-    );
+  // PDF 추가 창 — 홈 하위 메뉴(`?pdf=1`)로 들어오면 열린 채로 시작
+  const [pdfOpen, setPdfOpen] = useState(openPdfImportOnLoad);
+  const addFromPdf = (item: EstateItem) => {
+    setFormData({ stockItems: [...formData.stockItems, item] });
     // 업로드 Dialog가 닫힌 다음 틱에 편집 Dialog를 연다(두 Dialog 중첩 방지 — 설계 §4.8)
     setTimeout(() => setEditingItemId(item.id), 0);
   };
   // 홈 카드(?new=1) 진입 = 새 계산 → 빈 폼으로 초기화 (작업 중 새로고침은 보존)
   useResetOnNewParam(reset);
-  const { valuationDate, stockItems } = formData;
+  const { valuationDate } = formData;
+  // 평가기준일은 첫 화면 한 칸뿐 — 정식평가 종목도 그 날로 평가한다(편집 창에는 평가기준일 칸이 없다)
+  const stockItems = useMemo(
+    () => applyToolValuationDate(formData.stockItems, valuationDate),
+    [formData.stockItems, valuationDate],
+  );
   const activeClientId = useProfessionalStore((s) => s.activeClientId);
 
   const result = useMemo(
@@ -105,16 +107,7 @@ export function StockValuationTool({ pdfImportEnabled = false, openPdfImportOnLo
 
       <div className="print:hidden space-y-6">
         {pdfImportEnabled && (
-          <div className="flex justify-end" data-testid="unlisted-pdf-launcher">
-            <UnlistedPdfImportDialog valuationDate={formData.valuationDate} onAdd={addFromPdf} defaultOpen={openPdfImportOnLoad} />
-          </div>
-        )}
-        {pdfDateNotice && (
-          <div data-testid="unlisted-pdf-date-notice">
-            <ToneCard tone="amber">
-              <p className="text-sm">{pdfDateNotice}</p>
-            </ToneCard>
-          </div>
+          <UnlistedPdfImportDialog valuationDate={valuationDate} onAdd={addFromPdf} open={pdfOpen} onOpenChange={setPdfOpen} />
         )}
         {/* 평가기준일 */}
         <FieldCard
@@ -137,6 +130,28 @@ export function StockValuationTool({ pdfImportEnabled = false, openPdfImportOnLo
           valuationOnly
           selectedItemId={editingItemId}
           onSelectedItemIdChange={setEditingItemId}
+          // 첫 화면 = 주식 종류 선택(클릭 한 번 줄임) · PDF 창으로 바로 들어오면 닫아 둔다
+          defaultAddPanelOpen={!openPdfImportOnLoad}
+          addPanelExtra={
+            pdfImportEnabled
+              ? (closePanel) => (
+                  <button
+                    type="button"
+                    data-testid="unlisted-pdf-import-open"
+                    title="신고서·재무제표 PDF를 올려 비상장주식 평가 입력을 채웁니다(개발 서버 전용)"
+                    onClick={() => {
+                      closePanel();
+                      setPdfOpen(true);
+                    }}
+                    className="flex flex-col items-center gap-1 px-4 py-3 rounded-lg border border-gray-200 dark:border-gray-700 hover:border-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-colors"
+                  >
+                    <span className="text-2xl">📄</span>
+                    <span className="text-xs font-medium text-gray-700 dark:text-gray-200">PDF로 비상장주식 추가</span>
+                    <span className="text-xs text-gray-600 dark:text-gray-400 text-center">신고서·재무제표 PDF로 자동 입력</span>
+                  </button>
+                )
+              : undefined
+          }
         />
       </div>
 
