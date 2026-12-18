@@ -17,6 +17,8 @@ import { initialProgress, reduceProgress, type ProgressState } from "@/lib/calc/
 import { buildFragment } from "@/lib/unlisted-stock-ai/build-fragment";
 import { mapFiscalYears } from "@/lib/unlisted-stock-ai/map-fiscal-years";
 import { mapNetAsset } from "@/lib/unlisted-stock-ai/map-net-asset";
+import { missingDocuments } from "@/lib/unlisted-stock-ai/classify";
+import { applyManualDocs, draftFromBundle, manualDocsIssues, shiftRowAnswers, type ManualDocsDraft } from "@/lib/unlisted-stock-ai/manual-docs";
 import type { UnlistedAiExtractResult } from "@/lib/unlisted-stock-ai/route-contract";
 import type { UnlistedAiAnswer, UnlistedAiAnswers, UnlistedAiBasics } from "@/lib/unlisted-stock-ai/answers";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -25,6 +27,8 @@ import { UnlistedPdfProgressStep } from "./UnlistedPdfProgressStep";
 import { UnlistedPdfReviewSummary } from "./UnlistedPdfReviewSummary";
 import { UnlistedPdfQuestionTable } from "./UnlistedPdfQuestionTable";
 import { UnlistedPdfAddReason } from "./UnlistedPdfQuestionTable";
+import { UnlistedPdfCorpInfoPanel } from "./UnlistedPdfCorpInfoPanel";
+import { UnlistedPdfDeltaPanel } from "./UnlistedPdfDeltaPanel";
 
 type Step = "upload" | "progress" | "review";
 
@@ -50,30 +54,37 @@ export function UnlistedPdfImportDialog({
   const [result, setResult] = useState<UnlistedAiExtractResult | null>(null);
   const [basics, setBasics] = useState<UnlistedAiBasics | null>(null);
   const [answers, setAnswers] = useState<UnlistedAiAnswers>({});
+  /** 회사 기본정보·평가차이 자료 입력란(계획 v3 §3) — 분석이 끝날 때 올린 자료로 채운다 */
+  const [manual, setManual] = useState<ManualDocsDraft | null>(null);
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
 
   const resolved = resolveBasics({ ...draft, evaluationDate: valuationDate });
   const canStart = files.length > 0 && resolved.basics !== null;
 
+  const applied = useMemo(() => (result && manual ? applyManualDocs(result, manual) : null), [result, manual]);
   const fragment = useMemo(
-    () => (result && basics ? buildFragment({ bundle: result.bundle, findings: result.findings, blockers: result.blockers, basics, answers }) : null),
-    [result, basics, answers],
+    () => (result && applied && basics ? buildFragment({ bundle: applied.bundle, findings: applied.findings, blockers: result.blockers, basics, answers }) : null),
+    [result, applied, basics, answers],
   );
+  const inputIssues = useMemo(() => (manual ? manualDocsIssues(manual) : []), [manual]);
+  const missing = useMemo(() => (result && basics ? missingDocuments(result.bundle, basics.evaluationDate) : []), [result, basics]);
   const ctx = useMemo(() => {
-    if (!result || !basics) return { years: [], realEstate: [] };
-    const na = mapNetAsset(result.bundle);
+    if (!applied || !basics) return { years: [], realEstate: [] };
+    const na = mapNetAsset(applied.bundle);
     return {
-      years: mapFiscalYears(result.bundle, basics.evaluationDate).years.flatMap((y) => (y ? [y.fiscalYearEnd] : [])),
+      years: mapFiscalYears(applied.bundle, basics.evaluationDate).years.flatMap((y) => (y ? [y.fiscalYearEnd] : [])),
       realEstate: na.deltaRows.filter((r) => r.rowId.startsWith("re-")).map((r) => ({ rowId: r.rowId, label: r.accountName })),
     };
-  }, [result, basics]);
+  }, [applied, basics]);
+  const canAdd = !!fragment?.input && inputIssues.length === 0;
 
   const reset = () => {
     setStep("upload");
     setProgress(initialProgress());
     setResult(null);
     setAnswers({});
+    setManual(null);
     setFailure(null);
   };
 
@@ -93,10 +104,9 @@ export function UnlistedPdfImportDialog({
       setStep("upload");
       return;
     }
-    // 사업개시일은 문서에서 정해진 사실 — 문서 날짜를 답으로 채워 두고 사용자가 고칠 수 있게 한다
-    const first = buildFragment({ bundle: out.data.bundle, findings: out.data.findings, blockers: out.data.blockers, basics: resolved.basics, answers: {} });
-    const f7 = first.questions.find((p) => p.code === "F-7" && p.note && /^\d{4}-\d{2}-\d{2}$/.test(p.note));
-    setAnswers(f7 ? { [f7.id]: { code: "F-7", date: f7.note! } } : {});
+    // 회사 기본정보·평가차이 자료는 입력란이 받는다 — 올린 자료가 있으면 채워 두고 사용자가 고친다(계획 v3 §3)
+    setManual(draftFromBundle(out.data.bundle));
+    setAnswers({});
     setResult(out.data);
     setStep("review");
   };
@@ -114,7 +124,7 @@ export function UnlistedPdfImportDialog({
     setOpen(false);
   };
   const add = () => {
-    if (!fragment?.input || !basics) return;
+    if (!fragment?.input || !basics || !canAdd) return;
     onAdd(makeUnlistedStockItem(fragment.input));
     reset();
     setFiles([]);
@@ -155,9 +165,22 @@ export function UnlistedPdfImportDialog({
             />
           )}
           {step === "progress" && <UnlistedPdfProgressStep progress={progress} />}
-          {step === "review" && result && fragment && (
+          {step === "review" && result && fragment && manual && (
             <div className="space-y-4">
-              <UnlistedPdfReviewSummary result={result} blockers={fragment.blockers} notices={[...result.notices, ...fragment.notices]} />
+              {fragment.blockers.length === 0 && (
+                <div className="space-y-3" data-testid="unlisted-pdf-manual-docs">
+                  <UnlistedPdfCorpInfoPanel corp={manual.corp} onChange={(corp) => setManual({ ...manual, corp })} />
+                  <UnlistedPdfDeltaPanel
+                    delta={manual.delta}
+                    onChange={(delta) => setManual({ ...manual, delta })}
+                    onRemoveRow={(delta, prefix, i) => {
+                      setManual({ ...manual, delta });
+                      setAnswers((s) => shiftRowAnswers(s, prefix, i));
+                    }}
+                  />
+                </div>
+              )}
+              <UnlistedPdfReviewSummary result={result} missing={missing} blockers={fragment.blockers} notices={[...result.notices, ...fragment.notices]} />
               {fragment.blockers.length === 0 && (
                 <UnlistedPdfQuestionTable questions={fragment.questions} autoDecisions={fragment.autoDecisions} unanswered={fragment.unanswered} answers={answers}
                   onAnswer={(id: string, a: UnlistedAiAnswer) => setAnswers((s) => ({ ...s, [id]: a }))} ctx={ctx} />
@@ -181,11 +204,11 @@ export function UnlistedPdfImportDialog({
             )}
             {step === "review" && (
               <>
-                {fragment && !fragment.input && <UnlistedPdfAddReason questions={fragment.questions} unanswered={fragment.unanswered} blockers={fragment.blockers} />}
+                {fragment && !canAdd && <UnlistedPdfAddReason questions={fragment.questions} unanswered={fragment.unanswered} blockers={fragment.blockers} inputIssues={inputIssues} />}
                 <Button type="button" variant="outline" onClick={reset} data-testid="unlisted-pdf-back">
                   파일 단계로
                 </Button>
-                <Button type="button" disabled={!fragment?.input} onClick={add} data-testid="unlisted-pdf-add">
+                <Button type="button" disabled={!canAdd} onClick={add} data-testid="unlisted-pdf-add">
                   이 내용으로 비상장주식 추가
                 </Button>
               </>

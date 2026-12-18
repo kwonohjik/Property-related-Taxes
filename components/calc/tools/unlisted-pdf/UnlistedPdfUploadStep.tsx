@@ -17,6 +17,16 @@ import { UNLISTED_AI_LIMITS } from "@/lib/unlisted-stock-ai/limits";
 
 const MB = 1024 * 1024;
 
+/** 업로드 화면 안내(계획 v3 §2.2 ⑤) — 분류 전이라 체크 표시는 하지 않는다 */
+const REQUIRED_FORMS = [
+  "재무상태표(평가기준일 현재 · 가결산)",
+  "법인세 과세표준 및 세액조정계산서 — 직전 3개 사업연도",
+  "소득금액조정합계표 — 직전 3개 사업연도",
+  "자본금과 적립금조정명세서(을)",
+  "기타 평가 참고 사항(퇴직급여추계액·법인세 등)",
+];
+const SELF_MADE_FORMS = ["회사 기본정보(발행주식·액면가·자본금 변동)", "평가차이 자료(토지·건물 기준시가 · 보유 주식)"];
+
 export function UnlistedPdfUploadStep({
   files,
   fileErrors,
@@ -45,9 +55,7 @@ export function UnlistedPdfUploadStep({
           <Button type="button" variant="outline" size="sm" onClick={() => inputRef.current?.click()} data-testid="unlisted-pdf-pick">
             PDF 선택(여러 개)
           </Button>
-          <span className="text-caption text-muted-foreground">
-            법인세 과세표준 및 세액조정계산서 · 소득금액조정합계표 · 자본금과 적립금조정명세서(을) · 재무상태표 · 손익계산서 · 회사 기본정보 · 평가차이 자료 — 스캔 PDF도 읽습니다(느릴 수 있음)
-          </span>
+          <span className="text-caption text-muted-foreground">스캔 PDF도 읽습니다(느릴 수 있음)</span>
           <input
             ref={inputRef}
             type="file"
@@ -60,6 +68,20 @@ export function UnlistedPdfUploadStep({
               e.target.value = "";
             }}
           />
+        </div>
+        <div className="grid gap-2 text-caption sm:grid-cols-2" data-testid="unlisted-pdf-required-forms">
+          <div>
+            <p className="font-semibold">올릴 서식</p>
+            <ul className="list-disc pl-4 text-muted-foreground">
+              {REQUIRED_FORMS.map((f) => <li key={f}>{f}</li>)}
+            </ul>
+          </div>
+          <div>
+            <p className="font-semibold">직접 작성 자료 — 없으면 분석 뒤 맨 위 입력란에 넣습니다</p>
+            <ul className="list-disc pl-4 text-muted-foreground">
+              {SELF_MADE_FORMS.map((f) => <li key={f}>{f}</li>)}
+            </ul>
+          </div>
         </div>
         {files.length > 0 && (
           <ul className="divide-y divide-border rounded-md border border-border text-sm">

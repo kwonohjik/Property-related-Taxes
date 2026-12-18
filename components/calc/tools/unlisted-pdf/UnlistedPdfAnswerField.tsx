@@ -6,11 +6,11 @@
  */
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
-import { DateInput } from "@/components/ui/date-input";
 import { Button } from "@/components/ui/button";
 import type { PendingItem } from "@/lib/unlisted-stock-ai/pending";
-import type { CapitalChangeOverride, ExtraDeltaRow, UnlistedAiAnswer } from "@/lib/unlisted-stock-ai/answers";
-import { CAPITAL_CHANGE_LABEL, J4_CAR_TARGETS, J4_TARGETS, ZERO_IF_NONE_CODES } from "@/lib/calc/unlisted-stock-ai-questions";
+import type { ExtraDeltaRow, UnlistedAiAnswer } from "@/lib/unlisted-stock-ai/answers";
+import { J4_CAR_TARGETS, J4_TARGETS, ZERO_IF_NONE_CODES } from "@/lib/calc/unlisted-stock-ai-questions";
+import { TONE } from "@/components/calc/shared/tones";
 
 export type AnswerContext = { years: string[]; realEstate: { rowId: string; label: string }[] };
 type Any = Record<string, unknown> & { code: string };
@@ -61,47 +61,6 @@ function RowsEditor({ rows, onChange, testId }: { rows: ExtraDeltaRow[]; onChang
       <Button type="button" variant="outline" size="sm" onClick={() => onChange([...rows, { category: "asset", accountName: "", evaluationAmount: 0, bookAmount: 0 }])}>
         행 추가
       </Button>
-    </div>
-  );
-}
-
-/** J-22 — 문서에서 읽은 자본금 변동 표 + 맞음 / 값을 고침 / 변동 없음(계획 §1 · Q-1 (b)) */
-function CapitalChangesField({ p, a, put, tid }: { p: PendingItem; a: Any; put: (patch: Record<string, unknown>) => void; tid: string }) {
-  const rows = p.capitalRows ?? [];
-  const ov = (a.overrides as Record<number, CapitalChangeOverride> | undefined) ?? {};
-  const fix = (i: number, patch: CapitalChangeOverride) => put({ overrides: { ...ov, [i]: { ...ov[i], ...patch } } });
-  const num = "px-2 py-1 text-right font-mono tabular-nums whitespace-nowrap";
-  return (
-    <div className="space-y-2">
-      <table className="w-full text-caption">
-        <thead className="text-muted-foreground">
-          <tr><th className="px-2 py-1 text-left font-normal">일자</th><th className="px-2 py-1 text-left font-normal">종류</th><th className="px-2 py-1 text-right font-normal">주식수</th><th className="px-2 py-1 text-right font-normal">1주당 금액</th><th className="px-2 py-1 text-right font-normal">쪽</th></tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => {
-            const label = CAPITAL_CHANGE_LABEL[r.changeType];
-            return (
-              <tr key={i} className="border-t border-border" data-testid={`${tid}-row-${i}`}>
-                <td className="px-2 py-1">{r.changeDate.replace(/-/g, ".")}</td>
-                <td className="px-2 py-1">{label.kind}</td>
-                <td className={num}>{r.sharesIssued.toLocaleString("ko-KR")}주</td>
-                <td className={num}>{r.pricePerShare == null ? "—" : `${r.pricePerShare.toLocaleString("ko-KR")}원${label.price ? `(${label.price})` : ""}`}</td>
-                <td className={num}>{r.page || "—"}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      <RadioCardGroup name={tid} layout="inline" value={typeof a.mode === "string" ? a.mode : ""} onChange={(v) => put({ mode: v, overrides: {} })}
-        options={[{ value: "doc", label: "문서 내용이 맞음", testId: `${tid}-doc` }, { value: "fix", label: "값을 고침", testId: `${tid}-fix` }, { value: "none", label: "변동 없음(기록을 잘못 읽음)", testId: `${tid}-none` }]} />
-      {a.mode === "fix" && rows.map((r, i) => (
-        <div key={i} className="grid gap-2 rounded-md border border-border p-2 sm:grid-cols-3" data-testid={`${tid}-fix-${i}`}>
-          <p className="text-xs font-semibold sm:col-span-3">{CAPITAL_CHANGE_LABEL[r.changeType].kind} {i + 1}</p>
-          <DateInput value={ov[i]?.changeDate ?? r.changeDate} onChange={(v) => fix(i, { changeDate: v })} data-testid={`${tid}-fix-${i}-date`} />
-          <Amount label="주식수" value={ov[i]?.sharesIssued ?? r.sharesIssued} onChange={(n) => fix(i, { sharesIssued: n })} testId={`${tid}-fix-${i}-shares`} />
-          {r.pricePerShare != null && <Amount label="1주당 금액" value={ov[i]?.pricePerShare ?? r.pricePerShare} onChange={(n) => fix(i, { pricePerShare: n })} testId={`${tid}-fix-${i}-price`} />}
-        </div>
-      ))}
     </div>
   );
 }
@@ -216,16 +175,19 @@ export function UnlistedPdfAnswerField({ p, value, onChange, ctx }: { p: Pending
       );
     case "J-18":
       return (<div className="grid gap-2 sm:grid-cols-3">{(["corporateTax", "farmSurtax", "localIncomeTax"] as const).map((k, i) => <Amount key={k} label={["법인세(⑩)", "농어촌특별세(⑪)", "지방소득세(⑫)"][i]} value={a[k]} onChange={(n) => put({ [k]: n })} testId={`${tid}-${k}`} />)}</div>);
-    case "J-22":
-      return <CapitalChangesField p={p} a={a} put={put} tid={tid} />;
+    case "missing_doc":
+      return (
+        <div className="space-y-2">
+          {radio([{ value: "false", label: "유보 금액이 없음 — 이 서식 없이 계산" }, { value: "true", label: "서식이 있음 — 파일 단계로 돌아가 함께 올림" }], "hasDocument", "stack", (v) => v === "true")}
+          {a.hasDocument === true && <p className={`text-caption ${TONE.amber.title}`} data-testid={`${tid}-reupload`}>아래 「파일 단계로」를 눌러 그 서식을 함께 올리고 다시 분석하세요 — 그 전에는 종목을 만들지 않습니다.</p>}
+        </div>
+      );
     case "J-24":
       return (<div className="space-y-2">{radio([{ value: "true", label: "해당" }, { value: "false", label: "해당 안 함" }], "applies", "inline", (v) => v === "true")}{a.applies === true && ctx.years.map((e, i) => <Amount key={e} label={`${e.slice(0, 4)} 개인사업 기간 순손익액(없으면 비움)`} value={(a.personalAmounts as (number | null)[] | undefined)?.[i] ?? undefined} onChange={(n) => { const arr = [...((a.personalAmounts as (number | null)[]) ?? [null, null, null])]; arr[i] = n ?? null; put({ personalAmounts: arr }); }} testId={`${tid}-${i}`} />)}</div>);
     case "F-4":
       return radio([{ value: "true", label: "해당" }, { value: "false", label: "해당 안 함" }], "isRealEstateHeavy", "inline", (v) => v === "true");
     case "F-6":
       return radio([{ value: "none", label: "해당 없음" }, { value: "liquidation", label: "가 청산·사업계속 곤란" }, { value: "lt3y", label: "나 휴업·폐업 등" }, { value: "real_estate_80", label: "라 부동산등 80% 이상" }, { value: "stock_holding_80", label: "마 주식등 80% 이상" }, { value: "remaining_3y", label: "바 잔여 존속기한 3년 이내" }], "reason", "stack");
-    case "F-7":
-      return <DateInput value={typeof a.date === "string" ? a.date : ""} onChange={(v) => put({ date: v })} data-testid={`${tid}-date`} />;
     default: {
       const amount = <Amount label="금액" value={a.amount} onChange={(n) => put({ amount: n })} testId={`${tid}-amount`} />;
       if (!ZERO_IF_NONE_CODES.includes(p.code)) return amount;

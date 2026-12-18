@@ -17,7 +17,7 @@ const where = (p: PendingItem) => {
   return parts.length ? `(${parts.join(" · ")})` : "";
 };
 
-/** J-22 표의 종류 · 1주당 금액 이름 */
+/** 자본금 변동 종류 · 1주당 금액 이름(회사 기본정보 입력란) */
 export const CAPITAL_CHANGE_LABEL = {
   paid_in: { kind: "유상증자", price: "납입액" },
   free_issue: { kind: "무상증자", price: "" },
@@ -117,13 +117,6 @@ export function questionText(p: PendingItem): QuestionText {
       return { title: "피상속인 사망으로 지급이 확정된 퇴직수당금·공로금 등 중 재무상태표에 없는 금액(⑮)", detail: "상속만 · 없으면 0" };
     case "J-21":
       return { title: "평가 대상 주식이 증자일 전 잉여금을 분배하지 않는 조건으로 증자한 주식이면 그 잉여금 유보액(⑦)", detail: "부표3 작성방법 7 · 해당하지 않으면 0" };
-    case "J-22":
-    {
-      const shown = p.capitalRows?.length ?? 0;
-      const total = Number(p.note ?? shown);
-      const waiting = total > shown ? ` · 문서의 ${total}건 중 ${total - shown}건은 인쇄 숫자 확인(J-12)에 답하면 표에 나옵니다` : "";
-      return { title: `PDF에서 읽은 자본금 변동 ${shown}건 — 아래 표가 문서와 맞습니까?`, detail: `상증령 §56③ 단서·⑤ — 맞으면 사업연도별 순손익(라)과 환산주식수(바)에 반영합니다${waiting}` };
-    }
     case "J-23":
       return { title: "재무상태표 무형자산 중 영업권에 포함해 평가하는 매입 무체재산권의 감가상각 후 금액", detail: "상증령 §59② 단서 · 부표3 제5쪽 「아」 · 없으면 0" };
     case "J-24":
@@ -132,10 +125,8 @@ export function questionText(p: PendingItem): QuestionText {
       return { title: "부동산과다보유법인(소득세법 §94①4호다목)에 해당합니까?", detail: "문서 금액을 참고로 보입니다 — 비율 산식(소득령 §158④)은 직접 확인하세요" };
     case "F-6":
       return { title: "순자산가치로만 평가하는 사유(상증령 §54④)가 있습니까?", detail: "문서 금액을 참고로 보입니다" };
-    case "F-7":
-      return { title: "사업개시일 — 처음으로 재화·용역을 공급한 날", detail: "문서에서 읽은 날짜를 채워 두었습니다 · 상증령 §54④2호" };
-    case "F-8":
-      return { title: "1주당 액면가액 — 문서에서 읽지 못했습니다" };
+    case "missing_doc":
+      return { title: "자본금과 적립금조정명세서(을) — 서식을 올리지 않았습니다. 이 서식 없이 계산해도 됩니까?", detail: "평가기준일 현재 유보 금액(③)이 없으면 이 서식 없이 계산합니다. 유보 금액이 있으면 「파일 단계로」 돌아가 함께 올리세요" };
     case "missing_amount":
       return { title: `${year(p)}문서에서 읽지 못한 금액 — ${p.note ?? p.field ?? ""}` };
   }

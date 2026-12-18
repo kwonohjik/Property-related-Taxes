@@ -7,9 +7,10 @@
  * - ⑭ ← 기타사항 퇴직급여추계액 · 그때 재무상태표 퇴직급여충당부채 → ⑰(상증칙 §17의2 3호 다)
  * - ⑯ ← 재무상태표 부채의 준비금 합계(보험업은 classify가 차단, D-14) · ⑱ ← 이연법인세부채 · 이연법인세자산 → 평가차액 행 평가액 0(V-13)
  * 질문으로 남김: ③ 행별 J-1(작성방법이 답을 정하는 행은 `reserved-rules.ts`가 자동 판정으로 옮긴다) · 부동산 행 J-2·J-7·J-8 · 주식 행 J-3/J-3b ·
- * 충당금 J-5(행 전부를 한 질문으로) · ⑤ J-6 · J-11 · ⑬ J-17(작성방법 11 조건이 문서로 서면 자동) · ⑩⑪⑫ J-18 · ⑭ 없으면 J-19 · ⑮ J-20 · 자본금 변동 J-22 · 사업개시일 F-7 · 액면가 F-8.
+ * 충당금 J-5(행 전부를 한 질문으로) · ⑤ J-6 · J-11 · ⑬ J-17(작성방법 11 조건이 문서로 서면 자동) · ⑩⑪⑫ J-18 · ⑭ 없으면 J-19 · ⑮ J-20.
+ * 제1쪽(법인명·사업개시일·액면가·발행주식총수·자본금 변동)은 질문이 아니라 회사 기본정보 입력란이 받는다(`manual-docs.ts` — 계획 v3 Q-5 (a)).
  * 값을 기본값으로 채우지 않는다. 질문은 **문서에 근거가 있을 때만** 낸다(D-18) — 담보 채권액이 적힌 행만 J-8, 평가액 < 장부가액인 행만 J-2,
- * 자본금 변동 기록이 있을 때만 J-22 등. 서식으로 판정할 수 없는 J-7(평가기간 내 시가)·J-20(상속만)은 전체 1회(`outsideDocuments`).
+ * 기타사항에 금액이 있을 때만 J-6 등. 서식으로 판정할 수 없는 J-7(평가기간 내 시가)·J-20(상속만)은 전체 1회(`outsideDocuments`).
  */
 import type { UnlistedNetAssetCalculation } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 import type { EvaluationDeltaRow } from "@/lib/tax-engine/property-valuation/evaluation-delta";
@@ -36,6 +37,8 @@ export type Page1Mapping = {
   representative?: string;
   businessRegistrationNumber?: string;
   evaluationDate?: string;
+  /** 사업개시일(YYYY-MM-DD) — 입력란에서 확인한 값 */
+  businessStartDate?: string;
   capital?: number;
   totalShares?: number;
   faceValuePerShare?: number;
@@ -146,13 +149,13 @@ export function mapNetAsset(bundle: readonly ExtractedDocument[], evaluationDate
 
   // ── 제1쪽 ──
   const page1: Page1Mapping = { capitalChanges: [] };
-  const capitalRows: NonNullable<PendingItem["capitalRows"]> = [];
   if (corp) {
     const d = corp.data;
     page1.corpName = d.corpName || undefined;
     page1.representative = d.representative || undefined;
     page1.businessRegistrationNumber = d.bizNo || undefined;
     page1.evaluationDate = d.evaluationDate || undefined;
+    page1.businessStartDate = /^\d{4}-\d{2}-\d{2}$/.test(d.businessStartDate) ? d.businessStartDate : undefined;
     d.amounts.forEach((x, i) => {
       if (isBlank(x.amount)) return;
       const v = c.checked(corp.docKey, `amounts[${i}].amount`, x.amount);
@@ -167,15 +170,8 @@ export function mapNetAsset(bundle: readonly ExtractedDocument[], evaluationDate
       if (shares === null || price === null) return;
       const change: DraftCapitalChange = { changeType: x.kind, changeDate: x.date, sharesIssued: shares, ...(price !== undefined ? { pricePerShare: price } : {}) };
       page1.capitalChanges.push(change);
-      capitalRows.push({ ...change, page: x.shares.page });
     });
-    // 사업개시일은 확인 질문의 초기값일 뿐 — 그대로 넣지 않는다(설계 §7.4)
-    c.pending.push({ id: "F-7", code: "F-7", docKey: corp.docKey, note: d.businessStartDate });
-  } else {
-    c.pending.push({ id: "F-7", code: "F-7" });
   }
-  if (page1.faceValuePerShare === undefined) c.pending.push({ id: "F-8", code: "F-8" });
-  if ((corp?.data.capitalChanges.length ?? 0) > 0) c.pending.push({ id: "J-22", code: "J-22", note: String(corp!.data.capitalChanges.length), capitalRows });
 
   // ── 제2~4쪽 ──
   const bsLine = (re: RegExp) => bs?.data.lines.some((l) => !l.isSubtotal && !isBlank(l.amount) && l.amount.amount !== 0 && re.test(normalizeAccount(l.account))) ?? false;

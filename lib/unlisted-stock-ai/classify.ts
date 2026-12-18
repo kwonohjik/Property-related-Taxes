@@ -9,6 +9,7 @@ import { z } from "zod";
 import { UNLISTED_AI_DOC_KINDS, type UnlistedAiDocKind } from "./route-contract";
 import type { ExtractedDocument } from "./document-schemas";
 import type { CrossCheckFinding } from "./cross-check";
+import { UNLISTED_AI_DOC_LABELS } from "@/lib/calc/unlisted-stock-ai-labels";
 
 export const classifyPagesSchema = z.object({
   pages: z.array(
@@ -85,8 +86,11 @@ export type DocumentSetCheck = { findings: CrossCheckFinding[]; blockers: string
 
 const INSURANCE_ACCOUNT = /책임준비금|비상위험준비금/;
 
+export const BS_VALUATION_MISSING_BLOCKER = "평가기준일 현재(가결산) 재무상태표가 없습니다 — 순자산가액은 평가기준일 재무상태표로만 계산합니다(D-12).";
+
 /**
- * 문서 세트 점검 — 중복 · 직전 3개 사업연도(제3호·제15호) · 평가기준일 재무상태표(D-12) · 기준일 일치 · 보험업(D-14).
+ * 문서 세트 점검 — 중복 · 직전 3개 사업연도(제3호·제15호) · 평가기준일 재무상태표(D-12) · 제50호(을) 기준일 · 보험업(D-14).
+ * 재무상태표 기준일 ↔ 평가기준일 대조는 첫 화면 평가기준일로 `buildFragment`가 한다(계획 v3 §3.3 ⑦ — 회사 기본정보가 없어도 본다).
  * `blockers`가 있으면 종목을 만들지 않는다(화면이 사유를 보인다).
  */
 export function checkDocumentSet(classified: readonly ClassifiedDocument[], extracted: readonly ExtractedDocument[]): DocumentSetCheck {
@@ -124,13 +128,7 @@ export function checkDocumentSet(classified: readonly ClassifiedDocument[], extr
   }
 
   const valuationBs = extracted.find((d): d is Extract<ExtractedDocument, { kind: "bs_fiscal" | "bs_valuation" }> => d.kind === "bs_valuation");
-  const corp = extracted.find((d): d is Extract<ExtractedDocument, { kind: "corp_info" }> => d.kind === "corp_info");
-  const evaluationDate = corp?.data.evaluationDate ?? "";
-  if (!valuationBs) {
-    blockers.push("평가기준일 현재(가결산) 재무상태표가 없습니다 — 순자산가액은 평가기준일 재무상태표로만 계산합니다(D-12).");
-  } else if (evaluationDate && valuationBs.data.baseDate && valuationBs.data.baseDate !== evaluationDate) {
-    blockers.push(`재무상태표 기준일(${valuationBs.data.baseDate})이 평가기준일(${evaluationDate})과 다릅니다 — 평가기준일 재무상태표가 필요합니다(D-12).`);
-  }
+  if (!valuationBs) blockers.push(BS_VALUATION_MISSING_BLOCKER);
   const f50 = extracted.find((d): d is Extract<ExtractedDocument, { kind: "form50eul" }> => d.kind === "form50eul");
   if (f50 && valuationBs && f50.data.baseDate && valuationBs.data.baseDate && f50.data.baseDate !== valuationBs.data.baseDate) {
     findings.push({
@@ -146,4 +144,52 @@ export function checkDocumentSet(classified: readonly ClassifiedDocument[], extr
   );
   if (insurance) blockers.push("보험업 법인의 계정(책임준비금·비상위험준비금)이 있습니다 — 보험업 법인은 이 기능의 범위 밖입니다(D-14).");
   return { findings, blockers };
+}
+
+export type MissingDocument = {
+  kind: Exclude<ExtractedDocument["kind"], "bs_fiscal" | "income_stmt">;
+  /** block = 종목을 만들 수 없음 · confirm = 확인 질문(제50호(을)) · input = 맨 위 입력란에 직접 넣음 · notice = 질문으로 보충 */
+  level: "block" | "confirm" | "input" | "notice";
+  text: string;
+};
+
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const yearOf = (e: string) => e.slice(0, 4);
+
+/**
+ * 빠진 서식 — 분석 결과 「빠진 서식」 카드 한 곳에 모은다(계획 v3 §2.2). 순수 함수.
+ * 사업연도는 12월로 가정하지 않는다(R-12) — 추출한 종료일만 본다. 엔진이 쓰는 연도(평가기준일 전에 끝난 제3호 중 최근 3개)와 같은 규칙.
+ * 제3호가 3개 미만이면 제3호·제15호 종료일을 합친 최근 3개 중 제3호에 없는 연도를 밝힌다. 밝힐 수 없으면 「있는 연도」만 적는다.
+ */
+export function missingDocuments(extracted: readonly ExtractedDocument[], evaluationDate: string): MissingDocument[] {
+  const out: MissingDocument[] = [];
+  const ends = (kind: "form3" | "form15") =>
+    [...new Set(extracted.flatMap((d) => (d.kind === kind && ISO.test(d.data.fiscalYearEnd) && d.data.fiscalYearEnd < evaluationDate ? [d.data.fiscalYearEnd] : [])))].sort().reverse();
+  const f3 = ends("form3");
+  const f15 = ends("form15");
+  const expected = [...new Set([...f3, ...f15])].sort().reverse().slice(0, 3);
+  const picked = f3.slice(0, 3);
+  /** base(기대 연도 3개) 중 own에 없는 연도를 밝힌다 — 기대 연도가 3개가 안 되면 있는 연도만 */
+  const yearsLine = (kind: "form3" | "form15", own: string[], base: string[]) => {
+    const label = UNLISTED_AI_DOC_LABELS[kind];
+    const missing = base.filter((e) => !own.includes(e)).sort();
+    if (base.length === 3) {
+      if (missing.length) out.push({ kind, level: "block", text: `${label} — ${missing.map(yearOf).join("·")} 사업연도가 없습니다` });
+      return;
+    }
+    out.push({ kind, level: "block", text: `${label} — 직전 3개 사업연도가 필요합니다(있는 연도: ${own.length ? [...own].sort().map(yearOf).join(", ") : "없음"})` });
+  };
+  if (!extracted.some((d) => d.kind === "bs_valuation")) out.push({ kind: "bs_valuation", level: "block", text: BS_VALUATION_MISSING_BLOCKER });
+  if (picked.length < 3) yearsLine("form3", f3, expected);
+  yearsLine("form15", f15, picked.length === 3 ? picked : expected);
+  if (!extracted.some((d) => d.kind === "form50eul")) {
+    out.push({ kind: "form50eul", level: "confirm", text: `${UNLISTED_AI_DOC_LABELS.form50eul} — 서식을 올리지 않았습니다. 아래 질문에서 유보 금액이 없는지 확인하세요` });
+  }
+  for (const kind of ["corp_info", "delta_data"] as const) {
+    if (!extracted.some((d) => d.kind === kind)) out.push({ kind, level: "input", text: `${UNLISTED_AI_DOC_LABELS[kind]}를 올리지 않았습니다 — 맨 위 입력란에 직접 넣으세요` });
+  }
+  if (!extracted.some((d) => d.kind === "misc_notes")) {
+    out.push({ kind: "misc_notes", level: "notice", text: `${UNLISTED_AI_DOC_LABELS.misc_notes}이 없습니다 — 필요한 금액은 질문으로 묻습니다` });
+  }
+  return out;
 }

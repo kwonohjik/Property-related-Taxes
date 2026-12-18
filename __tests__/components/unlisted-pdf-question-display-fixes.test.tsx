@@ -1,12 +1,11 @@
 /**
  * 질문 표시 후속 수정(계획 docs/00-pm/unlisted-stock-pdf-question-display-fixes.plan.md) — 답 칸·추가 버튼 이유 줄.
- * JD-2 J-22 표·「값을 고침」 · AR-1~4 꺼진 이유 줄·「없으면 0」 질문의 있음/없음.
+ * AR-1~4 꺼진 이유 줄·「없으면 0」 질문의 있음/없음. (J-22 표·「값을 고침」은 회사 기본정보 입력란으로 옮겼다 — `unlisted-pdf-manual-docs-panel.test.tsx`)
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, fireEvent, cleanup, within } from "@testing-library/react";
+import { render, fireEvent, cleanup } from "@testing-library/react";
 import { UnlistedPdfAnswerField } from "@/components/calc/tools/unlisted-pdf/UnlistedPdfAnswerField";
 import { UnlistedPdfAddReason } from "@/components/calc/tools/unlisted-pdf/UnlistedPdfQuestionTable";
-import { mapNetAsset } from "@/lib/unlisted-stock-ai/map-net-asset";
 import { buildFragment } from "@/lib/unlisted-stock-ai/build-fragment";
 import { runCrossCheck } from "@/lib/unlisted-stock-ai/cross-check";
 import { isValidAnswer } from "@/lib/unlisted-stock-ai/answer-validate";
@@ -23,32 +22,6 @@ const field = (p: PendingItem, value?: UnlistedAiAnswer) => {
   const view = render(<UnlistedPdfAnswerField p={p} value={value} onChange={onChange} ctx={ctx} />);
   return { ...view, onChange };
 };
-
-describe("JD-2 J-22 — 읽은 행을 표로 · 맞음 / 값을 고침 / 변동 없음", () => {
-  const p = mapNetAsset(caseKBundle()).pending.find((x) => x.code === "J-22")!;
-  const tid = "unlisted-pdf-answer-J-22";
-
-  it("표 한 줄 = 일자·종류·주식수·1주당 금액(납입액)·쪽 · 선택지 값 3개", () => {
-    const { container, getByTestId } = field(p);
-    const cells = Array.from(getByTestId(`${tid}-row-0`).querySelectorAll("td")).map((td) => td.textContent);
-    expect(cells).toEqual(["2024.03.27", "유상증자", "10,000주", "10,000원(납입액)", "1"]);
-    expect(radioValues(container, tid)).toEqual(["doc", "fix", "none"]);
-  });
-
-  it("「값을 고침」 → 행마다 칸 · 주식수를 고치면 그 행 그 칸만 답에 들어간다", () => {
-    const first = field(p);
-    fireEvent.click(first.getByTestId(`${tid}-fix`));
-    expect(first.onChange).toHaveBeenLastCalledWith({ code: "J-22", mode: "fix", overrides: {} });
-    cleanup();
-
-    const { getByTestId, onChange, container } = field(p, { code: "J-22", mode: "fix", overrides: {} });
-    expect(checkedRadioValue(container, tid)).toBe("fix");
-    fireEvent.change(within(getByTestId(`${tid}-fix-0`)).getByTestId(`${tid}-fix-0-shares`), { target: { value: "12,000" } });
-    const a = onChange.mock.lastCall![0] as UnlistedAiAnswer;
-    expect(a).toEqual({ code: "J-22", mode: "fix", overrides: { 0: { sharesIssued: 12_000 } } });
-    expect(isValidAnswer(p, a)).toBe(true);
-  });
-});
 
 describe("JY-3 J-12 「값을 고침」 — 고칠 경로는 참고 줄의 path(화면 라벨이 아니다)", () => {
   it("제3호 2022 카드 → 코드 41 칸을 고치면 답의 키는 codes.41", () => {
