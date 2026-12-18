@@ -315,7 +315,11 @@ describe("DL 증여세 §54 재해손실공제 — 2-스트림(조특법 특례)
     expect(r.specialStreamDisasterLoss).toBe(50_000_000);
     expect(r.finalTax).toBe(0);
     // 일반 스트림과 같이 잘리면 경고한다(capGiftDisasterLossToBalance)
-    expect(r.warnings.some((w) => w.startsWith("특례분 재해손실공제") && w.includes("50,000,000원만 공제"))).toBe(true);
+    const capWarn = r.warnings.find((w) => w.startsWith("특례분 재해손실공제"));
+    expect(capWarn).toContain("50,000,000원만 공제");
+    // 특례분은 §53을 쓰지 않는다 — 잔액 설명은 특례 공제 기준
+    expect(capWarn).toContain("특례 공제");
+    expect(capWarn).not.toContain("증여재산공제");
   });
 
   it("DL-10 일반 건물 + 특례: 손실이 일반 자산 → 일반분만 줄고 / 특례 자산 → 특례분만 줄어든다", () => {

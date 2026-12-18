@@ -254,6 +254,8 @@ export function capGiftDisasterLossToBalance(
   total: number,
   balance: number,
   streamLabel: string,
+  /** 잔액이 무엇에서 무엇을 뺀 값인지 — 특례분은 「한도 안 과세가액에서 특례 공제(5억/10억)를 뺀 잔액」(§53을 쓰지 않는다) */
+  balanceLabel = "증여세 과세가액에서 증여재산공제를 뺀 잔액",
 ): { applied: number; warnings: string[] } {
   const applied = Math.min(total, Math.max(0, balance));
   return {
@@ -261,7 +263,7 @@ export function capGiftDisasterLossToBalance(
     warnings:
       applied < total
         ? [
-            `${streamLabel} 재해손실공제(${GIFT.DISASTER_DEDUCTION}) ${won(total)}원이 증여세 과세가액에서 증여재산공제를 뺀 잔액(${won(Math.max(0, balance))}원)을 넘어 ${won(applied)}원만 공제했습니다.`,
+            `${streamLabel} 재해손실공제(${GIFT.DISASTER_DEDUCTION}) ${won(total)}원이 ${balanceLabel}(${won(Math.max(0, balance))}원)을 넘어 ${won(applied)}원만 공제했습니다.`,
           ]
         : [],
   };

@@ -101,7 +101,7 @@ export function GiftDisasterLossDetailCard({ result }: { result: GiftTaxResult }
         </div>
         {capped && (
           <p className="text-caption text-amber-700 dark:text-amber-300">
-            재산별 공제액의 합이 증여세 과세가액에서 증여재산공제 등을 뺀 잔액을 넘어, 그 잔액까지만 공제했습니다.
+            재산별 공제액의 합이 그 신고서의 남은 금액(일반분은 과세가액 − 증여재산공제, 특례분은 한도 안 과세가액 − 특례 공제)을 넘어, 그 잔액까지만 공제했습니다.
           </p>
         )}
       </ToneCard>

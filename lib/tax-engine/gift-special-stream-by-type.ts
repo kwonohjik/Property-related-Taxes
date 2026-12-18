@@ -116,7 +116,12 @@ function specialTaxBase(
   warnings: string[],
 ): { taxBase: number; disasterLoss: number } {
   // 일반 스트림과 같은 잔액 상한·경고(capGiftDisasterLossToBalance) — 잘리면 결과 「주의 사항」에 알린다
-  const cap = capGiftDisasterLossToBalance(Math.max(0, disasterLoss ?? 0), eligibleAmount - deduction, "특례분");
+  const cap = capGiftDisasterLossToBalance(
+    Math.max(0, disasterLoss ?? 0),
+    eligibleAmount - deduction,
+    "특례분",
+    "특례 한도 안 과세가액에서 특례 공제(창업자금 5억·가업승계 10억 등)를 뺀 잔액",
+  );
   warnings.push(...cap.warnings);
   const appliedLoss = cap.applied;
   if (appliedLoss > 0) {
