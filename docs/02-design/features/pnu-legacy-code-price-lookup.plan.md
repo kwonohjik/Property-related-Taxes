@@ -167,9 +167,9 @@ legacyPnuCandidates(currentPnu: string): { pnu: string; expectedDong: string }[]
 ## 8. 단계
 
 1. ✅ **P1** 생성 스크립트 `scripts/build-bjdong-legacy-map.ts`(+`-helpers.ts` — ZIP 파서를 `build-abolished-sigungu-codes.ts`와 공유) + `lib/geo/bjdong-legacy-map.json` + `lib/address/legacy-pnu.ts`(`legacyPnuCandidates`·`legacyHitMatches`) + T-1(`__tests__/address/legacy-pnu.test.ts` LP-1~6 · `__tests__/scripts/build-bjdong-legacy-map.test.ts` BL-1~8 — 뮤테이션 2건 검출 확인)
-2. **P2** `standard-price` 폴백 + 응답 필드 + T-2~T-5
-3. **P3** 화면 안내 한 줄(공용 훅·`LandPriceLookupField`) + T-7
-4. **P4** `commercial-standard-price` 후보 교체 + T-6
+2. ✅ **P2** `standard-price` 폴백(`lookupAt` — 현행 → 옛 후보 → `legacyHitMatches`) + 응답 필드 `legacyPnu`·`legacyLdCodeNm` + T-2~T-5(`__tests__/api/address-standard-price-legacy-pnu.test.ts` SPL-1~8 · 동명 검증 제거 뮤테이션 검출)
+3. ✅ **P3** 화면 안내 한 줄(문구 단일 소스 `lib/address/legacy-pnu-note.ts` → 공용 훅·`LandPriceLookupField`) + T-7(`e2e/standard-price-legacy-pnu-note.spec.ts` · 컴포넌트 `land-price-lookup-legacy-note.test.tsx` LPN-1·2). 직접 fetch하는 나머지 호출처(`Pre1990LandValuationInput` 등)는 금액은 채워지나 안내 문구는 없다
+4. ✅ **P4** `commercial-standard-price` 후보에 대응표 옛 법정동 추가(별칭 경로 유지) + T-6(`__tests__/api/commercial-stdprice-legacy-pnu.test.ts` CSL-1~3 · 수정 전 코드에서 2건 실패 확인)
 
 ## 9. 확인 필요 · 사용자 결정
 
@@ -182,3 +182,18 @@ legacyPnuCandidates(currentPnu: string): { pnu: string; expectedDong: string }[]
 | V-3 ✅ | 화성·인천 재부여 범위 — §6.3(행안부 자료 전수) |
 | V-4 🔶 | §6.2 밖의 2024년 이후 개편이 더 있는지 — 행안부 자료에 날짜 열이 없어 자료만으로는 못 가린다. 2023년 이전 개편 7곳은 제공처 재부여 확인(§3) |
 | V-5 🔶 | 화성 동탄구 여울동(옛 이름 없음 — 신설 법정동으로 보임)의 과거 연도 자료가 어느 코드에 있는지 |
+
+## 10. 실측 — 구현 후 (2026-12-18, 수정된 `GET`을 실제 Vworld로 호출)
+
+| 필지 · 연도 | 결과 |
+|---|---|
+| 제물포구 내동 6-20 · 1996 / 2025 / 2026 | 614,000 / 893,300 (← 중구 내동) / 892,500 (현행) |
+| 제물포구 송림동 100-36 · 2023 | 442,200 (← 동구 송림동) |
+| 영종구 운서동 2800-1 · 2023 | 3,776,000 (← 중구 운서동) |
+| 검단구 마전동 1 · 2023 | 46,400 (← 서구 마전동 · 2,965㎡) |
+| 화성 동탄구 금곡동 100 · 2023 | 876,300 (← 화성시 금곡동) |
+| 부천 소사구 범박동 1-20 · 2020 / 원미구 중동 1001-10 · 2015 | 88,000 / 798,600 (← 부천시) |
+| 광주 서구 치평동 1200 · 2020 · 여수 학동 100 · 2025 · 전주 효자동2가 1000 · 2021 | 1,393,000 / 2,113,000 / 164,400 |
+| 광주 쌍촌동 아파트 · 2024 (주택) | 61,200,000 (← 광주광역시 서구 쌍촌동) |
+| 서울 역삼동 737 · 2025 (무관) | 67,300,000 (현행 — 후보 조회 없음) |
+

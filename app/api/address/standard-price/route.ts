@@ -18,6 +18,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { vworldErrorMessage } from "@/lib/address/vworld-status";
 import { buildPnu, getLegalDongCode } from "@/lib/address/pnu-from-jibun";
+import { legacyHitMatches, legacyPnuCandidates } from "@/lib/address/legacy-pnu";
 
 const VWORLD_NED_URL  = "https://api.vworld.kr/ned/data";
 
@@ -210,6 +211,12 @@ function pickUnit(
   return sorted[0] ?? null;
 }
 
+/** PNU 하나의 조회 결과 — `failed`는 수집 중단(F-20), `none`은 자료 없음 */
+type Lookup =
+  | { kind: "hit"; body: Record<string, unknown> & { ldCodeNm?: string } }
+  | { kind: "failed"; rejection?: string }
+  | { kind: "none" };
+
 // 동·호 드롭다운용 unit 목록 생성
 function buildUnitList(items: NedPriceItem[], priceField: string) {
   return items.map((it) => ({
@@ -244,6 +251,8 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  const nedKey: string = apiKey; // 아래 중첩 함수(lookupAt)에서도 좁혀진 타입을 쓰려고
+
   // PNU 확보 — 직접 전달이 없으면 jibun에서 구성
   if (!pnu) {
     if (!jibun) {
@@ -276,25 +285,25 @@ export async function GET(request: NextRequest) {
     pnu = built;
   }
 
-  try {
+  /**
+   * PNU 하나를 조회한다 — 가격이 있으면 `hit`, 수집이 중단됐으면 `failed`, 없으면 `none`.
+   * 현행 PNU와 옛 PNU 후보(행정구역 개편 지역)를 같은 규칙으로 조회하려고 묶었다.
+   */
+  async function lookupAt(pnu: string): Promise<Lookup> {
     // ── 토지 ──────────────────────────────────────
     if (propertyType === "land") {
-      const { items, failed, rejection } = await callNedAllPages("getIndvdLandPriceAttr", pnu, year, apiKey, "indvdLandPrices");
+      const { items, failed, rejection } = await callNedAllPages("getIndvdLandPriceAttr", pnu, year, nedKey, "indvdLandPrices");
       const hit = pickUnit(items, "pblntfPclnd", dong, ho);
       if (!hit) {
         // 조회 자체가 실패했으면 「없음」이라 단정하지 않는다 — 재시도할지 수기 입력할지
         // 사용자가 판단할 수 있어야 한다(F-20).
-        if (failed) return nedFetchFailed(pnu, rejection);
-        return NextResponse.json(
-          { error: { code: "PRICE_NOT_FOUND", message: `개별공시지가 없음 (PNU: ${pnu}, ${year}년)` }, pnu },
-          { status: 404 },
-        );
+        return failed ? { kind: "failed", rejection } : { kind: "none" };
       }
       // 용도지역(도시지역 여부 판정용) 보강 — 토지특성정보. 실패해도 가격은 반환.
       let zoneName: string | undefined;
       let landArea: number | undefined; // 필지면적(㎡) — getLandCharacteristics.lndpclAr (실측 확정)
       try {
-        const { items: chars } = await callNedAllPages("getLandCharacteristics", pnu, year, apiKey, "landCharacteristicss");
+        const { items: chars } = await callNedAllPages("getLandCharacteristics", pnu, year, nedKey, "landCharacteristicss");
         const charHit = [...chars].sort((a, b) => (b.stdrYear ?? "").localeCompare(a.stdrYear ?? ""))[0];
         const z = charHit?.prposArea1Nm;
         if (typeof z === "string" && z && z !== "지정되지않음") zoneName = z;
@@ -305,7 +314,7 @@ export async function GET(request: NextRequest) {
         }
       } catch { /* 용도지역·면적 보강 실패는 가격 반환에 영향 없음 */ }
 
-      return NextResponse.json({
+      return { kind: "hit", body: {
         pnu, priceType: "land_price",
         year: hit.item.stdrYear, price: hit.price,
         announcedDate: hit.item.pblntfDe ?? "",
@@ -313,14 +322,14 @@ export async function GET(request: NextRequest) {
         zoneName,
         area: landArea,
         message: `${hit.item.stdrYear}년 개별공시지가 (원/㎡)`,
-      });
+      } };
     }
 
     // ── 공동주택 우선 → 개별주택 fallback ─────────
-    const { items: aptItems, failed: aptFailed, rejection: aptRejection } = await callNedAllPages("getApartHousingPriceAttr", pnu, year, apiKey, "apartHousingPrices");
+    const { items: aptItems, failed: aptFailed, rejection: aptRejection } = await callNedAllPages("getApartHousingPriceAttr", pnu, year, nedKey, "apartHousingPrices");
     const aptHit = pickUnit(aptItems, "pblntfPc", dong, ho);
     if (aptHit) {
-      return NextResponse.json({
+      return { kind: "hit", body: {
         pnu, priceType: "apart_housing_price",
         year:          aptHit.item.stdrYear,
         price:         aptHit.price,
@@ -335,12 +344,12 @@ export async function GET(request: NextRequest) {
         stdrMt:        aptHit.item.stdrMt,
         units: buildUnitList(aptItems, "pblntfPc"),
         message: `${aptHit.item.stdrYear}년 공동주택 공시가격`,
-      });
+      } };
     }
 
     // 공동주택 없음 → 개별단독주택 시도
     // ※ getIndvdHousingPriceAttr 응답 가격 필드는 pblntfPc가 아닌 housePc
-    const { items: indvdItems, failed: indvdFailed, rejection: indvdRejection } = await callNedAllPages("getIndvdHousingPriceAttr", pnu, year, apiKey, "indvdHousingPrices");
+    const { items: indvdItems, failed: indvdFailed, rejection: indvdRejection } = await callNedAllPages("getIndvdHousingPriceAttr", pnu, year, nedKey, "indvdHousingPrices");
     const indvdHit = pickUnit(indvdItems, "housePc", dong, ho);
     if (indvdHit) {
       // pblntfDe 없음 → stdrYear + "0430"(법정 공시기한 — 부동산 가격공시에 관한 법률 시행령 §38①) 로 공시일 추정.
@@ -353,7 +362,7 @@ export async function GET(request: NextRequest) {
       const announcedDateEstimated = !indvdHit.item.pblntfDe;
       const announcedDate = indvdHit.item.pblntfDe
         ?? `${indvdHit.item.stdrYear ?? year}0430`;
-      return NextResponse.json({
+      return { kind: "hit", body: {
         pnu, priceType: "indvd_housing_price",
         year: indvdHit.item.stdrYear, price: indvdHit.price,
         announcedDate,
@@ -361,12 +370,32 @@ export async function GET(request: NextRequest) {
         ldCodeNm: indvdHit.item.ldCodeNm,
         units: buildUnitList(indvdItems, "housePc"),
         message: `${indvdHit.item.stdrYear}년 개별주택 공시가격`,
-      });
+      } };
     }
 
-    if (aptFailed || indvdFailed) return nedFetchFailed(pnu, aptRejection ?? indvdRejection);
+    if (aptFailed || indvdFailed) return { kind: "failed", rejection: aptRejection ?? indvdRejection };
+    return { kind: "none" };
+  }
+
+  try {
+    const primary = await lookupAt(pnu);
+    if (primary.kind === "hit") return NextResponse.json(primary.body);
+    if (primary.kind === "failed") return nedFetchFailed(pnu, primary.rejection);
+
+    // 행정구역 개편 지역 — 제공처가 과거 연도를 옛 PNU로만 갖고 있다(계획서
+    // docs/02-design/features/pnu-legacy-code-price-lookup.plan.md §5.2). 현행 PNU로 없을 때만 본다.
+    // 🔴 결과의 법정동명이 기대와 다르면 버린다 — 다른 필지의 가격을 넣지 않는다.
+    for (const c of legacyPnuCandidates(pnu)) {
+      const r = await lookupAt(c.pnu);
+      if (r.kind === "failed") return nedFetchFailed(c.pnu, r.rejection);
+      if (r.kind === "hit" && legacyHitMatches(c, r.body.ldCodeNm)) {
+        return NextResponse.json({ ...r.body, pnu, legacyPnu: c.pnu, legacyLdCodeNm: r.body.ldCodeNm });
+      }
+    }
+
+    const what = propertyType === "land" ? "개별공시지가" : "공시가격";
     return NextResponse.json(
-      { error: { code: "PRICE_NOT_FOUND", message: `공시가격 없음 (PNU: ${pnu}, ${year}년)` }, pnu },
+      { error: { code: "PRICE_NOT_FOUND", message: `${what} 없음 (PNU: ${pnu}, ${year}년)` }, pnu },
       { status: 404 },
     );
   } catch (err) {
