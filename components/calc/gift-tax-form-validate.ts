@@ -41,6 +41,7 @@ import { burdenedGiftTransferError } from "@/components/calc/gift-tax-form-valid
 import { priorUsedDeductionError } from "@/components/calc/gift-tax-form-validate-prior";
 import { familyBusinessTotalAssetsMissing } from "@/components/calc/gift-tax-form-validate-items";
 import { stockValuationGateError } from "@/components/calc/gift-tax-form-validate-items";
+import { giftDisasterLossFormError } from "@/components/calc/gift-tax-form-validate-items";
 import { ineligibleSpecialCategoryMessage } from "@/components/calc/gift-tax-form-validate-items";
 import { unassignedSpecialItemsMessage } from "@/components/calc/gift-tax-form-validate-items";
 import { specialTreatmentAgeMissingMessage } from "@/components/calc/gift-tax-form-validate-items";
@@ -137,6 +138,10 @@ export function validateStep(step: number, form: FormState): string | null {
     const burdenedErr = burdenedGiftTransferError(form);
     if (burdenedErr) return burdenedErr;
 
+    // §54 재해손실공제(재산별) — ⑫와 같은 술어·같은 평가. 증여일은 0단계에서 확정됐다
+    const disasterLossErr = giftDisasterLossFormError(form);
+    if (disasterLossErr) return disasterLossErr;
+
     // §47① 채무인수액 > 재산평가액 경고 (차단 아님 — §47① 입증 후 허용 가능, 엔진 음수가드 위임)
     // 부동산(giftItems) + 주식(stockItems) 전수. 주식 평가액은 엔진 단일 진실(evaluateAllEstateItems)
     // — UI 자체 재계산 금지(dual-truth). 입력 미완성 예외는 try/catch → 0(경고 미발생, 엔진 위임).
@@ -179,6 +184,9 @@ export function validateStep(step: number, form: FormState): string | null {
     //   Step 1을 거치지 않고 계산하면 남은 평가기준일이 통과한다(증여 폼은 제출 전 전체 검증이 없다).
     const finalStockGateErr = stockValuationGateError(form);
     if (finalStockGateErr) return finalStockGateErr;
+    // §54 재해손실공제 — 단계 표시줄로 Step 0에서 증여일을 고친 뒤 Step 1을 거치지 않고 계산하면 재난 발생일 기한이 어긋난다
+    const finalDisasterLossErr = giftDisasterLossFormError(form);
+    if (finalDisasterLossErr) return finalDisasterLossErr;
     // 명의신탁 증여의제 — 과세특례·대납은 이 단계에서 고르고, 앞 단계를 단계 표시줄로 고치면 재검사가 필요하다
     const finalNomineeBlock = giftNomineeBlockMessage(form, true);
     if (finalNomineeBlock) return finalNomineeBlock;
@@ -344,6 +352,9 @@ export function validateStep(step: number, form: FormState): string | null {
         // 추가 건도 ⑩(giftSubFormSchema = giftTaxInputSchema)이 재산 종류·총자산을 같은 술어로 막는다 — UI 통과 ↔ API 400 방지
         const subStockGateErr = stockValuationGateError(sub);
         if (subStockGateErr) return `동시증여 건 ${i + 1}: ${subStockGateErr}`;
+        // §54 재해손실공제 — 추가 건 재산도 ⑫(giftSubFormSchema)가 같은 술어로 막는다. ④와 같이 첫 건 증여일을 싣는다
+        const subDisasterLossErr = giftDisasterLossFormError({ ...sub, simultaneousGiftForms: undefined } as FormState);
+        if (subDisasterLossErr) return `동시증여 건 ${i + 1}: ${subDisasterLossErr}`;
         // 추가 건 재산도 주 건과 같은 leaf — 공실·신탁(giftItems) · 예금·가상자산(giftItems+stockItems) · 채권·정기금·무체재산권(giftItems)
         for (const it of sub.giftItems) {
           const subLeafErr = giftItemPortionIssue(it, form.giftDate);

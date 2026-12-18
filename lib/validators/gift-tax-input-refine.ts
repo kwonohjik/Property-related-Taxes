@@ -13,6 +13,8 @@ import {
   isSpecialTreatmentEligibleCategory,
   SPECIAL_TREATMENT_CATEGORY_BLOCK_REASON,
 } from "@/lib/tax-engine/gift-special-stream";
+import { giftDisasterLossIssue } from "@/lib/calc/gift-required-inputs";
+import { evaluateAllEstateItems } from "@/lib/tax-engine/property-valuation";
 import { findFamilyBusinessItemsMissingTotalAssets } from "@/lib/tax-engine/gift-family-business-asset-equivalent";
 import { FAMILY_BUSINESS_TOTAL_ASSETS_MISSING_MESSAGE } from "@/lib/tax-engine/gift-family-business-asset-equivalent";
 import type { AssetCategory } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -38,6 +40,22 @@ export function refineGiftTaxInput(
   // 사전증여(§47② 합산)·외국납부세액 필수 입력 — ⑧ `gift-tax-form-validate.ts`와 같은 술어(2026-09-30).
   // 비우면 증여자 없는 회차는 합산에서 빠지고 동일 그룹 회차는 §58 한도가 0이 됐다(동일인 회차는 존재만 요구).
   refineGiftRequiredInputs(data, ctx, exclusionPriors);
+
+  // §54 재해손실공제(재산별) — ⑧ `gift-tax-form-validate.ts`와 같은 술어(`giftDisasterLossIssue`). 재산 평가액 상한은 엔진과 같은
+  //   평가(`evaluateAllEstateItems`)로 건다 — 손실 입력이 있는 요청에서만 평가하고, 평가가 던지면(엔진도 던질 입력) 상한 검사만 건너뛴다.
+  //   경로의 인덱스는 ④가 일반 재산·주식을 한 배열(giftItems)로 합쳐 보내므로 화면 칸과 1:1이 아니다 — 메시지에 재산 이름을 싣는다.
+  if (data.giftItems.some((item) => item.giftDisasterLoss !== undefined)) {
+    let valuated: number[] | undefined;
+    try {
+      valuated = evaluateAllEstateItems(data.giftItems as EstateItem[], data.giftDate).map((v) => v.valuatedAmount);
+    } catch {
+      valuated = undefined;
+    }
+    data.giftItems.forEach((item, i) => {
+      const issue = giftDisasterLossIssue(item, data.giftDate, valuated?.[i]);
+      if (issue) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["giftItems", i, "giftDisasterLoss", issue.field], message: issue.message });
+    });
+  }
 
   // 일반분 + 합산배제·명의신탁·특례분 병존 — 가산세·분납은 서식(신고)별. 서식별로 나눌 수 없는 입력은 안분하지 않고 거부한다.
   //   ⑧ `gift-tax-form-validate.ts`(giftPenaltyStreamFormIssue)·엔진과 같은 술어 — UI 통과 ↔ API 거부 모순 금지.

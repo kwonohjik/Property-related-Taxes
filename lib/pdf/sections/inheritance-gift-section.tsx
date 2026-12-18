@@ -52,6 +52,10 @@ export function InheritanceGiftSection({
         {num(r.totalDeduction) !== undefined && (
           <View style={s.row}><Text style={s.lbl}>증여재산공제</Text><Text style={s.val}>{(num(r.totalDeduction) ?? 0) > 0 ? `- ${fmt(r.totalDeduction)}` : "0"}</Text></View>
         )}
+        {/* 재해손실공제(상증법 §54) — 일반 스트림 몫(별지 제10호 ㉛). 증여재산공제 뒤·감정평가수수료 앞(gift-tax.ts) */}
+        {!isInheritance && (num(r.disasterLossDeduction) ?? 0) > 0 && (
+          <View style={s.row}><Text style={s.lbl}>재해손실공제 ({GIFT.DISASTER_DEDUCTION})</Text><Text style={s.val}>- {fmt(r.disasterLossDeduction)}</Text></View>
+        )}
         {/* 과세표준 = 10년 합산 − 증여재산공제 − 감정평가수수료(gift-tax.ts) — 빠지면 표 안에서 과세표준이 맞지 않는다(pdf-core-11) */}
         {(num(r.appraisalFeeDeduction) ?? 0) > 0 && (
           <View style={s.row}><Text style={s.lbl}>감정평가수수료 공제</Text><Text style={s.val}>- {fmt(r.appraisalFeeDeduction)}</Text></View>

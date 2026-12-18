@@ -58,6 +58,7 @@ import { GiftDonorPaidGrossUpSection } from "@/components/calc/results/GiftDonor
 import { FarmlandReductionCard } from "@/components/calc/results/FarmlandReductionCard";
 import { NomineeAggregationBasisCard } from "@/components/calc/results/NomineeAggregationBasisCard";
 import { GiftDeductionTransitionNote } from "@/components/calc/results/GiftDeductionTransitionNote";
+import { GiftDisasterLossDetailCard } from "@/components/calc/results/GiftDisasterLossDetailCard";
 import { GiftTwoStreamDetailSection } from "@/components/calc/results/GiftTwoStreamDetailSection";
 import { hasGiftTwoStreamDetail } from "@/components/calc/results/GiftTwoStreamDetailSection";
 import { GiftCoreResultCard } from "@/components/calc/results/GiftCoreResultCard";
@@ -309,6 +310,9 @@ export function GiftTaxResultView({
 
       {/* 법률 제6780호 부칙 §10 — 배우자 한도가 3억원을 넘게 적용된 계산 */}
       <GiftDeductionTransitionNote result={result} />
+
+      {/* 상증법 §54 재해손실공제 재산별 내역 — core-result 안이라 인쇄에 함께 나간다 */}
+      <GiftDisasterLossDetailCard result={result} />
 
       {/**
        * 🔴 G-07 B1: 신고불성실가산세 산출근거 — 국세기본법 §47의2·§47의3.

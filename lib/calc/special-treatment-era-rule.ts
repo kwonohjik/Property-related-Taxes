@@ -372,13 +372,15 @@ export function familyBusinessYearsHint(giftDate: string | undefined): string {
 export function specialStreamFormulaLabel(
   type: SpecialTreatmentKind | undefined,
   giftDate: string | undefined,
-  echo: { eligibleValue?: number; priorTaxPaid?: number; appraisalFee?: number },
+  echo: { eligibleValue?: number; priorTaxPaid?: number; appraisalFee?: number; disasterLoss?: number },
 ): string | null {
   const d = isoOrNull(giftDate);
   if (!d || !type || echo.eligibleValue === undefined) return null;
   const prior = (echo.priorTaxPaid ?? 0) > 0 ? " − 종전 특례 기납부세액 (0 미만이면 0)" : "";
   // 특례가 맡은 감정평가수수료(엔진 echo `specialStreamAppraisalFee`) — 별지 제10호의2서식 ㉕ = ㉑ − ㉒ − ㉓ − ㉔
-  const fee = (echo.appraisalFee ?? 0) > 0 ? " − 감정평가수수료" : "";
+  // 특례 자산 몫의 §54 재해손실공제(엔진 echo `specialStreamDisasterLoss`) — ㉓은 수수료(㉔)보다 먼저 뺀다
+  const loss = (echo.disasterLoss ?? 0) > 0 ? " − 재해손실공제" : "";
+  const fee = loss + ((echo.appraisalFee ?? 0) > 0 ? " − 감정평가수수료" : "");
   if (type === "startup") {
     const era = startupFundEraAt(d);
     return `(창업자금 한도 안 과세가액 − 공제 ${eok(era.deduction)}${fee}) × ${era.rate * 100}%${prior}`;

@@ -3,6 +3,7 @@
  * 800줄 정책으로 `inheritance-gift.types.ts`(barrel)에서 분리 — 기존 import 경로는 barrel re-export로 유지.
  */
 import type { NomineeAggregationDetail } from "../gift-nominee-trust-era";
+import type { GiftDisasterLossItemDetail } from "../deductions/gift-disaster-loss-deduction";
 import type {
   TaxResultMeta,
   DonorRelation,
@@ -150,7 +151,7 @@ export interface GiftTaxResult extends TaxResultMeta {
   publicTrustExclusion?: number;     // ⑳ §52 공익신탁 재산가액
   disabledTrustExclusion?: number;   // ㉑ §52의2 장애인 신탁 재산가액
   debtAssumed?: number;              // ㉒ §47 채무액 (부담부증여 — 본 PR 범위 외)
-  disasterLossDeduction?: number;    // ㉛ §54 재해손실공제
+  disasterLossDeduction?: number;    // ㉛ §54 재해손실공제 (일반 스트림 몫 — 과세표준에서 뺀 금액)
   appraisalFeeDeduction?: number;    // ㉝ 감정평가수수료 (500만원 한도)
   appraisalFeeDetail?: AppraisalFeeResult;  // 호별 내역·경고 (결과 ▼펼침)
   interestEquivalent?: number;       // ㊴ 이자상당액
@@ -252,6 +253,18 @@ export interface GiftTaxResult extends TaxResultMeta {
    * `appraisalFeeDeduction`(별지 제10호 ㉝ — 일반분)에는 들어가지 않는다.
    */
   specialStreamAppraisalFee?: number;
+
+  /**
+   * 특례 과세표준에서 뺀 §54 재해손실공제(별지 제10호의2서식 ㉓ — ㉕ = ㉑ − ㉒ − ㉓ − ㉔). 특례 자산 손실이 특례분으로 간 경우만,
+   * 0이면 undefined. 일반분 §54는 `disasterLossDeduction`(별지 제10호 ㉛)이다.
+   */
+  specialStreamDisasterLoss?: number;
+
+  /**
+   * 재산별 §54 재해손실공제 내역(공제를 입력한 재산만). `netDeduction`은 재산 평가액 상한·기한 판정 뒤 값이고,
+   * `stream`은 어느 신고서에서 뺐는지(합계가 스트림 잔액을 넘으면 스트림 합계 `disasterLossDeduction`·`specialStreamDisasterLoss`가 잘린다 — 재산별 `netDeduction`은 잘리지 않고, 스트림 합계가 정본).
+   */
+  disasterLossDetail?: GiftDisasterLossItemDetail[];
 
   /**
    * 특례 스트림 §47① 인수 채무 (한도 차감 적용분 = min(특례 자산 채무, 특례 자산가액)).

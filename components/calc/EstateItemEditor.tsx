@@ -41,6 +41,7 @@ import {
   type ChipState,
 } from "@/components/calc/inheritance/estate-card/chip-config";
 import { CorporateNonBusinessAssetsSection } from "@/components/calc/inheritance/CorporateNonBusinessAssetsSection";
+import { GiftDisasterLossSection } from "@/components/calc/gift/GiftDisasterLossSection";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { isCohabitDeductionEligibleRelation } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
 import {
@@ -266,6 +267,9 @@ export function EstateItemEditor({
             }
           />
         )}
+
+        {/* 상증법 §54 재해손실공제 — 증여 모드 전용·재산별 (합산배제·이관 법정산식 자산은 칸 숨김) */}
+        <GiftDisasterLossSection item={item} onUpdate={onUpdate} mode={mode} giftDate={valuationDate} />
 
         {/* 헤더 칩 인라인 펼침 (분류·분할·영농·가업) */}
         <EstateChipInlineExpand

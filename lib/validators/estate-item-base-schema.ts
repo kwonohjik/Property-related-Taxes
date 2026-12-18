@@ -46,6 +46,16 @@ export const baseItemSchema = z.object({
   leaseDeposit: z.number().nonnegative().optional(),
   // §47① 부담부증여 수증자 인수 채무 (증여 모드 전용 — §66 평가용 mortgageAmount와 독립)
   assumedDebtForGift: z.number().nonnegative().optional(),
+  // §54 재해손실공제 (증여 전용 — 재산별). 누락 시 z.object가 조용히 strip해 엔진에 닿지 않는다(⑫).
+  //   disasterType enum은 CasualtyLossInput과 같은 6값, 날짜는 YYYY-MM-DD string(Date 변환 금지). 상속 estateItems도 같은 스키마 — 상속 엔진은 읽지 않는다.
+  giftDisasterLoss: z
+    .object({
+      lossValue: z.number().nonnegative(),
+      compensatedValue: z.number().nonnegative().optional(),
+      disasterType: z.enum(["fire", "collapse", "explosion", "environmental", "natural", "other"]).optional(),
+      disasterDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 형식").optional(),
+    })
+    .optional(),
   // §47③ 배우자·직계존비속 채무 인수 객관적 입증 토글 (표시·안내용)
   burdenedGiftDebtConfirmed: z.boolean().optional(),
   // §47① 합산배제증여재산(§41의3·§41의5) — 본세 §55① 호별 스트림. ⑫ strip 방지

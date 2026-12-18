@@ -14,6 +14,7 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { FilingAnnotationList } from "@/components/calc/results/shared/FilingAnnotationList";
 import { besshiNoteLines } from "@/lib/tax-engine/gift-tax-filing-form-besshi10";
 import { GiftPenaltyStreamsCard } from "@/components/calc/results/GiftPenaltyStreamsCard";
+import { GiftDisasterLossDetailCard } from "@/components/calc/results/GiftDisasterLossDetailCard";
 import type { GiftTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { GIFT_DONOR_LABELS } from "@/components/calc/prior-gift/meta";
@@ -63,6 +64,8 @@ export function GiftSimultaneousResultSections({
               )}
             </div>
             <GiftDeductionTransitionNote result={sr} />
+            {/* 상증법 §54 재해손실공제 재산별 내역 — 이 건 */}
+            <GiftDisasterLossDetailCard result={sr} />
             <GiftTaxFilingFormTable rows={sr.besshi10Rows} testIdPrefix={`besshi10-${i + 1}-`} />
             {/* 신고서 양식 밖 — 이 건의 서식 설명·주의 사항(2026-12-18 — 신고서 양식은 항목명·금액만). 결과 「주의 사항」 카드는 건 0만 싣는다 */}
             <FilingAnnotationList lines={[...besshiNoteLines(sr.besshi10Rows), ...(sr.warnings ?? [])]} testId={`gift-filing-annotations-${i + 1}`} />

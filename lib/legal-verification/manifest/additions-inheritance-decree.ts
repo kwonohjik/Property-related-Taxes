@@ -150,6 +150,13 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
     ],
     keywordMode: "ALL",
   },
+  // ── §54 재해손실공제 준용 — KoreanLaw 시행 2026.10.1. 본문 실독(2026-12-19) ──
+  {
+    id: "INH_DECREE.GIFT_DISASTER_DEDUCTION",
+    citation: "상증령 §47",
+    keywords: ["제20조의 규정은 증여세에 관하여 이를 준용한다", "증여세과세표준신고"],
+    keywordMode: "ALL",
+  },
   {
     id: "INH_DECREE.GIFT_APPRAISAL_FEE_DEDUCTION",
     citation: "상증령 §46의2",

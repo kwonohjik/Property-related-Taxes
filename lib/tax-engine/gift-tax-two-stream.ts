@@ -27,6 +27,13 @@ import { mainStreamAppraisalFee } from "./deductions/appraisal-fee-deduction";
 import { giftAppraisalFeeNotices } from "./deductions/appraisal-fee-deduction";
 import { specialStreamAppraisalFeeInput } from "./deductions/appraisal-fee-deduction";
 import { calcAppraisalFeeDeduction } from "./deductions/appraisal-fee-deduction";
+import { calcGiftDisasterLoss } from "./deductions/gift-disaster-loss-deduction";
+import { capGiftDisasterLossToBalance } from "./deductions/gift-disaster-loss-deduction";
+import { giftDisasterLossIgnoredWarnings } from "./deductions/gift-disaster-loss-deduction";
+import { splitGiftDisasterLossByStream } from "./deductions/gift-disaster-loss-deduction";
+import { sumGiftDisasterLoss } from "./deductions/gift-disaster-loss-deduction";
+import { toGiftDisasterLossDetail } from "./deductions/gift-disaster-loss-deduction";
+import { GIFT_DISASTER_LOSS_SPILL_NOTICE } from "./deductions/gift-disaster-loss-deduction";
 import type { AppraisalFeeResult } from "./types/inheritance-gift.types";
 import {
   assessGiftPenaltyAndSplit,
@@ -182,7 +189,7 @@ export function calcGiftTaxTwoStream(
   //   §30의5①후단 합산 + 5억/10억 공제 + 10%/20% + 기납부 차감
   //   §69 배제 (§30의5⑪·§30의6⑤)
   // ─────────────────────────────────────────────
-  const callSpecialStream = (appraisalFee?: AppraisalFeeResult) =>
+  const callSpecialStream = (appraisalFee?: AppraisalFeeResult, disasterLoss?: number) =>
     calcSpecialTreatmentStream(
       specialItemsNetValue,
       specialPriors,
@@ -191,7 +198,7 @@ export function calcGiftTaxTwoStream(
       { donor: input.donor, isSubstituteGift: input.isSubstituteGift },
       // §30의5⑭·§30의6⑦ 중복 적용 배제 — 다른 유형 특례 사전증여 행(동시증여는 오케스트레이터가 넘긴 모든 건의 합집합)
       options._specialExclusionPriors ?? input.priorGiftsWithin10Years,
-      { appraisalFee },
+      { appraisalFee, disasterLoss },
     );
   // 감정평가수수료 — 특례 과세표준에서도 뺀다(§30의5⑬ → §55①). 수수료를 쓸 수 있는 쪽이 특례분뿐일 때만 특례가 맡고
   //   (specialStreamAppraisalFeeInput), 나머지는 아래 일반·합산배제 배분으로 간다. 적격 판정은 금액과 무관하다.
@@ -212,7 +219,28 @@ export function calcGiftTaxTwoStream(
   const specialAppraisalFee = feeSplit.special
     ? calcAppraisalFeeDeduction(feeSplit.special, { hasAppraisalValuation: partition.specialItems.some(isAppraised), taxType: "gift" })
     : undefined;
-  if (specialAppraisalFee && specialAppraisalFee.total > 0) specialStream = callSpecialStream(specialAppraisalFee);
+  // §54 재해손실공제 — 특례 자산 손실은 특례 스트림이 가액이 일반으로 넘치지 않을 때만 맡는다(사용자 결정 D2 — specialSpill과 같은 술어).
+  //   넘치면 일반분이 전부 빼고 확인 필요 안내. 한도·사업무관자산 비율분·초과 채무는 과세가액 기준이라 §54(과세표준 단계)의 영향이 없다.
+  const disasterLoss = calcGiftDisasterLoss(
+    twoStreamItems,
+    twoStreamItems.map((i) => valuationMap.get(i) ?? 0),
+    input.giftDate,
+  );
+  const lossSplit = splitGiftDisasterLossByStream(
+    disasterLoss.entries,
+    partition.specialItems,
+    specialStream.isEligible && !specialSpill,
+  );
+  const specialLossShare = sumGiftDisasterLoss(lossSplit.special);
+  const specialLossSpilled =
+    specialStream.isEligible &&
+    specialSpill &&
+    disasterLoss.entries.some((e) => e.detail.netDeduction > 0 && partition.specialItems.includes(e.item));
+  if (specialLossSpilled) allWarnings.push(GIFT_DISASTER_LOSS_SPILL_NOTICE);
+  allWarnings.push(...giftDisasterLossIgnoredWarnings(input.giftItems), ...disasterLoss.warnings);
+  if ((specialAppraisalFee && specialAppraisalFee.total > 0) || specialLossShare > 0) {
+    specialStream = callSpecialStream(specialAppraisalFee, specialLossShare);
+  }
   allBreakdown.push(...specialStream.breakdown);
   allWarnings.push(...specialStream.warnings);
   // 미적격(영위 10년 미만)은 평가액 전액 일반 과세라 총자산이 계산에 쓰이지 않는다 — 적격일 때만 경고.
@@ -336,6 +364,24 @@ export function calcGiftTaxTwoStream(
   for (const law of deductionResult.appliedLaws) allLaws.add(law);
   allWarnings.push(...(deductionResult.warnings ?? []));
 
+  // §54 일반 스트림 몫 — §53·§53의2 뒤 잔액을 넘지 못한다. 과세가액·§53 소진·§57 기준은 영향받지 않는다.
+  const ordinaryLossCap = capGiftDisasterLossToBalance(
+    sumGiftDisasterLoss(lossSplit.ordinary),
+    aggregatedOrdinaryValue - totalDeduction,
+    "일반 스트림",
+  );
+  const ordinaryLossApplied = ordinaryLossCap.applied;
+  allWarnings.push(...ordinaryLossCap.warnings);
+  if (ordinaryLossApplied > 0) {
+    allBreakdown.push({
+      label: "일반 스트림 재해손실공제 ㉛",
+      amount: -ordinaryLossApplied,
+      lawRef: GIFT_LAW.DISASTER_DEDUCTION,
+      note: "§55①4호 — §53·§53의2 공제 뒤 과세표준에서 차감",
+    });
+    allLaws.add(GIFT_LAW.DISASTER_DEDUCTION);
+  }
+
   // ─────────────────────────────────────────────
   // STEP 4 (일반 스트림): 과세표준 (§55)
   // ─────────────────────────────────────────────
@@ -355,7 +401,7 @@ export function calcGiftTaxTwoStream(
     {
       fee23ToMain,
       excludedStreamExists: aggExclItems.length > 0,
-      capacity: aggregatedOrdinaryValue - totalDeduction,
+      capacity: aggregatedOrdinaryValue - totalDeduction - ordinaryLossApplied,
       taxBaseMinimum: giftTaxBaseMinimum(input.giftDate),
     },
   );
@@ -382,7 +428,7 @@ export function calcGiftTaxTwoStream(
 
   const rawOrdinaryTaxBase = Math.max(
     0,
-    aggregatedOrdinaryValue - totalDeduction - appraisalFee.total,
+    aggregatedOrdinaryValue - totalDeduction - ordinaryLossApplied - appraisalFee.total,
   );
   const ordinaryTaxBase =
     rawOrdinaryTaxBase < giftTaxBaseMinimum(input.giftDate) ? 0 : rawOrdinaryTaxBase;
@@ -553,6 +599,7 @@ export function calcGiftTaxTwoStream(
     foreignTaxCredit: creditResult.foreignTaxCredit,
     excessDividendCredit: creditResult.excessDividendIncomeTaxCredit,
     exemptTotal: exemptAmount,
+    disasterLossTotal: ordinaryLossApplied,
     appraisalFeeTotal: appraisalFee.total,
   });
 
@@ -609,7 +656,8 @@ export function calcGiftTaxTwoStream(
     // 별지 ㉒ §47 채무액 — 일반 스트림 채무 (besshi10·결과뷰 요약 모두 일반 스트림 컨텍스트).
     //   특례 자산 채무는 specialStreamDebt로 분리 (2-스트림 카드 표시) — 자기일관성 유지.
     debtAssumed: assumedDebtTotal,
-    disasterLossDeduction: 0,
+    disasterLossDeduction: ordinaryLossApplied, // ㉛ §54 (일반 스트림 몫)
+    disasterLossDetail: toGiftDisasterLossDetail(lossSplit.ordinary, lossSplit.special),
     appraisalFeeDeduction: appraisalFee.total,
     appraisalFeeDetail: appraisalFee,
     interestEquivalent: 0,
@@ -642,6 +690,8 @@ export function calcGiftTaxTwoStream(
     specialStreamEligibleValue: specialStream.eligibleValue,
     specialStreamPriorTaxPaid: specialStream.priorSpecialTaxPaid || undefined,
     specialStreamAppraisalFee: specialStream.appraisalFee,
+    // 특례분 §54 재해손실공제 — 별지 제10호의2서식 ㉓
+    specialStreamDisasterLoss: specialStream.disasterLoss,
     // 특례 자산 §47① 인수 채무 (한도 차감분) — 2-스트림 카드 표시용
     specialStreamDebt: Math.min(specialItemsDebt, specialItemsValue) || undefined,
     // 특례 과세가액을 넘어 일반 스트림에서 뺀 인수 채무 (§47① 전액 차감 — 적격일 때만)

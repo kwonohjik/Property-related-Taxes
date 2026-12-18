@@ -51,6 +51,8 @@ export interface FilingFormRowsInput {
    * 0 초과 시 ⑤ 산식에 "− 비과세재산가액" 표기 (①은 비과세 차감 전 가액이므로).
    */
   exemptTotal?: number;
+  /** §54 재해손실공제액 — 0 초과 시 ⑤ 산식에 "− 재해손실공제" 표기(수수료 앞 — §55①·별지 제10호 ㉛ → ㉝). */
+  disasterLossTotal?: number;
   /**
    * 감정평가수수료 공제액 (§55①·시행령 §46의2) — ⑤ formula 표시 정합용.
    * 0 초과 시 ⑤ 산식에 "− 감정평가수수료" 표기.
@@ -78,6 +80,7 @@ export function buildFilingFormRows(input: FilingFormRowsInput): FilingFormRow[]
     excessDividendCredit,
     exemptTotal,
     appraisalFeeTotal,
+    disasterLossTotal,
   } = input;
   // ⑮(⑨) 한도 산식 — 2001.1.1. 전 증여분은 구 §58② 재산가액 비율(echo valueRatio)
   const limitFormula = priorGiftCreditDetail?.valueRatio
@@ -142,6 +145,7 @@ export function buildFilingFormRows(input: FilingFormRowsInput): FilingFormRow[]
     "− ②",
     "+ ③",
     "− ④",
+    ...((disasterLossTotal ?? 0) > 0 ? ["− 재해손실공제"] : []),
     ...((appraisalFeeTotal ?? 0) > 0 ? ["− 감정평가수수료"] : []),
   ].join(" ");
   rows.push({

@@ -134,6 +134,7 @@ const LOSS_TRACKED_KEYS = [
   "farmingCategory",
   "familyBusinessCategory",
   "isFarmlandGiftReduction",
+  "giftDisasterLoss",
 ] as const satisfies ReadonlyArray<keyof EstateItem>;
 
 export type LossFieldKey = (typeof LOSS_TRACKED_KEYS)[number];
@@ -157,6 +158,7 @@ export const LOSS_FIELD_LABELS: Record<LossFieldKey, string> = {
   farmingCategory: "영농상속 자산 분류",
   familyBusinessCategory: "가업상속 자산 분류",
   isFarmlandGiftReduction: "영농자녀 농지 증여세 감면",
+  giftDisasterLoss: "증여 재해손실공제 (§54)",
 };
 
 /**
