@@ -4,11 +4,14 @@
  * 양도소득세 신고서 양식 표 — 렌더 컴포넌트
  *
  * 계산 헬퍼·타입은 FilingFormTableHelpers.ts 로 분리 (800줄 정책).
+ *
+ * 신고서 양식에는 항목명과 값만 둔다(2026-12-18 사용자 요청). 종전 표 아래 「※」 각주(합산 참고 칸 안내)·구분기재 미입력 안내·
+ * 「§159 채무비율 안분」 배지 tooltip은 뺐다 — 칸 주석은 상세명세서 「신고서 항목 주석」(`filing-annotations.ts`)이,
+ * 구분기재 안분·부담부증여 취득가액 산식은 상세명세서 양도가액·취득가액 항목과 부담부증여 명세가 싣는다.
  */
 
 import { cn } from "@/lib/utils";
 import { TONE } from "@/components/calc/shared/tones";
-import type { TransferBurdenedGiftAcquisitionMethodUsed } from "@/lib/tax-engine/types/transfer-burdened-gift.types";
 import {
   type FilingFormTableProps,
   deriveColumns,
@@ -16,7 +19,6 @@ import {
 } from "./FilingFormTableHelpers";
 import { FilingFormGrid, isFilingGridPrintWide } from "./FilingFormGrid";
 import { PRINT_LANDSCAPE_SHEET } from "@/lib/print/landscape-sheet";
-import { collectSaleSplitUnenteredNotices } from "./sale-split-unentered-notice";
 
 export type { FilingFormTableProps as FilingFormTableProps };
 
@@ -36,55 +38,6 @@ export function FilingFormTable({
   redevSettlementDirection,
 }: FilingFormTableProps) {
   const { columns, mode } = deriveColumns(result, aggregate, redevSubject, redevSettlementDirection);
-  // 부담부증여 §159 산정 여부 — 신고서 표 헤더에 배지 표시
-  // 겸용주택은 `transferBurdenedGiftBreakdown`이 아니라 `mixedUseDetail.burdenedGift`(4부분 구조)에 싣는다.
-  const burdenedGiftBreakdown = (
-    result as unknown as {
-      transferBurdenedGiftBreakdown?: {
-        acquisitionMethodUsed?: TransferBurdenedGiftAcquisitionMethodUsed;
-        deemedCause?: "inheritance" | "gift";
-        deemedBasis?: { housing: "reported" | "standard"; commercial: "reported" | "standard" };
-        preDeemed?: { basis: "deemed_std" | "three_way" | "three_way_parts" };
-        cards?: Array<{ breakdown: { preDeemed?: unknown } }>;
-      };
-    }
-  ).transferBurdenedGiftBreakdown ?? result.mixedUseDetail?.burdenedGift;
-  const isBurdenedGift = Boolean(burdenedGiftBreakdown);
-  // 배지 툴팁은 엔진이 실제로 쓴 취득가액 경로를 적는다 — 「기준시가 환산」 일괄 표기는 실지·환산 경로에서 틀린다.
-  // 의제취득일 전 취득 자산은 산정 기준이 따로다(계획서 inheritance-pre-deemed-clause-b-revisit.plan.md §18) — 겸용 명세에는 이 echo가 없다.
-  const preDeemedBasis =
-    burdenedGiftBreakdown && "preDeemed" in burdenedGiftBreakdown ? burdenedGiftBreakdown.preDeemed?.basis : undefined;
-  // 묶음 × 의제취득일 전 카드 — 명세의 방식 값은 물건 전체 재계산의 것이라 카드별 산정 기준을 대신하지 못한다(PR-7b-5 · Q-33)
-  const bundleCards = burdenedGiftBreakdown && "cards" in burdenedGiftBreakdown ? burdenedGiftBreakdown.cards : undefined;
-  const burdenedGiftAcqFormula =
-    // 축 B는 의제 카드 없이도 카드별이다(`bg-axis-b-card-acquisition-sum.plan.md` Q-1 a) — 의제 문구는 의제 카드가 있을 때만 참이다.
-    bundleCards?.some((c) => c.breakdown.preDeemed)
-      ? "자산별 §159①1호 취득가액(의제취득일 전 자산은 3자 max·의제취득일 기준시가) × 채무비율 — 부담부증여 명세 참조"
-      : bundleCards
-      ? "자산별 §159①1호 취득가액 × 채무비율 — 부담부증여 명세 참조"
-      : preDeemedBasis === "three_way"
-      ? "①상증법 평가액·②§164 기준시가·③환산취득가액 중 큰 금액 × 채무비율"
-      : preDeemedBasis === "three_way_parts"
-      ? "토지·건물별 — 의제취득일 전 파트는 ①상증법 평가액·②§164 기준시가·③환산취득가액 중 큰 금액 × 채무비율 — 부담부증여 명세 참조"
-      : preDeemedBasis === "deemed_std"
-        ? "의제취득일(1985.1.1.) 기준시가 × 채무비율"
-        : burdenedGiftBreakdown && "acquisitionStdAtDeemedDate" in burdenedGiftBreakdown && burdenedGiftBreakdown.acquisitionStdAtDeemedDate
-          ? burdenedGiftBreakdown.deemedCause
-            ? "주택분·상가분 취득가액(①상증법 평가액·②의제취득일 기준시가·③환산취득가액 중 자산 합계가 큰 금액 — 소득세법 시행령 §176조의2④) × 주택·상가별 채무비율 — 부담부증여 명세 참조"
-            : "의제취득일(1985.1.1.) 기준시가 × 주택·상가별 채무비율"
-        : burdenedGiftBreakdown?.deemedCause
-          ? burdenedGiftBreakdown.deemedBasis && (burdenedGiftBreakdown.deemedBasis.housing === "standard" || burdenedGiftBreakdown.deemedBasis.commercial === "standard")
-            ? "주택분·상가분 취득가액(소득세법 시행령 §163⑨ — 평가액 또는 §164 기준시가) × 주택·상가별 채무비율 — 부담부증여 명세 참조"
-            : `${burdenedGiftBreakdown.deemedCause === "gift" ? "증여일" : "상속개시일"} 평가액(주택분·상가분) × 주택·상가별 채무비율`
-        : burdenedGiftBreakdown?.acquisitionMethodUsed === "actual"
-      ? "실지취득가액 × 채무비율"
-      : burdenedGiftBreakdown?.acquisitionMethodUsed === "converted"
-        ? "환산취득가액(자산별 양도가액 × 취득시 기준시가를 양도시 기준시가로 나눈 비율)"
-        : burdenedGiftBreakdown?.acquisitionMethodUsed === "salesCase"
-          ? "매매사례가액 × 채무비율"
-          : burdenedGiftBreakdown?.acquisitionMethodUsed === "appraisal"
-            ? "감정가액 × 채무비율"
-            : "취득시 기준시가 × 채무비율";
   const rows = buildRows(
     result,
     mode,
@@ -95,11 +48,6 @@ export function FilingFormTable({
     acquisitionDateOverride,
     aggregate,
   );
-  // «구분 기재를 골랐으나 양도가액 두 칸이 비어 안분했다» — 양도가액 칸이 계약서 구분 기재가 아니라 안분값이라는 사실을 표 아래에 한 줄로 알린다.
-  const unenteredNotices = collectSaleSplitUnenteredNotices({ result, formData, asset, aggregate });
-  // 행 단위 「※」 안내 — 합산 표 자산별 세액 칸(참고) 등.
-  const rowFootnotes = rows.flatMap((r) => (r.footnote ? [r.footnote] : []));
-
   return (
     <div
       data-print-section="form-table"
@@ -147,14 +95,6 @@ export function FilingFormTable({
                     참고
                   </span>
                 )}
-                {isBurdenedGift && (
-                  <span
-                    className="inline-flex items-center rounded-full bg-fuchsia-100 px-2 py-0.5 text-caption font-semibold text-fuchsia-700 border border-fuchsia-300"
-                    title={`소득세법 시행령 §159① — 양도가액 = 인수 채무액, 취득가액 = ${burdenedGiftAcqFormula}`}
-                  >
-                    §159 채무비율 안분
-                  </span>
-                )}
               </div>
               {onPrint && (
                 <button
@@ -173,27 +113,6 @@ export function FilingFormTable({
           <FilingFormGrid columns={columns} rows={rows} />
         </div>
       </div>
-      {/* 「※」 안내는 가로 스크롤 영역 밖에 둔다 — 안에 두면 표 폭(375px에서 414)으로 줄바꿈되어 오른쪽 끝이 가려졌다. */}
-      {rowFootnotes.length > 0 && (
-        <div
-          data-testid="filing-row-footnote"
-          className="px-3 py-1.5 border-t border-slate-200 dark:border-slate-700 text-caption text-slate-600 dark:text-slate-400 leading-snug whitespace-normal"
-        >
-          {rowFootnotes.map((n) => (
-            <p key={n}>※ {n}</p>
-          ))}
-        </div>
-      )}
-      {unenteredNotices.length > 0 && (
-        <div
-          data-testid="filing-sale-split-unentered-note"
-          className="px-3 py-1.5 border-t border-slate-200 dark:border-slate-700 text-caption text-slate-600 dark:text-slate-400 leading-snug whitespace-normal"
-        >
-          {unenteredNotices.map((n) => (
-            <p key={n}>※ {n}</p>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

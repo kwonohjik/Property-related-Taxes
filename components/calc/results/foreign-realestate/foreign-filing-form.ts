@@ -10,6 +10,7 @@
  * 납세의무 없음(거주 5년 미만)은 신고 의무가 없어 신고서 표를 만들지 않는다 — 호출 측이 `hasForeignFilingForm`으로 가린다.
  */
 import { fmtRatePct } from "@/components/calc/results/transfer/FilingFormTableRowDefs";
+import { collectFilingAnnotations } from "@/components/calc/results/transfer/filing-annotations";
 import type { Column, RowDef } from "@/components/calc/results/transfer/FilingFormTableTypes";
 import { COUNTRY_OPTIONS } from "@/components/calc/foreign/foreign-options";
 import type { ForeignRealEstateAssetRow, ForeignRealEstateResult } from "@/lib/tax-engine/foreign-realestate";
@@ -186,4 +187,10 @@ export function buildForeignFilingForm(result: ForeignRealEstateResult, meta: Fo
     );
   }
   return { columns, rows, notices };
+}
+
+/** 신고서 표에서 뺀 칸 주석(「항목 — 주석」) + 표 단위 안내 — 결과 「신고서 항목 주석」 카드가 싣는다. */
+export function foreignFilingAnnotationLines(result: ForeignRealEstateResult, meta?: ForeignFilingMeta): string[] {
+  const form = buildForeignFilingForm(result, meta);
+  return [...collectFilingAnnotations(form.columns, form.rows).map((a) => `${a.item} — ${a.text}`), ...form.notices];
 }

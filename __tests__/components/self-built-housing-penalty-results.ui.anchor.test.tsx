@@ -247,11 +247,11 @@ describe("함께 양도(BundledAllocationCard) — 자산별 카드·집계 어�
     expect(text(item.formula)).toContain(`§114조의2 본인 신축 건물 환산취득가액 가산세 1,874,999 [${label}] — 건물분 환산취득가액 37,499,999 =`);
     // 카드가 낸 가산세 전액을 echo 줄이 설명한다 — 남은 금액으로 같은 가산세를 한 번 더 적지 않는다
     expect(count(text(item.formula), "§114조의2")).toBe(1);
-    // 상세명세서 자산별 줄(화면) · 합계 신고서 칸 각주 — 둘 다 건물분 base
+    // 상세명세서 자산별 줄(화면) — 건물분 base. 합계 신고서 칸 각주는 뺐다(2026-12-18 신고서 양식은 항목명·금액만) —
+    // 같은 산식을 상세명세서 가산세 항목이 적어 「신고서 항목 주석」에도 다시 싣지 않는다(`notesInStatement`).
     const t = container.textContent!;
     expect(t).toContain("소득세법 §114조의2 1,874,999 (건물분 환산취득가액 37,499,999 × 5%)");
-    expect(t).toContain(`[${label}] 소득세법 §114조의2 본인 신축 건물 가산세 1,874,999 (= 건물분 환산취득가액 37,499,999 × 5%)`);
-    expect(count(t, "본인 신축 건물 가산세 1,874,999")).toBe(1);
+    expect(count(t, "본인 신축 건물 가산세 1,874,999")).toBe(0);
     // PDF — 어댑터 result 로 단건 섹션이 그린다
     expect(count(pdfText(a), CONFIRM)).toBe(1);
     expect(pdfText(a)).toContain(`[${a.selfBuiltPenaltyEchoes![0].label}] 가산세 1,874,999 = 37,499,999 × 5%`);
@@ -310,9 +310,8 @@ describe("다건 합산(MultiTransferTaxResultView) — 건별 카드·합산 PD
     const { container } = render(<MultiTransferTaxResultView result={m.data as never} properties={m.properties} taxYear={2026} />);
     expect(within(container).getAllByTestId("self-built-penalty-card").length).toBeGreaterThan(0);
     expect(container.textContent).toContain("건물분 환산취득가액 187,500,000 = 건물분 양도가액 400,000,000 ×");
-    // 신고서 각주 — 합산 신고서(자산 라벨 접두)와 건별 신고서(접두 없음) 둘 다
-    expect(count(container.textContent!, "소득세법 §114조의2 본인 신축 건물 가산세 9,375,000 (= 건물분 환산취득가액 187,500,000 × 5%)")).toBe(2);
-    expect(count(container.textContent!, "[p1] 소득세법 §114조의2 본인 신축 건물 가산세 9,375,000")).toBe(1);
+    // 신고서 칸 각주는 뺐다(2026-12-18) — 합산·건별 신고서 어디에도, 「신고서 항목 주석」에도 없다(상세명세서 가산세 항목과 같은 문장)
+    expect(count(container.textContent!, "소득세법 §114조의2 본인 신축 건물 가산세 9,375,000 (= 건물분 환산취득가액 187,500,000 × 5%)")).toBe(0);
     const pdf = collect(TransferMultiSection({ r: m.data as Record<string, unknown> })).join("\n");
     expect(pdf).toContain("[p1] 건물분 환산취득가액 187,500,000 = 건물분 양도가액 400,000,000 × (취득 당시 건물분 기준시가 75,000,000) ÷ (양도 당시 건물분 기준시가 160,000,000)");
     expect(count(pdf, CONFIRM)).toBe(1);

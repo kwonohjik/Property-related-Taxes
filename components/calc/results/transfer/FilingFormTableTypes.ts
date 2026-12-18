@@ -97,15 +97,19 @@ export interface RowDef {
   /** 구분선 (섹션 구분) */
   separatorAfter?: boolean;
   /**
-   * 열별 주석 — 특수 세율 분기(부수토지 일체과세 등) 시 세율 근거를 산출세액 행 셀 아래에 표시.
+   * 열별 주석 — 특수 세율 분기(부수토지 일체과세 등)의 세율 근거 등. 신고서 격자에는 그리지 않고
+   * 상세명세서 「신고서 항목 주석」 그룹으로 옮긴다(2026-12-18 사용자 요청 — 신고서 양식은 항목명·금액만).
    * 예: { "primary": "주택·부수토지 일체과세 / §104①2호·영§167의5 / 재산세제과-1354" }
    */
   notes?: Record<ColumnKey, string>;
   /**
-   * 열별 rose 색상 주석 — §95② 본문 괄호 배제 등 법령 경고를 붉은 색으로 표시.
+   * 열별 경고성 주석 — §95② 본문 괄호 배제 등. 격자에는 그리지 않는다(위 `notes`와 같다).
    * 예: { "postApproval": "§95② 본문 괄호 배제" }
    */
   roseNotes?: Record<ColumnKey, string>;
-  /** 표 아래 「※」 안내 한 줄 — 이 행의 값 해석이 칸마다 다를 때(합산 표 자산별 세액 칸 등). */
-  footnote?: string;
+  /**
+   * 상세명세서 본문에 같은 내용이 이미 있는 주석 — 「신고서 항목 주석」 그룹에 다시 싣지 않는다
+   * (`filing-annotations.ts`). `notes`는 행 전체, `roseNotes`는 열 단위.
+   */
+  notesInStatement?: { notes?: boolean; roseNotes?: ColumnKey[] };
 }

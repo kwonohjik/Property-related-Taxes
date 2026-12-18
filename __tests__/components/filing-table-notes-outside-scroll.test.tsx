@@ -1,4 +1,7 @@
 /**
+ * 2026-12-18 개정 — 신고서 양식은 항목명·금액만(사용자 요청). 표 아래 「※」 안내 자체를 뺐다(계획서 `filing-form-annotation-cleanup.plan.md` A8).
+ * 아래는 그 전의 배경이다.
+ *
  * 신고서 양식 표 아래 「※」 안내가 표의 가로 스크롤 영역 **밖**에 있다 — 375px에서 문장 끝이 가려지던 결함.
  * 계획서: `docs/00-pm/filing-table-footnote-375-clip.plan.md`
  *
@@ -40,20 +43,17 @@ function twoHouseForm() {
   return form;
 }
 
-describe("신고서 표 ※ 안내 — 가로 스크롤 영역 밖", () => {
-  it("N-1 🔴 합산 표 자산별 세액 칸 안내(`filing-row-footnote`)가 `overflow-x-auto`의 자손이 아니다", () => {
-    render(
+describe("신고서 표 ※ 안내 — 없다", () => {
+  it("N-1 🔴 합산 표(자산별 세액 칸이 참고값)에도 표 아래 「※」 안내(`filing-row-footnote`)가 없다 · 표는 스크롤 영역 안", () => {
+    const { container } = render(
       <FilingFormTable
         result={{} as TransferTaxResult}
         formData={twoHouseForm()}
         aggregate={{ properties: [breakdown("primary", 74_870_000), breakdown("a2", 27_610_000)], aggregated }}
       />,
     );
-    const note = screen.getByTestId("filing-row-footnote");
-    expect(note.textContent).toContain("자산별 칸(참고)");
-    // 짝 가드 — 표 자체는 여전히 스크롤 영역 안이다(표를 잘못 꺼내지 않았다)
-    const table = note.closest("[data-print-section='form-table']")!.querySelector("table")!;
-    expect(table.closest(".overflow-x-auto")).not.toBeNull();
-    expect(note.closest(".overflow-x-auto")).toBeNull();
+    expect(screen.queryByTestId("filing-row-footnote")).toBeNull();
+    expect(container.textContent).not.toContain("※");
+    expect(container.querySelector("table")!.closest(".overflow-x-auto")).not.toBeNull();
   });
 });

@@ -9,6 +9,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import type { ReactElement } from "react";
 import { render, screen, cleanup, within } from "@testing-library/react";
 import { FilingFormTable } from "@/components/calc/results/transfer/FilingFormTable";
+import { filingFormAnnotations } from "@/components/calc/results/transfer/filing-annotations";
 import { SplitGainDetailSection } from "@/components/calc/results/transfer/SplitGainDetailSection";
 import { TransferSplitSection } from "@/lib/pdf/ResultPdfTransferSections";
 import { calc, sameDayInput } from "./_helpers/filing-split-excess-fixture";
@@ -25,7 +26,10 @@ function cellsOf(label: string): HTMLElement[] {
   if (!tr) throw new Error(`행 없음: ${label}`);
   return within(tr).getAllByRole("cell");
 }
-const num = (el: HTMLElement) => el.childNodes[0]?.textContent?.trim(); // 각주 div 앞의 금액 텍스트
+const num = (el: HTMLElement) => el.childNodes[0]?.textContent?.trim(); // 칸의 금액 텍스트
+/** 「신고서 항목 주석」에서 항목 하나의 주석(여러 건이면 「 | 」로 잇는다 · 없으면 빈 문자열) */
+const noteOf = (r: ReturnType<typeof calc>, item: string) =>
+  filingFormAnnotations({ result: r, transferPriceOverride: PRICE }).filter((a) => a.item === item).map((a) => a.text).join(" | ");
 
 describe("FilingFormTable — 초과분이 있으면 열은 합계·토지·건물 그대로, 값은 echo", () => {
   it("열 머리글 — 초과분 전용 열이 없다", () => {
@@ -41,36 +45,40 @@ describe("FilingFormTable — 초과분이 있으면 열은 합계·토지·건�
     expect([1, 2, 3].map((i) => num(cellsOf("보유 기간분 장특")[i]))).toEqual(["94,857,143", "52,000,000", "42,857,143"]);
   });
 
-  it("토지 열 구성 각주 — 「기준면적 이내 토지분 + 배율 초과 부수토지분」(합계·건물 열에는 없다)", () => {
+  // 신고서 칸에는 값만 둔다(2026-12-18 사용자 요청) — 토지 열 구성 주석은 상세명세서 「신고서 항목 주석」(`filingFormAnnotations`)으로 옮겼다.
+  it("토지 열 구성 주석 — 「기준면적 이내 토지분 + 배율 초과 부수토지분」은 「신고서 항목 주석」에(합계·건물 열 항목에는 없다) · 신고서 칸에는 없다", () => {
     render(<FilingFormTable result={withExcess()} transferPriceOverride={PRICE} />);
-    const taxable = cellsOf("과세대상 양도차익");
-    expect(taxable[2].textContent).toContain("기준면적 이내 토지분 0 + 배율 초과 부수토지분 185,714,286");
-    expect(taxable[2].textContent).toContain("초과 200㎡");
-    expect(taxable[2].textContent).toContain("「소득세법」 제104조의3 제1항 제5호");
-    expect(taxable[2].textContent).not.toContain("§104조의3"); // 「§104조의3」 혼용 표기 없음 — 저장소 관행(법령명·조·항·호)
-    expect(taxable[1].textContent).not.toContain("배율 초과");
-    expect(taxable[3].textContent).not.toContain("배율 초과");
-    const lt = cellsOf("장기보유특별공제");
-    expect(lt[2].textContent).toContain("기준면적 이내 토지분 0 + 배율 초과 부수토지분 52,000,000");
-    expect(lt[2].textContent).toContain("공제율 28%");
-    expect(lt[3].textContent).not.toContain("배율 초과");
+    expect(cellsOf("과세대상 양도차익")[2].textContent).not.toContain("배율 초과");
+    const taxable = noteOf(withExcess(), "과세대상 양도차익 — 토지");
+    expect(taxable).toContain("기준면적 이내 토지분 0 + 배율 초과 부수토지분 185,714,286");
+    expect(taxable).toContain("초과 200㎡");
+    expect(taxable).toContain("「소득세법」 제104조의3 제1항 제5호");
+    expect(taxable).not.toContain("§104조의3"); // 「§104조의3」 혼용 표기 없음 — 저장소 관행(법령명·조·항·호)
+    expect(noteOf(withExcess(), "과세대상 양도차익 — 합계")).toBe("");
+    expect(noteOf(withExcess(), "과세대상 양도차익 — 건물")).toBe("");
+    const lt = noteOf(withExcess(), "장기보유특별공제 — 토지");
+    expect(lt).toContain("기준면적 이내 토지분 0 + 배율 초과 부수토지분 52,000,000");
+    expect(lt).toContain("공제율 28%");
+    expect(noteOf(withExcess(), "장기보유특별공제 — 건물")).toBe("");
   });
 
-  it("초과분이 합산된 토지 열의 모든 칸(과세·비과세·장특·보유분·소득금액·감면후 소득금액)에 각주 — 건물·합계 열에는 없다", () => {
-    render(<FilingFormTable result={withExcess()} transferPriceOverride={PRICE} />);
+  it("초과분이 합산된 토지 열의 모든 항목(과세·비과세·장특·보유분·소득금액·감면후 소득금액)에 주석 1건 — 건물·합계 열에는 없다", () => {
+    const anns = filingFormAnnotations({ result: withExcess(), transferPriceOverride: PRICE });
+    const count = (item: string) => anns.filter((a) => a.item === item).length;
     const labels = ["과세대상 양도차익", "비과세 양도차익", "장기보유특별공제", "보유 기간분 장특", "양도소득금액", "감면후 소득금액"];
     for (const l of labels) {
-      const cells = cellsOf(l);
-      expect(within(cells[2]).getAllByTestId("filing-rose-note").length, `${l} 토지 열 각주`).toBe(1);
-      expect(within(cells[1]).queryAllByTestId("filing-rose-note").length, `${l} 합계 열`).toBe(0);
-      expect(within(cells[3]).queryAllByTestId("filing-rose-note").length, `${l} 건물 열`).toBe(0);
+      expect(count(`${l} — 토지`), `${l} 토지 열 주석`).toBe(1);
+      expect(count(`${l} — 합계`), `${l} 합계 열`).toBe(0);
+      expect(count(`${l} — 건물`), `${l} 건물 열`).toBe(0);
     }
-    // 거주 기간분 장특은 초과분이 섞이지 않는다(표1 보유분 단독) — 각주 없음
-    expect(within(cellsOf("거주 기간분 장특")[2]).queryAllByTestId("filing-rose-note").length).toBe(0);
-    expect(cellsOf("보유 기간분 장특")[2].textContent).toContain("배율 초과 부수토지분의 표1 보유분 포함");
-    expect(cellsOf("양도소득금액")[2].textContent).toContain("기준면적 이내 토지분 0 + 배율 초과 부수토지분 133,714,286");
-    expect(cellsOf("감면후 소득금액")[2].textContent).toContain("기준면적 이내 토지분 0 + 배율 초과 부수토지분 133,714,286");
-    expect(cellsOf("비과세 양도차익")[2].textContent).toContain("비과세 대상이 아니라");
+    // 화면 그룹에 실린다(상세명세서 본문에 같은 문장이 없다)
+    expect(anns.filter((a) => a.item.endsWith("— 토지")).every((a) => !a.inStatement)).toBe(true);
+    // 거주 기간분 장특은 초과분이 섞이지 않는다(표1 보유분 단독) — 주석 없음
+    expect(count("거주 기간분 장특 — 토지")).toBe(0);
+    expect(noteOf(withExcess(), "보유 기간분 장특 — 토지")).toContain("배율 초과 부수토지분의 표1 보유분 포함");
+    expect(noteOf(withExcess(), "양도소득금액 — 토지")).toContain("기준면적 이내 토지분 0 + 배율 초과 부수토지분 133,714,286");
+    expect(noteOf(withExcess(), "감면후 소득금액 — 토지")).toContain("기준면적 이내 토지분 0 + 배율 초과 부수토지분 133,714,286");
+    expect(noteOf(withExcess(), "비과세 양도차익 — 토지")).toContain("비과세 대상이 아니라");
   });
 
   it("초과분이 없으면 각주도 없고 값은 종전(균일 비율) 그대로 — 건물 열만 합계 잔액 흡수(별건 ②, 94,444,444 → 94,444,445)", () => {
@@ -144,9 +152,11 @@ describe("연혁 — 9억 시기 양도의 초과분 표시에 「12억」이 �
     expect(r.splitDetail!.nonBusinessLandPart).toBeDefined();
 
     const filing = render(<FilingFormTable result={r} transferPriceOverride={PRICE} />);
-    expect(filing.container.textContent).toContain("배율 초과 부수토지분"); // 각주가 실제로 렌더됐다(공허 통과 방지)
     expect(filing.container.textContent).not.toContain("12억");
     filing.unmount();
+    const notes = filingFormAnnotations({ result: r, transferPriceOverride: PRICE }).map((a) => a.text).join("|");
+    expect(notes).toContain("배율 초과 부수토지분"); // 주석이 실제로 있다(공허 통과 방지)
+    expect(notes).not.toContain("12억");
 
     const card = render(<SplitGainDetailSection splitDetail={r.splitDetail!} assetKind="housing" />);
     expect(screen.getByTestId("split-card-nb-part")).toBeTruthy();

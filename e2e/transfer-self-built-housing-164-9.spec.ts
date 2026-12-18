@@ -90,7 +90,9 @@ const card = (page: Page) => page.getByTestId("self-built-housing-share");
 const note = (page: Page) => page.getByTestId("self-built-housing-sec164-9-note");
 const CONFIRM_SEC = "특례 적용 금액을 토지·건물로 나누는 정면 해석례는 확인하지 못했습니다 — 확인 필요.";
 const bodyCount = (page: Page, needle: string) => page.evaluate((n) => document.body.innerText.split(n).length - 1, needle);
-const roseNote = (page: Page) => page.locator('[data-print-id="form-table"]').first().getByTestId("filing-rose-note");
+// 신고서 칸 각주는 뺐다(2026-12-18 신고서 양식은 항목명·금액만) — 같은 산식을 상세명세서 「가산세액」 항목이 적는다.
+const formTable = (page: Page) => page.locator('[data-print-id="form-table"]').first();
+const stmtPenalty = (page: Page) => page.locator('[data-statement-row="가산세액"]').first();
 
 async function openAcq(page: Page) {
   await expandAssetSection(page, 3);
@@ -165,12 +167,13 @@ test.describe("일체 주택 본인 신축 §114조의2 건물분 × 영 §164�
     await expect(page.getByText(/적용 양도당시 기준시가\s*300,000,000/).first()).toBeVisible();
     await expect(page.getByTestId("self-built-penalty-line")).toHaveText("가산세 3,750,000 = 75,000,000 × 5%");
     expect(await bodyCount(page, CONFIRM_SEC), "고지는 한 번").toBe(1);
-    await expect(roseNote(page)).toContainText("소득세법 시행령 §164⑨ 1호 공익수용 특례 적용");
+    await expect(stmtPenalty(page)).toContainText("소득세법 시행령 §164⑨ 1호 공익수용 특례에 따라");
+    await expect(formTable(page)).not.toContainText("§164⑨");
     // 인쇄 — 전체 선택 후 print 매체에서도 보인다
     await page.getByRole("button", { name: "전체 선택" }).first().click();
     await page.emulateMedia({ media: "print" });
     await expect(c).toBeVisible();
-    await expect(roseNote(page)).toBeVisible();
+    await expect(stmtPenalty(page)).toBeVisible();
     await page.emulateMedia({ media: "screen" });
     expect(errors).toEqual([]);
   });

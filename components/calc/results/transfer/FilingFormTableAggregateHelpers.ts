@@ -16,7 +16,6 @@ import {
 import { filingExemptGainOf } from "./DetailedStatementRhPartialFormulas";
 import { filingTaxableGainOf } from "./DetailedStatementRhPartialFormulas";
 import { filingNontaxableIncomeOf } from "./DetailedStatementRhPartialFormulas";
-import { aggregateNontaxableIncomeLabel } from "./DetailedStatementRhPartialFormulas";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { residenceIntervalMonths } from "@/lib/stores/calc-wizard-asset-residence";
@@ -85,10 +84,6 @@ function aggregateEstimatedDisplay(
   }
   return null;
 }
-
-/** 합산 표 자산별 세액 칸 안내 — 자산 단독 누진 참고값이라 합이 합계와 다를 수 있다. */
-export const REF_TAX_FOOTNOTE =
-  "산출세액부터 총결정세액까지의 자산별 칸(참고)은 각 자산을 따로 계산한 값입니다. 합계 칸은 과세표준을 모두 더한 뒤 세율을 적용하므로 자산별 칸을 더한 값과 다를 수 있습니다.";
 
 /** 신고서 코드 칸 행은 어느 열에든 값이 있을 때만 낸다(없으면 행 자체를 만들지 않는다 — 단건 `optionalRow`와 같은 정책). */
 function hasAnyValue(v: Record<string, Record<ColumnKey, number | string | null>>, key: string): boolean {
@@ -487,17 +482,11 @@ export function buildAggregateRows(
   const totalRate = fmtRatePct(uniformRate);
   if (totalRate) setStr("taxRate", "total", totalRate);
   setNum("calculatedTax", "total", aggregated.calculatedTax);
-  /**
-   * 자산별 세액 칸 「(참고)」 표기 + 표 아래 안내 (2026-11-09 사용자 결정 a).
-   * 자산 칸은 자산 단독 누진 참고값(`refCalculatedTax`)이라 합이 합계와 다르다 — 함께 양도 주택 2채 실측
-   * 74,870,000 + 27,610,000 = 102,480,000 vs 합계 123,060,000(합산 과세표준 40% 구간). 값은 바꾸지 않는다(위 ❌역안분).
-   * 자산 세액 칸이 2개 이상일 때만 붙인다 — 1개면 그 값이 곧 합계 문맥이다(GB 파트 열은 위에서 비운다).
+  /*
+   * 자산별 세액 칸은 자산 단독 누진 참고값(`refCalculatedTax`)이라 합이 합계와 다르다 — 값은 바꾸지 않는다(위 ❌역안분).
+   * 종전의 「(참고)」 칸 표기·표 아래 안내(2026-11-09 결정 a)는 열 구조 설명이라 신고서에서 뺐다(2026-12-18 사용자 요청 —
+   * 신고서 양식은 항목명·금액만). 상세명세서는 「산출세액(참고)」 표기를 그대로 쓴다.
    */
-  const refTaxCols = properties.map((p) => p.propertyId).filter((c) => typeof v.calculatedTax?.[c] === "number");
-  const showRefTaxNotice = refTaxCols.length >= 2;
-  if (showRefTaxNotice) {
-    for (const c of refTaxCols) taxNotes[c] = taxNotes[c] ? `(참고) ${taxNotes[c]}` : "(참고)";
-  }
   setNum("reductionTax", "total", aggregated.reductionAmount);
   setNum("determinedTax", "total", aggregated.determinedTax);
   setNum("penaltyTax", "total", aggregated.penaltyTax);
@@ -587,12 +576,12 @@ export function buildAggregateRows(
     ...(hasAnyValue(v, "lthdCode") ? ([["lthdCode", FILING_CODE_ROW_LABEL.lthdCode, { separatorAfter: true }]] as Array<[string, string, Partial<RowDef>]>) : []),
     ["incomeAmount", "양도소득금액"],
     ...(hasLossOffsetRow
-      ? ([["lossOffset", "양도차손 통산 (§102②·영 §167의2)"]] as Array<[string, string]>)
+      ? ([["lossOffset", "양도차손 통산"]] as Array<[string, string]>)
       : []),
     ...(hasLossExpiredRow
       ? ([["lossExpired", "통산되지 못한 차손 소멸 (이월 불가)"]] as Array<[string, string]>)
       : []),
-    ["nontaxableIncome", aggregateNontaxableIncomeLabel(properties), { indent: true }],
+    ["nontaxableIncome", "비과세 양도소득금액", { indent: true }],
     ["reductionTargetIncome", "세액감면대상금액"],
     ["reductionTargetIncome2", "소득금액 감면대상"],
     ...(hasAnyValue(v, "reductionKind") ? ([["reductionKind", FILING_CODE_ROW_LABEL.reductionKind]] as Array<[string, string]>) : []),
@@ -608,16 +597,14 @@ export function buildAggregateRows(
     [
       "calculatedTax",
       "산출세액",
-      {
-        ...(Object.keys(taxNotes).length > 0 ? { notes: taxNotes } : {}),
-        ...(showRefTaxNotice ? { footnote: REF_TAX_FOOTNOTE } : {}),
-      },
+      Object.keys(taxNotes).length > 0 ? { notes: taxNotes } : undefined,
     ],
     ["reductionTax", "감면세액"],
     ["determinedTax", "결정세액", { highlight: true }],
-    ["penaltyTax", "가산세액", Object.keys(penaltyRoseNotes).length > 0 ? { roseNotes: penaltyRoseNotes } : undefined],
+    // 신축 가산세 산식은 상세명세서 가산세 항목에 같은 문장이 있다(`DetailedStatementLateStages.ts`).
+    ["penaltyTax", "가산세액", Object.keys(penaltyRoseNotes).length > 0 ? { roseNotes: penaltyRoseNotes, notesInStatement: { roseNotes: ["total"] } } : undefined],
     ["totalDeterminedTax", "총결정세액", { highlight: true }],
-    ["priorPaidTax", "기납부세액 (예정신고, §111③)"],
+    ["priorPaidTax", "기납부세액 (예정신고)"],
     ["deductedPayable", "차감납부할세액(환급세액)", { highlight: true, separatorAfter: true }],
     ["ruralSurtax", "농어촌특별세"],
     ...(hasAnyValue(v, "ruralReductionBase") ? ([["ruralReductionBase", FILING_CODE_ROW_LABEL.ruralReductionBase, { indent: true }]] as Array<[string, string, Partial<RowDef>]>) : []),

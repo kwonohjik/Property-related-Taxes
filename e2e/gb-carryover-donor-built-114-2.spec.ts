@@ -117,7 +117,10 @@ test.describe("일반건물 건물 파트 이월과세 × 증여자 신축·증�
     await expect(page.getByTestId("donor-built-notice").first()).toContainText("정면 해석례는 확인하지 못했습니다 — 확인 필요");
     // 합산 신고서 가산세액 칸 + 각주 / 상세명세서
     expect(num((await formRow(page, "가산세액"))[1])).toBe(12_500_000);
-    await expect(page.locator('[data-print-id="form-table"]').first()).toContainText("증여자 신축 건물 가산세 12,500,000");
+    // 신고서 칸 주석은 뺐다(2026-12-18 신고서 양식은 항목명·금액만) — 같은 산식을 상세명세서 「가산세액」 항목이 적는다
+    await expect(page.locator('[data-print-id="form-table"]').first()).not.toContainText("증여자 신축 건물 가산세");
+    await expect(page.locator('[data-statement-row="가산세액"]').first()).toContainText("증여자 신축·증축");
+    await expect(page.locator('[data-statement-row="가산세액"]').first()).toContainText("가산세 12,500,000");
     expect(await stmtText(page, "가산세액")).toContain("증여자 신축·증축 환산취득가액 가산세 12,500,000");
   });
 

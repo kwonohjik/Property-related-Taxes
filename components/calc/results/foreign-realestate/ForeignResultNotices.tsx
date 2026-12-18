@@ -48,7 +48,14 @@ export function ForeignNotLiableCard({ result }: { result: ForeignRealEstateResu
   );
 }
 
-export function ForeignResultNotices({ result }: { result: ForeignRealEstateResult }) {
+export function ForeignResultNotices({
+  result,
+  filingAnnotations = [],
+}: {
+  result: ForeignRealEstateResult;
+  /** 신고서 표에서 뺀 칸 주석·안내(`foreignFilingAnnotationLines`) — 신고서 양식에는 항목명·금액만 둔다(2026-12-18 사용자 요청). */
+  filingAnnotations?: string[];
+}) {
   const items: { key: string; text: string; testId: string }[] = [
     ...result.confirmationNeeded.map((code, i) => ({
       key: `c${i}`,
@@ -80,6 +87,17 @@ export function ForeignResultNotices({ result }: { result: ForeignRealEstateResu
           </ToneCard>
         </div>
       ))}
+      {filingAnnotations.length > 0 && (
+        <div data-testid="foreign-filing-annotations">
+          <ToneCard tone="slate" title="신고서 항목 주석">
+            <ul className="space-y-1">
+              {filingAnnotations.map((line) => (
+                <li key={line} className="text-xs leading-relaxed">※ {line}</li>
+              ))}
+            </ul>
+          </ToneCard>
+        </div>
+      )}
       {result.appliedRules.length > 0 && (
         <div className="rounded-lg border border-border p-3" data-testid="foreign-applied-rules">
           <p className="mb-1 text-xs font-semibold text-muted-foreground">적용 법령</p>

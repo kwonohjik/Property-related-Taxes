@@ -450,11 +450,10 @@ test.describe("B1 파트 모델 — 사이드바(⑥)·결과(⑦)", () => {
     expect(calcContent).toContain("토지 실거래가 · 건물 실거래가");
     expect(calcContent).toContain("주택건물 계약액 120,000,000");
     expect(calcContent, "실거래가 시드에 환산 라벨 0건").not.toContain("환산취득가액");
-    // 신고서 4열 — 취득가액 행 열별 주석
+    // 신고서 4열 — 취득가액 행에는 금액만(신고서 칸 주석은 뺐다(2026-12-18 신고서 양식은 항목명·금액만)). 산정방식은 위 계산 내역·상세명세서 취득가액 산식이 적는다
     const filing = page.locator('[data-print-section="form-table"]').first();
     const acqRow = filing.locator("tr", { hasText: "취득가액" }).first();
-    await expect(acqRow).toContainText("실거래가 · 면적비 안분");
-    await expect(acqRow).toContainText("실거래가 · 용도별 계약액");
+    await expect(acqRow).not.toContainText("면적비 안분");
     // 취득일 행 열별(회귀)
     const dateRow = filing.locator("tr", { hasText: "취득일자" }).first();
     const cells = dateRow.locator("td");

@@ -91,7 +91,7 @@ export function deriveColumns(
     const settlementLabel =
       redevSettlementDirection === "receive" &&
       result.redevelopmentDetail?.settlementExemptionApplied === true
-        ? "③ 청산금 분 (§89①3호 비과세 차감 후)"
+        ? "③ 청산금 분 (비과세 차감 후)"
         : "③ 청산금 분";
     return {
       mode: "redev-4split",

@@ -53,6 +53,9 @@ const splitAsset = (over: Record<string, unknown> = {}) =>
     landStandardPriceAtTransfer: "900,000,000", buildingStandardPriceAtTransfer: "600,000,000", ...over,
   }) as never;
 
+const statementText = () => document.querySelector('[data-print-section="detailed-statement"]')?.textContent ?? "";
+const formTableText = () => document.querySelector('[data-print-section="form-table"]')?.textContent ?? "";
+
 async function renderBundled(form: ReturnType<typeof cForm>) {
   const r = await routeOf(POST as never, await bodyOf(form));
   expect(r.status, JSON.stringify(r.fieldErrors)).toBe(200);
@@ -66,13 +69,14 @@ describe("일반건물 — BundledAllocationCard", () => {
   it("B-1 구분 기재 + 빈칸 → 결과 카드 안내 1회 · 신고서 각주 1회 · 상세명세서 note", async () => {
     await renderBundled(gb({ saleSplitMode: "actual" }));
     expect(screen.getByTestId("sale-split-unentered-notice").textContent).toMatch(STD);
-    expect(screen.getByTestId("filing-sale-split-unentered-note").textContent).toMatch(STD);
+    expect(statementText()).toMatch(STD); // 신고서 표 각주는 뺐다(2026-12-18) — 같은 수집기를 상세명세서 양도가액 주석이 쓴다
+    expect(formTableText()).not.toMatch(STD);
     expect(screen.queryByTestId("sale-split-judgment")).toBeNull();
   });
   it("B-2 일괄 양도 모드 → 어디에도 안 뜬다", async () => {
     await renderBundled(gb({ saleSplitMode: "apportioned" }));
     expect(screen.queryByTestId("sale-split-unentered-notice")).toBeNull();
-    expect(screen.queryByTestId("filing-sale-split-unentered-note")).toBeNull();
+    expect(statementText()).not.toMatch(STD);
   });
   it("B-3 한쪽만 채움 → 판정이 뜨고 안내는 안 뜬다", async () => {
     await renderBundled(gb({ saleSplitMode: "actual", landTransferPrice: "1,400,000,000" }));
@@ -90,7 +94,8 @@ describe("함께 양도(컴패니언) split — PropertyCard 체인", () => {
   it("B-4 컴패니언 actual + 빈칸 → 그 자산 카드에 안내가 정확히 1개", async () => {
     await renderBundled(comp("actual"));
     expect(screen.getAllByTestId("sale-split-unentered-notice")).toHaveLength(1);
-    expect(screen.getByTestId("filing-sale-split-unentered-note").textContent).toMatch(STD);
+    expect(statementText()).toMatch(STD); // 신고서 표 각주는 뺐다(2026-12-18) — 같은 수집기를 상세명세서 양도가액 주석이 쓴다
+    expect(formTableText()).not.toMatch(STD);
   });
   it("B-6 첫 자산(propertyId \"primary\")이 split이어도 안내가 뜬다 — 카드 id와 폼 assetId가 다르다", async () => {
     const primarySplit = splitAsset({ saleSplitMode: "actual", fixedAcquisitionPrice: "550,000,000" });
@@ -99,8 +104,9 @@ describe("함께 양도(컴패니언) split — PropertyCard 체인", () => {
       cForm({ transferDate: "2025-06-30", filingDate: "2026-02-28", assets: [primarySplit, other], contractTotalPrice: "1900000000", bundledSaleMode: "actual" } as never, primarySplit),
     );
     expect(screen.getAllByTestId("sale-split-unentered-notice")).toHaveLength(1);
-    // 신고서 각주도 같은 자산을 찾아야 한다(수집기의 카드 id → 폼 자산 규약)
-    expect(screen.getByTestId("filing-sale-split-unentered-note").textContent).toMatch(STD);
+    // 상세명세서 주석도 같은 자산을 찾아야 한다(수집기의 카드 id → 폼 자산 규약)
+    expect(statementText()).toMatch(STD); // 신고서 표 각주는 뺐다(2026-12-18) — 같은 수집기를 상세명세서 양도가액 주석이 쓴다
+    expect(formTableText()).not.toMatch(STD);
   });
   it("B-5 컴패니언 apportioned → 안 뜬다", async () => {
     await renderBundled(comp("apportioned"));

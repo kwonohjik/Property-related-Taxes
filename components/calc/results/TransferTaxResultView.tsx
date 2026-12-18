@@ -23,6 +23,8 @@ import { withoutCarryoverDeemedDuplicate } from "@/lib/calc/nbl-carryover-deemed
 import { MultiHouseSurchargeDetailCard } from "@/components/calc/MultiHouseSurchargeDetailCard";
 import { SurchargeHoldingStartLine } from "@/components/calc/results/surcharge/SurchargeHoldingStartLine";
 import { FilingFormTable } from "@/components/calc/results/transfer/FilingFormTable";
+import type { FilingFormTableProps } from "@/components/calc/results/transfer/FilingFormTable";
+import { filingFormAnnotations } from "@/components/calc/results/transfer/filing-annotations";
 import { DetailedCalculationStatementCard } from "@/components/calc/results/transfer/DetailedCalculationStatementCard";
 import { resolveBgCarryoverSingleDisplay } from "@/components/calc/results/transfer/DetailedStatementBgFormulas";
 import { bgRedevFilingTransferPrice } from "@/lib/tax-engine/burdened-gift-totals";
@@ -149,6 +151,28 @@ export function TransferTaxResultView({
   const carryoverDetail = result.carryoverTaxationDetail;
   const isCarryoverMode = !!carryoverDetail?.isEligible;
   const adoptedA = carryoverDetail?.adoptedScenario === "A";
+  /**
+   * 화면에 그리는 신고서 양식 표의 props — 이월과세 모드는 **채택된 시나리오** 표(미채택은 요약 카드)다.
+   * 상세명세서 「신고서 항목 주석」이 같은 props로 같은 행의 주석을 모은다(`filing-annotations.ts`).
+   */
+  const filingProps: FilingFormTableProps = {
+    result,
+    formData,
+    asset: isCarryoverMode ? resolvedAsset : asset,
+    transferPriceOverride,
+    ...(isCarryoverMode
+      ? adoptedA
+        ? { acquisitionDateLabel: "(증여자 취득일)", acquisitionDateOverride: resolvedAsset?.carryover?.donorAcquisitionDate ?? "" }
+        : { acquisitionDateLabel: "(증여 등기접수일)", acquisitionDateOverride: resolvedAsset?.carryover?.giftRegistryDate ?? "" }
+      : {}),
+    ...(result.redevelopmentDetail
+      ? {
+          redevSubject: (resolvedAsset?.redevSubject || (resolvedAsset?.assetKind === "right_to_move_in" ? "right" : "apt")) as "right" | "apt",
+          redevSettlementDirection: (resolvedAsset?.redevSettlementDirection || "pay") as "pay" | "receive",
+        }
+      : {}),
+  };
+  const filingAnnotations = filingFormAnnotations(filingProps);
 
   const [pdfBusy, setPdfBusy] = useState(false);
   const [selectedPrintIds, setSelectedPrintIds] = useState<Set<string>>(
@@ -238,25 +262,10 @@ export function TransferTaxResultView({
             */}
             {adoptedA ? (
               <FilingFormTable
-                result={result}
-                formData={formData}
-                asset={resolvedAsset}
-                transferPriceOverride={transferPriceOverride}
-                acquisitionDateLabel="(증여자 취득일)"
-                acquisitionDateOverride={resolvedAsset?.carryover?.donorAcquisitionDate ?? ""}
+                {...filingProps}
                 title="[A] 이월과세 적용"
                 subtitle={`보유기간 ${carryoverDetail.scenarioA.holdingPeriodYears}년 (증여자 취득일 기산) · ${scenarioAcqLabel(carryoverDetail.scenarioA)}`}
                 adopted={adoptedA}
-                redevSubject={
-                  result.redevelopmentDetail
-                    ? ((resolvedAsset?.redevSubject || (resolvedAsset?.assetKind === "right_to_move_in" ? "right" : "apt")) as "right" | "apt")
-                    : undefined
-                }
-                redevSettlementDirection={
-                  result.redevelopmentDetail
-                    ? ((resolvedAsset?.redevSettlementDirection || "pay") as "pay" | "receive")
-                    : undefined
-                }
               />
             ) : (
               <CarryoverScenarioAFilingCard
@@ -277,47 +286,17 @@ export function TransferTaxResultView({
               />
             ) : (
               <FilingFormTable
-                result={result}
-                formData={formData}
-                asset={resolvedAsset}
-                transferPriceOverride={transferPriceOverride}
-                acquisitionDateLabel="(증여 등기접수일)"
-                acquisitionDateOverride={resolvedAsset?.carryover?.giftRegistryDate ?? ""}
+                {...filingProps}
                 title="[B] 이월과세 미적용"
                 subtitle={`보유기간 ${carryoverDetail.scenarioB.holdingPeriodYears}년 (증여 등기접수일 기산) · ${scenarioAcqLabel(carryoverDetail.scenarioB)}`}
                 adopted
-                redevSubject={
-                  result.redevelopmentDetail
-                    ? ((resolvedAsset?.redevSubject || (resolvedAsset?.assetKind === "right_to_move_in" ? "right" : "apt")) as "right" | "apt")
-                    : undefined
-                }
-                redevSettlementDirection={
-                  result.redevelopmentDetail
-                    ? ((resolvedAsset?.redevSettlementDirection || "pay") as "pay" | "receive")
-                    : undefined
-                }
               />
             )}
           </div>
         </div>
       ) : (
         /* 일반 모드: 단일 신고서 양식 */
-        <FilingFormTable
-          result={result}
-          formData={formData}
-          asset={asset}
-          transferPriceOverride={transferPriceOverride}
-          redevSubject={
-            result.redevelopmentDetail
-              ? ((resolvedAsset?.redevSubject || (resolvedAsset?.assetKind === "right_to_move_in" ? "right" : "apt")) as "right" | "apt")
-              : undefined
-          }
-          redevSettlementDirection={
-            result.redevelopmentDetail
-              ? ((resolvedAsset?.redevSettlementDirection || "pay") as "pay" | "receive")
-              : undefined
-          }
-        />
+        <FilingFormTable {...filingProps} />
       )}
       </PrintSection>
 
@@ -342,6 +321,7 @@ export function TransferTaxResultView({
             ? resolvedAsset?.carryover?.donorAcquisitionDate
             : undefined
         }
+        filingAnnotations={filingAnnotations}
       />
       </PrintSection>
 

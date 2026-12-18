@@ -4,12 +4,14 @@
  * 계획서: `docs/00-pm/sale-split-actual-both-empty.plan.md` §10.3
  *
  * 엔진을 실제로 돌린 결과를 렌더한다(손으로 만든 detail 금지 — `sale-split-judgment-display.test.tsx`와 같은 규약).
- * 면: ① `SplitGainDetailSection`(판정 블록 자리) ② `FilingFormTable` 표 아래 각주.
+ * 면: ① `SplitGainDetailSection`(판정 블록 자리) ② 상세명세서 양도가액 항목 주석.
+ *   (종전 ② `FilingFormTable` 표 아래 각주는 뺐다 — 2026-12-18 신고서 양식은 항목명·금액만. 같은 수집기를 상세명세서가 쓴다.)
  */
 import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import { SplitGainDetailSection } from "@/components/calc/results/transfer/SplitGainDetailSection";
 import { FilingFormTable } from "@/components/calc/results/transfer/FilingFormTable";
+import { DetailedCalculationStatementCard } from "@/components/calc/results/transfer/DetailedCalculationStatementCard";
 import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
 import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
 import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
@@ -66,25 +68,27 @@ describe("① 결과 카드 — SplitGainDetailSection", () => {
   });
 });
 
-describe("② 신고서 양식 표 각주 — FilingFormTable", () => {
-  const renderTable = (mode: "actual" | "apportioned" | "appraisal", over: Partial<TransferTaxInput> = {}) => {
+describe("② 상세명세서 양도가액 주석 — 신고서 양식 표에는 없다", () => {
+  /** [신고서 표 글자, 상세명세서 글자] */
+  const renderBoth = (mode: "actual" | "apportioned" | "appraisal", over: Partial<TransferTaxInput> = {}) => {
     const r = calculateTransferTax(mk(over), rates);
-    render(<FilingFormTable result={r} formData={formOf(mode)} />);
+    const table = render(<FilingFormTable result={r} formData={formOf(mode)} />).container.textContent ?? "";
+    cleanup();
+    const statement = render(<DetailedCalculationStatementCard result={r} formData={formOf(mode)} />).container.textContent ?? "";
+    return [table, statement] as const;
   };
-  it("F-1 actual + 안분 → 표 아래 각주", () => {
-    renderTable("actual");
-    expect(screen.getByTestId("filing-sale-split-unentered-note").textContent).toContain(STD_TEXT);
+  it("F-1 actual + 안분 → 상세명세서 주석 · 신고서 표에는 없음", () => {
+    const [table, statement] = renderBoth("actual");
+    expect(statement).toContain(STD_TEXT);
+    expect(table).not.toContain(STD_TEXT);
   });
   it("F-2 감정평가 안분 → 감정평가가액 문구", () => {
-    renderTable("actual", APP);
-    expect(screen.getByTestId("filing-sale-split-unentered-note").textContent).toContain(APP_TEXT);
+    expect(renderBoth("actual", APP)[1]).toContain(APP_TEXT);
   });
-  it("F-3 일괄 양도 모드 → 각주 없음", () => {
-    renderTable("apportioned");
-    expect(screen.queryByTestId("filing-sale-split-unentered-note")).toBeNull();
+  it("F-3 일괄 양도 모드 → 주석 없음", () => {
+    expect(renderBoth("apportioned")[1]).not.toContain(STD_TEXT);
   });
-  it("F-4 구분 기재 있음 → 각주 없음", () => {
-    renderTable("actual", { landTransferPrice: 900_000_000, buildingTransferPrice: 600_000_000 });
-    expect(screen.queryByTestId("filing-sale-split-unentered-note")).toBeNull();
+  it("F-4 구분 기재 있음 → 주석 없음", () => {
+    expect(renderBoth("actual", { landTransferPrice: 900_000_000, buildingTransferPrice: 600_000_000 })[1]).not.toContain(STD_TEXT);
   });
 });

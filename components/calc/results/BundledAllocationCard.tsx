@@ -17,6 +17,7 @@ import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { FilingFormTable } from "@/components/calc/results/transfer/FilingFormTable";
 import { DetailedCalculationStatementCard } from "@/components/calc/results/transfer/DetailedCalculationStatementCard";
+import { filingFormAnnotations } from "@/components/calc/results/transfer/filing-annotations";
 import { BurdenedGiftDetailCard } from "@/components/calc/results/transfer/BurdenedGiftDetailCard";
 import { CarryoverDonorBuiltPenaltyCard } from "@/components/calc/results/transfer/CarryoverDonorBuiltPenaltyCard";
 import { GbBurdenedGiftCarryoverCard } from "@/components/calc/results/transfer/GbBurdenedGiftCarryoverCard";
@@ -453,6 +454,7 @@ export function BundledAllocationCard({ apportionment, aggregated, ownershipMap,
                 formData={formData}
                 asset={formData.assets[0]}
                 aggregate={aggregateMeta}
+                filingAnnotations={filingFormAnnotations({ result: adaptedResult, formData, aggregate: aggregateMeta })}
               />
             </PrintSection>
           </>

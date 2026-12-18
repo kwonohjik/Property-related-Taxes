@@ -173,8 +173,10 @@ describe("D-1 ⑦ 묶음 명세 카드 — 카드별 행 (Q-33)", () => {
         aggregate={{ properties: data.aggregated.properties, aggregated: data.aggregated, ownershipMap: new Map() } as never}
       />,
     );
+    // 신고서 양식은 항목명·금액만 — 「§159 채무비율 안분」 배지·산식 tooltip은 뺐다(2026-12-18 사용자 요청). 취득가액 산식은 부담부증여 명세가 싣는다.
     const badge = [...t.container.querySelectorAll("span[title]")].map((e) => e.getAttribute("title") ?? "").find((s) => s.includes("§159①"));
-    expect(badge).toContain("자산별 §159①1호 취득가액");
+    expect(badge).toBeUndefined();
+    expect(t.container.textContent).not.toContain("§159 채무비율 안분");
     cleanup();
   });
 });
