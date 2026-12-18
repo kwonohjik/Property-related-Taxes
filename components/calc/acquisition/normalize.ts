@@ -393,7 +393,7 @@ export function normalizeAcquisitionForm(
     calamityOldFloorArea: typeof legacy.calamityOldFloorArea === "string" ? legacy.calamityOldFloorArea : INITIAL_FORM.calamityOldFloorArea,
     calamityNewFloorArea: typeof legacy.calamityNewFloorArea === "string" ? legacy.calamityNewFloorArea : INITIAL_FORM.calamityNewFloorArea,
     calamityBuildingValue: typeof legacy.calamityBuildingValue === "string" ? legacy.calamityBuildingValue : INITIAL_FORM.calamityBuildingValue,
-    calamityBereavedRelation: ["parent", "spouse", "child", "other"].includes(legacy.calamityBereavedRelation as string)
+    calamityBereavedRelation: typeof legacy.calamityBereavedRelation === "string"
       ? (legacy.calamityBereavedRelation as FormState["calamityBereavedRelation"])
       : INITIAL_FORM.calamityBereavedRelation,
     calamityDeathConfirmed: legacy.calamityDeathConfirmed === true,

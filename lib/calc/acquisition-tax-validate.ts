@@ -16,6 +16,7 @@ import { agriFieldFlags } from "@/lib/calc/acquisition-agri-fields";
 import { seominFieldFlags } from "@/lib/calc/acquisition-seomin-fields";
 import { calamityFlags } from "@/lib/calc/acquisition-veteran-calamity-fields";
 import { veteranLoanFlags } from "@/lib/calc/acquisition-veteran-calamity-fields";
+import { BEREAVED_RELATIONS } from "@/lib/calc/acquisition-veteran-calamity-fields";
 import { SELF_CULTIVATION_LAND_KIND_LABEL } from "@/lib/tax-engine/acquisition-self-cultivation-reduction";
 import {
   TEMPORARY_TWO_HOUSE_REGION_MESSAGE,
@@ -337,7 +338,7 @@ function validateCalamity(form: FormState): string | null {
   }
   if (f.buildingValue && !form.calamityBuildingValue.trim()) return `${head} — 과세표준 중 건축물분(원)을 입력하세요 (토지가 없으면 과세표준 전액 — 토지는 면제 대상이 아닙니다).`;
   if (f.bereaved) {
-    if (!form.calamityBereavedRelation) return `${head} — 사망자와 상속인의 관계(부모·배우자·자녀·그 밖)를 선택하세요 (§92⑤).`;
+    if (!(BEREAVED_RELATIONS as readonly string[]).includes(form.calamityBereavedRelation)) return `${head} — 사망자와 상속인의 관계(부모·배우자·자녀·그 밖)를 선택하세요 (§92⑤).`;
     if (!form.calamityDeathConfirmed) return `${head} — 특별재난지역 선포와 관련된 재난으로 사망한 사람 소유 부동산을 상속으로 취득하는지 확인하세요 (§92⑤).`;
   }
   return null;

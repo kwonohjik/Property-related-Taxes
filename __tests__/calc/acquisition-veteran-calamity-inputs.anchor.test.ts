@@ -320,7 +320,9 @@ describe("③ 복원 — 저장 문자열 보존 · 옛 저장본 기본값", ()
       isVeteranLoanReduction: false, veteranLoanAmount: "", veteranLoanReceiptDate: "", isCalamityReduction: false, calamityLossDate: "",
       calamityOldFloorArea: "", calamityNewFloorArea: "", calamityBuildingValue: "", calamityBereavedRelation: "", calamityDeathConfirmed: false,
     });
-    expect(normalizeAcquisitionForm({ calamityBereavedRelation: "cousin" }).calamityBereavedRelation).toBe("");
+    // 저장 문자열은 다른 칸과 같이 그대로 보존한다(이력 재개 가드 RA-3) — 이상한 값은 ⑧이 미선택으로 막는다
+    expect(normalizeAcquisitionForm({ calamityBereavedRelation: "cousin" }).calamityBereavedRelation).toBe("cousin");
+    expect(validateStep(5, calInherit({ calamityBereavedRelation: "cousin" as never }))).toMatch(/관계/);
   });
 });
 

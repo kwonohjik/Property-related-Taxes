@@ -34,6 +34,9 @@ const CALAMITY_BUY_CAUSES = ["purchase", "auction", "exchange"];
 const CALAMITY_BEREAVED_CAUSES = ["inheritance", "inheritance_farmland"];
 
 /** 전용면적 칸이 85㎡ 이하인가 — 엔진 `round2(areaSqm) <= 85`. 미입력·0 이하는 undefined(1호·2호를 가를 수 없다) */
+/** §92⑤ 유족 관계 선택지 — 엔진·Zod enum과 같다(⑧은 이 밖의 값을 미선택으로 막는다) */
+export const BEREAVED_RELATIONS = ["parent", "spouse", "child", "other"] as const;
+
 export function veteranHousingClause(form: Pick<FormState, "areaSqm">): "ho1" | "ho2" | undefined {
   const a = parseFloat(form.areaSqm);
   if (!(a > 0)) return undefined;
