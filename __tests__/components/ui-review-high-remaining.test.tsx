@@ -6,8 +6,8 @@
  * ⚠️ 라이브러리·순수 함수만 단언하면 컴포넌트 수정을 증명하지 못한다
  *    ([[feedback_library_anchor_does_not_prove_component_uses_it]]) — 전부 렌더 결과로 고정한다.
  */
-import { describe, it, expect, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { describe, it, expect, afterEach, vi } from "vitest";
+import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { ResidencePeriodSection } from "@/components/calc/transfer/ResidencePeriodSection";
 import { PostDeemedInputs } from "@/components/calc/transfer/inheritance/PostDeemedInputs";
 import { AssetSectionExtras } from "@/components/calc/transfer/asset-sections/AssetSectionExtras";
@@ -109,16 +109,20 @@ describe("H7 — 컴패니언 자산의 NBL 상세 판정은 되돌릴 수 있�
       acquisitionDate: "2015-02-10",
     }) as AssetForm;
 
-  it("🔑 H-1: 접힌 상태에서 「+ 상세 판정 시작」 복귀 버튼이 렌더된다", () => {
+  it("🔑 H-1: 접힌 상태에서 토글 아래 「판정 도움 필요」 라디오로 되돌릴 수 있다", () => {
+    // R21(2026-11-19) 이후 컴패니언의 복귀 수단은 토글 아래 라디오다(컨테이너 안 「+ 상세 판정 시작」은 중복이라 그리지 않는다).
+    const onChange = vi.fn();
     render(
-      <AssetSectionExtras asset={nblLand(false)} assetIndex={0} onChange={() => {}} transferDate="2025-05-01" />,
+      <AssetSectionExtras asset={nblLand(false)} assetIndex={1} onChange={onChange} transferDate="2025-05-01" />,
     );
-    expect(screen.getByText("+ 상세 판정 시작")).toBeTruthy();
+    expect(screen.queryByText("비사업용 토지 정밀 판정")).toBeNull();
+    fireEvent.click(screen.getByText("판정 도움 필요"));
+    expect(onChange).toHaveBeenLastCalledWith({ nblUseDetailedJudgment: true });
   });
 
   it("H-2: 펼친 상태는 종전대로 상세 판정 본문", () => {
     render(
-      <AssetSectionExtras asset={nblLand(true)} assetIndex={0} onChange={() => {}} transferDate="2025-05-01" />,
+      <AssetSectionExtras asset={nblLand(true)} assetIndex={1} onChange={() => {}} transferDate="2025-05-01" />,
     );
     expect(screen.getByText("비사업용 토지 정밀 판정")).toBeTruthy();
     expect(screen.queryByText("+ 상세 판정 시작")).toBeNull();

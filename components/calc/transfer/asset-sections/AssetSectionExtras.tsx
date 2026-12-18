@@ -63,24 +63,19 @@ export function AssetSectionExtras({ asset, assetIndex, judgmentLoaded, onChange
            주 자산(자산 1)은 Step4 `SpecialSituationSection`이 같은 컴포넌트를 쓰므로 여기서는 그리지 않는다.
 
         🔴 **컴패니언의 정밀판정 입력(`NblSectionContainer`)은 라디오가 「판정 도움 필요」일 때만 그린다.** 토글 아래 라디오가 복귀 수단이라
-           컨테이너 안의 「+ 상세 판정 시작」 복귀 버튼은 중복이다. 자산 1은 종전 그대로(표지만 보고 그린다 — 복귀 라디오는 Step4에 있다).
+           컨테이너 안의 「+ 상세 판정 시작」 복귀 버튼은 중복이다.
+        🔴 **자산 1은 여기서 정밀판정·지정지역 질문을 그리지 않는다**(2026-12-18). Step4 `SpecialSituationSection`이 같은 자산·같은 값으로
+           토글·라디오·지정지역 질문·`NblSectionContainer`를 모두 그린다 — 종전에는 「판정 도움 필요」를 고르면 자산 목록 ⑤와 보유 상황에
+           같은 입력 화면이 두 번 떴다(2026-04-25 두 곳에 동시 배선 이후). 자산 1의 비사업용 입력은 보유 상황 한 곳이다.
       */}
       {/* 주택 부수토지(`landNature: "appurtenant"`)는 한도 초과분이 엔진에서 자동으로 비사업용 토지 카드가 된다 — 토글을 새로 켜게 하지 않는다(이미 켜져 있으면 끌 수 있게 둔다). */}
       {asset.assetKind === "land" && assetIndex > 0 && (asset.landNature !== "appurtenant" || asset.isNonBusinessLand) && (
         <NblScreeningToggle asset={asset} onChange={onChange} transferDate={transferDate} idSuffix={`companion-${assetIndex}`} />
       )}
-      {asset.assetKind === "land" && asset.isNonBusinessLand && (assetIndex === 0 || asset.nblUseDetailedJudgment) && (
+      {asset.assetKind === "land" && asset.isNonBusinessLand && assetIndex > 0 && asset.nblUseDetailedJudgment && (
         <NblSectionContainer asset={asset} onAssetChange={onChange} transferDate={transferDate} />
       )}
-      {/* 양도일 2009.3.16.~2015.12.31.의 비사업용 토지 — 8호 중과 유예 요건(지정지역 여부). 그 기간에만 뜬다. 컴패니언은 위 토글 안에 같은 질문이 있다. */}
-      {asset.assetKind === "land" && asset.isNonBusinessLand && assetIndex === 0 && (
-        <NblDesignatedAreaQuestion
-          transferDate={transferDate}
-          value={asset.isDesignatedArea}
-          onChange={(isDesignatedArea) => onChange({ isDesignatedArea })}
-          idSuffix={`companion-${assetIndex}`}
-        />
-      )}
+      {/* 양도일 2009.3.16.~2015.12.31.의 지정지역 질문(8호 중과 유예 요건)은 컴패니언은 위 토글 안에, 자산 1은 Step4 토글 안에 있다. */}
       {/* 주택 부수토지 컴패니언 — 토글은 꺼져 있어도 한도 초과분이 엔진에서 자동으로 비사업용 토지 카드(`__excess`)가 된다. 같은 유예 질문을 한다. */}
       {asset.assetKind === "land" && !asset.isNonBusinessLand && asset.landNature === "appurtenant" && (
         <NblDesignatedAreaQuestion

@@ -102,9 +102,12 @@ describe("축 B 토지 — 비사업용 정밀판정은 지분마다", () => {
 
   it("N2 둘째 지분만 고시일 7개월 전 취득 · 지목 미입력: ⑧이 첫 카드 지목을 요구한다", () => {
     const issues = v8(form([share("50"), share("50", LATE)]));
+    // 입력칸(자산 1 정밀판정)이 보유 상황 한 곳이라 step 1 · 자산 카드 밖이다(2026-12-18).
+    expect(issues).toHaveLength(1);
+    expect(issues[0].assetIndex).toBeUndefined();
     expect(issues).toEqual([
       expect.objectContaining({
-        assetIndex: 0,
+        step: 1,
         field: "nblLandType",
         message: "자산 1: 자산 2 지분은 취득일·취득원인이 달라 무조건 사업용 의제가 성립하지 않습니다 — 비사업용 토지 정밀판정에 지목을 선택하세요.",
       }),
@@ -113,7 +116,7 @@ describe("축 B 토지 — 비사업용 정밀판정은 지분마다", () => {
 
   it("N2' 지목은 있고 용도지역만 비면 용도지역을 요구한다", () => {
     const issues = v8(form([share("50"), share("50", LATE)], { ...LAND, nblLandType: "other_land" } as Partial<AssetForm>));
-    expect(issues.map((i) => [i.assetIndex, i.field])).toEqual([[0, "nblZoneType"]]);
+    expect(issues.map((i) => [i.step, i.assetIndex, i.field])).toEqual([[1, undefined, "nblZoneType"]]);
   });
 
   it("N3 지목·용도지역 입력: 둘째 지분은 자기 취득일로 의제 불성립 → 일반 판정(첫 지분은 의제 성립)", async () => {
