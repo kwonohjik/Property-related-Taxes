@@ -201,8 +201,8 @@ export function buildMainTaxSteps(ctx: {
       label: bestReduction.label,
       formula: reductionType === "self_cultivation"
         ? (selfCultivationShare
-          ? `취득세 본세 ${acquisitionTax.toLocaleString("ko-KR")} 중 경감대상(${selfCultivationShareText(selfCultivationShare)}) × 50% = ${reductionAmount.toLocaleString("ko-KR")} (${ACQUISITION.SELF_CULTIVATION_REDUCTION})`
-          : `취득세 본세 ${acquisitionTax.toLocaleString("ko-KR")} × 50% = ${reductionAmount.toLocaleString("ko-KR")} (${ACQUISITION.SELF_CULTIVATION_REDUCTION})`)
+          ? `취득세 본세 ${acquisitionTax.toLocaleString("ko-KR")} 중 경감대상(${selfCultivationShareText(selfCultivationShare)}) × 50% = ${reductionAmount.toLocaleString("ko-KR")} (${ACQUISITION.SELF_CULTIVATION_REDUCTION}①)`
+          : `취득세 본세 ${acquisitionTax.toLocaleString("ko-KR")} × 50% = ${reductionAmount.toLocaleString("ko-KR")} (${ACQUISITION.SELF_CULTIVATION_REDUCTION}①)`)
         : bestReduction.formula ?? `취득세 본세 감면 = ${reductionAmount.toLocaleString("ko-KR")}`,
       amount: -reductionAmount,
       legalBasis: bestReduction.legalBasis,
@@ -217,7 +217,10 @@ export function buildMainTaxSteps(ctx: {
         label: "지방교육세 감면",
         formula: reductionSurtax.eligibleEducationTax !== undefined && selfCultivationShare
           ? `지방교육세 ${additional.localEducationTax.toLocaleString("ko-KR")} 중 경감대상(${selfCultivationShareText(selfCultivationShare)}) ${reductionSurtax.eligibleEducationTax.toLocaleString("ko-KR")} × 취득세 감면율 ${Math.floor((reductionSurtax.reductionRate ?? 0) * 100)}% = ${eduCut.toLocaleString("ko-KR")}`
-          : `지방교육세 ${additional.localEducationTax.toLocaleString("ko-KR")} × 취득세 감면율 ${Math.floor((reductionSurtax.reductionRate ?? 0) * 100)}% = ${eduCut.toLocaleString("ko-KR")}`,
+          : reductionSurtax.reductionRate === undefined
+            // 감면율이 하나로 정해지지 않는 감면(§73 초과액 재계산·§74 면제분/과세분) — 감면 전·후 지방교육세 차이로 보인다
+            ? `감면 전 지방교육세 ${additional.localEducationTax.toLocaleString("ko-KR")} − ${reductionType ? ACQUISITION_REDUCTION_NAMES[reductionType] : "감면"} 감면 뒤 남은 지방교육세 ${(additional.localEducationTax - eduCut).toLocaleString("ko-KR")} = ${eduCut.toLocaleString("ko-KR")}`
+            : `지방교육세 ${additional.localEducationTax.toLocaleString("ko-KR")} × 취득세 감면율 ${Math.floor(reductionSurtax.reductionRate * 100)}% = ${eduCut.toLocaleString("ko-KR")}`,
         amount: -eduCut,
         legalBasis: ACQUISITION.LOCAL_EDU_REDUCTION_LINK,
       });

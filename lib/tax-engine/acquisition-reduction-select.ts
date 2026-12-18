@@ -163,7 +163,7 @@ function collectOtherCandidates(
     reductionCandidates.push({
       amount: selfCultivResult.reductionAmount,
       type: "self_cultivation",
-      legalBasis: ACQUISITION.SELF_CULTIVATION_REDUCTION,
+      legalBasis: `${ACQUISITION.SELF_CULTIVATION_REDUCTION}①`,
       label: "자경농지 감면 (50%)",
       reductionRate: ACQUISITION_CONST.SELF_CULTIVATION_REDUCTION_RATE,
       eligibleAreaShare: selfCultivResult.eligibleAreaShare,
