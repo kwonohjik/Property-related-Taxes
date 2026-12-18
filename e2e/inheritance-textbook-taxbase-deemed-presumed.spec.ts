@@ -158,7 +158,7 @@ test.describe("상속세 교재 사례(갑) — 간주·추정상속재산·비�
     await fillAndVerify(page.getByPlaceholder("금액 입력").first(), "50000000");
     await fillAndVerify(page.getByLabel("① 일반 장례비(식대·제수 등) · 500만~1,000만"), "3000000");
     await fillAndVerify(page.getByLabel("② 봉안시설·자연장지 비용"), "6000000");
-    await fillAndVerify(page.getByLabel("공과금 + 채무 합계 (§14①1·2호)"), "100000000");
+    await fillAndVerify(page.getByLabel("공과금 + 채무 합계 (§14①1·3호)"), "100000000");
     await page.getByRole("button", { name: /^다음/ }).click();
 
     // Step3: 사전증여 — ① 배우자(상속인) 2018.8.30. 1억 ② 손자(비상속인) 2017.6.15. 5천만

@@ -24,6 +24,7 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
 import { PRE_1997_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { DebtAllocationInput } from "./DebtAllocationInput";
+import { CollateralDebtNoticeCard } from "./CollateralDebtNoticeCard";
 import {
   Dialog,
   DialogContent,
@@ -273,9 +274,11 @@ export function Step2({ form, set }: { form: FormState; set: FormSet }) {
               hint="한도: 500만원 초과분은 공제 불가. 이용하지 않으면 빈칸 (상증령 §9②2호)"
             />
           </div>
-          <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
+          <div className="border-t border-gray-200 dark:border-gray-700 pt-4 space-y-3">
+            {/* 합계 칸에도 같은 안내 — 없으면 담보채무를 다시 입력해 이중 공제된다(저당 1.5억 → 차감 3.05억) */}
+            <CollateralDebtNoticeCard debts={derivedCollateralDebts} heirs={form.heirs} />
             <CurrencyInput
-              label="공과금 + 채무 합계 (§14①1·2호)"
+              label="공과금 + 채무 합계 (§14①1·3호)"
               value={form.debts}
               onChange={(v) => set({ debts: v })}
               hint="상속개시일 현재 피상속인이 부담해야 할 채무 총액"
