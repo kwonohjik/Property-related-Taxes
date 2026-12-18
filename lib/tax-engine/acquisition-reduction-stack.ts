@@ -5,7 +5,8 @@
  * §180 본문 「감면되는 세액이 큰 것 하나만을 적용한다」, 단서 「제66조제1항, 제73조, 제74조의2제1항, 제92조 및 제92조의2와
  * 다른 지방세 특례 규정이 함께 적용되는 경우에는 해당 특례 규정을 모두 적용하되, 제66조제1항, 제73조, 제74조의2제1항 및
  * 제92조 간에 중복되는 경우에는 그 중 감면되는 세액이 큰 것 하나만을 적용한다」 — 2011.1.1.(당시 §96) 이후 현행 모두 §73은
- * 다른 감면과 함께 적용한다. §73끼리(§66①·§74의2①·§92)의 큰 1건은 이 엔진에 그 감면이 없어 구현하지 않는다.
+ * 다른 감면과 함께 적용한다. §73·§92 사이(§66①·§74의2①은 이 엔진에 없다)는 큰 1건만 1차 감면으로 쓴다
+ * (`acquisition-calamity-primary.ts` — 계획 acquisition-veteran-calamity-29-92 D-5).
  *
  * 순서·계산 방식을 정한 해석례는 찾지 못했다(확인 필요) — §73으로 먼저 면제하고 남은 초과액 세액에만 다른 감면 1건을 건다.
  * 요건·구간 판정은 전체 가액 기준 그대로이고 **감면액만** 남은 세액에 그 감면 규칙을 다시 적용한다
@@ -22,7 +23,7 @@
  * 감면분 농특세는 다른 감면분만(§73분은 영 §4⑦5호 비과세).
  *
  * 1차 감면은 §73 외에 주거환경개선·재개발(§74 — 2022.12.31. 이전 취득 · 종전 §180 단서 「제73조, 제74조 및 제92조의 규정과 다른 규정은
- * 두 개의 감면규정을 모두 적용할 수 있다」)도 받는다 — `PrimaryReduction`으로 일반화(§73 계산은 그대로).
+ * 두 개의 감면규정을 모두 적용할 수 있다」)과 천재지변 피해(§92 — 현행 단서에도 있다)도 받는다 — `PrimaryReduction`으로 일반화(§73 계산은 그대로).
  */
 import { ACQUISITION_REPLACEMENT } from "./legal-codes";
 import { computeReductionSurtax } from "./acquisition-reduction-surtax";
@@ -36,12 +37,15 @@ const won = (n: number) => n.toLocaleString("ko-KR");
 export const STACKED_REDUCTION_WARNING =
   `${ACQUISITION_REPLACEMENT.DUPLICATE_EXCLUSION_180} 단서로 토지수용 대체취득(§73) 면제와 다른 감면을 함께 적용했습니다 — §73 면제를 먼저 적용하고 남은 초과액 세액에 다른 감면 1건을 적용하는 순서·계산 방식은 해석례를 찾지 못했습니다(확인 필요).`;
 
+export const CALAMITY_STACKED_WARNING =
+  `${ACQUISITION_REPLACEMENT.DUPLICATE_EXCLUSION_180} 단서로 천재지변 피해(§92) 면제와 다른 감면을 함께 적용했습니다 — §92 면제를 먼저 적용하고 남은 초과분 세액에 다른 감면 1건을 적용하는 순서·계산 방식은 해석례를 찾지 못했습니다(확인 필요).`;
+
 export const URBAN_REDEV_STACKED_WARNING =
   `${ACQUISITION_REPLACEMENT.DUPLICATE_EXCLUSION_180} 종전 단서로 주거환경개선·재개발(§74) 감면과 다른 감면을 함께 적용했습니다 — §74 감면을 먼저 적용하고 남은 세액에 다른 감면 1건을 적용하는 순서·계산 방식은 해석례를 찾지 못했습니다(확인 필요).`;
 
 /** 먼저 적용하는 감면(1차) — 성립했고 감면액 > 0 */
 export interface PrimaryReduction {
-  type: "replacement" | "urban_redev";
+  type: "replacement" | "urban_redev" | "calamity";
   candidate: ReductionCandidate;
   amount: number;
   /** 1차 감면의 부가세 계산 인자(감면율·초과액 재계산 교육세·6호 등) — 전체 세액 기준 */
@@ -114,6 +118,7 @@ export function applyStackedReduction(a: {
     reductionRate: best.reductionRate,
     eligibleAreaShare: best.eligibleAreaShare,
     fixedDeductionCap: best.fixedDeductionCap,
+    excessSurtax: best.excessSurtax,
     localEducationTax: Math.max(0, args.additional.localEducationTax - repSurtax.localEducationTaxReduction),
     propertyType: args.input.propertyType,
     areaSqm: args.input.areaSqm,

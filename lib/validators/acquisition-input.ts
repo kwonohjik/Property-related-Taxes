@@ -474,6 +474,19 @@ export const acquisitionTaxInputSchema = z.object({
   seominPriorSaleDate: dateStrOrEmpty,
   seominResideIntent: z.boolean().optional(),
 
+  // ─── 국가유공자 대부금(지특법 §29①)·천재지변 피해(§92①⑤) 감면 (계획 acquisition-veteran-calamity-29-92) ───
+  // 필수값 미입력은 엔진이 감면 불성립 + 「…입력 필요」 사유로 처리한다(차단은 화면 ⑧ 몫). 범위 밖 값(기간·연면적·건축물분)은 엔진 불성립 + 사유
+  isVeteranLoanReduction: z.boolean().optional(),
+  veteranLoanAmount: z.number().nonnegative().optional(),
+  veteranLoanReceiptDate: dateStrOrEmpty,
+  isCalamityReduction: z.boolean().optional(),
+  calamityLossDate: dateStrOrEmpty,
+  calamityOldFloorArea: z.number().nonnegative().optional(),
+  calamityNewFloorArea: z.number().nonnegative().optional(),
+  calamityBuildingValue: z.number().nonnegative().optional(),
+  calamityBereavedRelation: z.enum(["parent", "spouse", "child", "other"]).optional(),
+  calamityDeathConfirmed: z.boolean().optional(),
+
   // ─── [P4] 부가세 정밀화 ───
   isRuralRegion: z.boolean().optional(),
   isSmallHouseFirstHome: z.boolean().optional(),

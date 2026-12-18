@@ -8,9 +8,11 @@
  * 적용하고 남은 세액에 다른 감면 1건을 건다(순차 적용 — 판정이 `stackWithOthers`로 알린다).
  * 토지수용 대체취득(§73)은 §180 단서로 다른 특례와 모두 적용한다 — 후보 경쟁에 넣지 않고, §73으로 먼저 면제한 뒤
  * 남은 초과액 세액에 다른 감면 1건을 건다(순차 적용 · `acquisition-reduction-stack.ts`). §73 불성립·환매권(전액 면제)은 종전 그대로다.
+ * 천재지변 피해(§92)도 §180 단서로 다른 감면과 함께 적용 — §73과 같은 1차 감면(§73·§92 간 큰 1건)이다. 국가유공자 대부금(§29①)은 §180 본문 후보(큰 1건)다.
  * 선택 뒤 감면받은 취득세의 부가세(지방교육세 감면·감면분 농특세·6호 농특세 재산정)까지 계산한다.
  */
 import { ACQUISITION, ACQUISITION_AGRI, ACQUISITION_CONST, ACQUISITION_RENTAL, ACQUISITION_REPLACEMENT } from "./legal-codes";
+import { ACQUISITION_VETERAN_CALAMITY } from "./legal-codes";
 import { ACQUISITION_REDUCTION_NAMES } from "./acquisition-reduction-names";
 import { ACQUISITION_URBAN_REDEV } from "./legal-codes";
 import { calcFirstHomeReductionAmount } from "./acquisition-first-home-era";
@@ -26,6 +28,10 @@ import { assessSeominHouseReduction } from "./acquisition-seomin-reduction";
 import type { AgriReductionDetail } from "./types/acquisition-agri.types";
 import type { SeominHouseDetail } from "./types/acquisition-seomin.types";
 import { assessReplacementReduction } from "./acquisition-replacement-reduction";
+import { assessVeteranLoanReduction } from "./acquisition-veteran-loan-reduction";
+import { assessCalamityReduction } from "./acquisition-calamity-reduction";
+import { calamityLostToUrban, lostToCalamity, resolveReplacementVsCalamity, urbanBeatsCalamity } from "./acquisition-calamity-primary";
+import type { CalamityDetail, VeteranLoanDetail } from "./types/acquisition-veteran-calamity.types";
 import type { ReplacementRecalc } from "./acquisition-replacement-reduction";
 import type { PrivateRentalDetail } from "./types/acquisition-rental.types";
 import type { ReplacementDetail } from "./types/acquisition-replacement.types";
@@ -33,6 +39,7 @@ import type { StackedReduction } from "./types/acquisition-replacement.types";
 import { applyStackedReduction } from "./acquisition-reduction-stack";
 import { STACKED_REDUCTION_WARNING } from "./acquisition-reduction-stack";
 import { URBAN_REDEV_STACKED_WARNING } from "./acquisition-reduction-stack";
+import { CALAMITY_STACKED_WARNING } from "./acquisition-reduction-stack";
 import type { PrimaryReduction } from "./acquisition-reduction-stack";
 import { assessUrbanRedevReduction } from "./acquisition-urban-redev-reduction";
 import type { UrbanRedevDetail } from "./types/acquisition-urban-redev.types";
@@ -56,6 +63,8 @@ export interface ReductionCandidate {
   replacementSurtax?: { localEducationTaxReduction: number; ruralSpecialTaxReduction: number; isRepurchase: boolean };
   /** 주거환경개선·재개발 종전 소유자 — 면제분·과세분별로 구한 교육세·6호 감면(감면율 없음) */
   urbanRedevSurtax?: { localEducationTaxReduction: number; ruralSpecialTaxReduction: number };
+  /** 국가유공자 대부금(§29①)·천재지변(§92) — 초과분으로 다시 계산한 교육세·6호 감면(감면율 없음) */
+  excessSurtax?: { localEducationTaxReduction: number; ruralSpecialTaxReduction: number };
 }
 
 export interface ReductionSelection {
@@ -76,6 +85,9 @@ export interface ReductionSelection {
   agriFacilityDetail?: AgriReductionDetail;
   returnFarmerDetail?: AgriReductionDetail;
   seominHouseDetail?: SeominHouseDetail;
+  /** 국가유공자 대부금(§29①)·천재지변 피해(§92) 판정 — 토글을 켠 경우만 */
+  veteranLoanDetail?: VeteranLoanDetail;
+  calamityDetail?: CalamityDetail;
   /** 먼저 적용한 감면(§73 · 종전 §74)과 함께 적용된 다른 감면(§180 단서) — 있으면 위 `reductionAmount`·`reductionSurtax`는 합계 */
   stacked?: StackedSelection;
 }
@@ -128,6 +140,7 @@ function collectOtherCandidates(
 ): {
   candidates: ReductionCandidate[]; warnings: string[]; privateRentalDetail?: PrivateRentalDetail;
   agriFacilityDetail?: AgriReductionDetail; returnFarmerDetail?: AgriReductionDetail; seominHouseDetail?: SeominHouseDetail;
+  veteranLoanDetail?: VeteranLoanDetail;
 } {
   const { input, effectiveInput, taxBase, firstHomeInfo } = args;
   const { acquisitionTax, baseRateTax, selfCultivResult } = ctx;
@@ -224,6 +237,23 @@ function collectOtherCandidates(
   // 후보 7~9: 농업용 시설(§6②) · 귀농인(§6④) · 서민주택(§33②) — 동액이면 기존 감면(§6①·생애최초)이 표시되도록 후보 맨 앞에 둔다(`>=`는 나중 후보가 이긴다 · Q-4)
   const agri = collectAgriSeominCandidates(args, ctx.acquisitionTax);
   warnings.push(...agri.warnings);
+  // 후보 10: 국가유공자 대부금(§29①) — 순차 적용 뒤에는 남은 세액이 상한(감면액 = min(남은 세액, 산출세액 − 초과분 세액))
+  let veteranLoanDetail: VeteranLoanDetail | undefined;
+  if (input.isVeteranLoanReduction) {
+    veteranLoanDetail = assessVeteranLoanReduction({
+      input, propertyType: effectiveInput.propertyType, acquisitionCause: effectiveInput.acquisitionCause, acquisitionDate: args.acquisitionDate,
+      taxBase, acquisitionTax: ctx.acquisitionTax, fullTax: args.acquisitionTax, additional: args.additional, ruralSpecialTax: args.ruralSpecialTax,
+      recalc: args.replacementRecalc, isSurcharged: args.isAnySurcharged,
+    });
+    warnings.push(...veteranLoanDetail.warnings, ...veteranLoanDetail.ineligibleReasons.map((r) => `국가유공자 대부금 감면 불성립 — ${r}`));
+    if (veteranLoanDetail.isEligible) {
+      agri.candidates.push({
+        amount: veteranLoanDetail.amount, type: "veteran_loan", legalBasis: ACQUISITION_VETERAN_CALAMITY.SECTION_29_1, label: "국가유공자 대부금 감면",
+        formula: veteranLoanDetail.formula,
+        excessSurtax: { localEducationTaxReduction: veteranLoanDetail.localEducationTaxReduction, ruralSpecialTaxReduction: veteranLoanDetail.ruralSpecialTaxReduction },
+      });
+    }
+  }
   for (const n of agri.candidates) {
     const same = reductionCandidates.find((c) => c.amount === n.amount && (c.type === "first_home" || c.type === "self_cultivation"));
     if (same) {
@@ -235,6 +265,7 @@ function collectOtherCandidates(
   return {
     candidates: reductionCandidates, warnings, privateRentalDetail,
     agriFacilityDetail: agri.agriFacilityDetail, returnFarmerDetail: agri.returnFarmerDetail, seominHouseDetail: agri.seominHouseDetail,
+    veteranLoanDetail,
   };
 }
 
@@ -315,11 +346,24 @@ function toReplacementCandidate(d: ReplacementDetail): ReductionCandidate {
   };
 }
 
+/** 천재지변 피해(§92) 1차 감면 후보 */
+function toCalamityCandidate(d: CalamityDetail): ReductionCandidate {
+  return {
+    amount: d.amount,
+    type: "calamity",
+    legalBasis: d.path === "bereaved" ? ACQUISITION_VETERAN_CALAMITY.SECTION_92_5 : ACQUISITION_VETERAN_CALAMITY.SECTION_92_1,
+    label: "천재지변 피해 감면",
+    formula: d.formula,
+    excessSurtax: { localEducationTaxReduction: d.localEducationTaxReduction, ruralSpecialTaxReduction: d.ruralSpecialTaxReduction },
+  };
+}
+
 /** 선택된 감면이 §6②·§6④·§33②면 그 판정의 근거 조문 */
 function agriLegalBasis(
   type: AcquisitionReductionType | StackedReduction["type"] | undefined,
-  d: { agriFacilityDetail?: AgriReductionDetail; returnFarmerDetail?: AgriReductionDetail; seominHouseDetail?: SeominHouseDetail },
+  d: { agriFacilityDetail?: AgriReductionDetail; returnFarmerDetail?: AgriReductionDetail; seominHouseDetail?: SeominHouseDetail; veteranLoanDetail?: VeteranLoanDetail },
 ): string[] {
+  if (type === "veteran_loan") return d.veteranLoanDetail?.legalBasis ?? [];
   if (type === "agri_facility") return d.agriFacilityDetail?.legalBasis ?? [];
   if (type === "return_farmer") return d.returnFarmerDetail?.legalBasis ?? [];
   if (type === "seomin_house") return d.seominHouseDetail?.legalBasis ?? [];
@@ -348,6 +392,17 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
       isSurcharged: args.isAnySurcharged,
     });
   }
+  // 천재지변 피해(지특법 §92) 판정 — §73과 같이 §180 단서로 다른 감면과 함께 적용 · §73·§92 간에는 큰 1건
+  let calamityDetail: CalamityDetail | undefined;
+  if (input.isCalamityReduction) {
+    calamityDetail = assessCalamityReduction({
+      input, propertyType: effectiveInput.propertyType, acquisitionCause: effectiveInput.acquisitionCause, acquisitionDate: args.acquisitionDate,
+      taxBase, acquisitionTax, additional, ruralSpecialTax, recalc: args.replacementRecalc, isSurcharged: args.isAnySurcharged,
+    });
+    const arb = resolveReplacementVsCalamity(replacementDetail, calamityDetail);
+    replacementDetail = arb.replacement;
+    calamityDetail = arb.calamity;
+  }
   // 순차 적용 대상 — 대체취득(§73①)이 성립해 초과액에 부과가 남는 경우. 환매권(§73③ 전액 면제)·불성립·감면액 0은 종전 그대로
   const replacementRemaining =
     replacementDetail?.isEligible && replacementDetail.path === "replacement" && replacementDetail.amount > 0
@@ -371,20 +426,31 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
     replacementEligible: replacementDetail?.isEligible === true,
     inStack,
   });
+  let calamityRemaining =
+    calamityDetail?.isEligible && calamityDetail.amount > 0 ? Math.max(0, acquisitionTax - calamityDetail.amount) : undefined;
   const stackedBaseOf = (remaining: number) => safeMultiplyThenDivide(args.baseRateTax, remaining, acquisitionTax);
   let urbanDetail: UrbanRedevDetail | undefined;
   let urbanPrimaryRemaining: number | undefined;
   if (input.isUrbanRedevReduction) {
-    urbanDetail = replacementRemaining === undefined
-      ? assessUrban(acquisitionTax, args.baseRateTax, false)
-      : assessUrban(replacementRemaining, stackedBaseOf(replacementRemaining), true);
+    // 종전 §180 단서 — §74(2022.12.31. 이전 취득 등)와 §92가 함께 성립하면 큰 1건(§73은 §74 판정이 따로 막는다)
+    const probe = calamityRemaining !== undefined ? assessUrban(acquisitionTax, args.baseRateTax, false) : undefined;
+    const clash = probe !== undefined && calamityDetail !== undefined && probe.isEligible && probe.stackWithOthers && probe.amount > 0;
+    if (clash && urbanBeatsCalamity(probe, calamityDetail!)) {
+      calamityDetail = calamityLostToUrban(calamityDetail!, probe.amount);
+      calamityRemaining = undefined;
+    }
+    urbanDetail = clash && calamityRemaining !== undefined
+      ? lostToCalamity(probe!, calamityDetail!.amount)
+      : replacementRemaining === undefined && (calamityRemaining === undefined || clash)
+        ? (probe ?? assessUrban(acquisitionTax, args.baseRateTax, false))
+        : assessUrban((replacementRemaining ?? calamityRemaining)!, stackedBaseOf((replacementRemaining ?? calamityRemaining)!), true);
     warnings.push(...urbanDetail.warnings, ...urbanDetail.ineligibleReasons.map((r) => `주거환경개선·재개발 감면 불성립 — ${r}`));
     // §180 종전 단서 — 2022.12.31. 이전 취득 등은 §74 감면을 먼저 적용하고 남은 세액에 다른 감면 1건(§73과 같은 순차 적용)
-    if (replacementRemaining === undefined && urbanDetail.isEligible && urbanDetail.stackWithOthers && urbanDetail.amount > 0) {
+    if (replacementRemaining === undefined && calamityRemaining === undefined && urbanDetail.isEligible && urbanDetail.stackWithOthers && urbanDetail.amount > 0) {
       urbanPrimaryRemaining = Math.max(0, acquisitionTax - urbanDetail.amount);
     }
   }
-  const stackRemaining = replacementRemaining ?? urbanPrimaryRemaining;
+  const stackRemaining = replacementRemaining ?? calamityRemaining ?? urbanPrimaryRemaining;
 
   // 남은 세액 기준 산출세액 — 출산·양육 §11① 세율분·민간임대 §177의2 85% 대상(중과분 제외)은 같은 비율로 줄인다(확인 필요)
   const stackedBaseRateTax = stackRemaining === undefined ? args.baseRateTax : stackedBaseOf(stackRemaining);
@@ -396,6 +462,9 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
           urbanRedevDetail: urbanPrimaryRemaining === undefined ? urbanDetail : undefined },
   );
   warnings.push(...others.warnings);
+  if (calamityDetail) {
+    warnings.push(...calamityDetail.warnings, ...calamityDetail.ineligibleReasons.map((r) => `천재지변 피해 감면 불성립 — ${r}`));
+  }
   if (replacementDetail) {
     warnings.push(...replacementDetail.warnings, ...replacementDetail.ineligibleReasons.map((r) => `토지수용 대체취득 감면 불성립 — ${r}`));
   }
@@ -409,6 +478,14 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
       surtaxArgs: { replacementSurtax: cand.replacementSurtax },
       remainingRuralBase: args.replacementRecalc(replacementDetail.excess ?? 0).additional.ruralSpecialTaxBase,
       stackedWarning: STACKED_REDUCTION_WARNING, partLabel: "대체취득 면제분", note: "§73 면제 뒤 남은 초과액 세액에 적용",
+    };
+  } else if (calamityDetail && calamityRemaining !== undefined) {
+    const cand = toCalamityCandidate(calamityDetail);
+    primary = {
+      type: "calamity", candidate: cand, amount: calamityDetail.amount,
+      surtaxArgs: { excessSurtax: cand.excessSurtax, ruralSpecialTax },
+      remainingRuralBase: args.replacementRecalc(calamityDetail.excess ?? 0).additional.ruralSpecialTaxBase,
+      stackedWarning: CALAMITY_STACKED_WARNING, partLabel: "천재지변 면제분", note: "§92 면제 뒤 남은 초과분 세액에 적용",
     };
   } else if (urbanDetail && urbanPrimaryRemaining !== undefined) {
     const cand = toUrbanRedevCandidate(urbanDetail);
@@ -436,6 +513,7 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
     if (stacked.stacked?.reduction.type === "private_rental" && others.privateRentalDetail) legalBasis.push(...others.privateRentalDetail.legalBasis);
     legalBasis.push(...agriLegalBasis(stacked.stacked?.reduction.type, others));
     if (replacementDetail && primary.type === "replacement") legalBasis.push(...replacementDetail.legalBasis);
+    if (calamityDetail && primary.type === "calamity") legalBasis.push(...calamityDetail.legalBasis);
     if (urbanDetail && primary.type === "urban_redev") legalBasis.push(...urbanDetail.legalBasis);
     return {
       reductionAmount: stacked.reductionAmount,
@@ -451,6 +529,8 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
       agriFacilityDetail: others.agriFacilityDetail,
       returnFarmerDetail: others.returnFarmerDetail,
       seominHouseDetail: others.seominHouseDetail,
+      veteranLoanDetail: others.veteranLoanDetail,
+      calamityDetail,
       stacked: stacked.stacked,
     };
   }
@@ -477,6 +557,7 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
     fixedDeductionCap: bestReduction.fixedDeductionCap,
     replacementSurtax: bestReduction.replacementSurtax,
     urbanRedevSurtax: bestReduction.urbanRedevSurtax,
+    excessSurtax: bestReduction.excessSurtax,
     localEducationTax: additional.localEducationTax,
     propertyType: input.propertyType,
     areaSqm: input.areaSqm,
@@ -503,5 +584,6 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
   return {
     reductionAmount, reductionType, bestReduction, reductionSurtax, totalTaxAfterReduction, warnings, legalBasis, privateRentalDetail, replacementDetail, urbanRedevDetail: urbanDetail,
     agriFacilityDetail: others.agriFacilityDetail, returnFarmerDetail: others.returnFarmerDetail, seominHouseDetail: others.seominHouseDetail,
+    veteranLoanDetail: others.veteranLoanDetail, calamityDetail,
   };
 }

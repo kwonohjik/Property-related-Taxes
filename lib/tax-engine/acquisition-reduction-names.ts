@@ -12,4 +12,6 @@ export const ACQUISITION_REDUCTION_NAMES: Record<AcquisitionReductionType, strin
   agri_facility: "농업용 시설",
   return_farmer: "귀농인",
   seomin_house: "서민주택",
+  veteran_loan: "국가유공자 대부금",
+  calamity: "천재지변 피해",
 };

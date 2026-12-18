@@ -60,7 +60,7 @@ export function assessUrbanRedevReduction(args: UrbanRedevArgs): UrbanRedevDetai
   if (regime.needsPlanDate && !input.urbanRedevPlanApprovalDate) reasons.push("사업시행계획 인가일을 입력해야 합니다(2020.1.1. 전 인가 사업은 종전 규정 적용).");
   if (regime.needsMgmtDate && !input.urbanRedevMgmtPlanDate) reasons.push("취득일 2023.1.1. 이후 재개발 소유자는 관리처분계획 인가일을 입력해야 합니다(2023.1.1. 전 인가는 종전 규정 적용).");
   if (reasons.length > 0) return fail();
-  // 종전 §180 단서 「제73조, 제74조 및 제92조 간에 중복되는 경우에는 그 중 감면율이 높은 것 하나만」 — §73(면제+초과액)과 §74(율)의 비교 방식은 해석례가 없다
+  // 종전 §180 단서 「제73조, 제74조 및 제92조 간에 중복되는 경우에는 그 중 감면율이 높은 것 하나만」 — §73(면제+초과액)과 §74(율)의 비교 방식은 해석례가 없다. §74와 §92의 큰 1건은 `acquisition-reduction-select.ts`가 감면액으로 비교한다(`acquisition-calamity-primary.ts`)
   if (regime.stackWithOthers && args.replacementEligible) {
     legalBasis.push(ACQUISITION_REPLACEMENT.DUPLICATE_EXCLUSION_180);
     reasons.push("이 취득에는 종전 §180 단서가 적용되어 토지수용 대체취득(§73)과 주거환경개선·재개발(§74)이 겹치면 그 중 감면율이 높은 것 하나만 적용하는데, 두 감면의 비교 방식은 해석례를 찾지 못했습니다(확인 필요). 둘 중 하나만 켜고 계산하세요.");

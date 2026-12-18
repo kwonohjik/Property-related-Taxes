@@ -12,6 +12,7 @@
  */
 import { ACQUISITION, ACQUISITION_AGRI, ACQUISITION_CONST, ACQUISITION_RENTAL, ACQUISITION_REPLACEMENT } from "./legal-codes";
 import { ACQUISITION_URBAN_REDEV } from "./legal-codes";
+import { ACQUISITION_VETERAN_CALAMITY } from "./legal-codes";
 import { applyRate } from "./tax-utils";
 import { safeMultiplyThenDivide } from "./tax-utils";
 import { isNationalHousingScale } from "./acquisition-tax-rate";
@@ -60,6 +61,8 @@ export function computeReductionSurtax(args: {
   replacementSurtax?: { localEducationTaxReduction: number; ruralSpecialTaxReduction: number; isRepurchase: boolean };
   /** 주거환경개선·재개발(§74) 종전 소유자 면제분·과세분 — 감면율이 둘로 갈려 판정이 면제분·과세분별로 구한 교육세·6호 감면. 감면분 농특세는 비과세 */
   urbanRedevSurtax?: { localEducationTaxReduction: number; ruralSpecialTaxReduction: number };
+  /** 국가유공자 대부금(§29①)·천재지변(§92) — 후보가 초과분 재계산으로 구한 교육세·6호 감면(감면율 없음). 감면분 농특세는 비과세 */
+  excessSurtax?: { localEducationTaxReduction: number; ruralSpecialTaxReduction: number };
 }): ReductionSurtaxResult {
   const none: ReductionSurtaxResult = {
     localEducationTaxReduction: 0, ruralSpecialTaxOnReduction: 0, ruralSpecialTaxReduction: 0, warnings: [], legalBasis: [],
@@ -76,6 +79,19 @@ export function computeReductionSurtax(args: {
     return {
       localEducationTaxReduction: r.localEducationTaxReduction, ruralSpecialTaxOnReduction: 0,
       ruralSpecialTaxReduction: r.ruralSpecialTaxReduction, warnings, legalBasis,
+    };
+  }
+
+  // 국가유공자 대부금(§29① · 농특세령 §4⑦5호)·천재지변(§92 · 농특세령 §4④) — 초과분으로 다시 계산한 교육세·6호 차이(순차 적용이면 남은 세액으로 상한)
+  if ((args.reductionType === "veteran_loan" || args.reductionType === "calamity") && args.excessSurtax) {
+    legalBasis.push(args.reductionType === "veteran_loan"
+      ? ACQUISITION_VETERAN_CALAMITY.RURAL_EXEMPT_DECREE_4_7_5
+      : ACQUISITION_VETERAN_CALAMITY.RURAL_EXEMPT_DECREE_4_4);
+    return {
+      localEducationTaxReduction: Math.min(args.localEducationTax, args.excessSurtax.localEducationTaxReduction),
+      ruralSpecialTaxOnReduction: 0,
+      ruralSpecialTaxReduction: Math.min(args.ruralSpecialTax ?? 0, args.excessSurtax.ruralSpecialTaxReduction),
+      warnings, legalBasis,
     };
   }
 
