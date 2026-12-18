@@ -2,7 +2,7 @@
  * react-pdf 섹션 — 주거환경개선·재개발 취득세 감면 상세 (지특법 §74④⑤ · §177의2)
  * 화면 결과 카드(`UrbanRedevReductionDetailCard`)와 같은 정보 — 적용 규정 경로 · 면제분/과세분 · 최소납부 85% ·
  * 불성립 사유 · 확인 필요 경고 · 근거 조문. 엔진 `urbanRedevDetail` 문장을 그대로 싣는다(근거 조문 중복은 엔진이 이미 제거).
- * (§73 대체취득·민간임대 감면 상세는 이 PDF 범위 밖)
+ * 다른 감면 상세는 `acquisition-reduction-details-section.tsx`가 이 섹션과 함께 화면 순서대로 싣는다.
  */
 import { Text, View } from "@react-pdf/renderer";
 import { type R, C, s, fmt, num, str, bool, isRecord } from "../ResultPdfPrimitives";

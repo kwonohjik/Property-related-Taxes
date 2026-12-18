@@ -8,7 +8,7 @@ function formatKRW(amount: number): string {
 export function SelfCultivationDetailCard({ detail }: { detail: NonNullable<AcquisitionTaxResult["selfCultivationReductionDetail"]> }) {
   return (
     <div className="rounded-lg border border-violet-200 bg-violet-50/30 p-3 text-sm dark:bg-violet-950/40">
-      <p className="font-semibold text-violet-800 mb-1 dark:text-violet-200">자경농지 감면 (지특법 §6)</p>
+      <p className="font-semibold text-violet-800 mb-1 dark:text-violet-200">자경농지 감면 (지특법 §6①)</p>
       <div className="space-y-1 text-muted-foreground text-xs">
         {detail.isEligible ? (
           <p>감면액: {formatKRW(detail.reductionAmount)} (50% 감면)</p>
