@@ -29,24 +29,10 @@
  */
 import * as fs from "node:fs";
 import * as path from "node:path";
-import * as zlib from "node:zlib";
+import { readSingleZipEntry } from "./build-bjdong-legacy-map-helpers";
 
 const SOURCE_URL = "https://www.code.go.kr/etc/codeFullDown.do?codeseId=00002";
 const OUT_PATH = path.join(process.cwd(), "lib/geo/abolished-sigungu-codes.json");
-
-/** ZIP(단일 엔트리, deflate) 최소 파서 — 의존성 추가를 피한다. */
-function readSingleZipEntry(buf: Buffer): Buffer {
-  const sig = buf.readUInt32LE(0);
-  if (sig !== 0x04034b50) throw new Error(`ZIP 로컬 헤더가 아니다: 0x${sig.toString(16)}`);
-  const method = buf.readUInt16LE(8);
-  const nameLen = buf.readUInt16LE(26);
-  const extraLen = buf.readUInt16LE(28);
-  const start = 30 + nameLen + extraLen;
-  const body = buf.subarray(start);
-  if (method === 0) return body;
-  if (method === 8) return zlib.inflateRawSync(body);
-  throw new Error(`지원하지 않는 압축 방식: ${method}`);
-}
 
 async function main() {
   const res = await fetch(SOURCE_URL, {
