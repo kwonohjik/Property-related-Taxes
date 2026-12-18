@@ -372,17 +372,19 @@ export function familyBusinessYearsHint(giftDate: string | undefined): string {
 export function specialStreamFormulaLabel(
   type: SpecialTreatmentKind | undefined,
   giftDate: string | undefined,
-  echo: { eligibleValue?: number; priorTaxPaid?: number },
+  echo: { eligibleValue?: number; priorTaxPaid?: number; appraisalFee?: number },
 ): string | null {
   const d = isoOrNull(giftDate);
   if (!d || !type || echo.eligibleValue === undefined) return null;
   const prior = (echo.priorTaxPaid ?? 0) > 0 ? " − 종전 특례 기납부세액 (0 미만이면 0)" : "";
+  // 특례가 맡은 감정평가수수료(엔진 echo `specialStreamAppraisalFee`) — 별지 제10호의2서식 ㉕ = ㉑ − ㉒ − ㉓ − ㉔
+  const fee = (echo.appraisalFee ?? 0) > 0 ? " − 감정평가수수료" : "";
   if (type === "startup") {
     const era = startupFundEraAt(d);
-    return `(창업자금 한도 안 과세가액 − 공제 ${eok(era.deduction)}) × ${era.rate * 100}%${prior}`;
+    return `(창업자금 한도 안 과세가액 − 공제 ${eok(era.deduction)}${fee}) × ${era.rate * 100}%${prior}`;
   }
   const era = familyBusinessEraAt(d);
-  const base = `(가업승계 한도 안 과세가액 − 공제 ${eok(era.deduction)}) × ${era.lowRate * 100}%`;
+  const base = `(가업승계 한도 안 과세가액 − 공제 ${eok(era.deduction)}${fee}) × ${era.lowRate * 100}%`;
   return era.highRateThreshold !== undefined && era.highRate !== undefined
     ? `${base}, 과세표준 ${eok(era.highRateThreshold)} 초과분은 ${era.highRate * 100}%${prior}`
     : `${base}${prior}`;

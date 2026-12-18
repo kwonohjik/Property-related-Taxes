@@ -247,6 +247,13 @@ export interface GiftTaxResult extends TaxResultMeta {
   specialStreamPriorTaxPaid?: number;
 
   /**
+   * 특례 과세표준에서 뺀 감정평가수수료(상증법 §55① — 조특법 §30의5⑬·§30의6⑤, 별지 제10호의2서식 ㉔).
+   * 수수료를 쓸 수 있는 쪽이 특례분뿐일 때만 특례가 맡는다(사용자 결정 2026-12-18). 0이면 undefined.
+   * `appraisalFeeDeduction`(별지 제10호 ㉝ — 일반분)에는 들어가지 않는다.
+   */
+  specialStreamAppraisalFee?: number;
+
+  /**
    * 특례 스트림 §47① 인수 채무 (한도 차감 적용분 = min(특례 자산 채무, 특례 자산가액)).
    *
    * 별지 ㉒ debtAssumed는 일반 스트림 채무만 담으므로(besshi10·결과뷰 요약 = 일반 스트림 컨텍스트),

@@ -41,6 +41,7 @@ export function GiftTwoStreamDetailSection({ result, giftDate }: { result: GiftT
   const specialTaxLabel = specialStreamFormulaLabel(result.specialTreatmentType, giftDate, {
     eligibleValue: result.specialStreamEligibleValue,
     priorTaxPaid: result.specialStreamPriorTaxPaid,
+    appraisalFee: result.specialStreamAppraisalFee,
   });
   return (
     <div className="space-y-2">
@@ -143,6 +144,15 @@ export function GiftTwoStreamDetailSection({ result, giftDate }: { result: GiftT
                 value={formatKRW(result.specialStreamEligibleValue)}
               />
             )}
+          {/* 특례가 맡은 감정평가수수료 — 상증법 §55①(조특법 §30의5⑬·§30의6⑤), 별지 제10호의2서식 ㉔ */}
+          {(result.specialStreamAppraisalFee ?? 0) > 0 && (
+            <Row
+              label="특례분 감정평가수수료 (상증법 §55① · 별지 제10호의2서식 ㉔)"
+              value={`- ${formatKRW(result.specialStreamAppraisalFee ?? 0)}`}
+              sub
+              deduction
+            />
+          )}
           {(result.specialStreamPriorTaxPaid ?? 0) > 0 && (
             <Row
               label="종전 특례 기납부세액 차감 (기간 무관 합산분)"
