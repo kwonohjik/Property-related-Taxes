@@ -203,7 +203,7 @@ describe("D1-13 영 §168② 행은 종목 순서와 무관", () => {
       const { row } = rowsOf([...order]);
       expect(row("24-1.")).toBeDefined();
       expect(row("24-2.")).toBeDefined();
-      expect(row("25.")!.label).toContain("영 §168② 차감 후");
+      expect(row("25.")!.labelNote).toContain("영 §168② 차감 후"); // 신고서 항목명은 「항목명 (서식 칸)」만 — 산정 근거는 `labelNote`(결과 「신고서 항목 주석」)로 옮겼다(2026-12-18 Q-2)
     });
     // view-stock-02(엔진) 수정 후 — 24-1 + 24-2 (+ 24-3) = 25가 합계 열·종목 열 모두에서 성립한다.
     it(`${name}: 24-1 + 24-2 = 25 (합계 열·종목 열)`, () => {
@@ -236,17 +236,17 @@ describe("D1-06 신고기한 — 기타자산 주식은 §105①1호", () => {
     const r = calculateStockTransferTax(blkInput());
     const rows = buildRows(r, deriveColumns(r).columns);
     const r32 = rows.find((x) => x.label.startsWith("32."))!;
-    expect(r32.label).toContain("§105①1호");
+    expect(r32.labelNote).toContain("§105①1호");
     expect(r32.values.total).toContain("달의 말일 + 2개월");
   });
   it("과점주주 + 코스닥 대주주 합산 → 종목별(1호·2호)", () => {
     const { row } = rowsOf([blkInput(), lstInput]);
-    expect(row("32.")!.label).toContain("§105①1호·2호");
+    expect(row("32.")!.labelNote).toContain("§105①1호·2호");
   });
   it("코스피 대주주 단건 → 종전 §105①2호", () => {
     const r = calculateStockTransferTax(A);
     const rows = buildRows(r, deriveColumns(r).columns);
-    expect(rows.find((x) => x.label.startsWith("32."))!.label).toContain("§105①2호");
+    expect(rows.find((x) => x.label.startsWith("32."))!.labelNote).toContain("§105①2호");
   });
   it("가산세 카드 안내도 §105①1호", () => {
     const r = calculateStockTransferTax(blkInput({ isElectronicFiling: true }));

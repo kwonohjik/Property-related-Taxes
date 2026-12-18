@@ -73,7 +73,7 @@ test("매매사례가액 — 양도 사례 카드는 없고, 취득 기준시가
   // 신고서 행으로 단언한다 — 필요경비(14)·개산공제(17)·양도소득금액(19)
   await expect(page.getByRole("row", { name: /14\. 필요경비 합계.*1,000,000/ }).first()).toBeVisible({ timeout: 60_000 });
   await expect(
-    page.getByRole("row", { name: /17\. 개산공제 §163⑥4 \(취득기준시가 × 1%\).*1,000,000/ }).first(),
+    page.getByRole("row", { name: /17\. 개산공제.*1,000,000/ }).first(),
   ).toBeVisible();
   // 양도소득금액 = 500,000,000 − 400,000,000 − 1,000,000 (필요경비 0원이면 100,000,000)
   await expect(page.getByRole("row", { name: /19\. 양도소득금액.*99,000,000/ }).first()).toBeVisible();

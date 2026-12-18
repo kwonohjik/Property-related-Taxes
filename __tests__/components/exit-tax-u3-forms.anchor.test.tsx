@@ -19,6 +19,7 @@ vi.mock("@/components/calc/results/useStockFilingHeaderMeta", () => ({
 }));
 
 import { ExitTaxFilingFormSection } from "@/components/calc/results/ExitTaxFilingFormSection";
+import { exitFilingAnnotationLines } from "@/components/calc/results/ExitTaxFilingFormSection";
 import { ExitTaxHoldingReportSection } from "@/components/calc/results/ExitTaxHoldingReportSection";
 
 afterEach(cleanup);
@@ -96,9 +97,11 @@ describe("BT 별지 제84호 — 세율구분별 열 표(구분 ≥2)", () => {
     expect(screen.queryByTestId("row-12-foreign-tax-credit")).toBeNull(); // 값 없는 공제 행은 만들지 않는다
   });
 
+  // 신고서 표 아래 주석은 결과 카드 「신고서 항목 주석」으로 옮겼다(2026-12-18 — 신고서 양식은 항목명·금액만)
   it("BT-6 F1 — 2호 포함이면 지방소득세 주석이 표 직독 주값 + 참고값 + 확인 필요", () => {
     render(<ExitTaxFilingFormSection result={result} departureDate="2027-01-01" />);
-    const note = txt("exit-local-tax-note")!;
+    expect(screen.queryByTestId("exit-local-tax-note")).toBeNull();
+    const note = exitFilingAnnotationLines({ result, departureDate: "2027-01-01" }).find((l) => l.startsWith("지방소득세:"))!;
     expect(note).toContain("29,937,500");
     expect(note).toContain("26,837,500");
     expect(note).toContain("확인 필요");
@@ -114,19 +117,19 @@ describe("LT F1 — 25행 표(구분 1개) 지방소득세 주석", () => {
   it("LT-1 2호 단일 구분 → 표 직독 주석 + 참고값 + 확인 필요", () => {
     const r = calculateExitTax(base([f1]));
     expect(r.bucketDetails).toHaveLength(1);
-    render(<ExitTaxFilingFormSection result={r} departureDate="2027-01-01" />);
-    const note = txt("exit-local-tax-note")!;
+    const lines = exitFilingAnnotationLines({ result: r, departureDate: "2027-01-01" });
+    const note = lines.find((l) => l.startsWith("지방소득세:"))!;
     expect(note).toContain("21,437,500");
     expect(note).toContain("18,350,000");
     expect(note).toContain("확인 필요");
-    expect(screen.queryByText(/지방소득세: 산출세액 × 10%, 10원 미만 절사/)).toBeNull();
+    expect(lines.join("\n")).not.toContain("산출세액 × 10%, 10원 절사");
   });
 
   it("LT-2 1호만(2026 경로와 같은 구조) → 종전 주석 그대로, 2호 주석 없음", () => {
     const r = calculateExitTax(base([h1], { departureDate: utc(2026, 6, 1) }));
-    render(<ExitTaxFilingFormSection result={r} departureDate="2026-06-01" />);
-    expect(screen.getByText("* 지방소득세: 산출세액 × 10%, 10원 미만 절사 (지방세법 §103의3).")).toBeTruthy();
-    expect(screen.queryByTestId("exit-local-tax-note")).toBeNull();
+    const lines = exitFilingAnnotationLines({ result: r, departureDate: "2026-06-01" });
+    expect(lines).toContain("30. 지방소득세 — 지방세법 §103의3 — 산출세액 × 10%, 10원 절사");
+    expect(lines.some((l) => l.startsWith("지방소득세:"))).toBe(false);
   });
 });
 

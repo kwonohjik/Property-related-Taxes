@@ -421,12 +421,13 @@ describe("PU-9: 신고서 11행 라벨", () => {
   const label11 = (f: StockTransferFormData) => {
     const r = runFullStack(f);
     const { columns } = deriveColumns(r);
-    return buildRows(r, columns).find((x) => x.label.startsWith("11."))!.label;
+    const row = buildRows(r, columns).find((x) => x.label.startsWith("11."))!;
+    return `${row.label} | ${row.labelNote ?? ""}`; // 신고서 항목명은 「항목명 (서식 칸)」만 — 산정 근거는 `labelNote`(결과 「신고서 항목 주석」)로 옮겼다(2026-12-18 Q-2)
   };
   it("① 비교가 켜지면 «많은 것 — 매수 건별 ①·② 채택은 결과 카드»", () => {
-    expect(label11(splitForm())).toBe("11. 취득가액 (영 §176의2④ 많은 것 — 매수 건별 ①·② 채택은 결과 카드)");
+    expect(label11(splitForm())).toBe("11. 취득가액 | 영 §176의2④ 많은 것 — 매수 건별 ①·② 채택은 결과 카드");
   });
   it("① none 이면 ② 만 적용한 라벨", () => {
-    expect(label11(splitForm({ preDeemedLotClause1Mode: "none" }))).toBe("11. 취득가액 (② = 실가 + 생산자물가상승분 · 영 §176의2④2호)");
+    expect(label11(splitForm({ preDeemedLotClause1Mode: "none" }))).toBe("11. 취득가액 (②) | ② = 실가 + 생산자물가상승분 · 영 §176의2④2호");
   });
 });
