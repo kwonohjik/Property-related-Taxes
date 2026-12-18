@@ -47,6 +47,25 @@ export interface CasualtyLossInput {
   isWithinFilingDeadline?: boolean;
 }
 
+/**
+ * 증여세 §54 재해손실공제 입력 — **재산별**(`EstateItem.giftDisasterLoss`). 상증법 §54가 §23을 준용하고
+ * 상증령 §47이 §20을 준용한다(증여재산이 재난으로 멸실·훼손된 경우의 증여세 과세가액 공제).
+ *
+ * 상속 `CasualtyLossInput`과 달리 `isWithinFilingDeadline` override가 없다 — 기한은 증여일(§68① 3개월)에서
+ * 엔진이 판정하고, 재난 발생일은 필수다(없으면 공제 0 + 경고). 합산배제증여재산·이관 법정산식 자산에는 적용하지 않는다
+ * (`giftDisasterLossApplicable`).
+ */
+export interface GiftDisasterLossInput {
+  /** 재난으로 손실된 그 재산의 가액(상증령 §47 → §20②, 증여일 평가 기준) — 원 단위 정수 */
+  lossValue: number;
+  /** 보험금·구상권 등 보상금(별지 제6호서식 ②) — 미입력 0. 공제액 = max(0, 손실가액 − 보상금) */
+  compensatedValue?: number;
+  /** 재난 종류(상증령 §47 → §20① — 신고서·표시용, 산식 무영향) */
+  disasterType?: "fire" | "collapse" | "explosion" | "environmental" | "natural" | "other";
+  /** 재난 발생일 (YYYY-MM-DD) — 증여일 ≤ 발생일 ≤ 신고기한(§68① 3개월). string 비교, Date 직접변환 금지 */
+  disasterDate?: string;
+}
+
 // ============================================================
 // §23의2① 주택부수토지 지역 구분 (G4 Phase 3)
 // ============================================================

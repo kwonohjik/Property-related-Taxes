@@ -55,6 +55,7 @@ export type {
 } from "./inheritance-gift-heir.types";
 export type {
   CasualtyLossInput,
+  GiftDisasterLossInput,
   AncillaryLandRegion,
   InheritanceDeductionInput,
   InheritanceDeductionResult,

@@ -9,10 +9,11 @@
  * Pure function — DB 호출 없음.
  */
 
-import { TAX_CREDIT } from "./legal-codes";
+import { GIFT, TAX_CREDIT } from "./legal-codes";
 import { applyRate } from "./tax-utils";
 import type { CalculationStep, GiftTaxCreditInput } from "./types/inheritance-gift.types";
 import type { AppraisalFeeResult } from "./types/inheritance-gift.types";
+import { capGiftDisasterLossToBalance } from "./deductions/gift-disaster-loss-deduction";
 import type { PriorGift } from "./types/inheritance-prior-gift.types";
 import { familyBusinessEraAt } from "./special-treatment-eras";
 import { familyBusinessLimit } from "./special-treatment-eras";
@@ -40,10 +41,12 @@ export interface SpecialStreamResult {
   aggregatedValue: number;
   /** 한도 안 과세가액 = min(aggregatedValue, 증여일 구간 한도) — 결과 ⑦ 산식 표시용(미적격 0) */
   eligibleValue: number;
-  /** 특례 과세표준 = eligibleValue - 법정공제(5억/10억) - 감정평가수수료(특례가 맡은 몫 — `appraisalFee`) */
+  /** 특례 과세표준 = eligibleValue - 법정공제(5억/10억) - 재해손실공제(`disasterLoss`) - 감정평가수수료(특례가 맡은 몫 — `appraisalFee`) */
   taxBase: number;
   /** 특례 과세표준에서 뺀 감정평가수수료(상증법 §55① — 조특법 §30의5⑬·§30의6⑤). 맡지 않았으면 undefined */
   appraisalFee?: number;
+  /** 특례 과세표준에서 뺀 §54 재해손실공제(별지 제10호의2서식 ㉓ — 한도 안 과세가액·공제 뒤 잔액을 넘지 않게 자른 값). 맡지 않았으면 undefined */
+  disasterLoss?: number;
   /** 특례 산출세액(합산 기준) */
   grossSpecialTax: number;
   /** 기납부 특례세액 합산 (Σ priorSpecialTaxPaid) */
@@ -91,24 +94,56 @@ export interface SpecialStreamOptions {
    * 별지 제10호의2서식 ㉕ = ㉑ − ㉒ − ㉓ − ㉔). 어느 호를 특례가 맡는지는 호출부(`specialStreamAppraisalFeeInput`)가 정한다.
    */
   appraisalFee?: AppraisalFeeResult;
+  /**
+   * 특례 과세표준에서 뺄 §54 재해손실공제 — 특례 자산 몫의 재산별 공제액 합계(상증법 §54 — 조특법 §30의5⑬이 상증법에 따르게 한다,
+   * §30의5①·§30의6① 배제 목록은 §53·§53의2·§56뿐이다). 별지 제10호의2서식 ㉓. 한도 안 과세가액·법정공제 뒤 잔액을 넘으면 자르고,
+   * 감정평가수수료(㉔)보다 먼저 뺀다. 어느 몫을 특례가 맡는지는 호출부(gift-tax-two-stream.ts)가 정한다.
+   */
+  disasterLoss?: number;
 }
 
-/** 특례 과세표준 = max(0, 한도 안 과세가액 − 공제 − 수수료) — 수수료 행은 breakdown에 호별로 싣는다 */
+/**
+ * 특례 과세표준 = max(0, 한도 안 과세가액 − 공제 − 재해손실공제 − 수수료) — 별지 제10호의2서식 ㉕ = ㉑ − ㉒ − ㉓ − ㉔.
+ * 재해손실공제는 (한도 안 과세가액 − 공제) 잔액을 넘지 못하고, 수수료보다 먼저 뺀다. 행은 breakdown에 싣는다(수수료는 호별).
+ * 반환 `disasterLoss`는 실제로 뺀 값.
+ */
 function specialTaxBase(
   eligibleAmount: number,
   deduction: number,
+  disasterLoss: number | undefined,
   fee: AppraisalFeeResult | undefined,
   breakdown: CalculationStep[],
-): number {
+  warnings: string[],
+): { taxBase: number; disasterLoss: number } {
+  // 일반 스트림과 같은 잔액 상한·경고(capGiftDisasterLossToBalance) — 잘리면 결과 「주의 사항」에 알린다
+  const cap = capGiftDisasterLossToBalance(
+    Math.max(0, disasterLoss ?? 0),
+    eligibleAmount - deduction,
+    "특례분",
+    "특례 한도 안 과세가액에서 특례 공제(창업자금 5억·가업승계 10억 등)를 뺀 잔액",
+  );
+  warnings.push(...cap.warnings);
+  const appliedLoss = cap.applied;
+  if (appliedLoss > 0) {
+    breakdown.push({
+      label: "특례분 재해손실공제 ㉓",
+      amount: -appliedLoss,
+      lawRef: GIFT.DISASTER_DEDUCTION,
+      note: "별지 제10호의2서식 ㉕ = ㉑ − ㉒ − ㉓ − ㉔",
+    });
+  }
   const feeTotal = fee?.total ?? 0;
   for (const b of fee?.breakdown ?? []) {
     breakdown.push({ label: `특례분 ${b.label}`, amount: -b.amount, lawRef: b.lawRef });
   }
-  return Math.max(0, eligibleAmount - deduction - feeTotal);
+  return { taxBase: Math.max(0, eligibleAmount - deduction - appliedLoss - feeTotal), disasterLoss: appliedLoss };
 }
 
 /** 맡은 수수료 echo — 0이면 싣지 않는다 */
 const feeEcho = (fee: AppraisalFeeResult | undefined) => ((fee?.total ?? 0) > 0 ? { appraisalFee: fee!.total } : {});
+
+/** 뺀 §54 재해손실공제 echo — 0이면 싣지 않는다 */
+const lossEcho = (disasterLoss: number) => (disasterLoss > 0 ? { disasterLoss } : {});
 
 /**
  * 창업자금 특례 스트림 계산 (§30의5).
@@ -193,13 +228,13 @@ export function calcStartupStream(
     );
   }
 
-  // 특례 과세표준 = 한도 내 금액 - 공제 - 감정평가수수료(특례가 맡은 몫)
+  // 특례 과세표준 = 한도 내 금액 - 공제 - 재해손실공제(§54) - 감정평가수수료(특례가 맡은 몫)
   breakdown.push({
     label: `창업자금 기본 공제 (${eok(era.deduction)}, §30의5①)`,
     amount: -era.deduction,
     lawRef: TAX_CREDIT.STARTUP_FUND,
   });
-  const taxBase = specialTaxBase(eligibleAmount, era.deduction, options.appraisalFee, breakdown);
+  const { taxBase, disasterLoss } = specialTaxBase(eligibleAmount, era.deduction, options.disasterLoss, options.appraisalFee, breakdown, warnings);
   breakdown.push(
     {
       label: "창업자금 특례 과세표준",
@@ -242,6 +277,7 @@ export function calcStartupStream(
     eligibleValue: eligibleAmount,
     taxBase,
     ...feeEcho(options.appraisalFee),
+    ...lossEcho(disasterLoss),
     grossSpecialTax,
     priorSpecialTaxPaid,
     finalTax,
@@ -340,13 +376,13 @@ export function calcFamilyBusinessStream(
     );
   }
 
-  // 특례 과세표준 = 한도 내 금액 - 공제 - 감정평가수수료(특례가 맡은 몫)
+  // 특례 과세표준 = 한도 내 금액 - 공제 - 재해손실공제(§54) - 감정평가수수료(특례가 맡은 몫)
   breakdown.push({
     label: `가업승계 기본 공제 (${eok(era.deduction)}, §30의6①)`,
     amount: -era.deduction,
     lawRef: TAX_CREDIT.FAMILY_BUSINESS,
   });
-  const taxBase = specialTaxBase(eligibleAmount, era.deduction, options.appraisalFee, breakdown);
+  const { taxBase, disasterLoss } = specialTaxBase(eligibleAmount, era.deduction, options.disasterLoss, options.appraisalFee, breakdown, warnings);
   breakdown.push(
     {
       label: "가업승계 특례 과세표준",
@@ -409,6 +445,7 @@ export function calcFamilyBusinessStream(
     eligibleValue: eligibleAmount,
     taxBase,
     ...feeEcho(options.appraisalFee),
+    ...lossEcho(disasterLoss),
     grossSpecialTax,
     priorSpecialTaxPaid,
     finalTax,

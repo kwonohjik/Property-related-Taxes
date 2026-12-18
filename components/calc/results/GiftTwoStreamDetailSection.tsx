@@ -42,6 +42,7 @@ export function GiftTwoStreamDetailSection({ result, giftDate }: { result: GiftT
     eligibleValue: result.specialStreamEligibleValue,
     priorTaxPaid: result.specialStreamPriorTaxPaid,
     appraisalFee: result.specialStreamAppraisalFee,
+    disasterLoss: result.specialStreamDisasterLoss,
   });
   return (
     <div className="space-y-2">
@@ -144,6 +145,15 @@ export function GiftTwoStreamDetailSection({ result, giftDate }: { result: GiftT
                 value={formatKRW(result.specialStreamEligibleValue)}
               />
             )}
+          {/* 특례 자산 몫의 재해손실공제 — 상증법 §54(조특법 §30의5⑬·§30의6⑤가 상증법에 따르게 함), 별지 제10호의2서식 ㉓. 수수료(㉔)보다 먼저 뺀다 */}
+          {(result.specialStreamDisasterLoss ?? 0) > 0 && (
+            <Row
+              label="특례분 재해손실공제 (상증법 §54 · 별지 제10호의2서식 ㉓)"
+              value={`- ${formatKRW(result.specialStreamDisasterLoss ?? 0)}`}
+              sub
+              deduction
+            />
+          )}
           {/* 특례가 맡은 감정평가수수료 — 상증법 §55①(조특법 §30의5⑬·§30의6⑤), 별지 제10호의2서식 ㉔ */}
           {(result.specialStreamAppraisalFee ?? 0) > 0 && (
             <Row

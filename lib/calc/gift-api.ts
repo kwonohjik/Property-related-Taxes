@@ -31,11 +31,34 @@ import { jointLiabilityStatutorilyExempt } from "@/lib/calc/gift-joint-liability
 import { parseSpouseDeductedBefore2003 } from "@/lib/calc/gift-required-inputs";
 import { spouseDeductedBefore2003Required } from "@/lib/calc/gift-required-inputs";
 import { isMarriageBirthEraDate } from "@/lib/tax-engine/deductions/gift-deductions";
+import { giftDisasterLossApplicable } from "@/lib/tax-engine/deductions/gift-disaster-loss-deduction";
+import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 // GiftSubForm re-export — gift-api.ts 공개 계약 (⑬ 지점에서 참조)
 export type { GiftSubFormState as GiftSubForm };
 
 export type { FormState as GiftTaxFormState };
+
+/**
+ * §54 재해손실공제 입력 정리 (④) — 합산배제증여재산·이관 법정산식 자산(`giftDisasterLossApplicable` 아님)과 손실가액이 없는 입력은
+ * 키째 뗀다. 남기는 입력은 빈 보전 가능액(0)·미선택 재난 종류("")·빈 재난일을 싣지 않는다(Zod enum·정규식이 빈 문자열을 거부).
+ * 손실가액은 있는데 재난일이 비면 ⑧·⑫가 막으므로 여기서 채우지 않는다(날짜를 만들어 넣는 fallback 금지).
+ */
+export function normalizeGiftDisasterLoss<T extends Pick<EstateItem, "giftDisasterLoss" | "isAggregationExcludedGift" | "isStatutoryFormulaValue">>(item: T): T {
+  const loss = item.giftDisasterLoss;
+  if (!loss) return item;
+  const { giftDisasterLoss: _dropped, ...rest } = item;
+  if (!giftDisasterLossApplicable(item) || !(loss.lossValue > 0)) return rest as T;
+  return {
+    ...rest,
+    giftDisasterLoss: {
+      lossValue: loss.lossValue,
+      ...(loss.compensatedValue ? { compensatedValue: loss.compensatedValue } : {}),
+      ...(loss.disasterType ? { disasterType: loss.disasterType } : {}),
+      ...(loss.disasterDate ? { disasterDate: loss.disasterDate } : {}),
+    },
+  } as T;
+}
 
 /**
  * buildGiftTaxInput — GiftTaxFormState → GiftTaxInput 순수 변환 함수 (④ 지점).
@@ -77,7 +100,9 @@ export function buildGiftTaxInput(form: FormState): GiftTaxInput {
     .map((i) => injectCbValuationDate(i, form.giftDate || undefined))
     .map((i) => injectTrustBenefitRemainingYears(i, form.giftDate || undefined))
     .map((i) => injectPeriodicRemainingYears(i, form.giftDate || undefined))
-    .map(injectCryptoUnitPriceIfTimeseries);
+    .map(injectCryptoUnitPriceIfTimeseries)
+    // §54 재해손실공제 — 적용 대상이 아닌 재산·빈 입력은 싣지 않는다(3중 패턴: UI는 칸을 숨기고 ⑧은 대상만 검사)
+    .map(normalizeGiftDisasterLoss);
 
   // ⑧(`gift-tax-form-validate.ts` 「증여자를 선택하세요.」)이 미선택("")을 차단하므로
   //   ④ 도달 시 항상 선택돼 있다(anchor PF-S39-DONOR-BLOCK-SINGLE·ALLOC).

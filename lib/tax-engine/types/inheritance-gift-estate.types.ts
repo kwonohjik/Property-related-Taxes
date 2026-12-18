@@ -7,6 +7,7 @@
 
 import type { CalculationStep } from "./inheritance-gift-common.types";
 import type { HeirAllocation } from "./inheritance-gift-heir.types";
+import type { GiftDisasterLossInput } from "./inheritance-gift-deduction.types";
 import type {
   ListedStockClass,
   ListedCompanySize,
@@ -883,6 +884,14 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
    * §47③ 배우자·직계존비속: UI에서 안내 문구 표시, 차단 안 함.
    */
   assumedDebtForGift?: number;
+
+  /**
+   * §54 재해손실공제 (증여 전용) — 이 재산이 증여 후 신고기한 안에 재난으로 멸실·훼손된 경우.
+   * 과세표준 단계에서 §53·§53의2 공제 뒤·감정평가수수료 앞에 뺀다(별지 제10호 ㉛ · 제10호의2 ㉓).
+   * 합산배제증여재산(`isAggregationExcludedGift`)·이관 법정산식 자산(`isStatutoryFormulaValue`)에는 적용하지 않는다
+   * — 입력돼도 엔진이 무시하고 경고한다(`giftDisasterLossApplicable`).
+   */
+  giftDisasterLoss?: GiftDisasterLossInput;
 
   /**
    * §47③ 부담부증여 채무 인수 객관적 입증 여부 토글 (배우자·직계존비속 한정).

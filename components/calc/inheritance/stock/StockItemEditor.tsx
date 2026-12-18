@@ -22,6 +22,7 @@ import { KiwoomValuationResultCard } from "@/components/calc/inheritance/listed-
 import { useKiwoomValuationFetch } from "@/components/calc/inheritance/listed-stock/useKiwoomValuationFetch";
 import { EstateCommonAttributesSection } from "@/components/calc/inheritance/EstateCommonAttributesSection";
 import { StockBurdenedDebtSection } from "@/components/calc/gift/StockBurdenedDebtSection";
+import { GiftDisasterLossSection } from "@/components/calc/gift/GiftDisasterLossSection";
 import { ListedStockBesshiAttributesSection } from "@/components/calc/inheritance/listed-stock/ListedStockBesshiAttributesSection";
 import { ListedStockTradingRestrictionSection } from "@/components/calc/inheritance/listed-stock/ListedStockTradingRestrictionSection";
 import { ListedStockSecurityInfoSection } from "@/components/calc/inheritance/listed-stock/ListedStockSecurityInfoSection";
@@ -302,6 +303,9 @@ function ListedStockEditor({
       {/* §47① 부담부증여 채무인수 (증여 모드 전용) — 평가 입력 뒤 = 계산 로직 순서 */}
       {!valuationOnly && <StockBurdenedDebtSection item={item} onUpdate={onUpdate} mode={mode} transferDate={valuationDate} />}
 
+      {/* 상증법 §54 재해손실공제 (증여 모드 전용·재산별) — 채무인수 뒤 = 엔진 순서(§47① 과세가액 → §54 과세표준 차감) */}
+      {!valuationOnly && <GiftDisasterLossSection item={item} onUpdate={onUpdate} mode={mode} giftDate={valuationDate} />}
+
       {/* 공통속성 4블록 (EstateCommonAttributesSection) — PR-4: 상장·비상장 공용. 평가 전용 도구는 미렌더 */}
       {!valuationOnly && (
         <EstateCommonAttributesSection
@@ -495,6 +499,9 @@ function UnlistedStockCard({
 
       {/* §47① 부담부증여 채무인수 (증여 모드 전용) — 평가 입력 뒤 = 계산 로직 순서 */}
       {!valuationOnly && <StockBurdenedDebtSection item={item} onUpdate={onUpdate} mode={mode} transferDate={valuationDate} />}
+
+      {/* 상증법 §54 재해손실공제 (증여 모드 전용·재산별) — 채무인수 뒤 = 엔진 순서(§47① 과세가액 → §54 과세표준 차감) */}
+      {!valuationOnly && <GiftDisasterLossSection item={item} onUpdate={onUpdate} mode={mode} giftDate={valuationDate} />}
 
       {/* 공통속성 4블록 (EstateCommonAttributesSection) — PR-4: 모드 밖, 카드 하단 배치. 평가 전용 도구는 미렌더 */}
       {!valuationOnly && (

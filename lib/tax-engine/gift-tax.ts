@@ -32,6 +32,10 @@ import { computePriorMarriageBirthReapply } from "./deductions/gift-prior-marria
 import { appraisalFee23GoesToMainStream } from "./deductions/appraisal-fee-deduction";
 import { mainStreamAppraisalFee } from "./deductions/appraisal-fee-deduction";
 import { giftAppraisalFeeNotices } from "./deductions/appraisal-fee-deduction";
+import { calcGiftDisasterLoss } from "./deductions/gift-disaster-loss-deduction";
+import { capGiftDisasterLossToBalance } from "./deductions/gift-disaster-loss-deduction";
+import { giftDisasterLossIgnoredWarnings } from "./deductions/gift-disaster-loss-deduction";
+import { toGiftDisasterLossDetail } from "./deductions/gift-disaster-loss-deduction";
 import {
   assessGiftPenaltyAndSplit,
   giftPenaltyResultFields,
@@ -232,6 +236,32 @@ export function calcGiftTax(
   allWarnings.push(...(deductionResult.warnings ?? []));
 
   // ─────────────────────────────────────────────
+  // STEP 4.5: §54 재해손실공제 ㉛ — 과세가액·§53 소진·§57 기준은 그대로, 과세표준 단계에서 §53·§53의2 뒤·수수료 앞에 뺀다(§55①4호).
+  //   합산배제·이관 법정산식 자산 입력은 무시 + 경고. 재산별 평가액·인수채무 상한과 스트림 잔액 상한은 gift-disaster-loss-deduction.ts.
+  // ─────────────────────────────────────────────
+  const disasterLoss = calcGiftDisasterLoss(
+    ordinaryGiftItems,
+    valuationResults.map((v) => v.valuatedAmount),
+    input.giftDate,
+  );
+  const disasterCap = capGiftDisasterLossToBalance(disasterLoss.total, aggregatedGiftValue - totalDeduction, "증여세");
+  const disasterLossApplied = disasterCap.applied;
+  allWarnings.push(
+    ...giftDisasterLossIgnoredWarnings(input.giftItems),
+    ...disasterLoss.warnings,
+    ...disasterCap.warnings,
+  );
+  if (disasterLossApplied > 0) {
+    allBreakdown.push({
+      label: "재해손실공제 ㉛",
+      amount: -disasterLossApplied,
+      lawRef: GIFT_LAW.DISASTER_DEDUCTION,
+      note: "§55①4호 — §53·§53의2 공제 뒤 과세표준에서 차감",
+    });
+    allLaws.add(GIFT_LAW.DISASTER_DEDUCTION);
+  }
+
+  // ─────────────────────────────────────────────
   // STEP 5: 과세표준 ⑤ (§55 ② — §55① 감정평가수수료 차감, 시행령 §46의2 → §20의3 준용)
   // ─────────────────────────────────────────────
   const hasAppraisalValuation = ordinaryGiftItems.some(
@@ -246,14 +276,14 @@ export function calcGiftTax(
     {
       fee23ToMain,
       excludedStreamExists: aggExclItems.length > 0,
-      capacity: aggregatedGiftValue - totalDeduction,
+      capacity: aggregatedGiftValue - totalDeduction - disasterLossApplied,
       taxBaseMinimum: giftTaxBaseMinimum(input.giftDate),
     },
   );
   const excludedFee23: "all" | number = fee23ToMain ? carry23 : "all";
   const rawTaxBase = Math.max(
     0,
-    aggregatedGiftValue - totalDeduction - appraisalFee.total,
+    aggregatedGiftValue - totalDeduction - disasterLossApplied - appraisalFee.total,
   );
   const taxBaseMinimum = giftTaxBaseMinimum(input.giftDate);
   const taxBase = rawTaxBase < taxBaseMinimum ? 0 : rawTaxBase;
@@ -512,6 +542,7 @@ export function calcGiftTax(
     excessDividendCredit: creditResult.excessDividendIncomeTaxCredit,
     // ⑤ formula 표시 정합 — 비과세·감정평가수수료 차감 표기 (0이면 생략)
     exemptTotal: exemptAmount,
+    disasterLossTotal: disasterLossApplied,
     appraisalFeeTotal: appraisalFee.total,
   });
 
@@ -570,7 +601,8 @@ export function calcGiftTax(
     publicTrustExclusion: 0,
     disabledTrustExclusion: 0,
     debtAssumed: assumedDebtTotal, // §47① 부담부증여 채무인수액 (0이면 0 echo)
-    disasterLossDeduction: 0,
+    disasterLossDeduction: disasterLossApplied, // ㉛ §54 (일반 스트림)
+    disasterLossDetail: toGiftDisasterLossDetail(disasterLoss.entries, []),
     appraisalFeeDeduction: appraisalFee.total,
     appraisalFeeDetail: appraisalFee,
     interestEquivalent: 0,

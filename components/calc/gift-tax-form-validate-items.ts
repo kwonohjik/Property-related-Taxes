@@ -14,6 +14,9 @@ import { buildSpecialTreatmentDonorFacts } from "@/lib/calc/gift-special-treatme
 import type { GiftSubFormState } from "@/components/calc/gift-tax-form-shared";
 import { specialTreatmentAgeInputIssue } from "@/lib/calc/special-treatment-era-rule";
 import type { SpecialExclusionPrior } from "@/lib/tax-engine/gift-special-exclusion-gate";
+import { giftDisasterLossIssue } from "@/lib/calc/gift-required-inputs";
+import { buildGiftTaxInput } from "@/lib/calc/gift-api";
+import { evaluateAllEstateItems } from "@/lib/tax-engine/property-valuation";
 
 /**
  * U-17 ⑧ — 가업승계 특례 주식의 법인 총자산 미입력 여부. 엔진 입력(④ buildGiftTaxInput)과 같은
@@ -131,4 +134,27 @@ export function specialTreatmentAgeMissingMessage(
     specialTreatmentAgeInputIssue(f.specialTreatment, f.giftDate, buildSpecialTreatmentFacts(f), buildSpecialTreatmentDonorFacts(f))
       ?.message ?? null
   );
+}
+
+/**
+ * ⑧ — 상증법 §54 재해손실공제(재산별) 입력 검사. ⑫(`refineGiftTaxInput`)와 같은 술어(`giftDisasterLossIssue`)를
+ * 같은 평가(`evaluateAllEstateItems`)로 부른다 — 손실가액 > 0·재난일 필수·보전액 ≤ 손실가액·증여일 ≤ 재난일 ≤ 신고기한·손실가액 ≤ 평가액 − 인수 채무.
+ * 평가액은 ④가 만든 입력(`buildGiftTaxInput` — 서버가 받는 재산 목록)으로 구한다. 평가가 던지면(입력 미완성 — 서버도 평가하지 못한다)
+ * 상한 검사만 건너뛴다. 입력이 없는 폼은 평가하지 않는다. 대상이 아닌 재산(합산배제·이관 법정산식)은 술어가 검사하지 않는다.
+ * 본 건·동시증여 추가 건이 함께 쓴다(추가 건은 호출부가 첫 건 증여일을 넣는다).
+ */
+export function giftDisasterLossFormError(f: FormState): string | null {
+  const items = [...f.giftItems, ...f.stockItems];
+  if (!items.some((it) => it.giftDisasterLoss !== undefined)) return null;
+  let valuated: number[] | undefined;
+  try {
+    valuated = evaluateAllEstateItems(buildGiftTaxInput(f).giftItems, f.giftDate).map((v) => v.valuatedAmount);
+  } catch {
+    valuated = undefined;
+  }
+  for (let i = 0; i < items.length; i++) {
+    const issue = giftDisasterLossIssue(items[i], f.giftDate, valuated?.[i]);
+    if (issue) return issue.message;
+  }
+  return null;
 }

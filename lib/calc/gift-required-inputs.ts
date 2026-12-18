@@ -21,6 +21,9 @@ import { isSameDeductionClause } from "@/lib/tax-engine/deductions/gift-deductio
 import { isSpouseTransitionDate } from "@/lib/tax-engine/deductions/gift-deductions";
 import { resolveGiftDeductionRule } from "@/lib/tax-engine/deductions/gift-deductions";
 import { GIFT } from "@/lib/tax-engine/legal-codes";
+import { giftDisasterLossApplicable } from "@/lib/tax-engine/deductions/gift-disaster-loss-deduction";
+import { giftDisasterLossDeadlineIso } from "@/lib/tax-engine/deductions/gift-disaster-loss-deduction";
+import type { GiftDisasterLossInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { DonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { GiftSubFormState } from "@/components/calc/gift-tax-form-shared";
 import { parseAmount } from "@/lib/calc/number-parse";
@@ -118,6 +121,61 @@ export function foreignGiftTaxBaseMissing(
   foreignGiftTaxBase: number | undefined,
 ): boolean {
   return (foreignTaxPaid ?? 0) > 0 && !((foreignGiftTaxBase ?? 0) > 0);
+}
+
+export interface GiftDisasterLossIssue {
+  /** 어느 칸의 문제인가 — Zod 경로·⑧ 오류 위치 */
+  field: "lossValue" | "compensatedValue" | "disasterDate";
+  message: string;
+}
+
+/**
+ * 상증법 §54(§23① 준용) 재해손실공제 입력 차단 — ⑧(`gift-tax-form-validate.ts`)과 ⑫(Zod superRefine)의 **단일 술어**.
+ * 적용 대상(`giftDisasterLossApplicable`)이 아닌 재산은 검사하지 않는다(UI가 숨기고 ④가 strip, 직접 API 입력은 엔진이 무시+경고).
+ *
+ * 검사 순서(반환은 첫 위반): ① 손실가액 > 0 ② 재난 발생일 필수(상속처럼 「기한 내 가정」 없음) ③ 보전 가능액 ≤ 손실가액
+ * (전액 보전 = 같은 값은 허용 — 엔진 max(0, …)와 동기화) ④ 증여일 ≤ 재난일 ≤ 신고기한(§68① 3개월, 연장 전 — 엔진과 같은 `giftDisasterLossDeadlineIso`)
+ * ⑤ 손실가액 ≤ 그 재산 평가액(`valuatedAmount`를 넘겼을 때만 — 인수 채무를 뺀 상한은 엔진이 자르고 경고 — 서버·화면이 같은 평가를 할 수 있을 때).
+ *
+ * @param item 재산(손실 입력·표지·인수 채무·이름만 읽는다)
+ * @param valuatedAmount 그 재산 평가액 — 모르면 생략(엔진이 어차피 상한을 건다)
+ */
+export function giftDisasterLossIssue(
+  item: {
+    id?: string;
+    name?: string;
+    isAggregationExcludedGift?: boolean;
+    isStatutoryFormulaValue?: boolean;
+    assumedDebtForGift?: number;
+    giftDisasterLoss?: GiftDisasterLossInput;
+  },
+  giftDate: string,
+  valuatedAmount?: number,
+): GiftDisasterLossIssue | null {
+  const loss = item.giftDisasterLoss;
+  if (!loss || !giftDisasterLossApplicable(item)) return null;
+  const who = item.name?.trim() || item.id || "재산";
+  const tag = `재해손실공제(${GIFT.DISASTER_DEDUCTION}) — ${who}`;
+  if (!(loss.lossValue > 0)) return { field: "lossValue", message: `${tag}: 재난으로 손실된 재산가액을 입력하세요.` };
+  if (!loss.disasterDate) return { field: "disasterDate", message: `${tag}: 재난 발생일을 입력하세요.` };
+  if ((loss.compensatedValue ?? 0) > loss.lossValue) {
+    return { field: "compensatedValue", message: `${tag}: 보전 가능 금액이 손실가액을 초과합니다. 보전 가능 금액은 손실가액 이하여야 합니다.` };
+  }
+  if (giftDate) {
+    if (loss.disasterDate < giftDate) {
+      return { field: "disasterDate", message: `${tag}: 재난은 증여일(${giftDate}) 이후 발생해야 합니다.` };
+    }
+    const deadline = giftDisasterLossDeadlineIso(giftDate);
+    if (deadline && loss.disasterDate > deadline) {
+      return { field: "disasterDate", message: `${tag}: 신고기한(${deadline}) 이내 발생한 재난이어야 합니다 (${GIFT.DISASTER_DEDUCTION}가 준용하는 §23①).` };
+    }
+  }
+  // 상한은 그 재산 평가액(영 §20② 「손실된 증여재산의 가액」 — 별지 제6호서식 ①에 적는 실제 손실). 인수 채무를 뺀 상한은
+  //   엔진이 잘라 경고한다(calcGiftDisasterLoss) — 실제 손실가액 입력을 막지 않는다(사양 2026-12-19 「상한」).
+  if (valuatedAmount !== undefined && loss.lossValue > valuatedAmount) {
+    return { field: "lossValue", message: `${tag}: 손실가액이 그 재산 평가액(${valuatedAmount.toLocaleString("ko-KR")}원)을 초과합니다.` };
+  }
+  return null;
 }
 
 /**
