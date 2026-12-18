@@ -21,7 +21,9 @@ import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { GiftTaxFilingFormTable } from "@/components/calc/results/GiftTaxFilingFormTable";
 import { PrintSection } from "@/components/calc/results/shared/PrintSection";
 import { GiftDeductionTransitionNote } from "@/components/calc/results/GiftDeductionTransitionNote";
-import { resolveHeadlineTax } from "@/lib/calc/result-headline-tax";
+import { giftCasePayable as payable } from "@/lib/calc/gift-simultaneous-total";
+import { giftCasePayableLabel as rowLabel } from "@/lib/calc/gift-simultaneous-total";
+import { giftSimultaneousTotalNote } from "@/lib/calc/gift-simultaneous-total";
 
 interface Props {
   /** 건 0(주 건)의 결과 — 합계 카드의 건 0 납부세액 */
@@ -34,17 +36,6 @@ interface Props {
   selectedPrintIds: ReadonlySet<string>;
 }
 
-/** 건별 총 납부세액 — 결과 헤드라인 정본(가산세가 있으면 결정세액 + 가산세, RO2612 A1)과 같은 축 */
-function payable(r: GiftTaxResult): number {
-  const h = resolveHeadlineTax("gift", r as unknown as Record<string, unknown>);
-  return h?.kind === "amount" ? h.amount : r.finalTax;
-}
-
-/** 행 라벨 — 가산세가 붙은 건은 「결정세액 + 가산세」로 적는다 */
-function rowLabel(r: GiftTaxResult, prefix: string): string {
-  return r.totalPayableWithPenalty != null ? `${prefix} 총 납부세액 (결정세액 + 가산세)` : `${prefix} 결정세액`;
-}
-
 export function GiftSimultaneousResultSections({
   result,
   simultaneousResults,
@@ -54,7 +45,6 @@ export function GiftSimultaneousResultSections({
 }: Props) {
   if (!simultaneousResults || simultaneousResults.length === 0) return null;
   const all = [result, ...simultaneousResults];
-  const anyPenalty = all.some((r) => r.totalPayableWithPenalty != null);
   return (
     <PrintSection id="simultaneous-filing-10" selectedIds={selectedPrintIds}>
       {/* 동시증여 추가 건 별지 제10호서식 (⑦-b 지점) */}
@@ -134,9 +124,7 @@ export function GiftSimultaneousResultSections({
           </tbody>
         </table>
         <p className="text-micro text-sky-700 dark:text-sky-400">
-          {anyPenalty
-            ? "수증자 총 납부세액 합계 = 건별 총 납부세액(가산세가 있는 건은 결정세액 + 가산세)의 합"
-            : "수증자 총 납부세액 합계 = 건 0 결정세액 + 건 1 결정세액 + … + 건 N 결정세액"}
+          {giftSimultaneousTotalNote(all)}
         </p>
       </div>
     </PrintSection>

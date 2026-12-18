@@ -4,7 +4,7 @@
  * GiftSelectedBesshiPages — 통합 결과 PDF(ResultPdfDocument)의 증여세 별지 선택 출력.
  *
  * selectedSectionIds(POST 선택 출력)에 따라 별지 Page를 조건부 렌더:
- *   filing-form-10(별지10호)·filing-form-10-4(§45의4 사업기회)·filing-form-10-3(§45의3 일감몰아주기)·valuation-form(부표1)·listed/unlisted-stock-besshi(주식, 재사용).
+ *   filing-form-10(별지10호)·simultaneous-filing-10(동시증여 건 1..N 별지10호 + 수증자 합계)·filing-form-10-4(§45의4 사업기회)·filing-form-10-3(§45의3 일감몰아주기)·valuation-form(부표1)·listed/unlisted-stock-besshi(주식, 재사용).
  * 데이터는 화면 결과뷰(GiftTaxResultView)와 동일 — besshi10Rows·valuationResults·estateItems 합성 → dual-truth 0.
  * 저장 input_data(=raw form)에서 화면과 동일 가공(estateItems = giftItems + stockItems).
  *
@@ -13,6 +13,10 @@
 
 import { isOrdinaryGiftStreamEmpty } from "@/lib/calc/gift-ordinary-stream-empty";
 import { FilingForm10PdfPage } from "./GiftFilingForm10PdfDocument";
+import { Page } from "@react-pdf/renderer";
+import { s } from "./besshi-pdf-styles";
+import { GiftSimultaneousTotalPdf } from "./sections/gift-simultaneous-total";
+import { GIFT_DONOR_LABELS } from "@/components/calc/prior-gift/meta";
 import { BoBesshiGiftPdfPages } from "./GiftBusinessOpportunityBesshiPdf";
 import { RcBesshiGiftPdfPages } from "./GiftRelatedCorpBesshiPdf";
 import { hasRcBesshiForm } from "@/lib/calc/gift-deemed-rc-form";
@@ -63,8 +67,10 @@ export function GiftSelectedBesshiPages({
   const besshi10Rows = (giftResult.besshi10Rows ?? []) as FilingFormRow[];
   const valuationResults = (giftResult.valuationResults ?? []) as PropertyValuationResult[];
 
-  // 동시증여 추가 건 결과 배열 (⑦-f 지점) — resultData.simultaneousResults에서 추출
+  // 동시증여 추가 건 결과 배열 (⑦-f 지점) — 결과뷰 PDF 버튼이 resultData에 함께 싣는다(건 0 result + simultaneousResults·Labels).
+  // 이력 resultData(=건 0 result)에는 없다 — 그때는 추가 건 쪽을 싣지 않는다.
   const simultaneousResults = (r.simultaneousResults as unknown as GiftTaxResult[] | undefined) ?? [];
+  const simultaneousLabels = (r.simultaneousResultLabels as unknown as string[] | undefined) ?? [];
 
   // 별지10호 (증여세과세표준신고 및 자진납부계산서)
   // 이관 항목뿐이면 금액이 전부 0원 — 화면·인쇄 가용 id와 같은 술어로 쪽을 싣지 않는다(Q-1)
@@ -76,9 +82,19 @@ export function GiftSelectedBesshiPages({
   // 별지 제10호의3서식 (§45의3 일감몰아주기) — 화면 GiftTaxResultView와 같이 echo가 있는 첫 항목(`hasRcBesshiForm`)을 그린다
   const rcItem = want("filing-form-10-3") ? estateItemsArr.find(hasRcBesshiForm) : undefined;
 
-  // 동시증여 별지10호 (건 1..N) — simultaneous-filing-10 채널은 screen only; PDF 불포함
-  // 향후 PDF 채널 승격 시 simFF10 게이트 추가 예정
+  // 동시증여 별지10호 (건 1..N) + 수증자 합계 — 화면 simultaneous-filing-10 섹션(건별 표 + 합계 카드)과 같은 묶음.
+  // 합계는 별지가 그려진 마지막 건 쪽 아래에, 그려진 건이 없으면 합계만 한 쪽에 싣는다.
   const simFF10 = want("simultaneous-filing-10") && simultaneousResults.length > 0;
+  const simRows = simultaneousResults.map((sr) => (sr.besshi10Rows ?? []) as FilingFormRow[]);
+  const lastSimPage = simRows.reduce((last, rows, i) => (rows.length > 0 ? i : last), -1);
+  const simTotal = (
+    <GiftSimultaneousTotalPdf
+      main={giftResult}
+      extra={simultaneousResults}
+      mainLabel={currentDonor ? (GIFT_DONOR_LABELS[currentDonor] ?? currentDonor) : undefined}
+      extraLabels={simultaneousLabels}
+    />
+  );
 
   // 부표1 (증여재산 및 평가명세서)
   const valForm = want("valuation-form") && valuationResults.length > 0;
@@ -118,12 +134,22 @@ export function GiftSelectedBesshiPages({
       )}
       {rcItem && <RcBesshiGiftPdfPages item={rcItem} result={giftResult} singleItem={estateItemsArr.length === 1} giftDate={giftDateStr} />}
       {simFF10 &&
-        simultaneousResults.map((sr, i) => {
-          const rows = (sr.besshi10Rows ?? []) as FilingFormRow[];
-          return rows.length > 0 ? (
-            <FilingForm10PdfPage key={`sim-${i}`} rows={rows} />
-          ) : null;
-        })}
+        simRows.map((rows, i) =>
+          rows.length > 0 ? (
+            <FilingForm10PdfPage
+              key={`sim-${i}`}
+              rows={rows}
+              caseLabel={`동시증여 건 ${i + 1}${simultaneousLabels[i] ? ` — ${simultaneousLabels[i]}` : ""}`}
+            >
+              {i === lastSimPage && simTotal}
+            </FilingForm10PdfPage>
+          ) : null,
+        )}
+      {simFF10 && lastSimPage < 0 && (
+        <Page size="A4" style={s.page}>
+          {simTotal}
+        </Page>
+      )}
       {valForm && (
         <GiftValuationFormPdfPage
           valuationResults={valuationResults}

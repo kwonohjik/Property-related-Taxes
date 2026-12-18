@@ -58,6 +58,7 @@ const PDF_LEAVES: GiftPrintSectionId[] = [
   "filing-form-10",
   "filing-form-10-4",
   "filing-form-10-3",
+  "simultaneous-filing-10",
   "valuation-form",
   "building-std-report",
   "unlisted-stock-besshi",
