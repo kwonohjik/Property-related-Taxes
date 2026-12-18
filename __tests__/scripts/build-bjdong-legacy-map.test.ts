@@ -9,7 +9,7 @@ import { buildLegacyMap, parseBjdTsv, type BjdRow } from "../../scripts/build-bj
 
 const row = (code: string, name: string, alive: boolean): BjdRow => ({ code, name, alive });
 
-/** 인천 2026 개편 일부 — 서구 검암동은 서구에 남고 마전동·금곡동은 검단구로 갔다 */
+/** 인천 2026 개편 일부(축약) — 실제로는 서구가 통째로 폐지돼 검암동은 서해구로 갔다. 여기선 앞자리 치환이 가리키는 「다른 동」으로만 둔다 */
 const INCHEON: BjdRow[] = [
   row("2811000000", "인천광역시 중구", false),
   row("2811013300", "인천광역시 중구 내동", false),
@@ -108,6 +108,38 @@ describe("buildLegacyMap — 시·도 코드만 바뀐 묶음", () => {
     // 바뀐동: 같은 이름 옛 코드가 다른 뒷자리 → 법정동 표로
     expect(map.exclude).toContain("5211166600");
     expect(map.bjdong).toContainEqual({ current: "5211166600", legacy: "4511177700", legacyName: "전라북도 전주시 완산구 바뀐동" });
+  });
+});
+
+describe("buildLegacyMap — 이름 변경·시·군·구 5자리 접두 묶음", () => {
+  it("BL-9 이름이 바뀐 동은 RENAMED로 잇는다(여울동 ← 오산동) · 옛 코드가 폐지로 없으면 생성이 멈춘다", () => {
+    const rows = [
+      row("4159000000", "경기도 화성시", true),
+      row("4159012900", "경기도 화성시 오산동", false),
+      row("4159700000", "경기도 화성시 동탄구", true),
+      row("4159711500", "경기도 화성시 동탄구 여울동", true),
+    ];
+    const groups = { renumbered: { "41597": ["41590"] }, sido: [], renamed: { "4159711500": "4159012900" } };
+    const { map, report } = buildLegacyMap(rows, groups);
+    expect(map.bjdong).toEqual([{ current: "4159711500", legacy: "4159012900", legacyName: "경기도 화성시 오산동" }]);
+    expect(report.misses).toEqual([]);
+    expect(() => buildLegacyMap(rows, { ...groups, renamed: { "4159711500": "4159099900" } })).toThrow(/이름 변경 대응/);
+  });
+
+  it("BL-10 5자리 접두(군위 27720 ← 47720) — 리 코드가 바뀐 곳은 법정동 표 + exclude", () => {
+    const rows = [
+      row("4772000000", "경상북도 군위군", false),
+      row("4772025021", "경상북도 군위군 군위읍 동부리", false),
+      row("4772031036", "경상북도 군위군 소보면 사리리", false),
+      row("4772031021", "경상북도 군위군 소보면 다른리", false),
+      row("2772000000", "대구광역시 군위군", true),
+      row("2772025021", "대구광역시 군위군 군위읍 동부리", true),
+      row("2772031021", "대구광역시 군위군 소보면 사리리", true),
+    ];
+    const { map } = buildLegacyMap(rows, { renumbered: {}, sido: [{ current: "27720", legacy: ["47720"] }] });
+    expect(map.sigungu).toEqual([{ current: "27720", legacy: "47720", legacyName: "경상북도 군위군" }]);
+    expect(map.bjdong).toEqual([{ current: "2772031021", legacy: "4772031036", legacyName: "경상북도 군위군 소보면 사리리" }]);
+    expect(map.exclude).toEqual(["2772031021"]);
   });
 });
 

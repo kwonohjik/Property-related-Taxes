@@ -50,25 +50,42 @@ export const RENUMBERED_GROUPS: Readonly<Record<string, readonly string[]>> = Ob
   "28125": ["28110", "28140"], // 제물포구 ← 중구·동구
   "28155": ["28110"], // 영종구 ← 중구
   "28290": ["28260"], // 검단구 ← 서구
-  // 화성 일반구 (시행일 확인 필요 — 계획서 V-1)
+  "28275": ["28260"], // 서해구 ← 서구 (서구는 통째로 폐지 — 검단구 밖의 동이 서해구로)
+  // 화성 일반구 — 「화성시 구와 읍ㆍ면ㆍ동ㆍ리의 명칭과 관할구역에 관한 조례」 공포 2025-12-31 · 시행 2026-02-01
   "41591": ["41590"],
   "41593": ["41590"],
   "41595": ["41590"],
   "41597": ["41590"],
-  // 부천 일반구 (시행일 확인 필요 — 계획서 V-1)
+  // 부천 일반구 — 시행일은 법제처 자치법규에서 확인하지 못했다(계획서 V-1). 설계는 시행일에 의존하지 않는다
   "41192": ["41190"],
   "41194": ["41190"],
   "41196": ["41190"],
 });
 
 /**
- * **시·도 코드만 바뀐** 개편 — 시·군·구는 이름(시·도 뒤 부분)이 같은 폐지 코드와 짝짓는다.
- * 읍면동 코드는 그대로라는 전제를 `buildLegacyMap`이 동마다 검사한다(어긋나면 `bjdong`·`exclude`로).
+ * **시·군·구 코드만 바뀐** 개편 — 접두(시·도 2자리 또는 시·군·구 5자리)로 고르고, 시·군·구는 이름(시·도 뒤 부분)이
+ * 같은 폐지 코드와 짝짓는다. 읍면동 코드는 그대로라는 전제를 `buildLegacyMap`이 동마다 검사한다(어긋나면 `bjdong`·`exclude`로).
+ *
+ * 강원·군위는 공시가격 제공처(Vworld NED)가 과거 연도까지 새 코드로 옮겨 놓아 공시지가 조회에는 필요 없지만,
+ * 국세청 상업용·오피스텔 기준시가 원본은 고시 당시 코드(2023년분까지 `42`·`47720`)로 남아 있어 그 조회에 필요하다
+ * (2026-12-18 `data/stdprice/commercial` 실측 — `51xxx`·`27720` 폴더는 2024년분부터).
  */
 export const SIDO_GROUPS: readonly { current: string; legacy: readonly string[] }[] = Object.freeze([
   { current: "52", legacy: ["45"] }, // 전북특별자치도 (2024-01-18)
   { current: "12", legacy: ["29", "46"] }, // 전남광주통합특별시 (2026-07-01)
+  { current: "51", legacy: ["42"] }, // 강원특별자치도 (2023-06-11)
+  { current: "27720", legacy: ["47720"] }, // 군위군 경북 → 대구 (2023-07-01)
 ]);
+
+/**
+ * **이름까지 바뀐** 법정동 — 동명 짝짓기로는 못 찾아 손으로 잇는다(현행 → 옛 법정동 10자리).
+ * 생성 시 옛 코드가 「폐지」로 있는지 검사한다.
+ */
+export const RENAMED_DONGS: Readonly<Record<string, string>> = Object.freeze({
+  // 화성 동탄구 여울동 ← 화성시 오산동. 2026-02-01 구 설치 때 「동탄구 오산동」(4159710400)이었다가
+  // 2026-03-01 「여울동」(조례 별표 2 개정 2026-02-27). 실측: 여울동 995-1 = 옛 4159012900…의 2020·2025년분 · 필지면적 987.3㎡ 일치.
+  "4159711500": "4159012900",
+});
 
 export interface SigunguPair {
   current: string;
@@ -110,11 +127,12 @@ function pickTwin(current: string, cands: string[]): string | "ambiguous" | null
 export interface LegacyGroups {
   renumbered: Readonly<Record<string, readonly string[]>>;
   sido: readonly { current: string; legacy: readonly string[] }[];
+  renamed?: Readonly<Record<string, string>>;
 }
 
 export function buildLegacyMap(
   rows: readonly BjdRow[],
-  groups: LegacyGroups = { renumbered: RENUMBERED_GROUPS, sido: SIDO_GROUPS },
+  groups: LegacyGroups = { renumbered: RENUMBERED_GROUPS, sido: SIDO_GROUPS, renamed: RENAMED_DONGS },
 ): { map: LegacyMap; report: LegacyMapReport } {
   const byCode = new Map(rows.map((r) => [r.code, r]));
   const sigunguName = (five: string) => byCode.get(`${five}00000`)?.name;
@@ -140,6 +158,12 @@ export function buildLegacyMap(
     return dongsOf(current, true).map((n) => {
       const twin = pickTwin(n.code, byTail.get(tailOf(n)) ?? []);
       if (twin === "ambiguous") throw new Error(`옛 코드 후보가 둘 이상: ${n.code} ${n.name} → ${byTail.get(tailOf(n))}`);
+      const renamed = groups.renamed?.[n.code];
+      if (twin === null && renamed) {
+        const old = byCode.get(renamed);
+        if (!old || old.alive) throw new Error(`이름 변경 대응의 옛 코드가 폐지 코드로 없다: ${n.code} → ${renamed}`);
+        return { current: n, legacy: renamed };
+      }
       return { current: n, legacy: twin };
     });
   };
