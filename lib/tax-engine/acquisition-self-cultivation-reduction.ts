@@ -100,10 +100,119 @@ export function selfCultivationShareText(share: { eligibleArea: number; totalAre
 }
 
 /** 지특법 §6① 「취득하는」 — 취득원인 제한 없음(조심 2026방2669: 상속 농지에도 §6①·영 §3 적용). 원시·간주취득은 농지 취득이 아니다. */
-const NON_FARMLAND_ACQUISITION_CAUSES = [
+export const NON_FARMLAND_ACQUISITION_CAUSES = [
   "new_construction", "extension", "reconstruction", "reclamation",
   "deemed_major_shareholder", "deemed_land_category", "deemed_renovation",
 ];
+
+// ============================================================
+// 자경농민 자격·소재지·면적 공용 헬퍼 — §6①·§6②·§6④가 같이 쓴다 (D-3 · 계획: acquisition-agri-seomin-6-33.plan.md)
+// ============================================================
+
+/**
+ * 영 §3① 자경농민 자격 — 후계농업경영인·청년창업형 후계농업경영인이거나 2년 이상 영농 + 직전 연도 농업 외 소득(2015.1.1.~).
+ * 자경농민 정의 연혁(2015.12.31.까지 농업계열 학생 등 — 계획서 V-6)은 다루지 않는다: 영농 연수·후계농업경영인·소득 3요건만 판정한다.
+ */
+export function assessFarmerQualification(a: {
+  isSuccessorFarmer?: boolean;
+  farmingYears?: number;
+  nonFarmIncomeBelowLimit?: boolean;
+  acquisitionDate: string;
+}): { ineligibleReasons: string[]; warnings: string[] } {
+  const ineligibleReasons: string[] = [];
+  const warnings: string[] = [];
+  const D = ACQUISITION.SELF_CULTIVATION_CRITERIA;
+  const C = ACQUISITION_CONST;
+  const acq = a.acquisitionDate.slice(0, 10);
+  if (a.isSuccessorFarmer) {
+    warnings.push(`후계농업경영인·청년창업형 후계농업경영인(「후계농어업인 및 청년농어업인 육성ㆍ지원에 관한 법률」 제8조) 해당 여부는 입력값을 그대로 믿고 계산합니다 — 영농 연수·소득 요건(${D}①)은 보지 않습니다.`);
+  } else {
+    const farmingYears = a.farmingYears ?? 0;
+    if (farmingYears < C.SELF_CULTIVATION_MIN_YEARS) {
+      ineligibleReasons.push(
+        `영농 종사 연수 부족 (현재 ${farmingYears}년, 요건 ${C.SELF_CULTIVATION_MIN_YEARS}년 이상)`
+      );
+    }
+    // 영 §3①3호 — 2015.1.1. 이후 취득부터(대통령령 제25556호 부칙 제1조 단서·제3조)
+    if (acq >= C.SELF_CULTIVATION_INCOME_TEST_FROM && !a.nonFarmIncomeBelowLimit) {
+      ineligibleReasons.push(`(확인 필요) 직전 연도 농업 외 종합소득금액이 기준 금액 미만인지 확인되지 않았습니다 (${D}①3호)`);
+    }
+    if (acq >= C.SELF_CULTIVATION_INCOME_REF_DELETED_FROM) {
+      warnings.push(`${D}①3호가 가리키는 「농업ㆍ농촌 공익기능 증진 직접지불제도 운영에 관한 법률 시행령」 제6조제1항(3,700만원)이 2026.11.13. 삭제되어, 그 뒤 취득분의 소득 기준 금액은 확인 필요입니다.`);
+    }
+  }
+  return { ineligibleReasons, warnings };
+}
+
+/** 영 §3②2호·§3④2호 거주 거리 한도(km) — 2021.1.1. 전 취득 20km(대통령령 제31344호 부칙 제2조) */
+export function residenceMaxKm(acquisitionDate: string): number {
+  return acquisitionDate.slice(0, 10) < ACQUISITION_CONST.SELF_CULTIVATION_30KM_FROM
+    ? ACQUISITION_CONST.SELF_CULTIVATION_MAX_DISTANCE_KM_PRE_2021
+    : ACQUISITION_CONST.SELF_CULTIVATION_MAX_DISTANCE_KM;
+}
+
+/** 영 §3② 소재지 요건 — 도시지역 밖(1호, `requireOutsideUrban`이면) + 주소지 거리(2호, `requireResidence`이면). 사유 목록을 돌려준다 */
+export function assessFarmlandLocation(a: {
+  acquisitionDate: string;
+  outsideUrbanArea?: boolean;
+  residesInSameOrAdjacentJurisdiction?: boolean;
+  distanceKm?: number;
+  /** 사유 문구의 대상 — 농지(§6①·§6④ 농지·임야) · 시설(§6②·§6④ 시설) */
+  subject: "농지" | "시설";
+  /** 근거 조항 접두 — 「지방세특례제한법 시행령 §3②」 · 「지방세특례제한법 시행령 §3④」 */
+  clauseRef: string;
+  requireOutsideUrban?: boolean;
+  requireResidence?: boolean;
+}): string[] {
+  const reasons: string[] = [];
+  const ga = a.subject === "시설" ? "이" : "가";
+  const subj = a.subject;
+  // 영 §3②1호 — 소재지가 도시지역(개발제한구역·녹지지역 제외) 밖
+  if ((a.requireOutsideUrban ?? true) && !a.outsideUrbanArea) {
+    reasons.push(`(확인 필요) ${subj}${ga} 도시지역(개발제한구역·녹지지역 제외) 밖에 있는지 확인되지 않았습니다 (${a.clauseRef}1호)`);
+  }
+  // 영 §3①2호·②2호 거주 — 동일·인접 시·군·구 거주 또는 거리 이내
+  if ((a.requireResidence ?? true) && a.residesInSameOrAdjacentJurisdiction !== true) {
+    const maxKm = residenceMaxKm(a.acquisitionDate);
+    if (a.distanceKm === undefined) {
+      reasons.push(`(확인 필요) 거주 요건을 판정할 수 없습니다 — 동일·인접 시·군·구 거주 여부나 ${subj}까지 거리를 입력하세요 (${a.clauseRef}2호)`);
+    } else if (a.distanceKm > maxKm) {
+      reasons.push(
+        `거주 요건 미충족 — 동일·인접 시·군·구 미거주 + 거리 초과 (현재 ${a.distanceKm}km, 요건 ${maxKm}km 이내)`
+      );
+    }
+  }
+  return reasons;
+}
+
+/** 영 §3②3호 면적 한도 — 본인·배우자 소유분 + 새로 취득하는 면적의 합이 지목별 한도 이내. 사유 + 한도 면적을 돌려준다 */
+export function assessFarmlandAreaLimit(a: {
+  kind: SelfCultivationLandKind | undefined;
+  farmlandArea?: number;
+  existingArea?: number;
+  isFarmlandPromotionArea?: boolean;
+}): { ineligibleReasons: string[]; maxArea: number; kindLabel: string } {
+  const ineligibleReasons: string[] = [];
+  const C = ACQUISITION_CONST;
+  const D = ACQUISITION.SELF_CULTIVATION_CRITERIA;
+  const kindLabel = SELF_CULTIVATION_LAND_KIND_LABEL[a.kind ?? "field"];
+  const maxArea =
+    a.kind === "pasture" ? C.SELF_CULTIVATION_MAX_AREA_PASTURE
+    : a.kind === "forest" ? C.SELF_CULTIVATION_MAX_AREA_FOREST
+    : a.isFarmlandPromotionArea ? C.SELF_CULTIVATION_MAX_AREA_PROMOTION
+    : C.SELF_CULTIVATION_MAX_AREA;
+  if (a.farmlandArea === undefined || a.farmlandArea <= 0) {
+    ineligibleReasons.push(`(확인 필요) 취득 ${kindLabel} 면적이 없어 면적 한도를 판정할 수 없습니다 (${D}②3호)`);
+  }
+  if (a.existingArea === undefined) {
+    ineligibleReasons.push(`(확인 필요) 본인·배우자가 이미 소유한 ${kindLabel} 면적(없으면 0)이 없어 면적 한도를 판정할 수 없습니다 (${D}②3호)`);
+  } else if (a.existingArea >= maxArea) {
+    ineligibleReasons.push(
+      `면적 한도 초과 — 이미 소유한 ${kindLabel} ${a.existingArea.toLocaleString("ko-KR")}㎡가 ${kindLabel} 한도 ${maxArea.toLocaleString("ko-KR")}㎡ 이상이라 새로 취득하는 ${kindLabel} 전부가 초과부분입니다 (${D}②3호)`
+    );
+  }
+  return { ineligibleReasons, maxArea, kindLabel };
+}
 
 // ============================================================
 // 메인 함수: assessSelfCultivationReduction
@@ -185,63 +294,33 @@ export function assessSelfCultivationReduction(
   const acq = input.acquisitionDate.slice(0, 10);
 
   // 자경농민: 「2년 이상 영농에 종사한 사람」(영 §3①) 또는 「후계농업경영인 및 청년창업형 후계농업경영인」(§6①)
-  if (input.isSuccessorFarmer) {
-    warnings.push(`후계농업경영인·청년창업형 후계농업경영인(「후계농어업인 및 청년농어업인 육성ㆍ지원에 관한 법률」 제8조) 해당 여부는 입력값을 그대로 믿고 계산합니다 — 영농 연수·소득 요건(${D}①)은 보지 않습니다.`);
-  } else {
-    const farmingYears = input.farmingYears ?? 0;
-    if (farmingYears < C.SELF_CULTIVATION_MIN_YEARS) {
-      ineligibleReasons.push(
-        `영농 종사 연수 부족 (현재 ${farmingYears}년, 요건 ${C.SELF_CULTIVATION_MIN_YEARS}년 이상)`
-      );
-    }
-    // 영 §3①3호 — 2015.1.1. 이후 취득부터(대통령령 제25556호 부칙 제1조 단서·제3조)
-    if (acq >= C.SELF_CULTIVATION_INCOME_TEST_FROM && !input.nonFarmIncomeBelowLimit) {
-      ineligibleReasons.push(`(확인 필요) 직전 연도 농업 외 종합소득금액이 기준 금액 미만인지 확인되지 않았습니다 (${D}①3호)`);
-    }
-    if (acq >= C.SELF_CULTIVATION_INCOME_REF_DELETED_FROM) {
-      warnings.push(`${D}①3호가 가리키는 「농업ㆍ농촌 공익기능 증진 직접지불제도 운영에 관한 법률 시행령」 제6조제1항(3,700만원)이 2026.11.13. 삭제되어, 그 뒤 취득분의 소득 기준 금액은 확인 필요입니다.`);
-    }
-  }
+  const qualification = assessFarmerQualification({
+    isSuccessorFarmer: input.isSuccessorFarmer,
+    farmingYears: input.farmingYears,
+    nonFarmIncomeBelowLimit: input.nonFarmIncomeBelowLimit,
+    acquisitionDate: acq,
+  });
+  ineligibleReasons.push(...qualification.ineligibleReasons);
+  warnings.push(...qualification.warnings);
 
-  // 영 §3②1호 — 농지 소재지가 도시지역(개발제한구역·녹지지역 제외) 밖
-  if (!input.farmlandOutsideUrbanArea) {
-    ineligibleReasons.push(`(확인 필요) 농지가 도시지역(개발제한구역·녹지지역 제외) 밖에 있는지 확인되지 않았습니다 (${D}②1호)`);
-  }
+  // 영 §3②1호 도시지역 밖 · 영 §3①2호·②2호 거주
+  ineligibleReasons.push(...assessFarmlandLocation({
+    acquisitionDate: acq,
+    outsideUrbanArea: input.farmlandOutsideUrbanArea,
+    residesInSameOrAdjacentJurisdiction: input.residesInSameOrAdjacentJurisdiction,
+    distanceKm: input.farmlandLocationDistance,
+    subject: "농지",
+    clauseRef: `${D}②`,
+  }));
 
-  // 영 §3①2호·②2호 거주 — 동일·인접 시·군·구 거주 또는 거리 이내(2021.1.1. 전 취득 20km — 대통령령 제31344호 부칙 제2조)
-  const maxKm = acq < C.SELF_CULTIVATION_30KM_FROM
-    ? C.SELF_CULTIVATION_MAX_DISTANCE_KM_PRE_2021
-    : C.SELF_CULTIVATION_MAX_DISTANCE_KM;
-  const distanceKm = input.farmlandLocationDistance;
-  if (input.residesInSameOrAdjacentJurisdiction !== true) {
-    if (distanceKm === undefined) {
-      ineligibleReasons.push(`(확인 필요) 거주 요건을 판정할 수 없습니다 — 동일·인접 시·군·구 거주 여부나 농지까지 거리를 입력하세요 (${D}②2호)`);
-    } else if (distanceKm > maxKm) {
-      ineligibleReasons.push(
-        `거주 요건 미충족 — 동일·인접 시·군·구 미거주 + 거리 초과 (현재 ${distanceKm}km, 요건 ${maxKm}km 이내)`
-      );
-    }
-  }
-
-  // 영 §3②3호 — 본인·배우자 소유분 + 새로 취득하는 면적의 합이 지목별 한도 이내
-  //   (논·밭·과수원 3만㎡·농업진흥지역 20만㎡ / 목장용지 25만㎡ / 임야 30만㎡). 초과부분만 경감 제외.
+  // 영 §3②3호 — 본인·배우자 소유분 + 새로 취득하는 면적의 합이 지목별 한도 이내. 초과부분만 경감 제외.
   const farmlandArea = input.farmlandArea;
   const existingArea = input.existingFarmlandArea;
-  const maxArea =
-    kind === "pasture" ? C.SELF_CULTIVATION_MAX_AREA_PASTURE
-    : isForest ? C.SELF_CULTIVATION_MAX_AREA_FOREST
-    : input.isFarmlandPromotionArea ? C.SELF_CULTIVATION_MAX_AREA_PROMOTION
-    : C.SELF_CULTIVATION_MAX_AREA;
-  if (farmlandArea === undefined || farmlandArea <= 0) {
-    ineligibleReasons.push(`(확인 필요) 취득 ${kindLabel} 면적이 없어 면적 한도를 판정할 수 없습니다 (${D}②3호)`);
-  }
-  if (existingArea === undefined) {
-    ineligibleReasons.push(`(확인 필요) 본인·배우자가 이미 소유한 ${kindLabel} 면적(없으면 0)이 없어 면적 한도를 판정할 수 없습니다 (${D}②3호)`);
-  } else if (existingArea >= maxArea) {
-    ineligibleReasons.push(
-      `면적 한도 초과 — 이미 소유한 ${kindLabel} ${existingArea.toLocaleString("ko-KR")}㎡가 ${kindLabel} 한도 ${maxArea.toLocaleString("ko-KR")}㎡ 이상이라 새로 취득하는 ${kindLabel} 전부가 초과부분입니다 (${D}②3호)`
-    );
-  }
+  const areaLimit = assessFarmlandAreaLimit({
+    kind, farmlandArea, existingArea, isFarmlandPromotionArea: input.isFarmlandPromotionArea,
+  });
+  const { maxArea } = areaLimit;
+  ineligibleReasons.push(...areaLimit.ineligibleReasons);
 
   // 요건 불충족 시 감면 불가
   if (ineligibleReasons.length > 0) {

@@ -9,4 +9,7 @@ export const ACQUISITION_REDUCTION_NAMES: Record<AcquisitionReductionType, strin
   private_rental: "민간임대사업자",
   replacement: "토지수용 대체취득",
   urban_redev: "주거환경개선·재개발",
+  agri_facility: "농업용 시설",
+  return_farmer: "귀농인",
+  seomin_house: "서민주택",
 };

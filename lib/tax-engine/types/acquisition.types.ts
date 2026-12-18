@@ -31,6 +31,8 @@ import type { StackedReduction } from "./acquisition-replacement.types";
 import type { ReplacementReductionInput } from "./acquisition-replacement.types";
 import type { UrbanRedevDetail } from "./acquisition-urban-redev.types";
 import type { UrbanRedevReductionInput } from "./acquisition-urban-redev.types";
+import type { AgriReductionDetail, AgriReductionInput } from "./acquisition-agri.types";
+import type { SeominHouseDetail, SeominHouseReductionInput } from "./acquisition-seomin.types";
 
 /**
  * 지목변경 간주취득 과세표준의 산정 근거 (「지방세법」 §10의6)
@@ -125,7 +127,7 @@ export type AcquisitionCause =
  * 취득자 유형
  */
 /** 취득세 감면 종류 — 후보 중 감면세액이 큰 1건(지특법 §180) */
-export type AcquisitionReductionType = "first_home" | "self_cultivation" | "birth_childcare" | "jeonse_fraud" | "private_rental" | "replacement" | "urban_redev";
+export type AcquisitionReductionType = "first_home" | "self_cultivation" | "birth_childcare" | "jeonse_fraud" | "private_rental" | "replacement" | "urban_redev" | "agri_facility" | "return_farmer" | "seomin_house";
 
 export type AcquirerType = "individual" | "corporation" | "government" | "nonprofit";
 
@@ -285,7 +287,7 @@ export interface InstallmentPayment {
 /**
  * 취득세 계산기 메인 입력 타입
  */
-export interface AcquisitionTaxInput extends RentalReductionInput, ReplacementReductionInput, UrbanRedevReductionInput {
+export interface AcquisitionTaxInput extends RentalReductionInput, ReplacementReductionInput, UrbanRedevReductionInput, AgriReductionInput, SeominHouseReductionInput {
   // ─── 물건 정보 ───
   propertyType: PropertyObjectType;
   acquisitionCause: AcquisitionCause;
@@ -763,6 +765,12 @@ export interface AcquisitionTaxResult {
   replacementDetail?: ReplacementDetail;
   /** 주거환경개선·재개발 감면(지특법 §74④⑤) 판정 — 토글을 켠 경우만 */
   urbanRedevDetail?: UrbanRedevDetail;
+  /** 농업용 시설 감면(지특법 §6②) 판정 — 토글을 켠 경우만 */
+  agriFacilityDetail?: AgriReductionDetail;
+  /** 귀농인 감면(지특법 §6④) 판정 — 토글을 켠 경우만 */
+  returnFarmerDetail?: AgriReductionDetail;
+  /** 서민주택 면제(지특법 §33②) 판정 — 토글을 켠 경우만 */
+  seominHouseDetail?: SeominHouseDetail;
   /** §73 면제와 함께 적용된 다른 감면 1건(지특법 §180 단서) — 있으면 `reductionAmount`·감면 부가세는 §73분과의 합계 */
   stackedReduction?: StackedReduction;
 

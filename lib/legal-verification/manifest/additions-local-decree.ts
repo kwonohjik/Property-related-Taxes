@@ -17,6 +17,40 @@
 import type { VerificationRule } from "../verifier-types";
 
 export const LOCAL_DECREE_ADDITIONS: VerificationRule[] = [
+  // ── 농업용 시설·귀농인·서민주택 영 §3④~⑦·§15②③ · 농특세령 §4 — KoreanLaw MCP 현행 본문(영 2026.12.3. 시행본) 실독 2026-12-18 ──
+  {
+    id: "LOCAL_DECREE.AGRI_FACILITY_CRITERIA_3",
+    citation: "지방세특례제한법 시행령 §3",
+    keywords: [
+      "농업용 시설의 소재지가 도시지역 외의 지역일 것",
+      "법 제6조제2항제1호에 따른 고정식 온실과 같은 항 제2호에 따른 시설은 소재지에 관한 제한을 받지 않는다",
+      "사육시설, 소독 및 방역 시설, 착유실, 집란실",
+      "제7항에 따른 귀농일을 기준으로 1년 이전부터",
+      "귀농일 전까지 계속하여 1년 이상",
+      "새로 이주한 해당 농촌으로 전입신고를 하고 거주를 시작한 날",
+    ],
+    keywordMode: "ALL",
+  },
+  {
+    id: "LOCAL_DECREE.SEOMIN_HOUSE_15",
+    citation: "지방세특례제한법 시행령 §15",
+    keywords: [
+      "연면적 또는 전용면적이 40제곱미터 이하인 주택",
+      "취득가액이 1억원 미만인 것을 말한다",
+      "법 제33조제2항에서",
+      "주택의 부속토지만을 소유하는 경우에도 주택을 소유한 것으로 본다",
+    ],
+    keywordMode: "ALL",
+  },
+  {
+    id: "SURTAX_DECREE.RURAL_EXEMPT_AGRI_SEOMIN",
+    citation: "농어촌특별세법 시행령 §4",
+    keywords: [
+      "「지방세특례제한법」 제6조제1항ㆍ제2항 및 제4항",
+      "제33조제1항ㆍ제2항",
+    ],
+    keywordMode: "ALL",
+  },
   // ── 시가표준액·취득시기 ────────────────────────────────────────────
   {
     id: "LOCAL_DECREE.BUILDING_STD_PRICE_PROCEDURE",

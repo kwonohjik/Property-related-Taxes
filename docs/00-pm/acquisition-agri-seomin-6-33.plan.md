@@ -1,6 +1,6 @@
 # 취득세 농업용 시설·귀농인·서민주택 감면 — 지특법 §6②·§6④·§33② 계획서
 
-> 상태: **Plan — 사용자 결정(Q-1~Q-8) 대기** (2026-12-18)
+> 상태: **Do — Q-1~Q-8 권고안 확정**(2026-12-18 사용자 「권고안으로 진행」) · 계획서 #4474
 > 설계: 엔진(`acquisition-tax-senior`)·UI(`acquisition-tax-ui-senior`) 병렬 Plan 보고와 법령 연혁 조사를 합쳤다. 현행 본문(지특법 §6·§33·§177의2, 영 §3·§15, 농특세법 §4, 농특세령 §4)은 KoreanLaw MCP로 직접 조회했다. 과거 시행본·부칙·해석례는 MST를 적어 두었다. baseline은 throwaway probe(`npx tsx`, 저장소 밖) 실측값이고, 감면 후 값은 손계산이다.
 > 산출물: 통합 계획서 1개 · PR 2개(엔진+API → UI) — §73 계획서(`acquisition-replacement-73.plan.md`)와 같은 구조
 
@@ -258,13 +258,13 @@
 | V-2 | §6②·§6④ 6호 본세분 — 법 §4 10호 문언(§6① 농지·임야)으로 과세 설계. 해석례 미확인 | 결과 legalBasis에 근거 명시 |
 | V-3 | §6④ 60일 괄호 경과(2022 부칙 제3조②) — 2021.11.~12. 취득 + 2022.1.1. 이후 귀농 | 엔진은 귀농일 ≥ 2022-01-01이면 괄호 적용 · 경계 고지 |
 | V-4 | §33② 「취득가액」이 과세표준인지 신고가액인지 · 다가구·단독 면적 기준 · 분양권 | 엔진 `taxBase`·`areaSqm` · 고지 |
-| V-5 | 지특법 2024.2.20. 타법 개정(MST 260557)의 §33 변경 | Do 전 본문 조회 |
+| V-5 | 지특법 2024.2.20. 타법 개정(MST 260557)의 §33 변경 | **해결 — 변경 없음.** MST 260557(2024.2.20. 공포·2025.1.1. 시행본)의 §33은 변경 없음(일몰 문언 2024.12.31. 그대로 — 2027.12.31. 연장은 MST 268023, 현행 2026.6.2. 시행본 직접 조회) |
 | V-6 | 자경농민 정의 연혁(2015.12.31.까지 농업계열 학생 포함 등)을 기존 §6① 헬퍼가 다루는지 | Do에서 헬퍼 추출 때 확인 · 다루지 않으면 §6① 기존 한계로 기록 |
 | V-7 | §6①·§6④ 동시 성립 · §36의3·§33② 동시 성립 해석례 없음 | Q-4 |
 | V-8 | 2011년 지방교육세 §151 본문 직접 조회 안 함 · 2016.1.1. 영 §3 귀농인 1호 「이주한 해당」 삭제 의미 | 계산 영향 없음(감면율 연동 · 토글 입력) |
 | V-9 | §177의2 부칙 제12955호 제12조 3호의 「제6조제4항」 열거 이유 | §6④는 50%라 최소납부 대상 아님 — 계산 영향 없음 |
 
-## 10. 사용자 결정 (Q)
+## 10. 사용자 결정 (Q) — 2026-12-18 전부 권고안 확정
 
 - **Q-1 범위** — (권고) **2011.1.1. 이후 취득 전부**(§2 시점 게이트 모두 구현 · §73·§74 선례) / (대안) 현행 시행본 구간만(§6② 2024~·§6④ 2025~·§33② 2025~) 판정하고 그 전은 고지.
 - **Q-2 영 §3④ 단서(온실·축산 「소재지에 관한 제한을 받지 않는다」)가 어디까지 면제하나** — 해석례 없음. (권고) **(가) 2호(주소지 거리)만 면제, 도시지역 밖(1호)은 요구** — 단서가 2호 문장 끝에 붙어 있다 + 확인 필요 고지 / (나) 1호·2호 모두 면제 — 「소재지에 관한 제한」이 글자로는 1호(소재지가 도시지역 밖)에 더 가깝다. F-7이 갈린다.
@@ -277,6 +277,6 @@
 
 ## 11. 진행
 
-1. PR-A 엔진+API: V-5 조회 → 법령 상수·manifest(`npm run verify:legal`) → Pre-Do anchor 4건(F-1·R-1·R-7·S-1) → D-3 헬퍼 추출(기존 anchor 불변 확인: `self-cultivation-law-gap`·`self-cultivation-pasture-forest-cap`·`phase2-special-rate-corp-cultivation`·`reduction-surtax`·`rural-6ho-after-reduction`·`replacement-73-stack`·`birth-jeonse-reduction`·`first-home-*`) → era·판정·select·surtax → Zod ⑫ → 케이스 매트릭스 anchor(`__tests__/tax-engine/acquisition-tax/agri-facility-6-2.anchor.test.ts`·`return-farmer-6-4.anchor.test.ts`·`seomin-house-33-2.anchor.test.ts`·`agri-seomin-era.anchor.test.ts`).
+1. PR-A 엔진+API(✅ 구현 — 2026-12-18): V-5 조회 → 법령 상수·manifest(`npm run verify:legal`) → Pre-Do anchor 4건(F-1·R-1·R-7·S-1) → D-3 헬퍼 추출(기존 anchor 불변 확인: `self-cultivation-law-gap`·`self-cultivation-pasture-forest-cap`·`phase2-special-rate-corp-cultivation`·`reduction-surtax`·`rural-6ho-after-reduction`·`replacement-73-stack`·`birth-jeonse-reduction`·`first-home-*`) → era·판정·select·surtax → Zod ⑫ → 케이스 매트릭스 anchor(`__tests__/tax-engine/acquisition-tax/agri-facility-6-2.anchor.test.ts`·`return-farmer-6-4.anchor.test.ts`·`seomin-house-33-2.anchor.test.ts`·`agri-seomin-era.anchor.test.ts`).
 2. PR-B UI: ①~⑧ · `Step5Farm`·`Step5Seomin` · 결과 카드 · 입력 격자 anchor(`__tests__/calc/acquisition-agri-inputs.anchor.test.ts`·`acquisition-seomin-inputs.anchor.test.ts` — 술어·④ body·⑧ 메시지·③ 복원·⑫ 통과) · E2E `e2e/acquisition-agri-seomin-6-33.spec.ts`(온실 → 위치 칸 없음·body 키 없음 / 창고 거리 미입력 차단 / 귀농인 농지 50% / §6①+§6④ 배너·1건 / 서민주택 면제 / 증여 전환 시 카드·body 사라짐) · 기존 자경농지 E2E 회귀 · 브라우저 수동 확인(Network body).
 3. Check: `ui-engine-sync-checker`(14지점) · 계획 대비 갭 점검.

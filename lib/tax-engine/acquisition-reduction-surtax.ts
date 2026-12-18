@@ -10,7 +10,7 @@
  *
  * 원 미만: 교육세 감면액을 절사하고 남은 금액 = 교육세 − 감면액 — 본세 감면(§6① 50% 경감액 절사)과 같은 방식.
  */
-import { ACQUISITION, ACQUISITION_CONST, ACQUISITION_RENTAL, ACQUISITION_REPLACEMENT } from "./legal-codes";
+import { ACQUISITION, ACQUISITION_AGRI, ACQUISITION_CONST, ACQUISITION_RENTAL, ACQUISITION_REPLACEMENT } from "./legal-codes";
 import { ACQUISITION_URBAN_REDEV } from "./legal-codes";
 import { applyRate } from "./tax-utils";
 import { safeMultiplyThenDivide } from "./tax-utils";
@@ -107,6 +107,12 @@ export function computeReductionSurtax(args: {
   } else if (args.reductionType === "urban_redev") {
     // 농특세령 §4④ — 「제74조제4항ㆍ제5항」 감면분 비과세(법 §4 8호 위임)
     legalBasis.push(ACQUISITION_URBAN_REDEV.RURAL_EXEMPT_URBAN_REDEV);
+  } else if (args.reductionType === "agri_facility" || args.reductionType === "return_farmer") {
+    // 농특세령 §4①3호 — 「지방세특례제한법」 제6조제1항ㆍ제2항 및 제4항 감면분 비과세(법 §4 2호 위임)
+    legalBasis.push(ACQUISITION_AGRI.RURAL_EXEMPT_AGRI);
+  } else if (args.reductionType === "seomin_house") {
+    // 농특세령 §4⑦5호 — 「지방세특례제한법」 제33조제1항ㆍ제2항 감면분 비과세(법 §4 12호 위임)
+    legalBasis.push(ACQUISITION_AGRI.RURAL_EXEMPT_SEOMIN_33);
   } else if (isNationalHousingScale(args)) {
     legalBasis.push(ACQUISITION.RURAL_EXEMPT_SEOMIN_REDUCTION);
   } else {
@@ -128,10 +134,16 @@ export function computeReductionSurtax(args: {
     const ruralAfter = applyRate(R - cut, ACQUISITION_CONST.RURAL_SURCHARGE_RATE);
     ruralSpecialTaxReduction = Math.max(0, ruralBefore - ruralAfter);
     if (ruralSpecialTaxReduction > 0) legalBasis.push(ACQUISITION.RURAL_BASE_AFTER_REDUCTION);
-  } else if ((args.reductionType === "private_rental" || args.reductionType === "urban_redev") && args.reductionRate !== undefined && ruralBefore > 0 && args.ruralSpecialTaxBase !== undefined) {
+  } else if (
+    (args.reductionType === "private_rental" || args.reductionType === "urban_redev" || args.reductionType === "agri_facility" ||
+      args.reductionType === "return_farmer" || args.reductionType === "seomin_house") &&
+    args.reductionRate !== undefined && ruralBefore > 0 && args.ruralSpecialTaxBase !== undefined
+  ) {
     // 민간임대사업자 — 2% 치환 세액 R에 같은 감면율(면제 1 · 85% · 50% · 25%)을 다시 적용(기존 정액 감면과 같은 방식 · 계획서 V-4)
+    // 농업용 시설·귀농인·서민주택도 같은 방식 — 귀농인 농지·임야는 면적 한도 초과 시 경감대상 비율만(`eligibleAreaShare` · 본세와 같은 절사)
     const R = args.ruralSpecialTaxBase;
-    const ruralAfter = applyRate(R - applyRate(R, args.reductionRate), ACQUISITION_CONST.RURAL_SURCHARGE_RATE);
+    const eligibleR = share ? safeMultiplyThenDivide(R, share.eligibleArea, share.totalArea) : R;
+    const ruralAfter = applyRate(R - applyRate(eligibleR, args.reductionRate), ACQUISITION_CONST.RURAL_SURCHARGE_RATE);
     ruralSpecialTaxReduction = Math.max(0, ruralBefore - ruralAfter);
     if (ruralSpecialTaxReduction > 0) legalBasis.push(ACQUISITION.RURAL_BASE_AFTER_REDUCTION);
   } else if (
