@@ -121,7 +121,7 @@ export function Step5Seomin({ form, set }: Step5SeominProps) {
         )}
         {f.on && (
           <p data-testid="seomin-area-price-line" className={hintCls}>
-            1단계 면적 {Number.isFinite(area) && area > 0 ? `${area}㎡` : "미입력"} · 취득가액 {knownBase !== undefined ? `${knownBase.toLocaleString("ko-KR")}원` : "엔진이 정하는 과세표준"} — 40㎡ 이하 · 1억원 미만을 대조합니다 (시행령 §15②)
+            1단계 면적 {Number.isFinite(area) && area > 0 ? `${area}㎡` : "미입력"} · 취득가액 {knownBase !== undefined ? `${knownBase.toLocaleString("ko-KR")}원` : "계산할 때 정해지는 과세표준"} — 40㎡ 이하 · 1억원 미만을 대조합니다 (지방세특례제한법 시행령 §15②)
           </p>
         )}
         <div className={warnBannerCls}>
