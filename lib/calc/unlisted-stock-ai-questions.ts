@@ -4,6 +4,7 @@
  */
 import type { PendingItem } from "@/lib/unlisted-stock-ai/pending";
 import type { FyAmountField } from "@/lib/unlisted-stock-ai/mapping-dictionary";
+import type { UnlistedAiAnswer } from "@/lib/unlisted-stock-ai/answers";
 
 export type QuestionText = { title: string; detail?: string };
 
@@ -21,10 +22,39 @@ export const J4_TARGETS: { value: FyAmountField | "none"; label: string }[] = [
   { value: "none", label: "차감 대상 아님" },
 ];
 
+/** 손금산입 측 업무용승용차 행(P-4) — ⑤에 더하는지 */
+export const J4_CAR_TARGETS: { value: FyAmountField | "none"; label: string }[] = [
+  { value: "addCarriedCarPayment", label: "⑤ 이월 손금산입액(법인세법 §27의2③④ — 감가상각비 800만원 초과 이월분·처분손실)" },
+  { value: "none", label: "⑤가 아님(시행령 §50의2③ 정액법 5년 의무 상각 신고조정 등)" },
+];
+
+const TREATMENT_LABEL = {
+  excluded_insurance_reserve: "㉠ 빼는 유보(보험업 준비금)",
+  excluded_allowance: "㉡ 빼는 유보(제충당금·제준비금)",
+  excluded_valued_asset: "㉢ 빼는 유보(상증법으로 평가한 자산)",
+  included: "③에 넣는 유보",
+} as const;
+
+/** 자동 판정 한 줄 — 무엇을 어떻게 정했는가 */
+export function autoDecisionText(p: PendingItem, a: UnlistedAiAnswer): string {
+  if (a.code === "J-1") return `제50호(을) 「${p.account}」 ${won(p.amount)} → ${TREATMENT_LABEL[a.treatment]}`;
+  if (a.code === "J-4") {
+    const label = [...J4_TARGETS, ...J4_CAR_TARGETS].find((t) => t.value === a.target)?.label ?? a.target;
+    return `${year(p)}제15호 「${p.account}」 ${won(p.amount)}(처분 ${p.disposition || "없음"}) → ${label}`;
+  }
+  if (a.code === "J-17") return `⑬ 배당금·상여금 → ${won(a.amount)}`;
+  return p.code;
+}
+
 export function questionText(p: PendingItem): QuestionText {
   switch (p.code) {
     case "J-1":
-      return { title: `제50호(을) 「${p.account}」 기말잔액 ${won(p.amount)} — ③ 유보금액에서 빼는 유보입니까?`, detail: "평가심의위원회 운영규정 별지 제4호 서식 부표3 제2쪽 작성방법 3" };
+      return {
+        title: `제50호(을) 「${p.account}」 기말잔액 ${won(p.amount)} — ③ 유보금액에서 빼는 유보입니까?`,
+        detail: p.related?.length
+          ? "작성방법 3 ㉢ — 상각자산 중 일부만 상증법으로 평가했습니다. 장부를 유지하는 자산의 유보는 빼지 않습니다(아래 목록 참고)"
+          : "평가심의위원회 운영규정 별지 제4호 서식 부표3 제2쪽 작성방법 3",
+      };
     case "J-2":
       return { title: `「${p.account}」 — §55① 장부가액(취득가액 − 감가상각누계액)과, 평가액이 그보다 적을 때 정당한 사유가 있는지`, detail: "상증령 §55① 후단 · 재무상태표 금액과 다를 수 있습니다(대법원 2024두41069)" };
     case "J-3":
@@ -32,9 +62,12 @@ export function questionText(p: PendingItem): QuestionText {
     case "J-3b":
       return { title: `「${p.account}」(지분 ${p.note}) — 그 법인이 평가 대상 법인 주식을 가지고 있습니까? 아니면 1주당 상증법 평가액`, detail: "상호보유면 이 기능에서는 평가할 수 없습니다" };
     case "J-4":
+      if (p.field === "addCarriedCarPayment") {
+        return { title: `${year(p)}제15호 손금산입 「${p.account}」 ${won(p.amount)} — ⑤ 이월 손금산입액입니까?`, detail: "⑤는 법인세법 §27의2③④ 이월분만 더합니다(상증령 §56④1다)" };
+      }
       return { title: `${year(p)}제15호 「${p.account}」 ${won(p.amount)}(처분 ${p.disposition || "없음"}) — 어느 칸에서 뺍니까?`, detail: "그 해 법인세 가산세는 법인세액(⑧)에 이미 들어 있어 여기서 다시 빼지 않습니다" };
     case "J-5":
-      return { title: `재무상태표 「${p.account}」 ${won(p.amount)} — 평가기준일 현재 비용으로 확정된 금액입니까?`, detail: "상증칙 §17의2 4호 — 확정분은 재무상태표 금액 그대로 두고 따로 더하지 않습니다" };
+      return { title: `재무상태표 충당금 ${p.rows?.length ?? 0}개 중 평가기준일 현재 비용으로 확정된 것이 있습니까?`, detail: "상증칙 §17의2 4호 · 작성방법 15 「비용 확정분 제외」 — 확정분은 재무상태표 금액 그대로 두고, 확정되지 않은 충당금은 부채에서 뺍니다" };
     case "J-6":
       return { title: "평가기준일 현재 받을 권리가 확정된 금액(보험금 등) − 장부에 이미 계상된 금액", detail: "상증칙 §17의2 1호 · 없으면 0" };
     case "J-7":

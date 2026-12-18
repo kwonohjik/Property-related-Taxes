@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import type { PendingItem } from "@/lib/unlisted-stock-ai/pending";
 import type { ExtraDeltaRow, UnlistedAiAnswer } from "@/lib/unlisted-stock-ai/answers";
 import type { DraftCapitalChange } from "@/lib/unlisted-stock-ai/map-net-asset";
-import { J4_TARGETS } from "@/lib/calc/unlisted-stock-ai-questions";
+import { J4_CAR_TARGETS, J4_TARGETS } from "@/lib/calc/unlisted-stock-ai-questions";
 
 export type AnswerContext = { years: string[]; realEstate: { rowId: string; label: string }[]; capitalChanges: DraftCapitalChange[] };
 type Any = Record<string, unknown> & { code: string };
@@ -94,7 +94,8 @@ export function UnlistedPdfAnswerField({ p, value, onChange, ctx }: { p: Pending
 
   switch (p.code) {
     case "J-1":
-      return radio([{ value: "excluded_insurance_reserve", label: "㉠ 보험업 책임·비상위험준비금 부인" }, { value: "excluded_allowance", label: "㉡ 제충당금·제준비금 부인" }, { value: "excluded_valued_asset", label: "㉢ 상증법으로 평가한 자산에 포함" }, { value: "included", label: "포함(그 밖의 유보)" }], "treatment", "stack");
+      // ㉠(보험업 준비금)은 고를 일이 없다 — 보험업은 분석 단계에서 차단(D-14)
+      return radio([{ value: "excluded_allowance", label: "㉡ 제충당금·제준비금 부인" }, { value: "excluded_valued_asset", label: "㉢ 상증법으로 평가한 자산에 포함" }, { value: "included", label: "포함(그 밖의 유보)" }], "treatment", "stack");
     case "J-2":
       return (
         <div className="space-y-2">
@@ -110,9 +111,27 @@ export function UnlistedPdfAnswerField({ p, value, onChange, ctx }: { p: Pending
     case "J-3b":
       return (<div className="space-y-2">{radio([{ value: "true", label: "상호보유" }, { value: "false", label: "아님" }], "crossHolding", "inline", (v) => v === "true")}{a.crossHolding === false && <Amount label="1주당 상증법 평가액" value={a.perShare} onChange={(n) => put({ perShare: n })} testId={`${tid}-amount`} />}</div>);
     case "J-4":
-      return (<div className="space-y-2">{radio(J4_TARGETS, "target", "stack")}{p.amount == null && a.target !== undefined && a.target !== "none" && <Amount label="원본 금액" value={a.amount} onChange={(n) => put({ amount: n })} testId={`${tid}-amount`} />}</div>);
-    case "J-5":
-      return radio([{ value: "true", label: "확정분" }, { value: "false", label: "아님" }], "confirmed", "inline", (v) => v === "true");
+      return (<div className="space-y-2">{radio(p.field === "addCarriedCarPayment" ? J4_CAR_TARGETS : J4_TARGETS, "target", "stack")}{p.amount == null && a.target !== undefined && a.target !== "none" && <Amount label="원본 금액" value={a.amount} onChange={(n) => put({ amount: n })} testId={`${tid}-amount`} />}</div>);
+    case "J-5": {
+      const rows = p.rows ?? [];
+      const confirmed = (a.confirmed as Record<string, boolean> | undefined) ?? {};
+      return (
+        <div className="space-y-2">
+          <YesNo name={tid} value={typeof a.has === "boolean" ? a.has : undefined}
+            onChange={(v) => put({ has: v, confirmed: v ? {} : Object.fromEntries(rows.map((r) => [r.key, false])) })} />
+          {a.has === true && rows.map((r) => (
+            <div key={r.key} className="space-y-1">
+              <p className="text-sm">
+                {r.parent ? `${r.parent.label} 차감 ` : ""}「{r.account}」 <span className="font-mono tabular-nums">{r.amount == null ? "인쇄 오기 — 원문 확인" : r.amount.toLocaleString("ko-KR")}</span>
+              </p>
+              <RadioCardGroup name={`${tid}-${r.key}`} layout="inline" value={confirmed[r.key] === undefined ? "" : String(confirmed[r.key])}
+                onChange={(v) => put({ confirmed: { ...confirmed, [r.key]: v === "true" } })}
+                options={[{ value: "true", label: "비용 확정분", testId: `${tid}-${r.key.replace(/[^\w-]/g, "_")}-true` }, { value: "false", label: "아님", testId: `${tid}-${r.key.replace(/[^\w-]/g, "_")}-false` }]} />
+            </div>
+          ))}
+        </div>
+      );
+    }
     case "J-13":
       return radio([{ value: "true", label: "§25 손금불산입" }, { value: "false", label: "§25 밖의 조정" }], "section25", "inline", (v) => v === "true");
     case "J-7": {

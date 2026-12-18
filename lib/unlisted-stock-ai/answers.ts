@@ -35,8 +35,8 @@ export type UnlistedAiAnswer =
   | { code: "J-3b"; crossHolding: false; perShare: number }
   /** 제15호 행 — 차감 칸 또는 「차감 대상 아님」. 인쇄 오기 행(금액 null)은 amount 필수 */
   | { code: "J-4"; target: FyAmountField | "none"; amount?: number }
-  /** 충당금 — 평가기준일 현재 비용 확정분인가 */
-  | { code: "J-5"; confirmed: boolean }
+  /** 충당금 행마다 평가기준일 현재 비용 확정분인가(키 = `PendingItem.rows[].key`) */
+  | { code: "J-5"; confirmed: Record<string, boolean> }
   | { code: "J-6"; amount: number }
   /** 평가기간 내 시가가 있는 자산(빈 목록 = 없음) */
   | { code: "J-7"; rows: { rowId: string; marketValue: number }[] }

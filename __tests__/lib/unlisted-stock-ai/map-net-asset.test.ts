@@ -63,12 +63,14 @@ describe("MN-2 사례 K — 행과 질문", () => {
     // 해답 평가액 1,800,000,000 = 27% 법인 보충적 평가액 + 3.9% 법인 취득가액(J-3)
     expect(codes("J-3b")[0].amount! + codes("J-3")[0].related!.find((x) => x.label === "취득원가")!.amount).toBe(kRow("매도가능증권").evaluationAmount);
   });
-  it("충당금 J-5 — 자산 차감 대손·재고평가 6 + 부채 판매보증 1 · 감가상각누계액·국고보조금·퇴직급여충당부채는 아니다", () => {
-    expect(codes("J-5").map((p) => p.account)).toEqual(["대손충당금", "대손충당금", "대손충당금", "대손충당금", "재고자산평가충당금", "재고자산평가충당금", "판매보증충당금부채"]);
+  it("충당금 J-5 — 한 질문(Q-C)에 자산 차감 대손·재고평가 6 + 부채 판매보증 1 · 감가상각누계액·국고보조금·퇴직급여충당부채는 아니다", () => {
+    expect(codes("J-5")).toHaveLength(1);
+    const rows = codes("J-5")[0].rows!;
+    expect(rows.map((r) => r.account)).toEqual(["대손충당금", "대손충당금", "대손충당금", "대손충당금", "재고자산평가충당금", "재고자산평가충당금", "판매보증충당금부채"]);
     // 첫 대손충당금의 본 계정 = 매출채권 → 「아님」이면 해답 평가차액 행(매출채권 2,986,106,372 / 2,956,245,314)
-    const p = codes("J-5")[0];
-    expect(p.related).toEqual([{ label: "매출채권", amount: kRow("매출채권").evaluationAmount }]);
-    expect(kRow("매출채권").evaluationAmount - p.amount!).toBe(kRow("매출채권").bookAmount);
+    expect(rows[0].parent).toEqual({ label: "매출채권", amount: kRow("매출채권").evaluationAmount });
+    expect(kRow("매출채권").evaluationAmount - rows[0].amount!).toBe(kRow("매출채권").bookAmount);
+    expect(rows[6].parent).toBeUndefined();
   });
   it("그 밖의 행으로 잘못 추출된 「평가기준일까지의 법인세」는 평가차액 행이 아니다(이중 차감) — J-18 참고 금액 한 번", () => {
     expect(m.deltaRows.some((r) => r.rowId.startsWith("oth-"))).toBe(false);

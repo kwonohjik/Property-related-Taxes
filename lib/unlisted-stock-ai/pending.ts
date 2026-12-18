@@ -4,6 +4,7 @@
  */
 import type { FyAmountField } from "./mapping-dictionary";
 import type { NetAssetField } from "./map-net-asset";
+import type { UnlistedAiAnswer } from "./answers";
 
 export type PendingCode =
   /** 제50호(을) 행 — ③에서 빼는 유보인가(㉠·㉡·㉢·포함) */
@@ -14,7 +15,7 @@ export type PendingCode =
   | "J-3"
   /** 지분 10% 초과 비상장주식 — 상호보유·1주당 평가액 */
   | "J-3b"
-  /** 충당금 중 비용 확정분인가 */
+  /** 충당금 중 비용 확정분인가 — 충당금 행 전부를 한 질문으로(`rows`) */
   | "J-5"
   /** 확정된 받을 권리 − 장부 중복분(⑤) */
   | "J-6"
@@ -90,4 +91,11 @@ export type PendingItem = {
   note?: string;
   /** 업로드 서식으로 판정할 수 없는 사항 — 질문 표 맨 아래 묶음에서 전체 1회 묻는다(D-18) */
   outsideDocuments?: true;
+  /** 한 질문에 묶은 행(J-5 충당금 — 행마다 답) */
+  rows?: { key: string; account: string; amount: number | null; parent?: { label: string; amount: number } }[];
+  /**
+   * 작성방법 문언·조문이 답을 정하는 자리 — 질문 표가 아니라 「자동 판정」 묶음에 근거와 함께 보인다(Q-A).
+   * 사용자가 답을 넣으면(「바꾸기」) 그 답이 이긴다.
+   */
+  auto?: { answer: UnlistedAiAnswer; basis: string; check?: string };
 };

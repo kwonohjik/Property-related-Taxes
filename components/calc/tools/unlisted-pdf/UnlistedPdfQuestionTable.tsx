@@ -3,10 +3,13 @@
 /**
  * 질문 표 — 문서에 근거가 있는 질문 + 맨 아래 「문서로 확인할 수 없는 사항」 묶음(D-18). 행마다 답(「모름」 없음 — D-11).
  * 미답 질문은 rose 테두리. 설계 §4.6.
+ * 작성방법 문언·조문이 답을 정한 자리는 질문이 아니라 「자동 판정」 묶음에 근거와 함께 보이고, 「바꾸기」로 직접 답할 수 있다(Q-A).
  */
+import { useState } from "react";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { TONE } from "@/components/calc/shared/tones";
-import { questionText } from "@/lib/calc/unlisted-stock-ai-questions";
+import { Button } from "@/components/ui/button";
+import { autoDecisionText, questionText } from "@/lib/calc/unlisted-stock-ai-questions";
 import type { PendingItem } from "@/lib/unlisted-stock-ai/pending";
 import type { UnlistedAiAnswer, UnlistedAiAnswers } from "@/lib/unlisted-stock-ai/answers";
 import { UnlistedPdfAnswerField, type AnswerContext } from "./UnlistedPdfAnswerField";
@@ -38,14 +41,39 @@ function QuestionCard({ p, answer, open, onAnswer, ctx }: { p: PendingItem; answ
   );
 }
 
+function AutoDecisionRow({ p, answer, onAnswer, ctx }: { p: PendingItem; answer: UnlistedAiAnswer | undefined; onAnswer: (a: UnlistedAiAnswer) => void; ctx: AnswerContext }) {
+  const [editing, setEditing] = useState(false);
+  const auto = p.auto!;
+  const current = answer ?? auto.answer;
+  const tid = `unlisted-pdf-auto-${p.id.replace(/[^\w-]/g, "_")}`;
+  return (
+    <li className="space-y-1 rounded-md border border-border p-3" data-testid={tid} data-overridden={answer ? "yes" : "no"}>
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-sm">
+          {autoDecisionText(p, current)}
+          {answer && <span className={`ml-2 rounded px-1.5 py-0.5 text-micro ${TONE.amber.badge}`}>직접 고침</span>}
+        </p>
+        <Button type="button" variant="outline" size="sm" onClick={() => setEditing((v) => !v)} data-testid={`${tid}-edit`}>
+          {editing ? "닫기" : "바꾸기"}
+        </Button>
+      </div>
+      <p className="text-caption text-muted-foreground">근거 — {auto.basis}</p>
+      {auto.check && <p className={`text-caption ${TONE.amber.title}`}>{auto.check}</p>}
+      {editing && <UnlistedPdfAnswerField p={p} value={current} onChange={onAnswer} ctx={ctx} />}
+    </li>
+  );
+}
+
 export function UnlistedPdfQuestionTable({
   questions,
+  autoDecisions = [],
   unanswered,
   answers,
   onAnswer,
   ctx,
 }: {
   questions: PendingItem[];
+  autoDecisions?: PendingItem[];
   unanswered: PendingItem[];
   answers: UnlistedAiAnswers;
   onAnswer: (id: string, a: UnlistedAiAnswer) => void;
@@ -68,6 +96,17 @@ export function UnlistedPdfQuestionTable({
       </p>
       {docs.length > 0 && <ToneCard tone="amber" title={`문서에서 확인한 질문 ${docs.length}건`}>{list(docs)}</ToneCard>}
       {outside.length > 0 && <ToneCard tone="violet" title={`문서로 확인할 수 없는 사항 ${outside.length}건`}>{list(outside)}</ToneCard>}
+      {autoDecisions.length > 0 && (
+        <div data-testid="unlisted-pdf-auto-decisions">
+          <ToneCard tone="sky" title={`자동 판정 ${autoDecisions.length}건 — 작성방법·조문이 답을 정한 자리`}>
+            <ol className="space-y-2">
+              {autoDecisions.map((p) => (
+                <AutoDecisionRow key={p.id} p={p} answer={answers[p.id]} onAnswer={(a) => onAnswer(p.id, a)} ctx={ctx} />
+              ))}
+            </ol>
+          </ToneCard>
+        </div>
+      )}
     </div>
   );
 }

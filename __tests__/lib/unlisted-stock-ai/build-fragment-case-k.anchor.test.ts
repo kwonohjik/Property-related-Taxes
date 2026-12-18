@@ -21,7 +21,7 @@ function textbookAnswer(p: PendingItem): UnlistedAiAnswer {
     case "J-3": return { code: "J-3", method: "acquisition", amount: p.related!.find((x) => x.label === "취득원가")!.amount };
     case "J-3b": return { code: "J-3b", crossHolding: false, perShare: p.amount! / p.related!.find((x) => x.label === "보유주식수")!.amount };
     case "J-4": return { code: "J-4", target: p.account === "잡손실" ? "subFines" : p.account === "세금과공과금" ? "subWithholdingPenalty" : "none" };
-    case "J-5": return { code: "J-5", confirmed: false };
+    case "J-5": return { code: "J-5", confirmed: Object.fromEntries((p.rows ?? []).map((r) => [r.key, false])) };
     case "J-6": return { code: "J-6", amount: 500_000_000 - 2_000_000 }; // 보험금 수령 권리 − 장부 계상 보험료
     case "J-7": return { code: "J-7", rows: [] };
     case "J-9": return { code: "J-9", years: [] };
@@ -77,6 +77,33 @@ describe("BF-1 사례 K — 추출 결과 + 답 → 엔진 = PR-0a 기준선", (
     const { [id]: _drop, ...rest } = answers;
     const r = buildFragment({ ...base, answers: rest });
     expect([r.input, r.unanswered.map((p) => p.id)]).toEqual([null, [id]]);
+  });
+
+  // 질문 자동화 확대(계획 net-asset-automation · Q-A~Q-F (a)) — 교재 답과 같은 판정을 문언·조문으로 정한다
+  it("AD-1 답 전 질문 31건 · 자동 판정 6건(③ 유보 4 · J-4 재고자산평가충당금 · ⑬ 배당금) — 교재 답과 같다", () => {
+    expect(first.questions).toHaveLength(31);
+    const auto = Object.fromEntries(first.autoDecisions.map((p) => [`${p.code}:${p.account ?? ""}`, p.auto!.answer]));
+    expect(auto).toEqual({
+      "J-1:미확정비용": { code: "J-1", treatment: TREATMENT["미확정비용"] },
+      "J-1:재고자산평가충당금": { code: "J-1", treatment: TREATMENT["재고자산평가충당금"] },
+      "J-1:퇴직급여충당부채": { code: "J-1", treatment: TREATMENT["퇴직급여충당부채"] },
+      "J-1:퇴직연금부담금": { code: "J-1", treatment: TREATMENT["퇴직연금부담금"] },
+      "J-4:재고자산평가충당금": { code: "J-4", target: "none" },
+      "J-17:": { code: "J-17", amount: 124_327_260 },
+    });
+    expect(first.questions.filter((p) => p.code === "J-1").map((p) => p.account)).toEqual(["감가상각비", "미수수익"]);
+  });
+
+  it("AD-2 R-3 — J-11 답으로 미수수익 평가 행이 생기면 J-1 미수수익은 질문에서 자동 ㉢으로 옮긴다", () => {
+    expect(done.questions).toHaveLength(30);
+    expect(done.autoDecisions.find((p) => p.code === "J-1" && p.account === "미수수익")?.auto?.answer).toEqual({ code: "J-1", treatment: "excluded_valued_asset" });
+  });
+
+  it("AD-3 「바꾸기」 — 사용자 답이 자동 판정을 이긴다(퇴직급여충당부채를 ③에 넣으면 ③ 행 처리가 바뀐다)", () => {
+    const id = first.autoDecisions.find((p) => p.code === "J-1" && p.account === "퇴직급여충당부채")!.id;
+    const r = buildFragment({ ...base, answers: { ...answers, [id]: { code: "J-1", treatment: "included" } } });
+    expect(r.input!.netAssetValueRaw.corpTaxReservedRows!.find((x) => x.accountName === "퇴직급여충당부채")!.treatment).toBe("included");
+    expect(done.input!.netAssetValueRaw.corpTaxReservedRows!.find((x) => x.accountName === "퇴직급여충당부채")!.treatment).toBe("excluded_allowance");
   });
 });
 

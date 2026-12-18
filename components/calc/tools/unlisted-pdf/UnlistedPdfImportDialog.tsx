@@ -159,7 +159,7 @@ export function UnlistedPdfImportDialog({
             <div className="space-y-4">
               <UnlistedPdfReviewSummary result={result} blockers={fragment.blockers} notices={[...result.notices, ...fragment.notices]} />
               {fragment.blockers.length === 0 && (
-                <UnlistedPdfQuestionTable questions={fragment.questions} unanswered={fragment.unanswered} answers={answers}
+                <UnlistedPdfQuestionTable questions={fragment.questions} autoDecisions={fragment.autoDecisions} unanswered={fragment.unanswered} answers={answers}
                   onAnswer={(id: string, a: UnlistedAiAnswer) => setAnswers((s) => ({ ...s, [id]: a }))} ctx={ctx} />
               )}
             </div>
