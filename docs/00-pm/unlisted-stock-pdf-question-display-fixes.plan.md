@@ -63,3 +63,45 @@ mutation(구현 후): P-1 표 렌더 제거 → JD-2만 실패 · P-2 `build-fra
 ### 1.6 범위 밖
 
 - 대화상자 `ctx.realEstate`도 J-12 반영 전 묶음에서 만든다(`UnlistedPdfImportDialog.tsx:67`) — 같은 꼴의 시점 차이 가능성. 이번에 고치지 않고 적어 둔다(확인 필요).
+
+## 2. J-12 검산 불일치 — 어느 사업연도·몇 쪽 서식인지 보인다
+
+### 2.1 현상 (2026-12-18 사용자 보고)
+
+제15호가 3개(사업연도마다) 있는데 J-12 카드 제목이 「검산이 맞지 않습니다 — 제15호 손금산입·익금불산입 행 합 = 합계 — 적힌 값 … · 계산 값 …」뿐이라 **어느 연도 서식인지 모른다** — 원본을 찾아 확인할 수 없다.
+
+사례 K(실호출 3회차 추출 결과로 확인):
+
+| 서식 | 쪽 | 적힌 손금산입 합계 | 행 합 |
+|---|---|---|---|
+| 2024 사업연도 제15호 | 5 | 1,020,765,846 | 1,021,765,846 |
+| 2023 사업연도 제15호 | 7 | 794,463,282 | 963,003,282 |
+| 2022 사업연도 제15호 | 9 | 1,400,232,992 | 1,400,232,992(일치 — 질문 없음) |
+
+### 2.2 원인 (코드 확인)
+
+- 연도 표시 도우미 `year(p)`가 이미 있다(`lib/calc/unlisted-stock-ai-questions.ts:12` — `p.fiscalYearEnd`가 있으면 「2024 사업연도 」). J-4·J-13·J-14·missing_amount는 쓰지만 **J-12 제목(`:83-84`)은 쓰지 않는다**.
+- 검산에서 나온 J-12(`lib/unlisted-stock-ai/post-questions.ts:45` 평가차이 자료 · `:51-54` 제15호 행 합 · `:63-66` 제3호 등식)는 **`fiscalYearEnd`를 싣지 않는다** — 문서에는 있다(`docKey` `form15:2024-12-31:0` · `data.fiscalYearEnd` · `pages`).
+- 매핑에서 나온 J-12(인쇄 문자열 ≠ 금액)는 제6쪽 쪽이 `fiscalYearEnd`를 싣지만(`map-fiscal-years.ts:55`) 제목이 안 써서 역시 안 보인다. 순자산 쪽(`map-net-asset.ts:70`)은 평가기준일 문서라 연도가 없다 — 쪽만 보이면 된다.
+
+### 2.3 설계
+
+① `PendingItem`에 `pages?: number[]`를 더한다. 검산 J-12 3곳과 매핑 J-12 2곳(`map-fiscal-years.ts:55` · `map-net-asset.ts:70`)이 그 문서의 `fiscalYearEnd`(제3호·제15호만)와 `pages`를 싣는다.
+
+② J-12 제목 = `${year(p)}${서식 이름}(${쪽}쪽) 검산이 맞지 않습니다 — …`. 예: 「2023 사업연도 제15호(7쪽) 검산이 맞지 않습니다 — 손금산입·익금불산입 행 합 = 합계 — 적힌 값 794,463,282 · 계산 값 963,003,282」. 쪽 표기는 `cross-check.ts:208` `pagesLabel`(이어진 쪽 「4~8」)을 공용으로 꺼내 쓴다.
+
+③ 참고 줄의 내부 경로를 숨긴다 — 지금 「참고 — rows[14].amount 국세환급금이자: 500,000」처럼 금액 경로가 그대로 보인다. `related` 항목에 `path?: string`을 더해 경로는 거기 두고 화면 라벨은 「국세환급금이자(15번째 행)」로 한다. 「값을 고침」은 지금 라벨을 잘라 경로를 얻는다(`UnlistedPdfAnswerField.tsx:170`) → `r.path`를 읽게 바꾼다. 제3호(`codes.21`)·평가차이 자료 참고 줄도 같은 방식.
+
+### 2.4 테스트 계획 · 안전망
+
+| ID | 파일 | 단언 |
+|---|---|---|
+| JY-1 | `__tests__/lib/unlisted-stock-ai/post-questions.test.ts`(또는 사례 K 앵커) | 사례 K → 제15호 J-12 2건의 `fiscalYearEnd` = 2024-12-31 · 2023-12-31, `pages` = [5] · [7] |
+| JY-2 | `__tests__/components/unlisted-pdf-import-dialog.test.tsx` | 제15호 J-12 카드 제목에 「2023 사업연도 제15호(7쪽)」 · 참고 줄에 「rows[」가 없다 |
+| JY-3 | 같은 대화상자 테스트 | J-12 「값을 고침」으로 고친 값이 그 행 금액에 들어간다(경로를 `r.path`로 읽어도 동작 — 기존 동작 고정) |
+
+mutation: P-4 J-12 제목에서 `year(p)` 제거 → JY-2 실패 · P-5 post-questions에서 `fiscalYearEnd` 제거 → JY-1 실패 · P-6 「값을 고침」 경로를 라벨 자르기로 되돌림 → JY-3 실패.
+
+- **V-2(확인 필요)**: J-12 말고 연도별 질문(J-9·J-10·J-15 하단 묶음 등) 중 제목에 연도가 안 보이는 것이 더 있는지 — 구현 때 사례 K 화면 전수로 확인하고 있으면 같은 방식으로 고친다.
+
+손볼 파일(예상): `pending.ts` · `post-questions.ts` · `map-fiscal-years.ts` · `map-net-asset.ts` · `cross-check.ts`(`pagesLabel` export) · `unlisted-stock-ai-questions.ts` · `UnlistedPdfAnswerField.tsx` · 테스트 2. 시간: 약 40분. 세액 불변(표시·경로 키만) — BF-1 불변으로 확인.
