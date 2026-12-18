@@ -9,7 +9,7 @@
  * - 파괴적 액션은 BaseUI Dialog(window.confirm 금지).
  */
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Download, Upload } from "lucide-react";
 import {
   Dialog,
@@ -31,6 +31,7 @@ import {
   type EncryptedBackupFile,
 } from "@/lib/storage/backup-crypto";
 import { downloadJson, formatIsoStamp } from "@/lib/utils/file-download";
+import { pullDevHistoryInbox } from "@/lib/storage/dev-history-inbox-client";
 import type { UserMode, LocalTaxType } from "@/lib/storage/types";
 
 interface Props {
@@ -69,6 +70,30 @@ export function HistoryBackupActions({ mode, onImported, currentFilter }: Props)
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<SaveToastMessage | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // 이력 받은편지함(로컬 개발 서버 전용 — lib/storage/dev-history-inbox.ts): 다른 브라우저에서
+  // 계산해 넣어 둔 백업을 진입 시 병합 가져오기. 배포 빌드에서는 이 분기가 사라진다.
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "development") return;
+    let cancelled = false;
+    pullDevHistoryInbox()
+      .then((res) => {
+        if (cancelled || !res) return;
+        onImported();
+        const parts = [`신규 ${res.added}건`];
+        if (res.skipped) parts.push(`중복 ${res.skipped}건 건너뜀`);
+        if (res.failed.length) parts.push(`실패 ${res.failed.join(", ")}`);
+        setToast({
+          kind: res.failed.length ? "error" : "success",
+          text: `받은편지함에서 가져옴 — ${parts.join(", ")}`,
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 진입 시 1회
+  }, []);
 
   function resetExportDialog() {
     setExportOpen(false);
