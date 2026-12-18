@@ -459,12 +459,18 @@ test.describe("N1 — 비사업용 토지: 입력칸이 없는 지목에 남은 
       await next(page).click();
       // 수정 전에는 이 오류 하나가 떠서 1단계에 갇혔다 — 카드 안에 그 칸(앵커)이 0개라 이동도 못 했다
       await goesToHolding(page);
+      // 자산 1의 정밀판정 검증은 보유 상황 단계가 한다(2026-12-18) — 그 단계에서도 막지 않아야 한다
+      await next(page).click();
+      await expect(page.getByRole("button", { name: "감면·공제", exact: true })).toHaveAttribute("aria-current", "step");
       await expect(panel(page).getByText(/번째 행/)).toHaveCount(0);
     });
   }
 
   test("🔑 긍정 짝 — 농지 + 빈 사업용 사용기간 행은 여전히 막고, 그 칸으로 이동한다", async ({ page }) => {
     await seedFormAndOpen(page, nblLand("farmland", { nblBusinessUsePeriods: [emptyBusinessRow] }));
+    await next(page).click();
+    // 자산 1의 정밀판정 칸은 보유 상황에 있다 — 그 단계의 「다음」이 막는다(2026-12-18)
+    await goesToHolding(page);
     await next(page).click();
     const issue = panel(page).getByRole("button", { name: /사업용 사용기간\(자경 등\) 1번째 행/ });
     await expect(issue).toBeVisible(); // 게이트를 지운 게 아니다 — 이 오류가 먼저 떠야 위 「막지 않는다」가 의미를 갖는다
@@ -476,6 +482,9 @@ test.describe("N1 — 비사업용 토지: 입력칸이 없는 지목에 남은 
 
   test("🔑 긍정 짝 — 임야 + 빈 거주 이력 행은 여전히 막는다 (재촌 판정 대상 — 입력칸이 있다)", async ({ page }) => {
     await seedFormAndOpen(page, nblLand("forest", { nblResidenceHistories: [emptyResidenceRow] }));
+    await next(page).click();
+    // 자산 1의 정밀판정 칸은 보유 상황에 있다 — 그 단계의 「다음」이 막는다(2026-12-18)
+    await goesToHolding(page);
     await next(page).click();
     const issue = panel(page).getByRole("button", { name: /거주 이력 1번째 행/ });
     await expect(issue).toBeVisible();
