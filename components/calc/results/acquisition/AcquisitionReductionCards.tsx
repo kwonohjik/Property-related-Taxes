@@ -5,6 +5,8 @@ import { RentalReductionDetailCard } from "./RentalReductionDetailCard";
 import { ReplacementReductionDetailCard } from "./ReplacementReductionDetailCard";
 import { UrbanRedevReductionDetailCard } from "./UrbanRedevReductionDetailCard";
 import { AgriFacilityDetailCard, ReturnFarmerDetailCard, SeominHouseDetailCard } from "./AgriSeominDetailCards";
+import { CalamityDetailCard } from "./VeteranCalamityDetailCards";
+import { VeteranLoanDetailCard } from "./VeteranCalamityDetailCards";
 import { TaxRow } from "./AcquisitionTaxRow";
 
 /**
@@ -59,7 +61,7 @@ export function ReductionAmountRows({ result }: { result: AcquisitionTaxResult }
 }
 
 /**
- * 감면 상세 카드 묶음 — 자경농지·민간임대사업자·토지수용 대체취득·주거환경개선·재개발·농업용 시설·귀농인·서민주택
+ * 감면 상세 카드 묶음 — 자경농지·민간임대사업자·토지수용 대체취득·주거환경개선·재개발·농업용 시설·귀농인·서민주택·천재지변 피해·국가유공자 대부금
  * 순차 적용(§180 종전 단서)의 「다른 감면 1건」(`stackedReduction`)은 1차 감면 카드(`reductionType`)에만 보인다.
  */
 export function ReductionDetailCards({ result }: { result: AcquisitionTaxResult }) {
@@ -69,7 +71,7 @@ export function ReductionDetailCards({ result }: { result: AcquisitionTaxResult 
       {result.selfCultivationReductionDetail && <SelfCultivationDetailCard detail={result.selfCultivationReductionDetail} />}
       {result.privateRentalDetail && <RentalReductionDetailCard detail={result.privateRentalDetail} />}
       {result.replacementDetail && (
-        <ReplacementReductionDetailCard detail={result.replacementDetail} stacked={result.reductionType === "urban_redev" ? undefined : stacked} />
+        <ReplacementReductionDetailCard detail={result.replacementDetail} stacked={result.reductionType === "urban_redev" || result.reductionType === "calamity" ? undefined : stacked} />
       )}
       {result.urbanRedevDetail && (
         <UrbanRedevReductionDetailCard detail={result.urbanRedevDetail} stacked={result.reductionType === "urban_redev" ? stacked : undefined} />
@@ -77,6 +79,8 @@ export function ReductionDetailCards({ result }: { result: AcquisitionTaxResult 
       {result.agriFacilityDetail && <AgriFacilityDetailCard detail={result.agriFacilityDetail} />}
       {result.returnFarmerDetail && <ReturnFarmerDetailCard detail={result.returnFarmerDetail} />}
       {result.seominHouseDetail && <SeominHouseDetailCard detail={result.seominHouseDetail} />}
+      {result.calamityDetail && <CalamityDetailCard detail={result.calamityDetail} stacked={result.reductionType === "calamity" ? stacked : undefined} />}
+      {result.veteranLoanDetail && <VeteranLoanDetailCard detail={result.veteranLoanDetail} />}
     </>
   );
 }

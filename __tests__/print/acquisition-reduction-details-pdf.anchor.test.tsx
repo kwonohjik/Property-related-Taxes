@@ -13,6 +13,7 @@ import { calcAcquisitionTax } from "@/lib/tax-engine/acquisition-tax";
 import type { AcquisitionTaxInput } from "@/lib/tax-engine/types/acquisition.types";
 import { rentalBuy } from "../tax-engine/_helpers/private-rental";
 import { replBuy } from "../tax-engine/_helpers/replacement";
+import { buy as vcBuy, build as vcBuild, cal as vcCal, inherit as vcInherit, vet as vcVet } from "../tax-engine/_helpers/veteran-calamity";
 
 /** 함수 컴포넌트는 호출해 펼치고, react-pdf 기본 요소(Text·View)는 children을 따라간다 */
 function texts(node: ReactNode): string[] {
@@ -142,6 +143,62 @@ describe("농업용 시설 §6② · 귀농인 §6④ · 서민주택 §33②", 
   });
 });
 
+describe("국가유공자 대부금 §29① · 천재지변 피해 §92", () => {
+  it("§29① 1호 — 구분 · 수령 기한 · 산식 · 면제 취득세 3,000,000 · 근거 줄", () => {
+    const r = vcBuy("housing", 300_000_000, { areaSqm: 59, ...vcVet });
+    const t = pdfText(r);
+    expect(t).toContain("국가유공자 대부금 감면 (지특법 §29①)");
+    expect(t).toContain("구분: 전용 85㎡ 이하 주택(1호)");
+    expect(t).toContain("대부금 수령 기한: 2026-07-31");
+    expect(t).toContain("산식: 국가유공자 대부금 감면");
+    expect(t).toContain("면제 취득세");
+    expect(t).toContain("3,000,000");
+    expect(t).toContain(`근거: ${r.veteranLoanDetail!.legalBasis.join(" · ")}`);
+  });
+  it("§29① 2호 — 초과분 과세표준 · 초과분에 부과하는 취득세 · 줄어드는 지방교육세·농특세", () => {
+    const t = pdfText(vcBuy("housing", 500_000_000, { areaSqm: 100, veteranLoanAmount: 200_000_000, ...vcVet }));
+    expect(t).toContain("구분: 그 밖의 부동산(2호)");
+    expect(t).toContain("초과분 과세표준");
+    expect(t).toContain("300,000,000");
+    expect(t).toContain("초과분에 부과하는 취득세");
+    expect(t).toContain("줄어드는 지방교육세");
+    expect(t).toContain("줄어드는 농어촌특별세(본세분)");
+  });
+  it("§29① 불성립 — 사유 · 근거 줄", () => {
+    const r = vcBuy("housing", 300_000_000, { areaSqm: 59, ...vcVet, veteranLoanReceiptDate: "2026-08-01" });
+    const t = pdfText(r);
+    expect(t).toContain("요건 미충족 — 감면 미적용");
+    for (const x of r.veteranLoanDetail!.ineligibleReasons) expect(t).toContain(`• ${x}`);
+    expect(t).toContain("근거: 지방세특례제한법 §29①");
+  });
+  it("§92① — 구분 · 기한 · 산식 · 면제 취득세 · 근거 줄", () => {
+    const r = vcBuild(200_000_000, vcCal({ calamityNewFloorArea: 120 }));
+    const t = pdfText(r);
+    expect(t).toContain("천재지변 피해 감면 (지특법 §92)");
+    expect(t).toContain("구분: 복구·대체취득(§92①)");
+    expect(t).toContain("복구·대체취득 기한: 2027-03-01");
+    expect(t).toContain("120㎡");
+    expect(t).toContain("100㎡");
+    expect(t).toContain("20㎡");
+    expect(t).toContain("근거: 지방세특례제한법 §92① · 지방세특례제한법 §177의2①2호 · 농어촌특별세법 시행령 §4④");
+  });
+  it("§92⑤ — 유족 상속 전액 면제 · 근거 §92⑤", () => {
+    const r = vcInherit("housing", 300_000_000, { areaSqm: 59, isCalamityReduction: true, calamityBereavedRelation: "child", calamityDeathConfirmed: true });
+    const t = pdfText(r);
+    expect(t).toContain("구분: 유족 상속(§92⑤)");
+    expect(t).toContain("8,400,000");
+    expect(t).toContain("근거: 지방세특례제한법 §92⑤");
+  });
+  it("§92 1차 + 생애최초 — 함께 적용된 다른 감면(§92 면제 뒤 남은 초과분 세액)", () => {
+    const r = vcBuy("housing", 500_000_000, { areaSqm: 59, ...vcCal({ calamityBuildingValue: 300_000_000, calamityLossDate: "2025-03-01" }), isFirstHome: true });
+    expect(r.reductionType).toBe("calamity");
+    const t = pdfText(r);
+    expect(t).toContain("함께 적용된 다른 감면");
+    expect(t).toContain("§92 면제 뒤 남은 초과분 세액");
+    expect(t.match(/함께 적용된 다른 감면/g)?.length).toBe(1);
+  });
+});
+
 describe("감면 상세가 없으면 아무것도 싣지 않는다", () => {
   it("일반 매매", () => {
     expect(pdfText(seomin({ isSeominHouseReduction: false }))).toBe("");
@@ -156,6 +213,8 @@ describe("문서 전체 렌더 성공(전체·tax-detail 선택)", () => {
     facility: facility(),
     returnFarm: returnFarm({ farmlandArea: 40_000 }),
     seomin: seomin(),
+    veteran: vcBuy("housing", 300_000_000, { areaSqm: 59, ...vcVet }),
+    calamity: vcBuild(200_000_000, vcCal({ calamityNewFloorArea: 120 })),
   };
   for (const [name, r] of Object.entries(cases)) {
     it(name, async () => {

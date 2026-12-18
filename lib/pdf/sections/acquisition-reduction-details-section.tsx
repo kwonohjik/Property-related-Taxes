@@ -2,7 +2,7 @@
  * react-pdf 섹션 — 취득세 감면 상세 묶음
  * 화면 결과 카드 묶음(`ReductionDetailCards`)과 같은 순서·같은 정보:
  * 자경농지(§6①) · 민간임대사업자(§31①②·§31의3①②) · 토지수용 대체취득(§73) · 주거환경개선·재개발(§74④⑤) ·
- * 농업용 시설(§6②) · 귀농인(§6④) · 서민주택(§33②).
+ * 농업용 시설(§6②) · 귀농인(§6④) · 서민주택(§33②) · 천재지변 피해(§92) · 국가유공자 대부금(§29①).
  * 산식·사유·확인 필요 문장은 엔진이 만든 문장을 그대로 싣는다.
  * 순차 적용(§180 단서)의 「다른 감면 1건」(`stackedReduction`)은 1차 감면 섹션(`reductionType`)에만 싣는다.
  */
@@ -158,6 +158,56 @@ function RateReductionPdf({ title, d, amountLabel }: { title: string; d: R; amou
   );
 }
 
+/** 국가유공자 대부금(§29①)·천재지변 피해(§92) — 화면 `VeteranCalamityDetailCards`와 같은 틀 */
+function VeteranCalamityPdf({ title, d, lead, stacked }: { title: string; d: R; lead: string[]; stacked?: R }) {
+  const eligible = bool(d.isEligible);
+  return (
+    <>
+      <Text style={s.sectionTitle}>{title}</Text>
+      {eligible && (
+        <>
+          {lead.map((l, i) => <Text key={i} style={note}>{l}</Text>)}
+          {str(d.formula) && <Text style={note}>{`산식: ${str(d.formula)}`}</Text>}
+          <View style={{ ...s.table, marginTop: 4 }}>
+            {(num(d.excess) ?? 0) > 0 && (
+              <View style={s.row}><Text style={s.lbl}>초과분 과세표준</Text><Text style={s.val}>{fmt(d.excess)}</Text></View>
+            )}
+            {num(d.excessTax) !== undefined && (
+              <View style={s.row}><Text style={s.lbl}>초과분에 부과하는 취득세</Text><Text style={s.val}>{fmt(d.excessTax)}</Text></View>
+            )}
+            <View style={s.rowBg}><Text style={s.lbl}>면제 취득세</Text><Text style={s.valAccent}>{fmt(d.amount)}</Text></View>
+            {(num(d.localEducationTaxReduction) ?? 0) > 0 && (
+              <View style={s.row}><Text style={s.lbl}>줄어드는 지방교육세</Text><Text style={s.val}>{fmt(d.localEducationTaxReduction)}</Text></View>
+            )}
+            {(num(d.ruralSpecialTaxReduction) ?? 0) > 0 && (
+              <View style={s.rowLast}><Text style={s.lbl}>줄어드는 농어촌특별세(본세분)</Text><Text style={s.val}>{fmt(d.ruralSpecialTaxReduction)}</Text></View>
+            )}
+          </View>
+          {stacked && num(stacked.amount) !== undefined && (
+            <>
+              <Text style={note}>{`함께 적용된 다른 감면 — ${str(stacked.label) ?? ""} (${ACQUISITION_REPLACEMENT.DUPLICATE_EXCLUSION_180} 단서): §92 면제 뒤 남은 초과분 세액 ${fmt(stacked.remainingTax)}원에 적용합니다.`}</Text>
+              {str(stacked.formula) && <Text style={note}>{`산식: ${str(stacked.formula)}`}</Text>}
+              <View style={s.table}>
+                <View style={s.rowLast}><Text style={s.lbl}>{`${str(stacked.label) ?? "다른 감면"} 취득세 감면`}</Text><Text style={s.val}>{fmt(stacked.amount)}</Text></View>
+              </View>
+            </>
+          )}
+        </>
+      )}
+      <DetailTail d={d} showReasons={!eligible} />
+    </>
+  );
+}
+
+const veteranLead = (d: R): string[] => [
+  ...(d.clause === "ho1" ? ["구분: 전용 85㎡ 이하 주택(1호) — 대부금 초과분 포함 전액 면제"] : d.clause === "ho2" ? ["구분: 그 밖의 부동산(2호) — 대부금을 초과하는 부분은 과세"] : []),
+  ...(str(d.receiptDeadline) ? [`대부금 수령 기한: ${str(d.receiptDeadline)}`] : []),
+];
+const calamityLead = (d: R): string[] => [
+  ...(d.path === "bereaved" ? ["구분: 유족 상속(§92⑤) — 취득세 전액 면제"] : d.path === "building" ? ["구분: 복구·대체취득(§92①) — 연면적 초과분은 과세"] : []),
+  ...(str(d.deadline) ? [`복구·대체취득 기한: ${str(d.deadline)}`] : []),
+];
+
 export function AcquisitionReductionDetailsPdf({ r }: { r: R }) {
   const stacked = isRecord(r.stackedReduction) ? r.stackedReduction : undefined;
   return (
@@ -165,12 +215,16 @@ export function AcquisitionReductionDetailsPdf({ r }: { r: R }) {
       {isRecord(r.selfCultivationReductionDetail) && <SelfCultivationPdf d={r.selfCultivationReductionDetail} />}
       {isRecord(r.privateRentalDetail) && <RentalPdf d={r.privateRentalDetail} />}
       {isRecord(r.replacementDetail) && (
-        <ReplacementPdf d={r.replacementDetail} stacked={r.reductionType === "urban_redev" ? undefined : stacked} />
+        <ReplacementPdf d={r.replacementDetail} stacked={r.reductionType === "urban_redev" || r.reductionType === "calamity" ? undefined : stacked} />
       )}
       <AcquisitionUrbanRedevPdf r={r} />
       {isRecord(r.agriFacilityDetail) && <RateReductionPdf title="농업용 시설 감면 (지특법 §6②)" d={r.agriFacilityDetail} amountLabel="감면 취득세" />}
       {isRecord(r.returnFarmerDetail) && <RateReductionPdf title="귀농인 감면 (지특법 §6④)" d={r.returnFarmerDetail} amountLabel="감면 취득세" />}
       {isRecord(r.seominHouseDetail) && <RateReductionPdf title="서민주택 면제 (지특법 §33②)" d={r.seominHouseDetail} amountLabel="면제 취득세" />}
+      {isRecord(r.calamityDetail) && (
+        <VeteranCalamityPdf title="천재지변 피해 감면 (지특법 §92)" d={r.calamityDetail} lead={calamityLead(r.calamityDetail)} stacked={r.reductionType === "calamity" ? stacked : undefined} />
+      )}
+      {isRecord(r.veteranLoanDetail) && <VeteranCalamityPdf title="국가유공자 대부금 감면 (지특법 §29①)" d={r.veteranLoanDetail} lead={veteranLead(r.veteranLoanDetail)} />}
     </>
   );
 }

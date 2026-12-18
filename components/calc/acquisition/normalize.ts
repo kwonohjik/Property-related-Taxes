@@ -384,6 +384,20 @@ export function normalizeAcquisitionForm(
     seominPriorSaleDate: typeof legacy.seominPriorSaleDate === "string" ? legacy.seominPriorSaleDate : INITIAL_FORM.seominPriorSaleDate,
     seominResideIntent: legacy.seominResideIntent === true,
 
+    // 국가유공자 대부금(§29①)·천재지변 피해(§92) 감면 — 저장 문자열 그대로 보존. 이상값은 ⑧·엔진이 미입력·불성립으로 읽는다
+    isVeteranLoanReduction: legacy.isVeteranLoanReduction === true,
+    veteranLoanAmount: typeof legacy.veteranLoanAmount === "string" ? legacy.veteranLoanAmount : INITIAL_FORM.veteranLoanAmount,
+    veteranLoanReceiptDate: typeof legacy.veteranLoanReceiptDate === "string" ? legacy.veteranLoanReceiptDate : INITIAL_FORM.veteranLoanReceiptDate,
+    isCalamityReduction: legacy.isCalamityReduction === true,
+    calamityLossDate: typeof legacy.calamityLossDate === "string" ? legacy.calamityLossDate : INITIAL_FORM.calamityLossDate,
+    calamityOldFloorArea: typeof legacy.calamityOldFloorArea === "string" ? legacy.calamityOldFloorArea : INITIAL_FORM.calamityOldFloorArea,
+    calamityNewFloorArea: typeof legacy.calamityNewFloorArea === "string" ? legacy.calamityNewFloorArea : INITIAL_FORM.calamityNewFloorArea,
+    calamityBuildingValue: typeof legacy.calamityBuildingValue === "string" ? legacy.calamityBuildingValue : INITIAL_FORM.calamityBuildingValue,
+    calamityBereavedRelation: ["parent", "spouse", "child", "other"].includes(legacy.calamityBereavedRelation as string)
+      ? (legacy.calamityBereavedRelation as FormState["calamityBereavedRelation"])
+      : INITIAL_FORM.calamityBereavedRelation,
+    calamityDeathConfirmed: legacy.calamityDeathConfirmed === true,
+
     // 행 단위 기본값 보강 — 이후 추가된 칸(contractDate·otherTiedHeirResides 등)이 없는 저장본도
     // 폼 계약(모든 칸 존재)을 지키게 한다.
     ownedHouses: Array.isArray(legacy.ownedHouses)

@@ -19,6 +19,8 @@ import type { UrbanRedevImproveMethod } from "@/lib/tax-engine/types/acquisition
 import type { UrbanRedevHousehold } from "@/lib/tax-engine/types/acquisition-urban-redev.types";
 import type { AgriFacilityKind } from "@/lib/tax-engine/types/acquisition-agri.types";
 import type { SeominHousehold } from "@/lib/tax-engine/types/acquisition-seomin.types";
+import { INITIAL_VETERAN_CALAMITY } from "./form-state-veteran-calamity";
+import type { VeteranCalamityFormFields } from "./form-state-veteran-calamity";
 // ============================================================
 // 보유 주택 정보 (주택 현황 Step에서 배열로 관리)
 // ============================================================
@@ -109,7 +111,7 @@ export function createOwnedHouseInfo(id: string): OwnedHouseInfo {
 // 폼 상태 — 18 필드 → ~78 필드 (P5UI-1)
 // ============================================================
 
-export interface FormState {
+export interface FormState extends VeteranCalamityFormFields {
   // ─── [기존] 기본 정보 ───
   propertyType: string;
   acquisitionCause: string;
@@ -634,6 +636,7 @@ export const INITIAL_FORM: FormState = {
   seominHousehold: "",
   seominPriorSaleDate: "",
   seominResideIntent: false,
+  ...INITIAL_VETERAN_CALAMITY, // 국가유공자 대부금(§29①)·천재지변 피해(§92)
 
   // P3 주택 수
   ownedHouses: [],

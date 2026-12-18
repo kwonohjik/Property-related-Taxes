@@ -11,9 +11,13 @@ import { acquisitionTimingToday } from "@/lib/tax-engine/acquisition-timing";
 import { ACQUISITION } from "@/lib/tax-engine/legal-codes";
 import { agriFieldFlags } from "@/lib/calc/acquisition-agri-fields";
 import { seominFieldFlags } from "@/lib/calc/acquisition-seomin-fields";
+import { calamityFlags } from "@/lib/calc/acquisition-veteran-calamity-fields";
+import { veteranLoanFlags } from "@/lib/calc/acquisition-veteran-calamity-fields";
 import { Step5BirthJeonse } from "./Step5BirthJeonse";
 import { Step5Farm } from "./Step5Farm";
 import { Step5Seomin } from "./Step5Seomin";
+import { Step5Calamity } from "./Step5Calamity";
+import { Step5VeteranLoan } from "./Step5VeteranLoan";
 import { Step5RentalBusiness } from "./Step5RentalBusiness";
 import { Step5Replacement } from "./Step5Replacement";
 import { Step5UrbanRedevelopment } from "./Step5UrbanRedevelopment";
@@ -44,6 +48,7 @@ interface Step5Props {
  * - 소형주택 한도 300만원
  * - 농업 감면 묶음 — 자경농지 §6① · 농업용 시설 §6② · 귀농인 §6④ (Step5Farm)
  * - 서민주택 §33② 면제 (Step5Seomin)
+ * - 천재지변 피해 §92 (Step5Calamity) · 국가유공자 대부금 §29① (Step5VeteranLoan)
  * - 농특세 읍·면 지역 분기 (violet)
  * - 공유지분 취득 정보
  * tone: violet (감면·자격 정보)
@@ -65,6 +70,8 @@ export function Step5({
   const firstHomeUnavailable = firstHomeRegime === "before_36_3" || firstHomeRegime === "sunset";
   const agri = useMemo(() => agriFieldFlags(form), [form]);
   const seomin = useMemo(() => seominFieldFlags(form), [form]);
+  const calamity = useMemo(() => calamityFlags(form), [form]);
+  const veteran = useMemo(() => veteranLoanFlags(form), [form]);
   return (
     <div className="space-y-4">
       {/* 생애최초 주택 감면 */}
@@ -182,11 +189,17 @@ export function Step5({
       {/* 주거환경개선·재개발(§74④⑤) — 주택·토지·농지·건물 + 신축·매매 */}
       {isUrbanRedevReductionVisible(form) && <Step5UrbanRedevelopment form={form} set={set} />}
 
+      {/* 천재지변 등 피해(§92①⑤) — 건축·매매 계열 주택·건물 / 상속 주택·건물·토지·농지 */}
+      {calamity.visible && <Step5Calamity form={form} set={set} />}
+
       {/* 농업 감면 묶음 — 자경농지(§6①) · 농업용 시설(§6②) · 귀농인(§6④) + 공통 자격·소재지·면적 블록 */}
       {(agri.selfCultCard || agri.facilityCard || agri.returnCard) && <Step5Farm form={form} set={set} />}
 
       {/* 서민주택(§33②) 면제 — 개인·주택. 부담부증여는 고지만 */}
       {(seomin.visible || seomin.burdenedGiftNotice) && <Step5Seomin form={form} set={set} />}
+
+      {/* 국가유공자 등 대부금(§29①) — 개인·구입·신축 계열 */}
+      {veteran.visible && <Step5VeteranLoan form={form} set={set} />}
 
       {/* 농특세 읍·면 지역 분기 */}
       {isHousing && (
