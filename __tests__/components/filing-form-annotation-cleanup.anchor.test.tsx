@@ -12,6 +12,9 @@ import { FilingFormTable } from "@/components/calc/results/transfer/FilingFormTa
 import { DetailedCalculationStatementCard } from "@/components/calc/results/transfer/DetailedCalculationStatementCard";
 import { filingFormAnnotations } from "@/components/calc/results/transfer/filing-annotations";
 import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { buildSingleFilingHeadPdfRows } from "@/components/calc/results/transfer/filing-head-pdf-rows";
+import { buildSingleFilingNotePdfLines } from "@/components/calc/results/transfer/filing-head-pdf-rows";
+import { TransferSection } from "@/lib/pdf/ResultPdfTransferSections";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { makeMockRates, baseTransferInput } from "../tax-engine/_helpers/mock-rates";
 
@@ -84,5 +87,31 @@ describe("P1 — 신고서 양식 칸에는 값만", () => {
     const { result, formData } = estimated();
     const { queryByTestId } = render(<DetailedCalculationStatementCard result={result} formData={formData} filingAnnotations={[]} />);
     expect(queryByTestId("statement-filing-annotations")).toBeNull();
+  });
+});
+
+/** react-pdf 요소 트리의 글자(함수 컴포넌트는 펼친다) */
+const pdfText = (n: unknown): string => {
+  if (n == null || typeof n === "boolean") return "";
+  if (typeof n === "string" || typeof n === "number") return String(n);
+  if (Array.isArray(n)) return n.map(pdfText).join(" ");
+  const el = n as { type?: unknown; props?: { children?: unknown } };
+  if (typeof el.type === "function") return pdfText((el.type as (p: unknown) => unknown)(el.props));
+  return pdfText(el.props?.children);
+};
+
+describe("P2 — 결과 PDF: 신고서 양식 섹션에는 항목·금액만, 주석은 「계산 상세 주석」", () => {
+  it("🔴 환산 필요경비 주석(R19)이 PDF 「계산 상세 주석」에 실리고 신고서 양식 섹션에는 ※ 줄이 없다", () => {
+    const { result, formData } = estimated();
+    const args = { result, formData, asset: formData.assets[0] };
+    const notes = buildSingleFilingNotePdfLines(args);
+    expect(notes).toContain(`필요경비 — ${R19}`);
+    const text = pdfText(
+      TransferSection({ r: result as unknown as Record<string, unknown>, headRows: buildSingleFilingHeadPdfRows(args), filingNotes: notes }),
+    );
+    const filingPart = text.slice(text.indexOf("신고서 양식"), text.indexOf("계산 상세 주석"));
+    expect(text.indexOf("계산 상세 주석")).toBeGreaterThan(0);
+    expect(filingPart).not.toContain("※");
+    expect(text.slice(text.indexOf("계산 상세 주석"))).toContain(`※ 필요경비 — ${R19}`);
   });
 });

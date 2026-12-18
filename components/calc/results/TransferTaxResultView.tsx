@@ -30,6 +30,7 @@ import { resolveBgCarryoverSingleDisplay } from "@/components/calc/results/trans
 import { bgRedevFilingTransferPrice } from "@/lib/tax-engine/burdened-gift-totals";
 import { formatRate, downloadSelectedPdf } from "@/components/calc/results/transfer/TransferTaxResultViewHelpers";
 import { buildSingleFilingHeadPdfRows } from "@/components/calc/results/transfer/filing-head-pdf-rows";
+import { buildSingleFilingNotePdfLines } from "@/components/calc/results/transfer/filing-head-pdf-rows";
 import { SelfBuiltPenaltyCard } from "@/components/calc/results/transfer/SelfBuiltPenaltyCard";
 import { RelatedPartyPriceAdjustmentCard } from "@/components/calc/results/transfer/RelatedPartyPriceAdjustmentCard";
 import { relatedPartySaleDisplayPrice } from "@/lib/tax-engine/related-party-price-display";
@@ -194,6 +195,8 @@ export function TransferTaxResultView({
           filingHeadRows: buildSingleFilingHeadPdfRows({ result, formData, asset: resolvedAsset, transferPriceOverride }),
           // ③ 세율구분 코드 · ⑯ 장특 코드 · ㉑ 감면종류·감면율 · ㉒ 소득세 감면세액 — 화면 신고서 표와 같은 행(Q-27)
           filingCodeRows: buildSingleFilingHeadPdfRows({ result, formData, asset: resolvedAsset, transferPriceOverride }, "code"),
+          // 신고서 칸 주석 — PDF 「계산 상세 주석」 섹션(신고서 양식에는 항목명·금액만 · 2026-12-18)
+          filingNoteLines: buildSingleFilingNotePdfLines({ result, formData, asset: resolvedAsset, transferPriceOverride }),
           // 화면의 「조정대상지역 판정 — 확인 필요」 줄과 같은 leaf — PDF에도 항상 싣는다.
           regulatedAreaAssumptions: regulatedAssumptionPdfGroups([{ form: formData }]),
         },

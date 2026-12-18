@@ -225,7 +225,9 @@ describe("view-judgment-foreign-04 — 국외 신고서 칸별 주석에 열 라
       notices: [],
     };
     const t = lines(ForeignTransferSection({ r: {}, inputData: { foreignFilingForm } }));
-    expect(t).toContain(`※ a (건물): ${note}`);
-    expect(t).toContain(`※ b (건물): ${note}`);
+    // 칸 주석은 신고서 표 밖 「계산 상세 주석」에 「항목 — 열 — 주석」으로(2026-12-18 — 신고서 양식은 항목명·금액만)
+    expect(t).toContain("계산 상세 주석");
+    expect(t).toContain(`※ 자산종류 코드 (부표1 ③) — a (건물) — ${note}`);
+    expect(t).toContain(`※ 자산종류 코드 (부표1 ③) — b (건물) — ${note}`);
   });
 });

@@ -57,6 +57,7 @@ import {
 import { downloadSelectedPdf } from "@/components/calc/results/transfer/TransferTaxResultViewHelpers";
 import { buildFilingHeadPdfRows } from "@/components/calc/results/transfer/filing-head-pdf-rows";
 import { buildFilingCodePdfRows } from "@/components/calc/results/transfer/filing-head-pdf-rows";
+import { buildFilingNotePdfLines } from "@/components/calc/results/transfer/filing-head-pdf-rows";
 import { sumReductionEligibleIncome } from "@/components/calc/results/transfer/reduction-eligible-income";
 import { extractRelevantBuildingStdSnapshots } from "@/lib/storage/use-auto-save-calculation";
 import { useMemo, useState } from "react";
@@ -267,6 +268,12 @@ export function BundledAllocationCard({ apportionment, aggregated, ownershipMap,
         inputData: {
           buildingStdSnapshots: extractRelevantBuildingStdSnapshots({ assets: formData.assets }),
           filingHeadRows: buildFilingHeadPdfRows({
+            result: aggregateToFilingResult(aggregated),
+            formData,
+            aggregate: { properties: aggregated.properties, aggregated, ownershipMap, landNatureMap: bundledLandNatureMap(aggregated, formData) },
+          }),
+          // 신고서 칸 주석 — PDF 「계산 상세 주석」 섹션(신고서 양식에는 항목명·금액만 · 2026-12-18)
+          filingNoteLines: buildFilingNotePdfLines({
             result: aggregateToFilingResult(aggregated),
             formData,
             aggregate: { properties: aggregated.properties, aggregated, ownershipMap, landNatureMap: bundledLandNatureMap(aggregated, formData) },

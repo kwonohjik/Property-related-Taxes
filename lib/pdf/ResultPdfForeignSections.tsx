@@ -8,6 +8,8 @@
 import { Text, View } from "@react-pdf/renderer";
 import { C, s, fmt, type R } from "./ResultPdfPrimitives";
 import type { ForeignFilingForm } from "@/components/calc/results/foreign-realestate/foreign-filing-form";
+import { collectFilingAnnotations } from "@/components/calc/results/transfer/filing-annotations";
+import { PdfNoteSection } from "./ResultPdfNoteSection";
 
 export const FOREIGN_FILING_FORM_PDF_KEY = "foreignFilingForm" as const;
 
@@ -39,28 +41,18 @@ export function ForeignTransferSection({ r, inputData, selectedSectionIds }: { r
           ))}
         </View>
         {form.rows.map((row, i) => (
-          <View key={i} wrap={false}>
-            <View style={row.highlight ? s.rowBg : s.row}>
-              <Text style={[row.indent ? s.lblSub : s.lbl, { flex: 3 }]}>{row.label}</Text>
-              {dataCols.map((c) => (
-                <Text key={c.key} style={{ flex: 2, fontSize: 8, textAlign: "right", fontWeight: row.highlight ? 700 : 400, color: row.highlight ? C.accent : C.primary }}>
-                  {cell(row.values[c.key])}
-                </Text>
-              ))}
-            </View>
-            {/* 화면 격자는 주석을 그 열 칸에 붙인다 — PDF는 행 아래에 나열하므로 어느 열(자산)의 것인지 라벨을 앞에 단다(view-judgment-foreign-04) */}
-            {row.notes && Object.entries(row.notes).map(([key, n], k) => {
-              const col = dataCols.find((c) => c.key === key)?.label;
-              return (
-                <Text key={k} style={{ fontSize: 7, color: C.muted, paddingLeft: 10, marginBottom: 2 }}>{col ? `※ ${col}: ${n}` : `※ ${n}`}</Text>
-              );
-            })}
+          <View key={i} wrap={false} style={row.highlight ? s.rowBg : s.row}>
+            <Text style={[row.indent ? s.lblSub : s.lbl, { flex: 3 }]}>{row.label}</Text>
+            {dataCols.map((c) => (
+              <Text key={c.key} style={{ flex: 2, fontSize: 8, textAlign: "right", fontWeight: row.highlight ? 700 : 400, color: row.highlight ? C.accent : C.primary }}>
+                {cell(row.values[c.key])}
+              </Text>
+            ))}
           </View>
         ))}
       </View>
-      {form.notices.map((n, i) => (
-        <Text key={i} style={{ fontSize: 7, color: C.muted, marginBottom: 2 }}>※ {n}</Text>
-      ))}
+      {/* 칸 주석(「항목 — 열 — 주석」)·표 단위 안내 — 신고서 표 밖 「계산 상세 주석」(2026-12-18 — 신고서 양식은 항목명·금액만) */}
+      <PdfNoteSection lines={[...collectFilingAnnotations(form.columns, form.rows).map((a) => `${a.item} — ${a.text}`), ...form.notices]} />
     </>
   );
 }
