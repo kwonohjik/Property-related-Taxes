@@ -2,7 +2,6 @@
 
 import { useMemo } from "react";
 import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
-import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { TaxHelp } from "@/components/calc/inputs/TaxHelp";
 import { formAcquisitionDate } from "@/lib/calc/acquisition-form-date";
@@ -10,19 +9,20 @@ import { resolveFirstHomeRegime } from "@/lib/tax-engine/acquisition-first-home-
 import { isFirstHomeSmallTierInForce } from "@/lib/tax-engine/acquisition-first-home-era";
 import { acquisitionTimingToday } from "@/lib/tax-engine/acquisition-timing";
 import { ACQUISITION } from "@/lib/tax-engine/legal-codes";
-import { SELF_CULTIVATION_LAND_KIND_LABEL } from "@/lib/tax-engine/acquisition-self-cultivation-reduction";
+import { agriFieldFlags } from "@/lib/calc/acquisition-agri-fields";
+import { seominFieldFlags } from "@/lib/calc/acquisition-seomin-fields";
 import { Step5BirthJeonse } from "./Step5BirthJeonse";
+import { Step5Farm } from "./Step5Farm";
+import { Step5Seomin } from "./Step5Seomin";
 import { Step5RentalBusiness } from "./Step5RentalBusiness";
 import { Step5Replacement } from "./Step5Replacement";
 import { Step5UrbanRedevelopment } from "./Step5UrbanRedevelopment";
 import {
   infoBannerCls,
   warnBannerCls,
-  isSelfCultivationVisible,
   isRentalReductionVisible,
   isReplacementReductionVisible,
   isUrbanRedevReductionVisible,
-  resolveSelfCultivationLandKind,
   type FormState,
 } from "./shared";
 
@@ -42,7 +42,8 @@ interface Step5Props {
  * Step 5: 감면 확인
  * - 생애최초 주택 구매 감면 (violet)
  * - 소형주택 한도 300만원
- * - 자경농지 50% 감면 (violet)
+ * - 농업 감면 묶음 — 자경농지 §6① · 농업용 시설 §6② · 귀농인 §6④ (Step5Farm)
+ * - 서민주택 §33② 면제 (Step5Seomin)
  * - 농특세 읍·면 지역 분기 (violet)
  * - 공유지분 취득 정보
  * tone: violet (감면·자격 정보)
@@ -62,11 +63,8 @@ export function Step5({
   const smallTierInForce = isFirstHomeSmallTierInForce(firstHomeRegime);
   const depopTierInForce = firstHomeRegime === "small_300_depop";
   const firstHomeUnavailable = firstHomeRegime === "before_36_3" || firstHomeRegime === "sunset";
-  // 지특령 §3②3호 지목 — 「토지」는 농지 조성용 임야(§6①), 농지는 논·밭·과수원/목장용지 선택
-  const landKind = resolveSelfCultivationLandKind(form);
-  const isForest = landKind === "forest";
-  const landKindLabel = SELF_CULTIVATION_LAND_KIND_LABEL[landKind];
-  const landSubject = isForest ? "임야" : "농지";
+  const agri = useMemo(() => agriFieldFlags(form), [form]);
+  const seomin = useMemo(() => seominFieldFlags(form), [form]);
   return (
     <div className="space-y-4">
       {/* 생애최초 주택 감면 */}
@@ -184,149 +182,11 @@ export function Step5({
       {/* 주거환경개선·재개발(§74④⑤) — 주택·토지·농지·건물 + 신축·매매 */}
       {isUrbanRedevReductionVisible(form) && <Step5UrbanRedevelopment form={form} set={set} />}
 
-      {/* 자경농지 50% 감면 — 농지(논·밭·과수원·목장용지) 또는 농지 조성용 임야 */}
-      {isSelfCultivationVisible(form) && (
-        <ToggleCard
-          tone="violet"
-          title={isForest ? "자경농민의 농지 조성용 임야 50% 감면 신청" : "자경농지 50% 감면 신청"}
-          description={
-            isForest
-              ? "지방세특례제한법 §6① — 자경농민이 관계 법령에 따라 농지를 조성하기 위하여 취득하는 임야 · 2026.12.31.까지 취득분"
-              : "지방세특례제한법 §6① — 자경농민의 농지 취득 · 2026.12.31.까지 취득분"
-          }
-          checked={form.isSelfCultivatedFarmer}
-          onCheckedChange={(v) => set("isSelfCultivatedFarmer", v)}
-          trailing={
-            <TaxHelp
-              title="자경농지 취득세 감면 (지특법 §6①)"
-              summary="자경농민이 직접 경작할 목적으로 취득하는 농지와 농지를 조성하기 위하여 취득하는 임야 — 취득세 50% 경감."
-              details={`## 자경농민 (지특법 §6① · 시행령 §3①)
-- **2년 이상 영농**에 종사 + 농지 소재 시·군·구(인접 포함) 또는 **30km 이내** 거주(2021.1.1. 전 취득은 20km)
-- 직전 연도 **농업 외 종합소득금액이 기준 금액 미만** (2015.1.1. 이후 취득)
-- 또는 **후계농업경영인·청년창업형 후계농업경영인**
+      {/* 농업 감면 묶음 — 자경농지(§6①) · 농업용 시설(§6②) · 귀농인(§6④) + 공통 자격·소재지·면적 블록 */}
+      {(agri.selfCultCard || agri.facilityCard || agri.returnCard) && <Step5Farm form={form} set={set} />}
 
-## 대상 (§6① · 시행령 §3③)
-- 농지(「지방세법 시행령」 §21): 논·밭·과수원, 축산용으로 쓰는 목장용지(축사·부대시설·초지·사료밭) — 물건 유형 「농지」
-- 관계 법령에 따라 농지를 조성하기 위하여 취득하는 임야 — 물건 유형 「토지」
-
-## 경감 기준 (시행령 §3②)
-- 농지·임야가 **도시지역 밖**(개발제한구역·녹지지역은 밖으로 봄)
-- 농지·임야 소재 시·군·구(인접 포함) 또는 **30km 이내** 거주
-- 본인·배우자가 이미 소유한 것과 새로 취득하는 것을 합한 면적이 지목별로 **논·밭·과수원 3만㎡**(농업진흥지역 **20만㎡**) · **목장용지 25만㎡** · **임야 30만㎡** 이내 — 초과부분만 경감 제외
-
-## 추징 (§6① 단서)
-- 정당한 사유 없이 취득일부터 **2년**이 지날 때까지 직접 경작하지 않거나 농지 조성을 시작하지 않는 경우
-- 직접 경작한 기간이 **2년 미만**인 상태에서 매각·증여하거나 다른 용도로 사용하는 경우`}
-              legalBasis={ACQUISITION.SELF_CULTIVATION_REDUCTION}
-            />
-          }
-        >
-          <div className="space-y-3">
-            {!isForest && (
-              <div>
-                <p className="text-xs font-medium mb-1">취득 농지 지목 (시행령 §3②3호 면적 한도)</p>
-                <RadioCardGroup
-                  name="selfCultivationLandKind"
-                  layout="inline"
-                  value={landKind === "pasture" ? "pasture" : "field"}
-                  onChange={(v) => set("selfCultivationLandKind", v)}
-                  options={[
-                    { value: "field", label: "논·밭·과수원", description: "3만㎡ (농업진흥지역 20만㎡)" },
-                    { value: "pasture", label: "목장용지", description: "축산용 · 25만㎡" },
-                  ]}
-                />
-              </div>
-            )}
-            <ToggleCard
-              tone="violet"
-              size="sm"
-              title="후계농업경영인·청년창업형 후계농업경영인"
-              description="해당하면 2년 영농·소득 요건(시행령 §3①) 대신 자경농민으로 봅니다"
-              checked={form.isSuccessorFarmer}
-              onCheckedChange={(v) => set("isSuccessorFarmer", v)}
-            />
-            {!form.isSuccessorFarmer && (
-              <>
-                <div>
-                  <p className="text-xs font-medium mb-1">영농 종사 연수 (년)</p>
-                  <DecimalInput
-                    value={form.farmingYears}
-                    onChange={(v) => set("farmingYears", v)}
-                    placeholder="영농 종사 연수"
-                    unit="년"
-                  />
-                </div>
-                <ToggleCard
-                  tone="violet"
-                  size="sm"
-                  title="직전 연도 농업 외 종합소득금액이 기준 금액 미만"
-                  description="시행령 §3①3호 — 2015.1.1. 이후 취득에 적용. 선택하지 않으면 감면하지 않습니다"
-                  checked={form.nonFarmIncomeBelowLimit}
-                  onCheckedChange={(v) => set("nonFarmIncomeBelowLimit", v)}
-                />
-              </>
-            )}
-            <ToggleCard
-              tone="violet"
-              size="sm"
-              title={`${landSubject}가 도시지역 밖에 있음`}
-              description="시행령 §3②1호 — 개발제한구역·녹지지역은 도시지역 밖으로 봅니다. 선택하지 않으면 감면하지 않습니다"
-              checked={form.farmlandOutsideUrbanArea}
-              onCheckedChange={(v) => set("farmlandOutsideUrbanArea", v)}
-            />
-            <ToggleCard
-              tone="violet"
-              size="sm"
-              title={`${landSubject} 소재 시·군·구 또는 인접 시·군·구 거주`}
-              description="해당하면 아래 거리 요건과 무관하게 거주 요건을 충족합니다 (시행령 §3①2호·②2호)"
-              checked={form.residesInSameOrAdjacentJurisdiction}
-              onCheckedChange={(v) => set("residesInSameOrAdjacentJurisdiction", v)}
-            />
-            <div>
-              <p className="text-xs font-medium mb-1">{landSubject} 소재지 ~ 거주지 거리 (km)</p>
-              <DecimalInput
-                value={form.farmlandLocationDistance}
-                onChange={(v) => set("farmlandLocationDistance", v)}
-                placeholder="소재지에서 거주지까지 거리"
-                unit="km"
-                disabled={form.residesInSameOrAdjacentJurisdiction}
-              />
-            </div>
-            <div>
-              <p className="text-xs font-medium mb-1">취득 {landKindLabel} 면적 (㎡)</p>
-              <DecimalInput
-                value={form.farmlandArea}
-                onChange={(v) => set("farmlandArea", v)}
-                placeholder="취득 면적"
-                unit="㎡"
-              />
-            </div>
-            <div>
-              <p className="text-xs font-medium mb-1">본인·배우자가 이미 소유한 {landKindLabel} 면적 (㎡ · 도시지역 안 포함 · 없으면 0)</p>
-              <DecimalInput
-                value={form.existingFarmlandArea}
-                onChange={(v) => set("existingFarmlandArea", v)}
-                placeholder="이미 소유한 면적"
-                unit="㎡"
-              />
-            </div>
-            {landKind === "field" && (
-              <ToggleCard
-                tone="violet"
-                size="sm"
-                title="농업진흥지역 안의 논·밭·과수원"
-                description="면적 한도 20만㎡ (그 밖의 논·밭·과수원 3만㎡ — 시행령 §3②3호)"
-                checked={form.isFarmlandPromotionArea}
-                onCheckedChange={(v) => set("isFarmlandPromotionArea", v)}
-              />
-            )}
-            <div className={warnBannerCls}>
-              <strong>추징 주의사항</strong><br />
-              정당한 사유 없이 취득일부터 2년이 지날 때까지 {isForest ? "농지 조성을 시작하지 않거나" : "직접 경작하지 않거나"}, 직접 경작한 기간이 2년 미만인 상태에서 매각·증여하거나 다른 용도로 사용하면 감면세액이 추징됩니다 (§6① 단서).
-            </div>
-          </div>
-        </ToggleCard>
-      )}
+      {/* 서민주택(§33②) 면제 — 개인·주택. 부담부증여는 고지만 */}
+      {(seomin.visible || seomin.burdenedGiftNotice) && <Step5Seomin form={form} set={set} />}
 
       {/* 농특세 읍·면 지역 분기 */}
       {isHousing && (

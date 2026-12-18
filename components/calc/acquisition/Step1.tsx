@@ -74,7 +74,7 @@ export function Step1({
       <ToneCard tone="sky" sectionNum={1} title="물건 상세" bodyClassName="space-y-3">
         {isHousing && (
           <div>
-            <p className="text-sm font-medium mb-1">전용면적 (㎡)</p>
+            <p className="text-sm font-medium mb-1">전용면적 (㎡) — 단독주택은 연면적</p>
             <DecimalInput
               value={form.areaSqm}
               onChange={(v) => set("areaSqm", v)}

@@ -12,8 +12,8 @@
 
 import type { FormState } from "@/components/calc/acquisition/shared";
 import { isFixedDeductionReductionVisible } from "@/components/calc/acquisition/shared";
-import { isSelfCultivationVisible } from "@/components/calc/acquisition/shared";
-import { resolveSelfCultivationLandKind } from "@/components/calc/acquisition/shared";
+import { agriFieldFlags } from "@/lib/calc/acquisition-agri-fields";
+import { seominFieldFlags } from "@/lib/calc/acquisition-seomin-fields";
 import { SELF_CULTIVATION_LAND_KIND_LABEL } from "@/lib/tax-engine/acquisition-self-cultivation-reduction";
 import {
   TEMPORARY_TWO_HOUSE_REGION_MESSAGE,
@@ -94,15 +94,17 @@ export function validateAcquisitionCrossFields(
     return "출산·양육 감면(지방세특례제한법 §36의5①)은 자녀 출산일이 필요합니다";
   }
 
-  // ── step 5 (감면) — 자경농지(지특령 §3②2·3호): 면적 한도·거주 요건은 숫자 없이 판정할 수 없다 ──
-  // 화면 노출 조건(농지·개인·신청)과 같은 술어. 엔진은 미입력을 「확인 필요 · 불성립」으로 계산한다.
-  if (step === 5 && isSelfCultivationVisible(form) && form.isSelfCultivatedFarmer) {
-    const kindLabel = SELF_CULTIVATION_LAND_KIND_LABEL[resolveSelfCultivationLandKind(form)];
-    if (!form.farmlandArea.trim()) return `자경농민 감면 — 취득 ${kindLabel} 면적(㎡)을 입력하세요 (지방세특례제한법 시행령 §3②3호)`;
-    if (!form.existingFarmlandArea.trim()) return `자경농민 감면 — 본인·배우자가 이미 소유한 ${kindLabel} 면적을 입력하세요 (없으면 0, 지방세특례제한법 시행령 §3②3호)`;
-    if (!form.residesInSameOrAdjacentJurisdiction && !form.farmlandLocationDistance.trim()) {
-      return `자경농민 감면 — ${kindLabel} 소재 시·군·구(인접 포함) 거주가 아니면 ${kindLabel}까지 거리(km)를 입력하세요 (지방세특례제한법 시행령 §3②2호)`;
-    }
+  // ── step 5 (감면) — 자경농지(§6①)·농업용 시설(§6②)·귀농인(§6④): 면적 한도·거주 요건·시설 종류·귀농일은 값 없이 판정할 수 없다 ──
+  // 화면 노출 조건(카드·시점·물건)과 같은 술어(`agriFieldFlags`). 엔진은 미입력을 「(확인 필요) 불성립」으로 계산한다.
+  if (step === 5) {
+    const msg = validateAgri(form);
+    if (msg) return msg;
+  }
+
+  // ── step 5 (감면) — 서민주택(지특법 §33②): 1가구 1주택·매각일·전용면적 미입력을 명시 차단(면적·가액 범위 밖은 엔진 불성립 + 사유 — Q-5) ──
+  if (step === 5) {
+    const msg = validateSeomin(form);
+    if (msg) return msg;
   }
 
   // ── step 5 (감면) — 민간임대사업자(지특법 §31·§31의3): 엔진이 「불성립」으로 흡수할 미입력을 명시 차단 ──
@@ -252,6 +254,49 @@ function validateUrbanRedev(form: FormState): string | null {
   if (f.minTaxPrior && !form.minTaxSameOwnerPriorTax.trim()) {
     return `${head} — 1년 이내 동일 소유자·연접 부동산에서 산출한 취득세 합계를 입력하세요 (없으면 0, 지방세특례제한법 §177의2①).`;
   }
+  return null;
+}
+
+/**
+ * 자경농지(§6①)·농업용 시설(§6②)·귀농인(§6④) 필수 입력 — ⑤(Step5Farm)·④(`agriReductionBody`)와 같은 칸 술어(`agriFieldFlags`).
+ * 엔진 `assessAgriFacilityReduction`·`assessReturnFarmerReduction`·`assessFarmlandLocation`이 「(확인 필요)」로 불성립 처리하는 미입력과 1:1.
+ * 취득일이 판정 범위 밖이거나 기준이 없는 시점이면 그 칸이 숨어 막지 않는다. 「해당 없음」처럼 사용자가 고른 값이 불성립을 만드는 경우는 막지 않는다.
+ * 자경농지(§6①) 메시지는 종전 그대로다.
+ */
+function validateAgri(form: FormState): string | null {
+  const f = agriFieldFlags(form);
+  const head = f.selfCult ? "자경농민 감면" : f.facility ? "농업용 시설 감면(지방세특례제한법 §6②)" : "귀농인 감면(지방세특례제한법 §6④)";
+  const kindLabel = SELF_CULTIVATION_LAND_KIND_LABEL[f.landKind];
+  if (f.facilityKind && !form.agriFacilityKind) {
+    return `${head} — 시설 종류(양잠·버섯재배용 건축물 / 고정식 온실 / 축산 시설 / 창고 / 농산물 선별처리시설)를 선택하세요 (지방세특례제한법 §6②).`;
+  }
+  if (f.returnFarmer && !form.returnFarmDate.trim()) {
+    return `${head} — 귀농일(새로 이주한 농촌에 전입신고를 하고 거주를 시작한 날)을 입력하세요 (지방세특례제한법 시행령 §3⑦).`;
+  }
+  if (f.farmArea) {
+    if (!form.farmlandArea.trim()) return `${head} — 취득 ${kindLabel} 면적(㎡)을 입력하세요 (지방세특례제한법 시행령 §3②3호)`;
+    if (!form.existingFarmlandArea.trim()) return `${head} — 본인·배우자가 이미 소유한 ${kindLabel} 면적을 입력하세요 (없으면 0, 지방세특례제한법 시행령 §3②3호)`;
+  }
+  if (f.residence && !form.residesInSameOrAdjacentJurisdiction && !form.farmlandLocationDistance.trim()) {
+    return f.subject === "시설"
+      ? `${head} — 시설 소재 시·군·구(인접 포함) 거주가 아니면 시설까지 거리(km)를 입력하세요 (지방세특례제한법 시행령 §3④2호)`
+      : `${head} — ${kindLabel} 소재 시·군·구(인접 포함) 거주가 아니면 ${kindLabel}까지 거리(km)를 입력하세요 (지방세특례제한법 시행령 §3②2호)`;
+  }
+  return null;
+}
+
+/**
+ * 서민주택 필수 입력 — ⑤(Step5Seomin)·④(`seominHouseReductionBody`)와 같은 칸 술어(`seominFieldFlags`).
+ * 엔진 `assessSeominHouseReduction`이 「(확인 필요)」로 불성립 처리하는 미입력 중 1가구 1주택·매각일·전용면적만 막는다.
+ * 상시거주 목적 토글은 끈 상태가 곧 「해당 없음」이라 막지 않는다. 범위 밖 면적·가액·매각일은 엔진 불성립 + 사유(Q-5).
+ */
+function validateSeomin(form: FormState): string | null {
+  const f = seominFieldFlags(form);
+  if (!f.on) return null;
+  const head = "서민주택 감면(지방세특례제한법 §33②)";
+  if (!form.seominHousehold) return `${head} — 1가구 1주택 여부(취득일 현재 1주택 / 60일 이내 종전 주택 매각 / 그 밖)를 선택하세요 (지방세특례제한법 시행령 §15③).`;
+  if (f.priorSaleDate && !form.seominPriorSaleDate.trim()) return `${head} — 종전 주택 매각일을 입력하세요 (취득일부터 60일 이내 매각).`;
+  if (!(parseFloat(form.areaSqm) > 0)) return `${head} — 전용면적(㎡)을 입력하세요 (1단계 물건 상세 — 단독주택은 연면적, 40㎡ 이하 요건 판정).`;
   return null;
 }
 

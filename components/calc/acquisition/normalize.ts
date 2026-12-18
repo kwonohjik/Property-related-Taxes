@@ -366,6 +366,24 @@ export function normalizeAcquisitionForm(
       ? legacy.urbanRedevSuccessorPriorBase
       : INITIAL_FORM.urbanRedevSuccessorPriorBase,
 
+    // 농업용 시설·귀농인·서민주택 감면 — 저장 문자열 그대로 보존. 이상값은 ⑧·엔진이 미입력·불성립으로 읽는다
+    isAgriFacilityReduction: legacy.isAgriFacilityReduction === true,
+    agriFacilityKind: typeof legacy.agriFacilityKind === "string"
+      ? (legacy.agriFacilityKind as FormState["agriFacilityKind"])
+      : INITIAL_FORM.agriFacilityKind,
+    farmerResidesNearOwnFarmland: legacy.farmerResidesNearOwnFarmland === true,
+    isReturnFarmerReduction: legacy.isReturnFarmerReduction === true,
+    returnFarmDate: typeof legacy.returnFarmDate === "string" ? legacy.returnFarmDate : INITIAL_FORM.returnFarmDate,
+    returnFarmerPriorResidence: legacy.returnFarmerPriorResidence === true,
+    returnFarmerNoFarming1yr: legacy.returnFarmerNoFarming1yr === true,
+    returnFarmerRuralResidence: legacy.returnFarmerRuralResidence === true,
+    isSeominHouseReduction: legacy.isSeominHouseReduction === true,
+    seominHousehold: typeof legacy.seominHousehold === "string"
+      ? (legacy.seominHousehold as FormState["seominHousehold"])
+      : INITIAL_FORM.seominHousehold,
+    seominPriorSaleDate: typeof legacy.seominPriorSaleDate === "string" ? legacy.seominPriorSaleDate : INITIAL_FORM.seominPriorSaleDate,
+    seominResideIntent: legacy.seominResideIntent === true,
+
     // 행 단위 기본값 보강 — 이후 추가된 칸(contractDate·otherTiedHeirResides 등)이 없는 저장본도
     // 폼 계약(모든 칸 존재)을 지키게 한다.
     ownedHouses: Array.isArray(legacy.ownedHouses)

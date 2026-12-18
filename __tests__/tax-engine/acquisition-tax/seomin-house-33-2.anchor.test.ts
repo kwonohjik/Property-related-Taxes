@@ -121,7 +121,13 @@ describe("S-6·S-7 증여 — 2019.1.1. 전은 허용, 이후 제외 (D-13)", ()
   it("S-7 2019-06 증여 → 0", () => {
     const r = gift("2019-06-01");
     expect(r.reductionAmount).toBe(0);
-    expect(reasons(r)).toContain("증여로 인한 취득을 제외");
+    expect(reasons(r)).toContain("증여(기부 포함)로 인한 취득을 제외");
+  });
+  it("기부(donation)도 증여 — 2018 허용 / 2019 제외", () => {
+    expect(gift("2018-06-01", { acquisitionCause: "donation", seominResideIntent: undefined }).totalTaxAfterReduction).toBe(0);
+    const r = gift("2019-06-01", { acquisitionCause: "donation" });
+    expect(r.reductionAmount).toBe(0);
+    expect(reasons(r)).toContain("증여(기부 포함)로 인한 취득을 제외");
   });
   it("2018-12-31 증여 허용 / 2019-01-01 증여 제외 (경계)", () => {
     expect(gift("2018-12-31", { seominResideIntent: undefined }).reductionAmount).toBeGreaterThan(0);
