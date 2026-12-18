@@ -144,16 +144,13 @@ export function ExitTaxBucketFilingTable({
       strong,
     });
   };
-  totalOnly("row-12-foreign-tax-credit", "⑫ 외국납부세액공제 (§118의13①)", result.foreignTaxCreditApplied);
-  totalOnly(
-    "row-xx-domestic-source-credit",
-    "비거주자 국내원천소득 세액공제 (§118의14①) — 서식의 대응 칸 확인 필요",
-    result.domesticTaxCreditApplied,
-  );
+  // 항목명만 — 근거 조문·확인 필요는 `exitBucketFilingAnnotationLines`(결과 「신고서 항목 주석」)가 싣는다(2026-12-18).
+  totalOnly("row-12-foreign-tax-credit", "⑫ 외국납부세액공제", result.foreignTaxCreditApplied);
+  totalOnly("row-xx-domestic-source-credit", "비거주자 국내원천소득 세액공제", result.domesticTaxCreditApplied);
   // 작성방법 13 — 국외전출자 주식등 보유현황 미신고 가산세는 «기장불성실 등 가산세»란에 적는다.
-  totalOnly("row-16-penalty-bookkeeping", "⑯ 가산세 — 기장불성실 등 (보유현황 미신고 §118의15④)", result.holdingsReportPenalty);
+  totalOnly("row-16-penalty-bookkeeping", "⑯ 가산세 — 기장불성실 등", result.holdingsReportPenalty);
   // 작성방법 14 — 국외전출세의 조정공제세액은 ⑰란에 적는다.
-  totalOnly("row-17-adjustment", "⑰ 기신고·결정·경정세액, 조정공제 (§118의12①)", result.adjustmentDeduction);
+  totalOnly("row-17-adjustment", "⑰ 기신고·결정·경정세액, 조정공제", result.adjustmentDeduction);
   rows.push({
     id: "row-18-payable",
     label: "⑱ 납부할 세액 (⑩－⑪－⑫－⑬－⑭－⑮＋⑯－⑰)",
@@ -171,11 +168,6 @@ export function ExitTaxBucketFilingTable({
       <h3 className="mb-1 text-center text-lg font-bold">
         ({year ? ` ${year}` : " "} 년 귀속) 양도소득(국외전출자) 과세표준 신고 및 납부계산서
       </h3>
-      <p className="mb-2 text-micro" data-testid="exit-tax-bucket-filing-note">
-        세율 구분이 둘 이상이라 ③ 세율구분별 열로 나누어 적습니다. 합계 열은 결과 카드와 같은 값이며, 구분별 값이 없는
-        항목은 합계 열에만 적습니다. ① 신고인·② 양수인·세무대리인 칸은 계산기가 보관하지 않아 비워 둡니다. 참고용 — 실제
-        신고서식과 다를 수 있습니다.
-      </p>
       <div className="overflow-x-auto print:overflow-visible">
         <table className="w-full min-w-[750px] print:min-w-0 border-collapse" aria-label="국외전출자 양도소득세 신고서 — 세율구분별">
           <thead>
@@ -211,13 +203,26 @@ export function ExitTaxBucketFilingTable({
           </tbody>
         </table>
       </div>
-      {result.localIncomeTaxAlternative !== undefined && (
-        <p className="mt-2 text-micro" data-testid="exit-local-tax-note">
-          * 지방소득세: 국외주식(§118의11 2호) 과세분은 지방세법 §103의3⑧ 표를 과세표준에 직독한 값({fmt(result.localIncomeTax)}),
-          10원 미만 절사. 참고값 — 산출세액 × 10%는 {fmt(result.localIncomeTaxAlternative)}이며, 표가 호 구분 없는 단일표라 두 값이
-          다를 수 있어 확인 필요.
-        </p>
-      )}
     </div>
   );
+}
+
+/**
+ * 세율구분별 표에서 뺀 안내·근거(「항목 — 주석」) — 결과 「신고서 항목 주석」이 싣는다(2026-12-18 · 신고서 양식은 항목명·금액만).
+ * 행이 있을 때만(위 `totalOnly`와 같은 조건) 그 행의 근거를 싣는다.
+ */
+export function exitBucketFilingAnnotationLines(result: ExitTaxResult): string[] {
+  const has = (v: number | undefined) => v !== undefined && v > 0;
+  return [
+    "세율 구분이 둘 이상이라 ③ 세율구분별 열로 나누어 적습니다. 합계 열은 결과 카드와 같은 값이며, 구분별 값이 없는 항목은 합계 열에만 적습니다. ① 신고인·② 양수인·세무대리인 칸은 계산기가 보관하지 않아 비워 둡니다. 참고용 — 실제 신고서식과 다를 수 있습니다.",
+    ...(has(result.foreignTaxCreditApplied) ? ["⑫ 외국납부세액공제 — §118의13①"] : []),
+    ...(has(result.domesticTaxCreditApplied) ? ["비거주자 국내원천소득 세액공제 — §118의14① · 서식의 대응 칸 확인 필요"] : []),
+    ...(has(result.holdingsReportPenalty) ? ["⑯ 가산세 — 기장불성실 등 — 보유현황 미신고 §118의15④"] : []),
+    ...(has(result.adjustmentDeduction) ? ["⑰ 기신고·결정·경정세액, 조정공제 — §118의12①"] : []),
+    ...(result.localIncomeTaxAlternative !== undefined
+      ? [
+          `지방소득세: 국외주식(§118의11 2호) 과세분은 지방세법 §103의3⑧ 표를 과세표준에 직독한 값(${fmt(result.localIncomeTax)}), 10원 미만 절사. 참고값 — 산출세액 × 10%는 ${fmt(result.localIncomeTaxAlternative)}이며, 표가 호 구분 없는 단일표라 두 값이 다를 수 있어 확인 필요.`,
+        ]
+      : []),
+  ];
 }

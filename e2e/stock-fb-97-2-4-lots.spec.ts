@@ -180,7 +180,7 @@ test.describe("주식 §97의2④ 가업상속공제 — 취득 lot(일자별 �
     await expect(page.getByTestId("fb-rate-basis-row").first()).toContainText("법인 총자산가액 5,000,000,000");
     const costs = await page.getByTestId("lot-detail-row-cost").allTextContents();
     expect(costs).toEqual(["60,000,000", "40,000,000", "31,200,000"]);
-    await expect(page.getByText("11. 취득가액 (② = 의제 취득가액 · 소득세법 §97의2④)").first()).toBeAttached();
+    await expect(page.getByTestId("stock-filing-annotations").first()).toContainText("11. 취득가액 (②) — ② = 의제 취득가액 · 소득세법 §97의2④"); // 신고서 항목명은 「항목명 (서식 칸)」만 — 근거 조문은 결과 「신고서 항목 주석」(2026-12-18 Q-2)
   });
 
   test("FBL-2: 가업 lot 필수 입력을 비우면 2단계에서 차단된다(⑧ lot 축 · 조용한 0 없음)", async ({ page }) => {

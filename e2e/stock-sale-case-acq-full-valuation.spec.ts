@@ -76,7 +76,7 @@ test("매매사례가액 — 「평가액 계산」 결산서 취득 열로 개�
 
   // 결과 — 개산공제 26,000,000 · 양도소득금액 = 5억 − 4억 − 2,600만
   await expect(
-    page.getByRole("row", { name: /17\. 개산공제 §163⑥4 \(취득기준시가 × 1%\).*26,000,000/ }).first(),
+    page.getByRole("row", { name: /17\. 개산공제.*26,000,000/ }).first(),
   ).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole("row", { name: /19\. 양도소득금액.*74,000,000/ }).first()).toBeVisible();
 });

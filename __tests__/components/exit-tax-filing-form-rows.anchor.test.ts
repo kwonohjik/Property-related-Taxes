@@ -111,7 +111,8 @@ describe("국외전출세 별지 제84호서식 편입", () => {
   });
 
   it("ETA-3: 국내 양도 전용 근거가 인쇄되지 않는다 (§103①2호·§105①2호·§104①11 직접인용)", () => {
-    const labels = rowsOf(makeExitResult()).map((r) => r.label).join("\n");
+    // 근거 조문은 항목명이 아니라 `labelNote`(신고서 항목 주석)에 있다(2026-12-18 Q-2) — 둘을 함께 본다
+    const labels = rowsOf(makeExitResult()).map((r) => `${r.label} ${r.labelNote ?? ""}`).join("\n");
 
     expect(labels).toContain("§118의10④");   // 03·20 기본공제
     expect(labels).toContain("§118의15②");   // 32 신고기한

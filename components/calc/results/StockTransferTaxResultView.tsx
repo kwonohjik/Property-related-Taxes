@@ -19,6 +19,8 @@
 import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { StockFilingFormTable } from "@/components/calc/stock-transfer/StockFilingFormTable";
+import { StockFilingAnnotations } from "@/components/calc/stock-transfer/StockFilingAnnotations";
+import { stockFilingAnnotationLines } from "@/components/calc/stock-transfer/stock-filing-annotations";
 import type { StockAggregateMeta } from "@/components/calc/stock-transfer/StockFilingFormTableHelpers";
 import { taxCategoryLabel } from "@/components/calc/stock-transfer/StockFilingFormLabels";
 import { StockTaxpayerHeaderCard } from "@/components/calc/stock-transfer/StockTaxpayerHeaderCard";
@@ -359,6 +361,7 @@ export function StockTransferTaxResultView({
             )}
           </div>
         </div>
+        <StockFilingAnnotations lines={stockFilingAnnotationLines(result, aggregate)} />
         </PrintSection>
 
         {/* ── 상세 분해·판정 (대주주·취득후상장) ── */}
@@ -561,6 +564,8 @@ export function StockTransferTaxResultView({
       <StockTaxedGiftResultCard result={result} />
       {/* 분할로 취득한 주식의 1주당 취득가액 (영 §163①5호) — 입력했을 때만 */}
       <StockSplitAcquisitionResultCard result={result} />
+      {/* 신고서 양식에서 뺀 항목명 괄호·안내(2026-12-18 — 신고서 양식은 항목명·금액만) */}
+      <StockFilingAnnotations lines={stockFilingAnnotationLines(result, aggregate)} />
       </PrintSection>
 
       {/* ── 상세 분해·판정 (환산·누진·매매·자본·가산세·보유기간·로트·취득후상장·사례49·대주주) ── */}

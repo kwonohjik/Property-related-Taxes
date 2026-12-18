@@ -20,6 +20,7 @@
 
 import { useMemo } from "react";
 import { StockFilingFormTable } from "@/components/calc/stock-transfer/StockFilingFormTable";
+import { stockFilingAnnotationLines } from "@/components/calc/stock-transfer/stock-filing-annotations";
 import { useStockFilingHeaderMeta } from "@/components/calc/results/useStockFilingHeaderMeta";
 import { toStockTransferResult } from "@/lib/tax-engine/stock-transfer/foreign-stock-aggregate-adapter";
 import type { ForeignStockResult } from "@/lib/tax-engine/stock-transfer/types/foreign-stock.types";
@@ -46,6 +47,30 @@ function parseDate(v?: string): Date {
   return isNaN(d.getTime()) ? new Date(0) : d;
 }
 
+type AdaptArgs = Pick<ForeignStockFilingFormSectionProps, "result" | "stockName" | "countryCode" | "transferDate" | "acquisitionDate">;
+
+function foreignAdapted({ result, stockName, countryCode, transferDate, acquisitionDate }: AdaptArgs) {
+  return toStockTransferResult(
+    {
+      transferDate: parseDate(transferDate),
+      acquisitionDate: parseDate(acquisitionDate),
+      shareCount: result.shareCount,
+      stockName: stockName ?? "",
+      countryCode: countryCode ?? "",
+    },
+    result,
+    // 🔑 단건 화면이다 — **이 종목이 곧 신고 1건**이라 가산세가 서식 26·27행에 실려야
+    //   25 − 25-1 + 26 + 27 = 29 가 선다. 다종목 편입 경로는 기본값(0)을 그대로 쓴다
+    //   (가산세는 신고 단위 1회 — `stock-transfer-aggregate.ts`가 매긴다).
+    { filingUnitIsThisItem: true },
+  );
+}
+
+/** 신고서 양식에서 뺀 항목명 괄호·안내 — 결과 카드 「신고서 항목 주석」(2026-12-18 · 신고서 양식은 항목명·금액만) */
+export function foreignStockFilingAnnotationLines(args: AdaptArgs): string[] {
+  return stockFilingAnnotationLines(foreignAdapted(args));
+}
+
 export function ForeignStockFilingFormSection({
   result,
   stockName,
@@ -65,21 +90,7 @@ export function ForeignStockFilingFormSection({
   });
 
   const adapted = useMemo(
-    () =>
-      toStockTransferResult(
-        {
-          transferDate: parseDate(transferDate),
-          acquisitionDate: parseDate(acquisitionDate),
-          shareCount: result.shareCount,
-          stockName: stockName ?? "",
-          countryCode: countryCode ?? "",
-        },
-        result,
-        // 🔑 단건 화면이다 — **이 종목이 곧 신고 1건**이라 가산세가 서식 26·27행에 실려야
-        //   25 − 25-1 + 26 + 27 = 29 가 선다. 다종목 편입 경로는 기본값(0)을 그대로 쓴다
-        //   (가산세는 신고 단위 1회 — `stock-transfer-aggregate.ts`가 매긴다).
-        { filingUnitIsThisItem: true },
-      ),
+    () => foreignAdapted({ result, stockName, countryCode, transferDate, acquisitionDate }),
     [result, stockName, countryCode, transferDate, acquisitionDate],
   );
 

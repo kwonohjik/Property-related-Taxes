@@ -234,20 +234,39 @@ export function rateLabel(result: StockTransferResult): string {
  * 🔑 기타자산 주식(§94①4호 다목·라목)은 **§105①1호** — 양도일이 속하는 **달**의 말일부터 2개월.
  *   반기 말일 기준(§105①2호)은 §94①3호 가목·나목 주식뿐이다. 두 종류가 섞인 합산 신고는 종목별로 적는다.
  */
+/**
+ * 신고서 칸 값 — 「값 (… § …)」 꼴이면 첫 「 (」 앞만 칸에 두고, 원문 전체는 근거 주석으로(2026-12-18 · 신고서 양식은 항목명·금액만).
+ * 「가목2)」처럼 여는 괄호 없는 조문 표기가 섞여 있어 괄호 짝을 세지 않는다. 「§」가 없으면 그대로 둔다.
+ */
+export function splitBasis(text: string): { value: string; basis?: string } {
+  const i = text.indexOf(" (");
+  if (i <= 0 || !text.slice(i).includes("§")) return { value: text };
+  return { value: text.slice(0, i), basis: text };
+}
+
+/** 같은 행 값들의 근거 주석 — 근거가 붙은 원문만 중복 없이 「 · 」로 잇는다(없으면 undefined) */
+export function basisNoteOf(texts: readonly string[]): string | undefined {
+  const notes = [...new Set(texts.flatMap((t) => splitBasis(t).basis ?? []))];
+  return notes.length > 0 ? notes.join(" · ") : undefined;
+}
+
 export function filingDeadlineRow(
   isExit: boolean,
   allForeign: boolean,
   items: StockTransferResult[],
-): { label: string; text: string } {
+): { label: string; basis: string; text: string } {
+  // 항목명은 「32. 신고기한」만 — 근거 조문은 `basis`(신고서 항목 주석)로(2026-12-18 · 신고서 양식은 항목명·금액만)
   if (isExit) {
     return {
-      label: "32. 신고기한 §118의15②",
+      label: "32. 신고기한",
+      basis: "§118의15②",
       text: "출국일이 속하는 달의 말일 + 3개월 (납세관리인 신고 시 §110① 확정신고 기간 내)",
     };
   }
   if (allForeign) {
     return {
-      label: "32. 신고기한 §110① (확정신고)",
+      label: "32. 신고기한",
+      basis: "§110① (확정신고)",
       text: "확정신고: 다음연도 5월 31일 (§110①) — 예정신고 의무 없음 (§105① 본문 괄호)",
     };
   }
@@ -255,20 +274,23 @@ export function filingDeadlineRow(
   const otherCount = domestic.filter(isOtherAssetStock).length;
   if (otherCount > 0 && otherCount === domestic.length) {
     return {
-      label: "32. 신고기한 §105①1호 (양도일이 속하는 달의 말일 + 2개월)",
+      label: "32. 신고기한",
+      basis: "§105①1호 (양도일이 속하는 달의 말일 + 2개월)",
       text: "예정신고: 양도일이 속하는 달의 말일 + 2개월 / 확정신고: 다음연도 5월 31일",
     };
   }
   if (otherCount > 0) {
     return {
-      label: "32. 신고기한 §105①1호·2호 (종목별)",
+      label: "32. 신고기한",
+      basis: "§105①1호·2호 (종목별)",
       text:
         "예정신고: 기타자산 주식(§94①4호)은 양도일이 속하는 달의 말일 + 2개월(§105①1호), " +
         "그 밖의 주식은 반기 말일 + 2개월(§105①2호) / 확정신고: 다음연도 5월 31일",
     };
   }
   return {
-    label: "32. 신고기한 §105①2호 (양도일 반기 말일 + 2개월)",
+    label: "32. 신고기한",
+    basis: "§105①2호 (양도일 반기 말일 + 2개월)",
     text: "예정신고: 반기 말일 + 2개월 / 확정신고: 다음연도 5월 31일",
   };
 }

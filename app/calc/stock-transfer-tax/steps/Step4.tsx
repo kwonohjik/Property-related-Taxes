@@ -12,10 +12,13 @@ import type { ReactNode } from "react";
 import { StockTransferTaxResultView } from "@/components/calc/results/StockTransferTaxResultView";
 import { ForeignStockResultCard } from "@/components/calc/results/ForeignStockResultCard";
 import { ForeignStockFilingFormSection } from "@/components/calc/results/ForeignStockFilingFormSection";
+import { foreignStockFilingAnnotationLines } from "@/components/calc/results/ForeignStockFilingFormSection";
+import { StockFilingAnnotations } from "@/components/calc/stock-transfer/StockFilingAnnotations";
 import { ExitTaxResultCard } from "@/components/calc/results/ExitTaxResultCard";
 import { ExitTaxHoldingReportSection } from "@/components/calc/results/ExitTaxHoldingReportSection";
 import { hasHoldingReportTargets } from "@/lib/calc/exit-tax-holding-report-targets";
 import { ExitTaxFilingFormSection } from "@/components/calc/results/ExitTaxFilingFormSection";
+import { exitFilingAnnotationLines } from "@/components/calc/results/ExitTaxFilingFormSection";
 import { PrintSelectionPanel } from "@/components/calc/results/PrintSelectionPanel";
 import { PrintSection } from "@/components/calc/results/shared/PrintSection";
 import {
@@ -198,6 +201,16 @@ export function Step4({ result, form, error, isLoading, onCalculate, aggregate, 
 
               <PrintSection id="calculation" selectedIds={selectedPrintIds}>
                 <ExitTaxResultCard result={result as unknown as ExitTaxResult} />
+                {/* 신고서 양식에서 뺀 항목명 괄호·안내(2026-12-18 — 신고서 양식은 항목명·금액만) */}
+                <div className="mt-4">
+                  <StockFilingAnnotations
+                    lines={exitFilingAnnotationLines({
+                      result: result as unknown as ExitTaxResult,
+                      departureDate: form.etDepartureDate,
+                      holdings: form.etHoldings,
+                    })}
+                  />
+                </div>
               </PrintSection>
               {/*
                 별지 제104호서식 — §118의15① 보유현황 신고서.
@@ -239,6 +252,17 @@ export function Step4({ result, form, error, isLoading, onCalculate, aggregate, 
                   result={result as unknown as ForeignStockResult}
                   stockName={form.securityName}
                 />
+                <div className="mt-4">
+                  <StockFilingAnnotations
+                    lines={foreignStockFilingAnnotationLines({
+                      result: result as unknown as ForeignStockResult,
+                      stockName: form.securityName,
+                      countryCode: form.fgCountryCode,
+                      transferDate: form.transferDate,
+                      acquisitionDate: form.acquisitionDate,
+                    })}
+                  />
+                </div>
               </PrintSection>
             </>
           ) : (

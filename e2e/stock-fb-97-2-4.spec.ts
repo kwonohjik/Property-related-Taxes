@@ -144,7 +144,7 @@ test.describe("주식 §97의2④ 가업상속공제 의제 취득가액", () =>
     await expect(page.getByTestId("fb-rate-basis-row").first()).toContainText("법인 총자산가액 5,000,000,000");
     await expect(page.getByText("의제 취득가액 (원취득가 × 80.00% + 평가액 × 20.00%)").first()).toBeVisible();
     // 별지 제84호 취득가액 라벨
-    await expect(page.getByText("11. 취득가액 (② = 의제 취득가액 · 소득세법 §97의2④)").first()).toBeAttached();
+    await expect(page.getByTestId("stock-filing-annotations").first()).toContainText("11. 취득가액 (②) — ② = 의제 취득가액 · 소득세법 §97의2④"); // 신고서 항목명은 「항목명 (서식 칸)」만 — 근거 조문은 결과 「신고서 항목 주석」(2026-12-18 Q-2)
   });
 
   test("FB-2: 양도일을 경계 건너로 바꾸면 쌍이 바뀌고 새 쌍은 빈칸 → 2단계에서 차단", async ({ page }) => {

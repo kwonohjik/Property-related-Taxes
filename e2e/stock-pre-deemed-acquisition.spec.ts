@@ -79,9 +79,9 @@ test("PD-E1: 실가 모드 — 1975-06 매수 실가에 생산자물가상승분
   // 결과 — ② 28,716,638 (= 10,000,000 × 지수 50.57 ÷ 17.61 의 절사) · 개산공제 없음
   await expect(page.getByTestId("pre-deemed-result-card")).toContainText("28,716,638", { timeout: 60_000 });
   await expect(page.getByTestId("pre-deemed-result-card")).toContainText("← 채택");
-  await expect(page.getByRole("row", { name: /11\. 취득가액 \(② = 실가 \+ 생산자물가상승분.*28,716,638/ }).first()).toBeVisible();
+  await expect(page.getByRole("row", { name: /11\. 취득가액 \(②\).*28,716,638/ }).first()).toBeVisible();
   // 신고서 17행은 늘 있되 ② 채택이면 값이 «-» (개산공제 없음 — 법 §97②1호 나목 실가 방식) · 양도차익 = 200,000,000 − 28,716,638
-  await expect(page.getByRole("row", { name: /17\. 개산공제 §163⑥4 \(취득기준시가 × 1%\)\s+-$/ }).first()).toBeVisible();
+  await expect(page.getByRole("row", { name: /17\. 개산공제\s+-$/ }).first()).toBeVisible();
   await expect(page.getByRole("row", { name: /18\. 양도차익.*171,283,362/ }).first()).toBeVisible();
   await expect(page.getByText("의제취득일물가상승가산").first()).toBeVisible();
 });
@@ -111,5 +111,5 @@ test("PD-E2: 매매사례 모드 + 취득 당시 실가 — ①이 크면 ① �
   await expect(result).toContainText("12,910,390");
   await expect(result).toContainText("개산공제");
   await expect(page.getByRole("row", { name: /11\. 취득가액.*60,000,000/ }).first()).toBeVisible();
-  await expect(page.getByRole("row", { name: /17\. 개산공제 §163⑥4.*100,000/ }).first()).toBeVisible();
+  await expect(page.getByRole("row", { name: /17\. 개산공제.*100,000/ }).first()).toBeVisible();
 });

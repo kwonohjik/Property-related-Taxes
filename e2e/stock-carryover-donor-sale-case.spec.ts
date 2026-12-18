@@ -82,7 +82,7 @@ test("이월과세 — 증여자 매매사례가액으로 A 취득가액·개산
 
   // 결과 — A(증여자 기준) 채택: 취득가액 = 300,000 × 100주 · 개산공제 = 50,000 × 100주 × 1%
   await expect(page.getByRole("row", { name: /11\. 취득가액.*30,000,000/ }).first()).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole("row", { name: /17\. 개산공제 §163⑥4.*50,000/ }).first()).toBeVisible();
+  await expect(page.getByRole("row", { name: /17\. 개산공제.*50,000/ }).first()).toBeVisible();
   await expect(page.getByText(/적용: 증여자 취득일 전후 3개월 매매사례가액/)).toBeVisible();
 });
 
@@ -125,5 +125,5 @@ test("이월과세 — 증여자 환산: Step 2에 분모(양도 당시 기준�
 
   // A 취득가액 = 200,000,000 × 50,000 / 100,000 = 100,000,000 · 개산공제 = 50,000 × 100주 × 1%
   await expect(page.getByRole("row", { name: /11\. 취득가액.*100,000,000/ }).first()).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole("row", { name: /17\. 개산공제 §163⑥4.*50,000/ }).first()).toBeVisible();
+  await expect(page.getByRole("row", { name: /17\. 개산공제.*50,000/ }).first()).toBeVisible();
 });

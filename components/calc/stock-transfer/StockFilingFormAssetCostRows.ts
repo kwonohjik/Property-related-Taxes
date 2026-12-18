@@ -19,6 +19,8 @@ import {
   filingSectionLabel,
   acquisitionModeLabel,
   taxCategoryLabel,
+  splitBasis,
+  basisNoteOf,
 } from "./StockFilingFormLabels";
 import {
   deductedAcquisitionPrice,
@@ -38,6 +40,7 @@ export interface FilingRowCtx {
   ) => Record<string, number | string | null>;
   holdingMonthsStr: (r: StockTransferResult) => string;
   basicDeductGroupLabel: (r: StockTransferResult) => string;
+  basicDeductGroupBasis: (r: StockTransferResult) => string;
 }
 
 /**
@@ -50,14 +53,14 @@ export function pushAssetAndCostRows(
   rows: RowDef[],
   ctx: FilingRowCtx,
 ): { hasPriorAggregation: boolean; relatedPartyRowCount: number } {
-  const { result, aggregate, val, holdingMonthsStr, basicDeductGroupLabel } = ctx;
+  const { result, aggregate, val, holdingMonthsStr, basicDeductGroupLabel, basicDeductGroupBasis } = ctx;
 
   // ── [A] 자산 정보 (01~06) ──────────────────────────────────────
 
   // 01. 적용 조문
   rows.push({
     // 국외전출세는 §94 각 호의 「양도」가 아니라 §118의9 간주양도다 — 괄호를 붙이면 틀리다.
-    label: isExitTaxCategory(result) ? "01. 적용 조문" : "01. 적용 조문 (§94)",
+    label: "01. 적용 조문",
     values: val(
       filingSectionLabel(result),
       () => "— (종목별 상이)",
@@ -69,16 +72,18 @@ export function pushAssetAndCostRows(
   // 02. 분류 (대주주·비대주주 등)
   rows.push({
     label: "02. 과세 분류",
+    labelNote: basisNoteOf((aggregate?.items ?? [result]).map((r) => taxCategoryLabel(r.taxCategory))),
     values: val(
-      taxCategoryLabel(result.taxCategory),
+      splitBasis(taxCategoryLabel(result.taxCategory)).value,
       () => "— (종목별 상이)",
-      (item) => taxCategoryLabel(item.taxCategory),
+      (item) => splitBasis(taxCategoryLabel(item.taxCategory)).value,
     ),
   });
 
   // 03. 기본공제 그룹
   rows.push({
     label: "03. 기본공제 그룹",
+    labelNote: [...new Set((aggregate?.items ?? [result]).map((r) => `${basicDeductGroupLabel(r)} ${basicDeductGroupBasis(r)}`))].join(" · "),
     values: val(
       basicDeductGroupLabel(result),
       () => "— (종목별 상이)",
@@ -89,10 +94,11 @@ export function pushAssetAndCostRows(
   // 04. 취득가액 산정 방식
   rows.push({
     label: "04. 취득가액 산정 방식",
+    labelNote: basisNoteOf((aggregate?.items ?? [result]).map((r) => acquisitionModeLabel(r.acquisitionMode))),
     values: val(
-      acquisitionModeLabel(result.acquisitionMode),
+      splitBasis(acquisitionModeLabel(result.acquisitionMode)).value,
       () => "— (종목별 상이)",
-      (item) => acquisitionModeLabel(item.acquisitionMode),
+      (item) => splitBasis(acquisitionModeLabel(item.acquisitionMode)).value,
     ),
   });
 
@@ -149,7 +155,8 @@ export function pushAssetAndCostRows(
     (aggregate?.items.some((r) => r.priorAggregation !== undefined) ?? false);
   if (hasPriorAggregation) {
     rows.push({
-      label: "07-1.  기신고분 합산 (영 §158②)",
+      label: "07-1.  기신고분 합산",
+      labelNote: "영 §158②",
       values: val(
         result.priorAggregation?.transferPrice ?? null,
         (agg) => agg.items.reduce((s, r) => s + (r.priorAggregation?.transferPrice ?? 0), 0),
@@ -178,7 +185,8 @@ export function pushAssetAndCostRows(
   const rpSale = result.relatedPartyPriceAdjustment?.sale;
   if (rpSale?.applied) {
     rows.push({
-      label: "07-3.  거래대가 (조정 전 · 소득세법 §96③)",
+      label: "07-3.  거래대가 (조정 전)",
+      labelNote: "소득세법 §96③",
       values: val(rpSale.contractPrice, () => null, () => null),
       indent: true,
     });
@@ -221,32 +229,36 @@ export function pushAssetAndCostRows(
 
   // ── [C] 취득가액 (11~13) ──────────────────────────────────────
 
-  // 11. 취득가액
-  rows.push({
-    // 환산 모드에서는 이 값이 곧 환산취득가액(영 §176의2②1호)이다 — 12-1·12-2가 그 분자·분모다.
-    label: result.swapApplied
+  // 11. 취득가액 — 항목명은 「11. 취득가액 (②)」(서식 칸 ②)만, 산정 근거는 주석으로(2026-12-18 · 신고서 양식은 항목명·금액만)
+  const LOTS_MAX_NOTE = "영 §176의2④ 많은 것 — 매수 건별 ①·② 채택은 결과 카드";
+  const acqNote: string | undefined = result.swapApplied
       ? // §97②2호 단서 — 환산취득가액을 차감하지 않았다(필요경비 = 실비). 표의 ①−②−③ 이 18행과 맞도록 차감된 값만 싣는다.
-        `11. 취득가액 (② — §97②2호 단서로 환산취득가액 ${swapExcludedAcquisitionPrice(result).toLocaleString("ko-KR")} 미차감)`
+        `§97②2호 단서로 환산취득가액 ${swapExcludedAcquisitionPrice(result).toLocaleString("ko-KR")} 미차감`
       : result.usedEstimatedAcquisition
-      ? "11. 취득가액 (② = 환산취득가액)"
+      ? "② = 환산취득가액"
       : (aggregate?.items ?? [result]).some((r) => r.familyBusinessDetail !== undefined)
         ? // 가업상속공제 주식 — 소득세법 §97의2④ 의제 취득가액(피상속인 취득가액 × 적용률 + 상속개시일 평가액 × (1 − 적용률)). 다건이면 가업 종목이 하나라도 있으면 표기한다.
-          "11. 취득가액 (② = 의제 취득가액 · 소득세법 §97의2④)"
+          "② = 의제 취득가액 · 소득세법 §97의2④"
       : (aggregate?.items ?? [result]).some((r) => r.splitAcquisitionDetail !== undefined || r.lotSplitAcquisitionDetails !== undefined) &&
           result.preDeemedAcquisitionDetail?.selected !== "clause2" &&
           !result.preDeemedLotsDetail // 의제취득일 전 매수 라벨(아래)을 가리지 않는다
         ? // 분할로 취득한 주식 — 1주당 취득가액을 분할 전 취득비용에서 산출한 값(영 §163①5호). 산식은 결과 카드. 다건이면 한 종목이라도 있으면 표기한다.
-          "11. 취득가액 (② = 분할 취득 1주당 취득가액 × 주식수 · 영 §163①5호)"
+          "② = 분할 취득 1주당 취득가액 × 주식수 · 영 §163①5호"
       : result.preDeemedAcquisitionDetail?.selected === "clause2"
         ? // 의제취득일 전 매수 — 실가 + 생산자물가상승분(영 §176의2④2호). 실가 방식이라 개산공제 행은 없다.
-          "11. 취득가액 (② = 실가 + 생산자물가상승분 · 영 §176의2④2호)"
+          "② = 실가 + 생산자물가상승분 · 영 §176의2④2호"
         : result.preDeemedLotsDetail
           ? // 분할·다건 lot — ① 비교가 켜지면 매수 건·매도 건마다 채택이 갈린다(환산 분모가 매도 건별이라 12-1·12-2 단일 행 불가).
             // 꺼져 있으면 ② 만 적용한 값이다.
             result.preDeemedLotsDetail.clause1
-            ? "11. 취득가액 (영 §176의2④ 많은 것 — 매수 건별 ①·② 채택은 결과 카드)"
-            : "11. 취득가액 (② = 실가 + 생산자물가상승분 · 영 §176의2④2호)"
-          : "11. 취득가액 (②)",
+            ? LOTS_MAX_NOTE
+            : "② = 실가 + 생산자물가상승분 · 영 §176의2④2호"
+          : undefined;
+  rows.push({
+    // 환산 모드에서는 이 값이 곧 환산취득가액(영 §176의2②1호)이다 — 12-1·12-2가 그 분자·분모다.
+    // ① 비교가 켜진 분할·다건 lot은 ①·② 중 많은 것이라 서식 칸 ②만이 아니다.
+    label: acqNote === LOTS_MAX_NOTE ? "11. 취득가액" : "11. 취득가액 (②)",
+    ...(acqNote ? { labelNote: acqNote } : {}),
     values: val(
       deductedAcquisitionPrice(result),
       (agg) => agg.items.reduce((s, r) => s + deductedAcquisitionPrice(r), 0),
@@ -257,7 +269,8 @@ export function pushAssetAndCostRows(
   // 11-1·11-2 — 영 §158② 기신고분 합산 내역 (07-1·07-2와 같은 규약)
   if (hasPriorAggregation) {
     rows.push({
-      label: "11-1.  기신고분 합산 (영 §158②)",
+      label: "11-1.  기신고분 합산",
+      labelNote: "영 §158②",
       values: val(
         result.priorAggregation?.acquisitionPrice ?? null,
         (agg) => agg.items.reduce((s, r) => s + (r.priorAggregation?.acquisitionPrice ?? 0), 0),
@@ -280,7 +293,8 @@ export function pushAssetAndCostRows(
   const rpPurchase = result.relatedPartyPriceAdjustment?.purchase;
   if (rpPurchase?.applied) {
     rows.push({
-      label: "11-3.  거래대가 (가산 전 · 시행령 §163⑩)",
+      label: "11-3.  거래대가 (가산 전)",
+      labelNote: "시행령 §163⑩",
       values: val(rpPurchase.contractPrice, () => null, () => null),
       indent: true,
     });
@@ -292,7 +306,8 @@ export function pushAssetAndCostRows(
     (aggregate?.items.some((r) => r.deemedProfit453Addition !== undefined) ?? false);
   if (dp453) {
     rows.push({
-      label: "11-4.  증여의제이익 가산 (시행령 §163⑩1호)",
+      label: "11-4.  증여의제이익 가산",
+      labelNote: "시행령 §163⑩1호",
       values: val(
         result.deemedProfit453Addition?.addition ?? null,
         (agg) => agg.items.reduce((s, r) => s + (r.deemedProfit453Addition?.addition ?? 0), 0),
@@ -308,7 +323,8 @@ export function pushAssetAndCostRows(
     (aggregate?.items.some((r) => r.taxedGiftAdjustmentDetail !== undefined) ?? false);
   if (tg163) {
     rows.push({
-      label: "11-5.  증여재산가액 가산·차감 (시행령 §163⑩1호)",
+      label: "11-5.  증여재산가액 가산·차감",
+      labelNote: "시행령 §163⑩1호",
       values: val(
         result.taxedGiftAdjustmentDetail?.signedDelta ?? null,
         (agg) => agg.items.reduce((s, r) => s + (r.taxedGiftAdjustmentDetail?.signedDelta ?? 0), 0),
@@ -354,7 +370,8 @@ export function pushAssetAndCostRows(
 
   // 13. 액면가 합계 (face_value 모드)
   rows.push({
-    label: "13.   액면가 합계 (장부분실 §99①4)",
+    label: "13.   액면가 합계 (장부분실)",
+    labelNote: "§99①4",
     values: val(
       result.acquisitionMode === "face_value" ? result.acquisitionPrice : null,
       () => null,
@@ -379,7 +396,8 @@ export function pushAssetAndCostRows(
   // 14-1·14-2 — 영 §158② 기신고분 합산 내역 (07-1·07-2와 같은 규약)
   if (hasPriorAggregation) {
     rows.push({
-      label: "14-1.  기신고분 합산 (영 §158②)",
+      label: "14-1.  기신고분 합산",
+      labelNote: "영 §158②",
       values: val(
         result.priorAggregation?.expenses ?? null,
         (agg) => agg.items.reduce((s, r) => s + (r.priorAggregation?.expenses ?? 0), 0),
@@ -437,7 +455,8 @@ export function pushAssetAndCostRows(
 
   // 17. 개산공제 §163⑥4
   rows.push({
-    label: "17.   개산공제 §163⑥4 (취득기준시가 × 1%)",
+    label: "17.   개산공제",
+    labelNote: "§163⑥4 — 취득기준시가 × 1%",
     values: val(
       appliedEstimatedDeduction(result) ?? null,
       () => aggregate?.items.reduce((s, r) => s + (appliedEstimatedDeduction(r) ?? 0), 0) ?? null,

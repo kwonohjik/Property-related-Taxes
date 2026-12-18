@@ -50,8 +50,6 @@ export function StockFilingFormTable({
   const { columns } = deriveColumns(result, aggregate);
   const rows = buildRows(result, columns, aggregate);
   const isMulti = Boolean(aggregate && aggregate.items.length > 1);
-  const localOnCalculatedTax =
-    rows.find((r) => r.label.startsWith("30."))?.label.includes("(산출세액 × 10%, ") ?? true;
 
   /**
    * 열 폭 — **실측 기반**이다(계획서 §5.3(b), Playwright 3종목 · viewport 1280).
@@ -155,9 +153,8 @@ export function StockFilingFormTable({
               </td>
 
               {/* 데이터 열 */}
+              {/* 칸에는 값만 둔다 — 항목명에서 뺀 조문·산식(`labelNote`)은 결과 「신고서 항목 주석」(2026-12-18 사용자 요청) */}
               {cols.map((c) => {
-                const note = row.notes?.[c.key];
-                const roseNote = row.roseNotes?.[c.key];
                 /**
                  * 🔑 nowrap 을 **열 단위가 아니라 «값 종류» 단위**로 건다.
                  *
@@ -175,20 +172,9 @@ export function StockFilingFormTable({
                       "px-3 py-1.5 text-right border-r border-slate-200 font-mono tabular-nums",
                       isTextCell ? "whitespace-normal break-words" : "whitespace-nowrap",
                       c.key === "total" && "bg-slate-50/60 dark:bg-slate-800/40",
-                      (note || roseNote) && "align-top",
                     )}
                   >
                     {fmtCell(row.values[c.key])}
-                    {roseNote && (
-                      <div className="text-micro font-sans font-normal text-rose-700 leading-tight mt-0.5 whitespace-normal text-right dark:text-rose-400">
-                        {roseNote}
-                      </div>
-                    )}
-                    {note && (
-                      <div className="text-micro font-sans font-normal text-slate-600 dark:text-slate-400 leading-tight mt-0.5 whitespace-normal text-right">
-                        {note}
-                      </div>
-                    )}
                   </td>
                 );
               })}
@@ -277,24 +263,6 @@ export function StockFilingFormTable({
               </div>
             ))}
 
-          {/* 주석 */}
-          <div className="px-4 py-2 bg-slate-50/50 dark:bg-slate-800/20 border-t border-slate-200 dark:border-slate-700 text-caption text-slate-600 dark:text-slate-400 space-y-0.5">
-            <p>* 금액 단위: 원. 본세·가산세 10원 미만 절사 (국고금 관리법 §47①).</p>
-            {result.exitDetail?.localIncomeTaxAlternative !== undefined ? (
-              <p data-testid="exit-local-tax-note">
-                * 지방소득세: 국외주식(§118의11 2호) 과세분은 지방세법 §103의3⑧ 표를 과세표준에 직독한 값({result.localIncomeTax.toLocaleString("ko-KR")}),
-                10원 미만 절사. 참고값 — 산출세액 × 10%는 {result.exitDetail.localIncomeTaxAlternative.toLocaleString("ko-KR")}이며, 표가 호 구분 없는 단일표라 두 값이 다를 수 있어 확인 필요.
-              </p>
-            ) : (
-              // 30행 라벨이 산출세액 기준이 아니면(외국납부·경정 공제 후 등) 주석도 그 라벨을 가리킨다 — 값과 주석이 갈리지 않게
-              <p>
-                {localOnCalculatedTax
-                  ? "* 지방소득세: 산출세액 × 10%, 10원 미만 절사 (지방세법 §103의3)."
-                  : "* 지방소득세: 30행 라벨의 산식, 10원 미만 절사 (지방세법 §103의3)."}
-              </p>
-            )}
-            <p>* 본 표는 참고용입니다. 실제 신고는 양도소득세 과세표준 신고서 (별지 제84호 서식)를 사용하세요.</p>
-          </div>
         </div>
       </div>
     </div>
