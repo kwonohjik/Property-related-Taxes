@@ -39,6 +39,7 @@ import { SplitPaymentCard } from "./installment/SplitPaymentCard";
 import { CulturalHeritageDeferralCard } from "./inheritance/CulturalHeritageDeferralCard";
 import { InheritanceTaxSummaryCard } from "./inheritance/InheritanceTaxSummaryCard";
 import { InheritancePostMgmtNotices } from "./inheritance/InheritancePostMgmtNotices";
+import { InheritanceWarningsCard } from "./inheritance/InheritanceWarningsCard";
 import { PrintSelectionPanel } from "@/components/calc/results/PrintSelectionPanel";
 import { PrintSection } from "@/components/calc/results/shared/PrintSection";
 import { BuildingStdPriceReportSection } from "@/components/calc/results/BuildingStdPriceReportSection";
@@ -507,6 +508,13 @@ export function InheritanceTaxResultView({
             }
             acceptance={paymentInKindSecurities}
           />
+        </PrintSection>
+      )}
+
+      {/* 주의 사항 — 엔진 경고 중 다른 카드에 이미 나오지 않는 것(빼는 규칙: lib/calc/inheritance-result-warnings.ts) */}
+      {availablePrintIds.has("warnings") && (
+        <PrintSection id="warnings" selectedIds={selectedPrintIds}>
+          <InheritanceWarningsCard result={result} />
         </PrintSection>
       )}
 
