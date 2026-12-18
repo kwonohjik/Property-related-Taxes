@@ -148,7 +148,7 @@ describe("A 일반 500M + 합산배제(general) 650M", () => {
     expect(r.totalPayableWithPenalty).toBeUndefined();
     expect(amt(r, "㊿")).toBe(77_600_000);
     expect(row(r, "(52)").display).toBe("dash");
-    expect(row(r, "(52)").formula).toContain("분납은 합계 기준");
+    expect(row(r, "(52)").note).toContain("분납은 합계 기준"); // 서식 밖 설명은 `formula`가 아니라 `note`(결과 「신고서 항목 주석」) — 2026-12-18 신고서 양식은 항목명·금액만
     expect(amt(r, "(53)")).toBe(77_600_000);
     expectFormSelfConsistent(r);
   });

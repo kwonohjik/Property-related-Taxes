@@ -14,6 +14,7 @@ import type { RcBesshiModel, RcMainLine } from "@/lib/calc/gift-deemed-rc-besshi
 import type { BoBesshiTaxCells } from "@/lib/calc/gift-deemed-bo-besshi";
 import { boCorpKindText } from "@/lib/calc/gift-deemed-bo-identity";
 import { rcCorpKindText, rcDateText, rcFracTitle, rcMainOwnershipText, rcPctText } from "@/lib/calc/gift-deemed-rc-form";
+import { FilingNotesFrame } from "@/components/calc/results/shared/FilingAnnotationList";
 
 const CELL = "border border-black p-1 align-middle text-caption";
 const TH = `${CELL} text-center font-medium`;
@@ -95,6 +96,7 @@ export function RcBesshiMainForm({
     ["㉘ 신고불성실가산세", "㉘", wonOrBlank(tax?.underreportPenalty), "", "", undefined],
   ];
   return (
+    <>
     <div className={BOX} data-testid="rc-form-main">
       <div className="space-y-1">
         <div className="flex justify-between text-micro">
@@ -194,6 +196,9 @@ export function RcBesshiMainForm({
         1부 3. 과세제외 매출 등 그 밖의 입증서류 4. 지배주주와 특수관계법인과의 관계를 확인할 수 있는 서류 5. 「상속세 및 증여세법 시행령」 제34조의3제3항 각 호의
         요건을 충족하여 사업부문별 과세를 적용하는 경우 수혜법인 및 지배주주의 특수관계법인의 직전 2개 사업연도의 사업부문별 재무제표 · 수수료 없음
       </p>
+      <p className="text-right text-micro">210mm×297mm[백상지 80g/㎡]</p>
+    </div>
+    <FilingNotesFrame>
       <ul className="list-disc pl-4 text-micro" data-testid="rc-form-main-notes">
         <li>
           {idn
@@ -237,7 +242,7 @@ export function RcBesshiMainForm({
           ⑱×⑲×⑳은 ㉒와 다를 수 있음(㉒는 부표 5의 출자관계별 금액을 합한 값입니다).
         </p>
       )}
-      <p className="text-right text-micro">210mm×297mm[백상지 80g/㎡]</p>
-    </div>
+    </FilingNotesFrame>
+    </>
   );
 }

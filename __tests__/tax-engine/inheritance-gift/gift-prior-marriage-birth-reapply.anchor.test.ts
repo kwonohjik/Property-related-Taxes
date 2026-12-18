@@ -78,7 +78,7 @@ describe("앞 회차 혼인·출산 공제 재차감 — 케이스 매트릭스 
     // 별지10 ㉙ = 앞 회차 1억 · ㉚ = 0 · ㉞ 자기정합
     expect(amt(r.besshi10Rows, "㉙")).toBe(100_000_000);
     expect(amt(r.besshi10Rows, "㉚")).toBe(0);
-    expect(r.besshi10Rows.find((x) => x.number === "㉙")?.formula).toContain("앞 회차 몫은 혼인·출산 구분 입력이 없어 혼인 칸에 싣음");
+    expect(r.besshi10Rows.find((x) => x.number === "㉙")?.note).toContain("앞 회차 몫은 혼인·출산 구분 입력이 없어 혼인 칸에 싣음");
     expect(amt(r.besshi10Rows, "㉞")).toBe(100_000_000);
     expectBesshi10Consistent(r.besshi10Rows);
   });

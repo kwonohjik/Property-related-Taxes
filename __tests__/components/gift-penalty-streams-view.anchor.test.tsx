@@ -86,7 +86,9 @@ describe("GiftTaxResultView — 일반 + 합산배제 병존 (무신고 + 분납
     );
     const row = screen.getByTestId("besshi10-0-(52)");
     expect(row.textContent).toContain("—");
-    expect(row.textContent).toContain("분납은 합계 기준");
+    // 안내는 신고서 칸이 아니라 「핵심 결과」의 「신고서 항목 주석」에 싣는다(2026-12-18 — 신고서 양식은 항목명·금액만)
+    expect(row.textContent).not.toContain("분납은 합계 기준");
+    expect(screen.getByTestId("gift-filing-annotations").textContent).toContain("(52) 분납 — 분납은 합계 기준");
   });
 });
 
@@ -122,7 +124,7 @@ describe("GiftTaxResultView — 가산세 0원 병존은 서식별 가산세 카
       <GiftTaxResultView result={wire(r)} onReset={() => {}} onBack={() => {}} giftDate="2025-01-01" splitPaymentEnabled splitPaymentAmount="" />,
     );
     expect(screen.queryByTestId("gift-penalty-streams-card")).toBeNull();
-    expect(screen.getByTestId("besshi10-0-(52)").textContent).toContain("분납은 합계 기준");
+    expect(screen.getByTestId("gift-filing-annotations").textContent).toContain("분납은 합계 기준");
     expect(screen.getByTestId("split-payment-card")).toBeTruthy();
   });
 });

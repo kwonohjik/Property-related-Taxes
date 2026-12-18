@@ -21,6 +21,8 @@ import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
 import type { AddressValue } from "@/components/ui/address-search";
 import { BesshiColumn } from "@/components/calc/results/shared/BesshiRow";
 import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggleButton";
+import { FilingAnnotationList } from "@/components/calc/results/shared/FilingAnnotationList";
+import { besshiNoteLines } from "@/lib/tax-engine/gift-tax-filing-form-besshi10";
 import {
   FF9_FORM_TITLE,
   FF9_FORM_SUBTITLE,
@@ -86,6 +88,7 @@ export function FilingForm9CoverSection({
   const data = buildFilingForm9Data(result, heirs, deathDate, decedentName, decedentResidentNumber, splitPaymentAmount, paymentInKindAmount, decedentAddress);
 
   return (
+    <>
     <section
       data-testid="ff9-cover-section"
       aria-labelledby="ff9-title"
@@ -249,11 +252,11 @@ export function FilingForm9CoverSection({
             <p className="mt-1 text-right">신청인 (서명 또는 인)</p>
           </div>
 
-          <p className="mt-2 text-micro text-slate-600 dark:text-slate-400">
-            {FF9_HANDWRITE_NOTE}
-          </p>
         </div>
       </div>
     </section>
+    {/* 서식 밖 설명 — 기한·수기 작성 안내(2026-12-18 · 신고서 양식은 항목명·금액만) */}
+    <FilingAnnotationList lines={[...besshiNoteLines([...data.leftRows, ...data.rightRows]), FF9_HANDWRITE_NOTE]} testId="ff9-filing-annotations" />
+    </>
   );
 }
