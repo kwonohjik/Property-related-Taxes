@@ -25,7 +25,7 @@
 
 ① **질문 항목이 행을 싣는다** — `PendingItem`에 `capitalRows?: (DraftCapitalChange & { page: number })[]`를 더하고, `map-net-asset.ts`가 J-22를 만들 때 `page1.capitalChanges`와 각 행의 쪽(`shares.page`)을 넣는다. `note`(건수)는 `capitalRows.length`에서 만든다.
 
-② **답은 선택과 고친 값만 저장한다** — J-22 답 타입을 `{ code: "J-22"; changes: DraftCapitalChange[] }` → `{ code: "J-22"; mode: "doc" | "fix" | "none"; overrides?: Record<number, { changeDate?: string; sharesIssued?: number; pricePerShare?: number }> }`으로 바꾼다(Q-1 (b)). `build-fragment.ts`는 `doc`이면 **그 시점 질문 항목의 `capitalRows`**(J-12 반영 후 매핑)를, `fix`이면 그 행들에 `overrides`(행 번호 → 고친 칸)를 덮은 것을, `none`이면 빈 목록을 쓴다. 종류(`changeType`)는 고치지 않는다 — 종류가 틀렸으면 원문 확인 뒤 「변동 없음」이 아니라 고칠 길이 없으므로 V-3으로 남긴다. 이로써 1.2가 닫히고 `AnswerContext.capitalChanges`와 대화상자 `ctx`의 그 줄은 쓰임이 없어져 지운다.
+② **답은 선택과 고친 값만 저장한다** — J-22 답 타입을 `{ code: "J-22"; changes: DraftCapitalChange[] }` → `{ code: "J-22"; mode: "doc" | "fix" | "none"; overrides?: Record<number, { changeDate?: string; sharesIssued?: number; pricePerShare?: number }> }`으로 바꾼다(Q-1 (b)). `build-fragment.ts`는 `doc`이면 **그 시점 질문 항목의 `capitalRows`**(J-12 반영 후 매핑)를, `fix`이면 그 행들에 `overrides`(행 번호 → 고친 칸)를 덮은 것을, `none`이면 빈 목록을 쓴다. 종류(`changeType`)는 고치지 않는다(V-3). 이로써 1.2가 닫히고 `AnswerContext.capitalChanges`와 대화상자 `ctx`의 그 줄은 쓰임이 없어져 지운다.
    - 답 검증(`answer-validate.ts:47-48`): `typeof a.confirmed === "boolean"`.
    - 원래 건수 중 J-12로 빠진 행이 있으면 J-22 카드에 「N건 중 M건은 인쇄 숫자 확인(J-12)에 답하면 표에 나옵니다」를 보인다 — J-12가 미답이면 어차피 종목을 만들지 않는다(D-11).
 
