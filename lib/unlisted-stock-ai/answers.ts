@@ -9,6 +9,9 @@ import type { Section53_8_2Input } from "@/lib/tax-engine/types/stock-premium-ex
 import type { FyAmountField } from "./mapping-dictionary";
 import type { DraftCapitalChange } from "./map-net-asset";
 
+/** J-22 「값을 고침」 — 종류는 고치지 않는다(계획 V-3) */
+export type CapitalChangeOverride = Partial<Pick<DraftCapitalChange, "changeDate" | "sharesIssued" | "pricePerShare">>;
+
 /** 첫 화면(업로드와 함께) — 문서에 없는 법인·주주 사실(D-19) */
 export type UnlistedAiBasics = {
   purpose: "inheritance" | "gift";
@@ -59,7 +62,9 @@ export type UnlistedAiAnswer =
   | { code: "J-19"; amount: number }
   | { code: "J-20"; amount: number }
   | { code: "J-21"; amount: number }
-  | { code: "J-22"; changes: DraftCapitalChange[] }
+  /** 문서 행 그대로(doc) · 행마다 고친 칸을 덮음(fix — 키 = `capitalRows` 번호) · 변동 없음(none) */
+  | { code: "J-22"; mode: "doc" | "none" }
+  | { code: "J-22"; mode: "fix"; overrides: Record<number, CapitalChangeOverride> }
   | { code: "J-23"; amount: number }
   | { code: "J-24"; applies: false }
   | { code: "J-24"; applies: true; personalAmounts: (number | null)[] }

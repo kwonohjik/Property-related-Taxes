@@ -50,7 +50,7 @@ export function postAnalysisQuestions(
       if (used.length) {
         pending.push({
           id: `J-12:${f.id}`, code: "J-12", docKey: f.docRefs[0], note: f.message,
-          related: used.map(({ i, r }) => ({ label: `rows[${i}].amount ${r.account}`, amount: r.amount.amount })),
+          related: used.map(({ i, r }) => ({ label: `${r.account}(${i + 1}번째 행)`, amount: r.amount.amount, path: `rows[${i}].amount` })),
         });
       } else notices.push(`${f.message} — 칸에 쓰는 행이 없어 계산에는 영향이 없습니다.`);
     } else if (f.kind !== "quote_unparseable" && f.kind !== "quote_amount_mismatch" && f.kind !== "amount_without_quote" && f.kind !== "text_layer_not_found") {
@@ -62,7 +62,7 @@ export function postAnalysisQuestions(
     const doc = byKey.get(docKey) as DocOf<"form3"> | undefined;
     pending.push({
       id: `J-12:form3:${docKey}`, code: "J-12", docKey, note: list.map((f) => f.message).join(" / "),
-      related: USED_FORM3_CODES.flatMap((c) => (doc?.data.codes[c] ? [{ label: `codes.${c}`, amount: doc.data.codes[c]!.amount }] : [])),
+      related: USED_FORM3_CODES.flatMap((c) => (doc?.data.codes[c] ? [{ label: `코드 ${c}`, amount: doc.data.codes[c]!.amount, path: `codes.${c}` }] : [])),
     });
   }
 

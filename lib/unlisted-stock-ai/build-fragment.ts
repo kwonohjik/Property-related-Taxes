@@ -71,13 +71,21 @@ function valuedAccounts(na: ReturnType<typeof mapNetAsset>, answers: UnlistedAiA
   return { valuedAssets, revaluedLiabilities };
 }
 
+/** J-12 카드가 어느 서식인지 — 그 문서의 쪽 · 제3호·제15호면 사업연도 */
+function locate(p: PendingItem, doc: ExtractedDocument | undefined): PendingItem {
+  if (!doc) return p;
+  const end = p.fiscalYearEnd ?? (doc.kind === "form3" || doc.kind === "form15" ? doc.data.fiscalYearEnd : undefined);
+  return { ...p, pages: doc.pages, ...(end ? { fiscalYearEnd: end } : {}) };
+}
+
 function collect(bundle: readonly ExtractedDocument[], findings: readonly CrossCheckFinding[], basics: UnlistedAiBasics, answers: UnlistedAiAnswers) {
   const fy = mapFiscalYears(bundle, basics.evaluationDate);
   const na = mapNetAsset(bundle, basics.evaluationDate);
   const post = postAnalysisQuestions(bundle, findings, fy, na, basics.evaluationDate);
-  const all = [...fy.pending, ...judgeReserved(na.pending, bundle, valuedAccounts(na, answers)), ...post.pending].filter(
-    (p) => !(p.code === "J-20" && basics.purpose !== "inheritance"),
-  );
+  const byKey = new Map(bundle.map((d) => [d.docKey, d]));
+  const all = [...fy.pending, ...judgeReserved(na.pending, bundle, valuedAccounts(na, answers)), ...post.pending]
+    .filter((p) => !(p.code === "J-20" && basics.purpose !== "inheritance"))
+    .map((p) => (p.code === "J-12" && p.docKey ? locate(p, byKey.get(p.docKey)) : p));
   return { fy, na, post, all, questions: all.filter((p) => !p.auto), autoDecisions: all.filter((p) => p.auto) };
 }
 
@@ -188,7 +196,12 @@ export function buildFragment(opts: {
       }
       case "J-20": { const a = got<"J-20">(p); if (a) net.otherProvision = a.amount; break; }
       case "J-21": { const a = got<"J-21">(p); if (a) net.preGiftRetainedEarnings = a.amount; break; }
-      case "J-22": { const a = got<"J-22">(p); if (a) page1.capitalChanges = a.changes; break; }
+      case "J-22": {
+        // 행은 J-12 답을 반영한 매핑에서 온다 — 답에 목록을 저장하면 인쇄 숫자를 고친 행이 빠진다(계획 V-1)
+        const a = got<"J-22">(p);
+        if (a) page1.capitalChanges = a.mode === "none" ? [] : (p.capitalRows ?? []).map(({ page: _page, ...c }, i) => ({ ...c, ...(a.mode === "fix" ? a.overrides[i] : {}) }));
+        break;
+      }
       case "J-23": { const a = got<"J-23">(p); if (a) goodwill.purchasedIntangibleNet = a.amount; break; }
       case "J-24": {
         const a = got<"J-24">(p);

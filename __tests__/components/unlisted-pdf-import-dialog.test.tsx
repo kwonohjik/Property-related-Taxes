@@ -112,3 +112,22 @@ describe("UP-3 자동 판정 묶음(Q-A) · 충당금 한 질문(Q-C)", () => {
     await waitFor(() => expect(within(dialog).getByTestId("unlisted-pdf-q-J-5").getAttribute("data-answered")).toBe("yes"));
   });
 });
+
+describe("UP-4 질문 표시 후속 수정(계획 question-display-fixes)", () => {
+  it("버튼 옆에 꺼진 이유 — 답하지 않은 질문 수와 첫째 질문 · 다 답하면 사라진다는 것은 AR-3", async () => {
+    const { dialog } = await openAndAnalyze();
+    expect(within(dialog).getByTestId("unlisted-pdf-add")).toBeDisabled();
+    const reason = within(dialog).getByTestId("unlisted-pdf-add-reason").textContent!;
+    expect(reason).toContain("답하지 않은 질문 30건 — 첫째:");
+  });
+
+  it("J-22 카드에 읽은 행 · J-12 제3호 카드에 사업연도·쪽", async () => {
+    const { dialog } = await openAndAnalyze();
+    const row = within(within(dialog).getByTestId("unlisted-pdf-q-J-22")).getByTestId("unlisted-pdf-answer-J-22-row-0");
+    expect(row.textContent).toContain("2024.03.27");
+    expect(row.textContent).toContain("10,000주");
+    const j12 = within(dialog).getByTestId("unlisted-pdf-q-J-12_form3_form3_2022-12-31_0");
+    expect(j12.textContent).toContain("검산이 맞지 않습니다(2022 사업연도 · 8쪽)");
+    expect(j12.textContent).not.toContain("codes.");
+  });
+});

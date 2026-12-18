@@ -45,7 +45,11 @@ export function isValidAnswer(p: PendingItem, a: UnlistedAiAnswer | undefined): 
     case "J-18":
       return [a.corporateTax, a.farmSurtax, a.localIncomeTax].every(nonNeg);
     case "J-22":
-      return a.changes.every((c) => isoDate(c.changeDate) && won(c.sharesIssued) && c.sharesIssued > 0);
+      if (a.mode === "doc" || a.mode === "none") return true;
+      if (a.mode !== "fix") return false;
+      return Object.values(a.overrides).every(
+        (o) => (o.changeDate === undefined || isoDate(o.changeDate)) && (o.sharesIssued === undefined || (won(o.sharesIssued) && o.sharesIssued > 0)) && (o.pricePerShare === undefined || nonNeg(o.pricePerShare)),
+      );
     case "J-24":
       return a.applies === false || a.personalAmounts.every((x) => x === null || won(x));
     case "F-4":

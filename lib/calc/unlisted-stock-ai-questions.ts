@@ -5,11 +5,28 @@
 import type { PendingItem } from "@/lib/unlisted-stock-ai/pending";
 import type { FyAmountField } from "@/lib/unlisted-stock-ai/mapping-dictionary";
 import type { UnlistedAiAnswer } from "@/lib/unlisted-stock-ai/answers";
+import { pagesLabel } from "@/lib/unlisted-stock-ai/cross-check";
 
 export type QuestionText = { title: string; detail?: string };
 
 const won = (n: number | null | undefined) => (n == null ? "인쇄 오기 — 원문 확인" : `${n.toLocaleString("ko-KR")}원`);
 const year = (p: PendingItem) => (p.fiscalYearEnd ? `${p.fiscalYearEnd.slice(0, 4)} 사업연도 ` : "");
+/** 어느 서식인지 — 「(2023 사업연도 · 7쪽)」 */
+const where = (p: PendingItem) => {
+  const parts = [p.fiscalYearEnd ? `${p.fiscalYearEnd.slice(0, 4)} 사업연도` : "", p.pages?.length ? pagesLabel(p.pages) : ""].filter(Boolean);
+  return parts.length ? `(${parts.join(" · ")})` : "";
+};
+
+/** J-22 표의 종류 · 1주당 금액 이름 */
+export const CAPITAL_CHANGE_LABEL = {
+  paid_in: { kind: "유상증자", price: "납입액" },
+  free_issue: { kind: "무상증자", price: "" },
+  capital_reduction: { kind: "유상감자", price: "지급액" },
+  free_reduction: { kind: "무상감자", price: "" },
+} as const;
+
+/** 「없으면 0」 금액 질문 — 먼저 있음/없음을 고른다(없음 = 0으로 답함 · 계획 Q-2) */
+export const ZERO_IF_NONE_CODES: readonly string[] = ["J-6", "J-17", "J-20", "J-21", "J-23"];
 
 /** J-4에서 고를 수 있는 차감 칸(제6쪽) */
 export const J4_TARGETS: { value: FyAmountField | "none"; label: string }[] = [
@@ -81,7 +98,7 @@ export function questionText(p: PendingItem): QuestionText {
     case "J-11":
       return { title: "선급비용 중 평가기준일 현재 비용으로 확정된 금액 · 예금의 경과 미수이자(장부 미계상분)·원천징수세액 상당액", detail: "상증칙 §17의2 2호 · 상증법 §63④ — 없으면 0" };
     case "J-12":
-      return { title: `검산이 맞지 않습니다 — ${p.note ?? (p.quote ? `인쇄 「${p.quote}」` : "")}`, detail: "값을 고쳐 넣지 않습니다. 원본을 보고 쓸 값을 정하세요." };
+      return { title: `검산이 맞지 않습니다${where(p)} — ${p.note ?? (p.quote ? `인쇄 「${p.quote}」` : "")}`, detail: "값을 고쳐 넣지 않습니다. 원본을 보고 쓸 값을 정하세요." };
     case "J-13":
       return { title: `${year(p)}제15호 「${p.account}」 ${won(p.amount)}(처분 ${p.disposition}) — 법인세법 §25 손금불산입액입니까?`, detail: "처분이 기타사외유출이 아닌 기업업무추진비 행 · §25면 ⑯에서 뺍니다" };
     case "J-14":
@@ -101,7 +118,12 @@ export function questionText(p: PendingItem): QuestionText {
     case "J-21":
       return { title: "평가 대상 주식이 증자일 전 잉여금을 분배하지 않는 조건으로 증자한 주식이면 그 잉여금 유보액(⑦)", detail: "부표3 작성방법 7 · 해당하지 않으면 0" };
     case "J-22":
-      return { title: `자본금 변동 기록(${p.note}) — 문서 내용이 맞습니까?`, detail: "상증령 §56③ 단서·⑤ — 종류·일자·주식수·1주당 납입액" };
+    {
+      const shown = p.capitalRows?.length ?? 0;
+      const total = Number(p.note ?? shown);
+      const waiting = total > shown ? ` · 문서의 ${total}건 중 ${total - shown}건은 인쇄 숫자 확인(J-12)에 답하면 표에 나옵니다` : "";
+      return { title: `PDF에서 읽은 자본금 변동 ${shown}건 — 아래 표가 문서와 맞습니까?`, detail: `상증령 §56③ 단서·⑤ — 맞으면 사업연도별 순손익(라)과 환산주식수(바)에 반영합니다${waiting}` };
+    }
     case "J-23":
       return { title: "재무상태표 무형자산 중 영업권에 포함해 평가하는 매입 무체재산권의 감가상각 후 금액", detail: "상증령 §59② 단서 · 부표3 제5쪽 「아」 · 없으면 0" };
     case "J-24":

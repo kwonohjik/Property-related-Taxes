@@ -205,7 +205,7 @@ function docIdentity(d: ExtractedDocument): { corpName: string; bizNo: string } 
 }
 
 /** 쪽 번호 표기 — 이어진 쪽은 「4~8」, 떨어진 쪽은 「·」 */
-function pagesLabel(pages: number[]): string {
+export function pagesLabel(pages: number[]): string {
   const ps = [...new Set(pages)].sort((x, y) => x - y);
   const runs: string[] = [];
   for (let i = 0; i < ps.length; i++) {

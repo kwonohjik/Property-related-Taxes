@@ -146,6 +146,7 @@ export function mapNetAsset(bundle: readonly ExtractedDocument[], evaluationDate
 
   // ── 제1쪽 ──
   const page1: Page1Mapping = { capitalChanges: [] };
+  const capitalRows: NonNullable<PendingItem["capitalRows"]> = [];
   if (corp) {
     const d = corp.data;
     page1.corpName = d.corpName || undefined;
@@ -164,7 +165,9 @@ export function mapNetAsset(bundle: readonly ExtractedDocument[], evaluationDate
       const shares = c.checked(corp.docKey, `capitalChanges[${i}].shares`, x.shares);
       const price = isBlank(x.pricePerShare) ? undefined : c.checked(corp.docKey, `capitalChanges[${i}].pricePerShare`, x.pricePerShare);
       if (shares === null || price === null) return;
-      page1.capitalChanges.push({ changeType: x.kind, changeDate: x.date, sharesIssued: shares, ...(price !== undefined ? { pricePerShare: price } : {}) });
+      const change: DraftCapitalChange = { changeType: x.kind, changeDate: x.date, sharesIssued: shares, ...(price !== undefined ? { pricePerShare: price } : {}) };
+      page1.capitalChanges.push(change);
+      capitalRows.push({ ...change, page: x.shares.page });
     });
     // 사업개시일은 확인 질문의 초기값일 뿐 — 그대로 넣지 않는다(설계 §7.4)
     c.pending.push({ id: "F-7", code: "F-7", docKey: corp.docKey, note: d.businessStartDate });
@@ -172,7 +175,7 @@ export function mapNetAsset(bundle: readonly ExtractedDocument[], evaluationDate
     c.pending.push({ id: "F-7", code: "F-7" });
   }
   if (page1.faceValuePerShare === undefined) c.pending.push({ id: "F-8", code: "F-8" });
-  if ((corp?.data.capitalChanges.length ?? 0) > 0) c.pending.push({ id: "J-22", code: "J-22", note: `${page1.capitalChanges.length}건` });
+  if ((corp?.data.capitalChanges.length ?? 0) > 0) c.pending.push({ id: "J-22", code: "J-22", note: String(corp!.data.capitalChanges.length), capitalRows });
 
   // ── 제2~4쪽 ──
   const bsLine = (re: RegExp) => bs?.data.lines.some((l) => !l.isSubtotal && !isBlank(l.amount) && l.amount.amount !== 0 && re.test(normalizeAccount(l.account))) ?? false;

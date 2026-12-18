@@ -35,7 +35,7 @@ function textbookAnswer(p: PendingItem): UnlistedAiAnswer {
     case "J-17": return { code: "J-17", amount: 124_327_260 };
     case "J-18": return { code: "J-18", corporateTax: 80_000_000, farmSurtax: 0, localIncomeTax: 8_000_000 };
     case "J-21": return { code: "J-21", amount: 0 };
-    case "J-22": return { code: "J-22", changes: [{ changeType: "paid_in", changeDate: "2024-03-27", sharesIssued: 10_000, pricePerShare: 10_000 }] };
+    case "J-22": return { code: "J-22", mode: "doc" };
     case "F-4": return { code: "F-4", isRealEstateHeavy: false };
     case "F-6": return { code: "F-6", reason: "none" };
     case "F-7": return { code: "F-7", date: p.note! };
@@ -143,6 +143,23 @@ describe("BF-2 분기 — 사례 K 답에서 하나씩 바꾼다", () => {
     const row = justified.netAssetValueRaw.evaluationDeltaRows!.find((r) => r.accountName === "토지 2")!;
     expect(row.bookFloor).toEqual({ statutoryBookAmount: 400_000_000, justification: "justified" });
     expect(evaluateUnlistedStockV2(justified).netAssetTotal).toBe(41_490_185_071 - (400_000_000 - 381_384_900));
+  });
+  it("JD-4b J-22 — 맞음 = 문서 행 · 값을 고침 = 고친 칸만 바뀜 · 변동 없음 = 빈 목록", () => {
+    const shape = (a: UnlistedAiAnswer) => engine({ ...answers, [idOf("J-22")]: a }).capitalChanges.map((c) => [c.changeType, c.sharesIssued, c.pricePerShare]);
+    expect(shape({ code: "J-22", mode: "doc" })).toEqual([["paid_in", 10_000, 10_000]]);
+    expect(shape({ code: "J-22", mode: "fix", overrides: { 0: { sharesIssued: 12_000 } } })).toEqual([["paid_in", 12_000, 10_000]]);
+    expect(shape({ code: "J-22", mode: "none" })).toEqual([]);
+  });
+  it("JD-3b (V-1) 자본금 변동 행 주식수 인쇄가 어긋나 J-12로 고친 뒤 J-22 「맞음」 → 그 행이 엔진 입력에 있다", () => {
+    const b = bundle.map((d) => (d.kind === "corp_info" ? { ...d, data: { ...d.data, capitalChanges: d.data.capitalChanges.map((c) => ({ ...c, shares: { ...c.shares, quote: "12,000" } })) } } : d));
+    const f = runCrossCheck(b);
+    const run = (answers: UnlistedAiAnswers) => buildFragment({ bundle: b, findings: f, blockers: [], basics: CASE_K_BASICS, answers });
+    const answer = (qs: PendingItem[]) => Object.fromEntries(qs.map((p) => [p.id, p.path === "capitalChanges[0].shares" ? { code: "J-12", value: 10_000 } : textbookAnswer(p)])) as UnlistedAiAnswers;
+    // 행이 J-12 답으로 돌아오면 유상증자 조건 질문(J-21)이 새로 생긴다 — 화면처럼 답을 쌓아 한 번 더 답한다
+    const a1 = answer(run({}).questions);
+    const r = run({ ...a1, ...answer(run(a1).questions) });
+    expect(r.unanswered.map((p) => p.id)).toEqual([]);
+    expect(r.input!.capitalChanges.map((c) => [c.changeType, c.sharesIssued, c.pricePerShare])).toEqual([["paid_in", 10_000, 10_000]]);
   });
   it("상속이면 J-20(하단 묶음)을 묻는다 · 증여면 묻지 않는다", () => {
     const inh = buildFragment({ ...base, basics: { ...CASE_K_BASICS, purpose: "inheritance" }, answers });

@@ -24,6 +24,7 @@ import { UnlistedPdfUploadStep } from "./UnlistedPdfUploadStep";
 import { UnlistedPdfProgressStep } from "./UnlistedPdfProgressStep";
 import { UnlistedPdfReviewSummary } from "./UnlistedPdfReviewSummary";
 import { UnlistedPdfQuestionTable } from "./UnlistedPdfQuestionTable";
+import { UnlistedPdfAddReason } from "./UnlistedPdfQuestionTable";
 
 type Step = "upload" | "progress" | "review";
 
@@ -60,12 +61,11 @@ export function UnlistedPdfImportDialog({
     [result, basics, answers],
   );
   const ctx = useMemo(() => {
-    if (!result || !basics) return { years: [], realEstate: [], capitalChanges: [] };
+    if (!result || !basics) return { years: [], realEstate: [] };
     const na = mapNetAsset(result.bundle);
     return {
       years: mapFiscalYears(result.bundle, basics.evaluationDate).years.flatMap((y) => (y ? [y.fiscalYearEnd] : [])),
       realEstate: na.deltaRows.filter((r) => r.rowId.startsWith("re-")).map((r) => ({ rowId: r.rowId, label: r.accountName })),
-      capitalChanges: na.page1.capitalChanges,
     };
   }, [result, basics]);
 
@@ -181,6 +181,7 @@ export function UnlistedPdfImportDialog({
             )}
             {step === "review" && (
               <>
+                {fragment && !fragment.input && <UnlistedPdfAddReason questions={fragment.questions} unanswered={fragment.unanswered} blockers={fragment.blockers} />}
                 <Button type="button" variant="outline" onClick={reset} data-testid="unlisted-pdf-back">
                   파일 단계로
                 </Button>

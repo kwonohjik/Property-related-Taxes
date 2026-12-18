@@ -14,12 +14,46 @@ import type { PendingItem } from "@/lib/unlisted-stock-ai/pending";
 import type { UnlistedAiAnswer, UnlistedAiAnswers } from "@/lib/unlisted-stock-ai/answers";
 import { UnlistedPdfAnswerField, type AnswerContext } from "./UnlistedPdfAnswerField";
 
+const cardTestId = (id: string) => `unlisted-pdf-q-${id.replace(/[^\w-]/g, "_")}`;
+
+/** 화면 순서(문서 근거 질문 → 하단 묶음) */
+const displayOrder = (questions: PendingItem[]) => [...questions.filter((p) => !p.outsideDocuments), ...questions.filter((p) => p.outsideDocuments)];
+
+/**
+ * 「이 내용으로 비상장주식 추가」가 꺼진 이유 — 버튼 옆 한 줄(계획 question-display-fixes §3).
+ * 차단 사유가 있으면 그 문장, 없으면 답하지 않은 질문 수와 화면에서 첫째인 질문 + 그 질문으로 이동.
+ */
+export function UnlistedPdfAddReason({ questions, unanswered, blockers }: { questions: PendingItem[]; unanswered: PendingItem[]; blockers: string[] }) {
+  const open = new Set(unanswered.map((p) => p.id));
+  const first = displayOrder(questions).find((p) => open.has(p.id));
+  if (blockers.length > 0) {
+    return <p className="mr-auto text-caption text-muted-foreground" data-testid="unlisted-pdf-add-reason">{blockers[0]}{blockers.length > 1 ? ` 외 ${blockers.length - 1}건` : ""}</p>;
+  }
+  if (!first) return null;
+  const title = questionText(first).title;
+  const go = () => {
+    const card = document.querySelector<HTMLElement>(`[data-testid="${cardTestId(first.id)}"]`);
+    card?.scrollIntoView({ block: "center" });
+    card?.querySelector<HTMLElement>("input, button, [tabindex]:not([tabindex='-1'])")?.focus();
+  };
+  return (
+    <p className="mr-auto flex flex-wrap items-center gap-x-2 text-caption text-muted-foreground" data-testid="unlisted-pdf-add-reason">
+      <span>
+        답하지 않은 질문 {unanswered.length}건 — 첫째: {first.code} {title.length > 40 ? `${title.slice(0, 40)}…` : title}
+      </span>
+      <Button type="button" variant="link" size="sm" className="h-auto p-0 text-caption" onClick={go} data-testid="unlisted-pdf-add-reason-go">
+        그 질문으로 이동
+      </Button>
+    </p>
+  );
+}
+
 function QuestionCard({ p, answer, open, onAnswer, ctx }: { p: PendingItem; answer: UnlistedAiAnswer | undefined; open: boolean; onAnswer: (a: UnlistedAiAnswer) => void; ctx: AnswerContext }) {
   const t = questionText(p);
   return (
     <li
       className={`space-y-2 rounded-md border p-3 ${open ? "border-rose-300 dark:border-rose-800" : "border-border"}`}
-      data-testid={`unlisted-pdf-q-${p.id.replace(/[^\w-]/g, "_")}`}
+      data-testid={cardTestId(p.id)}
       data-answered={open ? "no" : "yes"}
     >
       <p className="text-sm">
