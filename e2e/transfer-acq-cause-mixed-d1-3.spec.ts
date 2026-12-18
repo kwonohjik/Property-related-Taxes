@@ -44,7 +44,8 @@ test.describe("D1-3 취득원인 혼합 결과 표시", () => {
 
     const acq = await formRow(page, "취득일자");
     expect(acq.join(" ")).toContain("2025-02-01");
-    expect(acq.join(" ")).toContain("세율 판정 기산일 2018-06-01");
+    // 칸 주석은 뺐다(2026-12-18 — 신고서 양식은 항목명·금액만) — 세율 기산일은 아래 상세명세서 산출세액 항목이 적는다
+    expect(acq.join(" ")).not.toContain("세율 판정 기산일");
 
     expect(await stmtText(page, "산출세액")).toContain("토지 상속 2025-02-01 · 세율 기산일 2018-06-01");
   });

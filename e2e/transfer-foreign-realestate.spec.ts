@@ -397,7 +397,9 @@ test.describe("국외자산 부동산 양도소득세 — 화면 입력부터 �
     for (const n of ["990,000,000", "520,000,000", "33,000,000", "437,000,000", "2,500,000", "434,500,000", "147,860,000", "2-10", "Dallas TX 1 Main St", "미국"]) {
       await expect(form).toContainText(n);
     }
-    await expect(form).toContainText("국외자산은 해당되지 않습니다");
+    // 칸 주석은 뺐다(2026-12-18 신고서 양식은 항목명·금액만) — 결과 「신고서 항목 주석」 카드가 싣는다
+    await expect(form).not.toContainText("국외자산은 해당되지 않습니다");
+    await expect(page.getByTestId("foreign-filing-annotations")).toContainText("국외자산은 해당되지 않습니다 (부표1 작성방법 12.)");
     const shot = process.env.FRE_SHOT_DIR;
     if (shot) {
       await page.addStyleTag({ content: "header, nav { position: static !important; }" }); // sticky 사이트 헤더가 표를 가리지 않게(스크린샷 전용)

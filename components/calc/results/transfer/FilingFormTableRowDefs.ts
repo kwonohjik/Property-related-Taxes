@@ -73,10 +73,10 @@ export function buildRowsFromOrder(
   singleTaxNotes: Record<ColumnKey, string> | undefined,
   /** B1 — 겸용 별개 취득 파트 모델의 취득가액 행 열별 주석(열마다 산정방식). 행을 추가하지 않는다(별지 서식 행 구성 보존). */
   acqNotes?: Record<ColumnKey, string>,
-  /** 「비과세 양도소득금액」 행 라벨 — 「(소령 §161①)」은 B(직전거주주택보유주택)에만 붙는다(S06-8). */
-  nontaxableIncomeRowLabel = "비과세 양도소득금액 (소령 §161①)",
   /** 취득일자 행 열별 주석 — 의제취득일 전 매수의 실제 취득일(V-6) */
   acqDateNotes?: Record<ColumnKey, string>,
+  /** 상세명세서 본문에 같은 문장이 있는 rose 주석 칸(행 키 → 열) — `RowDef.notesInStatement` */
+  roseInStatement: Record<string, ColumnKey[]> = {},
 ): RowDef[] {
   const rowOrder: Array<[string, string, Partial<RowDef>?]> = [
     ["transferDate", "양도일자"],
@@ -86,7 +86,7 @@ export function buildRowsFromOrder(
     ["moveIn", "입주일"],
     ["residencePeriod", "거주기간", { separatorAfter: true }],
     ["transferPrice", "양도가액"],
-    ["acquisitionPrice", "취득가액", acqNotes ? { notes: acqNotes } : undefined],
+    ["acquisitionPrice", "취득가액", acqNotes ? { notes: acqNotes, notesInStatement: { notes: true } } : undefined],
     ["expenses", "필요경비", { separatorAfter: true }],
     ["transferGain", "전체 양도차익"],
     ["exemptGain", "비과세 양도차익"],
@@ -96,7 +96,8 @@ export function buildRowsFromOrder(
     ["ltResidencePart", " 거주 기간분 장특", { indent: true, separatorAfter: !v.lthdCode?.total }],
     ...optionalRow(v, "lthdCode", { separatorAfter: true }),
     ["incomeAmount", "양도소득금액"],
-    ["nontaxableIncome", nontaxableIncomeRowLabel, { indent: true }],
+    // 신고서 양식은 항목명만 — 「(소령 §161①)」 같은 조문 괄호는 상세명세서 라벨이 맡는다(2026-12-18 사용자 결정 Q-2).
+    ["nontaxableIncome", "비과세 양도소득금액", { indent: true }],
     ["reductionTargetIncome", "세액감면대상금액"],
     ["reductionTargetIncome2", "소득금액 감면대상"],
     ...optionalRow(v, "reductionKind"),
@@ -109,7 +110,7 @@ export function buildRowsFromOrder(
     // 세율과 붙여 두는 편이 읽기 쉽다(값의 출처는 같은 판정이다).
     ["rateCode", "세율구분 코드"],
     ["taxRate", "세율"],
-    ["calculatedTax", "산출세액", singleTaxNotes ? { notes: singleTaxNotes } : undefined],
+    ["calculatedTax", "산출세액", singleTaxNotes ? { notes: singleTaxNotes, notesInStatement: { notes: true } } : undefined],
     ["reductionTax", "감면세액"],
     ["determinedTax", "결정세액", { highlight: true }],
     ["penaltyTax", "가산세액"],
@@ -128,5 +129,8 @@ export function buildRowsFromOrder(
     values: v[key] ?? {},
     ...(opts ?? {}),
     ...(roseNotesMap[key] ? { roseNotes: roseNotesMap[key] } : {}),
+    ...(roseInStatement[key]
+      ? { notesInStatement: { ...opts?.notesInStatement, roseNotes: roseInStatement[key] } }
+      : {}),
   }));
 }

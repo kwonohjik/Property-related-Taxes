@@ -71,7 +71,7 @@ type Row = { label: string; values: Record<string, number | string | null>; note
 const filingRows = (a: ReturnType<typeof agg>) =>
   buildAggregateRows(aggregateToFilingResult(a), { properties: a.properties, aggregated: a } as never, createDefaultTransferFormData()) as unknown as Row[];
 const rowOf = (rows: Row[], label: string) => rows.find((r) => r.label === label);
-const OFFSET = "양도차손 통산 (§102②·영 §167의2)";
+const OFFSET = "양도차손 통산";
 const EXPIRED = "통산되지 못한 차손 소멸 (이월 불가)";
 
 describe("A 신고서 — 양도차손 통산 전용 행", () => {

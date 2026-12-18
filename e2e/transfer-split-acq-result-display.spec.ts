@@ -130,7 +130,9 @@ test.describe("단건 — swap · 미등기 · 구 이력 · 비과세", () => {
     expect(num(acqRow[3])).toBe(0); // 건물 열 — 차감되지 않는다
     expect(num(expRow[1])).toBe(150_000_000);
     expect(900_000_000 - num(acqRow[1]) - num(expRow[1])).toBe(num(gainRow[1]));
-    await expect(page.locator('[data-print-id="form-table"]').first()).toContainText("§97②2호 단서");
+    // 칸 주석은 뺐다(2026-12-18 — 신고서 양식은 항목명·금액만) — 상세명세서 「신고서 항목 주석」이 싣는다
+    await expect(page.locator('[data-print-id="form-table"]').first()).not.toContainText("§97②2호 단서");
+    await expect(page.getByTestId("statement-filing-annotations")).toContainText("§97②2호 단서");
 
     expect(await stmtValue(page, "취득가액")).toBe(200_000_000);
     expect(await stmtValue(page, "필요경비")).toBe(150_000_000);

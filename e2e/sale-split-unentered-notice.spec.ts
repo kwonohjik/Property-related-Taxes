@@ -76,12 +76,13 @@ async function seedAndCalc(page: Page, s: ReturnType<typeof seed>) {
 }
 
 test.describe("«구분 기재 + 두 칸 비움» 안분 흔적 (Q-1 B)", () => {
-  test("split: 구분 기재 + 두 칸 비움 → 결과 카드·신고서 각주·상세명세서에 한 줄", async ({ page }) => {
+  test("split: 구분 기재 + 두 칸 비움 → 결과 카드·상세명세서에 한 줄", async ({ page }) => {
     test.setTimeout(60_000);
     await seedAndCalc(page, seed({ ...SPLIT_ASSET, saleSplitMode: "actual" }, "1500000000", "2024-06-01"));
 
     await expect(page.getByTestId("sale-split-unentered-notice")).toContainText(STD);
-    await expect(page.getByTestId("filing-sale-split-unentered-note")).toContainText(STD);
+    // 신고서 표 아래 각주는 뺐다(2026-12-18 신고서 양식은 항목명·금액만) — 상세명세서 양도가액 주석이 같은 문장을 싣는다
+    await expect(page.locator('[data-print-id="form-table"]').first()).not.toContainText(STD);
     // 판정(30%)은 구분 기재가 없어 뜨지 않는다 — 안내와 배타
     await expect(page.getByTestId("sale-split-judgment")).toHaveCount(0);
     // 상세명세서 «양도가액» 항목의 ※ note (접힌 그룹이어도 DOM에는 있다)
@@ -93,7 +94,6 @@ test.describe("«구분 기재 + 두 칸 비움» 안분 흔적 (Q-1 B)", () => 
     test.setTimeout(60_000);
     await seedAndCalc(page, seed({ ...SPLIT_ASSET, saleSplitMode: "apportioned" }, "1500000000", "2024-06-01"));
     await expect(page.getByTestId("sale-split-unentered-notice")).toHaveCount(0);
-    await expect(page.getByTestId("filing-sale-split-unentered-note")).toHaveCount(0);
     await expect(page.locator('[data-statement-row="양도가액"]')).not.toContainText("구분 기재를 선택했으나");
   });
 
@@ -107,12 +107,13 @@ test.describe("«구분 기재 + 두 칸 비움» 안분 흔적 (Q-1 B)", () => 
     await expect(page.getByTestId("sale-split-unentered-notice")).toHaveCount(0);
   });
 
-  test("일반건물: 구분 기재 + 두 칸 비움 → 결과 카드·신고서 각주에 한 줄", async ({ page }) => {
+  test("일반건물: 구분 기재 + 두 칸 비움 → 결과 카드·상세명세서에 한 줄", async ({ page }) => {
     test.setTimeout(60_000);
     await seedAndCalc(page, seed({ ...GB_ASSET, saleSplitMode: "actual" }, "925000000", "2023-02-19"));
 
     await expect(page.getByTestId("sale-split-unentered-notice")).toContainText(STD);
-    await expect(page.getByTestId("filing-sale-split-unentered-note")).toContainText(STD);
+    // 신고서 표 아래 각주는 뺐다(2026-12-18 신고서 양식은 항목명·금액만) — 상세명세서 양도가액 주석이 같은 문장을 싣는다
+    await expect(page.locator('[data-print-id="form-table"]').first()).not.toContainText(STD);
     await expect(page.getByTestId("sale-split-judgment")).toHaveCount(0);
     await expect(page.locator('[data-statement-row="양도가액"]')).toContainText(STD);
     await page.screenshot({ path: "test-results/sale-split-unentered-gb.png", fullPage: true });
@@ -122,6 +123,5 @@ test.describe("«구분 기재 + 두 칸 비움» 안분 흔적 (Q-1 B)", () => 
     test.setTimeout(60_000);
     await seedAndCalc(page, seed({ ...GB_ASSET, saleSplitMode: "apportioned" }, "925000000", "2023-02-19"));
     await expect(page.getByTestId("sale-split-unentered-notice")).toHaveCount(0);
-    await expect(page.getByTestId("filing-sale-split-unentered-note")).toHaveCount(0);
   });
 });

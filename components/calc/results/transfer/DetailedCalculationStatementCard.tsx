@@ -29,6 +29,7 @@ import {
   type GroupDef,
   type PerAssetValue,
 } from "./DetailedStatementHelpers";
+import type { FilingAnnotation } from "./filing-annotations";
 
 // ── tone → Tailwind 매핑 ─────────────────────────────────────────
 
@@ -54,6 +55,8 @@ interface Props {
   acquisitionDateLabel?: string;
   /** 취득일자 표시값 override — carryover Scenario A에서 증여자 취득일 우선 표시 */
   acquisitionDateOverride?: string;
+  /** 신고서 양식 격자에서 뺀 칸 주석(`filingFormAnnotations`) — 마지막 그룹 「신고서 항목 주석」으로 싣는다. */
+  filingAnnotations?: FilingAnnotation[];
 }
 
 // ── 메인 ───────────────────────────────────────────────────────────
@@ -67,6 +70,7 @@ export function DetailedCalculationStatementCard({
   onPrint,
   acquisitionDateLabel,
   acquisitionDateOverride,
+  filingAnnotations,
 }: Props) {
   const items = buildStatementItems(
     result,
@@ -174,6 +178,8 @@ export function DetailedCalculationStatementCard({
           />
         ))}
 
+        <FilingAnnotationSection annotations={filingAnnotations} />
+
         {/* 전체 엔진 계산 과정 — 서브 토글 (이전 'TransferTaxResultView 계산 과정 상세 보기' 통합) */}
         <EngineStepsSubToggle steps={result.steps} />
       </div>
@@ -251,6 +257,54 @@ function EngineStepsSubToggle({ steps }: { steps: import("@/lib/tax-engine/trans
           </div>
         ))}
       </div>
+    </section>
+  );
+}
+
+// ── 신고서 항목 주석 ────────────────────────────────────────────────
+
+/**
+ * 신고서 양식에서 뺀 칸 주석(2026-12-18 사용자 요청 — 신고서 양식은 항목명·금액만). 본문 항목에 같은 문장이 있는 주석은
+ * 싣지 않는다(`FilingAnnotation.inStatement`). 같은 항목·문구가 여러 신고서 표(다건 자산별 등)에서 오면 한 번만 싣는다.
+ */
+function FilingAnnotationSection({ annotations }: { annotations?: FilingAnnotation[] }) {
+  const [open, setOpen] = useState(true);
+  const seen = new Set<string>();
+  const shown = (annotations ?? []).filter((a) => {
+    const key = `${a.item}\u0000${a.text}`;
+    if (a.inStatement || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  if (shown.length === 0) return null;
+  const tone = TONE_CLASSES.slate;
+  return (
+    <section
+      data-testid="statement-filing-annotations"
+      className={cn("rounded-lg border p-3 space-y-2 print:break-inside-avoid", tone.border, tone.bg)}
+    >
+      <div className="flex items-center gap-2 mb-1">
+        <span className={cn("flex h-5 w-5 items-center justify-center rounded-full text-micro font-bold select-none", tone.badge)}>
+          ※
+        </span>
+        <h4 className={cn("text-sm font-semibold", tone.text)}>신고서 항목 주석</h4>
+        <span className="ml-auto">
+          <ExpandToggleButton open={open} onClick={() => setOpen((v) => !v)} tone="slate" />
+        </span>
+      </div>
+      <ul
+        className={cn(
+          "rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800",
+          open ? "block" : "hidden print:block",
+        )}
+      >
+        {shown.map((a) => (
+          <li key={`${a.item}|${a.text}`} data-testid="statement-filing-annotation" className="px-3 py-2 text-xs leading-relaxed">
+            <span className="font-medium text-slate-800 dark:text-slate-100">{a.item}</span>
+            <span className="text-muted-foreground"> — {a.text}</span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

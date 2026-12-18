@@ -276,7 +276,9 @@ test.describe("일체 주택 본인 신축 §114조의2 base 건물분", () => {
   const CONFIRM = "일체 주택의 건물분만 기준으로 하는 정면 해석례는 확인하지 못했습니다 — 확인 필요.";
   const bodyCount = (page: Page, needle: string) => page.evaluate((n) => document.body.innerText.split(n).length - 1, needle);
   const stmtFormula = (page: Page) => page.locator('[data-statement-row="가산세액"]').first().evaluate((el) => (el.textContent ?? "").replace(/\s+/g, " "));
-  const roseNote = (page: Page) => page.locator('[data-print-id="form-table"]').first().getByTestId("filing-rose-note");
+  // 신고서 칸 각주는 뺐다(2026-12-18 신고서 양식은 항목명·금액만) — 같은 산식을 상세명세서 「가산세액」 항목이 적는다.
+  const formTable = (page: Page) => page.locator('[data-print-id="form-table"]').first();
+  const stmtPenalty = (page: Page) => page.locator('[data-statement-row="가산세액"]').first();
 
   test("SB-10 결과 화면(환산): 카드 건물분 산식·고지 1회 · 신고서 각주 · 상세명세서 · 인쇄(전체 선택 후)", async ({ page }) => {
     test.setTimeout(180_000);
@@ -295,15 +297,15 @@ test.describe("일체 주택 본인 신축 §114조의2 base 건물분", () => {
     await expect(page.getByTestId("self-built-penalty-line")).toHaveText("가산세 9,375,000 = 187,500,000 × 5%");
     await expect(page.getByTestId("self-built-notice")).toContainText(CONFIRM);
     expect(await bodyCount(page, CONFIRM), "고지는 한 번").toBe(1);
-    // ② 신고서 각주 · ③ 상세명세서
-    await expect(roseNote(page)).toContainText("소득세법 §114조의2 본인 신축 건물 가산세 9,375,000 (= 건물분 환산취득가액 187,500,000 × 5%)");
+    // ② 신고서 칸에는 금액만 · ③ 상세명세서
+    await expect(formTable(page)).not.toContainText("본인 신축 건물");
     expect(num((await formRow(page, "가산세액"))[1])).toBe(9_375_000);
     expect(await stmtFormula(page)).toContain("§114조의2 본인 신축 건물 환산취득가액 가산세 9,375,000 — 건물분 환산취득가액 187,500,000 = 건물분 양도가액 400,000,000");
     // ④ 인쇄 — 「전체 선택」 없이는 인쇄 대상이 없다(기본 전체 미선택). 선택 후 print 매체에서도 보인다.
     await page.getByRole("button", { name: "전체 선택" }).first().click();
     await page.emulateMedia({ media: "print" });
     await expect(c).toBeVisible();
-    await expect(roseNote(page)).toBeVisible();
+    await expect(stmtPenalty(page)).toBeVisible();
     await page.emulateMedia({ media: "screen" });
     // 결과 화면(카드·각주 포함)이 375px 에서 페이지를 가로로 밀지 않는다
     await expectNoPageHScroll(page);
@@ -317,7 +319,7 @@ test.describe("일체 주택 본인 신축 §114조의2 base 건물분", () => {
     await expect(page.getByText("본인 신축 건물 감정가액 가산세 (소득세법 §114조의2)")).toBeVisible();
     await expect(page.getByTestId("self-built-penalty-card")).toContainText("건물 감정가액 110,000,000 (감정평가서에 구분 표시된 건물 감정가액 — 토지분을 안분하지 않습니다)");
     await expect(page.getByTestId("self-built-penalty-line")).toHaveText("가산세 5,500,000 = 110,000,000 × 5%");
-    await expect(roseNote(page)).toContainText("(= 건물 감정가액 110,000,000 × 5%)");
+    await expect(stmtPenalty(page)).toContainText("가산세 5,500,000 = 110,000,000 × 5%");
     expect(await stmtFormula(page)).toContain("§114조의2 본인 신축 건물 감정가액 가산세 5,500,000");
 
     await seedWizard(page, seed([asset({ ...APPRAISAL, selfBuiltAppraisalNoSplit: true })]));
@@ -325,7 +327,7 @@ test.describe("일체 주택 본인 신축 §114조의2 base 건물분", () => {
     await expect(page.getByTestId("self-built-penalty-card")).toContainText("건물분 감정가액 112,500,000 = 감정가액 총액 300,000,000");
     await expect(page.getByTestId("self-built-penalty-card").locator("span.inline-flex.flex-col").first()).toContainText("취득 당시 건물 기준시가 60,000,000");
     await expect(page.getByTestId("self-built-penalty-line")).toHaveText("가산세 5,625,000 = 112,500,000 × 5%");
-    await expect(roseNote(page)).toContainText("(= 건물분 감정가액 112,500,000 × 5%)");
+    await expect(stmtPenalty(page)).toContainText("가산세 5,625,000 = 112,500,000 × 5%");
   });
 
   test("SB-12 결과 화면 구별력: echo 없는 가산세(증축)는 카드·각주 없이 종전 문구 그대로", async ({ page }) => {
@@ -334,7 +336,7 @@ test.describe("일체 주택 본인 신축 §114조의2 base 건물분", () => {
     await calculate(page);
     expect(num((await formRow(page, "가산세액"))[1])).toBe(1_875_000);
     await expect(page.getByTestId("self-built-penalty-card")).toHaveCount(0);
-    await expect(roseNote(page).filter({ hasText: "본인 신축 건물" })).toHaveCount(0);
+    await expect(stmtPenalty(page)).not.toContainText("본인 신축 건물");
     expect(await stmtFormula(page)).toContain("§114조의2 환산취득가액 가산세 1,875,000 (= 37,500,000 × 5%)");
     expect(await bodyCount(page, CONFIRM)).toBe(0);
   });

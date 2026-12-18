@@ -10,6 +10,8 @@
 import type { MixedUseGainBreakdown } from "@/lib/tax-engine/types/transfer-mixed-use.types";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { FilingFormTable } from "@/components/calc/results/transfer/FilingFormTable";
+import type { FilingFormTableProps } from "@/components/calc/results/transfer/FilingFormTable";
+import { filingFormAnnotations } from "@/components/calc/results/transfer/filing-annotations";
 import { DetailedCalculationStatementCard } from "@/components/calc/results/transfer/DetailedCalculationStatementCard";
 import { useState, useMemo } from "react";
 import { OneHouseJudgmentProvenanceLine } from "@/components/calc/results/transfer/OneHouseJudgmentProvenanceLine";
@@ -95,6 +97,10 @@ export function MixedUseResultCard({ breakdown, formData }: Props) {
   const toggleSection = (id: string) =>
     setOpenSections((prev) => ({ ...prev, [id]: !prev[id] }));
 
+  // 신고서 양식 표 props — 표와 상세명세서 「신고서 항목 주석」이 같은 행을 쓴다(`filing-annotations.ts`).
+  // 겸용주택은 재개발과 배타적이라 redev props가 없다(`redevelopmentDetail`이 항상 undefined).
+  const filingProps: FilingFormTableProps = { result: mixedUseToFilingResult(breakdown), formData };
+
   return (
     <div className="space-y-4">
       {/* 출력 항목 선택 패널 (선택 항목만 인쇄 — 브라우저 PDF 저장) */}
@@ -117,29 +123,7 @@ export function MixedUseResultCard({ breakdown, formData }: Props) {
 
       {/* ── 신고서 양식 표 (결과탭 첫번째 보고서) ── */}
       <PrintSection id="form-table" selectedIds={selectedPrintIds}>
-      {(() => {
-        // 겸용주택(propertyType="mixed-use-house")은 재개발과 배타적이므로
-        // redevelopmentDetail이 항상 undefined → redev props 비활성. 일관성 차원에서 전달.
-        const mixedFilingResult = mixedUseToFilingResult(breakdown);
-        const primaryAsset = formData?.assets?.[0];
-        const hasRedev = !!mixedFilingResult.redevelopmentDetail;
-        return (
-          <FilingFormTable
-            result={mixedFilingResult}
-            formData={formData}
-            redevSubject={
-              hasRedev
-                ? ((primaryAsset?.redevSubject || (primaryAsset?.assetKind === "right_to_move_in" ? "right" : "apt")) as "right" | "apt")
-                : undefined
-            }
-            redevSettlementDirection={
-              hasRedev
-                ? ((primaryAsset?.redevSettlementDirection || "pay") as "pay" | "receive")
-                : undefined
-            }
-          />
-        );
-      })()}
+      <FilingFormTable {...filingProps} />
       </PrintSection>
 
       {/* ── 분리계산 본문 (안분·주택·상가·비사업용·합산세액·계산경로) ── */}
@@ -168,9 +152,10 @@ export function MixedUseResultCard({ breakdown, formData }: Props) {
       {/* 신고서 양식 32 항목별 산식·변수값·법령 노출 — mixedUseDetail은 단건 모드로 처리 */}
       <PrintSection id="detailed-statement" selectedIds={selectedPrintIds}>
       <DetailedCalculationStatementCard
-        result={mixedUseToFilingResult(breakdown)}
+        result={filingProps.result}
         formData={formData}
         asset={formData?.assets[0]}
+        filingAnnotations={filingFormAnnotations(filingProps)}
       />
       </PrintSection>
 

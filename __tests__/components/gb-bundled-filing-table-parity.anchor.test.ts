@@ -123,7 +123,7 @@ describe("G-2 신고서 표가 카드 ⑤(§102② 통산)를 설명한다 (#066
   });
 
   it("🔴 통산은 전용 행이 설명한다 — 받은 열 −, 낸 열 +", () => {
-    const row = rowsOf(LOSS)("양도차손 통산 (§102②·영 §167의2)");
+    const row = rowsOf(LOSS)("양도차손 통산");
     expect(Number(row.values["land"]), "토지 열(흡수)").toBeLessThan(0);
     expect(Number(row.values["building"]), "건물 열(유출)").toBeGreaterThan(0);
     expect(rowsOf(LOSS)("감면후 소득금액").notes, "각주는 전용 행으로 옮겨졌다").toBeUndefined();

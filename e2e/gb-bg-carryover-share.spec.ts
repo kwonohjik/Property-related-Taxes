@@ -120,7 +120,9 @@ test.describe("일반건물 지분 분할 50/50 × 부담부증여 × 이월과�
     const form = page.locator('[data-print-id="form-table"]').first();
     await expect(form).toContainText("109,326,000");
     await expect(form).toContainText("2015-01-01");
-    await expect(form).toContainText("당초 증여자 취득일");
+    // 신고서 칸 주석은 뺐다(2026-12-18 신고서 양식은 항목명·금액만) — 취득일 근거는 상세명세서 「신고서 항목 주석」이 싣는다
+    await expect(form).not.toContainText("당초 증여자 취득일");
+    await expect(page.getByTestId("statement-filing-annotations")).toContainText("당초 증여자 취득일");
   });
 
   test("GBSH-E2 375px — 둘째 지분 당초 증여자 칸·결과 화면 가로 스크롤 없음", async ({ page }) => {

@@ -168,7 +168,8 @@ describe("S06-8 RH-A2 4뷰 — 「(소령 §161①)」은 B에만, 장특·양�
     expect(rows.find((r) => r.label === "장기보유특별공제")?.values.total).toBe(520_000_000);
     expect(rows.find((r) => r.label === "양도소득금액")?.values.total).toBe(480_000_000);
     const rowsB = buildRows(rb, deriveColumns(rb).mode, bForm(0), undefined, 800_000_000);
-    expect(rowsB.some((r) => r.label === "비과세 양도소득금액 (소령 §161①)")).toBe(true);
+    // 신고서 양식은 항목명만 — 「(소령 §161①)」은 상세명세서 라벨(위 ②)이 맡는다(2026-12-18 사용자 결정 Q-2).
+    expect(rowsB.find((r) => r.label.startsWith("비과세 양도소득금액"))?.label).toBe("비과세 양도소득금액");
 
     // ④ PDF — 양도소득금액 = 양도차익 − 장특(0으로 찍히지 않는다) · 감면후 소득금액 = 과세대상 양도소득금액
     const texts = collect(TransferSection({ r: ra as unknown as Record<string, unknown> }));

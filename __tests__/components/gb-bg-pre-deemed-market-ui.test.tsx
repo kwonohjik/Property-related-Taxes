@@ -203,8 +203,9 @@ describe("PR-7b-6b ⑦ 결과 명세 — 파트별", () => {
     expect(container.textContent).toContain("토지·건물별");
     cleanup();
     const t = render(<FilingFormTable result={{ ...(data.aggregated as TransferTaxResult), transferBurdenedGiftBreakdown: bg } as TransferTaxResult} />);
+    // 신고서 양식은 항목명·금액만 — 「§159 채무비율 안분」 배지·산식 tooltip은 뺐다(2026-12-18 사용자 요청). 취득가액 산식은 부담부증여 명세가 싣는다.
     const badge = [...t.container.querySelectorAll("span[title]")].map((e) => e.getAttribute("title") ?? "").find((x) => x.includes("§159①"));
-    expect(badge).toContain("토지·건물별 — 의제취득일 전 파트는");
+    expect(badge).toBeUndefined();
     cleanup();
   });
 });

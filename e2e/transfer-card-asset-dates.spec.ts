@@ -32,5 +32,7 @@ test("CD-1: 토지 + 일반건물 — 신고서 취득일 1985-01-01 · 보유�
   const form = page.locator('[data-print-section="form-table"]');
   await expect(form.locator("tr", { hasText: "취득일자" }).first().locator("td")).toContainText(["2015-06-01", "1985-01-01", "1985-01-01"]);
   await expect(form.locator("tr", { hasText: "보유기간" }).first().locator("td")).toContainText(["10년 8월", "41년 1월", "41년 1월"]);
-  await expect(form.locator("tr", { hasText: "취득일자" }).first()).toContainText("실제 취득일 1984-06-01");
+  // 칸 주석은 뺐다(2026-12-18 신고서 양식은 항목명·금액만) — 상세명세서 「신고서 항목 주석」이 싣는다
+  await expect(form.locator("tr", { hasText: "취득일자" }).first()).not.toContainText("실제 취득일");
+  await expect(page.getByTestId("statement-filing-annotations")).toContainText("실제 취득일 1984-06-01");
 });

@@ -54,7 +54,7 @@ export function FilingFormGrid({
         <GridTable columns={columns} rows={rows} itemColPx={itemColPx} dataColPx={dataColPx} wrapText={wrapText} printWide className="print:hidden" />
         {printChunks.map((chunk, i) => (
           <div key={i} className="hidden print:block print:mt-2" data-testid="filing-form-print-chunk">
-            <GridTable columns={chunk} rows={rows} itemColPx={itemColPx} dataColPx={dataColPx} wrapText={wrapText} printWide printCopy />
+            <GridTable columns={chunk} rows={rows} itemColPx={itemColPx} dataColPx={dataColPx} wrapText={wrapText} printWide />
           </div>
         ))}
       </>
@@ -70,7 +70,6 @@ function GridTable({
   dataColPx,
   wrapText,
   printWide,
-  printCopy = false,
   className,
 }: {
   columns: Column[];
@@ -79,8 +78,6 @@ function GridTable({
   dataColPx: number;
   wrapText: boolean;
   printWide: boolean;
-  /** 인쇄 전용 묶음 사본 — 화면 표와 testid가 겹치지 않게 뺀다(e2e strict mode) */
-  printCopy?: boolean;
   className?: string;
 }) {
   // 화면은 종전과 같이 `width:auto` + 열 px. 인쇄 가로 양식은 `print:w-full!`로 표를 쪽 폭에 맞추고, 열은 CSS 변수에 둔
@@ -139,33 +136,19 @@ function GridTable({
             >
               {row.label}
             </td>
-            {columns.map((c) => {
-              const note = row.notes?.[c.key];
-              const roseNote = row.roseNotes?.[c.key];
-              return (
-                <td
-                  key={c.key}
-                  className={cn(
-                    "px-3 py-1.5 text-right border-r border-slate-200 font-mono tabular-nums whitespace-nowrap",
-                    wrapText && typeof row.values[c.key] === "string" && "whitespace-normal break-words",
-                    c.key === "total" && "bg-slate-50/60 dark:bg-slate-800/40",
-                    (note || roseNote) && "align-top",
-                  )}
-                >
-                  {fmtCell(row.values[c.key])}
-                  {roseNote && (
-                    <div data-testid={printCopy ? undefined : "filing-rose-note"} className="text-micro font-sans font-normal text-rose-700 leading-tight mt-0.5 whitespace-normal text-right dark:text-rose-400">
-                      {roseNote}
-                    </div>
-                  )}
-                  {note && (
-                    <div className="text-micro font-sans font-normal text-slate-600 dark:text-slate-400 leading-tight mt-0.5 whitespace-normal text-right">
-                      {note}
-                    </div>
-                  )}
-                </td>
-              );
-            })}
+            {/* 칸에는 값만 둔다 — 행 주석(`notes`·`roseNotes`)은 상세명세서 「신고서 항목 주석」이 싣는다(2026-12-18 사용자 요청). */}
+            {columns.map((c) => (
+              <td
+                key={c.key}
+                className={cn(
+                  "px-3 py-1.5 text-right border-r border-slate-200 font-mono tabular-nums whitespace-nowrap",
+                  wrapText && typeof row.values[c.key] === "string" && "whitespace-normal break-words",
+                  c.key === "total" && "bg-slate-50/60 dark:bg-slate-800/40",
+                )}
+              >
+                {fmtCell(row.values[c.key])}
+              </td>
+            ))}
           </tr>
         ))}
       </tbody>

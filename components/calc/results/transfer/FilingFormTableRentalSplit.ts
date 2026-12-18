@@ -72,13 +72,7 @@ export function rentalSplitTwoColFinancials(
   setNum("nontaxableIncome", "land", landIncome - landAfter);
   setNum("nontaxableIncome", "building", buildingIncome - buildingAfterHousing);
 
-  const alloc =
-    "특례 적용 후 과세대상 양도소득금액을 파트별 양도소득금액" + (ruling ? "(회신 방식 안분 후 과세 양도차익 기준)" : "") +
-    " 비율로 나눈 표시값입니다 — 합계 열이 정본입니다";
-  setNote("incomeAmountAfter", "land", alloc);
-  setNote("incomeAmountAfter", "building", alloc);
-  setNote("nontaxableIncome", "land", alloc);
-  setNote("nontaxableIncome", "building", alloc);
+  // 종전의 「파트별 비율로 나눈 표시값 — 합계 열이 정본」 칸 주석은 열 구조 설명이라 신고서에서 뺐다(2026-12-18 사용자 요청).
   if (nb) {
     const f = (n: number) => n.toLocaleString("ko-KR");
     setNote(

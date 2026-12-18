@@ -130,10 +130,10 @@ describe("주택 감정가액 — 근거 값 「지분분」 · 카드별 개산
     expect(texts("bg-bundle-acquisition-total")[0]).toContain("264,000,000");
   });
 
-  it("R-5 신고서 표 배지 — 의제 카드가 없으면 의제 문구를 쓰지 않는다", async () => {
+  // 신고서 양식은 항목명·금액만 — 「§159 채무비율 안분」 배지·산식 tooltip은 뺐다(2026-12-18 사용자 요청). 취득가액 산식은 부담부증여 명세가 싣는다.
+  it("R-5 신고서 표에 §159 배지·산식 tooltip이 없다", async () => {
     const { c } = await view(houses);
     const badge = [...c.querySelectorAll("span[title]")].map((e) => e.getAttribute("title") ?? "").find((s) => s.includes("§159①"));
-    expect(badge).toContain("자산별 §159①1호 취득가액 × 채무비율 — 부담부증여 명세 참조");
-    expect(badge).not.toContain("의제취득일");
+    expect(badge).toBeUndefined();
   });
 });

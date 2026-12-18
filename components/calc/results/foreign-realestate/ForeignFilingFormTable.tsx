@@ -3,7 +3,9 @@
 /**
  * 국외자산 부동산 신고서 표 — 별지 제84호서식(양도소득과세표준 신고 및 납부계산서)을 국내 부동산과 같은 격자로 보인다.
  *
- * 값 매핑은 순수 함수 `buildForeignFilingForm`이 한다(엔진 값만 읽음). 이 컴포넌트는 머리글·주석과 공용 격자(`FilingFormGrid`)만 맡는다.
+ * 값 매핑은 순수 함수 `buildForeignFilingForm`이 한다(엔진 값만 읽음). 이 컴포넌트는 머리글과 공용 격자(`FilingFormGrid`)만 맡는다.
+ * 신고서 양식에는 항목명과 값만 둔다(2026-12-18 사용자 요청) — 칸 주석·표 아래 안내는 결과 「확인·안내」 영역(`ForeignResultNotices`)의
+ * 「신고서 항목 주석」으로 옮겼다(`foreignFilingAnnotationLines`).
  * 선택 출력 leaf `form-table`의 본문 — 감싸기(`PrintSection`)는 결과 카드가 한다.
  */
 import { FilingFormGrid, isFilingGridPrintWide } from "@/components/calc/results/transfer/FilingFormGrid";
@@ -56,14 +58,6 @@ export function ForeignFilingFormTable({
             wrapText
           />
         </div>
-      </div>
-      <div
-        data-testid="foreign-filing-notices"
-        className="px-3 py-1.5 border-t border-slate-200 dark:border-slate-700 text-caption text-slate-600 dark:text-slate-400 leading-snug whitespace-normal"
-      >
-        {form.notices.map((n) => (
-          <p key={n}>※ {n}</p>
-        ))}
       </div>
     </div>
   );

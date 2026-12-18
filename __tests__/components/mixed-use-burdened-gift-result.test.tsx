@@ -129,10 +129,9 @@ describe("BGM-R1 · M-0 (전부 구분 불분명 · 실지 7억) — 일반 겸�
     expect(plain).not.toContain("증여세 신고서 양식 (별지 제10호)");
   });
 
-  it("신고서 표 헤더 배지 «§159 채무비율 안분» (겸용 echo 기준)", () => {
-    expect(text(r).txt).toContain("§159 채무비율 안분");
-    cleanup();
-    expect(text(calc(asset())).txt).not.toContain("§159 채무비율 안분");
+  // 신고서 양식은 항목명·금액만 — 「§159 채무비율 안분」 배지·산식 tooltip은 뺐다(2026-12-18 사용자 요청). 취득가액 산식은 부담부증여 명세가 싣는다.
+  it("신고서 표 헤더에 «§159 채무비율 안분» 배지가 없다", () => {
+    expect(text(r).txt).not.toContain("§159 채무비율 안분");
   });
 });
 
@@ -158,9 +157,12 @@ describe("BGM-R2 · M-8 (상가 귀속만) — 주택분은 «양도 없음», �
     expect(banner).not.toMatch(/비과세 적용|비과세 성립|감면/);
   });
 
-  it("신고서 주택분 두 열의 양도가액 칸에 «양도 없음 (채무 미귀속)» 고지 (R-11)", () => {
-    const { txt } = text(r);
-    expect(txt.match(/양도 없음 \(채무 미귀속\)/g)?.length).toBe(2);
+  // 신고서 칸 고지는 뺐다(2026-12-18 — 신고서 양식은 항목명·금액만). 같은 사실은 상세명세서 양도가액 산식(아래)이 적어
+  // 「신고서 항목 주석」에 다시 싣지 않는다(`notesInStatement`).
+  it("신고서 양도가액 칸에 «양도 없음 (채무 미귀속)» 칸 주석이 없다 — 상세명세서가 같은 사실을 적는다 (R-11)", () => {
+    const { container, txt } = text(r);
+    expect(txt).not.toContain("양도 없음 (채무 미귀속)");
+    expect(container.querySelector('[data-testid="statement-filing-annotations"]')?.textContent ?? "").not.toContain("양도 없음");
   });
 
   it("상세명세서: 양도 없는 주택분은 산식 대신 «양도 없음 (인수 채무가 귀속되지 않음)»", () => {
