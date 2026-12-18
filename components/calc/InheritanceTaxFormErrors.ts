@@ -6,6 +6,7 @@
  */
 import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
 import { PRE_1997_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
+import { cohabitShareIssue } from "@/lib/calc/inheritance-required-inputs";
 import { validateFinancialSavingsFields } from "@/lib/calc/inheritance-validate";
 import { validateCryptoFields } from "@/lib/calc/inheritance-validate";
 import { validateReceivableItem } from "@/lib/calc/estate-item-receivable-validate";
@@ -78,6 +79,7 @@ const INHERITANCE_FIELD_LABELS: Record<string, string> = {
   cohabitSecuredDebt: "동거주택 담보채무",
   cohabitHouseRightType: "동거주택 권리 유형",
   cohabitDirectAmount: "동거주택공제 직접 입력",
+  isCohabitantHouse: "동거주택 지정",
   cohabitantDependents: "동거 부양가족",
   farmingAssetValue: "영농상속재산가액",
   farming: "영농상속공제",
@@ -228,6 +230,18 @@ export function collectStepErrors(step: number, form: FormState): string[] {
         if (itemErr) errors.push(itemErr);
       }
     }
+    // §23의2 동거주택 상속인별 지분(협의분할) — 칸이 이 단계 자산 카드에 있다. 최종 ⑧·⑫·엔진 share_missing과 같은 술어
+    const cohabitShareErr = cohabitShareIssue(
+      form.estateItems,
+      {
+        cohabitHouseStdPrice: parseAmount(form.cohabitHouseStdPrice),
+        cohabitDirectAmount: parseAmount(form.cohabitDirectAmount),
+        cohabitHouseRightType: form.estateItems.find((i) => i.isCohabitantHouse === true)
+          ?.cohabitHouseRightType,
+      },
+      form.decedentType,
+    );
+    if (cohabitShareErr) errors.push(cohabitShareErr.message);
     // §15 상속추정 시기 — 최종 validateInheritanceTaxInput·⑫와 같은 술어
     const presumedEraErr = presumedEraIssue(form.deathDate || undefined, form.presumedItems.length);
     if (presumedEraErr) errors.push(presumedEraErr);

@@ -35,6 +35,7 @@ import { giftPre2000GiftsOver30B } from "@/lib/calc/pre-2000-gift-rate-transitio
 import { PRE_2000_GIFTS_OVER_30B_MESSAGE } from "@/lib/calc/pre-2000-gift-rate-transition";
 import { familyBusinessMultiDoneeAutoTaxBase } from "@/lib/calc/inheritance-required-inputs";
 import { FAMILY_BUSINESS_MULTI_DONEE_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
+import { cohabitShareIssue } from "@/lib/calc/inheritance-required-inputs";
 import { spouseDeductedBefore2003Required } from "@/lib/calc/gift-required-inputs";
 import { giftDropoutPriorDeductionIssue } from "@/lib/calc/gift-required-inputs";
 import { spouseDeductedBefore2003Issue } from "@/lib/calc/gift-required-inputs";
@@ -122,6 +123,7 @@ function refineTrustFirstIncome(items: readonly unknown[], date: string, key: "e
 interface InheritanceRequiredShape {
   estateItems: readonly unknown[];
   deathDate: string;
+  decedentType?: string;
   preGiftsWithin10Years?: readonly unknown[];
   heirs: Pick<
     Heir,
@@ -137,7 +139,14 @@ interface InheritanceRequiredShape {
   >[];
   deductionInput: Pick<
     InheritanceDeductionInput,
-    "casualtyLoss" | "ancillaryLandArea" | "buildingFootprintArea" | "ancillaryLandRegion" | "ancillaryLandStdPrice"
+    | "casualtyLoss"
+    | "ancillaryLandArea"
+    | "buildingFootprintArea"
+    | "ancillaryLandRegion"
+    | "ancillaryLandStdPrice"
+    | "cohabitHouseStdPrice"
+    | "cohabitDirectAmount"
+    | "cohabitHouseRightType"
   > & {
     heirs: Pick<Heir, "relation" | "birthDate" | "residentNumber" | "name" | "isDisabled" | "lifeExpectancyOverride">[];
     cohabitantDependents?: Pick<CohabitantDependent, "name" | "isDisabled" | "lifeExpectancyOverride">[];
@@ -210,6 +219,9 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   // #11 §23의2① 주택부수토지 면적한도 — 전부 또는 전무
   for (const k of ancillaryLandMissingKeys(d.deductionInput))
     add(ctx, ["deductionInput", k], "주택부수토지 면적한도(§23의2①)는 부수토지 면적·건물 정착 면적·지역 구분·부수토지 공시가격을 모두 입력하거나 모두 비워야 합니다");
+  // §23의2 동거주택 상속인별 지분(협의분할) 미입력 — 엔진 share_missing·⑧과 같은 술어
+  const csi = cohabitShareIssue(d.estateItems as EstateItem[], d.deductionInput, d.decedentType);
+  if (csi) add(ctx, csi.path, csi.message);
   // #10 §30 단기재상속 — 분모·전의 산출세액
   const st = shortTermReinheritIssue(d.creditInput, d.deathDate);
   if (st) add(ctx, ["creditInput", ...st.path], st.message);

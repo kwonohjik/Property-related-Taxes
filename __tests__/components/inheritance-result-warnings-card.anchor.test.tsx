@@ -9,7 +9,7 @@
  * | W-2 | 「주의 사항」 목록 = result.warnings − (재산 평가 경고 · 징수유예 고지[징수유예 > 0]) — 동거 10년 미달 경고는 남긴다(카드에 연수·확인 안내 없음) |
  * | W-3 | 결과 화면: 모든 result.warnings 문구가 화면 어딘가에 있다(가드 — 담보·동거 픽스처) · 남은 것은 「주의 사항」에 · 없으면 카드·인쇄 항목 없음 |
  * | W-4 | 옛 전역 세대생략 입력(:332 배부표 생략 경고) — 화면 「주의 사항」·PDF에 나온다 |
- * | W-5 | 동거 10년 미달 입력 안내 — 「이 상속인으로 판정하면 0원」+ 판정 대상(첫 번째 동거 상속인) · 「자동 배제되지 않으며」 없음 |
+ * | W-5 | 동거 10년 미달 입력 안내 — 「이 상속인의 동거주택 지분은 … 제외」+ 상속인마다 따로 판정 · 「자동 배제되지 않으며」 없음 |
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { isValidElement, type ReactElement } from "react";
@@ -49,7 +49,8 @@ function run(items: EstateItem[], heirs: Heir[], extra: Partial<InheritanceTaxIn
     ...extra,
   } as InheritanceTaxInput);
 }
-const COHAB_HOUSE = [{ id: "e1", category: "real_estate_apartment", name: "주택", marketValue: 800_000_000, isCohabitantHouse: true } as EstateItem];
+// 동거주택 지정 + 장남 100% 분배 — 공제는 「공제요건을 충족하는 상속인의 지분 상당액」에만 적용(지분 없으면 share_missing)
+const COHAB_HOUSE = [{ id: "e1", category: "real_estate_apartment", name: "주택", marketValue: 800_000_000, isCohabitantHouse: true, heirAllocations: [{ heirId: "c1", amount: 800_000_000 }] } as EstateItem];
 const cohabitRun = () => run(COHAB_HOUSE, [SPOUSE, COHAB_CHILD], {}, { cohabitHouseStdPrice: 800_000_000 });
 const house = (on: boolean): EstateItem =>
   ({
@@ -93,7 +94,8 @@ describe("W-2 「주의 사항」 목록 술어", () => {
 
   it("동거 10년 미달 — 동거주택 카드에 연수·확인 안내가 없으므로 남긴다", () => {
     const r = cohabitRun();
-    expect(r.deductionDetail.cohabitDeductionDetail!.exclusionReason).toBe("under_ten_years");
+    // 장남 지분이 10년 미달로 빠져 요건 충족 지분 0
+    expect(r.deductionDetail.cohabitDeductionDetail!.exclusionReason).toBe("no_qualified_share");
     const w = r.warnings.find((x) => x.startsWith("동거연수 6년"));
     expect(w).toBeDefined();
     expect(inheritanceResidualWarnings(r)).toContain(w);
@@ -191,14 +193,15 @@ describe("W-4 옛 전역 세대생략 입력 — 배부표 생략 경고(:332)�
 });
 
 describe("W-5 동거 10년 미달 입력 안내", () => {
-  it("이 상속인으로 판정하면 0원 · 판정 대상은 첫 번째 동거 상속인이라고 안내한다", () => {
+  it("이 상속인의 지분은 제외 · 상속인마다 따로 판정한다고 안내한다", () => {
     const { container } = render(
       <CohabitRequirementBlock cohabitStartDate="2018-01-01" cohabitReasons={undefined} cohabitExcludedYears={undefined}
         birthDate="1980-01-01" deathDate={DEATH} onChange={() => {}} />,
     );
     const t = container.textContent ?? "";
-    expect(t).toContain("이 상속인으로 판정하면 동거주택 상속공제(§23의2①1호)는 0원입니다");
-    expect(t).toContain("동거기간을 입력한 첫 번째 동거 상속인으로 판정합니다");
+    expect(t).toContain("이 상속인의 동거주택 지분은 동거주택 상속공제(§23의2①1호)에서 제외됩니다");
+    expect(t).toContain("동거주택 지분을 받은 상속인마다 따로 판정합니다");
+    expect(t).not.toContain("첫 번째 동거 상속인");
     expect(t).not.toContain("자동 배제되지 않으며");
   });
 });

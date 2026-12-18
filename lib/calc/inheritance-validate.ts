@@ -26,6 +26,7 @@ import { priorGiftsSpecialDirectTaxError } from "./prior-gift-auto-tax";
 import { priorGiftsDateError } from "./prior-gift-date-rule";
 import { inheritancePriorGiftsTaxBaseError } from "./prior-gift-tax-base-rule";
 import { FAMILY_BUSINESS_MULTI_DONEE_MESSAGE } from "./inheritance-required-inputs";
+import { cohabitShareIssue } from "./inheritance-required-inputs";
 import { presumedEraIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { calcDividendDifferenceSection18_2 } from "@/lib/tax-engine/property-valuation/dividend-difference-section-63-2-3";
 import type {
@@ -248,6 +249,9 @@ export function validateInheritanceTaxInput(
     const ve = validateVacancyPortion(item);
     if (ve) return ve;
   }
+  // §23의2 동거주택 상속인별 지분(협의분할) 미입력 — 엔진 share_missing과 같은 술어 (⑧↔⑫ 같은 leaf)
+  const csi = cohabitShareIssue(input.estateItems, input.deductionInput, input.decedentType);
+  if (csi) return csi.message;
   // 가업상속공제 요건 날짜 정합성 (Phase 1, 2026-06-02)
   const fbDateErr = validateFamilyBusinessDates(
     input.deductionInput?.familyBusiness,

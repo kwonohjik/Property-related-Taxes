@@ -198,7 +198,7 @@ export interface Heir {
   // ===== Phase 2 (2026-06-07) — §23의2①1호 동거기간 검증 =====
   /**
    * §23의2①1호 동거 시작일 (ISO date, YYYY-MM-DD).
-   * - 입력 시: 엔진이 deathDate와의 차이로 동거연수 계산, result.cohabitDeductionDetail.cohabitYears에 echo.
+   * - 입력 시: 엔진이 deathDate와의 차이로 동거연수 계산, result.cohabitDeductionDetail.heirJudgments[].cohabitYears에 상속인별 echo.
    * - 미입력 시: 동거기간 자동 검증 생략 — isCohabitant 체크박스(사용자 확인) 신뢰.
    *   (자동 안분 fallback 금지 정책 부합 — validation 오류 아님)
    */

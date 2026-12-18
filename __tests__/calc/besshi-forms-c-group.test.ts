@@ -10,9 +10,11 @@
  */
 import { describe, it, expect } from "vitest";
 import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
+import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
 import { buildBesshi6_2Data } from "@/lib/calc/cohabit-besshi-data";
 import type {
   GiftTaxInput,
+  InheritanceTaxInput,
   InheritanceTaxResult,
   Heir,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -95,5 +97,141 @@ describe("M-12/M-13 별지6호의2 ⑩ 공제대상액 시기별율 반영", () 
     expect(data.deductionBase).toBe(400_000_000);
     expect(data.deductionAmount).toBe(400_000_000);
     expect(Math.min(data.deductionBase!, data.cap!)).toBe(data.deductionAmount);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────
+// 별지6호의2 ⑤⑥⑧⑨⑩ — 엔진 상속인별 판정(heirJudgments)·동거주택 분배액에서 (실제 엔진 결과)
+//   위 M-12/M-13 두 건은 heirJudgments 없는 옛 저장 결과 경로로 남긴다.
+// ─────────────────────────────────────────────────────────────
+describe("별지6호의2 상속인별 지분 — 공제요건을 충족하는 상속인의 지분 상당액", () => {
+  const A: Heir = { id: "sa", relation: "child", name: "아들A", birthDate: "1980-01-01", isCohabitant: true, cohabitStartDate: "2010-01-01" };
+  const B: Heir = { id: "sb", relation: "child", name: "아들B", birthDate: "1980-01-01", isCohabitant: true, cohabitStartDate: "2018-01-01" };
+  const heirs = [B, A];
+  const result = calcInheritanceTax({
+    decedentType: "resident",
+    deathDate: "2024-03-01",
+    estateItems: [
+      {
+        id: "h",
+        category: "real_estate_apartment",
+        name: "동거주택",
+        marketValue: 500_000_000,
+        isCohabitantHouse: true,
+        heirAllocations: [
+          { heirId: "sa", amount: 250_000_000 },
+          { heirId: "sb", amount: 250_000_000 },
+        ],
+      },
+    ],
+    heirs,
+    preGiftsWithin10Years: [],
+    funeralExpense: 0,
+    funeralIncludesBongan: false,
+    debts: 0,
+    debtItems: [],
+    deductionInput: { heirs, cohabitHouseStdPrice: 500_000_000 },
+    creditInput: { priorGifts: [], isFiledOnTime: true },
+  } as InheritanceTaxInput);
+  const data = buildBesshi6_2Data(result, heirs, "피상속인", undefined, "2024-03-01")!;
+
+  it("⑤⑥⑧ 상속인별 행 = 분배 행 순서, 10년 미달 아들B 요건충족 지분 0", () => {
+    expect(data.heirRows.map((r) => [r.name, r.cohabitShare, r.meetsCohabitYears, r.qualifiedShare])).toEqual([
+      ["아들A", 0.5, true, 0.5],
+      ["아들B", 0.5, false, 0],
+    ]);
+  });
+  it("⑨ = 0.5 · ② = 5억 · ⑩ = 2.5억 · ⑫ = min(⑩, ⑪)", () => {
+    expect(data.totalQualifiedShare).toBe(0.5);
+    expect(data.evaluatedValue).toBe(500_000_000);
+    expect(data.deductionBase).toBe(250_000_000);
+    expect(data.deductionAmount).toBe(Math.min(data.deductionBase!, data.cap));
+  });
+  it("① 요건 충족 상속인 1명의 동거기간 · 신청인 = 첫 번째 요건 충족 상속인", () => {
+    expect(data.cohabitPeriod).toBe("14년 이상");
+    expect(data.applicantName).toBe("아들A");
+  });
+});
+
+// ─────────────────────────────────────────────────────────────
+// 별지6호의2 ⑥⑧ — 요건 미충족 상속인 표시 (2026-12-18 독립 검토)
+//   BV-1 관계 비대상(배우자)은 동거기간과 무관하게 ⑥ 「아니오」
+//   BV-2 직접 입력 모드 10년 미달(공제 0) — 미충족 상속인의 ⑧ 요건충족 지분은 0(종전 1로 찍힘)
+// ─────────────────────────────────────────────────────────────
+describe("별지6호의2 ⑥⑧ — 요건 미충족 상속인", () => {
+  const base = (heirs: Heir[], estateItems: InheritanceTaxInput["estateItems"], di: object) =>
+    calcInheritanceTax({
+      decedentType: "resident",
+      deathDate: "2024-03-01",
+      estateItems,
+      heirs,
+      preGiftsWithin10Years: [],
+      funeralExpense: 0,
+      funeralIncludesBongan: false,
+      debts: 0,
+      debtItems: [],
+      deductionInput: { heirs, ...di },
+      creditInput: { priorGifts: [], isFiledOnTime: true },
+    } as InheritanceTaxInput);
+
+  it("BV-1 배우자(동거 선언 3년) 4억 + 장남(24년) 4억 → 배우자 ⑥ 아니오 · ⑧ 0", () => {
+    const sp: Heir = { id: "sp", relation: "spouse", name: "배우자", birthDate: "1955-01-01", isCohabitant: true, cohabitStartDate: "2021-01-01" };
+    const s1: Heir = { id: "s1", relation: "child", name: "장남", birthDate: "1980-01-01", isCohabitant: true, cohabitStartDate: "2000-01-01" };
+    const heirs = [sp, s1];
+    const r = base(
+      heirs,
+      [
+        {
+          id: "h",
+          category: "real_estate_apartment",
+          name: "동거주택",
+          marketValue: 800_000_000,
+          isCohabitantHouse: true,
+          heirAllocations: [
+            { heirId: "sp", amount: 400_000_000 },
+            { heirId: "s1", amount: 400_000_000 },
+          ],
+        },
+      ],
+      { cohabitHouseStdPrice: 800_000_000 },
+    );
+    const data = buildBesshi6_2Data(r, heirs, "피상속인", undefined, "2024-03-01")!;
+    expect(data.heirRows.map((x) => [x.name, x.meetsCohabitYears, x.qualifiedShare])).toEqual([
+      ["배우자", false, 0],
+      ["장남", true, 0.5],
+    ]);
+  });
+
+  it("BV-2 직접 입력 3억 · 아들(6년) 단독 선언 → 공제 0 · ⑥ 아니오 · ⑧ 0 · ⑩ 공란", () => {
+    const s1: Heir = { id: "s1", relation: "child", name: "아들", birthDate: "1980-01-01", isCohabitant: true, cohabitStartDate: "2018-01-01" };
+    const sp: Heir = { id: "sp", relation: "spouse", name: "배우자", birthDate: "1955-01-01" };
+    const heirs = [sp, s1];
+    const r = base(
+      heirs,
+      [{ id: "c", category: "cash", name: "현금", marketValue: 1_000_000_000 }],
+      { cohabitDirectAmount: 300_000_000 },
+    );
+    expect(r.deductionDetail?.cohabitDeductionDetail?.exclusionReason).toBe("under_ten_years");
+    const data = buildBesshi6_2Data(r, heirs, "피상속인", undefined, "2024-03-01")!;
+    expect(data.heirRows.map((x) => [x.name, x.meetsCohabitYears, x.qualifiedShare])).toEqual([
+      ["아들", false, 0],
+    ]);
+    expect(data.totalQualifiedShare).toBeUndefined();
+    expect(data.deductionBase).toBeUndefined();
+  });
+
+  it("BV-3 직접 입력 3억 · 관계 비대상 수유자만 동거 선언(세대생략 해제 뒤 남은 선언) → 공제 3억 · 그 수유자 행 없음", () => {
+    const lg: Heir = { id: "lg", relation: "legatee", name: "수유자", isCohabitant: true };
+    const sp: Heir = { id: "sp", relation: "spouse", name: "배우자", birthDate: "1955-01-01" };
+    const heirs = [sp, lg];
+    const r = base(
+      heirs,
+      [{ id: "c", category: "cash", name: "현금", marketValue: 1_000_000_000 }],
+      { cohabitDirectAmount: 300_000_000 },
+    );
+    expect(r.deductionDetail?.cohabitationDeduction).toBe(300_000_000);
+    const data = buildBesshi6_2Data(r, heirs, "피상속인", undefined, "2024-03-01")!;
+    expect(data.heirRows.some((x) => x.name === "수유자")).toBe(false);
+    expect(data.deductionAmount).toBe(300_000_000);
   });
 });

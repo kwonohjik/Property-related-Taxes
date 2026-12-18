@@ -16,10 +16,13 @@ import type {
   AncillaryLandRegion,
   CohabitReason,
   CohabitReasonType,
+  EstateItem,
   Heir,
+  HeirAllocation,
   InheritanceDeductionInput,
 } from "../types/inheritance-gift.types";
 import type {
+  CohabitHeirJudgment,
   CohabitReasonBreakdown,
   CohabitYearsResult,
 } from "../types/inheritance-deduction-detail.types";
@@ -113,9 +116,154 @@ export function isCohabitDeductionEligibleRelation(
     d >= "2022-01-01" &&
     heir.relation === "other" &&
     (heir.isSubstituteInheritance === true ||
-      (heir.substituteGroupId != null && heir.substituteRole === "spouse"));
+      (heir.substituteGroupId != null &&
+        heir.substituteRole === "spouse" &&
+        // 「그 직계비속의 배우자」 — 사망한 형제자매의 배우자(형수·매부)는 대상 아님(§23의2①1호 괄호)
+        heir.substituteForRelation !== "sibling"));
 
   return isLinealDescendant || isSubstituteDescendantSpouse;
+}
+
+// ============================================================
+// 상속인별 요건 × 동거주택 지분 (별지 제6호의2 ⑤~⑨ · 재산세과-97)
+// ============================================================
+
+/** 동거주택 지분을 읽을 자산 상태 — 엔진(share_missing)·⑧·⑫가 같은 술어를 쓴다. */
+export type CohabitShareSource =
+  | { status: "not_claimed" }
+  | { status: "missing_house" }
+  | { status: "multiple_houses"; indices: number[] }
+  | { status: "missing_allocation"; index: number; house: EstateItem }
+  | { status: "ok"; index: number; house: EstateItem };
+
+/**
+ * 동거주택공제 일반 경로의 지분 출처 판정.
+ *
+ * 「청구」 = 직접 입력액 0 이하 ∧ 자산 종류 게이트 통과 ∧ (상속주택가액 > 0 ∨ 동거주택 지정 자산 있음).
+ * 청구가 아니면 not_claimed(기존 경로 그대로 — 가액 0이면 공제 0, isExcluded 없음).
+ * 지분이 없을 때 주택 전체를 동거 상속인 몫으로 보는 자동 안분은 하지 않는다.
+ */
+export function resolveCohabitShareSource(
+  estateItems: readonly EstateItem[] | undefined,
+  di: Pick<
+    InheritanceDeductionInput,
+    "cohabitHouseStdPrice" | "cohabitDirectAmount" | "cohabitHouseRightType"
+  >,
+): CohabitShareSource {
+  if ((di.cohabitDirectAmount ?? 0) > 0) return { status: "not_claimed" };
+  if (!isCohabitDeductionApplicableHouse(di.cohabitHouseRightType).applicable) {
+    return { status: "not_claimed" };
+  }
+  const indices: number[] = [];
+  (estateItems ?? []).forEach((item, i) => {
+    if (item.isCohabitantHouse === true) indices.push(i);
+  });
+  if (indices.length === 0) {
+    return (di.cohabitHouseStdPrice ?? 0) > 0
+      ? { status: "missing_house" }
+      : { status: "not_claimed" };
+  }
+  if (indices.length > 1) return { status: "multiple_houses", indices };
+  const index = indices[0];
+  const house = estateItems![index];
+  const allocs = house.heirAllocations ?? [];
+  const total = allocs.reduce((s, a) => s + a.amount, 0);
+  if (allocs.length === 0 || total <= 0) {
+    return { status: "missing_allocation", index, house };
+  }
+  return { status: "ok", index, house };
+}
+
+const COHABIT_HEIR_RELATION_LABEL: Record<string, string> = {
+  spouse: "배우자",
+  child: "자녀",
+  lineal_ascendant: "직계존속",
+  sibling: "형제자매",
+  other: "기타",
+  legatee: "수유자",
+  corporate: "법인",
+};
+
+/** 상속인별 판정의 표시명 — 이름이 없으면 관계(예: 「자녀」), 그것도 없으면 「이름 미입력 상속인」. 경고·결과 카드 공용. */
+export function cohabitHeirDisplayName(
+  j: Pick<CohabitHeirJudgment, "heirName" | "heirRelation">,
+): string {
+  const name = j.heirName?.trim();
+  if (name) return name;
+  return (j.heirRelation && COHABIT_HEIR_RELATION_LABEL[j.heirRelation]) || "이름 미입력 상속인";
+}
+
+/**
+ * 상속인 1명의 동거주택공제 요건 판정 (별지 ⑥·⑧ 행).
+ * 관계 적격(§23의2①1호 괄호) → 동거 선언(무주택 선언 포함 — 사용자 결정) →
+ * 동거 시작일이 있으면 10년(미성년 제외) 충족. 시작일 미입력이면 선언을 믿는다.
+ */
+export function judgeCohabitHeir(
+  heirId: string,
+  heir: Heir | undefined,
+  allocationAmount: number,
+  deathDate: string,
+): CohabitHeirJudgment {
+  const relationEligible = heir ? isCohabitDeductionEligibleRelation(heir, deathDate) : false;
+  const declaredCohabitant = heir?.isCohabitant === true;
+  const cohabitYears =
+    heir && relationEligible && declaredCohabitant && heir.cohabitStartDate
+      ? calcCohabitYears(
+          heir.cohabitStartDate,
+          deathDate,
+          heir.birthDate,
+          heir.cohabitReasons,
+          heir.cohabitExcludedYears ?? 0,
+        )
+      : undefined;
+  const failReason: CohabitHeirJudgment["failReason"] = !relationEligible
+    ? "relation"
+    : !declaredCohabitant
+      ? "not_cohabitant"
+      : cohabitYears && !cohabitYears.meetsRequirement
+        ? "under_ten_years"
+        : undefined;
+  return {
+    heirId,
+    heirName: heir?.name,
+    heirRelation: heir?.relation,
+    allocationAmount,
+    relationEligible,
+    declaredCohabitant,
+    cohabitYears,
+    qualified: failReason === undefined,
+    failReason,
+  };
+}
+
+/**
+ * 동거주택 분배 행마다 요건을 판정하고 요건 충족 분배액 합(⑨ 분자)·분배액 합계(⑨ 분모)를 낸다.
+ * 정수 덧셈만 한다(비율·부동소수 없음). heirs에 없는 heirId는 관계 부적격으로 본다.
+ */
+export function judgeCohabitHeirShares(
+  allocations: readonly HeirAllocation[],
+  heirs: readonly Heir[],
+  deathDate: string,
+): {
+  heirJudgments: CohabitHeirJudgment[];
+  qualifiedAllocationTotal: number;
+  allocationTotal: number;
+} {
+  const heirJudgments = allocations.map((a) =>
+    judgeCohabitHeir(
+      a.heirId,
+      heirs.find((h) => h.id === a.heirId),
+      a.amount,
+      deathDate,
+    ),
+  );
+  let qualifiedAllocationTotal = 0;
+  let allocationTotal = 0;
+  for (const j of heirJudgments) {
+    allocationTotal += j.allocationAmount;
+    if (j.qualified) qualifiedAllocationTotal += j.allocationAmount;
+  }
+  return { heirJudgments, qualifiedAllocationTotal, allocationTotal };
 }
 
 // ============================================================

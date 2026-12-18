@@ -105,46 +105,82 @@ export function buildBesshi6_2Data(
   // 동거주택공제 결과가 없으면 서식 미출력
   if (!detail) return null;
 
-  // 동거주택 해당 상속인 필터
-  const cohabitHeirs = (heirs ?? []).filter((h) => h.isCohabitant === true);
-
-  // ⑤⑧ 동거주택지분·요건충족지분 — 단일 상속인이면 지분 1, 복수는 heirAllocations 미소비(공란)
-  const heirRows: Besshi6_2HeirRow[] = cohabitHeirs.map((h) => {
-    const cy = detail.cohabitYears;
-    return {
-      name: h.name?.trim() || "(이름 미입력)",
-      residentNumber: h.residentNumber,
-      cohabitShare: cohabitHeirs.length === 1 ? 1 : undefined,
-      meetsCohabitYears: cy ? cy.meetsRequirement : undefined,
-      qualifiedShare: cohabitHeirs.length === 1 ? 1 : undefined,
-    };
-  });
+  // 상속인별 행 — 엔진의 상속인별 판정(heirJudgments·동거주택 분배액)이 있으면 그것으로 만든다(단일 진실).
+  //   ⑤ 동거주택지분 = 분배액 ÷ 분배액 합계 · ⑥ 10년 이상 동거 · ⑧ 요건충족 지분 = 요건 충족이면 ⑤, 아니면 0.
+  //   ⑨ = 요건 충족 분배액 합 ÷ 분배액 합계 — 행을 더하지 않고 엔진 분자·분모로 한 번에 구한다(부동소수 누적 회피).
+  const judgments = detail.heirJudgments;
+  const allocationTotal = detail.allocationTotal;
+  const heirOf = (id: string) => (heirs ?? []).find((h) => h.id === id);
+  // ⑥ 10년 이상 동거 — 공제 대상 관계(§23의2①1호 괄호)가 아니면 「아니오」(동거기간과 무관하게 요건 미충족)
+  const meetsYearsOf = (j: NonNullable<typeof judgments>[number]) =>
+    !j.relationEligible
+      ? false
+      : j.cohabitYears
+        ? j.cohabitYears.meetsRequirement
+        : j.declaredCohabitant;
+  let heirRows: Besshi6_2HeirRow[];
+  let totalQualifiedShare: number;
+  let cohabitPeriod: string | undefined;
+  let applicant: Heir | undefined;
+  if (judgments && allocationTotal !== undefined && allocationTotal > 0) {
+    heirRows = judgments.map((j) => {
+      const h = heirOf(j.heirId);
+      const share = j.allocationAmount / allocationTotal;
+      return {
+        name: j.heirName?.trim() || h?.name?.trim() || "(이름 미입력)",
+        residentNumber: h?.residentNumber,
+        cohabitShare: share,
+        meetsCohabitYears: meetsYearsOf(j),
+        qualifiedShare: j.qualified ? share : 0,
+      };
+    });
+    totalQualifiedShare = (detail.qualifiedAllocationTotal ?? 0) / allocationTotal;
+    // ① 동거기간은 주택 단위 칸 — 요건 충족 상속인 중 동거연수가 있는 사람이 1명일 때만 채운다(2명 이상=수기)
+    const withYears = judgments.filter((j) => j.qualified && j.cohabitYears);
+    cohabitPeriod =
+      withYears.length === 1 ? `${withYears[0].cohabitYears!.effectiveYears}년 이상` : undefined;
+    // 신청인 — 첫 번째 요건 충족 상속인
+    const firstQualified = judgments.find((j) => j.qualified);
+    applicant = firstQualified ? heirOf(firstQualified.heirId) : undefined;
+  } else {
+    // 옛 결과·직접 입력 모드 — 동거 선언 상속인 행(지분은 1인이면 1, 복수는 공란)
+    const judgmentOf = (id: string) => judgments?.find((j) => j.heirId === id);
+    // 엔진이 관계 비대상으로 판정한 동거 선언(예: 세대생략을 끈 뒤 남은 수유자 선언)은 §23의2 상속인이 아니다 —
+    //   행에서 뺀다(직접 입력 공제는 그대로라 ⑧ 0 · ⑫ 전액의 자기모순을 만들지 않는다)
+    const cohabitHeirs = (heirs ?? []).filter(
+      (h) => h.isCohabitant === true && judgmentOf(h.id)?.relationEligible !== false,
+    );
+    const yearsOf = (id: string) => judgmentOf(id)?.cohabitYears ?? detail.cohabitYears;
+    heirRows = cohabitHeirs.map((h) => {
+      const cy = yearsOf(h.id);
+      const j = judgmentOf(h.id);
+      const single = cohabitHeirs.length === 1 ? 1 : undefined;
+      return {
+        name: h.name?.trim() || "(이름 미입력)",
+        residentNumber: h.residentNumber,
+        cohabitShare: single,
+        // 직접 입력 결과는 엔진 상속인별 판정이 있다 — 요건 미충족이면 ⑥ 「아니오」·⑧ 0
+        meetsCohabitYears: j ? meetsYearsOf(j) : cy ? cy.meetsRequirement : undefined,
+        qualifiedShare: j && !j.qualified ? 0 : single,
+      };
+    });
+    totalQualifiedShare = heirRows.reduce((s, r) => s + (r.qualifiedShare ?? 0), 0);
+    const cy0 = cohabitHeirs.length === 1 ? yearsOf(cohabitHeirs[0].id) : detail.cohabitYears;
+    cohabitPeriod = cy0 ? `${cy0.effectiveYears}년 이상` : undefined;
+    applicant = cohabitHeirs[0];
+  }
 
   // 동거주택 상속인이 없는 경우 빈 행 1행
   if (heirRows.length === 0) {
     heirRows.push({ name: "(상속인 미입력)" });
   }
 
-  const totalQualifiedShare = heirRows.reduce(
-    (s, r) => s + (r.qualifiedShare ?? 0),
-    0,
-  );
-
-  // ⑩ 공제대상액 = ② base × §23의2 시기별 공제율(rawDeduction, 2020+ 100%·2016~ 80%·2009~ 40%).
-  // 엔진 단일진실: rawDeduction = floor(base × rate), cappedDeduction = min(rawDeduction, cap).
-  // ⑨ 지분은 동거 단일상속인=1(복수는 undefined→⑩ 공란)이라 rawDeduction이 곧 ②×⑨×율.
+  // ⑩ 공제대상액 = ② base × ⑨ × §23의2 시기별 공제율 — 엔진 rawDeduction(= floor(공제요건을 충족하는
+  // 상속인의 지분 상당액) × 율) 그대로. cappedDeduction = min(rawDeduction, cap).
   // 종전 base×지분(율 미반영)은 rate<1(2009~2019 상속)에서 ⑫=min(⑩,⑪)과 자체모순 (M-12·M-13).
   const evaluatedValue = detail.base;
   const deductionBase =
     totalQualifiedShare > 0 ? detail.rawDeduction : undefined;
-
-  // ① 동거기간 표시 (cohabitYears.effectiveYears)
-  const cohabitPeriod = detail.cohabitYears
-    ? `${detail.cohabitYears.effectiveYears}년 이상`
-    : undefined;
-
-  // 신청인 — 1인 동거 상속인 우선, 없으면 공란
-  const applicant = cohabitHeirs[0];
 
   return {
     decedentName,

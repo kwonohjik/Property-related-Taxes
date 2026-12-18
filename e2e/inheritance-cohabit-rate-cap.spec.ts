@@ -9,6 +9,7 @@
  * UI 설계:  docs/02-design/features/inheritance-cohabit-deduction.ui.design.md
  */
 import { test, expect, type Page } from "@playwright/test";
+import { allocateCohabitHouseToHeir } from "./_helpers/cohabit-allocation";
 import {
   fillDateAndVerify,
   nextSteps,
@@ -41,6 +42,8 @@ async function calcWithCohabitHouse(page: Page, year: string) {
   // role=switch (getByText는 §23의2 법령 배지 클릭→모달). 이후 자산 "주택 편집" 모달 닫기.
   await page.getByRole("switch", { name: /동거주택 공제 대상/ }).click();
   const assetDialog = page.getByRole("dialog");
+  // §23의2 공제는 요건 충족 상속인의 지분 상당액 — 동거 자녀에게 전액 분배(없으면 ⑧ 차단)
+  await allocateCohabitHouseToHeir(assetDialog, 0, "800,000,000");
   await assetDialog.getByRole("button", { name: "닫기" }).click();
   await expect(assetDialog).toBeHidden();
 
