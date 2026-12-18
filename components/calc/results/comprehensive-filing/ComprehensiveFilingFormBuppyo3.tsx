@@ -15,6 +15,7 @@
  */
 
 import type { ComprehensiveTaxResult } from "@/lib/tax-engine/types/comprehensive.types";
+import { FilingNotesFrame } from "@/components/calc/results/shared/FilingAnnotationList";
 import {
   BESSHI_ROW,
   BESSHI_ROW_TOTAL,
@@ -304,9 +305,12 @@ export function ComprehensiveFilingFormBuppyo3({ result }: Props) {
           </tbody>
         </table>
       </div>
-      <p className="mt-1 text-micro text-gray-600 dark:text-gray-400">
+      {/* 서식 밖 설명 — 「신고서 항목 주석」(2026-12-18 · 신고서 양식은 항목명·금액만). 인쇄 쪽 나눔을 지키려 서식 페이지 끝에 둔다 */}
+      <FilingNotesFrame testId="comp-b3-filing-annotations">
+      <p className="text-micro">
         ※ ⑨ 괄호 산식: 서식 원문에는 「(⑤ × ⑥ / ⑦)」로 인쇄되어 있으나, 칸 번호상 「⑥ 해당연도 재산세액에 ⑦ 과세표준 표준세율 재산세액을 곱하고 ⑧ 총표준세율 재산세액으로 나눈 금액」을 뜻하는 것으로 보아 「(⑥ × ⑦ / ⑧)」로 적었습니다(서식 오기 여부 확인 필요).
       </p>
+      </FilingNotesFrame>
     </div>
   );
 }
