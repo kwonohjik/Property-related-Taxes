@@ -14,6 +14,9 @@ import type { FormState } from "@/components/calc/acquisition/shared";
 import { isFixedDeductionReductionVisible } from "@/components/calc/acquisition/shared";
 import { agriFieldFlags } from "@/lib/calc/acquisition-agri-fields";
 import { seominFieldFlags } from "@/lib/calc/acquisition-seomin-fields";
+import { calamityFlags } from "@/lib/calc/acquisition-veteran-calamity-fields";
+import { veteranLoanFlags } from "@/lib/calc/acquisition-veteran-calamity-fields";
+import { BEREAVED_RELATIONS } from "@/lib/calc/acquisition-veteran-calamity-fields";
 import { SELF_CULTIVATION_LAND_KIND_LABEL } from "@/lib/tax-engine/acquisition-self-cultivation-reduction";
 import {
   TEMPORARY_TWO_HOUSE_REGION_MESSAGE,
@@ -104,6 +107,12 @@ export function validateAcquisitionCrossFields(
   // ── step 5 (감면) — 서민주택(지특법 §33②): 1가구 1주택·매각일·전용면적 미입력을 명시 차단(면적·가액 범위 밖은 엔진 불성립 + 사유 — Q-5) ──
   if (step === 5) {
     const msg = validateSeomin(form);
+    if (msg) return msg;
+  }
+
+  // ── step 5 (감면) — 국가유공자 대부금(§29①)·천재지변 피해(§92): 엔진이 「…입력 필요」로 불성립 처리하는 미입력을 명시 차단(범위 밖 값은 엔진 불성립 + 사유 — D-10) ──
+  if (step === 5) {
+    const msg = validateVeteranLoan(form) ?? validateCalamity(form);
     if (msg) return msg;
   }
 
@@ -297,6 +306,41 @@ function validateSeomin(form: FormState): string | null {
   if (!form.seominHousehold) return `${head} — 1가구 1주택 여부(취득일 현재 1주택 / 60일 이내 종전 주택 매각 / 그 밖)를 선택하세요 (지방세특례제한법 시행령 §15③).`;
   if (f.priorSaleDate && !form.seominPriorSaleDate.trim()) return `${head} — 종전 주택 매각일을 입력하세요 (취득일부터 60일 이내 매각).`;
   if (!(parseFloat(form.areaSqm) > 0)) return `${head} — 전용면적(㎡)을 입력하세요 (1단계 물건 상세 — 단독주택은 연면적, 40㎡ 이하 요건 판정).`;
+  return null;
+}
+
+/**
+ * 국가유공자 대부금(§29①) 필수 입력 — ⑤(Step5VeteranLoan)·④(`veteranCalamityReductionBody`)와 같은 칸 술어(`veteranLoanFlags`).
+ * 엔진 `assessVeteranLoanReduction`이 불성립 처리하는 미입력(전용면적·수령일·2호 대부금)과 1:1. 기간 밖 수령일·일몰은 막지 않는다(엔진 사유).
+ */
+function validateVeteranLoan(form: FormState): string | null {
+  const f = veteranLoanFlags(form);
+  if (!f.on) return null;
+  const head = "국가유공자 대부금 감면(지방세특례제한법 §29①)";
+  if (form.propertyType === "housing" && f.clause === undefined) return `${head} — 전용면적(㎡)을 입력하세요 (1단계 물건 상세 — 전용 85㎡ 이하 여부로 1호·2호 판정).`;
+  if (!form.veteranLoanReceiptDate.trim()) return `${head} — 대부금 수령일을 입력하세요.`;
+  if (f.loanAmount && !(parseAmount(form.veteranLoanAmount) > 0)) return `${head} — 대부금(원)을 입력하세요 (전용 85㎡ 이하 주택이 아니면 대부금 범위만 면제).`;
+  return null;
+}
+
+/**
+ * 천재지변 등 피해(§92①⑤) 필수 입력 — ⑤(Step5Calamity)·④와 같은 칸 술어(`calamityFlags`).
+ * 엔진 `assessCalamityReduction`의 「…입력해야 합니다」 사유와 1:1. 기간 밖·연면적 감소·건축물분 초과·관계 「그 밖」은 막지 않는다(엔진 불성립 + 사유).
+ */
+function validateCalamity(form: FormState): string | null {
+  const f = calamityFlags(form);
+  if (!f.on) return null;
+  const head = "천재지변 피해 감면(지방세특례제한법 §92)";
+  if (f.lossDate && !form.calamityLossDate.trim()) return `${head} — 멸실일 또는 파손일을 입력하세요 (그날부터 2년 이내 복구·대체취득).`;
+  if (f.floorAreas) {
+    if (!(parseFloat(form.calamityOldFloorArea) > 0)) return `${head} — 종전 건축물 연면적(㎡)을 입력하세요.`;
+    if (!(parseFloat(form.calamityNewFloorArea) > 0)) return `${head} — 새로 취득한 건축물 연면적(㎡)을 입력하세요.`;
+  }
+  if (f.buildingValue && !form.calamityBuildingValue.trim()) return `${head} — 과세표준 중 건축물분(원)을 입력하세요 (토지가 없으면 과세표준 전액 — 토지는 면제 대상이 아닙니다).`;
+  if (f.bereaved) {
+    if (!(BEREAVED_RELATIONS as readonly string[]).includes(form.calamityBereavedRelation)) return `${head} — 사망자와 상속인의 관계(부모·배우자·자녀·그 밖)를 선택하세요 (§92⑤).`;
+    if (!form.calamityDeathConfirmed) return `${head} — 특별재난지역 선포와 관련된 재난으로 사망한 사람 소유 부동산을 상속으로 취득하는지 확인하세요 (§92⑤).`;
+  }
   return null;
 }
 

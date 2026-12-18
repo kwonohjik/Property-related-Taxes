@@ -18,6 +18,7 @@ import { replacementReductionBody } from "@/lib/calc/acquisition-tax-api-replace
 import { urbanRedevReductionBody } from "@/lib/calc/acquisition-tax-api-urban-redev";
 import { agriReductionBody } from "@/lib/calc/acquisition-tax-api-agri";
 import { seominHouseReductionBody } from "@/lib/calc/acquisition-tax-api-seomin";
+import { veteranCalamityReductionBody } from "@/lib/calc/acquisition-tax-api-veteran-calamity";
 // 법률 제17473호 부칙 제6조 입력 게이트 leaf — ⑤와 같은 술어
 import { effectiveSaleContractDate } from "@/lib/calc/acquisition-sale-contract-transition";
 import { isPre17473ContractDate } from "@/lib/calc/acquisition-sale-contract-transition";
@@ -579,6 +580,8 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
   // ─── 자경농지(§6①)·농업용 시설(§6②)·귀농인(§6④)·서민주택(§33②) — 취득 시기·전용면적이 채워진 뒤 · 카드가 보이는 경우만(⑤·⑧과 같은 술어) ───
   Object.assign(body, agriReductionBody(form, body));
   Object.assign(body, seominHouseReductionBody(form, body));
+  // ─── 국가유공자 대부금(§29①)·천재지변 피해(§92①⑤) — 취득 시기가 채워진 뒤 · 카드가 보이는 경우만(⑤·⑧과 같은 술어) ───
+  Object.assign(body, veteranCalamityReductionBody(form, body));
 
   // ─── 간주취득 ───
   const isDeemedMajor = form.acquisitionCause === "deemed_major_shareholder";
