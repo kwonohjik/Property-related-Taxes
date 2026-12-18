@@ -6,6 +6,7 @@
  */
 import { Fragment } from "react";
 import { type R, C, s, fmt, fmtRate, num, str, bool } from "./ResultPdfPrimitives";
+import { PdfNoteSection } from "./ResultPdfNoteSection";
 import { donorBuiltPenaltyView, resultDonorBuiltEchoes } from "@/lib/tax-engine/transfer-tax-carryover-donor-display";
 import { carryoverPurchasedPartLine } from "@/lib/tax-engine/transfer-tax-carryover-purchased-part-display";
 import type { PurchasedPartEchoEntry } from "@/lib/tax-engine/result-purchased-part-echoes";
@@ -21,11 +22,9 @@ import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
 import { sumFilingStageGains } from "@/components/calc/results/transfer/DetailedStatementRhPartialFormulas";
 import { filingTaxableGainOf } from "@/components/calc/results/transfer/DetailedStatementRhPartialFormulas";
 import { filingNontaxableIncomeOf } from "@/components/calc/results/transfer/DetailedStatementRhPartialFormulas";
-import { aggregateNontaxableIncomeLabel } from "@/components/calc/results/transfer/DetailedStatementRhPartialFormulas";
 import type { PerPropertyBreakdown } from "@/lib/tax-engine/types/transfer-aggregate.types";
 import { isGbPartCard } from "@/components/calc/results/transfer/gb-part-card";
 import { multiFormPropertyIdOf } from "@/components/calc/results/transfer/multi-result-groups";
-import { nontaxableIncomeLabel } from "@/lib/tax-engine/transfer-tax/rental-housing-exception/display-labels";
 import {
   splitAcqBasisFormula,
   splitAcqBasisView,
@@ -63,7 +62,7 @@ import { buildRelatedPartyWarnings } from "@/lib/tax-engine/related-party-price-
 
 // ─── 세금 유형별 상세 섹션 ────────────────────────────────────────
 
-export function TransferSection({ r, selectedSectionIds, phdApartment, headRows, codeRows }: { r: R; selectedSectionIds?: string[]; phdApartment?: boolean; headRows?: { label: string; value: string; note?: string }[]; codeRows?: { label: string; value: string; note?: string }[] }) {
+export function TransferSection({ r, selectedSectionIds, phdApartment, headRows, codeRows, filingNotes = [] }: { r: R; selectedSectionIds?: string[]; phdApartment?: boolean; headRows?: { label: string; value: string }[]; codeRows?: { label: string; value: string }[]; filingNotes?: string[] }) {
   if (bool(r.isExempt)) return null;
   // calculation 대표 노드 — 선택 필터(POST) 적용 시 미포함이면 null (계산 내역, 검토 U1)
   if (selectedSectionIds !== undefined && !selectedSectionIds.includes("calculation")) return null;
@@ -163,29 +162,31 @@ export function TransferSection({ r, selectedSectionIds, phdApartment, headRows,
         (w) => !w.startsWith("[") || (w.startsWith("[양도측]") && relatedPartyEcho.sale?.applied) || (w.startsWith("[취득측]") && relatedPartyEcho.purchase?.applied),
       )
     : [];
+  /*
+   * 「계산 상세 주석」 — 신고서 양식에는 항목명·금액만 둔다(2026-12-18 사용자 요청). 종전에 신고서 표 안에 섞여 있던 ※ 줄을 여기 모은다:
+   * 화면 신고서 칸 주석(`filingNotes` — 뷰가 `buildFilingNotePdfLines`로 만든다) · 특수관계인 가격 조정(칸 주석에 같은 산식이 있으면 생략) ·
+   * 증여자·본인 신축 가산세 산식·고지 · 이월과세 매입분 줄.
+   */
+  const label = (l: string | undefined, line: string, always = true) => (l && always ? `[${l}] ${line}` : line);
+  const noteLines = [
+    ...filingNotes,
+    ...relatedPartyViews
+      .filter((v) => !(v.applied && v.formula && filingNotes.some((n) => n.includes(v.formula!))))
+      .map((v) => (v.applied && v.formula ? `${v.formula} — ${v.law}` : `${v.title}: ${v.statusLine}`)),
+    ...relatedPartyNotices,
+    ...donorViews.flatMap(({ label: l, view }) => [...view.formulaLines, view.notice].map((line) => label(l, line))),
+    ...purchasedPartLines.map(({ label: l, line }) => label(l, line, purchasedPartLines.length > 1)),
+    ...selfViews.flatMap(({ label: l, view }) => [...view.formulaLines, view.notice].map((line) => label(l, line))),
+  ];
   return (
     <>
       <Text style={s.sectionTitle}>신고서 양식</Text>
-      <TransferSplitSection r={r} phdApartment={phdApartment} />
       <View style={s.table}>
         {num(r.transferPrice) !== undefined && (<View style={s.row}><Text style={s.lbl}>양도가액</Text><Text style={s.val}>{fmt(r.transferPrice)}</Text></View>)}
         {num(r.acquisitionPrice) !== undefined && (<View style={s.row}><Text style={s.lbl}>취득가액</Text><Text style={s.val}>{fmt(r.acquisitionPrice)}</Text></View>)}
-        {/* 특수관계인 가격 조정(소득세법 §96③ · 영 §163⑩) — 위 두 칸은 조정 후 값이다. 화면 카드·신고서 주석과 같은 문구 정본(`relatedPartyPriceViews`).
-            적용 산식은 아래 신고서 머리 행 주석(`headRows`)에 이미 실려 있으면 다시 쓰지 않는다. 미적용(모름 포함)은 PDF에 warnings 가 없어 여기서 밝힌다. */}
-        {relatedPartyViews.filter((v) => !(v.applied && v.formula && headRows?.some((h) => h.note?.includes(v.formula!)))).map((v) => (
-          <View key={`rp-${v.side}`} style={s.row}>
-            <Text style={s.lblSub}>{v.applied && v.formula ? `※ ${v.formula} — ${v.law}` : `※ ${v.title}: ${v.statusLine}`}</Text>
-          </View>
-        ))}
-        {relatedPartyNotices.map((w, i) => (
-          <View key={`rp-notice-${i}`} style={s.row}><Text style={s.lblSub}>※ {w}</Text></View>
-        ))}
-        {/* 화면 신고서 표와 같은 값·주석(`buildFilingHeadPdfRows`) */}
+        {/* 화면 신고서 표와 같은 값(`buildFilingHeadPdfRows`) — 주석은 아래 「계산 상세 주석」 */}
         {headRows?.map((row, i) => (
-          <Fragment key={`head${i}`}>
-            <View style={s.row}><Text style={s.lbl}>{row.label}</Text><Text style={s.val}>{row.value}</Text></View>
-            {row.note && <Text style={{ fontSize: 7, color: C.muted, paddingLeft: 8, marginBottom: 2 }}>※ {row.note}</Text>}
-          </Fragment>
+          <View key={`head${i}`} style={s.row}><Text style={s.lbl}>{row.label}</Text><Text style={s.val}>{row.value}</Text></View>
         ))}
         <View style={s.row}><Text style={s.lbl}>전체 양도차익</Text><Text style={s.val}>{fmt(grossGain)}</Text></View>
         {taxableGain !== grossGain && (<View style={s.row}><Text style={s.lblSub}>과세대상 양도차익</Text><Text style={s.val}>{fmt(taxableGain)}</Text></View>)}
@@ -194,7 +195,7 @@ export function TransferSection({ r, selectedSectionIds, phdApartment, headRows,
         <View style={s.row}><Text style={s.lbl}>양도소득금액</Text><Text style={s.val}>{fmt(incomeAmountShown)}</Text></View>
         {showLossOffset && (<View style={s.row}><Text style={s.lbl}>통산 후 양도소득금액</Text><Text style={s.val}>{fmt((aggIncomeAfterOffset ?? 0) + nontaxableIncome)}</Text></View>)}
         {showLossOffset && aggUnusedLoss > 0 && (<View style={s.row}><Text style={s.lblSub}>소멸 차손 (이월 불인정)</Text><Text style={s.val}>- {fmt(aggUnusedLoss)}</Text></View>)}
-        {nontaxableIncome > 0 && (<View style={s.row}><Text style={s.lblSub}>{str(r.aggregateNontaxableIncomeLabel) ?? nontaxableIncomeLabel(rhDetail?.scenarioId)}</Text><Text style={s.val}>- {fmt(nontaxableIncome)}</Text></View>)}
+        {nontaxableIncome > 0 && (<View style={s.row}><Text style={s.lblSub}>비과세 양도소득금액</Text><Text style={s.val}>- {fmt(nontaxableIncome)}</Text></View>)}
         <View style={s.row}><Text style={s.lbl}>세액감면대상금액</Text><Text style={s.val}>{eligible19 > 0 ? fmt(eligible19) : "0"}</Text></View>
         <View style={s.row}><Text style={s.lbl}>소득금액 감면대상</Text><Text style={s.val}>{incomeDeduction > 0 ? fmt(incomeDeduction) : "0"}</Text></View>
         {codeLines("감면종류·감면율")}
@@ -207,29 +208,17 @@ export function TransferSection({ r, selectedSectionIds, phdApartment, headRows,
         {num(r.reductionAmount) !== undefined && (r.reductionAmount as number) > 0 && (<View style={s.row}><Text style={s.lbl}>{str(r.reductionType) ? `감면세액 (${str(r.reductionType)})` : "감면세액"}</Text><Text style={s.val}>- {fmt(r.reductionAmount)}</Text></View>)}
         <View style={s.rowBg}><Text style={s.lbl}>결정세액</Text><Text style={s.valAccent}>{fmt(determinedTax)}</Text></View>
         {penaltyTax > 0 && (<View style={s.row}><Text style={s.lbl}>가산세액</Text><Text style={s.val}>{fmt(penaltyTax)}</Text></View>)}
-        {/* 이월과세 × 증여자 신축·증축 §114조의2 — 가산세 근거·고지(화면과 같은 문장 정본). 입력이 없으면 아무것도 그리지 않는다. */}
-        {donorViews.map(({ label, view }, k) => (
-          <Fragment key={`dbv${k}`}>
-            {view.formulaLines.map((line, i) => (<View key={`db${k}-${i}`} style={s.row}><Text style={s.lblSub}>{label ? `[${label}] ${line}` : line}</Text></View>))}
-            <View style={s.row}><Text style={s.lblSub}>{label ? `[${label}] ${view.notice}` : view.notice}</Text></View>
-          </Fragment>
-        ))}
-        {purchasedPartLines.map(({ label, line }, k) => (<View key={`pp${k}`} style={s.row}><Text style={s.lblSub}>{purchasedPartLines.length > 1 ? `[${label}] ${line}` : line}</Text></View>))}
-        {selfViews.map(({ label, view }, k) => (
-          <Fragment key={`sbv${k}`}>
-            {view.formulaLines.map((line, i) => (<View key={`sb${k}-${i}`} style={s.row}><Text style={s.lblSub}>{label ? `[${label}] ${line}` : line}</Text></View>))}
-            <View style={s.row}><Text style={s.lblSub}>{label ? `[${label}] ${view.notice}` : view.notice}</Text></View>
-          </Fragment>
-        ))}
         <View style={s.rowBg}><Text style={s.lbl}>총결정세액</Text><Text style={s.valAccent}>{fmt(totalDeterminedTax)}</Text></View>
         {ruralSurtax > 0 && (<View style={s.row}><Text style={s.lbl}>농어촌특별세</Text><Text style={s.val}>{fmt(ruralSurtax)}</Text></View>)}
         {codeLines("소득세 감면세액")}
         {/* NH-38 — 농특세 미납분 납부지연가산세(소득세 가산세와 별도 줄) */}
         {ruralPenalty > 0 && (<View style={s.row}><Text style={s.lbl}>농어촌특별세 납부지연가산세</Text><Text style={s.val}>{fmt(ruralPenalty)}</Text></View>)}
-        {localPenalty > 0 && (<View style={s.row}><Text style={s.lbl}>지방소득세 가산세 (지방세기본법 §53~§55)</Text><Text style={s.val}>{fmt(localPenalty)}</Text></View>)}
-        {num(r.localIncomeTax) !== undefined && (<View style={s.rowLast}><Text style={s.lbl}>지방소득세 산출세액 (10%)</Text><Text style={s.val}>{fmt(r.localIncomeTax)}</Text></View>)}
+        {localPenalty > 0 && (<View style={s.row}><Text style={s.lbl}>지방소득세 가산세</Text><Text style={s.val}>{fmt(localPenalty)}</Text></View>)}
+        {num(r.localIncomeTax) !== undefined && (<View style={s.rowLast}><Text style={s.lbl}>지방소득세 산출세액</Text><Text style={s.val}>{fmt(r.localIncomeTax)}</Text></View>)}
       </View>
       {showLossOffset && <LossOffsetTable lossTable={aggLossTable} />}
+      <TransferSplitSection r={r} phdApartment={phdApartment} />
+      <PdfNoteSection lines={noteLines} />
     </>
   );
 }
@@ -545,6 +534,11 @@ export function TransferMultiSection({ r, selectedSectionIds, codeRows }: { r: R
     return v ? [{ label, view: v }] : [];
   });
 
+  // 「계산 상세 주석」 — 신고서 표 안의 ※ 줄(본인 신축 가산세 산식·고지 · 자산별 취득가액 산정 근거)을 모은다(2026-12-18 — 신고서 양식은 항목명·금액만)
+  const multiNoteLines = [
+    ...selfViews.flatMap(({ label: l, view }) => [...view.formulaLines, view.notice].map((line) => (l ? `[${l}] ${line}` : line))),
+    ...props.flatMap((p, idx) => acqBasisNotesOf(p).map((n) => `[${str(p.propertyLabel) ?? `자산 ${idx + 1}`}] 취득가액 — ${n}`)),
+  ];
   return (
     <>
       <Text style={s.sectionTitle}>합산 신고서 양식</Text>
@@ -565,25 +559,19 @@ export function TransferMultiSection({ r, selectedSectionIds, codeRows }: { r: R
         {/* §155⑳ 부분과세 자산의 양도소득금액은 비과세 양도소득금액 차감 전이다(화면 합산 신고서·요약 카드와 같은 축) — 그 몫은 아래 행에서 뺀다. */}
         <View style={s.row}><Text style={s.lbl}>통산 후 양도소득금액</Text><Text style={s.val}>{fmt(totalIncomeAfterOffset + aggGains.nontaxableIncome)}</Text></View>
         {(num(r.unusedLoss) ?? 0) > 0 && (<View style={s.row}><Text style={s.lblSub}>소멸 차손 (이월 불인정)</Text><Text style={s.val}>- {fmt(r.unusedLoss)}</Text></View>)}
-        {aggGains.nontaxableIncome > 0 && (<View style={s.row}><Text style={s.lblSub}>{aggregateNontaxableIncomeLabel(props.map(stageOf))}</Text><Text style={s.val}>- {fmt(aggGains.nontaxableIncome)}</Text></View>)}
+        {aggGains.nontaxableIncome > 0 && (<View style={s.row}><Text style={s.lblSub}>비과세 양도소득금액</Text><Text style={s.val}>- {fmt(aggGains.nontaxableIncome)}</Text></View>)}
         <View style={s.row}><Text style={s.lbl}>세액감면대상금액</Text><Text style={s.val}>{aggReducibleIncome > 0 ? fmt(aggReducibleIncome) : "0"}</Text></View>
         <View style={s.row}><Text style={s.lbl}>소득금액 감면대상</Text><Text style={s.val}>{aggNew993Reducible > 0 ? fmt(aggNew993Reducible) : "0"}</Text></View>
         {codeLines("감면종류·감면율")}
         <View style={s.row}><Text style={s.lbl}>감면후 소득금액</Text><Text style={s.val}>{fmt(incomeAmountAfter)}</Text></View>
-        <View style={s.row}><Text style={s.lbl}>기본공제 (§103)</Text><Text style={s.val}>{(num(r.basicDeduction) ?? 0) > 0 ? `- ${fmt(r.basicDeduction)}` : "0"}</Text></View>
+        <View style={s.row}><Text style={s.lbl}>기본공제</Text><Text style={s.val}>{(num(r.basicDeduction) ?? 0) > 0 ? `- ${fmt(r.basicDeduction)}` : "0"}</Text></View>
         <View style={s.rowBg}><Text style={s.lbl}>과세표준</Text><Text style={s.valAccent}>{fmt(r.taxBase)}</Text></View>
         {codeLines("세율구분 코드")}
-        {comparedTax !== "none" && (<><View style={s.row}><Text style={s.lblSub}>방법 A — 전체 누진</Text><Text style={s.val}>{fmt(r.calculatedTaxByGeneral)}</Text></View><View style={s.row}><Text style={s.lblSub}>방법 B — 세율군별 (§104의2)</Text><Text style={s.val}>{fmt(r.calculatedTaxByGroups)}</Text></View></>)}
+        {comparedTax !== "none" && (<><View style={s.row}><Text style={s.lblSub}>방법 A — 전체 누진</Text><Text style={s.val}>{fmt(r.calculatedTaxByGeneral)}</Text></View><View style={s.row}><Text style={s.lblSub}>방법 B — 세율군별</Text><Text style={s.val}>{fmt(r.calculatedTaxByGroups)}</Text></View></>)}
         <View style={s.row}><Text style={s.lbl}>산출세액{comparedTax !== "none" ? ` (${comparedTax === "groups" ? "방법 B" : "방법 A"} 적용)` : ""}</Text><Text style={s.val}>{fmt(r.calculatedTax)}</Text></View>
         {(num(r.reductionAmount) ?? 0) > 0 && (<View style={s.row}><Text style={s.lbl}>감면세액 합계</Text><Text style={s.val}>- {fmt(r.reductionAmount)}</Text></View>)}
         <View style={s.rowBg}><Text style={s.lbl}>결정세액</Text><Text style={s.valAccent}>{fmt(determinedTax)}</Text></View>
         {penaltyTax > 0 && (<View style={s.row}><Text style={s.lbl}>가산세액</Text><Text style={s.val}>{fmt(penaltyTax)}</Text></View>)}
-        {selfViews.map(({ label, view }, k) => (
-          <Fragment key={`sbv${k}`}>
-            {view.formulaLines.map((line, i) => (<View key={`sb${k}-${i}`} style={s.row}><Text style={s.lblSub}>{label ? `[${label}] ${line}` : line}</Text></View>))}
-            <View style={s.row}><Text style={s.lblSub}>{label ? `[${label}] ${view.notice}` : view.notice}</Text></View>
-          </Fragment>
-        ))}
         <View style={s.rowBg}><Text style={s.lbl}>총결정세액</Text><Text style={s.valAccent}>{fmt(totalDeterminedTax)}</Text></View>
         {/* 예정신고 기납부세액 정산(소득세법 §111③) — 화면 합산 결과 카드와 같은 라벨·부호(pdf-transfer-02) */}
         {priorPaid > 0 && (<View style={s.row}><Text style={s.lbl}>기납부세액</Text><Text style={s.val}>- {fmt(priorPaid)}</Text></View>)}
@@ -594,8 +582,8 @@ export function TransferMultiSection({ r, selectedSectionIds, codeRows }: { r: R
         {codeLines("소득세 감면세액")}
         {/* NH-38·US-29 — 집계 totalTax에 들어가는 두 가산세(단건 표와 같은 라벨, pdf-transfer-06) */}
         {aggRuralPenalty > 0 && (<View style={s.row}><Text style={s.lbl}>농어촌특별세 납부지연가산세</Text><Text style={s.val}>{fmt(aggRuralPenalty)}</Text></View>)}
-        <View style={finalDue === undefined ? s.rowLast : s.row}><Text style={s.lbl}>지방소득세 산출세액 (10%)</Text><Text style={s.val}>{fmt(r.localIncomeTax)}</Text></View>
-        {aggLocalPenalty > 0 && (<View style={s.row}><Text style={s.lbl}>지방소득세 가산세 (지방세기본법 §53~§55)</Text><Text style={s.val}>{fmt(aggLocalPenalty)}</Text></View>)}
+        <View style={finalDue === undefined ? s.rowLast : s.row}><Text style={s.lbl}>지방소득세 산출세액</Text><Text style={s.val}>{fmt(r.localIncomeTax)}</Text></View>
+        {aggLocalPenalty > 0 && (<View style={s.row}><Text style={s.lbl}>지방소득세 가산세</Text><Text style={s.val}>{fmt(aggLocalPenalty)}</Text></View>)}
         {priorPaidLocal > 0 && (<View style={s.row}><Text style={s.lbl}>지방세 기납부 세액</Text><Text style={s.val}>- {fmt(priorPaidLocal)}</Text></View>)}
         {priorPaidLocal > 0 && ((num(r.settlementLocalRefund) ?? 0) > 0
           ? (<View style={s.row}><Text style={s.lbl}>환급세액 (지방소득세)</Text><Text style={s.val}>{fmt(r.settlementLocalRefund)}</Text></View>)
@@ -629,14 +617,6 @@ export function TransferMultiSection({ r, selectedSectionIds, codeRows }: { r: R
               (p.publicExpropriationDetail as { partWise?: { eligibleIncome?: number } } | undefined)?.partWise?.eligibleIncome,
             );
             const propNew993Reducible = num(p.incomeDeductionReducible) ?? ((np?.isEligible && np.reducibleTransferIncome) ? np.reducibleTransferIncome : 0);
-            // 영 §163⑨ 단서 1호·2호 채택값 각주 — 화면 합산 신고서(`FilingFormTableAggregateHelpers` acqNotes)와 같은 leaf·문구(#11).
-            const propSplit = p.splitDetail as SplitGainResult | undefined;
-            const propAcqBasisNotes = propSplit
-              ? summarizeSplitGain(propSplit).parts.flatMap((part) => {
-                  const basis = splitAcqBasisView(part);
-                  return basis && !part.swapApplied ? [`${splitAcqBasisFormula(basis)} (${basis.legalBasis})`] : [];
-                })
-              : [];
             // 자산별 농특세 = 그 자산 엔진의 소득금액차감 감면 detail 합(§99의3·§99·§98의8·하이브리드 — 화면 신고서 표와 같은 헬퍼). 종전에는 `new993Detail`만 읽어 §99 등이 빠졌다.
             const propRuralSurtax = incomeDeductionRuralSurtax(p as unknown as TransferTaxResult);
             // 일반건물 분할 파트 판정 — 결과에는 폼 자산이 없어 자산별 상세(`generalBuildingDetailsByAsset`)의 부모 id 키로 일반건물 자산임을 알린다(`MultiGbAssetGroup`과 같은 키).
@@ -655,7 +635,6 @@ export function TransferMultiSection({ r, selectedSectionIds, codeRows }: { r: R
                   <View style={s.table}>
                     {num(p.transferPrice) !== undefined && (<View style={s.row}><Text style={s.lbl}>양도가액</Text><Text style={s.val}>{fmt(p.transferPrice)}</Text></View>)}
                     {num(p.acquisitionPrice) !== undefined && (<View style={s.row}><Text style={s.lbl}>취득가액</Text><Text style={s.val}>{fmt(p.acquisitionPrice)}</Text></View>)}
-                    {propAcqBasisNotes.map((note, ni) => (<Text key={ni} style={{ fontSize: 7, color: C.muted, paddingLeft: 8, marginBottom: 2 }}>※ {note}</Text>))}
                     {/* 필요경비 — 엔진 자산별 표시 echo(`PerPropertyBreakdown.necessaryExpense`, 양도가액 − 취득가액 − 양도차익과 같은 축).
                         종전엔 빠져 이 표가 「양도가액 − 취득가액 ≠ 양도차익」이었다(2026-10-11 #9). */}
                     {num(p.necessaryExpense) !== undefined && (<View style={s.row}><Text style={s.lbl}>필요경비</Text><Text style={s.val}>{fmt(p.necessaryExpense)}</Text></View>)}
@@ -663,9 +642,9 @@ export function TransferMultiSection({ r, selectedSectionIds, codeRows }: { r: R
                     {propTaxableGain !== propTransferGain && (<View style={s.row}><Text style={s.lblSub}>과세대상 양도차익</Text><Text style={s.val}>{fmt(propTaxableGain)}</Text></View>)}
                     {(num(p.longTermHoldingDeduction) ?? 0) > 0 && (<View style={s.row}><Text style={s.lbl}>장기보유특별공제</Text><Text style={s.val}>- {fmt(p.longTermHoldingDeduction)}</Text></View>)}
                     <View style={s.row}><Text style={s.lbl}>양도소득금액</Text><Text style={s.val}>{fmt(propIncome + propNontaxableIncome)}</Text></View>
-                    {(num(p.lossOffsetFromSameGroup) ?? 0) > 0 && (<View style={s.row}><Text style={s.lblSub}>차손 통산 (동일그룹, §102②)</Text><Text style={s.val}>- {fmt(p.lossOffsetFromSameGroup)}</Text></View>)}
-                    {(num(p.lossOffsetFromOtherGroup) ?? 0) > 0 && (<View style={s.row}><Text style={s.lblSub}>차손 통산 (타군안분, 시행령 §167의2)</Text><Text style={s.val}>- {fmt(p.lossOffsetFromOtherGroup)}</Text></View>)}
-                    {propNontaxableIncome > 0 && (<View style={s.row}><Text style={s.lblSub}>{nontaxableIncomeLabel(str(p.rentalHousingScenarioId))}</Text><Text style={s.val}>- {fmt(propNontaxableIncome)}</Text></View>)}
+                    {(num(p.lossOffsetFromSameGroup) ?? 0) > 0 && (<View style={s.row}><Text style={s.lblSub}>차손 통산 (동일그룹)</Text><Text style={s.val}>- {fmt(p.lossOffsetFromSameGroup)}</Text></View>)}
+                    {(num(p.lossOffsetFromOtherGroup) ?? 0) > 0 && (<View style={s.row}><Text style={s.lblSub}>차손 통산 (타군안분)</Text><Text style={s.val}>- {fmt(p.lossOffsetFromOtherGroup)}</Text></View>)}
+                    {propNontaxableIncome > 0 && (<View style={s.row}><Text style={s.lblSub}>비과세 양도소득금액</Text><Text style={s.val}>- {fmt(propNontaxableIncome)}</Text></View>)}
                     <View style={s.row}><Text style={s.lbl}>세액감면대상금액</Text><Text style={s.val}>{propReducibleIncome > 0 ? fmt(propReducibleIncome) : "0"}</Text></View>
                     <View style={s.row}><Text style={s.lbl}>소득금액 감면대상</Text><Text style={s.val}>{propNew993Reducible > 0 ? fmt(propNew993Reducible) : "0"}</Text></View>
                     <View style={s.row}><Text style={s.lbl}>감면후 소득금액</Text><Text style={s.val}>{fmt(propIncomeAfter)}</Text></View>
@@ -682,8 +661,20 @@ export function TransferMultiSection({ r, selectedSectionIds, codeRows }: { r: R
           })}
         </>
       )}
+      <PdfNoteSection lines={multiNoteLines} />
     </>
   );
+}
+
+/** 영 §163⑨ 단서 1호·2호 채택값 주석 — 화면 합산 신고서(`FilingFormTableAggregateHelpers` acqNotes)와 같은 leaf·문구(#11). */
+function acqBasisNotesOf(p: R): string[] {
+  const split = p.splitDetail as SplitGainResult | undefined;
+  return split
+    ? summarizeSplitGain(split).parts.flatMap((part) => {
+        const basis = splitAcqBasisView(part);
+        return basis && !part.swapApplied ? [`${splitAcqBasisFormula(basis)} (${basis.legalBasis})`] : [];
+      })
+    : [];
 }
 
 /**

@@ -205,7 +205,7 @@ describe("양도 다건 — 경정청구·§111③ 기납부 정산·가산세 2
     }] } as never, rates);
     expect(agg.localIncomePenalty, "전제: 지방소득세 가산세").toBeGreaterThan(0);
     const t = pdf("transfer_multi", agg, ["form-table"]);
-    expect(after(t, "지방소득세 가산세 (지방세기본법 §53~§55)")).toBe(won(agg.localIncomePenalty!));
+    expect(after(t, "지방소득세 가산세")).toBe(won(agg.localIncomePenalty!));
     expect(hero(t)).toEqual(["납부할 세액", won(agg.totalTax)]);
   });
 });

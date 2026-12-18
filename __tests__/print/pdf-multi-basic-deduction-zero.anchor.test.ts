@@ -32,7 +32,7 @@ const land = (id: string, transferPrice: number, acquisitionPrice: number) =>
   ({ ...baseTransferInput({ isOneHousehold: false, householdHousingCount: 0, propertyType: "land", transferPrice, acquisitionPrice, acquisitionDate: new Date("2015-01-01"), transferDate: new Date("2023-05-01") }), propertyId: id, propertyLabel: id });
 const agg = (...properties: object[]) => calculateTransferTaxAggregate({ taxYear: 2023, annualBasicDeductionUsed: 0, properties } as never, makeMockRates()) as unknown as L;
 const pdf = (a: L) => collect(TransferMultiSection({ r: a }));
-const LABEL = "기본공제 (§103)";
+const LABEL = "기본공제"; // 신고서 항목명에서 조문 괄호를 뺐다(2026-12-18 Q-2)
 
 describe("다건 PDF 기본공제 행 — 0 표기", () => {
   it("BD-1 양도차손만 있어 기본공제 0이면 «0» (- 0 아님)", () => {
