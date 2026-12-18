@@ -10,7 +10,8 @@
  * 남은 초과액 세액에 다른 감면 1건을 건다(순차 적용 · `acquisition-reduction-stack.ts`). §73 불성립·환매권(전액 면제)은 종전 그대로다.
  * 선택 뒤 감면받은 취득세의 부가세(지방교육세 감면·감면분 농특세·6호 농특세 재산정)까지 계산한다.
  */
-import { ACQUISITION, ACQUISITION_CONST, ACQUISITION_RENTAL, ACQUISITION_REPLACEMENT } from "./legal-codes";
+import { ACQUISITION, ACQUISITION_AGRI, ACQUISITION_CONST, ACQUISITION_RENTAL, ACQUISITION_REPLACEMENT } from "./legal-codes";
+import { ACQUISITION_REDUCTION_NAMES } from "./acquisition-reduction-names";
 import { ACQUISITION_URBAN_REDEV } from "./legal-codes";
 import { calcFirstHomeReductionAmount } from "./acquisition-first-home-era";
 import { collectFixedDeductionCandidates } from "./acquisition-fixed-deduction-reductions";
@@ -20,6 +21,10 @@ import type { AdditionalTaxResult } from "./acquisition-tax-rate";
 import type { assessSelfCultivationReduction } from "./acquisition-self-cultivation-reduction";
 import type { ExtendedSurchargeDecision } from "./acquisition-surcharge";
 import { assessPrivateRentalReduction } from "./acquisition-private-rental-reduction";
+import { assessAgriFacilityReduction, assessReturnFarmerReduction } from "./acquisition-agri-reduction";
+import { assessSeominHouseReduction } from "./acquisition-seomin-reduction";
+import type { AgriReductionDetail } from "./types/acquisition-agri.types";
+import type { SeominHouseDetail } from "./types/acquisition-seomin.types";
 import { assessReplacementReduction } from "./acquisition-replacement-reduction";
 import type { ReplacementRecalc } from "./acquisition-replacement-reduction";
 import type { PrivateRentalDetail } from "./types/acquisition-rental.types";
@@ -67,6 +72,10 @@ export interface ReductionSelection {
   replacementDetail?: ReplacementDetail;
   /** 주거환경개선·재개발 판정 — 토글을 켠 경우만 */
   urbanRedevDetail?: UrbanRedevDetail;
+  /** 농업용 시설(§6②)·귀농인(§6④)·서민주택(§33②) 판정 — 토글을 켠 경우만 */
+  agriFacilityDetail?: AgriReductionDetail;
+  returnFarmerDetail?: AgriReductionDetail;
+  seominHouseDetail?: SeominHouseDetail;
   /** 먼저 적용한 감면(§73 · 종전 §74)과 함께 적용된 다른 감면(§180 단서) — 있으면 위 `reductionAmount`·`reductionSurtax`는 합계 */
   stacked?: StackedSelection;
 }
@@ -116,7 +125,10 @@ type SelfCultivResult = ReturnType<typeof assessSelfCultivationReduction>;
 function collectOtherCandidates(
   args: SelectArgs,
   ctx: { acquisitionTax: number; baseRateTax: number; selfCultivResult: SelfCultivResult; urbanRedevDetail?: UrbanRedevDetail },
-): { candidates: ReductionCandidate[]; warnings: string[]; privateRentalDetail?: PrivateRentalDetail } {
+): {
+  candidates: ReductionCandidate[]; warnings: string[]; privateRentalDetail?: PrivateRentalDetail;
+  agriFacilityDetail?: AgriReductionDetail; returnFarmerDetail?: AgriReductionDetail; seominHouseDetail?: SeominHouseDetail;
+} {
   const { input, effectiveInput, taxBase, firstHomeInfo } = args;
   const { acquisitionTax, baseRateTax, selfCultivResult } = ctx;
   const warnings: string[] = [];
@@ -209,7 +221,66 @@ function collectOtherCandidates(
   // 후보 6: 주거환경개선·재개발(지특법 §74④⑤) — 판정은 호출부가 맞는 산출세액으로 해 넘긴다(고지는 호출부가 한 번만 싣는다)
   if (ctx.urbanRedevDetail?.isEligible) reductionCandidates.push(toUrbanRedevCandidate(ctx.urbanRedevDetail));
 
-  return { candidates: reductionCandidates, warnings, privateRentalDetail };
+  // 후보 7~9: 농업용 시설(§6②) · 귀농인(§6④) · 서민주택(§33②) — 동액이면 기존 감면(§6①·생애최초)이 표시되도록 후보 맨 앞에 둔다(`>=`는 나중 후보가 이긴다 · Q-4)
+  const agri = collectAgriSeominCandidates(args, ctx.acquisitionTax);
+  warnings.push(...agri.warnings);
+  for (const n of agri.candidates) {
+    const same = reductionCandidates.find((c) => c.amount === n.amount && (c.type === "first_home" || c.type === "self_cultivation"));
+    if (same) {
+      warnings.push(`${ACQUISITION_REDUCTION_NAMES[n.type]} 감면도 요건을 충족해 감면세액이 ${ACQUISITION_REDUCTION_NAMES[same.type]} 감면과 같습니다(${n.amount.toLocaleString("ko-KR")}원) — 지방세특례제한법 §180에 따라 1건만 적용하므로 ${ACQUISITION_REDUCTION_NAMES[same.type]} 감면을 표시했습니다. 두 감면의 사후관리(추징) 요건은 다릅니다.`);
+    }
+  }
+  reductionCandidates.unshift(...agri.candidates);
+
+  return {
+    candidates: reductionCandidates, warnings, privateRentalDetail,
+    agriFacilityDetail: agri.agriFacilityDetail, returnFarmerDetail: agri.returnFarmerDetail, seominHouseDetail: agri.seominHouseDetail,
+  };
+}
+
+/** §6②·§6④·§33② 후보 — 산출세액만 바꿔 두 번(전체·먼저 적용한 감면 뒤 남은 세액) 부를 수 있다 */
+function collectAgriSeominCandidates(args: SelectArgs, acquisitionTax: number): {
+  candidates: ReductionCandidate[]; warnings: string[];
+  agriFacilityDetail?: AgriReductionDetail; returnFarmerDetail?: AgriReductionDetail; seominHouseDetail?: SeominHouseDetail;
+} {
+  const { input, effectiveInput } = args;
+  const candidates: ReductionCandidate[] = [];
+  const warnings: string[] = [];
+  const common = { propertyType: effectiveInput.propertyType, acquisitionCause: effectiveInput.acquisitionCause, acquisitionDate: args.acquisitionDate, acquisitionTax };
+  let agriFacilityDetail: AgriReductionDetail | undefined;
+  let returnFarmerDetail: AgriReductionDetail | undefined;
+  let seominHouseDetail: SeominHouseDetail | undefined;
+  if (input.isAgriFacilityReduction) {
+    agriFacilityDetail = assessAgriFacilityReduction({ input, ...common });
+    warnings.push(...agriFacilityDetail.warnings, ...agriFacilityDetail.ineligibleReasons.map((r) => `농업용 시설 감면 불성립 — ${r}`));
+    if (agriFacilityDetail.isEligible) {
+      candidates.push({
+        amount: agriFacilityDetail.amount, type: "agri_facility", legalBasis: ACQUISITION_AGRI.SECTION_6_2, label: "농업용 시설 감면 (50%)",
+        formula: agriFacilityDetail.formula, reductionRate: agriFacilityDetail.reductionRate,
+      });
+    }
+  }
+  if (input.isReturnFarmerReduction) {
+    returnFarmerDetail = assessReturnFarmerReduction({ input, ...common });
+    warnings.push(...returnFarmerDetail.warnings, ...returnFarmerDetail.ineligibleReasons.map((r) => `귀농인 감면 불성립 — ${r}`));
+    if (returnFarmerDetail.isEligible) {
+      candidates.push({
+        amount: returnFarmerDetail.amount, type: "return_farmer", legalBasis: ACQUISITION_AGRI.SECTION_6_4, label: "귀농인 감면 (50%)",
+        formula: returnFarmerDetail.formula, reductionRate: returnFarmerDetail.reductionRate, eligibleAreaShare: returnFarmerDetail.eligibleAreaShare,
+      });
+    }
+  }
+  if (input.isSeominHouseReduction) {
+    seominHouseDetail = assessSeominHouseReduction({ input, ...common, taxBase: args.taxBase });
+    warnings.push(...seominHouseDetail.warnings, ...seominHouseDetail.ineligibleReasons.map((r) => `서민주택 면제 불성립 — ${r}`));
+    if (seominHouseDetail.isEligible) {
+      candidates.push({
+        amount: seominHouseDetail.amount, type: "seomin_house", legalBasis: ACQUISITION_AGRI.SECTION_33_2, label: "서민주택 면제",
+        formula: seominHouseDetail.formula, reductionRate: seominHouseDetail.reductionRate,
+      });
+    }
+  }
+  return { candidates, warnings, agriFacilityDetail, returnFarmerDetail, seominHouseDetail };
 }
 
 /** 주거환경개선·재개발 감면 후보 — 감면율이 하나면 감면율 경로, 면제분·과세분이 갈리면(종전 소유자) 판정이 구한 교육세·6호 감면 */
@@ -242,6 +313,17 @@ function toReplacementCandidate(d: ReplacementDetail): ReductionCandidate {
       isRepurchase: d.path === "repurchase",
     },
   };
+}
+
+/** 선택된 감면이 §6②·§6④·§33②면 그 판정의 근거 조문 */
+function agriLegalBasis(
+  type: AcquisitionReductionType | StackedReduction["type"] | undefined,
+  d: { agriFacilityDetail?: AgriReductionDetail; returnFarmerDetail?: AgriReductionDetail; seominHouseDetail?: SeominHouseDetail },
+): string[] {
+  if (type === "agri_facility") return d.agriFacilityDetail?.legalBasis ?? [];
+  if (type === "return_farmer") return d.returnFarmerDetail?.legalBasis ?? [];
+  if (type === "seomin_house") return d.seominHouseDetail?.legalBasis ?? [];
+  return [];
 }
 
 export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection {
@@ -352,6 +434,7 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
     warnings.push(...stacked.warnings);
     legalBasis.push(...stacked.legalBasis);
     if (stacked.stacked?.reduction.type === "private_rental" && others.privateRentalDetail) legalBasis.push(...others.privateRentalDetail.legalBasis);
+    legalBasis.push(...agriLegalBasis(stacked.stacked?.reduction.type, others));
     if (replacementDetail && primary.type === "replacement") legalBasis.push(...replacementDetail.legalBasis);
     if (urbanDetail && primary.type === "urban_redev") legalBasis.push(...urbanDetail.legalBasis);
     return {
@@ -365,6 +448,9 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
       privateRentalDetail: others.privateRentalDetail,
       replacementDetail,
       urbanRedevDetail: urbanDetail,
+      agriFacilityDetail: others.agriFacilityDetail,
+      returnFarmerDetail: others.returnFarmerDetail,
+      seominHouseDetail: others.seominHouseDetail,
       stacked: stacked.stacked,
     };
   }
@@ -406,6 +492,7 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
   if (reductionType === "private_rental" && privateRentalDetail) legalBasis.push(...privateRentalDetail.legalBasis);
   if (reductionType === "replacement" && replacementDetail) legalBasis.push(...replacementDetail.legalBasis);
   if (reductionType === "urban_redev" && urbanDetail) legalBasis.push(...urbanDetail.legalBasis);
+  legalBasis.push(...agriLegalBasis(reductionType, others));
   const totalTaxAfterReduction = Math.max(
     0,
     args.totalTax - reductionAmount - reductionSurtax.localEducationTaxReduction - reductionSurtax.ruralSpecialTaxReduction
@@ -413,5 +500,8 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
   );
 
 
-  return { reductionAmount, reductionType, bestReduction, reductionSurtax, totalTaxAfterReduction, warnings, legalBasis, privateRentalDetail, replacementDetail, urbanRedevDetail: urbanDetail };
+  return {
+    reductionAmount, reductionType, bestReduction, reductionSurtax, totalTaxAfterReduction, warnings, legalBasis, privateRentalDetail, replacementDetail, urbanRedevDetail: urbanDetail,
+    agriFacilityDetail: others.agriFacilityDetail, returnFarmerDetail: others.returnFarmerDetail, seominHouseDetail: others.seominHouseDetail,
+  };
 }

@@ -459,6 +459,21 @@ export const acquisitionTaxInputSchema = z.object({
   urbanRedevSuccessorPriorBase: z.number().nonnegative().optional(),
   urbanRedevOldScopeType: z.boolean().optional(),
 
+  // ─── 농업용 시설·귀농인·서민주택 감면 (지특법 §6②·§6④·§33② — 계획 acquisition-agri-seomin-6-33) ───
+  // 필수값 미입력은 엔진이 감면 불성립 + 「(확인 필요)」 사유로 처리한다(차단은 화면 ⑧ 몫). 자경농민 자격·소재지·면적은 §6① 기존 필드를 공유한다
+  isAgriFacilityReduction: z.boolean().optional(),
+  agriFacilityKind: z.enum(["greenhouse", "sericulture_mushroom", "livestock", "warehouse", "sorting"]).optional(),
+  farmerResidesNearOwnFarmland: z.boolean().optional(),
+  isReturnFarmerReduction: z.boolean().optional(),
+  returnFarmDate: dateStrOrEmpty,
+  returnFarmerPriorResidence: z.boolean().optional(),
+  returnFarmerNoFarming1yr: z.boolean().optional(),
+  returnFarmerRuralResidence: z.boolean().optional(),
+  isSeominHouseReduction: z.boolean().optional(),
+  seominHousehold: z.enum(["one_house", "sell_prior_within_60d", "other"]).optional(),
+  seominPriorSaleDate: dateStrOrEmpty,
+  seominResideIntent: z.boolean().optional(),
+
   // ─── [P4] 부가세 정밀화 ───
   isRuralRegion: z.boolean().optional(),
   isSmallHouseFirstHome: z.boolean().optional(),
