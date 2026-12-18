@@ -42,6 +42,8 @@ import { evaluateUnconditionalExemption } from "./nbl-unconditional-exemption-st
 import { buildFractionalShareNblRecord } from "./non-business-land-request";
 import { validateStep2Reductions } from "./transfer-tax-validate-reductions";
 import { collectStep1Issues } from "./transfer-tax-validate-step1";
+import { validateNblDetailedJudgment } from "./transfer-tax-validate-nbl";
+import { stateHistoryFloorDate } from "./transfer-tax-validate-nbl-state-history";
 import { collectWithFields, type IssueField } from "./transfer-tax-validate-field";
 import { isFullFractionalBundle } from "./transfer-tax-api-helpers";
 import { axisBEffectiveAsset } from "./axis-b-effective-asset";
@@ -470,7 +472,7 @@ function collectStepIssuesRaw(step: number, form: TransferFormData): ValidationI
         pushMixedShare();
         continue;
       }
-      const message = fractionalModeWithoutBundle ? fractionalModeShareIssue(form.assets[i], i) : validateAssetEntry(entry, i, form);
+      const message = fractionalModeWithoutBundle ? fractionalModeShareIssue(form.assets[i], i) : validateAssetEntry(entry, i, form, { skipNblDetailed: i === 0 });
       if (message) issues.push({ step, assetIndex: i, message });
       // 축 B 상속 · 증여 지분 × 지분 토글 꺼짐 — 자산 1의 취득가액으로 계산되지 않게 토글을 요구한다(Q-42 a)
       else if (fullFractional && i > 0 && primaryAsset) {
@@ -483,25 +485,7 @@ function collectStepIssuesRaw(step: number, form: TransferFormData): ValidationI
       pushMixedShare();
     }
 
-    /**
-     * 축 B 토지 지분 정밀판정 — ④가 지분마다 「첫 카드 땅 사실 + 그 지분 취득 사실」로 다시 판정한다(`buildFractionalShareNblRecord`).
-     * 첫 지분은 무조건 사업용 의제가 성립해 지목·용도지역 없이 통과해도, 취득일·취득원인이 다른 지분은 의제가 성립하지 않을 수 있다.
-     * 그때 지목·용도지역이 없으면 ④가 그 지분 입력을 버리고(`buildNonBusinessLandRaw` 지목 게이트) 표지 `true`로 조용히 떨어진다 —
-     * 입력칸은 첫 카드에만 있으므로 첫 카드에 요구한다(첫 지분 자신이 의제 불성립이면 자산 1 검증이 이미 요구한다).
-     */
-    if (fullFractional && primaryAsset?.assetKind === "land" && primaryAsset.nblUseDetailedJudgment) {
-      const missing = !primaryAsset.nblLandType ? "nblLandType" : !primaryAsset.nblZoneType ? "nblZoneType" : undefined;
-      const shareIdx = missing && evaluateUnconditionalExemption(primaryAsset, form.transferDate).isExempt
-        ? form.assets.findIndex((a, i) => i > 0 && !evaluateUnconditionalExemption(buildFractionalShareNblRecord(a, primaryAsset), form.transferDate).isExempt)
-        : -1;
-      if (missing && shareIdx > 0)
-        issues.push({
-          step,
-          assetIndex: 0,
-          field: missing,
-          message: `자산 1: 자산 ${shareIdx + 1} 지분은 취득일·취득원인이 달라 무조건 사업용 의제가 성립하지 않습니다 — 비사업용 토지 정밀판정에 ${missing === "nblLandType" ? "지목" : "용도지역"}을 선택하세요.`,
-        });
-    }
+    // 축 B 토지 지분 정밀판정(지목·용도지역) — 입력칸이 자산 1의 정밀판정(보유 상황)에 있어 step 1이 검사한다(`primaryNblStepIssues`).
 
     // 지분 분할 모드(토글 B) 미입력 차단 — ownership 분자/분모 빈칸 = "지분율 미입력" 신호.
     // 함께양도는 100/100 비빈칸이라 미해당. UI 토글 상태 없이 form만으로 판정 (옵션 c).
@@ -578,7 +562,7 @@ function collectStepIssuesRaw(step: number, form: TransferFormData): ValidationI
   }
 
   // step 1: 보유 상황 (구 step 3) — transfer-tax-validate-step1.ts로 분리 (800줄 정책, 2026-09-30)
-  if (step === 1) issues.push(...collectStep1Issues(form));
+  if (step === 1) issues.push(...collectStep1Issues(form), ...primaryNblStepIssues(form));
 
   // step 2: 감면·공제 (구 step 4) — transfer-tax-validate-reductions.ts로 분리 (800줄 정책, 2026-06-11)
   // 모듈이 첫 오류 1건 반환 구조 — 단계 내 첫 오류만 수집 (후속 확장 여지)
@@ -666,4 +650,44 @@ export function collectStepWarnings(step: number, form: TransferFormData): Valid
     }
   }
   return warnings;
+}
+
+/**
+ * 자산 1의 비사업용 토지 정밀판정 — **보유 상황(step 1)** 이 검사한다(2026-12-18).
+ *
+ * 자산 1의 정밀판정 입력(`NblSectionContainer`)은 Step4 `SpecialSituationSection` 한 곳에만 있다(자산 목록 ⑤에서 중복 제거).
+ * 종전처럼 자산 목록(step 0)이 검사하면 「다음」이 그 단계에 없는 칸 때문에 막히고, 오류 이동도 대상을 못 찾는다.
+ * 자산 카드 범위가 아니므로 `assetIndex`를 붙이지 않는다 — 이동은 문서 전체에서 `data-field`를 찾는다.
+ * 2번째 이후 자산(컴패니언)은 자산 카드 ⑤가 입력처라 종전대로 step 0이 검사한다.
+ */
+function primaryNblStepIssues(form: TransferFormData): ValidationIssue[] {
+  const step = 1;
+  const primaryAsset = form.assets?.[0];
+  if (isForeignRealEstateForm(form) || !primaryAsset) return [];
+  const entry = axisBEffectiveAsset(form, 0);
+  const label = form.assets.length === 1 ? "자산" : "자산 1";
+  const message = validateNblDetailedJudgment(entry, label, form.transferDate, { floorDate: stateHistoryFloorDate(form, entry) }, "rest");
+  if (message) return [{ step, message }];
+
+  const fullFractional = isFullFractionalBundle(form.assets, form.assetSplitMode);
+  /**
+   * 축 B 토지 지분 정밀판정 — ④가 지분마다 「첫 카드 땅 사실 + 그 지분 취득 사실」로 다시 판정한다(`buildFractionalShareNblRecord`).
+   * 첫 지분은 무조건 사업용 의제가 성립해 지목·용도지역 없이 통과해도, 취득일·취득원인이 다른 지분은 의제가 성립하지 않을 수 있다.
+   * 그때 지목·용도지역이 없으면 ④가 그 지분 입력을 버리고(`buildNonBusinessLandRaw` 지목 게이트) 표지 `true`로 조용히 떨어진다 —
+   * 입력칸은 첫 카드에만 있으므로 첫 카드에 요구한다(첫 지분 자신이 의제 불성립이면 자산 1 검증이 이미 요구한다).
+   */
+  if (fullFractional && primaryAsset?.assetKind === "land" && primaryAsset.nblUseDetailedJudgment) {
+    const missing = !primaryAsset.nblLandType ? "nblLandType" : !primaryAsset.nblZoneType ? "nblZoneType" : undefined;
+    const shareIdx = missing && evaluateUnconditionalExemption(primaryAsset, form.transferDate).isExempt
+      ? form.assets.findIndex((a, i) => i > 0 && !evaluateUnconditionalExemption(buildFractionalShareNblRecord(a, primaryAsset), form.transferDate).isExempt)
+      : -1;
+    if (missing && shareIdx > 0)
+      return [{
+        step,
+        field: missing,
+        message: `자산 1: 자산 ${shareIdx + 1} 지분은 취득일·취득원인이 달라 무조건 사업용 의제가 성립하지 않습니다 — 비사업용 토지 정밀판정에 ${missing === "nblLandType" ? "지목" : "용도지역"}을 선택하세요.`,
+      }];
+  }
+
+  return [];
 }

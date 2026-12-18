@@ -175,6 +175,11 @@ function validateAssetAcquisitionBranches(
   isFractionalSplitAxis?: boolean,
   /** 폼 전체 — 겸용 × 부담부증여 검증이 ④와 같은 `buildMixedUsePayload`로 엔진 입력을 만든다(없으면 최소 폼). */
   form?: TransferFormData,
+  /**
+   * 비사업용 토지 정밀판정 검사를 토지 면적(자산 카드 ①)만 남기고 건너뛴다 — 자산 1의 나머지 정밀판정 입력은 보유 상황(Step4)에 있어
+   * 그 단계(`primaryNblStepIssues`)가 검사한다(2026-12-18). 자산 목록 단계에서 막으면 그 단계에 없는 칸을 가리킨다.
+   */
+  skipNblDetailed = false,
 ): string | null {
   // ── 비주택 → 주택 용도변경 (§95⑤·⑥ · 시행령 §154⑤ 단서) ──
   // ⚠️ **모든 조기 return보다 앞**이다 — 부담부증여(C-24)·겸용주택(C-14)·이월과세(C-21)는
@@ -384,7 +389,7 @@ function validateAssetAcquisitionBranches(
   const nblErr = validateNblDetailedJudgment(asset, label, formTransferDate, {
     floorDate: form ? stateHistoryFloorDate(form, asset) : undefined,
     skip: isFractionalSplitAxis === true && isNonPrimaryAsset,
-  });
+  }, skipNblDetailed ? "area" : "all");
   if (nblErr) return nblErr;
 
   // 겸용주택 분리계산 × 이월과세는 지원하지 않는다 — 아래 이월과세 분기가 겸용 분기보다 먼저라 통과한 뒤 서버가 이월과세를 조용히 무시했다

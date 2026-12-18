@@ -87,21 +87,31 @@ describe("summarizeAssetSections — 헤더 라벨 요약 (금액 없음)", () =
     expect(s.extras).toBeNull();
   });
 
-  it("토지 + 비사업용 정밀판정 → extras 노출(적용)", () => {
+  it("함께 양도 토지(자산 2) + 비사업용 정밀판정 → extras 노출(적용)", () => {
     const s = summarizeAssetSections(
       asset({ assetKind: "land", isNonBusinessLand: true, nblUseDetailedJudgment: true }),
-      {},
+      { assetIndex: 1 },
     );
     expect(s.extras).toEqual({ label: "비사업용 토지 정밀판정", filled: true });
   });
 
-  it("토지 + 비사업용인데 상세 판정을 접은 상태 → ⑤ 카드는 남는다(렌더 게이트와 같은 조건)", () => {
-    // 접는 순간 카드가 사라지면 「상세 판정 시작」 복귀 버튼과 지정지역 질문(양도일 유예 요건)이 함께 도달 불가가 된다.
+  it("함께 양도 토지(자산 2) + 비사업용인데 상세 판정을 접은 상태 → ⑤ 카드는 남는다(렌더 게이트와 같은 조건)", () => {
+    // 접는 순간 카드가 사라지면 토글 아래 「판정 도움 필요」 라디오와 지정지역 질문(양도일 유예 요건)이 함께 도달 불가가 된다.
     const s = summarizeAssetSections(
       asset({ assetKind: "land", isNonBusinessLand: true, nblUseDetailedJudgment: false }),
-      {},
+      { assetIndex: 1 },
     );
     expect(s.extras).toEqual({ label: "비사업용 토지", filled: true });
+  });
+
+  it("🔑 자산 1 토지 + 비사업용(정밀판정 포함) → ⑤ 없음 — 입력은 보유 상황(Step4) 한 곳 (2026-12-18 중복 제거)", () => {
+    for (const nblUseDetailedJudgment of [true, false]) {
+      const s = summarizeAssetSections(
+        asset({ assetKind: "land", isNonBusinessLand: true, nblUseDetailedJudgment }),
+        { assetIndex: 0 },
+      );
+      expect(s.extras).toBeNull();
+    }
   });
 
   it("재개발·재건축 완공APT → ⑤ 장기임대 거주주택 특례 노출 (거주 문항·거주기간 칸이 여기 있다)", () => {

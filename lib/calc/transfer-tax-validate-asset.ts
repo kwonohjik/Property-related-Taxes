@@ -161,6 +161,8 @@ export function validateAssetEntry(
   a: AssetForm,
   index: number,
   form: TransferFormData,
+  /** 자산 1의 비사업용 토지 정밀판정은 보유 상황 단계가 검사한다 — `validateAssetAcquisition` `skipNblDetailed` */
+  opts: { skipNblDetailed?: boolean } = {},
 ): string | null {
   const label = form.assets.length === 1 ? "자산" : `자산 ${index + 1}`;
 
@@ -447,7 +449,7 @@ export function validateAssetEntry(
     form.assets.some((x) => x.transferType === "burdened_gift")
       ? burdenedGiftAssumedDebtTotal(form.assets)
       : undefined;
-  const acqError = validateAssetAcquisition(a, label, form.transferDate, index > 0, contractAssumedDebtTotal, form.isOneHousehold === true, isFullFractionalBundle(form.assets, form.assetSplitMode), form);
+  const acqError = validateAssetAcquisition(a, label, form.transferDate, index > 0, contractAssumedDebtTotal, form.isOneHousehold === true, isFullFractionalBundle(form.assets, form.assetSplitMode), form, opts.skipNblDetailed === true);
   if (acqError) return acqError;
 
   // ⑧ 결정 #38-1 — 증여받은 주택의 「증여자와 계속 같은 세대」 사실. 판정 메뉴와 같은 규칙(`giftHouseholdFactErrors`)으로 필수로 묻는다.

@@ -209,7 +209,8 @@ for (const width of [375, 1280]) test(`③ ${width}px 비사업용 토지 유예
   await page.setViewportSize({ width, height: 900 });
   const c = NBL_FIELD_JUMP_CASES.find((x) => x.name === "nbl: 유예 개시일")!;
   await seedTransfer(page, c.form());
-  // 검증 오류 → 입력칸 이동으로 유예기간 칸까지 연다(field-jump spec과 같은 경로)
+  // 검증 오류 → 입력칸 이동으로 유예기간 칸까지 연다(field-jump spec과 같은 경로 — 자산 1 정밀판정은 보유 상황 단계)
+  if (c.step === 1) await page.getByRole("button", { name: "보유 상황" }).first().click();
   await page.getByRole("button", { name: "다음", exact: true }).click();
   await page.getByTestId("validation-issues").getByRole("button", { name: c.message }).click();
   const card = cardByLabel(page, /^사유/);

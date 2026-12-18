@@ -113,16 +113,24 @@ export function validateNblDetailedJudgment(
   formTransferDate?: string,
   /** 건축물 이력 검증(⑧ #6 하한일 · 축 B 둘째 이후 지분 카드 건너뜀) — `validateAssetAcquisition`이 폼 맥락으로 계산해 넘긴다. 없으면 하한 규칙은 건너뛴다. */
   stateHistory?: { floorDate?: string; skip?: boolean },
+  /**
+   * 검사 범위 — 자산 1은 칸이 두 단계에 나뉜다(2026-12-18): 토지 면적은 자산 카드 ①(자산 목록 · `"area"`),
+   * 나머지 정밀판정 칸은 보유 상황(`"rest"`). 컴패니언은 둘 다 자산 카드라 `"all"`.
+   */
+  part: "all" | "area" | "rest" = "all",
 ): string | null {
   if (asset.assetKind !== "land" || !asset.nblUseDetailedJudgment) return null;
+
+  const areaMissing = !asset.acquisitionArea || parseFloat(asset.acquisitionArea) <= 0;
+  const areaError = () => fieldError("acquisitionArea", `${label}: 비사업용 토지 판정을 위해 토지 면적(㎡)을 입력하세요.`);
+  if (part === "area") return areaMissing ? areaError() : null;
 
   const nblExempt = evaluateUnconditionalExemption(asset, formTransferDate ?? "").isExempt;
   if (!nblExempt && !asset.nblLandType)
     return fieldError("nblLandType", `${label}: 비사업용 토지 정밀판정을 선택했습니다. 지목을 선택하세요.`);
   if (!nblExempt && !asset.nblZoneType)
     return fieldError("nblZoneType", `${label}: 비사업용 토지 정밀판정 — 용도지역을 선택하세요.`);
-  if (!asset.acquisitionArea || parseFloat(asset.acquisitionArea) <= 0)
-    return fieldError("acquisitionArea", `${label}: 비사업용 토지 판정을 위해 토지 면적(㎡)을 입력하세요.`);
+  if (areaMissing) return part === "rest" ? null : areaError(); // "rest": 면적이 비면 자산 목록 단계가 먼저 막는다 — 면적에 기대는 아래 검사는 건너뛴다
 
   /*
    * 공동소유 지분 범위 게이트(E5-03, 2026-09-02)는 2026-09-04에 **폐지**됐다.

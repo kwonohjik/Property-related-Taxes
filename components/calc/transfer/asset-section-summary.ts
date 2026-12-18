@@ -149,7 +149,8 @@ export function summarizeAssetSections(
   // 🔴 `nblUseDetailedJudgment`를 게이트에 넣지 않는다 — 렌더 게이트(`AssetSectionExtras`: `land && isNonBusinessLand`)와 같은 조건이어야 한다.
   //    다르면 컴패니언에서 상세 판정을 접는 순간 ⑤ 카드가 통째로 사라져 「상세 판정 시작」 복귀 버튼과
   //    지정지역 질문(양도일 유예 요건)이 함께 도달 불가가 된다.
-  const nblDetailed = asset.assetKind === "land" && asset.isNonBusinessLand;
+  //    자산 1(assetIndex 0)은 비사업용 입력이 Step4(보유 상황) 한 곳이라 ⑤에 그릴 것이 없다(2026-12-18 중복 제거).
+  const nblDetailed = asset.assetKind === "land" && asset.isNonBusinessLand && (ctx.assetIndex ?? 0) > 0;
   // 완공APT 수령 단독신고는 ⑳을 열지 않는다(`merge-rental-carveout-form.ts`의 `isHouse`와 같은 축).
   // 렌더할 내용(`AssetSectionExtras`)이 있을 때만 뜬다 — 선언할 수 있거나, 남은 선언을 밝혀야 하거나. 아니면 빈 카드다.
   const isRentalEligible =
