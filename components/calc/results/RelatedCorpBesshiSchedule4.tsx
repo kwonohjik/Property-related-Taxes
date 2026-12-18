@@ -17,6 +17,7 @@
 import type { RcSheet } from "@/lib/calc/gift-deemed-rc-besshi";
 import { rcFracTitle, rcPctText, rcPctTrimText, rcSheetTitle } from "@/lib/calc/gift-deemed-rc-form";
 import { rcSpecialRelationText } from "@/lib/tax-engine/gift-deemed/related-corp-identity";
+import { FilingNotesFrame } from "@/components/calc/results/shared/FilingAnnotationList";
 
 /** 원문 부표4 ① 표의 인쇄된 데이터 행 수 — KoreanLaw MCP get_annexes(2026-12-13) 두 번 계수 */
 export const RC_S4_FORM_ROWS = 30;
@@ -44,6 +45,7 @@ export function RcBesshiSchedule4Sheet({ sheet, index, total }: { sheet: RcSheet
     return rows.length === 0 ? "" : rep.names.length === 1 ? rows[0].no : rows.map((x) => `${x.name} ${x.no}`).join(" / ");
   })();
   return (
+    <>
     <div className={BOX} data-testid={`rc-form-s4-${index}`}>
       <div className="space-y-1">
         <div className="flex justify-between text-micro">
@@ -110,11 +112,6 @@ export function RcBesshiSchedule4Sheet({ sheet, index, total }: { sheet: RcSheet
           </tbody>
         </table>
       </div>
-      {s4.rows.length > RC_S4_FORM_ROWS && (
-        <p className="text-micro" data-testid={t("overflow")}>
-          매출처가 서식에 인쇄된 {RC_S4_FORM_ROWS}행을 넘어 모두 이어 그렸습니다 — 인쇄 후 별지에 이어 적는 모양입니다.
-        </p>
-      )}
 
       <p className="text-xs font-semibold">2. 수혜법인과 특수관계법인과의 거래비율 등</p>
       <table className="w-full border-collapse">
@@ -139,12 +136,20 @@ export function RcBesshiSchedule4Sheet({ sheet, index, total }: { sheet: RcSheet
           </tr>
         </tbody>
       </table>
+      <p className="text-right text-micro">210mm×297mm[백상지 80g/㎡(재활용품)]</p>
+    </div>
+    <FilingNotesFrame>
+      {s4.rows.length > RC_S4_FORM_ROWS && (
+        <p className="text-micro" data-testid={t("overflow")}>
+          매출처가 서식에 인쇄된 {RC_S4_FORM_ROWS}행을 넘어 모두 이어 그렸습니다 — 인쇄 후 별지에 이어 적는 모양입니다.
+        </p>
+      )}
       {rep.tied && (
         <p className="text-micro" data-testid={t("11-note")}>
           ⑪ 대표증여자: ⑨ 조정후 매출액이 같은 법인이 둘 이상입니다 — 서식에 정한 규칙이 없어 모두 보였으니 신고인이 선택하세요.
         </p>
       )}
-      <p className="text-right text-micro">210mm×297mm[백상지 80g/㎡(재활용품)]</p>
-    </div>
+    </FilingNotesFrame>
+    </>
   );
 }

@@ -15,6 +15,7 @@ import { registerFonts } from "./fonts";
 import { s, C } from "./besshi-pdf-styles";
 import type { FilingFormRow } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { FilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { besshiNoteLines } from "@/lib/tax-engine/gift-tax-filing-form-besshi10";
 import {
   FF9_FORM_TITLE,
   FF9_FORM_SUBTITLE,
@@ -185,7 +186,11 @@ export function FilingForm9PdfPage({ data }: { data: FilingForm9Data }) {
           <Text style={{ fontSize: 7, marginTop: 2, lineHeight: 1.4 }}>{FF9_CONSENT_TEXT}</Text>
         </View>
 
-        <Text style={s.footer}>{FF9_HANDWRITE_NOTE}</Text>
+        {/* 서식 밖 설명(행 note·수기 작성 안내) — 「계산 상세 주석」(2026-12-18 · 신고서 양식은 항목명·금액만) */}
+        <Text style={s.footer}>계산 상세 주석</Text>
+        {[...besshiNoteLines([...data.leftRows, ...data.rightRows]), FF9_HANDWRITE_NOTE].map((line) => (
+          <Text key={line} style={s.footer}>{`※ ${line}`}</Text>
+        ))}
       </Page>
   );
 }

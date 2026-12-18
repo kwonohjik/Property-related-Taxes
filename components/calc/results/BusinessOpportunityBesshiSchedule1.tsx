@@ -13,6 +13,7 @@ import { boIdNo } from "@/lib/calc/gift-deemed-bo-identity";
 import { BO_PROVIDER_EXCLUSION_NONE } from "@/lib/calc/gift-deemed-bo-besshi";
 import type { DeemedGiftResult } from "@/lib/tax-engine/gift-deemed/types";
 import { boNeedsSchedule2 } from "@/lib/calc/gift-deemed-bo-besshi";
+import { FilingNotesFrame } from "@/components/calc/results/shared/FilingAnnotationList";
 
 type Detail = NonNullable<DeemedGiftResult["businessOpportunityDetail"]>;
 type Form = NonNullable<Detail["form"]>;
@@ -59,6 +60,7 @@ export function BoBesshiSchedule1({ detail, form, roster, identity }: { detail: 
   const division = detail.profitMode === "division";
   const donee = roster.persons.find((p) => p.id === roster.doneeId);
   return (
+    <>
     <div className={BOX} data-testid="bo101">
       <Head n="[별지 제10호의4서식 부표 1] 〈개정 2018. 3. 19.〉" title="수증자 등 및 과세가액 계산명세서(A)" sub="(특수관계법인으로부터 제공받은 사업기회로 발생한 이익의 증여의제 신고용)" />
       <p className="text-xs font-semibold">Ⅰ. 수증자 및 증여자 · 가. 수혜법인</p>
@@ -122,9 +124,6 @@ export function BoBesshiSchedule1({ detail, form, roster, identity }: { detail: 
           ))}
         </tbody>
       </table>
-      {boNeedsSchedule2(roster) && (
-        <p className="text-micro" data-testid="bo101-note-s2">법인주주가 둘 이상이거나 법인주주의 주주 중 법인이 있어 부표 2에 출자관계별로 적고 각 주주의 간접보유비율 합계를 ⑳·㉑에 적었습니다(작성방법 4).</p>
-      )}
 
       <table className="w-full border-collapse" aria-label="지배주주">
         <tbody>
@@ -136,9 +135,6 @@ export function BoBesshiSchedule1({ detail, form, roster, identity }: { detail: 
           </tr>
         </tbody>
       </table>
-      {roster.controllerNotice && (
-        <p className="text-micro" data-testid="bo101-controller-notice">※ {roster.controllerNotice}</p>
-      )}
 
       <p className="text-xs font-semibold">다. 지배주주 및 그의 친족의 직·간접보유비율 합계</p>
       <table className="w-full border-collapse" aria-label="지배주주 및 친족의 직·간접보유비율">
@@ -166,7 +162,6 @@ export function BoBesshiSchedule1({ detail, form, roster, identity }: { detail: 
           </tr>
         </tbody>
       </table>
-      {donee && <p className="text-micro" data-testid="bo101-donee">이 신고서의 수증자: {donee.name || "(이름 없음)"} — 지분율 합계 {pct(donee.total)}</p>}
 
       <p className="text-xs font-semibold">라. 사업기회를 제공한 특수관계법인(증여자)</p>
       <table className="w-full border-collapse" aria-label="사업기회를 제공한 특수관계법인">
@@ -185,6 +180,16 @@ export function BoBesshiSchedule1({ detail, form, roster, identity }: { detail: 
       </table>
       <p className="text-micro">210mm×297mm[백상지(80g/㎡) 또는 중질지(80g/㎡)]</p>
     </div>
+    <FilingNotesFrame>
+      {boNeedsSchedule2(roster) && (
+        <p className="text-micro" data-testid="bo101-note-s2">법인주주가 둘 이상이거나 법인주주의 주주 중 법인이 있어 부표 2에 출자관계별로 적고 각 주주의 간접보유비율 합계를 ⑳·㉑에 적었습니다(작성방법 4).</p>
+      )}
+      {roster.controllerNotice && (
+        <p className="text-micro" data-testid="bo101-controller-notice">※ {roster.controllerNotice}</p>
+      )}
+      {donee && <p className="text-micro" data-testid="bo101-donee">이 신고서의 수증자: {donee.name || "(이름 없음)"} — 지분율 합계 {pct(donee.total)}</p>}
+    </FilingNotesFrame>
+    </>
   );
 }
 
@@ -196,6 +201,7 @@ export function BoBesshiSchedule2({ roster, identity }: { roster: Roster; identi
     { key: "c", label: "ⓒ 3차법인[2차법인(ⓑ)에 출자한 법인]", head: ["㉦ 출자법인", "㉧ 간접출자법인 지분율", "㉨ 주주명", "㉩ 주민등록번호(사업자등록번호)", "㉪ 지분율", "㉫ 간접보유비율(⑫×㉡×㉧×㉪)"], paths: roster.paths.filter((p) => p.chain.length >= 3) },
   ];
   return (
+    <>
     <div className={BOX} data-testid="bo102">
       <Head n="[별지 제10호의4서식 부표 2] 〈신설 2017. 3. 10.〉" title="수증자 등 및 과세가액 계산명세서(A-1)(수증자 간접보유비율)" />
       {tiers.map((t) =>
@@ -226,10 +232,13 @@ export function BoBesshiSchedule2({ roster, identity }: { roster: Roster; identi
           </div>
         ),
       )}
+      <p className="text-micro">210mm×297mm[백상지(80g/㎡) 또는 중질지(80g/㎡)]</p>
+    </div>
+    <FilingNotesFrame>
       {roster.paths.some((p) => p.chain.length > 3) && (
         <p className="text-micro" data-testid="bo102-deep-note">4단계 이상 법인을 거치는 출자관계는 서식에 칸이 없어 ⓒ와 같은 방식으로 이어 적었습니다(경유 법인을 출자법인 아래에 표시).</p>
       )}
-      <p className="text-micro">210mm×297mm[백상지(80g/㎡) 또는 중질지(80g/㎡)]</p>
-    </div>
+    </FilingNotesFrame>
+    </>
   );
 }

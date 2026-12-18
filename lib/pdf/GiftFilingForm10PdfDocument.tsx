@@ -12,6 +12,7 @@
  */
 
 import React from "react";
+import { besshiNoteLines } from "@/lib/tax-engine/gift-tax-filing-form-besshi10";
 import { Document, Page, View, Text } from "@react-pdf/renderer";
 import { registerFonts } from "./fonts";
 import { s } from "./besshi-pdf-styles";
@@ -82,6 +83,16 @@ export function FilingForm10PdfPage({ rows }: { rows: FilingFormRow[] }) {
       {rightRows.map((r, i) => (
         <CalcRow key={`r-${i}`} row={r} />
       ))}
+
+      {/* 서식 밖 설명(행 note) — 신고서 표 아래 「계산 상세 주석」(2026-12-18 · 신고서 양식은 항목명·금액만) */}
+      {besshiNoteLines(rows).length > 0 && (
+        <View style={{ marginTop: 6 }}>
+          <Text style={s.sectionTitle}>계산 상세 주석</Text>
+          {besshiNoteLines(rows).map((line) => (
+            <Text key={line} style={{ fontSize: 7, marginBottom: 2 }}>{`※ ${line}`}</Text>
+          ))}
+        </View>
+      )}
 
       <Text style={s.footer}>
         ※ 식별정보(성명·주민등록번호·주소)·납부방법 금액은 자동 산출되지 않습니다 — 인쇄 후 수기 작성.

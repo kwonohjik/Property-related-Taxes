@@ -276,7 +276,8 @@ export function buildFilingForm9Data(
       label: FF9_CALC_LABELS["㊹"],
       amount: splitPaymentAmount ?? 0,
       display: splitPaymentAmount && splitPaymentAmount > 0 ? "amount" : "dash",
-      formula: dueDates.installmentDueDate ? `분납기한 ${displayDueDate(dueDates.installmentDueDate)}` : undefined,
+      // 기한은 서식 칸이 아니다 — 신고서 양식 밖 「신고서 항목 주석」(`note`)으로(2026-12-18 · 신고서 양식은 항목명·금액만)
+      note: dueDates.installmentDueDate ? `분납기한 ${displayDueDate(dueDates.installmentDueDate)}` : undefined,
       column: "right",
     },
     {
@@ -284,7 +285,7 @@ export function buildFilingForm9Data(
       label: FF9_CALC_LABELS["㊺"],
       amount: 0,
       display: "dash",
-      formula: dueDates.filingDueDate ? `신고기한 ${displayDueDate(dueDates.filingDueDate)}` : undefined,
+      note: dueDates.filingDueDate ? `신고기한 ${displayDueDate(dueDates.filingDueDate)}` : undefined,
       column: "right",
     },
   ];

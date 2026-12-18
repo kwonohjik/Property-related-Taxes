@@ -18,6 +18,7 @@ import { RC_FORM_CAPACITY } from "@/lib/calc/gift-deemed-rc-besshi-schedule23";
 import { boCorpKindText } from "@/lib/calc/gift-deemed-bo-identity";
 import { rcCorpKindText, rcDateText, rcFracTitle, rcPctText, rcPctTrimText } from "@/lib/calc/gift-deemed-rc-form";
 import { rcSpecialRelationText } from "@/lib/tax-engine/gift-deemed/related-corp-identity";
+import { FilingNotesFrame } from "@/components/calc/results/shared/FilingAnnotationList";
 
 const CELL = "border border-black p-1 align-middle text-caption";
 const TH = `${CELL} text-center font-medium`;
@@ -66,6 +67,7 @@ export function RcBesshiSchedule1({ model }: { model: RcSchedule1Model }) {
   const donorBizNo = donor.partners ? partnerCells(donor.partners.map((p) => ({ name: p.name, value: p.bizNo }))) : "";
   const donorRelation = donor.partners ? partnerCells(donor.partners.map((p) => ({ name: p.name, value: p.specialRelation ? rcSpecialRelationText(p.specialRelation) : undefined }))) : "";
   return (
+    <>
     <div className={BOX} data-testid="rc-form-s1">
       <div className="space-y-1">
         <div className="flex justify-between text-micro">
@@ -126,16 +128,6 @@ export function RcBesshiSchedule1({ model }: { model: RcSchedule1Model }) {
           </tr>
         </tbody>
       </table>
-      {maxHolders?.status === "partial" && (
-        <p className="text-micro" data-testid={t("maxholder-note")}>
-          ㉠ 최대주주등: 일부 주주만 응답해 계를 적지 않았습니다 — 「포함」으로 답한 {maxHolders.rows.length}명만 표에 적었고, 아직 답하지 않은 주주 {maxHolders.undecided}명이 최대주주등에 해당하는지에 따라 ⑨ 계가 달라져 부분 합계는 적지 않았습니다.
-        </p>
-      )}
-      {shown.length > CAP.maxHolderRows && (
-        <p className="text-micro" data-testid={t("overflow-holders")}>
-          주주가 서식에 인쇄된 {CAP.maxHolderRows}행을 넘어 모두 이어 그렸습니다 — 인쇄 후 별지에 이어 적는 모양입니다.
-        </p>
-      )}
 
       <p className="text-xs font-semibold">㉡ 간접보유비율(⑩이 법인인 경우)</p>
       <table className="w-full border-collapse">
@@ -179,21 +171,6 @@ export function RcBesshiSchedule1({ model }: { model: RcSchedule1Model }) {
           })}
         </tbody>
       </table>
-      {!indirect.applicable && (
-        <p className="text-micro" data-testid={t("ind-note")}>
-          ⑩ 최대주주가 법인이 아니어서 ㉡은 비워 둡니다(작성방법 4).
-        </p>
-      )}
-      {indirect.applicable && indirect.needsSchedule2 && (
-        <p className="text-micro" data-testid={t("ind-note")}>
-          법인주주가 둘 이상이거나 그 법인주주의 주주 중 법인이 있어 부표 2를 작성합니다 — ⑮는 비우고 ⑯은 부표 2의 간접보유비율 합계를 적었습니다(작성방법 4).
-        </p>
-      )}
-      {topCorps > 1 && (
-        <p className="text-micro" data-testid={t("ind-tie-note")}>
-          ⑩ 최대주주(법인)가 동률로 둘 이상이라 ⑪에는 첫째 법인만 적었습니다.
-        </p>
-      )}
 
       <table className="w-full border-collapse">
         <tbody>
@@ -204,12 +181,6 @@ export function RcBesshiSchedule1({ model }: { model: RcSchedule1Model }) {
           </tr>
         </tbody>
       </table>
-      {controller.tied && (
-        <p className="text-micro" data-testid={t("controller-tie-note")}>{controller.text}</p>
-      )}
-      {controller.provisoNote && (
-        <p className="text-micro" data-testid={t("proviso-note")}>{controller.provisoNote}</p>
-      )}
 
       <p className="text-xs font-semibold">다. 지배주주와 그 친족으로서 수증자 요건 해당자</p>
       <table className="w-full border-collapse">
@@ -245,9 +216,6 @@ export function RcBesshiSchedule1({ model }: { model: RcSchedule1Model }) {
           })}
         </tbody>
       </table>
-      <p className="text-micro" data-testid={t("donee-note")}>
-        ㉓은 ㉒ 지분율 합계가 {model.thresholdPct}%(이 수혜법인의 한계보유비율)를 초과하는 주주에 「여」입니다. ㉑은 부표 3 ㉕의 간접보유비율 합계이고, ㉡ ⑯(지배주주 판정용)과 모드가 달라 값이 다를 수 있습니다.
-      </p>
 
       <p className="text-xs font-semibold">라. 지배주주 등과 특수관계법인 및 증여자 해당 여부</p>
       <div className="overflow-x-auto print:overflow-visible">
@@ -278,19 +246,56 @@ export function RcBesshiSchedule1({ model }: { model: RcSchedule1Model }) {
           </tbody>
         </table>
       </div>
+
+      <p className="text-right text-micro">210mm×297mm[백상지 80g/㎡(재활용품)]</p>
+    </div>
+    <FilingNotesFrame>
+      {maxHolders?.status === "partial" && (
+        <p className="text-micro" data-testid={t("maxholder-note")}>
+          ㉠ 최대주주등: 일부 주주만 응답해 계를 적지 않았습니다 — 「포함」으로 답한 {maxHolders.rows.length}명만 표에 적었고, 아직 답하지 않은 주주 {maxHolders.undecided}명이 최대주주등에 해당하는지에 따라 ⑨ 계가 달라져 부분 합계는 적지 않았습니다.
+        </p>
+      )}
+      {shown.length > CAP.maxHolderRows && (
+        <p className="text-micro" data-testid={t("overflow-holders")}>
+          주주가 서식에 인쇄된 {CAP.maxHolderRows}행을 넘어 모두 이어 그렸습니다 — 인쇄 후 별지에 이어 적는 모양입니다.
+        </p>
+      )}
+      {!indirect.applicable && (
+        <p className="text-micro" data-testid={t("ind-note")}>
+          ⑩ 최대주주가 법인이 아니어서 ㉡은 비워 둡니다(작성방법 4).
+        </p>
+      )}
+      {indirect.applicable && indirect.needsSchedule2 && (
+        <p className="text-micro" data-testid={t("ind-note")}>
+          법인주주가 둘 이상이거나 그 법인주주의 주주 중 법인이 있어 부표 2를 작성합니다 — ⑮는 비우고 ⑯은 부표 2의 간접보유비율 합계를 적었습니다(작성방법 4).
+        </p>
+      )}
+      {topCorps > 1 && (
+        <p className="text-micro" data-testid={t("ind-tie-note")}>
+          ⑩ 최대주주(법인)가 동률로 둘 이상이라 ⑪에는 첫째 법인만 적었습니다.
+        </p>
+      )}
+      {controller.tied && (
+        <p className="text-micro" data-testid={t("controller-tie-note")}>{controller.text}</p>
+      )}
+      {controller.provisoNote && (
+        <p className="text-micro" data-testid={t("proviso-note")}>{controller.provisoNote}</p>
+      )}
+      <p className="text-micro" data-testid={t("donee-note")}>
+        ㉓은 ㉒ 지분율 합계가 {model.thresholdPct}%(이 수혜법인의 한계보유비율)를 초과하는 주주에 「여」입니다. ㉑은 부표 3 ㉕의 간접보유비율 합계이고, ㉡ ⑯(지배주주 판정용)과 모드가 달라 값이 다를 수 있습니다.
+      </p>
       {donor.tied && (
         <p className="text-micro" data-testid={t("donor-tie-note")}>
           ㉔ 대표증여자: ⑨ 조정후 매출액이 같은 법인이 둘 이상입니다 — 서식에 정한 규칙이 없어 모두 보였으니 신고인이 선택하세요.
         </p>
       )}
-
       {model.missingInputs.length > 0 && (
         <p className="text-micro text-muted-foreground" data-testid={t("missing-note")}>
           입력하지 않아 비워 둔 칸: {model.missingInputs.map((k) => MISSING_TEXT[k]).join(" · ")}.
           {maxHolders ? "" : " ㉠에는 수혜법인의 직접 주주 전원을 적었으니 최대주주등이 아닌 주주는 지우고 ⑨ 계를 적으세요."}
         </p>
       )}
-      <p className="text-right text-micro">210mm×297mm[백상지 80g/㎡(재활용품)]</p>
-    </div>
+    </FilingNotesFrame>
+    </>
   );
 }

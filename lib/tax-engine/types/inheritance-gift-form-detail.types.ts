@@ -173,8 +173,13 @@ export interface FilingFormRow {
    * "header" = 그룹 머리글 행 (별지 양식 "납부방법")
    */
   display: "amount" | "dash" | "rate" | "header";
-  /** 행에 표시할 산식 hint (선택) */
+  /** 행에 표시할 산식 hint (선택) — 서식 원문처럼 칸 번호 산식(「㉔−㉕−…」)만 둔다 */
   formula?: string;
+  /**
+   * 신고서 양식 밖 「신고서 항목 주석」으로 싣는 설명(2026-12-18 사용자 요청 — 신고서 양식은 항목명·금액만).
+   * 서식에 없는 설명 문장(「동일인 10년 합산」·혼인 칸 채움 안내 등)은 `formula`가 아니라 여기에 둔다.
+   */
+  note?: string;
   lawRef?: string;
   /** 별지 제10호서식 2-column grid 배치 (구 buildFilingFormRows는 undefined → UI 단일 컬럼 fallback) */
   column?: "left" | "right";

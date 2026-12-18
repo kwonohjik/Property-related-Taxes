@@ -11,6 +11,8 @@
  * `simultaneous-filing-10` 섹션에 넣어 선택 출력에 걸리게 했다(print-wiring-04).
  */
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { FilingAnnotationList } from "@/components/calc/results/shared/FilingAnnotationList";
+import { besshiNoteLines } from "@/lib/tax-engine/gift-tax-filing-form-besshi10";
 import { GiftPenaltyStreamsCard } from "@/components/calc/results/GiftPenaltyStreamsCard";
 import type { GiftTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -71,11 +73,9 @@ export function GiftSimultaneousResultSections({
               )}
             </div>
             <GiftDeductionTransitionNote result={sr} />
-            <GiftTaxFilingFormTable
-              rows={sr.besshi10Rows}
-              warnings={sr.warnings}
-              testIdPrefix={`besshi10-${i + 1}-`}
-            />
+            <GiftTaxFilingFormTable rows={sr.besshi10Rows} testIdPrefix={`besshi10-${i + 1}-`} />
+            {/* 신고서 양식 밖 — 이 건의 서식 설명·주의 사항(2026-12-18 — 신고서 양식은 항목명·금액만). 결과 「주의 사항」 카드는 건 0만 싣는다 */}
+            <FilingAnnotationList lines={[...besshiNoteLines(sr.besshi10Rows), ...(sr.warnings ?? [])]} testId={`gift-filing-annotations-${i + 1}`} />
             {/* 이 건에 일반분 + 합산배제·명의신탁·특례분이 함께 있으면 가산세 서식별 몫 */}
             {sr.penaltyStreams && <GiftPenaltyStreamsCard shares={sr.penaltyStreams} giftDate={sr.appliedLawDate} />}
             {/* 병존이면 이 건의 별지10호 (52)가 「—」다 — 분납액(합계 기준 + 명의신탁 몫)을 여기서 보인다.

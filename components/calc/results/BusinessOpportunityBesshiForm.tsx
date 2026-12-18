@@ -16,6 +16,7 @@ import { boMainIdentityGroups } from "@/lib/calc/gift-deemed-bo-identity";
 import type { BusinessOpportunityIdentity } from "@/lib/tax-engine/gift-deemed/business-opportunity-identity";
 import { boCorpKindLabel, boIdText, boIdentityOf } from "@/lib/tax-engine/gift-deemed/business-opportunity-identity";
 import { boStatementPreAdjust } from "@/lib/tax-engine/gift-deemed/business-opportunity-calc";
+import { FilingNotesFrame } from "@/components/calc/results/shared/FilingAnnotationList";
 
 type Detail = NonNullable<DeemedGiftResult["businessOpportunityDetail"]>;
 type Form = NonNullable<Detail["form"]>;
@@ -88,6 +89,7 @@ export function BoBesshiMainForm({
     </tr>
   );
   return (
+    <>
     <div className={BOX} data-testid="bo104-main">
       <FormHeader
         ref_="[별지 제10호의4서식] 〈개정 2025. 3. 21.〉"
@@ -198,6 +200,9 @@ export function BoBesshiMainForm({
         신고인 제출서류: 1. 수증자 등 및 과세가액 계산명세서 1부 2. 「법인세법 시행규칙」 별지 제15호서식 부표 1 및 같은 서식 부표 2에 따른 과목별
         소득금액조정명세서 1부 3. 과세제외 매출 등 그 밖의 입증서류 4. 지배주주와 특수관계법인과의 관계를 확인할 수 있는 서류 · 수수료 없음
       </p>
+      <p className="text-right text-micro">210mm×297mm[백상지 80g/㎡]</p>
+    </div>
+    <FilingNotesFrame>
       <ul className="list-disc pl-4 text-micro" data-testid="bo104-notes">
         {split ? (
           <li>㉒ 직접·간접은 (정산)증여재산가액을 수증자의 직접·간접 주식보유비율로 나눈 금액입니다(직접분 원 미만 절사, 간접분은 나머지 — 국세청 2026 신고안내 사례 1 기재례). 세액은 직·간접 합계로 계산합니다.</li>
@@ -208,8 +213,8 @@ export function BoBesshiMainForm({
           <li key={n}>{n}</li>
         ))}
       </ul>
-      <p className="text-right text-micro">210mm×297mm[백상지 80g/㎡]</p>
-    </div>
+    </FilingNotesFrame>
+    </>
   );
 }
 
@@ -223,6 +228,7 @@ export function BoBesshiScheduleB({ detail, form, identity }: { detail: Detail; 
   const yLabel = (i: number) => `${i + 1}년차`;
   const idx = Array.from({ length: rows }, (_, i) => i);
   return (
+    <>
     <div className={BOX} data-testid="bo104b">
       <FormHeader ref_="[별지 제10호의4서식 부표 3] 〈개정 2023. 3. 20.〉" title="수증자 등 및 과세가액 계산명세서(B)" />
       <p className="text-xs font-semibold">Ⅱ. 증여세 과세가액 — 가. 수혜법인</p>
@@ -377,12 +383,15 @@ export function BoBesshiScheduleB({ detail, form, identity }: { detail: Detail; 
           </tr>
         </tbody>
       </table>
+      <p className="text-right text-micro">210mm×297mm[백상지(80g/㎡) 또는 중질지(80g/㎡)]</p>
+    </div>
+    <FilingNotesFrame>
       {form.years.some((y) => !y.statement) && (
         <p className="text-micro" data-testid="bo104b-note-preadjust">
           ⑥⑦·⑬⑭(세무조정 전 금액·세무조정 가감)는 세무조정 후 금액만 입력받아 비워 두었습니다 — 사업기회 입력에서 「손익 명세로 계산」을 고르면 채웁니다.
         </p>
       )}
-      <p className="text-right text-micro">210mm×297mm[백상지(80g/㎡) 또는 중질지(80g/㎡)]</p>
-    </div>
+    </FilingNotesFrame>
+    </>
   );
 }
