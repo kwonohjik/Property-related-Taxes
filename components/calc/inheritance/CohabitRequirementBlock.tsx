@@ -246,8 +246,9 @@ export function CohabitRequirementBlock({
 
           {!preview.meetsRequirement && (
             <p className="text-rose-700 dark:text-rose-400 text-micro">
-              동거기간이 10년 미만입니다. 요건 충족 여부를 세무사와 확인하시기 바랍니다.
-              (자동 배제되지 않으며, 최종 판단은 신고 시 결정됩니다.)
+              동거기간이 10년 미만입니다 — 이 상속인으로 판정하면 동거주택 상속공제(§23의2①1호)는 0원입니다.
+              계산기는 동거기간을 입력한 첫 번째 동거 상속인으로 판정합니다. 부득이한 사유로 함께 살지 못한
+              기간이 있으면 위 토글을 켜고 입력하세요.
             </p>
           )}
         </div>

@@ -12,6 +12,7 @@ import { type R, C, s, fmt, fmtRate, num, str, bool } from "./ResultPdfPrimitive
 import { isRecord } from "./ResultPdfPrimitives";
 import { InheritanceGiftSection } from "./sections/inheritance-gift-section";
 import { InheritanceCulturalDeferralPdfNotes } from "./sections/inheritance-cultural-deferral-notes";
+import { InheritanceWarningPdfNotes } from "./sections/inheritance-warning-notes";
 import { AcquisitionUrbanRedevPdf } from "./sections/acquisition-urban-redev-section";
 import { fmtArea } from "./ResultPdfPrimitives";
 import { fmtRatePrecise } from "./ResultPdfPrimitives";
@@ -575,6 +576,8 @@ export function ResultPdfDocument({
         {(taxType === "inheritance" || taxType === "gift") && <InheritanceGiftSection r={r} taxType={taxType} inputData={inputData} selectedSectionIds={selectedSectionIds} />}
         {/* §74 징수유예 확인 필요 고지 — 징수유예 차감·가산세가 맨 위 금액 카드·별지9호에도 찍히므로 항목 선택과 무관하게 싣는다(RO2612 별건 4). */}
         {taxType === "inheritance" && <InheritanceCulturalDeferralPdfNotes result={r as unknown as InheritanceTaxResult} />}
+        {/* 주의 사항 — 화면 「주의 사항」 카드와 같은 목록. 금액의 확인 필요 사항이라 항목 선택과 무관하게 싣는다. */}
+        {taxType === "inheritance" && <InheritanceWarningPdfNotes result={r as unknown as InheritanceTaxResult} />}
         {taxType === "property" && <PropertySection r={r} selectedSectionIds={selectedSectionIds} />}
         {taxType === "comprehensive_property" && <ComprehensiveSection r={r} selectedSectionIds={selectedSectionIds} />}
 

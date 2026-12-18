@@ -250,6 +250,15 @@ function extraCollateralRows(
 export const COLLATERAL_DEBT_NOTICE =
   "저당권 등 담보채무는 평가액에서 차감되지 않습니다 — 채무로서 부채 명세(§14)에 입력해야 과세가액에서 공제됩니다.";
 
+/**
+ * 담보채무 안내는 「§14 자동 공제」(deductSecuredClaimAsDebt)가 꺼져 있을 때만 낸다.
+ * 켜져 있으면 `deriveCollateralDebts`가 같은 담보채무를 이미 §14 채무로 뺀다 — 그때 「부채 명세에 입력해야 공제」라고
+ * 하면 그 말을 따른 입력이 같은 채무를 두 번 뺀다(2026-12-18 실측: 저당 1.5억 · 토글 ON + 채무 1.5억 입력 → 과세가액 차감 3억).
+ */
+function collateralDebtNotice(item: EstateItem, securedClaim: number): string[] {
+  return securedClaim > 0 && item.deductSecuredClaimAsDebt !== true ? [COLLATERAL_DEBT_NOTICE] : [];
+}
+
 // ============================================================
 // 토지 평가 (§61 ① — 개별공시지가)
 // ============================================================
@@ -284,7 +293,7 @@ export function evaluateLand(
     ],
     warnings: [
       ...(method === "standard_price" ? ["개별공시지가 기준 보충적 평가 적용 — 시가 확인 권장"] : []),
-      ...(securedClaim > 0 ? [COLLATERAL_DEBT_NOTICE] : []),
+      ...collateralDebtNotice(item, securedClaim),
       ...rentalNoRateWarnings(item, method, valuationDate),
     ],
   };
@@ -314,9 +323,7 @@ export function evaluateApartment(
   if (method === "standard_price") {
     warnings.push("공동주택 기준시가 보충적 평가 — 실거래가 확인 권장");
   }
-  if (securedClaim > 0) {
-    warnings.push(COLLATERAL_DEBT_NOTICE);
-  }
+  warnings.push(...collateralDebtNotice(item, securedClaim));
   warnings.push(...rentalNoRateWarnings(item, method, valuationDate));
 
   return {
@@ -380,7 +387,7 @@ export function evaluateDetachedHouse(
     ],
     warnings: [
       ...(method === "standard_price" ? ["개별주택가격 보충적 평가 — 시가 확인 권장"] : []),
-      ...(securedClaim > 0 ? [COLLATERAL_DEBT_NOTICE] : []),
+      ...collateralDebtNotice(item, securedClaim),
       ...rentalNoRateWarnings(item, method, valuationDate),
     ],
   };
@@ -419,7 +426,7 @@ export function evaluateBuilding(
     ],
     warnings: [
       ...(method === "standard_price" ? ["건물 기준시가 보충적 평가 — 감정평가 고려 권장"] : []),
-      ...(securedClaim > 0 ? [COLLATERAL_DEBT_NOTICE] : []),
+      ...collateralDebtNotice(item, securedClaim),
       ...rentalNoRateWarnings(item, method, valuationDate),
     ],
   };

@@ -1,7 +1,7 @@
 /**
  * 결과 PDF — 상속세 §74 문화유산 등 징수유예 확인 필요 고지(엔진 `culturalHeritageDeferralDetail.notices`).
  *
- * 상속 PDF는 result.warnings를 싣지 않고, 징수유예 카드는 화면 전용(SCREEN)이다. 그런데 징수유예를 뺀 금액
+ * 상속 PDF의 「주의 사항」(inheritance-warning-notes.tsx)은 이 고지와 겹치는 문구를 빼고, 징수유예 카드는 화면 전용(SCREEN)이다. 그런데 징수유예를 뺀 금액
  * (맨 위 금액 카드 「징수유예 차감」·가산세, 계산 내역, 별지9호 ㊴·㊶)은 항목 선택과 무관하게 PDF에 찍히므로,
  * 그 근거 고지도 선택과 무관하게 싣는다(RegulatedAssumptionPdfNote 선례 · RO2612 별건 4 사용자 결정).
  *
