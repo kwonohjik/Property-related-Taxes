@@ -248,7 +248,8 @@ export function GiftTaxResultView({
       await generateResultPdf({
         taxType: "gift",
         taxTypeLabel: "증여세",
-        resultData: result as unknown as Record<string, unknown>,
+        // 동시증여 추가 건(건 1..N)은 별지 제10호서식·주의 사항·합계를 PDF에도 싣는다 — gift-besshi-pages·gift-warning-notes가 읽는다
+        resultData: { ...result, simultaneousResults, simultaneousResultLabels } as unknown as Record<string, unknown>,
         inputData: buildGiftPdfInputData({ estateItems, priorGifts, giftDate, mainDonor }),
         selectedSectionIds: pdfSections,
         filename: `증여세_계산결과_${formatIsoStamp()}.pdf`,

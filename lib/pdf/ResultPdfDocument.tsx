@@ -581,7 +581,13 @@ export function ResultPdfDocument({
         {taxType === "inheritance" && <InheritanceCulturalDeferralPdfNotes result={r as unknown as InheritanceTaxResult} />}
         {/* 주의 사항 — 화면 「주의 사항」 카드와 같은 목록. 금액의 확인 필요 사항이라 항목 선택과 무관하게 싣는다. */}
         {taxType === "inheritance" && <InheritanceWarningPdfNotes result={r as unknown as InheritanceTaxResult} estateItems={inputData?.estateItems as EstateItem[] | undefined} />}
-        {taxType === "gift" && <GiftWarningPdfNotes result={r as unknown as GiftTaxResult} />}
+        {taxType === "gift" && (
+          <GiftWarningPdfNotes
+            result={r as unknown as GiftTaxResult}
+            simultaneousResults={r.simultaneousResults as GiftTaxResult[] | undefined}
+            simultaneousLabels={r.simultaneousResultLabels as string[] | undefined}
+          />
+        )}
         {taxType === "property" && <PropertySection r={r} selectedSectionIds={selectedSectionIds} />}
         {taxType === "comprehensive_property" && <ComprehensiveSection r={r} selectedSectionIds={selectedSectionIds} />}
 
