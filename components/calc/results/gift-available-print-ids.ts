@@ -11,6 +11,7 @@ import type { TransferTaxResult } from "@/lib/tax-engine/types/transfer.types";
 import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 import type { GiftPrintSectionId } from "@/lib/print/gift-print-sections";
 import { isSimpleModeUnlisted } from "@/lib/calc/unlisted-valuation-mode";
+import { giftResultWarnings } from "@/lib/calc/gift-result-warnings";
 import { isInstallmentEligible } from "@/lib/tax-engine/credits/installment-payment";
 import { isInstallmentSplitEligible } from "@/lib/tax-engine/credits/installment-split";
 import { hasBuildingStdReport } from "@/components/calc/results/BuildingStdPriceReportSection";
@@ -76,7 +77,7 @@ export function buildGiftAvailablePrintIds({
   if (result.donorPaidTaxGrossUp?.applied || result.donorPaidTaxGrossUp?.reasonNotApplied === "joint_liability")
     s.add("donor-paid-grossup");
   if (result.farmlandReductionDetail) s.add("farmland-reduction");
-  if (result.warnings.length > 0) s.add("warnings");
+  if (giftResultWarnings(result).length > 0) s.add("warnings");
   // 부담부증여 양도세 계산 실패 배너도 같은 섹션에 그린다(RO2612 print-wiring-04)
   if (transferTaxResults.length > 0 || transferTaxError) s.add("burdened-transfer-tax");
   if (stockTransferTaxResults.length > 0) s.add("burdened-stock-transfer-tax");

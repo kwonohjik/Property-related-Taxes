@@ -20,10 +20,10 @@ import { inheritancePayableBaseTax } from "@/lib/calc/inheritance-split-payment"
 import { inheritanceInstallmentCardShown } from "@/lib/calc/inheritance-split-payment";
 import { inheritancePaymentInKindFilingAmount } from "@/lib/calc/inheritance-split-payment";
 import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
-import { ASSET_CATEGORY_LABELS } from "./InheritanceTaxResultView.types";
 import { isStatutoryHeir } from "@/lib/calc/heir-allocation-summary";
 import { isRenouncedHeir } from "@/lib/tax-engine/inheritance-legal-share";
 import { inheritanceResidualWarnings } from "@/lib/calc/inheritance-result-warnings";
+import { inheritanceAssetDisplayName } from "@/lib/calc/inheritance-result-warnings";
 
 interface DerivedArgs {
   result: InheritanceTaxResult;
@@ -152,7 +152,7 @@ export function useInheritanceResultDerived({
   const assetNameById = useMemo(() => {
     const map = new Map<string, string>();
     for (const it of estateItems ?? []) {
-      map.set(it.id, it.name?.trim() || ASSET_CATEGORY_LABELS[it.category] || "재산");
+      map.set(it.id, inheritanceAssetDisplayName(it));
     }
     return map;
   }, [estateItems]);
