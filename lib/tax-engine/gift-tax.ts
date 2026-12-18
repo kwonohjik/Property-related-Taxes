@@ -31,6 +31,7 @@ import { priorUndeductedAmount } from "./deductions/gift-prior-undeducted";
 import { computePriorMarriageBirthReapply } from "./deductions/gift-prior-marriage-birth";
 import { appraisalFee23GoesToMainStream } from "./deductions/appraisal-fee-deduction";
 import { mainStreamAppraisalFee } from "./deductions/appraisal-fee-deduction";
+import { giftAppraisalFeeNotices } from "./deductions/appraisal-fee-deduction";
 import {
   assessGiftPenaltyAndSplit,
   giftPenaltyResultFields,
@@ -132,10 +133,13 @@ export function calcGiftTax(
   // ─────────────────────────────────────────────
   let exemptAmount = 0;
   if (!nomineeStream && input.exemptions && input.exemptions.length > 0) {
-    const { totalExemptAmount, breakdown: exemptBreakdown } =
+    const { totalExemptAmount, breakdown: exemptBreakdown, itemResults: exemptItemResults } =
       evaluateExemptions(input.exemptions, grossGiftValue, "gift");
     exemptAmount = totalExemptAmount;
     allBreakdown.push(...exemptBreakdown);
+    // 항목 경고(장애인 신탁 5억 초과·§52의2④ 해지 시 과세·사회통념 riskNote) — 증여 결과에는 비과세 카드가 없어
+    //   「주의 사항」으로만 보인다. 2026-12-18 전에는 버려져 화면·PDF 어디에도 없었다.
+    allWarnings.push(...exemptItemResults.flatMap((r) => r.warnings));
   }
 
   // ─────────────────────────────────────────────
@@ -436,6 +440,15 @@ export function calcGiftTax(
     allBreakdown.push(...aggExcl.breakdown);
     for (const w of aggExcl.warnings) allWarnings.push(w);
   }
+  // §20의3②·④ 수수료 안내 — 두 스트림을 합쳐 한 번(giftAppraisalFeeNotices 주석)
+  allWarnings.push(
+    ...giftAppraisalFeeNotices(input.appraisalFee, {
+      anyStreamHasAppraisalValuation:
+        hasAppraisalValuation ||
+        aggExclItems.some((i) => (i.valuationMethod ?? resolveValuationMethod(i)) === "appraisal"),
+      deductedTotal: appraisalFee.total + (aggExcl?.appraisalFee ?? 0),
+    }),
+  );
   const combinedFinalTax = finalTax + (aggExcl?.finalTax ?? 0);
 
   // ─────────────────────────────────────────────

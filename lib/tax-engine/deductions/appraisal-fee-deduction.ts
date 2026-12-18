@@ -18,6 +18,33 @@ import type {
 } from "../types/inheritance-gift.types";
 import { INH, GIFT } from "../legal-codes";
 
+/**
+ * 안내의 근거 표기 — 증여는 상증령 §46의2가 §20의3을 준용한다(파일 머리 주석: 증여에 §20의3을 직접 인용하지 않는다).
+ */
+function feeEnfRef(taxType: "inheritance" | "gift", para: string): string {
+  return taxType === "gift"
+    ? `${GIFT.APPRAISAL_FEE_ENF}에 따라 준용하는 ${INH.APPRAISAL_FEE_ENF}${para}`
+    : `${INH.APPRAISAL_FEE_ENF}${para}`;
+}
+
+/** §20의3② — 1호 수수료를 입력했지만 감정가액으로 신고한 자산이 없어 공제하지 않았다. */
+export function appraisalFeeNotAppraisedNotice(taxType: "inheritance" | "gift"): string {
+  return `부동산 감정평가 수수료는 감정가액으로 신고·납부한 경우에만 공제됩니다 (${feeEnfRef(taxType, "②")}).`;
+}
+
+/** §20의3④ — 수수료를 공제했으면 지급사실 입증서류를 신고와 함께 내야 한다. */
+export function appraisalFeeProofNotice(taxType: "inheritance" | "gift"): string {
+  return `수수료 지급사실 입증서류를 과세표준 신고와 함께 제출해야 합니다 (${feeEnfRef(taxType, "④")}).`;
+}
+
+/**
+ * 조특법 특례(창업자금·가업승계) 스트림에만 감정가 자산이 있을 때 — 특례 스트림은 수수료를 빼지 않는다.
+ * 특례 과세표준에서 §55① 수수료를 뺄 수 있는지는 확인하지 못했다(조특법 §30의5·§30의6은 §55를 배제한다고 정하지 않는다).
+ */
+export const SPECIAL_STREAM_APPRAISAL_FEE_UNCONFIRMED_NOTICE =
+  `특례(창업자금·가업승계) 자산의 부동산 감정평가 수수료(1호)는 이 계산기에서 공제하지 않았습니다 — ` +
+  `특례 과세표준에서 ${GIFT.APPRAISAL_FEE}의 수수료를 뺄 수 있는지는 확인이 필요합니다.`;
+
 export const APPRAISAL_FEE_LIMITS = {
   REAL_ESTATE: 5_000_000,
   UNLISTED_PER_UNIT: 10_000_000,
@@ -84,6 +111,30 @@ export function mainStreamAppraisalFee(
 }
 
 /**
+ * 증여 결과 안내 — 일반·합산배제 두 스트림을 합쳐 한 번만 낸다.
+ *
+ * 스트림별 `warnings`를 그대로 합치면 틀린 안내가 나온다: 일반 스트림에 감정가 자산이 없고 합산배제 스트림에 있으면
+ * 일반 쪽은 「1호는 공제되지 않는다」고 하는데 합산배제 스트림이 1호를 실제로 공제한다(2026-12-18 실측 −3,000,000).
+ * 합산배제 스트림의 안내는 결과에 실리지도 않았다.
+ *
+ * @param anyStreamHasAppraisalValuation 일반·합산배제 스트림 중 감정가액으로 신고한 자산이 있다(1호를 공제한 스트림이 있다)
+ * @param specialStreamHasAppraisalValuation 적격 특례 스트림에 감정가 자산이 있다(그 스트림은 수수료를 빼지 않는다)
+ * @param deductedTotal 두 스트림이 실제로 뺀 수수료 합계
+ */
+export function giftAppraisalFeeNotices(
+  fee: AppraisalFeeInput | undefined,
+  p: { anyStreamHasAppraisalValuation: boolean; deductedTotal: number; specialStreamHasAppraisalValuation?: boolean },
+): string[] {
+  const out: string[] = [];
+  if ((fee?.realEstateAppraisalFee ?? 0) > 0 && !p.anyStreamHasAppraisalValuation) {
+    // 감정가 자산이 특례 스트림에만 있으면 「감정가 신고 자산 없음」이 사실이 아니다 — 확인 필요 안내로 바꾼다.
+    out.push(p.specialStreamHasAppraisalValuation ? SPECIAL_STREAM_APPRAISAL_FEE_UNCONFIRMED_NOTICE : appraisalFeeNotAppraisedNotice("gift"));
+  }
+  if (p.deductedTotal > 0) out.push(appraisalFeeProofNotice("gift"));
+  return out;
+}
+
+/**
  * @param fee 감정평가수수료 입력 (미입력 시 0)
  * @param ctx.hasAppraisalValuation §20의3② — 감정가액으로 신고한 자산 존재 여부 (1호 eligibility)
  * @param ctx.taxType lawRef 분기 (상속 §20의3 / 증여 §46의2 준용)
@@ -111,9 +162,7 @@ export function calcAppraisalFeeDeduction(
         lawRef: `${enfRef} 1호${refSuffix}`,
       });
     } else {
-      warnings.push(
-        "부동산 감정평가 수수료는 감정가액으로 신고·납부한 경우에만 공제됩니다 (시행령 §20의3②).",
-      );
+      warnings.push(appraisalFeeNotAppraisedNotice(ctx.taxType));
     }
   }
 
@@ -147,9 +196,7 @@ export function calcAppraisalFeeDeduction(
 
   const total = realEstate + unlisted + tangible;
   if (total > 0) {
-    warnings.push(
-      "수수료 지급사실 입증서류를 과세표준 신고와 함께 제출해야 합니다 (시행령 §20의3④).",
-    );
+    warnings.push(appraisalFeeProofNotice(ctx.taxType));
   }
   return { total, breakdown, warnings };
 }

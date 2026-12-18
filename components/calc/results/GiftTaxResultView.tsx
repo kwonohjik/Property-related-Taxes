@@ -26,6 +26,7 @@ import { BoBesshiGiftSection } from "@/components/calc/results/BusinessOpportuni
 import { RcBesshiGiftSection } from "@/components/calc/results/RelatedCorpBesshiSection";
 import { hasRcBesshiForm } from "@/lib/calc/gift-deemed-rc-form";
 import { buppyo1CurrentGiftResults } from "@/lib/calc/gift-valuation-besshi";
+import { giftResultWarnings } from "@/lib/calc/gift-result-warnings";
 import { GiftTaxValuationFormTable } from "@/components/calc/results/GiftTaxValuationFormTable";
 import { GiftValuationBasisCard } from "@/components/calc/results/GiftValuationBasisCard";
 import { UnlistedStockBesshiResultSection } from "@/components/calc/results/UnlistedStockBesshiResultSection";
@@ -266,6 +267,9 @@ export function GiftTaxResultView({
     () => resolveGiftFilingDueDates(giftDate, statutoryDeadline),
     [giftDate, statutoryDeadline],
   );
+
+  // 「주의 사항」 목록 — PDF(gift-warning-notes.tsx)와 같은 헬퍼(같은 문구는 한 번만)
+  const displayWarnings = useMemo(() => giftResultWarnings(result), [result]);
 
   // 현재 결과뷰에 실제 렌더되는 leaf id (각 섹션 렌더 가드와 1:1 — 설계 §2.1)
   const availablePrintIds = useMemo(
@@ -625,14 +629,14 @@ export function GiftTaxResultView({
       </PrintSection>
 
       {/* 경고 */}
-      {result.warnings.length > 0 && (
+      {displayWarnings.length > 0 && (
         <PrintSection id="warnings" selectedIds={selectedPrintIds}>
         <div className="border border-amber-200 dark:border-amber-700 rounded-xl p-4 space-y-2">
           <h4 className="text-sm font-semibold text-amber-800 dark:text-amber-200">
             주의 사항
           </h4>
           <ul className="space-y-1.5">
-            {result.warnings.map((w, i) => (
+            {displayWarnings.map((w, i) => (
               <li key={i} className="text-xs text-amber-700 dark:text-amber-400">
                 ⚠️ {w}
               </li>

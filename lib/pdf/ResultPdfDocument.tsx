@@ -13,6 +13,7 @@ import { isRecord } from "./ResultPdfPrimitives";
 import { InheritanceGiftSection } from "./sections/inheritance-gift-section";
 import { InheritanceCulturalDeferralPdfNotes } from "./sections/inheritance-cultural-deferral-notes";
 import { InheritanceWarningPdfNotes } from "./sections/inheritance-warning-notes";
+import { GiftWarningPdfNotes } from "./sections/gift-warning-notes";
 import { AcquisitionReductionDetailsPdf } from "./sections/acquisition-reduction-details-section";
 import { fmtArea } from "./ResultPdfPrimitives";
 import { fmtRatePrecise } from "./ResultPdfPrimitives";
@@ -35,6 +36,8 @@ import { netTaxAfterCulturalDeferral } from "@/lib/tax-engine/inheritance-cultur
 // 화면·신고서와 **같은 헬퍼**를 써야 값이 갈리지 않는다 — 순수 함수라 레이어 역행 없이 재사용한다
 // (dual-truth 회피: memory `single-source-engine-helper`).
 import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { GiftTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 // ─── 공통 타입 ──────────────────────────────────────────────────
 // 양도·취득 `steps`는 {formula, legalBasis}, 상속·증여 `breakdown`은 {note, lawRef}다 — 둘 다 읽는다(pdf-core-06).
@@ -577,7 +580,8 @@ export function ResultPdfDocument({
         {/* §74 징수유예 확인 필요 고지 — 징수유예 차감·가산세가 맨 위 금액 카드·별지9호에도 찍히므로 항목 선택과 무관하게 싣는다(RO2612 별건 4). */}
         {taxType === "inheritance" && <InheritanceCulturalDeferralPdfNotes result={r as unknown as InheritanceTaxResult} />}
         {/* 주의 사항 — 화면 「주의 사항」 카드와 같은 목록. 금액의 확인 필요 사항이라 항목 선택과 무관하게 싣는다. */}
-        {taxType === "inheritance" && <InheritanceWarningPdfNotes result={r as unknown as InheritanceTaxResult} />}
+        {taxType === "inheritance" && <InheritanceWarningPdfNotes result={r as unknown as InheritanceTaxResult} estateItems={inputData?.estateItems as EstateItem[] | undefined} />}
+        {taxType === "gift" && <GiftWarningPdfNotes result={r as unknown as GiftTaxResult} />}
         {taxType === "property" && <PropertySection r={r} selectedSectionIds={selectedSectionIds} />}
         {taxType === "comprehensive_property" && <ComprehensiveSection r={r} selectedSectionIds={selectedSectionIds} />}
 

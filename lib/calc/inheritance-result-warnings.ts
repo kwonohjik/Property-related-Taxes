@@ -13,10 +13,17 @@
  * 빼지 않는 것: 동거 10년 미달 경고 — 동거주택 카드는 배제 배지·일반 문장만 보이고 계산한 동거연수와
  * 「실제 동거기간을 확인하세요」는 보이지 않는다(CohabitDeductionDetailCard의 연수 행은 미배제 분기에만 있다).
  *
- * PDF는 같은 목록을 싣는다. PDF에는 재산 평가 내역·징수유예 카드가 없다 — 징수유예 고지는 PDF 징수유예 고지
- * (inheritance-cultural-deferral-notes.tsx)가 싣고, 재산 평가 경고는 이 수정 전과 같이 PDF에 없다.
+ * PDF는 같은 목록을 싣는다. PDF에는 재산 평가 내역·징수유예·비과세 카드가 없다 — 징수유예 고지는 PDF 징수유예 고지
+ * (inheritance-cultural-deferral-notes.tsx)가 싣고, 재산 평가 경고와 비과세 항목 경고는 `inheritancePdfCardWarningGroups`로
+ * 자산·항목별로 묶어 PDF 「주의 사항」 아래에 싣는다(2026-12-18 — 그 전에는 PDF 어디에도 없었다).
  */
-import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { EstateItem, InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { ASSET_CATEGORY_LABELS } from "@/components/calc/results/InheritanceTaxResultView.types";
+
+/** 재산 표시명 — 이름(공백 제거)이 있으면 이름, 없으면 재산 종류 라벨. 화면 「재산 평가 내역」과 PDF가 같이 쓴다(내부 id 노출 금지). */
+export function inheritanceAssetDisplayName(item: EstateItem | undefined): string {
+  return item?.name?.trim() || (item ? ASSET_CATEGORY_LABELS[item.category] : undefined) || "재산";
+}
 
 export function inheritanceWarningsShownElsewhere(result: InheritanceTaxResult): Set<string> {
   const shown = new Set<string>();
@@ -31,4 +38,34 @@ export function inheritanceWarningsShownElsewhere(result: InheritanceTaxResult):
 export function inheritanceResidualWarnings(result: InheritanceTaxResult): string[] {
   const shown = inheritanceWarningsShownElsewhere(result);
   return [...new Set(result.warnings ?? [])].filter((w) => !shown.has(w));
+}
+
+/** PDF 「주의 사항」 아래 묶음 — 화면에서는 다른 카드가 그리지만 PDF에는 그 카드가 없는 경고. */
+export interface InheritancePdfWarningGroup {
+  /** 「재산 평가 — 토지」·「비과세 — 금양임야」·「과세가액 불산입 — 공익법인 출연 재산」 */
+  title: string;
+  warnings: string[];
+}
+
+/**
+ * 화면 「재산 평가 내역」(valuationResults[].warnings)과 비과세·과세가액 불산입 카드(exemptionDetail.itemResults[].warnings)가 그리는 경고를
+ * 자산·항목별로 묶는다. 순서는 결과 배열 순서, 같은 묶음 안의 같은 문구는 한 번만, 경고 없는 자산·항목은 뺀다.
+ */
+export function inheritancePdfCardWarningGroups(
+  result: InheritanceTaxResult,
+  estateItems: EstateItem[] | undefined,
+): InheritancePdfWarningGroup[] {
+  const byId = new Map((estateItems ?? []).map((it) => [it.id, it]));
+  const groups: InheritancePdfWarningGroup[] = [];
+  for (const vr of result.valuationResults ?? []) {
+    const ws = [...new Set(vr.warnings ?? [])];
+    if (ws.length > 0) groups.push({ title: `재산 평가 — ${inheritanceAssetDisplayName(byId.get(vr.estateItemId))}`, warnings: ws });
+  }
+  for (const ir of result.exemptionDetail?.itemResults ?? []) {
+    const ws = [...new Set(ir.warnings ?? [])];
+    // 화면 비과세 카드와 같은 분류 — §16·§17 과세가액 불산입(treatment "not_included")은 §12 비과세와 따로 부른다.
+    const kind = ir.treatment === "not_included" ? "과세가액 불산입" : "비과세";
+    if (ws.length > 0) groups.push({ title: `${kind} — ${ir.ruleName}`, warnings: ws });
+  }
+  return groups;
 }
