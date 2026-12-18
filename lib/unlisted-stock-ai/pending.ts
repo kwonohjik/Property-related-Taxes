@@ -3,7 +3,7 @@
  * 「모름」 선택지는 없다(D-11) — 남은 자리가 하나라도 있으면 종목을 만들지 않는다.
  */
 import type { FyAmountField } from "./mapping-dictionary";
-import type { DraftCapitalChange, NetAssetField } from "./map-net-asset";
+import type { NetAssetField } from "./map-net-asset";
 import type { UnlistedAiAnswer } from "./answers";
 
 export type PendingCode =
@@ -33,12 +33,8 @@ export type PendingCode =
   | "J-19"
   /** ⑮ (상속만) 사망으로 확정된 퇴직수당금 등 */
   | "J-20"
-  /** 자본금 변동 확인 */
-  | "J-22"
-  /** 사업개시일 확인 */
-  | "F-7"
-  /** 1주당 액면가액(문서에서 못 읽었을 때) */
-  | "F-8"
+  /** 서식이 없을 때 — 그 서식 없이 계산해도 되는지(제50호(을) · 계획 v3 Q-3 (b)) */
+  | "missing_doc"
   /** 제15호 미분류 행의 성격(⑩~⑰ 또는 차감 대상 아님) */
   | "J-4"
   /** ⑳ 감가상각 시인부족액·추인액 · ⑥㉑ 외화환산손익 (연도별) */
@@ -95,8 +91,6 @@ export type PendingItem = {
   outsideDocuments?: true;
   /** 한 질문에 묶은 행(J-5 충당금 — 행마다 답) */
   rows?: { key: string; account: string; amount: number | null; parent?: { label: string; amount: number } }[];
-  /** J-22 — 문서에서 읽은 자본금 변동 행(인쇄 숫자가 어긋난 행은 J-12 답 뒤에 들어온다) · `note` = 문서에 적힌 건수 */
-  capitalRows?: (DraftCapitalChange & { page: number })[];
   /**
    * 작성방법 문언·조문이 답을 정하는 자리 — 질문 표가 아니라 「자동 판정」 묶음에 근거와 함께 보인다(Q-A).
    * 사용자가 답을 넣으면(「바꾸기」) 그 답이 이긴다.

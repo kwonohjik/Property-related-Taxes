@@ -64,19 +64,18 @@ describe("UP-2 업로드 → 분석 → 질문 표", () => {
   it("첫 화면 평가기준일은 도구의 평가기준일 · 업로드 1회 = 요청 1회 · 질문 표가 뜨고 미답이면 추가 버튼이 막힌다", async () => {
     const { dialog } = await openAndAnalyze();
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(within(dialog).getByTestId("unlisted-pdf-unanswered-count").textContent).toContain("질문 31건");
+    expect(within(dialog).getByTestId("unlisted-pdf-unanswered-count").textContent).toContain("질문 29건");
     expect(within(dialog).getByTestId("unlisted-pdf-add")).toBeDisabled();
   });
 
-  it("F-7 사업개시일은 문서 날짜로 답이 채워져 있다 · J-12 「값이 맞음」·J-22 「문서 내용이 맞음」을 고르면 답한 질문이 된다", async () => {
+  it("사업개시일·자본금 변동은 질문이 아니라 입력란 · J-12 「값이 맞음」을 고르면 답한 질문이 된다", async () => {
     const { dialog } = await openAndAnalyze();
-    expect(within(dialog).getByTestId("unlisted-pdf-q-F-7").getAttribute("data-answered")).toBe("yes");
+    expect(within(dialog).queryByTestId("unlisted-pdf-q-F-7")).toBeNull();
+    expect(within(dialog).queryByTestId("unlisted-pdf-q-J-22")).toBeNull();
     const j12 = within(dialog).getByTestId("unlisted-pdf-q-J-12_form3_form3_2022-12-31_0");
     expect(j12.getAttribute("data-answered")).toBe("no");
     fireEvent.click(within(j12).getByTestId("unlisted-pdf-answer-J-12_form3_form3_2022-12-31_0-keep"));
     await waitFor(() => expect(within(dialog).getByTestId("unlisted-pdf-q-J-12_form3_form3_2022-12-31_0").getAttribute("data-answered")).toBe("yes"));
-    fireEvent.click(within(dialog).getByTestId("unlisted-pdf-answer-J-22-doc"));
-    await waitFor(() => expect(within(dialog).getByTestId("unlisted-pdf-q-J-22").getAttribute("data-answered")).toBe("yes"));
     expect(within(dialog).getByTestId("unlisted-pdf-unanswered-count").textContent).toContain("답하지 않은 질문 28건");
   });
 
@@ -101,7 +100,7 @@ describe("UP-3 자동 판정 묶음(Q-A) · 충당금 한 질문(Q-C)", () => {
     fireEvent.click(within(row as HTMLElement).getByTestId(`${tid.replace("unlisted-pdf-auto-", "unlisted-pdf-answer-")}-included`));
     await waitFor(() => expect(within(dialog).getByTestId(tid).getAttribute("data-overridden")).toBe("yes"));
     expect(within(dialog).getByTestId(tid).textContent).toContain("③에 넣는 유보");
-    expect(within(dialog).getByTestId("unlisted-pdf-unanswered-count").textContent).toContain("질문 31건");
+    expect(within(dialog).getByTestId("unlisted-pdf-unanswered-count").textContent).toContain("질문 29건");
   });
 
   it("충당금 7개는 한 질문 — 「없음」 한 번이면 답한 질문", async () => {
@@ -118,16 +117,45 @@ describe("UP-4 질문 표시 후속 수정(계획 question-display-fixes)", () =
     const { dialog } = await openAndAnalyze();
     expect(within(dialog).getByTestId("unlisted-pdf-add")).toBeDisabled();
     const reason = within(dialog).getByTestId("unlisted-pdf-add-reason").textContent!;
-    expect(reason).toContain("답하지 않은 질문 30건 — 첫째:");
+    expect(reason).toContain("답하지 않은 질문 29건 — 첫째:");
   });
 
-  it("J-22 카드에 읽은 행 · J-12 제3호 카드에 사업연도·쪽", async () => {
+  it("J-12 제3호 카드에 사업연도·쪽", async () => {
     const { dialog } = await openAndAnalyze();
-    const row = within(within(dialog).getByTestId("unlisted-pdf-q-J-22")).getByTestId("unlisted-pdf-answer-J-22-row-0");
-    expect(row.textContent).toContain("2024.03.27");
-    expect(row.textContent).toContain("10,000주");
     const j12 = within(dialog).getByTestId("unlisted-pdf-q-J-12_form3_form3_2022-12-31_0");
     expect(j12.textContent).toContain("검산이 맞지 않습니다(2022 사업연도 · 8쪽)");
     expect(j12.textContent).not.toContain("codes.");
+  });
+});
+
+describe("MP-8 회사 기본정보·평가차이 자료 입력란(계획 v3 §3)", () => {
+  it("분석 결과 맨 위 · 올린 자료로 채움 · 자본금 변동 행 종류 = 유상증자 · 빠진 서식 없음", async () => {
+    const { dialog } = await openAndAnalyze();
+    const order = Array.from(dialog.querySelectorAll('[data-testid="unlisted-pdf-manual-docs"], [data-testid="unlisted-pdf-documents"], [data-testid="unlisted-pdf-questions"]')).map((e) => e.getAttribute("data-testid"));
+    expect(order).toEqual(["unlisted-pdf-manual-docs", "unlisted-pdf-documents", "unlisted-pdf-questions"]);
+    expect((within(dialog).getByTestId("unlisted-pdf-corp-name-input") as HTMLInputElement).value).toBe("사례 K");
+    expect((within(dialog).getByTestId("unlisted-pdf-corp-total-input") as HTMLInputElement).value).toBe("110,000");
+    expect(within(dialog).getByTestId("unlisted-pdf-corp-source").textContent).toContain("올린 자료에서 채움 · 1쪽");
+    expect(checkedRadioValue(dialog, "unlisted-pdf-corp-change-0-kind")).toBe("paid_in");
+    expect(checkedRadioValue(dialog, "unlisted-pdf-delta-has")).toBe("yes");
+    expect(within(dialog).queryByTestId("unlisted-pdf-missing-docs")).toBeNull();
+  });
+
+  it("법인명을 지우면 추가 이유 줄이 입력란 빈 칸을 먼저 보이고 「그 칸으로 이동」은 법인명 칸으로 간다", async () => {
+    const { dialog } = await openAndAnalyze();
+    fireEvent.change(within(dialog).getByTestId("unlisted-pdf-corp-name-input"), { target: { value: "" } });
+    await waitFor(() => expect(within(dialog).getByTestId("unlisted-pdf-add-reason").textContent).toContain("입력란 빈 칸 1건 — 첫째: 회사 기본정보 — 법인명을 넣으세요"));
+    Element.prototype.scrollIntoView = vi.fn();
+    fireEvent.click(within(dialog).getByTestId("unlisted-pdf-add-reason-go"));
+    expect(document.activeElement).toBe(within(dialog).getByTestId("unlisted-pdf-corp-name-input"));
+  });
+
+  it("행 빈 칸(유상증자 납입액)이면 「그 칸으로 이동」이 행의 「삭제」가 아니라 그 금액 칸으로 간다", async () => {
+    const { dialog } = await openAndAnalyze();
+    fireEvent.change(within(dialog).getByTestId("unlisted-pdf-corp-change-0-price-input"), { target: { value: "" } });
+    await waitFor(() => expect(within(dialog).getByTestId("unlisted-pdf-add-reason").textContent).toContain("자본금 변동 1행 빈 칸 — 1주당 납입액"));
+    Element.prototype.scrollIntoView = vi.fn();
+    fireEvent.click(within(dialog).getByTestId("unlisted-pdf-add-reason-go"));
+    expect(document.activeElement).toBe(within(dialog).getByTestId("unlisted-pdf-corp-change-0-price-input"));
   });
 });

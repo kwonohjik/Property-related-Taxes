@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { autoDecisionText, questionText } from "@/lib/calc/unlisted-stock-ai-questions";
 import type { PendingItem } from "@/lib/unlisted-stock-ai/pending";
 import type { UnlistedAiAnswer, UnlistedAiAnswers } from "@/lib/unlisted-stock-ai/answers";
+import type { ManualDocsIssue } from "@/lib/unlisted-stock-ai/manual-docs";
 import { UnlistedPdfAnswerField, type AnswerContext } from "./UnlistedPdfAnswerField";
 
 const cardTestId = (id: string) => `unlisted-pdf-q-${id.replace(/[^\w-]/g, "_")}`;
@@ -21,21 +22,34 @@ const displayOrder = (questions: PendingItem[]) => [...questions.filter((p) => !
 
 /**
  * 「이 내용으로 비상장주식 추가」가 꺼진 이유 — 버튼 옆 한 줄(계획 question-display-fixes §3).
- * 차단 사유가 있으면 그 문장, 없으면 답하지 않은 질문 수와 화면에서 첫째인 질문 + 그 질문으로 이동.
+ * 차단 사유가 있으면 그 문장, 다음은 맨 위 입력란의 빈 필수 칸(계획 v3 §3.3 ⑤), 없으면 답하지 않은 질문 수와 화면에서 첫째인 질문 + 그 자리로 이동.
  */
-export function UnlistedPdfAddReason({ questions, unanswered, blockers }: { questions: PendingItem[]; unanswered: PendingItem[]; blockers: string[] }) {
+const focusInto = (testId: string) => {
+  const el = document.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+  el?.scrollIntoView({ block: "center" });
+  // 입력 칸이 먼저 — 행 머리의 「삭제」 버튼으로 가지 않게
+  (el?.querySelector<HTMLElement>("input, textarea, select") ?? el?.querySelector<HTMLElement>("button, [tabindex]:not([tabindex='-1'])"))?.focus();
+};
+
+export function UnlistedPdfAddReason({ questions, unanswered, blockers, inputIssues = [] }: { questions: PendingItem[]; unanswered: PendingItem[]; blockers: string[]; inputIssues?: ManualDocsIssue[] }) {
   const open = new Set(unanswered.map((p) => p.id));
   const first = displayOrder(questions).find((p) => open.has(p.id));
   if (blockers.length > 0) {
     return <p className="mr-auto text-caption text-muted-foreground" data-testid="unlisted-pdf-add-reason">{blockers[0]}{blockers.length > 1 ? ` 외 ${blockers.length - 1}건` : ""}</p>;
   }
+  if (inputIssues.length > 0) {
+    return (
+      <p className="mr-auto flex flex-wrap items-center gap-x-2 text-caption text-muted-foreground" data-testid="unlisted-pdf-add-reason">
+        <span>입력란 빈 칸 {inputIssues.length}건 — 첫째: {inputIssues[0].text}</span>
+        <Button type="button" variant="link" size="sm" className="h-auto p-0 text-caption" onClick={() => focusInto(inputIssues[0].testId)} data-testid="unlisted-pdf-add-reason-go">
+          그 칸으로 이동
+        </Button>
+      </p>
+    );
+  }
   if (!first) return null;
   const title = questionText(first).title;
-  const go = () => {
-    const card = document.querySelector<HTMLElement>(`[data-testid="${cardTestId(first.id)}"]`);
-    card?.scrollIntoView({ block: "center" });
-    card?.querySelector<HTMLElement>("input, button, [tabindex]:not([tabindex='-1'])")?.focus();
-  };
+  const go = () => focusInto(cardTestId(first.id));
   return (
     <p className="mr-auto flex flex-wrap items-center gap-x-2 text-caption text-muted-foreground" data-testid="unlisted-pdf-add-reason">
       <span>

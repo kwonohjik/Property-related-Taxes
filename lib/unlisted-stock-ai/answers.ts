@@ -7,10 +7,6 @@ import type { BookFloorJustification } from "@/lib/tax-engine/property-valuation
 import type { StockPremiumExclusionReason, UnlistedNetAssetOnlyReason } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 import type { Section53_8_2Input } from "@/lib/tax-engine/types/stock-premium-exclusion.types";
 import type { FyAmountField } from "./mapping-dictionary";
-import type { DraftCapitalChange } from "./map-net-asset";
-
-/** J-22 「값을 고침」 — 종류는 고치지 않는다(계획 V-3) */
-export type CapitalChangeOverride = Partial<Pick<DraftCapitalChange, "changeDate" | "sharesIssued" | "pricePerShare">>;
 
 /** 첫 화면(업로드와 함께) — 문서에 없는 법인·주주 사실(D-19) */
 export type UnlistedAiBasics = {
@@ -62,16 +58,13 @@ export type UnlistedAiAnswer =
   | { code: "J-19"; amount: number }
   | { code: "J-20"; amount: number }
   | { code: "J-21"; amount: number }
-  /** 문서 행 그대로(doc) · 행마다 고친 칸을 덮음(fix — 키 = `capitalRows` 번호) · 변동 없음(none) */
-  | { code: "J-22"; mode: "doc" | "none" }
-  | { code: "J-22"; mode: "fix"; overrides: Record<number, CapitalChangeOverride> }
   | { code: "J-23"; amount: number }
   | { code: "J-24"; applies: false }
   | { code: "J-24"; applies: true; personalAmounts: (number | null)[] }
   | { code: "F-4"; isRealEstateHeavy: boolean }
   | { code: "F-6"; reason: UnlistedNetAssetOnlyReason | "none" }
-  | { code: "F-7"; date: string }
-  | { code: "F-8"; amount: number }
+  /** 그 서식이 있는가 — 없음(false)만 유효한 답, 있으면 파일 단계로 돌아가 함께 올린다 */
+  | { code: "missing_doc"; hasDocument: boolean }
   | { code: "missing_amount"; amount: number };
 
 export type UnlistedAiAnswers = Partial<Record<string, UnlistedAiAnswer>>;

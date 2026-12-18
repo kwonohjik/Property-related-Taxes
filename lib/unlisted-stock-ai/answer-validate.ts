@@ -44,22 +44,15 @@ export function isValidAnswer(p: PendingItem, a: UnlistedAiAnswer | undefined): 
       return a.rows.every((r) => nonNeg(r.evaluationAmount) && nonNeg(r.bookAmount) && r.accountName.trim() !== "");
     case "J-18":
       return [a.corporateTax, a.farmSurtax, a.localIncomeTax].every(nonNeg);
-    case "J-22":
-      if (a.mode === "doc" || a.mode === "none") return true;
-      if (a.mode !== "fix") return false;
-      return Object.values(a.overrides).every(
-        (o) => (o.changeDate === undefined || isoDate(o.changeDate)) && (o.sharesIssued === undefined || (won(o.sharesIssued) && o.sharesIssued > 0)) && (o.pricePerShare === undefined || nonNeg(o.pricePerShare)),
-      );
     case "J-24":
       return a.applies === false || a.personalAmounts.every((x) => x === null || won(x));
     case "F-4":
       return typeof a.isRealEstateHeavy === "boolean";
     case "F-6":
       return ["none", "liquidation", "lt3y", "real_estate_80", "stock_holding_80", "remaining_3y"].includes(a.reason);
-    case "F-7":
-      return isoDate(a.date);
-    case "F-8":
-      return nonNeg(a.amount) && a.amount > 0;
+    case "missing_doc":
+      // 「서식이 있음」은 답이 아니라 다시 올리라는 뜻 — 종목을 만들지 않는다
+      return a.hasDocument === false;
     case "J-8":
       return nonNeg(a.securedAmount);
     default:

@@ -80,12 +80,12 @@ describe("MN-2 사례 K — 행과 질문", () => {
     expect(codes("J-6")[0].related).toEqual([{ label: "confirmedRights", amount: 500_000_000 }]);
     expect(codes("J-17")[0].related).toEqual([{ label: "dividend", amount: K.dividendPayable }]);
   });
-  it("제1쪽 — 발행주식총수·액면가·자본금 변동 = 해답 · 사업개시일은 넣지 않고 F-7", () => {
+  it("제1쪽 — 발행주식총수·액면가·자본금 변동·사업개시일 = 해답 · 질문 없음(회사 기본정보 입력란 — 계획 v3 Q-5 (a))", () => {
     const k = caseK();
     expect(m.page1).toMatchObject({ totalShares: k.totalShares, faceValuePerShare: k.faceValuePerShare, capital: 1_100_000_000, evaluationDate: "2025-03-20" });
     expect(m.page1.capitalChanges).toEqual([{ changeType: "paid_in", changeDate: "2024-03-27", sharesIssued: 10_000, pricePerShare: 10_000 }]);
-    expect(codes("F-7")[0].note).toBe("1991-04-19");
-    expect(codes("F-8")).toEqual([]);
+    expect(m.page1.businessStartDate).toBe("1991-04-19");
+    expect(m.pending.filter((p) => ["F-7", "F-8", "J-22"].includes(p.code))).toEqual([]);
   });
 });
 
@@ -111,13 +111,12 @@ describe("MN-3 분기", () => {
     expect(r.reservedRows.map((x) => x.accountName)).toEqual(["미확정비용"]);
     expect(r.pending.filter((p) => p.code === "J-1")).toHaveLength(1);
   });
-  it("인쇄 오기 총계 → ① 비우고 J-12 · 액면가 없으면 F-8", () => {
+  it("인쇄 오기 총계 → ① 비우고 J-12(액면가는 질문이 아니라 회사 기본정보 입력란 — 계획 v3 Q-5 (a))", () => {
     const doc = bs([]);
     (doc.data as { totals: Record<string, unknown> }).totals.totalAssets = a(2_236_788_998, 1, "2,236,788998");
     const r = mapNetAsset([doc]);
     expect(r.values.bsTotalAssets).toBeUndefined();
     expect(r.pending.find((p) => p.code === "J-12")?.quote).toBe("2,236,788998");
-    expect(r.pending.filter((p) => p.code === "F-8")).toHaveLength(1);
   });
 });
 

@@ -61,9 +61,9 @@ describe("CL-2 checkDocumentSet", () => {
   it("3개 사업연도 + 평가기준일 재무상태표 → finding·차단 없음", () => {
     expect(checkDocumentSet(three, [corp("2025-03-20"), bsDoc("2025-03-20")])).toEqual({ findings: [], blockers: [] });
   });
-  it("D-12 — 평가기준일 재무상태표 없음 · 기준일 다름 → 차단", () => {
+  it("D-12 — 평가기준일 재무상태표 없음 → 차단 · 기준일 대조는 첫 화면 평가기준일로 buildFragment가 한다(계획 v3 §3.3 ⑦)", () => {
     expect(checkDocumentSet(three, [corp("2025-03-20")]).blockers).toHaveLength(1);
-    expect(checkDocumentSet(three, [corp("2025-03-20"), bsDoc("2024-12-31")]).blockers[0]).toContain("2024-12-31");
+    expect(checkDocumentSet(three, [corp("2025-03-20"), bsDoc("2024-12-31")]).blockers).toEqual([]);
   });
   it("D-14 — 책임준비금 계정 → 차단", () => {
     expect(checkDocumentSet(three, [corp("2025-03-20"), bsDoc("2025-03-20", ["보험계약 책임준비금"])]).blockers[0]).toContain("보험업");

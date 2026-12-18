@@ -1,6 +1,7 @@
 /**
  * PR-3d — 사례 K 끝에서 끝까지: 추출 결과(실호출 3회차 숫자) + 첫 화면 입력 + 교재 해답이 고른 답 → 엔진 = PR-0a 기준선.
  * 답은 질문 목록을 받아 질문마다 채운다(화면과 같은 순서) — 질문이 빠지거나 남으면 여기서 드러난다.
+ * 묶음은 화면과 같이 회사 기본정보·평가차이 자료 입력란을 거친다(계획 v3 §3 — 올린 자료로 채운 입력란 그대로).
  */
 import { describe, it, expect } from "vitest";
 import { buildFragment } from "@/lib/unlisted-stock-ai/build-fragment";
@@ -10,6 +11,13 @@ import type { PendingItem } from "@/lib/unlisted-stock-ai/pending";
 import { evaluateUnlistedStockV2 } from "@/lib/tax-engine/property-valuation/unlisted-orchestrator";
 import { caseKBundle, CASE_K_BASICS } from "./_case-k-bundle.fixture";
 import { caseKReservedRows } from "@/__tests__/tax-engine/_helpers/unlisted-case-k.fixture";
+import { applyManualDocs, draftFromBundle } from "@/lib/unlisted-stock-ai/manual-docs";
+
+/** 화면 경로 — 분석 결과 → 입력란(올린 자료로 채움) → 묶음 */
+function screenBundle() {
+  const raw = caseKBundle();
+  return applyManualDocs({ bundle: raw, findings: runCrossCheck(raw) }, draftFromBundle(raw));
+}
 
 const TREATMENT = Object.fromEntries(caseKReservedRows().map((r) => [r.accountName, r.treatment]));
 
@@ -35,17 +43,14 @@ function textbookAnswer(p: PendingItem): UnlistedAiAnswer {
     case "J-17": return { code: "J-17", amount: 124_327_260 };
     case "J-18": return { code: "J-18", corporateTax: 80_000_000, farmSurtax: 0, localIncomeTax: 8_000_000 };
     case "J-21": return { code: "J-21", amount: 0 };
-    case "J-22": return { code: "J-22", mode: "doc" };
     case "F-4": return { code: "F-4", isRealEstateHeavy: false };
     case "F-6": return { code: "F-6", reason: "none" };
-    case "F-7": return { code: "F-7", date: p.note! };
     default: throw new Error(`사례 K에서 예상하지 않은 질문 ${p.id}`);
   }
 }
 
-describe("BF-1 사례 K — 추출 결과 + 답 → 엔진 = PR-0a 기준선", () => {
-  const bundle = caseKBundle();
-  const findings = runCrossCheck(bundle);
+describe("BF-1 사례 K — 추출 결과 + 입력란 + 답 → 엔진 = PR-0a 기준선", () => {
+  const { bundle, findings } = screenBundle();
   const base = { bundle, findings, blockers: [], basics: CASE_K_BASICS };
   const first = buildFragment({ ...base, answers: {} });
 
@@ -72,6 +77,15 @@ describe("BF-1 사례 K — 추출 결과 + 답 → 엔진 = PR-0a 기준선", (
     expect(r.finalPerShareValue).toBe(301_746);
   });
 
+  it("MP-1 입력란을 올린 자료 그대로 두면 추출 결과를 바로 쓴 것과 엔진 입력이 같다", () => {
+    const raw = caseKBundle();
+    const direct = buildFragment({ bundle: raw, findings: runCrossCheck(raw), blockers: [], basics: CASE_K_BASICS, answers });
+    expect(direct.input).toEqual(done.input);
+    expect(done.input!.capitalChanges.map((c) => [c.changeType, c.sharesIssued, c.pricePerShare])).toEqual([["paid_in", 10_000, 10_000]]);
+    expect([done.input!.corpName, done.input!.faceValuePerShare, done.input!.totalShares]).toEqual(["사례 K", 10_000, 110_000]);
+    expect(done.input!.businessStartDate?.toISOString().slice(0, 10)).toBe("1991-04-19");
+  });
+
   it("질문 하나를 지우면 다시 입력을 만들지 않는다(미답 = 차단, D-11)", () => {
     const id = first.questions.find((p) => p.code === "J-18")!.id;
     const { [id]: _drop, ...rest } = answers;
@@ -80,8 +94,10 @@ describe("BF-1 사례 K — 추출 결과 + 답 → 엔진 = PR-0a 기준선", (
   });
 
   // 질문 자동화 확대(계획 net-asset-automation · Q-A~Q-F (a)) — 교재 답과 같은 판정을 문언·조문으로 정한다
-  it("AD-1 답 전 질문 31건 · 자동 판정 6건(③ 유보 4 · J-4 재고자산평가충당금 · ⑬ 배당금) — 교재 답과 같다", () => {
-    expect(first.questions).toHaveLength(31);
+  // 계획 v3 Q-5 (a) — 사업개시일(F-7)·자본금 변동(J-22)은 질문이 아니라 입력란(31 → 29)
+  it("AD-1 답 전 질문 29건 · 자동 판정 6건(③ 유보 4 · J-4 재고자산평가충당금 · ⑬ 배당금) — 교재 답과 같다", () => {
+    expect(first.questions).toHaveLength(29);
+    expect(first.questions.some((p) => ["F-7", "F-8", "J-22", "missing_doc"].includes(p.code) || p.id === "missing_amount:totalShares")).toBe(false);
     const auto = Object.fromEntries(first.autoDecisions.map((p) => [`${p.code}:${p.account ?? ""}`, p.auto!.answer]));
     expect(auto).toEqual({
       "J-1:미확정비용": { code: "J-1", treatment: TREATMENT["미확정비용"] },
@@ -95,7 +111,7 @@ describe("BF-1 사례 K — 추출 결과 + 답 → 엔진 = PR-0a 기준선", (
   });
 
   it("AD-2 R-3 — J-11 답으로 미수수익 평가 행이 생기면 J-1 미수수익은 질문에서 자동 ㉢으로 옮긴다", () => {
-    expect(done.questions).toHaveLength(30);
+    expect(done.questions).toHaveLength(28);
     expect(done.autoDecisions.find((p) => p.code === "J-1" && p.account === "미수수익")?.auto?.answer).toEqual({ code: "J-1", treatment: "excluded_valued_asset" });
   });
 
@@ -108,8 +124,7 @@ describe("BF-1 사례 K — 추출 결과 + 답 → 엔진 = PR-0a 기준선", (
 });
 
 describe("BF-2 분기 — 사례 K 답에서 하나씩 바꾼다", () => {
-  const bundle = caseKBundle();
-  const findings = runCrossCheck(bundle);
+  const { bundle, findings } = screenBundle();
   const base = { bundle, findings, blockers: [] as string[], basics: CASE_K_BASICS };
   const first = buildFragment({ ...base, answers: {} });
   const answers: UnlistedAiAnswers = Object.fromEntries(first.questions.map((p) => [p.id, textbookAnswer(p)]));
@@ -144,31 +159,21 @@ describe("BF-2 분기 — 사례 K 답에서 하나씩 바꾼다", () => {
     expect(row.bookFloor).toEqual({ statutoryBookAmount: 400_000_000, justification: "justified" });
     expect(evaluateUnlistedStockV2(justified).netAssetTotal).toBe(41_490_185_071 - (400_000_000 - 381_384_900));
   });
-  it("JD-4b J-22 — 맞음 = 문서 행 · 값을 고침 = 고친 칸만 바뀜 · 변동 없음 = 빈 목록", () => {
-    const shape = (a: UnlistedAiAnswer) => engine({ ...answers, [idOf("J-22")]: a }).capitalChanges.map((c) => [c.changeType, c.sharesIssued, c.pricePerShare]);
-    expect(shape({ code: "J-22", mode: "doc" })).toEqual([["paid_in", 10_000, 10_000]]);
-    expect(shape({ code: "J-22", mode: "fix", overrides: { 0: { sharesIssued: 12_000 } } })).toEqual([["paid_in", 12_000, 10_000]]);
-    expect(shape({ code: "J-22", mode: "none" })).toEqual([]);
-  });
-  it("JD-3b (V-1) 자본금 변동 행 주식수 인쇄가 어긋나 J-12로 고친 뒤 J-22 「맞음」 → 그 행이 엔진 입력에 있다", () => {
-    const b = bundle.map((d) => (d.kind === "corp_info" ? { ...d, data: { ...d.data, capitalChanges: d.data.capitalChanges.map((c) => ({ ...c, shares: { ...c.shares, quote: "12,000" } })) } } : d));
-    const f = runCrossCheck(b);
-    const run = (answers: UnlistedAiAnswers) => buildFragment({ bundle: b, findings: f, blockers: [], basics: CASE_K_BASICS, answers });
-    const answer = (qs: PendingItem[]) => Object.fromEntries(qs.map((p) => [p.id, p.path === "capitalChanges[0].shares" ? { code: "J-12", value: 10_000 } : textbookAnswer(p)])) as UnlistedAiAnswers;
-    // 행이 J-12 답으로 돌아오면 유상증자 조건 질문(J-21)이 새로 생긴다 — 화면처럼 답을 쌓아 한 번 더 답한다
-    const a1 = answer(run({}).questions);
-    const r = run({ ...a1, ...answer(run(a1).questions) });
-    expect(r.unanswered.map((p) => p.id)).toEqual([]);
-    expect(r.input!.capitalChanges.map((c) => [c.changeType, c.sharesIssued, c.pricePerShare])).toEqual([["paid_in", 10_000, 10_000]]);
-  });
   it("상속이면 J-20(하단 묶음)을 묻는다 · 증여면 묻지 않는다", () => {
     const inh = buildFragment({ ...base, basics: { ...CASE_K_BASICS, purpose: "inheritance" }, answers });
     expect(inh.unanswered.map((p) => p.code)).toEqual(["J-20"]);
     expect(first.questions.some((p) => p.code === "J-20")).toBe(false);
   });
-  it("문서의 평가기준일과 입력이 다르면 고지 · 입력 날짜로 계산", () => {
+  it("문서의 평가기준일과 입력이 다르면 고지 · 재무상태표 기준일이 입력 평가기준일과 달라 차단(D-12)", () => {
     const r = buildFragment({ ...base, basics: { ...CASE_K_BASICS, evaluationDate: "2025-03-21" }, answers });
     expect(r.notices.some((n) => n.includes("2025-03-20"))).toBe(true);
+    expect(r.blockers).toEqual(["재무상태표 기준일(2025-03-20)이 평가기준일(2025-03-21)과 다릅니다 — 평가기준일 재무상태표가 필요합니다(D-12)."]);
+    expect(r.input).toBeNull();
+  });
+  it("MP-7 회사 기본정보가 없어도 재무상태표 기준일 ≠ 입력 평가기준일이면 차단(계획 v3 §3.3 ⑦)", () => {
+    const b = bundle.filter((d) => d.kind !== "corp_info");
+    const r = buildFragment({ bundle: b, findings, blockers: [], basics: { ...CASE_K_BASICS, evaluationDate: "2025-03-21" }, answers });
+    expect(r.blockers.some((m) => m.startsWith("재무상태표 기준일(2025-03-20)"))).toBe(true);
   });
   it("제15호가 없는 연도 → 차단(직접 금액으로 대신하지 않는다)", () => {
     const b = bundle.filter((d) => d.docKey !== "form15:2023-12-31:0");

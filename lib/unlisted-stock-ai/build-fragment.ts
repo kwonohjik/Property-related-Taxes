@@ -20,6 +20,16 @@ import type { PendingItem } from "./pending";
 import type { UnlistedAiAnswer, UnlistedAiAnswers, UnlistedAiBasics } from "./answers";
 import { isValidAnswer } from "./answer-validate";
 import { accountKey, judgeReserved } from "./reserved-rules";
+import { BS_VALUATION_MISSING_BLOCKER } from "./classify";
+
+/** 빠진 서식 차단 문구 — 화면이 「빠진 서식」 카드와 겹치는 차단 줄을 가린다(계획 v3 §2.2 ③) */
+export const FORM3_MISSING_BLOCKER = "직전 3개 사업연도의 법인세 과세표준 및 세액조정계산서가 모두 있어야 합니다.";
+const form15MissingBlocker = (end: string) => `${end} 사업연도 소득금액조정합계표가 없습니다 — 그 문서를 함께 올리세요.`;
+export function missingFormBlockerKind(text: string): "bs_valuation" | "form3" | "form15" | null {
+  if (text === BS_VALUATION_MISSING_BLOCKER) return "bs_valuation";
+  if (text === FORM3_MISSING_BLOCKER) return "form3";
+  return /사업연도 소득금액조정합계표가 없습니다 — 그 문서를 함께 올리세요\.$/.test(text) ? "form15" : null;
+}
 
 export type BuildFragmentResult = {
   /** 미답·차단이 없을 때만 */
@@ -83,7 +93,9 @@ function collect(bundle: readonly ExtractedDocument[], findings: readonly CrossC
   const na = mapNetAsset(bundle, basics.evaluationDate);
   const post = postAnalysisQuestions(bundle, findings, fy, na, basics.evaluationDate);
   const byKey = new Map(bundle.map((d) => [d.docKey, d]));
-  const all = [...fy.pending, ...judgeReserved(na.pending, bundle, valuedAccounts(na, answers)), ...post.pending]
+  // 제50호(을)이 없으면 그 서식 없이 계산해도 되는지 묻는다(계획 v3 Q-3 (b)) — 문서 근거 질문 맨 위
+  const missingDoc: PendingItem[] = bundle.some((d) => d.kind === "form50eul") ? [] : [{ id: "missing_doc:form50eul", code: "missing_doc" }];
+  const all = [...missingDoc, ...fy.pending, ...judgeReserved(na.pending, bundle, valuedAccounts(na, answers)), ...post.pending]
     .filter((p) => !(p.code === "J-20" && basics.purpose !== "inheritance"))
     .map((p) => (p.code === "J-12" && p.docKey ? locate(p, byKey.get(p.docKey)) : p));
   return { fy, na, post, all, questions: all.filter((p) => !p.auto), autoDecisions: all.filter((p) => p.auto) };
@@ -127,9 +139,6 @@ export function buildFragment(opts: {
   const goodwill: NonNullable<UnlistedStockValuationInput["goodwillInputs"]> = {};
   let isRealEstateHeavy: boolean | undefined;
   let netAssetOnlyReason: UnlistedStockValuationInput["netAssetOnlyReason"] | null | undefined;
-  let businessStartDate: string | undefined;
-  let faceValue = page1.faceValuePerShare;
-  let totalShares = page1.totalShares;
   const draftById = (rowId: string) => drafts.find((d) => d.rowId === rowId);
   const rowOf = (p: PendingItem) => p.id.split(":")[1];
 
@@ -196,12 +205,6 @@ export function buildFragment(opts: {
       }
       case "J-20": { const a = got<"J-20">(p); if (a) net.otherProvision = a.amount; break; }
       case "J-21": { const a = got<"J-21">(p); if (a) net.preGiftRetainedEarnings = a.amount; break; }
-      case "J-22": {
-        // 행은 J-12 답을 반영한 매핑에서 온다 — 답에 목록을 저장하면 인쇄 숫자를 고친 행이 빠진다(계획 V-1)
-        const a = got<"J-22">(p);
-        if (a) page1.capitalChanges = a.mode === "none" ? [] : (p.capitalRows ?? []).map(({ page: _page, ...c }, i) => ({ ...c, ...(a.mode === "fix" ? a.overrides[i] : {}) }));
-        break;
-      }
       case "J-23": { const a = got<"J-23">(p); if (a) goodwill.purchasedIntangibleNet = a.amount; break; }
       case "J-24": {
         const a = got<"J-24">(p);
@@ -214,11 +217,9 @@ export function buildFragment(opts: {
       }
       case "F-4": { const a = got<"F-4">(p); if (a) isRealEstateHeavy = a.isRealEstateHeavy; break; }
       case "F-6": { const a = got<"F-6">(p); if (a) netAssetOnlyReason = a.reason === "none" ? null : a.reason; break; }
-      case "F-7": { const a = got<"F-7">(p); if (a) businessStartDate = a.date; break; }
-      case "F-8": { const a = got<"F-8">(p); if (a) faceValue = a.amount; break; }
+      case "missing_doc": got<"missing_doc">(p); break;
       case "missing_amount": {
-        if (p.id === "missing_amount:totalShares") { const a = got<"missing_amount">(p); if (a) totalShares = a.amount; break; }
-        if (!p.field) { blockers.push(`${p.fiscalYearEnd ?? ""} 사업연도 소득금액조정합계표가 없습니다 — 그 문서를 함께 올리세요.`); break; }
+        if (!p.field) { blockers.push(form15MissingBlocker(p.fiscalYearEnd ?? "")); break; }
         const a = got<"missing_amount">(p);
         if (a && p.fiscalYearEnd) { const t = yearOf(p.fiscalYearEnd); if (t) t.values[p.field as FyAmountField] = a.amount; }
         else if (a) net[p.field as NetAssetField] = a.amount;
@@ -227,7 +228,12 @@ export function buildFragment(opts: {
     }
   }
 
-  if (years.some((y) => !y)) blockers.push("직전 3개 사업연도의 법인세 과세표준 및 세액조정계산서가 모두 있어야 합니다.");
+  if (years.some((y) => !y)) blockers.push(FORM3_MISSING_BLOCKER);
+  // D-12 — 평가기준일 재무상태표는 첫 화면 평가기준일(D-19)과 맞아야 한다. 회사 기본정보 유무와 관계없이 본다(계획 v3 §3.3 ⑦)
+  const bsDate = opts.bundle.find((d): d is Extract<ExtractedDocument, { kind: "bs_fiscal" | "bs_valuation" }> => d.kind === "bs_valuation")?.data.baseDate ?? "";
+  if (bsDate && bsDate !== basics.evaluationDate) {
+    blockers.push(`재무상태표 기준일(${bsDate})이 평가기준일(${basics.evaluationDate})과 다릅니다 — 평가기준일 재무상태표가 필요합니다(D-12).`);
+  }
   if (post.continuousLoss3y === true && basics.evaluationDate < "2018-02-13") {
     blockers.push("평가기준일 2018.2.13. 전 3년 계속 결손 법인은 순자산가치로만 평가합니다(구 상증령 §54④3호) — 이 기능은 지원하지 않습니다.");
   }
@@ -254,10 +260,10 @@ export function buildFragment(opts: {
     representative: page1.representative,
     businessRegistrationNumber: page1.businessRegistrationNumber,
     capital: page1.capital,
-    businessStartDate: businessStartDate ? toDate(businessStartDate, "businessStartDate") : undefined,
+    businessStartDate: page1.businessStartDate ? toDate(page1.businessStartDate, "businessStartDate") : undefined,
     evaluationDate: toDate(basics.evaluationDate, "evaluationDate"),
-    faceValuePerShare: faceValue ?? 0,
-    totalShares: totalShares ?? 0,
+    faceValuePerShare: page1.faceValuePerShare ?? 0,
+    totalShares: page1.totalShares ?? 0,
     ownedShares: basics.ownedShares,
     isRealEstateHeavy: isRealEstateHeavy ?? false,
     ...(netAssetOnlyReason ? { netAssetOnlyReason } : {}),
