@@ -24,6 +24,7 @@
 import type { ComprehensiveTaxResult } from "@/lib/tax-engine/types/comprehensive.types";
 import type { TaxCapResult } from "@/lib/tax-engine/types/comprehensive.types";
 import type { LandPreviousYearEquivalent } from "@/lib/tax-engine/types/comprehensive.types";
+import { FilingNotesFrame } from "@/components/calc/results/shared/FilingAnnotationList";
 import {
   BESSHI_ROW,
   BESSHI_ROW_TOTAL,
@@ -574,11 +575,14 @@ export function ComprehensiveFilingFormBuppyo5({
           </tbody>
         </table>
       </div>
+      {/* 서식 밖 설명 — 「신고서 항목 주석」(2026-12-18 · 신고서 양식은 항목명·금액만). 인쇄 쪽 나눔을 지키려 서식 페이지 끝에 둔다 */}
+      <FilingNotesFrame testId="comp-b5-filing-annotations">
       {capRate != null && capRate !== 1.5 && (
-        <p className="mt-1 text-micro text-gray-600 dark:text-gray-400">
+        <p className="text-micro">
           ※ ⑯ 상한비율: 현행 서식 원문은 150%입니다. 이 계산은 {year}년 귀속분에 적용되던 세부담 상한비율 {fmtPct(capRate)}를 적었습니다.
         </p>
       )}
+      </FilingNotesFrame>
     </div>
   );
 }
