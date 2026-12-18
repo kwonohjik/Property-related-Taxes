@@ -3,7 +3,7 @@
  * 「모름」 선택지는 없다(D-11) — 남은 자리가 하나라도 있으면 종목을 만들지 않는다.
  */
 import type { FyAmountField } from "./mapping-dictionary";
-import type { NetAssetField } from "./map-net-asset";
+import type { DraftCapitalChange, NetAssetField } from "./map-net-asset";
 import type { UnlistedAiAnswer } from "./answers";
 
 export type PendingCode =
@@ -74,6 +74,8 @@ export type PendingItem = {
   code: PendingCode;
   fiscalYearEnd?: string;
   docKey?: string;
+  /** 그 문서의 원래 파일 쪽 — J-12 카드가 어느 서식인지 보인다 */
+  pages?: number[];
   /** 문서 안 금액 경로(`codes.41` · `rows[3].amount` 등) — J-12 답으로 값을 고칠 때 쓴다 */
   path?: string;
   /** 제15호 행 번호(0부터) */
@@ -85,14 +87,16 @@ export type PendingItem = {
   quote?: string;
   /** 대상 칸 — 정해져 있거나 사전이 제안하는 칸(제6쪽 또는 순자산 칸 이름) */
   field?: FyAmountField | NetAssetField;
-  /** 함께 보여 줄 관련 줄(차감 계정의 본 계정 · 문서에 적힌 참고 금액들) */
-  related?: { label: string; amount: number }[];
+  /** 함께 보여 줄 관련 줄(차감 계정의 본 계정 · 문서에 적힌 참고 금액들). `path`는 J-12 「값을 고침」이 고칠 문서 안 금액 경로 */
+  related?: { label: string; amount: number; path?: string }[];
   /** 문서에 적힌 날짜·비율 등 참고 문자열 */
   note?: string;
   /** 업로드 서식으로 판정할 수 없는 사항 — 질문 표 맨 아래 묶음에서 전체 1회 묻는다(D-18) */
   outsideDocuments?: true;
   /** 한 질문에 묶은 행(J-5 충당금 — 행마다 답) */
   rows?: { key: string; account: string; amount: number | null; parent?: { label: string; amount: number } }[];
+  /** J-22 — 문서에서 읽은 자본금 변동 행(인쇄 숫자가 어긋난 행은 J-12 답 뒤에 들어온다) · `note` = 문서에 적힌 건수 */
+  capitalRows?: (DraftCapitalChange & { page: number })[];
   /**
    * 작성방법 문언·조문이 답을 정하는 자리 — 질문 표가 아니라 「자동 판정」 묶음에 근거와 함께 보인다(Q-A).
    * 사용자가 답을 넣으면(「바꾸기」) 그 답이 이긴다.
