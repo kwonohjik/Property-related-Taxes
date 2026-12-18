@@ -139,7 +139,7 @@ legacyPnuCandidates(currentPnu: string): { pnu: string; expectedDong: string }[]
 | 12210·12240·12270·12300·12330 광주 5개 구 | 29110·29140·29155·29170·29200 |
 | 12xxx 전남 시·군 (시·군명 같은 것) | 46xxx |
 
-### 6.3 결과 (2026-12-18 실행 — 스크래치 스크립트, P1에서 `scripts/`로 옮긴다)
+### 6.3 결과 (2026-12-18 실행 — P1에서 `scripts/build-bjdong-legacy-map.ts`로 같은 결과 재현: 시·군·구 43쌍 · 법정동 300건 · 제외 0건)
 
 - 시·군·구 묶음 53개 · **1:1 짝 5,350건 · 중복 0 · 짝 없음 1**(화성 동탄구 여울동 `4159711500` — 옛 자료에 같은 이름 없음, 🔶 V-5)
 - 전북·전남광주 짝 5,050건은 **읍면동 코드가 전부 그대로** → 시·군·구 대응표로 충분(§5.1)
@@ -166,7 +166,7 @@ legacyPnuCandidates(currentPnu: string): { pnu: string; expectedDong: string }[]
 
 ## 8. 단계
 
-1. **P1** 생성 스크립트 `scripts/build-bjdong-legacy-map.ts`(ZIP 파서는 `build-abolished-sigungu-codes.ts`와 공유) + `bjdong-legacy-map.json` + `legacy-pnu.ts` + T-1
+1. ✅ **P1** 생성 스크립트 `scripts/build-bjdong-legacy-map.ts`(+`-helpers.ts` — ZIP 파서를 `build-abolished-sigungu-codes.ts`와 공유) + `lib/geo/bjdong-legacy-map.json` + `lib/address/legacy-pnu.ts`(`legacyPnuCandidates`·`legacyHitMatches`) + T-1(`__tests__/address/legacy-pnu.test.ts` LP-1~6 · `__tests__/scripts/build-bjdong-legacy-map.test.ts` BL-1~8 — 뮤테이션 2건 검출 확인)
 2. **P2** `standard-price` 폴백 + 응답 필드 + T-2~T-5
 3. **P3** 화면 안내 한 줄(공용 훅·`LandPriceLookupField`) + T-7
 4. **P4** `commercial-standard-price` 후보 교체 + T-6
