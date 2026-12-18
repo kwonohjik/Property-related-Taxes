@@ -91,7 +91,7 @@ test.describe("상속세 교재 사례(김남산) — 과세가액·과세표준
     // Step2: 장례비(한도 적용 전 금액 입력) + 공과금
     await fillAndVerify(page.getByLabel("① 일반 장례비(식대·제수 등) · 500만~1,000만"), "25000000");
     await fillAndVerify(page.getByLabel("② 봉안시설·자연장지 비용"), "8000000");
-    await fillAndVerify(page.getByLabel("공과금 + 채무 합계 (§14①1·2호)"), "6600000");
+    await fillAndVerify(page.getByLabel("공과금 + 채무 합계 (§14①1·3호)"), "6600000");
     await page.getByRole("button", { name: /^다음/ }).click();
 
     // Step3: 사전증여 — 상속인(자녀)에게 2017.6.26. 5천만 (수증자 지정 시 관계는 자동 도출·select 숨김)

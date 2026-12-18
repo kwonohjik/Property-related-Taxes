@@ -66,6 +66,31 @@ test.describe("담보채무 §14 자동공제 토글 ON → 자동노출", () =>
     await expect(page.getByText("50,000,000").first()).toBeVisible();
   });
 
+  test("토글 ON + 협의분할 OFF(합계 칸) → 합계 칸 위에도 담보채무 안내 카드", async ({ page }) => {
+    await gotoEstateLandCard(page);
+    await page.getByRole("switch", { name: /보충적 평가방법/ }).click();
+    await page.getByPlaceholder("면적 입력").fill("200");
+    await page.getByPlaceholder("공시지가 단가").fill("1000000");
+    await page.getByRole("switch", { name: /담보·임대/ }).click();
+    const mortgageInput = page
+      .getByText("저당권 등에 의해 담보된 채권액", { exact: true })
+      .locator("xpath=ancestor::div[@data-slot='field-card']//input");
+    await mortgageInput.fill("50000000");
+    await page.getByRole("switch", { name: /§14 부채로 자동 공제/ }).click();
+    await expect(page.getByText("저당채무가 금융회사 채무", { exact: false })).toBeVisible();
+    await page.getByRole("dialog").getByRole("button", { name: "닫기" }).click();
+    await expect(page.getByTestId("estate-edit-dialog")).toBeHidden();
+
+    await page.getByRole("button", { name: /^다음/ }).click();
+
+    // 협의분할 토글을 켜지 않는다 — 기본 경로인 합계 칸
+    await expect(page.getByLabel("공과금 + 채무 합계 (§14①1·3호)")).toBeVisible();
+    const notice = page.getByTestId("collateral-debt-notice");
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText("50,000,000");
+    await expect(notice).toContainText("중복 입력하지 마세요");
+  });
+
   test("토글 OFF(기본) → Step2에 담보채무 자동노출 카드 없음 (회귀)", async ({ page }) => {
     await gotoEstateLandCard(page);
     // 보충적 평가(개별공시지가) 토글 ON — 면적·단가 입력 펼침 (2026-06-09 토글 전환)
