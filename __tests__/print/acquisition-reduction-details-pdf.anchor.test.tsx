@@ -67,12 +67,14 @@ describe("자경농지 §6①", () => {
     expect(t).toContain("자경농지 감면 (지특법 §6①)");
     expect(t).toContain("감면 취득세 (50% 감면)");
     expect(t).toContain("3,000,000");
+    expect(t).toContain("근거: 지방세특례제한법 §6① · 지방세특례제한법 시행령 §3①②");
   });
   it("불성립 — 기한 경과 사유", () => {
     const t = pdfText(selfFarm({ balancePaymentDate: "2027-01-01" }));
     expect(t).toContain("요건 미충족 — 감면 미적용");
     expect(t).toContain("감면 기한 경과");
     expect(t).not.toContain("감면 취득세 (50% 감면)");
+    expect(t).toContain("근거: 지방세특례제한법 §6① · 지방세특례제한법 시행령 §3①②");
   });
 });
 

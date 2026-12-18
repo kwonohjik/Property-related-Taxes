@@ -288,6 +288,7 @@ export function buildDetailResults(ctx: {
         reductionAmount: selfCultivResult.reductionAmount,
         ineligibleReasons: selfCultivResult.ineligibleReasons,
         warnings: selfCultivResult.warnings,
+        legalBasis: [`${ACQUISITION.SELF_CULTIVATION_REDUCTION}①`, `${ACQUISITION.SELF_CULTIVATION_CRITERIA}①②`],
       }
     : undefined;
 
