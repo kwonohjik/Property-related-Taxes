@@ -23,8 +23,9 @@ export function isValidAnswer(p: PendingItem, a: UnlistedAiAnswer | undefined): 
       // 인쇄 오기 행(금액 null)에 칸을 고르면 금액도 받아야 한다
       return a.target === "none" || p.amount != null || nonNeg(a.amount);
     case "J-5":
+      return (p.rows ?? []).every((r) => typeof a.confirmed?.[r.key] === "boolean");
     case "J-13":
-      return typeof (a.code === "J-5" ? a.confirmed : a.section25) === "boolean";
+      return typeof a.section25 === "boolean";
     case "J-7":
       return a.rows.every((r) => typeof r.rowId === "string" && nonNeg(r.marketValue));
     case "J-9":

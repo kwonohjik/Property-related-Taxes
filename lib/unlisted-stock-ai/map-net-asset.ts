@@ -6,7 +6,8 @@
  * - ⑥ ← 재무상태표 「개발비」(상증칙 §17의2 2호 → 법인세령 §24①2호바목, V-13)
  * - ⑭ ← 기타사항 퇴직급여추계액 · 그때 재무상태표 퇴직급여충당부채 → ⑰(상증칙 §17의2 3호 다)
  * - ⑯ ← 재무상태표 부채의 준비금 합계(보험업은 classify가 차단, D-14) · ⑱ ← 이연법인세부채 · 이연법인세자산 → 평가차액 행 평가액 0(V-13)
- * 질문으로 남김: ③ 행별 J-1 · 부동산 행 J-2·J-7·J-8 · 주식 행 J-3/J-3b · 충당금 J-5 · ⑤ J-6 · J-11 · ⑬ J-17 · ⑩⑪⑫ J-18 · ⑭ 없으면 J-19 · ⑮ J-20 · 자본금 변동 J-22 · 사업개시일 F-7 · 액면가 F-8.
+ * 질문으로 남김: ③ 행별 J-1(작성방법이 답을 정하는 행은 `reserved-rules.ts`가 자동 판정으로 옮긴다) · 부동산 행 J-2·J-7·J-8 · 주식 행 J-3/J-3b ·
+ * 충당금 J-5(행 전부를 한 질문으로) · ⑤ J-6 · J-11 · ⑬ J-17(작성방법 11 조건이 문서로 서면 자동) · ⑩⑪⑫ J-18 · ⑭ 없으면 J-19 · ⑮ J-20 · 자본금 변동 J-22 · 사업개시일 F-7 · 액면가 F-8.
  * 값을 기본값으로 채우지 않는다. 질문은 **문서에 근거가 있을 때만** 낸다(D-18) — 담보 채권액이 적힌 행만 J-8, 평가액 < 장부가액인 행만 J-2,
  * 자본금 변동 기록이 있을 때만 J-22 등. 서식으로 판정할 수 없는 J-7(평가기간 내 시가)·J-20(상속만)은 전체 1회(`outsideDocuments`).
  */
@@ -79,7 +80,10 @@ class Collector {
   }
 }
 
-function mapBalanceSheet(c: Collector, bs: DocOf<"bs_fiscal" | "bs_valuation">, deltaRows: DraftDeltaRow[], hasRetirementEstimate: boolean) {
+type AllowanceRow = NonNullable<PendingItem["rows"]>[number];
+
+function mapBalanceSheet(c: Collector, bs: DocOf<"bs_fiscal" | "bs_valuation">, deltaRows: DraftDeltaRow[], hasRetirementEstimate: boolean): AllowanceRow[] {
+  const allowances: AllowanceRow[] = [];
   const t = bs.data.totals;
   for (const [field, key] of [["bsTotalAssets", "totalAssets"], ["bsTotalLiabilities", "totalLiabilities"]] as const) {
     const s = t[key];
@@ -106,13 +110,10 @@ function mapBalanceSheet(c: Collector, bs: DocOf<"bs_fiscal" | "bs_valuation">, 
     } else if (ALLOWANCE.test(a) && (l.isContra || l.section === "liability") && !isBlank(l.amount)) {
       // J-5: 비용 확정분인가 — 아니면 자산 차감계정은 평가차액 행으로 되돌림 · 부채 계상분은 ⑰
       const parent = l.isContra ? [...lines.slice(0, i)].reverse().find((p) => !p.isContra && !p.isSubtotal) : undefined;
-      c.pending.push({
-        id: `J-5:${bs.docKey}:${i}`, code: "J-5", docKey: bs.docKey, rowIndex: i, account: l.account,
-        amount: c.checked(bs.docKey, path, l.amount), quote: l.amount.quote,
-        related: parent ? [{ label: parent.account, amount: parent.amount.amount }] : undefined,
-      });
+      allowances.push({ key: `${bs.docKey}:${i}`, account: l.account, amount: c.checked(bs.docKey, path, l.amount), ...(parent ? { parent: { label: parent.account, amount: parent.amount.amount } } : {}) });
     }
   });
+  return allowances;
 }
 
 /** J-19 답(추계액)을 넣을 때 ⑰로 옮길 재무상태표 퇴직급여충당부채 */
@@ -127,7 +128,10 @@ const mergeRefs = (base: { label: string; amount: number }[], extra: { label: st
   ...extra.filter((x) => !base.some((b) => b.amount === x.amount)),
 ];
 
-export function mapNetAsset(bundle: readonly ExtractedDocument[]): NetAssetMapping {
+/** ⑬ 자동(작성방법 11 「평가기준일 현재 주주총회에서 처분결의된 … 배당금 및 임원에 대한 상여금」) — 기타사항이 확정 배당·상여를 적고, 결의일이 없거나 평가기준일 이전이고, 재무상태표에 미지급 계정이 없을 때 */
+const PAYABLE_ON_BS = /미지급배당금|미지급상여금/;
+
+export function mapNetAsset(bundle: readonly ExtractedDocument[], evaluationDate = ""): NetAssetMapping {
   const c = new Collector();
   const find = <K extends ExtractedDocument["kind"]>(kind: K) => bundle.find((d): d is DocOf<K> => d.kind === kind);
   const corp = find("corp_info");
@@ -176,7 +180,9 @@ export function mapNetAsset(bundle: readonly ExtractedDocument[]): NetAssetMappi
   if (misc && retirementIdx >= 0) c.add("retirementProvision", misc.docKey, `items[${retirementIdx}].amount`, misc.data.items[retirementIdx].amount);
   // 추계액이 없고 재무상태표에 퇴직급여 관련 계정이 있을 때만 묻는다
   else if (bsLine(/퇴직/)) c.pending.push({ id: "J-19", code: "J-19", field: "retirementProvision", related: retirementLines(bs) });
-  if (bs) mapBalanceSheet(c, bs, deltaRows, c.values.retirementProvision !== undefined);
+  const allowances = bs ? mapBalanceSheet(c, bs, deltaRows, c.values.retirementProvision !== undefined) : [];
+  // J-5: 충당금 행 전부를 한 질문으로(Q-C) — 확정 여부는 문서 밖 사실이라 묻는다(D-3)
+  if (allowances.length) c.pending.push({ id: "J-5", code: "J-5", docKey: bs!.docKey, rows: allowances });
 
   if (f50) {
     f50.data.rows.forEach((r, i) => {
@@ -257,7 +263,15 @@ export function mapNetAsset(bundle: readonly ExtractedDocument[]): NetAssetMappi
   if (bsLine(/^선급비용$|예금|금융상품|미수수익/)) c.pending.push({ id: "J-11", code: "J-11", field: "prepaidExpenses" });
   const payables = refs("dividend", "officerBonus", "otherConfirmedPayable");
   if (payables.length || bsLine(/미지급배당금/)) {
-    c.pending.push({ id: "J-17", code: "J-17", field: "dividendPayable", related: payables, note: misc?.data.payableResolutionDate || undefined });
+    const resolution = misc?.data.payableResolutionDate ?? "";
+    const autoOk =
+      payables.length > 0 && payables.every((x) => x.label !== "otherConfirmedPayable") && !bsLine(PAYABLE_ON_BS) &&
+      (resolution === "" || (/^\d{4}-\d{2}-\d{2}$/.test(resolution) && evaluationDate !== "" && resolution <= evaluationDate));
+    const total = payables.reduce((s, x) => s + x.amount, 0);
+    c.pending.push({
+      id: "J-17", code: "J-17", field: "dividendPayable", related: payables, note: resolution || undefined,
+      ...(autoOk ? { auto: { answer: { code: "J-17" as const, amount: total }, basis: "작성방법 11 — 기타사항에 평가기준일 현재 확정된 배당금·상여금으로 적혀 있고 재무상태표에 미지급 계정이 없습니다" } } : {}),
+    });
   }
   const taxes = mergeRefs(refs("corporateTax", "farmSurtax", "localIncomeTax"), movedToMisc);
   if (taxes.length || bsLine(/미지급(법인)?세/)) c.pending.push({ id: "J-18", code: "J-18", field: "corporateTaxPayable", related: taxes });

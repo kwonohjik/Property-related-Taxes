@@ -74,7 +74,7 @@ describe("MF-1 사례 K — 기계 매핑 + 교재가 고른 답 = 해답 칸값
     expect(outside.map((p) => p.code)).toEqual(["J-9", "J-10", "J-15"]);
     expect(outside.every((p) => p.fiscalYearEnd === undefined)).toBe(true);
     expect(outside[0].related).toEqual([
-      { label: "2024-12-31 감가상각비", amount: 122_030_499 },
+      { label: "2024 제15호 감가상각비(손금산입·익금불산입)", amount: 122_030_499 },
     ]);
   });
 });

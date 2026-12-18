@@ -33,7 +33,9 @@ export const FORM15_RULES: readonly Form15Rule[] = [
   // ② 법인세법 §18 4호 · 국세기본법 §52 법정 명칭
   { side: "deduction", pattern: /환급금이자|국세환급가산금|지방세환급가산금/, mode: "auto", target: "addRefundInterest" },
   { side: "deduction", pattern: /수입배당금/, mode: "auto", target: "addLossFromDividend" },
-  { side: "deduction", pattern: /업무용승용차/, mode: "auto", target: "addCarriedCarPayment" },
+  // ⑤는 §27의2③④ 이월분만 — 그 밖의 손금산입(영 §50의2③ 정액법 5년 의무 상각 신고조정 등)은 J-4로 묻는다(P-4)
+  { side: "deduction", pattern: /업무용승용차.*(한도초과|이월|처분손실)/, mode: "auto", target: "addCarriedCarPayment" },
+  { side: "deduction", pattern: /업무용승용차/, mode: "j4_suggest", target: "addCarriedCarPayment" },
   { side: "addback", pattern: /업무용승용차/, mode: "auto", target: "subNonBusinessCarExpenses" },
   { side: "addback", pattern: /비지정기부금/, mode: "auto", target: "subDonationExcess" },
   { side: "addback", pattern: /기업업무추진비|접대비/, mode: "auto_if_other_outflow", target: "subEntertainmentExcess" },
@@ -59,6 +61,32 @@ export function needsJ4(side: Form15Side, account: string, disposition: string):
   if (side === "deduction") return false;
   return !(isRetained(disposition) && TEMP_DIFF_ACCOUNT.test(normalizeAccount(account)));
 }
+
+/**
+ * 사전에 없는 손금불산입 측 행 중 조문이 「빼지 않음」을 정하는 것 — 질문 대신 자동 판정(계획 §9 P-1·P-2 · Q-E·Q-F).
+ * ⑩~㉒는 상증령 §56④2나·다가 열거한 조문(법인세법 §21 3·4호·§21의2·§24~§28·§27의2)의 손금불산입만 받는다.
+ */
+const OUTSIDE_LISTED = /충당(금|부채)|준비금|평가손실|외화환산손실/;
+const INCOME_ITEM = /인정이자|간주임대료|간주익금|의제배당/;
+
+export function autoNoneJ4(side: Form15Side, account: string, disposition: string): { basis: string; check?: string } | undefined {
+  if (side !== "addback") return undefined;
+  const a = normalizeAccount(account);
+  if (OUTSIDE_LISTED.test(a)) {
+    return {
+      basis: "준비금·충당금(법인세법 §29~§35)·자산·부채 평가(§22·§42) 손금불산입 — 상증령 §56④2나·다가 열거한 조문이 아니어서 빼지 않습니다(외화환산손실은 J-9 ㉑에서 따로 봅니다)",
+      ...(isRetained(disposition) ? {} : { check: `처분이 「${disposition || "없음"}」입니다 — 원문을 확인하세요` }),
+    };
+  }
+  if (INCOME_ITEM.test(a)) return { basis: "익금산입 항목(인정이자 법인세법 시행령 §89⑤ · 간주임대료 조특법 §138 · 의제배당 §16) — ⑩~㉒는 「손금에 산입되지 않은 금액」만 뺍니다" };
+  return undefined;
+}
+
+/** 손금불산입 측 기부금 행(비지정 제외) — 한도초과액은 제3호 05가 ⑮의 출처다(작성방법 9) */
+export const isDonationExcessRow = (side: Form15Side, account: string) => side === "addback" && /기부금/.test(normalizeAccount(account)) && !/비지정/.test(normalizeAccount(account));
+
+/** 외화환산 행 — J-9 ⑥·㉑ 참고 금액(P-6) */
+export const isForexRow = (account: string) => /외화환산(이익|손실)/.test(normalizeAccount(account));
 
 /** 손금산입 측 감가상각 행 — J-9 (b) 「§32① 추인액」 참고 금액 */
 export const isDepreciationReversal = (side: Form15Side, account: string) => side === "deduction" && /감가상각/.test(normalizeAccount(account));

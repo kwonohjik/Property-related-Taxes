@@ -64,7 +64,7 @@ describe("UP-2 업로드 → 분석 → 질문 표", () => {
   it("첫 화면 평가기준일은 도구의 평가기준일 · 업로드 1회 = 요청 1회 · 질문 표가 뜨고 미답이면 추가 버튼이 막힌다", async () => {
     const { dialog } = await openAndAnalyze();
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(within(dialog).getByTestId("unlisted-pdf-unanswered-count").textContent).toContain("질문 43건");
+    expect(within(dialog).getByTestId("unlisted-pdf-unanswered-count").textContent).toContain("질문 31건");
     expect(within(dialog).getByTestId("unlisted-pdf-add")).toBeDisabled();
   });
 
@@ -77,12 +77,38 @@ describe("UP-2 업로드 → 분석 → 질문 표", () => {
     await waitFor(() => expect(within(dialog).getByTestId("unlisted-pdf-q-J-12_form3_form3_2022-12-31_0").getAttribute("data-answered")).toBe("yes"));
     fireEvent.click(within(dialog).getByTestId("unlisted-pdf-answer-J-22-doc"));
     await waitFor(() => expect(within(dialog).getByTestId("unlisted-pdf-q-J-22").getAttribute("data-answered")).toBe("yes"));
-    expect(within(dialog).getByTestId("unlisted-pdf-unanswered-count").textContent).toContain("답하지 않은 질문 40건");
+    expect(within(dialog).getByTestId("unlisted-pdf-unanswered-count").textContent).toContain("답하지 않은 질문 28건");
   });
 
   it("문서로 확인할 수 없는 사항(J-7·J-9·J-10·J-15·J-16)은 맨 아래 묶음", async () => {
     const { dialog } = await openAndAnalyze();
     const ids = Array.from(dialog.querySelectorAll('[data-testid^="unlisted-pdf-q-"]')).map((e) => e.getAttribute("data-testid")!);
     expect(ids.slice(-5)).toEqual(["unlisted-pdf-q-J-9", "unlisted-pdf-q-J-10", "unlisted-pdf-q-J-15", "unlisted-pdf-q-J-7", "unlisted-pdf-q-J-16"]);
+  });
+});
+
+describe("UP-3 자동 판정 묶음(Q-A) · 충당금 한 질문(Q-C)", () => {
+  it("자동 판정 6건이 근거와 함께 보이고, 「바꾸기」로 답을 고르면 「직접 고침」이 된다 — 질문 수는 그대로", async () => {
+    const { dialog } = await openAndAnalyze();
+    const group = within(dialog).getByTestId("unlisted-pdf-auto-decisions");
+    const rows = Array.from(group.querySelectorAll('[data-testid^="unlisted-pdf-auto-"][data-overridden]'));
+    expect(rows).toHaveLength(6);
+    const row = rows.find((r) => r.textContent?.includes("퇴직급여충당부채"))!;
+    expect(row.textContent).toContain("㉡ 빼는 유보");
+    expect(row.textContent).toContain("근거 — 부표3 제2쪽 작성방법 3 ㉡");
+    const tid = row.getAttribute("data-testid")!;
+    fireEvent.click(within(row as HTMLElement).getByTestId(`${tid}-edit`));
+    fireEvent.click(within(row as HTMLElement).getByTestId(`${tid.replace("unlisted-pdf-auto-", "unlisted-pdf-answer-")}-included`));
+    await waitFor(() => expect(within(dialog).getByTestId(tid).getAttribute("data-overridden")).toBe("yes"));
+    expect(within(dialog).getByTestId(tid).textContent).toContain("③에 넣는 유보");
+    expect(within(dialog).getByTestId("unlisted-pdf-unanswered-count").textContent).toContain("질문 31건");
+  });
+
+  it("충당금 7개는 한 질문 — 「없음」 한 번이면 답한 질문", async () => {
+    const { dialog } = await openAndAnalyze();
+    const q = within(dialog).getByTestId("unlisted-pdf-q-J-5");
+    expect(q.textContent).toContain("충당금 7개");
+    fireEvent.click(within(q).getByTestId("unlisted-pdf-answer-J-5-no"));
+    await waitFor(() => expect(within(dialog).getByTestId("unlisted-pdf-q-J-5").getAttribute("data-answered")).toBe("yes"));
   });
 });

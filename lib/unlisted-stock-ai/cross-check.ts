@@ -103,10 +103,25 @@ export function checkForm50eul(docKey: string, d: Form50eulDoc): CrossCheckFindi
   d.rows.forEach((row, i) =>
     eq(out, "form50eul_row", [docKey], `제50호(을) ${i + 1}행 「${row.account}」 기초 − 감소 + 증가 = 기말`, row.ending.amount, row.opening.amount - row.decrease.amount + row.increase.amount),
   );
-  for (const col of ["opening", "decrease", "increase", "ending"] as const) {
+  const cols = ["opening", "decrease", "increase", "ending"] as const;
+  const rowSum = (col: (typeof cols)[number]) => d.rows.reduce((a, row) => a + row[col].amount, 0);
+  const off = cols.filter((col) => d.totals[col] && d.totals[col]!.amount !== rowSum(col));
+  // N-1: 행 등식이 전부 맞고 한 열 합계만 어긋나며, 그 열을 행 합으로 바꾸면 합계 줄 「기초 − 감소 + 증가 = 기말」이 맞는다 → 원문 합계 인쇄 오류
+  const used = (col: (typeof cols)[number]) => (col === off[0] ? rowSum(col) : (d.totals[col]?.amount ?? rowSum(col)));
+  const printTypo = out.length === 0 && off.length === 1 && used("opening") - used("decrease") + used("increase") === used("ending");
+  for (const col of cols) {
     const total = d.totals[col];
     if (!total) continue;
-    eq(out, "form50eul_total", [docKey], `제50호(을) ${COL_LABEL[col]} 행 합 = 합계`, total.amount, d.rows.reduce((a, row) => a + row[col].amount, 0));
+    if (printTypo && col === off[0]) {
+      const sum = rowSum(col);
+      out.push({
+        id: `form50eul_total:${docKey}:제50호(을) ${COL_LABEL[col]} 행 합 = 합계`, kind: "form50eul_total", severity: "mismatch", docRefs: [docKey],
+        expected: total.amount, actual: sum, diff: sum - total.amount,
+        message: `제50호(을) ${COL_LABEL[col]} 합계 — 원문 합계 인쇄 오류로 보입니다(원문 ${total.quote || total.amount.toLocaleString("ko-KR")} · 행 합 ${sum.toLocaleString("ko-KR")} · 기초 − 감소 + 증가 = 기말 검산 일치). 평가에는 행 값을 씁니다`,
+      });
+      continue;
+    }
+    eq(out, "form50eul_total", [docKey], `제50호(을) ${COL_LABEL[col]} 행 합 = 합계`, total.amount, rowSum(col));
   }
   return out;
 }
@@ -189,20 +204,36 @@ function docIdentity(d: ExtractedDocument): { corpName: string; bizNo: string } 
   return { corpName: x.corpName ?? "", bizNo: x.bizNo ?? "" };
 }
 
+/** 쪽 번호 표기 — 이어진 쪽은 「4~8」, 떨어진 쪽은 「·」 */
+function pagesLabel(pages: number[]): string {
+  const ps = [...new Set(pages)].sort((x, y) => x - y);
+  const runs: string[] = [];
+  for (let i = 0; i < ps.length; i++) {
+    let j = i;
+    while (j + 1 < ps.length && ps[j + 1] === ps[j] + 1) j++;
+    runs.push(j > i ? `${ps[i]}~${ps[j]}` : `${ps[i]}`);
+    i = j;
+  }
+  return `${runs.join("·")}쪽`;
+}
+
 export function checkIdentity(docs: readonly ExtractedDocument[]): CrossCheckFinding[] {
   const out: CrossCheckFinding[] = [];
-  const withBiz = docs.filter((d) => normBizNo(docIdentity(d).bizNo).length > 0);
-  const base = withBiz[0];
-  for (const d of withBiz.slice(1)) {
-    if (bizNoConflicts(docIdentity(base).bizNo, docIdentity(d).bizNo)) {
-      out.push({
-        id: `identity_mismatch:${base.docKey}+${d.docKey}:bizNo`,
-        kind: "identity_mismatch",
-        severity: "mismatch",
-        docRefs: [base.docKey, d.docKey],
-        message: `사업자등록번호가 다릅니다 — ${docIdentity(base).bizNo} · ${docIdentity(d).bizNo}`,
-      });
-    }
+  // N-2: 서로 맞는 번호끼리 묶어 한 줄로 — 어느 쪽이 어느 번호인지 쪽 번호를 붙인다(가린 자리 「*」는 건너뜀)
+  const groups: { bizNo: string; docs: ExtractedDocument[] }[] = [];
+  for (const d of docs.filter((x) => normBizNo(docIdentity(x).bizNo).length > 0)) {
+    const g = groups.find((x) => !bizNoConflicts(x.bizNo, docIdentity(d).bizNo));
+    if (g) g.docs.push(d);
+    else groups.push({ bizNo: docIdentity(d).bizNo, docs: [d] });
+  }
+  if (groups.length > 1) {
+    out.push({
+      id: `identity_mismatch:${groups.map((g) => g.docs[0].docKey).join("+")}:bizNo`,
+      kind: "identity_mismatch",
+      severity: "mismatch",
+      docRefs: groups.flatMap((g) => g.docs.map((d) => d.docKey)),
+      message: `사업자등록번호가 문서마다 다릅니다 — ${groups.map((g) => `${g.bizNo}(${pagesLabel(g.docs.flatMap((d) => d.pages))})`).join(" · ")}. 같은 법인의 서류인지 확인하세요 — 숫자 계산에는 쓰지 않습니다`,
+    });
   }
   const withName = docs.filter((d) => normCorp(docIdentity(d).corpName).length > 0);
   const nameBase = withName[0];

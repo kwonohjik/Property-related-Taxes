@@ -4,6 +4,7 @@
  * 1. J-12 답(인쇄 오기 값 · 검산 불일치 값)으로 추출 결과를 고친 사본을 만든다 → 매핑(PR-3a·3b) → 분석 뒤 질문(PR-3c·3d).
  * 2. 질문마다 답을 반영한다. 답이 없거나 맞지 않으면 그 질문은 미답 — **미답이 1건이라도 있거나 차단 사유가 있으면 입력을 만들지 않는다**(D-11).
  * 3. 문서에 근거가 없어 질문하지 않은 칸은 0이다(D-18 — 문서가 정한 자리). 기본값으로 판단을 채우지 않는다.
+ * 4. 작성방법 문언·조문이 답을 정하는 자리(`PendingItem.auto`)는 질문이 아니라 「자동 판정」으로 돌려준다(Q-A) — 사용자 답이 있으면 그 답이 이긴다.
  */
 import type { UnlistedStockValuationInput, FiscalYearAdjustment } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 import type { EvaluationDeltaRow } from "@/lib/tax-engine/property-valuation/evaluation-delta";
@@ -18,11 +19,14 @@ import { postAnalysisQuestions } from "./post-questions";
 import type { PendingItem } from "./pending";
 import type { UnlistedAiAnswer, UnlistedAiAnswers, UnlistedAiBasics } from "./answers";
 import { isValidAnswer } from "./answer-validate";
+import { accountKey, judgeReserved } from "./reserved-rules";
 
 export type BuildFragmentResult = {
   /** 미답·차단이 없을 때만 */
   input: UnlistedStockValuationInput | null;
   questions: PendingItem[];
+  /** 작성방법 문언·조문이 답을 정한 자리 — 근거와 함께 보이고 「바꾸기」로 답을 넣을 수 있다 */
+  autoDecisions: PendingItem[];
   unanswered: PendingItem[];
   blockers: string[];
   notices: string[];
@@ -54,12 +58,27 @@ function patchBundle(bundle: readonly ExtractedDocument[], first: PendingItem[],
   return copy;
 }
 
-function collect(bundle: readonly ExtractedDocument[], findings: readonly CrossCheckFinding[], basics: UnlistedAiBasics) {
+/** R-3 — 상증법으로 평가한 자산·부채(문서 평가차이 행 + J-11·J-16 답으로 생긴 행) */
+function valuedAccounts(na: ReturnType<typeof mapNetAsset>, answers: UnlistedAiAnswers) {
+  const valuedAssets = new Set<string>();
+  const revaluedLiabilities = new Set<string>();
+  const put = (category: "asset" | "liability", name: string) => (category === "asset" ? valuedAssets : revaluedLiabilities).add(accountKey(name));
+  for (const d of na.deltaRows) put(d.category, d.accountName);
+  for (const id of ["J-11", "J-16"]) {
+    const a = answers[id];
+    if (a && (a.code === "J-11" || a.code === "J-16")) for (const r of a.rows) if (r.accountName.trim()) put(r.category, r.accountName);
+  }
+  return { valuedAssets, revaluedLiabilities };
+}
+
+function collect(bundle: readonly ExtractedDocument[], findings: readonly CrossCheckFinding[], basics: UnlistedAiBasics, answers: UnlistedAiAnswers) {
   const fy = mapFiscalYears(bundle, basics.evaluationDate);
-  const na = mapNetAsset(bundle);
+  const na = mapNetAsset(bundle, basics.evaluationDate);
   const post = postAnalysisQuestions(bundle, findings, fy, na, basics.evaluationDate);
-  const questions = [...fy.pending, ...na.pending, ...post.pending].filter((p) => !(p.code === "J-20" && basics.purpose !== "inheritance"));
-  return { fy, na, post, questions };
+  const all = [...fy.pending, ...judgeReserved(na.pending, bundle, valuedAccounts(na, answers)), ...post.pending].filter(
+    (p) => !(p.code === "J-20" && basics.purpose !== "inheritance"),
+  );
+  return { fy, na, post, all, questions: all.filter((p) => !p.auto), autoDecisions: all.filter((p) => p.auto) };
 }
 
 export function buildFragment(opts: {
@@ -70,14 +89,15 @@ export function buildFragment(opts: {
   answers: UnlistedAiAnswers;
 }): BuildFragmentResult {
   const { basics, answers } = opts;
-  const first = collect(opts.bundle, opts.findings, basics);
-  const { fy, na, post, questions } = collect(patchBundle(opts.bundle, first.questions, answers), opts.findings, basics);
+  const first = collect(opts.bundle, opts.findings, basics, answers);
+  const { fy, na, post, all, questions, autoDecisions } = collect(patchBundle(opts.bundle, first.questions, answers), opts.findings, basics, answers);
   const blockers = [...opts.blockers, ...fy.blockers];
   const notices = [...post.notices];
   const unanswered: PendingItem[] = [];
   const got = <C extends UnlistedAiAnswer["code"]>(p: PendingItem): Answered<C> | undefined => {
     const a = answers[p.id];
     if (isValidAnswer(p, a)) return a as Answered<C>;
+    if (p.auto) return p.auto.answer as Answered<C>;
     unanswered.push(p);
     return undefined;
   };
@@ -105,7 +125,7 @@ export function buildFragment(opts: {
   const draftById = (rowId: string) => drafts.find((d) => d.rowId === rowId);
   const rowOf = (p: PendingItem) => p.id.split(":")[1];
 
-  for (const p of questions) {
+  for (const p of all) {
     switch (p.code) {
       case "J-1": { const a = got<"J-1">(p); const r = reserved.find((x) => x.rowId === rowOf(p)); if (a && r) r.treatment = a.treatment; break; }
       case "J-2": { const a = got<"J-2">(p); const d = draftById(rowOf(p)); if (a && d) d.bookFloor = { statutoryBookAmount: a.statutoryBookAmount, justification: a.justification }; break; }
@@ -121,11 +141,12 @@ export function buildFragment(opts: {
       case "J-14": { const a = got<"J-14">(p); if (a) addFy(yearOf(p.fiscalYearEnd), "subCorporateTax", a.amount); break; }
       case "J-5": {
         const a = got<"J-5">(p);
-        if (!a || a.confirmed || p.amount == null) break; // 확정분 → 어느 칸에도 넣지 않는다
-        const parent = p.related?.[0];
-        // 자산 차감계정 → 평가차액 행(평가액 = 차감 전, 장부 = 순액) · 부채 계상 충당금 → ⑰
-        if (parent) addRow({ category: "asset", accountName: parent.label, evaluationAmount: parent.amount, bookAmount: parent.amount - p.amount });
-        else addNet("allowanceExcluded", p.amount);
+        for (const r of p.rows ?? []) {
+          if (!a || a.confirmed[r.key] !== false || r.amount == null) continue; // 확정분 → 어느 칸에도 넣지 않는다
+          // 자산 차감계정 → 평가차액 행(평가액 = 차감 전, 장부 = 순액) · 부채 계상 충당금 → ⑰
+          if (r.parent) addRow({ category: "asset", accountName: r.parent.label, evaluationAmount: r.parent.amount, bookAmount: r.parent.amount - r.amount });
+          else addNet("allowanceExcluded", r.amount);
+        }
         break;
       }
       case "J-6": { const a = got<"J-6">(p); if (a) net.otherEarnedRights = a.amount; break; }
@@ -197,7 +218,7 @@ export function buildFragment(opts: {
   if (post.continuousLoss3y === true && basics.evaluationDate < "2018-02-13") {
     blockers.push("평가기준일 2018.2.13. 전 3년 계속 결손 법인은 순자산가치로만 평가합니다(구 상증령 §54④3호) — 이 기능은 지원하지 않습니다.");
   }
-  const result = { questions, unanswered, blockers, notices };
+  const result = { questions, autoDecisions, unanswered, blockers, notices };
   if (unanswered.length > 0 || blockers.length > 0) return { input: null, ...result };
 
   const fiscalYear = (y: MappedFiscalYear): FiscalYearAdjustment => {
