@@ -95,7 +95,7 @@ export async function GET(
   //    형제 모듈 `regulated-areas`·`population-decline-areas` 가 쓰는 것과 같은 헬퍼다.
   const sigunguCandidates = expandSigunguAliases(bjdCode);
   const aliasCandidates = sigunguCandidates.length > 0 ? sigunguCandidates : [sigungu];
-  // 2024년 이후 개편(인천 제물포·영종·검단구 · 화성·부천 일반구 · 전북 · 전남광주)은 별칭 표보다 넓고,
+  // 개편 지역(인천 제물포·영종·검단·서해구 · 화성·부천 일반구 · 전북 · 전남광주 · 강원 · 군위)은 별칭 표보다 넓고,
   // 인천·화성·부천은 **읍면동 코드까지 재부여**돼 「뒤 5자리 보존」이 성립하지 않는다 — 행안부 자료로 만든
   // 법정동 대응표의 옛 법정동을 더한다(계획서 docs/02-design/features/pnu-legacy-code-price-lookup.plan.md §5.3).
   const legacyBjds = legacyPnuCandidates(pnu).map((c) => c.pnu.slice(0, 10));
