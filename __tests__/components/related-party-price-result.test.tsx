@@ -147,7 +147,7 @@ describe("표시 문구 정본 — 한국어 풀어쓰기 산식 (값은 엔진 
 });
 
 describe("결과뷰 — 카드 · 신고서 표 · 계산 내역서", () => {
-  it("Y: 카드에 산식·근거, 신고서 양도가액 칸은 조정값 650,000,000(1,000,000,000 아님) + 거래대가 부기", async () => {
+  it("Y: 카드에 산식·근거, 신고서 양도가액 칸은 조정값 650,000,000(1,000,000,000 아님)만", async () => {
     const form = Y();
     renderView(await calc(form), form);
     expect(screen.getByTestId("rp-result-sale-formula").textContent).toContain(
@@ -158,8 +158,8 @@ describe("결과뷰 — 카드 · 신고서 표 · 계산 내역서", () => {
     // 신고서 양식 표 — 양도가액 행
     const table = document.querySelector("[data-print-section='form-table']")!;
     const row = Array.from(table.querySelectorAll("tr")).find((tr) => tr.textContent?.trim().startsWith("양도가액"))!;
-    // 행 = 라벨 + 칸 값(조정 후) + 행 주석(거래대가 부기)
-    expect(row.textContent).toMatch(/^양도가액650,000,000양도가액 650,000,000 = 거래대가 1,000,000,000 − 증여재산가액 350,000,000/);
+    // 행 = 라벨 + 칸 값(조정 후)만 — 칸 주석(거래대가 부기)은 뺐다(2026-12-18 신고서 양식은 항목명·금액만). 같은 산식은 위 카드·상세명세서가 적는다.
+    expect(row.textContent).toBe("양도가액650,000,000");
     // 취득가액 행 — 양도가액 − 양도차익 − 필요경비 역산이라 입력 취득가 1억이 그대로 나온다(자기일관)
     const acqRow = Array.from(table.querySelectorAll("tr")).find((tr) => tr.textContent?.trim().startsWith("취득가액"))!;
     expect(acqRow.textContent).toContain("100,000,000");
@@ -181,13 +181,13 @@ describe("결과뷰 — 카드 · 신고서 표 · 계산 내역서", () => {
     expect(bodyText()).toContain("취득가액 = 거래대가 100,000,000 + 증여재산가액 250,000,000 — 소득세법 시행령 §163 ⑩ 1호");
   });
 
-  it("X: 시가 대체 산식이 카드·신고서(양도가액 300,000,000)에 보인다", async () => {
+  it("X: 시가 대체 산식이 카드에 보이고 신고서 양도가액 칸은 300,000,000만", async () => {
     const form = X();
     renderView(await calc(form), form);
     expect(screen.getByTestId("rp-result-sale-formula").textContent).toContain("시가로 대체");
     const table = document.querySelector("[data-print-section='form-table']")!;
     const row = Array.from(table.querySelectorAll("tr")).find((tr) => tr.textContent?.trim().startsWith("양도가액"))!;
-    expect(row.textContent).toMatch(/^양도가액300,000,000양도가액 300,000,000 = 법인세법 §52에 따른 시가/);
+    expect(row.textContent).toBe("양도가액300,000,000"); // 칸 주석 없음(2026-12-18) — 시가 대체 산식은 카드(위)·상세명세서가 적는다
   });
 
   it("모름: 카드는 조정하지 않았다는 사실만 · [양도측] 확인 필요는 「확인이 필요한 사항」에 한 번만(중복 없음)", async () => {
