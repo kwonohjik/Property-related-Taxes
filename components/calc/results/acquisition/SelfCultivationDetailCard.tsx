@@ -23,6 +23,7 @@ export function SelfCultivationDetailCard({ detail }: { detail: NonNullable<Acqu
         {detail.warnings.map((w, i) => (
           <p key={i} className="text-amber-700 dark:text-amber-400">• {w}</p>
         ))}
+        {detail.legalBasis && detail.legalBasis.length > 0 && <p>근거: {detail.legalBasis.join(" · ")}</p>}
       </div>
     </div>
   );

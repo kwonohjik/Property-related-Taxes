@@ -758,6 +758,8 @@ export interface AcquisitionTaxResult {
     reductionAmount: number;
     ineligibleReasons?: string[];
     warnings: string[];
+    /** 근거 조문(§6① · 영 §3①②) — 이 필드가 생기기 전에 저장된 결과에는 없다 */
+    legalBasis?: string[];
   };
   /** 민간임대사업자 감면(지특법 §31·§31의3·§177의2) 판정 — 토글을 켠 경우만 */
   privateRentalDetail?: PrivateRentalDetail;
