@@ -130,7 +130,7 @@ export function assessCalamityReduction(args: CalamityArgs): CalamityDetail {
   const amount = Math.max(0, acquisitionTax - excessTax);
   const edu = Math.max(0, args.additional.localEducationTax - excessAdd.localEducationTax);
   const rural6 = Math.max(0, args.ruralSpecialTax - Math.min(args.ruralSpecialTax, excessAdd.ruralSpecialTax));
-  const formula = `연면적 초과분 = 건축물분 ${won(bValue!)}원 × (새 연면적 ${round2(newA!)}㎡ − 종전 연면적 ${round2(oldA!)}㎡ 중 초과 ${newC > oldC ? (newC - oldC) / 100 : 0}㎡) ÷ 새 연면적 ${round2(newA!)}㎡ = ${won(buildingExcess)}원${landPart > 0 ? ` · 토지분 ${won(landPart)}원 과세` : ""} → 초과분 ${won(excess)}원의 취득세 ${won(excessTax)}원은 면제하지 않습니다`;
+  const formula = `연면적 초과분 = 건축물분 ${won(bValue!)}원 × (새 연면적 ${round2(newA!)}㎡ − 종전 연면적 ${round2(oldA!)}㎡ = 초과 ${newC > oldC ? (newC - oldC) / 100 : 0}㎡) ÷ 새 연면적 ${round2(newA!)}㎡ = ${won(buildingExcess)}원${landPart > 0 ? ` · 토지분 ${won(landPart)}원 과세` : ""} → 초과분 ${won(excess)}원의 취득세 ${won(excessTax)}원은 면제하지 않습니다`;
   warnings.push(`천재지변 그 밖의 불가항력의 범위(${regime.causeHint})는 사용자 확인 사항입니다 — 전기적 요인 화재는 불가항력으로 보지 않은 판결이 있습니다(대법원 2016두50044). 연면적 초과분의 가액 환산(건축물분 × 초과 연면적 ÷ 새 연면적)은 직접 해석례를 찾지 못했습니다(확인 필요). 공유 건축물의 지분별 초과분은 계산하지 않고 전체 연면적 기준으로 했습니다(확인 필요).`);
   if (isBuy && landPart > 0) warnings.push("토지(부속토지 포함)는 「건축물」이 아니라 감면 대상에서 제외하고 과세했습니다 — 주택 부속토지의 면제 여부는 직접 해석례를 찾지 못했습니다(확인 필요).");
   if (args.isSurcharged) warnings.push("다주택·법인 등 중과세율이 걸려도 산출세액 전액을 면제 대상으로 보았습니다 — 중과분 면제 여부는 직접 해석례를 찾지 못했습니다(확인 필요).");
