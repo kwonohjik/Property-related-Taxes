@@ -73,6 +73,9 @@ logs/
 # 원본은 /data/raw/ 규약을 따른다. 설계: docs/02-design/features/commercial-officetel-standard-price-lookup.engine.design.md
 /data/stdprice/
 
+# 이력 받은편지함(개발 서버 전용 — lib/storage/dev-history-inbox.ts) — 계산 이력 백업이라 커밋하지 않는다
+/data/history-inbox/
+
 # lib/geo/*.bak — parse-koedb-txt.ts 자동 백업
 /lib/geo/*.bak
 
