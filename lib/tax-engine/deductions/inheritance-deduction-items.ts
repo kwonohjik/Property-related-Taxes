@@ -1,5 +1,6 @@
 import { INH } from "../legal-codes";
 import { applyRate } from "../tax-utils";
+import { safeMultiplyThenDivide } from "../tax-utils";
 import type { CalculationStep, Heir } from "../types/inheritance-gift.types";
 import type {
   FinancialDeductionDetail,
@@ -245,6 +246,9 @@ export function calcFinancialDeduction(netFinancialAssets: number): {
  *   - cohabitYearsEcho: calcCohabitYears 계산 결과 (cohabitStartDate 입력 시)
  *   - ancillaryLandLimitReduction: applyAncillaryLandLimit 차감액 (G4 입력 시)
  *   두 필드 모두 undefined 허용 (미입력 시 기존 동작 무변경)
+ *
+ * share(상속인별 요건 × 지분): 공제대상액 = floor(base × 요건충족 분배액 ÷ 분배액 합계)를 한 번만 구한 뒤
+ *   율 → 한도(1회). 별지 제6호의2 ⑩ = ② × ⑨, ⑪ 한도 1칸. 인자가 없으면 지분 1(기존 동작).
  */
 export function calcCohabitationDeduction(
   cohabitHouseStdPrice: number,
@@ -252,6 +256,7 @@ export function calcCohabitationDeduction(
   deathDate?: string,
   cohabitYearsEcho?: CohabitDeductionDetail["cohabitYears"],
   ancillaryLandLimitReduction?: number,
+  share?: { qualified: number; total: number },
 ): {
   deduction: number;
   breakdown: CalculationStep[];
@@ -279,11 +284,15 @@ export function calcCohabitationDeduction(
         cappedDeduction: 0,
         cohabitYears: cohabitYearsEcho,
         ancillaryLandLimitReduction,
+        ...(share
+          ? { qualifiedBase: 0, qualifiedAllocationTotal: share.qualified, allocationTotal: share.total }
+          : {}),
       },
     };
   }
 
-  const rawDeduction = applyRate(base, rate);
+  const qualifiedBase = share ? safeMultiplyThenDivide(base, share.qualified, share.total) : base;
+  const rawDeduction = applyRate(qualifiedBase, rate);
   const cappedDeduction = Math.min(rawDeduction, cap);
 
   return {
@@ -295,6 +304,16 @@ export function calcCohabitationDeduction(
             {
               label: "− 담보된 피상속인 채무 (§23의2①)",
               amount: -effectiveSecuredDebt,
+              lawRef: INH.COHABIT_DEDUCTION,
+            },
+          ]
+        : []),
+      ...(share
+        ? [
+            {
+              label:
+                "× 공제요건을 충족하는 상속인의 지분 상당액 (요건 충족 분배액을 동거주택 분배액 합계로 나눈 비율)",
+              amount: qualifiedBase,
               lawRef: INH.COHABIT_DEDUCTION,
             },
           ]
@@ -315,6 +334,9 @@ export function calcCohabitationDeduction(
       cappedDeduction,
       cohabitYears: cohabitYearsEcho,
       ancillaryLandLimitReduction,
+      ...(share
+        ? { qualifiedBase, qualifiedAllocationTotal: share.qualified, allocationTotal: share.total }
+        : {}),
     },
   };
 }

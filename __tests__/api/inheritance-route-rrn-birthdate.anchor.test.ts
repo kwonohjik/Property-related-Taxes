@@ -43,7 +43,8 @@ function body(heirs: Heir[]) {
   return {
     decedentType: "resident",
     deathDate: "2025-06-01",
-    estateItems: [{ id: "e1", category: "real_estate_apartment", name: "동거주택", marketValue: 2_000_000_000 }],
+    // 동거주택 지정 + 자녀 100% 분배 — 공제는 「공제요건을 충족하는 상속인의 지분 상당액」에만 적용(지분 없으면 ⑫ 차단)
+    estateItems: [{ id: "e1", category: "real_estate_apartment", name: "동거주택", marketValue: 2_000_000_000, isCohabitantHouse: true, heirAllocations: [{ heirId: "c", amount: 2_000_000_000 }] }],
     preGiftsWithin10Years: [],
     heirs,
     deductionInput: { heirs, spouseActualAmount: 0, cohabitHouseStdPrice: 800_000_000 },
@@ -59,7 +60,7 @@ describe("route — 주민번호가 해석되면 생년월일·성별을 그 값
   it("주민번호만(생년월일 없음): 미성년 기간 제외 → 동거주택공제 0, 생년월일을 보낸 것과 같은 세액(종전 6억 공제)", async () => {
     const explicit = await post(body([SPOUSE, child({ birthDate: "2008-01-01", gender: "male" })]));
     const rrnOnly = await post(body([SPOUSE, child({})]));
-    expect(cohabit(rrnOnly)?.cohabitYears?.meetsRequirement).toBe(false);
+    expect(cohabit(rrnOnly)?.heirJudgments?.[0]?.cohabitYears?.meetsRequirement).toBe(false);
     expect(cohabit(rrnOnly)?.cappedDeduction).toBe(0);
     expect(rrnOnly.finalTax).toBe(explicit.finalTax);
     // 같은 입력을 엔진에 그대로 넣으면(종전 route) 6억이 공제된다 — 이 사례가 결함을 가른다

@@ -8,6 +8,7 @@
  * 서버: E2E_PORT 환경변수 또는 기본 3000
  */
 import { test, expect, type Page } from "@playwright/test";
+import { allocateCohabitHouseToHeir } from "./_helpers/cohabit-allocation";
 import { addHeir, closeHeirEditModal } from "./_helpers/tax-flow";
 
 // ─────────────────────────────────────────────
@@ -50,6 +51,8 @@ async function goToStep4WithCohabitChild(page: Page) {
   await page.getByRole("switch", { name: /동거주택 공제 대상/ }).click();
   // 자산 편집도 "주택 편집" 모달(aria-label 없음)로 이전됨 → 닫아야 "다음"이 backdrop에 막히지 않음
   const assetDialog = page.getByRole("dialog");
+  // §23의2 공제는 요건 충족 상속인의 지분 상당액 — 동거 자녀에게 전액 분배(없으면 ⑧ 차단)
+  await allocateCohabitHouseToHeir(assetDialog, 0, "800,000,000");
   await assetDialog.getByRole("button", { name: "닫기" }).click();
   await expect(assetDialog).toBeHidden();
   // → Step2 → Step3 → Step4

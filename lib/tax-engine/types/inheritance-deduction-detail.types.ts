@@ -245,6 +245,29 @@ export interface FinancialDeductionDetail {
 // ============================================================
 
 /**
+ * §23의2 동거주택공제 — 상속인 1명(동거주택 분배 행 1개)의 요건 판정 echo.
+ * 별지 제6호의2서식 ⑤ 동거주택지분 · ⑥ 10년 이상 동거 · ⑧ 요건충족 지분의 상속인 행.
+ */
+export interface CohabitHeirJudgment {
+  heirId: string;
+  /** heirs에 없는 heirId이면 undefined */
+  heirName?: string;
+  /** 이름이 없을 때 표시용 관계(HeirRelation). heirs에 없는 heirId이면 undefined */
+  heirRelation?: string;
+  /** 동거주택 heirAllocations.amount (직접 입력 모드 판정에서는 0) */
+  allocationAmount: number;
+  /** isCohabitDeductionEligibleRelation(heir, 상속개시일) — §23의2①1호 괄호 상속인 범위 */
+  relationEligible: boolean;
+  /** heir.isCohabitant === true (무주택 선언 포함으로 본다 — 사용자 결정) */
+  declaredCohabitant: boolean;
+  /** 관계 적격 + 동거 선언 + cohabitStartDate 입력 시에만 존재 */
+  cohabitYears?: CohabitYearsResult;
+  /** 관계 적격 ∧ 동거 선언 ∧ (동거 시작일 있으면 10년 충족) */
+  qualified: boolean;
+  failReason?: "relation" | "not_cohabitant" | "under_ten_years";
+}
+
+/**
  * §23의2 동거주택공제 계산 근거 detail.
  */
 export interface CohabitDeductionDetail {
@@ -256,7 +279,7 @@ export interface CohabitDeductionDetail {
   base: number;
   /** 적용 공제율 (2020.1.1. 이후: 1.0, 이전: 0.8) */
   rate: number;
-  /** 한도 적용 전 raw = floor(base × rate) */
+  /** 한도 적용 전 raw = floor((qualifiedBase ?? base) × rate) */
   rawDeduction: number;
   /** 최고한도 (연혁: 5억원 2009~2019 / 6억원 2020~) */
   cap: number;
@@ -271,8 +294,21 @@ export interface CohabitDeductionDetail {
    * Phase 4에서 CohabitYearsResult로 타입 교체:
    *   기존 4개 필드(rawYears·minorYearsDeducted·effectiveYears·meetsRequirement) 유지 +
    *   신규 필드(reasonBreakdown·reasonExcludedYears·경고 3종·usedLegacyFallback) 추가.
+   *
+   * @deprecated 상속인별 판정(heirJudgments[].cohabitYears)으로 대체 — 엔진은 더 이상 채우지 않는다.
+   *   저장된 옛 결과(IndexedDB resultData) 표시 전용으로 남긴다.
    */
   cohabitYears?: CohabitYearsResult;
+
+  // ===== 상속인별 요건 × 동거주택 지분 (재산세과-97 「공제요건을 충족하는 상속인의 지분 상당액」) =====
+  /** 상속인별 요건 판정 (일반 경로 = 동거주택 분배 행마다, 직접 입력 경로 = 상속인마다·분배액 0) */
+  heirJudgments?: CohabitHeirJudgment[];
+  /** 요건 충족 상속인의 동거주택 분배액 합 (별지 ⑨의 분자) */
+  qualifiedAllocationTotal?: number;
+  /** 동거주택 분배액 합계 (별지 ⑨의 분모) */
+  allocationTotal?: number;
+  /** 공제요건을 충족하는 상속인의 지분 상당액 = floor(base × 분자 ÷ 분모) — 율 적용 전 */
+  qualifiedBase?: number;
 
   // ===== Phase 3 (2026-06-07) — G4 주택부수토지 면적한도 차감 echo =====
   /**
@@ -296,10 +332,18 @@ export interface CohabitDeductionDetail {
    * 미적용 사유.
    * - "one_plus_one_right": 1+1 조합원입주권 (조심 2021중6665)
    * - "sale_right":         분양권 (§23의2① "주택" 문언)
-   * - "under_ten_years":    §23의2①1호 동거기간 10년(미성년 제외) 미충족 (H-18 — cohabitStartDate 입력 시 판정)
+   * - "under_ten_years":    §23의2①1호 동거기간 10년(미성년 제외) 미충족 — 직접 입력 모드에서
+   *                         요건 충족 상속인 0명 ∧ 10년 미달 동거 선언 상속인 ≥1명. (옛 결과: 일반 경로 H-18)
+   * - "share_missing":      동거주택 지정·상속인별 지분(협의분할) 없음 — 자동 안분 없이 0
+   * - "no_qualified_share": 공제요건을 충족하는 상속인의 동거주택 지분이 없음
    * single_redev_right은 적용이므로 여기 포함 안 됨.
    */
-  exclusionReason?: "one_plus_one_right" | "sale_right" | "under_ten_years";
+  exclusionReason?:
+    | "one_plus_one_right"
+    | "sale_right"
+    | "under_ten_years"
+    | "share_missing"
+    | "no_qualified_share";
 }
 
 // ============================================================

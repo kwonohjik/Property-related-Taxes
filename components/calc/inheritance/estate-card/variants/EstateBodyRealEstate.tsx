@@ -553,7 +553,7 @@ function CollateralLeaseFields({
             tone="violet"
             size="sm"
             title="동거주택 공제 대상 (§23의2)"
-            description="10년 이상 동거·무주택 자녀가 상속받는 주택 — 위 기준시가가 §23의2 공제에 자동 사용됩니다 (담보채무 차감 후 100%, 최대 6억)."
+            description="피상속인과 동거한 상속인이 상속받는 주택 — 이 주택의 평가액에서 담보채무를 뺀 금액 중 공제요건을 충족하는 상속인의 지분 상당액에 공제가 적용됩니다. 「협의분할」에 상속인별 분배 금액을 입력하세요."
             checked={item.isCohabitantHouse ?? false}
             onCheckedChange={(v) =>
               set({
@@ -562,7 +562,8 @@ function CollateralLeaseFields({
                 cohabitHouseRightType: v ? item.cohabitHouseRightType : undefined,
               })
             }
-            disabled={!hasCohabitantChild}
+            // 이미 켜진 지정은 끌 수 있어야 한다 — 동거 상속인을 해제한 뒤 지정이 잠겨 1단계 ⑧이 막히지 않게
+            disabled={!hasCohabitantChild && item.isCohabitantHouse !== true}
             disabledReason="상속인 구성(Step 0)에서 자녀의 동거 여부를 먼저 설정하세요."
           >
             {/* §23의2 자산 유형 선택 — 1+1·분양권 미적용 게이트 (CV-1: 미선택 경고) */}

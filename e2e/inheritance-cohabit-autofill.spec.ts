@@ -8,6 +8,7 @@
  * 설계: docs/02-design/features/inheritance-additional-deduction-autofill-v3.ui.design.md
  */
 import { test, expect, type Page } from "@playwright/test";
+import { allocateCohabitHouseToHeir } from "./_helpers/cohabit-allocation";
 import { addHeir, closeHeirEditModal } from "./_helpers/tax-flow";
 
 /** Step0: 상속개시일 + 자녀 1명 등록 (cohabit 옵션) → Step1 아파트 추가 + 기준시가 입력 */
@@ -48,6 +49,8 @@ test.describe("§23의2 동거주택 자동채움", () => {
     await page.getByRole("switch", { name: /동거주택 공제 대상/ }).click();
     // 자산 "주택 편집" 모달 닫기 (다음이 backdrop에 막히지 않게)
     const assetDialog = page.getByRole("dialog");
+    // §23의2 공제는 요건 충족 상속인의 지분 상당액 — 동거 자녀에게 전액 분배(없으면 ⑧ 차단)
+    await allocateCohabitHouseToHeir(assetDialog, 0, "600,000,000");
     await assetDialog.getByRole("button", { name: "닫기" }).click();
     await expect(assetDialog).toBeHidden();
 

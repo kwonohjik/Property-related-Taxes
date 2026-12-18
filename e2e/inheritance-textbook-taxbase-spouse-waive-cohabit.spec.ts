@@ -29,6 +29,7 @@
  */
 
 import { test, expect, type Page } from "@playwright/test";
+import { allocateCohabitHouseToHeir } from "./_helpers/cohabit-allocation";
 import { addHeir, closeHeirEditModal, fillAndVerify, fillDateAndVerify } from "./_helpers/tax-flow";
 
 async function closeEstateDialog(page: Page) {
@@ -40,7 +41,15 @@ async function closeEstateDialog(page: Page) {
 /** 상속재산 추가 — 금액 칸은 종류마다 라벨이 달라 라벨로 지정, 주택은 `시가` 스위치를 켠다. */
 async function addEstateItem(
   page: Page,
-  opts: { group?: RegExp; kind: RegExp | string; name: string; value: string; amountLabel?: string; cohabit?: boolean },
+  opts: {
+    group?: RegExp;
+    kind: RegExp | string;
+    name: string;
+    value: string;
+    amountLabel?: string;
+    /** 동거주택 지정 + 협의분할로 이 순서의 상속인에게 전액 분배 */
+    cohabitHeirIndex?: number;
+  },
 ) {
   await page.getByRole("button", { name: /상속재산 추가/ }).click();
   if (opts.group) await page.getByRole("button", { name: opts.group }).first().click();
@@ -54,10 +63,12 @@ async function addEstateItem(
     await dialog.getByRole("switch", { name: /^시가 \(매매/ }).click();
     await fillAndVerify(dialog.getByPlaceholder("금액 입력").first(), opts.value);
   }
-  if (opts.cohabit) {
+  if (opts.cohabitHeirIndex !== undefined) {
     // §23의2 동거주택 공제 대상 토글은 「담보·임대」 섹션 안에 있다
     await dialog.getByRole("switch", { name: /담보·임대/ }).click();
     await dialog.getByRole("switch", { name: /동거주택 공제 대상/ }).click();
+    // 공제는 요건 충족 상속인의 지분 상당액 — 동거한 아들이 주택을 상속(교재 사례)
+    await allocateCohabitHouseToHeir(dialog, opts.cohabitHeirIndex, Number(opts.value).toLocaleString("ko-KR"));
   }
   await closeEstateDialog(page);
 }
@@ -104,7 +115,7 @@ test.describe("상속세 교재 사례(갑) — 배우자 상속포기·동거�
     await page.getByRole("button", { name: /^다음/ }).click();
 
     // Step1: 주택 시가 3억(동거주택) · 보험금 4억(§8) · 예금 8억
-    await addEstateItem(page, { kind: /^🏠 주택/, name: "주택", value: "300000000", cohabit: true });
+    await addEstateItem(page, { kind: /^🏠 주택/, name: "주택", value: "300000000", cohabitHeirIndex: 1 });
     await addEstateItem(page, {
       group: /보험금 \(§8\)/,
       kind: "예금·펀드·채권·공제금",

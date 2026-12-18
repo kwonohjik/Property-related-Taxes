@@ -21,6 +21,8 @@ import type {
   InheritanceTaxCreditInput,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { resolveCohabitShareSource } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { isGiftCreditValueRatioEra } from "@/lib/tax-engine/inheritance-gift-credit-value-ratio";
 import { isWithin13Cutoff } from "@/lib/tax-engine/inheritance-gift-common";
@@ -63,6 +65,47 @@ export function ancillaryLandMissingKeys(
 ): (typeof ANCILLARY_KEYS)[number][] {
   const missing = ANCILLARY_KEYS.filter((k) => di?.[k] === undefined);
   return missing.length > 0 && missing.length < ANCILLARY_KEYS.length ? missing : [];
+}
+
+/**
+ * 상속세 및 증여세법 §23의2 동거주택 상속공제 — 동거주택 상속인별 지분(협의분할) 미입력.
+ * 엔진은 「공제요건을 충족하는 상속인의 지분 상당액」(재산세과-97)에만 공제하며, 지분이 없으면 주택 전체를
+ * 동거 상속인 몫으로 보지 않고(자동 안분 금지) 0으로 둔다(`share_missing`). 같은 술어
+ * `resolveCohabitShareSource`로 ⑧·⑫가 계산을 막는다. heirs는 보지 않는다(엔진 판정과 정확히 같게).
+ * 비거주자는 엔진이 동거주택공제를 0으로 두므로(§23의2 거주자 전용) 막지 않는다.
+ */
+export function cohabitShareIssue(
+  estateItems: readonly EstateItem[],
+  di:
+    | Pick<
+        InheritanceDeductionInput,
+        "cohabitHouseStdPrice" | "cohabitDirectAmount" | "cohabitHouseRightType"
+      >
+    | undefined,
+  decedentType?: string,
+): { path: (string | number)[]; message: string } | null {
+  if (decedentType === "non_resident") return null;
+  const src = resolveCohabitShareSource(estateItems, di ?? {});
+  switch (src.status) {
+    case "missing_allocation":
+      return {
+        path: ["estateItems", src.index, "heirAllocations"],
+        message: `동거주택 상속공제(§23의2): 동거주택으로 지정한 「${src.house.name || "주택"}」에 상속인별 지분이 없습니다. 자산 카드의 「협의분할」에서 상속인별 분배 금액을 입력하세요. 공제는 공제요건을 충족하는 상속인의 지분 상당액에만 적용됩니다.`,
+      };
+    case "missing_house":
+      return {
+        path: ["deductionInput", "cohabitHouseStdPrice"],
+        message:
+          "동거주택 상속공제(§23의2): 상속주택가액을 입력했지만 동거주택으로 지정한 자산이 없습니다. 상속재산 단계에서 주택 자산 카드의 「동거주택 공제 대상」을 켜고 협의분할로 상속인별 지분을 입력하세요. 지분 없이 공제액을 정하려면 「동거주택공제 직접 입력」을 쓰세요.",
+      };
+    case "multiple_houses":
+      return {
+        path: ["estateItems", src.indices[1], "isCohabitantHouse"],
+        message: "동거주택 상속공제(§23의2): 동거주택은 1건만 지정하세요.",
+      };
+    default:
+      return null;
+  }
 }
 
 /** ⑫ 경로(`creditInput` 기준)와 ⑧ 메시지를 함께 돌려주는 §30 검증 결과 */

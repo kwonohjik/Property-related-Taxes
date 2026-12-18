@@ -42,6 +42,7 @@ import {
 } from "@/components/calc/inheritance/estate-card/chip-config";
 import { CorporateNonBusinessAssetsSection } from "@/components/calc/inheritance/CorporateNonBusinessAssetsSection";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
+import { isCohabitDeductionEligibleRelation } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
 import {
   CATEGORY_ICONS,
   CATEGORY_LABELS,
@@ -142,10 +143,13 @@ export function EstateItemEditor({
       cat === "real_estate_building") &&
     securedClaimTotal > 0;
 
-  // §23의2 동거주택 체크 활성 조건 — 동거 자녀 존재 여부
+  // §23의2 동거주택 체크 활성 조건 — 공제 대상 관계(§23의2①1호 괄호: 직계비속·대습상속인이 된 그 배우자)이면서
+  //   동거를 선언한 상속인 존재 여부. 엔진 judgeCohabitHeir와 같은 관계 술어(HeirEditor 동거 토글 노출과도 같음).
   const hasCohabitantChild =
     mode === "inheritance" &&
-    (heirs?.some((h) => h.relation === "child" && h.isCohabitant === true) ?? false);
+    (heirs?.some(
+      (h) => h.isCohabitant === true && isCohabitDeductionEligibleRelation(h, valuationDate),
+    ) ?? false);
 
   // 칩 클릭 핸들러 — createChipClickHandler 공통 helper
   const handleChipClick = useMemo(

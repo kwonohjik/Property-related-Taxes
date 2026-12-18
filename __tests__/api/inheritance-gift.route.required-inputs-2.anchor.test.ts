@@ -157,7 +157,13 @@ describe("#11 §23의2① 주택부수토지 면적한도 — 4필드 전부 또
     ancillaryLandRegion: "metro_residential_commercial_industrial",
     ancillaryLandStdPrice: 5e8,
   };
-  const co = (x: object) => ({ ...INH_BASE, heirs: [coH], deductionInput: { heirs: [coH], cohabitHouseStdPrice: 6e8, ...x } });
+  // 동거주택 지정 + 동거 자녀 100% 분배 — 공제는 「공제요건을 충족하는 상속인의 지분 상당액」에만 적용(지분 없으면 ⑧·⑫ 차단).
+  //   총액 3e9 유지: 현금 2.4e9 + 동거주택 6e8.
+  const CO_ITEMS = [
+    { id: "e1", category: "cash", name: "현금", marketValue: 2.4e9 },
+    { id: "e2", category: "real_estate_apartment", name: "동거주택", marketValue: 6e8, isCohabitantHouse: true, heirAllocations: [{ heirId: "h1", amount: 6e8 }] },
+  ];
+  const co = (x: object) => ({ ...INH_BASE, estateItems: CO_ITEMS, heirs: [coH], deductionInput: { heirs: [coH], cohabitHouseStdPrice: 6e8, ...x } });
   it("🟢 전부 715,860,000 · 전무 580,060,000", async () => {
     expect(await finalTax(INH, co(ANC))).toBe(715_860_000);
     expect(await finalTax(INH, co({}))).toBe(580_060_000);

@@ -35,9 +35,11 @@ import {
   calcPersonalDeductions,
 } from "./personal-deduction-calc";
 import {
-  calcCohabitYears,
   applyAncillaryLandLimit,
   isCohabitDeductionApplicableHouse,
+  judgeCohabitHeir,
+  judgeCohabitHeirShares,
+  resolveCohabitShareSource,
 } from "./inheritance-cohabit-helpers";
 
 // G5·G3·G4 헬퍼 re-export (800줄 정책 — inheritance-cohabit-helpers.ts 분리)
@@ -120,7 +122,7 @@ export function calcInheritanceDeductions(
   familyBusinessAux?: {
     /** §18의2② 200% 가드 산정용 — 가업상속공제 미적용 시 산출세액 (가업상속인 부담분). orchestrator 1차 산정값. */
     taxIfNoFBD?: number;
-    /** EstateItem.familyBusinessCategory 자동 합산용. */
+    /** EstateItem.familyBusinessCategory 자동 합산용. 동거주택공제(§23의2) 지분(heirAllocations)도 여기서 읽는다. */
     estateItems?: EstateItem[];
   },
 ): InheritanceDeductionResult {
@@ -206,26 +208,6 @@ export function calcInheritanceDeductions(
 
   // ⑥ 동거주택공제 (Phase E: 직접 입력 모드)
 
-  // G3: §23의2①1호 동거연수 echo 계산 — isCohabitant=true 상속인 중 cohabitStartDate 입력자 우선
-  // (복수 동거 상속인 중 첫 번째 입력값 사용 — 실무상 단일 상속인이 대부분)
-  const cohabitingHeir = input.heirs.find(
-    (h) => h.isCohabitant === true && h.cohabitStartDate !== undefined,
-  );
-  let cohabitYearsEcho: CohabitDeductionDetail["cohabitYears"] | undefined;
-  if (cohabitingHeir?.cohabitStartDate && baseDate) {
-    const yearsResult = calcCohabitYears(
-      cohabitingHeir.cohabitStartDate,
-      baseDate,
-      cohabitingHeir.birthDate,
-      cohabitingHeir.cohabitReasons,           // Phase 4: 구조화 배열 (undefined=legacy fallback)
-      cohabitingHeir.cohabitExcludedYears ?? 0, // Phase 2 legacy (reasons===undefined 시 사용)
-    );
-    cohabitYearsEcho = yearsResult;
-    // meetsRequirement는 result.cohabitDeductionDetail.cohabitYears에 echo.
-    // orchestrator(inheritance-tax.ts)가 meetsRequirement=false 시 warnings에 추가.
-    // (이 함수는 warnings 미보유 — orchestrator 담당)
-  }
-
   // G4: §23의2① 주택부수토지 면적한도 차감 — InheritanceDeductionInput 3필드 전부 입력 시
   // 미입력 시 차감 없음 (자동 안분 fallback 금지 정책)
   const ancillaryLimitResult = applyAncillaryLandLimit(
@@ -253,11 +235,20 @@ export function calcInheritanceDeductions(
   // §23의2 자산유형 미적용 게이트 — 1+1 입주권·분양권 (조심 2021중6665 / §23의2① 주택 문언).
   // ★엔진 단일 게이트: general·directAmount 양 경로 진입 직전 차단 (lib/calc 사각지대 회피).
   const cohabitGate = isCohabitDeductionApplicableHouse(input.cohabitHouseRightType);
-  // H-18: §23의2①1호 — 동거기간 10년(미성년 제외) 미충족 시 공제 차단(전액 0).
-  //   cohabitStartDate 입력 시에만 판정(cohabitYearsEcho 존재). 미입력 시 판정 데이터 없음 → 기존 동작 유지.
-  //   directAmount·general 모드 공통 차단(진입 전 게이트).
-  const cohabitTenYearFailed =
-    cohabitYearsEcho !== undefined && cohabitYearsEcho.meetsRequirement === false;
+  // 직접 입력 모드 10년 게이트(상속인 순서 무관): 상속인마다 요건 판정 → 요건 충족자 0명 ∧
+  //   10년 미달 동거 선언 상속인 ≥1명이면 직접 입력 공제도 0. 동거 선언 상속인이 없으면 직접 입력값 그대로.
+  //   판정·echo는 동거를 선언한 상속인만 — 미선언 상속인은 요건 충족도 10년 미달도 될 수 없어 게이트에 영향이 없고,
+  //   echo하면 결과 카드에 「동거 미선언」 행만 늘어난다(직접 입력은 요건 판정 생략 모드).
+  const directAmount = input.cohabitDirectAmount ?? 0;
+  const isDirectMode = directAmount > 0;
+  const directJudgments = isDirectMode
+    ? input.heirs
+        .filter((h) => h.isCohabitant === true)
+        .map((h) => judgeCohabitHeir(h.id, h, 0, baseDate))
+    : [];
+  const directTenYearFailed =
+    !directJudgments.some((j) => j.qualified) &&
+    directJudgments.some((j) => j.failReason === "under_ten_years");
   if (!cohabitGate.applicable) {
     cohabitResult = {
       deduction: 0,
@@ -277,42 +268,41 @@ export function calcInheritanceDeductions(
       rawDeduction: 0,
       cap: 0,
       cappedDeduction: 0,
-      cohabitYears: cohabitYearsEcho,
       isExcluded: true,
       exclusionReason: input.cohabitHouseRightType as
         | "one_plus_one_right"
         | "sale_right",
     };
-  } else if (cohabitTenYearFailed) {
-    // §23의2①1호 동거 10년 미충족 → 공제 0 (미성년 기간 제외 effectiveYears 기준)
+  } else if (isDirectMode && directTenYearFailed) {
+    // §23의2①1호 동거 10년 미충족(미성년 기간 제외) — 요건 충족 상속인이 없어 직접 입력 공제도 0
+    const failed = directJudgments.find((j) => j.failReason === "under_ten_years")!;
     cohabitResult = {
       deduction: 0,
       breakdown: [
         {
-          label: `동거주택공제 미적용 — 동거기간 ${cohabitYearsEcho!.effectiveYears}년 < 10년 (§23의2①1호, 미성년 기간 제외)`,
+          label: `동거주택공제 미적용 — 동거기간 ${failed.cohabitYears!.effectiveYears}년 < 10년 (§23의2①1호, 미성년 기간 제외)`,
           amount: 0,
           lawRef: INH.COHABIT_DEDUCTION,
         },
       ],
     };
     cohabitDeductionDetail = {
-      housingValue: adjustedCohabitHouseStdPrice,
+      housingValue: directAmount,
       securedDebt: 0,
       base: 0,
       rate: 0,
       rawDeduction: 0,
       cap: 0,
       cappedDeduction: 0,
-      cohabitYears: cohabitYearsEcho,
+      heirJudgments: directJudgments,
       isExcluded: true,
       exclusionReason: "under_ten_years",
-      ancillaryLandLimitReduction,
     };
-  } else if (input.cohabitDirectAmount !== undefined && input.cohabitDirectAmount > 0) {
+  } else if (isDirectMode) {
     // directAmount 모드: 사용자가 율·차감 적용한 최종액 입력 → rate 미적용, 상속개시일 기준 한도만 적용.
     // G4: directAmount는 사용자가 이미 면적한도를 반영한 금액으로 간주 — 추가 차감 없음.
     const { cap } = cohabitRateAndCap(baseDate);
-    const capped = Math.min(input.cohabitDirectAmount, cap);
+    const capped = Math.min(directAmount, cap);
     cohabitResult = {
       deduction: capped,
       breakdown: [
@@ -325,28 +315,96 @@ export function calcInheritanceDeductions(
     };
     // directAmount 모드: 내부 산식은 단순 — housingValue=directAmount, securedDebt=0, base=directAmount, rate=1.0
     cohabitDeductionDetail = {
-      housingValue: input.cohabitDirectAmount,
+      housingValue: directAmount,
       securedDebt: 0,
-      base: input.cohabitDirectAmount,
+      base: directAmount,
       rate: 1.0,
-      rawDeduction: input.cohabitDirectAmount,
+      rawDeduction: directAmount,
       cap,
       cappedDeduction: capped,
-      cohabitYears: cohabitYearsEcho,
+      ...(directJudgments.length > 0 ? { heirJudgments: directJudgments } : {}),
       // directAmount 모드에서는 G4 차감이 이미 사용자 입력에 포함된 것으로 간주
     };
   } else {
     // §23의2① 담보채무(저당) 차감 — buildInput이 deriveCohabitHouseStdPrice로 cohabitSecuredDebt 주입.
-    // G4 차감 후 adjustedCohabitHouseStdPrice 사용 (미입력 시 원가 그대로).
-    const cohabitFull = calcCohabitationDeduction(
-      adjustedCohabitHouseStdPrice,
-      input.cohabitSecuredDebt ?? 0,
-      baseDate,
-      cohabitYearsEcho,
-      ancillaryLandLimitReduction,
-    );
-    cohabitResult = { deduction: cohabitFull.deduction, breakdown: cohabitFull.breakdown };
-    cohabitDeductionDetail = cohabitFull.detail;
+    // G4 차감 후 adjustedCohabitHouseStdPrice 사용 (미입력 시 원가 그대로). 지분은 G4 차감 뒤 가액에 곱한다.
+    // 지분: 동거주택 heirAllocations 금액 비율 — 「공제요건을 충족하는 상속인의 지분 상당액」(재산세과-97).
+    const src = resolveCohabitShareSource(familyBusinessAux?.estateItems, input);
+    if (src.status === "not_claimed") {
+      const cohabitFull = calcCohabitationDeduction(
+        adjustedCohabitHouseStdPrice,
+        input.cohabitSecuredDebt ?? 0,
+        baseDate,
+        undefined,
+        ancillaryLandLimitReduction,
+      );
+      cohabitResult = { deduction: cohabitFull.deduction, breakdown: cohabitFull.breakdown };
+      cohabitDeductionDetail = cohabitFull.detail;
+    } else if (src.status !== "ok") {
+      // 지분 미입력(동거주택 미지정·복수 지정·협의분할 없음) — 자동 안분 없이 0. ⑧·⑫가 같은 술어로 차단.
+      cohabitResult = {
+        deduction: 0,
+        breakdown: [
+          {
+            label: "동거주택공제 미적용 — 동거주택 상속인별 지분(협의분할) 미입력",
+            amount: 0,
+            lawRef: INH.COHABIT_DEDUCTION,
+          },
+        ],
+      };
+      cohabitDeductionDetail = {
+        housingValue: adjustedCohabitHouseStdPrice,
+        securedDebt: 0,
+        base: 0,
+        rate: 0,
+        rawDeduction: 0,
+        cap: 0,
+        cappedDeduction: 0,
+        isExcluded: true,
+        exclusionReason: "share_missing",
+        ancillaryLandLimitReduction,
+      };
+    } else {
+      const j = judgeCohabitHeirShares(src.house.heirAllocations!, input.heirs, baseDate);
+      if (j.qualifiedAllocationTotal === 0) {
+        cohabitResult = {
+          deduction: 0,
+          breakdown: [
+            {
+              label: "동거주택공제 미적용 — 공제요건을 충족하는 상속인의 동거주택 지분 없음",
+              amount: 0,
+              lawRef: INH.COHABIT_DEDUCTION,
+            },
+          ],
+        };
+        cohabitDeductionDetail = {
+          housingValue: adjustedCohabitHouseStdPrice,
+          securedDebt: 0,
+          base: 0,
+          rate: 0,
+          rawDeduction: 0,
+          cap: 0,
+          cappedDeduction: 0,
+          heirJudgments: j.heirJudgments,
+          qualifiedAllocationTotal: 0,
+          allocationTotal: j.allocationTotal,
+          isExcluded: true,
+          exclusionReason: "no_qualified_share",
+          ancillaryLandLimitReduction,
+        };
+      } else {
+        const cohabitFull = calcCohabitationDeduction(
+          adjustedCohabitHouseStdPrice,
+          input.cohabitSecuredDebt ?? 0,
+          baseDate,
+          undefined,
+          ancillaryLandLimitReduction,
+          { qualified: j.qualifiedAllocationTotal, total: j.allocationTotal },
+        );
+        cohabitResult = { deduction: cohabitFull.deduction, breakdown: cohabitFull.breakdown };
+        cohabitDeductionDetail = { ...cohabitFull.detail, heirJudgments: j.heirJudgments };
+      }
+    }
   }
   const cohabitationDeduction = isNonResident ? 0 : cohabitResult.deduction; // §23의2 거주자 전용
 

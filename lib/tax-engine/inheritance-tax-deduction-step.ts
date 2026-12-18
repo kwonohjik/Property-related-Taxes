@@ -6,6 +6,7 @@
  *
  * ⚠️ `allBreakdown`·`allLaws`·`allWarnings`는 호출부 컬렉션을 그대로 받아 push/add한다.
  */
+import { cohabitHeirDisplayName } from "./deductions/inheritance-cohabit-helpers";
 import type { InheritanceTaxInput, CalculationStep } from "./types/inheritance-gift.types";
 import type {
   SpouseLegalShareTable,
@@ -327,13 +328,28 @@ export function runInheritanceDeductionStep(
   allBreakdown.push(...deductionResult.breakdown);
   for (const law of deductionResult.appliedLaws) allLaws.add(law);
 
-  // H-18: §23의2①1호 동거연수 10년 미달 시 공제 차단(deductions에서 exclusionReason="under_ten_years").
-  //   cohabitStartDate 입력 시에만 판정 → 경고도 차단 사실을 명시.
-  const cohabitYearsResult = deductionResult.cohabitDeductionDetail?.cohabitYears;
-  if (cohabitYearsResult && !cohabitYearsResult.meetsRequirement) {
-    allWarnings.push(
-      `동거연수 ${cohabitYearsResult.effectiveYears}년 — §23의2①1호 10년 요건(미성년 기간 제외) 미충족으로 동거주택 상속공제를 적용하지 않았습니다. 실제 동거기간을 확인하세요.`,
-    );
+  // §23의2①1호 상속인별 요건 판정 — 요건을 못 갖춘 상속인의 동거주택 지분은 공제에서 제외.
+  //   (일반 경로 = 동거주택 분배 행마다, 직접 입력 경로 = 상속인마다 판정한 heirJudgments)
+  //   직접 입력 경로는 지분 곱셈이 없으므로 요건 충족자가 없어 공제 전체를 막은 경우에만 경고한다.
+  const cohabitDetail = deductionResult.cohabitDeductionDetail;
+  const isCohabitDirect = (input.deductionInput.cohabitDirectAmount ?? 0) > 0;
+  for (const j of cohabitDetail?.heirJudgments ?? []) {
+    const who = cohabitHeirDisplayName(j);
+    if (isCohabitDirect) {
+      if (cohabitDetail?.exclusionReason === "under_ten_years" && j.failReason === "under_ten_years" && j.cohabitYears) {
+        allWarnings.push(
+          `동거연수 ${j.cohabitYears.effectiveYears}년(${who}) — §23의2①1호 10년 요건(미성년 기간 제외) 미충족으로 동거주택 상속공제를 적용하지 않았습니다. 실제 동거기간을 확인하세요.`,
+        );
+      }
+    } else if (j.failReason === "under_ten_years" && j.cohabitYears) {
+      allWarnings.push(
+        `동거연수 ${j.cohabitYears.effectiveYears}년(${who}) — §23의2①1호 10년 요건(미성년 기간 제외) 미충족으로 이 상속인의 동거주택 지분은 동거주택 상속공제에서 제외했습니다. 실제 동거기간을 확인하세요.`,
+      );
+    } else if (j.failReason === "relation" && j.declaredCohabitant) {
+      allWarnings.push(
+        `${who} — 동거주택 상속공제 대상 상속인(직계비속, 2022.1.1. 이후 상속개시분은 대습상속인이 된 직계비속의 배우자 포함)이 아니어서 이 상속인의 동거주택 지분을 제외했습니다.`,
+      );
+    }
   }
   return { deductionResult, totalDeduction, heirOnlyGifts };
 }

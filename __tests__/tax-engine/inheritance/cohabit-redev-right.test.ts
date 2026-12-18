@@ -26,7 +26,7 @@ import {
 import {
   calcInheritanceDeductions,
 } from "@/lib/tax-engine/deductions/inheritance-deductions";
-import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { EstateItem, Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 // ─── 공용 상속인 팩토리 ─────────────────────────────────────
 const makeHeir = (overrides: Partial<Heir> = {}): Heir => ({
@@ -43,6 +43,22 @@ const BASE_DEDUCTION_INPUT = {
   heirs: BASE_HEIRS,
   netFinancialAssets: 0,
 };
+
+// ─── 일반 경로 지분 fixture (상속인별 요건 × 동거주택 지분 도입 후) ───
+//   공제는 「공제요건을 충족하는 상속인의 지분 상당액」에만 적용 → 동거주택 지정 + 동거 자녀 100% 분배.
+const COHABIT_HEIRS: Heir[] = [makeHeir({ isCohabitant: true })];
+const cohabitAux = (amount: number) => ({
+  estateItems: [
+    {
+      id: "house",
+      category: "real_estate_apartment",
+      name: "동거주택",
+      marketValue: amount,
+      isCohabitantHouse: true,
+      heirAllocations: [{ heirId: "heir-1", amount }],
+    } as EstateItem,
+  ],
+});
 
 // ============================================================
 // A-1: 헬퍼 — 1+1 입주권 → applicable=false
@@ -155,11 +171,14 @@ describe("회귀 — rightType 미지정 = house 기존 동작 보존", () => {
     const result = calcInheritanceDeductions(
       {
         ...BASE_DEDUCTION_INPUT,
+        heirs: COHABIT_HEIRS,
         cohabitHouseStdPrice: 500_000_000,
         deathDate: "2024-01-01",
       },
       10_000_000_000,
       0,
+      undefined,
+      cohabitAux(500_000_000),
     );
     // cohabitHouseRightType 미지정(undefined) → applicable=true → 기존 계산 그대로
     expect(result.cohabitDeductionDetail?.isExcluded).toBeFalsy();
@@ -186,12 +205,15 @@ describe("회귀 — rightType 미지정 = house 기존 동작 보존", () => {
     const result = calcInheritanceDeductions(
       {
         ...BASE_DEDUCTION_INPUT,
+        heirs: COHABIT_HEIRS,
         cohabitHouseStdPrice: 800_000_000,
         cohabitHouseRightType: "house",
         deathDate: "2024-01-01",
       },
       10_000_000_000,
       0,
+      undefined,
+      cohabitAux(800_000_000),
     );
     // 100% × 800M = 800M → 한도 600M
     expect(result.cohabitDeductionDetail?.cappedDeduction).toBe(600_000_000);
