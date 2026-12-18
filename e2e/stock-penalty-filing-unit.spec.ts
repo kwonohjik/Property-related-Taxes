@@ -144,7 +144,7 @@ test.describe("가산세 신고-단위 산정", () => {
       page.getByText("납부지연 가산세 (국세기본법 §47조의4)", { exact: true }),
     ).toBeVisible({ timeout: 30_000 });
     await expect(
-      page.getByRole("cell", { name: "27. 납부지연 가산세 (국세기본법 §47조의4)" }),
+      page.getByRole("cell", { name: "27. 납부지연 가산세", exact: true }),
     ).toBeVisible();
     // 결과 카드 · 별지84호 표 · 총액 등 여러 곳에 나오므로 정확일치 첫 요소로 좁힌다
     await expect(page.getByText("66,000", { exact: true }).first()).toBeVisible();

@@ -123,13 +123,16 @@ test.describe("국외주식 결과 화면 — 섹션 순서", () => {
     const table = page.locator('[data-print-section="stock-form-table"]');
     await expect(table).toBeVisible({ timeout: 60_000 });
 
+    // 신고서 항목명은 「항목명 (서식 칸)」만 — 근거 조문은 결과 「신고서 항목 주석」(2026-12-18 Q-2)
+    const notes = page.getByTestId("stock-filing-annotations");
     // 세율 — 국외주식 전용 호
-    await expect(table).toContainText("§104①12 나목");
+    await expect(notes).toContainText("§104①12 나목");
     // 국내 주식 호가 섞이면 안 된다 (23·24행 둘 다)
     await expect(table).not.toContainText("§104①11");
+    await expect(notes).not.toContainText("§104①11");
 
     // 신고기한 — §105① 본문 괄호가 3호다목을 빼므로 **예정신고 의무가 없다**
-    await expect(table).toContainText("§110①");
+    await expect(notes).toContainText("§110①");
     await expect(table).not.toContainText("예정신고: 반기 말일");
   });
 

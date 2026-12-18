@@ -92,7 +92,9 @@ describe("A-3 — 환산 산식이 신고서에 분자·분모로 드러난다",
 
   it("A-3-3: 환산 모드에서 11행 라벨이 환산취득가액임을 밝힌다", () => {
     const r = calculateStockTransferTax(case48());
-    expect(findRow(r, "11. 취득가액")?.label).toContain("환산취득가액");
+    // 신고서 항목명은 「항목명 (서식 칸)」만 — 산정 근거는 `labelNote`(결과 「신고서 항목 주석」)로 옮겼다(2026-12-18 Q-2)
+    expect(findRow(r, "11. 취득가액")?.label).toBe("11. 취득가액 (②)");
+    expect(findRow(r, "11. 취득가액")?.labelNote).toContain("환산취득가액");
   });
 
   /**

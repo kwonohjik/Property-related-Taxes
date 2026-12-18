@@ -124,7 +124,9 @@ test.describe("함께 부담부증여 묶음 × 일반건물 이월과세 (PR-1)
     const form = page.locator('[data-print-id="form-table"]').first();
     await expect(form).toContainText("140,526,000");
     await expect(form).toContainText("2015-01-01");
-    await expect(form).toContainText("당초 증여자 취득일");
+    // 신고서 칸 주석은 뺐다(2026-12-18 신고서 양식은 항목명·금액만) — 취득일 근거는 상세명세서 「신고서 항목 주석」이 싣는다
+    await expect(form).not.toContainText("당초 증여자 취득일");
+    await expect(page.getByTestId("statement-filing-annotations")).toContainText("당초 증여자 취득일");
 
     await expect(page.getByTestId("bg-bundle-card").filter({ hasText: "이월과세 적용(당초 증여자 기준)" })).toHaveCount(1);
   });

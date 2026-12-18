@@ -12,7 +12,7 @@ import { flattenTransferForeignPrintIds } from "@/lib/print/transfer-foreign-pri
 import type { ForeignRealEstateResult } from "@/lib/tax-engine/foreign-realestate";
 import { ForeignAssetGainSection, transferOrderOf } from "./ForeignAssetGainSection";
 import { ForeignFilingFormTable } from "./ForeignFilingFormTable";
-import { hasForeignFilingForm, type ForeignFilingMeta } from "./foreign-filing-form";
+import { foreignFilingAnnotationLines, hasForeignFilingForm, type ForeignFilingMeta } from "./foreign-filing-form";
 import { ForeignNotLiableCard, ForeignResultNotices } from "./ForeignResultNotices";
 import { ForeignTaxCalcSection } from "./ForeignTaxCalcSection";
 import { fmt } from "./foreign-result-parts";
@@ -82,7 +82,7 @@ export function ForeignRealEstateResultCard({
       )}
 
       <PrintSection id="notices" selectedIds={selectedIds}>
-        <ForeignResultNotices result={result} />
+        <ForeignResultNotices result={result} filingAnnotations={hasForeignFilingForm(result) ? foreignFilingAnnotationLines(result, filingMeta) : []} />
       </PrintSection>
     </div>
   );

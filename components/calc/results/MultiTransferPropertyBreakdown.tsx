@@ -30,6 +30,7 @@ import type { AggregateTransferResult } from "@/lib/tax-engine/transfer-tax-aggr
 import type { PropertyItem } from "@/lib/stores/multi-transfer-tax-store";
 import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
 import { FilingFormTable } from "@/components/calc/results/transfer/FilingFormTable";
+import type { FilingFormTableProps } from "@/components/calc/results/transfer/FilingFormTable";
 import { ReductionDetailCards } from "@/components/calc/results/transfer/ReductionDetailCards";
 import { getRefDeterminedTax } from "@/components/calc/results/MultiTransferTaxSummaryCard";
 import { ValuationDetailCards } from "@/components/calc/results/transfer/ValuationDetailCards";
@@ -200,6 +201,26 @@ export function filingTransferPriceOverride(b: PerPropertyBreakdown): number | u
  * 아코디언(`PropertyBreakdownAccordion`)과 감면 재계산 표(`MultiTransferTaxResultView`)가
  * **같은 값**을 보여야 하므로 단일 소스로 둔다.
  */
+/**
+ * 다건 자산별 신고서 양식 표의 props — 재개발 메타는 `property.form.assets[0]`에서 도출한다.
+ * 상세명세서 「신고서 항목 주석」이 같은 props로 자산별 표의 주석을 모은다(`MultiTransferTaxResultView`).
+ */
+export function perPropertyFilingProps(breakdown: PerPropertyBreakdown, property?: PropertyItem): FilingFormTableProps {
+  const filingResult = breakdownToFilingResult(breakdown);
+  const assetForm = property?.form?.assets?.[0];
+  return {
+    result: filingResult,
+    formData: property?.form,
+    transferPriceOverride: filingTransferPriceOverride(breakdown),
+    ...(filingResult.redevelopmentDetail
+      ? {
+          redevSubject: (assetForm?.redevSubject || (assetForm?.assetKind === "right_to_move_in" ? "right" : "apt")) as "right" | "apt",
+          redevSettlementDirection: (assetForm?.redevSettlementDirection || "pay") as "pay" | "receive",
+        }
+      : {}),
+  };
+}
+
 export function resolveRefCalculatedTax(b: PerPropertyBreakdown): number {
   if (typeof b.refCalculatedTax === "number") return b.refCalculatedTax;
   if (b.isExempt) return 0;
@@ -595,29 +616,7 @@ export function PropertyBreakdownAccordion({
 
           {/* 신고서 양식 표 — 자산별 (PR-F2: printScoped 버튼 제거, 패널 per-property로 통일) */}
           <div className="mt-2">
-            {(() => {
-              // 다자산 자산별 카드: property.form.assets[0]에서 재개발 메타 도출
-              const filingResult = breakdownToFilingResult(breakdown);
-              const assetForm = property?.form?.assets?.[0];
-              const hasRedev = !!filingResult.redevelopmentDetail;
-              return (
-                <FilingFormTable
-                  result={filingResult}
-                  formData={property?.form}
-                  transferPriceOverride={filingTransferPriceOverride(breakdown)}
-                  redevSubject={
-                    hasRedev
-                      ? ((assetForm?.redevSubject || (assetForm?.assetKind === "right_to_move_in" ? "right" : "apt")) as "right" | "apt")
-                      : undefined
-                  }
-                  redevSettlementDirection={
-                    hasRedev
-                      ? ((assetForm?.redevSettlementDirection || "pay") as "pay" | "receive")
-                      : undefined
-                  }
-                />
-              );
-            })()}
+            <FilingFormTable {...perPropertyFilingProps(breakdown, property)} />
           </div>
       </CardContent>
     </Card>

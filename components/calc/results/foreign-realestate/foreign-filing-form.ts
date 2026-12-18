@@ -10,6 +10,7 @@
  * 납세의무 없음(거주 5년 미만)은 신고 의무가 없어 신고서 표를 만들지 않는다 — 호출 측이 `hasForeignFilingForm`으로 가린다.
  */
 import { fmtRatePct } from "@/components/calc/results/transfer/FilingFormTableRowDefs";
+import { collectFilingAnnotations } from "@/components/calc/results/transfer/filing-annotations";
 import type { Column, RowDef } from "@/components/calc/results/transfer/FilingFormTableTypes";
 import { COUNTRY_OPTIONS } from "@/components/calc/foreign/foreign-options";
 import type { ForeignRealEstateAssetRow, ForeignRealEstateResult } from "@/lib/tax-engine/foreign-realestate";
@@ -99,8 +100,9 @@ export function buildForeignFilingForm(result: ForeignRealEstateResult, meta: Fo
   const expenseApplied = result.foreignTaxMethod === "expense" && paid;
   const sumOf = (f: (a: ForeignRealEstateAssetRow) => number): number => assets.reduce((s, a) => s + f(a), 0);
 
+  // 항목명에는 서식 칸 번호(「(부표1 ①)」 등)만 둔다 — 조문·산식·설명 괄호는 뺐다(2026-12-18 사용자 결정 Q-2).
   const rows: RowDef[] = [
-    { label: "소재지 구분 (부표1 ① 국내 1 · 국외 2)", values: values(`${FOREIGN_LOCATION_CODE} (국외)`, () => `${FOREIGN_LOCATION_CODE} (국외)`) },
+    { label: "소재지 구분 (부표1 ①)", values: values(`${FOREIGN_LOCATION_CODE} (국외)`, () => `${FOREIGN_LOCATION_CODE} (국외)`) },
     { label: "소재지국 (부표1 ②)", values: perAsset((a) => metaOf(a).countryLabel ?? null) },
     { label: "소재지 (부표1 ②)", values: perAsset((a) => metaOf(a).address ?? null) },
     {
@@ -114,17 +116,17 @@ export function buildForeignFilingForm(result: ForeignRealEstateResult, meta: Fo
     { label: "취득가액 (원화 환산)", values: values(sumOf((a) => a.acquisitionValueKrw), (a) => a.acquisitionValueKrw) },
     { label: "취득가액 종류 (부표1)", values: values(FOREIGN_ACQUISITION_KIND_TEXT, () => FOREIGN_ACQUISITION_KIND_TEXT) },
     {
-      label: "기타필요경비 (부표1 ⑭ — 자본적지출 + 양도비)",
+      label: "기타필요경비 (부표1 ⑭)",
       values: values(sumOf((a) => a.capitalExpenditureKrw + a.transferCostKrw), (a) => a.capitalExpenditureKrw + a.transferCostKrw),
     },
     ...(expenseApplied
       ? [{
-          label: `필요경비 산입 외국납부세액 (${TRANSFER_FOREIGN_RE.SECTION_118_6_FOREIGN_TAX})`,
+          label: "필요경비 산입 외국납부세액",
           indent: true,
           values: values(sumOf((a) => a.foreignTax.expenseKrw), (a) => a.foreignTax.expenseKrw),
         } satisfies RowDef]
       : []),
-    { label: "전체 양도차익 (차손은 음수)", values: values(result.capitalGainTotal, (a) => a.capitalGain), separatorAfter: true },
+    { label: "전체 양도차익", values: values(result.capitalGainTotal, (a) => a.capitalGain), separatorAfter: true },
     // 장기보유특별공제 0이라 과세대상 양도차익 = 양도소득금액(차손 자산은 0 — 통산하지 않는다). 엔진 값 그대로.
     { label: "과세대상 양도차익", values: values(result.incomeAmountTotal, (a) => a.incomeAmount) },
     {
@@ -135,7 +137,7 @@ export function buildForeignFilingForm(result: ForeignRealEstateResult, meta: Fo
     { label: "장기보유특별공제 코드 (부표1 ⑯)", values: values(FOREIGN_LTHD_CELL, () => FOREIGN_LTHD_CELL), separatorAfter: true },
     { label: "양도소득금액", values: values(result.incomeAmountTotal, (a) => a.incomeAmount) },
     {
-      label: "기본공제 (먼저 양도한 자산부터)",
+      label: "기본공제",
       values: values(result.basicDeduction, (a) => a.basicDeductionAllocated),
       separatorAfter: true,
     },
@@ -149,7 +151,7 @@ export function buildForeignFilingForm(result: ForeignRealEstateResult, meta: Fo
     },
     ...(creditApplied
       ? [{
-          label: "외국납부세액공제 (⑫ 해당 신고분까지 누계)",
+          label: "외국납부세액공제 (⑫)",
           values: values(result.foreignTaxCreditApplied, (a) => a.foreignTax.applied),
           notes: result.foreignTaxUnappliedKrw > 0
             ? { total: `한도 초과 미공제 외국납부세액 ${result.foreignTaxUnappliedKrw.toLocaleString("ko-KR")}` }
@@ -160,7 +162,7 @@ export function buildForeignFilingForm(result: ForeignRealEstateResult, meta: Fo
     // 지방세법 §92① 산출세액 = 지특법 §97③ 공제 전 금액(화면 ForeignTaxCalcSection과 같은 되짚기 — localIncomeTaxBeforeRounding은 공제 후)
     { label: "지방소득세 산출세액", values: values(result.localIncomeTaxBeforeRounding + result.localForeignTaxCredit, () => null) },
     ...(result.localForeignTaxCredit > 0
-      ? [{ label: `외국납부세액 공제 (${TRANSFER_FOREIGN_RE.LOCAL_SPECIAL_97_3_FOREIGN_TAX_CREDIT})`, indent: true, values: values(result.localForeignTaxCredit, () => null) } satisfies RowDef]
+      ? [{ label: "외국납부세액 공제", indent: true, values: values(result.localForeignTaxCredit, () => null) } satisfies RowDef]
       : []),
     { label: "지방세 결정세액", highlight: true, values: values(result.localIncomeTax, () => null) },
   ];
@@ -186,4 +188,10 @@ export function buildForeignFilingForm(result: ForeignRealEstateResult, meta: Fo
     );
   }
   return { columns, rows, notices };
+}
+
+/** 신고서 표에서 뺀 칸 주석(「항목 — 주석」) + 표 단위 안내 — 결과 「신고서 항목 주석」 카드가 싣는다. */
+export function foreignFilingAnnotationLines(result: ForeignRealEstateResult, meta?: ForeignFilingMeta): string[] {
+  const form = buildForeignFilingForm(result, meta);
+  return [...collectFilingAnnotations(form.columns, form.rows).map((a) => `${a.item} — ${a.text}`), ...form.notices];
 }

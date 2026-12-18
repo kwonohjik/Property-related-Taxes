@@ -171,7 +171,7 @@ describe("외국납부세액", () => {
     expect([val(f, "외국납부세액공제", "a"), val(f, "외국납부세액공제", "b")]).toEqual([153_438_268, 10_000_000]);
     expect(val(f, "결정세액")).toBe(25_111_732);
     expect(rowOf(f, "외국납부세액공제").notes?.total).toContain("46,561,732");
-    expect(val(f, "외국납부세액 공제 (지방세특례제한법")).toBe(r.localForeignTaxCredit);
+    expect(val(f, "외국납부세액 공제")).toBe(r.localForeignTaxCredit);
     expect(r.localForeignTaxCredit).toBeGreaterThan(0);
     expect(f.rows.some((x) => x.label.startsWith("필요경비 산입"))).toBe(false);
   });
@@ -180,8 +180,8 @@ describe("외국납부세액", () => {
     const r = two({ method: "credit", items: [t("a", 200_000_000), t("b", 10_000_000)] });
     const f = buildForeignFilingForm(r);
     expect(val(f, "지방소득세 산출세액")).toBe(18_855_000);
-    expect(val(f, "외국납부세액 공제 (지방세특례제한법")).toBe(16_343_820);
-    expect(Number(val(f, "지방소득세 산출세액")) - Number(val(f, "외국납부세액 공제 (지방세특례제한법"))).toBe(r.localIncomeTaxBeforeRounding);
+    expect(val(f, "외국납부세액 공제")).toBe(16_343_820);
+    expect(Number(val(f, "지방소득세 산출세액")) - Number(val(f, "외국납부세액 공제"))).toBe(r.localIncomeTaxBeforeRounding);
     expect(val(f, "지방세 결정세액")).toBe(2_511_180);
   });
 

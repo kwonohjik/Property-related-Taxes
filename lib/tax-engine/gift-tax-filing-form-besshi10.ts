@@ -185,7 +185,7 @@ function penaltyRow(
   };
 }
 
-/** 병존(일반분 + 합산배제·명의신탁·특례분) 시 (52) 칸 안내 — 화면·PDF가 formula를 그대로 보인다 */
+/** 병존(일반분 + 합산배제·명의신탁·특례분) 시 (52) 칸 안내 — 신고서 양식 밖 「신고서 항목 주석」(`note`)으로 보인다 */
 export const BESSHI10_SPLIT_COEXIST_NOTE = "분납은 합계 기준 — 결과 화면 분납 카드 참고";
 
 export function buildBesshi10Rows(
@@ -233,14 +233,14 @@ export function buildBesshi10Rows(
     { number: "⑳", column: "left", label: "공익신탁 재산가액 (불산입)",      amount: r.publicTrustExclusion ?? 0,               display: "amount", lawRef: "§52" },
     { number: "㉑", column: "left", label: "장애인 신탁 재산가액 (불산입)",   amount: r.disabledTrustExclusion ?? 0,             display: "amount", lawRef: "§52의2" },
     { number: "㉒", column: "left", label: "채무액",                          amount: r.debtAssumed ?? 0,                        display: "amount", lawRef: "§47" },
-    { number: "㉓", column: "left", label: "증여재산가산액",                  amount: priorAddition,                             display: "amount", formula: "동일인 10년 합산", lawRef: "§47②" },
-    { number: "㉔", column: "left", label: "증여세과세가액",                  amount: r.aggregatedGiftValue,                     display: "amount", formula: donorPaidTaxAddition > 0 ? "⑰−⑱−⑲−⑳−㉑−㉒+㉓+대납 재차증여(§36)" : "⑰−⑱−⑲−⑳−㉑−㉒+㉓", lawRef: "§47" },
+    { number: "㉓", column: "left", label: "증여재산가산액",                  amount: priorAddition,                             display: "amount", note: "동일인 10년 합산", lawRef: "§47②" },
+    { number: "㉔", column: "left", label: "증여세과세가액",                  amount: r.aggregatedGiftValue,                     display: "amount", formula: donorPaidTaxAddition > 0 ? "⑰−⑱−⑲−⑳−㉑−㉒+㉓+대납 재차증여" : "⑰−⑱−⑲−⑳−㉑−㉒+㉓", ...(donorPaidTaxAddition > 0 ? { note: "대납 재차증여 — 상증법 §36" } : {}), lawRef: "§47" },
     { number: "㉕", column: "left", label: "증여재산공제 — 배우자",           amount: split.spouse,                              display: "amount", lawRef: GIFT.GIFT_DEDUCTION },
     { number: "㉖", column: "left", label: "증여재산공제 — 직계존속",         amount: split.ascendant,                           display: "amount", lawRef: GIFT.GIFT_DEDUCTION },
     { number: "㉗", column: "left", label: "증여재산공제 — 직계비속",         amount: split.descendant,                          display: "amount", lawRef: GIFT.GIFT_DEDUCTION },
     { number: "㉘", column: "left", label: "증여재산공제 — 그 밖의 친족",     amount: split.other,                               display: "amount", lawRef: GIFT.GIFT_DEDUCTION },
     { number: "㉙", column: "left", label: "증여재산공제 — 혼인",             amount: mbSplit.marriage,                          display: "amount", ...(mbSplit.capped || mbSplit.reapplied > 0
-      ? { formula: [
+      ? { note: [
           ...(mbSplit.reapplied > 0 ? ["앞 회차 몫은 혼인·출산 구분 입력이 없어 혼인 칸에 싣음"] : []),
           ...(mbSplit.capped ? ["공제받을 수 있는 금액으로 줄어 혼인부터 채움 — 구분은 신고인이 정함"] : []),
         ].join(" · ") }
@@ -284,8 +284,13 @@ export function buildBesshi10Rows(
     { number: "",   column: "right", label: "납부방법",                       amount: 0,                                         display: "header" },
     { number: "(51)", column: "right", label: "연부연납",                     amount: installment,                               display: "amount", lawRef: "§71" },
     coexisting
-      ? { number: "(52)", column: "right", label: "분납", amount: 0, display: "dash", formula: BESSHI10_SPLIT_COEXIST_NOTE, lawRef: "§70②" }
+      ? { number: "(52)", column: "right", label: "분납", amount: 0, display: "dash", note: BESSHI10_SPLIT_COEXIST_NOTE, lawRef: "§70②" }
       : { number: "(52)", column: "right", label: "분납",                         amount: cashDef,                                   display: "amount", lawRef: "§70②" },
     { number: "(53)", column: "right", label: "신고납부",                     amount: reportPay,                                 display: "amount", formula: coexisting ? "㊿−(51)" : "㊿−(51)−(52)" },
   ];
+}
+
+/** 신고서 양식 밖 「신고서 항목 주석」 줄 — 행 `note`를 「번호 항목 — 주석」으로(2026-12-18 · 신고서 양식은 항목명·금액만) */
+export function besshiNoteLines(rows: readonly FilingFormRow[] | undefined): string[] {
+  return (rows ?? []).flatMap((r) => (r.note ? [`${r.number ? `${r.number} ` : ""}${r.label} — ${r.note}`] : []));
 }

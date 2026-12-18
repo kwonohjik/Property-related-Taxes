@@ -16,6 +16,7 @@
 import type { RcSchedule3Model, RcSchedule3Sheet, RcSec18Mark, RcTierBlock } from "@/lib/calc/gift-deemed-rc-besshi-schedule23";
 import { RC_FORM_CAPACITY } from "@/lib/calc/gift-deemed-rc-besshi-schedule23";
 import { rcFracTitle, rcPctText } from "@/lib/calc/gift-deemed-rc-form";
+import { FilingNotesFrame } from "@/components/calc/results/shared/FilingAnnotationList";
 
 const CELL = "border border-black p-1 align-middle text-caption";
 const TH = `${CELL} text-center font-medium`;
@@ -146,6 +147,7 @@ function Sheet({ sheet, no, total, sec18Known }: { sheet: RcSchedule3Sheet; no: 
   const upper = sheet.blocks.map((b, k) => ({ b, k })).filter(({ b }) => b.tier >= 2);
   const sumRows = Math.max(sheet.sums.length, CAP.sumRows);
   return (
+    <>
     <div className={BOX} data-testid={`rc-form-s3-${no}`}>
       <div className="space-y-1">
         <div className="flex justify-between text-micro">
@@ -197,14 +199,6 @@ function Sheet({ sheet, no, total, sec18Known }: { sheet: RcSchedule3Sheet; no: 
           </tbody>
         </table>
       </div>
-      {!sec18Known && (
-        <p className="text-micro" data-testid={t("sec18-missing")}>
-          이 계산 결과에는 간접출자법인 판정(⑲~㉒)이 저장돼 있지 않아 비워 두었습니다 — 증여의제 결과 화면에서 다시 계산하면 나옵니다.
-        </p>
-      )}
-      <p className="text-micro" data-testid={t("q10-note")}>
-        ※ 국세청 안내 책자는 ⑲~㉑에 복수 호가 해당해도 가장 낮은 호 하나에만 ○하지만, 이 화면은 해당하는 칸을 모두 ○로 표시합니다(㉒ 해당 여부는 같습니다). 해당하지 않는 칸은 ×입니다(작성방법 9). 다만 ㉒ 간접출자법인에 해당하지 않는 법인은 책자 기재례처럼 ⑲와 ㉒만 ×로 적고 ⑳·㉑은 비워 둡니다.
-      </p>
 
       <p className="text-xs font-semibold">4. 지배주주 및 그의 친족의 간접보유비율 합계</p>
       <table className="w-full border-collapse">
@@ -231,6 +225,17 @@ function Sheet({ sheet, no, total, sec18Known }: { sheet: RcSchedule3Sheet; no: 
           })}
         </tbody>
       </table>
+      <p className="text-right text-micro">210mm×297mm[백상지 80g/㎡]</p>
+    </div>
+    <FilingNotesFrame>
+      {!sec18Known && (
+        <p className="text-micro" data-testid={t("sec18-missing")}>
+          이 계산 결과에는 간접출자법인 판정(⑲~㉒)이 저장돼 있지 않아 비워 두었습니다 — 증여의제 결과 화면에서 다시 계산하면 나옵니다.
+        </p>
+      )}
+      <p className="text-micro" data-testid={t("q10-note")}>
+        ※ 국세청 안내 책자는 ⑲~㉑에 복수 호가 해당해도 가장 낮은 호 하나에만 ○하지만, 이 화면은 해당하는 칸을 모두 ○로 표시합니다(㉒ 해당 여부는 같습니다). 해당하지 않는 칸은 ×입니다(작성방법 9). 다만 ㉒ 간접출자법인에 해당하지 않는 법인은 책자 기재례처럼 ⑲와 ㉒만 ×로 적고 ⑳·㉑은 비워 둡니다.
+      </p>
       {sec18Known && !sheet.counted && (
         <p className="text-micro" data-testid={t("not-counted-note")}>
           이 장의 법인주주는 ㉒ 간접출자법인에 해당하지 않아 ㉓~㉕를 비워 둡니다(작성방법 10).
@@ -246,8 +251,8 @@ function Sheet({ sheet, no, total, sec18Known }: { sheet: RcSchedule3Sheet; no: 
           같은 차수에 법인(또는 같은 법인의 서로 다른 경로)이 둘 이상이라 경로마다 별도 블록으로 적었습니다 — 원문 표는 차수마다 법인 1곳의 칸(원문 표 눈 계수)이며 이 경우의 배치는 서식 원문에 규정이 없습니다. ⑲~㉒ 열에는 그 차수의 법인 표시를 「 / 」로 이었습니다.
         </p>
       )}
-      <p className="text-right text-micro">210mm×297mm[백상지 80g/㎡]</p>
-    </div>
+    </FilingNotesFrame>
+    </>
   );
 }
 

@@ -25,6 +25,9 @@ import { computePriorMarriageBirthReapply } from "./deductions/gift-prior-marria
 import { appraisalFee23GoesToMainStream } from "./deductions/appraisal-fee-deduction";
 import { mainStreamAppraisalFee } from "./deductions/appraisal-fee-deduction";
 import { giftAppraisalFeeNotices } from "./deductions/appraisal-fee-deduction";
+import { specialStreamAppraisalFeeInput } from "./deductions/appraisal-fee-deduction";
+import { calcAppraisalFeeDeduction } from "./deductions/appraisal-fee-deduction";
+import type { AppraisalFeeResult } from "./types/inheritance-gift.types";
 import {
   assessGiftPenaltyAndSplit,
   giftPenaltyResultFields,
@@ -179,15 +182,37 @@ export function calcGiftTaxTwoStream(
   //   §30의5①후단 합산 + 5억/10억 공제 + 10%/20% + 기납부 차감
   //   §69 배제 (§30의5⑪·§30의6⑤)
   // ─────────────────────────────────────────────
-  const specialStream = calcSpecialTreatmentStream(
-    specialItemsNetValue,
-    specialPriors,
-    input.creditInput!,
-    input.giftDate,
-    { donor: input.donor, isSubstituteGift: input.isSubstituteGift },
-    // §30의5⑭·§30의6⑦ 중복 적용 배제 — 다른 유형 특례 사전증여 행(동시증여는 오케스트레이터가 넘긴 모든 건의 합집합)
-    options._specialExclusionPriors ?? input.priorGiftsWithin10Years,
-  );
+  const callSpecialStream = (appraisalFee?: AppraisalFeeResult) =>
+    calcSpecialTreatmentStream(
+      specialItemsNetValue,
+      specialPriors,
+      input.creditInput!,
+      input.giftDate,
+      { donor: input.donor, isSubstituteGift: input.isSubstituteGift },
+      // §30의5⑭·§30의6⑦ 중복 적용 배제 — 다른 유형 특례 사전증여 행(동시증여는 오케스트레이터가 넘긴 모든 건의 합집합)
+      options._specialExclusionPriors ?? input.priorGiftsWithin10Years,
+      { appraisalFee },
+    );
+  // 감정평가수수료 — 특례 과세표준에서도 뺀다(§30의5⑬ → §55①). 수수료를 쓸 수 있는 쪽이 특례분뿐일 때만 특례가 맡고
+  //   (specialStreamAppraisalFeeInput), 나머지는 아래 일반·합산배제 배분으로 간다. 적격 판정은 금액과 무관하다.
+  const isAppraised = (i: EstateItem) => (i.valuationMethod ?? resolveValuationMethod(i)) === "appraisal";
+  let specialStream = callSpecialStream();
+  // 특례 자산 값이 일반 스트림으로 넘어가면(한도 초과분·사업무관자산 비율분·특례 초과 채무) 그 자산은 두 신고서에 걸친다 —
+  //   특례분만 쓰는 경우가 아니므로 섞인 경우로 본다(일반분이 빼고 확인 필요 안내). 종전처럼 일반 스트림이 빼야 효과가 사라지지 않는다.
+  const specialSpill =
+    specialStream.isEligible &&
+    (specialStream.excessToOrdinary > 0 || (fbEquivalent?.nonBusinessPortion ?? 0) > 0 || specialDebtExcess > 0);
+  const specialSpillAppraised = specialSpill && partition.specialItems.some(isAppraised);
+  const feeSplit = specialStreamAppraisalFeeInput(input.appraisalFee, {
+    specialEligible: specialStream.isEligible && partition.specialItems.length > 0,
+    specialHasAppraisal: partition.specialItems.some(isAppraised),
+    otherHasAppraisal: partition.ordinaryItems.some(isAppraised) || aggExclItems.some(isAppraised) || specialSpillAppraised,
+    otherHasItems: partition.ordinaryItems.length > 0 || aggExclItems.length > 0 || specialSpill,
+  });
+  const specialAppraisalFee = feeSplit.special
+    ? calcAppraisalFeeDeduction(feeSplit.special, { hasAppraisalValuation: partition.specialItems.some(isAppraised), taxType: "gift" })
+    : undefined;
+  if (specialAppraisalFee && specialAppraisalFee.total > 0) specialStream = callSpecialStream(specialAppraisalFee);
   allBreakdown.push(...specialStream.breakdown);
   allWarnings.push(...specialStream.warnings);
   // 미적격(영위 10년 미만)은 평가액 전액 일반 과세라 총자산이 계산에 쓰이지 않는다 — 적격일 때만 경고.
@@ -316,16 +341,16 @@ export function calcGiftTaxTwoStream(
   // ─────────────────────────────────────────────
   // 특례 미적격이면 특례 귀속 자산도 일반 스트림 과세가액에 들어간다(effectiveOrdinaryGrossValue 폴백) —
   //   그 자산의 감정가 신고도 §20의3② 1호 요건으로 센다(2026-12-18 전에는 빠져 1호 300만 미공제 · 세액 873,000원 차이).
-  const isAppraised = (i: EstateItem) => (i.valuationMethod ?? resolveValuationMethod(i)) === "appraisal";
   const ordinaryStreamItems = specialStream.isEligible
     ? partition.ordinaryItems
     : [...partition.ordinaryItems, ...partition.specialItems];
-  const hasAppraisalValuation = ordinaryStreamItems.some(isAppraised);
+  // 특례 감정가 자산이 일반 스트림으로 일부 넘어가면 그 몫도 감정가액으로 신고한 것이다(§20의3② — specialSpill 주석)
+  const hasAppraisalValuation = ordinaryStreamItems.some(isAppraised) || specialSpillAppraised;
   // 2·3호 수수료는 한 번만 공제 — 일반 스트림에 재산이 있으면 일반이 맡고, 일반 과세가액이 흡수하지 못한 몫은
   //   합산배제 스트림으로 넘긴다(appraisalFee23GoesToMainStream · mainStreamAppraisalFee).
   const fee23ToMain = appraisalFee23GoesToMainStream(ordinaryStreamItems.length, aggExclItems.length);
   const { result: appraisalFee, carry23 } = mainStreamAppraisalFee(
-    input.appraisalFee,
+    feeSplit.rest,
     { hasAppraisalValuation, taxType: "gift" },
     {
       fee23ToMain,
@@ -348,9 +373,10 @@ export function calcGiftTaxTwoStream(
   // §20의3②·④ 수수료 안내 — 두 스트림을 합쳐 한 번(giftAppraisalFeeNotices 주석)
   allWarnings.push(
     ...giftAppraisalFeeNotices(input.appraisalFee, {
-      anyStreamHasAppraisalValuation: hasAppraisalValuation || aggExclItems.some(isAppraised),
-      deductedTotal: appraisalFee.total + (aggExcl?.appraisalFee ?? 0),
-      specialStreamHasAppraisalValuation: specialStream.isEligible && partition.specialItems.some(isAppraised),
+      anyStreamHasAppraisalValuation:
+        hasAppraisalValuation || aggExclItems.some(isAppraised) || (specialStream.appraisalFee ?? 0) > 0,
+      deductedTotal: appraisalFee.total + (aggExcl?.appraisalFee ?? 0) + (specialStream.appraisalFee ?? 0),
+      specialSplitUnresolved: feeSplit.splitUnresolved,
     }),
   );
 
@@ -615,6 +641,7 @@ export function calcGiftTaxTwoStream(
     // 결과 ⑦ 특례 세액 산식 줄 — 한도 안 과세가액·종전 특례 기납부세액(엔진 산식 그대로 echo)
     specialStreamEligibleValue: specialStream.eligibleValue,
     specialStreamPriorTaxPaid: specialStream.priorSpecialTaxPaid || undefined,
+    specialStreamAppraisalFee: specialStream.appraisalFee,
     // 특례 자산 §47① 인수 채무 (한도 차감분) — 2-스트림 카드 표시용
     specialStreamDebt: Math.min(specialItemsDebt, specialItemsValue) || undefined,
     // 특례 과세가액을 넘어 일반 스트림에서 뺀 인수 채무 (§47① 전액 차감 — 적격일 때만)

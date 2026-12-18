@@ -197,10 +197,11 @@ async function expectCaseFiftyResult(page: Page) {
   await expect(
     page.getByRole("cell", { name: /24-2\. △ 대주주로서 납부하였거나 납부할 세액/ }),
   ).toBeVisible();
-  await expect(page.getByRole("cell", { name: /25\. 산출세액 \(영 §168② 차감 후/ })).toBeVisible();
-  await expect(
-    page.getByRole("cell", { name: /30\. 지방소득세 §103의3 \(영 §168② 차감 «후»/ }),
-  ).toBeVisible();
+  // 신고서 항목명은 「항목명 (서식 칸)」만 — 근거 조문은 결과 「신고서 항목 주석」(2026-12-18 Q-2)
+  await expect(page.getByRole("cell", { name: "25. 산출세액", exact: true })).toBeVisible();
+  await expect(page.getByTestId("stock-filing-annotations")).toContainText("25. 산출세액 — 영 §168② 차감 후");
+  await expect(page.getByRole("cell", { name: "30. 지방소득세", exact: true })).toBeVisible();
+  await expect(page.getByTestId("stock-filing-annotations")).toContainText("30. 지방소득세 — 지방세법 §103의3 — 영 §168② 차감 «후»");
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -427,7 +428,7 @@ test("B-4: 기신고 1건 선택 → 다섯 칸 자동 채움 → 373,985,000 (B
 
   // 결과 표에 합산 내역이 펼쳐진다 — 합계 = 기신고분 + 당회차분
   await expect(page.getByText("2,100,000,000").first()).toBeVisible();
-  await expect(page.getByRole("cell", { name: "07-1.  기신고분 합산 (영 §158②)" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "07-1.  기신고분 합산", exact: true })).toBeVisible();
   await expect(page.getByRole("cell", { name: "07-2.  당회차분" })).toBeVisible();
 });
 

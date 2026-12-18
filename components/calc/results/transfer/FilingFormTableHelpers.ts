@@ -76,7 +76,6 @@ import { fillSplitCarryoverCells } from "./FilingFormTableSplitCarryover";
 import { buildAggregateRows } from "./FilingFormTableAggregateHelpers";
 import { fillRedev4SplitBranchData, fillRedevRightPayBranchData, fillRedevRightReceiveBranchData, fillRedevRightLandPayBranchData } from "./FilingFormTableRedevRows";
 import { buildRowsFromOrder, fmtRatePct } from "./FilingFormTableRowDefs";
-import { nontaxableIncomeLabel } from "@/lib/tax-engine/transfer-tax/rental-housing-exception/display-labels";
 import { resolveFilingRateCode } from "./filing-rate-code";
 import { fillMixedRateCodeCells } from "./FilingFormMixedRateCode";
 import { resolveLthdFilingCode } from "./filing-form-codes";
@@ -189,6 +188,15 @@ export function buildRows(
     if (!roseNotesMap[rowKey]) roseNotesMap[rowKey] = {};
     roseNotesMap[rowKey][col] = note;
   }
+  /**
+   * 상세명세서 본문이 같은 헬퍼로 이미 적는 주석 — 신고서 격자에서 빠진 주석을 모으는 「신고서 항목 주석」 그룹에
+   * 다시 싣지 않는다(`filing-annotations.ts` · 계획서 `filing-form-annotation-cleanup.plan.md` 3-2 「삭제만」).
+   */
+  const roseInStatement: Record<string, ColumnKey[]> = {};
+  function setStatementRoseNote(rowKey: string, col: ColumnKey, note: string) {
+    setRoseNote(rowKey, col, note);
+    (roseInStatement[rowKey] ??= []).push(col);
+  }
 
   setStr("transferDate", "total", fmtDate(transferDate));
   setStr("acquisitionDate", "total", fmtDate(acquisitionDate));
@@ -283,7 +291,7 @@ export function buildRows(
     const taxableSplit = fourPartFinancials(hp, cp, mu.nonBusinessLandPart, setNum);
     fillMixedRateCodeCells(mu, transferDate, setStr, taxableSplit); // ③ 열별 세율구분 코드(엔진 파트 호 echo · 열별 과세분 구성)
     // 겸용 × 부담부증여 — 양도 없는 쪽 열의 양도가액 칸에 사유를 단다(0원 양도가 아니라 양도 자체가 없다).
-    if (mu.burdenedGift) mixedBgFilingNotes(mu.burdenedGift, setRoseNote);
+    if (mu.burdenedGift) mixedBgFilingNotes(mu.burdenedGift, setStatementRoseNote);
   } else if (mode === "split-2col" && sp) {
     setStr("transferDate", "land", fmtDate(transferDate));
     setStr("transferDate", "building", fmtDate(transferDate));
@@ -329,17 +337,17 @@ export function buildRows(
     if (splitCarryover) fillSplitCarryoverCells(splitCarryover, transferDate, spSummary.mixedCause, setStr, setRoseNote);
     // 구주택 멸실·신축 통산(해석 (5)) — 원인이 같아 아래 각주가 없을 때도 토지 세율 판정 보유기간의 근거(두 구간·합산 개월)를 밝힌다.
     const rebuildNote = splitRateHoldingNote(sp);
-    if (rebuildNote) setRoseNote("acquisitionDate", "land", rebuildNote);
+    if (rebuildNote) setStatementRoseNote("acquisitionDate", "land", rebuildNote);
     if (spSummary.mixedCause) {
       for (const k of ["land", "building"] as const) {
         const cause = splitCauseLabel(sp[k].acquisitionCause!);
         // 세율 판정 기산일은 엔진이 파트별로 판정했을 때만 — 자산 단위 세율이면 원인만 밝힌다.
         if (!spSummary.rateBasisShown || !sp[k].appliedRateBasisDate) {
-          setRoseNote("acquisitionDate", k, cause);
+          setStatementRoseNote("acquisitionDate", k, cause);
           continue;
         }
         const note = splitRateBasisNote(sp[k], sp.building.acquisitionCause);
-        setRoseNote("acquisitionDate", k, `${cause} · ${splitRateBasisDateTitle(sp[k], "세율 판정 기산일")} ${sp[k].appliedRateBasisDate}${note ? ` (${note})` : ""}`);
+        setStatementRoseNote("acquisitionDate", k, `${cause} · ${splitRateBasisDateTitle(sp[k], "세율 판정 기산일")} ${sp[k].appliedRateBasisDate}${note ? ` (${note})` : ""}`);
       }
     }
   }
@@ -387,7 +395,7 @@ export function buildRows(
       // D1-4·D2-4 — 취득가액 칸 값은 이미 채택값이다. 비교한 두 값을 각주로 밝힌다(영 §163⑨ 단서 1호·2호 — echo `rule`).
       const basis = splitAcqBasisView(part);
       if (basis && !part.swapApplied) {
-        setRoseNote("acquisitionPrice", part.key, `${splitAcqBasisFormula(basis)} (${basis.legalBasis})`);
+        setStatementRoseNote("acquisitionPrice", part.key, `${splitAcqBasisFormula(basis)} (${basis.legalBasis})`);
       }
       if (part.swapApplied) {
         setRoseNote(
@@ -401,7 +409,7 @@ export function buildRows(
     setNum("acquisitionPrice", "total", bgSingle.acquisition || null);
     setNum("expenses", "total", bgSingle.expenses || null);
     const swapNote = bgSwapAcquisitionNote(bgSingle);
-    if (swapNote) setRoseNote("acquisitionPrice", "total", swapNote);
+    if (swapNote) setStatementRoseNote("acquisitionPrice", "total", swapNote);
   } else if (estimatedDisplay !== null) {
     /**
      * 환산취득가 모드 — 엔진은 자본적지출·양도비를 **차감하지 않는다**. §97②2호 본문에서
@@ -464,7 +472,7 @@ export function buildRows(
   // §97③ 감가상각비 — 서식 부표3 ⑤ 계(= ①+③−④)가 부표1 ⑫ 취득가액으로 가므로 이 칸은 공제 후 값이다.
   // 한 칸뿐이라 공제 사실을 행 고지로 알린다(환산 본문의 「미차감」 고지와 같은 메커니즘).
   if (depreciation > 0) {
-    setRoseNote(
+    setStatementRoseNote(
       "acquisitionPrice",
       "total",
       `감가상각비 ${depreciation.toLocaleString("ko-KR")}을 공제한 취득가액입니다 (소득세법 §97③ · 별지 제84호서식 부표3 ④)`,
@@ -605,7 +613,6 @@ export function buildRows(
       setNum("incomeAmountAfter", col, null);
       delete roseNotesMap.incomeAmountAfter?.[col];
     }
-    setRoseNote("incomeAmountAfter", "total", "소득금액 감면대상을 파트별로 나누지 않으므로 감면후 소득금액은 합계 열에만 적습니다");
   }
   setNum("priorIncomeAmount", "total", 0);
   setNum("basicDeduction", "total", result.basicDeduction);
@@ -641,13 +648,13 @@ export function buildRows(
   setNum("penaltyTax", "total", totalPenalty);
   // 이월과세 × 증여자 신축·증축 §114조의2 — 가산세가 붙었으면 칸 값을 설명하는 각주(새 수를 만들지 않는다)
   const donorNote = donorBuiltPenaltyFilingNote(resultDonorBuiltEcho(result));
-  if (donorNote) setRoseNote("penaltyTax", "total", donorNote);
+  if (donorNote) setStatementRoseNote("penaltyTax", "total", donorNote);
   // 일체 주택 본인 신축 §114조의2 — base 가 건물분임을 같은 방식으로 밝힌다(echo 가 있을 때만 · 증여자 신축과 상호 배타)
   const selfNotes = resultSelfBuiltEchoes(result).flatMap(({ label, echo }) => {
     const note = selfBuiltPenaltyFilingNote(echo);
     return note ? [label ? `[${label}] ${note}` : note] : [];
   });
-  if (!donorNote && selfNotes.length > 0) setRoseNote("penaltyTax", "total", selfNotes.join(" / "));
+  if (!donorNote && selfNotes.length > 0) setStatementRoseNote("penaltyTax", "total", selfNotes.join(" / "));
   setNum("totalDeterminedTax", "total", result.determinedTax + totalPenalty);
   // Round 11 (2026-05-06): §99의3 등 감면 적용 시 농어촌특별세 (감면세액 × 20%, 농특세법 §3·§5)
   // 농특세는 **총액 echo가 정본**이다 — 종전 `incomeDeductionRuralSurtax`는 소득금액차감형
@@ -682,7 +689,7 @@ export function buildRows(
     if (!view.applied || !view.formula) continue;
     const key = view.side === "sale" ? "transferPrice" : "acquisitionPrice";
     const prev = roseNotesMap[key]?.total;
-    setRoseNote(key, "total", `${prev ? `${prev} / ` : ""}${view.formula} — ${view.law}`);
+    setStatementRoseNote(key, "total", `${prev ? `${prev} / ` : ""}${view.formula} — ${view.law}`);
   }
 
   // 단건 — shortTermNote 산출세액 행 주석 (부수토지 일체과세 등 특수 세율)
@@ -702,8 +709,7 @@ export function buildRows(
       : preDeemed
         ? { [preDeemedCol]: preDeemedAcqPriceNote(preDeemed) }
         : undefined;
-  // 「비과세 양도소득금액」 행: 특례 적용 결과는 「(소령 §161①)」을 B에만 붙인다(S06-8). 그 외(미적용)는 종전 라벨.
-  const rhDetail = result.rentalHousingExceptionDetail;
-  const nontaxableRowLabel = rhDetail?.applied === true ? nontaxableIncomeLabel(rhDetail.scenarioId) : undefined;
-  return buildRowsFromOrder(v, roseNotesMap, acqDateRowLabel, singleTaxNotes, acqNotes, nontaxableRowLabel, preDeemed ? { [preDeemedCol]: preDeemedAcqDateNote(preDeemed) } : undefined);
+  // 산출세액 주석(shortTermNote)·취득가액 주석(겸용 별개 취득·의제취득일 전 매수)은 상세명세서 본문에 같은 문장이 있다
+  // (`DetailedStatementLateStages.ts` 세율 항목 · `DetailedStatementAcqExpenseFormulas.ts` · `DetailedStatementHelpers.ts`).
+  return buildRowsFromOrder(v, roseNotesMap, acqDateRowLabel, singleTaxNotes, acqNotes, preDeemed ? { [preDeemedCol]: preDeemedAcqDateNote(preDeemed) } : undefined, roseInStatement);
 }

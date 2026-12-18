@@ -17,6 +17,7 @@ import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { FilingFormTable } from "@/components/calc/results/transfer/FilingFormTable";
 import { DetailedCalculationStatementCard } from "@/components/calc/results/transfer/DetailedCalculationStatementCard";
+import { filingFormAnnotations } from "@/components/calc/results/transfer/filing-annotations";
 import { BurdenedGiftDetailCard } from "@/components/calc/results/transfer/BurdenedGiftDetailCard";
 import { CarryoverDonorBuiltPenaltyCard } from "@/components/calc/results/transfer/CarryoverDonorBuiltPenaltyCard";
 import { GbBurdenedGiftCarryoverCard } from "@/components/calc/results/transfer/GbBurdenedGiftCarryoverCard";
@@ -56,6 +57,7 @@ import {
 import { downloadSelectedPdf } from "@/components/calc/results/transfer/TransferTaxResultViewHelpers";
 import { buildFilingHeadPdfRows } from "@/components/calc/results/transfer/filing-head-pdf-rows";
 import { buildFilingCodePdfRows } from "@/components/calc/results/transfer/filing-head-pdf-rows";
+import { buildFilingNotePdfLines } from "@/components/calc/results/transfer/filing-head-pdf-rows";
 import { sumReductionEligibleIncome } from "@/components/calc/results/transfer/reduction-eligible-income";
 import { extractRelevantBuildingStdSnapshots } from "@/lib/storage/use-auto-save-calculation";
 import { useMemo, useState } from "react";
@@ -270,6 +272,12 @@ export function BundledAllocationCard({ apportionment, aggregated, ownershipMap,
             formData,
             aggregate: { properties: aggregated.properties, aggregated, ownershipMap, landNatureMap: bundledLandNatureMap(aggregated, formData) },
           }),
+          // 신고서 칸 주석 — PDF 「계산 상세 주석」 섹션(신고서 양식에는 항목명·금액만 · 2026-12-18)
+          filingNoteLines: buildFilingNotePdfLines({
+            result: aggregateToFilingResult(aggregated),
+            formData,
+            aggregate: { properties: aggregated.properties, aggregated, ownershipMap, landNatureMap: bundledLandNatureMap(aggregated, formData) },
+          }),
           // ③ 세율구분 코드 등 — 화면 신고서 표(집계 열)와 같은 행(Q-27)
           filingCodeRows: buildFilingCodePdfRows({
             result: aggregateToFilingResult(aggregated),
@@ -453,6 +461,7 @@ export function BundledAllocationCard({ apportionment, aggregated, ownershipMap,
                 formData={formData}
                 asset={formData.assets[0]}
                 aggregate={aggregateMeta}
+                filingAnnotations={filingFormAnnotations({ result: adaptedResult, formData, aggregate: aggregateMeta })}
               />
             </PrintSection>
           </>

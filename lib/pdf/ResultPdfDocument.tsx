@@ -568,7 +568,7 @@ export function ResultPdfDocument({
         {inputData && <InputSection taxType={taxType} inputData={inputData} />}
 
         {/* 세금 유형별 상세 섹션 */}
-        {taxType === "transfer" && <TransferSection r={r} selectedSectionIds={selectedSectionIds} phdApartment={inputData?.phdApartment === true} headRows={inputData?.filingHeadRows as FilingHeadPdfRow[] | undefined} codeRows={inputData?.filingCodeRows as FilingHeadPdfRow[] | undefined} />}
+        {taxType === "transfer" && <TransferSection r={r} selectedSectionIds={selectedSectionIds} phdApartment={inputData?.phdApartment === true} headRows={inputData?.filingHeadRows as FilingHeadPdfRow[] | undefined} codeRows={inputData?.filingCodeRows as FilingHeadPdfRow[] | undefined} filingNotes={Array.isArray(inputData?.filingNoteLines) ? (inputData.filingNoteLines as string[]) : undefined} />}
         {taxType === "transfer_foreign" && <ForeignTransferSection r={r} inputData={inputData} selectedSectionIds={selectedSectionIds} />}
         {taxType === "transfer_multi" && <TransferMultiSection r={r} selectedSectionIds={selectedSectionIds} codeRows={inputData?.filingCodeRows as FilingHeadPdfRow[] | undefined} />}
         {/* 조정대상지역 주소 문자열 판정 가정 — 화면 줄처럼 항목 선택과 무관하게 싣는다(결과뷰가 같은 leaf로 만든 값). */}
@@ -581,7 +581,13 @@ export function ResultPdfDocument({
         {taxType === "inheritance" && <InheritanceCulturalDeferralPdfNotes result={r as unknown as InheritanceTaxResult} />}
         {/* 주의 사항 — 화면 「주의 사항」 카드와 같은 목록. 금액의 확인 필요 사항이라 항목 선택과 무관하게 싣는다. */}
         {taxType === "inheritance" && <InheritanceWarningPdfNotes result={r as unknown as InheritanceTaxResult} estateItems={inputData?.estateItems as EstateItem[] | undefined} />}
-        {taxType === "gift" && <GiftWarningPdfNotes result={r as unknown as GiftTaxResult} />}
+        {taxType === "gift" && (
+          <GiftWarningPdfNotes
+            result={r as unknown as GiftTaxResult}
+            simultaneousResults={r.simultaneousResults as GiftTaxResult[] | undefined}
+            simultaneousLabels={r.simultaneousResultLabels as string[] | undefined}
+          />
+        )}
         {taxType === "property" && <PropertySection r={r} selectedSectionIds={selectedSectionIds} />}
         {taxType === "comprehensive_property" && <ComprehensiveSection r={r} selectedSectionIds={selectedSectionIds} />}
 

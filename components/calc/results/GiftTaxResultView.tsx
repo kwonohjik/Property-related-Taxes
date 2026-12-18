@@ -26,6 +26,8 @@ import { BoBesshiGiftSection } from "@/components/calc/results/BusinessOpportuni
 import { RcBesshiGiftSection } from "@/components/calc/results/RelatedCorpBesshiSection";
 import { hasRcBesshiForm } from "@/lib/calc/gift-deemed-rc-form";
 import { buppyo1CurrentGiftResults } from "@/lib/calc/gift-valuation-besshi";
+import { FilingAnnotationList } from "@/components/calc/results/shared/FilingAnnotationList";
+import { besshiNoteLines } from "@/lib/tax-engine/gift-tax-filing-form-besshi10";
 import { giftResultWarnings } from "@/lib/calc/gift-result-warnings";
 import { GiftTaxValuationFormTable } from "@/components/calc/results/GiftTaxValuationFormTable";
 import { GiftValuationBasisCard } from "@/components/calc/results/GiftValuationBasisCard";
@@ -246,7 +248,8 @@ export function GiftTaxResultView({
       await generateResultPdf({
         taxType: "gift",
         taxTypeLabel: "증여세",
-        resultData: result as unknown as Record<string, unknown>,
+        // 동시증여 추가 건(건 1..N)은 별지 제10호서식·주의 사항·합계를 PDF에도 싣는다 — gift-besshi-pages·gift-warning-notes가 읽는다
+        resultData: { ...result, simultaneousResults, simultaneousResultLabels } as unknown as Record<string, unknown>,
         inputData: buildGiftPdfInputData({ estateItems, priorGifts, giftDate, mainDonor }),
         selectedSectionIds: pdfSections,
         filename: `증여세_계산결과_${formatIsoStamp()}.pdf`,
@@ -328,16 +331,14 @@ export function GiftTaxResultView({
         B1(일반율) → B2(부정행위 40·60%) → B3(납부지연 §47의4)로 남은 축이 사라졌다.
         계산해 놓고 안 했다고 말하면 반대 방향의 거짓이 된다.
       */}
+      {/* 별지 제10호 신고서 양식에서 뺀 설명(2026-12-18 — 신고서 양식은 항목명·금액만) */}
+      <FilingAnnotationList lines={besshiNoteLines(result.besshi10Rows)} testId="gift-filing-annotations" />
       </PrintSection>
 
       {/* Phase B: 신고서 양식 표 (12행 / 18행) */}
       {hasFilingFormTable && (
         <PrintSection id="filing-form-10" selectedIds={selectedPrintIds}>
-          <GiftTaxFilingFormTable
-            rows={result.besshi10Rows}
-            warnings={result.warnings}
-            testIdPrefix="besshi10-0-"
-          />
+          <GiftTaxFilingFormTable rows={result.besshi10Rows} testIdPrefix="besshi10-0-" />
         </PrintSection>
       )}
 

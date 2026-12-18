@@ -27,20 +27,25 @@ async function calc(page: Page, assets: unknown[], total: string) {
   expect((await res).status()).toBe(200);
 }
 const form = (page: Page) => page.locator('[data-print-section="form-table"]');
+// 신고서 칸 주석은 뺐다(2026-12-18 신고서 양식은 항목명·금액만) — 실제 취득일은 「신고서 항목 주석」, ①② 채택은 상세명세서 취득가액 항목이 적는다
+const notes = (page: Page) => page.getByTestId("statement-filing-annotations");
+const stmtAcq = (page: Page) => page.locator('[data-statement-row="취득가액"]').first();
 
 test("PD-V1: 단건 토지 — 신고서 주석", async ({ page }) => {
   test.setTimeout(240_000);
   await calc(page, [LAND(1)], "500000000");
-  await expect(form(page)).toContainText("실제 취득일 1984-06-01");
+  await expect(form(page)).not.toContainText("실제 취득일");
+  await expect(notes(page)).toContainText("실제 취득일 1984-06-01");
   await expect(form(page)).toContainText("101,411,574");
-  await expect(form(page)).toContainText("실지거래가액 100,000,000 + 생산자물가상승분 1,411,574");
+  await expect(form(page)).not.toContainText("생산자물가상승분");
+  await expect(stmtAcq(page)).toContainText("실지거래가액 100,000,000 + 생산자물가상승분 1,411,574");
 });
 
 test("PD-V2: 함께 양도 둘째 자산 — 신고서 취득가액 ②", async ({ page }) => {
   test.setTimeout(240_000);
   await calc(page, [LAND(1, { acquisitionDate: "2015-06-01", preDeemedOriginalAcquisitionDate: "", fixedAcquisitionPrice: "300,000,000" }), LAND(2)], "1000000000");
   await expect(form(page)).toContainText("101,411,574");
-  await expect(form(page)).toContainText("실제 취득일 1984-06-01");
+  await expect(notes(page)).toContainText("실제 취득일 1984-06-01");
   const expenseRow = form(page).locator("tr", { hasText: "필요경비" }).first();
   await expect(expenseRow).not.toContainText("1,411,574");
 });

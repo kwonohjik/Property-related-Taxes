@@ -66,7 +66,7 @@ describe("SD-1 신고서 — 단건 단서", () => {
   it("11행 0 · 16행 실비 전액 · 17행 없음 · 18 = 07 − 11 − 14", () => {
     const { row, v } = rows(r);
     expect(v("11. 취득가액")).toBe(0);
-    expect(row("11. 취득가액").label).toContain("환산취득가액 80,000,000 미차감");
+    expect(row("11. 취득가액").labelNote).toContain("환산취득가액 80,000,000 미차감"); // 신고서 항목명은 「항목명 (서식 칸)」만 — 산정 근거는 `labelNote`(결과 「신고서 항목 주석」)로 옮겼다(2026-12-18 Q-2)
     expect(v("16.")).toBe(100_000_000);
     expect(v("17.")).toBeNull();
     expect(v("18. 양도차익")).toBe((v("07. 양도가액") as number) - (v("11. 취득가액") as number) - (v("14. 필요경비") as number));
@@ -89,7 +89,8 @@ describe("SD-3 신고서 — 단서 아님(회귀 없음)", () => {
     const r = calculateStockTransferTax(input({ actualExpenses: 1_000_000 }));
     expect(r.swapApplied).toBe(false);
     const { row, v } = rows(r);
-    expect(row("11. 취득가액").label).toBe("11. 취득가액 (② = 환산취득가액)");
+    expect(row("11. 취득가액").label).toBe("11. 취득가액 (②)");
+    expect(row("11. 취득가액").labelNote).toBe("② = 환산취득가액");
     expect([v("11. 취득가액"), v("17.")]).toEqual([80_000_000, 400_000]);
     expect(v("18. 양도차익")).toBe((v("07. 양도가액") as number) - (v("11. 취득가액") as number) - (v("14. 필요경비") as number));
   });

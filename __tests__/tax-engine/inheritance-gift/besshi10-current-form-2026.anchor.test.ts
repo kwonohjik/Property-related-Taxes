@@ -155,7 +155,7 @@ describe("별지10호 현행 서식 — 증여재산공제 칸 배분(작성방�
     expect(amt(rows, "㉙")).toBe(80_000_000);
     expect(amt(rows, "㉚")).toBe(20_000_000);
     expect(amt(rows, "㉙")! + amt(rows, "㉚")!).toBe(r.deductionDetail.marriageBirthDeduction);
-    expect(row(rows, "㉙")?.formula).toBe(CAPPED_NOTE);
+    expect(row(rows, "㉙")?.note).toBe(CAPPED_NOTE); // 서식 밖 설명은 `formula`가 아니라 `note`(결과 「신고서 항목 주석」) — 2026-12-18 신고서 양식은 항목명·금액만
   });
 
   // 엔진값이 줄어드는 원인은 §53의2③ 1억 한도만이 아니다(10년 내 기공제 차감·동시증여 안분도 있다) —
@@ -175,8 +175,8 @@ describe("별지10호 현행 서식 — 증여재산공제 칸 배분(작성방�
     const rows = r.besshi10Rows;
     expect(amt(rows, "㉙")! + amt(rows, "㉚")!).toBe(r.deductionDetail.marriageBirthDeduction);
     expect(amt(rows, "㉙")).toBe(70_000_000);
-    expect(row(rows, "㉙")?.formula).toBe(CAPPED_NOTE);
-    expect(row(rows, "㉙")?.formula).not.toContain("합계 한도");
+    expect(row(rows, "㉙")?.note).toBe(CAPPED_NOTE);
+    expect(row(rows, "㉙")?.note).not.toContain("합계 한도");
   });
 
   it("[Q1-DESC] 직계비속(자녀 → 부모) 증여 → ㉗ 직계비속, ㉖ 0", () => {

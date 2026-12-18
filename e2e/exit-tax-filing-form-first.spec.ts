@@ -130,13 +130,16 @@ test.describe("국외전출세 결과 화면 — 섹션 순서", () => {
     const table = page.locator('[data-print-section="stock-form-table"]');
     await expect(table).toBeVisible({ timeout: 60_000 });
 
-    await expect(table).toContainText("§118의9");       // 01 적용 조문
-    await expect(table).toContainText("§118의10④");     // 03 기본공제 그룹
-    await expect(table).toContainText("§118의11");      // 23 세율
-    await expect(table).toContainText("§118의15②");     // 32 신고기한
+    // 신고서 항목명은 「항목명 (서식 칸)」만 — 근거 조문은 결과 「신고서 항목 주석」(2026-12-18 Q-2)
+    const notes = page.getByTestId("stock-filing-annotations");
+    await expect(table).toContainText("§118의9");       // 01 적용 조문(칸 값이 조문이다)
+    await expect(notes).toContainText("§118의10④");     // 03 기본공제 그룹
+    await expect(notes).toContainText("§118의11");      // 23 세율
+    await expect(notes).toContainText("§118의15②");     // 32 신고기한
 
     // 국내 양도 전용 근거가 섞이면 안 된다
     await expect(table).not.toContainText("§103①2호");
+    await expect(notes).not.toContainText("§103①2호");
     await expect(table).not.toContainText("예정신고: 반기 말일");
   });
 

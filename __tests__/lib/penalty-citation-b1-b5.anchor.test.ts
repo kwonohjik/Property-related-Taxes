@@ -160,8 +160,9 @@ describe("G-17 · G-37 주식 축 — 조문 제목·구현 상태 드리프트"
     expectCitations(
       "components/calc/stock-transfer/StockFilingFormTableHelpers.ts",
       [
-        "26. 신고불성실 가산세 (국세기본법 §47조의2·§47조의3)",
-        "27. 납부지연 가산세 (국세기본법 §47조의4)",
+        // 항목명과 근거를 나눴다(2026-12-18 Q-2) — 근거 조문은 `labelNote`
+        'labelNote: "국세기본법 §47조의2·§47조의3"',
+        'labelNote: "국세기본법 §47조의4"',
       ],
       ["납부불성실"],
     );

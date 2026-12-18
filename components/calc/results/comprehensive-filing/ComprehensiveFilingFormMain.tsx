@@ -19,6 +19,7 @@
 
 import type { ReactNode } from "react";
 import type { ComprehensiveTaxResult } from "@/lib/tax-engine/types/comprehensive.types";
+import { FilingNotesFrame } from "@/components/calc/results/shared/FilingAnnotationList";
 import {
   BESSHI_ROW,
   BESSHI_ROW_TOTAL,
@@ -142,7 +143,6 @@ export function ComprehensiveFilingFormMain({ result }: Props) {
         <p className="text-sm font-bold">{header.titleTemplate(year)}</p>
         <p className="text-micro text-gray-600 dark:text-gray-400">
           {header.formCode} {header.revised}
-          <span className="ml-2 text-amber-700 dark:text-amber-400">※ {header.hint}</span>
         </p>
         <p className="text-micro text-gray-600 dark:text-gray-400 mt-0.5">{FILING_TYPE_LINE}</p>
       </div>
@@ -279,6 +279,10 @@ export function ComprehensiveFilingFormMain({ result }: Props) {
 
       {/* 용지규격 */}
       <p className="text-micro text-gray-600 dark:text-gray-400 text-right mt-1">{PAPER_SPEC}</p>
+      {/* 서식 밖 설명 — 「신고서 항목 주석」(2026-12-18 · 신고서 양식은 항목명·금액만). 인쇄 쪽 나눔을 지키려 서식 페이지 끝에 둔다 */}
+      <FilingNotesFrame testId="comp-main-filing-annotations">
+        <p className="text-micro">※ {header.hint}</p>
+      </FilingNotesFrame>
     </div>
   );
 }

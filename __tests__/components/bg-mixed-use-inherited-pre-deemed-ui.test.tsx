@@ -209,11 +209,14 @@ describe("R-2 · 신고서 배지 — 실제 계산 결과로(route → 신고�
     return t.container.innerHTML;
   };
 
-  it("시가(③ 채택): 「①상증법 평가액·②의제취득일 기준시가·③환산취득가액 중 자산 합계가 큰 금액」", async () => {
-    expect(await badgeHtml({})).toContain("①상증법 평가액·②의제취득일 기준시가·③환산취득가액 중 자산 합계가 큰 금액");
+  // 신고서 양식은 항목명·금액만 — 「§159 채무비율 안분」 배지·산식 tooltip은 뺐다(2026-12-18 사용자 요청). 취득가액 산식은 부담부증여 명세가 싣는다.
+  it("시가(③ 채택): 신고서 표에 배지·산식 tooltip이 없다", async () => {
+    const html = await badgeHtml({});
+    expect(html).not.toContain("§159 채무비율 안분");
+    expect(html).not.toContain("①상증법 평가액·②의제취득일 기준시가·③환산취득가액 중 자산 합계가 큰 금액");
   });
 
-  it("기준시가 평가: 「의제취득일(1985.1.1.) 기준시가 × 주택·상가별 채무비율」", async () => {
-    expect(await badgeHtml(STD)).toContain("의제취득일(1985.1.1.) 기준시가 × 주택·상가별 채무비율");
+  it("기준시가 평가: 신고서 표에 배지·산식 tooltip이 없다", async () => {
+    expect(await badgeHtml(STD)).not.toContain("의제취득일(1985.1.1.) 기준시가 × 주택·상가별 채무비율");
   });
 });

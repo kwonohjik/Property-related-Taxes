@@ -136,8 +136,9 @@ describe("X-10 2018년 출국 국외전출세 — 100분의 20 단일세율 표�
 
   it("신고서 23행 세율 = 20% 단일세율, 24행 누진공제 라벨에 §104①11 준용을 쓰지 않는다", () => {
     const { row } = filingRows("2018-06-01");
-    expect(row("23")?.values.total).toBe("20% (§118의11 단일세율 — 2019.1.1. 전 출국분)");
-    expect(row("24")?.label).toContain("단일세율 — 누진공제 없음");
+    expect(row("23")?.values.total).toBe("20%"); // 칸에는 율만 — 근거는 주석(2026-12-18 Q-2)
+    expect(row("23")?.labelNote).toContain("20% (§118의11 단일세율 — 2019.1.1. 전 출국분)");
+    expect(row("24")?.labelNote).toContain("단일세율 — 누진공제 없음"); // 근거는 labelNote(2026-12-18 Q-2)
     expect(row("25")?.values.total).toBe(599_500_000);
   });
 
@@ -151,7 +152,8 @@ describe("X-10 2018년 출국 국외전출세 — 100분의 20 단일세율 표�
 
   it("2019-01-01 출국은 종전 라벨(누진)", () => {
     const { row } = filingRows("2019-01-01");
-    expect(row("23")?.values.total).toBe("25% (§118의11 → §104①11 가목2) 준용)");
+    expect(row("23")?.values.total).toBe("25%"); // 칸에는 율만 — 근거는 주석(2026-12-18 Q-2)
+    expect(row("23")?.labelNote).toContain("25% (§118의11 → §104①11 가목2) 준용)");
   });
 });
 
@@ -166,14 +168,16 @@ describe("X-08 2027.1.1. 이후 출국 국외주식 단일 구분 — 신고서 
     const { r, row } = filingRows("2027-03-02", foreign);
     expect(r.bucketDetails?.map((b) => b.bucket)).toEqual(["clause2b"]);
     expect(row("01")?.values.total).toBe("§118의9 — 국외전출 간주양도 (§94①3 다목 국외주식)");
-    expect(row("23")?.values.total).toBe("20% (§118의11 2호나목 — 그 밖의 주식등)");
-    expect(row("24")?.label).toContain("§118의11 2호 — 단일세율");
-    expect(row("24")?.label).not.toContain("§104①11");
+    expect(row("23")?.values.total).toBe("20%"); // 칸에는 율만 — 근거는 주석(2026-12-18 Q-2)
+    expect(row("23")?.labelNote).toContain("20% (§118의11 2호나목 — 그 밖의 주식등)");
+    expect(row("24")?.labelNote).toContain("§118의11 2호 — 단일세율");
+    expect(row("24")?.labelNote).not.toContain("§104①11");
   });
 
   it("2호가목(중소기업 10%)도 같은 축", () => {
     const { row } = filingRows("2027-03-02", { ...foreign, isListedForeignCorp: false, isSmallMediumEnterprise: true });
-    expect(row("23")?.values.total).toBe("10% (§118의11 2호가목 — 중소기업의 주식등)");
+    expect(row("23")?.values.total).toBe("10%"); // 칸에는 율만 — 근거는 주석(2026-12-18 Q-2)
+    expect(row("23")?.labelNote).toContain("10% (§118의11 2호가목 — 중소기업의 주식등)");
   });
 
   it("2027 이후라도 국내 1호 단독이면 종전 라벨(§94①3 가·나목 및 §94①4 다·라목)", () => {

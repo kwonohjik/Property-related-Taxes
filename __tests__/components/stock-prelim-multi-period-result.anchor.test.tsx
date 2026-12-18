@@ -105,7 +105,9 @@ describe("PR-1 결과 화면 — 예정 + 다른 반기", () => {
     const box = screen.getByTestId("stock-prelim-multi-period-notice");
     expect(box.textContent).toContain("2025년 상반기");
     expect(box.textContent).toContain("2025년 하반기");
-    expect(screen.getByText(/대주주 «3억원» 구간 합산/)).toBeTruthy();
+    // 신고서 표 24-3행 항목명(「대주주 «3억원» 구간 합산 보정」)도 같은 글자를 담는다 — 표 밖 합계 카드를 본다
+    const outsideForm = screen.getAllByText(/대주주 «3억원» 구간 합산/).filter((el) => !el.closest('[data-print-section="stock-form-table"]'));
+    expect(outsideForm.length).toBeGreaterThan(0);
   });
 
   it("PR-1-2 같은 반기면 안내가 없다", () => {

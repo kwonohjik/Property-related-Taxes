@@ -29,7 +29,7 @@ import type { TransferTaxResult } from "@/lib/tax-engine/types/transfer.types";
  * 기납부가 결정세액을 넘으면 음수로 표기한다(Q27). 라벨에서 그 괄호를 떼지 말 것.
  */
 const AGGREGATE_ONLY = [
-  "기납부세액 (예정신고, §111③)",
+  "기납부세액 (예정신고)",
   "차감납부할세액(환급세액)",
   "기납부세액 (지방, 예정신고)",
   "차감납부할 지방소득세(환급세액)",

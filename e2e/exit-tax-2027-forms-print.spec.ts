@@ -112,7 +112,9 @@ test.describe("국외전출세 2027 — U3 서식·인쇄", () => {
     await expect(page.getByTestId("row-10-calculated-tax-clause2b")).toHaveText("184,000,000");
     await expect(page.getByTestId("row-10-calculated-tax-total")).toHaveText("268,375,000");
     await expect(page.getByTestId("row-9-rate-clause1")).toContainText("25%");
-    await expect(page.getByTestId("exit-local-tax-note")).toContainText("확인 필요");
+    // 표 아래 지방소득세 주석은 결과 「신고서 항목 주석」으로 옮겼다(2026-12-18 — 신고서 양식은 항목명·금액만)
+    await expect(page.getByTestId("exit-local-tax-note")).toHaveCount(0);
+    await expect(page.getByTestId("stock-filing-annotations")).toContainText("확인 필요");
 
     // 제104호 — 과세 2종목 모두 행
     await page.getByTestId("exit-tax-holding-report-toggle").click();

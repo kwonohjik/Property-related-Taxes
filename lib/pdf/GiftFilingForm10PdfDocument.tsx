@@ -12,6 +12,7 @@
  */
 
 import React from "react";
+import { besshiNoteLines } from "@/lib/tax-engine/gift-tax-filing-form-besshi10";
 import { Document, Page, View, Text } from "@react-pdf/renderer";
 import { registerFonts } from "./fonts";
 import { s } from "./besshi-pdf-styles";
@@ -61,11 +62,22 @@ function CalcRow({ row }: { row: FilingFormRow }) {
  * 별지10호 단일 Page — 통합 결과 PDF(ResultPdfDocument)에서 재사용 가능하도록 분리.
  * (Document 중첩 불가 → Page 단위로 추출)
  */
-export function FilingForm10PdfPage({ rows }: { rows: FilingFormRow[] }) {
+export function FilingForm10PdfPage({
+  rows,
+  caseLabel,
+  children,
+}: {
+  rows: FilingFormRow[];
+  /** 동시증여 추가 건 머리 — 「동시증여 건 1 — …」(화면 건 헤더와 같은 문구). 건 0은 넘기지 않는다 */
+  caseLabel?: string;
+  /** 표·계산 상세 주석 아래 덧붙일 내용 — 동시증여 마지막 건 쪽의 수증자 합계 */
+  children?: React.ReactNode;
+}) {
   const leftRows = rows.filter((r) => r.column === "left");
   const rightRows = rows.filter((r) => r.column === "right");
   return (
     <Page size="A4" style={s.page}>
+      {caseLabel && <Text style={s.sectionTitle}>{caseLabel}</Text>}
       <Text style={s.subtitle}>{ff10Subtitle(rows)}</Text>
       <Text style={s.title}>{FF10_TITLE}</Text>
 
@@ -82,6 +94,17 @@ export function FilingForm10PdfPage({ rows }: { rows: FilingFormRow[] }) {
       {rightRows.map((r, i) => (
         <CalcRow key={`r-${i}`} row={r} />
       ))}
+
+      {/* 서식 밖 설명(행 note) — 신고서 표 아래 「계산 상세 주석」(2026-12-18 · 신고서 양식은 항목명·금액만) */}
+      {besshiNoteLines(rows).length > 0 && (
+        <View style={{ marginTop: 6 }}>
+          <Text style={s.sectionTitle}>계산 상세 주석</Text>
+          {besshiNoteLines(rows).map((line) => (
+            <Text key={line} style={{ fontSize: 7, marginBottom: 2 }}>{`※ ${line}`}</Text>
+          ))}
+        </View>
+      )}
+      {children}
 
       <Text style={s.footer}>
         ※ 식별정보(성명·주민등록번호·주소)·납부방법 금액은 자동 산출되지 않습니다 — 인쇄 후 수기 작성.

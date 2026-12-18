@@ -156,7 +156,7 @@ test.describe("§102② 통산 축 — 같은 세율(영 §167의2①1호)", () 
     //   통산은 「양도차손 통산」 **전용 행**이 말한다(종전엔 「감면후 소득금액」 각주였다).
     //   양도소득금액 → 통산 → 통산 후: 흡수는 −, 차손을 낸 자산은 +.
     const filing = page.locator('[data-print-id="form-table"]');
-    const offsetRow = filing.locator("tr", { hasText: "양도차손 통산 (§102②·영 §167의2)" }).first();
+    const offsetRow = filing.locator("tr", { hasText: "양도차손 통산" }).first();
     await expect(offsetRow).toBeVisible({ timeout: 20000 });
 
     // 🔑 1호 — 같은 70% 자산이 19,000,000을 **먼저** 흡수했다

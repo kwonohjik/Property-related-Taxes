@@ -13,6 +13,7 @@
 
 import type { RcSchedule5Row, RcSheet } from "@/lib/calc/gift-deemed-rc-besshi";
 import { rcFracTitle, rcPctText, rcSheetTitle } from "@/lib/calc/gift-deemed-rc-form";
+import { FilingNotesFrame } from "@/components/calc/results/shared/FilingAnnotationList";
 
 const CELL = "border border-black p-1 align-middle text-caption";
 const TH = `${CELL} text-center font-medium`;
@@ -40,6 +41,7 @@ export function RcBesshiSchedule5Sheet({ sheet, index, total }: { sheet: RcSheet
   const title = rcSheetTitle(sheet, index + 1, total);
   const st = sh.statement;
   return (
+    <>
     <div className={BOX} data-testid={`rc-form-s5-${index}`}>
       <div className="space-y-1">
         <div className="flex justify-between text-micro">
@@ -99,16 +101,6 @@ export function RcBesshiSchedule5Sheet({ sheet, index, total }: { sheet: RcSheet
         </table>
       </div>
 
-      {st?.incomeMismatch && (
-        <p className="text-micro" data-testid={t("income-mismatch")}>
-          입력한 ① 영업손익 ± ② 세무조정은 {won(st.incomeMismatch.expected)}원이어서 계산에 쓴 ③ 세무조정 후 영업손익 {won(st.incomeMismatch.engine)}원과 맞지 않습니다 — ③은 계산에 쓴 값 그대로 적었고 입력은 막지 않았으니 확인하세요.
-        </p>
-      )}
-      {st?.taxMismatch && (
-        <p className="text-micro" data-testid={t("tax-mismatch")}>
-          입력한 ④ 산출세액 − ⑤ 공제·감면세액은 {won(st.taxMismatch.expected)}원이어서 계산에 쓴 ⑥ 차감후세액 {won(st.taxMismatch.engine)}원과 맞지 않습니다 — ⑥은 계산에 쓴 값 그대로 적었고 입력은 막지 않았으니 확인하세요.
-        </p>
-      )}
 
       <p className="text-xs font-semibold">나. 정상거래비율을 초과하는 특수관계법인거래비율</p>
       <div className="overflow-x-auto print:overflow-visible">
@@ -259,5 +251,18 @@ export function RcBesshiSchedule5Sheet({ sheet, index, total }: { sheet: RcSheet
       </table>
       <p className="text-right text-micro">210mm×297mm[백상지 80g/㎡(재활용품)]</p>
     </div>
+    <FilingNotesFrame>
+      {st?.incomeMismatch && (
+        <p className="text-micro" data-testid={t("income-mismatch")}>
+          입력한 ① 영업손익 ± ② 세무조정은 {won(st.incomeMismatch.expected)}원이어서 계산에 쓴 ③ 세무조정 후 영업손익 {won(st.incomeMismatch.engine)}원과 맞지 않습니다 — ③은 계산에 쓴 값 그대로 적었고 입력은 막지 않았으니 확인하세요.
+        </p>
+      )}
+      {st?.taxMismatch && (
+        <p className="text-micro" data-testid={t("tax-mismatch")}>
+          입력한 ④ 산출세액 − ⑤ 공제·감면세액은 {won(st.taxMismatch.expected)}원이어서 계산에 쓴 ⑥ 차감후세액 {won(st.taxMismatch.engine)}원과 맞지 않습니다 — ⑥은 계산에 쓴 값 그대로 적었고 입력은 막지 않았으니 확인하세요.
+        </p>
+      )}
+    </FilingNotesFrame>
+    </>
   );
 }

@@ -85,10 +85,9 @@ test.describe("구주택 멸실·신축 통산 — 입력 → 계산 → 결과 
     const stmt = await stmtText(page, "산출세액");
     expect(stmt).toContain("세율 판정용 환산 기산일");
     expect(stmt).toContain("227개월 통산");
-    // ③ 신고서 — 취득일 칸 각주
+    // ③ 신고서 — 칸에는 값만(2026-12-18 신고서 양식은 항목명·금액만). 같은 근거는 위 상세명세서 산출세액 항목이 적는다.
     const filing = ((await page.locator('[data-print-id="form-table"]').first().textContent()) ?? "").replace(/\s+/g, " ");
-    expect(filing).toContain("세율 판정용 환산 기산일");
-    expect(filing).toContain("227개월 통산");
+    expect(filing).not.toContain("세율 판정용 환산 기산일");
     // 엔진 고지(확인 필요) — 결과 화면 경고 영역
     const text = ((await page.locator("body").textContent()) ?? "").replace(/\s+/g, " ");
     expect(text).toContain("나대지 기간 제외와 일수 버림은 해석례가 직접 정하지 않은 처리입니다");
@@ -280,8 +279,7 @@ test.describe("구주택 멸실·신축 통산 — 매매 호스트(취득일 �
     expect(stmt).toContain("세율 판정용 환산 기산일");
     expect(stmt).toContain("227개월");
     const filing = ((await page.locator('[data-print-id="form-table"]').first().textContent()) ?? "").replace(/\s+/g, " ");
-    expect(filing).toContain("세율 판정용 환산 기산일");
-    expect(filing).toContain("227개월");
+    expect(filing).not.toContain("세율 판정용 환산 기산일"); // 신고서 칸에는 값만 — 상세명세서(위)가 적는다
     const text = ((await page.locator("body").textContent()) ?? "").replace(/\s+/g, " ");
     expect(text).toContain("나대지 기간 제외와 일수 버림은 해석례가 직접 정하지 않은 처리입니다");
     await page.getByRole("button", { name: "전체 선택" }).click();

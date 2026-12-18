@@ -78,11 +78,12 @@ test.describe("§97③ 감가상각비 — 취득가액에서 공제", () => {
 
     await calculate(page);
 
-    // 취득가액 셀에는 공제 고지가 같은 칸에 붙는다 — 금액은 앞에서부터 정확히 일치해야 한다(뒤에 숫자·쉼표가 이어지면 안 됨).
+    // 취득가액 셀 — 금액은 앞에서부터 정확히 일치해야 한다(뒤에 숫자·쉼표가 이어지면 안 됨).
     await expect(filingCell(page, "취득가액"), "300,000,000 − 40,000,000").toHaveText(/^260,000,000(?![\d,])/);
     await expect(filingCell(page, "필요경비"), "자본적지출 10,000,000 + 양도비 2,000,000").toHaveText("12,000,000");
     await expect(filingCell(page, "전체 양도차익")).toHaveText("228,000,000");
-    await expect(page.getByText("감가상각비 40,000,000을 공제한 취득가액입니다").first()).toBeVisible();
+    // 칸 주석은 뺐다(2026-12-18 신고서 양식은 항목명·금액만) — 공제 사실은 상세명세서 취득가액 산식(아래)이 적는다
+    await expect(page.locator('[data-print-id="form-table"]').first()).not.toContainText("감가상각비");
 
     await expect(statementValue(page, "취득가액")).toHaveText("260,000,000");
     await expect(statementValue(page, "필요경비")).toHaveText("12,000,000");

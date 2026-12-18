@@ -234,7 +234,7 @@ describe("B-2 신고서 「감면후 소득금액」이 감면 0인 감소를 �
     const after = by("감면후 소득금액").values["p1"]!;
     expect(after).toBeLessThan(income);
     // 줄어든 금액의 근거는 「양도차손 통산」 전용 행이 말한다(감면후 행 각주 → 전용 행으로 이전)
-    expect(by("양도차손 통산 (§102②·영 §167의2)").values["p1"], "사라진 금액의 근거 행이 없다").toBe(after - income);
+    expect(by("양도차손 통산").values["p1"], "사라진 금액의 근거 행이 없다").toBe(after - income);
     expect(by("감면후 소득금액").notes).toBeUndefined();
   });
 });

@@ -20,6 +20,8 @@
  */
 
 import { useMemo } from "react";
+import { stockFilingAnnotationLines } from "@/components/calc/stock-transfer/stock-filing-annotations";
+import { exitBucketFilingAnnotationLines } from "./ExitTaxBucketFilingTable";
 import { ExitTaxBucketFilingTable } from "@/components/calc/results/ExitTaxBucketFilingTable";
 import { StockFilingFormTable } from "@/components/calc/stock-transfer/StockFilingFormTable";
 import { useStockFilingHeaderMeta } from "@/components/calc/results/useStockFilingHeaderMeta";
@@ -45,6 +47,23 @@ function parseDate(v?: string): Date {
   return isNaN(d.getTime()) ? new Date(0) : d;
 }
 
+function exitAdapted(result: ExitTaxResult, departureDate?: string, holdings?: ExitTaxHoldingForm[]) {
+  return toStockTransferResultFromExitTax(result, {
+    departureDate: parseDate(departureDate),
+    totalShareCount: (holdings ?? []).reduce((s, h) => s + (parseInt(h.shareCount || "0", 10) || 0), 0),
+  });
+}
+
+/** 신고서 양식에서 뺀 항목명 괄호·안내 — 결과 카드 「신고서 항목 주석」(2026-12-18 · 신고서 양식은 항목명·금액만). 표와 같은 분기. */
+export function exitFilingAnnotationLines({
+  result,
+  departureDate,
+  holdings,
+}: Pick<ExitTaxFilingFormSectionProps, "result" | "departureDate" | "holdings">): string[] {
+  if ((result.bucketDetails?.length ?? 0) >= 2) return exitBucketFilingAnnotationLines(result);
+  return stockFilingAnnotationLines(exitAdapted(result, departureDate, holdings));
+}
+
 export function ExitTaxFilingFormSection({
   result,
   caseName,
@@ -61,17 +80,7 @@ export function ExitTaxFilingFormSection({
     transferDate: departureDate,
   });
 
-  const adapted = useMemo(
-    () =>
-      toStockTransferResultFromExitTax(result, {
-        departureDate: parseDate(departureDate),
-        totalShareCount: (holdings ?? []).reduce(
-          (s, h) => s + (parseInt(h.shareCount || "0", 10) || 0),
-          0,
-        ),
-      }),
-    [result, departureDate, holdings],
-  );
+  const adapted = useMemo(() => exitAdapted(result, departureDate, holdings), [result, departureDate, holdings]);
 
   // 세율 구분이 둘 이상이면 25행 표의 단일 세율·누진공제 칸이 성립하지 않는다 — 2027.1.1. 개정 별지 제84호서식의
   // ③ 세율구분별 열(계획 V-7 · UQ-7 (a))로 그린다. 구분 1개는 종전 25행 표 그대로(2026 이전 출국은 항상 이쪽).

@@ -23,6 +23,7 @@ import { mergeGbExcessConfirmNotices } from "@/lib/tax-engine/nbl-confirm-notice
 import { buildAggregateMeta } from "./transfer/build-aggregate-meta";
 import { MultiTransferFilingFormSection } from "@/components/calc/results/transfer/MultiTransferFilingFormSection";
 import { DetailedCalculationStatementCard } from "@/components/calc/results/transfer/DetailedCalculationStatementCard";
+import { filingFormAnnotations } from "@/components/calc/results/transfer/filing-annotations";
 import { AmendmentResultCard } from "@/components/calc/results/transfer/AmendmentResultCard";
 import { aggregateToFilingResult } from "@/components/calc/results/BundledAllocationCard";
 import { OneHouseJudgmentProvenanceLine } from "@/components/calc/results/transfer/OneHouseJudgmentProvenanceLine";
@@ -34,6 +35,7 @@ import { FalseContractPriceNoticeForItems } from "@/components/calc/results/shar
 import { PrintSelectionPanel } from "@/components/calc/results/PrintSelectionPanel";
 import {
   PropertyBreakdownAccordion,
+  perPropertyFilingProps,
   basicDeductionStepFormula,
   formatKRW,
   resolveRefCalculatedTax,
@@ -598,6 +600,16 @@ export function MultiTransferTaxResultView({
             formData={firstProperty?.form}
             asset={firstProperty?.form?.assets[0]}
             aggregate={aggregateMeta}
+            filingAnnotations={[
+              // 합산 신고서(`MultiTransferFilingFormSection`과 같은 props) + 자산별 신고서(아코디언 안 — 같은 props 함수)
+              ...filingFormAnnotations({ result: adapted, aggregate: aggregateMeta, formData: firstProperty?.form }),
+              ...groupMultiResultRows(result.properties).flatMap((g) => {
+                const property = properties.find((x) => x.propertyId === g.formPropertyId);
+                return g.rows.flatMap((p) =>
+                  filingFormAnnotations(perPropertyFilingProps(p, property)).map((a) => ({ ...a, item: `[${p.propertyLabel}] ${a.item}` })),
+                );
+              }),
+            ]}
           />
         );
       })()}

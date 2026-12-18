@@ -14,6 +14,7 @@
 import type { RcSchedule2Model, RcSchedule2Sheet, RcTierBlock } from "@/lib/calc/gift-deemed-rc-besshi-schedule23";
 import { RC_FORM_CAPACITY } from "@/lib/calc/gift-deemed-rc-besshi-schedule23";
 import { rcFracTitle, rcPctText } from "@/lib/calc/gift-deemed-rc-form";
+import { FilingNotesFrame } from "@/components/calc/results/shared/FilingAnnotationList";
 
 const CELL = "border border-black p-1 align-middle text-caption";
 const TH = `${CELL} text-center font-medium`;
@@ -130,6 +131,7 @@ function Sheet({ sheet, no, total }: { sheet: RcSchedule2Sheet; no: number; tota
   });
   const overSlots = [...nthInTier.values()].some((n) => n > CAP.corpsPerTier);
   return (
+    <>
     <div className={BOX} data-testid={`rc-form-s2-${no}`}>
       <div className="space-y-1">
         <div className="flex justify-between text-micro">
@@ -146,6 +148,8 @@ function Sheet({ sheet, no, total }: { sheet: RcSchedule2Sheet; no: number; tota
       {withNth.map(({ b, nth }, k) => (
         <Block key={`${b.nodeIndex}-${k}`} block={b} sheetNo={no} blockNo={k} nth={nth} />
       ))}
+    </div>
+    <FilingNotesFrame>
       {sheet.beyondForm && (
         <p className="text-micro" data-testid={`rc-form-s2-${no}-beyond-note`}>
           4차 이상 법인은 서식에 칸이 없습니다 — 서식 원문에 처리 규정이 없어 3차(ⓒ)와 같은 방법으로 이어 적었습니다.
@@ -157,7 +161,8 @@ function Sheet({ sheet, no, total }: { sheet: RcSchedule2Sheet; no: number; tota
           {overSlots ? ` 원문 표는 차수마다 법인 ${CAP.corpsPerTier}곳의 칸(원문 표 눈 계수)이라 그 수를 넘는 법인은 이어 적는 모양입니다.` : ""} 이 경우의 배치는 서식 원문에 규정이 없습니다.
         </p>
       )}
-    </div>
+    </FilingNotesFrame>
+    </>
   );
 }
 

@@ -28,23 +28,21 @@ export function pushExitCreditRows(
   const d = result.exitDetail;
   let n = 0;
 
-  const pushExitRow = (label: string, v: number | undefined) => {
+  // 항목명만 — 근거 조문은 `labelNote`(신고서 항목 주석)로(2026-12-18 · 신고서 양식은 항목명·금액만)
+  const pushExitRow = (label: string, labelNote: string, v: number | undefined) => {
     if (v === undefined || v <= 0) return;
-    rows.push({ label, values: val(v), indent: true });
+    rows.push({ label, labelNote, values: val(v), indent: true });
     n += 1;
   };
 
   // §118의12① 조정공제 — 실양도가가 출국일 시가보다 낮을 때 그 차액분 세액을 뺀다.
-  pushExitRow("25-E1. 조정공제 (§118의12①)", d.adjustmentDeduction);
+  pushExitRow("25-E1. 조정공제", "§118의12①", d.adjustmentDeduction);
   // §118의13① 외국납부세액공제 — 실제 양도국에 낸 세액.
-  pushExitRow("25-E2. 외국납부세액공제 (§118의13①)", d.foreignTaxCreditApplied);
+  pushExitRow("25-E2. 외국납부세액공제", "§118의13①", d.foreignTaxCreditApplied);
   // §118의14① 비거주자의 국내원천소득 세액공제.
-  pushExitRow("25-E3. 비거주자 국내원천소득 세액공제 (§118의14①)", d.domesticTaxCreditApplied);
+  pushExitRow("25-E3. 비거주자 국내원천소득 세액공제", "§118의14①", d.domesticTaxCreditApplied);
   // §118의15④ — 「… 100분의 2에 상당하는 금액을 **산출세액에 더한다**」. 공제가 아니라 가산이다.
-  pushExitRow(
-    "25-E4. 보유현황 미신고 가산세 (§118의15④ — 액면금액 2%)",
-    d.holdingsReportPenalty,
-  );
+  pushExitRow("25-E4. 보유현황 미신고 가산세", "§118의15④ — 액면금액 2%", d.holdingsReportPenalty);
   return n;
 }
 
@@ -69,7 +67,8 @@ export function pushExitDeferralRows(
   let n = 0;
 
   rows.push({
-    label: "31-E1. 납부유예 신청 세액 (§118의16① — 세액 감면이 아니라 납부 시기 유예)",
+    label: "31-E1. 납부유예 신청 세액",
+    labelNote: "§118의16① — 세액 감면이 아니라 납부 시기 유예",
     values: val(d.deferredTaxAmount),
     indent: true,
   });
@@ -77,7 +76,8 @@ export function pushExitDeferralRows(
 
   // §118의16② 「5년(국외유학 등 대통령령으로 정하는 사유 … 10년)」
   rows.push({
-    label: "31-E2. 납부유예 기간 (§118의16② — 실제 양도 시 §118의16③)",
+    label: "31-E2. 납부유예 기간",
+    labelNote: "§118의16② — 실제 양도 시 §118의16③",
     values: val(`${d.deferralYears}년`),
     indent: true,
   });
@@ -86,7 +86,8 @@ export function pushExitDeferralRows(
   // §118의16④ 「… 납부유예를 받은 기간에 대한 이자상당액을 가산하여 납부하여야 한다」
   if (d.deferralInterest !== undefined && d.deferralInterest > 0) {
     rows.push({
-      label: "31-E3. 납부유예 이자상당액 (§118의16④ — 납부 시 가산)",
+      label: "31-E3. 납부유예 이자상당액",
+      labelNote: "§118의16④ — 납부 시 가산",
       values: val(d.deferralInterest),
       indent: true,
     });

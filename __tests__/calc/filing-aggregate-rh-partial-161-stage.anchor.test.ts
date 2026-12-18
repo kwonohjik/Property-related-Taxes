@@ -143,7 +143,8 @@ describe("합산 신고서 — §155⑳ 부분과세 자산 열은 단건 규약
     expect(byLabel("비과세 양도차익")!.values[house]).toBe(960_000_000);
     expect(byLabel("과세대상 양도차익")!.values[house]).toBe(240_000_000);
     expect(byLabel("양도소득금액")!.values[house]).toBe(105_600_000);
-    expect(byLabel("비과세 양도소득금액 (소령 §161①)")!.values[house]).toBe(0);
+    // 신고서 행 라벨은 조문 괄호 없이(2026-12-18 Q-2) — 「종전 라벨」은 상세명세서 `aggregateNontaxableIncomeLabel`(아래 describe)이 지킨다.
+    expect(byLabel("비과세 양도소득금액")!.values[house]).toBe(0);
   });
 
   it("🔑 상세명세서 다건 쪽도 같은 규약 — 비과세 양도차익 합 0 · 과세대상 합 1,400,000,000 · 양도소득금액 합 668,000,000 · 비과세 양도소득금액 422,400,000", async () => {

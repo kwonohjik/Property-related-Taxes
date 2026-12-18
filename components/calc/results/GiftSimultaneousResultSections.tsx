@@ -11,6 +11,8 @@
  * `simultaneous-filing-10` 섹션에 넣어 선택 출력에 걸리게 했다(print-wiring-04).
  */
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { FilingAnnotationList } from "@/components/calc/results/shared/FilingAnnotationList";
+import { besshiNoteLines } from "@/lib/tax-engine/gift-tax-filing-form-besshi10";
 import { GiftPenaltyStreamsCard } from "@/components/calc/results/GiftPenaltyStreamsCard";
 import type { GiftTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -19,7 +21,9 @@ import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { GiftTaxFilingFormTable } from "@/components/calc/results/GiftTaxFilingFormTable";
 import { PrintSection } from "@/components/calc/results/shared/PrintSection";
 import { GiftDeductionTransitionNote } from "@/components/calc/results/GiftDeductionTransitionNote";
-import { resolveHeadlineTax } from "@/lib/calc/result-headline-tax";
+import { giftCasePayable as payable } from "@/lib/calc/gift-simultaneous-total";
+import { giftCasePayableLabel as rowLabel } from "@/lib/calc/gift-simultaneous-total";
+import { giftSimultaneousTotalNote } from "@/lib/calc/gift-simultaneous-total";
 
 interface Props {
   /** 건 0(주 건)의 결과 — 합계 카드의 건 0 납부세액 */
@@ -32,17 +36,6 @@ interface Props {
   selectedPrintIds: ReadonlySet<string>;
 }
 
-/** 건별 총 납부세액 — 결과 헤드라인 정본(가산세가 있으면 결정세액 + 가산세, RO2612 A1)과 같은 축 */
-function payable(r: GiftTaxResult): number {
-  const h = resolveHeadlineTax("gift", r as unknown as Record<string, unknown>);
-  return h?.kind === "amount" ? h.amount : r.finalTax;
-}
-
-/** 행 라벨 — 가산세가 붙은 건은 「결정세액 + 가산세」로 적는다 */
-function rowLabel(r: GiftTaxResult, prefix: string): string {
-  return r.totalPayableWithPenalty != null ? `${prefix} 총 납부세액 (결정세액 + 가산세)` : `${prefix} 결정세액`;
-}
-
 export function GiftSimultaneousResultSections({
   result,
   simultaneousResults,
@@ -52,7 +45,6 @@ export function GiftSimultaneousResultSections({
 }: Props) {
   if (!simultaneousResults || simultaneousResults.length === 0) return null;
   const all = [result, ...simultaneousResults];
-  const anyPenalty = all.some((r) => r.totalPayableWithPenalty != null);
   return (
     <PrintSection id="simultaneous-filing-10" selectedIds={selectedPrintIds}>
       {/* 동시증여 추가 건 별지 제10호서식 (⑦-b 지점) */}
@@ -71,11 +63,9 @@ export function GiftSimultaneousResultSections({
               )}
             </div>
             <GiftDeductionTransitionNote result={sr} />
-            <GiftTaxFilingFormTable
-              rows={sr.besshi10Rows}
-              warnings={sr.warnings}
-              testIdPrefix={`besshi10-${i + 1}-`}
-            />
+            <GiftTaxFilingFormTable rows={sr.besshi10Rows} testIdPrefix={`besshi10-${i + 1}-`} />
+            {/* 신고서 양식 밖 — 이 건의 서식 설명·주의 사항(2026-12-18 — 신고서 양식은 항목명·금액만). 결과 「주의 사항」 카드는 건 0만 싣는다 */}
+            <FilingAnnotationList lines={[...besshiNoteLines(sr.besshi10Rows), ...(sr.warnings ?? [])]} testId={`gift-filing-annotations-${i + 1}`} />
             {/* 이 건에 일반분 + 합산배제·명의신탁·특례분이 함께 있으면 가산세 서식별 몫 */}
             {sr.penaltyStreams && <GiftPenaltyStreamsCard shares={sr.penaltyStreams} giftDate={sr.appliedLawDate} />}
             {/* 병존이면 이 건의 별지10호 (52)가 「—」다 — 분납액(합계 기준 + 명의신탁 몫)을 여기서 보인다.
@@ -134,9 +124,7 @@ export function GiftSimultaneousResultSections({
           </tbody>
         </table>
         <p className="text-micro text-sky-700 dark:text-sky-400">
-          {anyPenalty
-            ? "수증자 총 납부세액 합계 = 건별 총 납부세액(가산세가 있는 건은 결정세액 + 가산세)의 합"
-            : "수증자 총 납부세액 합계 = 건 0 결정세액 + 건 1 결정세액 + … + 건 N 결정세액"}
+          {giftSimultaneousTotalNote(all)}
         </p>
       </div>
     </PrintSection>

@@ -23,11 +23,14 @@ import { withoutCarryoverDeemedDuplicate } from "@/lib/calc/nbl-carryover-deemed
 import { MultiHouseSurchargeDetailCard } from "@/components/calc/MultiHouseSurchargeDetailCard";
 import { SurchargeHoldingStartLine } from "@/components/calc/results/surcharge/SurchargeHoldingStartLine";
 import { FilingFormTable } from "@/components/calc/results/transfer/FilingFormTable";
+import type { FilingFormTableProps } from "@/components/calc/results/transfer/FilingFormTable";
+import { filingFormAnnotations } from "@/components/calc/results/transfer/filing-annotations";
 import { DetailedCalculationStatementCard } from "@/components/calc/results/transfer/DetailedCalculationStatementCard";
 import { resolveBgCarryoverSingleDisplay } from "@/components/calc/results/transfer/DetailedStatementBgFormulas";
 import { bgRedevFilingTransferPrice } from "@/lib/tax-engine/burdened-gift-totals";
 import { formatRate, downloadSelectedPdf } from "@/components/calc/results/transfer/TransferTaxResultViewHelpers";
 import { buildSingleFilingHeadPdfRows } from "@/components/calc/results/transfer/filing-head-pdf-rows";
+import { buildSingleFilingNotePdfLines } from "@/components/calc/results/transfer/filing-head-pdf-rows";
 import { SelfBuiltPenaltyCard } from "@/components/calc/results/transfer/SelfBuiltPenaltyCard";
 import { RelatedPartyPriceAdjustmentCard } from "@/components/calc/results/transfer/RelatedPartyPriceAdjustmentCard";
 import { relatedPartySaleDisplayPrice } from "@/lib/tax-engine/related-party-price-display";
@@ -149,6 +152,28 @@ export function TransferTaxResultView({
   const carryoverDetail = result.carryoverTaxationDetail;
   const isCarryoverMode = !!carryoverDetail?.isEligible;
   const adoptedA = carryoverDetail?.adoptedScenario === "A";
+  /**
+   * 화면에 그리는 신고서 양식 표의 props — 이월과세 모드는 **채택된 시나리오** 표(미채택은 요약 카드)다.
+   * 상세명세서 「신고서 항목 주석」이 같은 props로 같은 행의 주석을 모은다(`filing-annotations.ts`).
+   */
+  const filingProps: FilingFormTableProps = {
+    result,
+    formData,
+    asset: isCarryoverMode ? resolvedAsset : asset,
+    transferPriceOverride,
+    ...(isCarryoverMode
+      ? adoptedA
+        ? { acquisitionDateLabel: "(증여자 취득일)", acquisitionDateOverride: resolvedAsset?.carryover?.donorAcquisitionDate ?? "" }
+        : { acquisitionDateLabel: "(증여 등기접수일)", acquisitionDateOverride: resolvedAsset?.carryover?.giftRegistryDate ?? "" }
+      : {}),
+    ...(result.redevelopmentDetail
+      ? {
+          redevSubject: (resolvedAsset?.redevSubject || (resolvedAsset?.assetKind === "right_to_move_in" ? "right" : "apt")) as "right" | "apt",
+          redevSettlementDirection: (resolvedAsset?.redevSettlementDirection || "pay") as "pay" | "receive",
+        }
+      : {}),
+  };
+  const filingAnnotations = filingFormAnnotations(filingProps);
 
   const [pdfBusy, setPdfBusy] = useState(false);
   const [selectedPrintIds, setSelectedPrintIds] = useState<Set<string>>(
@@ -170,6 +195,8 @@ export function TransferTaxResultView({
           filingHeadRows: buildSingleFilingHeadPdfRows({ result, formData, asset: resolvedAsset, transferPriceOverride }),
           // ③ 세율구분 코드 · ⑯ 장특 코드 · ㉑ 감면종류·감면율 · ㉒ 소득세 감면세액 — 화면 신고서 표와 같은 행(Q-27)
           filingCodeRows: buildSingleFilingHeadPdfRows({ result, formData, asset: resolvedAsset, transferPriceOverride }, "code"),
+          // 신고서 칸 주석 — PDF 「계산 상세 주석」 섹션(신고서 양식에는 항목명·금액만 · 2026-12-18)
+          filingNoteLines: buildSingleFilingNotePdfLines({ result, formData, asset: resolvedAsset, transferPriceOverride }),
           // 화면의 「조정대상지역 판정 — 확인 필요」 줄과 같은 leaf — PDF에도 항상 싣는다.
           regulatedAreaAssumptions: regulatedAssumptionPdfGroups([{ form: formData }]),
         },
@@ -238,25 +265,10 @@ export function TransferTaxResultView({
             */}
             {adoptedA ? (
               <FilingFormTable
-                result={result}
-                formData={formData}
-                asset={resolvedAsset}
-                transferPriceOverride={transferPriceOverride}
-                acquisitionDateLabel="(증여자 취득일)"
-                acquisitionDateOverride={resolvedAsset?.carryover?.donorAcquisitionDate ?? ""}
+                {...filingProps}
                 title="[A] 이월과세 적용"
                 subtitle={`보유기간 ${carryoverDetail.scenarioA.holdingPeriodYears}년 (증여자 취득일 기산) · ${scenarioAcqLabel(carryoverDetail.scenarioA)}`}
                 adopted={adoptedA}
-                redevSubject={
-                  result.redevelopmentDetail
-                    ? ((resolvedAsset?.redevSubject || (resolvedAsset?.assetKind === "right_to_move_in" ? "right" : "apt")) as "right" | "apt")
-                    : undefined
-                }
-                redevSettlementDirection={
-                  result.redevelopmentDetail
-                    ? ((resolvedAsset?.redevSettlementDirection || "pay") as "pay" | "receive")
-                    : undefined
-                }
               />
             ) : (
               <CarryoverScenarioAFilingCard
@@ -277,47 +289,17 @@ export function TransferTaxResultView({
               />
             ) : (
               <FilingFormTable
-                result={result}
-                formData={formData}
-                asset={resolvedAsset}
-                transferPriceOverride={transferPriceOverride}
-                acquisitionDateLabel="(증여 등기접수일)"
-                acquisitionDateOverride={resolvedAsset?.carryover?.giftRegistryDate ?? ""}
+                {...filingProps}
                 title="[B] 이월과세 미적용"
                 subtitle={`보유기간 ${carryoverDetail.scenarioB.holdingPeriodYears}년 (증여 등기접수일 기산) · ${scenarioAcqLabel(carryoverDetail.scenarioB)}`}
                 adopted
-                redevSubject={
-                  result.redevelopmentDetail
-                    ? ((resolvedAsset?.redevSubject || (resolvedAsset?.assetKind === "right_to_move_in" ? "right" : "apt")) as "right" | "apt")
-                    : undefined
-                }
-                redevSettlementDirection={
-                  result.redevelopmentDetail
-                    ? ((resolvedAsset?.redevSettlementDirection || "pay") as "pay" | "receive")
-                    : undefined
-                }
               />
             )}
           </div>
         </div>
       ) : (
         /* 일반 모드: 단일 신고서 양식 */
-        <FilingFormTable
-          result={result}
-          formData={formData}
-          asset={asset}
-          transferPriceOverride={transferPriceOverride}
-          redevSubject={
-            result.redevelopmentDetail
-              ? ((resolvedAsset?.redevSubject || (resolvedAsset?.assetKind === "right_to_move_in" ? "right" : "apt")) as "right" | "apt")
-              : undefined
-          }
-          redevSettlementDirection={
-            result.redevelopmentDetail
-              ? ((resolvedAsset?.redevSettlementDirection || "pay") as "pay" | "receive")
-              : undefined
-          }
-        />
+        <FilingFormTable {...filingProps} />
       )}
       </PrintSection>
 
@@ -342,6 +324,7 @@ export function TransferTaxResultView({
             ? resolvedAsset?.carryover?.donorAcquisitionDate
             : undefined
         }
+        filingAnnotations={filingAnnotations}
       />
       </PrintSection>
 

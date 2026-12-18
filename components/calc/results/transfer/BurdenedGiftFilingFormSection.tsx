@@ -14,6 +14,8 @@
  */
 
 import { GiftTaxFilingFormTable } from "@/components/calc/results/GiftTaxFilingFormTable";
+import { FilingAnnotationList } from "@/components/calc/results/shared/FilingAnnotationList";
+import { besshiNoteLines } from "@/lib/tax-engine/gift-tax-filing-form-besshi10";
 import type { TransferBurdenedGiftBreakdown } from "@/lib/tax-engine/types/transfer-burdened-gift.types";
 
 /** 증여세 행(`giftTax`)만 읽는다 — 단건(`TransferBurdenedGiftBreakdown`)과 겸용(`MixedUseBurdenedGiftBreakdown`)이 같은 타입을 쓴다. */
@@ -44,6 +46,8 @@ export function BurdenedGiftFilingFormSection({
         다릅니다.
       </p>
       <GiftTaxFilingFormTable rows={rows} testIdPrefix="bg-besshi10-" />
+      {/* 신고서 양식 밖 설명(2026-12-18 — 신고서 양식은 항목명·금액만) */}
+      <FilingAnnotationList lines={besshiNoteLines(rows)} testId="bg-gift-filing-annotations" />
     </div>
   );
 }

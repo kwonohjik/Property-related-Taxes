@@ -43,7 +43,8 @@ describe("겸용 4열 — 감면후 소득금액 파트 열 (R-c06-05)", () => {
     const after = row("감면후 소득금액");
     expect(after.values.total).toBe(452_832_192);
     for (const c of PARTS) expect(after.values[c] ?? null).toBeNull();
-    expect(after.roseNotes?.total).toContain("합계 열에만");
+    // 「합계 열에만 적습니다」 칸 주석은 열 구조 설명이라 뺐다(2026-12-18 — 신고서 양식은 항목명·금액만 · 계획서 R22).
+    expect(after.roseNotes?.total).toBeUndefined();
     // 양도소득금액 행(차감 전)은 열 합 = 합계 그대로
     const income = row("양도소득금액").values;
     expect(PARTS.reduce((s, c) => s + (income[c] as number), 0)).toBe(568_973_163);

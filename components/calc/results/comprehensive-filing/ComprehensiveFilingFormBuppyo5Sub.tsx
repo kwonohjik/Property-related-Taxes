@@ -13,6 +13,7 @@
 
 import type { ComprehensiveTaxResult } from "@/lib/tax-engine/types/comprehensive.types";
 import { PROPERTY } from "@/lib/tax-engine/legal-codes";
+import { FilingNotesFrame } from "@/components/calc/results/shared/FilingAnnotationList";
 import {
   BESSHI_ROW,
   BESSHI_ROW_TOTAL,
@@ -56,7 +57,6 @@ export function ComprehensiveFilingFormBuppyo5Sub({ result }: Props) {
       <div className="text-center mb-2">
         <p className="text-sm font-bold">{header.titleTemplate(year)}</p>
         <p className="text-micro text-gray-600 dark:text-gray-400">{header.formCode} {header.revised}</p>
-        <p className="text-micro text-amber-700 dark:text-amber-400">※ 주택만 기재 (토지 행은 빈칸)</p>
       </div>
 
       <div className="overflow-x-auto">
@@ -228,9 +228,6 @@ export function ComprehensiveFilingFormBuppyo5Sub({ result }: Props) {
               <td className={`border border-gray-300 ${BESSHI_CELL_NO}`}>⑪</td>
               <td className={`border border-gray-300 ${BESSHI_CELL_LABEL}`}>
                 1세대1주택자 세액공제액
-                <span className="ml-1 text-micro text-gray-600 dark:text-gray-400">
-                  ({fmtPct(d.oneHouseDeductionRate)} 적용)
-                </span>
               </td>
               <td
                 className={`border border-gray-300 ${BESSHI_CELL_AMOUNT}`}
@@ -259,14 +256,16 @@ export function ComprehensiveFilingFormBuppyo5Sub({ result }: Props) {
           </tbody>
         </table>
       </div>
-      {hasSpecialRate && (
-        <p
-          className="mt-1 text-micro text-gray-600 dark:text-gray-400"
-          data-testid="comp-b5sub-note-special-rate"
-        >
-          ※ ⑦ 재산세 상당액에는 직전연도 1세대 1주택 특례세율({PROPERTY.ONE_HOUSE_SPECIAL})이 적용되었습니다. ⑧·⑨는 표준세율입니다.
-        </p>
-      )}
+      {/* 서식 밖 설명 — 「신고서 항목 주석」(2026-12-18 · 신고서 양식은 항목명·금액만). 인쇄 쪽 나눔을 지키려 서식 페이지 끝에 둔다 */}
+      <FilingNotesFrame testId="comp-b5sub-filing-annotations">
+        <p className="text-micro">※ 주택만 기재 (토지 행은 빈칸)</p>
+        <p className="text-micro" data-testid="comp-b5sub-note-one-house-rate">※ ⑪ 1세대1주택자 세액공제액 — {fmtPct(d.oneHouseDeductionRate)} 적용</p>
+        {hasSpecialRate && (
+          <p className="text-micro" data-testid="comp-b5sub-note-special-rate">
+            ※ ⑦ 재산세 상당액에는 직전연도 1세대 1주택 특례세율({PROPERTY.ONE_HOUSE_SPECIAL})이 적용되었습니다. ⑧·⑨는 표준세율입니다.
+          </p>
+        )}
+      </FilingNotesFrame>
     </div>
   );
 }

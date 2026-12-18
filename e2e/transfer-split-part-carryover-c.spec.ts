@@ -174,8 +174,11 @@ test.describe("P2 C — 통째 이월과세 + 증여자 토지·건물 취득일
     const acqDate = await formRow(page, "취득일자");
     expect(acqDate.slice(1, 4).map((x) => x.split("\n")[0])).toEqual(["2023-03-01", "2023-03-01", "2015-06-01"]);
     const formTable = page.locator('[data-print-id="form-table"]').first();
-    await expect(formTable).toContainText("건물 증여자 취득가액 50,000,000");
-    await expect(formTable).toContainText("증여세 산출세액 30,000,000 × (건물 증여 신고가액 660,000,000) ÷ (증여세 과세가액 900,000,000) = 22,000,000");
+    // 신고서 칸 주석은 뺐다(2026-12-18 신고서 양식은 항목명·금액만) — 파트 이월과세 주석은 상세명세서 「신고서 항목 주석」이 싣는다
+    await expect(formTable).not.toContainText("건물 증여자 취득가액");
+    const notes = page.getByTestId("statement-filing-annotations");
+    await expect(notes).toContainText("건물 증여자 취득가액 50,000,000");
+    await expect(notes).toContainText("증여세 산출세액 30,000,000 × (건물 증여 신고가액 660,000,000) ÷ (증여세 과세가액 900,000,000) = 22,000,000");
 
     // ⑦ 상세명세서 — 값 = 신고서 합계 · 파트 태그 · 증여세 상당액 산식
     expect(await stmtValue(page, "취득가액")).toBe(290_000_000);

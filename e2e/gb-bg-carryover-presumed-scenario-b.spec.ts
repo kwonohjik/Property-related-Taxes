@@ -120,7 +120,9 @@ test.describe("일반건물 부담부증여 × 이월과세 — 결과 화면 [A
     await expect(form).toContainText("2015-01-01");
     await expect(form).toContainText("11년 2월");
     await expect(form).not.toContainText("1년 10월");
-    await expect(form).toContainText("당초 증여자 취득일");
+    // 신고서 칸 주석은 뺐다(2026-12-18 신고서 양식은 항목명·금액만) — 취득일 근거는 상세명세서 「신고서 항목 주석」이 싣는다
+    await expect(form).not.toContainText("당초 증여자 취득일");
+    await expect(page.getByTestId("statement-filing-annotations")).toContainText("당초 증여자 취득일");
   });
 
   test("GBPB-E4 ②3호 B 채택(증여세 3천만): B 열에 채택·세액 역전 문구", async ({ page }) => {
