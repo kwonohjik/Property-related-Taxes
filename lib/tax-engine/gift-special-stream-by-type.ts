@@ -12,6 +12,7 @@
 import { TAX_CREDIT } from "./legal-codes";
 import { applyRate } from "./tax-utils";
 import type { CalculationStep, GiftTaxCreditInput } from "./types/inheritance-gift.types";
+import type { AppraisalFeeResult } from "./types/inheritance-gift.types";
 import type { PriorGift } from "./types/inheritance-prior-gift.types";
 import { familyBusinessEraAt } from "./special-treatment-eras";
 import { familyBusinessLimit } from "./special-treatment-eras";
@@ -39,8 +40,10 @@ export interface SpecialStreamResult {
   aggregatedValue: number;
   /** 한도 안 과세가액 = min(aggregatedValue, 증여일 구간 한도) — 결과 ⑦ 산식 표시용(미적격 0) */
   eligibleValue: number;
-  /** 특례 과세표준 = eligibleValue - 법정공제(5억/10억) */
+  /** 특례 과세표준 = eligibleValue - 법정공제(5억/10억) - 감정평가수수료(특례가 맡은 몫 — `appraisalFee`) */
   taxBase: number;
+  /** 특례 과세표준에서 뺀 감정평가수수료(상증법 §55① — 조특법 §30의5⑬·§30의6⑤). 맡지 않았으면 undefined */
+  appraisalFee?: number;
   /** 특례 산출세액(합산 기준) */
   grossSpecialTax: number;
   /** 기납부 특례세액 합산 (Σ priorSpecialTaxPaid) */
@@ -83,7 +86,29 @@ function ineligibleStream(ineligibleReason: string, warning: string): SpecialStr
 /** 호출부 선택 — 상속세 사전증여 행처럼 「특례로 과세된 회차」 기록이면 연령 요건을 다시 묻지 않는다(증여자는 `"recorded"`) */
 export interface SpecialStreamOptions {
   ageRequirementRecorded?: boolean;
+  /**
+   * 특례 과세표준에서 뺄 감정평가수수료(상증법 §55① — 특례 조문이 배제하지 않고 §30의5⑬이 상증법에 따르게 한다,
+   * 별지 제10호의2서식 ㉕ = ㉑ − ㉒ − ㉓ − ㉔). 어느 호를 특례가 맡는지는 호출부(`specialStreamAppraisalFeeInput`)가 정한다.
+   */
+  appraisalFee?: AppraisalFeeResult;
 }
+
+/** 특례 과세표준 = max(0, 한도 안 과세가액 − 공제 − 수수료) — 수수료 행은 breakdown에 호별로 싣는다 */
+function specialTaxBase(
+  eligibleAmount: number,
+  deduction: number,
+  fee: AppraisalFeeResult | undefined,
+  breakdown: CalculationStep[],
+): number {
+  const feeTotal = fee?.total ?? 0;
+  for (const b of fee?.breakdown ?? []) {
+    breakdown.push({ label: `특례분 ${b.label}`, amount: -b.amount, lawRef: b.lawRef });
+  }
+  return Math.max(0, eligibleAmount - deduction - feeTotal);
+}
+
+/** 맡은 수수료 echo — 0이면 싣지 않는다 */
+const feeEcho = (fee: AppraisalFeeResult | undefined) => ((fee?.total ?? 0) > 0 ? { appraisalFee: fee!.total } : {});
 
 /**
  * 창업자금 특례 스트림 계산 (§30의5).
@@ -168,14 +193,14 @@ export function calcStartupStream(
     );
   }
 
-  // 특례 과세표준 = 한도 내 금액 - 공제
-  const taxBase = Math.max(0, eligibleAmount - era.deduction);
+  // 특례 과세표준 = 한도 내 금액 - 공제 - 감정평가수수료(특례가 맡은 몫)
+  breakdown.push({
+    label: `창업자금 기본 공제 (${eok(era.deduction)}, §30의5①)`,
+    amount: -era.deduction,
+    lawRef: TAX_CREDIT.STARTUP_FUND,
+  });
+  const taxBase = specialTaxBase(eligibleAmount, era.deduction, options.appraisalFee, breakdown);
   breakdown.push(
-    {
-      label: `창업자금 기본 공제 (${eok(era.deduction)}, §30의5①)`,
-      amount: -era.deduction,
-      lawRef: TAX_CREDIT.STARTUP_FUND,
-    },
     {
       label: "창업자금 특례 과세표준",
       amount: taxBase,
@@ -216,6 +241,7 @@ export function calcStartupStream(
     aggregatedValue,
     eligibleValue: eligibleAmount,
     taxBase,
+    ...feeEcho(options.appraisalFee),
     grossSpecialTax,
     priorSpecialTaxPaid,
     finalTax,
@@ -314,14 +340,14 @@ export function calcFamilyBusinessStream(
     );
   }
 
-  // 특례 과세표준 = 한도 내 금액 - 공제
-  const taxBase = Math.max(0, eligibleAmount - era.deduction);
+  // 특례 과세표준 = 한도 내 금액 - 공제 - 감정평가수수료(특례가 맡은 몫)
+  breakdown.push({
+    label: `가업승계 기본 공제 (${eok(era.deduction)}, §30의6①)`,
+    amount: -era.deduction,
+    lawRef: TAX_CREDIT.FAMILY_BUSINESS,
+  });
+  const taxBase = specialTaxBase(eligibleAmount, era.deduction, options.appraisalFee, breakdown);
   breakdown.push(
-    {
-      label: `가업승계 기본 공제 (${eok(era.deduction)}, §30의6①)`,
-      amount: -era.deduction,
-      lawRef: TAX_CREDIT.FAMILY_BUSINESS,
-    },
     {
       label: "가업승계 특례 과세표준",
       amount: taxBase,
@@ -382,6 +408,7 @@ export function calcFamilyBusinessStream(
     aggregatedValue,
     eligibleValue: eligibleAmount,
     taxBase,
+    ...feeEcho(options.appraisalFee),
     grossSpecialTax,
     priorSpecialTaxPaid,
     finalTax,

@@ -17,7 +17,7 @@ import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
 import {
   appraisalFeeNotAppraisedNotice,
   appraisalFeeProofNotice,
-  SPECIAL_STREAM_APPRAISAL_FEE_UNCONFIRMED_NOTICE,
+  SPECIAL_STREAM_APPRAISAL_FEE_SPLIT_NOTICE,
 } from "@/lib/tax-engine/deductions/appraisal-fee-deduction";
 import { inheritanceResidualWarnings } from "@/lib/calc/inheritance-result-warnings";
 import { giftResultWarnings } from "@/lib/calc/gift-result-warnings";
@@ -168,11 +168,13 @@ describe("2-스트림(조특법 특례) 경로도 같다", () => {
     expect(count(r.warnings, GIFT_PROOF)).toBe(1);
   });
 
-  it("TS-4 감정가 자산이 적격 특례 스트림에만 → 「감정가 신고 자산 없음」 대신 확인 필요 안내", () => {
+  it("TS-4 감정가 자산이 적격 특례 스트림에만 → 특례 과세표준에서 1호를 뺀다(2026-12-18 사용자 결정 A) · ② 없음 · ④ 한 번", () => {
     const r = startup(30);
     expect(r.specialTreatmentEligible).toBe(true);
+    expect(r.specialStreamAppraisalFee).toBe(3_000_000);
     expect(r.warnings).not.toContain(GIFT_NOT);
-    expect(r.warnings).toContain(SPECIAL_STREAM_APPRAISAL_FEE_UNCONFIRMED_NOTICE);
+    expect(r.warnings).not.toContain(SPECIAL_STREAM_APPRAISAL_FEE_SPLIT_NOTICE);
+    expect(count(r.warnings, GIFT_PROOF)).toBe(1);
   });
 });
 

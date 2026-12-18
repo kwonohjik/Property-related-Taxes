@@ -16,7 +16,7 @@ import type {
   AppraisalFeeResult,
   AppraisalFeeBreakdownItem,
 } from "../types/inheritance-gift.types";
-import { INH, GIFT } from "../legal-codes";
+import { INH, GIFT, TAX_CREDIT } from "../legal-codes";
 
 /**
  * 안내의 근거 표기 — 증여는 상증령 §46의2가 §20의3을 준용한다(파일 머리 주석: 증여에 §20의3을 직접 인용하지 않는다).
@@ -38,12 +38,15 @@ export function appraisalFeeProofNotice(taxType: "inheritance" | "gift"): string
 }
 
 /**
- * 조특법 특례(창업자금·가업승계) 스트림에만 감정가 자산이 있을 때 — 특례 스트림은 수수료를 빼지 않는다.
- * 특례 과세표준에서 §55① 수수료를 뺄 수 있는지는 확인하지 못했다(조특법 §30의5·§30의6은 §55를 배제한다고 정하지 않는다).
+ * 적격 조특법 특례(창업자금·가업승계)분과 다른 증여분이 함께 있어 수수료를 다른 스트림에서 뺐을 때.
+ * 특례 과세표준도 §55① 수수료를 뺀다(조특법 §30의5⑬·§30의6⑤ 준용 — 배제 목록은 §53·§53의2·§56뿐, 별지 제10호의2서식 ㉔).
+ * 그러나 폼 전역 수수료 1건을 두 신고서에 나누는 기준은 법령에 없다 — 사용자 결정(2026-12-18 A안): 수수료를 쓸 수 있는 쪽이
+ * 특례분뿐일 때만 특례에서 빼고(`specialStreamAppraisalFeeInput`), 섞이면 종전대로 두고 이 안내를 낸다.
  */
-export const SPECIAL_STREAM_APPRAISAL_FEE_UNCONFIRMED_NOTICE =
-  `특례(창업자금·가업승계) 자산의 부동산 감정평가 수수료(1호)는 이 계산기에서 공제하지 않았습니다 — ` +
-  `특례 과세표준에서 ${GIFT.APPRAISAL_FEE}의 수수료를 뺄 수 있는지는 확인이 필요합니다.`;
+export const SPECIAL_STREAM_APPRAISAL_FEE_SPLIT_NOTICE =
+  `감정평가수수료는 일반 증여분에서 뺐습니다 — 특례(창업자금·가업승계) 증여분 자산에 든 수수료가 있다면 그 몫은 ` +
+  `특례 과세표준(별지 제10호의2서식 ㉔)에서 빼야 하지만, 한 번 입력한 수수료를 두 신고서에 나누는 기준이 법령에 없어 ` +
+  `확인이 필요합니다 (${TAX_CREDIT.STARTUP_FUND}·${TAX_CREDIT.FAMILY_BUSINESS} · ${GIFT.APPRAISAL_FEE}).`;
 
 export const APPRAISAL_FEE_LIMITS = {
   REAL_ESTATE: 5_000_000,
@@ -66,6 +69,42 @@ export function appraisalFee23GoesToMainStream(mainItemCount: number, excludedIt
 export function withoutAppraisalFee23(fee: AppraisalFeeInput | undefined): AppraisalFeeInput | undefined {
   if (!fee) return fee;
   return { ...fee, unlistedStockAppraisalFee: undefined, tangibleAppraisalFee: undefined };
+}
+
+/**
+ * 적격 특례 스트림이 맡는 수수료 입력 — 수수료를 쓸 수 있는 쪽이 특례분뿐일 때만(사용자 결정 2026-12-18 A안):
+ *   - 1호: 감정가액으로 신고한 자산이 특례분에만 있다(§20의3② 요건이 특례분에서만 선다)
+ *   - 2·3호: 일반·합산배제 증여재산이 없다(그 스트림 자산이 없다)
+ * 맡지 않은 호는 `rest`로 종전 배분(`mainStreamAppraisalFee` · 합산배제)에 넘긴다. 특례 미적격이면 특례 자산이 일반으로
+ * 폴백하므로 맡지 않는다.
+ */
+export function specialStreamAppraisalFeeInput(
+  fee: AppraisalFeeInput | undefined,
+  p: { specialEligible: boolean; specialHasAppraisal: boolean; otherHasAppraisal: boolean; otherHasItems: boolean },
+): { special: AppraisalFeeInput | undefined; rest: AppraisalFeeInput | undefined; splitUnresolved: boolean } {
+  if (!fee || !p.specialEligible) return { special: undefined, rest: fee, splitUnresolved: false };
+  const fee1 = (fee.realEstateAppraisalFee ?? 0) > 0;
+  const fee23 = (fee.unlistedStockAppraisalFee ?? 0) > 0 || (fee.tangibleAppraisalFee ?? 0) > 0;
+  const take1 = fee1 && p.specialHasAppraisal && !p.otherHasAppraisal;
+  const take23 = fee23 && !p.otherHasItems;
+  const special: AppraisalFeeInput | undefined =
+    take1 || take23
+      ? {
+          ...fee,
+          realEstateAppraisalFee: take1 ? fee.realEstateAppraisalFee : undefined,
+          unlistedStockAppraisalFee: take23 ? fee.unlistedStockAppraisalFee : undefined,
+          tangibleAppraisalFee: take23 ? fee.tangibleAppraisalFee : undefined,
+        }
+      : undefined;
+  const rest: AppraisalFeeInput = {
+    ...fee,
+    realEstateAppraisalFee: take1 ? undefined : fee.realEstateAppraisalFee,
+    unlistedStockAppraisalFee: take23 ? undefined : fee.unlistedStockAppraisalFee,
+    tangibleAppraisalFee: take23 ? undefined : fee.tangibleAppraisalFee,
+  };
+  // 특례분 몫이 있을 수 있는데 다른 스트림이 맡은 경우 — 1호는 특례분도 감정가 신고, 2·3호는 다른 증여재산이 있다
+  const splitUnresolved = (fee1 && p.specialHasAppraisal && !take1) || (fee23 && !take23);
+  return { special, rest, splitUnresolved };
 }
 
 /**
@@ -117,19 +156,19 @@ export function mainStreamAppraisalFee(
  * 일반 쪽은 「1호는 공제되지 않는다」고 하는데 합산배제 스트림이 1호를 실제로 공제한다(2026-12-18 실측 −3,000,000).
  * 합산배제 스트림의 안내는 결과에 실리지도 않았다.
  *
- * @param anyStreamHasAppraisalValuation 일반·합산배제 스트림 중 감정가액으로 신고한 자산이 있다(1호를 공제한 스트림이 있다)
- * @param specialStreamHasAppraisalValuation 적격 특례 스트림에 감정가 자산이 있다(그 스트림은 수수료를 빼지 않는다)
- * @param deductedTotal 두 스트림이 실제로 뺀 수수료 합계
+ * @param anyStreamHasAppraisalValuation 일반·합산배제·적격 특례 스트림 중 감정가액으로 신고한 자산이 있다(1호를 공제한 스트림이 있다)
+ * @param specialSplitUnresolved 특례분 몫이 있을 수 있는 수수료를 다른 스트림이 맡았다(`specialStreamAppraisalFeeInput`)
+ * @param deductedTotal 세 스트림이 실제로 뺀 수수료 합계
  */
 export function giftAppraisalFeeNotices(
   fee: AppraisalFeeInput | undefined,
-  p: { anyStreamHasAppraisalValuation: boolean; deductedTotal: number; specialStreamHasAppraisalValuation?: boolean },
+  p: { anyStreamHasAppraisalValuation: boolean; deductedTotal: number; specialSplitUnresolved?: boolean },
 ): string[] {
   const out: string[] = [];
   if ((fee?.realEstateAppraisalFee ?? 0) > 0 && !p.anyStreamHasAppraisalValuation) {
-    // 감정가 자산이 특례 스트림에만 있으면 「감정가 신고 자산 없음」이 사실이 아니다 — 확인 필요 안내로 바꾼다.
-    out.push(p.specialStreamHasAppraisalValuation ? SPECIAL_STREAM_APPRAISAL_FEE_UNCONFIRMED_NOTICE : appraisalFeeNotAppraisedNotice("gift"));
+    out.push(appraisalFeeNotAppraisedNotice("gift"));
   }
+  if (p.specialSplitUnresolved) out.push(SPECIAL_STREAM_APPRAISAL_FEE_SPLIT_NOTICE);
   if (p.deductedTotal > 0) out.push(appraisalFeeProofNotice("gift"));
   return out;
 }
