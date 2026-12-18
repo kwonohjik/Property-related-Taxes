@@ -197,11 +197,17 @@ export function calcGiftTaxTwoStream(
   //   (specialStreamAppraisalFeeInput), 나머지는 아래 일반·합산배제 배분으로 간다. 적격 판정은 금액과 무관하다.
   const isAppraised = (i: EstateItem) => (i.valuationMethod ?? resolveValuationMethod(i)) === "appraisal";
   let specialStream = callSpecialStream();
+  // 특례 자산 값이 일반 스트림으로 넘어가면(한도 초과분·사업무관자산 비율분·특례 초과 채무) 그 자산은 두 신고서에 걸친다 —
+  //   특례분만 쓰는 경우가 아니므로 섞인 경우로 본다(일반분이 빼고 확인 필요 안내). 종전처럼 일반 스트림이 빼야 효과가 사라지지 않는다.
+  const specialSpill =
+    specialStream.isEligible &&
+    (specialStream.excessToOrdinary > 0 || (fbEquivalent?.nonBusinessPortion ?? 0) > 0 || specialDebtExcess > 0);
+  const specialSpillAppraised = specialSpill && partition.specialItems.some(isAppraised);
   const feeSplit = specialStreamAppraisalFeeInput(input.appraisalFee, {
     specialEligible: specialStream.isEligible && partition.specialItems.length > 0,
     specialHasAppraisal: partition.specialItems.some(isAppraised),
-    otherHasAppraisal: partition.ordinaryItems.some(isAppraised) || aggExclItems.some(isAppraised),
-    otherHasItems: partition.ordinaryItems.length > 0 || aggExclItems.length > 0,
+    otherHasAppraisal: partition.ordinaryItems.some(isAppraised) || aggExclItems.some(isAppraised) || specialSpillAppraised,
+    otherHasItems: partition.ordinaryItems.length > 0 || aggExclItems.length > 0 || specialSpill,
   });
   const specialAppraisalFee = feeSplit.special
     ? calcAppraisalFeeDeduction(feeSplit.special, { hasAppraisalValuation: partition.specialItems.some(isAppraised), taxType: "gift" })
@@ -338,7 +344,8 @@ export function calcGiftTaxTwoStream(
   const ordinaryStreamItems = specialStream.isEligible
     ? partition.ordinaryItems
     : [...partition.ordinaryItems, ...partition.specialItems];
-  const hasAppraisalValuation = ordinaryStreamItems.some(isAppraised);
+  // 특례 감정가 자산이 일반 스트림으로 일부 넘어가면 그 몫도 감정가액으로 신고한 것이다(§20의3② — specialSpill 주석)
+  const hasAppraisalValuation = ordinaryStreamItems.some(isAppraised) || specialSpillAppraised;
   // 2·3호 수수료는 한 번만 공제 — 일반 스트림에 재산이 있으면 일반이 맡고, 일반 과세가액이 흡수하지 못한 몫은
   //   합산배제 스트림으로 넘긴다(appraisalFee23GoesToMainStream · mainStreamAppraisalFee).
   const fee23ToMain = appraisalFee23GoesToMainStream(ordinaryStreamItems.length, aggExclItems.length);

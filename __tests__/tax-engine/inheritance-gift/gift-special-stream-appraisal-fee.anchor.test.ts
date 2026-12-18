@@ -14,6 +14,9 @@
  * | SF-4 | 특례·일반 모두 감정가 · 1호 → 일반분이 뺀다 + 배분 확인 필요 안내 |
  * | SF-5 | 가업승계(특례)만 비상장주식 · 2호 1,000만 → (20억 − 10억 − 1,000만) × 10% = 99,000,000 (종전 100,000,000) |
  * | SF-6 | 특례분이 감정가가 아니고 1호만 → 공제 없음 · ② 안내(감정가 신고 자산 없음) |
+ * | SF-7 | 가업승계 주식의 사업무관자산 비율분이 일반으로 넘어감 · 2호 → 섞인 경우: 일반분이 뺀다(17,460,000 — 특례가 맡으면 과세표준 0이라 수수료가 사라져 19,400,000) + 안내 |
+ * | SF-8 | 창업자금 60억(한도 50억 초과 10억 일반) · 2호 → 일반분이 뺀다(665,340,000) + 안내 |
+ * | SF-9 | 감정가 특례 자산이 한도 초과로 일반에 걸침 · 1호 → 일반분이 감정가 요건으로 뺀다 + 안내 · ② 없음 |
  */
 import { describe, expect, it } from "vitest";
 import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
@@ -99,6 +102,36 @@ describe("SF 특례 과세표준 감정평가수수료", () => {
     expect(r.appraisalFeeDeduction).toBe(0);
     // (20억 − 10억 − 1,000만) × 10%
     expect(r.finalTax).toBe(99_000_000);
+  });
+
+  it("SF-7 가업승계 사업무관자산 비율분이 일반으로 · 2호 → 일반분이 뺀다", () => {
+    const stock = { ...FB_STOCK, marketValue: 800_000_000, corporateTotalAssets: 1_000_000_000, corporateNonBusinessAssets: { nonBusinessLand: 250_000_000 } };
+    expect(gift([stock], undefined, FB).finalTax).toBe(19_400_000);
+    const r = gift([stock], { unlistedStockAppraisalFee: 10_000_000 }, FB);
+    expect(r.specialStreamAppraisalFee).toBeUndefined();
+    expect(r.appraisalFeeDeduction).toBe(10_000_000);
+    expect(r.finalTax).toBe(17_460_000);
+    expect(count(r.warnings, SPECIAL_STREAM_APPRAISAL_FEE_SPLIT_NOTICE)).toBe(1);
+  });
+
+  it("SF-8 창업자금 한도 초과분이 일반으로 · 2호 → 일반분이 뺀다", () => {
+    const fund = { ...FUND, marketValue: 6_000_000_000 };
+    const r = gift([fund], { unlistedStockAppraisalFee: 10_000_000 }, STARTUP);
+    expect(r.specialStreamAppraisalFee).toBeUndefined();
+    expect(r.appraisalFeeDeduction).toBe(10_000_000);
+    expect(r.finalTax).toBe(665_340_000);
+    expect(count(r.warnings, SPECIAL_STREAM_APPRAISAL_FEE_SPLIT_NOTICE)).toBe(1);
+  });
+
+  it("SF-9 감정가 특례 자산이 한도 초과로 일반에 걸침 · 1호 → 일반분이 뺀다", () => {
+    const land = { ...LAND_APPR_SP, appraisedValue: 6_000_000_000 };
+    const base = gift([land], undefined, STARTUP);
+    const r = gift([land], { realEstateAppraisalFee: 3_000_000 }, STARTUP);
+    expect(r.specialStreamAppraisalFee).toBeUndefined();
+    expect(r.appraisalFeeDeduction).toBe(3_000_000);
+    expect(r.finalTax).toBeLessThan(base.finalTax);
+    expect(r.warnings).toContain(SPECIAL_STREAM_APPRAISAL_FEE_SPLIT_NOTICE);
+    expect(r.warnings).not.toContain(NOT);
   });
 
   it("SF-6 특례분 감정가 아님 · 1호만 → 공제 없음 · ② 안내", () => {
