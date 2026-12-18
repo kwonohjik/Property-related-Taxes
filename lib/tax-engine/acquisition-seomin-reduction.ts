@@ -62,8 +62,9 @@ export function assessSeominHouseReduction(args: SeominArgs): SeominHouseDetail 
     reasons.push(`${L}는 원시취득(신축·증축·개축·매립)을 제외합니다.`);
   } else if (cause.startsWith("deemed_")) {
     reasons.push(`${L}는 주택을 취득하는 경우에 적용합니다 — 간주취득은 대상이 아닙니다.`);
-  } else if (cause === "gift" && regime.giftExcluded) {
-    reasons.push(`${L}는 2019.1.1. 이후 취득분부터 증여로 인한 취득을 제외합니다 (취득일 ${acq}).`);
+  } else if ((cause === "gift" || cause === "donation") && regime.giftExcluded) {
+    // 기부도 무상 증여(민법 §554) — 증여와 같이 본다
+    reasons.push(`${L}는 2019.1.1. 이후 취득분부터 증여(기부 포함)로 인한 취득을 제외합니다 (취득일 ${acq}).`);
   }
 
   // 서민주택(영 §15②) — 연면적·전용면적 40㎡ 이하 · 취득가액 1억원 미만
@@ -107,7 +108,7 @@ export function assessSeominHouseReduction(args: SeominArgs): SeominHouseDetail 
   if (input.seominHousehold === "one_house" && (input.houseCountAfter ?? 1) >= 2) {
     warnings.push(`취득 후 주택 수가 ${input.houseCountAfter}채로 입력되어 있습니다 — 「1가구 1주택」 선택과 어긋납니다. 영 §15③의 세대 범위(미혼 30세 미만 직계비속·부양 직계존속 별도 가구·부속토지만 소유도 주택)로 다시 확인하세요(확인 필요).`);
   }
-  if (cause === "gift") warnings.push("2019.1.1. 전 증여 취득 — 당시 §33②는 상속·원시취득만 제외했습니다(증여 허용).");
+  if (cause === "gift" || cause === "donation") warnings.push("2019.1.1. 전 증여 취득 — 당시 §33②는 상속·원시취득만 제외했습니다(증여 허용).");
   warnings.push(
     `서민주택 면제 적용 — ${L}(최소납부 85% 적용 제외 — ${ACQUISITION_AGRI.MIN_TAX_EXCLUDED_33_2}). ` +
     `취득 가액은 취득세 과세표준 기준으로 판정했습니다 — 신고가액과 다를 수 있어 확인 필요입니다. ` +

@@ -17,6 +17,8 @@ import type { UrbanRedevClause } from "@/lib/tax-engine/types/acquisition-urban-
 import type { UrbanRedevOwnerStatus } from "@/lib/tax-engine/types/acquisition-urban-redev.types";
 import type { UrbanRedevImproveMethod } from "@/lib/tax-engine/types/acquisition-urban-redev.types";
 import type { UrbanRedevHousehold } from "@/lib/tax-engine/types/acquisition-urban-redev.types";
+import type { AgriFacilityKind } from "@/lib/tax-engine/types/acquisition-agri.types";
+import type { SeominHousehold } from "@/lib/tax-engine/types/acquisition-seomin.types";
 // ============================================================
 // 보유 주택 정보 (주택 현황 Step에서 배열로 관리)
 // ============================================================
@@ -335,6 +337,32 @@ export interface FormState {
   /** 종전 §74③ 대상 유형 해당(미선택 "") */
   urbanRedevOldScopeType: "" | "yes" | "no";
 
+  // ─── 농업용 시설(지특법 §6②)·귀농인(§6④) 감면 — 칸 가시성은 `agriFieldFlags`(lib/calc) · 자경농민 자격·소재지·면적 칸은 §6① 칸(위)을 공유 ───
+  /** §6② 카드 토글 — 켜지 않으면 후보를 만들지 않는다 */
+  isAgriFacilityReduction: boolean;
+  /** 시설 종류 — 미선택 "" */
+  agriFacilityKind: "" | AgriFacilityKind;
+  /** 영 §3①2호 — 본인이 경작하는 농지 소재 시·군·구(연접) 또는 30km 이내 거주 */
+  farmerResidesNearOwnFarmland: boolean;
+  /** §6④ 카드 토글 — 켜지 않으면 후보를 만들지 않는다 */
+  isReturnFarmerReduction: boolean;
+  /** 귀농일(YYYY-MM-DD) — 새로 이주한 농촌에 전입신고를 하고 거주를 시작한 날 */
+  returnFarmDate: string;
+  /** 영 §3⑥1호·2호·3호 귀농인 요건 */
+  returnFarmerPriorResidence: boolean;
+  returnFarmerNoFarming1yr: boolean;
+  returnFarmerRuralResidence: boolean;
+
+  // ─── 서민주택(지특법 §33②) 면제 — 칸 가시성은 `seominFieldFlags`(lib/calc) · 면적은 1단계 `areaSqm`을 공유 ───
+  /** 카드 토글 — 켜지 않으면 후보를 만들지 않는다 */
+  isSeominHouseReduction: boolean;
+  /** 영 §15③ 1가구 1주택 — 미선택 "" */
+  seominHousehold: "" | SeominHousehold;
+  /** 종전 주택 매각일(YYYY-MM-DD) — 60일 이내 매각만 */
+  seominPriorSaleDate: string;
+  /** 상시거주 목적(2019.1.1. 이후 취득) */
+  seominResideIntent: boolean;
+
   // ─── [P3] 주택 수 정교화 ───
   /** 보유 주택 카드 배열 (입주권·분양권·오피스텔은 카드의 propertyType으로 입력) */
   ownedHouses: OwnedHouseInfo[];
@@ -590,6 +618,22 @@ export const INITIAL_FORM: FormState = {
   urbanRedevIsSuccessor: "",
   urbanRedevSuccessorPriorBase: "",
   urbanRedevOldScopeType: "",
+
+  // 농업용 시설·귀농인 감면
+  isAgriFacilityReduction: false,
+  agriFacilityKind: "",
+  farmerResidesNearOwnFarmland: false,
+  isReturnFarmerReduction: false,
+  returnFarmDate: "",
+  returnFarmerPriorResidence: false,
+  returnFarmerNoFarming1yr: false,
+  returnFarmerRuralResidence: false,
+
+  // 서민주택 면제
+  isSeominHouseReduction: false,
+  seominHousehold: "",
+  seominPriorSaleDate: "",
+  seominResideIntent: false,
 
   // P3 주택 수
   ownedHouses: [],

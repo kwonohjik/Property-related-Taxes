@@ -13,11 +13,11 @@ import type { FormState, OwnedHouseInfo as FormOwnedHouseInfo } from "@/componen
 // 간주취득 판별 leaf — ⑤·⑧과 같은 술어를 쓴다(손술어 사본 금지)
 import { isDeemedAcquisitionCause } from "@/components/calc/acquisition/shared";
 import { isFixedDeductionReductionVisible } from "@/components/calc/acquisition/shared";
-import { isSelfCultivationVisible } from "@/components/calc/acquisition/shared";
 import { rentalReductionBody } from "@/lib/calc/acquisition-tax-api-rental";
 import { replacementReductionBody } from "@/lib/calc/acquisition-tax-api-replacement";
 import { urbanRedevReductionBody } from "@/lib/calc/acquisition-tax-api-urban-redev";
-import { resolveSelfCultivationLandKind } from "@/components/calc/acquisition/shared";
+import { agriReductionBody } from "@/lib/calc/acquisition-tax-api-agri";
+import { seominHouseReductionBody } from "@/lib/calc/acquisition-tax-api-seomin";
 // 법률 제17473호 부칙 제6조 입력 게이트 leaf — ⑤와 같은 술어
 import { effectiveSaleContractDate } from "@/lib/calc/acquisition-sale-contract-transition";
 import { isPre17473ContractDate } from "@/lib/calc/acquisition-sale-contract-transition";
@@ -486,26 +486,6 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
     if (form.isSelfCultivatedFarmlandInheritance) body.isSelfCultivatedFarmlandInheritance = true;
   }
 
-  // ─── 자경농지 50% 감면 ─── (화면에 보일 때만 — 개인 · 농지 또는 농지 조성용 임야)
-  if (form.isSelfCultivatedFarmer && isSelfCultivationVisible(form)) {
-    body.isSelfCultivatedFarmer = true;
-    body.selfCultivationLandKind = resolveSelfCultivationLandKind(form);
-    const fy = parseIntOrUndef(form.farmingYears);
-    if (fy) body.farmingYears = fy;
-    const fa = parseFloatOrUndef(form.farmlandArea);
-    if (fa) body.farmlandArea = fa;
-    // 0km·0㎡도 값이다 — 미입력(undefined)만 빠진다(엔진은 미입력을 「확인 필요 · 불성립」으로 본다)
-    const fld = parseFloatOrUndef(form.farmlandLocationDistance);
-    if (fld !== undefined) body.farmlandLocationDistance = fld;
-    if (form.residesInSameOrAdjacentJurisdiction) body.residesInSameOrAdjacentJurisdiction = true;
-    if (form.isSuccessorFarmer) body.isSuccessorFarmer = true;
-    if (form.nonFarmIncomeBelowLimit) body.nonFarmIncomeBelowLimit = true;
-    if (form.farmlandOutsideUrbanArea) body.farmlandOutsideUrbanArea = true;
-    const efa = parseFloatOrUndef(form.existingFarmlandArea);
-    if (efa !== undefined) body.existingFarmlandArea = efa;
-    if (form.isFarmlandPromotionArea && body.selfCultivationLandKind === "field") body.isFarmlandPromotionArea = true;
-  }
-
   // ─── 민간임대사업자 감면(지특법 §31·§31의3) — 카드가 보이는 경우만(⑤·⑧과 같은 술어) ───
   Object.assign(body, rentalReductionBody(form));
 
@@ -595,6 +575,10 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
 
   // ─── 주거환경개선·재개발 감면(지특법 §74④⑤) — 취득 시기·전용면적·민간임대 합산분이 채워진 뒤 · 카드가 보이는 경우만(⑤·⑧과 같은 술어) ───
   Object.assign(body, urbanRedevReductionBody(form, body));
+
+  // ─── 자경농지(§6①)·농업용 시설(§6②)·귀농인(§6④)·서민주택(§33②) — 취득 시기·전용면적이 채워진 뒤 · 카드가 보이는 경우만(⑤·⑧과 같은 술어) ───
+  Object.assign(body, agriReductionBody(form, body));
+  Object.assign(body, seominHouseReductionBody(form, body));
 
   // ─── 간주취득 ───
   const isDeemedMajor = form.acquisitionCause === "deemed_major_shareholder";

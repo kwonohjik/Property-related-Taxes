@@ -4,6 +4,7 @@ import { SelfCultivationDetailCard } from "./SelfCultivationDetailCard";
 import { RentalReductionDetailCard } from "./RentalReductionDetailCard";
 import { ReplacementReductionDetailCard } from "./ReplacementReductionDetailCard";
 import { UrbanRedevReductionDetailCard } from "./UrbanRedevReductionDetailCard";
+import { AgriFacilityDetailCard, ReturnFarmerDetailCard, SeominHouseDetailCard } from "./AgriSeominDetailCards";
 import { TaxRow } from "./AcquisitionTaxRow";
 
 /**
@@ -58,7 +59,7 @@ export function ReductionAmountRows({ result }: { result: AcquisitionTaxResult }
 }
 
 /**
- * 감면 상세 카드 묶음 — 자경농지·민간임대사업자·토지수용 대체취득·주거환경개선·재개발
+ * 감면 상세 카드 묶음 — 자경농지·민간임대사업자·토지수용 대체취득·주거환경개선·재개발·농업용 시설·귀농인·서민주택
  * 순차 적용(§180 종전 단서)의 「다른 감면 1건」(`stackedReduction`)은 1차 감면 카드(`reductionType`)에만 보인다.
  */
 export function ReductionDetailCards({ result }: { result: AcquisitionTaxResult }) {
@@ -73,6 +74,9 @@ export function ReductionDetailCards({ result }: { result: AcquisitionTaxResult 
       {result.urbanRedevDetail && (
         <UrbanRedevReductionDetailCard detail={result.urbanRedevDetail} stacked={result.reductionType === "urban_redev" ? stacked : undefined} />
       )}
+      {result.agriFacilityDetail && <AgriFacilityDetailCard detail={result.agriFacilityDetail} />}
+      {result.returnFarmerDetail && <ReturnFarmerDetailCard detail={result.returnFarmerDetail} />}
+      {result.seominHouseDetail && <SeominHouseDetailCard detail={result.seominHouseDetail} />}
     </>
   );
 }
