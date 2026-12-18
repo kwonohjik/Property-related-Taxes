@@ -8,6 +8,7 @@ export const runtime = "nodejs"; // fs·zlib — 형제 라우트 building-stand
 
 import { NextRequest, NextResponse } from "next/server";
 import { expandSigunguAliases } from "@/lib/geo/sigungu-code-alias";
+import { legacyPnuCandidates } from "@/lib/address/legacy-pnu";
 import { loadManifest, loadPartition } from "@/lib/stdprice/load-partition";
 import {
   BUILDING_KIND_LABEL,
@@ -93,11 +94,16 @@ export async function GET(
   //    (manifest 만 고치면 partition_missing 으로 바뀔 뿐 조회는 여전히 실패한다).
   //    형제 모듈 `regulated-areas`·`population-decline-areas` 가 쓰는 것과 같은 헬퍼다.
   const sigunguCandidates = expandSigunguAliases(bjdCode);
-  const candidates = sigunguCandidates.length > 0 ? sigunguCandidates : [sigungu];
+  const aliasCandidates = sigunguCandidates.length > 0 ? sigunguCandidates : [sigungu];
+  // 2024년 이후 개편(인천 제물포·영종·검단구 · 화성·부천 일반구 · 전북 · 전남광주)은 별칭 표보다 넓고,
+  // 인천·화성·부천은 **읍면동 코드까지 재부여**돼 「뒤 5자리 보존」이 성립하지 않는다 — 행안부 자료로 만든
+  // 법정동 대응표의 옛 법정동을 더한다(계획서 docs/02-design/features/pnu-legacy-code-price-lookup.plan.md §5.3).
+  const legacyBjds = legacyPnuCandidates(pnu).map((c) => c.pnu.slice(0, 10));
+  const candidates = [...new Set([...aliasCandidates, ...legacyBjds.map((b) => b.slice(0, 5))])];
   const matchSigungu = (n: { sigungus: readonly string[] } | undefined): string | undefined =>
     n ? candidates.find((c) => n.sigungus.includes(c)) : undefined;
-  /** 법정동 10자리 후보 — 시군구 5자리만 치환하고 읍면동 5자리는 보존한다 */
-  const bjdCandidates = candidates.map((c) => c + bjdCode.slice(5));
+  /** 법정동 10자리 후보 — 별칭은 시군구 5자리만 치환하고 읍면동 5자리 보존 · 대응표는 옛 법정동 그대로 */
+  const bjdCandidates = [...new Set([...aliasCandidates.map((c) => c + bjdCode.slice(5)), ...legacyBjds])];
   const specialLot = pnuSpecialLotCode(pnu);
   const bonbun = Number.parseInt(pnu.slice(11, 15), 10);
   const bubun = Number.parseInt(pnu.slice(15, 19), 10);
@@ -166,9 +172,8 @@ export async function GET(
 
     // strict-match-or-null — 4요소 전부 일치하는 행만. 부분 일치·임의 fallback 금지(불변식 1)
     const matched = partition.filter(
-      // 필지 단위 조인도 **시군구 5자리만** 별칭 정규화한다. 읍면동 뒤 5자리는 그대로 비교하므로
-      // 과잉 매칭이 생기지 않는다(개편 시 읍면동 코드까지 재부여됐는지는 원본 미확보로 미확인 —
-      // 그 경우 이 조인은 여전히 실패하고 dateStatus 가 unit_not_found 로 남는다).
+      // 필지 단위 조인은 법정동 10자리 후보(`bjdCandidates`)와 정확히 비교한다 — 별칭은 읍면동 5자리 보존,
+      // 읍면동까지 재부여된 개편(인천·화성·부천)은 행안부 자료 대응표의 옛 법정동이라 과잉 매칭이 없다.
       (u) =>
         bjdCandidates.includes(u.b) && u.s === specialLot && u.bn === bonbun && u.jn === bubun,
     );

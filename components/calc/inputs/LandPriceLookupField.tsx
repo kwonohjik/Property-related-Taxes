@@ -30,6 +30,8 @@ import { multiplyByArea } from "@/lib/tax-engine/area-utils";
 import { isNoticeAfterReference } from "@/lib/hooks/useStandardPriceLookup";
 import { currentYearNoticeDate } from "@/lib/hooks/useStandardPriceLookup";
 import type { LandPriceFill } from "@/lib/utils/land-price-year";
+import { legacyLdCodeNmOf } from "@/lib/address/legacy-pnu-note";
+import { legacyLookupNote } from "@/lib/address/legacy-pnu-note";
 
 /** 마지막 조회 결과 — 칸 아래 「YYYY년분 · 공시일」 표시·경고용(리뷰 G-1) */
 interface LookupInfo {
@@ -50,6 +52,8 @@ interface LookupInfo {
   upgraded: boolean;
   /** 자동 모드 당해분 확인 조회의 응답(연도·공시일 YYYYMMDD) — 채우지 않았어도 남긴다 */
   probe?: { year: string; announcedDate: string };
+  /** 행정구역 개편 전 PNU로 조회됐으면 그 법정동명 */
+  legacyLdCodeNm?: string;
 }
 
 /** "YYYY-MM-DD" | "YYYYMMDD" → "YYYYMMDD" */
@@ -214,6 +218,7 @@ export function LandPriceLookupField({
           manual: isManual,
           upgraded,
           probe,
+          legacyLdCodeNm: legacyLdCodeNmOf(hit),
         });
         setLookupError(null);
       } else {
@@ -352,6 +357,7 @@ export function LandPriceLookupField({
           <p className="mt-1 text-xs text-muted-foreground" data-testid="land-price-lookup-info">
             {info.year}년분{infoNotice.length === 8 ? ` · 공시일 ${dotDate(infoNotice)}` : ""}
             {info.upgraded && " — 기준일 현재 당해분이 공시되어 있어 당해분을 채웠습니다."}
+            {info.legacyLdCodeNm && ` — ${legacyLookupNote(info.legacyLdCodeNm)}`}
           </p>
         )}
         {lookupWarnings.length > 0 && (

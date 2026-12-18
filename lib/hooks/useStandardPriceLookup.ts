@@ -8,6 +8,8 @@
  */
 
 import { useCallback, useRef, useState } from "react";
+import { legacyLdCodeNmOf } from "@/lib/address/legacy-pnu-note";
+import { legacyLookupNote } from "@/lib/address/legacy-pnu-note";
 
 export interface LookupMsg {
   text: string;
@@ -181,9 +183,11 @@ export function useStandardPriceLookup(defaultPropertyType = "housing") {
           typeof data.area === "number" && data.area > 0 ? data.area : null;
         lastYearRef.current = filledYear;
         if (upgraded) setYear(filledYear);
+        const legacyName = legacyLdCodeNmOf(data);
         setMsg({
           text: `${data.message ?? "조회 성공"}: ${price.toLocaleString("ko-KR")}` +
-            (upgraded ? " — 기준일 현재 당해분이 공시되어 있어 당해분을 채웠습니다." : ""),
+            (upgraded ? " — 기준일 현재 당해분이 공시되어 있어 당해분을 채웠습니다." : "") +
+            (legacyName ? ` — ${legacyLookupNote(legacyName)}` : ""),
           kind: "ok",
         });
         return price;
