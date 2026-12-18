@@ -106,6 +106,16 @@ describe("PW-2 상속 PDF — 비과세 항목 경고", () => {
     expect(t).toContain("비과세 — 족보·제구 (族譜·祭具)");
     expect(t).toContain(`※ ${W}`);
   });
+
+  it("§16 공익법인 출연(과세가액 불산입)은 「과세가액 불산입 — 항목명」 — 화면 카드와 같은 분류", () => {
+    const r2 = runInh(items, { exemptions: [{ ruleId: "inh_public_interest", claimedAmount: 100_000_000 }] } as Partial<InheritanceTaxInput>);
+    const ir = r2.exemptionDetail!.itemResults[0];
+    expect(ir.treatment).toBe("not_included");
+    expect(ir.warnings.length).toBeGreaterThan(0);
+    const titles = inheritancePdfCardWarningGroups(r2, items).map((g) => g.title);
+    expect(titles).toContain(`과세가액 불산입 — ${ir.ruleName}`);
+    expect(titles.some((t) => t.startsWith("비과세 — "))).toBe(false);
+  });
 });
 
 const giftInput = (items: EstateItem[]): GiftTaxInput => ({

@@ -15,8 +15,9 @@ import { describe, expect, it } from "vitest";
 import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
 import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
 import {
-  APPRAISAL_FEE_NOT_APPRAISED_NOTICE,
-  APPRAISAL_FEE_PROOF_NOTICE,
+  appraisalFeeNotAppraisedNotice,
+  appraisalFeeProofNotice,
+  SPECIAL_STREAM_APPRAISAL_FEE_UNCONFIRMED_NOTICE,
 } from "@/lib/tax-engine/deductions/appraisal-fee-deduction";
 import { inheritanceResidualWarnings } from "@/lib/calc/inheritance-result-warnings";
 import { giftResultWarnings } from "@/lib/calc/gift-result-warnings";
@@ -41,23 +42,26 @@ const inh = (items: EstateItem[], fee: AppraisalFeeInput) =>
     creditInput: { isFiledOnTime: true },
     appraisalFee: fee,
   } as InheritanceTaxInput);
-const LAND_APPR = { id: "l", category: "real_estate_land", name: "토지", valuationMethod: "appraisal", appraisalValue: 2_000_000_000 } as EstateItem;
+const LAND_APPR = { id: "l", category: "real_estate_land", name: "토지", valuationMethod: "appraisal", appraisedValue: 2_000_000_000 } as EstateItem;
 const LAND_MV = { id: "l", category: "real_estate_land", name: "토지", marketValue: 2_000_000_000 } as EstateItem;
+
+const INH_NOT = appraisalFeeNotAppraisedNotice("inheritance");
+const INH_PROOF = appraisalFeeProofNotice("inheritance");
 
 describe("AF 상속", () => {
   it("AF-1 감정가 토지 · 1호 300만 → 공제 300만 · ④ 안내가 「주의 사항」에 남는다", () => {
     const r = inh([LAND_APPR], { realEstateAppraisalFee: 3_000_000 });
     expect(r.appraisalFeeDeduction).toBe(3_000_000);
-    expect(count(r.warnings, APPRAISAL_FEE_PROOF_NOTICE)).toBe(1);
-    expect(inheritanceResidualWarnings(r)).toContain(APPRAISAL_FEE_PROOF_NOTICE);
-    expect(r.warnings).not.toContain(APPRAISAL_FEE_NOT_APPRAISED_NOTICE);
+    expect(count(r.warnings, INH_PROOF)).toBe(1);
+    expect(inheritanceResidualWarnings(r)).toContain(INH_PROOF);
+    expect(r.warnings).not.toContain(INH_NOT);
   });
 
   it("AF-2 감정가 자산 없음 · 1호만 → ② 안내만", () => {
     const r = inh([LAND_MV], { realEstateAppraisalFee: 3_000_000 });
     expect(r.appraisalFeeDeduction ?? 0).toBe(0);
-    expect(inheritanceResidualWarnings(r)).toContain(APPRAISAL_FEE_NOT_APPRAISED_NOTICE);
-    expect(r.warnings).not.toContain(APPRAISAL_FEE_PROOF_NOTICE);
+    expect(inheritanceResidualWarnings(r)).toContain(INH_NOT);
+    expect(r.warnings).not.toContain(INH_PROOF);
   });
 });
 
@@ -72,7 +76,10 @@ const gift = (items: unknown[], fee?: AppraisalFeeInput, extra: Partial<GiftTaxI
   } as unknown as GiftTaxInput);
 const ORD = { id: "n", category: "other", name: "일반", marketValue: 800_000_000 };
 const NOM = { id: "t", category: "other", name: "명의신탁", marketValue: 300_000_000, isAggregationExcludedGift: true, aggregationExcludedClass: "nominee_trust" };
-const NOM_APPR = { ...NOM, valuationMethod: "appraisal", appraisalValue: 300_000_000 };
+const NOM_APPR = { ...NOM, valuationMethod: "appraisal", appraisedValue: 300_000_000 };
+
+const GIFT_NOT = appraisalFeeNotAppraisedNotice("gift");
+const GIFT_PROOF = appraisalFeeProofNotice("gift");
 
 describe("AF 증여 — 두 스트림을 합쳐 한 번", () => {
   it("AF-3 일반(감정가 아님) + 명의신탁(감정가) · 1호 300만 → ② 없음 · ④ 한 번", () => {
@@ -80,26 +87,26 @@ describe("AF 증여 — 두 스트림을 합쳐 한 번", () => {
     // 합산배제 스트림이 1호를 실제로 공제한다(픽스처 확인)
     const excl = (r.aggregationExcludedDetail?.breakdown ?? []).filter((b) => b.label.includes("감정평가")).map((b) => b.amount);
     expect(excl).toEqual([-3_000_000]);
-    expect(r.warnings).not.toContain(APPRAISAL_FEE_NOT_APPRAISED_NOTICE);
-    expect(count(r.warnings, APPRAISAL_FEE_PROOF_NOTICE)).toBe(1);
+    expect(r.warnings).not.toContain(GIFT_NOT);
+    expect(count(r.warnings, GIFT_PROOF)).toBe(1);
   });
 
   it("AF-4 명의신탁만 · 2호 800만 → 합산배제 공제분에도 ④ 안내", () => {
     const r = gift([NOM], { unlistedStockAppraisalFee: 8_000_000 });
-    expect(count(r.warnings, APPRAISAL_FEE_PROOF_NOTICE)).toBe(1);
-    expect(giftResultWarnings(r)).toContain(APPRAISAL_FEE_PROOF_NOTICE);
+    expect(count(r.warnings, GIFT_PROOF)).toBe(1);
+    expect(giftResultWarnings(r)).toContain(GIFT_PROOF);
   });
 
   it("AF-5 1호만 · 감정가 자산 없음 → ② 한 번 · ④ 없음", () => {
     const r = gift([ORD, NOM], { realEstateAppraisalFee: 3_000_000 });
-    expect(count(r.warnings, APPRAISAL_FEE_NOT_APPRAISED_NOTICE)).toBe(1);
-    expect(r.warnings).not.toContain(APPRAISAL_FEE_PROOF_NOTICE);
+    expect(count(r.warnings, GIFT_NOT)).toBe(1);
+    expect(r.warnings).not.toContain(GIFT_PROOF);
   });
 
   it("AF-6 수수료 없음 → 안내 없음", () => {
     const r = gift([ORD, NOM]);
-    expect(r.warnings).not.toContain(APPRAISAL_FEE_NOT_APPRAISED_NOTICE);
-    expect(r.warnings).not.toContain(APPRAISAL_FEE_PROOF_NOTICE);
+    expect(r.warnings).not.toContain(GIFT_NOT);
+    expect(r.warnings).not.toContain(GIFT_PROOF);
   });
 });
 
@@ -134,12 +141,46 @@ describe("2-스트림(조특법 특례) 경로도 같다", () => {
     );
 
   it("TS-1 2호 800만 → ④ 한 번 · 1호만(감정가 없음) → ② 한 번", () => {
-    expect(count(special({ unlistedStockAppraisalFee: 8_000_000 }).warnings, APPRAISAL_FEE_PROOF_NOTICE)).toBe(1);
-    expect(count(special({ realEstateAppraisalFee: 3_000_000 }).warnings, APPRAISAL_FEE_NOT_APPRAISED_NOTICE)).toBe(1);
+    expect(count(special({ unlistedStockAppraisalFee: 8_000_000 }).warnings, GIFT_PROOF)).toBe(1);
+    expect(count(special({ realEstateAppraisalFee: 3_000_000 }).warnings, GIFT_NOT)).toBe(1);
   });
 
   it("TS-2 장애인 신탁 해지 과세 경고", () => {
     const r = special(undefined, [{ ruleId: "gift_disabled_trust", claimedAmount: 100_000_000 }]);
     expect(r.warnings.some((w) => w.startsWith("신탁 해지 시 잔존 원금 즉시 증여세 과세"))).toBe(true);
+  });
+
+  const LAND_APPR_SP = { id: "land", category: "real_estate_land", name: "토지", valuationMethod: "appraisal", appraisedValue: 1_000_000_000, isSpecialTreatmentAsset: true };
+  const startup = (doneeAge: number) =>
+    gift([LAND_APPR_SP], { realEstateAppraisalFee: 3_000_000 }, {
+      creditInput: { isFiledOnTime: true, specialTreatment: "startup", specialTreatmentDoneeAge: doneeAge, specialTreatmentDonorAge: 65 },
+    } as Partial<GiftTaxInput>);
+
+  it("TS-3 특례 미적격(수증자 15세) → 감정가 토지가 일반 과세되므로 1호 공제 · 특례 없이 계산한 것과 같다", () => {
+    const plain = gift([{ ...LAND_APPR_SP, isSpecialTreatmentAsset: undefined }], { realEstateAppraisalFee: 3_000_000 });
+    expect(plain.appraisalFeeDeduction).toBe(3_000_000);
+    const r = startup(15);
+    expect(r.appraisalFeeDeduction).toBe(3_000_000);
+    // 손계산: (10억 − 5천만 − 300만) = 9.47억 × 30% − 6천만 = 224,100,000 − 3% 6,723,000 = 217,377,000
+    expect(plain.finalTax).toBe(217_377_000);
+    expect(r.finalTax).toBe(217_377_000);
+    expect(r.warnings).not.toContain(GIFT_NOT);
+    expect(count(r.warnings, GIFT_PROOF)).toBe(1);
+  });
+
+  it("TS-4 감정가 자산이 적격 특례 스트림에만 → 「감정가 신고 자산 없음」 대신 확인 필요 안내", () => {
+    const r = startup(30);
+    expect(r.specialTreatmentEligible).toBe(true);
+    expect(r.warnings).not.toContain(GIFT_NOT);
+    expect(r.warnings).toContain(SPECIAL_STREAM_APPRAISAL_FEE_UNCONFIRMED_NOTICE);
+  });
+});
+
+describe("근거 표기", () => {
+  it("CT-1 증여 안내는 §46의2 준용으로, 상속 안내는 §20의3으로 인용한다", () => {
+    expect(GIFT_NOT).toContain("상증령 §46의2에 따라 준용하는 상증령 §20의3②");
+    expect(GIFT_PROOF).toContain("상증령 §46의2에 따라 준용하는 상증령 §20의3④");
+    expect(INH_NOT).toContain("(상증령 §20의3②)");
+    expect(INH_PROOF).not.toContain("§46의2");
   });
 });

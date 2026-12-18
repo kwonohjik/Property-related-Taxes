@@ -42,13 +42,13 @@ export function inheritanceResidualWarnings(result: InheritanceTaxResult): strin
 
 /** PDF 「주의 사항」 아래 묶음 — 화면에서는 다른 카드가 그리지만 PDF에는 그 카드가 없는 경고. */
 export interface InheritancePdfWarningGroup {
-  /** 「재산 평가 — 토지」·「비과세 — 금양임야」 */
+  /** 「재산 평가 — 토지」·「비과세 — 금양임야」·「과세가액 불산입 — 공익법인 출연 재산」 */
   title: string;
   warnings: string[];
 }
 
 /**
- * 화면 「재산 평가 내역」(valuationResults[].warnings)과 비과세 카드(exemptionDetail.itemResults[].warnings)가 그리는 경고를
+ * 화면 「재산 평가 내역」(valuationResults[].warnings)과 비과세·과세가액 불산입 카드(exemptionDetail.itemResults[].warnings)가 그리는 경고를
  * 자산·항목별로 묶는다. 순서는 결과 배열 순서, 같은 묶음 안의 같은 문구는 한 번만, 경고 없는 자산·항목은 뺀다.
  */
 export function inheritancePdfCardWarningGroups(
@@ -63,7 +63,9 @@ export function inheritancePdfCardWarningGroups(
   }
   for (const ir of result.exemptionDetail?.itemResults ?? []) {
     const ws = [...new Set(ir.warnings ?? [])];
-    if (ws.length > 0) groups.push({ title: `비과세 — ${ir.ruleName}`, warnings: ws });
+    // 화면 비과세 카드와 같은 분류 — §16·§17 과세가액 불산입(treatment "not_included")은 §12 비과세와 따로 부른다.
+    const kind = ir.treatment === "not_included" ? "과세가액 불산입" : "비과세";
+    if (ws.length > 0) groups.push({ title: `${kind} — ${ir.ruleName}`, warnings: ws });
   }
   return groups;
 }
