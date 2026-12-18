@@ -359,11 +359,13 @@ export function splitAggregationExcludedTaxes(
   input: GiftTaxInput,
   brackets: TaxBracket[],
   mainStreamHasAppraisal: boolean,
+  /** 합산배제 스트림 본 계산과 같은 2·3호 수수료 배분(calcAggregationExcludedStream의 fee23) */
+  fee23: "all" | number,
 ): GiftStreamTaxes {
   const nomineeItems = aggExclItems.filter((i) => isSeparatelyTaxedNomineeItem(i, input.giftDate));
   if (nomineeItems.length === 0) return { aggregation_excluded: aggExcl.finalTax };
   if (nomineeItems.length === aggExclItems.length) return { nominee_trust: aggExcl.finalTax };
-  const standalone = calcAggregationExcludedStream(nomineeItems, input, brackets, mainStreamHasAppraisal).finalTax;
+  const standalone = calcAggregationExcludedStream(nomineeItems, input, brackets, mainStreamHasAppraisal, fee23).finalTax;
   const nominee = Math.min(standalone, aggExcl.finalTax);
   return { aggregation_excluded: aggExcl.finalTax - nominee, nominee_trust: nominee };
 }

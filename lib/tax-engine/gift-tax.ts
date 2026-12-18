@@ -29,7 +29,8 @@ import { calcGiftDeductions } from "./deductions/gift-deductions";
 import { appliedPriorMarriageBirth } from "./deductions/gift-deductions";
 import { priorUndeductedAmount } from "./deductions/gift-prior-undeducted";
 import { computePriorMarriageBirthReapply } from "./deductions/gift-prior-marriage-birth";
-import { calcAppraisalFeeDeduction } from "./deductions/appraisal-fee-deduction";
+import { appraisalFee23GoesToMainStream } from "./deductions/appraisal-fee-deduction";
+import { mainStreamAppraisalFee } from "./deductions/appraisal-fee-deduction";
 import {
   assessGiftPenaltyAndSplit,
   giftPenaltyResultFields,
@@ -232,10 +233,20 @@ export function calcGiftTax(
   const hasAppraisalValuation = ordinaryGiftItems.some(
     (i) => (i.valuationMethod ?? resolveValuationMethod(i)) === "appraisal",
   );
-  const appraisalFee = calcAppraisalFeeDeduction(input.appraisalFee, {
-    hasAppraisalValuation,
-    taxType: "gift",
-  });
+  // 2·3호 수수료는 한 번만 공제 — 일반 스트림에 재산이 있으면 일반이 맡고, 일반 과세가액이 흡수하지 못한 몫은
+  //   합산배제 스트림으로 넘긴다(appraisalFee23GoesToMainStream · mainStreamAppraisalFee).
+  const fee23ToMain = appraisalFee23GoesToMainStream(ordinaryGiftItems.length, aggExclItems.length);
+  const { result: appraisalFee, carry23 } = mainStreamAppraisalFee(
+    input.appraisalFee,
+    { hasAppraisalValuation, taxType: "gift" },
+    {
+      fee23ToMain,
+      excludedStreamExists: aggExclItems.length > 0,
+      capacity: aggregatedGiftValue - totalDeduction,
+      taxBaseMinimum: giftTaxBaseMinimum(input.giftDate),
+    },
+  );
+  const excludedFee23: "all" | number = fee23ToMain ? carry23 : "all";
   const rawTaxBase = Math.max(
     0,
     aggregatedGiftValue - totalDeduction - appraisalFee.total,
@@ -419,7 +430,7 @@ export function calcGiftTax(
   const aggExcl =
     aggExclItems.length > 0
       ? // M-2: 일반 스트림이 이미 폼전역 감정평가수수료를 차감(appraisalFee.total>0)했으면 재차감 방지
-        calcAggregationExcludedStream(aggExclItems, input, brackets, hasAppraisalValuation)
+        calcAggregationExcludedStream(aggExclItems, input, brackets, hasAppraisalValuation, excludedFee23)
       : null;
   if (aggExcl) {
     allBreakdown.push(...aggExcl.breakdown);
@@ -499,7 +510,7 @@ export function calcGiftTax(
   const penaltyTaxes: GiftStreamTaxes = {
     ...(ordinaryGiftItems.length > 0 ? { ordinary: finalTax } : {}),
     ...(aggExcl
-      ? splitAggregationExcludedTaxes(aggExclItems, aggExcl, input, brackets, hasAppraisalValuation)
+      ? splitAggregationExcludedTaxes(aggExclItems, aggExcl, input, brackets, hasAppraisalValuation, excludedFee23)
       : {}),
   };
   const penalty = assessGiftPenaltyAndSplit({

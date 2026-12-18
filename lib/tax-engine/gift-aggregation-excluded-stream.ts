@@ -19,6 +19,7 @@ import {
   COLLATERAL_DEBT_NOTICE,
 } from "./property-valuation";
 import { calcAppraisalFeeDeduction } from "./deductions/appraisal-fee-deduction";
+import { withoutAppraisalFee23 } from "./deductions/appraisal-fee-deduction";
 import {
   calcInheritanceGiftTax,
   calcGiftGenerationSkipSurchargeWithLimit,
@@ -88,6 +89,11 @@ export function calcAggregationExcludedStream(
   input: GiftTaxInput,
   brackets: TaxBracket[],
   mainStreamHasAppraisal: boolean = false,
+  /**
+   * 2·3호 수수료 배분 — `"all"`: 이 스트림이 2·3호를 맡는다(일반 스트림에 재산 없음).
+   * 숫자: 일반 스트림이 맡고 흡수하지 못해 넘긴 금액(`mainStreamAppraisalFee`의 carry23, 한도 적용 후)만 뺀다.
+   */
+  fee23: "all" | number = 0,
 ): AggregationExcludedStreamResult {
   const breakdown: CalculationStep[] = [];
   const warnings: string[] = [];
@@ -104,15 +110,19 @@ export function calcAggregationExcludedStream(
     lawRef: GIFT_LAW.TAXABLE_VALUE,
   });
 
-  // §55① 감정평가수수료 — 폼전역 수수료는 단일 pool. 일반 스트림이 이미 차감했으면(M-2) 재차감 금지.
+  // §55① 감정평가수수료 — 폼전역 수수료는 단일 pool. 1호는 일반 스트림이 감정가 자산으로 이미 차감했으면(M-2),
+  //   2·3호는 일반 스트림이 맡았으면 넘겨받은 금액(fee23)만 뺀다 — 재차감 금지.
   const hasAppraisal = items.some(
     (i) => (i.valuationMethod ?? resolveValuationMethod(i)) === "appraisal",
   );
-  const appraisalFeeResult = calcAppraisalFeeDeduction(input.appraisalFee, {
-    hasAppraisalValuation: hasAppraisal && !mainStreamHasAppraisal,
-    taxType: "gift",
-  });
-  const appraisalFee = appraisalFeeResult.total;
+  const appraisalFeeResult = calcAppraisalFeeDeduction(
+    fee23 === "all" ? input.appraisalFee : withoutAppraisalFee23(input.appraisalFee),
+    {
+      hasAppraisalValuation: hasAppraisal && !mainStreamHasAppraisal,
+      taxType: "gift",
+    },
+  );
+  const appraisalFee = appraisalFeeResult.total + (fee23 === "all" ? 0 : fee23);
   if (appraisalFee > 0) {
     breakdown.push({
       label: "감정평가수수료 공제",

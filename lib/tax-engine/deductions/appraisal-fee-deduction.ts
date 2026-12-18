@@ -25,6 +25,65 @@ export const APPRAISAL_FEE_LIMITS = {
 } as const;
 
 /**
+ * 증여 2-스트림(일반 + 합산배제)에서 2·3호 수수료를 한 번만 공제하기 위한 배분.
+ *
+ * 수수료 입력은 폼 전역 1건이다. 1호는 감정가액 자산이 있는 스트림만 공제한다(§20의3② — M-2 가드).
+ * 2·3호는 그런 요건이 없어 두 스트림이 각각 전액을 빼고 있었다(2026-12-18 실측: 2호 800만이 두 번 차감).
+ * 규칙: 일반 스트림에 증여재산이 있으면 일반 스트림이, 없으면 합산배제 스트림이 2·3호를 공제한다.
+ */
+export function appraisalFee23GoesToMainStream(mainItemCount: number, excludedItemCount: number): boolean {
+  return mainItemCount > 0 || excludedItemCount === 0;
+}
+
+/** 2·3호를 뺀 수수료 입력 — 2·3호를 공제하지 않는 스트림에 넘긴다. */
+export function withoutAppraisalFee23(fee: AppraisalFeeInput | undefined): AppraisalFeeInput | undefined {
+  if (!fee) return fee;
+  return { ...fee, unlistedStockAppraisalFee: undefined, tangibleAppraisalFee: undefined };
+}
+
+/**
+ * 일반 스트림 수수료 — 2·3호를 맡았더라도 일반 스트림 과세표준을 실제로 줄이지 못하는 몫(`carry23`)은
+ * 합산배제 스트림으로 넘긴다. 넘기지 않으면 그 몫이 한 번도 효과를 내지 못한다
+ * (예: 일반 현금 3천만 ≤ 증여재산공제 5천만 + 명의신탁 3억, 2호 800만).
+ *
+ * - 합산배제 스트림이 없으면(`excludedStreamExists` false) 넘기지 않는다 — 받을 곳이 없다(단일 스트림 표시 유지).
+ * - 1호는 일반 스트림 감정가 자산의 수수료라 넘기지 않는다. `room = capacity − 1호`.
+ * - 과세최저한(`taxBaseMinimum`): 과세표준이 그 미만이면 0이 되므로, 2·3호는 `room − 최저한 + 1`(과세표준을
+ *   최저한 바로 아래로 내리는 금액)까지만 일반 스트림이 흡수한다. room이 최저한 미만이면 흡수할 몫이 없다.
+ *
+ * 반환 `result.total`은 일반 스트림이 실제로 뺀 금액(1호 + 흡수한 2·3호)이다.
+ */
+export function mainStreamAppraisalFee(
+  fee: AppraisalFeeInput | undefined,
+  ctx: { hasAppraisalValuation: boolean; taxType: "gift" },
+  opts: { fee23ToMain: boolean; excludedStreamExists: boolean; capacity: number; taxBaseMinimum: number },
+): { result: AppraisalFeeResult; carry23: number } {
+  const full = calcAppraisalFeeDeduction(opts.fee23ToMain ? fee : withoutAppraisalFee23(fee), ctx);
+  if (!opts.fee23ToMain || !opts.excludedStreamExists) return { result: full, carry23: 0 };
+  const fee1 = calcAppraisalFeeDeduction(withoutAppraisalFee23(fee), ctx).total;
+  const fee23 = full.total - fee1;
+  const room = opts.capacity - fee1;
+  const absorbable = room <= 0 ? 0 : opts.taxBaseMinimum > 0 ? Math.max(0, room - opts.taxBaseMinimum + 1) : room;
+  const carry23 = Math.max(0, fee23 - absorbable);
+  if (carry23 <= 0) return { result: full, carry23: 0 };
+  return {
+    result: {
+      ...full,
+      total: full.total - carry23,
+      breakdown: [
+        ...full.breakdown,
+        {
+          label: "2·3호 중 일반 증여 과세표준을 줄이지 못하는 부분 — 합산배제 증여재산에서 공제",
+          amount: -carry23,
+          lawRef: GIFT.APPRAISAL_FEE_ENF,
+        },
+      ],
+    },
+    carry23,
+  };
+}
+
+/**
  * @param fee 감정평가수수료 입력 (미입력 시 0)
  * @param ctx.hasAppraisalValuation §20의3② — 감정가액으로 신고한 자산 존재 여부 (1호 eligibility)
  * @param ctx.taxType lawRef 분기 (상속 §20의3 / 증여 §46의2 준용)
