@@ -14,6 +14,8 @@
  * | DL-18a | 사망 안분(main): 금번 모 1억 + 손실 5천만 → ⑤_prior 262,500,000(종전 225,000,000) · 한도 43,750,000 · 결정 6,250,000(종전 12,500,000) · 기준선 15,000,000 |
  * | DL-18b | 사망 안분 전액 멸실(손실 1억) → ⑤_prior 250,000,000(min 상한) · 한도 40,000,000 · 결정 0(종전 10,000,000) |
  * | DL-18c | 사망 안분 2-스트림 parity(창업자금 5억 추가) → ordinaryStreamTax·⑤_prior가 main과 같음 |
+ * | DL-18c' | 특례 자산 손실 1억(적격) → 일반 스트림 몫만 안분 base: ⑤_prior 262,500,000 · 결정 15,000,000 · 안분 안내 없음 |
+ * | DL-18c'' | 같은 손실 미적격(15세) → 일반 스트림 합류: 과세표준 750,000,000 · ⑤_prior 283,333,333 · 결정 117,000,000 |
  * | DL-19a | R-6 탈락 + 손실 3천만(현행 정답 고정) → ⑤_prior 300,000,000 · 한도 50,625,000 · 결정 3,375,000 · 사망 안내 없음 |
  * | DL-19b | R-6 탈락 + 손실 7천만 → ⑤_prior 280,000,000(min) · 한도 46,000,000 = ⑦ · 결정 0 |
  * | DL-19c | R-6 2-스트림 parity → ordinaryStreamTax 3,375,000 / 0 |
@@ -35,7 +37,7 @@ function input(
   donor: GiftDonorRelation,
   cash: number,
   priors: PriorGift[],
-  opts: { loss?: number; disasterDate?: string; startupFund?: number } = {},
+  opts: { loss?: number; disasterDate?: string; startupFund?: number; fundLoss?: number; doneeAge?: number } = {},
 ): GiftTaxInput {
   const giftItems: GiftTaxInput["giftItems"] = [
     {
@@ -45,7 +47,10 @@ function input(
     },
   ];
   if (opts.startupFund) {
-    giftItems.push({ id: "fund", category: "cash", name: "창업자금", marketValue: opts.startupFund, isSpecialTreatmentAsset: true });
+    giftItems.push({
+      id: "fund", category: "cash", name: "창업자금", marketValue: opts.startupFund, isSpecialTreatmentAsset: true,
+      ...(opts.fundLoss ? { giftDisasterLoss: { lossValue: opts.fundLoss, disasterDate: opts.disasterDate ?? "" } } : {}),
+    });
   }
   return {
     giftDate,
@@ -57,7 +62,7 @@ function input(
     isMinorDonee: false,
     deductionInput: { donorRelation: "lineal_ascendant_adult" },
     creditInput: opts.startupFund
-      ? { isFiledOnTime: false, specialTreatment: "startup", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: 65 }
+      ? { isFiledOnTime: false, specialTreatment: "startup", specialTreatmentDoneeAge: opts.doneeAge ?? 30, specialTreatmentDonorAge: 65 }
       : { isFiledOnTime: false },
   };
 }
@@ -133,6 +138,28 @@ describe("DL-18 증여자 사망 합산제외 안분 경로 × 금번 §54", () 
       expect(two.warnings.includes(GIFT_DISASTER_LOSS_DECEASED_PRIOR_NOTICE), `loss ${loss}`).toBe(loss > 0);
       expect(two.warnings, `loss ${loss}`).toContain(GIFT_DISASTER_LOSS_PRIOR_ROUND_NOTICE);
     }
+  });
+
+  // 2-스트림 호출처는 일반 스트림 몫(ordinaryLossApplied)만 넘겨야 한다 — 특례 자산 손실이 안분 base에 섞이면 ⑤_prior가 움직인다
+  const runFundLoss = (doneeAge: number) =>
+    calcGiftTax(input(CUR, "mother", 100_000_000, [pfD, pm], {
+      disasterDate: DISASTER, startupFund: 500_000_000, fundLoss: 100_000_000, doneeAge,
+    }));
+
+  it("DL-18c' 특례 자산 손실 1억(적격) → 일반 스트림 §54 0: ⑤_prior 262,500,000 · 결정 15,000,000 · 안분 안내 없음", () => {
+    const r = runFundLoss(30);
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(262_500_000);
+    expect(r.ordinaryStreamTax).toBe(15_000_000);
+    expect(r.warnings).not.toContain(GIFT_DISASTER_LOSS_DECEASED_PRIOR_NOTICE);
+  });
+
+  it("DL-18c'' 같은 손실 미적격(수증자 15세) → 일반 스트림으로 넘어감: 과세표준 750,000,000 · ⑤_prior 283,333,333 · 결정 117,000,000", () => {
+    const r = runFundLoss(15);
+    expect(r.taxBase).toBe(750_000_000);
+    // min(3억, (과세표준 7.5억 + §54 1억) × 가산 3억 / (가산 3억 + 금번 순가액 6억)) = 283,333,333
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(283_333_333);
+    expect(r.finalTax).toBe(117_000_000);
+    expect(r.warnings).toContain(GIFT_DISASTER_LOSS_DECEASED_PRIOR_NOTICE);
   });
 });
 
