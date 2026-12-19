@@ -644,8 +644,9 @@ export const acquisitionTaxInputSchema = z.object({
   // 생애최초 소형주택(지특법 §36의3①1호 가~다목) — 전용 60㎡·3억(수도권 6억) 요건과 모순이면 300만원 한도가
   // 조용히 적용됐다. ⑧(`lib/calc/acquisition-tax-validate.ts`)·엔진과 같은 술어(Q-1 (가) 면적 필수).
   // 엔진이 요건을 보는 경우(유상거래 · 2025.1.1. 이후 취득)만 — 엔진과 같은 §20 취득일(`acquisition-tax.ts` timingResult).
+  // 개인만 — 엔진은 법인·비영리의 생애최초를 불성립으로 계산한다(§36의3① 「본인 … 및 배우자」 · ⑧ `isFirstHomeReductionVisible`).
   if (
-    d.propertyType === "housing" && d.isFirstHome === true && d.isSmallHouseFirstHome === true &&
+    d.propertyType === "housing" && d.acquiredBy === "individual" && d.isFirstHome === true && d.isSmallHouseFirstHome === true &&
     isSmallHouseCheckApplicable({
       acquisitionCause: d.acquisitionCause,
       acquisitionDate: determineAcquisitionTiming({

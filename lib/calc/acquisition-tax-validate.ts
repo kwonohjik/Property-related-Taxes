@@ -12,6 +12,7 @@
 
 import type { FormState } from "@/components/calc/acquisition/shared";
 import { isFixedDeductionReductionVisible } from "@/components/calc/acquisition/shared";
+import { isFirstHomeReductionVisible } from "@/components/calc/acquisition/shared";
 import { agriFieldFlags } from "@/lib/calc/acquisition-agri-fields";
 import { seominFieldFlags } from "@/lib/calc/acquisition-seomin-fields";
 import { calamityFlags } from "@/lib/calc/acquisition-veteran-calamity-fields";
@@ -72,11 +73,11 @@ export function validateAcquisitionCrossFields(
   }
 
   // ── step 5 (감면) — 생애최초 소형주택(지특법 §36의3①1호 가~다목) 요건 대조 ──
-  // ⑫(`lib/validators/acquisition-input.ts`)·엔진과 같은 술어. ④가 보내는 조건(주택·생애최초)과 같은 축.
+  // ⑫(`lib/validators/acquisition-input.ts`)·엔진과 같은 술어. ④가 보내는 조건(주택·개인·생애최초)과 같은 축.
   // 엔진이 요건을 보는 경우(유상거래 · 2025.1.1. 이후 취득)만 막는다 — 그 밖은 엔진이 200만원 한도·감면 제외로 계산하고 고지한다.
   // 취득일은 화면 Step5와 같은 값(비면 오늘 — 엔진 규약).
   if (
-    step === 5 && form.propertyType === "housing" && form.isFirstHome && form.isSmallHouseFirstHome &&
+    step === 5 && isFirstHomeReductionVisible(form) && form.isFirstHome && form.isSmallHouseFirstHome &&
     isSmallHouseCheckApplicable({
       acquisitionCause: form.acquisitionCause,
       acquisitionDate: formAcquisitionDate(form) ?? acquisitionTimingToday(),

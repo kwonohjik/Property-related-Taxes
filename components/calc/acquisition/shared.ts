@@ -122,6 +122,15 @@ export function isDeemedAcquisitionCause(cause: string): boolean {
 }
 
 /**
+ * 생애최초(지특법 §36의3) 카드가 화면에 보이는가 — Step5 노출 조건(주택 · 개인)과 같은 술어.
+ * §36의3① 「본인(대한민국 국민으로 한정한다) 및 배우자」 — 개인만. ④(body)·⑧(validate)이 이것을 써서,
+ * 개인으로 켠 뒤 법인·비영리로 바꾼 숨은 값이 body에 실려 법인 중과가 풀리거나 숨은 「소형주택」 칸이 계산을 막지 않게 한다(3중 패턴).
+ */
+export function isFirstHomeReductionVisible(form: Pick<FormState, "propertyType" | "acquiredBy">): boolean {
+  return form.propertyType === "housing" && form.acquiredBy === "individual";
+}
+
+/**
  * 출산·양육(§36의5)·전세사기(§36의4) 칸이 화면에 보이는가 — Step5 노출 조건(주택 · 개인 · 간주취득 아님)과 같은 술어.
  * ④(body)·⑧(validate)이 이것을 써서, 법인·간주취득으로 바꾼 뒤 숨은 토글 값이 계산을 막거나 body에 실리지 않게 한다(3중 패턴).
  */
