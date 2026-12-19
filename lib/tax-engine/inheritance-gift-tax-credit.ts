@@ -640,7 +640,9 @@ export function calcGiftTaxCredits(params: GiftTaxCreditParams): TaxCreditResult
   allBreakdown.push(...foreignResult.breakdown);
   if (foreignTaxCredit < foreignResult.creditAmount) {
     allBreakdown.push({
-      label: "외국납부세액공제 — 기납부세액공제 뒤 남은 산출세액까지만 공제",
+      label: priorPaidCredit > 0
+        ? "외국납부세액공제 — 기납부세액공제 뒤 남은 산출세액까지만 공제"
+        : "외국납부세액공제 — 산출세액까지만 공제",
       amount: foreignTaxCredit,
       lawRef: TAX_CREDIT.GIFT_FOREIGN,
       note: `한도 계산액 ${foreignResult.creditAmount.toLocaleString("ko-KR")}, 남은 산출세액 ${foreignRemainingTax.toLocaleString("ko-KR")}`,

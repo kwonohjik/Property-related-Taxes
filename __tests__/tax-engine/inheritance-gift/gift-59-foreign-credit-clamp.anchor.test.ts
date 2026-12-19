@@ -16,7 +16,7 @@
  * | FX-54-2 | 현금 1억(국외) + 건물 2억(§54 3천만) · 외국세액 3천만 · 분자 1억 → 공제 15,454,545 · 결정 17,989,092 · 손실을 국외 재산에 둬도 같다 |
  * | FX-CLAMP | 한도 계산액이 남은 산출세액을 넘으면 그 세액까지만 — ㊸ = 34,000,000(종전 46,363,636) · 결정 0 불변 · §54 없어도 · 세대생략 · §58 뒤 |
  * | FX-LABEL | 증여 계산의 한도 행은 증여세 용어 — 「상속」이 없다 |
- * | FX-2S·FX-AE | 특례분·합산배제분이 있으면 일반분 한정 안내 1회 · 특례만이면 공제 0 + 안내 · 외국세액 없거나 별도 계산 없으면 안내 없음 |
+ * | FX-2S·FX-AE | 특례분·합산배제분이 있으면 일반분 한정 안내 1회 · 특례만·합산배제만이면 공제 0 + 안내 · 외국세액 없거나 별도 계산 없으면 안내 없음 |
  */
 import { describe, expect, it } from "vitest";
 import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
@@ -77,9 +77,11 @@ describe("FX-CLAMP 외국납부세액공제는 남은 산출세액을 넘지 않
     expect(r.totalTaxCredit).toBe(34_000_000);
     expect(row(r, "㊶")?.amount).toBe(34_000_000);
     expect(r.finalTax).toBe(0);
-    const clampStep = r.breakdown.find((b) => b.label.startsWith("외국납부세액공제 — 기납부세액공제 뒤 남은 산출세액"));
+    // §58 공제가 없으면 「기납부세액공제 뒤」를 붙이지 않는다
+    const clampStep = r.breakdown.find((b) => b.label === "외국납부세액공제 — 산출세액까지만 공제");
     expect(clampStep?.amount).toBe(34_000_000);
     expect(clampStep?.note).toBe("한도 계산액 46,363,636, 남은 산출세액 34,000,000");
+    expect(r.breakdown.some((b) => b.label.includes("기납부세액공제 뒤"))).toBe(false);
   });
 
   it("§54 없이도(§53이 국내 분모만 줄여 비율 1.2) 외국세액 5천만 → 48,000,000이 아니라 40,000,000", () => {
@@ -114,11 +116,13 @@ describe("FX-CLAMP 외국납부세액공제는 남은 산출세액을 넘지 않
     expect(c.foreignTaxCredit).toBe(24_000_000);
     expect(c.filingCredit).toBe(0);
     expect(c.totalCredit).toBe(34_000_000);
+    const clampStep = c.breakdown.find((b) => b.label === "외국납부세액공제 — 기납부세액공제 뒤 남은 산출세액까지만 공제");
+    expect(clampStep?.amount).toBe(24_000_000);
   });
 
   it("한도 안이면 그대로(클램핑 행 없음)", () => {
     const r = gift([bld(300_000_000, loss(30_000_000))], foreign(10_000_000, 220_000_000));
-    expect(r.breakdown.some((b) => b.label.startsWith("외국납부세액공제 — 기납부세액공제 뒤"))).toBe(false);
+    expect(r.breakdown.some((b) => b.label.endsWith("산출세액까지만 공제"))).toBe(false);
   });
 });
 
@@ -169,6 +173,15 @@ describe("FX-2S·FX-AE 특례분·합산배제분이 있으면 일반분 한정 
     expect(count(r.warnings, GIFT_FOREIGN_CREDIT_ORDINARY_ONLY_NOTICE)).toBe(1);
     expect(r.creditDetail.foreignTaxCredit).toBe(10_000_000);
     expect(gift([bld(300_000_000), NOM]).warnings).not.toContain(GIFT_FOREIGN_CREDIT_ORDINARY_ONLY_NOTICE);
+  });
+
+  it("FX-AE-1b 명의신탁만 · 외국세액 → 일반분 세액이 없어 공제 0 · 결정 48,500,000(외국세액 없을 때와 같다) · 안내 1회", () => {
+    const r = gift([NOM], foreign(10_000_000, 100_000_000));
+    expect(r.creditDetail.foreignTaxCredit).toBe(0);
+    expect(row(r, "㊸")?.amount ?? 0).toBe(0);
+    expect(r.finalTax).toBe(48_500_000);
+    expect(gift([NOM]).finalTax).toBe(48_500_000);
+    expect(count(r.warnings, GIFT_FOREIGN_CREDIT_ORDINARY_ONLY_NOTICE)).toBe(1);
   });
 
   it("FX-AE-2 특례 + 합산배제 + 외국세액 → 안내는 한 번만", () => {
