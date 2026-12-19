@@ -68,7 +68,7 @@ export function GiftSelectedBesshiPages({
   const valuationResults = (giftResult.valuationResults ?? []) as PropertyValuationResult[];
 
   // 동시증여 추가 건 결과 배열 (⑦-f 지점) — 결과뷰 PDF 버튼이 resultData에 함께 싣는다(건 0 result + simultaneousResults·Labels).
-  // 이력 resultData(=건 0 result)에는 없다 — 그때는 추가 건 쪽을 싣지 않는다.
+  // 이력 자동 저장도 같은 모양(withGiftSimultaneousResults)이지만, 이 키가 생기기 전 이력·단건에는 없다 — 그때는 추가 건 쪽을 싣지 않는다.
   const simultaneousResults = (r.simultaneousResults as unknown as GiftTaxResult[] | undefined) ?? [];
   const simultaneousLabels = (r.simultaneousResultLabels as unknown as string[] | undefined) ?? [];
 

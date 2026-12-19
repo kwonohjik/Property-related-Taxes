@@ -248,7 +248,7 @@ function CandidateCard({
         </p>
       )}
 
-      {/* 동시증여 이력 — 저장 결과는 주 건뿐이다 */}
+      {/* 동시증여 이력 — 주 건 결과만 옮긴다(추가 건 결과는 옮기지 않음) */}
       {candidate.hasSimultaneousGifts && (
         <p className="text-caption text-amber-700 dark:text-amber-300">
           • 동시증여 추가 건은 옮기지 않습니다 — 직접 입력

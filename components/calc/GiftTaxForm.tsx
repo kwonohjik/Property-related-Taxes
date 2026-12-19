@@ -32,6 +32,7 @@ import type { GiftTaxResult } from "@/lib/tax-engine/types/inheritance-gift.type
 import { normalizeRestoredFormDates } from "@/components/calc/inheritance/normalize-restored-form-dates";
 import { buildGiftTaxInput, buildSimultaneousGiftInputs } from "@/lib/calc/gift-api";
 import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
+import { withGiftSimultaneousResults } from "@/lib/calc/gift-simultaneous-total";
 import { callGiftBurdenedTransferAPI } from "@/lib/calc/gift-burdened-transfer-api";
 import { callGiftStockBurdenedTransferAggregateAPI } from "@/lib/calc/gift-burdened-transfer-api";
 import type { TransferTaxResult } from "@/lib/tax-engine/types/transfer.types";
@@ -88,11 +89,18 @@ export function GiftTaxForm() {
     }
   }, []);
 
+  // 이력 저장 resultData — 건 0 결과 + 동시증여 추가 건(있을 때만 키 추가 · PDF와 같은 모양).
+  // useMemo 필수: 자동 저장 훅은 resultData를 참조로 비교한다 — 인라인 객체면 렌더마다 다시 저장한다.
+  const savedResultData = useMemo(
+    () => (result ? withGiftSimultaneousResults(result, simultaneousResults, simultaneousResultLabels) : null),
+    [result, simultaneousResults, simultaneousResultLabels],
+  );
+
   // 로컬 이력 자동 저장 — 결과 화면 진입 시 1회
   const autoSave = useAutoSaveCalculation({
     taxType: "gift",
     inputData: form as unknown as Record<string, unknown>,
-    resultData: result ? (result as unknown as Record<string, unknown>) : null,
+    resultData: savedResultData,
     taxLawVersion: form.giftDate || new Date().toISOString().split("T")[0],
     clientId: activeClientId,
   });
@@ -315,7 +323,7 @@ export function GiftTaxForm() {
   const handleManualSave = async () =>
     runGiftManualSave({
       form: form as unknown as Record<string, unknown> & { giftDate?: string },
-      result,
+      result: savedResultData,
       clientId: activeClientId ?? null,
     });
 

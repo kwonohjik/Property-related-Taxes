@@ -141,7 +141,7 @@ export interface PriorGiftCandidate {
   propertyName?: string;
   /** 조특법 특례 이력(적격·새 형식)만 — 특례 행·일반 행 분리 정보. 없으면 종전 일반 행 1개 */
   special?: PriorGiftCandidateSpecial;
-  /** inputData.simultaneousGiftForms가 있다 — 저장 결과는 주 건뿐이라 추가 건은 옮기지 않는다(UI 안내용) */
+  /** inputData.simultaneousGiftForms가 있다 — 주 건 결과만 옮기고 추가 건(`resultData.simultaneousResults`)은 옮기지 않는다(UI 안내용) */
   hasSimultaneousGifts?: boolean;
 }
 

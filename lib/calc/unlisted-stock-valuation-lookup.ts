@@ -107,8 +107,8 @@ interface ExtractedStockItem {
   item: EstateItemLite;
   /**
    * resultData(그 이력의 엔진 결과)에 이 항목의 평가액이 있을 수 있는가.
-   * 동시증여 추가 건은 false — 자동 저장 resultData는 건 0 결과만 담는다
-   * (`GiftTaxForm.tsx` useAutoSaveCalculation `resultData: result`, 추가 건 결과는 `simultaneousResults` state).
+   * 동시증여 추가 건은 false — 아래 추출은 resultData 최상위(건 0 결과)만 읽는다
+   * (추가 건 결과는 `resultData.simultaneousResults`에 따로 저장되지만 이 경로는 읽지 않는다 — 추가 건은 옮기지 않는 정책).
    */
   inMainResult: boolean;
   /**
