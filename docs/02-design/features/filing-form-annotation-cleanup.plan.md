@@ -154,4 +154,11 @@
 - `GiftTaxFilingFormTable.tsx`: 토글 버튼·`useState` 삭제. `shared/BesshiRow.tsx`: `showLaw` prop·근거 열(`th`/`td`) 삭제, 머리 행 `colSpan` 3 고정. `FilingForm9CoverSection.tsx`: `showLaw={false}` 인자 삭제(종전에도 꺼짐 고정 — 화면 변화 없음).
 - 행 데이터의 `lawRef`는 엔진 결과 타입에 그대로 둔다(화면에 안 그릴 뿐).
 - anchor: `besshi-filing-annotation-cleanup.anchor.test.tsx`에 「토글·근거 열 없음」 1건 추가.
-- 참고(손대지 않음): `filing-form-9-constants.ts`의 `FF9_LAW_REFS`는 이번 변경 전부터 import하는 곳이 없다.
+- ~~참고(손대지 않음): `filing-form-9-constants.ts`의 `FF9_LAW_REFS`는 이번 변경 전부터 import하는 곳이 없다.~~ **정정(2026-12-19)**: 틀린 서술이었다 — `lib/calc/filing-form-9-data.ts`가 import해 제9호 행 `lawRef`를 채웠다(검색 결과가 `head`에서 잘려 못 봤다). 다만 근거 열 삭제 뒤 그 값을 읽는 곳(화면·PDF·테스트)은 없었다 → §14에서 삭제.
+
+## 14. `FF9_LAW_REFS` 삭제 (2026-12-19)
+
+- 사용자 지시: 「FF9_LAW_REFS 지우고 계획서 정정해서 머지까지 진행해」.
+- 삭제 전 확인(origin/master `f2f6561b2`): 제9호 행 `lawRef`를 읽는 곳 없음 — 화면 `BesshiRow`(근거 열 §13에서 삭제), PDF `InheritanceFilingForm9PdfDocument`·`inheritance-besshi-pages`(미사용), `rowsToBreakdown`(증여 행용·호출처 없음), 테스트(제9호 행 `lawRef` 단언 없음).
+- 변경: `filing-form-9-constants.ts`의 `FF9_LAW_REFS` 삭제 · `filing-form-9-data.ts`의 import·기본값·㉔㊱㊳ 지정 3곳과 그로써 안 쓰이게 된 `amtRow` `opts.lawRef` 삭제.
+- 세액 영향 없음(표시용 문자열). 증여 별지 제10호 행의 `lawRef`(엔진 `gift-tax-filing-form-besshi10.ts`, 테스트가 단언)는 그대로 둔다.
