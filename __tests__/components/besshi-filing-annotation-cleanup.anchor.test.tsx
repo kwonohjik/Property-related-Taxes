@@ -29,6 +29,15 @@ describe("P4 — 별지 서식 칸 주석", () => {
     expect(text).not.toContain("안내 사항"); // 종전 표 안 경고 상자 — 결과 「주의 사항」 카드가 싣는다
   });
 
+  it("🔴 「조문 표시」 토글·근거 열이 없다 (2026-12-19 사용자 요청)", () => {
+    const ref: FilingFormRow[] = [{ ...ROWS[1], lawRef: "상증법 §56" }];
+    const { container } = render(<GiftTaxFilingFormTable rows={ref} />);
+    expect(container.querySelector("button")).toBeNull();
+    expect(container.textContent).not.toContain("조문 표시");
+    expect(container.textContent).not.toContain("근거");
+    expect(container.textContent).not.toContain("상증법 §56");
+  });
+
   it("🔴 note는 「번호 항목 — 주석」 줄로 「신고서 항목 주석」에 실린다", () => {
     const lines = besshiNoteLines(ROWS);
     expect(lines).toEqual(["㉓ 증여재산가산액 — 동일인 10년 합산", "(52) 분납 — 분납은 합계 기준 — 결과 화면 분납 카드 참고"]);

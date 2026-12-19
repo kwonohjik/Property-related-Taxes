@@ -206,8 +206,8 @@ export function FilingForm9CoverSection({
 
           {/* 계산 표 좌/우 (공용 BesshiColumn — ff9- testid 동결) */}
           <div className="grid grid-cols-1 border border-black md:grid-cols-2">
-            <BesshiColumn rows={data.leftRows} showLaw={false} testIdPrefix="ff9-" />
-            <BesshiColumn rows={data.rightRows} showLaw={false} testIdPrefix="ff9-" />
+            <BesshiColumn rows={data.leftRows} testIdPrefix="ff9-" />
+            <BesshiColumn rows={data.rightRows} testIdPrefix="ff9-" />
           </div>
 
           {/* 확인 문구 + 서명란 */}
