@@ -1,0 +1,44 @@
+/**
+ * @vitest-environment jsdom
+ * R4 probe — 「추가 감면·배제 가능성」 패널이 엔진상 성립할 수 없는 제안을 내는가
+ */
+import { describe, it, afterEach } from "vitest";
+import { render, cleanup } from "@testing-library/react";
+import { ReductionPossibilityPanel } from "@/components/calc/results/acquisition/ReductionPossibilityPanel";
+import { calcAcquisitionTax } from "@/lib/tax-engine/acquisition-tax";
+import type { AcquisitionTaxInput } from "@/lib/tax-engine/types/acquisition.types";
+
+afterEach(cleanup);
+const out = (s: string) => process.stdout.write(s + "\n");
+
+function panel(input: Partial<AcquisitionTaxInput>) {
+  const r = calcAcquisitionTax({ acquiredBy: "individual", reportedPrice: 0, ...input } as AcquisitionTaxInput);
+  const { container } = render(<ReductionPossibilityPanel result={r} isIndividual />);
+  return container.textContent ?? "";
+}
+
+describe("R4 possibility panel", () => {
+  it("토지 상속 — 주택 상속 세율특례(§15①2호) 제안이 뜨는가", () => {
+    const t = panel({ propertyType: "land", acquisitionCause: "inheritance", standardValue: 300_000_000, balancePaymentDate: "2025-06-01" });
+    out("LAND-INHERIT: " + (t.includes("상속 1가구 1주택") ? "SHOWN" : "hidden") + " | " + t.slice(0, 200));
+  });
+  it("건물 상속", () => {
+    const t = panel({ propertyType: "building", acquisitionCause: "inheritance", standardValue: 300_000_000, balancePaymentDate: "2025-06-01" });
+    out("BLDG-INHERIT: " + (t.includes("상속 1가구 1주택") ? "SHOWN" : "hidden"));
+  });
+  it("주택 매매 13억 — 생애최초(12억 이하) 제안이 뜨는가", () => {
+    const t = panel({ propertyType: "housing", acquisitionCause: "purchase", reportedPrice: 1_300_000_000, balancePaymentDate: "2025-06-01", houseCountAfter: 1, areaSqm: 84, isMetropolitanRegion: true });
+    out("FIRST-HOME-13억: " + (t.includes("생애최초") ? "SHOWN" : "hidden"));
+  });
+  it("주택 매매 13억 + 생애최초 토글(불성립)", () => {
+    const r = calcAcquisitionTax({ acquiredBy: "individual", propertyType: "housing", acquisitionCause: "purchase", reportedPrice: 1_300_000_000, balancePaymentDate: "2025-06-01", houseCountAfter: 1, areaSqm: 84, isMetropolitanRegion: true, isFirstHome: true } as AcquisitionTaxInput);
+    const { container } = render(<ReductionPossibilityPanel result={r} isIndividual />);
+    out("FIRST-HOME-13억-TOGGLED: " + (container.textContent?.includes("생애최초") ? "SHOWN" : "hidden") + " warnings=" + JSON.stringify(r.warnings.filter((w) => w.includes("생애최초"))));
+  });
+  it("주택 공매·경매 3억 — 생애최초 제안", () => {
+    const t = panel({ propertyType: "housing", acquisitionCause: "auction", reportedPrice: 300_000_000, balancePaymentDate: "2025-06-01", houseCountAfter: 1, areaSqm: 84, isMetropolitanRegion: true });
+    out("FIRST-HOME-AUCTION: " + (t.includes("생애최초") ? "SHOWN" : "hidden"));
+    const r = calcAcquisitionTax({ acquiredBy: "individual", propertyType: "housing", acquisitionCause: "auction", reportedPrice: 300_000_000, balancePaymentDate: "2025-06-01", houseCountAfter: 1, areaSqm: 84, isMetropolitanRegion: true, isFirstHome: true } as AcquisitionTaxInput);
+    out("  engine auction firstHome: " + r.reductionType + " " + r.reductionAmount);
+  });
+});

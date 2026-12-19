@@ -1,0 +1,30 @@
+/** R4 probe — §180 큰 1건에서 선택되지 않은 감면의 상세 카드(isEligible·amount)가 「적용된 감면」처럼 보이는가 */
+import { describe, it } from "vitest";
+import { INITIAL_FORM, run, steps, log, type FormState } from "./r4-probe-helpers";
+
+const base: FormState = {
+  ...INITIAL_FORM, acquiredBy: "individual", propertyType: "housing", acquisitionCause: "purchase",
+  reportedPrice: "300000000", balancePaymentDate: "2025-06-01", areaSqm: "59", houseCountAfter: "1", isMetropolitanRegion: true,
+  isPrivateRentalReduction: true, rentalRegistrationType: "long_general", rentalRegistrationDate: "2025-06-20",
+  rentalUnitKind: "other_multi_unit", rentalFirstFromBuilder: true, minTaxSameOwnerPriorTax: "0",
+};
+
+describe("R4 — 선택되지 않은 감면 카드", () => {
+  for (const [name, extra] of [
+    ["임대만", {}],
+    ["임대 + 생애최초 소형(300만)", { isFirstHome: true, isSmallHouseFirstHome: true }],
+    ["임대 + 서민주택", { isSeominHouseReduction: true, seominHousehold: "one_house", seominResideIntent: true, areaSqm: "39", reportedPrice: "90000000" }],
+  ] as const) {
+    it(name, () => {
+      const f = { ...base, ...extra } as FormState;
+      log(name, "steps", steps(f).filter(Boolean));
+      const r = run(f);
+      if (!("result" in r)) { log("zod", r); return; }
+      const x: any = r.result;
+      log(name, { type: x.reductionType, amt: x.reductionAmount, after: x.totalTaxAfterReduction });
+      log("  rental", x.privateRentalDetail && { el: x.privateRentalDetail.isEligible, amt: x.privateRentalDetail.amount, w: x.privateRentalDetail.warnings });
+      log("  seomin", x.seominHouseDetail && { el: x.seominHouseDetail.isEligible, amt: x.seominHouseDetail.amount, w: x.seominHouseDetail.warnings });
+      log("  warnings", x.warnings.filter((w: string) => /180|큰|중복/.test(w)));
+    });
+  }
+});

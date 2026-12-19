@@ -1,0 +1,58 @@
+import { describe, it, expect } from "vitest";
+import { INITIAL_FORM, run, steps, log, type FormState } from "./r4-probe-helpers";
+
+const base: FormState = {
+  ...INITIAL_FORM,
+  propertyType: "housing",
+  acquisitionCause: "purchase",
+  reportedPrice: "300000000",
+  balancePaymentDate: "2024-06-01",
+  areaSqm: "59",
+  houseCountAfter: "1",
+  isMetropolitanRegion: true,
+  isFirstHome: true,
+};
+
+const pick = (r: any) => ({ rate: r.appliedRate, rateType: r.rateType, sur: r.isSurcharged, corp: r.corpSurchargeDetail?.surchargeType, acq: r.acquisitionTax, total: r.totalTax, red: r.reductionType, redAmt: r.reductionAmount, after: r.totalTaxAfterReduction });
+describe("R4 probe — 생애최초 토글을 켠 뒤 법인으로 전환", () => {
+  it("개인", () => {
+    const r = run({ ...base, acquiredBy: "individual" });
+    if (!("result" in r)) throw new Error(JSON.stringify(r));
+    log("individual", pick(r.result));
+  });
+  it("법인(카드 숨음)", () => {
+    const f = { ...base, acquiredBy: "corporation" as const };
+    const r = run(f);
+    if (!("result" in r)) throw new Error(JSON.stringify(r));
+    log("corp body.isFirstHome", r.body.isFirstHome);
+    const res: any = r.result;
+    log("corp", pick(res));
+    const clean = run({ ...f, isFirstHome: false });
+    if (!("result" in clean)) throw new Error("x");
+    log("corp clean", pick(clean.result));
+  });
+  it("법인 + 소형주택 stale — ⑧ 차단 여부", () => {
+    const f = { ...base, acquiredBy: "corporation" as const, isSmallHouseFirstHome: true, areaSqm: "", balancePaymentDate: "2025-06-01" };
+    log("steps", JSON.stringify(steps(f)));
+    const r = run(f);
+    log("zod", JSON.stringify((r as any).zodError ?? null));
+  });
+});
+
+describe("R4 probe — 취득자 유형별 · 금액대별", () => {
+  it("격자", () => {
+    for (const a of ["corporation", "nonprofit", "government"] as const) for (const price of ["300000000", "900000000", "1100000000"]) {
+      const f = { ...base, acquiredBy: a, reportedPrice: price };
+      const s = run(f), c = run({ ...f, isFirstHome: false });
+      if (!("result" in s) || !("result" in c)) { log(a, price, "zod", (s as any).zodError ?? (c as any).zodError); continue; }
+      log(a, price, "stale", pick(s.result), "| clean", pick(c.result));
+    }
+  });
+});
+
+import { computeAcquisitionSummary } from "@/components/calc/acquisition/AcquisitionSidebar";
+describe("R4 probe — 사이드바 예상 세율(같은 폼)", () => {
+  it("법인 + 숨은 생애최초", () => {
+    log("SIDEBAR corp stale", computeAcquisitionSummary({ ...base, acquiredBy: "corporation" }).estimatedBaseRate);
+  });
+});

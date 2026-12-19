@@ -1,0 +1,75 @@
+/**
+ * R1 probe — 지분 취득 가액 요건 · 출산 연혁 경계 · 법인 생애최초 (엔진 직접 호출)
+ */
+import { describe, it } from "vitest";
+import { calcAcquisitionTax } from "../../../lib/tax-engine/acquisition-tax";
+import type { AcquisitionTaxInput } from "../../../lib/tax-engine/types/acquisition.types";
+
+const calc = (x: Partial<AcquisitionTaxInput>) =>
+  calcAcquisitionTax({
+    propertyType: "housing",
+    acquisitionCause: "purchase",
+    acquiredBy: "individual",
+    reportedPrice: 500_000_000,
+    balancePaymentDate: "2026-03-01",
+    houseCountAfter: 1,
+    isRegulatedArea: false,
+    areaSqm: 100,
+    ...x,
+  } as AcquisitionTaxInput);
+const pick = (r: ReturnType<typeof calc>) => ({
+  acqTax: r.acquisitionTax, rate: r.appliedRate, red: r.reductionType ?? null, amt: r.reductionAmount ?? 0,
+  after: r.totalTaxAfterReduction,
+  notes: r.warnings.filter((w) => /생애최초|출산|소형|공동취득|추징|법인/.test(w)).map((w) => w.slice(0, 140)),
+});
+const log = (k: string, v: unknown) => process.stdout.write(`[R1] ${k}: ${JSON.stringify(v)}\n`);
+
+describe("R1-01 지분 취득 — 12억·소형 3억/6억 요건을 지분 가액으로 판정", () => {
+  it("생애최초: 20억 주택 1/2 지분(지분가 10억)", () => {
+    log("first_home 20억×1/2", pick(calc({ reportedPrice: 1_000_000_000, acquisitionOwnershipShare: 0.5, isFirstHome: true })));
+    log("first_home 20억 단독", pick(calc({ reportedPrice: 2_000_000_000, isFirstHome: true })));
+  });
+  it("생애최초 소형: 비수도권 5억 주택 1/2(지분가 2.5억) 59㎡", () => {
+    log("small 5억×1/2", pick(calc({ reportedPrice: 250_000_000, acquisitionOwnershipShare: 0.5, isFirstHome: true, isSmallHouseFirstHome: true, areaSqm: 59, isMetropolitanRegion: false })));
+    log("small 5억 단독", pick(calc({ reportedPrice: 500_000_000, isFirstHome: true, isSmallHouseFirstHome: true, areaSqm: 59, isMetropolitanRegion: false })));
+  });
+  it("출산·양육: 20억 주택 1/2(지분가 10억)", () => {
+    const b = { isBirthChildcare: true, childBirthDate: "2026-01-10", birthOneHomeHousehold: true };
+    log("birth 20억×1/2", pick(calc({ reportedPrice: 1_000_000_000, acquisitionOwnershipShare: 0.5, ...b })));
+    log("birth 20억 단독", pick(calc({ reportedPrice: 2_000_000_000, ...b })));
+  });
+  it("종전 ①(2022.6.20. 이전): 비수도권 5억 주택 1/2(지분가 2.5억) · 2.8억 주택 1/2(지분가 1.4억)", () => {
+    log("pre19232 5억×1/2", pick(calc({ reportedPrice: 250_000_000, acquisitionOwnershipShare: 0.5, isFirstHome: true, firstHomeIncomeWithin70M: true, balancePaymentDate: "2021-06-01", isMetropolitanRegion: false })));
+    log("pre19232 2.8억×1/2", pick(calc({ reportedPrice: 140_000_000, acquisitionOwnershipShare: 0.5, isFirstHome: true, firstHomeIncomeWithin70M: true, balancePaymentDate: "2021-06-01", isMetropolitanRegion: false })));
+  });
+});
+
+describe("R1-02 출산·양육 신본문 시작일 — 법률 제21309호 시행 2026.1.1.", () => {
+  it("취득 2025-12-31 · 출산 2026-06-01(출산 전 1년 내 취득)", () => {
+    log("acq 2025-12-31 birth 2026-06-01", pick(calc({ balancePaymentDate: "2025-12-31", isBirthChildcare: true, childBirthDate: "2026-06-01", birthOneHomeHousehold: true })));
+    log("acq 2025-12-30 birth 2026-06-01", pick(calc({ balancePaymentDate: "2025-12-30", isBirthChildcare: true, childBirthDate: "2026-06-01", birthOneHomeHousehold: true })));
+  });
+  it("취득 2025-12-31 · 출산 2025-06-01 — 추징 고지 문구", () => {
+    log("acq 2025-12-31 birth 2025-06-01", pick(calc({ balancePaymentDate: "2025-12-31", isBirthChildcare: true, childBirthDate: "2025-06-01", birthOneHomeHousehold: true })));
+  });
+});
+
+describe("R1-03 출산·양육 신본문 — 증여·원시취득 주택", () => {
+  it("증여 5억 2026-03-01", () => {
+    log("birth gift", pick(calc({ acquisitionCause: "gift", isBirthChildcare: true, childBirthDate: "2026-01-10", birthOneHomeHousehold: true, giftorRelation: "other" } as Partial<AcquisitionTaxInput>)));
+  });
+});
+
+describe("R1-04 법인 + 생애최초 (엔진 직접)", () => {
+  it("법인 3억 매매 · 조정 · 주택수 2", () => {
+    log("corp first", pick(calc({ acquiredBy: "corporation", reportedPrice: 300_000_000, isFirstHome: true, isRegulatedArea: true, houseCountAfter: 2 })));
+    log("corp no-first", pick(calc({ acquiredBy: "corporation", reportedPrice: 300_000_000, isRegulatedArea: true, houseCountAfter: 2 })));
+    log("nonprofit first", pick(calc({ acquiredBy: "nonprofit", reportedPrice: 300_000_000, isFirstHome: true })));
+  });
+});
+
+describe("R1-03b 출산·양육 신본문 — 증여 주택(과세표준 입력)", () => {
+  it("증여 5억 2026-03-01 · 출산 2026-01-10", () => {
+    log("birth gift valued", pick(calc({ acquisitionCause: "gift", reportedPrice: undefined, marketValue: 500_000_000, standardValue: 500_000_000, wholeHouseStandardValue: 500_000_000, isBirthChildcare: true, childBirthDate: "2026-01-10", birthOneHomeHousehold: true } as Partial<AcquisitionTaxInput>)));
+  });
+});
