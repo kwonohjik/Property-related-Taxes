@@ -13,6 +13,7 @@
  *
  * ④와 같은 게이트: 수동 항목은 `isManualItemActive` + `parseAmount(...) || undefined`(0은 미입력)로 엔진에 간다(InheritanceTaxForm buildInput).
  * 특례 행(조특법 §30의5⑨·§30의6⑤)은 §24 3호 가액·공제 어느 쪽에도 들어가지 않는다 — 엔진과 같은 술어로 뺀다.
+ * 영리법인 행은 엔진 공제가 0(정제본 과세표준 = 가액)이라 이중 차감이 생기지 않으므로 판정에서 뺀다.
  */
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { GIFT } from "@/lib/tax-engine/legal-codes";
@@ -51,8 +52,10 @@ export function priorGiftDisasterLossDoubleCountWarning(form: PriorGiftDisasterL
   // 직접 입력이 켜져 있으면 행 과세표준의 §54가 빠지므로 모든 행의 §54가 이 칸에 와야 한다
   if (isManualItemActive(form, "priorGiftDeduction") && parseAmount(form.priorGiftDeductionTotal) > 0) return null;
   if (!form.deathDate) return null;
+  // 영리법인 행도 뺀다 — 정제(applyCorporateGiftTaxBase)가 과세표준 = 가액으로 채워 「가액 − 과세표준」 공제가 0이라 §54가 들어 있지 않고,
+  // 화면에 과세표준 칸도 없어 경고 문구의 「과세표준이 입력된 행」에 해당하지 않는다.
   const rows = normalizeInheritancePriorGifts(form.priorGifts).filter(
-    (g) => g.specialTreatmentType === undefined && isWithin13Cutoff(g, form.deathDate),
+    (g) => g.specialTreatmentType === undefined && g.beneficiaryType !== "corporate" && isWithin13Cutoff(g, form.deathDate),
   );
   if (rows.length === 0 || rows.some((g) => g.giftTaxBase === undefined)) return null;
   return PRIOR_GIFT_DISASTER_LOSS_DOUBLE_WARNING;

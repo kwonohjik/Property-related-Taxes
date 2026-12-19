@@ -30,6 +30,7 @@ import { candidateToPriorGifts } from "@/lib/calc/prior-gift-lookup";
 import { filterInheritancePriorGiftCandidates } from "@/lib/calc/prior-gift-lookup";
 import { priorGiftDisasterLossDoubleCountWarning } from "@/lib/calc/prior-gift-disaster-loss-rule";
 import { PRIOR_GIFT_DISASTER_LOSS_DOUBLE_WARNING } from "@/lib/calc/prior-gift-disaster-loss-rule";
+import { normalizeInheritancePriorGifts } from "@/lib/calc/prior-gift-auto-tax";
 import type { CalculationRecord } from "@/lib/storage/types";
 import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
 import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
@@ -79,6 +80,11 @@ const blankRow: PriorGift = {
 const specialRow: PriorGift = {
   giftDate: GIFT_DATE, giftAmount: 3 * EOK, giftTaxPaid: 0, isHeir: true, beneficiaryType: "heir",
   doneeId: "a", specialTreatmentType: "startup",
+} as unknown as PriorGift;
+
+/** 영리법인 수증 행 — 화면에 과세표준 칸이 없다(GiftRowEditor `!isCorporate` 게이트). 정제(applyCorporateGiftTaxBase)가 과세표준 = 가액으로 채운다 */
+const corporateRow: PriorGift = {
+  giftDate: GIFT_DATE, giftAmount: 3 * EOK, giftTaxPaid: 0, isHeir: false, beneficiaryType: "corporate",
 } as unknown as PriorGift;
 
 function limit(rows: PriorGift[], ded: { priorGiftDeductionTotal?: number; disasterLossDeduction?: number } = {}) {
@@ -197,5 +203,13 @@ describe("⑧ 비차단 경고 — 직접 입력 꺼짐 && §54 > 0 && 대상 �
   it("§13 기간 밖 빈 행은 판정에서 뺀다 — 11년 전 빈 행 + 이력 행이면 경고", () => {
     const old = { ...blankRow, giftDate: "2014-01-01" } as PriorGift;
     expect(warn(inhForm([old, ...importedRows(REC)], { disaster: "30,000,000" }))).toBe(PRIOR_GIFT_DISASTER_LOSS_DOUBLE_WARNING);
+  });
+
+  it("영리법인 행은 판정에서 뺀다 — 정제본 과세표준 = 가액이라 §24 3호 공제 0(§54가 들어 있지 않음) · 영리법인 행만이면 경고 없음 · 이력 행과 섞이면 경고", () => {
+    expect(normalizeInheritancePriorGifts([corporateRow]).map((g) => g.giftTaxBase)).toEqual([3 * EOK]);
+    expect(limit(normalizeInheritancePriorGifts([corporateRow]))).toMatchObject({ total: 3 * EOK, pgd: 0 });
+    expect(warn(inhForm([corporateRow], { disaster: "30,000,000" }))).toBeNull();
+    expect(warn(inhForm([corporateRow, ...importedRows(REC)], { disaster: "30,000,000" }))).toBe(PRIOR_GIFT_DISASTER_LOSS_DOUBLE_WARNING);
+    expect(warn(inhForm([corporateRow, blankRow], { disaster: "30,000,000" }))).toBeNull();
   });
 });
