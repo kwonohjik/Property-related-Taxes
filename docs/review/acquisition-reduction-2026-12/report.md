@@ -57,3 +57,8 @@
 3. AR-03·AR-06 — 종전 §74① 경로 질문 재설계(화면 칸 노출 `lib/calc/acquisition-urban-redev-fields.ts:98-105` 함께)
 4. AR-04·AR-05·AR-07 — 상수·기간 헬퍼·§177의2 판정 base(계획서 근거 문장 정정 포함)
 5. AR-08 + Q-1·Q-3·Q-4 고지 + low 묶음
+
+## 6. 결정·진행 기록
+
+- 2026-12-19 사용자 결정: Q-1~Q-5 전부 권고안(§3 「권고」 열 그대로).
+- AR-01 수정: 생애최초 카드 술어 `isFirstHomeReductionVisible`(주택·개인 — Step5 노출 조건과 같음)을 ④ body·⑧ 소형주택 대조에 쓰고, ⑫ 소형주택 대조에 개인 조건을 더하고, 엔진 `calcFirstHomeReduction`에 취득자 가드(개인 아니면 불성립 + 고지 → §13의2 중과 해제도 없음). anchor `__tests__/calc/acquisition-first-home-acquirer-gate.anchor.test.ts`. 브라우저 실측(개인 생애최초·소형주택 ON → 1단계에서 법인 전환 · 전용면적 비움): body에 `isFirstHome` 없음 · 5단계 차단 없음 · 세율 12% · 감면 0 · 납부 40,200,000.

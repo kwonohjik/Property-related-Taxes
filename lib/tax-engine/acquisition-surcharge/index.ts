@@ -658,11 +658,23 @@ function calcFirstHomeReduction(
   input: Pick<SurchargeCheckInput,
     | "isFirstHome" | "propertyType" | "acquisitionCause" | "acquisitionValue" | "acquisitionTax"
     | "acquisitionDate" | "balanceDate" | "isMetropolitanRegion" | "firstHomeIncomeWithin70M" | "isSmallHouseFirstHome"
-    | "isDepopulationAreaFirstHome" | "areaSqm" | "acquisitionOwnershipShare"
+    | "isDepopulationAreaFirstHome" | "areaSqm" | "acquisitionOwnershipShare" | "acquiredBy"
   >,
 ): ExtendedSurchargeDecision["firstHomeReduction"] {
   if (!input.isFirstHome) return undefined;
   if (input.propertyType !== "housing") return undefined;
+
+  // §36의3① 「주택 취득일 현재 본인(대한민국 국민으로 한정한다) 및 배우자 … 가 주택 … 을 소유한 사실이 없는 경우」 — 개인만.
+  // 법인·비영리에 성립시키면 아래 §13의2 중과 해제(「제13조의2의 세율을 적용하지 아니한다」)까지 따라온다.
+  if (input.acquiredBy !== "individual") {
+    return {
+      isEligible: false,
+      reductionAmount: 0,
+      warnings: [
+        `생애최초 감면 미적용 — ${ACQUISITION.FIRST_HOME_REDUCTION}①은 본인(대한민국 국민) 및 배우자가 주택을 소유한 사실이 없는 개인이 취득하는 경우에만 감면합니다.`,
+      ],
+    };
+  }
 
   if (!FIRST_HOME_ONEROUS_CAUSES.includes(input.acquisitionCause)) {
     return {

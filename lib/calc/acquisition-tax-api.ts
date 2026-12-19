@@ -13,6 +13,7 @@ import type { FormState, OwnedHouseInfo as FormOwnedHouseInfo } from "@/componen
 // 간주취득 판별 leaf — ⑤·⑧과 같은 술어를 쓴다(손술어 사본 금지)
 import { isDeemedAcquisitionCause } from "@/components/calc/acquisition/shared";
 import { isFixedDeductionReductionVisible } from "@/components/calc/acquisition/shared";
+import { isFirstHomeReductionVisible } from "@/components/calc/acquisition/shared";
 import { rentalReductionBody } from "@/lib/calc/acquisition-tax-api-rental";
 import { replacementReductionBody } from "@/lib/calc/acquisition-tax-api-replacement";
 import { urbanRedevReductionBody } from "@/lib/calc/acquisition-tax-api-urban-redev";
@@ -497,8 +498,8 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
     if (form.giftorIs1HHHolder) body.giftorIs1HHHolder = true;
   }
 
-  // ─── 생애최초 주택 감면 ───
-  if (isHousing && form.isFirstHome) {
+  // ─── 생애최초 주택 감면 — 카드가 보이는 경우(주택·개인)만(⑤·⑧과 같은 술어) ───
+  if (isFirstHomeReductionVisible(form) && form.isFirstHome) {
     body.isFirstHome = true;
     if (form.isMetropolitan) body.isMetropolitan = true;
     if (form.isSmallHouseFirstHome) body.isSmallHouseFirstHome = true;
