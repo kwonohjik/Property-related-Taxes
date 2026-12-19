@@ -1,0 +1,113 @@
+/**
+ * 축 R2 probe — 실측값을 그대로 기록한다(기대값과 다르면 「실측」 단언이 현재 동작을 고정한다).
+ */
+import { describe, it, expect } from "vitest";
+import { calcAcquisitionTax } from "../../../lib/tax-engine/acquisition-tax";
+import type { AcquisitionTaxInput } from "../../../lib/tax-engine/types/acquisition.types";
+import { RD_OWNER, urbanBuild } from "../../tax-engine/_helpers/urban-redev";
+import { replBuy } from "../../tax-engine/_helpers/replacement";
+import { build, cal } from "../../tax-engine/_helpers/veteran-calamity";
+
+const log = (label: string, v: unknown) => console.log(`[R2] ${label}:`, JSON.stringify(v));
+
+// ── R2-01: 종전 §74① 승계조합원·고시일 뒤 취득 소유자 ──
+describe("R2-01 종전 §74①(ⓑ) — 「해당 사업의 대상이 되는 부동산의 소유자」 ≠ 고시일 현재 소유자", () => {
+  const B = { ...RD_OWNER, urbanRedevMgmtPlanDate: "2022-12-30", minTaxSameOwnerPriorTax: 0 } as const;
+  it("승계조합원(사업시행인가 뒤 승계) — 고시일 지위 「해당 없음」 vs 「소유자」", () => {
+    const x = { ...B, urbanRedevIsSuccessor: true, urbanRedevLiquidationAmount: 50_000_000, urbanRedevSuccessorPriorBase: 350_000_000 };
+    const none = urbanBuild(500_000_000, 59, "2024-06-10", { ...x, urbanRedevOwnerStatus: "none" });
+    const owner = urbanBuild(500_000_000, 59, "2024-06-10", { ...x, urbanRedevOwnerStatus: "owner" });
+    log("successor none", { amt: none.reductionAmount, elig: none.urbanRedevDetail?.isEligible, reasons: none.urbanRedevDetail?.ineligibleReasons });
+    log("successor owner", { amt: owner.reductionAmount, taxable: owner.urbanRedevDetail?.taxablePart, exempt: owner.urbanRedevDetail?.exemptTax });
+    expect(none.reductionAmount).toBe(0); // 실측
+    expect(owner.reductionAmount).toBeGreaterThan(0);
+  });
+  it("원조합원이지만 고시일 뒤·사업시행인가 전 매수(승계 아님) — 「해당 없음」", () => {
+    const none = urbanBuild(500_000_000, 59, "2024-06-10", { ...B, urbanRedevIsSuccessor: false, urbanRedevLiquidationAmount: 100_000_000, urbanRedevOwnerStatus: "none" });
+    log("non-notice-owner none", { amt: none.reductionAmount, reasons: none.urbanRedevDetail?.ineligibleReasons });
+    expect(none.reductionAmount).toBe(0); // 실측
+  });
+  it("ⓐ 2020 전 사업시행인가 · 승계조합원 「해당 없음」", () => {
+    const r = urbanBuild(500_000_000, 90, "2025-06-10", {
+      ...RD_OWNER, urbanRedevPlanApprovalDate: "2019-12-31", urbanRedevOldScopeType: false, urbanRedevIsSuccessor: true,
+      urbanRedevLiquidationAmount: 0, urbanRedevSuccessorPriorBase: 400_000_000, urbanRedevOwnerStatus: "none", minTaxSameOwnerPriorTax: 0,
+    });
+    log("legacy_a successor none", { route: r.urbanRedevDetail?.route, amt: r.reductionAmount, reasons: r.urbanRedevDetail?.ineligibleReasons });
+    expect(r.reductionAmount).toBe(0); // 실측
+  });
+});
+
+// ── R2-02: 기간 만료일 — 기준일이 평년 2.28.이고 만료 연도가 윤년 ──
+describe("R2-02 민법 §157·§160② — 기준일 2.28.(평년) → 만료 2.29.(윤년)", () => {
+  it("§73① 1년: 마지막 보상금 2023-02-28 → 취득 2024-02-29 / 2024-03-01", () => {
+    const x = { replacementStartDate: "2022-06-01", replacementBasisDate: "2023-02-28", replacementContractDate: "2024-01-10" };
+    const d29 = replBuy(500_000_000, 300_000_000, "2024-02-29", x);
+    const m01 = replBuy(500_000_000, 300_000_000, "2024-03-01", x);
+    log("73 1y", { d29: [d29.replacementDetail?.isEligible, d29.reductionAmount, d29.replacementDetail?.ineligibleReasons], m01: [m01.replacementDetail?.isEligible, m01.reductionAmount] });
+    expect(d29.replacementDetail?.isEligible).toBe(false); // 실측 — 기대 true
+    expect(d29.replacementDetail?.ineligibleReasons.join()).toContain("기한(2024-02-28");
+    expect(m01.replacementDetail?.isEligible).toBe(false);
+  });
+  it("§73① 농지 2년(자경농민): 2022-02-28 → 2024-02-29", () => {
+    const r = calcAcquisitionTax({
+      propertyType: "land_farmland", acquisitionCause: "purchase", acquiredBy: "individual", reportedPrice: 100_000_000,
+      balancePaymentDate: "2024-02-29", isRegulatedArea: false, isMetropolitanRegion: false,
+      isReplacementReduction: true, replacementPath: "replacement", replacementStartKind: "project_notice", replacementStartDate: "2021-06-01",
+      replacementCompensationTotal: 60_000_000, replacementCompensationUsed: 0, replacementBasisKind: "last_payment",
+      replacementBasisDate: "2022-02-28", replacementContractDate: "2024-01-10", replacementRegion: "same_sido",
+      replacementAbsentee: "no", replacementIsSelfFarmer: true,
+    } as AcquisitionTaxInput);
+    log("73 2y farm", { elig: r.replacementDetail?.isEligible, reasons: r.replacementDetail?.ineligibleReasons, amt: r.reductionAmount });
+    expect(r.replacementDetail?.isEligible).toBe(false); // 실측 — 기대 true
+  });
+  it("§6④ 3년: 귀농일 2021-02-28 → 취득 2024-02-29", () => {
+    const r = calcAcquisitionTax({
+      propertyType: "land_farmland", acquisitionCause: "purchase", acquiredBy: "individual", reportedPrice: 200_000_000,
+      balancePaymentDate: "2024-02-29", isRegulatedArea: false, farmlandArea: 3000, existingFarmlandArea: 0,
+      farmlandOutsideUrbanArea: true, farmlandLocationDistance: 10, isReturnFarmerReduction: true, returnFarmDate: "2021-02-28",
+      returnFarmerPriorResidence: true, returnFarmerNoFarming1yr: true, returnFarmerRuralResidence: true,
+    } as AcquisitionTaxInput);
+    log("6-4 3y", { elig: r.returnFarmerDetail?.isEligible, amt: r.reductionAmount, reasons: r.returnFarmerDetail?.ineligibleReasons });
+    expect(r.returnFarmerDetail?.isEligible).toBe(false); // 실측 — 기대 true
+  });
+  it("§92① 2년: 멸실일 2022-02-28 → 신축 사용승인 2024-02-29", () => {
+    const r = build(300_000_000, { usageApprovalDate: "2024-02-29", ...cal({ calamityLossDate: "2022-02-28" }) });
+    log("92 2y", { elig: r.calamityDetail?.isEligible, reasons: r.calamityDetail?.ineligibleReasons, amt: r.reductionAmount });
+    expect(r.calamityDetail?.isEligible).toBe(false); // 실측 — 기대 true
+  });
+  it("대조: 기준일 2024-02-29(윤년) → 만료 2025-02-28은 맞다", () => {
+    const x = { replacementStartDate: "2023-06-01", replacementBasisDate: "2024-02-29", replacementContractDate: "2024-12-10" };
+    expect(replBuy(500_000_000, 300_000_000, "2025-02-28", x).replacementDetail?.isEligible).toBe(true);
+    expect(replBuy(500_000_000, 300_000_000, "2025-03-01", x).replacementDetail?.isEligible).toBe(false);
+  });
+});
+
+// ── R2-03: §6④ 면적 한도 안분 — 부동소수 floor 1원 ──
+describe("R2-03 §6④ 경감대상 면적 비율 floor(세액 × 면적 ÷ 면적)", () => {
+  it("농지 4천만(3%) · 취득 10,099.2㎡ · 기존 25,644.72㎡ → 경감대상 4,355.28㎡", () => {
+    const r = calcAcquisitionTax({
+      propertyType: "land_farmland", acquisitionCause: "purchase", acquiredBy: "individual", reportedPrice: 40_000_000,
+      balancePaymentDate: "2026-06-01", isRegulatedArea: false, farmlandArea: 10099.2, existingFarmlandArea: 25644.72,
+      farmlandOutsideUrbanArea: true, farmlandLocationDistance: 10, isReturnFarmerReduction: true, returnFarmDate: "2024-06-01",
+      returnFarmerPriorResidence: true, returnFarmerNoFarming1yr: true, returnFarmerRuralResidence: true,
+    } as AcquisitionTaxInput);
+    // 정확값: 1,200,000 × 435,528 ÷ 1,009,920 = 517,500(정수) → × 50% = 258,750
+    const exact = Number((1_200_000n * 435_528n) / 1_009_920n);
+    log("6-4 area", { tax: r.acquisitionTax, share: r.returnFarmerDetail?.eligibleAreaShare, amt: r.reductionAmount, exactBase: exact });
+    expect(r.acquisitionTax).toBe(1_200_000);
+    expect(exact).toBe(517_500);
+    expect(r.reductionAmount).toBe(258_749); // 실측 — 기대 258,750
+  });
+});
+
+// ── R2-04: 종전 §74①2호 괄호 — 지정지역은 「정비구역 지정 이후」 승계취득자도 초과액 과세 ──
+describe("R2-04 지정지역 정비구역 지정 뒤·사업시행인가 전 승계 — 초과액 과세분 입력 경로 없음", () => {
+  it("ⓑ 승계 여부 「아니오」(사업시행인가 전 승계) · 청산금 5천만 · 승계 당시 과표 3.5억 → 과세분 = 청산금만", () => {
+    const r = urbanBuild(500_000_000, 59, "2024-06-10", {
+      ...RD_OWNER, urbanRedevMgmtPlanDate: "2022-12-30", minTaxSameOwnerPriorTax: 0,
+      urbanRedevIsSuccessor: false, urbanRedevLiquidationAmount: 50_000_000, urbanRedevSuccessorPriorBase: 350_000_000,
+    });
+    log("designated successor", { taxable: r.urbanRedevDetail?.taxablePart, taxableTax: r.urbanRedevDetail?.taxablePartTax, amt: r.reductionAmount });
+    expect(r.urbanRedevDetail?.taxablePart).toBe(50_000_000); // 실측 — 지정지역이면 기대 150,000,000
+  });
+});

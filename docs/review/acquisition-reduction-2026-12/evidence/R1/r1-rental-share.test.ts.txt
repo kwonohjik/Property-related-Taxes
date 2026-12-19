@@ -1,0 +1,18 @@
+/**
+ * R1 probe — §31의3② 3억(수도권 6억) 가액 제외를 지분 가액으로 판정하는가
+ */
+import { describe, it } from "vitest";
+import { rentalBuy } from "../../tax-engine/_helpers/private-rental";
+
+const log = (k: string, v: unknown) => process.stdout.write(`[R1] ${k}: ${JSON.stringify(v)}\n`);
+const pick = (r: ReturnType<typeof rentalBuy>) => ({
+  acqTax: r.acquisitionTax, red: r.reductionType ?? null, amt: r.reductionAmount ?? 0,
+  pr: r.privateRentalDetail ? { ok: r.privateRentalDetail.isEligible, why: r.privateRentalDetail.ineligibleReasons } : null,
+});
+
+describe("R1-05 §31의3② 가액 제외 — 지분 취득", () => {
+  it("비수도권 5억 공동주택 1/2(지분가 2.5억) 55㎡", () => {
+    log("rental 5억×1/2", pick(rentalBuy(250_000_000, "2026-03-01", { acquisitionOwnershipShare: 0.5 })));
+    log("rental 5억 단독", pick(rentalBuy(500_000_000, "2026-03-01")));
+  });
+});

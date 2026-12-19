@@ -1,0 +1,28 @@
+import { describe, it } from "vitest";
+import { INITIAL_FORM } from "@/components/calc/acquisition/shared";
+import { normalizeAcquisitionForm } from "@/components/calc/acquisition/normalize";
+import { log } from "./r4-probe-helpers";
+
+// 모든 칸을 기본값과 다른 값으로 바꾼 저장 폼 → normalize 후 값이 남는가
+function mutate(v: unknown): unknown {
+  if (typeof v === "boolean") return !v;
+  if (typeof v === "string") return v === "" ? "X1" : v + "X";
+  if (typeof v === "number") return v + 1;
+  return v;
+}
+
+describe("R4 probe — normalize 라운드트립(옛 이력 복원)", () => {
+  it("모든 스칼라 칸", () => {
+    const saved: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(INITIAL_FORM)) saved[k] = mutate(v);
+    // JSON 왕복(세션·IndexedDB 저장 모사)
+    const restored = normalizeAcquisitionForm(JSON.parse(JSON.stringify(saved)) as never) as unknown as Record<string, unknown>;
+    const lost: string[] = [];
+    for (const [k, v] of Object.entries(saved)) {
+      if (typeof v === "object") continue;
+      if (JSON.stringify(restored[k]) !== JSON.stringify(v)) lost.push(`${k}: saved=${JSON.stringify(v)} restored=${JSON.stringify(restored[k])}`);
+    }
+    log("LOST", lost.length);
+    for (const l of lost) log("  ", l);
+  });
+});

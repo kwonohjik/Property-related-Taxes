@@ -1,0 +1,54 @@
+/** R4 probe — ④가 실을 수 있는 키가 모두 ⑫ Zod 스키마에 있는가(없으면 strip되어 엔진 미도달) + 값 타입이 Zod를 통과하는가 */
+import { describe, it } from "vitest";
+import { acquisitionTaxInputSchema } from "@/lib/validators/acquisition-input";
+import { INITIAL_FORM, body, log, type FormState } from "./r4-probe-helpers";
+
+const zodKeys = new Set(Object.keys((acquisitionTaxInputSchema as unknown as { _def: { schema?: { shape: object } }; shape?: object }).shape ?? (acquisitionTaxInputSchema as any)._def?.schema?.shape ?? (acquisitionTaxInputSchema as any).innerType?.().shape ?? {}));
+
+const PROPS = ["housing", "land", "land_farmland", "building"];
+const CAUSES = ["purchase", "exchange", "auction", "inheritance", "inheritance_farmland", "gift", "burdened_gift", "donation", "new_construction", "extension"];
+const DATES = ["2012-06-01", "2015-06-01", "2018-06-01", "2021-06-01", "2023-06-01", "2025-06-01", "2026-06-01"];
+
+describe("R4 ④ keys ⊆ ⑫", () => {
+  it("격자", () => {
+    if (zodKeys.size === 0) { log("ZOD SHAPE NOT FOUND", Object.keys(acquisitionTaxInputSchema as object)); return; }
+    const seen = new Set<string>();
+    const rejected: string[] = [];
+    for (const p of PROPS) for (const c of CAUSES) for (const d of DATES) for (const variant of [0, 1, 2]) {
+      const f = {
+        ...INITIAL_FORM, propertyType: p, acquisitionCause: c, acquiredBy: "individual",
+        reportedPrice: "300000000", standardValue: "200000000", marketValue: "300000000", constructionCost: "300000000", encumbrance: "100000000",
+        balancePaymentDate: d, contractDate: d, usageApprovalDate: d, areaSqm: variant === 0 ? "39" : variant === 1 ? "75" : "100",
+        isFirstHome: true, isSmallHouseFirstHome: false, isBirthChildcare: true, childBirthDate: d, birthOneHomeHousehold: true, isJeonseFraudVictim: true,
+        isSelfCultivatedFarmer: true, farmingYears: "3", farmlandArea: "1000", existingFarmlandArea: "0", farmlandLocationDistance: "10",
+        residesInSameOrAdjacentJurisdiction: variant === 0, farmlandOutsideUrbanArea: true, isSuccessorFarmer: true, nonFarmIncomeBelowLimit: true, isFarmlandPromotionArea: true,
+        selfCultivationLandKind: variant === 2 ? "pasture" : "field",
+        isPrivateRentalReduction: true, rentalRegistrationType: "public_support", rentalRegistrationDate: d, rentalRegistrationApplyDate: d, rentalPermitDate: d,
+        rentalUnitKind: p === "building" ? (variant ? "dormitory" : "officetel") : "apartment", rentalFirstFromBuilder: true, rentalLongTerm20Units: true,
+        rentalInHousingTradeReportArea: "no", minTaxSameOwnerPriorTax: "1000",
+        isReplacementReduction: true, replacementPath: variant === 2 ? "repurchase" : "replacement", replacementStartKind: "project_notice", replacementStartDate: "2011-01-01",
+        replacementCompensationTotal: "100", replacementCompensationUsed: "0", replacementBasisKind: "last_payment", replacementBasisDate: d,
+        replacementContractDate: d, replacementIsPresale: true, replacementPresaleDate: d, replacementRegion: variant ? "other" : "same_sido",
+        replacementInDesignatedArea: "no", replacementIsSelfFarmer: true, replacementAbsentee: "no", replacementPriceProven: "no", replacementOldStandardValue: "100",
+        isUrbanRedevReduction: true, urbanRedevProject: variant ? "redevelopment" : "housing_improvement", urbanRedevClause: "owner",
+        urbanRedevPlanApprovalDate: variant === 2 ? "2019-01-01" : "2021-01-01", urbanRedevMgmtPlanDate: variant === 1 ? "2022-01-01" : "2024-01-01",
+        urbanRedevOwnerStatus: "owner", urbanRedevImproveMethod: "method_4", urbanRedevHousehold: "one_house", urbanRedevLiquidationAmount: "100",
+        urbanRedevIsSuccessor: "yes", urbanRedevSuccessorPriorBase: "100", urbanRedevOldScopeType: "yes",
+        isAgriFacilityReduction: true, agriFacilityKind: "warehouse", farmerResidesNearOwnFarmland: true,
+        isReturnFarmerReduction: true, returnFarmDate: "2011-06-01", returnFarmerPriorResidence: true, returnFarmerNoFarming1yr: true, returnFarmerRuralResidence: true,
+        isSeominHouseReduction: true, seominHousehold: variant ? "sell_prior_within_60d" : "one_house", seominPriorSaleDate: d, seominResideIntent: true,
+        isVeteranLoanReduction: true, veteranLoanAmount: "100", veteranLoanReceiptDate: d,
+        isCalamityReduction: true, calamityLossDate: "2011-01-01", calamityOldFloorArea: "10", calamityNewFloorArea: "10", calamityBuildingValue: "10",
+        calamityBereavedRelation: "child", calamityDeathConfirmed: true, isRuralRegion: true,
+      } as unknown as FormState;
+      const b = JSON.parse(JSON.stringify(body(f))) as Record<string, unknown>;
+      for (const k of Object.keys(b)) seen.add(k);
+      const r = acquisitionTaxInputSchema.safeParse(b);
+      if (!r.success) rejected.push(`${p}/${c}/${d}/v${variant}: ${JSON.stringify(r.error.flatten().fieldErrors).slice(0, 200)}`);
+    }
+    const missing = [...seen].filter((k) => !zodKeys.has(k));
+    log("BODY KEYS", seen.size, "MISSING IN ZOD", missing);
+    log("ZOD REJECTED", rejected.length);
+    for (const x of rejected.slice(0, 15)) log("  ", x);
+  });
+});

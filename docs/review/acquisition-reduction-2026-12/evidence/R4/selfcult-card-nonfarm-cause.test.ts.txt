@@ -1,0 +1,20 @@
+/** R4 probe — 자경농지 카드는 원인을 보지 않고 보이는데, 엔진은 원시취득 원인을 항상 불성립 처리 · 사유 문구에 영문 코드 */
+import { describe, it } from "vitest";
+import { INITIAL_FORM, run, steps, log, type FormState } from "./r4-probe-helpers";
+import { agriFieldFlags } from "@/lib/calc/acquisition-agri-fields";
+
+describe("R4 자경농지 카드 × 원시취득 원인", () => {
+  for (const cause of ["reclamation", "new_construction"]) {
+    it(cause, () => {
+      const f: FormState = {
+        ...INITIAL_FORM, acquiredBy: "individual", propertyType: "land_farmland", acquisitionCause: cause,
+        constructionCost: "100000000", usageApprovalDate: "2025-06-01",
+        isSelfCultivatedFarmer: true, farmingYears: "3", farmlandArea: "1000", existingFarmlandArea: "0",
+        residesInSameOrAdjacentJurisdiction: true, farmlandOutsideUrbanArea: true,
+      } as FormState;
+      log(cause, "selfCultCard", agriFieldFlags(f).selfCultCard, "steps", steps(f).filter(Boolean));
+      const r = run(f);
+      if ("result" in r) log("  detail", r.result.selfCultivationReductionDetail);
+    });
+  }
+});

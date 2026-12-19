@@ -1,0 +1,27 @@
+import { INITIAL_FORM, validateStep, type FormState } from "@/components/calc/acquisition/shared";
+import { buildAcquisitionTaxBody } from "@/lib/calc/acquisition-tax-api";
+import { acquisitionTaxInputSchema } from "@/lib/validators/acquisition-input";
+import { calcAcquisitionTax } from "@/lib/tax-engine/acquisition-tax";
+
+export { INITIAL_FORM, validateStep };
+export type { FormState };
+
+export function body(f: FormState) {
+  return buildAcquisitionTaxBody(f);
+}
+
+export function run(f: FormState) {
+  const b = buildAcquisitionTaxBody(f);
+  const p = acquisitionTaxInputSchema.safeParse(JSON.parse(JSON.stringify(b)));
+  if (!p.success) return { zodError: p.error.flatten().fieldErrors, body: b } as const;
+  const r = calcAcquisitionTax(p.data as never);
+  return { result: r, body: b } as const;
+}
+
+export function steps(f: FormState) {
+  return [0, 1, 2, 3, 4, 5].map((s) => validateStep(s, f));
+}
+
+export function log(...a: unknown[]) {
+  process.stdout.write(a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join(" ") + "\n");
+}

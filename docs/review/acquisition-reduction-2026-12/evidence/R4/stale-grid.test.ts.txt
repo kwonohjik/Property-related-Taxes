@@ -1,0 +1,149 @@
+/**
+ * R4 probe — 3중 패턴 격자: 감면 칸을 모두 채운 뒤 취득자·물건·원인을 바꿔 카드가 숨으면
+ * body가 「감면 칸을 모두 초기값으로 되돌린 폼」의 body와 같아야 한다(숨은 값 미전송).
+ * 카드 노출 술어는 Step5.tsx 렌더 조건을 그대로 옮겼다.
+ */
+import { describe, it } from "vitest";
+import { INITIAL_FORM, body, run, steps, log, type FormState } from "./r4-probe-helpers";
+import { isRentalReductionVisible, isReplacementReductionVisible, isUrbanRedevReductionVisible, isDeemedAcquisitionCause } from "@/components/calc/acquisition/shared";
+import { agriFieldFlags } from "@/lib/calc/acquisition-agri-fields";
+import { seominFieldFlags } from "@/lib/calc/acquisition-seomin-fields";
+import { calamityFlags, veteranLoanFlags } from "@/lib/calc/acquisition-veteran-calamity-fields";
+
+const RED_KEYS = [
+  "isFirstHome", "isSmallHouseFirstHome", "isDepopulationAreaFirstHome", "firstHomeIncomeWithin70M", "isMetropolitan",
+  "isBirthChildcare", "childBirthDate", "birthOneHomeHousehold", "isJeonseFraudVictim",
+  "isSelfCultivatedFarmer", "farmingYears", "farmlandArea", "farmlandLocationDistance", "residesInSameOrAdjacentJurisdiction",
+  "isSuccessorFarmer", "nonFarmIncomeBelowLimit", "farmlandOutsideUrbanArea", "selfCultivationLandKind", "existingFarmlandArea", "isFarmlandPromotionArea",
+  "isPrivateRentalReduction", "rentalRegistrationType", "rentalRegistrationDate", "rentalRegistrationApplyDate", "rentalPermitDate", "rentalUnitKind",
+  "rentalFirstFromBuilder", "rentalLongTerm20Units", "rentalInHousingTradeReportArea", "minTaxSameOwnerPriorTax",
+  "isReplacementReduction", "replacementPath", "replacementStartKind", "replacementStartDate", "replacementCompensationTotal", "replacementCompensationUsed",
+  "replacementBasisKind", "replacementBasisDate", "replacementContractDate", "replacementIsPresale", "replacementPresaleDate", "replacementRegion",
+  "replacementInDesignatedArea", "replacementIsSelfFarmer", "replacementAbsentee", "replacementPriceProven", "replacementOldStandardValue",
+  "isUrbanRedevReduction", "urbanRedevProject", "urbanRedevClause", "urbanRedevPlanApprovalDate", "urbanRedevMgmtPlanDate", "urbanRedevOwnerStatus",
+  "urbanRedevImproveMethod", "urbanRedevHousehold", "urbanRedevLiquidationAmount", "urbanRedevIsSuccessor", "urbanRedevSuccessorPriorBase", "urbanRedevOldScopeType",
+  "isAgriFacilityReduction", "agriFacilityKind", "farmerResidesNearOwnFarmland", "isReturnFarmerReduction", "returnFarmDate", "returnFarmerPriorResidence",
+  "returnFarmerNoFarming1yr", "returnFarmerRuralResidence", "isSeominHouseReduction", "seominHousehold", "seominPriorSaleDate", "seominResideIntent",
+  "isVeteranLoanReduction", "veteranLoanAmount", "veteranLoanReceiptDate", "isCalamityReduction", "calamityLossDate", "calamityOldFloorArea",
+  "calamityNewFloorArea", "calamityBuildingValue", "calamityBereavedRelation", "calamityDeathConfirmed",
+  "isRuralRegion",
+] as const;
+
+const ALL_ON: Partial<FormState> = {
+  isFirstHome: true, isSmallHouseFirstHome: true, isDepopulationAreaFirstHome: true, firstHomeIncomeWithin70M: true,
+  isBirthChildcare: true, childBirthDate: "2025-01-01", birthOneHomeHousehold: true, isJeonseFraudVictim: true,
+  isSelfCultivatedFarmer: true, farmingYears: "5", farmlandArea: "1000", farmlandLocationDistance: "10", residesInSameOrAdjacentJurisdiction: true,
+  isSuccessorFarmer: true, nonFarmIncomeBelowLimit: true, farmlandOutsideUrbanArea: true, existingFarmlandArea: "0", isFarmlandPromotionArea: true,
+  isPrivateRentalReduction: true, rentalRegistrationType: "long_general", rentalRegistrationDate: "2025-06-10", rentalRegistrationApplyDate: "2025-06-01",
+  rentalPermitDate: "2025-05-01", rentalUnitKind: "apartment", rentalFirstFromBuilder: true, rentalLongTerm20Units: true,
+  rentalInHousingTradeReportArea: "no", minTaxSameOwnerPriorTax: "0",
+  isReplacementReduction: true, replacementPath: "replacement", replacementStartKind: "project_notice", replacementStartDate: "2024-01-01",
+  replacementCompensationTotal: "100000000", replacementCompensationUsed: "0", replacementBasisKind: "last_payment", replacementBasisDate: "2025-01-01",
+  replacementContractDate: "2025-03-01", replacementIsPresale: false, replacementRegion: "same_sido", replacementAbsentee: "no",
+  isUrbanRedevReduction: true, urbanRedevProject: "redevelopment", urbanRedevClause: "owner", urbanRedevPlanApprovalDate: "2021-01-01",
+  urbanRedevMgmtPlanDate: "2023-06-01", urbanRedevOwnerStatus: "owner", urbanRedevHousehold: "one_house", urbanRedevLiquidationAmount: "0",
+  isAgriFacilityReduction: true, agriFacilityKind: "warehouse", farmerResidesNearOwnFarmland: true, isReturnFarmerReduction: true,
+  returnFarmDate: "2024-06-01", returnFarmerPriorResidence: true, returnFarmerNoFarming1yr: true, returnFarmerRuralResidence: true,
+  isSeominHouseReduction: true, seominHousehold: "one_house", seominResideIntent: true,
+  isVeteranLoanReduction: true, veteranLoanAmount: "50000000", veteranLoanReceiptDate: "2025-06-10",
+  isCalamityReduction: true, calamityLossDate: "2024-12-01", calamityOldFloorArea: "100", calamityNewFloorArea: "100",
+  calamityBuildingValue: "100000000", calamityBereavedRelation: "child", calamityDeathConfirmed: true,
+  isRuralRegion: true,
+};
+
+const reset = (f: FormState): FormState => {
+  const out: Record<string, unknown> = { ...f };
+  for (const k of RED_KEYS) out[k] = (INITIAL_FORM as unknown as Record<string, unknown>)[k];
+  return out as unknown as FormState;
+};
+
+/** Step5.tsx 렌더 조건 — 어떤 감면 카드가 화면에 있는가 (Step5는 간주취득이면 오지 않는다) */
+function visibleCards(f: FormState): string[] {
+  if (isDeemedAcquisitionCause(f.acquisitionCause)) return [];
+  const housing = f.propertyType === "housing";
+  const indiv = f.acquiredBy === "individual";
+  const out: string[] = [];
+  if (housing && indiv) out.push("firstHome", "birthJeonse");
+  if (isRentalReductionVisible(f)) out.push("rental");
+  if (isReplacementReductionVisible(f)) out.push("replacement");
+  if (isUrbanRedevReductionVisible(f)) out.push("urbanRedev");
+  if (calamityFlags(f).visible) out.push("calamity");
+  const a = agriFieldFlags(f);
+  if (a.selfCultCard) out.push("selfCult");
+  if (a.facilityCard) out.push("agriFacility");
+  if (a.returnCard) out.push("returnFarmer");
+  if (seominFieldFlags(f).visible) out.push("seomin");
+  if (veteranLoanFlags(f).visible) out.push("veteran");
+  if (housing) out.push("rural");
+  return out;
+}
+
+const BASE: FormState = {
+  ...INITIAL_FORM, ...ALL_ON,
+  acquiredBy: "individual", propertyType: "housing", acquisitionCause: "purchase",
+  reportedPrice: "300000000", standardValue: "200000000", balancePaymentDate: "2025-06-01", areaSqm: "59",
+  houseCountAfter: "1", isMetropolitanRegion: true, marketValue: "300000000", constructionCost: "300000000",
+  usageApprovalDate: "2025-06-01", contractDate: "2025-06-01",
+};
+
+const ACQ = ["individual", "corporation", "nonprofit", "government"];
+const PROP = ["housing", "land", "land_farmland", "building", "vehicle"];
+const CAUSE = ["purchase", "exchange", "auction", "in_kind_investment", "inheritance", "inheritance_farmland", "gift", "burdened_gift", "donation", "new_construction", "extension", "reconstruction", "reclamation"];
+
+describe("R4 stale grid", () => {
+  it("숨은 카드 값이 body에 실리는가 / ⑧이 숨은 카드로 막는가", () => {
+    const leaks: string[] = [];
+    for (const a of ACQ) for (const p of PROP) for (const c of CAUSE) {
+      const f: FormState = { ...BASE, acquiredBy: a, propertyType: p, acquisitionCause: c, encumbrance: "100000000" } as FormState;
+      const clean = reset(f);
+      const bs = body(f) as Record<string, unknown>;
+      const bc = body(clean) as Record<string, unknown>;
+      const vis = visibleCards(f);
+      const diffKeys = [...new Set([...Object.keys(bs), ...Object.keys(bc)])].filter((k) => JSON.stringify(bs[k]) !== JSON.stringify(bc[k]));
+      // 화면에 카드가 있는 감면 키는 차이가 정상 — 키 접두로 묶는다
+      const owner = (k: string): string => {
+        if (/^(isFirstHome|isSmallHouseFirstHome|isDepopulationAreaFirstHome|firstHomeIncomeWithin70M|isMetropolitan)$/.test(k)) return "firstHome";
+        if (/^(isBirthChildcare|childBirthDate|birthOneHomeHousehold|isJeonseFraudVictim)$/.test(k)) return "birthJeonse";
+        if (/^rental|^isPrivateRental/.test(k)) return "rental";
+        if (/^replacement|^isReplacement/.test(k)) return "replacement";
+        if (/^urbanRedev|^isUrbanRedev/.test(k)) return "urbanRedev";
+        if (/^calamity|^isCalamity/.test(k)) return "calamity";
+        if (/^veteran|^isVeteran/.test(k)) return "veteran";
+        if (/^seomin|^isSeomin/.test(k)) return "seomin";
+        if (/^(isAgriFacilityReduction|agriFacilityKind|farmerResidesNearOwnFarmland)$/.test(k)) return "agriFacility";
+        if (/^(isReturnFarmerReduction|returnFarm)/.test(k)) return "returnFarmer";
+        if (/^isRuralRegion$/.test(k)) return "rural";
+        if (/^minTaxSameOwnerPriorTax$/.test(k)) return "rental|urbanRedev";
+        return "selfCult|agriFacility|returnFarmer"; // 공유 자격·소재지·면적 칸
+      };
+      const hidden = diffKeys.filter((k) => !owner(k).split("|").some((o) => vis.includes(o)));
+      if (hidden.length) leaks.push(`${a}/${p}/${c}: ${hidden.map((k) => `${k}=${JSON.stringify(bs[k])}`).join(", ")}`);
+    }
+    log("LEAKS", leaks.length);
+    for (const l of leaks) log("  ", l);
+  });
+});
+
+describe("R4 stale grid — ⑧ 차단·세액 영향", () => {
+  it("⑧: 숨은 카드 때문에 막히는가 (stale 폼 vs 감면 초기화 폼의 단계별 메시지 차이)", () => {
+    const out: string[] = [];
+    for (const a of ACQ) for (const p of PROP) for (const c of CAUSE) {
+      const f: FormState = { ...BASE, acquiredBy: a, propertyType: p, acquisitionCause: c, encumbrance: "100000000" } as FormState;
+      const vs = steps(f), vc = steps(reset(f));
+      const vis = visibleCards(f);
+      for (let i = 0; i < 6; i++) if (vs[i] !== vc[i] && vs[i]) out.push(`${a}/${p}/${c} step${i} vis=[${vis.join(",")}]: ${vs[i]}`);
+    }
+    log("BLOCKS", out.length);
+    for (const l of out) log("  ", l);
+  });
+  it("isRuralRegion 숨은 값의 세액 영향 (비주택)", () => {
+    const out: string[] = [];
+    for (const p of ["land", "land_farmland", "building"]) for (const c of ["purchase", "gift", "inheritance", "new_construction"]) {
+      const f: FormState = { ...reset({ ...BASE }), propertyType: p, acquisitionCause: c, areaSqm: "59", isRuralRegion: true } as FormState;
+      const r1 = run(f), r0 = run({ ...f, isRuralRegion: false });
+      const t = (r: ReturnType<typeof run>) => ("result" in r ? r.result.totalTaxAfterReduction : JSON.stringify((r as { zodError: unknown }).zodError));
+      if (t(r1) !== t(r0)) out.push(`${p}/${c}: ON=${t(r1)} OFF=${t(r0)}`);
+    }
+    log("RURAL-DIFF", out.length, out);
+  });
+});
