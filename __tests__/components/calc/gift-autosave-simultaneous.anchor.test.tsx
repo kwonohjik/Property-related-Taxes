@@ -4,6 +4,7 @@
  * GiftTaxForm을 실제로 렌더해 이력 「편집」 경로(sessionStorage giftTaxResumeInput)로 폼을 채우고 4단계를 넘겨 계산한다.
  * 단언: saveOrUpdateByBusinessKey 인자의 resultData = 건 0 결과 최상위 + simultaneousResults(1건)·Labels,
  *       렌더가 거듭돼도 저장은 1회(useMemo 참조 안정 — 훅은 resultData를 참조로 비교한다).
+ *       결과 화면 「저장하기」(수동 저장)도 같은 resultData 객체를 넘긴다.
  * 사례: __tests__/calc/gift-simultaneous-history-resume.anchor.test.ts와 같다(부 2억 + 조부 3억, 2025-06-01).
  */
 import "fake-indexeddb/auto";
@@ -85,5 +86,13 @@ describe("GiftTaxForm 자동 저장 — 동시증여 추가 건", () => {
     const sims = resultData.simultaneousResults as { finalTax: number }[];
     expect(sims.map((r) => r.finalTax)).toEqual([55_484_000]);
     expect(resultData.simultaneousResultLabels).toEqual(["조부모로부터 — 300,000,000원 증여"]);
+
+    // 결과 화면 「저장하기」(수동 저장 handleManualSave → runGiftManualSave)도 같은 resultData를 넘긴다.
+    // 증여 이력은 내용 해시로 같은 건을 찾으므로(비즈니스 키 없음) 모양이 다르면 추가 건 없는 두 번째 기록이 생긴다.
+    fireEvent.click(screen.getAllByRole("button", { name: "현재 입력 저장" })[0]);
+    await waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(2));
+    const manual = saveSpy.mock.calls[1][0] as { resultData: Record<string, unknown> };
+    expect((manual.resultData.simultaneousResults as unknown[]).length).toBe(1);
+    expect(manual.resultData).toBe(resultData);
   });
 });
