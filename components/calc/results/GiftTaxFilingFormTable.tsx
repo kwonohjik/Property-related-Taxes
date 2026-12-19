@@ -13,9 +13,9 @@
  *
  * 신고서 양식에는 항목명·금액(과 서식 원문의 칸 번호 산식)만 둔다(2026-12-18 사용자 요청). 행 `note`는 결과 카드의
  * 「신고서 항목 주석」(`besshiNoteLines`)이, 종전 표 안 「안내 사항」 상자의 경고는 결과 「주의 사항」 카드가 싣는다.
+ * 「조문 표시」 토글(근거 열)도 같은 이유로 없앴다(2026-12-19 사용자 요청).
  */
 
-import { useState } from "react";
 import type { FilingFormRow } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { BesshiColumn } from "@/components/calc/results/shared/BesshiRow";
 import { besshi10FormEditionLabel } from "@/lib/tax-engine/gift-tax-filing-form-besshi10";
@@ -33,8 +33,6 @@ interface Props {
 }
 
 export function GiftTaxFilingFormTable({ rows, testIdPrefix }: Props) {
-  const [showLaw, setShowLaw] = useState(false);
-
   if (!rows || rows.length === 0) return null;
 
   const leftRows = rows.filter((r) => r.column === "left");
@@ -42,26 +40,19 @@ export function GiftTaxFilingFormTable({ rows, testIdPrefix }: Props) {
 
   return (
     <div className="rounded-lg border-2 border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 p-4 space-y-3 print:border-black">
-      <header className="border-b-2 border-gray-400 dark:border-gray-600 pb-2 space-y-0.5 text-center relative">
+      <header className="border-b-2 border-gray-400 dark:border-gray-600 pb-2 space-y-0.5 text-center">
         <h3 className="text-base font-bold text-gray-900 dark:text-gray-100">
           증여세 신고서 양식 (별지 제10호서식 〈{besshi10FormEditionLabel(rows)}〉)
         </h3>
         <p className="text-xs text-gray-600 dark:text-gray-400">
           증여세과세표준신고 및 자진납부계산서 (기본세율 적용 증여재산 신고용)
         </p>
-        <button
-          type="button"
-          onClick={() => setShowLaw(!showLaw)}
-          className="absolute top-0 right-0 text-xs text-violet-700 hover:text-violet-800 px-2 py-1 rounded hover:bg-violet-100 dark:hover:bg-violet-900/30 print:hidden dark:text-violet-400"
-        >
-          {showLaw ? "조문 숨김" : "조문 표시"}
-        </button>
       </header>
 
       {/* 인쇄도 화면과 같은 2단 — A4 세로 인쇄 폭(약 718px)이 md(768px)보다 좁아 1단으로 접혔다(RO2612 r2-print-layout-09) */}
       <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-0 border-t border-gray-300 dark:border-gray-700">
-        <BesshiColumn rows={leftRows} showLaw={showLaw} testIdPrefix={testIdPrefix} />
-        <BesshiColumn rows={rightRows} showLaw={showLaw} testIdPrefix={testIdPrefix} />
+        <BesshiColumn rows={leftRows} testIdPrefix={testIdPrefix} />
+        <BesshiColumn rows={rightRows} testIdPrefix={testIdPrefix} />
       </div>
 
     </div>

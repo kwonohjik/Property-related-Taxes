@@ -19,11 +19,9 @@ function formatAmount(n: number): string {
 
 export function BesshiRow({
   row,
-  showLaw,
   testIdPrefix,
 }: {
   row: FilingFormRow;
-  showLaw: boolean;
   /** 설정 시 금액 행 <tr>에 `${testIdPrefix}${row.number}` data-testid 부여 (별지9호 칸 동결) */
   testIdPrefix?: string;
 }) {
@@ -31,7 +29,7 @@ export function BesshiRow({
     return (
       <tr className="bg-gray-100 dark:bg-gray-800 border-t border-b border-gray-400 dark:border-gray-600">
         <td
-          colSpan={showLaw ? 4 : 3}
+          colSpan={3}
           className="py-1.5 px-2 text-center font-bold text-sm text-gray-800 dark:text-gray-100"
         >
           {row.label}
@@ -69,22 +67,15 @@ export function BesshiRow({
           </span>
         )}
       </td>
-      {showLaw && (
-        <td className="py-1.5 px-2 text-micro text-gray-600 dark:text-gray-400 w-24">
-          {row.lawRef ?? ""}
-        </td>
-      )}
     </tr>
   );
 }
 
 export function BesshiColumn({
   rows,
-  showLaw,
   testIdPrefix,
 }: {
   rows: FilingFormRow[];
-  showLaw: boolean;
   testIdPrefix?: string;
 }) {
   return (
@@ -94,9 +85,6 @@ export function BesshiColumn({
           <th className="py-1.5 px-2 text-center font-semibold w-10">번호</th>
           <th className="py-1.5 px-2 text-left font-semibold">구분</th>
           <th className="py-1.5 px-2 text-right font-semibold">금액</th>
-          {showLaw && (
-            <th className="py-1.5 px-2 text-left font-semibold w-24">근거</th>
-          )}
         </tr>
       </thead>
       <tbody>
@@ -104,7 +92,6 @@ export function BesshiColumn({
           <BesshiRow
             key={`${row.number}-${row.label}-${i}`}
             row={row}
-            showLaw={showLaw}
             testIdPrefix={testIdPrefix}
           />
         ))}
