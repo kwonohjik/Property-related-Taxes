@@ -46,6 +46,34 @@ export const GIFT_DISASTER_LOSS_SPILL_NOTICE =
   `특례 자산 가액 일부가 일반 증여세로 넘어가 이 자산의 ${GIFT.DISASTER_DEDUCTION} 재해손실공제는 일반분(별지 제10호서식 ㉛)에서 모두 뺐습니다. ` +
   `특례분과 일반분으로 나누는 기준이 법령에 없어 확인 필요합니다.`;
 
+/** 증여자 사망 합산제외 안분 경로 + 금번 §54 — 가산한 증여재산의 과세표준 안분 base에서 뺐다(resolveEffectivePriorAggregation) */
+export const GIFT_DISASTER_LOSS_DECEASED_PRIOR_NOTICE =
+  `증여자 사망으로 합산에서 빠진 사전증여가 있어 가산한 증여재산의 과세표준(${GIFT.PRIOR_TAX_CREDIT_LIMIT_FORMULA})을 금번 과세표준에서 가액 비율로 나눴습니다. ` +
+  `금번 재해손실공제(${GIFT.DISASTER_DEDUCTION})는 금번 증여재산에만 귀속시켜 이 안분에서 뺐습니다. 이 처리를 다룬 해석례가 없어 확인 필요합니다.`;
+
+/** 사망 합산제외·재차증여 탈락 경로 — 직전 회차 자체 §54는 입력받지 않는다(새 칸 없음, 안내만) */
+export const GIFT_DISASTER_LOSS_PRIOR_ROUND_NOTICE =
+  `직전 회차가 재해손실공제(${GIFT.DISASTER_DEDUCTION})를 받았다면, 증여자 사망으로 합산에서 빠진 사전증여나 합산기간이 지나 빠진 사전증여가 있는 이번 계산에서는 ` +
+  `가산한 증여재산의 과세표준(${GIFT.PRIOR_TAX_CREDIT_LIMIT_FORMULA})에 그 공제가 반영되는 방식이 경로마다 달라 확인 필요합니다.`;
+
+/**
+ * 사전증여 사망 합산제외·재차증여 탈락 경로의 §54 안내.
+ *   - 경로가 작동하면(어느 쪽이든) 직전 회차 자체 §54 확인 필요 안내.
+ *   - 사망 안분 경로(탈락 분기가 아닐 때)이고 금번 §54 적용액 > 0이면 안분 base 제외 안내.
+ * 경로가 작동하지 않으면 빈 배열.
+ */
+export function giftDisasterLossPriorPathNotices(
+  priorAggregation: { priorRoundHadDeceasedExclusion: boolean; priorRoundHadDropout: boolean; dropoutPriorAddedTaxBase?: number },
+  disasterLossApplied: number,
+): string[] {
+  if (!priorAggregation.priorRoundHadDeceasedExclusion && !priorAggregation.priorRoundHadDropout) return [];
+  const deceasedBranch = priorAggregation.dropoutPriorAddedTaxBase === undefined;
+  return [
+    ...(deceasedBranch && disasterLossApplied > 0 ? [GIFT_DISASTER_LOSS_DECEASED_PRIOR_NOTICE] : []),
+    GIFT_DISASTER_LOSS_PRIOR_ROUND_NOTICE,
+  ];
+}
+
 /** 이 날 전 증여분의 §54는 수증자 거주자 한정(구 §54 — 2003.12.30. 개정 전 문언, 2004.1.1. 시행) */
 const RESIDENT_ONLY_ERA_END = "2004-01-01";
 

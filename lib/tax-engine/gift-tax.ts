@@ -36,6 +36,7 @@ import { calcGiftDisasterLoss } from "./deductions/gift-disaster-loss-deduction"
 import { capGiftDisasterLossToBalance } from "./deductions/gift-disaster-loss-deduction";
 import { giftDisasterLossIgnoredWarnings } from "./deductions/gift-disaster-loss-deduction";
 import { toGiftDisasterLossDetail } from "./deductions/gift-disaster-loss-deduction";
+import { giftDisasterLossPriorPathNotices } from "./deductions/gift-disaster-loss-deduction";
 import {
   assessGiftPenaltyAndSplit,
   giftPenaltyResultFields,
@@ -324,7 +325,9 @@ export function calcGiftTax(
     priorAggregation,
     taxBase,
     netCurrentGiftValue,
+    disasterLossApplied,
   );
+  allWarnings.push(...giftDisasterLossPriorPathNotices(priorAggregation, disasterLossApplied));
 
   // ─────────────────────────────────────────────
   // STEP 7: §57 세대생략 할증 + 한도 안분 (⑧⑨⑩⑪⑫⑬)

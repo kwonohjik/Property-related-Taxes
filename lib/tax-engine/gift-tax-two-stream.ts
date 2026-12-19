@@ -34,6 +34,7 @@ import { splitGiftDisasterLossByStream } from "./deductions/gift-disaster-loss-d
 import { sumGiftDisasterLoss } from "./deductions/gift-disaster-loss-deduction";
 import { toGiftDisasterLossDetail } from "./deductions/gift-disaster-loss-deduction";
 import { GIFT_DISASTER_LOSS_SPILL_NOTICE } from "./deductions/gift-disaster-loss-deduction";
+import { giftDisasterLossPriorPathNotices } from "./deductions/gift-disaster-loss-deduction";
 import type { AppraisalFeeResult } from "./types/inheritance-gift.types";
 import {
   assessGiftPenaltyAndSplit,
@@ -456,7 +457,9 @@ export function calcGiftTaxTwoStream(
     priorAggregation,
     ordinaryTaxBase,
     ordinaryNetValue,
+    ordinaryLossApplied,
   );
+  allWarnings.push(...giftDisasterLossPriorPathNotices(priorAggregation, ordinaryLossApplied));
 
   // ─────────────────────────────────────────────
   // STEP 6 (일반 스트림): §57 세대생략 할증
