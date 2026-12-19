@@ -623,6 +623,7 @@ export function calcGiftTaxCredits(params: GiftTaxCreditParams): TaxCreditResult
   //    미입력 시 overallTaxBase undefined → 산출세액 전액 한도(하위호환·validate가 입력 요구).
   //    한도 기준 = 증여세산출세액(할증 前) — §59 「증여세산출세액에서 공제」·§57 「산출세액에 가산」(§58 ①과 같은 기준).
   //    집행기준 59-0-1. 할증 포함(totalComputedTax)을 넣으면 세대생략 증여에서 한도가 부풀려진다.
+  //    분자는 해당 외국의 법령에 따른 증여세 과세표준(상증령 §21① 괄호) — 국내 §53·§54를 다시 빼지 않는다.
   const foreignResult = calcForeignTaxCredit({
     foreignTaxPaid: creditInput.foreignTaxPaid ?? 0,
     computedTax,
@@ -631,8 +632,20 @@ export function calcGiftTaxCredits(params: GiftTaxCreditParams): TaxCreditResult
       creditInput.foreignGiftTaxBase !== undefined ? aggregatedTaxBase : undefined,
     mode: "gift",
   });
-  const foreignTaxCredit = foreignResult.creditAmount;
+  //    실제 공제는 공제 순서(별지 제10호 ㊷ 기납부 → ㊸ 외국납부)상 남은 세액 = 산출세액(할증 포함) − §58 공제를 넘지 않는다
+  //    (상속 calcInheritanceTaxCredits의 remainingTax 클램핑과 같은 패턴). 국외 과세표준이 국내 과세표준보다 크면
+  //    (§53 공제는 국내 분모만 줄인다) 한도가 산출세액을 넘을 수 있다 — 그대로 두면 ㊸가 ㊳보다 크게 찍힌다.
+  const foreignRemainingTax = Math.max(0, totalComputedTax - priorPaidCredit);
+  const foreignTaxCredit = Math.min(foreignResult.creditAmount, foreignRemainingTax);
   allBreakdown.push(...foreignResult.breakdown);
+  if (foreignTaxCredit < foreignResult.creditAmount) {
+    allBreakdown.push({
+      label: "외국납부세액공제 — 기납부세액공제 뒤 남은 산출세액까지만 공제",
+      amount: foreignTaxCredit,
+      lawRef: TAX_CREDIT.GIFT_FOREIGN,
+      note: `한도 계산액 ${foreignResult.creditAmount.toLocaleString("ko-KR")}, 남은 산출세액 ${foreignRemainingTax.toLocaleString("ko-KR")}`,
+    });
+  }
   if (foreignTaxCredit > 0) appliedLaws.add(TAX_CREDIT.GIFT_FOREIGN);
 
   // §58 ① 기납부세액과 외국납부세액을 먼저 차감한 후 신고세액공제(3%) 기준 산정.

@@ -29,6 +29,7 @@ import {
   getDonorGroup,
 } from "./gift-prior-aggregation";
 import { calcGiftTaxCredits } from "./inheritance-gift-tax-credit";
+import { GIFT_FOREIGN_CREDIT_ORDINARY_ONLY_NOTICE } from "./credits/foreign-tax-credit";
 import { giftTaxBaseMinimum } from "./gift-tax-helpers";
 import type {
   EstateItem,
@@ -204,6 +205,8 @@ export function calcAggregationExcludedStream(
     aggregatedTaxBase: taxBase,
   });
   breakdown.push(...creditResult.breakdown);
+  // 외국 재산이 합산배제분인지 엔진은 모른다 — 공제는 일반분에서만 했다는 확인 필요 안내(사용자 결정 2026-12-19)
+  if ((input.creditInput?.foreignTaxPaid ?? 0) > 0) warnings.push(GIFT_FOREIGN_CREDIT_ORDINARY_ONLY_NOTICE);
 
   const finalTax = Math.max(
     0,

@@ -53,6 +53,7 @@ import {
 } from "./gift-prior-aggregation";
 import { giftPriorTaxCreditLimit } from "./inheritance-gift-credit-value-ratio";
 import { calcGiftTaxCredits } from "./inheritance-gift-tax-credit";
+import { GIFT_FOREIGN_CREDIT_ORDINARY_ONLY_NOTICE } from "./credits/foreign-tax-credit";
 import { buildFilingFormRows } from "./gift-filing-form-rows";
 import { buildBesshi10Rows } from "./gift-tax-filing-form-besshi10";
 import {
@@ -416,6 +417,16 @@ export function calcGiftTaxTwoStream(
   if (aggExcl) {
     allBreakdown.push(...aggExcl.breakdown);
     for (const w of aggExcl.warnings) allWarnings.push(w);
+  }
+  // 외국납부세액공제는 아래 일반 스트림(STEP 7)에서만 뺀다 — 특례분이 따로 계산되면 외국 재산이 그쪽일 수 있어
+  //   확인 필요 안내(사용자 결정 2026-12-19). 합산배제 스트림이 이미 같은 안내를 냈으면 한 번만.
+  if (
+    (input.creditInput?.foreignTaxPaid ?? 0) > 0 &&
+    specialStream.isEligible &&
+    partition.specialItems.length > 0 &&
+    !allWarnings.includes(GIFT_FOREIGN_CREDIT_ORDINARY_ONLY_NOTICE)
+  ) {
+    allWarnings.push(GIFT_FOREIGN_CREDIT_ORDINARY_ONLY_NOTICE);
   }
   // §20의3②·④ 수수료 안내 — 두 스트림을 합쳐 한 번(giftAppraisalFeeNotices 주석)
   allWarnings.push(

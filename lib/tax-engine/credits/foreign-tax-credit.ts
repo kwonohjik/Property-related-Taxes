@@ -13,7 +13,10 @@
  *   §28② 전단과 같은 논리), §28 증여세액공제 등 세액공제 차감 前. 잔액 클램핑은
  *   호출부(calcInheritanceTaxCredits)에서 §30 패턴으로 적용.
  * ※ 1997.11.10 개정으로 재산가액 점유비 → 과세표준 점유비.
- * ※ gift(§59) 호출부는 overallTaxBase를 전달하지 않으므로 한도 = 산출세액 전액(기존 동작 보존).
+ * ※ gift(§59 — 상증령 §48이 §21①을 준용): 호출부(calcGiftTaxCredits)가 국외 증여재산 과세표준을 받았으면
+ *   overallTaxBase(증여세 과세표준)를 넘겨 같은 점유비 한도를 쓰고, 받지 않았으면 undefined라 한도 = 산출세액 전액
+ *   (하위호환 — 화면은 validate가 입력을 요구). 잔액 클램핑은 호출부에서 §58 공제 뒤 남은 세액으로 한다.
+ * ※ 분자는 「해당 외국의 법령에 따른」 과세표준(§21① 괄호) — 국내 공제(§18~§24, 증여는 §53·§54)를 뺀 값이 아니다.
  */
 
 import { TAX_CREDIT } from "../legal-codes";
@@ -46,6 +49,16 @@ export const FOREIGN_CREDIT_PRE_TAX_BASE_RATIO_NOTICE =
   "상속재산가액 중 외국에서 상속세가 부과된 재산가액의 비율로 계산합니다(1997.11.10. 개정 전 상증령 §21①). " +
   "이 계산기는 개정 후 방식(과세표준 비율)으로만 계산하므로 공제액이 다를 수 있습니다 — 확인 필요.";
 
+/**
+ * 증여세 외국납부세액공제를 일반분 계산에서만 뺐다는 안내(사용자 결정 2026-12-19).
+ * 조특법 특례분(2-스트림)·합산배제분(§55①1~3호)이 따로 계산될 때, 외국 재산이 그쪽에 속하면 공제를 어느 계산에서
+ * 뺄지 법령·해석례에서 기준을 찾지 못했다. 계산은 일반분에서 하고(분모 = 일반분 과세표준) 이 안내만 붙인다.
+ */
+export const GIFT_FOREIGN_CREDIT_ORDINARY_ONLY_NOTICE =
+  `외국납부세액공제(${TAX_CREDIT.GIFT_FOREIGN})는 일반 증여분 계산에서만 뺐습니다. ` +
+  "외국 재산이 창업자금·가업승계 과세특례분이나 합산배제 증여재산이면 이 공제를 어느 계산에서 뺄지 " +
+  "법령·해석례에서 기준을 찾지 못했습니다. 일반 증여분 세액이 없거나 적으면 공제되지 않거나 줄어듭니다 — 확인 필요.";
+
 // ============================================================
 // 외국납부세액공제 계산
 // ============================================================
@@ -55,12 +68,12 @@ export interface ForeignTaxCreditInput {
   foreignTaxPaid: number;
   /** 상속세산출세액(§26, 세대생략 할증 제외) — §28 차감 前 원본. 한도① 계산 기준. gift(§59)는 호출부 값 그대로. */
   computedTax: number;
-  /** 국외 상속재산 과세표준 (§21① 한도식 분자). 미입력/0 → 한도 0 → 공제 0. */
+  /** 국외 상속·증여재산 과세표준 (§21① 한도식 분자 — 해당 외국 법령에 따른 과세표준). 미입력/0 → 한도 0 → 공제 0. */
   foreignInheritanceTaxBase?: number;
   /**
-   * §25① 상속세 전체 과세표준 (분모). calcInheritanceTaxCredits이 엔진 taxBase 주입.
-   * undefined(gift §59 호출부 — 미전달) → 한도 = computedTax 전액(기존 동작 보존).
-   * number(inheritance 호출부 — taxBase ?? 0) → §21① 점유비 한도.
+   * 전체 과세표준 (분모). 상속은 calcInheritanceTaxCredits이 §25① taxBase를, 증여는 calcGiftTaxCredits이
+   * 국외 증여재산 과세표준을 받았을 때 증여세 과세표준을 넣는다 → §21① 점유비 한도.
+   * undefined(증여에서 국외 과세표준 미입력) → 한도 = computedTax 전액(하위호환).
    */
   overallTaxBase?: number;
   /** @deprecated 도달 불가 dead code — 미사용. (구 한도 분기) */
@@ -124,7 +137,7 @@ export function calcForeignTaxCredit(
   let usesProportion: boolean;
 
   if (overallTaxBase === undefined) {
-    // gift §59 호출부 — 점유비 한도 미적용, 산출세액 전액 한도 (기존 동작 보존)
+    // 증여에서 국외 증여재산 과세표준 미입력 — 점유비 한도 미적용, 산출세액 전액 한도 (하위호환)
     creditLimit = computedTax;
     usesProportion = false;
     breakdown.push({
@@ -133,14 +146,17 @@ export function calcForeignTaxCredit(
       lawRef: limitLawRef,
     });
   } else {
-    // inheritance §29 — 상증령 §21① 과세표준 점유비 한도
-    // 산출세액 × (국외 상속재산 과세표준 ÷ 상속세 과세표준)
+    // 상속 §29·증여 §59(상증령 §48 준용) — 상증령 §21① 과세표준 점유비 한도
+    // 산출세액 × (국외 재산 과세표준 ÷ 전체 과세표준)
     // safeMultiplyThenDivide: 분모 0 → 0, 분자×산출세액 overflow → BigInt floor.
     const numerator = foreignInheritanceTaxBase ?? 0;
     creditLimit = safeMultiplyThenDivide(computedTax, numerator, overallTaxBase);
     usesProportion = true;
     breakdown.push({
-      label: "공제 한도 — 상속세산출세액(세대생략 할증 제외)에 상속세 과세표준 중 국외 상속재산 과세표준이 차지하는 비율을 곱한 금액",
+      label:
+        mode === "gift"
+          ? "공제 한도 — 증여세산출세액(세대생략 할증 제외)에 증여세 과세표준 중 국외 증여재산 과세표준이 차지하는 비율을 곱한 금액"
+          : "공제 한도 — 상속세산출세액(세대생략 할증 제외)에 상속세 과세표준 중 국외 상속재산 과세표준이 차지하는 비율을 곱한 금액",
       amount: creditLimit,
       lawRef: limitLawRef,
       note: `${computedTax.toLocaleString("ko-KR")} × (${numerator.toLocaleString("ko-KR")} ÷ ${overallTaxBase.toLocaleString("ko-KR")})`,
