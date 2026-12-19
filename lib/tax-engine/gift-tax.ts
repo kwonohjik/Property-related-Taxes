@@ -273,7 +273,7 @@ export function calcGiftTax(
   const fee23ToMain = appraisalFee23GoesToMainStream(ordinaryGiftItems.length, aggExclItems.length);
   const { result: appraisalFee, carry23 } = mainStreamAppraisalFee(
     input.appraisalFee,
-    { hasAppraisalValuation, taxType: "gift" },
+    { hasAppraisalValuation, taxType: "gift", baseDate: input.giftDate },
     {
       fee23ToMain,
       excludedStreamExists: aggExclItems.length > 0,
@@ -480,6 +480,7 @@ export function calcGiftTax(
         hasAppraisalValuation ||
         aggExclItems.some((i) => (i.valuationMethod ?? resolveValuationMethod(i)) === "appraisal"),
       deductedTotal: appraisalFee.total + (aggExcl?.appraisalFee ?? 0),
+      baseDate: input.giftDate,
     }),
   );
   const combinedFinalTax = finalTax + (aggExcl?.finalTax ?? 0);

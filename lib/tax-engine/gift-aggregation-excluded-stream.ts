@@ -121,6 +121,7 @@ export function calcAggregationExcludedStream(
     {
       hasAppraisalValuation: hasAppraisal && !mainStreamHasAppraisal,
       taxType: "gift",
+      baseDate: input.giftDate,
     },
   );
   const appraisalFee = appraisalFeeResult.total + (fee23 === "all" ? 0 : fee23);

@@ -16,6 +16,8 @@
  * 동기화 지점: ④⑤⑧ (buildInput·UI·validate 공유 헬퍼)
  */
 
+import { isBeforeAppraisalFeeDeductionEra } from "@/lib/tax-engine/deductions/appraisal-fee-deduction";
+
 // ────────────────────────────────────────────────────
 // 타입 정의
 // ────────────────────────────────────────────────────
@@ -191,6 +193,14 @@ export function isAutoItemVisible(
   if (autoDetected) return true; // 감지됨 → 항상 노출 (끄기 무효)
   if (autoItemHasValue(form, key)) return true;
   return form.deductionChecklistOverrides[key] === true;
+}
+
+/**
+ * 감정평가수수료 칩·입력 노출 — 2004.1.1. 전 상속개시분은 §25①2호가 없어 엔진이 공제하지 않고 안내만 낸다.
+ * 그 시기에는 입력값이 남아 있을 때만 노출한다(지울 수 있게 — 증여 `visibleCreditItems`와 같은 규칙).
+ */
+export function isAppraisalFeeChipVisible(form: ChecklistFormSlice, deathDate: string): boolean {
+  return !isBeforeAppraisalFeeDeductionEra(deathDate) || manualItemHasValue(form, "appraisalFee");
 }
 
 /**

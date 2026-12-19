@@ -14,8 +14,8 @@ import type {
 // 설계: docs/02-design/features/appraisal-fee-deduction.engine.design.md
 
 describe("감정평가수수료 공제 — calcAppraisalFeeDeduction (AF-1~8)", () => {
-  const INH = { hasAppraisalValuation: true, taxType: "inheritance" as const };
-  const INH_NO_APPRAISAL = { hasAppraisalValuation: false, taxType: "inheritance" as const };
+  const INH = { hasAppraisalValuation: true, taxType: "inheritance" as const, baseDate: "2024-05-01" };
+  const INH_NO_APPRAISAL = { hasAppraisalValuation: false, taxType: "inheritance" as const, baseDate: "2024-05-01" };
 
   it("[AF-1] 부동산 감정 300만 + 감정가 신고 → 전액 300만", () => {
     const r = calcAppraisalFeeDeduction({ realEstateAppraisalFee: 3_000_000 }, INH);
@@ -79,7 +79,7 @@ describe("감정평가수수료 공제 — calcAppraisalFeeDeduction (AF-1~8)", 
   it("[AF-증여] taxType=gift → lawRef §46의2 준용 표기", () => {
     const r = calcAppraisalFeeDeduction(
       { realEstateAppraisalFee: 3_000_000 },
-      { hasAppraisalValuation: true, taxType: "gift" },
+      { hasAppraisalValuation: true, taxType: "gift", baseDate: "2024-05-01" },
     );
     expect(r.total).toBe(3_000_000);
     expect(r.breakdown[0].lawRef).toContain("§46의2");

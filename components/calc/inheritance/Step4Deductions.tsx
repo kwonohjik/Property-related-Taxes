@@ -48,6 +48,7 @@ import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { Step4DeductionChecklist } from "./Step4DeductionChecklist";
 import { isManualItemActive } from "@/lib/calc/inheritance-deduction-checklist";
+import { isAppraisalFeeChipVisible } from "@/lib/calc/inheritance-deduction-checklist";
 import { priorGiftDisasterLossDoubleCountWarning } from "@/lib/calc/prior-gift-disaster-loss-rule";
 import { PRIOR_GIFT_DISASTER_LOSS_HINT } from "@/lib/calc/prior-gift-disaster-loss-rule";
 import { PRIOR_GIFT_DEDUCTION_TOTAL_DISASTER_HINT } from "@/lib/calc/prior-gift-disaster-loss-rule";
@@ -124,7 +125,7 @@ export function Step4({
       priorGiftDeduction: isManualItemActive(form, "priorGiftDeduction"),
       disasterAdjust: isManualItemActive(form, "disasterAdjust"),
       casualtyLoss: isManualItemActive(form, "casualtyLoss"),
-      appraisalFee: isManualItemActive(form, "appraisalFee"),
+      appraisalFee: isManualItemActive(form, "appraisalFee") && isAppraisalFeeChipVisible(form, form.deathDate),
       foreignTax: isManualItemActive(form, "foreignTax"),
       shortTermReinherit: isManualItemActive(form, "shortTermReinherit"),
     }),

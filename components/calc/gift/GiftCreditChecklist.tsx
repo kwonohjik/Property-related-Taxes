@@ -536,8 +536,8 @@ export function GiftCreditChecklist({
       </ToggleCard>
       )}
 
-      {/* 감정평가수수료 공제 */}
-      {active("appraisalFee") && (
+      {/* 감정평가수수료 공제 — 2004.1.1. 전 증여일이면 값이 있을 때만(visibleCreditItems) */}
+      {items.some((i) => i.key === "appraisalFee") && active("appraisalFee") && (
         <AppraisalFeeSection
           taxType="gift"
           value={form}

@@ -217,9 +217,10 @@ export function calcGiftTaxTwoStream(
     specialHasAppraisal: partition.specialItems.some(isAppraised),
     otherHasAppraisal: partition.ordinaryItems.some(isAppraised) || aggExclItems.some(isAppraised) || specialSpillAppraised,
     otherHasItems: partition.ordinaryItems.length > 0 || aggExclItems.length > 0 || specialSpill,
+    baseDate: input.giftDate,
   });
   const specialAppraisalFee = feeSplit.special
-    ? calcAppraisalFeeDeduction(feeSplit.special, { hasAppraisalValuation: partition.specialItems.some(isAppraised), taxType: "gift" })
+    ? calcAppraisalFeeDeduction(feeSplit.special, { hasAppraisalValuation: partition.specialItems.some(isAppraised), taxType: "gift", baseDate: input.giftDate })
     : undefined;
   // §54 재해손실공제 — 특례 자산 손실은 특례 스트림이 가액이 일반으로 넘치지 않을 때만 맡는다(사용자 결정 D2 — specialSpill과 같은 술어).
   //   넘치면 일반분이 전부 빼고 확인 필요 안내. 한도·사업무관자산 비율분·초과 채무는 과세가액 기준이라 §54(과세표준 단계)의 영향이 없다.
@@ -399,7 +400,7 @@ export function calcGiftTaxTwoStream(
   const fee23ToMain = appraisalFee23GoesToMainStream(ordinaryStreamItems.length, aggExclItems.length);
   const { result: appraisalFee, carry23 } = mainStreamAppraisalFee(
     feeSplit.rest,
-    { hasAppraisalValuation, taxType: "gift" },
+    { hasAppraisalValuation, taxType: "gift", baseDate: input.giftDate },
     {
       fee23ToMain,
       excludedStreamExists: aggExclItems.length > 0,
@@ -435,6 +436,7 @@ export function calcGiftTaxTwoStream(
         hasAppraisalValuation || aggExclItems.some(isAppraised) || (specialStream.appraisalFee ?? 0) > 0,
       deductedTotal: appraisalFee.total + (aggExcl?.appraisalFee ?? 0) + (specialStream.appraisalFee ?? 0),
       specialSplitUnresolved: feeSplit.splitUnresolved,
+      baseDate: input.giftDate,
     }),
   );
 
