@@ -30,7 +30,7 @@ import type {
   InheritanceTaxResult,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { buildSummaryTable, sortHeirs } from "@/lib/calc/heir-allocation-summary";
-import { FF9_CALC_LABELS, FF9_LAW_REFS } from "@/components/calc/inheritance/filing-form-9/filing-form-9-constants";
+import { FF9_CALC_LABELS } from "@/components/calc/inheritance/filing-form-9/filing-form-9-constants";
 import type { AddressValue } from "@/components/ui/address-search";
 
 /** ⑤ 피상속인과의 관계 라벨 (이미지1 child="자" 표기 우선). labelOf(name 우선)는 부적합. */
@@ -77,14 +77,13 @@ function amtRow(
   num: string,
   amount: number,
   column: "left" | "right",
-  opts?: { forceAmount?: boolean; lawRef?: string },
+  opts?: { forceAmount?: boolean },
 ): FilingFormRow {
   return {
     number: num,
     label: FF9_CALC_LABELS[num] ?? num,
     amount,
     display: opts?.forceAmount || amount > 0 ? "amount" : "dash",
-    lawRef: opts?.lawRef ?? FF9_LAW_REFS[num],
     column,
   };
 }
@@ -230,7 +229,7 @@ export function buildFilingForm9Data(
       column: "left",
     },
     amtRow("㉓", b23, "left", { forceAmount: true }),
-    amtRow("㉔", b24, "left", { lawRef: FF9_LAW_REFS["㉔"] }),
+    amtRow("㉔", b24, "left"),
     amtRow("㉕", b25, "left", { forceAmount: true }),
     amtRow("㉖", 0, "left"),
     amtRow("㉗", b27, "left"),
@@ -262,9 +261,9 @@ export function buildFilingForm9Data(
       display: b35 > 0 ? "amount" : "dash",
       column: "right",
     },
-    amtRow("㊱", b36, "right", { lawRef: FF9_LAW_REFS["㊱"] }),
+    amtRow("㊱", b36, "right"),
     amtRow("㊲", b37, "right", { forceAmount: true }),
-    amtRow("㊳", b38, "right", { lawRef: FF9_LAW_REFS["㊳"] }),
+    amtRow("㊳", b38, "right"),
     amtRow("㊴", b39, "right"),
     amtRow("㊵", b40, "right"),
     amtRow("㊶", b41, "right", { forceAmount: true }),
