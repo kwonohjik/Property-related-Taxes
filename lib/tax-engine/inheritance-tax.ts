@@ -168,6 +168,7 @@ export function calcInheritanceTax(
   const appraisalFee = calcAppraisalFeeDeduction(input.appraisalFee, {
     hasAppraisalValuation,
     taxType: "inheritance",
+    baseDate: input.deathDate,
   });
   // §20의3②·④ 안내 — 결과 「주의 사항」(화면·PDF)에 싣는다. 2026-12-18 전에는 appraisalFeeDetail에만 있어 어디에도 안 보였다.
   allWarnings.push(...appraisalFee.warnings);

@@ -11,6 +11,7 @@ import { useState } from "react";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import type { DeductionLimitCeilingDetail } from "@/lib/tax-engine/types/inheritance-deduction-detail.types";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
+import { GIFT } from "@/lib/tax-engine/legal-codes";
 import { DetailTable, DetailRow, SubTotalRow, ExpandButton, PrintExpandable } from "./shared";
 
 interface Props {
@@ -100,7 +101,7 @@ function DeductionLimitContent({
           />
           {detail.priorGiftDeductionTotal > 0 && (
             <DetailRow
-              label="(−) 증여재산공제"
+              label={`(−) 증여재산공제 등(${GIFT.GIFT_DEDUCTION}·${GIFT.MARRIAGE_DEDUCTION}·${GIFT.DISASTER_DEDUCTION})`}
               value={`− ${formatKRW(detail.priorGiftDeductionTotal)}`}
               indent
               muted

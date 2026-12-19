@@ -72,6 +72,7 @@ import { GIFT_PRINT_SECTIONS } from "@/lib/print/gift-print-sections";
 import { GiftBurdenedAndGenSkipSections } from "@/components/calc/results/GiftBurdenedAndGenSkipSections";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { isOrdinaryGiftStreamEmpty, ORDINARY_STREAM_EMPTY_NOTICE } from "@/lib/calc/gift-ordinary-stream-empty";
+import { withGiftSimultaneousResults } from "@/lib/calc/gift-simultaneous-total";
 
 // ============================================================
 // 메인 컴포넌트
@@ -250,7 +251,8 @@ export function GiftTaxResultView({
         taxType: "gift",
         taxTypeLabel: "증여세",
         // 동시증여 추가 건(건 1..N)은 별지 제10호서식·주의 사항·합계를 PDF에도 싣는다 — gift-besshi-pages·gift-warning-notes가 읽는다
-        resultData: { ...result, simultaneousResults, simultaneousResultLabels } as unknown as Record<string, unknown>,
+        // (이력 자동 저장과 같은 모양 — GiftTaxForm)
+        resultData: withGiftSimultaneousResults(result, simultaneousResults, simultaneousResultLabels),
         inputData: buildGiftPdfInputData({ estateItems, priorGifts, giftDate, mainDonor }),
         selectedSectionIds: pdfSections,
         filename: `증여세_계산결과_${formatIsoStamp()}.pdf`,

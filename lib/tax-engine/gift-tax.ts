@@ -36,6 +36,7 @@ import { calcGiftDisasterLoss } from "./deductions/gift-disaster-loss-deduction"
 import { capGiftDisasterLossToBalance } from "./deductions/gift-disaster-loss-deduction";
 import { giftDisasterLossIgnoredWarnings } from "./deductions/gift-disaster-loss-deduction";
 import { toGiftDisasterLossDetail } from "./deductions/gift-disaster-loss-deduction";
+import { giftDisasterLossPriorPathNotices } from "./deductions/gift-disaster-loss-deduction";
 import {
   assessGiftPenaltyAndSplit,
   giftPenaltyResultFields,
@@ -272,7 +273,7 @@ export function calcGiftTax(
   const fee23ToMain = appraisalFee23GoesToMainStream(ordinaryGiftItems.length, aggExclItems.length);
   const { result: appraisalFee, carry23 } = mainStreamAppraisalFee(
     input.appraisalFee,
-    { hasAppraisalValuation, taxType: "gift" },
+    { hasAppraisalValuation, taxType: "gift", baseDate: input.giftDate },
     {
       fee23ToMain,
       excludedStreamExists: aggExclItems.length > 0,
@@ -324,7 +325,9 @@ export function calcGiftTax(
     priorAggregation,
     taxBase,
     netCurrentGiftValue,
+    disasterLossApplied,
   );
+  allWarnings.push(...giftDisasterLossPriorPathNotices(priorAggregation, disasterLossApplied));
 
   // ─────────────────────────────────────────────
   // STEP 7: §57 세대생략 할증 + 한도 안분 (⑧⑨⑩⑪⑫⑬)
@@ -477,6 +480,7 @@ export function calcGiftTax(
         hasAppraisalValuation ||
         aggExclItems.some((i) => (i.valuationMethod ?? resolveValuationMethod(i)) === "appraisal"),
       deductedTotal: appraisalFee.total + (aggExcl?.appraisalFee ?? 0),
+      baseDate: input.giftDate,
     }),
   );
   const combinedFinalTax = finalTax + (aggExcl?.finalTax ?? 0);

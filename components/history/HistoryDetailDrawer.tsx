@@ -37,6 +37,7 @@ import { extractStockValuationTotal } from "@/lib/calc/result-headline-tax";
 import { resolveStoredHeadlineTax } from "@/lib/calc/result-headline-tax";
 import { DEFAULT_HEADLINE_LABEL } from "@/lib/calc/result-headline-tax";
 import { multiTransferSettlementBreakdown } from "@/lib/calc/result-headline-tax";
+import { storedGiftSimultaneousTotal } from "@/lib/calc/gift-simultaneous-total";
 
 interface Props {
   record: CalculationRecord;
@@ -143,6 +144,12 @@ export function extractResultSummaryItems(
     const headline = resolveStoredHeadlineTax(resultData);
     if (headline?.kind === "amount" && headline.label !== DEFAULT_HEADLINE_LABEL) {
       items.push({ label: headline.label, value: headline.amount.toLocaleString("ko-KR") });
+    }
+    // 동시증여 추가 건이 함께 저장된 이력만 — 위 행·헤드라인은 건 0, 합계는 결과 화면 「수증자 총 납부세액 합계」와 같은 식
+    const simultaneous = taxType === "gift" ? storedGiftSimultaneousTotal(resultData) : undefined;
+    if (simultaneous) {
+      items.push({ label: "동시증여 추가 건", value: `${simultaneous.count}건` });
+      items.push({ label: "수증자 총 납부세액 합계", value: simultaneous.total.toLocaleString("ko-KR") });
     }
   } else if (taxType === "acquisition") {
     // 취득세 — 양도세 라벨(「양도소득 과세표준」)로 떨어지지 않게 전용 분기(history-restore-07).

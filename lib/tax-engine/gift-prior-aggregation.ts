@@ -460,7 +460,7 @@ export function aggregatePriorGiftsForGift(
     }
   }
 
-  // §58② drop-out 가산 과세표준 (법규과-2208 을설 · 사용자 결정 K1 2026-12-11) — 사망 안분 분기는 종전 비율 그대로
+  // §58② drop-out 가산 과세표준 (법규과-2208 을설 · 사용자 결정 K1 2026-12-11) — 사망 안분 분기는 resolveEffectivePriorAggregation(금번 §54는 안분 base에서 제외, 2026-12-19)
   //   직전 회차 신고 공제(역산)를 상증령 §46①1호(최초의 증여세과세가액부터 순차 공제)대로 탈락 행부터 배분하고,
   //   가산 행에 실제로 적용된 몫만 뺀다: 직전 ⑤ − max(0, 탈락 행 가액 합 − 직전 회차 공제).
   //   공제가 0 이상이면 대수적으로 min(직전 ⑤, 가산 행 가액 합)과 같다 — 탈락 행 가액은 공제 부호 판정에만 영향.
@@ -532,7 +532,10 @@ export function aggregatePriorGiftsForGift(
 /**
  * §58 ⑭ 가산재산 산출세액·⑤_prior 가산재산 과표를 이번 합산에 실제로 들어간 몫으로 바꾼다.
  *   ① 증여자 사망 합산제외(서일46014-11750): ⑭ = 직전회차 ⑦ × 생존(모)분/(부+모) gross 가액 (곱셈 안분).
- *      ⑤_prior = 과세표준 × 가산재산/(가산재산 + 금번 순 과세가액) (종전 그대로).
+ *      ⑤_prior = min(과세표준, (과세표준 + 금번 §54) × 가산재산/(가산재산 + 금번 순 과세가액)).
+ *      금번 §54 재해손실공제는 금번 증여재산에만 귀속시켜 안분 base에서 뺀다(사용자 결정 2026-12-19 —
+ *      §58②·§55①4호·§54 문언 근거, 해석례 없음·확인 필요 안내). §54가 0이면 종전 산식과 같다.
+ *      감정평가수수료(금번 재산 공제)는 종전대로 안분 base에 남아 있다(범위 밖 — 확인 필요).
  *   ② R-6 drop-out(재재산-610 — 원문 미대조): ⑭ = 직전회차 ⑦ − 금번 cutoff 탈락분 ⑦ (뺄셈 marginal).
  *      ⑤_prior = min(과세표준, max(0, 직전 회차 ⑤ − max(0, 탈락 행 가액 합 − 직전 회차 공제))) (`dropoutPriorAddedTaxBase`).
  *   ①②는 배타 — 사망 prior는 §47② matched에서 이미 제외돼 cutoff와 중복 평가 불요(C3).
@@ -555,6 +558,8 @@ export function resolveEffectivePriorAggregation(
   priorAggregation: PriorAggregationResult,
   taxBase: number,
   netCurrentValue: number,
+  /** 금번 스트림 §54 재해손실공제 적용액(스트림 잔액 상한 뒤) — 사망 안분 분기에서만 쓴다 */
+  disasterLossApplied = 0,
 ): PriorAggregationResult {
   if (!priorAggregation.priorRoundHadDeceasedExclusion && !priorAggregation.priorRoundHadDropout) {
     return priorAggregation;
@@ -564,7 +569,10 @@ export function resolveEffectivePriorAggregation(
     priorAggregation.dropoutPriorAddedTaxBase !== undefined
       ? Math.min(taxBase, Math.max(0, priorAggregation.dropoutPriorAddedTaxBase))
       : denominator > 0
-        ? safeMultiplyThenDivide(taxBase, priorAggregation.totalAmount, denominator)
+        ? Math.min(
+            taxBase,
+            safeMultiplyThenDivide(taxBase + disasterLossApplied, priorAggregation.totalAmount, denominator),
+          )
         : 0;
   return {
     ...priorAggregation,

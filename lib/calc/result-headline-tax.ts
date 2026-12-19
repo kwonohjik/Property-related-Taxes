@@ -223,10 +223,16 @@ export function extractTotalTax(resultData: R): string {
   return h.kind === "exempt" ? "비과세" : h.amount.toLocaleString("ko-KR");
 }
 
-/** 이력 카드·드로어 헤드라인 라벨 — 정정(수정신고·경정청구)이면 화면 정정 카드와 같은 라벨, 그 밖에는 「납부세액」. */
+/**
+ * 이력 카드·드로어 헤드라인 라벨 — 정정(수정신고·경정청구)이면 화면 정정 카드와 같은 라벨, 그 밖에는 「납부세액」.
+ * 동시증여 추가 건이 함께 저장된 증여 이력은 헤드라인 금액이 건 0(화면 맨 위 카드)뿐이라 「주 건(건 0) 납부세액」 —
+ * 화면 「수증자 총 납부세액 합계」 카드의 「건 0」 행과 같은 이름이다(합계는 드로어 요약 행).
+ */
 export function historyHeadlineLabel(resultData: R): string {
   const h = resolveStoredHeadlineTax(resultData);
-  return h?.kind === "amount" && h.amendment ? h.label : "납부세액";
+  if (h?.kind === "amount" && h.amendment) return h.label;
+  const extra = resultData.simultaneousResults;
+  return Array.isArray(extra) && extra.length > 0 ? "주 건(건 0) 납부세액" : "납부세액";
 }
 
 /** 주식 평가 이력 — 총 평가액 표시값(카드·드로어 공용). */

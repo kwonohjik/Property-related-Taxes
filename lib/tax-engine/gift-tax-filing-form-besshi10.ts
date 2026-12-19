@@ -246,7 +246,7 @@ export function buildBesshi10Rows(
         ].join(" · ") }
       : {}), lawRef: GIFT.MARRIAGE_DEDUCTION },
     { number: "㉚", column: "left", label: "증여재산공제 — 출산",             amount: mbSplit.birth,                             display: "amount", lawRef: GIFT.MARRIAGE_DEDUCTION },
-    { number: "㉛", column: "left", label: "재해손실공제",                    amount: r.disasterLossDeduction ?? 0,              display: "amount", lawRef: "§54" },
+    { number: "㉛", column: "left", label: "재해손실공제",                    amount: r.disasterLossDeduction ?? 0,              display: "amount", lawRef: GIFT.DISASTER_DEDUCTION },
     // ㉜ §55①3호 합산배제증여재산 3천만원 — 이 서식 행은 일반 스트림만 담는다(H-45·H-46: 합산배제분은 aggregationExcludedDetail 별도 카드).
     { number: "㉜", column: "left", label: "합산배제증여재산공제",            amount: 0,                                         display: "amount", lawRef: GIFT.TAX_BASE },
     { number: "㉝", column: "left", label: "감정평가수수료",                  amount: r.appraisalFeeDeduction ?? 0,              display: "amount" },

@@ -48,6 +48,10 @@ import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { Step4DeductionChecklist } from "./Step4DeductionChecklist";
 import { isManualItemActive } from "@/lib/calc/inheritance-deduction-checklist";
+import { isAppraisalFeeChipVisible } from "@/lib/calc/inheritance-deduction-checklist";
+import { priorGiftDisasterLossDoubleCountWarning } from "@/lib/calc/prior-gift-disaster-loss-rule";
+import { PRIOR_GIFT_DISASTER_LOSS_HINT } from "@/lib/calc/prior-gift-disaster-loss-rule";
+import { PRIOR_GIFT_DEDUCTION_TOTAL_DISASTER_HINT } from "@/lib/calc/prior-gift-disaster-loss-rule";
 import { resolveInheritanceFilingStatus } from "./shared";
 import type { FormState, FormSet } from "./shared";
 import type { Step4Autos } from "./steps";
@@ -121,13 +125,15 @@ export function Step4({
       priorGiftDeduction: isManualItemActive(form, "priorGiftDeduction"),
       disasterAdjust: isManualItemActive(form, "disasterAdjust"),
       casualtyLoss: isManualItemActive(form, "casualtyLoss"),
-      appraisalFee: isManualItemActive(form, "appraisalFee"),
+      appraisalFee: isManualItemActive(form, "appraisalFee") && isAppraisalFeeChipVisible(form, form.deathDate),
       foreignTax: isManualItemActive(form, "foreignTax"),
       shortTermReinherit: isManualItemActive(form, "shortTermReinherit"),
     }),
      
     [form],
   );
+  // ⑧ §24 3호 §54 수동 칸 이중 차감 경고(비차단 — 계산은 입력값대로)
+  const priorGiftDisasterLossWarning = useMemo(() => priorGiftDisasterLossDoubleCountWarning(form), [form]);
 
   // ── 그룹별 "입력됨" 배지용 ──
   const has = (s: string) => s.trim() !== "";
@@ -471,7 +477,7 @@ export function Step4({
                 label="사전증여 증여재산공제 합계 (§24 분자 차감)"
                 value={form.priorGiftDeductionTotal}
                 onChange={(v) => set({ priorGiftDeductionTotal: v })}
-                hint={`사전증여마다 그 증여일의 한도로 적용받은 증여재산공제의 합. 창업자금·가업승계 특례 증여에서 공제한 금액은 넣지 않습니다 — 특례 증여는 §24 3호에서 가산한 증여재산으로 보지 않아 가액과 공제가 함께 빠집니다(${TAX_CREDIT.STARTUP_FUND_AGGREGATION}, 가업승계는 ${TAX_CREDIT.FAMILY_BUSINESS}⑤ 준용).`}
+                hint={`사전증여마다 그 증여일의 한도로 적용받은 증여재산공제의 합. 창업자금·가업승계 특례 증여에서 공제한 금액은 넣지 않습니다 — 특례 증여는 §24 3호에서 가산한 증여재산으로 보지 않아 가액과 공제가 함께 빠집니다(${TAX_CREDIT.STARTUP_FUND_AGGREGATION}, 가업승계는 ${TAX_CREDIT.FAMILY_BUSINESS}⑤ 준용). ${PRIOR_GIFT_DEDUCTION_TOTAL_DISASTER_HINT}`}
               />
             )}
 
@@ -481,8 +487,13 @@ export function Step4({
                 label="§24 분자 보정 — 사전증여 기간 §54 재해손실공제 (보정용)"
                 value={form.disasterLossDeduction}
                 onChange={(v) => set({ disasterLossDeduction: v })}
-                hint="사전증여재산에 적용된 §54 증여세 재해손실공제 합산액. §24 종합한도 분자에서 사전증여 합산가액을 차감할 때 보정에 사용. (상속세 §23 재해손실공제는 아래 '재해손실공제 신청(§23)' 토글에서 입력)"
+                hint={PRIOR_GIFT_DISASTER_LOSS_HINT}
               />
+            )}
+            {manualActive.disasterAdjust && priorGiftDisasterLossWarning && (
+              <ToneCard tone="amber" className="py-2">
+                <p data-testid="prior-gift-disaster-loss-double-warning" className="text-xs">⚠ {priorGiftDisasterLossWarning}</p>
+              </ToneCard>
             )}
 
             {/* §23 재해손실공제 — 계산 축은 casualtyLossEnabled(단일 진실), 표시 축은 칩 override.
@@ -732,7 +743,7 @@ export function Step4({
             </FieldCard>
             <FieldCard
               label="국외 상속재산 과세표준"
-              hint="외국에서 상속세가 부과된 상속재산의 과세표준 (한도식 분자). 미입력 시 외국납부세액공제가 적용되지 않습니다. 전체 상속세 과세표준(분모)은 자동 계산됩니다."
+              hint="외국에서 상속세가 부과된 상속재산의 과세표준 (한도식 분자) — 해당 외국의 법령에 따른 상속세 과세표준(상증령 §21① 괄호)이며, 국내 상속공제를 뺀 값이 아닙니다. 미입력 시 외국납부세액공제가 적용되지 않습니다. 전체 상속세 과세표준(분모)은 자동 계산됩니다."
             >
               <CurrencyInput
                 label="국외 상속재산 과세표준"

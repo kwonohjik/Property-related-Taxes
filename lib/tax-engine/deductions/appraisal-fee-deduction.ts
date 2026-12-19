@@ -17,6 +17,35 @@ import type {
   AppraisalFeeBreakdownItem,
 } from "../types/inheritance-gift.types";
 import { INH, GIFT, TAX_CREDIT } from "../legal-codes";
+import { TAX_BASE_MIN_500K_FROM } from "../gift-tax-helpers";
+
+/**
+ * 감정평가수수료 차감 규정(§25①2호·§55①)이 없던 시기의 상속개시·증여인가.
+ * 두 규정은 법률 제7010호로 신설됐고 부칙 §2에 따라 2004.1.1. 시행 후 상속이 개시되거나 증여하는 분부터 적용한다 —
+ * 같은 법률의 §55② 과세최저한 50만원 시기(`TAX_BASE_MIN_500K_FROM`)와 같은 날이다. 날짜가 비어 있으면 현행으로 본다.
+ */
+export function isBeforeAppraisalFeeDeductionEra(date: string | undefined): boolean {
+  return !!date && date < TAX_BASE_MIN_500K_FROM;
+}
+
+/** 수수료 입력이 하나라도 있는가 */
+function hasAnyAppraisalFee(fee: AppraisalFeeInput | undefined): boolean {
+  return (
+    (fee?.realEstateAppraisalFee ?? 0) > 0 ||
+    (fee?.unlistedStockAppraisalFee ?? 0) > 0 ||
+    (fee?.tangibleAppraisalFee ?? 0) > 0
+  );
+}
+
+/** 2004.1.1. 전 상속개시·증여분 — 수수료를 입력했지만 차감 규정이 없어 공제하지 않았다. */
+export function appraisalFeePreEraNotice(taxType: "inheritance" | "gift"): string {
+  const what = taxType === "gift" ? "증여" : "상속";
+  const ref = taxType === "gift" ? GIFT.APPRAISAL_FEE : INH.APPRAISAL_FEE;
+  return (
+    `2004.1.1. 전 ${what}분은 과세표준에서 감정평가수수료를 빼는 규정이 없어 공제하지 않았습니다 ` +
+    `(${ref} — ${INH.APPRAISAL_FEE_ERA_ADDENDA}: 2004.1.1. 이후 ${what}분부터 적용).`
+  );
+}
 
 /**
  * 안내의 근거 표기 — 증여는 상증령 §46의2가 §20의3을 준용한다(파일 머리 주석: 증여에 §20의3을 직접 인용하지 않는다).
@@ -80,9 +109,18 @@ export function withoutAppraisalFee23(fee: AppraisalFeeInput | undefined): Appra
  */
 export function specialStreamAppraisalFeeInput(
   fee: AppraisalFeeInput | undefined,
-  p: { specialEligible: boolean; specialHasAppraisal: boolean; otherHasAppraisal: boolean; otherHasItems: boolean },
+  p: {
+    specialEligible: boolean;
+    specialHasAppraisal: boolean;
+    otherHasAppraisal: boolean;
+    otherHasItems: boolean;
+    /** 증여일 — 2004.1.1. 전이면 나눌 수수료가 없다(`isBeforeAppraisalFeeDeductionEra`) */
+    baseDate: string;
+  },
 ): { special: AppraisalFeeInput | undefined; rest: AppraisalFeeInput | undefined; splitUnresolved: boolean } {
-  if (!fee || !p.specialEligible) return { special: undefined, rest: fee, splitUnresolved: false };
+  if (!fee || !p.specialEligible || isBeforeAppraisalFeeDeductionEra(p.baseDate)) {
+    return { special: undefined, rest: fee, splitUnresolved: false };
+  }
   const fee1 = (fee.realEstateAppraisalFee ?? 0) > 0;
   const fee23 = (fee.unlistedStockAppraisalFee ?? 0) > 0 || (fee.tangibleAppraisalFee ?? 0) > 0;
   const take1 = fee1 && p.specialHasAppraisal && !p.otherHasAppraisal;
@@ -121,7 +159,7 @@ export function specialStreamAppraisalFeeInput(
  */
 export function mainStreamAppraisalFee(
   fee: AppraisalFeeInput | undefined,
-  ctx: { hasAppraisalValuation: boolean; taxType: "gift" },
+  ctx: { hasAppraisalValuation: boolean; taxType: "gift"; baseDate: string },
   opts: { fee23ToMain: boolean; excludedStreamExists: boolean; capacity: number; taxBaseMinimum: number },
 ): { result: AppraisalFeeResult; carry23: number } {
   const full = calcAppraisalFeeDeduction(opts.fee23ToMain ? fee : withoutAppraisalFee23(fee), ctx);
@@ -162,8 +200,11 @@ export function mainStreamAppraisalFee(
  */
 export function giftAppraisalFeeNotices(
   fee: AppraisalFeeInput | undefined,
-  p: { anyStreamHasAppraisalValuation: boolean; deductedTotal: number; specialSplitUnresolved?: boolean },
+  p: { anyStreamHasAppraisalValuation: boolean; deductedTotal: number; specialSplitUnresolved?: boolean; baseDate: string },
 ): string[] {
+  if (isBeforeAppraisalFeeDeductionEra(p.baseDate)) {
+    return hasAnyAppraisalFee(fee) ? [appraisalFeePreEraNotice("gift")] : [];
+  }
   const out: string[] = [];
   if ((fee?.realEstateAppraisalFee ?? 0) > 0 && !p.anyStreamHasAppraisalValuation) {
     out.push(appraisalFeeNotAppraisedNotice("gift"));
@@ -177,12 +218,16 @@ export function giftAppraisalFeeNotices(
  * @param fee 감정평가수수료 입력 (미입력 시 0)
  * @param ctx.hasAppraisalValuation §20의3② — 감정가액으로 신고한 자산 존재 여부 (1호 eligibility)
  * @param ctx.taxType lawRef 분기 (상속 §20의3 / 증여 §46의2 준용)
+ * @param ctx.baseDate 상속개시일·증여일 — 2004.1.1. 전이면 공제하지 않는다(`isBeforeAppraisalFeeDeductionEra`)
  */
 export function calcAppraisalFeeDeduction(
   fee: AppraisalFeeInput | undefined,
-  ctx: { hasAppraisalValuation: boolean; taxType: "inheritance" | "gift" },
+  ctx: { hasAppraisalValuation: boolean; taxType: "inheritance" | "gift"; baseDate: string },
 ): AppraisalFeeResult {
   if (!fee) return { total: 0, breakdown: [], warnings: [] };
+  if (isBeforeAppraisalFeeDeductionEra(ctx.baseDate)) {
+    return { total: 0, breakdown: [], warnings: hasAnyAppraisalFee(fee) ? [appraisalFeePreEraNotice(ctx.taxType)] : [] };
+  }
 
   const breakdown: AppraisalFeeBreakdownItem[] = [];
   const warnings: string[] = [];

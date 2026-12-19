@@ -91,6 +91,7 @@ export interface GiftTaxCreditInput {
   foreignTaxPaid?: number;
   /**
    * 국외 증여재산 과세표준 (상증령 §48→§21① 점유비 한도 분자, H-32).
+   * 해당 외국의 법령에 따른 증여세 과세표준(§21① 괄호) — 국내 §53·§54를 뺀 값이 아니다(엔진도 다시 빼지 않는다).
    * §59 공제 한도 = 증여세산출세액 × (foreignGiftTaxBase ÷ 증여세 과세표준).
    * 미입력(undefined) → 한도 미적용(산출세액 전액 한도, 하위호환). foreignTaxPaid>0 시 validate가 요구.
    */

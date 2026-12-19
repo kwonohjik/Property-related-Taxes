@@ -13,6 +13,7 @@
  */
 
 import { isBeforeMarriageBirthEra } from "@/lib/calc/gift-deduction-era-notes";
+import { isBeforeAppraisalFeeDeductionEra } from "@/lib/tax-engine/deductions/appraisal-fee-deduction";
 import { parseAmount } from "@/lib/calc/number-parse";
 import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
 import { isMarriageBirthEligibleRelation } from "@/lib/tax-engine/deductions/gift-deductions";
@@ -50,7 +51,7 @@ export const GIFT_CREDIT_ITEMS: GiftCreditItemMeta[] = [
 export interface GiftCreditFormSlice {
   /** 증여자 — 혼인·출산 칩의 관계는 여기서 도출한다(④와 동일). 저장된 `donorRelation`은 읽지 않는다 */
   donor?: GiftDonorRelation | "";
-  /** §53의2 시행(2024.1.1.) 전이면 칩을 숨긴다 — 값이 남아 있으면 유지 */
+  /** §53의2 시행(2024.1.1.)·§55① 감정평가수수료 차감(2004.1.1.) 전이면 그 칩을 숨긴다 — 값이 남아 있으면 유지 */
   giftDate: string;
   marriageExemption: string;
   birthExemption: string;
@@ -126,6 +127,7 @@ export function isCreditItemActive(
 
 /**
  * 노출할 칩 목록 — 혼인·출산은 직계존속 공여자만. 2024.1.1. 전 증여일이면 남은 공제액이 있을 때만.
+ * 감정평가수수료는 2004.1.1. 전 증여일이면 입력값이 남아 있을 때만(엔진이 공제하지 않고 안내 — 지울 수 있게 유지).
  * 항목의 입력 블록은 이 목록에 있을 때만 그린다.
  */
 export function visibleCreditItems(
@@ -134,5 +136,9 @@ export function visibleCreditItems(
   const marriageBirth =
     isLinealAscendantDonor(slice) &&
     (!isBeforeMarriageBirthEra(slice.giftDate) || hasMarriageBirthResidue(slice));
-  return GIFT_CREDIT_ITEMS.filter((it) => it.key !== "marriageBirth" || marriageBirth);
+  const appraisalFee =
+    !isBeforeAppraisalFeeDeductionEra(slice.giftDate) || creditItemHasValue(slice, "appraisalFee");
+  return GIFT_CREDIT_ITEMS.filter(
+    (it) => (it.key !== "marriageBirth" || marriageBirth) && (it.key !== "appraisalFee" || appraisalFee),
+  );
 }

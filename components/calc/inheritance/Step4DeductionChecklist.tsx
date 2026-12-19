@@ -24,6 +24,7 @@ import {
   isManualItemActive,
   manualItemHasValue,
   autoItemHasValue,
+  isAppraisalFeeChipVisible,
 } from "@/lib/calc/inheritance-deduction-checklist";
 import type {
   AutoChecklistKey,
@@ -367,8 +368,10 @@ export function Step4DeductionChecklist({
         <p className={GROUP_HEADER.amber}>종합한도 보정·재해손실 (B그룹)</p>
         <div className="flex flex-wrap gap-1.5">
           {/* §24 각 호 순서: 1호 유증(legatee) · 2호 상속포기(heirWaiver) · 3호 사전증여(priorGiftDeduction) */}
-          {(["legatee", "heirWaiver", "priorGiftDeduction", "disasterAdjust", "casualtyLoss", "appraisalFee"] as ManualChecklistKey[]).map(
-            (k) => (
+          {/* 감정평가수수료는 2004.1.1. 전 상속개시분이면 값이 있을 때만(isAppraisalFeeChipVisible) */}
+          {(["legatee", "heirWaiver", "priorGiftDeduction", "disasterAdjust", "casualtyLoss", "appraisalFee"] as ManualChecklistKey[])
+            .filter((k) => k !== "appraisalFee" || isAppraisalFeeChipVisible(form, form.deathDate))
+            .map((k) => (
               <ManualChip
                 key={k}
                 chipKey={k}
@@ -377,8 +380,7 @@ export function Step4DeductionChecklist({
                 onToggle={onManualChipToggle}
                 autoAppliedAmount={k === "legatee" ? legateeAutoAmount : 0}
               />
-            ),
-          )}
+            ))}
         </div>
       </div>
 

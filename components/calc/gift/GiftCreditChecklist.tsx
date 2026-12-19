@@ -536,8 +536,8 @@ export function GiftCreditChecklist({
       </ToggleCard>
       )}
 
-      {/* 감정평가수수료 공제 */}
-      {active("appraisalFee") && (
+      {/* 감정평가수수료 공제 — 2004.1.1. 전 증여일이면 값이 있을 때만(visibleCreditItems) */}
+      {items.some((i) => i.key === "appraisalFee") && active("appraisalFee") && (
         <AppraisalFeeSection
           taxType="gift"
           value={form}
@@ -562,7 +562,7 @@ export function GiftCreditChecklist({
               label="국외 증여재산 과세표준"
               value={form.foreignGiftTaxBase}
               onChange={(v) => set({ foreignGiftTaxBase: v })}
-              hint="§21① 점유비 한도 = 산출세액 × 「국외 증여재산 과세표준을 전체 과세표준으로 나눈 비율」"
+              hint="해당 외국의 법령에 따른 증여세 과세표준(상증령 §21① 괄호, §48 준용) — 국내 증여재산공제(§53)·재해손실공제(§54)를 뺀 값이 아닙니다. 한도 = 산출세액 × 「국외 증여재산 과세표준을 전체 과세표준으로 나눈 비율」"
             />
           )}
         </div>
