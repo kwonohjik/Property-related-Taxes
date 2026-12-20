@@ -3,7 +3,7 @@
  * 세금 계산 없이 상장·비상장주식 가치 평가만 수행(상속·증여 평가 입력용).
  * 상속세및증여세법 §63·시행령 §54 기준. 평가 결과는 계산 이력에 자동 저장.
  *
- * 서버 페이지 — 「PDF로 비상장주식 추가」는 로컬 개발 서버 + API 키 + opt-in(`UNLISTED_STOCK_AI_DEV=1`)일 때만 그린다(D-1·D-5).
+ * 서버 페이지 — 「PDF로 비상장주식 추가」는 로컬 개발 서버 + (API 키 또는 `UNLISTED_STOCK_AI_RUNNER=cli`) + opt-in(`UNLISTED_STOCK_AI_DEV=1`)일 때만 그린다(D-1·D-5).
  * 서버 경로(`/api/unlisted-stock-ai/extract`)도 같은 게이트로 다시 막는다.
  */
 import { StockValuationTool } from "@/components/calc/tools/StockValuationTool";

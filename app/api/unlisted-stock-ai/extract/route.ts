@@ -3,14 +3,15 @@
  *
  * POST /api/unlisted-stock-ai/extract  multipart `files`[] (PDF)
  *
- *   Rate limit(분당 5 · 업로드 1회 = 1회) → 개발 서버 게이트 → API 키 → 파일 개수·크기 → `%PDF-` → 쪽 수
+ *   Rate limit(분당 5 · 업로드 1회 = 1회) → 개발 서버 게이트 → API 키(CLI 실행부면 생략) → 파일 개수·크기 → `%PDF-` → 쪽 수
  *   → NDJSON 스트림(`UnlistedAiStreamEvent` 한 줄씩): 분류 → 문서별 추출(쪽 분할 D-17) → 검산 → `result`
  *
  * 값을 계산·판단하지 않는다 — 칸 매핑·질문은 PR-3(`bundle`로 만든다). 이 경로는 proxy를 거치지 않는다(본문 10MB 잘림 — `proxy.ts`).
  */
 import { NextRequest, NextResponse } from "next/server";
 import { checkRateLimit, getClientIp, shouldBypassRateLimit } from "@/lib/api/rate-limit";
-import { aiRateLimitBypass, checkUnlistedStockAiAccess } from "@/lib/unlisted-stock-ai/access-guard";
+import { aiRateLimitBypass, checkUnlistedStockAiAccess, usesCliRunner } from "@/lib/unlisted-stock-ai/access-guard";
+import { runStructuredViaCli } from "@/lib/unlisted-stock-ai/cli-runner";
 import { UNLISTED_AI_LIMITS } from "@/lib/unlisted-stock-ai/limits";
 import { inspectPdf, isPdfBytes } from "@/lib/unlisted-stock-ai/pdf-inspect";
 import { runUnlistedAiPipeline, type PipelineFile } from "@/lib/unlisted-stock-ai/pipeline";
@@ -34,8 +35,9 @@ export async function POST(request: NextRequest) {
   const gate = checkUnlistedStockAiAccess();
   if (!gate.ok) return fail(gate.status, gate.code, gate.message);
 
-  // 키 값은 응답·로그에 남기지 않는다
-  if (!process.env.ANTHROPIC_API_KEY) return fail(503, "AI_UNAVAILABLE", "PDF 자동 입력이 설정되지 않았습니다(ANTHROPIC_API_KEY).");
+  // 키 값은 응답·로그에 남기지 않는다. CLI 실행부는 키 대신 구독 로그인을 쓴다
+  const useCli = usesCliRunner();
+  if (!useCli && !process.env.ANTHROPIC_API_KEY) return fail(503, "AI_UNAVAILABLE", "PDF 자동 입력이 설정되지 않았습니다(ANTHROPIC_API_KEY).");
 
   let form: FormData;
   try {
@@ -72,7 +74,12 @@ export async function POST(request: NextRequest) {
       const send = (e: UnlistedAiStreamEvent) => controller.enqueue(encoder.encode(`${JSON.stringify(e)}\n`));
       send({ type: "stage", stage: "inspect", done: files.length, total: files.length });
       try {
-        const data = await runUnlistedAiPipeline({ files, signal: request.signal, emit: send });
+        const data = await runUnlistedAiPipeline({
+          files,
+          signal: request.signal,
+          emit: send,
+          runner: useCli ? runStructuredViaCli : undefined,
+        });
         send({ type: "result", data });
       } catch (e) {
         // 사용자가 떠나 요청이 끊겼다 — 받을 쪽이 없다
