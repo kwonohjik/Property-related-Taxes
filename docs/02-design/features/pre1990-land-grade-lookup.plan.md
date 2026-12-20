@@ -1,6 +1,6 @@
 # 1990.8.30. 전 취득 토지 — 토지등급 자동 조회
 
-> **상태**: 📋 계획 v0.2 (2026-12-20) — 엔진·UI 시니어 병렬 검토 반영(§10) · 사용자 결정 Q-1~Q-3 ✅ 추천안(2026-12-20) · P1 ✅ · 확인 필요 V-1~V-8
+> **상태**: 📋 계획 v0.2 (2026-12-20) — 엔진·UI 시니어 병렬 검토 반영(§10) · 사용자 결정 Q-1~Q-3 ✅ 추천안(2026-12-20) · P1·P2·P3 ✅ · 확인 필요 V-1~V-7(V-8 해소)
 > **세목**: 양도소득세(상속·증여 화면의 부담부증여 양도분 포함) — 「소득세법 시행령」 §164④ · 「소득세법 시행규칙」 §80⑥⑦ · 「소득세법」 부칙(법률 제4803호) §8
 > **계기**: 문제 풀이(서귀포시 호근동 628-2)에서 등급을 임의로 가정했다가 지적받음. VWorld 조회값(130·130·135)이 토지대장과 일치했고 교재(103·103·108)가 틀렸다(2026-12-20 사용자가 토지대장으로 확인).
 
@@ -167,3 +167,8 @@ export function pickPre1990Grades(history: LandGradeRecord[], acquisitionDate: s
 
 - **P1 ✅ (2026-12-20)** — `lib/address/pre1990-land-grade-pick.ts` + `__tests__/address/pre1990-land-grade-pick.test.ts`(14건, 실측 원문 fixture `__tests__/fixtures/vworld-ladgrd/` 3필지). 「D의 전일 등급」은 「변동일 < D 인 마지막 등급」으로 구현해 날짜 계산을 없앴다. 같은 날짜에 등급이 둘 이상이면 `conflicting_records`(계획 §5.1에 없던 사유 추가). 뮤테이션 4종(② `<`→`<=` · 의제 제거 · 당일 차단 제거 · 구등급 게이트 제거) 모두 실패로 잡힘.
 - **P2 ✅ (2026-12-20)** — `app/api/address/land-grade/route.ts` + 수집기 `lib/address/vworld-ladgrd.ts`(라우트 파일엔 핸들러만 두려고 분리) + `__tests__/api/address-land-grade.route.test.ts`(10건). 계획 §5.2에 더해: **형식이 틀린 행은 버리지 않고 502**(버리면 그 행이 가리던 등급이 조용히 바뀐다). `INVALID_KEY` 표면화는 이 라우트 테스트가 직접 잡으므로 `address-vworld-error-surfacing.anchor.test.ts`(Vworld 2.0 `status` 계열 3라우트용)에는 넣지 않았다. V-8 실측: `LandSec164Card`·`GeneralBuildingAcquisitionCards`는 게이트와 같은 날짜, **`BgSec163_9ProvisoSection`(게이트 `deriveSec163_9BaseDate`)·`CommercialBuildingBlock`(게이트 `commercialAcquisitionDate`)은 상속일 때 어긋남** → P3 수정 대상 4곳(§9 표 2곳 + 이 2곳).
+- **P3 ✅ (2026-12-20)** — `components/calc/inputs/Pre1990LandGradeLookup.tsx`(카드 안 하위 컴포넌트, 「토지등급 입력 방식」 바로 위) + 컴포넌트 테스트 8건(`__tests__/components/pre1990-grade-lookup.test.tsx`) + E2E `e2e/pre1990-land-grade-lookup.spec.ts`(호근동 628-2 → 135·130·130 → 취득시 기준시가 114,710,820) + 다크 대비 E2E에 조회 결과·이력 표 포함.
+  - **계획 변경**: 4곳(§9·V-8)의 `acquisitionDate`를 바꾸지 않고 **새 prop `gradeBaseDate`**를 넘겼다. `acquisitionDate`는 카드의 자동 환산(CAP-2 판정 `acquisitionDate ≥ 1990-01-01`)에도 쓰이고, 엔진은 `pre1990Land.acquisitionDate = primary.acquisitionDate`(`transfer-tax-api-helpers.ts:327`)로 재산출한다 — 바꾸면 화면 값과 엔진 값이 갈릴 수 있다. `gradeBaseDate`는 조회 기준일·셋째 칸 라벨·의제 안내에만 쓴다(계산 무변경).
+  - 4곳: Pre/PostDeemedInputs·BgSec163_9ProvisoSection → `deriveSec163_9BaseDate(asset)` · CommercialBuildingBlock → `commercialAcquisitionDate(asset)`.
+  - 응답 대기 중 지번·취득일 변경 → 응답 버림(「결과를 버렸습니다」). 뮤테이션 3종(못 고른 칸 안 비움 · 버림 가드 제거 · `gradeBaseDate` 무시) 모두 테스트 실패로 잡힘.
+  - 새 화면 문구는 칙 §80⑦을 인용하지 않아(기존 카드 안내가 이미 인용) 법령 상수 추가 없음.
