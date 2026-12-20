@@ -40,7 +40,10 @@ import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
 import { buildCommercialBuildingValuation } from "@/lib/calc/transfer-tax-api-helpers";
+import { buildExpropriationInput } from "@/lib/calc/transfer-tax-api-helpers";
+import { primaryEnginePropertyType } from "@/lib/calc/transfer-tax-api-helpers";
 import { buildGeneralBuildingValuation } from "@/lib/calc/transfer-tax-api-gb";
+import { resolveConversionDenominatorAtTransfer } from "@/lib/tax-engine/transfer-tax-expropriation-valuation";
 import { toEngineCommercialBuildingValuation } from "@/lib/api/commercial-valuation-coerce";
 import { applyCommercialBuildingStep } from "@/lib/tax-engine/transfer-tax-commercial-step";
 import { cardDepreciation } from "@/lib/tax-engine/general-building-depreciation";
@@ -67,6 +70,52 @@ function toDateOrNull(v: string | undefined): Date | null {
   if (!v) return null;
   const d = new Date(v);
   return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/**
+ * 상가·일반건물 전용 환산이 읽는 §164⑨1호 필드 — ④ `buildExpropriationInput`에서 그대로 고른다.
+ * route가 주입하는 모양(`transferCause`는 값이 있을 때만, 보상 두 칸은 `undefined`가 아닐 때만)과 같다.
+ */
+function expropriationValuationFields(asset: AssetForm, transferDate: string | undefined) {
+  const ex = buildExpropriationInput(asset, transferDate) as {
+    transferCause?: AssetForm["transferCause"];
+    compensationPerSqm?: number;
+    compensationBasisStdPrice?: number;
+  };
+  return {
+    ...(ex.transferCause ? { transferCause: ex.transferCause } : {}),
+    ...(ex.compensationPerSqm !== undefined ? { compensationPerSqm: ex.compensationPerSqm } : {}),
+    ...(ex.compensationBasisStdPrice !== undefined ? { compensationBasisStdPrice: ex.compensationBasisStdPrice } : {}),
+  };
+}
+
+/**
+ * 환산 분모(양도당시 기준시가) — 소득세법 시행령 §164⑨ 특례까지 반영한 값.
+ *
+ * 엔진 `calcTransferGain`이 부르는 바로 그 leaf(`resolveConversionDenominatorAtTransfer`)에 ④가 보내는 값
+ * (`buildExpropriationInput` — 자산 종류 게이트·보이는 칸만 싣는 게이트 포함)을 그대로 넣는다.
+ * 1호 원/㎡ 트랙(토지·건물)·1호 주택 총액 트랙·2호 공매·경락이 모두 여기서 갈린다.
+ *
+ * `standardPriceAtTransfer`는 §164⑧ 정규화가 끝난 값을 넘긴다 — 엔진도 §164⑧(STEP 0.47) 뒤에 §164⑨를 적용한다
+ * (`transfer-tax-same-period-step.ts` 「수용 §164⑨와의 순서」).
+ *
+ * 🔴 종전 사이드바는 이 단계 없이 `standardPriceAtTransfer`를 분모로 써서 특례가 발동하는 경우 환산취득가를 작게 보였다
+ *    (공주 협의매도 150,000,000 vs 엔진 210,000,000 — `docs/00-pm/sidebar-estimated-preview-164-9.plan.md`).
+ */
+export function previewConversionDenominator(
+  asset: AssetForm,
+  transferDate: string | undefined,
+  standardPriceAtTransfer: number,
+): number {
+  const date = toDateOrNull(transferDate);
+  if (!date) return standardPriceAtTransfer;
+  return resolveConversionDenominatorAtTransfer({
+    propertyType: primaryEnginePropertyType(asset),
+    useEstimatedAcquisition: true,
+    transferDate: date,
+    standardPriceAtTransfer,
+    ...buildExpropriationInput(asset, transferDate),
+  } as unknown as TransferTaxInput).denominator;
 }
 
 /**
@@ -120,6 +169,9 @@ export function previewCommercialBuildingEstimated(
     // ④ 결과의 최초고시일(문자열)은 엔진 타입(Date)으로 변환한다 — route ⑭와 **같은 leaf**(`toEngineCommercialBuildingValuation`).
     //   그대로 넣으면 엔진이 던져 프리뷰가 꺼진다(G-12 (b)).
     commercialBuildingValuation: toEngineCommercialBuildingValuation(cbv as Record<string, unknown>),
+    // §164⑨1호 다목 — CB STEP이 `transferCause`·`compensationPerSqm`·`compensationBasisStdPrice`를 읽어 환산 분모를 낮춘다
+    // (`transfer-tax-commercial-step.ts` `applyExpropriationValuation`). ④와 같은 빌더라 보이지 않는 칸의 옛 값은 실리지 않는다.
+    ...expropriationValuationFields(asset, form.transferDate),
   } as unknown as TransferTaxInput;
 
   const { effectiveInput, cbStep } = applyCommercialBuildingStep(input);
@@ -164,6 +216,8 @@ export function previewGeneralBuildingEstimated(
     totalTransferPrice,
     transferDate,
     acquisitionDate,
+    // §164⑨1호(토지분) — route `estimatedPayloadOf`(`general-building-route-helper.ts`)가 주입하는 것과 같은 필드.
+    ...expropriationValuationFields(asset, form.transferDate),
   } as unknown as GeneralBuildingValuationPayload;
 
   let gbOut: ReturnType<typeof buildEstimatedGeneralBuildingCards>["gbOut"];
