@@ -195,3 +195,14 @@ describe("응답 본문을 읽지 못함", () => {
     await waitFor(() => expect(screen.getByTestId("one-house-ai-verify-status").textContent).toContain("원문 검증 응답을 읽지 못했습니다. 다시 시도하세요."));
   });
 });
+
+describe("참고 의견 비용 줄 — 구독 CLI", () => {
+  it("응답이 subscription이면 비용 줄이 「API 요금 없음」으로 바뀐다", async () => {
+    fetchMock.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ data: { ...data, subscription: true } }) });
+    render(<OneHouseAiOpinionPanel form={createInitialOneHouseJudgmentForm()} result={result(1)} />);
+    fireEvent.click(screen.getByTestId("one-house-ai-opinion-run"));
+    await screen.findByTestId("one-house-ai-opinion-view");
+    expect(screen.getByTestId("one-house-ai-usage-cost").getAttribute("data-billing")).toBe("subscription");
+    expect(screen.getByTestId("one-house-ai-usage-cost").textContent).toContain("API 요금 없음");
+  });
+});

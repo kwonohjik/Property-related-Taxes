@@ -270,7 +270,7 @@ function ExtractionPreview({
       <OneHouseAiSourceCitations items={data.sourceCitations} />
       <OneHouseAiLawLookups lookups={data.lawLookups} />
 
-      <OneHouseAiUsageCost model={data.model} usage={data.usage} />
+      <OneHouseAiUsageCost model={data.model} usage={data.usage} subscription={data.subscription} />
     </div>
   );
 }

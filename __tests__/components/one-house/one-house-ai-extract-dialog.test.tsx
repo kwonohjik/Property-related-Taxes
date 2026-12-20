@@ -243,3 +243,14 @@ describe("원문 수정 뒤 적용 · 응답 본문을 읽지 못함", () => {
     expect(screen.queryByTestId("one-house-ai-extract-preview")).toBeNull();
   });
 });
+
+describe("추출 미리보기 비용 줄 — 구독 CLI", () => {
+  it("응답이 subscription이면 비용 줄이 「API 요금 없음」으로 바뀐다", async () => {
+    respond(200, { data: { ...data, subscription: true } });
+    render(<OneHouseJudgmentCalculator aiExtractEnabled />);
+    await extract();
+    await screen.findByTestId("one-house-ai-extract-preview");
+    expect(screen.getByTestId("one-house-ai-usage-cost").getAttribute("data-billing")).toBe("subscription");
+    expect(screen.getByTestId("one-house-ai-usage-cost").textContent).toContain("API 요금 없음");
+  });
+});

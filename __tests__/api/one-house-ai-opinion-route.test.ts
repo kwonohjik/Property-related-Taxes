@@ -141,9 +141,11 @@ describe("AI 참고 의견 route", () => {
   });
 
   it("ONE_HOUSE_AI_RUNNER=cli면 API 키 없이도 의견을 부른다(구독 CLI)", async () => {
+    expect((await (await call(body)).json()).data.subscription).toBe(false);
     delete process.env.ANTHROPIC_API_KEY;
     cliMode.mockReturnValue(true);
-    await call(body);
-    expect(generate).toHaveBeenCalledTimes(1);
+    const { data } = await (await call(body)).json();
+    expect(generate).toHaveBeenCalledTimes(2);
+    expect(data.subscription).toBe(true); // 비용 줄 「API 요금 없음」
   });
 });
