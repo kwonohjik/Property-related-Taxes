@@ -287,7 +287,7 @@ function collectOtherCandidates(
     acquisitionDate: args.acquisitionDate, taxBase, acquisitionTax: ctx.acquisitionTax,
   });
   warnings.push(...regionalWarnings);
-  agri.candidates.push(...regionalCandidates);
+  agri.candidates.unshift(...regionalCandidates);
   for (const n of agri.candidates) {
     const same = reductionCandidates.find((c) => c.amount === n.amount && (c.type === "first_home" || c.type === "self_cultivation"));
     if (same) {

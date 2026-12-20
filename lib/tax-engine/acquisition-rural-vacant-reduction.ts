@@ -10,6 +10,7 @@ import { ACQUISITION_REGIONAL as L, ACQUISITION_REGIONAL_CONST as C } from "./le
 import { round2 } from "./area-utils";
 import { calcFixedDeductionAmount } from "./acquisition-fixed-deduction-reductions";
 import { calcLimited25 } from "./acquisition-limited-25";
+import { applyRate } from "./tax-utils";
 import { readOrdinanceRate, pct, type RegionalAssessArgs } from "./acquisition-pop-decline-reduction";
 import { resolveRuralHousingRegime, resolveVacantHouseRange } from "./acquisition-regional-housing-era";
 import { isRealIsoDate } from "./utc-date";
@@ -153,8 +154,8 @@ export function assessVacantHouseReduction(args: RegionalAssessArgs): RegionalHo
     `빈집 정비 감면 적용 — ${L.SECTION_75_6_1}. 공동주택·오피스텔은 모든 세대가 빈집이어야 합니다. ` +
     "이 조문의 빈집 확인·철거일 판단·한도 단위에 대한 해석례는 찾지 못했습니다(확인 필요). 취득세에는 추징 규정이 없습니다.",
   );
-  const lim1 = share ? Math.floor(C.LIMIT_1 * share) : C.LIMIT_1;
-  const lim2 = share ? Math.floor(C.LIMIT_2 * share) : C.LIMIT_2;
+  const lim1 = share ? applyRate(C.LIMIT_1, share) : C.LIMIT_1;
+  const lim2 = share ? applyRate(C.LIMIT_2, share) : C.LIMIT_2;
   return {
     isEligible: true, amount: r.amount, baseAmount: r.base, baseUncapped: r.baseUncapped, ordinanceExtra: r.extra, capApplied: r.capApplied,
     reductionRate: C.RATE_25 + ordinance,

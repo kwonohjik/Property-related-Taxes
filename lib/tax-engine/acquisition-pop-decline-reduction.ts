@@ -12,6 +12,7 @@ import { isCapitalAreaByRegionCode } from "@/lib/geo/rural-house-location";
 import { classifyPopulationDeclineArea, populationDeclineLocationExcluded, toSigunguCode } from "./data/population-decline-areas";
 import { round2 } from "./area-utils";
 import { calcLimited25 } from "./acquisition-limited-25";
+import { applyRate } from "./tax-utils";
 import { resolvePopDeclineRegime, resolveUnsoldAptRange } from "./acquisition-regional-housing-era";
 import { reductionWholeHouseValue, reductionWholeHouseValueNotice } from "./acquisition-reduction-whole-value";
 import type { RegionalHousingDetail, RegionalHousingReductionInput } from "./types/acquisition-regional-housing.types";
@@ -149,10 +150,10 @@ export function assessPopDeclineReduction(args: RegionalAssessArgs): RegionalHou
     `인구감소지역 주택 감면 적용 — ${clause}. 취득일부터 3년 이내에 해당 주택을 매각·증여하면 경감된 취득세를 추징합니다(${L.SECTION_75_5_6}). ` +
     "이 조문의 무주택 판단 단위·신축 범위·조례 한도 계산에 대한 해석례는 찾지 못했습니다(확인 필요).",
   );
-  const cap1 = regime.clause4 ? `한도 ${won(share ? Math.floor(C.LIMIT_1 * share) : C.LIMIT_1)}원` : "한도 없음";
+  const cap1 = regime.clause4 ? `한도 ${won(share ? applyRate(C.LIMIT_1, share) : C.LIMIT_1)}원` : "한도 없음";
   const formula = regime.clause4
     ? `취득세 ${won(acquisitionTax)}원 × 25% = ${won(r.baseUncapped)}원${r.baseUncapped > r.base ? ` → ${cap1} 적용 ${won(r.base)}원` : ""}` +
-      `${ordinance > 0 ? ` · 조례 추가 ${won(r.extra)}원(${pct(ordinance)}%) · 합산 ${won(r.base + r.extra)}원${r.capApplied && r.base + r.extra > r.amount ? ` → 합산 한도 ${won(share ? Math.floor(C.LIMIT_2 * share) : C.LIMIT_2)}원 적용 ${won(r.amount)}원` : ""}` : ""}`
+      `${ordinance > 0 ? ` · 조례 추가 ${won(r.extra)}원(${pct(ordinance)}%) · 합산 ${won(r.base + r.extra)}원${r.capApplied && r.base + r.extra > r.amount ? ` → 합산 한도 ${won(share ? applyRate(C.LIMIT_2, share) : C.LIMIT_2)}원 적용 ${won(r.amount)}원` : ""}` : ""}`
     : `취득세 ${won(acquisitionTax)}원 × 25% = ${won(r.base)}원${ordinance > 0 ? ` + 조례 추가 ${won(r.extra)}원(${pct(ordinance)}%) = ${won(r.amount)}원` : ""} (한도 없음)`;
   return {
     isEligible: true, amount: r.amount, baseAmount: r.base, baseUncapped: r.baseUncapped, ordinanceExtra: r.extra, capApplied: r.capApplied,
