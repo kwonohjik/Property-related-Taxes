@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createCalculationRepository, resetLocalDB, db } from "@/lib/storage";
 import { buildBackup } from "@/lib/storage/backup-export";
 import { getCurrentUserId } from "@/lib/storage/current-user";
-import { ackInbox, isHistoryInboxEnabled, listInbox } from "@/lib/storage/dev-history-inbox";
+import { ackInbox, historyInboxDir, isHistoryInboxEnabled, listInbox } from "@/lib/storage/dev-history-inbox";
 import { pullDevHistoryInbox } from "@/lib/storage/dev-history-inbox-client";
 
 function tmpInbox() {
@@ -23,6 +23,30 @@ describe("게이트", () => {
     expect(isHistoryInboxEnabled("development", undefined)).toBe(false);
     expect(isHistoryInboxEnabled("production", "1")).toBe(false);
     expect(isHistoryInboxEnabled("test", "1")).toBe(false);
+  });
+});
+
+describe("historyInboxDir — 워크트리에서 띄운 서버도 메인 체크아웃 폴더를 본다", () => {
+  it("메인 체크아웃(.git 폴더) — cwd 아래", () => {
+    const root = tmpInbox();
+    mkdirSync(path.join(root, ".git"));
+    expect(historyInboxDir(root)).toBe(path.join(root, "data", "history-inbox"));
+  });
+
+  it("git 워크트리(.git 파일) — gitdir이 가리키는 메인 체크아웃 아래", () => {
+    const main = tmpInbox();
+    const wt = path.join(main, ".claude", "worktrees", "wt-a");
+    mkdirSync(wt, { recursive: true });
+    writeFileSync(path.join(wt, ".git"), `gitdir: ${path.join(main, ".git", "worktrees", "wt-a")}\n`);
+    expect(historyInboxDir(wt)).toBe(path.join(main, "data", "history-inbox"));
+  });
+
+  it(".git이 없거나 형식이 다르면 cwd 아래", () => {
+    const a = tmpInbox();
+    expect(historyInboxDir(a)).toBe(path.join(a, "data", "history-inbox"));
+    const b = tmpInbox();
+    writeFileSync(path.join(b, ".git"), "gitdir: /somewhere/else\n");
+    expect(historyInboxDir(b)).toBe(path.join(b, "data", "history-inbox"));
   });
 });
 

@@ -14,7 +14,7 @@
  * 1985.1.1. 미만 클램핑(소득세법 적용 하한)은 이 컴포넌트가 자체 state로 처리한다.
  */
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { DateInput } from "@/components/ui/date-input";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
@@ -66,6 +66,8 @@ export function CompanionAcqDateSection(props: {
   buildingCause?: "" | "inheritance" | "gift" | "carryover_gift";
 }) {
   const { block: p, isSplitable, isSplit, isMixedUse, acqDateLabel } = props;
+  // 단독 취득일 칸의 이름 — 연도·월·일 3칸을 「취득일」 그룹으로 묶는다(화면 읽기·E2E가 이름으로 찾게).
+  const acqDateLabelId = useId();
   const landCause = props.landCause || undefined;
   const buildingCause = props.buildingCause || undefined;
   const [dateClampMsg, setDateClampMsg] = useState(false);
@@ -109,7 +111,7 @@ export function CompanionAcqDateSection(props: {
             chip이 오른쪽 칸 안으로 들어가 "토글 아래 두 날짜" 구조가 성립하지 않는다.
             OFF일 때는 종전처럼 라벨·배지와 같은 줄. */}
         <div className="flex items-center gap-3 flex-wrap">
-          {!isSplit && <span className="text-sm font-medium">{acqDateLabel}</span>}
+          {!isSplit && <span id={acqDateLabelId} className="text-sm font-medium">{acqDateLabel}</span>}
           {!isSplit && isDeemedAcquisitionDate && (
             <span className="inline-flex items-center rounded border border-amber-300 bg-amber-100 px-1.5 py-0.5 text-micro font-semibold text-amber-900">
               의제취득(§98)
@@ -156,6 +158,7 @@ export function CompanionAcqDateSection(props: {
               onBlur={handleAcquisitionDateBlur}
               data-testid="acq-date-building"
               data-field={p.fieldAcquisitionDate ?? "acquisitionDate"}
+              aria-labelledby={acqDateLabelId}
             />
             {dateClampMsg && (
               <p className="text-xs text-amber-700 dark:text-amber-400">

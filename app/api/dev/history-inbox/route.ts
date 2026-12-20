@@ -1,10 +1,10 @@
 /**
  * 이력 받은편지함 API — 로컬 개발 서버 전용(`lib/storage/dev-history-inbox.ts`).
- * GET: 받은 백업 목록 · POST { names }: 가져간 파일을 done/으로 옮김.
+ * GET: 받은 백업 목록(+ 읽는 폴더 `dir` — 어디에 넣어야 하는지 확인용) · POST { names }: 가져간 파일을 done/으로 옮김.
  * 게이트가 닫혀 있으면 404(기능이 없는 것처럼).
  */
 import { NextResponse } from "next/server";
-import { ackInbox, isHistoryInboxEnabled, listInbox } from "@/lib/storage/dev-history-inbox";
+import { ackInbox, historyInboxDir, isHistoryInboxEnabled, listInbox } from "@/lib/storage/dev-history-inbox";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +14,7 @@ function notFound() {
 
 export async function GET() {
   if (!isHistoryInboxEnabled()) return notFound();
-  return NextResponse.json({ items: await listInbox() });
+  return NextResponse.json({ dir: historyInboxDir(), items: await listInbox() });
 }
 
 export async function POST(req: Request) {

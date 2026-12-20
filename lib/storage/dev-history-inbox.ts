@@ -8,14 +8,38 @@
  * 게이트: `npm run dev`(NODE_ENV=development) + opt-in `HISTORY_INBOX_DEV=1`.
  * 개발 서버는 같은 네트워크에 열려 있으므로 기본으로 닫는다. 배포(production)에서는 항상 닫힌다.
  * 가져간 파일은 `done/`으로 옮긴다(다시 가져와도 contentHash 중복으로 건너뛴다).
+ *
+ * 폴더는 **메인 체크아웃**의 `data/history-inbox/` 하나다 — 개발 서버를 git 워크트리에서 띄워도
+ * 같은 곳을 본다. 서버 cwd 기준이던 때는 워크트리 서버가 그 워크트리 폴더만 읽어, 메인에 넣은
+ * 파일이 화면에 안 나타났다(2026-12-20).
  */
+import { readFileSync } from "node:fs";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 
 export const HISTORY_INBOX_OPT_IN_ENV = "HISTORY_INBOX_DEV";
 
+/**
+ * cwd가 git 워크트리면(`.git`이 `gitdir: <메인>/.git/worktrees/<이름>`을 담은 파일) 메인 체크아웃 경로,
+ * 아니면 cwd 그대로.
+ */
+export function mainCheckoutRoot(cwd: string): string {
+  let dotGit: string;
+  try {
+    dotGit = readFileSync(path.join(cwd, ".git"), "utf8");
+  } catch {
+    return cwd; // .git이 폴더(메인 체크아웃)이거나 없음
+  }
+  const m = /^gitdir:\s*(.+?)\s*$/m.exec(dotGit);
+  if (!m) return cwd;
+  const gitdir = path.resolve(cwd, m[1]);
+  const marker = `${path.sep}.git${path.sep}worktrees${path.sep}`;
+  const i = gitdir.lastIndexOf(marker);
+  return i >= 0 ? gitdir.slice(0, i) : cwd;
+}
+
 export function historyInboxDir(cwd: string = process.cwd()): string {
-  return path.join(cwd, "data", "history-inbox");
+  return path.join(mainCheckoutRoot(cwd), "data", "history-inbox");
 }
 
 export function isHistoryInboxEnabled(
