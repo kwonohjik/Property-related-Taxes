@@ -60,6 +60,15 @@ export interface SummaryTableData {
   otherCreditRedistributed: number;
   /** 특례 ⑫c가 수증 상속인 세액(⑪ + 할증)을 넘어 다른 납세의무자에게 배부한 금액 합(조특법 §30의5⑩·§30의6⑤). 없으면 0 */
   priorGiftOverflowTotal: number;
+  /** 특례 증여세 중 남은 상속세보다 많아 공제하지 않는 금액(조특법 §30의5 「환급하지 아니한다」). 없거나 옛 이력은 0 */
+  specialCreditNonRefundable: number;
+  /**
+   * 위 금액의 기준인 「남은 상속세」에 세대생략 할증이 들어가거나 일반 증여세액공제(§28)를 먼저 뺐는지 —
+   * 법문 「상속세 산출세액보다 많은 경우 그 차액」과 계산 기준이 달라지는 경우(고지에 확인 필요를 붙인다)
+   */
+  specialCreditBasisAdjusted: boolean;
+  /** 상속개시일(YYYY-MM-DD) — 고지의 조특법 항 번호 연혁 선택용 */
+  deathDate: string;
   /** §29·§30 안분 echo(otherCreditTotal)가 있는 새 결과인지 — 옛 이력은 false(종전 고지 유지) */
   hasOtherCreditEcho: boolean;
   /**
@@ -636,6 +645,11 @@ export function buildSummaryTable(
     otherCreditAllocatedTotal,
     otherCreditRedistributed: result.heirAllocationResult?.otherCreditRedistributed ?? 0,
     priorGiftOverflowTotal: priorGiftOverflowShareTotal,
+    specialCreditNonRefundable: result.heirAllocationResult?.specialCreditNonRefundable ?? 0,
+    // creditDetail.giftTaxCredit = 일반 §28 공제(특례는 specialTreatmentCredit 별도 — inheritance-gift-tax-credit.ts 반환)
+    specialCreditBasisAdjusted:
+      (result.generationSkipSurcharge ?? 0) > 0 || (result.creditDetail?.giftTaxCredit ?? 0) > 0,
+    deathDate: result.appliedLawDate,
     hasOtherCreditEcho: result.heirAllocationResult?.otherCreditTotal !== undefined,
     culturalDeferralTotal: final.culturalDeferralTotal,
     culturalDeferralRedistributed: result.heirAllocationResult?.culturalDeferralRedistributed ?? 0,

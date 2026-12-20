@@ -662,6 +662,20 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // inheritance-gift.ts TAX_CREDIT.STARTUP_FUND_TAX_CREDIT — 특례 증여세 §28 공제·비환급(배부표 고지 인용)
+    id: "TAX_CREDIT.STARTUP_FUND_TAX_CREDIT",
+    citation: "조특법 §30의5⑩",
+    keywords: ["그 차액에 상당하는 증여세액은 환급하지 아니한다"],
+    keywordMode: "ALL",
+  },
+  {
+    // inheritance-gift.ts TAX_CREDIT.FAMILY_BUSINESS_APPLIES_STARTUP_RULES — 가업승계 §30의5 ⑧~⑬ 준용
+    id: "TAX_CREDIT.FAMILY_BUSINESS_APPLIES_STARTUP_RULES",
+    citation: "조특법 §30의6⑤",
+    keywords: ["제30조의5제8항부터 제13항까지의 규정을 준용한다"],
+    keywordMode: "ALL",
+  },
+  {
     // inheritance-gift.ts TAX_CREDIT.FAMILY_BUSINESS_EXCLUDES_STARTUP
     id: "TAX_CREDIT.FAMILY_BUSINESS_EXCLUDES_STARTUP",
     citation: "조특법 §30의6⑦",

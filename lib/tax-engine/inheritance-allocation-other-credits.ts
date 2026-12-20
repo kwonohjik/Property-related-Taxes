@@ -35,13 +35,21 @@ export interface OtherCreditAllocationInput {
   isFiledOnTime: boolean;
   /** §69 연도율(정수 퍼센트) */
   filingRatePct: number;
+  /**
+   * 요약 경로에서 공제하지 않은 특례 증여세(남은 상속세보다 많은 차액 — 조특법 §30의5 「환급하지 아니한다」).
+   * ⑫c 초과분 풀에서 남은 금액 중 이 금액까지만 비환급으로 떼고, 나머지는 배부 불가(unallocated)로 둔다 —
+   * 영리법인·비납세 수유자 몫이 커서 납세의무자 ⑬이 모자란 경우는 비환급이 아니다(요약 경로는 전액 공제).
+   */
+  specialNonRefundableCap?: number;
 }
 
 export interface OtherCreditAllocationResult {
   /** 처음 비율대로 안분한 몫을 넘어 다른 납세의무자에게 다시 안분한 §29·§30 금액 합 */
   redistributed: number;
-  /** 납세의무자 ⑬을 모두 0으로 만들어도 남은 금액(§29·§30 + ⑫c 초과분, 배부 불가) */
+  /** 납세의무자 ⑬을 모두 0으로 만들어도 남은 금액(§29·§30 + 비환급이 아닌 ⑫c 초과분, 배부 불가) */
   unallocated: number;
+  /** ⑫c 초과분 풀에서 남은 금액 중 요약 경로의 비환급 특례 증여세(specialNonRefundableCap)까지 — 배부 대상이 아니다 */
+  specialNonRefundable: number;
   /** 특례 ⑫c가 수증 상속인 세액을 넘어 다른 납세의무자에게 배부한 ⑫c 초과분 합 */
   overflow: number;
 }
@@ -155,9 +163,11 @@ export function allocateOtherCredits(
       : 0;
     h.finalTax = h.preFilingCreditTax - h.filingCredit;
   }
+  const specialNonRefundable = Math.min(overflowRes.remaining, Math.max(0, i.specialNonRefundableCap ?? 0));
   return {
     redistributed,
-    unallocated: overflowRes.remaining + creditRes.remaining,
+    unallocated: creditRes.remaining + overflowRes.remaining - specialNonRefundable,
+    specialNonRefundable,
     overflow: overflowPool - overflowRes.remaining,
   };
 }
