@@ -7,6 +7,7 @@ import { NextRequest } from "next/server";
 import { GET } from "@/app/api/address/land-grade/route";
 import hogeun from "../fixtures/vworld-ladgrd/hogeun-628-2.json";
 import naedong from "../fixtures/vworld-ladgrd/naedong-6-20.json";
+import moves604_2 from "../fixtures/vworld-land-move/hogeun-604-2.json";
 
 const ORIG_KEY = process.env.VWORLD_API_KEY;
 const realFetch = globalThis.fetch;
@@ -14,12 +15,18 @@ const realFetch = globalThis.fetch;
 const HOGEUN = "5013010400106280002";
 const NAEDONG = "2812514000100060020";
 
-/** 페이지 번호 → 응답 본문 · "throw"면 네트워크 실패 · number면 그 HTTP 상태 */
-function mockLadgrd(pages: Array<unknown | "throw" | number>) {
+const NO_MOVES = { response: { pageNo: "1", resultCode: "", totalCount: "0", numOfRows: "100", resultMsg: "" } };
+
+/** ladgrdList 페이지 번호 → 응답 본문 · "throw"면 네트워크 실패 · number면 그 HTTP 상태. `moves` = getLandMoveAttr 응답(기본 자료 없음) */
+function mockLadgrd(pages: Array<unknown | "throw" | number>, moves: unknown | "throw" = NO_MOVES) {
   const calls: URL[] = [];
   globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
     const url = new URL(String(input));
     calls.push(url);
+    if (url.pathname === "/ned/data/getLandMoveAttr") {
+      if (moves === "throw") throw new TypeError("fetch failed");
+      return new Response(JSON.stringify(moves), { status: 200, headers: { "content-type": "application/json" } });
+    }
     const body = pages[Number(url.searchParams.get("pageNo")) - 1];
     if (body === "throw") throw new TypeError("fetch failed");
     if (typeof body === "number") return new Response("", { status: body });
@@ -132,5 +139,34 @@ describe("GET /api/address/land-grade", () => {
     const res = await get(`pnu=${HOGEUN}`);
     expect(res.status).toBe(500);
     expect((await res.json()).error.code).toBe("VWORLD_API_KEY_MISSING");
+  });
+});
+
+describe("GET /api/address/land-grade — 분할·합병 사건(계획서 §12)", () => {
+  it("🔴 등급 이력 뒤 같은 PNU로 getLandMoveAttr를 불러 분할로 생김·합병만 싣는다", async () => {
+    const calls = mockLadgrd([hogeun], moves604_2);
+    const body = await (await get(`pnu=${HOGEUN}`)).json();
+    expect(body.parcelChanges).toEqual([
+      { date: "1992-10-19", kind: "split_from", reason: "604번에서 분할" },
+      { date: "2016-10-19", kind: "merged", reason: "604-3 605-3 605-4 609-4 번과 합병" },
+    ]);
+    const moveCall = calls.find((c) => c.pathname === "/ned/data/getLandMoveAttr");
+    expect(moveCall?.searchParams.get("pnu")).toBe(HOGEUN);
+    expect(moveCall?.searchParams.get("key")).toBe("test-key");
+  });
+
+  it("🔴 토지이동 이력 조회가 실패해도 등급 이력은 200 · parcelChanges null", async () => {
+    mockLadgrd([hogeun], "throw");
+    const res = await get(`pnu=${HOGEUN}`);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.history).toHaveLength(9);
+    expect(body.parcelChanges).toBeNull();
+  });
+
+  it("등급 조회가 실패하면 토지이동 이력은 부르지 않는다", async () => {
+    const calls = mockLadgrd([500]);
+    expect((await get(`pnu=${HOGEUN}`)).status).toBe(502);
+    expect(calls.some((c) => c.pathname === "/ned/data/getLandMoveAttr")).toBe(false);
   });
 });

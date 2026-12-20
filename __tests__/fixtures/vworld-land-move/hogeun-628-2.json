@@ -1,0 +1,68 @@
+{
+ "landMoves": {
+  "field": [
+   {
+    "ladMvmnHistSn": "13361",
+    "clsSn": "000",
+    "lndpclAr": "2483",
+    "lndcgrCodeNm": "전",
+    "ladMvmnPrvonshCode": "20",
+    "ldCode": "5013010400",
+    "ldCodeNm": "제주특별자치도 서귀포시 호근동",
+    "ladMvmnDe": "1973-12-14",
+    "mnnmSlno": "628-2",
+    "ladMvmnErsrDe": "1997-12-19",
+    "lndcgrCode": "01",
+    "pnu": "5013010400106280002",
+    "ladHistSn": "01",
+    "lastUpdtDt": "2026-10-31",
+    "regstrSeCodeNm": "토지대장",
+    "regstrSeCode": "1",
+    "ladMvmnPrvonshCodeNm": "분할되어 본번에 -9을 부함"
+   },
+   {
+    "ladMvmnHistSn": "220753",
+    "clsSn": "000",
+    "lndpclAr": "2417",
+    "lndcgrCodeNm": "전",
+    "ladMvmnPrvonshCode": "20",
+    "ldCode": "5013010400",
+    "ldCodeNm": "제주특별자치도 서귀포시 호근동",
+    "ladMvmnDe": "1997-12-19",
+    "mnnmSlno": "628-2",
+    "ladMvmnErsrDe": "2006-07-01",
+    "lndcgrCode": "01",
+    "pnu": "5013010400106280002",
+    "ladHistSn": "02",
+    "lastUpdtDt": "2026-10-31",
+    "regstrSeCodeNm": "토지대장",
+    "regstrSeCode": "1",
+    "ladMvmnPrvonshCodeNm": "분할되어 본번에 -11을 부함"
+   },
+   {
+    "ladMvmnHistSn": "617116",
+    "clsSn": "000",
+    "lndpclAr": "2417",
+    "lndcgrCodeNm": "전",
+    "ladMvmnPrvonshCode": "51",
+    "ldCode": "5013010400",
+    "ldCodeNm": "제주특별자치도 서귀포시 호근동",
+    "ladMvmnDe": "2006-07-01",
+    "mnnmSlno": "628-2",
+    "ladMvmnErsrDe": "9999-12-31",
+    "lndcgrCode": "01",
+    "pnu": "5013010400106280002",
+    "ladHistSn": "03",
+    "lastUpdtDt": "2026-10-31",
+    "regstrSeCodeNm": "토지대장",
+    "regstrSeCode": "1",
+    "ladMvmnPrvonshCodeNm": "제주도 서귀포시에서 행정관할구역변경"
+   }
+  ],
+  "pageNo": "1",
+  "resultCode": "",
+  "totalCount": "3",
+  "numOfRows": "100",
+  "resultMsg": ""
+ }
+}

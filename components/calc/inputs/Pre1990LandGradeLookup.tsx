@@ -16,8 +16,10 @@ import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCar
 import {
   FIRST_LAND_PRICE_DATE,
   NEW_GRADE_START_DATE,
+  parcelChangesAfter,
   pickPre1990Grades,
   type LandGradeRecord,
+  type ParcelChangeEvent,
   type PickFailReason,
   type PickedGrade,
 } from "@/lib/address/pre1990-land-grade-pick";
@@ -45,6 +47,9 @@ interface Outcome {
   acqDate: string;
   history: LandGradeRecord[];
   otherKinds: string[];
+  /** ③ 기준일 뒤 분할·합병 · `null` = 토지이동 이력 조회 실패 */
+  parcelChanges: ParcelChangeEvent[] | null;
+  acqBaseDate: string;
   rows: { key: GradeKey; label: string; pick: PickedGrade; before: string; after: string }[];
 }
 
@@ -100,7 +105,8 @@ export function Pre1990LandGradeLookup({ form, onChange, jibun, acquisitionDate 
         pre1990Grade_prev: rows[1].after,
         pre1990Grade_atAcq: rows[2].after,
       });
-      setOutcome({ acqDate: acq, history: pick.history, otherKinds: data.otherKinds ?? [], rows });
+      const parcelChanges: ParcelChangeEvent[] | null = Array.isArray(data.parcelChanges) ? parcelChangesAfter(data.parcelChanges, pick.acqBaseDate) : null;
+      setOutcome({ acqDate: acq, history: pick.history, otherKinds: data.otherKinds ?? [], parcelChanges, acqBaseDate: pick.acqBaseDate, rows });
     } catch {
       if (myId === reqId.current) setError("네트워크 오류 — 직접 입력하세요.");
     } finally {
@@ -154,10 +160,32 @@ export function Pre1990LandGradeLookup({ form, onChange, jibun, acquisitionDate 
               토지등급가격으로 정했습니다.
             </p>
           )}
-          <p className="text-caption text-muted-foreground">
-            ※ 취득 뒤 합병·분할된 필지면 이 이력이 취득 당시 필지의 것이 아닐 수 있습니다 — 합병된 필지는 남은 필지의 이력만
-            나오고, 1990년 뒤 분할된 필지는 분할 전 이력이 빠집니다. 취득 당시 지번(말소된 지번 포함)의 토지대장 등본과 대조하세요.
-          </p>
+          {outcome.parcelChanges === null ? (
+            <p className="text-caption text-muted-foreground" data-testid="pre1990-grade-parcel-unknown">
+              ※ 토지이동 이력을 조회하지 못해 분할·합병 여부를 확인하지 못했습니다. 취득 뒤 합병·분할된 필지면 이 이력이 취득 당시
+              필지의 것이 아닐 수 있습니다 — 합병된 필지는 남은 필지의 이력만 나오고, 분할로 생긴 필지는 분할 전 이력이 빠집니다.
+              취득 당시 지번(말소된 지번 포함)의 토지대장 등본과 대조하세요.
+            </p>
+          ) : outcome.parcelChanges.length > 0 ? (
+            <div className="text-xs text-amber-700 dark:text-amber-400 space-y-0.5" data-testid="pre1990-grade-parcel-changed">
+              <p>⚠ {outcome.acqBaseDate} 뒤에 이 필지가 분할·합병되어 위 등급이 취득 당시 필지의 것이 아닐 수 있습니다:</p>
+              <ul className="list-disc pl-5">
+                {outcome.parcelChanges.map((e) => (
+                  <li key={`${e.date}|${e.reason}`}>
+                    {e.date} 「{e.reason}」 —{" "}
+                    {e.kind === "split_from"
+                      ? "분할로 생긴 필지라 분할 전 등급 이력이 없습니다. 분할 전 필지(모번지)의 토지대장 등급을 확인하세요."
+                      : "합병된 다른 필지의 등급 이력은 나오지 않습니다. 취득한 땅이 합병된 필지였다면 그 필지(말소된 지번)의 토지대장 등급을 확인하세요."}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <p className="text-caption text-muted-foreground" data-testid="pre1990-grade-parcel-same">
+              ※ 토지이동 이력(VWorld)상 {outcome.acqBaseDate} 뒤 이 필지가 분할로 생기거나 다른 필지와 합병된 적이 없어, 위 등급
+              이력은 그때부터 같은 필지의 것입니다(일부를 떼어 낸 분할은 남은 필지의 등급 이력이 이어집니다).
+            </p>
+          )}
           <CollapsibleHintCard tone="slate" summary={`토지대장 등급 이력 ${outcome.history.length}건 (VWorld)`}>
             <table className="w-full text-xs" data-testid="pre1990-grade-history">
               <thead>
