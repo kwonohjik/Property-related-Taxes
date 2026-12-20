@@ -7,6 +7,7 @@ import { UNLISTED_AI_DOC_LABELS } from "@/lib/calc/unlisted-stock-ai-labels";
 import type { UnlistedAiExtractResult } from "@/lib/unlisted-stock-ai/route-contract";
 import type { MissingDocument } from "@/lib/unlisted-stock-ai/classify";
 import { missingFormBlockerKind } from "@/lib/unlisted-stock-ai/build-fragment";
+import { UnlistedPdfUsageLine } from "./UnlistedPdfProgressStep";
 
 export function UnlistedPdfReviewSummary({ result, missing, blockers: allBlockers, notices }: { result: UnlistedAiExtractResult; missing: MissingDocument[]; blockers: string[]; notices: string[] }) {
   const failed = new Set(result.findings.filter((f) => f.kind === "extraction_failed").flatMap((f) => f.docRefs));
@@ -40,10 +41,7 @@ export function UnlistedPdfReviewSummary({ result, missing, blockers: allBlocker
           </ToneCard>
         </div>
       )}
-      <p className="text-caption text-muted-foreground" data-testid="unlisted-pdf-usage">
-        이번 분석 비용 약 {result.usage.costPartial ? "(일부 호출 제외) " : ""}
-        <b>${result.usage.costUsd.toFixed(3)}</b> (정가 기준 추정 · 호출 {result.usage.calls}회 합산)
-      </p>
+      <UnlistedPdfUsageLine usage={result.usage} />
       {blockers.length > 0 && (
         <div data-testid="unlisted-pdf-blockers">
           <ToneCard tone="rose" title="이 자료로는 종목을 만들 수 없습니다">

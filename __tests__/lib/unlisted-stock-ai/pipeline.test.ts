@@ -68,12 +68,22 @@ describe("PL — runUnlistedAiPipeline", () => {
     const f15 = r.bundle.find((d) => d.kind === "form15");
     expect(f15?.kind === "form15" && f15.data.rows[0].amount.page).toBe(4); // 잘린 PDF 2쪽 → 파일 4쪽
     expect(r.usage).toMatchObject({ calls: 3, input: 30, output: 15 });
+    expect(r.usage.subscription).toBeUndefined();
     expect(events.filter((e) => e.type === "stage").map((e) => e.type === "stage" && `${e.stage}:${e.done}/${e.total}`)).toEqual([
       "classify:0/1", "classify:1/1", "extract:0/2", "extract:1/2", "extract:2/2", "crosscheck:0/1", "crosscheck:1/1",
     ]);
     expect(r.blockers[0]).toContain("평가기준일 현재(가결산) 재무상태표가 없습니다");
   });
 
+  it("PL-1b 구독 실행부 → 중간·최종 사용량 모두 subscription", async () => {
+    const { runner } = fakeRunner();
+    const events: UnlistedAiStreamEvent[] = [];
+    const r = await runUnlistedAiPipeline({ files: [await file(4)], runner, subscription: true, emit: (e) => events.push(e) });
+    expect(r.usage.subscription).toBe(true);
+    const mid = events.filter((e) => e.type === "usage");
+    expect(mid.length).toBeGreaterThan(0);
+    expect(mid.every((e) => e.type === "usage" && e.usage.subscription === true)).toBe(true);
+  });
   it("PL-2 문서 1건 추출 실패 → extraction_failed finding · 나머지는 계속", async () => {
     const { runner } = fakeRunner({ failKind: "form3" });
     const r = await runUnlistedAiPipeline({ files: [await file(4)], runner });

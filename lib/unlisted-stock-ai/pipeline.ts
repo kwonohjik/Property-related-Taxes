@@ -52,6 +52,8 @@ export async function runUnlistedAiPipeline(opts: {
   signal?: AbortSignal;
   emit?: (e: UnlistedAiStreamEvent) => void;
   runner?: StructuredRunner;
+  /** 구독 CLI 실행부 — 사용량 표시를 「API 요금 없음」으로 바꾼다 */
+  subscription?: boolean;
   concurrency?: number;
 }): Promise<UnlistedAiExtractResult> {
   const { files, signal } = opts;
@@ -61,7 +63,7 @@ export async function runUnlistedAiPipeline(opts: {
   const calls: { model: string; usage: AiUsage }[] = [];
   const findings: CrossCheckFinding[] = [];
   const notices: string[] = [];
-  const pushUsage = () => emit({ type: "usage", usage: sumUsage(calls) });
+  const pushUsage = () => emit({ type: "usage", usage: sumUsage(calls, opts.subscription) });
 
   // 1. 분류 — 파일마다 1회
   const classified: ClassifiedDocument[] = [];
@@ -136,5 +138,5 @@ export async function runUnlistedAiPipeline(opts: {
   if (scanPages > 0) notices.push(`텍스트 층이 없는 쪽(스캔) ${scanPages}개는 원문 숫자 대조를 할 수 없어 서식 간 검산만 했습니다.`);
   emit({ type: "stage", stage: "crosscheck", done: 1, total: 1 });
 
-  return { documents: classified, bundle: docs, findings, blockers: set.blockers, notices, usage: sumUsage(calls) };
+  return { documents: classified, bundle: docs, findings, blockers: set.blockers, notices, usage: sumUsage(calls, opts.subscription) };
 }
