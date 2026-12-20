@@ -79,6 +79,7 @@ export async function POST(request: NextRequest) {
           signal: request.signal,
           emit: send,
           runner: useCli ? runStructuredViaCli : undefined,
+          subscription: useCli,
         });
         send({ type: "result", data });
       } catch (e) {

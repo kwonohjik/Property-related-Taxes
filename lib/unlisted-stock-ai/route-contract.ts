@@ -38,6 +38,8 @@ export type UnlistedAiUsage = {
   output: number;
   costUsd: number;
   costPartial: boolean;
+  /** Claude 구독(`claude` CLI)으로 호출했다 — API 요금이 없고 금액은 정가 환산 추정일 뿐이다 */
+  subscription?: boolean;
 };
 
 import type { ClassifiedDocument } from "./classify";

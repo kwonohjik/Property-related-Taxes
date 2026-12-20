@@ -3,8 +3,9 @@ import type { AiUsage } from "@/lib/one-house-ai/model";
 import { estimateUsageCostUsd } from "@/lib/one-house-ai/usage-cost";
 import type { UnlistedAiUsage } from "./route-contract";
 
-export function sumUsage(calls: readonly { model: string; usage: AiUsage }[]): UnlistedAiUsage {
+export function sumUsage(calls: readonly { model: string; usage: AiUsage }[], subscription = false): UnlistedAiUsage {
   const total: UnlistedAiUsage = { calls: 0, input: 0, cacheRead: 0, cacheWrite: 0, output: 0, costUsd: 0, costPartial: false };
+  if (subscription) total.subscription = true;
   for (const c of calls) {
     total.calls++;
     total.input += c.usage.input;

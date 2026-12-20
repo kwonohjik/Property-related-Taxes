@@ -57,12 +57,14 @@ describe("RT — 요청 검사", () => {
     pipeline.mockResolvedValue({ documents: [], bundle: [], findings: [], blockers: [], notices: [], usage: { calls: 0 } });
     await lines(await call([{ name: "a.pdf", bytes: await pdf() }]));
     expect(pipeline.mock.calls[0][0].runner).toBeUndefined();
+    expect(pipeline.mock.calls[0][0].subscription).toBe(false);
     cliMode.mockReturnValue(true);
     delete process.env.ANTHROPIC_API_KEY;
     const res = await call([{ name: "a.pdf", bytes: await pdf() }]);
     expect(res.status).toBe(200);
     await lines(res);
     expect(typeof pipeline.mock.calls[1][0].runner).toBe("function");
+    expect(pipeline.mock.calls[1][0].subscription).toBe(true); // 비용 줄 「API 요금 없음」
   });
   it("RT-2 파일 없음·개수 초과 → 400 · PDF 아님 → 400 NOT_PDF", async () => {
     expect((await call([])).status).toBe(400);
