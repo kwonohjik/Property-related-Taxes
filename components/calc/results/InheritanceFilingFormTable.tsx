@@ -39,7 +39,8 @@ import type {
   Heir,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { isWithin13Cutoff } from "@/lib/tax-engine/inheritance-gift-common";
-import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes/inheritance-gift";
+import { startupAggregationCitation } from "@/lib/tax-engine/special-treatment-citation";
+import { familyBusinessAppliesStartupCitation } from "@/lib/tax-engine/special-treatment-citation";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import {
   getPropertyCategoryLabel,
@@ -119,7 +120,7 @@ export function InheritanceFilingFormTable({
           </thead>
           <tbody>
             {includedGifts.map((gift, i) =>
-              renderGiftRow(gift, i, heirById, /* dimmed */ false),
+              renderGiftRow(gift, i, heirById, /* dimmed */ false, deathDate),
             )}
           </tbody>
           <tfoot className="bg-gray-50 dark:bg-gray-800 border-t-2 border-gray-300 dark:border-gray-600 font-semibold">
@@ -163,7 +164,7 @@ export function InheritanceFilingFormTable({
               </thead>
               <tbody>
                 {excludedGifts.map((gift, i) =>
-                  renderGiftRow(gift, i, heirById, /* dimmed */ true),
+                  renderGiftRow(gift, i, heirById, /* dimmed */ true, deathDate),
                 )}
               </tbody>
             </table>
@@ -185,6 +186,7 @@ function renderGiftRow(
   index: number,
   heirById: Map<string, Heir>,
   dimmed: boolean,
+  deathDate: string,
 ) {
   const isCorporate = gift.beneficiaryType === "corporate";
   const recipient = gift.doneeId
@@ -250,13 +252,13 @@ function renderGiftRow(
         {/* 조특법 특례 라벨 — §30의5⑨·§30의6⑤ 기간 무관 가산 (상속세 경로 전용) */}
         {!dimmed && !isCorporate && gift.specialTreatmentType === "startup" && (
           <span className="ml-1 inline-block bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 rounded px-1">
-            {/* 기간 무관 가산은 ⑨ — ⑧은 §3의2① 상속재산 가산 간주 조항 (RO2612 pdf-besshi-inheritance-08) */}
-            {TAX_CREDIT.STARTUP_FUND_AGGREGATION} 기간무관 가산
+            {/* 기간 무관 가산은 현행 ⑨(2022.12.31.까지 개시분 ⑧ — 상속개시일 시행본 번호) — 현행 ⑧은 §3의2① 상속재산 가산 간주 조항 (RO2612 pdf-besshi-inheritance-08) */}
+            {startupAggregationCitation(deathDate)} 기간무관 가산
           </span>
         )}
         {!dimmed && !isCorporate && gift.specialTreatmentType === "family_business" && (
           <span className="ml-1 inline-block bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 rounded px-1">
-            §30의6⑤ 준용
+            {familyBusinessAppliesStartupCitation(deathDate)} 준용
           </span>
         )}
         {/* [B] 과세표준 출처 라벨 — manual 직접 입력 vs auto §53 도출 */}

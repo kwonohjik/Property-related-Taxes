@@ -79,19 +79,19 @@ test.describe("조특법 특례 사전증여 상속 UI (§30의5⑨·§30의6⑤
 
     // §30의5⑩ 기납부 증여세 입력란 (giftTaxPaid 경로)
     await expect(
-      page.getByText("기납부 증여세 (§30의5⑩ — 자동·수정 가능)"),
+      page.getByText("기납부 증여세 (조특법 §30의5⑩ — 자동·수정 가능)"),
     ).toBeVisible();
 
     // 가업승계로 전환 → §30의6⑤ 준용 안내
     await page.getByText("가업승계 §30의6").click();
     await expect(
-      page.getByText(/§30의6⑤ — 가업승계 주식은 §30의5⑧~⑬ 준용/),
+      page.getByText(/조특법 §30의6⑤ — 가업승계 주식은 창업자금 규정\(조특법 §30의5⑨ 등\)을 준용/),
     ).toBeVisible();
 
     // 일반 증여로 복귀 → 기납부 입력란 숨겨짐
     await page.getByText("일반 증여").click();
     await expect(
-      page.getByText("기납부 증여세 (§30의5⑩ — 자동·수정 가능)"),
+      page.getByText("기납부 증여세 (조특법 §30의5⑩ — 자동·수정 가능)"),
     ).toHaveCount(0);
   });
 

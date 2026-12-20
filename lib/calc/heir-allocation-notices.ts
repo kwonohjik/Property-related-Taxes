@@ -6,26 +6,12 @@
 
 import { INH, TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { fmt, type SummaryTableData } from "@/lib/calc/heir-allocation-summary";
+import { specialCreditCitation } from "@/lib/tax-engine/special-treatment-citation";
 
 export interface AllocationNotice {
   /** 화면 data-testid 접미 — `heir-summary-${key}` */
   key: string;
   text: string;
-}
-
-/**
- * 조특법 특례 증여세 공제 조항 인용 — 상속개시일에 시행 중이던 항 번호.
- * §30의5: 2022.12.31.까지 ⑨ · 2023.1.1.부터 ⑩. §30의6 준용 항: 2019.12.31.까지 ③ · 2020.1.1.~2023.12.31. ④ · 2024.1.1.부터 ⑤.
- */
-function specialCreditCitation(deathDate: string, part = ""): string {
-  const startup = deathDate < "2023-01-01" ? TAX_CREDIT.STARTUP_FUND_TAX_CREDIT_PRE_2023 : TAX_CREDIT.STARTUP_FUND_TAX_CREDIT;
-  const family =
-    deathDate < "2020-01-01"
-      ? TAX_CREDIT.FAMILY_BUSINESS_APPLIES_STARTUP_RULES_PRE_2020
-      : deathDate < "2024-01-01"
-        ? TAX_CREDIT.FAMILY_BUSINESS_APPLIES_STARTUP_RULES_2020_2023
-        : TAX_CREDIT.FAMILY_BUSINESS_APPLIES_STARTUP_RULES;
-  return `${startup}${part ? ` ${part}` : ""}, 가업승계는 ${family} 준용`;
 }
 
 const CREDIT_NAMES =`외국납부세액공제(${TAX_CREDIT.INH_FOREIGN})·단기재상속세액공제(${TAX_CREDIT.SHORT_TERM_REINH})`;

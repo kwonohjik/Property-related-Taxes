@@ -662,6 +662,13 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // inheritance-gift.ts TAX_CREDIT.STARTUP_FUND_AGGREGATION — 특례 증여 기간 무관 가산 · §24 3호 제외(화면 인용)
+    id: "TAX_CREDIT.STARTUP_FUND_AGGREGATION",
+    citation: "조특법 §30의5⑨",
+    keywords: ["증여받은 날부터 상속개시일까지의 기간과 관계없이 상속세 과세가액에 가산하되"],
+    keywordMode: "ALL",
+  },
+  {
     // inheritance-gift.ts TAX_CREDIT.STARTUP_FUND_TAX_CREDIT — 특례 증여세 §28 공제·비환급(배부표 고지 인용)
     id: "TAX_CREDIT.STARTUP_FUND_TAX_CREDIT",
     citation: "조특법 §30의5⑩",

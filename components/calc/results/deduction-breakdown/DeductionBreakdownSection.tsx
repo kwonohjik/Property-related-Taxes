@@ -239,6 +239,7 @@ export function DeductionBreakdownSection({ result, estateItems, debtItems, heir
             <DeductionLimitDetailCard
               detail={dd.deductionLimitDetail}
               rawTotalDeduction={dd.rawTotalDeduction}
+              deathDate={deathDate}
             />
           )}
         </div>

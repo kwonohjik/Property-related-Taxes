@@ -21,6 +21,8 @@ import { DetailTable, DetailRow, ExpandButton } from "../deduction-breakdown/sha
 import { Frac } from "../shared/FormulaParts";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { INH } from "@/lib/tax-engine/legal-codes";
+import { startupTaxCreditCitation } from "@/lib/tax-engine/special-treatment-citation";
+import { familyBusinessAppliesStartupCitation } from "@/lib/tax-engine/special-treatment-citation";
 import { heirValueRatioLimitDetail } from "@/lib/tax-engine/inheritance-gift-credit-value-ratio";
 
 /** R2: 납세의무자(엔진 isTaxPayer)의 사전증여 증여세 산출세액 합 (⑫ 표시 조건) — 영리법인·상속인 외 자연인은 ⑩ */
@@ -185,7 +187,7 @@ export function HeirGiftCreditDetailCard({
                           value={formatKRW(p.priorGiftCredit - specialKept)}
                         />
                         <DetailRow
-                          label={`${name} ⓓ 특례 증여세액(${TAX_CREDIT.STARTUP_FUND_TAX_CREDIT}·${TAX_CREDIT.FAMILY_BUSINESS}⑤ — ⓑ 한도 없음)`}
+                          label={`${name} ⓓ 특례 증여세액(${startupTaxCreditCitation(result.appliedLawDate)}·${familyBusinessAppliesStartupCitation(result.appliedLawDate)} — ⓑ 한도 없음)`}
                           value={formatKRW(specialFull)}
                         />
                         {specialCut > 0 && (
