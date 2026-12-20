@@ -15,6 +15,8 @@ import { INH } from "@/lib/tax-engine/legal-codes";
 import { GIFT } from "@/lib/tax-engine/legal-codes";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { useState } from "react";
+import { FILING_CREDIT_NOT_ON_TIME_LABEL } from "@/lib/tax-engine/credits/filing-credit";
+import { FILING_CREDIT_NO_BASE_LABEL } from "@/lib/tax-engine/credits/filing-credit";
 import type {
   TaxCreditResult,
   PriorGiftCreditDetail,
@@ -309,6 +311,38 @@ function buildSection30Formula(
   );
 }
 
+/**
+ * 신고세액공제가 0원인 사유 — 엔진 breakdown의 사유 단계로 판정한다. 사유 단계가 없으면 null(일반 산식).
+ *
+ * - 조특법 특례 신고세액공제 배제(§30의5⑪ · 2022.12.31.까지 ⑩)는 **증여세** 신고에만 있다. 상속세는 특례 증여세를
+ *   공제받아도 §69 신고세액공제가 배제되지 않는다 — 2026-12-20 전에는 상속세에서도 특례 공제 + 0원이면 이 사유를 보였다.
+ * - 기한 내 미신고 · 공제할 신고분 세액 없음은 calcFilingCredit의 사유 라벨(FILING_CREDIT_*_LABEL).
+ */
+export function filingCreditZeroReason(credit: TaxCreditResult, isInheritance: boolean): string | null {
+  if (credit.filingCredit !== 0) return null;
+  if (!isInheritance) {
+    // 옛 이력 호환 — 2026-06-11 특례 2-스트림 전환 뒤 운영 증여 결과의 일반분 creditDetail에는 이 배제 단계가 없다
+    //   (gift-tax-two-stream.ts가 일반분 specialTreatment를 지움). 그 전 단일 경로 결과만 엔진이 lawRef ⑪로 남겼다.
+    // 「조특법 §30의5⑩」은 2022.12.31.까지 배제 항이자 현행 특례 공제 항이라 lawRef만으로는 가리지 못한다 — 엔진 라벨 끝말까지 본다
+    const excluded = credit.breakdown.find(
+      (s) =>
+        (s.lawRef === TAX_CREDIT.STARTUP_FUND_NO_FILING_CREDIT ||
+          s.lawRef === TAX_CREDIT.STARTUP_FUND_NO_FILING_CREDIT_PRE_2023) &&
+        s.label.endsWith("신고세액공제 배제"),
+    );
+    if (excluded) {
+      return `신고세액공제 = 0 (${excluded.lawRef} — 창업자금·가업승계 증여세 과세특례를 적용받아 신고세액공제 배제)`;
+    }
+  }
+  if (credit.breakdown.some((s) => s.label === FILING_CREDIT_NOT_ON_TIME_LABEL)) {
+    return `신고세액공제 = 0 (${TAX_CREDIT.FILING_CREDIT} — 법정신고기한 내에 신고하지 않음)`;
+  }
+  if (credit.breakdown.some((s) => s.label === FILING_CREDIT_NO_BASE_LABEL)) {
+    return "신고세액공제 = 0 (공제할 신고분 세액이 없음)";
+  }
+  return null;
+}
+
 // ============================================================
 // §69 산식 빌더 (filingCreditBase + totalComputedTaxWithSurcharge)
 // ============================================================
@@ -336,12 +370,12 @@ function buildSection69Formula(
   const cultural = culturalDeferral;
   const allOthersZero = foreign === 0 && special === 0 && shortTerm === 0;
 
-  // §30의5⑪ 배제 케이스: 창업자금 특례 적격(specialTreatmentCredit > 0) + 신고세액공제 = 0
-  const isStartupExcluded = special > 0 && credit.filingCredit === 0;
-  if (isStartupExcluded) {
+  // 신고세액공제 0원 — 엔진이 남긴 사유 단계로 이유를 밝힌다(산식 「기준 × 율 = 0」은 사실과 어긋난다)
+  const zeroReason = filingCreditZeroReason(credit, isInheritance);
+  if (zeroReason) {
     return (
       <div className="text-micro text-amber-700 dark:text-amber-400">
-        신고세액공제 = 0 (조특법 §30의5⑪ — 창업자금 증여세 과세특례 선택 시 신고세액공제 배제)
+        {zeroReason}
       </div>
     );
   }
@@ -413,7 +447,7 @@ interface CreditRowProps {
 
 function CreditRow({ label, amount, lawRef, highlight, formula }: CreditRowProps) {
   const [expanded, setExpanded] = useState(false);
-  // formula가 있으면 amount===0이어도 사유 안내를 위해 렌더 (§30의5⑪ 신고세액공제 배제 등)
+  // formula가 있으면 amount===0이어도 사유 안내를 위해 렌더 (신고세액공제 0원 사유 등)
   if (amount === 0 && !formula) return null;
   return (
     <div className="space-y-1">

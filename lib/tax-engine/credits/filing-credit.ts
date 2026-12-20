@@ -83,6 +83,10 @@ export interface FilingCreditResult {
   breakdown: CalculationStep[];
 }
 
+/** 신고세액공제 0원 사유 breakdown 라벨 — 화면(TaxCreditBreakdownCard)이 같은 문자열로 사유를 찾는다 */
+export const FILING_CREDIT_NOT_ON_TIME_LABEL = "신고세액공제 — 법정기한 내 미신고";
+export const FILING_CREDIT_NO_BASE_LABEL = "신고세액공제 — 공제 기준세액 없음";
+
 /**
  * 신고세액공제 계산 (§69)
  *
@@ -99,9 +103,7 @@ export function calcFilingCredit(input: FilingCreditInput): FilingCreditResult {
       appliedRate,
       breakdown: [
         {
-          label: isFiledOnTime
-            ? "신고세액공제 — 공제 기준세액 없음"
-            : "신고세액공제 — 법정기한 내 미신고",
+          label: isFiledOnTime ? FILING_CREDIT_NO_BASE_LABEL : FILING_CREDIT_NOT_ON_TIME_LABEL,
           amount: 0,
           lawRef: TAX_CREDIT.FILING_CREDIT,
         },
