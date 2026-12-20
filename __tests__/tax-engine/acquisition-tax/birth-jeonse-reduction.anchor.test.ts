@@ -76,9 +76,9 @@ describe("출산·양육 — 금액 (신본문 · 2026-03-01 취득 · 2026-01-1
 });
 
 describe("출산·양육 — 연혁 게이트 (취득일 기준)", () => {
-  it("A4 취득일 2025-12-30(구본문) vs 2025-12-31(신본문) — 고지 문구가 다르다", () => {
-    const oldR = buy(500_000_000, "2025-12-30", birth({ childBirthDate: "2025-06-01" }));
-    const newR = buy(500_000_000, "2025-12-31", birth({ childBirthDate: "2025-06-01" }));
+  it("A4 취득일 2025-12-31(구본문) vs 2026-01-01(신본문 — 법률 제21309호 시행일) — 고지 문구가 다르다", () => {
+    const oldR = buy(500_000_000, "2025-12-31", birth({ childBirthDate: "2025-06-01" }));
+    const newR = buy(500_000_000, "2026-01-01", birth({ childBirthDate: "2025-06-01" }));
     expect(oldR.reductionType).toBe("birth_childcare");
     expect(newR.reductionType).toBe("birth_childcare");
     expect(notes(oldR)).toContain("상시 거주");
@@ -86,9 +86,9 @@ describe("출산·양육 — 연혁 게이트 (취득일 기준)", () => {
     expect(notes(oldR)).not.toContain("먼저 감면을 신청하는 1개의 주택");
   });
 
-  it("A5 구본문(취득 2025-12-30)은 출산 2025-12-31까지 · 2026-01-01 출산이면 불성립", () => {
-    expect(buy(500_000_000, "2025-12-30", birth({ childBirthDate: "2025-12-31" })).reductionType).toBe("birth_childcare");
-    const r = buy(500_000_000, "2025-12-30", birth({ childBirthDate: "2026-01-01" }));
+  it("A5 구본문(취득 2025-12-31)은 출산 2025-12-31까지 · 2026-01-01 출산이면 불성립", () => {
+    expect(buy(500_000_000, "2025-12-31", birth({ childBirthDate: "2025-12-31" })).reductionType).toBe("birth_childcare");
+    const r = buy(500_000_000, "2025-12-31", birth({ childBirthDate: "2026-01-01" }));
     expect(r.reductionAmount).toBe(0);
     expect(notes(r)).toContain("법률 제21309호 부칙 제6조");
   });
@@ -116,10 +116,10 @@ describe("출산·양육 — 연혁 게이트 (취득일 기준)", () => {
     expect(buy(500_000_000, "2032-03-11", birth(b)).reductionAmount).toBe(0);
   });
 
-  it("구본문 취득(2025-12-30)은 출산 2026년생(출산일 전 취득)을 감면하지 않는다 — 신본문은 2025.12.31. 이후 취득부터", () => {
-    const r = buy(500_000_000, "2025-12-30", birth({ childBirthDate: "2026-06-15" }));
+  it("구본문 취득(2025-12-31)은 출산 2026년생(출산일 전 취득)을 감면하지 않는다 — 신본문은 2026.1.1. 이후 취득부터 (AR-04)", () => {
+    const r = buy(500_000_000, "2025-12-31", birth({ childBirthDate: "2026-06-15" }));
     expect(r.reductionAmount).toBe(0);
-    expect(buy(500_000_000, "2025-12-31", birth({ childBirthDate: "2026-06-15" })).reductionType).toBe("birth_childcare");
+    expect(buy(500_000_000, "2026-01-01", birth({ childBirthDate: "2026-06-15" })).reductionType).toBe("birth_childcare");
   });
 });
 
@@ -130,12 +130,20 @@ describe("출산·양육 — 게이트", () => {
     expect(notes(r)).toContain("확인 필요");
   });
 
-  it("A12 증여 취득 · 비주택 · 법인은 후보 없음", () => {
+  it("A12 증여 취득 — 신본문(2026.1.1.~)은 적용 + 확인 필요(리뷰 Q-1) · 종전 본문은 미적용(확인 필요) · 비주택 · 법인은 후보 없음", () => {
     // 증여는 시가표준액이 있어야 세액이 0이 아니다(시료 기본값이 가드를 가리지 않게)
     const gift = buy(500_000_000, "2026-03-01", birth({ acquisitionCause: "gift", standardValue: 500_000_000 }));
-    expect(gift.acquisitionTax).toBeGreaterThan(0);
-    expect(gift.reductionType).not.toBe("birth_childcare");
-    expect(notes(gift)).toContain("유상거래 주택");
+    expect(gift.acquisitionTax).toBe(17_500_000); // §11①2호 3.5%
+    expect(gift.reductionType).toBe("birth_childcare");
+    expect(gift.reductionAmount).toBe(5_000_000);
+    expect(notes(gift)).toContain("유상거래가 아닌 취득에도");
+    expect(notes(gift)).toContain("확인이 필요합니다");
+    const oldGift = buy(500_000_000, "2025-06-01", birth({ acquisitionCause: "gift", standardValue: 500_000_000, childBirthDate: "2025-01-10" }));
+    expect(oldGift.acquisitionTax).toBe(17_500_000);
+    expect(oldGift.reductionAmount).toBe(0);
+    expect(notes(oldGift)).toContain("출산·양육 감면 미적용(확인 필요)");
+    // 형제 — 매매는 고지 없음
+    expect(notes(buy(500_000_000, "2026-03-01", birth()))).not.toContain("유상거래가 아닌 취득에도");
     expect(buy(500_000_000, "2026-03-01", birth({ propertyType: "land_other" as never })).reductionAmount).toBe(0);
     expect(buy(500_000_000, "2026-03-01", birth({ acquiredBy: "corporation" })).reductionType).not.toBe("birth_childcare");
   });
@@ -168,8 +176,8 @@ describe("§36의5 날짜 헬퍼", () => {
   it("resolveBirthChildcareRegime 경계", () => {
     expect(resolveBirthChildcareRegime("2023-12-31")).toBe("before_2024");
     expect(resolveBirthChildcareRegime("2024-01-01")).toBe("old_2024");
-    expect(resolveBirthChildcareRegime("2025-12-30")).toBe("old_2024");
-    expect(resolveBirthChildcareRegime("2025-12-31")).toBe("new_2025_12_31");
+    expect(resolveBirthChildcareRegime("2025-12-31")).toBe("old_2024");
+    expect(resolveBirthChildcareRegime("2026-01-01")).toBe("new_2025_12_31");
   });
   it("칸 단위 — 본세가 산출세액보다 작아도 감면은 본세를 넘지 않는다", () => {
     const r = calcBirthChildcareReduction({

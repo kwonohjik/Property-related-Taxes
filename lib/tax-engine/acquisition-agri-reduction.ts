@@ -9,6 +9,9 @@
  */
 import { ACQUISITION, ACQUISITION_AGRI, ACQUISITION_AGRI_CONST as C } from "./legal-codes";
 import { round2 } from "./area-utils";
+
+/** 면적(소수 2자리) → 0.01㎡ 정수 — 안분을 정수로 해 부동소수 곱 뒤 floor의 1원 과소를 피한다(리뷰 AR-09 · `acquisition-calamity-reduction.ts`와 같은 방식) */
+const centi = (a: number) => Math.round(round2(a) * 100);
 import { acquisitionTimingToday } from "./acquisition-timing";
 import {
   resolveAgriFacilityRegime, resolveReturnFarmerRegime, resolveReturnFarmPeriod,
@@ -17,7 +20,7 @@ import {
   assessFarmerQualification, assessFarmlandAreaLimit, assessFarmlandLocation, NON_FARMLAND_ACQUISITION_CAUSES,
   selfCultivationShareText,
 } from "./acquisition-self-cultivation-reduction";
-import { applyRate } from "./tax-utils";
+import { applyRate, safeMultiplyThenDivide } from "./tax-utils";
 import { isRealIsoDate } from "./utc-date";
 import type { AgriFacilityKind, AgriReductionDetail, AgriReductionInput } from "./types/acquisition-agri.types";
 import type { AcquisitionTaxInput, SelfCultivationLandKind } from "./types/acquisition.types";
@@ -249,7 +252,7 @@ export function assessReturnFarmerReduction(args: AgriArgs): AgriReductionDetail
       const eligibleArea = Math.min(newArea, round2(limit.maxArea - (input.existingFarmlandArea as number)));
       if (eligibleArea < newArea) {
         areaShare = { eligibleArea, totalArea: newArea };
-        eligibleBaseTax = Math.floor((acquisitionTax * eligibleArea) / newArea);
+        eligibleBaseTax = safeMultiplyThenDivide(acquisitionTax, centi(eligibleArea), centi(newArea));
         warnings.push(
           `이미 소유한 ${limit.kindLabel} ${(input.existingFarmlandArea as number).toLocaleString("ko-KR")}㎡와 취득 ${limit.kindLabel} ${newArea.toLocaleString("ko-KR")}㎡의 합계가 ${limit.kindLabel} 한도 ${limit.maxArea.toLocaleString("ko-KR")}㎡ 초과 — ` +
           `초과분은 경감대상에서 제외되어 경감대상 면적 ${eligibleArea.toLocaleString("ko-KR")}㎡분만 감면 적용 (${ACQUISITION.SELF_CULTIVATION_CRITERIA}②3호).`,

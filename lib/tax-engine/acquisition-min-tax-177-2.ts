@@ -18,8 +18,13 @@ export interface MinTax177Result {
 }
 
 export function calcMinTax177_2(a: {
-  /** 이번 취득의 산출세액(중과 반영) — 200만원 판정 */
+  /** 이번 취득의 산출세액(중과 반영) — 200만원 판정(`judgeTax`가 없을 때) */
   acquisitionTax: number;
+  /**
+   * 200만원 판정 세액 — 「「지방세법」에 따라 산출한 취득세의 세액」. §73·§92·종전 §74를 먼저 적용하고 남은 세액에
+   * 이 감면을 거는 순차 적용(§180 단서)에서는 남은 세액이 아니라 1차 감면 전 산출세액이다(AR-07). 없으면 `acquisitionTax`
+   */
+  judgeTax?: number;
   /** 1년 이내 합산분(합산 시행 전 취득이면 0) */
   priorTax: number;
   /** 85%를 거는 세액 — §13①~④ 중과분을 뺀 세액 */
@@ -27,7 +32,7 @@ export function calcMinTax177_2(a: {
   /** 면제하려던 금액(전부 면제 = 산출세액) — 85% 감면은 이 금액을 넘지 못한다 */
   exemptAmount: number;
 }): MinTax177Result {
-  const judgedTax = a.acquisitionTax + a.priorTax;
+  const judgedTax = (a.judgeTax ?? a.acquisitionTax) + a.priorTax;
   if (judgedTax <= C.MIN_TAX_CAP) return { applied: false, judgedTax, amount: a.exemptAmount };
   return { applied: true, judgedTax, amount: Math.min(a.exemptAmount, applyRate(a.minTaxBaseTax, C.MIN_TAX_RATE)) };
 }

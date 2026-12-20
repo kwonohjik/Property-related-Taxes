@@ -31,6 +31,7 @@ import { assessReplacementReduction } from "./acquisition-replacement-reduction"
 import { assessVeteranLoanReduction } from "./acquisition-veteran-loan-reduction";
 import { assessCalamityReduction } from "./acquisition-calamity-reduction";
 import { calamityLostToUrban, lostToCalamity, resolveReplacementVsCalamity, urbanBeatsCalamity } from "./acquisition-calamity-primary";
+import { legacy180Notice } from "./acquisition-reduction-unselected";
 import type { CalamityDetail, VeteranLoanDetail } from "./types/acquisition-veteran-calamity.types";
 import type { ReplacementRecalc } from "./acquisition-replacement-reduction";
 import type { PrivateRentalDetail } from "./types/acquisition-rental.types";
@@ -217,6 +218,8 @@ function collectOtherCandidates(
       taxBase,
       acquisitionTax,
       minTaxBaseTax: args.isCorpSurcharged13 ? baseRateTax : acquisitionTax,
+      // §177의2 200만원은 「「지방세법」에 따라 산출한 취득세의 세액」 — 순차 적용에서도 1차 감면 전 산출세액(AR-07)
+      minTaxJudgeTax: args.acquisitionTax,
       isCorpSurcharged13: args.isCorpSurcharged13,
       isOtherSurcharged: args.isOtherSurcharged,
       isLuxuryProperty: input.isLuxuryProperty,
@@ -421,6 +424,8 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
     taxBase,
     acquisitionTax: tax,
     minTaxBaseTax: args.isCorpSurcharged13 ? baseTax : tax,
+    // §177의2 200만원 판정 — 순차 적용(§73·§92 뒤)에서도 1차 감면 전 산출세액(AR-07)
+    minTaxJudgeTax: acquisitionTax,
     isCorpSurcharged13: args.isCorpSurcharged13,
     isOtherSurcharged: args.isOtherSurcharged,
     recalc: args.replacementRecalc,
@@ -504,6 +509,8 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
   }
 
   if (primary && stackRemaining !== undefined) {
+    const legacyStacked = others.candidates.filter((c) => c.amount > 0).length >= 2 ? legacy180Notice(args.acquisitionDate) : undefined;
+    if (legacyStacked) warnings.push(legacyStacked);
     const stacked = applyStackedReduction({
       args,
       primary,
@@ -551,6 +558,9 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
 
   const reductionAmount = bestReduction.amount;
   const reductionType = reductionAmount > 0 ? bestReduction.type : undefined;
+  // 종전 §180 「감면율이 높은 것」(2022.12.31. 이전 성립) — 둘 이상 겨루면 비교 방식 확인 필요(Q-3)
+  const legacy = reductionCandidates.filter((c) => c.amount > 0).length >= 2 ? legacy180Notice(args.acquisitionDate) : undefined;
+  if (legacy) warnings.push(legacy);
   // 감면받은 취득세의 부가세 — 지방교육세 감면(§151①1호 다목1)) · 감면분 농특세(농특세법 §5①1호)
   const reductionSurtax = computeReductionSurtax({
     reductionType,

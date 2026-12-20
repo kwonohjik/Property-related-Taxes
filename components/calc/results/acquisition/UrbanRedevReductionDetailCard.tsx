@@ -1,9 +1,11 @@
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 import type { UrbanRedevDetail } from "@/lib/tax-engine/types/acquisition-urban-redev.types";
 import type { UrbanRedevClause } from "@/lib/tax-engine/types/acquisition-urban-redev.types";
 import type { UrbanRedevRoute } from "@/lib/tax-engine/types/acquisition-urban-redev.types";
 import type { StackedReduction } from "@/lib/tax-engine/types/acquisition-replacement.types";
 import { ACQUISITION_REPLACEMENT } from "@/lib/tax-engine/legal-codes";
 import { FormulaText } from "@/components/calc/results/shared/FormulaParts";
+import { notAppliedHeading } from "@/lib/tax-engine/acquisition-reduction-unselected";
 
 const won = (n: number) => n.toLocaleString("ko-KR");
 const AMOUNT_CLS = "text-right font-mono tabular-nums whitespace-nowrap";
@@ -28,8 +30,8 @@ const CLAUSE_LABEL: Record<UrbanRedevClause, string> = {
 export function UrbanRedevReductionDetailCard({ detail, stacked }: { detail: UrbanRedevDetail; stacked?: StackedReduction }) {
   const split = detail.exemptTax !== undefined;
   return (
-    <div data-testid="urban-redev-reduction-detail" className="rounded-lg border border-violet-200 bg-violet-50/30 p-3 text-sm dark:border-violet-800 dark:bg-violet-950/40">
-      <p className="font-semibold text-violet-800 mb-1 dark:text-violet-200">주거환경개선·재개발 감면 (지특법 §74④⑤)</p>
+    <div data-testid="urban-redev-reduction-detail">
+      <ToneCard tone="violet" title="주거환경개선·재개발 감면 (지특법 §74④⑤)" bodyClassName="space-y-1 text-sm">
       <div className="space-y-1 text-muted-foreground text-xs">
         {detail.isEligible ? (
           <>
@@ -90,7 +92,7 @@ export function UrbanRedevReductionDetailCard({ detail, stacked }: { detail: Urb
           </>
         ) : (
           <>
-            <p className="text-amber-700 dark:text-amber-300">요건 미충족 — 감면 미적용</p>
+            <p className="text-amber-700 dark:text-amber-300">{notAppliedHeading(detail.ineligibleReasons)}</p>
             {detail.ineligibleReasons.map((r, i) => (
               <p key={i}>• {r}</p>
             ))}
@@ -101,6 +103,7 @@ export function UrbanRedevReductionDetailCard({ detail, stacked }: { detail: Urb
         ))}
         {detail.legalBasis.length > 0 && <p>근거: {detail.legalBasis.join(" · ")}</p>}
       </div>
+      </ToneCard>
     </div>
   );
 }

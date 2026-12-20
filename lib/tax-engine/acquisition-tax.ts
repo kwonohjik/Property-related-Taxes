@@ -19,7 +19,7 @@
  */
 
 import { determineTaxableObject } from "./acquisition-object";
-import { applyRate } from "./tax-utils";
+import { applyRate, safeMultiplyThenDivide } from "./tax-utils";
 import { computeDeemedBucketResult } from "./acquisition-deemed-bucket-tax";
 import { selectAcquisitionReduction } from "./acquisition-reduction-select";
 // 800줄 정책 분리(2026-09-12) — 간주취득 Step 2 + 결과 빌더 2종
@@ -47,12 +47,14 @@ import { chooseFirstHomeLiftScenario } from "./acquisition-first-home-lift";
 import { computeBurdenedGiftResult, describeBurdenedSurcharge, type BurdenedGiftComputation } from "./acquisition-tax-burdened";
 import { burdenedPartNotices } from "./acquisition-tax-burdened";
 import { resolveSurchargeTypeForEdu } from "./acquisition-tax-edu-type";
+import { eduSurchargeOverlapNotice } from "./acquisition-tax-edu-type";
 import {
   buildMainTaxSteps,
   buildDetailResults,
   resolveResultRateType,
   toHouseCountDetailResult,
 } from "./acquisition-tax-steps";
+import { markUnselected, type AppliedReduction } from "./acquisition-reduction-unselected";
 import {
   applySpecialRate,
   isValidSpecialRateType,
@@ -591,6 +593,12 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
   if (isRuralExemptSpecialRate) legalBasis.push(ACQUISITION.RURAL_EXEMPT_SPECIAL_RATE_15_1_1_TO_3);
   const ruralSpecialTax =
     selfCultivResult.isEligible || isRuralExemptSpecialRate ? 0 : additional.ruralSpecialTax;
+  // 리뷰 Q-4 결정 — 면적 한도 초과분도 「§6①의 적용대상이 되는 농지」의 취득세로 보아 비과세 유지 + 확인 필요
+  const farmShare = selfCultivResult.isEligible ? selfCultivResult.eligibleAreaShare : undefined;
+  if (farmShare && additional.ruralSpecialTax > 0) {
+    const excessRural = safeMultiplyThenDivide(additional.ruralSpecialTax, farmShare.totalArea - farmShare.eligibleArea, farmShare.totalArea);
+    warnings.push(`자경농지 면적 한도를 넘는 부분도 ${ACQUISITION.RURAL_EXEMPT_FARMLAND}(「「지방세특례제한법」 제6조제1항의 적용대상이 되는 농지 및 임야에 대한 취득세」)로 보아 농어촌특별세를 비과세했습니다 — 「적용대상」을 경감 대상 면적으로 한정해 읽으면 초과 부분 농어촌특별세 약 ${excessRural.toLocaleString("ko-KR")}원이 과세될 수 있습니다(확인 필요).`);
+  }
 
   const totalTax = acquisitionTax + ruralSpecialTax + additional.localEducationTax;
 
@@ -631,6 +639,8 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
   const { reductionAmount, reductionType, bestReduction, reductionSurtax, totalTaxAfterReduction, stacked } = reduction;
   warnings.push(...reduction.warnings);
   legalBasis.push(...reduction.legalBasis);
+  const eduOverlap = eduSurchargeOverlapNotice(surchargeTypeForEdu, stacked ? undefined : bestReduction.reductionRate, reductionSurtax.localEducationTaxReduction);
+  if (eduOverlap) warnings.push(eduOverlap);
 
   // 자경농지 감면 경고 반영
   if (selfCultivResult.isEligible) {
@@ -655,6 +665,11 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
   // 부담부증여 분리 계산이면 법인 중과 카드(세율 하나 — 「기본세율 → 중과세율」)를 싣지 않는다: 유상분·무상분
   //   표준세율이 달라 중과세율도 둘이다(V-3 — 세율 하나를 전제로 한 카드는 숨긴다). 부분별 세율은 중과 사유·계산 과정에 있다.
   const corpSurchargeDetail = burdenedGiftBreakdown ? undefined : wholeCorpSurchargeDetail;
+  // §180 본문 큰 1건에서 진 감면의 상세는 「미적용」(AR-08) — 1차 감면 경쟁(§73·§74·§92)의 진 쪽은 선택 단계가 이미 표시
+  const applied: AppliedReduction = {
+    types: [reductionAmount > 0 ? reductionType : undefined, stacked?.reduction.type],
+    winner: stacked ? { type: stacked.reduction.type, amount: stacked.reduction.amount } : reductionType ? { type: reductionType, amount: reductionAmount } : undefined,
+  };
 
   return {
     propertyType: input.propertyType,
@@ -692,14 +707,14 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
     // P2 상세 결과
     specialRateDetail,
     corpSurchargeDetail,
-    selfCultivationReductionDetail,
-    privateRentalDetail: reduction.privateRentalDetail,
-    replacementDetail: reduction.replacementDetail,
-    urbanRedevDetail: reduction.urbanRedevDetail,
-    agriFacilityDetail: reduction.agriFacilityDetail,
-    returnFarmerDetail: reduction.returnFarmerDetail,
-    seominHouseDetail: reduction.seominHouseDetail,
-    veteranLoanDetail: reduction.veteranLoanDetail,
+    selfCultivationReductionDetail: markUnselected(selfCultivationReductionDetail, "self_cultivation", applied),
+    privateRentalDetail: markUnselected(reduction.privateRentalDetail, "private_rental", applied),
+    replacementDetail: markUnselected(reduction.replacementDetail, "replacement", applied),
+    urbanRedevDetail: markUnselected(reduction.urbanRedevDetail, "urban_redev", applied),
+    agriFacilityDetail: markUnselected(reduction.agriFacilityDetail, "agri_facility", applied),
+    returnFarmerDetail: markUnselected(reduction.returnFarmerDetail, "return_farmer", applied),
+    seominHouseDetail: markUnselected(reduction.seominHouseDetail, "seomin_house", applied),
+    veteranLoanDetail: markUnselected(reduction.veteranLoanDetail, "veteran_loan", applied),
     calamityDetail: reduction.calamityDetail,
     stackedReduction: stacked?.reduction,
 

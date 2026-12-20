@@ -6,7 +6,7 @@
  * 면제 구간은 감면율 100%(지방교육세 연동 · `acquisition-reduction-surtax.ts`), 공제 구간은 정액이라 감면율 없음.
  *
  * - 출산·양육: 산출세액 = 「지방세법 §11①의 세율을 적용하여 산출한 취득세액」(중과세율 배제). 주택은 §11①8호 = 유상거래 주택.
- *   연혁은 **취득일**(납세의무 성립) 기준 — 2025.12.31. 이후 신본문(법률 제21309호 부칙 제6조①), 그 전(2024.1.1.~) 구본문.
+ *   연혁은 **취득일**(납세의무 성립) 기준 — 2026.1.1. 이후 신본문(법률 제21309호 부칙 제1조·제6조①), 그 전(2024.1.1.~) 구본문.
  * - 전세사기피해자: 산출세액 = 「지방세법에 따라 산출한 취득세액」(엔진의 취득세 본세). 주택 수·가액·취득원인 제한 없음.
  * - 추징은 계산하지 않고 고지한다 (생애최초와 같은 방침).
  */
@@ -100,9 +100,7 @@ export function calcBirthChildcareReduction(args: {
   if (args.propertyType !== "housing") {
     return none([`출산·양육 감면 미적용 — ${L}은 주택 취득에만 적용합니다.`]);
   }
-  if (!FIRST_HOME_ONEROUS_CAUSES.includes(args.acquisitionCause)) {
-    return none([`출산·양육 감면 미적용 — ${L}①의 주택은 지방세법 §11①8호의 유상거래 주택입니다(증여·상속·신축 등은 제외).`]);
-  }
+  const onerous = FIRST_HOME_ONEROUS_CAUSES.includes(args.acquisitionCause);
   if (args.acquiredBy !== "individual") {
     return none([`출산·양육 감면 미적용 — ${L}①은 자녀를 출산한 부모(개인)의 취득에만 적용합니다.`]);
   }
@@ -112,6 +110,10 @@ export function calcBirthChildcareReduction(args: {
   const regime = resolveBirthChildcareRegime(args.acquisitionDate);
   if (regime === "before_2024") {
     return none([`출산·양육 감면 미적용 — ${L}은 2024.1.1. 시행본부터이며, 그 전에 취득한 주택에는 적용하지 않습니다.`]);
+  }
+  // 종전(2024.1.1.~2025.12.31. 취득) 문언은 「1주택을 취득」·「그 산출세액」 — 유상거래 한정 문구는 없으나 유상거래 주택으로 판정해 왔다(확인 필요)
+  if (!onerous && regime === "old_2024") {
+    return none([`출산·양육 감면 미적용(확인 필요) — 2025.12.31. 이전 취득은 종전 ${L}①을 유상거래로 취득한 주택에 적용하는 것으로 계산합니다(증여·상속·신축 등 제외). 종전 문언(「1주택을 취득」)에는 유상거래 한정 문구가 없어 무상취득·원시취득 적용 여부는 확인이 필요합니다.`]);
   }
   const birth = args.childBirthDate?.slice(0, 10);
   if (!birth) {
@@ -124,7 +126,7 @@ export function calcBirthChildcareReduction(args: {
   if (birth > birthUntil) {
     return none([
       regime === "old_2024"
-        ? `출산·양육 감면 미적용 — 2025.12.30. 이전 취득에는 종전 ${L}①(출산 ${birthUntil}까지)을 적용하며 출산일이 그 뒤입니다(${ACQUISITION.BIRTH_CHILDCARE_21309_APPLICATION}①: 개정규정은 시행일 이후 취득부터).`
+        ? `출산·양육 감면 미적용 — 2025.12.31. 이전 취득에는 종전 ${L}①(출산 ${birthUntil}까지)을 적용하며 출산일이 그 뒤입니다(${ACQUISITION.BIRTH_CHILDCARE_21309_APPLICATION}①: 개정규정은 시행일 이후 취득부터).`
         : `출산·양육 감면 미적용 — ${L}①은 ${birthUntil}까지 출산한 경우에 적용합니다.`,
     ]);
   }
@@ -152,6 +154,11 @@ export function calcBirthChildcareReduction(args: {
     cap: C.BIRTH_CHILDCARE_MAX_REDUCTION,
   });
   const warnings: string[] = [...shareNotices, `가족관계등록부로 자녀의 출생 사실이 확인되어야 합니다(${L}①1호).`];
+  // 리뷰 Q-1 결정 — 현행 ①은 「주택(「지방세법」 제11조제1항제8호에 따른 주택을 말하며 …)」·「제11조제1항의 세율을 적용하여 산출한 취득세액」으로,
+  // 같은 날 개정된 §36의3①과 달리 「유상거래」 문구가 없다 → 문언대로 무상취득·원시취득에도 적용하고 확인 필요를 단다(해석례 없음)
+  if (!onerous) {
+    warnings.push(`출산·양육 감면 — 증여·상속·신축 등 유상거래가 아닌 취득에도 ${L}①을 적용했습니다 — 현행 ①은 「지방세법」 §11①8호의 「주택」 정의만 빌리고 유상거래 요건 문구가 없으나(같은 날 개정된 ${ACQUISITION.FIRST_HOME_REDUCTION}①은 유상거래 명시), 이를 유상거래 주택으로 한정해 읽는 견해도 있어 확인이 필요합니다. 산출세액은 §11① 세율(무상취득은 §11①1·2호, 신축은 §11①3호)을 적용한 세액입니다.`);
+  }
   if (acq === windowFrom || acq === windowTo) {
     warnings.push(`취득일이 출산일 전 1년·후 5년 기간의 마지막 날(${acq})입니다 — 기간 경계 해석(확인 필요)에 따라 결과가 달라질 수 있습니다.`);
   }

@@ -13,7 +13,8 @@
  * 날짜는 문자열 비교·`utc-date`(날짜 가감).
  */
 import { ACQUISITION_VETERAN_CALAMITY_CONST as C } from "./legal-codes";
-import { addDays, addMonths, format, parseISO } from "./utc-date";
+import { addDays, format, parseISO } from "./utc-date";
+import { periodEndFromMonths } from "./civil-period";
 
 export type VeteranCalamityOutOfRange = "before_2011" | "sunset";
 
@@ -54,7 +55,7 @@ export function resolveCalamityRegime(acquisitionDate: string): CalamityRegime {
   };
 }
 
-/** §92① 복구·대체취득 마지막 날 — 멸실일 또는 파손일부터 2년(응당일 = 멸실일 + 24개월) */
+/** §92① 복구·대체취득 마지막 날 — 멸실일 또는 파손일부터 2년의 만료일(민법 §157 초일 불산입 → §160② 기산일 응당일의 전날 · 지방세기본법 §23) */
 export function calamityDeadline(lossDate: string): string {
-  return format(addMonths(parseISO(lossDate.slice(0, 10)), C.CALAMITY_PERIOD_MONTHS), "yyyy-MM-dd");
+  return format(periodEndFromMonths(parseISO(lossDate.slice(0, 10)), C.CALAMITY_PERIOD_MONTHS), "yyyy-MM-dd");
 }

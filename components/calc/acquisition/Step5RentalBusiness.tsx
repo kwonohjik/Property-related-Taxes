@@ -140,9 +140,9 @@ export function Step5RentalBusiness({ form, set }: Props) {
           </div>
         )}
         {isLand && !regime.landAllowed && (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
+          <ToneCard tone="amber" bodyClassName="text-sm">
             토지(건축할 토지)는 2022.1.1. 이후 취득분만 판정합니다 — 이 취득일은 해당하지 않아 감면하지 않습니다(확인 필요).
-          </div>
+          </ToneCard>
         )}
 
         <div>

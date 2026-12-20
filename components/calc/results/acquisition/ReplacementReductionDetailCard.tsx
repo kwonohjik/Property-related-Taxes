@@ -1,7 +1,9 @@
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 import type { ReplacementDetail } from "@/lib/tax-engine/types/acquisition-replacement.types";
 import type { StackedReduction } from "@/lib/tax-engine/types/acquisition-replacement.types";
 import { ACQUISITION_REPLACEMENT } from "@/lib/tax-engine/legal-codes";
 import { FormulaText } from "@/components/calc/results/shared/FormulaParts";
+import { notAppliedHeading } from "@/lib/tax-engine/acquisition-reduction-unselected";
 
 const won = (n: number) => n.toLocaleString("ko-KR");
 const AMOUNT_CLS = "text-right font-mono tabular-nums whitespace-nowrap";
@@ -13,8 +15,8 @@ const AMOUNT_CLS = "text-right font-mono tabular-nums whitespace-nowrap";
  */
 export function ReplacementReductionDetailCard({ detail, stacked }: { detail: ReplacementDetail; stacked?: StackedReduction }) {
   return (
-    <div data-testid="replacement-reduction-detail" className="rounded-lg border border-violet-200 bg-violet-50/30 p-3 text-sm dark:border-violet-800 dark:bg-violet-950/40">
-      <p className="font-semibold text-violet-800 mb-1 dark:text-violet-200">토지수용 등 대체취득 면제 (지특법 §73)</p>
+    <div data-testid="replacement-reduction-detail">
+      <ToneCard tone="violet" title="토지수용 등 대체취득 면제 (지특법 §73)" bodyClassName="space-y-1 text-sm">
       <div className="space-y-1 text-muted-foreground text-xs">
         {detail.isEligible ? (
           <>
@@ -59,7 +61,7 @@ export function ReplacementReductionDetailCard({ detail, stacked }: { detail: Re
           </>
         ) : (
           <>
-            <p className="text-amber-700 dark:text-amber-300">요건 미충족 — 감면 미적용</p>
+            <p className="text-amber-700 dark:text-amber-300">{notAppliedHeading(detail.ineligibleReasons)}</p>
             {detail.ineligibleReasons.map((r, i) => (
               <p key={i}>• {r}</p>
             ))}
@@ -70,6 +72,7 @@ export function ReplacementReductionDetailCard({ detail, stacked }: { detail: Re
         ))}
         {detail.legalBasis.length > 0 && <p>근거: {detail.legalBasis.join(" · ")}</p>}
       </div>
+      </ToneCard>
     </div>
   );
 }

@@ -10,11 +10,13 @@
 import { ACQUISITION, ACQUISITION_REPLACEMENT, ACQUISITION_REPLACEMENT_CONST as C } from "./legal-codes";
 import { resolveReplacementEra } from "./acquisition-replacement-era";
 import type { AdditionalTaxResult } from "./acquisition-tax-rate";
-import { addMonths, format, parseISO } from "./utc-date";
+import { format, parseISO } from "./utc-date";
+import { periodEndFromMonths } from "./civil-period";
 import type { ReplacementDetail, ReplacementExcessMethod, ReplacementReductionInput } from "./types/acquisition-replacement.types";
 
 const won = (n: number) => n.toLocaleString("ko-KR");
-const plusMonths = (iso: string, n: number) => format(addMonths(parseISO(iso), n), "yyyy-MM-dd");
+/** 「~한 날부터 N개월」 만료일 — 지방세기본법 §23 → 민법 §157(초일 불산입)·§160②③. 평년 2.28. + 1년 = 윤년 2.29. */
+const plusMonths = (iso: string, n: number) => format(periodEndFromMonths(parseISO(iso), n), "yyyy-MM-dd");
 
 /** 대체취득 원인 — 문언 「계약을 체결하거나 건축허가를 받고」(D-6 · Q-4: 공매·경매·교환 포함) */
 export const REPLACEMENT_CAUSES: readonly string[] = ["purchase", "new_construction", "auction", "exchange"];
@@ -127,7 +129,7 @@ export function assessReplacementReduction(args: ReplacementArgs): ReplacementDe
     reasons.push(`대체 부동산 ${args.acquisitionCause === "new_construction" ? "건축허가일" : "계약일"}(${contractDate})이 ${input.replacementStartKind === "project_notice" ? "사업인정고시일" : "협의매수 계약일"}(${startDate}) 전입니다 — 그 이후에 계약하거나 건축허가를 받아야 합니다.`);
   }
 
-  // D-8 종기 — 취득일(분양은 분양계약일) ≤ 마지막 보상금 받은 날의 1년(자경농민 농지 2년) 응당일(민법 §157·§160)
+  // D-8 종기 — 취득일(분양은 분양계약일) ≤ 마지막 보상금 받은 날부터 1년(자경농민 농지 2년)의 만료일(민법 §157 초일 불산입 → §160② 기산일 응당일의 전날)
   const months = isFarm && input.replacementIsSelfFarmer === true ? C.PERIOD_MONTHS_FARMLAND : C.PERIOD_MONTHS;
   const deadline = plusMonths(lastPay, months);
   const effectiveAcq = presale ? input.replacementPresaleDate! : acquisitionDate.slice(0, 10);

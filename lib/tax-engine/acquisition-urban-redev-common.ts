@@ -26,6 +26,8 @@ export interface UrbanRedevArgs {
   acquisitionTax: number;
   /** §177의2 85%를 거는 세액 — §13①~④ 중과분을 뺀 세액. 법인 중과가 없으면 `acquisitionTax`와 같다 */
   minTaxBaseTax: number;
+  /** §177의2 200만원 판정 세액 — 「「지방세법」에 따라 산출한 취득세의 세액」(순차 적용이면 1차 감면 전 · AR-07). 없으면 `acquisitionTax` */
+  minTaxJudgeTax?: number;
   isCorpSurcharged13: boolean;
   isOtherSurcharged: boolean;
   /** 청산금·초과액 과세분의 세액·부가세 재계산 */
@@ -60,7 +62,7 @@ export const URBAN_REDEV_CAUSES: readonly string[] = ["new_construction", "purch
 export function resolveMinTaxPrior(args: UrbanRedevArgs): { prior: number } | { missing: string } {
   const aggregate = args.acquisitionDate.slice(0, 10) >= RC.MIN_TAX_AGGREGATION_FROM;
   const prior = aggregate ? args.input.minTaxSameOwnerPriorTax : 0;
-  if (prior === undefined && args.acquisitionTax <= RC.MIN_TAX_CAP) {
+  if (prior === undefined && (args.minTaxJudgeTax ?? args.acquisitionTax) <= RC.MIN_TAX_CAP) {
     return { missing: "2022.1.1. 이후 취득은 1년 이내 동일 소유자·연접 부동산에서 산출한 취득세 합계(없으면 0)를 입력해야 최소납부(200만원) 판정을 할 수 있습니다." };
   }
   return { prior: prior ?? 0 };
@@ -85,7 +87,7 @@ export function exemptWithMinTax(ctx: UrbanRedevCtx, a: { exemptAmount: number; 
     ctx.reasons.push(pr.missing);
     return undefined;
   }
-  const r = calcMinTax177_2({ acquisitionTax: ctx.args.acquisitionTax, priorTax: pr.prior, minTaxBaseTax: a.minTaxBaseTax, exemptAmount: a.exemptAmount });
+  const r = calcMinTax177_2({ acquisitionTax: ctx.args.acquisitionTax, judgeTax: ctx.args.minTaxJudgeTax, priorTax: pr.prior, minTaxBaseTax: a.minTaxBaseTax, exemptAmount: a.exemptAmount });
   ctx.legalBasis.push(ACQUISITION_RENTAL.MIN_TAX);
   if (!r.applied) {
     return {

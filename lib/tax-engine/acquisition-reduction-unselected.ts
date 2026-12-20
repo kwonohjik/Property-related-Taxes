@@ -1,0 +1,70 @@
+/**
+ * §180 본문 「큰 것 하나」에서 진 감면의 상세를 「미적용」으로 표시 — 취득세 감면 코드 리뷰 2026-12 AR-08
+ *
+ * 엔진은 감면액이 큰 1건만 차감하지만(세액 정상), 진 감면의 상세(`privateRentalDetail` 등)는 `isEligible: true`·감면액을 그대로 실어
+ * 화면 카드·PDF가 「감면 취득세 X원」으로 그렸다. §73·§74·§92 1차 감면 경쟁의 진 쪽(`acquisition-calamity-primary.ts` `lost`)과 같이
+ * 감면액을 0으로 두고 사유를 단다. 카드·PDF는 `isUnselectedReason`으로 머리말을 「요건 미충족」 대신 「중복 감면 배제」로 쓴다.
+ *
+ * 2022.12.31. 이전 납세의무 성립분은 §180 문언이 「감면율이 높은 것」(법률 제19232호 개정 전) — 엔진은 감면액으로 비교하므로
+ * 후보가 둘 이상 겨루면 선택 단계가 `legacy180Notice`를 결과 경고에 싣는다(리뷰 Q-3 결정: 계산 유지 + 고지).
+ */
+import { ACQUISITION_REPLACEMENT, ACQUISITION_URBAN_REDEV_CONST } from "./legal-codes";
+import { ACQUISITION_REDUCTION_NAMES } from "./acquisition-reduction-names";
+import type { AcquisitionReductionType } from "./types/acquisition.types";
+
+const UNSELECTED_LEAD = "요건은 충족하지만";
+
+/** 「중복 감면 배제」로 미적용된 상세인가 — 카드·PDF 머리말 분기 */
+export function isUnselectedReason(reason: string): boolean {
+  return reason.startsWith(UNSELECTED_LEAD);
+}
+
+/** 종전 §180(2022.12.31. 이전 성립) 「감면율이 높은 것」 문언 고지 — Q-3 */
+export function legacy180Notice(acquisitionDate: string): string | undefined {
+  return acquisitionDate.slice(0, 10) <= ACQUISITION_URBAN_REDEV_CONST.LEGACY_180_UNTIL
+    ? `2022.12.31. 이전 납세의무 성립분의 ${ACQUISITION_REPLACEMENT.DUPLICATE_EXCLUSION_180}는 「감면율이 높은 것 하나만을 적용한다」고 정했습니다 — 감면되는 세액으로 비교했으며, 일부만 면제하는 감면(대부금 범위 등)의 감면율을 어떻게 보는지에 따라 결과가 달라질 수 있습니다(확인 필요).`
+    : undefined;
+}
+
+type Detail = {
+  isEligible: boolean;
+  ineligibleReasons: string[];
+  amount?: number;
+  reductionAmount?: number;
+  localEducationTaxReduction?: number;
+  ruralSpecialTaxReduction?: number;
+};
+
+export interface AppliedReduction {
+  /** 차감된 감면 — 단독이면 `reductionType`, 순차 적용이면 1차 감면과 남은 세액에 건 감면 */
+  types: ReadonlyArray<AcquisitionReductionType | undefined>;
+  /** 진 감면과 비교된 감면(단독이면 그 감면 · 순차 적용이면 남은 세액에 건 감면) */
+  winner?: { type: AcquisitionReductionType; amount: number };
+}
+
+/** 진 감면의 상세 — 감면액 0 · 사유 추가(요건 미충족·감면액 0인 상세와 적용된 상세는 그대로) */
+export function markUnselected<T extends Detail>(d: T | undefined, type: AcquisitionReductionType, applied: AppliedReduction): T | undefined {
+  if (!d?.isEligible || applied.types.includes(type)) return d;
+  const own = d.amount ?? d.reductionAmount ?? 0;
+  if (!(own > 0)) return d;
+  const w = applied.winner;
+  const winnerText = w && w.amount > 0
+    ? `감면되는 세액이 ${w.amount >= own ? "같거나 더 큰" : "더 큰"} ${ACQUISITION_REDUCTION_NAMES[w.type]} 감면(${w.amount.toLocaleString("ko-KR")}원)을 적용했습니다`
+    : "다른 감면을 적용했습니다";
+  const reason = `${UNSELECTED_LEAD} ${ACQUISITION_REPLACEMENT.DUPLICATE_EXCLUSION_180} 본문에 따라 감면이 겹치면 하나만 적용합니다 — ${winnerText}(이 감면 판정액 ${own.toLocaleString("ko-KR")}원은 차감하지 않음).`;
+  return {
+    ...d,
+    isEligible: false,
+    ...(d.amount !== undefined ? { amount: 0 } : {}),
+    ...(d.reductionAmount !== undefined ? { reductionAmount: 0 } : {}),
+    ...(d.localEducationTaxReduction !== undefined ? { localEducationTaxReduction: 0 } : {}),
+    ...(d.ruralSpecialTaxReduction !== undefined ? { ruralSpecialTaxReduction: 0 } : {}),
+    ineligibleReasons: [...d.ineligibleReasons, reason],
+  };
+}
+
+/** 미적용 상세 카드·PDF 머리말 — §180에서 진 감면(본문 큰 1건·단서 §73·§74·§92 간 큰 1건)은 「중복 감면 배제」 */
+export function notAppliedHeading(reasons: readonly string[] | undefined): string {
+  const lost180 = (reasons ?? []).some((r) => isUnselectedReason(r) || r.startsWith(`${ACQUISITION_REPLACEMENT.DUPLICATE_EXCLUSION_180} 단서`));
+  return lost180 ? "중복 감면 배제 — 감면 미적용" : "요건 미충족 — 감면 미적용";
+}

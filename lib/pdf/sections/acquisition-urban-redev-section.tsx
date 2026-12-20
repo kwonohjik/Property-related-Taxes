@@ -6,6 +6,8 @@
  */
 import { Text, View } from "@react-pdf/renderer";
 import { type R, C, s, fmt, num, str, bool, isRecord } from "../ResultPdfPrimitives";
+import { notAppliedHeading } from "@/lib/tax-engine/acquisition-reduction-unselected";
+import { ACQUISITION_REPLACEMENT } from "@/lib/tax-engine/legal-codes";
 
 const ROUTE_LABEL: Record<string, string> = {
   current: "현행 §74④⑤",
@@ -64,7 +66,7 @@ export function AcquisitionUrbanRedevPdf({ r }: { r: R }) {
           </View>
           {stacked && num(stacked.amount) !== undefined && (
             <>
-              <Text style={note}>{`함께 적용된 다른 감면 — ${str(stacked.label) ?? ""} (§180 단서): §74 감면 뒤 남은 세액 ${fmt(stacked.remainingTax)}원에 적용합니다.`}</Text>
+              <Text style={note}>{`함께 적용된 다른 감면 — ${str(stacked.label) ?? ""} (${ACQUISITION_REPLACEMENT.DUPLICATE_EXCLUSION_180} 단서): §74 감면 뒤 남은 세액 ${fmt(stacked.remainingTax)}원에 적용합니다.`}</Text>
               {str(stacked.formula) && <Text style={note}>{`산식: ${str(stacked.formula)}`}</Text>}
               <View style={s.table}>
                 <View style={s.rowLast}><Text style={s.lbl}>{`${str(stacked.label) ?? "다른 감면"} 취득세 감면`}</Text><Text style={s.val}>{fmt(stacked.amount)}</Text></View>
@@ -74,7 +76,7 @@ export function AcquisitionUrbanRedevPdf({ r }: { r: R }) {
         </>
       ) : (
         <>
-          <Text style={warn}>요건 미충족 — 감면 미적용</Text>
+          <Text style={warn}>{notAppliedHeading(strList(d.ineligibleReasons))}</Text>
           {strList(d.ineligibleReasons).map((x, i) => <Text key={i} style={note}>{`• ${x}`}</Text>)}
         </>
       )}

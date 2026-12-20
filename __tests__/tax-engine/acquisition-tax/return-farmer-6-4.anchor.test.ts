@@ -55,7 +55,9 @@ describe("R-2 같은 농지가 §6① 자경농민도 성립 — Q-4: 기존 감
     expect(r.localEducationTaxReduction).toBe(200_000);
     expect(r.totalTaxAfterReduction).toBe(3_200_000);
     expect(notes(r)).toContain("귀농인 감면도 요건을 충족해 감면세액이 자경농지 감면과 같습니다");
-    expect(r.returnFarmerDetail?.isEligible).toBe(true);
+    // 리뷰 AR-08 — 진 감면 상세는 「적용 안 됨」(요건 충족 사실은 사유에 남긴다)
+    expect(r.returnFarmerDetail?.isEligible).toBe(false);
+    expect(r.returnFarmerDetail?.ineligibleReasons.join(" ")).toContain("요건은 충족하지만");
   });
 });
 

@@ -52,6 +52,8 @@ export interface PrivateRentalArgs {
   acquisitionTax: number;
   /** §177의2 85%를 거는 세액 — §13①~④ 중과분을 뺀 세액(`baseRateTax`). 법인 중과가 없으면 `acquisitionTax`와 같다 */
   minTaxBaseTax: number;
+  /** §177의2 200만원 판정 세액 — 「「지방세법」에 따라 산출한 취득세의 세액」(순차 적용이면 1차 감면 전 · AR-07). 없으면 `acquisitionTax` */
+  minTaxJudgeTax?: number;
   /** §13①~④(과밀억제권역 본점·공장·대도시 법인) 중과가 걸렸는가 */
   isCorpSurcharged13: boolean;
   /** §13의2 다주택·사치성(§13⑤) 등 그 밖의 중과가 걸렸는가 — Q-1 고지 */
@@ -193,11 +195,11 @@ export function assessPrivateRentalReduction(args: PrivateRentalArgs): PrivateRe
   let formula: string;
   if (tier === "exempt" && regime.minTaxApplies) {
     const prior = regime.minTaxAggregation ? input.minTaxSameOwnerPriorTax : 0;
-    if (prior === undefined && acquisitionTax <= C.MIN_TAX_CAP) {
+    if (prior === undefined && (args.minTaxJudgeTax ?? acquisitionTax) <= C.MIN_TAX_CAP) {
       reasons.push("2022.1.1. 이후 취득은 1년 이내 동일 소유자·연접 부동산에서 산출한 취득세 합계(없으면 0)를 입력해야 최소납부(200만원) 판정을 할 수 있습니다.");
       return fail();
     }
-    const minTax = calcMinTax177_2({ acquisitionTax, priorTax: prior ?? 0, minTaxBaseTax: args.minTaxBaseTax, exemptAmount: amount });
+    const minTax = calcMinTax177_2({ acquisitionTax, judgeTax: args.minTaxJudgeTax, priorTax: prior ?? 0, minTaxBaseTax: args.minTaxBaseTax, exemptAmount: amount });
     minTaxJudgedTax = minTax.judgedTax;
     legalBasis.push(ACQUISITION_RENTAL.MIN_TAX);
     if (minTax.applied) {

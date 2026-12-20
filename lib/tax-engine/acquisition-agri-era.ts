@@ -22,7 +22,8 @@
  * | 2028.1.1.~ | 일몰(2027.12.31.까지) |
  */
 import { ACQUISITION_AGRI_CONST as A, ACQUISITION_CONST } from "./legal-codes";
-import { addDays, addMonths, differenceInCalendarDays, format, isRealIsoDate, parseISO } from "./utc-date";
+import { addDays, differenceInCalendarDays, format, isRealIsoDate, parseISO } from "./utc-date";
+import { periodEndFromMonths } from "./civil-period";
 
 export type AgriOutOfRange = "before_2011" | "sunset";
 
@@ -80,14 +81,15 @@ export interface ReturnFarmPeriod {
   threeYearEnd?: string;
 }
 
-/** 귀농일과 취득일의 관계 — 3년 이내(귀농일 ≤ 취득일 ≤ 응당일) · 60일 괄호(취득일 ≤ 귀농일 ≤ 취득일+60일, 괄호 적용 시) · 그 밖 */
+/** 귀농일과 취득일의 관계 — 3년 이내(귀농일 ≤ 취득일 ≤ 만료일 — 민법 §157·§160) · 60일 괄호(취득일 ≤ 귀농일 ≤ 취득일+60일, 괄호 적용 시) · 그 밖 */
 export function resolveReturnFarmPeriod(acquisitionDate: string, returnFarmDate: string, parenthesisApplies: boolean): ReturnFarmPeriod {
   const acq = acquisitionDate.slice(0, 10);
   const farm = returnFarmDate.slice(0, 10);
   if (!isRealIsoDate(acq) || !isRealIsoDate(farm)) return { kind: "invalid_date" };
   const acqD = parseISO(acq);
   const farmD = parseISO(farm);
-  const threeYearEnd = format(addMonths(farmD, A.RETURN_FARMER_YEARS * 12), "yyyy-MM-dd");
+  // 「귀농일부터 3년」 만료일 — 민법 §157(초일 불산입)·§160②③(지방세기본법 §23)
+  const threeYearEnd = format(periodEndFromMonths(farmD, A.RETURN_FARMER_YEARS * 12), "yyyy-MM-dd");
   if (farm <= acq) {
     return acq <= threeYearEnd
       ? { kind: "within_3y", days: differenceInCalendarDays(acqD, farmD), threeYearEnd }

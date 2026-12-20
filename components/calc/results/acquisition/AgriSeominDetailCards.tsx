@@ -1,7 +1,9 @@
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 import type { AgriReductionDetail } from "@/lib/tax-engine/types/acquisition-agri.types";
 import type { SeominHouseDetail } from "@/lib/tax-engine/types/acquisition-seomin.types";
 import { selfCultivationShareText } from "@/lib/tax-engine/acquisition-self-cultivation-reduction";
 import { FormulaText } from "@/components/calc/results/shared/FormulaParts";
+import { notAppliedHeading } from "@/lib/tax-engine/acquisition-reduction-unselected";
 
 const won = (n: number) => n.toLocaleString("ko-KR");
 const AMOUNT_CLS = "text-right font-mono tabular-nums whitespace-nowrap";
@@ -21,8 +23,8 @@ interface BodyProps {
 function ReductionDetailBody({ testId, title, detail, amountLabel }: BodyProps) {
   const share = "eligibleAreaShare" in detail ? detail.eligibleAreaShare : undefined;
   return (
-    <div data-testid={testId} className="rounded-lg border border-violet-200 bg-violet-50/30 p-3 text-sm dark:border-violet-800 dark:bg-violet-950/40">
-      <p className="font-semibold text-violet-800 mb-1 dark:text-violet-200">{title}</p>
+    <div data-testid={testId}>
+      <ToneCard tone="violet" title={title} bodyClassName="space-y-1 text-sm">
       <div className="space-y-1 text-muted-foreground text-xs">
         {detail.isEligible ? (
           <>
@@ -43,7 +45,7 @@ function ReductionDetailBody({ testId, title, detail, amountLabel }: BodyProps) 
           </>
         ) : (
           <>
-            <p className="text-amber-700 dark:text-amber-300">요건 미충족 — 감면 미적용</p>
+            <p className="text-amber-700 dark:text-amber-300">{notAppliedHeading(detail.ineligibleReasons)}</p>
             {detail.ineligibleReasons.map((r, i) => (
               <p key={i}>• {r}</p>
             ))}
@@ -54,6 +56,7 @@ function ReductionDetailBody({ testId, title, detail, amountLabel }: BodyProps) 
         ))}
         {detail.legalBasis.length > 0 && <p>근거: {detail.legalBasis.join(" · ")}</p>}
       </div>
+      </ToneCard>
     </div>
   );
 }

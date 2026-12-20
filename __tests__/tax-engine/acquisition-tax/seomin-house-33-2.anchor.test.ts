@@ -162,7 +162,9 @@ describe("S-9 생애최초 동시 성립 — Q-4: 기존 감면(생애최초) �
     expect(r.reductionType).toBe("first_home");
     expect(r.reductionAmount).toBe(900_000);
     expect(r.totalTaxAfterReduction).toBe(0);
-    expect(r.seominHouseDetail?.isEligible).toBe(true);
+    // 리뷰 AR-08 — 진 감면 상세는 「적용 안 됨」(요건 충족 사실은 사유에 남긴다)
+    expect(r.seominHouseDetail?.isEligible).toBe(false);
+    expect(r.seominHouseDetail?.ineligibleReasons.join(" ")).toContain("요건은 충족하지만");
     expect(notes(r)).toContain("서민주택 감면도 요건을 충족해 감면세액이 생애최초 감면과 같습니다");
   });
 });

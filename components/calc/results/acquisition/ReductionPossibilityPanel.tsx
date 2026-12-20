@@ -11,6 +11,8 @@
  */
 
 import { resolveFirstHomeRegime } from "@/lib/tax-engine/acquisition-first-home-era";
+import { FIRST_HOME_ONEROUS_CAUSES } from "@/lib/tax-engine/acquisition-first-home-era";
+import { ACQUISITION_CONST } from "@/lib/tax-engine/legal-codes";
 import type { AcquisitionTaxResult } from "@/lib/tax-engine/types/acquisition.types";
 
 interface Props {
@@ -32,12 +34,15 @@ interface PossibleItem {
 export function ReductionPossibilityPanel({ result, isIndividual = true, onGoToStep }: Props) {
   const items: PossibleItem[] = [];
 
-  // 생애최초 감면 미적용 (주택 유상취득이고 감면 미적용 시) — §36의3 연혁 구간은 엔진 단일 소스
+  // 생애최초 감면 미적용 (주택 유상취득이고 감면 미적용 시) — §36의3 연혁 구간·유상거래 원인은 엔진 단일 소스
+  // 2022.6.21. 이후 구간은 주택 전체 취득당시가액 12억원 이하만(지분 취득은 세율 판정 가액 — 리뷰 AR-12)
   const firstHomeRegime = resolveFirstHomeRegime(result.acquisitionDate);
+  const wholeHouseValue = result.housingShareRateBasis ?? result.acquisitionValue;
   if (
     isIndividual &&
     result.propertyType === "housing" &&
-    result.acquisitionCause === "purchase" &&
+    FIRST_HOME_ONEROUS_CAUSES.includes(result.acquisitionCause) &&
+    (firstHomeRegime === "pre_19232" || wholeHouseValue <= ACQUISITION_CONST.FIRST_HOME_PRICE_LIMIT) &&
     result.reductionType !== "first_home" &&
     result.reductionAmount === 0 &&
     firstHomeRegime !== "before_36_3" &&
@@ -109,9 +114,10 @@ export function ReductionPossibilityPanel({ result, isIndividual = true, onGoToS
     });
   }
 
-  // 세율특례 §15 미확인 (상속인 경우)
+  // 세율특례 §15 미확인 (상속인 경우) — §15①2호 가목 1가구 1주택(주택)만. 나목(감면대상 농지)은 자경농지 칸으로 판정
   if (
     result.acquisitionCause === "inheritance" &&
+    result.propertyType === "housing" &&
     !result.specialRateDetail
   ) {
     items.push({

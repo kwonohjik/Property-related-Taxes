@@ -204,10 +204,11 @@ describe("§180 — 큰 것 하나(2023.1.1.~) · 순차(2022.12.31. 이전) · 
     expect(r.replacementDetail?.isEligible).toBe(true);
     expect(r.reductionType).toBe("replacement");
     expect(r.stackedReduction?.type).toBe("urban_redev");
-    // §73 초과액 2억 × 1% = 200만 남음 → §74 ④3호: 200만 ≤ 200만 → 면제 유지
+    // §73 초과액 2억 × 1% = 200만 남음 → §74 면제 대상이나 §177의2 200만원 판정은 1차 감면 전 산출세액(5,000,000)으로(리뷰 AR-07)
+    // → 200만원 초과라 85% = 1,700,000
     expect(r.stackedReduction?.remainingTax).toBe(2_000_000);
-    expect(r.stackedReduction?.amount).toBe(2_000_000);
-    expect(r.reductionAmount).toBe(5_000_000);
+    expect(r.stackedReduction?.amount).toBe(1_700_000);
+    expect(r.reductionAmount).toBe(4_700_000);
   });
 });
 
