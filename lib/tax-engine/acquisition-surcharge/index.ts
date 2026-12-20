@@ -20,6 +20,7 @@
 import { resolveFirstHomeRegime } from "../acquisition-first-home-era";
 import { judgeFirstHomeEligibility } from "../acquisition-first-home-era";
 import { calcFirstHomeReductionAmount } from "../acquisition-first-home-era";
+import { reductionWholeHouseValue, reductionWholeHouseValueNotice } from "../acquisition-reduction-whole-value";
 import { FIRST_HOME_ONEROUS_CAUSES } from "../acquisition-first-home-era";
 import { ACQUISITION, ACQUISITION_CONST } from "../legal-codes";
 import { applyRate } from "../tax-utils";
@@ -689,10 +690,17 @@ function calcFirstHomeReduction(
   // §20 취득일 — 미전달 시 잔금일 → 오늘(엔진 취득시기 기본값과 같은 규약)
   const acquisitionDate = input.acquisitionDate ?? input.balanceDate ?? new Date().toISOString().slice(0, 10);
   const regime = resolveFirstHomeRegime(acquisitionDate);
+  // 가액 요건(12억·소형 3억/6억·종전 3억/4억·1.5억)은 공유지분이어도 주택 전체 가액으로 판정 — 조세심판원 2025지2487
+  const wholeValue = reductionWholeHouseValue(input.acquisitionValue, input.acquisitionOwnershipShare);
+  const shareNotice = reductionWholeHouseValueNotice({
+    reductionName: "생애최초 감면", legalBasis: `${ACQUISITION.FIRST_HOME_REDUCTION}①`,
+    shareValue: input.acquisitionValue, share: input.acquisitionOwnershipShare, byAnalogy: false,
+  });
+  const shareNotices = shareNotice ? [shareNotice] : [];
   const judged = judgeFirstHomeEligibility({
     regime,
     acquisitionDate,
-    acquisitionValue: input.acquisitionValue,
+    acquisitionValue: wholeValue,
     isMetropolitanRegion: input.isMetropolitanRegion,
     incomeWithin70M: input.firstHomeIncomeWithin70M,
     isSmallHouseFirstHome: input.isSmallHouseFirstHome,
@@ -700,14 +708,14 @@ function calcFirstHomeReduction(
     areaSqm: input.areaSqm,
   });
   if (!judged.isEligible) {
-    return { isEligible: false, reductionAmount: 0, maxReductionAmount: judged.maxReductionAmount, regime, warnings: judged.warnings };
+    return { isEligible: false, reductionAmount: 0, maxReductionAmount: judged.maxReductionAmount, regime, warnings: [...shareNotices, ...judged.warnings] };
   }
 
   // §36의3② 「2인 이상이 공동으로 주택을 취득하는 경우에는 해당 주택에 대한 … 총 감면액은 300만원(200만원) 이하」
   //   — 2022.6.21. 이후 취득(법률 제19232호 부칙 제5조) = 한도가 있는 구간. 취득자별 한도 = 총 한도 × 취득 지분.
   //   다른 공동취득자의 감면 여부와 무관하다(조세심판원 2025지2487, 2026.5.28. — 행정안전부 지방세특례제도과-1198, 2023.5.11.).
   let maxReductionAmount = judged.maxReductionAmount;
-  const warnings = [...judged.warnings];
+  const warnings = [...shareNotices, ...judged.warnings];
   const share = input.acquisitionOwnershipShare;
   if (maxReductionAmount !== undefined && share !== undefined && share > 0 && share < 1) {
     const total = maxReductionAmount;
@@ -719,7 +727,7 @@ function calcFirstHomeReduction(
   const reductionAmount = calcFirstHomeReductionAmount({
     regime,
     acquisitionTax,
-    acquisitionValue: input.acquisitionValue,
+    acquisitionValue: wholeValue,
     maxReductionAmount,
   }).amount;
 

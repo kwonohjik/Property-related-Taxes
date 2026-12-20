@@ -12,6 +12,7 @@
  */
 import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
 import { FIRST_HOME_ONEROUS_CAUSES } from "./acquisition-first-home-era";
+import { reductionWholeHouseValue, reductionWholeHouseValueNotice } from "./acquisition-reduction-whole-value";
 
 export type BirthChildcareRegime = "before_2024" | "old_2024" | "new_2025_12_31";
 
@@ -82,8 +83,10 @@ export function calcBirthChildcareReduction(args: {
   acquisitionDate: string;
   /** 자녀 출산일 */
   childBirthDate?: string;
-  /** §10 취득당시가액(과세표준) */
+  /** §10 취득당시가액(과세표준) — 지분 취득이면 지분 가액 */
   acquisitionValue: number;
+  /** 취득 지분율(0~1) — 12억 요건은 주택 전체 가액으로 판정(조세심판원 2025지2487 유추 · Q-5) */
+  acquisitionOwnershipShare?: number;
   /** §11① 세율을 적용한 산출세액 (중과 배제) */
   baseRateTax: number;
   /** 실제 부과되는 취득세 본세 */
@@ -131,11 +134,16 @@ export function calcBirthChildcareReduction(args: {
   if (acq < windowFrom || acq > windowTo) {
     return none([`출산·양육 감면 미적용 — 취득일(${acq})이 출산일 전 1년(${windowFrom})부터 출산일 후 5년(${windowTo}) 사이가 아닙니다(${L}①).`]);
   }
-  if (args.acquisitionValue > C.BIRTH_CHILDCARE_PRICE_LIMIT) {
-    return none([`출산·양육 감면 미적용 — 취득당시가액 ${won(args.acquisitionValue)}원이 12억원을 넘습니다(${L}①).`]);
+  const wholeValue = reductionWholeHouseValue(args.acquisitionValue, args.acquisitionOwnershipShare);
+  const shareNotice = reductionWholeHouseValueNotice({
+    reductionName: "출산·양육 감면", legalBasis: `${L}①`, shareValue: args.acquisitionValue, share: args.acquisitionOwnershipShare, byAnalogy: true,
+  });
+  const shareNotices = shareNotice ? [shareNotice] : [];
+  if (wholeValue > C.BIRTH_CHILDCARE_PRICE_LIMIT) {
+    return none([...shareNotices, `출산·양육 감면 미적용 — 취득당시가액 ${won(wholeValue)}원${shareNotice ? "(주택 전체)" : ""}이 12억원을 넘습니다(${L}①).`]);
   }
   if (!args.birthOneHomeHousehold) {
-    return none([`출산·양육 감면 미적용(확인 필요) — 1가구 1주택(${ACQUISITION.BIRTH_CHILDCARE_ONE_HOUSE}, 취득일부터 3개월 내 1가구 1주택이 되는 경우 포함) 요건 충족이 확인되지 않았습니다.`]);
+    return none([...shareNotices, `출산·양육 감면 미적용(확인 필요) — 1가구 1주택(${ACQUISITION.BIRTH_CHILDCARE_ONE_HOUSE}, 취득일부터 3개월 내 1가구 1주택이 되는 경우 포함) 요건 충족이 확인되지 않았습니다.`]);
   }
 
   const calc = calcFixedDeductionAmount({
@@ -143,7 +151,7 @@ export function calcBirthChildcareReduction(args: {
     acquisitionTax: args.acquisitionTax,
     cap: C.BIRTH_CHILDCARE_MAX_REDUCTION,
   });
-  const warnings: string[] = [`가족관계등록부로 자녀의 출생 사실이 확인되어야 합니다(${L}①1호).`];
+  const warnings: string[] = [...shareNotices, `가족관계등록부로 자녀의 출생 사실이 확인되어야 합니다(${L}①1호).`];
   if (acq === windowFrom || acq === windowTo) {
     warnings.push(`취득일이 출산일 전 1년·후 5년 기간의 마지막 날(${acq})입니다 — 기간 경계 해석(확인 필요)에 따라 결과가 달라질 수 있습니다.`);
   }
@@ -221,6 +229,7 @@ export function collectFixedDeductionCandidates(args: {
   isLuxuryProperty?: boolean;
   acquisitionDate: string;
   acquisitionValue: number;
+  acquisitionOwnershipShare?: number;
   baseRateTax: number;
   acquisitionTax: number;
 }): { candidates: FixedDeductionCandidate[]; warnings: string[] } {

@@ -31,6 +31,7 @@ import { parseAmount } from "@/lib/calc/number-parse";
 import { formReportedPrice } from "@/lib/calc/acquisition-form-price";
 import { smallHouseRequirementIssue } from "@/lib/tax-engine/acquisition-first-home-era";
 import { smallHouseIssueMessage } from "@/lib/tax-engine/acquisition-first-home-era";
+import { reductionWholeHouseValue } from "@/lib/tax-engine/acquisition-reduction-whole-value";
 import { isSmallHouseCheckApplicable } from "@/lib/tax-engine/acquisition-first-home-era";
 import { formAcquisitionDate } from "@/lib/calc/acquisition-form-date";
 import { rentalFieldFlags } from "@/lib/calc/acquisition-rental-fields";
@@ -86,8 +87,9 @@ export function validateAcquisitionCrossFields(
     const area = parseFloat(form.areaSqm);
     const small = smallHouseRequirementIssue({
       areaSqm: Number.isFinite(area) ? area : undefined,
-      // ④가 보내는 값 그대로(비유상 0 · 연부 회차 합산) — ⑫와 같은 가액을 본다
-      acquisitionValue: formReportedPrice(form),
+      // ④가 보내는 값 그대로(비유상 0 · 연부 회차 합산) — ⑫와 같은 가액을 본다.
+      // 공유지분은 주택 전체 가액(지분 가액 ÷ 지분율 — ④는 주택·지분 < 1일 때 지분을 싣는다 · 조세심판원 2025지2487)
+      acquisitionValue: reductionWholeHouseValue(formReportedPrice(form), parseFloat(form.acquisitionOwnershipShare)),
       isMetropolitanRegion: form.isMetropolitanRegion,
     });
     if (small) return smallHouseIssueMessage(small, form.isMetropolitanRegion);

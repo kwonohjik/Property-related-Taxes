@@ -22,6 +22,7 @@ import {
 import { smallHouseRequirementIssue } from "@/lib/tax-engine/acquisition-first-home-era";
 import { smallHouseIssueMessage } from "@/lib/tax-engine/acquisition-first-home-era";
 import { isSmallHouseCheckApplicable } from "@/lib/tax-engine/acquisition-first-home-era";
+import { reductionWholeHouseValue } from "@/lib/tax-engine/acquisition-reduction-whole-value";
 import { determineAcquisitionTiming } from "@/lib/tax-engine/acquisition-timing";
 
 // ============================================================
@@ -663,7 +664,8 @@ export const acquisitionTaxInputSchema = z.object({
   ) {
     const small = smallHouseRequirementIssue({
       areaSqm: d.areaSqm,
-      acquisitionValue: d.reportedPrice,
+      // 공유지분은 주택 전체 가액(지분 가액 ÷ 지분율)으로 — 엔진·⑧과 같은 값(조세심판원 2025지2487)
+      acquisitionValue: reductionWholeHouseValue(d.reportedPrice, d.acquisitionOwnershipShare),
       isMetropolitanRegion: d.isMetropolitanRegion,
     });
     if (small) {
