@@ -512,13 +512,15 @@ export function buildSummaryTable(
     ),
   });
 
-  // *5 부담비율
+  // *5 부담비율 — 합계 1.0은 분모(과세표준 − 영리법인·비상속인 자연인 사전증여 과세표준)가 있을 때만.
+  //   분모가 0 이하면(과세표준 0원, 또는 영리법인·비상속인 자연인 증여 과세표준이 과세표준 이상) 엔진이 상속인별 *5를 모두 0으로
+  //   두므로 합계도 0(⑥ 열 0 사용자 결정 2026-12-20과 같은 축 — 과세표준 양수·분모 0이면 unallocatable-computed-tax-note가 함께 뜬다).
   rows.push({
     rowId: "row-s5-burdenRatio",
     groupId: "allocation",
     rowNo: "*5",
     label: "상속인등 상속세부담 비율",
-    total: 1.0,
+    total: (result.heirAllocationResult?.computedTaxShareDenominator ?? 0) > 0 ? 1.0 : 0,
     perHeir: buildPerHeir(sorted, payerOnly((h) => get(h.id)?.burdenRatio)),
   });
 

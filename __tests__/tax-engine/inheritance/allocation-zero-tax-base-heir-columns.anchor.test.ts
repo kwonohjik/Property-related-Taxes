@@ -60,6 +60,10 @@ function expectColumnsMatchTotals(r: ReturnType<typeof calcInheritanceTax>, heir
     const sum = cells.reduce((s, v) => s + v, 0);
     expect(sum, `${rowId} Σ열 = 합계`).toBe(row!.total ?? 0);
   }
+  // *5 부담비율 — 분모 0이면 상속인 열이 모두 0이므로 합계도 0(종전 1.0 고정)
+  const s5 = table.rows.find((x) => x.rowId === "row-s5-burdenRatio");
+  expect(s5?.total).toBe(0);
+  for (const v of Object.values(s5!.perHeir)) expect(v ?? 0).toBe(0);
   const perHeir = Object.values(r.heirAllocationResult!.perHeir);
   for (const p of perHeir) {
     expect(p.directTaxBaseShare).toBe(0);
@@ -168,6 +172,30 @@ describe("과세표준 0원 × 사전증여 — 상속인별 ⑥ 칸 Σ열 = 합
   });
 });
 
+describe("*5 합계 — 과세표준 양수 · 분모 0 (영리법인 증여 과세표준 = 과세표준)", () => {
+  it("현금 400,000,000 + 영리법인 증여 300,000,000 → *5 합계 0 · 상속인 열 0 · 배부 불가 고지", () => {
+    const heirs = [C1, MSA];
+    const corpGift: PriorGift = {
+      giftDate: "2024-05-21",
+      giftAmount: 300_000_000,
+      giftTaxPaid: 0,
+      isHeir: false,
+      beneficiaryType: "corporate",
+      doneeId: "msa",
+      corporateGiftComputedTax: 40_000_000,
+    };
+    const r = calcInheritanceTax(inp(400_000_000, [corpGift], heirs));
+    expect(r.taxBase).toBe(300_000_000);
+    expect(r.heirAllocationResult!.computedTaxShareDenominator).toBe(0);
+    const table = buildSummaryTable(r, heirs);
+    const s5 = table.rows.find((x) => x.rowId === "row-s5-burdenRatio");
+    expect(s5?.total).toBe(0);
+    expect(s5?.perHeir["c1"]).toBe(0);
+    const keys = buildAllocationNotices(table, r.finalTax).map((n) => n.key);
+    expect(keys).toContain("unallocatable-computed-tax-note");
+  });
+});
+
 describe("회귀 — 과세표준이 양수면 종전 그대로(직접배부 = 증여 과세표준, priorGiftTaxBase echo 없음)", () => {
   it("현금 455,500,000 + 자녀1 증여 50,300,000 → 과세표준 양수 · c1 직접배부 300,000", () => {
     const heirs = [C1, C2];
@@ -177,5 +205,8 @@ describe("회귀 — 과세표준이 양수면 종전 그대로(직접배부 = �
     expect(c1.directTaxBaseShare).toBe(300_000);
     expect(c1.priorGiftTaxBase).toBeUndefined();
     expect(buildSummaryTable(r, heirs).zeroTaxBaseGiftTaxBase).toBeNull();
+    // *5 합계는 분모가 있으면 1.0 (상속인별 비율은 4자리 절사라 Σ열과 다를 수 있다)
+    const s5 = buildSummaryTable(r, heirs).rows.find((x) => x.rowId === "row-s5-burdenRatio");
+    expect(s5?.total).toBe(1);
   });
 });
