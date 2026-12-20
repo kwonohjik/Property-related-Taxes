@@ -8,6 +8,7 @@
  */
 import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
 import { inheritanceForm9TotalPayable } from "@/lib/calc/filing-form-9-data";
+import { inheritanceTaxBaseMinimumNote } from "@/lib/calc/filing-form-9-data";
 import { netTaxAfterCulturalDeferral } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
 import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 
@@ -53,7 +54,8 @@ export function buildInheritanceSummaryRows(result: InheritanceTaxResult): Inher
   push({ label: "상속공제 합계", amount: result.totalDeduction, sign: "-", sub: true });
   const appraisalFee = result.appraisalFeeDeduction ?? 0;
   if (appraisalFee > 0) push({ label: "감정평가수수료 공제", amount: appraisalFee, sign: "-", sub: true });
-  push({ label: "과세표준", amount: result.taxBase, highlight: true });
+  const minimumNote = inheritanceTaxBaseMinimumNote(result);
+  push({ label: minimumNote ? `과세표준 (${minimumNote})` : "과세표준", amount: result.taxBase, highlight: true });
   push({ label: "산출세액 (누진세율)", amount: result.computedTax });
   if (result.generationSkipSurcharge > 0) {
     push({ label: "세대생략 할증 (30% / 40%)", amount: result.generationSkipSurcharge, sign: "+" });

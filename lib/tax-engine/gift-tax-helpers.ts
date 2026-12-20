@@ -9,21 +9,14 @@
 import type { TaxBracket } from "./types";
 import type { GiftTaxResult } from "./types/inheritance-gift.types";
 import type { SpecialExclusionPrior } from "./gift-special-exclusion-gate";
+import { taxBaseMinimumAt } from "./tax-base-minimum";
 
-/** 증여세 과세표준 최소값 (§55 단서) */
-export const TAX_BASE_MIN = 500_000;
-
-/** §55② 과세최저한이 50만원이 된 날 — 법률 제7010호 부칙 §2(시행 후 증여하는 분부터). 그 전 증여분은 20만원 */
-export const TAX_BASE_MIN_500K_FROM = "2004-01-01";
+// §55② 과세최저한 — 상속 §25②와 같은 금액·같은 연혁이라 공용 파일(`tax-base-minimum.ts`)로 옮겼다. 기존 import 경로 유지용 재수출.
+export { TAX_BASE_MIN, TAX_BASE_MIN_500K_FROM, belowTaxBaseMinimumNote } from "./tax-base-minimum";
 
 /** 증여일(YYYY-MM-DD)에 적용되는 §55② 과세최저한 */
 export function giftTaxBaseMinimum(giftDate: string): number {
-  return giftDate < TAX_BASE_MIN_500K_FROM ? 200_000 : TAX_BASE_MIN;
-}
-
-/** 과세최저한 미만 안내 문구 — 「20만원 미만(150,000) — 과세 없음」 */
-export function belowTaxBaseMinimumNote(rawTaxBase: number, minimum: number): string {
-  return `${minimum / 10_000}만원 미만(${rawTaxBase.toLocaleString("ko-KR")}) — 과세 없음`;
+  return taxBaseMinimumAt(giftDate);
 }
 
 export interface GiftTaxEngineOptions {

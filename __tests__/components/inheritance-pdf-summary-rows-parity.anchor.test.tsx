@@ -101,6 +101,19 @@ describe("상속세 PDF 계산 내역 ↔ 결과 카드 행 구성", () => {
     expect(buildInheritanceSummaryRows(r).map((row) => row.label)).toEqual(cardLabels(r));
   });
 
+  it("P-2b §25② 과세최저한 미만 — 화면 카드·PDF 모두 과세표준 행에 안내 (같은 라벨)", () => {
+    // 배우자 공제 최소 5억 + 일괄공제 5억 + 장례비 최소 500만원 = 1,005,000,000 → 과세표준(적용 전) 499,999
+    const r = calcInheritanceTax({
+      ...CASH_ONLY,
+      estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 1_005_499_999 }],
+    });
+    expect(r.belowTaxBaseMinimum).toEqual({ rawTaxBase: 499_999, minimum: 500_000 });
+    const label = "과세표준 (상증법 §25② 과세최저한 50만원 미만(499,999) — 과세 없음)";
+    const card = cardLabels(r);
+    expect(card).toContain(label);
+    expect(buildInheritanceSummaryRows(r).map((row) => row.label)).toEqual(card);
+  });
+
   it("P-3 PDF 문서 트리에 행 라벨과 부호 붙은 금액이 찍힌다", () => {
     const r = COMPREHENSIVE;
     const text = collectText(

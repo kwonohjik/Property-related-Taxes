@@ -12,6 +12,7 @@ import { LatePaymentPenaltyDetailCard } from "@/components/calc/results/shared/L
 import { netTaxAfterCulturalDeferral } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
 import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
 import { inheritanceForm9TotalPayable } from "@/lib/calc/filing-form-9-data";
+import { inheritanceTaxBaseMinimumNote } from "@/lib/calc/filing-form-9-data";
 import { resolveHeadlineTax } from "@/lib/calc/result-headline-tax";
 import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { SummaryRow } from "../SummaryRow";
@@ -20,6 +21,7 @@ export function InheritanceTaxSummaryCard({ result }: { result: InheritanceTaxRe
   // 영리법인 차감 = 사전증여 §28 증여세액공제(상속증여세과-544) + 유증 §3의2② 면제
   const corpPriorCredit = result.corporateExemption?.priorGiftCreditAmount ?? 0;
   const corpBequestExempt = (result.corporateExemption?.amount ?? 0) - corpPriorCredit;
+  const minimumNote = inheritanceTaxBaseMinimumNote(result);
   // 총 납부세액 = 별지9호 ㊶ = max(0, 결정세액 − ㉗ 징수유예) + ㊱ 면제분 납부세액 + ㊴·㊵ 가산세.
   //   엔진 totalPayableWithPenalty(= 결정세액 + 가산세)는 ㉗·㊱을 반영하지 않아 같은 화면의 별지9호와
   //   달랐다(RO2612 view-inheritance-01). ㉗·㊱이 없으면 두 값은 같다.
@@ -107,7 +109,12 @@ export function InheritanceTaxSummaryCard({ result }: { result: InheritanceTaxRe
             deduction
           />
         )}
-        <SummaryRow label="과세표준" value={formatKRW(result.taxBase)} highlight />
+        {/* §25② 과세최저한 미만이면 0 — 사유를 라벨에 붙인다(PDF 계산 내역 buildInheritanceSummaryRows와 같은 문구) */}
+        <SummaryRow
+          label={minimumNote ? `과세표준 (${minimumNote})` : "과세표준"}
+          value={formatKRW(result.taxBase)}
+          highlight
+        />
         <SummaryRow label="산출세액 (누진세율)" value={formatKRW(result.computedTax)} />
         {result.generationSkipSurcharge > 0 && (
           <SummaryRow

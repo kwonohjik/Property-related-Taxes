@@ -19,6 +19,7 @@ import { addYears, differenceInDays, isAfter, parseISO } from "../utc-date";
 import { monthEndPeriodEnd } from "../civil-period";
 
 import { calcInheritanceGiftTax } from "../inheritance-gift-common";
+import { belowTaxBaseMinimumNote, taxBaseMinimumAt } from "../tax-base-minimum";
 import { INH } from "../legal-codes";
 import type {
   CalculationStep,
@@ -199,10 +200,10 @@ export function calcFarmingPostMgmt(
   //   ② 추징세액 = 상속세(과세표준 + 산입액) − 상속세(과세표준) = §26 누진 marginal.
   const taxableAmountAddback = safeOriginal;
   const safeBase = Math.max(0, input.baseTaxableAmount);
-  const recaptureAmount = Math.max(
-    0,
-    calcInheritanceGiftTax(safeBase + taxableAmountAddback) - calcInheritanceGiftTax(safeBase),
-  );
+  //   §25② 과세최저한 — 과세표준이 최저한 미만이면 상속세 0. 당초 과세표준이 미만이면 증가분 = 상속세(과세표준 + 산입액) − 0.
+  const taxBaseMinimum = taxBaseMinimumAt(input.inheritanceStartDate);
+  const taxAt = (base: number) => (base < taxBaseMinimum ? 0 : calcInheritanceGiftTax(base));
+  const recaptureAmount = Math.max(0, taxAt(safeBase + taxableAmountAddback) - taxAt(safeBase));
   // 이자상당액 기준세액 = 재계산 증가분(§16⑧1호 "④ 전단에 따라 결정한 상속세액")
   const interestAmount = calcInterestAmount(
     recaptureAmount,
@@ -255,6 +256,9 @@ export function calcFarmingPostMgmt(
     {
       label: "원래 상속세 과세표준",
       amount: safeBase,
+      ...(safeBase > 0 && safeBase < taxBaseMinimum
+        ? { lawRef: INH.TAX_BASE_MINIMUM, note: `${belowTaxBaseMinimumNote(safeBase, taxBaseMinimum)} — 당초 상속세 0원` }
+        : {}),
     },
     {
       label: "추징세액 = 상속세(과세표준+산입액) − 상속세(과세표준)",

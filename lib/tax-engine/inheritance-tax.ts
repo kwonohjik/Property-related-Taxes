@@ -66,6 +66,8 @@ import { computeLegalShares } from "./inheritance-legal-share";
 import { isForProfitCorporate } from "./inheritance-gift-common";
 import { toCollateralDebtItems } from "./inheritance-collateral-debt";
 import { safeMultiplyThenDivide } from "./tax-utils";
+import { taxBaseMinimumAt } from "./tax-base-minimum";
+import { belowTaxBaseMinimumNote } from "./tax-base-minimum";
 import type { TaxBracket } from "./types";
 
 /**
@@ -172,10 +174,15 @@ export function calcInheritanceTax(
   });
   // §20의3②·④ 안내 — 결과 「주의 사항」(화면·PDF)에 싣는다. 2026-12-18 전에는 appraisalFeeDetail에만 있어 어디에도 안 보였다.
   allWarnings.push(...appraisalFee.warnings);
-  const taxBase = Math.max(
+  const rawTaxBase = Math.max(
     0,
     taxableEstateValue - totalDeduction - appraisalFee.total,
   );
+  // §25② 과세최저한 — 상속개시일 2004.1.1.부터 50만원·그 전 20만원(법률 제7010호 부칙 §2). 증여 §55②와 같은 헬퍼.
+  const taxBaseMinimum = taxBaseMinimumAt(input.deathDate);
+  const taxBase = rawTaxBase < taxBaseMinimum ? 0 : rawTaxBase;
+  const belowTaxBaseMinimum =
+    taxBase === 0 && rawTaxBase > 0 ? { rawTaxBase, minimum: taxBaseMinimum } : undefined;
 
   if (appraisalFee.total > 0) {
     allBreakdown.push({
@@ -189,8 +196,10 @@ export function calcInheritanceTax(
   allBreakdown.push({
     label: "과세표준",
     amount: taxBase,
-    lawRef: INH.TAX_RATE,
+    lawRef: belowTaxBaseMinimum ? INH.TAX_BASE_MINIMUM : INH.TAX_RATE,
+    note: belowTaxBaseMinimum ? belowTaxBaseMinimumNote(rawTaxBase, taxBaseMinimum) : undefined,
   });
+  if (belowTaxBaseMinimum) allLaws.add(INH.TAX_BASE_MINIMUM);
 
   // ─────────────────────────────────────────────
   // STEP 8: 산출세액 (§26 누진세율)
@@ -522,7 +531,9 @@ export function calcInheritanceTax(
     familyBusinessDetail: deductionResult.familyBusinessDetail,
     estateItems: input.estateItems,
     deathDate: input.deathDate,
-    baseTaxableAmount: taxBase, // §18의2⑤ 추징 재계산 base (가업공제 적용 후 과세표준)
+    // §18의2⑤ 추징 재계산 base (가업공제 적용 후 과세표준). 산입액을 더할 과세표준이라 §25② 과세최저한 적용 전 값(raw)을
+    //   넘기고, 재계산 쪽(calcFamilyBusinessPostMgmt)이 전·후 세액 모두에 최저한을 적용한다(raw 미만이면 당초 세액 0).
+    baseTaxableAmount: rawTaxBase,
   });
 
   // STEP 12.5: §74 징수유예 breakdown — 계산은 STEP 10.5. 결정세액에서는 빼지 않고(echo) §69 기준에서만 뺐다.
@@ -598,6 +609,7 @@ export function calcInheritanceTax(
     ...(estate.debtExcessDisregarded > 0 ? { debtExcessDisregarded: estate.debtExcessDisregarded } : {}),
     totalDeduction,
     taxBase,
+    ...(belowTaxBaseMinimum ? { belowTaxBaseMinimum } : {}),
     appraisalFeeDeduction: appraisalFee.total,
     appraisalFeeDetail: appraisalFee,
     computedTax,
