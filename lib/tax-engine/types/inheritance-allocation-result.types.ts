@@ -255,8 +255,16 @@ export interface HeirAllocationResult {
    * 0이면 생략.
    */
   otherCreditRedistributed?: number;
-  /** 납세의무자 ⑬을 모두 0으로 만들어도 남아 배부하지 못한 공제 합(영리법인 면제 등). 0이면 생략. */
+  /**
+   * 납세의무자 ⑬을 모두 0으로 만들어도 남아 배부하지 못한 §29·§30 공제 합. 0이면 생략.
+   * 2026-12-20 전 이력은 특례 ⑫c 초과분의 남은 금액(지금의 specialCreditNonRefundable)도 여기에 합쳐져 있다.
+   */
   otherCreditUnallocated?: number;
+  /**
+   * 특례(창업자금·가업승계) 증여세 중 납세의무자 ⑬을 모두 0으로 만들어도 남은 금액 — 공제할 증여세액이 상속세 산출세액보다
+   * 많은 차액이라 조특법 §30의5⑩ 후단(§30의6 준용) 「환급하지 아니한다」. 0이면 생략.
+   */
+  specialCreditNonRefundable?: number;
   /** 특례 ⑫c가 수증 상속인 세액을 넘어 다른 납세의무자에게 배부한 ⑫c 초과분 합(조특법 §30의5⑩·§30의6⑤). 0이면 생략. */
   priorGiftOverflowTotal?: number;
   /** §69①1호 — 납세의무자에게 귀속한 §74 징수유예 몫 합(징수유예가 있을 때만) */

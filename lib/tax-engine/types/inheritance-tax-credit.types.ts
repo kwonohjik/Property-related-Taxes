@@ -131,6 +131,11 @@ export interface TaxCreditResult {
   shortTermReinheritCredit: number; // §30 (상속만)
   filingCredit: number;         // §69
   specialTreatmentCredit: number;   // 조특법 §30의5·§30의6
+  /**
+   * 조특법 특례 증여세(공제 대상분) 중 남은 상속세(산출세액 + 할증 − 일반 §28 공제)보다 많아 공제하지 않은 금액 —
+   * §30의5⑩ 후단(2022.12.31.까지 개시분 ⑨ 후단) 「환급하지 아니한다」. 상속 전용 · 0이면 생략.
+   */
+  specialTreatmentNonRefundable?: number;
   /** 구 상증법 §41의2② 초과배당 소득세 상당액 공제 (증여세 · 2020.12.31. 이전 배당) */
   excessDividendIncomeTaxCredit?: number;
   /** 위 공제를 하지 않았거나 과세 대상이 아닌 사유 */

@@ -13,7 +13,22 @@ export interface AllocationNotice {
   text: string;
 }
 
-const CREDIT_NAMES = `외국납부세액공제(${TAX_CREDIT.INH_FOREIGN})·단기재상속세액공제(${TAX_CREDIT.SHORT_TERM_REINH})`;
+/**
+ * 조특법 특례 증여세 공제 조항 인용 — 상속개시일에 시행 중이던 항 번호.
+ * §30의5: 2022.12.31.까지 ⑨ · 2023.1.1.부터 ⑩. §30의6 준용 항: 2019.12.31.까지 ③ · 2020.1.1.~2023.12.31. ④ · 2024.1.1.부터 ⑤.
+ */
+function specialCreditCitation(deathDate: string, part = ""): string {
+  const startup = deathDate < "2023-01-01" ? TAX_CREDIT.STARTUP_FUND_TAX_CREDIT_PRE_2023 : TAX_CREDIT.STARTUP_FUND_TAX_CREDIT;
+  const family =
+    deathDate < "2020-01-01"
+      ? TAX_CREDIT.FAMILY_BUSINESS_APPLIES_STARTUP_RULES_PRE_2020
+      : deathDate < "2024-01-01"
+        ? TAX_CREDIT.FAMILY_BUSINESS_APPLIES_STARTUP_RULES_2020_2023
+        : TAX_CREDIT.FAMILY_BUSINESS_APPLIES_STARTUP_RULES;
+  return `${startup}${part ? ` ${part}` : ""}, 가업승계는 ${family} 준용`;
+}
+
+const CREDIT_NAMES =`외국납부세액공제(${TAX_CREDIT.INH_FOREIGN})·단기재상속세액공제(${TAX_CREDIT.SHORT_TERM_REINH})`;
 
 /** 집계표 위 고지 목록. 옛 이력(안분 echo 없음)은 종전 「상속인별로 나누지 않음」 고지 하나만 낸다. */
 export function buildAllocationNotices(data: SummaryTableData, finalTax: number): AllocationNotice[] {
@@ -41,7 +56,7 @@ export function buildAllocationNotices(data: SummaryTableData, finalTax: number)
   if (data.priorGiftOverflowTotal > 0) {
     out.push({
       key: "prior-gift-overflow-note",
-      text: `조특법 특례 증여세액(${TAX_CREDIT.STARTUP_FUND_TAX_CREDIT}, 가업승계는 ${TAX_CREDIT.FAMILY_BUSINESS}⑤ 준용) 중 수증 상속인의 ⑪ + *4를 넘는 ${fmt(data.priorGiftOverflowTotal)}원은 다른 납세의무자에게 납부비율로 배부해 ⑬에서 뺐습니다 — 이 배부 방식은 확인 필요입니다.`,
+      text: `조특법 특례 증여세액(${specialCreditCitation(data.deathDate)}) 중 수증 상속인의 ⑪ + *4를 넘는 ${fmt(data.priorGiftOverflowTotal)}원은 다른 납세의무자에게 납부비율로 배부해 ⑬에서 뺐습니다 — 이 배부 방식은 확인 필요입니다.`,
     });
   }
 
@@ -92,6 +107,16 @@ export function buildAllocationNotices(data: SummaryTableData, finalTax: number)
     out.push({
       key: "unallocatable-computed-tax-note",
       text: `상속세 과세표준에서 상속인·수유자가 아닌 자에게 증여한 재산의 과세표준을 빼면 0원 이하라(${INH.TAXPAYER_SHARE_RATIO}2호 — 상속인별 비율의 분모) 배부할 산출세액 ${fmt(data.unallocatableComputedTax)}원을 상속인별 ⑪로 나눌 수 없습니다. 결정세액은 그대로 계산했고, 상속인별로 각자 납부할 세액(${INH.TAXPAYER}①)은 확인 필요입니다.`,
+    });
+  }
+
+  if (data.specialCreditNonRefundable > 0) {
+    const basis = data.specialCreditBasisAdjusted
+      ? " 다만 이 금액은 상속세 산출세액에 세대생략 할증을 더하고 일반 증여세액공제를 먼저 뺀 나머지와 비교한 차액입니다 — 이 비교 기준은 법문에 직접 정해져 있지 않아 확인 필요입니다."
+      : "";
+    out.push({
+      key: "special-credit-non-refundable-note",
+      text: `조특법 특례 증여세액(창업자금·가업승계) 중 ${fmt(data.specialCreditNonRefundable)}원은 공제할 상속세가 남지 않아 공제하지 않았습니다 — 특례 증여세액 공제 규정(${specialCreditCitation(data.deathDate, "후단")})은 「공제할 증여세액이 상속세 산출세액보다 많은 경우 그 차액에 상당하는 증여세액은 환급하지 아니한다」고 정합니다. 이 금액은 ⑬~⑮ 합계에 들어가지 않습니다.${basis}`,
     });
   }
 

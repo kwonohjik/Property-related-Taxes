@@ -461,6 +461,9 @@ export function calcInheritanceTaxCredits(
     shortTermReinheritCredit,
     filingCredit,
     specialTreatmentCredit,
+    ...(specialTaxPaidTotal > specialTreatmentCredit
+      ? { specialTreatmentNonRefundable: specialTaxPaidTotal - specialTreatmentCredit }
+      : {}),
     totalCredit,
     breakdown: allBreakdown,
     appliedLaws: Array.from(appliedLaws),

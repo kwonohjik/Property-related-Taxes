@@ -127,6 +127,8 @@ export interface HeirAllocationParams {
   foreignTaxCredit?: number;
   /** §30 단기재상속세액공제 실제 공제액 (§30③ 클램프 후 creditResult.shortTermReinheritCredit) */
   shortTermReinheritCredit?: number;
+  /** 요약 경로에서 공제하지 않은 특례 증여세(creditResult.specialTreatmentNonRefundable) — 비환급 고지 금액의 상한 */
+  specialTreatmentNonRefundable?: number;
   /**
    * §74 징수유예액(요약 경로)과 그 대상 자산 id — §69①1호로 신고세액공제 기준에서 뺄 상속인별 몫을 정한다
    * (inheritance-allocation-cultural-deferral.ts). 미전달·0이면 종전 동작.
@@ -184,6 +186,7 @@ export function calcHeirAllocation(
     recognizedExemptByRuleId = new Map(),
     foreignTaxCredit,
     shortTermReinheritCredit,
+    specialTreatmentNonRefundable = 0,
     culturalDeferral,
     giftCreditExcludedByThreshold,
     giftCreditValueRatio,
@@ -684,6 +687,7 @@ export function calcHeirAllocation(
     totalCredit: otherCreditTotal ?? 0,
     isFiledOnTime,
     filingRatePct,
+    specialNonRefundableCap: specialTreatmentNonRefundable,
   });
 
   // 13-12 보강: §69①1호 — §74 징수유예 상속인별 몫을 ⑭ 기준에서 뺀다(⑬·⑮ = ⑬ − ⑭ 정의는 그대로)
@@ -766,6 +770,9 @@ export function calcHeirAllocation(
     ...(otherCreditTotal !== undefined ? { otherCreditTotal } : {}),
     ...((otherCredit?.redistributed ?? 0) > 0 ? { otherCreditRedistributed: otherCredit!.redistributed } : {}),
     ...((otherCredit?.unallocated ?? 0) > 0 ? { otherCreditUnallocated: otherCredit!.unallocated } : {}),
+    ...((otherCredit?.specialNonRefundable ?? 0) > 0
+      ? { specialCreditNonRefundable: otherCredit!.specialNonRefundable }
+      : {}),
     ...((otherCredit?.overflow ?? 0) > 0 ? { priorGiftOverflowTotal: otherCredit!.overflow } : {}),
     ...(cultural ? { culturalDeferralTotal: cultural.total } : {}),
     ...((cultural?.redistributed ?? 0) > 0 ? { culturalDeferralRedistributed: cultural!.redistributed } : {}),

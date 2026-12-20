@@ -396,6 +396,8 @@ export function calcInheritanceTax(
       // §29·§30 실제 공제액(한도·§30③ 클램프 후) — 납세의무자 ⑬에서 납부비율로 안분 (영리법인 면제 재계산과 무관한 값)
       foreignTaxCredit: creditResult.foreignTaxCredit,
       shortTermReinheritCredit: creditResult.shortTermReinheritCredit,
+      // 조특법 특례 증여세 중 요약 경로가 공제하지 않은 금액 — 배부표 비환급 고지의 상한(영리법인 몫 부족분과 구별)
+      specialTreatmentNonRefundable: creditResult.specialTreatmentNonRefundable ?? 0,
       // 작업4: 비과세 협의분할 — 인정 비과세액(itemResults[].exemptAmount)을 ruleId 키로 주입
       // 구 §12 2호 비과세 문화재(2022.12.31. 이전 개시분)도 같은 비과세 차감 경로로 상속인별에서 뺀다
       exemptionItems: [...(input.exemptions ?? []), ...estate.legacyCulturalNonTaxable.exemptionItems],
@@ -432,7 +434,9 @@ export function calcInheritanceTax(
       );
       if (
         prev.foreignTaxCredit !== creditResult.foreignTaxCredit ||
-        prev.shortTermReinheritCredit !== creditResult.shortTermReinheritCredit
+        prev.shortTermReinheritCredit !== creditResult.shortTermReinheritCredit ||
+        // 일반 §28이 후단 한도로 바뀌면 특례 비환급액도 바뀐다 — 배부 비환급 상한(specialTreatmentNonRefundable)을 최신 값으로
+        prev.specialTreatmentNonRefundable !== creditResult.specialTreatmentNonRefundable
       ) {
         heirAllocationResult = runAllocation();
       }
