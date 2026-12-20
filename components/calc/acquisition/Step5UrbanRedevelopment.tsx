@@ -179,6 +179,9 @@ export function Step5UrbanRedevelopment({ form, set }: Props) {
                 { value: "none", label: "해당 없음" },
               ]}
             />
+            {f.successor && (
+              <p className={hintCls}>재개발 종전 §74① 면제는 정비구역지정 고시일 현재 소유자로 한정하지 않습니다 — 승계조합원·고시일 뒤 매수자는 「해당 없음」을 고르면 됩니다. 고시일 현재 지위는 종전 §74③4호·종전 ⑤3호 경감에만 씁니다</p>
+            )}
             {form.urbanRedevOwnerStatus === "heir" && !regime.heirAllowed && (
               <p className={hintCls}>취득일이 2023.1.1.~2025.12.31.인 상속인은 소유자로 보지 않습니다 — 「상속인을 포함한다」 문언이 2026.1.1. 시행 개정 전까지 없습니다(확인 필요)</p>
             )}
@@ -253,6 +256,7 @@ export function Step5UrbanRedevelopment({ form, set }: Props) {
               onChange={(v) => set("urbanRedevIsSuccessor", v)}
               options={YES_NO("예 (승계취득)", "아니오 (원조합원)")}
             />
+            <p className={hintCls}>승계취득일 현재 부동산 소재지가 「소득세법」 §104의2① 지정지역이었으면 사업시행인가 대신 정비구역 지정 이후 승계취득이 기준입니다 — 정비구역 지정 뒤·사업시행인가 전에 승계취득했어도 「예」 (종전 §74①2호 괄호)</p>
           </div>
         )}
         {f.liquidation && (

@@ -7,6 +7,9 @@
  * | 〃 | 소유자 | 종전 §74③4·5호 면제(대상 유형 + 전용 85㎡ 이하 · 고시일 소유자) → §177의2 · 그 밖은 종전 §74① 면제분(청산금·초과액 과세분 제외) → §177의2 |
  * | 재개발 소유자 · (2022.12.31. 이전 취득 또는 관리처분 인가 2023.1.1. 전) | 소유자 | 2020.1.15. 시행본 §74①② 면제분 → §177의2 + 과세분에 종전 §74⑤3호 경감(75%·50%) |
  *
+ * 종전 ① 소유자 = 「해당 사업의 대상이 되는 부동산의 소유자(상속인을 포함한다 …)」 — 정비구역지정 고시일 한정이 없다(단서 2호가 승계취득자를
+ * 전제한다). 고시일 현재 소유자 요건은 종전 ③4·5호와 종전 ⑤3호(과세분 경감)에만 있다 → 재개발 소유자는 고시일 지위 「해당 없음」이어도 ① 면제분 계산.
+ * 단서 2호 승계취득자 = 사업시행인가(승계취득일 현재 「소득세법」 §104의2① 지정지역이면 정비구역 지정) 이후 환지 이전 승계취득 — 화면 질문이 괄호까지 묻는다.
  * 종전 ① 소유자 면제 = §73 초과액 구조 — 과세분 P를 뺀 나머지를 면제한다. P = 원조합원 청산금 부담액 · 승계취득자 max(청산금, 초과액)
  * (종전 영 §35② 초과액 = 취득부동산 과세표준 − 승계취득 당시 과세표준). 단서 1호·2호가 같은 가액 증가분을 가리켜 합산하지 않는다(확인 필요).
  * 과세분 세액은 전체 가액으로 정한 세율(`recalc`)로 구한다.
@@ -76,7 +79,10 @@ export function assessLegacyUrbanRedev(ctx: UrbanRedevCtx): UrbanRedevDetail {
 
   // ── 소유자 공통 ──
   if (!status) reasons.push("정비구역지정 고시일 현재 지위(소유자 / 상속인 / 해당 없음)를 선택해야 합니다.");
-  else if (status === "none") reasons.push("정비구역지정 고시일 현재 부동산의 소유자(상속인 포함)가 아니면 소유자 호 감면 대상이 아닙니다.");
+  else if (status === "none" && isHI) reasons.push("정비구역지정 고시일 현재 부동산의 소유자(상속인 포함)가 아니면 종전 §74③5호 소유자 면제 대상이 아닙니다.");
+  // 재개발 소유자: 종전 ①은 고시일 한정이 없다 — 「해당 없음」(승계조합원·고시일 뒤 매수자)도 ① 면제분으로 간다.
+  // 고시일 현재 소유자(상속인 포함)만 받는 것은 종전 ③4호 지름길과 종전 ⑤3호 과세분 경감이다.
+  const noticeDateOwner = status === "owner" || status === "heir";
   if (regime.route === "legacy_a" && input.urbanRedevOldScopeType === undefined) {
     reasons.push("종전 §74③ 대상 유형 해당 여부를 선택해야 합니다(재개발 = 주거환경개선형 · 주거환경개선 = 도시저소득 주민 집단거주 지역).");
   }
@@ -102,12 +108,12 @@ export function assessLegacyUrbanRedev(ctx: UrbanRedevCtx): UrbanRedevDetail {
   }
 
   // ── 재개발 소유자 ──
-  if (input.urbanRedevIsSuccessor === undefined) reasons.push("사업시행인가 이후 환지 이전 승계취득 여부를 선택해야 합니다.");
+  if (input.urbanRedevIsSuccessor === undefined) reasons.push("사업시행인가(승계취득일 현재 지정지역이면 정비구역 지정) 이후 환지 이전 승계취득 여부를 선택해야 합니다.");
   if (reasons.length > 0) return fail();
   const isSuccessor = input.urbanRedevIsSuccessor === true;
 
   // 종전 §74③4호 — 대상 유형 + 고시일 소유자(승계 아님) + 주택 전용 85㎡ 이하: 청산금 상당 부동산까지 전부 면제
-  if (regime.route === "legacy_a" && input.urbanRedevOldScopeType === true && !isSuccessor && housing && area !== undefined && area <= C.AREA_85) {
+  if (regime.route === "legacy_a" && input.urbanRedevOldScopeType === true && noticeDateOwner && !isSuccessor && housing && area !== undefined && area <= C.AREA_85) {
     const ex = exemptWithMinTax(ctx, { exemptAmount: acquisitionTax, minTaxBaseTax: args.minTaxBaseTax });
     if (!ex) return fail();
     return {
@@ -116,11 +122,11 @@ export function assessLegacyUrbanRedev(ctx: UrbanRedevCtx): UrbanRedevDetail {
     };
   }
 
-  return compositeOwner(ctx, { relief: regime.route === "legacy_bc", isSuccessor });
+  return compositeOwner(ctx, { relief: regime.route === "legacy_bc", noticeDateOwner, isSuccessor });
 }
 
 /** 종전 §74① 소유자 면제분 + (경로 ⓑⓒ) 과세분에 종전 ⑤3호 경감 */
-function compositeOwner(ctx: UrbanRedevCtx, o: { relief: boolean; isSuccessor: boolean }): UrbanRedevDetail {
+function compositeOwner(ctx: UrbanRedevCtx, o: { relief: boolean; noticeDateOwner: boolean; isSuccessor: boolean }): UrbanRedevDetail {
   const { args, regime, warnings, reasons, legalBasis, base, fail } = ctx;
   const { input, taxBase, acquisitionTax } = args;
   const area = input.areaSqm === undefined ? undefined : round2(input.areaSqm);
@@ -145,7 +151,9 @@ function compositeOwner(ctx: UrbanRedevCtx, o: { relief: boolean; isSuccessor: b
   // 과세분 경감 — 종전 ⑤3호(경로 ⓑⓒ): 1가구 1주택 · 전용 60㎡ 이하 75% · 85㎡ 이하 50%
   let reliefRate = 0;
   if (o.relief && taxableTax > 0) {
-    if (!housing) {
+    if (!o.noticeDateOwner) {
+      warnings.push("종전 ⑤3호 과세분 경감은 정비구역지정 고시일 현재 부동산의 소유자가 받는 것이라 고시일 현재 소유자(상속인 포함)가 아닌 경우에는 적용하지 않았습니다.");
+    } else if (!housing) {
       warnings.push("종전 ⑤3호는 주택 취득만 대상이라 과세분 경감은 적용하지 않았습니다.");
     } else {
       const household = input.urbanRedevHousehold;

@@ -102,8 +102,11 @@ export function urbanRedevFieldFlags(form: FormState, acquisitionDate?: string):
   const oldScopeType = routeKnown && legacy && (owner ? route === "legacy_a" : !reservedRedev);
   const successor = routeKnown && legacy && owner && isRedev;
   const isSuccessor = form.urbanRedevIsSuccessor === "yes";
+  // 정비구역지정 고시일 현재 소유자(상속인 포함) — 종전 ③4호 지름길·종전 ⑤3호 과세분 경감만 이 요건이 있다(엔진 `noticeDateOwner`와 같은 술어).
+  // 종전 ① 면제분은 「해당 없음」(승계조합원·고시일 뒤 매수자)에도 열린다.
+  const noticeDateOwner = form.urbanRedevOwnerStatus !== "none";
   const shortcut4 = successor && route === "legacy_a" && form.urbanRedevOldScopeType === "yes" && form.urbanRedevIsSuccessor === "no"
-    && housing && area !== undefined && area <= C.AREA_85;
+    && noticeDateOwner && housing && area !== undefined && area <= C.AREA_85;
   const composite = successor && !shortcut4;
   const liquidation = composite;
   const successorPriorBase = composite && isSuccessor;
@@ -116,7 +119,7 @@ export function urbanRedevFieldFlags(form: FormState, acquisitionDate?: string):
   const knownTaxBase = formKnownEngineTaxBase(form);
   const excessPositive = isSuccessor && (priorBaseBlank || knownTaxBase === undefined || knownTaxBase - parseAmount(form.urbanRedevSuccessorPriorBase) > 0);
   const taxablePossible = composite && (liquidationPositive || excessPositive);
-  const reliefHousehold = taxablePossible && route === "legacy_bc" && housing;
+  const reliefHousehold = taxablePossible && route === "legacy_bc" && housing && noticeDateOwner;
 
   // §177의2 — 면제 경로(④3호 현행·종전 ①·③ 면제 경로)에 2022.1.1. 이후 취득이면 합산분 입력
   const exemptPath = routeKnown && (
