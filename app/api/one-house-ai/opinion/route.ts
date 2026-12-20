@@ -13,6 +13,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { checkRateLimit, getClientIp, shouldBypassRateLimit } from "@/lib/api/rate-limit";
 import { aiRateLimitBypass, checkOneHouseAiAccess } from "@/lib/one-house-ai/access-guard";
+import { usesOneHouseCliRunner } from "@/lib/one-house-ai/access-guard";
 import { ExtractionFailedError, type ExtractionRun } from "@/lib/one-house-ai/extract";
 import { ONE_HOUSE_AI_TEXT_MAX } from "@/lib/one-house-ai/text-limit";
 import { docKey } from "@/lib/korean-law/doc-key";
@@ -87,7 +88,7 @@ export async function POST(request: NextRequest) {
   const parsed = bodySchema.safeParse(raw);
   if (!parsed.success) return fail(400, "INVALID_INPUT", "판정 결과가 있어야 참고 의견을 받을 수 있습니다");
 
-  if (!process.env.ANTHROPIC_API_KEY) return fail(503, "AI_UNAVAILABLE", "AI 참고 의견이 설정되지 않았습니다(ANTHROPIC_API_KEY).");
+  if (!process.env.ANTHROPIC_API_KEY && !usesOneHouseCliRunner()) return fail(503, "AI_UNAVAILABLE", "AI 참고 의견이 설정되지 않았습니다(ANTHROPIC_API_KEY 또는 ONE_HOUSE_AI_RUNNER=cli).");
 
   const allCards = await loadOneHouseCards();
   if (allCards.length === 0) {

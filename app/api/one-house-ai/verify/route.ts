@@ -11,6 +11,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { checkRateLimit, getClientIp, shouldBypassRateLimit } from "@/lib/api/rate-limit";
 import { aiRateLimitBypass, checkOneHouseAiAccess } from "@/lib/one-house-ai/access-guard";
+import { usesOneHouseCliRunner } from "@/lib/one-house-ai/access-guard";
 import { ExtractionFailedError } from "@/lib/one-house-ai/extract";
 import { loadOneHouseCards } from "@/lib/one-house-ai/opinion/card-store";
 import { checkDoc, checkStatute, mapLimit, statuteKey, VERIFY_LIMITS } from "@/lib/one-house-ai/verify/verify";
@@ -41,7 +42,7 @@ export async function POST(request: NextRequest) {
   }
   const parsed = verifyBodySchema.safeParse(raw);
   if (!parsed.success) return fail(400, "INVALID_INPUT", "검증할 의견이 올바르지 않습니다");
-  if (!process.env.ANTHROPIC_API_KEY) return fail(503, "AI_UNAVAILABLE", "AI 원문 검증이 설정되지 않았습니다(ANTHROPIC_API_KEY).");
+  if (!process.env.ANTHROPIC_API_KEY && !usesOneHouseCliRunner()) return fail(503, "AI_UNAVAILABLE", "AI 원문 검증이 설정되지 않았습니다(ANTHROPIC_API_KEY 또는 ONE_HOUSE_AI_RUNNER=cli).");
 
   const { opinion, citations, transferDate } = parsed.data;
   const baseDate = transferDate ?? null;

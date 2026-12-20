@@ -7,7 +7,8 @@ import { NextRequest } from "next/server";
 import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
 
 const gate = vi.fn();
-vi.mock("@/lib/one-house-ai/access-guard", () => ({ checkOneHouseAiAccess: () => gate(), aiRateLimitBypass: (b: boolean) => b }));
+const cliMode = vi.fn(() => false);
+vi.mock("@/lib/one-house-ai/access-guard", () => ({ checkOneHouseAiAccess: () => gate(), aiRateLimitBypass: (b: boolean) => b, usesOneHouseCliRunner: () => cliMode() }));
 vi.mock("@/lib/one-house-ai/opinion/card-store", () => ({ loadOneHouseCards: async () => [], oneHouseCardsDir: () => "/cards" }));
 const statute = vi.fn();
 const doc = vi.fn();
@@ -49,6 +50,7 @@ const body = {
 const OLD_KEY = process.env.ANTHROPIC_API_KEY;
 beforeEach(() => {
   gate.mockReturnValue({ ok: true });
+  cliMode.mockReturnValue(false);
   statute.mockResolvedValue({ ref, status: "verified", baseDate: "2024-04-30", excerpt: "㉑ 1세대가 장기임대주택의" });
   doc.mockResolvedValue({ docNo: "DOC-F", status: "failed", reason: "국세법령정보시스템 오류 (500)" });
   compare.mockResolvedValue({
@@ -143,5 +145,12 @@ describe("원문 검증 route", () => {
     delete process.env.ANTHROPIC_API_KEY;
     expect((await call(body)).status).toBe(503);
     expect(statute).not.toHaveBeenCalled();
+  });
+
+  it("ONE_HOUSE_AI_RUNNER=cli면 API 키 없이도 검증한다(구독 CLI)", async () => {
+    delete process.env.ANTHROPIC_API_KEY;
+    cliMode.mockReturnValue(true);
+    expect((await call(body)).status).toBe(200);
+    expect(compare).toHaveBeenCalledTimes(1);
   });
 });

@@ -14,6 +14,7 @@ import { EVIDENCE_NOT_IN_SOURCE_MESSAGE, evidenceInSource } from "@/lib/one-hous
 import { z } from "zod";
 import { checkRateLimit, getClientIp, shouldBypassRateLimit } from "@/lib/api/rate-limit";
 import { aiRateLimitBypass, checkOneHouseAiAccess } from "@/lib/one-house-ai/access-guard";
+import { usesOneHouseCliRunner } from "@/lib/one-house-ai/access-guard";
 import {
   extractOneHouseFacts,
   ExtractionFailedError,
@@ -96,7 +97,7 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return fail(400, "INVALID_INPUT", parsed.error.issues[0]?.message ?? "입력값이 올바르지 않습니다");
 
   // 단계 3: API 키 — 없으면 호출하지 않는다(키 값은 응답·로그에 남기지 않는다)
-  if (!process.env.ANTHROPIC_API_KEY) return fail(503, "AI_UNAVAILABLE", "AI 사실 추출이 설정되지 않았습니다(ANTHROPIC_API_KEY).");
+  if (!process.env.ANTHROPIC_API_KEY && !usesOneHouseCliRunner()) return fail(503, "AI_UNAVAILABLE", "AI 사실 추출이 설정되지 않았습니다(ANTHROPIC_API_KEY 또는 ONE_HOUSE_AI_RUNNER=cli).");
 
   // 단계 4: 추출
   let run: ExtractionRun;
