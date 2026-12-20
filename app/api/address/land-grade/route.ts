@@ -3,7 +3,9 @@
  *
  * GET /api/address/land-grade?pnu={19자리} | ?jibun={지번주소}
  *
- * 응답: `{ pnu, history: [{changeDate, grade}], otherKinds: string[] }` — 정렬·중복 제거됨.
+ * 응답: `{ pnu, history: [{changeDate, grade}], otherKinds: string[], parcelChanges }` — 정렬·중복 제거됨.
+ *   `parcelChanges` = 토지이동 이력의 분할로 생김·합병 사건(`getLandMoveAttr`, 계획서 §12) · 그 조회가 실패하면 `null`
+ *   (등급 이력은 그대로 돌려준다 — 화면은 일반 대조 안내로 되돌린다).
  * 세 칸(현재·직전·취득시)은 **클라이언트가** `pickPre1990Grades`로 고른다(취득 기준일이 화면마다 다르다).
  *
  * 계획서: docs/02-design/features/pre1990-land-grade-lookup.plan.md §5.2 — 오류 코드는 형제 `standard-price`와 같다.
@@ -12,6 +14,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { buildPnu, getLegalDongCode } from "@/lib/address/pnu-from-jibun";
 import { fetchLandGradeHistory } from "@/lib/address/vworld-ladgrd";
+import { fetchParcelChangeEvents } from "@/lib/address/vworld-land-move";
 
 const VWORLD_DOMAIN = process.env.VWORLD_DOMAIN ?? "http://localhost:3000";
 const VWORLD_DOMAIN_HOST = new URL(VWORLD_DOMAIN).hostname;
@@ -51,7 +54,9 @@ export async function GET(request: NextRequest) {
     if (r.records.length === 0) {
       return fail(404, "GRADE_NOT_FOUND", `토지등급 이력 없음 (PNU: ${pnu})`, { pnu, otherKinds: r.otherKinds });
     }
-    return NextResponse.json({ pnu, history: r.records, otherKinds: r.otherKinds });
+    const moves = await fetchParcelChangeEvents(pnu, apiKey, { origin: VWORLD_DOMAIN, host: VWORLD_DOMAIN_HOST });
+    if (!moves.ok) console.warn(`[land-grade] 토지이동 이력: ${moves.reason}`);
+    return NextResponse.json({ pnu, history: r.records, otherKinds: r.otherKinds, parcelChanges: moves.ok ? moves.events : null });
   } catch (err) {
     console.error("[land-grade]", err);
     return fail(500, "INTERNAL_ERROR", "토지등급 조회 중 오류가 발생했습니다.");

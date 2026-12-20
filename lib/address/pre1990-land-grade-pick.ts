@@ -80,6 +80,22 @@ function pickLast(history: LandGradeRecord[], match: (d: string) => boolean): Pi
   return { ok: true, grade: from.grade, from };
 }
 
+/**
+ * 토지이동 이력(VWorld `getLandMoveAttr`)의 분할·합병 — 등급 이력이 취득 당시 필지의 것이 아닐 수 있는 사건.
+ * `split_from` = 이 필지가 분할로 생김(분할 전 이력 없음) · `merged` = 다른 필지를 합병(남은 필지 이력만). 계획서 §12.
+ */
+export interface ParcelChangeEvent {
+  date: string;
+  kind: "split_from" | "merged";
+  /** VWorld 사유 원문(예: 「604번에서 분할」 · 「608 번과 합병」) */
+  reason: string;
+}
+
+/** ③ 기준일(`acqBaseDate`) **뒤**에 일어난 분할·합병만 — 그 전이면 기준일의 필지가 지금 필지다. */
+export function parcelChangesAfter(events: ParcelChangeEvent[], acqBaseDate: string): ParcelChangeEvent[] {
+  return events.filter((e) => e.date > acqBaseDate);
+}
+
 export function pickPre1990Grades(records: LandGradeRecord[], acquisitionDate: string): Pre1990GradePick {
   const history = normalizeGradeHistory(records);
   const acqBaseDate = acquisitionDate < DEEMED_ACQUISITION_DATE ? DEEMED_ACQUISITION_DATE : acquisitionDate;

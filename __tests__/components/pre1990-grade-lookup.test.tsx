@@ -143,3 +143,48 @@ describe("§164④ 토지등급 조회", () => {
     expect(screen.getByRole("button", { name: "토지등급 조회" })).toBeTruthy();
   });
 });
+
+describe("§164④ 토지등급 조회 — 분할·합병 경고(계획서 §12)", () => {
+  it("🔴 취득 뒤 「604번에서 분할」 → 분할 전 이력 없음 경고 · 취득 전 사건은 빼고 ③ 기준일 뒤만", async () => {
+    stubGrade({
+      history: [{ changeDate: "1992-01-01", grade: 150 }],
+      otherKinds: [],
+      parcelChanges: [
+        { date: "1980-05-01", kind: "merged", reason: "600 번과 합병" },
+        { date: "1992-10-19", kind: "split_from", reason: "604번에서 분할" },
+      ],
+    });
+    renderCard({}, { jibun: "제주특별자치도 서귀포시 호근동 604-2" });
+    click();
+    const box = await screen.findByTestId("pre1990-grade-parcel-changed");
+    expect(box.textContent).toContain("1992-10-19 「604번에서 분할」");
+    expect(box.textContent).toContain("분할 전 필지(모번지)의 토지대장 등급");
+    expect(box.textContent).not.toContain("600 번과 합병");
+    expect(screen.queryByTestId("pre1990-grade-parcel-unknown")).toBeNull();
+  });
+
+  it("🔴 취득 뒤 합병 → 합병된 필지 이력 없음 경고", async () => {
+    stubGrade({ history: HOGEUN_HISTORY, otherKinds: [], parcelChanges: [{ date: "1993-04-13", kind: "merged", reason: "608 번과 합병" }] });
+    renderCard();
+    click();
+    const box = await screen.findByTestId("pre1990-grade-parcel-changed");
+    expect(box.textContent).toContain("1993-04-13 「608 번과 합병」");
+    expect(box.textContent).toContain("말소된 지번");
+  });
+
+  it("사건 없음 → 같은 필지 안내 · 일반 대조 안내는 내지 않는다", async () => {
+    stubGrade({ history: HOGEUN_HISTORY, otherKinds: [], parcelChanges: [] });
+    renderCard();
+    click();
+    expect((await screen.findByTestId("pre1990-grade-parcel-same")).textContent).toContain("1988-12-03 뒤");
+    expect(screen.queryByTestId("pre1990-grade-parcel-changed")).toBeNull();
+    expect(screen.queryByTestId("pre1990-grade-parcel-unknown")).toBeNull();
+  });
+
+  it("토지이동 이력 조회 실패(`parcelChanges: null`·필드 없음) → 일반 대조 안내", async () => {
+    stubGrade({ history: HOGEUN_HISTORY, otherKinds: [], parcelChanges: null });
+    renderCard();
+    click();
+    expect((await screen.findByTestId("pre1990-grade-parcel-unknown")).textContent).toContain("토지대장 등본과 대조");
+  });
+});
