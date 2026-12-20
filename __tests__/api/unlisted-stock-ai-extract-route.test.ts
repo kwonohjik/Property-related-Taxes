@@ -10,7 +10,12 @@ import { UNLISTED_AI_LIMITS } from "@/lib/unlisted-stock-ai/limits";
 
 const gate = vi.fn();
 const pipeline = vi.fn();
-vi.mock("@/lib/unlisted-stock-ai/access-guard", () => ({ checkUnlistedStockAiAccess: () => gate(), aiRateLimitBypass: (b: boolean) => b }));
+const cliMode = vi.fn();
+vi.mock("@/lib/unlisted-stock-ai/access-guard", () => ({
+  checkUnlistedStockAiAccess: () => gate(),
+  aiRateLimitBypass: (b: boolean) => b,
+  usesCliRunner: () => cliMode(),
+}));
 vi.mock("@/lib/unlisted-stock-ai/pipeline", () => ({ runUnlistedAiPipeline: (o: unknown) => pipeline(o) }));
 
 const { POST } = await import("@/app/api/unlisted-stock-ai/extract/route");
@@ -31,6 +36,7 @@ const lines = async (res: Response) => (await res.text()).trim().split("\n").map
 const OLD_KEY = process.env.ANTHROPIC_API_KEY;
 beforeEach(() => {
   gate.mockReturnValue({ ok: true });
+  cliMode.mockReturnValue(false);
   pipeline.mockReset();
   process.env.ANTHROPIC_API_KEY = "test-key";
 });
@@ -46,6 +52,17 @@ describe("RT — 요청 검사", () => {
     delete process.env.ANTHROPIC_API_KEY;
     expect((await call([{ name: "a.pdf", bytes: await pdf() }])).status).toBe(503);
     expect(pipeline).not.toHaveBeenCalled();
+  });
+  it("RT-1b CLI 실행부면 키 없이 통과하고 파이프라인에 CLI runner를 넘긴다 · 아니면 runner 없음(기본 API)", async () => {
+    pipeline.mockResolvedValue({ documents: [], bundle: [], findings: [], blockers: [], notices: [], usage: { calls: 0 } });
+    await lines(await call([{ name: "a.pdf", bytes: await pdf() }]));
+    expect(pipeline.mock.calls[0][0].runner).toBeUndefined();
+    cliMode.mockReturnValue(true);
+    delete process.env.ANTHROPIC_API_KEY;
+    const res = await call([{ name: "a.pdf", bytes: await pdf() }]);
+    expect(res.status).toBe(200);
+    await lines(res);
+    expect(typeof pipeline.mock.calls[1][0].runner).toBe("function");
   });
   it("RT-2 파일 없음·개수 초과 → 400 · PDF 아님 → 400 NOT_PDF", async () => {
     expect((await call([])).status).toBe(400);
