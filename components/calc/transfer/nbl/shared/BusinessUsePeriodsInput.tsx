@@ -50,7 +50,7 @@ export function BusinessUsePeriodsInput({
             <DateInput value={p.startDate} onChange={(v) => updatePeriod(i, { startDate: v })} data-field={fieldPrefix ? `${fieldPrefix}.${i}.startDate` : undefined} />
           </div>
           <div className="space-y-1">
-            <label className="block text-xs text-muted-foreground">종료일</label>
+            <label className="block text-xs text-muted-foreground">종료일 (이 날까지 셉니다)</label>
             <DateInput value={p.endDate} onChange={(v) => updatePeriod(i, { endDate: v })} data-field={fieldPrefix ? `${fieldPrefix}.${i}.endDate` : undefined} />
           </div>
           <div className="space-y-1">

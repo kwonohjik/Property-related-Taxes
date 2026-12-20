@@ -9,10 +9,13 @@
  * - 「토지를 취득한 후」 생긴 사유만 인정하는 호(영 ①1·2호 · 칙 ①1·2·7·12호)는 개시일이 취득일보다 앞서면 가산하지 않는다
  *   (집행기준 104의3-168의14-3 — 취득 전에 이미 제한된 토지는 비사업용). 취득 후 연장된 기간은 그 개시일로 입력한다(-4).
  * - 5호는 착공한 토지에만 적용한다 — 착공일이 양도일보다 늦으면(착공 전 양도) 가산하지 않는다(집행기준 104의3-168의14-15).
+ * - 사용자가 넣은 종료일(event_window 종료일 · 4호 제공 종료일 · 5호 건설진행 종료일)은 **그날까지 센다** — 반열린 구간 끝은
+ *   종료일+1일(`inclusiveEndToExclusive`, 자경·재촌 기간 행과 같은 규칙 · 2026-12-20 사용자 결정).
  */
 import { addYears } from "../utc-date";
 import { demolitionGraceYears } from "../data/nbl-historical-values-era";
 import type { DateInterval, GraceReasonCode } from "./types";
+import { inclusiveEndToExclusive } from "./utils/period-math";
 
 export type GraceLengthKind =
   | "fixed_from_anchor"   // 기산일 + N년
@@ -118,7 +121,7 @@ export function resolveGraceIntervals(
       if (!anchorDate || !endDateInput) return [];
       if (startsBeforeAcquisition(reasonCode, anchorDate, ctx.acquisitionDate)) return [];
       if (inheritedRestrictionIssue(reasonCode, anchorDate, ctx.heirDecedentAcquisitionDate)) return [];
-      return [{ start: anchorDate, end: endDateInput }];
+      return [{ start: anchorDate, end: inclusiveEndToExclusive(endDateInput) }];
     }
     case "compound_5": {
       // 5호: [취득일, 취득일+2년] ∪ [착공일, 건설진행종료일(미입력 시 양도일까지 진행)]
@@ -127,7 +130,8 @@ export function resolveGraceIntervals(
         { start: ctx.acquisitionDate, end: addYears(ctx.acquisitionDate, 2) },
       ];
       if (secondaryDate) {
-        intervals.push({ start: secondaryDate, end: endDateInput ?? ctx.transferDate });
+        // 미입력 = 양도일(반열린 끝이 양도일이면 `extendThroughTransfer`가 양도일 당일까지 늘린다)
+        intervals.push({ start: secondaryDate, end: endDateInput ? inclusiveEndToExclusive(endDateInput) : ctx.transferDate });
       }
       return intervals;
     }

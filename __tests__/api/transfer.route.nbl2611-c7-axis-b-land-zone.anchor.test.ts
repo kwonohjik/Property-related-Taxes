@@ -69,7 +69,7 @@ const issuesOf = (f: TransferFormData) =>
   [0, 1, 2, 3, 4, 5].flatMap((s) => collectStepIssues(s, f as never)).map((i) => `${i.assetIndex ?? "-"}:${i.field ?? ""}`);
 const ZONE_MISSING = /소재지 구분이 없어 배율 한도/;
 const NOTICE_MISSING = /사업인정 고시일이 입력되지 않아/;
-const USE_PROHIBITED = { reasonCode: "use_prohibited", anchorDate: "2014-01-01", endDate: "2023-12-31", description: "" };
+const USE_PROHIBITED = { reasonCode: "use_prohibited", anchorDate: "2014-01-01", endDate: "2023-12-30", description: "" }; // 종료일 당일 포함 → 구간 끝 2023-12-31
 
 // ── 주택 지분 (G-2 별개취득 · 1세대1주택 · 토지 3,000㎡ / 정착 100㎡ / 수도권 주거 3배 → 초과 2,700㎡ · 지분 10% / 90%) — C6 anchor와 같은 시료 ──
 const hShare = (n: number, o: Over = {}) =>

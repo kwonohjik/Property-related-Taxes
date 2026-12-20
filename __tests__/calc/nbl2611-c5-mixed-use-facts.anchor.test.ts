@@ -28,7 +28,7 @@ const mixed = (o: Partial<AssetForm> = {}): AssetForm =>
     mixedIsMetropolitanArea: true,
     ...o,
   }) as AssetForm;
-const rows = [{ reasonCode: "use_prohibited", anchorDate: "2015-06-02", endDate: "2023-12-31", description: "" }] as AssetForm["nblGracePeriods"];
+const rows = [{ reasonCode: "use_prohibited", anchorDate: "2015-06-02", endDate: "2023-12-30", description: "" }] as AssetForm["nblGracePeriods"]; // 종료일 당일 포함 → 구간 끝 2023-12-31
 
 describe("⑤④⑧ 노출 술어 — 겸용은 겸용 면적(주택분 한도 · OH-17 건물 전체 한도 중 하나라도 초과)으로 판정한다", () => {
   it("대지 400㎡ > 정착 100㎡ × 3배 → 초과 있음", () => {

@@ -27,7 +27,7 @@ describe("엔진 — ①3호 행", () => {
   it("피상속인 취득일(2010-01-01) 하루 전 개시 → 빈 배열 · 당일 개시 → 그대로(상속개시일 전이어도)", () => {
     const heir = { ...ctx, heirDecedentAcquisitionDate: d("2010-01-01") };
     expect(resolveGraceIntervals("inherited_restricted", d("2009-12-31"), d("2023-12-31"), undefined, heir)).toEqual([]);
-    expect(resolveGraceIntervals("inherited_restricted", d("2010-01-01"), d("2023-12-31"), undefined, heir)).toEqual([{ start: d("2010-01-01"), end: d("2023-12-31") }]);
+    expect(resolveGraceIntervals("inherited_restricted", d("2010-01-01"), d("2023-12-31"), undefined, heir)).toEqual([{ start: d("2010-01-01"), end: d("2024-01-01") }]); // 종료일 당일까지
   });
   it("상속받은 토지가 아니면(피상속인 취득일 없음) 빈 배열", () => {
     expect(resolveGraceIntervals("inherited_restricted", d("2019-01-01"), d("2023-12-31"), undefined, ctx)).toEqual([]);
