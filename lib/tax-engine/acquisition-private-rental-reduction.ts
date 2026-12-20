@@ -11,6 +11,7 @@ import { ACQUISITION_RENTAL, ACQUISITION_RENTAL_CONST as C } from "./legal-codes
 import { resolveRentalRegime } from "./acquisition-private-rental-era";
 import { calcMinTax177_2 } from "./acquisition-min-tax-177-2";
 import { applyRate } from "./tax-utils";
+import { reductionWholeHouseValue, reductionWholeHouseValueNotice } from "./acquisition-reduction-whole-value";
 import { addDays, addMonths, format, parseISO } from "./utc-date";
 import type {
   PrivateRentalDetail,
@@ -40,7 +41,7 @@ export function resolveRentalPath(propertyType: string, cause: string): RentalRe
 }
 
 export interface PrivateRentalArgs {
-  input: RentalReductionInput & { areaSqm?: number; isMetropolitanRegion?: boolean };
+  input: RentalReductionInput & { areaSqm?: number; isMetropolitanRegion?: boolean; acquisitionOwnershipShare?: number };
   propertyType: string;
   acquisitionCause: string;
   /** §20 확정 취득일 */
@@ -147,10 +148,16 @@ export function assessPrivateRentalReduction(args: PrivateRentalArgs): PrivateRe
     }
     if (regime.priceCapApplies && kind !== "dormitory") {
       const metro = input.isMetropolitanRegion;
-      if (taxBase > C.PRICE_CAP) {
+      // 공유지분은 주택 전체 가액으로 판정(조세심판원 2025지2487 유추 · Q-2)
+      const wholeValue = reductionWholeHouseValue(taxBase, input.acquisitionOwnershipShare);
+      const shareNotice = reductionWholeHouseValueNotice({
+        reductionName: "민간임대사업자 감면", legalBasis: `${ACQUISITION_RENTAL.SECTION_31_3}②`, shareValue: taxBase, share: input.acquisitionOwnershipShare, byAnalogy: true,
+      });
+      if (shareNotice) warnings.push(shareNotice);
+      if (wholeValue > C.PRICE_CAP) {
         if (metro === undefined) reasons.push("취득 당시의 가액이 3억원을 넘으면 수도권 소재 여부를 입력해야 합니다(수도권은 6억원 한도).");
-        else if (taxBase > (metro ? C.PRICE_CAP_METRO : C.PRICE_CAP)) {
-          reasons.push(`취득 당시의 가액(${won(taxBase)}원)이 ${metro ? "6억원(수도권)" : "3억원"}을 초과하는 공동주택·오피스텔은 감면 대상에서 제외됩니다(2020.8.12. 이후 취득).`);
+        else if (wholeValue > (metro ? C.PRICE_CAP_METRO : C.PRICE_CAP)) {
+          reasons.push(`취득 당시의 가액(${won(wholeValue)}원${shareNotice ? " — 주택 전체" : ""})이 ${metro ? "6억원(수도권)" : "3억원"}을 초과하는 공동주택·오피스텔은 감면 대상에서 제외됩니다(2020.8.12. 이후 취득).`);
         }
       }
     }
