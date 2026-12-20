@@ -5,7 +5,8 @@
  * ㉠ 직접배부 + ㉡ 간접배부(분자×본인*1÷분모) = ㉢ 계. 영리법인 포함(㉠ 사전증여 과세표준).
  * *3 = 집계표 *3(summaryTable.distributableTaxBaseAfterGifts — 영리법인 유증분까지 제외).
  *   ⑪ 산식의 분모(computedTaxShareDenominator)는 영리법인 유증분을 포함하므로 다르면 따로 적는다.
- * echo: perHeir.directTaxBaseShare/indirectTaxBaseShare/taxBaseShare,
+ * 과세표준 0원: 엔진이 ㉠·㉡·㉢을 0으로 두고 증여 과세표준을 priorGiftTaxBase로 남긴다 — 그 사유를 ㉠ 아래에 적는다.
+ * echo: perHeir.directTaxBaseShare/indirectTaxBaseShare/taxBaseShare/priorGiftTaxBase,
  *       heirAllocationResult.indirectNumerator/indirectDistributionBase/computedTaxShareDenominator
  */
 
@@ -54,9 +55,17 @@ export function TaxBaseShareDetailCard({
             return (
               <div key={h.id}>
                 <DetailRow
-                  label={`${labelOf(h.id, heirs)} ㉠ 직접배부 (사전증여 과세표준)`}
+                  label={`${labelOf(h.id, heirs)} ㉠ 직접배부 (${p.priorGiftTaxBase !== undefined ? "배부할 과세표준 없음" : "사전증여 과세표준"})`}
                   value={formatKRW(p.directTaxBaseShare)}
                 />
+                {p.priorGiftTaxBase !== undefined && (
+                  <DetailRow
+                    label={`= 상속세 과세표준이 0원이라 배부할 과세표준이 없어 0 (증여재산 과세표준 ${formatKRW(p.priorGiftTaxBase)})`}
+                    value=""
+                    indent
+                    muted
+                  />
+                )}
                 {p.directTaxBaseShare > 0 && giftDeduction > 0 && (
                   <DetailRow
                     label={`= 사전증여 ${formatKRW(p.priorGiftAmount)} − ${(p.priorGiftSpecialTaxBase ?? 0) > 0 ? "증여재산공제·조특법 특례 공제" : "증여재산공제"} ${formatKRW(giftDeduction)}`}
@@ -90,10 +99,20 @@ export function TaxBaseShareDetailCard({
           })}
           {/* 수증자를 고르지 않은 비상속인 증여 — 상속인 열 없이 직접배부 합계(간접배부 분자에서 이미 뺐다, 상증령 §3①2호 · 사용자 결정 2026-12-17) */}
           {a?.manualNonHeirGifts && (
-            <DetailRow
-              label={`수증자를 고르지 않은 비상속인 증여 ${a.manualNonHeirGifts.count}건 ㉠ 직접배부 (사전증여 과세표준 — 상속인별로 나누지 않음)`}
-              value={formatKRW(a.manualNonHeirGifts.giftTaxBase)}
-            />
+            <>
+              <DetailRow
+                label={`수증자를 고르지 않은 비상속인 증여 ${a.manualNonHeirGifts.count}건 ㉠ 직접배부 (${result.taxBase > 0 ? "사전증여 과세표준" : "배부할 과세표준 없음"} — 상속인별로 나누지 않음)`}
+                value={formatKRW(result.taxBase > 0 ? a.manualNonHeirGifts.giftTaxBase : 0)}
+              />
+              {result.taxBase <= 0 && a.manualNonHeirGifts.giftTaxBase > 0 && (
+                <DetailRow
+                  label={`= 상속세 과세표준이 0원이라 배부할 과세표준이 없어 0 (증여재산 과세표준 ${formatKRW(a.manualNonHeirGifts.giftTaxBase)})`}
+                  value=""
+                  indent
+                  muted
+                />
+              )}
+            </>
           )}
           <SubTotalRow label="*3 상속인등 과세표준상당액 (영리법인 제외)" value={formatKRW(star3)} />
           {allocDenom !== star3 && (

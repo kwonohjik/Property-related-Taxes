@@ -392,6 +392,11 @@ export function calcHeirAllocation(
   const computedTaxShareDenominator = hasTaxBase
     ? taxBase - corporateGiftTaxBase - nonPayerNaturalGiftTaxBase
     : 0;
+  // 과세표준 0원이면 ⑥ 직접배부(·과세표준상당액)도 0 — Σ상속인별 ⑥ = 과세표준 0(사용자 결정 2026-12-20).
+  //   증여 과세표준 자체는 priorGiftTaxBase echo로 남긴다(⑩b·⑫b 카드 「증여재산 과세표준」).
+  const directShareOf = (giftTaxBase: number) => (hasTaxBase ? giftTaxBase : 0);
+  const zeroBaseGiftEcho = (giftTaxBase: number) =>
+    !hasTaxBase && giftTaxBase > 0 ? { priorGiftTaxBase: giftTaxBase } : {};
 
   // 상속인별 배부 계산 — Record (JSON-native, Map 직렬화 소실 방지)
   const perHeir: Record<string, HeirTaxBreakdown> = {};
@@ -413,7 +418,7 @@ export function calcHeirAllocation(
           heirId: heir.id,
           categoryBreakdown: categoryBreakdownByHeir.get(heir.id) ?? emptyCategoryBreakdown(),
           giftAmount,
-          giftTaxBase,
+          giftTaxBase: directShareOf(giftTaxBase),
           // Phase B4 D-6: §3의2② 한도 echo (inheritance-corporate-exemption.ts와 동일 산식)
           priorGiftLimit:
             taxBase > 0 && corporateCreditTaxBase > 0
@@ -437,6 +442,7 @@ export function calcHeirAllocation(
         ...(corporateBarredTax > 0 || corporateBarredTaxBase > 0
           ? { priorGiftTimeBarredTax: corporateBarredTax, priorGiftTimeBarredTaxBase: corporateBarredTaxBase }
           : {}),
+        ...zeroBaseGiftEcho(giftTaxBase),
       };
       continue;
     }
@@ -453,9 +459,9 @@ export function calcHeirAllocation(
         presumedAmount: 0,
         debtShare: 0,
         taxableValueShare: giftAmount, // 비상속인은 사전증여 가산분만
-        directTaxBaseShare: giftTaxBase, // ⑥ 직접배부 표시 echo (분모는 위에서 제외)
+        directTaxBaseShare: directShareOf(giftTaxBase), // ⑥ 직접배부 표시 echo (분모는 위에서 제외)
         indirectTaxBaseShare: 0,
-        taxBaseShare: giftTaxBase,
+        taxBaseShare: directShareOf(giftTaxBase),
         computedTaxShare: 0, // ⑪ 배부 제외
         generationSkipSurcharge: 0,
         priorGiftCredit: 0, // ⑫ 제외
@@ -470,6 +476,7 @@ export function calcHeirAllocation(
         ...(valueRatioGiftValue !== undefined ? { priorGiftCreditValueRatioGiftValue: valueRatioGiftValue } : {}),
         priorGiftComputedTax: giftTax, // ⑩a (제척기간 만료분 포함 — 서식 칸)
         ...timeBarredEcho(heir.id, giftTaxBase - (credit.taxBaseByDonee.get(heir.id) ?? 0)),
+        ...zeroBaseGiftEcho(giftTaxBase),
       };
       continue;
     }
@@ -493,8 +500,8 @@ export function calcHeirAllocation(
       directEstateAmount + presumedAmount + giftAmount - debtShare - exemptShare,
     );
 
-    // 13-3: 직접배부 = giftTaxBase (이미 공제 후)
-    const directTaxBaseShare = giftTaxBase;
+    // 13-3: 직접배부 = giftTaxBase (이미 공제 후) — 과세표준 0원이면 0
+    const directTaxBaseShare = directShareOf(giftTaxBase);
 
     // 13-6: 간접배부 = floor(indirectNumerator × (taxableValueShare − giftAmount) / indirectDenominator)
     // BigInt — 2^53 초과 곱셈 정밀도 손실 방지
@@ -619,7 +626,8 @@ export function calcHeirAllocation(
       priorGiftCreditLimit: priorGiftCreditLimitForEcho, // ⑫b
       priorGiftComputedTax: giftTaxPaid, // ⑫a
       ...(valueRatioEcho ? { priorGiftCreditValueRatioGiftValue: generalGiftValue } : {}),
-      ...timeBarredEcho(heir.id, directTaxBaseShare - specialGiftTaxBase - generalGiftTaxBase),
+      ...timeBarredEcho(heir.id, giftTaxBase - specialGiftTaxBase - generalGiftTaxBase),
+      ...zeroBaseGiftEcho(giftTaxBase),
       burdenRatio, // *5
       isTaxPayer: true, // §3의2① 상속인·수유자 납부의무자
     };

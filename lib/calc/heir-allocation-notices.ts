@@ -74,6 +74,13 @@ export function buildAllocationNotices(data: SummaryTableData, finalTax: number)
     });
   }
 
+  if (data.zeroTaxBaseGiftTaxBase !== null) {
+    out.push({
+      key: "zero-tax-base-gift-note",
+      text: `${INH.TAXPAYER_SHARE_RATIO}1호는 상속인별 과세표준 상당액에 가산한 증여재산의 과세표준을 더하도록 정하지만, 상속세 과세표준이 0원이면 1호 가목(과세표준 − 가산한 증여재산의 과세표준)이 음수이고 2호(비율의 분모)가 0 이하라 비율을 계산할 수 없습니다. 상속세가 0원이라 상속인별로 각자 납부할 세액은 비율과 관계없이 0원이므로, 법문과 달리 ⑥ 과세표준(㉠ 직접배부·㉡ 간접배부·㉢ 과세표준상당액 계)을 상속인별로 모두 0원으로 표시했습니다 — 가산한 증여재산의 과세표준 ${fmt(data.zeroTaxBaseGiftTaxBase)}원은 상속인별 과세표준상당액에 넣지 않았습니다.`,
+    });
+  }
+
   if (data.nonPositiveIndirectBase !== null) {
     out.push({
       key: "nonpositive-indirect-base-note",
