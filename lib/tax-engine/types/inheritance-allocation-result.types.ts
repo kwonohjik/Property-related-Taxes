@@ -78,8 +78,9 @@ export interface HeirTaxBreakdown {
    */
   priorGiftComputedTax?: number;
   /**
-   * *5 부담비율 = taxBaseShare / (taxBase − corporate 사전증여 과세표준) (4자리 round).
-   * corp는 비율 계산 대상이 아니므로 undefined (UI는 — 표시).
+   * *5 부담비율 = taxBaseShare / (taxBase − corporate 사전증여 과세표준) (4자리 절사).
+   * 영리법인은 유증분만 indirectTaxBaseShare / 같은 분모(부표 5 ⑤의 령 §3① 비율). 사전증여만 받은 영리법인·비상속인
+   * 자연인은 undefined (UI 빈칸).
    */
   burdenRatio?: number;
 

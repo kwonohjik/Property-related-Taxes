@@ -103,7 +103,7 @@ export function ComputedTaxDetailCard({
                         top={formatKRW(isBequestCorp ? p.indirectTaxBaseShare : p.taxBaseShare)}
                         bottom={formatKRW(denom)}
                       />
-                      {!isBequestCorp && <> · *5 부담비율 {p.burdenRatio?.toFixed(4) ?? "—"}</>}
+                      <> · *5 부담비율 {p.burdenRatio?.toFixed(4) ?? "—"}</>
                     </>
                   }
                   value=""
