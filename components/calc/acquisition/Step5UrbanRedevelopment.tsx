@@ -90,24 +90,28 @@ export function Step5UrbanRedevelopment({ form, set }: Props) {
     >
       <div className="space-y-3">
         {regime.outOfRange === "before_2020" && (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
+          <ToneCard tone="amber" bodyClassName="text-sm">
             취득일이 2020.1.1. 전입니다 — 이 계산기는 §74④⑤ 신설(2020.1.15.)에 따른 2020.1.1. 이후 취득분만 판정하므로 감면하지 않습니다(종전 §74 연혁 — 확인 필요).
-          </div>
+          </ToneCard>
         )}
         {regime.outOfRange === "sunset" && (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
+          <ToneCard tone="amber" bodyClassName="text-sm">
             취득일이 감면 기한(2028.12.31.) 뒤입니다 — 감면하지 않습니다.
-          </div>
+          </ToneCard>
         )}
         {f.replacementConflict && (
-          <div data-testid="urban-redev-replacement-conflict" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
-            이 취득에는 지방세특례제한법 §180 종전 단서가 적용되어 토지수용 대체취득(§73)과 함께 켜면 감면율을 비교하는데, 비교 방식의 해석례를 찾지 못했습니다(확인 필요). 둘 중 하나만 켜세요.
+          <div data-testid="urban-redev-replacement-conflict">
+            <ToneCard tone="amber" bodyClassName="text-sm">
+              이 취득에는 지방세특례제한법 §180 종전 단서가 적용되어 토지수용 대체취득(§73)과 함께 켜면 감면율을 비교하는데, 비교 방식의 해석례를 찾지 못했습니다(확인 필요). 둘 중 하나만 켜세요.
+            </ToneCard>
           </div>
         )}
 
         {f.replacementInStackConflict && (
-          <div data-testid="urban-redev-replacement-instack" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
-            토지수용 대체취득(§73) 면제 뒤 남은 세액에는 종전 소유자 면제분·과세분 나눔 계산을 지원하지 않습니다(확인 필요). 둘 중 하나만 켜세요.
+          <div data-testid="urban-redev-replacement-instack">
+            <ToneCard tone="amber" bodyClassName="text-sm">
+              토지수용 대체취득(§73) 면제 뒤 남은 세액에는 종전 소유자 면제분·과세분 나눔 계산을 지원하지 않습니다(확인 필요). 둘 중 하나만 켜세요.
+            </ToneCard>
           </div>
         )}
 

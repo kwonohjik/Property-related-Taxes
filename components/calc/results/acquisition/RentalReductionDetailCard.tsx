@@ -1,6 +1,8 @@
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 import type { PrivateRentalDetail } from "@/lib/tax-engine/types/acquisition-rental.types";
 import { FormulaText } from "@/components/calc/results/shared/FormulaParts";
 import type { RentalReductionPath, RentalReductionTier } from "@/lib/tax-engine/types/acquisition-rental.types";
+import { notAppliedHeading } from "@/lib/tax-engine/acquisition-reduction-unselected";
 
 const won = (n: number) => n.toLocaleString("ko-KR");
 const AMOUNT_CLS = "text-right font-mono tabular-nums whitespace-nowrap";
@@ -25,8 +27,8 @@ const TIER_LABEL: Record<RentalReductionTier, string> = {
 export function RentalReductionDetailCard({ detail }: { detail: PrivateRentalDetail }) {
   const sec = detail.provision === "sec31_3" ? "§31의3①②" : "§31①②";
   return (
-    <div data-testid="rental-reduction-detail" className="rounded-lg border border-violet-200 bg-violet-50/30 p-3 text-sm dark:border-violet-800 dark:bg-violet-950/40">
-      <p className="font-semibold text-violet-800 mb-1 dark:text-violet-200">민간임대사업자 감면 (지특법 {sec})</p>
+    <div data-testid="rental-reduction-detail">
+      <ToneCard tone="violet" title={<>민간임대사업자 감면 (지특법 {sec})</>} bodyClassName="space-y-1 text-sm">
       <div className="space-y-1 text-muted-foreground text-xs">
         {detail.path && <p>감면 경로: {PATH_LABEL[detail.path]}</p>}
         {detail.isEligible ? (
@@ -47,7 +49,7 @@ export function RentalReductionDetailCard({ detail }: { detail: PrivateRentalDet
           </>
         ) : (
           <>
-            <p className="text-amber-700 dark:text-amber-300">요건 미충족 — 감면 미적용</p>
+            <p className="text-amber-700 dark:text-amber-300">{notAppliedHeading(detail.ineligibleReasons)}</p>
             {detail.ineligibleReasons.map((r, i) => (
               <p key={i}>• {r}</p>
             ))}
@@ -58,6 +60,7 @@ export function RentalReductionDetailCard({ detail }: { detail: PrivateRentalDet
         ))}
         {detail.legalBasis.length > 0 && <p>근거: {detail.legalBasis.join(" · ")}</p>}
       </div>
+      </ToneCard>
     </div>
   );
 }

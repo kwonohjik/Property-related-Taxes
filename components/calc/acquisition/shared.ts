@@ -16,6 +16,7 @@ import { RENTAL_UNIT_KINDS_BY_PROPERTY } from "@/lib/tax-engine/acquisition-priv
 import { resolveRentalPath } from "@/lib/tax-engine/acquisition-private-rental-reduction";
 import { REPLACEMENT_CAUSES } from "@/lib/tax-engine/acquisition-replacement-reduction";
 import { URBAN_REDEV_CAUSES } from "@/lib/tax-engine/acquisition-urban-redev-common";
+import { NON_FARMLAND_ACQUISITION_CAUSES } from "@/lib/tax-engine/acquisition-self-cultivation-reduction";
 import type { FormState } from "./form-state";
 
 // 폼 상태·초기값은 `form-state.ts` — 기존 import 경로 유지를 위해 재수출한다.
@@ -140,10 +141,12 @@ export function isFixedDeductionReductionVisible(form: Pick<FormState, "property
 
 /**
  * 자경농민 감면(지특법 §6①) 카드가 화면에 보이는가 — 개인이 농지(land_farmland) 또는 농지 조성용 임야(land)를 취득.
+ * 원시취득(신축·증축·개축·매립·간척)·간주취득은 엔진이 항상 불성립이라 카드를 숨긴다(리뷰 AR-13 · 귀농인 카드와 같은 원인 조건).
  * Step5(⑤)·④(body)·⑧(validate)이 같은 술어를 써서, 숨은 토글 값이 body에 실리거나 계산을 막지 않게 한다(3중 패턴).
  */
-export function isSelfCultivationVisible(form: Pick<FormState, "propertyType" | "acquiredBy">): boolean {
-  return (form.propertyType === "land_farmland" || form.propertyType === "land") && form.acquiredBy === "individual";
+export function isSelfCultivationVisible(form: Pick<FormState, "propertyType" | "acquiredBy" | "acquisitionCause">): boolean {
+  return (form.propertyType === "land_farmland" || form.propertyType === "land") && form.acquiredBy === "individual"
+    && !NON_FARMLAND_ACQUISITION_CAUSES.includes(form.acquisitionCause);
 }
 
 /** 지특령 §3②3호 지목 — 「토지」는 농지 조성용 임야, 농지는 폼 선택(기본 논·밭·과수원). 화면·④·⑧ 단일 소스 */

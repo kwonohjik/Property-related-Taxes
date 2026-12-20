@@ -78,9 +78,9 @@ export function Step5Replacement({ form, set }: Props) {
     >
       <div className="space-y-3">
         {regime.outOfRange && (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
+          <ToneCard tone="amber" bodyClassName="text-sm">
             취득일이 2011.1.1. 전입니다 — 이 계산기는 2011.1.1. 이후 취득분만 판정하므로 감면하지 않습니다(구 지방세법 §109 — 확인 필요).
-          </div>
+          </ToneCard>
         )}
 
         <div>

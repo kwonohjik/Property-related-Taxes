@@ -64,6 +64,7 @@ describe("⑦ 결과 「감면 가능성」 패널", () => {
     ({
       propertyType: "housing",
       acquisitionCause: "purchase",
+      acquisitionValue: 300_000_000,
       reductionAmount: 0,
       reductionType: undefined,
       isSurcharged: false,

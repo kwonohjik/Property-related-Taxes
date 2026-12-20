@@ -723,6 +723,11 @@ function calcFirstHomeReduction(
     warnings.push(`공동취득 — 그 주택의 총 감면액 한도 ${total.toLocaleString("ko-KR")}원에 취득 지분 ${share}를 곱한 ${maxReductionAmount.toLocaleString("ko-KR")}원이 이 취득자의 한도입니다. 다른 공동취득자가 감면을 받는지와 관계없습니다 (${ACQUISITION.FIRST_HOME_JOINT_CAP} · 조세심판원 2025지2487).`);
   }
 
+  // §36의3① 단서 「취득자가 미성년자인 경우는 제외한다」(2022.1.1.~ · 그 전은 「20세 미만」) — 입력 칸이 없어 성년 취득으로 계산(리뷰 AR-10)
+  warnings.push(acquisitionDate.slice(0, 10) >= "2022-01-01"
+    ? `생애최초 감면은 취득자가 미성년자인 경우 제외합니다(${ACQUISITION.FIRST_HOME_REDUCTION}① 단서) — 성년 취득으로 계산했습니다.`
+    : `생애최초 감면은 취득자가 20세 미만인 경우 제외합니다(종전 ${ACQUISITION.FIRST_HOME_REDUCTION}① 단서) — 20세 이상 취득으로 계산했습니다.`);
+
   const acquisitionTax = input.acquisitionTax ?? 0;
   const reductionAmount = calcFirstHomeReductionAmount({
     regime,

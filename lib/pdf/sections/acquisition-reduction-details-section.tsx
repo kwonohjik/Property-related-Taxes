@@ -11,6 +11,7 @@ import { type R, C, s, fmt, fmtRate, num, str, bool, isRecord } from "../ResultP
 import { AcquisitionUrbanRedevPdf } from "./acquisition-urban-redev-section";
 import { selfCultivationShareText } from "@/lib/tax-engine/acquisition-self-cultivation-reduction";
 import { ACQUISITION_REPLACEMENT } from "@/lib/tax-engine/legal-codes";
+import { notAppliedHeading } from "@/lib/tax-engine/acquisition-reduction-unselected";
 
 const note = { fontSize: 8, color: C.muted, marginTop: 2 } as const;
 const warn = { fontSize: 8, color: "#b45309", marginTop: 2 } as const;
@@ -36,7 +37,7 @@ function DetailTail({ d, showReasons }: { d: R; showReasons: boolean }) {
     <>
       {showReasons && (
         <>
-          <Text style={warn}>요건 미충족 — 감면 미적용</Text>
+          <Text style={warn}>{notAppliedHeading(strList(d.ineligibleReasons))}</Text>
           {strList(d.ineligibleReasons).map((x, i) => <Text key={i} style={note}>{`• ${x}`}</Text>)}
         </>
       )}

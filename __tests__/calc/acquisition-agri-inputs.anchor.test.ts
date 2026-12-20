@@ -184,7 +184,9 @@ describe("엔진 결과 — 화면 body로 계산", () => {
     const r = engineOf(returnFarm({ isSelfCultivatedFarmer: true, farmingYears: "5", nonFarmIncomeBelowLimit: true }));
     expect(r.reductionType).toBe("self_cultivation");
     expect(r.reductionAmount).toBe(3_000_000);
-    expect(r.returnFarmerDetail?.isEligible).toBe(true);
+    // 리뷰 AR-08 — 진 감면 상세는 「적용 안 됨」(요건 충족 사실은 사유에 남긴다)
+    expect(r.returnFarmerDetail?.isEligible).toBe(false);
+    expect(r.returnFarmerDetail?.ineligibleReasons.join(" ")).toContain("요건은 충족하지만");
     expect(r.warnings.join(" ")).toContain("귀농인 감면도 요건을 충족");
   });
   it("R-7 4만㎡ — 경감대상 3/4 → 감면 2,250,000", () => {

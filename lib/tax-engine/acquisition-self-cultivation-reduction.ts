@@ -22,6 +22,10 @@
 
 import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
 import { round2 } from "./area-utils";
+import { safeMultiplyThenDivide } from "./tax-utils";
+
+/** 면적(소수 2자리) → 0.01㎡ 정수 — 안분을 정수로 해 부동소수 곱 뒤 floor의 1원 과소를 피한다(리뷰 AR-09 · `acquisition-calamity-reduction.ts`와 같은 방식) */
+const centi = (a: number) => Math.round(round2(a) * 100);
 import type { SelfCultivationLandKind } from "./types/acquisition.types";
 
 /** 지특령 §3②3호 지목 표기 */
@@ -280,7 +284,7 @@ export function assessSelfCultivationReduction(
 
   // 취득 원인 — §6①은 원인을 한정하지 않는다(유상·상속·증여 모두 「취득」)
   if (NON_FARMLAND_ACQUISITION_CAUSES.includes(input.acquisitionCause)) {
-    ineligibleReasons.push(`자경농지 감면은 농지를 취득하는 경우에 적용 (현재 원인: ${input.acquisitionCause})`);
+    ineligibleReasons.push("자경농지 감면은 매매·상속·증여 등으로 농지를 취득하는 경우에 적용합니다 — 신축·증축·개축·매립·간척 등 원시취득과 간주취득은 대상이 아닙니다");
   }
   if (isForest && (input.acquisitionCause === "inheritance" || input.acquisitionCause === "inheritance_farmland")) {
     warnings.push(`상속 임야 — ${ACQUISITION.SELF_CULTIVATION_REDUCTION}①은 취득 원인을 한정하지 않아 감면 대상으로 계산했습니다. 「지방세법」 §15①2호 나목 세율 특례는 감면대상 「농지」 상속에만 적용되어 임야에는 적용하지 않습니다.`);
@@ -340,7 +344,7 @@ export function assessSelfCultivationReduction(
 
   // 경감대상 본세: 합계 면적 한도 초과 시 경감대상 면적 비율만 (초과분 제외)
   const eligibleBaseTax = isAreaExceeded
-    ? Math.floor((input.acquisitionTax * eligibleArea) / newArea)
+    ? safeMultiplyThenDivide(input.acquisitionTax, centi(eligibleArea), centi(newArea))
     : input.acquisitionTax;
 
   if (isAreaExceeded) {

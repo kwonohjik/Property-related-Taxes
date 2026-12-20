@@ -127,7 +127,9 @@ describe("V-10 생애최초와 동시 성립 — §180 본문 큰 1건", () => {
   });
   it("2호 감면 1,000,000 < 생애최초 2,000,000 → 생애최초", () => {
     const r = V(500_000_000, 100_000_000, 100, { isFirstHome: true });
-    expect(r.veteranLoanDetail?.amount).toBe(1_000_000);
+    // 리뷰 AR-08 — 진 감면 상세 금액은 0 · 판정액은 사유에 남긴다
+    expect(r.veteranLoanDetail?.amount).toBe(0);
+    expect(r.veteranLoanDetail?.ineligibleReasons.join(" ")).toContain("이 감면 판정액 1,000,000원은 차감하지 않음");
     expect(r.reductionType).toBe("first_home");
     expect(r.reductionAmount).toBe(2_000_000);
   });
