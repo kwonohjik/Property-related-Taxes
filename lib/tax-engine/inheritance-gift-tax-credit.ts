@@ -15,6 +15,7 @@ import { TAX_CREDIT, GIFT as GIFT_LAW } from "./legal-codes";
 import { resolveExcessDividendIncomeTaxCredit } from "./excess-dividend-gift-tax-credit";
 import type { EstateItem } from "./types/inheritance-gift.types";
 import { isWithin13Cutoff } from "./inheritance-gift-common";
+import { startupTaxCreditCitation } from "./special-treatment-citation";
 import type {
   CalculationStep,
   InheritanceTaxCreditInput,
@@ -365,20 +366,22 @@ export function calcInheritanceTaxCredits(
     Math.max(0, totalComputedTax - giftTaxCredit),
   );
   const specialBarredCount = specialPriorGifts.length - filterCreditableGifts(specialPriorGifts).length;
+  // 상속개시일 시행본의 항 번호 — 2022.12.31.까지 ⑨, 2023.1.1.부터 ⑩
+  const specialCreditRef = startupTaxCreditCitation(deathDate);
   if (specialPriorGifts.length > 0 && (specialExcluded || specialBarredCount > 0)) {
     allBreakdown.push({
-      label: `${TAX_CREDIT.STARTUP_FUND_TAX_CREDIT} 특례 증여세액 공제 제외 — ${specialExcluded ? "상속세 과세가액 5억원 이하" : `증여세 부과제척기간 만료 ${specialBarredCount}건`} (${TAX_CREDIT.GIFT_TAX_CREDIT} ① 단서)`,
+      label: `${specialCreditRef} 특례 증여세액 공제 제외 — ${specialExcluded ? "상속세 과세가액 5억원 이하" : `증여세 부과제척기간 만료 ${specialBarredCount}건`} (${TAX_CREDIT.GIFT_TAX_CREDIT} ① 단서)`,
       amount: 0,
       lawRef: TAX_CREDIT.GIFT_TAX_CREDIT,
     });
   }
   if (specialTreatmentCredit > 0) {
     allBreakdown.push({
-      label: `조특법 §30의5⑩ 특례 증여세액 직접 공제`,
+      label: `${specialCreditRef} 특례 증여세액 직접 공제`,
       amount: specialTreatmentCredit,
-      lawRef: TAX_CREDIT.STARTUP_FUND_TAX_CREDIT,
+      lawRef: specialCreditRef,
     });
-    appliedLaws.add(TAX_CREDIT.STARTUP_FUND_TAX_CREDIT);
+    appliedLaws.add(specialCreditRef);
   }
 
   let remainingTax = totalComputedTax - giftTaxCredit - specialTreatmentCredit;

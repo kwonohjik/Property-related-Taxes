@@ -10,7 +10,7 @@
 import { useState } from "react";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import type { DeductionLimitCeilingDetail } from "@/lib/tax-engine/types/inheritance-deduction-detail.types";
-import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
+import { specialAggregationCitation } from "@/lib/tax-engine/special-treatment-citation";
 import { GIFT } from "@/lib/tax-engine/legal-codes";
 import { DetailTable, DetailRow, SubTotalRow, ExpandButton, PrintExpandable } from "./shared";
 
@@ -19,9 +19,11 @@ interface Props {
   rawTotalDeduction?: number;
   /** Row 트리거 없이 단독 섹션으로 사용 시 true */
   standalone?: boolean;
+  /** 상속개시일 — 특례 증여 조항 항 번호 연혁(비면 현행) */
+  deathDate?: string;
 }
 
-export function DeductionLimitDetailCard({ detail, rawTotalDeduction, standalone }: Props) {
+export function DeductionLimitDetailCard({ detail, rawTotalDeduction, standalone, deathDate }: Props) {
   const [open, setOpen] = useState(false);
 
   if (!detail) return null;
@@ -31,7 +33,7 @@ export function DeductionLimitDetailCard({ detail, rawTotalDeduction, standalone
   if (standalone) {
     // 단독 카드 모드 (헤더 행 없이 바로 표)
     return (
-      <DeductionLimitContent detail={detail} raw={raw} />
+      <DeductionLimitContent detail={detail} raw={raw} deathDate={deathDate} />
     );
   }
 
@@ -48,7 +50,7 @@ export function DeductionLimitDetailCard({ detail, rawTotalDeduction, standalone
       </div>
 
       <PrintExpandable open={open}>
-        <DeductionLimitContent detail={detail} raw={raw} />
+        <DeductionLimitContent detail={detail} raw={raw} deathDate={deathDate} />
       </PrintExpandable>
     </>
   );
@@ -57,9 +59,11 @@ export function DeductionLimitDetailCard({ detail, rawTotalDeduction, standalone
 function DeductionLimitContent({
   detail,
   raw,
+  deathDate,
 }: {
   detail: DeductionLimitCeilingDetail;
   raw: number | undefined;
+  deathDate?: string;
 }) {
   return (
     <DetailTable>
@@ -128,7 +132,7 @@ function DeductionLimitContent({
       )}
       {(detail.specialPriorGiftExcluded ?? 0) > 0 && (
         <DetailRow
-          label={`창업자금·가업승계 특례 증여 — 과세가액에는 가산, §24 3호에서는 제외 (${TAX_CREDIT.STARTUP_FUND_AGGREGATION}, 가업승계는 ${TAX_CREDIT.FAMILY_BUSINESS}⑤ 준용)`}
+          label={`창업자금·가업승계 특례 증여 — 과세가액에는 가산, §24 3호에서는 제외 (${specialAggregationCitation(deathDate)})`}
           value={formatKRW(detail.specialPriorGiftExcluded ?? 0)}
           indent
           muted

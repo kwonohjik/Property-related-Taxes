@@ -15,6 +15,8 @@ import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { GiftRowSpecialNotices } from "@/components/calc/prior-gift/GiftRowSpecialNotices";
 import type { specialPriorGiftDirectTaxReason } from "@/lib/calc/prior-gift-auto-tax";
+import { startupTaxCreditCitation } from "@/lib/tax-engine/special-treatment-citation";
+import { specialCreditCitation } from "@/lib/tax-engine/special-treatment-citation";
 
 export type PriorGiftSpecialTypeOption = "none" | "startup" | "family_business";
 
@@ -27,6 +29,7 @@ export function GiftRowSpecialTypeCard({
   specialDirectTaxReason,
   pre2020OtherDoneeNotice,
   displayGiftTaxPaid,
+  deathDate,
   onTypeChange,
   onSpecialTaxChange,
 }: {
@@ -39,6 +42,8 @@ export function GiftRowSpecialTypeCard({
   pre2020OtherDoneeNotice: string | null;
   /** 상속세 모드 특례 행 세액 칸 표시값 */
   displayGiftTaxPaid: number;
+  /** 상속세 모드 — 상속개시일(특례 조항 항 번호 연혁, 비면 현행) */
+  deathDate?: string;
   onTypeChange: (v: PriorGiftSpecialTypeOption) => void;
   onSpecialTaxChange: (v: string) => void;
 }) {
@@ -63,6 +68,7 @@ export function GiftRowSpecialTypeCard({
         showSpecialType={showSpecialType}
         specialDirectTaxReason={specialDirectTaxReason}
         pre2020OtherDoneeNotice={pre2020OtherDoneeNotice}
+        deathDate={deathDate}
       />
       {/* 기납부 특례세액 — 특례 타입 선택 시 노출 (증여세 모드: §30의5①후단 차감 / 상속세 모드: §30의5⑩ 공제 분자) */}
       {gift.specialTreatmentType && (
@@ -70,7 +76,7 @@ export function GiftRowSpecialTypeCard({
           label={
             showGiftPhaseA
               ? "그 회차에 납부한 특례세액 (기납부 특례세액 차감용)"
-              : "기납부 증여세 (§30의5⑩ — 자동·수정 가능)"
+              : `기납부 증여세 (${startupTaxCreditCitation(deathDate)} — 자동·수정 가능)`
           }
           value={
             showGiftPhaseA
@@ -83,7 +89,7 @@ export function GiftRowSpecialTypeCard({
           hint={
             showGiftPhaseA
               ? "§30의5①후단 합산 시 기납부 특례세액 차감 (합산기준특례산출세액 − 기납부액 합계, 음수면 0)."
-              : "§30의5⑩ — 증여 당시 납부한 창업자금·가업승계 증여세액 (안분 없이 상속세 산출세액에서 직접 전액 공제, 초과환급 없음). 기납부 증여세 란에서 입력한 값과 동일합니다."
+              : `${specialCreditCitation(deathDate)} — 증여 당시 납부한 창업자금·가업승계 증여세액 (안분 없이 상속세 산출세액에서 직접 전액 공제, 초과환급 없음). 기납부 증여세 란에서 입력한 값과 동일합니다.`
           }
         />
       )}

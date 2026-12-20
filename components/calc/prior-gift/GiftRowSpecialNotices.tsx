@@ -19,6 +19,9 @@ import { inheritancePriorSpecialDoneeIssue } from "@/lib/calc/special-treatment-
 import { inheritancePriorSpecialGrandchildNotice } from "@/lib/calc/special-treatment-relation-rule";
 import { giftPriorSpecialDonorIssue } from "@/lib/calc/special-treatment-relation-rule";
 import type { specialPriorGiftDirectTaxReason } from "@/lib/calc/prior-gift-auto-tax";
+import { startupAggregationCitation } from "@/lib/tax-engine/special-treatment-citation";
+import { familyBusinessAppliesStartupCitation } from "@/lib/tax-engine/special-treatment-citation";
+import { specialCreditCitation } from "@/lib/tax-engine/special-treatment-citation";
 
 interface Props {
   gift: PriorGift;
@@ -29,6 +32,8 @@ interface Props {
   specialDirectTaxReason: ReturnType<typeof specialPriorGiftDirectTaxReason>;
   /** 상속세 모드 2020.1.1. 이후 가업승계 행 — 2020 전 다른 수증자 특례 행 포함 여부 확인 필요(`familyBusinessPre2020OtherDoneeNotice`) */
   pre2020OtherDoneeNotice?: string | null;
+  /** 상속세 모드 — 상속개시일(특례 조항 항 번호 연혁, 비면 현행) */
+  deathDate?: string;
 }
 
 export function GiftRowSpecialNotices({
@@ -38,6 +43,7 @@ export function GiftRowSpecialNotices({
   showSpecialType,
   specialDirectTaxReason,
   pre2020OtherDoneeNotice,
+  deathDate,
 }: Props) {
   const eraIssue = checkSpecialTreatmentEraRule(gift);
   const ageNotice = priorSpecialTreatmentAgeNotice(gift);
@@ -80,20 +86,20 @@ export function GiftRowSpecialNotices({
         <p className="text-caption text-emerald-700 dark:text-emerald-400">
           {showGiftPhaseA
             ? "§30의5① 후단 — 창업자금은 증여 시기와 무관하게 현재 신고분과 합산됩니다. §47②(10년 합산)에서 제외되어 별도 특례 스트림으로 계산됩니다."
-            : "§30의5⑧⑨ — 창업자금은 §13 10년/5년 기간과 관계없이 상속세 과세가액에 가산됩니다 (조특법 §30의5⑨)."}
+            : `${startupAggregationCitation(deathDate)} — 창업자금은 §13 10년/5년 기간과 관계없이 상속세 과세가액에 가산됩니다.`}
         </p>
       )}
       {gift.specialTreatmentType === "family_business" && (
         <p className="text-caption text-emerald-700 dark:text-emerald-400">
           {showGiftPhaseA
             ? "§30의6 — 가업승계는 §30의5 제8항~제13항 준용. 과거 가업승계분은 기간무관 합산됩니다."
-            : "§30의6⑤ — 가업승계 주식은 §30의5⑧~⑬ 준용. §13 기간과 관계없이 상속세 과세가액에 가산됩니다."}
+            : `${familyBusinessAppliesStartupCitation(deathDate)} — 가업승계 주식은 창업자금 규정(${startupAggregationCitation(deathDate)} 등)을 준용합니다. §13 기간과 관계없이 상속세 과세가액에 가산됩니다.`}
         </p>
       )}
       {/* 상속세 모드 — 특례 prior의 §28/§30의5⑩ 공제액 입력 (증여 당시 납부한 증여세액) */}
       {showSpecialType && !showGiftPhaseA && gift.specialTreatmentType && (
         <p className="text-caption text-emerald-700 dark:text-emerald-400">
-          ⓘ §30의5⑩ — 창업자금·가업승계 특례 증여세액은 상속세 산출세액에서 전액 직접 공제됩니다 (§28 안분 한도 미적용). 증여 당시 납부한 증여세를 아래 &quot;기납부 증여세&quot; 란에 입력하세요.
+          ⓘ {specialCreditCitation(deathDate)} — 창업자금·가업승계 특례 증여세액은 상속세 산출세액에서 전액 직접 공제됩니다 (§28 안분 한도 미적용). 증여 당시 납부한 증여세를 아래 &quot;기납부 증여세&quot; 란에 입력하세요.
         </p>
       )}
       {specialDirectTaxReason === "multi_donee" && (

@@ -669,6 +669,7 @@ export function GiftRowEditor({
           specialDirectTaxReason={specialDirectTaxReason}
           pre2020OtherDoneeNotice={pre2020OtherDoneeNotice}
           displayGiftTaxPaid={displayGiftTaxPaid}
+          deathDate={currentDeathDate}
           onTypeChange={handleSpecialTypeChange}
           onSpecialTaxChange={handleSpecialTaxChange}
         />
