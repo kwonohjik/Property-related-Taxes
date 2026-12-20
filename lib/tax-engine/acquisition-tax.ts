@@ -54,7 +54,7 @@ import {
   resolveResultRateType,
   toHouseCountDetailResult,
 } from "./acquisition-tax-steps";
-import { markUnselected, type AppliedReduction } from "./acquisition-reduction-unselected";
+import { dropUnselectedWarnings, markUnselected, type AppliedReduction } from "./acquisition-reduction-unselected";
 import {
   applySpecialRate,
   isValidSpecialRateType,
@@ -738,7 +738,12 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
     steps,
 
     appliedLawDate: targetDate,
-    warnings: [...new Set(warnings)], // 중복 제거
+    // 중복 제거 · §180에서 진 감면의 판정 고지(「○○ 적용 — … 추징」)는 뺀다(AR-08 후속)
+    warnings: dropUnselectedWarnings([...new Set(warnings)], applied, reduction.sourceWarnings, {
+      self_cultivation: selfCultivationReductionDetail, private_rental: reduction.privateRentalDetail, replacement: reduction.replacementDetail,
+      urban_redev: reduction.urbanRedevDetail, agri_facility: reduction.agriFacilityDetail, return_farmer: reduction.returnFarmerDetail,
+      seomin_house: reduction.seominHouseDetail, veteran_loan: reduction.veteranLoanDetail,
+    }),
     legalBasis: [...new Set(legalBasis)],
   };
 }

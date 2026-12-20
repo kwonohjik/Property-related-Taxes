@@ -32,6 +32,7 @@ import { assessVeteranLoanReduction } from "./acquisition-veteran-loan-reduction
 import { assessCalamityReduction } from "./acquisition-calamity-reduction";
 import { calamityLostToUrban, lostToCalamity, resolveReplacementVsCalamity, urbanBeatsCalamity } from "./acquisition-calamity-primary";
 import { legacy180Notice } from "./acquisition-reduction-unselected";
+import type { ReductionWarningSource } from "./acquisition-reduction-unselected";
 import type { CalamityDetail, VeteranLoanDetail } from "./types/acquisition-veteran-calamity.types";
 import type { ReplacementRecalc } from "./acquisition-replacement-reduction";
 import type { PrivateRentalDetail } from "./types/acquisition-rental.types";
@@ -92,6 +93,8 @@ export interface ReductionSelection {
   calamityDetail?: CalamityDetail;
   /** 먼저 적용한 감면(§73 · 종전 §74)과 함께 적용된 다른 감면(§180 단서) — 있으면 위 `reductionAmount`·`reductionSurtax`는 합계 */
   stacked?: StackedSelection;
+  /** 상세 카드가 없는 후보(생애최초·출산·양육·전세사기)의 판정 고지 — §180에서 지면 결과 경고에서 뺀다(AR-08 후속) */
+  sourceWarnings: ReductionWarningSource[];
 }
 
 /** §73 뒤 남은 초과액 세액에 적용한 다른 감면 1건 — 결과 필드(`reduction`)와 계산 과정 표시용 부가 정보 */
@@ -142,12 +145,13 @@ function collectOtherCandidates(
 ): {
   candidates: ReductionCandidate[]; warnings: string[]; privateRentalDetail?: PrivateRentalDetail;
   agriFacilityDetail?: AgriReductionDetail; returnFarmerDetail?: AgriReductionDetail; seominHouseDetail?: SeominHouseDetail;
-  veteranLoanDetail?: VeteranLoanDetail;
+  veteranLoanDetail?: VeteranLoanDetail; sourceWarnings: ReductionWarningSource[];
 } {
   const { input, effectiveInput, taxBase, firstHomeInfo } = args;
   const { acquisitionTax, baseRateTax, selfCultivResult } = ctx;
   const warnings: string[] = [];
   const reductionCandidates: ReductionCandidate[] = [];
+  const sourceWarnings: ReductionWarningSource[] = [];
   // 후보 1: 생애최초 감면 (§36의3) — 구간·한도·금액은 `acquisition-first-home-era.ts` 단일 소스
   //   (2022.6.20. 이전 취득은 종전 ① 면제·50% · 300만원 한도는 2025.1.1. 이후 소형주택만)
   // 판정 고지(구간 미적용·종전 소득 요건·300만원 구간 전·추징 사유)는 종전에 결과에 실리지 않았다
@@ -172,6 +176,10 @@ function collectOtherCandidates(
       formula,
       reductionRate,
     });
+    // 생애최초로 중과를 걷은 계산은 진 경우에도 세율에 반영돼 있어 고지를 남긴다
+    if (firstHomeInfo.liftedSurchargeRate === undefined) {
+      sourceWarnings.push({ type: "first_home", isEligible: true, amount, warnings: firstHomeInfo.warnings });
+    }
   }
 
   // 후보 2: [P2-5] 자경농지 50% 감면 (지특법 §6) — selfCultivResult는 위에서 선-계산됨.
@@ -205,7 +213,10 @@ function collectOtherCandidates(
   warnings.push(...fixedDeduction.warnings);
   // 생애최초 감면으로 §13의2 중과를 걷은 계산(§36의3① 괄호)에서는 기본세율 세액이 생애최초 감면을 전제로
   // 한다 — 다른 감면은 중과세율로 다시 계산한 시나리오와 견준다(`acquisition-first-home-lift.ts`).
-  if (firstHomeInfo?.liftedSurchargeRate === undefined) reductionCandidates.push(...fixedDeduction.candidates);
+  if (firstHomeInfo?.liftedSurchargeRate === undefined) {
+    reductionCandidates.push(...fixedDeduction.candidates);
+    sourceWarnings.push(...fixedDeduction.sources);
+  }
 
   // 후보 5: 민간임대사업자(지특법 §31①②·§31의3①②) — 중과 반영 세액에 건다(Q-1) · §177의2 85%는 §13①~④ 중과분 제외 세액
   let privateRentalDetail: PrivateRentalDetail | undefined;
@@ -271,7 +282,7 @@ function collectOtherCandidates(
   return {
     candidates: reductionCandidates, warnings, privateRentalDetail,
     agriFacilityDetail: agri.agriFacilityDetail, returnFarmerDetail: agri.returnFarmerDetail, seominHouseDetail: agri.seominHouseDetail,
-    veteranLoanDetail,
+    veteranLoanDetail, sourceWarnings,
   };
 }
 
@@ -542,6 +553,7 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
       veteranLoanDetail: others.veteranLoanDetail,
       calamityDetail,
       stacked: stacked.stacked,
+      sourceWarnings: others.sourceWarnings,
     };
   }
 
@@ -597,6 +609,6 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
   return {
     reductionAmount, reductionType, bestReduction, reductionSurtax, totalTaxAfterReduction, warnings, legalBasis, privateRentalDetail, replacementDetail, urbanRedevDetail: urbanDetail,
     agriFacilityDetail: others.agriFacilityDetail, returnFarmerDetail: others.returnFarmerDetail, seominHouseDetail: others.seominHouseDetail,
-    veteranLoanDetail: others.veteranLoanDetail, calamityDetail,
+    veteranLoanDetail: others.veteranLoanDetail, calamityDetail, sourceWarnings: others.sourceWarnings,
   };
 }

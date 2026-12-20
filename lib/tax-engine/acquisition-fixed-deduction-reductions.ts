@@ -13,6 +13,7 @@
 import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
 import { FIRST_HOME_ONEROUS_CAUSES } from "./acquisition-first-home-era";
 import { reductionWholeHouseValue, reductionWholeHouseValueNotice } from "./acquisition-reduction-whole-value";
+import type { ReductionWarningSource } from "./acquisition-reduction-unselected";
 
 export type BirthChildcareRegime = "before_2024" | "old_2024" | "new_2025_12_31";
 
@@ -239,9 +240,10 @@ export function collectFixedDeductionCandidates(args: {
   acquisitionOwnershipShare?: number;
   baseRateTax: number;
   acquisitionTax: number;
-}): { candidates: FixedDeductionCandidate[]; warnings: string[] } {
+}): { candidates: FixedDeductionCandidate[]; warnings: string[]; sources: ReductionWarningSource[] } {
   const candidates: FixedDeductionCandidate[] = [];
   const warnings: string[] = [];
+  const sources: ReductionWarningSource[] = [];
   const birth = calcBirthChildcareReduction(args);
   warnings.push(...birth.warnings);
   if (birth.isEligible) {
@@ -254,6 +256,7 @@ export function collectFixedDeductionCandidates(args: {
       reductionRate: birth.reductionRate,
       fixedDeductionCap: ACQUISITION_CONST.BIRTH_CHILDCARE_MAX_REDUCTION,
     });
+    sources.push({ type: "birth_childcare", isEligible: true, amount: birth.amount, warnings: birth.warnings });
   }
   const jeonse = calcJeonseFraudReduction(args);
   warnings.push(...jeonse.warnings);
@@ -267,6 +270,7 @@ export function collectFixedDeductionCandidates(args: {
       reductionRate: jeonse.reductionRate,
       fixedDeductionCap: ACQUISITION_CONST.JEONSE_FRAUD_MAX_REDUCTION,
     });
+    sources.push({ type: "jeonse_fraud", isEligible: true, amount: jeonse.amount, warnings: jeonse.warnings });
   }
-  return { candidates, warnings };
+  return { candidates, warnings, sources };
 }

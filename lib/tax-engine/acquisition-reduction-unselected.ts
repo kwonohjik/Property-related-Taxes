@@ -29,6 +29,7 @@ export function legacy180Notice(acquisitionDate: string): string | undefined {
 type Detail = {
   isEligible: boolean;
   ineligibleReasons: string[];
+  warnings?: string[];
   amount?: number;
   reductionAmount?: number;
   localEducationTaxReduction?: number;
@@ -59,8 +60,41 @@ export function markUnselected<T extends Detail>(d: T | undefined, type: Acquisi
     ...(d.reductionAmount !== undefined ? { reductionAmount: 0 } : {}),
     ...(d.localEducationTaxReduction !== undefined ? { localEducationTaxReduction: 0 } : {}),
     ...(d.ruralSpecialTaxReduction !== undefined ? { ruralSpecialTaxReduction: 0 } : {}),
+    // 「○○ 적용 — … 추징」 등 적용을 전제로 한 고지는 미적용 머리말과 어긋난다(AR-08 후속) — 사유 1줄만 남긴다
+    ...(d.warnings !== undefined ? { warnings: [] } : {}),
     ineligibleReasons: [...d.ineligibleReasons, reason],
   };
+}
+
+/** 감면 1건의 판정 고지 — 선택 전에 결과 경고에 합쳐진다. §180에서 지면 결과 경고에서 뺀다 */
+export interface ReductionWarningSource {
+  type: AcquisitionReductionType;
+  isEligible: boolean;
+  amount: number;
+  warnings: readonly string[];
+}
+
+type DetailWarnings = { isEligible: boolean; amount?: number; reductionAmount?: number; warnings?: readonly string[] };
+
+/**
+ * 결과 경고에서 §180으로 진 감면(성립·감면액 > 0·미적용)의 판정 고지를 뺀다 — 「○○ 적용 — … 추징」·「감면했습니다」가
+ * 적용된 감면과 어긋나지 않게(AR-08 후속). 적용된 감면의 고지와 같은 문구는 남긴다. 진 감면의 상세는 `markUnselected`가 비운다.
+ */
+export function dropUnselectedWarnings(
+  warnings: readonly string[],
+  applied: AppliedReduction,
+  sources: readonly ReductionWarningSource[],
+  details: Partial<Record<AcquisitionReductionType, DetailWarnings | undefined>>,
+): string[] {
+  const all = [
+    ...sources,
+    ...Object.entries(details).flatMap(([type, d]) => d
+      ? [{ type: type as AcquisitionReductionType, isEligible: d.isEligible, amount: d.amount ?? d.reductionAmount ?? 0, warnings: d.warnings ?? [] }]
+      : []),
+  ];
+  const keep = new Set(all.filter((s) => applied.types.includes(s.type)).flatMap((s) => s.warnings));
+  const drop = new Set(all.filter((s) => s.isEligible && s.amount > 0 && !applied.types.includes(s.type)).flatMap((s) => s.warnings));
+  return warnings.filter((w) => keep.has(w) || !drop.has(w));
 }
 
 /** 미적용 상세 카드·PDF 머리말 — §180에서 진 감면(본문 큰 1건·단서 §73·§74·§92 간 큰 1건)은 「중복 감면 배제」 */

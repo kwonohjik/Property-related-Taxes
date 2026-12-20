@@ -15,7 +15,8 @@ import type { UrbanRedevDetail } from "./types/acquisition-urban-redev.types";
 const LOSS_BASIS = `${ACQUISITION_REPLACEMENT.DUPLICATE_EXCLUSION_180} 단서`;
 
 function lost<T extends { isEligible: boolean; amount: number; localEducationTaxReduction?: number; ruralSpecialTaxReduction?: number; ineligibleReasons: string[]; warnings: string[] }>(d: T, reason: string): T {
-  return { ...d, isEligible: false, amount: 0, localEducationTaxReduction: 0, ruralSpecialTaxReduction: 0, ineligibleReasons: [...d.ineligibleReasons, reason] };
+  // 진 쪽의 「적용」 고지는 비운다 — 호출부가 상세 고지를 결과 경고에 합치므로 결과에서도 빠진다(AR-08 후속)
+  return { ...d, isEligible: false, amount: 0, localEducationTaxReduction: 0, ruralSpecialTaxReduction: 0, warnings: [], ineligibleReasons: [...d.ineligibleReasons, reason] };
 }
 
 /** §73 vs §92 — 감면액이 큰 쪽만(동액은 §73). 둘 다 성립이 아니면 그대로 */
