@@ -434,7 +434,9 @@ export function calcInheritanceTax(
       );
       if (
         prev.foreignTaxCredit !== creditResult.foreignTaxCredit ||
-        prev.shortTermReinheritCredit !== creditResult.shortTermReinheritCredit
+        prev.shortTermReinheritCredit !== creditResult.shortTermReinheritCredit ||
+        // 일반 §28이 후단 한도로 바뀌면 특례 비환급액도 바뀐다 — 배부 비환급 상한(specialTreatmentNonRefundable)을 최신 값으로
+        prev.specialTreatmentNonRefundable !== creditResult.specialTreatmentNonRefundable
       ) {
         heirAllocationResult = runAllocation();
       }

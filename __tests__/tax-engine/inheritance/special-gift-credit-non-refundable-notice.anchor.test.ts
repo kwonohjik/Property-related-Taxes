@@ -123,4 +123,28 @@ describe("§30의5⑩ 후단 — 특례 증여세 비환급 차액 고지", () =
     expect(t).toContain("일반 증여세액공제를 먼저 뺀");
     expect(t).toContain("확인 필요");
   });
+
+  it("NR-8: §28② 후단 재계산(세대생략 수유자 증여)으로 비환급액이 바뀌어도 배부표 비환급 = 요약 비환급 · 미배부 고지 없음", () => {
+    const C = { id: "ch", relation: "child", name: "장남", birthDate: "1970-01-01", isHeir: true } as Heir;
+    const G = {
+      id: "g", relation: "legatee", name: "손녀", birthDate: "1995-01-01", isHeir: false, isGenerationSkipBeneficiary: true,
+    } as unknown as Heir;
+    const hs = [C, G];
+    const general: PriorGift = {
+      giftDate: "2022-01-01", isHeir: false, doneeId: "g", giftAmount: 300_000_000, giftTaxPaid: 300_000_000,
+    } as PriorGift;
+    const big: PriorGift = { ...STARTUP, giftAmount: 5_000_000_000, giftTaxBase: 100_000_000, giftTaxPaid: 3_000_000_000 } as PriorGift;
+    let checked = 0;
+    for (const [cv, gv] of [[1_000_000_000, 500_000_000], [800_000_000, 1_000_000_000], [2_000_000_000, 300_000_000]]) {
+      const r = calcInheritanceTax(
+        mk([cash(cv, "ch", "c1"), cash(gv, "g", "c2")], [general, big], { heirs: hs }),
+      );
+      const summaryNR = r.creditDetail!.specialTreatmentNonRefundable;
+      if (!summaryNR) continue;
+      checked++;
+      expect(r.heirAllocationResult!.specialCreditNonRefundable).toBe(summaryNR);
+      expect(notices(r, hs).map((n) => n.key)).not.toContain("unallocated-remainder-note");
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
 });
