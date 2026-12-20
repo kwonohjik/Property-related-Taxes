@@ -1,6 +1,7 @@
 "use client";
 
 import { DateInput } from "@/components/ui/date-input";
+import { addDays } from "@/lib/tax-engine/utc-date";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { SectionHeader } from "@/components/calc/shared/SectionHeader";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
@@ -99,7 +100,10 @@ export function GracePeriodSection({
       },
     );
     if (intervals.length === 0) return undefined;
-    return intervals.map((iv) => `${fmt(iv.start)} ~ ${fmt(iv.end)}`).join(", ");
+    // 엔진 구간은 [시작, 끝) — 화면에는 실제로 세는 마지막 날을 보인다. 끝이 양도일이면 엔진이 양도일 당일까지 늘린다(`extendThroughTransfer`).
+    const transfer = toDate(transferDate);
+    const lastDay = (end: Date) => (transfer && end.getTime() === transfer.getTime() ? end : addDays(end, -1));
+    return intervals.map((iv) => `${fmt(iv.start)} ~ ${fmt(lastDay(iv.end))}`).join(", ");
   }
 
   return (
@@ -173,7 +177,7 @@ export function GracePeriodSection({
                 <FieldCard field={`nblGracePeriods.${idx}.anchorDate`} label={kind === "anchor_to_input_end" ? "착공일" : "개시일"}>
                   <DateInput value={p.anchorDate} onChange={(v) => updatePeriod(idx, { anchorDate: v })} />
                 </FieldCard>
-                <FieldCard field={`nblGracePeriods.${idx}.endDate`} label={kind === "anchor_to_input_end" ? "제공 종료일" : "종료일"}>
+                <FieldCard field={`nblGracePeriods.${idx}.endDate`} label={kind === "anchor_to_input_end" ? "제공 종료일" : "종료일"} hint="이 날까지 셉니다.">
                   <DateInput value={p.endDate} onChange={(v) => updatePeriod(idx, { endDate: v })} />
                 </FieldCard>
               </div>
@@ -200,7 +204,7 @@ export function GracePeriodSection({
                   <FieldCard field={`nblGracePeriods.${idx}.secondaryDate`} label="착공일" hint="착공일이 불분명하면 착공신고서 제출일">
                     <DateInput value={p.secondaryDate ?? ""} onChange={(v) => updatePeriod(idx, { secondaryDate: v })} />
                   </FieldCard>
-                  <FieldCard field={`nblGracePeriods.${idx}.endDate`} label="건설진행 종료일" hint="미입력 시 양도일까지 진행 가정">
+                  <FieldCard field={`nblGracePeriods.${idx}.endDate`} label="건설진행 종료일" hint="이 날까지 셉니다. 미입력 시 양도일까지 진행 가정">
                     <DateInput value={p.endDate} onChange={(v) => updatePeriod(idx, { endDate: v })} />
                   </FieldCard>
                 </div>
@@ -210,7 +214,7 @@ export function GracePeriodSection({
             {/* 자동 산정 결과 미리보기 */}
             {preview ? (
               <div className="rounded-md bg-violet-100/60 border border-violet-200 dark:bg-violet-950/40 dark:border-violet-800 px-3 py-2 text-xs text-violet-700 dark:text-violet-300" data-testid={`nbl-grace-auto-end-${idx}`}>
-                가산 기간: {preview}
+                가산 기간(끝 날 포함): {preview}
               </div>
             ) : dealerBlocked ? (
               <div className="rounded-md bg-amber-50 border border-amber-200 dark:bg-amber-950/30 dark:border-amber-800 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">

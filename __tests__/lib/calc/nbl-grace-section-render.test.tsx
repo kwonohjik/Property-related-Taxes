@@ -45,8 +45,8 @@ describe("[NBL-GRACE-UI] ⑤ §168의14①·§83의5① 유예기간 위젯", ()
     const asset = withGrace([{ reasonCode: "mortgage_or_liquidation", anchorDate: "", endDate: "", description: "" }]);
     render(<GracePeriodSection asset={asset} onAssetChange={() => {}} transferDate="2026-06-01" />);
     expect(screen.getByText(/자산 취득일을 자동 사용/)).toBeTruthy();
-    // 취득일 2020-01-01 + 2년 = 2022-01-01
-    expect(screen.getByText(/2020-01-01 ~ 2022-01-01/)).toBeTruthy();
+    // 취득일 2020-01-01 + 2년 = [2020-01-01, 2022-01-01) — 화면은 마지막 날 2021-12-31
+    expect(screen.getByText(/2020-01-01 ~ 2021-12-31/)).toBeTruthy();
   });
 
   it("5호 건설착공 → 취득일 자동 + 착공일 입력 안내", () => {

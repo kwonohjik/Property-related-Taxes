@@ -83,7 +83,7 @@ export function ResidenceHistorySection({
               />
             </div>
             <div className="space-y-1">
-              <label className="block text-xs text-muted-foreground">종료일</label>
+              <label className="block text-xs text-muted-foreground">종료일 (이 날까지 셉니다)</label>
               <DateInput
                 value={h.endDate}
                 onChange={(v) => updateHistory(i, { endDate: v })}

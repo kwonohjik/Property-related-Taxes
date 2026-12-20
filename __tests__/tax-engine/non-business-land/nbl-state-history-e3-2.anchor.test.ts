@@ -281,7 +281,7 @@ describe("E3c-1 — 유예와의 결합: 영위 구간 ∪ 유예(합집합) · 
   });
 
   it("영위 구간으로는 모자라지만 유예와 합집합이면 충족 — C4b(10호) 외 다른 사유(법령상 사용 제한 2년)도 같은 합집합: 폐업 2019-01-01 + 사용 제한 [2019-01-01, 2021-01-01) = 2,556", () => {
-    const r: E3cRow = { ...row("C4a"), grace: [{ reasonCode: "use_prohibited", anchorDate: "2019-01-01", endDate: "2021-01-01" }] };
+    const r: E3cRow = { ...row("C4a"), grace: [{ reasonCode: "use_prohibited", anchorDate: "2019-01-01", endDate: "2020-12-31" }] }; // 종료일 당일 포함 → [2019-01-01, 2021-01-01)
     const j = judge(fromRaw(onRaw(r)));
     expect([j.isNonBusinessLand, j.effectiveBusinessDays, j.gracePeriodDays]).toEqual([false, 2556, 731]);
     expect(j.appliedLawArticles).toContain(NBL.UNAVOIDABLE_PERIOD);
@@ -294,8 +294,8 @@ describe("E3c-1 — 유예와의 결합: 영위 구간 ∪ 유예(합집합) · 
 });
 
 describe("E3c-1 — 끝 단계 기간 수치: 영위 구간 판정이 결과의 근거면 그 값을 쓴다(유예 단독 재판정이 덮지 않는다) · basis `usage_periods`", () => {
-  it("C4a + 짧은 유예(2019-01-01 ~ 07-01, 181일): 영위 1,825 ∪ 유예 181 = 2,006/3,833 비사업용 — 유예 단독(181)으로 수치를 덮어쓰지 않고 `graceJudged`도 없다", () => {
-    const j = judge(fromRaw(onRaw({ ...row("C4a"), grace: [{ reasonCode: "use_prohibited", anchorDate: "2019-01-01", endDate: "2019-07-01" }] })));
+  it("C4a + 짧은 유예(2019-01-01 ~ 06-30 당일 포함, 181일): 영위 1,825 ∪ 유예 181 = 2,006/3,833 비사업용 — 유예 단독(181)으로 수치를 덮어쓰지 않고 `graceJudged`도 없다", () => {
+    const j = judge(fromRaw(onRaw({ ...row("C4a"), grace: [{ reasonCode: "use_prohibited", anchorDate: "2019-01-01", endDate: "2019-06-30" }] })));
     expect([j.isNonBusinessLand, j.effectiveBusinessDays, j.gracePeriodDays, j.periodEvaluation!.basis]).toEqual([true, 2006, 181, "usage_periods"]);
     expect(j.periodEvaluation!.graceJudged).toBeUndefined();
   });

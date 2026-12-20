@@ -44,7 +44,7 @@ export function judgeFromAsset(over: Partial<AssetForm> = {}, transferDate = "20
 /** JSON 왕복 — 응답(`NextResponse.json`)과 같은 직렬화로 맞춘다(Date → ISO 문자열). */
 export const jsonRound = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
-const GRACE_ROW = { reasonCode: "use_prohibited", anchorDate: "2022-01-01", endDate: "2022-12-31" };
+const GRACE_ROW = { reasonCode: "use_prohibited", anchorDate: "2022-01-01", endDate: "2022-12-30" }; // 종료일 당일 포함 → 구간 [2022-01-01, 2022-12-31) — 기준 마크업 그대로
 
 /** 결과 카드 기준 마크업 케이스(PR-1) — 사업용·비사업용·부분 면적·의제·재촌·양도일 의제·유예. */
 export const CARD_CASES: Record<string, { over: Partial<AssetForm>; transferDate?: string }> = {

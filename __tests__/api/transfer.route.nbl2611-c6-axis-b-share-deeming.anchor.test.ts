@@ -68,7 +68,7 @@ async function run(f: TransferFormData) {
 const issuesOf = (f: TransferFormData) =>
   [0, 1, 2, 3, 4, 5].flatMap((s) => collectStepIssues(s, f as never)).map((i) => `${i.assetIndex ?? "-"}:${i.field ?? ""}`);
 const NOTICE_MISSING = /사업인정 고시일이 입력되지 않아/;
-const USE_PROHIBITED = { reasonCode: "use_prohibited", anchorDate: "2014-01-01", endDate: "2023-12-31", description: "" };
+const USE_PROHIBITED = { reasonCode: "use_prohibited", anchorDate: "2014-01-01", endDate: "2023-12-30", description: "" }; // 종료일 당일 포함 → 구간 끝 2023-12-31
 
 // ── 주택 지분 (G-2 별개취득 · 1세대1주택 · 토지 3,000㎡ / 정착 100㎡ / 수도권 주거 3배 → 초과 2,700㎡ · 지분 10% / 90%) ──────────────────
 const hShare = (n: number, o: Over = {}) =>
@@ -291,7 +291,7 @@ describe("C6 — 겸용 지분 · 수용 의제와 유예", () => {
   };
   // 겸용 수용은 환산 모드 + 보상액 4칸(⑫ 필수 — 이 파일은 의제 도달을 본다)
   const EXPRO = { transferCause: "public_expropriation", expropriationNoticeDate: "2019-01-01", useEstimatedAcquisition: true, ...COMP };
-  const GRACE = [{ reasonCode: "other_justifiable", anchorDate: "2015-06-02", endDate: "2023-12-31", description: "" }];
+  const GRACE = [{ reasonCode: "other_justifiable", anchorDate: "2015-06-02", endDate: "2023-12-30", description: "" }]; // 종료일 당일 포함 → 구간 끝 2023-12-31
 
   /** 지분 카드는 취득 쪽 칸만(⑧이 요구하는 취득시 주택건물 기준시가는 정답 카드에서 채워진 값을 옮긴다 — `mixed-use-axis-b-share-screen-path` 방식). */
   function mForm(first: Over, second: Over) {

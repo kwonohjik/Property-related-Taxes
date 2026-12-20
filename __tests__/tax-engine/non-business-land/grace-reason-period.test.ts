@@ -31,9 +31,9 @@ describe("갭 3b — resolveGraceIntervals 사유별 법정기간", () => {
     expect(r).toEqual([{ start: d("2022-03-10"), end: d("2024-03-10") }]);
   });
 
-  it("1·7·12호 event_window — 개시·종료 입력 그대로", () => {
+  it("1·7·12호 event_window — 개시일 ~ 종료일 당일까지(반열린 끝 = 종료일 다음 날)", () => {
     const r = resolveGraceIntervals("ownership_litigation", d("2021-01-01"), d("2023-01-01"), undefined, ctx());
-    expect(r).toEqual([{ start: d("2021-01-01"), end: d("2023-01-01") }]);
+    expect(r).toEqual([{ start: d("2021-01-01"), end: d("2023-01-02") }]);
   });
 
   it("event_window — 종료일 미입력 시 빈 배열 (자동 안분 fallback 금지)", () => {
@@ -51,7 +51,7 @@ describe("갭 3b — resolveGraceIntervals 사유별 법정기간", () => {
     );
     expect(r).toEqual([
       { start: d("2020-01-01"), end: d("2022-01-01") },
-      { start: d("2020-03-01"), end: d("2025-06-01") },
+      { start: d("2020-03-01"), end: d("2025-06-02") }, // 건설진행 종료일 당일까지
     ]);
   });
 
@@ -73,6 +73,6 @@ describe("갭 3b — resolveGraceIntervals 사유별 법정기간", () => {
 
   it("단서 — 매매업이어도 3~12호는 정상 가산", () => {
     const r = resolveGraceIntervals("access_road", d("2021-01-01"), d("2023-01-01"), undefined, ctx({ isRealEstateDealerMatter: true }));
-    expect(r).toEqual([{ start: d("2021-01-01"), end: d("2023-01-01") }]);
+    expect(r).toEqual([{ start: d("2021-01-01"), end: d("2023-01-02") }]);
   });
 });

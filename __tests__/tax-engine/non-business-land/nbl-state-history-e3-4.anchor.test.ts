@@ -290,7 +290,7 @@ describe("표 규모", () => {
 
 describe("E3e-2 유예 합집합 — 기간기준 미충족 결과의 기간 수치는 «무주택 기간 ∪ 유예»의 실제 값이다(유예 단독 재판정이 덮지 않는다 · P-14)", () => {
   it("W3(무주택 1,825일 · 비사업용) + 사용금지 유예 100일: 비사업용 유지 · 사업용 일수 = 무주택 ∪ 유예(1,925) — 유예 100일로 덮이지 않는다", () => {
-    const raw = { ...e3eRowRaw(row("W3")), nblGracePeriods: [{ reasonCode: "use_prohibited", anchorDate: "2019-01-01", endDate: "2019-04-11" }] };
+    const raw = { ...e3eRowRaw(row("W3")), nblGracePeriods: [{ reasonCode: "use_prohibited", anchorDate: "2019-01-01", endDate: "2019-04-10" }] }; // 종료일 당일 포함 → 100일
     const j = judge(fromRaw(raw));
     expect(j.isNonBusinessLand).toBe(true);
     expect(j.gracePeriodDays).toBe(100);

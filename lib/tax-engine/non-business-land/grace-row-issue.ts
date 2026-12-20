@@ -47,8 +47,8 @@ export function graceRowIssue(
       };
     // 건설진행 종료일은 선택이지만 입력했다면 착공일보다 뒤여야 한다
     if (g.endDate) {
-      const kind = periodRowIssue(g.secondaryDate, g.endDate);
-      if (kind === "reversed" || kind === "same_day" || kind === "invalid")
+      const kind = periodRowIssue(g.secondaryDate, g.endDate, { inclusiveEnd: true });
+      if (kind === "reversed" || kind === "invalid")
         return { part: "endDate", message: periodRowIssueMessage(`${spec.label} 유예기간(착공일~건설진행 종료일)`, index, kind, g.secondaryDate, g.endDate) };
     }
     return null;
@@ -60,7 +60,7 @@ export function graceRowIssue(
   // event_window · anchor_to_input_end
   if (!g.anchorDate) return { part: "anchorDate", message: `${spec.label} 유예기간 — 개시일을 입력하세요.` };
   if (!g.endDate) return { part: "endDate", message: `${spec.label} 유예기간 — 종료일을 입력하세요.` };
-  const kind = periodRowIssue(g.anchorDate, g.endDate);
+  const kind = periodRowIssue(g.anchorDate, g.endDate, { inclusiveEnd: true });
   if (kind) return { part: "endDate", message: periodRowIssueMessage(`${spec.label} 유예기간`, index, kind, g.anchorDate, g.endDate) };
   const anchor = toOptionalDate(g.anchorDate);
   if (anchor && ctx.inherited !== undefined) {

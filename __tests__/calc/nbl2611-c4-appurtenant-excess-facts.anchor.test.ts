@@ -53,7 +53,7 @@ describe("④ buildAppurtenantExcessFacts — 사업인정 고시일(수용일 �
 });
 
 describe("④ 유예기간 — 입력이 보이는 자산(초과분이 있는 주택)만", () => {
-  const rows = [{ reasonCode: "use_prohibited", anchorDate: "2014-01-01", endDate: "2023-12-31", description: "" }] as AssetForm["nblGracePeriods"];
+  const rows = [{ reasonCode: "use_prohibited", anchorDate: "2014-01-01", endDate: "2023-12-30", description: "" }] as AssetForm["nblGracePeriods"]; // 종료일 당일 포함 → 구간 끝 2023-12-31
   it("초과분이 있는 주택: 행을 구간으로 풀어 싣는다(NBL 섹션과 같은 `resolveGraceIntervals`)", () => {
     const a = house({ nblGracePeriods: rows, hasSeperateLandAcquisitionDate: true, landAcquisitionDate: "2014-01-01" });
     expect(housingExcessGraceApplies(a, TRANSFER)).toBe(true);
