@@ -11,7 +11,7 @@
  *   (구 §28② 전단 — 엔진 valueRatioLimit) + 「분모 구성 확인 필요」 고지. 영리법인 수증은 그 시기 ⑧·⑫에서 막는다.
  *   증여재산가액이 과세가액 이상(비율 1 이상)이면 한도 = 산출세액인 행을 더 보인다(같은 헬퍼 판정).
  * echo: perHeir.priorGiftComputedTax/priorGiftCreditLimit/nonHeirGiftCreditLimit/nonHeirGiftCredit/
- *       priorGiftTimeBarredTax/priorGiftTimeBarredTaxBase · corporateExemption.priorGiftCreditAmount ·
+ *       priorGiftTimeBarredTax/priorGiftTimeBarredTaxBase/priorGiftTaxBase(과세표준 0원) · corporateExemption.priorGiftCreditAmount ·
  *       heirAllocationResult.giftCreditExcludedByThreshold
  */
 
@@ -69,6 +69,8 @@ export function CorporateGiftCreditDetailCard({
             const isNatural = p.nonHeirGiftCreditLimit !== undefined; // 상속인 외 자연인 (§28② 본문)
             const barredTax = p.priorGiftTimeBarredTax ?? 0;
             const barredTaxBase = p.priorGiftTimeBarredTaxBase ?? 0;
+            // 과세표준 0원이면 ⑥ 직접배부는 0 — 증여 과세표준은 priorGiftTaxBase echo에 남는다
+            const giftBase = p.priorGiftTaxBase ?? p.directTaxBaseShare ?? 0;
             return (
               <div key={h.id}>
                 <DetailRow label={`${labelOf(h.id, heirs)} ⓐ 증여세 산출세액`} value={formatKRW(p.priorGiftComputedTax ?? 0)} />
@@ -109,6 +111,14 @@ export function CorporateGiftCreditDetailCard({
                     />
                   )}
                   </>
+                ) : result.taxBase <= 0 ? (
+                // 과세표준 0원 — 분모 0인 분수 대신 사유 한 줄(⑫ HeirGiftCreditDetailCard와 같은 처리 · 엔진 ⓑ는 taxBase > 0 가드로 0)
+                <DetailRow
+                  label={`= 상속세 과세표준이 0원이라 한도 0 (${isNatural ? "증여재산 과세표준" : "영리법인 과세표준"} ${formatKRW(giftBase)})`}
+                  value=""
+                  indent
+                  muted
+                />
                 ) : (
                 <DetailRow
                   label={
@@ -123,8 +133,8 @@ export function CorporateGiftCreditDetailCard({
                       <Frac
                         top={
                           barredTaxBase > 0
-                            ? `증여재산 과세표준 ${formatKRW((p.directTaxBaseShare ?? 0) - barredTaxBase)} (${formatKRW(p.directTaxBaseShare ?? 0)} − 제척기간 만료 증여 과세표준 ${formatKRW(barredTaxBase)})`
-                            : `${isNatural ? "증여재산 과세표준" : "영리법인 과세표준"} ${formatKRW(p.directTaxBaseShare ?? 0)}`
+                            ? `증여재산 과세표준 ${formatKRW(giftBase - barredTaxBase)} (${formatKRW(giftBase)} − 제척기간 만료 증여 과세표준 ${formatKRW(barredTaxBase)})`
+                            : `${isNatural ? "증여재산 과세표준" : "영리법인 과세표준"} ${formatKRW(giftBase)}`
                         }
                         bottom={`과세표준 ${formatKRW(result.taxBase)}`}
                       />
@@ -160,6 +170,8 @@ export function CorporateGiftCreditDetailCard({
                       = 같은 이름끼리 묶어 산출세액 {formatKRW(valueRatio.computedTax)} ×{" "}
                       <Frac top="증여재산가액" bottom={`상속세 과세가액 ${formatKRW(valueRatio.taxableEstateValue)}`} />의 합
                     </>
+                  ) : result.taxBase <= 0 ? (
+                    `= 상속세 과세표준이 0원이라 한도 0 (증여재산 과세표준 합계 ${formatKRW(manual.giftTaxBase)})`
                   ) : (
                     <>
                       = 같은 이름끼리 묶어 산출세액 {formatKRW(result.computedTax)} ×{" "}

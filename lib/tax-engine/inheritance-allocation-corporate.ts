@@ -51,6 +51,7 @@ export interface CorporateRowInput {
   categoryBreakdown: CategoryBreakdown;
   // 사전증여분
   giftAmount: number;
+  /** ⑥ 직접배부 = 사전증여 과세표준 — 상속세 과세표준 0원이면 0(호출부가 넘긴다, 원래 값은 priorGiftTaxBase echo) */
   giftTaxBase: number;
   /** §3의2② 사전증여 면제 한도 echo = floor(산출세액 × 증여 과세표준 / 과세표준) */
   priorGiftLimit: number;

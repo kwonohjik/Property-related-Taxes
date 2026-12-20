@@ -82,6 +82,11 @@ export interface SummaryTableData {
   culturalDeferralUnallocated: number;
   /** 공과금·채무 합산 입력을 법정상속분으로 배분한 총액(㉡ 「공과금·채무 합산 입력」 행). 없으면(옛 이력 포함) 0 */
   aggregateDebtTotal: number;
+  /**
+   * 상속세 과세표준 0원이라 ⑥ 상속인별 칸을 0으로 둔 가산 증여재산 과세표준 합(엔진 echo priorGiftTaxBase + 수증자 미선택
+   * 비상속인 증여) — 고지용. 과세표준이 양수이거나 그런 증여가 없으면 null
+   */
+  zeroTaxBaseGiftTaxBase: number | null;
 }
 
 /**
@@ -262,10 +267,11 @@ export function buildSummaryTable(
   // 수증자를 고르지 않은 비상속인 증여(상속인 열 없음) — ⑥㉠·⑩a·⑩b·⑩c 합계에 더하고 합계만 있는 행으로 밝힌다(사용자 결정 2026-12-17)
   const manualNonHeir = result.heirAllocationResult?.manualNonHeirGifts;
   const manualNonHeirLabel = `수증자 미선택 비상속인 증여 ${manualNonHeir?.count ?? 0}건`;
+  // 과세표준 0원이면 배부할 과세표준이 없어 ㉠도 0 — 엔진 상속인 열(directTaxBaseShare)과 같은 규칙(사용자 결정 2026-12-20)
+  const manualNonHeirDirect = result.taxBase > 0 ? (manualNonHeir?.giftTaxBase ?? 0) : 0;
   // ⑥ ㉠ 직접배부
   const directTotal =
-    Object.values(perHeirEngine).reduce((s, p) => s + (p?.directTaxBaseShare ?? 0), 0) +
-    (manualNonHeir?.giftTaxBase ?? 0);
+    Object.values(perHeirEngine).reduce((s, p) => s + (p?.directTaxBaseShare ?? 0), 0) + manualNonHeirDirect;
   rows.push({
     rowId: "row-6a-direct",
     groupId: "taxBase",
@@ -281,7 +287,7 @@ export function buildSummaryTable(
       groupId: "taxBase",
       label: `㉠ 중 ${manualNonHeirLabel}`,
       isGroupChild: true,
-      total: manualNonHeir.giftTaxBase,
+      total: manualNonHeirDirect,
       perHeir: headerOnly(),
     });
   }
@@ -609,6 +615,11 @@ export function buildSummaryTable(
     indirectBase !== undefined &&
     indirectBase <= 0 &&
     (result.heirAllocationResult?.indirectNumerator ?? 0) !== 0;
+  const zeroBaseGiftTaxBase =
+    result.taxBase > 0
+      ? 0
+      : Object.values(perHeirEngine).reduce((s, p) => s + (p?.priorGiftTaxBase ?? 0), 0) +
+        (manualNonHeir?.giftTaxBase ?? 0);
 
   return {
     heirOrder,
@@ -642,5 +653,6 @@ export function buildSummaryTable(
       (result.heirAllocationResult?.computedTaxShareDenominator ?? 1) <= 0
         ? result.heirAllocationResult!.distributableTax
         : null,
+    zeroTaxBaseGiftTaxBase: zeroBaseGiftTaxBase > 0 ? zeroBaseGiftTaxBase : null,
   };
 }

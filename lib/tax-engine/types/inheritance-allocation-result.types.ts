@@ -137,6 +137,12 @@ export interface HeirTaxBreakdown {
    */
   priorGiftSpecialTaxBase?: number;
   /**
+   * 상속세 과세표준이 0원이라 ⑥ 직접배부(`directTaxBaseShare`)·과세표준상당액을 0으로 둔 행의 사전증여 과세표준
+   * (증여재산공제 뒤) — 표시 전용 echo(⑩b·⑫b 카드 「증여재산 과세표준」). 배부할 과세표준이 없어 Σ상속인별 ⑥ = 0으로 맞춘다
+   * (사용자 결정 2026-12-20). 과세표준이 양수이면(직접배부 = 이 값) 또는 사전증여가 없으면 undefined.
+   */
+  priorGiftTaxBase?: number;
+  /**
    * §28① 단서 전단 — 증여세 부과제척기간 만료로 공제에서 뺀 이 수증자의 증여세(⑩a·⑫a에는 들어 있다). 없으면 undefined.
    * ⑩c·⑫c의 증여세 = ⑩a·⑫a − 이 값(⑫는 다시 특례분을 나눈다).
    */

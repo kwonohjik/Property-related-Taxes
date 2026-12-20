@@ -9,7 +9,7 @@
  *   + 할증 × 증여재산가액 ÷ 그 상속인 과세가액 상당액(구 §28② 후단 — 엔진 heirValueRatioLimit) + 「분모 구성 확인 필요」 고지.
  *   비율이 1 이상이거나 약분식이 각자가 납부할 상속세액(⑪ + 할증)을 넘으면 그 금액으로 제한한 행을 더 보인다(같은 헬퍼 판정).
  * echo: perHeir[h].priorGiftComputedTax/priorGiftCreditLimit/priorGiftCredit/computedTaxShare/
- *       directTaxBaseShare/priorGiftSpecialTaxBase/priorGiftTimeBarredTax/priorGiftTimeBarredTaxBase/taxBaseShare ·
+ *       directTaxBaseShare/priorGiftTaxBase(과세표준 0원)/priorGiftSpecialTaxBase/priorGiftTimeBarredTax/priorGiftTimeBarredTaxBase/taxBaseShare ·
  *       heirAllocationResult.giftCreditExcludedByThreshold
  */
 
@@ -77,10 +77,14 @@ export function HeirGiftCreditDetailCard({
               ...(specialTaxBase > 0 ? [`특례 증여 과세표준 ${formatKRW(specialTaxBase)}`] : []),
               ...(barredTaxBase > 0 ? [`제척기간 만료 증여 과세표준 ${formatKRW(barredTaxBase)}`] : []),
             ];
+            // 과세표준 0원이면 직접배부는 0이고 증여 과세표준은 priorGiftTaxBase echo에 남는다(엔진 ⑫b는 과세표준상당액 0이라 0)
+            const zeroBaseGiftTaxBase = p.priorGiftTaxBase;
+            const giftBase = zeroBaseGiftTaxBase ?? p.directTaxBaseShare;
+            const giftBaseLabel = zeroBaseGiftTaxBase !== undefined ? "증여재산 과세표준" : "직접배부";
             const numerator =
               cuts.length > 0
-                ? `일반 증여 과세표준 ${formatKRW(p.directTaxBaseShare - specialTaxBase - barredTaxBase)} (직접배부 ${formatKRW(p.directTaxBaseShare)} − ${cuts.join(" − ")})`
-                : `직접배부 ${formatKRW(p.directTaxBaseShare)}`;
+                ? `일반 증여 과세표준 ${formatKRW(giftBase - specialTaxBase - barredTaxBase)} (${giftBaseLabel} ${formatKRW(giftBase)} − ${cuts.join(" − ")})`
+                : `${giftBaseLabel} ${formatKRW(giftBase)}`;
             const aLessBarred = barredTax > 0 ? "ⓐ − 제척기간 만료분과" : "ⓐ와";
             return (
               <div key={h.id}>
@@ -147,6 +151,13 @@ export function HeirGiftCreditDetailCard({
                         />
                       )}
                       </>
+                    ) : zeroBaseGiftTaxBase !== undefined ? (
+                    <DetailRow
+                      label={`= 상속세 과세표준이 0원이라 과세표준상당액 0원 — 한도 0 (${numerator})`}
+                      value=""
+                      indent
+                      muted
+                    />
                     ) : (
                     <DetailRow
                       label={
