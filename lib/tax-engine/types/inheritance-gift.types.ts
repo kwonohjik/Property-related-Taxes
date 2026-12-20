@@ -385,7 +385,10 @@ export interface InheritanceTaxResult extends TaxResultMeta {
     distributableTaxBase: number;
     /** *2 할증과세 대상 과세가액 = 과세가액 − 영리법인 등 사전증여가액 (이미지 16 §27①) */
     surchargeTargetTaxableValue: number;
-    /** *3·*5 분모 = taxBase − 영리법인 사전증여 과세표준 (이미지 16) */
+    /**
+     * *3 합계 = *5 분모(taxBase − 영리법인·비상속인 자연인 사전증여 과세표준, 이미지 16) − 영리법인 유증분 간접배부.
+     * *5는 영리법인 유증분 비율도 싣는다(합계 1.0) — *3에는 영리법인 칸이 없다.
+     */
     distributableTaxBaseAfterGifts: number;
     /**
      * ⑩b 합계행 표시값 = floor((⑦+⑧) × corporateGiftTaxBase / taxBase). 할증 포함.

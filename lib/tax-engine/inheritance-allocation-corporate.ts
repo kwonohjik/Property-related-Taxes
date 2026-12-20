@@ -168,6 +168,8 @@ export interface BalanceInput {
  * 이 초과분을 흡수 상속인에게 음수로 넘기면 받은 재산 없는 상속인이 음수 세액이 되므로,
  * 초과분은 영리법인 유증 몫에서 먼저 깎는다(영리법인 비율 상한 100%). 해석례 미확인 — 깎은 합을 반환해 경고 근거로 쓴다.
  *
+ * 끝에서 영리법인 유증분 *5 비율을 확정 값으로 싣는다(`setCorporateBequestBurdenRatios`).
+ *
  * @returns 영리법인 유증 몫에서 깎은 산출세액 합 (0이면 상한 미발동)
  */
 export function balanceAllocationTotals(b: BalanceInput): number {
@@ -268,6 +270,25 @@ export function balanceAllocationTotals(b: BalanceInput): number {
     if (top.computedTaxShare > 0) top.corporateBequestExemption = top.computedTaxShare;
   }
 
+  setCorporateBequestBurdenRatios(perHeir, corps, b.computedTaxShareDenominator);
   const corpTaxAfter = sumOf(corps, (h) => h.computedTaxShare);
   return Math.max(0, corpTaxBefore - corpTaxAfter);
+}
+
+/**
+ * *5 영리법인 유증분 비율 — ⑪ 유증분(§3의2② 면제세액)과 같은 분자·분모(별지 9호 부표 5 작성방법 3 「④를 기준으로
+ * 상증령 §3①에 따른 비율」). 잔액 흡수(balanceAllocationTotals — D-5 상한) 뒤에 부른다. 사전증여분은 분모에서 빠지므로
+ * 분자에도 넣지 않는다 — 유증 몫이 없으면 burdenRatio를 두지 않는다(집계표 빈칸). 자연인과 같은 4자리 절사.
+ */
+export function setCorporateBequestBurdenRatios(
+  perHeir: Record<string, HeirTaxBreakdown>,
+  corporateIds: string[],
+  computedTaxShareDenominator: number,
+): void {
+  if (computedTaxShareDenominator <= 0) return;
+  for (const id of corporateIds) {
+    const p = perHeir[id];
+    if (!p || p.indirectTaxBaseShare <= 0) continue;
+    p.burdenRatio = Math.floor((p.indirectTaxBaseShare / computedTaxShareDenominator) * 10000) / 10000;
+  }
 }

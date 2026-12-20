@@ -203,7 +203,7 @@ export function buildSummaryTable(
 
   const get = (id: string) => perHeirEngine[id];
   // 비납세의무자(§3의2① — 영리법인·후순위 비상속인 자연인, isTaxPayer===false) 셀은 null.
-  //   ⑪·⑫·*1~*5·소계·⑬⑭⑮ 공통 가드. 비상속인 없는 케이스는 모두 true → 동작 불변.
+  //   ⑪·⑫·*1~*4·소계·⑬⑭⑮ 공통 가드(*5는 쓰지 않는다 — 영리법인 유증분 비율을 싣는다). 비상속인 없는 케이스는 모두 true → 동작 불변.
   const payerOnly =
     (accessor: (h: Heir) => number | null | undefined) =>
     (h: Heir): number | null =>
@@ -521,7 +521,8 @@ export function buildSummaryTable(
     rowNo: "*5",
     label: "상속인등 상속세부담 비율",
     total: (result.heirAllocationResult?.computedTaxShareDenominator ?? 0) > 0 ? 1.0 : 0,
-    perHeir: buildPerHeir(sorted, payerOnly((h) => get(h.id)?.burdenRatio)),
+    // 영리법인 유증분 비율도 싣는다(엔진 echo — 부표 5 ⑤의 령 §3① 비율). 사전증여만 받은 영리법인·비상속인 자연인은 echo가 없어 빈칸.
+    perHeir: buildPerHeir(sorted, (h) => get(h.id)?.burdenRatio ?? null),
   });
 
   // 소계
