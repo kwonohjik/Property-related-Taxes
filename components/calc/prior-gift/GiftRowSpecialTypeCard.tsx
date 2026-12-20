@@ -17,6 +17,7 @@ import { GiftRowSpecialNotices } from "@/components/calc/prior-gift/GiftRowSpeci
 import type { specialPriorGiftDirectTaxReason } from "@/lib/calc/prior-gift-auto-tax";
 import { startupTaxCreditCitation } from "@/lib/tax-engine/special-treatment-citation";
 import { specialCreditCitation } from "@/lib/tax-engine/special-treatment-citation";
+import { GIFT } from "@/lib/tax-engine/legal-codes";
 
 export type PriorGiftSpecialTypeOption = "none" | "startup" | "family_business";
 
@@ -88,7 +89,7 @@ export function GiftRowSpecialTypeCard({
           onChange={onSpecialTaxChange}
           hint={
             showGiftPhaseA
-              ? "§30의5①후단 합산 시 기납부 특례세액 차감 (합산기준특례산출세액 − 기납부액 합계, 음수면 0)."
+              ? `과거 특례분을 합산할 때 그 회차에 낸 특례 증여세 — 합산한 특례 산출세액에서 뺍니다(${GIFT.PRIOR_TAX_CREDIT} 납부세액공제, 음수면 0).`
               : `${specialCreditCitation(deathDate)} — 증여 당시 납부한 창업자금·가업승계 증여세액 (안분 없이 상속세 산출세액에서 직접 전액 공제, 초과환급 없음). 기납부 증여세 란에서 입력한 값과 동일합니다.`
           }
         />

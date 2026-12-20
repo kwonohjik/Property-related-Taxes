@@ -22,6 +22,7 @@ import type { specialPriorGiftDirectTaxReason } from "@/lib/calc/prior-gift-auto
 import { startupAggregationCitation } from "@/lib/tax-engine/special-treatment-citation";
 import { familyBusinessAppliesStartupCitation } from "@/lib/tax-engine/special-treatment-citation";
 import { specialCreditCitation } from "@/lib/tax-engine/special-treatment-citation";
+import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 
 interface Props {
   gift: PriorGift;
@@ -85,14 +86,14 @@ export function GiftRowSpecialNotices({
       {gift.specialTreatmentType === "startup" && (
         <p className="text-caption text-emerald-700 dark:text-emerald-400">
           {showGiftPhaseA
-            ? "§30의5① 후단 — 창업자금은 증여 시기와 무관하게 현재 신고분과 합산됩니다. §47②(10년 합산)에서 제외되어 별도 특례 스트림으로 계산됩니다."
+            ? `${TAX_CREDIT.STARTUP_FUND}① 후단 — 창업자금은 증여 시기와 무관하게 현재 신고분과 합산됩니다. §47②(10년 합산)에서 제외되어 별도 특례 스트림으로 계산됩니다.`
             : `${startupAggregationCitation(deathDate)} — 창업자금은 §13 10년/5년 기간과 관계없이 상속세 과세가액에 가산됩니다.`}
         </p>
       )}
       {gift.specialTreatmentType === "family_business" && (
         <p className="text-caption text-emerald-700 dark:text-emerald-400">
           {showGiftPhaseA
-            ? "§30의6 — 가업승계는 §30의5 제8항~제13항 준용. 과거 가업승계분은 기간무관 합산됩니다."
+            ? "가업승계 특례 주식은 앞서 같은 특례를 적용받은 가업승계 주식의 과세가액과 합산합니다(증여세 신고서 부표 2 ⑦ 「기 과세특례적용분」 — 합산 근거 조문은 확인 필요). 일반 증여재산과는 합산하지 않습니다."
             : `${familyBusinessAppliesStartupCitation(deathDate)} — 가업승계 주식은 창업자금 규정(${startupAggregationCitation(deathDate)} 등)을 준용합니다. §13 기간과 관계없이 상속세 과세가액에 가산됩니다.`}
         </p>
       )}

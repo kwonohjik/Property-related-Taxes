@@ -67,6 +67,39 @@ describe("상속세 모드 사전증여 행 — 특례 카드", () => {
   });
 });
 
+describe("증여세 모드 사전증여 행 — 과거 특례분 합산·기납부 안내 인용", () => {
+  const renderGift = (type: "startup" | "family_business") =>
+    render(
+      <GiftRowSpecialTypeCard
+        gift={{ ...gift(type), priorSpecialTaxPaid: 5_000_000 }}
+        index={0}
+        heirs={[]}
+        showGiftPhaseA
+        showSpecialType
+        specialDirectTaxReason={null}
+        pre2020OtherDoneeNotice={null}
+        displayGiftTaxPaid={0}
+        onTypeChange={() => {}}
+        onSpecialTaxChange={() => {}}
+      />,
+    ).container.textContent ?? "";
+
+  it("가업승계 — §30의6⑤ 준용·기간무관을 합산 근거로 적지 않고 부표 2 ⑦ · 기납부는 상증법 §58", () => {
+    const t = renderGift("family_business");
+    expect(t).toContain("앞서 같은 특례를 적용받은 가업승계 주식의 과세가액과 합산합니다(증여세 신고서 부표 2 ⑦ 「기 과세특례적용분」");
+    expect(t).toContain("상증법 §58 납부세액공제");
+    expect(t).not.toContain("제8항~제13항 준용");
+    expect(t).not.toContain("§30의5①후단");
+  });
+
+  it("창업자금 — 합산은 조특법 §30의5① 후단 · 기납부는 상증법 §58", () => {
+    const t = renderGift("startup");
+    expect(t).toContain("조특법 §30의5① 후단 — 창업자금은 증여 시기와 무관하게 현재 신고분과 합산됩니다.");
+    expect(t).toContain("상증법 §58 납부세액공제");
+    expect(t).not.toContain("§30의5①후단 합산 시");
+  });
+});
+
 describe("결과 화면 §24 종합한도 카드 — 특례 증여 제외 행", () => {
   const detail: DeductionLimitCeilingDetail = {
     taxableEstateValue: 5_000_000_000, legateeAmountNonHeir: 0, heirWaiverAmount: 0, totalPriorGiftAmount: 0,

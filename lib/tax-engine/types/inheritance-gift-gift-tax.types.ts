@@ -202,7 +202,7 @@ export interface GiftTaxResult extends TaxResultMeta {
    * 법령 근거:
    *   §30의5: 창업자금 — 5억 공제, 10% 단일세율, §69 배제
    *   §30의6: 가업승계 — 10억 공제, 120억 이하 10%/초과 20%, §69 배제
-   *   §30의5①후단: 기간무관 합산(과거 특례 prior 포함), 기납부 특례세액 차감
+   *   과거 특례 prior 합산(창업자금 §30의5①후단 · 가업승계 별지 제10호의2서식 부표 2 ⑦), 기납부 특례세액 차감(상증법 §58)
    *
    * specialTreatment 미선택 시 0.
    * Map 금지 — Record/원시값만 사용 (memory: feedback_engine_result_map_json_loss).
@@ -244,7 +244,7 @@ export interface GiftTaxResult extends TaxResultMeta {
    */
   specialStreamEligibleValue?: number;
 
-  /** 특례 스트림에서 뺀 종전 특례 기납부세액 합계(§30의5①후단 기간 무관 합산분). 0이면 undefined. */
+  /** 특례 스트림에서 뺀 종전 특례 기납부세액 합계(합산한 과거 특례 회차분 — 상증법 §58 납부세액공제). 0이면 undefined. */
   specialStreamPriorTaxPaid?: number;
 
   /**
