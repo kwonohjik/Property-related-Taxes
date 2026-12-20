@@ -79,7 +79,7 @@ export interface ReplacementDetail {
  * 최상위 `reductionAmount`·감면 부가세 3종은 §73분과 이 감면분의 합계다.
  */
 export interface StackedReduction {
-  type: "first_home" | "self_cultivation" | "birth_childcare" | "jeonse_fraud" | "private_rental" | "urban_redev" | "agri_facility" | "return_farmer" | "seomin_house" | "veteran_loan";
+  type: "first_home" | "self_cultivation" | "birth_childcare" | "jeonse_fraud" | "private_rental" | "urban_redev" | "agri_facility" | "return_farmer" | "seomin_house" | "veteran_loan" | "population_decline" | "unsold_apt" | "rural_housing" | "vacant_house";
   label: string;
   legalBasis: string;
   /** 남은 초과액 세액에 대한 취득세 감면세액 */

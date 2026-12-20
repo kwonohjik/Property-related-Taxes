@@ -38,6 +38,7 @@ import * as stockExitTax2027 from "@/lib/tax-engine/legal-codes/stock-exit-tax-2
 import * as acquisition282Exclusion from "@/lib/tax-engine/legal-codes/acquisition-28-2-exclusion";
 import * as acquisitionAgri from "@/lib/tax-engine/legal-codes/acquisition-agri";
 import * as acquisitionVeteranCalamity from "@/lib/tax-engine/legal-codes/acquisition-veteran-calamity";
+import * as acquisitionRegionalHousing from "@/lib/tax-engine/legal-codes/acquisition-regional-housing";
 import * as acquisitionRental from "@/lib/tax-engine/legal-codes/acquisition-rental";
 import * as acquisitionReplacement from "@/lib/tax-engine/legal-codes/acquisition-replacement";
 import * as acquisitionUrbanRedev from "@/lib/tax-engine/legal-codes/acquisition-urban-redev";
@@ -74,6 +75,7 @@ const MODULES: unknown[] = [
   acquisition282Exclusion,
   acquisitionAgri,
   acquisitionVeteranCalamity,
+  acquisitionRegionalHousing,
   acquisitionRental,
   acquisitionReplacement,
   acquisitionUrbanRedev,

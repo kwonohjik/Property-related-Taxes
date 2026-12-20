@@ -34,6 +34,7 @@ import type { UrbanRedevReductionInput } from "./acquisition-urban-redev.types";
 import type { AgriReductionDetail, AgriReductionInput } from "./acquisition-agri.types";
 import type { SeominHouseDetail, SeominHouseReductionInput } from "./acquisition-seomin.types";
 import type { CalamityDetail, VeteranCalamityReductionInput, VeteranLoanDetail } from "./acquisition-veteran-calamity.types";
+import type { RegionalHousingDetail, RegionalHousingReductionInput } from "./acquisition-regional-housing.types";
 
 /**
  * 지목변경 간주취득 과세표준의 산정 근거 (「지방세법」 §10의6)
@@ -128,7 +129,7 @@ export type AcquisitionCause =
  * 취득자 유형
  */
 /** 취득세 감면 종류 — 후보 중 감면세액이 큰 1건(지특법 §180) */
-export type AcquisitionReductionType = "first_home" | "self_cultivation" | "birth_childcare" | "jeonse_fraud" | "private_rental" | "replacement" | "urban_redev" | "agri_facility" | "return_farmer" | "seomin_house" | "veteran_loan" | "calamity";
+export type AcquisitionReductionType = "first_home" | "self_cultivation" | "birth_childcare" | "jeonse_fraud" | "private_rental" | "replacement" | "urban_redev" | "agri_facility" | "return_farmer" | "seomin_house" | "veteran_loan" | "calamity" | "population_decline" | "unsold_apt" | "rural_housing" | "vacant_house";
 
 export type AcquirerType = "individual" | "corporation" | "government" | "nonprofit";
 
@@ -288,7 +289,7 @@ export interface InstallmentPayment {
 /**
  * 취득세 계산기 메인 입력 타입
  */
-export interface AcquisitionTaxInput extends RentalReductionInput, ReplacementReductionInput, UrbanRedevReductionInput, AgriReductionInput, SeominHouseReductionInput, VeteranCalamityReductionInput {
+export interface AcquisitionTaxInput extends RentalReductionInput, ReplacementReductionInput, UrbanRedevReductionInput, AgriReductionInput, SeominHouseReductionInput, VeteranCalamityReductionInput, RegionalHousingReductionInput {
   // ─── 물건 정보 ───
   propertyType: PropertyObjectType;
   acquisitionCause: AcquisitionCause;
@@ -778,6 +779,14 @@ export interface AcquisitionTaxResult {
   veteranLoanDetail?: VeteranLoanDetail;
   /** 천재지변 등 피해 감면(지특법 §92①⑤) 판정 — 토글을 켠 경우만 */
   calamityDetail?: CalamityDetail;
+  /** 인구감소지역 주택 감면(지특법 §75의5④~⑥) 판정 — 토글을 켠 경우만 */
+  popDeclineDetail?: RegionalHousingDetail;
+  /** 지방 준공 후 미분양 아파트 감면(지특법 §33의3④⑤) 판정 — 토글을 켠 경우만 */
+  unsoldAptDetail?: RegionalHousingDetail;
+  /** 농어촌 주택개량 감면(지특법 §16) 판정 — 토글을 켠 경우만 */
+  ruralHousingDetail?: RegionalHousingDetail;
+  /** 빈집 정비 감면(지특법 §75의6) 판정 — 토글을 켠 경우만 */
+  vacantHouseDetail?: RegionalHousingDetail;
   /** §73 면제와 함께 적용된 다른 감면 1건(지특법 §180 단서) — 있으면 `reductionAmount`·감면 부가세는 §73분과의 합계 */
   stackedReduction?: StackedReduction;
 

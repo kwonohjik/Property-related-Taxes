@@ -14,4 +14,8 @@ export const ACQUISITION_REDUCTION_NAMES: Record<AcquisitionReductionType, strin
   seomin_house: "서민주택",
   veteran_loan: "국가유공자 대부금",
   calamity: "천재지변 피해",
+  population_decline: "인구감소지역 주택",
+  unsold_apt: "지방 미분양 아파트",
+  rural_housing: "농어촌 주택개량",
+  vacant_house: "빈집 정비",
 };
