@@ -255,7 +255,7 @@ function validateUrbanRedev(form: FormState): string | null {
   if (f.areaForMethod4 && f.area === undefined) return `${head} — 사업 시행 방법은 전용면적(㎡)이 필요합니다 (1단계 물건 상세).`;
   if (f.household && !form.urbanRedevHousehold) return `${head} — 취득일 현재 세대의 주택 보유(1가구 1주택 / 일시적 2주택 / 그 밖)를 선택하세요.`;
   if (f.household && f.area === undefined) return `${head} — 전용면적(㎡)을 입력하세요 (1단계 물건 상세).`;
-  if (f.successor && !form.urbanRedevIsSuccessor) return `${head} — 사업시행인가 이후 환지 이전 승계취득 여부를 선택하세요.`;
+  if (f.successor && !form.urbanRedevIsSuccessor) return `${head} — 사업시행인가(승계취득일 현재 지정지역이면 정비구역 지정) 이후 환지 이전 승계취득 여부를 선택하세요.`;
   if (f.liquidation && !form.urbanRedevLiquidationAmount.trim()) return `${head} — 청산금 부담액을 입력하세요 (없으면 0).`;
   if (f.successorPriorBase && !form.urbanRedevSuccessorPriorBase.trim()) return `${head} — 승계취득 당시 취득세 과세표준을 입력하세요.`;
   if (f.replacementInStackConflict && f.liquidation && form.urbanRedevLiquidationAmount.trim() && (!f.successorPriorBase || form.urbanRedevSuccessorPriorBase.trim())) {
