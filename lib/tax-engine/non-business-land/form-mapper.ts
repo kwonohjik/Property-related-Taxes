@@ -19,6 +19,7 @@ import type {
 } from "./types";
 import { resolveGraceIntervals } from "./grace-reason-period";
 import { isFarmlandType } from "./types";
+import { inclusiveEndToExclusive } from "./utils/period-math";
 import { consumesMetropolitanArea } from "./land-category";
 import { consumesPeriodJudgmentDate } from "./land-category";
 import { consumesUrbanIncorporationDate } from "./land-category";
@@ -162,7 +163,7 @@ export function mapAssetToNblInput(
       sigunguName: r.sigunguName,
       sidoName: "",
       startDate: s,
-      endDate: e,
+      endDate: inclusiveEndToExclusive(e), // 종료일 당일까지 거주 — 자경 기간 행과 같은 규칙
       hasResidentRegistration: r.hasResidentRegistration,
       ...(rLat !== undefined && rLng !== undefined ? { lat: rLat, lng: rLng } : {}),
       ...(reorgAdjacent ? { reorgAdjacent: true } : {}),

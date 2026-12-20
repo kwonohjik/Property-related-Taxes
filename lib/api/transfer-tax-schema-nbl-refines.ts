@@ -165,7 +165,7 @@ export function refineNonBusinessLandRaw(raw: NblRawRefineInput, ctx: z.Refineme
   for (const { key, rows, what, applies } of rowArrays) {
     if (!applies) continue;
     (rows ?? []).forEach((r, i) => {
-      const kind = periodRowIssue(r.startDate, r.endDate);
+      const kind = periodRowIssue(r.startDate, r.endDate, { inclusiveEnd: true });
       if (kind) issue([key, i, periodRowIssueField(kind)], periodRowIssueMessage(what, i, kind, r.startDate, r.endDate));
     });
   }

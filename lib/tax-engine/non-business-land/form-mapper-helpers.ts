@@ -29,6 +29,7 @@ import { demolishedAreaClauseApplies } from "../data/nbl-historical-values-era";
 import { getZoneAreaMultiplier } from "../local-tax-zone-multiplier";
 import { demolishedOnForEngine } from "./demolished-input-issue";
 import { getPeriodEnd } from "./utils/period-math";
+import { inclusiveEndToExclusive } from "./utils/period-math";
 import { propertyTaxBasisOptions, requiresDemolishedFloorArea, type PropertyTaxBasis } from "./property-tax-basis";
 import type { FactoryEntityType } from "../factory-employee-sports-standard";
 import { consumesHousingStateHistory } from "./land-category";
@@ -112,7 +113,8 @@ export function mapBusinessUsePeriods(
       const start = parseDate(p.startDate);
       const end = parseDate(p.endDate);
       if (!start || !end) return [];
-      return [{ startDate: start, endDate: end, usageType: p.usageType ?? "" }];
+      // 종료일 당일까지 센다 — 반열린 끝은 다음 날(사용자 결정 2026-12-20 · period-math `inclusiveEndToExclusive`)
+      return [{ startDate: start, endDate: inclusiveEndToExclusive(end), usageType: p.usageType ?? "" }];
     });
 }
 
@@ -233,8 +235,9 @@ export function buildFarmlandDeeming(
 function buildSickRentalPeriods(a: Record<string, unknown>, parseDate: ParseDate): DateInterval[] {
   return asArray<{ startDate?: string; endDate?: string }>(a.nblFarmlandSickRentalPeriods).flatMap((row): DateInterval[] => {
     const start = parseDate(asString(row.startDate));
-    const end = parseDate(asString(row.endDate));
-    return start && end && end.getTime() > start.getTime() ? [{ start, end }] : [];
+    const endInclusive = parseDate(asString(row.endDate));
+    // 종료일 당일까지 센다(자경 기간 행과 같다) — 같은 날이면 하루
+    return start && endInclusive && endInclusive.getTime() >= start.getTime() ? [{ start, end: inclusiveEndToExclusive(endInclusive) }] : [];
   });
 }
 

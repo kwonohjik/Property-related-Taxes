@@ -117,10 +117,9 @@ describe("NBL2611-V8-VL02 · 별장 사용기간 행 — 역순·같은 날 행�
     expect(hit[0].message).toContain("빠릅니다");
   });
 
-  it("V3 같은 날 행 → ⑧이 막는다", () => {
+  it("V3 같은 날 행 = 하루 사용 → ⑧이 막지 않는다(종료일 당일 포함 · 2026-12-20 사용자 결정 — 엔진이 버리지 않는다)", () => {
     const hit = issuesOf(form(VILLA, { nblVillaUsePeriods: USE_SAME_DAY }));
-    expect(hit[0]?.field).toBe("nblVillaUsePeriods.0.endDate");
-    expect(hit[0]?.message).toContain("같습니다");
+    expect(hit.filter((h) => h.field?.startsWith("nblVillaUsePeriods"))).toEqual([]);
   });
 
   it("V4 ⑫ — API 직접 호출의 역순 행도 400", async () => {

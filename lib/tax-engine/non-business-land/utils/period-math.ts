@@ -128,6 +128,17 @@ export function extendThroughTransfer(periods: ReadonlyArray<DateInterval>, tran
 }
 
 /**
+ * 사용자가 적은 **종료일(그날까지 포함)** → 반열린 구간 끝(종료일 다음 날).
+ *
+ * 비사업용 토지 기간 행(자경·사업용 사용 · 재촌 거주 · 목장 축산 · 별장 사용 · 부득이 임대)의 종료일은 그날까지 센다
+ * (사용자 결정 2026-12-20). 입력 경계(`form-mapper`)에서 한 번만 바꾸고 엔진 안은 [시작, 끝)을 유지한다.
+ * 종료일 = 양도일이면 결과가 `getPeriodEnd`(말일산입)와 같다.
+ */
+export function inclusiveEndToExclusive(endInclusive: Date): Date {
+  return addDays(endInclusive, 1);
+}
+
+/**
  * 소유기간 시작일 = 취득일 다음날 (초일불산입 원칙).
  */
 export function getOwnershipStart(acquisitionDate: Date): Date {

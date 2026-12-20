@@ -72,7 +72,7 @@ describe("부득이한 사유 임대 — 임대 기간 입력 (켰을 때만 노
     expect(container.querySelector('[data-field="nblFarmlandSickRentalPeriods"]')).not.toBeNull();
     expect(container.querySelector('[data-field="nblFarmlandSickRentalPeriods.0.startDate"]')).not.toBeNull();
     expect(container.querySelector('[data-field="nblFarmlandSickRentalPeriods.0.endDate"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="nbl-farmland-sick-rental-0-summary"]')?.textContent).toContain("2017-01-01 ~ 2019-01-01 (종료일 당일은 빼고, 종료일이 양도일이면 양도일까지 셉니다)");
+    expect(container.querySelector('[data-testid="nbl-farmland-sick-rental-0-summary"]')?.textContent).toContain("2017-01-01 ~ 2019-01-01 (종료일 당일까지 셉니다)");
     expect(container.textContent).not.toContain("사용 형태");
     expect(container.textContent).toContain("사유 발생일"); // 행의 시작일 = 사유 발생일(사용자 입력 · 2026-12-14 확정)
     expect(container.textContent).not.toContain("임대를 시작한 날");
