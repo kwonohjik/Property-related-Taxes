@@ -54,6 +54,7 @@ import { computeEstimatedDeduction } from "@/lib/tax-engine/tax-utils";
 import { estimatedDeductionRate } from "@/lib/tax-engine/legal-codes/transfer-nbl";
 import { previewCommercialBuildingEstimated } from "@/lib/calc/transfer-estimated-preview";
 import { previewGeneralBuildingEstimated } from "@/lib/calc/transfer-estimated-preview";
+import { previewConversionDenominator } from "@/lib/calc/transfer-estimated-preview";
 import { primaryReductionsWithRows } from "@/lib/calc/house-count-exclusion-rows";
 import { depreciationSupport } from "@/lib/calc/depreciation-scope";
 import { summarizeSplitGain } from "@/lib/tax-engine/transfer-tax-split-display";
@@ -545,10 +546,13 @@ export function computeTransferPerAssetSummary(
         // ⑥ §164⑧ 동일조정기간 환산 — 사이드바 추정도 엔진과 **같은 leaf**를 쓴다.
         //    안 쓰면 취득·양도 기준시가가 같은 구간에서 사이드바만 「양도차익 0」을 보여준다.
         const stdTransfer = previewStdPriceAtTransfer(a, formData.transferDate);
+        // ⑥ §164⑨ 수용·공매 특례 — 엔진은 §164⑧ 값에서 한 번 더 분모를 낮춘다(같은 leaf · `previewConversionDenominator`).
+        //    종전엔 이 단계가 없어 공주 협의매도 사례에서 150,000,000(엔진 210,000,000)을 보였다.
+        const denominator = stdTransfer > 0 ? previewConversionDenominator(a, formData.transferDate, stdTransfer) : 0;
         const sale = rpSale ?? parseRaw(a.actualSalePrice);
         acqPrice =
-          stdAcq > 0 && stdTransfer > 0 && sale > 0
-            ? calculateEstimatedAcquisitionPrice(sale, stdAcq, stdTransfer)
+          stdAcq > 0 && denominator > 0 && sale > 0
+            ? calculateEstimatedAcquisitionPrice(sale, stdAcq, denominator)
             : 0;
       }
       if (acqPrice === 0 && !result && a.useEstimatedAcquisition) acqPending = true;

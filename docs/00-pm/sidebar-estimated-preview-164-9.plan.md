@@ -1,7 +1,7 @@
 # 사이드바 환산취득가 미리보기 — §164⑨ 양도당시 기준시가 특례 누락 수정 계획서
 
 - 작성: 2026-12-21
-- 상태: 계획(Do 전)
+- 상태: ✅ 구현 완료(2026-12-21) — 결과는 §8
 - 범위: 양도세 입력 화면 좌측 요약(사이드바)의 **계산 전** 취득가액·필요경비 미리보기. 세액(엔진·API)은 바꾸지 않는다.
 
 ## 1. 증상
@@ -99,11 +99,22 @@ route의 `estimatedPayloadOf` 수용 주입(transferCause·expropriationNoticeDa
 
 ## 6. 확인 필요 (V)
 
-- **V-1** 일반건물 수용(C-6) 사이드바 값 — 코드로만 확인. anchor로 실측 후 D-3 착수.
-- **V-2** 함께 양도 컴패니언 `adjustedAcq`(`bundled-apportionment.ts:237`) — 엔진이 환산을 다시 하므로 세액 무영향으로 보인다. `acquisitionPrice`를 읽는 엔진 지점이 18곳이라 환산 모드에서 그 값을 읽는 곳이 없는지 확인한다. 있으면 별건으로 보고.
+- **V-1** ✅ 일반건물 수용(C-6) — anchor로 실측: 수정 전 계산 전 ≠ 계산 후(FAIL), 수정 후 같음.
+- **V-2** ✅ 함께 양도 컴패니언 `adjustedAcq` — route 실측(주 자산 일반 + 컴패니언 수용 토지): 컴패니언 양도차익 485,500,000(= 7억 − 210,000,000 − 4,500,000), `expropriationValuationDetail.chosenPerSqm` 1,000,000 → 엔진이 §164⑨로 다시 환산한다. 세액 영향 없음. (계산 전 함께 양도 사이드바는 종전대로 「계산 후 표시」.) 신축주택 감면(§99 계열) 가액 요건이 `acquisitionPrice`를 읽는 경로는 따로 보지 않았다 — 확인 필요.
 - **V-3** 일반건물 프리뷰 payload에 `ownershipRatio`도 없다(route는 주입). 지분 일반건물 환산 사이드바가 엔진과 같은지 별건으로 확인 — 이번 범위 밖.
 
 ## 7. 범위 밖
 
 - `computeTransferSummary` 같은 식(화면 소비처 없음).
 - 결과 화면·신고서·PDF(엔진 값 사용 — 정상).
+
+## 8. 구현 결과 (2026-12-21)
+
+- `lib/calc/transfer-estimated-preview.ts` — `previewConversionDenominator()`(엔진 leaf `resolveConversionDenominatorAtTransfer` + ④ `buildExpropriationInput`) 신설, 상가·일반건물 프리뷰 입력에 §164⑨1호 필드(`expropriationValuationFields` — ④에서 고름) 추가.
+- `lib/stores/transfer-per-asset-summary.ts` — 단건 환산 프리뷰 분모를 §164⑧ 값 → `previewConversionDenominator()`로.
+- anchor `__tests__/calc/sidebar-estimated-preview-164-9.anchor.test.ts` 8건 — 폼 → ④ → route → 엔진 실계산과 「계산 전 = 계산 후」 대조.
+  - 수정 전: C-1~C-4 FAIL(150,000,000 ≠ 210,000,000) · C-5·C-6은 수용 필드 주입을 빼면 FAIL(뮤테이션 확인).
+  - 대조군 2건(일반 양도 150,000,000 · 2009.2.4. 전 양도) 수정 전후 PASS.
+- 회귀: `npx tsc --noEmit` 0건 · `npx vitest run __tests__/calc/ __tests__/stores/ __tests__/api/` 1,941 파일 통과.
+- 브라우저(워크트리 dev 서버, Playwright): 공주 문제 입력 중 보상 기초 칸 입력 전 150,000,000 → 입력 후 **210,000,000**.
+- 하지 않은 것: §164⑧ 동일조정기간 + §164⑨ 동시 발동 케이스 anchor(검증 계획 4번) — 순서는 코드로만 확인(§164⑧ 값을 §164⑨ 입력으로 넘김).
