@@ -1,0 +1,164 @@
+# 1990.8.30. 전 취득 토지 — 토지등급 자동 조회
+
+> **상태**: 📋 계획 v0.2 (2026-12-20) — 엔진·UI 시니어 병렬 검토 반영(§10) · 사용자 결정 Q-1~Q-3 대기 · 확인 필요 V-1~V-7
+> **세목**: 양도소득세(상속·증여 화면의 부담부증여 양도분 포함) — 「소득세법 시행령」 §164④ · 「소득세법 시행규칙」 §80⑥⑦ · 「소득세법」 부칙(법률 제4803호) §8
+> **계기**: 문제 풀이(서귀포시 호근동 628-2)에서 등급을 임의로 가정했다가 지적받음. VWorld 조회값(130·130·135)이 토지대장과 일치했고 교재(103·103·108)가 틀렸다(2026-12-20 사용자가 토지대장으로 확인).
+
+---
+
+## 1. 한 줄 요약
+
+「1990.8.30. 이전 취득 토지 기준시가 환산」 카드에 **「토지등급 조회」 버튼**을 단다. VWorld 토지등급 이력을 받아 **세 칸(1990.8.30. 현재 · 직전 · 취득시 유효 등급)을 법령 규칙대로 골라 채우고**, 근거가 된 이력 표를 카드 안에 보여 준다. 엔진·저장 필드는 바꾸지 않는다.
+
+## 2. 현행 (실측)
+
+| 항목 | 현행 | 근거 |
+|---|---|---|
+| 등급 입력 | 세 칸 직접 입력 · 「등급번호(1~365)」/「등급가액 직접 입력」 모드 | `components/calc/inputs/Pre1990LandValuationInput.tsx:237-279` |
+| 1990년 공시지가 | 「공시가격 조회」 버튼 있음(`/api/address/standard-price?year=1990`) | 같은 파일 `:137-181` |
+| 등급 자동 조회 | **없음** | — |
+| 사용처 | 14곳 — 모두 `jibun`·`acquisitionDate`를 이미 넘긴다 | `grep -rn '<Pre1990LandValuationInput' components` (§9 표) |
+| 취득시점 라벨 | 취득일 < 1985.1.1.이면 「의제취득일(1985.1.1.)」 | `lib/calc/transfer-163-9-base-date.ts:111-133` (`isDeemedAcquisitionApplied` · `sec164AcqTimePointLabel`) |
+| 등급가액표 | 1~365등급 정적 상수 | `lib/tax-engine/data/land-grade-values.ts` (`getGradeValue`) |
+
+## 3. 법령 — 세 칸이 가리키는 시점 (KoreanLaw MCP 2026-12-20 조회)
+
+| 칸 | 법문 | 고르는 규칙 |
+|---|---|---|
+| ① 1990.8.30. 현재 | 영 §164④ 「1990년 8월 30일 현재의 시가표준액」 | 변동일 ≤ 1990-08-30 인 마지막 이력. 단 1990-08-30자 행이 있으면 V-2 확정 전까지 자동으로 채우지 않는다 |
+| ② 직전 | 칙 §80⑦ 「1989년 12월 31일 현재의 시가표준액을 말한다. 다만, 1990년 1월 1일이후 1990년 8월 29일이전에 시가표준액이 수시조정된 경우에는 당해최종 수시조정일의 전일의 시가표준액」 | [1990-01-01, 1990-08-29]에 변동이 있으면 **그 마지막 변동일 전날** 유효 등급, 없으면 1989-12-31 유효 등급 |
+| ③ 취득시 유효 | 영 §164④ 「취득당시의 시가표준액」 + 부칙§8(1984.12.31. 이전 취득 → 1985.1.1. 취득 의제) | 기준일 = max(취득일, 1985-01-01). 변동일 ≤ 기준일 인 마지막 이력. 기준일자 행이 있으면 V-1 확정 전까지 자동으로 채우지 않는다 |
+
+- 영 §164④ 후단: 「산식중 시가표준액은 법률 제4995호로 개정되기 전의 「지방세법」상 시가표준액」 — 토지대장 등급이 그것이다.
+- ②의 단서에서 1990-01-01 정기조정을 「수시조정」에 넣든 빼든 결과가 같다(전일 = 1989-12-31). 그래서 범위를 1990-01-01부터 잡는다.
+- 상한(칙 §80⑥ 분모 ≤ 현재 · 100% 초과분 없음)은 엔진 `calculatePre1990LandValuation`이 이미 처리한다 — 이 작업 범위 밖.
+
+## 4. VWorld `ned/data/ladgrdList` 실측 (2026-12-20)
+
+요청: `https://api.vworld.kr/ned/data/ladgrdList?key=…&pnu={19자리}&format=json&numOfRows=100&pageNo=1&domain=…` (국가중점데이터 「토지등급목록조회」, apiNum 127)
+
+| 필지 | 결과 | 확인된 성질 |
+|---|---|---|
+| 서귀포 호근동 628-2 `5013010400106280002` | 9건: 1981-09-01 48 · 1984-07-01 112 · 1985-07-01 130 · **1990-01-01 135** · 1991… | 토지대장 등본과 **전부 일치**(사용자 확인). 1997년 분할 필지인데 1981년부터 이력이 있다 |
+| 인천 제물포구 내동 6-20 현행 `2812514000100060020` | 26건 = 13건 × **2번씩 중복**(한쪽은 `liCodeNm` 빈 값) · **날짜순 아님** | 중복 제거·정렬 필요 |
+| 같은 필지 옛 PNU `2811013300100060020` | `{"response":{"totalCount":"0"}}` | 공시가격과 반대로 **현행 PNU로만 나온다** — 옛 PNU 대체 조회 불필요(이 지역 한정, V-4) |
+| 강남구 역삼동 737 `1168010100107370000` | 11건: 1989-01-01 230 · **1989-08-01 240** · 1990-01-01 251 | 1989년 중 수시조정 사례(②=240) |
+| 잘못된 키 | `{"ladgrdVOList":{"error":"INVALID_KEY","message":"등록되지 않은 인증키입니다."}}` | 공시가격 API(`resultCode`)와 **오류 필드가 다르다** |
+
+- 행 필드: `ladGradChangeDe`(YYYY-MM-DD) · `ladGrad`(문자열 숫자) · `ladGradSeCode`/`Nm`(본 3건 모두 `1` 「토지등급」) · `regstrSeCodeNm`(토지대장) · `pnu` · `liCodeNm`.
+- **1984.7.1. 전 행은 구등급**(48·70·82 등 — 다른 등급표). ③ 기준일은 의제로 항상 1985.1.1. 이후라 쓰이지 않지만, 1984.7.1. 신등급이 없는 필지는 집행기준 99-164-8 환산이 필요하다 → 자동으로 채우지 않는다(§5.3).
+
+## 5. 설계
+
+### 5.1 순수 함수 — `lib/address/pre1990-land-grade-pick.ts` (신규)
+
+```ts
+export interface LandGradeRecord { changeDate: string; grade: number } // YYYY-MM-DD
+export type PickedGrade =
+  | { ok: true; grade: number; from: LandGradeRecord }
+  | { ok: false; reason: "no_record" | "old_grade_only" | "out_of_range" | "ambiguous_same_day" };
+export function pickPre1990Grades(history: LandGradeRecord[], acquisitionDate: string): {
+  current: PickedGrade; prev: PickedGrade; atAcq: PickedGrade; baseDate: string /* ③ 기준일 */;
+};
+```
+- 입력은 정렬·중복 제거된 이력이라고 가정하지 않는다 — 함수 안에서 (날짜, 등급) 기준 중복 제거 후 정렬.
+- ③ 기준일은 `DEEMED_ACQUISITION_DATE`(`transfer-163-9-base-date.ts:54`)를 그대로 쓴다 — 라벨과 같은 단일 소스.
+- 날짜 연산(「전날」)은 `lib/tax-engine/utc-date` 사용(`new Date(x)` 직접 금지).
+- 고른 행이 1984-07-01 전이면 `old_grade_only`, 1~365 밖이면 `out_of_range`, 이력이 없으면 `no_record`.
+- 변동일 = 기준일인 행이 있으면 `ambiguous_same_day`(V-1·V-2 확정 전까지 채우지 않음).
+
+### 5.2 API — `app/api/address/land-grade/route.ts` (신규)
+
+`GET /api/address/land-grade?pnu=…` 또는 `?jibun=…`
+- PNU 구성은 `standard-price`와 같은 `getLegalDongCode`·`buildPnu` 재사용.
+- `ladgrdList` 전 페이지 수집 → `ladGradSeCode === "1"`만 → 중복 제거·정렬.
+- 응답: `{ pnu, history: LandGradeRecord[], otherKinds: string[] }` (`otherKinds`=코드 1 외 구분명 — V-3 확인용으로 화면에 표시만).
+- 오류: 키 없음 500 `VWORLD_API_KEY_MISSING` · pnu·jibun 둘 다 없음 400 `MISSING_PNU` · 법정동코드 실패 404 `DONG_CODE_NOT_FOUND` · PNU 구성 실패 422 `PNU_BUILD_FAILED` · `ladgrdVOList.error` 있음 502 `VWORLD_API_ERROR`(원문 메시지 — 공시가격 API의 `resultCode`와 필드가 달라 파서를 따로 둔다) · HTTP/네트워크 실패 **또는 페이지 수집 중단** 502 `NED_FETCH_FAILED`(부분 이력을 정상으로 돌려주지 않는다) · 0건 404 `GRADE_NOT_FOUND`. (형제 `standard-price/route.ts`의 코드명·상태와 맞춘다.)
+- 요청 헤더·파라미터는 형제와 같이 `Referer: VWORLD_DOMAIN` · `domain=VWORLD_DOMAIN_HOST`. 키는 `.trim()`(앞 공백 사고 — 메모리 `feedback_vworld_key_env_leading_space_not_expired`).
+- 레이트 리밋: `app/api/address/*` 어디에도 없다(grep 0건) — 형제와 같이 두지 않는다.
+- 고르기(5.1)는 **클라이언트**에서 한다 — 취득일은 화면마다 다르고(§9), 같은 이력으로 여러 카드가 계산할 수 있다.
+
+### 5.3 화면 — `components/calc/inputs/Pre1990LandGradeLookup.tsx` (신규, 카드 안 하위 컴포넌트)
+
+위치: 「토지등급 입력 방식」 라디오 **바로 위**(조회가 모드를 「등급번호」로 바꾸므로 영향 필드 직전 — CLAUDE.md UI 규칙).
+
+0. **조회 기준일 = 그 카드의 게이트·라벨이 쓰는 날짜**여야 한다(§9). 날짜가 비었거나 1990-08-30 이후면 버튼 비활성.
+1. 「토지등급 조회」 버튼 — 형제 「공시가격 조회」(`Pre1990LandValuationInput.tsx:213`)와 같은 native `<button>` 클래스(모달 런처가 아니므로 `modalLauncher` 아님). **지번 또는 취득일이 비면 비활성**(여러 사용처가 빈 취득일을 `|| undefined`로 넘긴다).
+2. 성공 시 patch에 **세 칸 + 모드를 항상 함께** 담아 `onChange` 한 번으로 넣는다: `ok`인 칸은 조회 등급, `ok:false` 칸은 **`""`로 비운다**, 모드는 `"number"`. 비우지 않으면 「등급가액 직접 입력」 모드에서 넣은 값(예: 89300)이 번호 모드에서 등급번호로 다시 읽힌다 — 범위 안 값이면 조용히 틀린 등급이 된다(UI 검토 지적). 새 effect·store 미러링은 만들지 않는다. 기존 자동 환산 effect(`:102-135`)는 한 번의 갱신에 한 번 돈다.
+3. 응답이 늦게 오는 동안 지번·취득일이 바뀌면 그 응답은 버린다(요청 id 가드). 채운 뒤 취득일이 바뀌면 「취득일이 바뀌었습니다 — 다시 조회하세요」를 띄운다(채운 시점 취득일을 컴포넌트 state로 기억).
+4. `ok:false` 칸 사유 문구:
+   - `no_record`·`old_grade_only` → 기존 「취득당시 토지등급이 없거나 신등급이 설정되지 않은 경우」 안내 카드를 펼치라는 문구.
+   - `ambiguous_same_day` → 「변동일이 기준일과 같아 자동으로 고르지 않았습니다 — 토지대장 확인 후 입력」.
+   - 공통 고지(조회 성공 시 항상): 「취득 뒤 합병된 필지면 이 이력이 취득 당시 필지의 것이 아닐 수 있습니다」(V-5).
+5. 이력 표(변동일·등급·등급가액)를 `CollapsibleHintCard`로 보여 주고, 세 칸에 쓰인 행에 「현재」「직전」「취득시」 표시. 문구: 「VWorld 토지대장 등급 이력 — 토지대장 등본과 대조하세요」.
+6. 표 글자는 `text-xs`/`text-caption`, 금액 열은 `text-right font-mono tabular-nums`(`amount-column-align`) — 임의 px 금지.
+7. Q-1(덮어쓰기)로 바뀌거나 비워진 칸은 「이전 값 → 새 값」으로 알린다.
+
+### 5.4 바꾸지 않는 것
+
+- 엔진(`pre-1990-land-valuation.ts` — 날짜는 CAP-2·경고에만 씀, `:34-48·268-270`)·store 필드(`pre1990Grade_*`·`pre1990GradeMode`)·API 변환·validate — 칸에 들어가는 값의 종류가 같다. **14개 동기화 지점 변경 없음**(⑫⑬⑭ 포함, P3에서 grep으로 재확인).
+- 「공시가격 조회」 버튼 동작(Q-2 결정에 따라 달라질 수 있음).
+
+## 6. 단계
+
+| 단계 | 내용 | 검증 |
+|---|---|---|
+| P1 | 5.1 순수 함수 + 단위 테스트 | 고정 자료(§4 실측 3필지 원문 JSON) — 628-2 취득 1988-12-03 → ①135·②130·③130 · 취득 1980 → ③=112(기준일 1985.1.1. 유효 = 1984-07-01 변동분) · 역삼동 → ②=240·①=251 · 1990.3.1. 수시조정 가상 사례 → ②=1990-02-28 유효 등급 · 1984.7.1. 전 행만 → `old_grade_only` · 중복 26건 → 13건 |
+| P2 | 5.2 라우트 + 라우트 테스트(fetch 모킹) | 정상·중복·0건·`INVALID_KEY`·HTTP 실패·2쪽째 수집 실패 6종 + `__tests__/api/address-vworld-error-surfacing.anchor.test.ts`에 `ladgrdVOList.error` 케이스 |
+| P3 | 5.3 화면 + 컴포넌트 테스트(jsdom: 「등급가액 직접 입력」 모드 값이 있을 때 조회 → `ok:false` 칸 비워짐 · 조회 후 취득일 변경 → 다시 조회 안내 · 상속(상속개시일) 맥락 1건 · 상속 화면 부담부증여(`BurdenedGiftTransferSection` — `set`이 patch를 펼침) 1건 · 「공시가격 조회」 버튼과 이름 충돌 없음) + E2E 1건(`page.route("**/api/address/land-grade**")` 모킹 — §4 실측 원문 fixture, `e2e/CLAUDE.md` 외부 API 실호출 금지) + 기존 `e2e/pre1990-land-card-dark-contrast.spec.ts`에 새 표 포함 | E2E: 호근동 628-2 조건 → 조회 → 세 칸 135·130·130 → 취득시 기준시가 **114,710,820원**(47,460원/㎡ × 2,417㎡ — 2026-12-20 앱 결과 화면 실측) · 브라우저 수동 확인 |
+
+- 각 단계 1 PR, `scripts/ship.sh`로 CI 통과 후 머지.
+- P3 체크리스트: 화면 문구에 칙 §80⑦을 새로 인용하면 `lib/tax-engine/legal-codes/transfer.ts` 상수 + `lib/legal-verification/manifest/additions-transfer.ts` 등록 + `npm run verify:legal`.
+- anchor: 628-2 문제 풀이 결과(총 납부세액 25,335,235원 — 2026-12-20 앱 실측)를 E2E 끝에서 대조.
+
+## 7. 사용자 결정 (Q)
+
+| # | 질문 | 추천 |
+|---|---|---|
+| Q-1 | 이미 입력된 등급이 있을 때 조회하면 덮어쓰나? | **덮어쓴다** — 버튼을 누른 것이 의사 표시. 덮어쓴 칸은 「이전 값 N → 조회 값 M」으로 알린다 |
+| Q-2 | 「공시가격 조회」와 버튼을 합치나? | **따로 둔다** — 실패 사유가 다르고(공시지가는 1990년분 없는 필지가 있다), 한쪽 실패가 다른 쪽을 막지 않게 |
+| Q-3 | 이력 표를 기본으로 펼치나? | **접어 둔다** — 칸 옆 사유 문구가 있으면 표는 대조용 |
+
+## 8. 확인 필요 (V)
+
+| # | 내용 | 확인 방법 |
+|---|---|---|
+| V-1 | 등급 변동일 = 취득 기준일이면 「취득당시」 등급은 새 등급인가 옛 등급인가 | 집행기준·해석례(KoreanLaw MCP) — 확정 전엔 `ambiguous_same_day`로 채우지 않음 |
+| V-2 | 1990-08-30자 변동 행이 있으면 ①에 넣나 | 같음 |
+| V-3 | `ladGradSeCode` 1 외 값(예: 기준수확량등급)이 있는 필지가 있나, 있으면 무엇을 써야 하나 | 농지·임야 필지 몇 건 실측 |
+| V-4 | 제물포구 외 개편 지역(전북특별자치도·광주 통합 등)도 현행 PNU로만 나오나 | 지역별 1필지씩 실측 — 0건이면 `legacyPnuCandidates` 재시도를 추가 |
+| V-5 | 1990.8.30. 뒤 **합병**된 필지의 이력 | 실측(분할은 628-2로 확인됨) |
+| V-7 | 1984-07-01 이후 행은 모두 신등급인가 — 구등급(48·70·82)도 1~365 안이라 날짜가 유일한 방어선. 근거는 628-2·내동·역삼동 3필지 실측뿐 | 지역별 추가 실측 · 집행기준 99-164-8 문언 |
+| V-8 | §9 하단 4곳의 날짜 prop이 게이트와 같은가 | P3 착수 전 코드·화면 실측 |
+| V-6 | 지방세법 시행규칙 별표 등급가액표(`land-grade-values.ts`)가 365등급 전부 원문과 맞는가 — 103·108은 PDF로 검증됨, 130·135는 앱 결과로만 사용 | 원문 별표 대조 |
+
+## 9. 사용처 (14곳 — 모두 `jibun`·`acquisitionDate` prop 전달 중)
+
+`acquisitionDate` prop에 들어가는 값은 곳마다 다르다 — 상속개시일(`CommercialInheritanceStdPriceSection`·`HouseValuationSection`), 재개발 인가 전 취득일(`redevPreApprovalAcquisitionDate`), 일반건물 토지 취득일(`gbLandAcquisitionDate`), 토지 취득일(`landAcquisitionDate`), 부담부증여 취득일(`bgt.acquisitionDate`) 등. ③ 기준일은 이 prop에 부칙§8 의제만 적용한다 — 기존 라벨(`sec164AcqTimePointLabel`)과 같은 값이다. onChange는 11곳이 patch 직통, BG는 `{...bgt, ...patch}`로 펼친다(UI 검토 2026-12-20). BG 입력 타입에 `pre1990GradeMode`가 선언돼 있는지는 확인 필요(읽는 코드만 확인됨) — P3에서 tsc로 확인.
+
+`RedevLandSec164Input` · `CommercialInheritanceStdPriceSection` · `GeneralBuildingAcquisitionCards` · `LandSec164Card` · `BgSec163_9ProvisoSection` · `CompanionAcqStdPriceSection` · `CommercialBuildingBlock` · `PreHousingDisclosureSection` · `GiftLandStdPriceSection` · `inheritance/HouseValuationSection` · `inheritance/PreDeemedInputs` · `inheritance/PostDeemedInputs` · `mixed-use/MixedUsePreHousingDisclosureSection` · `inheritance/estate-card/variants/BurdenedGiftTransferSection`
+
+하위 컴포넌트를 카드 안에 넣으므로 12곳은 고치지 않는다. **2곳은 고친다(P3)**:
+
+| 파일 | 게이트·라벨이 쓰는 날짜 | 카드에 넘기는 날짜(현행) | 조치 |
+|---|---|---|---|
+| `inheritance/PreDeemedInputs.tsx` | `inheritanceStartDate \|\| acquisitionDate` (`:61`) | `asset.acquisitionDate` (`:141`) | `deriveSec163_9BaseDate(asset)` 전달 |
+| `inheritance/PostDeemedInputs.tsx` | 같음 (`:76`) | `asset.acquisitionDate` (`:432`) | 같음 |
+
+두 값이 다르면 지금도 카드 라벨(「취득시」/「의제취득일」)이 다른 날짜로 판단된다 — 조회는 그 날짜로 ③을 고르게 되므로 함께 바로잡는다. 증여는 `deriveSec163_9BaseDate`가 `acquisitionDate`만 보므로 그대로다.
+
+`LandSec164Card`(raw `landAcquisitionDate`) vs `GeneralBuildingAcquisitionCards`(`gbLandAcquisitionDate` — land||acquisitionDate), `BgSec163_9ProvisoSection`·`CommercialBuildingBlock`(`asset.acquisitionDate`)이 토지·건물 취득일이 다른 자산에서 어긋나는지는 확인 필요(V-8) — P3 착수 전 실측.
+
+## 10. 검토 반영 (2026-12-20 — 엔진·UI 시니어 병렬 검토)
+
+| 지적 | 반영 |
+|---|---|
+| UI·엔진 공통: 모드를 「등급번호」로 바꿀 때 「등급가액 직접 입력」 값이 남으면 등급번호로 잘못 읽힘 | §5.3-2 — 세 칸을 항상 patch에 담고 `ok:false` 칸은 `""` |
+| 엔진 F-1: Pre/PostDeemedInputs가 게이트와 다른 날짜를 카드에 넘김(코드 확인함) | §9 — 2곳 수정, 나머지 4곳 V-8 |
+| 엔진 F-3: §3 ①이 당일 포함(≤)인데 V-2를 미결로 둬 모순 | §3 — 당일자 행이 있으면 자동으로 안 채움으로 통일. 법문 「현재」·집행기준 99-164-8 「취득일(85.1.1.) 현재」는 당일 포함으로 읽히나 해석례 확인 전까지 차단 유지 |
+| 엔진 F-4: 구등급 판정이 날짜뿐 · 합병 필지 | V-7 추가 · §5.3 합병 고지 |
+| 엔진 기타: 화면에 칙 §80⑦을 인용하면 법령 상수·`additions-transfer.ts` 등록 필요(`legal-codes/transfer.ts`에는 ⑥만) | P3 체크리스트 |
+| 엔진 기타: 부칙(법률 제4803호) §8 원문은 MCP로 못 찾음 | 확인 필요 유지 — 저장소는 조심2010서1195 인용(`transfer-163-9-base-date.ts:94-96`)에 기댐 |
+| UI: 지번 외 취득일 빈 값도 비활성 · 요청 id 가드 · 취득일 변경 후 재조회 안내 | §5.3-0·1·3 |
+| UI: 라우트 오류 코드 누락(400·404·422) · Referer/domain · 키 trim · 부분 수집 502 · 레이트 리밋 없음 명시 | §5.2 |
+| UI: 테스트 누락(직접 입력 모드 후 조회 · BG·상속 맥락 · 버튼 이름 충돌 · 다크 대비 E2E · 오류 표면화 anchor) | §6 P2·P3 |
