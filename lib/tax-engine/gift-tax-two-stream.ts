@@ -189,7 +189,7 @@ export function calcGiftTaxTwoStream(
   // ─────────────────────────────────────────────
   // STEP 1 (특례 스트림): 특례 세액 계산
   //   과거 특례분 합산(창업 §30의5①후단·가업 부표 2 ⑦) + 5억/10억 공제 + 10%/20% + 기납부 차감(상증법 §58)
-  //   §69 배제 (§30의5⑪·§30의6⑤)
+  //   §69 배제 (§30의5⑪(2022.12.31.까지 ⑩)·가업승계는 §30의6 준용 — 항 번호: special-treatment-citation.ts)
   // ─────────────────────────────────────────────
   const callSpecialStream = (appraisalFee?: AppraisalFeeResult, disasterLoss?: number) =>
     calcSpecialTreatmentStream(

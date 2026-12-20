@@ -60,7 +60,7 @@ function specialStreamTax(t: PriorGift, priors: PriorGift[]): number {
     t.giftAmount ?? 0,
     priors,
     {
-      isFiledOnTime: false, // 특례 스트림은 읽지 않는다(§69는 §30의5⑪로 배제)
+      isFiledOnTime: false, // 특례 스트림은 읽지 않는다(§69는 §30의5⑪(2022.12.31.까지 ⑩)로 배제)
       specialTreatment: t.specialTreatmentType,
       startupNewHiresAtLeast10: true,
       familyBusinessYears: 30,
