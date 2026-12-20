@@ -21,6 +21,8 @@
 import { format, parseISO } from "@/lib/tax-engine/utc-date";
 import { bequestExemptedPayableTotal } from "@/lib/tax-engine/inheritance-corporate-exemption";
 import { netTaxAfterCulturalDeferral } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
+import { belowTaxBaseMinimumNote } from "@/lib/tax-engine/tax-base-minimum";
+import { INH } from "@/lib/tax-engine/legal-codes";
 import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { displayDueDate } from "@/lib/calc/inheritance-gift-filing-deadline";
 import type {
@@ -131,6 +133,15 @@ export function inheritanceForm9TotalPayable(result: InheritanceTaxResult): numb
   );
 }
 
+/**
+ * §25② 과세최저한 안내 — 과세표준이 최저한 미만이라 0으로 둔 경우만(엔진 echo `belowTaxBaseMinimum`).
+ * 별지9호 ㉑ 「신고서 항목 주석」·화면 과세 요약·PDF 계산 내역이 같은 문구를 쓰도록 단일 소스로 둔다.
+ */
+export function inheritanceTaxBaseMinimumNote(result: InheritanceTaxResult): string | undefined {
+  const b = result.belowTaxBaseMinimum;
+  return b ? `${INH.TAX_BASE_MINIMUM} 과세최저한 ${belowTaxBaseMinimumNote(b.rawTaxBase, b.minimum)}` : undefined;
+}
+
 export function buildFilingForm9Data(
   result: InheritanceTaxResult,
   heirs: Heir[],
@@ -219,7 +230,11 @@ export function buildFilingForm9Data(
     amtRow("⑱", b18, "left", { forceAmount: true }),
     amtRow("⑲", b19, "left", { forceAmount: true }),
     amtRow("⑳", b20, "left"),
-    amtRow("㉑", b21, "left", { forceAmount: true }),
+    // ㉑ — §25② 과세최저한 미만이면 0. 사유는 서식 밖 「신고서 항목 주석」(`note`)으로
+    {
+      ...amtRow("㉑", b21, "left", { forceAmount: true }),
+      ...(result.belowTaxBaseMinimum ? { note: inheritanceTaxBaseMinimumNote(result) } : {}),
+    },
     {
       number: "㉒",
       label: FF9_CALC_LABELS["㉒"],

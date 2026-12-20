@@ -17,6 +17,7 @@ import {
   calcInheritanceGiftTax,
   DEFAULT_INHERITANCE_GIFT_BRACKETS,
 } from "../inheritance-gift-common";
+import { taxBaseMinimumAt } from "../tax-base-minimum";
 import { resolveEstateItemValue } from "../valuation/resolve-estate-item-value";
 import type { AssetCategory } from "../types/inheritance-gift.types";
 import type { EstateItem, FamilyBusinessDeductionDetail } from "../types/inheritance-gift.types";
@@ -89,6 +90,10 @@ export function calcFamilyBusinessPostMgmt(
   //   base(상속개시 당시 과세표준, 공제 적용 후)에 산입액을 누적해 marginal-in-order로 증가분을 산정.
   //   율은 DB 미접근(standalone)이라 DEFAULT 상속세율 — 요약 경로(calcInheritanceGiftTax(taxBase))와 동일.
   const brackets = DEFAULT_INHERITANCE_GIFT_BRACKETS;
+  // §25② 과세최저한 — 과세표준이 최저한 미만이면 상속세를 부과하지 않는다. 재계산 전·후 양쪽 세액에 같은 규칙을 적용한다.
+  //   당초 과세표준(base)이 최저한 미만이면 당초 상속세는 0이므로 증가분 = 세액(base + 산입액) − 0.
+  const taxBaseMinimum = taxBaseMinimumAt(input.deathDate);
+  const taxAt = (base: number) => (base < taxBaseMinimum ? 0 : calcInheritanceGiftTax(base, brackets));
   let runningBase = input.baseTaxableAmount;
   let cumulativeAddback = 0;
 
@@ -138,9 +143,7 @@ export function calcFamilyBusinessPostMgmt(
     );
 
     // 추징세액 = 재계산 증가분 (base 누적 marginal). Σ증가분 = tax(base+Σ산입액) − tax(base).
-    const marginalTax =
-      calcInheritanceGiftTax(runningBase + addback, brackets) -
-      calcInheritanceGiftTax(runningBase, brackets);
+    const marginalTax = taxAt(runningBase + addback) - taxAt(runningBase);
     runningBase += addback;
     cumulativeAddback += addback;
 

@@ -321,8 +321,13 @@ export interface InheritanceTaxResult extends TaxResultMeta {
   taxableEstateValue: number;
   /** 공제 합계 (§24 한도 적용 후) */
   totalDeduction: number;
-  /** 과세표준 */
+  /** 과세표준 (§25② 과세최저한 미만이면 0) */
   taxBase: number;
+  /**
+   * §25② 과세최저한 echo — 과세가액 − 공제 − 감정평가수수료(rawTaxBase)가 0보다 크고 과세최저한(minimum) 미만이라
+   * taxBase를 0으로 둔 경우에만 있다. 결과 요약·별지9호 ㉑ 주석 표시와 사후관리 재계산 base(현행 유지)에 쓴다.
+   */
+  belowTaxBaseMinimum?: { rawTaxBase: number; minimum: number };
   /** 산출세액 (누진세율) */
   computedTax: number;
   /**

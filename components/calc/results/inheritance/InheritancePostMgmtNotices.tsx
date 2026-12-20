@@ -62,8 +62,9 @@ export function InheritancePostMgmtNotices({
             상속개시일부터 5년 이내 영농상속재산을 처분하거나 영농 종사를 중단하면
             공제받은 금액 100%가 추징되고 이자상당액이 가산됩니다. 조세포탈·회계부정 형 확정 시 5년 무관 추징.
           </p>
+          {/* baseTaxable = §25② 과세최저한 적용 전 과세표준(산입액을 더할 base) — 최저한은 calcFarmingPostMgmt가 전·후 세액에 적용한다 */}
           <a
-            href={`/calc/inheritance-postmgmt?originalDeduction=${result.deductionDetail.farmingDeduction}&baseTaxable=${result.taxBase}${deathDate ? `&deathDate=${deathDate}&filingDeadline=${calcInheritanceFilingDeadline(deathDate)}` : ""}`}
+            href={`/calc/inheritance-postmgmt?originalDeduction=${result.deductionDetail.farmingDeduction}&baseTaxable=${result.belowTaxBaseMinimum?.rawTaxBase ?? result.taxBase}${deathDate ? `&deathDate=${deathDate}&filingDeadline=${calcInheritanceFilingDeadline(deathDate)}` : ""}`}
             className="inline-block text-xs font-medium text-blue-700 dark:text-blue-300 underline hover:text-blue-900 dark:hover:text-blue-100"
           >
             → 사후관리 추징 시뮬레이터 진입

@@ -117,6 +117,7 @@ export interface FamilyBusinessPostMgmtInput {
   /**
    * 상속개시 당시 상속세 과세표준 (가업상속공제 적용 후, §18의2⑤ 재계산 base).
    * 추징세액 = calcInheritanceGiftTax(base+산입액) − calcInheritanceGiftTax(base). C-2.
+   * 양쪽 세액 모두 §25② 과세최저한(상속개시일 기준) 미만 과세표준이면 0.
    */
   baseTaxableAmount: number;
   /** 상속개시일(사망일) — §⑤ "상속개시일부터 5년 이내" 가드 기준 (ISO date) */
