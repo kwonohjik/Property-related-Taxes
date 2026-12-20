@@ -71,15 +71,20 @@ describe("pickPre1990Grades — 규칙 경계", () => {
     expect([grade(r.current), grade(r.prev)]).toEqual([120, 110]);
   });
 
-  it("🔴 1990-08-30자 변동 → ① 자동으로 안 채움(V-2) · ②는 영향 없음", () => {
+  it("🔴 1990-08-30자 변동 → ①은 그날 바뀐 등급 · ②는 8.29.까지만 보므로 영향 없음(V-2 · 재산01254-1176 · 칙 §80⑦)", () => {
     const r = pickPre1990Grades([...base, { changeDate: "1990-08-30", grade: 130 }], "1988-01-01");
-    expect(grade(r.current)).toBe("ambiguous_same_day");
-    expect(grade(r.prev)).toBe(110);
+    expect([grade(r.current), grade(r.prev)]).toEqual([130, 110]);
   });
 
-  it("🔴 취득일 당일 변동 → ③ 자동으로 안 채움(V-1)", () => {
+  it("🔴 취득일 당일 변동 → ③은 그날 바뀐 등급(V-1 · 적용시행일부터 적용)", () => {
     const r = pickPre1990Grades(base, "1989-01-01");
-    expect(grade(r.atAcq)).toBe("ambiguous_same_day");
+    expect(grade(r.atAcq)).toBe(110);
+    expect(grade(pickPre1990Grades(base, "1988-12-31").atAcq)).toBe(100);
+  });
+
+  it("🔴 의제취득일(1985-01-01) 당일 변동 → ③은 그날 바뀐 등급", () => {
+    const r = pickPre1990Grades([...base, { changeDate: "1985-01-01", grade: 105 }], "1980-05-01");
+    expect(grade(r.atAcq)).toBe(105);
   });
 
   it("🔴 1984.7.1. 전 구등급뿐 → old_grade_only (구등급 값도 1~365 안이라 날짜로만 거른다)", () => {

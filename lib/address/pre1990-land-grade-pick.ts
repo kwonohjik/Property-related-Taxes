@@ -7,10 +7,12 @@
  * - ② 직전: 1989.12.31. 현재 등급. 1990.1.1.~8.29.에 수시조정이 있었으면 그 최종 수시조정일 전일 등급
  *   (칙 §80⑦). 「D의 전일 등급」 = 변동일 < D 인 마지막 등급이므로 날짜 계산이 필요 없다.
  * - ③ 취득시: 기준일 = max(취득일, 1985-01-01)(부칙 법률 제4803호 §8 의제). 변동일 ≤ 기준일 인 마지막 등급.
+ * - ①·③ 기준일 **당일** 변동분은 새 등급을 쓴다(계획서 V-1·V-2) — 수정 등급은 「적용시행일부터」 적용하고
+ *   (국세청 재산01254-1176, 1988.4.25.), 「취득시기 현재의 토지대장에 등재된 토지등급」에 의한다(재일46014-2348, 1993.8.5.).
  *
  * 자동으로 채우지 않는 경우(`ok: false`):
- * - 기준일과 같은 날 변동 행이 있음(①·③ — 계획서 V-1·V-2 확정 전)
- * - 고른 행이 1984.7.1. 전 구등급(등급표가 다르다 — 집행기준 99-164-8 환산 필요)
+ * - 고른 행이 1984.7.1. 전 구등급(등급표가 다르다 — 「지방세법 시행규칙」 부칙 <제414호, 1984.5.12.> §2:
+ *   별표 1 토지등급표 개정규정은 1984.7.1.부터 시행 · 그 전 표는 평당 가격)
  * - 같은 날짜에 서로 다른 등급이 둘 이상(원자료 충돌)
  * - 1~365 밖 · 해당 시점 이전 이력 없음
  */
@@ -27,7 +29,6 @@ export type PickFailReason =
   | "no_record"
   | "old_grade_only"
   | "out_of_range"
-  | "ambiguous_same_day"
   | "conflicting_records";
 
 export type PickedGrade =
@@ -46,7 +47,7 @@ export interface Pre1990GradePick {
 
 /** 1990.8.30. 개별공시지가 최초 고시일 */
 export const FIRST_LAND_PRICE_DATE = "1990-08-30";
-/** 신등급 설정일 — 이 날 전 행은 구등급(집행기준 99-164-8) */
+/** 신등급표 시행일 — 이 날 전 행은 구등급(「지방세법 시행규칙」 부칙 <제414호> §2) */
 export const NEW_GRADE_START_DATE = "1984-07-01";
 const PREV_BASE_DATE = "1990-01-01";
 const PREV_ADJ_LAST_DATE = "1990-08-29";
@@ -79,13 +80,6 @@ function pickLast(history: LandGradeRecord[], match: (d: string) => boolean): Pi
   return { ok: true, grade: from.grade, from };
 }
 
-/** 기준일 당일 변동 행이 있으면 자동으로 채우지 않는다(계획서 V-1·V-2). */
-function pickOnOrBefore(history: LandGradeRecord[], baseDate: string): PickedGrade {
-  const sameDay = history.find((r) => r.changeDate === baseDate);
-  if (sameDay) return { ok: false, reason: "ambiguous_same_day", from: sameDay };
-  return pickLast(history, (d) => d <= baseDate);
-}
-
 export function pickPre1990Grades(records: LandGradeRecord[], acquisitionDate: string): Pre1990GradePick {
   const history = normalizeGradeHistory(records);
   const acqBaseDate = acquisitionDate < DEEMED_ACQUISITION_DATE ? DEEMED_ACQUISITION_DATE : acquisitionDate;
@@ -95,9 +89,9 @@ export function pickPre1990Grades(records: LandGradeRecord[], acquisitionDate: s
   const prevCutoff = adjInRange.length > 0 ? adjInRange[adjInRange.length - 1].changeDate : PREV_BASE_DATE;
 
   return {
-    current: pickOnOrBefore(history, FIRST_LAND_PRICE_DATE),
+    current: pickLast(history, (d) => d <= FIRST_LAND_PRICE_DATE),
     prev: pickLast(history, (d) => d < prevCutoff),
-    atAcq: pickOnOrBefore(history, acqBaseDate),
+    atAcq: pickLast(history, (d) => d <= acqBaseDate),
     acqBaseDate,
     history,
   };
