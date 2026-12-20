@@ -112,7 +112,8 @@ function isCountableSpecialRow(g: SpecialPriorRow): boolean {
  * 기납부 자동값(`specialPriorGiftTaxAt`)도 쓰므로 같은 수증자만 둔다).
  * 창업자금은 §30의5① 후단 「창업자금을 2회 이상 증여받거나 부모로부터 각각 증여받는 경우에는 각각의 증여세 과세가액을
  * 합산하여 적용한다」. 가업승계는 증여세 계산기 특례 스트림(gift-special-stream.ts)과 같이 합산한다 — §30의6⑤는
- * §30의5 ⑧~⑬만 준용해 ① 후단 준용 근거는 확인 필요.
+ * §30의5 ⑧~⑬만 준용해 ① 후단은 근거가 아니다. 실무 근거는 별지 제10호의2서식 부표 2 ⑦(「해당 증여일 전에 동일
+ * 과세특례를 적용받은 증여재산에 대한 과세가액」)·재산세과-2392 — 합산 근거 조문은 확인 필요.
  */
 export function earlierSameDoneeSpecialIndices(gifts: readonly SpecialPriorRow[], index: number): number[] {
   const t = gifts[index];

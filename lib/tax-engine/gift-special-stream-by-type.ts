@@ -151,7 +151,7 @@ const lossEcho = (disasterLoss: number) => (disasterLoss > 0 ? { disasterLoss } 
  * 합산: 신규 특례가액 + 과거 특례 prior 가액 (기간무관, §30의5①후단)
  * 한도·공제·세율: 증여일 구간(startupFundEraAt) — 한도 30억(2016~ 고용 10명 이상 50억)·2023~ 50억(100억), 공제 5억, 10%
  * §69 배제: 호출자(gift-tax.ts)가 처리
- * 기납부 차감: Σ priorSpecialTaxPaid
+ * 기납부 차감: Σ priorSpecialTaxPaid (상증법 §58 납부세액공제 — 별지 제10호의2서식 ㉙. ① 후단은 합산만 정한다)
  */
 export function calcStartupStream(
   specialItemsValue: number,
@@ -197,7 +197,7 @@ export function calcStartupStream(
   });
   if (priorSpecialValue > 0) {
     breakdown.push({
-      label: `창업자금 과거 특례 합산 (§30의5①후단, 기간무관, ${specialPriors.length}건)`,
+      label: `창업자금 과거 특례 합산 (${TAX_CREDIT.STARTUP_FUND}①후단, 기간무관, ${specialPriors.length}건)`,
       amount: priorSpecialValue,
       lawRef: TAX_CREDIT.STARTUP_FUND,
     });
@@ -251,16 +251,16 @@ export function calcStartupStream(
     lawRef: TAX_CREDIT.STARTUP_FUND,
   });
 
-  // §30의5①후단 기납부 특례세액 차감
+  // 기납부 특례세액 차감 — 상증법 §58 납부세액공제(§30의5⑬, 별지 제10호의2서식 ㉙). ① 후단은 합산만 정한다
   const priorSpecialTaxPaid = Math.max(
     0,
     specialPriors.reduce((s, p) => s + (p.priorSpecialTaxPaid ?? 0), 0),
   );
   if (priorSpecialTaxPaid > 0) {
     breakdown.push({
-      label: `과거 창업자금 특례세액 기납부 차감 (§30의5①후단)`,
+      label: `과거 창업자금 특례세액 기납부 차감 (${GIFT.PRIOR_TAX_CREDIT})`,
       amount: -priorSpecialTaxPaid,
-      lawRef: TAX_CREDIT.STARTUP_FUND,
+      lawRef: GIFT.PRIOR_TAX_CREDIT,
       note: `기납부 합계 ${priorSpecialTaxPaid.toLocaleString("ko-KR")}원`,
     });
   }
@@ -291,7 +291,10 @@ export function calcStartupStream(
 /**
  * 가업승계 특례 스트림 계산 (§30의6).
  *
- * 합산: 신규 특례가액 + 과거 특례 prior 가액 (기간무관, §30의6⑤→§30의5①후단 준용)
+ * 합산: 신규 특례가액 + 과거 특례 prior 가액 — 별지 제10호의2서식 부표 2 ⑦ 「해당 증여일 전에 동일 과세특례를 적용받은
+ *   증여재산에 대한 과세가액」(기간 제한 문언 없음)·재산세과-2392(2008.8.22.). §30의6의 준용 항(시행본에 따라 ③·④·⑤ —
+ *   §30의5 ⑦~⑫ 또는 ⑧~⑬)은 어느 시행본에도 ① 후단을 담지 않는다 — 합산 근거 조문·기간 제한 여부는 확인 필요.
+ * 기납부 차감: 상증법 §58 납부세액공제(별지 제10호의2서식 ㉙·사전-2024-법규재산-0526)
  * 한도·공제·세율: 증여일 구간(familyBusinessEraAt)
  *   2008~2014 한도 30억·공제 5억·단일 10% / 2015~2022 한도 100억·5억·과세표준 30억 초과분 20%
  *   2023 영위기간별 300/400/600억·10억·60억 초과분 20% / 2024~ 120억 초과분 20%
@@ -333,7 +336,7 @@ export function calcFamilyBusinessStream(
     );
   }
 
-  // §30의6⑤→§30의5①후단 준용: 기간무관 합산
+  // 과거 특례분 합산 — 별지 제10호의2서식 부표 2 ⑦(위 함수 주석). 기간 제한 없이 더한다
   const priorSpecialValue = specialPriors.reduce((s, p) => s + p.giftAmount, 0);
   const aggregatedValue = specialItemsValue + priorSpecialValue;
 
@@ -344,7 +347,7 @@ export function calcFamilyBusinessStream(
   });
   if (priorSpecialValue > 0) {
     breakdown.push({
-      label: `가업승계 과거 특례 합산 (§30의6⑤→§30의5①후단, 기간무관, ${specialPriors.length}건)`,
+      label: `가업승계 과거 특례 합산 (기 과세특례적용분, ${specialPriors.length}건)`,
       amount: priorSpecialValue,
       lawRef: TAX_CREDIT.FAMILY_BUSINESS,
     });
@@ -419,16 +422,16 @@ export function calcFamilyBusinessStream(
     );
   }
 
-  // §30의6⑤→§30의5①후단 준용: 기납부 특례세액 차감
+  // 기납부 특례세액 차감 — 상증법 §58 납부세액공제(§30의5⑬ — §30의6⑤ 준용)
   const priorSpecialTaxPaid = Math.max(
     0,
     specialPriors.reduce((s, p) => s + (p.priorSpecialTaxPaid ?? 0), 0),
   );
   if (priorSpecialTaxPaid > 0) {
     breakdown.push({
-      label: "과거 가업승계 특례세액 기납부 차감 (§30의6⑤)",
+      label: `과거 가업승계 특례세액 기납부 차감 (${GIFT.PRIOR_TAX_CREDIT})`,
       amount: -priorSpecialTaxPaid,
-      lawRef: TAX_CREDIT.FAMILY_BUSINESS,
+      lawRef: GIFT.PRIOR_TAX_CREDIT,
       note: `기납부 합계 ${priorSpecialTaxPaid.toLocaleString("ko-KR")}원`,
     });
   }
