@@ -66,8 +66,8 @@ describe("§164④ 토지등급 조회", () => {
   });
 
   it("🔴 「등급가액 직접 입력」 값이 있을 때 못 고른 칸은 비운다 — 번호 모드로 바뀌며 가액이 등급번호로 읽히지 않게", async () => {
-    // 1990-01-01 변동이 없는 이력 + 취득일 당일(1985-07-01) 변동 → ③ ambiguous_same_day
-    stubGrade({ history: [{ changeDate: "1984-07-01", grade: 112 }, { changeDate: "1985-07-01", grade: 130 }], otherKinds: [] });
+    // 취득일(1985-07-01) 전 이력이 없음 → ③ no_record
+    stubGrade({ history: [{ changeDate: "1986-01-01", grade: 130 }], otherKinds: [] });
     const { onChange } = renderCard(
       { pre1990GradeMode: "value", pre1990Grade_current: "300", pre1990Grade_prev: "300", pre1990Grade_atAcq: "300" },
       { acquisitionDate: "1985-07-01" },

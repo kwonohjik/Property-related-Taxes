@@ -38,7 +38,6 @@ const REASON_TEXT: Record<PickFailReason, string> = {
   no_record: "그 시점 이전 등급 이력이 없습니다 — 아래 「취득당시 토지등급이 없거나…」 안내대로 정해 입력하세요.",
   old_grade_only: "그 시점 등급이 1984.7.1. 전 구등급뿐입니다(등급표가 다름) — 아래 안내(집행기준 99-164-8)대로 환산해 입력하세요.",
   out_of_range: "등급이 1~365 범위 밖입니다 — 토지대장을 확인해 입력하세요.",
-  ambiguous_same_day: "기준일과 같은 날 등급이 바뀌어 자동으로 고르지 않았습니다 — 토지대장 확인 후 입력하세요.",
   conflicting_records: "같은 날짜에 등급이 둘 이상 있어 자동으로 고르지 않았습니다 — 토지대장 확인 후 입력하세요.",
 };
 
@@ -151,11 +150,13 @@ export function Pre1990LandGradeLookup({ form, onChange, jibun, acquisitionDate 
           </ul>
           {outcome.otherKinds.length > 0 && (
             <p className="text-caption text-muted-foreground">
-              ※ 「토지등급」 외 구분({outcome.otherKinds.join(", ")})도 있었지만 쓰지 않았습니다.
+              ※ 「토지등급」 외 구분({outcome.otherKinds.join(", ")})도 있었지만 쓰지 않았습니다 — 토지의 과세시가표준액은
+              토지등급가격으로 정했습니다.
             </p>
           )}
           <p className="text-caption text-muted-foreground">
-            ※ 취득 뒤 합병된 필지면 이 이력이 취득 당시 필지의 것이 아닐 수 있습니다. 토지대장 등본과 대조하세요.
+            ※ 취득 뒤 합병·분할된 필지면 이 이력이 취득 당시 필지의 것이 아닐 수 있습니다 — 합병된 필지는 남은 필지의 이력만
+            나오고, 1990년 뒤 분할된 필지는 분할 전 이력이 빠집니다. 취득 당시 지번(말소된 지번 포함)의 토지대장 등본과 대조하세요.
           </p>
           <CollapsibleHintCard tone="slate" summary={`토지대장 등급 이력 ${outcome.history.length}건 (VWorld)`}>
             <table className="w-full text-xs" data-testid="pre1990-grade-history">
