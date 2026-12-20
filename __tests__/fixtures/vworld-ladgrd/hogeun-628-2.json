@@ -1,0 +1,128 @@
+{
+    "ladgrdVOList": {
+        "ladgrdVOList": [
+            {
+                "mnnmSlno": "628-2",
+                "ladGradSeCodeNm": "토지등급",
+                "ladGradChangeDe": "1981-09-01",
+                "liCodeNm": "제주특별자치도 서귀포시 호근동",
+                "pnu": "5013010400106280002",
+                "ladGrad": "48",
+                "lastUpdtDt": "2026-12-06",
+                "liCode": "5013010400",
+                "regstrSeCodeNm": "토지대장",
+                "ladGradSeCode": "1",
+                "regstrSeCode": "1"
+            },
+            {
+                "mnnmSlno": "628-2",
+                "ladGradSeCodeNm": "토지등급",
+                "ladGradChangeDe": "1984-07-01",
+                "liCodeNm": "제주특별자치도 서귀포시 호근동",
+                "pnu": "5013010400106280002",
+                "ladGrad": "112",
+                "lastUpdtDt": "2026-12-06",
+                "liCode": "5013010400",
+                "regstrSeCodeNm": "토지대장",
+                "ladGradSeCode": "1",
+                "regstrSeCode": "1"
+            },
+            {
+                "mnnmSlno": "628-2",
+                "ladGradSeCodeNm": "토지등급",
+                "ladGradChangeDe": "1985-07-01",
+                "liCodeNm": "제주특별자치도 서귀포시 호근동",
+                "pnu": "5013010400106280002",
+                "ladGrad": "130",
+                "lastUpdtDt": "2026-12-06",
+                "liCode": "5013010400",
+                "regstrSeCodeNm": "토지대장",
+                "ladGradSeCode": "1",
+                "regstrSeCode": "1"
+            },
+            {
+                "mnnmSlno": "628-2",
+                "ladGradSeCodeNm": "토지등급",
+                "ladGradChangeDe": "1990-01-01",
+                "liCodeNm": "제주특별자치도 서귀포시 호근동",
+                "pnu": "5013010400106280002",
+                "ladGrad": "135",
+                "lastUpdtDt": "2026-12-06",
+                "liCode": "5013010400",
+                "regstrSeCodeNm": "토지대장",
+                "ladGradSeCode": "1",
+                "regstrSeCode": "1"
+            },
+            {
+                "mnnmSlno": "628-2",
+                "ladGradSeCodeNm": "토지등급",
+                "ladGradChangeDe": "1991-01-01",
+                "liCodeNm": "제주특별자치도 서귀포시 호근동",
+                "pnu": "5013010400106280002",
+                "ladGrad": "144",
+                "lastUpdtDt": "2026-12-06",
+                "liCode": "5013010400",
+                "regstrSeCodeNm": "토지대장",
+                "ladGradSeCode": "1",
+                "regstrSeCode": "1"
+            },
+            {
+                "mnnmSlno": "628-2",
+                "ladGradSeCodeNm": "토지등급",
+                "ladGradChangeDe": "1992-01-01",
+                "liCodeNm": "제주특별자치도 서귀포시 호근동",
+                "pnu": "5013010400106280002",
+                "ladGrad": "152",
+                "lastUpdtDt": "2026-12-06",
+                "liCode": "5013010400",
+                "regstrSeCodeNm": "토지대장",
+                "ladGradSeCode": "1",
+                "regstrSeCode": "1"
+            },
+            {
+                "mnnmSlno": "628-2",
+                "ladGradSeCodeNm": "토지등급",
+                "ladGradChangeDe": "1993-01-01",
+                "liCodeNm": "제주특별자치도 서귀포시 호근동",
+                "pnu": "5013010400106280002",
+                "ladGrad": "158",
+                "lastUpdtDt": "2026-12-06",
+                "liCode": "5013010400",
+                "regstrSeCodeNm": "토지대장",
+                "ladGradSeCode": "1",
+                "regstrSeCode": "1"
+            },
+            {
+                "mnnmSlno": "628-2",
+                "ladGradSeCodeNm": "토지등급",
+                "ladGradChangeDe": "1994-01-01",
+                "liCodeNm": "제주특별자치도 서귀포시 호근동",
+                "pnu": "5013010400106280002",
+                "ladGrad": "164",
+                "lastUpdtDt": "2026-12-06",
+                "liCode": "5013010400",
+                "regstrSeCodeNm": "토지대장",
+                "ladGradSeCode": "1",
+                "regstrSeCode": "1"
+            },
+            {
+                "mnnmSlno": "628-2",
+                "ladGradSeCodeNm": "토지등급",
+                "ladGradChangeDe": "1995-01-01",
+                "liCodeNm": "제주특별자치도 서귀포시 호근동",
+                "pnu": "5013010400106280002",
+                "ladGrad": "167",
+                "lastUpdtDt": "2026-12-06",
+                "liCode": "5013010400",
+                "regstrSeCodeNm": "토지대장",
+                "ladGradSeCode": "1",
+                "regstrSeCode": "1"
+            }
+        ],
+        "pageNo": "1",
+        "totalCount": "9",
+        "error": "",
+        "message": "",
+        "numOfRows": "100"
+    }
+}
