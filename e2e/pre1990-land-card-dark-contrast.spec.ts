@@ -59,6 +59,19 @@ for (const scheme of ["dark", "light"] as const) {
     await title.waitFor();
     await expect(page.getByText(/취득 당시 면적을 먼저 입력하면/)).toBeVisible();
 
+    // 「토지등급 조회」 결과(칸별 문구·이력 표)도 같은 카드 안 글자다 — 조회 뒤 표까지 펼쳐 함께 잰다
+    // (계획서 pre1990-land-grade-lookup.plan.md §6 P3). 1984.7.1. 전 행은 「구등급」 표시 경로도 그린다.
+    await page.route("**/api/address/land-grade**", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+        pnu: "1168010100100010001", otherKinds: [],
+        history: [{ changeDate: "1982-08-06", grade: 70 }, { changeDate: "1985-07-01", grade: 130 }, { changeDate: "1990-01-01", grade: 135 }],
+      }) }),
+    );
+    const lookup = page.getByTestId("pre1990-grade-lookup");
+    await lookup.getByRole("button", { name: "토지등급 조회" }).click();
+    await lookup.getByRole("button", { name: /토지대장 등급 이력/ }).click();
+    await expect(page.getByTestId("pre1990-grade-history")).toBeVisible();
+
     const rows = await title.evaluate((t) => {
       let card = t.parentElement!;
       while (!(card.className.includes("rounded-lg") && card.className.includes("border"))) card = card.parentElement!;

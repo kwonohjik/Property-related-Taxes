@@ -23,6 +23,7 @@ import { getGradeValue } from "@/lib/tax-engine/data/land-grade-values";
 import { calculatePre1990LandValuation } from "@/lib/tax-engine/pre-1990-land-valuation";
 import { isDeemedAcquisitionApplied } from "@/lib/calc/transfer-163-9-base-date";
 import { sec164AcqTimePointLabel } from "@/lib/calc/transfer-163-9-base-date";
+import { Pre1990LandGradeLookup } from "./Pre1990LandGradeLookup";
 
 export interface Pre1990FormSlice {
   pre1990Enabled: boolean;
@@ -43,6 +44,12 @@ interface Props {
   jibun?: string;
   /** 취득일 — 환산 계산 + CAP-2 트리거 판정용 */
   acquisitionDate?: string;
+  /**
+   * 「토지등급 조회」 기준일·셋째 등급 칸 라벨용 날짜 — 카드의 게이트가 `acquisitionDate`와 다른 날짜(상속개시일 등)로
+   * 판정하는 사용처만 넘긴다. 없으면 `acquisitionDate`. 자동 환산(CAP-2 판정)은 계속 `acquisitionDate`를 쓴다 —
+   * 엔진 `pre1990Land.acquisitionDate`와 같아야 화면 값과 엔진 값이 갈리지 않는다(계획서 pre1990-land-grade-lookup §11 P3).
+   */
+  gradeBaseDate?: string;
   /** 양도일 — 엔진 입력 형식상 필요 (계산엔 미사용) */
   transferDate?: string;
   /** 환산 결과(취득시 기준시가, 원 총액)를 부모에게 전달 — 자동 입력용 */
@@ -81,11 +88,13 @@ export function Pre1990LandValuationInput({
   acquisitionArea,
   jibun,
   acquisitionDate,
+  gradeBaseDate,
   transferDate,
   onCalculatedPrice,
   alwaysOpen,
 }: Props) {
   const mode = form.pre1990GradeMode ?? "number";
+  const gradeDate = gradeBaseDate || acquisitionDate;
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupMsg, setLookupMsg] = useState<{ text: string; kind: "ok" | "warn" | "err" } | null>(null);
 
@@ -234,6 +243,9 @@ export function Pre1990LandValuationInput({
             )}
           </div>
 
+          {/* 토지등급 조회 — 모드를 「등급번호」로 바꾸므로 모드 토글 바로 위(영향 필드 직전) */}
+          <Pre1990LandGradeLookup form={form} onChange={onChange} jibun={jibun} acquisitionDate={gradeDate} />
+
           {/* 등급 입력 모드 토글 */}
           <div className="space-y-1.5">
             <p className="text-sm font-medium">토지등급 입력 방식</p>
@@ -269,7 +281,7 @@ export function Pre1990LandValuationInput({
               mode={mode}
             />
             <GradeField
-              label={`${sec164AcqTimePointLabel(acquisitionDate, "취득시")} 유효 등급`}
+              label={`${sec164AcqTimePointLabel(gradeDate, "취득시")} 유효 등급`}
               field="pre1990Grade_atAcq"
               value={form.pre1990Grade_atAcq ?? ""}
               onChange={(v) => onChange({ pre1990Grade_atAcq: v })}
@@ -278,7 +290,7 @@ export function Pre1990LandValuationInput({
             />
           </div>
 
-          {isDeemedAcquisitionApplied(acquisitionDate) && (
+          {isDeemedAcquisitionApplied(gradeDate) && (
             <p className="text-caption text-muted-foreground">
               ※ 1984.12.31. 이전 취득 자산은 「소득세법」 부칙(법률 제4803호) §8에 따라
               <b> 1985.1.1.에 취득한 것으로 봅니다</b>. 따라서 §164④의 「취득당시」 등급도

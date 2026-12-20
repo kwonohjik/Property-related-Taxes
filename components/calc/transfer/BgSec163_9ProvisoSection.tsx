@@ -15,6 +15,7 @@ import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { Pre1990LandValuationInput } from "@/components/calc/inputs/Pre1990LandValuationInput";
 import { HouseValuationSection } from "./inheritance/HouseValuationSection";
 import { sec164LandAreaField } from "@/lib/calc/transfer-163-9-base-date";
+import { deriveSec163_9BaseDate } from "@/lib/calc/transfer-163-9-base-date";
 import type { BgSec163_9ProvisoKind } from "@/lib/calc/bg-163-9-proviso";
 
 const SEC164: Record<BgSec163_9ProvisoKind, string> = { land: "§164④", house: "§164⑦", commercial: "§164⑥", building: "§164⑤" };
@@ -79,6 +80,7 @@ export function BgSec163_9ProvisoSection({ asset, onChange, transferDate, kind }
           acquisitionArea={asset[sec164LandAreaField(asset)] || undefined}
           jibun={asset.addressJibun || undefined}
           acquisitionDate={asset.acquisitionDate || undefined}
+          gradeBaseDate={deriveSec163_9BaseDate(asset) || undefined}
           transferDate={transferDate}
           alwaysOpen
         />

@@ -45,6 +45,7 @@ import { Pre1990LandValuationInput } from "@/components/calc/inputs/Pre1990LandV
 import { CommercialPre1990LandNotice } from "@/components/calc/transfer/CommercialPre1990LandNotice";
 import { derivePre1990CommercialLandPricePerSqmAtAcqString } from "@/lib/calc/transfer-pre1990-commercial-bridge";
 import { isCommercialPre1990Acquisition } from "@/lib/calc/transfer-pre1990-commercial-bridge";
+import { commercialAcquisitionDate } from "@/lib/calc/transfer-pre1990-commercial-bridge";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { resolveCbEra } from "@/lib/calc/commercial-cb-era";
 import { commercialFirstDisclosureDateOf } from "@/lib/calc/commercial-first-disclosure";
@@ -340,6 +341,7 @@ export function CommercialBuildingBlock({ asset, onChange, transferDate, shareCa
                     acquisitionArea={asset.cbLandArea}
                     jibun={asset.addressJibun || undefined}
                     acquisitionDate={asset.acquisitionDate}
+                    gradeBaseDate={commercialAcquisitionDate(asset) || undefined}
                     transferDate={transferDate}
                   />
                 </>

@@ -25,6 +25,7 @@ import { InheritanceHouseKindPicker } from "./InheritanceHouseKindPicker";
 import { ApartNtsPriceQuestion } from "./ApartNtsPriceQuestion";
 import { apartNtsQuestionRelevant, apartSec164FormOpen, isApartSec163_9Asset } from "@/lib/calc/apart-nts-price";
 import { isSec163_9HouseAsset, isSec163_9LandAsset, sec164LandAreaField, sec164LandFieldsAlwaysOpen } from "@/lib/calc/transfer-163-9-base-date";
+import { deriveSec163_9BaseDate } from "@/lib/calc/transfer-163-9-base-date";
 import { inheritanceReportedValuePartSuffix } from "@/lib/calc/inheritance-reported-value-scope";
 import { isRedev166_3PreDeemedAsset } from "@/lib/calc/transfer-tax-validate-clause-a";
 import { isBgPreDeemedAsset } from "@/lib/calc/bg-pre-deemed";
@@ -139,6 +140,7 @@ export function PreDeemedInputs({ asset, onChange, transferDate }: Props) {
             acquisitionArea={asset[sec164LandAreaField(asset)] || undefined}
             jibun={asset.addressJibun || undefined}
             acquisitionDate={asset.acquisitionDate || undefined}
+            gradeBaseDate={deriveSec163_9BaseDate(asset) || undefined}
             transferDate={transferDate}
             alwaysOpen={sec164LandFieldsAlwaysOpen(asset)}
             /**

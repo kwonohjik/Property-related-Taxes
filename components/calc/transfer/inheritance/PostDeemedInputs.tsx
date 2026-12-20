@@ -38,6 +38,7 @@ import { HouseFirstDisclosureEntryCard } from "../HouseFirstDisclosureFields";
 import { ApartFirstPriceEntryCard, ApartNtsPriceQuestion } from "./ApartNtsPriceQuestion";
 import { apartNtsQuestionRelevant, apartSec164FormOpen, isApartSec163_9Asset } from "@/lib/calc/apart-nts-price";
 import { isSec163_9HouseAsset, isSec163_9LandAsset, sec164LandAreaField } from "@/lib/calc/transfer-163-9-base-date";
+import { deriveSec163_9BaseDate } from "@/lib/calc/transfer-163-9-base-date";
 
 /** 개별공시지가 최초 고시일 (소령 §164④) */
 const LAND_FIRST_DISCLOSURE_DATE = "1990-08-30";
@@ -430,6 +431,7 @@ export function PostDeemedInputs({ asset, onChange, transferDate }: Props) {
             acquisitionArea={asset[sec164LandAreaField(asset)] || undefined}
             jibun={asset.addressJibun || undefined}
             acquisitionDate={asset.acquisitionDate || undefined}
+            gradeBaseDate={deriveSec163_9BaseDate(asset) || undefined}
             transferDate={transferDate}
             alwaysOpen
           />
