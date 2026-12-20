@@ -8,7 +8,8 @@ import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
 import type { OneHouseCard } from "@/lib/one-house-ai/opinion/cards";
 
 const gate = vi.fn();
-vi.mock("@/lib/one-house-ai/access-guard", () => ({ checkOneHouseAiAccess: () => gate(), aiRateLimitBypass: (b: boolean) => b }));
+const cliMode = vi.fn(() => false);
+vi.mock("@/lib/one-house-ai/access-guard", () => ({ checkOneHouseAiAccess: () => gate(), aiRateLimitBypass: (b: boolean) => b, usesOneHouseCliRunner: () => cliMode() }));
 const loadCards = vi.fn();
 vi.mock("@/lib/one-house-ai/opinion/card-store", () => ({ loadOneHouseCards: () => loadCards(), oneHouseCardsDir: () => "/cards" }));
 const generate = vi.fn();
@@ -40,6 +41,7 @@ const body = {
 const OLD_KEY = process.env.ANTHROPIC_API_KEY;
 beforeEach(() => {
   gate.mockReturnValue({ ok: true });
+  cliMode.mockReturnValue(false);
   loadCards.mockResolvedValue([card("E1", ["소득세법 시행령 §155⑳"]), card("E2", ["소득세법 §98"])]);
   generate.mockResolvedValue({
     opinion: {
@@ -136,5 +138,12 @@ describe("AI 참고 의견 route", () => {
   it("API 키가 없으면 503", async () => {
     delete process.env.ANTHROPIC_API_KEY;
     expect((await call(body)).status).toBe(503);
+  });
+
+  it("ONE_HOUSE_AI_RUNNER=cli면 API 키 없이도 의견을 부른다(구독 CLI)", async () => {
+    delete process.env.ANTHROPIC_API_KEY;
+    cliMode.mockReturnValue(true);
+    await call(body);
+    expect(generate).toHaveBeenCalledTimes(1);
   });
 });

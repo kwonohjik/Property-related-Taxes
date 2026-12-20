@@ -6,7 +6,7 @@
  */
 import type Anthropic from "@anthropic-ai/sdk";
 import { AI_STREAMING_MAX_TOKENS } from "../model";
-import { runStructured } from "../tool-run";
+import { runStructuredOneHouse } from "../cli-tool-run";
 import { verifyLlmSchema, type PointSupport } from "./verify-schema";
 
 export const VERIFY_SYSTEM_PROMPT = `너는 세무 의견 문장이 주어진 원문 발췌로 뒷받침되는지만 판단한다. 원문 밖 지식을 쓰지 않는다.
@@ -31,7 +31,7 @@ export async function compareWithSources(
         p.excerpts.map((e) => `### 원문 발췌 — ${e.label}\n${e.text}`).join("\n"),
     )
     .join("\n\n");
-  const run = await runStructured({ system: VERIFY_SYSTEM_PROMPT, user, schema: verifyLlmSchema, maxTokens: AI_STREAMING_MAX_TOKENS, client, signal });
+  const run = await runStructuredOneHouse({ system: VERIFY_SYSTEM_PROMPT, user, schema: verifyLlmSchema, maxTokens: AI_STREAMING_MAX_TOKENS, client, signal });
   const wanted = new Set(points.map((p) => p.index));
   const results = new Map<number, { support: PointSupport; reason: string; unsupportedClaims: string[] }>();
   for (const r of run.parsed.points) {

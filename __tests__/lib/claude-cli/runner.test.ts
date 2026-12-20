@@ -1,7 +1,7 @@
 /** 구독 CLI 실행부 — 인자·env·출력 해석(실제 CLI는 띄우지 않는다) */
 import { describe, it, expect } from "vitest";
 import { z } from "zod";
-import { buildCliArgs, cliEnv, parseCliOutput } from "@/lib/unlisted-stock-ai/cli-runner";
+import { buildCliArgs, cliEnv, parseCliOutput } from "@/lib/claude-cli/runner";
 import { ExtractionFailedError } from "@/lib/one-house-ai/model";
 import { isUnlistedStockAiEnabled, usesCliRunner } from "@/lib/unlisted-stock-ai/access-guard";
 
@@ -20,6 +20,19 @@ describe("CR-1 인자·env", () => {
     expect(args[args.indexOf("--input-format") + 1]).toBe("stream-json");
   });
 
+  it("MCP·반복 상한 — 허용 도구는 쉼표로 이은 값 하나(가변 인자가 뒤 인자를 먹지 않게) · 없으면 인자 자체가 없다", () => {
+    const args = buildCliArgs("SYS", {}, { mcp: { configPath: "/t/mcp.json", allowedTools: ["mcp__law__a", "mcp__law__b"] }, maxTurns: 8 });
+    expect(args[args.indexOf("--mcp-config") + 1]).toBe("/t/mcp.json");
+    expect(args[args.indexOf("--allowedTools") + 1]).toBe("mcp__law__a,mcp__law__b");
+    expect(args[args.indexOf("--max-turns") + 1]).toBe("8");
+    expect(args).toContain("--strict-mcp-config");
+    expect(args[args.indexOf("--tools") + 1]).toBe("");
+    const plain = buildCliArgs("SYS", {});
+    expect(plain).not.toContain("--mcp-config");
+    expect(plain).not.toContain("--allowedTools");
+    expect(plain).not.toContain("--max-turns");
+  });
+
   it("🔴 자식 env에서 ANTHROPIC_API_KEY를 지운다(있으면 -p가 구독 대신 키로 과금) · 원본 env는 그대로", () => {
     const env = { ANTHROPIC_API_KEY: "k", PATH: "/bin" } as unknown as NodeJS.ProcessEnv;
     expect(cliEnv(env)).toEqual({ PATH: "/bin" });
@@ -34,7 +47,14 @@ describe("CR-2 출력 해석", () => {
 
   it("성공 — structured_output 검증 · init의 모델 · 사용량 4종", () => {
     const out = [init, "", result({ structured_output: { totalAssets: 10 }, usage: { input_tokens: 2, cache_read_input_tokens: 3, cache_creation_input_tokens: 4, output_tokens: 5 } })].join("\n");
-    expect(parseCliOutput(out, schema)).toEqual({ parsed: { totalAssets: 10 }, model: "claude-opus-5-5", usage: { input: 2, cacheRead: 3, cacheWrite: 4, output: 5 } });
+    expect(parseCliOutput(out, schema)).toEqual({ parsed: { totalAssets: 10 }, model: "claude-opus-5-5", usage: { input: 2, cacheRead: 3, cacheWrite: 4, output: 5 }, turns: 0 });
+  });
+
+  it("반복 상한(error_max_turns) → 호출부 문구 · 문구가 없으면 기본 문구 · 성공이면 num_turns를 돌려준다", () => {
+    const hit = result({ subtype: "error_max_turns", is_error: true, errors: ["Reached maximum number of turns (4)"] });
+    expect(() => parseCliOutput(hit, schema, "", "조회 반복 상한(4회)에 걸려 결론을 내지 못했습니다")).toThrow("조회 반복 상한(4회)");
+    expect(() => parseCliOutput(hit, schema)).toThrow(/반복 상한/);
+    expect(parseCliOutput(result({ num_turns: 5, structured_output: { totalAssets: 1 } }), schema).turns).toBe(5);
   });
 
   it.each([

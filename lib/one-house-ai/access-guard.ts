@@ -13,6 +13,16 @@ export type AccessGateResult = { ok: true } | { ok: false; status: 403; code: "F
 
 export const ONE_HOUSE_AI_OPT_IN_ENV = "ONE_HOUSE_AI_DEV";
 
+/**
+ * `cli`이면 API 키 대신 로그인된 Claude 구독(`claude -p`)으로 호출한다(`lib/claude-cli/runner.ts`) — 키가 없어도 연다.
+ * 비상장주식의 `UNLISTED_STOCK_AI_RUNNER`와 따로 켠다(계획 one-house-ai-subscription-cli Q-1).
+ */
+export const ONE_HOUSE_AI_RUNNER_ENV = "ONE_HOUSE_AI_RUNNER";
+
+export function usesOneHouseCliRunner(env: Record<string, string | undefined> = process.env): boolean {
+  return env[ONE_HOUSE_AI_RUNNER_ENV] === "cli";
+}
+
 export function checkOneHouseAiAccess(
   nodeEnv = process.env.NODE_ENV,
   optIn = process.env[ONE_HOUSE_AI_OPT_IN_ENV] === "1",

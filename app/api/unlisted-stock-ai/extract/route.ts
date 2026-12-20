@@ -11,7 +11,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { checkRateLimit, getClientIp, shouldBypassRateLimit } from "@/lib/api/rate-limit";
 import { aiRateLimitBypass, checkUnlistedStockAiAccess, usesCliRunner } from "@/lib/unlisted-stock-ai/access-guard";
-import { runStructuredViaCli } from "@/lib/unlisted-stock-ai/cli-runner";
+import { runStructuredViaCli } from "@/lib/claude-cli/runner";
 import { UNLISTED_AI_LIMITS } from "@/lib/unlisted-stock-ai/limits";
 import { inspectPdf, isPdfBytes } from "@/lib/unlisted-stock-ai/pdf-inspect";
 import { runUnlistedAiPipeline, type PipelineFile } from "@/lib/unlisted-stock-ai/pipeline";

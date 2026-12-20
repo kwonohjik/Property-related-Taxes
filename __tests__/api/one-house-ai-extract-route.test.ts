@@ -9,7 +9,8 @@ import type { OneHouseExtraction } from "@/lib/one-house-ai/extraction-schema";
 
 const gate = vi.fn();
 const extract = vi.fn();
-vi.mock("@/lib/one-house-ai/access-guard", () => ({ checkOneHouseAiAccess: () => gate(), aiRateLimitBypass: (b: boolean) => b }));
+const cliMode = vi.fn(() => false);
+vi.mock("@/lib/one-house-ai/access-guard", () => ({ checkOneHouseAiAccess: () => gate(), aiRateLimitBypass: (b: boolean) => b, usesOneHouseCliRunner: () => cliMode() }));
 vi.mock("@/lib/one-house-ai/extract", async (orig) => ({
   ...(await orig<typeof import("@/lib/one-house-ai/extract")>()),
   extractOneHouseFacts: (text: string) => extract(text),
@@ -49,6 +50,7 @@ const extraction = (over: Partial<OneHouseExtraction> = {}): OneHouseExtraction 
 const OLD_KEY = process.env.ANTHROPIC_API_KEY;
 beforeEach(() => {
   gate.mockReturnValue({ ok: true });
+  cliMode.mockReturnValue(false);
   extract.mockResolvedValue({
     extraction: extraction(),
     model: "claude-opus-5-5",
@@ -98,6 +100,13 @@ describe("POST /api/one-house-ai/extract", () => {
     const res = await call({ text: "사실관계" });
     expect(res.status).toBe(503);
     expect(extract).not.toHaveBeenCalled();
+  });
+
+  it("ONE_HOUSE_AI_RUNNER=cli면 API 키 없이도 추출을 부른다(구독 CLI)", async () => {
+    delete process.env.ANTHROPIC_API_KEY;
+    cliMode.mockReturnValue(true);
+    await call({ text: "사실관계" });
+    expect(extract).toHaveBeenCalledTimes(1);
   });
 
   it("추출 거절·잘림은 422, 그 밖의 호출 실패는 502", async () => {
