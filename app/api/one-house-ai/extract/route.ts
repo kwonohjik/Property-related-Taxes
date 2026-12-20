@@ -69,6 +69,8 @@ export type OneHouseAiExtractData = {
   sourceCitations: SourceCitation[];
   model: string;
   usage: ExtractionRun["usage"];
+  /** Claude 구독(`claude` CLI)으로 호출했다 — API 요금이 없고 화면 금액은 정가 환산 추정일 뿐이다 */
+  subscription?: boolean;
 };
 
 const fail = (status: number, code: string, message: string) => NextResponse.json({ error: { code, message } }, { status });
@@ -171,6 +173,7 @@ export async function POST(request: NextRequest) {
     sourceCitations,
     model: run.model,
     usage: run.usage,
+    subscription: usesOneHouseCliRunner(),
   };
   return NextResponse.json({ data });
 }

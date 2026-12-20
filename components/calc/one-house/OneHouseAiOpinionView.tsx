@@ -146,7 +146,7 @@ export function OneHouseAiOpinionView({ data, verify }: { data: OneHouseAiOpinio
 
       <OneHouseAiLawLookups lookups={data.lawLookups} />
 
-      <OneHouseAiUsageCost model={data.model} usage={usage} />
+      <OneHouseAiUsageCost model={data.model} usage={usage} subscription={data.subscription} />
     </div>
   );
 }

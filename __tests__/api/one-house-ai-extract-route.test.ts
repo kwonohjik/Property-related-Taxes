@@ -103,10 +103,12 @@ describe("POST /api/one-house-ai/extract", () => {
   });
 
   it("ONE_HOUSE_AI_RUNNER=cli면 API 키 없이도 추출을 부른다(구독 CLI)", async () => {
+    expect((await (await call({ text: "사실관계" })).json()).data.subscription).toBe(false);
     delete process.env.ANTHROPIC_API_KEY;
     cliMode.mockReturnValue(true);
-    await call({ text: "사실관계" });
-    expect(extract).toHaveBeenCalledTimes(1);
+    const { data } = await (await call({ text: "사실관계" })).json();
+    expect(extract).toHaveBeenCalledTimes(2);
+    expect(data.subscription).toBe(true); // 비용 줄 「API 요금 없음」
   });
 
   it("추출 거절·잘림은 422, 그 밖의 호출 실패는 502", async () => {
