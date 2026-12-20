@@ -385,7 +385,7 @@ export function validateNblDetailedJudgment(
     if (!applies) continue;
     // NBL2611-V8-VL02 — 빈·해석 불가·역순·같은 날 행은 엔진이 조용히 버린다. ⑫ `refineNonBusinessLandRaw`와 같은 helper·같은 문구.
     for (const [i, r] of (rows ?? []).entries()) {
-      const kind = periodRowIssue(r.startDate, r.endDate);
+      const kind = periodRowIssue(r.startDate, r.endDate, { inclusiveEnd: true });
       if (kind)
         return fieldError(fieldOf(i, periodRowIssueField(kind)), `${label}: ${periodRowIssueMessage(what, i, kind, r.startDate, r.endDate)}`);
     }

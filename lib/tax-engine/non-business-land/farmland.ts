@@ -100,7 +100,7 @@ function farmlandPeriodDeemings(input: NonBusinessLandInput): PeriodDeeming[] {
     for (const iv of sick.sickElderlyRentalPeriods ?? []) {
       out.push({
         interval: iv,
-        label: `부득이한 사유 임대 기간 ${ymd(iv.start)}~${ymd(iv.end)}`,
+        label: `부득이한 사유 임대 기간 ${ymd(iv.start)}~${ymd(addDays(iv.end, -1))}`, // 반열린 끝 − 1일 = 입력한 종료일
         legalBasis: NBL.FARMLAND_SICK_RENTAL,
       });
     }

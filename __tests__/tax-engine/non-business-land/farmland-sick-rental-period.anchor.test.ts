@@ -42,7 +42,8 @@ describe("§168의8③7호 — 해당기간만 의제", () => {
     const r = judge(input({ farmlandDeeming: { isSickElderlyRental: true, sickElderlyRentalPeriods: [iv("2017-01-01", "2024-01-01")] } }));
     expect(r.isBusiness).toBe(true);
     expect(deemStep(r)?.status).toBe("PASS");
-    expect(deemStep(r)?.detail).toContain("부득이한 사유 임대 기간 2017-01-01~2024-01-01");
+    // 엔진 입력은 반열린 [시작, 끝) — 단계 문구는 마지막 날(끝 − 1일)을 쓴다(화면 입력 종료일 = 마지막 날 · 2026-12-20 당일 포함 결정)
+    expect(deemStep(r)?.detail).toContain("부득이한 사유 임대 기간 2017-01-01~2023-12-31");
     expect(r.appliedLaws).toContain(NBL.FARMLAND_SICK_RENTAL);
   });
 
