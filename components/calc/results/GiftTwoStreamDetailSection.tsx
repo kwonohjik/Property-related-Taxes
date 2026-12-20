@@ -13,7 +13,7 @@ import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { Row } from "@/components/calc/results/GiftTaxResultViewHelpers";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
-import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes/inheritance-gift";
+import { startupNoFilingCreditCitation } from "@/lib/tax-engine/special-treatment-citation";
 import { specialStreamFormulaLabel } from "@/lib/calc/special-treatment-era-rule";
 
 /**
@@ -22,16 +22,6 @@ import { specialStreamFormulaLabel } from "@/lib/calc/special-treatment-era-rule
  */
 export function hasGiftTwoStreamDetail(result: GiftTaxResult): boolean {
   return (result.specialStreamTax != null && result.specialStreamTax > 0) || result.familyBusinessAssetEquivalent != null;
-}
-
-/**
- * §69② 신고세액공제 배제 항 — 증여일 시행본(KoreanLaw 대조, RO2612 view-gift-02).
- * 2022.12.31.까지 ⑩ · 2023.1.1.(법률 제19199호)부터 ⑪. 증여일을 모르면(이전 저장 결과) 현행 항.
- */
-function startupNoFilingCreditRef(giftDate?: string): string {
-  return giftDate && giftDate < "2023-01-01"
-    ? TAX_CREDIT.STARTUP_FUND_NO_FILING_CREDIT_PRE_2023
-    : TAX_CREDIT.STARTUP_FUND_NO_FILING_CREDIT;
 }
 
 export function GiftTwoStreamDetailSection({ result, giftDate }: { result: GiftTaxResult; giftDate?: string }) {
@@ -181,7 +171,7 @@ export function GiftTwoStreamDetailSection({ result, giftDate }: { result: GiftT
               — 준용 조항의 항 번호도 시기마다 달라(④→⑤) 여기서는 항을 적지 않는다. */}
           {result.creditDetail?.specialTreatmentCredit === 0 && (
             <div className="px-4 py-2.5 text-caption text-amber-700 dark:text-amber-400">
-              신고세액공제(§69) 배제 — {startupNoFilingCreditRef(giftDate)}(가업승계 특례는 조특법 §30의6에서 준용): 조특법 과세특례 선택 시 신고세액공제 미적용
+              신고세액공제(§69) 배제 — {startupNoFilingCreditCitation(giftDate)}(가업승계 특례는 조특법 §30의6에서 준용): 조특법 과세특례 선택 시 신고세액공제 미적용
             </div>
           )}
         </div>

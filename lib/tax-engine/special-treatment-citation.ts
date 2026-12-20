@@ -6,7 +6,9 @@
  *   - §30의5 §28② 배제 공제·비환급: 2022.12.31.까지 ⑨ · 2023.1.1.부터 ⑩
  *   - §30의6 준용 항: 2019.12.31.까지 ③ · 2020.1.1.~2023.12.31. ④ · 2024.1.1.부터 ⑤ (§30의6은 2008.1.1. 신설 — 그 전 개시분은 ③으로 둔다)
  *
- * 상속개시일이 비어 있으면(입력 전) 현행 번호. 날짜는 "YYYY-MM-DD" 문자열 비교.
+ *   - §30의5 신고세액공제 배제(증여세 — 증여일 기준): 2022.12.31.까지 ⑩ · 2023.1.1.부터 ⑪
+ *
+ * 날짜가 비어 있으면(입력 전) 현행 번호. 날짜는 "YYYY-MM-DD" 문자열 비교.
  */
 
 import { TAX_CREDIT } from "./legal-codes";
@@ -23,6 +25,17 @@ export function startupTaxCreditCitation(deathDate?: string): string {
   return deathDate && deathDate < "2023-01-01"
     ? TAX_CREDIT.STARTUP_FUND_TAX_CREDIT_PRE_2023
     : TAX_CREDIT.STARTUP_FUND_TAX_CREDIT;
+}
+
+/**
+ * §30의5 신고세액공제(상증법 §69②) 배제 조항 — 증여세 쪽이라 **증여일** 시행본의 항 번호를 받는다.
+ * 2006.1.1. 신설본부터 2022.12.31.까지 ⑩ · 2023.1.1.(법률 제19199호)부터 ⑪. 가업승계 준용 항
+ * (`familyBusinessAppliesStartupCitation`)의 준용 범위는 전 시기 이 항을 포함한다(③·④ ⑦~⑫, 2023 ④·현행 ⑤ ⑧~⑬).
+ */
+export function startupNoFilingCreditCitation(giftDate?: string): string {
+  return giftDate && giftDate < "2023-01-01"
+    ? TAX_CREDIT.STARTUP_FUND_NO_FILING_CREDIT_PRE_2023
+    : TAX_CREDIT.STARTUP_FUND_NO_FILING_CREDIT;
 }
 
 /** §30의6 — 가업승계 주식등 증여에 §30의5 상속세 연계 항을 준용하는 항 */

@@ -16,6 +16,8 @@ import { resolveExcessDividendIncomeTaxCredit } from "./excess-dividend-gift-tax
 import type { EstateItem } from "./types/inheritance-gift.types";
 import { isWithin13Cutoff } from "./inheritance-gift-common";
 import { startupTaxCreditCitation } from "./special-treatment-citation";
+import { startupNoFilingCreditCitation } from "./special-treatment-citation";
+import { familyBusinessAppliesStartupCitation } from "./special-treatment-citation";
 import type {
   CalculationStep,
   InheritanceTaxCreditInput,
@@ -710,9 +712,8 @@ export function calcGiftTaxCredits(params: GiftTaxCreditParams): TaxCreditResult
     remainingTax = Math.max(0, remainingTax - specialTreatmentCredit);
   }
 
-  // D5: §30의5⑪ 신고세액공제 배제 — 특례 적용(specialTreatmentCredit > 0) 시 §69 배제
-  // §30의5⑪: "제1항을 적용받는 자에 대하여는 §69를 적용하지 아니한다"
-  // §30의6⑤가 §30의5⑪ 준용 → 가업승계 특례에도 동일 배제
+  // D5: §30의5 신고세액공제 배제(증여일 시행본 — 2022.12.31.까지 ⑩·2023.1.1.부터 ⑪) — 특례 적용 시 §69 배제.
+  // 가업승계는 §30의6 준용 항(증여일 시행본 ③·④·⑤)으로 같은 배제. 항 번호: special-treatment-citation.ts
   // 미적격(투자미완료·10년미만) 폴백 시 specialTreatmentCredit=0 → §69 정상 적용
   const isSpecialTreatmentApplied = specialTreatmentCredit > 0;
 
@@ -726,11 +727,15 @@ export function calcGiftTaxCredits(params: GiftTaxCreditParams): TaxCreditResult
   allBreakdown.push(...filingResult.breakdown);
   // D5: 특례 적격 + 기한 내 신고 시 배제 사유 echo
   if (isSpecialTreatmentApplied && creditInput.isFiledOnTime) {
+    const noFilingRef = startupNoFilingCreditCitation(giftDate);
+    const viaFamilyBusiness = creditInput.specialTreatment === "family_business"
+      ? ` (가업승계는 ${familyBusinessAppliesStartupCitation(giftDate)} 준용)`
+      : "";
     allBreakdown.push({
-      label: TAX_CREDIT.STARTUP_FUND_NO_FILING_CREDIT + " 적용 — 신고세액공제 배제",
+      label: noFilingRef + " 적용 — 신고세액공제 배제",
       amount: 0,
-      lawRef: TAX_CREDIT.STARTUP_FUND_NO_FILING_CREDIT,
-      note: "조특법 §30의5⑪: 과세특례를 적용받는 자에 대하여는 §69(신고세액공제)를 적용하지 아니함",
+      lawRef: noFilingRef,
+      note: `${noFilingRef}${viaFamilyBusiness}: 과세특례를 적용받는 증여에는 ${TAX_CREDIT.FILING_CREDIT} 신고세액공제를 적용하지 아니함`,
     });
   }
   if (filingCredit > 0) appliedLaws.add(TAX_CREDIT.FILING_CREDIT);
