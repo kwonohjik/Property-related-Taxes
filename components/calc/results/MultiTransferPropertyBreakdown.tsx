@@ -130,6 +130,19 @@ export function breakdownToFilingResult(b: PerPropertyBreakdown): TransferTaxRes
     basicDeduction: b.allocatedBasicDeduction,
     taxBase: b.taxBaseShare,
     appliedRate: b.appliedRate,
+    /**
+     * 신고서 ③ 세율구분 코드 입력 — 엔진이 정한 호와 표지(자산 echo)를 그대로 싣는다(계획서 multi-filing-rate-code-blank 트랙 A).
+     * 종전에는 하나도 싣지 않아 단건 빌더(`buildRows` → `resolveFilingRateCode`)가 `rateClause` 없음으로 빈칸을 냈다 —
+     * 같은 화면의 합산 신고서 자산 열(`FilingFormTableAggregateHelpers`)은 같은 echo로 코드를 적고 있었다.
+     * 「입주권·분양권 산입 세대」는 자산 echo가 단건 결과에 `surchargeHouseholdHasCountedRight`를 부른 값이라 산입 수 1로 옮긴다(같은 술어).
+     */
+    rateClause: b.rateClause,
+    specialRateBasis: b.specialRateBasis,
+    nonBusinessLandShortTerm: b.nonBusinessLandShortTerm,
+    surchargeShortTermClause: b.surchargeShortTermClause,
+    surchargeCountedRightCount: b.surchargeHouseholdHasCountedRight ? 1 : undefined,
+    nblSurchargeExcluded: b.nblSurchargeExcluded,
+    nblSurchargeExcludedBy: b.nblSurchargeExcludedBy,
     progressiveDeduction: b.progressiveDeduction,
     calculatedTax: b.refCalculatedTax,
     isSurchargeSuspended: false,
