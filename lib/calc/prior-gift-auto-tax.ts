@@ -44,6 +44,7 @@ import { isReplaceablePriorGiftTax } from "@/lib/calc/prior-gift-auto-tax-single
 import { isReplaceablePriorGiftBaseTax } from "@/lib/calc/prior-gift-auto-tax-single";
 import { isSpecialAutoRow } from "@/lib/calc/prior-gift-auto-tax-special";
 import { isLegacyGeneralAutoTax } from "@/lib/calc/prior-gift-auto-tax-special";
+import { isSpecialPriorGiftAutoValue } from "@/lib/calc/prior-gift-auto-tax-special";
 import { specialPriorGiftTaxAt } from "@/lib/calc/prior-gift-auto-tax-special";
 import { applySpecialPriorGiftTaxMigration } from "@/lib/calc/prior-gift-auto-tax-special";
 
@@ -299,7 +300,9 @@ export function isAutoPriorGiftTax(gifts: PriorGift[], index: number, heirs?: re
   return (
     g.giftTaxPaid === autoComputePriorGiftTaxInList(gifts, index, heirs) ||
     isReplaceablePriorGiftTax(g.giftTaxPaid, g.giftAmount ?? 0, g.doneeRelation) ||
-    (isSpecialAutoRow(g) && isLegacyGeneralAutoTax(g))
+    (isSpecialAutoRow(g) && isLegacyGeneralAutoTax(g)) ||
+    // 특례 행 — §58② 한도 전 앱이 채운 자동값(앞 회차 기납부 전액 차감)도 자동값이다(표지 없는 옛 저장분 추정)
+    (isSpecialAutoRow(g) && isSpecialPriorGiftAutoValue(gifts, index))
   );
 }
 

@@ -11,7 +11,7 @@
  * 2-스트림 아키텍처:
  *   특례 스트림: 특례 자산(isSpecialTreatmentAsset=true) + 특례 prior (기간무관)
  *               → 증여일 구간의 한도·공제·세율(special-treatment-eras.ts) → §69 배제
- *               → 기납부 특례세액 차감 (priorSpecialTaxPaid)
+ *               → 기납부 특례세액 차감 (priorSpecialTaxPaid — §58② 한도 안)
  *   일반 스트림: 일반 자산(isSpecialTreatmentAsset=false) + 일반 prior (10년 cutoff)
  *               → §53·§53의2 공제 → §56 누진 → §57 → §58 → §69
  *
@@ -209,6 +209,7 @@ export function calcSpecialTreatmentStream(
       taxBase: 0,
       grossSpecialTax: 0,
       priorSpecialTaxPaid: 0,
+      priorSpecialTaxCredit: 0,
       finalTax: 0,
       isEligible: false,
       ineligibleReason: "특례 미선택",

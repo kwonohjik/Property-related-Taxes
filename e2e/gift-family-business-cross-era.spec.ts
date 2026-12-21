@@ -6,7 +6,7 @@
  *
  * [E2E-FBX-1] 2024-06-01 상장주식 20억(가업, 영위 30년) + 사전증여 2021-06-01 가업승계 특례 55억(납부 7억)
  *   합산 75억 − 10억 = 65억 → 2021 몫 50억 = 30억 × 10% + 20억 × 20% = 7억 · 2024 몫 15억 × 10% = 1.5억
- *   특례 세액 = 8.5억 − 7억 = 150,000,000 (수정 전 65억 × 10% − 7억 → 0)
+ *   특례 세액 = 8.5억 − min(7억, §58② 한도 8.5억 × 50억 ÷ 65억 = 653,846,153) = 196,153,847 (수정 전 0)
  *   request body: priorGiftsWithin10Years[0].specialTreatmentType === "family_business" (⑬)
  * [E2E-FBX-2] 같은 사전증여를 150억(2020 한도 100억 초과)으로 넣으면 ⑧이 막는다
  */
@@ -66,7 +66,7 @@ async function setup(page: Page, prior: { year: string; amount: string; paid: st
 }
 
 test.describe("가업승계 연도 걸친 합산 — 회차별 세율 (부칙 §35①·§38①)", () => {
-  test("[E2E-FBX-1] 2021 특례 55억(7억) + 2024 20억 → 회차별 줄 · 특례 세액 150,000,000", async ({ page }) => {
+  test("[E2E-FBX-1] 2021 특례 55억(7억) + 2024 20억 → 회차별 줄 · §58② 한도 줄 · 특례 세액 196,153,847", async ({ page }) => {
     test.setTimeout(120_000);
     await setup(page, { year: "2021", amount: "5500000000", paid: "700000000" });
 
@@ -83,8 +83,11 @@ test.describe("가업승계 연도 걸친 합산 — 회차별 세율 (부칙 §
       page.getByText("종전 특례분(2021-06-01) 과세표준 몫 5,000,000,000 = 3,000,000,000 × 10% + 2,000,000,000 × 20%"),
     ).toBeVisible();
     await expect(page.getByText("이번 증여분(2024-06-01) 과세표준 몫 1,500,000,000 = 1,500,000,000 × 10%")).toBeVisible();
-    await expect(page.getByText(/회차별 산출세액 합계\(과세표준 = 가업승계 한도 안 과세가액 − 공제 10억원, 증여일 순 회차 몫으로 나눔\) − 종전 특례 기납부세액/)).toBeVisible();
-    await expect(page.getByText("150,000,000").first()).toBeVisible();
+    await expect(page.getByText(/회차별 산출세액 합계\(과세표준 = 가업승계 한도 안 과세가액 − 공제 10억원, 증여일 순 회차 몫으로 나눔\) − 종전 특례 기납부세액 공제\(§58② 한도 안\)/)).toBeVisible();
+    await expect(page.getByText(/§58② 한도 = 특례 산출세액 850,000,000 ×/)).toBeVisible();
+    await expect(page.getByText("종전 특례 기납부세액 공제 (§58 — 낸 세액 700,000,000과 한도 중 작은 금액)")).toBeVisible();
+    await expect(page.getByText("- 653,846,153")).toBeVisible();
+    await expect(page.getByText("196,153,847").first()).toBeVisible();
   });
 
   test("[E2E-FBX-2] 2020 특례 150억(그 증여일 한도 100억 초과) → ⑧ 차단", async ({ page }) => {

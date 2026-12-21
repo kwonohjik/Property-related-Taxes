@@ -54,8 +54,8 @@ export function specialPriorGiftAutoTaxApplies(gifts: readonly PriorGift[], inde
   return specialPriorGiftDirectTaxReason(gifts, index) === null;
 }
 
-/** 특례 스트림 세액 — 증여일 구간 가장 큰 한도 옵션 · 사전증여 행은 연령 요건을 다시 묻지 않는다 */
-function specialStreamTax(t: PriorGift, priors: PriorGift[]): number {
+/** 특례 스트림 — 증여일 구간 가장 큰 한도 옵션 · 사전증여 행은 연령 요건을 다시 묻지 않는다 */
+function specialStream(t: PriorGift, priors: PriorGift[]) {
   return calcSpecialTreatmentStream(
     t.giftAmount ?? 0,
     priors,
@@ -71,7 +71,12 @@ function specialStreamTax(t: PriorGift, priors: PriorGift[]): number {
     "recorded",
     [],
     { ageRequirementRecorded: true },
-  ).finalTax;
+  );
+}
+
+/** 특례 스트림 세액 */
+function specialStreamTax(t: PriorGift, priors: PriorGift[]): number {
+  return specialStream(t, priors).finalTax;
 }
 
 /**
@@ -114,11 +119,27 @@ export function priorGiftsSpecialDirectTaxError(gifts: readonly PriorGift[] | un
  */
 export function specialPriorGiftTaxAt(gifts: readonly PriorGift[], index: number): number {
   if (!specialPriorGiftAutoTaxApplies(gifts, index)) return 0;
-  const priors = earlierSameDoneeSpecialIndices(gifts, index).map((i) => ({
+  return specialStreamTax(gifts[index], specialPriorsAt(gifts, index));
+}
+
+/** 같은 수증자·같은 유형 앞 회차 — 그 행에 입력된 기납부 증여세를 기납부 특례세액으로 */
+function specialPriorsAt(gifts: readonly PriorGift[], index: number): PriorGift[] {
+  return earlierSameDoneeSpecialIndices(gifts, index).map((i) => ({
     ...gifts[i],
     priorSpecialTaxPaid: gifts[i].giftTaxPaid ?? 0,
   }));
-  return specialStreamTax(gifts[index], priors);
+}
+
+/**
+ * 그 행 값이 앱이 채운 특례 자동값인가 — 지금 산식 값이거나, 상증법 §58② 한도(사용자 결정 2026-12-21 — gift-special-prior-credit.ts)
+ * 전에 앱이 채운 값(앞 회차 기납부 세액 전액 차감 = max(0, 산출세액 − 낸 세액 합계)). 한도 전 값까지 알아봐야 그때 저장한 자동값이
+ * 사용자가 친 값으로 오인되지 않는다 — ④ 앞 회차 교체 연쇄(`applySpecialPriorGiftTaxMigration`)·목록 갱신 추정(`isAutoPriorGiftTax`) 공용.
+ */
+export function isSpecialPriorGiftAutoValue(gifts: readonly PriorGift[], index: number): boolean {
+  if (!specialPriorGiftAutoTaxApplies(gifts, index)) return false;
+  const v = gifts[index].giftTaxPaid;
+  const s = specialStream(gifts[index], specialPriorsAt(gifts, index));
+  return v === s.finalTax || v === Math.max(0, s.grossSpecialTax - s.priorSpecialTaxPaid);
 }
 
 /**
@@ -144,24 +165,31 @@ export function isLegacyGeneralAutoTax(g: PriorGift): boolean {
  * 「바꿀 것이 없으면 같은 배열」을 지키도록 둔다.
  * 이 함수는 ④(InheritanceTaxForm buildInput)·화면만 돌린다 — ⑧은 ④ 정제본을, ⑫는 같은 body를 검사하고 route는 다시 돌리지 않아
  * 표지를 읽어도 ⑧·⑫가 갈리지 않는다. 표지 없는 옛 저장분은 종전대로 추정한다(친 값이 예전 값과 같으면 교체 — 칸도 교체값 표시).
+ * §58② 한도(2026-12-21) 전에 앱이 채운 특례 자동값도 같은 추정으로 지금 산식 값으로 바꾼다(`isSpecialPriorGiftAutoValue`).
  * store는 바꾸지 않는다(엔진 전달·표시용). 바꿀 것이 없으면 같은 배열을 돌려준다.
  */
 export function applySpecialPriorGiftTaxMigration(gifts: PriorGift[]): PriorGift[] {
   const kept = (g: PriorGift) => g.priorGiftTaxSource === "manual" || Boolean(g.sourceCalculationId);
-  if (!gifts.some((g, i) => !kept(g) && specialPriorGiftAutoTaxApplies(gifts, i) && isLegacyGeneralAutoTax(g))) return gifts;
+  // 진입은 순서 필터와 같은 술어 — 예전 일반 산식 값뿐 아니라 §58② 한도 전 특례 자동값(`isSpecialPriorGiftAutoValue`)도 고친다.
+  //   진입을 예전 일반 산식 값으로만 열면, 같은 행이 목록의 관계없는 다른 행 유무에 따라 고쳐지기도 하고 남기도 한다(리뷰 2026-12-21).
   const order = gifts
     .map((_, i) => i)
     .filter(
       (i) =>
         !kept(gifts[i]) &&
         specialPriorGiftAutoTaxApplies(gifts, i) &&
-        (isLegacyGeneralAutoTax(gifts[i]) || gifts[i].giftTaxPaid === specialPriorGiftTaxAt(gifts, i)),
+        (isLegacyGeneralAutoTax(gifts[i]) || isSpecialPriorGiftAutoValue(gifts, i)),
     )
     .sort((a, b) => gifts[a].giftDate.localeCompare(gifts[b].giftDate) || a - b);
+  if (order.length === 0) return gifts;
   const out = [...gifts];
+  let changed = false;
   for (const i of order) {
     const tax = specialPriorGiftTaxAt(out, i);
-    if (tax !== out[i].giftTaxPaid) out[i] = { ...out[i], giftTaxPaid: tax };
+    if (tax !== out[i].giftTaxPaid) {
+      out[i] = { ...out[i], giftTaxPaid: tax };
+      changed = true;
+    }
   }
-  return out;
+  return changed ? out : gifts;
 }

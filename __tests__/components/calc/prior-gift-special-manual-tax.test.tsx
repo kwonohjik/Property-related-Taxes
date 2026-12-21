@@ -162,18 +162,21 @@ describe("[O-1] applySpecialPriorGiftTaxMigration — manual·이력 행은 바�
     }
   });
 
-  it("연쇄 C — 앞 회차 manual 80,000,000(예전 값과 같음) 유지 · 뒤 회차(auto·표지 없음)는 친 값을 빼서 0: 236,402,857(수정 전 0/50,000,000 → 265,502,857)", () => {
+  it("연쇄 C — 앞 회차 manual 80,000,000(예전 값과 같음) 유지 · 뒤 회차(auto·표지 없음) 저장값 0은 §58② 한도 전 자동값이라 50,000,000으로: 187,902,857(한도 전 236,402,857 · 수정 전 0/50,000,000 → 265,502,857)", () => {
     const legacyF = autoComputePriorGiftTax(5 * EOK, "lineal_descendant", "2018-01-01");
     expect(legacyF).toBe(80_000_000);
     const front = startup({ giftDate: "2018-01-01", giftAmount: 5 * EOK, giftTaxPaid: legacyF, priorGiftTaxSource: "manual" });
     for (const src of ["auto", undefined] as const) {
       const rows = [front, startup({ giftAmount: 5 * EOK, giftTaxPaid: 0, priorGiftTaxSource: src })];
-      expect(run(rows, 20 * EOK)).toEqual({ sent: [80_000_000, 0], v8: null, z12: [], final: 236_402_857 });
+      // 뒤 회차 0 = 한도 전 자동값 max(0, 5천만 − 8천만). 지금 자동값 = 5천만 − min(8천만, 한도 5천만 × 앞 회차 과세표준 0 ÷ 5억 = 0)
+      expect(run(rows, 20 * EOK)).toEqual({ sent: [80_000_000, 50_000_000], v8: null, z12: [], final: 187_902_857 });
     }
-    // 목록 갱신 불변: 앞 회차 가액을 고쳐도(manual 유지) 뒤 회차 auto는 0
+    // 목록 갱신: 앞 회차 가액을 고쳐도 manual은 유지 · 뒤 회차 auto는 다시 계산한다 — 상증법 §58② 한도(사용자 결정 2026-12-21,
+    //   gift-special-prior-credit.ts) = 산출 (11억 − 5억) × 10% = 6천만 × 앞 회차 과세표준(6억 − 5억 = 1억) ÷ 6억 = 1천만 → 6천만 − 1천만.
+    //   한도 전에는 친 값 80,000,000을 전액 빼서 0이었다.
     const rows = [front, startup({ giftAmount: 5 * EOK, giftTaxPaid: 0, priorGiftTaxSource: "auto" })];
     const out = refreshAggregatedPriorGiftTaxes(rows, [{ ...front, giftAmount: 6 * EOK }, rows[1]]);
-    expect(out.map((g) => [g.giftTaxPaid, g.priorGiftTaxSource])).toEqual([[80_000_000, "manual"], [0, "auto"]]);
+    expect(out.map((g) => [g.giftTaxPaid, g.priorGiftTaxSource])).toEqual([[80_000_000, "manual"], [50_000_000, "auto"]]);
   });
 
   it("연쇄 D — 앞 회차 표지 없는 예전 값 5,000,000은 교체 · 뒤 회차 manual 55,000,000 유지: 282,824,285(수정 전 0/60,000,000 → 277,974,285)", () => {

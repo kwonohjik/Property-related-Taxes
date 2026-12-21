@@ -32,6 +32,7 @@ export function GiftTwoStreamDetailSection({ result, giftDate }: { result: GiftT
   const specialTaxLabel = specialStreamFormulaLabel(result.specialTreatmentType, giftDate, {
     eligibleValue: result.specialStreamEligibleValue,
     priorTaxPaid: result.specialStreamPriorTaxPaid,
+    priorCreditLimited: result.specialStreamPriorTaxCreditLimit !== undefined,
     appraisalFee: result.specialStreamAppraisalFee,
     disasterLoss: result.specialStreamDisasterLoss,
     priorEraRates: (result.specialStreamRatePortions?.length ?? 0) > 0,
@@ -168,13 +169,38 @@ export function GiftTwoStreamDetailSection({ result, giftDate }: { result: GiftT
                 sub
               />
             ))}
-          {(result.specialStreamPriorTaxPaid ?? 0) > 0 && (
+          {/* §58② 한도 echo가 없는 이전 저장 결과는 낸 세액 전액을 뺐다 — 그 값 그대로 보인다 */}
+          {(result.specialStreamPriorTaxPaid ?? 0) > 0 && result.specialStreamPriorTaxCreditLimit === undefined && (
             <Row
               label="종전 특례 기납부세액 차감 (기간 무관 합산분)"
               value={`- ${formatKRW(result.specialStreamPriorTaxPaid ?? 0)}`}
               sub
               deduction
             />
+          )}
+          {/* 상증법 §58② 한도 — 공제 = min(낸 세액, 산출세액 × 종전 특례분 과세표준 ÷ 과세표준)(gift-special-prior-credit.ts) */}
+          {(result.specialStreamPriorTaxPaid ?? 0) > 0 && result.specialStreamPriorTaxCreditLimit !== undefined && (
+            <>
+              <Row
+                label={
+                  <>
+                    {`§58② 한도 = 특례 산출세액 ${formatKRW(result.specialStreamComputedTax ?? 0)} × `}
+                    <Frac
+                      top={`종전 특례분 과세표준 ${formatKRW(result.specialStreamPriorAddedTaxBase ?? 0)}`}
+                      bottom={`과세표준 ${formatKRW(result.specialStreamTaxBase ?? 0)}`}
+                    />
+                  </>
+                }
+                value={formatKRW(result.specialStreamPriorTaxCreditLimit)}
+                sub
+              />
+              <Row
+                label={`종전 특례 기납부세액 공제 (§58 — 낸 세액 ${formatKRW(result.specialStreamPriorTaxPaid ?? 0)}과 한도 중 작은 금액)`}
+                value={`- ${formatKRW(Math.min(result.specialStreamPriorTaxPaid ?? 0, result.specialStreamPriorTaxCreditLimit))}`}
+                sub
+                deduction
+              />
+            </>
           )}
           {/* 공제·세율은 증여일 시행본(엔진과 같은 연혁표 — special-treatment-eras.ts). 증여일·echo를 모르면 종전 표기 */}
           <Row

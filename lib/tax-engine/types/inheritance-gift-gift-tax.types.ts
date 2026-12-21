@@ -264,8 +264,25 @@ export interface GiftTaxResult extends TaxResultMeta {
    */
   specialStreamEligibleValue?: number;
 
-  /** 특례 스트림에서 뺀 종전 특례 기납부세액 합계(합산한 과거 특례 회차분 — 상증법 §58 납부세액공제). 0이면 undefined. */
+  /**
+   * 합산한 종전 특례 회차가 낸 증여세액 합계(상증법 §58② 한도 적용 전). 실제로 뺀 금액은 `specialStreamPriorTaxCreditLimit`가
+   * 있으면 min(이 값, 한도), 없으면(한도 echo 전 저장 결과) 이 값 그대로다 — 새 소비처(신고서·PDF)는 이 값을 공제액으로 쓰지 말 것.
+   * 0이면 undefined.
+   */
   specialStreamPriorTaxPaid?: number;
+
+  /**
+   * 종전 특례 기납부세액 공제의 상증법 §58② 한도 = floor(특례 산출세액 × 종전 특례분 과세표준 ÷ 특례 과세표준)
+   * (gift-special-prior-credit.ts — 사용자 결정 2026-12-21). 뺀 금액 = min(specialStreamPriorTaxPaid, 이 한도).
+   * 아래 세 echo와 함께 낸 세액이 있을 때만 싣는다.
+   */
+  specialStreamPriorTaxCreditLimit?: number;
+  /** §58② 분자 — 종전 특례분 과세표준(종전 특례 증여가액 합계 − 가장 최근 종전 회차 증여일 구간 공제) */
+  specialStreamPriorAddedTaxBase?: number;
+  /** §58② 한도 산식의 특례 산출세액(기납부 공제 전) */
+  specialStreamComputedTax?: number;
+  /** §58② 분모 — 특례 과세표준 */
+  specialStreamTaxBase?: number;
 
   /**
    * 가업승계 특례 — 세율 구간이 다른 종전 특례분을 합산해 회차마다 그 증여일 구간 세율을 쓴 회차 몫(증여일 순, 마지막이 이번 증여분 —

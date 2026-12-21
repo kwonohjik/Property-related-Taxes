@@ -13,6 +13,7 @@
  * 값을 바꾸지 않고 막는다(특례 표시를 몰래 일반 증여로 바꾸면 입력과 계산이 달라진다).
  */
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
+import { GIFT } from "@/lib/tax-engine/legal-codes";
 import { exclusionClause } from "@/lib/tax-engine/gift-special-exclusion-gate";
 import { STARTUP_FUND_ERAS } from "@/lib/tax-engine/special-treatment-eras";
 import { FAMILY_BUSINESS_ERAS } from "@/lib/tax-engine/special-treatment-eras";
@@ -315,7 +316,7 @@ export function specialTreatmentNonHeirLimitNotice(gift: SpecialPriorRow): strin
 /** ⑤ 상속세 사전증여 특례 행 — 기납부 증여세 자동값 산식 안내(prior-gift-auto-tax.ts `specialPriorGiftTaxAt`) */
 export const SPECIAL_PRIOR_AUTO_TAX_NOTE =
   `🧮 자동계산 (증여일 시행본의 특례 공제·세율 — ${TAX_CREDIT.STARTUP_FUND}①·${TAX_CREDIT.FAMILY_BUSINESS}①, 그 증여일에 가능한 가장 큰 한도 기준 · ` +
-  "같은 수증자의 앞 특례 증여가 있으면 합산 세액 − 앞 회차 세액). 직접 입력 시 자동 갱신 중지.";
+  `같은 수증자의 앞 특례 증여가 있으면 합산 세액 − 앞 회차 세액(${GIFT.PRIOR_TAX_CREDIT_LIMIT_FORMULA} 한도 안)). 직접 입력 시 자동 갱신 중지.`;
 
 /**
  * ⑤ 증여세 계산기 — 가업승계 특례 + 증여일 2020.1.1. 이후면 안내 1줄(RO2612 별건 2 사용자 결정 2-2 — 안내만, 엔진·입력 칸 불변).
@@ -379,17 +380,32 @@ export function familyBusinessYearsHint(giftDate: string | undefined): string {
 
 /**
  * ⑦ 결과 카드 특례 스트림 세액 줄 — 증여일 구간의 공제·세율을 한국어로 풀어 쓴다.
- * 엔진 산식(gift-special-stream.ts) 그대로: (한도 안 과세가액 − 공제) × 세율 − 종전 특례 기납부세액(0 미만이면 0).
+ * 엔진 산식(gift-special-stream.ts) 그대로: (한도 안 과세가액 − 공제) × 세율 − 종전 특례 기납부세액 공제(0 미만이면 0).
+ * §58② 한도 echo가 있는 결과(`priorCreditLimited`)는 공제 = 낸 세액과 한도 중 작은 금액(gift-special-prior-credit.ts) —
+ * echo 전에 저장된 결과는 낸 세액 전액을 뺐으므로 종전 문구를 쓴다.
  * 증여일·특례 종류·한도 안 과세가액 echo가 없으면(이전 저장 결과) null — 산식 대신 종전 표기.
  */
 export function specialStreamFormulaLabel(
   type: SpecialTreatmentKind | undefined,
   giftDate: string | undefined,
-  echo: { eligibleValue?: number; priorTaxPaid?: number; appraisalFee?: number; disasterLoss?: number; priorEraRates?: boolean },
+  echo: {
+    eligibleValue?: number;
+    priorTaxPaid?: number;
+    /** §58② 한도 echo가 있는 결과 — 공제는 낸 세액과 한도 중 작은 금액(gift-special-prior-credit.ts) */
+    priorCreditLimited?: boolean;
+    appraisalFee?: number;
+    disasterLoss?: number;
+    priorEraRates?: boolean;
+  },
 ): string | null {
   const d = isoOrNull(giftDate);
   if (!d || !type || echo.eligibleValue === undefined) return null;
-  const prior = (echo.priorTaxPaid ?? 0) > 0 ? " − 종전 특례 기납부세액 (0 미만이면 0)" : "";
+  const prior =
+    (echo.priorTaxPaid ?? 0) > 0
+      ? echo.priorCreditLimited
+        ? " − 종전 특례 기납부세액 공제(§58② 한도 안) (0 미만이면 0)"
+        : " − 종전 특례 기납부세액 (0 미만이면 0)"
+      : "";
   // 특례가 맡은 감정평가수수료(엔진 echo `specialStreamAppraisalFee`) — 별지 제10호의2서식 ㉕ = ㉑ − ㉒ − ㉓ − ㉔
   // 특례 자산 몫의 §54 재해손실공제(엔진 echo `specialStreamDisasterLoss`) — ㉓은 수수료(㉔)보다 먼저 뺀다
   const loss = (echo.disasterLoss ?? 0) > 0 ? " − 재해손실공제" : "";
