@@ -279,3 +279,6 @@ probe 원본(되돌림): `/private/tmp/claude-501/s/141161938772/scratchpad/zz-p
 
 - `e2e/multi-phd-164-7.spec.ts` MPHD-E1(워크트리 포트 3147 · headless): 3시점 주택 + 아파트 다건 → 차단 문구 0 · 200 · 본문 `preHousingDisclosure` 있음 · `standardPriceAtAcquisition` 없음 · 결과 화면 3시점 환산 카드 존재. 통과(12.3s).
 - 사람이 브라우저로 직접 한 수동 확인은 아니다.
+- **CI에서 잡힌 누락(정정)**: 기존 E2E `e2e/transfer-phd-non-estimated-mode.spec.ts` PH-6(「환산 + PHD면 다건이 막는다」)이 CI E2E 9/12에서 실패했다. 착수 전 안전망 실측(§8 P-0)은 vitest만 돌렸고 E2E는 보지 않았다.
+  - PH-6을 「환산 + PHD도 다건 200 · 본문에 3시점 값」으로 뒤집었다.
+  - 교훈: 차단 해제 작업의 안전망 실측에는 `grep -rl "<차단 문구>" e2e/`도 포함한다.
