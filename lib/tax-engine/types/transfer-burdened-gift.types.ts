@@ -188,6 +188,8 @@ export interface BurdenedGiftInfo {
     roundMarriageBirthDeduction?: number;
     /** 그 회차 증여자 사망일(YYYY-MM-DD) — `PriorGift.donorDeceasedDate`와 같은 뜻(이번 증여일 전이면 §47② 합산 제외·§58 곱셈 안분). */
     donorDeceasedDate?: string;
+    /** 그 회차 증여세 부과제척기간 만료로 부과되지 아니함 — `PriorGift.giftTaxTimeBarred`와 같은 뜻(상증법 §58① 단서 — 공제 제외·합산 유지). */
+    giftTaxTimeBarred?: boolean;
   }>;
 
   // === 자산별 기준시가 — 보충적평가·취득가액 안분 (소령 §159 ① 1호) ===

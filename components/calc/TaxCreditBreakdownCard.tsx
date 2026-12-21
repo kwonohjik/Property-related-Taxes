@@ -54,6 +54,7 @@ function buildSection28Formula(
     deceasedMarginalNumerator,
     deceasedMarginalDenominator,
     valueRatio,
+    timeBarredLatestRoundDate,
   } = detail;
 
   return (
@@ -65,6 +66,12 @@ function buildSection28Formula(
         = Min(<Amt val={priorComputedTax} />, <Amt val={creditLimit} />) ={" "}
         <span className="font-semibold"><Amt val={priorPaidCredit} /></span>
       </div>
+      {timeBarredLatestRoundDate && (
+        <div className="text-muted-foreground" data-testid="gift-credit-time-barred-note">
+          ※ 가장 최근 합산 회차({timeBarredLatestRoundDate})는 증여세 부과제척기간 만료로 부과되지 아니해 그 세액을 공제하지 않고,
+          그 앞의 만료되지 않은 회차 산출세액을 종전 증여재산 산출세액으로 씁니다({GIFT.PRIOR_TAX_CREDIT_PROVISO}). 합산은 그대로 합니다.
+        </div>
+      )}
       {deceasedExclusion &&
         deceasedMarginalNumerator != null &&
         deceasedMarginalDenominator != null && (

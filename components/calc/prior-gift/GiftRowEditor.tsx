@@ -17,6 +17,7 @@ import {
 } from "@/components/calc/inputs/CurrencyInput";
 import { DateInput } from "@/components/ui/date-input";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
+import { GIFT } from "@/lib/tax-engine/legal-codes";
 import {
   GIFT_DONOR_LABELS,
   GIFT_DONOR_LIST,
@@ -651,6 +652,19 @@ export function GiftRowEditor({
           description="이 사전증여의 증여세 부과제척기간(국기법 §26의2④⑤ — 10년, 무신고·부정·거짓누락 15년)이 만료되어 증여세를 부과할 수 없는 경우 선택. 상증법 §28① 단서 전단에 따라 상속세 증여세액공제에서 제외됩니다(§13 상속재산 가산은 유지)."
           checked={gift.giftTaxTimeBarred === true}
           onCheckedChange={(v) => set({ giftTaxTimeBarred: v ? true : undefined })}
+        />
+      )}
+
+      {/* §58① 단서 — 증여세 모드. 같은 필드(giftTaxTimeBarred)를 증여세 계산 시점 기준으로 쓴다(엔진 gift-prior-aggregation.ts·
+       *  gift-special-prior-credit.ts). 합산(§47②·조특법 §30의5① 후단)은 그대로, 그 회차 세액만 납부세액공제에서 뺀다. */}
+      {showGiftPhaseA && (
+        <ToggleCard
+          tone="amber"
+          title="증여세 부과제척기간 만료 (납부세액공제 제외)"
+          description={`이 회차 증여세가 부과되지 않은 채 부과제척기간(국기법 §26의2④ — 10년, 무신고·부정행위·거짓·누락신고 15년. ⑤에 해당하면 과세관청이 안 날부터 1년)이 지났으면 선택하세요. ${GIFT.PRIOR_TAX_CREDIT_PROVISO}에 따라 이 회차 세액은 이번 증여세 납부세액공제에서 빼고, 합산은 그대로 합니다. 이미 신고·결정된 회차는 해당하지 않습니다.`}
+          checked={gift.giftTaxTimeBarred === true}
+          onCheckedChange={(v) => set({ giftTaxTimeBarred: v ? true : undefined })}
+          data-testid="gift-prior-time-barred-toggle"
         />
       )}
 

@@ -516,6 +516,8 @@ export function calcGiftTax(
           deceasedMarginalDenominator: priorAggregation.priorRoundHadDeceasedExclusion
             ? priorAggregation.deceasedAggregationDenominator
             : undefined,
+          // §58① 단서 — 가장 최근 합산 회차가 부과제척기간 만료(⑭ = 그 앞 만료 안 된 회차 ⑦)
+          timeBarredLatestRoundDate: priorAggregation.timeBarredLatestRoundDate,
         }
       : null;
 

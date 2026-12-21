@@ -181,6 +181,8 @@ export const burdenedGiftInfoSchema = z.object({
         roundMarriageBirthDeduction: z.number().int().nonnegative().optional(),
         // 그 회차 증여자의 사망일 — 증여 API ⑫(`prior-gift-schema.ts`)와 같은 형식·같은 규칙. 🔴 등록하지 않으면 침묵 strip(⑫)
         donorDeceasedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 형식").optional(),
+        // 그 회차 증여세 부과제척기간 만료(상증법 §58① 단서 — 공제 제외·합산 유지). 🔴 등록하지 않으면 침묵 strip(⑫)
+        giftTaxTimeBarred: z.boolean().optional(),
       }).superRefine((row, ctx) => {
         const deceasedError = checkDeceasedDonorRule(row);
         if (deceasedError !== null) {

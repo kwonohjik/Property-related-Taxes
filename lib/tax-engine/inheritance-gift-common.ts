@@ -381,11 +381,13 @@ export function calcGiftGenerationSkipSurchargeWithLimit(
           aggregatedTaxBase * 10,
         );
 
+  // ⑨ 종전에 납부한 할증과세액(상증령 §46의3②) — 부과제척기간 만료로 부과되지 아니한 회차 ⑫는 뺀다(gift-prior-aggregation.ts)
+  const priorPaidSurcharge = priorAggregation.paidAdditionalSurcharge ?? priorAggregation.totalAdditionalSurcharge;
   // ⑪ 차감 기할증과세액
   const priorSurchargeCredit =
     surchargeCreditLimit === null
-      ? priorAggregation.totalAdditionalSurcharge
-      : Math.min(priorAggregation.totalAdditionalSurcharge, surchargeCreditLimit);
+      ? priorPaidSurcharge
+      : Math.min(priorPaidSurcharge, surchargeCreditLimit);
 
   // ⑫ 추가 할증세액
   const additionalSurcharge = Math.max(0, surchargeBase - priorSurchargeCredit);
@@ -394,7 +396,7 @@ export function calcGiftGenerationSkipSurchargeWithLimit(
     surchargeBase,
     nonParentLinealRatio: ratio,
     surchargeRate,
-    priorAdditionalCumulative: priorAggregation.totalAdditionalSurcharge,
+    priorAdditionalCumulative: priorPaidSurcharge,
     surchargeCreditLimit,
     priorSurchargeCredit,
     additionalSurcharge,
@@ -420,7 +422,13 @@ export function calcGiftGenerationSkipSurchargeWithLimit(
         },
     {
       label: "⑨ 누적 기할증과세액 (직전 증여 ⑫의 합계)",
-      amount: priorAggregation.totalAdditionalSurcharge,
+      amount: priorPaidSurcharge,
+      ...(priorPaidSurcharge !== priorAggregation.totalAdditionalSurcharge
+        ? {
+            lawRef: GIFT.SURCHARGE_PRIOR_PAID_DEDUCTION,
+            note: `부과제척기간 만료로 부과되지 아니한 회차 ⑫ ${(priorAggregation.totalAdditionalSurcharge - priorPaidSurcharge).toLocaleString("ko-KR")}원은 납부한 할증과세액이 아니라 뺍니다`,
+          }
+        : {}),
     },
     surchargeCreditLimit === null
       ? {

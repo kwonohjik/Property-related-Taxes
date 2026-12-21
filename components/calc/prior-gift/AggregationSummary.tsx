@@ -39,8 +39,9 @@ export function AggregationSummary({
   // §28 공제 대상은 제척기간이 «만료되지 않은» 회차뿐이다 — 엔진과 같은 술어로 거른다.
   // 종전에는 전 회차를 더하고 「§28 공제 대상」이라 라벨링해, 만료 회차가 있으면 실제
   // 공제액보다 큰 금액이 표시됐다.
+  // 증여세 모드의 같은 값은 「회차별 산출세액 합계 (참고)」라 만료 회차도 그대로 더한다(§58① 단서는 엔진이 최근 회차 ⑦에서 처리)
   const totalTaxPaid = gifts
-    .filter((g) => g.giftTaxTimeBarred !== true)
+    .filter((g) => mode !== "inheritance" || g.giftTaxTimeBarred !== true)
     .reduce((s, g) => s + g.giftTaxPaid, 0);
 
   if (total === 0 && outOfWindowTotal === 0) return null;
