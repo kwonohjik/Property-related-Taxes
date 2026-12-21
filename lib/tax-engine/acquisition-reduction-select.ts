@@ -36,6 +36,8 @@ import type { ReductionWarningSource } from "./acquisition-reduction-unselected"
 import type { CalamityDetail, VeteranLoanDetail } from "./types/acquisition-veteran-calamity.types";
 import { collectRegionalHousingCandidates } from "./acquisition-regional-housing-candidates";
 import type { RegionalHousingDetail } from "./types/acquisition-regional-housing.types";
+import { collectBusinessCandidates } from "./acquisition-business-candidates";
+import type { BusinessReductionDetail } from "./types/acquisition-business.types";
 import type { Limited25Params } from "./acquisition-limited-25";
 import type { ReplacementRecalc } from "./acquisition-replacement-reduction";
 import type { PrivateRentalDetail } from "./types/acquisition-rental.types";
@@ -101,6 +103,10 @@ export interface ReductionSelection {
   unsoldAptDetail?: RegionalHousingDetail;
   ruralHousingDetail?: RegionalHousingDetail;
   vacantHouseDetail?: RegionalHousingDetail;
+  /** 지식산업센터(§58의2)·창업중소기업(§58의3)·공장 지방 이전(§80) 판정 — 토글을 켠 경우만 */
+  knowledgeCenterDetail?: BusinessReductionDetail;
+  startupDetail?: BusinessReductionDetail;
+  factoryRelocDetail?: BusinessReductionDetail;
   /** 먼저 적용한 감면(§73 · 종전 §74)과 함께 적용된 다른 감면(§180 단서) — 있으면 위 `reductionAmount`·`reductionSurtax`는 합계 */
   stacked?: StackedSelection;
   /** 상세 카드가 없는 후보(생애최초·출산·양육·전세사기)의 판정 고지 — §180에서 지면 결과 경고에서 뺀다(AR-08 후속) */
@@ -156,7 +162,7 @@ function collectOtherCandidates(
   candidates: ReductionCandidate[]; warnings: string[]; privateRentalDetail?: PrivateRentalDetail;
   agriFacilityDetail?: AgriReductionDetail; returnFarmerDetail?: AgriReductionDetail; seominHouseDetail?: SeominHouseDetail;
   veteranLoanDetail?: VeteranLoanDetail; sourceWarnings: ReductionWarningSource[];
-} & Omit<ReturnType<typeof collectRegionalHousingCandidates>, "candidates" | "warnings"> {
+} & Omit<ReturnType<typeof collectRegionalHousingCandidates>, "candidates" | "warnings"> & Omit<ReturnType<typeof collectBusinessCandidates>, "candidates" | "warnings"> {
   const { input, effectiveInput, taxBase, firstHomeInfo } = args;
   const { acquisitionTax, baseRateTax, selfCultivResult } = ctx;
   const warnings: string[] = [];
@@ -288,6 +294,17 @@ function collectOtherCandidates(
   });
   warnings.push(...regionalWarnings);
   agri.candidates.unshift(...regionalCandidates);
+  // 후보 15~17: 지식산업센터(§58의2)·창업중소기업(§58의3)·공장 지방 이전(§80) — 동액이면 기존 감면이 이기도록 같은 배열 맨 앞에 둔다
+  const { candidates: businessCandidates, warnings: businessWarnings, ...businessDetails } = collectBusinessCandidates({
+    input, propertyType: effectiveInput.propertyType, acquisitionCause: effectiveInput.acquisitionCause,
+    acquisitionDate: args.acquisitionDate, taxBase, acquisitionTax: ctx.acquisitionTax, isSurcharged: args.isAnySurcharged,
+    fullTax: args.acquisitionTax, additional: args.additional, ruralSpecialTax: args.ruralSpecialTax, recalc: args.replacementRecalc,
+    // §177의2 85% 대상(§13①~④ 중과분 제외) · 200만원 판정은 1차 감면 전 산출세액(AR-07)
+    minTaxBaseTax: args.isCorpSurcharged13 ? ctx.baseRateTax : ctx.acquisitionTax, minTaxJudgeTax: args.acquisitionTax,
+    isCorpSurcharged13: args.isCorpSurcharged13,
+  });
+  warnings.push(...businessWarnings);
+  agri.candidates.unshift(...businessCandidates);
   for (const n of agri.candidates) {
     const same = reductionCandidates.find((c) => c.amount === n.amount && (c.type === "first_home" || c.type === "self_cultivation"));
     if (same) {
@@ -299,7 +316,7 @@ function collectOtherCandidates(
   return {
     candidates: reductionCandidates, warnings, privateRentalDetail,
     agriFacilityDetail: agri.agriFacilityDetail, returnFarmerDetail: agri.returnFarmerDetail, seominHouseDetail: agri.seominHouseDetail,
-    veteranLoanDetail, sourceWarnings, ...regionalDetails,
+    veteranLoanDetail, sourceWarnings, ...regionalDetails, ...businessDetails,
   };
 }
 
@@ -400,7 +417,7 @@ function regionalOf(o: Pick<ReductionSelection, "popDeclineDetail" | "unsoldAptD
 /** 선택된 감면이 §6②·§6④·§33②면 그 판정의 근거 조문 */
 function agriLegalBasis(
   type: AcquisitionReductionType | StackedReduction["type"] | undefined,
-  d: { agriFacilityDetail?: AgriReductionDetail; returnFarmerDetail?: AgriReductionDetail; seominHouseDetail?: SeominHouseDetail; veteranLoanDetail?: VeteranLoanDetail } & Pick<ReductionSelection, "popDeclineDetail" | "unsoldAptDetail" | "ruralHousingDetail" | "vacantHouseDetail">,
+  d: { agriFacilityDetail?: AgriReductionDetail; returnFarmerDetail?: AgriReductionDetail; seominHouseDetail?: SeominHouseDetail; veteranLoanDetail?: VeteranLoanDetail } & Pick<ReductionSelection, "popDeclineDetail" | "unsoldAptDetail" | "ruralHousingDetail" | "vacantHouseDetail" | "knowledgeCenterDetail" | "startupDetail" | "factoryRelocDetail">,
 ): string[] {
   if (type === "veteran_loan") return d.veteranLoanDetail?.legalBasis ?? [];
   if (type === "agri_facility") return d.agriFacilityDetail?.legalBasis ?? [];
@@ -410,7 +427,15 @@ function agriLegalBasis(
   if (type === "unsold_apt") return d.unsoldAptDetail?.legalBasis ?? [];
   if (type === "rural_housing") return d.ruralHousingDetail?.legalBasis ?? [];
   if (type === "vacant_house") return d.vacantHouseDetail?.legalBasis ?? [];
+  if (type === "knowledge_center") return d.knowledgeCenterDetail?.legalBasis ?? [];
+  if (type === "startup") return d.startupDetail?.legalBasis ?? [];
+  if (type === "factory_relocation") return d.factoryRelocDetail?.legalBasis ?? [];
   return [];
+}
+
+/** 사업용 3종(§58의2·§58의3·§80) 판정 상세 — 후보 수집 결과에서 그대로 싣는다 */
+function businessOf(o: Pick<ReductionSelection, "knowledgeCenterDetail" | "startupDetail" | "factoryRelocDetail">): Pick<ReductionSelection, "knowledgeCenterDetail" | "startupDetail" | "factoryRelocDetail"> {
+  return { knowledgeCenterDetail: o.knowledgeCenterDetail, startupDetail: o.startupDetail, factoryRelocDetail: o.factoryRelocDetail };
 }
 
 export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection {
@@ -578,7 +603,7 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
       seominHouseDetail: others.seominHouseDetail,
       veteranLoanDetail: others.veteranLoanDetail,
       calamityDetail,
-      ...regionalOf(others),
+      ...regionalOf(others), ...businessOf(others),
       stacked: stacked.stacked,
       sourceWarnings: others.sourceWarnings,
     };
@@ -611,6 +636,7 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
     urbanRedevSurtax: bestReduction.urbanRedevSurtax,
     excessSurtax: bestReduction.excessSurtax,
     limited25: bestReduction.limited25,
+    acquisitionDate: args.acquisitionDate,
     localEducationTax: additional.localEducationTax,
     propertyType: input.propertyType,
     areaSqm: input.areaSqm,
@@ -637,6 +663,6 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
   return {
     reductionAmount, reductionType, bestReduction, reductionSurtax, totalTaxAfterReduction, warnings, legalBasis, privateRentalDetail, replacementDetail, urbanRedevDetail: urbanDetail,
     agriFacilityDetail: others.agriFacilityDetail, returnFarmerDetail: others.returnFarmerDetail, seominHouseDetail: others.seominHouseDetail,
-    veteranLoanDetail: others.veteranLoanDetail, calamityDetail, ...regionalOf(others), sourceWarnings: others.sourceWarnings,
+    veteranLoanDetail: others.veteranLoanDetail, calamityDetail, ...regionalOf(others), ...businessOf(others), sourceWarnings: others.sourceWarnings,
   };
 }

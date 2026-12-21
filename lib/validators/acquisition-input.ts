@@ -15,6 +15,7 @@ import { ACQUIRED_HOUSE_EXCLUSION_CODES } from "@/lib/tax-engine/acquisition-sur
 import { z } from "zod";
 import { DEEMED_PROVISO_VALUES } from "@/lib/tax-engine/acquisition-deemed-proviso";
 import type { AcquisitionTaxInput } from "@/lib/tax-engine/types/acquisition.types";
+import type { BusinessReductionInput } from "@/lib/tax-engine/types/acquisition-business.types";
 import {
   TEMPORARY_TWO_HOUSE_REGION_MESSAGE,
   missingTemporaryTwoHouseRegions,
@@ -25,6 +26,7 @@ import { isSmallHouseCheckApplicable } from "@/lib/tax-engine/acquisition-first-
 import { reductionWholeHouseValue } from "@/lib/tax-engine/acquisition-reduction-whole-value";
 import { determineAcquisitionTiming } from "@/lib/tax-engine/acquisition-timing";
 import { regionalHousingReductionShape } from "@/lib/validators/acquisition-input-regional";
+import { businessReductionShape } from "@/lib/validators/acquisition-input-business";
 
 // ============================================================
 // 공통 프리미티브
@@ -492,6 +494,9 @@ export const acquisitionTaxInputSchema = z.object({
   // ─── 인구감소지역 주택(§75의5)·지방 미분양 아파트(§33의3④)·농어촌 주택개량(§16)·빈집 정비(§75의6) 감면 — 컴패니언 (계획 acquisition-pop-decline-unsold-rural-vacant) ───
   ...regionalHousingReductionShape,
 
+  // ─── 지식산업센터(§58의2)·창업중소기업(§58의3)·공장 지방 이전(§80) 감면 — 컴패니언 (계획 acquisition-business-58-2-58-3-80) ───
+  ...businessReductionShape,
+
   // ─── [P4] 부가세 정밀화 ───
   isRuralRegion: z.boolean().optional(),
   isSmallHouseFirstHome: z.boolean().optional(),
@@ -695,5 +700,7 @@ export type AcquisitionTaxInputSchema = z.infer<typeof acquisitionTaxInputSchema
 const _zodEngineSyncGuards: [
   AcquisitionTaxInputSchema extends AcquisitionTaxInput ? true : never,
   Exclude<keyof AcquisitionTaxInput, keyof AcquisitionTaxInputSchema> extends never ? true : never,
-] = [true, true];
+  // 사업용 감면 3종(§58의2·§58의3·§80) 컴패니언 — 키 누락 시 Zod가 조용히 지운다
+  Exclude<keyof BusinessReductionInput, keyof AcquisitionTaxInputSchema> extends never ? true : never,
+] = [true, true, true];
 void _zodEngineSyncGuards;

@@ -35,6 +35,7 @@ import type { AgriReductionDetail, AgriReductionInput } from "./acquisition-agri
 import type { SeominHouseDetail, SeominHouseReductionInput } from "./acquisition-seomin.types";
 import type { CalamityDetail, VeteranCalamityReductionInput, VeteranLoanDetail } from "./acquisition-veteran-calamity.types";
 import type { RegionalHousingDetail, RegionalHousingReductionInput } from "./acquisition-regional-housing.types";
+import type { BusinessReductionDetail, BusinessReductionInput } from "./acquisition-business.types";
 
 /**
  * 지목변경 간주취득 과세표준의 산정 근거 (「지방세법」 §10의6)
@@ -129,7 +130,7 @@ export type AcquisitionCause =
  * 취득자 유형
  */
 /** 취득세 감면 종류 — 후보 중 감면세액이 큰 1건(지특법 §180) */
-export type AcquisitionReductionType = "first_home" | "self_cultivation" | "birth_childcare" | "jeonse_fraud" | "private_rental" | "replacement" | "urban_redev" | "agri_facility" | "return_farmer" | "seomin_house" | "veteran_loan" | "calamity" | "population_decline" | "unsold_apt" | "rural_housing" | "vacant_house";
+export type AcquisitionReductionType = "first_home" | "self_cultivation" | "birth_childcare" | "jeonse_fraud" | "private_rental" | "replacement" | "urban_redev" | "agri_facility" | "return_farmer" | "seomin_house" | "veteran_loan" | "calamity" | "population_decline" | "unsold_apt" | "rural_housing" | "vacant_house" | "knowledge_center" | "startup" | "factory_relocation";
 
 export type AcquirerType = "individual" | "corporation" | "government" | "nonprofit";
 
@@ -289,7 +290,7 @@ export interface InstallmentPayment {
 /**
  * 취득세 계산기 메인 입력 타입
  */
-export interface AcquisitionTaxInput extends RentalReductionInput, ReplacementReductionInput, UrbanRedevReductionInput, AgriReductionInput, SeominHouseReductionInput, VeteranCalamityReductionInput, RegionalHousingReductionInput {
+export interface AcquisitionTaxInput extends RentalReductionInput, ReplacementReductionInput, UrbanRedevReductionInput, AgriReductionInput, SeominHouseReductionInput, VeteranCalamityReductionInput, RegionalHousingReductionInput, BusinessReductionInput {
   // ─── 물건 정보 ───
   propertyType: PropertyObjectType;
   acquisitionCause: AcquisitionCause;
@@ -787,6 +788,10 @@ export interface AcquisitionTaxResult {
   ruralHousingDetail?: RegionalHousingDetail;
   /** 빈집 정비 감면(지특법 §75의6) 판정 — 토글을 켠 경우만 */
   vacantHouseDetail?: RegionalHousingDetail;
+  /** 지식산업센터(§58의2)·창업중소기업(§58의3)·공장 지방 이전(§80) 감면 판정 — 토글을 켠 경우만 */
+  knowledgeCenterDetail?: BusinessReductionDetail;
+  startupDetail?: BusinessReductionDetail;
+  factoryRelocDetail?: BusinessReductionDetail;
   /** §73 면제와 함께 적용된 다른 감면 1건(지특법 §180 단서) — 있으면 `reductionAmount`·감면 부가세는 §73분과의 합계 */
   stackedReduction?: StackedReduction;
 

@@ -126,6 +126,9 @@ export function assembleAcquisitionResult(ctx: AcquisitionResultContext): Acquis
     unsoldAptDetail: markUnselected(reduction.unsoldAptDetail, "unsold_apt", applied),
     ruralHousingDetail: markUnselected(reduction.ruralHousingDetail, "rural_housing", applied),
     vacantHouseDetail: markUnselected(reduction.vacantHouseDetail, "vacant_house", applied),
+    knowledgeCenterDetail: markUnselected(reduction.knowledgeCenterDetail, "knowledge_center", applied),
+    startupDetail: markUnselected(reduction.startupDetail, "startup", applied),
+    factoryRelocDetail: markUnselected(reduction.factoryRelocDetail, "factory_relocation", applied),
     calamityDetail: reduction.calamityDetail,
     stackedReduction: stacked?.reduction,
 
@@ -156,6 +159,7 @@ export function assembleAcquisitionResult(ctx: AcquisitionResultContext): Acquis
       seomin_house: reduction.seominHouseDetail, veteran_loan: reduction.veteranLoanDetail,
       population_decline: reduction.popDeclineDetail, unsold_apt: reduction.unsoldAptDetail,
       rural_housing: reduction.ruralHousingDetail, vacant_house: reduction.vacantHouseDetail,
+      knowledge_center: reduction.knowledgeCenterDetail, startup: reduction.startupDetail, factory_relocation: reduction.factoryRelocDetail,
     }),
     legalBasis: [...new Set(legalBasis)],
   };

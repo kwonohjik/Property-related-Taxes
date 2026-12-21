@@ -9,6 +9,7 @@
  *   - ./legal-codes/acquisition      — ACQUISITION, ACQUISITION_CONST
  *   - ./legal-codes/acquisition-rental — ACQUISITION_RENTAL, ACQUISITION_RENTAL_CONST (민간임대사업자 §31·§31의3·§177의2)
  *   - ./legal-codes/acquisition-agri — ACQUISITION_AGRI, ACQUISITION_AGRI_CONST (농업용 시설·귀농인·서민주택 §6②·§6④·§33②)
+ *   - ./legal-codes/acquisition-business — ACQUISITION_BUSINESS, ACQUISITION_BUSINESS_CONST (지식산업센터 §58의2·창업중소기업 §58의3·공장 지방 이전 §80)
  *   - ./legal-codes/acquisition-veteran-calamity — ACQUISITION_VETERAN_CALAMITY, ACQUISITION_VETERAN_CALAMITY_CONST (국가유공자 대부금·천재지변 §29①·§92)
  *   - ./legal-codes/acquisition-regional-housing — ACQUISITION_REGIONAL, ACQUISITION_REGIONAL_CONST (인구감소지역 §75의5·미분양 §33의3·농어촌 주택개량 §16·빈집 §75의6)
  *   - ./legal-codes/acquisition-replacement — ACQUISITION_REPLACEMENT, ACQUISITION_REPLACEMENT_CONST (토지수용 대체취득 §73)
@@ -30,6 +31,7 @@ export * from "./legal-codes/surcharge-transition";
 export * from "./legal-codes/surcharge-co-inherited-self";
 export * from "./legal-codes/acquisition";
 export * from "./legal-codes/acquisition-agri";
+export * from "./legal-codes/acquisition-business";
 export * from "./legal-codes/acquisition-veteran-calamity";
 export * from "./legal-codes/acquisition-regional-housing";
 export * from "./legal-codes/acquisition-rental";
