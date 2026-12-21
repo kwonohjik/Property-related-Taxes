@@ -26,6 +26,7 @@ import type { SaleSplitExemption, SaleSplitPair } from "./sale-split-deemed-uncl
 import type { SaleSplitContract } from "./sale-split-contract-judgment";
 import { sec100_3Era } from "./data/sec100-3-split-era";
 import { splitMixedUseHousingStd } from "./mixed-use-housing-std";
+import { mixedPhdTransferHousingStd } from "./transfer-tax-mixed-use-housing-acq";
 import { multiplyByArea } from "./area-utils";
 import { calculateEstimatedAcquisitionPrice, safeMultiplyThenDivide } from "./tax-utils";
 import type {
@@ -224,19 +225,29 @@ export function mixedSaleSplitBlockedReason(a: {
   return null;
 }
 
-/** 양도시 기준시가 4파트 — 엔진 정의 그대로(주택분은 `splitMixedUseHousingStd` 비례 몫 · 계획서 R-8). */
+/**
+ * 양도시 기준시가 4파트 — 엔진 정의 그대로. 주택분은 비-PHD면 `splitMixedUseHousingStd` 비례 몫(계획서 R-8), PHD면 3-시점 엔진의
+ * 양도시 주택 성분(`mixedPhdTransferHousingStd` — 파트별 환산 분모와 같은 값. `docs/00-pm/mixed-use-phd-sale-split.plan.md` §4.1).
+ */
 export function mixedTransferStd4(asset: MixedUseAssetInput, derived: MixedUseDerivedAreas): MixedTransferStd4 {
-  const housing = splitMixedUseHousingStd({
-    housingTotal: asset.transferStandardPrice.housingPrice,
-    landStd: multiplyByArea(asset.transferStandardPrice.landPricePerSqm, derived.residentialLandArea),
-    buildingStd: asset.transferStandardPrice.housingBuildingPrice as number,
-  });
+  const housing = asset.usePreHousingDisclosure && asset.preHousingDisclosure
+    ? phdHousingStd(asset, derived)
+    : splitMixedUseHousingStd({
+        housingTotal: asset.transferStandardPrice.housingPrice,
+        landStd: multiplyByArea(asset.transferStandardPrice.landPricePerSqm, derived.residentialLandArea),
+        buildingStd: asset.transferStandardPrice.housingBuildingPrice as number,
+      });
   return {
     housingLand: housing.landBasis,
     housingBuilding: housing.buildingBasis,
     commercialLand: multiplyByArea(asset.transferStandardPrice.landPricePerSqm, derived.commercialLandArea),
     commercialBuilding: asset.transferStandardPrice.commercialBuildingPrice,
   };
+}
+
+function phdHousingStd(asset: MixedUseAssetInput, derived: MixedUseDerivedAreas): { landBasis: number; buildingBasis: number } {
+  const c = mixedPhdTransferHousingStd(asset, derived);
+  return { landBasis: c.landHousingAtTransfer, buildingBasis: c.buildingHousingAtTransfer };
 }
 
 export interface PreparedMixedSaleSplit {

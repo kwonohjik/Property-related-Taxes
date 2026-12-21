@@ -6,6 +6,7 @@
 import { calculateEstimatedAcquisitionPrice } from "./tax-utils";
 import { safeMultiplyThenDivide } from "./tax-utils";
 import { calcPreHousingDisclosureGain } from "./transfer-tax-pre-housing-disclosure";
+import { phdTransferHousingComponents } from "./transfer-tax-pre-housing-disclosure";
 import {
   applyExprTotalDenominator,
   type ExprTotalValuationDetail,
@@ -67,6 +68,34 @@ export interface HousingEstimatedAcqResult {
   inheritedBuildingAcqPrice?: number;
 }
 
+/** 겸용 PHD 토지면적 — 사용자가 직접 지정한 면적(최초 공시 당시 전체 주택 등)이 있으면 그 값, 없으면 주택부수토지. */
+function mixedPhdLandArea(
+  phd: NonNullable<MixedUseAssetInput["preHousingDisclosure"]>,
+  derived: MixedUseDerivedAreas,
+): number {
+  return (phd.landArea ?? 0) > 0 ? phd.landArea! : derived.residentialLandArea;
+}
+
+/**
+ * 겸용 PHD — 양도시 주택 공시가액의 토지·건물 성분. `calcHousingEstimatedAcq` PHD 분기가 3-시점 엔진에 넘기는 것과 같은 면적으로
+ * 같은 함수(`phdTransferHousingComponents`)를 부른다 — 양도가액 구분 기재의 2차 안분·§100③ 판정 분모(`mixedTransferStd4`)가 쓴다.
+ *
+ * 보유 중 일부 용도변경(Case A·B — 시점별 면적이 갈린다)은 다루지 않는다. 구분 기재·건물 귀속 양도비가 그 조합을 막는다
+ * (`mixedSaleSplitBlockedReason`).
+ */
+export function mixedPhdTransferHousingStd(
+  asset: MixedUseAssetInput,
+  derived: MixedUseDerivedAreas,
+): { landHousingAtTransfer: number; buildingHousingAtTransfer: number } {
+  const phd = asset.preHousingDisclosure!;
+  return phdTransferHousingComponents({
+    transferHousingPrice: phd.transferHousingPrice,
+    landPricePerSqmAtTransfer: phd.landPricePerSqmAtTransfer,
+    landAreaAtTransfer: phd.landAreaAtTransfer ?? mixedPhdLandArea(phd, derived),
+    buildingStdPriceAtTransfer: phd.buildingStdPriceAtTransfer,
+  });
+}
+
 export function calcHousingEstimatedAcq(
   housingTransferPrice: number,
   asset: MixedUseAssetInput,
@@ -99,11 +128,7 @@ export function calcHousingEstimatedAcq(
 
   // §164⑦ PHD 분기 — 겸용주택의 주택부수토지 면적을 토지면적으로 사용
   if (asset.usePreHousingDisclosure && asset.preHousingDisclosure) {
-    // 사용자가 면적을 직접 지정한 경우(최초 공시 당시 전체 주택 등) 우선 사용
-    const effectiveLandArea =
-      (asset.preHousingDisclosure.landArea ?? 0) > 0
-        ? asset.preHousingDisclosure.landArea!
-        : derived.residentialLandArea;
+    const effectiveLandArea = mixedPhdLandArea(asset.preHousingDisclosure, derived);
 
     // ─── 보유 중 일부 용도변경 + PHD 결합 시 시점별 면적·기준시가 영역 분기 (Case A/B) ───
     // Case A: firstDisclosureDate < usageChangeDate

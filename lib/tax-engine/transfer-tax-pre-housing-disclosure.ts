@@ -30,6 +30,42 @@ import { computeEstimatedDeduction, computeLumpSumDeductionBase } from "./tax-ut
 import { safeMultiplyThenDivide } from "./tax-utils";
 
 /**
+ * Step 3 — 양도시 주택 공시가액(P_T)을 토지·건물 성분으로 나눈다(§166⑥). 4부분 모드면 `sumAtTransfer`에 상가건물이 들어간다.
+ */
+function splitPhdHousingAtTransfer(
+  P_T: number,
+  landStdAtTransfer: number,
+  sumAtTransfer: number,
+): { landHousingAtTransfer: number; buildingHousingAtTransfer: number } {
+  const landHousingAtTransfer = sumAtTransfer > 0
+    ? safeMultiplyThenDivide(P_T, landStdAtTransfer, sumAtTransfer)
+    : 0;
+  return { landHousingAtTransfer, buildingHousingAtTransfer: P_T - landHousingAtTransfer };
+}
+
+/**
+ * 양도시 주택 공시가액의 토지·건물 성분 — 4부분이 아닌 모드의 Step 1(양도시 토지기준시가) + Step 3.
+ *
+ * 겸용주택 양도가액 구분 기재(`mixedTransferStd4`)의 2차 안분·§100③ 판정 분모가 이 값을 쓴다. 3-시점 엔진과 **같은 함수**여야 한
+ * 자산 안에 양도시 기준시가가 하나다 — 겸용 비-PHD 산식(`splitMixedUseHousingStd`: 토지기준시가 정수 절사 후 비례)으로 만들면
+ * 격자 34,288건 중 26.5%가 몇 원씩 달랐다(계획서 `docs/00-pm/mixed-use-phd-sale-split.plan.md` §4.1 V-1).
+ * 토지기준시가는 ㎡당 공시지가 × 면적을 절사 없이 쓴다(현행 그대로 — 같은 계획서 §10 별건).
+ */
+export function phdTransferHousingComponents(a: {
+  transferHousingPrice: number;
+  landPricePerSqmAtTransfer: number;
+  landAreaAtTransfer: number;
+  buildingStdPriceAtTransfer: number;
+}): { landHousingAtTransfer: number; buildingHousingAtTransfer: number } {
+  const landStdAtTransfer = a.landPricePerSqmAtTransfer * a.landAreaAtTransfer;
+  return splitPhdHousingAtTransfer(
+    a.transferHousingPrice,
+    landStdAtTransfer,
+    landStdAtTransfer + a.buildingStdPriceAtTransfer,
+  );
+}
+
+/**
  * 개별주택가격 미공시 취득 환산취득가 계산
  *
  * @param totalTransferPrice 총 양도가액
@@ -113,10 +149,15 @@ export function calcPreHousingDisclosureGain(
   const P_T = transferHousingPrice;
 
   // ── Step 3: 주택 공시가액 안분 — 양도시 (§166⑥) ──
-  const landHousingAtTransfer = sumAtTransfer > 0
-    ? safeMultiplyThenDivide(P_T, landStdAtTransfer, sumAtTransfer)
-    : 0;
-  const buildingHousingAtTransfer = P_T - landHousingAtTransfer;
+  // 4부분이 아니면 겸용 구분 기재 분모와 같은 함수를 부른다(같은 식을 두 곳에 쓰지 않는다).
+  const { landHousingAtTransfer, buildingHousingAtTransfer } = fourPartActive
+    ? splitPhdHousingAtTransfer(P_T, landStdAtTransfer, sumAtTransfer)
+    : phdTransferHousingComponents({
+        transferHousingPrice: P_T,
+        landPricePerSqmAtTransfer,
+        landAreaAtTransfer: areaAtTransfer,
+        buildingStdPriceAtTransfer,
+      });
 
   // ── Step 4: 양도가액 분리 ──
   const landTransferPrice = P_T > 0
