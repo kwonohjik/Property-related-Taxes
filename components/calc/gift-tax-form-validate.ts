@@ -27,6 +27,7 @@ import { firstPrefilledPriorRoundIssue } from "@/lib/calc/gift-prior-prefill-gat
 import { giftNomineeBlockMessage } from "@/lib/calc/gift-required-inputs";
 import { giftDeductionEraError } from "@/lib/calc/gift-required-inputs";
 import { giftDropoutPriorDeductionIssue } from "@/lib/calc/gift-required-inputs";
+import { giftPriorTimeBarredIssue } from "@/lib/calc/gift-required-inputs";
 import { giftDateBelowTaxFloor } from "@/lib/calc/gift-required-inputs";
 import { PRE_2000_GIFT_TAX_MESSAGE } from "@/lib/calc/gift-required-inputs";
 import { foreignGiftTaxBaseMissing } from "@/lib/calc/gift-required-inputs";
@@ -178,6 +179,9 @@ export function validateStep(step: number, form: FormState): string | null {
     // §58② drop-out 직전 회차 공제를 입력만으로 구할 수 없음 — ⑫ `refineGiftRequiredInputs`와 같은 술어
     const dropoutIssue = giftDropoutPriorDeductionIssue(form.giftDate, form.donor, form.priorGifts);
     if (dropoutIssue) return dropoutIssue;
+    // §58① 단서(부과제척기간 만료 회차) 계산 불가 조합 — ⑫ `refineGiftRequiredInputs`와 같은 술어
+    const timeBarredIssue = giftPriorTimeBarredIssue(form.giftDate, form.donor, form.priorGifts);
+    if (timeBarredIssue) return timeBarredIssue;
   }
   if (step === 3) {
     // U-25 — 마지막 단계(계산) 재검사: 단계 표시줄(onStepClick)로 Step 0에서 증여일을 고친 뒤
@@ -196,6 +200,8 @@ export function validateStep(step: number, form: FormState): string | null {
     // §58② drop-out — 단계 표시줄로 Step 0(증여일·증여자)을 고친 뒤 Step 2를 건너뛴 계산을 다시 막는다
     const finalDropoutIssue = giftDropoutPriorDeductionIssue(form.giftDate, form.donor, form.priorGifts);
     if (finalDropoutIssue) return finalDropoutIssue;
+    const finalTimeBarredIssue = giftPriorTimeBarredIssue(form.giftDate, form.donor, form.priorGifts);
+    if (finalTimeBarredIssue) return finalTimeBarredIssue;
     /**
      * 🔴 G-07 B1 (⑧ 동기화 지점) — 가산세 축 필수 입력.
      *
@@ -382,6 +388,8 @@ export function validateStep(step: number, form: FormState): string | null {
         // §58② drop-out 직전 회차 공제 — ⑫는 추가 건에도 `refineGiftRequiredInputs`로 같은 술어를 건다
         const subDropoutIssue = giftDropoutPriorDeductionIssue(sub.giftDate, sub.donor, sub.priorGifts);
         if (subDropoutIssue) return `동시증여 건 ${i + 1}: ${subDropoutIssue}`;
+        const subTimeBarredIssue = giftPriorTimeBarredIssue(sub.giftDate, sub.donor, sub.priorGifts);
+        if (subTimeBarredIssue) return `동시증여 건 ${i + 1}: ${subTimeBarredIssue}`;
         const subEraErr = giftDeductionEraError(sub);
         if (subEraErr) return `동시증여 건 ${i + 1}: ${subEraErr}`;
         const subPriorUsedError = priorUsedDeductionError(sub);

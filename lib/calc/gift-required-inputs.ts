@@ -438,3 +438,44 @@ export function giftDropoutPriorDeductionIssue(
   }
   return undefined;
 }
+
+/**
+ * 증여세 §58① 단서(부과제척기간 만료로 부과되지 아니한 회차 — PriorGift.giftTaxTimeBarred) 입력 중 계산할 수 없는 조합의 문구.
+ * 엔진 `aggregatePriorGiftsForGift`의 합산 회차(matchedPriorGifts)를 그대로 읽는다(단일 소스). ⑧(2·3단계·동시증여 추가 건)·⑫ 공용.
+ *   - 가장 최근 합산 회차가 만료라 대신 쓰는 앞 회차(만료 안 된 가장 최근 회차)의 ⑦에 이번 합산 밖 회차(합산기간이 지난 drop-out·
+ *     금번 전 사망 증여자)가 들어 있음: 그 몫을 따로 정할 근거가 없다(자동 안분 금지 — 엔진 `timeBarredSubstituteNeedsMarginal`).
+ *     합산 회차가 모두 만료면 공제할 ⑦이 없어(0) 막지 않는다.
+ *   - 같은 증여일 합산 행끼리 만료 표시가 다름: 한 신고서·결정에 함께 든 회차라 일부만 만료일 수 없다
+ *     (국기법 §26의2④3호 거짓·누락 부분만 15년인 경우는 행을 나눠 표시할 수 없어 계산하지 않는다).
+ */
+export function giftPriorTimeBarredIssue(
+  giftDate: string,
+  donor: GiftDonorRelation | "" | undefined,
+  priorGifts: readonly PriorGift[] | undefined,
+): string | undefined {
+  if (!giftDate || !donor || !priorGifts?.some((g) => g.giftTaxTimeBarred === true)) return undefined;
+  const agg = aggregatePriorGiftsForGift([...priorGifts], giftDate, donor);
+  const matched = agg.matchedPriorGifts;
+  const byDate = new Map<string, Set<boolean>>();
+  for (const g of matched) {
+    const flags = byDate.get(g.giftDate) ?? new Set<boolean>();
+    flags.add(g.giftTaxTimeBarred === true);
+    byDate.set(g.giftDate, flags);
+  }
+  const mixedDate = [...byDate.entries()].find(([, flags]) => flags.size > 1)?.[0];
+  if (mixedDate) {
+    return (
+      `같은 증여일(${mixedDate})에 합산되는 사전증여 행끼리 「증여세 부과제척기간 만료」 표시가 다릅니다. ` +
+      `같은 날 증여는 한 신고·결정에 함께 들어가므로 모두 같게 표시하세요. (${GIFT.PRIOR_TAX_CREDIT_PROVISO})`
+    );
+  }
+  if (agg.timeBarredSubstituteNeedsMarginal === true) {
+    return (
+      "가장 최근 사전증여 회차가 증여세 부과제척기간 만료 회차인데, 대신 공제할 그 앞 회차의 합산에 이번 합산기간이 지난 증여나 " +
+      "사망한 증여자의 증여가 함께 들어 있어 공제할 앞 회차 산출세액을 정할 수 없습니다. 이 조합은 계산을 지원하지 않습니다. " +
+      `(${GIFT.PRIOR_TAX_CREDIT_PROVISO})`
+    );
+  }
+  return undefined;
+}
+

@@ -172,6 +172,13 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // §58① 단서 — 제척기간 만료로 부과되지 아니한 가산 증여재산 세액은 공제 배제 (GIFT.PRIOR_TAX_CREDIT_PROVISO)
+    id: "GIFT.PRIOR_TAX_CREDIT_PROVISO",
+    citation: "상증법 §58 ① 단서",
+    keywords: ["증여세 과세가액에 가산하는 증여재산에 대하여", "제26조의2제4항 또는 제5항에 따른 기간의 만료로 인하여 증여세가 부과되지 아니하는 경우"],
+    keywordMode: "ALL",
+  },
+  {
     id: "INH.FOREIGN_TAX_CREDIT_GIFT",
     citation: "상증법 §59",
     keywords: ["외국에 있는 증여재산", "외국의 법령에 따라 증여세를 부과받은 경우", "증여세산출세액에서 공제"],

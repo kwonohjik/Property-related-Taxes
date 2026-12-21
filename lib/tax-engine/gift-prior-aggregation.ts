@@ -184,6 +184,34 @@ export function findDroppedSubPrior(
   return collectDroppedSubPriors(priorGifts, mostRecentGiftDate, giftDate, currentDonor)[0];
 }
 
+/**
+ * 증여자 사망 합산제외 회차 가운데 그 회차(roundGiftDate) 합산에 함께 들었던 것 — 서일46014-11750 곱셈 안분 대상.
+ * 금번 증여일 전에 사망했고, 그 회차 증여일 당시에는 살아 있었으며(그 전 사망이면 그 회차 ⑦에 없음), 그 회차 합산기간 안·그보다 이전.
+ */
+function collectDeceasedDroppedPriors(
+  priorGifts: readonly PriorGift[],
+  roundGiftDate: string,
+  giftDate: string,
+  currentDonor: GiftDonorRelation,
+): PriorGift[] {
+  const current = parseISO(giftDate);
+  const round = parseISO(roundGiftDate);
+  return priorGifts.filter((g) => {
+    if (g.specialTreatmentType !== undefined) return false;
+    // 부부가 아닌 사망자는 그 회차(이번 증여자의 증여)에 합산됐을 수 없다
+    if (!isAggregationDonor(g, currentDonor) || isDeceasedOtherPerson(g, giftDate)) return false;
+    if (!g.donorDeceasedDate) return false;
+    if (!isBefore(parseISO(g.donorDeceasedDate), current)) return false; // 금번 전 사망
+    // 그 회차 증여일 당시 생존해야 그 회차 ⑦(부·모 합산)에 포함됨 — 그 전 사망이면 이미 제외돼
+    // 곱셈안분 분모(gross)에 넣으면 ⑧ 과소 산정(서일46014-11750 '직전회차=합산' 전제 불성립).
+    if (isBefore(parseISO(g.donorDeceasedDate), round)) return false;
+    return (
+      isWithinSec47Window(g.giftDate, round) && // 그 회차 합산에 포함됐던 회차
+      g.giftDate < roundGiftDate // 그 회차보다 이전
+    );
+  });
+}
+
 // ============================================================
 // 합산 결과 타입
 // ============================================================
@@ -200,6 +228,23 @@ export interface PriorAggregationResult {
    * 합산 대상 없으면 0.
    */
   totalComputedTax: number;
+  /**
+   * §58① 단서 — 가장 최근 합산 회차가 증여세 부과제척기간 만료로 부과되지 아니한 회차(PriorGift.giftTaxTimeBarred)면
+   * 공제에 쓸 ⑦ = 만료 안 된 가장 최근 합산 회차의 ⑦(없으면 0). 그 회차가 만료가 아니면 undefined(종전 그대로).
+   * 회차별 ⑤·⑦은 「그 회차 신고서·결정 내역」 값이므로 만료 회차는 뒤 회차 결정에 들어가지 않았다고 본다 —
+   * 그래서 더 이른 회차만 만료된 경우는 최근 회차 ⑦에 그 세액이 없어 바꿀 것이 없다(사용자 결정 2026-12-21).
+   * §58② 한도 분자(priorAddedTaxBase)는 바꾸지 않는다 — 만료 회차도 「가산한 증여재산」이다(§58② 문언).
+   */
+  timeBarredCreditComputedTax?: number;
+  /** 단서로 공제에서 빠진 가장 최근 합산 회차(만료)의 증여일 — 결과 echo·안내용 */
+  timeBarredLatestRoundDate?: string;
+  /** 단서 — 대신 쓰는 회차(만료 안 된 가장 최근 회차)의 ⑦에 이번 합산 밖 회차(drop-out·사망 증여자)가 들어 있음 → ⑧·⑫ 차단 */
+  timeBarredSubstituteNeedsMarginal?: boolean;
+  /**
+   * 세대생략 ⑨ 「종전에 납부한 할증과세액」(상증령 §46의3②) — 합산 회차 ⑫ 합계에서 부과제척기간 만료로 부과되지 아니한 회차를 뺀 값.
+   * 만료 표시가 없으면 totalAdditionalSurcharge와 같다.
+   */
+  paidAdditionalSurcharge?: number;
   /**
    * R-6 재차증여 체인 drop-out: 직전회차(matched[0])가 그 자신의 사전증여를 합산했고,
    * 그 사전증여가 금번 증여의 §47② cutoff(10년)에서 탈락한 경우 true.
@@ -400,6 +445,27 @@ export function aggregatePriorGiftsForGift(
   const totalComputedTax = matched[0]?.computedTax ?? 0;
   const priorAddedTaxBase = matched[0]?.giftTaxBase ?? 0;
 
+  // §58① 단서 — 가장 최근 합산 회차가 부과제척기간 만료로 부과되지 아니한 회차면 공제 ⑦은 만료 안 된 가장 최근 회차의 ⑦
+  //   (같은 증여일 행끼리 만료 표시가 다르면 ⑧·⑫ `giftPriorTimeBarredIssue`가 막는다)
+  let timeBarredCreditComputedTax: number | undefined;
+  let timeBarredLatestRoundDate: string | undefined;
+  let timeBarredSubstituteNeedsMarginal: boolean | undefined;
+  if (matched[0]?.giftTaxTimeBarred === true) {
+    timeBarredLatestRoundDate = matched[0].giftDate;
+    const substitute = matched.find((p) => p.giftTaxTimeBarred !== true);
+    timeBarredCreditComputedTax = substitute?.computedTax ?? 0;
+    // 대신 쓰는 회차의 ⑦에 이번 합산에 들지 않은 회차(합산기간 밖 drop-out·사망 증여자)가 들어 있으면 그 몫을 뺄 근거가 없다 —
+    //   ⑧·⑫ `giftPriorTimeBarredIssue`가 막는다(자동 안분 금지). 판정은 만료 회차가 아니라 대신 쓰는 회차 기준이다.
+    timeBarredSubstituteNeedsMarginal =
+      substitute !== undefined &&
+      (collectDroppedSubPriors(priorGifts, substitute.giftDate, giftDate, currentDonor).length > 0 ||
+        collectDeceasedDroppedPriors(priorGifts, substitute.giftDate, giftDate, currentDonor).length > 0);
+    warnings.push(
+      `사전증여 ${matched[0].giftDate} — 증여세 부과제척기간 만료로 부과되지 아니한 회차라 그 세액은 납부세액공제에서 뺍니다. ` +
+        `§47② 합산은 그대로 합니다 (${GIFT.PRIOR_TAX_CREDIT_PROVISO})`,
+    );
+  }
+
   // R-6: 재차증여 체인 drop-out 감지 (재재산-610)
   //   직전회차(matched[0])가 그 자신의 사전증여를 합산했고, 그 사전증여가 금번 합산기간에서
   //   탈락한 경우 → matched[0].computedTax는 그 사전증여분을 포함 → 가산재산 산출세액 ⑭은 순증분으로 축소.
@@ -428,20 +494,7 @@ export function aggregatePriorGiftsForGift(
   let deceasedSurvivingPriorAmount = 0;
   let deceasedAggregationDenominator = 0;
   if (mostRecent) {
-    const deceasedDropped = priorGifts.filter((g) => {
-      if (g.specialTreatmentType !== undefined) return false;
-      // 부부가 아닌 사망자는 직전 회차(이번 증여자의 증여)에 합산됐을 수 없다
-      if (!isAggregationDonor(g, currentDonor) || isDeceasedOtherPerson(g, giftDate)) return false;
-      if (!g.donorDeceasedDate) return false;
-      if (!isBefore(parseISO(g.donorDeceasedDate), current)) return false; // 금번 전 사망
-      // 직전회차 증여일 당시 생존해야 그 회차 ⑦(부·모 합산)에 포함됨 — 그 전 사망이면 이미 제외돼
-      // 곱셈안분 분모(gross)에 넣으면 ⑧ 과소 산정(서일46014-11750 '직전회차=합산' 전제 불성립).
-      if (isBefore(parseISO(g.donorDeceasedDate), parseISO(mostRecent.giftDate))) return false;
-      return (
-        isWithinSec47Window(g.giftDate, parseISO(mostRecent.giftDate)) && // 직전 합산에 포함됐던 회차
-        g.giftDate < mostRecent.giftDate // 직전회차보다 이전
-      );
-    });
+    const deceasedDropped = collectDeceasedDroppedPriors(priorGifts, mostRecent.giftDate, giftDate, currentDonor);
     if (deceasedDropped.length > 0) {
       priorRoundHadDeceasedExclusion = true;
       // 서일46014-11750 분모는 "부·모 합산 gross 증여재산가액" — 분자(생존분)도 동일 gross 기준으로
@@ -480,6 +533,10 @@ export function aggregatePriorGiftsForGift(
     (s, p) => s + (p.additionalGenerationSkipSurcharge ?? 0),
     0,
   );
+  // 부과제척기간 만료로 부과되지 아니한 회차의 할증세액은 「납부한」 할증과세액이 아니다(상증령 §46의3② — §58① 단서와 같은 취지)
+  const paidAdditionalSurcharge = matched
+    .filter((p) => p.giftTaxTimeBarred !== true)
+    .reduce((s, p) => s + (p.additionalGenerationSkipSurcharge ?? 0), 0);
   const nonParentLinealAmount =
     getDonorGroup(currentDonor) === "B" ? totalAmount : 0;
   const nonParentLinealPre2016Amount =
@@ -503,6 +560,10 @@ export function aggregatePriorGiftsForGift(
     totalAmount,
     totalTaxPaid,
     totalComputedTax,
+    ...(timeBarredCreditComputedTax !== undefined
+      ? { timeBarredCreditComputedTax, timeBarredLatestRoundDate, timeBarredSubstituteNeedsMarginal }
+      : {}),
+    paidAdditionalSurcharge,
     priorRoundHadDropout,
     droppedSubPrior,
     dropoutPriorAddedTaxBase,
@@ -552,6 +613,8 @@ export function aggregatePriorGiftsForGift(
  *     금번 공제를 가액 비율로 안분했다(교재 사례4 PDF 92,264천원도 같은 방식) — 이번 산식과 값이 다르다(2208 을설로 대체).
  *   직전 회차 공제(`dropoutPriorRoundDeduction`)가 음수면 ⑧·⑫가 막는다(자동 안분 fallback 금지).
  * §57⑩(2016.2.5. 전 세대생략 할증 한도)도 이 ⑤_prior를 분자로 쓴다.
+ * ③ §58① 단서(가장 최근 합산 회차가 부과제척기간 만료): ⑭ = 만료 안 된 가장 최근 회차 ⑦(`timeBarredCreditComputedTax`, 없으면 0).
+ *    ⑤_prior는 ①②의 보정을 그대로 받는다(§58② 분자·§57⑩ 분자 불변). 대신 쓰는 회차에 ①② 몫이 있으면 ⑧·⑫가 막는다.
  * 메인 경로와 조특법 특례 2-스트림의 일반 스트림이 같이 쓴다. 해당 없으면 입력을 그대로 돌려준다.
  */
 export function resolveEffectivePriorAggregation(
@@ -560,6 +623,21 @@ export function resolveEffectivePriorAggregation(
   netCurrentValue: number,
   /** 금번 스트림 §54 재해손실공제 적용액(스트림 잔액 상한 뒤) — 사망 안분 분기에서만 쓴다 */
   disasterLossApplied = 0,
+): PriorAggregationResult {
+  // §58① 단서 — 가장 최근 합산 회차가 만료면 공제 ⑦만 바꾼다(⑤_prior는 ①② 보정 그대로). 대신 쓰는 회차 ⑦에 이번 합산 밖
+  //   회차 몫이 있으면 ⑧·⑫ `giftPriorTimeBarredIssue`가 막는다(그 몫을 따로 정할 근거가 없다 — `timeBarredSubstituteNeedsMarginal`)
+  const resolved = resolveMarginalPriorAggregation(priorAggregation, taxBase, netCurrentValue, disasterLossApplied);
+  return priorAggregation.timeBarredCreditComputedTax !== undefined
+    ? { ...resolved, totalComputedTax: priorAggregation.timeBarredCreditComputedTax }
+    : resolved;
+}
+
+/** ①② 사망 안분·R-6 drop-out 보정(⑭·⑤_prior) — `resolveEffectivePriorAggregation`의 본체 */
+function resolveMarginalPriorAggregation(
+  priorAggregation: PriorAggregationResult,
+  taxBase: number,
+  netCurrentValue: number,
+  disasterLossApplied: number,
 ): PriorAggregationResult {
   if (!priorAggregation.priorRoundHadDeceasedExclusion && !priorAggregation.priorRoundHadDropout) {
     return priorAggregation;

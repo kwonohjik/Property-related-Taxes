@@ -122,11 +122,16 @@ export function specialPriorGiftTaxAt(gifts: readonly PriorGift[], index: number
   return specialStreamTax(gifts[index], specialPriorsAt(gifts, index));
 }
 
-/** 같은 수증자·같은 유형 앞 회차 — 그 행에 입력된 기납부 증여세를 기납부 특례세액으로 */
+/**
+ * 같은 수증자·같은 유형 앞 회차 — 그 행에 입력된 기납부 증여세를 기납부 특례세액으로.
+ * 상속 모드의 부과제척기간 만료 표시(§28① 단서 — 상속세 결정 때 기준)는 그 회차 당시 증여세 계산(§58① 단서 — 그 증여세 결정 때 기준)과
+ * 시점이 달라 앞 회차 공제에 옮기지 않는다(giftTaxTimeBarred 제거 — 자동값은 표시와 무관하게 종전 그대로).
+ */
 function specialPriorsAt(gifts: readonly PriorGift[], index: number): PriorGift[] {
   return earlierSameDoneeSpecialIndices(gifts, index).map((i) => ({
     ...gifts[i],
     priorSpecialTaxPaid: gifts[i].giftTaxPaid ?? 0,
+    giftTaxTimeBarred: undefined,
   }));
 }
 

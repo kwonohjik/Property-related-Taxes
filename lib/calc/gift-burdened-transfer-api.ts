@@ -208,6 +208,8 @@ export function buildGiftBurdenedTransferBody(
           ...(p.roundMarriageBirthDeduction !== undefined ? { roundMarriageBirthDeduction: p.roundMarriageBirthDeduction } : {}),
           // 증여자 사망일 — 이번 증여일 전 사망이면 엔진이 주 건과 같이 §47② 합산에서 빼고 §58을 안분한다(재산-58·서일46014-11750)
           ...(p.donorDeceasedDate ? {donorDeceasedDate: p.donorDeceasedDate } : {}),
+          // 부과제척기간 만료 회차 — 주 건(`calcGiftTax`)과 같은 §58① 단서. ⑧이 막는 조합(`giftPriorTimeBarredIssue`)은 증여 API ⑫가 먼저 막는다
+          ...(p.giftTaxTimeBarred === true ? { giftTaxTimeBarred: true } : {}),
         }))
     : undefined;
 

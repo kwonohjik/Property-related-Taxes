@@ -6,6 +6,7 @@
  * 종전 특례분에 낸 세액은 §58①로 공제하되, §58② 한도(산출세액 × 가산한 증여재산의 과세표준 ÷ 합산 과세표준)를 넘지 못한다.
  * 사전-2024-법규재산-0526 질의2: 「합산하여 산출세액을 산출한 후 「상속세 및 증여세법」제58조에 따른 납부세액공제를 적용」.
  * 한도 적용은 사용자 결정(2026-12-21) — 상속 쪽은 §30의5⑩이 §28② 한도를 명문으로 배제해 한도가 없다.
+ * §58① 단서: 부과제척기간 만료로 부과되지 아니한 회차(PriorGift.giftTaxTimeBarred)의 세액은 낸 세액 합계에서 뺀다 — 한도 분자(가산한 증여재산)는 그대로.
  *
  * 가산한 증여재산의 과세표준 = 종전 특례 증여가액 합계 − 가장 최근 종전 회차 증여일 구간의 특례 공제(5억·10억).
  *   일반 증여 §58② 한도의 분자(직전 합산 회차 ⑤ — gift-tax.ts)와 같은 축이다. 종전 신고의 재해손실공제·감정평가수수료는
@@ -46,7 +47,20 @@ export function specialPriorTaxCredit(
   kindLabel: string,
   breakdown: CalculationStep[],
 ): SpecialPriorTaxCredit {
-  const paid = Math.max(0, priors.reduce((s, p) => s + (p.priorSpecialTaxPaid ?? 0), 0));
+  // §58① 단서 — 부과제척기간 만료로 부과되지 아니한 회차(giftTaxTimeBarred)의 세액은 공제하지 않는다(합산은 그대로)
+  const barredPaid = priors.filter((p) => p.giftTaxTimeBarred === true).reduce((s, p) => s + (p.priorSpecialTaxPaid ?? 0), 0);
+  if (barredPaid > 0) {
+    breakdown.push({
+      label: `과거 ${kindLabel} 특례 — 부과제척기간 만료 회차 세액 공제 제외 (${GIFT.PRIOR_TAX_CREDIT_PROVISO})`,
+      amount: 0,
+      lawRef: GIFT.PRIOR_TAX_CREDIT_PROVISO,
+      note: `만료 회차에 입력한 세액 ${barredPaid.toLocaleString("ko-KR")}원은 빼지 않습니다 — 합산은 그대로`,
+    });
+  }
+  const paid = Math.max(
+    0,
+    priors.filter((p) => p.giftTaxTimeBarred !== true).reduce((s, p) => s + (p.priorSpecialTaxPaid ?? 0), 0),
+  );
   if (paid === 0) return { paid: 0, credit: 0 };
 
   const latestPriorDate = priors.reduce((d, p) => (p.giftDate > d ? p.giftDate : d), "");

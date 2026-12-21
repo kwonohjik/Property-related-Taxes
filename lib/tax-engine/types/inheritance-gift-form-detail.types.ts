@@ -102,6 +102,11 @@ export interface PriorGiftCreditDetail {
    * 그 밖의 시기는 undefined(⑮ = ⑦ × ⑤_prior / ⑤).
    */
   valueRatio?: { priorAddedValue: number; aggregatedValue: number };
+  /**
+   * §58① 단서 — 가장 최근 합산 회차(이 증여일)가 부과제척기간 만료로 부과되지 아니해 ⑭에 그 앞의 만료 안 된 회차 ⑦을 썼다.
+   * 해당 없으면 undefined(gift-prior-aggregation.ts `timeBarredCreditComputedTax`).
+   */
+  timeBarredLatestRoundDate?: string;
 }
 
 // ============================================================
