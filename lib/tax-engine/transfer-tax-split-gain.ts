@@ -32,6 +32,7 @@ import { requiresHousingBuildingStdAtAcq } from "@/lib/calc/transfer-tax-split-a
 import { calcLandStdPriceAtAcq } from "@/lib/calc/transfer-tax-split-acq-mode";
 import { calcPreHousingDisclosureGain } from "./transfer-tax-pre-housing-disclosure";
 import { resolveTransferPriceSplit } from "./transfer-tax-split-sale-price";
+import { applyPhdSaleSplit } from "./transfer-tax-phd-sale-split";
 import { bgSplitGainResult } from "./burdened-gift-split-parts";
 import {
   applyHousingExpropriationValuation,
@@ -453,11 +454,13 @@ function calcSplitGainPreDisclosure(input: TransferTaxInput): SplitGainResult {
     compensationTotal: input.housingCompensationTotal,
     compensationBasisTotal: input.housingCompensationBasisTotal,
   });
-  const phd = calcPreHousingDisclosureGain(
+  const phdRaw = calcPreHousingDisclosureGain(
     input.transferPrice,
     { ...input.preHousingDisclosure!, ownershipRatio: input.ownershipRatio, isUnregistered: input.isUnregistered },
     housingExprVal?.denominator,
   );
+  // 양도가액 구분 — 계약서 구분 기재·§100③·감정평가 안분을 일반 분리 경로와 같은 판정으로(③ 성분이 안분 basis). 구분 가액이 쓰이면 환산은 파트별.
+  const { phd, judgment: saleSplitJudgment, apportionBasisKind: saleApportionBasisKind } = applyPhdSaleSplit(input, phdRaw);
 
   // 추가 필요경비(자본적지출) 안분 — preHousingDisclosure 경로에서도 적용
   const totalExpenses = input.expenses ?? 0;
@@ -580,6 +583,9 @@ function calcSplitGainPreDisclosure(input: TransferTaxInput): SplitGainResult {
     selfOwns: input.selfOwns ?? "both",
     preHousingDisclosureDetail: phd,
     housingExpropriationValuationDetail: housingExprVal?.detail,
+    // §100③ 판정·안분 basis echo — 비-PHD 경로와 같은 필드(구분 기재가 있으면 판정, 없으면 basis 종류).
+    ...(saleSplitJudgment ? { saleSplitJudgment } : {}),
+    ...(saleApportionBasisKind ? { saleApportionBasisKind } : {}),
   };
 }
 

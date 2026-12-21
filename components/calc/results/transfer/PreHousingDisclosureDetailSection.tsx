@@ -126,6 +126,10 @@ export function PreHousingDisclosureDetailSection({ result, phdApartment, onPrin
         label="총 환산취득가"
         value={phd.totalEstimatedAcquisitionPrice}
         formula={
+          // 구분 가액이 적용되면 파트별 환산의 합이다(엔진 `applyPhdSaleSplit`) — 총액 × 비율 산식은 그 값을 유도하지 못한다.
+          phd.saleSplitSource ? (
+            `토지 환산취득가(${fmt(phd.landAcquisitionPrice)}) + 건물 환산취득가(${fmt(phd.buildingAcquisitionPrice)})`
+          ) : (
           <>
             양도가액 {fmt(i.totalTransferPrice)} ×{" "}
             <Frac
@@ -138,13 +142,18 @@ export function PreHousingDisclosureDetailSection({ result, phdApartment, onPrin
               }
             />
           </>
+          )
         }
       />
 
       {/* 4. 양도가액 분리 */}
       <div className="pt-2 mt-2 border-t border-border">
         <p className="text-caption font-medium text-muted-foreground mb-1">
-          양도가액 분리 (양도시 기준시가 비율 적용)
+          {phd.saleSplitSource === "declared"
+            ? `양도가액 분리 (계약서 구분 기재 가액 — ${TRANSFER.SPLIT_DECLARED_VALUE})`
+            : phd.saleSplitSource === "appraisal"
+              ? "양도가액 분리 (양도시 감정평가가액 비율 적용)"
+              : "양도가액 분리 (양도시 기준시가 비율 적용)"}
         </p>
         <PhdRow
           label="양도시 토지 주택가격 성분"
@@ -164,6 +173,11 @@ export function PreHousingDisclosureDetailSection({ result, phdApartment, onPrin
           value={phd.landTransferPrice}
           highlight
           formula={
+            phd.saleSplitSource === "declared" ? (
+              "계약서에 구분 기재한 토지 양도가액"
+            ) : phd.saleSplitSource === "appraisal" ? (
+              "양도가액을 양도시 토지·건물 감정평가가액 비율로 안분한 토지 몫"
+            ) : (
             <>
               양도가액 {fmt(i.totalTransferPrice)} ×{" "}
               <Frac
@@ -171,6 +185,7 @@ export function PreHousingDisclosureDetailSection({ result, phdApartment, onPrin
                 bottom={`양도시 주택가격 ${fmt(i.transferHousingPrice)}`}
               />
             </>
+            )
           }
         />
         <PhdRow
@@ -209,6 +224,9 @@ export function PreHousingDisclosureDetailSection({ result, phdApartment, onPrin
           value={phd.landAcquisitionPrice}
           highlight
           formula={
+            phd.saleSplitSource ? (
+              <PartEstimatedFormula part="토지" transfer={phd.landTransferPrice} atAcq={phd.landHousingAtAcquisition} atTransfer={phd.landHousingAtTransfer} conv={phd.conversionDenominator} transferHousingPrice={i.transferHousingPrice} />
+            ) : (
             <>
               총 환산취득가 {fmt(phd.totalEstimatedAcquisitionPrice)} ×{" "}
               <Frac
@@ -216,13 +234,20 @@ export function PreHousingDisclosureDetailSection({ result, phdApartment, onPrin
                 bottom={`${convertedName} ${fmt(phd.estimatedHousingPriceAtAcquisition)}`}
               />
             </>
+            )
           }
         />
         <PhdRow
           label="건물 환산취득가"
           value={phd.buildingAcquisitionPrice}
           highlight
-          formula={`총 환산취득가(${fmt(phd.totalEstimatedAcquisitionPrice)}) - 토지 환산취득가(${fmt(phd.landAcquisitionPrice)})`}
+          formula={
+            phd.saleSplitSource ? (
+              <PartEstimatedFormula part="건물" transfer={phd.buildingTransferPrice} atAcq={phd.buildingHousingAtAcquisition} atTransfer={phd.buildingHousingAtTransfer} conv={phd.conversionDenominator} transferHousingPrice={i.transferHousingPrice} />
+            ) : (
+              `총 환산취득가(${fmt(phd.totalEstimatedAcquisitionPrice)}) - 토지 환산취득가(${fmt(phd.landAcquisitionPrice)})`
+            )
+          }
         />
       </div>
 
@@ -245,5 +270,32 @@ export function PreHousingDisclosureDetailSection({ result, phdApartment, onPrin
         />
       </div>
     </div>
+  );
+}
+
+/**
+ * 구분 가액이 적용된 파트의 환산 산식 — 엔진 `applyPhdSaleSplit`(`transfer-tax-phd-sale-split.ts`)과 같은 식:
+ * 그 파트 양도가액 × 취득시 성분 ÷ 양도시 성분 (§164⑨1호 특례면 × 양도시 주택가격 ÷ 낮춘 분모).
+ */
+function PartEstimatedFormula(props: {
+  part: "토지" | "건물";
+  transfer: number;
+  atAcq: number;
+  atTransfer: number;
+  conv?: number;
+  transferHousingPrice: number;
+}) {
+  const fmt = (n: number) => n.toLocaleString("ko-KR");
+  return (
+    <>
+      {props.part} 양도가액 {fmt(props.transfer)} ×{" "}
+      <Frac top={`취득시 ${props.part} 성분 ${fmt(props.atAcq)}`} bottom={`양도시 ${props.part} 성분 ${fmt(props.atTransfer)}`} />
+      {props.conv !== undefined && (
+        <>
+          {" "}×{" "}
+          <Frac top={`양도시 주택가격 ${fmt(props.transferHousingPrice)}`} bottom={`${TRANSFER.EXPROPRIATION_VALUATION_CLAUSE_1} 적용 ${fmt(props.conv)}`} />
+        </>
+      )}
+    </>
   );
 }

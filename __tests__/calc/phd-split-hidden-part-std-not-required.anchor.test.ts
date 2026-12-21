@@ -66,3 +66,12 @@ describe("§164⑦ 3-시점 분리 경로 — 겸용주택은 제외(자기 mixe
     expect(phdSplitBothEstimated(asset({ isMixedUseHouse: true }), false)).toBe(false);
   });
 });
+
+describe("§164⑦ 3-시점 분리 경로 — V4 구분양도 근거는 3-시점 ③이 준다", () => {
+  it("구분양도 + 양도가액 둘 다 비움 — ③ 비율로 안분되므로 막지 않는다", () => {
+    expect(validateSplitDirectInputs(asset({ saleSplitMode: "actual" }), "자산", TD)).toBeNull();
+  });
+  it("같은 조합에서 3-시점을 끄면 종전대로 막는다", () => {
+    expect(validateSplitDirectInputs(asset({ saleSplitMode: "actual", usePreHousingDisclosure: false }), "자산", TD)).not.toBeNull();
+  });
+});
