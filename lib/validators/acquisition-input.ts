@@ -24,6 +24,7 @@ import { smallHouseIssueMessage } from "@/lib/tax-engine/acquisition-first-home-
 import { isSmallHouseCheckApplicable } from "@/lib/tax-engine/acquisition-first-home-era";
 import { reductionWholeHouseValue } from "@/lib/tax-engine/acquisition-reduction-whole-value";
 import { determineAcquisitionTiming } from "@/lib/tax-engine/acquisition-timing";
+import { regionalHousingReductionShape } from "@/lib/validators/acquisition-input-regional";
 
 // ============================================================
 // 공통 프리미티브
@@ -487,6 +488,9 @@ export const acquisitionTaxInputSchema = z.object({
   calamityBuildingValue: z.number().nonnegative().optional(),
   calamityBereavedRelation: z.enum(["parent", "spouse", "child", "other"]).optional(),
   calamityDeathConfirmed: z.boolean().optional(),
+
+  // ─── 인구감소지역 주택(§75의5)·지방 미분양 아파트(§33의3④)·농어촌 주택개량(§16)·빈집 정비(§75의6) 감면 — 컴패니언 (계획 acquisition-pop-decline-unsold-rural-vacant) ───
+  ...regionalHousingReductionShape,
 
   // ─── [P4] 부가세 정밀화 ───
   isRuralRegion: z.boolean().optional(),

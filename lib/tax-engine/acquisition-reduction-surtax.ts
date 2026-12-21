@@ -7,11 +7,17 @@
  *   서민주택(§4 9호 · 영 §4⑤ 국민주택 규모 이하).
  * - 농특세 부과분(§5①6호) 감면: 생애최초·출산·양육·전세사기(같은 정액 공제 — 결정 Q-2 (가)) — 2% 치환 산출세액에 §36의3① 규칙을 다시 적용한 금액이 6호 과세표준
  *   (계획: docs/00-pm/acquisition-rural-6ho-after-reduction.plan.md · 결정 Q-6 (가)). 자경농지는 6호가 이미 0(§4 10호).
+ * - 인구감소지역 주택(§75의5)·지방 미분양 아파트(§33의3④)·빈집 정비(§75의6): 25% 경감형 — 지방교육세는 법정 감면율(조례 포함 시 합산율)로 감면(Q-3 (a)),
+ *   6호는 2% 치환 세액에 같은 한도 규칙을 다시 적용(`calcLimited25`). §16 농어촌 주택개량: 면제 구간만 교육세 연동 · 감면분 농특세 비과세(영 §4⑦5호) · 6호는 280만원 규칙 재적용.
+ *   (계획: docs/00-pm/acquisition-pop-decline-unsold-rural-vacant.plan.md D-4·D-5)
  *
  * 원 미만: 교육세 감면액을 절사하고 남은 금액 = 교육세 − 감면액 — 본세 감면(§6① 50% 경감액 절사)과 같은 방식.
  */
 import { ACQUISITION, ACQUISITION_AGRI, ACQUISITION_CONST, ACQUISITION_RENTAL, ACQUISITION_REPLACEMENT } from "./legal-codes";
 import { ACQUISITION_URBAN_REDEV } from "./legal-codes";
+import { ACQUISITION_REGIONAL } from "./legal-codes";
+import { calcLimited25 } from "./acquisition-limited-25";
+import type { Limited25Params } from "./acquisition-limited-25";
 import { ACQUISITION_VETERAN_CALAMITY } from "./legal-codes";
 import { applyRate } from "./tax-utils";
 import { safeMultiplyThenDivide } from "./tax-utils";
@@ -63,6 +69,8 @@ export function computeReductionSurtax(args: {
   urbanRedevSurtax?: { localEducationTaxReduction: number; ruralSpecialTaxReduction: number };
   /** 국가유공자 대부금(§29①)·천재지변(§92) — 후보가 초과분 재계산으로 구한 교육세·6호 감면(감면율 없음). 감면분 농특세는 비과세 */
   excessSurtax?: { localEducationTaxReduction: number; ruralSpecialTaxReduction: number };
+  /** 25% 경감형 — 6호 과세표준에 같은 한도·조례 규칙을 다시 적용 */
+  limited25?: Limited25Params;
 }): ReductionSurtaxResult {
   const none: ReductionSurtaxResult = {
     localEducationTaxReduction: 0, ruralSpecialTaxOnReduction: 0, ruralSpecialTaxReduction: 0, warnings: [], legalBasis: [],
@@ -129,6 +137,9 @@ export function computeReductionSurtax(args: {
   } else if (args.reductionType === "seomin_house") {
     // 농특세령 §4⑦5호 — 「지방세특례제한법」 제33조제1항ㆍ제2항 감면분 비과세(법 §4 12호 위임)
     legalBasis.push(ACQUISITION_AGRI.RURAL_EXEMPT_SEOMIN_33);
+  } else if (args.reductionType === "rural_housing") {
+    // 농특세령 §4⑦5호 — 「지방세특례제한법」 제16조제1항 감면분 비과세(법 §4 12호 위임)
+    legalBasis.push(ACQUISITION_REGIONAL.RURAL_EXEMPT_DECREE_4_7_5_16);
   } else if (isNationalHousingScale(args)) {
     legalBasis.push(ACQUISITION.RURAL_EXEMPT_SEOMIN_REDUCTION);
   } else {
@@ -163,12 +174,21 @@ export function computeReductionSurtax(args: {
     ruralSpecialTaxReduction = Math.max(0, ruralBefore - ruralAfter);
     if (ruralSpecialTaxReduction > 0) legalBasis.push(ACQUISITION.RURAL_BASE_AFTER_REDUCTION);
   } else if (
-    (args.reductionType === "birth_childcare" || args.reductionType === "jeonse_fraud") &&
+    (args.reductionType === "birth_childcare" || args.reductionType === "jeonse_fraud" || args.reductionType === "rural_housing") &&
     args.fixedDeductionCap !== undefined && ruralBefore > 0 && args.ruralSpecialTaxBase !== undefined
   ) {
     const R = args.ruralSpecialTaxBase;
     const cut = calcFixedDeductionAmount({ assessedTax: R, acquisitionTax: R, cap: args.fixedDeductionCap }).amount;
     const ruralAfter = applyRate(R - cut, ACQUISITION_CONST.RURAL_SURCHARGE_RATE);
+    ruralSpecialTaxReduction = Math.max(0, ruralBefore - ruralAfter);
+    if (ruralSpecialTaxReduction > 0) legalBasis.push(ACQUISITION.RURAL_BASE_AFTER_REDUCTION);
+  } else if (
+    (args.reductionType === "population_decline" || args.reductionType === "unsold_apt" || args.reductionType === "vacant_house") &&
+    args.limited25 && ruralBefore > 0 && args.ruralSpecialTaxBase !== undefined
+  ) {
+    // 25% 경감형 — 2% 치환 세액 R에 같은 한도(75만원·150만원)·조례 규칙을 다시 적용(계획서 V-4: 해석례 없음 — 기존 정액 감면과 같은 방식 유추)
+    const R = args.ruralSpecialTaxBase;
+    const ruralAfter = applyRate(R - calcLimited25(R, args.limited25).amount, ACQUISITION_CONST.RURAL_SURCHARGE_RATE);
     ruralSpecialTaxReduction = Math.max(0, ruralBefore - ruralAfter);
     if (ruralSpecialTaxReduction > 0) legalBasis.push(ACQUISITION.RURAL_BASE_AFTER_REDUCTION);
   }

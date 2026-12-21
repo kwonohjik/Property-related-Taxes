@@ -28,6 +28,7 @@ import { LOCAL_ADDITIONS } from "./manifest/additions-local";
 import { LOCAL_DECREE_ADDITIONS } from "./manifest/additions-local-decree";
 import { LOCAL_VETERAN_CALAMITY_ADDITIONS } from "./manifest/additions-local-veteran-calamity";
 import { LOCAL_RULE_ADDITIONS } from "./manifest/additions-local-rule";
+import { LOCAL_REGIONAL_HOUSING_ADDITIONS } from "./manifest/additions-local-regional-housing";
 import { COMPREHENSIVE_ADDITIONS } from "./manifest/additions-comprehensive";
 import { COMMON_ADDITIONS } from "./manifest/additions-common";
 
@@ -359,6 +360,7 @@ export const VERIFICATION_MANIFEST: VerificationRule[] = [
   ...LOCAL_DECREE_ADDITIONS,
   ...LOCAL_VETERAN_CALAMITY_ADDITIONS,
   ...LOCAL_RULE_ADDITIONS,
+  ...LOCAL_REGIONAL_HOUSING_ADDITIONS,
   ...COMPREHENSIVE_ADDITIONS,
   ...COMMON_ADDITIONS,
 ];

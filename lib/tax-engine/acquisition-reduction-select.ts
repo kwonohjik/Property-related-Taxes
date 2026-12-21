@@ -34,6 +34,9 @@ import { calamityLostToUrban, lostToCalamity, resolveReplacementVsCalamity, urba
 import { legacy180Notice } from "./acquisition-reduction-unselected";
 import type { ReductionWarningSource } from "./acquisition-reduction-unselected";
 import type { CalamityDetail, VeteranLoanDetail } from "./types/acquisition-veteran-calamity.types";
+import { collectRegionalHousingCandidates } from "./acquisition-regional-housing-candidates";
+import type { RegionalHousingDetail } from "./types/acquisition-regional-housing.types";
+import type { Limited25Params } from "./acquisition-limited-25";
 import type { ReplacementRecalc } from "./acquisition-replacement-reduction";
 import type { PrivateRentalDetail } from "./types/acquisition-rental.types";
 import type { ReplacementDetail } from "./types/acquisition-replacement.types";
@@ -68,6 +71,8 @@ export interface ReductionCandidate {
   urbanRedevSurtax?: { localEducationTaxReduction: number; ruralSpecialTaxReduction: number };
   /** 국가유공자 대부금(§29①)·천재지변(§92) — 초과분으로 다시 계산한 교육세·6호 감면(감면율 없음) */
   excessSurtax?: { localEducationTaxReduction: number; ruralSpecialTaxReduction: number };
+  /** 25% 경감형(§75의5·§33의3④·§75의6) — 6호 농특세를 같은 규칙(한도·조례)으로 2% 치환 세액에 다시 적용한다 */
+  limited25?: Limited25Params;
 }
 
 export interface ReductionSelection {
@@ -91,6 +96,11 @@ export interface ReductionSelection {
   /** 국가유공자 대부금(§29①)·천재지변 피해(§92) 판정 — 토글을 켠 경우만 */
   veteranLoanDetail?: VeteranLoanDetail;
   calamityDetail?: CalamityDetail;
+  /** 인구감소지역 주택(§75의5)·지방 미분양 아파트(§33의3④)·농어촌 주택개량(§16)·빈집 정비(§75의6) 판정 — 토글을 켠 경우만 */
+  popDeclineDetail?: RegionalHousingDetail;
+  unsoldAptDetail?: RegionalHousingDetail;
+  ruralHousingDetail?: RegionalHousingDetail;
+  vacantHouseDetail?: RegionalHousingDetail;
   /** 먼저 적용한 감면(§73 · 종전 §74)과 함께 적용된 다른 감면(§180 단서) — 있으면 위 `reductionAmount`·`reductionSurtax`는 합계 */
   stacked?: StackedSelection;
   /** 상세 카드가 없는 후보(생애최초·출산·양육·전세사기)의 판정 고지 — §180에서 지면 결과 경고에서 뺀다(AR-08 후속) */
@@ -146,7 +156,7 @@ function collectOtherCandidates(
   candidates: ReductionCandidate[]; warnings: string[]; privateRentalDetail?: PrivateRentalDetail;
   agriFacilityDetail?: AgriReductionDetail; returnFarmerDetail?: AgriReductionDetail; seominHouseDetail?: SeominHouseDetail;
   veteranLoanDetail?: VeteranLoanDetail; sourceWarnings: ReductionWarningSource[];
-} {
+} & Omit<ReturnType<typeof collectRegionalHousingCandidates>, "candidates" | "warnings"> {
   const { input, effectiveInput, taxBase, firstHomeInfo } = args;
   const { acquisitionTax, baseRateTax, selfCultivResult } = ctx;
   const warnings: string[] = [];
@@ -271,6 +281,13 @@ function collectOtherCandidates(
       });
     }
   }
+  // 후보 11~14: 인구감소지역 주택(§75의5)·지방 미분양 아파트(§33의3④)·농어촌 주택개량(§16)·빈집 정비(§75의6) — 동액이면 기존 감면이 이기도록 같은 배열 앞쪽에 둔다
+  const { candidates: regionalCandidates, warnings: regionalWarnings, ...regionalDetails } = collectRegionalHousingCandidates({
+    input, propertyType: effectiveInput.propertyType, acquisitionCause: effectiveInput.acquisitionCause,
+    acquisitionDate: args.acquisitionDate, taxBase, acquisitionTax: ctx.acquisitionTax,
+  });
+  warnings.push(...regionalWarnings);
+  agri.candidates.unshift(...regionalCandidates);
   for (const n of agri.candidates) {
     const same = reductionCandidates.find((c) => c.amount === n.amount && (c.type === "first_home" || c.type === "self_cultivation"));
     if (same) {
@@ -282,7 +299,7 @@ function collectOtherCandidates(
   return {
     candidates: reductionCandidates, warnings, privateRentalDetail,
     agriFacilityDetail: agri.agriFacilityDetail, returnFarmerDetail: agri.returnFarmerDetail, seominHouseDetail: agri.seominHouseDetail,
-    veteranLoanDetail, sourceWarnings,
+    veteranLoanDetail, sourceWarnings, ...regionalDetails,
   };
 }
 
@@ -375,15 +392,24 @@ function toCalamityCandidate(d: CalamityDetail): ReductionCandidate {
   };
 }
 
+/** 4개 지역·주택 감면(§75의5·§33의3④·§16·§75의6) 판정 상세 — 후보 수집 결과에서 그대로 싣는다 */
+function regionalOf(o: Pick<ReductionSelection, "popDeclineDetail" | "unsoldAptDetail" | "ruralHousingDetail" | "vacantHouseDetail">): Pick<ReductionSelection, "popDeclineDetail" | "unsoldAptDetail" | "ruralHousingDetail" | "vacantHouseDetail"> {
+  return { popDeclineDetail: o.popDeclineDetail, unsoldAptDetail: o.unsoldAptDetail, ruralHousingDetail: o.ruralHousingDetail, vacantHouseDetail: o.vacantHouseDetail };
+}
+
 /** 선택된 감면이 §6②·§6④·§33②면 그 판정의 근거 조문 */
 function agriLegalBasis(
   type: AcquisitionReductionType | StackedReduction["type"] | undefined,
-  d: { agriFacilityDetail?: AgriReductionDetail; returnFarmerDetail?: AgriReductionDetail; seominHouseDetail?: SeominHouseDetail; veteranLoanDetail?: VeteranLoanDetail },
+  d: { agriFacilityDetail?: AgriReductionDetail; returnFarmerDetail?: AgriReductionDetail; seominHouseDetail?: SeominHouseDetail; veteranLoanDetail?: VeteranLoanDetail } & Pick<ReductionSelection, "popDeclineDetail" | "unsoldAptDetail" | "ruralHousingDetail" | "vacantHouseDetail">,
 ): string[] {
   if (type === "veteran_loan") return d.veteranLoanDetail?.legalBasis ?? [];
   if (type === "agri_facility") return d.agriFacilityDetail?.legalBasis ?? [];
   if (type === "return_farmer") return d.returnFarmerDetail?.legalBasis ?? [];
   if (type === "seomin_house") return d.seominHouseDetail?.legalBasis ?? [];
+  if (type === "population_decline") return d.popDeclineDetail?.legalBasis ?? [];
+  if (type === "unsold_apt") return d.unsoldAptDetail?.legalBasis ?? [];
+  if (type === "rural_housing") return d.ruralHousingDetail?.legalBasis ?? [];
+  if (type === "vacant_house") return d.vacantHouseDetail?.legalBasis ?? [];
   return [];
 }
 
@@ -552,6 +578,7 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
       seominHouseDetail: others.seominHouseDetail,
       veteranLoanDetail: others.veteranLoanDetail,
       calamityDetail,
+      ...regionalOf(others),
       stacked: stacked.stacked,
       sourceWarnings: others.sourceWarnings,
     };
@@ -583,6 +610,7 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
     replacementSurtax: bestReduction.replacementSurtax,
     urbanRedevSurtax: bestReduction.urbanRedevSurtax,
     excessSurtax: bestReduction.excessSurtax,
+    limited25: bestReduction.limited25,
     localEducationTax: additional.localEducationTax,
     propertyType: input.propertyType,
     areaSqm: input.areaSqm,
@@ -609,6 +637,6 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
   return {
     reductionAmount, reductionType, bestReduction, reductionSurtax, totalTaxAfterReduction, warnings, legalBasis, privateRentalDetail, replacementDetail, urbanRedevDetail: urbanDetail,
     agriFacilityDetail: others.agriFacilityDetail, returnFarmerDetail: others.returnFarmerDetail, seominHouseDetail: others.seominHouseDetail,
-    veteranLoanDetail: others.veteranLoanDetail, calamityDetail, sourceWarnings: others.sourceWarnings,
+    veteranLoanDetail: others.veteranLoanDetail, calamityDetail, ...regionalOf(others), sourceWarnings: others.sourceWarnings,
   };
 }

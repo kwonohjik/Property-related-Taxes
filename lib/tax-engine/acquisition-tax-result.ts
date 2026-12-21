@@ -122,6 +122,10 @@ export function assembleAcquisitionResult(ctx: AcquisitionResultContext): Acquis
     returnFarmerDetail: markUnselected(reduction.returnFarmerDetail, "return_farmer", applied),
     seominHouseDetail: markUnselected(reduction.seominHouseDetail, "seomin_house", applied),
     veteranLoanDetail: markUnselected(reduction.veteranLoanDetail, "veteran_loan", applied),
+    popDeclineDetail: markUnselected(reduction.popDeclineDetail, "population_decline", applied),
+    unsoldAptDetail: markUnselected(reduction.unsoldAptDetail, "unsold_apt", applied),
+    ruralHousingDetail: markUnselected(reduction.ruralHousingDetail, "rural_housing", applied),
+    vacantHouseDetail: markUnselected(reduction.vacantHouseDetail, "vacant_house", applied),
     calamityDetail: reduction.calamityDetail,
     stackedReduction: stacked?.reduction,
 
@@ -150,6 +154,8 @@ export function assembleAcquisitionResult(ctx: AcquisitionResultContext): Acquis
       self_cultivation: selfCultivationReductionDetail, private_rental: reduction.privateRentalDetail, replacement: reduction.replacementDetail,
       urban_redev: reduction.urbanRedevDetail, agri_facility: reduction.agriFacilityDetail, return_farmer: reduction.returnFarmerDetail,
       seomin_house: reduction.seominHouseDetail, veteran_loan: reduction.veteranLoanDetail,
+      population_decline: reduction.popDeclineDetail, unsold_apt: reduction.unsoldAptDetail,
+      rural_housing: reduction.ruralHousingDetail, vacant_house: reduction.vacantHouseDetail,
     }),
     legalBasis: [...new Set(legalBasis)],
   };
