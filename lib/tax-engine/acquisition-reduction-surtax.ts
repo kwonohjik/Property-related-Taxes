@@ -16,6 +16,7 @@
 import { ACQUISITION, ACQUISITION_AGRI, ACQUISITION_CONST, ACQUISITION_RENTAL, ACQUISITION_REPLACEMENT } from "./legal-codes";
 import { ACQUISITION_URBAN_REDEV } from "./legal-codes";
 import { ACQUISITION_REGIONAL } from "./legal-codes";
+import { ACQUISITION_BUSINESS, ACQUISITION_BUSINESS_CONST } from "./legal-codes";
 import { calcLimited25 } from "./acquisition-limited-25";
 import type { Limited25Params } from "./acquisition-limited-25";
 import { ACQUISITION_VETERAN_CALAMITY } from "./legal-codes";
@@ -71,6 +72,8 @@ export function computeReductionSurtax(args: {
   excessSurtax?: { localEducationTaxReduction: number; ruralSpecialTaxReduction: number };
   /** 25% 경감형 — 6호 과세표준에 같은 한도·조례 규칙을 다시 적용 */
   limited25?: Limited25Params;
+  /** 취득일(YYYY-MM-DD) — 창업중소기업(§58의3)의 감면분 농특세 비과세 근거(2024.1.1. 전 §4 3호 · 이후 4의2호) */
+  acquisitionDate?: string;
 }): ReductionSurtaxResult {
   const none: ReductionSurtaxResult = {
     localEducationTaxReduction: 0, ruralSpecialTaxOnReduction: 0, ruralSpecialTaxReduction: 0, warnings: [], legalBasis: [],
@@ -87,6 +90,17 @@ export function computeReductionSurtax(args: {
     return {
       localEducationTaxReduction: r.localEducationTaxReduction, ruralSpecialTaxOnReduction: 0,
       ruralSpecialTaxReduction: r.ruralSpecialTaxReduction, warnings, legalBasis,
+    };
+  }
+
+  // 공장 지방 이전(§80 · 농특세령 §4⑦5호) 초과액이 있으면 — 초과액으로 다시 계산한 교육세·6호 차이(감면분 농특세 비과세)
+  if (args.reductionType === "factory_relocation" && args.excessSurtax) {
+    legalBasis.push(ACQUISITION_BUSINESS.RURAL_EXEMPT_DECREE_4_7_5_58_2_80);
+    return {
+      localEducationTaxReduction: Math.min(args.localEducationTax, args.excessSurtax.localEducationTaxReduction),
+      ruralSpecialTaxOnReduction: 0,
+      ruralSpecialTaxReduction: Math.min(args.ruralSpecialTax ?? 0, args.excessSurtax.ruralSpecialTaxReduction),
+      warnings, legalBasis,
     };
   }
 
@@ -140,6 +154,14 @@ export function computeReductionSurtax(args: {
   } else if (args.reductionType === "rural_housing") {
     // 농특세령 §4⑦5호 — 「지방세특례제한법」 제16조제1항 감면분 비과세(법 §4 12호 위임)
     legalBasis.push(ACQUISITION_REGIONAL.RURAL_EXEMPT_DECREE_4_7_5_16);
+  } else if (args.reductionType === "knowledge_center" || args.reductionType === "factory_relocation") {
+    // 농특세령 §4⑦5호 — 「지방세특례제한법」 제58조의2·제80조 감면분 비과세(법 §4 12호 위임) — 명시 분기(else로 떨어지면 20% 부과)
+    legalBasis.push(ACQUISITION_BUSINESS.RURAL_EXEMPT_DECREE_4_7_5_58_2_80);
+  } else if (args.reductionType === "startup") {
+    // 농특세법 §4 4의2호(2024.1.1.~) · 그 전 §4 3호 — 「제58조의3」 감면분 비과세
+    legalBasis.push(args.acquisitionDate !== undefined && args.acquisitionDate.slice(0, 10) < ACQUISITION_BUSINESS_CONST.SU_VENTURE_ACQ_FROM
+      ? ACQUISITION_BUSINESS.RURAL_EXEMPT_LAW_4_3
+      : ACQUISITION_BUSINESS.RURAL_EXEMPT_LAW_4_4_2);
   } else if (isNationalHousingScale(args)) {
     legalBasis.push(ACQUISITION.RURAL_EXEMPT_SEOMIN_REDUCTION);
   } else {
@@ -163,7 +185,8 @@ export function computeReductionSurtax(args: {
     if (ruralSpecialTaxReduction > 0) legalBasis.push(ACQUISITION.RURAL_BASE_AFTER_REDUCTION);
   } else if (
     (args.reductionType === "private_rental" || args.reductionType === "urban_redev" || args.reductionType === "agri_facility" ||
-      args.reductionType === "return_farmer" || args.reductionType === "seomin_house") &&
+      args.reductionType === "return_farmer" || args.reductionType === "seomin_house" ||
+      args.reductionType === "knowledge_center" || args.reductionType === "startup" || args.reductionType === "factory_relocation") &&
     args.reductionRate !== undefined && ruralBefore > 0 && args.ruralSpecialTaxBase !== undefined
   ) {
     // 민간임대사업자 — 2% 치환 세액 R에 같은 감면율(면제 1 · 85% · 50% · 25%)을 다시 적용(기존 정액 감면과 같은 방식 · 계획서 V-4)

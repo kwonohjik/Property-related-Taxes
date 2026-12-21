@@ -18,4 +18,7 @@ export const ACQUISITION_REDUCTION_NAMES: Record<AcquisitionReductionType, strin
   unsold_apt: "지방 미분양 아파트",
   rural_housing: "농어촌 주택개량",
   vacant_house: "빈집 정비",
+  knowledge_center: "지식산업센터",
+  startup: "창업중소기업",
+  factory_relocation: "공장 지방 이전",
 };
