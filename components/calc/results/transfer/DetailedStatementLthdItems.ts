@@ -10,6 +10,7 @@
 
 import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
 import { isTable2Applied } from "@/components/calc/results/transfer/lthd-split-display";
+import { table2Fallback } from "@/components/calc/results/transfer/lthd-split-display";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import type { PerPropertyBreakdown } from "@/lib/tax-engine/types/transfer-aggregate.types";
 import { calcLongTermRate } from "@/lib/tax-engine/transfer-tax-mixed-use-helpers";
@@ -102,11 +103,10 @@ export function setLongTermDeductionItems(
   });
 
   // 보유분/거주분 분리 — splitLtDeduction 정확 산식 사용 (§95② 표2)
-  // useTable2 휴리스틱: 거주 ≥ 24개월 (1세대1주택 고가주택 표2 적용 신호)
   // FilingFormTable·BundledAllocationCard와 동일 정책 (DRY 핵심 로직 재사용)
   const totalHoldingMs = holdingMonthsFromDates(primary?.acquisitionDate, transferDate);
-  // 표2 여부는 엔진 신호가 정본이다 — 폼값 휴리스틱은 fallback (#067).
-  const useTable2 = isTable2Applied(result.steps, residenceMs >= 24);
+  // 표2 여부는 엔진 신호가 정본이다 — sub-step이 없을 때의 대체 판정은 `table2Fallback`(새 결과=표1 · 옛 결과=거주 ≥ 24개월).
+  const useTable2 = isTable2Applied(result.steps, table2Fallback(result, residenceMs));
   const totalLth = isAggregate
     ? properties.reduce((s, p) => s + p.longTermHoldingDeduction, 0)
     : result.longTermHoldingDeduction;
@@ -118,8 +118,10 @@ export function setLongTermDeductionItems(
   // 둘 다 신고서(`FilingFormTableAggregateHelpers`)가 읽는 `filingDisplay.lthd*`와 같은 값이다. echo가 없는 구 이력은 아래 종전 재안분.
   const engineEcho = (p: PerPropertyBreakdown) => {
     if (p.splitDetail) return sumSplitLthdAmounts(p.splitDetail, p.longTermHoldingDeduction);
+    // 집계 echo(`resolveLthdPartsEcho`)는 재개발 분기 합·표2 sub-step·표1(보유분 전액)을 싣는다 — 신고서 합산 표가 읽는 값과 같다.
+    // 종전에는 재개발만 읽어 표1 자산이 아래 재안분(거주 ≥ 24개월 추정)으로 떨어져 거주 기간분이 생겼다(계획서 D-2).
     const fd = p.filingDisplay;
-    if (!p.redevelopmentDetail || (fd?.lthdHoldingPart === undefined && fd?.lthdResidencePart === undefined)) return null;
+    if (fd?.lthdHoldingPart === undefined && fd?.lthdResidencePart === undefined) return null;
     return { holdingAmount: fd.lthdHoldingPart ?? p.longTermHoldingDeduction, residenceAmount: fd.lthdResidencePart ?? 0 };
   };
   const splitForAsset = (p: PerPropertyBreakdown) => {

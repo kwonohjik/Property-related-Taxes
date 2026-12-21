@@ -26,6 +26,7 @@ import { splitCarryoverView } from "@/lib/tax-engine/transfer-tax-split-carryove
 import {
   resolveLthdSplit,
   isTable2Applied,
+  table2Fallback,
 } from "@/components/calc/results/transfer/lthd-split-display";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
@@ -524,7 +525,7 @@ export function buildRows(
    */
   const useTable2 = mu
     ? mu.housingPart.longTermDeductionTable === 2
-    : (isRHTable1Only ? false : isTable2Applied(result.steps, residenceMs >= 24));
+    : (isRHTable1Only ? false : isTable2Applied(result.steps, table2Fallback(result, residenceMs)));
 
   if ((mode === "fourpart" || mode === "mixed-4col") && mu) {
     // 엔진 파트 echo가 정본, 옛 결과는 종전 근사 — `FilingFormTableFinancials.ts` `fourPartLthdSplitRows`.

@@ -88,9 +88,17 @@ function screen(r: ReturnType<typeof calculateTransferTax>, transfer: string, ac
   };
 }
 
-/** 엔진 sub-step이 없는 옛 이력(resultData) — 보유·거주 sub-step을 걷어낸 사본. */
+/**
+ * 엔진 sub-step이 없는 옛 이력(resultData) — 보유·거주 sub-step을 걷어낸 사본.
+ * 표지 `lthdTable2OneHouseAxis`(2026-10-11~)도 걷는다 — sub-step(2026-05-12~)보다 늦게 생겨 옛 이력에는 둘 다 없다.
+ * 표지가 남으면 화면은 「새 결과 · sub-step 없음 = 표1」로 읽는다(`table2Fallback` — 계획서 owner-split-phd-gate-and-lthd-table1-display D-2).
+ */
 function withoutLthdSubSteps(r: ReturnType<typeof calculateTransferTax>) {
-  return { ...r, steps: r.steps.filter((s) => s.label !== "보유 기간분 장특" && s.label !== "거주 기간분 장특") };
+  return {
+    ...r,
+    lthdTable2OneHouseAxis: undefined,
+    steps: r.steps.filter((s) => s.label !== "보유 기간분 장특" && s.label !== "거주 기간분 장특"),
+  };
 }
 
 const CASES: Array<{ name: string; acq: string; tr: string; res: number; total: number; holding: number; residence: number; code: string }> = [
