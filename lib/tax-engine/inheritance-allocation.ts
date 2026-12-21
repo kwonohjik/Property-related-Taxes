@@ -301,16 +301,14 @@ export function calcHeirAllocation(
     specialTaxBaseByDonee,
     corporateComputedTaxByDonee,
   } = sumPriorGiftsByDonee(priorGifts);
-  // §28① 단서 전단 — 증여세 부과제척기간 만료 증여는 ⑥(직접·간접배부)·⑫a·⑩a에는 그대로 두고
-  //   §28 공제 집계(⑩b·⑩c·⑫b 분자·⑫c)에서만 뺀다(요약 calcGiftTaxCredit의 creditableGifts와 같은 기준).
+  // §28① 단서 전단 — 증여세 부과제척기간 만료 증여는 ⑥(직접·간접배부)·⑫a·⑩a·한도 분자(⑩b·⑫b — §28② 「가산한 증여재산의
+  //   과세표준」)에는 그대로 두고 공제할 증여세(⑩c·⑫c의 Min 왼쪽)에서만 뺀다(요약 calcGiftTaxCredit과 같은 기준).
   //   특례 증여도 같다 — 조특법 §30의5⑩(§30의6⑤ 준용)은 §28②만 배제한다.
   const credit = sumPriorGiftsByDonee(filterCreditableGifts(priorGifts));
-  /** 제척기간 만료로 공제에서 뺀 증여세·한도 분자 과세표준 echo (있을 때만) */
-  const timeBarredEcho = (id: string, taxBaseCut: number) => {
+  /** 제척기간 만료로 공제에서 뺀 증여세 echo (있을 때만) */
+  const timeBarredEcho = (id: string) => {
     const tax = (computedTaxByDonee.get(id) ?? 0) - (credit.computedTaxByDonee.get(id) ?? 0);
-    return tax > 0 || taxBaseCut > 0
-      ? { priorGiftTimeBarredTax: tax, priorGiftTimeBarredTaxBase: taxBaseCut }
-      : {};
+    return tax > 0 ? { priorGiftTimeBarredTax: tax } : {};
   };
   // 2001.1.1. 전 상속개시분 — 구 §28② 재산가액 비율. ⑩b 분모 = 과세가액(§13 가산 증여 포함),
   //   ⑫b 분모 = 과세가액 − 상속인·수유자가 받지 않은 가산 증여(구 §3③ — 손자 등 비상속인 증여는 빠진다).
@@ -323,12 +321,12 @@ export function calcHeirAllocation(
     const { taxableEstateValue } = giftCreditValueRatio;
     return { computedTax, taxableEstateValue, heirsEstateValue: taxableEstateValue - (allGiftTotal - payerGiftTotal) };
   })();
-  /** 공제 대상 일반 증여(제척기간 만료·조특법 특례 제외)의 증여재산가액 — 구 §28② 후단 분자 */
+  /** 가산한 일반 증여(조특법 특례 제외 — 제척기간 만료분 포함)의 증여재산가액 — 구 §28② 후단 분자 */
   const creditGeneralValueOf = (id: string) =>
-    filterCreditableGifts(priorGifts)
+    priorGifts
       .filter((g) => g.doneeId === id && g.specialTreatmentType === undefined)
       .reduce((s, g) => s + g.giftAmount, 0);
-  /** 상속인·수유자 외 자연인 ⑩b·⑩c — 한도 분자·증여세 모두 공제 대상(제척기간 만료 제외) 증여만 */
+  /** 상속인·수유자 외 자연인 ⑩b·⑩c — 한도 분자는 가산한 증여 전부, 증여세는 공제 대상(제척기간 만료 제외)만 */
   const nonHeirCreditOfAmounts = (gtb: number, giftValue: number, giftTax: number) => {
     const limit = valueRatioEcho
       ? valueRatioLimit(computedTax, giftValue, valueRatioEcho.taxableEstateValue)
@@ -336,9 +334,9 @@ export function calcHeirAllocation(
     return { limit, credit: giftCreditExcludedByThreshold ? 0 : Math.min(giftTax, limit) };
   };
   const nonHeirCreditOf = (id: string) => {
-    const giftValue = credit.amountByDonee.get(id) ?? 0;
+    const giftValue = amountByDonee.get(id) ?? 0;
     return {
-      ...nonHeirCreditOfAmounts(credit.taxBaseByDonee.get(id) ?? 0, giftValue, credit.computedTaxByDonee.get(id) ?? 0),
+      ...nonHeirCreditOfAmounts(taxBaseByDonee.get(id) ?? 0, giftValue, credit.computedTaxByDonee.get(id) ?? 0),
       ...(valueRatioEcho ? { valueRatioGiftValue: giftValue } : {}),
     };
   };
@@ -362,7 +360,7 @@ export function calcHeirAllocation(
     (h) => !isForProfitCorporate(h) && !isInheritanceTaxPayer(h, legalShares),
   );
   // 수증자를 고르지 않은 비상속인 행(카드 없음)도 같은 산식 — 상증령 §3①2호(inheritance-allocation-manual-non-heir.ts)
-  const manualNonHeir = sumManualNonHeirGifts(priorGifts, filterCreditableGifts(priorGifts), nonHeirCreditOfAmounts);
+  const manualNonHeir = sumManualNonHeirGifts(priorGifts, nonHeirCreditOfAmounts);
   const nonPayerNaturalGiftTaxBase =
     nonPayerNaturals.reduce((s, h) => s + (taxBaseByDonee.get(h.id) ?? 0), 0) + (manualNonHeir?.giftTaxBase ?? 0);
   // §28② 본문 공제 합 = Σ Min(증여세 산출세액, floor(computedTax × giftTaxBase / taxBase))
@@ -411,11 +409,10 @@ export function calcHeirAllocation(
 
     if (isCorporate) {
       // 영리법인: §3의2② — 사전증여분 echo + 유증분 배부(=면제세액). inheritance-allocation-corporate.ts
-      // §28① 단서 전단 — 제척기간 만료 증여는 한도 분자에서 뺀다(inheritance-corporate-exemption-step.ts와 같은 기준). ⑥ 직접배부·⑩a는 그대로.
-      const corporateCreditTaxBase = credit.taxBaseByDonee.get(heir.id) ?? 0;
+      // §28① 단서 전단 — 제척기간 만료 증여는 공제할 세액에서만 뺀다. 한도 분자·⑥ 직접배부·⑩a는 그대로
+      //   (inheritance-corporate-exemption-step.ts와 같은 기준).
       const corporateBarredTax =
         (corporateComputedTaxByDonee.get(heir.id) ?? 0) - (credit.corporateComputedTaxByDonee.get(heir.id) ?? 0);
-      const corporateBarredTaxBase = giftTaxBase - corporateCreditTaxBase;
       perHeir[heir.id] = {
         ...buildCorporateRow({
           heirId: heir.id,
@@ -424,8 +421,8 @@ export function calcHeirAllocation(
           giftTaxBase: directShareOf(giftTaxBase),
           // Phase B4 D-6: §3의2② 한도 echo (inheritance-corporate-exemption.ts와 동일 산식)
           priorGiftLimit:
-            taxBase > 0 && corporateCreditTaxBase > 0
-              ? safeMultiplyThenDivide(computedTax, corporateCreditTaxBase, taxBase)
+            taxBase > 0 && giftTaxBase > 0
+              ? safeMultiplyThenDivide(computedTax, giftTaxBase, taxBase)
               : 0,
           priorGiftComputedTax:
             corporateComputedTaxByDonee.get(heir.id) ??
@@ -442,9 +439,7 @@ export function calcHeirAllocation(
           distributableTax,
           computedTaxShareDenominator,
         }),
-        ...(corporateBarredTax > 0 || corporateBarredTaxBase > 0
-          ? { priorGiftTimeBarredTax: corporateBarredTax, priorGiftTimeBarredTaxBase: corporateBarredTaxBase }
-          : {}),
+        ...(corporateBarredTax > 0 ? { priorGiftTimeBarredTax: corporateBarredTax } : {}),
         ...zeroBaseGiftEcho(giftTaxBase),
       };
       continue;
@@ -478,7 +473,7 @@ export function calcHeirAllocation(
         nonHeirGiftCredit: nonHeirCredit, // ⑩c = Min(증여세, 한도) — §28① 단서면 0
         ...(valueRatioGiftValue !== undefined ? { priorGiftCreditValueRatioGiftValue: valueRatioGiftValue } : {}),
         priorGiftComputedTax: giftTax, // ⑩a (제척기간 만료분 포함 — 서식 칸)
-        ...timeBarredEcho(heir.id, giftTaxBase - (credit.taxBaseByDonee.get(heir.id) ?? 0)),
+        ...timeBarredEcho(heir.id),
         ...zeroBaseGiftEcho(giftTaxBase),
       };
       continue;
@@ -542,14 +537,13 @@ export function calcHeirAllocation(
     //   조특법 §30의5⑩·§30의6⑤ 특례분은 「같은 조 제2항에도 불구하고」 §28② 후단 한도를 받지 않는다.
     //   그래서 한도 분자(가산한 증여재산의 과세표준)도 일반 증여분만 — 특례 과세표준을 넣으면 특례 몫의
     //   산출세액이 일반분 한도로 한 번 더 쓰인다. 분모(과세표준상당액, 상증령 §3①1호)와 직접배부는 특례 포함 그대로.
-    //   §28① 단서: 제척기간 만료 증여는 증여세·한도 분자에서 빼고(credit 집계), 과세가액 5억원 이하면 ⑫c 전부 0.
+    //   §28① 단서: 제척기간 만료 증여는 증여세에서만 빼고(credit 집계 — 한도 분자에는 남긴다), 과세가액 5억원 이하면 ⑫c 전부 0.
     const giftTaxPaid = computedTaxByDonee.get(heir.id) ?? 0; // ⑫a echo — 제척기간 만료분 포함(서식 칸)
     const creditSpecialTax = credit.specialTaxByDonee.get(heir.id) ?? 0;
     const specialGiftTax = giftCreditExcludedByThreshold ? 0 : creditSpecialTax;
     const generalGiftTax = (credit.computedTaxByDonee.get(heir.id) ?? 0) - creditSpecialTax;
     const specialGiftTaxBase = specialTaxBaseByDonee.get(heir.id) ?? 0;
-    const generalGiftTaxBase =
-      (credit.taxBaseByDonee.get(heir.id) ?? 0) - (credit.specialTaxBaseByDonee.get(heir.id) ?? 0);
+    const generalGiftTaxBase = giftTaxBase - specialGiftTaxBase;
     let priorGiftCredit = 0;
     let priorGiftCreditLimitForEcho = 0; // Phase B2 echo (⑫b) — 특례만 있으면 0
     // 2001.1.1. 전 상속개시분 — 구 §28② 후단 재산가액 비율(⑪과 무관 — 흡수자 재계산도 다시 내지 않는다)
@@ -629,7 +623,7 @@ export function calcHeirAllocation(
       priorGiftCreditLimit: priorGiftCreditLimitForEcho, // ⑫b
       priorGiftComputedTax: giftTaxPaid, // ⑫a
       ...(valueRatioEcho ? { priorGiftCreditValueRatioGiftValue: generalGiftValue } : {}),
-      ...timeBarredEcho(heir.id, giftTaxBase - specialGiftTaxBase - generalGiftTaxBase),
+      ...timeBarredEcho(heir.id),
       ...zeroBaseGiftEcho(giftTaxBase),
       burdenRatio, // *5
       isTaxPayer: true, // §3의2① 상속인·수유자 납부의무자
@@ -652,11 +646,11 @@ export function calcHeirAllocation(
     computedTaxShareDenominator,
     isFiledOnTime,
     filingRatePct,
-    // §28 공제 재계산은 공제 대상(제척기간 만료 제외) 집계로 — 상속인별 루프와 같은 기준
+    // §28 공제 재계산 — 증여세는 공제 대상(제척기간 만료 제외) 집계, 한도 분자는 가산한 증여 전부(상속인별 루프와 같은 기준)
     computedTaxByDonee: credit.computedTaxByDonee,
     specialTaxByDonee: credit.specialTaxByDonee,
-    specialTaxBaseByDonee: credit.specialTaxBaseByDonee,
-    creditTaxBaseByDonee: credit.taxBaseByDonee,
+    specialTaxBaseByDonee,
+    creditTaxBaseByDonee: taxBaseByDonee,
     giftCreditExcludedByThreshold,
     giftCreditValueRatio: valueRatioEcho !== undefined,
     // 2001.1.1. 전 상속개시분 — 흡수자 ⑪이 바뀌면 한도 상한(각자가 납부할 상속세액)도 바뀌므로 같은 헬퍼로 다시 낸다

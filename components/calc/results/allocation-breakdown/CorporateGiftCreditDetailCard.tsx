@@ -11,7 +11,7 @@
  *   (구 §28② 전단 — 엔진 valueRatioLimit) + 「분모 구성 확인 필요」 고지. 영리법인 수증은 그 시기 ⑧·⑫에서 막는다.
  *   증여재산가액이 과세가액 이상(비율 1 이상)이면 한도 = 산출세액인 행을 더 보인다(같은 헬퍼 판정).
  * echo: perHeir.priorGiftComputedTax/priorGiftCreditLimit/nonHeirGiftCreditLimit/nonHeirGiftCredit/
- *       priorGiftTimeBarredTax/priorGiftTimeBarredTaxBase/priorGiftTaxBase(과세표준 0원) · corporateExemption.priorGiftCreditAmount ·
+ *       priorGiftTimeBarredTax/priorGiftTaxBase(과세표준 0원) · corporateExemption.priorGiftCreditAmount ·
  *       heirAllocationResult.giftCreditExcludedByThreshold
  */
 
@@ -68,7 +68,6 @@ export function CorporateGiftCreditDetailCard({
             if (!p) return null;
             const isNatural = p.nonHeirGiftCreditLimit !== undefined; // 상속인 외 자연인 (§28② 본문)
             const barredTax = p.priorGiftTimeBarredTax ?? 0;
-            const barredTaxBase = p.priorGiftTimeBarredTaxBase ?? 0;
             // 과세표준 0원이면 ⑥ 직접배부는 0 — 증여 과세표준은 priorGiftTaxBase echo에 남는다
             const giftBase = p.priorGiftTaxBase ?? p.directTaxBaseShare ?? 0;
             return (
@@ -131,11 +130,7 @@ export function CorporateGiftCreditDetailCard({
                           자연인 사전증여 과세표준)이 된다. 법인이 2곳 이상이거나 비상속인 자연인
                           사전증여가 있으면 산식과 값이 어긋났다. 엔진 echo를 행마다 그대로 쓴다. */}
                       <Frac
-                        top={
-                          barredTaxBase > 0
-                            ? `증여재산 과세표준 ${formatKRW(giftBase - barredTaxBase)} (${formatKRW(giftBase)} − 제척기간 만료 증여 과세표준 ${formatKRW(barredTaxBase)})`
-                            : `${isNatural ? "증여재산 과세표준" : "영리법인 과세표준"} ${formatKRW(giftBase)}`
-                        }
+                        top={`${isNatural ? "증여재산 과세표준" : "영리법인 과세표준"} ${formatKRW(giftBase)}`}
                         bottom={`과세표준 ${formatKRW(result.taxBase)}`}
                       />
                     </>
@@ -175,8 +170,8 @@ export function CorporateGiftCreditDetailCard({
                   ) : (
                     <>
                       = 같은 이름끼리 묶어 산출세액 {formatKRW(result.computedTax)} ×{" "}
-                      <Frac top="증여재산 과세표준" bottom={`과세표준 ${formatKRW(result.taxBase)}`} />의 합 (공제 대상 과세표준 합계{" "}
-                      {formatKRW(manual.giftTaxBase - (manual.timeBarredTaxBase ?? 0))})
+                      <Frac top="증여재산 과세표준" bottom={`과세표준 ${formatKRW(result.taxBase)}`} />의 합 (증여재산 과세표준 합계{" "}
+                      {formatKRW(manual.giftTaxBase)})
                     </>
                   )
                 }

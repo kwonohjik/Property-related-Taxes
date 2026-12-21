@@ -67,8 +67,9 @@ import { priorGiftDoneeKey } from "./inheritance-prior-gift-donee-key";
  *   2016.1.1. 전 상속개시분은 이 단서가 없다(inheritance-gift-credit-proviso.ts — 배부 엔진과 같은 판정).
  *
  * §28 ① 단서 전단 — 증여세 부과제척기간 만료(국기법 §26의2④⑤) 배제:
- * PriorGift.giftTaxTimeBarred=true인 사전증여는 증여세 부과 불가 → 공제 합계·§28② 한도
- * 분자에서 제외(§13 상속재산 가산은 유지). giftTaxTimeBarred 미설정=현행(무회귀).
+ * PriorGift.giftTaxTimeBarred=true인 사전증여는 증여세 부과 불가 → 공제 합계에서만 제외.
+ * §28② 한도 분자(「가산한 증여재산의 과세표준」)에는 그대로 둔다 — §13 가산은 유지되고 단서는 ① 공제에만 걸린다
+ * (집행기준 28-0-2 ②도 「공제되지 않는다」, 28-20의4-1 분자에 제외 서술 없음). 증여세 §58②와 같은 읽기.
  *
  * @param priorGifts §13 기간 필터 적용 후 사전증여 내역
  * @param computedTax §26 상속세산출세액(§27 세대생략 할증 제외) — §28② 전단 한도 기준
@@ -105,12 +106,14 @@ export function calcGiftTaxCredit(
   }
 
   // §28① 단서 전단 — 증여세 부과제척기간 만료(국기법 §26의2④⑤)로 증여세를 부과할 수 없는
-  //   사전증여는 증여세액공제에서 제외한다(공제 합계·§28② 한도 분자 양쪽). §13 상속재산 가산은
-  //   별도(상속 제척기간)이므로 유지. giftTaxTimeBarred 미설정=현행(무회귀).
-  const creditableGifts = filterCreditableGifts(priorGifts);
-  const timeBarredCount = priorGifts.length - creditableGifts.length;
+  //   사전증여는 그 증여세를 공제 합계에서 뺀다. §28② 한도 분자에는 그 과세표준을 남긴다(「가산한 증여재산」 —
+  //   §13 가산은 상속 제척기간이라 유지). 만료 행은 증여세 0으로 바꿔 한도 계산(수증자별·상속인별·비상속인 재귀)에 넘긴다.
+  const timeBarredCount = priorGifts.length - filterCreditableGifts(priorGifts).length;
+  const limitGifts = priorGifts.map((g) =>
+    g.giftTaxTimeBarred === true ? { ...g, giftTaxPaid: 0, giftTaxTimeBarred: undefined } : g,
+  );
 
-  const totalGiftTaxPaid = creditableGifts.reduce(
+  const totalGiftTaxPaid = limitGifts.reduce(
     (sum, g) => sum + g.giftTaxPaid,
     0,
   );
@@ -122,7 +125,7 @@ export function calcGiftTaxCredit(
             label: `증여세액공제 제외 — 증여세 부과제척기간 만료 사전증여 ${timeBarredCount}건 (${TAX_CREDIT.GIFT_TAX_CREDIT} ① 단서 전단)`,
             amount: 0,
             lawRef: TAX_CREDIT.GIFT_TAX_CREDIT,
-            note: "국기법 §26의2④⑤ 기간 만료로 증여세 부과 불가 → 공제·한도 분자에서 제외 (§13 상속재산 가산은 유지)",
+            note: "국기법 §26의2④⑤ 기간 만료로 증여세 부과 불가 → 그 증여세는 공제하지 않음 (§13 상속재산 가산과 §28② 한도 분자는 유지)",
           },
         ]
       : [];
@@ -143,10 +146,11 @@ export function calcGiftTaxCredit(
 
   // §28② 후단 — 상속인·수유자가 받은 증여는 상속인별 한도의 합(inheritance-gift-credit-heir-limit.ts)
   const isHeirGift = (g: PriorGift) => Boolean(g.doneeId && heirLimitBasis?.has(g.doneeId));
-  if (heirLimitBasis && creditableGifts.some(isHeirGift)) {
-    const heirCredits = calcHeirLimitedGiftCredits(creditableGifts.filter(isHeirGift), heirLimitBasis);
+  //   공제할 증여세가 있는 상속인 증여가 있을 때만 이 경로 — 만료 증여만 있는 상속인은 한도만 있고 공제 0이라 종전 경로와 금액이 같다
+  if (heirLimitBasis && limitGifts.some((g) => isHeirGift(g) && g.giftTaxPaid > 0)) {
+    const heirCredits = calcHeirLimitedGiftCredits(limitGifts.filter(isHeirGift), heirLimitBasis);
     const others = calcGiftTaxCredit(
-      creditableGifts.filter((g) => !isHeirGift(g)),
+      limitGifts.filter((g) => !isHeirGift(g)),
       computedTax,
       taxBase,
       taxableEstateValue,
@@ -154,6 +158,7 @@ export function calcGiftTaxCredit(
       deathDate,
     );
     const heirTotal = heirCredits.reduce((s, h) => s + h.credit, 0);
+    const heirCount = heirCredits.filter((h) => h.giftTax > 0).length;
     return {
       creditAmount: heirTotal + others.creditAmount,
       breakdown: [
@@ -163,8 +168,8 @@ export function calcGiftTaxCredit(
           amount: heirTotal,
           lawRef: TAX_CREDIT.GIFT_TAX_CREDIT,
           note: isGiftCreditValueRatioEra(deathDate)
-            ? `상속인 ${heirCredits.length}명 각자 증여세 산출세액과 상속인별 한도(2001.1.1. 전 상속개시분 ${TAX_CREDIT.GIFT_TAX_CREDIT_PRE2001} — 산출세액 × (그 상속인 가산 증여재산가액) ÷ (상속재산 + 상속인·수유자 가산 증여재산가액) + 세대생략 할증 몫, 각자가 납부할 상속세액이 상한, 분모 구성 확인 필요) 중 작은 금액 — 상속인별 금액은 상속인별 배부표 ⑫`
-            : `상속인 ${heirCredits.length}명 각자 증여세 산출세액과 상속인별 한도((산출세액 배부 + 세대생략 할증) × 과세표준 상당액 중 증여 과세표준 비율) 중 작은 금액 — 상속인별 금액은 상속인별 배부표 ⑫`,
+            ? `상속인 ${heirCount}명 각자 증여세 산출세액과 상속인별 한도(2001.1.1. 전 상속개시분 ${TAX_CREDIT.GIFT_TAX_CREDIT_PRE2001} — 산출세액 × (그 상속인 가산 증여재산가액) ÷ (상속재산 + 상속인·수유자 가산 증여재산가액) + 세대생략 할증 몫, 각자가 납부할 상속세액이 상한, 분모 구성 확인 필요) 중 작은 금액 — 상속인별 금액은 상속인별 배부표 ⑫`
+            : `상속인 ${heirCount}명 각자 증여세 산출세액과 상속인별 한도((산출세액 배부 + 세대생략 할증) × 과세표준 상당액 중 증여 과세표준 비율) 중 작은 금액 — 상속인별 금액은 상속인별 배부표 ⑫`,
         },
         ...(others.creditAmount > 0 ? others.breakdown : []),
       ],
@@ -172,7 +177,7 @@ export function calcGiftTaxCredit(
   }
 
   // §28 ① 안분 한도: (가산된 증여재산에 대한 과세표준 / 상속세 과세표준) × 산출세액
-  // 분자: giftTaxBase(증여세 과세표준) 우선, 미제공 시 giftAmount(gross가액) fallback. 제척만료분 제외.
+  // 분자: giftTaxBase(증여세 과세표준) 우선, 미제공 시 giftAmount(gross가액) fallback. 제척만료분도 포함(증여세만 0).
   // 분모: 과세표준(taxBase) 우선, 미제공 시 과세가액(taxableEstateValue) fallback
   // 2001.1.1. 전 상속개시분 — 구 §28② 전단 재산가액 비율: 산출세액 × 가산 증여재산가액 ÷ 상속세 과세가액
   //   (과세가액에 §13 가산 증여가 이미 들어 있다 — inheritance-gift-credit-value-ratio.ts)
@@ -190,7 +195,9 @@ export function calcGiftTaxCredit(
         ? safeMultiplyThenDivide(base, computedTax, denominator)
         : computedTax;
   const byDonee = new Map<string, { tax: number; base: number }>();
-  creditableGifts.forEach((g, i) => {
+  // 상속인별 한도 기준이 있는데 여기 온 상속인 증여는 만료분(증여세 0)뿐이다 — 후단 대상이라 전단 수증자별 한도·표시에 넣지 않는다
+  limitGifts.forEach((g, i) => {
+    if (isHeirGift(g)) return;
     const key = priorGiftDoneeKey(g) ?? `__row_${i}__`;
     const prev = byDonee.get(key) ?? { tax: 0, base: 0 };
     byDonee.set(key, {

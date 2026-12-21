@@ -4,6 +4,9 @@
  *  · 전단: 「상속세 과세가액에 가산하는 증여재산에 대하여 「국세기본법」 제26조의2제4항 또는 제5항에 따른 기간의
  *    만료로 인하여 증여세가 부과되지 아니하는 경우」 — PriorGift.giftTaxTimeBarred. 1997.1.1. 전부개정본에 이미
  *    있어 엔진 하한(1997.1.1. 개시) 전 구간에 적용한다. §13 상속재산 가산·배부 ⑥은 그대로 두고 공제에서만 뺀다.
+ *    §28② 한도 분자(「가산한 증여재산의 과세표준」 — 구 시행본은 「가산한 증여재산」 가액)에도 그대로 남는다:
+ *    단서는 ① 공제에만 걸리고, 집행기준 28-0-2 ②도 「공제되지 않는다」, 28-20의4-1 분자에 제외 서술이 없다.
+ *    그래서 filterCreditableGifts는 공제할 증여세 집계에만 쓴다(증여세 §58②와 같은 읽기).
  *  · 후단: 「상속세 과세가액이 5억원 이하인 경우」 — 2015.12.15. 개정으로 신설. 그 법률 부칙 제2조
  *    「이 법은 이 법 시행 이후 상속이 개시되거나 증여받는 경우부터 적용한다」(시행 2016.1.1., §28 개별 적용례 없음)
  *    → 상속개시일 2016.1.1. 이후분부터. 그 전 개시분은 5억 이하라도 공제한다.
@@ -33,7 +36,7 @@ export function isGiftCreditExcludedByEstateThreshold(
   return taxableEstateValue <= TAX_CREDIT.GIFT_TAX_CREDIT_EXCLUSION_THRESHOLD;
 }
 
-/** §28① 단서 전단 — 증여세 부과제척기간 만료분을 뺀 공제 대상 사전증여 */
+/** §28① 단서 전단 — 증여세 부과제척기간 만료분을 뺀 공제 대상 사전증여. 공제할 증여세 집계 전용 — 한도 분자에는 쓰지 않는다 */
 export function filterCreditableGifts<T extends Pick<PriorGift, "giftTaxTimeBarred">>(gifts: T[]): T[] {
   return gifts.filter((g) => g.giftTaxTimeBarred !== true);
 }
