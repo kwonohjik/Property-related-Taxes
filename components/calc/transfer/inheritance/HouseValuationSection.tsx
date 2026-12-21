@@ -32,6 +32,8 @@ import {
 import { deriveSec163_9BaseDate } from "@/lib/calc/transfer-163-9-base-date";
 import { sec164AcqTimePointLabel } from "@/lib/calc/transfer-163-9-base-date";
 import { isDeemedAcquisitionApplied } from "@/lib/calc/transfer-163-9-base-date";
+import { DEEMED_ACQUISITION_LABEL } from "@/lib/calc/transfer-163-9-base-date";
+import { DEEMED_ACQUISITION_YEAR } from "@/lib/calc/transfer-163-9-base-date";
 import { sec163_9CauseLabel } from "@/lib/calc/transfer-163-9-base-date";
 import { filledLandPriceYearOf } from "@/lib/calc/building-std-batch-apply";
 import { landPriceFillPatch } from "@/lib/calc/building-std-batch-apply";
@@ -173,8 +175,11 @@ export function HouseValuationSection({ asset, onChange, transferDate }: Props) 
       {
         key: "acquisition" as const,
         // 취득원인을 따른다 — 증여에도 「상속」으로 고정돼 있었다(F-47, 2026-11-30 리뷰). 형제 BuildingSec164Card와 같은 축.
-        label: `취득시(${causeLabel})`,
-        year: acqYear,
+        // 1984.12.31. 이전 취득이면 「취득당시」=의제취득일(1985.1.1.) — 아래 ③ 칸 라벨(acqTimeLabel)과 같은 시점.
+        // 연도도 1985로 보낸다: 계산서 스냅샷 연도(acquisitionYear)가 실제 상속연도로 찍히던 것을 막는다.
+        // 금액은 같다 — 산정기준율 표가 1985년 이전 취득을 1985년 열로 읽는다(acq-base-rate.ts `resolveAcqBaseRate`).
+        label: isDeemedAcq ? DEEMED_ACQUISITION_LABEL : `취득시(${causeLabel})`,
+        year: isDeemedAcq ? DEEMED_ACQUISITION_YEAR : acqYear,
         landPriceYear: filledLandPriceYearOf(inheritanceDate, acqLandPerM2, asset.inhHouseValLandPricePerSqmAtInheritanceLookupFill),
         landPricePerM2: acqLandPerM2,
       },
@@ -195,6 +200,7 @@ export function HouseValuationSection({ asset, onChange, transferDate }: Props) 
     ];
   }, [
     inheritanceDate,
+    isDeemedAcq,
     causeLabel,
     transferDate,
     firstRef,

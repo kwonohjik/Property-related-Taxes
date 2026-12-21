@@ -168,4 +168,12 @@ describe("F-47 상속·증여 주택 3시점 일괄 계산기 — 취득 시점 
     const dialog = openBatch({ acquisitionCause: "inheritance", inheritanceStartDate: "2003-05-01" });
     expect(dialog.textContent).toContain("취득시(상속)");
   });
+
+  // 1984.12.31. 이전 상속은 취득시기가 1985.1.1.로 의제된다(「소득세법」 부칙 법률 제4803호 §8) —
+  // 창 밖 ③ 칸이 「의제취득일(1985.1.1.)」 값을 요구하므로 창 안 시점 이름도 같아야 한다(2026-12-21 방배동 사례).
+  it("1985.1.1. 전 상속 → 「의제취득일(1985.1.1.)」", () => {
+    const dialog = openBatch({ acquisitionCause: "inheritance", inheritanceStartDate: "1983-07-26" });
+    expect(dialog.textContent).toContain("의제취득일(1985.1.1.) (2001년 기준) 공시지가");
+    expect(dialog.textContent).not.toContain("취득시(상속)");
+  });
 });

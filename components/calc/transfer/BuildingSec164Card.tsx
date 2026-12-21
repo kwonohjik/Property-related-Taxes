@@ -40,6 +40,8 @@ import { isPartialAreaScenario, sec164AreaSqm } from "@/lib/calc/transfer-pre199
 import { getOwnershipRatio } from "@/lib/calc/transfer-tax-api-asset-basics";
 import { sec164BuildingPartStatus } from "@/lib/calc/sec164-required-fields";
 import { isDeemedAcquisitionApplied, sec164AcqTimePointLabel } from "@/lib/calc/transfer-163-9-base-date";
+import { DEEMED_ACQUISITION_LABEL } from "@/lib/calc/transfer-163-9-base-date";
+import { DEEMED_ACQUISITION_YEAR } from "@/lib/calc/transfer-163-9-base-date";
 import { landPriceYearOf } from "@/lib/calc/building-std-batch-apply";
 import { filledLandPriceYearOf } from "@/lib/calc/building-std-batch-apply";
 import { landPriceFillPatch } from "@/lib/calc/building-std-batch-apply";
@@ -97,8 +99,9 @@ export function BuildingSec164Card(props: {
   const batchPoints = [
     {
       key: "acquisition" as const,
-      label: `취득시(${meta.label})`,
-      year: yearOf(buildingDate),
+      // 1984.12.31. 이전 취득이면 「취득당시」=의제취득일(1985.1.1.) — 형제 HouseValuationSection과 같은 축.
+      label: isDeemedAcq ? DEEMED_ACQUISITION_LABEL : `취득시(${meta.label})`,
+      year: isDeemedAcq ? DEEMED_ACQUISITION_YEAR : yearOf(buildingDate),
       landPriceYear: landPriceYearOf(buildingDate),
       landPricePerM2: "",
     },
