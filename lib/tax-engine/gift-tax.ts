@@ -417,8 +417,8 @@ export function calcGiftTax(
       // ㉠은 §58① 단서(만료)로 바꾸지 않는다 — 공제 ⑭가 아니라 이번 증여분 산출세액을 가르는 산출세액이다(재재산-1454: ㉠ = A농지
       //   산출세액, 전액 감면돼 낸 세액 없음). 바꾸면 만료 회차 몫이 감면으로 되살아난다(farmland-71-prior-time-barred.anchor.test.ts).
       // 대신 drop-out·사망 안분 보정(⑭와 같은 보정)은 받는다 — ㉡에 없는 회차(합산기간 밖·사망한 증여자 몫)의 세액이 ㉠에 남으면
-      //   ㉡ − ㉠이 금번 농지분보다 작아져 그 몫이 결정세액으로 남는다(재삼46014-1074: 공제 세액은 「합산되는 증여의 가액만을
-      //   대상으로」 · farmland-71-prior-marginal.anchor.test.ts).
+      //   ㉡ − ㉠이 금번 농지분보다 작아져 그 몫이 결정세액으로 남는다(재산세과-421: 가산재산 세액 = 「합산과세 산출세액(1․2차)에서
+      //   그 직전 증여(1차) 시의 산출세액을 차감한 금액」 · 대법원 97누13146 · farmland-71-prior-marginal.anchor.test.ts).
       // SCOPE_OUT: 손자+농지 다건 사전증여 시 totalAdditionalSurcharge=Σmatched⑫ over-count
       //   (단일-prior 전제 — gift-farmland-reduction.ts:16). 희소·후속.
   );
