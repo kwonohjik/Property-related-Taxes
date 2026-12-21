@@ -18,8 +18,8 @@ import { DateInput } from "@/components/ui/date-input";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
-import { cn } from "@/lib/utils";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
+import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 
 export interface SelfBuiltSectionProps {
   isSelfBuilt: boolean;
@@ -63,6 +63,8 @@ export function SelfBuiltSection({
   onExtensionAppraisalValueChange,
   children,
 }: SelfBuiltSectionProps) {
+  // 자산 카드가 여럿이면 같은 name의 라디오가 한 그룹으로 묶인다 — 인스턴스마다 다른 이름을 쓴다.
+  const radioName = useId();
   return (
     <ToggleCard
       tone="amber"
@@ -85,23 +87,20 @@ export function SelfBuiltSection({
         <label className="block text-sm font-medium">
           구분 <span className="text-destructive">*</span>
         </label>
-        <div className="grid grid-cols-2 gap-2 max-w-xs" data-field="buildingType">
-          {(["new", "extension"] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => onBuildingTypeChange(t)}
-              className={cn(
-                "rounded-md border-2 py-2 text-sm font-medium transition-all",
-                buildingType === t
-                  ? "border-primary bg-primary/5 text-primary"
-                  : "border-border hover:border-muted-foreground/50 hover:bg-muted/40",
-              )}
-            >
-              {t === "new" ? "신축" : "증축"}
-            </button>
-          ))}
-        </div>
+        <RadioCardGroup<"new" | "extension">
+          name={`buildingType-${radioName}`}
+          tone="amber"
+          layout="inline"
+          className="max-w-xs"
+          data-field="buildingType"
+          aria-label="신축·증축 구분"
+          value={buildingType === "new" || buildingType === "extension" ? buildingType : ""}
+          onChange={onBuildingTypeChange}
+          options={[
+            { value: "new", label: "신축", testId: "self-built-type-new" },
+            { value: "extension", label: "증축", testId: "self-built-type-extension" },
+          ]}
+        />
       </div>
 
       <div className="space-y-1.5">

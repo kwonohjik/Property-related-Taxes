@@ -59,6 +59,11 @@ interface Props {
    * 인자가 어긋나는 순간 "같은 카드가 두 곳에 동시 노출"이 가능해진다.
    */
   showStdCard: boolean;
+  /**
+   * §164⑦ 3-시점 분리 경로(`phdSplitBothEstimated`)라 양도시 기준시가 카드를 숨겼다 — 그 값은 3-시점 패널 ③이 받는다.
+   * 카드 자리에 안내만 남긴다(호출부 주입 — ⑧ 면제와 같은 술어).
+   */
+  stdCardMovedToPhd?: boolean;
 
   asset?: AssetForm;
   onAssetChange?: (patch: Partial<AssetForm>) => void;
@@ -119,6 +124,12 @@ export function LandBuildingSaleSplitSection(props: Props) {
         <div data-testid="sale-appraisal-basis">
           <SaleAppraisalFields asset={props.asset} onChange={props.onAssetChange} />
         </div>
+      )}
+
+      {props.stdCardMovedToPhd && (
+        <p className="text-xs text-muted-foreground" data-testid="split-sale-std-phd-note">
+          양도시 기준시가는 아래 「취득 당시 개별주택가격 미공시 (§164⑦ 3-시점 계산)」의 ③ 양도시 기준시가에 입력합니다 — 그 값으로 양도가액을 토지·건물로 나눕니다(소득세법 시행령 §164⑦·§166⑥).
+        </p>
       )}
 
       {props.showStdCard && props.asset && props.onAssetChange && (
