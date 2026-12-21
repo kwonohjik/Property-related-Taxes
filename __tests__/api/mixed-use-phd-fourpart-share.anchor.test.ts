@@ -121,7 +121,18 @@ async function run(f: TransferFormData) {
         mode?: string;
         result?: {
           total?: { transferTax?: number };
-          housingPart?: { transferGain?: number; phdResult?: { fourPartApportionment?: unknown } };
+          apportionment?: { housingTransferPrice?: number; commercialTransferPrice?: number };
+          housingPart?: {
+            transferGain?: number;
+            phdResult?: {
+              fourPartApportionment?: {
+                housingLandTransferPrice: number;
+                housingBuildingTransferPrice: number;
+                commercialLandTransferPrice: number;
+                commercialBuildingTransferPrice: number;
+              };
+            };
+          };
         };
         aggregated?: { totalTax?: number };
       };
@@ -144,8 +155,17 @@ describe("겸용 PHD 4부분 안분 × 공유지분", () => {
     );
     // 🔑 4부분이 실제로 켜져야 이 파일의 나머지 단언이 의미를 갖는다.
     expect(r.json.data?.result?.housingPart?.phdResult?.fourPartApportionment).toBeDefined();
-    expect(r.json.data?.result?.housingPart?.transferGain).toBe(919_976_978);
-    expect(r.json.data?.result?.total?.transferTax).toBe(325_318_906);
+    // 2026-12-22 4부분 양도가액 끝수 정정(주택·상가 양도가액을 먼저 정하고 토지·건물로 다시 나눔)으로 주택 건물분이 1원 늘어 978 → 979.
+    expect(r.json.data?.result?.housingPart?.transferGain).toBe(919_976_979);
+    const fp = r.json.data!.result!.housingPart!.phdResult!.fourPartApportionment!;
+    expect(fp.housingLandTransferPrice + fp.housingBuildingTransferPrice).toBe(
+      r.json.data?.result?.apportionment?.housingTransferPrice,
+    );
+    expect(fp.commercialLandTransferPrice + fp.commercialBuildingTransferPrice).toBe(
+      r.json.data?.result?.apportionment?.commercialTransferPrice,
+    );
+    // 2026-12-22 4부분 양도가액 끝수 정정 — 주택 차익 +1원이 과세표준에 실려 906 → 907.
+    expect(r.json.data?.result?.total?.transferTax).toBe(325_318_907);
   });
 
   it("P4-2 🔑 60% 지분 — 4부분 분모가 지분분이라 차익이 지분율에 비례한다", async () => {

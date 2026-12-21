@@ -67,12 +67,17 @@ describe("PHD 4부분 안분 — 엑셀 사례 재현", () => {
     expect(fp.sumAtTransferShare).toBe(832_301_390);
   });
 
-  it("양도가액 4부분 (Row 10): D10=583,744,711 / E10=9,790,281 / F10=694,810,806 / G10=11,654,202", () => {
+  // 2026-12-22 — 엑셀은 네 부분을 따로 절사하고 끝수를 G10에 몰아 D10+E10(593,534,992)이 주택 양도가액 INT(C10×C34/H34)=593,534,993보다
+  // 1원 작고 F10+G10이 상가 양도가액보다 1원 컸다. 주택·상가 양도가액을 먼저 정하고 토지·건물로 다시 나누도록 고쳐
+  // 건물분 끝수가 옮겨졌다(엑셀 E10 9,790,281 → 9,790,282 · G10 11,654,202 → 11,654,201).
+  it("양도가액 4부분 (Row 10): D10=583,744,711 / E10=9,790,282 / F10=694,810,806 / G10=11,654,201", () => {
     const fp = result.fourPartApportionment!;
     expect(fp.housingLandTransferPrice).toBe(583_744_711);
-    expect(fp.housingBuildingTransferPrice).toBe(9_790_281);
+    expect(fp.housingBuildingTransferPrice).toBe(9_790_282);
+    expect(fp.housingTransferPriceSum).toBe(593_534_993);
+    expect(fp.commercialTransferPriceSum).toBe(1_300_000_000 - 593_534_993);
     expect(fp.commercialLandTransferPrice).toBe(694_810_806);
-    expect(fp.commercialBuildingTransferPrice).toBe(11_654_202);
+    expect(fp.commercialBuildingTransferPrice).toBe(11_654_201);
   });
 
   it("환산취득가액 합계 C11 = 83,490,907", () => {

@@ -177,6 +177,8 @@ export function calcHousingEstimatedAcq(
           housingLandArea: derived.residentialLandArea,
           commercialLandArea: derived.commercialLandArea,
           totalTransferPriceForFourPart: asset.preHousingDisclosure.totalTransferPriceForFourPart,
+          // 4부분 양도가액이 바깥 안분의 주택·상가 양도가액과 원 단위로 맞도록 주택 쪽 값을 넘긴다.
+          housingTransferPriceForFourPart: housingTransferPrice,
         }
       : {};
 

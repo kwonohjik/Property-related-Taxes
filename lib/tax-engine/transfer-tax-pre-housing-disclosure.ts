@@ -101,6 +101,7 @@ export function calcPreHousingDisclosureGain(
     commercialLandArea,
     housingBuildingStdPriceAtTransfer,
     totalTransferPriceForFourPart,
+    housingTransferPriceForFourPart,
   } = input;
 
   // 4부분 모드 활성화 — Case A 한정 (모든 commercial 입력 + housing/commercialLandArea + 총양도가액)
@@ -268,15 +269,21 @@ export function calcPreHousingDisclosureGain(
     // 양도시 안분 후 4부분 합계 (H34) = D34 + E34 + F40 + G40
     const sumAtTransferShare = housingLandStdShare + housingBuildingStdShare + commercialLandStdAtTransfer + commercialBuildingStdAtTransfer;
 
-    // 양도가액 4부분 안분 (Row 10) — 총 양도가액 × (각 부분 / H34)
+    // 양도가액 4부분 안분 (Row 10) — 총 양도가액 × (각 부분 / H34).
+    // 끝수는 2단계로 처리한다: 주택·상가 양도가액을 먼저 정하고(바깥 안분 값이 있으면 그 값) 각각을 토지·건물로
+    // 다시 나눈다(끝수는 건물분). 네 부분을 따로 절사해 끝수를 상가건물에 몰면 주택 토지+건물이 주택 양도가액보다
+    // 1원 작고 상가 쪽이 1원 커진다(교재 가평 A겸용주택 — anchor `mixed-use-phd-fourpart-transfer-split-residual`).
     const totalTransfer4 = totalTransferPriceForFourPart!;
-    const housingLandTransferPrice = sumAtTransferShare > 0
-      ? safeMultiplyThenDivide(totalTransfer4, housingLandStdShare, sumAtTransferShare) : 0;
-    const housingBuildingTransferPrice = sumAtTransferShare > 0
-      ? safeMultiplyThenDivide(totalTransfer4, housingBuildingStdShare, sumAtTransferShare) : 0;
-    const commercialLandTransferPrice = sumAtTransferShare > 0
-      ? safeMultiplyThenDivide(totalTransfer4, commercialLandStdAtTransfer, sumAtTransferShare) : 0;
-    const commercialBuildingTransferPrice = totalTransfer4 - housingLandTransferPrice - housingBuildingTransferPrice - commercialLandTransferPrice;
+    const housingTransferTotal4 = housingTransferPriceForFourPart
+      ?? (sumAtTransferShare > 0 ? safeMultiplyThenDivide(totalTransfer4, transferHousingPrice, sumAtTransferShare) : 0);
+    const commercialTransferTotal4 = totalTransfer4 - housingTransferTotal4;
+    const housingLandTransferPrice = transferHousingPrice > 0
+      ? safeMultiplyThenDivide(housingTransferTotal4, housingLandStdShare, transferHousingPrice) : 0;
+    const housingBuildingTransferPrice = housingTransferTotal4 - housingLandTransferPrice;
+    const commercialStdAtTransfer4 = commercialLandStdAtTransfer + commercialBuildingStdAtTransfer;
+    const commercialLandTransferPrice = commercialStdAtTransfer4 > 0
+      ? safeMultiplyThenDivide(commercialTransferTotal4, commercialLandStdAtTransfer, commercialStdAtTransfer4) : 0;
+    const commercialBuildingTransferPrice = commercialTransferTotal4 - commercialLandTransferPrice;
 
     // 환산취득가액 (C11) = INT(C10 × C35 / H34) — C35 = P_A_est, H34 = sumAtTransferShare
     const totalEstAcq = sumAtTransferShare > 0
