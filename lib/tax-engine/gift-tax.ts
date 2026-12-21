@@ -407,6 +407,9 @@ export function calcGiftTax(
     isGenerationSkipFarmland
       ? priorAggregation.totalComputedTax + priorAggregation.totalAdditionalSurcharge
       : priorAggregation.totalComputedTax, // ㉠: 손자면 직전 ⑬(직전 ⑦+직전 할증).
+      // ㉠은 §58① 단서(만료)로 바꾸지 않는다 — 공제 ⑭가 아니라 이번 증여분 산출세액을 가르는 산출세액이다(재재산-1454: ㉠ = A농지
+      //   산출세액, 전액 감면돼 낸 세액 없음). 바꾸면 만료 회차 몫이 감면으로 되살아난다(farmland-71-prior-time-barred.anchor.test.ts).
+      //   drop-out·사망 안분 보정(⑭와 같은 보정) 여부는 별건 — 확인 필요.
       // SCOPE_OUT: 손자+농지 다건 사전증여 시 totalAdditionalSurcharge=Σmatched⑫ over-count
       //   (단일-prior 전제 — gift-farmland-reduction.ts:16). 희소·후속.
   );
