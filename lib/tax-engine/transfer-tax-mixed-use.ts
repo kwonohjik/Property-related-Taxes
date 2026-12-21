@@ -340,6 +340,7 @@ function calcMixedUseCore(
     transferDate,
     acqDerived,
     acqApportionment?.housingAcqPrice,
+    apportionment.commercialTransferPrice,
   );
 
   // STEP 4: 주택 양도차익 (토지/건물 분리)

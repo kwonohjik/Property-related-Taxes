@@ -104,6 +104,8 @@ export function calcHousingEstimatedAcq(
   acqDerived?: MixedUseDerivedAreas,
   /** 매매 실가 모드(useActualAcquisition) 취득가액 주택분 — 오케스트레이터 apportionAcquisitionPrice 산출값. */
   actualHousingAcqPrice?: number,
+  /** 바깥 안분의 상가 양도가액 — PHD Case A 4부분 총액(주택 + 상가)을 이 자산의 양도가액으로 맞추는 데만 쓴다. */
+  commercialTransferPrice?: number,
 ): HousingEstimatedAcqResult {
   // ─── 취득가액 총액 직접 안분 (법 §100²) — 실거래가(R1·§97①1호가목) 또는 감정/매매사례(R-B·§176의2②③) ───
   // 환산·PHD 미적용. 취득가액 총액을 취득시 기준시가 비율로 안분한 주택분을 직접 사용.
@@ -176,7 +178,14 @@ export function calcHousingEstimatedAcq(
           commercialBuildingStdPriceAtTransfer: asset.transferStandardPrice.commercialBuildingPrice,
           housingLandArea: derived.residentialLandArea,
           commercialLandArea: derived.commercialLandArea,
-          totalTransferPriceForFourPart: asset.preHousingDisclosure.totalTransferPriceForFourPart,
+          // 4부분 총액 = 이 자산의 양도가액(바깥 안분의 주택 + 상가). API 값(`form.contractTotalPrice` 지분분)은 켜짐 게이트로만 쓴다 —
+          // 함께 양도(묶음)에서는 그 값이 묶음 전체 계약가라 이 자산 몫(`allocatedSalePrice`)과 다르다.
+          totalTransferPriceForFourPart:
+            commercialTransferPrice !== undefined
+              ? housingTransferPrice + commercialTransferPrice
+              : asset.preHousingDisclosure.totalTransferPriceForFourPart,
+          // 4부분 양도가액이 바깥 안분의 주택·상가 양도가액과 원 단위로 맞도록 주택 쪽 값을 넘긴다.
+          housingTransferPriceForFourPart: housingTransferPrice,
         }
       : {};
 

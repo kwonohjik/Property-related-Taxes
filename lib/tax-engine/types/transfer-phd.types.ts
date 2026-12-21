@@ -74,6 +74,12 @@ export interface PreHousingDisclosureInput {
   /** 총 양도가액 (1,300,000,000) — 4부분 안분 시 사용 */
   totalTransferPriceForFourPart?: number;
   /**
+   * 바깥 안분(`apportionTransferPrice`)이 정한 주택 양도가액 — **엔진 내부 주입 전용**(API·Zod 경로 없음).
+   * 4부분 양도가액을 이 값과 `총 양도가액 − 이 값`(상가)으로 먼저 나눈 뒤 각각 토지·건물로 다시 나눠
+   * 4부분 합이 주택·상가 양도가액과 원 단위로 맞게 한다. 미지정이면 같은 비율로 엔진이 직접 절사한다.
+   */
+  housingTransferPriceForFourPart?: number;
+  /**
    * 공유지분율 (0 < r ≤ 1, 미전달 시 1). **개산공제(소득령 §163⑥) base 축소 전용**.
    *
    * 기준시가·면적은 물건 전체(100%) 값을 유지한다 — 환산 산식에서 분자·분모로 함께 나타나 상쇄되고,
