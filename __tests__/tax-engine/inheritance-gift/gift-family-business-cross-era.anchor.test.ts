@@ -248,6 +248,39 @@ describe("증여세 사전증여 특례 행 한도 검사 (⑧·⑫ 공용 giftP
     expect(issues).toContainEqual({ path: "priorGiftsWithin10Years.0.specialTreatmentType", message: msg });
   });
 
+  // 2026-12-22 — 2016.1.1. 이후 창업자금 행은 그 행 「10명 이상 신규 고용」 한도(§30의5① 괄호), 꺼져 있으면 낮은 한도.
+  //   수정 전: 2023 창업 80억 고용 꺼짐이 ⑧·⑫ 모두 통과(100억으로만 검사).
+  it.each([
+    ["고용 꺼짐 → 50억 초과로 막는다", undefined, "50억원(10명 이상 신규 고용 표시 없음 기준)"],
+    ["10명 이상 신규 고용 → 100억 안이라 통과(⑫가 표시를 지우면 막힌다)", true, null],
+  ] as [string, true | undefined, string | null][])("2023 창업 80억 %s — ⑧ validateStep(2) = ⑫", (_d, hires, expected) => {
+    const row = {
+      ...prior("2023-06-01", 80 * EOK, 0),
+      specialTreatmentType: "startup",
+      ...(hires ? { startupNewHiresAtLeast10: true } : {}),
+    } as PriorGift;
+    const form: FormState = {
+      ...INITIAL_FORM,
+      giftDate: "2024-06-01",
+      donor: "father",
+      giftItems: [{ id: "m", category: "cash", name: "현금", marketValue: EOK } as EstateItem],
+      priorGifts: [row],
+    };
+    const step = validateStep(2, form);
+    const parsed = giftTaxInputSchema.safeParse(JSON.parse(JSON.stringify(buildGiftTaxInput(form))));
+    const issues = parsed.success ? [] : parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message }));
+    if (expected === null) {
+      expect(giftPriorSpecialLimitIssue([row], 0)).toBeNull();
+      expect(issues.filter((i) => i.path.startsWith("priorGiftsWithin10Years.0"))).toEqual([]);
+      expect(step ?? "").not.toContain("사전증여 1:");
+      return;
+    }
+    const msg = giftPriorSpecialLimitIssue([row], 0)!;
+    expect(msg).toContain(expected);
+    expect(step).toContain(`사전증여 1: ${msg}`);
+    expect(issues).toContainEqual({ path: "priorGiftsWithin10Years.0.specialTreatmentType", message: msg });
+  });
+
   it("⑫ giftTaxInputSchema도 같은 행을 막는다", () => {
     const parsed = giftTaxInputSchema.safeParse({
       giftDate: "2024-06-01",

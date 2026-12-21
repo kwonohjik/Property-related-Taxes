@@ -10,7 +10,8 @@
  *   한도를 넘는 부분은 특례가 아니라 일반 증여다(재산세과-1066, 2009.12.21. — 조사 verdict 인용, 본문 재확인은 하지 않음).
  *
  * 판정: 같은 수증자·같은 유형 특례 증여를 증여일 순으로 더한 금액 > 그 회차 증여일 구간 한도
- *   (창업 — 가장 큰 한도(10명 이상 신규 고용)로 검사해 두 한도 사이는 막지 않는다. 가업 2023.1.1. 이후 — 그 행의 「부모 가업
+ *   (창업 2016.1.1. 이후 — 그 행의 「10명 이상 신규 고용」(PriorGift.startupNewHiresAtLeast10) 한도, 꺼져 있으면 낮은 한도
+ *   (2026-12-22 — 그 전에는 가장 큰 한도로 검사해 두 한도 사이를 막지 않았다). 가업 2023.1.1. 이후 — 그 행의 「부모 가업
  *   영위기간」(PriorGift.familyBusinessYears) 한도, 비우면 10년 300억(사용자 결정 2026-12-21), 10년 미만은 특례 없음으로 차단).
  * 수정 전(origin/master 36eed82c4): 아래 차단 사례가 모두 ⑧ null·⑫ 통과 — 넘는 부분까지 특례(§13 기간 무관 가산·§24 3호
  *   제외·§28② 배제)로 계산됐다.
@@ -58,6 +59,7 @@ const heirGift = (giftDate: string, giftAmount: number, kind: Kind, doneeId = "c
   ...extra,
 });
 const years = (n: number): Partial<PriorGift> => ({ familyBusinessYears: n });
+const hires: Partial<PriorGift> = { startupNewHiresAtLeast10: true };
 const input = (gifts: PriorGift[]): InheritanceTaxInput =>
   ({
     decedentType: "resident",
@@ -79,7 +81,25 @@ const zodIssuesInh = (i: InheritanceTaxInput) => {
 // [설명, 사전증여, 차단 회차(없으면 null)]
 const INH: [string, PriorGift[], number | null][] = [
   ["가업 2012 50억 — 한도 30억 초과", [heirGift("2012-06-01", 50 * EOK, "family_business")], 0],
-  ["창업 2016 40억 — 30억과 50억 사이는 통과", [heirGift("2016-06-01", 40 * EOK, "startup")], null],
+  // 2026-12-22 — 2016.1.1. 이후 창업자금 행은 그 행 「10명 이상 신규 고용」 한도(§30의5① 괄호). 수정 전: 고용 꺼진 아래 차단 2건 통과(가장 큰 한도로만 검사)
+  ["창업 2016 40억 · 고용 꺼짐 — 30억 초과", [heirGift("2016-06-01", 40 * EOK, "startup")], 0],
+  ["창업 2016 40억 · 10명 이상 신규 고용 — 50억 안 통과", [heirGift("2016-06-01", 40 * EOK, "startup", "c1", hires)], null],
+  ["창업 2023 50억+1 · 고용 꺼짐 — 50억 초과", [heirGift("2023-06-01", 50 * EOK + 1, "startup")], 0],
+  ["창업 2023 50억 · 고용 꺼짐 — 50억과 같으면 통과", [heirGift("2023-06-01", 50 * EOK, "startup")], null],
+  ["창업 2023 100억 · 10명 이상 신규 고용 — 통과", [heirGift("2023-06-01", 100 * EOK, "startup", "c1", hires)], null],
+  ["창업 2023 100억+1 · 10명 이상 신규 고용 — 100억 초과", [heirGift("2023-06-01", 100 * EOK + 1, "startup", "c1", hires)], 0],
+  ["창업 2015 30억 · 고용 켜짐 — 2016 전은 고용을 보지 않는다(한도 30억)", [heirGift("2015-06-01", 30 * EOK, "startup", "c1", hires)], null],
+  ["창업 2015 30억+1 · 고용 켜짐 — 2016 전 한도 30억 초과", [heirGift("2015-06-01", 30 * EOK + 1, "startup", "c1", hires)], 0],
+  [
+    "창업 2016 25억(고용) + 2023 60억(고용 꺼짐) — 2회차 누적 85억 > 2023 낮은 한도 50억",
+    [heirGift("2016-06-01", 25 * EOK, "startup", "c1", hires), heirGift("2023-06-01", 60 * EOK, "startup")],
+    1,
+  ],
+  [
+    "창업 2016 25억(고용) + 2023 60억(고용) — 누적 85억 ≤ 100억 통과",
+    [heirGift("2016-06-01", 25 * EOK, "startup", "c1", hires), heirGift("2023-06-01", 60 * EOK, "startup", "c1", hires)],
+    null,
+  ],
   ["가업 2023 500억 · 영위 30년 — 600억 이하 통과", [heirGift("2023-06-01", 500 * EOK, "family_business", "c1", years(30))], null],
   // 2026-12-21 — 2023.1.1. 이후 가업승계 행은 그 행 영위기간 한도(§30의6① 각 호). 수정 전: 아래 차단 3건 모두 통과(600억으로만 검사)
   ["가업 2023 500억 · 영위기간 빈칸 — 10년 기준 300억 초과", [heirGift("2023-06-01", 500 * EOK, "family_business")], 0],
@@ -197,9 +217,42 @@ describe("상속 사전증여 — ⑧ validateInheritanceTaxInput = ⑫ preGifts
     expect(m).toContain("조특법 §30의6①");
     expect(m).toContain("5,000,000,000원");
     expect(m).toContain("30억원");
-    const s = checkSpecialTreatmentLimitRule([heirGift("2016-06-01", 60 * EOK, "startup")], 0)!;
+    const s = checkSpecialTreatmentLimitRule([heirGift("2016-06-01", 60 * EOK, "startup", "c1", hires)], 0)!;
     expect(s).toContain("조특법 §30의5①");
-    expect(s).toContain("50억원(10명 이상 신규 고용 기준)");
+    expect(s).toContain("이 증여일의 한도 50억원(10명 이상 신규 고용 기준)");
+    expect(s).not.toContain("을 켜세요");
+  });
+
+  it("2016 이후 창업 행 문구 — 고용 꺼짐이면 낮은 한도 기준과 토글 안내", () => {
+    const off = checkSpecialTreatmentLimitRule([heirGift("2023-06-01", 60 * EOK, "startup")], 0)!;
+    expect(off).toContain("6,000,000,000원으로, 이 증여일의 한도 50억원(10명 이상 신규 고용 표시 없음 기준)");
+    expect(off).toContain("이 행의 「10명 이상 신규 고용」을 켜세요(조특법 §30의5① — 한도 100억원)");
+    const pre = checkSpecialTreatmentLimitRule([heirGift("2012-06-01", 40 * EOK, "startup")], 0)!;
+    expect(pre).toContain("이 증여일의 한도 30억원을 넘습니다");
+    expect(pre).not.toContain("신규 고용");
+  });
+
+  it("같은 날 같은 수증자 창업 행의 고용 표시가 다르면 입력 순서와 관계없이 낮은 한도로 막힌다(E 40억·고용 + F 20억·꺼짐)", () => {
+    const e = heirGift("2023-06-01", 40 * EOK, "startup", "c1", hires);
+    const f = heirGift("2023-06-01", 20 * EOK, "startup");
+    for (const rows of [[e, f], [f, e]]) {
+      const msgs = rows.map((_, i) => checkSpecialTreatmentLimitRule(rows, i));
+      expect(msgs[0]).toBeNull();
+      expect(msgs[1]).toContain("6,000,000,000원");
+      expect(msgs[1]).toContain("50억원");
+    }
+    const m = checkSpecialTreatmentLimitRule([f, e], 1)!;
+    expect(m).toContain("같은 날 사전증여 1의 10명 이상 신규 고용 표시 없음 기준");
+    expect(m).toContain("「10명 이상 신규 고용」 표시가 서로 달라 가장 작은 한도로 검사합니다");
+    expect(checkSpecialTreatmentLimitRule([e, { ...f, ...hires }], 1)).toBeNull();
+  });
+
+  it("⑫ Zod는 신규 고용 표시를 지우지 않는다 — 2023 창업 80억·고용 통과(지우면 50억으로 막힌다)", () => {
+    const i = input([heirGift("2023-06-01", 80 * EOK, "startup", "c1", hires)]);
+    const z = inheritanceTaxInputSchema.safeParse(JSON.parse(JSON.stringify(i)));
+    expect(z.success).toBe(true);
+    if (z.success) expect((z.data.preGiftsWithin10Years as PriorGift[])[0].startupNewHiresAtLeast10).toBe(true);
+    expect(validateInheritanceTaxInput(i) ?? "").not.toContain("한도를 넘는 부분은 일반 증여");
   });
 });
 

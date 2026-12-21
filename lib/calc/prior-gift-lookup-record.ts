@@ -10,6 +10,7 @@ import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregat
 import { innerPriorRows } from "@/lib/calc/prior-gift-round-tax";
 import { buildSpecialTreatmentFacts } from "@/lib/calc/gift-special-treatment-facts";
 import { priorFamilyBusinessYearsApplies } from "@/lib/calc/special-treatment-era-rule";
+import { priorStartupNewHiresApplies } from "@/lib/calc/special-treatment-era-rule";
 import type {
   GiftDonorRelation,
   PriorGift,
@@ -93,6 +94,10 @@ export function readSpecialHistory(
     : undefined;
   const familyBusinessYears =
     engineYears !== undefined && Number.isFinite(engineYears) ? Math.trunc(engineYears) : undefined;
+  // 2016.1.1. 이후 창업자금 이력 — 그 이력이 엔진에 보낸 「10명 이상 신규 고용」(④ gift-api: startup일 때 form 값 그대로)을 행 토글로 옮긴다.
+  //   켜져 있을 때만 옮긴다(꺼짐 = 행 토글 기본값).
+  const startupNewHiresAtLeast10 =
+    priorStartupNewHiresApplies(type, giftDate) && input.startupNewHiresAtLeast10 === true ? true : undefined;
   return {
     kind: "special",
     special: {
@@ -101,6 +106,7 @@ export function readSpecialHistory(
       taxPaid: specialTax,
       priorSpecialRowCount: sameType.length,
       ...(familyBusinessYears !== undefined ? { familyBusinessYears } : {}),
+      ...(startupNewHiresAtLeast10 ? { startupNewHiresAtLeast10 } : {}),
     },
   };
 }

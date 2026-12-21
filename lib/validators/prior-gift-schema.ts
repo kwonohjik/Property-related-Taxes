@@ -107,6 +107,8 @@ export const priorGiftSchema = z
     priorSpecialTaxPaid: z.number().nonnegative().optional(),
     /** 가업승계 특례 행 — 그 회차 증여일 현재 부모 가업 영위기간(년). PriorGift.familyBusinessYears — 동기화 지점 ⑫(strip 방지) */
     familyBusinessYears: z.number().int().nonnegative().optional(),
+    /** 창업자금 특례 행 — 그 증여의 창업으로 10명 이상 신규 고용. PriorGift.startupNewHiresAtLeast10 — 동기화 지점 ⑫(strip 방지) */
+    startupNewHiresAtLeast10: z.boolean().optional(),
     // ===== 조특법 §71 영농자녀 농지 감면 (gift-farmland-reduction-71) — 동기화 지점 ⑫ =====
     /** 그 회차 §71 농지 감면 적용 여부 (5년 1억 한도 누계 식별) */
     farmlandReductionApplied: z.boolean().optional(),

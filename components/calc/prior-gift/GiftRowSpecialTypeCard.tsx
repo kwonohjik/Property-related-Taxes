@@ -22,6 +22,9 @@ import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
 import { priorFamilyBusinessYearsApplies } from "@/lib/calc/special-treatment-era-rule";
 import { priorFamilyBusinessYearsHint } from "@/lib/calc/special-treatment-era-rule";
+import { priorStartupNewHiresApplies } from "@/lib/calc/special-treatment-era-rule";
+import { priorStartupNewHiresHint } from "@/lib/calc/special-treatment-era-rule";
+import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 
 export type PriorGiftSpecialTypeOption = "none" | "startup" | "family_business";
 
@@ -38,6 +41,7 @@ export function GiftRowSpecialTypeCard({
   onTypeChange,
   onSpecialTaxChange,
   onFamilyBusinessYearsChange,
+  onStartupNewHiresChange,
 }: {
   gift: PriorGift;
   index: number;
@@ -54,6 +58,8 @@ export function GiftRowSpecialTypeCard({
   onSpecialTaxChange: (v: string) => void;
   /** 2023.1.1. 이후 가업승계 행 영위기간 칸 — 빈칸이면 undefined(한도 검사는 10년 기준) */
   onFamilyBusinessYearsChange: (years: number | undefined) => void;
+  /** 2016.1.1. 이후 창업자금 행 신규 고용 토글 — 꺼지면 undefined(한도 검사는 낮은 한도) */
+  onStartupNewHiresChange: (on: true | undefined) => void;
 }) {
   return (
     <ToneCard tone="emerald" sectionNum="§30" title="이 사전증여의 조특법 과세특례 여부" bodyClassName="space-y-2">
@@ -93,6 +99,17 @@ export function GiftRowSpecialTypeCard({
             data-testid={`prior-gift-family-business-years-${index}`}
           />
         </FieldCard>
+      )}
+      {/* 10명 이상 신규 고용 (§30의5① 괄호) — 2016.1.1. 이후 창업자금 행. 한도 검사(⑧·⑫ checkSpecialTreatmentLimitRule)만 읽는다 */}
+      {priorStartupNewHiresApplies(gift.specialTreatmentType, gift.giftDate) && (
+        <ToggleCard
+          tone="emerald"
+          title="창업을 통하여 10명 이상 신규 고용 (그 증여 기준)"
+          description={priorStartupNewHiresHint(gift.giftDate)}
+          checked={gift.startupNewHiresAtLeast10 === true}
+          onCheckedChange={(v) => onStartupNewHiresChange(v ? true : undefined)}
+          data-testid={`prior-gift-startup-new-hires-${index}`}
+        />
       )}
       {/* 기납부 특례세액 — 특례 타입 선택 시 노출 (증여세 모드: §30의5①후단 차감 / 상속세 모드: §30의5⑩ 공제 분자) */}
       {gift.specialTreatmentType && (
