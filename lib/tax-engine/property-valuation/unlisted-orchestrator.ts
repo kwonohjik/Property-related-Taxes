@@ -109,12 +109,12 @@ export function evaluateUnlistedStockV2(
 
   // STEP 1~5: 순손익 단계 (별지 6쪽 다~차) — unlisted-net-income-stage.ts
   const {
-    perShareNetIncomes,
     annualizedPerShare,
     annualizationApplied,
     companyNetIncomes,
     mergerResult,
     weightedNetIncomePerShare,
+    weightedNegativeFloored,
     fiscalYearBreakdowns,
   } = computeUnlistedNetIncomeStage(input, effectiveTotalShares, capRate, warnings, appliedRules);
   // 차.1주당 순손익가치 ⑤ = 아 ÷ 자.환원율
@@ -470,8 +470,8 @@ export function evaluateUnlistedStockV2(
   if (netAssetZeroFloorApplied) {
     warnings.push("영업권 포함 순자산가액이 0 이하 — §55① 후단 0 처리");
   }
-  if (perShareNetIncomes.some((v) => v < 0)) {
-    warnings.push("일부 사업연도 1주당 순손익액 음수 — §56① 가중평균 후 음수는 0으로 처리");
+  if (weightedNegativeFloored) {
+    warnings.push("1주당 최근 3년간 순손익액 가중평균액이 음수 — §56① 후단에 따라 0으로 처리");
   }
 
   // PR-P (§54③): 다른 비상장주식 10% 이하 보유 옵션 평가 (참고용 메타)

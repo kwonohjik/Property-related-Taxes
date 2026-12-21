@@ -42,6 +42,8 @@ export interface UnlistedNetIncomeStage {
   mergerResult: UnlistedStockValuationResult["mergerResult"];
   /** 아. 1주당 가중평균 (§56①, 음수 시 0) */
   weightedNetIncomePerShare: number;
+  /** 가중평균이 음수라 §56① 후단으로 0이 됐는가 — 한 해만 음수여도 가중평균이 양수면 false */
+  weightedNegativeFloored: boolean;
   /** 별지 6쪽 사업연도별 내역 */
   fiscalYearBreakdowns: [FiscalYearBreakdown, FiscalYearBreakdown, FiscalYearBreakdown];
 }
@@ -185,6 +187,8 @@ export function computeUnlistedNetIncomeStage(
   }
   // 아.1주당 가중평균 (§56①, 음수 시 0)
   const weightedNetIncomePerShare = calcWeightedAvg3y(perShareForWeighted);
+  const weightedNegativeFloored =
+    perShareForWeighted[0] * 3 + perShareForWeighted[1] * 2 + perShareForWeighted[2] < 0;
 
   // 별지 6쪽 fiscalYearBreakdowns 조립
   const fiscalYearBreakdowns: [
@@ -204,6 +208,7 @@ export function computeUnlistedNetIncomeStage(
     companyNetIncomes,
     mergerResult,
     weightedNetIncomePerShare,
+    weightedNegativeFloored,
     fiscalYearBreakdowns,
   };
 }
