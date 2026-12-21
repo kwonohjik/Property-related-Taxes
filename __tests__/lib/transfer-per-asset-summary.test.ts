@@ -297,6 +297,45 @@ describe("computeTransferPerAssetSummary — 자산별 요약 + 안분 양도가
     expect(s.rows[0].acqPrice).toBe(300_000_000);
   });
 
+  /**
+   * A-8c~e (2026-12-21 방배동 실측): 판정 메뉴 「이 결과로 세액 계산」은 `acquisitionDate`만 채우고
+   * `inheritanceStartDate`를 비워 둔다. ④·⑤는 `deriveSec163_9BaseDate`(취득일 fallback)로 읽는데
+   * 사이드바만 raw 칸을 봐 계산 **후에도** 「취득가액 -」였다. 의제취득일 전 상속은 계산 전 「-」(없음처럼 읽힘).
+   */
+  const inherited = (over: Partial<ReturnType<typeof makeDefaultAsset>>) =>
+    ({ ...makeDefaultAsset(1), assetKind: "housing" as const, acquisitionCause: "inheritance" as const, actualSalePrice: "920000000", inheritanceStartDate: "", ...over });
+
+  it("A-8c 상속개시일 칸이 비어도(판정 메뉴 경유) 취득일로 상속 분기를 탄다 — post-deemed 신고가액", () => {
+    useCalcWizardStore.setState((st) => ({
+      formData: { ...st.formData, bundledSaleMode: "actual", assets: [inherited({ acquisitionDate: "2020-01-01", publishedValueAtInheritance: "400000000" })] },
+    }));
+    expect(compute().rows[0].acqPrice).toBe(400_000_000);
+  });
+
+  it("A-8d 의제취득일 전 상속 — 계산 전은 「계산 후 표시」(①만 보이지 않는다)", () => {
+    useCalcWizardStore.setState((st) => ({
+      formData: { ...st.formData, bundledSaleMode: "actual", assets: [inherited({ acquisitionDate: "1983-07-26", publishedValueAtInheritance: "100000000" })] },
+      result: null,
+    }));
+    const row = compute().rows[0];
+    expect(row.acqPrice).toBe(0);
+    expect(row.acqPending).toBe(true);
+  });
+
+  it("A-8e 의제취득일 전 상속 — 계산 후는 엔진 3자 max 값(상속개시일 칸 비어도)", () => {
+    useCalcWizardStore.setState((st) => ({
+      formData: { ...st.formData, bundledSaleMode: "actual", assets: [inherited({ acquisitionDate: "1983-07-26" })] },
+      result: {
+        mode: "single",
+        result: { inheritedAcquisitionDetail: { acquisitionPrice: 153_336_855 }, expenses: 0 },
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      } as any,
+    }));
+    const row = compute().rows[0];
+    expect(row.acqPrice).toBe(153_336_855);
+    expect(row.acqPending).toBe(false);
+  });
+
   // A-10 (Pre-Do): 겸용주택 계산 후 — result.mode "mixed-use" 처리.
   // 취득가액 = 주택+상가 환산취득가액 합, 필요경비 = 주택·상가 토지·건물 개산공제(§163⑥) 합.
   // 수정 전: mode "mixed-use"가 single/bundled 어디에도 안 걸려 acqPrice=0(«-»).

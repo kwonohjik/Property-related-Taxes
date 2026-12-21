@@ -127,7 +127,10 @@ describe("stale 분리 입력 — 상속·증여 호스트 (D2 토글 없음)", 
     expect(dateErr(a)).toBe(dateErr(clean(a)));
     expect(String(dateErr(a) ?? "")).not.toContain("토지 취득일");
     // 환산 미리보기 게이트(`canPreviewEstimated`)도 stale 분리 입력에 막히지 않는다
-    const est = { landAcquisitionPrice: "", buildingAcquisitionPrice: "", inheritanceStartDate: "", publishedValueAtInheritance: "", useEstimatedAcquisition: true, standardPriceAtAcq: "600,000,000", standardPriceAtTransfer: "1,200,000,000", fixedAcquisitionPrice: "" } as Partial<AssetForm>;
+    // 🔄 2026-12-21 — 증여 호스트로 본다. 종전엔 상속 호스트의 `inheritanceStartDate`를 비워 사이드바 상속 분기를 비켜 갔는데,
+    //    그 분기가 이제 `deriveSec163_9BaseDate`(취득일 fallback)로 읽어 상속 자산은 환산 미리보기에 닿지 않는다
+    //    (상속 취득가액은 §163⑨ 평가액 또는 의제취득일 전 3자 max — 엔진만 안다). 증여도 같은 D2 stale 호스트다.
+    const est = { acquisitionCause: "gift", landAcquisitionPrice: "", buildingAcquisitionPrice: "", inheritanceStartDate: "", publishedValueAtInheritance: "", useEstimatedAcquisition: true, standardPriceAtAcq: "600,000,000", standardPriceAtTransfer: "1,200,000,000", fixedAcquisitionPrice: "" } as Partial<AssetForm>;
     expect(rows(clean(stale(est))).acqPrice).toBe(600_000_000); // 환산 미리보기: 12억 × 6억 ÷ 12억 (비어 있지 않은 값을 비교한다)
     expect(rows(stale(est)).acqPrice).toBe(rows(clean(stale(est))).acqPrice);
     // 긍정 짝: D1 호스트(매매)의 분리 입력은 종전대로 날짜 정합을 검증한다
