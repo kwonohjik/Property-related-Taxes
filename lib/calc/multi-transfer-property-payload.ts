@@ -56,6 +56,7 @@ import { unpaidTaxPayload } from "./transfer-unpaid-tax-mode";
 import { ruralSurtaxAmountPayload } from "./transfer-unpaid-tax-mode";
 import { buildPresaleRightsPayload } from "./presale-rights-payload";
 import { hasPre1990LandEstimation } from "./transfer-pre1990-land-gate";
+import { buildPreDeemedPurchasePayload } from "./transfer-pre-deemed-purchase-form";
 import { primaryAcquisitionModeFlags } from "./transfer-tax-api-primary-context";
 import { buildInheritedAcquisitionPayload } from "./transfer-tax-api-inheritance";
 import { buildInheritedHouseValuationPayload } from "./transfer-tax-api-inheritance";
@@ -474,6 +475,8 @@ export function buildPropertyPayload(formInput: TransferFormData, filingUnitAmen
     //    (계획서 multi-sec163-9-support.plan.md Q-1 a). 종전에는 ①만 `acquisitionPrice`로 싣고 ②를 버렸다(#2888이 막았던 입력).
     //    `pre1990Land`도 단건과 같이 매매 1990 환산(`hasPre1990`) 또는 §163⑨1호(`hasPre1990ForSec164`)일 때 싣는다.
     ...((hasPre1990 || (primary ? primaryAcquisitionModeFlags(primary).hasPre1990ForSec164 : false)) && primary ? buildPre1990LandPayload(primary, form.transferDate) : {}),
+    // ⑬ 의제취득일 전 매수 영 §176조의2④ — 단건 ④와 **같은 빌더**(분리 파트 `part` 포함 · 일반건물은 `generalBuildingValuation` 안에서 싣는다)
+    ...(primary ? buildPreDeemedPurchasePayload(primary, ratioed) : {}),
     ...(primary ? buildInheritedAcquisitionPayload(primary, primaryRatio, primaryFractional) : {}),
     ...(primary ? buildInheritedHouseValuationPayload(primary, form.transferDate) : {}),
     // ⑬ 배우자등 이월과세(§97의2) — 단건 ④와 **같은 leaf·같은 예외**(계획서 multi-carryover-bg-gb-shares 트랙 CO). 종전에는 이 키를 만들지 않았다(⑧·⑫가 막았다).

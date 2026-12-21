@@ -1,6 +1,6 @@
 # 다건(연간 합산) — 의제취득일 전 매수 자산, 비교할 실지거래가액이 없으면 받기
 
-- 작성: 2026-12-21 · 상태: **계획 (결정 대기 Q-1~Q-3)**
+- 작성: 2026-12-21 · 상태: **구현 완료 — §8(⑧ 좁힘) 뒤 §9(후속: 실가 비교·분리 파트·일반건물까지 다건 지원)로 차단 전부 해제** · 사용자 결정 2026-12-21: Q-1~Q-3 권장안 + 분리 파트·Q-3 후속 진행
 - 선행 계획서: [realestate-pre-deemed-purchase-176-2-4.plan.md](realestate-pre-deemed-purchase-176-2-4.plan.md) Q-11 (b) — 「대상 자산이면 다건에서 차단」. 이 계획은 그 차단을 **②를 산정할 수 없는 입력에 한해** 푼다.
 
 ## 1. 발단 (실제 문제 풀이에서 막힘)
@@ -89,3 +89,33 @@ preDeemedNoCompareInMulti(a) =
 - 실가 입력 자산의 다건 지원(Q-3 a면 별건).
 - 분리 파트·PHD(Q-1 a면 별건). 다건 ④가 분리 파트 입력을 옮기는지는 **확인 필요**.
 - 다건 자산 카드 사이드바(⑥) 표시: `transfer-per-asset-summary.ts:379` `pdPending`은 실가 칸이 비어도 계산 전 「계산 후 확정」을 보인다. 단건도 같은 동작이고 세액과는 무관하다. 다건 카드에서도 같은지는 E2E에서 화면으로 보고 기록만 한다.
+
+## 8. 구현 기록 (2026-12-21)
+
+- 술어 `preDeemedNoCompareInMulti` — `lib/calc/transfer-pre-deemed-purchase-form.ts`. ⑧ `validateMultiSupportedMode`가 읽는다.
+- 문구(Q-2 a): 실가 칸 입력 → `MULTI_PRE_DEEMED_COMPARE_ACTUAL_ENTERED_MESSAGE`(칸을 비우면 다건에서 계산) · 실가 모드 → `MULTI_PRE_DEEMED_ACTUAL_MODE_MESSAGE` · 일반건물·분리 파트 → 종전 `MULTI_PRE_DEEMED_PURCHASE_UNSUPPORTED_MESSAGE`(서버 ⑫와 같은 문구).
+- anchor: `__tests__/components/pre-deemed-purchase-ui.anchor.test.tsx` M-1~M-6·M-8(현행에서 7건 red 확인 후 green) · 엔진 동치 `__tests__/calc/multi-pre-deemed-no-compare.anchor.test.ts`(단건 있음·없음·다건의 취득가액·필요경비·양도차익·장기보유특별공제·결정세액이 같음).
+- E2E: `e2e/multi-pre-deemed-no-compare.spec.ts` MPD-E1(200 · 본문에 `preDeemedPurchase` 없음) · MPD-E2(실가 칸 입력 → 막힘 · 안내 문구).
+- 실측 메모: 1990.8.30. 전 토지 환산은 다건 ⑫가 `standardPriceAtAcquisition`을 요구한다(단건 route는 `pre1990Land`로 채운다). 화면은 그 칸을 채워 두므로(장승포동 이력 1,263,171) 이번 범위의 차단 사유는 아니다 — 픽스처는 화면 값과 같게 칸을 채웠다. 칸이 빈 옛 저장값이 다건에서 막히는지는 **확인 필요**.
+
+## 9. 후속 구현 — 실가 비교(Q-3)·분리 파트(Q-1)·일반건물까지 다건 지원 (2026-12-21)
+
+사용자 결정: 「권장안으로 진행하고 후속으로 토지·건물 다른 경우와 Q-3 진행」. §7 「확인 필요」였던 「다건 ④가 분리 파트 입력을 옮기는가」를 실측했다.
+
+| # | 확인한 것 | 결과 |
+|---|---|---|
+| V-8 | 다건 ④(`multi-transfer-property-payload.ts`)는 분리 파트 입력(`buildSplitPayload`)을 단건과 같은 빌더로 싣는다 | 확인 — 빠진 것은 `preDeemedPurchase` 한 키 |
+| V-9 | 일반건물은 다건 ④가 이미 `generalBuildingValuation.preDeemedPurchase`를 싣고(`buildPrimaryGeneralBuildingValuation` → `buildGbPreDeemedPurchasePayload`), ⑭ `multi-gb-expansion`이 단건과 같은 카드 함수로 ②를 계산한다 | 확인 — ⑧만 막고 있었다. 응답 `generalBuildingDetailsByAsset[자산].preDeemedPurchase`가 단건 명세와 같다 |
+| V-10 | ⑦ 다건 자산 행은 `ValuationDetailCards`를 쓰고, 집계 picker(`transfer-tax-aggregate-pickers.ts`)가 `preDeemedPurchaseDetail`을 옮긴다 | 확인 — ⑦ 변경 없음(E2E MPD-E2에서 카드 렌더) |
+
+변경(4곳):
+
+1. ④ `buildPropertyPayload` — 단건과 같은 빌더 `buildPreDeemedPurchasePayload(primary, ratioed)`(분리 파트 `part` 포함).
+2. ⑫ `MULTI_REJECT_RULES.preDeemedPurchase` 삭제.
+3. ⑭ `toMultiEngineItem` — 단건 `engine-input.ts`와 같은 leaf(날짜만 Date).
+4. ⑧ `validateMultiSupportedMode` — 의제취득일 전 매수 차단 삭제. §8의 술어 `preDeemedNoCompareInMulti`·문구 상수 2개는 쓰는 곳이 없어져 지웠다.
+
+anchor(`__tests__/calc/multi-pre-deemed-no-compare.anchor.test.ts`): P-2 환산+실가 3억 · P-3 실가 모드 · P-6 주택 토지 파트만 1985 전 · P-7 일반건물 일괄 — 단건 route와 결정세액(> 0)·비교 명세가 같다. 뮤테이션: ④ 한 줄을 빼면 4건 red.
+픽스처 주의: 계약 총액이 양도가액과 다르면 일반건물은 계약 총액으로 안분해 차손 → 결정세액 0끼리 같아지는 무구별 상태였다(고침).
+
+남은 확인 필요: 다필지·겸용·부담부증여 등 §176조의2④ 1차 범위 밖 자산은 단건도 비교하지 않으므로(⑤ 안내) 다건도 같다 — 별도 차단 없음.

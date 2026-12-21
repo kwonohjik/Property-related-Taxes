@@ -2,7 +2,7 @@
  * 의제취득일(1985.1.1.) 전 «매수» 영 §176조의2④ — 화면 쪽 단일 술어·④ payload·⑧ 검증
  * 계획서: docs/02-design/features/realestate-pre-deemed-purchase-176-2-4.plan.md §4.2·§4.3
  *
- * ⑤ 카드(`PreDeemedPurchaseCard`)·④ 단건·컴패니언·⑧·⑥·다건 차단이 모두 `isPreDeemedPurchaseAsset`을 읽는다(3중 패턴).
+ * ⑤ 카드(`PreDeemedPurchaseCard`)·④ 단건·컴패니언·다건·⑧·⑥이 모두 `isPreDeemedPurchaseAsset`을 읽는다(3중 패턴).
  * 게이트는 엔진 범위(`preDeemedPurchaseOutOfScopeReason`)와 같은 자산만 연다 — 취득일 칸이 덮어쓰기 결과(1985-01-01)인
  * 매매 토지·주택·건물·상가·재개발 원조합원(완공 APT·입주권)·일반건물 일괄취득 실가 모드(Q-8 a · Q-15 b)
  * · 겸용·부담부증여·토지·건물 취득일 분리(PHD 같은 날 제외)·다필지 제외.
