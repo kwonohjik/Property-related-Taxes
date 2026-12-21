@@ -93,7 +93,7 @@ describe("⑤ 리뷰 Low-1 — 구간 밖에서 켜 둔 소형주택 토글은 �
 });
 
 describe("⑤ 인구감소지역 주택(§36의3①1호 라목) 토글 — 2026.1.1. 이후 취득만", () => {
-  const depopSwitch = (c: HTMLElement) => within(c).getByRole("switch", { name: /^인구감소지역 주택/ });
+  const depopSwitch = (c: HTMLElement) => within(c).getByRole("switch", { name: /^인구감소지역 주택 \(감면 한도/ });
 
   it("잔금 2025-06-01 → 비활성 · 2026-03-01 → 활성", () => {
     expect(depopSwitch(step5(form({ balancePaymentDate: "2025-06-01" }))).hasAttribute("data-disabled")).toBe(true);
