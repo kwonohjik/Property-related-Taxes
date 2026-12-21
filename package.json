@@ -13,7 +13,7 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:transfer": "vitest run transfer multi-house non-business rental new-housing self-farming expropriation pre-1990 bundled multi-parcel exchange",
-    "test:acquisition": "vitest run acquisition",
+    "test:acquisition": "vitest run acquisition deemed-15-2-proviso deemed-hq-factory-13-1 deemed-golf-scope-note land-category-actual-price calc-routes.non-finite-guard wording-render/inputs history-resume-acq-property-comprehensive",
     "test:property": "vitest run property-tax property-object property-house property-land property-taxpayer property-exemption property-comprehensive separate",
     "test:comprehensive": "vitest run comprehensive five-year-cumulative",
     "test:inheritance": "vitest run inheritance property-valuation",

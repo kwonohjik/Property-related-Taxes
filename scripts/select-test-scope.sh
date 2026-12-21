@@ -61,8 +61,10 @@ domain_of() {
     |__tests__/calc/transfer*|__tests__/tax-engine/transfer*|__tests__/tax-engine/transfer-tax/*)
       echo "test:transfer" ;;
 
+    # lib/calc/acquisition-*: 취득세 화면 보조(술어·변환·검증) — 취득세 밖 소스가 import하지 않는다(가드:
+    #   __tests__/scripts/test-scope-acquisition-coverage.test.ts). `npm run test:acquisition`이 이 경로를 import하는 테스트를 모두 돈다.
     components/calc/acquisition/*|app/calc/acquisition-tax/*|app/api/calc/acquisition/*\
-    |lib/calc/acquisition-tax*|__tests__/calc/acquisition*|__tests__/tax-engine/acquisition*)
+    |lib/calc/acquisition-*|__tests__/calc/acquisition*|__tests__/tax-engine/acquisition*)
       echo "test:acquisition" ;;
 
     components/calc/property/*|app/calc/property-tax/*|app/api/calc/property/*\

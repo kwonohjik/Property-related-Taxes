@@ -35,6 +35,19 @@ check test:acquisition "취득세 UI" <<'EOF'
 components/calc/acquisition/Step2.tsx
 EOF
 
+check test:acquisition "취득세 화면 보조(lib/calc/acquisition-*, acquisition-tax* 아님) — PR #4552 실제 변경분" <<'EOF'
+__tests__/calc/acquisition-local-reduction-inputs.anchor.test.ts
+components/calc/acquisition/Step5PopDecline.tsx
+docs/00-pm/acquisition-pop-decline-unsold-rural-vacant.plan.md
+e2e/acquisition-local-reductions.spec.ts
+lib/calc/acquisition-local-reduction-fields.ts
+lib/calc/acquisition-tax-api-local-reduction.ts
+EOF
+
+check test:acquisition "취득세 필수 입력 술어(Zod가 import)" <<'EOF'
+lib/calc/acquisition-required-inputs.ts
+EOF
+
 check none "문서만" <<'EOF'
 docs/02-design/features/foo.plan.md
 README.md
@@ -59,6 +72,15 @@ EOF
 
 check test "zustand store 공유" <<'EOF'
 lib/stores/calc-wizard-asset.ts
+EOF
+
+check test "취득세 lib/calc + 양도세 lib/calc 동시 변경" <<'EOF'
+lib/calc/acquisition-local-reduction-fields.ts
+lib/calc/transfer-tax-api.ts
+EOF
+
+check test "acquisition으로 시작하지 않는 lib/calc 공유 파일(이름에 acquisition만 포함)" <<'EOF'
+lib/calc/effective-regulated-at-acquisition.ts
 EOF
 
 check test "두 세목 동시 변경" <<'EOF'
