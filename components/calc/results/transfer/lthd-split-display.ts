@@ -51,7 +51,11 @@ export function isTable2Applied(
   // 2020.12.31. 이전 양도분 표2 — 거주 기간분이 0이어도 표2로 계산된 결과다(엔진이 보유 sub-step에 표지를 단다).
   if (findStep(steps, HOLDING_LABEL)?.lthdTable2HoldingOnly === true) return true;
   const res = findStep(steps, RESIDENCE_LABEL);
-  if (res) return res.amount > 0;
+  // 엔진의 거주분 sub-step은 표2(§95⑤ 포함) 경로에서만 나온다(`transfer-tax-lthd-steps.ts` — 모두 legalBasis를 단다) — 금액이 0이어도 표2다.
+  //   표2 대상은 동일세대 상속 통산 거주로 정하고 공제율의 거주분은 상속 뒤 본인 거주(0)로 매기는 경우(재산세제과-720 ·
+  //   사전-2025-법규재산-0506) 「거주분 > 0」으로만 보면 보유 4%로 계산한 결과를 「표1 적용」·⑯ 02로 적었다.
+  //   집계 echo로 얹은 sub-step(`withLthdPartSteps` — legalBasis 없음)은 표1 자산에도 거주분 0을 싣으므로 종전대로 금액으로 본다.
+  if (res) return res.amount > 0 || res.legalBasis !== undefined;
   return findStep(steps, HOLDING_LABEL) ? false : fallbackUseTable2;
 }
 

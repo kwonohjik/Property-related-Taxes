@@ -239,3 +239,43 @@ describe("다건 합산 — 자산별 행", () => {
     expect(cells(a, oldForm("2022-06-15", "2012-06-15"))).toMatchObject({ holding: 224_000_000, residence: 224_000_000 });
   });
 });
+
+/**
+ * 표2 대상은 상속개시 전 동일세대 거주 통산(24개월)으로 서고, 공제율의 거주분은 상속 뒤 본인 거주(0)로 매기는 결과
+ * (재산세제과-720 · 사전-2025-법규재산-0506 — 엔진 anchor `table2-pre-residence-tribunal-notice` H와 같은 입력).
+ * 엔진은 보유 8년 × 4% = 32%(표2)로 계산하고 거주분 sub-step을 0으로 낸다. 화면이 「거주분 > 0」을 표2 신호로 읽어
+ * 「표1 적용 — 거주분 0」·⑯ 02로 적던 결함(2026-12-22 교재 사례 실측).
+ */
+describe("표2 대상 · 공제율 거주분 0 (동일세대 상속 통산) — 표2로 표시", () => {
+  const inh = () =>
+    baseTransferInput({
+      propertyType: "housing",
+      isOneHousehold: true,
+      householdHousingCount: 1,
+      acquisitionCause: "inheritance",
+      acquisitionDate: D("2017-09-15"),
+      decedentAcquisitionDate: D("2010-02-02"),
+      transferDate: D("2026-02-16"),
+      transferPrice: 1_300_000_000,
+      acquisitionPrice: 400_000_000,
+      expenses: 0,
+      wasRegulatedAtAcquisition: true,
+      decedentSameHouseholdBeforeInheritance: true,
+      decedentCohabitationHoldingStartDate: D("2010-02-02"),
+      decedentCohabitationResidenceMonths: 24,
+      residencePeriodMonths: 0,
+    } as Partial<TransferTaxInput>);
+
+  it("엔진 32% · 거주 sub-step 0 → isTable2Applied true · ⑯ 01 · 명세서 보유분 문구 표2", () => {
+    const r = calculateTransferTax(inh(), rates);
+    expect(r.longTermHoldingRate).toBeCloseTo(0.32, 10);
+    expect(r.steps.find((s) => s.label === "거주 기간분 장특")?.amount).toBe(0);
+    expect(isTable2Applied(r.steps, false)).toBe(true);
+    const s = screen(r, "2026-02-16", "2017-09-15", 0);
+    expect(s.code, "부표1 ⑯").toBe("01");
+    expect(s.form).toEqual({ total: 22_153_846, holding: 22_153_846, residence: 0 });
+    const note = s.stmtItems.get("ltHoldingPart")?.note ?? "";
+    expect(note).toContain("표2");
+    expect(note).not.toContain("표1 적용");
+  });
+});
