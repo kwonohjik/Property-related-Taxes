@@ -112,3 +112,22 @@ describe("겸용 PHD 4부분 안분 — 주택 양도가액은 바깥 안분 값
     );
   });
 });
+
+/**
+ * 함께 양도(묶음) 경로 — 겸용 서브엔진은 이 자산 몫(`allocatedSalePrice`)을 양도가액으로 받지만
+ * API의 `totalTransferPriceForFourPart`는 묶음 전체 계약가(`form.contractTotalPrice`)다(`buildMixedUsePayload` 공유).
+ * 4부분 총액은 이 자산의 양도가액(바깥 주택 + 상가)이어야 한다 — 종전에는 묶음 전체 계약가를 4부분으로 나눠
+ * 이 자산의 양도차익이 묶음 전체 기준으로 커졌다.
+ */
+describe("겸용 PHD 4부분 안분 — 함께 양도 몫 650,000,000 (API 총액은 묶음 전체 1,300,000,000)", () => {
+  const r = calcMixedUseTransferTax(650_000_000, new Date("2026-02-16"), asset, makeMockRates());
+  const fp = r.housingPart.phdResult!.fourPartApportionment!;
+
+  it("4부분 합 = 이 자산 양도가액, 주택·상가 각각 바깥 안분과 같다", () => {
+    expect(r.apportionment.housingTransferPrice + r.apportionment.commercialTransferPrice).toBe(650_000_000);
+    expect(fp.housingLandTransferPrice + fp.housingBuildingTransferPrice).toBe(r.apportionment.housingTransferPrice);
+    expect(fp.commercialLandTransferPrice + fp.commercialBuildingTransferPrice).toBe(
+      r.apportionment.commercialTransferPrice,
+    );
+  });
+});
