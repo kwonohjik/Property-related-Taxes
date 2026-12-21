@@ -18,6 +18,10 @@ import type { specialPriorGiftDirectTaxReason } from "@/lib/calc/prior-gift-auto
 import { startupTaxCreditCitation } from "@/lib/tax-engine/special-treatment-citation";
 import { specialCreditCitation } from "@/lib/tax-engine/special-treatment-citation";
 import { GIFT } from "@/lib/tax-engine/legal-codes";
+import { FieldCard } from "@/components/calc/inputs/FieldCard";
+import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
+import { priorFamilyBusinessYearsApplies } from "@/lib/calc/special-treatment-era-rule";
+import { priorFamilyBusinessYearsHint } from "@/lib/calc/special-treatment-era-rule";
 
 export type PriorGiftSpecialTypeOption = "none" | "startup" | "family_business";
 
@@ -33,6 +37,7 @@ export function GiftRowSpecialTypeCard({
   deathDate,
   onTypeChange,
   onSpecialTaxChange,
+  onFamilyBusinessYearsChange,
 }: {
   gift: PriorGift;
   index: number;
@@ -47,6 +52,8 @@ export function GiftRowSpecialTypeCard({
   deathDate?: string;
   onTypeChange: (v: PriorGiftSpecialTypeOption) => void;
   onSpecialTaxChange: (v: string) => void;
+  /** 2023.1.1. 이후 가업승계 행 영위기간 칸 — 빈칸이면 undefined(한도 검사는 10년 기준) */
+  onFamilyBusinessYearsChange: (years: number | undefined) => void;
 }) {
   return (
     <ToneCard tone="emerald" sectionNum="§30" title="이 사전증여의 조특법 과세특례 여부" bodyClassName="space-y-2">
@@ -71,6 +78,22 @@ export function GiftRowSpecialTypeCard({
         pre2020OtherDoneeNotice={pre2020OtherDoneeNotice}
         deathDate={deathDate}
       />
+      {/* 부모 가업 영위기간 (§30의6① 각 호) — 2023.1.1. 이후 가업승계 행. 한도 검사(⑧·⑫ checkSpecialTreatmentLimitRule)만 읽는다 */}
+      {priorFamilyBusinessYearsApplies(gift.specialTreatmentType, gift.giftDate) && (
+        <FieldCard label="부모 가업 영위기간 (그 증여일 기준)" hint={priorFamilyBusinessYearsHint(gift.giftDate)}>
+          <DecimalInput
+            value={gift.familyBusinessYears !== undefined ? String(gift.familyBusinessYears) : ""}
+            onChange={(v) => {
+              // 완성된 햇수(정수) — 소수점 아래는 받지 않는다(한도 구간은 10·20·30년 경계)
+              const whole = v.split(".")[0].slice(0, 3);
+              onFamilyBusinessYearsChange(whole === "" ? undefined : Number(whole));
+            }}
+            placeholder="영위 기간 입력"
+            unit="년"
+            data-testid={`prior-gift-family-business-years-${index}`}
+          />
+        </FieldCard>
+      )}
       {/* 기납부 특례세액 — 특례 타입 선택 시 노출 (증여세 모드: §30의5①후단 차감 / 상속세 모드: §30의5⑩ 공제 분자) */}
       {gift.specialTreatmentType && (
         <CurrencyInput

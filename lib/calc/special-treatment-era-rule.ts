@@ -19,6 +19,7 @@ import { STARTUP_FUND_ERAS } from "@/lib/tax-engine/special-treatment-eras";
 import { FAMILY_BUSINESS_ERAS } from "@/lib/tax-engine/special-treatment-eras";
 import { startupFundEraAt } from "@/lib/tax-engine/special-treatment-eras";
 import { familyBusinessEraAt } from "@/lib/tax-engine/special-treatment-eras";
+import { familyBusinessLimit } from "@/lib/tax-engine/special-treatment-eras";
 import { specialTreatmentAgeMet } from "@/lib/tax-engine/special-treatment-eras";
 import { specialTreatmentAgeEraAt } from "@/lib/tax-engine/special-treatment-eras";
 import { specialTreatmentAgeRequirementText } from "@/lib/tax-engine/special-treatment-eras";
@@ -92,6 +93,8 @@ interface SpecialPriorRow {
   /** 「상속인에게 증여」 토글 — 수증자 필수 범위(`checkSpecialTreatmentDoneeRule`) */
   isHeir?: boolean;
   beneficiaryType?: "heir" | "legatee" | "corporate";
+  /** 가업승계 행 — 그 회차 증여일 현재 부모 가업 영위기간(년). 2023.1.1. 이후 증여분 한도(§30의6① 각 호)에만 쓴다 */
+  familyBusinessYears?: number;
 }
 
 /** 특례로 셀 수 있는 회차 — 특례 표시·증여일 형식·신설 후·가액 있음(그 밖은 다른 검사가 막는다) */
@@ -175,10 +178,43 @@ function earlierMultiDoneeFamilyBusinessIndices(gifts: readonly SpecialPriorRow[
     });
 }
 
+/** 2023.1.1. 이후 가업승계 행 영위기간을 비웠을 때 보는 햇수 — 이번 증여 칸(gift-special-stream-by-type.ts `?? 10`)과 같다(사용자 결정 2026-12-21) */
+const FAMILY_BUSINESS_YEARS_BLANK = 10;
+/** 특례 요건 — 부모가 10년 이상 계속하여 경영(§30의6① 각 호 첫 구간 — 영위기간별 한도 표의 가장 짧은 기간) */
+function familyBusinessMinYears(era: { limitByYears?: readonly { minYears: number }[] }): number {
+  return Math.min(...(era.limitByYears ?? [{ minYears: 10 }]).map((r) => r.minYears));
+}
+
 /**
- * 사전증여 1회차 — 같은 수증자·같은 유형 특례 증여를 증여일 순으로 더한 금액이 그 회차 증여일 구간의 가장 큰 한도를 넘으면
+ * 그 회차 한도와 문구용 기준 — 가업승계 2023.1.1. 이후 행은 그 행의 영위기간(§30의6① 각 호, 비우면 10년),
+ * 그 밖은 증여일 구간의 가장 큰 한도(창업자금 고용 인원은 행에 칸이 없다).
+ */
+function specialRowLimit(g: SpecialPriorRow): { limit: number; basis: string } {
+  const type = g.specialTreatmentType as SpecialTreatmentKind;
+  const date = g.giftDate as string;
+  if (type === "family_business") {
+    const era = familyBusinessEraAt(date);
+    if (!era.limitByYears) return { limit: era.limit as number, basis: "" };
+    const years = g.familyBusinessYears ?? FAMILY_BUSINESS_YEARS_BLANK;
+    return {
+      limit: familyBusinessLimit(era, years),
+      basis: g.familyBusinessYears === undefined ? "영위기간을 비워 10년 기준" : `영위기간 ${years}년 기준`,
+    };
+  }
+  return {
+    limit: specialTreatmentMaxLimit(type, date),
+    basis: startupFundEraAt(date).limitHighHires !== undefined ? "10명 이상 신규 고용 기준" : "",
+  };
+}
+
+/**
+ * 사전증여 1회차 — 같은 수증자·같은 유형 특례 증여를 증여일 순으로 더한 금액이 그 회차 증여일의 한도를 넘으면
  * 차단 문구(사용자 결정 2-1 ①). 한도를 넘는 부분은 특례가 아니라 일반 증여다(§30의5①·§30의6① 「…을 한도로 한다」).
- * 가장 작은 한도와 가장 큰 한도 사이 금액은 고용 인원·영위기간에 달려 있어 막지 않는다.
+ * 창업자금은 고용 인원에 달린 두 한도 사이 금액을 막지 않는다(가장 큰 한도로 검사). 2023.1.1. 이후 가업승계 행은 그 행의
+ * 영위기간으로 한도를 정한다(§30의6① 각 호 — 비우면 10년 300억, 10년 미만이면 특례가 없어 막는다).
+ * 1인 의제(②)로 다른 수증자 행을 더할 때도 한도는 검사하는 행(증여일이 가장 늦은 행)의 영위기간이다. 같은 날 함께 더해지는 행이
+ * 여럿이면 그 행들의 한도 중 가장 작은 것으로 검사한다(입력 순서에 따라 막힘 여부가 갈리지 않게 — 문구는 입력 순서상 뒤 행에 붙는다).
+ * 앞 회차 행의 영위기간을 뒤 회차 행에 옮겨 채우지 않는다(자동 채움 없음 — 행마다 그 증여일 기준으로 입력).
  * 증여일 2020.1.1. 이후 가업승계 행은 §30의6② 「제1항을 적용할 때 … 1인이 모두 증여받은 것으로 보아」에 따라 수증자와 관계없이
  * 2020.1.1. 이후 앞 가업승계 특례 행도 더한다(RO2612 별건 2 사용자 결정 2-1 — 같은 수증자의 2020 전 앞 회차는 종전대로 더한다).
  * 같은 날 2인 이상이면 어느 행이 막히는지가 입력 순서에 달려 있어 같은 날 증여분 전체를 신고서대로 나누라고 알린다(자동 안분 없음).
@@ -187,17 +223,61 @@ export function checkSpecialTreatmentLimitRule(gifts: readonly SpecialPriorRow[]
   const g = gifts[index];
   if (!isCountableSpecialRow(g)) return null;
   const type = g.specialTreatmentType as SpecialTreatmentKind;
-  const limit = specialTreatmentMaxLimit(type, g.giftDate as string);
+  if (
+    type === "family_business" &&
+    familyBusinessEraAt(g.giftDate as string).limitByYears &&
+    g.familyBusinessYears !== undefined &&
+    g.familyBusinessYears < familyBusinessMinYears(familyBusinessEraAt(g.giftDate as string))
+  ) {
+    return (
+      `가업승계 증여세 과세특례(${TAX_CREDIT.FAMILY_BUSINESS}①)는 부모가 10년 이상 계속하여 경영한 가업에만 적용합니다 — ` +
+      `영위기간 ${g.familyBusinessYears}년이면 특례가 적용되지 않았으므로 이 증여를 「일반 증여」 행으로 입력하세요.`
+    );
+  }
   const sameDonee = earlierSameDoneeSpecialIndices(gifts, index);
   const otherDonee = earlierMultiDoneeFamilyBusinessIndices(gifts, index).filter((i) => !sameDonee.includes(i));
+  // 같은 날 함께 더해지는 행(입력 순서와 무관 — 이 행 뒤에 입력한 같은 날 행 포함)의 한도 중 가장 작은 것으로 검사한다.
+  //   한도가 행마다 같으면(2023 전·창업자금·영위기간이 같은 행) 종전과 같다. 2023 이후 가업 행의 영위기간이 서로 다르면 입력 순서에 따라
+  //   막힘 여부가 갈리지 않게 한다(어느 행에 문구가 붙는지는 종전처럼 입력 순서상 뒤 행).
+  const sameDayGroup = gifts
+    .map((_, j) => j)
+    .filter(
+      (j) =>
+        j !== index &&
+        gifts[j].giftDate === g.giftDate &&
+        (sameDonee.includes(j) ||
+          otherDonee.includes(j) ||
+          earlierSameDoneeSpecialIndices(gifts, j).includes(index) ||
+          earlierMultiDoneeFamilyBusinessIndices(gifts, j).includes(index)),
+    );
+  const picked = [index, ...sameDayGroup]
+    .map((i) => ({ i, ...specialRowLimit(gifts[i]) }))
+    .reduce((a, b) => (b.limit < a.limit ? b : a));
+  const limit = picked.limit;
+  const basis = picked.i === index ? picked.basis : `같은 날 사전증여 ${picked.i + 1}의 ${picked.basis}`;
   const cumulative = [...sameDonee, ...otherDonee].reduce((s, i) => s + (gifts[i].giftAmount ?? 0), g.giftAmount ?? 0);
   if (cumulative <= limit) return null;
-  const [name, law, basis] =
-    type === "startup"
-      ? ["창업자금", TAX_CREDIT.STARTUP_FUND, startupFundEraAt(g.giftDate as string).limitHighHires !== undefined ? "10명 이상 신규 고용 기준" : ""]
-      : ["가업승계", TAX_CREDIT.FAMILY_BUSINESS, familyBusinessEraAt(g.giftDate as string).limitByYears ? "영위기간 30년 이상 기준" : ""];
-  const over = `${cumulative.toLocaleString("ko-KR")}원으로, 이 증여일에 가능한 가장 큰 한도 ${eok(limit)}${basis ? `(${basis})` : ""}을 넘습니다. `;
-  const split = "한도를 넘는 부분은 일반 증여이므로 그 금액을 「일반 증여」 행으로 나눠 입력하세요.";
+  const [name, law] =
+    type === "startup" ? ["창업자금", TAX_CREDIT.STARTUP_FUND] : ["가업승계", TAX_CREDIT.FAMILY_BUSINESS];
+  const byYears = type === "family_business" && Boolean(familyBusinessEraAt(g.giftDate as string).limitByYears);
+  const over = byYears
+    ? `${cumulative.toLocaleString("ko-KR")}원으로, 이 증여일의 한도 ${eok(limit)}(${basis})을 넘습니다. `
+    : `${cumulative.toLocaleString("ko-KR")}원으로, 이 증여일에 가능한 가장 큰 한도 ${eok(limit)}${basis ? `(${basis})` : ""}을 넘습니다. `;
+  const tiers = (familyBusinessEraAt(g.giftDate as string).limitByYears ?? [])
+    .filter((r) => r.limit > limit)
+    .slice()
+    .reverse()
+    .map((r) => `${r.minYears}년 이상 ${eok(r.limit)}`)
+    .join(" · ");
+  const yearsHint =
+    byYears && limit < specialTreatmentMaxLimit(type, g.giftDate as string)
+      ? picked.i !== index
+        ? `같은 날 증여한 가업승계 행의 「부모 가업 영위기간」이 서로 달라 가장 작은 한도로 검사합니다 — 사전증여 ${picked.i + 1}의 영위기간이 그 증여일 기준으로 맞는지 확인하세요(${TAX_CREDIT.FAMILY_BUSINESS}① 각 호 — ${tiers}). `
+        : g.familyBusinessYears === undefined
+        ? `부모가 더 오래 경영했으면 이 행의 「부모 가업 영위기간」을 그 증여일 기준으로 입력하세요(${TAX_CREDIT.FAMILY_BUSINESS}① 각 호 — ${tiers}). `
+        : `이 행의 「부모 가업 영위기간」이 그 증여일 기준으로 맞는지 확인하세요(${TAX_CREDIT.FAMILY_BUSINESS}① 각 호 — ${tiers}). `
+      : "";
+  const split = `${yearsHint}한도를 넘는 부분은 일반 증여이므로 그 금액을 「일반 증여」 행으로 나눠 입력하세요.`;
   if (otherDonee.length === 0) {
     return (
       `${name} 증여세 과세특례(${law}①)는 증여일 시행본의 증여세 과세가액 한도 안에서만 적용합니다. ` +
@@ -376,6 +456,30 @@ export function familyBusinessYearsHint(giftDate: string | undefined): string {
     return `부모가 계속하여 경영한 기간(년). 과세가액 한도: 10년 이상 ${eok(y10.limit)} / 20년 이상 ${eok(y20.limit)} / 30년 이상 ${eok(y30.limit)}. 비워두면 10년(${eok(y10.limit)} 한도)으로 계산하며, ${tail}`;
   }
   return `부모가 계속하여 경영한 기간(년). 이 증여일(2023.1.1. 전)의 과세가액 한도는 영위기간과 관계없이 ${eok(era.limit as number)}입니다. 비워두면 10년으로 계산하며, ${tail}`;
+}
+
+/**
+ * 사전증여 가업승계 행에 「부모 가업 영위기간」 칸을 보이는가 — 그 회차 증여일이 영위기간별 한도 구간(2023.1.1. 이후)일 때만.
+ * 그 전 증여는 한도가 영위기간과 무관하다(§30의6① 2022.12.31. 이전 시행본).
+ */
+export function priorFamilyBusinessYearsApplies(
+  type: SpecialTreatmentKind | "" | undefined,
+  giftDate: string | undefined,
+): boolean {
+  const d = isoOrNull(giftDate);
+  return type === "family_business" && d !== null && Boolean(familyBusinessEraAt(d).limitByYears);
+}
+
+/** 사전증여 가업승계 행 영위기간 칸 안내 — 한도 검사 기준(비우면 10년, 10년 미만은 특례 없음) */
+export function priorFamilyBusinessYearsHint(giftDate: string | undefined): string {
+  const d = isoOrNull(giftDate);
+  const era = d ? familyBusinessEraAt(d) : FAMILY_BUSINESS_ERAS[FAMILY_BUSINESS_ERAS.length - 1];
+  const tiers = (era.limitByYears ?? []).slice().reverse();
+  return (
+    `그 증여일 현재 부모가 계속하여 경영한 기간(완성된 햇수). 과세가액 한도(${TAX_CREDIT.FAMILY_BUSINESS}① 각 호): ` +
+    tiers.map((r) => `${r.minYears}년 이상 ${eok(r.limit)}`).join(" / ") +
+    `. 비워두면 10년(${eok(tiers[0]?.limit ?? 0)} 한도)으로 검사합니다. 10년 미만이면 특례가 적용되지 않으므로 일반 증여 행으로 입력하세요.`
+  );
 }
 
 /**

@@ -42,6 +42,8 @@ export function hasUserEditedFields(prev: PriorGift, next: PriorGift): boolean {
     // 조특법 특례 이력 행(RO2612 별건 3) — doneeId는 넣지 않는다(불러온 뒤 수증자 선택은 예정된 보완)
     "specialTreatmentType",
     "priorSpecialTaxPaid",
+    // 2023.1.1. 이후 가업승계 이력의 영위기간(이력에서 옮겨 채운 값 — 고치면 이력 값이 아니다)
+    "familyBusinessYears",
   ];
   return keys.some((k) => !(doneeSelected && k === "doneeRelation") && prev[k] !== next[k]);
 }
