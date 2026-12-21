@@ -167,6 +167,20 @@ export function preDeemedPurchaseUsesCompareActual(a: Fields): boolean {
   return a.useEstimatedAcquisition === true || a.isAppraisalAcquisition === true || a.isSalesCaseAcquisition === true;
 }
 
+/**
+ * 다건(연간 합산) ⑧ — 의제취득일 전 매수 자산이지만 ②를 산정할 수 없는 입력인가(환산·감정·매매사례 모드 + 「함께 견줄 실가」 칸 빔).
+ * 이때 엔진의 비교 STEP은 아무것도 하지 않아(`transfer-pre-deemed-purchase.ts` 비실가 모드 `actualBase` 0 → undefined) 다건 ④가 이 입력을 싣지 않아도 결과가 같다.
+ * 일반건물(실가 모드 전용)·토지·건물 취득일 분리 파트는 제외 — 계획서 multi-pre-deemed-purchase-no-compare-allow.plan.md §3 · Q-1 a.
+ */
+export function preDeemedNoCompareInMulti(a: Fields): boolean {
+  return (
+    a.assetKind !== "general_building" &&
+    !preDeemedSplitPart(a) &&
+    preDeemedPurchaseUsesCompareActual(a) &&
+    !(parseDecimal(a.preDeemedActualPrice) > 0)
+  );
+}
+
 /** ④ — 단건·컴패니언 공용. `ratioed`는 호출부의 지분 스케일러(금액 규약 = `acquisitionPrice`). */
 export function buildPreDeemedPurchasePayload(
   a: AssetForm,

@@ -13,7 +13,12 @@ import { MULTI_RIGHT_TO_MOVE_IN_UNSUPPORTED_MESSAGE } from "./multi-transfer-sup
 import { MULTI_MIXED_USE_UNSUPPORTED_MESSAGE } from "./multi-transfer-support-messages";
 import { MULTI_PARCELS_UNSUPPORTED_MESSAGE } from "./multi-transfer-support-messages";
 import { MULTI_PRE_DEEMED_PURCHASE_UNSUPPORTED_MESSAGE } from "./multi-transfer-support-messages";
+import { MULTI_PRE_DEEMED_ACTUAL_MODE_MESSAGE } from "./multi-transfer-support-messages";
+import { MULTI_PRE_DEEMED_COMPARE_ACTUAL_ENTERED_MESSAGE } from "./multi-transfer-support-messages";
 import { isPreDeemedPurchaseAsset } from "./transfer-pre-deemed-purchase-form";
+import { preDeemedNoCompareInMulti } from "./transfer-pre-deemed-purchase-form";
+import { preDeemedPurchaseUsesCompareActual } from "./transfer-pre-deemed-purchase-form";
+import { preDeemedSplitPart } from "./transfer-pre-deemed-purchase-form";
 import { MULTI_PHD_UNSUPPORTED_MESSAGE } from "./multi-transfer-support-messages";
 import { MULTI_FAMILY_BUSINESS_UNSUPPORTED_MESSAGE } from "./multi-transfer-support-messages";
 import { MULTI_COMPANION_UNSUPPORTED_MESSAGE } from "./multi-transfer-support-messages";
@@ -142,7 +147,11 @@ export function validateMultiSupportedMode(form: PropertyItem["form"]): string |
     return MULTI_RELATED_PARTY_PRICE_UNSUPPORTED_MESSAGE;
   }
   // 의제취득일 전 매수 §176조의2④ — 단건과 같은 카드가 뜨지만 다건 ④·⑭는 그 입력을 옮기지 않는다(Q-11 b · 서버 `MULTI_REJECT_RULES`와 같은 문구)
-  if (isPreDeemedPurchaseAsset(a)) return MULTI_PRE_DEEMED_PURCHASE_UNSUPPORTED_MESSAGE;
+  //   ②를 산정할 수 없는 입력(비실가 모드 + 실가 칸 빔)은 받는다 — 엔진 비교 STEP이 아무것도 하지 않는다(계획서 multi-pre-deemed-purchase-no-compare-allow).
+  if (isPreDeemedPurchaseAsset(a) && !preDeemedNoCompareInMulti(a)) {
+    if (a.assetKind === "general_building" || preDeemedSplitPart(a)) return MULTI_PRE_DEEMED_PURCHASE_UNSUPPORTED_MESSAGE;
+    return preDeemedPurchaseUsesCompareActual(a) ? MULTI_PRE_DEEMED_COMPARE_ACTUAL_ENTERED_MESSAGE : MULTI_PRE_DEEMED_ACTUAL_MODE_MESSAGE;
+  }
   /**
    * 조합원입주권 — `redevelopment_apt`와 **같은 이유**로 차단한다 (2026-08-23).
    *

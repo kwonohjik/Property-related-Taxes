@@ -1,6 +1,6 @@
 # 다건(연간 합산) — 의제취득일 전 매수 자산, 비교할 실지거래가액이 없으면 받기
 
-- 작성: 2026-12-21 · 상태: **계획 (결정 대기 Q-1~Q-3)**
+- 작성: 2026-12-21 · 상태: **구현 (Q-1 a · Q-2 a · Q-3 a — 사용자 결정 2026-12-21: 권장안 · 분리 파트·Q-3은 후속으로 진행)**
 - 선행 계획서: [realestate-pre-deemed-purchase-176-2-4.plan.md](realestate-pre-deemed-purchase-176-2-4.plan.md) Q-11 (b) — 「대상 자산이면 다건에서 차단」. 이 계획은 그 차단을 **②를 산정할 수 없는 입력에 한해** 푼다.
 
 ## 1. 발단 (실제 문제 풀이에서 막힘)
@@ -89,3 +89,11 @@ preDeemedNoCompareInMulti(a) =
 - 실가 입력 자산의 다건 지원(Q-3 a면 별건).
 - 분리 파트·PHD(Q-1 a면 별건). 다건 ④가 분리 파트 입력을 옮기는지는 **확인 필요**.
 - 다건 자산 카드 사이드바(⑥) 표시: `transfer-per-asset-summary.ts:379` `pdPending`은 실가 칸이 비어도 계산 전 「계산 후 확정」을 보인다. 단건도 같은 동작이고 세액과는 무관하다. 다건 카드에서도 같은지는 E2E에서 화면으로 보고 기록만 한다.
+
+## 8. 구현 기록 (2026-12-21)
+
+- 술어 `preDeemedNoCompareInMulti` — `lib/calc/transfer-pre-deemed-purchase-form.ts`. ⑧ `validateMultiSupportedMode`가 읽는다.
+- 문구(Q-2 a): 실가 칸 입력 → `MULTI_PRE_DEEMED_COMPARE_ACTUAL_ENTERED_MESSAGE`(칸을 비우면 다건에서 계산) · 실가 모드 → `MULTI_PRE_DEEMED_ACTUAL_MODE_MESSAGE` · 일반건물·분리 파트 → 종전 `MULTI_PRE_DEEMED_PURCHASE_UNSUPPORTED_MESSAGE`(서버 ⑫와 같은 문구).
+- anchor: `__tests__/components/pre-deemed-purchase-ui.anchor.test.tsx` M-1~M-6·M-8(현행에서 7건 red 확인 후 green) · 엔진 동치 `__tests__/calc/multi-pre-deemed-no-compare.anchor.test.ts`(단건 있음·없음·다건의 취득가액·필요경비·양도차익·장기보유특별공제·결정세액이 같음).
+- E2E: `e2e/multi-pre-deemed-no-compare.spec.ts` MPD-E1(200 · 본문에 `preDeemedPurchase` 없음) · MPD-E2(실가 칸 입력 → 막힘 · 안내 문구).
+- 실측 메모: 1990.8.30. 전 토지 환산은 다건 ⑫가 `standardPriceAtAcquisition`을 요구한다(단건 route는 `pre1990Land`로 채운다). 화면은 그 칸을 채워 두므로(장승포동 이력 1,263,171) 이번 범위의 차단 사유는 아니다 — 픽스처는 화면 값과 같게 칸을 채웠다. 칸이 빈 옛 저장값이 다건에서 막히는지는 **확인 필요**.
