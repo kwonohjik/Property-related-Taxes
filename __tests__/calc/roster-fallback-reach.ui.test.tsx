@@ -97,6 +97,8 @@ describe("US-70 — 판정 메뉴 세율 영향 카드: 5호·3호 선언이면 
 });
 
 describe("US-31 ⑤ 배선 — Step1 자산 종류 버튼이 같은 patch에 확정 해제를 싣는다", () => {
+  // Step1 전체를 테스트 안에서 동적 import한다(단독 1.7초) — 전체 실행 부하에서 기본 5초를 넘겨 pre-push가 막혔다(2026-12-21 2회).
+  //   무거운 화면 import 테스트의 기존 관례(multi-house-surcharge-p01 등)대로 60초.
   it("W-1: 🔴 주택(확정 ✓) → 단순토지 클릭 → onChange에 householdNoOtherHousesConfirmed: false", async () => {
     const { Step1 } = await import("@/app/calc/transfer-tax/steps/Step1");
     const onChange = vi.fn();
@@ -106,5 +108,5 @@ describe("US-31 ⑤ 배선 — Step1 자산 종류 버튼이 같은 patch에 확
     const patch = onChange.mock.calls.map((c) => c[0]).find((p: Partial<TransferFormData>) => p.assets);
     expect(patch?.assets?.[0].assetKind).toBe("land");
     expect(patch?.householdNoOtherHousesConfirmed).toBe(false);
-  });
+  }, 60_000);
 });
