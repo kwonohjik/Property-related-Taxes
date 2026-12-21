@@ -109,6 +109,18 @@ describe("④ 전송 — mixedUse 서브객체로만", () => {
     expect(b.mixedUse?.commercialBuildingDepreciation).toBeUndefined();
   });
 
+  it("[C-5b] §164⑦ 3-시점 환산(PHD) — 구분 가액·감가상각비·건물 귀속 양도비를 싣는다", async () => {
+    const b = await bodyOf(form([mixedAsset({
+      usePreHousingDisclosure: true,
+      saleSplitMode: "actual", landTransferPrice: "110000000", buildingTransferPrice: "90000000",
+      depreciationAmount: "2250000", mixedBuildingDirectTransferExpense: "1000000",
+    })]));
+    expect(b.mixedUse?.landTransferPrice).toBe(110_000_000);
+    expect(b.mixedUse?.buildingTransferPrice).toBe(90_000_000);
+    expect(b.mixedUse?.commercialBuildingDepreciation).toBe(2_250_000);
+    expect(b.mixedUse?.buildingDirectTransferExpense).toBe(1_000_000);
+  });
+
   it("[C-6] 2026.1.1. 이후 양도 + §166⑧ 예외 — 구분 기재 모드에서만 싣는다", async () => {
     const b = await bodyOf(form([mixedAsset({
       saleSplitMode: "actual", landTransferPrice: "180000000", buildingTransferPrice: "20000000",
@@ -125,10 +137,14 @@ describe("범위 술어 — ⑤·④·⑧ 공용", () => {
     expect(mixedSaleSplitScope(mixedAsset({ isMixedUseHouse: false }), { isSingleAsset: true }).status).toBe("not_applicable");
   });
 
-  it("[S-2] 공익수용·부담부증여·PHD → blocked (엔진 가드와 같은 사유)", () => {
+  it("[S-2] 공익수용·부담부증여 → blocked (엔진 가드와 같은 사유)", () => {
     expect(mixedSaleSplitScope(mixedAsset({ transferCause: "public_expropriation" } as Partial<AssetForm>), { isSingleAsset: true })).toMatchObject({ status: "blocked", reason: expect.stringMatching(/공익수용/) });
     expect(mixedSaleSplitScope(mixedAsset({ transferType: "burdened_gift" } as Partial<AssetForm>), { isSingleAsset: true }).status).toBe("blocked");
-    expect(mixedSaleSplitScope(mixedAsset({ usePreHousingDisclosure: true }), { isSingleAsset: true }).status).toBe("blocked");
+  });
+
+  it("[S-2b] §164⑦ 3-시점 환산(PHD) → ok — 구분 기재·감가상각비 모두 열린다(계획서 mixed-use-phd-sale-split Q-1 a)", () => {
+    expect(mixedSaleSplitScope(mixedAsset({ usePreHousingDisclosure: true }), { isSingleAsset: true }).status).toBe("ok");
+    expect(depreciationSupport(mixedAsset({ usePreHousingDisclosure: true }), { isSingleAsset: true }).status).toBe("ok");
   });
 
   it("[S-3] 감가상각 — 단건 겸용만 ok, 문맥이 없으면(컴패니언·다건 빌더) unsupported", () => {

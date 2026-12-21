@@ -788,7 +788,11 @@ export interface MixedUseHousingPart {
   acqHousingStandardPrice?: number;
   /** PHD로 역산된 취득시 개별주택가격 (PHD 모드 한정) */
   phdEstimatedAcqHousingPrice?: number;
-  /** PHD 3-시점 산식 상세 (UI 표시용) */
+  /**
+   * PHD 3-시점 산식 상세 (UI 표시용). ⚠️ 양도가액 구분 기재·감정 안분(`saleSplit`)이 적용되면 이 안의 양도·취득 가액
+   * (`landTransferPrice`·`landAcquisitionPrice`·`totalEstimatedAcquisitionPrice` 등)은 주택 합계 기준 값이라 실제 계산과 다르다 —
+   * 그 값은 이 파트의 `landTransferPrice`·`landAcqPrice` 등을 읽는다. 취득시·최초공시·양도시 성분은 그대로 쓸 수 있다.
+   */
   phdResult?: PreHousingDisclosureResult;
   /** 주택부분 양도차익 합계 */
   transferGain: number;

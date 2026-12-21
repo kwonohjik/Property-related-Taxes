@@ -148,6 +148,7 @@ export function MixedUseCalculationSections({
                 <PerPartConversionFormula
                   side="housing" saleSplit={perPartConversion}
                   landStdAtAcq={h.landStdPriceAtAcq} buildingStdAtAcq={h.buildingStdPriceAtAcq}
+                  phd={!!h.phdResult}
                 />
               );
             }

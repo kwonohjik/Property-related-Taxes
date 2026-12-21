@@ -133,7 +133,12 @@ export function SeparateAcqPartRows({
     const value = part === "land" ? p.landAcqPrice : p.buildingAcqPrice;
     const basis =
       mode === "estimated" ? (
-        <FLine>{name} 환산취득가액을 취득시 토지분 : 건물분 기준시가 비율로 나눈 {part === "land" ? "토지분" : "건물분"} (환산 산식은 아래 참조)</FLine>
+        // 양도가액을 구분 기재·감정가액으로 나눴으면 엔진은 토지·건물을 각각 환산한다(합계 환산 후 분할이 아니다).
+        breakdown.saleSplit ? (
+          <FLine>{name} {part === "land" ? "토지분" : "건물분"} 양도가액을 따로 환산한 값 (환산 산식은 아래 참조)</FLine>
+        ) : (
+          <FLine>{name} 환산취득가액을 취득시 토지분 : 건물분 기준시가 비율로 나눈 {part === "land" ? "토지분" : "건물분"} (환산 산식은 아래 참조)</FLine>
+        )
       ) : part === "land" ? (
         landBasisFormula(echo, kind)
       ) : (
