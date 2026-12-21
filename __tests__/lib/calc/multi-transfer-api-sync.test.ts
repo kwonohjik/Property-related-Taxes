@@ -233,8 +233,7 @@ describe("[H-2] 미지원 고급 모드 명시 차단", () => {
     // "일반건물"은 2026-11-09 지원 전환(트랙 G) — 단건 = 다건은 `__tests__/calc/multi-general-building-parity.anchor.test.ts`가 고정한다.
     // "이월과세"(자산 단위)는 2026-11-09 지원 전환(트랙 CO) — 단건 = 다건은 `__tests__/calc/multi-carryover-parity.anchor.test.ts`가 고정한다.
     //   채무 인수분은 2026-11-10 지원 전환(같은 파일 CO-4a · 트랙 CO-DEBT). 파트 이월과세는 계속 막는다(CO-4c · `transfer-split-part-carryover.*`).
-    // PHD(§164⑦)는 환산에서만 성립한다 — 비환산 + 플래그 잔재는 차단하지 않는다(아래 별도 테스트·phd-non-estimated-method-axis.anchor).
-    ["PHD(환산)", (f) => { f.assets[0] = { ...f.assets[0], assetKind: "housing", useEstimatedAcquisition: true, usePreHousingDisclosure: true }; }],
+    // "PHD(환산)"(§164⑦)은 2026-12-21 지원 전환 — 아래 별도 통과 테스트 · 단건 = 다건은 `__tests__/calc/multi-phd-164-7.anchor.test.ts`가 고정한다.
     // "1990토지"는 2026-07-06 지원 전환 — 아래 별도 통과 테스트로 이동.
     ["다필지", (f) => { f.assets[0] = { ...f.assets[0], assetKind: "land", parcelMode: true }; }],
     // "토지건물분리"는 2026-09-19 지원 전환(F-12) — 아래 별도 통과 테스트로 이동.
@@ -269,6 +268,12 @@ describe("[H-2] 미지원 고급 모드 명시 차단", () => {
       form.assets[0] = { ...form.assets[0], reductions: [{ type } as never] };
       expect(validateMultiSupportedMode(form), type).toBeNull();
     }
+  });
+
+  it("PHD(§164⑦ 3시점 환산)는 차단하지 않는다 — 2026-12-21 지원 전환(④·⑫·⑭ 단건과 같은 leaf)", () => {
+    const form = baseForm();
+    form.assets[0] = { ...form.assets[0], assetKind: "housing", useEstimatedAcquisition: true, usePreHousingDisclosure: true };
+    expect(validateMultiSupportedMode(form)).toBeNull();
   });
 
   it("PHD 플래그 잔재 + 환산이 아닌 취득가액(실거래가·감정·매매사례)은 차단하지 않는다 — 켠 적 없는 자동 ON 플래그로 다건이 막히지 않는다", () => {

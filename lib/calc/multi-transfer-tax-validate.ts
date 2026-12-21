@@ -6,13 +6,11 @@ import { parseAmount } from "@/lib/calc/number-parse";
 import type { MultiTransferFormData, PropertyItem } from "@/lib/stores/multi-transfer-tax-store";
 import { ALL_INCOME_DEDUCTION_IDS } from "@/lib/tax-engine/transfer-reductions/income-deduction-router";
 import { validateStep } from "./transfer-tax-validate";
-import { phdFlagEffective } from "./phd-toggle-scope";
 import { isFullFractionalBundle } from "./transfer-tax-api-helpers";
 import { MULTI_REDEVELOPMENT_UNSUPPORTED_MESSAGE } from "./multi-transfer-support-messages";
 import { MULTI_RIGHT_TO_MOVE_IN_UNSUPPORTED_MESSAGE } from "./multi-transfer-support-messages";
 import { MULTI_MIXED_USE_UNSUPPORTED_MESSAGE } from "./multi-transfer-support-messages";
 import { MULTI_PARCELS_UNSUPPORTED_MESSAGE } from "./multi-transfer-support-messages";
-import { MULTI_PHD_UNSUPPORTED_MESSAGE } from "./multi-transfer-support-messages";
 import { MULTI_FAMILY_BUSINESS_UNSUPPORTED_MESSAGE } from "./multi-transfer-support-messages";
 import { MULTI_COMPANION_UNSUPPORTED_MESSAGE } from "./multi-transfer-support-messages";
 import { MULTI_RATE_SPECIAL_REDUCTION_UNSUPPORTED_MESSAGE } from "./multi-transfer-support-messages";
@@ -176,9 +174,11 @@ export function validateMultiSupportedMode(form: PropertyItem["form"]): string |
   //    ⑫ `MULTI_REJECT_RULES`도 이 키를 거부하지 않는다. 합산 엔진은 자산마다 단건 엔진을 그대로 부르고
   //    두 규칙 모두 자산 1건 단위(장특공제 기간 분할·보유기간 기산)라 단건 = 다건이다.
   //    고정: `__tests__/calc/multi-usage-conversion-block.anchor.test.ts`(차단하지 않음 + 단건 parity).
-  if (phdFlagEffective(a)) { // D2 유효면 PHD 플래그는 무시된다(④·⑧과 같은 술어)
-    return MULTI_PHD_UNSUPPORTED_MESSAGE;
-  }
+  // 개별주택가격 미공시 취득 3시점 환산(영 §164⑦)은 **차단하지 않는다** (2026-12-21 · 계획서 multi-phd-164-7-support).
+  //    종전 차단의 사유는 다건 ④·⑭가 `preHousingDisclosure`를 옮기지 않는다는 배관 미비뿐이었다(F-12).
+  //    지금은 ④가 단건과 같은 빌더(`buildPreHousingDisclosurePayload`)로 싣고 ⑭가 같은 leaf로 옮기며, ⑫도 거부하지 않는다.
+  //    이월과세 × 증여자 3시점 환산(`carryoverPhdMode`)도 같은 빌더로 함께 풀린다(종전에는 ⑧ 통과 뒤 ⑫ 400 — 막다른 길).
+  //    고정: `__tests__/calc/multi-phd-164-7.anchor.test.ts`(단건 parity M-1~M-13).
   if (a.parcelMode && a.assetKind === "land") {
     return MULTI_PARCELS_UNSUPPORTED_MESSAGE;
   }

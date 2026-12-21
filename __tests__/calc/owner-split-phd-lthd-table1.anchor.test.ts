@@ -170,7 +170,7 @@ describe("D-2 — 표1 장특을 표2처럼 나누지 않는다", () => {
     expect(items.get("ltResidencePart")?.value).toBeGreaterThan(0);
   });
 
-  // 다건은 PHD 자산을 ⑧이 「지원하지 않음」으로 먼저 막는다(`multi-transfer-tax-validate.ts` `MULTI_PHD_UNSUPPORTED_MESSAGE`) — 표1 일반 주택 2건으로 본다.
+  // 표1 일반 주택 2건으로 본다(다건 3시점 환산 자산의 단건 parity는 `multi-phd-164-7.anchor.test.ts`).
   it("M-6 다건 — 집계 echo·건별 신고서·합산 신고서·상세명세서 모두 보유분 = 공제 전액, 거주분 0", async () => {
     const second = plain2House();
     second.assets[0] = { ...second.assets[0], acquisitionDate: "2014-03-01", residencePeriods: [{ moveInDate: "2014-03-01", moveOutDate: "2019-03-01" }] };
