@@ -15,6 +15,7 @@
  * 재현하면 dual-truth가 되므로, **총액이 자산 필드와 1:1인 단순 경로에서만** 검증한다.
  * 그 외 경로는 미검증(엔진이 음수를 그대로 노출 — 눈에 띄는 이상값).
  */
+import { phdSplitBothEstimated } from "./transfer-lump-sum-base-gate";
 import { bgHouseSplitActive } from "./bg-house-split";
 import { parseAmount } from "@/lib/calc/number-parse";
 import { parseDecimal } from "@/lib/calc/number-parse";
@@ -233,6 +234,10 @@ export function validateSplitDirectInputs(
   // 필드 오류가 아니라 계산 실패로만 보인다(⑧ 규칙 — UI 통과 ↔ 엔진 차단 모순).
   //
   // 엔진 게이트와 **같은 헬퍼**로 판정한다 — 재구현하면 dual-truth가 된다.
+  // §164⑦ 3-시점 분리 경로 — 파트 카드의 취득시·양도시 기준시가를 읽지 않고(⑤도 카드를 숨긴다) 3-시점 패널 값(자기 ⑧)만 쓴다.
+  //   V3·V5·V6·V7이 그 칸을 요구하면 계산에 쓰이지 않는(숨긴) 칸을 막는다 — 같은 술어로 면제한다.
+  const phdSplit = phdSplitBothEstimated(asset, !!opts?.isNonPrimary);
+
   if (isSeparateAcquisition(asset)) {
     const partErr = validateSeparateAcqParts(asset, label);
     if (partErr) return partErr;
@@ -252,6 +257,7 @@ export function validateSplitDirectInputs(
     // (토지 실거래가 + 건물 환산)에서 토지 3요소를 함께 요구하면 계산에 쓰이지도 않는
     // 값을 강제하게 된다(계획서 transfer-split-acq-std-part-gating.plan.md §3.2 (3)).
     if (
+      !phdSplit &&
       opt(asset.buildingStandardPriceAtAcq) != null &&
       requiresAcqStdPricePart("land", withExpenses(asset), {
         landMode: effectivePartAcqMode(asset.landAcqMode, asset),
@@ -276,6 +282,7 @@ export function validateSplitDirectInputs(
     // 입력 카드도 숨겨지므로, 요구하면 입력 칸 없는 dead-end가 된다(V3와 동일 원칙).
     // 자산 종류 무관(2026-07-30) — 주택도 결합 총액 역산이 아니라 파트별 나목 기준시가를 쓴다.
     if (
+      !phdSplit &&
       opt(asset.buildingStandardPriceAtAcq) == null &&
       requiresAcqStdPricePart("building", withExpenses(asset), {
         landMode: effectivePartAcqMode(asset.landAcqMode, asset),
@@ -352,6 +359,7 @@ export function validateSplitDirectInputs(
   //    V3/V6 조건이 바뀌면 되살아나는 안전망이라 제거하지 않고 게이트만 파트별로 맞춘다.
   if (
     separateAcq &&
+    !phdSplit &&
     requiresAcqStdPricePart("land", withExpenses(asset), { landMode, buildingMode, isSeparate: true })
   ) {
     if (opt(asset.standardPricePerSqmAtAcq) == null || parseDecimal(asset.acquisitionArea) <= 0) {
@@ -362,7 +370,7 @@ export function validateSplitDirectInputs(
   }
 
   // ── V7·V7-H·V8·V8-b. 양도시 기준시가·개별주택가격·감정평가가액 — `transfer-tax-validate-split-sale-std.ts` (800줄 정책으로 분리, P6) ──
-  const saleStdErr = validateSaleStdAndAppraisal(asset, label, formTransferDate, saleAxisInput, landMode, buildingMode, { isNonPrimary: opts?.isNonPrimary });
+  const saleStdErr = validateSaleStdAndAppraisal(asset, label, formTransferDate, saleAxisInput, landMode, buildingMode, { isNonPrimary: opts?.isNonPrimary, phdSplit });
   if (saleStdErr) return saleStdErr;
 
   // ── 총액이 자산 필드와 1:1이 아닌 경로는 미검증(위 ⚠️ 참조) ──

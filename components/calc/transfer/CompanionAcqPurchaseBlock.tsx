@@ -12,6 +12,7 @@
  *   - 1990.8.30. 이전이면 공시지가 연도 자동 1990년, Pre1990 섹션 자동 활성화
  */
 
+import { phdSplitBothEstimated } from "@/lib/calc/transfer-lump-sum-base-gate";
 import { PreDeemedPurchaseCard } from "./PreDeemedPurchaseCard";
 import { useState, useEffect } from "react";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
@@ -592,11 +593,8 @@ export function CompanionAcqPurchaseBlock(props: BlockProps) {
                   // 건물 환산에서 계산에 등장하지 않는 토지 카드까지 필수가 된다(2026-07-30).
                   acqStdRequiredLand={acqStdRequiredLand}
                   acqStdRequiredBuilding={acqStdRequiredBuilding}
-                  isPhdBothEstimated={
-                    !!props.asset.usePreHousingDisclosure &&
-                    effLandAcqMode === "estimated" &&
-                    effBuildingAcqMode === "estimated"
-                  }
+                  // ⑧ 면제(V3·V5·V6·V7)와 같은 술어 — 엔진 `phdSplitPathTaken`과 같은 사실(④ `usesPhdGate` + 양쪽 환산).
+                  isPhdBothEstimated={phdSplitBothEstimated(props.asset, !!props.isNonPrimaryAsset)}
                   // 축 A와 **같은 1회 계산**을 공유한다 — 하위 재파생 금지(불변식 보증).
                   saleStdInLandPart={saleStdPlace.landPart}
                   saleStdInBuildingPart={saleStdPlace.buildingPart}

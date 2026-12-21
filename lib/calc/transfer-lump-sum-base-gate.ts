@@ -10,6 +10,7 @@ import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 import { phdToggleReachable } from "./phd-toggle-scope";
 import { phdFlagEffective } from "./phd-toggle-scope";
 import { isSeparateAcquisition } from "./transfer-tax-split-acq-mode";
+import { effectivePartAcqMode } from "./transfer-tax-split-acq-mode";
 import { hasPre1990LandEstimation } from "./transfer-pre1990-land-gate";
 
 /**
@@ -22,6 +23,26 @@ import { hasPre1990LandEstimation } from "./transfer-pre1990-land-gate";
 export function usesPhdGate(asset: AssetForm, isNonPrimaryAsset: boolean): boolean {
   // D1 T-3 — 토지 원인 혼합이 유효하면 PHD를 무시한다(④ `phdPayloadActive`와 같은 술어 `phdFlagEffective`).
   return phdFlagEffective(asset) && !isNonPrimaryAsset && phdToggleReachable(asset);
+}
+
+/**
+ * §164⑦ 3-시점 **분리 경로**를 타는 자산인가 — 엔진 `phdSplitPathTaken`(PHD 페이로드 + 토지·건물 모두 환산 →
+ * `calcSplitGainPreDisclosure`)과 같은 사실이다. ④는 이 조건에서 `preHousingDisclosure`를 싣고(`usesPhdGate`),
+ * 파트 방식은 ④가 싣는 값과 같은 `effectivePartAcqMode`다.
+ *
+ * 이 경로는 3-시점 패널의 값만 읽는다 — 파트 카드의 **취득시·양도시 기준시가**(`standardPricePerSqmAtAcq`·
+ * `buildingStandardPriceAtAcq`·`standardPricePerSqmAtTransfer`·`buildingStandardPriceAtTransfer`)는 계산에 쓰이지 않는다
+ * (2026-12-21 실측: 카드 값을 엉터리로 바꾸거나 비워도 세액 불변, 패널 ③을 바꾸면 세액 변동).
+ * ⑤ 카드 숨김과 ⑧ 요구 해제가 **이 술어 하나**를 쓴다 — 갈리면 숨긴 칸을 요구하는 막다른 길이 된다.
+ */
+export function phdSplitBothEstimated(asset: AssetForm, isNonPrimaryAsset: boolean): boolean {
+  return (
+    // 겸용주택은 3-시점 값을 `mixedUse.preHousingDisclosure`로 따로 보낸다(④ `buildPreHousingDisclosurePayload`가 제외) — 이 경로가 아니다.
+    asset.isMixedUseHouse !== true &&
+    usesPhdGate(asset, isNonPrimaryAsset) &&
+    effectivePartAcqMode(asset.landAcqMode, asset) === "estimated" &&
+    effectivePartAcqMode(asset.buildingAcqMode, asset) === "estimated"
+  );
 }
 
 /**

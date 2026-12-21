@@ -14,6 +14,7 @@
  * 1985.1.1. 미만 클램핑(소득세법 적용 하한)은 이 컴포넌트가 자체 state로 처리한다.
  */
 
+import { phdSplitBothEstimated } from "@/lib/calc/transfer-lump-sum-base-gate";
 import { useId, useState } from "react";
 import { DateInput } from "@/components/ui/date-input";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
@@ -70,6 +71,8 @@ export function CompanionAcqDateSection(props: {
   const acqDateLabelId = useId();
   const landCause = props.landCause || undefined;
   const buildingCause = props.buildingCause || undefined;
+  // §164⑦ 3-시점 분리 경로 — 양도시 기준시가 카드 대신 안내(⑧ V7 면제와 같은 술어)
+  const phdSplit = !!p.asset && phdSplitBothEstimated(p.asset, !!p.isNonPrimaryAsset);
   const [dateClampMsg, setDateClampMsg] = useState(false);
   const [landDateClampMsg, setLandDateClampMsg] = useState(false);
 
@@ -296,7 +299,8 @@ export function CompanionAcqDateSection(props: {
             onLandTransferPriceChange={p.onLandTransferPriceChange ?? (() => {})}
             buildingTransferPrice={p.buildingTransferPrice ?? ""}
             onBuildingTransferPriceChange={p.onBuildingTransferPriceChange ?? (() => {})}
-            showStdCard={props.saleStdInSaleAxis}
+            showStdCard={props.saleStdInSaleAxis && !phdSplit}
+            stdCardMovedToPhd={props.saleStdInSaleAxis && phdSplit}
             asset={p.asset}
             onAssetChange={p.onAssetChange}
             transferDate={p.transferDate}

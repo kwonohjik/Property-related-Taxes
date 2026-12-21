@@ -36,7 +36,8 @@ export function validateSaleStdAndAppraisal(
   saleAxisInput: boolean,
   landMode: PartAcqMode,
   buildingMode: PartAcqMode,
-  opts?: { isNonPrimary?: boolean },
+  /** phdSplit — §164⑦ 3-시점 분리 경로(`phdSplitBothEstimated`). 양도시 기준시가는 3-시점 패널 ③이 받으므로 V7(파트 카드 칸)을 요구하지 않는다. */
+  opts?: { isNonPrimary?: boolean; phdSplit?: boolean },
 ): string | null {
   // ── V7. 양도시 기준시가 — **파트별** 필수 (2026-07-30 파트 배치) ────────────────────
   // 종전에는 한쪽 파트만 환산이어도 양쪽을 요구했다. 기준시가 카드가 "쓰는 섹션 아래"로 이동한
@@ -62,9 +63,9 @@ export function validateSaleStdAndAppraisal(
   //   · 개별주택가격 비례 안분(소유자 분리 + 환산 파트) → 양쪽(분모가 가목:나목 비율) — 총액은 아래 V7-H
   //   · 환산 파트 없음 → 요구 없음 (연혁 면제 `stdWaived`의 상위 집합 — 면제는 감정평가 없이도 쓰이지 않는 경우다)
   const appraisalBasis = saleAppraisalIsBasis(asset);
-  let needLandStd = !stdWaived;
-  let needBuildingStd = !stdWaived;
-  if (appraisalBasis) {
+  let needLandStd = !stdWaived && !opts?.phdSplit;
+  let needBuildingStd = !stdWaived && !opts?.phdSplit;
+  if (appraisalBasis && !opts?.phdSplit) {
     const selfOwns = effectiveSelfOwns(asset) ?? "both";
     // 이월과세 소유자 분리 환산 주택도 개별주택가격 비례 안분이라 분모가 가목:나목 양쪽이다(총액은 증여자 양도시 기준시가 칸 — 이월과세 블록).
     const proportional = ownerSplitHousingNeedsTransferTotal(asset) || ((ownerEst.land || ownerEst.building) && asset.assetKind === "housing");

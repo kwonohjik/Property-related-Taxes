@@ -130,7 +130,7 @@ test.describe("일체 주택 본인 신축 §114조의2 base 건물분", () => {
     await page.locator('[data-field="isSelfBuilt"]').getByRole("switch").first().click();
     // 구분·완공일이 없으면 5년 창을 판정할 수 없어 카드는 아직 없다 — 입력 순서(위→아래)대로 진행된다
     await expect(card(page)).toHaveCount(0);
-    await page.locator('[data-field="buildingType"]').getByRole("button", { name: "신축" }).click();
+    await page.locator('[data-field="buildingType"]').getByRole("radio", { name: "신축" }).click();
     const date = page.locator('[data-field="constructionDate"]');
     await date.locator('input[type="text"][aria-label="연도"]').first().fill("2022");
     await date.locator('input[type="text"][aria-label="월"]').first().fill("01");

@@ -149,15 +149,14 @@ function specialsRows(
   regulatedClause: string,
 ): Row[] {
   const rows: Row[] = [];
-  const push = (label: string, value: string | undefined) => {
-    if (value) rows.push({ label, value });
+  const push = (label: string, value: string | undefined, derived?: boolean) => {
+    if (value) rows.push(derived ? { label, value, derived } : { label, value });
   };
   if (temporaryTwoHouse) {
-    push(
-      "일시적 2주택 특례 (§155①)",
-      temporaryTwoHouse.source === "roster" ? "보유주택 명부에서 도출" : "선언함",
-    );
-    push("신규 주택 취득일", temporaryTwoHouse.newAcquisitionDate);
+    // 명부 도출 2줄은 판정 메뉴가 넘긴 값이 아니라 이 화면의 「다른 보유 주택 목록」에서 나온다 — 머리말이 그 출처를 말한다(`derived`).
+    const fromRoster = temporaryTwoHouse.source === "roster";
+    push("일시적 2주택 특례 (§155①)", fromRoster ? "보유주택 명부에서 도출" : "선언함", fromRoster);
+    push("신규 주택 취득일", temporaryTwoHouse.newAcquisitionDate, fromRoster);
     if (f.publicInstitutionRelocation) push("공공기관·법인 지방이전 (§155⑯)", "예");
     push("처분기한 예외 사유 (§155⑱)", f.disposalDelayReason ? DELAY_REASON[f.disposalDelayReason] ?? "선언함" : undefined);
     // 2022. 2. 15. 전 양도분의 요건 — 사유를 골랐고 선언했을 때만 적는다(미선언은 엔진이 적용하지 않는다).
@@ -241,7 +240,8 @@ function rightsRows(r: ImportedRightsSlice, completionYears: string): Row[] {
   return rows;
 }
 
-type Row = { label: string; value: string };
+/** `derived` — 판정 메뉴가 넘긴 값이 아니라 이 화면의 보유주택 명부에서 도출한 줄 */
+type Row = { label: string; value: string; derived?: boolean };
 
 function mortgageRows(f: OneHouseJudgmentExtraFields): Row[] {
   return [
@@ -315,6 +315,12 @@ export function ImportedOneHouseFactsCard({
    *    화면에서 사라진다(OH-21).
    */
   if (!facts && rRows.length === 0 && sRows.length === 0) return null;
+  /**
+   * 머리말은 줄의 **출처**를 말한다. 판정 메뉴를 거치지 않았는데 명부에서 일시적 2주택이 도출되면 이 카드만 뜨는데,
+   * 「판정 메뉴에서 입력한 값 — 이 화면에서는 수정할 수 없습니다」는 사실이 아니다(같은 화면 아래 목록에서 고친다).
+   */
+  const derivedRows = sRows.some((r) => r.derived);
+  const rosterOnly = !facts && rRows.length === 0 && sRows.length > 0 && sRows.every((r) => r.derived);
   const hasMortgage = !!facts?.longTermMortgageSpecial;
   const hasWinWin = !!facts?.winWinRentalSpecial;
 
@@ -325,11 +331,23 @@ export function ImportedOneHouseFactsCard({
      *    E2E가 「렌더되지 않았다」로 읽는다.
      */
     <div data-testid="imported-one-house-facts">
-    <ToneCard tone="violet" title="판정 메뉴에서 넘겨받은 사실" className="space-y-3">
-      <p className="text-sm text-muted-foreground">
-        아래는 <b>1세대1주택 비과세 판정</b> 메뉴에서 입력한 값입니다. 이 화면에서는 수정할 수
-        없습니다 — 고치려면 판정 메뉴로 돌아가 다시 판정하세요. <OpenSourceJudgmentLink />
-      </p>
+    <ToneCard tone="violet" title={rosterOnly ? "보유주택 명부에서 도출한 사실" : "판정 메뉴에서 넘겨받은 사실"} className="space-y-3">
+      {rosterOnly ? (
+        <p className="text-sm text-muted-foreground" data-testid="imported-one-house-facts-roster-only">
+          아래는 이 화면의 <b>다른 보유 주택 목록</b>에서 도출한 값으로, 계산에 반영됩니다 — 고치려면 아래 목록을
+          수정하세요.
+        </p>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          아래는 <b>1세대1주택 비과세 판정</b> 메뉴에서 입력한 값입니다. 이 화면에서는 수정할 수
+          없습니다 — 고치려면 판정 메뉴로 돌아가 다시 판정하세요. <OpenSourceJudgmentLink />
+          {derivedRows && (
+            <span data-testid="imported-one-house-facts-roster-note">
+              {" "}다만 「보유주택 명부에서 도출」 줄은 이 화면의 다른 보유 주택 목록에서 고칩니다.
+            </span>
+          )}
+        </p>
+      )}
 
       {hasMortgage && (
         <div className="space-y-1" data-testid="imported-long-term-mortgage">
