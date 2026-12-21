@@ -44,6 +44,8 @@ export function hasUserEditedFields(prev: PriorGift, next: PriorGift): boolean {
     "priorSpecialTaxPaid",
     // 2023.1.1. 이후 가업승계 이력의 영위기간(이력에서 옮겨 채운 값 — 고치면 이력 값이 아니다)
     "familyBusinessYears",
+    // 2016.1.1. 이후 창업자금 이력의 10명 이상 신규 고용 표시(이력에서 옮겨 채운 값 — 바꾸면 이력 값이 아니다)
+    "startupNewHiresAtLeast10",
   ];
   return keys.some((k) => !(doneeSelected && k === "doneeRelation") && prev[k] !== next[k]);
 }

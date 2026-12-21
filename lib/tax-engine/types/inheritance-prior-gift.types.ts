@@ -170,6 +170,14 @@ export interface PriorGift {
    */
   familyBusinessYears?: number;
 
+  /**
+   * 창업자금 특례 행(specialTreatmentType "startup") — 그 증여의 창업을 통하여 10명 이상을 신규 고용했는가.
+   * 조특법 §30의5① 괄호(2016.1.1. 이후 증여분 — 법률 제13560호 30억(50억), 제19199호 50억(100억)). 그 회차 한도 검사
+   * (lib/calc/special-treatment-era-rule.ts `checkSpecialTreatmentLimitRule`)만 읽는다 — 엔진 계산은 읽지 않는다(한도를 넘는 행은
+   * ⑧·⑫가 막는다). 꺼져 있으면(undefined) 낮은 한도 — 이번 증여 토글 `startupNewHiresAtLeast10`과 같다. 2016.1.1. 전 증여는 읽지 않는다.
+   */
+  startupNewHiresAtLeast10?: boolean;
+
   // ===== 조특법 §71 영농자녀 농지 감면 (gift-farmland-reduction-71) =====
   /** 그 회차가 조특법 §71 농지 감면 적용 회차였는지 (5년 1억 한도 누계 대상 식별) */
   farmlandReductionApplied?: boolean;

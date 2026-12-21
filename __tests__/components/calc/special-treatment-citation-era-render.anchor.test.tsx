@@ -37,6 +37,7 @@ const renderCard = (type: "startup" | "family_business", deathDate?: string) =>
       onTypeChange={() => {}}
       onSpecialTaxChange={() => {}}
       onFamilyBusinessYearsChange={() => {}}
+      onStartupNewHiresChange={() => {}}
     />,
   ).container.textContent ?? "";
 
@@ -83,6 +84,7 @@ describe("증여세 모드 사전증여 행 — 과거 특례분 합산·기납�
         onTypeChange={() => {}}
         onSpecialTaxChange={() => {}}
         onFamilyBusinessYearsChange={() => {}}
+        onStartupNewHiresChange={() => {}}
       />,
     ).container.textContent ?? "";
 

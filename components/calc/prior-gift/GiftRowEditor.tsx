@@ -342,6 +342,7 @@ export function GiftRowEditor({
       // 특례 타입 초기화 시 priorSpecialTaxPaid도 초기화 · 가업승계가 아니면 영위기간 칸이 사라진다
       ...(v === "none" ? { priorSpecialTaxPaid: undefined } : {}),
       ...(v !== "family_business" ? { familyBusinessYears: undefined } : {}),
+      ...(v !== "startup" ? { startupNewHiresAtLeast10: undefined } : {}),
       // 특례 행에는 혼인·출산 증여재산공제가 없다(칸이 사라진다) — 같은 onChange에서 비운다
       ...(v !== "none" ? { roundMarriageBirthDeduction: undefined } : {}),
       // 특례 행은 이름으로 묶지 않는다(§30의5·§30의6 — priorGiftDoneeKey 범위 밖) — 같은 onChange에서 비운다
@@ -688,6 +689,7 @@ export function GiftRowEditor({
           onTypeChange={handleSpecialTypeChange}
           onSpecialTaxChange={handleSpecialTaxChange}
           onFamilyBusinessYearsChange={(familyBusinessYears) => set({ familyBusinessYears })}
+          onStartupNewHiresChange={(startupNewHiresAtLeast10) => set({ startupNewHiresAtLeast10 })}
         />
       )}
 

@@ -149,9 +149,9 @@ describe("§30의6② 2020.1.1. 이후 가업승계 특례 — 다른 수증자 
 });
 
 describe("창업자금은 그대로 — 수증자별 누적", () => {
-  it("창업 2023 A 60억·B 60억(한도 100억) → 통과(다른 수증자 더하지 않음)", () => {
+  it("창업 2023 A 60억·B 60억(고용 10명 이상 — 한도 100억) → 통과(다른 수증자 더하지 않음)", () => {
     const st = (d: string, v: number, over: Partial<PriorGift> = {}) =>
-      fb(d, v, { specialTreatmentType: "startup", giftTaxBase: undefined, giftTaxPaid: 0, ...over });
+      fb(d, v, { specialTreatmentType: "startup", startupNewHiresAtLeast10: true, giftTaxBase: undefined, giftTaxPaid: 0, ...over });
     const gifts = [st("2023-06-01", 60 * EOK), st("2023-06-01", 60 * EOK, toB)];
     expect(checkSpecialTreatmentLimitRule(gifts, 0)).toBeNull();
     expect(checkSpecialTreatmentLimitRule(gifts, 1)).toBeNull();

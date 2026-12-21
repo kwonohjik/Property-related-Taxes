@@ -164,6 +164,8 @@ export interface PriorGiftCandidateSpecial {
   ordinaryOutsideWindow: boolean;
   /** 2023.1.1. 이후 가업승계 이력의 부모 가업 영위기간(완성된 햇수) — 특례 행 PriorGift.familyBusinessYears로 옮긴다. 비웠으면 없음 */
   familyBusinessYears?: number;
+  /** 2016.1.1. 이후 창업자금 이력의 「10명 이상 신규 고용」이 켜져 있었으면 true — 특례 행 PriorGift.startupNewHiresAtLeast10으로 옮긴다 */
+  startupNewHiresAtLeast10?: true;
 }
 
 type SpecialKind = "startup" | "family_business";
@@ -579,6 +581,7 @@ export function candidateToPriorGifts(
       giftAmount: s.currentValue,
       specialTreatmentType: s.type,
       ...(s.familyBusinessYears !== undefined ? { familyBusinessYears: s.familyBusinessYears } : {}),
+      ...(s.startupNewHiresAtLeast10 ? { startupNewHiresAtLeast10: true } : {}),
       ...(options.forInheritance
         ? { giftTaxPaid: s.taxPaid }
         : { giftTaxPaid: 0, priorSpecialTaxPaid: s.taxPaid }),

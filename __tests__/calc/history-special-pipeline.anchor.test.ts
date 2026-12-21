@@ -391,7 +391,9 @@ describe("[HSP] 역산식 — 회차·한도·불성립·옛 형식·동시증�
   it("앞 회차만으로 한도가 찬 이력: 특례 금액 0 → 특례 행 없이 일반 행만(0원 특례 행이 중복 배제를 오발동시키지 않게)", async () => {
     const full: FormState = {
       ...startup2018, giftDate: "2020-06-01", giftItems: [cash("f", 5 * EOK)],
-      priorGifts: [{ ...round2Prior, giftAmount: 50 * EOK }],
+      // 이번 회차 한도 30억(2018 · 고용 꺼짐)을 앞 회차가 채운다 — 앞 회차도 고용 꺼짐이라 30억까지만 특례 행으로 둘 수 있다
+      //   (2026-12-22 사전증여 창업 행 고용 토글 — 종전 50억은 행 한도 30억 초과로 ⑫에 막힌다)
+      priorGifts: [{ ...round2Prior, giftAmount: 30 * EOK }],
     };
     const { candidates } = filterPriorGiftCandidates([await historyRecord("hF", full)], "2022-06-01", null, []);
     expect(candidates[0].special?.currentValue).toBe(0);

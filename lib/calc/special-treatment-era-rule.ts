@@ -20,6 +20,7 @@ import { FAMILY_BUSINESS_ERAS } from "@/lib/tax-engine/special-treatment-eras";
 import { startupFundEraAt } from "@/lib/tax-engine/special-treatment-eras";
 import { familyBusinessEraAt } from "@/lib/tax-engine/special-treatment-eras";
 import { familyBusinessLimit } from "@/lib/tax-engine/special-treatment-eras";
+import { startupFundLimit } from "@/lib/tax-engine/special-treatment-eras";
 import { specialTreatmentAgeMet } from "@/lib/tax-engine/special-treatment-eras";
 import { specialTreatmentAgeEraAt } from "@/lib/tax-engine/special-treatment-eras";
 import { specialTreatmentAgeRequirementText } from "@/lib/tax-engine/special-treatment-eras";
@@ -95,6 +96,8 @@ interface SpecialPriorRow {
   beneficiaryType?: "heir" | "legatee" | "corporate";
   /** 가업승계 행 — 그 회차 증여일 현재 부모 가업 영위기간(년). 2023.1.1. 이후 증여분 한도(§30의6① 각 호)에만 쓴다 */
   familyBusinessYears?: number;
+  /** 창업자금 행 — 창업을 통하여 10명 이상 신규 고용했는가. 2016.1.1. 이후 증여분 한도(§30의5① 괄호)에만 쓴다 */
+  startupNewHiresAtLeast10?: boolean;
 }
 
 /** 특례로 셀 수 있는 회차 — 특례 표시·증여일 형식·신설 후·가액 있음(그 밖은 다른 검사가 막는다) */
@@ -186,8 +189,19 @@ function familyBusinessMinYears(era: { limitByYears?: readonly { minYears: numbe
 }
 
 /**
+ * 그 회차 한도가 행 입력(영위기간·신규 고용)에 달린 증여일인가 — 가업승계 2023.1.1. 이후 · 창업자금 2016.1.1. 이후
+ * (연혁표 special-treatment-eras.ts — 각 시행본 §30의6① 각 호·§30의5① 괄호).
+ */
+function rowDependentLimit(type: SpecialTreatmentKind, giftDate: string): boolean {
+  return type === "family_business"
+    ? Boolean(familyBusinessEraAt(giftDate).limitByYears)
+    : startupFundEraAt(giftDate).limitHighHires !== undefined;
+}
+
+/**
  * 그 회차 한도와 문구용 기준 — 가업승계 2023.1.1. 이후 행은 그 행의 영위기간(§30의6① 각 호, 비우면 10년),
- * 그 밖은 증여일 구간의 가장 큰 한도(창업자금 고용 인원은 행에 칸이 없다).
+ * 창업자금 2016.1.1. 이후 행은 그 행의 「10명 이상 신규 고용」 표시(§30의5① 괄호, 꺼져 있으면 낮은 한도 — 이번 증여 토글과 같다),
+ * 그 밖은 증여일 구간의 단일 한도.
  */
 function specialRowLimit(g: SpecialPriorRow): { limit: number; basis: string } {
   const type = g.specialTreatmentType as SpecialTreatmentKind;
@@ -201,16 +215,19 @@ function specialRowLimit(g: SpecialPriorRow): { limit: number; basis: string } {
       basis: g.familyBusinessYears === undefined ? "영위기간을 비워 10년 기준" : `영위기간 ${years}년 기준`,
     };
   }
+  const era = startupFundEraAt(date);
+  if (era.limitHighHires === undefined) return { limit: era.limit, basis: "" };
   return {
-    limit: specialTreatmentMaxLimit(type, date),
-    basis: startupFundEraAt(date).limitHighHires !== undefined ? "10명 이상 신규 고용 기준" : "",
+    limit: startupFundLimit(era, g.startupNewHiresAtLeast10),
+    basis: g.startupNewHiresAtLeast10 ? "10명 이상 신규 고용 기준" : "10명 이상 신규 고용 표시 없음 기준",
   };
 }
 
 /**
  * 사전증여 1회차 — 같은 수증자·같은 유형 특례 증여를 증여일 순으로 더한 금액이 그 회차 증여일의 한도를 넘으면
  * 차단 문구(사용자 결정 2-1 ①). 한도를 넘는 부분은 특례가 아니라 일반 증여다(§30의5①·§30의6① 「…을 한도로 한다」).
- * 창업자금은 고용 인원에 달린 두 한도 사이 금액을 막지 않는다(가장 큰 한도로 검사). 2023.1.1. 이후 가업승계 행은 그 행의
+ * 2016.1.1. 이후 창업자금 행은 그 행의 「10명 이상 신규 고용」 표시로 한도를 정한다(§30의5① 괄호 — 꺼져 있으면 낮은 한도).
+ * 2023.1.1. 이후 가업승계 행은 그 행의
  * 영위기간으로 한도를 정한다(§30의6① 각 호 — 비우면 10년 300억, 10년 미만이면 특례가 없어 막는다).
  * 1인 의제(②)로 다른 수증자 행을 더할 때도 한도는 검사하는 행(증여일이 가장 늦은 행)의 영위기간이다. 같은 날 함께 더해지는 행이
  * 여럿이면 그 행들의 한도 중 가장 작은 것으로 검사한다(입력 순서에 따라 막힘 여부가 갈리지 않게 — 문구는 입력 순서상 뒤 행에 붙는다).
@@ -259,10 +276,12 @@ export function checkSpecialTreatmentLimitRule(gifts: readonly SpecialPriorRow[]
   if (cumulative <= limit) return null;
   const [name, law] =
     type === "startup" ? ["창업자금", TAX_CREDIT.STARTUP_FUND] : ["가업승계", TAX_CREDIT.FAMILY_BUSINESS];
-  const byYears = type === "family_business" && Boolean(familyBusinessEraAt(g.giftDate as string).limitByYears);
-  const over = byYears
-    ? `${cumulative.toLocaleString("ko-KR")}원으로, 이 증여일의 한도 ${eok(limit)}(${basis})을 넘습니다. `
-    : `${cumulative.toLocaleString("ko-KR")}원으로, 이 증여일에 가능한 가장 큰 한도 ${eok(limit)}${basis ? `(${basis})` : ""}을 넘습니다. `;
+  const byYears = type === "family_business" && rowDependentLimit(type, g.giftDate as string);
+  const byHires = type === "startup" && rowDependentLimit(type, g.giftDate as string);
+  const over =
+    byYears || byHires
+      ? `${cumulative.toLocaleString("ko-KR")}원으로, 이 증여일의 한도 ${eok(limit)}(${basis})을 넘습니다. `
+      : `${cumulative.toLocaleString("ko-KR")}원으로, 이 증여일의 한도 ${eok(limit)}을 넘습니다. `;
   const tiers = (familyBusinessEraAt(g.giftDate as string).limitByYears ?? [])
     .filter((r) => r.limit > limit)
     .slice()
@@ -277,7 +296,14 @@ export function checkSpecialTreatmentLimitRule(gifts: readonly SpecialPriorRow[]
         ? `부모가 더 오래 경영했으면 이 행의 「부모 가업 영위기간」을 그 증여일 기준으로 입력하세요(${TAX_CREDIT.FAMILY_BUSINESS}① 각 호 — ${tiers}). `
         : `이 행의 「부모 가업 영위기간」이 그 증여일 기준으로 맞는지 확인하세요(${TAX_CREDIT.FAMILY_BUSINESS}① 각 호 — ${tiers}). `
       : "";
-  const split = `${yearsHint}한도를 넘는 부분은 일반 증여이므로 그 금액을 「일반 증여」 행으로 나눠 입력하세요.`;
+  const highHires = startupFundEraAt(g.giftDate as string).limitHighHires;
+  const hiresHint =
+    byHires && highHires !== undefined && limit < highHires
+      ? picked.i !== index
+        ? `같은 날 증여한 창업자금 행의 「10명 이상 신규 고용」 표시가 서로 달라 가장 작은 한도로 검사합니다 — 사전증여 ${picked.i + 1}의 표시가 맞는지 확인하세요(${TAX_CREDIT.STARTUP_FUND}① — 10명 이상 신규 고용 시 ${eok(highHires)}). `
+        : `창업을 통하여 10명 이상을 신규 고용했으면 이 행의 「10명 이상 신규 고용」을 켜세요(${TAX_CREDIT.STARTUP_FUND}① — 한도 ${eok(highHires)}). `
+      : "";
+  const split = `${yearsHint}${hiresHint}한도를 넘는 부분은 일반 증여이므로 그 금액을 「일반 증여」 행으로 나눠 입력하세요.`;
   if (otherDonee.length === 0) {
     return (
       `${name} 증여세 과세특례(${law}①)는 증여일 시행본의 증여세 과세가액 한도 안에서만 적용합니다. ` +
@@ -468,6 +494,28 @@ export function priorFamilyBusinessYearsApplies(
 ): boolean {
   const d = isoOrNull(giftDate);
   return type === "family_business" && d !== null && Boolean(familyBusinessEraAt(d).limitByYears);
+}
+
+/**
+ * 사전증여 창업자금 행에 「10명 이상 신규 고용」 토글을 보이는가 — 그 회차 증여일에 고용 분기가 있을 때만(2016.1.1. 이후).
+ * 그 전 증여는 한도가 고용 인원과 무관하다(§30의5① 2015.12.31. 이전 시행본).
+ */
+export function priorStartupNewHiresApplies(
+  type: SpecialTreatmentKind | "" | undefined,
+  giftDate: string | undefined,
+): boolean {
+  const d = isoOrNull(giftDate);
+  return type === "startup" && d !== null && startupFundEraAt(d).limitHighHires !== undefined;
+}
+
+/** 사전증여 창업자금 행 신규 고용 토글 안내 — 한도 검사 기준(꺼져 있으면 낮은 한도) */
+export function priorStartupNewHiresHint(giftDate: string | undefined): string {
+  const d = isoOrNull(giftDate);
+  const era = d ? startupFundEraAt(d) : STARTUP_FUND_ERAS[STARTUP_FUND_ERAS.length - 1];
+  return (
+    `그 증여의 창업을 통하여 10명 이상을 신규 고용했으면 켜세요. 과세가액 한도(${TAX_CREDIT.STARTUP_FUND}①): ` +
+    `10명 이상 신규 고용 시 ${eok(era.limitHighHires ?? era.limit)}, 그 외 ${eok(era.limit)}. 꺼져 있으면 ${eok(era.limit)} 한도로 검사합니다.`
+  );
 }
 
 /** 사전증여 가업승계 행 영위기간 칸 안내 — 한도 검사 기준(비우면 10년, 10년 미만은 특례 없음) */
