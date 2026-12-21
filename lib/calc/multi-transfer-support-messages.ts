@@ -27,14 +27,6 @@ export const MULTI_RIGHT_TO_MOVE_IN_UNSUPPORTED_MESSAGE =
 export const MULTI_MIXED_USE_UNSUPPORTED_MESSAGE = "겸용주택 분리계산은 단건 계산기에서만 지원됩니다.";
 /** 다필지(§114⑦ 필지별 독립 계산) — ⑧(`validateMultiSupportedMode`)과 ⑫(`MULTI_REJECT_RULES.parcels`)가 같은 문구를 쓴다. */
 export const MULTI_PARCELS_UNSUPPORTED_MESSAGE = "다필지 토지는 단건 계산기에서만 지원됩니다.";
-export const MULTI_PRE_DEEMED_PURCHASE_UNSUPPORTED_MESSAGE =
-  "의제취득일(1985.1.1.) 전 매수 자산의 취득가액 비교(소득세법 시행령 §176조의2④)는 단건 계산기에서만 지원됩니다.";
-/** ⑧ 전용 — 환산·감정·매매사례 모드에 「취득 당시 실지거래가액」을 넣어 ②와 비교하는 자산. 칸을 비우면 ②가 산정되지 않아 다건이 받는다. */
-export const MULTI_PRE_DEEMED_COMPARE_ACTUAL_ENTERED_MESSAGE =
-  "의제취득일(1985.1.1.) 전 매수 자산에 「취득 당시 실지거래가액」을 넣어 비교하는 경우(소득세법 시행령 §176조의2④)는 단건 계산기에서만 지원됩니다. 실지거래가액을 모르면 그 칸을 비우면 다건에서 계산됩니다.";
-/** ⑧ 전용 — 취득가액을 실지거래가액으로 계산하는 의제취득일 전 매수 자산(②가 늘 산정된다). */
-export const MULTI_PRE_DEEMED_ACTUAL_MODE_MESSAGE =
-  "의제취득일(1985.1.1.) 전 매수 자산을 실지거래가액으로 계산하는 경우의 취득가액 비교(소득세법 시행령 §176조의2④)는 단건 계산기에서만 지원됩니다.";
 export const MULTI_PHD_UNSUPPORTED_MESSAGE = "개별주택가격 미공시 환산취득가(영 §164⑦)는 단건 계산기에서만 지원됩니다.";
 export const MULTI_FAMILY_BUSINESS_UNSUPPORTED_MESSAGE = "가업상속공제(§97의2④) 의제 취득가액은 단건 계산기에서만 지원됩니다.";
 export const MULTI_COMPANION_UNSUPPORTED_MESSAGE = "한 건 내 다자산 일괄양도는 단건 계산기에서만 지원됩니다.";

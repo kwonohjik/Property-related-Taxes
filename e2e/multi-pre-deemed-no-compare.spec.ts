@@ -3,8 +3,8 @@
  * (계획서 docs/02-design/features/multi-pre-deemed-purchase-no-compare-allow.plan.md §6 4단계 — 종전에는 공통 설정 단계에서
  * 「…§176조의2④)는 단건 계산기에서만 지원됩니다.」로 막혔다).
  *
- *   MPD-E1 환산 · 실가 칸 빔 + 다른 토지 → 「세액 계산」 200 · 본문 properties[0]에 preDeemedPurchase 없음 · pre1990Land 있음
- *   MPD-E2 실가 칸 입력 → 막히고 「그 칸을 비우면 다건에서 계산됩니다」 안내
+ *   MPD-E1 환산 · 실가 칸 빔 + 다른 토지 → 「세액 계산」 200 · 본문 properties[0].preDeemedPurchase = 실제 취득일만 · pre1990Land 있음
+ *   MPD-E2 실가 칸 입력(후속 §9 — 종전엔 막혔다) → 200 · 본문에 actualPrice · 응답 자산 행에 ② 채택 명세 · 비교 결과 카드
  * 사람이 브라우저로 직접 한 수동 확인은 아니다(headless Playwright). 워크트리는 `E2E_PORT=<포트> npx playwright test <spec>`.
  */
 import { test, expect, type Page } from "@playwright/test";
@@ -65,18 +65,25 @@ test("MPD-E1: 다건 — 1985 전 매수 토지(환산·실가 칸 빔) + 다른
   const json = (await r.json()) as Loose;
   const sent = r.request().postDataJSON() as Loose;
   expect(r.status(), JSON.stringify(json).slice(0, 400)).toBe(200);
-  expect(sent.properties?.[0]?.preDeemedPurchase).toBeUndefined();
+  expect(sent.properties?.[0]?.preDeemedPurchase).toEqual({ originalAcquisitionDate: "1984-06-01" });
   expect(sent.properties?.[0]?.pre1990Land).toBeDefined();
   expect(json.data?.determinedTax).toBeGreaterThan(0);
   await expect(page.locator(':text("납부할 세액"):visible').first()).toBeVisible({ timeout: 15_000 });
 });
 
-test("MPD-E2: 다건 — 「취득 당시 실지거래가액」을 넣으면 막히고 칸을 비우라는 안내가 뜬다", async ({ page }) => {
+test("MPD-E2: 다건 — 「취득 당시 실지거래가액」을 넣어도 계산되고 ①·② 비교 명세가 자산 행에 실린다", async ({ page }) => {
   test.setTimeout(150_000);
-  await seedMulti(page, [formOf({ ...LAND_PRE_DEEMED, preDeemedActualPrice: "50,000,000" }, "2026-01-12", "500000000"), formOf(LAND_OTHER, "2026-03-25", "300000000")]);
-  let posted = false;
-  page.on("request", (q) => { if (q.url().includes("/api/calc/transfer/multi") && q.method() === "POST") posted = true; });
+  await seedMulti(page, [formOf({ ...LAND_PRE_DEEMED, preDeemedActualPrice: "300,000,000" }, "2026-01-12", "500000000"), formOf(LAND_OTHER, "2026-03-25", "300000000")]);
+  await expect(page.getByText(/단건 계산기에서만 지원/)).toHaveCount(0);
+
+  const resp = page.waitForResponse((r) => r.url().includes("/api/calc/transfer/multi") && r.request().method() === "POST", { timeout: 30_000 });
   await page.getByRole("button", { name: "세액 계산" }).click();
-  await expect(page.getByText(/실지거래가액을 모르면 그 칸을 비우면 다건에서 계산됩니다/).first()).toBeVisible({ timeout: 15_000 });
-  expect(posted).toBe(false);
+  const r = await resp;
+  const json = (await r.json()) as Loose;
+  const sent = r.request().postDataJSON() as Loose;
+  expect(r.status(), JSON.stringify(json).slice(0, 400)).toBe(200);
+  expect(sent.properties?.[0]?.preDeemedPurchase).toEqual({ originalAcquisitionDate: "1984-06-01", actualPrice: 300_000_000 });
+  const p1 = (json.data?.properties as Loose[]).find((p) => p.propertyId === "mpd-1");
+  expect(p1?.preDeemedPurchaseDetail?.clause2Amount).toBeGreaterThan(0);
+  await expect(page.getByTestId("pre-deemed-purchase-result-card").first()).toBeAttached({ timeout: 15_000 });
 });

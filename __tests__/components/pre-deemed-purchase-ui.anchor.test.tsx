@@ -36,9 +36,6 @@ import { PreDeemedPurchaseCard } from "@/components/calc/transfer/PreDeemedPurch
 import { PreDeemedPurchaseResultCard } from "@/components/calc/results/transfer/PreDeemedPurchaseResultCard";
 import { isPreDeemedPurchaseAsset } from "@/lib/calc/transfer-pre-deemed-purchase-form";
 import { validateMultiSupportedMode } from "@/lib/calc/multi-transfer-tax-validate";
-import { MULTI_PRE_DEEMED_PURCHASE_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
-import { MULTI_PRE_DEEMED_ACTUAL_MODE_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
-import { MULTI_PRE_DEEMED_COMPARE_ACTUAL_ENTERED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { computeTransferPerAssetSummary } from "@/lib/stores/transfer-per-asset-summary";
 import { MULTI_REJECT_RULES } from "@/lib/api/transfer-tax-schema-multi-refines";
 
@@ -261,31 +258,26 @@ describe("함께 양도(컴패니언) — 같은 leaf", () => {
   });
 });
 
-describe("다건 계산기 차단(Q-11 b · ② 미산정 입력은 받음)", () => {
-  it("⑧ — 의제취득일 매매 토지 → 단건 안내", () => {
-    expect(validateMultiSupportedMode({ assets: [asset(LAND())] } as never)).toBe(MULTI_PRE_DEEMED_ACTUAL_MODE_MESSAGE);
-    expect(validateMultiSupportedMode({ assets: [asset(LAND({ acquisitionDate: "1990-01-01" }))] } as never)).toBeNull();
-  });
-  // 계획서 multi-pre-deemed-purchase-no-compare-allow.plan.md §4 — ②를 산정할 수 없는 입력(비실가 모드 + 실가 칸 빔)은 받는다
+describe("다건 계산기 — 막지 않는다(계획서 multi-pre-deemed-purchase-no-compare-allow §8·§9 · 종전 Q-11 b 차단 해제)", () => {
+  // 실가 비교·분리 파트·일반건물 모두 다건 ④·⑭가 단건과 같은 leaf로 옮긴다 — 세액 동치는 __tests__/calc/multi-pre-deemed-no-compare.anchor.test.ts
   const SPLIT_LAND: A = { assetKind: "housing", hasSeperateLandAcquisitionDate: true, landAcquisitionDate: "1985-01-01", acquisitionDate: "1990-05-01", landAcqMode: "estimated", buildingAcqMode: "estimated" };
   it.each([
-    ["M-1 토지 환산 · 실가 칸 빔 → 받음", LAND(EST), null],
-    ["M-2 토지 환산 · 실가 칸 입력 → 막음(칸 비우기 안내)", LAND({ ...EST, preDeemedActualPrice: "50,000,000" }), MULTI_PRE_DEEMED_COMPARE_ACTUAL_ENTERED_MESSAGE],
-    ["M-3 토지 실가 모드 → 막음(실가 모드 문구)", LAND(), MULTI_PRE_DEEMED_ACTUAL_MODE_MESSAGE],
-    ["M-4 토지 감정 · 실가 칸 빔 → 받음", LAND({ isAppraisalAcquisition: true, fixedAcquisitionPrice: "" }), null],
-    ["M-4 토지 매매사례 · 실가 칸 빔 → 받음", LAND({ isSalesCaseAcquisition: true, fixedAcquisitionPrice: "" }), null],
-    ["M-5 주택 환산(같은 날) · 실가 칸 빔 → 받음", LAND({ ...EST, assetKind: "housing" }), null],
-    ["M-6 주택 토지만 1985 전(분리) · 환산 · 실가 칸 빔 → 막음(Q-1 a)", LAND({ ...EST, ...SPLIT_LAND }), MULTI_PRE_DEEMED_PURCHASE_UNSUPPORTED_MESSAGE],
-    ["M-8 토지 1990 매매 → 대상 아님", LAND({ acquisitionDate: "1990-01-01" }), null],
-  ] as [string, A, string | null][])("⑧ %s", (_n, o, v) => {
-    expect(validateMultiSupportedMode({ assets: [asset(o)] } as never)).toBe(v);
+    ["M-1 토지 환산 · 실가 칸 빔", LAND(EST)],
+    ["M-2 토지 환산 · 실가 칸 입력", LAND({ ...EST, preDeemedActualPrice: "50,000,000" })],
+    ["M-3 토지 실가 모드", LAND()],
+    ["M-4 토지 감정 · 실가 칸 빔", LAND({ isAppraisalAcquisition: true, fixedAcquisitionPrice: "" })],
+    ["M-4 토지 매매사례 · 실가 칸 빔", LAND({ isSalesCaseAcquisition: true, fixedAcquisitionPrice: "" })],
+    ["M-5 주택 환산(같은 날)", LAND({ ...EST, assetKind: "housing" })],
+    ["M-6 주택 토지만 1985 전(분리 파트)", LAND({ ...EST, ...SPLIT_LAND })],
+    ["M-8 토지 1990 매매(대상 아님)", LAND({ acquisitionDate: "1990-01-01" })],
+  ] as [string, A][])("⑧ %s → 통과", (_n, o) => {
+    expect(validateMultiSupportedMode({ assets: [asset(o)] } as never)).toBeNull();
   });
-  it("M-6 픽스처는 분리 파트 카드를 여는 자산이다(차단 이유가 분리 파트인지 확인)", () => {
+  it("M-6 픽스처는 분리 파트 카드를 여는 자산이다", () => {
     expect(isPreDeemedPurchaseAsset(asset(LAND({ ...EST, ...SPLIT_LAND })))).toBe(true);
   });
-  it("⑫ 다건 거부 규칙 — preDeemedPurchase 키가 오면 같은 문구", () => {
-    expect(MULTI_REJECT_RULES.preDeemedPurchase({ originalAcquisitionDate: "1984-06-01" })).toBe(MULTI_PRE_DEEMED_PURCHASE_UNSUPPORTED_MESSAGE);
-    expect(MULTI_REJECT_RULES.preDeemedPurchase(undefined)).toBeNull();
+  it("⑫ 다건 거부 규칙에 preDeemedPurchase가 없다(⑭가 옮긴다)", () => {
+    expect(MULTI_REJECT_RULES.preDeemedPurchase).toBeUndefined();
   });
 });
 

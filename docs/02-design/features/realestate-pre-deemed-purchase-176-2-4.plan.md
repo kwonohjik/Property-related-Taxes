@@ -119,7 +119,7 @@
 | **Q-8** | 일반건물 일괄취득(2차) | (a) 안분 전 총액에 배율 1회 / (b) 파트별 | **(a)** — 일괄취득은 취득월이 하나다. 분리 취득(파트별 날짜)은 파트별 |
 | **Q-9** | 이월과세 증여자 1985 전 매수 | 이번 포함 / 별건(주식 Q-5 동형 · 법적 쟁점) | **별건** + 안내 |
 | **Q-10** | 겸용 부담부증여 MB-16 | 유지 / 해제 | **유지** — 겸용은 4부분 기준시가 모델이라 2차에서도 범위 밖 |
-| **Q-11** | 다건 계산기(토지·주택 허용 범위) | (a) 1차에서 다건 ④·⑭에도 연결 / (b) 대상 자산이면 「단건 계산기에서만 지원」 차단 | **(b)** — 다건은 ④(`multi-transfer-tax-api.ts`)·⑭(`multi/route.ts`)가 따로라 1차를 작게 둔다. 지금도 다건은 비교 없이 계산하므로 차단은 조용한 과소 취득가액을 막는 쪽 · **2026-12-21 좁힘**: ②를 산정할 수 없는 입력(비실가 모드 + 실가 칸 빔)은 다건이 받는다 — [multi-pre-deemed-purchase-no-compare-allow.plan.md](multi-pre-deemed-purchase-no-compare-allow.plan.md) |
+| **Q-11** | 다건 계산기(토지·주택 허용 범위) | (a) 1차에서 다건 ④·⑭에도 연결 / (b) 대상 자산이면 「단건 계산기에서만 지원」 차단 | **(b)** — 다건은 ④(`multi-transfer-tax-api.ts`)·⑭(`multi/route.ts`)가 따로라 1차를 작게 둔다. 지금도 다건은 비교 없이 계산하므로 차단은 조용한 과소 취득가액을 막는 쪽 · **2026-12-21 해제**: 다건 ④·⑭가 단건과 같은 leaf로 옮긴다(분리 파트·일반건물 포함) — [multi-pre-deemed-purchase-no-compare-allow.plan.md](multi-pre-deemed-purchase-no-compare-allow.plan.md) §8·§9 |
 | **Q-12** | 범위 밖 자산(겸용 · 다필지 · 이월과세·부담부증여 증여자 매수 · 2차 전 일반건물·분리·재개발) | (a) ⑤ 안내만(「§176조의2④ 비교는 반영하지 않습니다」) / (b) ⑧ 차단 | **(a)** — 지금 계산되는 자산을 막지 않고, 빠진 비교를 화면에 밝힌다. 2차에서 대상이 되면 안내가 카드로 바뀐다 |
 | **Q-13** | 지수 유틸 위치 | (a) 중립 leaf로 옮기고 주식이 import / (b) 부동산이 주식 모듈을 import | **(a)** — 양도세 엔진이 주식 모듈에 기대지 않게 한다. 주식 동작 불변 anchor 필수 |
 
@@ -140,7 +140,7 @@
 | A11 | 매매 1990 | 카드 없음 · 현행과 같음 |
 | A12 | 컴패니언 토지 1984 실가 | 주 자산과 같은 규칙 |
 | A13 | 상가 실가 6억 1984.6. | 608,469,449 · 83,257,126 |
-| A14 | 다건 · 토지 1984 매매 | 차단(Q-11 b) · 비실가 모드 + 실가 칸 빔이면 받음(2026-12-21) |
+| A14 | 다건 · 토지 1984 매매 | ~~차단(Q-11 b)~~ → 2026-12-21 다건도 단건과 같이 계산 |
 | A15 | 주식 회귀 | 지수 유틸 이동 전후 같은 결과 |
 
 ## 7. 확인 필요 (V)
@@ -179,7 +179,7 @@ Q-1 (B) · Q-2 (a) · Q-3 (a) · Q-4 (a) · Q-5 (a) · Q-6 주식 규약 · Q-7 
 - 단일 술어 `lib/calc/transfer-pre-deemed-purchase-form.ts`: `isPreDeemedPurchaseAsset`(매매 · 부담부증여 아님 · 취득일 칸 = 1985-01-01 · 토지·주택·건물·상가 · 겸용·다필지 아님 · 토지·건물 취득일 분리는 PHD일 때만) · `preDeemedPurchaseApplies`(실제 취득일 < 1985-01-01) · ④ `buildPreDeemedPurchasePayload`(단건 `ratioed` · 컴패니언 `makeRatioed` — 지분 금액 규약) · ⑧ `preDeemedPurchaseInputError`(실제 취득일 빈칸 · 1985 이후 · 1965.01. 전 배율 빈칸). ⑤·⑥·⑧·④·다건이 같은 술어를 읽는다.
 - ⑤ 취득일 칸 덮어쓰기(`CompanionAcqDateSection`)가 원 입력을 `preDeemedOriginalAcquisitionDate`에 보존한다 — 두 키를 한 패치로(연속 패치는 `assetsRef` 옛 스냅샷이 앞 패치를 덮는다). 카드 `PreDeemedPurchaseCard`(실제 취득일 · 추계 모드면 함께 견줄 실가 · 1965.01. 전 배율 · 1984.9.·10. 배율 1 미만 안내)를 `CompanionAcqPurchaseBlock` 기준시가 섹션 뒤에 둔다(주 자산·컴패니언 공통).
 - ⑫ `lib/api/transfer-tax-schema-pre-deemed-purchase.ts`(실제 취득일 < 1985-01-01 · 1965.01. 전이면 배율 필수) — 본체 base-shape · 컴패니언 스키마. ⑭ `engine-input.ts` · 컴패니언 `bundled-split-helpers.ts`(Date 변환).
-- 다건(Q-11 b): ⑧ `validateMultiSupportedMode` · 서버 `MULTI_REJECT_RULES.preDeemedPurchase` — 같은 문구 `MULTI_PRE_DEEMED_PURCHASE_UNSUPPORTED_MESSAGE`.
+- 다건: ~~Q-11 b 차단~~ → 2026-12-21 ④ `buildPropertyPayload`·⑭ `toMultiEngineItem`이 단건과 같은 leaf로 옮긴다(⑧·⑫ 차단 삭제).
 - ⑥ 사이드바: 실제 취득일이 1985 전이면 계산 전 취득가액·필요경비 「계산 후 확정」 · ② 채택 결과 후 ② 금액. ⑦ 결과 카드 `PreDeemedPurchaseResultCard` — 단건 결과뷰 · 공용 `ValuationDetailCards`(함께 양도·다건 카드) · `TransferValuationDetailSource`·`pickValuationDetails`에 `preDeemedPurchaseDetail` 추가.
 - 클라이언트 번들 함정: 공용 문구를 엔진 본체 파일에 두면 화면 → 엔진 → `transfer-tax-helpers` → DB(`next/headers`)를 끌어와 Build Error — `transfer-pre-deemed-purchase-messages.ts`로 분리했다.
 - 명세서 산식(`DetailedStatementFormulaBuilders`)·별지 서식 「취득가액」 행 주석은 이번 PR에서 바꾸지 않았다(결과 카드·계산 단계 줄이 근거를 보인다) — V-6과 함께 후속.

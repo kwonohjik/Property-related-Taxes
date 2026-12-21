@@ -436,6 +436,11 @@ export function toMultiEngineItem(
     //    빠지면 엔진 STEP 0.35(§164⑥ 환산)·STEP 0.62(부수토지 초과분)가 조용히 건너뛴다.
     ...(p.commercialBuildingValuation ? { commercialBuildingValuation: toEngineCommercialBuildingValuation(p.commercialBuildingValuation) } : {}),
     ...(p.commercialAppurtenantLand ? { commercialAppurtenantLand: p.commercialAppurtenantLand } : {}),
+    // ⑭ 의제취득일 전 매수 영 §176조의2④ — 단건 `engine-input.ts`와 같은 leaf(날짜만 Date로 · 계획서 multi-pre-deemed-purchase-no-compare-allow §9).
+    //    일반건물은 `generalBuildingValuation.preDeemedPurchase`로 오고 ⑫가 이 자리 값을 거부한다(`preDeemedPurchaseGbPlacementRefine`).
+    preDeemedPurchase: p.preDeemedPurchase
+      ? { ...p.preDeemedPurchase, originalAcquisitionDate: toDate(p.preDeemedPurchase.originalAcquisitionDate, "preDeemedPurchase.originalAcquisitionDate") }
+      : undefined,
     // ⑭ §163⑨ 4키(`pre1990Land`·`inheritedAcquisition`·`inheritedHouseValuation`·`commercialInheritanceValuation`) — 단건·컴패니언과 **같은 leaf**
     //    (Date 변환 포함 · 계획서 multi-sec163-9-support.plan.md). 상가 키(§163⑨2호)도 싣는다(계획서 multi-building-valuation-support 트랙 C).
     //    키를 명시해 넘긴다 — F-12 키 분류 가드(`transfer.route.multi-key-coverage-f12`)가 `p.<키>`로 매핑을 읽는다.
