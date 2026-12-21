@@ -53,6 +53,9 @@ export function deriveSec163_9BaseDate(asset: Sec163_9Asset): string {
  */
 export const DEEMED_ACQUISITION_DATE = "1985-01-01";
 
+/** 의제취득일의 연도 — 건물 기준시가 일괄 계산 창의 취득 시점 연도(산정기준율 「1985년 이전」 열과 같은 해). */
+export const DEEMED_ACQUISITION_YEAR = 1985;
+
 /**
  * 상속받은 자산이고 상속개시일이 의제취득일 **이후**인가 — 부담부증여 K-5(환산) 차단의 단일 술어(E-1 한계 G6).
  *

@@ -101,7 +101,9 @@ test.describe("상속취득 주택 3시점 — 건물기준시가 일괄 계산�
     // (취득≤2000 필드 placeholder "2001.1.1. 현재 공시지가"로 분리 — 최초·양도만 "원/㎡")
     // ⚠️ 라벨은 호출부 `points[].label`을 따른다(2026-08-04 P2 — 종전엔 이 행만 "취득시"로 하드코딩돼
     //    같은 시점이 취득연도에 따라 "취득시"/"취득시(상속)"으로 갈렸다). 상속 호출부는 "취득시(상속)".
-    await expect(modal.getByText("취득시(상속) (2001년 기준) 공시지가")).toBeVisible();
+    // 🔄 2026-12-21 — 1984.12.31. 이전 상속(여기 1983)은 취득시기가 1985.1.1.로 의제되므로
+    //    창 밖 ③ 칸과 같은 「의제취득일(1985.1.1.)」로 부른다(1985 이후 상속은 종전대로 「취득시(상속)」).
+    await expect(modal.getByText("의제취득일(1985.1.1.) (2001년 기준) 공시지가")).toBeVisible();
     const acqLandInput = modal.getByPlaceholder("2001.1.1. 현재 공시지가");
     await expect(acqLandInput).toBeVisible();
     await expect(acqLandInput).toHaveValue("");
@@ -136,5 +138,15 @@ test.describe("상속취득 주택 3시점 — 건물기준시가 일괄 계산�
     expect(keys.some((k) => /-phd-first$/.test(k))).toBe(true);
     expect(keys.some((k) => /-phd-transfer$/.test(k))).toBe(true);
     expect(keys.some((k) => /-phd-acq$/.test(k))).toBe(true);
+
+    // 취득 시점 계산서의 연도 = 의제취득일 연도(1985) — 종전엔 실제 상속연도(1983)가 찍혀
+    // 결과 화면 제목이 「취득시 · 주택분 (1983년)」이었다. 금액은 같다(산정기준율 「1985년 이전」 열).
+    const acqYear = await page.evaluate(() => {
+      const raw = sessionStorage.getItem("building-std-snapshots");
+      const snaps = (JSON.parse(raw ?? "{}")?.state?.snapshots ?? {}) as Record<string, { acquisitionYear?: string }>;
+      const k = Object.keys(snaps).find((x) => /-phd-acq$/.test(x));
+      return k ? snaps[k].acquisitionYear : undefined;
+    });
+    expect(acqYear).toBe("1985");
   });
 });
