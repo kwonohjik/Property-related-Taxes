@@ -23,6 +23,7 @@ import { RegulatedAreaField } from "@/components/calc/transfer/RegulatedAreaFiel
 import { useAcquisitionRegulatedContext } from "./step4-sections/useAcquisitionRegulatedContext";
 import { ResidencePeriodSection } from "@/components/calc/transfer/ResidencePeriodSection";
 import { landOnlyMergeResidenceStart } from "@/lib/calc/self-owns-scope";
+import { preDeemedResidenceStart } from "@/lib/stores/calc-wizard-asset-residence";
 import { ExemptionProvisoSection } from "@/components/calc/transfer/ExemptionProvisoSection";
 import { FinalHouseRestartSection } from "@/components/calc/transfer/FinalHouseRestartSection";
 import { calcFinalHouseRestartInScope } from "@/lib/calc/final-house-restart";
@@ -411,6 +412,7 @@ export function Step4({ form, onChange }: { form: TransferFormData; onChange: (d
                 residencePeriodMonthsAsset={exemptPrimary.residencePeriodMonthsAsset}
                 transferDate={householdView.transferDate}
                 mergeStartDate={landOnlyMergeResidenceStart(exemptPrimary)}
+                deemedStartDate={preDeemedResidenceStart(exemptPrimary)}
                 appliesToOtherShares={isFullFractionalBundle(householdView.assets, householdView.assetSplitMode)}
                 landHoldingResidenceHint={landHoldingResidenceDirectHintApplies(exemptPrimary, form.assets, form.assetSplitMode)}
                 onChange={(patch) =>

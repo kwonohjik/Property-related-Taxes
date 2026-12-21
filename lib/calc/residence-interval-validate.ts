@@ -43,6 +43,13 @@ const LAND_PART_PRIOR_HINT =
  */
 const MERGE_BASIS = "토지만 본인 주택의 거주기간은 동일세대원으로서 건물 소유자와 함께 거주한 기간만 통산됩니다 (서면인터넷방문상담4팀-331 · 기준-2025-법규재산-0040 · 재산46014-610). 합가 전 거주는 제외하고 입력하세요.";
 
+/**
+ * 의제취득일 전 취득 주택의 개월 직접 입력 문구 — 「취득 전 임차 거주」는 사실과 다르다(자기 소유 주택에 산 기간이다).
+ * 근거: 「소득세법」 법률 제4803호 부칙 제8조 → 법 §95④·영 §154⑤ → 영 §154① 괄호·§159의4 「보유기간 중 거주기간」.
+ */
+const PRE_DEEMED_BASIS =
+  "1984.12.31. 이전에 취득한 주택은 1985.1.1.에 취득한 것으로 보므로(소득세법 부칙 제8조 · 법률 제4803호) 그 전 거주는 보유기간 중 거주기간(소령 §154①·⑤·§159의4)에 들어가지 않습니다. 1985.1.1. 이후 거주 개월만 입력하거나, 「거주 기간 입력」을 켜고 실제 입주일·퇴거일을 입력하세요(1985.1.1. 전 기간은 자동으로 빼고 셉니다).";
+
 export function collectResidenceIntervalErrors(args: {
   periods: ResidenceIntervalLike[];
   /** 거주 산입 시작 기준일(통상 취득일, 토지만 본인 합가는 합가일). 없으면 그 검사를 건너뛴다. */
@@ -135,6 +142,11 @@ export function directResidenceMonthsOverflowError(args: {
   giftPriorHint?: boolean;
   /** D2 증여의 「건물 증여 전 같은 세대 거주」 칸이 열려 있으면 true — 상한 초과 오류에 그 칸을 안내한다. */
   landPriorHint?: boolean;
+  /**
+   * 의제취득일 전 취득 주택(기준일 = 1985-01-01)이면 true — 「취득 전 임차 거주」가 아니라 의제취득일 문구를 쓴다.
+   * 구간 입력은 1985.1.1. 전 거주를 잘라 세지만(`clampResidenceToHousingPeriod`) 개월 수에는 날짜가 없어 자를 수 없다.
+   */
+  preDeemed?: boolean;
 }): string | null {
   const { months, acquisitionDate, transferDate, field } = args;
   if (!acquisitionDate || !transferDate || transferDate < acquisitionDate) return null;
@@ -142,6 +154,8 @@ export function directResidenceMonthsOverflowError(args: {
   if (months <= max) return null;
   if (args.startKind === "merge")
     return fieldError(field, `거주기간: ${months}개월이 세대 합가일(${acquisitionDate})부터 양도일까지의 ${max}개월을 넘습니다. ${MERGE_BASIS}`);
+  if (args.preDeemed)
+    return fieldError(field, `거주기간: ${months}개월이 의제취득일(${acquisitionDate})부터 양도일까지의 ${max}개월을 넘습니다. ${PRE_DEEMED_BASIS}`);
   return fieldError(
     field,
     `거주기간: ${months}개월이 취득일(${acquisitionDate})부터 양도일까지의 ${max}개월을 넘습니다. ` +

@@ -1,8 +1,9 @@
-# 의제취득일(1985.1.1.) 전 취득 주택 — 거주 입주일 차단 문구 정정 (계획서 v1.0)
+# 의제취득일(1985.1.1.) 전 취득 주택 — 실제 입주일 허용 + 1985.1.1. 전 거주 잘라 세기 (계획서 v1.1)
 
 - 작성: 2026-12-22 · 기준 master `072e1cca8`
 - 발단: 교재 문제 「강남구 양코아파트 A동」(1983.6.15. 취득·1983년부터 거주, 2026.2.19. 양도) 화면 입력 풀이 중 거주 구간 입주일 1983-06-15가 막힘
-- 상태: **결정 대기 — Q-1**(§5)
+- 상태: **Q-1 = 안 B 사용자 결정(2026-12-22) · 구현 완료 §10** · Q-2(판정 메뉴)는 별건 유지
+- v1.0은 안 A(문구만 정정)를 추천했다. 사용자가 B를 골랐다 — 실제 입주일을 그대로 받는다.
 
 ## 1. 현상 (화면 직접 입력으로 재현 — 2026-12-22)
 
@@ -109,3 +110,25 @@
 
 - 취득 당시 기준시가 연도 선택에 1984년이 없다(1985년부터) — 표시 라벨만 영향. 세액 영향 없음.
 - 2005.4.29. 전 취득 공동주택을 환산으로 입력하면 「3-시점 계산」 토글이 저절로 켜진다(`CompanionAcqPurchaseBlock.tsx:219-237`) — 국세청 고시가 이미 있던 아파트는 사용자가 꺼야 진행된다.
+
+## 10. 구현 결과 (안 B · 2026-12-22)
+
+| 층 | 위치 | 변경 |
+|---|---|---|
+| 술어 | `lib/stores/calc-wizard-asset-residence.ts` `preDeemedResidenceStart` | 칸 = 1985-01-01 **이고** `preDeemedOriginalAcquisitionDate` < 1985-01-01이면 1985-01-01. 보존 날짜가 없으면(실제 1985.1.1. 매수) 해당 없음 |
+| ④ 클램프 leaf | 같은 파일 `clampResidenceToHousingPeriod` | 용도변경 기준일과 의제취득일 중 **늦은 날** 전 거주를 자른다. 호출부 5곳(단건·Step4 안내·다건·컴패니언·판정 메뉴)이 같은 leaf라 자동 반영. 판정 메뉴는 칸을 클램프하지 않아 술어가 거짓이다(Q-2 그대로) |
+| ⑧ 구간 | `lib/calc/transfer-tax-validate-step1.ts` | 입주일 비교 기준을 **실제 취득일**로 바꿨다. 실제 취득일 전 입주만 종전 「취득 전 임차 거주」로 막는다(날짜는 실제 취득일) |
+| ⑧ 직접 입력 | `lib/calc/residence-interval-validate.ts` `directResidenceMonthsOverflowError` `preDeemed` | 개월 수는 날짜가 없어 자를 수 없다 — 상한은 1985-01-01부터 그대로, 문구만 의제취득일 문구 + 「거주 기간 입력을 켜면 자동으로 빼고 센다」 안내 |
+| ⑫ | `lib/api/transfer-tax-schema-household-refines.ts` | `preDeemedPurchase.originalAcquisitionDate`가 있으면 ⑧과 같은 문구 |
+| ⑤ 화면 | `ResidencePeriodSection` `deemedStartDate`(Step4가 술어로 넘김) | 안내 카드(`residence-deemed-hint`) · 합계를 1985.1.1.부터 · 「1985.1.1. 전 거주 N은 빼고 셉니다」(`residence-deemed-trimmed`) |
+| ⑤ 임대 거주요건 카드 | `lib/calc/rental-residence-requirement-status.ts` | 원값 → 같은 클램프 leaf(용도변경 기준일은 종전대로 넘기지 않음) — 엔진에 싣는 개월과 맞춘다 |
+| ⑦ 신고서 | `FilingFormTableHelpers.ts` · `FilingFormTableAggregateHelpers.ts` | 입주일 행은 실제 날짜, 거주기간 행은 1985.1.1.부터 |
+
+엔진 input·result 타입은 바뀌지 않았다(⑫⑬⑭ 키 추가 없음 — 개월 값만 잘린다).
+
+**검증**
+- 단위 `__tests__/calc/pre-deemed-residence-start.test.ts` 14건: 술어 3 · 클램프 4(493개월·19개월 제외 / 1984 전출 구간 0 / 용도변경과 늦은 날 / 일반 자산 회귀 0) · ⑧ 4 · ④ body 493 · ⑫ 2.
+- 뮤테이션 3/3 KILLED(⑧ 기준일 원복 · 클램프 술어 제거 · 직접 입력 문구 분기 제거).
+- 회귀: `__tests__/calc/` `__tests__/lib/stores/` `__tests__/lib/calc/` `__tests__/api/` 2,163 파일 전부 통과.
+- E2E `e2e/pre-deemed-residence-start.spec.ts`(화면 직접 입력): 취득일 1983-06-15 → 의제 클램프 · 입주 1983-06-15 통과 · 합계 「41년 1개월 (493개월)」 · 「1년 7개월은 빼고」 · 요청 `residencePeriodMonths` 493 · 신고서 입주일 1983-06-15 · 거주기간 41년 1월. ⑧ 원복 뮤테이션에서 실패 확인.
+- 세액: 교재 사례(2주택·표1)는 거주가 세액에 안 쓰여 854,380,662원 그대로.
