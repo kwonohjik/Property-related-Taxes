@@ -278,4 +278,38 @@ describe("표2 대상 · 공제율 거주분 0 (동일세대 상속 통산) — 
     expect(note).toContain("표2");
     expect(note).not.toContain("표1 적용");
   });
+
+  it("보유·거주 기간분 산식 = 과세대상 양도차익 × 공제율 (총액 × 32% / 32% 분수 표기 아님 — 2026-12-22)", () => {
+    const r = calculateTransferTax(inh(), rates);
+    expect(r.steps.find((s) => s.label === "보유 기간분 장특")?.formula).toBe(
+      "69,230,769 × 32% = 22,153,846 (보유 8년 × 4%, 40% 한도)",
+    );
+    expect(r.steps.find((s) => s.label === "거주 기간분 장특")?.formula).toBe("69,230,769 × 0% = 0 (거주 0년 × 4%, 40% 한도)");
+  });
+});
+
+/**
+ * 절사 잔액 — 손계산: 양도 2,000,000,003 · 취득 600,000,007 → 양도차익 1,399,999,996 × 8억3/20억3 = 559,999,999(과세분).
+ *   총 장특 = floor(559,999,999 × 32%) = 179,199,999 · 거주분 = floor(559,999,999 × 12%) = 67,199,999
+ *   보유분 = floor(559,999,999 × 20%) = 111,999,999 → 합 179,199,998 · 잔액 1원은 보유분에 → 112,000,000.
+ */
+describe("보유·거주 기간분 산식 — 절사 잔액 1원", () => {
+  it("보유분 산식에 「+ 절사 잔액 1」을 적고 두 금액의 합 = 총 장특", () => {
+    const r = calculateTransferTax(
+      baseTransferInput({
+        propertyType: "housing", acquisitionDate: D("2017-06-15"), transferDate: D("2022-06-15"),
+        transferPrice: 2_000_000_003, acquisitionPrice: 600_000_007, expenses: 0, isOneHousehold: true, householdHousingCount: 1,
+        residencePeriodMonths: 36, annualBasicDeductionUsed: 0, isNonBusinessLand: false,
+        finalOneHouseRestart: { hadOtherHouseDisposal: false, disposals: [] },
+      } as Partial<TransferTaxInput>),
+      rates,
+    );
+    expect(r.taxableGain).toBe(559_999_999);
+    expect(r.longTermHoldingDeduction).toBe(179_199_999);
+    const h = r.steps.find((s) => s.label === "보유 기간분 장특")!;
+    const res = r.steps.find((s) => s.label === "거주 기간분 장특")!;
+    expect(h.formula).toBe("559,999,999 × 20% = 111,999,999 + 절사 잔액 1 = 112,000,000 (보유 5년 × 4%, 40% 한도)");
+    expect(res.formula).toBe("559,999,999 × 12% = 67,199,999 (거주 3년 × 4%, 40% 한도)");
+    expect(h.amount + res.amount).toBe(r.longTermHoldingDeduction);
+  });
 });

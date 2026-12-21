@@ -108,11 +108,11 @@ describe("§97의3 특례 적용 — 임대기간 분·그 밖의 분으로 풀�
     expect(r.determinedTax).toBe(54_675_714);
   });
 
-  it("LS-6 대조 — 특례 미적용(표2 80%)이면 종전 표2 비율 분해 그대로", () => {
+  it("LS-6 대조 — 특례 미적용(표2 80%)이면 종전 표2 분해 그대로 (과세대상 양도차익 × 공제율 — 2026-12-22 표기)", () => {
     const r = run([R973]);
     const step = (label: string) => r.steps.find((s: Any) => s.label === label);
-    expect(step("보유 기간분 장특").formula).toContain("× 40% / 80%");
-    expect(step("거주 기간분 장특").formula).toContain("× 40% / 80%");
+    expect(step("보유 기간분 장특").formula).toBe("600,000,000 × 40% = 240,000,000 (보유 20년 × 4%, 40% 한도)");
+    expect(step("거주 기간분 장특").formula).toContain("600,000,000 × 40% = 240,000,000");
     expect(step("보유 기간분 장특").amount + step("거주 기간분 장특").amount).toBe(480_000_000);
   });
 
