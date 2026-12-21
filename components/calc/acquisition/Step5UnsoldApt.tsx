@@ -7,7 +7,7 @@ import { unsoldAptCheckLines } from "@/lib/calc/acquisition-local-reduction-fiel
 import { unsoldAptFlags } from "@/lib/calc/acquisition-local-reduction-fields";
 import { competingReductionNames } from "@/lib/calc/acquisition-veteran-calamity-fields";
 import { ACQUISITION_REGIONAL } from "@/lib/tax-engine/legal-codes";
-import { OrdinanceBlock, StackBanner, hintCls } from "./Step5LocalParts";
+import { ManualRegionField, OrdinanceBlock, StackBanner, hintCls } from "./Step5LocalParts";
 import { warnBannerCls, type FormState } from "./shared";
 
 interface Props {
@@ -103,6 +103,7 @@ export function Step5UnsoldApt({ form, set }: Props) {
               checked={form.unsoldAptOccupiedUnderYear}
               onCheckedChange={(v) => set("unsoldAptOccupiedUnderYear", v)}
             />
+            <ManualRegionField testId="unsold-apt" form={form} onChange={(v) => set("regionCodeManual", v)} />
             <div data-testid="unsold-apt-check-lines" className="space-y-0.5">
               {lines.map((l, i) => <p key={i} className="text-xs">{l}</p>)}
             </div>

@@ -280,6 +280,7 @@
 | ⑧ `lib/calc/acquisition-tax-validate.ts` | 427 → ~500 | 카드별 validate 4개 |
 | ⑤ `components/calc/acquisition/Step5PopDecline.tsx`·`Step5UnsoldApt.tsx`·`Step5RuralHousing.tsx`·`Step5VacantHouse.tsx` | 신규 각 130~200 | `Step5.tsx` 249 → ~265 |
 | Step0 주소 → `regionCode` | — | Q-2 (a)일 때: `AddressSearch` onChange에서 pnu 앞 5자리를 함께 저장(cross-field onChange · useEffect 금지). 주소를 지우면 함께 지운다 |
+| 주소 직접 입력 → `regionCodeManual` | — | 2026-12-21 사용자 결정: 주소를 직접 입력해 `regionCode`가 비면 §75의5·§33의3 카드에 「소재지 시·군·구」(`SigunguSelect`, 행정안전부 표준 목록)를 띄워 고른 코드를 쓴다. ④·⑤·⑧은 `effectiveRegionCode`(주소 검색 코드 우선 · 목록 밖 코드는 없음) 하나로 읽는다 |
 | ⑦ `LocalReductionDetailCards.tsx` | 신규 ~120 | `ReductionDetailBody` 재사용 · `AcquisitionReductionCards.tsx` 86 → ~92 |
 | PDF `acquisition-reduction-details-section.tsx` | 231 → ~245 | `RateReductionPdf` 재사용 |
 | 배너 `otherReductionNames`(`acquisition-veteran-calamity-fields.ts:147`) | — | 4개 이름 추가 |

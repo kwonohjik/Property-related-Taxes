@@ -5,12 +5,12 @@
  * 메인 `acquisition-tax-api.ts`는 `localReductionBody` 호출 1줄만 갖는다. 카드가 보이고 토글이 켜진 경우만 싣고,
  * 칸이 화면에 보이는 경로만 body에 싣는다(⑤·⑧과 같은 `*Flags` — 원인·물건이 바뀌어 카드가 숨으면 키가 빠진다).
  * 면적·금액은 「미입력」("")을 보내지 않고, 「예·아니오」 미응답("")도 보내지 않는다(엔진은 undefined=미입력). 조례율은 % → 비율.
- * 소재지 시군구 코드(`regionCode`)는 §75의5·§33의3 카드가 켜졌을 때만 싣는다.
+ * 소재지 시군구 코드(`regionCode`)는 §75의5·§33의3 카드가 켜졌을 때만 싣는다 — 주소 검색 코드 우선, 없으면 카드에서 고른 코드(`effectiveRegionCode`).
  */
 import { hasAcquisitionDateInput } from "@/lib/calc/acquisition-cause-group";
 import { acquisitionDateFromBody } from "@/lib/calc/acquisition-date-from-body";
 import { acquisitionTimingToday } from "@/lib/tax-engine/acquisition-timing";
-import { hasRegionCode } from "@/lib/calc/acquisition-local-reduction-fields";
+import { effectiveRegionCode } from "@/lib/calc/acquisition-local-reduction-fields";
 import { ordinanceRateOf } from "@/lib/calc/acquisition-local-reduction-fields";
 import { popDeclineFlags } from "@/lib/calc/acquisition-local-reduction-fields";
 import { ruralHousingFlags } from "@/lib/calc/acquisition-local-reduction-fields";
@@ -45,7 +45,8 @@ export function localReductionBody(form: FormState, body: Record<string, unknown
     out.unsoldAptOccupiedUnderYear = form.unsoldAptOccupiedUnderYear;
     set("unsoldAptOrdinanceRate", ordinanceRateOf(form.unsoldAptOrdinanceOn, form.unsoldAptOrdinanceRate));
   }
-  if ((pd.on || ua.on) && hasRegionCode(form)) out.regionCode = form.regionCode.trim();
+  const regionCode = effectiveRegionCode(form);
+  if ((pd.on || ua.on) && regionCode) out.regionCode = regionCode;
 
   const rh = ruralHousingFlags(form, date);
   if (rh.on) {

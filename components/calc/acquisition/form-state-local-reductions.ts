@@ -15,6 +15,11 @@ export type YesNo = "" | "yes" | "no";
 export interface LocalReductionFormFields {
   /** 소재지 시군구 코드(5자리) — Step0 주소 검색 결과의 PNU 앞 5자리. 주소를 지우거나 직접 입력하면 "" */
   regionCode: string;
+  /**
+   * 소재지 시군구 코드(5자리) — 주소를 직접 입력해 `regionCode`가 비었을 때 §75의5·§33의3 카드에서 고른 값.
+   * 주소 검색 코드가 있으면 그것이 우선한다(`effectiveRegionCode`) — 검색 결과를 고르면 이 값은 쓰이지 않는다.
+   */
+  regionCodeManual: string;
 
   // ─── 인구감소지역 주택(§75의5④~⑥) ───
   isPopDeclineReduction: boolean;
@@ -59,6 +64,7 @@ export interface LocalReductionFormFields {
 
 export const INITIAL_LOCAL_REDUCTIONS: LocalReductionFormFields = {
   regionCode: "",
+  regionCodeManual: "",
   isPopDeclineReduction: false,
   popDeclineHousehold: "",
   popDeclineExistingSameSigungu: "",

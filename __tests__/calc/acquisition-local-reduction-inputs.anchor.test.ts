@@ -7,6 +7,11 @@ import { describe, it, expect } from "vitest";
 import { INITIAL_FORM, validateStep, type FormState } from "@/components/calc/acquisition/shared";
 import { buildAcquisitionTaxBody } from "@/lib/calc/acquisition-tax-api";
 import { hasRegionCode } from "@/lib/calc/acquisition-local-reduction-fields";
+import { effectiveRegionCode } from "@/lib/calc/acquisition-local-reduction-fields";
+import { POPULATION_DECLINE_AREA_CODES } from "@/lib/tax-engine/data/population-decline-areas";
+import { POPULATION_INTEREST_AREA_CODES } from "@/lib/tax-engine/data/population-decline-areas";
+import { expandSigunguAliases } from "@/lib/geo/sigungu-code-alias";
+import { lookupSigungu } from "@/lib/korean-law/sigungu-codes";
 import { localReductionNames } from "@/lib/calc/acquisition-local-reduction-fields";
 import { ordinanceRateOf } from "@/lib/calc/acquisition-local-reduction-fields";
 import { popDeclineAreaLine } from "@/lib/calc/acquisition-local-reduction-fields";
@@ -339,8 +344,8 @@ describe("소재지 코드 · 표시 보조", () => {
     expect(regionCodeFromPnu("")).toBe("");
     expect(regionCodeFromPnu(undefined)).toBe("");
     expect(regionCodeFromPnu("abc")).toBe("");
-    expect(hasRegionCode({ regionCode: "51820" })).toBe(true);
-    expect(hasRegionCode({ regionCode: "" })).toBe(false);
+    expect(hasRegionCode({ regionCode: "51820", regionCodeManual: "" })).toBe(true);
+    expect(hasRegionCode({ regionCode: "", regionCodeManual: "" })).toBe(false);
   });
   it("소재지 판정 줄 — 인구감소지역·수도권 접경·해당 없음·주소 없음", () => {
     const line = (f: FormState) => popDeclineAreaLine(f, popDeclineFlags(f).acquisitionDate, popDeclineFlags(f).regime);
@@ -348,7 +353,7 @@ describe("소재지 코드 · 표시 보조", () => {
     expect(line(pd({ regionCode: SGG.capitalBorder }))).toContain("수도권 접경");
     expect(line(pd({ regionCode: SGG.capitalBorder }))).toContain("3억원");
     expect(line(pd({ regionCode: SGG.capital }))).toContain("해당 지역 아님");
-    expect(line(pd({ regionCode: "" }))).toContain("주소를 검색하면 판정합니다");
+    expect(line(pd({ regionCode: "" }))).toContain("주소를 검색하거나 위 「소재지 시·군·구」를 고르면 판정합니다");
   });
   it("미분양 대조 줄 · §16 연면적 줄 · 빈집 미리보기", () => {
     expect(unsoldAptCheckLines(ua()).join("|")).toMatch(/수도권 외.*85㎡ 이하 충족.*6억원 이하 충족/);
@@ -363,5 +368,50 @@ describe("소재지 코드 · 표시 보조", () => {
     expect(localReductionNames(pd({ isUnsoldAptReduction: true }))).toEqual(["인구감소지역 주택", "지방 미분양 아파트"]);
     expect(competingReductionNames(pd({ isUnsoldAptReduction: true, isFirstHome: true }), "인구감소지역 주택")).toEqual(["생애최초 주택", "지방 미분양 아파트"]);
     expect(competingReductionNames(pd(), "인구감소지역 주택")).toEqual([]);
+  });
+});
+
+describe("주소 직접 입력 — 카드에서 고른 시·군·구(regionCodeManual)로 판정", () => {
+  const manualPd = (p: Partial<FormState> = {}) => pd({ regionCode: "", regionCodeManual: SGG.decline, ...p });
+  it("주소 검색 코드가 없으면 고른 코드가 ④ body·⑧·판정 줄·엔진까지 간다", () => {
+    const f = manualPd();
+    expect(effectiveRegionCode(f)).toBe(SGG.decline);
+    expect(validateStep(5, f)).toBeNull();
+    expect(parse(f).body).toMatchObject({ regionCode: SGG.decline });
+    expect(popDeclineAreaLine(f, popDeclineFlags(f).acquisitionDate, popDeclineFlags(f).regime)).toContain("인구감소지역(수도권 밖) · 가액 한도 12억원");
+    expect(engineOf(f).reductionAmount).toBe(engineOf(pd()).reductionAmount);
+    const u = ua({ regionCode: "", regionCodeManual: SGG.nonCapital });
+    expect(validateStep(5, u)).toBeNull();
+    expect(parse(u).body).toMatchObject({ regionCode: SGG.nonCapital });
+    expect(unsoldAptCheckLines(u)[0]).toContain("수도권 외");
+  });
+  it("주소 검색 코드가 있으면 그것이 우선한다 — 남은 직접 선택 값은 쓰지 않는다", () => {
+    const f = manualPd({ regionCode: SGG.capital });
+    expect(effectiveRegionCode(f)).toBe(SGG.capital);
+    expect(parse(f).body).toMatchObject({ regionCode: SGG.capital });
+  });
+  it("목록에 없는 코드·빈 값은 없는 것으로 본다 — ⑧이 막고 ④에 싣지 않는다", () => {
+    for (const bad of ["", "99999", "5182", "51820abc"]) {
+      const f = manualPd({ regionCodeManual: bad });
+      expect(hasRegionCode(f)).toBe(false);
+      expect(validateStep(5, f)).toMatch(/소재지 시·군·구를 정하세요/);
+      expect(buildAcquisitionTaxBody(f)).not.toHaveProperty("regionCode");
+    }
+  });
+  it("카드가 꺼지면 고른 코드도 싣지 않는다 · ③ 저장본 보존", () => {
+    expect(buildAcquisitionTaxBody(manualPd({ isPopDeclineReduction: false }))).not.toHaveProperty("regionCode");
+    expect(normalizeAcquisitionForm({ propertyType: "housing" }).regionCodeManual).toBe("");
+    expect(normalizeAcquisitionForm({ propertyType: "housing", regionCodeManual: SGG.decline }).regionCodeManual).toBe(SGG.decline);
+  });
+  it("인구감소지역·관심지역은 모두 시·군·구 목록에서 고를 수 있다 (구 코드는 현행 별칭으로)", () => {
+    const unpickable = [...POPULATION_DECLINE_AREA_CODES, ...POPULATION_INTEREST_AREA_CODES]
+      .filter((c) => !expandSigunguAliases(c).some((a) => lookupSigungu(a)));
+    expect(unpickable).toEqual([]);
+  });
+  it("전남 인구감소지역을 현행 코드(12)로 고르면 판정된다 — 완도군 12850", () => {
+    const f = manualPd({ regionCodeManual: "12850" });
+    expect(lookupSigungu("12850")?.name).toBe("완도군");
+    expect(popDeclineAreaLine(f, popDeclineFlags(f).acquisitionDate, popDeclineFlags(f).regime)).toContain("인구감소지역(수도권 밖)");
+    expect(engineOf(f).popDeclineDetail?.isEligible).toBe(true);
   });
 });

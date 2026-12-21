@@ -9,7 +9,7 @@ import { popDeclineAreaLine } from "@/lib/calc/acquisition-local-reduction-field
 import { competingReductionNames } from "@/lib/calc/acquisition-veteran-calamity-fields";
 import { ACQUISITION_REGIONAL } from "@/lib/tax-engine/legal-codes";
 import type { PopDeclineHousehold } from "@/lib/tax-engine/types/acquisition-regional-housing.types";
-import { OrdinanceBlock, StackBanner, YesNoField, hintCls } from "./Step5LocalParts";
+import { ManualRegionField, OrdinanceBlock, StackBanner, YesNoField, hintCls } from "./Step5LocalParts";
 import { labelCls, warnBannerCls, type FormState } from "./shared";
 
 interface Props {
@@ -68,6 +68,7 @@ export function Step5PopDecline({ form, set }: Props) {
               : "취득일이 감면 기한(2028.12.31.) 뒤입니다 — 감면하지 않습니다."}
           </div>
         )}
+        {f.on && <ManualRegionField testId="pop-decline" form={form} onChange={(v) => set("regionCodeManual", v)} />}
         <p data-testid="pop-decline-area-line" className="text-xs">소재지: {areaLine}</p>
         {f.on && form.isRegulatedArea && f.regime.clause4 && (
           <div data-testid="pop-decline-regulated-banner" className={warnBannerCls}>
