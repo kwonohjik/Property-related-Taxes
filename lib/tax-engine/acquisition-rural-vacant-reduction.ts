@@ -117,8 +117,14 @@ export function assessVacantHouseReduction(args: RegionalAssessArgs): RegionalHo
   }
   if (input.vacantHouseConfirmed === undefined) reasons.push(`(확인 필요) 빈집 해당 여부가 입력되지 않았습니다 (${L.SECTION_75_6_1})`);
   else if (!input.vacantHouseConfirmed) reasons.push(`「빈집 및 소규모주택 정비에 관한 특례법」 §2①1호 또는 「농어촌정비법」 §2 12호의 빈집이 아닙니다 (${L.SECTION_75_6_1})`);
-  if (input.vacantHouseAllUnitsVacant === false) {
-    reasons.push(`공동주택·오피스텔은 모든 세대가 빈집인 경우로 한정합니다 — 일부 세대만 빈집이면 대상이 아닙니다 (${L.SECTION_75_6_1})`);
+  if (input.vacantHouseMultiUnit === undefined) {
+    reasons.push(`(확인 필요) 철거한 빈집이 공동주택·오피스텔인지 입력되지 않았습니다 — 공동주택·오피스텔은 모든 세대가 빈집이어야 합니다 (${L.SECTION_75_6_1})`);
+  } else if (input.vacantHouseMultiUnit) {
+    if (input.vacantHouseAllUnitsVacant === undefined) {
+      reasons.push(`(확인 필요) 공동주택·오피스텔은 모든 세대가 빈집인 경우로 한정합니다 — 모든 세대가 빈집이었는지 입력되지 않았습니다 (${L.SECTION_75_6_1})`);
+    } else if (!input.vacantHouseAllUnitsVacant) {
+      reasons.push(`공동주택·오피스텔은 모든 세대가 빈집인 경우로 한정합니다 — 일부 세대만 빈집이면 대상이 아닙니다 (${L.SECTION_75_6_1})`);
+    }
   }
 
   const demolish = input.vacantHouseDemolishDate?.slice(0, 10);

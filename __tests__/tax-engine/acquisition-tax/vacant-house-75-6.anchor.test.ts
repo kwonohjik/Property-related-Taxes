@@ -47,10 +47,20 @@ describe("§75의6① — 시점 (E-4~E-6)", () => {
     expect(built(200_000_000, "2027-06-01", vacant({ vacantHouseDemolishDate: "2026-01-01" })).vacantHouseDetail?.isEligible).toBe(true);
   });
   it("E-6 공동주택 일부 세대만 빈집 → 불성립 · 빈집 미확인 · 철거일 미입력은 입력 필요 · 취득이 철거보다 앞서면 불성립", () => {
-    expect(built(200_000_000, "2027-06-01", vacant({ vacantHouseAllUnitsVacant: false })).vacantHouseDetail?.isEligible).toBe(false);
+    expect(built(200_000_000, "2027-06-01", vacant({ vacantHouseMultiUnit: true, vacantHouseAllUnitsVacant: false })).vacantHouseDetail?.isEligible).toBe(false);
     expect(built(200_000_000, "2027-06-01", vacant({ vacantHouseConfirmed: false })).vacantHouseDetail?.isEligible).toBe(false);
     expect(built(200_000_000, "2027-06-01", vacant({ vacantHouseDemolishDate: undefined })).vacantHouseDetail?.ineligibleReasons.join(" ")).toContain("확인 필요");
     expect(built(200_000_000, "2026-02-01", vacant({ vacantHouseDemolishDate: "2026-03-10" })).vacantHouseDetail?.isEligible).toBe(false);
+  });
+  it("M-1 공동주택·오피스텔 여부 — 미입력이면 입력 필요 불성립 · 공동주택인데 모든 세대 빈집 미입력도 불성립 · 모두 빈집이면 성립 · 단독이면 모든 세대 질문 무시", () => {
+    const multiMissing = built(200_000_000, "2027-06-01", vacant({ vacantHouseMultiUnit: undefined })).vacantHouseDetail;
+    expect(multiMissing?.isEligible).toBe(false);
+    expect(multiMissing?.ineligibleReasons.join(" ")).toContain("공동주택·오피스텔인지 입력되지 않았습니다");
+    const allMissing = built(200_000_000, "2027-06-01", vacant({ vacantHouseMultiUnit: true })).vacantHouseDetail;
+    expect(allMissing?.isEligible).toBe(false);
+    expect(allMissing?.ineligibleReasons.join(" ")).toContain("모든 세대가 빈집이었는지 입력되지 않았습니다");
+    expect(built(200_000_000, "2027-06-01", vacant({ vacantHouseMultiUnit: true, vacantHouseAllUnitsVacant: true })).reductionAmount).toBe(750_000);
+    expect(built(200_000_000, "2027-06-01", vacant({ vacantHouseMultiUnit: false, vacantHouseAllUnitsVacant: false })).vacantHouseDetail?.isEligible).toBe(true);
   });
   it("개인 아닌 법인도 대상 · 신축이 아니면 불성립", () => {
     expect(built(200_000_000, "2027-06-01", { acquiredBy: "corporation", ...vacant() }).vacantHouseDetail?.isEligible).toBe(true);

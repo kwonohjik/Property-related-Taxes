@@ -87,7 +87,7 @@ export function popDeclineFlags(form: FormState, acquisitionDate?: string): PopD
 /** 소재지 판정 한 줄 — 주소가 없으면 안내, 있으면 취득일 기준 지역·가액 한도. store에 쓰지 않는 표시용 */
 export function popDeclineAreaLine(form: FormState, date: string, regime: PopDeclineRegime): string {
   const sgg = toSigunguCode(form.regionCode);
-  if (sgg === null) return "주소를 검색하면 판정합니다 — 1단계 「물건 소재지」에서 검색 결과를 선택하세요(주소 직접 입력은 시군구 코드가 없어 판정할 수 없습니다)";
+  if (sgg === null) return "주소를 검색하면 판정합니다 — 「취득 정보」 단계의 「물건 소재지」에서 검색 결과를 선택하세요(주소 직접 입력은 시군구 코드가 없어 판정할 수 없습니다)";
   const { kind } = classifyPopulationDeclineArea(sgg, date);
   if (kind === null) return `해당 지역 아님 — 소재지(시군구 코드 ${sgg})는 취득일 기준 인구감소지역·인구감소관심지역이 아닙니다`;
   if (kind === "interest" && !regime.clause4) return `인구감소관심지역 — 2025년 취득분은 인구감소지역만 대상이라 해당하지 않습니다 (시군구 코드 ${sgg})`;
@@ -128,7 +128,7 @@ export function unsoldAptCheckLines(form: FormState): string[] {
   const lines: string[] = [];
   const sgg = toSigunguCode(form.regionCode);
   const capital = sgg === null ? null : isCapitalAreaByRegionCode(sgg);
-  lines.push(capital === null ? "소재지: 주소를 검색하면 수도권 여부를 판정합니다 — 1단계 「물건 소재지」에서 검색 결과를 선택하세요" : capital ? `소재지: 수도권 — 수도권 외의 지역만 대상이라 해당하지 않습니다 (시군구 코드 ${sgg})` : `소재지: 수도권 외 (시군구 코드 ${sgg})`);
+  lines.push(capital === null ? "소재지: 주소를 검색하면 수도권 여부를 판정합니다 — 「취득 정보」 단계의 「물건 소재지」에서 검색 결과를 선택하세요" : capital ? `소재지: 수도권 — 수도권 외의 지역만 대상이라 해당하지 않습니다 (시군구 코드 ${sgg})` : `소재지: 수도권 외 (시군구 코드 ${sgg})`);
   const area = parseFloat(form.areaSqm);
   lines.push(Number.isFinite(area) && area > 0 ? `전용면적: ${area}㎡ — 85㎡ 이하 ${round2(area) <= C.UNSOLD_MAX_AREA_SQM ? "충족" : "초과"}` : "전용면적: 1단계 입력 전 — 85㎡ 이하 요건을 대조합니다");
   const base = formKnownEngineTaxBase(form);

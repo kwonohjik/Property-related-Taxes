@@ -243,7 +243,7 @@ test("[VH-1] 빈집 철거 2026-03-10 후 신축 2억 100㎡ · 2027-06-01 — 2
   await page.getByTestId("vacant-house-multi-unit-no").check();
 
   const { data, body } = await calcWithBody(page);
-  expect(body).toMatchObject({ isVacantHouseReduction: true, vacantHouseConfirmed: true, vacantHouseDemolishDate: "2026-03-10", vacantHouseDemolishDateKind: "actual" });
+  expect(body).toMatchObject({ isVacantHouseReduction: true, vacantHouseConfirmed: true, vacantHouseDemolishDate: "2026-03-10", vacantHouseDemolishDateKind: "actual", vacantHouseMultiUnit: false });
   expect(body).not.toHaveProperty("vacantHouseAllUnitsVacant");
   expect(data.reductionType).toBe("vacant_house");
   expect(data.reductionAmount).toBe(750_000);

@@ -44,5 +44,5 @@ export const rural = (x: Partial<AcquisitionTaxInput> = {}): Partial<Acquisition
   isRuralHousingReduction: true, ruralHousingSelected: true, ruralHousingResideIntent: true, ruralHousingOvercrowded: false, ...x,
 });
 export const vacant = (x: Partial<AcquisitionTaxInput> = {}): Partial<AcquisitionTaxInput> => ({
-  isVacantHouseReduction: true, vacantHouseConfirmed: true, vacantHouseDemolishDate: "2026-03-10", ...x,
+  isVacantHouseReduction: true, vacantHouseConfirmed: true, vacantHouseDemolishDate: "2026-03-10", vacantHouseMultiUnit: false, ...x,
 });

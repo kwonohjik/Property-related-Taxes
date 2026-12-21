@@ -220,10 +220,13 @@ function RegionalHousingPdf({ title, d }: { title: string; d: R }) {
               <View style={s.row}><Text style={s.lbl}>법률분 25% 경감 (한도 적용 전)</Text><Text style={s.val}>{fmt(uncapped)}</Text></View>
             )}
             {uncapped !== undefined && base !== undefined && base < uncapped && (
-              <View style={s.row}><Text style={s.lbl}>법률분 25% 경감 (75만원 한도 적용 후)</Text><Text style={s.val}>{fmt(base)}</Text></View>
+              <View style={s.row}><Text style={s.lbl}>법률분 25% 경감 (한도 적용 후)</Text><Text style={s.val}>{fmt(base)}</Text></View>
             )}
             {(num(d.ordinanceExtra) ?? 0) > 0 && (
               <View style={s.row}><Text style={s.lbl}>지자체 조례 추가 경감</Text><Text style={s.val}>{fmt(d.ordinanceExtra)}</Text></View>
+            )}
+            {(num(d.ordinanceExtra) ?? 0) > 0 && base !== undefined && (num(d.amount) ?? 0) < base + (num(d.ordinanceExtra) ?? 0) && (
+              <View style={s.row}><Text style={s.lbl}>합산 한도 적용(법률분 + 조례 추가 경감)</Text><Text style={s.val}>{fmt(d.amount)}</Text></View>
             )}
             <View style={s.rowLast}><Text style={s.lbl}>감면 취득세</Text><Text style={s.valAccent}>{fmt(d.amount)}</Text></View>
           </View>

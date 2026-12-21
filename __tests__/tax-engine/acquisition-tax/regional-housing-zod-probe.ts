@@ -9,7 +9,7 @@ export function isZodKeyKept(): boolean {
     isPopDeclineReduction: true, popDeclineHousehold: "one_house", popDeclineExistingSameSigungu: false, popDeclineOrdinanceRate: 0.1,
     isUnsoldAptReduction: true, unsoldAptConfirmed: true, unsoldAptFirstFromBuilder: true, unsoldAptOccupiedUnderYear: true, unsoldAptIsApartment: true, unsoldAptOrdinanceRate: 0.05,
     isRuralHousingReduction: true, ruralHousingSelected: true, ruralHousingResideIntent: true, ruralHousingExistingArea: 10, ruralHousingOvercrowded: false, ruralHousingResided1Year: true, ruralHousingResidentAtAcq: true,
-    isVacantHouseReduction: true, vacantHouseDemolishDate: "2026-03-10", vacantHouseDemolishDateKind: "actual", vacantHouseConfirmed: true, vacantHouseAllUnitsVacant: true, vacantHouseOrdinanceRate: 0.25,
+    isVacantHouseReduction: true, vacantHouseDemolishDate: "2026-03-10", vacantHouseDemolishDateKind: "actual", vacantHouseConfirmed: true, vacantHouseMultiUnit: true, vacantHouseAllUnitsVacant: true, vacantHouseOrdinanceRate: 0.25,
   };
   const parsed = acquisitionTaxInputSchema.safeParse(body);
   if (!parsed.success) return false;

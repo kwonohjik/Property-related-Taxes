@@ -54,7 +54,9 @@ export interface RegionalHousingReductionInput {
   vacantHouseDemolishDateKind?: "actual" | "registry";
   /** 빈집 정의 해당(빈집법 §2①1호 · 농어촌정비법 §2 12호) */
   vacantHouseConfirmed?: boolean;
-  /** 공동주택·오피스텔은 모든 세대가 빈집이어야 한다 — false면 불성립 */
+  /** 철거한 빈집이 공동주택·오피스텔인지 — 미입력이면 불성립(입력 필요) */
+  vacantHouseMultiUnit?: boolean;
+  /** 공동주택·오피스텔은 모든 세대가 빈집이어야 한다 — `vacantHouseMultiUnit`이 true면 필수, false면 불성립 */
   vacantHouseAllUnitsVacant?: boolean;
   vacantHouseOrdinanceRate?: number;
 }

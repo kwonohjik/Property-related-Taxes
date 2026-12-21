@@ -43,6 +43,7 @@ export const regionalHousingReductionShape = {
   vacantHouseDemolishDate: dateOrEmpty,
   vacantHouseDemolishDateKind: z.enum(["actual", "registry"]).optional(),
   vacantHouseConfirmed: z.boolean().optional(),
+  vacantHouseMultiUnit: z.boolean().optional(),
   vacantHouseAllUnitsVacant: z.boolean().optional(),
   vacantHouseOrdinanceRate: ordinanceRate,
 };
