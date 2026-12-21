@@ -109,7 +109,7 @@ export interface GiftTaxResult extends TaxResultMeta {
   aggregatedGiftValue: number;
   /** 증여재산공제 */
   totalDeduction: number;
-  /** 과세표준 (50만원 미만이면 0) */
+  /** 과세표준 (§55② 과세최저한 미만이면 0 — 증여일 2004.1.1.부터 50만원, 그 전 20만원) */
   taxBase: number;
   /** 산출세액 ⑦ */
   computedTax: number;
