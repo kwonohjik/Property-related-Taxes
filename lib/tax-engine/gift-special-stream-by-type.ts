@@ -24,6 +24,8 @@ import { familyBusinessLimit } from "./special-treatment-eras";
 import { startupFundEraAt } from "./special-treatment-eras";
 import { startupFundLimit } from "./special-treatment-eras";
 import { specialTreatmentAgeIssue } from "./gift-special-age-gate";
+import { specialPriorTaxCredit } from "./gift-special-prior-credit";
+import type { SpecialPriorTaxCredit } from "./gift-special-prior-credit";
 import { specialTreatmentDonorArgIssue } from "./gift-special-donor-gate";
 import type { SpecialTreatmentDonorArg } from "./gift-special-donor-gate";
 import { specialTreatmentExclusionIssue } from "./gift-special-exclusion-gate";
@@ -87,7 +89,13 @@ export interface SpecialStreamResult {
   ratePortions?: FamilyBusinessRatePortion[];
   /** 기납부 특례세액 합산 (Σ priorSpecialTaxPaid) */
   priorSpecialTaxPaid: number;
-  /** 최종 특례 스트림 세액 = max(0, grossSpecialTax - priorSpecialTaxPaid) */
+  /** 실제로 뺀 기납부 특례세액 = min(priorSpecialTaxPaid, §58② 한도) — 상증법 §58(gift-special-prior-credit.ts) */
+  priorSpecialTaxCredit: number;
+  /** §58② 한도 = floor(grossSpecialTax × priorSpecialAddedTaxBase ÷ taxBase). 낸 세액이 없으면 undefined */
+  priorSpecialTaxCreditLimit?: number;
+  /** §58② 분자 — 종전 특례분 과세표준(종전 가액 합계 − 가장 최근 종전 회차 구간 공제). 낸 세액이 없으면 undefined */
+  priorSpecialAddedTaxBase?: number;
+  /** 최종 특례 스트림 세액 = max(0, grossSpecialTax - priorSpecialTaxCredit) */
   finalTax: number;
   /** 특례 적격 여부 (연령 요건 미충족·미입력·투자미완료·10년미만 등 미적격 시 false → 폴백) */
   isEligible: boolean;
@@ -113,6 +121,7 @@ function ineligibleStream(ineligibleReason: string, warning: string): SpecialStr
     taxBase: 0,
     grossSpecialTax: 0,
     priorSpecialTaxPaid: 0,
+    priorSpecialTaxCredit: 0,
     finalTax: 0,
     isEligible: false,
     ineligibleReason,
@@ -178,6 +187,13 @@ function specialTaxBase(
 /** 맡은 수수료 echo — 0이면 싣지 않는다 */
 const feeEcho = (fee: AppraisalFeeResult | undefined) => ((fee?.total ?? 0) > 0 ? { appraisalFee: fee!.total } : {});
 
+/** 종전 특례 기납부세액 공제 echo — 낸 세액이 없으면 한도·과세표준은 싣지 않는다 */
+const priorCreditEcho = (p: SpecialPriorTaxCredit) => ({
+  priorSpecialTaxPaid: p.paid,
+  priorSpecialTaxCredit: p.credit,
+  ...(p.limit !== undefined ? { priorSpecialTaxCreditLimit: p.limit, priorSpecialAddedTaxBase: p.addedTaxBase } : {}),
+});
+
 /** 뺀 §54 재해손실공제 echo — 0이면 싣지 않는다 */
 const lossEcho = (disasterLoss: number) => (disasterLoss > 0 ? { disasterLoss } : {});
 
@@ -187,7 +203,7 @@ const lossEcho = (disasterLoss: number) => (disasterLoss > 0 ? { disasterLoss } 
  * 합산: 신규 특례가액 + 과거 특례 prior 가액 (기간무관, §30의5①후단)
  * 한도·공제·세율: 증여일 구간(startupFundEraAt) — 한도 30억(2016~ 고용 10명 이상 50억)·2023~ 50억(100억), 공제 5억, 10%
  * §69 배제: 호출자(gift-tax.ts)가 처리
- * 기납부 차감: Σ priorSpecialTaxPaid (상증법 §58 납부세액공제 — 별지 제10호의2서식 ㉙. ① 후단은 합산만 정한다)
+ * 기납부 차감: min(Σ priorSpecialTaxPaid, §58② 한도) (상증법 §58 납부세액공제 — 별지 제10호의2서식 ㉙. ① 후단은 합산만 정한다)
  */
 export function calcStartupStream(
   specialItemsValue: number,
@@ -287,21 +303,12 @@ export function calcStartupStream(
     lawRef: TAX_CREDIT.STARTUP_FUND,
   });
 
-  // 기납부 특례세액 차감 — 상증법 §58 납부세액공제(§30의5⑬, 별지 제10호의2서식 ㉙). ① 후단은 합산만 정한다
-  const priorSpecialTaxPaid = Math.max(
-    0,
-    specialPriors.reduce((s, p) => s + (p.priorSpecialTaxPaid ?? 0), 0),
+  // 기납부 특례세액 차감 — 상증법 §58 납부세액공제와 ② 한도(§30의5⑬, 별지 제10호의2서식 ㉙). ① 후단은 합산만 정한다
+  const prior = specialPriorTaxCredit(
+    specialPriors, grossSpecialTax, taxBase, giftDate, (d) => startupFundEraAt(d).deduction, "창업자금", breakdown,
   );
-  if (priorSpecialTaxPaid > 0) {
-    breakdown.push({
-      label: `과거 창업자금 특례세액 기납부 차감 (${GIFT.PRIOR_TAX_CREDIT})`,
-      amount: -priorSpecialTaxPaid,
-      lawRef: GIFT.PRIOR_TAX_CREDIT,
-      note: `기납부 합계 ${priorSpecialTaxPaid.toLocaleString("ko-KR")}원`,
-    });
-  }
 
-  const finalTax = Math.max(0, grossSpecialTax - priorSpecialTaxPaid);
+  const finalTax = Math.max(0, grossSpecialTax - prior.credit);
   breakdown.push({
     label: "창업자금 특례 스트림 세액",
     amount: finalTax,
@@ -315,7 +322,7 @@ export function calcStartupStream(
     ...feeEcho(options.appraisalFee),
     ...lossEcho(disasterLoss),
     grossSpecialTax,
-    priorSpecialTaxPaid,
+    ...priorCreditEcho(prior),
     finalTax,
     isEligible: true,
     excessToOrdinary,
@@ -330,7 +337,7 @@ export function calcStartupStream(
  * 합산: 신규 특례가액 + 과거 특례 prior 가액 — 별지 제10호의2서식 부표 2 ⑦ 「해당 증여일 전에 동일 과세특례를 적용받은
  *   증여재산에 대한 과세가액」(기간 제한 문언 없음)·재산세과-2392(2008.8.22.). §30의6의 준용 항(시행본에 따라 ③·④·⑤ —
  *   §30의5 ⑦~⑫ 또는 ⑧~⑬)은 어느 시행본에도 ① 후단을 담지 않는다 — 합산 근거 조문·기간 제한 여부는 확인 필요.
- * 기납부 차감: 상증법 §58 납부세액공제(별지 제10호의2서식 ㉙·사전-2024-법규재산-0526)
+ * 기납부 차감: 상증법 §58 납부세액공제와 ② 한도(별지 제10호의2서식 ㉙·사전-2024-법규재산-0526 질의2 — gift-special-prior-credit.ts)
  * 한도·공제·세율: 증여일 구간(familyBusinessEraAt)
  *   2008~2014 한도 30억·공제 5억·단일 10% / 2015~2022 한도 100억·5억·과세표준 30억 초과분 20%
  *   2023 영위기간별 300/400/600억·10억·60억 초과분 20% / 2024~ 120억 초과분 20%
@@ -465,21 +472,12 @@ export function calcFamilyBusinessStream(
     );
   }
 
-  // 기납부 특례세액 차감 — 상증법 §58 납부세액공제(§30의5⑬ — §30의6⑤ 준용)
-  const priorSpecialTaxPaid = Math.max(
-    0,
-    specialPriors.reduce((s, p) => s + (p.priorSpecialTaxPaid ?? 0), 0),
+  // 기납부 특례세액 차감 — 상증법 §58 납부세액공제와 ② 한도(§30의5⑬ — §30의6⑤ 준용)
+  const prior = specialPriorTaxCredit(
+    specialPriors, grossSpecialTax, taxBase, giftDate, (d) => familyBusinessEraAt(d).deduction, "가업승계", breakdown,
   );
-  if (priorSpecialTaxPaid > 0) {
-    breakdown.push({
-      label: `과거 가업승계 특례세액 기납부 차감 (${GIFT.PRIOR_TAX_CREDIT})`,
-      amount: -priorSpecialTaxPaid,
-      lawRef: GIFT.PRIOR_TAX_CREDIT,
-      note: `기납부 합계 ${priorSpecialTaxPaid.toLocaleString("ko-KR")}원`,
-    });
-  }
 
-  const finalTax = Math.max(0, grossSpecialTax - priorSpecialTaxPaid);
+  const finalTax = Math.max(0, grossSpecialTax - prior.credit);
   breakdown.push({
     label: "가업승계 특례 스트림 세액",
     amount: finalTax,
@@ -494,7 +492,7 @@ export function calcFamilyBusinessStream(
     ...lossEcho(disasterLoss),
     grossSpecialTax,
     ...(ratePortions ? { ratePortions } : {}),
-    priorSpecialTaxPaid,
+    ...priorCreditEcho(prior),
     finalTax,
     isEligible: true,
     excessToOrdinary,

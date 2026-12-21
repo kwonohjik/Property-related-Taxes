@@ -705,6 +705,11 @@ export function calcGiftTaxTwoStream(
     // 결과 ⑦ 특례 세액 산식 줄 — 한도 안 과세가액·종전 특례 기납부세액(엔진 산식 그대로 echo)
     specialStreamEligibleValue: specialStream.eligibleValue,
     specialStreamPriorTaxPaid: specialStream.priorSpecialTaxPaid || undefined,
+    // §58② 한도(gift-special-prior-credit.ts) — 낸 세액이 있을 때만. 결과 ⑦이 「한도까지만 공제」를 손계산되게 보인다
+    specialStreamPriorTaxCreditLimit: specialStream.priorSpecialTaxCreditLimit,
+    specialStreamPriorAddedTaxBase: specialStream.priorSpecialAddedTaxBase,
+    specialStreamComputedTax: specialStream.priorSpecialTaxCreditLimit !== undefined ? specialStream.grossSpecialTax : undefined,
+    specialStreamTaxBase: specialStream.priorSpecialTaxCreditLimit !== undefined ? specialStream.taxBase : undefined,
     // 가업승계 연도 걸친 합산 — 회차별 세율 몫(결과 ⑦ 회차별 산식 줄)
     specialStreamRatePortions: specialStream.ratePortions,
     specialStreamAppraisalFee: specialStream.appraisalFee,

@@ -148,11 +148,13 @@ export interface PriorGift {
   specialTreatmentType?: "startup" | "family_business";
 
   /**
-   * 과거 특례 회차에서 실제 납부한 특례세액 (§58 유사 기납부 차감용).
+   * 과거 특례 회차에서 실제 납부한 특례세액 (상증법 §58 납부세액공제용).
    *
    * 법령 근거:
-   *   §30의5①후단 합산 시 이중과세 방지를 위해 과거 납부세액 차감.
-   *   산식: 최종특례세액 = max(0, 합산기준특례산출세액 - Σ priorSpecialTaxPaid)
+   *   상증법 §58①② — 특례 조문(조특법 §30의5①·⑩·⑪, §30의6⑤ 준용)이 배제하지 않는다(§30의5⑬). §30의5① 후단은 합산만 정한다.
+   *   산식: 공제 = min(Σ priorSpecialTaxPaid, floor(특례 산출세액 × 종전 특례분 과세표준 ÷ 특례 과세표준)),
+   *         종전 특례분 과세표준 = 종전 특례 가액 합계 − 가장 최근 종전 회차 증여일 구간 특례 공제 (gift-special-prior-credit.ts)
+   *   최종특례세액 = max(0, 합산기준특례산출세액 − 공제)
    *
    * specialTreatmentType 있을 때만 유효.
    * 미입력/undefined 시 0으로 처리.

@@ -100,8 +100,8 @@ export const priorGiftSchema = z
      */
     specialTreatmentType: z.enum(["startup", "family_business"]).optional(),
     /**
-     * 과거 특례 회차에서 실제 납부한 특례세액 (이중과세 방지 차감용).
-     * §30의5①후단 합산 시: max(0, 합산기준특례산출세액 - Σ priorSpecialTaxPaid)
+     * 과거 특례 회차에서 실제 납부한 특례세액 (상증법 §58 납부세액공제용).
+     * 공제 = min(Σ priorSpecialTaxPaid, §58② 한도) — 엔진 gift-special-prior-credit.ts
      * specialTreatmentType 있을 때만 유효. 미입력 시 0으로 처리.
      */
     priorSpecialTaxPaid: z.number().nonnegative().optional(),
