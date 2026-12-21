@@ -13,6 +13,7 @@ import { publicExpropriationPartWiseNotice } from "./public-expropriation-reduct
 import { resolveLTHDStartDate } from "./transfer-tax-lthd-start";
 import { UNSOLD_98_FLAT_RATE } from "./transfer-reductions/unsold-98-constants";
 import { surchargeClauseBeatenByShortTerm } from "./transfer-tax-rate-clause";
+import { splitPartRateClauses } from "./transfer-tax-split-part-rate-clause";
 import { isLaterAcquiredLandExemptExcluded } from "./transfer-tax-appurtenant-land";
 import type { SurchargeApplication } from "./transfer-tax-surcharge-predicate";
 import type { CalculationStep, TransferTaxInput, TransferTaxResult } from "./types/transfer.types";
@@ -243,6 +244,8 @@ export function buildNormalTransferTaxResult(args: NormalReturnArgs): TransferTa
     ...(taxResult.nonBusinessLandShortTerm ? { nonBusinessLandShortTerm: true } : {}),
     // R-c10-01 — §104⑦ 후단에서 단기세율이 이긴 중과 대상 주택: 신고서 ③ 코드가 «중과 대상 단기»(1-82·1-84 등)로 적도록 후보 호를 싣는다(세액 무영향).
     ...withSurchargeShortTermClause(taxResult),
+    // 파트별 세율(§104⑤) 자산의 파트 호 — 신고서 ③ 파트 열·합계 열 표시 전용(세액 무영향). `rateClause`는 위 그대로다(그룹 키).
+    ...withSplitPartRateClauses(taxResult.splitPartDetail),
     shortTermNote: taxResult.shortTermNote,
     reductionAmount,
     reductionType,
@@ -307,6 +310,11 @@ export function buildNormalTransferTaxResult(args: NormalReturnArgs): TransferTa
 }
 
 /** `surchargeShortTermClause` echo — 값이 있을 때만 싣는다(없으면 키 자체를 두지 않는다). */
+function withSplitPartRateClauses(d: Parameters<typeof splitPartRateClauses>[0]) {
+  const c = splitPartRateClauses(d);
+  return c ? { splitPartRateClauses: c } : {};
+}
+
 function withSurchargeShortTermClause(t: Parameters<typeof surchargeClauseBeatenByShortTerm>[0]) {
   const c = surchargeClauseBeatenByShortTerm(t);
   return c ? { surchargeShortTermClause: c } : {};

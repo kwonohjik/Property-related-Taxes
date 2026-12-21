@@ -10,6 +10,7 @@
  *   사업용 토지). 세율군은 이제 **표시 분류**이고, 그룹 카드 세액은 버킷 세액을 나눠 싣는다.
  */
 
+import { splitPartRateClauses, type SplitPartRateClause } from "./transfer-tax-split-part-rate-clause";
 import { calcTax, parseRatesFromMap, type TransferTaxInput } from "./transfer-tax";
 import { hasPartialNonBusinessLand, resolveSplitAwareTax } from "./transfer-tax-split-rate";
 import type { SplitRatePart, SplitPartRateContext } from "./transfer-tax-split-rate";
@@ -26,6 +27,9 @@ import type { RateGroup, GroupTaxResult } from "./types/transfer-aggregate.types
 import type { AssetRecord } from "./transfer-tax-aggregate-helpers";
 
 /** 호 버킷 1개의 산출세액·과세표준 — `aggregateByGroup`의 F-9 echo. */
+/** 파트가 있는 자산의 자산 단독 세액·문구 + 파트 호 echo(신고서 ③ 표시 전용 · 세액 무영향) */
+type AssetPartTax = { tax: number; note?: string; partRateClauses?: SplitPartRateClause[] };
+
 export interface ClauseTaxEcho {
   /** `clauseBucketKey` 원문 — 예: `104-1-1` · `104-1-10|0.7` · `104-1-2+104-1-8|0.4` */
   key: string;
@@ -143,7 +147,7 @@ export function aggregateByGroup(
    *   (고정 세율군 — 단기 등 — 은 같은 군이 여럿이어도 맞는다. 실측: 후속 2·3 계획서 —
    *   `docs/00-pm/multi-per-asset-display-followup{2,3}.plan.md`). 예정신고는 자산별, §104⑤는 확정신고에서 전체에 적용된다.
    */
-  assetPartTax: { tax: number; note?: string }[];
+  assetPartTax: AssetPartTax[];
   /**
    * §104⑤ **크로스 조정**(부동산 §104①8호 ↔ 주식 §104①9호)용 echo — 본문 후단
    * 「제1항제8호 및 제9호의 자산은 **동일한 자산으로 보고**」.
@@ -213,7 +217,7 @@ export function aggregateByGroup(
   // §104①1호 버킷(위 반환 타입 주석) — 분양권은 식별자 구분자로 빠진다.
   let clause1BucketTaxBase = 0;
   let clause1BucketTax = 0;
-  const assetPartTax: { tax: number; note?: string }[] = [];
+  const assetPartTax: AssetPartTax[] = [];
   // 자산별 세율(E-14n) — 같은 세율 Map을 공유하는 자산은 한 번만 파싱한다.
   // ⚠️ 신고 단위 세율로 대신하지 말 것 — 연중 시작 행이 있는 해에 자산 세액이 단건과 갈린다.
   const parsedCache = new Map<TaxRatesMap, ReturnType<typeof parseRatesFromMap>>();
@@ -239,7 +243,8 @@ export function aggregateByGroup(
     // 1호가 이겨도 파트(배율 초과 비사업용 토지 · 비주택 토지·건물)를 호별 버킷 합산 단위로 남긴다(§104⑤ — 단건은 넘기지 않는다).
     const tr = resolveSplitAwareTax(splitCtxOf(i));
     // 파트가 있는 자산만 **자산 단독 세액**을 기록한다(§4.12 — 표시 정확화용).
-    if (tr.splitPartDetail) assetPartTax[i] = { tax: tr.calculatedTax, note: tr.shortTermNote };
+    // 파트 호 echo(신고서 ③ 표시 전용)도 이 재계산에서 싣는다 — 다건 세액의 정본은 단건 결과가 아니라 이 판정이다(트랙 B V-5).
+    if (tr.splitPartDetail) assetPartTax[i] = { tax: tr.calculatedTax, note: tr.shortTermNote, partRateClauses: splitPartRateClauses(tr.splitPartDetail) };
     // 다건 세액은 이 재계산이 정본이다 — 「세율 기산일」 표시 게이트도 이 판정으로 덮는다(D1-3).
     const sd = records[i].result.splitDetail;
     if (sd) sd.partRateBasisApplied = tr.partRateBasisApplied;

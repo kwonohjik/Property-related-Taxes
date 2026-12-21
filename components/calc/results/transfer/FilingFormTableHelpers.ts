@@ -73,6 +73,7 @@ export { holdingMonthsFromDates, fmtDate, fmtPeriod, holdingPeriodFromDates, get
 
 import { fourPartFinancials, fourPartLthdSplitRows, splitTwoColFinancials, splitNonBusinessLandNotes } from "./FilingFormTableFinancials";
 import { hasRentalSplitColumns, rentalSplitTwoColFinancials } from "./FilingFormTableRentalSplit";
+import { fillSplitRateCodeCells, splitPartColumnsOf } from "./FilingFormSplitRateCode";
 import { fillSplitCarryoverCells } from "./FilingFormTableSplitCarryover";
 import { buildAggregateRows } from "./FilingFormTableAggregateHelpers";
 import { fillRedev4SplitBranchData, fillRedevRightPayBranchData, fillRedevRightReceiveBranchData, fillRedevRightLandPayBranchData } from "./FilingFormTableRedevRows";
@@ -618,8 +619,10 @@ export function buildRows(
   setNum("priorIncomeAmount", "total", 0);
   setNum("basicDeduction", "total", result.basicDeduction);
   setNum("taxBase", "total", result.taxBase);
-  // ③ 세율구분 코드 · ⑨ 세율 — 실효세율(중과 포함). 단정 불가·0이면 「-」.
-  const rateCode = resolveFilingRateCode({
+  // ③ 세율구분 코드 · ⑨ 세율 — 실효세율(중과 포함). 단정 불가·0이면 「-」. 파트별 세율(§104⑤) 자산은 파트 호 echo로(`FilingFormSplitRateCode.ts`).
+  const splitRc = result.splitPartRateClauses;
+  if (splitRc) fillSplitRateCodeCells(splitRc, { assetKind: primary?.assetKind, transferDate, hasCountedRight: surchargeHouseholdHasCountedRight(result) }, setStr, mode === "split-2col" && sp ? splitPartColumnsOf(sp.selfOwns) : []);
+  const rateCode = splitRc ? undefined : resolveFilingRateCode({
     rateClause: result.rateClause,
     specialRateBasis: result.specialRateBasis,
     assetKind: primary?.assetKind,

@@ -613,6 +613,8 @@ export function computeAggregateOnce(
       appliedRate: r.result.appliedRate,
       // 신고서 ③ 세율구분 코드의 단일 소스 — 자산 열도 엔진이 정한 호를 그대로 쓴다.
       rateClause: r.result.rateClause,
+      // 파트 호 echo는 다건 재계산(`assetTaxOf`) 것 — 단건 결과의 echo·`rateClause`와 분기가 다를 수 있다(1호 동액이어도 파트를 남기는 분기 · 트랙 B V-5).
+      ...(assetPartTax[idx]?.partRateClauses ? { splitPartRateClauses: assetPartTax[idx].partRateClauses } : {}),
       ...(r.result.rateSurchargeStatutoryExcluded ? { rateSurchargeStatutoryExcluded: true } : {}),
       ...(r.result.specialRateBasis ? { specialRateBasis: r.result.specialRateBasis } : {}),
       ...(r.result.nonBusinessLandShortTerm ? { nonBusinessLandShortTerm: true } : {}),
