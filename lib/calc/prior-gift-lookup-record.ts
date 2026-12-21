@@ -8,6 +8,8 @@
 import { filterSpecialPriors } from "@/lib/tax-engine/gift-special-stream";
 import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
 import { innerPriorRows } from "@/lib/calc/prior-gift-round-tax";
+import { buildSpecialTreatmentFacts } from "@/lib/calc/gift-special-treatment-facts";
+import { priorFamilyBusinessYearsApplies } from "@/lib/calc/special-treatment-era-rule";
 import type {
   GiftDonorRelation,
   PriorGift,
@@ -83,6 +85,14 @@ export function readSpecialHistory(
   const innerPriors = Array.isArray(input.priorGifts) ? (input.priorGifts as PriorGift[]) : [];
   const sameType = filterSpecialPriors(innerPriors, type);
   const priorValue = sameType.reduce((s, p) => s + (typeof p.giftAmount === "number" ? p.giftAmount : 0), 0);
+  // 2023.1.1. 이후 가업승계 이력 — 그 이력이 엔진에 보낸 영위기간(④ buildSpecialTreatmentFacts와 같은 값)을 특례 행 칸으로 옮긴다.
+  //   행 칸은 완성된 햇수(⑫ int)라 소수 아래를 버린다(한도 구간 경계 10·20·30년은 정수라 구간이 바뀌지 않는다). 빈칸은 그대로 빈칸.
+  const giftDate = typeof input.giftDate === "string" ? input.giftDate : undefined;
+  const engineYears = priorFamilyBusinessYearsApplies(type, giftDate)
+    ? buildSpecialTreatmentFacts(input as unknown as Parameters<typeof buildSpecialTreatmentFacts>[0]).familyBusinessYears
+    : undefined;
+  const familyBusinessYears =
+    engineYears !== undefined && Number.isFinite(engineYears) ? Math.trunc(engineYears) : undefined;
   return {
     kind: "special",
     special: {
@@ -90,6 +100,7 @@ export function readSpecialHistory(
       currentValue: Math.max(0, eligibleValue - priorValue),
       taxPaid: specialTax,
       priorSpecialRowCount: sameType.length,
+      ...(familyBusinessYears !== undefined ? { familyBusinessYears } : {}),
     },
   };
 }

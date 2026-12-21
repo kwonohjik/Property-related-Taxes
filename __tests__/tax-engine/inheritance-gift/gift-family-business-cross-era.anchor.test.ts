@@ -219,6 +219,35 @@ describe("증여세 사전증여 특례 행 한도 검사 (⑧·⑫ 공용 giftP
     });
   });
 
+  // 2026-12-21 — 2023.1.1. 이후 가업 행은 그 행 「부모 가업 영위기간」 한도(§30의6① 각 호), 비우면 10년 300억(사용자 결정).
+  //   수정 전: 2023 350억 빈칸이 ⑧·⑫ 모두 통과(600억으로만 검사).
+  it.each([
+    ["빈칸 → 300억 초과로 막는다", undefined, "300억원(영위기간을 비워 10년 기준)"],
+    ["영위 20년 → 400억 안이라 통과(⑫가 칸을 지우면 막힌다)", 20, null],
+  ] as [string, number | undefined, string | null][])("2023 가업 350억 %s — ⑧ validateStep(2) = ⑫", (_d, y, expected) => {
+    const row = { ...prior("2023-06-01", 350 * EOK, 0), ...(y !== undefined ? { familyBusinessYears: y } : {}) } as PriorGift;
+    const form: FormState = {
+      ...INITIAL_FORM,
+      giftDate: "2024-06-01",
+      donor: "father",
+      giftItems: [{ id: "m", category: "cash", name: "현금", marketValue: EOK } as EstateItem],
+      priorGifts: [row],
+    };
+    const step = validateStep(2, form);
+    const parsed = giftTaxInputSchema.safeParse(JSON.parse(JSON.stringify(buildGiftTaxInput(form))));
+    const issues = parsed.success ? [] : parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message }));
+    if (expected === null) {
+      expect(giftPriorSpecialLimitIssue([row], 0)).toBeNull();
+      expect(issues.filter((i) => i.path.startsWith("priorGiftsWithin10Years.0"))).toEqual([]);
+      expect(step ?? "").not.toContain("사전증여 1:");
+      return;
+    }
+    const msg = giftPriorSpecialLimitIssue([row], 0)!;
+    expect(msg).toContain(expected);
+    expect(step).toContain(`사전증여 1: ${msg}`);
+    expect(issues).toContainEqual({ path: "priorGiftsWithin10Years.0.specialTreatmentType", message: msg });
+  });
+
   it("⑫ giftTaxInputSchema도 같은 행을 막는다", () => {
     const parsed = giftTaxInputSchema.safeParse({
       giftDate: "2024-06-01",

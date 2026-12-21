@@ -162,6 +162,8 @@ export interface PriorGiftCandidateSpecial {
   priorSpecialRowCount: number;
   /** 합산기간(증여 §47②·상속 10년) 밖 — 특례 행만 옮기고 일반 부분은 옮기지 않는다 */
   ordinaryOutsideWindow: boolean;
+  /** 2023.1.1. 이후 가업승계 이력의 부모 가업 영위기간(완성된 햇수) — 특례 행 PriorGift.familyBusinessYears로 옮긴다. 비웠으면 없음 */
+  familyBusinessYears?: number;
 }
 
 type SpecialKind = "startup" | "family_business";
@@ -576,6 +578,7 @@ export function candidateToPriorGifts(
       ...common,
       giftAmount: s.currentValue,
       specialTreatmentType: s.type,
+      ...(s.familyBusinessYears !== undefined ? { familyBusinessYears: s.familyBusinessYears } : {}),
       ...(options.forInheritance
         ? { giftTaxPaid: s.taxPaid }
         : { giftTaxPaid: 0, priorSpecialTaxPaid: s.taxPaid }),
