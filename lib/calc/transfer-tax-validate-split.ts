@@ -310,8 +310,9 @@ export function validateSplitDirectInputs(
   const buildingMode = effectivePartAcqMode(asset.buildingAcqMode, asset);
   // 토지분은 저장값이 아니라 단가 × 면적 파생 — API가 엔진에 넣는 값과 **같은 함수**로 판정한다.
   // 저장값만 보면 "면적을 ①에서 고쳐 캐시가 stale인" 자산에서 UI 통과 ↔ 엔진 입력 불일치가 된다.
+  // §164⑦ 3-시점 분리 경로는 ③ 토지·건물 성분이 양도가액 안분 비율이다(엔진 `applyPhdSaleSplit`) — 파트 카드 칸은 숨겨져 있다.
   const hasSaleRatio =
-    resolveLandStdAtTransfer(asset) != null && opt(asset.buildingStandardPriceAtTransfer) != null;
+    phdSplit || (resolveLandStdAtTransfer(asset) != null && opt(asset.buildingStandardPriceAtTransfer) != null);
 
 
   // ⚠️ V4의 `hasSaleRatio`는 **좁히지 않는다**(2026-07-30 검토 결론). 파트 배치로 카드가 화면에서

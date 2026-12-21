@@ -152,6 +152,10 @@ const FIXTURE = "__tests__/api/fixtures/split-part-carryover-prep1-grid.json";
  * 종전에는 PHD 경로 진입 조건(토지 취득일 · 두 파트 환산)이 없어 A가 PHD를 쓰지 않았다(취득가액 0 또는 요청의 파트 실가 잔재). 새 A 양도차익은 매매 PHD 같은 날짜
  * 대조값 − 증여세 상당액 3천만과 같다(소유자 같음 725,797,104 → 695,797,104 · 건물만 277,184,267 → 247,184,267 실측). `same`(종전 400 — 같은 날 토지 취득일에서 A가
  * 건물 취득일만 옮겨 S-규칙 throw)은 200 · B 채택이다 — B가 요청의 파트 실가 잔재를 읽는 것은 이 변경 밖(B 양도차익 500,000,000 vs `none` 300,000,000).
+ * `phd` 주 자산 5행(`-|none`·`both|none` 4행 167,883,189 → 168,334,074 · `building_only|same` 44,861,015 → 42,774,380) — 2026-12-21 사용자 결정 「가」:
+ * 3-시점 분리 경로가 양도가액 구분 기재(소득세법 §100②)를 따른다(`transfer-tax-phd-sale-split.ts`). 종전에는 `SPLIT_BASE`의 구분 기재(토지 7억·건물 5억)를
+ * 무시하고 ③ 비율(토지 900,000,000 × 2억 ÷ 3.5억 몫 → 양도가액 685,714,285 · 건물 514,285,715)로 나눴다. 구분 가액은 그 안분값과 2~3% 차이라
+ * §100③(30%) 안 → 구분 가액이 적용되고 환산은 파트별이다.
  */
 const INTENDED: Record<string, Row> = {
   "G1|est|building_only|same|-|primary": [200, 49_733_000],
@@ -160,13 +164,13 @@ const INTENDED: Record<string, Row> = {
   "G1|est|building_only|diff|-|companion": [200, 145_820_000],
   "G1|est|land_only|diff|-|primary": [200, 131_820_000],
   "G1|est|land_only|diff|-|companion": [200, 203_208_000],
-  "G1|phd|-|none|-|primary": [200, 167_883_189],
-  "G1|phd|-|none|carryover_gift|primary": [200, 167_883_189],
+  "G1|phd|-|none|-|primary": [200, 168_334_074],
+  "G1|phd|-|none|carryover_gift|primary": [200, 168_334_074],
   "G1|phd|-|same|-|primary": [200, 173_060_000],
-  "G1|phd|both|none|-|primary": [200, 167_883_189],
-  "G1|phd|both|none|carryover_gift|primary": [200, 167_883_189],
+  "G1|phd|both|none|-|primary": [200, 168_334_074],
+  "G1|phd|both|none|carryover_gift|primary": [200, 168_334_074],
   "G1|phd|both|same|-|primary": [200, 173_060_000],
-  "G1|phd|building_only|same|-|primary": [200, 44_861_015],
+  "G1|phd|building_only|same|-|primary": [200, 42_774_380],
   "G1|phd|building_only|same|-|companion": [200, 131_400_000],
   "G1|phd|building_only|diff|-|companion": [200, 145_820_000],
   "G1|phd|land_only|diff|-|companion": [200, 203_208_000],

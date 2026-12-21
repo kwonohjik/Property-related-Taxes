@@ -140,6 +140,12 @@ export interface PreHousingDisclosureResult {
    * 양도가액 토지·건물 안분은 원 P_T(`inputs.transferHousingPrice`)를 그대로 쓴다. 없으면 분모 = 원 P_T.
    */
   conversionDenominator?: number;
+  /**
+   * [echo] 양도가액을 **3-시점 ③ 비율이 아닌 근거**로 나눴을 때만 — `declared`(계약서 구분 기재, 소득세법 §100②) ·
+   * `appraisal`(양도시 감정평가가액 비율). 이때 토지·건물 환산취득가는 파트별로 「그 파트 양도가액 × 취득시 성분 ÷ 양도시 성분」이고
+   * 총 환산취득가는 두 파트의 합이다(`transfer-tax-phd-sale-split.ts`). 없으면 종전 산식(③ 비율 안분) 그대로.
+   */
+  saleSplitSource?: "declared" | "appraisal";
   /** 토지 양도가액 */
   landTransferPrice: number;
   /** 건물 양도가액 */
