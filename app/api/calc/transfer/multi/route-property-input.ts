@@ -438,6 +438,10 @@ export function toMultiEngineItem(
     ...(p.commercialAppurtenantLand ? { commercialAppurtenantLand: p.commercialAppurtenantLand } : {}),
     // ⑭ 의제취득일 전 매수 영 §176조의2④ — 단건 `engine-input.ts`와 같은 leaf(날짜만 Date로 · 계획서 multi-pre-deemed-purchase-no-compare-allow §9).
     //    일반건물은 `generalBuildingValuation.preDeemedPurchase`로 오고 ⑫가 이 자리 값을 거부한다(`preDeemedPurchaseGbPlacementRefine`).
+    // ⑭ 개별주택가격 미공시 취득 3시점 환산(영 §164⑦) — 단건 `engine-input.ts`와 같은 leaf(최초 고시일만 Date로 · 계획서 multi-phd-164-7-support).
+    preHousingDisclosure: p.preHousingDisclosure
+      ? { ...p.preHousingDisclosure, firstDisclosureDate: toDate(p.preHousingDisclosure.firstDisclosureDate, "preHousingDisclosure.firstDisclosureDate") }
+      : undefined,
     preDeemedPurchase: p.preDeemedPurchase
       ? { ...p.preDeemedPurchase, originalAcquisitionDate: toDate(p.preDeemedPurchase.originalAcquisitionDate, "preDeemedPurchase.originalAcquisitionDate") }
       : undefined,

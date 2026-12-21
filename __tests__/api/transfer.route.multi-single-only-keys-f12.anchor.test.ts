@@ -291,7 +291,8 @@ describe("F-12 API 직접 호출 — 합산 미지원 서브객체 모드는 ⑫
     expect(r.text).toContain("burdenedGiftInfo가 필요합니다");
   });
 
-  it("F12-R2 PHD(영 §164⑦) 서브객체 → 400", async () => {
+  // PHD(영 §164⑦)는 2026-12-21 지원 전환 — ⑫가 거부하지 않고 ⑭가 단건과 같은 leaf로 옮긴다(단건 parity: `__tests__/calc/multi-phd-164-7.anchor.test.ts`).
+  it("F12-R2 PHD(영 §164⑦) 서브객체 → 거부하지 않는다", async () => {
     const r = await call({
       propertyType: "housing",
       acquisitionDate: "1999-05-20", // 최초 고시(2005) 전 취득 — PHD 대상
@@ -308,8 +309,8 @@ describe("F-12 API 직접 호출 — 합산 미지원 서브객체 모드는 ⑫
         buildingStdPriceAtTransfer: 8_000_000,
       },
     });
-    expect(r.status).toBe(400);
-    expect(r.text).toContain("개별주택가격 미공시 환산취득가(영 §164⑦)는 단건 계산기에서만 지원됩니다.");
+    expect(r.text).not.toContain("단건 계산기에서만 지원됩니다");
+    expect(r.status, r.text.slice(0, 400)).toBe(200);
   });
 
   it("F12-R4 §98 미분양 감면(세율 20% 특칙) → 400 — ⑭는 옮기지만 합산이 특칙을 잃는다", async () => {

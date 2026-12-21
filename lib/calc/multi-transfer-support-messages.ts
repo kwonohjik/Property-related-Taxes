@@ -27,7 +27,6 @@ export const MULTI_RIGHT_TO_MOVE_IN_UNSUPPORTED_MESSAGE =
 export const MULTI_MIXED_USE_UNSUPPORTED_MESSAGE = "겸용주택 분리계산은 단건 계산기에서만 지원됩니다.";
 /** 다필지(§114⑦ 필지별 독립 계산) — ⑧(`validateMultiSupportedMode`)과 ⑫(`MULTI_REJECT_RULES.parcels`)가 같은 문구를 쓴다. */
 export const MULTI_PARCELS_UNSUPPORTED_MESSAGE = "다필지 토지는 단건 계산기에서만 지원됩니다.";
-export const MULTI_PHD_UNSUPPORTED_MESSAGE = "개별주택가격 미공시 환산취득가(영 §164⑦)는 단건 계산기에서만 지원됩니다.";
 export const MULTI_FAMILY_BUSINESS_UNSUPPORTED_MESSAGE = "가업상속공제(§97의2④) 의제 취득가액은 단건 계산기에서만 지원됩니다.";
 export const MULTI_COMPANION_UNSUPPORTED_MESSAGE = "한 건 내 다자산 일괄양도는 단건 계산기에서만 지원됩니다.";
 /** API 전용 — 비거주자 사실은 1세대1주택 판정 메뉴만 받는다(화면은 계산기로 넘기지 않는다). */

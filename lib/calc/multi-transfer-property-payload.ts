@@ -43,6 +43,7 @@ import { buildLandHoldingResidencePayload } from "@/lib/calc/transfer-land-holdi
 import { buildLandRebuildPayload } from "@/lib/calc/transfer-land-rebuild";
 import { buildExpropriationInput } from "@/lib/calc/transfer-tax-api-helpers";
 import { buildNewConstructionPayload } from "@/lib/calc/transfer-tax-api-body-blocks";
+import { buildPreHousingDisclosurePayload } from "@/lib/calc/transfer-tax-api-body-blocks";
 import { marriageMergeFact } from "@/lib/calc/transfer-tax-api-body-blocks";
 import { buildHouseholdSpecialPayload, buildLateFilingPayload, buildParentalCareMergeFact } from "@/lib/calc/transfer-tax-api-body-blocks";
 import { buildNonBusinessLandRaw } from "@/lib/calc/non-business-land-request";
@@ -185,7 +186,7 @@ export function buildPropertyPayload(formInput: TransferFormData, filingUnitAmen
   const ratioed = makeRatioed(primaryRatio, primaryFractional);
   /**
    * ④⑬ 토지·건물 분리 축(소령 §166⑥) — 단건 ④와 **같은 게이트·같은 빌더**(F-12).
-   * PHD는 ⑧이 막아 도달하지 않는다. 부담부증여는 도달한다(트랙 BG) — 게이트 값이 단건과 같은 식이라 분리 축도 단건과 같이 꺼진다.
+   * PHD(§164⑦)도 단건과 같은 `usesPhd`로 분리 축을 정한다. 부담부증여는 도달한다(트랙 BG) — 게이트 값이 단건과 같은 식이라 분리 축도 단건과 같이 꺼진다.
    */
   const isBurdenedGift =
     primary?.transferType === "burdened_gift" || primary?.acquisitionCause === "burdened_gift";
@@ -243,10 +244,11 @@ export function buildPropertyPayload(formInput: TransferFormData, filingUnitAmen
     }),
   }).mode;
 
-  // 주의: 재개발(§166)·겸용주택·PHD(영 §164⑦)·다필지·가업상속(§97의2④)·건별 다자산(companion)은 다건 합산 route(⑭)가
+  // 주의: 재개발(§166)·겸용주택·다필지·가업상속(§97의2④)·건별 다자산(companion)은 다건 합산 route(⑭)가
   // 매핑하지 않으므로 여기서 전송하지 않는다 — ⑧(validateMultiSupportedMode)이 화면에서, ⑫(transfer-tax-schema-multi-refines)가
   // API에서 막는다. (1990 환산·토지/건물 분리·§164⑨는 단건과 같은 leaf로 전송 — F-12. 상업용·일반건물 환산·이월과세(§97의2)·
-  // 부담부증여(소령 §159)도 단건과 같은 leaf로 아래에서 싣는다 — 계획서 multi-building-valuation-support · multi-carryover-bg-gb-shares.)
+  // 부담부증여(소령 §159)·개별주택가격 미공시 3시점 환산(영 §164⑦)도 단건과 같은 leaf로 아래에서 싣는다 — 계획서
+  // multi-building-valuation-support · multi-carryover-bg-gb-shares · multi-phd-164-7-support.)
   // 분리 축 전송 조각 — 아래 body 스프레드와 ④ 역방향(토지 보유기간 중 거주 개월)이 같은 값을 읽는다.
   const splitPayload = primary
     ? buildSplitPayload(primary, { isBurdenedGift, usesPhd, ratioed, primaryCtx: { transferDate: form.transferDate }, ...(primaryFractional ? { shareRatio: primaryRatio } : {}) })
@@ -307,7 +309,8 @@ export function buildPropertyPayload(formInput: TransferFormData, filingUnitAmen
     //       `.positive()`라 400이 된다. 환산은 ⑧이 기준시가를 먼저 막아 도달하지 않았을 뿐이다.
     //    분리 축도 §166⑥ 안분 3요소로 이 값을 쓴다 — 단건 ④와 같은 조건(F-12).
     standardPriceAtAcquisition:
-      isEstimated || isSplitActive || isAppraisal || isSalesCase
+      // §164⑦ 3시점 환산이면 싣지 않는다 — 단건 ④(`transfer-tax-api.ts` `hasPre1990 || usesPhd ? undefined`)와 같은 본문(세액 무영향 실측 · 계획서 multi-phd-164-7-support 2-3).
+      (isEstimated || isSplitActive || isAppraisal || isSalesCase) && !usesPhd
         ? parseAmount(primary?.standardPriceAtAcq ?? "") || undefined
         : undefined,
     // 공란이면 싣지 않는다(`|| undefined`) — 단건 ④ `primaryEngineStdPriceAtTransfer`와 같은 형태. 상업용건물 환산은 이 칸이 아니라
@@ -324,6 +327,9 @@ export function buildPropertyPayload(formInput: TransferFormData, filingUnitAmen
     // ⑬ §164⑨ 1호(공익수용)·2호(공매·경락) 양도당시 기준시가 특례 — 단건 ④와 같은 leaf(F-12).
     //    종전에는 화면에 입력칸이 뜨는데 ⑬·⑭ 모두 빠져 환산이 특례 없이 계산됐다(49,293,200 → 85,868,200).
     ...(primary ? buildExpropriationInput(primary, form.transferDate) : {}),
+    // ⑬ 개별주택가격 미공시 취득 3시점 환산(영 §164⑦) — 단건 ④와 **같은 빌더·같은 인자**(자산 토글 축 + 이월과세 증여자 환산 축 합집합 `phdPayloadActive`).
+    //    겸용 판정도 단건(`transfer-tax-api.ts` `isMixed`)과 같은 식 — 겸용은 ⑧·⑫가 막지만 상수로 박지 않는다. ⑭(`route-property-input.ts`)가 최초 고시일을 Date로 옮긴다.
+    ...(primary ? buildPreHousingDisclosurePayload(primary, primary.assetKind === "housing" && !!primary.isMixedUseHouse, form.transferDate) : {}),
     acquisitionMethod: isSalesCase ? "salesCase" : isAppraisal ? "appraisal" : isEstimated ? "estimated" : "actual",
     // 개산공제(§163⑥) base 축소용 지분율 — 금액 필드와 달리 **기준시가는 raw 100% 유지**하고
     // 엔진이 개산공제 지점에서만 적용한다(단건 정본 `transfer-tax-api.ts:205-207`).

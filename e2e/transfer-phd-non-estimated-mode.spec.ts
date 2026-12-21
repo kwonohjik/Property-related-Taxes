@@ -266,13 +266,18 @@ async function seedMulti(page: Page, form: Record<string, unknown>) {
   await page.waitForTimeout(1500);
 }
 
-test.describe("PH-6 다건 — «단건 계산기에서만 지원» 차단은 환산 + PHD 에만", () => {
-  test("감정 + PHD 잔재: 차단 문구 없이 다건 계산 200 / 환산 + PHD ON: 종전대로 차단", async ({ page }) => {
+// 2026-12-21 다건 §164⑦ 지원 전환(계획서 docs/02-design/features/multi-phd-164-7-support.plan.md) — 환산 + PHD 도 더는 막지 않는다.
+test.describe("PH-6 다건 — PHD 는 «단건 계산기에서만 지원» 으로 막지 않는다", () => {
+  test("환산 + PHD ON: 3시점 값을 싣고 다건 계산 200 / 감정 + PHD 잔재: 3시점 값 없이 다건 계산 200", async ({ page }) => {
     test.setTimeout(150_000);
-    // 긍정 짝(차단 유지) 먼저 — 환산 + PHD
+    // 환산 + PHD — 다건 ④가 단건과 같은 3시점 본문을 싣는다
     await seedMulti(page, formOf([phdAsset({ ...EST, usePreHousingDisclosure: true, ...PHD_ELEVEN })]));
+    const estResp = page.waitForResponse((r) => r.url().includes("/api/calc/transfer/multi") && r.request().method() === "POST", { timeout: 20_000 });
     await page.getByRole("button", { name: "세액 계산" }).click();
-    await expect(page.getByText(/단건 계산기에서만 지원/).first()).toBeVisible({ timeout: 15_000 });
+    const est = await estResp;
+    expect(est.status()).toBe(200);
+    expect((est.request().postDataJSON() as { properties?: { preHousingDisclosure?: unknown }[] }).properties?.[0]?.preHousingDisclosure).toBeDefined();
+    await expect(page.getByText(/단건 계산기에서만 지원/)).toHaveCount(0);
 
     // 감정 + 플래그 잔재 — 차단 없이 계산
     await seedMulti(page, formOf([phdAsset({ ...APP, usePreHousingDisclosure: true, ...PHD_ELEVEN })]));

@@ -11,6 +11,9 @@
  *   R-4 감정 + 11칸 → 200 · 개산공제 0 · 총세액 185,966,000 (플래그 OFF 쌍둥이 = 개산공제 6,000,000 · 184,118,000)
  *   R-5 감정 + 11칸 + 취득일 2010-01-10 → 400(preHousingDisclosure.firstDisclosureDate)
  *   격자(1,332셀): 비환산 × PHD ON 단건 112 · 함께 양도 56 · 다건 168 셀이 ⑧ 통과 ∧ 400
+ *
+ * 2026-12-21 다건 §164⑦ 지원 전환(계획서 docs/02-design/features/multi-phd-164-7-support.plan.md §6-3):
+ *   종전 D5 「다건은 환산 ∧ PHD ON을 «단건 전용»으로 막는다」를 「다건은 막지 않고 단건과 같은 세액」으로 뒤집었다. D2 양성 대조에 다건을 넣었다.
  */
 import { describe, it, expect, vi } from "vitest";
 import { makeMockRates } from "../tax-engine/_helpers/mock-rates";
@@ -102,12 +105,14 @@ describe("재현 R-1~R-7 — 수정 전 실패 (단건 대표 셀)", () => {
     expect(on.respSha).toBe(off.respSha);
   });
 
-  it("다건 — 감정 + 플래그 잔재는 «단건 전용» 으로 막지 않고, 환산 + PHD 는 막는다 (Q-6)", async () => {
+  it("다건 — 감정 + 플래그 잔재도, 환산 + PHD 도 «단건 전용» 으로 막지 않는다 (Q-6 · 2026-12-21 환산 PHD 지원 전환)", async () => {
     const non = await runPhdCell("multi", "m", phdForm({ ...M.app, ...FLAG }));
     const est = await runPhdCell("multi", "m", phdForm({ ...M.est, ...FULL }));
     expect(non.multiBlock).toBeNull();
     expect(non.status, non.fieldErrors).toBe(200);
-    expect(est.multiBlock).toContain("단건 계산기");
+    expect(est.multiBlock).toBeNull();
+    expect(est.status, est.fieldErrors).toBe(200);
+    expect(est.phdKey).toBe(true);
   });
 });
 
@@ -282,7 +287,8 @@ describe("격자 — ⑧ 통과 ⇒ route ≠ 400 (D1) · 비환산 PHD 비전�
 
     // D2 — 비환산 ∧ PHD ON → ④ 본문에 PHD 키 없음 / 환산 ∧ 11칸 ∧ ⑧ 통과 → 있음(양성 대조 — 단건·함께 양도)
     expect(bad((c, r) => phdOn(c) && nonEstimated(c) && r.phdKey), "D2 비환산인데 PHD 키 전송").toEqual([]);
-    const estFull = cells.filter((c) => !c.separate && c.method === "est" && c.phd === "full" && c.path !== "multi" && rows.get(c.id)!.issues === 0);
+    const estFull = cells.filter((c) => !c.separate && c.method === "est" && c.phd === "full" && rows.get(c.id)!.issues === 0);
+    expect(estFull.filter((c) => c.path === "multi").length).toBeGreaterThan(0);
     expect(estFull.length).toBeGreaterThan(10);
     expect(estFull.filter((c) => !rows.get(c.id)!.phdKey).map((c) => c.id), "D2 환산인데 PHD 키 없음").toEqual([]);
 
@@ -306,9 +312,12 @@ describe("격자 — ⑧ 통과 ⇒ route ≠ 400 (D1) · 비환산 PHD 비전�
     expect(e("single|2003-01-10|est|off|std|s100").totalTax).toBe(122_518_000);
     expect(bad((c, r) => !c.separate && c.method === "est" && c.phd === "flag" && c.acqDate === "2003-01-10" && c.path === "single" && r.issues === 0), "D4 환산+플래그만인데 ⑧ 통과").toEqual([]);
 
-    // D5 — 다건 «단건 전용» 차단은 환산 ∧ PHD ON 에만 (비환산 셀은 전부 null)
-    expect(bad((c, r) => c.path === "multi" && nonEstimated(c) && r.multiBlock !== null), "D5 비환산인데 다건 차단").toEqual([]);
-    expect(bad((c, r) => c.path === "multi" && !c.separate && c.method === "est" && phdOn(c) && r.multiBlock === null), "D5 환산 PHD 인데 다건 통과").toEqual([]);
+    // D5 — 다건은 PHD 를 «단건 전용» 으로 막지 않는다(2026-12-21 지원 전환) · 환산 ∧ 11칸 ∧ ⑧ 통과 다건 셀은 같은 축의 단건 셀과 총세액이 같다
+    expect(bad((c, r) => c.path === "multi" && phdOn(c) && r.multiBlock !== null), "D5 PHD 인데 다건 차단").toEqual([]);
+    const multiEst = cells.filter((c) => c.path === "multi" && !c.separate && c.method === "est" && c.phd !== "flag" && phdOn(c) && rows.get(c.id)!.issues === 0);
+    expect(multiEst.length).toBeGreaterThan(0);
+    const twinOf = (c: PhdCell) => rows.get(c.id.replace(/^multi\|/, "single|"));
+    expect(multiEst.filter((c) => !twinOf(c) || rows.get(c.id)!.status !== 200 || rows.get(c.id)!.totalTax !== twinOf(c)!.totalTax).map((c) => c.id), "D5 다건 ≠ 단건").toEqual([]);
 
     // 규모 가드 — 격자가 비어 통과하는 것을 막는다
     expect(cells.length).toBeGreaterThan(1000);
