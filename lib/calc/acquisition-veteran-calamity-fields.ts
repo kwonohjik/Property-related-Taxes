@@ -27,6 +27,7 @@ import { isReplacementReductionVisible } from "@/components/calc/acquisition/sha
 import { isRentalReductionVisible } from "@/components/calc/acquisition/shared";
 import { isUrbanRedevReductionVisible } from "@/components/calc/acquisition/shared";
 import { localReductionNames } from "@/lib/calc/acquisition-local-reduction-fields";
+import { businessReductionNames } from "@/lib/calc/acquisition-business-reduction-fields";
 import type { CalamityRegime, VeteranLoanRegime } from "@/lib/tax-engine/acquisition-veteran-calamity-era";
 
 const VETERAN_PROPERTIES = ["housing", "land", "land_farmland", "building"];
@@ -165,6 +166,7 @@ export function otherReductionNames(form: FormState, opts: { withUrbanRedev: boo
   if (agri.returnFarmer) names.push("귀농인");
   if (seominFieldFlags(form).on) names.push("서민주택");
   names.push(...localReductionNames(form));
+  names.push(...businessReductionNames(form));
   return names;
 }
 

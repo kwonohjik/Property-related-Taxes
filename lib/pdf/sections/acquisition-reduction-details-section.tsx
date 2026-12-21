@@ -3,13 +3,14 @@
  * 화면 결과 카드 묶음(`ReductionDetailCards`)과 같은 순서·같은 정보:
  * 자경농지(§6①) · 민간임대사업자(§31①②·§31의3①②) · 토지수용 대체취득(§73) · 주거환경개선·재개발(§74④⑤) ·
  * 농업용 시설(§6②) · 귀농인(§6④) · 서민주택(§33②) · 천재지변 피해(§92) · 국가유공자 대부금(§29①) ·
- * 인구감소지역 주택(§75의5④) · 지방 미분양 아파트(§33의3④) · 농어촌 주택개량(§16) · 빈집 정비(§75의6).
+ * 인구감소지역 주택(§75의5④) · 지방 미분양 아파트(§33의3④) · 농어촌 주택개량(§16) · 빈집 정비(§75의6) · 지식산업센터(§58의2) · 창업중소기업(§58의3) · 공장 지방 이전(§80).
  * 산식·사유·확인 필요 문장은 엔진이 만든 문장을 그대로 싣는다.
  * 순차 적용(§180 단서)의 「다른 감면 1건」(`stackedReduction`)은 1차 감면 섹션(`reductionType`)에만 싣는다.
  */
 import { Text, View } from "@react-pdf/renderer";
 import { type R, C, s, fmt, fmtRate, fmtRatePrecise, num, str, bool, isRecord } from "../ResultPdfPrimitives";
 import { AcquisitionUrbanRedevPdf } from "./acquisition-urban-redev-section";
+import { AcquisitionBusinessReductionPdf } from "./acquisition-business-reduction-section";
 import { selfCultivationShareText } from "@/lib/tax-engine/acquisition-self-cultivation-reduction";
 import { ACQUISITION_REPLACEMENT } from "@/lib/tax-engine/legal-codes";
 import { notAppliedHeading } from "@/lib/tax-engine/acquisition-reduction-unselected";
@@ -267,6 +268,7 @@ export function AcquisitionReductionDetailsPdf({ r }: { r: R }) {
       {isRecord(r.unsoldAptDetail) && <RegionalHousingPdf title="지방 미분양 아파트 감면 (지특법 §33의3④)" d={r.unsoldAptDetail} />}
       {isRecord(r.ruralHousingDetail) && <RegionalHousingPdf title="농어촌 주택개량 감면 (지특법 §16)" d={r.ruralHousingDetail} />}
       {isRecord(r.vacantHouseDetail) && <RegionalHousingPdf title="빈집 정비 감면 (지특법 §75의6)" d={r.vacantHouseDetail} />}
+      <AcquisitionBusinessReductionPdf r={r} />
     </>
   );
 }

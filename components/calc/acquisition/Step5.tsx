@@ -17,6 +17,9 @@ import { popDeclineFlags } from "@/lib/calc/acquisition-local-reduction-fields";
 import { ruralHousingFlags } from "@/lib/calc/acquisition-local-reduction-fields";
 import { unsoldAptFlags } from "@/lib/calc/acquisition-local-reduction-fields";
 import { vacantHouseFlags } from "@/lib/calc/acquisition-local-reduction-fields";
+import { knowledgeCenterFlags } from "@/lib/calc/acquisition-business-reduction-fields";
+import { startupFlags } from "@/lib/calc/acquisition-business-reduction-fields";
+import { factoryRelocFlags } from "@/lib/calc/acquisition-business-reduction-fields";
 import { Step5BirthJeonse } from "./Step5BirthJeonse";
 import { Step5Farm } from "./Step5Farm";
 import { Step5Seomin } from "./Step5Seomin";
@@ -26,6 +29,9 @@ import { Step5PopDecline } from "./Step5PopDecline";
 import { Step5UnsoldApt } from "./Step5UnsoldApt";
 import { Step5RuralHousing } from "./Step5RuralHousing";
 import { Step5VacantHouse } from "./Step5VacantHouse";
+import { Step5KnowledgeCenter } from "./Step5KnowledgeCenter";
+import { Step5Startup } from "./Step5Startup";
+import { Step5FactoryRelocation } from "./Step5FactoryRelocation";
 import { Step5RentalBusiness } from "./Step5RentalBusiness";
 import { Step5Replacement } from "./Step5Replacement";
 import { Step5UrbanRedevelopment } from "./Step5UrbanRedevelopment";
@@ -58,6 +64,7 @@ interface Step5Props {
  * - 서민주택 §33② 면제 (Step5Seomin)
  * - 천재지변 피해 §92 (Step5Calamity) · 국가유공자 대부금 §29① (Step5VeteranLoan)
  * - 인구감소지역 주택 §75의5 · 지방 미분양 아파트 §33의3 · 농어촌 주택개량 §16 · 빈집 정비 §75의6 (Step5PopDecline·UnsoldApt·RuralHousing·VacantHouse)
+ * - 지식산업센터 §58의2 · 창업중소기업 §58의3 · 공장 지방 이전 §80 (Step5KnowledgeCenter·Startup·FactoryRelocation)
  * - 농특세 읍·면 지역 분기 (violet)
  * - 공유지분 취득 정보
  * tone: violet (감면·자격 정보)
@@ -85,6 +92,9 @@ export function Step5({
   const unsoldApt = useMemo(() => unsoldAptFlags(form), [form]);
   const ruralHousing = useMemo(() => ruralHousingFlags(form), [form]);
   const vacantHouse = useMemo(() => vacantHouseFlags(form), [form]);
+  const knowledgeCenter = useMemo(() => knowledgeCenterFlags(form), [form]);
+  const startup = useMemo(() => startupFlags(form), [form]);
+  const factoryReloc = useMemo(() => factoryRelocFlags(form), [form]);
   return (
     <div className="space-y-4">
       {/* 생애최초 주택 감면 */}
@@ -225,6 +235,15 @@ export function Step5({
 
       {/* 빈집 정비(§75의6) — 개인·법인, 주택·건물, 신축 */}
       {vacantHouse.visible && <Step5VacantHouse form={form} set={set} />}
+
+      {/* 지식산업센터(§58의2) — 개인·법인, 건축물 신축·증축·매매 / 토지 매매 */}
+      {knowledgeCenter.visible && <Step5KnowledgeCenter form={form} set={set} />}
+
+      {/* 창업중소기업(§58의3) — 개인·법인, 건축물·토지, 유상·원시 취득 */}
+      {startup.visible && <Step5Startup form={form} set={set} />}
+
+      {/* 공장 지방 이전(§80) — 개인·법인, 건축물·토지, 유상·원시 취득 */}
+      {factoryReloc.visible && <Step5FactoryRelocation form={form} set={set} />}
 
       {/* 농특세 읍·면 지역 분기 */}
       {isHousing && (

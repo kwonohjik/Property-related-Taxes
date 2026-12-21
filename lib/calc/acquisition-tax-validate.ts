@@ -19,6 +19,7 @@ import { calamityFlags } from "@/lib/calc/acquisition-veteran-calamity-fields";
 import { veteranLoanFlags } from "@/lib/calc/acquisition-veteran-calamity-fields";
 import { BEREAVED_RELATIONS } from "@/lib/calc/acquisition-veteran-calamity-fields";
 import { validateLocalReductions } from "@/lib/calc/acquisition-tax-validate-local-reduction";
+import { validateBusinessReductions } from "@/lib/calc/acquisition-tax-validate-business-reduction";
 import { SELF_CULTIVATION_LAND_KIND_LABEL } from "@/lib/tax-engine/acquisition-self-cultivation-reduction";
 import {
   TEMPORARY_TWO_HOUSE_REGION_MESSAGE,
@@ -123,6 +124,12 @@ export function validateAcquisitionCrossFields(
   // ── step 5 (감면) — 인구감소지역 주택(§75의5)·지방 미분양 아파트(§33의3④)·농어촌 주택개량(§16)·빈집 정비(§75의6): 엔진이 「…입력 필요」로 불성립 처리하는 미입력을 명시 차단 ──
   if (step === 5) {
     const msg = validateLocalReductions(form);
+    if (msg) return msg;
+  }
+
+  // ── step 5 (감면) — 지식산업센터(§58의2)·창업중소기업(§58의3)·공장 지방 이전(§80): 엔진이 「…입력 필요」로 불성립 처리하는 미입력을 명시 차단 ──
+  if (step === 5) {
+    const msg = validateBusinessReductions(form);
     if (msg) return msg;
   }
 
