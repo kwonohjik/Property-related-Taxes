@@ -1,6 +1,7 @@
 /**
- * pre-push 범위 판정(`scripts/select-test-scope.sh`) 안전망 — 취득세 경로만 바뀌면 `npm run test:acquisition`만 돈다.
- * 그 경로에 (소스 import를 거쳐서라도) 기대는 테스트가 `test:acquisition` 필터에 걸리지 않으면 push 때 조용히 빠진다.
+ * `npm run test:acquisition`(취득세 작업 중 세목 단위 회귀) 안전망 — 취득세 경로에 (소스 import를 거쳐서라도) 기대는 테스트가
+ * `test:acquisition` 필터에 걸리지 않으면 그 실행에서 조용히 빠진다.
+ * (2026-12-21까지는 pre-push도 이 스크립트를 돌렸다. 지금 pre-push는 import 그래프로 고른다 — scripts/test-graph-closure.mjs)
  *
  * `vitest run <필터…>`는 파일 경로에 필터 문자열이 들어간 테스트만 돈다 — 파일명에 「acquisition」이 없는 취득세 테스트
  * (간주취득 §15②·지목변경·이력 복원 등)가 빠져 있었다(2026-12-21 실측 8건). 이 테스트는 import 그래프로 그런 테스트를 찾는다.
@@ -13,7 +14,7 @@ const ROOT = join(__dirname, "..", "..");
 const ROOTS = ["app", "components", "lib", "__tests__", "e2e/_helpers"];
 const EXT = [".ts", ".tsx"];
 
-/** select-test-scope.sh가 test:acquisition으로 보내는 소스 경로 (테스트 경로 제외) — 스크립트와 같은 패턴 */
+/** 취득세 전용 소스 경로 (테스트 경로 제외) — 종전 select-test-scope.sh가 test:acquisition으로 보내던 패턴 */
 const DOMAIN = /^(components\/calc\/acquisition\/|app\/calc\/acquisition-tax\/|app\/api\/calc\/acquisition\/|lib\/calc\/acquisition-)/;
 
 function walk(dir: string, out: string[]) {

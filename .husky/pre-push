@@ -20,12 +20,23 @@ npm run typecheck || exit 1
 npm run lint || exit 1
 
 # 테스트 범위 — 변경 경로 기반 선택 실행 (scripts/select-test-scope.sh).
-# lib/tax-engine/** · lib/api/** · lib/stores/** · types · 설정 등 공유 경로가 하나라도 걸리면 전체.
+# graph: 바뀐 TS 파일을 (간접으로라도) import하는 테스트 + 소스를 글자로 읽는 테스트만 (scripts/test-graph-closure.mjs).
+# lib/tax-engine/** · TS가 아닌 파일 · 설정 · scripts가 하나라도 걸리면 전체.
 # 판정 불가·변경 없음도 전체(안전측). FULL_TEST=1 로 강제 전체 실행.
 if [ "${FULL_TEST:-0}" = "1" ]; then
   SCOPE="test"
 else
   SCOPE="$(scripts/select-test-scope.sh)"
+fi
+
+if [ "$SCOPE" = "graph" ]; then
+  LIST="$(mktemp)"
+  if ! scripts/select-test-scope.sh --changed-files | node scripts/test-graph-closure.mjs > "$LIST"; then
+    echo "  · 그래프 범위 계산 실패 → 전체"
+    SCOPE="test"
+  elif [ ! -s "$LIST" ] || [ "$(head -n 1 "$LIST")" = "FULL" ]; then
+    SCOPE="test"
+  fi
 fi
 
 case "$SCOPE" in
@@ -36,8 +47,11 @@ case "$SCOPE" in
     echo "  · 전체 테스트 (공유 경로 변경 또는 판정 불가)"
     npm run test || exit 1
     ;;
-  *)
-    echo "  · 부분 테스트: npm run $SCOPE   [전체 강제: FULL_TEST=1 git push]"
-    npm run "$SCOPE" || exit 1
+  graph)
+    echo "  · 부분 테스트: 변경에 기대는 테스트 $(wc -l < "$LIST" | tr -d ' ')개   [전체 강제: FULL_TEST=1 git push]"
+    # vitest 필터는 경로 부분 문자열이다 — `a.test.ts`는 `a.test.tsx`도 고른다(더 도는 쪽이라 안전).
+    # shellcheck disable=SC2046
+    npx vitest run $(cat "$LIST") || { rm -f "$LIST"; exit 1; }
+    rm -f "$LIST"
     ;;
 esac
