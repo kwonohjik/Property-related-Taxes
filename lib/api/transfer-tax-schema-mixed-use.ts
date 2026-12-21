@@ -348,7 +348,7 @@ export function refineCompanionMixedUseNoCarryover(
  * 부담부증여는 최상위 `burdenedGift`라 이 서브객체에서 보이지 않는다 — 엔진 가드가 막는다.
  */
 function refineMixedSaleSplit(
-  v: MixedUseSaleSplitFields & { partialUsageChange?: unknown; usePreHousingDisclosure?: boolean; transferCause?: string },
+  v: MixedUseSaleSplitFields & { partialUsageChange?: unknown; transferCause?: string },
   ctx: z.RefinementCtx,
 ): void {
   const declaredOne = (v.landTransferPrice !== undefined) !== (v.buildingTransferPrice !== undefined);

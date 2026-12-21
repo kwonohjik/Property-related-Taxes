@@ -282,6 +282,28 @@ describe("겸용 PHD — 그 밖의 조합", () => {
     expect(r.commercialPart.buildingAcqPrice).toBe(163_086_253 - 20_000_000);
   });
 
+  it("[C11] 공유지분 1/2 — 지분 몫 구분 가액 · §100③은 계약서(100%) 금액 · 개산공제는 지분 반영 base", async () => {
+    const r = await ok({
+      ...body({
+        landTransferPrice: 850_000_000,
+        buildingTransferPrice: 300_000_000,
+        contractLandTransferPrice: 1_700_000_000,
+        contractBuildingTransferPrice: 600_000_000,
+      }),
+      transferPrice: 1_150_000_000,
+      ownershipRatio: 0.5,
+      totalPropertyTransferPrice: 2_300_000_000,
+    });
+    expect(r.saleSplit.deemedUnclear.contract.declared).toEqual({ land: 1_700_000_000, building: 600_000_000 });
+    // 2차는 물건 전체 기준시가 비율: 850,000,000 × 664,629,410 ÷ 1,150,099,010 · 300,000,000 × 207,370,590 ÷ 350,882,010
+    expect(r.saleSplit.parts).toEqual({
+      housingLand: 491_205_534, housingBuilding: 177_299_420, commercialLand: 358_794_466, commercialBuilding: 122_700_580,
+    });
+    expect([r.housingPart.landAcqPrice, r.housingPart.buildingAcqPrice]).toEqual([251_065_645, 173_409_461]);
+    // 339,706,295 × 1/2 = 169,853,147 → × 3% · 202,820,869 × 1/2 = 101,410,434 → × 3%
+    expect([r.housingPart.landAppraisalDed, r.housingPart.buildingAppraisalDed]).toEqual([5_095_594, 3_042_313]);
+  });
+
   it("[C9] 보유 중 일부 용도변경과 함께면 여전히 막는다", async () => {
     const { status, json } = await post(body({
       ...DECLARED,
