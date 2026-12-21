@@ -532,4 +532,4 @@ export interface AppraisalFeeResult {
 }
 
 // 증여세 계산 입력·결과 — inheritance-gift-gift-tax.types.ts (barrel re-export · 800줄 정책)
-export type { GiftTaxInput, GiftTaxResult } from "./inheritance-gift-gift-tax.types";
+export type { GiftTaxInput, GiftTaxResult, GiftSpecialRatePortion } from "./inheritance-gift-gift-tax.types";

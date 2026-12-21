@@ -16,6 +16,10 @@ import type { AppraisalFeeResult } from "./types/inheritance-gift.types";
 import { capGiftDisasterLossToBalance } from "./deductions/gift-disaster-loss-deduction";
 import type { PriorGift } from "./types/inheritance-prior-gift.types";
 import { familyBusinessEraAt } from "./special-treatment-eras";
+import { familyBusinessCrossEra } from "./gift-family-business-cross-era-tax";
+import { familyBusinessCrossEraTax } from "./gift-family-business-cross-era-tax";
+import { portionRatesText } from "./gift-family-business-cross-era-tax";
+import type { FamilyBusinessRatePortion } from "./gift-family-business-cross-era-tax";
 import { familyBusinessLimit } from "./special-treatment-eras";
 import { startupFundEraAt } from "./special-treatment-eras";
 import { startupFundLimit } from "./special-treatment-eras";
@@ -31,6 +35,33 @@ import type { SpecialExclusionPrior } from "./gift-special-exclusion-gate";
 /** 억원 단위 표시 (한도·공제·문턱은 모두 억원 단위 정수) */
 const eok = (amount: number): string => `${amount / 100_000_000}억`;
 const pct = (rate: number): string => `${rate * 100}%`;
+
+/** 세율 구간이 다른 회차 몫 한 줄 — 종전 회차는 그 증여일 구간 세율(개정 부칙 경과조치) */
+function crossEraPortionStep(x: FamilyBusinessRatePortion, giftDate: string): CalculationStep {
+  const who = x.isCurrent ? `이번 증여분(${x.giftDate})` : `종전 특례분(${x.giftDate})`;
+  const rates = portionRatesText(x, (n) => n.toLocaleString("ko-KR"));
+  const band = x.threshold === undefined ? "단일세율" : `과세표준 ${eok(x.threshold)} 초과분 ${pct(x.highRate as number)}`;
+  // 경과조치 부칙은 2023·2024 개정에만 있다. 이번 증여일 시행본이 직접 종전 규정으로 보내는 부칙을 인용한다 —
+  //   이번 2024~: 2024.1.1. 전 회차는 §38①(2015~2022 회차는 거기서 다시 §35① — 회신 관련법령이 둘 다 든다),
+  //   이번 2023: 2015~2022 회차는 §35①. 2015 개정(문턱 30억 신설) 전 회차(단일 10%)는 그 증여일 시행본 본문(§30의6①)
+  const viaRule = !x.isCurrent && x.giftDate >= "2015-01-01";
+  const lawRef =
+    viaRule && x.giftDate < "2024-01-01" && giftDate >= "2024-01-01"
+      ? TAX_CREDIT.FAMILY_BUSINESS_RATE_TRANSITION_2024_ADDENDA
+      : viaRule && x.giftDate < "2023-01-01" && giftDate >= "2023-01-01"
+        ? TAX_CREDIT.FAMILY_BUSINESS_TRANSITION_2023_ADDENDA
+        : TAX_CREDIT.FAMILY_BUSINESS;
+  const chained =
+    lawRef === TAX_CREDIT.FAMILY_BUSINESS_RATE_TRANSITION_2024_ADDENDA && x.giftDate < "2023-01-01"
+      ? ` → ${TAX_CREDIT.FAMILY_BUSINESS_TRANSITION_2023_ADDENDA}`
+      : "";
+  return {
+    label: `가업승계 특례 산출세액 — ${who} 과세표준 몫 (${rates})`,
+    amount: x.tax,
+    lawRef,
+    note: `${x.giftDate} 증여일 시행본 세율(${band}${chained ? ` — ${lawRef}${chained}` : ""}) · 10% 문턱은 합산 과세표준 전체에 하나 — 앞 회차가 10%로 쓴 몫을 뺀다 (사전-2024-법규재산-0526)`,
+  };
+}
 
 // ============================================================
 // 특례 스트림 계산 결과
@@ -49,6 +80,11 @@ export interface SpecialStreamResult {
   disasterLoss?: number;
   /** 특례 산출세액(합산 기준) */
   grossSpecialTax: number;
+  /**
+   * 가업승계 — 세율 구간이 다른 종전 특례분을 합산해 회차마다 그 증여일 구간 세율을 쓴 회차 몫(gift-family-business-cross-era-tax.ts,
+   * 증여일 순·마지막이 이번 증여분). 몫 세액 합계 = grossSpecialTax. 아니면 undefined
+   */
+  ratePortions?: FamilyBusinessRatePortion[];
   /** 기납부 특례세액 합산 (Σ priorSpecialTaxPaid) */
   priorSpecialTaxPaid: number;
   /** 최종 특례 스트림 세액 = max(0, grossSpecialTax - priorSpecialTaxPaid) */
@@ -395,9 +431,16 @@ export function calcFamilyBusinessStream(
   );
 
   // 문턱 이하 10% / 초과분 20% (2015.1.1. 이후 — 문턱 30억 → 2023 60억 → 2024 120억). 2014년까지는 단일 10%.
+  // 세율 구간이 다른 종전 특례분이 섞이면 회차마다 그 증여일 구간 세율 — 부칙 §35①·§38①, 사전-2024-법규재산-0526 질의1
   let grossSpecialTax: number;
   const threshold = era.highRateThreshold;
-  if (threshold === undefined || era.highRate === undefined || taxBase <= threshold) {
+  let ratePortions: FamilyBusinessRatePortion[] | undefined;
+  if (familyBusinessCrossEra(specialPriors, giftDate)) {
+    const cross = familyBusinessCrossEraTax(specialPriors, giftDate, taxBase);
+    grossSpecialTax = cross.tax;
+    ratePortions = cross.portions;
+    for (const x of cross.portions) breakdown.push(crossEraPortionStep(x, giftDate));
+  } else if (threshold === undefined || era.highRate === undefined || taxBase <= threshold) {
     grossSpecialTax = applyRate(taxBase, era.lowRate);
     breakdown.push({
       label: `가업승계 특례 산출세액 (과세표준 ${taxBase.toLocaleString("ko-KR")} × ${pct(era.lowRate)})`,
@@ -450,6 +493,7 @@ export function calcFamilyBusinessStream(
     ...feeEcho(options.appraisalFee),
     ...lossEcho(disasterLoss),
     grossSpecialTax,
+    ...(ratePortions ? { ratePortions } : {}),
     priorSpecialTaxPaid,
     finalTax,
     isEligible: true,

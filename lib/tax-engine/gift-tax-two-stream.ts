@@ -705,6 +705,8 @@ export function calcGiftTaxTwoStream(
     // 결과 ⑦ 특례 세액 산식 줄 — 한도 안 과세가액·종전 특례 기납부세액(엔진 산식 그대로 echo)
     specialStreamEligibleValue: specialStream.eligibleValue,
     specialStreamPriorTaxPaid: specialStream.priorSpecialTaxPaid || undefined,
+    // 가업승계 연도 걸친 합산 — 회차별 세율 몫(결과 ⑦ 회차별 산식 줄)
+    specialStreamRatePortions: specialStream.ratePortions,
     specialStreamAppraisalFee: specialStream.appraisalFee,
     // 특례분 §54 재해손실공제 — 별지 제10호의2서식 ㉓
     specialStreamDisasterLoss: specialStream.disasterLoss,
