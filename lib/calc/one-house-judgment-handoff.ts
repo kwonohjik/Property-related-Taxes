@@ -43,6 +43,8 @@ import { oneHouseJudgmentExtraDefaults } from "@/lib/stores/one-house-extra-fiel
 import type { OneHouseJudgmentExtraFields } from "@/lib/stores/one-house-extra-fields.types";
 import { readJudgmentInputHash } from "./one-house-judgment-provenance";
 import { giftHandoffAsset } from "./gift-household-handoff";
+import { preDeemedResidenceStart } from "@/lib/stores/calc-wizard-asset-residence";
+import { PRE_DEEMED_RESIDENCE_DATE } from "@/lib/stores/calc-wizard-asset-residence";
 
 const TRANSFER_ROUTE = "/calc/transfer-tax";
 
@@ -138,7 +140,7 @@ export function toTransferFormPatch(
      */
     // D-63 — 입주권 양도면 ②가 숨긴 주택 전용 사실(증여·상속 원인과 그 칸 · 용도변경)을 넘기지 않는다(계산기 원인 라디오의 잘못된 기본 선택).
     assets: withMirroredSalePrice(form).map((a, i) =>
-      i === 0 ? giftHandoffAsset(judgmentSaleIsHousing(form) ? a : housingOnlyFactsCleared(a), form.transferDate) : a,
+      i === 0 ? giftHandoffAsset(judgmentSaleIsHousing(form) ? preDeemedHandoffAsset(a) : housingOnlyFactsCleared(a), form.transferDate) : a,
     ),
     importedOneHouseFacts: pickOneHouseExtraFacts(form),
     /**
@@ -172,6 +174,17 @@ export function toTransferFormPatch(
      */
     assetSplitMode: undefined,
   };
+}
+
+/**
+ * 의제취득일(1985.1.1.) 전 매수 주택 — 판정 메뉴 취득일 칸은 실제 날짜 그대로다(클램프 없음). 계산기는 칸을 1985-01-01로 두고
+ * 실제 날짜를 `preDeemedOriginalAcquisitionDate`에 보존하는 표현을 쓴다(`CompanionAcqDateSection` blur 클램프 — 넘겨받은 값에는 돌지 않는다).
+ * 넘기는 자리에서 계산기 표현으로 바꾼다 — 그래야 계산기의 「의제취득일 전 매수」 카드(영 §176조의2④)·거주 자르기·⑧이 직접 입력과 같아진다
+ * (계획서 `pre-deemed-judgment-menu.plan.md` 안 A). 술어는 계산기와 같은 leaf(`preDeemedResidenceStart`의 판정 메뉴 모양).
+ */
+function preDeemedHandoffAsset(a: TransferFormData["assets"][number]): TransferFormData["assets"][number] {
+  if (a.acquisitionDate === PRE_DEEMED_RESIDENCE_DATE || !preDeemedResidenceStart(a)) return a;
+  return { ...a, acquisitionDate: PRE_DEEMED_RESIDENCE_DATE, preDeemedOriginalAcquisitionDate: a.acquisitionDate };
 }
 
 /**

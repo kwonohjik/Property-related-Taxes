@@ -28,6 +28,7 @@ import { RIGHT_TO_MOVE_IN_SCOPE_HINT } from "@/lib/calc/right-to-move-in-scope-h
 import { UNREGISTERED_EXCLUSION_HINT } from "@/lib/calc/unregistered-exclusion-hint";
 import { useMemo } from "react";
 import { SectionHeader } from "@/components/calc/shared/SectionHeader";
+import { preDeemedResidenceStart } from "@/lib/stores/calc-wizard-asset-residence";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
@@ -347,7 +348,16 @@ export function Step3({ form, onChange, menu = "one_house" }: Props) {
             hint={
               isRightSale
                 ? undefined
-                : REDEV_HOUSE_ACQ_DATE_HINT
+                : (
+                  <>
+                    {REDEV_HOUSE_ACQ_DATE_HINT}
+                    {primary && preDeemedResidenceStart(primary) && (
+                      <span data-testid="one-house-acq-deemed-hint" className="mt-1 block">
+                        1984.12.31. 이전에 산 주택은 1985.1.1.에 취득한 것으로 봅니다(소득세법 부칙 제8조 · 법률 제4803호) — 보유·거주기간은 그날부터 셉니다. 취득일과 입주일은 실제 날짜 그대로 입력하세요.
+                      </span>
+                    )}
+                  </>
+                )
             }
           >
             <DateInput
@@ -530,6 +540,7 @@ export function Step3({ form, onChange, menu = "one_house" }: Props) {
         residencePeriods={primary.residencePeriods}
         residencePeriodMonthsAsset={primary.residencePeriodMonthsAsset}
         transferDate={form.transferDate}
+        deemedStartDate={preDeemedResidenceStart(primary)}
         onChange={patchAsset}
       />
       )}

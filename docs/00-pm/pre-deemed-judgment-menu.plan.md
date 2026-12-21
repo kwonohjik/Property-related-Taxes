@@ -1,8 +1,8 @@
-# 판정 메뉴 — 의제취득일(1985.1.1.) 전 취득 주택의 취득일·거주기간 정규화 (계획서 v1.0)
+# 판정 메뉴 — 의제취득일(1985.1.1.) 전 취득 주택의 취득일·거주기간 정규화 (계획서 v1.1)
 
 - 작성: 2026-12-22 · 기준 master `5c28ac131` + 브랜치 `docs/pre-deemed-residence-start`(계산기 안 B — PR 대기)
 - 선행: `docs/00-pm/pre-deemed-residence-start.plan.md` Q-2 — 「판정 메뉴는 별건」으로 남긴 것을 연다.
-- 상태: **결정 대기 — Q-1·Q-2**(§5)
+- 상태: **Q-1 = 안 A 사용자 결정(2026-12-22) · 구현 완료 §9** · Q-2(상속·증여)는 별건 유지
 
 ## 1. 현상 (throwaway probe 실측 — 2026-12-22)
 
@@ -93,3 +93,20 @@
 - 위치: `__tests__/calc/pre-deemed-judgment-menu.test.ts`(신규).
 - E2E: 판정 메뉴 입력 → 「계산기로 넘기기」 → 계산기 「의제취득일 전 매수」 카드 보임 · 요청 `residencePeriodMonths` 493.
 - 뮤테이션: 술어 두 번째 모양 제거 → 셀 1 실패 · 넘기기 정규화 제거 → 셀 4 실패.
+
+## 9. 구현 결과 (안 A · 2026-12-22)
+
+| 층 | 위치 | 변경 |
+|---|---|---|
+| 술어 | `lib/stores/calc-wizard-asset-residence.ts` `preDeemedResidenceStart` | 두 번째 모양 — 칸 < 1985-01-01 · 원인 매매/미지정. 인자에 `acquisitionCause` 추가. `clampResidenceToHousingPeriod` 인자 타입에도 같은 키 |
+| 판정 ④ | 무변경 | `judgmentResidence` → 같은 클램프 leaf라 493 |
+| 넘기기 | `lib/calc/one-house-judgment-handoff.ts` `preDeemedHandoffAsset` | 주택 양도 · 술어 두 번째 모양이면 `acquisitionDate` 1985-01-01 + `preDeemedOriginalAcquisitionDate` 원값 |
+| 판정 화면 | `app/calc/one-house-exemption/steps/Step3.tsx` | 취득일 칸 hint 한 줄(`one-house-acq-deemed-hint`) · `ResidencePeriodSection deemedStartDate`(안내·합계 493) |
+| 계산기 | 무변경 | 칸이 실제 날짜인 옛 저장값도 술어 두 번째 모양으로 잘린다(셀 6) |
+
+**검증**
+- 단위 `__tests__/calc/pre-deemed-judgment-menu.test.ts` 10건(술어 3 · 판정 ④⑧ 3 · 넘기기 3 · 계산기 옛 저장값 1). 셀 3 기대값은 손계산(127)이 틀려 leaf 계산(126)으로 바꿨다.
+- 뮤테이션 2/2 KILLED(술어 두 번째 모양 제거 → 5건 실패 · 넘기기 정규화 제거 → 셀 4 실패).
+- 회귀 `__tests__/calc` `__tests__/lib` `__tests__/api` `__tests__/tax-engine/transfer` 2,907 파일 통과.
+- E2E `e2e/pre-deemed-judgment-menu.spec.ts`: 판정 화면 입력 → 안내 · 합계 41년 1개월(493) · 판정 요청 493 → 넘기기 → 계산기 취득일 칸 1985 · 「의제취득일 전 매수」 카드 · 실제 취득일 1983. 넘기기 원복 뮤테이션에서 실패 확인.
+- V-1·V-2·V-4는 이번에 실측하지 않았다(값을 맞췄으므로 두 경로 차이 자체가 사라졌다 — V-2는 넘기기 후 칸이 1985라 연도 기본값도 계산기 직접 입력과 같다고 보이나 **확인 필요**로 남긴다).
