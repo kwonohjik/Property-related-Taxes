@@ -632,8 +632,11 @@ export function resolveEffectivePriorAggregation(
     : resolved;
 }
 
-/** ①② 사망 안분·R-6 drop-out 보정(⑭·⑤_prior) — `resolveEffectivePriorAggregation`의 본체 */
-function resolveMarginalPriorAggregation(
+/**
+ * ①② 사망 안분·R-6 drop-out 보정(⑭·⑤_prior) — `resolveEffectivePriorAggregation`의 본체.
+ * ③ §58① 단서(만료) 대체 전 값이라 조특법 §71 ㉠(가산재산 산출세액 — 공제가 아님)도 이 값을 쓴다(gift-tax.ts STEP 7.5).
+ */
+export function resolveMarginalPriorAggregation(
   priorAggregation: PriorAggregationResult,
   taxBase: number,
   netCurrentValue: number,

@@ -52,6 +52,7 @@ import {
   aggregatePriorGiftsForGift,
   getDonorGroup,
   resolveEffectivePriorAggregation,
+  resolveMarginalPriorAggregation,
 } from "./gift-prior-aggregation";
 import { giftPriorTaxCreditLimit } from "./inheritance-gift-credit-value-ratio";
 import { calcGiftTaxCredits } from "./inheritance-gift-tax-credit";
@@ -392,9 +393,15 @@ export function calcGiftTax(
 
   // ─────────────────────────────────────────────
   // STEP 7.5: 조특법 §71 영농자녀 농지 증여세 감면 (gift-farmland-reduction-71)
-  //   감면농지(isFarmlandGiftReduction) 있을 때만. ㉣ 분모는 priorAggregation.totalComputedTax(full).
-  //   §58·§69·finalTax 연계: G-5(§69 base 차감) + G-6(finalTax 차감).
+  //   감면농지(isFarmlandGiftReduction) 있을 때만. ㉠ = 가산재산 산출세액(drop-out·사망 보정 뒤, §58① 단서 대체 전 ·
+  //   §58 한도 min 전 — full). §58·§69·finalTax 연계: G-5(§69 base 차감) + G-6(finalTax 차감).
   // ─────────────────────────────────────────────
+  const priorAddedComputedTax = resolveMarginalPriorAggregation(
+    priorAggregation,
+    taxBase,
+    netCurrentGiftValue,
+    disasterLossApplied,
+  ).totalComputedTax;
   // R-7: 손자(세대생략) 영농자녀 — §71 한도 base = 산출세액 + 세대생략가산액 (재산세과-2292 제3안).
   //   부→자(세대생략 아님, surchargeResult.detail===null)는 ⑦ 그대로 (현행 불변).
   const isGenerationSkipFarmland = surchargeResult.detail !== null;
@@ -405,11 +412,13 @@ export function calcGiftTax(
     input.giftDate,
     isGenerationSkipFarmland ? totalComputedTaxWithSurcharge : computedTax, // ㉡: 손자면 ⑬(⑦+세대생략 할증)
     isGenerationSkipFarmland
-      ? priorAggregation.totalComputedTax + priorAggregation.totalAdditionalSurcharge
-      : priorAggregation.totalComputedTax, // ㉠: 손자면 직전 ⑬(직전 ⑦+직전 할증).
+      ? priorAddedComputedTax + priorAggregation.totalAdditionalSurcharge
+      : priorAddedComputedTax, // ㉠: 손자면 가산재산 ⑦(보정 뒤) + Σ 직전 할증(이 할증 항은 보정 안 받음 — 별건 확인 필요).
       // ㉠은 §58① 단서(만료)로 바꾸지 않는다 — 공제 ⑭가 아니라 이번 증여분 산출세액을 가르는 산출세액이다(재재산-1454: ㉠ = A농지
       //   산출세액, 전액 감면돼 낸 세액 없음). 바꾸면 만료 회차 몫이 감면으로 되살아난다(farmland-71-prior-time-barred.anchor.test.ts).
-      //   drop-out·사망 안분 보정(⑭와 같은 보정) 여부는 별건 — 확인 필요.
+      // 대신 drop-out·사망 안분 보정(⑭와 같은 보정)은 받는다 — ㉡에 없는 회차(합산기간 밖·사망한 증여자 몫)의 세액이 ㉠에 남으면
+      //   ㉡ − ㉠이 금번 농지분보다 작아져 그 몫이 결정세액으로 남는다(재삼46014-1074: 공제 세액은 「합산되는 증여의 가액만을
+      //   대상으로」 · farmland-71-prior-marginal.anchor.test.ts).
       // SCOPE_OUT: 손자+농지 다건 사전증여 시 totalAdditionalSurcharge=Σmatched⑫ over-count
       //   (단일-prior 전제 — gift-farmland-reduction.ts:16). 희소·후속.
   );

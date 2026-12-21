@@ -130,7 +130,7 @@ export function isWithinSec47Window(priorGiftDate: string, ref: Date): boolean;
 - 금번이 2004.1.1. 이후면 1999 전 증여는 **항상** 합산에서 빠진다(5년 전 ≥ 1999.1.1.). 5년 창이 실제로 합산에 남는 것은 2003.12.31.까지의 금번분과 직전회차 창이다.
 - 판결 경로: 매칭 2000·2001·2003 → 직전회차 2003의 5년 창에 1998-12-31 포함, 2004 창에는 없음 → drop-out → ⑭ = 5,392,498,000 − 1,070,414,000 = 4,322,084,000, 분자 = 8,644,168,000, §58② 한도 3,949,764,645가 공제액.
 - 사용자가 1998 회차를 지우면 R-6이 동작하지 않는다 → E-3의 exceeds 차단이 받는다.
-- §57: `totalAdditionalSurcharge`는 매칭 회차 합, 한도 분자는 보정된 `priorAddedTaxBase`(`gift-tax.ts:248-273`). §71 한도는 `priorAggregation.totalComputedTax`(보정 전) — 명의신탁에는 무관, 기존 동작.
+- §57: `totalAdditionalSurcharge`는 매칭 회차 합, 한도 분자는 보정된 `priorAddedTaxBase`(`gift-tax.ts:248-273`). §71 ㉠은 `resolveMarginalPriorAggregation`(drop-out·사망 보정 뒤, 2026-12-22부터 — 그 전엔 보정 전 `priorAggregation.totalComputedTax`) — 명의신탁에는 무관.
 - 적용 범위(Q-2 확정): **전 증여**, **별도 커밋**(1999~2008년 금번 일반증여 결과가 바뀐다). `__tests__/{tax-engine,calc,lib}`에서 `giftDate: "199x"` 리터럴 grep 0건(날짜 생성식까지는 확인 안 함). 1999 전 회차 중 5년이 지난 것의 공제는 §53 후단 한도에도 넣지 않는다(부칙 ④ — 경고 문구에 명시). 상속 §13은 범위 밖.
 
 - 증여세 메뉴 밖 호출처: `lib/tax-engine/burdened-gift-gift-tax.ts:85`(양도세 화면 부담부증여의 증여분)가 `calcGiftTax`에 사전증여를 넘기므로 같은 5년 창이 적용된다(Q-2 범위).

@@ -7,7 +7,7 @@
  *   예규: 재재산-1454(2022.11.22) · 법규재산-2314(2023.9.21)
  *
  * 재차증여 계산 (정상 §47② 합산·§56 누진 파이프라인 내 산출세액 감면):
- *   ㉣ 농지분 산출세액 = 합산 산출세액 − 직전 회차 산출세액 (한도 미적용 — 안분 분모 전용)
+ *   ㉣ 농지분 산출세액 = 합산 산출세액 − 가산 증여재산 산출세액 ㉠ (drop-out·사망 보정 뒤 · 한도 미적용 — 안분 분모 전용)
  *   ㉤ 농지 감면세액   = min(㉣, 5년 한도 잔여)
  *   ㉮ 감면농지가액(감면범위) = 농지가액 × ㉤ / ㉣
  *   ㉯ 감면한도 초과분 농지가액 = 농지가액 − ㉮ (일반 증여재산과 합산과세)
@@ -42,7 +42,7 @@ export interface FarmlandGiftReductionInput {
   farmlandValue: number;
   /** ㉡ 합산 산출세액 (gift-tax.ts computedTax) */
   aggregatedComputedTax: number;
-  /** ㉠ 직전 회차 산출세액 = priorAggregation.totalComputedTax (full, 한도 없음) */
+  /** ㉠ 직전 회차 산출세액 — 가산재산 몫(drop-out·사망 보정 뒤 `resolveMarginalPriorAggregation`, full, 한도 없음) */
   priorComputedTax: number;
   /** 5년 내 기감면받은 증여세액 합계 (PriorGift 5년 필터 Σ farmlandReductionAmount) */
   priorReductionWithin5Years: number;
@@ -74,7 +74,7 @@ export interface FarmlandGiftReductionResult {
   cumulative5yrReduction: number;
   /** ㉡ echo — 엔진이 실제로 쓴 합산 산출세액(손자 영농자녀면 ⑬). 결과 카드가 역산하지 않도록 (RO2612 view-gift-01) */
   aggregatedComputedTax: number;
-  /** ㉠ echo — 엔진이 실제로 쓴 직전 회차 산출세액(손자 영농자녀면 직전 ⑬) */
+  /** ㉠ echo — 엔진이 실제로 쓴 가산 증여재산 산출세액(drop-out·사망 보정 뒤 · 손자 영농자녀면 + Σ 직전 할증) */
   priorComputedTax: number;
   /** ㉣ 안분 분모 echo — 금번 증여재산 평가액 합계(농지 + 비농지). 농지가액보다 크면 안분 */
   currentTotalGiftValue: number;
@@ -206,7 +206,7 @@ export function calcFarmlandGiftReduction(
  * @param priorGifts 사전증여 전체
  * @param giftDate 금번 증여일 (5년 경계 기준)
  * @param aggregatedComputedTax ㉡ 합산 산출세액
- * @param priorComputedTax ㉠ 직전 회차 산출세액 (priorAggregation.totalComputedTax)
+ * @param priorComputedTax ㉠ 직전 회차 산출세액 — 가산재산 몫(drop-out·사망 보정 뒤 · §58① 단서 대체 전)
  */
 export function deriveFarmlandReduction(
   giftItems: EstateItem[],

@@ -4,7 +4,7 @@
  * FarmlandReductionCard — 조특법 §71 영농자녀 농지 증여세 감면 상세 (gift-farmland-reduction-71)
  *
  * 재재산-1454 해설 표 재현:
- *   ㉡ 합산 산출세액 − 직전 회차 산출세액 ㉠ = 농지분 산출세액 ㉣
+ *   ㉡ 합산 산출세액 − 가산 증여재산 산출세액 ㉠ = 농지분 산출세액 ㉣
  *   ㉤ 감면세액 = min(㉣, 5년 한도 잔여) / 누적 1억 한도(조특법 §133 — 증여일 시행본 항, 엔진 echo `limitLawRef`)
  *   ㉮ 감면범위 = 농지가액 × ㉤ / ㉣ / ㉯ 초과분 = 농지가액 − ㉮ (일반 증여세 합산과세)
  *
@@ -44,7 +44,7 @@ export function FarmlandReductionCard({ detail, priorTaxCredit }: Props) {
         영농자녀 농지 증여세 감면 (조특법 §71)
       </h3>
       <p className="text-xs text-emerald-700 dark:text-emerald-400">
-        합산 산출세액에서 직전 회차 농지 산출세액을 뺀 농지분 산출세액을 기준으로, 5년 합계 1억원
+        합산 산출세액에서 가산 증여재산 산출세액을 뺀 농지분 산출세액을 기준으로, 5년 합계 1억원
         한도({limitLawRef}) 내에서 감면합니다. 한도 초과분 농지가액은 일반 증여재산과 합산과세됩니다.
       </p>
 
@@ -60,7 +60,7 @@ export function FarmlandReductionCard({ detail, priorTaxCredit }: Props) {
               <span className="font-mono tabular-nums">{formatKRW(aggregated)}</span>
             </div>
             <div className="flex items-center justify-between px-3 py-2">
-              <span>− 직전 회차 산출세액 ㉠</span>
+              <span>− 가산 증여재산 산출세액 ㉠</span>
               <span className="font-mono tabular-nums">{formatKRW(prior)}</span>
             </div>
           </>
