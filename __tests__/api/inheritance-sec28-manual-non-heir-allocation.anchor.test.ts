@@ -151,7 +151,8 @@ describe("배부표·별지9호 표시 — 합계만 있는 별도 행(사용자
     const bRows = buildSummaryTable(barred, [SPOUSE, CHILD]).rows;
     expect(bRows.find((x) => x.rowId === "row-10c-corpCredit")!.label).toContain("제척기간 만료분은 공제 제외");
     expect(bRows.find((x) => x.rowId === "row-10-manualNonHeir")!.label).toContain("중 제척기간 만료 20,000,000 제외");
-    expect(barred.heirAllocationResult!.manualNonHeirGifts).toMatchObject({ giftTax: 25_000_000, timeBarredTax: 20_000_000, timeBarredTaxBase: 90_000_000, credit: 5_000_000 });
+    expect(barred.heirAllocationResult!.manualNonHeirGifts).toMatchObject({ giftTax: 25_000_000, timeBarredTax: 20_000_000, credit: 5_000_000 });
+    expect(barred.heirAllocationResult!.manualNonHeirGifts).not.toHaveProperty("timeBarredTaxBase");
     // 수동 행이 없으면 별도 행도 없다
     expect(buildSummaryTable(c, [SPOUSE, CHILD, DIL]).rows.some((x) => x.rowId.endsWith("manualNonHeir"))).toBe(false);
   });

@@ -122,7 +122,7 @@ export interface HeirTaxBreakdown {
    */
   nonHeirGiftCreditLimit?: number;
   /**
-   * 2001.1.1. 전 상속개시분 — ⑩b·⑫b 한도 분자로 쓴 가산 증여재산가액(공제 대상 일반 증여, 제척기간 만료·특례 제외).
+   * 2001.1.1. 전 상속개시분 — ⑩b·⑫b 한도 분자로 쓴 가산 증여재산가액(일반 증여 — 특례 제외, 제척기간 만료분 포함).
    * 표시 전용 echo. 그 밖의 시기는 undefined.
    */
   priorGiftCreditValueRatioGiftValue?: number;
@@ -148,11 +148,6 @@ export interface HeirTaxBreakdown {
    * ⑩c·⑫c의 증여세 = ⑩a·⑫a − 이 값(⑫는 다시 특례분을 나눈다).
    */
   priorGiftTimeBarredTax?: number;
-  /**
-   * 같은 제척기간 만료 증여 중 ⑩b·⑫b 한도 분자에서 뺀 과세표준 — 표시 전용 echo.
-   * ⑫b 분자 = 직접배부 − 특례 증여 과세표준 − 이 값, ⑩b 분자 = 직접배부 − 이 값.
-   */
-  priorGiftTimeBarredTaxBase?: number;
   /**
    * 특례 증여세액이 이 상속인의 ⑪ + 할증을 넘어 ⑫c에서 잘라 낸 금액(잘라 낸 뒤 ⑫c 특례분 = priorGiftSpecialCredit).
    * 잘라 낸 금액은 다른 납세의무자에게 납부비율로 배부한다(그쪽 priorGiftOverflowShare). 잘림이 없으면 undefined.
@@ -341,7 +336,6 @@ export interface ManualNonHeirGiftAllocation {
   creditLimit: number;
   /** 공제액 합 = Σ 묶음별 Min(증여세, 한도) — ⑩c · §28① 단서면 0 */
   credit: number;
-  /** §28① 단서 전단 — 증여세 부과제척기간 만료로 공제에서 뺀 증여세·과세표준(giftTax·giftTaxBase에 포함, 있을 때만) */
+  /** §28① 단서 전단 — 증여세 부과제척기간 만료로 공제에서 뺀 증여세(giftTax에 포함, 있을 때만). 한도 분자(⑩b)에는 그 과세표준이 그대로 남는다 */
   timeBarredTax?: number;
-  timeBarredTaxBase?: number;
 }

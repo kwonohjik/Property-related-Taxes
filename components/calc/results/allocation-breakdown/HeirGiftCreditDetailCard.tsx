@@ -9,7 +9,7 @@
  *   + 할증 × 증여재산가액 ÷ 그 상속인 과세가액 상당액(구 §28② 후단 — 엔진 heirValueRatioLimit) + 「분모 구성 확인 필요」 고지.
  *   비율이 1 이상이거나 약분식이 각자가 납부할 상속세액(⑪ + 할증)을 넘으면 그 금액으로 제한한 행을 더 보인다(같은 헬퍼 판정).
  * echo: perHeir[h].priorGiftComputedTax/priorGiftCreditLimit/priorGiftCredit/computedTaxShare/
- *       directTaxBaseShare/priorGiftTaxBase(과세표준 0원)/priorGiftSpecialTaxBase/priorGiftTimeBarredTax/priorGiftTimeBarredTaxBase/taxBaseShare ·
+ *       directTaxBaseShare/priorGiftTaxBase(과세표준 0원)/priorGiftSpecialTaxBase/priorGiftTimeBarredTax/taxBaseShare ·
  *       heirAllocationResult.giftCreditExcludedByThreshold
  */
 
@@ -71,21 +71,16 @@ export function HeirGiftCreditDetailCard({
             const name = labelOf(h.id, heirs);
             // ⓑ 각자가 납부할 상속세액 = ⑪ + 그 상속인 §27 할증(*4) — 할증이 있으면 두 항을 나눠 보인다(엔진 ⑫b와 같음).
             // ⓑ 분자 = 일반 증여 과세표준. 특례 과세표준이 있으면 직접배부에서 뺀 값을 보인다(엔진 ⑫b 분자와 같음).
-            // §28① 단서 전단: 제척기간 만료 증여는 증여세(ⓐ에서 뺌)·한도 분자(직접배부에서 뺌) 모두 공제 밖(엔진 ⑫b·⑫c와 같음)
+            // §28① 단서 전단: 제척기간 만료 증여는 증여세(ⓐ에서 뺌)만 공제 밖 — 한도 분자(가산한 증여재산의 과세표준)에는 남는다(엔진 ⑫b·⑫c와 같음)
             const specialTaxBase = p.priorGiftSpecialTaxBase ?? 0;
             const barredTax = p.priorGiftTimeBarredTax ?? 0;
-            const barredTaxBase = p.priorGiftTimeBarredTaxBase ?? 0;
-            const cuts = [
-              ...(specialTaxBase > 0 ? [`특례 증여 과세표준 ${formatKRW(specialTaxBase)}`] : []),
-              ...(barredTaxBase > 0 ? [`제척기간 만료 증여 과세표준 ${formatKRW(barredTaxBase)}`] : []),
-            ];
             // 과세표준 0원이면 직접배부는 0이고 증여 과세표준은 priorGiftTaxBase echo에 남는다(엔진 ⑫b는 과세표준상당액 0이라 0)
             const zeroBaseGiftTaxBase = p.priorGiftTaxBase;
             const giftBase = zeroBaseGiftTaxBase ?? p.directTaxBaseShare;
             const giftBaseLabel = zeroBaseGiftTaxBase !== undefined ? "증여재산 과세표준" : "직접배부";
             const numerator =
-              cuts.length > 0
-                ? `일반 증여 과세표준 ${formatKRW(giftBase - specialTaxBase - barredTaxBase)} (${giftBaseLabel} ${formatKRW(giftBase)} − ${cuts.join(" − ")})`
+              specialTaxBase > 0
+                ? `일반 증여 과세표준 ${formatKRW(giftBase - specialTaxBase)} (${giftBaseLabel} ${formatKRW(giftBase)} − 특례 증여 과세표준 ${formatKRW(specialTaxBase)})`
                 : `${giftBaseLabel} ${formatKRW(giftBase)}`;
             const aLessBarred = barredTax > 0 ? "ⓐ − 제척기간 만료분과" : "ⓐ와";
             return (

@@ -567,7 +567,7 @@ export const TAX_CREDIT = {
    * ※ §24 제3호 단서(SECTION24_GIFT_DEDUCTION_THRESHOLD, inheritance-deductions.ts)와
    *    동일 임계값(5억)이지만 적용 조문·목적이 다르므로 별개 상수로 관리.
    * ※ 같은 단서 전단(국기법 §26의2④⑤ 기간만료 배제)은 PriorGift.giftTaxTimeBarred 플래그로
-   *   구현(inheritance-gift-tax-credit.ts calcGiftTaxCredit — 제척만료분 공제·한도 분자 제외).
+   *   구현(inheritance-gift-tax-credit.ts calcGiftTaxCredit — 제척만료분은 공제 세액에서만 제외, §28② 한도 분자에는 포함).
    *   영리법인 사전증여 행도 같다(inheritance-corporate-exemption-step.ts — 사용자 결정 2026-12-13, 집행기준 28-0-2 ②).
    */
   GIFT_TAX_CREDIT_EXCLUSION_THRESHOLD: 500_000_000,

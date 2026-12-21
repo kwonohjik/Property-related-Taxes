@@ -69,19 +69,23 @@ describe("제척기간 만료 — 장남 일반 증여 + 며느리 증여", () =
     ]),
   );
 
-  it("⑫ 카드: ⓐ 255,000,000 · 제척만료 −225,000,000 · 분자 = 직접배부 − 제척기간 만료 과세표준 · ⓒ = ⓐ − 제척기간 만료분과 ⓑ", () => {
+  // 2026-12-21: §28② 한도 분자에 만료 증여 과세표준이 남는다 — 분자에서 빼는 줄이 없다.
+  it("⑫ 카드: ⓐ 255,000,000 · 제척만료 −225,000,000 · 분자 = 직접배부 그대로 · ⓒ = ⓐ − 제척기간 만료분과 ⓑ", () => {
     const s = show(HeirGiftCreditDetailCard, { result: r, heirs });
     expect(s).toContain("255,000,000");
     expect(s).toContain("ⓐ 중 증여세 부과제척기간 만료분 — 공제 제외");
     expect(s).toContain("−225,000,000");
-    expect(s).toContain("일반 증여 과세표준 200,000,000 (직접배부 1,150,000,000 − 제척기간 만료 증여 과세표준 950,000,000)");
+    expect(s).toContain("직접배부 1,150,000,000");
+    expect(s).not.toContain("제척기간 만료 증여 과세표준");
     expect(s).toContain("ⓒ 사전증여세액공제 = ⓐ − 제척기간 만료분과 ⓑ 중 작은 금액");
   });
 
-  it("⑩ 카드: 며느리 ⓐ 3,000만 · 제척만료 −3,000만 · 분자 0", () => {
+  it("⑩ 카드: 며느리 ⓐ 3,000만 · 제척만료 −3,000만 · 분자 = 증여재산 과세표준 그대로 · ⓒ 0", () => {
     const s = show(CorporateGiftCreditDetailCard, { result: r, heirs });
     expect(s).toContain("ⓐ 중 증여세 부과제척기간 만료분 — 공제 제외");
-    expect(s).toContain("증여재산 과세표준 0 (290,000,000 − 제척기간 만료 증여 과세표준 290,000,000)");
+    expect(s).toContain("증여재산 과세표준 290,000,000");
+    expect(s).not.toContain("제척기간 만료 증여 과세표준");
+    expect(r.heirAllocationResult!.perHeir.dil.nonHeirGiftCreditLimit).toBeGreaterThan(0);
     expect(r.heirAllocationResult!.perHeir.dil.nonHeirGiftCredit).toBe(0);
   });
 

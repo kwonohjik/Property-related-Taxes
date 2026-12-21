@@ -55,15 +55,20 @@ describe("⑥·⑩ 상세 카드", () => {
     expect(screen.queryByTestId("calc-basis-card-corporate-credit")).toBeNull();
   });
 
-  it("§28① 단서(증여세 부과제척기간 만료) — ⓐ에는 남고 ⓒ 공제·한도 분자에서는 빠진다(과세표준은 그대로 분모에서 뺀다)", () => {
+  // 2026-12-21: §28② 한도 분자는 「가산한 증여재산의 과세표준」 — 만료 증여도 남고 공제할 증여세만 0이다.
+  it("§28① 단서(증여세 부과제척기간 만료) — ⓐ에는 남고 ⓒ 공제에서만 빠진다(한도 분자·분모 차감은 그대로)", () => {
     const r = calcInheritanceTax(input([{ ...manual, giftTaxTimeBarred: true }]));
     const m = r.heirAllocationResult!.manualNonHeirGifts!;
-    expect(m).toMatchObject({ giftTax: 20_000_000, giftTaxBase: 90_000_000, credit: 0, creditLimit: 0 });
+    expect(r.computedTax).toBe(178_500_000);
+    expect(r.taxBase).toBe(795_000_000);
+    // floor(178,500,000 × 90,000,000 / 795,000,000)
+    expect(m).toMatchObject({ giftTax: 20_000_000, giftTaxBase: 90_000_000, credit: 0, creditLimit: 20_207_547 });
     expect(r.heirAllocationResult!.computedTaxShareDenominator).toBe(r.taxBase - 90_000_000);
     render(<AllocationBreakdownSection result={r} heirs={HEIRS} />);
     fireEvent.click(screen.getByTestId("allocation-breakdown-toggle"));
     const block = screen.getByTestId("calc-basis-manual-non-heir").textContent ?? "";
     expect(block).toContain("ⓐ 중 증여세 부과제척기간 만료분 — 공제 제외");
-    expect(block).toContain("공제 대상 과세표준 합계 0)");
+    expect(block).toContain("(증여재산 과세표준 합계 90,000,000)");
+    expect(block).not.toContain("공제 대상 과세표준");
   });
 });

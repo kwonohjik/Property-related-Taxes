@@ -29,30 +29,29 @@ export function isManualNonHeirGift(
   return isManualGeneralPriorGift(g) && !g.isHeir;
 }
 
-/** 비납부 카드와 같은 §28② 본문 공제 — 묶음의 공제 대상 과세표준·증여재산가액·증여세를 받아 한도·공제를 낸다 */
+/** 비납부 카드와 같은 §28② 본문 공제 — 묶음의 가산 과세표준·증여재산가액·공제 대상 증여세를 받아 한도·공제를 낸다 */
 type CreditOf = (giftTaxBase: number, giftValue: number, giftTax: number) => { limit: number; credit: number };
 
 /**
  * 수동 비상속인 행 집계. 없으면 undefined.
- * @param priorGifts 배부 엔진 입력(§13 합산 기간 안) — ⑥·⑩a는 제척기간 만료분도 그대로 센다
- * @param creditableGifts 같은 목록에서 제척기간 만료분을 뺀 것 — ⑩b·⑩c 집계
+ * @param priorGifts 배부 엔진 입력(§13 합산 기간 안) — ⑥·⑩a·⑩b 한도 분자는 제척기간 만료분도 그대로 센다
+ *   (§28② 「가산한 증여재산의 과세표준」). ⑩c의 증여세만 만료분을 뺀다(§28① 단서 전단).
  */
 export function sumManualNonHeirGifts(
   priorGifts: readonly PriorGift[],
-  creditableGifts: readonly PriorGift[],
   creditOf: CreditOf,
 ): ManualNonHeirGiftAllocation | undefined {
   const rows = priorGifts.filter(isManualNonHeirGift);
   if (rows.length === 0) return undefined;
   const groups = new Map<string, { giftTaxBase: number; giftValue: number; giftTax: number }>();
-  creditableGifts.forEach((g, i) => {
+  priorGifts.forEach((g, i) => {
     if (!isManualNonHeirGift(g)) return;
     const key = priorGiftDoneeKey(g) ?? `__row_${i}__`;
     const prev = groups.get(key) ?? { giftTaxBase: 0, giftValue: 0, giftTax: 0 };
     groups.set(key, {
       giftTaxBase: prev.giftTaxBase + (g.giftTaxBase ?? g.giftAmount),
       giftValue: prev.giftValue + g.giftAmount,
-      giftTax: prev.giftTax + g.giftTaxPaid,
+      giftTax: prev.giftTax + (g.giftTaxTimeBarred === true ? 0 : g.giftTaxPaid),
     });
   });
   let creditLimit = 0;
@@ -62,9 +61,7 @@ export function sumManualNonHeirGifts(
     creditLimit += c.limit;
     credit += c.credit;
   }
-  const barred = rows.filter((g) => g.giftTaxTimeBarred === true);
-  const timeBarredTax = barred.reduce((s, g) => s + g.giftTaxPaid, 0);
-  const timeBarredTaxBase = barred.reduce((s, g) => s + (g.giftTaxBase ?? g.giftAmount), 0);
+  const timeBarredTax = rows.filter((g) => g.giftTaxTimeBarred === true).reduce((s, g) => s + g.giftTaxPaid, 0);
   return {
     count: rows.length,
     giftAmount: rows.reduce((s, g) => s + g.giftAmount, 0),
@@ -72,6 +69,6 @@ export function sumManualNonHeirGifts(
     giftTax: rows.reduce((s, g) => s + g.giftTaxPaid, 0),
     creditLimit,
     credit,
-    ...(timeBarredTax > 0 || timeBarredTaxBase > 0 ? { timeBarredTax, timeBarredTaxBase } : {}),
+    ...(timeBarredTax > 0 ? { timeBarredTax } : {}),
   };
 }

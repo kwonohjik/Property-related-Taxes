@@ -165,12 +165,17 @@ describe("B 장남 증여 제척기간 만료 — 흡수자(장남) 재계산 �
     expect(per(r, "ch").taxBaseShare).toBeGreaterThan(per(r, "sp").taxBaseShare);
   });
 
-  it("장남 ⑫a 2.25억(서식 칸) · 제척만료 echo 2.25억 · ⑫b 0 · ⑫c 0 · ⑬ 253,454,046 · ⑭ 7,603,621 · ⑮ 245,850,425", () => {
+  // 2026-12-21: ⑫b 분자는 「가산한 증여재산의 과세표준」(§28②) — 만료 증여도 남는다. 공제할 증여세가 0이라 ⑫c는 0 그대로.
+  it("장남 ⑫a 2.25억(서식 칸) · 제척만료 echo 2.25억 · ⑫b = 만료 과세표준 분자 · ⑫c 0 · ⑬ 253,454,046 · ⑭ 7,603,621 · ⑮ 245,850,425", () => {
     const ch = per(r, "ch");
+    const a = r.heirAllocationResult!;
     expect(ch.priorGiftComputedTax).toBe(225_000_000);
     expect(ch.priorGiftTimeBarredTax).toBe(225_000_000);
-    expect(ch.priorGiftTimeBarredTaxBase).toBe(ch.directTaxBaseShare);
-    expect(ch.priorGiftCreditLimit).toBe(0);
+    expect(ch).not.toHaveProperty("priorGiftTimeBarredTaxBase");
+    expect(ch.priorGiftCreditLimit).toBe(
+      roundDiv(BigInt(a.distributableTax), BigInt(ch.directTaxBaseShare), BigInt(a.computedTaxShareDenominator)),
+    );
+    expect(ch.priorGiftCreditLimit).toBeGreaterThan(0);
     expect(ch.priorGiftCredit).toBe(0);
     expect(ch.preFilingCreditTax).toBe(253_454_046);
     expect(ch.filingCredit).toBe(7_603_621);
@@ -203,8 +208,9 @@ describe("B4 같은 입력 · 배우자가 흡수자 — 상속인별 루프 지
 
 /**
  * B2 같은 상속인이 제척만료 일반 증여와 공제 대상 일반 증여를 함께 받음 — ⑫c = Min(공제 대상 증여세, ⑫b),
- *   ⑫b 분자 = 공제 대상 과세표준(2억)만. 흡수자 경로(장남 흡수)·상속인별 루프 경로(배우자 흡수) 둘 다.
- *   ⑪·⑥은 이 수정과 무관 — 그 값으로 round-half-up 정수 산식을 테스트 안에서 따로 계산한다.
+ *   ⑫b 분자 = 가산한 일반 증여 과세표준 전부(9.5억 + 2억 — 2026-12-21, §28② 「가산한 증여재산」). 흡수자 경로(장남 흡수)·
+ *   상속인별 루프 경로(배우자 흡수) 둘 다. 엔진 한도는 반올림 전 ⑪(배부대상 산출세액 × ⑥ ÷ 분모)로 내므로
+ *   테스트도 round(배부대상 산출세액 × 분자 ÷ 산출세액 배부 분모)로 따로 계산한다(할증 없음).
  */
 const B2_GIFTS = [
   gift({ giftDate: "2018-01-01", doneeId: "ch", giftAmount: 1_000_000_000, giftTaxPaid: 225_000_000, giftTaxBase: 950_000_000, priorGiftTaxBaseInputMode: "manual", giftTaxTimeBarred: true } as Partial<PriorGift>),
@@ -221,20 +227,21 @@ describe.each([
   const r = calcInheritanceTax(mk([SP, CH], [cash("a", "sp", spouseCash), cash("b", "ch", 1_000_000_000)], B2_GIFTS));
   const ch = per(r, "ch");
 
-  it("⑫b = round(⑪ × 200,000,000 / ⑥) · ⑫c = Min(3천만, ⑫b) · 제척만료 echo 2.25억·9.5억 · 요약 §28 = ⑫c · Σ⑮ = 결정세액", () => {
+  it("⑫b = round(배부대상 산출세액 × 1,150,000,000 / 분모) · ⑫c = Min(3천만, ⑫b) · 제척만료 echo 2.25억 · 요약 §28 = ⑫c · Σ⑮ = 결정세액", () => {
     expect(absorberCheck(r)).toBe(true);
-    const limit = roundDiv(BigInt(ch.computedTaxShare), 200_000_000n, BigInt(ch.taxBaseShare));
+    const a = r.heirAllocationResult!;
+    const limit = roundDiv(BigInt(a.distributableTax), 1_150_000_000n, BigInt(a.computedTaxShareDenominator));
     expect(ch.priorGiftCreditLimit).toBe(limit);
     expect(ch.priorGiftCredit).toBe(Math.min(30_000_000, limit));
     expect(ch.priorGiftComputedTax).toBe(255_000_000);
     expect(ch.priorGiftTimeBarredTax).toBe(225_000_000);
-    expect(ch.priorGiftTimeBarredTaxBase).toBe(950_000_000);
+    expect(ch).not.toHaveProperty("priorGiftTimeBarredTaxBase");
     expect(r.creditDetail!.giftTaxCredit).toBe(ch.priorGiftCredit);
     expect(sums(r).s15).toBe(r.finalTax);
   });
 });
 
-describe("C 특례(창업자금) + 제척만료 일반 증여 — ⑫c = 특례만 · ⑫b 분자 0", () => {
+describe("C 특례(창업자금) + 제척만료 일반 증여 — ⑫c = 특례만 · ⑫b 분자 = 만료 일반 증여 과세표준", () => {
   const r = calcInheritanceTax(
     mk([SP, CH], [cash("a", "sp", 6_000_000_000), cash("b", "ch", 4_000_000_000)], [
       gift({ giftDate: "2020-01-01", doneeId: "ch", giftAmount: 3_000_000_000, giftTaxPaid: 250_000_000, giftTaxBase: 2_500_000_000, priorGiftTaxBaseInputMode: "manual", specialTreatmentType: "startup" } as Partial<PriorGift>),
@@ -242,12 +249,15 @@ describe("C 특례(창업자금) + 제척만료 일반 증여 — ⑫c = 특례�
     ]),
   );
 
-  it("장남 ⑫a 4.75억 · 제척만료 2.25억·과세표준 9.5억 · ⑫b 0 · ⑫c 2.5억 · ⑮ 2,530,992,949", () => {
+  it("장남 ⑫a 4.75억 · 제척만료 2.25억 · ⑫b = round(배부대상 산출세액 × 9.5억 / 분모) · ⑫c 2.5억 · ⑮ 2,530,992,949", () => {
     const ch = per(r, "ch");
+    const a = r.heirAllocationResult!;
     expect(ch.priorGiftComputedTax).toBe(475_000_000);
     expect(ch.priorGiftTimeBarredTax).toBe(225_000_000);
-    expect(ch.priorGiftTimeBarredTaxBase).toBe(950_000_000);
-    expect(ch.priorGiftCreditLimit).toBe(0);
+    expect(ch).not.toHaveProperty("priorGiftTimeBarredTaxBase");
+    expect(ch.priorGiftCreditLimit).toBe(
+      roundDiv(BigInt(a.distributableTax), 950_000_000n, BigInt(a.computedTaxShareDenominator)),
+    );
     expect(ch.priorGiftCredit).toBe(250_000_000);
     expect(ch.preFilingCreditTax).toBe(2_609_271_081);
     expect(ch.finalTax).toBe(2_530_992_949);

@@ -94,6 +94,10 @@
 - 변경: `computeCorporateExemptionStep`이 `filterCreditableGifts`로 공제 합계(⑩a 합)·한도 분자(⑩b)·법인별 입력에서 만료 회차를 뺀다. §13 가산(`corporateGiftTaxBase` — 간접배부 분모·분자)은 그대로(자연인 행과 같다). 배부표 영리법인 행에 `priorGiftTimeBarredTax`·`priorGiftTimeBarredTaxBase` echo(⑩a는 서식 칸대로 만료분 포함). 행 편집기 토글을 영리법인 행에도 노출, 요약 「영리법인 증여세 산출세액 상당액 합계 (§28)」는 만료 회차 제외.
 - 테스트: `corporate-prior-gift-time-barred.anchor.test.ts`(6건 — 엔진 변경 각각 원복 시 4건·2건 실패) · `prior-gift-corporate-time-barred-toggle.test.tsx` · `gift-credit-28-1-proviso-cards.anchor.test.tsx` 영리법인 케이스 2건.
 
+## 후속 — 영리법인 ⑩b 한도 분자에 만료 회차 포함 (2026-12-21)
+
+- 위 2026-12-13 변경 중 「한도 분자(⑩b)·법인별 입력에서 만료 회차를 뺀다」를 정정: 분자(합계·법인별)에는 만료 회차 과세표준을 남기고, 법인별 산출세액 상당액·가액(④)에서만 뺀다(§28② 「가산한 증여재산의 과세표준」 — 근거는 `inheritance-gift-tax-credit-time-barred-26-2.plan.md` 2026-12-21 후속). 만료 회차만 있는 법인은 법인별 행을 만들지 않는다(종전과 같은 행 집합). 요약표 ⑩b 합계도 만료분 포함. echo `priorGiftTimeBarredTaxBase` 삭제(`priorGiftTimeBarredTax` 유지).
+
 ## 후속 — 과세표준 0원일 때 간접배부 분자·분모가 음수로 표시되던 문제 (2026-12-13)
 
 - **실측(수정 전)**: 상속재산 1억 + 영리법인 사전증여 3억 → 과세가액 3.95억 ≤ 5억이라 §24 단서로 가산 증여재산이 종합한도에서 빠지고, 상속공제 3.95억이 과세가액 전부를 덮어 과세표준 0원. 이때 간접배부 분자 = 0 − 300,000,000 = −300,000,000, 산출세액상당액 분모 −300,000,000, 상속인 자연인 행의 간접배부·과세표준상당액도 −300,000,000으로 표시됐다(세액은 0원). 5억 이하 공제 배제 자체가 원인이 아니라 「과세표준 0원 + 과세표준보다 큰 가산 증여 과세표준」이 원인이다.

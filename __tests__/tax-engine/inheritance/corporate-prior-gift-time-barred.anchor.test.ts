@@ -64,11 +64,15 @@ describe("영리법인 사전증여 — 제척기간 만료 회차는 §28 공�
     expect(step?.label).toContain("40,000,000");
   });
 
-  it("T-4 배부 echo — 영리법인 행에 만료 증여세·과세표준과 한도 0", () => {
+  // 2026-12-21: §28② 한도 분자는 「가산한 증여재산의 과세표준」 — 만료 증여도 가산되므로 분자에 남는다(공제할 세액만 0).
+  it("T-4 배부 echo — 영리법인 행에 만료 증여세 echo · 한도 분자는 만료 과세표준 그대로", () => {
     const row = barred.heirAllocationResult?.perHeir["msa"];
     expect(row?.priorGiftTimeBarredTax).toBe(40_000_000);
-    expect(row?.priorGiftTimeBarredTaxBase).toBe(300_000_000);
-    expect(row?.priorGiftCreditLimit).toBe(0);
+    expect(row).not.toHaveProperty("priorGiftTimeBarredTaxBase");
+    // floor(산출세액 × 300,000,000 / 과세표준)
+    expect(barred.computedTax).toBe(558_000_000);
+    expect(barred.taxBase).toBe(1_795_000_000);
+    expect(row?.priorGiftCreditLimit).toBe(93_259_052);
     expect(row?.priorGiftComputedTax).toBe(40_000_000); // ⑩a는 만료분 포함(서식 칸)
   });
 
@@ -94,21 +98,22 @@ describe("영리법인 사전증여 — 제척기간 만료 회차는 §28 공�
     expect(r.corporateExemption?.priorGiftCreditByCorporate).toEqual({ msa: 40_000_000 });
   });
 
-  // 2026-12-14 회귀: 결과 요약표 ⑩b 합계(영리법인 한도)가 만료분·§13 기간 밖 증여를 빼지 않아
-  //   법인 열(한도 0)·실제 공제(0)와 어긋났다(만료 1건에 93,259,052 표시).
+  // 2026-12-14 회귀: 결과 요약표 ⑩b 합계(영리법인 한도)가 §13 기간 밖 증여를 빼지 않아 법인 열과 어긋났다.
+  //   2026-12-21: 만료 증여는 한도 분자에 남는다(§28② 「가산한 증여재산」) — 요약표·법인 열·공제 단계가 함께 넣는다.
   const columnLimitSum = (r: ReturnType<typeof calcInheritanceTax>) =>
     Object.values(r.heirAllocationResult?.perHeir ?? {}).reduce(
       (s, row) => s + ((row as { priorGiftCreditLimit?: number }).priorGiftCreditLimit ?? 0),
       0,
     );
 
-  it("T-7 요약표 ⑩b 합계 — 만료 증여만 있으면 0 (법인 열과 같다)", () => {
-    expect(barred.summaryTable?.corporateExemptionLimitDisplay).toBe(0);
+  it("T-7 요약표 ⑩b 합계 — 만료 증여만 있어도 그 과세표준으로 한도를 낸다 (법인 열과 같다)", () => {
+    expect(barred.summaryTable?.corporateExemptionLimitDisplay).toBe(93_259_052);
+    expect(barred.summaryTable?.corporateExemptionLimitDisplay).toBe(columnLimitSum(barred));
     expect(normal.summaryTable?.corporateExemptionLimitDisplay).toBe(columnLimitSum(normal));
     expect(normal.summaryTable?.corporateExemptionLimitDisplay).toBeGreaterThan(0);
   });
 
-  it("T-8 요약표 ⑩b 합계 — 일부만 만료면 만료 아닌 회차만 (법인 열과 같다)", () => {
+  it("T-8 요약표 ⑩b 합계 — 일부만 만료여도 두 회차 과세표준 합 (법인 열·공제 단계와 같다)", () => {
     const r = calcInheritanceTax(
       inp(2_000_000_000, [
         gift(),
