@@ -16,6 +16,8 @@
 
 import { preDeemedPurchaseApplies } from "@/lib/calc/transfer-pre-deemed-purchase-form";
 import { effectiveBuildingCauseMix } from "@/lib/calc/transfer-land-part-cause";
+import { deriveSec163_9BaseDate } from "@/lib/calc/transfer-163-9-base-date";
+import { isSec163_9PreDeemed } from "@/lib/calc/transfer-163-9-base-date";
 import { hasStaleSplitInput } from "@/lib/calc/transfer-land-part-cause";
 import { neutralizeCarryoverDonorSplitForCompanion } from "@/lib/calc/transfer-land-part-cause";
 import type { TransferFormData } from "./calc-wizard-store";
@@ -514,11 +516,23 @@ export function computeTransferPerAssetSummary(
        * ⚠️ 다건 축은 이 체인 자체가 `isSingle` 게이트 안이라 도달하지 않는다(별건).
        */
       // D2(건물 상속·증여 + 토지 매매) — 건물 평가액은 파트 칸이 정본이라 숨은 `publishedValueAtInheritance`를 읽지 않는다(미입력 = pending).
-      if (a.acquisitionCause === "inheritance" && a.inheritanceStartDate && !effectiveBuildingCauseMix(a)) {
+      //
+      // 🔴 상속개시일은 `deriveSec163_9BaseDate`로 읽는다(취득일 fallback) — ④·⑤가 쓰는 같은 파생이다.
+      //    판정 메뉴 「이 결과로 세액 계산」은 `acquisitionDate`만 채우고 `inheritanceStartDate`를 비워 두는데,
+      //    종전 raw 게이트는 그 자산을 이 분기에서 떨어뜨려 계산 **후에도** 「취득가액 -」을 보였다(2026-12-21 방배동 실측).
+      if (a.acquisitionCause === "inheritance" && deriveSec163_9BaseDate(a) && !effectiveBuildingCauseMix(a)) {
         // 계산 결과(§163⑨ max(상증법 평가액, §164④~⑦)) 우선, 미계산 시 상증법 평가액 프리뷰
         acqPrice =
           singleResult?.inheritedAcquisitionDetail?.acquisitionPrice ||
-          parseRaw(a.publishedValueAtInheritance);
+          (isSec163_9PreDeemed(a) ? 0 : parseRaw(a.publishedValueAtInheritance));
+        /**
+         * 계산 전에는 「계산 후 표시」 — 상속 자산의 취득가액은 「없음」일 수 없다.
+         * · 의제취득일 전: ① 상증법 평가액·② §164 기준시가·③ 환산취득가액 중 큰 금액이라 엔진만 안다
+         *   (①만 보여 주면 ②·③이 더 클 때 계산에 쓰지 않는 금액을 보인다).
+         * · 의제취득일 이후 ① 미입력: 값이 아직 없다.
+         * 종전엔 둘 다 0 → 「-」로 떠 「취득가액 없음」처럼 읽혔다.
+         */
+        if (acqPrice === 0 && !result) acqPending = true;
       } else if (singleResult?.usedEstimatedAcquisition) {
         /**
          * §97②2호 **단서**(swap)이면 환산취득가액은 차감되지 않는다 — 취득가액은 **0**이고
