@@ -215,12 +215,10 @@ export function hasMixedSaleSplitInput(a: MixedUseSaleSplitFields): boolean {
 export function mixedSaleSplitBlockedReason(a: {
   burdenedGift?: unknown;
   partialUsageChange?: unknown;
-  usePreHousingDisclosure?: boolean;
   transferCause?: string;
 }): string | null {
   if (a.burdenedGift) return "부담부증여 겸용주택은 채무 귀속으로 양도가액을 나누므로 이 안분 방식을 쓰지 않습니다.";
   if (a.partialUsageChange) return "보유 중 일부 용도변경이 있으면 양도시·취득시 면적이 달라 이 안분 방식을 아직 지원하지 않습니다.";
-  if (a.usePreHousingDisclosure) return "주택 공시 이전 취득(PHD)은 양도시 기준시가 축이 달라 이 안분 방식을 아직 지원하지 않습니다.";
   if (a.transferCause === "public_expropriation") return "공익수용 양도는 이 안분 방식을 아직 지원하지 않습니다(주택분 수용 분모를 토지·건물로 나눌 근거 미확인).";
   return null;
 }
@@ -341,7 +339,7 @@ export type MixedSalePart = ReturnType<typeof salePartsFor>;
 
 /**
  * 환산취득가액 경로인가 — 실가·감정/매매사례 총액·상속·증여(§163⑨ 의제)가 아니면 환산이다. B1 파트 모델의 est(「양쪽 환산」
- * 기준값)도 여기에 해당한다. PHD는 새 안분 범위 밖이다(`mixedSaleSplitBlockedReason`).
+ * 기준값)도 여기에 해당한다. §164⑦ 3-시점 환산(PHD)도 환산이다 — 분모는 3-시점 엔진의 양도시 주택 성분(`mixedTransferStd4`).
  */
 export function isConversionAcq(a: Pick<
   MixedUseAssetInput,

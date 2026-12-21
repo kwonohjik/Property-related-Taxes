@@ -33,7 +33,6 @@ export function mixedSaleSplitScope(a: AssetForm, ctx: MixedSaleSplitScopeCtx): 
   const reason = mixedSaleSplitBlockedReason({
     burdenedGift: isMixedBurdenedGift(a) || undefined,
     partialUsageChange: a.hasPartialUsageChange || undefined,
-    usePreHousingDisclosure: a.usePreHousingDisclosure,
     transferCause: a.transferCause,
   });
   return reason ? { status: "blocked", reason } : { status: "ok" };

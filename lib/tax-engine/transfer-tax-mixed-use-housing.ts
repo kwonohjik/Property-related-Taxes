@@ -86,6 +86,8 @@ function applyHousingProviso(
     transferBuildingStd: number;
     /** PHD 모드에서 부재한 취득시 개별주택가격 축 복원 (`apportionAcquisitionPrice` 참조). */
     acqStdOverride: { housingStd?: number; commercialStd?: number };
+    /** 새 안분(계약서 구분·감정) 주입값 — 양도비 몫·토지:건물 축이 구분 가액 기준이 된다(비-PHD 분기와 같은 규칙). */
+    salePart?: MixedSalePart;
   },
 ): HousingGainSplit {
   const { landAppraisalDed, buildingAppraisalDed } = resolvePartNecessaryExpense({
@@ -96,15 +98,16 @@ function applyHousingProviso(
       args.acqDerived,
       args.acqStdOverride,
     ).housingAcqPrice,
-    commonTransferExpense: apportionTransferPrice(
-      args.asset.transferExpense ?? 0,
-      args.asset,
-      args.derived,
-    ).housingTransferPrice,
+    // 새 안분이면 상가분(`transfer-tax-mixed-use-commercial.ts`)과 같은 4파트 양도가액 비율 몫 — 두 몫의 합 = 입력 양도비.
+    commonTransferExpense: args.salePart
+      ? args.salePart.transferExpense
+      : apportionTransferPrice(args.asset.transferExpense ?? 0, args.asset, args.derived).housingTransferPrice,
     acqLandStd: args.acqLandStd,
     acqBuildingStd: args.acqBuildingStd,
-    transferLandStd: args.transferLandStd,
-    transferBuildingStd: args.transferBuildingStd,
+    transferLandStd: args.salePart ? args.salePart.land : args.transferLandStd,
+    transferBuildingStd: args.salePart ? args.salePart.building : args.transferBuildingStd,
+    // 건물 귀속 양도비의 주택건물 몫 — 비-PHD 분기·PHD 상속 분기와 같다(빠지면 그 몫이 필요경비에서 사라진다).
+    buildingOnlyTransferExpense: buildingDirectShare(args.asset, args.derived, "housing"),
   });
   const landGain = base.landTransferPrice - landAppraisalDed;
   const buildingGain = base.buildingTransferPrice - buildingAppraisalDed;
@@ -191,12 +194,15 @@ export function calcHousingGainSplit(
           : apportionTransferPrice(asset.transferExpense ?? 0, asset, derived).housingTransferPrice,
         acqLandStd: phd.landHousingAtAcquisition,
         acqBuildingStd: phd.buildingHousingAtAcquisition,
-        transferLandStd: phd.landHousingAtTransfer,
-        transferBuildingStd: phd.buildingHousingAtTransfer,
+        transferLandStd: salePart ? salePart.land : phd.landHousingAtTransfer,
+        transferBuildingStd: salePart ? salePart.building : phd.buildingHousingAtTransfer,
         buildingOnlyTransferExpense: buildingDirectShare(asset, derived, "housing"),
       });
-      const landGain = phd.landTransferPrice - landAcqPrice - landAppraisalDed;
-      const buildingGain = phd.buildingTransferPrice - buildingAcqPrice - buildingAppraisalDed;
+      // 새 안분이면 양도가액만 구분 가액이다 — 취득가액은 §163⑨ 의제 그대로.
+      const landTransferPrice = salePart ? salePart.land : phd.landTransferPrice;
+      const buildingTransferPrice = salePart ? salePart.building : phd.buildingTransferPrice;
+      const landGain = landTransferPrice - landAcqPrice - landAppraisalDed;
+      const buildingGain = buildingTransferPrice - buildingAcqPrice - buildingAppraisalDed;
       const totalGain = landGain + buildingGain;
       const { years: landHoldingYears } = calculateHoldingPeriod(
         asset.landAcquisitionDate,
@@ -210,8 +216,8 @@ export function calcHousingGainSplit(
         totalGain,
         landGain,
         buildingGain,
-        landTransferPrice: phd.landTransferPrice,
-        buildingTransferPrice: phd.buildingTransferPrice,
+        landTransferPrice,
+        buildingTransferPrice,
         landAcqPrice,
         buildingAcqPrice,
         landAppraisalDed,
@@ -223,9 +229,22 @@ export function calcHousingGainSplit(
       };
     }
 
-    const landGain = phd.landTransferPrice - phd.landAcquisitionPrice - phd.landLumpDeduction;
-    const buildingGain =
-      phd.buildingTransferPrice - phd.buildingAcquisitionPrice - phd.buildingLumpDeduction;
+    // 새 안분(계약서 구분·감정) — 양도가액은 주입값, 환산취득가액은 파트별 환산(토지·건물 각각 양도가액 × 취득시 성분 ÷ 양도시 성분).
+    // 양도시 성분은 2차 안분 분모와 같은 함수 값이다(`mixedPhdTransferHousingStd`). 개산공제는 취득시 성분 기준이라 그대로다.
+    const landTransferPrice = salePart ? salePart.land : phd.landTransferPrice;
+    const buildingTransferPrice = salePart ? salePart.building : phd.buildingTransferPrice;
+    const perPart = salePart && isConversionAcq(asset)
+      ? perPartEstimatedAcq(salePart, {
+          acqLandStd: phd.landHousingAtAcquisition,
+          acqBuildingStd: phd.buildingHousingAtAcquisition,
+          transferLandStd: phd.landHousingAtTransfer,
+          transferBuildingStd: phd.buildingHousingAtTransfer,
+        })
+      : undefined;
+    const landAcqPrice = perPart ? perPart.land : phd.landAcquisitionPrice;
+    const buildingAcqPrice = perPart ? perPart.building : phd.buildingAcquisitionPrice;
+    const landGain = landTransferPrice - landAcqPrice - phd.landLumpDeduction;
+    const buildingGain = buildingTransferPrice - buildingAcqPrice - phd.buildingLumpDeduction;
     const totalGain = landGain + buildingGain;
     const { years: landHoldingYears } = calculateHoldingPeriod(
       asset.landAcquisitionDate,
@@ -239,10 +258,10 @@ export function calcHousingGainSplit(
       totalGain,
       landGain,
       buildingGain,
-      landTransferPrice: phd.landTransferPrice,
-      buildingTransferPrice: phd.buildingTransferPrice,
-      landAcqPrice: phd.landAcquisitionPrice,
-      buildingAcqPrice: phd.buildingAcquisitionPrice,
+      landTransferPrice,
+      buildingTransferPrice,
+      landAcqPrice,
+      buildingAcqPrice,
       landAppraisalDed: phd.landLumpDeduction,
       buildingAppraisalDed: phd.buildingLumpDeduction,
       landStdPriceAtAcq: phd.landHousingAtAcquisition,
@@ -264,6 +283,7 @@ export function calcHousingGainSplit(
       transferLandStd: phd.landHousingAtTransfer,
       transferBuildingStd: phd.buildingHousingAtTransfer,
       acqStdOverride: { housingStd: phd.estimatedHousingPriceAtAcquisition },
+      ...(salePart ? { salePart } : {}),
     });
   }
 
