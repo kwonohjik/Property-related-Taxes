@@ -193,3 +193,23 @@ describe("결손 연도 1주당 순손익액 — 원 미만 0 쪽 끝수 버림"
     expect(r.perShare).toEqual([2, 0, 0]);
   });
 });
+
+describe("§56① 후단 고지 — 가중평균이 음수일 때만", () => {
+  const NOTICE = /가중평균액이 음수 — §56① 후단/;
+
+  it("사례 (6): 2022만 △106이고 가중평균 1,166(양수) → 고지 없음", () => {
+    expect(r.fiscalYearBreakdowns[2].perShareNetIncome).toBe(-106);
+    expect(r.weightedNetIncomePerShare).toBe(1_166);
+    expect(r.warnings.some((w) => NOTICE.test(w))).toBe(false);
+  });
+
+  it("2024 소득금액 △500,000,000 → 가중평균 음수 → 0 처리 + 고지", () => {
+    const [fy2024, ...rest] = input.fiscalYears;
+    const neg = evaluateUnlistedStockV2({
+      ...input,
+      fiscalYears: [{ ...fy2024, taxableIncome: -500_000_000 }, ...rest],
+    });
+    expect(neg.weightedNetIncomePerShare).toBe(0);
+    expect(neg.warnings.some((w) => NOTICE.test(w))).toBe(true);
+  });
+});
