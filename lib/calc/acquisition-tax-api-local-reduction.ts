@@ -66,6 +66,7 @@ export function localReductionBody(form: FormState, body: Record<string, unknown
     out.vacantHouseConfirmed = form.vacantHouseConfirmed;
     if (form.vacantHouseDemolishDate.trim()) out.vacantHouseDemolishDate = form.vacantHouseDemolishDate.trim();
     out.vacantHouseDemolishDateKind = form.vacantHouseDemolishDateKind === "registry" ? "registry" : "actual";
+    set("vacantHouseMultiUnit", yesNo(form.vacantHouseMultiUnit));
     if (vh.allUnits) set("vacantHouseAllUnitsVacant", yesNo(form.vacantHouseAllUnitsVacant));
     set("vacantHouseOrdinanceRate", ordinanceRateOf(form.vacantHouseOrdinanceOn, form.vacantHouseOrdinanceRate));
   }

@@ -44,10 +44,10 @@ function DetailBody({ testId, title, detail, amountLabel }: BodyProps) {
                 </div>
               )}
               {detail.baseUncapped !== undefined && <Row label="법률분 25% 경감 (한도 적용 전)" value={detail.baseUncapped} />}
-              {capped && detail.baseAmount !== undefined && <Row label="법률분 25% 경감 (75만원 한도 적용 후)" value={detail.baseAmount} />}
+              {capped && detail.baseAmount !== undefined && <Row label="법률분 25% 경감 (한도 적용 후)" value={detail.baseAmount} />}
               {detail.ordinanceExtra !== undefined && detail.ordinanceExtra > 0 && <Row label="지자체 조례 추가 경감" value={detail.ordinanceExtra} />}
-              {detail.capApplied && detail.ordinanceExtra !== undefined && detail.ordinanceExtra > 0 && (
-                <p>법률분과 조례 추가 경감의 합산이 한도(150만원)를 넘으면 한도까지만 경감합니다.</p>
+              {detail.ordinanceExtra !== undefined && detail.ordinanceExtra > 0 && detail.baseAmount !== undefined && detail.amount < detail.baseAmount + detail.ordinanceExtra && (
+                <p>법률분과 조례 추가 경감의 합산이 합산 한도를 넘어 한도까지만 경감했습니다(한도 금액은 위 산식).</p>
               )}
               <div className="flex justify-between border-t pt-1 mt-1 text-foreground">
                 <span>{amountLabel}</span>

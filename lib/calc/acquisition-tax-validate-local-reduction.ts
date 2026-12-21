@@ -19,7 +19,7 @@ import { vacantHouseFlags } from "@/lib/calc/acquisition-local-reduction-fields"
 const answered = (v: string) => v === "yes" || v === "no";
 const HOUSEHOLDS: readonly string[] = ["no_house", "one_house", "other"];
 
-const NEED_ADDRESS = "1단계 「물건 소재지」에서 주소를 검색해 결과를 선택하세요 (주소 직접 입력은 시군구 코드가 없어 지역을 판정할 수 없습니다).";
+const NEED_ADDRESS = "「취득 정보」 단계의 「물건 소재지」에서 주소를 검색해 결과를 선택하세요 (주소 직접 입력은 시군구 코드가 없어 지역을 판정할 수 없습니다).";
 const ORDINANCE_MSG = `조례 추가 경감율(%)을 0~${ORDINANCE_MAX_PERCENT} 사이로 입력하세요 (조례를 반영하지 않으려면 「지자체 조례 추가 경감」을 끄세요).`;
 
 function validatePopDecline(form: FormState): string | null {

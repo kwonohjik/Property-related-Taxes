@@ -177,6 +177,8 @@ describe("④ 변환 — 카드가 보이고 켜진 경우만 · 숨은 칸·꺼
   it("VH — 철거일·구분·빈집 확인 · 공동주택 예일 때만 모든 세대 · 건물도 실린다", () => {
     expect(parse(vh()).body).toMatchObject({ isVacantHouseReduction: true, vacantHouseConfirmed: true, vacantHouseDemolishDate: "2026-03-10", vacantHouseDemolishDateKind: "actual" });
     expect(buildAcquisitionTaxBody(vh())).not.toHaveProperty("vacantHouseAllUnitsVacant");
+    expect(buildAcquisitionTaxBody(vh())).toMatchObject({ vacantHouseMultiUnit: false });
+    expect(buildAcquisitionTaxBody(vh({ vacantHouseMultiUnit: "yes", vacantHouseAllUnitsVacant: "yes" }))).toMatchObject({ vacantHouseMultiUnit: true });
     expect(buildAcquisitionTaxBody(vh({ vacantHouseMultiUnit: "yes", vacantHouseAllUnitsVacant: "yes" }))).toMatchObject({ vacantHouseAllUnitsVacant: true });
     expect(buildAcquisitionTaxBody(vh({ vacantHouseMultiUnit: "yes", vacantHouseAllUnitsVacant: "no" }))).toMatchObject({ vacantHouseAllUnitsVacant: false });
     expect(buildAcquisitionTaxBody(vh({ vacantHouseDemolishDateKind: "registry" }))).toMatchObject({ vacantHouseDemolishDateKind: "registry" });

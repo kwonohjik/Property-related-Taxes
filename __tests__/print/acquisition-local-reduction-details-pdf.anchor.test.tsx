@@ -35,8 +35,9 @@ describe("인구감소지역 주택 §75의5", () => {
     expect(t).toContain("취득세 감면율(지방교육세 연동)");
     expect(t).toContain("50%");
     expect(t).toContain("법률분 25% 경감 (한도 적용 전)");
-    expect(t).toContain("법률분 25% 경감 (75만원 한도 적용 후)");
+    expect(t).toContain("법률분 25% 경감 (한도 적용 후)");
     expect(t).toContain("지자체 조례 추가 경감");
+    expect(t).toContain("합산 한도 적용(법률분 + 조례 추가 경감)");
     expect(t).toContain("감면 취득세");
     expect(t).toContain("1,500,000");
     expect(t).toContain(`근거: ${d.legalBasis.join(" · ")}`);

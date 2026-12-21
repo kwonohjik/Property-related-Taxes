@@ -219,7 +219,7 @@
 | 필드 | 타입 | 용도 |
 |---|---|---|
 | `regionCode` | string(시군구 5자리 이상) | §75의5 지역·12억 판정, §33의3 수도권 외(Q-2) |
-| `ordinanceExtraRate` | number(0~0.25) | 조례 추가 경감율(Q-1) — 카드별로 따로 둔다: `popDeclineOrdinanceRate`·`unsoldAptOrdinanceRate`·`vacantHouseOrdinanceRate` |
+| `popDeclineOrdinanceRate`·`unsoldAptOrdinanceRate`·`vacantHouseOrdinanceRate` | number(0~0.25) | 조례 추가 경감율(Q-1) — 카드별 |
 | `isPopDeclineReduction` | boolean | §75의5 신청 |
 | `popDeclineHousehold` | `"no_house" \| "one_house" \| "other"` | 무주택 / 1가구 1주택(영 §35의6③ — 부속토지·입주권·분양권도 주택) |
 | `popDeclineExistingSameSigungu` | boolean | `one_house`일 때 필수. true면 불성립(④4호) |
@@ -238,13 +238,14 @@
 | `vacantHouseDemolishDate` | string(YYYY-MM-DD) | 사실상 철거일(모르면 공부상 철거일) |
 | `vacantHouseDemolishDateKind` | `"actual" \| "registry"` | 표시·고지용 |
 | `vacantHouseConfirmed` | boolean | 빈집 정의 해당(빈집법 §2①1호 · 농어촌정비법 §2 12호) |
-| `vacantHouseAllUnitsVacant` | boolean | 공동주택·오피스텔일 때 필수 |
+| `vacantHouseMultiUnit` | boolean | 철거한 빈집이 공동주택·오피스텔인지 — 미입력이면 불성립(입력 필요) |
+| `vacantHouseAllUnitsVacant` | boolean | `vacantHouseMultiUnit` true일 때 필수 |
 
 - 기존 칸 재사용:
   - `areaSqm`: §33의3 전용면적, §16·§75의6 연면적 — 물건별 의미는 Do 첫 단계에서 grep으로 확정
   - `acquisitionCause`, `acquiredBy`, `isRegulatedArea`, 공유지분율, `isLuxuryProperty`
 - 결과: `popDeclineDetail?`·`unsoldAptDetail?`·`ruralHousingDetail?`·`vacantHouseDetail?`
-  - 필드는 `isEligible`·`amount`·`baseAmount`·`ordinanceExtra`·`capApplied`·`localEducationTaxReduction`·`ruralSpecialTaxReduction`·`formula`·`warnings`·`ineligibleReasons`·`legalBasis`다.
+  - 필드는 `isEligible`·`amount`·`baseAmount`·`baseUncapped`·`ordinanceExtra`·`capApplied`·`reductionRate`·`formula`·`warnings`·`ineligibleReasons`·`legalBasis`다. 지방교육세·농특세 감면은 detail이 아니라 결과 최상위 `localEducationTaxReduction`·`ruralSpecialTaxReduction`에 있다(구현 결정).
   - `markUnselected`·`dropUnselectedWarnings`(AR-08 후속)에 이 필드들을 등록한다. §180에서 진 감면의 고지는 빠진다.
 
 ## 5. 계산 순서
