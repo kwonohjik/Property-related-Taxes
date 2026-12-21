@@ -344,7 +344,7 @@ export function buildAggregateRows(
     // ⑨ 세율 — 자산별 실효세율(중과 포함). GB 파트 열은 산출세액과 같은 규칙으로 비운다.
     const assetRate = fmtRatePct(p.appliedRate);
     if (!isGbPartColumn && assetRate) setStr("taxRate", col, assetRate);
-    // ③ 세율구분 코드 — 자산별. 집계 breakdown에는 `rateClause`가 없어 그룹 분류를 쓴다.
+    // ③ 세율구분 코드 — 자산별. 엔진이 정한 호·표지(자산 echo `rateClause` 등)로 적는다 — 자산별 신고서(`breakdownToFilingResult`)도 같은 echo를 싣는다.
     const assetCode = resolveFilingRateCode({
       rateClause: p.rateClause,
       specialRateBasis: p.specialRateBasis,
