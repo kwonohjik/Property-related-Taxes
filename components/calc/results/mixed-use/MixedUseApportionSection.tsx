@@ -239,11 +239,14 @@ export function PerPartConversionFormula({
   saleSplit,
   landStdAtAcq,
   buildingStdAtAcq,
+  phd = false,
 }: {
   side: "housing" | "commercial";
   saleSplit: NonNullable<MixedUseGainBreakdown["saleSplit"]>;
   landStdAtAcq: number | undefined;
   buildingStdAtAcq: number | undefined;
+  /** 주택분 §164⑦ 3-시점 환산 — 취득시·양도시 값이 개별주택가격(역산·공시)의 토지분·건물분이다. */
+  phd?: boolean;
 }) {
   const p = saleSplit.parts;
   const std = saleSplit.transferStd;
@@ -252,12 +255,15 @@ export function PerPartConversionFormula({
   const tLand = side === "housing" ? std.housingLand : std.commercialLand;
   const tBuilding = side === "housing" ? std.housingBuilding : std.commercialBuilding;
   const name = side === "housing" ? "주택" : "상가";
+  const acqName = phd ? "취득시 환산 개별주택가격" : "취득시";
+  const trnName = phd ? "양도시 개별주택공시가격" : "양도시";
+  const unit = phd ? "분" : " 기준시가";
   return (
     <FLine>
-      §97 토지·건물 파트별 환산의 합: {name}토지 {fmtPlain(land)} ×{" "}
-      <Frac top={`취득시 토지 기준시가 ${fmtPlain(landStdAtAcq ?? 0)}`} bottom={`양도시 토지 기준시가 ${fmtPlain(tLand)}`} /> + {name}건물{" "}
+      {phd ? "시행령 §164⑦" : "§97"} 토지·건물 파트별 환산의 합: {name}토지 {fmtPlain(land)} ×{" "}
+      <Frac top={`${acqName} 토지${unit} ${fmtPlain(landStdAtAcq ?? 0)}`} bottom={`${trnName} 토지${unit} ${fmtPlain(tLand)}`} /> + {name}건물{" "}
       {fmtPlain(building)} ×{" "}
-      <Frac top={`취득시 건물 기준시가 ${fmtPlain(buildingStdAtAcq ?? 0)}`} bottom={`양도시 건물 기준시가 ${fmtPlain(tBuilding)}`} />
+      <Frac top={`${acqName} 건물${unit} ${fmtPlain(buildingStdAtAcq ?? 0)}`} bottom={`${trnName} 건물${unit} ${fmtPlain(tBuilding)}`} />
     </FLine>
   );
 }
