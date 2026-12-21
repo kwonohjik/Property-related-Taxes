@@ -206,7 +206,7 @@ interface PriorGift {
 lib/tax-engine/
   gift-special-stream.ts          ← 신규: 2-스트림 계산 모듈
     calcSpecialTreatmentStream()  — 특례 스트림
-    calcOrdinaryGiftStream()      — 일반 스트림
+    calcOrdinaryGiftStream()      — 일반 스트림 (미사용 — 2026-12-21 삭제, 실제 일반 스트림은 gift-tax-two-stream.ts)
     partitionGiftItems()          — 자산 귀속 분류
     filterSpecialPriors()         — 특례 prior 필터 (specialTreatmentType 있는 것)
     filterOrdinaryPriors()        — 일반 prior 필터 (specialTreatmentType 없는 것)
@@ -335,7 +335,7 @@ interface GiftTaxResult {
    - `filterSpecialPriors()`: specialTreatmentType 있는 prior만
    - `filterOrdinaryPriors()`: specialTreatmentType 없는 prior만
    - `calcSpecialTreatmentStream()`: 특례 스트림 계산
-   - `calcOrdinaryGiftStream()`: 일반 스트림 계산
+   - `calcOrdinaryGiftStream()`: 일반 스트림 계산 (미사용 — 2026-12-21 삭제, 실제 일반 스트림은 gift-tax-two-stream.ts)
 
 ### Phase 3: gift-tax.ts 통합
 

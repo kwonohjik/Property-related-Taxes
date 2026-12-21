@@ -18,7 +18,6 @@ import {
   calcRelationDeduction,
   calcMarriageBirthDeduction,
   aggregateGiftWithin10Years,
-  isBelowMinTaxBase,
 } from "@/lib/tax-engine/deductions/gift-deductions";
 import type {
   Heir,
@@ -499,12 +498,6 @@ describe("증여재산공제 (§53·§53의2)", () => {
   it("[D28] 10년 합산: 현재 5천만 + 과거 [3천, 2천] = 1억", () => {
     const total = aggregateGiftWithin10Years(50_000_000, [30_000_000, 20_000_000]);
     expect(total).toBe(100_000_000);
-  });
-
-  it("[D29] §55 면세: 과세표준 49만원 미만", () => {
-    expect(isBelowMinTaxBase(490_000)).toBe(true);
-    expect(isBelowMinTaxBase(500_000)).toBe(false);
-    expect(isBelowMinTaxBase(0)).toBe(false);
   });
 });
 

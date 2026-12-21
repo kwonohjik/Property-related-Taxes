@@ -12,6 +12,7 @@ import {
   type ScLimitBasis,
 } from "./specific-corp-era";
 import { TAX_BASE_MIN } from "../gift-tax-helpers";
+import { giftTaxBaseMinimum } from "../gift-tax-helpers";
 import { computeIndirectRatioBig, reduceFracBig } from "./related-corp-helpers";
 import { calcGenerationSkipSurcharge, calcInheritanceGiftTax } from "../inheritance-gift-common";
 import { GIFT_DEDUCTION_LIMIT } from "../deductions/gift-deductions";
@@ -633,13 +634,16 @@ function calcSpecificCorpLimit(p: {
 }): SpecificCorpLimitCalc {
   // §57 할증은 ㉮(일반 산출세액)와 ㉠(직접증여 가정 증여세) **양쪽**에 붙는다 —
   // 영 §34의5⑨이 ㉠를 「직접 증여받은 것으로 볼 때의 **증여세**」로 정의하므로 §57이 포함된다.
+  // §55② 과세최저한 — 증여일(거래일) 시행본 금액(공용 헬퍼, 2003.12.31.까지 20만원). 2020-02-11 전 거래는
+  //   resolveScEraExclusion이 계산 전에 막으므로 실제로는 늘 50만원이다. 거래일 미전달이면 현행.
+  const taxBaseMinimum = p.referenceDate ? giftTaxBaseMinimum(p.referenceDate.slice(0, 10)) : TAX_BASE_MIN;
   const taxed = (base: number) => {
     // §55② 「과세표준이 50만원 미만이면 증여세를 부과하지 아니한다」.
     // 종전에는 `truncateToThousand`로 천원절사를 했는데 §55 어디에도 절사 규정이 없고,
     // 저장소의 다른 증여세 스트림 4곳(gift-tax·two-stream·special·aggregation-excluded)과
     // 공익법인 `applyMinimumTaxBase`는 모두 절사 없이 이 최저한만 적용한다. 여기만 예외였다.
     const rawBase = Math.max(0, base);
-    const taxBase = rawBase < TAX_BASE_MIN ? 0 : rawBase;
+    const taxBase = rawBase < taxBaseMinimum ? 0 : rawBase;
     const raw = calcInheritanceGiftTax(taxBase);
     const { surchargeAmount } = calcGenerationSkipSurcharge(
       raw,

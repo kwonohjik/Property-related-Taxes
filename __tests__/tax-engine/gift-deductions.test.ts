@@ -6,7 +6,7 @@
  *   - calcMarriageBirthDeduction — 혼인·출산공제 (§53의2)
  *   - calcGiftDeductions       — 통합 증여공제
  *   - aggregateGiftWithin10Years — 동일인 10년 합산 (§47)
- *   - isBelowMinTaxBase        — 과세표준 50만원 미만 면세 (§55)
+ *   (§55② 과세최저한은 공용 헬퍼 — gift/tax-base-minimum-by-year.anchor.test.ts)
  */
 
 import { describe, it, expect } from "vitest";
@@ -15,7 +15,6 @@ import {
   calcMarriageBirthDeduction,
   calcGiftDeductions,
   aggregateGiftWithin10Years,
-  isBelowMinTaxBase,
 } from "@/lib/tax-engine/deductions/gift-deductions";
 import type { GiftDeductionInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 
@@ -290,28 +289,3 @@ describe("10년 내 동일인 증여 합산 — aggregateGiftWithin10Years (§47
   });
 });
 
-// ============================================================
-// 5. 과세표준 50만원 미만 면세 — isBelowMinTaxBase (§55)
-// ============================================================
-
-describe("과세표준 50만원 미만 면세 판정 — isBelowMinTaxBase (§55)", () => {
-  it("[G27] 499,999원 → true (면세)", () => {
-    expect(isBelowMinTaxBase(499_999)).toBe(true);
-  });
-
-  it("[G28] 500,000원 → false (과세)", () => {
-    expect(isBelowMinTaxBase(500_000)).toBe(false);
-  });
-
-  it("[G29] 0원 → false (과세표준 없음, 면세 아님)", () => {
-    expect(isBelowMinTaxBase(0)).toBe(false);
-  });
-
-  it("[G30] 1,000,000원 → false (정상 과세)", () => {
-    expect(isBelowMinTaxBase(1_000_000)).toBe(false);
-  });
-
-  it("[G31] 1원 → true (면세)", () => {
-    expect(isBelowMinTaxBase(1)).toBe(true);
-  });
-});
