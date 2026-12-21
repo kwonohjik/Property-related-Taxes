@@ -2,6 +2,7 @@
  * 취득세 인구감소지역 주택(§75의5)·지방 미분양 아파트(§33의3④)·농어촌 주택개량(§16)·빈집 정비(§75의6) 감면 — 계획 acquisition-pop-decline-unsold-rural-vacant PR-B.
  * 카드는 5단계(감면 확인)에 있고, 계산 요청 body에 감면 칸이 실린다. 감면액은 엔진 anchor(P-1·P-3·P-5·U-1·R-1·R-2·E-1)와 같아야 한다.
  * 소재지 시군구 코드는 주소검색 PNU 앞 5자리 — 주소 검색을 mock해 PNU를 고정한다(고성군 51820 · 경주시 47130).
+ * 주소를 직접 입력하면(PNU 없음) 카드의 「소재지 시·군·구」에서 고른 코드가 실린다.
  *
  * 실행: E2E_PORT=3110 npx playwright test e2e/acquisition-local-reductions.spec.ts
  */
@@ -69,6 +70,18 @@ async function pickAddress(page: Page, hit: (typeof ADDRESS)[keyof typeof ADDRES
   await expect(page.getByText(hit.road).first()).toBeVisible();
 }
 
+/** 주소 직접 입력 — 검색 결과 없음(mock) → 「입력한 주소 그대로 사용」. PNU가 없어 시군구 코드가 비어 있다 */
+async function typeAddress(page: Page, text: string) {
+  await page.route("**/api/address/search*", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ results: [] }) }),
+  );
+  const input = page.getByPlaceholder("도로명 또는 지번 주소 입력").first();
+  await input.fill(text);
+  await input.press("Enter");
+  await page.getByRole("button", { name: /입력한 주소 .*를 그대로 사용/ }).first().click();
+  await expect(page.getByText(text).first()).toBeVisible();
+}
+
 async function calcWithBody(page: Page) {
   const respP = page.waitForResponse((r) => r.url().includes("/api/calc/acquisition") && r.request().method() === "POST");
   await page.getByRole("button", { name: /취득세 계산/ }).click();
@@ -80,11 +93,12 @@ async function calcWithBody(page: Page) {
 }
 
 /** 주택 매매 → 5단계. 거래금액 price · 전용면적 area · 취득일 date · 소재지 address(선택) */
-async function houseBuyToStep5(page: Page, opts: { price: string; area: string; date: [string, string, string]; address?: (typeof ADDRESS)[keyof typeof ADDRESS] }) {
+async function houseBuyToStep5(page: Page, opts: { price: string; area: string; date: [string, string, string]; address?: (typeof ADDRESS)[keyof typeof ADDRESS]; typedAddress?: string }) {
   await open(page);
   await fillAndVerify(page.getByPlaceholder("계약서상 거래금액"), opts.price);
   await fillFirstDate(page, ...opts.date);
   if (opts.address) await pickAddress(page, opts.address);
+  if (opts.typedAddress) await typeAddress(page, opts.typedAddress);
   await next(page); // 0 → 1
   await fillAndVerify(page.getByPlaceholder("85㎡ 이하이면 농특세 면제"), opts.area);
   await next(page); // 1 → 2
@@ -113,6 +127,8 @@ test("[PD-1] 인구감소지역(고성) 2억 · 무주택 — 25% 경감 500,000
   await houseBuyToStep5(page, { price: "200000000", area: "84", date: ["2026", "06", "01"], address: ADDRESS.goseong });
   await turnOn(page, PD);
   await expect(page.getByTestId("pop-decline-area-line")).toContainText("인구감소지역(수도권 밖) · 가액 한도 12억원");
+  // 주소 검색 코드가 있으면 직접 고르는 칸은 없다
+  await expect(page.getByTestId("pop-decline-manual-region")).toHaveCount(0);
   // 세대 미선택은 ⑧이 막는다
   await page.getByRole("button", { name: /취득세 계산/ }).click();
   await expect(page.getByText(/세대 구분\(무주택 · 1가구 1주택 · 그 밖\)을 선택하세요/).first()).toBeVisible();
@@ -127,6 +143,29 @@ test("[PD-1] 인구감소지역(고성) 2억 · 무주택 — 25% 경감 500,000
   expect(data.totalTaxAfterReduction).toBe(1_650_000);
   await expect(page.getByTestId("pop-decline-detail")).toContainText("500,000원");
   await expect(page.getByTestId("pop-decline-detail")).toContainText("근거: 지방세특례제한법 §75의5④");
+});
+
+test("[PD-M] 주소 직접 입력 — 카드에서 시·군·구(고성군)를 고르면 판정 · body에 51820 · 감면 500,000", async ({ page }) => {
+  await houseBuyToStep5(page, { price: "200000000", area: "84", date: ["2026", "06", "01"], typedAddress: "강원 고성군 간성읍 직접입력 1" });
+  await turnOn(page, PD);
+  await page.getByTestId("pop-decline-household-no_house").check();
+  const field = page.getByTestId("pop-decline-manual-region");
+  await expect(field).toBeVisible();
+  await expect(page.getByTestId("pop-decline-area-line")).toContainText("주소를 검색하거나 위 「소재지 시·군·구」를 고르면 판정합니다");
+  // 고르기 전에는 ⑧이 막는다
+  await page.getByRole("button", { name: /취득세 계산/ }).click();
+  await expect(page.getByText(/소재지 시·군·구를 정하세요/).first()).toBeVisible();
+
+  await field.locator("input").fill("고성군");
+  await field.getByRole("button", { name: /강원특별자치도 고성군/ }).click();
+  await expect(field.locator("input")).toHaveValue("강원특별자치도 고성군");
+  await expect(page.getByTestId("pop-decline-area-line")).toContainText("인구감소지역(수도권 밖) · 가액 한도 12억원 (시군구 코드 51820)");
+
+  const { data, body } = await calcWithBody(page);
+  expect(body).toMatchObject({ isPopDeclineReduction: true, popDeclineHousehold: "no_house", regionCode: "51820" });
+  expect(data.reductionType).toBe("population_decline");
+  expect(data.reductionAmount).toBe(500_000);
+  expect(data.totalTaxAfterReduction).toBe(1_650_000);
 });
 
 test("[PD-2] 5억 — 법률분 1,250,000이 75만원 한도에 걸림 · 조례 미반영 고지", async ({ page }) => {

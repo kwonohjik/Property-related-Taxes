@@ -29,6 +29,7 @@ import { differenceInCalendarDays } from "@/lib/tax-engine/utc-date";
 import { isRealIsoDate } from "@/lib/tax-engine/utc-date";
 import { parseISO } from "@/lib/tax-engine/utc-date";
 import { round2 } from "@/lib/tax-engine/area-utils";
+import { lookupSigungu } from "@/lib/korean-law/sigungu-codes";
 
 const POP_CAUSES = ["purchase", "auction", "exchange", "new_construction"];
 const RURAL_CAUSES = ["new_construction", "extension", "reconstruction"];
@@ -41,8 +42,24 @@ export function regionCodeFromPnu(pnu: string | undefined): string {
   return pnu && /^\d{5,}/.test(pnu) ? pnu.slice(0, 5) : "";
 }
 
-/** 소재지 시군구 코드가 있는가 — Zod(`^\d{5,10}$`)와 같은 형식. 저장본 이상값은 없는 것으로 본다 */
-export const hasRegionCode = (form: Pick<FormState, "regionCode">): boolean => /^\d{5,10}$/.test(form.regionCode.trim());
+/** 주소 검색으로 정한 소재지 시군구 코드가 있는가 — Zod(`^\d{5,10}$`)와 같은 형식. 있으면 §75의5·§33의3 카드의 「소재지 시·군·구」 칸을 감춘다 */
+export const hasSearchedRegionCode = (form: Pick<FormState, "regionCode">): boolean => /^\d{5,10}$/.test(form.regionCode.trim());
+
+/** 시군구 목록(행정안전부 표준 5자리)에 있는 코드인가 — 직접 고른 칸의 저장본 이상값은 없는 것으로 본다 */
+export const isListedSigunguCode = (code: string): boolean => /^\d{5}$/.test(code) && lookupSigungu(code) !== undefined;
+
+/**
+ * ④ body · ⑤ 판정 줄 · ⑧ 공통 소재지 코드 — 주소 검색 코드가 우선하고, 없으면(주소 직접 입력) 카드에서 고른 시군구 코드.
+ * 둘 다 없으면 "" (⑧이 막는다).
+ */
+export function effectiveRegionCode(form: Pick<FormState, "regionCode" | "regionCodeManual">): string {
+  if (hasSearchedRegionCode(form)) return form.regionCode.trim();
+  const manual = form.regionCodeManual.trim();
+  return isListedSigunguCode(manual) ? manual : "";
+}
+
+/** 소재지 시군구 코드가 있는가 — 주소 검색 코드 또는 카드에서 고른 코드 */
+export const hasRegionCode = (form: Pick<FormState, "regionCode" | "regionCodeManual">): boolean => effectiveRegionCode(form) !== "";
 
 /** 조례율 입력(%) → 엔진 비율(0~0.25). 토글이 꺼졌거나 비었거나 범위 밖(0~25)이면 undefined */
 export function ordinanceRateOf(on: boolean, percent: string): number | undefined {
@@ -86,8 +103,8 @@ export function popDeclineFlags(form: FormState, acquisitionDate?: string): PopD
 
 /** 소재지 판정 한 줄 — 주소가 없으면 안내, 있으면 취득일 기준 지역·가액 한도. store에 쓰지 않는 표시용 */
 export function popDeclineAreaLine(form: FormState, date: string, regime: PopDeclineRegime): string {
-  const sgg = toSigunguCode(form.regionCode);
-  if (sgg === null) return "주소를 검색하면 판정합니다 — 「취득 정보」 단계의 「물건 소재지」에서 검색 결과를 선택하세요(주소 직접 입력은 시군구 코드가 없어 판정할 수 없습니다)";
+  const sgg = toSigunguCode(effectiveRegionCode(form));
+  if (sgg === null) return "주소를 검색하거나 위 「소재지 시·군·구」를 고르면 판정합니다";
   const { kind } = classifyPopulationDeclineArea(sgg, date);
   if (kind === null) return `해당 지역 아님 — 소재지(시군구 코드 ${sgg})는 취득일 기준 인구감소지역·인구감소관심지역이 아닙니다`;
   if (kind === "interest" && !regime.clause4) return `인구감소관심지역 — 2025년 취득분은 인구감소지역만 대상이라 해당하지 않습니다 (시군구 코드 ${sgg})`;
@@ -126,9 +143,9 @@ export function unsoldAptFlags(form: FormState, acquisitionDate?: string): Unsol
 /** 미분양 소재지·면적·가액 대조 줄 — 「수도권 외」·85㎡ 이하·6억원 이하 */
 export function unsoldAptCheckLines(form: FormState): string[] {
   const lines: string[] = [];
-  const sgg = toSigunguCode(form.regionCode);
+  const sgg = toSigunguCode(effectiveRegionCode(form));
   const capital = sgg === null ? null : isCapitalAreaByRegionCode(sgg);
-  lines.push(capital === null ? "소재지: 주소를 검색하면 수도권 여부를 판정합니다 — 「취득 정보」 단계의 「물건 소재지」에서 검색 결과를 선택하세요" : capital ? `소재지: 수도권 — 수도권 외의 지역만 대상이라 해당하지 않습니다 (시군구 코드 ${sgg})` : `소재지: 수도권 외 (시군구 코드 ${sgg})`);
+  lines.push(capital === null ? "소재지: 주소를 검색하거나 위 「소재지 시·군·구」를 고르면 수도권 여부를 판정합니다" : capital ? `소재지: 수도권 — 수도권 외의 지역만 대상이라 해당하지 않습니다 (시군구 코드 ${sgg})` : `소재지: 수도권 외 (시군구 코드 ${sgg})`);
   const area = parseFloat(form.areaSqm);
   lines.push(Number.isFinite(area) && area > 0 ? `전용면적: ${area}㎡ — 85㎡ 이하 ${round2(area) <= C.UNSOLD_MAX_AREA_SQM ? "충족" : "초과"}` : "전용면적: 1단계 입력 전 — 85㎡ 이하 요건을 대조합니다");
   const base = formKnownEngineTaxBase(form);

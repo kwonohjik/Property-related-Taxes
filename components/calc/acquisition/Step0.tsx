@@ -255,7 +255,7 @@ export function Step0({
           onChange={(v) => setForm((f) => ({ ...f, jibun: v.jibun, road: v.road, building: v.building, dong: v.dong ?? "", ho: v.ho ?? "", regionCode: v.pnu === undefined ? f.regionCode : regionCodeFromPnu(v.pnu) }))}
         />
         <p className="text-xs text-muted-foreground">
-          입력하면 다음 단계에서 시가표준액을 자동 조회할 수 있습니다. 인구감소지역 주택·지방 미분양 아파트 감면은 검색 결과를 선택해야 지역을 판정합니다.
+          입력하면 다음 단계에서 시가표준액을 자동 조회할 수 있습니다. 주소를 직접 입력하면 인구감소지역 주택·지방 미분양 아파트 감면 카드에서 시·군·구를 따로 고릅니다.
         </p>
       </div>
 

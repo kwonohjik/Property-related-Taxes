@@ -16,6 +16,7 @@ export function normalizeLocalReductions(legacy: Legacy): LocalReductionFormFiel
   const bool = (k: keyof LocalReductionFormFields): boolean => legacy[k] === true;
   return {
     regionCode: str("regionCode"),
+    regionCodeManual: str("regionCodeManual"),
     isPopDeclineReduction: bool("isPopDeclineReduction"),
     popDeclineHousehold: str("popDeclineHousehold"),
     popDeclineExistingSameSigungu: str("popDeclineExistingSameSigungu"),
