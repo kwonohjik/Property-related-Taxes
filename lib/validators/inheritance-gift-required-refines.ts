@@ -43,6 +43,7 @@ import { marriageBirthBeforeEra } from "@/lib/calc/gift-required-inputs";
 import { MARRIAGE_BIRTH_BEFORE_ERA_MESSAGE } from "@/lib/calc/gift-required-inputs";
 import { specialTreatmentEraMessage } from "@/lib/calc/special-treatment-era-rule";
 import { checkSpecialTreatmentLimitRule } from "@/lib/calc/special-treatment-era-rule";
+import { giftPriorSpecialLimitIssue } from "@/lib/calc/special-treatment-era-rule";
 import { checkSpecialTreatmentDoneeRule } from "@/lib/calc/special-treatment-era-rule";
 import { inheritancePriorSpecialExclusionIssue } from "@/lib/calc/special-treatment-exclusion-rule";
 import { giftPriorSpecialExclusionIssue } from "@/lib/calc/special-treatment-exclusion-rule";
@@ -288,6 +289,9 @@ export function refineGiftRequiredInputs(
     // 조특법 §30의5⑭·§30의6⑦ 창업자금·가업승계 특례 행 공존(증여세 목록은 모두 같은 수증자) — ⑧ priorGiftRowsError와 같은 술어
     const specialExclusion = giftPriorSpecialExclusionIssue(p, exclusionPriors);
     if (specialExclusion) add(ctx, ["priorGiftsWithin10Years", i, "specialTreatmentType"], specialExclusion);
+    // 조특법 §30의5①·§30의6① 증여일 시행본 과세가액 한도 — ⑧ priorGiftRowsError와 같은 술어
+    const specialLimit = giftPriorSpecialLimitIssue(data.priorGiftsWithin10Years, i);
+    if (specialLimit) add(ctx, ["priorGiftsWithin10Years", i, "specialTreatmentType"], specialLimit);
   });
   const nomineeBlock = nomineeAggregationGate({
     giftItems: data.giftItems,

@@ -238,6 +238,18 @@ export const FAMILY_BUSINESS_PRE_2020_OTHER_DONEE_NOTE =
   `2020.1.1. 전에 다른 수증자가 받은 가업승계 특례 증여를 1인 의제 합계(${TAX_CREDIT.FAMILY_BUSINESS_MULTI_DONEE})에 넣는지는 ` +
   "해석례가 없습니다 — 확인 필요. 이 계산기는 넣지 않고 한도를 검사합니다.";
 
+/**
+ * 증여세 사전증여 목록 — 행이 모두 이번 수증자의 증여다(수증자 칸 없음). 같은 한도 규칙(`checkSpecialTreatmentLimitRule`)을
+ * 같은 수증자로 놓고 부른다 — ⑧ priorGiftRowsError·⑫ refineGiftRequiredInputs 공용. 한도를 넘는 특례 행이 엔진에 들어가면
+ * 가업승계 연도 걸친 합산(gift-family-business-cross-era-tax.ts)이 넘는 부분까지 그 증여일 구간 특례 세율로 나눈다.
+ */
+export function giftPriorSpecialLimitIssue(priors: readonly SpecialPriorRow[], index: number): string | null {
+  return checkSpecialTreatmentLimitRule(
+    priors.map((p) => ({ ...p, doneeId: "donee" })),
+    index,
+  );
+}
+
 /** 상속세 사전증여 목록 — 첫 한도 초과 회차를 「사전증여 N: …」으로 (⑧). ⑫는 회차 경로마다 같은 문구 */
 export function priorGiftsSpecialTreatmentLimitError(gifts: readonly SpecialPriorRow[]): string | null {
   for (let i = 0; i < gifts.length; i++) {
@@ -373,7 +385,7 @@ export function familyBusinessYearsHint(giftDate: string | undefined): string {
 export function specialStreamFormulaLabel(
   type: SpecialTreatmentKind | undefined,
   giftDate: string | undefined,
-  echo: { eligibleValue?: number; priorTaxPaid?: number; appraisalFee?: number; disasterLoss?: number },
+  echo: { eligibleValue?: number; priorTaxPaid?: number; appraisalFee?: number; disasterLoss?: number; priorEraRates?: boolean },
 ): string | null {
   const d = isoOrNull(giftDate);
   if (!d || !type || echo.eligibleValue === undefined) return null;
@@ -387,6 +399,11 @@ export function specialStreamFormulaLabel(
     return `(창업자금 한도 안 과세가액 − 공제 ${eok(era.deduction)}${fee}) × ${era.rate * 100}%${prior}`;
   }
   const era = familyBusinessEraAt(d);
+  // 세율 구간이 다른 종전 특례분 — 과세표준을 회차 몫으로 나눠 회차마다 그 증여일 시행본 세율(엔진 echo `specialStreamRatePortions`,
+  //   개정 부칙 경과조치). 회차별 몫·세액은 카드가 이 줄 위에 한 줄씩 보인다
+  if (echo.priorEraRates) {
+    return `회차별 산출세액 합계(과세표준 = 가업승계 한도 안 과세가액 − 공제 ${eok(era.deduction)}${fee}, 증여일 순 회차 몫으로 나눔)${prior}`;
+  }
   const base = `(가업승계 한도 안 과세가액 − 공제 ${eok(era.deduction)}${fee}) × ${era.lowRate * 100}%`;
   return era.highRateThreshold !== undefined && era.highRate !== undefined
     ? `${base}, 과세표준 ${eok(era.highRateThreshold)} 초과분은 ${era.highRate * 100}%${prior}`

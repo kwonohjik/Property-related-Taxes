@@ -14,6 +14,7 @@ import { isNomineeGeneralStreamFiling } from "@/lib/tax-engine/gift-nominee-trus
 import { checkSpecialTreatmentEraRule } from "@/lib/calc/special-treatment-era-rule";
 import { giftPriorSpecialDonorIssue } from "@/lib/calc/special-treatment-relation-rule";
 import { giftPriorSpecialExclusionIssue } from "@/lib/calc/special-treatment-exclusion-rule";
+import { giftPriorSpecialLimitIssue } from "@/lib/calc/special-treatment-era-rule";
 import type { SpecialExclusionPrior } from "@/lib/tax-engine/gift-special-exclusion-gate";
 import { priorGiftDateIssue } from "@/lib/calc/prior-gift-date-rule";
 import { roundMarriageBirthRowIssue } from "@/lib/calc/gift-round-marriage-birth";
@@ -44,6 +45,9 @@ export function priorGiftRowsError(form: GiftSubFormState, exclusionPriors: Read
     // 조특법 §30의5⑭·§30의6⑦ 창업자금·가업승계 특례 행 공존 — ⑫ refineGiftRequiredInputs와 같은 술어
     const specialExclusion = giftPriorSpecialExclusionIssue(p, exclusionPriors);
     if (specialExclusion) return `사전증여 ${i + 1}: ${specialExclusion}`;
+    // 조특법 §30의5①·§30의6① 증여일 시행본 과세가액 한도 — 넘는 부분은 일반 증여 행으로(⑫ refineGiftRequiredInputs와 같은 술어)
+    const specialLimit = giftPriorSpecialLimitIssue(form.priorGifts, i);
+    if (specialLimit) return `사전증여 ${i + 1}: ${specialLimit}`;
     const missing = missingPriorRoundInputs(p, form.donor, form.giftDate, nomineeGeneral);
     if (missing.includes("donor")) {
       return `사전증여 ${i + 1}: 증여자를 선택하세요 (§47 합산 그룹 판정).`;

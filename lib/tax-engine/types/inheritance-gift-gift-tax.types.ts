@@ -99,6 +99,26 @@ export interface GiftTaxInput {
   _donorPaidTaxAddition?: number;
 }
 
+/** 가업승계 특례 연도 걸친 합산 — 회차 몫 하나의 세액(gift-family-business-cross-era-tax.ts) */
+export interface GiftSpecialRatePortion {
+  /** 그 회차 증여일 */
+  giftDate: string;
+  /** 이번 증여 회차인가 */
+  isCurrent: boolean;
+  /** 그 회차 몫 과세표준 */
+  taxBase: number;
+  /** 저율(10%) 몫 */
+  lowBase: number;
+  /** 고율(20%) 몫 */
+  highBase: number;
+  /** 그 회차 증여일 구간의 저율 문턱 — 없으면 undefined(2014년 이전 단일 10%) */
+  threshold?: number;
+  lowRate: number;
+  highRate?: number;
+  /** 몫 세액 = 저율 몫 × 저율 + 고율 몫 × 고율 */
+  tax: number;
+}
+
 /** 증여세 계산 결과 전체 */
 export interface GiftTaxResult extends TaxResultMeta {
   /** 증여재산가액 (평가 후) */
@@ -246,6 +266,12 @@ export interface GiftTaxResult extends TaxResultMeta {
 
   /** 특례 스트림에서 뺀 종전 특례 기납부세액 합계(합산한 과거 특례 회차분 — 상증법 §58 납부세액공제). 0이면 undefined. */
   specialStreamPriorTaxPaid?: number;
+
+  /**
+   * 가업승계 특례 — 세율 구간이 다른 종전 특례분을 합산해 회차마다 그 증여일 구간 세율을 쓴 회차 몫(증여일 순, 마지막이 이번 증여분 —
+   * 조특법 법률 제19199호 부칙 §35①·제19936호 부칙 §38① · 사전-2024-법규재산-0526). 결과 ⑦ 회차별 산식 줄. 아니면 undefined.
+   */
+  specialStreamRatePortions?: GiftSpecialRatePortion[];
 
   /**
    * 특례 과세표준에서 뺀 감정평가수수료(상증법 §55① — 조특법 §30의5⑬·§30의6⑤, 별지 제10호의2서식 ㉔).

@@ -15,6 +15,7 @@ import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { startupNoFilingCreditCitation } from "@/lib/tax-engine/special-treatment-citation";
 import { specialStreamFormulaLabel } from "@/lib/calc/special-treatment-era-rule";
+import { portionRatesText } from "@/lib/tax-engine/gift-family-business-cross-era-tax";
 
 /**
  * 렌더 술어 — 결과뷰의 렌더 게이트와 인쇄 가용 id(`two-stream-detail`)가 함께 쓴다(RO2612 print-wiring-04).
@@ -33,6 +34,7 @@ export function GiftTwoStreamDetailSection({ result, giftDate }: { result: GiftT
     priorTaxPaid: result.specialStreamPriorTaxPaid,
     appraisalFee: result.specialStreamAppraisalFee,
     disasterLoss: result.specialStreamDisasterLoss,
+    priorEraRates: (result.specialStreamRatePortions?.length ?? 0) > 0,
   });
   return (
     <div className="space-y-2">
@@ -153,6 +155,19 @@ export function GiftTwoStreamDetailSection({ result, giftDate }: { result: GiftT
               deduction
             />
           )}
+          {/* 가업승계 연도 걸친 합산 — 회차 몫마다 그 증여일 시행본 세율(조특법 법률 제19199호 부칙 §35①·제19936호 부칙 §38①).
+              10% 문턱은 합산 과세표준 전체에 하나 — 앞 회차가 10%로 쓴 몫만큼 뒤 회차의 10% 몫이 준다(사전-2024-법규재산-0526) */}
+          {/* 몫이 0인 회차(공제가 늘어 누적이 줄었거나 합산 과세표준에서 잘림)는 세액 0이라 싣지 않는다 */}
+          {result.specialStreamRatePortions
+            ?.filter((x) => x.taxBase > 0)
+            .map((x, i) => (
+              <Row
+                key={i}
+                label={`${x.isCurrent ? "이번 증여분" : "종전 특례분"}(${x.giftDate}) 과세표준 몫 ${formatKRW(x.taxBase)} = ${portionRatesText(x, formatKRW)}`}
+                value={formatKRW(x.tax)}
+                sub
+              />
+            ))}
           {(result.specialStreamPriorTaxPaid ?? 0) > 0 && (
             <Row
               label="종전 특례 기납부세액 차감 (기간 무관 합산분)"
