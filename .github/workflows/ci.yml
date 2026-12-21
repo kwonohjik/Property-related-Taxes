@@ -81,7 +81,7 @@ name: CI
 # ## 역할 분담 — pre-push와 중복되지 않게
 #
 #   · **pre-push**(매 푸시, 빠름): 폰트·톤 + typecheck + lint + **범위 선택** 테스트
-#     → `scripts/select-test-scope.sh`로 변경 경로에 맞는 세목만
+#     → `scripts/select-test-scope.sh`·`test-graph-closure.mjs`로 변경 파일에 기대는 테스트만
 #   · **CI**(PR 1회, 철저): fresh checkout + `npm ci` + typecheck + lint + **전체** 테스트(4샤드) + E2E
 #     → 러너가 매번 깨끗한 환경이라 로컬 node_modules가 가리던 lockfile·의존성 문제가
 #       드러난다. 로컬 pre-push가 못 주는 신호가 이것이라 CI는 **전체 테스트**를 돌린다

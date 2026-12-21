@@ -62,7 +62,7 @@
 - 교차 의존 실측(2026-12-06 grep): vitest는 `e2e/_helpers/validation-field-jump-cases*`를 import하고(5개 테스트 파일) `playwright.config.ts`도 import한다 → 헬퍼·설정 변경은 vitest도 전체. E2E는 `__tests__`를 import하지 않는다(주석 언급만).
 - **안전측 폴백**: `scope` job이 실패하면 `test`·`e2e`는 `needs.scope.result != 'success'`로 **전체**를 돈다. typecheck + lint는 판정과 무관하게 항상 돈다.
 - 생략된 job은 체크에 `SKIPPED`로 남는다. 머지 판정은 「`typecheck + lint` SUCCESS + 나머지 SUCCESS/SKIPPED」다 — draft PR은 전 job이 SKIPPED라 typecheck SUCCESS 조건이 둘을 가른다.
-- pre-push 판정(`select-test-scope.sh`)도 `e2e/_helpers/**`를 **전체**로 본다(2026-12-06 수정 — 종전에는 `e2e/*` 전체를 vitest 무관으로 봐서 헬퍼만 바꾸면 pre-push가 vitest를 건너뛰었다).
+- pre-push 판정(`select-test-scope.sh`)은 `e2e/_helpers/**`를 vitest 대상으로 본다(2026-12-06 수정 — 종전에는 `e2e/*` 전체를 vitest 무관으로 봐서 헬퍼만 바꾸면 pre-push가 vitest를 건너뛰었다). 2026-12-21부터 TS 헬퍼는 import 그래프로 고르고(graph), 그 밖의 헬퍼 파일은 전체다.
 
 **함께 검토하고 보류한 안 — E2E 프로덕션 빌드(`next build`+`start`)**: 맥미니 실측(샤드 5/12, 2 worker, 2026-12-06 1회)에서 dev 5.9분 → prod 4.6분(**−21%**), 빌드 70초(그중 타입 검사 53초는 `check` job과 중복). 그러나 ① `next start`는 NODE_ENV=production이라 `shouldBypassRateLimit`가 항상 false(`lib/api/rate-limit.ts:117` 보안 불변식)여서 그대로는 rate limit에 걸린다 — 불변식을 바꿔야 한다. ② prod 1회에서 `e2e/mixed-use-asset-major-commercial-modal.spec.ts:36`이 flaky(드롭다운 옵션 not visible, 재시도 통과). ③ Mac 비율이라 2코어 러너 효과는 미측정. 다시 꺼낸다면 CI 실험 PR로 호스팅 러너에서 잴 것.
 
@@ -305,13 +305,16 @@ pre-push에는 넣지 않는다 — 매 푸시에 붙으면 개발 흐름이 끊
 | 세목 단위 회귀 | `npm run test:{transfer\|acquisition\|property\|comprehensive\|inheritance\|gift}` | ~59초(transfer) |
 | push 직전·PR 전 | pre-push가 자동 판정 / `npm run check:pre-pr` | ~152초 |
 
-**pre-push는 변경 경로로 범위를 자동 판정**한다(`scripts/select-test-scope.sh`, 판정 회귀 테스트 `scripts/select-test-scope.test.sh` 14케이스):
+**pre-push는 변경 경로로 범위를 자동 판정**한다(`scripts/select-test-scope.sh` → `scripts/test-graph-closure.mjs`, 판정 회귀 테스트 `scripts/select-test-scope.test.sh`·`__tests__/scripts/test-graph-closure.test.ts`):
 
-- `components/calc/{tax}/**` · `app/calc/{tax}-tax/**` · `app/api/calc/{tax}/**` · `lib/calc/{tax}-tax*` · `__tests__/**/{tax}*` **만** 바뀌면 → 그 세목 스크립트만
-- `docs/**`·`*.md`·`e2e/**`만 바뀌면 → vitest 생략(typecheck는 수행). 단 `e2e/_helpers/**`는 vitest가 import하므로 전체
-- **`lib/tax-engine/**` · `lib/api/**` · `lib/stores/**` · `types/**` · 설정 파일이 하나라도 걸리면 전체** — 세목 간 공유(종부세→재산세 의존, 상속·증여 `property-valuation` 공유, `legal-codes`·`date-coerce` 공용) 때문에 좁히면 타 세목 회귀를 놓친다
-- 두 세목 동시 변경·미분류 신규 경로·판정 불가 → **전체**(안전측 기본값)
+- `app`·`components`·`hooks`·`lib`·`__tests__`·`e2e/_helpers`의 `.ts`·`.tsx`**만** 바뀌면 → **graph**: 정적 import 그래프(TypeScript 구문 트리, `import type`·`typeof import` 제외, `import()`·`vi.mock()`·`require()` 포함)로 바뀐 파일에 (간접으로라도) 기대는 테스트 + **늘 포함**(소스를 글자로 읽거나 프로세스를 띄우는 테스트 ≈180개와 그런 헬퍼를 import하는 테스트)
+- `docs/**`·`*.md`·`e2e/**`만 바뀌면 → vitest 생략(typecheck는 수행). 단 `e2e/_helpers/**`는 vitest가 import하므로 TS는 graph, 그 밖은 전체
+- **전체**: `lib/tax-engine/**`(테스트 약 88%가 기대어 좁혀 얻는 것이 없다) · TS가 아닌 파일(JSON 데이터·fixture·CSS — import 그래프가 못 본다) · 설정·`scripts/**`·`package.json` · 루트 TS(`proxy.ts` 등) · setupFiles(`__tests__/setup.ts`)가 닿는 모듈 · 저장소에 그래프로 못 따라가는 import(경로를 못 푸는 상대·`@/` import, 늘 포함 밖의 `import(변수)`)가 있을 때 · 판정 불가
 - 강제 전체: `FULL_TEST=1 git push`
+
+실측(2026-12-21, 부하 11~12, 측정용 시제품 — 정규식 그래프 + 늘 포함 164개): 전체 5,816파일 1,298초 · #4530(상속 `lib/calc` 2개) 642파일 257초 · #4550(양도 `lib/calc`·`lib/api` 다수) 3,436파일 1,061초. 그래프 계산은 약 5초. `vitest related`는 같은 파일을 고르지만(#4553 133=133) 기본 힙 4GB에서 메모리 부족, 12GB에서도 그래프 만들기에만 210초라 쓰지 않는다.
+
+종전(~2026-12-21)에는 세목 경로만 바뀌면 `npm run test:{세목}`(파일 경로 부분 문자열 필터)을 돌렸다. 파일명에 세목 낱말이 없는 테스트와 다른 세목이 import하는 모듈의 테스트를 놓쳤다(실측 누락: 양도 1,768·상속 716·증여 58·재산 20·종부 3). 세목 스크립트는 수동 실행용으로 남아 있다.
 
 **판정 규칙을 넓히려면 반드시 `select-test-scope.test.sh`에 케이스를 먼저 추가**한다. 좁히기 오판정은 회귀 안전망을 뚫는 방향이라 "회귀 허용치 0" 원칙과 정면 충돌한다.
 
