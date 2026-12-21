@@ -215,7 +215,8 @@ describe("F18 — PHD Case A 4부분 × §97②2호 단서", () => {
   it("🔴 P7-4 자본적지출 9억 — 단서가 실제로 반영된다", () => {
     const r = runFp({ capitalExpenditure: NAMOK });
     expect(r.proviso).toEqual({
-      estimatedSide: 85_094_509,
+      // 2026-12-22 4부분 환산취득가액을 부분별 원 단위 환산으로 — 주택·상가 합(종전 각각 소수 합 절사)이 1원 늘어 509 → 510.
+      estimatedSide: 85_094_510,
       directSide: NAMOK,
       chosen: "direct",
     });
