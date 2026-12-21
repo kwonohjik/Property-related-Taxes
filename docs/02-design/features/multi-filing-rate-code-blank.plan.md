@@ -1,6 +1,6 @@
 # 양도세 신고서 「세율구분 코드」(부표1 ③) 빈칸 — 다건 자산별 신고서 · 토지·건물 파트별 세율 자산
 
-- 작성: 2026-12-21 · 상태: **트랙 A 구현 완료(§8) · 트랙 B 별도 계획서 대기** · 사용자 결정 2026-12-21: Q-1 (a) 트랙 A만
+- 작성: 2026-12-21 · 상태: **트랙 A 구현 완료(§8) · 트랙 B → [split-part-filing-rate-code.plan.md](split-part-filing-rate-code.plan.md)** · 사용자 결정 2026-12-21: Q-1 (a) 트랙 A만
 - 기준 코드: origin/master `ce20edb55`
 - 발단: [multi-phd-164-7-support.plan.md](multi-phd-164-7-support.plan.md) §5 Q-3(별건으로 미룸)
 - 검증 깊이: **L2** — 표시만 바뀌고 세액은 바뀌지 않는다. 트랙 B는 엔진 결과에 표시용 echo를 더할 수 있다.

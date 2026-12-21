@@ -143,6 +143,8 @@ export function breakdownToFilingResult(b: PerPropertyBreakdown): TransferTaxRes
     surchargeCountedRightCount: b.surchargeHouseholdHasCountedRight ? 1 : undefined,
     nblSurchargeExcluded: b.nblSurchargeExcluded,
     nblSurchargeExcludedBy: b.nblSurchargeExcludedBy,
+    // 파트별 세율(§104⑤) 자산의 파트 호 — 한 열 규칙으로 ③을 적는다(`FilingFormSplitRateCode.ts` · 트랙 B).
+    splitPartRateClauses: b.splitPartRateClauses,
     progressiveDeduction: b.progressiveDeduction,
     calculatedTax: b.refCalculatedTax,
     isSurchargeSuspended: false,

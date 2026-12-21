@@ -308,6 +308,8 @@ export interface PerPropertyBreakdown
   surchargeRate?: number;
   /** 엔진이 적용한 §104① 호 — 신고서 ③ 세율구분 코드의 단일 소스. */
   rateClause?: RateClause;
+  /** [echo] 파트별 세율(§104⑤) 자산의 파트 호 — 단건 결과 `splitPartRateClauses` 그대로. 신고서 ③ 표시 전용(세액 불변). */
+  splitPartRateClauses?: import("../transfer-tax-split-part-rate-clause").SplitPartRateClause[];
   /** [echo] 위기 취득 특례(부칙 제9270호 §14①)로 다주택 중과 세율이 배제된 자산 — 함께 양도 두 번째 이후 주택의 취득 경위 미판정 고지가 읽는다. 표시 전용(세액 불변). */
   rateSurchargeStatutoryExcluded?: boolean;
   /** [echo] 비사업용 토지 + 단기세율 채택 표지 — 신고서 ③ 1-35·1-36의 단일 소스(NBL2611-V9-RI05). 표시 전용(세액 불변). */

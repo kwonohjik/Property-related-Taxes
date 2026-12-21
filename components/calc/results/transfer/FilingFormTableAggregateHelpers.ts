@@ -37,6 +37,7 @@ import { resolveBreakdownLthdFilingCode } from "./filing-form-codes";
 import { resolveBreakdownReductionKind } from "./filing-form-codes";
 import { ruralPenaltyRow } from "./FilingFormTableRowDefs";
 import { resolveFilingRateCode } from "./filing-rate-code";
+import { splitPartTotalRateCode } from "./FilingFormSplitRateCode";
 import { reductionEligibleIncome } from "./reduction-eligible-income";
 import { sumReductionEligibleIncome } from "./reduction-eligible-income";
 import { selectPriorFiledIndices } from "@/lib/calc/multi-prior-filed";
@@ -345,7 +346,10 @@ export function buildAggregateRows(
     const assetRate = fmtRatePct(p.appliedRate);
     if (!isGbPartColumn && assetRate) setStr("taxRate", col, assetRate);
     // ③ 세율구분 코드 — 자산별. 엔진이 정한 호·표지(자산 echo `rateClause` 등)로 적는다 — 자산별 신고서(`breakdownToFilingResult`)도 같은 echo를 싣는다.
-    const assetCode = resolveFilingRateCode({
+    //   파트별 세율(§104⑤) 자산은 파트 호 echo로 한 열 규칙(`FilingFormSplitRateCode.ts`) — 다건이 파트를 남기는 분기의 자산 단위 `rateClause`(건물 취득일 기준)를 쓰지 않는다.
+    const assetCode = p.splitPartRateClauses
+      ? splitPartTotalRateCode(p.splitPartRateClauses, { assetKind: a?.assetKind, transferDate: colTransferDate, hasCountedRight: !!p.surchargeHouseholdHasCountedRight })
+      : resolveFilingRateCode({
       rateClause: p.rateClause,
       specialRateBasis: p.specialRateBasis,
       assetKind: a?.assetKind,

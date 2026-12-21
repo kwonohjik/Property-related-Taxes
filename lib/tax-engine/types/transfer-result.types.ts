@@ -337,6 +337,12 @@ export interface TransferTaxResult {
    */
   surchargeCountedRightCount?: number;
   /**
+   * [echo] 파트별 세율(소득세법 §104⑤) 판정을 거친 자산의 파트별 적용 호 — 신고서 ③ 세율구분 코드의 파트 열·합계 열 표시 전용(세액 무영향).
+   * 파트 판정(`resolveSplitAwareTax`의 `splitPartDetail`)이 있을 때만 싣는다. `rateClause`(다건 호별 합산·차손 통산 그룹 키)와 섞지 않는다.
+   * 계획서 `docs/02-design/features/split-part-filing-rate-code.plan.md`.
+   */
+  splitPartRateClauses?: import("../transfer-tax-split-part-rate-clause").SplitPartRateClause[];
+  /**
    * §104 밖 세율 특례 표지(조특법 §98①1호 20%) — 신고서 ③ 세율구분 코드(1-92) 표시 전용.
    * `rateClause`(§104 호 축)에 섞지 않는다 — 그룹핑 키가 그 값을 읽는다.
    */

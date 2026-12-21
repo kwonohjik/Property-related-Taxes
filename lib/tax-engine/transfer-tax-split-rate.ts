@@ -123,6 +123,8 @@ export interface SplitRatePart {
   /** 비사업용 토지 중과배제(부칙 제9270호 §14① 위기취득 또는 양도일 유예) echo */
   nblSurchargeExcluded?: boolean;
   nblSurchargeExcludedBy?: NblSurchargeExclusionReason;
+  /** 비사업용 토지 + 단기세율 채택 표지 — 파트의 `calcTax` 값 그대로(신고서 ③ 1-35·1-36 표시 전용 · 세액 무영향) */
+  nonBusinessLandShortTerm?: boolean;
 }
 
 export interface SplitPartRateResult {
@@ -335,6 +337,7 @@ function evaluateSplitPartTax(ctx: SplitPartRateContext): { parts: SplitPartRate
     surchargeRate: finals[i].surchargeRate,
     nblSurchargeExcluded: finals[i].nblSurchargeExcluded,
     nblSurchargeExcludedBy: finals[i].nblSurchargeExcludedBy,
+    nonBusinessLandShortTerm: finals[i].nonBusinessLandShortTerm,
   }));
   const aggregateProgressive = calculateProgressiveTax(taxBase, parsedRates.brackets);
 
@@ -452,6 +455,7 @@ function computePartialNblTax(
         surchargeRate: nblPart.surchargeRate,
         nblSurchargeExcluded: nblPart.nblSurchargeExcluded,
         nblSurchargeExcludedBy: nblPart.nblSurchargeExcludedBy,
+        nonBusinessLandShortTerm: nblPart.nonBusinessLandShortTerm,
       },
       {
         // 비사업용이 아닌 나머지 토지 — split의 「토지」 파트와 같은 자리다.
@@ -588,6 +592,7 @@ function resolveRentalHousingSplitTax(
     surchargeRate: p.tax.surchargeRate,
     nblSurchargeExcluded: p.tax.nblSurchargeExcluded,
     nblSurchargeExcludedBy: p.tax.nblSurchargeExcludedBy,
+    nonBusinessLandShortTerm: p.tax.nonBusinessLandShortTerm,
   });
   return {
     ...d.result,
