@@ -17,7 +17,7 @@ import type { NblPartLthdDetail, UsageConversionDetail } from "./types/transfer-
 import type { FbLthdSliceDetail } from "./types/fb-lthd.types";
 import { TRANSFER, LTHD_EXCLUSION_LABEL } from "./legal-codes/transfer";
 import { TRANSFER_REDUCTION_ARTICLE } from "./legal-codes/transfer-house";
-import { applyRate } from "./tax-utils";
+import { applyRate, applyRateFraction } from "./tax-utils";
 import type { Rental97Result } from "./transfer-reductions/types";
 import type { LthdExclusionReason } from "./legal-codes/transfer";
 import {
@@ -350,9 +350,18 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): void {
         sub: true,
       });
     } else if (totalRate > 0) {
-      // 보유·거주 기간분 각각 자기 공제율로 직접 산정(§95② 표2 / §95⑤). floor 잔액(≤1원)은
-      // 보유분(기저 공제)에 흡수 — 합 = 총 장특공제 불변식 유지. 세액은 총액만 사용(무관).
-      const residenceAmt = Math.floor((longTermHoldingDeduction * residencePct) / totalRate);
+      // 보유·거주 기간분 각각 자기 공제율로 직접 산정(§95② 표2 / §95⑤) — 과세대상 양도차익 × 공제율.
+      // 거주분 = floor(양도차익 × 거주율), 보유분 = 총 장특공제 − 거주분(합 = 총 장특공제 불변식). 세액은 총액만 사용(무관).
+      // 총액 = floor(양도차익 × (보유율 + 거주율))이라 보유분은 floor(양도차익 × 보유율)과 같거나 1원 크다(절사 잔액 흡수).
+      //   종전 「총 공제액 × 보유율 / 총율」 표기는 거주분 0%일 때 32% / 32%처럼 분수로 보여 읽기 어려웠다(2026-12-22 사용자 지적).
+      const directHolding = applyRateFraction(taxableGain, holdingPct, 100);
+      const directResidence = applyRateFraction(taxableGain, residencePct, 100);
+      const remainder = longTermHoldingDeduction - directHolding - directResidence;
+      // 총액이 「양도차익 × 총 공제율」 그 자체일 때만 직접 산식으로 쓴다(그러면 잔액은 0~1원) — 파트별 공제율 합·특칙 재할당 등
+      //   다른 경로로 정해진 총액이면 잔액이 우연히 1원이어도 양도차익 × 보유율로 설명되지 않는다 → 종전 안분 표기.
+      const direct =
+        longTermHoldingDeduction === applyRateFraction(taxableGain, totalRate, 100) && (remainder === 0 || remainder === 1);
+      const residenceAmt = direct ? directResidence : Math.floor((longTermHoldingDeduction * residencePct) / totalRate);
       const holdingAmt = longTermHoldingDeduction - residenceAmt;
       const basis = conv ? TRANSFER.LONG_TERM_DEDUCTION_CONVERSION : TRANSFER.LONG_TERM_DEDUCTION;
       const holdingDesc = conv
@@ -361,16 +370,23 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): void {
       const residenceDesc = conv
         ? `주택으로 보유한 기간 중 거주 ${residenceYearsForStep}년 × 4%, 40% 한도`
         : `거주 ${residenceYearsForStep}년 × 4%, 40% 한도`;
+      const won = (n: number) => n.toLocaleString("ko-KR");
       steps.push({
         label: LTHD_HOLDING_STEP_LABEL,
-        formula: `${longTermHoldingDeduction.toLocaleString("ko-KR")} × ${holdingPct}% / ${totalRate}% = ${holdingAmt.toLocaleString("ko-KR")} (${holdingDesc})`,
+        formula: direct
+          ? `${won(taxableGain)} × ${holdingPct}% = ${won(directHolding)}` +
+            (remainder === 1 ? ` + 절사 잔액 1 = ${won(holdingAmt)}` : "") +
+            ` (${holdingDesc})`
+          : `${won(longTermHoldingDeduction)} × ${holdingPct}% / ${totalRate}% = ${won(holdingAmt)} (${holdingDesc})`,
         amount: holdingAmt,
         legalBasis: basis,
         sub: true,
       });
       steps.push({
         label: LTHD_RESIDENCE_STEP_LABEL,
-        formula: `${longTermHoldingDeduction.toLocaleString("ko-KR")} × ${residencePct}% / ${totalRate}% = ${residenceAmt.toLocaleString("ko-KR")} (${residenceDesc})`,
+        formula: direct
+          ? `${won(taxableGain)} × ${residencePct}% = ${won(residenceAmt)} (${residenceDesc})`
+          : `${won(longTermHoldingDeduction)} × ${residencePct}% / ${totalRate}% = ${won(residenceAmt)} (${residenceDesc})`,
         amount: residenceAmt,
         legalBasis: basis,
         sub: true,
