@@ -113,13 +113,13 @@
 | # | 확인할 것 | 방법 | 상태 |
 |---|---|---|---|
 | V-1 | 4.1 주택 성분이 PHD Step 3과 같은가 | 격자 probe(단가 8종 × 면적 0.01~300㎡, 34,288건) | ✅ **다르다** — 9,097건(26.5%) 몇 원 차이. ⇒ 4.1을 「PHD 산식 leaf 공유」로 확정(설계 변경) |
-| V-2 | C1·C3 회귀 0 | 기존 겸용·PHD 테스트 전건 + `transfer.route.split-part-carryover.regression-grid` + P-3 | ⏳ Step 2 |
-| V-4 | B1 파트 모델(`mixed-use-part-acq.ts:356-359`)이 `est.housing`의 바뀐 양도가액·취득가액·`exp.housing`(단서용)을 그대로 쓰는가 | C5 anchor | ⏳ Step 2 |
+| V-2 | C1·C3 회귀 0 | 기존 겸용·PHD 테스트 전건 + `transfer.route.split-part-carryover.regression-grid` + P-3 | ✅ `vitest run phd pre-housing mixed-use sale-split depreciation` 336파일 4,723건 통과 · C1·C3 = 교재 신고서(385,580,773 · 127,292,309) · P-3 → C3만 red |
+| V-4 | B1 파트 모델(`mixed-use-part-acq.ts:356-359`)이 `est.housing`의 바뀐 양도가액·취득가액·`exp.housing`(단서용)을 그대로 쓰는가 | C5 anchor | ✅ C5(파트 모델)·C2(총액 모델) 파트 양도가액·환산취득가액이 원 단위 같음 · C8(파트 모델 단서)도 통과 |
 | V-5 | ④가 PHD에서 구분 가액을 싣는가 | 정독 | ✅ `transfer-tax-api-mixed-use-sale-split.ts:36`이 같은 scope 술어 — scope가 ok면 싣는다. 감가상각비는 `:69` `depreciationSupport` → 같은 scope(`depreciation-scope.ts:71-77`) |
-| V-6 | 결과 ① 섹션 echo(`saleSplit`)가 PHD에서도 채워지는가 | 컴포넌트 테스트 | ⏳ Step 3 |
+| V-6 | 결과 ① 섹션 echo(`saleSplit`)가 PHD에서도 채워지는가 | 컴포넌트 테스트 | ✅ echo는 PHD와 무관하게 `result.saleSplit`에 실린다(C5 단언) · ① 섹션은 PHD 분기 없음 |
 | V-7 | 차단을 단언하는 기존 테스트 | mutation(차단 줄 삭제) 후 `vitest run sale-split depreciation phd mixed-use`(333파일 4,666건) | ✅ **1건만 실패** — `__tests__/calc/mixed-use-sale-split-client.test.ts` 「[S-2] 공익수용·부담부증여·PHD → blocked」. 의도된 변경으로 PHD만 빼서 갱신 |
-| V-8 | 새 조문 인용 | 구현 후 diff grep | ⏳ Step 4 |
-| V-9 | §97②2호 단서 비교(가목 vs 나목)가 파트별 환산 합을 가목으로 쓰는가 — 판정 위치(총액 모델: 오케스트레이터 · 파트 모델: `transfer-tax-mixed-use-acq-mode.ts:100` 환산 파트 묶음) | C7 anchor에 가목 값 단언 | ⏳ Step 2 |
+| V-8 | 새 조문 인용 | 구현 후 diff grep | ✅ 새 조문 없음 — 화면 라벨 「시행령 §164⑦」은 같은 파일 기존 문구(「시행령 §164⑦ 역산 환산」)와 같은 인용 |
+| V-9 | §97②2호 단서 비교(가목 vs 나목)가 파트별 환산 합을 가목으로 쓰는가 — 판정 위치(총액 모델: 오케스트레이터 · 파트 모델: `transfer-tax-mixed-use-acq-mode.ts:100` 환산 파트 묶음) | C7 anchor에 가목 값 단언 | ✅ 가목 1,299,723,817 = 주택 파트별 환산 합 848,950,214 + 개산공제 + 상가 파트별 환산·개산공제 |
 
 > V-3(초판: 파트 모델 PHD 실효 vs scope 원값 어긋남)은 **삭제** — scope에서 PHD 줄 자체가 없어지므로 어긋날 술어가 없다.
 
@@ -192,3 +192,15 @@ C2(총액 모델) anchor는 같은 숫자에 토지·건물 취득일을 같게 
 - `buildingOnlyTransferExpense` — `transfer-tax-mixed-use-housing.ts:196·471`에서 이미 쓰이는 인자명 ✓ (`resolvePartNecessaryExpense` 인자)
 - C10·P-1~P-5 — §5·§7·§8에서 서로 참조가 맞는지 확인 ✓
 - 새 미해소 V-n 중 **설계를 바꾸는 것은 없다**(V-2·V-4·V-6·V-8·V-9는 구현 중 anchor로 확인하는 항목) → verdict **clean**(착수 가능)
+
+## 12. 구현 기록 (2026-12-21)
+
+| Step | 결과 |
+|---|---|
+| 0 | 대현동 교재 입력(화면 ④가 만든 요청 본문)으로 route anchor — C1 = 교재 신고서 원 단위 일치 · C5 = 400 「주택 공시 이전 취득(PHD)…」 확인 |
+| 1 | `phdTransferHousingComponents`(3-시점 엔진, 4부분 아닌 모드) · `mixedPhdTransferHousingStd`(겸용 면적 규칙) 추출 — 기존 4,709건 그대로 |
+| 2 | 주택 PHD 분기 salePart · 상속 분기 양도가액 · 단서 경로 양도비 축·건물 귀속 양도비 · 차단 줄 삭제 · S-2 갱신 — C2~C10 anchor, P-1~P-5 각각 의도한 anchor만 red |
+| 3 | ⑦ `PerPartConversionFormula` §164⑦ 라벨 · `MixedUseSeparateAcqRows` 파트별 환산 문구 — R-PHD-1~3, 화면 뮤테이션 2건 각각 해당 테스트만 red |
+| 5 | 브라우저(워크트리 dev 3107) — ⑤ 카드 노출·④ 요청 본문 `mixedUse.landTransferPrice` 확인 · 결과 파트 값·양도소득금액 379,613,811·산출세액 124,905,524 = anchor |
+
+§9 손계산은 첫 풀이 면적(90.29㎡)이었다 — anchor는 교재 면적(90.2·78.1㎡)으로 다시 손계산한 값을 쓴다(파일 머리 주석).
