@@ -13,11 +13,19 @@ import { agriFieldFlags } from "@/lib/calc/acquisition-agri-fields";
 import { seominFieldFlags } from "@/lib/calc/acquisition-seomin-fields";
 import { calamityFlags } from "@/lib/calc/acquisition-veteran-calamity-fields";
 import { veteranLoanFlags } from "@/lib/calc/acquisition-veteran-calamity-fields";
+import { popDeclineFlags } from "@/lib/calc/acquisition-local-reduction-fields";
+import { ruralHousingFlags } from "@/lib/calc/acquisition-local-reduction-fields";
+import { unsoldAptFlags } from "@/lib/calc/acquisition-local-reduction-fields";
+import { vacantHouseFlags } from "@/lib/calc/acquisition-local-reduction-fields";
 import { Step5BirthJeonse } from "./Step5BirthJeonse";
 import { Step5Farm } from "./Step5Farm";
 import { Step5Seomin } from "./Step5Seomin";
 import { Step5Calamity } from "./Step5Calamity";
 import { Step5VeteranLoan } from "./Step5VeteranLoan";
+import { Step5PopDecline } from "./Step5PopDecline";
+import { Step5UnsoldApt } from "./Step5UnsoldApt";
+import { Step5RuralHousing } from "./Step5RuralHousing";
+import { Step5VacantHouse } from "./Step5VacantHouse";
 import { Step5RentalBusiness } from "./Step5RentalBusiness";
 import { Step5Replacement } from "./Step5Replacement";
 import { Step5UrbanRedevelopment } from "./Step5UrbanRedevelopment";
@@ -49,6 +57,7 @@ interface Step5Props {
  * - 농업 감면 묶음 — 자경농지 §6① · 농업용 시설 §6② · 귀농인 §6④ (Step5Farm)
  * - 서민주택 §33② 면제 (Step5Seomin)
  * - 천재지변 피해 §92 (Step5Calamity) · 국가유공자 대부금 §29① (Step5VeteranLoan)
+ * - 인구감소지역 주택 §75의5 · 지방 미분양 아파트 §33의3 · 농어촌 주택개량 §16 · 빈집 정비 §75의6 (Step5PopDecline·UnsoldApt·RuralHousing·VacantHouse)
  * - 농특세 읍·면 지역 분기 (violet)
  * - 공유지분 취득 정보
  * tone: violet (감면·자격 정보)
@@ -72,6 +81,10 @@ export function Step5({
   const seomin = useMemo(() => seominFieldFlags(form), [form]);
   const calamity = useMemo(() => calamityFlags(form), [form]);
   const veteran = useMemo(() => veteranLoanFlags(form), [form]);
+  const popDecline = useMemo(() => popDeclineFlags(form), [form]);
+  const unsoldApt = useMemo(() => unsoldAptFlags(form), [form]);
+  const ruralHousing = useMemo(() => ruralHousingFlags(form), [form]);
+  const vacantHouse = useMemo(() => vacantHouseFlags(form), [form]);
   return (
     <div className="space-y-4">
       {/* 생애최초 주택 감면 */}
@@ -200,6 +213,18 @@ export function Step5({
 
       {/* 국가유공자 등 대부금(§29①) — 개인·구입·신축 계열 */}
       {veteran.visible && <Step5VeteranLoan form={form} set={set} />}
+
+      {/* 인구감소지역 주택(§75의5④) — 개인·주택·유상 또는 신축 */}
+      {popDecline.visible && <Step5PopDecline form={form} set={set} />}
+
+      {/* 지방 준공 후 미분양 아파트(§33의3④) — 개인·주택·매매 */}
+      {unsoldApt.visible && <Step5UnsoldApt form={form} set={set} />}
+
+      {/* 농어촌 주택개량(§16) — 개인·주택·신축·증축·개축 */}
+      {ruralHousing.visible && <Step5RuralHousing form={form} set={set} />}
+
+      {/* 빈집 정비(§75의6) — 개인·법인, 주택·건물, 신축 */}
+      {vacantHouse.visible && <Step5VacantHouse form={form} set={set} />}
 
       {/* 농특세 읍·면 지역 분기 */}
       {isHousing && (

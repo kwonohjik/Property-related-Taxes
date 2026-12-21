@@ -26,6 +26,7 @@ import { seominFieldFlags } from "@/lib/calc/acquisition-seomin-fields";
 import { isReplacementReductionVisible } from "@/components/calc/acquisition/shared";
 import { isRentalReductionVisible } from "@/components/calc/acquisition/shared";
 import { isUrbanRedevReductionVisible } from "@/components/calc/acquisition/shared";
+import { localReductionNames } from "@/lib/calc/acquisition-local-reduction-fields";
 import type { CalamityRegime, VeteranLoanRegime } from "@/lib/tax-engine/acquisition-veteran-calamity-era";
 
 const VETERAN_PROPERTIES = ["housing", "land", "land_farmland", "building"];
@@ -163,6 +164,16 @@ export function otherReductionNames(form: FormState, opts: { withUrbanRedev: boo
   if (agri.facility) names.push("농업용 시설");
   if (agri.returnFarmer) names.push("귀농인");
   if (seominFieldFlags(form).on) names.push("서민주택");
+  names.push(...localReductionNames(form));
+  return names;
+}
+
+/** 인구감소지역·미분양·농어촌 주택개량·빈집 카드용 — 켜져 있는 다른 감면 이름(자기 자신 제외). §73·§92·§29①도 함께 보인다 */
+export function competingReductionNames(form: FormState, self: string): string[] {
+  const names = otherReductionNames(form, { withUrbanRedev: true }).filter((n) => n !== self);
+  if (isReplacementAlsoOn(form)) names.push("토지수용 대체취득(§73)");
+  if (calamityFlags(form).on) names.push("천재지변 피해(§92)");
+  if (veteranLoanFlags(form).on) names.push("국가유공자 대부금(§29①)");
   return names;
 }
 

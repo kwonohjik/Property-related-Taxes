@@ -1,6 +1,7 @@
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { DateInput } from "@/components/ui/date-input";
 import { AddressSearch, type AddressValue } from "@/components/ui/address-search";
+import { regionCodeFromPnu } from "@/lib/calc/acquisition-local-reduction-fields";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { ResetButton } from "@/components/calc/shared/ResetButton";
@@ -249,10 +250,12 @@ export function Step0({
           // 상세주소는 저장할 필드가 없어 칸을 그리지 않는다 — 입력이 남지 않았다(계획서 address-detail-dead-input.plan.md R2)
           hideDetailInput
           value={{ road: form.road, jibun: form.jibun, building: form.building, detail: "", lng: "", lat: "", dong: form.dong || undefined, ho: form.ho || undefined } satisfies AddressValue}
-          onChange={(v) => setForm((f) => ({ ...f, jibun: v.jibun, road: v.road, building: v.building, dong: v.dong ?? "", ho: v.ho ?? "" }))}
+          // 소재지 시군구 코드(PNU 앞 5자리)를 함께 저장한다 — cross-field는 onChange에서(useEffect→store 미러링 금지).
+          //   pnu가 없는 호출(동·호 선택 등 `...value` 전달)은 코드를 건드리지 않고, 주소를 지우거나 직접 입력하면 pnu ""라 코드도 지운다
+          onChange={(v) => setForm((f) => ({ ...f, jibun: v.jibun, road: v.road, building: v.building, dong: v.dong ?? "", ho: v.ho ?? "", regionCode: v.pnu === undefined ? f.regionCode : regionCodeFromPnu(v.pnu) }))}
         />
         <p className="text-xs text-muted-foreground">
-          입력하면 다음 단계에서 시가표준액을 자동 조회할 수 있습니다.
+          입력하면 다음 단계에서 시가표준액을 자동 조회할 수 있습니다. 인구감소지역 주택·지방 미분양 아파트 감면은 검색 결과를 선택해야 지역을 판정합니다.
         </p>
       </div>
 
