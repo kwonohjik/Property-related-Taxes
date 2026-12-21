@@ -56,6 +56,21 @@ export function isTable2Applied(
 }
 
 /**
+ * `isTable2Applied`의 **대체 판정**(엔진 sub-step이 없을 때) — 호출부 3곳이 같은 인자로 부른다.
+ *
+ * 엔진은 표2(1세대1주택 특례)로 공제했으면 반드시 「보유 기간분 장특」·「거주 기간분 장특」 sub-step을 낸다
+ * (`transfer-tax-lthd-steps.ts` `isOneHouseSpecial`). 그러니 sub-step이 없는 결과는 표1이다 — 종전 `거주 ≥ 24개월`
+ * 추정은 2주택(표1)에 오래 거주한 자산을 표2로 오판해 거주 기간분을 만들어냈다(계획서
+ * `owner-split-phd-gate-and-lthd-table1-display.plan.md` D-2).
+ *
+ * 옛 결과는 이 성질을 믿을 수 없어 추정을 남긴다. 표지는 `lthdTable2OneHouseAxis`다 — 2026-10-11부터 일반 반환이
+ * 늘 싣고, sub-step(2026-05-12~)보다 늦게 생겼으므로 표지가 있으면 sub-step 규약을 따르는 엔진의 결과다.
+ */
+export function table2Fallback(result: { lthdTable2OneHouseAxis?: boolean }, residenceMonths: number): boolean {
+  return result.lthdTable2OneHouseAxis === undefined ? residenceMonths >= 24 : false;
+}
+
+/**
  * 보유분·거주분을 구한다.
  *
  * @param fallback 엔진 sub-step이 없을 때 쓰는 UI 계산 인자. 인자가 갈리면 단일 소스가

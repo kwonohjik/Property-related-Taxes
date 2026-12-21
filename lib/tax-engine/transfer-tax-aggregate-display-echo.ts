@@ -271,5 +271,13 @@ export function resolveLthdPartsEcho(result: TransferTaxResult): { holding?: num
   }
   const sd = result.splitDetail;
   const sum = sd?.nonBusinessLandPart ? sumSplitLthdAmounts(sd, result.longTermHoldingDeduction) : null;
-  return sum ? { holding: sum.holdingAmount, residence: sum.residenceAmount } : {};
+  if (sum) return { holding: sum.holdingAmount, residence: sum.residenceAmount };
+  // 표1 — 엔진은 표2로 공제했으면 반드시 sub-step을 낸다(위 첫 분기). 그러니 sub-step이 없으면 공제 전액이 보유 기간분이다.
+  //   종전에는 `{}`라 신고서·명세서가 거주 개월수(≥ 24개월)로 다시 나눠 2주택에 오래 거주한 자산에 거주 기간분을 만들었다
+  //   (계획서 `owner-split-phd-gate-and-lthd-table1-display.plan.md` D-2). 거주분은 싣지 않는다 — 「존재 자체가 표2 신호」 규약 유지.
+  //   표지(`lthdTable2OneHouseAxis` — 2026-10-11~, sub-step보다 늦게 생김)가 없는 옛 결과·겸용(자기 부분별 경로)은 종전대로 둔다.
+  if (result.lthdTable2OneHouseAxis !== undefined && !result.mixedUseDetail && result.longTermHoldingDeduction > 0) {
+    return { holding: result.longTermHoldingDeduction };
+  }
+  return {};
 }

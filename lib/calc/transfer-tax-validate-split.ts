@@ -47,6 +47,7 @@ import { ownerSplitDonorTotalFromCarryover } from "./transfer-land-part-cause";
 import { validateAcqAppraisalPair } from "./transfer-acq-appraisal";
 import { opt, saleAppraisalIsBasis, validateSaleStdAndAppraisal } from "./transfer-tax-validate-split-sale-std";
 import { validateLandPartCause } from "./transfer-tax-validate-split-part-cause";
+import { phdFlagEffective } from "./phd-toggle-scope";
 export {
   BUILDING_HOUSE_KIND_REQUIRED_MESSAGE,
   HOUSE_LAND_KIND_REQUIRED_MESSAGE,
@@ -191,9 +192,14 @@ export function validateSplitDirectInputs(
   //    `requiresAcqStdPrice`. 본인 파트 취득가액을 직접 입력하면 엔진은 비율을 쓰지 않고(분리 계산 성립) 카드도 닫히는데,
   //    종전엔 여기만 무조건 요구해 입력 칸 없는 영구 차단이었다. 두 파트가 모두 빈 경우(비율 안분이 유일한 도출 수단)는
   //    술어가 참이라 종전과 같다.
+  //
+  // §164⑦ 3시점 환산(PHD)이면 요구하지 않는다 — ⑤는 이 세 칸을 그리지 않고(`acqStdPriceBranch` "phd"), ④는 총액을 보내지 않으며
+  //   (`usesPhd`), 엔진은 3시점 경로로 먼저 반환한다. 바로 아래 나목(V8-N `ownerSplitHousingNeedsBuildingStd`)과 같은 술어다
+  //   (계획서 `owner-split-phd-gate-and-lthd-table1-display.plan.md` D-1 — 화면에 없는 칸을 요구해 1단계에서 막혔다).
   if (
     selfOwnsSplit &&
     !isSeparateAcquisition(asset) &&
+    !phdFlagEffective(asset) &&
     // ④가 보내는 값 기준(비소유 파트 stale 가격 제외) — ⑫·엔진·나목 술어와 같은 입력이어야 칸 없는 400이 없다.
     requiresAcqStdPrice(acqStdNeedFlagsOfAsset(asset), {
       landMode: effectivePartAcqMode(asset.landAcqMode, asset),

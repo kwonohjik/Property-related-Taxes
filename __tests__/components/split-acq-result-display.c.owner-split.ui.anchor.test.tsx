@@ -248,8 +248,11 @@ describe("OV-3 F1 — 합산 명세서 장특 보유분·거주분(자산별·�
     expect(lt(items, "ltResidencePart").value).toBe(0);
   });
 
-  it("분리 자산이 없는 집계는 종전 합계 경로 그대로(회귀 0)", () => {
+  it("분리 자산·echo가 없는 집계(옛 이력)는 종전 합계 경로 그대로(회귀 0)", () => {
     const plain = aggOf([plainLand(), { ...plainLand(), propertyId: "np3", propertyLabel: "건3" }]);
+    // 새 결과는 표1 자산도 보유분 echo(`resolveLthdPartsEcho` — 공제 전액)를 실어 합계가 자산별 합이 된다(계획서
+    // owner-split-phd-gate-and-lthd-table1-display D-2). 종전 합계 경로는 그 echo가 없는 옛 이력의 것이라 echo를 걷어 본다.
+    for (const p of plain.properties) if (p.filingDisplay) delete p.filingDisplay.lthdHoldingPart;
     const items = itemsOf(plain);
     const total = plain.totalLongTermHoldingDeduction;
     expect(lt(items, "ltHoldingPart").value).toBe(total);
