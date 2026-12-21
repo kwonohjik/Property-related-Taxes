@@ -147,6 +147,9 @@ const byFile = (hits: Set<string>) => {
   return m;
 };
 
+// 저장소 파일을 통째로 읽는 검사라 한 건에 3~5초다 — 전체 실행 부하에서 기본 5초를 넘겨 CI가 떨어졌다(2026-12-21 #4566, 5064ms).
+const SCAN_TIMEOUT = 30_000;
+
 describe("사용자 화면 문구에 개발자 식별자 금지 (전수 점검 가드)", () => {
   it("엔진·calc 고지 출구 — 기준선(검증 오류 문장)보다 늘지 않는다", () => {
     const files = [...walk(path.join(ROOT, "lib/tax-engine"), []), ...walk(path.join(ROOT, "lib/calc"), [])];
@@ -155,14 +158,14 @@ describe("사용자 화면 문구에 개발자 식별자 금지 (전수 점검 �
     const got = byFile(hits);
     const over = Object.entries(got).filter(([f, n]) => n > (BASELINE[f] ?? 0));
     expect(over.map(([f, n]) => `${f}: ${n}건(기준선 ${BASELINE[f] ?? 0}) — ${[...hits].filter((h) => h.startsWith(`${f}:`)).join(", ")}`)).toEqual([]);
-  });
+  }, SCAN_TIMEOUT);
 
   it("화면 컴포넌트·페이지(app/api 제외) — 개발자 식별자 0건", () => {
     const files = [...walk(path.join(ROOT, "components"), []), ...walk(path.join(ROOT, "app"), [])];
     const hits = new Set<string>();
     for (const f of files) scanUi(f).forEach((h) => hits.add(h));
     expect([...hits]).toEqual([]);
-  });
+  }, SCAN_TIMEOUT);
 
 
   it("[내부 용어] 화면 컴포넌트·페이지(app/api·admin·law 제외) — 0건", () => {
@@ -170,7 +173,7 @@ describe("사용자 화면 문구에 개발자 식별자 금지 (전수 점검 �
     const hits = new Set<string>();
     for (const f of files) scanTerms(f).forEach((h) => hits.add(h));
     expect([...hits]).toEqual([]);
-  });
+  }, SCAN_TIMEOUT);
 
   it("[내부 용어] lib의 문자열 — 기준선(개발자용 오류·규칙 키)보다 늘지 않는다", () => {
     const files = [...walk(path.join(ROOT, "lib/tax-engine"), [], /^lib\/tax-engine\/data$/), ...walk(path.join(ROOT, "lib/calc"), [])];
@@ -179,7 +182,7 @@ describe("사용자 화면 문구에 개발자 식별자 금지 (전수 점검 �
     const got = byFile(hits);
     const over = Object.entries(got).filter(([f, n]) => n > (TERM_BASELINE[f] ?? 0));
     expect(over.map(([f, n]) => `${f}: ${n}건(기준선 ${TERM_BASELINE[f] ?? 0}) — ${[...hits].filter((h) => h.startsWith(`${f}:`)).join(", ")}`)).toEqual([]);
-  });
+  }, SCAN_TIMEOUT);
 
   it("[내부 용어] 구별력 — 옛 문구 모양을 잡는다", () => {
     for (const t of ["엔진이 자동 판정합니다", "위 sub-lot 기준", "200% 가드 산정", "일반 증여세 과세로 폴백", "UI에서 한 카드로", "서버 계산 후 표시", "Phase 2 예정", "Case A 4부분 안분", "(원 단위 floor)"]) expect(INTERNAL_TERM.test(t)).toBe(true);

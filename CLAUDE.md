@@ -88,7 +88,7 @@ npm run verify:legal          # 법령 조문 상수 검증 (:refresh = 캐시 �
 | 상황 | 명령 |
 |---|---|
 | 작업 중 반복 검증 | `npx vitest run __tests__/tax-engine/{tax}/ __tests__/calc/` |
-| 세목 단위 회귀 | `npm run test:{transfer\|acquisition\|property\|comprehensive\|inheritance\|gift}` |
+| 세목 단위 회귀 | `npm run test:{transfer\|acquisition\|property\|comprehensive\|inheritance\|gift}` — 경로 필터 ∪ 세목 화면·API를 import하는 테스트(`scripts/test-tax-scope.mjs`) |
 | push 직전·PR 전 | pre-push가 자동 판정 / `npm run check:pre-pr` |
 
 - pre-push는 변경 경로로 범위를 자동 판정한다(`scripts/select-test-scope.sh`): `app`·`components`·`hooks`·`lib`·`__tests__`·`e2e/_helpers`의 `.ts`·`.tsx`만 → 바뀐 파일을 (간접으로라도) import하는 테스트 + 소스를 글자로 읽는 테스트(`scripts/test-graph-closure.mjs`) / `docs/**`·`*.md`·`e2e/**`(헬퍼 제외)만 → vitest 생략 / `lib/tax-engine/**`·TS 아닌 파일(JSON·fixture)·설정·`scripts`·setupFiles가 닿는 모듈·판정 불가 → 전체. 강제 전체는 `FULL_TEST=1 git push`.
