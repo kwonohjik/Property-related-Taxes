@@ -11,6 +11,7 @@
 import { ACQUISITION_BUSINESS as L, ACQUISITION_BUSINESS_CONST as C, ACQUISITION_RENTAL_CONST as RC } from "./legal-codes";
 import { factoryMinTaxApplies, periodEndIso, resolveFactoryRelocRange } from "./acquisition-business-era";
 import { calcMinTax177_2 } from "./acquisition-min-tax-177-2";
+import { isLuxuryReductionExcluded } from "./acquisition-surcharge/luxury";
 import { ruralDecreeListBasis } from "./acquisition-rural-decree-era";
 import { applyRate, safeMultiplyThenDivide } from "./tax-utils";
 import { addDays, format, isRealIsoDate, parseISO } from "./utc-date";
@@ -43,7 +44,7 @@ export function assessFactoryRelocReduction(args: FactoryRelocAssessArgs): Busin
   const isLand = args.propertyType === "land";
   if (!isLand && args.propertyType !== "building") reasons.push("물건 유형이 토지·건축물이 아니면 공장 지방 이전 감면 대상이 아닙니다.");
   if (!FACTORY_CAUSES.includes(args.acquisitionCause)) reasons.push("취득 원인이 유상취득(매매·경매·교환)·신축·증축·개축이 아니면 대상이 아닙니다(상속·증여 등 제외).");
-  if (input.isLuxuryProperty) reasons.push(`고급주택·골프장·고급오락장·고급선박 등 사치성 재산은 ${L.REDUCTION_EXCLUDED_PROPERTY}에 따라 감면 대상에서 제외됩니다.`);
+  if (isLuxuryReductionExcluded(input, args.acquisitionDate)) reasons.push(`고급주택·골프장·고급오락장·고급선박 등 사치성 재산은 ${L.REDUCTION_EXCLUDED_PROPERTY}에 따라 감면 대상에서 제외됩니다.`);
 
   // 확인 칸(D-8)
   if (input.factoryRelocFromMajorCity === undefined) reasons.push("(입력 필요) 이전 전 공장이 대도시(과밀억제권역 · 산업단지 제외)에 있었는지 입력되지 않았습니다.");

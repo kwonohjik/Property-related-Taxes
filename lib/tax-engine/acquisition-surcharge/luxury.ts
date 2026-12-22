@@ -58,6 +58,24 @@ export function isVillaLuxurySurchargeApplicable(acquisitionDate: string | undef
   return acquisitionDate < "2023-03-14";
 }
 
+/**
+ * 지방세특례제한법 §177(감면 제외대상) — 사치성 재산이면 감면에서 제외하는지(`ACQUISITION.REDUCTION_EXCLUDED_PROPERTY`).
+ *
+ * §177 1호(별장)는 「삭제<2023.3.14>」 — 지방세법 법률 제19230호 부칙 제16조①이 삭제했고 같은 법 부칙 제1조(공포한 날부터 시행)에
+ * 따라 2023.3.14.부터 시행한다(`ACQUISITION.VILLA_ABOLITION_ADDENDA`). 납세의무 성립(§20 취득일) 당시 법을 적용하므로
+ * 2023.3.14. 이후(당일 포함) 취득한 별장은 제외하지 않는다. 기준일 판정은 `isVillaLuxurySurchargeApplicable`과 같다
+ * (날짜 미입력이면 제외 유지 — 화면 경로는 ⑧이 별장 + 취득일 없음을 막는다).
+ * 사치성 유형을 고르지 않았으면 별장인지 알 수 없으므로 제외를 유지한다(모름 = 혜택 불성립).
+ * 감면 경로와 화면 표시가 같은 술어를 쓴다.
+ */
+export function isLuxuryReductionExcluded(
+  p: { isLuxuryProperty?: boolean; luxuryType?: string },
+  acquisitionDate: string | undefined,
+): boolean {
+  if (!p.isLuxuryProperty) return false;
+  return !(p.luxuryType === "villa" && !isVillaLuxurySurchargeApplicable(acquisitionDate));
+}
+
 /** 별장 중과 폐지 안내 — 중과 판정·사치성 세율 두 경로가 같은 문구를 쓴다 */
 export const VILLA_ABOLISHED_MESSAGE =
   `별장은 2023년 3월 14일 이후 취득분부터 ${ACQUISITION.LUXURY_SURCHARGE} 중과 대상에서 빠졌습니다(${ACQUISITION.VILLA_ABOLITION_ADDENDA} — 취득일 기준). 기본세율 적용.`;

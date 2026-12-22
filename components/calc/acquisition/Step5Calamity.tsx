@@ -7,6 +7,8 @@ import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { TaxHelp } from "@/components/calc/inputs/TaxHelp";
+import { formAcquisitionDateAnyProperty } from "@/lib/calc/acquisition-form-date";
+import { isLuxuryReductionExcluded } from "@/lib/tax-engine/acquisition-surcharge/luxury";
 import { calamityFlags } from "@/lib/calc/acquisition-veteran-calamity-fields";
 import { calamityLossPreview } from "@/lib/calc/acquisition-veteran-calamity-fields";
 import { isReplacementAlsoOn } from "@/lib/calc/acquisition-veteran-calamity-fields";
@@ -31,6 +33,11 @@ const hintCls = "text-xs text-muted-foreground mt-1";
  */
 export function Step5Calamity({ form, set }: Props) {
   const f = useMemo(() => calamityFlags(form), [form]);
+  // 지특법 §177 제외 — 엔진과 같은 술어(2023.3.14. 이후 취득 별장은 제외 아님 · §20 취득일 기준, 물건 유형 무관)
+  const luxuryExcluded = useMemo(
+    () => isLuxuryReductionExcluded({ isLuxuryProperty: form.isLuxuryProperty, luxuryType: form.luxuryType }, formAcquisitionDateAnyProperty(form) ?? undefined),
+    [form],
+  );
   const preview = useMemo(() => calamityLossPreview(form), [form]);
   const others = useMemo(() => {
     const names = otherReductionNames(form, { withUrbanRedev: true });
@@ -152,7 +159,7 @@ export function Step5Calamity({ form, set }: Props) {
           </>
         )}
 
-        {f.visible && form.isLuxuryProperty && (
+        {f.visible && luxuryExcluded && (
           <p className="text-xs text-muted-foreground">고급주택·골프장 등 사치성 재산은 감면 대상이 아닙니다 — 1단계에서 「해당 없음」으로 바꿀 수 있습니다</p>
         )}
 

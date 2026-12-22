@@ -9,6 +9,7 @@
  */
 import { ACQUISITION, ACQUISITION_REPLACEMENT, ACQUISITION_REPLACEMENT_CONST as C } from "./legal-codes";
 import { resolveReplacementEra } from "./acquisition-replacement-era";
+import { isLuxuryReductionExcluded } from "./acquisition-surcharge/luxury";
 import { ruralDecreeListBasis } from "./acquisition-rural-decree-era";
 import type { AdditionalTaxResult } from "./acquisition-tax-rate";
 import { format, parseISO } from "./utc-date";
@@ -26,7 +27,7 @@ export const REPLACEMENT_CAUSES: readonly string[] = ["purchase", "new_construct
 export type ReplacementRecalc = (excess: number) => { tax: number; additional: AdditionalTaxResult };
 
 export interface ReplacementArgs {
-  input: ReplacementReductionInput & { standardValue?: number; isLuxuryProperty?: boolean };
+  input: ReplacementReductionInput & { standardValue?: number; isLuxuryProperty?: boolean; luxuryType?: string };
   propertyType: string;
   acquisitionCause: string;
   /** §20 확정 취득일 */
@@ -68,7 +69,8 @@ export function assessReplacementReduction(args: ReplacementArgs): ReplacementDe
     reasons.push("취득 원인이 매매(분양 포함)·신축(건축허가)·공매·경매·교환이 아니면 대체취득 감면 대상이 아닙니다(증여·상속·부담부증여 등 제외 — 「계약을 체결하거나 건축허가를 받고」).");
     return fail();
   }
-  if (input.isLuxuryProperty) {
+  // 사치성 판정 기준일은 §20 취득일(분양 경로의 분양계약일 effectiveAcq가 아니다 — 납세의무 성립 시점)
+  if (isLuxuryReductionExcluded(input, acquisitionDate)) {
     reasons.push("고급주택·골프장·고급오락장·고급선박 등 사치성 재산은 지방세특례제한법 §177에 따라 감면 대상에서 제외됩니다.");
     legalBasis.push(ACQUISITION.REDUCTION_EXCLUDED_PROPERTY);
     return fail();
