@@ -122,6 +122,11 @@ describe("IC3-2 단서 max 뒤 가산 · IC3-4·5 의제취득일 전 ③ 채택
     expect(r.cards).toMatchObject({ land: [306_000_000, 6_000_000], building: [172_731_161, undefined] });
     expect([before.tax, r.tax]).toEqual([293_104_038, 291_340_038]);
   });
+  it("1980 상속 — 건물 평가액이 ③보다 크면(①② 채택) 건물도 +4,000,000 (리뷰 게이트 anchor 보강)", async () => {
+    const c = { ...INH("1980-05-01"), gbBuildingInheritedValue: "300000000" } as Partial<AssetForm>;
+    const r = await run(formOf("단건", { ...c, ...INC }));
+    expect(r.cards).toMatchObject({ land: [306_000_000, 6_000_000], building: [304_000_000, 4_000_000] });
+  });
 });
 
 describe("IC3-11 환산 경로의 실가 파트(토지 상속 + 건물 매매 환산) — 카드 echo", () => {
@@ -168,5 +173,7 @@ describe("IC3-13 사이드바 · 지분 축소 · 술어", () => {
     const bg = a({ ...INH("2005-05-01"), transferType: "burdened_gift" } as Partial<AssetForm>);
     expect([gbInheritanceIncidentalPartState(bg, "land"), inheritanceIncidentalCostClosedReason(bg)]).toEqual([null, "burdened_gift"]);
     expect(inheritanceIncidentalCostClosedReason(a(INH("2005-05-01")))).toBe("part_cards");
+    // 레거시 부담부증여 원인값(acquisitionCause) — ④ isBurdenedGiftGb와 같은 축으로 닫는다(리뷰 L-2)
+    expect(gbInheritanceIncidentalPartState(a({ ...INH("2005-05-01"), acquisitionCause: "burdened_gift" } as Partial<AssetForm>), "building")).toBeNull();
   });
 });

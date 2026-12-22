@@ -109,7 +109,8 @@ type GbIncidentalAsset = Pick<
 export type GbIncidentalPartState = "open" | "bundled_gift" | null;
 
 export function gbInheritanceIncidentalPartState(asset: GbIncidentalAsset, part: "land" | "building"): GbIncidentalPartState {
-  if (asset.assetKind !== "general_building" || asset.transferType === "burdened_gift") return null;
+  // 부담부증여 — 신규 `transferType`과 레거시 `acquisitionCause`(④ `isBurdenedGiftGb`와 같은 두 축). 그 분기는 파트 슬롯을 읽지 않는다(3차 V-2).
+  if (asset.assetKind !== "general_building" || asset.transferType === "burdened_gift" || asset.acquisitionCause === "burdened_gift") return null;
   if (asset.familyBusinessInheritance !== undefined && sendsFamilyBusinessInheritance(asset)) return null;
   const cause = part === "land" ? asset.acquisitionCause : asset.gbBuildingAcquisitionCause;
   if (cause === "inheritance") return "open";

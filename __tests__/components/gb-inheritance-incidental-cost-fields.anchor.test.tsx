@@ -8,6 +8,8 @@ import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { GbInheritanceIncidentalCostFields } from "@/components/calc/transfer/GbInheritanceIncidentalCostFields";
 import { CompanionAcquisitionCauseSection } from "@/components/calc/transfer/CompanionAcquisitionCauseSection";
+import { GbResultBlocks } from "@/components/calc/results/transfer/GbResultBlocks";
+import type { GbBlockView } from "@/components/calc/results/transfer/gb-result-block-views";
 
 afterEach(() => cleanup());
 
@@ -46,5 +48,25 @@ describe("UF3-1 일반건물 파트 칸", () => {
     const c = render(<CompanionAcquisitionCauseSection asset={gb()} onChange={() => {}} isNewConstruction={false} />).container;
     expect(c.querySelectorAll('[data-testid="gb-inheritance-incidental-cost"]').length).toBe(1);
     expect(c.querySelector('[data-field="inheritanceIncidentalCost"]')).toBeNull();
+  });
+});
+
+describe("UF3-2 결과 블록 — 「상속개시일 평가액」 라벨 옆 부대비용 표시(리뷰 M-1)", () => {
+  it("카드 echo가 있는 파트만 「+ 취득세 등 부대비용」", () => {
+    const view = {
+      detail: {
+        acquisitionByInheritance: true, buildingAcquisitionByInheritance: true,
+        assetCards: [
+          { propertyId: "land", propertyType: "land", inheritanceIncidentalCost: 6_000_000 },
+          { propertyId: "building", propertyType: "general_building_unit" },
+        ],
+      },
+      asset: undefined,
+      partAcquisitionPrice: (k: "land" | "building") => (k === "land" ? 306_000_000 : 100_000_000),
+    } as unknown as GbBlockView;
+    const c = render(<GbResultBlocks view={view} />).container;
+    const notes = c.querySelectorAll('[data-testid="gb-inherited-incidental-note"]');
+    expect(notes.length).toBe(1);
+    expect(notes[0].textContent).toContain("6,000,000");
   });
 });
