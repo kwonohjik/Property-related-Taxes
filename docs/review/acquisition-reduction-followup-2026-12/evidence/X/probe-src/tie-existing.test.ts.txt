@@ -1,0 +1,12 @@
+/** 축 X probe — 기존 감면(생애최초) vs 새 감면(미분양) 동액 → 기존이 이기는지 · 동액 고지 */
+import { describe, it } from "vitest";
+import { house, unsold } from "../../tax-engine/acquisition-tax/regional-housing-fixtures";
+
+describe("4억 아파트 · 생애최초 200만 공제 vs 미분양 25% + 조례 25% = 200만", () => {
+  it("tie", () => {
+    const r = house(400_000_000, "2026-06-01", { isFirstHome: true, isMetropolitanRegion: false, ...unsold({ unsoldAptOrdinanceRate: 0.25 }) });
+    console.log(JSON.stringify({ type: r.reductionType, amt: r.reductionAmount, after: r.totalTaxAfterReduction,
+      unsold: r.unsoldAptDetail?.ineligibleReasons, tieNote: r.warnings.filter((w) => w.includes("같습니다")),
+      leftover: r.warnings.filter((w) => w.includes("지방 미분양 아파트 감면 적용")) }, null, 1));
+  });
+});

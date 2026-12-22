@@ -1,0 +1,91 @@
+/**
+ * 축 X probe — 공통 배관(감면 선택·부가세·결과 조립). 운영 코드 수정 없음 · 출력만 본다.
+ */
+import { describe, it } from "vitest";
+import { computeReductionSurtax } from "../../../lib/tax-engine/acquisition-reduction-surtax";
+import { calcAcquisitionTax } from "../../../lib/tax-engine/acquisition-tax";
+import type { AcquisitionTaxInput } from "../../../lib/tax-engine/types/acquisition.types";
+import { replBuy } from "../../tax-engine/_helpers/replacement";
+import { house, built as builtHouse, pop, unsold, vacant } from "../../tax-engine/acquisition-tax/regional-housing-fixtures";
+import { built as builtBiz, bought, su, kc, fr } from "../../tax-engine/acquisition-tax/business-fixtures";
+
+const log = (t: string, o: unknown) => console.log(`\n### ${t}\n${JSON.stringify(o, null, 1)}`);
+const pick = (r: ReturnType<typeof calcAcquisitionTax>) => ({
+  totalTax: r.totalTax, acquisitionTax: r.acquisitionTax, reductionType: r.reductionType, reductionAmount: r.reductionAmount,
+  edu: r.localEducationTaxReduction, rural6: r.ruralSpecialTaxReduction, ruralOn: r.ruralSpecialTaxOnReduction, after: r.totalTaxAfterReduction,
+  stacked: r.stackedReduction,
+});
+
+describe("P1 computeReductionSurtax — 새 7감면 감면분 농특세 분기", () => {
+  it("건축물·면적 미입력 / 주택 120㎡ / 주택 84㎡", () => {
+    const types = ["population_decline", "unsold_apt", "rural_housing", "vacant_house", "knowledge_center", "startup", "factory_relocation"] as const;
+    for (const pt of [{ propertyType: "building" }, { propertyType: "housing", areaSqm: 120 }, { propertyType: "housing", areaSqm: 84 }]) {
+      for (const t of types) {
+        const s = computeReductionSurtax({
+          reductionType: t, reductionAmount: 1_000_000, reductionRate: 0.25, localEducationTax: 400_000,
+          ruralSpecialTax: 400_000, ruralSpecialTaxBase: 4_000_000, acquisitionDate: "2026-06-01",
+          limited25: t === "population_decline" || t === "unsold_apt" || t === "vacant_house" ? { ordinanceRate: 0, capped: true } : undefined,
+          fixedDeductionCap: t === "rural_housing" ? 2_800_000 : undefined,
+          ...pt,
+        });
+        log(`${JSON.stringify(pt)} ${t}`, { ruralOn: s.ruralSpecialTaxOnReduction, edu: s.localEducationTaxReduction, rural6: s.ruralSpecialTaxReduction, lb: s.legalBasis });
+      }
+    }
+  });
+});
+
+describe("P2 미분양 전용 85.004㎡ — 판정 round2 vs 비과세 판정 원값", () => {
+  it("85.004 / 85", () => {
+    for (const a of [85, 85.004]) {
+      const r = house(300_000_000, "2026-06-01", { areaSqm: a, ...unsold() });
+      log(`unsold area ${a}`, { ...pick(r), eligible: r.unsoldAptDetail?.isEligible, reasons: r.unsoldAptDetail?.ineligibleReasons });
+    }
+  });
+});
+
+describe("P3 §73 + §80 공장 이전 순차 적용 — §177의2 판정 세액(AR-07)", () => {
+  it("법인 토지 12억 · 보상금 6억 / 11.5억", () => {
+    for (const comp of [600_000_000, 1_150_000_000]) {
+      const r = replBuy(1_200_000_000, comp, "2026-12-15", {
+        propertyType: "land", acquiredBy: "corporation", areaSqm: undefined, ...fr(), replacementContractDate: "2026-05-01", replacementBasisDate: "2025-12-20",
+      } as Partial<AcquisitionTaxInput>);
+      log(`comp ${comp}`, { ...pick(r), repl: r.replacementDetail?.amount, replElig: r.replacementDetail?.isEligible, replReasons: r.replacementDetail?.ineligibleReasons,
+        fr: { amt: r.factoryRelocDetail?.amount, minTax: r.factoryRelocDetail?.minTaxApplied, formula: r.factoryRelocDetail?.formula, reasons: r.factoryRelocDetail?.ineligibleReasons } });
+    }
+  });
+});
+
+describe("P4 창업중소기업 + 빈집 정비 + 지식산업센터 동시", () => {
+  it("법인 건물 신축 2억 · 빈집 철거 2026-03-10", () => {
+    const r = builtBiz(200_000_000, { ...su(), ...vacant(), ...kc() });
+    log("startup+vacant+kc", { ...pick(r),
+      startup: { e: r.startupDetail?.isEligible, a: r.startupDetail?.amount, why: r.startupDetail?.ineligibleReasons },
+      vacant: { e: r.vacantHouseDetail?.isEligible, a: r.vacantHouseDetail?.amount, why: r.vacantHouseDetail?.ineligibleReasons, w: r.vacantHouseDetail?.warnings },
+      kc: { e: r.knowledgeCenterDetail?.isEligible, a: r.knowledgeCenterDetail?.amount, why: r.knowledgeCenterDetail?.ineligibleReasons },
+      warnings: r.warnings });
+  });
+});
+
+describe("P5 인구감소 + 빈집 동액 (신축 주택 2억 · 둘 다 한도 75만)", () => {
+  it("tie", () => {
+    const r = builtHouse(200_000_000, "2026-12-01", { ...pop(), ...vacant() });
+    log("pop+vacant", { ...pick(r),
+      pop: { e: r.popDeclineDetail?.isEligible, a: r.popDeclineDetail?.amount, why: r.popDeclineDetail?.ineligibleReasons },
+      vacant: { e: r.vacantHouseDetail?.isEligible, a: r.vacantHouseDetail?.amount, why: r.vacantHouseDetail?.ineligibleReasons },
+      warnings: r.warnings });
+  });
+});
+
+describe("P6 인구감소 조례 4% — 계산 과정 교육세 감면율 표시", () => {
+  it("3억 매매 2026 · 조례 0.04", () => {
+    const r = house(300_000_000, "2026-06-01", { ...pop({ popDeclineOrdinanceRate: 0.04 }) });
+    log("pop ord 4%", { ...pick(r), steps: r.steps.filter((s) => /교육세 감면|인구감소/.test(s.label)).map((s) => s.formula) });
+  });
+});
+
+describe("P7 §80 85% · 지식산업센터·창업 6호 R 경로 / §80 초과액 경로 · 중과 시 §80", () => {
+  it("land 12억 · §80 vs §58의3(토지 매입)", () => {
+    const r = bought("land", 1_200_000_000, { ...fr(), ...su() });
+    log("fr+su land 12억", { ...pick(r), fr: r.factoryRelocDetail?.amount, su: r.startupDetail?.amount, suWhy: r.startupDetail?.ineligibleReasons, warnings: r.warnings.filter((w) => /공장|창업/.test(w)) });
+  });
+});

@@ -1,0 +1,37 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.12 /Users/malugeum/workspace/Property-related-Taxes-acqrv2
+
+stdout | __tests__/zz-probe-acqrv2/R-verify/rv-probe-1.test.ts > R-verify > R-01 화면 경로 — 사치성 재산 토글 + §16/§75의6 카드
+[R01-§16-일반] ⑧=[null,null,null,null,null,null] body.isLuxury=undefined zod=true cardVisible(rural/vacant)=true/true acqTax=2800000 total=3160000 type=rural_housing amt=2800000 edu=160000 r6=200000 after=0 eligible=true formula=취득세 2,800,000원 — 280만원 이하라 전액 면제(최소납부 적용 제외)
+[R01-§16-일반] §177·사치성 언급=[]
+[R01-§16-사치성] ⑧=[null,null,null,null,null,null] body.isLuxury=true zod=true cardVisible(rural/vacant)=true/true acqTax=10800000 total=11960000 type=rural_housing amt=2800000 edu=0 r6=280000 after=8880000 eligible=true formula=취득세 10,800,000원 − 280만원 공제 = 2,800,000원
+[R01-§16-사치성] §177·사치성 언급=["사치성 재산 단독 중과(§13⑤): 2.8% + 8%p = 10.8%"]
+[R01-§75의6-일반] ⑧=[null,null,null,null,null,null] body.isLuxury=undefined zod=true cardVisible(rural/vacant)=true/true acqTax=28000000 total=31600000 type=vacant_house amt=750000 edu=400000 r6=75000 after=30525000 eligible=true formula=취득세 28,000,000원 × 25% = 7,000,000원 → 한도 750,000원 적용 750,000원
+[R01-§75의6-일반] §177·사치성 언급=[]
+[R01-§75의6-사치성] ⑧=[null,null,null,null,null,null] body.isLuxury=true zod=true cardVisible(rural/vacant)=true/true acqTax=108000000 total=119600000 type=vacant_house amt=750000 edu=400000 r6=75000 after=118525000 eligible=true formula=취득세 108,000,000원 × 25% = 27,000,000원 → 한도 750,000원 적용 750,000원
+[R01-§75의6-사치성] §177·사치성 언급=["사치성 재산 단독 중과(§13⑤): 2.8% + 8%p = 10.8%"]
+[R01-§75의6-건물-사치성] ⑧=[null,null,null,null,null,null] body.isLuxury=true zod=true cardVisible(rural/vacant)=false/true acqTax=108000000 total=119600000 type=vacant_house amt=750000 edu=400000 r6=75000 after=118525000 eligible=true formula=취득세 108,000,000원 × 25% = 27,000,000원 → 한도 750,000원 적용 750,000원
+[R01-§75의6-건물-사치성] §177·사치성 언급=["사치성 재산 단독 중과(§13⑤): 2.8% + 8%p = 10.8%"]
+
+stdout | __tests__/zz-probe-acqrv2/R-verify/rv-probe-1.test.ts > R-verify > R-02 §16 공제 구간 산식
+[R02-§16-3억] ⑧=[null,null,null,null,null,null] body.isLuxury=undefined zod=true cardVisible(rural/vacant)=true/true acqTax=8400000 total=9480000 type=rural_housing amt=2800000 edu=0 r6=280000 after=6400000 eligible=true formula=취득세 8,400,000원 − 280만원 공제 = 2,800,000원
+[R02-§16-3억] §177·사치성 언급=[]
+
+stdout | __tests__/zz-probe-acqrv2/R-verify/rv-probe-1.test.ts > R-verify > R-03 증축 합산 150㎡ 초과 부칙 고지
+[R03-증축100+60] ⑧5=null zod=true eligible=false 부칙고지=false reasons=["증축 후 연면적 합계 160㎡(기존 100㎡ + 취득 60㎡)가 150㎡를 넘습니다 (지방세특례제한법 §16①)"]
+[R03-신축160] eligible=false 부칙고지=true
+
+stdout | __tests__/zz-probe-acqrv2/R-verify/rv-probe-1.test.ts > R-verify > R-04 조례 0~25% 전수 — steps 교육세 감면율 표시 vs 실제
+[R04 4%] 불일치 rate=0.29 shown=28% eduCut=92800 formula=지방교육세 320,000 × 취득세 감면율 28% = 92,800
+[R04] 전수 끝
+
+ ✓ |node| __tests__/zz-probe-acqrv2/R-verify/rv-probe-1.test.ts (4 tests) 35ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  13:51:44
+   Duration  1.22s (transform 377ms, setup 0ms, import 1.03s, tests 35ms, environment 0ms)
+

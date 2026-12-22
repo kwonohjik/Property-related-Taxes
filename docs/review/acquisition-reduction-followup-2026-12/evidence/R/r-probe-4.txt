@@ -1,0 +1,22 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.12 /Users/malugeum/workspace/Property-related-Taxes-acqrv2
+
+stdout | __tests__/zz-probe-acqrv2/R/r-probe-4.test.ts > R probe 4 > §16 공제 — steps 문구
+[S16 step] 농어촌 주택개량 감면 | 취득세 8,400,000원 − 280만원 공제 = 2,800,000원 | -2800000
+[S16 step] 감면 후 최종 납부세액 | 합계 9,480,000 − 농어촌 주택개량 감면 2,800,000 − 농어촌특별세 부과분 감면 280,000 = 6,400,000 | 6400000
+
+stdout | __tests__/zz-probe-acqrv2/R/r-probe-4.test.ts > R probe 4 > §75의6 조례 4% — 교육세 감면 steps 문구 vs 실제 감면액
+[V4 detail] reductionRate=0.29 eduTax=320000 eduCut=92800 기대(29%)=92800
+[V4 step] 지방교육세 감면 | 지방교육세 320,000 × 취득세 감면율 28% = 92,800 | -92800
+
+ ✓ |node| __tests__/zz-probe-acqrv2/R/r-probe-4.test.ts > R probe 4 > §16 공제 — steps 문구 16ms
+ ✓ |node| __tests__/zz-probe-acqrv2/R/r-probe-4.test.ts > R probe 4 > §75의6 조례 4% — 교육세 감면 steps 문구 vs 실제 감면액 1ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  13:48:07
+   Duration  1.11s (transform 308ms, setup 0ms, import 932ms, tests 17ms, environment 0ms)
+

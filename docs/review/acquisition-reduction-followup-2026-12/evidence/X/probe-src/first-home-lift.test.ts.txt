@@ -1,0 +1,25 @@
+/** 축 X probe — 생애최초 §13의2 중과 배제(lift) 계산에서 새 감면이 이기면? (운영 코드 수정 없음) */
+import { describe, it } from "vitest";
+import { house, unsold, pop } from "../../tax-engine/acquisition-tax/regional-housing-fixtures";
+
+const log = (t: string, r: ReturnType<typeof house>) => console.log(`\n### ${t}\n${JSON.stringify({
+  appliedRate: r.appliedRate, isSurcharged: r.isSurcharged, acquisitionTax: r.acquisitionTax, totalTax: r.totalTax,
+  reductionType: r.reductionType, reductionAmount: r.reductionAmount, taxAfterReductionAcq: r.acquisitionTax - (r.reductionAmount ?? 0),
+  edu: r.localEducationTaxReduction, rural6: r.ruralSpecialTaxReduction, after: r.totalTaxAfterReduction,
+  unsold: { e: r.unsoldAptDetail?.isEligible, a: r.unsoldAptDetail?.amount, why: r.unsoldAptDetail?.ineligibleReasons },
+  pop: { e: r.popDeclineDetail?.isEligible, a: r.popDeclineDetail?.amount, why: r.popDeclineDetail?.ineligibleReasons },
+  exceptions: r.surchargeDetail, warnings: r.warnings.filter((w) => /생애최초|중과|13조의2|§180/.test(w)),
+}, null, 1)}`);
+
+// 주거용 오피스텔 2채(§13의3 주택 수 가산 · §36의3 주택 소유 불포함 — surcharge/index.ts:552 주석) + 비조정 3번째 주택 → §13의2 8%
+const base = { houseCountAfter: 3, isRegulatedArea: false, isMetropolitanRegion: false, areaSqm: 84 } as const;
+
+describe("생애최초 lift × 지방 미분양(조례 25%)", () => {
+  it("6억 아파트 2026-06-01", () => {
+    log("A 감면 없음(중과 기준)", house(600_000_000, "2026-06-01", { ...base }));
+    log("B 생애최초만", house(600_000_000, "2026-06-01", { ...base, isFirstHome: true }));
+    log("C 미분양만(조례 25%)", house(600_000_000, "2026-06-01", { ...base, ...unsold({ unsoldAptOrdinanceRate: 0.25 }) }));
+    log("D 생애최초 + 미분양(조례 25%)", house(600_000_000, "2026-06-01", { ...base, isFirstHome: true, ...unsold({ unsoldAptOrdinanceRate: 0.25 }) }));
+    log("E 생애최초 + 미분양(조례 없음)", house(600_000_000, "2026-06-01", { ...base, isFirstHome: true, ...unsold() }));
+  });
+});

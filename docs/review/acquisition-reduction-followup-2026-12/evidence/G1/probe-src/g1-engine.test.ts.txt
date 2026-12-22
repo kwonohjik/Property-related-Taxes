@@ -1,0 +1,80 @@
+/** G1 probe — §92(·§73 대조) 1차 감면 뒤 §80·§58의2·§58의3·§75의5·§33의3④ 순차 적용 (리뷰 전용 · 운영 코드 무변경) */
+import { describe, it } from "vitest";
+import { calcAcquisitionTax } from "../../../lib/tax-engine/acquisition-tax";
+import type { AcquisitionTaxInput } from "../../../lib/tax-engine/types/acquisition.types";
+import { replBuy } from "../../tax-engine/_helpers/replacement";
+import { fr, kc, su, SGG as BSGG } from "../../tax-engine/acquisition-tax/business-fixtures";
+import { pop, unsold, house } from "../../tax-engine/acquisition-tax/regional-housing-fixtures";
+
+type R = ReturnType<typeof calcAcquisitionTax>;
+const show = (label: string, r: R) => {
+  const d = r.factoryRelocDetail;
+  const c = r.calamityDetail;
+  console.log(
+    `[${label}] acqTax=${r.acquisitionTax} edu=${r.localEducationTax} r6=${r.ruralSpecialTax} total=${r.totalTax} type=${r.reductionType} amt=${r.reductionAmount} ` +
+      `eduRed=${r.localEducationTaxReduction ?? 0} r6Red=${r.ruralSpecialTaxReduction ?? 0} rOn=${r.ruralSpecialTaxOnReduction ?? 0} after=${r.totalTaxAfterReduction}\n` +
+      `  cal eligible=${c?.isEligible} amt=${c?.amount} excess=${c?.excess} excessTax=${c?.excessTax} edu=${c?.localEducationTaxReduction} r6=${c?.ruralSpecialTaxReduction} reasons=${JSON.stringify(c?.ineligibleReasons ?? [])}\n` +
+      `  rep amt=${r.replacementDetail?.amount} eligible=${r.replacementDetail?.isEligible}\n` +
+      `  stacked=${JSON.stringify(r.stackedReduction ?? null)}\n` +
+      `  fr eligible=${d?.isEligible} amt=${d?.amount} rate=${d?.reductionRate} detailEdu=${d?.localEducationTaxReduction} detailR6=${d?.ruralSpecialTaxReduction} excess=${d?.excess} excessTax=${d?.excessTax} min=${d?.minTaxApplied} formula=${d?.formula ?? "-"} reasons=${JSON.stringify(d?.ineligibleReasons ?? [])}\n` +
+      `  kc=${JSON.stringify(r.knowledgeCenterDetail ? { e: r.knowledgeCenterDetail.isEligible, a: r.knowledgeCenterDetail.amount, f: r.knowledgeCenterDetail.formula, re: r.knowledgeCenterDetail.ineligibleReasons } : null)}\n` +
+      `  su=${JSON.stringify(r.startupDetail ? { e: r.startupDetail.isEligible, a: r.startupDetail.amount, f: r.startupDetail.formula, re: r.startupDetail.ineligibleReasons } : null)}\n` +
+      `  pop=${JSON.stringify(r.popDeclineDetail ? { e: r.popDeclineDetail.isEligible, a: r.popDeclineDetail.amount, f: r.popDeclineDetail.formula, re: r.popDeclineDetail.ineligibleReasons } : null)}\n` +
+      `  unsold=${JSON.stringify(r.unsoldAptDetail ? { e: r.unsoldAptDetail.isEligible, a: r.unsoldAptDetail.amount, f: r.unsoldAptDetail.formula, re: r.unsoldAptDetail.ineligibleReasons } : null)}\n` +
+      `  warnings(stack/legacy)=${JSON.stringify(r.warnings.filter((w) => /§180|감면율이 높은|순차|남은/.test(w)))}`,
+  );
+};
+
+/** 법인 건물 매매(4%) 10억 · 잔금 2026-12-15 */
+const corpBuy = (price: number, x: Partial<AcquisitionTaxInput> = {}) =>
+  calcAcquisitionTax({
+    acquiredBy: "corporation", houseCountAfter: 1, isRegulatedArea: false, isMetropolitanRegion: false,
+    propertyType: "building", acquisitionCause: "purchase", reportedPrice: price, balancePaymentDate: "2026-12-15", registrationDate: "2026-12-20", ...x,
+  } as AcquisitionTaxInput);
+/** 법인 건물 신축 공사비 · 사용승인 2026-12-15 */
+const corpBuilt = (cost: number, x: Partial<AcquisitionTaxInput> = {}) =>
+  calcAcquisitionTax({
+    acquiredBy: "corporation", houseCountAfter: 1, isRegulatedArea: false, isMetropolitanRegion: false,
+    propertyType: "building", acquisitionCause: "new_construction", reportedPrice: 0, constructionCost: cost, usageApprovalDate: "2026-12-15", ...x,
+  } as AcquisitionTaxInput);
+
+const cal = (x: Partial<AcquisitionTaxInput> = {}): Partial<AcquisitionTaxInput> => ({
+  isCalamityReduction: true, calamityLossDate: "2025-03-01", calamityOldFloorArea: 100, calamityNewFloorArea: 125, ...x,
+});
+const frExcess = { factoryRelocValueBasis: "actual_price", factoryRelocOldTotal: 700_000_000, factoryRelocNewLandTotal: 0, factoryRelocNewBuildingTotal: 1_000_000_000 } as const;
+/** §73 대조 — 보상금 8억 → 초과액 2억(§92 시료와 남은 세액이 같다) */
+const rep = { replacementBasisDate: "2025-12-20", replacementContractDate: "2026-11-01" };
+
+describe("G1 (a) 법인 건물 매매 10억 · §92 초과분 2억 + §80", () => {
+  it("a0 §92 단독", () => show("a0-92only", corpBuy(1_000_000_000, cal({ calamityBuildingValue: 1_000_000_000 }))));
+  it("a0' 토지 §92 (불성립 확인)", () => show("a0-land", corpBuy(1_000_000_000, { propertyType: "land", ...cal(), ...fr() })));
+  it("a1 §92 + §80 초과액 없음", () => show("a1-92+80", corpBuy(1_000_000_000, { ...cal({ calamityBuildingValue: 1_000_000_000 }), ...fr() })));
+  it("a2 §92 + §80 초과액 3억", () => show("a2-92+80x", corpBuy(1_000_000_000, { ...cal({ calamityBuildingValue: 1_000_000_000 }), ...fr(frExcess) })));
+  it("a3 §92 + §80 초과액 9억", () => show("a3-92+80x9", corpBuy(1_000_000_000, { ...cal({ calamityBuildingValue: 1_000_000_000 }), ...fr({ ...frExcess, factoryRelocOldTotal: 100_000_000 }) })));
+  it("a4 §80 단독 초과액 3억(대조)", () => show("a4-80x", corpBuy(1_000_000_000, { ...fr(frExcess) })));
+  it("a5 §73 1차(보상 8억) + §80 초과액 없음", () => show("a5-73+80", replBuy(1_000_000_000, 800_000_000, "2026-12-15", { propertyType: "building", acquiredBy: "corporation", areaSqm: undefined, ...rep, ...fr() })));
+  it("a6 §73 1차(보상 8억) + §80 초과액 3억", () => show("a6-73+80x", replBuy(1_000_000_000, 800_000_000, "2026-12-15", { propertyType: "building", acquiredBy: "corporation", areaSqm: undefined, ...rep, ...fr(frExcess) })));
+});
+
+describe("G1 (b) 법인 건물 신축 10억 · §92 100→125 + §58의2·§58의3", () => {
+  it("b0 §92 단독", () => show("b0-92only", corpBuilt(1_000_000_000, cal())));
+  it("b1 §92 + §58의2", () => show("b1-92+582", corpBuilt(1_000_000_000, { ...cal(), ...kc({ knowledgeCenterRegionCode: BSGG.nonCapital }) })));
+  it("b2 §92 + §58의3", () => show("b2-92+583", corpBuilt(1_000_000_000, { ...cal(), ...su() })));
+  it("b3 §92 + §58의2 + §58의3 (큰 1건)", () => show("b3-92+both", corpBuilt(1_000_000_000, { ...cal(), ...kc({ knowledgeCenterRegionCode: BSGG.nonCapital }), ...su() })));
+  it("b4 §92 + §80 신축(초과 없음)", () => show("b4-92+80built", corpBuilt(1_000_000_000, { ...cal(), ...fr() })));
+});
+
+describe("G1 (c) 개인 주택 · §92 + §75의5(2026 ④ · 조례 25% · 지분 0.5)·§33의3④", () => {
+  it("c0 §92 단독 · 지분 0.5 · 1.5억", () => show("c0-92only", house(150_000_000, "2026-06-01", { areaSqm: 100, acquisitionOwnershipShare: 0.5, ...cal({ calamityNewFloorArea: 100, calamityBuildingValue: 100_000_000 }) })));
+  it("c1 §92 + 인구감소", () => show("c1-92+pop", house(150_000_000, "2026-06-01", { areaSqm: 100, ...pop({ popDeclineOrdinanceRate: 0.25, acquisitionOwnershipShare: 0.5 }), ...cal({ calamityNewFloorArea: 100, calamityBuildingValue: 100_000_000 }) })));
+  it("c1' 인구감소 단독(대조)", () => show("c1-poponly", house(150_000_000, "2026-06-01", { areaSqm: 100, ...pop({ popDeclineOrdinanceRate: 0.25, acquisitionOwnershipShare: 0.5 }) })));
+  it("c2 §92 + 미분양 (84㎡ · 4억 · 건축물분 2억)", () => show("c2-92+unsold", house(400_000_000, "2026-06-01", { ...unsold({ unsoldAptOrdinanceRate: 0.25 }), ...cal({ calamityNewFloorArea: 100, calamityBuildingValue: 200_000_000 }) })));
+  it("c3 §73(보상 2억) + 인구감소 대조", () => show("c3-73+pop", replBuy(150_000_000, 100_000_000, "2026-06-01", { areaSqm: 100, ...rep, replacementContractDate: "2026-05-01", ...pop({ popDeclineOrdinanceRate: 0.25, acquisitionOwnershipShare: 0.5 }) })));
+});
+
+describe("G1 (d) §80 200만원 판정 — 남은 세액 ≤ / > 200만원", () => {
+  it("d1 10억 · 100→104 (남은 ≈153만 · 전체 4천만)", () => show("d1-rem-le2m", corpBuy(1_000_000_000, { ...cal({ calamityBuildingValue: 1_000_000_000, calamityNewFloorArea: 104 }), ...fr() })));
+  it("d2 4천만 매매 · 100→125 (전체 160만)", () => show("d2-full-le2m", corpBuy(40_000_000, { ...cal({ calamityBuildingValue: 40_000_000 }), ...fr() })));
+  it("d3 6천만 매매 · 100→125 · 합산분 50만 (전체 240만 → 판정 290만)", () => show("d3-prior", corpBuy(60_000_000, { ...cal({ calamityBuildingValue: 60_000_000 }), ...fr({ minTaxSameOwnerPriorTax: 500_000 }) })));
+  it("d4 4천만 · 합산분 미입력", () => show("d4-noprior", corpBuy(40_000_000, { ...cal({ calamityBuildingValue: 40_000_000 }), ...fr({ minTaxSameOwnerPriorTax: undefined }) })));
+});

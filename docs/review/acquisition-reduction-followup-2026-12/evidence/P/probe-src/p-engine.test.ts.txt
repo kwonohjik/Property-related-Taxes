@@ -1,0 +1,93 @@
+/** [P] probe — §75의5④·§33의3④ 엔진 실측. 운영 코드 수정 없음. */
+import { describe, it, afterAll } from "vitest";
+import { writeFileSync } from "node:fs";
+import { house, built, pop, unsold } from "../../tax-engine/acquisition-tax/regional-housing-fixtures";
+import { acquisitionTaxInputSchema } from "@/lib/validators/acquisition-input";
+import { calcLimited25 } from "@/lib/tax-engine/acquisition-limited-25";
+
+const OUT: string[] = [];
+afterAll(() => writeFileSync(`${process.cwd()}/docs/review/acquisition-reduction-followup-2026-12/evidence/P/p-engine.txt`, OUT.join("\n") + "\n"));
+const log = (label: string, v: unknown) => OUT.push(`[P-PROBE] ${label} => ${JSON.stringify(v)}`);
+type R = ReturnType<typeof house>;
+const pk = (r: R) => ({
+  tax: r.acquisitionTax, total: r.totalTax, type: r.reductionType, red: r.reductionAmount, edu: r.localEducationTaxReduction,
+  r6: r.ruralSpecialTax, r6red: r.ruralSpecialTaxReduction, rOnRed: r.ruralSpecialTaxOnReduction ?? 0, after: r.totalTaxAfterReduction,
+  pd: r.popDeclineDetail && { ok: r.popDeclineDetail.isEligible, amt: r.popDeclineDetail.amount, f: r.popDeclineDetail.formula, why: r.popDeclineDetail.ineligibleReasons },
+  ua: r.unsoldAptDetail && { ok: r.unsoldAptDetail.isEligible, amt: r.unsoldAptDetail.amount, why: r.unsoldAptDetail.ineligibleReasons },
+  surcharged: (r as unknown as { isSurcharged?: boolean }).isSurcharged,
+});
+
+describe("P probe", () => {
+  it("P-LUX §177 3호 고급주택 — 인구감소지역 단독 10억 350㎡", () => {
+    const base = { isLuxuryProperty: true, luxuryType: "luxury_housing" as const, areaSqm: 350, standardValue: 950_000_000 };
+    log("LUX 고성군 10억 고급주택 2026-06-01", pk(house(1_000_000_000, "2026-06-01", pop(base))));
+    log("LUX 같은 조건 isLuxuryProperty 없음(대조)", pk(house(1_000_000_000, "2026-06-01", pop({ areaSqm: 350 }))));
+    log("LUX 2025 체제 3억 고급주택(가정)", pk(house(300_000_000, "2025-06-01", pop(base))));
+    log("LUX 미분양 6억 고급주택 플래그(대조용)", pk(house(600_000_000, "2026-06-01", unsold({ isLuxuryProperty: true, luxuryType: "luxury_housing" }))));
+  });
+
+  it("지역 경계일", () => {
+    log("가평 41820 2025-03-10 3억", pk(house(300_000_000, "2025-03-10", pop({ regionCode: "41820" }))));
+    log("가평 41820 2025-03-11 3억", pk(house(300_000_000, "2025-03-11", pop({ regionCode: "41820" }))));
+    log("동두천 41250 2026-10-19 3억", pk(house(300_000_000, "2026-10-19", pop({ regionCode: "41250" }))));
+    log("동두천 41250 2026-10-20 3억", pk(house(300_000_000, "2026-10-20", pop({ regionCode: "41250" }))));
+    log("동두천 41250 2026-10-20 3억+1000", pk(house(300_001_000, "2026-10-20", pop({ regionCode: "41250" }))));
+    log("통영 48220 2026-10-19 5억", pk(house(500_000_000, "2026-10-19", pop({ regionCode: "48220" }))));
+    log("통영 48220 2026-10-20 5억", pk(house(500_000_000, "2026-10-20", pop({ regionCode: "48220" }))));
+    log("예천 47900 2026-10-19 2억", pk(house(200_000_000, "2026-10-19", pop({ regionCode: "47900" }))));
+    log("예천 47900 2026-10-20 2억", pk(house(200_000_000, "2026-10-20", pop({ regionCode: "47900" }))));
+    log("완도 12850(통합 코드) 2026-08-01 5억", pk(house(500_000_000, "2026-08-01", pop({ regionCode: "12850" }))));
+    log("완도 46890(구 코드) 2026-08-01 5억", pk(house(500_000_000, "2026-08-01", pop({ regionCode: "46890" }))));
+    log("광주 동구 12210 2026-08-01 2억(관심지역·자치구)", pk(house(200_000_000, "2026-08-01", pop({ regionCode: "12210" }))));
+    log("군위 27720 2026-06-01 5억", pk(house(500_000_000, "2026-06-01", pop({ regionCode: "27720" }))));
+    log("강화 28710 2026-06-01 3억 / 5억", [pk(house(300_000_000, "2026-06-01", pop({ regionCode: "28710" }))).red, pk(house(500_000_000, "2026-06-01", pop({ regionCode: "28710" }))).pd]);
+    log("부산 영도 26200 2026-06-01 2억", pk(house(200_000_000, "2026-06-01", pop({ regionCode: "26200" }))).pd);
+    log("포천 41650 2026-06-01 2억(관심·수도권)", pk(house(200_000_000, "2026-06-01", pop({ regionCode: "41650" }))).pd);
+    log("10자리 법정동 코드 5182025021", pk(house(200_000_000, "2026-06-01", pop({ regionCode: "5182025021" }))).red);
+  });
+
+  it("2025 체제·조례·지분·신축", () => {
+    log("2025-06-01 3억 + 조례 25%(한도 없음)", pk(house(300_000_000, "2025-06-01", pop({ popDeclineOrdinanceRate: 0.25 }))));
+    log("2025-12-31 3억 / 2026-01-01 3억(체제 경계)", [pk(house(300_000_000, "2025-12-31", pop({ popDeclineOrdinanceRate: 0.25 }))).red, pk(house(300_000_000, "2026-01-01", pop({ popDeclineOrdinanceRate: 0.25 }))).red]);
+    log("2025-06-01 경매 3억", pk(house(300_000_000, "2025-06-01", pop({ acquisitionCause: "auction" }))).red);
+    log("2025-06-01 교환 3억", pk(house(300_000_000, "2025-06-01", pop({ acquisitionCause: "exchange" }))).red);
+    log("지분 1/3 지분가액 1억(전체 3억) 관심지역 2026", pk(house(100_000_000, "2026-06-01", pop({ regionCode: "51150", acquisitionOwnershipShare: 1 / 3 }))));
+    log("지분 0.7 지분가액 210,000,000(전체 3억) 관심지역", pk(house(210_000_000, "2026-06-01", pop({ regionCode: "51150", acquisitionOwnershipShare: 0.7 }))).pd);
+    log("지분 0.5 12억 전체(지분 6억) 고성 + 조례 25%", pk(house(600_000_000, "2026-06-01", pop({ acquisitionOwnershipShare: 0.5, popDeclineOrdinanceRate: 0.25 }))));
+    log("신축 2026 120㎡ 공사비 3억 고성", pk(built(300_000_000, "2026-06-01", pop())));
+    log("신축 2026 120㎡ 공사비 12억+1 고성", pk(built(1_200_000_001, "2026-06-01", pop())).pd);
+    log("개축 2026", pk(built(100_000_000, "2026-06-01", pop({ acquisitionCause: "reconstruction" }))).pd);
+    log("1주택 + 1/3 조례 0.15 4억", pk(house(400_000_000, "2026-06-01", pop({ popDeclineHousehold: "one_house", popDeclineExistingSameSigungu: false, popDeclineOrdinanceRate: 0.15 }))));
+    log("다주택 중과 houseCountAfter 3 · 세대 무주택 선택(모순 입력)", pk(house(400_000_000, "2026-06-01", pop({ houseCountAfter: 3 }))));
+  });
+
+  it("§33의3④ 경계", () => {
+    log("미분양 85.004㎡ 4억", pk(house(400_000_000, "2026-06-01", unsold({ areaSqm: 85.004 }))).ua);
+    log("미분양 85.005㎡ 4억", pk(house(400_000_000, "2026-06-01", unsold({ areaSqm: 85.005 }))).ua);
+    log("미분양 지분 1/2 지분 3억(전체 6억)", pk(house(300_000_000, "2026-06-01", unsold({ acquisitionOwnershipShare: 0.5 }))));
+    log("미분양 경매", pk(house(400_000_000, "2026-06-01", unsold({ acquisitionCause: "auction" }))).ua);
+    log("미분양 부담부증여", pk(house(400_000_000, "2026-06-01", unsold({ acquisitionCause: "burdened_gift" }))).ua);
+    log("미분양 완도 12850", pk(house(400_000_000, "2026-08-01", unsold({ regionCode: "12850" }))).red);
+    log("미분양 인천 강화 28710(수도권)", pk(house(400_000_000, "2026-08-01", unsold({ regionCode: "28710" }))).ua);
+    log("미분양 + 인구감소 동시(고성 4억)", pk(house(400_000_000, "2026-06-01", { ...unsold({ regionCode: "51820" }), isPopDeclineReduction: true, popDeclineHousehold: "no_house" })));
+    log("미분양 + 조례 0.1", pk(house(400_000_000, "2026-06-01", unsold({ unsoldAptOrdinanceRate: 0.1 }))));
+  });
+
+  it("calcLimited25 직접 — 공동지분 한도 floor · 조례율 소수", () => {
+    log("세액 5,600,000 조례 0.15 지분 1/3", calcLimited25(5_600_000, { ordinanceRate: 0.15, share: 1 / 3, capped: true }));
+    log("세액 3,333,333 조례 0.07", calcLimited25(3_333_333, { ordinanceRate: 0.07, capped: true }));
+    log("세액 3,000,000 한도 없음 조례 0.25", calcLimited25(3_000_000, { ordinanceRate: 0.25, capped: false }));
+  });
+
+  it("Zod ⑫ regionCode·조례율", () => {
+    const base = { propertyType: "housing", acquisitionCause: "purchase", acquiredBy: "individual", reportedPrice: 200_000_000, balancePaymentDate: "2026-06-01" };
+    for (const rc of ["51820", "5182", "5182025021", "51820250211", "ABCDE", ""]) {
+      const p = acquisitionTaxInputSchema.safeParse({ ...base, regionCode: rc });
+      log(`Zod regionCode=${JSON.stringify(rc)}`, p.success ? "ok" : p.error.issues.map((i) => `${i.path.join(".")}:${i.message}`));
+    }
+    for (const or of [0, 0.25, 0.2500001, -0.01]) {
+      const p = acquisitionTaxInputSchema.safeParse({ ...base, popDeclineOrdinanceRate: or });
+      log(`Zod popDeclineOrdinanceRate=${or}`, p.success ? "ok" : p.error.issues.map((i) => i.message));
+    }
+  });
+});

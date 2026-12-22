@@ -1,0 +1,19 @@
+== 62d824904: acquisition-tax.ts에서 삭제된 줄(-) vs acquisition-tax-result.ts 본문(steps.push 이후) — 앞 공백 제거 후 diff
+1,12d0
+< buildSurchargeDetail,
+< import { computeBurdenedGiftResult, describeBurdenedSurcharge, type BurdenedGiftComputation } from "./acquisition-tax-burdened";
+< import {
+< buildMainTaxSteps,
+< buildDetailResults,
+< resolveResultRateType,
+< toHouseCountDetailResult,
+< } from "./acquisition-tax-steps";
+< import { dropUnselectedWarnings, markUnselected, type AppliedReduction } from "./acquisition-reduction-unselected";
+< import { withOutrankedPre17473Exception } from "./acquisition-surcharge/transitional-17473";
+< const { reductionAmount, reductionType, bestReduction, reductionSurtax, totalTaxAfterReduction, stacked } = reduction;
+< // ── 계산 과정 정리 · P2 상세 결과 구성 (결과 UI 상세 표시용 — acquisition-tax-steps.ts) ──
+25a14
+> });
+109a99
+> }
+== exit 1

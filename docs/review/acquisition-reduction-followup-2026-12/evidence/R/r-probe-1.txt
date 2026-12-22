@@ -1,0 +1,28 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.12 /Users/malugeum/workspace/Property-related-Taxes-acqrv2
+
+stdout | __tests__/zz-probe-acqrv2/R/r-probe-1.test.ts > R probe 1 > P1 §16 공제 구간 산식 문구
+[P1-3억] acqTax=8400000 totalTax=9480000 type=rural_housing amt=2800000 edu=0 r6=280000 rOn=0 after=6400000 eligible=true formula=취득세 8,400,000원 − 280만원 공제 = 2,800,000원 reasons=[]
+[P1-1억] acqTax=2800000 totalTax=3160000 type=rural_housing amt=2800000 edu=160000 r6=200000 rOn=0 after=0 eligible=true formula=취득세 2,800,000원 — 280만원 이하라 전액 면제(최소납부 적용 제외) reasons=[]
+
+stdout | __tests__/zz-probe-acqrv2/R/r-probe-1.test.ts > R probe 1 > P2 §75의6 고급주택(isLuxuryProperty) 신축 — §177 감면 제외 판정 여부
+[P2-일반] acqTax=28000000 totalTax=31600000 type=vacant_house amt=750000 edu=400000 r6=75000 rOn=150000 after=30525000 eligible=true formula=취득세 28,000,000원 × 25% = 7,000,000원 → 한도 750,000원 적용 750,000원 reasons=[]
+[P2-고급] acqTax=108000000 totalTax=119600000 type=vacant_house amt=750000 edu=400000 r6=75000 rOn=150000 after=118525000 eligible=true formula=취득세 108,000,000원 × 25% = 27,000,000원 → 한도 750,000원 적용 750,000원 reasons=[]
+[P2-건물고급오락장] acqTax=108000000 totalTax=119600000 type=vacant_house amt=750000 edu=400000 r6=75000 rOn=150000 after=118525000 eligible=true formula=취득세 108,000,000원 × 25% = 27,000,000원 → 한도 750,000원 적용 750,000원 reasons=[]
+
+stdout | __tests__/zz-probe-acqrv2/R/r-probe-1.test.ts > R probe 1 > P3 §16 고급주택(isLuxuryProperty) 신축 150㎡ 이하
+[P3-일반] acqTax=2800000 totalTax=3160000 type=rural_housing amt=2800000 edu=160000 r6=200000 rOn=0 after=0 eligible=true formula=취득세 2,800,000원 — 280만원 이하라 전액 면제(최소납부 적용 제외) reasons=[]
+[P3-고급] acqTax=10800000 totalTax=11960000 type=rural_housing amt=2800000 edu=0 r6=280000 rOn=0 after=8880000 eligible=true formula=취득세 10,800,000원 − 280만원 공제 = 2,800,000원 reasons=[]
+
+ ✓ |node| __tests__/zz-probe-acqrv2/R/r-probe-1.test.ts > R probe 1 > P1 §16 공제 구간 산식 문구 17ms
+ ✓ |node| __tests__/zz-probe-acqrv2/R/r-probe-1.test.ts > R probe 1 > P2 §75의6 고급주택(isLuxuryProperty) 신축 — §177 감면 제외 판정 여부 1ms
+ ✓ |node| __tests__/zz-probe-acqrv2/R/r-probe-1.test.ts > R probe 1 > P3 §16 고급주택(isLuxuryProperty) 신축 150㎡ 이하 1ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  13:45:19
+   Duration  1.20s (transform 316ms, setup 0ms, import 1.01s, tests 19ms, environment 0ms)
+

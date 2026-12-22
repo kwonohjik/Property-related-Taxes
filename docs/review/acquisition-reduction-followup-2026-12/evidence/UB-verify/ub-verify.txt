@@ -1,0 +1,36 @@
+UB-verify probe 출력 (npx vitest run __tests__/zz-probe-acqrv2/UB-verify/)
+[V1] visible=true on=true justCause(칸)=false
+
+[V1 화면 경로] ⑧=null body.factoryRelocJustCause=undefined
+  산출 취득세=32000000 reductionType=undefined reductionAmount=0 totalTax=36800000
+  detail eligible=false amount=0 excess=undefined reasons=["건축물 취득일(2026-06-01)부터 6개월 기한(2026-12-01) 안에 이전지 사업을 시작하지 않았습니다 — 사업 시작일 2027-03-01 (규칙 §8②4호)."]
+  warnings(초과액·정당)=[]
+  [엔진 주입 justCause=true] reductionAmount=27200000 totalTax=36800000 eligible=true
+  기대(법령): 취득세 800,000,000 × 4% = 32,000,000 → 최소납부 85% = 27,200,000
+
+[V1-대조 건축물 기한 안(2026-11-30 사업 시작)] ⑧=null body.factoryRelocJustCause=undefined
+  산출 취득세=32000000 reductionType=factory_relocation reductionAmount=27200000 totalTax=36800000
+  detail eligible=true amount=27200000 excess=0 reasons=[]
+  warnings(초과액·정당)=["규칙 §8③ 초과액 칸(이전 전·후 공장용 부동산 가액 합계)을 입력하지 않아 초과액 없음으로 계산했습니다 — 이전 후 가액이 이전 전 가액을 넘으면 그 초과액에는 취득세를 과세합니다(확인 필요)."]
+
+[V2] 복원 factoryRelocValueBasis="foo"
+
+[V2 valueBasis=foo] ⑧=null body.factoryRelocJustCause=undefined
+  Zod 400: {"factoryRelocValueBasis":["Invalid option: expected one of \"actual_price\"|\"standard_value\""]}
+
+[V2 달력 밖 날짜 2027-02-30(형식은 맞음)] ⑧=null body.factoryRelocJustCause=undefined
+  산출 취득세=48000000 reductionType=undefined reductionAmount=0 totalTax=55200000
+  detail eligible=false amount=0 excess=undefined reasons=["대도시 공장 철거·폐쇄일(예정일 가능)(2027-02-30)이 달력에 없는 날짜입니다."]
+  warnings(초과액·정당)=[]
+
+[V3] 이번 과세표준(1단계로 알 수 있는 값)=1200000000 · 이전 후 토지 시가표준액 합계=800,000,000
+
+[V3 시가표준액 기준 · 토지 8억(<12억) · 건축물 4억 · 이전 전 9억] ⑧=null body.factoryRelocJustCause=undefined
+  산출 취득세=48000000 reductionType=factory_relocation reductionAmount=34000000 totalTax=55200000
+  detail eligible=true amount=34000000 excess=200000000 reasons=[]
+  warnings(초과액·정당)=[]
+
+[V3-b 실가 기준 「예」인데 이전 후 합계 ≤ 이전 전(초과액 0)] ⑧=null body.factoryRelocJustCause=undefined
+  산출 취득세=48000000 reductionType=factory_relocation reductionAmount=40800000 totalTax=55200000
+  detail eligible=true amount=40800000 excess=0 reasons=[]
+  warnings(초과액·정당)=[]

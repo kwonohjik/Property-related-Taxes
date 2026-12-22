@@ -1,0 +1,93 @@
+/** F축 probe 1 — §80 공장 지방 이전 엔진 (리뷰 전용 · 운영 코드 무변경) */
+import { describe, it } from "vitest";
+import { bought, fr } from "../../tax-engine/acquisition-tax/business-fixtures";
+import { INITIAL_FORM, validateStep, type FormState } from "@/components/calc/acquisition/shared";
+import { factoryRelocFlags } from "@/lib/calc/acquisition-business-reduction-fields";
+import { validateBusinessReductions } from "@/lib/calc/acquisition-tax-validate-business-reduction";
+
+const show = (label: string, r: ReturnType<typeof bought>) => {
+  const d = r.factoryRelocDetail;
+  console.log(
+    `[${label}] acqTax=${r.acquisitionTax} rate=${r.appliedRate} totalTax=${r.totalTax} type=${r.reductionType} amt=${r.reductionAmount} ` +
+      `edu=${r.localEducationTaxReduction ?? 0} r6=${r.ruralSpecialTaxReduction ?? 0} rOn=${r.ruralSpecialTaxOnReduction ?? 0} after=${r.totalTaxAfterReduction} ` +
+      `eligible=${d?.isEligible} excess=${d?.excess} excessTax=${d?.excessTax} min=${d?.minTaxApplied} formula=${d?.formula ?? "-"}\n  reasons=${JSON.stringify(d?.ineligibleReasons ?? [])}\n  warnings=${JSON.stringify(d?.warnings ?? [])}`,
+  );
+};
+
+describe("F probe 1", () => {
+  it("P1 §8②4호 — 토지·건축물 동시 취득(기존 공장 매입)의 토지분: 착공 없음 · 사업 시작 2027-01-10(6개월 안)", () => {
+    // 같은 날 토지·건축물 매입 — 토지분 계산. 착공은 없다(기존 건물 사용)
+    show("P1-land-no-const", bought("land", 1_000_000_000, fr({ factoryRelocConstructionStartDate: undefined })));
+    // 같은 거래의 건축물분 — 사업 시작 6개월 안이면 성립
+    show("P1-bld", bought("building", 500_000_000, fr({ factoryRelocConstructionStartDate: undefined })));
+    // 토지분: 착공이 없어 7개월 뒤 날짜(가짜)로 넣으면 4호 기한 초과
+    show("P1-land-late-const", bought("land", 1_000_000_000, fr({ factoryRelocConstructionStartDate: "2027-07-20" })));
+    // 화면 ⑧ — 토지면 착공일 필수(동시 취득을 구분할 칸 없음)
+    const form: FormState = {
+      ...INITIAL_FORM, propertyType: "land", acquisitionCause: "purchase", acquiredBy: "corporation",
+      reportedPrice: "1000000000", balancePaymentDate: "2026-12-15",
+      isFactoryRelocReduction: true, factoryRelocFromMajorCity: true, factoryRelocMovedAfter2022: true, factoryRelocIndustryScale: true,
+      factoryRelocToOutsideCongestion: "yes", factoryRelocOldOperationStartDate: "2015-03-01", factoryRelocOldOperationStopDate: "2026-12-01",
+      factoryRelocOldLeased: "no", factoryRelocNewBusinessStartDate: "2027-01-10", factoryRelocOldClosedDate: "2027-03-31",
+      factoryRelocConstructionStartDate: "", factoryRelocExceeds: "no", minTaxSameOwnerPriorTax: "0",
+    } as FormState;
+    console.log(`[P1-⑧] flags.constructionStart=${factoryRelocFlags(form).constructionStart} validate=${validateBusinessReductions(form)}`);
+    console.log(`[P1-⑧ step5] ${JSON.stringify(validateStep(5, form))}`);
+  });
+
+  it("P2 §8②2호 조업 6개월 경계 — 조업 시작 2026-06-01", () => {
+    // 초일 산입(06-01~11-30 = 6개월) vs 초일 불산입(만료 12-01)
+    show("P2-stop-1130", bought("land", 1_200_000_000, fr({ factoryRelocOldOperationStartDate: "2026-06-01", factoryRelocOldOperationStopDate: "2026-11-30" })));
+    show("P2-stop-1201", bought("land", 1_200_000_000, fr({ factoryRelocOldOperationStartDate: "2026-06-01", factoryRelocOldOperationStopDate: "2026-12-01" })));
+    // 임차 2년
+    show("P2-lease-0531", bought("land", 1_200_000_000, fr({ factoryRelocOldLeased: "yes", factoryRelocOldOperationStartDate: "2024-12-01", factoryRelocOldOperationStopDate: "2026-11-30" })));
+    show("P2-lease-1201", bought("land", 1_200_000_000, fr({ factoryRelocOldLeased: "yes", factoryRelocOldOperationStartDate: "2024-12-01", factoryRelocOldOperationStopDate: "2026-12-01" })));
+  });
+
+  it("P3 §8②3호 철거 기한 — 사업 시작 2027-01-10 · 시운전 0/10일", () => {
+    show("P3-0711", bought("land", 1_200_000_000, fr({ factoryRelocOldClosedDate: "2027-07-10" })));
+    show("P3-0712", bought("land", 1_200_000_000, fr({ factoryRelocOldClosedDate: "2027-07-11" })));
+    show("P3-0713", bought("land", 1_200_000_000, fr({ factoryRelocOldClosedDate: "2027-07-12" })));
+    show("P3-trial10-0721", bought("land", 1_200_000_000, fr({ factoryRelocTrialRunDays: 10, factoryRelocOldClosedDate: "2027-07-21" })));
+    show("P3-trial10-0722", bought("land", 1_200_000_000, fr({ factoryRelocTrialRunDays: 10, factoryRelocOldClosedDate: "2027-07-22" })));
+  });
+
+  it("P4 §8②1·4호 경계 — 취득 2026-12-15", () => {
+    show("P4-1ho-same", bought("land", 1_200_000_000, fr({ factoryRelocNewBusinessStartDate: "2026-12-15" })));
+    show("P4-1ho-after", bought("land", 1_200_000_000, fr({ factoryRelocNewBusinessStartDate: "2026-12-14" })));
+    show("P4-4ho-land-0615", bought("land", 1_200_000_000, fr({ factoryRelocConstructionStartDate: "2027-06-15" })));
+    show("P4-4ho-land-0616", bought("land", 1_200_000_000, fr({ factoryRelocConstructionStartDate: "2027-06-16" })));
+    show("P4-4ho-bld-0615", bought("building", 800_000_000, fr({ factoryRelocNewBusinessStartDate: "2027-06-15", factoryRelocOldClosedDate: "2027-08-01" })));
+    show("P4-4ho-bld-0616", bought("building", 800_000_000, fr({ factoryRelocNewBusinessStartDate: "2027-06-16", factoryRelocOldClosedDate: "2027-08-01" })));
+    show("P4-just-land-late", bought("land", 1_200_000_000, fr({ factoryRelocJustCause: true, factoryRelocConstructionStartDate: undefined })));
+  });
+
+  it("P5 §13①② 중과(취득 부동산 과밀억제권역) + 이전지 과밀억제권역 밖 「예」 — 모순 입력", () => {
+    // §13② 대도시 법인(설립 5년 내) — 건축물 매입
+    show("P5-13-2", bought("building", 800_000_000, { ...fr(), isMetropolitanCongestion: true, isWithin5YearsOfEstablishment: true }));
+    // anchor와 같은 §13① 공장 신설 8%
+    show("P5-13-1", bought("land", 500_000_000, { ...fr(), isMetropolitanCongestion: true, isNonUrbanFactory: true, factoryComponent: "land" }));
+  });
+
+  it("P6 초과액·최소납부 경계", () => {
+    const ex = (old: number, land: number, bld: number) => ({
+      factoryRelocValueBasis: "actual_price" as const, factoryRelocOldTotal: old, factoryRelocNewLandTotal: land, factoryRelocNewBuildingTotal: bld,
+    });
+    // C3 재현 + V-3 (a)
+    show("P6-C3", bought("land", 1_200_000_000, fr(ex(1_800_000_000, 1_200_000_000, 800_000_000))));
+    // 초과액이 과세표준 전부 — 면제 대상 0
+    show("P6-all-excess", bought("land", 100_000_000, fr(ex(0, 1_200_000_000, 800_000_000))));
+    // 산출세액 2,400,000(토지 6천만) · 초과액 3천만(세액 1,200,000) → 면제 대상 1,200,000 — 200만원 판정은 산출세액 전체
+    show("P6-judge", bought("land", 60_000_000, fr(ex(30_000_000, 60_000_000, 0))));
+    // 같은 시료 합산분 미입력
+    show("P6-judge-noprior", bought("land", 60_000_000, fr({ ...ex(30_000_000, 60_000_000, 0), minTaxSameOwnerPriorTax: undefined })));
+    // 초과액이 전부 · 산출세액 ≤ 200만원 · 합산분 미입력
+    show("P6-allex-small-noprior", bought("land", 40_000_000, fr({ ...ex(0, 40_000_000, 0), minTaxSameOwnerPriorTax: undefined })));
+  });
+
+  it("P7 시점 — 취득 2021-12-20 · 이전 2022 이후", () => {
+    show("P7-2021", bought("land", 1_200_000_000, fr({ balancePaymentDate: "2021-12-20", registrationDate: "2021-12-22", factoryRelocOldOperationStopDate: "2021-12-01", factoryRelocNewBusinessStartDate: "2022-03-01", factoryRelocOldClosedDate: "2022-05-01", factoryRelocConstructionStartDate: "2022-02-01" })));
+    show("P7-2027-12-31", bought("land", 1_200_000_000, fr({ balancePaymentDate: "2027-12-31", registrationDate: "2027-12-31", factoryRelocNewBusinessStartDate: "2028-01-10", factoryRelocOldClosedDate: "2028-03-01", factoryRelocConstructionStartDate: "2028-02-01" })));
+    show("P7-2028-01-01", bought("land", 1_200_000_000, fr({ balancePaymentDate: "2028-01-01", registrationDate: "2028-01-01" })));
+  });
+});

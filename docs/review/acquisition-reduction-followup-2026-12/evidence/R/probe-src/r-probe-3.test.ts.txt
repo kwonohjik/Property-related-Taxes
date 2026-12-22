@@ -1,0 +1,13 @@
+/** R축 probe 3 — §16 부칙 제16041호 제9조① 고지 범위(증축 합산 150㎡ 초과) (리뷰 전용 · 운영 코드 무변경) */
+import { describe, it } from "vitest";
+import { built, rural } from "../../tax-engine/acquisition-tax/regional-housing-fixtures";
+
+describe("R probe 3", () => {
+  it("Q-6 고지 — 신축 160㎡ vs 증축(기존 100 + 60 = 160)", () => {
+    const nb = built(100_000_000, "2026-04-01", rural({ areaSqm: 160 })).ruralHousingDetail;
+    const ex = built(50_000_000, "2026-04-01", { acquisitionCause: "extension", ...rural({ areaSqm: 60, ruralHousingExistingArea: 100 }) }).ruralHousingDetail;
+    const has = (w: string[] | undefined) => (w ?? []).some((x) => x.includes("제16041호 부칙 제9조"));
+    console.log(`[Q6-신축160] eligible=${nb?.isEligible} 부칙고지=${has(nb?.warnings)} reasons=${JSON.stringify(nb?.ineligibleReasons)}`);
+    console.log(`[Q6-증축100+60] eligible=${ex?.isEligible} 부칙고지=${has(ex?.warnings)} reasons=${JSON.stringify(ex?.ineligibleReasons)}`);
+  });
+});

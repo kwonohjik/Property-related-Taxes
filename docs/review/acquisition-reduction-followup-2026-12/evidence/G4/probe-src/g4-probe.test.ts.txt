@@ -1,0 +1,118 @@
+/** G4 probe — 사업용 엔진 모순 입력(설립승인일>취득일 · 조업 중단일>철거·폐쇄일) · §80 0원/§180 패배 고지 (리뷰 전용 · 운영 코드 무변경) */
+import { describe, it } from "vitest";
+import { bought, built, fr, kc, su, SGG } from "../../tax-engine/acquisition-tax/business-fixtures";
+import { INITIAL_FORM, type FormState } from "@/components/calc/acquisition/shared";
+import { validateBusinessReductions } from "@/lib/calc/acquisition-tax-validate-business-reduction";
+
+type R = ReturnType<typeof bought>;
+const showKc = (label: string, r: R) => {
+  const d = r.knowledgeCenterDetail;
+  console.log(
+    `[${label}] acqDate=${r.acquisitionDate} acqTax=${r.acquisitionTax} type=${r.reductionType} amt=${r.reductionAmount} eligible=${d?.isEligible} rate=${d?.reductionRate} path=${d?.path}\n` +
+      `  reasons=${JSON.stringify(d?.ineligibleReasons ?? [])}\n  detailWarnings=${JSON.stringify(d?.warnings ?? [])}\n  legalBasis=${JSON.stringify(d?.legalBasis ?? [])}`,
+  );
+};
+const showFr = (label: string, r: R) => {
+  const d = r.factoryRelocDetail;
+  const fw = (r.warnings ?? []).filter((w) => w.includes("공장") || w.includes("최소납부") || w.includes("초과액") || w.includes("예정일"));
+  console.log(
+    `[${label}] acqTax=${r.acquisitionTax} totalTax=${r.totalTax} type=${r.reductionType} amt=${r.reductionAmount} after=${r.totalTaxAfterReduction} ` +
+      `eligible=${d?.isEligible} detailAmt=${d?.amount} excess=${d?.excess} excessTax=${d?.excessTax} min=${d?.minTaxApplied} rate=${d?.reductionRate}\n` +
+      `  formula=${d?.formula ?? "-"}\n  reasons=${JSON.stringify(d?.ineligibleReasons ?? [])}\n  detailWarnings=${JSON.stringify(d?.warnings ?? [])}\n` +
+      `  resultWarnings(공장·최소납부·초과액·예정일 포함)=${JSON.stringify(fw)}`,
+  );
+};
+
+describe("G4 (a) §58의2① 설립승인일 vs 취득일", () => {
+  it("A 신축(사용승인일=취득일) · 수도권 41110", () => {
+    // 지시 시료 — 취득 2025-11-01 · 승인 2026-02-01(취득 뒤)
+    showKc("A1 acq2025-11-01 appr2026-02-01", built(1_000_000_000, kc({ usageApprovalDate: "2025-11-01", knowledgeCenterRegionCode: SGG.capital, knowledgeCenterApprovalDate: "2026-02-01" })));
+    // 반대 — 취득 2026-02-01 · 승인 2025-11-01(취득 전 · 부칙 제10조②)
+    showKc("A2 acq2026-02-01 appr2025-11-01", built(1_000_000_000, kc({ usageApprovalDate: "2026-02-01", knowledgeCenterRegionCode: SGG.capital, knowledgeCenterApprovalDate: "2025-11-01" })));
+    // 2026 이후 취득 · 승인이 취득 뒤
+    showKc("A3 acq2026-03-01 appr2026-06-01", built(1_000_000_000, kc({ usageApprovalDate: "2026-03-01", knowledgeCenterRegionCode: SGG.capital, knowledgeCenterApprovalDate: "2026-06-01" })));
+    // 2026 이후 취득 · 승인이 취득 앞(2026)
+    showKc("A4 acq2026-03-01 appr2026-01-10", built(1_000_000_000, kc({ usageApprovalDate: "2026-03-01", knowledgeCenterRegionCode: SGG.capital, knowledgeCenterApprovalDate: "2026-01-10" })));
+    // 같은 날
+    showKc("A5 acq2026-03-01 appr2026-03-01", built(1_000_000_000, kc({ usageApprovalDate: "2026-03-01", knowledgeCenterRegionCode: SGG.capital, knowledgeCenterApprovalDate: "2026-03-01" })));
+    // 승인일이 아주 먼 미래(2030) — 취득 2026-12-15
+    showKc("A6 acq2026-12-15 appr2030-01-01", built(1_000_000_000, kc({ knowledgeCenterRegionCode: SGG.capital, knowledgeCenterApprovalDate: "2030-01-01" })));
+    // 비수도권은 승인일을 읽지 않음
+    showKc("A7 nonCapital acq2026-03-01 appr2026-06-01", built(1_000_000_000, kc({ usageApprovalDate: "2026-03-01", knowledgeCenterRegionCode: SGG.nonCapital, knowledgeCenterApprovalDate: "2026-06-01" })));
+  });
+
+  it("B 설립자 토지 매입(Q-8) · 수도권", () => {
+    showKc("B1 land acq2026-12-15 appr2027-03-01", bought("land", 1_000_000_000, kc({ knowledgeCenterRegionCode: SGG.capital, knowledgeCenterApprovalDate: "2027-03-01" })));
+    showKc("B2 land acq2026-12-15 appr2025-12-31", bought("land", 1_000_000_000, kc({ knowledgeCenterRegionCode: SGG.capital, knowledgeCenterApprovalDate: "2025-12-31" })));
+  });
+
+  it("C ⑧ — 승인일이 사용승인일(취득일) 뒤", () => {
+    const form: FormState = {
+      ...INITIAL_FORM, propertyType: "building", acquisitionCause: "new_construction", acquiredBy: "corporation",
+      constructionCost: "1000000000", usageApprovalDate: "2026-03-01",
+      isKnowledgeCenterReduction: true, knowledgeCenterPurpose: "direct_use", knowledgeCenterBusinessFacility: true,
+      knowledgeCenterRegionCode: "11680", knowledgeCenterApprovalDate: "2026-06-01",
+    } as FormState;
+    console.log(`[C ⑧ appr>acq 11680] validate=${validateBusinessReductions(form)}`);
+    console.log(`[C ⑧ appr2030 11680] validate=${validateBusinessReductions({ ...form, knowledgeCenterApprovalDate: "2030-01-01" })}`);
+    // 같은 시료의 엔진값(11680)
+    showKc("C-engine 11680 acq2026-03-01 appr2026-06-01", built(1_000_000_000, kc({ usageApprovalDate: "2026-03-01", knowledgeCenterRegionCode: "11680", knowledgeCenterApprovalDate: "2026-06-01" })));
+  });
+});
+
+describe("G4 (b) §80 조업 중단일 > 철거·폐쇄일", () => {
+  it("D 모순 날짜", () => {
+    // 기준 시료 fr(): 취득 2026-12-15 · 사업 시작 2027-01-10 · 철거 2027-03-31 · 조업 2015-03-01~2026-12-01
+    showFr("D0 기준", bought("land", 1_200_000_000, fr()));
+    // 지시 시료: 조업 중단 2027-12-01 · 철거·폐쇄 2027-03-31 (조업 시작 2015-03-01)
+    showFr("D1 stop2027-12-01 closed2027-03-31", bought("land", 1_200_000_000, fr({ factoryRelocOldOperationStopDate: "2027-12-01" })));
+    // 실제 조업 가능 기간(시작~폐쇄)이 6개월 미만인데 중단일을 폐쇄 뒤로 넣으면 2호를 통과하는가
+    // 조업 시작 2026-11-01 · 폐쇄 2027-03-31(5개월) · 중단 2027-12-01(13개월)
+    showFr("D2 start2026-11-01 closed2027-03-31 stop2027-12-01", bought("land", 1_200_000_000, fr({ factoryRelocOldOperationStartDate: "2026-11-01", factoryRelocOldOperationStopDate: "2027-12-01" })));
+    // 같은 시작일에 중단일을 폐쇄일로 맞추면(물리적으로 가능한 최대) → 2호 불성립인지 대조
+    showFr("D3 start2026-11-01 closed2027-03-31 stop2027-03-31", bought("land", 1_200_000_000, fr({ factoryRelocOldOperationStartDate: "2026-11-01", factoryRelocOldOperationStopDate: "2027-03-31" })));
+    // 조업 시작일이 폐쇄일 뒤
+    showFr("D4 start2027-05-01 stop2027-12-01 closed2027-03-31", bought("land", 1_200_000_000, fr({ factoryRelocOldOperationStartDate: "2027-05-01", factoryRelocOldOperationStopDate: "2027-12-01" })));
+  });
+
+  it("E ⑧ — 조업 중단일 > 철거·폐쇄일", () => {
+    const form: FormState = {
+      ...INITIAL_FORM, propertyType: "land", acquisitionCause: "purchase", acquiredBy: "corporation",
+      reportedPrice: "1200000000", balancePaymentDate: "2026-12-15",
+      isFactoryRelocReduction: true, factoryRelocFromMajorCity: true, factoryRelocMovedAfter2022: true, factoryRelocIndustryScale: true,
+      factoryRelocToOutsideCongestion: "yes", factoryRelocOldOperationStartDate: "2026-11-01", factoryRelocOldOperationStopDate: "2027-12-01",
+      factoryRelocOldLeased: "no", factoryRelocNewBusinessStartDate: "2027-01-10", factoryRelocOldClosedDate: "2027-03-31",
+      factoryRelocConstructionStartDate: "2027-02-01", factoryRelocExceeds: "no", minTaxSameOwnerPriorTax: "0",
+    } as FormState;
+    console.log(`[E ⑧ stop>closed] validate=${validateBusinessReductions(form)}`);
+  });
+});
+
+describe("G4 (c) §80 감면 0원 · §180 패배 고지", () => {
+  const ex = (old: number, land: number, bld: number) => ({
+    factoryRelocValueBasis: "actual_price" as const, factoryRelocOldTotal: old, factoryRelocNewLandTotal: land, factoryRelocNewBuildingTotal: bld,
+  });
+  it("F §80 초과액 = 과세표준 전부(감면 0원) — 단독", () => {
+    showFr("F1 all-excess", bought("land", 100_000_000, fr(ex(0, 1_200_000_000, 800_000_000))));
+    // 200만원 이하(최소납부 미적용) 0원
+    showFr("F2 all-excess small", bought("land", 40_000_000, fr(ex(0, 1_200_000_000, 800_000_000))));
+  });
+  it("G §58의3이 §80을 이김(§180) — 초과액으로 §80이 작아짐", () => {
+    // 토지 10억(4% 40,000,000) · 이전 전 15억 · 이전 후 토지 12억+건물 8억 → 초과 5억 × 12/20 = 3억 → 초과 세액 12,000,000
+    // §80 = (40,000,000 − 12,000,000) × 85% = 23,800,000 · §58의3 = 40,000,000 × 75% = 30,000,000 → 창업 승
+    const r = bought("land", 1_000_000_000, { ...fr(ex(1_500_000_000, 1_200_000_000, 800_000_000)), ...su() });
+    showFr("G1 startup wins", r);
+    console.log(`  startupDetail eligible=${r.startupDetail?.isEligible} amt=${r.startupDetail?.amount} warnings=${JSON.stringify(r.startupDetail?.warnings)}`);
+    console.log(`  ALL resultWarnings=${JSON.stringify(r.warnings)}`);
+    // 초과액 없음 — §80(85%)이 창업(75%)을 이김(반대 방향 대조)
+    const r2 = bought("land", 1_000_000_000, { ...fr(), ...su() });
+    showFr("G2 factory wins", r2);
+    console.log(`  startupDetail eligible=${r2.startupDetail?.isEligible} amt=${r2.startupDetail?.amount} reasons=${JSON.stringify(r2.startupDetail?.ineligibleReasons)} warnings=${JSON.stringify(r2.startupDetail?.warnings)}`);
+    console.log(`  startup 문구 결과 경고 잔존=${JSON.stringify(r2.warnings.filter((w) => w.includes("창업중소기업 감면 적용")))}`);
+  });
+  it("H §80 0원 + §58의3 성립 — 0원 상세 잔존", () => {
+    const r = bought("land", 100_000_000, { ...fr(ex(0, 1_200_000_000, 800_000_000)), ...su() });
+    showFr("H1 zero factory + startup", r);
+    console.log(`  startupDetail eligible=${r.startupDetail?.isEligible} amt=${r.startupDetail?.amount}`);
+  });
+});

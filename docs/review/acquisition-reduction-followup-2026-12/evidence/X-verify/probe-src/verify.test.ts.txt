@@ -1,0 +1,96 @@
+/** 축 X 반증 검증 probe — 운영 코드 수정 없음. 화면 폼 → ⑧ → ④ body → Zod → 엔진 경로까지 재실측 */
+import { describe, it } from "vitest";
+import { calcAcquisitionTax } from "../../../lib/tax-engine/acquisition-tax";
+import { acquisitionTaxInputSchema } from "../../../lib/validators/acquisition-input";
+import { buildAcquisitionTaxBody } from "../../../lib/calc/acquisition-tax-api";
+import { validateAcquisitionCrossFields } from "../../../lib/calc/acquisition-tax-validate";
+import { INITIAL_FORM, type FormState } from "../../../components/calc/acquisition/form-state";
+import type { AcquisitionTaxInput } from "../../../lib/tax-engine/types/acquisition.types";
+import { house, unsold, pop } from "../../tax-engine/acquisition-tax/regional-housing-fixtures";
+import { replBuy } from "../../tax-engine/_helpers/replacement";
+
+const log = (t: string, o: unknown) => console.log(`\n### ${t}\n${JSON.stringify(o, null, 1)}`);
+const pick = (r: ReturnType<typeof calcAcquisitionTax>) => ({
+  appliedRate: r.appliedRate, acquisitionTax: r.acquisitionTax, totalTax: r.totalTax, reductionType: r.reductionType, reductionAmount: r.reductionAmount,
+  edu: r.localEducationTaxReduction, rural6: r.ruralSpecialTaxReduction, ruralOn: r.ruralSpecialTaxOnReduction, after: r.totalTaxAfterReduction,
+});
+
+function viaScreen(over: Partial<FormState>) {
+  const form = { ...INITIAL_FORM, ...over } as FormState;
+  const blocks = [0, 1, 2, 3, 4, 5].map((s) => [s, validateAcquisitionCrossFields(s, form)]).filter(([, m]) => m);
+  const body = buildAcquisitionTaxBody(form);
+  const parsed = acquisitionTaxInputSchema.safeParse(body);
+  if (!parsed.success) return { blocks, zodError: parsed.error.flatten().fieldErrors, body };
+  const r = calcAcquisitionTax(parsed.data as AcquisitionTaxInput);
+  return { blocks, bodyKeys: { isFirstHome: body.isFirstHome, isUnsold: body.isUnsoldAptReduction, houseCountAfter: body.houseCountAfter, areaSqm: body.areaSqm, regionCode: body.regionCode, ord: body.unsoldAptOrdinanceRate }, ...pick(r),
+    surchargeExceptions: r.surchargeDetail?.surchargeExceptions, warnings: r.warnings };
+}
+
+const screenBase: Partial<FormState> = {
+  propertyType: "housing", acquiredBy: "individual", acquisitionCause: "purchase", reportedPrice: "600000000",
+  balancePaymentDate: "2026-06-01", areaSqm: "84", houseCountAfter: "3", isRegulatedArea: false,
+  isFirstHome: true, isUnsoldAptReduction: true, regionCodeManual: "47130",
+  unsoldAptIsApartment: true, unsoldAptConfirmed: true, unsoldAptFirstFromBuilder: true, unsoldAptOccupiedUnderYear: true,
+  unsoldAptOrdinanceOn: true, unsoldAptOrdinanceRate: "25",
+} as Partial<FormState>;
+
+describe("X-01 생애최초 lift × 미분양", () => {
+  it("엔진 직접 — 가액 4억·5억·6억, 조례 0·10·25%", () => {
+    const base = { houseCountAfter: 3, isRegulatedArea: false, isMetropolitanRegion: false, areaSqm: 84 } as const;
+    for (const price of [400_000_000, 500_000_000, 600_000_000]) {
+      for (const ord of [undefined, 0.1, 0.25]) {
+        const fhOnly = house(price, "2026-06-01", { ...base, isFirstHome: true });
+        const uOnly = house(price, "2026-06-01", { ...base, ...unsold({ unsoldAptOrdinanceRate: ord }) });
+        const both = house(price, "2026-06-01", { ...base, isFirstHome: true, ...unsold({ unsoldAptOrdinanceRate: ord }) });
+        log(`${price / 1e8}억 조례 ${ord ?? 0}`, { fhOnlyAfter: fhOnly.totalTaxAfterReduction, unsoldOnlyAfter: uOnly.totalTaxAfterReduction, both: pick(both),
+          bothWarnings: both.warnings });
+      }
+    }
+  });
+  it("화면 경로(⑧·④·Zod) — 6억 조례 25%", () => {
+    log("screen 6억 25%", viaScreen(screenBase));
+    log("screen 6억 25% · 생애최초 끔", viaScreen({ ...screenBase, isFirstHome: false }));
+    log("screen 6억 25% · 미분양 끔", viaScreen({ ...screenBase, isUnsoldAptReduction: false }));
+  });
+});
+
+describe("X-02 85.004㎡", () => {
+  it("엔진 직접 + 화면 경로", () => {
+    for (const a of [85, 85.004, 85.005, 85.01]) {
+      const r = house(300_000_000, "2026-06-01", { areaSqm: a, ...unsold() });
+      log(`engine ${a}`, { ...pick(r), eligible: r.unsoldAptDetail?.isEligible, reasons: r.unsoldAptDetail?.ineligibleReasons });
+    }
+    log("screen 85.004", viaScreen({ ...screenBase, reportedPrice: "300000000", houseCountAfter: "1", isFirstHome: false, unsoldAptOrdinanceOn: false, unsoldAptOrdinanceRate: "", areaSqm: "85.004" }));
+  });
+});
+
+describe("X-03 교육세 감면율 표시", () => {
+  it("조례 4% / 3% / 5% — 화면 경로 포함", () => {
+    for (const ord of [0.03, 0.04, 0.05]) {
+      const r = house(300_000_000, "2026-06-01", { ...pop({ popDeclineOrdinanceRate: ord }) });
+      log(`pop ord ${ord}`, { ...pick(r), steps: r.steps.filter((s) => /교육세 감면|인구감소/.test(s.label)).map((s) => s.formula) });
+    }
+    const f = { ...INITIAL_FORM, propertyType: "housing", acquiredBy: "individual", acquisitionCause: "purchase", reportedPrice: "300000000",
+      balancePaymentDate: "2026-06-01", areaSqm: "84", isPopDeclineReduction: true, regionCodeManual: "51820", popDeclineHousehold: "no_house",
+      popDeclineOrdinanceOn: true, popDeclineOrdinanceRate: "4" } as unknown as FormState;
+    const body = buildAcquisitionTaxBody(f);
+    const p = acquisitionTaxInputSchema.safeParse(body);
+    if (p.success) {
+      const r = calcAcquisitionTax(p.data as AcquisitionTaxInput);
+      log("screen pop 4%", { ord: body.popDeclineOrdinanceRate, ...pick(r), steps: r.steps.filter((s) => /교육세 감면/.test(s.label)).map((s) => s.formula) });
+    } else log("screen pop zod error", p.error.flatten().fieldErrors);
+  });
+});
+
+describe("X-04 stack 생애최초 6호 지분 가액", () => {
+  it("1/2 지분 1.4억 vs 단독 소유 대조", () => {
+    const x = { isFirstHome: true, firstHomeIncomeWithin70M: true, isMetropolitanRegion: false,
+      replacementStartDate: "2020-01-01", replacementBasisDate: "2020-12-01", replacementContractDate: "2021-05-01" };
+    const shared = replBuy(140_000_000, 40_000_000, "2021-06-01", { ...x, acquisitionOwnershipShare: 0.5 });
+    log("share 1/2 · 1.4억 · §73 0.4억", { ...pick(shared), rural: shared.ruralSpecialTax, stacked: shared.stackedReduction, repl: shared.replacementDetail?.amount, warnings: shared.warnings.filter((w) => /지분|전체|6호|농어촌/.test(w)) });
+    const whole = replBuy(280_000_000, 80_000_000, "2021-06-01", { ...x });
+    log("단독 2.8억 · §73 0.8억(비율 같음)", { ...pick(whole), rural: whole.ruralSpecialTax, stacked: whole.stackedReduction, repl: whole.replacementDetail?.amount });
+    const noRepl = house(140_000_000, "2021-06-01", { isFirstHome: true, firstHomeIncomeWithin70M: true, acquisitionOwnershipShare: 0.5, areaSqm: 100, isMetropolitanRegion: false } as Partial<AcquisitionTaxInput>);
+    log("share 1/2 · 1.4억 · §73 없음(단독 경로)", { ...pick(noRepl), rural: noRepl.ruralSpecialTax, formula: noRepl.steps.filter((s) => /생애최초|농어촌/.test(s.label)).map((s) => `${s.label}: ${s.formula}`) });
+  });
+});

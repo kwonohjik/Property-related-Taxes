@@ -1,0 +1,84 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.12 /Users/malugeum/workspace/Property-related-Taxes-acqrv2
+
+stdout | __tests__/zz-probe-acqrv2/G1/g1-legacy-zero.test.ts > G1 legacy §74 + §16 > L1 종전 §74(2022-08-10 · 신축 1.5억 59㎡) + §16
+[L1-74+16] acqTax=4200000 total=4440000 type=urban_redev amt=4200000 eduRed=240000 r6Red=0 rOn=0 after=0
+  urban amt=3430000 route=legacy_bc stackWithOthers=true reasons=[]
+  rural={"e":true,"a":770000,"f":"취득세 770,000원 — 280만원 이하라 전액 면제(최소납부 적용 제외)","re":[]}
+  stacked={"type":"rural_housing","label":"농어촌 주택개량 감면","legalBasis":"지방세특례제한법 §16①","amount":770000,"remainingTax":770000,"formula":"취득세 770,000원 — 280만원 이하라 전액 면제(최소납부 적용 제외)","localEducationTaxReduction":44000,"ruralSpecialTaxReduction":0,"ruralSpecialTaxOnReduction":0}
+  fr=null
+  su=null
+  legacy=[]
+  stackWarn=["지방세특례제한법 §180 종전 단서로 주거환경개선·재개발(§74) 감면과 다른 감면을 함께 적용했습니다 — §74 감면을 먼저 적용하고 남은 세액에 다른 감면 1건을 적용하는 순서·계산 방식은 해석례를 찾지 못했습니다(확인 필요)."]
+  bizWarn=[]
+
+stdout | __tests__/zz-probe-acqrv2/G1/g1-legacy-zero.test.ts > G1 legacy §74 + §16 > L2 종전 §74 + §16 + 생애최초 (후보 2건)
+[L2-74+16+fh] acqTax=4200000 total=4440000 type=urban_redev amt=4200000 eduRed=240000 r6Red=0 rOn=0 after=0
+  urban amt=3430000 route=legacy_bc stackWithOthers=true reasons=[]
+  rural={"e":true,"a":770000,"f":"취득세 770,000원 — 280만원 이하라 전액 면제(최소납부 적용 제외)","re":[]}
+  stacked={"type":"rural_housing","label":"농어촌 주택개량 감면","legalBasis":"지방세특례제한법 §16①","amount":770000,"remainingTax":770000,"formula":"취득세 770,000원 — 280만원 이하라 전액 면제(최소납부 적용 제외)","localEducationTaxReduction":44000,"ruralSpecialTaxReduction":0,"ruralSpecialTaxOnReduction":0}
+  fr=null
+  su=null
+  legacy=[]
+  stackWarn=["지방세특례제한법 §180 종전 단서로 주거환경개선·재개발(§74) 감면과 다른 감면을 함께 적용했습니다 — §74 감면을 먼저 적용하고 남은 세액에 다른 감면 1건을 적용하는 순서·계산 방식은 해석례를 찾지 못했습니다(확인 필요)."]
+  bizWarn=[]
+
+stdout | __tests__/zz-probe-acqrv2/G1/g1-legacy-zero.test.ts > G1 legacy §74 + §16 > L3 §16 단독(대조)
+[L3-16only] acqTax=4200000 total=4440000 type=rural_housing amt=2800000 eduRed=0 r6Red=0 rOn=0 after=1640000
+  urban amt=undefined route=undefined stackWithOthers=undefined reasons=[]
+  rural={"e":true,"a":2800000,"f":"취득세 4,200,000원 − 280만원 공제 = 2,800,000원","re":[]}
+  stacked=null
+  fr=null
+  su=null
+  legacy=[]
+  stackWarn=[]
+  bizWarn=[]
+
+stdout | __tests__/zz-probe-acqrv2/G1/g1-legacy-zero.test.ts > G1 §92 전액 면제(남은 0) + 다른 감면 > Z1 §92 전액 + §80
+[Z1-92full+80] acqTax=40000000 total=46000000 type=calamity amt=40000000 eduRed=4000000 r6Red=2000000 rOn=0 after=0
+  urban amt=undefined route=undefined stackWithOthers=undefined reasons=[]
+  rural=null
+  stacked=null
+  fr={"e":true,"a":0,"f":"산출세액 40,000,000원 > 2,000,000원 — 최소납부 100분의 85 감면 = 0원 × 85% = 0원","re":[]}
+  su=null
+  legacy=[]
+  stackWarn=[]
+  bizWarn=[]
+
+stdout | __tests__/zz-probe-acqrv2/G1/g1-legacy-zero.test.ts > G1 §92 전액 면제(남은 0) + 다른 감면 > Z2 §92 전액 + §80 합산분 미입력 · 4천만
+[Z2-92full+80-noprior] acqTax=1600000 total=1840000 type=calamity amt=1600000 eduRed=160000 r6Red=80000 rOn=0 after=0
+  urban amt=undefined route=undefined stackWithOthers=undefined reasons=[]
+  rural=null
+  stacked=null
+  fr={"e":false,"a":0,"re":["(입력 필요) 1년 이내 동일 소유자·연접 부동산에서 산출한 취득세 합계(없으면 0)를 입력해야 최소납부(200만원) 판정을 할 수 있습니다."]}
+  su=null
+  legacy=[]
+  stackWarn=[]
+  bizWarn=["공장 지방 이전 감면 불성립 — (입력 필요) 1년 이내 동일 소유자·연접 부동산에서 산출한 취득세 합계(없으면 0)를 입력해야 최소납부(200만원) 판정을 할 수 있습니다."]
+
+stdout | __tests__/zz-probe-acqrv2/G1/g1-legacy-zero.test.ts > G1 §92 전액 면제(남은 0) + 다른 감면 > Z3 §92 전액 + §58의3
+[Z3-92full+583] acqTax=40000000 total=46000000 type=calamity amt=40000000 eduRed=4000000 r6Red=2000000 rOn=0 after=0
+  urban amt=undefined route=undefined stackWithOthers=undefined reasons=[]
+  rural=null
+  stacked=null
+  fr=null
+  su={"e":true,"a":0,"f":"취득세 0원 × 75% = 0원","re":[]}
+  legacy=[]
+  stackWarn=[]
+  bizWarn=["창업중소기업 감면 적용 — 취득일 2026-12-15은 창업일부터 5년 기간 만료일(2027-03-01) 이내입니다. 감면분 농어촌특별세는 비과세입니다. 지방세특례제한법 §180에 따라 다른 감면과 겹치면 감면세액이 큰 1건만 적용합니다. 감면신청서 제출(시행규칙 §3의2)과 추징(3년 내 미사용·다른 용도·매각 · 최초 사용일부터 2년 계속 미사용)은 이 계산기가 계산하지 않습니다."]
+
+ ✓ |node| __tests__/zz-probe-acqrv2/G1/g1-legacy-zero.test.ts > G1 legacy §74 + §16 > L1 종전 §74(2022-08-10 · 신축 1.5억 59㎡) + §16 16ms
+ ✓ |node| __tests__/zz-probe-acqrv2/G1/g1-legacy-zero.test.ts > G1 legacy §74 + §16 > L2 종전 §74 + §16 + 생애최초 (후보 2건) 0ms
+ ✓ |node| __tests__/zz-probe-acqrv2/G1/g1-legacy-zero.test.ts > G1 legacy §74 + §16 > L3 §16 단독(대조) 0ms
+ ✓ |node| __tests__/zz-probe-acqrv2/G1/g1-legacy-zero.test.ts > G1 §92 전액 면제(남은 0) + 다른 감면 > Z1 §92 전액 + §80 1ms
+ ✓ |node| __tests__/zz-probe-acqrv2/G1/g1-legacy-zero.test.ts > G1 §92 전액 면제(남은 0) + 다른 감면 > Z2 §92 전액 + §80 합산분 미입력 · 4천만 0ms
+ ✓ |node| __tests__/zz-probe-acqrv2/G1/g1-legacy-zero.test.ts > G1 §92 전액 면제(남은 0) + 다른 감면 > Z3 §92 전액 + §58의3 1ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  14:03:13
+   Duration  1.09s (transform 300ms, setup 0ms, import 908ms, tests 19ms, environment 0ms)
+

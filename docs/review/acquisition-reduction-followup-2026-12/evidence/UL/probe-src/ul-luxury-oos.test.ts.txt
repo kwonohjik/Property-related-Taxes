@@ -1,0 +1,12 @@
+/** [UL 축 밖] §177 고급주택 × 지역 4건 — 엔진 직접 호출 */
+import { it } from "vitest";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { house, built, pop, vacant } from "../../tax-engine/acquisition-tax/regional-housing-fixtures";
+const OUT = "docs/review/acquisition-reduction-followup-2026-12/evidence/UL/ul-luxury-oos.txt";
+writeFileSync(OUT, "");
+it("고급주택 ON", () => {
+  const a = house(1_000_000_000, "2026-06-01", { ...pop(), isLuxuryProperty: true, areaSqm: 250 });
+  appendFileSync(OUT, `pop 10억 luxury: type=${a.reductionType} amount=${a.reductionAmount} eligible=${a.popDeclineDetail?.isEligible} rate=${a.appliedRate}\n`);
+  const b = built(200_000_000, "2027-06-01", { ...vacant(), isLuxuryProperty: true, propertyType: "building" });
+  appendFileSync(OUT, `vacant 건물(고급오락장 가정) luxury: type=${b.reductionType} amount=${b.reductionAmount} eligible=${b.vacantHouseDetail?.isEligible}\n`);
+});

@@ -1,0 +1,74 @@
+/**
+ * [K] probe — 창업중소기업·창업벤처중소기업(지특법 §58의3) 엔진 실측. 운영 코드 수정 없음.
+ */
+import { describe, it, afterAll } from "vitest";
+import { writeFileSync } from "node:fs";
+const OUT: string[] = [];
+afterAll(() => writeFileSync(`${process.cwd()}/docs/review/acquisition-reduction-followup-2026-12/evidence/K/k-startup.txt`, OUT.join("\n") + "\n"));
+import { built, bought, su } from "../../tax-engine/acquisition-tax/business-fixtures";
+
+const log = (label: string, v: unknown) => OUT.push(`[K-PROBE] ${label} => ${JSON.stringify(v)}`);
+const pick = (r: ReturnType<typeof built>) => ({
+  eligible: r.startupDetail?.isEligible, type: r.reductionType ?? null, reduction: r.reductionAmount,
+  edu: r.localEducationTaxReduction, rural6: r.ruralSpecialTaxReduction, ruralOnRed: r.ruralSpecialTaxOnReduction ?? 0,
+  total: r.totalTaxAfterReduction, periodEnd: r.startupDetail?.periodEnd, reasons: r.startupDetail?.ineligibleReasons,
+});
+
+const venture = { startupKind: "startup_venture", ventureConfirmDate: "2023-06-01", startupVentureQualified: true, startupYouth: false } as const;
+
+describe("K probe §58의3", () => {
+  it("P1 창업벤처 — 창업 장소 과밀억제권역(아니오/미응답)", () => {
+    const base = built(1_000_000_000);
+    log("P1 base(신축 10억 법인 · 감면 전)", { total: base.totalTax, acq: base.acquisitionTax });
+    log("P1 venture outside=yes", pick(built(1_000_000_000, su({ ...venture, startupOutsideCongestion: "yes" }))));
+    log("P1 venture outside=no (과밀억제권역 창업)", pick(built(1_000_000_000, su({ ...venture, startupOutsideCongestion: "no" }))));
+    log("P1 venture outside='' (미응답)", pick(built(1_000_000_000, su({ ...venture, startupOutsideCongestion: "" }))));
+    log("P1 venture outside=undefined", pick(built(1_000_000_000, su({ ...venture, startupOutsideCongestion: undefined }))));
+    log("P1 sme outside=no (대조: ① 과밀억제권역은 불성립이 맞음)", pick(built(1_000_000_000, su({ startupOutsideCongestion: "no" }))));
+  });
+
+  it("P2 4년·5년 만료일 경계(민법 §157·§160)", () => {
+    const at = (startupDate: string, youth: boolean, acq: string) =>
+      pick(built(1_000_000_000, { ...su({ startupDate, startupYouth: youth }), usageApprovalDate: acq }));
+    log("P2 창업 2022-03-01 비청년 취득 2026-03-01", at("2022-03-01", false, "2026-03-01"));
+    log("P2 창업 2022-03-01 비청년 취득 2026-03-02", at("2022-03-01", false, "2026-03-02"));
+    log("P2 창업 2022-03-01 청년 취득 2027-03-01", at("2022-03-01", true, "2027-03-01"));
+    log("P2 창업 2022-03-01 청년 취득 2027-03-02", at("2022-03-01", true, "2027-03-02"));
+    log("P2 창업 2024-02-29 비청년 취득 2028-02-29", at("2024-02-29", false, "2028-02-29"));
+    log("P2 창업 2024-02-29 비청년 취득 2028-03-01", at("2024-02-29", false, "2028-03-01"));
+    log("P2 창업 2023-02-28 비청년 취득 2027-02-28", at("2023-02-28", false, "2027-02-28"));
+    log("P2 창업 2023-02-28 비청년 취득 2027-03-01", at("2023-02-28", false, "2027-03-01"));
+    log("P2 창업일 당일 취득 2022-03-01", at("2022-03-01", false, "2022-03-01"));
+    log("P2 창업일 전날 취득 2022-02-28", at("2022-03-01", false, "2022-02-28"));
+  });
+
+  it("P3 벤처 확인일 3년·확인일부터 4년 경계", () => {
+    const v = (confirm: string, acq: string, youth = false) =>
+      pick(built(1_000_000_000, { ...su({ ...venture, startupDate: "2022-03-01", ventureConfirmDate: confirm, startupYouth: youth }), usageApprovalDate: acq }));
+    log("P3 확인 2025-03-01(창업+3년 만료일) 취득 2026-12-15", v("2025-03-01", "2026-12-15"));
+    log("P3 확인 2025-03-02 취득 2026-12-15", v("2025-03-02", "2026-12-15"));
+    log("P3 확인 2024-01-10 취득 2028-01-10", v("2024-01-10", "2028-01-10"));
+    log("P3 확인 2024-01-10 취득 2028-01-11", v("2024-01-10", "2028-01-11"));
+    log("P3 확인 2024-01-10 청년 취득 2029-01-10", v("2024-01-10", "2029-01-10", true));
+    log("P3 확인 2023-06-01 취득 2023-12-31(Q-4 범위 밖)", v("2023-06-01", "2023-12-31"));
+    log("P3 확인 2023-06-01 취득 2024-01-01", v("2023-06-01", "2024-01-01"));
+    log("P3 확인 2023-06-01 취득 2023-05-31(확인일 전)", v("2023-06-01", "2023-05-31"));
+  });
+
+  it("P4 창업일 게이트·감면분 농특세 근거", () => {
+    const g = (startupDate: string, acq: string) => {
+      const r = built(1_000_000_000, { ...su({ startupDate }), usageApprovalDate: acq });
+      return { ...pick(r), legal: r.startupDetail?.legalBasis, resultLegal: r.legalBasis?.filter((s: string) => s.includes("농어촌")) };
+    };
+    log("P4 창업 2020-12-31 취득 2022-01-10", g("2020-12-31", "2022-01-10"));
+    log("P4 창업 2021-01-01 취득 2022-01-10 (2024 전 → §4 3호)", g("2021-01-01", "2022-01-10"));
+    log("P4 창업 2021-01-01 취득 2024-01-01 (→ §4 4의2호)", g("2021-01-01", "2024-01-01"));
+    log("P4 창업 2026-12-31 취득 2027-01-15", g("2026-12-31", "2027-01-15"));
+    log("P4 창업 2027-01-01 취득 2027-01-15", g("2027-01-01", "2027-01-15"));
+  });
+
+  it("P5 §177의2 미적용 확인 — 산출세액 200만원 초과 75%만", () => {
+    const r = bought("land", 500_000_000, su());
+    log("P5 법인 토지 매매 5억 + 창업 75%", { ...pick(r), acq: r.acquisitionTax, minTax: (r as unknown as { minTaxApplied?: boolean }).minTaxApplied });
+  });
+});

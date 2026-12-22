@@ -1,0 +1,99 @@
+/**
+ * [UL-verify] UL-01~04 반증 검증 probe — 운영 코드 수정 없음
+ */
+import { describe, it } from "vitest";
+import { appendFileSync, writeFileSync } from "node:fs";
+const OUT = "docs/review/acquisition-reduction-followup-2026-12/evidence/UL-verify/ul-verify.txt";
+writeFileSync(OUT, "");
+import { INITIAL_FORM, validateStep, type FormState } from "@/components/calc/acquisition/shared";
+import { buildAcquisitionTaxBody } from "@/lib/calc/acquisition-tax-api";
+import { validateLocalReductions } from "@/lib/calc/acquisition-tax-validate-local-reduction";
+import { unsoldAptCheckLines, vacantHouseFlags, ruralAreaLine } from "@/lib/calc/acquisition-local-reduction-fields";
+import { normalizeAcquisitionForm } from "@/components/calc/acquisition/normalize";
+import { acquisitionTaxInputSchema } from "@/lib/validators/acquisition-input";
+import { calcAcquisitionTax } from "@/lib/tax-engine/acquisition-tax";
+import type { AcquisitionTaxInput } from "@/lib/tax-engine/types/acquisition.types";
+
+const log = (...a: unknown[]) => appendFileSync(OUT, ["[ULV]", ...a.map((x) => (typeof x === "string" ? x : JSON.stringify(x)))].join(" ") + "\n");
+const run = (f: FormState) => {
+  const body = buildAcquisitionTaxBody(f);
+  const p = acquisitionTaxInputSchema.safeParse(body);
+  if (!p.success) return { ok: false as const, body, err: p.error.flatten().fieldErrors };
+  return { ok: true as const, body, r: calcAcquisitionTax(p.data as unknown as AcquisitionTaxInput) };
+};
+const sum = (r: ReturnType<typeof calcAcquisitionTax>) =>
+  `acqTax=${r.acquisitionTax} rural6=${r.ruralSpecialTax} edu=${r.localEducationTax} redType=${r.reductionType} red=${r.reductionAmount} total=${r.totalTax} after=${r.totalTaxAfterReduction}`;
+
+const rhExt = (p: Partial<FormState> = {}): FormState => ({
+  ...INITIAL_FORM, propertyType: "housing", acquisitionCause: "extension", acquiredBy: "individual",
+  constructionCost: "300000000", usageApprovalDate: "2026-06-01", houseCountAfter: "1",
+  isRuralHousingReduction: true, ruralHousingSelected: true, ruralHousingResideIntent: true, ruralHousingOvercrowded: "no",
+  ruralHousingExistingArea: "80", ...p,
+});
+const ua = (p: Partial<FormState> = {}): FormState => ({
+  ...INITIAL_FORM, propertyType: "housing", acquisitionCause: "purchase", acquiredBy: "individual",
+  reportedPrice: "400000000", balancePaymentDate: "2026-06-01", areaSqm: "84", houseCountAfter: "1",
+  regionCode: "47130", isUnsoldAptReduction: true, unsoldAptIsApartment: true, unsoldAptConfirmed: true,
+  unsoldAptFirstFromBuilder: true, unsoldAptOccupiedUnderYear: true, ...p,
+});
+const vh = (p: Partial<FormState> = {}): FormState => ({
+  ...INITIAL_FORM, propertyType: "building", acquisitionCause: "new_construction", acquiredBy: "corporation",
+  constructionCost: "200000000", usageApprovalDate: "2027-06-01", areaSqm: "", houseCountAfter: "1",
+  isVacantHouseReduction: true, vacantHouseConfirmed: true, vacantHouseDemolishDate: "2026-03-10", vacantHouseMultiUnit: "no", ...p,
+});
+
+describe("UL-01", () => {
+  it("§16 증축 60 vs 140 · 감면 끔 대조 · 신축 140 대조", () => {
+    for (const a of ["60", "140"]) {
+      const f = rhExt({ areaSqm: a });
+      const e = run(f);
+      log(`UL-01 §16켬 증축 area=${a} line=${ruralAreaLine(f)} validate=${validateLocalReductions(f)}`, e.ok ? sum(e.r) + ` ruralEligible=${e.r.ruralHousingDetail?.isEligible}` : JSON.stringify(e.err));
+      const n = run(rhExt({ areaSqm: a, isRuralHousingReduction: false }));
+      log(`UL-01 §16끔 증축 area=${a}`, n.ok ? sum(n.r) : JSON.stringify(n.err));
+    }
+    // 면적 비움(§16 끔) — 6호 비과세 판정 불가 시
+    const blank = run(rhExt({ areaSqm: "", isRuralHousingReduction: false }));
+    log(`UL-01 §16끔 증축 area=빈칸`, blank.ok ? sum(blank.r) : JSON.stringify(blank.err));
+  });
+});
+
+describe("UL-02", () => {
+  it("미분양 지분 0.5", () => {
+    const f = ua({ acquisitionOwnershipShare: "0.5" });
+    const e = run(f);
+    log(`UL-02 lines=${JSON.stringify(unsoldAptCheckLines(f))} validate=${validateLocalReductions(f)} step5=${validateStep(5, f)}`);
+    if (e.ok) log(`UL-02 engine eligible=${e.r.unsoldAptDetail?.isEligible} reasons=${JSON.stringify(e.r.unsoldAptDetail?.ineligibleReasons)} red=${e.r.reductionAmount} body.reportedPrice=${(e.body as Record<string, unknown>).reportedPrice} share=${(e.body as Record<string, unknown>).acquisitionOwnershipShare}`);
+    const g = ua({ acquisitionOwnershipShare: "0.5", reportedPrice: "250000000" });
+    const e2 = run(g);
+    log(`UL-02b 지분 2.5억(전체 5억) lines=${JSON.stringify(unsoldAptCheckLines(g))}`, e2.ok ? `eligible=${e2.r.unsoldAptDetail?.isEligible} red=${e2.r.reductionAmount}` : "");
+  });
+});
+
+describe("UL-03", () => {
+  it("빈집 비영리·정부", () => {
+    for (const by of ["individual", "corporation", "nonprofit", "government"] as const) {
+      const f = vh({ acquiredBy: by });
+      const e = run(f);
+      log(`UL-03 acquiredBy=${by} visible=${vacantHouseFlags(f).visible} bodyHasFlag=${"isVacantHouseReduction" in e.body}`, e.ok ? `vacantEligible=${e.r.vacantHouseDetail?.isEligible} ${sum(e.r)}` : JSON.stringify(e.err));
+    }
+    const body = { ...buildAcquisitionTaxBody(vh()), acquiredBy: "nonprofit" };
+    const p = acquisitionTaxInputSchema.safeParse(body);
+    if (p.success) { const r = calcAcquisitionTax(p.data as unknown as AcquisitionTaxInput); log(`UL-03 직접API nonprofit vacantEligible=${r.vacantHouseDetail?.isEligible} amt=${r.vacantHouseDetail?.amount} ${sum(r)}`); }
+    else log("UL-03 직접API nonprofit zod fail", JSON.stringify(p.error.flatten().fieldErrors));
+  });
+});
+
+describe("UL-04", () => {
+  it("저장본 철거일 이상값 · 기존 칸 대조(사용승인일)", () => {
+    for (const bad of ["2026.03.10", "abc", "2026-3-10", "2026-02-30", "2026-03-10T00:00:00.000Z"]) {
+      const f = normalizeAcquisitionForm({ ...vh(), vacantHouseDemolishDate: bad } as unknown as Record<string, unknown>);
+      const e = run(f);
+      log(`UL-04 demolish=${JSON.stringify(bad)} norm=${JSON.stringify(f.vacantHouseDemolishDate)} ⑧local=${validateLocalReductions(f)} step5=${validateStep(5, f)}`, e.ok ? `zodOk eligible=${e.r.vacantHouseDetail?.isEligible} reasons=${JSON.stringify(e.r.vacantHouseDetail?.ineligibleReasons)}` : `zod400=${JSON.stringify(e.err)}`);
+    }
+    // 대조: 감면과 무관한 기존 칸(사용승인일) 저장본 이상값
+    const f2 = normalizeAcquisitionForm({ ...vh({ isVacantHouseReduction: false }), usageApprovalDate: "2027.06.01" } as unknown as Record<string, unknown>);
+    const steps = [0, 1, 2, 3, 4, 5].map((s) => `${s}:${validateStep(s, f2)}`).join(" | ");
+    const e2 = run(f2);
+    log(`UL-04 대조 usageApprovalDate="2027.06.01" norm=${JSON.stringify(f2.usageApprovalDate)} steps=${steps}`, e2.ok ? "zodOk" : `zod400=${JSON.stringify(e2.err)}`);
+  });
+});

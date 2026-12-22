@@ -1,0 +1,2 @@
+pop 10억 luxury: type=population_decline amount=750000 eligible=true rate=0.11
+vacant 건물(고급오락장 가정) luxury: type=vacant_house amount=750000 eligible=true

@@ -1,0 +1,16 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.12 /Users/malugeum/workspace/Property-related-Taxes-acqrv2
+
+stdout | __tests__/zz-probe-acqrv2/G1/g1-oos-building-land.test.ts > G1 oos > 건물 유형 10억(토지 4억+건축물 6억 한 번에) · §80 이전 전 7억 · 후 토지 4억 · 건축물 6억
+[OOS] taxBase=1000000000 acqTax=40000000 excess=180000000 excessTax=7200000 amt=27880000 after=13938000 formula=초과액 180,000,000원 → 초과액 세액 7,200,000원은 면제하지 않음 · 면제 대상 세액 32,800,000원 · 산출세액 40,000,000원 > 2,000,000원 — 최소납부 100분의 85 감면 = 32,800,000원 × 85% = 27,880,000원
+
+ ✓ |node| __tests__/zz-probe-acqrv2/G1/g1-oos-building-land.test.ts > G1 oos > 건물 유형 10억(토지 4억+건축물 6억 한 번에) · §80 이전 전 7억 · 후 토지 4억 · 건축물 6억 15ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  14:05:41
+   Duration  1.09s (transform 294ms, setup 0ms, import 916ms, tests 16ms, environment 0ms)
+

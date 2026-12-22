@@ -1,0 +1,42 @@
+/** G1 probe 2 — 종전 §74 1차 + §16 legacy180Notice · §92 전액 면제(남은 세액 0) 뒤 후보 (리뷰 전용) */
+import { describe, it } from "vitest";
+import { calcAcquisitionTax } from "../../../lib/tax-engine/acquisition-tax";
+import type { AcquisitionTaxInput } from "../../../lib/tax-engine/types/acquisition.types";
+import { RD_OWNER, urbanBuild } from "../../tax-engine/_helpers/urban-redev";
+import { rural } from "../../tax-engine/acquisition-tax/regional-housing-fixtures";
+import { fr, su } from "../../tax-engine/acquisition-tax/business-fixtures";
+
+type R = ReturnType<typeof calcAcquisitionTax>;
+const show = (label: string, r: R) =>
+  console.log(
+    `[${label}] acqTax=${r.acquisitionTax} total=${r.totalTax} type=${r.reductionType} amt=${r.reductionAmount} eduRed=${r.localEducationTaxReduction ?? 0} r6Red=${r.ruralSpecialTaxReduction ?? 0} rOn=${r.ruralSpecialTaxOnReduction ?? 0} after=${r.totalTaxAfterReduction}\n` +
+      `  urban amt=${r.urbanRedevDetail?.amount} route=${r.urbanRedevDetail?.route} stackWithOthers=${r.urbanRedevDetail?.stackWithOthers} reasons=${JSON.stringify(r.urbanRedevDetail?.ineligibleReasons ?? [])}\n` +
+      `  rural=${JSON.stringify(r.ruralHousingDetail ? { e: r.ruralHousingDetail.isEligible, a: r.ruralHousingDetail.amount, f: r.ruralHousingDetail.formula, re: r.ruralHousingDetail.ineligibleReasons } : null)}\n` +
+      `  stacked=${JSON.stringify(r.stackedReduction ?? null)}\n` +
+      `  fr=${JSON.stringify(r.factoryRelocDetail ? { e: r.factoryRelocDetail.isEligible, a: r.factoryRelocDetail.amount, f: r.factoryRelocDetail.formula, re: r.factoryRelocDetail.ineligibleReasons } : null)}\n` +
+      `  su=${JSON.stringify(r.startupDetail ? { e: r.startupDetail.isEligible, a: r.startupDetail.amount, f: r.startupDetail.formula, re: r.startupDetail.ineligibleReasons } : null)}\n` +
+      `  legacy=${JSON.stringify(r.warnings.filter((w) => /감면율이 높은/.test(w)))}\n` +
+      `  stackWarn=${JSON.stringify(r.warnings.filter((w) => /단서로/.test(w)))}\n` +
+      `  bizWarn=${JSON.stringify(r.warnings.filter((w) => /공장 지방 이전|창업중소기업/.test(w)))}`,
+  );
+
+const LEG = { ...RD_OWNER, urbanRedevMgmtPlanDate: undefined, urbanRedevIsSuccessor: false, urbanRedevLiquidationAmount: 50_000_000, minTaxSameOwnerPriorTax: 0 } as const;
+
+describe("G1 legacy §74 + §16", () => {
+  it("L1 종전 §74(2022-08-10 · 신축 1.5억 59㎡) + §16", () => show("L1-74+16", urbanBuild(150_000_000, 59, "2022-08-10", { ...LEG, ...rural() })));
+  it("L2 종전 §74 + §16 + 생애최초 (후보 2건)", () => show("L2-74+16+fh", urbanBuild(150_000_000, 59, "2022-08-10", { ...LEG, ...rural(), isFirstHome: true })));
+  it("L3 §16 단독(대조)", () => show("L3-16only", urbanBuild(150_000_000, 59, "2022-08-10", { isUrbanRedevReduction: false, ...rural() })));
+});
+
+const corpBuy = (price: number, x: Partial<AcquisitionTaxInput> = {}) =>
+  calcAcquisitionTax({
+    acquiredBy: "corporation", houseCountAfter: 1, isRegulatedArea: false, isMetropolitanRegion: false,
+    propertyType: "building", acquisitionCause: "purchase", reportedPrice: price, balancePaymentDate: "2026-12-15", registrationDate: "2026-12-20", ...x,
+  } as AcquisitionTaxInput);
+const cal0 = { isCalamityReduction: true, calamityLossDate: "2025-03-01", calamityOldFloorArea: 100, calamityNewFloorArea: 100, calamityBuildingValue: 1_000_000_000 } as const;
+
+describe("G1 §92 전액 면제(남은 0) + 다른 감면", () => {
+  it("Z1 §92 전액 + §80", () => show("Z1-92full+80", corpBuy(1_000_000_000, { ...cal0, ...fr() })));
+  it("Z2 §92 전액 + §80 합산분 미입력 · 4천만", () => show("Z2-92full+80-noprior", corpBuy(40_000_000, { ...cal0, calamityBuildingValue: 40_000_000, ...fr({ minTaxSameOwnerPriorTax: undefined }) })));
+  it("Z3 §92 전액 + §58의3", () => show("Z3-92full+583", corpBuy(1_000_000_000, { ...cal0, ...su() })));
+});

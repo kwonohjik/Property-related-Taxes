@@ -1,0 +1,15 @@
+/** R축 probe 4 — 계산 과정(steps)의 §16 공제 산식 · 조례 4% 교육세 감면율 표시 (리뷰 전용 · 운영 코드 무변경) */
+import { describe, it } from "vitest";
+import { built, rural, vacant } from "../../tax-engine/acquisition-tax/regional-housing-fixtures";
+
+describe("R probe 4", () => {
+  it("§16 공제 — steps 문구", () => {
+    const r = built(300_000_000, "2026-04-01", rural());
+    for (const s of r.steps ?? []) if (/주택개량|최종/.test(s.label)) console.log(`[S16 step] ${s.label} | ${s.formula} | ${s.amount}`);
+  });
+  it("§75의6 조례 4% — 교육세 감면 steps 문구 vs 실제 감면액", () => {
+    const r = built(200_000_000, "2027-06-01", { areaSqm: 84, ...vacant({ vacantHouseOrdinanceRate: 0.04 }) });
+    console.log(`[V4 detail] reductionRate=${r.vacantHouseDetail?.reductionRate} eduTax=${r.localEducationTax} eduCut=${r.localEducationTaxReduction} 기대(29%)=${Math.floor(r.localEducationTax * 29 / 100)}`);
+    for (const s of r.steps ?? []) if (/교육세 감면/.test(s.label)) console.log(`[V4 step] ${s.label} | ${s.formula} | ${s.amount}`);
+  });
+});

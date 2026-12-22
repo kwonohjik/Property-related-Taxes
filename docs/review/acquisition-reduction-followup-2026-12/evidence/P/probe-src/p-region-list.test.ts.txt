@@ -1,0 +1,39 @@
+/** [P] probe — 인구감소지역·관심지역 판정을 행정안전부 표준 시·군·구 목록 전체에 돌려 고시 원문과 대조 */
+import { it } from "vitest";
+import { writeFileSync } from "node:fs";
+import { SIGUNGU_CODES } from "@/lib/korean-law/sigungu-codes";
+import { classifyPopulationDeclineArea, populationDeclineLocationExcluded, POPULATION_DECLINE_AREA_CODES, POPULATION_INTEREST_AREA_CODES } from "@/lib/tax-engine/data/population-decline-areas";
+import { expandSigunguAliases } from "@/lib/geo/sigungu-code-alias";
+import { isCapitalAreaByRegionCode } from "@/lib/geo/rural-house-location";
+
+const DATES = ["2025-03-10", "2025-03-11", "2025-06-01", "2026-06-01", "2026-10-19", "2026-10-20", "2026-12-01"];
+
+it("표준 목록 전체 판정", () => {
+  const out: string[] = [];
+  out.push(`표준 목록 건수 ${SIGUNGU_CODES.length}`);
+  for (const d of DATES) {
+    const decl: string[] = []; const intr: string[] = []; const excl: string[] = [];
+    for (const s of SIGUNGU_CODES) {
+      const { kind } = classifyPopulationDeclineArea(s.code, d);
+      if (!kind) continue;
+      const ex = populationDeclineLocationExcluded(s.code, kind, d);
+      const cap = kind === "decline" && isCapitalAreaByRegionCode(s.code) !== true ? "12억" : "3억";
+      const label = `${s.fullName}(${s.code})${ex ? `[제외:${ex}]` : `[${cap}]`}`;
+      if (ex) excl.push(label); else (kind === "decline" ? decl : intr).push(label);
+    }
+    out.push(`\n== 기준일 ${d} — 인구감소지역 대상 ${decl.length} · 관심지역 대상 ${intr.length} · 판정됐으나 제외 ${excl.length}`);
+    out.push(`[인구감소] ${decl.join(", ")}`);
+    out.push(`[관심] ${intr.join(", ")}`);
+    out.push(`[제외] ${excl.join(", ")}`);
+  }
+  // 엔진 집합 코드가 표준 목록(현행)에 실재하는가
+  const codes = new Set(SIGUNGU_CODES.map((s) => s.code));
+  const missing: string[] = [];
+  for (const c of [...POPULATION_DECLINE_AREA_CODES, ...POPULATION_INTEREST_AREA_CODES, "41250", "48220", "47900", "47850"]) {
+    const hit = expandSigunguAliases(c).find((x) => codes.has(x));
+    if (!hit) missing.push(c);
+    else out.push(`집합 ${c} → 표준 ${hit} ${SIGUNGU_CODES.find((s) => s.code === hit)?.fullName}`);
+  }
+  out.push(`\n표준 목록에 없는 집합 코드: ${missing.join(", ") || "없음"}`);
+  writeFileSync(`${process.cwd()}/docs/review/acquisition-reduction-followup-2026-12/evidence/P/p-region-list.txt`, out.join("\n") + "\n");
+});

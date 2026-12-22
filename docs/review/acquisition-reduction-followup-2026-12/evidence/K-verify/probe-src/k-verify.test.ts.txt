@@ -1,0 +1,71 @@
+/**
+ * [K-verify] 반증 probe — K-01·K-02·K-03 재실측. 운영 코드 수정 없음.
+ */
+import { describe, it, afterAll } from "vitest";
+import { writeFileSync } from "node:fs";
+import { built, bought, kc, su } from "../../tax-engine/acquisition-tax/business-fixtures";
+import { INITIAL_FORM } from "@/components/calc/acquisition/form-state";
+import { validateBusinessReductions } from "@/lib/calc/acquisition-tax-validate-business-reduction";
+import { businessReductionBody } from "@/lib/calc/acquisition-tax-api-business-reduction";
+import { startupFlags } from "@/lib/calc/acquisition-business-reduction-fields";
+
+const OUT: string[] = [];
+afterAll(() => writeFileSync(`${process.cwd()}/docs/review/acquisition-reduction-followup-2026-12/evidence/K-verify/k-verify.txt`, OUT.join("\n") + "\n"));
+const log = (label: string, v: unknown) => OUT.push(`[K-VERIFY] ${label} => ${JSON.stringify(v)}`);
+type R = ReturnType<typeof built>;
+const pickSu = (r: R) => ({
+  eligible: r.startupDetail?.isEligible, reduction: r.reductionAmount, edu: r.localEducationTaxReduction,
+  rural6: r.ruralSpecialTaxReduction, ruralOnRed: r.ruralSpecialTaxOnReduction ?? 0, total: r.totalTaxAfterReduction,
+  acqTax: r.acquisitionTax, reasons: r.startupDetail?.ineligibleReasons, legal: r.startupDetail?.legalBasis,
+});
+const venture = { startupKind: "startup_venture", ventureConfirmDate: "2023-06-01", startupVentureQualified: true, startupYouth: false } as const;
+
+describe("K-verify", () => {
+  it("K-01 엔진 — 창업벤처 과밀억제권역 창업 응답별", () => {
+    for (const ans of ["yes", "no", ""] as const) {
+      log(`K-01 venture 신축10억 법인 창업 2022-03-01 확인 2023-06-01 취득 2026-12-15 outside=${JSON.stringify(ans)}`,
+        pickSu(built(1_000_000_000, su({ ...venture, startupOutsideCongestion: ans }))));
+    }
+    // 개인 매매 토지(중과 없음)에서도 같은지
+    for (const ans of ["yes", "no"] as const) {
+      log(`K-01 venture 개인 토지 매매 5억 outside=${ans}`,
+        pickSu(bought("land", 500_000_000, { acquiredBy: "individual", ...su({ ...venture, startupOutsideCongestion: ans }) })));
+    }
+  });
+
+  it("K-01 화면 경로 — ⑧이 벤처에도 응답을 요구하고 ④가 그대로 싣는지", () => {
+    const form = {
+      ...INITIAL_FORM, acquiredBy: "corporation", propertyType: "building", acquisitionCause: "new_construction",
+      isStartupReduction: true, startupKind: "startup_venture", startupDate: "2022-03-01", ventureConfirmDate: "2023-06-01",
+      startupYouth: "no", startupOutsideCongestion: "", startupIndustry: "manufacturing", startupIndustryExcluded: "no",
+      startupNotExcludedCase: true, startupSameBusiness: true, startupSme: true, startupVentureQualified: true, startupDirectUseWhole: true,
+    } as unknown as typeof INITIAL_FORM;
+    log("K-01 flags", startupFlags(form));
+    log("K-01 ⑧ outside='' (벤처)", validateBusinessReductions(form));
+    const formNo = { ...form, startupOutsideCongestion: "no" } as typeof form;
+    log("K-01 ⑧ outside='no' (벤처)", validateBusinessReductions(formNo));
+    const body = businessReductionBody(formNo, {});
+    log("K-01 ④ body outside (no)", { startupOutsideCongestion: body.startupOutsideCongestion, startupKind: body.startupKind });
+  });
+
+  it("K-02 지식산업센터 추징 고지 — 취득일별", () => {
+    for (const acq of ["2018-06-01", "2022-12-31", "2023-01-01", "2026-12-15"]) {
+      const f = built(1_000_000_000, { ...kc({ knowledgeCenterRegionCode: "51150" }), usageApprovalDate: acq });
+      log(`K-02 ① 설립자 취득 ${acq}`, { eligible: f.knowledgeCenterDetail?.isEligible, reduction: f.reductionAmount, warn: f.knowledgeCenterDetail?.warnings?.filter((w: string) => w.includes("추징")) });
+      const b = bought("building", 400_000_000, { ...kc({ knowledgeCenterFirstSale: true, knowledgeCenterSme: true }), balancePaymentDate: acq, registrationDate: acq });
+      log(`K-02 ② 입주자 취득 ${acq}`, { eligible: b.knowledgeCenterDetail?.isEligible, reduction: b.reductionAmount, warn: b.knowledgeCenterDetail?.warnings?.filter((w: string) => w.includes("추징")) });
+    }
+  });
+
+  it("K-03 §58의3 농특세 근거·벤처 범위 밖 문구", () => {
+    const v = (acq: string) => pickSu(built(1_000_000_000, { ...su({ ...venture }), usageApprovalDate: acq }));
+    log("K-03 벤처 취득 2023-12-31", v("2023-12-31"));
+    log("K-03 벤처 취득 2024-01-01", v("2024-01-01"));
+    const s = (acq: string) => {
+      const r = built(1_000_000_000, { ...su({ startupDate: "2021-06-01" }), usageApprovalDate: acq });
+      return { ...pickSu(r), resultRural: r.legalBasis?.filter((x: string) => x.includes("농어촌")) };
+    };
+    log("K-03 창업중소기업 취득 2023-12-15", s("2023-12-15"));
+    log("K-03 창업중소기업 취득 2024-01-01", s("2024-01-01"));
+  });
+});

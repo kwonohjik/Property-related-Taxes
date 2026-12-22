@@ -1,0 +1,13 @@
+/** 축 X probe — §73 순차 적용 뒤 생애최초 6호 재적용의 가액(stack.ts: args.taxBase) vs 단독 경로(reductionWholeHouseValue) — 기존 코드(이번 9커밋 밖) */
+import { describe, it } from "vitest";
+import { replBuy } from "../../tax-engine/_helpers/replacement";
+
+describe("2021 · 1.4억 지분 1/2(전체 2.8억) · 100㎡ · 보상금 0.4억", () => {
+  it("stack first_home 6호", () => {
+    const x = { acquisitionOwnershipShare: 0.5, isFirstHome: true, firstHomeIncomeWithin70M: true, isMetropolitanRegion: false,
+      replacementStartDate: "2020-01-01", replacementBasisDate: "2020-12-01", replacementContractDate: "2021-05-01" };
+    const r = replBuy(140_000_000, 40_000_000, "2021-06-01", x);
+    console.log(JSON.stringify({ totalTax: r.totalTax, acq: r.acquisitionTax, rural: r.ruralSpecialTax, red: r.reductionAmount, stacked: r.stackedReduction,
+      repl: r.replacementDetail?.amount, replWhy: r.replacementDetail?.ineligibleReasons, after: r.totalTaxAfterReduction }, null, 1));
+  });
+});

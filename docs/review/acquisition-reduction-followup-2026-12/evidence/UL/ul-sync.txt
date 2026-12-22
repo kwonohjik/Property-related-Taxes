@@ -1,0 +1,44 @@
+[UL] P1 화면 대조 줄: ["소재지: 수도권 외 (시군구 코드 47130)","전용면적: 84㎡ — 85㎡ 이하 충족","취득 당시의 가액: 400,000,000원 — 6억원 이하 충족"]
+[UL] P1 zodOk: true validate: null
+[UL] P1 engine unsoldAptDetail.isEligible: false reasons: ["취득 당시의 가액 800,000,000원이 6억원을 넘습니다 (지방세특례제한법 §33의3④)"]
+[UL] P1 engine reductionType/amount:  0
+[UL] P1b 화면 대조 줄: ["소재지: 수도권 외 (시군구 코드 47130)","전용면적: 84㎡ — 85㎡ 이하 충족","취득 당시의 가액: 400,000,000원 — 6억원 이하 충족"]
+[UL] P1b engine isEligible: true amount 1000000
+[UL] P2 vacantHouseFlags nonprofit: {"acquisitionDate":"2027-06-01","visible":false,"on":false,"allUnits":false}
+[UL] P2 body keys(nonprofit): []
+[UL] P2 직접 API nonprofit zodOk: true
+[UL] P2 직접 API nonprofit vacantHouseDetail: true 750000 reductionType vacant_house 750000
+[UL] P2 corporation 화면 경로: true 750000
+[UL] P3 [2026.03.10] normalize→"2026.03.10" validateLocal=null validateStep5=null zodOk=false zodErrors={"vacantHouseDemolishDate":["YYYY-MM-DD 형식이어야 합니다"]}
+[UL] P3 [abc] normalize→"abc" validateLocal=null validateStep5=null zodOk=false zodErrors={"vacantHouseDemolishDate":["YYYY-MM-DD 형식이어야 합니다"]}
+[UL] P3 [2026-3-10] normalize→"2026-3-10" validateLocal=null validateStep5=null zodOk=false zodErrors={"vacantHouseDemolishDate":["YYYY-MM-DD 형식이어야 합니다"]}
+[UL] P3 [2026-02-30] normalize→"2026-02-30" validateLocal=null validateStep5=null zodOk=true engine eligible=false reasons=["철거일(2026-02-30)이 달력에 없는 날짜입니다."]
+[UL] P4 [60] 화면 줄: 연면적: 기존 80㎡ + 새로 증축한 60㎡ = 140㎡ — 150㎡ 이하 충족 validate: null
+[UL] P4 [60] acqTax=8400000 rural6=0 rural6Red=undefined ruralOnRed=undefined edu=480000 eduRed=undefined reductionType=rural_housing red=2800000 total=8880000 after=6080000 ruralEligible=true
+[UL] P4 [60] ruralReasons=[]
+[UL] P4 [140] 화면 줄: 연면적: 기존 80㎡ + 새로 증축한 140㎡ = 220㎡ — 150㎡ 이하 초과 validate: null
+[UL] P4 [140] acqTax=8400000 rural6=600000 rural6Red=undefined ruralOnRed=undefined edu=480000 eduRed=undefined reductionType=undefined red=0 total=9480000 after=9480000 ruralEligible=false
+[UL] P4 [140] ruralReasons=["증축 후 연면적 합계 220㎡(기존 80㎡ + 취득 140㎡)가 150㎡를 넘습니다 (지방세특례제한법 §16①)"]
+[UL] P4n [60] acqTax=8400000 rural6=0 total=8880000
+[UL] P4n [140] acqTax=8400000 rural6=600000 total=9480000
+[UL] P5 [base] visible=true on=true keys=["isPopDeclineReduction","popDeclineHousehold","regionCode"] validate=null
+[UL] P5 [corp] visible=false on=false keys=[] validate=null
+[UL] P5 [gift] visible=false on=false keys=[] validate=null
+[UL] P5 [building] visible=false on=false keys=[] validate=null
+[UL] P5 [burdened] visible=false on=false keys=[] validate=null
+[UL] P5u [auction] flags={"v":false,"on":false,"oor":false} keys=[] validate=null
+[UL] P5u [2027] flags={"v":true,"on":false,"oor":true} keys=[] validate=null
+[UL] P5u [2025-12-30] flags={"v":true,"on":false,"oor":true} keys=[] validate=null
+[UL] P5r [purchase] flags={"acquisitionDate":"2026-06-01","regime":{"residentRequired":false},"visible":false,"on":false,"outOfRange":false,"existingArea":false,"resided1Year":false,"residentAtAcq":false} keys=[]
+[UL] P5r [2018] on=false oor=true keys=[] validate=null
+[UL] P5v [extension] visible=false keys=[]
+[UL] P6 regionCode="51820" manual="47130" → effective="51820" listed(manual)=true body.regionCode="51820" validate=null line=인구감소지역(수도권 밖) · 가액 한도 12억원 (시군구 코드 51820)
+[UL] P6 regionCode="" manual="47130" → effective="47130" listed(manual)=true body.regionCode="47130" validate=null line=인구감소관심지역(수도권 밖) · 가액 한도 3억원 (시군구 코드 47130)
+[UL] P6 regionCode="" manual="99999" → effective="" listed(manual)=false body.regionCode=undefined validate="인구감소지역 주택 감면(지방세특례제한법 §75의5④) — 소재지 시·군·구를 정하세요 — 「취득 정보」 단계의 「물건 소재지」에서 주소를 검색해 결과를 선택하거나, 주소를 직접 입력했다면 이 감면 카드의 「소재지 시·군·구」를 고르세요." line=주소를 검색하거나 위 「소재지 시·군·구」를 고르면 판정합니다
+[UL] P6 regionCode="" manual="12850" → effective="12850" listed(manual)=true body.regionCode="12850" validate=null line=인구감소지역(수도권 밖) · 가액 한도 12억원 (시군구 코드 12850)
+[UL] P6 regionCode="" manual="46890" → effective="" listed(manual)=false body.regionCode=undefined validate="인구감소지역 주택 감면(지방세특례제한법 §75의5④) — 소재지 시·군·구를 정하세요 — 「취득 정보」 단계의 「물건 소재지」에서 주소를 검색해 결과를 선택하거나, 주소를 직접 입력했다면 이 감면 카드의 「소재지 시·군·구」를 고르세요." line=주소를 검색하거나 위 「소재지 시·군·구」를 고르면 판정합니다
+[UL] P6 regionCode="abc12" manual="47130" → effective="47130" listed(manual)=true body.regionCode="47130" validate=null line=인구감소관심지역(수도권 밖) · 가액 한도 3억원 (시군구 코드 47130)
+[UL] P6 regionCode="4713" manual="" → effective="" listed(manual)=false body.regionCode=undefined validate="인구감소지역 주택 감면(지방세특례제한법 §75의5④) — 소재지 시·군·구를 정하세요 — 「취득 정보」 단계의 「물건 소재지」에서 주소를 검색해 결과를 선택하거나, 주소를 직접 입력했다면 이 감면 카드의 「소재지 시·군·구」를 고르세요." line=주소를 검색하거나 위 「소재지 시·군·구」를 고르면 판정합니다
+[UL] P6 regionCode="1234567890" manual="" → effective="1234567890" listed(manual)=false body.regionCode="1234567890" validate=null line=해당 지역 아님 — 소재지(시군구 코드 12345)는 취득일 기준 인구감소지역·인구감소관심지역이 아닙니다
+[UL] P6 regionCode="" manual="41110 " → effective="" listed(manual)=false body.regionCode=undefined validate="인구감소지역 주택 감면(지방세특례제한법 §75의5④) — 소재지 시·군·구를 정하세요 — 「취득 정보」 단계의 「물건 소재지」에서 주소를 검색해 결과를 선택하거나, 주소를 직접 입력했다면 이 감면 카드의 「소재지 시·군·구」를 고르세요." line=주소를 검색하거나 위 「소재지 시·군·구」를 고르면 판정합니다
+[UL] P7 reductionType=first_home red=2000000 popDecline.isEligible=false amount=0 baseUncapped=750000 reasons=["요건은 충족하지만 지방세특례제한법 §180 본문에 따라 감면이 겹치면 하나만 적용합니다 — 감면되는 세액이 같거나 더 큰 생애최초 감면(2,000,000원)을 적용했습니다(이 감면 판정액 750,000원은 차감하지 않음)."] warnings=[]
