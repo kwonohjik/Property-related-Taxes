@@ -40,6 +40,7 @@ import { isPhdApartment } from "@/components/calc/results/transfer/phd-housing-t
 import { nblExclusionBadgeText } from "@/components/calc/results/transfer/nbl-surcharge-exclusion-label";
 import { bgOwnedPartOfResult } from "@/lib/calc/bg-owner-split-result";
 import { applyRate } from "@/lib/tax-engine/tax-utils";
+import { localIncomeTaxOf } from "@/lib/tax-engine/transfer-local-income-tax";
 import { rhPartialBasis } from "@/components/calc/results/transfer/DetailedStatementRhPartialFormulas";
 import { filingNontaxableIncomeOf } from "@/components/calc/results/transfer/DetailedStatementRhPartialFormulas";
 import { filingTaxableGainOf } from "@/components/calc/results/transfer/DetailedStatementRhPartialFormulas";
@@ -76,8 +77,8 @@ export function breakdownToFilingResult(b: PerPropertyBreakdown): TransferTaxRes
    * 종전에는 `totalPenalty`를 넣어 자산별 지방세가 같은 화면의 합계 카드와 어긋났다.
    * 축 설명: `transfer/local-income-tax-display.ts`.
    */
-  // 엔진(`transfer-tax-finalize.ts` STEP 10 · 집계 M-10)과 같은 정수 헬퍼 — 인라인 double 곱 금지(R-c01-12).
-  const localIncomeTax = applyRate(determinedTax + b.penaltyTax, 0.1);
+  // 엔진(`transfer-tax-finalize.ts` STEP 10 · 집계 M-10)과 같은 단일 소스 — §103의9② 가산분은 따로 절사한다.
+  const localIncomeTax = localIncomeTaxOf(determinedTax, [b.penaltyTax]);
   /**
    * §155⑳ 부분과세 자산(`rhPartialBasis` — 합산 신고서 자산 열과 같은 판정)은 단건 신고서 규약으로 적는다(R-c06-04 · 사용자 결정 2026-11-22 a) —
    * 단건 `buildRows`의 `isRH` 분기를 태운다: 비과세 양도차익 0 · 과세대상 = 전체 양도차익 · 양도소득금액 = 전체 양도차익 − 장특 ·

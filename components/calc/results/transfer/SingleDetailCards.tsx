@@ -103,7 +103,7 @@ export function SingleDetailCards({
           basicDeduction={result.basicDeduction}
           rateClause={result.rateClause}
           appliedRate={result.appliedRate}
-          /* 지방소득세 산식 — 엔진 `applyRate(결정세액 + §114조의2 가산세, 0.1)`과 같은 축(R-c01-10). 행이 없으면(지방소득세 미전달) 만들지 않는다. */
+          /* 지방소득세 산식 — 엔진 `localIncomeTaxOf`(결정세액분·§103의9② 가산분 따로 절사)와 같은 축(R-c01-10). 행이 없으면(지방소득세 미전달) 만들지 않는다. */
           localTaxFormula={result.localIncomeTax != null ? localCalculatedTaxFormula(result.determinedTax, localTaxablePenaltyOf(result)) : undefined}
         />
       )}

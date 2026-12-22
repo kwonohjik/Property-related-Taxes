@@ -43,6 +43,7 @@ import { resolveDisplayAcquisitionAndExpense, resolveLthdPartsEcho } from "./tra
 import { computeSettlement } from "./transfer-tax-settlement";
 import { TRANSFER } from "./legal-codes";
 import { applyRate } from "./tax-utils";
+import { localIncomeTaxOf } from "./transfer-local-income-tax";
 import {
   validateInput,
   offsetLosses,
@@ -422,10 +423,13 @@ export function computeAggregateOnce(
     (filingUnitPenaltyDetail?.totalPenalty ?? 0);
 
   // M-10: 지방소득세 (원 미만 절사 — 지방세법 §103② 과세표준 × §103의3 세율 − §103의4 감면)
-  // §114조의2 건물 가산세만 더한다 (단건 엔진 finalize와 동일) — 그 근거는 §103의3이 아니라
-  // §103의9②(감정·환산취득가액의 1천분의 5를 결정세액에 더한다)이고 값이 같다.
+  // §114조의2 건물 가산세분은 §103의9②(감정·환산취득가액의 1천분의 5)로 **자산별로 따로** 절사해 더한다
+  // (단건 엔진 finalize와 같은 `localIncomeTaxOf`). 합친 뒤 10%를 자르면 끝수가 합쳐져 1원 어긋난다.
   // 신고불성실·납부지연 가산세(국세기본법 §47의2~5)는 §103의2 3호 열거에 없어 대상이 아니다.
-  const localIncomeTax = applyRate(determinedTaxBeforePenalty + perAssetBuildingPenalty, 0.1);
+  const localIncomeTax = localIncomeTaxOf(
+    determinedTaxBeforePenalty,
+    assetRecords.map((r) => (r.result.isExempt ? 0 : r.result.penaltyTax ?? 0)),
+  );
   // 감면 배분 — floor 잔액 말단 흡수(Σ = 전체 불변식). 상세는 reduction-step ② 참조.
   const reductionAllocations = allocateAggregateReductions(assetRecords, reductionBreakdown);
 

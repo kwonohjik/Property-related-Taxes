@@ -11,7 +11,8 @@
  * 부수효과: `steps` 배열에 9~12개 step push (가산세 합계·sub 항목 포함).
  */
 
-import { applyRate, truncateToWon } from "./tax-utils";
+import { truncateToWon } from "./tax-utils";
+import { localIncomeTaxOf } from "./transfer-local-income-tax";
 import { applyReductionStatutoryCap } from "./transfer-tax-reduction-cap";
 import { resolveTaxCreditRuralSurtax, HYBRID_ARTICLE } from "./transfer-tax-rural-surtax";
 import { ruralSurtaxUnknownStep } from "./transfer-tax-rural-surtax";
@@ -369,14 +370,16 @@ export function finalizeTransferTax(args: FinalizeArgs): FinalizeResult {
   const determinedTaxWithPenalty = determinedTax + penaltyTax;
   const selfBuiltEcho = selfBuiltHousingEchoOf(selfBuiltAxis, penaltyTax);
 
-  // ── STEP 10: 지방소득세 (총결정세액 × 10%, 원 미만 절사) ──
+  // ── STEP 10: 지방소득세 (결정세액 × 10% + §103의9② 가산분, 각각 원 미만 절사) ──
   // 🔴 G-29: 근거는 「지방세법」 §103②(과세표준) × §103의3(세율) − §103의4(감면)이다.
-  //          §114조의2 가산세분이 더해지는 근거는 §103의3이 아니라 §103의9②
-  //          (감정·환산취득가액의 1천분의 5를 결정세액에 더한다)이고 값이 같다.
-  const localIncomeTax = applyRate(determinedTaxWithPenalty, 0.1);
+  //          §114조의2 가산세분은 §103의9②(감정·환산취득가액의 1천분의 5)로 **따로** 더한다 — 끝수도 따로.
+  const localIncomeTax = localIncomeTaxOf(determinedTax, [penaltyTax]);
   steps.push({
     label: "지방소득세",
-    formula: `${determinedTaxWithPenalty.toLocaleString("ko-KR")} × 10%`,
+    formula:
+      penaltyTax > 0
+        ? `${determinedTax.toLocaleString("ko-KR")} × 10% + 가산세 ${penaltyTax.toLocaleString("ko-KR")} × 10%`
+        : `${determinedTax.toLocaleString("ko-KR")} × 10%`,
     amount: localIncomeTax,
     legalBasis:
       penaltyTax > 0
