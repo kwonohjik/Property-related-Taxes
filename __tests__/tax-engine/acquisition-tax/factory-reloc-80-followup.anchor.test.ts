@@ -66,3 +66,40 @@ describe("Q-2 — 지방세법 §13①② 중과(취득 부동산이 과밀억�
     expect(bought("land", 1_200_000_000, fr()).factoryRelocDetail?.isEligible).toBe(true);
   });
 });
+
+describe("AF-10 규칙 §8②2호 조업 기간 — 초일 산입 여부로 해석이 갈리는 날에만 확인 필요 고지", () => {
+  const at = (start: string, stop: string, leased: "yes" | "no" = "no") =>
+    bought("land", 1_200_000_000, fr({ factoryRelocOldLeased: leased, factoryRelocOldOperationStartDate: start, factoryRelocOldOperationStopDate: stop })).factoryRelocDetail;
+  const NOTE = "초일";
+  it("조업 시작 2026-06-01 · 중단 2026-11-30(만료일 2026-12-01 전날) → 불성립 유지 + 「초일을 넣어 세면 충족 — 확인 필요」", () => {
+    const d = at("2026-06-01", "2026-11-30");
+    expect(d?.isEligible).toBe(false);
+    expect(d?.ineligibleReasons.join(" ")).toContain("2호");
+    expect(d?.warnings.join(" ")).toContain(NOTE);
+    expect(d?.warnings.join(" ")).toContain("2026-11-30");
+    expect(d?.warnings.join(" ")).toContain("확인 필요");
+  });
+  it("중단 2026-12-01(두 해석 모두 충족) → 성립 · 조업 기간 확인 필요 고지 없음 / 2026-11-29(두 해석 모두 미충족) → 불성립 · 고지 없음", () => {
+    const ok = at("2026-06-01", "2026-12-01");
+    expect(ok?.isEligible).toBe(true);
+    expect(ok?.warnings.join(" ")).not.toContain(NOTE);
+    expect(ok?.warnings.join(" ")).not.toContain("조업 기간");
+    const no = at("2026-06-01", "2026-11-29");
+    expect(no?.isEligible).toBe(false);
+    expect(no?.warnings.join(" ")).not.toContain(NOTE);
+  });
+  it("임차 2년 — 시작 2024-12-01 · 중단 2026-11-30 불성립 + 고지 · 2026-12-01 성립 · 고지 없음", () => {
+    const d = at("2024-12-01", "2026-11-30", "yes");
+    expect(d?.isEligible).toBe(false);
+    expect(d?.warnings.join(" ")).toContain(NOTE);
+    const ok = at("2024-12-01", "2026-12-01", "yes");
+    expect(ok?.isEligible).toBe(true);
+    expect(ok?.warnings.join(" ")).not.toContain(NOTE);
+  });
+  it("월말 시작 — 2026-08-31 + 6개월: 두 해석 모두 만료일 2027-02-28이라 전날(02-27)도 갈리지 않는다 → 고지 없음", () => {
+    const d = at("2026-08-31", "2027-02-27");
+    expect(d?.isEligible).toBe(false);
+    expect(d?.warnings.join(" ")).not.toContain(NOTE);
+    expect(at("2026-08-31", "2027-02-28")?.isEligible).toBe(true);
+  });
+});

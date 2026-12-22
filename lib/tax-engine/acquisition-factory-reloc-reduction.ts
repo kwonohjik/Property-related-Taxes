@@ -95,8 +95,14 @@ export function assessFactoryRelocReduction(args: FactoryRelocAssessArgs): Busin
   else if (opStop! > closed!) reasons.push(`대도시 공장 조업 중단일(${opStop})이 철거·폐쇄일(${closed}) 뒤입니다 — 철거·폐쇄한 공장에서는 조업할 수 없으므로 날짜를 확인하세요 (규칙 §8②2호·3호).`);
   else {
     const opEnd = periodEndIso(opStart!, months);
-    if (opStop! < opEnd) reasons.push(`대도시 공장을 조업 시작일(${opStart})부터 ${leased ? "2년(임차)" : "6개월"} 이상 계속 조업하지 않았습니다 — 기간 만료일 ${opEnd}, 조업 중단일 ${opStop} (규칙 §8②2호).`);
-    else if (opStop === opEnd) confirmNotes.push(`조업 기간이 만료일(${opEnd}) 당일 중단으로 정확히 ${leased ? "2년" : "6개월"}입니다 — 「이상」의 경계 산입은 해석례를 찾지 못했습니다(확인 필요).`);
+    if (opStop! < opEnd) {
+      reasons.push(`대도시 공장을 조업 시작일(${opStart})부터 ${leased ? "2년(임차)" : "6개월"} 이상 계속 조업하지 않았습니다 — 기간 만료일 ${opEnd}, 조업 중단일 ${opStop} (규칙 §8②2호).`);
+      // 조업 시작일을 기간에 넣어 세면(초일 산입) 만료일이 하루 앞당겨질 수 있다 — 두 해석이 갈리는 날에만 고지(AF-10 · 월말 시작이면 같은 날이라 갈리지 않는다)
+      const firstDayEnd = periodEndIso(format(addDays(parseISO(opStart!), -1), "yyyy-MM-dd"), months);
+      if (opStop! >= firstDayEnd) {
+        warnings.push(`조업 시작일(${opStart})을 기간에 넣어 세면 ${leased ? "2년" : "6개월"} 만료일이 ${firstDayEnd}라 조업 중단일(${opStop})에 요건을 충족합니다 — 이 계산기는 초일을 넣지 않고 세어 만료일 ${opEnd}로 보아 불성립으로 계산했으며, 초일 산입 여부는 해석례를 찾지 못했습니다(확인 필요).`);
+      }
+    }
   }
   // 3호 — 이전지 사업 시작일부터 6개월(시운전 기간 제외) 안에 대도시 공장 철거·폐쇄
   const trialDays = trial ?? 0;
