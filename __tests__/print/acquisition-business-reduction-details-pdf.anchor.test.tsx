@@ -11,6 +11,7 @@ import { acquisitionTaxInputSchema } from "@/lib/validators/acquisition-input";
 import { calcAcquisitionTax } from "@/lib/tax-engine/acquisition-tax";
 import type { AcquisitionTaxInput } from "@/lib/tax-engine/types/acquisition.types";
 import { AcquisitionReductionDetailsPdf } from "@/lib/pdf/sections/acquisition-reduction-details-section";
+import { KnowledgeCenterDetailCard } from "@/components/calc/results/acquisition/BusinessReductionDetailCards";
 
 function texts(node: ReactNode): string[] {
   if (node === null || node === undefined || typeof node === "boolean") return [];
@@ -59,6 +60,20 @@ describe("지식산업센터 §58의2", () => {
     expect(t).toContain("감면 취득세");
     expect(t).toContain("9,800,000");
     expect(t).toContain(`근거: ${d.legalBasis.join(" · ")}`);
+  });
+});
+
+describe("AF-13(b) 설립자 경로 라벨 — 토지 매입(Q-8)에도 「신축·증축하여 취득」이라 쓰지 않는다", () => {
+  const KC: Partial<FormState> = { isKnowledgeCenterReduction: true, knowledgeCenterPurpose: "direct_use", knowledgeCenterBusinessFacility: true, knowledgeCenterRegionCode: "51150" };
+  it("PDF · 화면 결과 카드 — 토지 매입 설립자", () => {
+    const r = engineOf(land(KC));
+    expect(r.knowledgeCenterDetail?.path).toBe("founder");
+    const t = pdfText(r);
+    expect(t).toContain("경로: 설립자(§58의2①) — 신축·증축 또는 건축할 토지 매매");
+    expect(t).not.toContain("신축·증축하여 취득");
+    const card = texts(<KnowledgeCenterDetailCard detail={r.knowledgeCenterDetail!} />).join("");
+    expect(card).toContain("설립자(§58의2①) — 신축·증축 또는 건축할 토지 매매");
+    expect(card).not.toContain("신축·증축하여 취득");
   });
 });
 

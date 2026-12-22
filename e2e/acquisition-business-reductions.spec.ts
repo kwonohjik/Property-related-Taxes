@@ -164,6 +164,7 @@ test("[KC-1] 설립자 · 법인 건물 신축 10억 · 강릉(수도권 밖) 35
   await toStep5(page, { by: "법인", property: "building", cause: "new_construction", amount: "1000000000", date: ["2026", "12", "15"] });
   await fillKcFounder(page);
   await expect(page.getByTestId("knowledge-center-path")).toContainText("설립자 경로");
+  await expect(page.getByTestId("knowledge-center-path")).toContainText("§28의2에 따라 지식산업센터를 설립하는 자");
   // 소재지 미선택은 ⑧이 막는다
   await page.getByRole("button", { name: /취득세 계산/ }).click();
   await expect(page.getByText(/지식산업센터 소재지 시·군·구를 고르세요/).first()).toBeVisible();
@@ -180,6 +181,7 @@ test("[KC-1] 설립자 · 법인 건물 신축 10억 · 강릉(수도권 밖) 35
   expect(data.totalTaxAfterReduction).toBe(20_540_000);
   await expect(page.getByTestId("knowledge-center-detail")).toContainText("9,800,000원");
   await expect(page.getByTestId("knowledge-center-detail")).toContainText("근거: 지방세특례제한법 §58의2①");
+  await expect(page.getByTestId("knowledge-center-detail")).toContainText("설립자(§58의2①) — 신축·증축 또는 건축할 토지 매매");
 });
 
 test("[KC-2] 수도권(수원시 장안구) 15% — 설립승인일 2026-03-01 · 4,200,000 · 합계 26,860,000 · 「취득 정보」 주소(강릉)는 읽지 않는다", async ({ page }) => {
