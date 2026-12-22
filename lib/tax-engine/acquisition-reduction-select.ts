@@ -49,6 +49,8 @@ import { STACKED_REDUCTION_WARNING } from "./acquisition-reduction-stack";
 import { URBAN_REDEV_STACKED_WARNING } from "./acquisition-reduction-stack";
 import { CALAMITY_STACKED_WARNING } from "./acquisition-reduction-stack";
 import type { PrimaryReduction } from "./acquisition-reduction-stack";
+import type { RemainingSurtax } from "./acquisition-reduction-stack";
+import { remainingAfterPrimary } from "./acquisition-reduction-stack";
 import { assessUrbanRedevReduction } from "./acquisition-urban-redev-reduction";
 import type { UrbanRedevDetail } from "./types/acquisition-urban-redev.types";
 import { safeMultiplyThenDivide } from "./tax-utils";
@@ -164,7 +166,7 @@ type SelfCultivResult = ReturnType<typeof assessSelfCultivationReduction>;
 /** 후보 1~6(생애최초·자경농지·출산·양육·전세사기·민간임대·주거환경개선·재개발) 수집 — 산출세액만 바꿔 두 번(전체·먼저 적용한 감면 뒤 남은 세액) 부를 수 있다 */
 function collectOtherCandidates(
   args: SelectArgs,
-  ctx: { acquisitionTax: number; baseRateTax: number; selfCultivResult: SelfCultivResult; urbanRedevDetail?: UrbanRedevDetail },
+  ctx: { acquisitionTax: number; baseRateTax: number; selfCultivResult: SelfCultivResult; urbanRedevDetail?: UrbanRedevDetail; remainingSurtax?: RemainingSurtax },
 ): {
   candidates: ReductionCandidate[]; warnings: string[]; privateRentalDetail?: PrivateRentalDetail;
   agriFacilityDetail?: AgriReductionDetail; returnFarmerDetail?: AgriReductionDetail; seominHouseDetail?: SeominHouseDetail;
@@ -309,7 +311,7 @@ function collectOtherCandidates(
     fullTax: args.acquisitionTax, additional: args.additional, ruralSpecialTax: args.ruralSpecialTax, recalc: args.replacementRecalc,
     // §177의2 85% 대상(§13①~④ 중과분 제외) · 200만원 판정은 1차 감면 전 산출세액(AR-07)
     minTaxBaseTax: args.isCorpSurcharged13 ? ctx.baseRateTax : ctx.acquisitionTax, minTaxJudgeTax: args.acquisitionTax,
-    isCorpSurcharged13: args.isCorpSurcharged13,
+    isCorpSurcharged13: args.isCorpSurcharged13, remainingSurtax: ctx.remainingSurtax,
   });
   warnings.push(...businessWarnings);
   agri.candidates.unshift(...businessCandidates);
@@ -532,23 +534,6 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
   }
   const stackRemaining = replacementRemaining ?? calamityRemaining ?? urbanPrimaryRemaining;
 
-  // 남은 세액 기준 산출세액 — 출산·양육 §11① 세율분·민간임대 §177의2 85% 대상(중과분 제외)은 같은 비율로 줄인다(확인 필요)
-  const stackedBaseRateTax = stackRemaining === undefined ? args.baseRateTax : stackedBaseOf(stackRemaining);
-  const others = collectOtherCandidates(
-    args,
-    stackRemaining === undefined
-      ? { acquisitionTax, baseRateTax: args.baseRateTax, selfCultivResult: args.selfCultivResult, urbanRedevDetail: urbanDetail }
-      : { acquisitionTax: stackRemaining, baseRateTax: stackedBaseRateTax, selfCultivResult: args.assessSelfCultivation(stackRemaining),
-          urbanRedevDetail: urbanPrimaryRemaining === undefined ? urbanDetail : undefined },
-  );
-  warnings.push(...others.warnings);
-  if (calamityDetail) {
-    warnings.push(...calamityDetail.warnings, ...calamityDetail.ineligibleReasons.map((r) => `천재지변 피해 감면 불성립 — ${r}`));
-  }
-  if (replacementDetail) {
-    warnings.push(...replacementDetail.warnings, ...replacementDetail.ineligibleReasons.map((r) => `토지수용 대체취득 감면 불성립 — ${r}`));
-  }
-
   // 먼저 적용하는 감면(1차) — §73 초과액 또는 종전 §74. 이 뒤 남은 세액에 다른 감면 1건을 건다
   let primary: PrimaryReduction | undefined;
   if (replacementDetail && replacementRemaining !== undefined) {
@@ -578,6 +563,24 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
       remainingRuralBase: additional.ruralSpecialTaxBase === undefined ? undefined : safeMultiplyThenDivide(additional.ruralSpecialTaxBase, urbanPrimaryRemaining, acquisitionTax),
       stackedWarning: URBAN_REDEV_STACKED_WARNING, partLabel: "주거환경개선·재개발 감면분", note: "§74 감면 뒤 남은 세액에 적용",
     };
+  }
+
+  // 남은 세액 기준 산출세액 — 출산·양육 §11① 세율분·민간임대 §177의2 85% 대상(중과분 제외)은 같은 비율로 줄인다(확인 필요)
+  const stackedBaseRateTax = stackRemaining === undefined ? args.baseRateTax : stackedBaseOf(stackRemaining);
+  const others = collectOtherCandidates(
+    args,
+    stackRemaining === undefined
+      ? { acquisitionTax, baseRateTax: args.baseRateTax, selfCultivResult: args.selfCultivResult, urbanRedevDetail: urbanDetail }
+      : { acquisitionTax: stackRemaining, baseRateTax: stackedBaseRateTax, selfCultivResult: args.assessSelfCultivation(stackRemaining),
+          urbanRedevDetail: urbanPrimaryRemaining === undefined ? urbanDetail : undefined,
+          remainingSurtax: primary ? remainingAfterPrimary(args, primary) : undefined },
+  );
+  warnings.push(...others.warnings);
+  if (calamityDetail) {
+    warnings.push(...calamityDetail.warnings, ...calamityDetail.ineligibleReasons.map((r) => `천재지변 피해 감면 불성립 — ${r}`));
+  }
+  if (replacementDetail) {
+    warnings.push(...replacementDetail.warnings, ...replacementDetail.ineligibleReasons.map((r) => `토지수용 대체취득 감면 불성립 — ${r}`));
   }
 
   if (primary && stackRemaining !== undefined) {

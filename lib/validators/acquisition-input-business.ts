@@ -55,6 +55,7 @@ export const businessReductionShape = {
   factoryRelocNewBusinessStartDate: dateOrEmpty,
   factoryRelocTrialRunDays: z.number().int().nonnegative().optional(),
   factoryRelocOldClosedDate: dateOrEmpty,
+  factoryRelocLandWithBuilding: yesNo,
   factoryRelocConstructionStartDate: dateOrEmpty,
   factoryRelocJustCause: z.boolean().optional(),
   factoryRelocValueBasis: z.enum(["actual_price", "standard_value"]).optional(),

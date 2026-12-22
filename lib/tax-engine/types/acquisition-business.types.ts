@@ -74,7 +74,9 @@ export interface BusinessReductionInput {
   factoryRelocTrialRunDays?: number;
   /** 규칙 §8②3호 대도시 공장 철거·폐쇄일(예정일 가능) */
   factoryRelocOldClosedDate?: string;
-  /** 규칙 §8②4호 토지 취득 시 착공일(예정일 가능) */
+  /** 규칙 §8②4호 토지를 건축물과 동시에 취득했는가(토지일 때만) — 「예」면 착공일 대신 6개월 안 사업 시작으로 판정 · 미응답 `""` */
+  factoryRelocLandWithBuilding?: "" | "yes" | "no";
+  /** 규칙 §8②4호 토지만 취득할 때 착공일(예정일 가능) */
   factoryRelocConstructionStartDate?: string;
   /** 규칙 §8②4호 단서 정당한 사유 */
   factoryRelocJustCause?: boolean;
@@ -113,7 +115,7 @@ export interface BusinessReductionDetail {
 
 /** 3종 판정 함수가 같이 받는 인자 — 후보 수집(`acquisition-business-candidates.ts`)이 만든다 */
 export interface BusinessAssessArgs {
-  input: BusinessReductionInput & { acquiredBy?: string; isLuxuryProperty?: boolean; minTaxSameOwnerPriorTax?: number };
+  input: BusinessReductionInput & { acquiredBy?: string; isLuxuryProperty?: boolean; minTaxSameOwnerPriorTax?: number; isMetropolitanCongestion?: boolean };
   propertyType: string;
   /** 부담부증여 재정의 뒤 원인 */
   acquisitionCause: string;
@@ -140,6 +142,8 @@ export interface FactoryRelocAssessArgs extends BusinessAssessArgs {
   minTaxBaseTax: number;
   /** §177의2 200만원 판정 세액 — 「「지방세법」에 따라 산출한 취득세의 세액」(1차 감면 전 산출세액) */
   minTaxJudgeTax: number;
-  /** §13①~④ 법인·공장 중과 해당 */
+  /** §13①~④ 법인·공장 중과 해당 — §80은 취득 부동산이 과밀억제권역 안이라는 뜻이라 불성립(후속 리뷰 2026-12-22 Q-2) */
   isCorpSurcharged13: boolean;
+  /** §73·§92·종전 §74 1차 감면 뒤 남은 교육세·6호·6호 과세표준 — 초과액 경로의 교육세·6호는 이 값과 면제 대상 몫 중 작은 것에 감면율(본세와 같은 상한 뒤 율 · AF-05). 단독이면 없음 */
+  remainingSurtax?: { localEducationTax: number; ruralSpecialTax: number; ruralSpecialTaxBase: number | undefined };
 }

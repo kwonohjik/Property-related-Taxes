@@ -21,11 +21,12 @@ describe("1호 — 취득 ≤ 이전지 사업 시작일", () => {
 });
 
 describe("2호 — 대도시 공장 6개월(임차 2년) 이상 계속 조업", () => {
-  it("조업 시작 2026-01-01 → 6개월 만료일 2026-07-01 — 중단일 당일 성립(경계 고지) · 전날 불성립", () => {
+  it("조업 시작 2026-01-01 → 6개월 만료일 2026-07-01 — 중단일 당일 성립(두 해석 모두 충족 · 고지 없음) · 전날 불성립(초일 산입이면 충족 — 확인 필요 고지 · AF-10)", () => {
     const at = (stop: string) => land({ factoryRelocOldOperationStartDate: "2026-01-01", factoryRelocOldOperationStopDate: stop });
     expect(at("2026-07-01")?.isEligible).toBe(true);
-    expect(at("2026-07-01")?.warnings.join(" ")).toContain("경계");
+    expect(at("2026-07-01")?.warnings.join(" ")).not.toContain("초일");
     expect(at("2026-06-30")?.isEligible).toBe(false);
+    expect(at("2026-06-30")?.warnings.join(" ")).toContain("초일");
     expect(at("2026-07-02")?.isEligible).toBe(true);
   });
   it("임차 공장은 2년 — 시작 2024-01-01 → 만료일 2026-01-01", () => {

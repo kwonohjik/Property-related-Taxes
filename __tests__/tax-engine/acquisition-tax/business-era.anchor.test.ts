@@ -65,9 +65,9 @@ describe("§80 era", () => {
     expect(factoryMinTaxApplies("2019-01-01")).toBe(true);
   });
   it("엔진 — 2021-12-31 · 2028-01-01 불성립", () => {
-    // 날짜 요건이 취득일과 겹치지 않게 사업 시작·철거·착공을 취득일과 같은 날로, 4호는 정당한 사유로 면제
+    // 날짜 요건이 취득일과 겹치지 않게 사업 시작·조업 중단·철거·착공을 취득일과 같은 날로(조업 중단은 철거 뒤일 수 없다 — AF-07), 4호는 정당한 사유로 면제
     const at = (d: string) => bought("land", 500_000_000, {
-      ...fr({ factoryRelocNewBusinessStartDate: d, factoryRelocOldClosedDate: d, factoryRelocConstructionStartDate: d, factoryRelocJustCause: true }),
+      ...fr({ factoryRelocNewBusinessStartDate: d, factoryRelocOldOperationStopDate: d, factoryRelocOldClosedDate: d, factoryRelocConstructionStartDate: d, factoryRelocJustCause: true }),
       balancePaymentDate: d, registrationDate: d,
     }).factoryRelocDetail?.isEligible;
     expect(at("2022-01-01")).toBe(true);

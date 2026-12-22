@@ -28,7 +28,7 @@ const SELF = "공장 지방 이전";
  * Step 5 보조: 공장의 지방 이전 취득세 면제 — 지방세특례제한법 §80① · 같은 법 시행규칙 §8 · §177의2①
  * (계획: docs/00-pm/acquisition-business-58-2-58-3-80.plan.md §7 · D-8a·D-11). 칸 노출 술어는 `lib/calc/acquisition-business-reduction-fields.ts`
  * (④·⑧과 같은 소스), 시점 구간은 엔진 `acquisition-business-era.ts`. 시행규칙 §8② 요건은 날짜로 받아 엔진이 판정한다 — 화면은 기한 미리보기만 낸다.
- * 과밀억제권역 여부(이전지)는 이 카드가 직접 묻는다(Step4 「과밀억제권역 소재」 재사용 금지 · D-7).
+ * 과밀억제권역 여부(이전지)는 이 카드가 직접 묻는다(Step4 「과밀억제권역 소재」 재사용 금지 · D-7). 다만 Step4에서 과밀억제권역 안 취득이라고 답했으면 「예」와 모순이라 ⑧이 막는다(후속 리뷰 Q-2).
  * 초과액(규칙 §8③)은 「이전 후 가액이 이전 전보다 큰가」 예/아니오를 먼저 묻고, 「예」일 때만 가액 기준·합계 세 칸을 받는다.
  * 입력 순서 = 엔진 판정 순서(확인 칸 → §8② 날짜 요건 → 초과액 → 최소납부).
  */
@@ -59,7 +59,7 @@ export function Step5FactoryRelocation({ form, set }: Props) {
   - 이전한 공장의 사업을 시작하기 **이전에 취득**
   - 대도시 공장을 **6개월(임차 2년) 이상 계속 조업**한 뒤 중단
   - 이전지 사업 시작일부터 **6개월(시운전 기간 제외) 안에** 대도시 공장을 철거·폐쇄
-  - 토지는 취득일부터 **6개월 안에 공사 시작**, 건축물은 **6개월 안에 사업 시작**(정당한 사유 예외)
+  - 토지만 취득하면 취득일부터 **6개월 안에 공사 시작**, 건축물을 취득하거나 토지와 건축물을 동시에 취득하면 **6개월 안에 사업 시작**(정당한 사유 예외)
 - 2022.1.1. 전에 이전한 경우는 종전 규정을 따르므로 이 계산기 범위 밖입니다(법률 제18656호 부칙 제15조③)
 
 ## 초과액 (§8③④)
@@ -120,7 +120,7 @@ export function Step5FactoryRelocation({ form, set }: Props) {
               testId="factory-reloc-to-outside"
               value={form.factoryRelocToOutsideCongestion}
               onChange={(v) => set("factoryRelocToOutsideCongestion", v)}
-              hint="이전한 공장이 있는 곳을 묻는 질문입니다 — 「중과 분기」 단계의 「과밀억제권역 소재」(취득 부동산 소재)와 별개이며, 「아니오」이면 감면하지 않습니다"
+              hint="이전한 공장이 있는 곳을 묻는 질문입니다 — 「아니오」이면 감면하지 않고, 「법인·특수」 단계에서 「과밀억제권역 소재」·「공장 신설·증설 (§13①)」(취득 부동산이 과밀억제권역 안)을 선택했으면 「예」와 함께 고를 수 없습니다"
             />
 
             <div data-testid="factory-reloc-old-operation-start">
@@ -160,23 +160,33 @@ export function Step5FactoryRelocation({ form, set }: Props) {
               <label className={labelCls}>대도시 공장 철거·폐쇄일 (예정일 가능)</label>
               <DateInput value={form.factoryRelocOldClosedDate} onChange={(v) => set("factoryRelocOldClosedDate", v)} />
             </div>
+            {f.landWithBuilding && (
+              <YesNoField
+                label="토지를 건축물과 동시에 취득"
+                name="factoryRelocLandWithBuilding"
+                testId="factory-reloc-land-with-building"
+                value={form.factoryRelocLandWithBuilding}
+                onChange={(v) => set("factoryRelocLandWithBuilding", v)}
+                hint="기존 공장처럼 토지와 건축물을 함께 취득했으면 「예」 — 취득일부터 6개월 안에 사업을 시작해야 하고, 토지만 취득했으면 「아니오」 — 6개월 안에 공장용 건축물 공사를 시작해야 합니다 (시행규칙 §8②4호)"
+              />
+            )}
+            {f.constructionDate && (
+              <div data-testid="factory-reloc-construction-start">
+                <label className={labelCls}>공장용 건축물 착공일 (예정일 가능)</label>
+                <DateInput value={form.factoryRelocConstructionStartDate} onChange={(v) => set("factoryRelocConstructionStartDate", v)} />
+                <p className={hintCls}>토지만 취득하면 취득일부터 6개월 안에 공장용 건축물 공사를 시작해야 합니다 (시행규칙 §8②4호)</p>
+              </div>
+            )}
             {f.justCause && (
-              <>
-                <div data-testid="factory-reloc-construction-start">
-                  <label className={labelCls}>공장용 건축물 착공일 (예정일 가능)</label>
-                  <DateInput value={form.factoryRelocConstructionStartDate} onChange={(v) => set("factoryRelocConstructionStartDate", v)} />
-                  <p className={hintCls}>토지는 취득일부터 6개월 안에 공장용 건축물 공사를 시작해야 합니다 (시행규칙 §8②4호)</p>
-                </div>
-                <ToggleCard
-                  tone="violet"
-                  size="sm"
-                  data-testid="factory-reloc-just-cause"
-                  title="6개월 안에 착공하지 못한 정당한 사유가 있음"
-                  description="시행규칙 §8②4호 단서 — 켜면 착공 기한을 판정하지 않고 「정당한 사유 인정은 확인 필요」로 알려 드립니다"
-                  checked={form.factoryRelocJustCause}
-                  onCheckedChange={(v) => set("factoryRelocJustCause", v)}
-                />
-              </>
+              <ToggleCard
+                tone="violet"
+                size="sm"
+                data-testid="factory-reloc-just-cause"
+                title={f.constructionDate ? "6개월 안에 착공하지 못한 정당한 사유가 있음" : "6개월 안에 사업을 시작하지 못한 정당한 사유가 있음"}
+                description="시행규칙 §8②4호 단서 — 켜면 6개월 기한을 판정하지 않고 「정당한 사유 인정은 확인 필요」로 알려 드립니다"
+                checked={form.factoryRelocJustCause}
+                onCheckedChange={(v) => set("factoryRelocJustCause", v)}
+              />
             )}
             {preview && <p data-testid="factory-reloc-date-preview" className="text-xs">{preview}</p>}
 

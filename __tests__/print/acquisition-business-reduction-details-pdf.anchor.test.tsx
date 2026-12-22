@@ -11,6 +11,8 @@ import { acquisitionTaxInputSchema } from "@/lib/validators/acquisition-input";
 import { calcAcquisitionTax } from "@/lib/tax-engine/acquisition-tax";
 import type { AcquisitionTaxInput } from "@/lib/tax-engine/types/acquisition.types";
 import { AcquisitionReductionDetailsPdf } from "@/lib/pdf/sections/acquisition-reduction-details-section";
+import { replBuy } from "../tax-engine/_helpers/replacement";
+import { fr } from "../tax-engine/acquisition-tax/business-fixtures";
 import { KnowledgeCenterDetailCard } from "@/components/calc/results/acquisition/BusinessReductionDetailCards";
 
 function texts(node: ReactNode): string[] {
@@ -42,7 +44,7 @@ const land = (p: Partial<FormState>): FormState => ({
 const FR: Partial<FormState> = {
   isFactoryRelocReduction: true, factoryRelocFromMajorCity: true, factoryRelocToOutsideCongestion: "yes", factoryRelocMovedAfter2022: true,
   factoryRelocIndustryScale: true, factoryRelocOldOperationStartDate: "2015-03-01", factoryRelocOldOperationStopDate: "2026-12-01", factoryRelocOldLeased: "no",
-  factoryRelocNewBusinessStartDate: "2027-01-10", factoryRelocOldClosedDate: "2027-03-31", factoryRelocConstructionStartDate: "2027-02-01",
+  factoryRelocNewBusinessStartDate: "2027-01-10", factoryRelocOldClosedDate: "2027-03-31", factoryRelocLandWithBuilding: "no", factoryRelocConstructionStartDate: "2027-02-01",
   factoryRelocExceeds: "no", minTaxSameOwnerPriorTax: "0",
 };
 
@@ -116,6 +118,18 @@ describe("공장 지방 이전 §80", () => {
     expect(t).toContain("초과액에 부과하는 취득세(면제하지 않음)");
     expect(t).toContain("4,800,000");
     expect(t).toContain("36,720,000");
+  });
+  it("AF-05 §73 뒤 순차 적용 + 초과액 3억 — 줄어드는 교육세·6호는 실제 반영액 1,360,000·680,000(상한 전 2,380,000·1,190,000 아님)", () => {
+    const r = replBuy(1_000_000_000, 600_000_000, "2026-12-15", {
+      propertyType: "land", acquiredBy: "corporation", areaSqm: undefined, replacementBasisDate: "2025-12-20", replacementContractDate: "2026-11-01",
+      ...fr({ factoryRelocValueBasis: "actual_price", factoryRelocOldTotal: 700_000_000, factoryRelocNewLandTotal: 1_000_000_000, factoryRelocNewBuildingTotal: 0 }),
+    });
+    expect(r.stackedReduction?.localEducationTaxReduction).toBe(1_360_000);
+    const t = pdfText(r);
+    expect(t).toContain("1,360,000");
+    expect(t).toContain("680,000");
+    expect(t).not.toContain("2,380,000");
+    expect(t).not.toContain("1,190,000");
   });
   it("조업 3개월 — 불성립 사유 · 감면 줄 없음", () => {
     const r = engineOf(land({ ...FR, factoryRelocOldOperationStartDate: "2026-09-01" }));

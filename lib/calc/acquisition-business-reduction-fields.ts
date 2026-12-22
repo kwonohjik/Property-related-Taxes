@@ -154,9 +154,13 @@ export interface FactoryRelocFlags {
   on: boolean;
   outOfRange: boolean;
   isLand: boolean;
-  /** 토지 — 정당한 사유 칸 */
+  /** 토지 — 건축물과 동시에 취득했는지 묻는 칸(규칙 §8②4호) */
+  landWithBuilding: boolean;
+  /** 토지만 취득(동시 취득 「아니오」) — 착공일 칸 */
+  constructionDate: boolean;
+  /** 정당한 사유 칸 — 토지·건축물 모두(규칙 §8②4호 단서는 착공·사업 시작 둘 다에 걸린다 · AF-06) */
   justCause: boolean;
-  /** 토지 + 정당한 사유 없음 — 착공일 필수 */
+  /** 토지만 취득 + 정당한 사유 없음 — 착공일 필수 */
   constructionStart: boolean;
   /** 초과액 「예」 — 가액 기준·합계 네 칸 */
   exceeds: boolean;
@@ -168,12 +172,15 @@ export function factoryRelocFlags(form: FormState, acquisitionDate?: string): Fa
   const visible = bizTaxpayer(form) && isBuildingOrLand(form) && FACTORY_CAUSES.includes(form.acquisitionCause);
   const on = visible && form.isFactoryRelocReduction && !range;
   const isLand = form.propertyType === "land";
+  const landOnly = on && isLand && form.factoryRelocLandWithBuilding === "no";
   return {
     acquisitionDate: date, range, visible, on,
     outOfRange: visible && form.isFactoryRelocReduction && !!range,
     isLand,
-    justCause: on && isLand,
-    constructionStart: on && isLand && !form.factoryRelocJustCause,
+    landWithBuilding: on && isLand,
+    constructionDate: landOnly,
+    justCause: on,
+    constructionStart: landOnly && !form.factoryRelocJustCause,
     exceeds: on && form.factoryRelocExceeds === "yes",
   };
 }
@@ -196,7 +203,11 @@ export function factoryRelocDatePreview(form: FormState, acquisitionDate: string
   if (isRealIsoDate(opStart) && (form.factoryRelocOldLeased === "yes" || form.factoryRelocOldLeased === "no")) {
     const leased = form.factoryRelocOldLeased === "yes";
     const end = periodEndIso(opStart, leased ? C.FR_OPERATION_MONTHS_LEASED : C.FR_OPERATION_MONTHS);
-    const stopText = isRealIsoDate(opStop) ? (opStop >= end ? `중단일 ${opStop}은 이후라 충족` : `중단일 ${opStop}은 이전이라 미충족`) : "조업 중단일을 입력하면 대조합니다";
+    const closed = form.factoryRelocOldClosedDate;
+    // AF-07 — 철거·폐쇄일 뒤의 조업일은 모순이라 「충족」으로 보이지 않는다(⑧·엔진이 막는다)
+    const stopText = !isRealIsoDate(opStop) ? "조업 중단일을 입력하면 대조합니다"
+      : isRealIsoDate(closed) && (opStop > closed || opStart > closed) ? `조업일이 철거·폐쇄일 ${closed} 뒤라 날짜를 확인하세요`
+      : opStop >= end ? `중단일 ${opStop}은 이후라 충족` : `중단일 ${opStop}은 이전이라 미충족`;
     parts.push(`계속 조업 ${leased ? "2년(임차)" : "6개월"} 만료일 ${end} — ${stopText}`);
   }
   if (isRealIsoDate(newStart)) {
@@ -204,7 +215,10 @@ export function factoryRelocDatePreview(form: FormState, acquisitionDate: string
     const closeFrom = format(addDays(parseISO(newStart), days), "yyyy-MM-dd");
     parts.push(`철거·폐쇄 기한 ${periodEndIso(closeFrom, C.FR_CLOSE_MONTHS)}까지`);
     const buildEnd = periodEndIso(acquisitionDate, C.FR_CONSTRUCTION_MONTHS);
-    parts.push(`${form.propertyType === "land" ? "착공" : "사업 시작"} 기한 ${buildEnd}까지`);
+    // 규칙 §8②4호 — 토지만 취득하면 착공, 건축물·토지와 건축물 동시 취득이면 사업 시작
+    const isLand = form.propertyType === "land";
+    const what = !isLand || form.factoryRelocLandWithBuilding === "yes" ? "사업 시작" : form.factoryRelocLandWithBuilding === "no" ? "착공" : "착공(토지만 취득)·사업 시작(건축물과 동시 취득)";
+    parts.push(`${what} 기한 ${buildEnd}까지`);
   }
   return parts.length > 0 ? parts.join(" · ") : undefined;
 }

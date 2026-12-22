@@ -63,7 +63,7 @@ describe("§80 초과액 (C3 · 규칙 §8③④ · V-3 (a))", () => {
     const cap = bought("land", 100_000_000, fr(excessInput(0, 1_200_000_000, 800_000_000)));
     expect(cap.factoryRelocDetail?.excess).toBe(100_000_000);
   });
-  it("초과액 칸 부분 입력 · 가액 기준 미선택 · 합계 0 → 불성립 입력 필요 / 모두 비면 초과액 없음 + 확인 필요 고지", () => {
+  it("초과액 칸 부분 입력 · 가액 기준 미선택 · 합계 0 → 불성립 입력 필요 / 모두 비면 초과액 없음 고지", () => {
     const part = bought("land", 1_200_000_000, fr({ factoryRelocValueBasis: "actual_price", factoryRelocOldTotal: 1_800_000_000 }));
     expect(part.factoryRelocDetail?.isEligible).toBe(false);
     expect(part.factoryRelocDetail?.ineligibleReasons.join(" ")).toContain("입력 필요");
@@ -90,12 +90,13 @@ describe("§80 최소납부 §177의2 (200만원 · 1년 합산 · 중과분 제
     expect(miss.factoryRelocDetail?.ineligibleReasons.join(" ")).toContain("입력 필요");
     expect(bought("land", 1_200_000_000, fr({ minTaxSameOwnerPriorTax: undefined })).factoryRelocDetail?.isEligible).toBe(true);
   });
-  it("법인 과밀억제권역 공장 신설 중과(8%) — 85%는 중과분을 뺀 기본세율분(4%)에만", () => {
+  it("법인 과밀억제권역 공장 신설 중과(8%) — 취득 부동산이 과밀억제권역 안이라 §80 불성립(후속 리뷰 Q-2 · 중과분을 빼고 85%를 거는 D-4.4 경로는 §80에서 닿지 않는다)", () => {
     const r = bought("land", 500_000_000, { ...fr(), isMetropolitanCongestion: true, isNonUrbanFactory: true, factoryComponent: "land" });
     expect(r.appliedRate).toBe(0.08);
     expect(r.acquisitionTax).toBe(40_000_000);
-    expect(r.reductionAmount).toBe(17_000_000); // 기본세율 4% 20,000,000 × 85%
-    expect(r.factoryRelocDetail?.warnings.join(" ")).toContain("중과분을 뺀 세액");
+    expect(r.reductionAmount).toBe(0);
+    expect(r.factoryRelocDetail?.isEligible).toBe(false);
+    expect(r.factoryRelocDetail?.ineligibleReasons.join(" ")).toContain("과밀억제권역 안");
   });
 });
 
