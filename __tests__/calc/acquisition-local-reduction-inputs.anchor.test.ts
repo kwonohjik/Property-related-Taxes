@@ -362,6 +362,15 @@ describe("소재지 코드 · 표시 보조", () => {
     expect(line(pd({ regionCode: "", regionCodeManual: "12210", balancePaymentDate: "2026-08-01" }))).toContain("인구감소관심지역으로 지정됐지만 광역시 소재라");
     expect(engineOf(pd({ regionCode: "26200" })).popDeclineDetail?.ineligibleReasons.join(" ")).toContain("인구감소지역으로 지정된 곳이지만 광역시");
   });
+  it("AF-23 미분양 가액 대조 줄 — 공동명의는 주택 전체 가액으로(엔진 판정과 같은 결론)", () => {
+    const f = ua({ acquisitionOwnershipShare: "0.5" });
+    const line = unsoldAptCheckLines(f)[2];
+    expect(line).toContain("주택 전체 가액 800,000,000원");
+    expect(line).toContain("6억원 이하 초과");
+    expect(engineOf(f).unsoldAptDetail?.ineligibleReasons.join(" ")).toContain("800,000,000원이 6억원을 넘습니다");
+    // 단독명의는 그대로(형제 대조)
+    expect(unsoldAptCheckLines(ua())[2]).toBe("취득 당시의 가액: 400,000,000원 — 6억원 이하 충족");
+  });
   it("미분양 대조 줄 · §16 연면적 줄 · 빈집 미리보기", () => {
     expect(unsoldAptCheckLines(ua()).join("|")).toMatch(/수도권 외.*85㎡ 이하 충족.*6억원 이하 충족/);
     expect(unsoldAptCheckLines(ua({ regionCode: SGG.capital, areaSqm: "85.01" })).join("|")).toMatch(/수도권 — 수도권 외의 지역만.*초과/);

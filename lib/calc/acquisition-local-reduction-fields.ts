@@ -12,6 +12,7 @@
 import { acquisitionTimingToday } from "@/lib/tax-engine/acquisition-timing";
 import { formAcquisitionDateAnyProperty } from "@/lib/calc/acquisition-form-date";
 import { formKnownEngineTaxBase } from "@/lib/calc/acquisition-form-price";
+import { reductionWholeHouseValue } from "@/lib/tax-engine/acquisition-reduction-whole-value";
 import type { FormState } from "@/components/calc/acquisition/shared";
 import { ACQUISITION_REGIONAL_CONST as C } from "@/lib/tax-engine/legal-codes";
 import { isCapitalAreaByRegionCode } from "@/lib/geo/rural-house-location";
@@ -153,7 +154,16 @@ export function unsoldAptCheckLines(form: FormState): string[] {
   const area = parseFloat(form.areaSqm);
   lines.push(Number.isFinite(area) && area > 0 ? `전용면적: ${area}㎡ — 85㎡ 이하 ${round2(area) <= C.UNSOLD_MAX_AREA_SQM ? "충족" : "초과"}` : "전용면적: 1단계 입력 전 — 85㎡ 이하 요건을 대조합니다");
   const base = formKnownEngineTaxBase(form);
-  lines.push(base === undefined ? "취득 당시의 가액: 계산할 때 정해지는 과세표준 — 6억원 이하 요건을 대조합니다" : `취득 당시의 가액: ${base.toLocaleString("ko-KR")}원 — 6억원 이하 ${base <= C.UNSOLD_PRICE_CAP ? "충족" : "초과"}`);
+  if (base === undefined) {
+    lines.push("취득 당시의 가액: 계산할 때 정해지는 과세표준 — 6억원 이하 요건을 대조합니다");
+  } else {
+    // 공동명의는 엔진처럼 주택 전체 가액(지분 가액 ÷ 지분율 — 조세심판원 2025지2487 유추)으로 대조한다(AF-23)
+    const share = parseFloat(form.acquisitionOwnershipShare);
+    const whole = reductionWholeHouseValue(base, share);
+    const won = (n: number) => n.toLocaleString("ko-KR");
+    const shown = whole === base ? `${won(base)}원` : `주택 전체 가액 ${won(whole)}원(지분 가액 ${won(base)}원 ÷ 지분율 ${share})`;
+    lines.push(`취득 당시의 가액: ${shown} — 6억원 이하 ${whole <= C.UNSOLD_PRICE_CAP ? "충족" : "초과"}`);
+  }
   return lines;
 }
 

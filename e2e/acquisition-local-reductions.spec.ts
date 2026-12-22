@@ -237,6 +237,14 @@ test("[UA-1] 지방 미분양 아파트(경주) 분양 4억 84㎡ — 25% 경감
   await expect(page.getByTestId("unsold-apt-detail")).toContainText("1,000,000원");
 });
 
+test("[UA-2] 지방 미분양 공동명의 지분 0.5 · 지분 가액 4억 — 대조 줄은 주택 전체 가액 8억 「초과」(엔진 판정과 같음 · AF-23)", async ({ page }) => {
+  await houseBuyToStep5(page, { price: "400000000", area: "84", date: ["2026", "06", "01"], address: ADDRESS.gyeongju });
+  await turnOn(page, "지분 취득 (공유지분)"); // 기본 0.5
+  await turnOn(page, UA);
+  await expect(page.getByTestId("unsold-apt-check-lines")).toContainText("주택 전체 가액 800,000,000원");
+  await expect(page.getByTestId("unsold-apt-check-lines")).toContainText("6억원 이하 초과");
+});
+
 test("[RH-1] 농어촌 주택개량 신축 120㎡ 공사비 1억 — 280만원 이하 전액 면제 · 합계 0", async ({ page }) => {
   await houseBuildToStep5(page, { cost: "100000000", area: "120", date: ["2026", "06", "01"] });
   await turnOn(page, RH);
