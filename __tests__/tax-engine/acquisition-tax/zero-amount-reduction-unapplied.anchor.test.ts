@@ -91,3 +91,21 @@ describe("AF-09 먼저 적용한 감면(§92·§73)이 전액 면제해 남은 �
     expect(r.warnings.filter((w) => FACTORY_NOTICE.test(w))).toEqual([]);
   });
 });
+
+describe("AF-09 보완 — 먼저 적용한 감면 뒤 세액이 남아 있으면 0원 사유는 그 감면의 초과액", () => {
+  it("P3 법인 건물 10억 · §73 보상 8억(뒤 남은 세액 8,000,000) + §80 초과액 = 과세표준 전부 → 사유 「초과액」 · 「먼저 적용한」 아님", () => {
+    const r = replBuy(1_000_000_000, 800_000_000, "2026-12-15", {
+      propertyType: "building", acquiredBy: "corporation", areaSqm: undefined, replacementBasisDate: "2025-12-20", replacementContractDate: "2026-11-01",
+      ...fr({ factoryRelocValueBasis: "actual_price", factoryRelocOldTotal: 0, factoryRelocNewLandTotal: 0, factoryRelocNewBuildingTotal: 1_000_000_000 }),
+    });
+    // 세액은 그대로 — §73 감면 32,000,000 · 감면 뒤 9,200,000
+    expect(r.reductionType).toBe("replacement");
+    expect(r.reductionAmount).toBe(32_000_000);
+    expect(r.totalTaxAfterReduction).toBe(9_200_000);
+    expectZeroUnapplied(r.factoryRelocDetail);
+    const why = r.factoryRelocDetail?.ineligibleReasons.at(-1);
+    expect(why).toContain("초과액(1,000,000,000원)");
+    expect(why).not.toContain("먼저 적용한");
+  });
+});
+

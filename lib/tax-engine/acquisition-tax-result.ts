@@ -78,6 +78,7 @@ export function assembleAcquisitionResult(ctx: AcquisitionResultContext): Acquis
     winner: stacked ? { type: stacked.reduction.type, amount: stacked.reduction.amount } : reductionType ? { type: reductionType, amount: reductionAmount } : undefined,
     firstHomeLift: reduction.firstHomeLifted,
     primary: reduction.primaryType,
+    primaryRemaining: reduction.primaryRemaining,
   };
 
   return {

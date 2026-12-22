@@ -48,11 +48,13 @@ export interface AppliedReduction {
   firstHomeLift?: boolean;
   /** 먼저 적용한 감면(§73·§92·종전 §74 — §180 단서 순차 적용) · 남은 세액에 다른 감면을 건 경우 */
   primary?: AcquisitionReductionType;
+  /** 먼저 적용한 감면 뒤 남은 세액 — 남은 세액이 있는데 0원이면 원인은 그 감면 자신의 초과액이다(AF-09 보완) */
+  primaryRemaining?: number;
 }
 
 /** 감면액 0원 성립 상세의 사유 — 먼저 적용한 감면 뒤 남은 세액 0 · 초과액(초과분) 세액을 빼면 0 · 그 밖 */
 function zeroAmountReason(d: Detail & { excess?: number }, applied: AppliedReduction): string {
-  const why = applied.primary
+  const why = applied.primary && applied.primaryRemaining === 0
     ? `먼저 적용한 ${ACQUISITION_REDUCTION_NAMES[applied.primary]} 감면 뒤 남은 세액이 없어(${ACQUISITION_REPLACEMENT.DUPLICATE_EXCLUSION_180} 단서 순차 적용)`
     : (d.excess ?? 0) > 0
       ? `초과액(${(d.excess ?? 0).toLocaleString("ko-KR")}원)에 부과하는 세액을 빼면 면제 대상 세액이 남지 않아`
