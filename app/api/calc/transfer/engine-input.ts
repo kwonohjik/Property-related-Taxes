@@ -432,6 +432,7 @@ export function buildTransferEngineInput(
     saleSplitExemption: data.saleSplitExemption,
     landAcquisitionPrice: data.landAcquisitionPrice,
     buildingAcquisitionPrice: data.buildingAcquisitionPrice,
+    buildingIncidentalCost: data.buildingIncidentalCost,
     landDirectExpenses: data.landDirectExpenses,
     buildingDirectExpenses: data.buildingDirectExpenses,
     landStandardPriceAtTransfer: data.landStandardPriceAtTransfer,

@@ -11,7 +11,7 @@
  * | IC-6 | 증여(신고가액) | 가산 · 산식 |
  * | IC-7 | 칸 비움 | 종전 결과와 같다(키 없음) |
  * | IC-9 | 사이드바(⑥) 계산 전 — 단건 상속 평가액 · 단건 증여 신고가액 | 부대비용을 더한 값(엔진과 같은 술어) |
- * | IC-8 | 닫힌 경로(V-1 D-1~D-5 · 부담부증여) | ④가 싣지 않는다 · 열린 경로는 × 지분율로 싣는다 |
+ * | IC-8 | 닫힌 경로(다필지 · 가업상속 · 일반건물·겸용 · 부담부증여 × 입주권 등) | ④가 싣지 않는다 · 열린 경로는 × 지분율로 싣는다 — 2차에서 연 경로(소유자 분리·재개발 의제 전·D2·부담부증여)는 `__tests__/api/transfer.route.inheritance-incidental-closed-paths.anchor.test.ts` |
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { makeMockRates } from "../tax-engine/_helpers/mock-rates";
@@ -149,14 +149,11 @@ describe("④ 전송 술어 — 닫힌 경로", () => {
     expect(inheritanceIncidentalCostPayload(inh({ acquisitionCause: "gift", acquisitionDate: "2010-01-01" }), 1, false)).toEqual({ incidentalCost: 10_000_000 });
   });
   it.each([
-    ["D-1 소유자 분리", { selfOwns: "building_only" }, "owner_split"],
     ["D-2 다필지", { assetKind: "land", parcelMode: true, parcels: [{}] }, "multi_parcel"],
     ["D-3 가업상속", { familyBusinessInheritance: { decedentAcquisitionPrice: 1, inheritanceMarketValue: 1, fbDeductionAppliedRate: 0.5, inheritanceDate: "2010-01-01" } }, "family_business"],
-    ["D-4 재개발 의제취득일 전", { assetKind: "redevelopment_apt", acquisitionDate: "1980-01-01", inheritanceStartDate: "1980-01-01" }, "redev_pre_deemed"],
-    ["D-4 원조합원 입주권 의제취득일 전", { assetKind: "right_to_move_in", acquisitionDate: "1980-01-01", inheritanceStartDate: "1980-01-01" }, "redev_pre_deemed"],
     ["D-5 일반건물", { assetKind: "general_building" }, "part_cards"],
     ["D-5 겸용", { isMixedUseHouse: true }, "part_cards"],
-    ["부담부증여", { transferType: "burdened_gift" }, "burdened_gift"],
+    ["부담부증여 × 입주권", { assetKind: "right_to_move_in", transferType: "burdened_gift" }, "burdened_gift"],
   ])("IC-8b %s → 닫힘 · ④ 키 없음", (_n, o, reason) => {
     const a = inh(o);
     expect(inheritanceIncidentalCostClosedReason(a)).toBe(reason);

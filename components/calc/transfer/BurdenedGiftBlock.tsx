@@ -16,6 +16,7 @@
  */
 
 import { BurdenedGiftHouseSplitCard } from "./BurdenedGiftHouseSplitCard";
+import { InheritanceIncidentalCostField } from "./inheritance/InheritanceIncidentalCostField";
 import { bgHouseSplitActive } from "@/lib/calc/bg-house-split";
 import { bgOwnerSplitActive, bgOwnerSplitGiftBuildingStdOpen } from "@/lib/calc/bg-owner-split-scope";
 import { BgOwnerSplitDebtConfirm, BgOwnerSplitMarketValueField, BurdenedGiftOwnerSplitCard } from "./BurdenedGiftOwnerSplitCard";
@@ -568,6 +569,8 @@ export function BurdenedGiftBlock({ asset, onChange, transferDate, isFractionalS
                   onChange={(v) => onChange({ bgActualAcquisitionTotal: v })} />
               </FieldCard>
             )}
+            {/* 증여자 상속·증여 취득의 취득세 등 부대비용(영 §89①3호) — 실지 A에 더한 뒤 × 채무비율(계획서 inheritance-incidental-closed-paths.plan.md C-3) */}
+            {!readsTransferorGiftValuation && !isRightToMoveIn && <InheritanceIncidentalCostField asset={asset} onChange={onChange} burdenedGift />}
             {/* §163⑨ 단서 구간 — ② §164 가액 칸(①은 위 실지 칸 · 계획서 bg-163-9-proviso-post-deemed.plan.md) */}
             {bgProvisoKind && <BgSec163_9ProvisoSection asset={asset} onChange={onChange} transferDate={transferDate} kind={bgProvisoKind} />}
             {/* 자본적지출·양도비는 ④ 한 곳에서만 받는다. 같은 상태를 이 박스도 받으면 ④의 「총 양도비」 비활성·지분·일부 양도 처리를

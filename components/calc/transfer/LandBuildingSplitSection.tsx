@@ -20,6 +20,7 @@
  */
 
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
+import { InheritanceIncidentalCostField } from "./inheritance/InheritanceIncidentalCostField";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
@@ -541,6 +542,10 @@ export function LandBuildingSplitSection(props: Props) {
               baseDateLabel={LAND_CAUSE_META[props.buildingCause].dateLabel}
               open={buildingSec164Applies(props.asset)}
             />
+          )}
+          {/* 건물 상속·증여 취득세 등 부대비용(영 §89①3호) — 위 평가액(②와 비교한 큰 금액) 뒤에 더한다(계획서 inheritance-incidental-closed-paths.plan.md C-2) */}
+          {props.buildingCause && props.buildingCause !== "carryover_gift" && props.asset && props.onAssetChange && (
+            <InheritanceIncidentalCostField asset={props.asset} onChange={props.onAssetChange} part="building" />
           )}
         </div>
       )}

@@ -299,7 +299,7 @@ export function FamilyBusinessInheritanceTransferSection({ asset, onChange, tran
           <CurrencyInput
             label={`피상속인 원취득가액 (원)${wholeSuffix}`}
             required
-            hint="소법 §97의2④1호 — 피상속인의 취득가액(소법 §97①1호). 실지거래가액이 원칙이며, 확인할 수 없는 경우에 한정해 매매사례가액·감정가액·환산취득가액을 순차 적용합니다"
+            hint="소법 §97의2④1호 — 피상속인의 취득가액(소법 §97①1호 — 피상속인이 낸 취득세 등 부대비용 포함). 실지거래가액이 원칙이며, 확인할 수 없는 경우에 한정해 매매사례가액·감정가액·환산취득가액을 순차 적용합니다"
             value={String(fb.decedentAcquisitionPrice || "")}
             onChange={(v) => patchFb({ decedentAcquisitionPrice: parseInt(v.replace(/,/g, ""), 10) || 0 })}
           />

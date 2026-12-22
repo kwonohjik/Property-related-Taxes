@@ -106,6 +106,7 @@ export function scaleBurdenedGiftInfo(
     actualLandAcquisitionPrice: s(info.actualLandAcquisitionPrice),
     actualBuildingAcquisitionPrice: s(info.actualBuildingAcquisitionPrice),
     actualAcquisitionTotal: s(info.actualAcquisitionTotal),
+    incidentalCost: s(info.incidentalCost),
     // K-6/K-7 매매사례가액·감정가액 3
     presumedLandAcquisitionPrice: s(info.presumedLandAcquisitionPrice),
     presumedBuildingAcquisitionPrice: s(info.presumedBuildingAcquisitionPrice),

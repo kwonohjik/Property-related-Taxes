@@ -45,6 +45,8 @@ export const burdenedGiftInfoSchema = z.object({
   actualBuildingAcquisitionPrice: z.number().int().nonnegative().optional(),
   /** [신설] K-4 실지취득가액 — 단일자산. */
   actualAcquisitionTotal: z.number().int().nonnegative().optional(),
+  /** K-4 증여자 상속·증여 취득의 취득세 등 부대비용(영 §89①3호 · 물건 전체 값) */
+  incidentalCost: z.number().int().nonnegative().optional(),
   /** K-6 매매사례가액·K-7 감정가액 (취득 당시) — 토지. 두 방식이 공유한다. */
   presumedLandAcquisitionPrice: z.number().int().nonnegative().optional(),
   /** K-6/K-7 — 건물. */

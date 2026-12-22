@@ -372,7 +372,9 @@ export function computeTransferPerAssetSummary(
     let acqPrice = fractional ? applyRatio(acqSource.value, ratio) : acqSource.value;
     // 증여 취득세 등 부대비용(영 §89①3호) — 엔진이 증여 신고가액(위 ⑤ `fixedAcquisitionPrice`)에 더한다. ④와 같은 leaf(칸이 열린 경로 · × 지분율).
     //   의제취득일 전은 ③ 환산 채택 여부를 엔진만 알아 더하지 않는다(그때 엔진은 더하지 않는다).
-    if (a.acquisitionCause === "gift" && acqPrice > 0 && !isSec163_9PreDeemed(a))
+    //   D2(건물 상속·증여 + 토지 매매)는 상속도 · 의제취득일 전도 건물 파트(평가액 또는 §164 비교 뒤)에 늘 더한다(C-2 · 위 파트 합에 가산).
+    const d2 = effectiveBuildingCauseMix(a) !== "";
+    if (acqPrice > 0 && (d2 || (a.acquisitionCause === "gift" && !isSec163_9PreDeemed(a))))
       acqPrice += inheritanceIncidentalCostPayload(a, ratio, fractional).incidentalCost ?? 0;
     // 특수관계인 가격 조정 — 거래대가에 증여재산가액 등을 더한 조정 후 취득가액(영 §163⑩, 실지거래가액·매매 취득만 — 범위 밖이면 rpAcq가 없다)
     if (rpAcq !== undefined) acqPrice = rpAcq;
