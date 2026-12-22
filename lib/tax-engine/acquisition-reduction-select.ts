@@ -385,7 +385,7 @@ function toUrbanRedevCandidate(d: UrbanRedevDetail): ReductionCandidate {
   return {
     amount: d.amount,
     type: "urban_redev",
-    legalBasis: isHI ? ACQUISITION_URBAN_REDEV.SECTION_74_4 : ACQUISITION_URBAN_REDEV.SECTION_74_5,
+    legalBasis: d.reductionSection ?? (isHI ? ACQUISITION_URBAN_REDEV.SECTION_74_4 : ACQUISITION_URBAN_REDEV.SECTION_74_5),
     label: "주거환경개선·재개발 감면",
     formula: d.formula,
     reductionRate: d.reductionRate,

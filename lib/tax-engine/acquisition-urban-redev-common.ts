@@ -63,6 +63,7 @@ export function ruralExemptBasisOf(ctx: UrbanRedevCtx, parts: { legacy74_1: bool
   const r = urbanRedevRuralBasis(args.acquisitionDate, {
     ...parts,
     addendum11: regime.route === "legacy_bc" || regime.overlapV10,
+    overlapV10: regime.overlapV10,
     seominScale: isNationalHousingScale({ propertyType: args.propertyType, areaSqm: args.input.areaSqm, isRuralRegion: args.input.isRuralRegion }),
   });
   if (r.notice) ctx.warnings.push(r.notice);

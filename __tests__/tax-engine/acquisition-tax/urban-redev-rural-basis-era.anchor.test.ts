@@ -11,7 +11,7 @@
  * - 농어촌특별세법 §4 9호 「대통령령으로 정하는 서민주택에 대한 취득세 또는 등록에 대한 등록면허세의 감면」(현행)
  *
  * 종전 §74① 면제분 = 12호 목록(⑥5호/⑦5호) · 현행 ④⑤·종전 ③·종전 ⑤3호 경감분 = 8호 목록(③/④). 세액은 그대로(감면분 농특세 0원).
- * 2024.2.29. 이후 부칙 §11① 밖 종전 ① 면제(Q-1)는 국민주택 규모 이하 주택이면 §4 9호, 그 밖은 목록 항 없이 확인 필요 고지(세액은 이번에 바꾸지 않는다).
+ * 2024.2.29. 이후 부칙 §11① 밖 종전 ① 면제(Q-1)는 국민주택 규모 이하 주택이면 §4 9호, 그 밖은 목록 항 없이 「문언상 과세(§5①1호) · 계산은 아직 0원」 고지(세액은 이번에 바꾸지 않는다).
  */
 import { describe, it, expect } from "vitest";
 import { RD_OWNER, urbanBuild, urbanBuy } from "../_helpers/urban-redev";
@@ -23,7 +23,8 @@ const L65 = "농어촌특별세법 시행령 §4⑥5호";
 const L75 = "농어촌특별세법 시행령 §4⑦5호";
 const SEOMIN = "농어촌특별세법 §4 9호";
 const rural = (b: readonly string[]) => b.filter((s) => s.startsWith("농어촌특별세법 시행령 §4") || s === SEOMIN);
-const Q1 = "비과세 근거를 찾지 못했습니다";
+/** Q-1 고지(문언상 과세 · 계산은 아직 0원) — 다른 경로에 붙지 않는지 안전망으로도 쓴다 */
+const Q1 = "문언상 감면분 농어촌특별세";
 
 const P0 = { minTaxSameOwnerPriorTax: 0 } as const;
 /** ⓒ 재개발 원조합원 · 2020~2022 취득(관리처분 인가일 불요) */
@@ -107,14 +108,14 @@ describe("Q-1 — 2024.2.29. 이후 · 부칙 §11① 밖 종전 ① 면제(세�
     ["P10 ⓐ 관리처분 2023-05-01 · 90㎡ · 2025", () => urbanBuild(500_000_000, 90, "2025-06-10", { ...A, urbanRedevLiquidationAmount: 100_000_000 }), EXEMPT_90],
     ["체비지 2025 · 90㎡ 주택", () => urbanBuild(500_000_000, 90, "2025-06-10", RES), [11_900_000, 680_000, 850_000, 0, 2_370_000]],
     ["체비지 2025 · 건물(비주택)", () => urbanBuy(500_000_000, 0, "2025-06-10", { ...RES, propertyType: "building", areaSqm: undefined }), [17_000_000, 1_700_000, 850_000, 0, 3_450_000]],
-  ] as const)("%s → 시행령 §4 항 없음 + 확인 필요 · 세액 그대로", (_, at, taxes) => {
+  ] as const)("%s → 시행령 §4 항 없음 + 문언상 과세·계산 0원 고지 · 세액 그대로", (_, at, taxes) => {
     const r = at();
     expect(rural(r.legalBasis)).toEqual([]);
     expect(r.legalBasis).not.toContain(L4);
     expect(tax(r)).toEqual(taxes);
     const w = r.urbanRedevDetail?.warnings.join(" ") ?? "";
     expect(w).toContain(Q1);
-    expect(w).toContain("확인 필요");
+    expect(w).toContain("아직 0원으로 계산");
   });
 });
 
@@ -146,5 +147,71 @@ describe("안전망 — 8호 목록(현행 ④⑤ · 종전 ③) 표기는 그�
     expect(r.reductionType).toBe("urban_redev");
     expect(rural(r.legalBasis)).toEqual(basis);
     if (taxes) expect(tax(r)).toEqual(taxes);
+  });
+});
+
+/** 반증 리뷰 보완 — 후보(계산 단계·2차 감면 카드) 근거 조문을 판정 경로에 맞춘다 · 종전 ① 경로 detail 근거에서 현행 §74⑤ 제거 */
+const S74_1 = "지방세특례제한법 §74①";
+const S74_3 = "지방세특례제한법 §74③";
+const S74_4 = "지방세특례제한법 §74④";
+const S74_5 = "지방세특례제한법 §74⑤";
+const stepBasis = (r: R) => r.steps.find((s) => s.label === "주거환경개선·재개발 감면")?.legalBasis;
+
+describe("감면 조문 라벨 — 판정 경로별(종전 ① · 종전 ③ · 현행 ④⑤)", () => {
+  it.each([
+    ["P11 ⓐ 종전 ① 소유자 2022", () => urbanBuild(500_000_000, 90, "2022-06-10", { ...A, urbanRedevLiquidationAmount: 100_000_000 }), S74_1],
+    ["P13 ⓐ 재개발 시행자 체비지 2022", () => urbanBuild(500_000_000, 59, "2022-06-10", RES), S74_1],
+    ["ⓐ 종전 ③4호 2022", () => urbanBuild(500_000_000, 59, "2022-06-10", { ...A, urbanRedevOldScopeType: true }), S74_3],
+    ["주거환경개선 시행자 종전 ③3호 2022", () => urbanBuild(500_000_000, 59, "2022-06-10", {
+      urbanRedevProject: "housing_improvement", urbanRedevClause: "developer_site", urbanRedevPlanApprovalDate: "2019-12-31", urbanRedevOldScopeType: true,
+    }), S74_3],
+    ["P6 ⓑ 2024 · 종전 ① 면제분 + 종전 ⑤3호 경감", () => urbanBuild(500_000_000, 59, "2024-06-10", { ...B, urbanRedevLiquidationAmount: 100_000_000 }), S74_1],
+    ["안전망 — 현행 ⑤3호 2025", () => urbanBuild(500_000_000, 59, "2025-06-10", { ...RD_OWNER, ...P0 }), S74_5],
+  ] as const)("%s → 계산 단계 근거 %s", (_, at, basis) => {
+    const r = at();
+    expect(r.reductionType).toBe("urban_redev");
+    expect(stepBasis(r)).toBe(basis);
+  });
+
+  it("ⓐ(2020.1.1. 전 사업시행인가) detail 근거에 현행 §74④·⑤가 없다 · ⓑ는 종전 ⑤3호(§74⑤)를 그대로 싣는다", () => {
+    const a = urbanBuild(500_000_000, 90, "2022-06-10", { ...A, urbanRedevLiquidationAmount: 100_000_000 });
+    expect(a.urbanRedevDetail?.legalBasis).toContain(S74_1);
+    expect(a.urbanRedevDetail?.legalBasis).not.toContain(S74_5);
+    expect(a.legalBasis).not.toContain(S74_5);
+    const hi = urbanBuild(500_000_000, 59, "2022-06-10", {
+      urbanRedevProject: "housing_improvement", urbanRedevClause: "developer_site", urbanRedevPlanApprovalDate: "2019-12-31", urbanRedevOldScopeType: true,
+    });
+    expect(hi.urbanRedevDetail?.legalBasis).toContain(S74_3);
+    expect(hi.urbanRedevDetail?.legalBasis).not.toContain(S74_4);
+    const b = urbanBuild(500_000_000, 59, "2024-06-10", { ...B, urbanRedevLiquidationAmount: 100_000_000 });
+    expect(b.urbanRedevDetail?.legalBasis).toEqual(expect.arrayContaining([S74_1, S74_5]));
+  });
+
+  it("§73 뒤 2차 — 종전 §74① 체비지는 2차 감면 카드 근거가 §74①(현행 §74⑤ 아님)", () => {
+    const r = replBuy(400_000_000, 100_000_000, "2025-06-10", { isUrbanRedevReduction: true, ...RES });
+    expect(r.stackedReduction?.legalBasis).toBe(S74_1);
+    expect(r.legalBasis).not.toContain(S74_5);
+  });
+});
+
+describe("고지 문구 — 실제 상태 그대로", () => {
+  it("Q-1(부칙 §11① 밖 · 90㎡ · 2025) — 문언상 과세 대상 · 계산기는 0원으로 계산했다고 적는다(「확인 필요」·「찾지 못했습니다」 아님)", () => {
+    const r = urbanBuild(500_000_000, 90, "2025-06-10", { ...A, urbanRedevLiquidationAmount: 100_000_000 });
+    const w = r.urbanRedevDetail?.warnings.find((s) => s.includes("「제74조제1항」이 없고")) ?? "";
+    expect(w).toContain("문언상");
+    expect(w).toContain("농어촌특별세법 §5①1호");
+    expect(w).toContain("0원");
+    expect(w).not.toContain("확인 필요");
+    expect(w).not.toContain("찾지 못했습니다");
+  });
+  it("V-10 겹침(관리처분 2022-12-30 · 2025) — 계산은 부칙 제16865호 §17(종전 ①)로 했고 부칙 §11① 요건도 갖춰 부칙 제2조②를 적용했다는 고지(확인 필요)", () => {
+    const r = urbanBuild(500_000_000, 90, "2025-06-10", { ...A, urbanRedevMgmtPlanDate: "2022-12-30", urbanRedevLiquidationAmount: 100_000_000 });
+    const w = r.urbanRedevDetail?.warnings.find((s) => s.includes("부칙 제2조②")) ?? "";
+    expect(w).toContain("2020.1.1. 전 사업시행계획 인가 경과조치");
+    expect(w).toContain("부칙 제11조제1항 요건도");
+    expect(w).toContain("확인 필요");
+    // 부칙 §11①만 해당하는 ⓑ에는 V-10 문장이 붙지 않는다
+    const b = urbanBuild(500_000_000, 59, "2024-06-10", { ...B, urbanRedevLiquidationAmount: 100_000_000 });
+    expect(b.urbanRedevDetail?.warnings.join(" ")).not.toContain("부칙 제11조제1항 요건도");
   });
 });

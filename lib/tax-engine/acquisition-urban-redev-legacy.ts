@@ -60,7 +60,7 @@ export function assessLegacyUrbanRedev(ctx: UrbanRedevCtx): UrbanRedevDetail {
       return {
         ...base, isEligible: true, amount: ex.amount, reductionRate: ex.rate, minTaxApplied: ex.minTaxApplied, minTaxJudgedTax: ex.minTaxJudgedTax,
         formula: `종전 §74① 재개발 시행자 체비지·보류지 면제 — ${ex.formula}`, warnings, ineligibleReasons: [], legalBasis,
-        ruralExemptBasis: ruralExemptBasisOf(ctx, { legacy74_1: true, list8: false }),
+        ruralExemptBasis: ruralExemptBasisOf(ctx, { legacy74_1: true, list8: false }), reductionSection: ACQUISITION_URBAN_REDEV.LEGACY_74_1,
       };
     }
     // 종전 §74③1·2·3호 — 대상 유형 해당 시 75% 경감
@@ -75,7 +75,7 @@ export function assessLegacyUrbanRedev(ctx: UrbanRedevCtx): UrbanRedevDetail {
     const amount = applyRate(acquisitionTax, C.RATE_75);
     return {
       ...base, isEligible: true, amount, reductionRate: C.RATE_75, minTaxApplied: false, warnings, ineligibleReasons: [], legalBasis,
-      ruralExemptBasis: ruralExemptBasisOf(ctx, { legacy74_1: false, list8: true }),
+      ruralExemptBasis: ruralExemptBasisOf(ctx, { legacy74_1: false, list8: true }), reductionSection: ACQUISITION_URBAN_REDEV.LEGACY_74_3,
       formula: `종전 §74③ 시행자 취득 — 산출세액 ${won(acquisitionTax)}원 × 감면율 ${pct(C.RATE_75)} = 감면액 ${won(amount)}원`,
     };
   }
@@ -107,7 +107,7 @@ export function assessLegacyUrbanRedev(ctx: UrbanRedevCtx): UrbanRedevDetail {
     return {
       ...base, isEligible: true, amount: ex.amount, reductionRate: ex.rate, minTaxApplied: ex.minTaxApplied, minTaxJudgedTax: ex.minTaxJudgedTax,
       formula: `종전 §74③5호 ${method === "self_improve" ? "스스로 개량" : "사업 시행(전용 85㎡ 이하)"} 면제 — ${ex.formula}`, warnings, ineligibleReasons: [], legalBasis,
-      ruralExemptBasis: ruralExemptBasisOf(ctx, { legacy74_1: false, list8: true }),
+      ruralExemptBasis: ruralExemptBasisOf(ctx, { legacy74_1: false, list8: true }), reductionSection: ACQUISITION_URBAN_REDEV.LEGACY_74_3,
     };
   }
 
@@ -123,7 +123,7 @@ export function assessLegacyUrbanRedev(ctx: UrbanRedevCtx): UrbanRedevDetail {
     return {
       ...base, isEligible: true, amount: ex.amount, reductionRate: ex.rate, minTaxApplied: ex.minTaxApplied, minTaxJudgedTax: ex.minTaxJudgedTax,
       formula: `종전 §74③4호 재개발 소유자 전용 85㎡ 이하 주택(청산금 상당 부동산 포함) 면제 — ${ex.formula}`, warnings, ineligibleReasons: [], legalBasis,
-      ruralExemptBasis: ruralExemptBasisOf(ctx, { legacy74_1: false, list8: true }),
+      ruralExemptBasis: ruralExemptBasisOf(ctx, { legacy74_1: false, list8: true }), reductionSection: ACQUISITION_URBAN_REDEV.LEGACY_74_3,
     };
   }
 
@@ -201,7 +201,7 @@ function compositeOwner(ctx: UrbanRedevCtx, o: { relief: boolean; noticeDateOwne
   if (taxableTax === 0) {
     return {
       ...base, isEligible: true, amount, reductionRate: ex.rate, minTaxApplied: ex.minTaxApplied, minTaxJudgedTax: ex.minTaxJudgedTax,
-      exemptTax, taxablePart, taxablePartTax: 0, formula, warnings, ineligibleReasons: [], legalBasis, ruralExemptBasis,
+      exemptTax, taxablePart, taxablePartTax: 0, formula, warnings, ineligibleReasons: [], legalBasis, ruralExemptBasis, reductionSection: ACQUISITION_URBAN_REDEV.LEGACY_74_1,
     };
   }
   const eduTotal = args.additional.localEducationTax;
@@ -217,6 +217,6 @@ function compositeOwner(ctx: UrbanRedevCtx, o: { relief: boolean; noticeDateOwne
   return {
     ...base, isEligible: true, amount, minTaxApplied: ex.minTaxApplied, minTaxJudgedTax: ex.minTaxJudgedTax,
     exemptTax, taxablePart, taxablePartTax: taxableTax, localEducationTaxReduction, ruralSpecialTaxReduction,
-    formula, warnings, ineligibleReasons: [], legalBasis, ruralExemptBasis,
+    formula, warnings, ineligibleReasons: [], legalBasis, ruralExemptBasis, reductionSection: ACQUISITION_URBAN_REDEV.LEGACY_74_1,
   };
 }
