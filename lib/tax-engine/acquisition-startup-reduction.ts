@@ -86,7 +86,8 @@ export function assessStartupReduction(args: BusinessAssessArgs): BusinessReduct
     if (confirm! < startup!) reasons.push(`벤처기업 확인일(${confirm})이 창업일(${startup}) 전입니다 — 창업 후 벤처기업으로 확인받아야 합니다.`);
     else if (confirm! > confirmLimit) reasons.push(`벤처기업 확인일(${confirm})이 창업일(${startup})부터 3년을 넘었습니다 — 창업일부터 3년 이내(${confirmLimit})에 확인받아야 합니다.`);
     if (acq < C.SU_VENTURE_ACQ_FROM) {
-      reasons.push(`창업벤처중소기업은 취득일 2024.1.1. 이후만 계산합니다(취득일 ${acq}) — 2021.1.1.~2023.12.31. 취득은 감면분 농어촌특별세 비과세 근거가 확인되지 않아 범위 밖입니다(확인 필요).`);
+      // 부칙 제19929호 제2조는 취득일이 아니라 신고·결정·경정 시점 기준 — 이 계산기는 그 시점을 받지 않아 범위 밖(Q-4 · 후속 리뷰 AF-15)
+      reasons.push(`창업벤처중소기업은 취득일 2024.1.1. 이후만 계산합니다(취득일 ${acq}) — 감면분 농어촌특별세 비과세 근거 ${L.RURAL_EXEMPT_LAW_4_4_2}는 2024.1.1. 이후 과세표준·세액을 신고하거나 결정·경정하는 경우부터 적용하고(농어촌특별세법 부칙 제19929호 제2조), 그 전 ${L.RURAL_EXEMPT_LAW_4_3}(「제58조의3제1항ㆍ제3항」)에는 창업벤처중소기업(§58의3②)이 없어 2023.12.31. 이전 취득분은 신고·결정·경정 시점에 따라 비과세 여부가 갈립니다 — 이 계산기는 그 시점을 받지 않아 범위 밖입니다(확인 필요).`);
     }
     periodEnd = startupPeriodEnd(confirm!, youth);
     if (acq < confirm!) reasons.push(`취득일(${acq})이 벤처기업 확인일(${confirm}) 전입니다 — 확인일부터 ${youth ? 5 : 4}년 이내 취득만 대상입니다.`);
@@ -101,9 +102,14 @@ export function assessStartupReduction(args: BusinessAssessArgs): BusinessReduct
 
   const rate = C.SU_RATE;
   const amount = applyRate(acquisitionTax, rate);
-  legalBasis.push(acq >= C.SU_VENTURE_ACQ_FROM ? L.RURAL_EXEMPT_LAW_4_4_2 : L.RURAL_EXEMPT_LAW_4_3);
+  const preFilingSwitch = acq < C.SU_VENTURE_ACQ_FROM;
+  legalBasis.push(preFilingSwitch ? L.RURAL_EXEMPT_LAW_4_3 : L.RURAL_EXEMPT_LAW_4_4_2);
+  // 2023.12.31. 이전 취득분 — 근거는 신고·결정·경정 시점으로 갈린다(부칙 제19929호 제2조 · 후속 리뷰 AF-15). 어느 쪽이든 ①은 비과세
+  const ruralExemptNote = preFilingSwitch
+    ? `감면분 농어촌특별세는 비과세입니다(${L.RURAL_EXEMPT_LAW_4_3} — 2024.1.1. 이후 신고하거나 결정·경정하면 ${L.RURAL_EXEMPT_LAW_4_4_2}(부칙 제19929호 제2조) · 어느 쪽이든 비과세).`
+    : "감면분 농어촌특별세는 비과세입니다.";
   warnings.push(
-    `창업중소기업 감면 적용 — 취득일 ${acq}은 창업일${isVenture ? "(확인일)" : ""}부터 ${youth ? 5 : 4}년 기간 만료일(${periodEnd}) 이내입니다. 감면분 농어촌특별세는 비과세입니다. 지방세특례제한법 §180에 따라 다른 감면과 겹치면 감면세액이 큰 1건만 적용합니다. 감면신청서 제출(시행규칙 §3의2)과 추징(3년 내 미사용·다른 용도·매각 · 최초 사용일부터 2년 계속 미사용)은 이 계산기가 계산하지 않습니다.`,
+    `창업중소기업 감면 적용 — 취득일 ${acq}은 창업일${isVenture ? "(확인일)" : ""}부터 ${youth ? 5 : 4}년 기간 만료일(${periodEnd}) 이내입니다. ${ruralExemptNote} 지방세특례제한법 §180에 따라 다른 감면과 겹치면 감면세액이 큰 1건만 적용합니다. 감면신청서 제출(시행규칙 §3의2)과 추징(3년 내 미사용·다른 용도·매각 · 최초 사용일부터 2년 계속 미사용)은 이 계산기가 계산하지 않습니다.`,
   );
   if (args.isSurcharged) {
     warnings.push("중과세율이 함께 걸려 감면율을 중과 반영 세액에 적용했습니다 — 중과분에도 75%를 거는지는 정면 해석례를 찾지 못했습니다(확인 필요). 취득 부동산이 과밀억제권역에 있는 경우도 문언에는 취득 부동산 소재 제한이 없어 적용했습니다(확인 필요).");

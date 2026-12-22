@@ -159,7 +159,8 @@ export function computeReductionSurtax(args: {
     // 농특세령 §4⑦5호(2022.12.31. 이전 취득은 ⑥5호) — 「지방세특례제한법」 제58조의2·제80조 감면분 비과세(법 §4 12호 위임) — 명시 분기(else로 떨어지면 20% 부과)
     legalBasis.push(ruralDecreeListBasis(args.acquisitionDate, ACQUISITION_BUSINESS.RURAL_EXEMPT_DECREE_4_7_5_58_2_80, ACQUISITION_BUSINESS.RURAL_EXEMPT_DECREE_4_6_5_58_2_80));
   } else if (args.reductionType === "startup") {
-    // 농특세법 §4 4의2호(2024.1.1.~) · 그 전 §4 3호 — 「제58조의3」 감면분 비과세
+    // 농특세법 §4 4의2호(2024.1.1. 이후 신고·결정·경정분 — 부칙 제19929호 제2조) · 그 전 §4 3호 — 「제58조의3」 감면분 비과세.
+    // 신고·결정·경정 시점을 받지 않아 취득일로 라벨만 가른다 — 2023.12.31. 이전 취득분 고지는 창업 상세 경고(후속 리뷰 AF-15)
     legalBasis.push(args.acquisitionDate !== undefined && args.acquisitionDate.slice(0, 10) < ACQUISITION_BUSINESS_CONST.SU_VENTURE_ACQ_FROM
       ? ACQUISITION_BUSINESS.RURAL_EXEMPT_LAW_4_3
       : ACQUISITION_BUSINESS.RURAL_EXEMPT_LAW_4_4_2);
