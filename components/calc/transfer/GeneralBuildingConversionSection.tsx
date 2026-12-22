@@ -31,6 +31,11 @@ import {
   MULTI_HOUSE_LTHD_EXCLUSION_RESTORED,
 } from "@/lib/tax-engine/data/lthd-multi-house-exclusion-era";
 import { calculateHoldingPeriod } from "@/lib/tax-engine/tax-utils";
+import {
+  isWithinSurchargeSuspensionWindow,
+  SURCHARGE_SUSPENSION_TRANSFER_DATE_WINDOW as SUSPENSION,
+} from "@/lib/tax-engine/legal-codes/transfer-one-house";
+import { SURCHARGE_TRANSITION } from "@/lib/tax-engine/legal-codes/surcharge-transition";
 
 interface Props {
   asset: AssetForm;
@@ -60,6 +65,25 @@ export function GeneralBuildingConversionSection({ asset, onChange, transferDate
     if (Number.isNaN(d.getTime())) return null;
     return isMultiHouseLthdExclusionEra(d);
   }, [asset.gbConversionDate]);
+
+  /**
+   * 용도변경일이 다주택 중과 유예와 겹치는가 — **안내만** 한다(막지 않고 값도 바꾸지 않는다, 사용자 결정 2026-12-22).
+   *
+   * 영 §167의3①12의2·§167의10①12의2에 해당하는 주택은 §95② 괄호가 빼는 자산이 아니라서 기산일이 당초 취득일이다
+   * (서면-2024-법규재산-0393 가목 · 사전-2026-법규재산-0612 다목). 두 회신 모두 용도변경 직후 양도한 사안이다.
+   * 「보유 2년 이상」은 용도변경일 기준으로 본다. 나·다목 요건(계약·허가·기한)은 여기서 판정하지 않는다.
+   */
+  const suspension = useMemo((): "within" | "after" | null => {
+    const date = asset.gbConversionDate;
+    if (!date || !asset.acquisitionDate) return null;
+    const start = new Date(asset.acquisitionDate);
+    const end = new Date(date);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return null;
+    if (calculateHoldingPeriod(start, end).years < 2) return null;
+    if (isWithinSurchargeSuspensionWindow(date)) return "within";
+    // 나·다목이 허용하는 가장 늦은 양도일까지만 — 그 뒤 용도변경은 유예 대상이 될 수 없다.
+    return date > SUSPENSION.end && date <= SURCHARGE_TRANSITION.ABSOLUTE_DEADLINE_6M ? "after" : null;
+  }, [asset.gbConversionDate, asset.acquisitionDate]);
 
   /**
    * 사례 35: 주택→상가 용도변경 미리보기 — 보유기간 기산일 + 표1 공제율 안내.
@@ -131,7 +155,7 @@ export function GeneralBuildingConversionSection({ asset, onChange, transferDate
               label="근거"
               kind="ruling"
               summary={
-                "1세대가 조정대상지역에 2주택을 보유한 상태에서 「소득세법」 제104조제7항제1호에 따른 양도소득세가 중과되는 1주택을\n근린생활시설로 용도변경하여 사용하다 이를 양도하는 경우, 같은 법 제95조제2항의 장기보유특별공제액을 계산함에 있어\n보유기간은 근린생활시설로 용도변경한 날을 기산일로 하여 계산하는 것입니다.\n\n관련: 사전법규재산 2022-881 (2022.12.28) — 동일 취지(0684를 인용)\n\n※ 판정 축은 「다주택이었나」가 아니라 「용도변경 당시 장기보유특별공제 배제 자산이었나」입니다.\n   사전-2024-법규재산-0161 (2024.05.03) — 「용도변경일 당시 장기보유특별공제가 적용되는 주택」을\n   상가로 용도변경한 경우 기산일은 그 건물의 당초 취득일로 한다(용도변경 당시 다주택이었더라도 동일).\n   같은 예규 각주: 2012.1.1.~2018.3.31.까지는 다주택자의 주택 양도에도 장기보유특별공제가 가능했다."
+                "1세대가 조정대상지역에 2주택을 보유한 상태에서 「소득세법」 제104조제7항제1호에 따른 양도소득세가 중과되는 1주택을\n근린생활시설로 용도변경하여 사용하다 이를 양도하는 경우, 같은 법 제95조제2항의 장기보유특별공제액을 계산함에 있어\n보유기간은 근린생활시설로 용도변경한 날을 기산일로 하여 계산하는 것입니다.\n\n관련: 사전법규재산 2022-881 (2022.12.28) — 동일 취지(0684를 인용)\n\n※ 판정 축은 「다주택이었나」가 아니라 「용도변경 당시 장기보유특별공제 배제 자산이었나」입니다.\n   사전-2024-법규재산-0161 (2024.05.03) — 「용도변경일 당시 장기보유특별공제가 적용되는 주택」을\n   상가로 용도변경한 경우 기산일은 그 건물의 당초 취득일로 한다(용도변경 당시 다주택이었더라도 동일).\n   같은 예규 각주: 2012.1.1.~2018.3.31.까지는 다주택자의 주택 양도에도 장기보유특별공제가 가능했다.\n\n※ 다주택 중과 유예기간의 용도변경 — 기산일은 그 건물 및 토지의 취득일\n   서면-2024-법규재산-0393 (2024.08.14) — 「소득세법 시행령」 제167조의3제1항제12호의2에 해당하는 주택\n   사전-2026-법규재산-0612 (2026.10.22) — 같은 영 제167조의10제1항제12호의2다목에 해당하는 주택(매매특약에 따른 용도변경)\n   두 회신 모두 용도변경 직후 양도한 사안입니다."
               }
             />
           }
@@ -153,6 +177,10 @@ export function GeneralBuildingConversionSection({ asset, onChange, transferDate
             hint={
               exclusionEra === false
                 ? `용도변경일이 ${MULTI_HOUSE_LTHD_EXCLUSION_LIFTED}~${MULTI_HOUSE_LTHD_EXCLUSION_RESTORED} 사이입니다. 그 시기 §95② 괄호는 다주택 주택을 배제하지 않았으므로 배제 자산일 수 없습니다 — 기산일은 당초 취득일입니다 (사전-2024-법규재산-0161).`
+                : suspension === "within"
+                ? `용도변경일이 다주택 중과 유예기간(${SUSPENSION.start}~${SUSPENSION.end}) 안이고 그때 보유기간이 2년 이상입니다. 유예 대상 주택은 장기보유특별공제에서 제외되지 않으므로 '아니오'(당초 취득일 기산)입니다 (서면-2024-법규재산-0393).`
+                : suspension === "after"
+                ? `용도변경일이 다주택 중과 유예 종료일(${SUSPENSION.end}) 뒤입니다. 그날까지 매매계약 또는 토지거래허가 신청을 하고 정해진 기한 안에 양도하는 등 「소득세법 시행령」 §167의10①12의2 나·다목 요건을 갖춘 주택이면 '아니오'입니다 (사전-2026-법규재산-0612).`
                 : "「소득세법」 §95② 괄호는 §104⑦ 각 호(조정대상지역 다주택 등) 자산을 장기보유특별공제에서 제외합니다. '예'이면 변경일 이전 보유기간을 세지 않습니다 (사전법규재산 2022-684·881)."
             }
             trailing={<LawArticleModal legalBasis="소득세법 §95②" label="§95② 표1 장특공제" />}
@@ -178,6 +206,17 @@ export function GeneralBuildingConversionSection({ asset, onChange, transferDate
               ]}
             />
           </FieldCard>
+
+          {suspension && asset.gbWasMultiHouseAtConversion === true && (
+            <div data-testid="gb-conversion-suspension-check">
+            <ToneCard tone="amber" className="p-2.5">
+              <p className="text-caption text-amber-800 dark:text-amber-200">
+                <b>확인 필요</b> — 용도변경 당시 중과 유예 대상 주택이었다면 「아니오」를 선택하세요. 「예」는 용도변경일부터 보유기간을 셉니다. 확인한 회신 두 건은 모두 용도변경
+                직후 양도한 사안이고, 용도변경 후 한참 뒤에 양도한 경우의 회신은 확인하지 못했습니다.
+              </p>
+            </ToneCard>
+            </div>
+          )}
 
           {/* 미리보기 카드 — useMemo 순수 */}
           {conversionPreview && (

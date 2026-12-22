@@ -84,3 +84,20 @@ export function groupRateReproduces(
     applyRate(g.groupTaxBase, g.appliedRate) - g.progressiveDeduction === g.groupCalculatedTax
   );
 }
+
+/** 「과세표준 × 세율 − 누진공제」가 산출세액을 재현하는가 — 세액과 같은 `applyRate`로 검산한다(R-c05-02). 상세명세서 산식과 신고서 합계 세율의 단일 소스. */
+export function closedFormReproduces(taxBase: number, rate: number, progressiveDeduction: number, calculatedTax: number): boolean {
+  return Math.max(0, applyRate(taxBase, rate) - progressiveDeduction) === calculatedTax;
+}
+
+/**
+ * 합산 신고서 합계 열 ⑨ 세율 — 세율군이 하나이고 그 세율이 산출세액을 재현할 때만 값이 있다.
+ * 자산별 **단독** 세율(`PerPropertyBreakdown.appliedRate`)은 쓰지 않는다 — 단독 35%·35%인 두 자산의 합산 세율은 38%일 수 있다.
+ */
+export function aggregateSingleRate(
+  a: { calculatedTax: number; groupTaxes?: ReadonlyArray<Pick<GroupTaxResult, "groupTaxBase" | "appliedRate" | "progressiveDeduction">> },
+): number | undefined {
+  const g = a.groupTaxes?.length === 1 ? a.groupTaxes[0] : undefined;
+  if (!g || !(g.appliedRate > 0)) return undefined;
+  return closedFormReproduces(g.groupTaxBase, g.appliedRate, g.progressiveDeduction, a.calculatedTax) ? g.appliedRate : undefined;
+}

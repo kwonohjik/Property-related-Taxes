@@ -39,7 +39,7 @@ import {
   unitIdOf,
   type BasicDeductionUnits,
 } from "./transfer-tax-aggregate-basic-units";
-import { resolveDisplayAcquisitionAndExpense, resolveLthdPartsEcho } from "./transfer-tax-aggregate-display-echo";
+import { lthdConversionStartEcho, resolveDisplayAcquisitionAndExpense, resolveLthdPartsEcho } from "./transfer-tax-aggregate-display-echo";
 import { computeSettlement } from "./transfer-tax-settlement";
 import { TRANSFER } from "./legal-codes";
 import { applyRate } from "./tax-utils";
@@ -632,6 +632,7 @@ export function computeAggregateOnce(
       refCalculatedTaxNote: partAssetTax?.note,
       displayAcquisitionMode: r.item.displayAcquisitionMode,
       ...(r.item.acquisitionIncidentalCost ? { acquisitionIncidentalCost: r.item.acquisitionIncidentalCost } : {}),
+      ...lthdConversionStartEcho(r.singleInput, r.result),
       // [echo] 신고서 표가 단건과 같은 분기를 하도록 파생 입력을 그대로 실어 보낸다(세액 불변).
       filingDisplay: {
         estimatedBase: r.result.estimatedBase,

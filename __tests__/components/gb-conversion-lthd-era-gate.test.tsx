@@ -113,3 +113,46 @@ describe("GB ⑦ 용도변경 — §95② 배제 시기 게이트", () => {
     expect(getByText(/보유기간 기산일 = 용도변경일 \(2020-11-01\)/)).toBeTruthy();
   });
 });
+
+describe("GB ⑦ 용도변경 — 다주택 중과 유예기간 안내(값·선택지는 그대로)", () => {
+  const WITHIN = /유예 대상 주택은 장기보유특별공제에서 제외되지 않으므로 '아니오'/;
+  const AFTER = /나·다목 요건을 갖춘 주택이면 '아니오'입니다/;
+  const show = (conversionDate: string, was: boolean | null, acquisitionDate = "2005-01-01") => {
+    const r = render(
+      <GeneralBuildingConversionSection
+        asset={{ ...asset(conversionDate, was), acquisitionDate }}
+        onChange={() => {
+          throw new Error("안내가 값을 바꾸면 안 된다");
+        }}
+        transferDate="2026-12-01"
+      />,
+    );
+    return {
+      hint: r.queryByText(WITHIN) ? "within" : r.queryByText(AFTER) ? "after" : null,
+      check: r.queryByTestId("gb-conversion-suspension-check") !== null,
+      yesDisabled: yesRadio(r.container).disabled,
+    };
+  };
+
+  it.each([
+    ["2021-08-07", null], // 논현동 — 유예 전
+    ["2022-05-09", null],
+    ["2022-05-10", "within"],
+    ["2026-05-09", "within"],
+    ["2026-05-10", "after"],
+    ["2026-11-09", "after"], // 나목 절대기한(6개월 지역)
+    ["2026-11-10", null],
+  ])("SUS-1 용도변경일 %s → %s · 「예」를 골랐을 때만 확인 안내 · 「예」는 막지 않는다", (date, hint) => {
+    expect(show(date, true)).toEqual({ hint, check: hint !== null, yesDisabled: false });
+    cleanup();
+    expect(show(date, false)).toEqual({ hint, check: false, yesDisabled: false });
+    cleanup();
+    expect(show(date, null)).toEqual({ hint, check: false, yesDisabled: false });
+  });
+
+  it("SUS-2 용도변경 때 보유 2년 미만이면 유예 요건 불성립 → 안내 없음 · 정확히 2년이면 안내", () => {
+    expect(show("2023-06-01", true, "2021-06-03")).toMatchObject({ hint: null, check: false });
+    cleanup();
+    expect(show("2023-06-01", true, "2021-06-01")).toMatchObject({ hint: "within", check: true });
+  });
+});

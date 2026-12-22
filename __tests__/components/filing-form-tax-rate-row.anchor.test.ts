@@ -175,8 +175,21 @@ describe("[정본 ⑨] 다건 합산 — 세율군이 둘 이상이면 합계를
     expect(cell(rows, "세율", "total")).toBeNull();
   });
 
-  it("전 자산 세율이 같으면 합계 열에도 싣는다", () => {
-    const rows = buildAggregateRows({} as TransferTaxResult, meta([bd("a", 0.45), bd("b", 0.45)]), form);
-    expect(cell(rows, "세율", "total")).toBe("45%");
+  it("🔴 합계 세율은 합산 과세표준의 세율이다 — 자산별 단독 세율이 같아도 그것을 쓰지 않는다", () => {
+    // 과세표준 77,500,000 × 24% − 5,760,000 = 12,840,000 (단독 세율 45%·45%는 이 합계와 무관하다)
+    const m = meta([bd("a", 0.45), bd("b", 0.45)]);
+    const withGroup = (calculatedTax: number): AggregateMeta => ({
+      ...m,
+      aggregated: {
+        ...m.aggregated,
+        calculatedTax,
+        groupTaxes: [{ groupTaxBase: 77_500_000, appliedRate: 0.24, progressiveDeduction: 5_760_000 }],
+      } as unknown as AggregateMeta["aggregated"],
+    });
+    expect(cell(buildAggregateRows({} as TransferTaxResult, withGroup(12_840_000), form), "세율", "total")).toBe("24%");
+    // 그 세율이 산출세액을 재현하지 못하면(호별 합계 등) 비운다.
+    expect(cell(buildAggregateRows({} as TransferTaxResult, withGroup(13_000_000), form), "세율", "total")).toBeNull();
+    // 세율군 정보가 없는 결과도 비운다.
+    expect(cell(buildAggregateRows({} as TransferTaxResult, m, form), "세율", "total")).toBeNull();
   });
 });

@@ -9,7 +9,7 @@ import { summarizeSplitGain, sumSplitLthdAmounts } from "./transfer-tax-split-di
 import { LTHD_HOLDING_STEP_LABEL, LTHD_RESIDENCE_STEP_LABEL } from "./transfer-tax-lthd-steps";
 import { redevFilingTotals } from "./redev-acquisition-inverse";
 import { burdenedGiftPerAssetTotals } from "./burdened-gift-totals";
-import { safeMultiplyThenDivide } from "./tax-utils";
+import { calculateHoldingPeriod, safeMultiplyThenDivide } from "./tax-utils";
 
 /**
  * **[표시 전용]** 배우자등 이월과세(§97의2) 자산의 「취득가액 열」 정본 —
@@ -280,4 +280,20 @@ export function resolveLthdPartsEcho(result: TransferTaxResult): { holding?: num
     return { holding: result.longTermHoldingDeduction };
   }
   return {};
+}
+
+/** 용도변경으로 장특 기산일이 옮겨진 카드의 표시 echo — 판정은 엔진 기산일(`lthdStartDate`)을 그대로 읽는다(재판정 금지). */
+export function lthdConversionStartEcho(
+  input: Pick<TransferTaxInput, "houseToCommercialConversion" | "conversionDate" | "acquisitionDate" | "transferDate">,
+  result: Pick<TransferTaxResult, "lthdStartDate">,
+): { lthdConversionStart: { date: string; years: number } } | Record<string, never> {
+  const { conversionDate } = input;
+  if (!input.houseToCommercialConversion || !conversionDate) return {};
+  if (result.lthdStartDate.getTime() !== conversionDate.getTime() || conversionDate.getTime() === input.acquisitionDate.getTime()) return {};
+  return {
+    lthdConversionStart: {
+      date: conversionDate.toISOString().slice(0, 10),
+      years: calculateHoldingPeriod(conversionDate, input.transferDate).years,
+    },
+  };
 }

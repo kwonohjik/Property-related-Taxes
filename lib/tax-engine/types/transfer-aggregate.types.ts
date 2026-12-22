@@ -353,6 +353,11 @@ export interface PerPropertyBreakdown
   displayAcquisitionMode?: TransferTaxItemInput["displayAcquisitionMode"];
   /** [echo] 입력 `TransferTaxItemInput.acquisitionIncidentalCost` 그대로 — 신고서 표가 필요경비 칸에서 취득가액 칸으로 옮겨 적는다(표시 전용). */
   acquisitionIncidentalCost?: number;
+  /**
+   * [echo] 주택→상가 용도변경으로 장기보유특별공제 기산일이 **용도변경일로 옮겨진** 카드만(표시 전용).
+   * `date` = 기산일 "YYYY-MM-DD" · `years` = 그날부터 양도일까지 보유연수. 기산일이 취득일이면 싣지 않는다.
+   */
+  lthdConversionStart?: { date: string; years: number };
   filingDisplay?: {
     /** §97②2호 **본문** 환산취득가 base (`estimatedBase`). 단서 swap이면 미제공. */
     estimatedBase?: number;
