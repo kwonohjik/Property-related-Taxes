@@ -23,6 +23,7 @@ import {
 } from "./types";
 import { computeContentHash } from "./content-hash";
 import type { BackupFile } from "./backup-export";
+import { recomputeRecordBusinessKey } from "./migrations/business-key-recompute";
 
 export type ImportMode = "merge" | "overwrite";
 
@@ -123,12 +124,15 @@ export async function importBackup(
       existingIdByHash.set(hash, id);
     }
 
-    toInsert.push({
+    const inserted: CalculationRecord = {
       ...rec,
       id,
       userId: uid,
       ...(hash ? { contentHash: hash } : {}),
-    });
+    };
+    // 백업의 businessKey는 내보낼 때의 규칙이다 — 현행 규칙으로 다시 계산하지 않으면 같은 물건을 다시 저장할 때 이력이 중복된다.
+    recomputeRecordBusinessKey(inserted);
+    toInsert.push(inserted);
     added++;
   }
 

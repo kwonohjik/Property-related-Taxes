@@ -325,6 +325,21 @@ describe("importBackup", () => {
     expect(list[0].clientId).toBe(clients[0].id);
   });
 
+  it("옛 백업의 businessKey는 현행 규칙으로 다시 계산한다 — 같은 물건을 다시 저장해도 이력이 늘지 않는다", async () => {
+    const inputData = { assets: [{ addressJibun: "서울 동대문구 용두동 26-14", addressDetail: "1층 12호" }], transferDate: "2026-02-16" };
+    await calcRepo.saveOrUpdateByBusinessKey(makeCalc({ inputData }));
+    const backup = await buildBackup(UID);
+    backup.calculations[0].businessKey = "addr:서울 동대문구 용두동 26-14|2026.02.16"; // v9 이하 규칙(상세주소 없음)
+    for (const mode of ["merge", "overwrite"] as const) {
+      await resetLocalDB();
+      await importBackup(backup, mode, UID);
+      await calcRepo.saveOrUpdateByBusinessKey(makeCalc({ inputData, resultData: { totalTax: 60 } }));
+      const all = await calcRepo.list();
+      expect(all, mode).toHaveLength(1);
+      expect(all[0].businessKey).toBe("addr:서울 동대문구 용두동 26-14 1층 12호|2026.02.16");
+    }
+  });
+
   it("userId 재태깅 — 백업의 다른 userId가 현재 uid로 치환", async () => {
     const backup = {
       format: BACKUP_FORMAT, version: BACKUP_VERSION, dbVersion: 6,
