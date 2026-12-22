@@ -493,6 +493,8 @@ export const propertyBaseShape = {
   landAcquisitionPrice: z.number().int().nonnegative().optional(),
   /** 건물 취득가액 (원) */
   buildingAcquisitionPrice: z.number().int().nonnegative().optional(),
+  /** D2 건물 상속·증여 취득세 등 부대비용(영 §89①3호) — 건물 파트 취득가액에 더한다 */
+  buildingIncidentalCost: z.number().int().nonnegative().optional(),
   /** 토지 자본적지출·필요경비 (원) */
   landDirectExpenses: z.number().int().nonnegative().optional(),
   /** 건물 자본적지출·필요경비 (원) */

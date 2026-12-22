@@ -48,6 +48,7 @@ import { saleSplitProvisoApplies } from "./sale-split-100-3-era";
 import { acqAppraisalApportionApplies } from "./transfer-acq-appraisal";
 import { isPreDeemedLandPart } from "@/lib/tax-engine/transfer-split-part-cause";
 import { buildLandPartResidencePayload } from "./transfer-split-land-residence-scope";
+import { inheritanceIncidentalCostPayload } from "./inheritance-incidental-cost";
 
 /**
  * 지분 스케일 적용기 — **금액 필드 전용** 단일 진입점.
@@ -396,6 +397,11 @@ export function buildLandStdAtAcquisitionPayload(primary: AssetForm) {
  * ⚠️ 저장값이 아니라 **유효** 원인을 읽는다(D0 G-6) — 블록이 닫힌 자산의 잔재를 보내지 않는다.
  * ⚠️ 단순 증여의 증여자 취득일은 보내지 않는다(D0 G-8) — §104②2호 통산은 §97의2① 이월과세 자산만이다.
  */
+function buildingIncidentalPayload(primary: AssetForm, ratio: number): { buildingIncidentalCost?: number } {
+  const v = inheritanceIncidentalCostPayload(primary, ratio, ratio < 1).incidentalCost;
+  return v ? { buildingIncidentalCost: v } : {};
+}
+
 export function buildLandPartCausePayload(
   primary: AssetForm,
   /** 함께 양도 자산(첫 자산이 아님)은 파트 이월과세를 싣지 않는다 — 엔진 S0이 거부하는 자리라 ⑧이 막고 ④는 키를 내지 않는다. */
@@ -407,6 +413,7 @@ export function buildLandPartCausePayload(
   landSec164ValueWhole?: number;
   isPartialAreaTransfer?: true;
   buildingSec164Value?: number;
+  buildingIncidentalCost?: number;
   buildingHouseKind?: "house_individual" | "house_apart";
   buildingBundledStdPrice?: "yes" | "no";
   landHouseExisted?: "yes" | "no" | "unknown";
@@ -434,6 +441,8 @@ export function buildLandPartCausePayload(
       // 비주택 건물 2001.1.1.~2005.4.29. 상속·증여 — 일괄 고시 오피스텔·상업용 건물인가. 질문이 열린 자리에서 고른 값만(leaf Y4e).
       ...(bundled ? { buildingBundledStdPrice: bundled } : {}),
       ...(sec164 > 0 ? { buildingSec164Value: sec164 } : {}),
+      // 건물 상속·증여 취득세 등 부대비용(영 §89①3호) — 칸이 열린 경로에서만 · 지분은 ①과 같은 지분율(계획서 inheritance-incidental-closed-paths.plan.md C-2).
+      ...buildingIncidentalPayload(primary, ratio),
       ...(buildingSec164Applies(primary) && isPartialAreaScenario(primary) ? { isPartialAreaTransfer: true } : {}),
       // 4289 — 건물 증여 전 동일세대 거주(D2 증여 · 주 자산 · §155⑳ 미선언일 때만). ⑤ 표시·⑧ 검증과 같은 leaf — OFF·잔재는 싣지 않는다.
       ...buildLandPartResidencePayload(primary, opts),

@@ -47,6 +47,7 @@ import { bgPartialCarryoverGiftValuationPart } from "./bg-carryover-parts";
 import { isBgSuccessorRight } from "./transfer-successor-right";
 import { successorRightStdPriceAtAcq } from "./transfer-successor-right";
 import { successorRightAcquisitionTotal } from "./transfer-successor-right";
+import { inheritanceIncidentalCostPayload } from "./inheritance-incidental-cost";
 
 export interface BurdenedGiftInfoPayload {
   valuationMode: "sangjeungbeop_standard" | "sangjeungbeop_market";
@@ -265,6 +266,18 @@ function buildPresumedAcquisition(
 export const gbBgInfoTransferDate = (asset: AssetForm, transferDate: string | undefined): string | undefined =>
   asset.assetKind === "general_building" ? transferDate : undefined;
 
+
+/**
+ * K-4 · 증여자 상속 · 증여 취득의 취득세 등 부대비용(영 §89①3호) — 물건 전체 값(지분 축소는 엔진 `scaleBurdenedGiftInfo`).
+ * §163⑨ 단서 구간처럼 `inheritedAcquisition`도 싣는 자산은 STEP 0.45 결과(`postDeemedAcquisition`)에 이미 들어 있어 엔진이 여기 값을 더하지 않는다
+ * — 이중 가산 방지는 엔진 한 곳(`burdened-gift-acquisition.ts` K-4)이 맡는다. ④에서 「싣는가」를 다시 판정하면
+ * `buildInheritedAcquisitionPayload` → 단서 판정 → 담보 승 판정 → 이 함수로 순환한다(C-3).
+ */
+function bgIncidentalCostPayload(primary: AssetForm, preDeemed: boolean): { incidentalCost?: number } {
+  if (preDeemed || primary.bgAcquisitionMethod !== "actual") return {};
+  return inheritanceIncidentalCostPayload(primary, 1, false);
+}
+
 export function buildBurdenedGiftInfo(
   primary: AssetForm,
   debtScaleRatio?: number,
@@ -308,6 +321,7 @@ export function buildBurdenedGiftInfo(
       !preDeemed && usesActualField(primary, "total") && primary.bgActualAcquisitionTotal
         ? parseAmount(primary.bgActualAcquisitionTotal) || undefined
         : undefined,
+    ...bgIncidentalCostPayload(primary, preDeemed),
     /**
      * K-6 매매사례가액·K-7 감정가액 — 그 방식일 때만 싣는다(K-4와 같은 게이팅).
      * **자산 종류의 입력 형태에 맞는 칸만** 싣는다(⑤ 입력 블록·⑧ 「금액 필수」와 같은 `bgPresumedInputKind`):

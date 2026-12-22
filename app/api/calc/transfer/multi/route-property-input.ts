@@ -158,6 +158,8 @@ export function toMultiEngineItem(
     saleSplitExemption: p.saleSplitExemption,
     landAcquisitionPrice: p.landAcquisitionPrice,
     buildingAcquisitionPrice: p.buildingAcquisitionPrice,
+    // D2 건물 상속·증여 취득세 등 부대비용(영 §89①3호) — 단건 `engine-input.ts`와 같다(계획서 inheritance-incidental-closed-paths.plan.md C-2)
+    buildingIncidentalCost: p.buildingIncidentalCost,
     landDirectExpenses: p.landDirectExpenses,
     buildingDirectExpenses: p.buildingDirectExpenses,
     landStandardPriceAtTransfer: p.landStandardPriceAtTransfer,

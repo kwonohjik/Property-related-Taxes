@@ -205,8 +205,8 @@ export function calcSplitGain(input: TransferTaxInput): SplitGainResult | null {
 
   // ② 취득가액 분리 (파트별 독립 4-way — 환산 모드 시 토지분 §164⑨1호 특례 산출근거 동반)
   const {
-    land: landAcqPrice,
-    building: buildingAcqPrice,
+    land: landAcqPriceSplit,
+    building: buildingAcqPriceSplit,
     landMode,
     buildingMode,
     splitLandExpropriationValuationDetail,
@@ -225,6 +225,14 @@ export function calcSplitGain(input: TransferTaxInput): SplitGainResult | null {
     ratio,
     acqStd?.stdSplit,
   );
+
+  // ②-1 소유자 분리 상속·증여 — 취득세 등 부대비용(영 §89①3호)은 안분하지 않고 소유 파트에 전액(STEP 0.45 `ownedPartIncidentalCost` · Q-1 a).
+  //       D2(건물 상속·증여 + 토지 매매)는 건물 부대비용을 건물 파트 취득가액(단서 2호 비교 뒤)에 더한다(C-2).
+  const ownedInc = input.ownedPartIncidentalCost ?? 0;
+  const landIncidental = input.selfOwns === "land_only" ? ownedInc : 0;
+  const buildingIncidental = (input.selfOwns === "building_only" ? ownedInc : 0) + (input.buildingIncidentalCost ?? 0);
+  const landAcqPrice = landAcqPriceSplit + landIncidental;
+  const buildingAcqPrice = buildingAcqPriceSplit + buildingIncidental;
 
   // ③ 필요경비(자본적지출) 분리
   const totalExpenses = input.expenses ?? 0;
@@ -338,6 +346,7 @@ export function calcSplitGain(input: TransferTaxInput): SplitGainResult | null {
   const landPart: SplitPartResult = {
     transferPrice: landTransferPrice,
     acquisitionPrice: landAcqPrice,
+    ...(landIncidental > 0 && { incidentalCost: landIncidental }),
     directExpenses: landDirectFinal,
     appraisalDeduction: landSwap.effectiveAppraisalDed,
     stdPriceAtAcq: landNonActual ? landStdAtAcqEff : undefined,
@@ -359,6 +368,7 @@ export function calcSplitGain(input: TransferTaxInput): SplitGainResult | null {
   const buildingPart: SplitPartResult = {
     transferPrice: buildingTransferPrice,
     acquisitionPrice: buildingAcqPrice,
+    ...(buildingIncidental > 0 && { incidentalCost: buildingIncidental }),
     directExpenses: buildingDirectFinal,
     appraisalDeduction: buildingSwap.effectiveAppraisalDed,
     stdPriceAtAcq: buildingNonActual ? buildingStdAtAcq : undefined,

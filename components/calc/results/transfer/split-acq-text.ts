@@ -127,7 +127,12 @@ export function splitAcqFormulaText(sd: SplitGainResult | undefined): string | u
   // `find` 1개로 충분하다 — 단서 1호(토지)는 건물 매매, 2호(건물)는 토지 매매일 때만 서므로 두 파트에 동시에 서지 않는다.
   const basis = s.parts.map((p) => splitAcqBasisView(p)).find((v) => v !== undefined);
   const basisNote = basis ? ` ※ ${splitAcqBasisFormula(basis)} (${basis.legalBasis})` : "";
-  return `${body} — 토지·건물 파트별 산정 (소득세법 §97①1호 가목·나목)${swapNote}${basisNote}${splitCarryoverAcqNote(sd)}`;
+  // 상속·증여 취득세 등 부대비용(영 §89①3호) — 소유자 분리 소유 파트 · D2 건물 파트(계획서 inheritance-incidental-closed-paths.plan.md C-2 · C-4)
+  const incidentalNote = s.parts
+    .filter((p) => (sd[p.key].incidentalCost ?? 0) > 0)
+    .map((p) => ` ※ ${p.label} 취득가액에 취득세 등 부대비용 ${fmt(sd[p.key].incidentalCost!)} 포함 (${TRANSFER.INHERITED_INCIDENTAL_COST})`)
+    .join("");
+  return `${body} — 토지·건물 파트별 산정 (소득세법 §97①1호 가목·나목)${swapNote}${basisNote}${incidentalNote}${splitCarryoverAcqNote(sd)}`;
 }
 
 /** 파트 이월과세 판정·취득가액 분해 — 상세명세서 「취득가액」 행 각주. 이월과세 echo가 없으면 빈 문자열(종전 문구 그대로). */

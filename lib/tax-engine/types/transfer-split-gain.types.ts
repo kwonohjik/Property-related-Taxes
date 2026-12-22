@@ -166,6 +166,8 @@ export interface SplitPartResult {
   acquisitionPrice: number;
   /** 영 §163⑨ 단서 비교 결과 — 비교가 적용된 파트만(토지 = 1호 · 건물 = 2호, 구 결과·단서 밖은 생략) */
   acquisitionBasis?: LandAcquisitionBasis;
+  /** [echo] `acquisitionPrice`에 포함된 상속·증여 취득세 등 부대비용(영 §89①3호) — 더한 파트만(소유자 분리 소유 파트 · D2 건물) */
+  incidentalCost?: number;
   directExpenses: number;
   appraisalDeduction: number;
   /** 취득시 기준시가 — 물건 전체(100%) 값 */

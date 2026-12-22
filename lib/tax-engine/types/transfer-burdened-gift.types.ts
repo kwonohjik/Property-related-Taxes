@@ -249,6 +249,11 @@ export interface BurdenedGiftInfo {
   actualBuildingAcquisitionPrice?: number;
   /** K-4: 증여자 실지취득가액 — 단일자산 (housing·building·commercial_building). 취득시 기준시가 비율로 토지·건물 분배. */
   actualAcquisitionTotal?: number;
+  /**
+   * K-4 · 증여자가 상속 · 증여로 취득한 자산 — 그때 낸 취득세 등 부대비용(영 §89①3호 · 물건 전체 값). 실지 A에 더한 뒤 × 채무비율(영 §159①1호).
+   * §163⑨ 단서 구간 · 의제취득일 전은 STEP 0.45 `inheritedAcquisition.incidentalCost`가 처리하므로 ④가 싣지 않는다(계획서 inheritance-incidental-closed-paths.plan.md C-3).
+   */
+  incidentalCost?: number;
 
   /**
    * K-6(`"salesCase"` 매매사례가액)·K-7(`"appraisal"` 감정가액) — 증여자 **취득 당시** 추계가액.
@@ -671,6 +676,9 @@ export interface TransferBurdenedGiftBreakdown {
     transferExpense: number;
     debtApportioned: number;
   };
+
+  /** [echo] K-4 실지 A에 더한 증여자 취득세 등 부대비용(영 §89①3호 · 지분 축소 후 · 채무 안분 전). 더했을 때만 */
+  acquisitionIncidentalCost?: number;
 
   /**
    * 단서(나목) 채택으로 `acquisitionPrice`를 0으로 만들기 **직전**의 환산취득가액(채무비율 안분 후).
