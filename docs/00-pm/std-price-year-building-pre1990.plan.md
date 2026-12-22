@@ -1,8 +1,8 @@
-# 1990.8.30. 전 취득 건물 — 취득시 기준시가 칸 조회 연도가 「1990년」으로 고정됨 (계획서 v1.0)
+# 1990.8.30. 전 취득 건물 — 취득시 기준시가 칸 조회 연도가 「1990년」으로 고정됨 (계획서 v1.1)
 
 - 작성: 2026-12-22 · 기준 master `17bf402f7`
 - 계기: [std-price-year-pre1985.plan.md](std-price-year-pre1985.plan.md) §6 V-1. 그 PR(#4612)은 주택만 1990 고정을 풀고 건물은 그대로 뒀다.
-- 상태: **Q-1 · Q-2 사용자 결정 대기**
+- 상태: **Q-1 (a) · Q-2 (a) — 사용자 결정 2026-12-22 「Q-1 (a)·Q-2 (a)로 진행」** · 구현 §10 · F-2는 별건
 - **세액 영향 있음 — 「공시가격 조회」를 눌렀을 때.** 연도 값 자체는 저장되지 않지만, 그 연도로 조회한 값이 「취득시 기준시가」 총액 칸에 채워지고 ④로 환산 분자가 된다(§1 P1·B1985 실측). 조회를 누르지 않고 직접 입력하면 영향이 없다.
 
 ## 1. 현상 (throwaway probe 실측 — 2026-12-22)
@@ -101,3 +101,16 @@
 ## 9. 검증 기록
 
 - probe `e2e/zz-probe-bldg1990.spec.ts`·`__tests__/calc/zz-probe-bldg1990.test.ts`는 실행 뒤 지웠다. 로그(세션 한정): scratchpad `bldg1990.log`·`bldg1990-body.log`.
+
+## 10. 구현 (2026-12-22 · Q-1 a)
+
+| 파일 | 변경 |
+|---|---|
+| `components/calc/transfer/CompanionAcqStdPriceSection.tsx` | `pre1990ForceYear`·`isHousingKind`와 `forceYear` 전달을 지웠다. 연도는 기준일로 정한다. |
+
+- 테스트
+  - anchor `__tests__/components/std-price-year-pre1985.anchor.test.tsx` 8건 — H3 건물 1985-01-01 → 1984(뒤집음) · H4 건물 1990-07-01 → 1990(긍정 짝).
+  - E2E `e2e/std-price-year-pre1985.spec.ts` SY-2 — 건물 1985-01-01 → 1984 · 조회 요청 `year=1984` · 「개별공시지가 없음」 · 총액 빈칸(조회 API mock = 실측 응답 모양 404 `PRICE_NOT_FOUND`).
+- 뮤테이션: 건물 1990 강제 복원 → anchor H3 실패 · E2E SY-2 실패(둘 다 확인 후 되돌림).
+- 회귀: tsc 0 · eslint 0 · vitest `__tests__/calc/`·`__tests__/components/` 2,554파일 통과 · 건물·1990 관련 E2E 84건 통과.
+
