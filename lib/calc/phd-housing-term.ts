@@ -57,7 +57,8 @@ export function phdDisclosedPriceName(apartment: boolean | undefined): string {
  * 어느 신호도 없으면 «모름»으로 두어 두 이름을 함께 적는다(추정 금지 — `PRE_DISCLOSURE_STD_PRICE_HINT`와 같은 방식).
  *
  * 우선순위(위가 이긴다):
- *   1. `phdHousingType === "apartment"` — 기본값이 아닌 값은 PHD 라디오에서 사용자가 골랐을 때뿐이다. 사용자가 명시한 값이 우선.
+ *   1. `phdHousingType === "apartment"` — PHD 라디오에서 사용자가 골랐거나, 주소 검색이 세대(동·호) 있음으로 판정했을 때다
+ *      (`addressUnitsResolvedPatch`). 사용자가 명시한 값이 우선.
  *   2. `inheritanceAssetKind` — 기본값 «land»가 아닌 값은 주택 구분 픽커에서 사용자가 골랐을 때뿐(④가 엔진에 싣는 값과 같은 필드).
  *   3. 동·호가 **둘 다** 채워짐 — 공동주택 세대 목록에서 골랐다는 사실(개별주택 공시는 동·호가 빈 행으로 온다). 상속 경로의 주택 구분 파생
  *      (`deriveInheritanceHouseKind`)이 쓰는 것과 같은 조건이라 한 화면의 두 곳이 어긋나지 않는다.
@@ -122,4 +123,20 @@ export function phdClause(apartment: boolean | undefined): string {
 /** 취득 당시 이미 있었는지 따지는 가격의 이름 — 공동주택은 국세청장 고시 기준시가를 포함한다(`APARTMENT_ACQ_PRICE_SENTENCE`와 같은 표현). */
 export function phdAcqDisclosedPriceName(apartment: boolean | undefined): string {
   return apartment ? `${phdDisclosedPriceName(true)}(국세청장이 고시한 기준시가 포함)` : "주택공시가격";
+}
+
+/**
+ * 주소 검색이 「세대 있음/없음」을 판정했을 때 자산에 함께 적는 값 — 동·호 게이트 플래그 + PHD 패널 주택 종류 라디오.
+ *
+ * 세대(동·호)가 있는 주소는 공동주택이다. 종전에는 라디오가 늘 기본값 «단독·다가구»라, 아파트 주소를 고르고도 사용자가
+ * 라디오를 직접 바꾸지 않으면 PHD 패널·결과 화면 이름과 조문이 개별주택(§164⑦) 기준으로 나왔다(2026-12-22 교재 서현동 아파트 사례).
+ * 라디오는 표시 축이라(API 페이로드에 싣지 않는다 — 요청 본문 동일 실측) 세액은 바뀌지 않는다.
+ *
+ * 주소 선택이라는 **사건**에서 한 번 정한다(useEffect 미러링 아님) — 그 뒤 사용자가 라디오를 바꾸면 그 값이 남는다.
+ * 세대가 없다고 판정되면(개별주택·조회 실패) 기본값 «단독·다가구»로 되돌린다 — 다른 주소로 바꾼 뒤 공동주택이 남지 않게.
+ */
+export function addressUnitsResolvedPatch(
+  hasUnits: boolean,
+): Pick<AssetForm, "hasAddressUnits" | "phdHousingType"> {
+  return { hasAddressUnits: hasUnits, phdHousingType: hasUnits ? "apartment" : "individual" };
 }

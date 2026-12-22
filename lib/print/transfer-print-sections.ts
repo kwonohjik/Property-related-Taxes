@@ -26,6 +26,7 @@ import {
   resolveGroupCheckState as resolveGroupGeneric,
   resolvePrintVisibilityClass as resolveVisibilityGeneric,
 } from "@/lib/print/print-sections.types";
+import { phdDisclosedPriceName } from "@/lib/calc/phd-housing-term";
 
 export type { PrintChannel, GroupCheckState };
 
@@ -91,6 +92,22 @@ export const TRANSFER_PRINT_SECTIONS: TransferPrintSectionGroup[] = [
     ],
   },
 ];
+
+/**
+ * 단건 결과의 출력 항목 트리 — PHD 항목 이름을 주택 종류에 맞춘다.
+ *
+ * 항목 본문 제목은 공동주택이면 「공동주택가격 미공시 취득 환산」인데 출력 항목 목록만 고정 문구 「개별주택가격 미공시 환산」이라
+ * 아파트 사례에서 목록과 본문 이름이 달랐다(2026-12-22 교재 서현동 아파트 사례). 판정은 본문과 같은 `isPhdApartment` 값을 받는다.
+ */
+export function transferPrintSectionsFor(phdApartment: boolean): TransferPrintSectionGroup[] {
+  if (!phdApartment) return TRANSFER_PRINT_SECTIONS;
+  return TRANSFER_PRINT_SECTIONS.map((g) => ({
+    ...g,
+    children: g.children.map((c) =>
+      c.id === "phd" ? { ...c, label: `${phdDisclosedPriceName(true)} 미공시 환산` } : c,
+    ),
+  }));
+}
 
 // ── 헬퍼: shared 제네릭을 TRANSFER_PRINT_SECTIONS에 바인딩한 래퍼 ──
 // (inheritance/gift/acquisition/property/comprehensive-print-sections와 동일 패턴. PR-A 제네릭화)

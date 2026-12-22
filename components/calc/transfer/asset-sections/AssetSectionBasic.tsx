@@ -38,6 +38,7 @@ import { housingFlagResetPatchForAssetKind } from "./housing-flag-reset";
 import { originAnswerResetPatchForAssetKind } from "./housing-flag-reset";
 import { splitAcquisitionResetPatchForAssetKind } from "./housing-flag-reset";
 import { genericScopeEntryClearPatch } from "@/lib/calc/transfer-generic-scope-entry";
+import { addressUnitsResolvedPatch } from "@/lib/calc/phd-housing-term";
 import { SuccessorRightTypeToggle } from "../SuccessorRightTypeToggle";
 import { CompanionLandNatureBlock } from "../CompanionLandNatureBlock";
 import { DesignatedDistrictQuestion } from "../DesignatedDistrictQuestion";
@@ -304,7 +305,7 @@ export function AssetSectionBasic({
           소재지 <span className="text-destructive">*</span>
         </label>
         <AddressSearch
-          onUnitsResolved={(hasUnits) => onChange({ hasAddressUnits: hasUnits })}
+          onUnitsResolved={(hasUnits) => onChange(addressUnitsResolvedPatch(hasUnits))}
           knownHasUnits={asset.hasAddressUnits ?? false}
           value={
             {
