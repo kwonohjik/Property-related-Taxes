@@ -58,4 +58,11 @@ describe("상가 부수토지 — §101① 단서 ON에서도 면적칸이 남�
     expect(screen.getByText("집합건물 전체 바닥면적")).toBeTruthy();
     expect(zoneRadios().length).toBeGreaterThan(0);
   });
+
+  it("C-3b: 용도지역 안내가 실제 검증과 같다 — 두 면적을 모두 비우면 판정 없이 계산된다", () => {
+    render(<CommercialAppurtenantLandSection asset={asset()} onChange={() => {}} />);
+    expect(screen.getByText(/두 면적을 모두 비우면 이 판정을 하지 않고 계산합니다/)).toBeTruthy();
+    expect(screen.queryByText(/미선택 시 계산이 진행되지 않습니다/)).toBeNull();
+    expect(screen.queryByText(/용도지역 \(필수\)/)).toBeNull();
+  });
 });

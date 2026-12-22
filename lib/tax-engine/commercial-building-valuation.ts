@@ -447,6 +447,7 @@ function _calcPostDisclosure(
     unitPriceTotalAtTransfer,
     // C-02: 최초고시 관련 필드 없음
     unitPriceTotalAtFirst: undefined,
+    unitPriceTotalAtAcq: unitTotalAtAcq,
     combinedStdAtAcq,
     combinedStdAtFirst: undefined,
     combinedStdAtTransfer,

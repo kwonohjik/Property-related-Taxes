@@ -280,6 +280,7 @@ const BG_METHOD_TO_HEADING_MODE: Record<NonNullable<PerPropertyBreakdown["transf
 /**
  * 집계 소제목(상세 명세서 취득가액·필요경비 머리)용 산정방식 집합. 부담부증여 자산은 §159 명세가 실제로 쓴 방식(`acquisitionMethodUsed`)이 정본이다 —
  * 그 밖의 echo로 읽으면 기준시가 × 채무비율이 분리 파트에서는 「환산」(파트 `acqMode`), 단일 카드에서는 「실거래가」로, 시가 환산은 「실거래가」로 적혔다.
+ * 상가 환산은 엔진이 실가처럼 주입해 `estimatedBase`가 없으므로 `commercialEstimatedAcquisition` echo로 가른다(신고서 `aggregateEstimatedDisplay`와 같은 규칙).
  * 그 밖의 자산은 `aggregateAcqModes`와 같다. 어댑터의 `usedEstimatedAcquisition`(`allEstimated`)은 이 집합을 쓰지 않는다.
  */
 export function aggregateHeadingModes(properties: PerPropertyBreakdown[], gb: GeneralBuildingOutput | undefined): Set<AggHeadingMode> {
@@ -287,7 +288,9 @@ export function aggregateHeadingModes(properties: PerPropertyBreakdown[], gb: Ge
   for (const p of properties) {
     if (isPurchasedPieceId(p.propertyId)) continue;
     const bg = p.transferBurdenedGiftBreakdown;
+    const fd = p.filingDisplay;
     if (bg) modes.add(BG_METHOD_TO_HEADING_MODE[bg.acquisitionMethodUsed]);
+    else if (!p.splitDetail && fd?.commercialEstimatedAcquisition !== undefined && !fd.swapApplied) modes.add("estimated");
     else for (const m of aggregateAcqModes([p], gb)) modes.add(m);
   }
   return modes;
