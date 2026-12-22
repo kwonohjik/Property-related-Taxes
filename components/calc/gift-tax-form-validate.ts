@@ -176,7 +176,7 @@ export function validateStep(step: number, form: FormState): string | null {
     if (prefillIssue) return prefillIssue;
     const nomineeBlock = giftNomineeBlockMessage(form, false);
     if (nomineeBlock) return nomineeBlock;
-    // §58② drop-out 직전 회차 공제를 입력만으로 구할 수 없음 — ⑫ `refineGiftRequiredInputs`와 같은 술어
+    // §58② drop-out 직전 회차 공제를 입력만으로 구할 수 없음 · §58① ⑭ 뺄셈 전제 깨짐 — ⑫ `refineGiftRequiredInputs`와 같은 술어
     const dropoutIssue = giftDropoutPriorDeductionIssue(form.giftDate, form.donor, form.priorGifts);
     if (dropoutIssue) return dropoutIssue;
     // §58① 단서(부과제척기간 만료 회차) 계산 불가 조합 — ⑫ `refineGiftRequiredInputs`와 같은 술어

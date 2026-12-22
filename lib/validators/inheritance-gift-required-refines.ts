@@ -303,7 +303,7 @@ export function refineGiftRequiredInputs(
     grossUp: data.donorPaysGiftTax === true && data.donorHasJointLiability !== true,
   });
   if (nomineeBlock) add(ctx, nomineeBlock.path, nomineeBlock.message);
-  // §58② drop-out 직전 회차 공제를 입력만으로 구할 수 없음 — ⑧ `gift-tax-form-validate.ts`(2·3단계)와 같은 술어
+  // §58② drop-out 직전 회차 공제를 입력만으로 구할 수 없음 · §58① ⑭ 뺄셈 전제 깨짐 — ⑧ `gift-tax-form-validate.ts`(2·3단계)와 같은 술어
   const dropoutIssue = giftDropoutPriorDeductionIssue(data.giftDate, data.donor, data.priorGiftsWithin10Years as PriorGift[]);
   if (dropoutIssue) add(ctx, ["priorGiftsWithin10Years"], dropoutIssue);
   // §58① 단서(부과제척기간 만료 회차) 계산 불가 조합 — ⑧ `gift-tax-form-validate.ts`(2·3단계·동시증여 추가 건)와 같은 술어
