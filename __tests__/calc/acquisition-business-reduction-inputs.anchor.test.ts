@@ -192,6 +192,16 @@ describe("④ 변환 — 카드가 보이고 켜진 경우만 · 숨은 칸·꺼
       expect(r.totalTaxAfterReduction).toBe(7_900_000);
     }
   });
+  it("AF-11 ⑧ 신축·증축 설립자의 설립승인일이 사용승인일(취득일) 뒤면 차단 · 같은 날·앞·토지 매입 뒤 승인은 통과", () => {
+    const cap = (p: Partial<FormState>) => kc({ knowledgeCenterRegionCode: SGG.capital, ...p });
+    expect(validateStep(5, cap({ knowledgeCenterApprovalDate: "2026-12-20" }))).toMatch(/설립승인일\(2026-12-20\)이 사용승인일\(취득일 2026-12-15\) 뒤입니다/);
+    expect(validateStep(5, cap({ acquisitionCause: "extension", knowledgeCenterApprovalDate: "2026-12-20" }))).toMatch(/사용승인일/);
+    expect(validateStep(5, cap({ knowledgeCenterApprovalDate: "2026-12-15" }))).toBeNull();
+    expect(validateStep(5, cap({ knowledgeCenterApprovalDate: "2026-03-01" }))).toBeNull();
+    const land = cap({ propertyType: "land", acquisitionCause: "purchase", constructionCost: "", usageApprovalDate: "", reportedPrice: "500000000", balancePaymentDate: "2026-12-15", knowledgeCenterApprovalDate: "2027-03-01" });
+    expect(knowledgeCenterFlags(land).approvalDate).toBe(true);
+    expect(validateStep(5, land)).toBeNull();
+  });
   it("FR 초과액 없음(아니오) — 날짜·확인·최소납부 합산만 · 초과액 네 칸·화면 전용 질문은 없다", () => {
     const { body } = parse(fr());
     expect(body).toMatchObject({

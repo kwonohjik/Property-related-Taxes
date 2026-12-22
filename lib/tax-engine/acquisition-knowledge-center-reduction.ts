@@ -79,6 +79,12 @@ export function assessKnowledgeCenterReduction(args: BusinessAssessArgs): Busine
           } else {
             warnings.push(`수도권이지만 설립승인일(${approval})이 2026.1.1. 전이라 종전 규정에 따라 35%를 적용했습니다(법률 제21309호 부칙 제10조②).`);
           }
+          // 설립승인은 신설·증설 전에 받는다(산집법 §28의2①이 준용하는 §13①) — 신축·증축(취득일=사용승인일) 뒤 승인일은 입력 모순, 일몰 뒤 승인일도 확인
+          if (isRealIsoDate(approval) && args.propertyType === "building" && approval > acq) {
+            warnings.push(`설립승인일(${approval})이 사용승인일(취득일 ${acq}) 뒤입니다 — 지식산업센터 설립승인은 신축·증축 전에 받으므로 날짜를 확인하세요(확인 필요).`);
+          } else if (isRealIsoDate(approval) && approval > C.KC_UNTIL) {
+            warnings.push(`설립승인일(${approval})이 감면 기한(2028.12.31.) 뒤입니다 — 입력한 날짜를 확인하세요(확인 필요).`);
+          }
         }
       }
     }

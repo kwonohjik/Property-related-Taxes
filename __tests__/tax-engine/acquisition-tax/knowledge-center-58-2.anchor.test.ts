@@ -90,3 +90,24 @@ describe("§58의2 소재지·입력 (D-6 · Q-2)", () => {
     expect(r.knowledgeCenterDetail?.warnings.join(" ")).toContain("신축 예정 부속토지");
   });
 });
+
+describe("AF-11 설립승인일 — 신축·증축 사용승인일 뒤 · 일몰(2028.12.31.) 뒤 승인일은 확인 필요 고지 (율은 부칙 제21309호 제10조② 그대로)", () => {
+  const cap = (approval: string, x: object = {}) => kc({ knowledgeCenterRegionCode: SGG.capital, knowledgeCenterApprovalDate: approval, ...x });
+  it("신축 사용승인 2026-12-15 · 승인 2026-12-20(뒤) → 15% 유지 + 확인 필요 고지 · 같은 날·앞이면 고지 없음", () => {
+    const after = built(1_000_000_000, cap("2026-12-20")).knowledgeCenterDetail;
+    expect(after?.isEligible).toBe(true);
+    expect(after?.reductionRate).toBe(0.15);
+    expect(after?.warnings.join(" ")).toMatch(/설립승인일\(2026-12-20\)이 사용승인일\(취득일 2026-12-15\) 뒤입니다.*확인 필요/);
+    for (const d of ["2026-12-15", "2026-03-01"]) {
+      expect(built(1_000_000_000, cap(d)).knowledgeCenterDetail?.warnings.join(" "), d).not.toContain("설립승인일(");
+    }
+    // 증축도 같은 경로
+    expect(built(1_000_000_000, { ...cap("2026-12-20"), acquisitionCause: "extension" }).knowledgeCenterDetail?.warnings.join(" ")).toContain("사용승인일(취득일 2026-12-15) 뒤입니다");
+  });
+  it("토지 매입 설립자 · 승인 2027-03-01(매입 뒤) → 고지 없음(매입 뒤 승인 가능) · 승인 2030-01-01(일몰 뒤) → 고지", () => {
+    expect(bought("land", 500_000_000, cap("2027-03-01")).knowledgeCenterDetail?.warnings.join(" ")).not.toMatch(/설립승인일\(2027-03-01\)/);
+    const late = bought("land", 500_000_000, cap("2030-01-01")).knowledgeCenterDetail;
+    expect(late?.reductionRate).toBe(0.15);
+    expect(late?.warnings.join(" ")).toMatch(/설립승인일\(2030-01-01\)이 감면 기한\(2028\.12\.31\.\) 뒤입니다.*확인 필요/);
+  });
+});
