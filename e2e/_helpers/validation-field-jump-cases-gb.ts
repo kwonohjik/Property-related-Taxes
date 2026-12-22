@@ -317,7 +317,7 @@ export const GB_FIELD_JUMP_CASES: FieldJumpCase[] = [
     form: gb({ gbHouseToCommercialConversion: true, gbConversionDate: "2024-06-01", gbWasMultiHouseAtConversion: false }),
   },
   {
-    name: "gb: gbWasMultiHouseAtConversion", field: "gbWasMultiHouseAtConversion", step: 0, assetIndex: A, message: /^자산: 변경 당시 다주택자 여부/,
+    name: "gb: gbWasMultiHouseAtConversion", field: "gbWasMultiHouseAtConversion", step: 0, assetIndex: A, message: /^자산: 용도변경 당시 그 주택이 장기보유특별공제에서 제외되는 중과 주택이었는지/,
     form: gb({ gbHouseToCommercialConversion: true, gbConversionDate: "2018-01-01" }),
   },
 

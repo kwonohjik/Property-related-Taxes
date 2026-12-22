@@ -46,6 +46,8 @@ import { baseCardId } from "@/lib/tax-engine/general-building-share-id";
 import { assetOfCardSuffix } from "./sale-split-unentered-notice";
 import { GB_CARD_BASE_IDS } from "@/lib/tax-engine/general-building-share-id";
 import { isGbPartCard } from "./gb-part-card";
+import { aggregateSingleRate } from "./comparative-tax-display";
+import { lthdConversionHoldingNote } from "./lthd-conversion-display";
 import { preDeemedAcqDateNote, preDeemedAcqPriceNote, preDeemedDetailOfCard } from "./pre-deemed-purchase-filing-note";
 import { purchasedPartParentIdOf } from "@/lib/tax-engine/general-building-share-id";
 import type { PerPropertyBreakdown } from "@/lib/tax-engine/types/transfer-aggregate.types";
@@ -171,6 +173,8 @@ export function buildAggregateRows(
   let sumNontaxableIncome = 0;
   // 산출세액 행 주석: 자산별 shortTermNote (부수토지 일체과세 등 특수 세율)
   const taxNotes: Record<string, string> = {};
+  const taxedAssetCodes: Array<string | undefined> = [];
+  const holdingNotes: Record<string, string> = {};
   // 취득가액 행 주석: 영 §163⑨ 단서 1호·2호 채택값(D1-4·D2-4) — 단건 신고서(`FilingFormTableHelpers` split 분기)와 같은 leaf·같은 문구.
   //   종전엔 합산 신고서에만 없어 취득가액 칸이 평가액이 아닌 채택값인데 그 이유가 보이지 않았다(2026-10-11 #11).
   const acqNotes: Record<string, string> = {};
@@ -216,6 +220,8 @@ export function buildAggregateRows(
     setStr("transferDate", col, fmtDate(colTransferDate));
     setStr("acquisitionDate", col, fmtDate(acqDate));
     setStr("holdingPeriod", col, holdingPeriodFromDates(acqDate, colTransferDate));
+    const conversionNote = lthdConversionHoldingNote(p);
+    if (conversionNote) holdingNotes[col] = conversionNote;
 
     // 입주일 없는 구간(신규 자산 기본값의 빈 구간)은 거주 사실이 없다 — 퇴거일 칸에 양도일을 찍지 않는다.
     const periods = a?.residenceInputMode === "interval" ? (a.residencePeriods ?? []).filter((p) => p.moveInDate) : [];
@@ -368,6 +374,7 @@ export function buildAggregateRows(
       surchargeHouseholdHasCountedRight: p.surchargeHouseholdHasCountedRight,
     });
     if (!isGbPartColumn && assetCode) setStr("rateCode", col, assetCode);
+    if (!p.isExempt && p.incomeAfterOffset > 0) taxedAssetCodes.push(assetCode);
     if (isGbPartColumn) {
       setNum("calculatedTax", col, null);
       setNum("reductionTax", col, null);
@@ -481,17 +488,16 @@ export function buildAggregateRows(
   setNum("basicDeduction", "total", aggregated.basicDeduction);
   setNum("taxBase", "total", aggregated.taxBase);
   /**
-   * ⑨ 세율 (합계 열) — 집계 결과에는 단일 세율 필드가 없다(`AggregateTransferResult`).
-   * 자산별 실효세율이 **전부 같을 때만** 합계 세율로 적고, 세율군이 둘 이상이면 비운다
-   * (「0%」·평균값으로 찍지 않는다 — 상세명세서도 같은 정책이다).
+   * ⑨ 세율 · ③ 세율구분 코드 (합계 열) — 합산 과세표준에 실제로 적용된 세율이 하나일 때만 적는다(상세명세서 산식과 같은 판정).
+   * 세율군이 둘 이상이거나 호별 합계면 비운다(「0%」·평균값으로 찍지 않는다).
+   * 코드는 소득이 남은 자산의 코드가 모두 같을 때만 — 일반건물 파트 열은 코드 칸을 비워 두지만 합계 판정에는 그 코드를 쓴다.
    */
-  const assetRates = properties.map((p) => p.appliedRate).filter((r) => r > 0);
-  const uniformRate =
-    assetRates.length === properties.length && new Set(assetRates).size === 1
-      ? assetRates[0]
-      : undefined;
-  const totalRate = fmtRatePct(uniformRate);
-  if (totalRate) setStr("taxRate", "total", totalRate);
+  const totalRate = fmtRatePct(aggregateSingleRate(aggregated));
+  if (totalRate) {
+    setStr("taxRate", "total", totalRate);
+    const [code, ...rest] = taxedAssetCodes;
+    if (code && rest.every((c) => c === code)) setStr("rateCode", "total", code);
+  }
   setNum("calculatedTax", "total", aggregated.calculatedTax);
   /*
    * 자산별 세액 칸은 자산 단독 누진 참고값(`refCalculatedTax`)이라 합이 합계와 다르다 — 값은 바꾸지 않는다(위 ❌역안분).
@@ -571,7 +577,7 @@ export function buildAggregateRows(
   const rowOrder: Array<[string, string, Partial<RowDef>?]> = [
     ["transferDate", "양도일자"],
     ["acquisitionDate", acqDateRowLabel, Object.keys(acqDateNotes).length > 0 ? { notes: acqDateNotes } : undefined],
-    ["holdingPeriod", "보유기간"],
+    ["holdingPeriod", "보유기간", Object.keys(holdingNotes).length > 0 ? { notes: holdingNotes } : undefined],
     ["moveOut", "퇴거일"],
     ["moveIn", "입주일"],
     ["residencePeriod", "거주기간", { separatorAfter: true }],

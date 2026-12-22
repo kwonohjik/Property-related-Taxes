@@ -526,7 +526,7 @@ export const generalBuildingValuationSchema = z.object({
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["wasMultiHouseAtConversion"],
-        message: "변경 당시 다주택자 여부를 선택하세요.",
+        message: "용도변경 당시 그 주택이 장기보유특별공제에서 제외되는 중과 주택이었는지 선택하세요.",
       });
     }
   }

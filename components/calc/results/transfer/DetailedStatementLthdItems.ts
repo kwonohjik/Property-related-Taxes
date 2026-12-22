@@ -24,6 +24,7 @@ import {
   splitLtDeduction,
 } from "./FilingFormTableHelpers";
 import { buildLthFormula } from "./DetailedStatementFormulaBuilders";
+import { lthdConversionFormulaTail, lthdConversionRowNote } from "./lthd-conversion-display";
 import { findStepByLabel, buildPerAssetWithFormula } from "./DetailedStatementHelpers";
 import type { StatementItem } from "./DetailedStatementConfig";
 
@@ -97,9 +98,10 @@ export function setLongTermDeductionItems(
       ? buildPerAssetWithFormula(
           properties,
           (p) => p.longTermHoldingDeduction,
-          buildLthFormula,
+          (p) => `${buildLthFormula(p)}${lthdConversionFormulaTail(p)}`,
         )
       : undefined,
+    note: isAggregate ? lthdConversionRowNote(properties) : undefined,
   });
 
   // 보유분/거주분 분리 — splitLtDeduction 정확 산식 사용 (§95② 표2)
