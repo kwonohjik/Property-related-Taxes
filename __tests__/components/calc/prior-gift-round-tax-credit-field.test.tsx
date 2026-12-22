@@ -80,3 +80,27 @@ describe("「그 회차 납부세액공제」 칸 노출", () => {
     expect(within(await open(1)).queryByTestId("gift-prior-round-tax-credit")).toBeNull();
   });
 });
+
+describe("「그 회차 증여세 과세가액」 칸 노출 — 탈락 회차 역산 공제 < 그 회차 한도", () => {
+  const M = 1_000_000;
+  // 이번 2025-12-11 · 2014-03-01 1억 ⑤ 9,500만(역산 공제 500만 < 5천만) · 2018-03-01 1억 ⑤ 1.5억 → 2014가 탈락 회차
+  const rows: PriorGift[] = [row("2014-03-01", 100 * M, 95 * M, 9_500_000), row("2018-03-01", 100 * M, 150 * M, 20 * M)];
+
+  it("탈락 회차(2014) 행에서 열리고 친 값이 roundGiftTaxableValue로 간다 · 직전 회차(2018) 행에는 없다", async () => {
+    const onChange = vi.fn();
+    render(<Harness initial={rows} onChange={onChange} />);
+    const dialog = await open(0);
+    const field = within(dialog).getByTestId("gift-prior-round-taxable-value");
+    fireEvent.change(field.querySelector("input") ?? field, { target: { value: "145,000,000" } });
+    expect((onChange.mock.calls.at(-1)![0] as PriorGift[])[0].roundGiftTaxableValue).toBe(145 * M);
+    fireEvent.keyDown(screen.getByTestId("prior-gift-edit-dialog"), { key: "Escape" });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(within(await open(1)).queryByTestId("gift-prior-round-taxable-value")).toBeNull();
+  });
+
+  it("역산 공제가 한도 이상(2014 ⑤ 5천만)이면 없다", async () => {
+    const ok = rows.map((g) => (g.giftDate === "2014-03-01" ? { ...g, giftTaxBase: 50 * M } : g));
+    render(<Harness initial={ok} onChange={vi.fn()} />);
+    expect(within(await open(0)).queryByTestId("gift-prior-round-taxable-value")).toBeNull();
+  });
+});

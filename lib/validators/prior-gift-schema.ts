@@ -49,6 +49,8 @@ export const priorGiftSchema = z
     computedTax: z.number().nonnegative().optional(),
     // 그 회차 납부세액공제 — 겹쳐 쌓이지 않는 합산 ⑭ = Σ(⑦ − 이 값)(재산세과-602). 동기화 지점 ⑫(빠지면 침묵 strip). 필수 여부는 증여 route의 required refine
     roundPriorTaxCredit: z.number().nonnegative().optional(),
+    // 그 회차 증여세 과세가액 — 탈락 회차 역산 공제가 한도보다 작을 때 ⑧·⑫가 읽는다. 동기화 지점 ⑫(빠지면 침묵 strip → ⑧ 통과·⑫ 차단)
+    roundGiftTaxableValue: z.number().nonnegative().optional(),
     additionalGenerationSkipSurcharge: z.number().nonnegative().optional(),
     wasGenerationSkip: z.boolean().optional(),
     // 종합사례 PDF 확장 — 상속인별 배부·영리법인 면제

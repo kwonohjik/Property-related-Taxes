@@ -104,6 +104,8 @@ export interface GiftRowEditorProps {
   currentGiftDate?: string;
   /** 증여세 모드 — 이 행이 겹쳐 쌓이지 않는 합산(재산세과-602)의 합산 회차: 「그 회차 납부세액공제」 칸을 연다 */
   needsRoundPriorTaxCredit?: boolean;
+  /** 증여세 모드 — 이 행이 역산 공제가 한도보다 작은 탈락 회차: 「그 회차 증여세 과세가액」 칸을 연다 */
+  needsRoundGiftTaxableValue?: boolean;
   /** 상속세 모드 — 상속개시일. 증여일 칸 아래 개시일 뒤·같은 날 안내 */
   currentDeathDate?: string;
 }
@@ -123,6 +125,7 @@ export function GiftRowEditor({
   currentDonor,
   currentGiftDate,
   needsRoundPriorTaxCredit = false,
+  needsRoundGiftTaxableValue = false,
   currentDeathDate,
 }: GiftRowEditorProps) {
   const set = (patch: Partial<PriorGift>) => onUpdate({ ...gift, ...patch });
@@ -585,6 +588,7 @@ export function GiftRowEditor({
           set={set}
           onBaseTouched={() => setUserTouchedBaseTax(true)}
           needsRoundPriorTaxCredit={needsRoundPriorTaxCredit}
+          needsRoundGiftTaxableValue={needsRoundGiftTaxableValue}
         />
       )}
 

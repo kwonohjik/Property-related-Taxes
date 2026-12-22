@@ -43,6 +43,13 @@ export interface PriorGift {
    * ⑭ = Σ(합산 회차 ⑦ − 그 회차 납부세액공제) — 재산세과-602(2011.12.20.). 그때 합산 회차마다 비우면 ⑧·⑫가 막는다.
    */
   roundPriorTaxCredit?: number;
+  /**
+   * 증여세 모드 — 그 회차 신고서·결정 내역의 증여세 과세가액(그 회차 증여재산가액 + 증여재산가산액 − 채무 등).
+   * 이번 합산기간이 지난 앞 회차(R-6 탈락 회차)의 ⑤로 역산한 증여재산공제가 그 회차 §53 한도보다 작을 때만 읽는다 — 이 값이
+   * 그 회차 합산 행 가액 합보다 크면 입력하지 않은 더 이른 증여가 있다(⑧·⑫ — `lib/calc/gift-dropped-round-taxable-value.ts`).
+   * 엔진 세액은 읽지 않는다.
+   */
+  roundGiftTaxableValue?: number;
   /** 그 회차의 추가 할증세액 ⑫ (§57 ⑨ 누적용, 세대생략 회차에만 입력) */
   additionalGenerationSkipSurcharge?: number;
   /** 그 회차에 §57 세대생략 할증 적용 여부 (미입력 시 donor=grandparent에서 자동 도출) */

@@ -116,6 +116,8 @@ export interface PriorGiftCandidate {
    * 겹쳐 쌓이지 않는 합산의 재산세과-602 계산)로 옮긴다. 상속 모드·특례 이력은 비운다.
    */
   roundPriorTaxCredit?: number;
+  /** 증여 모드 — 그 회차 증여세 과세가액(result.aggregatedGiftValue − 대납 가산). 사전증여 행 roundGiftTaxableValue로 옮긴다 */
+  roundGiftTaxableValue?: number;
   /** 상속 모드 조부모 이력에 합산된 앞 회차가 있다 — 다른 조부모 증여가 섞였는지 관계 값으로 가릴 수 없다(카드 안내) */
   grandparentMixNotice?: boolean;
   /** 상속 모드 부·모 혼합 이력 — roundComputedTax를 과세가액(순액) 비율로 나눈 값이다(카드 안내) */
@@ -208,6 +210,12 @@ export interface LookupResult {
 // ============================================================
 // 후보 필터링
 // ============================================================
+
+/** §36 증여세 대납 이력의 재차증여 가산분 — 합산 과세가액(aggregatedGiftValue)에만 더해지고 행 가액(순액)에는 없다 */
+function readDonorPaidTax(result: Record<string, unknown>): number {
+  const g = result.donorPaidTaxGrossUp as { applied?: unknown; donorPaidTax?: unknown } | undefined;
+  return g?.applied === true && typeof g.donorPaidTax === "number" ? g.donorPaidTax : 0;
+}
 
 /**
  * 증여세 이력에서 동일 수증자(=의뢰인) 사전증여 후보를 추출.
@@ -425,6 +433,10 @@ export function filterPriorGiftCandidates(
       computedTax: result.computedTax as number,
       roundComputedTax: roundTax.roundComputedTax,
       ...(roundTax.roundPriorTaxCredit !== undefined ? { roundPriorTaxCredit: roundTax.roundPriorTaxCredit } : {}),
+      // 행 가액(순액 — 대납 가산 제외)과 같은 기준: 합산 과세가액에서 §36 대납 재차증여 가산분을 뺀다
+      ...(roundTax.roundPriorTaxCredit !== undefined && typeof result.aggregatedGiftValue === "number"
+        ? { roundGiftTaxableValue: result.aggregatedGiftValue - readDonorPaidTax(result) }
+        : {}),
       ...(roundTax.grandparentMixNotice ? { grandparentMixNotice: true } : {}),
       additionalGenerationSkipSurcharge:
         typeof result.additionalGenerationSkipSurcharge === "number"
@@ -542,6 +554,8 @@ export function candidateToPriorGift(
     computedTax: c.computedTax, // ⑦
     // 증여: 그 회차 납부세액공제 — 겹쳐 쌓이지 않는 합산 ⑭ = Σ(⑦ − 이 값)(재산세과-602)에서만 엔진이 읽는다
     ...(!options.forInheritance && c.roundPriorTaxCredit !== undefined ? { roundPriorTaxCredit: c.roundPriorTaxCredit } : {}),
+    // 증여: 그 회차 증여세 과세가액 — 탈락 회차 역산 공제가 한도보다 작을 때 ⑧·⑫가 빠진 더 이른 증여를 찾는 데 쓴다
+    ...(!options.forInheritance && c.roundGiftTaxableValue !== undefined ? { roundGiftTaxableValue: c.roundGiftTaxableValue } : {}),
     additionalGenerationSkipSurcharge: c.additionalGenerationSkipSurcharge, // ⑫
     wasGenerationSkip: c.wasGenerationSkip,
     sourceCalculationId: c.calculationId,
@@ -583,6 +597,7 @@ export function candidateToPriorGifts(
       marriageBirthDeduction: _mb, // §53의2는 일반 행 몫 — 특례 증여에는 없다
       roundMarriageBirthDeduction: _rmb, // 부표 3 ⑨ 재차감도 일반 행 몫
       roundPriorTaxCredit: _rptc, // 그 회차 §58 납부세액공제도 일반 스트림 몫
+      roundGiftTaxableValue: _rgtv, // 그 회차 과세가액도 일반 스트림 몫
       ...common
     } = general;
     rows.push({

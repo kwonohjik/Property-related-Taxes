@@ -40,7 +40,8 @@ import { giftSimultaneousRequestSchema } from "@/lib/validators/property-valuati
 const M = 1_000_000;
 const K = 1_000;
 
-type Row = { d: string; g: number; tb: number; tax: number; minor?: boolean };
+/** tv = 그 회차 증여세 과세가액(신고서) — 탈락 회차 역산 공제가 한도보다 작을 때 ⑧·⑫가 요구(gift-dropped-round-taxable-value.ts) */
+type Row = { d: string; g: number; tb: number; tax: number; minor?: boolean; tv?: number };
 type Case = { donor: "father" | "spouse"; cur: { d: string; v: number }; rows: Row[] };
 
 const cash = (id: string, v: number): EstateItem => ({ id, category: "cash", name: id, marketValue: v }) as EstateItem;
@@ -57,6 +58,7 @@ function formOf(c: Case, rows: Row[] = c.rows): FormState {
         giftTaxPaid: r.tax,
         isHeir: true,
         ...(r.minor ? { doneeWasMinorAtGift: true } : {}),
+        ...(r.tv !== undefined ? { roundGiftTaxableValue: r.tv } : {}),
       }) as PriorGift,
   );
   return { ...INITIAL_FORM, giftDate: c.cur.d, donor: c.donor, giftItems: [cash("c", c.cur.v)], priorGifts } as FormState;
@@ -127,7 +129,8 @@ const C774: Case = {
   donor: "father", cur: { d: "2022-09-15", v: 15 * M },
   rows: [
     { d: "2012-02-15", g: 15 * M, tb: 0, tax: 0, minor: true },
-    { d: "2012-08-15", g: 100 * M, tb: 100 * M, tax: 10 * M, minor: true },
+    // 미성년 한도 1,500만 — 역산 공제 1,500만 < 성년 한도 3천만이라 과세가액 1.15억(2012-02-15 1,500만 + 1억)을 입력
+    { d: "2012-08-15", g: 100 * M, tb: 100 * M, tax: 10 * M, minor: true, tv: 115 * M },
     { d: "2015-02-15", g: 5 * M, tb: 100 * M, tax: 10 * M, minor: true },
     { d: "2021-06-15", g: 430 * M, tb: 500 * M, tax: 90 * M },
   ],
@@ -150,7 +153,8 @@ const C421: Case = {
 const C366: Case = {
   donor: "father", cur: { d: "2014-09-05", v: 110_000 * K },
   rows: [
-    { d: "2004-05-12", g: 96_000 * K, tb: 83_027_027, tax: 8_302_702, minor: true },
+    // 역산 공제 12,972,973 < 2004 성년 한도 3천만 — 그 회차 과세가액 96,000천(앞 회차 가산 없음)을 입력
+    { d: "2004-05-12", g: 96_000 * K, tb: 83_027_027, tax: 8_302_702, minor: true, tv: 96_000 * K },
     { d: "2011-03-16", g: 1_604_986 * K, tb: 1_688_013_027, tax: 515_205_210, minor: true },
   ],
 };
@@ -308,11 +312,16 @@ describe("[D2208-4] 탈락 행 일부만 입력", () => {
     expect(r.finalTax).toBe(990_782_280);
   });
 
-  it("774: 탈락 2건 중 2012-02-15만 빼면 그대로 400,000,000 · 결정세액 0", () => {
+  /**
+   * 2026-12-22 사용자 결정 「1번으로 구현해」 — 탈락 회차 역산 공제가 그 회차 한도보다 작으면 「그 회차 증여세 과세가액」으로 빠진
+   * 증여를 찾는다. 2012-02-15가 빠지면 2012-08-15 과세가액 1.15억 > 입력 가액 1억 → 그 행 입력 요구(빠진 증여가 직전 회차 합산기간
+   * 안·밖 어느 쪽인지는 행이 있어야 가린다). 수정 전(c88a307b5): 통과 · 400,000,000 · 결정세액 0.
+   */
+  it("774: 탈락 2건 중 2012-02-15만 빼면 과세가액 1.15억 > 입력 가액 1억 → ⑧·⑫가 빠진 증여 행 입력 요구 · 과세가액 공란이면 그 입력 요구", () => {
     const rows = C774.rows.filter((r) => r.d !== "2012-02-15");
-    const r = run(formOf(C774, rows));
-    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(400_000_000);
-    expect(r.finalTax).toBe(0);
+    expectBlocked(formOf(C774, rows), "그 과세가액에 포함된 더 이른 증여");
+    const blank = rows.map((r) => (r.d === "2012-08-15" ? { ...r, tv: undefined } : r));
+    expectBlocked(formOf(C774, blank), "「그 회차 증여세 과세가액」");
   });
 });
 

@@ -243,7 +243,7 @@ function dropoutPremiseBroken(
  * 그 회차 합산에서 이미 빠짐)과, 그 회차가 일반 증여 회차면 §71 전액 감면 농지(㉯ 0 — §71⑥ 합산 배제, `collectDroppedSubPriors`와 같은
  * 규칙)는 뺀다.
  */
-function droppedRoundAggregatedRows(
+export function droppedRoundAggregatedRows(
   priorGifts: readonly PriorGift[],
   dropped: PriorGift,
   giftDate: string,
@@ -262,10 +262,27 @@ function droppedRoundAggregatedRows(
 }
 
 /**
+ * 탈락 회차 과세가액 중 입력된 몫 — `droppedRoundAggregatedRows` 가액 합. 그 회차 증여일 행은 가액 그대로, 더 이른 행은 그 회차가
+ * 일반 증여 회차면 §71 과세부분 ㉯(`priorAggregatedValue` — §71⑥ 합산 배제), 농지 회차면 전액(법규재산-2314)으로 더한다.
+ */
+export function droppedRoundAggregatedSum(
+  priorGifts: readonly PriorGift[],
+  dropped: PriorGift,
+  giftDate: string,
+  currentDonor: GiftDonorRelation,
+): number {
+  const farmlandRound = isFarmlandRoundOn(priorGifts, dropped.giftDate, giftDate, currentDonor);
+  return droppedRoundAggregatedRows(priorGifts, dropped, giftDate, currentDonor).reduce(
+    (s, g) => s + (g.giftDate < dropped.giftDate && !farmlandRound ? priorAggregatedValue(g) : g.giftAmount),
+    0,
+  );
+}
+
+/**
  * 뺄셈(직전 ⑦ − 탈락 ⑦)이 맞는지 탈락 회차 합산 내용으로 본다.
  *   "nested" — 겹쳐 쌓이지 않는 합산: 탈락 회차 합산에 직전 회차 합산기간 밖 더 이른 행이 들어 있다(예: 법규과-2208 5차 — 2011 회차
  *     ⑦에 2003분, 2018 회차 합산기간 밖) → 뺄셈이 그 몫만큼 과대 → 재산세과-602 계산.
- *   "missing_rows" — 탈락 회차 ⑤가 그 회차 합산 행 가액(총액) 합보다 크다: ⑤에 든 더 이른 증여가 입력되지 않아 그 증여가 직전 회차
+ *   "missing_rows" — 탈락 회차 ⑤가 그 회차 합산 행 가액 합(`droppedRoundAggregatedSum`)보다 크다: ⑤에 든 더 이른 증여가 입력되지 않아 그 증여가 직전 회차
  *     합산기간 안(뺄셈 그대로)인지 밖(nested)인지 가릴 수 없다 → ⑧·⑫가 그 행 입력을 요구한다(추정 금지).
  *     한계(확인 필요): 빠진 증여가 탈락 회차 증여재산공제 이하이면 ⑤가 합보다 커지지 않아 감지하지 못한다.
  */
@@ -279,7 +296,7 @@ function droppedRoundChainKind(
   const rows = droppedRoundAggregatedRows(priorGifts, dropped, giftDate, currentDonor);
   const mostRecentDate = parseISO(mostRecentGiftDate);
   if (rows.some((g) => g.giftDate < dropped.giftDate && !isWithinSec47Window(g.giftDate, mostRecentDate))) return "nested";
-  return (dropped.giftTaxBase ?? 0) > rows.reduce((s, g) => s + g.giftAmount, 0) ? "missing_rows" : undefined;
+  return (dropped.giftTaxBase ?? 0) > droppedRoundAggregatedSum(priorGifts, dropped, giftDate, currentDonor) ? "missing_rows" : undefined;
 }
 
 /**
