@@ -20,6 +20,7 @@ import { ACQUISITION_URBAN_REDEV } from "./legal-codes";
 import { ACQUISITION_URBAN_REDEV_CONST as C } from "./legal-codes";
 import { exemptWithMinTax } from "./acquisition-urban-redev-common";
 import { won } from "./acquisition-urban-redev-common";
+import { ruralExemptBasisOf } from "./acquisition-urban-redev-common";
 import type { UrbanRedevCtx } from "./acquisition-urban-redev-common";
 import { round2 } from "./area-utils";
 import { applyRate, safeMultiplyThenDivide } from "./tax-utils";
@@ -59,6 +60,7 @@ export function assessLegacyUrbanRedev(ctx: UrbanRedevCtx): UrbanRedevDetail {
       return {
         ...base, isEligible: true, amount: ex.amount, reductionRate: ex.rate, minTaxApplied: ex.minTaxApplied, minTaxJudgedTax: ex.minTaxJudgedTax,
         formula: `종전 §74① 재개발 시행자 체비지·보류지 면제 — ${ex.formula}`, warnings, ineligibleReasons: [], legalBasis,
+        ruralExemptBasis: ruralExemptBasisOf(ctx, { legacy74_1: true, list8: false }), reductionSection: ACQUISITION_URBAN_REDEV.LEGACY_74_1,
       };
     }
     // 종전 §74③1·2·3호 — 대상 유형 해당 시 75% 경감
@@ -73,6 +75,7 @@ export function assessLegacyUrbanRedev(ctx: UrbanRedevCtx): UrbanRedevDetail {
     const amount = applyRate(acquisitionTax, C.RATE_75);
     return {
       ...base, isEligible: true, amount, reductionRate: C.RATE_75, minTaxApplied: false, warnings, ineligibleReasons: [], legalBasis,
+      ruralExemptBasis: ruralExemptBasisOf(ctx, { legacy74_1: false, list8: true }), reductionSection: ACQUISITION_URBAN_REDEV.LEGACY_74_3,
       formula: `종전 §74③ 시행자 취득 — 산출세액 ${won(acquisitionTax)}원 × 감면율 ${pct(C.RATE_75)} = 감면액 ${won(amount)}원`,
     };
   }
@@ -104,6 +107,7 @@ export function assessLegacyUrbanRedev(ctx: UrbanRedevCtx): UrbanRedevDetail {
     return {
       ...base, isEligible: true, amount: ex.amount, reductionRate: ex.rate, minTaxApplied: ex.minTaxApplied, minTaxJudgedTax: ex.minTaxJudgedTax,
       formula: `종전 §74③5호 ${method === "self_improve" ? "스스로 개량" : "사업 시행(전용 85㎡ 이하)"} 면제 — ${ex.formula}`, warnings, ineligibleReasons: [], legalBasis,
+      ruralExemptBasis: ruralExemptBasisOf(ctx, { legacy74_1: false, list8: true }), reductionSection: ACQUISITION_URBAN_REDEV.LEGACY_74_3,
     };
   }
 
@@ -119,6 +123,7 @@ export function assessLegacyUrbanRedev(ctx: UrbanRedevCtx): UrbanRedevDetail {
     return {
       ...base, isEligible: true, amount: ex.amount, reductionRate: ex.rate, minTaxApplied: ex.minTaxApplied, minTaxJudgedTax: ex.minTaxJudgedTax,
       formula: `종전 §74③4호 재개발 소유자 전용 85㎡ 이하 주택(청산금 상당 부동산 포함) 면제 — ${ex.formula}`, warnings, ineligibleReasons: [], legalBasis,
+      ruralExemptBasis: ruralExemptBasisOf(ctx, { legacy74_1: false, list8: true }), reductionSection: ACQUISITION_URBAN_REDEV.LEGACY_74_3,
     };
   }
 
@@ -189,12 +194,14 @@ function compositeOwner(ctx: UrbanRedevCtx, o: { relief: boolean; noticeDateOwne
     ...(relief > 0 ? [`과세분 세액 ${won(taxableTax)}원 × ${pct(reliefRate)} 경감 = ${won(relief)}원`] : []),
   ];
   const formula = `${formulaParts.join(" · ")} → 감면액 합계 ${won(amount)}원`;
+  // 감면분 농특세 근거 — 면제분은 종전 §74①(12호 목록), 과세분 종전 ⑤3호 경감이 실제로 있으면 8호 목록을 덧붙인다
+  const ruralExemptBasis = ruralExemptBasisOf(ctx, { legacy74_1: true, list8: relief > 0 });
 
   // 부가세 — 면제분·과세분 지방교육세·6호 과표를 나눠 각 감면율을 적용(감면율이 둘로 갈려 단일 감면율 경로를 쓸 수 없다)
   if (taxableTax === 0) {
     return {
       ...base, isEligible: true, amount, reductionRate: ex.rate, minTaxApplied: ex.minTaxApplied, minTaxJudgedTax: ex.minTaxJudgedTax,
-      exemptTax, taxablePart, taxablePartTax: 0, formula, warnings, ineligibleReasons: [], legalBasis,
+      exemptTax, taxablePart, taxablePartTax: 0, formula, warnings, ineligibleReasons: [], legalBasis, ruralExemptBasis, reductionSection: ACQUISITION_URBAN_REDEV.LEGACY_74_1,
     };
   }
   const eduTotal = args.additional.localEducationTax;
@@ -210,6 +217,6 @@ function compositeOwner(ctx: UrbanRedevCtx, o: { relief: boolean; noticeDateOwne
   return {
     ...base, isEligible: true, amount, minTaxApplied: ex.minTaxApplied, minTaxJudgedTax: ex.minTaxJudgedTax,
     exemptTax, taxablePart, taxablePartTax: taxableTax, localEducationTaxReduction, ruralSpecialTaxReduction,
-    formula, warnings, ineligibleReasons: [], legalBasis,
+    formula, warnings, ineligibleReasons: [], legalBasis, ruralExemptBasis, reductionSection: ACQUISITION_URBAN_REDEV.LEGACY_74_1,
   };
 }

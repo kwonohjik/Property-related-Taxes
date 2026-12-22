@@ -69,6 +69,10 @@ export interface UrbanRedevDetail {
   ruralSpecialTaxReduction?: number;
   /** §180 종전 단서 — 다른 감면과 함께 적용(순차) · 그 밖은 큰 1건 */
   stackWithOthers: boolean;
+  /** 감면분 농어촌특별세 비과세 근거 — 적용 조문(종전 §74① = 12호 목록 · 그 밖 = 8호 목록) × 취득일(`urbanRedevRuralBasis`). 성립한 경우만 */
+  ruralExemptBasis?: string[];
+  /** 적용한 감면 조문(계산 단계·2차 감면 카드 근거) — 종전 ① 면제 「§74①」 · 종전 ③ 「§74③」. 현행 경로는 비워 두고 사업별 §74④/⑤ */
+  reductionSection?: string;
   formula?: string;
   warnings: string[];
   ineligibleReasons: string[];

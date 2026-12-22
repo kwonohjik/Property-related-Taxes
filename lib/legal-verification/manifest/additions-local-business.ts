@@ -105,12 +105,24 @@ export const LOCAL_BUSINESS_ADDITIONS: VerificationRule[] = [
     // 같은 신설로 「법 제4조제8호」 목록(제73조제3항·제74조제4항ㆍ제5항·제92조)도 ③ → ④로 밀렸다 — 2011.1.1. 시행본(MST 109657)·
     // 2022.2.18. 시행본(MST 240651) 「③ 법 제4조제8호에서 "대통령령으로 정하는 것"이란 …」 실독(2026-12-22 · AF-16 보완).
     // ⑥5호(종전): ACQUISITION_VETERAN_CALAMITY.RURAL_EXEMPT_DECREE_4_6_5 · ACQUISITION_REPLACEMENT.RURAL_EXEMPT_REPLACEMENT_4_6_5 ·
-    // ACQUISITION_RENTAL.RURAL_EXEMPT_RENTAL_4_6_5 · ACQUISITION_AGRI.RURAL_EXEMPT_SEOMIN_33_4_6_5 /
+    // ACQUISITION_RENTAL.RURAL_EXEMPT_RENTAL_4_6_5 · ACQUISITION_AGRI.RURAL_EXEMPT_SEOMIN_33_4_6_5 ·
+    // ACQUISITION_URBAN_REDEV.RURAL_EXEMPT_URBAN_REDEV_LEGACY_74_1_4_6_5(종전 §74① — 2020.1.15.~ 「제74조제1항ㆍ제3항」) /
     // ③(종전): ACQUISITION_VETERAN_CALAMITY.RURAL_EXEMPT_DECREE_4_3 · ACQUISITION_URBAN_REDEV.RURAL_EXEMPT_URBAN_REDEV_4_3 ·
     // ACQUISITION_REPLACEMENT.RURAL_EXEMPT_REPURCHASE_4_3.
     id: "SURTAX_DECREE.RURAL_EXEMPT_LIST_LEGACY_6_5",
     citation: "농어촌특별세법 시행령 §4",
     keywords: ["법 제4조제7호 단서에서", "유가증권시장을 말한다"],
+    keywordMode: "ALL",
+  },
+  {
+    // 농특세령 §4⑦5호 — 종전 §74① 감면분 비과세 (ACQUISITION_URBAN_REDEV.RURAL_EXEMPT_URBAN_REDEV_LEGACY_74_1).
+    // 2023.1.1.~2024.2.28. 시행본 「… 제73조의2, 제74조제1항ㆍ제3항, 제76조제1항 …」 → 2024.2.29. 시행본(영 제34275호 · MST 260985)
+    // 「… 제73조제1항, 제73조의2, 제74조제3항, 제74조의2제1항 …」(「제74조제1항」 삭제) · 부칙 제2조②가 법률 제19232호 부칙 제11조제1항 면제만
+    // 종전 규정에 따르게 한다(KoreanLaw 실독 2026-12-22). 현행 본문 그대로인지 본다 — 「제74조제1항」이 다시 들어오거나 목록이 바뀌면
+    // 엔진 2024.2.29. 경계(ACQUISITION_URBAN_REDEV_CONST.RURAL_74_1_DELISTED_FROM)를 다시 확인한다.
+    id: "SURTAX_DECREE.RURAL_EXEMPT_URBAN_REDEV_LEGACY_74_1",
+    citation: "농어촌특별세법 시행령 §4",
+    keywords: ["제73조제1항, 제73조의2, 제74조제3항, 제74조의2제1항"],
     keywordMode: "ALL",
   },
 ];

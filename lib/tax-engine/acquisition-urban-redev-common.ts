@@ -4,10 +4,13 @@
  */
 import { ACQUISITION_RENTAL } from "./legal-codes";
 import { ACQUISITION_RENTAL_CONST as RC } from "./legal-codes";
+import { ACQUISITION_URBAN_REDEV_CONST as UC } from "./legal-codes";
 import { calcMinTax177_2 } from "./acquisition-min-tax-177-2";
 import type { AdditionalTaxResult } from "./acquisition-tax-rate";
 import type { UrbanRedevDetail, UrbanRedevReductionInput } from "./types/acquisition-urban-redev.types";
 import type { UrbanRedevRegime } from "./acquisition-urban-redev-era";
+import { urbanRedevRuralBasis } from "./acquisition-urban-redev-era";
+import { isNationalHousingScale } from "./acquisition-tax-rate";
 
 export const won = (n: number) => n.toLocaleString("ko-KR");
 
@@ -15,7 +18,7 @@ export const won = (n: number) => n.toLocaleString("ko-KR");
 export type UrbanRedevRecalc = (taxable: number) => { tax: number; additional: AdditionalTaxResult };
 
 export interface UrbanRedevArgs {
-  input: UrbanRedevReductionInput & { areaSqm?: number; minTaxSameOwnerPriorTax?: number; isLuxuryProperty?: boolean; luxuryType?: string };
+  input: UrbanRedevReductionInput & { areaSqm?: number; minTaxSameOwnerPriorTax?: number; isLuxuryProperty?: boolean; luxuryType?: string; isRuralRegion?: boolean };
   propertyType: string;
   acquisitionCause: string;
   /** §20 확정 취득일 */
@@ -50,6 +53,23 @@ export interface UrbanRedevCtx {
   /** 감면 전용 정상 결과 틀 — route·project·clause·stackWithOthers 고정 */
   base: Pick<UrbanRedevDetail, "route" | "project" | "clause" | "stackWithOthers">;
   fail: () => UrbanRedevDetail;
+}
+
+/**
+ * 감면분 농특세 비과세 근거 — 적용한 조문(`legacy74_1` 종전 §74① 면제분 · `list8` 현행 ④⑤·종전 ③·종전 ⑤3호 경감분) × 취득일.
+ * 법률 제19232호 부칙 §11①(관리처분 인가 2023.1.1. 전 재개발 소유자의 2023.1.1. 이후 취득 = 경로 ⓑ · V-10 겹침)이면 2024.2.29. 이후에도
+ * 영 제34275호 부칙 제2조②로 종전 규정. 경로 ⓒ(2020~2022 취득)는 그 부칙 밖이라 시점 대리 고지 대상이다. 고지는 warnings에 싣는다
+ */
+export function ruralExemptBasisOf(ctx: UrbanRedevCtx, parts: { legacy74_1: boolean; list8: boolean }): string[] {
+  const { args, regime } = ctx;
+  const r = urbanRedevRuralBasis(args.acquisitionDate, {
+    ...parts,
+    addendum11: (regime.route === "legacy_bc" && args.acquisitionDate.slice(0, 10) >= UC.MGMT_PLAN_FROM) || regime.overlapV10,
+    overlapV10: regime.overlapV10,
+    seominScale: isNationalHousingScale({ propertyType: args.propertyType, areaSqm: args.input.areaSqm, isRuralRegion: args.input.isRuralRegion }),
+  });
+  if (r.notice) ctx.warnings.push(r.notice);
+  return r.basis;
 }
 
 /** 취득 원인 — 신축(원시취득)·매매(분양·체비지 매수)만(계획서 Q-4) */

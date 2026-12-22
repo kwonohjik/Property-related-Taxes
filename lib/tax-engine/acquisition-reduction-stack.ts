@@ -137,6 +137,7 @@ export function applyStackedReduction(a: {
     eligibleAreaShare: best.eligibleAreaShare,
     fixedDeductionCap: best.fixedDeductionCap,
     excessSurtax: best.excessSurtax,
+    urbanRedevRuralBasis: best.urbanRedevRuralBasis,
     limited25: best.limited25,
     acquisitionDate: args.acquisitionDate,
     localEducationTax: remaining.localEducationTax,

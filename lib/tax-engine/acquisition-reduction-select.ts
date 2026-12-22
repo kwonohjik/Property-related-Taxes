@@ -74,6 +74,8 @@ export interface ReductionCandidate {
   replacementSurtax?: { localEducationTaxReduction: number; ruralSpecialTaxReduction: number; isRepurchase: boolean };
   /** 주거환경개선·재개발 종전 소유자 — 면제분·과세분별로 구한 교육세·6호 감면(감면율 없음) */
   urbanRedevSurtax?: { localEducationTaxReduction: number; ruralSpecialTaxReduction: number };
+  /** 주거환경개선·재개발 — 판정이 적용 조문·시기로 정한 감면분 농특세 비과세 근거 */
+  urbanRedevRuralBasis?: readonly string[];
   /** 국가유공자 대부금(§29①)·천재지변(§92) — 초과분으로 다시 계산한 교육세·6호 감면(감면율 없음) */
   excessSurtax?: { localEducationTaxReduction: number; ruralSpecialTaxReduction: number };
   /** 25% 경감형(§75의5·§33의3④·§75의6) — 6호 농특세를 같은 규칙(한도·조례)으로 2% 치환 세액에 다시 적용한다 */
@@ -385,13 +387,14 @@ function toUrbanRedevCandidate(d: UrbanRedevDetail): ReductionCandidate {
   return {
     amount: d.amount,
     type: "urban_redev",
-    legalBasis: isHI ? ACQUISITION_URBAN_REDEV.SECTION_74_4 : ACQUISITION_URBAN_REDEV.SECTION_74_5,
+    legalBasis: d.reductionSection ?? (isHI ? ACQUISITION_URBAN_REDEV.SECTION_74_4 : ACQUISITION_URBAN_REDEV.SECTION_74_5),
     label: "주거환경개선·재개발 감면",
     formula: d.formula,
     reductionRate: d.reductionRate,
     urbanRedevSurtax: d.reductionRate === undefined
       ? { localEducationTaxReduction: d.localEducationTaxReduction ?? 0, ruralSpecialTaxReduction: d.ruralSpecialTaxReduction ?? 0 }
       : undefined,
+    urbanRedevRuralBasis: d.ruralExemptBasis,
   };
 }
 
@@ -559,7 +562,7 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
     primary = {
       type: "urban_redev", candidate: cand, amount: urbanDetail.amount,
       surtaxArgs: {
-        reductionRate: cand.reductionRate, urbanRedevSurtax: cand.urbanRedevSurtax, areaSqm: resolveNationalHousingScaleArea(input).areaSqm, isRuralRegion: input.isRuralRegion,
+        reductionRate: cand.reductionRate, urbanRedevSurtax: cand.urbanRedevSurtax, urbanRedevRuralBasis: cand.urbanRedevRuralBasis, areaSqm: resolveNationalHousingScaleArea(input).areaSqm, isRuralRegion: input.isRuralRegion,
         ruralSpecialTax, ruralSpecialTaxBase: additional.ruralSpecialTaxBase,
       },
       remainingRuralBase: additional.ruralSpecialTaxBase === undefined ? undefined : safeMultiplyThenDivide(additional.ruralSpecialTaxBase, urbanPrimaryRemaining, acquisitionTax),
@@ -601,7 +604,7 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
     legalBasis.push(...agriLegalBasis(stacked.stacked?.reduction.type, others));
     if (replacementDetail && primary.type === "replacement") legalBasis.push(...replacementDetail.legalBasis);
     if (calamityDetail && primary.type === "calamity") legalBasis.push(...calamityDetail.legalBasis);
-    if (urbanDetail && primary.type === "urban_redev") legalBasis.push(...urbanDetail.legalBasis);
+    if (urbanDetail && (primary.type === "urban_redev" || stacked.stacked?.reduction.type === "urban_redev")) legalBasis.push(...urbanDetail.legalBasis);
     return {
       reductionAmount: stacked.reductionAmount,
       reductionType: primary.type,
@@ -652,6 +655,7 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
     fixedDeductionCap: bestReduction.fixedDeductionCap,
     replacementSurtax: bestReduction.replacementSurtax,
     urbanRedevSurtax: bestReduction.urbanRedevSurtax,
+    urbanRedevRuralBasis: bestReduction.urbanRedevRuralBasis,
     excessSurtax: bestReduction.excessSurtax,
     limited25: bestReduction.limited25,
     acquisitionDate: args.acquisitionDate,

@@ -16,6 +16,7 @@ import { assessLegacyUrbanRedev } from "./acquisition-urban-redev-legacy";
 import { URBAN_REDEV_CAUSES } from "./acquisition-urban-redev-common";
 import { exemptWithMinTax } from "./acquisition-urban-redev-common";
 import { won } from "./acquisition-urban-redev-common";
+import { ruralExemptBasisOf } from "./acquisition-urban-redev-common";
 import type { UrbanRedevArgs, UrbanRedevCtx } from "./acquisition-urban-redev-common";
 import { round2 } from "./area-utils";
 import { isLuxuryReductionExcluded } from "./acquisition-surcharge/luxury";
@@ -33,7 +34,10 @@ export function assessUrbanRedevReduction(args: UrbanRedevArgs): UrbanRedevDetai
   });
   const warnings: string[] = [];
   const reasons: string[] = [];
-  const legalBasis: string[] = [project === "housing_improvement" ? ACQUISITION_URBAN_REDEV.SECTION_74_4 : ACQUISITION_URBAN_REDEV.SECTION_74_5];
+  // 2020.1.1. 전 사업시행인가(ⓐ)는 종전 §74①·③만 — 현행 ④⑤ 라벨을 싣지 않는다(ⓑⓒ의 종전 ⑤3호는 같은 「§74⑤」라 그대로)
+  const legalBasis: string[] = regime.route === "legacy_a"
+    ? [ACQUISITION_URBAN_REDEV.LEGACY_74_3, ACQUISITION_URBAN_REDEV.LEGACY_74_1]
+    : [project === "housing_improvement" ? ACQUISITION_URBAN_REDEV.SECTION_74_4 : ACQUISITION_URBAN_REDEV.SECTION_74_5];
   const base = { route: regime.route, project, clause, stackWithOthers: regime.stackWithOthers };
   const fail = (): UrbanRedevDetail => ({ ...base, isEligible: false, amount: 0, minTaxApplied: false, warnings, ineligibleReasons: reasons, legalBasis });
   const ctx: UrbanRedevCtx = { args, regime, warnings, reasons, legalBasis, base, fail };
@@ -75,7 +79,11 @@ export function assessUrbanRedevReduction(args: UrbanRedevArgs): UrbanRedevDetai
     : "§180 본문에 따라 다른 감면과는 감면세액이 큰 것 하나만 적용합니다.");
   legalBasis.push(ACQUISITION_REPLACEMENT.DUPLICATE_EXCLUSION_180);
 
-  const detail = regime.route === "current" ? assessCurrentUrbanRedev(ctx) : assessLegacyUrbanRedev(ctx);
+  const assessed = regime.route === "current" ? assessCurrentUrbanRedev(ctx) : assessLegacyUrbanRedev(ctx);
+  // 현행 ④⑤ 감면분 농특세 근거 — 8호 목록(종전 경로는 판정이 조문별로 정한다)
+  const detail = assessed.isEligible && regime.route === "current"
+    ? { ...assessed, ruralExemptBasis: ruralExemptBasisOf(ctx, { legacy74_1: false, list8: true }) }
+    : assessed;
   if (detail.isEligible) {
     warnings.push(
       project === "housing_improvement"

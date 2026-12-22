@@ -4,7 +4,7 @@
  * - 지방교육세: 지방세법 §151①1호 다목1) — 지방세감면법령이 취득세 **감면율**을 정하면 지방교육세도 같은
  *   감면율로 감면. 정액 공제(현행 §36의3① 한도 초과분)는 다목 1)~3) 어디에도 해당하지 않아 감면하지 않는다.
  * - 감면분 농특세: 농어촌특별세법 §5①1호 — 감면세액 × 100분의 20. 비과세: 자경농지 §6①(§4 10호),
- *   서민주택(§4 9호 · 영 §4⑤ 국민주택 규모 이하).
+ *   서민주택(§4 9호 · 영 §4⑤ 국민주택 규모 이하). 주거환경개선·재개발은 판정이 정한 비과세 근거가 비면(2024.2.29. 이후 종전 §74① · Q-1) 과세.
  * - 농특세 부과분(§5①6호) 감면: 생애최초·출산·양육·전세사기(같은 정액 공제 — 결정 Q-2 (가)) — 2% 치환 산출세액에 §36의3① 규칙을 다시 적용한 금액이 6호 과세표준
  *   (계획: docs/00-pm/acquisition-rural-6ho-after-reduction.plan.md · 결정 Q-6 (가)). 자경농지는 6호가 이미 0(§4 10호).
  * - 인구감소지역 주택(§75의5)·지방 미분양 아파트(§33의3④)·빈집 정비(§75의6): 25% 경감형 — 지방교육세는 법정 감면율(조례 포함 시 합산율)로 감면(Q-3 (a)),
@@ -67,8 +67,13 @@ export function computeReductionSurtax(args: {
   fixedDeductionCap?: number;
   /** 토지수용 대체취득(§73) — 후보가 초과액 재계산으로 구한 교육세·6호 감면. 감면율이 없고 감면분 농특세는 비과세 */
   replacementSurtax?: { localEducationTaxReduction: number; ruralSpecialTaxReduction: number; isRepurchase: boolean };
-  /** 주거환경개선·재개발(§74) 종전 소유자 면제분·과세분 — 감면율이 둘로 갈려 판정이 면제분·과세분별로 구한 교육세·6호 감면. 감면분 농특세는 비과세 */
+  /** 주거환경개선·재개발(§74) 종전 소유자 면제분·과세분 — 감면율이 둘로 갈려 판정이 면제분·과세분별로 구한 교육세·6호 감면. 감면분 농특세는 `urbanRedevRuralBasis`대로 */
   urbanRedevSurtax?: { localEducationTaxReduction: number; ruralSpecialTaxReduction: number };
+  /**
+   * 주거환경개선·재개발 감면분 농특세 비과세 근거 — 판정이 적용 조문(종전 §74① 12호 목록 · 그 밖 8호 목록)과 취득일로 정한다(`urbanRedevRuralBasis`).
+   * 없으면(직접 호출) 8호 목록 · 빈 배열이면 비과세 근거 없음 → §5①1호 과세(2024.2.29. 이후 부칙 §11① 밖 종전 §74① · 국민주택 규모 초과·비주택 — Q-1)
+   */
+  urbanRedevRuralBasis?: readonly string[];
   /** 국가유공자 대부금(§29①)·천재지변(§92) — 후보가 초과분 재계산으로 구한 교육세·6호 감면(감면율 없음). 감면분 농특세는 비과세 */
   excessSurtax?: { localEducationTaxReduction: number; ruralSpecialTaxReduction: number };
   /** 25% 경감형 — 6호 과세표준에 같은 한도·조례 규칙을 다시 적용 */
@@ -121,11 +126,13 @@ export function computeReductionSurtax(args: {
     };
   }
 
-  // 주거환경개선·재개발 — 면제분·과세분이 갈리는 종전 소유자 경로(감면율 하나로 못 쓴다). 농특세령 §4④(2022.12.31. 이전 취득은 ③) 비과세
+  // 주거환경개선·재개발 — 면제분·과세분이 갈리는 종전 소유자 경로(감면율 하나로 못 쓴다). 감면분 농특세 — 근거는 판정(urbanRedevRuralBasis)이 정함(비면 과세)
   if (args.reductionType === "urban_redev" && args.urbanRedevSurtax) {
-    legalBasis.push(ruralDecreeListBasis(args.acquisitionDate, ACQUISITION_URBAN_REDEV.RURAL_EXEMPT_URBAN_REDEV, ACQUISITION_URBAN_REDEV.RURAL_EXEMPT_URBAN_REDEV_4_3));
+    const basis = urbanRedevRuralBasisOf(args);
+    legalBasis.push(...basis);
     return {
-      localEducationTaxReduction: args.urbanRedevSurtax.localEducationTaxReduction, ruralSpecialTaxOnReduction: 0,
+      localEducationTaxReduction: args.urbanRedevSurtax.localEducationTaxReduction,
+      ruralSpecialTaxOnReduction: basis.length === 0 ? ruralOnReductionTaxed(args, warnings, legalBasis) : 0,
       ruralSpecialTaxReduction: args.urbanRedevSurtax.ruralSpecialTaxReduction, warnings, legalBasis,
     };
   }
@@ -146,9 +153,10 @@ export function computeReductionSurtax(args: {
     // 농특세령 §4⑦5호 — §31①②(2011.1.1.(당시 ⑥5호)·2018.3.27.·2024.2.29. 시행본 등재 확인) · §31의3①②(영 제35360호 추가).
     // 영 제35360호 부칙 제2조③: 법률 제20632호(2025.1.1. 시행) 시행 이후 감면분부터 적용 → 공백 없음(계획서 V-3 해소)
     legalBasis.push(ruralDecreeListBasis(args.acquisitionDate, ACQUISITION_RENTAL.RURAL_EXEMPT_RENTAL, ACQUISITION_RENTAL.RURAL_EXEMPT_RENTAL_4_6_5));
-  } else if (args.reductionType === "urban_redev") {
-    // 농특세령 §4④(2022.12.31. 이전 취득은 ③) — 「제74조제4항ㆍ제5항」 감면분 비과세(법 §4 8호 위임)
-    legalBasis.push(ruralDecreeListBasis(args.acquisitionDate, ACQUISITION_URBAN_REDEV.RURAL_EXEMPT_URBAN_REDEV, ACQUISITION_URBAN_REDEV.RURAL_EXEMPT_URBAN_REDEV_4_3));
+  } else if (args.reductionType === "urban_redev" && urbanRedevRuralBasisOf(args).length > 0) {
+    // 감면분 농특세 비과세 — 근거는 판정(urbanRedevRuralBasis)이 정함: 종전 §74① 12호 목록(⑥5호/⑦5호)·§4 9호 · 현행 ④⑤·종전 ③ 8호 목록(③/④).
+    // 근거가 비면(Q-1) 아래 국민주택 규모 판정 → 과세로 내려간다(판정이 같은 isNationalHousingScale로 이미 규모 초과·비주택을 확인)
+    legalBasis.push(...urbanRedevRuralBasisOf(args));
   } else if (args.reductionType === "agri_facility" || args.reductionType === "return_farmer") {
     // 농특세령 §4①3호 — 「지방세특례제한법」 제6조제1항ㆍ제2항 및 제4항 감면분 비과세(법 §4 2호 위임)
     legalBasis.push(ACQUISITION_AGRI.RURAL_EXEMPT_AGRI);
@@ -170,13 +178,7 @@ export function computeReductionSurtax(args: {
   } else if (isNationalHousingScale(args)) {
     legalBasis.push(ACQUISITION.RURAL_EXEMPT_SEOMIN_REDUCTION);
   } else {
-    ruralSpecialTaxOnReduction = applyRate(args.reductionAmount, ACQUISITION_CONST.RURAL_ON_REDUCTION_RATE);
-    legalBasis.push(ACQUISITION.RURAL_ON_REDUCTION);
-    if (args.areaSqm === undefined) {
-      warnings.push(
-        `감면분 농어촌특별세 부과(확인 필요) — 전용면적 미입력. 국민주택 규모(85㎡, 수도권 외 읍·면 100㎡) 이하 주택이면 비과세입니다 (${ACQUISITION.RURAL_EXEMPT_SEOMIN_REDUCTION}).`,
-      );
-    }
+    ruralSpecialTaxOnReduction = ruralOnReductionTaxed(args, warnings, legalBasis);
   }
 
   // §5①6호 — 「지방세특례제한법」에 따라 산출한 취득세액: 2% 치환 세액 R에 §36의3①(면제·50%·한도 공제)을 다시 적용
@@ -223,4 +225,21 @@ export function computeReductionSurtax(args: {
   return {
     localEducationTaxReduction, reductionRate: args.reductionRate, eligibleEducationTax: share ? eligibleEducationTax : undefined, ruralSpecialTaxOnReduction, ruralSpecialTaxReduction, warnings, legalBasis,
   };
+}
+
+/** 감면분 농특세 과세 — 감면세액 × 100분의 20(농특세법 §5①1호 · 원 미만 절사). 면적 미입력이면 서민주택 비과세 가능성 고지 */
+function ruralOnReductionTaxed(args: { reductionAmount: number; areaSqm?: number }, warnings: string[], legalBasis: string[]): number {
+  legalBasis.push(ACQUISITION.RURAL_ON_REDUCTION);
+  if (args.areaSqm === undefined) {
+    warnings.push(
+      `감면분 농어촌특별세 부과(확인 필요) — 전용면적 미입력. 국민주택 규모(85㎡, 수도권 외 읍·면 100㎡) 이하 주택이면 비과세입니다 (${ACQUISITION.RURAL_EXEMPT_SEOMIN_REDUCTION}).`,
+    );
+  }
+  return applyRate(args.reductionAmount, ACQUISITION_CONST.RURAL_ON_REDUCTION_RATE);
+}
+
+/** 판정 결과가 없으면(직접 호출) 8호 목록 「제74조제4항ㆍ제5항」 — 농특세령 §4④(2022.12.31. 이전 취득은 ③) */
+function urbanRedevRuralBasisOf(args: { urbanRedevRuralBasis?: readonly string[]; acquisitionDate?: string }): readonly string[] {
+  return args.urbanRedevRuralBasis
+    ?? [ruralDecreeListBasis(args.acquisitionDate, ACQUISITION_URBAN_REDEV.RURAL_EXEMPT_URBAN_REDEV, ACQUISITION_URBAN_REDEV.RURAL_EXEMPT_URBAN_REDEV_4_3)];
 }
