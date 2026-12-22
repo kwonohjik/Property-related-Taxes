@@ -1,8 +1,8 @@
-# §164⑦ 3-시점 토글 자동 켜짐 — 사용자가 끈 값이 되살아남 · 공동주택 (계획서 v1.0)
+# §164⑦ 3-시점 토글 자동 켜짐 — 사용자가 끈 값이 되살아남 · 공동주택 (계획서 v1.1)
 
 - 작성: 2026-12-22 · 기준 master `6405fc874`
 - 계기: 2026-12-22 교재 강남 양코아파트 A동 풀이(취득 1983-06-15 · 단지 국세청 고시 1983년). 「취득 당시 공동주택가격 미공시 (§164⑥·⑦ 3-시점 계산)」 토글이 저절로 켜져서 직접 꺼야 계산이 진행됐다.
-- 상태: **Q-1·Q-2 사용자 결정 대기** · 코드 변경 없음
+- 상태: **Q-1 (a) · Q-2 (a) — 사용자 결정 2026-12-22 「둘다 추천안으로 진행해」** · 구현 §9
 
 ## 1. 현상 (throwaway probe 실측 — 2026-12-22)
 
@@ -109,9 +109,31 @@
 ## 7. 확인 필요
 
 - V-1: 2005-04-29 전 취득 공동주택 중 국세청 고시 단지의 비율 — 자료 없음(Q-2 판단 근거로만 쓰고, 단정하지 않는다).
-- V-2: AssetForm 키 전수 가드 유무 — Do 첫 단계에서 실측.
+- ~~V-2: AssetForm 키 전수 가드 유무~~ — 종결(§9: grep 0건 · tsc 0건).
 
 ## 8. 검증 기록
 
 - probe 원본(세션 한정): scratchpad `zz-probe-phd-auto.test.tsx` · `zz-probe-phd-auto.spec.ts` · 로그 `phd-auto.log` · `phd-auto-e2e.log`. 저장소에서는 삭제했다.
 - §164⑥·⑦ 원문: KoreanLaw MCP `get_law_text`(소득세법 시행령 제164조, 시행 2026-12-03 본).
+
+## 9. 구현 (2026-12-22 · Q-1 a · Q-2 a)
+
+| 파일 | 변경 |
+|---|---|
+| `lib/stores/calc-wizard-asset-acq-conversion.ts` · `calc-wizard-asset-factory.ts` | `phdAutoOnApplied?: boolean`(폼 전용 · 기본 false). 선택 필드로 둬 기존 자산 리터럴·옛 세션(키 없음 = falsy)이 그대로 통과한다. |
+| `components/calc/transfer/CompanionAcqPurchaseBlock.tsx` | effect 조건에 `!phdAutoOnApplied` · `!phdApartmentKnown`을 추가했다. 켤 때 `{ usePreHousingDisclosure: true, phdAutoOnApplied: true }`를 한 patch로 쓴다. 공동주택이면 토글 `description`에 안내를 붙인다. `phdApartmentKnown = !isMixedUseHouse && resolveHousingKind(asset) === "apartment"`. |
+| `lib/calc/phd-housing-term.ts` | `PHD_APARTMENT_TOGGLE_HINT`(안내 문구 단일 정의 — 화면·anchor·E2E가 같은 상수를 읽는다) |
+| `components/calc/transfer/asset-sections/housing-flag-reset.ts` | 자산 종류 전환 리셋이 래치도 함께 false로 돌린다 |
+
+- 14지점: ①②만 바뀌었다. ③ normalize는 추가하지 않았다(선택 필드 · falsy). ④⑤~⑭는 그대로다. V-2(키 전수 가드)는 `Record<keyof AssetForm` · `satisfies Record<keyof AssetForm` grep 0건이고, tsc도 0건이다.
+- 테스트
+  - anchor `__tests__/calc/phd-auto-on-user-off.anchor.test.tsx` 11건: §1.1 P2·P3·P4·P8·P9 반전, 긍정 짝 A1·A4·B5, 옛 세션 A3, 리셋 A6.
+  - E2E `e2e/phd-auto-on-user-off.spec.ts` AO-1·AO-2: §1.2 표 반전.
+- 뮤테이션(모두 실패 확인)
+
+  | 뮤테이션 | anchor | E2E |
+  |---|---|---|
+  | 래치 조건 제거 | 2건 실패 | AO-1 실패 |
+  | 공동주택 조건 제거 | 3건 실패 | AO-2 실패 |
+  | 래치 쓰기 제거 | 2건 실패 | — |
+  | 리셋 래치 해제 제거 | 1건 실패 | — |

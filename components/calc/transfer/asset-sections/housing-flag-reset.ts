@@ -88,9 +88,10 @@ export function housingFlagResetPatchForAssetKind(
    * ⚠️ `building`은 **분리취득이면 토글이 남는다** — 여기서는 종류만 알므로 `building`으로
    *    바꿀 때는 건드리지 않는다. 잔재를 실제로 무해하게 만드는 정본 게이트는 ⑧·④에 있다
    *    (`phdToggleReachable`) — 이 리셋은 stale sessionStorage·이력 복원분을 못 잡는다.
+   * 자동 켜짐 1회 래치(`phdAutoOnApplied`)도 함께 푼다 — 주택으로 돌아오면 2005.4.29. 전 취득은 다시 한 번 자동으로 켜진다.
    */
   const phdReset: Partial<AssetForm> =
-    nextKind === "building" ? {} : { usePreHousingDisclosure: false };
+    nextKind === "building" ? {} : { usePreHousingDisclosure: false, phdAutoOnApplied: false };
 
   /**
    * 신축·증축 축(§114조의2) — `SelfBuiltSection`은 housing·building **둘 다**에서 열리므로
