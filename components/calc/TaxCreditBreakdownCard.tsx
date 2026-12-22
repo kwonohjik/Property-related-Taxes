@@ -55,6 +55,7 @@ function buildSection28Formula(
     deceasedMarginalDenominator,
     valueRatio,
     timeBarredLatestRoundDate,
+    roundNetTaxes,
   } = detail;
 
   return (
@@ -70,6 +71,23 @@ function buildSection28Formula(
         <div className="text-muted-foreground" data-testid="gift-credit-time-barred-note">
           ※ 가장 최근 합산 회차({timeBarredLatestRoundDate})는 증여세 부과제척기간 만료로 부과되지 아니해 그 세액을 공제하지 않고,
           그 앞의 만료되지 않은 회차 산출세액을 종전 증여재산 산출세액으로 씁니다({GIFT.PRIOR_TAX_CREDIT_PROVISO}). 합산은 그대로 합니다.
+        </div>
+      )}
+      {roundNetTaxes && (
+        <div className="text-muted-foreground" data-testid="gift-credit-round-net-taxes">
+          <div>종전 증여재산 산출세액 = 합산 회차마다 (그 회차 산출세액 − 그 회차 납부세액공제)의 합계</div>
+          {roundNetTaxes.map((r) => (
+            <div key={r.giftDate} className="flex flex-wrap items-baseline gap-x-1">
+              {r.giftDate}: <Amt val={r.computedTax} /> − <Amt val={r.priorTaxCredit} />
+            </div>
+          ))}
+          <div className="flex flex-wrap items-baseline gap-x-1">
+            = <Amt val={priorComputedTax} />
+          </div>
+          <div>
+            ※ 이번 합산기간이 지난 앞 회차가 가장 최근 회차의 합산기간 밖 더 이른 증여까지 합산해, 가장 최근 회차 산출세액에서
+            그 앞 회차 산출세액을 빼지 않고 회차별로 계산합니다(재산세과-602).
+          </div>
         </div>
       )}
       {deceasedExclusion &&

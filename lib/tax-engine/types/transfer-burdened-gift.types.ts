@@ -190,6 +190,8 @@ export interface BurdenedGiftInfo {
     donorDeceasedDate?: string;
     /** 그 회차 증여세 부과제척기간 만료로 부과되지 아니함 — `PriorGift.giftTaxTimeBarred`와 같은 뜻(상증법 §58① 단서 — 공제 제외·합산 유지). */
     giftTaxTimeBarred?: boolean;
+    /** 그 회차 납부세액공제 — `PriorGift.roundPriorTaxCredit`와 같은 뜻(겹쳐 쌓이지 않는 합산 ⑭ = Σ(⑦ − 이 값), 재산세과-602). */
+    roundPriorTaxCredit?: number;
   }>;
 
   // === 자산별 기준시가 — 보충적평가·취득가액 안분 (소령 §159 ① 1호) ===

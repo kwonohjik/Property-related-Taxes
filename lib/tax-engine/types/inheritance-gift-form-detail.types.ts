@@ -107,6 +107,11 @@ export interface PriorGiftCreditDetail {
    * 해당 없으면 undefined(gift-prior-aggregation.ts `timeBarredCreditComputedTax`).
    */
   timeBarredLatestRoundDate?: string;
+  /**
+   * 겹쳐 쌓이지 않는 합산(R-6 nested) — ⑭ = Σ(합산 회차 ⑦ − 그 회차 납부세액공제)(재산세과-602)의 회차별 내역(증여일 오름차순).
+   * 해당 없으면 undefined(gift-prior-aggregation.ts `nestedChainRoundNetTaxes`).
+   */
+  roundNetTaxes?: { giftDate: string; computedTax: number; priorTaxCredit: number }[];
 }
 
 // ============================================================

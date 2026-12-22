@@ -210,6 +210,8 @@ export function buildGiftBurdenedTransferBody(
           ...(p.donorDeceasedDate ? {donorDeceasedDate: p.donorDeceasedDate } : {}),
           // 부과제척기간 만료 회차 — 주 건(`calcGiftTax`)과 같은 §58① 단서. ⑧이 막는 조합(`giftPriorTimeBarredIssue`)은 증여 API ⑫가 먼저 막는다
           ...(p.giftTaxTimeBarred === true ? { giftTaxTimeBarred: true } : {}),
+          // 그 회차 납부세액공제 — 겹쳐 쌓이지 않는 합산이면 주 건과 같이 ⑭ = Σ(⑦ − 이 값)(재산세과-602). 0은 「공제 없음」이라 보존
+          ...(p.roundPriorTaxCredit !== undefined ? { roundPriorTaxCredit: p.roundPriorTaxCredit } : {}),
         }))
     : undefined;
 

@@ -1,5 +1,5 @@
 /**
- * 증여세 §58 가산재산 산출세액 ⑭·⑤_prior 보정 — 사망 안분 / R-6 drop-out / §58① 단서(만료).
+ * 증여세 §58 가산재산 산출세액 ⑭·⑤_prior 보정 — 사망 안분 / R-6 drop-out(겹쳐 쌓이지 않는 합산 = 재산세과-602) / §58① 단서(만료).
  * `gift-prior-aggregation.ts`에서 분리(파일 크기 정책, 2026-12-22) — 그쪽이 같은 이름으로 다시 내보낸다.
  */
 import { safeMultiplyThenDivide } from "./tax-utils";
@@ -17,6 +17,8 @@ import type { PriorAggregationResult } from "./gift-prior-aggregation";
  *      §58②·§55①4호·§54 문언 근거, 해석례 없음·확인 필요 안내). §54가 0이면 종전 산식과 같다.
  *      감정평가수수료(금번 재산 공제)는 종전대로 안분 base에 남아 있다(범위 밖 — 확인 필요).
  *   ② R-6 drop-out(대법원 97누13146 · 재산세과-421 — 원문 대조 2026-12-22): ⑭ = 직전회차 ⑦ − 금번 cutoff 탈락분 ⑦ (뺄셈 marginal).
+ *      탈락 회차 ⑦에 직전 회차가 합산하지 않은 더 이른 증여가 들어 있으면(겹쳐 쌓이지 않는 합산) ⑭ = Σ(합산 회차 ⑦ − 그 회차
+ *      납부세액공제)(재산세과-602) — `aggregatePriorGiftsForGift`가 marginalPriorComputedTax에 넣는다.
  *      뺄셈의 전제(탈락분 ⑦이 직전회차 ⑦ 안에 그대로 있음)가 깨지면 `dropoutNeedsDirectInput` → ⑧·⑫ 차단.
  *      ⑤_prior = min(과세표준, max(0, 직전 회차 ⑤ − max(0, 탈락 행 가액 합 − 직전 회차 공제))) (`dropoutPriorAddedTaxBase`).
  *   ①②는 배타 — 사망 prior는 §47② matched에서 이미 제외돼 cutoff와 중복 평가 불요(C3).
@@ -81,5 +83,29 @@ export function resolveMarginalPriorAggregation(
       ? priorAggregation.deceasedMarginalComputedTax
       : priorAggregation.marginalPriorComputedTax,
     priorAddedTaxBase,
+  };
+}
+
+/**
+ * 결과 priorGiftCreditDetail의 보정 echo — 메인(gift-tax.ts)·2-스트림 일반 스트림(gift-tax-two-stream.ts) 공용.
+ *   사망 안분(서일46014-11750) 분자·분모 · §58① 단서 만료 회차 · 겹쳐 쌓이지 않는 합산 회차별 내역(재산세과-602 —
+ *   만료 대체가 ⑭를 바꿨으면 싣지 않는다).
+ */
+export function priorGiftCreditEcho(priorAggregation: PriorAggregationResult): {
+  deceasedExclusion?: true;
+  deceasedMarginalNumerator?: number;
+  deceasedMarginalDenominator?: number;
+  timeBarredLatestRoundDate?: string;
+  roundNetTaxes?: { giftDate: string; computedTax: number; priorTaxCredit: number }[];
+} {
+  const deceased = priorAggregation.priorRoundHadDeceasedExclusion;
+  return {
+    deceasedExclusion: deceased || undefined,
+    deceasedMarginalNumerator: deceased ? priorAggregation.deceasedSurvivingPriorAmount : undefined,
+    deceasedMarginalDenominator: deceased ? priorAggregation.deceasedAggregationDenominator : undefined,
+    timeBarredLatestRoundDate: priorAggregation.timeBarredLatestRoundDate,
+    ...(priorAggregation.nestedChainRoundNetTaxes && priorAggregation.timeBarredCreditComputedTax === undefined
+      ? { roundNetTaxes: priorAggregation.nestedChainRoundNetTaxes }
+      : {}),
   };
 }
