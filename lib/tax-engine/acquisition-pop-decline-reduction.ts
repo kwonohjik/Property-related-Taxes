@@ -13,6 +13,7 @@ import { isCapitalAreaByRegionCode } from "@/lib/geo/rural-house-location";
 import { classifyPopulationDeclineArea, populationDeclineLocationExcluded, toSigunguCode } from "./data/population-decline-areas";
 import { taxFilteredPopulationDeclineDesignation } from "./data/population-decline-areas";
 import { round2 } from "./area-utils";
+import { isVillaLuxurySurchargeApplicable } from "./acquisition-surcharge/luxury";
 import { calcLimited25 } from "./acquisition-limited-25";
 import { applyRate } from "./tax-utils";
 import { resolvePopDeclineRegime, resolveUnsoldAptRange } from "./acquisition-regional-housing-era";
@@ -25,7 +26,7 @@ const won = (n: number) => n.toLocaleString("ko-KR");
 export const pct = (rate: number) => Number((rate * 100).toFixed(2));
 
 export interface RegionalAssessArgs {
-  input: RegionalHousingReductionInput & Pick<AcquisitionTaxInput, "acquiredBy" | "areaSqm" | "acquisitionCause" | "isRegulatedArea" | "acquisitionOwnershipShare" | "isLuxuryProperty">;
+  input: RegionalHousingReductionInput & Pick<AcquisitionTaxInput, "acquiredBy" | "areaSqm" | "acquisitionCause" | "isRegulatedArea" | "acquisitionOwnershipShare" | "isLuxuryProperty" | "luxuryType">;
   propertyType: string;
   /** 부담부증여 재정의 뒤 원인 */
   acquisitionCause: string;
@@ -48,9 +49,13 @@ export function readOrdinanceRate(rate: number | undefined, clause: string, reas
   return rate;
 }
 
-/** 지방세특례제한법 §177 — 사치성 재산(고급주택·고급오락장 등)은 감면대상에서 제외(지역 4감면 본문에 「제177조에도 불구하고」 없음 · AF-03) */
-export function pushLuxuryExclusion(input: RegionalAssessArgs["input"], reasons: string[], legalBasis: string[]): void {
+/**
+ * 지방세특례제한법 §177 — 사치성 재산(고급주택·고급오락장 등)은 감면대상에서 제외(지역 4감면 본문에 「제177조에도 불구하고」 없음 · AF-03).
+ * §177 1호(별장)는 「삭제<2023.3.14>」(지방세법 법률 제19230호 부칙 제16조①) — 2023.3.14. 이후 취득한 별장은 제외하지 않는다(취득일 기준 · AF-03 보완).
+ */
+export function pushLuxuryExclusion(input: RegionalAssessArgs["input"], acquisitionDate: string, reasons: string[], legalBasis: string[]): void {
   if (!input.isLuxuryProperty) return;
+  if (input.luxuryType === "villa" && !isVillaLuxurySurchargeApplicable(acquisitionDate)) return;
   reasons.push(`고급주택·골프장·고급오락장·고급선박 등 사치성 재산은 ${ACQUISITION.REDUCTION_EXCLUDED_PROPERTY}에 따라 감면 대상에서 제외됩니다.`);
   legalBasis.push(ACQUISITION.REDUCTION_EXCLUDED_PROPERTY);
 }
@@ -82,7 +87,7 @@ export function assessPopDeclineReduction(args: RegionalAssessArgs): RegionalHou
   }
   if (input.acquiredBy !== "individual") reasons.push(`${clause}는 무주택자 또는 1가구 1주택을 소유한 개인에게 적용합니다.`);
   if (args.propertyType !== "housing") reasons.push(`${clause}는 「지방세법」 §11①8호 주택이 대상입니다 — 물건 유형 「주택」으로 계산해야 합니다.`);
-  pushLuxuryExclusion(input, reasons, legalBasis);
+  pushLuxuryExclusion(input, acq, reasons, legalBasis);
 
   // 취득 원인(D-10 · Q-8) — 유상거래(부담부증여 제외) · 2026.1.1.부터 신축 추가
   const cause = args.acquisitionCause;
@@ -196,7 +201,7 @@ export function assessUnsoldAptReduction(args: RegionalAssessArgs): RegionalHous
   }
   if (input.acquiredBy !== "individual") reasons.push(`${L.SECTION_33_3_4} 2호는 법인·단체가 취득하는 경우를 제외합니다.`);
   if (args.propertyType !== "housing") reasons.push(`${L.SECTION_33_3_4}는 아파트가 대상입니다 — 물건 유형 「주택」으로 계산해야 합니다.`);
-  pushLuxuryExclusion(input, reasons, legalBasis);
+  pushLuxuryExclusion(input, acq, reasons, legalBasis);
   if (input.acquisitionCause === "burdened_gift" || args.acquisitionCause === "burdened_gift") {
     reasons.push(`${L.SECTION_33_3_4} 2호는 유상거래에서 부담부증여를 제외합니다.`);
   } else if (args.acquisitionCause !== "purchase") {

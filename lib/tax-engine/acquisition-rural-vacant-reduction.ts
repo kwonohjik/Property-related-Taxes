@@ -63,7 +63,7 @@ export function assessRuralHousingReduction(args: RegionalAssessArgs): RegionalH
   }
   if (input.acquiredBy !== "individual") reasons.push(`${L.SECTION_16_1}는 주택개량 대상자로 선정된 사람(개인)에게 적용합니다.`);
   if (args.propertyType !== "housing") reasons.push(`${L.SECTION_16_1}는 주거용 건축물이 대상입니다 — 물건 유형 「주택」으로 계산해야 합니다.`);
-  pushLuxuryExclusion(input, reasons, legalBasis);
+  pushLuxuryExclusion(input, acq, reasons, legalBasis);
   const cause = args.acquisitionCause;
   if (!["new_construction", "extension", "reconstruction"].includes(cause)) {
     reasons.push(`${L.SECTION_16_1}는 주택개량 사업계획에 따라 신축·증축·개축하여 취득하는 경우가 대상입니다 — 현재 취득 원인은 대상이 아닙니다.`);
@@ -140,7 +140,7 @@ export function assessVacantHouseReduction(args: RegionalAssessArgs): RegionalHo
   if (args.propertyType !== "housing" && args.propertyType !== "building") {
     reasons.push(`${L.SECTION_75_6_1}는 주택 또는 건축물이 대상입니다.`);
   }
-  pushLuxuryExclusion(input, reasons, legalBasis);
+  pushLuxuryExclusion(input, acq, reasons, legalBasis);
   if (args.acquisitionCause !== "new_construction") {
     reasons.push(`${L.SECTION_75_6_1}는 빈집을 철거 후 신축하여 취득하는 경우가 대상입니다 — 현재 취득 원인은 신축이 아닙니다.`);
   }

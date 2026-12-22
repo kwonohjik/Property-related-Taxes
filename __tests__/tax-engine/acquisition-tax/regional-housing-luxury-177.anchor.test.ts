@@ -42,3 +42,37 @@ describe("AF-03 §177 — 사치성 재산은 지역 4감면 대상에서 제외
     }
   });
 });
+
+/**
+ * AF-03 보완 — 지방세특례제한법 §177 1호(별장)는 「삭제<2023.3.14>」(지방세법 법률 제19230호 부칙 제16조①, 시행 2023.3.14.)
+ * — 2023.3.14. 이후 취득분 별장은 §177 제외 대상이 아니다(중과도 기본세율 — VILLA_ABOLISHED_MESSAGE).
+ */
+describe("AF-03 보완 §177 1호 삭제 — 2023.3.14. 이후 별장은 지역 4감면에서 빠지지 않는다", () => {
+  const VILLA = { isLuxuryProperty: true, luxuryType: "villa" as const };
+  it("인구감소지역(고성군) 3억 별장 2026-06-01 → 감면 750,000 성립 · 납부 2,475,000", () => {
+    const r = house(300_000_000, "2026-06-01", pop(VILLA));
+    expect(r.popDeclineDetail?.isEligible).toBe(true);
+    expect(r.popDeclineDetail?.ineligibleReasons.join(" ")).not.toContain("지방세특례제한법 §177");
+    expect(r.reductionAmount).toBe(750_000);
+    expect(r.totalTaxAfterReduction ?? r.totalTax).toBe(2_475_000);
+  });
+  it("별장 결과 = 사치성 아님 결과(인구감소·미분양·§16·빈집)", () => {
+    const pairs: Array<[() => ReturnType<typeof house>, () => ReturnType<typeof house>]> = [
+      [() => house(400_000_000, "2026-06-01", unsold(VILLA)), () => house(400_000_000, "2026-06-01", unsold())],
+      [() => built(100_000_000, "2026-04-01", { areaSqm: 140, ...VILLA, ...rural() }), () => built(100_000_000, "2026-04-01", { areaSqm: 140, ...rural() })],
+      [() => built(300_000_000, "2027-06-01", { areaSqm: 140, ...VILLA, ...vacant() }), () => built(300_000_000, "2027-06-01", { areaSqm: 140, ...vacant() })],
+    ];
+    for (const [v, plain] of pairs) {
+      const a = v();
+      const b = plain();
+      expect(a.reductionAmount ?? 0).toBeGreaterThan(0);
+      expect(a.reductionAmount).toBe(b.reductionAmount);
+      expect(a.totalTaxAfterReduction ?? a.totalTax).toBe(b.totalTaxAfterReduction ?? b.totalTax);
+    }
+  });
+  it("§16 2019~2023.3.13. 취득 별장은 §177 1호 삭제 전이라 여전히 제외", () => {
+    const r = built(100_000_000, "2022-06-01", { areaSqm: 140, ...VILLA, ...rural() });
+    expect(r.ruralHousingDetail?.isEligible).toBe(false);
+    expect(r.ruralHousingDetail?.ineligibleReasons.join(" ")).toContain("지방세특례제한법 §177");
+  });
+});
