@@ -13,8 +13,10 @@ import { factoryRelocFlags } from "@/lib/calc/acquisition-business-reduction-fie
 import { knowledgeCenterFlags } from "@/lib/calc/acquisition-business-reduction-fields";
 import { startupFlags } from "@/lib/calc/acquisition-business-reduction-fields";
 import { trialRunDaysOf } from "@/lib/calc/acquisition-business-reduction-fields";
+import { factoryRelocKnownTaxBase } from "@/lib/calc/acquisition-business-reduction-fields";
 import { isListedSigunguCode } from "@/lib/calc/acquisition-local-reduction-fields";
 import { parseAmount } from "@/lib/calc/number-parse";
+import { businessReductionShape } from "@/lib/validators/acquisition-input-business";
 import { isRealIsoDate } from "@/lib/tax-engine/utc-date";
 
 const OFF = "해당하지 않으면 이 감면을 끄세요.";
@@ -91,13 +93,63 @@ function validateFactoryReloc(form: FormState): string | null {
     if (!form.factoryRelocNewLandTotal.trim()) return `${head} — 이전 후 공장용 토지 가액 합계(이번 취득 포함)를 입력하세요.`;
     if (!form.factoryRelocNewBuildingTotal.trim()) return `${head} — 이전 후 공장용 건축물 가액 합계(이번 취득 포함)를 입력하세요.`;
     if ([form.factoryRelocOldTotal, form.factoryRelocNewLandTotal, form.factoryRelocNewBuildingTotal].some(negative)) return `${head} — 공장용 부동산 가액 합계는 0 이상으로 입력하세요.`;
+    // AF-08 — 이전 후 합계에는 이번 취득이 들어 있다. 사실상 취득가격 기준이면 이번 취득 과세표준(1단계로 알 때) 이상, 시가표준액 기준이면 0원이 아니어야 한다
+    const side = f.isLand ? "토지" : "건축물";
+    const thisTotal = parseAmount(f.isLand ? form.factoryRelocNewLandTotal : form.factoryRelocNewBuildingTotal);
+    const base = factoryRelocKnownTaxBase(form);
+    if (thisTotal === 0 || (form.factoryRelocValueBasis === "actual_price" && base !== undefined && thisTotal < base)) {
+      return `${head} — 이전 후 공장용 ${side} 가액 합계(${thisTotal.toLocaleString("ko-KR")}원)에 이번 취득 ${side}${base !== undefined ? `(과세표준 ${base.toLocaleString("ko-KR")}원)` : ""}이 들어 있지 않습니다 — 이번 취득 가액을 포함해 입력하세요 (시행규칙 §8③④).`;
+    }
   }
   if (!form.minTaxSameOwnerPriorTax.trim()) return `${head} — 1년 이내 동일 소유자·연접 부동산에서 산출한 취득세 합계를 입력하세요 (없으면 0, 지방세특례제한법 §177의2①).`;
   if (negative(form.minTaxSameOwnerPriorTax)) return `${head} — 1년 이내 동일 소유자·연접 부동산에서 산출한 취득세 합계는 0 이상으로 입력하세요.`;
   return null;
 }
 
+/** ⑫ Zod 스키마의 enum 칸이 받는 값인가 — 목록의 단일 소스는 ⑫ */
+const inEnum = (key: "knowledgeCenterPurpose" | "startupKind" | "startupIndustry" | "factoryRelocValueBasis", v: string): boolean =>
+  businessReductionShape[key].safeParse(v).success;
+/** 채워진 날짜 칸이 YYYY-MM-DD 달력 날짜가 아닌가(빈칸은 위 필수 검사 몫) */
+const badDate = (v: string): boolean => v.trim() !== "" && !isRealIsoDate(v.trim());
+
+/**
+ * AF-26 저장본 이상값 — 복원(③)은 저장 문자열을 보존하므로 목록 밖 enum·형식 밖 날짜가 ④로 실려 ⑫ 400이 난다. ⑧이 먼저 막는다.
+ * 칸이 보이고 ④가 싣는 경로만 본다(숨은 칸은 싣지 않으므로 막지 않는다 — 3중 패턴).
+ */
+function validateSavedValues(form: FormState): string | null {
+  const enumMsg = (head: string, label: string, v: string) => `${head} — ${label} 저장값(${v})이 선택 목록에 없습니다 — 다시 선택하세요.`;
+  const dateMsg = (head: string, label: string, v: string) => `${head} — ${label} 저장값(${v})이 올바른 날짜(YYYY-MM-DD)가 아닙니다 — 다시 입력하세요.`;
+  const kc = knowledgeCenterFlags(form);
+  if (kc.on) {
+    const head = "지식산업센터 감면(지방세특례제한법 §58의2)";
+    if (kc.path === "founder" && form.knowledgeCenterPurpose && !inEnum("knowledgeCenterPurpose", form.knowledgeCenterPurpose)) return enumMsg(head, "용도", form.knowledgeCenterPurpose);
+    if (kc.approvalDate && badDate(form.knowledgeCenterApprovalDate)) return dateMsg(head, "설립승인일", form.knowledgeCenterApprovalDate);
+  }
+  const su = startupFlags(form);
+  if (su.on) {
+    const head = "창업중소기업 감면(지방세특례제한법 §58의3)";
+    if (form.startupKind && !inEnum("startupKind", form.startupKind)) return enumMsg(head, "창업 구분", form.startupKind);
+    if (form.startupIndustry && !inEnum("startupIndustry", form.startupIndustry)) return enumMsg(head, "창업 업종", form.startupIndustry);
+    if (badDate(form.startupDate)) return dateMsg(head, "창업일", form.startupDate);
+    if (su.venture && badDate(form.ventureConfirmDate)) return dateMsg(head, "벤처기업 확인일", form.ventureConfirmDate);
+  }
+  const fr = factoryRelocFlags(form);
+  if (fr.on) {
+    const head = "공장 지방 이전 감면(지방세특례제한법 §80)";
+    if (fr.exceeds && form.factoryRelocValueBasis && !inEnum("factoryRelocValueBasis", form.factoryRelocValueBasis)) return enumMsg(head, "가액 기준", form.factoryRelocValueBasis);
+    const dates: [string, string, boolean][] = [
+      ["대도시 공장 조업 시작일", form.factoryRelocOldOperationStartDate, true],
+      ["대도시 공장 조업 중단일", form.factoryRelocOldOperationStopDate, true],
+      ["이전지 사업 시작일", form.factoryRelocNewBusinessStartDate, true],
+      ["대도시 공장 철거·폐쇄일", form.factoryRelocOldClosedDate, true],
+      ["공장용 건축물 착공일", form.factoryRelocConstructionStartDate, fr.constructionDate],
+    ];
+    for (const [label, v, shown] of dates) if (shown && badDate(v)) return dateMsg(head, label, v);
+  }
+  return null;
+}
+
 /** 3개 감면 카드의 필수 입력 — 첫 미입력 메시지(없으면 null) */
 export function validateBusinessReductions(form: FormState): string | null {
-  return validateKnowledgeCenter(form) ?? validateStartup(form) ?? validateFactoryReloc(form);
+  return validateSavedValues(form) ?? validateKnowledgeCenter(form) ?? validateStartup(form) ?? validateFactoryReloc(form);
 }

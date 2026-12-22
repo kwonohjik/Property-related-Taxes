@@ -1,6 +1,7 @@
 /**
  * 공장 지방 이전(§80) 화면 입력 — 후속 리뷰 anchor (docs/review/acquisition-reduction-followup-2026-12/report.md)
- * AF-02 동시 취득 칸 · AF-06 건축물 정당한 사유 · Q-2 법인·특수 단계 「과밀억제권역 소재」 모순 · AF-07 조업일·철거일 선후 — 술어 · ④ · ⑧ · ⑫ · 엔진
+ * AF-02 동시 취득 칸 · AF-06 건축물 정당한 사유 · Q-2 법인·특수 단계 「과밀억제권역 소재」 모순 · AF-07 조업일·철거일 선후 ·
+ * AF-08 이전 후 합계 ↔ 이번 취득 과세표준 · AF-26 저장본 이상값(목록 밖 enum·형식 밖 날짜) — 술어 · ④ · ⑧ · ⑫ · 엔진
  */
 import { describe, it, expect } from "vitest";
 import { INITIAL_FORM, validateStep, type FormState } from "@/components/calc/acquisition/shared";
@@ -22,6 +23,26 @@ const fr = (p: Partial<FormState> = {}): FormState => ({
   factoryRelocNewBusinessStartDate: "2027-01-10", factoryRelocOldClosedDate: "2027-03-31",
   factoryRelocLandWithBuilding: "no", factoryRelocConstructionStartDate: "2027-02-01",
   factoryRelocExceeds: "no", minTaxSameOwnerPriorTax: "0",
+  ...p,
+} as FormState);
+const frExcess = (p: Partial<FormState> = {}) => fr({
+  factoryRelocExceeds: "yes", factoryRelocValueBasis: "actual_price",
+  factoryRelocOldTotal: "1,800,000,000", factoryRelocNewLandTotal: "1,200,000,000", factoryRelocNewBuildingTotal: "800,000,000", ...p,
+});
+const kc = (p: Partial<FormState> = {}): FormState => ({
+  ...INITIAL_FORM,
+  propertyType: "building", acquisitionCause: "new_construction", acquiredBy: "corporation",
+  constructionCost: "1000000000", usageApprovalDate: "2026-12-15",
+  isKnowledgeCenterReduction: true, knowledgeCenterPurpose: "direct_use", knowledgeCenterBusinessFacility: true, knowledgeCenterRegionCode: "51150",
+  ...p,
+} as FormState);
+const su = (p: Partial<FormState> = {}): FormState => ({
+  ...INITIAL_FORM,
+  propertyType: "building", acquisitionCause: "new_construction", acquiredBy: "corporation",
+  constructionCost: "1000000000", usageApprovalDate: "2026-12-15",
+  isStartupReduction: true, startupKind: "startup_sme", startupDate: "2022-03-01", startupYouth: "yes", startupOutsideCongestion: "yes",
+  startupIndustry: "manufacturing", startupIndustryExcluded: "no", startupNotExcludedCase: true, startupSameBusiness: true, startupSme: true,
+  startupDirectUseWhole: true,
   ...p,
 } as FormState);
 const parse = (f: FormState) => {
@@ -127,5 +148,53 @@ describe("AF-07 — 조업 시작·중단일이 대도시 공장 철거·폐쇄�
   });
   it("엔진(화면 body) — 불성립", () => {
     expect(engineOf(fr({ factoryRelocOldOperationStartDate: "2026-11-01", factoryRelocOldOperationStopDate: "2027-03-31" })).factoryRelocDetail?.isEligible).toBe(false);
+  });
+});
+
+describe("AF-08 — 초과액 「예」인데 이전 후 이번 쪽 합계가 이번 취득 과세표준과 모순이면 ⑧ 차단", () => {
+  it("사실상 취득가격 — 토지 12억 취득인데 이전 후 토지 합계 0 · 10억 → 차단 · 12억 이상은 통과", () => {
+    expect(validateStep(5, frExcess({ factoryRelocNewLandTotal: "0", factoryRelocNewBuildingTotal: "2,000,000,000" }))).toMatch(/이번 취득/);
+    expect(validateStep(5, frExcess({ factoryRelocNewLandTotal: "1,000,000,000" }))).toMatch(/이번 취득/);
+    expect(validateStep(5, frExcess())).toBeNull();
+    // 건축물 취득이면 건축물 합계와 대조
+    expect(validateStep(5, frExcess({ propertyType: "building", reportedPrice: "800000000", factoryRelocNewBuildingTotal: "500,000,000" }))).toMatch(/이번 취득/);
+  });
+  it("시가표준액 — 합계는 시가표준액이라 과세표준과 직접 비교하지 않고 0원만 막는다 · 과세표준을 모르면 0원만 막는다", () => {
+    expect(validateStep(5, frExcess({ factoryRelocValueBasis: "standard_value", factoryRelocNewLandTotal: "1,000,000,000" }))).toBeNull();
+    expect(validateStep(5, frExcess({ factoryRelocValueBasis: "standard_value", factoryRelocNewLandTotal: "0" }))).toMatch(/이번 취득/);
+    expect(validateStep(5, frExcess({ isRelatedParty: true, factoryRelocNewLandTotal: "1,000,000,000" }))).toBeNull();
+  });
+  it("초과액 「아니오」면 막지 않는다(네 칸은 숨고 싣지 않는다)", () => {
+    expect(validateStep(5, fr({ factoryRelocNewLandTotal: "0" }))).toBeNull();
+  });
+});
+
+describe("AF-26 저장본 이상값 — 목록 밖 enum·형식 밖 날짜는 ⑧이 막는다(⑫ 400 선차단) · 숨은 칸은 막지 않는다", () => {
+  const cases: [string, FormState][] = [
+    ["지식산업센터 용도", kc({ knowledgeCenterPurpose: "foo" as never })],
+    ["지식산업센터 설립승인일", kc({ knowledgeCenterRegionCode: "41111", knowledgeCenterApprovalDate: "2026/03/01" })],
+    ["창업 구분", su({ startupKind: "foo" as never })],
+    ["창업 업종", su({ startupIndustry: "foo" as never })],
+    ["창업일", su({ startupDate: "20220301" })],
+    ["벤처 확인일", su({ startupKind: "startup_venture", startupVentureQualified: true, ventureConfirmDate: "abc" })],
+    ["가액 기준", frExcess({ factoryRelocValueBasis: "foo" as never })],
+    ["조업 시작일", fr({ factoryRelocOldOperationStartDate: "2015.03.01" })],
+    ["조업 중단일", fr({ factoryRelocOldOperationStopDate: "2026-12-1" })],
+    ["사업 시작일", fr({ factoryRelocNewBusinessStartDate: "2027/01/10" })],
+    ["철거·폐쇄일", fr({ factoryRelocOldClosedDate: "2027-3-31" })],
+    ["착공일", fr({ factoryRelocConstructionStartDate: "2027.02.01" })],
+  ];
+  it.each(cases)("%s — ⑧ 차단 (그대로 보내면 ⑫ 400)", (_label, f) => {
+    expect(acquisitionTaxInputSchema.safeParse(buildAcquisitionTaxBody(f)).success).toBe(false);
+    expect(validateStep(5, f)).toMatch(/다시/);
+  });
+  it("숨은 칸의 이상값은 막지 않고 싣지도 않는다", () => {
+    for (const f of [
+      su({ ventureConfirmDate: "abc" }), fr({ factoryRelocValueBasis: "foo" as never }), fr({ factoryRelocLandWithBuilding: "yes", factoryRelocConstructionStartDate: "2027.02.01" }),
+      kc({ knowledgeCenterApprovalDate: "2026/03/01" }),
+    ]) {
+      expect(validateStep(5, f)).toBeNull();
+      expect(acquisitionTaxInputSchema.safeParse(buildAcquisitionTaxBody(f)).success).toBe(true);
+    }
   });
 });
