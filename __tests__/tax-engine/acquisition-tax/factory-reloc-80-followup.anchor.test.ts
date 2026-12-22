@@ -65,6 +65,11 @@ describe("Q-2 — 지방세법 §13①② 중과(취득 부동산이 과밀억�
     expect(bought("land", 1_200_000_000, { ...fr(), isMetropolitanCongestion: true }).factoryRelocDetail?.isEligible).toBe(false);
     expect(bought("land", 1_200_000_000, fr()).factoryRelocDetail?.isEligible).toBe(true);
   });
+  it("불성립 사유가 가리키는 단계 이름은 ⑧·카드 안내와 같은 「법인·특수」(그 칸이 있는 STEPS[4]) — 「1단계」(취득 정보)가 아니다", () => {
+    const why = bought("land", 1_000_000_000, { ...fr(), isMetropolitanCongestion: true }).factoryRelocDetail?.ineligibleReasons.join(" ") ?? "";
+    expect(why).toContain("「법인·특수」 단계의 「과밀억제권역 소재」·「공장 신설·증설 (§13①)」");
+    expect(why).not.toContain("1단계");
+  });
 });
 
 describe("AF-10 규칙 §8②2호 조업 기간 — 초일 산입 여부로 해석이 갈리는 날에만 확인 필요 고지", () => {

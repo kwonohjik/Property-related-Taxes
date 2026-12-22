@@ -55,7 +55,7 @@ export function assessFactoryRelocReduction(args: FactoryRelocAssessArgs): Busin
   // 후속 리뷰 Q-2 — §80 부동산은 과밀억제권역 밖(이전지)에 있다. 지방세법 §13①②(과밀억제권역·대도시 안 취득) 중과나
   // 「과밀억제권역 소재」 입력과 함께 성립할 수 없다 — 중과분을 뺀 세액에 85%를 거는 D-4.4 경로는 §80에서 닿지 않는다
   if (args.isCorpSurcharged13 || input.isMetropolitanCongestion === true) {
-    reasons.push(`취득 부동산이 과밀억제권역 안이라고 입력했습니다(「과밀억제권역 소재」 또는 지방세법 §13①② 중과) — ${L.SECTION_80_1}는 과밀억제권역 외의 지역으로 이전한 후 취득하는 부동산만 대상입니다. 1단계 소재지 또는 이 감면의 이전지 답을 확인하세요.`);
+    reasons.push(`취득 부동산이 과밀억제권역 안이라고 입력했습니다(「과밀억제권역 소재」 또는 지방세법 §13①② 중과) — ${L.SECTION_80_1}는 과밀억제권역 외의 지역으로 이전한 후 취득하는 부동산만 대상입니다. 「법인·특수」 단계의 「과밀억제권역 소재」·「공장 신설·증설 (§13①)」 또는 이 감면의 이전지 답을 확인하세요.`);
   }
   if (input.factoryRelocMovedAfter2022 === undefined) reasons.push("(입력 필요) 2022.1.1. 이후 이전했는지 입력되지 않았습니다.");
   else if (!input.factoryRelocMovedAfter2022) reasons.push("2022.1.1. 전에 이전한 경우는 종전 규정을 따르므로 범위 밖입니다(법률 제18656호 부칙 제15조③ · 확인 필요).");
