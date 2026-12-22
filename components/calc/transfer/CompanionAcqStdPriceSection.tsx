@@ -21,6 +21,9 @@ import { effectiveSelfOwns } from "@/lib/calc/self-owns-scope";
 import { ownerSplitHousingNeedsBuildingStd } from "@/lib/calc/transfer-tax-split-acq-mode";
 import { usesTransferAreaForAcqStdPrice } from "@/lib/calc/transfer-tax-api-helpers";
 import { AcqBuildingStdField } from "./AcqBuildingStdField";
+import { TransferBuildingStdFields } from "./TransferStdPriceCards";
+import { buildingStdTwoPartsApplies } from "@/lib/calc/building-std-two-parts";
+import { BuildingStdTwoPartsTotal } from "./BuildingStdTwoPartsTotal";
 import { AcqAppraisalFields } from "./AcqAppraisalFields";
 import { acqAppraisalApportionApplies } from "@/lib/calc/transfer-acq-appraisal";
 import { type BlockProps, toPropertyKind } from "./CompanionAcqPurchaseBlock.types";
@@ -80,6 +83,11 @@ export function CompanionAcqStdPriceSection({
    * (S3-1). ⑧ 필수·④ 전송·⑫ 요구·엔진이 같은 술어를 쓴다 — 칸이 열린 상태에서만 요구된다(막다른 길 없음).
    */
   const showAcqBuildingStd = !!props.asset && !!props.onAssetChange && ownerSplitHousingNeedsBuildingStd(props.asset);
+  /**
+   * 건물(토지 제외) · 매매 · 양쪽 소유 · 같은 날 취득 — 총액 = 토지분(가목) + 건물분(나목). 두 칸으로 받고 총액은 읽기 전용이다
+   * (총액은 자산 패치 적용 시 `withBuildingStdTotals`가 쓴다 · ⑧ `buildingStdTwoPartsError`와 같은 술어). 계획서 building-std-total-land-only Q-1 a.
+   */
+  const twoParts = !!props.asset && !!props.onAssetChange && buildingStdTwoPartsApplies(props.asset);
   /** 분기 — 부모가 AmountSection에 «취득시 기준시가 칸은 이쪽이 맡는다»를 알릴 때 쓰는 것과 **같은 함수**(`acq-std-price-branch.ts`). */
   /** 감정가액·매매사례가액 — 이 칸이 개산공제 기준액(영 §163⑥)이기도 하다. 두 칸이 하나로 합쳐질 때 그쪽 hint를 잃지 않는다. */
   const lumpSumBase = !props.useEstimatedAcquisition && (!!props.isAppraisalAcquisition || !!props.isSalesCaseAcquisition);
@@ -178,33 +186,58 @@ export function CompanionAcqStdPriceSection({
               * **양도자산의** 것이고, 일부양도에서는 양도한 부분이 그 자산이다(조심 2018부0572).
               * 술어를 `usesTransferAreaForAcqStdPrice`로 **④와 공유**해 두 층이 갈리지 않게 했다.
               */}
-            <StandardPriceInput
-              data-field="standardPriceAtAcq"
-              propertyKind={propertyKind}
-              totalPrice={props.standardPriceAtAcq}
-              onTotalPriceChange={props.onStandardPriceAtAcqChange}
-              pricePerSqm={acqPricePerSqm}
-              onPricePerSqmChange={handleAcqPricePerSqmChange}
-              area={acqStdUsesTransferArea ? props.transferArea : props.acquisitionArea}
-              onAreaChange={acqStdUsesTransferArea ? props.onTransferAreaChange : props.onAcquisitionAreaChange}
-              fieldArea={acqStdUsesTransferArea ? "transferArea" : "acquisitionArea"}
-              areaLabel={acqStdUsesTransferArea ? "양도분 면적 (㎡)" : props.acqAreaLabel}
-              jibun={props.jibun}
-              dong={props.dong}
-              ho={props.ho}
-              referenceDate={props.estimateReferenceDate || props.acquisitionDate}
-              hint={
-                props.useEstimatedAcquisition
-                  ? "환산 분자 — 안분 후 양도가액에 (취득시/양도시) 비율 적용"
-                  : (lumpSumBase ? `${LUMP_SUM_DEDUCTION_BASE_HINT} ` : "") + (propertyKind === "house_individual"
-                    ? (showAcqBuildingStd
-                        ? "개별주택가격(부수토지 포함)을 아래 토지·건물 기준시가 비율로 토지분·건물분에 나눕니다 (§166⑥). 토지 기준시가 = ㎡당 공시지가 × 면적"
-                        : "토지·건물 안분 비율 산정 기준 (§166⑥)") + ` ${PRE_DISCLOSURE_STD_PRICE_HINT}`
-                    : "토지·건물 안분 비율 산정 기준 (§166⑥). 토지분 = ㎡당 공시지가 × 면적, 건물분 = 총액 − 토지분")
-              }
-              enableLookup={!(isLand && acqDatePre1990)}
-              pricePerSqmDisabled={isLand && acqDatePre1990}
-            />
+            {twoParts ? (
+              <>
+                <LandPriceLookupField
+                  label="취득시 토지 공시지가"
+                  data-field="standardPricePerSqmAtAcq"
+                  pricePerSqm={acqPricePerSqm}
+                  onPricePerSqmChange={handleAcqPricePerSqmChange}
+                  area={parseDecimal(acqStdUsesTransferArea ? props.transferArea : props.acquisitionArea) || undefined}
+                  onAreaChange={acqStdUsesTransferArea ? props.onTransferAreaChange : props.onAcquisitionAreaChange}
+                  referenceDate={props.estimateReferenceDate || props.acquisitionDate}
+                  jibun={props.jibun}
+                  hint="토지분(소득세법 §99①1호 가목) = 취득일 직전 고시 ㎡당 개별공시지가 × 토지 면적(① 기본정보)"
+                  landStdPriceTestId="bundled-land-std-acq"
+                  pricePerSqmTestId="bundled-land-std-acq-persqm"
+                />
+                <AcqBuildingStdField asset={props.asset!} onChange={props.onAssetChange!} transferDate={props.transferDate} variant="bundled" />
+                <BuildingStdTwoPartsTotal
+                  label="취득시 기준시가"
+                  total={props.standardPriceAtAcq}
+                  buildingPart={props.asset!.buildingStandardPriceAtAcq}
+                  testId="bundled-std-total-acq"
+                />
+              </>
+            ) : (
+              <StandardPriceInput
+                data-field="standardPriceAtAcq"
+                propertyKind={propertyKind}
+                totalPrice={props.standardPriceAtAcq}
+                onTotalPriceChange={props.onStandardPriceAtAcqChange}
+                pricePerSqm={acqPricePerSqm}
+                onPricePerSqmChange={handleAcqPricePerSqmChange}
+                area={acqStdUsesTransferArea ? props.transferArea : props.acquisitionArea}
+                onAreaChange={acqStdUsesTransferArea ? props.onTransferAreaChange : props.onAcquisitionAreaChange}
+                fieldArea={acqStdUsesTransferArea ? "transferArea" : "acquisitionArea"}
+                areaLabel={acqStdUsesTransferArea ? "양도분 면적 (㎡)" : props.acqAreaLabel}
+                jibun={props.jibun}
+                dong={props.dong}
+                ho={props.ho}
+                referenceDate={props.estimateReferenceDate || props.acquisitionDate}
+                hint={
+                  props.useEstimatedAcquisition
+                    ? "환산 분자 — 안분 후 양도가액에 (취득시/양도시) 비율 적용"
+                    : (lumpSumBase ? `${LUMP_SUM_DEDUCTION_BASE_HINT} ` : "") + (propertyKind === "house_individual"
+                      ? (showAcqBuildingStd
+                          ? "개별주택가격(부수토지 포함)을 아래 토지·건물 기준시가 비율로 토지분·건물분에 나눕니다 (§166⑥). 토지 기준시가 = ㎡당 공시지가 × 면적"
+                          : "토지·건물 안분 비율 산정 기준 (§166⑥)") + ` ${PRE_DISCLOSURE_STD_PRICE_HINT}`
+                      : "토지·건물 안분 비율 산정 기준 (§166⑥). 토지분 = ㎡당 공시지가 × 면적, 건물분 = 총액 − 토지분")
+                }
+                enableLookup={!(isLand && acqDatePre1990)}
+                pricePerSqmDisabled={isLand && acqDatePre1990}
+              />
+            )}
             {/* 주택 취득시 기준시가 칸 곁 «환산 …가격 계산해 채우기»(개별·공동주택). hint(`PRE_DISCLOSURE_STD_PRICE_HINT`)가 붙는 칸과 같은 조건이다.
                 보이는 조건은 컴포넌트 내부 게이트(`phdFillAssistVisible`).
                 감정가액·매매사례가액 + 토지·건물 분리(같은 취득일)에서는 «취득시 기준시가» 칸이 이 블록 한 곳에만 그려진다
@@ -265,22 +298,47 @@ export function CompanionAcqStdPriceSection({
             <label className="text-sm font-medium">
               양도시 기준시가 (원) <span className="text-destructive">*</span>
             </label>
-            <StandardPriceInput
-              data-field="standardPriceAtTransfer"
-              propertyKind={propertyKind}
-              totalPrice={props.standardPriceAtTransfer}
-              onTotalPriceChange={props.onStandardPriceAtTransferChange}
-              pricePerSqm={transferPricePerSqm}
-              onPricePerSqmChange={onTransferPricePerSqmChange}
-              area={props.transferArea}
-              onAreaChange={props.onTransferAreaChange}
-              areaLabel={props.transferAreaLabel}
-              jibun={props.jibun}
-              dong={props.dong}
-              ho={props.ho}
-              referenceDate={props.transferDate}
-              hint="환산 분모 — 취득시/양도시 기준시가 비율의 분모"
-            />
+            {twoParts ? (
+              <>
+                <LandPriceLookupField
+                  label="양도시 토지 공시지가"
+                  data-field="standardPricePerSqmAtTransfer"
+                  pricePerSqm={transferPricePerSqm}
+                  onPricePerSqmChange={onTransferPricePerSqmChange}
+                  area={parseDecimal(props.transferArea) || undefined}
+                  onAreaChange={props.onTransferAreaChange}
+                  referenceDate={props.transferDate}
+                  jibun={props.jibun}
+                  hint="토지분(소득세법 §99①1호 가목) = 양도일 직전 고시 ㎡당 개별공시지가 × 토지 면적 (소득령 §164③)"
+                  landStdPriceTestId="bundled-land-std-transfer"
+                  pricePerSqmTestId="bundled-land-std-transfer-persqm"
+                />
+                <TransferBuildingStdFields asset={props.asset!} onChange={props.onAssetChange!} transferDate={props.transferDate} placement="part" />
+                <BuildingStdTwoPartsTotal
+                  label="양도시 기준시가"
+                  total={props.standardPriceAtTransfer}
+                  buildingPart={props.asset!.buildingStandardPriceAtTransfer}
+                  testId="bundled-std-total-transfer"
+                />
+              </>
+            ) : (
+              <StandardPriceInput
+                data-field="standardPriceAtTransfer"
+                propertyKind={propertyKind}
+                totalPrice={props.standardPriceAtTransfer}
+                onTotalPriceChange={props.onStandardPriceAtTransferChange}
+                pricePerSqm={transferPricePerSqm}
+                onPricePerSqmChange={onTransferPricePerSqmChange}
+                area={props.transferArea}
+                onAreaChange={props.onTransferAreaChange}
+                areaLabel={props.transferAreaLabel}
+                jibun={props.jibun}
+                dong={props.dong}
+                ho={props.ho}
+                referenceDate={props.transferDate}
+                hint="환산 분모 — 취득시/양도시 기준시가 비율의 분모"
+              />
+            )}
           </div>
           )}
         </>

@@ -109,7 +109,8 @@ const GOLDEN: Record<string, [number, number, number]> = {
   "housing/app": [1, 1, 0], // ★ same 은 2 → 1
   "housing/sales": [1, 1, 0], // ★ same 은 2 → 1
   "building/actual": [0, 1, 0],
-  "building/est": [1, 1, 0],
+  // off(같은 날 · 매매 · 양쪽 소유)는 총액 칸 대신 토지분 + 건물분 두 칸이다 — building-std-total-land-only Q-1 a(아래 G1c).
+  "building/est": [0, 1, 0],
   "building/app": [1, 1, 0], // ★ same 은 2 → 1
   "building/sales": [1, 1, 0], // ★ same 은 2 → 1
   "land/actual": [0, 0, 0],
@@ -128,6 +129,15 @@ describe("G1 격자 골든 — 종류 × 방식 × 분리", () => {
       });
     });
   }
+});
+
+describe("G1c 건물 환산 · 분리 off — 총액 칸 대신 토지분 + 건물분(합계는 읽기 전용)", () => {
+  it("토지 공시지가 칸 1 · 취득시 건물 기준시가 칸 1 · 합계 1", () => {
+    mount("building", "est", "off");
+    expect(count("standardPricePerSqmAtAcq")).toBe(1);
+    expect(count("buildingStandardPriceAtAcq")).toBe(1);
+    expect(screen.queryAllByTestId("bundled-std-total-acq")).toHaveLength(1);
+  });
 });
 
 describe("G1b 칸이 0개가 되지 않는다 — 분리 입력 블록의 칸이 닫힌 상태(양 파트 실거래가)", () => {

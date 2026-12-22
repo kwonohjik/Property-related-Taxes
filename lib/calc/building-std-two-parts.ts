@@ -1,0 +1,92 @@
+/**
+ * 「건물(토지 제외)」 자산 — 취득시·양도시 기준시가 총액 = 토지분(가목) + 건물분(나목). 단일 소스.
+ *
+ * 토지·건물을 모두 본인이 소유하고 같은 날 매수한 「건물(토지 제외)」 자산은 부수토지를 함께 양도한다
+ * (`AssetAreaSection` 축 A 주석 · U-12). 그 기준시가는 「소득세법」 §99①1호 **가목**(개별공시지가 × 토지 면적)과
+ * **나목**(국세청장 산정 건물 기준시가 — 딸린 토지 문구 없음)의 합이다. 종전 화면은 토지용 「단가 × 면적」 위젯을
+ * 빌려 써서 총액에 가목만 채웠다(실측: 같은 입력에서 결정세액 158,886,666 vs 128,270,588).
+ * 계획서: docs/00-pm/building-std-total-land-only.plan.md (Q-1 a · Q-2 a).
+ *
+ * 총액 필드(`standardPriceAtAcq`·`standardPriceAtTransfer`)는 판독처가 100곳이 넘어 그대로 정본으로 둔다.
+ * 대신 **자산 패치를 적용하는 곳**(`CompanionAssetsSection.updateAsset`)에서 부분 값이 바뀔 때마다 총액을 다시 쓴다 —
+ * ① 기본정보에서 면적을 고쳐도 총액이 어긋나지 않는다. useEffect 미러링이 아니라 같은 사용자 이벤트 안의 파생 기록이다.
+ *
+ * 노출(⑤ `CompanionAcqStdPriceSection`)·필수(⑧ `transfer-tax-validate-acquisition`)·기록(이 파일)이 같은 술어를 쓴다.
+ */
+import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
+import { parseAmount } from "@/lib/calc/number-parse";
+import { effectiveSelfOwns } from "./self-owns-scope";
+import { calcLandStdPriceAtAcq } from "./transfer-tax-split-acq-mode";
+import { usesTransferAreaForAcqStdPrice } from "./transfer-tax-api-helpers";
+import { fieldError } from "./transfer-tax-validate-field";
+
+type Scope = Pick<
+  AssetForm,
+  "assetKind" | "acquisitionCause" | "transferType" | "isMixedUseHouse" | "selfOwns" | "hasSeperateLandAcquisitionDate"
+>;
+
+/** 토지분 + 건물분 두 칸으로 받는 경로인가 — 건물(토지 제외) · 매매 · 양쪽 본인 소유 · 같은 날 취득 · 부담부증여 아님. */
+export function buildingStdTwoPartsApplies(asset: Scope): boolean {
+  return (
+    asset.assetKind === "building" &&
+    asset.acquisitionCause === "purchase" &&
+    asset.transferType !== "burdened_gift" &&
+    (effectiveSelfOwns(asset) ?? "both") === "both" &&
+    !asset.hasSeperateLandAcquisitionDate
+  );
+}
+
+const num = (v: string | undefined) => parseFloat((v ?? "").replace(/,/g, "")) || 0;
+
+/** 취득시 토지분(가목) = ㎡당 공시지가 × 면적. 면적은 ④·⑤와 같은 술어로 고른다(일부양도 = 양도분). */
+export function buildingAcqLandStd(asset: AssetForm): number | null {
+  const area = usesTransferAreaForAcqStdPrice(asset.areaScenario) ? asset.transferArea : asset.acquisitionArea;
+  return calcLandStdPriceAtAcq(num(asset.standardPricePerSqmAtAcq), num(area));
+}
+
+/** 양도시 토지분(가목) = 양도시 ㎡당 공시지가 × 양도 당시 면적. */
+export function buildingTransferLandStd(asset: AssetForm): number | null {
+  return calcLandStdPriceAtAcq(num(asset.standardPricePerSqmAtTransfer), num(asset.transferArea));
+}
+
+/** 두 부분이 다 있을 때만 합계 — 하나라도 없으면 빈 값(⑧이 빠진 칸을 지목한다 · 「총액 − 토지분」 추정 금지). */
+function sumOrEmpty(land: number | null, building: string | undefined): string {
+  const b = parseAmount(building ?? "");
+  return land != null && b > 0 ? String(land + b) : "";
+}
+
+const ACQ_KEYS: (keyof AssetForm)[] = ["standardPricePerSqmAtAcq", "acquisitionArea", "transferArea", "areaScenario", "buildingStandardPriceAtAcq"];
+const TRANSFER_KEYS: (keyof AssetForm)[] = ["standardPricePerSqmAtTransfer", "transferArea", "buildingStandardPriceAtTransfer"];
+
+/**
+ * 자산 패치에 총액을 덧붙인다. 경로 밖이거나 부분 값이 바뀌지 않았으면 패치를 그대로 돌려준다.
+ * - 자산 종류·소유·취득원인만 바뀌어 경로에 들어올 때는 총액을 쓰지 않는다 — 종류를 되돌리면 그 값이 복원돼야 한다.
+ * - 건물분이 비어 있는 옛 총액(토지분만 들어 있을 수 있다)은 ⑧이 막는다(Q-2 a). 부분 값을 하나라도 고치면 그때 다시 쓴다.
+ */
+export function withBuildingStdTotals(prev: AssetForm, patch: Partial<AssetForm>): Partial<AssetForm> {
+  const next = { ...prev, ...patch } as AssetForm;
+  if (!buildingStdTwoPartsApplies(next)) return patch;
+  const touched = (keys: (keyof AssetForm)[]) => keys.some((k) => k in patch);
+  const out: Partial<AssetForm> = { ...patch };
+  if (touched(ACQ_KEYS)) out.standardPriceAtAcq = sumOrEmpty(buildingAcqLandStd(next), next.buildingStandardPriceAtAcq);
+  if (touched(TRANSFER_KEYS)) out.standardPriceAtTransfer = sumOrEmpty(buildingTransferLandStd(next), next.buildingStandardPriceAtTransfer);
+  return out;
+}
+
+/**
+ * ⑧ — 환산 경로에서 두 부분이 다 있는지. 빠진 칸을 지목한다(이동 앵커 = 그 칸의 `data-field`).
+ * 호출부(`transfer-tax-validate-acquisition` 「4) 환산취득가 — 기준시가」)가 환산 · 1990 전 토지 아님 · §164⑦ 아님을 이미 거른다.
+ */
+export function buildingStdTwoPartsError(asset: AssetForm, label: string): string | null {
+  if (!buildingStdTwoPartsApplies(asset)) return null;
+  const rule = "취득·양도시 기준시가 = 토지분(㎡당 개별공시지가 × 토지 면적 — 소득세법 §99①1호 가목) + 건물분(국세청 건물 기준시가 — 같은 호 나목)";
+  if (buildingAcqLandStd(asset) == null)
+    return fieldError("standardPricePerSqmAtAcq", `${label}: 취득시 토지 공시지가(원/㎡)와 토지 면적(① 기본정보)을 입력하세요. ${rule}.`);
+  if (!(parseAmount(asset.buildingStandardPriceAtAcq ?? "") > 0))
+    return fieldError("buildingStandardPriceAtAcq", `${label}: 취득시 건물 기준시가를 입력하세요 — 「취득시 건물 기준시가 계산」으로 산정할 수 있습니다. ${rule}.`);
+  if (buildingTransferLandStd(asset) == null)
+    return fieldError("standardPricePerSqmAtTransfer", `${label}: 양도시 토지 공시지가(원/㎡)와 토지 면적을 입력하세요. ${rule}.`);
+  if (!(parseAmount(asset.buildingStandardPriceAtTransfer ?? "") > 0))
+    return fieldError("buildingStandardPriceAtTransfer", `${label}: 양도시 건물 기준시가를 입력하세요 — 「양도시 건물 기준시가 계산」으로 산정할 수 있습니다. ${rule}.`);
+  return null;
+}

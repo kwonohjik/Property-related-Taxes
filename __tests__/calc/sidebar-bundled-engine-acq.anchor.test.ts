@@ -58,7 +58,13 @@ const LAND = (o: A = {}): A => ({
 });
 const OTHER = LAND({ acquisitionDate: "2015-06-01", fixedAcquisitionPrice: "300,000,000" });
 const EST = { useEstimatedAcquisition: true, fixedAcquisitionPrice: "", standardPriceAtAcq: "200000000" };
-const BLD = { assetKind: "building", landNature: "", acquisitionArea: "", transferArea: "" };
+// 건물(토지 제외) · 같은 날 매수 환산은 총액 = 토지분 + 건물분 두 칸으로 받는다(building-std-total-land-only Q-1 a · Q-2 a — 건물분 빈칸이면 ⑧ 차단).
+//   취득시 200,000,000 = 1,000,000 × 100㎡ + 100,000,000 · 양도시 500,000,000 = 4,000,000 × 100㎡ + 100,000,000 — 총액은 화면 패치가 쓰는 값 그대로.
+const BLD = {
+  assetKind: "building", landNature: "", acquisitionArea: "100", transferArea: "100",
+  standardPricePerSqmAtAcq: "1000000", buildingStandardPriceAtAcq: "100000000",
+  standardPricePerSqmAtTransfer: "4000000", buildingStandardPriceAtTransfer: "100000000",
+};
 const SHARE = { ownershipNumerator: "50", ownershipDenominator: "100", ownershipRemainderThirdParty: "yes" };
 const DEEMED = { acquisitionDate: "1985-01-01", preDeemedOriginalAcquisitionDate: "1984-06-01" };
 
