@@ -68,6 +68,21 @@ describe("findUnitFirstNotice", () => {
     expect(fetchDates).toHaveBeenCalledTimes(2); // 2006~2008 · 2009
   });
 
+  it("고시분에 「1」·「1호」가 함께 있으면 — 원문이 「1」이던 호는 「1」, 「호」를 뗀 호는 고르지 않고 null", async () => {
+    const at = (ho: string, price: number) => ({ ...UNIT, ho, key: ho, prices: { "2006-01-01": { price, ea: 1, sa: 1 } } });
+    const run = (unit: CommercialStdPriceUnitEntry) =>
+      findUnitFirstNotice({
+        unit,
+        afterDate: "2005-01-01",
+        availableDates: ["2006-01-01"],
+        fetchDates: async () => body([at("1", 5), at("1호", 6)]),
+      });
+    expect((await run(UNIT))?.price.price).toBe(5);
+    expect(await run({ ...UNIT, hoSuffixRemoved: true })).toBeNull();
+    // 원문 그대로 남은 「1호」(제 고시분에서도 둘 다 있던 호)는 「1호」끼리만 잇는다
+    expect((await run({ ...UNIT, ho: "1호" }))?.price.price).toBe(6);
+  });
+
   it("중복 키(ambiguous)로 표시된 항목은 같은 호로 보지 않는다", async () => {
     const amb = { ...UNIT, ambiguous: true, prices: { "2006-01-01": { price: 5, ea: 1, sa: 1 } } };
     const r = await findUnitFirstNotice({

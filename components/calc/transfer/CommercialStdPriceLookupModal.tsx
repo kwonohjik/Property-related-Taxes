@@ -34,6 +34,7 @@ import {
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { HorizontalScrollContainer } from "@/components/calc/shared/HorizontalScrollContainer";
 import { guessNoticeDate, pickFirstDisclosureNotice, pickNoticeDate } from "@/lib/stdprice/pick-notice-date";
+import { stripHoSuffix } from "@/lib/stdprice/types";
 import { findUnitFirstNotice, type UnitFirstNotice } from "@/lib/stdprice/find-unit-first-notice";
 import { resolveCbEra } from "@/lib/calc/commercial-cb-era";
 import { commercialFirstTag } from "@/lib/calc/commercial-first-disclosure";
@@ -247,7 +248,7 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
     return res.units.filter(
       (u) =>
         u.buildingName.includes(q) ||
-        u.ho.includes(q) ||
+        u.ho.includes(stripHoSuffix(q)) ||
         u.floor.includes(q) ||
         u.dong.includes(q),
     );
