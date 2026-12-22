@@ -12,11 +12,13 @@
 import { acquisitionTimingToday } from "@/lib/tax-engine/acquisition-timing";
 import { formAcquisitionDateAnyProperty } from "@/lib/calc/acquisition-form-date";
 import { formKnownEngineTaxBase } from "@/lib/calc/acquisition-form-price";
+import { reductionWholeHouseValue } from "@/lib/tax-engine/acquisition-reduction-whole-value";
 import type { FormState } from "@/components/calc/acquisition/shared";
 import { ACQUISITION_REGIONAL_CONST as C } from "@/lib/tax-engine/legal-codes";
 import { isCapitalAreaByRegionCode } from "@/lib/geo/rural-house-location";
 import { classifyPopulationDeclineArea } from "@/lib/tax-engine/data/population-decline-areas";
 import { populationDeclineLocationExcluded } from "@/lib/tax-engine/data/population-decline-areas";
+import { taxFilteredPopulationDeclineDesignation } from "@/lib/tax-engine/data/population-decline-areas";
 import { toSigunguCode } from "@/lib/tax-engine/data/population-decline-areas";
 import { resolvePopDeclineRegime } from "@/lib/tax-engine/acquisition-regional-housing-era";
 import { resolveRuralHousingRegime } from "@/lib/tax-engine/acquisition-regional-housing-era";
@@ -33,6 +35,7 @@ import { lookupSigungu } from "@/lib/korean-law/sigungu-codes";
 
 const POP_CAUSES = ["purchase", "auction", "exchange", "new_construction"];
 const RURAL_CAUSES = ["new_construction", "extension", "reconstruction"];
+const VACANT_ACQUIRERS: readonly string[] = ["individual", "corporation", "nonprofit"];
 
 /** 조례 추가 경감율 입력(%) 상한 — 법정 범위 0~25% */
 export const ORDINANCE_MAX_PERCENT = C.ORDINANCE_MAX * 100;
@@ -105,13 +108,17 @@ export function popDeclineFlags(form: FormState, acquisitionDate?: string): PopD
 export function popDeclineAreaLine(form: FormState, date: string, regime: PopDeclineRegime): string {
   const sgg = toSigunguCode(effectiveRegionCode(form));
   if (sgg === null) return "주소를 검색하거나 위 「소재지 시·군·구」를 고르면 판정합니다";
-  const { kind } = classifyPopulationDeclineArea(sgg, date);
+  const area = classifyPopulationDeclineArea(sgg, date);
+  // 엔진과 같은 술어 — 지정 고시엔 있으나 수도권·광역시로 빠진 곳(AF-18)
+  const filtered = area.kind === null ? taxFilteredPopulationDeclineDesignation(sgg, date) : null;
+  const kind = area.kind ?? filtered?.kind ?? null;
   if (kind === null) return `해당 지역 아님 — 소재지(시군구 코드 ${sgg})는 취득일 기준 인구감소지역·인구감소관심지역이 아닙니다`;
-  if (kind === "interest" && !regime.clause4) return `인구감소관심지역 — 2025년 취득분은 인구감소지역만 대상이라 해당하지 않습니다 (시군구 코드 ${sgg})`;
-  const excluded = populationDeclineLocationExcluded(sgg, kind, date);
+  // 2025년에는 관심지역 지정 고시가 없다(첫 관심지역 고시 2026.1.1. 시행) — 엔진 사유와 같은 판정(AF-17 보완)
+  if (kind === "interest" && !regime.clause4) return `해당 지역 아님 — 소재지(시군구 코드 ${sgg})는 취득일 기준 인구감소지역이 아닙니다 (2025년 취득분은 인구감소지역만 대상)`;
+  const excluded = filtered?.excluded ?? populationDeclineLocationExcluded(sgg, kind, date);
   const name = kind === "decline" ? "인구감소지역" : "인구감소관심지역";
-  if (excluded === "capital") return `${name} — 수도권 소재라 대상이 아닙니다 (시군구 코드 ${sgg})`;
-  if (excluded === "metro_district") return `${name} — 광역시(군 제외) 소재라 대상이 아닙니다 (시군구 코드 ${sgg})`;
+  if (excluded === "capital") return `${name}으로 지정됐지만 수도권${kind === "decline" ? "(접경지역 제외)" : ""} 소재라 대상이 아닙니다 (시군구 코드 ${sgg})`;
+  if (excluded === "metro_district") return `${name}으로 지정됐지만 광역시${kind === "decline" ? "(군 지역 제외)" : ""} 소재라 대상이 아닙니다 (시군구 코드 ${sgg})`;
   const capital = isCapitalAreaByRegionCode(sgg) === true;
   const cap = regime.clause4 && kind === "decline" && !capital ? C.POP_PRICE_CAP_NON_CAPITAL_DECLINE : C.POP_PRICE_CAP;
   return `${name}${capital ? "(수도권 접경)" : "(수도권 밖)"} · 가액 한도 ${cap / 100_000_000}억원 (시군구 코드 ${sgg})`;
@@ -149,7 +156,16 @@ export function unsoldAptCheckLines(form: FormState): string[] {
   const area = parseFloat(form.areaSqm);
   lines.push(Number.isFinite(area) && area > 0 ? `전용면적: ${area}㎡ — 85㎡ 이하 ${round2(area) <= C.UNSOLD_MAX_AREA_SQM ? "충족" : "초과"}` : "전용면적: 1단계 입력 전 — 85㎡ 이하 요건을 대조합니다");
   const base = formKnownEngineTaxBase(form);
-  lines.push(base === undefined ? "취득 당시의 가액: 계산할 때 정해지는 과세표준 — 6억원 이하 요건을 대조합니다" : `취득 당시의 가액: ${base.toLocaleString("ko-KR")}원 — 6억원 이하 ${base <= C.UNSOLD_PRICE_CAP ? "충족" : "초과"}`);
+  if (base === undefined) {
+    lines.push("취득 당시의 가액: 계산할 때 정해지는 과세표준 — 6억원 이하 요건을 대조합니다");
+  } else {
+    // 공동명의는 엔진처럼 주택 전체 가액(지분 가액 ÷ 지분율 — 조세심판원 2025지2487 유추)으로 대조한다(AF-23)
+    const share = parseFloat(form.acquisitionOwnershipShare);
+    const whole = reductionWholeHouseValue(base, share);
+    const won = (n: number) => n.toLocaleString("ko-KR");
+    const shown = whole === base ? `${won(base)}원` : `주택 전체 가액 ${won(whole)}원(지분 가액 ${won(base)}원 ÷ 지분율 ${share})`;
+    lines.push(`취득 당시의 가액: ${shown} — 6억원 이하 ${whole <= C.UNSOLD_PRICE_CAP ? "충족" : "초과"}`);
+  }
   return lines;
 }
 
@@ -202,7 +218,7 @@ export function ruralAreaLine(form: FormState): string {
 
 export interface VacantHouseFlags {
   acquisitionDate: string;
-  /** 카드 노출 — 개인·법인 · 주택·건물 · 신축 */
+  /** 카드 노출 — 개인·법인·비영리법인(§75의6①은 취득자 제한 문언 없음 · 국가 등은 §9① 비과세) · 주택·건물 · 신축 */
   visible: boolean;
   /** 카드 켬 — 철거일·취득일 관계는 엔진이 사유로 판정한다 */
   on: boolean;
@@ -212,7 +228,8 @@ export interface VacantHouseFlags {
 
 export function vacantHouseFlags(form: FormState, acquisitionDate?: string): VacantHouseFlags {
   const date = dateOf(form, acquisitionDate);
-  const visible = (form.acquiredBy === "individual" || form.acquiredBy === "corporation")
+  // §75의6①은 취득자를 가리지 않는다(엔진도 취득자를 보지 않는다 · AF-24) — 국가·지자체 등은 지방세법 §9① 비과세라 카드가 필요 없다
+  const visible = VACANT_ACQUIRERS.includes(form.acquiredBy)
     && (form.propertyType === "housing" || form.propertyType === "building")
     && form.acquisitionCause === "new_construction";
   const on = visible && form.isVacantHouseReduction;

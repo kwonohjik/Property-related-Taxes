@@ -35,6 +35,7 @@ import { legacy180Notice } from "./acquisition-reduction-unselected";
 import type { ReductionWarningSource } from "./acquisition-reduction-unselected";
 import type { CalamityDetail, VeteranLoanDetail } from "./types/acquisition-veteran-calamity.types";
 import { collectRegionalHousingCandidates } from "./acquisition-regional-housing-candidates";
+import { resolveNationalHousingScaleArea } from "./acquisition-rural-vacant-reduction";
 import type { RegionalHousingDetail } from "./types/acquisition-regional-housing.types";
 import { collectBusinessCandidates } from "./acquisition-business-candidates";
 import type { BusinessReductionDetail } from "./types/acquisition-business.types";
@@ -562,7 +563,7 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
     primary = {
       type: "urban_redev", candidate: cand, amount: urbanDetail.amount,
       surtaxArgs: {
-        reductionRate: cand.reductionRate, urbanRedevSurtax: cand.urbanRedevSurtax, areaSqm: input.areaSqm, isRuralRegion: input.isRuralRegion,
+        reductionRate: cand.reductionRate, urbanRedevSurtax: cand.urbanRedevSurtax, areaSqm: resolveNationalHousingScaleArea(input).areaSqm, isRuralRegion: input.isRuralRegion,
         ruralSpecialTax, ruralSpecialTaxBase: additional.ruralSpecialTaxBase,
       },
       remainingRuralBase: additional.ruralSpecialTaxBase === undefined ? undefined : safeMultiplyThenDivide(additional.ruralSpecialTaxBase, urbanPrimaryRemaining, acquisitionTax),
@@ -639,7 +640,7 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
     acquisitionDate: args.acquisitionDate,
     localEducationTax: additional.localEducationTax,
     propertyType: input.propertyType,
-    areaSqm: input.areaSqm,
+    areaSqm: resolveNationalHousingScaleArea(input).areaSqm,
     isRuralRegion: input.isRuralRegion,
     ruralSpecialTax,
     ruralSpecialTaxBase: additional.ruralSpecialTaxBase,

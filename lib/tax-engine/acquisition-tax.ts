@@ -61,6 +61,7 @@ import {
   assessSelfCultivationReduction,
 } from "./acquisition-self-cultivation-reduction";
 import { ACQUISITION } from "./legal-codes";
+import { resolveNationalHousingScaleArea } from "./acquisition-rural-vacant-reduction";
 import { resolveHouseCount } from "./house-count/index";
 import {
   resolveTransitional17473,
@@ -565,12 +566,15 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
     basicRate: specialRateResult.isApplied ? specialRateResult.basicRate : effectiveBasicRate,
     isSpecialRate: specialRateResult.isApplied,
   };
+  // 국민주택 규모(6호 비과세) 판정 면적 — §16 증축은 증축 후 전체 연면적(Q-1)
+  const scaleArea = resolveNationalHousingScaleArea(input);
+  if (scaleArea.notice) warnings.push(scaleArea.notice);
   const additional = burdenedAdditional ?? deemedBucketAdditional ?? calcTaxWithAdditional(
     taxBase,
     finalRate,
     acquisitionTax,
     input.propertyType,
-    input.areaSqm,
+    scaleArea.areaSqm,
     additionalOptions
   );
 
@@ -607,7 +611,7 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
   const isPlainLinear = basicRateDecision.rateType === "linear_interpolation" && !surchargeDecision.isSurcharged && !specialRateResult.isApplied && !corpSurchargeResult.isSurcharged;
   const recalcOnExcess = (excess: number) => {
     const tax = isPlainLinear ? calcLinearInterpolationTax(excess, shareRateBasis ?? taxBase) : applyRate(excess, finalRate);
-    return { tax, additional: calcTaxWithAdditional(excess, finalRate, tax, input.propertyType, input.areaSqm, additionalOptions) };
+    return { tax, additional: calcTaxWithAdditional(excess, finalRate, tax, input.propertyType, scaleArea.areaSqm, additionalOptions) };
   };
   const reduction = selectAcquisitionReduction({
     input,

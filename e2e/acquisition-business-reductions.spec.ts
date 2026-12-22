@@ -62,7 +62,7 @@ async function pickProperty(page: Page, value: string) {
 async function pickCause(page: Page, value: string) {
   await page.locator("select").filter({ has: page.locator("option", { hasText: "공유수면" }) }).selectOption(value);
 }
-const pickBy = (page: Page, label: "개인" | "법인") => page.getByRole("radio", { name: label, exact: true }).click();
+const pickBy = (page: Page, label: "개인" | "법인" | "비영리법인") => page.getByRole("radio", { name: label, exact: true }).click();
 
 /** 주소 검색(mock) — 결과를 골라 PNU가 폼에 실리게 한다 */
 async function pickAddress(page: Page, hit: typeof ADDRESS_GANGNEUNG) {
@@ -87,7 +87,7 @@ async function calcWithBody(page: Page) {
 }
 
 interface StartOpts {
-  by: "개인" | "법인";
+  by: "개인" | "법인" | "비영리법인";
   property: "building" | "land";
   cause?: "new_construction" | "purchase";
   /** 신축이면 공사비 · 매매면 거래금액 */
@@ -370,6 +370,17 @@ test("[공통-2] 기존 감면 카드의 §180 배너도 새 감면 이름을 �
   await turnOn(page, "빈집 정비 감면 (지방세특례제한법 §75의6)");
   await turnOn(page, KC);
   await expect(page.getByTestId("vacant-house-stack-banner")).toContainText("지식산업센터");
+});
+
+test("[공통-4] 비영리법인 건물 신축 — 빈집 정비(§75의6) 카드가 보이고 body에 실린다 · 75만원 한도 (AF-24 · 취득자 제한 문언 없음)", async ({ page }) => {
+  await toStep5(page, { by: "비영리법인", property: "building", cause: "new_construction", amount: "200000000", date: ["2027", "06", "01"] });
+  await turnOn(page, "빈집 정비 감면 (지방세특례제한법 §75의6)");
+  await turnOn(page, "철거한 건물이 빈집");
+  await fillCardDate(page, "vacant-house-demolish-date", ["2026", "03", "10"]);
+  await page.getByTestId("vacant-house-multi-unit-no").check();
+  const { body } = await calcWithBody(page);
+  expect(body).toMatchObject({ acquiredBy: "nonprofit", isVacantHouseReduction: true, vacantHouseDemolishDate: "2026-03-10" });
+  await expect(page.getByTestId("vacant-house-detail")).toContainText("750,000원");
 });
 
 test("[공통-3] 취득자를 비영리법인으로 바꾸면 세 카드가 사라지고 body 키가 빠진다", async ({ page }) => {

@@ -90,6 +90,9 @@ describe("술어 격자 — 카드 노출 (원인 × 취득자 × 물건)", () =
     ["상속", { acquisitionCause: "inheritance" }, false, false, false, false],
     ["법인 매매", { acquiredBy: "corporation" }, false, false, false, false],
     ["법인 신축", { acquiredBy: "corporation", acquisitionCause: "new_construction" }, false, false, false, true],
+    // AF-24 — §75의6①은 취득자 제한 문언이 없다(엔진도 취득자를 보지 않는다) → 비영리법인도 카드가 보인다
+    ["비영리법인 신축", { acquiredBy: "nonprofit", acquisitionCause: "new_construction" }, false, false, false, true],
+    ["비영리법인 건물 신축", { acquiredBy: "nonprofit", propertyType: "building", acquisitionCause: "new_construction" }, false, false, false, true],
     ["국가·지자체 신축", { acquiredBy: "government", acquisitionCause: "new_construction" }, false, false, false, false],
     ["토지 매매", { propertyType: "land" }, false, false, false, false],
     ["건물 신축", { propertyType: "building", acquisitionCause: "new_construction" }, false, false, false, true],
@@ -354,6 +357,51 @@ describe("소재지 코드 · 표시 보조", () => {
     expect(line(pd({ regionCode: SGG.capitalBorder }))).toContain("3억원");
     expect(line(pd({ regionCode: SGG.capital }))).toContain("해당 지역 아님");
     expect(line(pd({ regionCode: "" }))).toContain("주소를 검색하거나 위 「소재지 시·군·구」를 고르면 판정합니다");
+  });
+  it("AF-18 지정 고시엔 있으나 수도권·광역시로 빠지는 곳 — 「지정됐지만 대상 아님」(엔진 사유와 같은 술어)", () => {
+    const line = (f: FormState) => popDeclineAreaLine(f, popDeclineFlags(f).acquisitionDate, popDeclineFlags(f).regime);
+    expect(line(pd({ regionCode: "26200" }))).toContain("인구감소지역으로 지정됐지만 광역시(군 지역 제외) 소재라 대상이 아닙니다");
+    expect(line(pd({ regionCode: "41650" }))).toContain("인구감소관심지역으로 지정됐지만 수도권 소재라 대상이 아닙니다");
+    expect(line(pd({ regionCode: "", regionCodeManual: "12210", balancePaymentDate: "2026-08-01" }))).toContain("인구감소관심지역으로 지정됐지만 광역시 소재라");
+    expect(engineOf(pd({ regionCode: "26200" })).popDeclineDetail?.ineligibleReasons.join(" ")).toContain("인구감소지역으로 지정된 곳이지만 광역시");
+  });
+  it("AF-17 보완 2025년 취득분 관심지역 시군구 — 관심지역 지정 전이라 「관심지역」이라 쓰지 않는다", () => {
+    const line = (f: FormState) => popDeclineAreaLine(f, popDeclineFlags(f).acquisitionDate, popDeclineFlags(f).regime);
+    const l = line(pd({ regionCode: "51150", balancePaymentDate: "2025-06-01" }));
+    expect(l).toContain("해당 지역 아님");
+    expect(l).not.toContain("인구감소관심지역 —");
+    expect(line(pd({ regionCode: "51150", balancePaymentDate: "2026-06-01" }))).toContain("인구감소관심지역");
+  });
+  it("AF-25 저장본 철거일 형식 이상값 — normalize는 보존 · ⑧이 형식에서 막는다(⑫ 400 선차단) · 달력에 없는 날은 엔진 사유", () => {
+    for (const bad of ["2026.03.10", "abc", "2026-3-10"]) {
+      const f = vh({ vacantHouseDemolishDate: bad });
+      expect(normalizeAcquisitionForm(f as unknown as Record<string, unknown>).vacantHouseDemolishDate).toBe(bad);
+      expect(validateStep(5, f)).toMatch(/빈집 정비 감면.*철거.*날짜/);
+      expect(acquisitionTaxInputSchema.safeParse(buildAcquisitionTaxBody(f)).success).toBe(false);
+    }
+    // 형식이 맞으면 ⑧ 통과 · ⑫ 통과(달력에 없는 날은 엔진 불성립 사유 — 형제 대조)
+    expect(validateStep(5, vh())).toBeNull();
+    const feb30 = vh({ vacantHouseDemolishDate: "2026-02-30" });
+    expect(validateStep(5, feb30)).toBeNull();
+    expect(engineOf(feb30).vacantHouseDetail?.ineligibleReasons.join(" ")).toContain("달력에 없는 날짜");
+  });
+  it("AF-24 비영리법인 건물 신축 2억 · 철거 2026-03-10 → ④ body에 빈집 칸이 실리고 엔진 750,000 경감(법인과 같음)", () => {
+    const f = vh({ acquiredBy: "nonprofit", propertyType: "building" });
+    expect(validateStep(5, f)).toBeNull();
+    expect(parse(f).body).toMatchObject({ isVacantHouseReduction: true, vacantHouseDemolishDate: "2026-03-10" });
+    expect(engineOf(f).vacantHouseDetail?.amount).toBe(750_000);
+    expect(engineOf(vh({ acquiredBy: "corporation", propertyType: "building" })).vacantHouseDetail?.amount).toBe(750_000);
+    // 미응답은 ⑧이 막는다(카드가 보이므로 술어 동기화)
+    expect(validateStep(5, vh({ acquiredBy: "nonprofit", propertyType: "building", vacantHouseMultiUnit: "" }))).toMatch(/공동주택·오피스텔인지/);
+  });
+  it("AF-23 미분양 가액 대조 줄 — 공동명의는 주택 전체 가액으로(엔진 판정과 같은 결론)", () => {
+    const f = ua({ acquisitionOwnershipShare: "0.5" });
+    const line = unsoldAptCheckLines(f)[2];
+    expect(line).toContain("주택 전체 가액 800,000,000원");
+    expect(line).toContain("6억원 이하 초과");
+    expect(engineOf(f).unsoldAptDetail?.ineligibleReasons.join(" ")).toContain("800,000,000원이 6억원을 넘습니다");
+    // 단독명의는 그대로(형제 대조)
+    expect(unsoldAptCheckLines(ua())[2]).toBe("취득 당시의 가액: 400,000,000원 — 6억원 이하 충족");
   });
   it("미분양 대조 줄 · §16 연면적 줄 · 빈집 미리보기", () => {
     expect(unsoldAptCheckLines(ua()).join("|")).toMatch(/수도권 외.*85㎡ 이하 충족.*6억원 이하 충족/);

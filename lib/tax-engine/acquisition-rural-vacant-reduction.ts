@@ -7,11 +7,15 @@
  * 시점 게이트는 `acquisition-regional-housing-era.ts`, 기간은 `civil-period`.
  */
 import { ACQUISITION_REGIONAL as L, ACQUISITION_REGIONAL_CONST as C } from "./legal-codes";
+import { ACQUISITION } from "./legal-codes";
 import { round2 } from "./area-utils";
 import { calcFixedDeductionAmount } from "./acquisition-fixed-deduction-reductions";
 import { calcLimited25 } from "./acquisition-limited-25";
 import { applyRate } from "./tax-utils";
 import { readOrdinanceRate, pct, type RegionalAssessArgs } from "./acquisition-pop-decline-reduction";
+import { pushLuxuryExclusion } from "./acquisition-pop-decline-reduction";
+import type { RegionalHousingReductionInput } from "./types/acquisition-regional-housing.types";
+import type { AcquisitionTaxInput } from "./types/acquisition.types";
 import { resolveRuralHousingRegime, resolveVacantHouseRange } from "./acquisition-regional-housing-era";
 import { isRealIsoDate } from "./utc-date";
 import type { RegionalHousingDetail } from "./types/acquisition-regional-housing.types";
@@ -19,6 +23,27 @@ import type { RegionalHousingDetail } from "./types/acquisition-regional-housing
 const won = (n: number) => n.toLocaleString("ko-KR");
 
 // ───────────────────────── §16 ─────────────────────────
+
+/**
+ * 농어촌특별세 국민주택 규모(6호 비과세 · 감면분 비과세) 판정 면적 — Q-1 (b) 사용자 결정 2026-12-22.
+ * §16 카드를 켠 증축은 1단계 면적 칸이 「새로 증축한 면적」이라(카드 안내) 증축 후 전체 연면적(기존 + 증축)으로 판정하고
+ * 판정 단위 「확인 필요」를 고지한다. 그 밖(§16을 끈 증축 · 신축 등)은 입력 면적 그대로. 기존 연면적은 ④가 §16 증축 칸이 열렸을 때만 싣는다.
+ */
+export function resolveNationalHousingScaleArea(
+  input: Pick<AcquisitionTaxInput, "areaSqm" | "acquisitionCause"> & Pick<RegionalHousingReductionInput, "isRuralHousingReduction" | "ruralHousingExistingArea">,
+): { areaSqm?: number; notice?: string } {
+  const existing = input.ruralHousingExistingArea;
+  if (input.isRuralHousingReduction !== true || input.acquisitionCause !== "extension" || input.areaSqm === undefined || existing === undefined || !(existing >= 0)) {
+    return { areaSqm: input.areaSqm };
+  }
+  const total = round2(existing + input.areaSqm);
+  return {
+    areaSqm: total,
+    notice:
+      `농어촌 주택개량 감면(증축) — 1단계 면적 칸은 새로 증축한 면적이므로 농어촌특별세 비과세 국민주택 규모(${ACQUISITION.RURAL_RURAL_REGION_EXEMPT} → 「주택법」 제2조제6호 「1호(戶) 또는 1세대당 85제곱미터 이하」, 수도권 외 도시지역이 아닌 읍·면은 100제곱미터)는 ` +
+      `증축 후 연면적 ${total}㎡(기존 ${existing}㎡ + 증축 ${input.areaSqm}㎡)로 판정했습니다. 증축 취득의 판정 단위(증축분인지 증축 후 주택 전체인지)에 대한 해석례는 찾지 못했습니다(확인 필요).`,
+  };
+}
 
 export function assessRuralHousingReduction(args: RegionalAssessArgs): RegionalHousingDetail {
   const { input, acquisitionDate, acquisitionTax } = args;
@@ -39,6 +64,7 @@ export function assessRuralHousingReduction(args: RegionalAssessArgs): RegionalH
   }
   if (input.acquiredBy !== "individual") reasons.push(`${L.SECTION_16_1}는 주택개량 대상자로 선정된 사람(개인)에게 적용합니다.`);
   if (args.propertyType !== "housing") reasons.push(`${L.SECTION_16_1}는 주거용 건축물이 대상입니다 — 물건 유형 「주택」으로 계산해야 합니다.`);
+  pushLuxuryExclusion(input, acq, reasons, legalBasis);
   const cause = args.acquisitionCause;
   if (!["new_construction", "extension", "reconstruction"].includes(cause)) {
     reasons.push(`${L.SECTION_16_1}는 주택개량 사업계획에 따라 신축·증축·개축하여 취득하는 경우가 대상입니다 — 현재 취득 원인은 대상이 아닙니다.`);
@@ -49,6 +75,7 @@ export function assessRuralHousingReduction(args: RegionalAssessArgs): RegionalH
   else if (!input.ruralHousingResideIntent) reasons.push(`본인과 그 가족이 상시 거주(전입신고 후 계속 거주)할 목적이 아닙니다 (${L.SECTION_16_1})`);
 
   // 연면적 150㎡ 이하 — 증축은 기존 주거용 건축물 연면적과 합산(V-6: 건축물 연면적만)
+  let judgedArea = input.areaSqm;
   if (input.areaSqm === undefined || input.areaSqm <= 0) {
     reasons.push(`(확인 필요) 연면적이 입력되지 않아 150㎡ 이하 요건을 판정할 수 없습니다 (${L.SECTION_16_1})`);
   } else if (cause === "extension") {
@@ -56,12 +83,14 @@ export function assessRuralHousingReduction(args: RegionalAssessArgs): RegionalH
       reasons.push(`(확인 필요) 증축은 기존 주거용 건축물 연면적과 합산해 판정합니다 — 기존 연면적이 입력되지 않았습니다 (${L.SECTION_16_1})`);
     } else {
       const total = round2(input.ruralHousingExistingArea + input.areaSqm);
+      judgedArea = total;
       if (total > C.RURAL_MAX_AREA_SQM) reasons.push(`증축 후 연면적 합계 ${total}㎡(기존 ${input.ruralHousingExistingArea}㎡ + 취득 ${input.areaSqm}㎡)가 150㎡를 넘습니다 (${L.SECTION_16_1})`);
     }
   } else if (round2(input.areaSqm) > C.RURAL_MAX_AREA_SQM) {
     reasons.push(`연면적 ${input.areaSqm}㎡가 150㎡를 넘습니다 (${L.SECTION_16_1})`);
   }
-  if (input.areaSqm !== undefined && round2(input.areaSqm) > C.RURAL_MAX_AREA_SQM) {
+  // 부칙 제16041호 제9조① 종전 기준 고지 — 증축은 합산 면적으로 대조(AF-20)
+  if (judgedArea !== undefined && round2(judgedArea) > C.RURAL_MAX_AREA_SQM) {
     warnings.push("2018년 이전 사업계획으로 선정된 사람이 2019.1.1. 이후 취득하면 법률 제16041호 부칙 제9조①에 따라 종전 면적 기준(전용 100㎡ 이하·부속토지 바닥면적 7배)과 현행 기준 중 유리한 규정을 적용합니다 — 이 계산기는 종전 기준을 계산하지 않습니다(확인 필요).");
   }
 
@@ -94,7 +123,7 @@ export function assessRuralHousingReduction(args: RegionalAssessArgs): RegionalH
     isEligible: true, amount: d.amount, reductionRate: d.reductionRate,
     formula: d.reductionRate === 1
       ? `취득세 ${won(acquisitionTax)}원 — 280만원 이하라 전액 면제(최소납부 적용 제외)`
-      : `취득세 ${won(acquisitionTax)}원 − 280만원 공제 = ${won(d.amount)}원`,
+      : `취득세 ${won(acquisitionTax)}원 − 280만원 공제 = ${won(acquisitionTax - d.amount)}원 (감면액 ${won(d.amount)}원)`,
     warnings, ineligibleReasons: [], legalBasis,
   };
 }
@@ -112,6 +141,7 @@ export function assessVacantHouseReduction(args: RegionalAssessArgs): RegionalHo
   if (args.propertyType !== "housing" && args.propertyType !== "building") {
     reasons.push(`${L.SECTION_75_6_1}는 주택 또는 건축물이 대상입니다.`);
   }
+  pushLuxuryExclusion(input, acq, reasons, legalBasis);
   if (args.acquisitionCause !== "new_construction") {
     reasons.push(`${L.SECTION_75_6_1}는 빈집을 철거 후 신축하여 취득하는 경우가 대상입니다 — 현재 취득 원인은 신축이 아닙니다.`);
   }

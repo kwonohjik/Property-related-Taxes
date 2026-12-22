@@ -109,9 +109,9 @@ async function houseBuyToStep5(page: Page, opts: { price: string; area: string; 
 }
 
 /** 주택 신축 → 5단계. 공사비 cost · 연면적 area · 사용승인일 date */
-async function houseBuildToStep5(page: Page, opts: { cost: string; area: string; date: [string, string, string] }) {
+async function houseBuildToStep5(page: Page, opts: { cost: string; area: string; date: [string, string, string]; cause?: "new_construction" | "extension" }) {
   await open(page);
-  await pickCause(page, "new_construction");
+  await pickCause(page, opts.cause ?? "new_construction");
   await fillAndVerify(page.getByPlaceholder("공사비 + 설계비 합계"), opts.cost);
   await fillFirstDate(page, ...opts.date);
   await next(page); // 0 → 1
@@ -237,6 +237,14 @@ test("[UA-1] 지방 미분양 아파트(경주) 분양 4억 84㎡ — 25% 경감
   await expect(page.getByTestId("unsold-apt-detail")).toContainText("1,000,000원");
 });
 
+test("[UA-2] 지방 미분양 공동명의 지분 0.5 · 지분 가액 4억 — 대조 줄은 주택 전체 가액 8억 「초과」(엔진 판정과 같음 · AF-23)", async ({ page }) => {
+  await houseBuyToStep5(page, { price: "400000000", area: "84", date: ["2026", "06", "01"], address: ADDRESS.gyeongju });
+  await turnOn(page, "지분 취득 (공유지분)"); // 기본 0.5
+  await turnOn(page, UA);
+  await expect(page.getByTestId("unsold-apt-check-lines")).toContainText("주택 전체 가액 800,000,000원");
+  await expect(page.getByTestId("unsold-apt-check-lines")).toContainText("6억원 이하 초과");
+});
+
 test("[RH-1] 농어촌 주택개량 신축 120㎡ 공사비 1억 — 280만원 이하 전액 면제 · 합계 0", async ({ page }) => {
   await houseBuildToStep5(page, { cost: "100000000", area: "120", date: ["2026", "06", "01"] });
   await turnOn(page, RH);
@@ -268,7 +276,26 @@ test("[RH-2] 신축 3억 — 280만원 공제 · 합계 6,400,000", async ({ pag
   expect(data.reductionType).toBe("rural_housing");
   expect(data.reductionAmount).toBe(2_800_000);
   expect(data.totalTaxAfterReduction).toBe(6_400_000);
-  await expect(page.getByTestId("rural-housing-detail")).toContainText("280만원 공제");
+  await expect(page.getByTestId("rural-housing-detail")).toContainText("280만원 공제 = 5,600,000원 (감면액 2,800,000원)");
+});
+
+test("[RH-3] 증축 — 기존 60㎡ + 증축 50㎡ · 공사비 3억 · 6호 농특세는 증축 후 110㎡로 판정(Q-1) · 합계 6,400,000", async ({ page }) => {
+  await houseBuildToStep5(page, { cost: "300000000", area: "50", date: ["2026", "06", "01"], cause: "extension" });
+  await turnOn(page, RH);
+  await turnOn(page, "주택개량 대상자로 선정됨");
+  await turnOn(page, "본인과 가족이 상시 거주할 목적");
+  await expect(page.getByTestId("rural-housing-existing-area")).toContainText("농어촌특별세 국민주택 규모");
+  await fillAndVerify(page.getByTestId("rural-housing-existing-area-input"), "60");
+  await expect(page.getByTestId("rural-housing-area-line")).toContainText("= 110㎡ — 150㎡ 이하 충족");
+  await page.getByTestId("rural-housing-overcrowded-no").check();
+
+  const { data, body } = await calcWithBody(page);
+  expect(body).toMatchObject({ isRuralHousingReduction: true, ruralHousingExistingArea: 60, areaSqm: 50 });
+  expect(data.reductionType).toBe("rural_housing");
+  expect(data.ruralSpecialTax).toBe(600_000);
+  expect(data.ruralSpecialTaxReduction).toBe(280_000);
+  expect(data.totalTaxAfterReduction).toBe(6_400_000);
+  expect((data.warnings as string[]).some((w) => w.includes("증축 후 연면적 110㎡") && w.includes("확인 필요"))).toBe(true);
 });
 
 test("[VH-1] 빈집 철거 2026-03-10 후 신축 2억 100㎡ · 2027-06-01 — 25% 경감 750,000 · 합계 5,565,000", async ({ page }) => {

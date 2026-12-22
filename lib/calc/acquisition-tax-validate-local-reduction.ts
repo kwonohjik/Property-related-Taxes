@@ -18,6 +18,8 @@ import { vacantHouseFlags } from "@/lib/calc/acquisition-local-reduction-fields"
 /** 저장본 이상값(RA-3 — 문자열 보존)은 미응답으로 읽는다 */
 const answered = (v: string) => v === "yes" || v === "no";
 const HOUSEHOLDS: readonly string[] = ["no_house", "one_house", "other"];
+/** ⑫ `dateOrEmpty`(lib/validators/acquisition-input-regional.ts)와 같은 형식 */
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const NEED_ADDRESS = "소재지 시·군·구를 정하세요 — 「취득 정보」 단계의 「물건 소재지」에서 주소를 검색해 결과를 선택하거나, 주소를 직접 입력했다면 이 감면 카드의 「소재지 시·군·구」를 고르세요.";
 const ORDINANCE_MSG = `조례 추가 경감율(%)을 0~${ORDINANCE_MAX_PERCENT} 사이로 입력하세요 (조례를 반영하지 않으려면 「지자체 조례 추가 경감」을 끄세요).`;
@@ -56,7 +58,7 @@ function validateRuralHousing(form: FormState): string | null {
   if (!form.ruralHousingSelected) return `${head} — 생활환경정비사업 주택개량 대상자로 선정됐는지 확인하세요 — ${off}`;
   if (!form.ruralHousingResideIntent) return `${head} — 본인과 가족이 상시 거주할 목적인지 확인하세요 — ${off}`;
   if (!(parseFloat(form.areaSqm) > 0)) return `${head} — 연면적(㎡)을 입력하세요 (1단계 물건 상세${form.acquisitionCause === "extension" ? " — 증축은 새로 증축한 면적" : ""}).`;
-  if (f.existingArea && !(parseFloat(form.ruralHousingExistingArea) >= 0)) return `${head} — 증축 전 기존 주거용 건축물 연면적(㎡)을 입력하세요 (새로 증축한 면적과 합산해 150㎡ 판정).`;
+  if (f.existingArea && !(parseFloat(form.ruralHousingExistingArea) >= 0)) return `${head} — 증축 전 기존 주거용 건축물 연면적(㎡)을 입력하세요 (새로 증축한 면적과 합산해 150㎡ 요건과 농어촌특별세 국민주택 규모를 판정).`;
   if (!answered(form.ruralHousingOvercrowded)) return `${head} — 과밀억제권역에 있는지 선택하세요.`;
   if (f.resided1Year && !answered(form.ruralHousingResided1Year)) return `${head} — 취득일 현재 해당 시·군·구에 1년 이상 계속 거주했는지 선택하세요 (과밀억제권역).`;
   if (f.residentAtAcq && !answered(form.ruralHousingResidentAtAcq)) return `${head} — 취득일 현재 해당 시·군·구에 거주하는지 선택하세요 (2019.1.1.~2021.12.31. 취득분).`;
@@ -69,6 +71,9 @@ function validateVacantHouse(form: FormState): string | null {
   const head = "빈집 정비 감면(지방세특례제한법 §75의6①)";
   if (!form.vacantHouseConfirmed) return `${head} — 철거한 건물이 빈집(빈집법 §2①1호·농어촌정비법 §2 12호)인지 확인하세요 — 해당하지 않으면 이 감면을 끄세요.`;
   if (!form.vacantHouseDemolishDate.trim()) return `${head} — 빈집이 사실상 철거된 날(알 수 없으면 공부상 철거된 날)을 입력하세요.`;
+  // 저장본 형식 이상값(RA-3 — normalize는 문자열 보존)은 ⑫ Zod(YYYY-MM-DD)가 400으로 거절하므로 같은 형식으로 먼저 막는다(AF-25).
+  // 달력에 없는 날(2026-02-30)은 형식이 맞아 ⑫를 통과하고 엔진이 불성립 사유로 판정한다.
+  if (!ISO_DATE.test(form.vacantHouseDemolishDate.trim())) return `${head} — 빈집 철거일 날짜 형식이 올바르지 않습니다 — 철거된 날을 다시 입력하세요.`;
   if (!answered(form.vacantHouseMultiUnit)) return `${head} — 철거한 빈집이 공동주택·오피스텔인지 선택하세요.`;
   if (f.allUnits && !answered(form.vacantHouseAllUnitsVacant)) return `${head} — 공동주택·오피스텔은 모든 세대가 빈집이었는지 선택하세요.`;
   if (ordinanceRateInvalid(form.vacantHouseOrdinanceOn, form.vacantHouseOrdinanceRate)) return `${head} — ${ORDINANCE_MSG}`;

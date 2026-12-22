@@ -8,9 +8,12 @@
  * 시점 게이트는 `acquisition-regional-housing-era.ts` 단일 소스.
  */
 import { ACQUISITION_REGIONAL as L, ACQUISITION_REGIONAL_CONST as C } from "./legal-codes";
+import { ACQUISITION } from "./legal-codes";
 import { isCapitalAreaByRegionCode } from "@/lib/geo/rural-house-location";
 import { classifyPopulationDeclineArea, populationDeclineLocationExcluded, toSigunguCode } from "./data/population-decline-areas";
+import { taxFilteredPopulationDeclineDesignation } from "./data/population-decline-areas";
 import { round2 } from "./area-utils";
+import { isVillaLuxurySurchargeApplicable } from "./acquisition-surcharge/luxury";
 import { calcLimited25 } from "./acquisition-limited-25";
 import { applyRate } from "./tax-utils";
 import { resolvePopDeclineRegime, resolveUnsoldAptRange } from "./acquisition-regional-housing-era";
@@ -23,7 +26,7 @@ const won = (n: number) => n.toLocaleString("ko-KR");
 export const pct = (rate: number) => Number((rate * 100).toFixed(2));
 
 export interface RegionalAssessArgs {
-  input: RegionalHousingReductionInput & Pick<AcquisitionTaxInput, "acquiredBy" | "areaSqm" | "acquisitionCause" | "isRegulatedArea" | "acquisitionOwnershipShare">;
+  input: RegionalHousingReductionInput & Pick<AcquisitionTaxInput, "acquiredBy" | "areaSqm" | "acquisitionCause" | "isRegulatedArea" | "acquisitionOwnershipShare" | "isLuxuryProperty" | "luxuryType">;
   propertyType: string;
   /** 부담부증여 재정의 뒤 원인 */
   acquisitionCause: string;
@@ -44,6 +47,17 @@ export function readOrdinanceRate(rate: number | undefined, clause: string, reas
     return 0;
   }
   return rate;
+}
+
+/**
+ * 지방세특례제한법 §177 — 사치성 재산(고급주택·고급오락장 등)은 감면대상에서 제외(지역 4감면 본문에 「제177조에도 불구하고」 없음 · AF-03).
+ * §177 1호(별장)는 「삭제<2023.3.14>」(지방세법 법률 제19230호 부칙 제16조①) — 2023.3.14. 이후 취득한 별장은 제외하지 않는다(취득일 기준 · AF-03 보완).
+ */
+export function pushLuxuryExclusion(input: RegionalAssessArgs["input"], acquisitionDate: string, reasons: string[], legalBasis: string[]): void {
+  if (!input.isLuxuryProperty) return;
+  if (input.luxuryType === "villa" && !isVillaLuxurySurchargeApplicable(acquisitionDate)) return;
+  reasons.push(`고급주택·골프장·고급오락장·고급선박 등 사치성 재산은 ${ACQUISITION.REDUCTION_EXCLUDED_PROPERTY}에 따라 감면 대상에서 제외됩니다.`);
+  legalBasis.push(ACQUISITION.REDUCTION_EXCLUDED_PROPERTY);
 }
 
 function shareOf(input: RegionalAssessArgs["input"]): number | undefined {
@@ -73,6 +87,7 @@ export function assessPopDeclineReduction(args: RegionalAssessArgs): RegionalHou
   }
   if (input.acquiredBy !== "individual") reasons.push(`${clause}는 무주택자 또는 1가구 1주택을 소유한 개인에게 적용합니다.`);
   if (args.propertyType !== "housing") reasons.push(`${clause}는 「지방세법」 §11①8호 주택이 대상입니다 — 물건 유형 「주택」으로 계산해야 합니다.`);
+  pushLuxuryExclusion(input, acq, reasons, legalBasis);
 
   // 취득 원인(D-10 · Q-8) — 유상거래(부담부증여 제외) · 2026.1.1.부터 신축 추가
   const cause = args.acquisitionCause;
@@ -94,16 +109,20 @@ export function assessPopDeclineReduction(args: RegionalAssessArgs): RegionalHou
     reasons.push(`(확인 필요) 소재지(시군구 코드)가 입력되지 않아 인구감소지역 여부를 판정할 수 없습니다 — 주소를 검색하세요.`);
   } else {
     const area = classifyPopulationDeclineArea(sgg, acq);
-    const kind = area.kind;
+    // 두 집합은 세법 단서를 미리 거른 것이라, 지정 고시엔 있으나 수도권·광역시로 빠진 곳은 따로 찾아 사유를 단다(AF-18)
+    const filtered = area.kind === null ? taxFilteredPopulationDeclineDesignation(sgg, acq) : null;
+    const kind = area.kind ?? filtered?.kind ?? null;
     isCapital = isCapitalAreaByRegionCode(sgg) === true;
     if (kind === null) {
       reasons.push(`소재지(${sgg})는 취득일(${acq}) 기준 인구감소지역·인구감소관심지역이 아닙니다.`);
     } else if (kind === "interest" && !regime.clause4) {
-      reasons.push(`2025년 취득분(③)은 인구감소지역만 대상입니다 — 소재지(${sgg})는 인구감소관심지역입니다.`);
+      // 2025년에는 관심지역 지정 고시가 없다(첫 관심지역 고시 제2025-78호 2026.1.1. 시행) — 「관심지역」이라 쓰지 않는다(AF-17 보완)
+      reasons.push(`2025년 취득분(③)은 인구감소지역만 대상입니다 — 소재지(${sgg})는 취득일(${acq}) 기준 인구감소지역이 아닙니다.`);
     } else {
-      const excluded = populationDeclineLocationExcluded(sgg, kind, acq);
-      if (excluded === "capital") reasons.push(`수도권 소재 ${kind === "decline" ? "인구감소지역(접경지역 제외)" : "인구감소관심지역"}은 대상이 아닙니다 (${L.DECREE_35_6_4}).`);
-      if (excluded === "metro_district") reasons.push(`광역시 소재 지역(군 제외)은 대상이 아닙니다 (${L.DECREE_35_6_4}).`);
+      const excluded = filtered?.excluded ?? populationDeclineLocationExcluded(sgg, kind, acq);
+      const designated = `소재지(${sgg})는 취득일(${acq}) 기준 ${kind === "decline" ? "인구감소지역" : "인구감소관심지역"}으로 지정된 곳이지만`;
+      if (excluded === "capital") reasons.push(`${designated} 수도권${kind === "decline" ? "(접경지역 제외)" : ""}에 있어 대상이 아닙니다 (${L.DECREE_35_6_4}2호).`);
+      if (excluded === "metro_district") reasons.push(`${designated} 광역시${kind === "decline" ? "(군 지역 제외)" : ""}에 있어 대상이 아닙니다 (${L.DECREE_35_6_4}2호).`);
       if (!excluded) {
         // 가액 한도(영 §35의6④1호) — 12억원은 2026.1.1. 시행본부터, 수도권을 제외한 인구감소지역만
         const cap = regime.clause4 && kind === "decline" && !isCapital ? C.POP_PRICE_CAP_NON_CAPITAL_DECLINE : C.POP_PRICE_CAP;
@@ -144,7 +163,8 @@ export function assessPopDeclineReduction(args: RegionalAssessArgs): RegionalHou
       warnings.push(`공동명의(지분 ${share}) — 75만원·150만원 한도에 취득 지분율을 곱해 계산했습니다. 공동명의 한도 단위는 해석례를 찾지 못했습니다(확인 필요 · 생애최초 한도와 같은 방식 유추).`);
     }
   } else {
-    warnings.push("2025년 취득분(③) — 인구감소지역 목록은 당시 지정 고시 기준으로 확인해야 합니다. 이 계산기의 지역 자료는 행정안전부 고시 제2025-78호 기준이라 2025년 중 지정 변동이 있었다면 다를 수 있습니다(확인 필요).");
+    // 2025년 내내 효력이 있던 지정은 제2024-15호뿐이다(다음 인구감소지역 지정은 제2026-61호 · 2026.10.20.) — 89곳에 영 §35의6④2호를 거친 84곳이 엔진 집합과 같다(AF-17)
+    warnings.push("2025년 취득분(③) — 인구감소지역은 2025년에 효력이 있던 행정안전부 고시 제2024-15호(인구감소지역 지정 변경 고시 · 2023.7.1.부터 적용)의 지정으로 판정했습니다.");
   }
   warnings.push(
     `인구감소지역 주택 감면 적용 — ${clause}. 취득일부터 3년 이내에 해당 주택을 매각·증여하면 경감된 취득세를 추징합니다(${L.SECTION_75_5_6}). ` +
@@ -182,6 +202,7 @@ export function assessUnsoldAptReduction(args: RegionalAssessArgs): RegionalHous
   }
   if (input.acquiredBy !== "individual") reasons.push(`${L.SECTION_33_3_4} 2호는 법인·단체가 취득하는 경우를 제외합니다.`);
   if (args.propertyType !== "housing") reasons.push(`${L.SECTION_33_3_4}는 아파트가 대상입니다 — 물건 유형 「주택」으로 계산해야 합니다.`);
+  pushLuxuryExclusion(input, acq, reasons, legalBasis);
   if (input.acquisitionCause === "burdened_gift" || args.acquisitionCause === "burdened_gift") {
     reasons.push(`${L.SECTION_33_3_4} 2호는 유상거래에서 부담부증여를 제외합니다.`);
   } else if (args.acquisitionCause !== "purchase") {
