@@ -40,6 +40,7 @@ import { ASSET_KIND_LABELS } from "@/components/calc/transfer/asset-labels";
 import { isBgSuccessorRight } from "./transfer-successor-right";
 import { priorGiftDateAfterIssue } from "./prior-gift-date-rule";
 import { bgRoundMarriageBirthIssue } from "./transfer-bg-round-marriage-birth";
+import { bgR6PriorGiftFieldIssue } from "./transfer-bg-r6-gate";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 import {
   BG_PRESUMED_LABEL,
@@ -711,6 +712,10 @@ export function validateBurdenedGiftAsset(
   if (roundMbIssue) {
     return fieldError(`bgPriorGifts.${roundMbIssue.index}.roundMarriageBirthDeduction`, `${label}: 사전증여 #${roundMbIssue.index + 1} — ${roundMbIssue.message}`);
   }
+  // (6-c) §58 R-6 — 증여세 마법사와 같은 판정(재산세과-602 「그 회차 납부세액공제」·더 이른 증여·「그 회차 증여세 과세가액」).
+  //   이 화면 증여세는 증여세 마법사를 거치지 않는다 — ⑫ `refineBgPriorGiftDates`와 같은 함수(`transfer-bg-r6-gate.ts`)
+  const r6Issue = bgR6PriorGiftFieldIssue(formTransferDate, asset);
+  if (r6Issue) return fieldError(r6Issue.field, `${label}: 부담부증여 증여세 — ${r6Issue.message}`);
 
   return null;
 }

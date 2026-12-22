@@ -14,6 +14,7 @@ import { successorGiftHouseholdConsolidates } from "@/lib/tax-engine/one-house/r
 import { successorGiftHouseholdStartIssue } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
 import { z } from "zod";
 import { bgRoundMarriageBirthApiIssue } from "@/lib/calc/transfer-bg-round-marriage-birth";
+import { bgR6PriorGiftIssue } from "@/lib/calc/transfer-bg-r6-gate";
 import type { DonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes";
 import { successorAptMaxResidenceMonths } from "@/lib/tax-engine/redevelopment-lthd";
@@ -594,6 +595,9 @@ export function refineBgPriorGiftDates(
     // 부표 3 ⑨ 그 회차 혼인·출산 공제액 — 쓰이지 않는 행의 값·합계 1억 초과(⑧ `bgRoundMarriageBirthIssue`와 같은 술어·문구)
     const mb = bgRoundMarriageBirthApiIssue(info?.priorGiftsWithin10Years ?? [], data.transferDate, info?.donorRelation);
     if (mb) issue([...base, "priorGiftsWithin10Years", mb.index, "roundMarriageBirthDeduction"], mb.message);
+    // §58 R-6 — ⑧ `validateBurdenedGiftAsset` (6-c)와 같은 함수(엔진과 같은 행 매핑 `burdenedGiftPriorGifts`). 합산 info는 주 자산 행을 물려받는다
+    const r6 = bgR6PriorGiftIssue(data.transferDate, info as Parameters<typeof bgR6PriorGiftIssue>[1]);
+    if (r6) issue([...base, "priorGiftsWithin10Years"], r6);
   };
   check(data.burdenedGiftInfo, ["burdenedGiftInfo"]);
   check(data.burdenedGiftWholeInfo, ["burdenedGiftWholeInfo"]);

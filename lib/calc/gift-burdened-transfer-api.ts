@@ -193,11 +193,13 @@ export function buildGiftBurdenedTransferBody(
   // 증여 마법사 사전증여 행에는 증여자가 따로 있으므로 §47② 합산 대상(같은 증여자)만 싣는다 —
   // 주 건 계산(`calcGiftTax` · `isAggregationDonor`)과 같은 술어. 합산되지 않는 회차의 §53 공제는 아래 priorUsedDeduction이 받는다.
   // ⑤ 과세표준·⑦ 산출세액은 §58 기납부세액공제의 한도·대상이다 — 빠지면 공제가 0이 된다(⑧이 동일인 회차에 필수로 요구).
-  // §58② drop-out 직전 회차 공제 차단(`giftDropoutPriorDeductionIssue`)은 양도 route ⑫(burdenedGiftInfo)에 없다 — 화면은 증여세 ⑧(2·3단계)·
-  // 증여 API ⑫가 같은 행을 먼저 막고, GiftTaxForm handleCalculate는 증여 API가 실패하면 이 호출 전에 끝난다. 양도 API 직접 호출은 별건.
+  // §58 R-6 drop-out 차단(`giftDropoutPriorDeductionIssue` 등)은 양도 route ⑫도 같은 함수로 본다(`bgR6PriorGiftIssue` — 2026-12-22).
+  // 증여세 ⑧(2·3단계)·증여 API ⑫가 같은 행을 먼저 막고, GiftTaxForm handleCalculate는 증여 API가 실패하면 이 호출 전에 끝난다.
   const priorGiftsWithin10Years = form.priorGifts.some((p) => p.giftDate)
     ? form.priorGifts
-        .filter((p) => p.giftDate && isAggregationDonor(p, form.donor as GiftDonorRelation))
+        // 조특법 §30의5·§30의6 특례 행은 §47② 일반 합산에 들지 않는다(엔진 `aggregatePriorGiftsForGift` — 특례 스트림 별도 합산).
+        //   일반 행으로 실으면 양도 쪽 합산·R-6 판정이 증여 쪽과 갈린다(양도 ⑫만 막고 증여 화면엔 풀 칸이 없음 — 2026-12-22 리뷰)
+        .filter((p) => p.giftDate && p.specialTreatmentType === undefined && isAggregationDonor(p, form.donor as GiftDonorRelation))
         .map((p) => ({
           giftDate: p.giftDate,
           giftAmount: p.giftAmount ?? 0,
@@ -212,6 +214,11 @@ export function buildGiftBurdenedTransferBody(
           ...(p.giftTaxTimeBarred === true ? { giftTaxTimeBarred: true } : {}),
           // 그 회차 납부세액공제 — 겹쳐 쌓이지 않는 합산이면 주 건과 같이 ⑭ = Σ(⑦ − 이 값)(재산세과-602). 0은 「공제 없음」이라 보존
           ...(p.roundPriorTaxCredit !== undefined ? { roundPriorTaxCredit: p.roundPriorTaxCredit } : {}),
+          // 그 회차 증여세 과세가액 — 양도 route ⑫ R-6 게이트(`bgR6PriorGiftIssue`)가 증여 ⑫와 같은 판정을 하려면 같이 실어야 한다
+          ...(p.roundGiftTaxableValue !== undefined ? { roundGiftTaxableValue: p.roundGiftTaxableValue } : {}),
+          // 조특법 §71 감면 농지 회차 — 주 건처럼 합산 가액 = 과세부분 ㉯(§71⑥)·R-6 농지 판정. 빠지면 양도 쪽만 총액으로 합산한다
+          ...(p.farmlandReductionApplied === true ? { farmlandReductionApplied: true } : {}),
+          ...(p.farmlandTaxablePortion !== undefined ? { farmlandTaxablePortion: p.farmlandTaxablePortion } : {}),
         }))
     : undefined;
 

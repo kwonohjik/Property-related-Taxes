@@ -164,6 +164,10 @@ export interface EdPriorGiftRow {
   isExcessDividend?: boolean;
   /** 그 회차에서 공제한 소득세 상당액 */
   creditedIncomeTax?: string;
+  /** 그 회차 납부세액공제(§58) — 겹쳐 쌓이지 않는 합산 회차에서만 칸이 열린다. 3-state(공란 = 미입력 · "0" = 공제 없음) */
+  roundPriorTaxCredit?: string;
+  /** 그 회차 증여세 과세가액 — 역산 공제가 한도보다 작은 탈락 회차에서만 칸이 열린다. 3-state 같음 */
+  roundGiftTaxableValue?: string;
 }
 
 /** §45의3 일감몰아주기 — 주주 roster 1행 (전부 string) */

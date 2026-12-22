@@ -211,5 +211,12 @@ export interface BurdenedGiftFormSlice {
      * 옛 저장분엔 없다 — normalize가 "0"으로 채우지 않는다(자동 채움 금지).
      */
     roundMarriageBirthDeduction?: string;
+    /**
+     * 그 회차 신고서의 납부세액공제(§58 — 원, string). 겹쳐 쌓이지 않는 합산(재산세과-602)의 합산 회차에서만 칸이 열리고 ⑧·⑫가 요구한다.
+     * 3-state — 공란 = 미입력, "0" = 공제 없음. 옛 저장분엔 없다(normalize가 채우지 않는다).
+     */
+    roundPriorTaxCredit?: string;
+    /** 그 회차 증여세 과세가액(원, string) — 탈락 회차 역산 공제가 한도보다 작을 때만 칸이 열리고 ⑧·⑫가 요구한다. 3-state 같음. */
+    roundGiftTaxableValue?: string;
   }>;
 }
