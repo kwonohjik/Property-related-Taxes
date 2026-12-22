@@ -24,6 +24,7 @@ import { ALLOCATION_DENOMINATOR_ZERO_FULL_NOTICE, ALLOCATION_NONPOSITIVE_DENOMIN
 import { selfBuiltPenaltyBasisFormula } from "@/lib/tax-engine/transfer-tax-self-built-display";
 import type { PerPropertyBreakdown } from "@/lib/tax-engine/types/transfer-aggregate.types";
 import { LOSS_OFFSET_PART_LABEL } from "@/lib/tax-engine/transfer-tax-split-display";
+import { lthdRemainderText } from "@/lib/tax-engine/lthd-same-piece";
 
 /**
  * 엔진 §95③ 12억 초과 안분 STEP formula(문자열)를 Frac 분수 표기로 변환 (PR #746 표준).
@@ -131,7 +132,7 @@ export function buildLthFormula(p: PerPropertyBreakdown): string {
   const taxable = assetTaxableGain(p);
   if (taxable <= 0) return `장특공제 ${fmt(lth)}`;
   const ratePct = ((lth / taxable) * 100).toFixed(1).replace(/\.0$/, "");
-  return `과세대상양도차익 ${fmt(taxable)} × ${ratePct}% = ${fmt(lth)}`;
+  return `과세대상양도차익 ${fmt(taxable)} × ${ratePct}%${lthdRemainderText(taxable, Number(ratePct), lth)} = ${fmt(lth)}`;
 }
 
 /**

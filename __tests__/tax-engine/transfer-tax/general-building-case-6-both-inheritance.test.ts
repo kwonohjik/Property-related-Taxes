@@ -137,9 +137,9 @@ describe("#6: 통합 계산 — 건물 보유 14년 + 가산세 0", () => {
 
   it("anchor #14 — 건물 LTHD = 76,747,304 (보유 14년 28%, 사례 32와 변경)", () => {
     // 건물 양도차익 = 302,061,668 - 266,004,044 - 6,844,394 = 29,213,230
-    // LTHD = 29,213,230 × 28% = 8,179,704... applyRate floor
+    // LTHD = floor((356,884,692 + 29,213,230) × 28%) − 토지 99,927,713 = 108,107,418 − 99,927,713 = 8,179,705 (절사 잔액 1원을 건물이 받는다)
     // 실제 엔진 도출값 (첫 실행 후 anchor 고정 — 회귀 보호)
-    expect(buildingBreakdown?.longTermHoldingDeduction).toBe(8_179_704);
+    expect(buildingBreakdown?.longTermHoldingDeduction).toBe(8_179_705);
   });
 
   it("anchor #15 — 건물 §114조의2 가산세 = 0 (newConstruction 아님)", () => {
@@ -152,12 +152,12 @@ describe("#6: 통합 계산 — 건물 보유 14년 + 가산세 0", () => {
 
   it("anchor #17 — 양도소득금액 합계 (양도차익 − LTHD)", () => {
     // 토지: 356,884,692 - 99,927,713 = 256,956,979
-    // 건물: 29,213,230 - 8,179,704 = 21,033,526
-    // 합계: 277,990,505
+    // 건물: 29,213,230 - 8,179,705 = 21,033,525
+    // 합계: 277,990,504
     const totalIncome = properties.reduce(
       (sum, p) => sum + (p.income ?? 0),
       0,
     );
-    expect(totalIncome).toBe(277_990_505);
+    expect(totalIncome).toBe(277_990_504);
   });
 });

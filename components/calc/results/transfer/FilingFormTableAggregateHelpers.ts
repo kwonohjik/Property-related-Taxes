@@ -45,7 +45,7 @@ import { sumReductionEligibleIncome } from "./reduction-eligible-income";
 import { selectPriorFiledIndices } from "@/lib/calc/multi-prior-filed";
 import { baseCardId } from "@/lib/tax-engine/general-building-share-id";
 import { assetOfCardSuffix } from "./sale-split-unentered-notice";
-import { GB_CARD_BASE_IDS } from "./gb-part-card";
+import { GB_CARD_BASE_IDS } from "@/lib/tax-engine/general-building-share-id";
 import { isGbPartCard } from "./gb-part-card";
 import { preDeemedAcqDateNote, preDeemedAcqPriceNote, preDeemedDetailOfCard } from "./pre-deemed-purchase-filing-note";
 import { purchasedPartParentIdOf } from "@/lib/tax-engine/general-building-share-id";

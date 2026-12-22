@@ -56,6 +56,7 @@ import type { SplitPartResult } from "./types/transfer-split-gain.types";
 import type { UsageConversionDetail } from "./types/transfer-result.types";
 import type { FbLthdSliceDetail } from "./types/fb-lthd.types";
 import { applyRental97Lthd } from "./transfer-tax-lthd-rental97";
+import { lthdAfterSameRateParts, lthdOfSamePieceParts } from "./lthd-same-piece";
 
 export interface LongTermHoldingResult {
   deduction: number;
@@ -466,8 +467,12 @@ export function calcLongTermHoldingDeduction(
     const buildingRate = ownsBuilding ? rateForYears(splitDetail.building.holdingYears) : 0;
     // F-1 (2026-10-07): D10-06이 이 분기를 빠뜨렸다 — `landRate`는 표2에서 보유분+거주분을 double로 더한
     //   값이라(0.6799999999999999) applyRate면 파트 공제액이 1원 과소가 된다(실측 652,799,999 ↔ 652,800,000).
-    const landDed = ownsLand ? applyLthdRate(Math.max(landTaxableGain, 0), landRate) : 0;
-    const buildingDed = ownsBuilding ? applyLthdRate(Math.max(buildingTaxableGain, 0), buildingRate) : 0;
+    // 토지·건물 공제율이 같으면 합계 × 율 — 절사 잔액은 건물이 받는다(`lthd-same-piece.ts`). 소유하지 않는 파트는 0이라 영향이 없다.
+    // 배율 초과 부수토지 파트(아래 `nb`)는 묶지 않는다 — §104①8호로 따로 과세되는 몫이라 토지·건물 잔액을 옮기지 않는다.
+    const [landDed, buildingDed] = lthdOfSamePieceParts([
+      { taxableGain: ownsLand ? landTaxableGain : 0, rate: landRate },
+      { taxableGain: ownsBuilding ? buildingTaxableGain : 0, rate: buildingRate },
+    ]);
 
     // SplitPartResult 에 공제율·공제액 채우기 (참조 수정)
     // 과세 양도차익도 함께 역기입 — 소비자(파트별 세율 §104⑤)가 `gain`(안분 전)과
@@ -654,7 +659,7 @@ export function calcLongTermHoldingDeduction(
   const rental97LthdDetail = rental97.rental97LthdDetail;
 
   if (rate > 0) {
-    const deduction = applyLthdRate(taxableGain, rate);
+    const deduction = lthdAfterSameRateParts(input.samePiecePriorLthdGains, taxableGain, rate);
     return { deduction, rate, holdingPeriod, rental97LthdDetail, ...cardEcho, ...(cardLandCap ? { landHoldingResidenceCap: cardLandCap } : {}) };
   }
 

@@ -242,6 +242,7 @@ export type { FamilyBusinessInheritanceTransferInput, FamilyBusinessCgtDetail } 
 
 // ── 수정신고(경정) 타입 (800줄 정책 — sibling 파일 분리) ──
 import type { AmendmentInput } from "./transfer-amendment.types";
+import type { SameRateGain } from "../lthd-same-piece";
 export type { AmendmentInput, AmendmentDetail, AmendmentUnderReductionMode } from "./transfer-amendment.types";
 
 /** `TransferTaxInput.splitCarryoverBasis`의 파트 한 칸 — 해결자 전용(와이어 아님). */
@@ -1274,6 +1275,12 @@ export interface TransferTaxInput {
   conversionDate?: Date;
   /** 용도변경 당시 다주택자(중과대상) 여부. true → LTHD 기산일 = conversionDate. false → acquisitionDate 유지. */
   wasMultiHouseAtConversion?: boolean;
+
+  /**
+   * [엔진 내부] 같은 물건의 앞 파트 카드(일반건물 토지·건물·증축)가 받은 장기보유특별공제율과 과세 양도차익 — 공제율이 같으면
+   * 합계 × 율 기준으로 절사 잔액을 이 카드가 받는다(`lthd-same-piece.ts`). 합산 엔진 `buildAssetRecords`만 채운다. Zod(⑫)에 열지 않는다.
+   */
+  samePiecePriorLthdGains?: SameRateGain[];
 
   // ── §114조의2 가산세 판정용 필드 ──
   /** 취득가 산정 방식 (actual 실거래가 / estimated 환산 / appraisal 감정 / salesCase 매매사례가액 §176의2③1호) */

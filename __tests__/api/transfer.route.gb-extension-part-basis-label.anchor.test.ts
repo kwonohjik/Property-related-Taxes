@@ -96,12 +96,12 @@ describe("증축 × §163⑨ 상속·증여 파트", () => {
     expect(r1.acq.building1).toBe(BLD_SEC164("150,000,000"));
   });
 
-  it("🔴 1980 상속 · ② 채택 → 토지 단서 1호 · 건물1 단서 2호 · 108,682,158 불변", async () => {
+  it("🔴 1980 상속 · ② 채택 → 토지 단서 1호 · 건물1 단서 2호 · 108,682,157", async () => {
     const r1 = await single(900_000_000, INH, {
       landAcquisitionDate: "1980-05-01", acquisitionDate: "1980-05-01", publishedValueAtInheritance: "50000000",
       gbBuildingInheritedValue: "20000000", actualSalePrice: "900000000",
     }, EXT, { gbExtensionDate: "1995-05-01" });
-    expect(r1.tax).toBe(108_682_158);
+    expect(r1.tax).toBe(108_682_157); // 2026-12-22 장특 절사 잔액 반영(토지·건물 합계 × 율) — 종전 108,682,158
     expect(r1.acq.land).toBe(LAND_SEC164("205,000,000"));
     expect(r1.acq.building1).toBe(BLD_SEC164("150,000,000"));
   });

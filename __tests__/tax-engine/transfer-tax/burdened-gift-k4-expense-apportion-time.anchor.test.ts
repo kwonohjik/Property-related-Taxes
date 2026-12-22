@@ -136,7 +136,7 @@ describe("W-5 — 자본적지출은 취득시 · 양도비는 양도시 비율"
  * 실측: 종전(둘 다 취득시) **1,031,095,740** → 현행 **1,031,013,501** = **82,239원** 차이.
  */
 describe("W-5 — 세율이 갈리면 세액이 움직인다", () => {
-  const ANS_UNAPPROVED_TAX = 1_031_013_501;
+  const ANS_UNAPPROVED_TAX = 1_031_013_500; // 2026-12-22 장특 절사 잔액 반영(토지·건물 합계 × 율) — 종전 1,031,013,501
 
   it("🔴 허가·사용승인 미이행 케이스 — 결정세액이 성질별 안분에 반응한다", () => {
     const r = run({ unapprovedBuilding: true, capitalExpenditure: 30_000_000, transferExpense: 10_000_000 });

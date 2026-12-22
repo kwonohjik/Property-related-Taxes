@@ -192,12 +192,12 @@ describe("함께 양도 일반건물 — 산식이 단건과 같다", () => {
     });
   });
 
-  it("일반건물 + 상속 일반건물 → 각자 자기 단건 산식(짝 카드 섞임 없음) · 결정세액 583,970,701 불변", async () => {
+  it("일반건물 + 상속 일반건물 → 각자 자기 단건 산식(짝 카드 섞임 없음) · 결정세액 583,970,700", async () => {
     const a = await run(form(T, [asset(1, BUY_EXT)]));
     const b = await run(form(T, [asset(1, INH)]));
     const f = form(T * 2, [asset(1, BUY_EXT), asset(2, INH)], COMPANION);
     const r = await run(f);
-    expect(r.tax).toBe(583_970_701);
+    expect(r.tax).toBe(583_970_700); // 2026-12-22 장특 절사 잔액 반영(토지·건물 합계 × 율) — 종전 583,970,701
     expect(byBase(r.formulas, "primary")).toEqual(a.formulas);
     expect(byBase(r.formulas, f.assets[1].assetId)).toEqual(b.formulas);
   });
