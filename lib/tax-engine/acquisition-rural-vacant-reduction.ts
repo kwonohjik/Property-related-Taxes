@@ -14,10 +14,11 @@ import { calcLimited25 } from "./acquisition-limited-25";
 import { applyRate } from "./tax-utils";
 import { readOrdinanceRate, pct, type RegionalAssessArgs } from "./acquisition-pop-decline-reduction";
 import { pushLuxuryExclusion } from "./acquisition-pop-decline-reduction";
+import type { RegionalHousingReductionInput } from "./types/acquisition-regional-housing.types";
+import type { AcquisitionTaxInput } from "./types/acquisition.types";
 import { resolveRuralHousingRegime, resolveVacantHouseRange } from "./acquisition-regional-housing-era";
 import { isRealIsoDate } from "./utc-date";
-import type { RegionalHousingDetail, RegionalHousingReductionInput } from "./types/acquisition-regional-housing.types";
-import type { AcquisitionTaxInput } from "./types/acquisition.types";
+import type { RegionalHousingDetail } from "./types/acquisition-regional-housing.types";
 
 const won = (n: number) => n.toLocaleString("ko-KR");
 
