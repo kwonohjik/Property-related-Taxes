@@ -70,7 +70,7 @@ import {
 import { extractRelevantBuildingStdSnapshots } from "@/lib/storage/use-auto-save-calculation";
 import { resolveReceiveOnlyDisplay } from "@/components/calc/results/transfer/receive-only-display";
 import {
-  TRANSFER_PRINT_SECTIONS,
+  transferPrintSectionsFor,
   type TransferPrintSectionId,
 } from "@/lib/print/transfer-print-sections";
 import { highValueThresholdForDisplay } from "@/lib/calc/high-value-threshold-display";
@@ -130,6 +130,8 @@ export function TransferTaxResultView({
   // asset prop 미전달 시 formData.assets[0] 자동 fallback
   // (호출부에서 asset 안 넘기는 경우 carryover 정보 표시 위해 필수)
   const resolvedAsset = asset ?? formData?.assets[0];
+  // 출력 항목 목록의 PHD 이름 — 본문 제목과 같은 판정(`isPhdApartment`)
+  const printGroups = useMemo(() => transferPrintSectionsFor(isPhdApartment(resolvedAsset)), [resolvedAsset]);
   // 이월과세 시나리오 비교가 돈 경우만 — 의제일 ≤ 증여 등기접수일 고지 + 겹치는 엔진 주의사항 한 줄 제거(판정값 불변)
   const carryoverDeemed = result.carryoverTaxationDetail ? nblCarryoverDeemedBeforeGift(resolvedAsset) : undefined;
 
@@ -236,7 +238,7 @@ export function TransferTaxResultView({
       <RegulatedAreaAssumptionLine form={formData} />
 
       <PrintSelectionPanel
-        allGroups={TRANSFER_PRINT_SECTIONS}
+        allGroups={printGroups}
         selectedIds={selectedPrintIds}
         availableIds={availablePrintIds}
         onChange={setSelectedPrintIds}
