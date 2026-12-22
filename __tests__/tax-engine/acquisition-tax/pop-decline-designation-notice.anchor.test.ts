@@ -61,3 +61,17 @@ describe("AF-18 — 지정 고시엔 있으나 영 §35의6④2호(수도권·�
     expect(house(200_000_000, "2025-03-11", pop({ regionCode: "41820" })).popDeclineDetail?.isEligible).toBe(true);
   });
 });
+
+describe("AF-17 보완 — 2025년에는 인구감소관심지역 지정이 없다(첫 관심지역 고시 제2025-78호 2026.1.1. 시행)", () => {
+  it("강릉 51150 2025-06-01 → 불성립 · 사유에 「관심지역입니다」 없음 · 「인구감소지역이 아닙니다」", () => {
+    const d = house(200_000_000, "2025-06-01", pop({ regionCode: "51150" })).popDeclineDetail;
+    expect(d?.isEligible).toBe(false);
+    const why = d?.ineligibleReasons.join(" ") ?? "";
+    expect(why).not.toContain("인구감소관심지역입니다");
+    expect(why).toContain("소재지(51150)는 취득일(2025-06-01) 기준 인구감소지역이 아닙니다");
+  });
+  it("2026년 취득분 강릉은 관심지역으로 판정(형제 대조) — 감면 성립", () => {
+    expect(house(200_000_000, "2026-06-01", pop({ regionCode: "51150" })).popDeclineDetail?.isEligible).toBe(true);
+  });
+});
+

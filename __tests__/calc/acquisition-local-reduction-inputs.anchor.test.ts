@@ -365,6 +365,13 @@ describe("소재지 코드 · 표시 보조", () => {
     expect(line(pd({ regionCode: "", regionCodeManual: "12210", balancePaymentDate: "2026-08-01" }))).toContain("인구감소관심지역으로 지정됐지만 광역시 소재라");
     expect(engineOf(pd({ regionCode: "26200" })).popDeclineDetail?.ineligibleReasons.join(" ")).toContain("인구감소지역으로 지정된 곳이지만 광역시");
   });
+  it("AF-17 보완 2025년 취득분 관심지역 시군구 — 관심지역 지정 전이라 「관심지역」이라 쓰지 않는다", () => {
+    const line = (f: FormState) => popDeclineAreaLine(f, popDeclineFlags(f).acquisitionDate, popDeclineFlags(f).regime);
+    const l = line(pd({ regionCode: "51150", balancePaymentDate: "2025-06-01" }));
+    expect(l).toContain("해당 지역 아님");
+    expect(l).not.toContain("인구감소관심지역 —");
+    expect(line(pd({ regionCode: "51150", balancePaymentDate: "2026-06-01" }))).toContain("인구감소관심지역");
+  });
   it("AF-25 저장본 철거일 형식 이상값 — normalize는 보존 · ⑧이 형식에서 막는다(⑫ 400 선차단) · 달력에 없는 날은 엔진 사유", () => {
     for (const bad of ["2026.03.10", "abc", "2026-3-10"]) {
       const f = vh({ vacantHouseDemolishDate: bad });

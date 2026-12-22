@@ -113,7 +113,8 @@ export function popDeclineAreaLine(form: FormState, date: string, regime: PopDec
   const filtered = area.kind === null ? taxFilteredPopulationDeclineDesignation(sgg, date) : null;
   const kind = area.kind ?? filtered?.kind ?? null;
   if (kind === null) return `해당 지역 아님 — 소재지(시군구 코드 ${sgg})는 취득일 기준 인구감소지역·인구감소관심지역이 아닙니다`;
-  if (kind === "interest" && !regime.clause4) return `인구감소관심지역 — 2025년 취득분은 인구감소지역만 대상이라 해당하지 않습니다 (시군구 코드 ${sgg})`;
+  // 2025년에는 관심지역 지정 고시가 없다(첫 관심지역 고시 2026.1.1. 시행) — 엔진 사유와 같은 판정(AF-17 보완)
+  if (kind === "interest" && !regime.clause4) return `해당 지역 아님 — 소재지(시군구 코드 ${sgg})는 취득일 기준 인구감소지역이 아닙니다 (2025년 취득분은 인구감소지역만 대상)`;
   const excluded = filtered?.excluded ?? populationDeclineLocationExcluded(sgg, kind, date);
   const name = kind === "decline" ? "인구감소지역" : "인구감소관심지역";
   if (excluded === "capital") return `${name}으로 지정됐지만 수도권${kind === "decline" ? "(접경지역 제외)" : ""} 소재라 대상이 아닙니다 (시군구 코드 ${sgg})`;

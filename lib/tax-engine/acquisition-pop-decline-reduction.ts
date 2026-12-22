@@ -116,7 +116,8 @@ export function assessPopDeclineReduction(args: RegionalAssessArgs): RegionalHou
     if (kind === null) {
       reasons.push(`소재지(${sgg})는 취득일(${acq}) 기준 인구감소지역·인구감소관심지역이 아닙니다.`);
     } else if (kind === "interest" && !regime.clause4) {
-      reasons.push(`2025년 취득분(③)은 인구감소지역만 대상입니다 — 소재지(${sgg})는 인구감소관심지역입니다.`);
+      // 2025년에는 관심지역 지정 고시가 없다(첫 관심지역 고시 제2025-78호 2026.1.1. 시행) — 「관심지역」이라 쓰지 않는다(AF-17 보완)
+      reasons.push(`2025년 취득분(③)은 인구감소지역만 대상입니다 — 소재지(${sgg})는 취득일(${acq}) 기준 인구감소지역이 아닙니다.`);
     } else {
       const excluded = filtered?.excluded ?? populationDeclineLocationExcluded(sgg, kind, acq);
       const designated = `소재지(${sgg})는 취득일(${acq}) 기준 ${kind === "decline" ? "인구감소지역" : "인구감소관심지역"}으로 지정된 곳이지만`;
