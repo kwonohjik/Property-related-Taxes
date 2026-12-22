@@ -256,6 +256,8 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): void {
   // STEP 4.1·4.2: 1세대1주택 특례(표2) 적용 시 보유분/거주분 sub-step 정식 emit.
   // 명세서 카드의 "보유 기간분 장특"·"거주 기간분 장특" 행에 step.formula 자동 매핑 (정확한 안분율 노출).
   // 비특례 케이스는 sub-step 미발생 (보유분 일률 표1 적용 — UI는 표1 안내 노출).
+  //   예외: §155⑳ 시나리오 B 조기반환 경로(`transfer-tax-rental-housing-step.ts`)는 표1이어도 보유 sub-step 하나를 낸다 — 표지 없는
+  //   결과를 화면이 옛 결과로 보고 「거주 ≥ 24개월 = 표2」로 추정하는 것을 막는다(거주 sub-step은 내지 않는다 — 존재 자체가 표2 신호).
   // 단일축 시기(2009~2020 양도분 표2)는 거주분이 없어 나눌 것이 없다 — sub-step을 내지 않는다.
   const splitSub = splitFormula ? buildSplitLthdSubFormulas(splitArgs!) : null;
   if (singleAxisTable2 && !lthd982Applied && longTermHoldingDeduction > 0) {
