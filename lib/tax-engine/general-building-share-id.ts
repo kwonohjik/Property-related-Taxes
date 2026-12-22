@@ -25,6 +25,9 @@
  *   지분 간 값이 섞인다.
  */
 
+/** 일반건물 일괄이 쪼갠 파트 카드의 base id 전부(매입분 꼬리 카드 `__purchased` 제외). */
+export const GB_CARD_BASE_IDS: ReadonlySet<string> = new Set(["land", "land_business", "land_nbl", "building", "building1", "building2"]);
+
 /** 지분 인덱스 접미사 구분자. 카드 id에 이 문자가 있으면 지분 분할 결과다. */
 export const SHARE_ID_SEPARATOR = "#";
 

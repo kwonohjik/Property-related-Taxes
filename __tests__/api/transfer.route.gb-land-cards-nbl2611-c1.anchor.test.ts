@@ -75,7 +75,7 @@ const STATES = {
 const TAX = {
   "est-within": 150_960_000, "ext-within": 253_865_787, "act-within": 141_060_000,
   "est-split": 155_631_000, "ext-split": 265_025_235, "act-split": 145_910_000,
-  "est-whole": 176_792_500, "ext-whole": 288_866_489, "act-whole": 171_050_000,
+  "est-whole": 176_792_500, "ext-whole": 288_866_488, "act-whole": 171_050_000,
 } as const;
 
 describe("NBL2611-C1 V10-BX08 — GB 토지 카드 구성 단일 leaf (3경로 × 3상태)", () => {

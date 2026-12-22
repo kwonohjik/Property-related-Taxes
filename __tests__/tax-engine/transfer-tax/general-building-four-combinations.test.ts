@@ -17,7 +17,7 @@
  * 세율 검증 (mock rates 기준 — 14M·50M·88M·150M 구간):
  *   AA: 과세표준 36,221,821 → 15% 구간: floor(36,221,821×0.15) - 1,260,000 = 4,173,273
  *   EA: 과세표준 131,418,416 → 35% 구간: floor(131,418,416×0.35) - 15,440,000 = 30,556,445
- *   EE: 과세표준 146,200,563 → 35% 구간: floor(146,200,563×0.35) - 15,440,000 = 35,730,197
+ *   EE: 과세표준 146,200,562 → 35% 구간: floor(146,200,562×0.35) - 15,440,000 = 35,730,196
  *
  * anchor 정책: 모두 toBe() 정확 일치. ±0원.
  */
@@ -418,10 +418,10 @@ describe("조합 EA: 양도소득금액·세액", () => {
 // LTHD:
 //   land (19년 30%): 62,558,638
 //   b1: 0 (차손)
-//   b2 (15년 30%): floor(10,069,492 × 0.30) = 3,020,847
+//   b2 (15년 30%): floor((208,528,796 + 10,069,492) × 0.30) − 62,558,638 = 3,020,848 (절사 잔액 1원)
 //
-// 통산: 양수 income = 145,970,158 + 7,048,645 = 153,018,803
-//       음수 = 4,318,240 → 흡수 후 totalIncomeAfterOffset = 148,700,563
+// 통산: 양수 income = 145,970,158 + 7,048,644 = 153,018,802
+//       음수 = 4,318,240 → 흡수 후 totalIncomeAfterOffset = 148,700,562
 
 describe("조합 EE (원=환산, 증축=환산): 자산 카드 취득가", () => {
   const out = buildGeneralBuildingAssetCards(COMBO_EE);
@@ -490,23 +490,23 @@ describe("조합 EE: 양도소득금액·세액", () => {
     expect(lP?.longTermHoldingDeduction).toBe(62_558_638);
   });
 
-  it("EE-T13 — 건물2 LTHD (15년 30%) = 3,020,847", () => {
-    // floor(10,069,492 × 0.30) = 3,020,847
-    expect(b2P?.longTermHoldingDeduction).toBe(3_020_847);
+  it("EE-T13 — 건물2 LTHD (15년 30%) = 3,020,848", () => {
+    // floor((208,528,796 + 10,069,492) × 0.30) − 62,558,638 = 3,020,848
+    expect(b2P?.longTermHoldingDeduction).toBe(3_020_848);
   });
 
-  it("EE-T14 — totalIncomeAfterOffset = 148,700,563", () => {
-    expect(result.aggregated.totalIncomeAfterOffset).toBe(148_700_563);
+  it("EE-T14 — totalIncomeAfterOffset = 148,700,562", () => {
+    expect(result.aggregated.totalIncomeAfterOffset).toBe(148_700_562);
   });
 
-  it("EE-T15 — 산출세액 = 35,730,197 (mock rates 35% 구간)", () => {
-    // 과세표준 = 148,700,563 - 2,500,000 = 146,200,563
-    // floor(146,200,563 × 0.35) - 15,440,000 = 51,170,197 - 15,440,000 = 35,730,197
-    expect(result.aggregated.calculatedTax).toBe(35_730_197);
+  it("EE-T15 — 산출세액 = 35,730,196 (mock rates 35% 구간)", () => {
+    // 과세표준 = 148,700,562 - 2,500,000 = 146,200,562
+    // floor(146,200,562 × 0.35) - 15,440,000 = 51,170,196 - 15,440,000 = 35,730,196
+    expect(result.aggregated.calculatedTax).toBe(35_730_196);
   });
 
   it("EE-T16 — 지방소득세 = 3,573,019", () => {
-    // floor(35,730,197 × 0.1) = 3,573,019
+    // floor(35,730,196 × 0.1) = 3,573,019
     expect(result.aggregated.localIncomeTax).toBe(3_573_019);
   });
 
@@ -618,8 +618,8 @@ describe("사례 33 호환성: acquisitionMode 미입력 시 estimated fallback"
     expect(b2?.acquisitionPrice).toBe(32_978_880);
   });
 
-  it("COMPAT-03 — EE 산출세액 = 35,730,197 (원건물 환산 모드에서 건물2 환산과 별개)", () => {
+  it("COMPAT-03 — EE 산출세액 = 35,730,196 (원건물 환산 모드에서 건물2 환산과 별개)", () => {
     // EE는 원건물도 환산이라 사례33과 다름 (사례33 원건물=실가)
-    expect(resultEE.aggregated.calculatedTax).toBe(35_730_197);
+    expect(resultEE.aggregated.calculatedTax).toBe(35_730_196);
   });
 });

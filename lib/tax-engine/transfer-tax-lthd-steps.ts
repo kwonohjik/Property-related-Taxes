@@ -27,6 +27,7 @@ import {
   table2ResidencePct,
 } from "./data/lthd-table2-era";
 import type { SplitGainResult } from "./types/transfer-split-gain.types";
+import { lthdRemainderText } from "./lthd-same-piece";
 import { buildSplitLthdFormula, buildSplitLthdSubFormulas } from "./transfer-tax-split-display";
 
 /**
@@ -245,7 +246,7 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): void {
       : fbLthdDetail
       ? lthdFormulaRate // 부분별 공제 문구가 head(`양도차익 × N%`)를 대신한다 — 실효 공제율로 쓰면 부분별 합과 어긋난다
       : [
-          rentalHead ?? `${taxableGain.toLocaleString("ko-KR")} × ${pctOf(longTermHoldingRate)}%`,
+          rentalHead ?? `${taxableGain.toLocaleString("ko-KR")} × ${pctOf(longTermHoldingRate)}%${lthdRemainderText(taxableGain, pctOf(longTermHoldingRate), longTermHoldingDeduction)}`,
           formulaRateText,
           holdingPeriodStr,
         ].filter(Boolean).join(" | "),

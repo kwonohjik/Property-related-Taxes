@@ -120,8 +120,8 @@ describe("F21 — 증축 3-way는 파트 자본적지출을 카드에 싣지 않
 
   it("🔴 세액 — 이중 차감이 사라진다 (종전 412,282,803 · 9,450,000 과소)", () => {
     const r = run(gbExtAsset({ landDirectExpenses: String(LAND_CAPEX) } as Partial<AssetForm>));
-    expect(r.tax).toBe(421_732_803);
-    expect(r.total).toBe(463_906_083);
+    expect(r.tax).toBe(421_732_802); // 2026-12-22 장특 절사 잔액 반영(토지·건물 합계 × 율) — 종전 421,732,803
+    expect(r.total).toBe(463_906_082);
   });
 
   it("🔑 3-way 차감액이 2-way(증축 OFF)와 같은 자본적지출을 **한 번만** 반영한다", () => {
@@ -151,6 +151,6 @@ describe("F21 — 증축 3-way는 파트 자본적지출을 카드에 싣지 않
     );
     // 취득시 토지 기준시가 238,000,000 × 3% = 7,140,000 (종전 0 — 2-way와 어긋났다)
     expect(r.landCardExpenses).toBe(7_140_000);
-    expect(r.tax).toBe(428_933_703);
+    expect(r.tax).toBe(428_933_702); // 2026-12-22 장특 절사 잔액 반영(토지·건물 합계 × 율) — 종전 428,933,703
   });
 });

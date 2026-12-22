@@ -341,9 +341,9 @@ describe("A-19 — 양도비가 나목에 포함된다", () => {
     ).aggregated.totalTax;
 
     // 리뷰가 측정한 pre-fix 값은 **양도비 유무와 무관하게** 468,131,921원이었다(delta 0).
-    expect(noTax).toBe(468_131_921);
+    expect(noTax).toBe(468_131_920); // 2026-12-22 장특 절사 잔액 반영(토지·건물 합계 × 율) — 종전 468,131,921
     expect(yesTax).toBe(434_241_404);
-    expect(noTax - yesTax).toBe(33_890_517);
+    expect(noTax - yesTax).toBe(33_890_516);
   });
 
   it("실가 파트의 가산액에도 양도비 안분분이 포함된다 (§97②1호)", () => {

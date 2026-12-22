@@ -108,8 +108,8 @@ describe("③ 12억 이하(전액 비과세 + 초과분) · 고가(L'>X) · 경�
     expect(r.splitDetail!.land.taxableGainAfterProration).toBe(242_857_143);
     const rows = filingRows(r, 3_000_000_000);
     expect(rows.get(LABEL.taxable)).toMatchObject({ land: 728_571_429, building: 771_428_571, total: 1_500_000_000 });
-    expect(rows.get(LABEL.lt)).toMatchObject({ land: 330_285_714, building: 617_142_856, total: 947_428_570 }); // 194,285,714 + 136,000,000
-    expect(rows.get(LABEL.income)).toMatchObject({ land: 398_285_715, building: 154_285_715, total: 552_571_430 });
+    expect(rows.get(LABEL.lt)).toMatchObject({ land: 330_285_714, building: 617_142_857, total: 947_428_571 }); // 토지 194,285,714 + 136,000,000 · 토지·건물 합 1,014,285,714 × 80% = 811,428,571(잔액 1원은 건물)
+    expect(rows.get(LABEL.income)).toMatchObject({ land: 398_285_715, building: 154_285_714, total: 552_571_429 });
     expectColumnsMatchEcho(r, 3_000_000_000);
   });
 

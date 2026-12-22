@@ -101,7 +101,7 @@ describe("G-1 엔진 사실 — 감정·매매사례 카드 몫만 버려지고 
   const cases: { tag: string; over: Partial<AssetForm>[]; base: [number, number, number]; with5m: [number, number, number] }[] = [
     { tag: "토지 실가 + 건물 감정", over: [modePatch("land", "actual"), modePatch("building", "appraisal")], base: [0, 4_500_000, 255_687_000], with5m: [4_067_710, 4_500_000, 254_491_093] },
     { tag: "토지 실가 + 건물 매매사례", over: [modePatch("land", "actual"), modePatch("building", "salesCase")], base: [0, 4_500_000, 255_687_000], with5m: [4_067_710, 4_500_000, 254_491_093] },
-    { tag: "토지 감정 + 건물 실가", over: [modePatch("land", "appraisal"), modePatch("building", "actual")], base: [6_150_000, 0, 255_201_900], with5m: [6_150_000, 932_290, 254_927_807] },
+    { tag: "토지 감정 + 건물 실가", over: [modePatch("land", "appraisal"), modePatch("building", "actual")], base: [6_150_000, 0, 255_201_900], with5m: [6_150_000, 932_290, 254_927_806] }, // 2026-12-22 장특 절사 잔액 반영(토지·건물 합계 × 율) — 종전 254,927,807
   ];
   it.each(cases)("$tag — 실가 카드만 4,067,710/932,290 을 받고 감정·매매 카드는 개산공제 그대로", async ({ over, base, with5m }) => {
     const a = asset(...over);
@@ -124,7 +124,7 @@ describe("G-1 엔진 사실 — 감정·매매사례 카드 몫만 버려지고 
     const r = await run(withExpense(lE, BIG_EXPENSE));
     expect(r.exp.land).toBe(1_220_313_270);
     expect(r.exp.building).toBe(4_500_000);
-    expect(r.tax).toBe(26_605_749);
+    expect(r.tax).toBe(26_605_748); // 2026-12-22 장특 절사 잔액 반영(토지·건물 합계 × 율) — 종전 26,605,749
     const bE = asset(modePatch("land", "appraisal"), modePatch("building", "estimated"));
     const r2 = await run(withExpense(bE, BIG_EXPENSE));
     expect(r2.exp.land).toBe(6_150_000);

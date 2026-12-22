@@ -14,6 +14,7 @@
  * 설계: docs/02-design/features/transfer-split-acq-result-display.engine.design.md §4
  */
 import { applyRateFraction } from "./tax-utils";
+import { lthdRemainderText } from "./lthd-same-piece";
 import { TRANSFER } from "./legal-codes";
 import { LTHD_TABLE2_RESIDENCE_MIN_YEARS } from "./data/lthd-table2-era";
 import type { SplitGainResult, SplitPartResult } from "./types/transfer-split-gain.types";
@@ -571,7 +572,7 @@ export function buildSplitLthdFormula(a: SplitLthdDisplayArgs): string | null {
   if (!guardOk(a)) return null;
   const items = ownedParts(a.sd).map(([key, p]) => {
     const base = Math.max(p.taxableGainAfterProration ?? p.gain, 0);
-    return `${PART_LABEL[key]}분 ${won(base)} × ${pct(p.longTermRate)}% = ${won(p.longTermDeduction)} (${partReason(p, a)})`;
+    return `${PART_LABEL[key]}분 ${won(base)} × ${pct(p.longTermRate)}%${lthdRemainderText(base, pct(p.longTermRate), p.longTermDeduction)} = ${won(p.longTermDeduction)} (${partReason(p, a)})`;
   });
   const nb = a.sd.nonBusinessLandPart;
   if (nb) {

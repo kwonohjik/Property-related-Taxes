@@ -193,7 +193,7 @@ describe("엔진 합산 — `withCardAcquisitions` (토지·건물 · 개산공�
 });
 
 describe("함께 양도 × 일반건물·재개발 — 리뷰 게이트 해제(Q-2 a): 카드별 명세가 세액 값을 담는다", () => {
-  it("G-1 함께 양도 [의제 토지 기준시가 + 일반건물] — 일반건물 파트 카드에도 자산 명세가 붙는다 → cards 실림 · 명세 = 자산별 취득가액 합 · 세액 67,976,514 그대로", async () => {
+  it("G-1 함께 양도 [의제 토지 기준시가 + 일반건물] — 일반건물 파트 카드에도 자산 명세가 붙는다 → cards 실림 · 명세 = 자산별 취득가액 합 · 세액 67,976,513", async () => {
     const BG_STD = { transferType: "burdened_gift", transferCause: "general", bgValuationMode: "sangjeungbeop_standard", bgDonorRelation: "lineal_descendant", bgLendingDepositTotal: "0", bgMortgageDebtAmount: "200,000,000" };
     const gb = {
       ...makeDefaultAsset(2), addressJibun: "서울 강남구 테스트동 2-2", assetKind: "general_building", acquisitionCause: "purchase", acquisitionDate: "2015-03-01",
@@ -210,7 +210,7 @@ describe("함께 양도 × 일반건물·재개발 — 리뷰 게이트 해제(Q
     expect(r.status).toBe(200);
     expect(r.bg?.cards).toBeDefined();
     expect(r.shown).toBe(r.cardSum);
-    expect(r.tax).toBe(67_976_514);
+    expect(r.tax).toBe(67_976_513); // 2026-12-22 장특 절사 잔액 반영(토지·건물 합계 × 율) — 종전 67,976,514
   });
 
   it("G-2 함께 양도 [매매 주택 + 재개발 의제(① 1억 → ③ §166③)] — §166 카드는 인가 전 분 + 신고서 취득가액을 따로 싣는다 → cards 실림 · 세액 31,552,700 그대로", async () => {

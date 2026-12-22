@@ -65,6 +65,7 @@ import { ratesForTransferDate, type RatesByTransferDate } from "./transfer-tax-i
 import { separateLandCardReductionNotice } from "./transfer-reductions/new-housing-appurtenant-land-2x";
 import { incomeDeductionReducibleOf, incomeDeductionSourceIdOf, housingTaxReductionIdOf } from "./transfer-tax-aggregate-pickers";
 import { landOnlyRateInput } from "./land-only-owner-household";
+import { lthdAfterSameRateParts, sameGbPieceKey, type SameRateGain } from "./lthd-same-piece";
 // transfer-tax-penalty 직접 호출 없음 — 자산별 가산세는 단건 엔진이 처리, aggregate는 합산만 수행.
 
 // ============================================================
@@ -275,6 +276,8 @@ export function buildAssetRecords(
   const unit = resolveOneHouseUnit(input.properties, warnings);
   const unitItems = applyOneHouseUnitPrice(input.properties, unit);
   const perAsset: ReturnType<typeof computeOne>[] = new Array(unitItems.length);
+  // 일반건물 파트 카드 — 같은 물건·같은 공제율끼리 합계 × 율이 되도록 앞 카드의 (공제율, 과세 양도차익)을 뒤 카드에 넘긴다(`lthd-same-piece.ts`).
+  const priorLthdGains = new Map<string, SameRateGain[]>();
   for (const assetIdx of oneHouseUnitOrder(unitItems.length, unit)) {
     const item =
       unit && unit.landIdxs.includes(assetIdx)
@@ -283,7 +286,15 @@ export function buildAssetRecords(
             appurtenantHouseVerdict: toHouseVerdict(unitItems[unit.houseIdx], perAsset[unit.houseIdx].result),
           }
         : unitItems[assetIdx];
-    perAsset[assetIdx] = computeOne(item, assetIdx);
+    const pieceKey = sameGbPieceKey(item.propertyId);
+    const prior = pieceKey === undefined ? undefined : priorLthdGains.get(pieceKey);
+    perAsset[assetIdx] = computeOne(prior ? { ...item, samePiecePriorLthdGains: prior } : item, assetIdx);
+    if (pieceKey !== undefined) {
+      const { taxableGain, longTermHoldingRate: rate, longTermHoldingDeduction } = perAsset[assetIdx].result;
+      // 누계 산식으로 정해진 공제액만 잇는다 — 특례(가업상속·임대 등)로 정해진 공제액은 「차익 × 율」이 아니라 이어 붙일 수 없다.
+      if (rate > 0 && taxableGain > 0 && longTermHoldingDeduction === lthdAfterSameRateParts(prior, taxableGain, rate))
+        priorLthdGains.set(pieceKey, [...(prior ?? []), { rate, taxableGain }]);
+    }
   }
   /**
    * #17-2 확장 — 고가주택 단위 + 배율 초과 부수토지: 기획재정부 재산세제과-915(2011.10.27.) 회신 방식은 «전체 부수토지»의 안분값에서 초과분 양도차익을 한 번 뺀다.
