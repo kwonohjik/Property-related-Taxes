@@ -25,12 +25,12 @@ const input = (over: Partial<RedevelopmentInfo> = {}, est = true) =>
 const hits = (w: readonly string[] | undefined) => (w ?? []).filter((x) => x.includes("이 계산에 들어 있지 않습니다"));
 
 describe("입주권 양도 + 청산금 수령 고지", () => {
-  it.each([["환산", true], ["실가", false]] as const)("%s — 한 번만 나오고 양도시기·계산식을 함께 적는다", (_n, est) => {
+  it.each([["환산", true], ["실가", false]] as const)("%s — 한 번만 나오고 양도시기·계산 방법을 함께 적는다", (_n, est) => {
     const w = hits(calculateTransferTax(input({}, est), rates).warnings);
     expect(w).toHaveLength(1);
     expect(w[0]).toContain(HEAD);
     expect(w[0]).toContain("소유권이전 고시일의 다음날");
-    expect(w[0]).toContain("청산금 − (취득가액 + 필요경비) × 청산금 ÷ 평가액");
+    expect(w[0]).toContain("취득가액과 필요경비 중 평가액 대비 청산금 비율만큼을 빼서");
   });
 
   it("세액은 그대로다", () => {

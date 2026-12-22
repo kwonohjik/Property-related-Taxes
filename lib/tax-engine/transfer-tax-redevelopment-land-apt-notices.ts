@@ -153,6 +153,6 @@ export function redevRightSettlementExcludedNotice(input: Pick<TransferTaxInput,
     `지급받은 청산금 ${redev.settlementAmount.toLocaleString("ko-KR")}에 대한 양도소득세는 이 계산에 들어 있지 않습니다. ` +
     `청산금은 종전 부동산 일부를 판 것으로 보아(${REDEVELOPMENT.REDEV_SETTLEMENT_DISPOSAL_RULING}) 입주권과 별도로 신고합니다. ` +
     `양도시기는 소유권이전 고시일의 다음날(${REDEVELOPMENT.REDEV_SETTLEMENT_SALE_DATE_GUIDELINE})이고, 1세대1주택 비과세도 그 날을 기준으로 따로 판정합니다. ` +
-    `양도차익 = 청산금 − (취득가액 + 필요경비) × 청산금 ÷ 평가액 (${REDEVELOPMENT.REDEV_RECEIVE_ONLY_GAIN_GUIDELINE}).`
+    `양도차익은 청산금에서, 취득가액과 필요경비 중 평가액 대비 청산금 비율만큼을 빼서 계산합니다(${REDEVELOPMENT.REDEV_RECEIVE_ONLY_GAIN_GUIDELINE}).`
   );
 }
