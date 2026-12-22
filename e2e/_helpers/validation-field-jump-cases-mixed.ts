@@ -243,11 +243,16 @@ export const MIXED_FIELD_JUMP_CASES: FieldJumpCase[] = [
   },
   {
     name: "mixed: partialChangeDate (3-시점 동시 사용)", field: "partialChangeDate", step: 0, assetIndex: A, message: /^자산: 보유 중 일부 용도변경 \+ 개별주택가격 미공시 환산 동시 사용 시/,
-    form: phd({ hasPartialUsageChange: true, partialChangeDirection: "commercial_to_house", partialChangeDate: "" }),
+    // 상가→주택 × PHD는 앞에서 PHD 토글로 막힌다(`mixedPhdBlockedByCommercialToHouse`) — 날짜 검사는 주택→상가로 본다
+    form: phd({ hasPartialUsageChange: true, partialChangeDirection: "house_to_commercial", partialChangeDate: "" }),
+  },
+  {
+    name: "mixed: usePreHousingDisclosure (상가→주택 × §164⑦)", field: "usePreHousingDisclosure", step: 0, assetIndex: A, message: /^자산: 취득시 전체가 상가였던 겸용주택/,
+    form: phd({ hasPartialUsageChange: true, partialChangeDirection: "commercial_to_house", partialChangeDate: "2015-06-01" }),
   },
   {
     name: "mixed: partialChangeDate (형식)", field: "partialChangeDate", step: 0, assetIndex: A, message: /^자산: 용도변경일 형식이 잘못되었습니다/,
-    form: phd({ hasPartialUsageChange: true, partialChangeDirection: "commercial_to_house", partialChangeDate: "2012-13-45" }),
+    form: phd({ hasPartialUsageChange: true, partialChangeDirection: "house_to_commercial", partialChangeDate: "2012-13-45" }),
     unreachableInUi: "날짜 칸(`DateInput`)이 월·일을 범위 안으로 자른다(`clampDay`) — 형식이 잘못된 날짜를 넣을 수 없다",
   },
 
