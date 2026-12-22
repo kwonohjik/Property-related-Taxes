@@ -5,7 +5,7 @@
  * 짝 E2E: e2e/std-price-year-pre1985.spec.ts
  *
  * 수정 전 실측: 목록 하한 1985 고정이라 기준일 연도 1984가 목록에 없어 화면은 「2026」(첫 항목)·조회는 1984로 어긋났고(R1·R3),
- * 1990.8.30. 전 취득 주택의 취득시 칸은 1990으로 고정됐다.
+ * 1990.8.30. 전 취득 주택·건물의 취득시 칸은 1990으로 고정됐다(건물: std-price-year-building-pre1990.plan.md).
  */
 import { describe, it, expect, afterEach } from "vitest";
 import { render, cleanup } from "@testing-library/react";
@@ -86,7 +86,16 @@ describe("Q-2 a — 1990.8.30. 전 취득 주택은 1990으로 고정하지 않�
     expect(acqYearShown({ assetKind: "housing", acquisitionDate: "1986-03-01" })).toBe("1985");
   });
 
-  it("H3 건물 · 1985-01-01 → 1990 그대로(긍정 짝 — 건물은 범위 밖 V-1)", () => {
-    expect(acqYearShown({ assetKind: "building", acquisitionDate: "1985-01-01" })).toBe("1990");
+});
+
+// 계획서: docs/00-pm/std-price-year-building-pre1990.plan.md (Q-1 a) — 건물도 1990으로 고정하지 않는다.
+// 수정 전 실측: 1985-01-01 건물 → 1990 고정 · 조회하면 1990년 개별공시지가 × 면적이 환산 전 값 그대로 총액에 채워졌다.
+describe("건물 — 1990.8.30. 전 취득도 기준일 연도", () => {
+  it("H3 건물 · 1985-01-01 → 1984 (수정 전: 1990)", () => {
+    expect(acqYearShown({ assetKind: "building", acquisitionDate: "1985-01-01" })).toBe("1984");
+  });
+
+  it("H4 건물 · 1990-07-01 → 1990 (토지 경계 5/31 이후 — 기준일 연도 자체가 1990 · 긍정 짝)", () => {
+    expect(acqYearShown({ assetKind: "building", acquisitionDate: "1990-07-01" })).toBe("1990");
   });
 });

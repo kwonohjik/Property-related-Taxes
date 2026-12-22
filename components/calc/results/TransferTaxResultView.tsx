@@ -5,6 +5,7 @@
  * ResultView + Row 헬퍼 컴포넌트
  */
 
+import { BurdenedGiftCombinedTaxCard } from "@/components/calc/results/transfer/BurdenedGiftCombinedTaxCard";
 import { useState, useMemo } from "react";
 import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
 import { NavButton, CtaButton } from "@/components/calc/shared/WizardNav";
@@ -413,6 +414,11 @@ export function TransferTaxResultView({
             {/* US-29 — 지방세기본법 §53~§55 가산세 「포함됨 + 가정·확인 필요」 고지 */}
             {shouldShowLocalIncomePenaltyNotice(result) && <LocalIncomePenaltyNotice className="mt-3" />}
           </div>
+        )}
+
+        {/* 부담부증여 — 증여자 양도소득세와 수증자 증여세의 합계(정정 신고 결과는 이번에 낼 금액과 달라 뺀다) */}
+        {!result.amendmentDetail && (
+          <BurdenedGiftCombinedTaxCard transferTotalTax={result.totalTax} breakdown={result.transferBurdenedGiftBreakdown} />
         )}
 
         {/* 엔진 경고 — 종전에는 **부담부증여 카드에서만** 표시돼(:521) 일반 경로의 경고가

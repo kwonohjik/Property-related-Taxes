@@ -281,13 +281,21 @@ const BG_METHOD_TO_HEADING_MODE: Record<NonNullable<PerPropertyBreakdown["transf
  * 집계 소제목(상세 명세서 취득가액·필요경비 머리)용 산정방식 집합. 부담부증여 자산은 §159 명세가 실제로 쓴 방식(`acquisitionMethodUsed`)이 정본이다 —
  * 그 밖의 echo로 읽으면 기준시가 × 채무비율이 분리 파트에서는 「환산」(파트 `acqMode`), 단일 카드에서는 「실거래가」로, 시가 환산은 「실거래가」로 적혔다.
  * 상가 환산은 엔진이 실가처럼 주입해 `estimatedBase`가 없으므로 `commercialEstimatedAcquisition` echo로 가른다(신고서 `aggregateEstimatedDisplay`와 같은 규칙).
+ * 일반건물·묶음은 명세가 자산별 echo가 아니라 결과 최상위·일반건물 자산 상세에 있어 `bgOf`(호출부의 `burdenedGiftOfCard`)로 받는다 —
+ * 없으면 「실지거래가액 합계」로 적혔다. 아래 셋은 §159 방식이 그 카드의 값을 말하지 않아 종전 경로로 둔다: §166 재개발 · 겸용 파트(`displayAcquisitionMode`) ·
+ * §97②2호 단서로 자본적지출·양도비를 고른 환산(취득가액 0 · 개산공제 미적용).
  * 그 밖의 자산은 `aggregateAcqModes`와 같다. 어댑터의 `usedEstimatedAcquisition`(`allEstimated`)은 이 집합을 쓰지 않는다.
  */
-export function aggregateHeadingModes(properties: PerPropertyBreakdown[], gb: GeneralBuildingOutput | undefined): Set<AggHeadingMode> {
+export function aggregateHeadingModes(
+  properties: PerPropertyBreakdown[],
+  gb: GeneralBuildingOutput | undefined,
+  bgOf?: (propertyId: string) => PerPropertyBreakdown["transferBurdenedGiftBreakdown"],
+): Set<AggHeadingMode> {
   const modes = new Set<AggHeadingMode>();
   for (const p of properties) {
     if (isPurchasedPieceId(p.propertyId)) continue;
-    const bg = p.transferBurdenedGiftBreakdown;
+    const shared = p.redevelopmentDetail || p.displayAcquisitionMode ? undefined : bgOf?.(p.propertyId);
+    const bg = p.transferBurdenedGiftBreakdown ?? (shared?.necessaryExpenseSwap?.chosen === "direct" ? undefined : shared);
     const fd = p.filingDisplay;
     if (bg) modes.add(BG_METHOD_TO_HEADING_MODE[bg.acquisitionMethodUsed]);
     else if (!p.splitDetail && fd?.commercialEstimatedAcquisition !== undefined && !fd.swapApplied) modes.add("estimated");

@@ -1,5 +1,5 @@
 /**
- * 기준시가 「공시가격 조회」 연도 칸 — 1990.8.30. 전 취득 주택은 기준일 연도(1985-01-01 → 1984) · 건물은 1990 그대로 (SY-1·SY-2)
+ * 기준시가 「공시가격 조회」 연도 칸 — 1990.8.30. 전 취득 주택·건물은 기준일 연도(1985-01-01 → 1984) (SY-1·SY-2)
  *
  * 계획서: docs/00-pm/std-price-year-pre1985.plan.md (§1.2 표 반전)
  * 짝 anchor(vitest): __tests__/components/std-price-year-pre1985.anchor.test.tsx
@@ -86,10 +86,23 @@ test.describe("기준시가 조회 연도 — 1985년 이전", () => {
     await expect.poll(() => acqYear(page)).toEqual({ shown: "1984", last: "1984" });
   });
 
-  test("SY-2 건물 · 1985-01-01 → 1990 그대로(긍정 짝 — 건물은 범위 밖)", async ({ page }) => {
+  // 계획서 std-price-year-building-pre1990.plan.md (Q-1 a). 수정 전 실측: 1990 고정 · 조회 요청 year=1990 · 1990년분 × 면적이 총액에 채워짐.
+  test("SY-2 건물 · 1985-01-01 → 취득시 칸 1984년 · 조회 요청 year=1984 · 「없음」이면 총액 비어 있음 (수정 전: 1990 · 1990년분 채움)", async ({ page }) => {
     test.setTimeout(90_000);
+    const years: string[] = [];
+    await page.route("**/api/address/standard-price**", (r) => {
+      const y = new URL(r.request().url()).searchParams.get("year") ?? "";
+      years.push(y);
+      // 실제 API 실측(역삼동 737): 1990.8.30. 전 연도는 PRICE_NOT_FOUND
+      return r.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: { code: "PRICE_NOT_FOUND", message: `개별공시지가 없음 (PNU: 1168010100100010000, ${y}년)` } }) });
+    });
     await seed(page, formOf({ assetKind: "building" }));
     await expandAssetSection(page, 3);
-    await expect.poll(async () => (await acqYear(page))?.shown).toBe("1990");
+    await expect.poll(async () => (await acqYear(page))?.shown).toBe("1984");
+    const box = page.locator('[data-field="standardPriceAtAcq"]').first().locator("xpath=ancestor::div[.//select][1]");
+    await box.getByRole("button", { name: /조회/ }).first().click();
+    await expect.poll(() => years).toEqual(["1984"]);
+    await expect(page.getByText(/개별공시지가 없음/).first()).toBeVisible();
+    await expect(page.locator('[data-field="standardPriceAtAcq"] input').first()).toHaveValue("");
   });
 });

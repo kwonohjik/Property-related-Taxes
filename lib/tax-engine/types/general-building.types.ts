@@ -584,6 +584,13 @@ export type AssetCardForAggregate = {
    */
   sec1639Basis?: GbSec1639Basis;
   /**
+   * [표시 전용] 카드 `expenses` 중 **취득 부대비용**(취득세·등록면허세·중개수수료 등) 몫 — 세액 불변.
+   * 「소득세법 시행령」 §163①1호(→ §89①1호)상 취득가액에 들어가는 금액이라 신고서(별지 제84호서식 부표1 ⑫ = 부표3 ⑤)는
+   * 취득가액 칸에 적는다. 증축 일괄의 전용 칸(`bundledExpenseNature: "capital"`)이 일괄 안분된 실가 파트에만 싣는다.
+   * 옛 결과에는 없다 — 소비처는 `undefined`면 종전 표시(필요경비 칸)를 유지한다. 계획: `gb-ext-incidental-cost-filing-row`.
+   */
+  acquisitionIncidentalCost?: number;
+  /**
    * 건물 카드에만 set. 토지 카드는 undefined.
    * `propertyType === "general_building_unit"` 카드에만 의미 있음.
    * 라우트가 TransferTaxItemInput 매핑 시 acquisitionCause로 전달.

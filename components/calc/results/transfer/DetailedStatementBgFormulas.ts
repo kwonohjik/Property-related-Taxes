@@ -16,6 +16,7 @@
 
 import type { TransferBurdenedGiftBreakdown } from "@/lib/tax-engine/types/transfer-burdened-gift.types";
 import type { TransferTaxResult } from "@/lib/tax-engine/types/transfer.types";
+import type { PerPropertyBreakdown } from "@/lib/tax-engine/types/transfer-aggregate.types";
 import { bgOwnedPartOfResult, bgOwnedPartPhrase, BG_PART_LABEL, type BgOwnedPart } from "@/lib/calc/bg-owner-split-result";
 
 type BgAssetBreakdown = TransferBurdenedGiftBreakdown["perAsset"]["land"];
@@ -232,7 +233,26 @@ export function bgOwnerSplitPerAssetFormulas(p: {
   return { acquisition: `${phrase} ${buildBgAcquisitionFormula(bg, a, a.acquisitionPrice)}`, expense: `${phrase} ${buildBgExpenseFormula(bg, a)}` };
 }
 
-function bgSingleDisplayOf(result: TransferTaxResult, ownerPart?: BgOwnedPart): BgSingleDisplay | undefined {
+/**
+ * 묶음·연간 합산의 주택·토지·건물 자산 행 산식 — 단건과 같은 §159 슬롯 산식. 일반건물 파트 카드는 호출부가 파트별 산식으로 먼저 그린다.
+ * 종전에는 「자산별 양도비 합계」·「자산별 취득가액」으로 떨어져 개산공제가 양도비로 읽혔다(실측 2026-12-22 — 필요경비 3,000,000 = 100,000,000 × 3%).
+ * 재개발·겸용 파트·별개 취득·이월과세는 자산 값이 §159 슬롯과 다른 축이라 종전 경로다. 슬롯 합이 행 값과 다르면 적힌 산식이 적힌 값을 만들지 못하므로 그리지 않는다.
+ */
+export function bgAssetRowFormulas(
+  p: Pick<PerPropertyBreakdown, "acquisitionPrice" | "necessaryExpense" | "transferBurdenedGiftBreakdown" | "redevelopmentDetail" | "splitDetail" | "carryoverTaxationDetail" | "displayAcquisitionMode">,
+  shared: TransferBurdenedGiftBreakdown | undefined,
+): { acquisition: string; expense: string } | undefined {
+  const bg = p.transferBurdenedGiftBreakdown ?? shared;
+  if (!bg || p.redevelopmentDetail || p.splitDetail || p.carryoverTaxationDetail || p.displayAcquisitionMode) return undefined;
+  const d = bgSingleDisplayOf({ transferBurdenedGiftBreakdown: bg });
+  if (!d || d.acquisition !== p.acquisitionPrice || d.expenses !== p.necessaryExpense) return undefined;
+  return { acquisition: buildBgSingleAcquisitionFormula(d), expense: buildBgSingleExpenseFormula(d) };
+}
+
+function bgSingleDisplayOf(
+  result: Pick<TransferTaxResult, "transferBurdenedGiftBreakdown" | "redevelopmentDetail" | "mixedUseDetail" | "splitDetail">,
+  ownerPart?: BgOwnedPart,
+): BgSingleDisplay | undefined {
   const bg = result.transferBurdenedGiftBreakdown;
   if (!bg || result.redevelopmentDetail || result.mixedUseDetail || (result.splitDetail && !ownerPart)) {
     return undefined;
