@@ -19,6 +19,7 @@ import {
   type ResidencePeriod,
   residenceIntervalMonths,
   sumResidenceMonths,
+  sumResidenceMonthsFrom,
 } from "@/lib/stores/calc-wizard-asset-residence";
 
 interface Props {
@@ -29,6 +30,11 @@ interface Props {
   transferDate: string;
   /** 토지만 본인 × 같은 세대 합가 — 거주를 산입하기 시작하는 합가일(`landOnlyMergeResidenceStart`). 있으면 힌트를 띄운다. */
   mergeStartDate?: string;
+  /**
+   * 의제취득일 전 취득 주택의 거주 산입 시작일(1985-01-01 · `preDeemedResidenceStart`). 있으면 합계를 그날부터 잘라 보이고 안내를 띄운다 —
+   * ④(`clampResidenceToHousingPeriod`)가 엔진에 싣는 개월과 같은 값이다.
+   */
+  deemedStartDate?: string;
   /** 축 B(같은 주택 지분) — 컴패니언에는 거주 칸이 없고 이 값을 승계한다. 있으면 힌트를 띄운다. */
   appliesToOtherShares?: boolean;
   /** 개월 수 직접 입력 칸에 붙이는 V-11 안내 — 토지를 건물보다 나중에 취득해 토지분 거주가 토지 보유기간으로 잘리는 자산(게이트는 호출부 `landHoldingResidenceDirectHintApplies`). */
@@ -55,14 +61,17 @@ export function ResidencePeriodSection({
   residencePeriodMonthsAsset,
   transferDate,
   mergeStartDate,
+  deemedStartDate,
   appliesToOtherShares,
   landHoldingResidenceHint,
   onChange,
 }: Props) {
   const isInterval = residenceInputMode === "interval";
+  const rawIntervalMonths = isInterval ? sumResidenceMonths(residencePeriods, transferDate) : 0;
   const totalMonths = isInterval
-    ? sumResidenceMonths(residencePeriods, transferDate)
+    ? deemedStartDate ? sumResidenceMonthsFrom(residencePeriods, deemedStartDate) : rawIntervalMonths
     : parseInt(residencePeriodMonthsAsset) || 0;
+  const deemedTrimmed = isInterval && deemedStartDate ? Math.max(0, rawIntervalMonths - totalMonths) : 0;
 
   function setPeriod(idx: number, patch: Partial<ResidencePeriod>) {
     const next = residencePeriods.map((p, i) => (i === idx ? { ...p, ...patch } : p));
@@ -96,6 +105,13 @@ export function ResidencePeriodSection({
             건물(주택) 소유자와 세대를 합친 날({mergeStartDate}) 이후 기간만 입력하세요. 합가 전 거주는 통산되지 않습니다(서면인터넷방문상담4팀-331 · 기준-2025-법규재산-0040).
             본인이 취학·질병의 요양·근무상 또는 사업상의 형편으로 일시 퇴거했더라도 소유자가 계속 거주했다면 세대전원이 거주한 것으로 보는 해석이 있어(재산세과-3173 · 서면-2019-부동산-2077) 그 기간은 포함해 입력할 수 있습니다.
             다만 일시 퇴거에 해당하는지는 사실판단이고, 토지·건물 소유자가 다른 이 경우를 직접 다룬 해석은 확인하지 못했습니다.
+          </p>
+        </ToneCard>
+      )}
+      {deemedStartDate && (
+        <ToneCard tone="amber">
+          <p data-testid="residence-deemed-hint" className="text-xs leading-relaxed text-amber-900 dark:text-amber-200">
+            1984.12.31. 이전에 취득한 주택은 1985.1.1.에 취득한 것으로 봅니다(소득세법 부칙 제8조 · 법률 제4803호). 실제 입주일을 그대로 입력하세요 — 1985.1.1. 전 거주는 보유기간 중 거주기간(소령 §154①·⑤·§159의4)이 아니라서 합계에서 빼고 셉니다.
           </p>
         </ToneCard>
       )}
@@ -185,6 +201,7 @@ export function ResidencePeriodSection({
             </button>
             <div className="rounded-md bg-violet-100/60 border border-violet-200 px-3 py-2 text-xs text-violet-900 dark:text-violet-200 dark:bg-violet-900/40">
               합계 거주기간: <strong>{fmtPeriod(totalMonths)}</strong> ({totalMonths}개월)
+              {deemedTrimmed > 0 && <span data-testid="residence-deemed-trimmed"> — 1985.1.1. 전 거주 {fmtPeriod(deemedTrimmed)}은 빼고 셉니다</span>}
             </div>
           </div>
         )}

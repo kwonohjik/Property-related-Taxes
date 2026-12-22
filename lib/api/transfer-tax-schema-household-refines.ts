@@ -239,6 +239,8 @@ export function newConstructionLandOnlyIssue(d: { acquisitionCause?: string; sel
 /** 거주 상한의 기산일을 정하는 사실 — ⑫ 상한(`residenceMonthsOverflowIssue`)과 축 B 거주 승계의 기산일(`shareResidenceStart`)이 함께 읽는다. */
 interface ResidenceCapFacts {
   acquisitionDate?: string;
+  /** 의제취득일 전 매수 — 있으면 기준일 1985-01-01의 상한 초과 문구를 의제취득일 문구로 바꾼다(⑧ `transfer-tax-validate-step1.ts`와 같은 leaf). */
+  preDeemedPurchase?: unknown;
   selfOwns?: string;
   buildingOwnerSameHousehold?: boolean;
   buildingOwnerHouseholdMerged?: boolean;
@@ -338,6 +340,7 @@ export function residenceMonthsOverflowIssue(d: ResidenceCapFacts & {
     transferDate: d.transferDate,
     field: "residencePeriodMonthsAsset",
     giftPriorHint: d.acquisitionCause === "gift",
+    preDeemed: start.kind === "acquisition" && start.start === "1985-01-01" && !!(d.preDeemedPurchase as { originalAcquisitionDate?: string } | undefined)?.originalAcquisitionDate,
   });
   // 통산 후보가 기준일이 된 경우 — leaf 문구는 «취득일(…)»이라 그 날짜가 무엇인지 밝히도록 바꾼다(값 판정은 같은 leaf).
   return msg && start.kind === "acquisition" && start.start !== d.acquisitionDate

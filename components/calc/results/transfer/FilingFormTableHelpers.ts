@@ -34,6 +34,7 @@ import { nonPurchaseOwnerSplit } from "@/lib/calc/transfer-land-part-cause";
 import { fillSplitResidenceCells } from "./FilingFormTableSplitResidence";
 import { fillMixedHousingResidenceCells } from "./FilingFormTableSplitResidence";
 import { residenceIntervalMonths } from "@/lib/stores/calc-wizard-asset-residence";
+import { preDeemedResidenceStart } from "@/lib/stores/calc-wizard-asset-residence";
 import type { SplitPartResult } from "@/lib/tax-engine/types/transfer-split-gain.types";
 
 
@@ -207,9 +208,12 @@ export function buildRows(
   const residenceMonthsTotal = (() => {
     // interval 모드는 구간이 0개여도 0개월이다 — 숨은 개월 칸은 읽지 않는다(`deriveResidencePeriodMonths`와 같은 규칙, S12-2).
     if (primary?.residenceInputMode === "interval") {
+      // 의제취득일 전 취득 주택 — 1985.1.1. 전 거주는 빼고 센다(④ `clampResidenceToHousingPeriod`와 같은 기준일 · 입주일 행은 실제 날짜 그대로)
+      const deemed = preDeemedResidenceStart(primary);
       return periods.reduce((sum, p) => {
         const end = p.moveOutDate || transferDate;
-        return sum + residenceIntervalMonths(p.moveInDate, end); // §154⑥ 초일 산입(입력 경로와 같은 leaf)
+        const from = deemed && p.moveInDate < deemed ? deemed : p.moveInDate;
+        return sum + residenceIntervalMonths(from, end); // §154⑥ 초일 산입(입력 경로와 같은 leaf)
       }, 0);
     }
     return parseInt(primary?.residencePeriodMonthsAsset || formData?.residencePeriodMonths || "0") || 0;

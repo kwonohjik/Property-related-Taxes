@@ -19,6 +19,7 @@ import { filingNontaxableIncomeOf } from "./DetailedStatementRhPartialFormulas";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { residenceIntervalMonths } from "@/lib/stores/calc-wizard-asset-residence";
+import { preDeemedResidenceStart } from "@/lib/stores/calc-wizard-asset-residence";
 import {
   type AggregateMeta,
   type ColumnKey,
@@ -225,9 +226,12 @@ export function buildAggregateRows(
     const residenceMs = (() => {
       // interval 모드는 구간이 0개여도 0개월이다 — 숨은 개월 칸은 읽지 않는다(`deriveResidencePeriodMonths`와 같은 규칙, S12-2).
       if (a?.residenceInputMode === "interval") {
+        // 의제취득일 전 취득 주택 — 1985.1.1. 전 거주는 빼고 센다(단건 `FilingFormTableHelpers`와 같은 규칙)
+        const deemed = preDeemedResidenceStart(a);
         return periods.reduce((sum, pp) => {
           const end = pp.moveOutDate || colTransferDate;
-          return sum + residenceIntervalMonths(pp.moveInDate, end); // §154⑥ 초일 산입(입력 경로와 같은 leaf)
+          const from = deemed && pp.moveInDate < deemed ? deemed : pp.moveInDate;
+          return sum + residenceIntervalMonths(from, end); // §154⑥ 초일 산입(입력 경로와 같은 leaf)
         }, 0);
       }
       return parseInt(a?.residencePeriodMonthsAsset || "0") || 0;

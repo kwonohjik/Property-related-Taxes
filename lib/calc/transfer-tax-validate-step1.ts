@@ -27,6 +27,7 @@ import { successorAptResidenceOverflow } from "./redev-field-scope";
 import { successorAptResidenceOverflowMessage } from "./redev-field-scope";
 import { residenceStartWithMerge } from "./self-owns-scope";
 import { deriveResidencePeriodMonths } from "@/lib/stores/calc-wizard-asset-residence";
+import { preDeemedResidenceStart } from "@/lib/stores/calc-wizard-asset-residence";
 import { collectCountExclusionIssues } from "./transfer-tax-validate-count-exclusion";
 import { mergeContextOf, mergeHouseSideOf } from "./merge-house-origin";
 import { PARENTAL_CARE_PARENT_AGE_REQUIRED_MESSAGE, parentalCareParentAgeMissing } from "./parental-care-age-issue";
@@ -371,12 +372,17 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
   const primary = householdView.assets?.[0]; // NH-14 후속(F-1) — 거주기간 검증은 ② 섹션과 같은 세대 기준 자산
   // 토지만 본인 × 같은 세대 합가는 합가일 이후 거주만 통산(기준-2025-법규재산-0040) — 거주 산입 기준일이 합가일로 늦춰진다. 그 밖은 취득일 그대로.
   const residenceStart = primary ? residenceStartWithMerge(redevAptHoldingStartDate(primary), primary) : undefined;
+  // 의제취득일 전 취득 주택 — 칸 값(1985-01-01)이 아니라 실제 취득일 전 입주만 막는다. 1985.1.1. 전 거주는 ④·⑤가 같은 leaf로 잘라 센다
+  // (`clampResidenceToHousingPeriod` · 계획서 `pre-deemed-residence-start.plan.md` 안 B).
+  const preDeemedActualAcq = primary && residenceStart?.kind === "acquisition" && residenceStart.start === preDeemedResidenceStart(primary)
+    ? primary.preDeemedOriginalAcquisitionDate
+    : undefined;
   if (form.isOneHousehold && primary && residenceStart && isOneHouseExemptionAsset(primary.assetKind)
       && !redevSplitResidenceSupersedesStep4(primary)
       && primary.residenceInputMode === "interval") {
     for (const message of collectResidenceIntervalErrors({
       periods: primary.residencePeriods ?? [],
-      acquisitionDate: residenceStart.start,
+      acquisitionDate: preDeemedActualAcq ?? residenceStart.start,
       startKind: residenceStart.kind,
       transferDate: form.transferDate,
       giftPriorHint: calcGiftPriorResidenceAsked(primary),
@@ -406,6 +412,7 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
         field: "residencePeriodMonthsAsset",
         giftPriorHint: calcGiftPriorResidenceAsked(primary),
         landPriorHint: landPartResidenceAsked(primary),
+        preDeemed: !!preDeemedActualAcq,
       });
       if (overflow) issues.push({ step, message: overflow });
     }

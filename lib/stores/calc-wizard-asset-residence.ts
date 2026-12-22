@@ -152,6 +152,26 @@ export function deriveResidencePeriodMonths(
     : parseInt(primary.residencePeriodMonthsAsset || formFallbackMonths) || 0;
 }
 
+/** 의제취득일 — 「소득세법」 법률 제4803호 부칙 제8조(1984.12.31. 이전 취득 토지·건물은 1985.1.1. 취득으로 본다). */
+export const PRE_DEEMED_RESIDENCE_DATE = "1985-01-01";
+
+/**
+ * 의제취득일 전에 취득한 주택이면 거주 산입 시작일(1985-01-01), 아니면 undefined.
+ *
+ * 취득일 칸은 화면이 1985-01-01로 바꾸고 실제 취득일은 `preDeemedOriginalAcquisitionDate`에 남는다
+ * (`CompanionAcqDateSection` 클램프). 납세자는 실제 입주일(1985.1.1. 전)을 그대로 입력하고, 개월은 여기서 자른다:
+ * 취득일이 1985.1.1.로 의제되므로(부칙 제8조) 보유기간도 그날부터이고(법 §95④·영 §154⑤),
+ * 거주기간은 「그 보유기간 중」만 센다(영 §154① 괄호·§159의4).
+ * ⚠️ 거주기간 기산을 직접 다룬 해석례는 찾지 못했다(계획서 `pre-deemed-residence-start.plan.md` V-2) — 조문 문언 연결이다.
+ */
+export function preDeemedResidenceStart(a: { acquisitionDate?: string; preDeemedOriginalAcquisitionDate?: string }): string | undefined {
+  return a.acquisitionDate === PRE_DEEMED_RESIDENCE_DATE &&
+    !!a.preDeemedOriginalAcquisitionDate &&
+    a.preDeemedOriginalAcquisitionDate < PRE_DEEMED_RESIDENCE_DATE
+    ? PRE_DEEMED_RESIDENCE_DATE
+    : undefined;
+}
+
 /**
  * 「소득세법」 제95조 제5항 제2호 — **주택으로 보유한 기간 중** 거주한 기간만 산입.
  *
@@ -196,16 +216,21 @@ export function clampResidenceToHousingPeriod(
     residenceInputMode: "interval" | "direct";
     residencePeriods: ResidencePeriod[];
     residencePeriodMonthsAsset: string;
+    acquisitionDate?: string;
+    preDeemedOriginalAcquisitionDate?: string;
   },
   transferDate: string,
   formFallbackMonths: string,
   residentialUseStartDate: string | undefined,
 ): { months: number; trimmed: number } {
   const raw = deriveResidencePeriodMonths(primary, transferDate, formFallbackMonths);
+  // 의제취득일 전 취득 주택 — 1985.1.1. 전 거주도 같은 방식으로 자른다(`preDeemedResidenceStart`). 둘 다면 늦은 날.
+  const preDeemed = preDeemedResidenceStart(primary);
+  const clampStart = [residentialUseStartDate, preDeemed].filter((d): d is string => !!d).sort().pop();
 
-  // 용도변경이 아니거나 direct 모드면 클램프 대상이 아니다.
+  // 자를 기준일이 없거나 direct 모드면 클램프 대상이 아니다.
   if (
-    !residentialUseStartDate ||
+    !clampStart ||
     primary.residenceInputMode !== "interval" ||
     primary.residencePeriods.length === 0
   ) {
@@ -214,8 +239,8 @@ export function clampResidenceToHousingPeriod(
 
   const clamped = primary.residencePeriods.reduce((sum, p) => {
     if (!p.moveInDate || !p.moveOutDate) return sum;
-    // 구간 전체가 주거용 사용일 이전이면 0이 된다(역전 구간은 0).
-    const start = p.moveInDate < residentialUseStartDate ? residentialUseStartDate : p.moveInDate;
+    // 구간 전체가 기준일 이전이면 0이 된다(역전 구간은 0).
+    const start = p.moveInDate < clampStart ? clampStart : p.moveInDate;
     return sum + residenceIntervalMonths(start, p.moveOutDate);
   }, 0);
 

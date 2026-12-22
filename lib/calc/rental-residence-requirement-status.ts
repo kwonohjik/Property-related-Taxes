@@ -10,7 +10,7 @@ import type { MergeRentalState } from "@/lib/calc/merge-rental-carveout-form";
 import { cohabitationResidenceMonthsCap } from "@/lib/tax-engine/one-house/residence-months";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
-import { deriveResidencePeriodMonths } from "@/lib/stores/calc-wizard-asset-residence";
+import { clampResidenceToHousingPeriod } from "@/lib/stores/calc-wizard-asset-residence";
 import { isPreLifetimeLimitRegime } from "@/lib/tax-engine/data/rental-155-20-era";
 import { buildRedevelopmentPayload } from "./transfer-tax-api-redev";
 import { landContributedOriginalApt } from "./redev-field-scope";
@@ -131,7 +131,8 @@ export function rentalResidenceRequirementStatus(
       : false;
 
   // interval 모드는 residencePeriodMonthsAsset(raw)를 sync하지 않으므로 도출값 사용 — 엔진 deriveResidencePeriodMonths와 동일 소스.
-  const step4Months = deriveResidencePeriodMonths(asset, transferDate ?? "", "") || 0;
+  //   의제취득일 전 취득 주택은 1985.1.1. 전 거주를 뺀다 — ④가 엔진에 싣는 값과 같은 leaf(`clampResidenceToHousingPeriod` · 용도변경 기준일은 종전대로 넘기지 않는다).
+  const step4Months = clampResidenceToHousingPeriod(asset, transferDate ?? "", "", undefined).months || 0;
   // 완공APT는 엔진이 재개발 카드의 분리 입력(종전·신축 거주 통산 — 부동산납세과-827)으로 센다 — 같은 leaf로 맞춘다.
   const ownMonths = asset.assetKind === "redevelopment_apt" ? redevAptResidenceMonths(asset, step4Months) : step4Months;
   // 별건 ⑥ — 거주요건(2년)은 증여·상속 전 동일세대 거주를 통산한 값으로 본다(엔진 `judgeRentalHousingEligibility`와 같은 leaf).
