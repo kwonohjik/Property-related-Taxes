@@ -92,7 +92,9 @@ export function replacementHouseHeldAfterAcquisitionUnits(input: ReplacementHous
  *
  * - 경위 미입력(모름)은 원조합원·승계취득의 결론이 갈리므로 불성립 + 확인 필요다(`memberOrigin` 규약 — 화면은 ⑧이 입력을 강제한다).
  * - 상가·토지 원조합원(`original_non_house`)은 해석 확인 전이라 막지 않는다(리뷰 Q-7 — 사용자 결정 대기).
- * - 상속받은 권리는 §156의2⑦이 따로 정해 세지 않는다(위 `replacementHouseHeldUnits`와 달리 경위 판정 대상이 아니다).
+ * - 상속받은 권리는 경위 판정에서 뺀다. §156의2⑦은 상속 입주권과 **상속 외** 입주권이 함께 있는 세대만 정하므로, 상속 입주권만 있는 세대
+ *   (특히 별도세대 상속)에 ⑤가 서는지는 해석 확인 전이다 — 종전 동작(경위를 보지 않음)을 유지한다(사용자 결정 대기).
+ * - 같은 세대원에게서 넘겨받은 입주권(배우자 증여 등)은 세대 단위로 보아 원조합원으로 입력하는 규약이다(평가셋 G123 — 사유 문장이 이 규약을 밝힌다).
  */
 export type ReplacementHouseOriginBlock = { kind: "successor" | "unknown"; rightAcquisitionDate: Date };
 
@@ -115,8 +117,8 @@ export function replacementHouseOriginReason(block: ReplacementHouseOriginBlock)
   if (block.kind === "successor") {
     return (
       `대체주택 취득 전에 보유한 조합원입주권(${fmtDay(block.rightAcquisitionDate)} 취득)을 승계취득했습니다 — ` +
-      "§156의2⑤는 1주택을 소유한 1세대가 「그 주택에 대한」 재개발·재건축 기간에 거주하려고 취득한 대체주택에만 적용하므로 " +
-      "대체주택 특례를 적용하지 않았습니다(사전-2023-법규재산-0102)."
+      `${TRANSFER.REPLACEMENT_HOUSE_156_2_5}는 1주택을 소유한 1세대가 「그 주택에 대한」 재개발·재건축 기간에 거주하려고 취득한 대체주택에만 적용하므로 ` +
+      "대체주택 특례를 적용하지 않았습니다(사전-2023-법규재산-0102). 같은 세대원이 원조합원으로 받은 입주권을 넘겨받은 것이면 취득 경위를 원조합원으로 선택하세요."
     );
   }
   return (
@@ -130,7 +132,7 @@ export const REPLACEMENT_HOUSE_ORIGIN_UNMET_ID = "156-2-5-replacement-house-orig
 
 export function collectReplacementHouseOriginUnmet(
   input: ReplacementHouseInput,
-): { id: string; label: string; legalBasis: string; reasons: string[] }[] {
+): { id: string; label: string; legalBasis: string; reasons: string[]; notice: string }[] {
   if (!input.replacementHouse) return [];
   const block = replacementHouseOriginBlock(input);
   if (!block) return [];
@@ -140,6 +142,8 @@ export function collectReplacementHouseOriginUnmet(
       label: "재개발·재건축 대체주택 특례",
       legalBasis: TRANSFER.REPLACEMENT_HOUSE_156_2_5,
       reasons: [replacementHouseOriginReason(block)],
+      // 계산기 경고는 사유 문장 그대로 — 「{label}을 적용하지 않았습니다 — 사유」 조립은 같은 결론을 두 번 말한다.
+      notice: replacementHouseOriginReason(block),
     },
   ];
 }

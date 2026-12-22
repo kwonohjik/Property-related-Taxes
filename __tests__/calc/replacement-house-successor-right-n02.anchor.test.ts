@@ -28,28 +28,40 @@ beforeEach(() => {
 const ID = "156-2-5-replacement-house";
 type Origin = "successor" | "original_house" | "original_non_house" | undefined;
 
-/** 리뷰 재현 — 입주권 2019-10-15 취득 → 대체주택 B 2019-12-15 취득 → 사업시행인가 2017-03-01 · 거주 30개월 · 완성 전 2022-06-15 양도 8억 */
-function menu(origin: Origin): RulingCase {
+/**
+ * 리뷰 재현 — 입주권 → 대체주택 B 2019-12-15 취득 → 사업시행인가 2017-03-01 · 거주 30개월 · 완성 전 2022-06-15 양도 8억.
+ * 입주권 행의 날짜는 경위마다 뜻이 다르다(`memberOrigin` 규약): 승계취득 = 승계취득일(2019-10-15) · 원조합원(기존주택) = 기존주택 취득일(2012-01-01) ·
+ * 상가·토지 원조합원 = 관리처분계획 인가일(2018-06-01).
+ */
+const RIGHT_DATE: Record<string, string> = { successor: "2019-10-15", original_house: "2012-01-01", original_non_house: "2018-06-01" };
+function menu(
+  origin: Origin,
+  o: { houseAcq?: string; transfer?: string; months?: string; rightAcq?: string } = {},
+): RulingCase {
+  const transfer = o.transfer ?? "2022-06-15";
   return {
-    id: "n02", docNo: "-", docDate: "-", basis: "current", today: "2022-06-16", summary: "n02", bucket: "match",
+    id: "n02", docNo: "-", docDate: "-", basis: "current", today: transfer, summary: "n02", bucket: "match",
     form: {
       isOneHousehold: true,
-      transferDate: "2022-06-15",
+      transferDate: transfer,
       contractTotalPrice: "800000000",
-      asset: { assetKind: "housing", acquisitionDate: "2019-12-15" },
+      asset: { assetKind: "housing", acquisitionDate: o.houseAcq ?? "2019-12-15" },
       houses: [],
       presaleRights: [
         {
-          id: "r", type: "redevelopment_right", acquisitionDate: "2019-10-15", region: "capital",
+          id: "r", type: "redevelopment_right", acquisitionDate: o.rightAcq ?? RIGHT_DATE[origin ?? "successor"], region: "capital",
           managementDisposalApprovalDate: "2018-06-01",
           ...(origin ? { memberOrigin: origin } : {}),
         },
       ],
       replacementHouseSpecial: true, replBusinessApprovalDate: "2017-03-01",
-      replResidenceMonths: "30", replWillResideNewHouse: true, replSoldBeforeCompletion: true,
+      replResidenceMonths: o.months ?? "30", replWillResideNewHouse: true, replSoldBeforeCompletion: true,
     } as unknown as RulingCase["form"],
   };
 }
+/** 본체(§154①)가 불통과인 변형 — 대체주택 보유 1년 5개월 · 거주 14개월(⑤면 비과세 · 아니면 과세) · 2023.2.28. 뒤 양도 */
+const SHORT = { houseAcq: "2022-01-15", transfer: "2023-06-15", months: "14", rightAcq: "2021-10-15" };
+const ORIGIN_UNMET = "156-2-5-replacement-house-origin";
 
 describe("N-02 판정 메뉴 — 승계취득 입주권 세대에는 대체주택 특례가 서지 않는다", () => {
   it("승계취득 → 과세 · 156-2-5 미적용 · 0102 사유", async () => {
@@ -68,6 +80,21 @@ describe("N-02 판정 메뉴 — 승계취득 입주권 세대에는 대체주�
   });
   it("상가·토지 원조합원 — 해석 확인 전이라 결론을 바꾸지 않는다(Q-7 · 종전 비과세)", async () => {
     const o = await observeCase(menu("original_non_house"));
+    expect(o.isExempt).toBe(true);
+    expect(o.appliedExceptions).toContain(ID);
+  });
+});
+
+describe("N-02 판정 메뉴 — 본체가 불통과라 대체주택 특례가 결론을 가르는 세대(미충족 특례 경로)", () => {
+  it("승계취득 → 과세 · 「적용되지 않은 특례」에 경위 사유(id 고정)", async () => {
+    const o = await observeCase(menu("successor", SHORT));
+    expect(o.validationErrors).toEqual([]);
+    expect(o.isExempt).toBe(false);
+    expect(o.unmetExceptions).toContain(ORIGIN_UNMET);
+    expect((o.unmetReasons[ORIGIN_UNMET] ?? []).join(" ")).toContain("사전-2023-법규재산-0102");
+  });
+  it("양성 짝 — 원조합원이면 비과세(156-2-5 적용)", async () => {
+    const o = await observeCase(menu("original_house", { ...SHORT, rightAcq: undefined }));
     expect(o.isExempt).toBe(true);
     expect(o.appliedExceptions).toContain(ID);
   });
@@ -122,6 +149,19 @@ describe("N-02 계산기 — 판정 메뉴에서 넘긴 같은 사실", () => {
     expect(k.result.isExempt).toBe(false);
     expect(k.result.totalTax).toBeGreaterThan(0);
     expect((k.result.warnings ?? []).some((w: string) => w.includes("사전-2023-법규재산-0102"))).toBe(true);
+  });
+  it("본체 불통과 변형 — 경위 사유 경고가 정확히 1건 · 조사 오류(「특례을」) 없음", async () => {
+    const c = menu("successor", SHORT);
+    const k = await withToday(c.today, async () => {
+      const t = handoff(buildCaseForm(c));
+      t.assets[0] = { ...t.assets[0], fixedAcquisitionPrice: "500000000" };
+      return runCalc(t);
+    });
+    expect(k.status).toBe(200);
+    expect(k.result.isExempt).toBe(false);
+    const ws = (k.result.warnings ?? []) as string[];
+    expect(ws.filter((w) => w.includes("사전-2023-법규재산-0102"))).toHaveLength(1);
+    expect(ws.some((w) => w.includes("특례을"))).toBe(false);
   });
   it("양성 짝 — 원조합원은 비과세 0원", async () => {
     const k = await calc("original_house");

@@ -124,7 +124,7 @@ export function withClause2TraceNotes(r: Article89Clause2Result, trace: Article8
       : generalReasons.length > 0
         ? {
             exclusionReasons: [...(r.exclusionReasons ?? []), ...generalReasons],
-            exclusionBasis: r.exclusionBasis ?? TRANSFER.REPLACEMENT_HOUSE_156_2_5,
+            exclusionBasis: r.exclusionBasis ? `${r.exclusionBasis} · ${TRANSFER.REPLACEMENT_HOUSE_156_2_5}` : TRANSFER.REPLACEMENT_HOUSE_156_2_5,
             exclusionLabel: r.exclusionLabel ?? ARTICLE_89_2_GENERAL_EXCLUSION_LABEL,
           }
         : {}),
