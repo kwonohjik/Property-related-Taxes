@@ -1,0 +1,68 @@
+/** [P-verify] 반증 probe — 화면 경로(⑧ validateStep 1~5 → ④ body → ⑫ Zod → 엔진). 운영 코드 수정 없음. */
+import { describe, it, afterAll } from "vitest";
+import { writeFileSync } from "node:fs";
+import { INITIAL_FORM, validateStep, type FormState } from "@/components/calc/acquisition/shared";
+import { buildAcquisitionTaxBody } from "@/lib/calc/acquisition-tax-api";
+import { acquisitionTaxInputSchema } from "@/lib/validators/acquisition-input";
+import { calcAcquisitionTax } from "@/lib/tax-engine/acquisition-tax";
+import { classifyPopulationDeclineArea, populationDeclineLocationExcluded } from "@/lib/tax-engine/data/population-decline-areas";
+import type { AcquisitionTaxInput } from "@/lib/tax-engine/types/acquisition.types";
+
+const OUT: string[] = [];
+afterAll(() => writeFileSync(`${process.cwd()}/docs/review/acquisition-reduction-followup-2026-12/evidence/P-verify/p-verify.txt`, OUT.join("\n") + "\n"));
+const log = (l: string, v: unknown) => OUT.push(`[P-VERIFY] ${l} => ${JSON.stringify(v)}`);
+
+const run = (f: FormState) => {
+  const steps = [0, 1, 2, 3, 4, 5].map((s) => [s, validateStep(s, f)]).filter(([, e]) => e);
+  const body = buildAcquisitionTaxBody(f);
+  const z = acquisitionTaxInputSchema.safeParse(body);
+  const r = z.success ? calcAcquisitionTax(z.data as unknown as AcquisitionTaxInput) : undefined;
+  return {
+    validateErrors: steps, bodyLux: body.isLuxuryProperty, bodyPop: body.isPopDeclineReduction, bodyUnsold: body.isUnsoldAptReduction,
+    zod: z.success ? "ok" : z.error.issues.map((i) => i.message).slice(0, 3),
+    tax: r?.acquisitionTax, total: r?.totalTax, type: r?.reductionType, red: r?.reductionAmount, after: r?.totalTaxAfterReduction,
+    pd: r?.popDeclineDetail && { ok: r.popDeclineDetail.isEligible, amt: r.popDeclineDetail.amount, why: r.popDeclineDetail.ineligibleReasons },
+    ua: r?.unsoldAptDetail && { ok: r.unsoldAptDetail.isEligible, amt: r.unsoldAptDetail.amount, why: r.unsoldAptDetail.ineligibleReasons },
+    luxWarn: r?.warnings.filter((w) => /사치|고급주택|§177[^의]/.test(w)).slice(0, 3),
+    regionWarn: r?.warnings.filter((w) => /고시/.test(w)),
+  };
+};
+
+const pd = (p: Partial<FormState> = {}): FormState => ({
+  ...INITIAL_FORM,
+  propertyType: "housing", acquisitionCause: "purchase", acquiredBy: "individual",
+  reportedPrice: "1000000000", balancePaymentDate: "2026-06-01", areaSqm: "350", houseCountAfter: "1",
+  regionCode: "51820", isPopDeclineReduction: true, popDeclineHousehold: "no_house",
+  ...p,
+});
+
+describe("P-verify", () => {
+  it("P-01 화면 경로 — 사치성 재산(고급주택) 켬 + 인구감소지역 감면", () => {
+    log("P01 고성 10억 350㎡ 고급주택 2026-06-01", run(pd({ isLuxuryProperty: true, luxuryType: "luxury_housing" } as Partial<FormState>)));
+    log("P01 대조 사치성 끔", run(pd()));
+    log("P01 2025-06-01 3억 고급주택", run(pd({ reportedPrice: "300000000", balancePaymentDate: "2025-06-01", isLuxuryProperty: true, luxuryType: "luxury_housing" } as Partial<FormState>)));
+    log("P01 미분양 경주 6억 84㎡ 고급주택 플래그", run({
+      ...INITIAL_FORM, propertyType: "housing", acquisitionCause: "purchase", acquiredBy: "individual",
+      reportedPrice: "600000000", balancePaymentDate: "2026-06-01", areaSqm: "84", houseCountAfter: "1",
+      regionCode: "47130", isUnsoldAptReduction: true, unsoldAptIsApartment: true, unsoldAptConfirmed: true,
+      unsoldAptFirstFromBuilder: true, unsoldAptOccupiedUnderYear: true, isLuxuryProperty: true, luxuryType: "luxury_housing",
+    } as FormState));
+  });
+
+  it("P-02 2025 고지 문구", () => {
+    log("P02 고성 3억 2025-06-01", run(pd({ reportedPrice: "300000000", balancePaymentDate: "2025-06-01", areaSqm: "84" })).regionWarn);
+  });
+
+  it("P-03 지정 지역이지만 영 §35의6④2호 제외 — 분류·사유", () => {
+    for (const [code, date, label] of [
+      ["26200", "2026-06-01", "부산 영도(고시상 인구감소)"], ["26110", "2026-06-01", "부산 중구(관심)"], ["41650", "2026-06-01", "포천(관심·수도권)"],
+      ["12210", "2026-08-01", "광주 동구(관심)"], ["41820", "2025-03-10", "가평 2025-03-10"], ["41820", "2025-03-11", "가평 2025-03-11"],
+      ["27200", "2026-06-01", "대구 남구(고시상 인구감소)"],
+    ] as const) {
+      const c = classifyPopulationDeclineArea(code, date);
+      const ex = c.kind ? populationDeclineLocationExcluded(code, c.kind, date) : "n/a";
+      const r = run(pd({ regionCode: code, reportedPrice: "200000000", balancePaymentDate: date, areaSqm: "84" }));
+      log(`P03 ${label} ${code} ${date}`, { kind: c.kind, excluded: ex, pd: r.pd, validateErrors: r.validateErrors });
+    }
+  });
+});

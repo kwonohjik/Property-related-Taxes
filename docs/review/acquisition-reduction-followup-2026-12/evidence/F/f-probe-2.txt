@@ -1,0 +1,27 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.12 /Users/malugeum/workspace/Property-related-Taxes-acqrv2
+
+stdout | __tests__/zz-probe-acqrv2/F/f-probe-2.test.ts > F probe 2 > S1 토지 10억 · 보상금 6억 · §80 초과액 없음
+[S1] acqTax=40000000 totalTax=46000000 type=replacement amt=37600000 edu=3760000 r6=1880000 rOn=0 after=2760000 rep=24000000 repEligible=true stacked={"type":"factory_relocation","label":"공장 지방 이전 감면","legalBasis":"지방세특례제한법 §80①","amount":13600000,"remainingTax":16000000,"formula":"산출세액 40,000,000원 > 2,000,000원 — 최소납부 100분의 85 감면 = 16,000,000원 × 85% = 13,600,000원","localEducationTaxReduction":1360000,"ruralSpecialTaxReduction":680000,"ruralSpecialTaxOnReduction":0}
+  fr eligible=true amt=13600000 detailEdu=undefined detailR6=undefined excess=0 excessTax=0 formula=산출세액 40,000,000원 > 2,000,000원 — 최소납부 100분의 85 감면 = 16,000,000원 × 85% = 13,600,000원 reasons=[]
+
+stdout | __tests__/zz-probe-acqrv2/F/f-probe-2.test.ts > F probe 2 > S2 같은 시료 · §80 초과액(이전 전 7억 · 후 토지 10억 + 건축물 0) → 초과 3억
+[S2] acqTax=40000000 totalTax=46000000 type=replacement amt=37600000 edu=4000000 r6=2000000 rOn=0 after=2400000 rep=24000000 repEligible=true stacked={"type":"factory_relocation","label":"공장 지방 이전 감면","legalBasis":"지방세특례제한법 §80①","amount":13600000,"remainingTax":16000000,"formula":"초과액 300,000,000원 → 초과액 세액 12,000,000원은 면제하지 않음 · 면제 대상 세액 16,000,000원 · 산출세액 40,000,000원 > 2,000,000원 — 최소납부 100분의 85 감면 = 16,000,000원 × 85% = 13,600,000원","localEducationTaxReduction":1600000,"ruralSpecialTaxReduction":800000,"ruralSpecialTaxOnReduction":0}
+  fr eligible=true amt=13600000 detailEdu=2380000 detailR6=1190000 excess=300000000 excessTax=12000000 formula=초과액 300,000,000원 → 초과액 세액 12,000,000원은 면제하지 않음 · 면제 대상 세액 16,000,000원 · 산출세액 40,000,000원 > 2,000,000원 — 최소납부 100분의 85 감면 = 16,000,000원 × 85% = 13,600,000원 reasons=[]
+
+stdout | __tests__/zz-probe-acqrv2/F/f-probe-2.test.ts > F probe 2 > S0 §80 단독(대조)
+[S0] acqTax=40000000 totalTax=46000000 type=factory_relocation amt=34000000 edu=3400000 r6=1700000 rOn=0 after=6900000 rep=undefined repEligible=undefined stacked=null
+  fr eligible=true amt=34000000 detailEdu=undefined detailR6=undefined excess=0 excessTax=0 formula=산출세액 40,000,000원 > 2,000,000원 — 최소납부 100분의 85 감면 = 40,000,000원 × 85% = 34,000,000원 reasons=[]
+
+ ✓ |node| __tests__/zz-probe-acqrv2/F/f-probe-2.test.ts > F probe 2 > S1 토지 10억 · 보상금 6억 · §80 초과액 없음 16ms
+ ✓ |node| __tests__/zz-probe-acqrv2/F/f-probe-2.test.ts > F probe 2 > S2 같은 시료 · §80 초과액(이전 전 7억 · 후 토지 10억 + 건축물 0) → 초과 3억 0ms
+ ✓ |node| __tests__/zz-probe-acqrv2/F/f-probe-2.test.ts > F probe 2 > S0 §80 단독(대조) 0ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  13:48:47
+   Duration  1.11s (transform 305ms, setup 0ms, import 931ms, tests 17ms, environment 0ms)
+

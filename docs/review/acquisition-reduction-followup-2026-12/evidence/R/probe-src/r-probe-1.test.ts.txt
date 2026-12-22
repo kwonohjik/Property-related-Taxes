@@ -1,0 +1,28 @@
+/** R축 probe 1 — §16·§75의6 (리뷰 전용 · 운영 코드 무변경) */
+import { describe, it } from "vitest";
+import { built, rural, vacant } from "../../tax-engine/acquisition-tax/regional-housing-fixtures";
+
+const show = (label: string, r: ReturnType<typeof built>) => {
+  const d = r.vacantHouseDetail ?? r.ruralHousingDetail;
+  console.log(
+    `[${label}] acqTax=${r.acquisitionTax} totalTax=${r.totalTax} type=${r.reductionType} amt=${r.reductionAmount} ` +
+      `edu=${r.localEducationTaxReduction ?? 0} r6=${r.ruralSpecialTaxReduction ?? 0} rOn=${r.ruralSpecialTaxOnReduction ?? 0} after=${r.totalTaxAfterReduction} ` +
+      `eligible=${d?.isEligible} formula=${d?.formula ?? "-"} reasons=${JSON.stringify(d?.ineligibleReasons ?? [])}`,
+  );
+};
+
+describe("R probe 1", () => {
+  it("P1 §16 공제 구간 산식 문구", () => {
+    show("P1-3억", built(300_000_000, "2026-04-01", rural()));
+    show("P1-1억", built(100_000_000, "2026-04-01", rural()));
+  });
+  it("P2 §75의6 고급주택(isLuxuryProperty) 신축 — §177 감면 제외 판정 여부", () => {
+    show("P2-일반", built(1_000_000_000, "2027-06-01", { areaSqm: 140, ...vacant() }));
+    show("P2-고급", built(1_000_000_000, "2027-06-01", { areaSqm: 140, isLuxuryProperty: true, ...vacant() }));
+    show("P2-건물고급오락장", built(1_000_000_000, "2027-06-01", { propertyType: "building", areaSqm: 300, isLuxuryProperty: true, ...vacant() }));
+  });
+  it("P3 §16 고급주택(isLuxuryProperty) 신축 150㎡ 이하", () => {
+    show("P3-일반", built(100_000_000, "2026-04-01", { areaSqm: 140, ...rural() }));
+    show("P3-고급", built(100_000_000, "2026-04-01", { areaSqm: 140, isLuxuryProperty: true, ...rural() }));
+  });
+});

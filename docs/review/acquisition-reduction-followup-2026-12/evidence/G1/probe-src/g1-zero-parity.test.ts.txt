@@ -1,0 +1,18 @@
+/** G1 probe 4 — 남은 세액 0 순차 적용에서 감면액 0 성립 상세가 남는 것이 기존 후보(§29①)에도 같은지 (리뷰 전용) */
+import { describe, it } from "vitest";
+import { buy, cal, vet } from "../../tax-engine/_helpers/veteran-calamity";
+import { replBuy } from "../../tax-engine/_helpers/replacement";
+import { fr } from "../../tax-engine/acquisition-tax/business-fixtures";
+
+describe("G1 zero parity", () => {
+  it("P1 §92 전액(주택 3억 · 59㎡) + §29①", () => {
+    const r = buy("housing", 300_000_000, { areaSqm: 59, ...cal({ calamityBuildingValue: 300_000_000 }), ...vet, veteranLoanAmount: 300_000_000 });
+    const v = r.veteranLoanDetail;
+    console.log(`[P1] type=${r.reductionType} amt=${r.reductionAmount} after=${r.totalTaxAfterReduction} stacked=${JSON.stringify(r.stackedReduction ?? null)} vet=${JSON.stringify(v ? { e: v.isEligible, a: v.amount, f: v.formula, re: v.ineligibleReasons } : null)} vetWarn=${JSON.stringify(r.warnings.filter((w) => /국가유공자/.test(w)))}`);
+  });
+  it("P2 §73 전액(보상금 ≥ 가액 · 법인 건물) + §80", () => {
+    const r = replBuy(1_000_000_000, 1_000_000_000, "2026-12-15", { propertyType: "building", acquiredBy: "corporation", areaSqm: undefined, replacementBasisDate: "2025-12-20", replacementContractDate: "2026-11-01", ...fr() });
+    const d = r.factoryRelocDetail;
+    console.log(`[P2] type=${r.reductionType} amt=${r.reductionAmount} after=${r.totalTaxAfterReduction} stacked=${JSON.stringify(r.stackedReduction ?? null)} fr=${JSON.stringify(d ? { e: d.isEligible, a: d.amount, f: d.formula } : null)}`);
+  });
+});

@@ -1,0 +1,35 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.12 /Users/malugeum/workspace/Property-related-Taxes-acqrv2
+
+stdout | __tests__/zz-probe-acqrv2/X/stack-first-home-share.test.ts > 2021 · 1.4억 지분 1/2(전체 2.8억) · 100㎡ · 보상금 0.4억 > stack first_home 6호
+{
+ "totalTax": 1820000,
+ "acq": 1400000,
+ "rural": 280000,
+ "red": 900000,
+ "stacked": {
+  "type": "first_home",
+  "label": "생애최초 감면",
+  "legalBasis": "지방세특례제한법 §36의3",
+  "amount": 500000,
+  "remainingTax": 1000000,
+  "formula": "취득세 본세 1,000,000 × 50% = 500,000 (종전 지방세특례제한법 §36의3①2호)",
+  "localEducationTaxReduction": 50000,
+  "ruralSpecialTaxReduction": 200000,
+  "ruralSpecialTaxOnReduction": 100000
+ },
+ "repl": 400000,
+ "replWhy": [],
+ "after": 650000
+}
+
+ ✓ |node| __tests__/zz-probe-acqrv2/X/stack-first-home-share.test.ts > 2021 · 1.4억 지분 1/2(전체 2.8억) · 100㎡ · 보상금 0.4억 > stack first_home 6호 17ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  13:48:20
+   Duration  1.13s (transform 316ms, setup 0ms, import 949ms, tests 17ms, environment 0ms)
+

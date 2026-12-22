@@ -1,0 +1,53 @@
+/** [G2-verify] G2-01 반증 시도 — 운영 코드 수정 없음. 화면 폼 → ④ → ⑫ Zod → 엔진. */
+import { describe, it, expect } from "vitest";
+import { appendFileSync, writeFileSync, readFileSync } from "node:fs";
+const OUT = "docs/review/acquisition-reduction-followup-2026-12/evidence/G2-verify/g2v-extension-scale.txt";
+writeFileSync(OUT, "");
+import { INITIAL_FORM, type FormState } from "@/components/calc/acquisition/shared";
+import { buildAcquisitionTaxBody } from "@/lib/calc/acquisition-tax-api";
+import { validateLocalReductions } from "@/lib/calc/acquisition-tax-validate-local-reduction";
+import { acquisitionTaxInputSchema } from "@/lib/validators/acquisition-input";
+import { calcAcquisitionTax } from "@/lib/tax-engine/acquisition-tax";
+import type { AcquisitionTaxInput } from "@/lib/tax-engine/types/acquisition.types";
+
+const log = (s: string) => appendFileSync(OUT, "[G2v] " + s + "\n");
+const run = (f: FormState) => {
+  const body = buildAcquisitionTaxBody(f);
+  const p = acquisitionTaxInputSchema.safeParse(body);
+  if (!p.success) throw new Error("zod " + JSON.stringify(p.error.flatten().fieldErrors));
+  return calcAcquisitionTax(p.data as unknown as AcquisitionTaxInput);
+};
+const ext = (p: Partial<FormState> = {}): FormState => ({
+  ...INITIAL_FORM, propertyType: "housing", acquisitionCause: "extension", acquiredBy: "individual",
+  constructionCost: "300000000", usageApprovalDate: "2026-06-01", houseCountAfter: "1",
+  isRuralHousingReduction: true, ruralHousingSelected: true, ruralHousingResideIntent: true, ruralHousingOvercrowded: "no",
+  ...p,
+});
+const show = (tag: string, f: FormState) => {
+  const r = run(f);
+  const w = [...(r.warnings ?? []), ...(r.ruralHousingDetail?.warnings ?? [])].filter((s) => /국민주택|85㎡|전용면적|농어촌특별세|농특/.test(s));
+  log(`${tag} ⑧=${JSON.stringify(validateLocalReductions(f))} acqTax=${r.acquisitionTax} rural6=${r.ruralSpecialTax} rural6Red=${r.ruralSpecialTaxReduction ?? 0} ruralOnRed=${r.ruralSpecialTaxOnReduction ?? 0} edu=${r.localEducationTax} red=${r.reductionAmount} after=${r.totalTaxAfterReduction} §16=${r.ruralHousingDetail?.isEligible} 농특 면적 경고=${JSON.stringify(w)}`);
+  return r;
+};
+
+describe("G2-verify", () => {
+  it("V1 같은 물건(기존 60 + 증축 50)을 §16 켬/끔에 따라 1단계 칸 의미가 달라지는지", () => {
+    const onCard = show("V1a §16 켬 · 카드 hint대로 areaSqm=50 · 기존 60", ext({ areaSqm: "50", ruralHousingExistingArea: "60" }));
+    const onWhole = show("V1b §16 켬 · areaSqm=110 · 기존 0 (전체 기준 재현)", ext({ areaSqm: "110", ruralHousingExistingArea: "0" }));
+    const onLabel = show("V1c §16 켬 · 1단계 라벨대로 전체 110 · 기존 60", ext({ areaSqm: "110", ruralHousingExistingArea: "60" }));
+    const offWhole = show("V1d §16 끔 · 1단계 라벨대로 전체 110", ext({ areaSqm: "110", isRuralHousingReduction: false }));
+    const offInc = show("V1e §16 끔 · 증축분 50", ext({ areaSqm: "50", isRuralHousingReduction: false }));
+    log(`V1 차이(전체 기준 − 카드 hint) = ${onWhole.totalTaxAfterReduction - onCard.totalTaxAfterReduction} · 기대 (300,000,000×2% − 2,800,000)×10% = ${(300_000_000 * 0.02 - 2_800_000) * 0.1}`);
+    log(`V1 §16 끔 6호: 전체 110 → ${offWhole.ruralSpecialTax} · 증축분 50 → ${offInc.ruralSpecialTax}`);
+    log(`V1 §16 켬 라벨대로(110+60) → §16=${onLabel.ruralHousingDetail?.isEligible} after=${onLabel.totalTaxAfterReduction}`);
+    expect(onCard.ruralSpecialTax).toBe(0);
+  });
+  it("V2 1단계 라벨·§16 hint·⑧ 문구 정적 확인", () => {
+    const s1 = readFileSync("components/calc/acquisition/Step1.tsx", "utf8");
+    const s5 = readFileSync("components/calc/acquisition/Step5RuralHousing.tsx", "utf8");
+    const v = readFileSync("lib/calc/acquisition-tax-validate-local-reduction.ts", "utf8");
+    log(`V2 Step1 라벨 「전용면적 (㎡) — 단독주택은 연면적」 존재=${s1.includes("전용면적 (㎡) — 단독주택은 연면적")} · placeholder 「85㎡ 이하이면 농특세 면제」 존재=${s1.includes("85㎡ 이하이면 농특세 면제")}`);
+    log(`V2 Step5 §16 hint 「1단계 면적 칸에는 새로 증축한 연면적을 입력하세요」 존재=${s5.includes("1단계 면적 칸에는 새로 증축한 연면적을 입력하세요")} · 농특세 언급=${/농특|농어촌특별세|국민주택/.test(s5)}`);
+    log(`V2 ⑧ 「증축은 새로 증축한 면적」 존재=${v.includes("증축은 새로 증축한 면적")}`);
+  });
+});

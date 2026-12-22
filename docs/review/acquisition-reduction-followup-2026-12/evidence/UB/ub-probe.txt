@@ -1,0 +1,108 @@
+UB probe 출력 (npx vitest run __tests__/zz-probe-acqrv2/UB/)
+[P1] flags.justCause(칸 노출)=false constructionStart=false
+
+[P1 화면 경로(정당한 사유 칸 숨음)] ⑧=null
+  body keys=["factoryRelocFromMajorCity","factoryRelocIndustryScale","factoryRelocMovedAfter2022","factoryRelocNewBusinessStartDate","factoryRelocOldClosedDate","factoryRelocOldLeased","factoryRelocOldOperationStartDate","factoryRelocOldOperationStopDate","factoryRelocToOutsideCongestion","isFactoryRelocReduction","minTaxSameOwnerPriorTax"]
+  engine reductionType=undefined reductionAmount=0 totalTax=36800000
+  factoryRelocDetail: eligible=false amount=0 reasons=["건축물 취득일(2026-06-01)부터 6개월 기한(2026-12-01) 안에 이전지 사업을 시작하지 않았습니다 — 사업 시작일 2027-03-01 (규칙 §8②4호)."]
+    warnings=[]
+  [P1 엔진 직접 — factoryRelocJustCause=true 주입] eligible=true amount=27200000 reductionAmount=27200000 totalTax=36800000
+    warnings=["규칙 §8②4호 단서 정당한 사유가 있다고 입력해 6개월 기한을 판정하지 않았습니다 — 정당한 사유의 인정은 사실관계에 따르므로 확인 필요입니다."]
+
+[P1-대조 토지 + 정당한 사유(착공일 기한 밖)] ⑧=null
+  body keys=["factoryRelocConstructionStartDate","factoryRelocFromMajorCity","factoryRelocIndustryScale","factoryRelocJustCause","factoryRelocMovedAfter2022","factoryRelocNewBusinessStartDate","factoryRelocOldClosedDate","factoryRelocOldLeased","factoryRelocOldOperationStartDate","factoryRelocOldOperationStopDate","factoryRelocToOutsideCongestion","isFactoryRelocReduction","minTaxSameOwnerPriorTax"]
+  engine reductionType=factory_relocation reductionAmount=40800000 totalTax=55200000
+  factoryRelocDetail: eligible=true amount=40800000 reasons=[]
+    warnings=["규칙 §8②4호 단서 정당한 사유가 있다고 입력해 6개월 기한을 판정하지 않았습니다 — 정당한 사유의 인정은 사실관계에 따르므로 확인 필요입니다.","사업 시작일·철거·폐쇄일·착공일이 취득일 뒤(예정일)이면 예정일 기준으로 판정했습니다 — 기한 안에 이행하지 않으면 감면 요건을 충족하지 못해 추징 대상이 됩니다.","공장의 지방 이전 감면 적용 — 이전 전 생산하던 제품을 대도시에서 다시 설치하거나, 해당 사업에 직접 사용한 기간이 2년 미만인 상태에서 매각·증여·다른 용도 사용하면 추징합니다(계산에 반영하지 않음). 기회발전특구 이전(§80의2)은 이 감면 대상이 아닙니다.","면제 → 초과액 → 최소납부 85% 순서와, 초과액이 있을 때 85%를 면제 대상 세액(초과액 세액 제외)에 거는 결합 방식은 직접 해석례를 찾지 못했습니다(확인 필요). 85% 감면에서 지방교육세 감면율도 85%로 보았습니다(확인 필요).","규칙 §8③ 초과액 칸(이전 전·후 공장용 부동산 가액 합계)을 입력하지 않아 초과액 없음으로 계산했습니다 — 이전 후 가액이 이전 전 가액을 넘으면 그 초과액에는 취득세를 과세합니다(확인 필요)."]
+
+[P2 kc knowledgeCenterPurpose=foo] 복원값="foo"
+
+[P2 kc knowledgeCenterPurpose=foo] ⑧=null
+  body keys=["isKnowledgeCenterReduction","knowledgeCenterApprovalDate","knowledgeCenterBusinessFacility","knowledgeCenterPurpose","knowledgeCenterRegionCode"]
+  Zod 400: {"knowledgeCenterPurpose":["Invalid option: expected one of \"direct_use\"|\"lease_sale_to_sme\""]}
+
+[P2 kc knowledgeCenterApprovalDate=2026/03/01] 복원값="2026/03/01"
+
+[P2 kc knowledgeCenterApprovalDate=2026/03/01] ⑧=null
+  body keys=["isKnowledgeCenterReduction","knowledgeCenterApprovalDate","knowledgeCenterBusinessFacility","knowledgeCenterPurpose","knowledgeCenterRegionCode"]
+  Zod 400: {"knowledgeCenterApprovalDate":["YYYY-MM-DD 형식이어야 합니다"]}
+
+[P2 su startupKind=foo] 복원값="foo"
+
+[P2 su startupKind=foo] ⑧=null
+  body keys=["isStartupReduction","startupDate","startupDirectUseWhole","startupIndustry","startupIndustryExcluded","startupKind","startupNotExcludedCase","startupOutsideCongestion","startupSameBusiness","startupSme","startupYouth"]
+  Zod 400: {"startupKind":["Invalid option: expected one of \"startup_sme\"|\"startup_venture\""]}
+
+[P2 su startupIndustry=foo] 복원값="foo"
+
+[P2 su startupIndustry=foo] ⑧=null
+  body keys=["isStartupReduction","startupDate","startupDirectUseWhole","startupIndustry","startupIndustryExcluded","startupKind","startupNotExcludedCase","startupOutsideCongestion","startupSameBusiness","startupSme","startupYouth"]
+  Zod 400: {"startupIndustry":["Invalid option: expected one of \"mining\"|\"manufacturing\"|\"construction\"|\"info_comm\"|\"professional_sci_tech\"|\"facility_mgmt_support\"|\"creative_arts\"|\"waste_recycling\"|\"logistics\"|\"vocational_training\"|\"tourism\"|\"exhibition\""]}
+
+[P2 su startupDate=20220301] 복원값="20220301"
+
+[P2 su startupDate=20220301] ⑧=null
+  body keys=["isStartupReduction","startupDate","startupDirectUseWhole","startupIndustry","startupIndustryExcluded","startupKind","startupNotExcludedCase","startupOutsideCongestion","startupSameBusiness","startupSme","startupYouth"]
+  Zod 400: {"startupDate":["YYYY-MM-DD 형식이어야 합니다"]}
+
+[P2 su venture ventureConfirmDate=abc] 복원값="abc"
+
+[P2 su venture ventureConfirmDate=abc] ⑧=null
+  body keys=["isStartupReduction","startupDate","startupDirectUseWhole","startupIndustry","startupIndustryExcluded","startupKind","startupNotExcludedCase","startupOutsideCongestion","startupSameBusiness","startupSme","startupVentureQualified","startupYouth","ventureConfirmDate"]
+  Zod 400: {"ventureConfirmDate":["YYYY-MM-DD 형식이어야 합니다"]}
+
+[P2 fr factoryRelocValueBasis=foo] 복원값="foo"
+
+[P2 fr factoryRelocValueBasis=foo] ⑧=null
+  body keys=["factoryRelocConstructionStartDate","factoryRelocFromMajorCity","factoryRelocIndustryScale","factoryRelocMovedAfter2022","factoryRelocNewBuildingTotal","factoryRelocNewBusinessStartDate","factoryRelocNewLandTotal","factoryRelocOldClosedDate","factoryRelocOldLeased","factoryRelocOldOperationStartDate","factoryRelocOldOperationStopDate","factoryRelocOldTotal","factoryRelocToOutsideCongestion","factoryRelocValueBasis","isFactoryRelocReduction","minTaxSameOwnerPriorTax"]
+  Zod 400: {"factoryRelocValueBasis":["Invalid option: expected one of \"actual_price\"|\"standard_value\""]}
+
+[P2 fr factoryRelocOldOperationStartDate=2015.03.01] 복원값="2015.03.01"
+
+[P2 fr factoryRelocOldOperationStartDate=2015.03.01] ⑧=null
+  body keys=["factoryRelocConstructionStartDate","factoryRelocFromMajorCity","factoryRelocIndustryScale","factoryRelocMovedAfter2022","factoryRelocNewBusinessStartDate","factoryRelocOldClosedDate","factoryRelocOldLeased","factoryRelocOldOperationStartDate","factoryRelocOldOperationStopDate","factoryRelocToOutsideCongestion","isFactoryRelocReduction","minTaxSameOwnerPriorTax"]
+  Zod 400: {"factoryRelocOldOperationStartDate":["YYYY-MM-DD 형식이어야 합니다"]}
+
+[P2 fr factoryRelocOldClosedDate=2027-3-31] 복원값="2027-3-31"
+
+[P2 fr factoryRelocOldClosedDate=2027-3-31] ⑧=null
+  body keys=["factoryRelocConstructionStartDate","factoryRelocFromMajorCity","factoryRelocIndustryScale","factoryRelocMovedAfter2022","factoryRelocNewBusinessStartDate","factoryRelocOldClosedDate","factoryRelocOldLeased","factoryRelocOldOperationStartDate","factoryRelocOldOperationStopDate","factoryRelocToOutsideCongestion","isFactoryRelocReduction","minTaxSameOwnerPriorTax"]
+  Zod 400: {"factoryRelocOldClosedDate":["YYYY-MM-DD 형식이어야 합니다"]}
+[P3 기준(법인·건물·신축)] kc.visible=true su.visible=true fr.visible=true keys=["factoryRelocFromMajorCity","factoryRelocIndustryScale","factoryRelocMovedAfter2022","factoryRelocNewBusinessStartDate","factoryRelocOldClosedDate","factoryRelocOldLeased","factoryRelocOldOperationStartDate","factoryRelocOldOperationStopDate","factoryRelocToOutsideCongestion","isFactoryRelocReduction","isKnowledgeCenterReduction","isStartupReduction","knowledgeCenterBusinessFacility","minTaxSameOwnerPriorTax","startupDirectUseWhole","startupNotExcludedCase","startupSameBusiness","startupSme"]
+[P3 취득자 nonprofit] kc.visible=false su.visible=false fr.visible=false keys=[]
+[P3 취득자 government] kc.visible=false su.visible=false fr.visible=false keys=[]
+[P3 물건 housing] kc.visible=false su.visible=false fr.visible=false keys=[]
+[P3 원인 gift] kc.visible=false su.visible=false fr.visible=false keys=[]
+[P3 원인 inheritance] kc.visible=false su.visible=false fr.visible=false keys=[]
+[P3 원인 purchase(KC→입주자)] kc.visible=true su.visible=true fr.visible=true keys=["factoryRelocFromMajorCity","factoryRelocIndustryScale","factoryRelocMovedAfter2022","factoryRelocNewBusinessStartDate","factoryRelocOldClosedDate","factoryRelocOldLeased","factoryRelocOldOperationStartDate","factoryRelocOldOperationStopDate","factoryRelocToOutsideCongestion","isFactoryRelocReduction","isKnowledgeCenterReduction","isStartupReduction","knowledgeCenterBusinessFacility","knowledgeCenterFirstSale","knowledgeCenterSme","minTaxSameOwnerPriorTax","startupDirectUseWhole","startupNotExcludedCase","startupSameBusiness","startupSme"]
+[P3 창업벤처→창업중소 전환(확인일 남김)] kc.visible=true su.visible=true fr.visible=true keys=["factoryRelocFromMajorCity","factoryRelocIndustryScale","factoryRelocMovedAfter2022","factoryRelocNewBusinessStartDate","factoryRelocOldClosedDate","factoryRelocOldLeased","factoryRelocOldOperationStartDate","factoryRelocOldOperationStopDate","factoryRelocToOutsideCongestion","isFactoryRelocReduction","isKnowledgeCenterReduction","isStartupReduction","knowledgeCenterBusinessFacility","minTaxSameOwnerPriorTax","startupDirectUseWhole","startupKind","startupNotExcludedCase","startupSameBusiness","startupSme"]
+[P3 초과액 예→아니오(네 칸 남김)] kc.visible=true su.visible=true fr.visible=true keys=["factoryRelocFromMajorCity","factoryRelocIndustryScale","factoryRelocMovedAfter2022","factoryRelocNewBusinessStartDate","factoryRelocOldClosedDate","factoryRelocOldLeased","factoryRelocOldOperationStartDate","factoryRelocOldOperationStopDate","factoryRelocToOutsideCongestion","isFactoryRelocReduction","isKnowledgeCenterReduction","isStartupReduction","knowledgeCenterBusinessFacility","minTaxSameOwnerPriorTax","startupDirectUseWhole","startupNotExcludedCase","startupSameBusiness","startupSme"]
+[P3 건물인데 정당한 사유·착공일 남김] kc.visible=true su.visible=true fr.visible=true keys=["factoryRelocFromMajorCity","factoryRelocIndustryScale","factoryRelocMovedAfter2022","factoryRelocNewBusinessStartDate","factoryRelocOldClosedDate","factoryRelocOldLeased","factoryRelocOldOperationStartDate","factoryRelocOldOperationStopDate","factoryRelocToOutsideCongestion","isFactoryRelocReduction","isKnowledgeCenterReduction","isStartupReduction","knowledgeCenterBusinessFacility","minTaxSameOwnerPriorTax","startupDirectUseWhole","startupNotExcludedCase","startupSameBusiness","startupSme"]
+
+[P4 초과액 아니오] ⑧=null
+  body keys=["factoryRelocConstructionStartDate","factoryRelocFromMajorCity","factoryRelocIndustryScale","factoryRelocMovedAfter2022","factoryRelocNewBusinessStartDate","factoryRelocOldClosedDate","factoryRelocOldLeased","factoryRelocOldOperationStartDate","factoryRelocOldOperationStopDate","factoryRelocToOutsideCongestion","isFactoryRelocReduction","minTaxSameOwnerPriorTax"]
+  engine reductionType=factory_relocation reductionAmount=40800000 totalTax=55200000
+  factoryRelocDetail: eligible=true amount=40800000 reasons=[]
+    warnings=["사업 시작일·철거·폐쇄일·착공일이 취득일 뒤(예정일)이면 예정일 기준으로 판정했습니다 — 기한 안에 이행하지 않으면 감면 요건을 충족하지 못해 추징 대상이 됩니다.","공장의 지방 이전 감면 적용 — 이전 전 생산하던 제품을 대도시에서 다시 설치하거나, 해당 사업에 직접 사용한 기간이 2년 미만인 상태에서 매각·증여·다른 용도 사용하면 추징합니다(계산에 반영하지 않음). 기회발전특구 이전(§80의2)은 이 감면 대상이 아닙니다.","면제 → 초과액 → 최소납부 85% 순서와, 초과액이 있을 때 85%를 면제 대상 세액(초과액 세액 제외)에 거는 결합 방식은 직접 해석례를 찾지 못했습니다(확인 필요). 85% 감면에서 지방교육세 감면율도 85%로 보았습니다(확인 필요).","규칙 §8③ 초과액 칸(이전 전·후 공장용 부동산 가액 합계)을 입력하지 않아 초과액 없음으로 계산했습니다 — 이전 후 가액이 이전 전 가액을 넘으면 그 초과액에는 취득세를 과세합니다(확인 필요)."]
+
+[P5 KC 토지 매매 설립자] ⑧=null
+  body keys=["isKnowledgeCenterReduction","knowledgeCenterBusinessFacility","knowledgeCenterPurpose","knowledgeCenterRegionCode"]
+  engine reductionType=knowledge_center reductionAmount=7000000 totalTax=23000000
+  knowledgeCenterDetail: eligible=true amount=7000000 reasons=[]
+    warnings=["추징 사유(직접 사용): 취득일부터 1년 내 미착공 · 1년 내 미사용 · 직접 사용 4년 미만 매각·증여·다른 용도 사용 / (분양·임대): 1년 내 미착공 · 5년 이내 미분양·미임대·다른 용도 사용(계산에 반영하지 않음).","건축 전 취득한 토지를 설립자 경로로 판정했습니다 — 신축 예정 부속토지를 「신축 또는 증축하여 취득하는 부동산」에 포함하는 것으로 본 것입니다(확인 필요).","지식산업센터 감면 적용 — 지방세특례제한법 §180에 따라 다른 감면과 겹치면 감면세액이 큰 1건만 적용합니다. 감면분 농어촌특별세는 비과세입니다(농어촌특별세법 시행령 §4⑦5호)."]
+  path=founder
+
+[P6 C3] ⑧=null
+  body keys=["factoryRelocConstructionStartDate","factoryRelocFromMajorCity","factoryRelocIndustryScale","factoryRelocMovedAfter2022","factoryRelocNewBuildingTotal","factoryRelocNewBusinessStartDate","factoryRelocNewLandTotal","factoryRelocOldClosedDate","factoryRelocOldLeased","factoryRelocOldOperationStartDate","factoryRelocOldOperationStopDate","factoryRelocOldTotal","factoryRelocToOutsideCongestion","factoryRelocValueBasis","isFactoryRelocReduction","minTaxSameOwnerPriorTax"]
+  engine reductionType=factory_relocation reductionAmount=36720000 totalTax=55200000
+  factoryRelocDetail: eligible=true amount=36720000 reasons=[]
+    warnings=["사업 시작일·철거·폐쇄일·착공일이 취득일 뒤(예정일)이면 예정일 기준으로 판정했습니다 — 기한 안에 이행하지 않으면 감면 요건을 충족하지 못해 추징 대상이 됩니다.","공장의 지방 이전 감면 적용 — 이전 전 생산하던 제품을 대도시에서 다시 설치하거나, 해당 사업에 직접 사용한 기간이 2년 미만인 상태에서 매각·증여·다른 용도 사용하면 추징합니다(계산에 반영하지 않음). 기회발전특구 이전(§80의2)은 이 감면 대상이 아닙니다.","면제 → 초과액 → 최소납부 85% 순서와, 초과액이 있을 때 85%를 면제 대상 세액(초과액 세액 제외)에 거는 결합 방식은 직접 해석례를 찾지 못했습니다(확인 필요). 85% 감면에서 지방교육세 감면율도 85%로 보았습니다(확인 필요)."]
+  excess=120000000 excessTax=4800000 rate=0.85 minTaxApplied=true edu=3672000 rural6=1836000
+  formula=초과액 120,000,000원 → 초과액 세액 4,800,000원은 면제하지 않음 · 면제 대상 세액 43,200,000원 · 산출세액 48,000,000원 > 2,000,000원 — 최소납부 100분의 85 감면 = 43,200,000원 × 85% = 36,720,000원
+
+[P7 토지 12억 취득 · 이전 후 토지 합계 0 · 건축물 20억 · 이전 전 18억] ⑧=null
+  body keys=["factoryRelocConstructionStartDate","factoryRelocFromMajorCity","factoryRelocIndustryScale","factoryRelocMovedAfter2022","factoryRelocNewBuildingTotal","factoryRelocNewBusinessStartDate","factoryRelocNewLandTotal","factoryRelocOldClosedDate","factoryRelocOldLeased","factoryRelocOldOperationStartDate","factoryRelocOldOperationStopDate","factoryRelocOldTotal","factoryRelocToOutsideCongestion","factoryRelocValueBasis","isFactoryRelocReduction","minTaxSameOwnerPriorTax"]
+  engine reductionType=factory_relocation reductionAmount=40800000 totalTax=55200000
+  factoryRelocDetail: eligible=true amount=40800000 reasons=[]
+    warnings=["사업 시작일·철거·폐쇄일·착공일이 취득일 뒤(예정일)이면 예정일 기준으로 판정했습니다 — 기한 안에 이행하지 않으면 감면 요건을 충족하지 못해 추징 대상이 됩니다.","공장의 지방 이전 감면 적용 — 이전 전 생산하던 제품을 대도시에서 다시 설치하거나, 해당 사업에 직접 사용한 기간이 2년 미만인 상태에서 매각·증여·다른 용도 사용하면 추징합니다(계산에 반영하지 않음). 기회발전특구 이전(§80의2)은 이 감면 대상이 아닙니다.","면제 → 초과액 → 최소납부 85% 순서와, 초과액이 있을 때 85%를 면제 대상 세액(초과액 세액 제외)에 거는 결합 방식은 직접 해석례를 찾지 못했습니다(확인 필요). 85% 감면에서 지방교육세 감면율도 85%로 보았습니다(확인 필요)."]
+  excess=0 excessTax=0 amount=40800000

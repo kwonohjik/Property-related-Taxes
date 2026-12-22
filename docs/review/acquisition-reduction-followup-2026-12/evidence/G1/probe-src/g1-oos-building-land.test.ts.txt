@@ -1,0 +1,11 @@
+/** G1 축 밖 관찰 — 「건물」 유형 과세표준에 토지분이 섞인 취득에서 §80 초과액 몫(리뷰 전용) */
+import { describe, it } from "vitest";
+import { bought, fr } from "../../tax-engine/acquisition-tax/business-fixtures";
+
+describe("G1 oos", () => {
+  it("건물 유형 10억(토지 4억+건축물 6억 한 번에) · §80 이전 전 7억 · 후 토지 4억 · 건축물 6억", () => {
+    const r = bought("building", 1_000_000_000, fr({ factoryRelocValueBasis: "actual_price", factoryRelocOldTotal: 700_000_000, factoryRelocNewLandTotal: 400_000_000, factoryRelocNewBuildingTotal: 600_000_000 }));
+    const d = r.factoryRelocDetail;
+    console.log(`[OOS] taxBase=${r.taxBase} acqTax=${r.acquisitionTax} excess=${d?.excess} excessTax=${d?.excessTax} amt=${d?.amount} after=${r.totalTaxAfterReduction} formula=${d?.formula}`);
+  });
+});

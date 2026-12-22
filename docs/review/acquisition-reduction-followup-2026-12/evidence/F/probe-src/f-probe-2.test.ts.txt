@@ -1,0 +1,30 @@
+/** F축 probe 2 — §73 1차 감면 뒤 §80 순차 적용(계획 §12 「미확인」) (리뷰 전용 · 운영 코드 무변경) */
+import { describe, it } from "vitest";
+import { replBuy } from "../../tax-engine/_helpers/replacement";
+import { fr } from "../../tax-engine/acquisition-tax/business-fixtures";
+
+const show = (label: string, r: ReturnType<typeof replBuy>) => {
+  const d = r.factoryRelocDetail;
+  console.log(
+    `[${label}] acqTax=${r.acquisitionTax} totalTax=${r.totalTax} type=${r.reductionType} amt=${r.reductionAmount} ` +
+      `edu=${r.localEducationTaxReduction ?? 0} r6=${r.ruralSpecialTaxReduction ?? 0} rOn=${r.ruralSpecialTaxOnReduction ?? 0} after=${r.totalTaxAfterReduction} ` +
+      `rep=${r.replacementDetail?.amount} repEligible=${r.replacementDetail?.isEligible} stacked=${JSON.stringify(r.stackedReduction ?? null)}\n` +
+      `  fr eligible=${d?.isEligible} amt=${d?.amount} detailEdu=${d?.localEducationTaxReduction} detailR6=${d?.ruralSpecialTaxReduction} excess=${d?.excess} excessTax=${d?.excessTax} formula=${d?.formula ?? "-"} reasons=${JSON.stringify(d?.ineligibleReasons ?? [])}`,
+  );
+};
+
+const base = { propertyType: "land" as const, acquiredBy: "corporation" as const, areaSqm: undefined, replacementBasisDate: "2025-12-20", replacementContractDate: "2026-11-01" };
+
+describe("F probe 2", () => {
+  it("S1 토지 10억 · 보상금 6억 · §80 초과액 없음", () => {
+    show("S1", replBuy(1_000_000_000, 600_000_000, "2026-12-15", { ...base, ...fr() }));
+  });
+  it("S2 같은 시료 · §80 초과액(이전 전 7억 · 후 토지 10억 + 건축물 0) → 초과 3억", () => {
+    show("S2", replBuy(1_000_000_000, 600_000_000, "2026-12-15", {
+      ...base, ...fr({ factoryRelocValueBasis: "actual_price", factoryRelocOldTotal: 700_000_000, factoryRelocNewLandTotal: 1_000_000_000, factoryRelocNewBuildingTotal: 0 }),
+    }));
+  });
+  it("S0 §80 단독(대조)", () => {
+    show("S0", replBuy(1_000_000_000, 600_000_000, "2026-12-15", { ...base, isReplacementReduction: false, ...fr() }));
+  });
+});

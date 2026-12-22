@@ -1,0 +1,11 @@
+[G2v] V1a §16 켬 · 카드 hint대로 areaSqm=50 · 기존 60 ⑧=null acqTax=8400000 rural6=0 rural6Red=0 ruralOnRed=0 edu=480000 red=2800000 after=6080000 §16=true 농특 면적 경고=[]
+[G2v] V1b §16 켬 · areaSqm=110 · 기존 0 (전체 기준 재현) ⑧=null acqTax=8400000 rural6=600000 rural6Red=280000 ruralOnRed=0 edu=480000 red=2800000 after=6400000 §16=true 농특 면적 경고=[]
+[G2v] V1c §16 켬 · 1단계 라벨대로 전체 110 · 기존 60 ⑧=null acqTax=8400000 rural6=600000 rural6Red=0 ruralOnRed=0 edu=480000 red=0 after=9480000 §16=false 농특 면적 경고=[]
+[G2v] V1d §16 끔 · 1단계 라벨대로 전체 110 ⑧=null acqTax=8400000 rural6=600000 rural6Red=0 ruralOnRed=0 edu=480000 red=0 after=9480000 §16=undefined 농특 면적 경고=[]
+[G2v] V1e §16 끔 · 증축분 50 ⑧=null acqTax=8400000 rural6=0 rural6Red=0 ruralOnRed=0 edu=480000 red=0 after=8880000 §16=undefined 농특 면적 경고=[]
+[G2v] V1 차이(전체 기준 − 카드 hint) = 320000 · 기대 (300,000,000×2% − 2,800,000)×10% = 320000
+[G2v] V1 §16 끔 6호: 전체 110 → 600000 · 증축분 50 → 0
+[G2v] V1 §16 켬 라벨대로(110+60) → §16=false after=9480000
+[G2v] V2 Step1 라벨 「전용면적 (㎡) — 단독주택은 연면적」 존재=true · placeholder 「85㎡ 이하이면 농특세 면제」 존재=true
+[G2v] V2 Step5 §16 hint 「1단계 면적 칸에는 새로 증축한 연면적을 입력하세요」 존재=true · 농특세 언급=true
+[G2v] V2 ⑧ 「증축은 새로 증축한 면적」 존재=true

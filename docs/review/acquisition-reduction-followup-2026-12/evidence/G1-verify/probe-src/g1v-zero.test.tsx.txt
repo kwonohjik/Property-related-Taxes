@@ -1,0 +1,35 @@
+/** G1-verify — G1-01 반증: §92 전액 면제 뒤 §80·§58의3 상세가 「성립·0원」 + 적용 고지로 남는가 (리뷰 전용) */
+import { describe, it } from "vitest";
+import { render } from "@testing-library/react";
+import { calcAcquisitionTax } from "../../../lib/tax-engine/acquisition-tax";
+import type { AcquisitionTaxInput } from "../../../lib/tax-engine/types/acquisition.types";
+import { ReductionDetailCards, ReductionAmountRows } from "@/components/calc/results/acquisition/AcquisitionReductionCards";
+import { fr, su } from "../../tax-engine/acquisition-tax/business-fixtures";
+
+const corpBuy = (price: number, x: Partial<AcquisitionTaxInput> = {}) =>
+  calcAcquisitionTax({
+    acquiredBy: "corporation", houseCountAfter: 1, isRegulatedArea: false, isMetropolitanRegion: false,
+    propertyType: "building", acquisitionCause: "purchase", reportedPrice: price, balancePaymentDate: "2026-12-15", registrationDate: "2026-12-20", ...x,
+  } as AcquisitionTaxInput);
+const cal0 = { isCalamityReduction: true, calamityLossDate: "2025-03-01", calamityOldFloorArea: 100, calamityNewFloorArea: 100, calamityBuildingValue: 1_000_000_000 } as const;
+
+const dump = (label: string, r: ReturnType<typeof calcAcquisitionTax>) => {
+  const d = r.factoryRelocDetail ?? r.startupDetail;
+  console.log(`[${label}] acqTax=${r.acquisitionTax} type=${r.reductionType} amt=${r.reductionAmount} after=${r.totalTaxAfterReduction} stacked=${JSON.stringify(r.stackedReduction ?? null)}`);
+  console.log(`  detail e=${d?.isEligible} a=${d?.amount} minTaxApplied=${(d as { minTaxApplied?: boolean } | undefined)?.minTaxApplied} formula=${d?.formula} reasons=${JSON.stringify(d?.ineligibleReasons)} detailWarn=${JSON.stringify(d?.warnings)}`);
+  console.log(`  resultWarnings(공장|창업|§180)=${JSON.stringify(r.warnings.filter((w) => /공장|창업|180/.test(w)))}`);
+  const rows = render(<ReductionAmountRows result={r} />);
+  console.log(`  ROWS: ${(rows.container.textContent ?? "").replace(/\s+/g, " ")}`);
+  const cards = render(<ReductionDetailCards result={r} />);
+  const t = (cards.container.textContent ?? "").replace(/\s+/g, " ");
+  console.log(`  card has 「85%만 감면」=${t.includes("85%만 감면했습니다")} 「공장의 지방 이전 감면 적용」=${t.includes("공장의 지방 이전 감면 적용")} 「창업중소기업 감면 적용」=${t.includes("창업중소기업 감면 적용")} 「감면 취득세0원|감면(면제) 취득세0원」=${/감면(\(면제\))? 취득세0원/.test(t)} 「미적용|적용하지 않」=${/미적용|적용하지 않/.test(t)}`);
+  rows.unmount(); cards.unmount();
+};
+
+describe("G1-verify zero", () => {
+  it("Z1 §92 전액 + §80", () => dump("Z1", corpBuy(1_000_000_000, { ...cal0, ...fr() })));
+  it("Z3 §92 전액 + §58의3", () => dump("Z3", corpBuy(1_000_000_000, { ...cal0, ...su() })));
+  it("C1 §80 단독(대조)", () => dump("C1-80only", corpBuy(1_000_000_000, { ...fr() })));
+  it("C3 §58의3 단독(대조)", () => dump("C3-583only", corpBuy(1_000_000_000, { ...su() })));
+  it("C4 §92 초과분 있음(100→125) + §80 — 남은 세액>0 대조", () => dump("C4-92part+80", corpBuy(1_000_000_000, { ...cal0, calamityNewFloorArea: 125, ...fr() })));
+});

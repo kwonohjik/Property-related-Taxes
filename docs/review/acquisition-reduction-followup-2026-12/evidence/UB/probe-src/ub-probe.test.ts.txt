@@ -1,0 +1,140 @@
+/** UB 축 probe — 사업용 3건 화면·API·⑧·Zod·엔진 (리뷰 전용, 운영 코드 수정 없음) */
+import { describe, it } from "vitest";
+import { appendFileSync, writeFileSync } from "node:fs";
+const OUT = "docs/review/acquisition-reduction-followup-2026-12/evidence/UB/ub-probe.txt";
+writeFileSync(OUT, "UB probe 출력 (npx vitest run __tests__/zz-probe-acqrv2/UB/)\n");
+import { INITIAL_FORM, validateStep, type FormState } from "@/components/calc/acquisition/shared";
+import { buildAcquisitionTaxBody } from "@/lib/calc/acquisition-tax-api";
+import { factoryRelocFlags, knowledgeCenterFlags, startupFlags } from "@/lib/calc/acquisition-business-reduction-fields";
+import { normalizeAcquisitionForm } from "@/components/calc/acquisition/normalize";
+import { acquisitionTaxInputSchema } from "@/lib/validators/acquisition-input";
+import { calcAcquisitionTax } from "@/lib/tax-engine/acquisition-tax";
+import type { AcquisitionTaxInput } from "@/lib/tax-engine/types/acquisition.types";
+
+const log = (...a: unknown[]) => appendFileSync(OUT, a.map(String).join(" ") + "\n");
+const KEYS = /^(isKnowledgeCenterReduction|knowledgeCenter|isStartupReduction|startup|ventureConfirmDate|isFactoryRelocReduction|factoryReloc|minTaxSameOwnerPriorTax)/;
+const keys = (b: Record<string, unknown>) => Object.keys(b).filter((k) => KEYS.test(k)).sort();
+
+const kc = (p: Partial<FormState> = {}): FormState => ({
+  ...INITIAL_FORM, propertyType: "building", acquisitionCause: "new_construction", acquiredBy: "corporation",
+  constructionCost: "1000000000", usageApprovalDate: "2026-12-15",
+  isKnowledgeCenterReduction: true, knowledgeCenterPurpose: "direct_use", knowledgeCenterBusinessFacility: true,
+  knowledgeCenterRegionCode: "41111", knowledgeCenterApprovalDate: "2026-03-01", ...p,
+});
+const su = (p: Partial<FormState> = {}): FormState => ({
+  ...INITIAL_FORM, propertyType: "building", acquisitionCause: "new_construction", acquiredBy: "corporation",
+  constructionCost: "1000000000", usageApprovalDate: "2026-12-15",
+  isStartupReduction: true, startupKind: "startup_sme", startupDate: "2022-03-01", startupYouth: "yes", startupOutsideCongestion: "yes",
+  startupIndustry: "manufacturing", startupIndustryExcluded: "no", startupNotExcludedCase: true, startupSameBusiness: true, startupSme: true,
+  startupDirectUseWhole: true, ...p,
+});
+const fr = (p: Partial<FormState> = {}): FormState => ({
+  ...INITIAL_FORM, propertyType: "land", acquisitionCause: "purchase", acquiredBy: "corporation",
+  reportedPrice: "1200000000", balancePaymentDate: "2026-12-15",
+  isFactoryRelocReduction: true, factoryRelocFromMajorCity: true, factoryRelocToOutsideCongestion: "yes", factoryRelocMovedAfter2022: true,
+  factoryRelocIndustryScale: true, factoryRelocOldOperationStartDate: "2015-03-01", factoryRelocOldOperationStopDate: "2026-12-01", factoryRelocOldLeased: "no",
+  factoryRelocNewBusinessStartDate: "2027-01-10", factoryRelocOldClosedDate: "2027-03-31", factoryRelocConstructionStartDate: "2027-02-01",
+  factoryRelocExceeds: "no", minTaxSameOwnerPriorTax: "0", ...p,
+});
+
+function run(label: string, f: FormState) {
+  const v = validateStep(5, f);
+  const body = buildAcquisitionTaxBody(f);
+  const parsed = acquisitionTaxInputSchema.safeParse(body);
+  log(`\n[${label}] ⑧=${JSON.stringify(v)}`);
+  log(`  body keys=${JSON.stringify(keys(body))}`);
+  if (!parsed.success) { log(`  Zod 400: ${JSON.stringify(parsed.error.flatten().fieldErrors)}`); return undefined; }
+  const r = calcAcquisitionTax(parsed.data as unknown as AcquisitionTaxInput);
+  log(`  engine reductionType=${r.reductionType} reductionAmount=${r.reductionAmount} totalTax=${r.totalTax}`);
+  for (const k of ["knowledgeCenterDetail", "startupDetail", "factoryRelocDetail"] as const) {
+    const d = r[k];
+    if (d) log(`  ${k}: eligible=${d.isEligible} amount=${d.amount} reasons=${JSON.stringify(d.ineligibleReasons)}\n    warnings=${JSON.stringify(d.warnings)}`);
+  }
+  return { body, data: parsed.data, r };
+}
+
+describe("UB probe", () => {
+  it("P1 §80 건축물 — 규칙 §8②4호 단서 정당한 사유 경로", () => {
+    const f = fr({ propertyType: "building", reportedPrice: "800000000", balancePaymentDate: "2026-06-01",
+      factoryRelocNewBusinessStartDate: "2027-03-01", factoryRelocOldClosedDate: "2027-06-01", factoryRelocConstructionStartDate: "",
+      factoryRelocJustCause: true });
+    const flags = factoryRelocFlags(f);
+    log(`[P1] flags.justCause(칸 노출)=${flags.justCause} constructionStart=${flags.constructionStart}`);
+    const out = run("P1 화면 경로(정당한 사유 칸 숨음)", f);
+    if (out) {
+      const injected = { ...out.data, factoryRelocJustCause: true } as unknown as AcquisitionTaxInput;
+      const r2 = calcAcquisitionTax(injected);
+      const d = r2.factoryRelocDetail!;
+      log(`  [P1 엔진 직접 — factoryRelocJustCause=true 주입] eligible=${d.isEligible} amount=${d.amount} reductionAmount=${r2.reductionAmount} totalTax=${r2.totalTax}`);
+      log(`    warnings=${JSON.stringify(d.warnings.filter((w) => w.includes("정당한")))}`);
+    }
+    // 같은 조건 토지(칸 노출) 대조
+    run("P1-대조 토지 + 정당한 사유(착공일 기한 밖)", fr({ balancePaymentDate: "2026-06-01", factoryRelocNewBusinessStartDate: "2027-03-01",
+      factoryRelocOldClosedDate: "2027-06-01", factoryRelocConstructionStartDate: "2027-03-01", factoryRelocJustCause: true }));
+  });
+
+  it("P2 저장본 이상값(목록 밖 enum·형식 밖 날짜) — ⑧ 통과 → ⑫ 400 여부", () => {
+    const cases: [string, FormState, Record<string, unknown>][] = [
+      ["kc knowledgeCenterPurpose=foo", kc(), { knowledgeCenterPurpose: "foo" }],
+      ["kc knowledgeCenterApprovalDate=2026/03/01", kc(), { knowledgeCenterApprovalDate: "2026/03/01" }],
+      ["su startupKind=foo", su(), { startupKind: "foo" }],
+      ["su startupIndustry=foo", su(), { startupIndustry: "foo" }],
+      ["su startupDate=20220301", su(), { startupDate: "20220301" }],
+      ["su venture ventureConfirmDate=abc", su({ startupKind: "startup_venture", ventureConfirmDate: "", startupVentureQualified: true }), { ventureConfirmDate: "abc" }],
+      ["fr factoryRelocValueBasis=foo", fr({ factoryRelocExceeds: "yes", factoryRelocOldTotal: "1800000000", factoryRelocNewLandTotal: "1200000000", factoryRelocNewBuildingTotal: "800000000" }), { factoryRelocValueBasis: "foo" }],
+      ["fr factoryRelocOldOperationStartDate=2015.03.01", fr(), { factoryRelocOldOperationStartDate: "2015.03.01" }],
+      ["fr factoryRelocOldClosedDate=2027-3-31", fr(), { factoryRelocOldClosedDate: "2027-3-31" }],
+    ];
+    for (const [label, base, patch] of cases) {
+      const restored = normalizeAcquisitionForm({ ...(base as unknown as Record<string, unknown>), ...patch } as never);
+      const field = Object.keys(patch)[0] as keyof FormState;
+      log(`\n[P2 ${label}] 복원값=${JSON.stringify(restored[field])}`);
+      run(`P2 ${label}`, restored);
+    }
+  });
+
+  it("P3 숨은 값 — 취득자·물건·원인·경로 전환 뒤 ④ body 키", () => {
+    const full = { ...kc(), ...su(), ...fr({ propertyType: "building", acquisitionCause: "new_construction", constructionCost: "1000000000", usageApprovalDate: "2026-12-15" }),
+      isKnowledgeCenterReduction: true, isStartupReduction: true } as FormState;
+    const grid: [string, Partial<FormState>][] = [
+      ["기준(법인·건물·신축)", {}],
+      ["취득자 nonprofit", { acquiredBy: "nonprofit" }],
+      ["취득자 government", { acquiredBy: "government" }],
+      ["물건 housing", { propertyType: "housing" }],
+      ["원인 gift", { acquisitionCause: "gift", contractDate: "2026-12-15" }],
+      ["원인 inheritance", { acquisitionCause: "inheritance", balancePaymentDate: "2026-12-15" }],
+      ["원인 purchase(KC→입주자)", { acquisitionCause: "purchase", reportedPrice: "1000000000", balancePaymentDate: "2026-12-15" }],
+      ["창업벤처→창업중소 전환(확인일 남김)", { startupKind: "startup_sme", ventureConfirmDate: "2023-01-01", startupVentureQualified: true }],
+      ["초과액 예→아니오(네 칸 남김)", { factoryRelocExceeds: "no", factoryRelocValueBasis: "actual_price", factoryRelocOldTotal: "1", factoryRelocNewLandTotal: "1", factoryRelocNewBuildingTotal: "1" }],
+      ["건물인데 정당한 사유·착공일 남김", { factoryRelocJustCause: true, factoryRelocConstructionStartDate: "2027-01-01" }],
+    ];
+    for (const [label, p] of grid) {
+      const f = { ...full, ...p } as FormState;
+      const b = buildAcquisitionTaxBody(f);
+      log(`[P3 ${label}] kc.visible=${knowledgeCenterFlags(f).visible} su.visible=${startupFlags(f).visible} fr.visible=${factoryRelocFlags(f).visible} keys=${JSON.stringify(keys(b))}`);
+    }
+  });
+
+  it("P4 §80 초과액 「아니오」 응답 → 엔진 고지 문구", () => {
+    run("P4 초과액 아니오", fr());
+  });
+
+  it("P5 §58의2 설립자 토지 매매 — 결과 경로 라벨 대상", () => {
+    const out = run("P5 KC 토지 매매 설립자", kc({ propertyType: "land", acquisitionCause: "purchase", reportedPrice: "500000000", balancePaymentDate: "2026-12-15", constructionCost: "", usageApprovalDate: "", knowledgeCenterRegionCode: "51150" }));
+    if (out) log(`  path=${out.r.knowledgeCenterDetail?.path}`);
+  });
+
+  it("P6 §80 C3 초과액 — 결과 상세 값", () => {
+    const out = run("P6 C3", fr({ factoryRelocExceeds: "yes", factoryRelocValueBasis: "actual_price",
+      factoryRelocOldTotal: "1,800,000,000", factoryRelocNewLandTotal: "1,200,000,000", factoryRelocNewBuildingTotal: "800,000,000" }));
+    const d = out?.r.factoryRelocDetail;
+    if (d) log(`  excess=${d.excess} excessTax=${d.excessTax} rate=${d.reductionRate} minTaxApplied=${d.minTaxApplied} edu=${d.localEducationTaxReduction} rural6=${d.ruralSpecialTaxReduction}\n  formula=${d.formula}`);
+  });
+
+  it("P7 §80 이번 취득 쪽(토지) 합계가 이번 과세표준보다 작게 입력 — ⑧·엔진 통과 여부", () => {
+    const out = run("P7 토지 12억 취득 · 이전 후 토지 합계 0 · 건축물 20억 · 이전 전 18억", fr({ factoryRelocExceeds: "yes", factoryRelocValueBasis: "actual_price",
+      factoryRelocOldTotal: "1,800,000,000", factoryRelocNewLandTotal: "0", factoryRelocNewBuildingTotal: "2,000,000,000" }));
+    const d = out?.r.factoryRelocDetail;
+    if (d) log(`  excess=${d.excess} excessTax=${d.excessTax} amount=${d.amount}`);
+  });
+});

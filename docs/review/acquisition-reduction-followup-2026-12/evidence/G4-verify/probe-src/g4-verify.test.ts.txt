@@ -1,0 +1,62 @@
+/** G4 반증 검증 — 폼 → ④ buildAcquisitionTaxBody → ⑫ Zod → 엔진 전 경로 · 0원 성립 고지 전체 (리뷰 전용 · 운영 코드 무변경) */
+import { describe, it } from "vitest";
+import { INITIAL_FORM, type FormState } from "@/components/calc/acquisition/shared";
+import { buildAcquisitionTaxBody } from "@/lib/calc/acquisition-tax-api";
+import { validateBusinessReductions } from "@/lib/calc/acquisition-tax-validate-business-reduction";
+import { factoryRelocDatePreview } from "@/lib/calc/acquisition-business-reduction-fields";
+import { acquisitionTaxInputSchema } from "@/lib/validators/acquisition-input";
+import { calcAcquisitionTax } from "@/lib/tax-engine/acquisition-tax";
+import type { AcquisitionTaxInput } from "@/lib/tax-engine/types/acquisition.types";
+import { bought, fr, su } from "../../tax-engine/acquisition-tax/business-fixtures";
+
+const frForm = (x: Partial<FormState> = {}): FormState => ({
+  ...INITIAL_FORM, propertyType: "land", acquisitionCause: "purchase", acquiredBy: "corporation",
+  reportedPrice: "1200000000", balancePaymentDate: "2026-12-15", registrationDate: "2026-12-20",
+  isFactoryRelocReduction: true, factoryRelocFromMajorCity: true, factoryRelocMovedAfter2022: true, factoryRelocIndustryScale: true,
+  factoryRelocToOutsideCongestion: "yes", factoryRelocOldOperationStartDate: "2026-11-01", factoryRelocOldOperationStopDate: "2027-12-01",
+  factoryRelocOldLeased: "no", factoryRelocNewBusinessStartDate: "2027-01-10", factoryRelocOldClosedDate: "2027-03-31",
+  factoryRelocConstructionStartDate: "2027-02-01", factoryRelocExceeds: "no", minTaxSameOwnerPriorTax: "0", ...x,
+} as FormState);
+
+const pipe = (label: string, form: FormState) => {
+  const v8 = validateBusinessReductions(form);
+  const body = buildAcquisitionTaxBody(form);
+  const parsed = acquisitionTaxInputSchema.safeParse(body);
+  if (!parsed.success) { console.log(`[${label}] ⑧=${v8} ⑫ FAIL ${JSON.stringify(parsed.error.flatten().fieldErrors)}`); return; }
+  const r = calcAcquisitionTax(parsed.data as AcquisitionTaxInput);
+  const d = r.factoryRelocDetail;
+  console.log(`[${label}] ⑧=${v8} ⑫=ok bodyStop=${body.factoryRelocOldOperationStopDate} bodyClosed=${body.factoryRelocOldClosedDate} acqTax=${r.acquisitionTax} totalTax=${r.totalTax} type=${r.reductionType} amt=${r.reductionAmount} after=${r.totalTaxAfterReduction} eligible=${d?.isEligible} reasons=${JSON.stringify(d?.ineligibleReasons)}`);
+  console.log(`  preview=${factoryRelocDatePreview(form, "2026-12-15")}`);
+};
+
+describe("G4-01 전 경로", () => {
+  it("D2·D3·D4 화면 폼으로", () => {
+    pipe("V-D2 start2026-11-01 stop2027-12-01 closed2027-03-31", frForm());
+    pipe("V-D3 start2026-11-01 stop2027-03-31 closed2027-03-31", frForm({ factoryRelocOldOperationStopDate: "2027-03-31" }));
+    pipe("V-D4 start2027-05-01 stop2027-12-01 closed2027-03-31", frForm({ factoryRelocOldOperationStartDate: "2027-05-01" }));
+    // 반대 확인 — 중단일이 폐쇄일보다 앞이고 6개월 충족이면 성립(정상 시료)
+    pipe("V-D5 start2026-01-01 stop2027-01-05 closed2027-03-31", frForm({ factoryRelocOldOperationStartDate: "2026-01-01", factoryRelocOldOperationStopDate: "2027-01-05" }));
+  });
+});
+
+describe("G4-02 0원 성립 고지 전체", () => {
+  const ex = (old: number, land: number, bld: number) => ({ factoryRelocValueBasis: "actual_price" as const, factoryRelocOldTotal: old, factoryRelocNewLandTotal: land, factoryRelocNewBuildingTotal: bld });
+  it("H1 전체 warnings", () => {
+    const r = bought("land", 100_000_000, { ...fr(ex(0, 1_200_000_000, 800_000_000)), ...su() });
+    console.log(`[V-H1] type=${r.reductionType} amt=${r.reductionAmount} factoryEligible=${r.factoryRelocDetail?.isEligible} factoryAmt=${r.factoryRelocDetail?.amount} startupAmt=${r.startupDetail?.amount}`);
+    r.warnings.forEach((w, i) => console.log(`  W${i}: ${w.slice(0, 160)}`));
+  });
+  it("임차 공장(이전 전 가액 0) · 토지만 취득 — 화면 폼 경로", () => {
+    const form = frForm({
+      factoryRelocOldOperationStartDate: "2015-03-01", factoryRelocOldOperationStopDate: "2026-12-01", factoryRelocOldLeased: "yes",
+      factoryRelocExceeds: "yes", factoryRelocValueBasis: "actual_price", factoryRelocOldTotal: "0", factoryRelocNewLandTotal: "1200000000", factoryRelocNewBuildingTotal: "0",
+    } as Partial<FormState>);
+    const v8 = validateBusinessReductions(form);
+    const parsed = acquisitionTaxInputSchema.safeParse(buildAcquisitionTaxBody(form));
+    if (!parsed.success) { console.log(`[V-L] ⑧=${v8} ⑫ FAIL ${JSON.stringify(parsed.error.flatten().fieldErrors)}`); return; }
+    const r = calcAcquisitionTax(parsed.data as AcquisitionTaxInput);
+    const d = r.factoryRelocDetail;
+    console.log(`[V-L leased old=0] ⑧=${v8} acqTax=${r.acquisitionTax} totalTax=${r.totalTax} type=${r.reductionType} amt=${r.reductionAmount} after=${r.totalTaxAfterReduction} eligible=${d?.isEligible} detailAmt=${d?.amount} min=${d?.minTaxApplied} formula=${d?.formula}`);
+    r.warnings.filter((w) => w.includes("공장")).forEach((w, i) => console.log(`  W${i}: ${w.slice(0, 120)}`));
+  });
+});

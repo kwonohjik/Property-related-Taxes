@@ -1,0 +1,180 @@
+/**
+ * [UL] 지역 4건 화면·API·⑧ 동기화 probe — 운영 코드 수정 없음, 출력만 기록
+ */
+import { describe, it, expect } from "vitest";
+import { appendFileSync, writeFileSync } from "node:fs";
+const OUT = "docs/review/acquisition-reduction-followup-2026-12/evidence/UL/ul-sync.txt";
+writeFileSync(OUT, "");
+import { INITIAL_FORM, validateStep, type FormState } from "@/components/calc/acquisition/shared";
+import { buildAcquisitionTaxBody } from "@/lib/calc/acquisition-tax-api";
+import { validateLocalReductions } from "@/lib/calc/acquisition-tax-validate-local-reduction";
+import {
+  effectiveRegionCode, unsoldAptCheckLines, popDeclineFlags, unsoldAptFlags, ruralHousingFlags, vacantHouseFlags,
+  ruralAreaLine, popDeclineAreaLine, isListedSigunguCode,
+} from "@/lib/calc/acquisition-local-reduction-fields";
+import { normalizeAcquisitionForm } from "@/components/calc/acquisition/normalize";
+import { acquisitionTaxInputSchema } from "@/lib/validators/acquisition-input";
+import { calcAcquisitionTax } from "@/lib/tax-engine/acquisition-tax";
+import type { AcquisitionTaxInput } from "@/lib/tax-engine/types/acquisition.types";
+
+const log = (...a: unknown[]) => appendFileSync(OUT, ["[UL]", ...a.map((x) => (typeof x === "string" ? x : JSON.stringify(x)))].join(" ") + "\n");
+const KEYS = /^(is(PopDecline|UnsoldApt|RuralHousing|VacantHouse)Reduction|popDecline|unsoldApt|ruralHousing|vacantHouse|regionCode)/;
+const keys = (b: Record<string, unknown>) => Object.keys(b).filter((k) => KEYS.test(k)).sort();
+const engineOf = (f: FormState) => {
+  const body = buildAcquisitionTaxBody(f);
+  const parsed = acquisitionTaxInputSchema.safeParse(body);
+  if (!parsed.success) return { body, zodOk: false as const, errors: parsed.error.flatten().fieldErrors };
+  return { body, zodOk: true as const, r: calcAcquisitionTax(parsed.data as unknown as AcquisitionTaxInput) };
+};
+
+const ua = (p: Partial<FormState> = {}): FormState => ({
+  ...INITIAL_FORM,
+  propertyType: "housing", acquisitionCause: "purchase", acquiredBy: "individual",
+  reportedPrice: "400000000", balancePaymentDate: "2026-06-01", areaSqm: "84", houseCountAfter: "1",
+  regionCode: "47130", isUnsoldAptReduction: true, unsoldAptIsApartment: true, unsoldAptConfirmed: true,
+  unsoldAptFirstFromBuilder: true, unsoldAptOccupiedUnderYear: true,
+  ...p,
+});
+const pd = (p: Partial<FormState> = {}): FormState => ({
+  ...INITIAL_FORM,
+  propertyType: "housing", acquisitionCause: "purchase", acquiredBy: "individual",
+  reportedPrice: "200000000", balancePaymentDate: "2026-06-01", areaSqm: "84", houseCountAfter: "1",
+  regionCode: "51820", isPopDeclineReduction: true, popDeclineHousehold: "no_house",
+  ...p,
+});
+const vh = (p: Partial<FormState> = {}): FormState => ({
+  ...INITIAL_FORM,
+  propertyType: "building", acquisitionCause: "new_construction", acquiredBy: "corporation",
+  constructionCost: "200000000", usageApprovalDate: "2027-06-01", areaSqm: "", houseCountAfter: "1",
+  isVacantHouseReduction: true, vacantHouseConfirmed: true, vacantHouseDemolishDate: "2026-03-10", vacantHouseMultiUnit: "no",
+  ...p,
+});
+const rhExt = (p: Partial<FormState> = {}): FormState => ({
+  ...INITIAL_FORM,
+  propertyType: "housing", acquisitionCause: "extension", acquiredBy: "individual",
+  constructionCost: "300000000", usageApprovalDate: "2026-06-01", houseCountAfter: "1",
+  isRuralHousingReduction: true, ruralHousingSelected: true, ruralHousingResideIntent: true, ruralHousingOvercrowded: "no",
+  ruralHousingExistingArea: "80",
+  ...p,
+});
+
+describe("P1 미분양 대조 줄 — 공동명의 지분가액 vs 엔진 전체가액", () => {
+  it("지분 1/2 · 지분 4억(전체 8억)", () => {
+    const f = ua({ acquisitionOwnershipShare: "0.5" });
+    const lines = unsoldAptCheckLines(f);
+    log("P1 화면 대조 줄:", JSON.stringify(lines));
+    const e = engineOf(f);
+    log("P1 zodOk:", e.zodOk, "validate:", validateLocalReductions(f));
+    if (e.zodOk) {
+      log("P1 engine unsoldAptDetail.isEligible:", e.r.unsoldAptDetail?.isEligible, "reasons:", JSON.stringify(e.r.unsoldAptDetail?.ineligibleReasons));
+      log("P1 engine reductionType/amount:", e.r.reductionType, e.r.reductionAmount);
+    }
+    expect(true).toBe(true);
+  });
+  it("단독 4억(대조)", () => {
+    const f = ua();
+    log("P1b 화면 대조 줄:", JSON.stringify(unsoldAptCheckLines(f)));
+    const e = engineOf(f);
+    if (e.zodOk) log("P1b engine isEligible:", e.r.unsoldAptDetail?.isEligible, "amount", e.r.reductionAmount);
+  });
+});
+
+describe("P2 빈집 — 비영리법인 카드 노출", () => {
+  it("비영리법인 건물 신축", () => {
+    const f = vh({ acquiredBy: "nonprofit" });
+    log("P2 vacantHouseFlags nonprofit:", JSON.stringify(vacantHouseFlags(f)));
+    const e = engineOf(f);
+    log("P2 body keys(nonprofit):", JSON.stringify(e.body ? keys(e.body) : []));
+    // 직접 API로 같은 값을 넣으면 엔진은?
+    const body = { ...buildAcquisitionTaxBody(vh({ acquiredBy: "corporation" })), acquiredBy: "nonprofit" };
+    const parsed = acquisitionTaxInputSchema.safeParse(body);
+    log("P2 직접 API nonprofit zodOk:", parsed.success);
+    if (parsed.success) {
+      const r = calcAcquisitionTax(parsed.data as unknown as AcquisitionTaxInput);
+      log("P2 직접 API nonprofit vacantHouseDetail:", r.vacantHouseDetail?.isEligible, r.vacantHouseDetail?.amount, "reductionType", r.reductionType, r.reductionAmount);
+    }
+    const c = engineOf(vh());
+    if (c.zodOk) log("P2 corporation 화면 경로:", c.r.vacantHouseDetail?.isEligible, c.r.reductionAmount);
+  });
+});
+
+describe("P3 저장본 이상값 — 철거일", () => {
+  for (const bad of ["2026.03.10", "abc", "2026-3-10", "2026-02-30"]) {
+    it(`철거일 ${bad}`, () => {
+      const f = normalizeAcquisitionForm({ ...vh(), vacantHouseDemolishDate: bad } as unknown as Record<string, unknown>);
+      const v = validateLocalReductions(f);
+      const v5 = validateStep(5, f);
+      const e = engineOf(f);
+      log(`P3 [${bad}] normalize→${JSON.stringify(f.vacantHouseDemolishDate)} validateLocal=${JSON.stringify(v)} validateStep5=${JSON.stringify(v5)} zodOk=${e.zodOk}`,
+        e.zodOk ? `engine eligible=${e.r.vacantHouseDetail?.isEligible} reasons=${JSON.stringify(e.r.vacantHouseDetail?.ineligibleReasons)}` : `zodErrors=${JSON.stringify((e as { errors: unknown }).errors)}`);
+    });
+  }
+});
+
+describe("P4 §16 증축 — 1단계 면적 칸 의미 충돌(6호 농특세)", () => {
+  for (const area of ["60", "140"]) {
+    it(`areaSqm=${area} (기존 80)`, () => {
+      const f = rhExt({ areaSqm: area });
+      log(`P4 [${area}] 화면 줄:`, ruralAreaLine(f), "validate:", validateLocalReductions(f));
+      const e = engineOf(f);
+      if (e.zodOk) {
+        const r = e.r;
+        log(`P4 [${area}] acqTax=${r.acquisitionTax} rural6=${r.ruralSpecialTax} rural6Red=${r.ruralSpecialTaxReduction} ruralOnRed=${r.ruralSpecialTaxOnReduction} edu=${r.localEducationTax} eduRed=${r.localEducationTaxReduction} reductionType=${r.reductionType} red=${r.reductionAmount} total=${r.totalTax} after=${r.totalTaxAfterReduction} ruralEligible=${r.ruralHousingDetail?.isEligible}`);
+        log(`P4 [${area}] ruralReasons=${JSON.stringify(r.ruralHousingDetail?.ineligibleReasons)}`);
+      } else log("zod fail", JSON.stringify((e as { errors: unknown }).errors));
+    });
+  }
+  it("감면 없이 증축 140 vs 60 (6호 비교)", () => {
+    for (const area of ["60", "140"]) {
+      const e = engineOf(rhExt({ areaSqm: area, isRuralHousingReduction: false }));
+      if (e.zodOk) log(`P4n [${area}] acqTax=${e.r.acquisitionTax} rural6=${e.r.ruralSpecialTax} total=${e.r.totalTax}`);
+    }
+  });
+});
+
+describe("P5 숨은 값 — 원인·취득자·물건 전환", () => {
+  it("인구감소 켬 → 법인/증여/토지", () => {
+    for (const [label, p] of [["base", {}], ["corp", { acquiredBy: "corporation" }], ["gift", { acquisitionCause: "gift", contractDate: "2026-06-01" }], ["building", { propertyType: "building" }], ["burdened", { acquisitionCause: "burdened_gift", contractDate: "2026-06-01" }]] as const) {
+      const f = pd(p as Partial<FormState>);
+      const b = buildAcquisitionTaxBody(f);
+      log(`P5 [${label}] visible=${popDeclineFlags(f).visible} on=${popDeclineFlags(f).on} keys=${JSON.stringify(keys(b))} validate=${JSON.stringify(validateLocalReductions(f))}`);
+    }
+  });
+  it("미분양 켬 → 경매·2027 취득", () => {
+    for (const [label, p] of [["auction", { acquisitionCause: "auction" }], ["2027", { balancePaymentDate: "2027-01-01" }], ["2025-12-30", { balancePaymentDate: "2025-12-30" }]] as const) {
+      const f = ua(p as Partial<FormState>);
+      const b = buildAcquisitionTaxBody(f);
+      log(`P5u [${label}] flags=${JSON.stringify({ v: unsoldAptFlags(f).visible, on: unsoldAptFlags(f).on, oor: unsoldAptFlags(f).outOfRange })} keys=${JSON.stringify(keys(b))} validate=${JSON.stringify(validateLocalReductions(f))}`);
+    }
+  });
+  it("§16 켬 → 매매, 2018 취득 · 빈집 켬 → 증축", () => {
+    const r1 = rhExt({ acquisitionCause: "purchase", balancePaymentDate: "2026-06-01", areaSqm: "60" });
+    log(`P5r [purchase] flags=${JSON.stringify(ruralHousingFlags(r1))} keys=${JSON.stringify(keys(buildAcquisitionTaxBody(r1)))}`);
+    const r2 = rhExt({ usageApprovalDate: "2018-06-01", areaSqm: "60" });
+    log(`P5r [2018] on=${ruralHousingFlags(r2).on} oor=${ruralHousingFlags(r2).outOfRange} keys=${JSON.stringify(keys(buildAcquisitionTaxBody(r2)))} validate=${JSON.stringify(validateLocalReductions(r2))}`);
+    const v1 = vh({ acquisitionCause: "extension" });
+    log(`P5v [extension] visible=${vacantHouseFlags(v1).visible} keys=${JSON.stringify(keys(buildAcquisitionTaxBody(v1)))}`);
+  });
+});
+
+describe("P6 effectiveRegionCode", () => {
+  it("우선순위·목록 밖", () => {
+    const cases: [string, string][] = [["51820", "47130"], ["", "47130"], ["", "99999"], ["", "12850"], ["", "46890"], ["abc12", "47130"], ["4713", ""], ["1234567890", ""], ["", "41110 "]];
+    for (const [rc, m] of cases) {
+      const f = pd({ regionCode: rc, regionCodeManual: m });
+      const b = buildAcquisitionTaxBody(f);
+      log(`P6 regionCode=${JSON.stringify(rc)} manual=${JSON.stringify(m)} → effective=${JSON.stringify(effectiveRegionCode(f))} listed(manual)=${isListedSigunguCode(m.trim())} body.regionCode=${JSON.stringify(b.regionCode)} validate=${JSON.stringify(validateLocalReductions(f))} line=${popDeclineAreaLine(f, "2026-06-01", popDeclineFlags(f).regime)}`);
+    }
+  });
+});
+
+describe("P7 결과 — §180 진 감면 표시", () => {
+  it("인구감소 + 생애최초", () => {
+    const f = pd({ reportedPrice: "300000000", isFirstHome: true });
+    const e = engineOf(f);
+    if (e.zodOk) {
+      const d = e.r.popDeclineDetail;
+      log(`P7 reductionType=${e.r.reductionType} red=${e.r.reductionAmount} popDecline.isEligible=${d?.isEligible} amount=${d?.amount} baseUncapped=${d?.baseUncapped} reasons=${JSON.stringify(d?.ineligibleReasons)} warnings=${JSON.stringify(d?.warnings)}`);
+    } else log("P7 zod fail", JSON.stringify((e as { errors: unknown }).errors));
+  });
+});

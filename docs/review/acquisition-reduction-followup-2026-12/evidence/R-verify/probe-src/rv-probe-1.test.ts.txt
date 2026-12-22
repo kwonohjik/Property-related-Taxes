@@ -1,0 +1,75 @@
+/** R축 반증 검증 probe — 화면 경로(폼 → ④ → ⑫ Zod → 엔진)로 R-01 재현 + R-02~R-04 재측정 (리뷰 전용 · 운영 코드 무변경) */
+import { describe, it } from "vitest";
+import { INITIAL_FORM, validateStep, type FormState } from "@/components/calc/acquisition/shared";
+import { buildAcquisitionTaxBody } from "@/lib/calc/acquisition-tax-api";
+import { acquisitionTaxInputSchema } from "@/lib/validators/acquisition-input";
+import { calcAcquisitionTax } from "@/lib/tax-engine/acquisition-tax";
+import { ruralHousingFlags, vacantHouseFlags } from "@/lib/calc/acquisition-local-reduction-fields";
+import type { AcquisitionTaxInput } from "@/lib/tax-engine/types/acquisition.types";
+
+const rh = (p: Partial<FormState> = {}): FormState => ({
+  ...INITIAL_FORM,
+  propertyType: "housing", acquisitionCause: "new_construction", acquiredBy: "individual",
+  constructionCost: "100000000", usageApprovalDate: "2026-06-01", areaSqm: "140", houseCountAfter: "1",
+  isRuralHousingReduction: true, ruralHousingSelected: true, ruralHousingResideIntent: true, ruralHousingOvercrowded: "no",
+  ...p,
+});
+const vh = (p: Partial<FormState> = {}): FormState => ({
+  ...INITIAL_FORM,
+  propertyType: "housing", acquisitionCause: "new_construction", acquiredBy: "individual",
+  constructionCost: "1000000000", usageApprovalDate: "2027-06-01", areaSqm: "140", houseCountAfter: "1",
+  isVacantHouseReduction: true, vacantHouseConfirmed: true, vacantHouseDemolishDate: "2026-03-10", vacantHouseMultiUnit: "no",
+  ...p,
+});
+const run = (label: string, f: FormState) => {
+  const steps = [0, 1, 2, 3, 4, 5].map((s) => validateStep(s, f));
+  const body = buildAcquisitionTaxBody(f);
+  const parsed = acquisitionTaxInputSchema.safeParse(body);
+  const r = parsed.success ? calcAcquisitionTax(parsed.data as unknown as AcquisitionTaxInput) : undefined;
+  const d = r?.ruralHousingDetail ?? r?.vacantHouseDetail;
+  console.log(
+    `[${label}] ⑧=${JSON.stringify(steps)} body.isLuxury=${body.isLuxuryProperty} zod=${parsed.success} ` +
+      `cardVisible(rural/vacant)=${ruralHousingFlags(f).visible}/${vacantHouseFlags(f).visible} ` +
+      `acqTax=${r?.acquisitionTax} total=${r?.totalTax} type=${r?.reductionType} amt=${r?.reductionAmount} edu=${r?.localEducationTaxReduction ?? 0} ` +
+      `r6=${r?.ruralSpecialTaxReduction ?? 0} after=${r?.totalTaxAfterReduction} eligible=${d?.isEligible} formula=${d?.formula}`,
+  );
+  const lux = [...(d?.warnings ?? []), ...(d?.ineligibleReasons ?? []), ...(r?.warnings ?? [])].filter((w) => /§177[^의]|사치성|고급/.test(w));
+  console.log(`[${label}] §177·사치성 언급=${JSON.stringify(lux)}`);
+};
+
+describe("R-verify", () => {
+  it("R-01 화면 경로 — 사치성 재산 토글 + §16/§75의6 카드", () => {
+    run("R01-§16-일반", rh());
+    run("R01-§16-사치성", rh({ isLuxuryProperty: true, luxuryType: "luxury_housing" }));
+    run("R01-§75의6-일반", vh());
+    run("R01-§75의6-사치성", vh({ isLuxuryProperty: true, luxuryType: "luxury_housing" }));
+    run("R01-§75의6-건물-사치성", vh({ propertyType: "building", areaSqm: "300", isLuxuryProperty: true, luxuryType: "luxury_entertainment" }));
+  });
+  it("R-02 §16 공제 구간 산식", () => {
+    run("R02-§16-3억", rh({ constructionCost: "300000000", areaSqm: "120" }));
+  });
+  it("R-03 증축 합산 150㎡ 초과 부칙 고지", () => {
+    const f = rh({ acquisitionCause: "extension", constructionCost: "50000000", areaSqm: "60", ruralHousingExistingArea: "100" });
+    const body = buildAcquisitionTaxBody(f);
+    const p = acquisitionTaxInputSchema.safeParse(body);
+    const d = p.success ? calcAcquisitionTax(p.data as unknown as AcquisitionTaxInput).ruralHousingDetail : undefined;
+    console.log(`[R03-증축100+60] ⑧5=${validateStep(5, f)} zod=${p.success} eligible=${d?.isEligible} 부칙고지=${(d?.warnings ?? []).some((w) => w.includes("16041"))} reasons=${JSON.stringify(d?.ineligibleReasons)}`);
+    const g = rh({ areaSqm: "160" });
+    const pg = acquisitionTaxInputSchema.safeParse(buildAcquisitionTaxBody(g));
+    const dg = pg.success ? calcAcquisitionTax(pg.data as unknown as AcquisitionTaxInput).ruralHousingDetail : undefined;
+    console.log(`[R03-신축160] eligible=${dg?.isEligible} 부칙고지=${(dg?.warnings ?? []).some((w) => w.includes("16041"))}`);
+  });
+  it("R-04 조례 0~25% 전수 — steps 교육세 감면율 표시 vs 실제", () => {
+    for (let i = 0; i <= 25; i++) {
+      const f = vh({ constructionCost: "200000000", areaSqm: "84", vacantHouseOrdinanceOn: true, vacantHouseOrdinanceRate: String(i) } as Partial<FormState>);
+      const p = acquisitionTaxInputSchema.safeParse(buildAcquisitionTaxBody(f));
+      if (!p.success) { console.log(`[R04 ${i}%] zod fail`); continue; }
+      const r = calcAcquisitionTax(p.data as unknown as AcquisitionTaxInput);
+      const s = (r.steps ?? []).find((x) => x.label === "지방교육세 감면");
+      const shown = s?.formula?.match(/감면율 (\d+)%/)?.[1];
+      const rate = r.vacantHouseDetail?.reductionRate;
+      if (String(Math.round((rate ?? 0) * 100)) !== shown) console.log(`[R04 ${i}%] 불일치 rate=${rate} shown=${shown}% eduCut=${r.localEducationTaxReduction} formula=${s?.formula}`);
+    }
+    console.log("[R04] 전수 끝");
+  });
+});

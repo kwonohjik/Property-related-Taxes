@@ -1,0 +1,27 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.12 /Users/malugeum/workspace/Property-related-Taxes-acqrv2
+
+stdout | __tests__/zz-probe-acqrv2/X/tie-existing.test.ts > 4억 아파트 · 생애최초 200만 공제 vs 미분양 25% + 조례 25% = 200만 > tie
+{
+ "type": "first_home",
+ "amt": 2000000,
+ "after": 2400000,
+ "unsold": [
+  "요건은 충족하지만 지방세특례제한법 §180 본문에 따라 감면이 겹치면 하나만 적용합니다 — 감면되는 세액이 같거나 더 큰 생애최초 감면(2,000,000원)을 적용했습니다(이 감면 판정액 2,000,000원은 차감하지 않음)."
+ ],
+ "tieNote": [
+  "지방 미분양 아파트 감면도 요건을 충족해 감면세액이 생애최초 감면과 같습니다(2,000,000원) — 지방세특례제한법 §180에 따라 1건만 적용하므로 생애최초 감면을 표시했습니다. 두 감면의 사후관리(추징) 요건은 다릅니다."
+ ],
+ "leftover": []
+}
+
+ ✓ |node| __tests__/zz-probe-acqrv2/X/tie-existing.test.ts > 4억 아파트 · 생애최초 200만 공제 vs 미분양 25% + 조례 25% = 200만 > tie 16ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  13:48:44
+   Duration  1.11s (transform 312ms, setup 0ms, import 933ms, tests 17ms, environment 0ms)
+

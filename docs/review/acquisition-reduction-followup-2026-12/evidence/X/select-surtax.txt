@@ -1,0 +1,473 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.12 /Users/malugeum/workspace/Property-related-Taxes-acqrv2
+
+stdout | __tests__/zz-probe-acqrv2/X/select-surtax.test.ts > P1 computeReductionSurtax — 새 7감면 감면분 농특세 분기 > 건축물·면적 미입력 / 주택 120㎡ / 주택 84㎡
+
+### {"propertyType":"building"} population_decline
+{
+ "ruralOn": 200000,
+ "edu": 100000,
+ "rural6": 75000,
+ "lb": [
+  "지방세법 §151①1호 다목",
+  "농어촌특별세법 §5①1호",
+  "농어촌특별세법 §5①6호"
+ ]
+}
+
+### {"propertyType":"building"} unsold_apt
+{
+ "ruralOn": 200000,
+ "edu": 100000,
+ "rural6": 75000,
+ "lb": [
+  "지방세법 §151①1호 다목",
+  "농어촌특별세법 §5①1호",
+  "농어촌특별세법 §5①6호"
+ ]
+}
+
+### {"propertyType":"building"} rural_housing
+{
+ "ruralOn": 0,
+ "edu": 100000,
+ "rural6": 280000,
+ "lb": [
+  "지방세법 §151①1호 다목",
+  "농어촌특별세법 시행령 §4⑦5호",
+  "농어촌특별세법 §5①6호"
+ ]
+}
+
+### {"propertyType":"building"} vacant_house
+{
+ "ruralOn": 200000,
+ "edu": 100000,
+ "rural6": 75000,
+ "lb": [
+  "지방세법 §151①1호 다목",
+  "농어촌특별세법 §5①1호",
+  "농어촌특별세법 §5①6호"
+ ]
+}
+
+### {"propertyType":"building"} knowledge_center
+{
+ "ruralOn": 0,
+ "edu": 100000,
+ "rural6": 100000,
+ "lb": [
+  "지방세법 §151①1호 다목",
+  "농어촌특별세법 시행령 §4⑦5호",
+  "농어촌특별세법 §5①6호"
+ ]
+}
+
+### {"propertyType":"building"} startup
+{
+ "ruralOn": 0,
+ "edu": 100000,
+ "rural6": 100000,
+ "lb": [
+  "지방세법 §151①1호 다목",
+  "농어촌특별세법 §4 4의2호",
+  "농어촌특별세법 §5①6호"
+ ]
+}
+
+### {"propertyType":"building"} factory_relocation
+{
+ "ruralOn": 0,
+ "edu": 100000,
+ "rural6": 100000,
+ "lb": [
+  "지방세법 §151①1호 다목",
+  "농어촌특별세법 시행령 §4⑦5호",
+  "농어촌특별세법 §5①6호"
+ ]
+}
+
+### {"propertyType":"housing","areaSqm":120} population_decline
+{
+ "ruralOn": 200000,
+ "edu": 100000,
+ "rural6": 75000,
+ "lb": [
+  "지방세법 §151①1호 다목",
+  "농어촌특별세법 §5①1호",
+  "농어촌특별세법 §5①6호"
+ ]
+}
+
+### {"propertyType":"housing","areaSqm":120} unsold_apt
+{
+ "ruralOn": 200000,
+ "edu": 100000,
+ "rural6": 75000,
+ "lb": [
+  "지방세법 §151①1호 다목",
+  "농어촌특별세법 §5①1호",
+  "농어촌특별세법 §5①6호"
+ ]
+}
+
+### {"propertyType":"housing","areaSqm":120} rural_housing
+{
+ "ruralOn": 0,
+ "edu": 100000,
+ "rural6": 280000,
+ "lb": [
+  "지방세법 §151①1호 다목",
+  "농어촌특별세법 시행령 §4⑦5호",
+  "농어촌특별세법 §5①6호"
+ ]
+}
+
+### {"propertyType":"housing","areaSqm":120} vacant_house
+{
+ "ruralOn": 200000,
+ "edu": 100000,
+ "rural6": 75000,
+ "lb": [
+  "지방세법 §151①1호 다목",
+  "농어촌특별세법 §5①1호",
+  "농어촌특별세법 §5①6호"
+ ]
+}
+
+### {"propertyType":"housing","areaSqm":120} knowledge_center
+{
+ "ruralOn": 0,
+ "edu": 100000,
+ "rural6": 100000,
+ "lb": [
+  "지방세법 §151①1호 다목",
+  "농어촌특별세법 시행령 §4⑦5호",
+  "농어촌특별세법 §5①6호"
+ ]
+}
+
+### {"propertyType":"housing","areaSqm":120} startup
+{
+ "ruralOn": 0,
+ "edu": 100000,
+ "rural6": 100000,
+ "lb": [
+  "지방세법 §151①1호 다목",
+  "농어촌특별세법 §4 4의2호",
+  "농어촌특별세법 §5①6호"
+ ]
+}
+
+### {"propertyType":"housing","areaSqm":120} factory_relocation
+{
+ "ruralOn": 0,
+ "edu": 100000,
+ "rural6": 100000,
+ "lb": [
+  "지방세법 §151①1호 다목",
+  "농어촌특별세법 시행령 §4⑦5호",
+  "농어촌특별세법 §5①6호"
+ ]
+}
+
+### {"propertyType":"housing","areaSqm":84} population_decline
+{
+ "ruralOn": 0,
+ "edu": 100000,
+ "rural6": 75000,
+ "lb": [
+  "지방세법 §151①1호 다목",
+  "농어촌특별세법 §4 9호",
+  "농어촌특별세법 §5①6호"
+ ]
+}
+
+### {"propertyType":"housing","areaSqm":84} unsold_apt
+{
+ "ruralOn": 0,
+ "edu": 100000,
+ "rural6": 75000,
+ "lb": [
+  "지방세법 §151①1호 다목",
+  "농어촌특별세법 §4 9호",
+  "농어촌특별세법 §5①6호"
+ ]
+}
+
+### {"propertyType":"housing","areaSqm":84} rural_housing
+{
+ "ruralOn": 0,
+ "edu": 100000,
+ "rural6": 280000,
+ "lb": [
+  "지방세법 §151①1호 다목",
+  "농어촌특별세법 시행령 §4⑦5호",
+  "농어촌특별세법 §5①6호"
+ ]
+}
+
+### {"propertyType":"housing","areaSqm":84} vacant_house
+{
+ "ruralOn": 0,
+ "edu": 100000,
+ "rural6": 75000,
+ "lb": [
+  "지방세법 §151①1호 다목",
+  "농어촌특별세법 §4 9호",
+  "농어촌특별세법 §5①6호"
+ ]
+}
+
+### {"propertyType":"housing","areaSqm":84} knowledge_center
+{
+ "ruralOn": 0,
+ "edu": 100000,
+ "rural6": 100000,
+ "lb": [
+  "지방세법 §151①1호 다목",
+  "농어촌특별세법 시행령 §4⑦5호",
+  "농어촌특별세법 §5①6호"
+ ]
+}
+
+### {"propertyType":"housing","areaSqm":84} startup
+{
+ "ruralOn": 0,
+ "edu": 100000,
+ "rural6": 100000,
+ "lb": [
+  "지방세법 §151①1호 다목",
+  "농어촌특별세법 §4 4의2호",
+  "농어촌특별세법 §5①6호"
+ ]
+}
+
+### {"propertyType":"housing","areaSqm":84} factory_relocation
+{
+ "ruralOn": 0,
+ "edu": 100000,
+ "rural6": 100000,
+ "lb": [
+  "지방세법 §151①1호 다목",
+  "농어촌특별세법 시행령 §4⑦5호",
+  "농어촌특별세법 §5①6호"
+ ]
+}
+
+stdout | __tests__/zz-probe-acqrv2/X/select-surtax.test.ts > P2 미분양 전용 85.004㎡ — 판정 round2 vs 비과세 판정 원값 > 85.004 / 85
+
+### unsold area 85
+{
+ "totalTax": 3300000,
+ "acquisitionTax": 3000000,
+ "reductionType": "unsold_apt",
+ "reductionAmount": 750000,
+ "edu": 75000,
+ "after": 2475000,
+ "eligible": true,
+ "reasons": []
+}
+
+### unsold area 85.004
+{
+ "totalTax": 3900000,
+ "acquisitionTax": 3000000,
+ "reductionType": "unsold_apt",
+ "reductionAmount": 750000,
+ "edu": 75000,
+ "rural6": 150000,
+ "ruralOn": 150000,
+ "after": 3075000,
+ "eligible": true,
+ "reasons": []
+}
+
+stdout | __tests__/zz-probe-acqrv2/X/select-surtax.test.ts > P3 §73 + §80 공장 이전 순차 적용 — §177의2 판정 세액(AR-07) > 법인 토지 12억 · 보상금 6억 / 11.5억
+
+### comp 600000000
+{
+ "totalTax": 55200000,
+ "acquisitionTax": 48000000,
+ "reductionType": "replacement",
+ "reductionAmount": 44400000,
+ "edu": 4440000,
+ "rural6": 2220000,
+ "after": 4140000,
+ "stacked": {
+  "type": "factory_relocation",
+  "label": "공장 지방 이전 감면",
+  "legalBasis": "지방세특례제한법 §80①",
+  "amount": 20400000,
+  "remainingTax": 24000000,
+  "formula": "산출세액 48,000,000원 > 2,000,000원 — 최소납부 100분의 85 감면 = 24,000,000원 × 85% = 20,400,000원",
+  "localEducationTaxReduction": 2040000,
+  "ruralSpecialTaxReduction": 1020000,
+  "ruralSpecialTaxOnReduction": 0
+ },
+ "repl": 24000000,
+ "replElig": true,
+ "replReasons": [],
+ "fr": {
+  "amt": 20400000,
+  "minTax": true,
+  "formula": "산출세액 48,000,000원 > 2,000,000원 — 최소납부 100분의 85 감면 = 24,000,000원 × 85% = 20,400,000원",
+  "reasons": []
+ }
+}
+
+### comp 1150000000
+{
+ "totalTax": 55200000,
+ "acquisitionTax": 48000000,
+ "reductionType": "replacement",
+ "reductionAmount": 47700000,
+ "edu": 4770000,
+ "rural6": 2385000,
+ "after": 345000,
+ "stacked": {
+  "type": "factory_relocation",
+  "label": "공장 지방 이전 감면",
+  "legalBasis": "지방세특례제한법 §80①",
+  "amount": 1700000,
+  "remainingTax": 2000000,
+  "formula": "산출세액 48,000,000원 > 2,000,000원 — 최소납부 100분의 85 감면 = 2,000,000원 × 85% = 1,700,000원",
+  "localEducationTaxReduction": 170000,
+  "ruralSpecialTaxReduction": 85000,
+  "ruralSpecialTaxOnReduction": 0
+ },
+ "repl": 46000000,
+ "replElig": true,
+ "replReasons": [],
+ "fr": {
+  "amt": 1700000,
+  "minTax": true,
+  "formula": "산출세액 48,000,000원 > 2,000,000원 — 최소납부 100분의 85 감면 = 2,000,000원 × 85% = 1,700,000원",
+  "reasons": []
+ }
+}
+
+stdout | __tests__/zz-probe-acqrv2/X/select-surtax.test.ts > P4 창업중소기업 + 빈집 정비 + 지식산업센터 동시 > 법인 건물 신축 2억 · 빈집 철거 2026-03-10
+
+### startup+vacant+kc
+{
+ "totalTax": 6320000,
+ "acquisitionTax": 5600000,
+ "reductionType": "startup",
+ "reductionAmount": 4200000,
+ "edu": 240000,
+ "rural6": 300000,
+ "after": 1580000,
+ "startup": {
+  "e": true,
+  "a": 4200000,
+  "why": []
+ },
+ "vacant": {
+  "e": false,
+  "a": 0,
+  "why": [
+   "요건은 충족하지만 지방세특례제한법 §180 본문에 따라 감면이 겹치면 하나만 적용합니다 — 감면되는 세액이 같거나 더 큰 창업중소기업 감면(4,200,000원)을 적용했습니다(이 감면 판정액 750,000원은 차감하지 않음)."
+  ],
+  "w": []
+ },
+ "kc": {
+  "e": false,
+  "a": 0,
+  "why": [
+   "(입력 필요) 지식산업센터 소재지(시·군·구)가 입력되지 않아 수도권 15% 여부를 판정할 수 없습니다."
+  ]
+ },
+ "warnings": [
+  "원시취득: 사실상 취득가액(공사비 + 부대비용)을 과세표준으로 사용합니다.",
+  "추징 사유(직접 사용): 취득일부터 1년 내 미착공 · 1년 내 미사용 · 직접 사용 4년 미만 매각·증여·다른 용도 사용 / (분양·임대): 1년 내 미착공 · 5년 이내 미분양·미임대·다른 용도 사용(계산에 반영하지 않음).",
+  "지식산업센터 감면 불성립 — (입력 필요) 지식산업센터 소재지(시·군·구)가 입력되지 않아 수도권 15% 여부를 판정할 수 없습니다.",
+  "창업중소기업 감면 적용 — 취득일 2026-12-15은 창업일부터 5년 기간 만료일(2027-03-01) 이내입니다. 감면분 농어촌특별세는 비과세입니다. 지방세특례제한법 §180에 따라 다른 감면과 겹치면 감면세액이 큰 1건만 적용합니다. 감면신청서 제출(시행규칙 §3의2)과 추징(3년 내 미사용·다른 용도·매각 · 최초 사용일부터 2년 계속 미사용)은 이 계산기가 계산하지 않습니다."
+ ]
+}
+
+stdout | __tests__/zz-probe-acqrv2/X/select-surtax.test.ts > P5 인구감소 + 빈집 동액 (신축 주택 2억 · 둘 다 한도 75만) > tie
+
+### pop+vacant
+{
+ "totalTax": 6320000,
+ "acquisitionTax": 5600000,
+ "reductionType": "vacant_house",
+ "reductionAmount": 750000,
+ "edu": 80000,
+ "rural6": 75000,
+ "ruralOn": 150000,
+ "after": 5565000,
+ "pop": {
+  "e": false,
+  "a": 0,
+  "why": [
+   "요건은 충족하지만 지방세특례제한법 §180 본문에 따라 감면이 겹치면 하나만 적용합니다 — 감면되는 세액이 같거나 더 큰 빈집 정비 감면(750,000원)을 적용했습니다(이 감면 판정액 750,000원은 차감하지 않음)."
+  ]
+ },
+ "vacant": {
+  "e": true,
+  "a": 750000,
+  "why": []
+ },
+ "warnings": [
+  "원시취득: 사실상 취득가액(공사비 + 부대비용)을 과세표준으로 사용합니다.",
+  "조례 추가 경감 미반영 — 지방자치단체 조례로 25% 범위에서 추가 경감할 수 있습니다(지방세특례제한법 §75의6②). 해당 지역 조례를 확인해 율을 입력하세요(확인 필요).",
+  "빈집 정비 감면 적용 — 지방세특례제한법 §75의6①. 공동주택·오피스텔은 모든 세대가 빈집이어야 합니다. 이 조문의 빈집 확인·철거일 판단·한도 단위에 대한 해석례는 찾지 못했습니다(확인 필요). 취득세에는 추징 규정이 없습니다."
+ ]
+}
+
+stdout | __tests__/zz-probe-acqrv2/X/select-surtax.test.ts > P6 인구감소 조례 4% — 계산 과정 교육세 감면율 표시 > 3억 매매 2026 · 조례 0.04
+
+### pop ord 4%
+{
+ "totalTax": 3300000,
+ "acquisitionTax": 3000000,
+ "reductionType": "population_decline",
+ "reductionAmount": 870000,
+ "edu": 87000,
+ "after": 2343000,
+ "steps": [
+  "취득세 3,000,000원 × 25% = 750,000원 · 조례 추가 120,000원(4%) · 합산 870,000원",
+  "지방교육세 300,000 × 취득세 감면율 28% = 87,000"
+ ]
+}
+
+stdout | __tests__/zz-probe-acqrv2/X/select-surtax.test.ts > P7 §80 85% · 지식산업센터·창업 6호 R 경로 / §80 초과액 경로 · 중과 시 §80 > land 12억 · §80 vs §58의3(토지 매입)
+
+### fr+su land 12억
+{
+ "totalTax": 55200000,
+ "acquisitionTax": 48000000,
+ "reductionType": "factory_relocation",
+ "reductionAmount": 40800000,
+ "edu": 4080000,
+ "rural6": 2040000,
+ "after": 8280000,
+ "fr": 40800000,
+ "su": 0,
+ "suWhy": [
+  "요건은 충족하지만 지방세특례제한법 §180 본문에 따라 감면이 겹치면 하나만 적용합니다 — 감면되는 세액이 같거나 더 큰 공장 지방 이전 감면(40,800,000원)을 적용했습니다(이 감면 판정액 36,000,000원은 차감하지 않음)."
+ ],
+ "warnings": [
+  "공장의 지방 이전 감면 적용 — 이전 전 생산하던 제품을 대도시에서 다시 설치하거나, 해당 사업에 직접 사용한 기간이 2년 미만인 상태에서 매각·증여·다른 용도 사용하면 추징합니다(계산에 반영하지 않음). 기회발전특구 이전(§80의2)은 이 감면 대상이 아닙니다.",
+  "규칙 §8③ 초과액 칸(이전 전·후 공장용 부동산 가액 합계)을 입력하지 않아 초과액 없음으로 계산했습니다 — 이전 후 가액이 이전 전 가액을 넘으면 그 초과액에는 취득세를 과세합니다(확인 필요)."
+ ]
+}
+
+ ✓ |node| __tests__/zz-probe-acqrv2/X/select-surtax.test.ts > P1 computeReductionSurtax — 새 7감면 감면분 농특세 분기 > 건축물·면적 미입력 / 주택 120㎡ / 주택 84㎡ 12ms
+ ✓ |node| __tests__/zz-probe-acqrv2/X/select-surtax.test.ts > P2 미분양 전용 85.004㎡ — 판정 round2 vs 비과세 판정 원값 > 85.004 / 85 4ms
+ ✓ |node| __tests__/zz-probe-acqrv2/X/select-surtax.test.ts > P3 §73 + §80 공장 이전 순차 적용 — §177의2 판정 세액(AR-07) > 법인 토지 12억 · 보상금 6억 / 11.5억 2ms
+ ✓ |node| __tests__/zz-probe-acqrv2/X/select-surtax.test.ts > P4 창업중소기업 + 빈집 정비 + 지식산업센터 동시 > 법인 건물 신축 2억 · 빈집 철거 2026-03-10 1ms
+ ✓ |node| __tests__/zz-probe-acqrv2/X/select-surtax.test.ts > P5 인구감소 + 빈집 동액 (신축 주택 2억 · 둘 다 한도 75만) > tie 1ms
+ ✓ |node| __tests__/zz-probe-acqrv2/X/select-surtax.test.ts > P6 인구감소 조례 4% — 계산 과정 교육세 감면율 표시 > 3억 매매 2026 · 조례 0.04 0ms
+ ✓ |node| __tests__/zz-probe-acqrv2/X/select-surtax.test.ts > P7 §80 85% · 지식산업센터·창업 6호 R 경로 / §80 초과액 경로 · 중과 시 §80 > land 12억 · §80 vs §58의3(토지 매입) 0ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  13:46:05
+   Duration  1.25s (transform 395ms, setup 0ms, import 1.08s, tests 22ms, environment 0ms)
+

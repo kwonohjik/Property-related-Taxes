@@ -1,0 +1,61 @@
+/**
+ * [K] probe — 지식산업센터(지특법 §58의2) 엔진 실측. 운영 코드 수정 없음.
+ */
+import { describe, it, afterAll } from "vitest";
+import { writeFileSync } from "node:fs";
+const OUT: string[] = [];
+afterAll(() => writeFileSync(`${process.cwd()}/docs/review/acquisition-reduction-followup-2026-12/evidence/K/k-knowledge-center.txt`, OUT.join("\n") + "\n"));
+import { built, bought, kc } from "../../tax-engine/acquisition-tax/business-fixtures";
+
+const log = (label: string, v: unknown) => OUT.push(`[K-PROBE] ${label} => ${JSON.stringify(v)}`);
+const pick = (r: ReturnType<typeof built>) => ({
+  eligible: r.knowledgeCenterDetail?.isEligible, rate: r.knowledgeCenterDetail?.reductionRate, path: r.knowledgeCenterDetail?.path,
+  reduction: r.reductionAmount, edu: r.localEducationTaxReduction, rural6: r.ruralSpecialTaxReduction, ruralOnRed: r.ruralSpecialTaxOnReduction ?? 0,
+  total: r.totalTaxAfterReduction, reasons: r.knowledgeCenterDetail?.ineligibleReasons,
+  warn: r.knowledgeCenterDetail?.warnings?.filter((w: string) => w.includes("추징") || w.includes("종전")),
+});
+
+describe("K probe §58의2", () => {
+  it("P6 소재지 판정 — 수도권 인구감소지역·관심지역·재지정(2026.10.20.)", () => {
+    const at = (code: string, acq = "2026-12-15", approval = "2026-03-01") =>
+      pick(built(1_000_000_000, { ...kc({ knowledgeCenterRegionCode: code, knowledgeCenterApprovalDate: approval }), usageApprovalDate: acq }));
+    log("P6 강릉 51150(비수도권)", at("51150"));
+    log("P6 수원 장안구 41111(수도권)", at("41111"));
+    log("P6 강화군 28710(수도권 인구감소)", at("28710"));
+    log("P6 옹진군 28720(수도권 인구감소)", at("28720"));
+    log("P6 가평군 41820(수도권 인구감소)", at("41820"));
+    log("P6 연천군 41800(수도권 인구감소)", at("41800"));
+    log("P6 인천 동구 28140(관심지역·인구감소 아님)", at("28140"));
+    log("P6 포천시 41650(관심지역·인구감소 아님)", at("41650"));
+    log("P6 동두천 41250 취득 2026-10-19(재지정 전 관심지역)", at("41250", "2026-10-19"));
+    log("P6 동두천 41250 취득 2026-10-20(재지정 후 인구감소)", at("41250", "2026-10-20"));
+    log("P6 10자리 법정동 1168010100(서울 강남)", at("1168010100"));
+  });
+
+  it("P7 설립승인일 경계(부칙 제21309호 제10조②)", () => {
+    const ap = (approval: string | undefined) =>
+      pick(built(1_000_000_000, kc({ knowledgeCenterRegionCode: "41111", knowledgeCenterApprovalDate: approval })));
+    log("P7 승인 2025-12-31", ap("2025-12-31"));
+    log("P7 승인 2026-01-01", ap("2026-01-01"));
+    log("P7 승인 미입력", ap(undefined));
+    log("P7 소재지 미입력(2026 취득)", pick(built(1_000_000_000, kc())));
+  });
+
+  it("P8 취득일 구간별 율 — ① 설립자 / ② 최초 분양 입주자", () => {
+    const f = (acq: string) => pick(built(1_000_000_000, { ...kc({ knowledgeCenterRegionCode: "51150" }), usageApprovalDate: acq }));
+    const buyer = (acq: string) => pick(bought("building", 200_000_000, {
+      isKnowledgeCenterReduction: true, knowledgeCenterFirstSale: true, knowledgeCenterSme: true, knowledgeCenterBusinessFacility: true,
+      balancePaymentDate: acq, registrationDate: acq,
+    }));
+    for (const d of ["2016-12-31", "2017-01-01", "2017-12-31", "2018-01-01", "2022-12-31", "2023-01-01", "2025-12-31", "2026-01-01", "2028-12-31", "2029-01-01"]) {
+      log(`P8 ① 설립자 취득 ${d}`, f(d));
+      log(`P8 ② 입주자 취득 ${d}`, buyer(d));
+    }
+  });
+
+  it("P9 경로 파생 — 원인·물건", () => {
+    log("P9 토지 매매(설립자 Q-8)", pick(bought("land", 500_000_000, kc({ knowledgeCenterRegionCode: "51150" }))));
+    log("P9 건물 경매", pick(bought("building", 500_000_000, { ...kc({ knowledgeCenterRegionCode: "51150" }), acquisitionCause: "auction" })));
+    log("P9 건물 개축(reconstruction)", pick(built(1_000_000_000, { ...kc({ knowledgeCenterRegionCode: "51150" }), acquisitionCause: "reconstruction" })));
+  });
+});

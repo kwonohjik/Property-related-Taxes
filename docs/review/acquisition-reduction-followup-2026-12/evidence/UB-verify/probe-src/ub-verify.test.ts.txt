@@ -1,0 +1,71 @@
+/** UB 반증 검증 probe — 리뷰 전용(운영 코드 수정 없음) */
+import { describe, it } from "vitest";
+import { appendFileSync, writeFileSync } from "node:fs";
+const OUT = "docs/review/acquisition-reduction-followup-2026-12/evidence/UB-verify/ub-verify.txt";
+writeFileSync(OUT, "UB-verify probe 출력 (npx vitest run __tests__/zz-probe-acqrv2/UB-verify/)\n");
+import { INITIAL_FORM, validateStep, type FormState } from "@/components/calc/acquisition/shared";
+import { buildAcquisitionTaxBody } from "@/lib/calc/acquisition-tax-api";
+import { factoryRelocFlags, factoryRelocKnownTaxBase } from "@/lib/calc/acquisition-business-reduction-fields";
+import { normalizeAcquisitionForm } from "@/components/calc/acquisition/normalize";
+import { acquisitionTaxInputSchema } from "@/lib/validators/acquisition-input";
+import { calcAcquisitionTax } from "@/lib/tax-engine/acquisition-tax";
+import type { AcquisitionTaxInput } from "@/lib/tax-engine/types/acquisition.types";
+
+const log = (...a: unknown[]) => appendFileSync(OUT, a.map(String).join(" ") + "\n");
+
+const fr = (p: Partial<FormState> = {}): FormState => ({
+  ...INITIAL_FORM, propertyType: "land", acquisitionCause: "purchase", acquiredBy: "corporation",
+  reportedPrice: "1200000000", balancePaymentDate: "2026-12-15",
+  isFactoryRelocReduction: true, factoryRelocFromMajorCity: true, factoryRelocToOutsideCongestion: "yes", factoryRelocMovedAfter2022: true,
+  factoryRelocIndustryScale: true, factoryRelocOldOperationStartDate: "2015-03-01", factoryRelocOldOperationStopDate: "2026-12-01", factoryRelocOldLeased: "no",
+  factoryRelocNewBusinessStartDate: "2027-01-10", factoryRelocOldClosedDate: "2027-03-31", factoryRelocConstructionStartDate: "2027-02-01",
+  factoryRelocExceeds: "no", minTaxSameOwnerPriorTax: "0", ...p,
+});
+
+function run(label: string, f: FormState) {
+  const v = validateStep(5, f);
+  const body = buildAcquisitionTaxBody(f);
+  const parsed = acquisitionTaxInputSchema.safeParse(body);
+  log(`\n[${label}] ⑧=${JSON.stringify(v)} body.factoryRelocJustCause=${JSON.stringify((body as Record<string, unknown>).factoryRelocJustCause)}`);
+  if (!parsed.success) { log(`  Zod 400: ${JSON.stringify(parsed.error.flatten().fieldErrors)}`); return undefined; }
+  const r = calcAcquisitionTax(parsed.data as unknown as AcquisitionTaxInput);
+  const d = r.factoryRelocDetail;
+  log(`  산출 취득세=${r.acquisitionTax ?? "?"} reductionType=${r.reductionType} reductionAmount=${r.reductionAmount} totalTax=${r.totalTax}`);
+  if (d) log(`  detail eligible=${d.isEligible} amount=${d.amount} excess=${d.excess} reasons=${JSON.stringify(d.ineligibleReasons)}\n  warnings(초과액·정당)=${JSON.stringify(d.warnings.filter((w) => /초과액 칸|정당한/.test(w)))}`);
+  return { body, data: parsed.data, r };
+}
+
+describe("UB-verify", () => {
+  it("V1 UB-01 — 건축물 매매 · 사업 시작 기한 밖 · 정당한 사유 (화면 경로 vs 엔진 주입)", () => {
+    const f = fr({ propertyType: "building", reportedPrice: "800000000", balancePaymentDate: "2026-06-01",
+      factoryRelocNewBusinessStartDate: "2027-03-01", factoryRelocOldClosedDate: "2027-06-01", factoryRelocConstructionStartDate: "", factoryRelocJustCause: true });
+    const fl = factoryRelocFlags(f);
+    log(`[V1] visible=${fl.visible} on=${fl.on} justCause(칸)=${fl.justCause}`);
+    const out = run("V1 화면 경로", f);
+    if (out) {
+      const r2 = calcAcquisitionTax({ ...out.data, factoryRelocJustCause: true } as unknown as AcquisitionTaxInput);
+      log(`  [엔진 주입 justCause=true] reductionAmount=${r2.reductionAmount} totalTax=${r2.totalTax} eligible=${r2.factoryRelocDetail?.isEligible}`);
+      log(`  기대(법령): 취득세 800,000,000 × 4% = 32,000,000 → 최소납부 85% = 27,200,000`);
+    }
+    // 같은 건축물 · 기한 안 사업 시작(대조 — 정당한 사유 불필요)
+    run("V1-대조 건축물 기한 안(2026-11-30 사업 시작)", fr({ propertyType: "building", reportedPrice: "800000000", balancePaymentDate: "2026-06-01",
+      factoryRelocNewBusinessStartDate: "2026-11-30", factoryRelocOldClosedDate: "2027-03-01", factoryRelocConstructionStartDate: "" }));
+  });
+
+  it("V2 UB-02 — 저장본 enum 「foo」: ⑧ 통과 여부 (normalize 주석 「이상값은 ⑧·엔진이 미응답으로 읽는다」 대조)", () => {
+    const restored = normalizeAcquisitionForm({ ...(fr({ factoryRelocExceeds: "yes", factoryRelocOldTotal: "1800000000", factoryRelocNewLandTotal: "1200000000", factoryRelocNewBuildingTotal: "800000000" }) as unknown as Record<string, unknown>), factoryRelocValueBasis: "foo" } as never);
+    log(`\n[V2] 복원 factoryRelocValueBasis=${JSON.stringify(restored.factoryRelocValueBasis)}`);
+    run("V2 valueBasis=foo", restored);
+    const r3 = normalizeAcquisitionForm({ ...(fr() as unknown as Record<string, unknown>), factoryRelocOldClosedDate: "2027-02-30" } as never);
+    run("V2 달력 밖 날짜 2027-02-30(형식은 맞음)", r3);
+  });
+
+  it("V3 UB-03 — 시가표준액 기준이면 토지 합계 < 이번 과세표준이 정상일 수 있다(제안 차단 규칙의 오차단 여부)", () => {
+    const f = fr({ factoryRelocExceeds: "yes", factoryRelocValueBasis: "standard_value",
+      factoryRelocOldTotal: "900000000", factoryRelocNewLandTotal: "800000000", factoryRelocNewBuildingTotal: "400000000" });
+    log(`\n[V3] 이번 과세표준(1단계로 알 수 있는 값)=${factoryRelocKnownTaxBase(f)} · 이전 후 토지 시가표준액 합계=800,000,000`);
+    run("V3 시가표준액 기준 · 토지 8억(<12억) · 건축물 4억 · 이전 전 9억", f);
+    run("V3-b 실가 기준 「예」인데 이전 후 합계 ≤ 이전 전(초과액 0)", fr({ factoryRelocExceeds: "yes", factoryRelocValueBasis: "actual_price",
+      factoryRelocOldTotal: "3000000000", factoryRelocNewLandTotal: "1200000000", factoryRelocNewBuildingTotal: "800000000" }));
+  });
+});

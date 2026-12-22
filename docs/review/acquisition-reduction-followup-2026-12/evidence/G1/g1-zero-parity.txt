@@ -1,0 +1,20 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.12 /Users/malugeum/workspace/Property-related-Taxes-acqrv2
+
+stdout | __tests__/zz-probe-acqrv2/G1/g1-zero-parity.test.ts > G1 zero parity > P1 §92 전액(주택 3억 · 59㎡) + §29①
+[P1] type=calamity amt=3000000 after=0 stacked=null vet={"e":true,"a":0,"f":"국가유공자 대부금 감면 — 전용 85㎡ 이하 주택: 산출 취득세 3,000,000원 전액 면제(최소납부 적용 제외)","re":[]} vetWarn=[]
+
+stdout | __tests__/zz-probe-acqrv2/G1/g1-zero-parity.test.ts > G1 zero parity > P2 §73 전액(보상금 ≥ 가액 · 법인 건물) + §80
+[P2] type=replacement amt=40000000 after=0 stacked=null fr={"e":true,"a":0,"f":"산출세액 40,000,000원 > 2,000,000원 — 최소납부 100분의 85 감면 = 0원 × 85% = 0원"}
+
+ ✓ |node| __tests__/zz-probe-acqrv2/G1/g1-zero-parity.test.ts > G1 zero parity > P1 §92 전액(주택 3억 · 59㎡) + §29① 16ms
+ ✓ |node| __tests__/zz-probe-acqrv2/G1/g1-zero-parity.test.ts > G1 zero parity > P2 §73 전액(보상금 ≥ 가액 · 법인 건물) + §80 1ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  14:05:02
+   Duration  1.16s (transform 314ms, setup 0ms, import 970ms, tests 18ms, environment 0ms)
+

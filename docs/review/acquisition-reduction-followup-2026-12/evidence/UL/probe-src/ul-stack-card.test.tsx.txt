@@ -1,0 +1,48 @@
+/** [UL] §73 순차 적용 × 인구감소 — 결과 카드·PDF 금액이 엔진 차감액과 같은가 */
+import { describe, it } from "vitest";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { render } from "@testing-library/react";
+import type { ReactNode, ReactElement } from "react";
+import { isValidElement } from "react";
+import { replBuy } from "../../tax-engine/_helpers/replacement";
+import { pop, vacant, built } from "../../tax-engine/acquisition-tax/regional-housing-fixtures";
+import { ReductionDetailCards } from "@/components/calc/results/acquisition/AcquisitionReductionCards";
+import { AcquisitionReductionDetailsPdf } from "@/lib/pdf/sections/acquisition-reduction-details-section";
+
+const OUT = "docs/review/acquisition-reduction-followup-2026-12/evidence/UL/ul-stack-card.txt";
+writeFileSync(OUT, "");
+const log = (s: string) => appendFileSync(OUT, s + "\n");
+function texts(node: ReactNode): string[] {
+  if (node === null || node === undefined || typeof node === "boolean") return [];
+  if (typeof node === "string" || typeof node === "number") return [String(node)];
+  if (Array.isArray(node)) return node.flatMap(texts);
+  if (isValidElement(node)) {
+    const el = node as ReactElement<Record<string, unknown>>;
+    if (typeof el.type === "function") return texts((el.type as (p: unknown) => ReactNode)(el.props));
+    return texts(el.props.children as ReactNode);
+  }
+  return [];
+}
+
+describe("§73 + 인구감소 순차", () => {
+  it("5억 · 보상 3억", () => {
+    const r = replBuy(500_000_000, 300_000_000, "2026-06-10", { ...pop(), replacementContractDate: "2026-05-01", replacementBasisDate: "2025-06-10" });
+    log(`engine reductionType=${r.reductionType} reductionAmount=${r.reductionAmount} stacked=${JSON.stringify(r.stackedReduction)}`);
+    log(`popDeclineDetail=${JSON.stringify({ isEligible: r.popDeclineDetail?.isEligible, amount: r.popDeclineDetail?.amount, base: r.popDeclineDetail?.baseAmount, uncapped: r.popDeclineDetail?.baseUncapped, formula: r.popDeclineDetail?.formula })}`);
+    const { container } = render(<ReductionDetailCards result={r} />);
+    const card = container.querySelector('[data-testid="pop-decline-detail"]')?.textContent ?? "(없음)";
+    log(`화면 카드 pop-decline-detail: ${card}`);
+    const repl = container.querySelector('[data-testid="replacement-detail"]')?.textContent ?? container.textContent?.slice(0, 600);
+    log(`화면 대체취득 카드(앞부분): ${repl}`);
+    log(`PDF: ${texts(<AcquisitionReductionDetailsPdf r={r as never} />).join(" | ")}`);
+  });
+});
+
+describe("빈집 · 조례 · 지분", () => {
+  it("신축 2억 지분 0.5 조례 25%", () => {
+    const r = built(200_000_000, "2027-06-01", { ...vacant({ vacantHouseOrdinanceRate: 0.25 }), acquisitionOwnershipShare: 0.5, areaSqm: 100 });
+    log(`vacant engine type=${r.reductionType} amount=${r.reductionAmount} detail=${JSON.stringify({ a: r.vacantHouseDetail?.amount, b: r.vacantHouseDetail?.baseAmount, u: r.vacantHouseDetail?.baseUncapped, x: r.vacantHouseDetail?.ordinanceExtra, f: r.vacantHouseDetail?.formula, rr: r.vacantHouseDetail?.reductionRate })} edu=${r.localEducationTax} eduRed=${r.localEducationTaxReduction}`);
+    const { container } = render(<ReductionDetailCards result={r} />);
+    log(`화면 vacant: ${container.querySelector('[data-testid="vacant-house-detail"]')?.textContent}`);
+  });
+});

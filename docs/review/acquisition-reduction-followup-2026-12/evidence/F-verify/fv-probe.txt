@@ -1,0 +1,18 @@
+[V1-land-noConst] acqTax=40000000 totalTax=46000000 type=undefined amt=0 edu=0 r6=0 after=46000000 | detail eligible=false amt=0 rate=undefined excess=undefined excessTax=undefined detailEdu=undefined detailR6=undefined stacked=null reasons=["(입력 필요) 착공일(토지 취득은 6개월 안 공사 시작 · 정당한 사유가 있으면 생략)을 입력해야 합니다."]
+[V1-land-justCause] acqTax=40000000 totalTax=46000000 type=factory_relocation amt=34000000 edu=3400000 r6=1700000 after=6900000 | detail eligible=true amt=34000000 rate=0.85 excess=0 excessTax=0 detailEdu=undefined detailR6=undefined stacked=null reasons=[]
+[V1-land-fakeConst=bizStart] acqTax=40000000 totalTax=46000000 type=factory_relocation amt=34000000 edu=3400000 r6=1700000 after=6900000 | detail eligible=true amt=34000000 rate=0.85 excess=0 excessTax=0 detailEdu=undefined detailR6=undefined stacked=null reasons=[]
+[V1-bld] acqTax=20000000 totalTax=23000000 type=factory_relocation amt=17000000 edu=1700000 r6=850000 after=3450000 | detail eligible=true amt=17000000 rate=0.85 excess=0 excessTax=0 detailEdu=undefined detailR6=undefined stacked=null reasons=[]
+[V2-S1-noExcess] acqTax=40000000 totalTax=46000000 type=replacement amt=37600000 edu=3760000 r6=1880000 after=2760000 | detail eligible=true amt=13600000 rate=0.85 excess=0 excessTax=0 detailEdu=undefined detailR6=undefined stacked={"amt":13600000,"edu":1360000,"r6":680000} reasons=[]
+[V2-S2-excess3] acqTax=40000000 totalTax=46000000 type=replacement amt=37600000 edu=4000000 r6=2000000 after=2400000 | detail eligible=true amt=13600000 rate=0.85 excess=300000000 excessTax=12000000 detailEdu=2380000 detailR6=1190000 stacked={"amt":13600000,"edu":1600000,"r6":800000} reasons=[]
+[V2-S2b-excess1] acqTax=40000000 totalTax=46000000 type=replacement amt=37600000 edu=4000000 r6=2000000 after=2400000 | detail eligible=true amt=13600000 rate=0.85 excess=100000000 excessTax=4000000 detailEdu=3060000 detailR6=1530000 stacked={"amt":13600000,"edu":1600000,"r6":800000} reasons=[]
+[V2-S3-alone-excess3] acqTax=40000000 totalTax=46000000 type=factory_relocation amt=23800000 edu=2380000 r6=1190000 after=18630000 | detail eligible=true amt=23800000 rate=0.85 excess=300000000 excessTax=12000000 detailEdu=2380000 detailR6=1190000 stacked=null reasons=[]
+[V4-⑧ step0] null
+[V4-⑧ step1] null
+[V4-⑧ step2] null
+[V4-⑧ step3] null
+[V4-⑧ step4] null
+[V4-⑧ step5] null
+[V4-13-1] acqTax=40000000 totalTax=45000000 type=factory_relocation amt=17000000 edu=1700000 r6=2550000 after=23750000 | detail eligible=true amt=17000000 rate=0.85 excess=0 excessTax=0 detailEdu=undefined detailR6=undefined stacked=null reasons=[]
+[V4-13-1-noCongestion] acqTax=20000000 totalTax=23000000 type=factory_relocation amt=17000000 edu=1700000 r6=850000 after=3450000 | detail eligible=true amt=17000000 rate=0.85 excess=0 excessTax=0 detailEdu=undefined detailR6=undefined stacked=null reasons=[]
+ Test Files  1 passed (1)
+      Tests  3 passed (3)

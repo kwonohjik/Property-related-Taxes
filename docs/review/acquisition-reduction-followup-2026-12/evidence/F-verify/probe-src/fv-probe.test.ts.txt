@@ -1,0 +1,50 @@
+/** F축 반증 검증 probe (리뷰 전용 · 운영 코드 무변경) */
+import { describe, it } from "vitest";
+import { bought, fr } from "../../tax-engine/acquisition-tax/business-fixtures";
+import { replBuy } from "../../tax-engine/_helpers/replacement";
+import { INITIAL_FORM, validateStep, type FormState } from "@/components/calc/acquisition/shared";
+
+const line = (label: string, r: ReturnType<typeof bought>) => {
+  const d = r.factoryRelocDetail;
+  console.log(
+    `[${label}] acqTax=${r.acquisitionTax} totalTax=${r.totalTax} type=${r.reductionType} amt=${r.reductionAmount} ` +
+      `edu=${r.localEducationTaxReduction ?? 0} r6=${r.ruralSpecialTaxReduction ?? 0} after=${r.totalTaxAfterReduction} ` +
+      `| detail eligible=${d?.isEligible} amt=${d?.amount} rate=${d?.reductionRate} excess=${d?.excess} excessTax=${d?.excessTax} detailEdu=${d?.localEducationTaxReduction} detailR6=${d?.ruralSpecialTaxReduction} ` +
+      `stacked=${JSON.stringify(r.stackedReduction ? { amt: r.stackedReduction.amount, edu: r.stackedReduction.localEducationTaxReduction, r6: r.stackedReduction.ruralSpecialTaxReduction } : null)} ` +
+      `reasons=${JSON.stringify(d?.ineligibleReasons ?? [])}`,
+  );
+};
+
+describe("F-verify", () => {
+  it("V1 (F-01) 동시 취득 토지분", () => {
+    line("V1-land-noConst", bought("land", 1_000_000_000, fr({ factoryRelocConstructionStartDate: undefined })));
+    line("V1-land-justCause", bought("land", 1_000_000_000, fr({ factoryRelocConstructionStartDate: undefined, factoryRelocJustCause: true })));
+    line("V1-land-fakeConst=bizStart", bought("land", 1_000_000_000, fr({ factoryRelocConstructionStartDate: "2027-01-10" })));
+    line("V1-bld", bought("building", 500_000_000, fr({ factoryRelocConstructionStartDate: undefined })));
+  });
+
+  it("V2 (F-02) §73 뒤 §80 순차 · 초과액 유무", () => {
+    const base = { propertyType: "land" as const, acquiredBy: "corporation" as const, areaSqm: undefined, replacementBasisDate: "2025-12-20", replacementContractDate: "2026-11-01" };
+    const ex = (old: number, land: number) => ({ factoryRelocValueBasis: "actual_price" as const, factoryRelocOldTotal: old, factoryRelocNewLandTotal: land, factoryRelocNewBuildingTotal: 0 });
+    line("V2-S1-noExcess", replBuy(1_000_000_000, 600_000_000, "2026-12-15", { ...base, ...fr() }));
+    line("V2-S2-excess3", replBuy(1_000_000_000, 600_000_000, "2026-12-15", { ...base, ...fr(ex(700_000_000, 1_000_000_000)) }));
+    line("V2-S2b-excess1", replBuy(1_000_000_000, 600_000_000, "2026-12-15", { ...base, ...fr(ex(900_000_000, 1_000_000_000)) }));
+    // 대조: §73 없이 §80 단독 + 초과액 3억 — 교육세·6호 실효율 확인
+    line("V2-S3-alone-excess3", bought("land", 1_000_000_000, fr(ex(700_000_000, 1_000_000_000))));
+  });
+
+  it("V4 (F-04) Step4 과밀억제권역 + §80 이전지 밖 「예」 — ⑧ 통과 여부", () => {
+    const form = {
+      ...INITIAL_FORM, propertyType: "land", acquisitionCause: "purchase", acquiredBy: "corporation",
+      reportedPrice: "500000000", balancePaymentDate: "2026-12-15",
+      isMetropolitanCongestion: true, isNonUrbanFactory: true, factoryComponent: "land",
+      isFactoryRelocReduction: true, factoryRelocFromMajorCity: true, factoryRelocMovedAfter2022: true, factoryRelocIndustryScale: true,
+      factoryRelocToOutsideCongestion: "yes", factoryRelocOldOperationStartDate: "2015-03-01", factoryRelocOldOperationStopDate: "2026-12-01",
+      factoryRelocOldLeased: "no", factoryRelocNewBusinessStartDate: "2027-01-10", factoryRelocOldClosedDate: "2027-03-31",
+      factoryRelocConstructionStartDate: "2027-02-01", factoryRelocExceeds: "no", minTaxSameOwnerPriorTax: "0",
+    } as unknown as FormState;
+    for (const s of [0, 1, 2, 3, 4, 5]) console.log(`[V4-⑧ step${s}] ${JSON.stringify(validateStep(s, form))}`);
+    line("V4-13-1", bought("land", 500_000_000, { ...fr(), isMetropolitanCongestion: true, isNonUrbanFactory: true, factoryComponent: "land" }));
+    line("V4-13-1-noCongestion", bought("land", 500_000_000, { ...fr() }));
+  });
+});

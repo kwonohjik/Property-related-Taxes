@@ -1,0 +1,17 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.12 /Users/malugeum/workspace/Property-related-Taxes-acqrv2
+
+stdout | __tests__/zz-probe-acqrv2/R/r-probe-3.test.ts > R probe 3 > Q-6 고지 — 신축 160㎡ vs 증축(기존 100 + 60 = 160)
+[Q6-신축160] eligible=false 부칙고지=true reasons=["연면적 160㎡가 150㎡를 넘습니다 (지방세특례제한법 §16①)"]
+[Q6-증축100+60] eligible=false 부칙고지=false reasons=["증축 후 연면적 합계 160㎡(기존 100㎡ + 취득 60㎡)가 150㎡를 넘습니다 (지방세특례제한법 §16①)"]
+
+ ✓ |node| __tests__/zz-probe-acqrv2/R/r-probe-3.test.ts > R probe 3 > Q-6 고지 — 신축 160㎡ vs 증축(기존 100 + 60 = 160) 16ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  13:47:32
+   Duration  1.21s (transform 349ms, setup 0ms, import 1.06s, tests 17ms, environment 0ms)
+

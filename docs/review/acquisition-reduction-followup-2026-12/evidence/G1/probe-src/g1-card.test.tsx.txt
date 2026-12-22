@@ -1,0 +1,45 @@
+/** G1 probe 3 — §92 순차 적용 결과 카드 텍스트(엔진 차감액과 같은가) (리뷰 전용) */
+import { describe, it } from "vitest";
+import { render } from "@testing-library/react";
+import { calcAcquisitionTax } from "../../../lib/tax-engine/acquisition-tax";
+import type { AcquisitionTaxInput } from "../../../lib/tax-engine/types/acquisition.types";
+import { ReductionDetailCards, ReductionAmountRows } from "@/components/calc/results/acquisition/AcquisitionReductionCards";
+import { fr, kc, su, SGG as BSGG } from "../../tax-engine/acquisition-tax/business-fixtures";
+import { pop, house } from "../../tax-engine/acquisition-tax/regional-housing-fixtures";
+
+const corpBuy = (price: number, x: Partial<AcquisitionTaxInput> = {}) =>
+  calcAcquisitionTax({
+    acquiredBy: "corporation", houseCountAfter: 1, isRegulatedArea: false, isMetropolitanRegion: false,
+    propertyType: "building", acquisitionCause: "purchase", reportedPrice: price, balancePaymentDate: "2026-12-15", registrationDate: "2026-12-20", ...x,
+  } as AcquisitionTaxInput);
+const corpBuilt = (cost: number, x: Partial<AcquisitionTaxInput> = {}) =>
+  calcAcquisitionTax({
+    acquiredBy: "corporation", houseCountAfter: 1, isRegulatedArea: false, isMetropolitanRegion: false,
+    propertyType: "building", acquisitionCause: "new_construction", reportedPrice: 0, constructionCost: cost, usageApprovalDate: "2026-12-15", ...x,
+  } as AcquisitionTaxInput);
+const cal = (x: Partial<AcquisitionTaxInput> = {}): Partial<AcquisitionTaxInput> => ({
+  isCalamityReduction: true, calamityLossDate: "2025-03-01", calamityOldFloorArea: 100, calamityNewFloorArea: 125, ...x,
+});
+const frExcess = { factoryRelocValueBasis: "actual_price", factoryRelocOldTotal: 700_000_000, factoryRelocNewLandTotal: 0, factoryRelocNewBuildingTotal: 1_000_000_000 } as const;
+
+const dump = (label: string, r: ReturnType<typeof calcAcquisitionTax>) => {
+  const rows = render(<ReductionAmountRows result={r} />);
+  const rowText = (rows.container.textContent ?? "").replace(/\s+/g, " ");
+  rows.unmount();
+  const cards = render(<ReductionDetailCards result={r} />);
+  const sec = (id: string) => (cards.container.querySelector(`[data-testid="${id}"]`)?.textContent ?? "(없음)").replace(/\s+/g, " ");
+  console.log(`[${label}] engine amt=${r.reductionAmount} eduRed=${r.localEducationTaxReduction} r6Red=${r.ruralSpecialTaxReduction} after=${r.totalTaxAfterReduction} stackedAmt=${r.stackedReduction?.amount} stackedEdu=${r.stackedReduction?.localEducationTaxReduction} stackedR6=${r.stackedReduction?.ruralSpecialTaxReduction}`);
+  console.log(`  ROWS: ${rowText}`);
+  for (const id of ["calamity-detail", "factory-reloc-detail", "knowledge-center-detail", "startup-detail", "pop-decline-detail"]) console.log(`  ${id}: ${sec(id)}`);
+  cards.unmount();
+};
+
+describe("G1 card", () => {
+  it("a1 §92+§80 초과액 없음", () => dump("a1", corpBuy(1_000_000_000, { ...cal({ calamityBuildingValue: 1_000_000_000 }), ...fr() })));
+  it("a2 §92+§80 초과액 3억", () => dump("a2", corpBuy(1_000_000_000, { ...cal({ calamityBuildingValue: 1_000_000_000 }), ...fr(frExcess) })));
+  it("b1 §92+§58의2", () => dump("b1", corpBuilt(1_000_000_000, { ...cal(), ...kc({ knowledgeCenterRegionCode: BSGG.nonCapital }) })));
+  it("b2 §92+§58의3", () => dump("b2", corpBuilt(1_000_000_000, { ...cal(), ...su() })));
+  it("c1 §92+인구감소", () => dump("c1", house(150_000_000, "2026-06-01", { areaSqm: 100, ...pop({ popDeclineOrdinanceRate: 0.25, acquisitionOwnershipShare: 0.5 }), ...cal({ calamityNewFloorArea: 100, calamityBuildingValue: 100_000_000 }) })));
+  it("Z1 §92 전액+§80", () => dump("Z1", corpBuy(1_000_000_000, { ...cal({ calamityBuildingValue: 1_000_000_000, calamityNewFloorArea: 100 }), ...fr() })));
+  it("Z3 §92 전액+§58의3", () => dump("Z3", corpBuy(1_000_000_000, { ...cal({ calamityBuildingValue: 1_000_000_000, calamityNewFloorArea: 100 }), ...su() })));
+});
