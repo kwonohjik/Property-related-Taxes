@@ -46,9 +46,11 @@ export const CONVERTED_RENTAL_RIGHT_UNCONFIRMED_ID = "155-20-converted-rental-ri
  */
 export function convertedRentalRightConfirmNote(
   clause2: Article89Clause2Result | undefined,
+  /** §89²를 빼면 본체(§154①)가 통과하는가 — 결론을 가를 때만 고지한다(I-26 계약) */
+  coreWouldPass: boolean,
   input: Pick<TransferTaxInput, "presaleRights">,
 ): string | undefined {
-  if (clause2?.status !== "excluded") return undefined;
+  if (clause2?.status !== "excluded" || !coreWouldPass) return undefined;
   const maybeConverted = (input.presaleRights ?? []).some(
     (r) => r.type === "redevelopment_right" && r.isInherited !== true && (r.memberOrigin === "original_house" || r.memberOrigin === undefined),
   );

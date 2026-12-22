@@ -100,7 +100,7 @@ export function runOneHouseJudgmentPipeline(
   // F-1 Q-3 · composition-revoke Q-2 — 불성립이어도 명부에 「장기임대」 행이 있으면 엔진이 임대주택을 센 판정을 유지한다(계산기 STEP 0.96과 같은 술어).
   const afterRentalVerdict = applyRentalHousingVerdict(coreJudgment, builtRentalVerdict, rosterCountsRentalUnits(engineInput));
   // N-01 — ⑳ 충족인데 §89²로 막혔고 그 입주권이 ⑳ 임대주택이 전환된 것일 수 있으면 확인 필요(계산기 경고와 같은 문장 · 결론은 그대로).
-  const convertedNote = builtRentalVerdict?.passed ? convertedRentalRightConfirmNote(coreJudgment.article89Clause2, engineInput) : undefined;
+  const convertedNote = builtRentalVerdict?.passed ? convertedRentalRightConfirmNote(coreJudgment.article89Clause2, coreJudgment.coreWouldPass === true, engineInput) : undefined;
   const afterRental = convertedNote
     ? { ...afterRentalVerdict, undetermined: [...afterRentalVerdict.undetermined, { id: CONVERTED_RENTAL_RIGHT_UNCONFIRMED_ID, reason: convertedNote }] }
     : afterRentalVerdict;
