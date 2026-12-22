@@ -14,8 +14,26 @@ function optionalAmount<K extends string>(key: K, raw: string | undefined): Part
   return (raw ?? "").trim() !== "" ? ({ [key]: parseAmount(raw ?? "") } as Record<K, number>) : {};
 }
 
+/** 자산 단위 조건 — 행 칸이 쓰이는가(화면 노출·④·⑧ 공용) */
+export interface BgPriorRowContext {
+  /** 세대생략(§57) — 「당시 세대생략 할증세액」 칸 */
+  isGenerationSkip: boolean;
+  /** 관계가 직계존속(미선택 = 엔진 기본값 직계존속 성년) — §47② 괄호 「그 직계존속의 배우자」 회차의 「증여자 사망일」 칸 */
+  ascendant: boolean;
+}
+
+export function bgPriorRowContext(asset: Pick<AssetForm, "bgDonorRelation" | "bgIsGenerationSkip">): BgPriorRowContext {
+  return {
+    isGenerationSkip: asset.bgIsGenerationSkip === true,
+    ascendant: !asset.bgDonorRelation || asset.bgDonorRelation.startsWith("lineal_ascendant"),
+  };
+}
+
 /** 증여일·가액 > 0 행만 싣는다(나머지는 ⑧이 막는다) */
-export function toBgPriorGiftsInput(rows: readonly BgPriorRow[] | undefined): BgPriorInput[] | undefined {
+export function toBgPriorGiftsInput(
+  rows: readonly BgPriorRow[] | undefined,
+  ctx: BgPriorRowContext,
+): BgPriorInput[] | undefined {
   if (!rows || rows.length === 0) return undefined;
   return rows
     .filter((p) => p.giftDate && parseAmount(p.giftAmount) > 0)
@@ -32,6 +50,12 @@ export function toBgPriorGiftsInput(rows: readonly BgPriorRow[] | undefined): Bg
       // §58 R-6 — 그 회차 납부세액공제(재산세과-602)·그 회차 증여세 과세가액. 같은 3-state(0은 「공제 없음」 응답)
       ...optionalAmount("roundPriorTaxCredit", p.roundPriorTaxCredit),
       ...optionalAmount("roundGiftTaxableValue", p.roundGiftTaxableValue),
+      // §57 — 종전에 납부한 할증과세액(상증령 §46의3②). 세대생략일 때만 — 남은 값이 할증을 줄이지 않게
+      ...(ctx.isGenerationSkip ? optionalAmount("additionalGenerationSkipSurcharge", p.surcharge) : {}),
+      // 직계존속의 배우자 회차 — 이번 증여일 전 사망이면 엔진이 §47② 합산에서 빼고 §58을 곱셈 안분한다(증여세 마법사와 같은 엔진 경로)
+      ...(ctx.ascendant && p.donorDeceasedDate ? { donorDeceasedDate: p.donorDeceasedDate } : {}),
+      // §58① 단서 — 부과제척기간 만료 회차(공제 제외·합산 유지). ⑧·⑫ `giftPriorTimeBarredIssue`가 같은 날 표시 불일치 등을 막는다
+      ...(p.giftTaxTimeBarred === true ? { giftTaxTimeBarred: true } : {}),
     }));
 }
 
@@ -42,6 +66,6 @@ export function bgR6InfoFromAsset(
   return {
     donorRelation: asset.bgDonorRelation ? asset.bgDonorRelation : undefined,
     isGenerationSkip: asset.bgIsGenerationSkip || undefined,
-    priorGiftsWithin10Years: toBgPriorGiftsInput(asset.bgPriorGifts),
+    priorGiftsWithin10Years: toBgPriorGiftsInput(asset.bgPriorGifts, bgPriorRowContext(asset)),
   };
 }

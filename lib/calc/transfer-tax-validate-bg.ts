@@ -41,6 +41,12 @@ import { isBgSuccessorRight } from "./transfer-successor-right";
 import { priorGiftDateAfterIssue } from "./prior-gift-date-rule";
 import { bgRoundMarriageBirthIssue } from "./transfer-bg-round-marriage-birth";
 import { bgR6PriorGiftFieldIssue } from "./transfer-bg-r6-gate";
+import { bgPriorRowContext } from "@/lib/calc/transfer-bg-prior-gifts";
+import { bgR6InfoFromAsset } from "@/lib/calc/transfer-bg-prior-gifts";
+import { checkDeceasedDonorRule } from "@/lib/calc/prior-gift-deceased-rule";
+import { deceasedDonorPriorNeedsUsedDeduction } from "@/lib/calc/gift-required-inputs";
+import { burdenedGiftDonor } from "@/lib/tax-engine/burdened-gift-gift-tax";
+import { burdenedGiftPriorGifts } from "@/lib/tax-engine/burdened-gift-gift-tax";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 import {
   BG_PRESUMED_LABEL,
@@ -682,6 +688,7 @@ export function validateBurdenedGiftAsset(
 
   // (6) Phase 3 — 사전증여 행별 부분 입력 검증
   const priorGifts = asset.bgPriorGifts ?? [];
+  const rowCtx = bgPriorRowContext(asset);
   for (let i = 0; i < priorGifts.length; i++) {
     const row = priorGifts[i];
     const hasDate = !!row.giftDate;
@@ -705,6 +712,28 @@ export function validateBurdenedGiftAsset(
       if ((row.giftTaxBase ?? "").trim() === "") {
         return fieldError(`bgPriorGifts.${i}.giftTaxBase`, `${label}: 사전증여 #${i + 1} — §58 한도 산정을 위해 당시 과세표준을 입력하세요(없으면 0).`);
       }
+      // §57 — 세대생략이면 그 회차 할증세액(상증령 §46의3② 「종전에 납부한 할증과세액」). 공란만 막고 0은 통과(증여세 마법사와 같은 규칙)
+      if (rowCtx.isGenerationSkip && (row.surcharge ?? "").trim() === "") {
+        return fieldError(`bgPriorGifts.${i}.surcharge`, `${label}: 사전증여 #${i + 1} — 세대생략 증여라 그 회차의 세대생략 할증세액을 입력하세요(할증이 없었으면 0, 상증령 §46의3②).`);
+      }
+      // 증여자 사망일 — 토글을 켰으면 날짜 필수·그 회차 증여일 뒤(⑫ 행 superRefine과 같은 `checkDeceasedDonorRule`)
+      if (rowCtx.ascendant && row.donorDeceasedDate !== undefined) {
+        const deceasedError = checkDeceasedDonorRule({ giftDate: row.giftDate, donorDeceasedDate: row.donorDeceasedDate });
+        if (deceasedError) return fieldError(`bgPriorGifts.${i}.donorDeceasedDate`, `${label}: 사전증여 #${i + 1} — ${deceasedError}`);
+      }
+    }
+  }
+  // (6-a) §53 후단 — 사망으로 합산에서 빠지는 회차의 공제도 10년 한도에 들어간다(조심2011서0221). 증여세 마법사와 같은 술어·같은 엔진 행 매핑
+  {
+    const info = bgR6InfoFromAsset(asset);
+    const deceasedAmount = formTransferDate
+      ? deceasedDonorPriorNeedsUsedDeduction(burdenedGiftPriorGifts(info), formTransferDate, burdenedGiftDonor(info), asset.bgPriorUsedDeduction ?? "")
+      : 0;
+    if (deceasedAmount > 0) {
+      return fieldError(
+        "bgPriorUsedDeduction",
+        `${label}: 증여자 사망으로 합산되지 않는 10년 내 사전증여 ${deceasedAmount.toLocaleString("ko-KR")}원도 그때 받은 증여재산공제는 10년 공제 한도에 들어갑니다. 「10년 내 기사용 증여재산공제 합계」에 그 회차에서 공제받은 금액을 입력하세요(없었으면 0). (상증법 §53 후단)`,
+      );
     }
   }
   // (6-b) 부표 3 ⑨ — 그 회차 혼인·출산 공제액(§53의2): 필수 행 공란·쓰이지 않는 행 값·합계 1억 초과 차단. 표시·④와 같은 술어(`lib/calc/transfer-bg-round-marriage-birth.ts`)

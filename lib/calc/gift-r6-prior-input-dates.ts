@@ -11,8 +11,11 @@ import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 export interface R6PriorInputDates {
   /** 「그 회차 납부세액공제」 칸을 여는 합산 회차 증여일 */
   roundCreditDates: string[];
-  /** 「그 회차 증여세 과세가액」 칸을 여는 탈락 회차 증여일 */
-  taxableValueDate?: string;
+  /**
+   * 「그 회차 증여세 과세가액」 칸을 여는 증여일 — 가장 최근 회차(§47② 임계를 입력 행만으로 정할 수 없을 때 — 값이 있어도 판정에 쓰이므로
+   * 계속 연다)·역산 공제가 한도보다 작은 탈락 회차. 판정 순서대로(가장 최근 회차 먼저)
+   */
+  taxableValueDates: string[];
 }
 
 export function r6PriorInputDates(
@@ -20,10 +23,11 @@ export function r6PriorInputDates(
   donor: GiftDonorRelation | undefined,
   priorGifts: readonly PriorGift[],
 ): R6PriorInputDates {
-  if (!giftDate || giftDate.length !== 10 || !donor || priorGifts.length === 0) return { roundCreditDates: [] };
-  const taxableValueDate = droppedRoundTaxableValueCheck(giftDate, donor, priorGifts)?.droppedDate;
+  if (!giftDate || giftDate.length !== 10 || !donor || priorGifts.length === 0) return { roundCreditDates: [], taxableValueDates: [] };
+  const agg = aggregatePriorGiftsForGift([...priorGifts], giftDate, donor);
+  const droppedDate = droppedRoundTaxableValueCheck(giftDate, donor, priorGifts)?.droppedDate;
   return {
-    roundCreditDates: aggregatePriorGiftsForGift([...priorGifts], giftDate, donor).nestedChainRoundDates ?? [],
-    ...(taxableValueDate ? { taxableValueDate } : {}),
+    roundCreditDates: agg.nestedChainRoundDates ?? [],
+    taxableValueDates: [agg.roundThresholdValueDate, droppedDate].filter((d): d is string => d !== undefined),
   };
 }

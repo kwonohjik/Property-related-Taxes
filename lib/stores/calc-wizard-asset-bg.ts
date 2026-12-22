@@ -218,5 +218,17 @@ export interface BurdenedGiftFormSlice {
     roundPriorTaxCredit?: string;
     /** 그 회차 증여세 과세가액(원, string) — 탈락 회차 역산 공제가 한도보다 작을 때만 칸이 열리고 ⑧·⑫가 요구한다. 3-state 같음. */
     roundGiftTaxableValue?: string;
+    /**
+     * 당시 세대생략 할증세액(§57 — 상증령 §46의3② 「종전에 납부한 할증과세액」, 원, string). 세대생략(`bgIsGenerationSkip`)일 때만
+     * 칸이 열리고 필수(공란 차단 · "0" 통과). 세대생략이 아니면 ④가 싣지 않는다(남은 값 무시).
+     */
+    surcharge?: string;
+    /**
+     * 그 회차 증여자(이번 증여자의 배우자)의 사망일 — 이번 증여일 전 사망이면 §47② 합산 제외·§58 곱셈 안분(재산-58·서일46014-11750).
+     * undefined = 토글 끔, "" = 켬·미입력(⑧ 차단). 관계가 직계존속일 때만 칸이 열리고 ④가 싣는다.
+     */
+    donorDeceasedDate?: string;
+    /** 그 회차 증여세 부과제척기간 만료(§58① 단서 — 그 세액은 납부세액공제에서 빼고 합산은 유지). true만 싣는다. */
+    giftTaxTimeBarred?: boolean;
   }>;
 }

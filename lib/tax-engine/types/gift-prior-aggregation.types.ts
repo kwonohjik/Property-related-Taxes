@@ -63,6 +63,11 @@ export interface PriorAggregationResult {
    * 사망 합산제외 분기면 넣지 않는다(곱셈 안분이 우선). 해당 없으면 undefined.
    */
   nestedChainRoundDates?: string[];
+  /**
+   * 가장 최근 합산 회차의 §47② 1천만 임계를 입력 행만으로 정할 수 없고(그 회차 합산기간 안 앞 행 가액 합 < 1천만) 그 판정이 세액에
+   * 닿는 경우(탈락 후보 ⑦ > 0 · 사망 안분 후보) 그 회차 증여일 — 「그 회차 증여세 과세가액」 칸 노출·⑧·⑫ 요구. 값이 있으면 그 값으로 판정한다.
+   */
+  roundThresholdValueDate?: string;
   /** 위 경우 「그 회차 납부세액공제」가 다 맞게 들어왔으면 회차별 내역 — marginalPriorComputedTax = Σ(⑦ − 납부세액공제) */
   nestedChainRoundNetTaxes?: { giftDate: string; computedTax: number; priorTaxCredit: number }[];
   /**

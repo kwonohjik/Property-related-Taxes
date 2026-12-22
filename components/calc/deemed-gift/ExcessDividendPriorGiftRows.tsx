@@ -9,6 +9,7 @@ import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { isExcessDividendAnnualPrior } from "@/lib/tax-engine/gift-deemed/excess-dividend-annual";
 import type { EdPriorGiftRow } from "./deemed-form-rows";
 import type { R6PriorInputDates } from "@/lib/calc/gift-r6-prior-input-dates";
+import { GIFT } from "@/lib/tax-engine/legal-codes";
 
 type Props = {
   rows: EdPriorGiftRow[];
@@ -19,12 +20,24 @@ type Props = {
   dividendDate: string;
   /** §58 R-6 — 「그 회차 납부세액공제」·「그 회차 증여세 과세가액」 칸을 여는 증여일(⑧·⑫와 같은 판정) */
   r6Dates: R6PriorInputDates;
+  /** 관계가 직계존속 — 배우자 회차의 「증여자 사망일」 칸(④·⑧과 같은 판정 `excessDividendPriorAscendant`) */
+  ascendant: boolean;
+  /** 「그 회차 혼인·출산 공제액」 칸이 열리는 행(④·⑧과 같은 판정 `excessDividendRoundMarriageBirthRequired`) */
+  marriageBirthRequired: (row: EdPriorGiftRow) => boolean;
 };
 
 const BUTTON =
   "rounded-md border border-violet-300 dark:border-violet-800 bg-violet-50 dark:bg-violet-950/30 px-3 py-1 text-xs font-medium text-violet-800 dark:text-violet-200 hover:bg-violet-100/60";
 
-export function ExcessDividendPriorGiftRows({ rows, onChange, needsSurcharge, dividendDate, r6Dates }: Props) {
+export function ExcessDividendPriorGiftRows({
+  rows,
+  onChange,
+  needsSurcharge,
+  dividendDate,
+  r6Dates,
+  ascendant,
+  marriageBirthRequired,
+}: Props) {
   const update = (i: number, patch: Partial<EdPriorGiftRow>) =>
     onChange(rows.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
   const add = () =>
@@ -47,7 +60,7 @@ export function ExcessDividendPriorGiftRows({ rows, onChange, needsSurcharge, di
         </button>
       </div>
       <p className="text-xs text-muted-foreground">
-        증여자가 직계존속이면 그 배우자에게서 받은 증여도 넣습니다. 이전에 과세된 초과배당은 초과배당금액 전액을
+        증여자가 직계존속이면 그 배우자에게서 받은 증여도 넣습니다(배우자가 이번 배당 전에 사망했으면 사망일을 표시). 이전에 과세된 초과배당은 초과배당금액 전액을
         증여재산가액으로 넣고, 증여세액이 소득세 상당액보다 적어 과세되지 않은 초과배당은 넣지 않습니다. 10년이 지났어도 그 뒤
         회차가 합산한 증여(그 회차 과세표준에 들어 있는 증여)는 넣습니다 — 납부세액공제 계산에 씁니다.
       </p>
@@ -111,7 +124,7 @@ export function ExcessDividendPriorGiftRows({ rows, onChange, needsSurcharge, di
               data-testid={`ed-prior-round-tax-credit-${i}`}
             />
           )}
-          {r6Dates.taxableValueDate === row.giftDate && (
+          {r6Dates.taxableValueDates.includes(row.giftDate) && (
             <CurrencyInput
               label="그 회차 증여세 과세가액"
               value={row.roundGiftTaxableValue ?? ""}
@@ -120,6 +133,42 @@ export function ExcessDividendPriorGiftRows({ rows, onChange, needsSurcharge, di
               data-testid={`ed-prior-round-taxable-value-${i}`}
             />
           )}
+          {marriageBirthRequired(row) && (
+            <CurrencyInput
+              label="그 회차 혼인·출산 공제액 (§53의2 · 부표 3 ⑨)"
+              value={row.roundMarriageBirthDeduction ?? ""}
+              onChange={(v) => update(i, { roundMarriageBirthDeduction: v })}
+              hint="그 회차 신고서에서 실제 공제받은 혼인·출산 공제액(혼인과 출산을 합친 값). 없으면 0"
+              data-testid={`ed-prior-round-marriage-birth-${i}`}
+            />
+          )}
+          {ascendant && (
+            <ToggleCard
+              tone="rose"
+              checked={row.donorDeceasedDate !== undefined}
+              onCheckedChange={(v) => update(i, { donorDeceasedDate: v ? "" : undefined })}
+              title="이 회차 증여자가 이번 배당 전 사망"
+              description="이번 증여자의 배우자가 한 증여이고 그 배우자가 배당 지급일 전에 사망했으면 켜세요. 합산에서 빠지고 납부세액공제는 생존자 몫으로 나눕니다"
+              data-testid={`ed-prior-deceased-toggle-${i}`}
+            >
+              <div className="flex items-center gap-2">
+                <label className="whitespace-nowrap text-xs text-muted-foreground">증여자 사망일</label>
+                <DateInput
+                  value={row.donorDeceasedDate ?? ""}
+                  onChange={(v) => update(i, { donorDeceasedDate: v })}
+                  data-testid={`ed-prior-deceased-date-${i}`}
+                />
+              </div>
+            </ToggleCard>
+          )}
+          <ToggleCard
+            tone="amber"
+            checked={row.giftTaxTimeBarred === true}
+            onCheckedChange={(v) => update(i, { giftTaxTimeBarred: v ? true : undefined })}
+            title="증여세 부과제척기간 만료 (납부세액공제 제외)"
+            description={`이 회차 증여세가 부과되지 않은 채 부과제척기간(국기법 §26의2④ — 10년, 무신고·부정행위·거짓·누락신고 15년)이 지났으면 켜세요. ${GIFT.PRIOR_TAX_CREDIT_PROVISO}에 따라 이 회차 세액은 납부세액공제에서 빼고 합산은 그대로 합니다. 이미 신고·결정된 회차는 해당하지 않습니다`}
+            data-testid={`ed-prior-time-barred-toggle-${i}`}
+          />
           {isExcessDividendAnnualPrior(dividendDate, row.giftDate) && (
             <ToggleCard
               tone="violet"

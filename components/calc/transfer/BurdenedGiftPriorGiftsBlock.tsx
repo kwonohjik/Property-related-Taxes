@@ -5,7 +5,7 @@
  *
  * 책임:
  *   - 상증법 §47② 합산 + §58 기납부세액공제 입력
- *   - 동일 증여자 → 동일 수증자 한정 (사용자 책임 — UI는 단순 리스트)
+ *   - 동일 증여자(직계존속이면 그 배우자 포함 — §47② 괄호) → 동일 수증자. 배우자 회차는 사망일·만료·할증세액 칸으로 엔진과 같은 규칙
  *   - 행 추가·삭제·필드 수정 (useEffect → store 미러링 금지, onChange 직결)
  *
  * 800줄 정책: BurdenedGiftBlock.tsx에서 분리하여 단일 책임 컴포넌트로 유지.
@@ -19,6 +19,9 @@ import { bgRoundMarriageBirthRequired } from "@/lib/calc/transfer-bg-round-marri
 import { parseAmount } from "@/lib/calc/number-parse";
 import { bgR6PriorInputDates } from "@/lib/calc/transfer-bg-r6-gate";
 import { bgR6InfoFromAsset } from "@/lib/calc/transfer-bg-prior-gifts";
+import { bgPriorRowContext } from "@/lib/calc/transfer-bg-prior-gifts";
+import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
+import { GIFT } from "@/lib/tax-engine/legal-codes";
 
 interface Props {
   asset: AssetForm;
@@ -31,6 +34,8 @@ export function BurdenedGiftPriorGiftsBlock({ asset, onChange, transferDate }: P
   const rows = asset.bgPriorGifts ?? [];
   // §58 R-6 — 「그 회차 납부세액공제」·「그 회차 증여세 과세가액」 칸을 여는 증여일(⑧·⑫와 같은 판정 — 증여세 마법사와 같다)
   const r6Dates = bgR6PriorInputDates(transferDate, bgR6InfoFromAsset(asset));
+  // 행 칸 조건 — ④·⑧과 같은 판정(세대생략 → 할증세액 · 직계존속 → 배우자 사망일)
+  const rowCtx = bgPriorRowContext(asset);
 
   function addRow() {
     onChange({
@@ -78,6 +83,8 @@ export function BurdenedGiftPriorGiftsBlock({ asset, onChange, transferDate }: P
       </div>
       <p className="text-caption text-violet-700 dark:text-violet-300">
         동일 증여자가 동일 수증자에게 10년 이내 한 증여재산을 합산하여 누진세율 적용(§47②).
+        증여자가 직계존속이면 <strong>그 배우자(부·모, 조부·조모)에게서 받은 증여도 넣으세요</strong> — 같은 사람으로 합산합니다.
+        배우자가 이번 증여 전에 사망했으면 그 회차도 넣고 사망일을 표시하세요.
         §58 기납부세액공제(이중과세 방지) 적용을 위해 <strong>당시 산출세액·과세표준</strong> 입력 필수 —
         {/* 🔴 종전 「미입력 시 합산 누진만 적용되고 공제가 누락됩니다」는 사실과 **반대**였다(R16).
               ⑧ `transfer-tax-validate-bg.ts:306-313`이 유효한 사전증여 행에 대해 두 값을
@@ -183,7 +190,7 @@ export function BurdenedGiftPriorGiftsBlock({ asset, onChange, transferDate }: P
                   </p>
                 </div>
               )}
-              {r6Dates.taxableValueDate === row.giftDate && (
+              {r6Dates.taxableValueDates.includes(row.giftDate) && (
                 <div className="rounded-md border border-violet-200 bg-violet-50/60 p-1.5 dark:bg-violet-950/40">
                   <p className="text-micro text-violet-700 mb-0.5 dark:text-violet-300">그 회차 증여세 과세가액 *</p>
                   <CurrencyInput
@@ -199,6 +206,52 @@ export function BurdenedGiftPriorGiftsBlock({ asset, onChange, transferDate }: P
                   </p>
                 </div>
               )}
+              {/* §57 — 세대생략이면 그 회차 할증세액(상증령 §46의3② 「종전에 납부한 할증과세액」 — 이번 할증에서 뺀다) */}
+              {rowCtx.isGenerationSkip && (
+                <div className="rounded-md border border-violet-200 bg-violet-50/60 p-1.5 dark:bg-violet-950/40">
+                  <p className="text-micro text-violet-700 mb-0.5 dark:text-violet-300">당시 세대생략 할증세액 (§57) *</p>
+                  <CurrencyInput
+                    label=""
+                    hideUnit
+                    value={row.surcharge ?? ""}
+                    data-field={`bgPriorGifts.${idx}.surcharge`}
+                    data-testid={`bg-prior-surcharge-${idx}`}
+                    onChange={(v) => updateRow(idx, { surcharge: v })}
+                  />
+                  <p className="mt-0.5 text-caption text-violet-700 dark:text-violet-300">
+                    그 회차 신고서의 세대생략 할증세액입니다. 할증이 없었으면 0을 입력하세요.
+                  </p>
+                </div>
+              )}
+              {/* 직계존속의 배우자 회차 — 이번 증여 전 사망이면 §47② 합산 제외·§58 곱셈 안분(재산-58·서일46014-11750). 증여세 마법사와 같은 엔진 경로 */}
+              {rowCtx.ascendant && (
+                <ToggleCard
+                  tone="rose"
+                  title="이 회차 증여자가 이번 증여 전 사망"
+                  description="이번 증여자의 배우자가 한 증여이고, 그 배우자가 이번 증여일 전에 사망했으면 켜세요. 합산에서 빠지고 납부세액공제는 생존자 몫으로 나눕니다."
+                  checked={row.donorDeceasedDate !== undefined}
+                  onCheckedChange={(v) => updateRow(idx, { donorDeceasedDate: v ? "" : undefined })}
+                  data-testid={`bg-prior-deceased-toggle-${idx}`}
+                >
+                  <div className="space-y-1">
+                    <p className="text-micro text-rose-700 dark:text-rose-300">증여자 사망일 *</p>
+                    <DateInput
+                      value={row.donorDeceasedDate ?? ""}
+                      data-field={`bgPriorGifts.${idx}.donorDeceasedDate`}
+                      onChange={(v) => updateRow(idx, { donorDeceasedDate: v })}
+                    />
+                  </div>
+                </ToggleCard>
+              )}
+              {/* §58① 단서 — 부과제척기간 만료 회차(그 세액은 공제에서 빼고 합산은 유지). 증여세 마법사와 같은 칸·같은 문구 */}
+              <ToggleCard
+                tone="amber"
+                title="증여세 부과제척기간 만료 (납부세액공제 제외)"
+                description={`이 회차 증여세가 부과되지 않은 채 부과제척기간(국기법 §26의2④ — 10년, 무신고·부정행위·거짓·누락신고 15년)이 지났으면 켜세요. ${GIFT.PRIOR_TAX_CREDIT_PROVISO}에 따라 이 회차 세액은 납부세액공제에서 빼고 합산은 그대로 합니다. 이미 신고·결정된 회차는 해당하지 않습니다.`}
+                checked={row.giftTaxTimeBarred === true}
+                onCheckedChange={(v) => updateRow(idx, { giftTaxTimeBarred: v ? true : undefined })}
+                data-testid={`bg-prior-time-barred-toggle-${idx}`}
+              />
               {/* 부표 3 ⑨ — 그 회차 혼인·출산 공제액(§53의2). 이번 증여에 합산되는 2024.1.1. 이후 회차에서만 필수, 값이 남은 행은 지울 수 있게 보인다 */}
               {(() => {
                 const required = bgRoundMarriageBirthRequired(row, transferDate, asset.bgDonorRelation);

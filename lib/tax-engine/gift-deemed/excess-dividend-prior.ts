@@ -45,6 +45,9 @@ export function toExcessDividendPriorGifts(context: ExcessDividendGiftTaxContext
     additionalGenerationSkipSurcharge: p.additionalGenerationSkipSurcharge,
     roundPriorTaxCredit: p.roundPriorTaxCredit, // 겹쳐 쌓이지 않는 합산 ⑭(재산세과-602)
     roundGiftTaxableValue: p.roundGiftTaxableValue, // ⑧·⑫ 빠진 더 이른 증여 확인(세액 불변)
+    roundMarriageBirthDeduction: p.roundMarriageBirthDeduction, // 부표 3 ⑨ — 앞 회차 혼인·출산 공제 재차감
+    donorDeceasedDate: p.donorDeceasedDate, // 직계존속의 배우자 회차 — 이번 전 사망이면 §47② 합산 제외·§58 곱셈 안분
+    giftTaxTimeBarred: p.giftTaxTimeBarred, // §58① 단서 — 그 세액은 공제 제외·합산 유지
     donor,
     sameDonorAsCurrent: true,
   }));

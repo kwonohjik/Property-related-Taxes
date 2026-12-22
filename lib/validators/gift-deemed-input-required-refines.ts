@@ -21,6 +21,9 @@ import { resolveExcessDividendIncomeTaxMode } from "@/lib/tax-engine/gift-deemed
 import { excessDividendDonor } from "@/lib/tax-engine/gift-deemed/excess-dividend-prior";
 import { toExcessDividendPriorGifts } from "@/lib/tax-engine/gift-deemed/excess-dividend-prior";
 import { giftDropoutPriorDeductionIssue } from "@/lib/calc/gift-required-inputs";
+import { giftPriorTimeBarredIssue } from "@/lib/calc/gift-required-inputs";
+import { excessDividendRoundMarriageBirthIssue } from "@/lib/calc/gift-deemed-excess-dividend-prior";
+import { checkDeceasedDonorRule } from "@/lib/calc/prior-gift-deceased-rule";
 import { capitalBranchNeedsRelatedParty } from "@/lib/tax-engine/gift-deemed/capital-helpers";
 import { judgeMergerRecipientMajor } from "@/lib/tax-engine/gift-deemed/merger-valuation";
 import { mergerMajorFaceValueMessage } from "./gift-deemed-required-gates";
@@ -312,15 +315,19 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
         if (p.excessDividendCreditedIncomeTax !== undefined) {
           need(p.excessDividendCreditedIncomeTax <= p.giftAmount, at("excessDividendCreditedIncomeTax"), "공제한 소득세 상당액은 초과배당금액보다 클 수 없습니다");
         }
+        const deceasedError = checkDeceasedDonorRule({ giftDate: p.giftDate, donorDeceasedDate: p.donorDeceasedDate });
+        need(deceasedError === null, at("donorDeceasedDate"), deceasedError ?? "");
       });
       // §58 R-6 — ⑧ `validateExcessDividendPriorGifts`와 같은 함수(엔진과 같은 행 매핑 `toExcessDividendPriorGifts`)
       if (data.giftTaxContext?.priorGifts?.length) {
-        const r6 = giftDropoutPriorDeductionIssue(
-          data.dividendDate.toISOString().slice(0, 10),
-          excessDividendDonor(data.giftTaxContext),
-          // "none"(비친족)도 엔진 매핑이 받는다(excessDividendDonor → "other") — 타입만 좁힌다
-          toExcessDividendPriorGifts(data.giftTaxContext as Parameters<typeof toExcessDividendPriorGifts>[0]),
-        );
+        const r6Date = data.dividendDate.toISOString().slice(0, 10);
+        const r6Donor = excessDividendDonor(data.giftTaxContext);
+        // "none"(비친족)도 엔진 매핑이 받는다(excessDividendDonor → "other") — 타입만 좁힌다
+        const r6Rows = toExcessDividendPriorGifts(data.giftTaxContext as Parameters<typeof toExcessDividendPriorGifts>[0]);
+        const r6 = giftDropoutPriorDeductionIssue(r6Date, r6Donor, r6Rows) ?? giftPriorTimeBarredIssue(r6Date, r6Donor, r6Rows);
+        // 부표 3 ⑨ — ⑧ `validateExcessDividendPriorGifts`와 같은 술어(필수 공란·쓰이지 않는 값·통산 1억)
+        const mb = excessDividendRoundMarriageBirthIssue(r6Rows, r6Donor, r6Date);
+        if (mb) need(false, ["giftTaxContext", "priorGifts", mb.index, "roundMarriageBirthDeduction"], mb.message);
         need(r6 === undefined, ["giftTaxContext", "priorGifts"], r6 ?? "");
       }
       break;

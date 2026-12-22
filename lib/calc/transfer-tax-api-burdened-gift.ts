@@ -21,6 +21,7 @@ import { burdenedGiftPreDeemedBasis } from "@/lib/tax-engine/burdened-gift-valua
 import type { BurdenedGiftInfo } from "@/lib/tax-engine/types/transfer-burdened-gift.types";
 import { parseAmount } from "@/lib/calc/number-parse";
 import { toBgPriorGiftsInput } from "./transfer-bg-prior-gifts";
+import { bgPriorRowContext } from "./transfer-bg-prior-gifts";
 import {
   deriveMemberRightsValue,
   deriveRightValuationTotal,
@@ -336,7 +337,7 @@ export function buildBurdenedGiftInfo(
     // §53 후단 기사용 공제 — 공란·0은 보내지 않는다(엔진 미입력 = 0과 같다)
     priorUsedDeduction: parseAmount(primary.bgPriorUsedDeduction ?? "") || undefined,
     // Phase 3 후속: 10년 이내 사전증여 (giftDate·giftAmount 필수, giftTaxPaid 0 허용) — ⑧·⑤와 같은 변환(`transfer-bg-prior-gifts.ts`)
-    priorGiftsWithin10Years: toBgPriorGiftsInput(primary.bgPriorGifts),
+    priorGiftsWithin10Years: toBgPriorGiftsInput(primary.bgPriorGifts, bgPriorRowContext(primary)),
   };
 
   /**

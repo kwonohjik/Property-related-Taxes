@@ -51,6 +51,7 @@ export function burdenedGiftPriorGifts(
     roundGiftTaxableValue: p.roundGiftTaxableValue, // 그 회차 증여세 과세가액 — ⑧·⑫ 빠진 더 이른 증여 확인(세액 불변)
     farmlandReductionApplied: p.farmlandReductionApplied, // §71 감면 농지 회차 — 합산 가액 ㉯(§71⑥)·R-6 농지 판정
     farmlandTaxablePortion: p.farmlandTaxablePortion,
+    additionalGenerationSkipSurcharge: p.additionalGenerationSkipSurcharge, // §57 — 종전 납부 할증과세액(상증령 §46의3②)
   }));
 }
 

@@ -41,15 +41,20 @@ export function bgR6PriorGiftFieldIssue(
   if (!message) return undefined;
   const rows = asset.bgPriorGifts ?? [];
   const dates = bgR6PriorInputDates(transferDate, info);
+  // 게이트 순서와 같게 — 값이 빈 「그 회차 증여세 과세가액」 칸(가장 최근 회차 임계 요구가 첫 문구) › 「그 회차 납부세액공제」 › 과세가액 첫 칸
+  const blankValueIdx = rows.findIndex(
+    (r) => dates.taxableValueDates.includes(r.giftDate) && (r.roundGiftTaxableValue ?? "").trim() === "",
+  );
+  if (blankValueIdx >= 0) return { field: `bgPriorGifts.${blankValueIdx}.roundGiftTaxableValue`, message };
   const creditIdx = rows.findIndex((r) => dates.roundCreditDates.includes(r.giftDate));
   if (creditIdx >= 0) return { field: `bgPriorGifts.${creditIdx}.roundPriorTaxCredit`, message };
-  const valueIdx = dates.taxableValueDate ? rows.findIndex((r) => r.giftDate === dates.taxableValueDate) : -1;
+  const valueIdx = dates.taxableValueDates[0] ? rows.findIndex((r) => r.giftDate === dates.taxableValueDates[0]) : -1;
   if (valueIdx >= 0) return { field: `bgPriorGifts.${valueIdx}.roundGiftTaxableValue`, message };
   return { field: "bgPriorGifts.0.giftTaxBase", message };
 }
 
 /** 화면 칸 노출 — 증여세 마법사와 같은 판정(`r6PriorInputDates`) */
 export function bgR6PriorInputDates(transferDate: string | undefined, info: BgR6Info | null | undefined): R6PriorInputDates {
-  if (!info) return { roundCreditDates: [] };
+  if (!info) return { roundCreditDates: [], taxableValueDates: [] };
   return r6PriorInputDates(transferDate, burdenedGiftDonor(info), burdenedGiftPriorGifts(info));
 }
