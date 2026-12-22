@@ -113,4 +113,9 @@ PHD 분기는 `phdFlagEffective(asset) || carryoverPhdMode(asset)`로 넓히고,
 - 뮤테이션 4종(일반 leaf · PHD leaf · ⑤ 숨김 · ⑧ 앵커) 각각 되돌리면 5·2·3·1건 실패.
 - `__tests__/calc` · `__tests__/tax-engine/transfer-tax` · `__tests__/api` 31,925건 통과 · tsc·eslint 0건.
 - 브라우저(Playwright · 3100, 교재 상암동): 수정 전 ② 칸 1개 · 양도 행 0 · 9호 경고 있음 → 수정 후 ② 칸 0개 · 양도 행 636,000,000 · 경고 없음 · 총세액 45,262,901 불변.
-- 남은 관찰(별건 · 미측정): 이월과세 PHD·APD ⑧(`transfer-tax-validate-carryover-asset.ts:77·88`)은 양도시 가격을 `phdTransferHousingPrice || standardPriceAtTransfer`로 받는데 ④ `preHousingDisclosure`는 `phdTransferHousingPrice`만 싣는다. ② 칸이 숨겨져 그 후퇴 경로로 들어올 입력은 옛 이력뿐이다.
+- 후속(별건 측정 → 수정, 2026-12-22 사용자 지시): 이월과세 PHD·APD ⑧(`transfer-tax-validate-carryover-asset.ts`)은 양도시 가격을 `phdTransferHousingPrice || standardPriceAtTransfer`로 받았는데
+  ④ `preHousingDisclosure`는 `phdTransferHousingPrice`만 싣는다(`transfer-tax-api-body-blocks.ts:440`).
+  - 실측: ② 칸에만 값(조정·비조정 모두) → ⑧ 통과 · 본문 `transferHousingPrice = 0` · ⑫ 400 「양도시 주택공시가격」(세액 오산은 없음 — 막다른 길).
+  - 경로: 옛 이력 · 취득 원인을 바꾸기 전 ② 칸에 남은 값 + 카드 칸 비움(#4588 이후에도 성립).
+  - 수정: ⑧의 ② 칸 후퇴 2곳 삭제 — 일반 PHD ⑧(`transfer-tax-validate-phd-general.ts:63`)과 같은 규칙. anchor CS-6(4건 · 후퇴 복원 뮤테이션 시 2건 실패).
+  - 브라우저: 수정 전 POST 전송 + 「입력값이 올바르지 않습니다」 → 수정 후 POST 없음 + 「양도시 개별주택가격을 입력하세요」 칸 오류.

@@ -141,7 +141,7 @@ describe("CS-2 일반 환산 9천만 · 유예 뒤 양도 — 9호 배제", () =
     );
 
   it("정비구역 질문에 답하면 ⑧ 통과", () => {
-    expect(collectStepIssues(1, low()).map((i) => i.message)).toEqual([]);
+    expect([0, 1].flatMap((st) => collectStepIssues(st, low())).map((i) => i.message)).toEqual([]);
   });
 
   it("미답이면 ⑧이 정비구역 질문을 요구한다 — 9호 사실 범위가 이월과세 값으로 열린다", () => {
@@ -216,4 +216,45 @@ describe("CS-5 회귀 0", () => {
   it("Q-1 a — ② 칸에 옛 값이 남아 있어도 이월과세 칸이 이긴다", () => {
     expect(sellingHouseStdPriceAtTransfer(asset({ standardPriceAtTransfer: "90000000" }))).toBe(636_000_000);
   });
+});
+
+/**
+ * CS-6 이월과세 PHD·APD ⑧ = ④ — 양도시 가격은 그 카드의 칸(`phdTransferHousingPrice`)만 받는다.
+ * 종전 ⑧은 ② 칸(`standardPriceAtTransfer`)으로 대신 통과시켰는데 ④는 카드 칸만 실어 0 → ⑫ 400(「양도시 주택공시가격」)이었다(계획서 §6).
+ */
+describe("CS-6 이월과세 PHD·APD — 카드 칸이 비면 ⑧이 그 칸에서 막는다", () => {
+  const phdAsset = (mode: "phd" | "apd", phdT: string, std: string) =>
+    asset(
+      {
+        acquisitionArea: "37.71",
+        standardPriceAtTransfer: std,
+        phdFirstDisclosureDate: mode === "apd" ? "2006-04-28" : "2005-04-30",
+        phdFirstDisclosureHousingPrice: "300000000",
+        phdTransferHousingPrice: phdT,
+        phdLandPricePerSqmAtAcq: "2000000",
+        phdBuildingStdPriceAtAcq: "100000000",
+        phdLandPricePerSqmAtFirst: "2500000",
+        phdBuildingStdPriceAtFirst: "110000000",
+        phdLandPricePerSqmAtTransfer: "8598000",
+        phdBuildingStdPriceAtTransfer: "120000000",
+        phdHousingType: mode === "apd" ? "apartment" : "individual",
+      },
+      { donorAcquisitionDate: "2003-05-21", estimationMode: mode, donorStandardPriceAtAcquisition: "", donorStandardPriceAtTransfer: "" },
+    );
+
+  for (const mode of ["phd", "apd"] as const) {
+    it(`${mode}: ② 칸에만 값 → ⑧이 phdTransferHousingPrice에서 막는다`, () => {
+      // 자산 칸 검증은 0단계(기본·양도·취득)다
+      const issues = collectStepIssues(0, form(phdAsset(mode, "", "636000000")));
+      expect(issues.some((i) => i.field === "phdTransferHousingPrice")).toBe(true);
+    });
+
+    it(`${mode}: 카드 칸에 값 → ⑧ 통과 · 본문에 실리고 200`, async () => {
+      const f = form(phdAsset(mode, "636000000", ""));
+      expect([0, 1].flatMap((st) => collectStepIssues(st, f)).map((i) => i.message)).toEqual([]);
+      const body = await captureBody(f);
+      expect((body.preHousingDisclosure as { transferHousingPrice: number }).transferHousingPrice).toBe(636_000_000);
+      expect((await calc(f)).totalTax).toBeGreaterThan(0);
+    });
+  }
 });
