@@ -35,19 +35,34 @@ const rhe = {
     },
   ],
 } as unknown as NonNullable<TransferTaxInput["rentalHousingException"]>;
-const right = (acq: string) => ({
+const rheB = {
+  ...rhe,
+  scenario: "B",
+  priorResidenceTransferDate: new Date("2016-08-25"),
+  standardPriceAtAcquisition: 300_000_000, standardPriceAtPriorTransfer: 450_000_000, standardPriceAtTransfer: 800_000_000,
+  postRegistrationResidenceMonths: 30,
+} as unknown as NonNullable<TransferTaxInput["rentalHousingException"]>;
+/** ⑳ 호별 요건 불충족 — 임대개시일 기준시가 9억 */
+const rheUnmet = {
+  ...rhe,
+  rentalUnits: [{ ...(rhe.rentalUnits[0] as object), standardPriceAtRentalStart: 900_000_000 }],
+} as unknown as NonNullable<TransferTaxInput["rentalHousingException"]>;
+type Origin = "successor" | "original_house";
+const right = (acq: string, origin: Origin = "successor", approval = "2012-06-01") => ({
   id: "r", type: "redevelopment_right" as const, acquisitionDate: new Date(acq), region: "capital" as const,
-  memberOrigin: "successor" as const, managementDisposalApprovalDate: new Date("2012-06-01"),
+  memberOrigin: origin, managementDisposalApprovalDate: new Date(approval),
 });
 /** 거주주택 2014-06-01 취득 · 거주 60개월 · 2024-06-01 양도 · 취득가 6억 */
-const engine = (o: { price?: number; right?: string; rental?: boolean; roster?: boolean }) =>
+const engine = (o: {
+  price?: number; right?: string; origin?: Origin; approval?: string; rental?: boolean | "B" | "unmet"; roster?: boolean; count?: number;
+}) =>
   calculateTransferTax(
     baseTransferInput({
       propertyType: "housing", transferPrice: o.price ?? 1_000_000_000, acquisitionPrice: 600_000_000,
       acquisitionDate: new Date("2014-06-01"), transferDate: new Date("2024-06-01"), residencePeriodMonths: 60,
-      isOneHousehold: true, householdHousingCount: o.roster ? 2 : 1, expenses: 0,
-      ...(o.right ? { presaleRights: [right(o.right)] } : {}),
-      ...(o.rental ? { rentalHousingException: rhe } : {}),
+      isOneHousehold: true, householdHousingCount: o.count ?? (o.roster ? 2 : 1), expenses: 0,
+      ...(o.right ? { presaleRights: [right(o.right, o.origin, o.approval)] } : {}),
+      ...(o.rental ? { rentalHousingException: o.rental === "B" ? rheB : o.rental === "unmet" ? rheUnmet : rhe } : {}),
       ...(o.roster
         ? {
             houses: [
@@ -94,16 +109,44 @@ describe("N-01 엔진 — ⑳ 충족이어도 §89② 배제면 특례를 적용
     expect(r.rentalHousingExceptionDetail?.applied).toBe(true);
     expect(engine({ rental: true, roster: true }).rentalHousingExceptionDetail?.applied).toBe(true);
   });
-  it("명부 「장기임대」 행 + 2019 입주권 → 과세(종전 0원) — 장특 표는 사용자 결정 대기라 결론만 고정", () => {
+  it("명부 「장기임대」 행 + 2019 입주권 → 과세(종전 0원) + 그 행을 뺀 판정의 §89② 고지 — 장특 표는 사용자 결정 대기라 결론만 고정", () => {
     const r = engine({ rental: true, roster: true, right: "2019-01-02" });
     expect(r.isExempt).toBe(false);
     expect(r.totalTax).toBeGreaterThan(0);
     expect(gateReasons(r).some((x) => x.includes(GATE))).toBe(true);
+    expect((r.warnings ?? []).some((w) => w.includes("년이 지나 주택을 양도했고") && w.includes("§89② 배제를 적용했습니다"))).toBe(true);
+  });
+  it("명부 없이 주택 수 2(임대주택을 센 입력) + 3년 이내 입주권 → 임대 호수를 뺀 입력으로 판정해 ⑳ 적용 비과세 · 3년 초과는 과세", () => {
+    const within = engine({ rental: true, count: 2, right: "2022-01-02" });
+    expect(within.rentalHousingExceptionDetail?.applied).toBe(true);
+    expect(within.totalTax).toBe(0);
+    const over = engine({ rental: true, count: 2, right: "2019-01-02" });
+    expect(over.isExempt).toBe(false);
+    expect(gateReasons(over).some((x) => x.includes(GATE))).toBe(true);
+  });
+  it("⑳ 호별 요건 불충족 × 권리 — 게이트가 실제 불성립 사유를 덮지 않는다", () => {
+    const r = engine({ rental: "unmet", right: "2022-01-02" });
+    expect(r.isExempt).toBe(false);
+    expect(r.rentalHousingExceptionDetail?.eligibility.failReasons.length).toBeGreaterThan(0);
+    expect(gateReasons(r).some((x) => x.includes(GATE))).toBe(false);
+  });
+  it("시나리오 B + 2019 입주권 → 게이트(⑳ 없음 대조군 43,901,000) · B + 3년 이내 입주권 → 권리 없는 B와 같은 세액", () => {
+    expect(engine({ rental: "B", right: "2019-01-02" }).totalTax).toBe(43_901_000);
+    const noRight = engine({ rental: "B" });
+    expect(noRight.rentalHousingExceptionDetail?.applied).toBe(true);
+    expect(engine({ rental: "B", right: "2022-01-02" }).totalTax).toBe(noRight.totalTax);
+  });
+  it("원조합원 입주권이 막으면 「⑳ 임대주택이 전환된 입주권이면 적용」 확인 필요 · 승계취득 입주권이면 내지 않는다", () => {
+    const converted = engine({ rental: true, right: "2016-01-01", origin: "original_house", approval: "2023-06-01" });
+    expect(converted.isExempt).toBe(false);
+    expect((converted.warnings ?? []).some((w) => w.includes("서면-2015-법령해석재산-1821") && w.includes("확인 필요"))).toBe(true);
+    const successor = engine({ rental: true, right: "2019-01-02" });
+    expect((successor.warnings ?? []).some((w) => w.includes("서면-2015-법령해석재산-1821"))).toBe(false);
   });
 });
 
 /** 판정 메뉴 폼 → ⑧ → ④ → route · 넘긴 계산기 — `menu-roster-rental-155-20-met.anchor.test.tsx`의 ⑳ 입력 모양 */
-const mk = (rightAcq: string): RulingCase =>
+const mk = (rightAcq: string, origin: Origin = "successor"): RulingCase =>
   ({
     id: "n01", docNo: "", docDate: "", basis: "era", today: "2024-06-02", summary: "",
     form: {
@@ -112,7 +155,7 @@ const mk = (rightAcq: string): RulingCase =>
       contractTotalPrice: "1000000000",
       houses: [],
       presaleRights: [
-        { id: "p1", type: "redevelopment_right", acquisitionDate: rightAcq, region: "capital", memberOrigin: "successor", managementDisposalApprovalDate: "2012-06-01" },
+        { id: "p1", type: "redevelopment_right", acquisitionDate: rightAcq, region: "capital", memberOrigin: origin, managementDisposalApprovalDate: origin === "original_house" ? "2023-06-01" : "2012-06-01" },
       ],
       asset: {
         assetKind: "housing",
@@ -148,7 +191,10 @@ async function both(c: RulingCase) {
   });
   expect(r!.status).toBe(200);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return { menuExempt: v.isExempt, passed: (v.data as any).rentalHousingException?.passed as boolean, calc: r! };
+  const undetermined = ((v.j as any).undetermined ?? []) as { id: string; reason: string }[];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const passed = (v.data as any).rentalHousingException?.passed as boolean;
+  return { menuExempt: v.isExempt, passed, undetermined, calc: r! };
 }
 
 describe("N-01 판정 메뉴 ↔ 넘긴 계산기 — 같은 결론", () => {
@@ -158,6 +204,15 @@ describe("N-01 판정 메뉴 ↔ 넘긴 계산기 — 같은 결론", () => {
     expect(o.menuExempt).toBe(false);
     expect(o.calc.isExempt).toBe(false);
     expect(o.calc.totalTax).toBeGreaterThan(0);
+  });
+  it("원조합원 입주권(⑳ 임대주택 전환일 수 있음) → 둘 다 과세 + 같은 확인 필요 문장(판정 메뉴 판정 보류 · 계산기 경고)", async () => {
+    const o = await both(mk("2016-01-01", "original_house"));
+    expect(o.passed).toBe(true);
+    expect(o.menuExempt).toBe(false);
+    const note = o.undetermined.find((u) => u.id === "155-20-converted-rental-right-unconfirmed")?.reason;
+    expect(note).toContain("서면-2015-법령해석재산-1821");
+    expect(o.calc.isExempt).toBe(false);
+    expect(o.calc.warnings ?? []).toContain(note);
   });
   it("양성 짝 — ⑳ 충족 + 3년 이내(2022) 입주권 → 둘 다 비과세", async () => {
     const o = await both(mk("2022-01-02"));

@@ -5,6 +5,10 @@
  * 함수로 뺐다 — 재판정을 손으로 줄여 쓰면(예: `judgeOneHouseExemptionFromInput`만 부르기) §155⑳·§89①4호·
  * 비거주자 단계를 건너뛴 결론이 나온다(`feedback_early_return_branch_skips_pipeline_stages`).
  */
+import {
+  CONVERTED_RENTAL_RIGHT_UNCONFIRMED_ID,
+  convertedRentalRightConfirmNote,
+} from "@/lib/tax-engine/transfer-tax/rental-housing-exception/article-89-2-gate";
 import { withoutRosterRows } from "@/lib/tax-engine/one-house/without-roster-rows";
 import { rosterRentalRows } from "@/lib/tax-engine/one-house/roster-rental-rows";
 import { presaleRightStartDate, type ParsedRates } from "@/lib/tax-engine/transfer-tax-helpers";
@@ -94,7 +98,12 @@ export function runOneHouseJudgmentPipeline(
       ? judgeRoster(withoutRosterRows(engineInput, rentalRowIds, !isRightSale))
       : roster;
   // F-1 Q-3 · composition-revoke Q-2 — 불성립이어도 명부에 「장기임대」 행이 있으면 엔진이 임대주택을 센 판정을 유지한다(계산기 STEP 0.96과 같은 술어).
-  const afterRental = applyRentalHousingVerdict(coreJudgment, builtRentalVerdict, rosterCountsRentalUnits(engineInput));
+  const afterRentalVerdict = applyRentalHousingVerdict(coreJudgment, builtRentalVerdict, rosterCountsRentalUnits(engineInput));
+  // N-01 — ⑳ 충족인데 §89²로 막혔고 그 입주권이 ⑳ 임대주택이 전환된 것일 수 있으면 확인 필요(계산기 경고와 같은 문장 · 결론은 그대로).
+  const convertedNote = builtRentalVerdict?.passed ? convertedRentalRightConfirmNote(coreJudgment.article89Clause2, engineInput) : undefined;
+  const afterRental = convertedNote
+    ? { ...afterRentalVerdict, undetermined: [...afterRentalVerdict.undetermined, { id: CONVERTED_RENTAL_RIGHT_UNCONFIRMED_ID, reason: convertedNote }] }
+    : afterRentalVerdict;
   // 그 비과세가 서면 ㉒ 안내·세대 구성 「확인 필요」는 사실이 아니거나 결론을 가르지 않는다 — 계산기와 같다(composition-revoke D-2 · Q-3).
   const rentalVerdict = settleRentalVerdictForOtherExemption(
     builtRentalVerdict,

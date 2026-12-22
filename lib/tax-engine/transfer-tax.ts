@@ -86,7 +86,9 @@ import { unsold98RateNotices } from "./transfer-tax-unsold98-rate-notice";
 import { unregisteredReductionNotice } from "./transfer-tax-reductions-calc";
 import { selfFarmingRuleMissingNotice } from "./transfer-tax-reductions-calc";
 import { resolveRentalArticle89Clause2Gate } from "./transfer-tax/rental-housing-exception/article-89-2-gate";
+import { convertedRentalRightConfirmNote } from "./transfer-tax/rental-housing-exception/article-89-2-gate";
 import { article89Clause2Notices } from "./transfer-tax-89-2-consequences";
+import { surchargeDeclarationMatters } from "./transfer-tax-89-2-consequences";
 import type { PreDeemedPurchaseDetail } from "./types/transfer-pre-deemed-purchase.types";
 export { calcTax };
 
@@ -469,9 +471,10 @@ function calculateTransferTaxCore(
     if (article89Clause2Gate.clause2?.status === "excluded") {
       const gateNotices = article89Clause2Notices(article89Clause2Gate.clause2, false, effectiveInput.transferDate, {
         coreWouldPass: article89Clause2Gate.coreWouldPass,
-        surchargeDeclarationMatters: false,
+        surchargeDeclarationMatters: surchargeDeclarationMatters(input.transferDate, multiHouseSurchargeResult?.surchargeApplicable),
       });
-      warnings.push(...gateNotices.filter((n) => !warnings.includes(n)));
+      const converted = convertedRentalRightConfirmNote(article89Clause2Gate.clause2, effectiveInput);
+      warnings.push(...[...gateNotices, ...(converted ? [converted] : [])].filter((n) => !warnings.includes(n)));
     }
     // B + applied=false: 특례 부존재면 임대주택 주택수 산입으로 "1채" 전제 무효 가능 — 침묵 비과세 소급 금지.
     const prhpNotice = prhpUnappliedExemptionNotice(effectiveInput, exemptionResult, prhpUnmet);

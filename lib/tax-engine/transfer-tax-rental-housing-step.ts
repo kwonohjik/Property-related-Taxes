@@ -225,22 +225,6 @@ export function runRentalHousingExceptionStep(
   }
 
   /**
-   * N-01 — **§89② 게이트**. ⑳은 「1개의 주택을 소유하고 있는 것으로 보아 제154조제1항을 적용」하는 의제라 조합원입주권·분양권을 함께
-   * 보유한 세대의 §89② 배제를 넘지 못한다(`article-89-2-gate.ts` 머리 주석). 배제면 특례 없이 일반 경로로 돌린다 — 일반 경로는 STEP 1의
-   * §89② 판정·고지를 그대로 낸다(판정 메뉴 단계 6.55와 같은 결론). `undetermined`는 STEP 1과 같이 종전 동작(적용)을 유지한다.
-   */
-  if (args.article89Clause2Gate?.clause2?.status === "excluded") {
-    if (args.unmetOut) args.unmetOut.detail = buildGateUnmetDetail(effectiveInput.rentalHousingException!, [RENTAL_ARTICLE_89_2_GATE_REASON]);
-    steps.push({
-      label: "장기임대주택 거주주택 비과세 특례 — 적용 불가",
-      formula: RENTAL_ARTICLE_89_2_GATE_REASON,
-      amount: 0,
-      legalBasis: TRANSFER.RIGHT_HOLDING_EXCLUSION,
-    });
-    return null;
-  }
-
-  /**
    * E-14h — 「장기임대주택 … 과 **그 밖의 1주택**」. 종전에는 세대 구성을 보지 않아 거주 + 임대 + 다른 일반주택
    * (특례 불성립)에도 특례를 적용했다. 중과 배제 ① 요소와 **같은 판정**이다(`resolveRentalResidenceComposition`).
    * 판정 보류(`undetermined` — 명부 없음 · 그 밖의 주택 0채)는 종전 동작(적용)을 유지한다. 명부 없이 「그 밖의 주택」
@@ -396,6 +380,24 @@ export function runRentalHousingExceptionStep(
     }
     if (!phrp154_10) return null;
     phrpUnmetReason = reasonText;
+  }
+
+  /**
+   * N-01 — **§89② 게이트**. ⑳은 「1개의 주택을 소유하고 있는 것으로 보아 제154조제1항을 적용」하는 의제라 조합원입주권·분양권을 함께
+   * 보유한 세대의 §89② 배제를 넘지 못한다(`article-89-2-gate.ts` 머리 주석). ⑳ 요건(세대 구성·호별·거주)이 **선 뒤에만** 본다 — 불성립이면
+   * 위에서 그 사유로 이미 돌아갔고, §89② 배제가 ⑳ 불성립(임대주택 산입)의 결과일 뿐인 사안에 §89② 사유를 덮어쓰지 않는다.
+   * 배제면 특례 없이 일반 경로로 돌린다 — 일반 경로는 STEP 1의 §89② 판정·고지를 그대로 낸다(판정 메뉴 단계 6.55와 같은 결론).
+   * `undetermined`는 STEP 1과 같이 종전 동작(적용)을 유지한다.
+   */
+  if (!phrpUnmetReason && args.article89Clause2Gate?.clause2?.status === "excluded") {
+    if (args.unmetOut) args.unmetOut.detail = withGateUnmet(rhe, RENTAL_ARTICLE_89_2_GATE_REASON);
+    steps.push({
+      label: "장기임대주택 거주주택 비과세 특례 — 적용 불가",
+      formula: RENTAL_ARTICLE_89_2_GATE_REASON,
+      amount: 0,
+      legalBasis: TRANSFER.RIGHT_HOLDING_EXCLUSION,
+    });
+    return null;
   }
 
   let phrp154_10Notice: string | undefined;
