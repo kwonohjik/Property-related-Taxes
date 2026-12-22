@@ -154,6 +154,38 @@ describe("Q-1 시점 대리 — 2024.2.28. 이전 취득은 취득일 기준 비
   ] as const)("안전망 — %s 에는 시점 대리 고지가 붙지 않는다", (_, at) => {
     expect(at().urbanRedevDetail?.warnings.join(" ")).not.toContain(PRE);
   });
+
+  // 반증 리뷰 보완 — 법률 제19232호 부칙 §11①은 「2023년 1월 1일 이후 취득」만이라 2020~2022 취득 ⓒ는 영 제34275호 부칙 제2조② 대상이 아니다
+  it.each([
+    ["ⓒ 90㎡ 2022 · 청산금 0", () => urbanBuild(500_000_000, 90, "2022-06-10", { ...BC, urbanRedevLiquidationAmount: 0 })],
+    ["ⓒ 90㎡ 2022 · 청산금 1억(과세분 경감 없음)", () => urbanBuild(500_000_000, 90, "2022-06-10", { ...BC, urbanRedevLiquidationAmount: 100_000_000 })],
+  ] as const)("%s — 부칙 §11① 밖이라 ⓐ와 같이 부칙 제2조① 시점 대리 고지 · 세액 그대로", (_, at) => {
+    const r = at();
+    expect(rural(r.legalBasis)).toEqual([L65]);
+    expect(r.ruralSpecialTaxOnReduction ?? 0).toBe(0);
+    const w = r.urbanRedevDetail?.warnings.join(" ") ?? "";
+    expect(w).toContain(PRE);
+    expect(w).not.toContain("부칙 제2조②");
+  });
+  it("안전망 — ⓒ 59㎡ 2022(국민주택 규모 이하)는 시점 대리 고지 없음", () => {
+    const r = urbanBuild(500_000_000, 59, "2022-06-10", { ...BC, urbanRedevLiquidationAmount: 0 });
+    expect(r.urbanRedevDetail?.warnings.join(" ")).not.toContain(PRE);
+  });
+
+  it("2022 취득 고지 — ⑥5호로 계산했다고 적되 2024.2.29. 개정 대상은 ⑦5호(2023.1.1.부터 같은 목록)로 적는다", () => {
+    const r = urbanBuild(500_000_000, 90, "2022-06-10", { ...A, urbanRedevLiquidationAmount: 100_000_000 });
+    const w = r.urbanRedevDetail?.warnings.find((s) => s.includes(PRE)) ?? "";
+    expect(w).toContain(`${L65} 비과세로 계산했습니다`);
+    expect(w).toContain(`같은 목록은 2023.1.1.부터 ${L75}`);
+    expect(w).toContain(`${L75}에서 「제74조제1항」이 빠졌`);
+    expect(w).not.toContain("이 목록에서");
+    // 2023.1.1. 이후 취득은 ⑦5호 그대로 — 항 번호 바뀜 문장 없음
+    const r23 = urbanBuild(500_000_000, 90, "2024-02-28", { ...A, urbanRedevLiquidationAmount: 100_000_000 });
+    const w23 = r23.urbanRedevDetail?.warnings.find((s) => s.includes(PRE)) ?? "";
+    expect(w23).toContain(`${L75} 비과세로 계산했습니다`);
+    expect(w23).toContain(`${L75}에서 「제74조제1항」이 빠졌`);
+    expect(w23).not.toContain("같은 목록은 2023.1.1.부터");
+  });
 });
 
 describe("§73 뒤 2차 적용 — 종전 §74① 체비지(사업시행인가 2019-12-31) · 2025", () => {
