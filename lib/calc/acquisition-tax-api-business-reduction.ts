@@ -16,6 +16,7 @@ import { factoryRelocFlags } from "@/lib/calc/acquisition-business-reduction-fie
 import { knowledgeCenterFlags } from "@/lib/calc/acquisition-business-reduction-fields";
 import { startupFlags } from "@/lib/calc/acquisition-business-reduction-fields";
 import { trialRunDaysOf } from "@/lib/calc/acquisition-business-reduction-fields";
+import { isListedSigunguCode } from "@/lib/calc/acquisition-local-reduction-fields";
 import { parseAmount } from "@/lib/calc/number-parse";
 import type { FormState } from "@/components/calc/acquisition/shared";
 import type { YesNo } from "@/components/calc/acquisition/form-state-local-reductions";
@@ -39,7 +40,8 @@ export function businessReductionBody(form: FormState, body: Record<string, unkn
     if (kc.path === "founder") {
       set("knowledgeCenterPurpose", form.knowledgeCenterPurpose || undefined);
       if (kc.leaseToSme) out.knowledgeCenterSme = form.knowledgeCenterSme;
-      if (kc.region) set("knowledgeCenterRegionCode", text(form.knowledgeCenterRegionCode));
+      // 목록에 없는 코드(저장본 이상값)는 싣지 않는다 — 화면 판정 줄·설립승인일 칸과 같은 기준(⑧이 막는다)
+      if (kc.region) set("knowledgeCenterRegionCode", isListedSigunguCode(form.knowledgeCenterRegionCode.trim()) ? form.knowledgeCenterRegionCode.trim() : undefined);
       if (kc.approvalDate) set("knowledgeCenterApprovalDate", text(form.knowledgeCenterApprovalDate));
     } else {
       out.knowledgeCenterFirstSale = form.knowledgeCenterFirstSale;

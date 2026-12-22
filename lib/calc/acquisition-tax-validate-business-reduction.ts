@@ -13,8 +13,12 @@ import { factoryRelocFlags } from "@/lib/calc/acquisition-business-reduction-fie
 import { knowledgeCenterFlags } from "@/lib/calc/acquisition-business-reduction-fields";
 import { startupFlags } from "@/lib/calc/acquisition-business-reduction-fields";
 import { trialRunDaysOf } from "@/lib/calc/acquisition-business-reduction-fields";
+import { isListedSigunguCode } from "@/lib/calc/acquisition-local-reduction-fields";
+import { parseAmount } from "@/lib/calc/number-parse";
 
 const OFF = "해당하지 않으면 이 감면을 끄세요.";
+/** 저장본 복원값의 음수 — 화면 금액 칸은 음수를 만들지 않지만 ⑫ Zod `nonnegative`가 400을 내므로 먼저 막는다 */
+const negative = (v: string): boolean => parseAmount(v) < 0;
 
 function validateKnowledgeCenter(form: FormState): string | null {
   const f = knowledgeCenterFlags(form);
@@ -24,7 +28,7 @@ function validateKnowledgeCenter(form: FormState): string | null {
     if (!form.knowledgeCenterPurpose) return `${head} — 용도(직접 사용 · 중소기업 대상 분양·임대)를 선택하세요.`;
     if (!form.knowledgeCenterBusinessFacility) return `${head} — 사업시설용(산업집적활성화 및 공장설립에 관한 법률 §28의5①1·2호)인지 확인하세요 — ${OFF}`;
     if (f.leaseToSme && !form.knowledgeCenterSme) return `${head} — 분양·임대 대상이 중소기업인지 확인하세요 — ${OFF}`;
-    if (f.region && !form.knowledgeCenterRegionCode.trim()) return `${head} — 지식산업센터 소재지 시·군·구를 고르세요 (2026.1.1. 이후 취득의 수도권 15% 판정).`;
+    if (f.region && !isListedSigunguCode(form.knowledgeCenterRegionCode.trim())) return `${head} — 지식산업센터 소재지 시·군·구를 고르세요 (2026.1.1. 이후 취득의 수도권 15% 판정).`;
     if (f.approvalDate && !form.knowledgeCenterApprovalDate.trim()) return `${head} — 수도권 소재는 지식산업센터 설립승인일을 입력하세요 (2026.1.1. 이후 승인분만 15%).`;
     return null;
   }
@@ -74,8 +78,10 @@ function validateFactoryReloc(form: FormState): string | null {
     if (!form.factoryRelocOldTotal.trim()) return `${head} — 이전 전 공장용 부동산 가액 합계를 입력하세요.`;
     if (!form.factoryRelocNewLandTotal.trim()) return `${head} — 이전 후 공장용 토지 가액 합계(이번 취득 포함)를 입력하세요.`;
     if (!form.factoryRelocNewBuildingTotal.trim()) return `${head} — 이전 후 공장용 건축물 가액 합계(이번 취득 포함)를 입력하세요.`;
+    if ([form.factoryRelocOldTotal, form.factoryRelocNewLandTotal, form.factoryRelocNewBuildingTotal].some(negative)) return `${head} — 공장용 부동산 가액 합계는 0 이상으로 입력하세요.`;
   }
   if (!form.minTaxSameOwnerPriorTax.trim()) return `${head} — 1년 이내 동일 소유자·연접 부동산에서 산출한 취득세 합계를 입력하세요 (없으면 0, 지방세특례제한법 §177의2①).`;
+  if (negative(form.minTaxSameOwnerPriorTax)) return `${head} — 1년 이내 동일 소유자·연접 부동산에서 산출한 취득세 합계는 0 이상으로 입력하세요.`;
   return null;
 }
 

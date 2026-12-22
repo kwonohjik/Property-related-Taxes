@@ -413,3 +413,30 @@ describe("표시 보조 · §180 배너 이름", () => {
     expect(competingReductionNames(kc(), "빈집 정비")).toEqual(["지식산업센터"]);
   });
 });
+
+describe("저장본 이상값 — ⑧이 막아야 ⑫ 400·엔진 막다른 길이 없다 (동기화 점검 2026-12-22)", () => {
+  it("목록에 없는 소재지 코드 — ⑧ 차단 · ④ 미전송 (경기 5자리 41110이 엔진에서 수도권 「설립승인일 입력 필요」로 빠지던 길)", () => {
+    for (const code of ["41110", "abc", "1234"]) {
+      const f = kc({ knowledgeCenterRegionCode: code });
+      expect(validateStep(5, f), code).toMatch(/소재지 시·군·구/);
+      expect(buildAcquisitionTaxBody(f), code).not.toHaveProperty("knowledgeCenterRegionCode");
+    }
+    expect(validateStep(5, kc({ knowledgeCenterRegionCode: SGG.capital, knowledgeCenterApprovalDate: "2026-03-01" }))).toBeNull();
+  });
+  it("§80 음수 가액·최소납부 합산 — ⑧ 차단 (화면 칸은 음수를 만들지 않는다)", () => {
+    expect(validateStep(5, frExcess({ factoryRelocOldTotal: "-1" }))).toMatch(/가액 합계는 0 이상/);
+    expect(validateStep(5, frExcess({ factoryRelocNewBuildingTotal: "-800,000,000" }))).toMatch(/가액 합계는 0 이상/);
+    expect(validateStep(5, fr({ minTaxSameOwnerPriorTax: "-5" }))).toMatch(/취득세 합계는 0 이상/);
+    // 초과액 「아니오」면 숨은 네 칸의 음수 저장값은 막지 않고 싣지도 않는다
+    const hidden = fr({ factoryRelocOldTotal: "-1" });
+    expect(validateStep(5, hidden)).toBeNull();
+    expect(buildAcquisitionTaxBody(hidden)).not.toHaveProperty("factoryRelocOldTotal");
+  });
+  it("시운전 일수 — 안전 정수를 넘는 수는 ⑧ 차단 · ④ 미전송 (Zod 4 int()가 400)", () => {
+    const big = fr({ factoryRelocTrialRunDays: "99999999999999999999" });
+    expect(validateStep(5, big)).toMatch(/시운전 기간/);
+    expect(buildAcquisitionTaxBody(big)).not.toHaveProperty("factoryRelocTrialRunDays");
+    expect(acquisitionTaxInputSchema.safeParse({ ...buildAcquisitionTaxBody(fr()), factoryRelocTrialRunDays: 1e20 }).success).toBe(false);
+    expect(parse(fr({ factoryRelocTrialRunDays: "30" })).body).toMatchObject({ factoryRelocTrialRunDays: 30 });
+  });
+});

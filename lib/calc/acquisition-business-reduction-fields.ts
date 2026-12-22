@@ -176,7 +176,9 @@ export function factoryRelocFlags(form: FormState, acquisitionDate?: string): Fa
 export function trialRunDaysOf(v: string): number | undefined {
   const t = v.trim();
   if (!/^\d+$/.test(t)) return undefined;
-  return Number(t);
+  const n = Number(t);
+  // ⑫ Zod `int()`는 안전 정수만 받는다 — 그 밖의 큰 수는 정수가 아닌 것으로 읽어 ⑧이 막고 ④가 싣지 않는다
+  return Number.isSafeInteger(n) ? n : undefined;
 }
 
 /** 규칙 §8② 기한 미리보기 한 줄 — 표시 전용. 필요한 날짜가 비어 있으면 undefined */
