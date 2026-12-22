@@ -21,8 +21,8 @@ async function fillDate(scope: Locator, ymd: string) {
   await scope.getByLabel("일", { exact: true }).fill(d);
   await expect(scope.getByLabel("연도", { exact: true })).toHaveValue(y);
 }
-const fieldBox = (page: Page, label: string) =>
-  page.locator("main").getByText(label, { exact: true }).first().locator("xpath=ancestor::*[.//input][1]");
+/** 거주 구간 #1 날짜 칸 — FieldCard `data-field`로 스코프(같은 라벨 「입주일」이 다른 카드에도 있다) */
+const periodBox = (page: Page, key: "moveInDate" | "moveOutDate") => page.locator(`[data-field="residencePeriods.0.${key}"]`);
 
 test("PDR-E1: 1983 취득·입주 주택 — 실제 입주일 통과 · 1985.1.1. 전 19개월 제외 · 엔진 493개월", async ({ page }) => {
   test.setTimeout(240_000);
@@ -63,8 +63,8 @@ test("PDR-E1: 1983 취득·입주 주택 — 실제 입주일 통과 · 1985.1.1
   await page.getByRole("button", { name: "다음" }).click();
   await page.getByRole("heading", { name: "보유 상황 입력" }).waitFor();
   await expect(page.getByTestId("residence-deemed-hint")).toBeVisible();
-  await fillDate(fieldBox(page, "입주일"), "1983-06-15");
-  await fillDate(fieldBox(page, "퇴거일"), "2026-02-19");
+  await fillDate(periodBox(page, "moveInDate"), "1983-06-15");
+  await fillDate(periodBox(page, "moveOutDate"), "2026-02-19");
   await expect(page.getByText("합계 거주기간:").locator("..")).toContainText("41년 1개월 (493개월)");
   await expect(page.getByTestId("residence-deemed-trimmed")).toHaveText(" — 1985.1.1. 전 거주 1년 7개월은 빼고 셉니다");
   await page.getByRole("switch", { name: /^다른 보유 주택이 없습니다/ }).click();
