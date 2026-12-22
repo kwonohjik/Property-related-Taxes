@@ -45,7 +45,7 @@ export function Step5KnowledgeCenter({ form, set }: Props) {
       tone="violet"
       data-testid="knowledge-center-card"
       title="지식산업센터 감면 (지방세특례제한법 §58의2)"
-      description="「산업집적활성화 및 공장설립에 관한 법률」 §28의2에 따라 지식산업센터를 설립하거나 설립자로부터 최초 분양받아 사업시설용으로 취득 — 취득세 35%(수도권 설립자는 15% · 2017년 취득 설립자와 2023.1.1. 전 취득 입주자 50%) 경감 · 2028.12.31.까지 취득분"
+      description="산집법 §28의2에 따라 지식산업센터를 설립하거나 설립자로부터 최초 분양받아 사업시설용으로 취득 — 취득세 35%(수도권 설립자 15% · 2017년 취득 설립자와 2023.1.1. 전 취득 입주자 50%) 경감 · 2028.12.31.까지 취득분"
       checked={form.isKnowledgeCenterReduction}
       onCheckedChange={(v) => set("isKnowledgeCenterReduction", v)}
       trailing={
