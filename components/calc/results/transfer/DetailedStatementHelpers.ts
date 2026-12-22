@@ -22,7 +22,7 @@ import {
   effectiveGrossGain,
   inverseAcquisitionForDisplay,
   capExInAcquisitionColumnOfResult,
-  capExInAcquisitionColumnOfProperty,
+  acquisitionColumnShiftOfProperty,
 } from "@/components/calc/results/transfer/exempt-gross-gain";
 import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
@@ -108,6 +108,7 @@ export function residenceMonthsOfAsset(
 // 800줄 분리 — 양쪽이 함께 쓰는 두 헬퍼는 `DetailedStatementLeaf.ts`(순환 차단 leaf)로 이동.
 import { findStepByLabel, buildPerAssetWithFormula } from "./DetailedStatementLeaf";
 import { gbFormulaInputsOf } from "./DetailedStatementGbAsset";
+import { burdenedGiftOfCard } from "./DetailedStatementGbFormulas";
 import { purchasedPartPieceFormula } from "@/lib/tax-engine/transfer-tax-carryover-purchased-part-display";
 import { carryoverPurchasedPartLine } from "@/lib/tax-engine/transfer-tax-carryover-purchased-part-display";
 import { splitCarryoverDebtNotices } from "@/lib/tax-engine/transfer-tax-split-carryover-display";
@@ -192,6 +193,7 @@ export function buildStatementItems(
   // 부담부증여 모드 — 자산별 §159 산식 빌더에 전달할 분모/분자 변수 (perAsset.{land,building}).
   // 비-부담부증여 모드에서는 undefined → 빌더가 일반건물·기본 분기로 진행.
   const burdenedGift = result.transferBurdenedGiftBreakdown;
+  const bgOf = (pid: string) => burdenedGiftOfCard(pid, burdenedGift, aggregate?.aggregated.generalBuildingDetailsByAsset);
 
   // 단건 부담부증여: §159 슬롯 echo에서 읽는다(`contractTotalPrice`가 빈 칸이라 역산하면 음수).
   // 소유자 분리 부담부증여(증여한 파트만 §159)는 분리 열이 있어 `resolveBgSingleDisplay`가 비켜선다 — 증여한 파트의 슬롯 echo로 같은 산식을 그린다.
@@ -310,7 +312,7 @@ export function buildStatementItems(
           (p) => {
             const g = gbOf(p, totalTransferPrice || sumPropTransfer);
             // 채무 부분(매입분) 조각 카드(증여분·매입분)는 조각 전 카드의 안분 산식으로는 등식이 서지 않는다 — echo 산식을 쓴다.
-            return purchasedPartPieceFormula(properties, p.propertyId, "transfer") ?? buildGbTransferFormula(p, g.gb, g.totalTransferPrice, burdenedGift);
+            return purchasedPartPieceFormula(properties, p.propertyId, "transfer") ?? buildGbTransferFormula(p, g.gb, g.totalTransferPrice, bgOf(p.propertyId));
           },
         )
       : undefined,
@@ -320,7 +322,7 @@ export function buildStatementItems(
   // 취득가액 칸에 얹는다 — 신고서 양식과 같은 leaf(`capExInAcquisitionColumn`)가 판정한다.
   const sumAcq = isAggregate
     ? properties.reduce(
-        (s, p) => s + p.acquisitionPrice + capExInAcquisitionColumnOfProperty(p),
+        (s, p) => s + p.acquisitionPrice + acquisitionColumnShiftOfProperty(p),
         0,
       )
     : 0;
@@ -375,7 +377,7 @@ export function buildStatementItems(
       });
   // 단건: 실제 변수값을 풀어쓴 산식 (양도차익 항목과 동일 표기). 다건은 자산별 perAsset이 담당.
   // 집계 소제목은 어댑터 상수 플래그가 아니라 자산별 echo(`splitDetail`·GB 카드 `acquisitionMode`·`filingDisplay`)에서 파생한다(G-4).
-  const aggModes = isAggregate ? aggregateHeadingModes(properties, gbDetail) : undefined;
+  const aggModes = isAggregate ? aggregateHeadingModes(properties, gbDetail, bgOf) : undefined;
   // 이월과세 A는 「증여자 취득가액 승계」 문구(`buildAcquisitionPriceFormula`)가 이미 맞다 — 값만 슬롯으로 바뀐다. B는 이월과세가 아닌 단건과 같은 슬롯 산식을 쓴다(Q-2 a).
   const acqFormula = bgSingle
     ? buildBgSingleAcquisitionFormula(bgSingle)
@@ -418,10 +420,10 @@ export function buildStatementItems(
     perAsset: isAggregate
       ? buildPerAssetWithFormula(
           properties,
-          (p) => p.acquisitionPrice + capExInAcquisitionColumnOfProperty(p),
+          (p) => p.acquisitionPrice + acquisitionColumnShiftOfProperty(p),
           (p) => {
             const g = gbOf(p);
-            const formula = purchasedPartPieceFormula(properties, p.propertyId, "acquisition") ?? buildGbAcquisitionFormula(p, g.gb, g.asset, burdenedGift);
+            const formula = purchasedPartPieceFormula(properties, p.propertyId, "acquisition") ?? buildGbAcquisitionFormula(p, g.gb, g.asset, bgOf(p.propertyId));
             const preDeemed = aggregate ? preDeemedDetailOfCard(p.propertyId, p.preDeemedPurchaseDetail, aggregate.aggregated) : undefined;
             return preDeemed ? [formula, preDeemedAcqPriceNote(preDeemed)].filter(Boolean).join(" · ") : formula;
           },
@@ -432,7 +434,7 @@ export function buildStatementItems(
   // 필요경비 — 실가 모드는 자본적지출 + 양도비 전액(엔진이 차감한 값). 예외(swap·이월과세 A)는 양도비 등만.
   const sumExp = isAggregate
     ? properties.reduce(
-        (s, p) => s + Math.max(0, p.necessaryExpense - capExInAcquisitionColumnOfProperty(p)),
+        (s, p) => s + Math.max(0, p.necessaryExpense - acquisitionColumnShiftOfProperty(p)),
         0,
       )
     : 0;
@@ -479,9 +481,9 @@ export function buildStatementItems(
     perAsset: isAggregate
       ? buildPerAssetWithFormula(
           properties,
-          (p) => Math.max(0, p.necessaryExpense - capExInAcquisitionColumnOfProperty(p)),
+          (p) => Math.max(0, p.necessaryExpense - acquisitionColumnShiftOfProperty(p)),
           // 채무 부분 매입분 카드는 이월과세 상세가 없어 산식이 비었다 — 증여분 카드의 echo 로 찾는다(양도가액·취득가액과 같은 경로).
-          (p) => purchasedPartPieceFormula(properties, p.propertyId, "expense") ?? buildGbExpenseFormula(p, gbOf(p).gb, burdenedGift),
+          (p) => purchasedPartPieceFormula(properties, p.propertyId, "expense") ?? buildGbExpenseFormula(p, gbOf(p).gb, bgOf(p.propertyId)),
         )
       : undefined,
   });

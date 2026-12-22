@@ -12,6 +12,7 @@
  */
 import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
 import { FIRST_HOME_ONEROUS_CAUSES } from "./acquisition-first-home-era";
+import { isLuxuryReductionExcluded } from "./acquisition-surcharge/luxury";
 import { reductionWholeHouseValue, reductionWholeHouseValueNotice } from "./acquisition-reduction-whole-value";
 import type { ReductionWarningSource } from "./acquisition-reduction-unselected";
 
@@ -29,6 +30,8 @@ export interface FixedDeductionReductionResult {
 }
 
 const won = (n: number) => n.toLocaleString("ko-KR");
+/** §177 제외 문구의 물건 이름 — 2023.3.14. 전 취득 별장도 제외되므로(§177 1호 삭제 전) 별장은 별장으로 적는다 */
+const luxuryNoun = (luxuryType: string | undefined) => (luxuryType === "villa" ? "별장" : "고급주택");
 
 /** 「YYYY-MM-DD」에 년수를 더한다 — 말일에 해당일이 없으면 그 달 말일(민법 §160③ · 2.29. → 2.28.) */
 export function shiftIsoYears(iso: string, years: number): string {
@@ -80,6 +83,8 @@ export function calcBirthChildcareReduction(args: {
   acquiredBy: string;
   /** §177 감면 제외 — 고급주택 등 사치성 재산 */
   isLuxuryProperty?: boolean;
+  /** 사치성 유형 — 별장은 2023.3.14. 이후 취득이면 §177 제외 아님(`isLuxuryReductionExcluded`) */
+  luxuryType?: string;
   /** §20 취득일 */
   acquisitionDate: string;
   /** 자녀 출산일 */
@@ -105,8 +110,8 @@ export function calcBirthChildcareReduction(args: {
   if (args.acquiredBy !== "individual") {
     return none([`출산·양육 감면 미적용 — ${L}①은 자녀를 출산한 부모(개인)의 취득에만 적용합니다.`]);
   }
-  if (args.isLuxuryProperty) {
-    return none([`출산·양육 감면 미적용 — 사치성 재산(${ACQUISITION.LUXURY_SURCHARGE_PROVISION})인 고급주택은 ${ACQUISITION.REDUCTION_EXCLUDED_PROPERTY}에 따라 감면대상에서 제외됩니다.`]);
+  if (isLuxuryReductionExcluded(args, args.acquisitionDate)) {
+    return none([`출산·양육 감면 미적용 — 사치성 재산(${ACQUISITION.LUXURY_SURCHARGE_PROVISION})인 ${luxuryNoun(args.luxuryType)}은 ${ACQUISITION.REDUCTION_EXCLUDED_PROPERTY}에 따라 감면대상에서 제외됩니다.`]);
   }
   const regime = resolveBirthChildcareRegime(args.acquisitionDate);
   if (regime === "before_2024") {
@@ -181,6 +186,7 @@ export function calcJeonseFraudReduction(args: {
   propertyType: string;
   acquiredBy: string;
   isLuxuryProperty?: boolean;
+  luxuryType?: string;
   acquisitionDate: string;
   /** 지방세법에 따라 산출한 취득세액 = 엔진의 취득세 본세 */
   acquisitionTax: number;
@@ -193,8 +199,8 @@ export function calcJeonseFraudReduction(args: {
   if (args.acquiredBy !== "individual") {
     return none([`전세사기피해자 감면 미적용 — ${L}①은 전세사기피해자(개인)의 취득에만 적용합니다.`]);
   }
-  if (args.isLuxuryProperty) {
-    return none([`전세사기피해자 감면 미적용 — 사치성 재산(${ACQUISITION.LUXURY_SURCHARGE_PROVISION})인 고급주택은 ${ACQUISITION.REDUCTION_EXCLUDED_PROPERTY}에 따라 감면대상에서 제외됩니다.`]);
+  if (isLuxuryReductionExcluded(args, args.acquisitionDate)) {
+    return none([`전세사기피해자 감면 미적용 — 사치성 재산(${ACQUISITION.LUXURY_SURCHARGE_PROVISION})인 ${luxuryNoun(args.luxuryType)}은 ${ACQUISITION.REDUCTION_EXCLUDED_PROPERTY}에 따라 감면대상에서 제외됩니다.`]);
   }
   if (args.acquisitionDate.slice(0, 10) > ACQUISITION_CONST.JEONSE_FRAUD_UNTIL) {
     return none([`전세사기피해자 감면 미적용 — ${L}①은 ${ACQUISITION_CONST.JEONSE_FRAUD_UNTIL}까지 취득한 경우에 적용합니다(일몰).`]);
@@ -235,6 +241,7 @@ export function collectFixedDeductionCandidates(args: {
   acquisitionCause: string;
   acquiredBy: string;
   isLuxuryProperty?: boolean;
+  luxuryType?: string;
   acquisitionDate: string;
   acquisitionValue: number;
   acquisitionOwnershipShare?: number;

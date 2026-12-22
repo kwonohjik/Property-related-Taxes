@@ -115,6 +115,24 @@ export function capExInAcquisitionColumnOfProperty(p: PerPropertyBreakdown): num
   });
 }
 
+/**
+ * 자산별(breakdown) → 필요경비 칸에서 **취득가액 칸으로 옮겨 적는 취득 부대비용**(표시 전용 — 세액 불변).
+ *
+ * 「소득세법 시행령」 §163①1호(→ §89①1호): 매입 자산의 취득가액 = 매입가액 + 취득세ㆍ등록면허세 기타 부대비용.
+ * 신고서 부표1 ⑫ 취득가액은 부표3 ⑤(매입가액·취득세·등록세·부대비용 계), ⑭ 기타필요경비는 부표3 ⑬(자본적지출·양도비)이다.
+ * 엔진 echo(`acquisitionIncidentalCost` — 일반건물 증축 일괄 카드)가 있을 때만 양수다. 옛 결과는 0(종전 표시).
+ */
+export function incidentalCostInAcquisitionColumnOfProperty(p: PerPropertyBreakdown): number {
+  const inc = p.acquisitionIncidentalCost ?? 0;
+  if (inc <= 0 || p.filingDisplay?.swapApplied) return 0;
+  return Math.min(inc, Math.max(0, p.necessaryExpense - capExInAcquisitionColumnOfProperty(p)));
+}
+
+/** 취득가액 칸으로 옮겨 얹는 금액 합 — 예외 축 자본적지출 + 취득 부대비용. 신고서 표·명세서 값 칸이 같은 leaf를 쓴다. */
+export function acquisitionColumnShiftOfProperty(p: PerPropertyBreakdown): number {
+  return capExInAcquisitionColumnOfProperty(p) + incidentalCostInAcquisitionColumnOfProperty(p);
+}
+
 /** 집계 breakdown(자산별)도 같은 규칙을 탄다. */
 export function effectiveGrossGainOfProperty(p: {
   isExempt?: boolean;

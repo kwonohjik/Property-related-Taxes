@@ -60,6 +60,7 @@ import { buildFilingCodePdfRows } from "@/components/calc/results/transfer/filin
 import { buildFilingNotePdfLines } from "@/components/calc/results/transfer/filing-head-pdf-rows";
 import { sumReductionEligibleIncome } from "@/components/calc/results/transfer/reduction-eligible-income";
 import { extractRelevantBuildingStdSnapshots } from "@/lib/storage/use-auto-save-calculation";
+import { BurdenedGiftCombinedTaxCard } from "@/components/calc/results/transfer/BurdenedGiftCombinedTaxCard";
 import { useMemo, useState } from "react";
 
 interface Props {
@@ -562,6 +563,10 @@ export function BundledAllocationCard({ apportionment, aggregated, ownershipMap,
 
       {/* 합산 과세 내역 (납부세액 요약 대체) */}
       <AggregatedTaxSummary aggregated={aggregated} />
+      {/* 부담부증여 — 증여자 양도소득세와 수증자 증여세의 합계(정정 신고 결과는 이번에 낼 금액과 달라 뺀다) */}
+      {!aggregated.amendmentDetail && (
+        <BurdenedGiftCombinedTaxCard transferTotalTax={aggregated.totalTax} breakdown={transferBurdenedGiftBreakdown} />
+      )}
       </PrintSection>
 
       {/*

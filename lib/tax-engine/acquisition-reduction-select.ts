@@ -232,6 +232,7 @@ function collectOtherCandidates(
     acquisitionCause: effectiveInput.acquisitionCause,
     acquiredBy: input.acquiredBy,
     isLuxuryProperty: input.isLuxuryProperty,
+    luxuryType: input.luxuryType,
     acquisitionDate: args.acquisitionDate,
     acquisitionValue: taxBase,
     acquisitionOwnershipShare: input.acquisitionOwnershipShare,
@@ -262,6 +263,7 @@ function collectOtherCandidates(
       isCorpSurcharged13: args.isCorpSurcharged13,
       isOtherSurcharged: args.isOtherSurcharged,
       isLuxuryProperty: input.isLuxuryProperty,
+      luxuryType: input.luxuryType,
     });
     warnings.push(...privateRentalDetail.warnings, ...privateRentalDetail.ineligibleReasons.map((r) => `민간임대사업자 감면 불성립 — ${r}`));
     if (privateRentalDetail.isEligible) {

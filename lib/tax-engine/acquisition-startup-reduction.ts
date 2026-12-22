@@ -12,6 +12,7 @@ import { ACQUISITION_BUSINESS as L, ACQUISITION_BUSINESS_CONST as C } from "./le
 import { periodEndIso } from "./acquisition-business-era";
 import { resolveStartupFounded, startupPeriodEnd } from "./acquisition-business-era";
 import { applyRate } from "./tax-utils";
+import { isLuxuryReductionExcluded } from "./acquisition-surcharge/luxury";
 import { isRealIsoDate } from "./utc-date";
 import type { BusinessAssessArgs, BusinessReductionDetail } from "./types/acquisition-business.types";
 
@@ -35,7 +36,7 @@ export function assessStartupReduction(args: BusinessAssessArgs): BusinessReduct
   if (!STARTUP_CAUSES.includes(args.acquisitionCause)) {
     reasons.push("취득 원인이 유상취득(매매·경매·교환)·신축·증축·개축이 아니면 대상이 아닙니다(상속·증여 등 제외 — 「사업을 계속 영위하기 위하여 취득」 문언, 해석례 미조회 · 확인 필요).");
   }
-  if (input.isLuxuryProperty) reasons.push(`고급주택·골프장·고급오락장·고급선박 등 사치성 재산은 ${L.REDUCTION_EXCLUDED_PROPERTY}에 따라 감면 대상에서 제외됩니다.`);
+  if (isLuxuryReductionExcluded(input, args.acquisitionDate)) reasons.push(`고급주택·골프장·고급오락장·고급선박 등 사치성 재산은 ${L.REDUCTION_EXCLUDED_PROPERTY}에 따라 감면 대상에서 제외됩니다.`);
   if (!input.startupKind) reasons.push("(입력 필요) 창업중소기업 / 창업벤처중소기업 구분을 선택해야 합니다.");
   if (reasons.length > 0) return fail();
 

@@ -112,6 +112,14 @@ describe("⑤ 카드 노출", () => {
     expect(c.textContent).toContain("남은 초과액 세액에 다른 감면 1건");
     expect(c.textContent).toContain("지장물 보상금");
   });
+  it("사치성 칩 — 별장은 2023.3.14. 이후 취득이면 「해당 없음」(엔진 §177 술어와 같다) · 그 전은 「해당 — 감면 제외」", () => {
+    expect(step5(form({ isLuxuryProperty: true, luxuryType: "villa" })).textContent).toContain("해당 없음");
+    cleanup();
+    const before = { isLuxuryProperty: true, luxuryType: "villa", balancePaymentDate: "2023-03-13", replacementStartDate: "2022-06-01", replacementBasisDate: "2022-12-01", replacementContractDate: "2023-02-01" };
+    expect(step5(form(before)).textContent).toContain("해당 — 감면 제외");
+    cleanup();
+    expect(step5(form({ isLuxuryProperty: true, luxuryType: "luxury_housing" })).textContent).toContain("해당 — 감면 제외");
+  });
   it("2011.1.1. 전 취득이면 범위 밖 안내", () => {
     expect(step5(form({ balancePaymentDate: "2010-12-31" })).textContent).toContain("2011.1.1. 전");
   });

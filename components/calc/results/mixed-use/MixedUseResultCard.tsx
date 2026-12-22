@@ -28,6 +28,7 @@ import {
   type MixedUsePrintSectionId,
 } from "@/lib/print/mixed-use-print-sections";
 import { MixedUseCalculationSections } from "@/components/calc/results/mixed-use/MixedUseCalculationSections";
+import { BurdenedGiftCombinedTaxCard } from "@/components/calc/results/transfer/BurdenedGiftCombinedTaxCard";
 import { MixedUseBurdenedGiftDetailCard } from "@/components/calc/results/mixed-use/MixedUseBurdenedGiftDetailCard";
 import {
   BurdenedGiftFilingFormSection,
@@ -140,11 +141,15 @@ export function MixedUseResultCard({ breakdown, formData }: Props) {
 
       {/* ── 부담부증여 평가 명세·증여세 (겸용 × 부담부증여일 때만) ── */}
       {breakdown.burdenedGift && (
-        <PrintSection id="burdened-gift" selectedIds={selectedPrintIds}>
+        <PrintSection id="burdened-gift" selectedIds={selectedPrintIds} className="space-y-4">
           <MixedUseBurdenedGiftDetailCard
             bg={breakdown.burdenedGift}
             valuationMode={formData?.assets?.[0]?.bgValuationMode}
           />
+          {/* 증여자 양도소득세와 수증자 증여세의 합계(정정 신고 결과는 이번에 낼 금액과 달라 뺀다) */}
+          {!breakdown.amendmentDetail && (
+            <BurdenedGiftCombinedTaxCard transferTotalTax={breakdown.total.totalPayable} breakdown={breakdown.burdenedGift} />
+          )}
         </PrintSection>
       )}
 

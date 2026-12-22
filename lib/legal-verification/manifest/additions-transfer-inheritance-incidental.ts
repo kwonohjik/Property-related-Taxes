@@ -19,4 +19,18 @@ export const TRANSFER_INHERITANCE_INCIDENTAL_ADDITIONS: VerificationRule[] = [
     ],
     keywordMode: "ALL",
   },
+  {
+    /** 상수 `TRANSFER.ACQ_PURCHASE_INCIDENTAL_COST` — 매입 자산 취득가액의 부대비용 가산(§89①1호). KoreanLaw 현행(시행 2026-12-03) 2026-12-22 실독. */
+    id: "TRANSFER_DECREE.PURCHASE_INCIDENTAL_COST",
+    citation: "소득세법 시행령 §89",
+    keywords: ["타인으로부터 매입한 자산은 매입가액에 취득세ㆍ등록면허세 기타 부대비용을 가산한 금액"],
+    keywordMode: "ALL",
+  },
+  {
+    /** 상수 `TRANSFER.ACQ_PURCHASE_INCIDENTAL_COST` — §163①1호가 §89①을 준용(취득에 든 실지거래가액). 2026-12-22 실독. */
+    id: "TRANSFER_DECREE.PURCHASE_INCIDENTAL_COST_163",
+    citation: "소득세법 시행령 §163",
+    keywords: ["제89조제1항 및 제3항을 준용하여 계산한 취득원가에 상당하는 가액"],
+    keywordMode: "ALL",
+  },
 ];

@@ -10,6 +10,7 @@
  */
 import { ACQUISITION, ACQUISITION_VETERAN_CALAMITY as L, ACQUISITION_VETERAN_CALAMITY_CONST as C } from "./legal-codes";
 import { round2 } from "./area-utils";
+import { isLuxuryReductionExcluded } from "./acquisition-surcharge/luxury";
 import { ruralDecreeListBasis } from "./acquisition-rural-decree-era";
 import { resolveVeteranLoanRegime, veteranLoanReceiptDeadline } from "./acquisition-veteran-calamity-era";
 import type { ReplacementRecalc } from "./acquisition-replacement-reduction";
@@ -24,7 +25,7 @@ export const VETERAN_LOAN_CAUSES: readonly string[] = ["purchase", "auction", "e
 const VETERAN_LOAN_PROPERTIES: readonly string[] = ["housing", "land", "land_farmland", "building"];
 
 export interface VeteranLoanArgs {
-  input: VeteranCalamityReductionInput & { acquiredBy?: string; areaSqm?: number; acquisitionCause?: string; isLuxuryProperty?: boolean };
+  input: VeteranCalamityReductionInput & { acquiredBy?: string; areaSqm?: number; acquisitionCause?: string; isLuxuryProperty?: boolean; luxuryType?: string };
   propertyType: string;
   /** 부담부증여 재정의 뒤 원인 */
   acquisitionCause: string;
@@ -69,7 +70,7 @@ export function assessVeteranLoanReduction(args: VeteranLoanArgs): VeteranLoanDe
   if (!VETERAN_LOAN_PROPERTIES.includes(args.propertyType)) {
     reasons.push("물건 유형이 주택·토지·농지·건물이 아니면 대상이 아닙니다.");
   }
-  if (input.isLuxuryProperty) {
+  if (isLuxuryReductionExcluded(input, acquisitionDate)) {
     reasons.push("고급주택·골프장·고급오락장·고급선박 등 사치성 재산은 지방세특례제한법 §177에 따라 감면 대상에서 제외됩니다.");
     legalBasis.push(ACQUISITION.REDUCTION_EXCLUDED_PROPERTY);
   }

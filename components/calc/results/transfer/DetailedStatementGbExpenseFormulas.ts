@@ -11,11 +11,15 @@ import type { TransferBurdenedGiftBreakdown } from "@/lib/tax-engine/types/trans
 import { baseCardId, isSameShare } from "@/lib/tax-engine/general-building-share-id";
 import { shareIndexOf } from "@/lib/tax-engine/general-building-share-id";
 import { ESTIMATED_DEDUCTION_RATE } from "@/lib/tax-engine/legal-codes";
+import { TRANSFER } from "@/lib/tax-engine/legal-codes";
 import { NECESSARY_EXPENSE } from "@/lib/tax-engine/legal-codes/transfer-necessary-expense";
 import { capExInAcquisitionColumnOfProperty } from "./exempt-gross-gain";
+import { acquisitionColumnShiftOfProperty } from "./exempt-gross-gain";
+import { incidentalCostInAcquisitionColumnOfProperty } from "./exempt-gross-gain";
 import { splitExpenseText } from "./split-acq-text";
 import { splitAcqModeLabel } from "@/lib/tax-engine/transfer-tax-split-display";
 import { buildBgExpenseFormula, bgOwnerSplitPerAssetFormulas } from "./DetailedStatementBgFormulas";
+import { bgAssetRowFormulas } from "./DetailedStatementBgFormulas";
 import { buildGbCarryoverExpenseFormula } from "./DetailedStatementGbCarryoverFormulas";
 import { apportionByStdPrice } from "@/lib/tax-engine/std-price-apportion";
 import { gbLandSplitTail } from "./gb-sale-split-transfer-formula";
@@ -171,6 +175,8 @@ export function buildGbExpenseFormula(
       return buildBgExpenseFormula(burdenedGift, bgAsset);
     }
   }
+  const bgRow = bgAssetRowFormulas(p, burdenedGift);
+  if (bgRow) return bgRow.expense;
 
   // 부담부증여 × 소유자 분리 — 증여한 파트의 개산공제 산식(취득가액 줄과 같은 슬롯 echo).
   const ownerSplitFormulas = bgOwnerSplitPerAssetFormulas(p);
@@ -187,7 +193,9 @@ export function buildGbExpenseFormula(
   if (carryoverText !== undefined) return carryoverText;
 
   const capExShift = capExInAcquisitionColumnOfProperty(p);
-  const displayExp = Math.max(0, p.necessaryExpense - capExShift);
+  // 취득 부대비용(일반건물 증축 일괄 echo)은 취득가액 칸으로 옮겨 적는다(시행령 §163①1호) — 신고서 표와 같은 leaf.
+  const incidental = incidentalCostInAcquisitionColumnOfProperty(p);
+  const displayExp = Math.max(0, p.necessaryExpense - acquisitionColumnShiftOfProperty(p));
 
   // gbDetail 없는 일반 다건(사례 27·28 등) fallback
   if (!gb) {
@@ -265,10 +273,11 @@ export function buildGbExpenseFormula(
     partCard?.acquisitionMode !== undefined
       ? partCard.acquisitionMode === "actual"
       : partCard?.usedEstimatedAcquisition === false;
+  const incidentalNote = incidental > 0 ? `\n        ※ 일괄 취득 시 필요경비 안분 ${fmt(incidental)} — 취득 부대비용이라 취득가액 칸에 적었습니다(${TRANSFER.ACQ_PURCHASE_INCIDENTAL_COST}).` : "";
   const actualPartFormula = () =>
-    displayExp > 0
+    (displayExp > 0
       ? `자산별 양도비 = ${fmt(displayExp)} (${NECESSARY_EXPENSE.TRANSFER_COST})\n        ※ 실거래가 파트라 §163⑥ 개산공제를 적용하지 않습니다.`
-      : `필요경비 없음 — 실거래가 파트라 §163⑥ 개산공제를 적용하지 않습니다.`;
+      : `필요경비 없음 — 실거래가 파트라 §163⑥ 개산공제를 적용하지 않습니다.`) + incidentalNote;
 
   /*
    * §97②1호 가산분이 실린 카드(실가 파트의 자본적지출·양도비 안분 몫 — E-1) — 「자기 경비 + 안분 가산 = 합계」로 적는다.
@@ -285,9 +294,9 @@ export function buildGbExpenseFormula(
       ...(before > 0 ? [["증축 전 자본적지출", before] as [string, number]] : []),
       ...(addition - before > 0 ? [["자본적지출·양도비 안분", addition - before] as [string, number]] : []),
     ];
-    return terms.length > 1
+    return (terms.length > 1
       ? `${terms.map(([l, v]) => `${l} ${fmt(v)}`).join(" + ")} = ${fmt(displayExp)} (§97②1호)`
-      : `${terms[0][0]} = ${fmt(displayExp)} (§97②1호 — 실지거래가액 파트 가산)`;
+      : `${terms[0][0]} = ${fmt(displayExp)} (§97②1호 — 실지거래가액 파트 가산)`) + incidentalNote;
   }
 
   if (isLandProp(p.propertyId)) {
