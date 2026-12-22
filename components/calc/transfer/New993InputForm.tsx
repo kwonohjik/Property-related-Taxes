@@ -26,6 +26,7 @@ import { New99LuxuryHouseFields } from "@/components/calc/transfer/New99LuxuryHo
 import { New99AppurtenantLandFields } from "@/components/calc/transfer/New99LuxuryHouseFields";
 import { New99FirstContractField } from "@/components/calc/transfer/New99LuxuryHouseFields";
 import { NEW_99_3_ADDENDA_6762 } from "@/lib/tax-engine/legal-codes/transfer-house";
+import { NEW_HOUSING_SUB_ARTICLE } from "@/lib/tax-engine/legal-codes/transfer-house";
 import type { AssetReductionForm } from "@/lib/stores/calc-wizard-store";
 import type { RedevMemberFormScope } from "@/lib/calc/redev-field-scope";
 import { RedevMemberNewHouseFields } from "@/components/calc/transfer/RedevMemberNewHouseFields";
@@ -286,6 +287,10 @@ export function New993InputForm({
           <p className="text-micro text-primary leading-relaxed">
             ℹ️ 1호 매매계약일은 <strong>상단 펼침 영역의 &ldquo;매매계약일 (분양/매매)&rdquo;</strong>을 사용합니다.
             §99의3 시한 판정 + 고가주택 적용기준일이 동일하게 처리됩니다.
+          </p>
+          <p className="mt-1 text-micro text-primary leading-relaxed" data-testid="new993-unfinished-acq-date-hint">
+            ℹ️ 잔금을 치른 날까지 아파트가 완공되지 않았다면 취득일은 잔금일이 아니라 완공된 날(사용승인일 — 그 전에 사실상 사용했거나
+            임시사용승인을 받았으면 그중 빠른 날)입니다. 자산의 취득일을 확인하세요 ({NEW_HOUSING_SUB_ARTICLE.UNFINISHED_ASSET_ACQ_DATE}).
           </p>
         </div>
       )}

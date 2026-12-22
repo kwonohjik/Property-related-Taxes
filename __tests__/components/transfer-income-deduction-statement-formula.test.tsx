@@ -134,3 +134,22 @@ describe("🔴 구별력 — echo 없는 구 저장 이력", () => {
     expect(t).not.toContain("기준시가 112,969,780");
   });
 });
+
+// 사례 26 풀이(2026-12-22) — 괄호에 조문 번호만 있으면 「§99의3 §90②」처럼 두 법령이 섞여 읽힌다. 법령명을 붙인다.
+describe("소득금액 감면대상 산식 괄호 — 법령명 표기", () => {
+  const CASE26: IncomeDeductionFormulaSource = {
+    articleLabel: "§99의3",
+    isWithin5Years: false,
+    reducibleTransferIncome: 179_917_278,
+    transferIncomeApplied: 415_118_683,
+    standardPriceAtAcquisition: 547_010_030,
+    standardPriceAt5Years: 700_000_000,
+    standardPriceAtTransfer: 900_000_000,
+    signCase: "all_positive",
+  };
+  it("조세특례제한법 §99의3 · 소득세법 §90② — 법령명 없는 「§99의3 §90②」가 아니다", () => {
+    const t = text(buildIncomeDeductionReducibleFormula(CASE26, 415_118_683));
+    expect(t).toContain("= 179,917,278 (조세특례제한법 §99의3 · 소득세법 §90② 소득금액 차감)");
+    expect(t).not.toContain("§99의3 §90②");
+  });
+});
