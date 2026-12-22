@@ -42,7 +42,7 @@ const INDUSTRY_OPTIONS: { value: StartupIndustry; label: string }[] = [
  * (계획: docs/00-pm/acquisition-business-58-2-58-3-80.plan.md §7). 칸 노출 술어는 `lib/calc/acquisition-business-reduction-fields.ts`
  * (④·⑧과 같은 소스). 일몰은 취득일이 아니라 창업일(2026.12.31.)에 걸려 엔진이 사유로 판정한다 — 화면은 기간 미리보기만 낸다.
  * 과밀억제권역 여부는 이 카드가 직접 묻는다(Step4 「과밀억제권역」은 취득 부동산 소재 칸이라 재사용하지 않는다 · D-7).
- * 입력 순서 = 엔진 판정 순서(구분 → 창업일·확인일 → 청년 → 창업 장소 → 업종 → 확인 칸).
+ * 입력 순서 = 엔진 판정 순서(구분 → 창업일·확인일 → 청년 → 창업 장소(창업중소기업만 · ②에는 지역 요건 없음) → 업종 → 확인 칸).
  */
 export function Step5Startup({ form, set }: Props) {
   const f = useMemo(() => startupFlags(form), [form]);
@@ -55,18 +55,19 @@ export function Step5Startup({ form, set }: Props) {
       tone="violet"
       data-testid="startup-card"
       title="창업중소기업 감면 (지방세특례제한법 §58의3)"
-      description="과밀억제권역 밖에서 창업한 중소기업(창업벤처 포함)이 창업일부터 4년(청년창업 5년) 이내에 사업을 계속 영위하려고 취득하는 부동산 — 취득세 75% 경감 · 2026.12.31.까지 창업한 기업"
+      description="과밀억제권역 밖에서 창업한 중소기업이 창업일부터, 창업벤처중소기업(창업 장소 무관)이 벤처 확인일부터 4년(청년창업 5년) 이내에 사업을 계속 영위하려고 취득하는 부동산 — 취득세 75% 경감 · 2026.12.31.까지 창업한 기업"
       checked={form.isStartupReduction}
       onCheckedChange={(v) => set("isStartupReduction", v)}
       trailing={
         <TaxHelp
           title="창업중소기업·창업벤처중소기업 취득세 경감 (지특법 §58의3)"
-          summary="과밀억제권역 밖에서 창업한 중소기업이 창업일부터 4년(청년창업 5년) 이내에 창업일 당시 업종의 사업을 계속 영위하기 위해 취득하는 부동산의 취득세를 75% 경감합니다."
+          summary="과밀억제권역 밖에서 창업한 중소기업(창업일부터)과 창업벤처중소기업(벤처 확인일부터 · 창업 장소 무관)이 4년(청년창업 5년) 이내에 창업일 당시 업종의 사업을 계속 영위하기 위해 취득하는 부동산의 취득세를 75% 경감합니다."
           details={`## 요건
 - **창업일**은 법인은 설립등기일, 개인은 사업자등록일(시행령 §29의2①)이며 **2026.12.31.까지 창업**한 기업이 대상입니다
-- **2021.1.1. 전에 창업한 기업**은 종전 규정(수도권과밀억제권역·24개 업종)을 따르므로 이 계산기 범위 밖입니다(법률 제17771호 부칙 제9조)
+- **창업중소기업**은 **과밀억제권역 밖에서 창업**해야 합니다(§58의3①)
+- **2021.1.1. 전에 창업한 기업**은 종전 규정(창업중소기업은 수도권과밀억제권역·24개 업종)을 따르므로 이 계산기 범위 밖입니다(법률 제17771호 부칙 제9조)
 - 취득은 창업일부터 **4년**(청년창업기업은 **5년**) 이내여야 하고, 신축은 사용승인일이 취득일입니다 — 창업일 전 취득은 대상이 아닙니다
-- **창업벤처중소기업**은 창업일부터 3년 이내에 벤처기업으로 확인받은 기업으로 **확인일**부터 4년(청년 5년) 이내 취득이며, 이 계산기는 취득일 2024.1.1. 이후만 판정합니다
+- **창업벤처중소기업**은 창업일부터 3년 이내에 벤처기업으로 확인받은 기업으로 **확인일**부터 4년(청년 5년) 이내 취득이며, 이 계산기는 취득일 2024.1.1. 이후만 판정합니다 — 창업 장소(과밀억제권역) 요건은 없습니다(§58의3②)
 - 업종은 광업·제조업·건설업·정보통신업(일부 제외)·전문과학기술 등 12종 한정(§58의3④)
 - 개인이 창업한 뒤 법인 명의로 취득하거나 같은 종류 사업을 확장하는 경우 등은 **창업으로 보지 않습니다**(§58의3⑥)
 - 취득 부동산 **전부를 직접 사용**하는 경우만 계산합니다 — 일부를 임대하면 직접 사용 부분만 면적 안분해야 해 범위 밖입니다
@@ -120,14 +121,16 @@ export function Step5Startup({ form, set }: Props) {
               hint="창업 당시 대표자 나이(병역 기간 최대 6년 차감) · 법인은 지배주주등으로서 최대주주·최대출자자여야 합니다 — 「예」이면 취득 기간이 5년입니다 (시행령 §29의2②)"
             />
             {preview && <p data-testid="startup-period-preview" className="text-xs">{preview}</p>}
-            <YesNoField
-              label="창업 장소가 과밀억제권역 밖"
-              name="startupOutsideCongestion"
-              testId="startup-outside-congestion"
-              value={form.startupOutsideCongestion}
-              onChange={(v) => set("startupOutsideCongestion", v)}
-              hint="창업한 장소가 수도권정비계획법상 과밀억제권역 밖이어야 합니다 — 취득 부동산의 소재를 묻는 「중과 분기」 단계의 「과밀억제권역 소재」와 별개의 질문입니다"
-            />
+            {f.outsideCongestion && (
+              <YesNoField
+                label="창업 장소가 과밀억제권역 밖"
+                name="startupOutsideCongestion"
+                testId="startup-outside-congestion"
+                value={form.startupOutsideCongestion}
+                onChange={(v) => set("startupOutsideCongestion", v)}
+                hint="창업중소기업은 창업한 장소가 수도권정비계획법상 과밀억제권역 밖이어야 합니다(창업벤처중소기업은 이 요건이 없습니다) — 취득 부동산의 소재를 묻는 「법인·특수」 단계의 「과밀억제권역 소재」와 별개의 질문입니다"
+              />
+            )}
             <div data-testid="startup-industry">
               <p className={labelCls}>창업 업종 (§58의3④)</p>
               <RadioCardGroup<StartupIndustry>

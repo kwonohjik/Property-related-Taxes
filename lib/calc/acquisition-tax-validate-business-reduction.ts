@@ -15,6 +15,7 @@ import { startupFlags } from "@/lib/calc/acquisition-business-reduction-fields";
 import { trialRunDaysOf } from "@/lib/calc/acquisition-business-reduction-fields";
 import { isListedSigunguCode } from "@/lib/calc/acquisition-local-reduction-fields";
 import { parseAmount } from "@/lib/calc/number-parse";
+import { isRealIsoDate } from "@/lib/tax-engine/utc-date";
 
 const OFF = "해당하지 않으면 이 감면을 끄세요.";
 /** 저장본 복원값의 음수 — 화면 금액 칸은 음수를 만들지 않지만 ⑫ Zod `nonnegative`가 400을 내므로 먼저 막는다 */
@@ -30,6 +31,11 @@ function validateKnowledgeCenter(form: FormState): string | null {
     if (f.leaseToSme && !form.knowledgeCenterSme) return `${head} — 분양·임대 대상이 중소기업인지 확인하세요 — ${OFF}`;
     if (f.region && !isListedSigunguCode(form.knowledgeCenterRegionCode.trim())) return `${head} — 지식산업센터 소재지 시·군·구를 고르세요 (2026.1.1. 이후 취득의 수도권 15% 판정).`;
     if (f.approvalDate && !form.knowledgeCenterApprovalDate.trim()) return `${head} — 수도권 소재는 지식산업센터 설립승인일을 입력하세요 (2026.1.1. 이후 승인분만 15%).`;
+    // 신축·증축은 취득일 = 사용승인일 — 설립승인이 그 뒤일 수 없다(입력 모순). 토지 매입 뒤 승인은 가능하므로 건축물만
+    const approval = form.knowledgeCenterApprovalDate.trim();
+    if (f.approvalDate && form.propertyType === "building" && isRealIsoDate(approval) && approval > f.acquisitionDate) {
+      return `${head} — 설립승인일(${approval})이 사용승인일(취득일 ${f.acquisitionDate}) 뒤입니다 — 지식산업센터 설립승인은 신축·증축 전에 받으므로 날짜를 확인하세요.`;
+    }
     return null;
   }
   if (!form.knowledgeCenterFirstSale) return `${head} — 지식산업센터를 설립한 자로부터 최초로 분양받았는지 확인하세요 — ${OFF}`;
@@ -46,7 +52,7 @@ function validateStartup(form: FormState): string | null {
   if (!form.startupDate.trim()) return `${head} — 창업일(${form.acquiredBy === "corporation" ? "법인 설립등기일" : "사업자등록일"})을 입력하세요.`;
   if (f.venture && !form.ventureConfirmDate.trim()) return `${head} — 벤처기업 최초 확인일을 입력하세요.`;
   if (!answered(form.startupYouth)) return `${head} — 청년창업기업(대표자 15~34세)인지 선택하세요.`;
-  if (!answered(form.startupOutsideCongestion)) return `${head} — 창업 장소가 과밀억제권역 밖인지 선택하세요.`;
+  if (f.outsideCongestion && !answered(form.startupOutsideCongestion)) return `${head} — 창업 장소가 과밀억제권역 밖인지 선택하세요.`;
   if (!form.startupIndustry) return `${head} — 창업 업종(§58의3④ 12종)을 선택하세요.`;
   if (!answered(form.startupIndustryExcluded)) return `${head} — 업종 안 제외 항목(비디오물 감상실·뉴스 제공·가상자산 매매중개 등)에 해당하는지 선택하세요.`;
   if (!form.startupNotExcludedCase) return `${head} — 창업으로 보지 않는 경우(§58의3⑥)가 아닌지 확인하세요 — ${OFF}`;

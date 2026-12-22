@@ -16,7 +16,7 @@ const Row = ({ label, value }: { label: string; value: number }) => (
 );
 
 const PATH_LABEL: Record<string, string> = {
-  founder: "설립자(§58의2①) — 신축·증축하여 취득",
+  founder: "설립자(§58의2①) — 신축·증축 또는 건축할 토지 매매",
   first_buyer: "설립자로부터 최초 분양받은 입주자(§58의2②)",
 };
 
