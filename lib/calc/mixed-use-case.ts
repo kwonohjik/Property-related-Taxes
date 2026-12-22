@@ -28,6 +28,26 @@
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { multiplyByArea } from "@/lib/tax-engine/area-utils";
 
+/**
+ * 보유 중 일부 용도변경이 「상가 → 주택」인가 — 이 겸용주택에는 §164⑦ 3-시점 환산(PHD)을 쓰지 않는다.
+ *
+ * §164⑦은 개별주택가격이 「공시되기 전에 **취득한 주택**」의 취득당시 기준시가를 정한다. 「취득시 전체 상가」면 취득 당시
+ * 주택이 없었고, 취득시 기준시가는 취득일 현재 용도(상가)로 판정한다(국세청 재일46014-2396 · 주택→상가 쪽
+ * 부동산거래관리과-230·서면-2015-부동산-0538도 취득 당시 용도를 따른다 — 상가→주택을 직접 다룬 해석례는 없다).
+ * 엔진의 상가→주택 경로는 취득시 상가 기준시가를 양도시 면적 비율로 나눈다. PHD를 켜면 이를 건너뛰고 주택분을 §164⑦로
+ * 환산해(최초공시 < 용도변경이면 Case A 「건물 전체 주택」 모델까지) 세액이 갈렸다(2026-12-22 실측 −2,499만~+6,233만).
+ * ⑤ 토글(`MixedUseLegacyStdPrice` — 용도변경이 있으면 이 레이아웃만 그린다 · 켜기만 막음)·⑧이 이 술어를 쓰고, ⑫는 같은 조건을 거울로 둔다.
+ */
+export function mixedPhdBlockedByCommercialToHouse(
+  asset: Pick<AssetForm, "hasPartialUsageChange" | "partialChangeDirection">,
+): boolean {
+  return asset.hasPartialUsageChange === true && asset.partialChangeDirection === "commercial_to_house";
+}
+
+/** 상가 → 주택 겸용에 PHD를 켤 수 없는 이유 — ⑤ 비활성 사유·⑧ 오류가 같은 문장을 쓴다. */
+export const MIXED_C2H_PHD_REASON =
+  "취득시 전체가 상가였던 겸용주택(상가 → 주택 용도변경)은 개별주택가격 미공시 환산(§164⑦)을 쓰지 않습니다 — 취득 당시 주택이 아니었으므로 취득시 기준시가는 취득 당시 용도(상가)의 기준시가입니다";
+
 /** Case A(용도변경 house→commercial + 최초공시<용도변경) 여부. */
 export function isMixedUseCaseA(asset: AssetForm): boolean {
   // 4부분 안분의 축인 「최초공시 시점」은 PHD에서만 나온다 — 헤더 주석 참조.

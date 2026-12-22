@@ -25,6 +25,7 @@ import {
 } from "@/lib/tax-engine/mixed-use-housing-std";
 import { buildMixedUsePayload } from "@/lib/calc/transfer-tax-api-mixed-use";
 import { validateMixedUseAsset } from "@/lib/calc/transfer-tax-validate-mixed-use-asset";
+import { mixedPhdBlockedByCommercialToHouse } from "@/lib/calc/mixed-use-case";
 import { collectWithFields } from "@/lib/calc/transfer-tax-validate-field";
 import { mixedUseAssetSchema } from "@/lib/api/transfer-tax-schema-mixed-use";
 import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
@@ -216,22 +217,29 @@ function validated(a: AssetForm): { msg: string | null; field: string | undefine
  * ⑧이 **N과 무관한 이유로 먼저 막는** 셀의 분류 — 조용히 건너뛰지 않고 이유를 단언한다.
  *  · `h`   : 취득시 개별주택가격(H) 미입력(상속·증여 제외) — ⑧이 H 칸으로 막는다(N 검사 이전).
  *  · `unsup`: ⑧이 명시적으로 막는 미지원 조합(실가·감정·상속·증여 × 용도변경, 실가 × PHD) — 어느 쪽에서도 N 칸 오류는 아니다.
+ *  · `c2hPhd`: 상가 → 주택 × PHD — §164⑦은 취득 당시 주택에만 적용되어 ⑧이 PHD 토글로 막는다(`mixedPhdBlockedByCommercialToHouse` · 2026-12-22).
  */
-function blockKind(a: AssetForm): "ok" | "h" | "unsup" | "other" {
+function blockKind(a: AssetForm): "ok" | "h" | "unsup" | "c2hPhd" | "other" {
   const v = validated(a);
   if (v.msg === null) return "ok";
+  if (v.field === "usePreHousingDisclosure") return "c2hPhd";
   if (v.field === "mixedAcqHousingPrice") return "h";
   if (/조합은 아직 지원하지 않습니다/.test(v.msg)) return "unsup";
   return "other";
 }
 
-const EXPECTED_COUNT = { ok: 74, h: 14, unsup: 72, other: 0 };
+// 2026-12-22 — 상가→주택 × PHD ON 20셀이 c2hPhd로 이동(종전 ok 4 · unsup 16).
+const EXPECTED_COUNT = { ok: 70, h: 14, unsup: 56, c2hPhd: 20, other: 0 };
 
 describe("⑧ validate ⇔ ⑤ 일치 — 술어 참이면 미입력 차단(그 입력칸으로 이동), 거짓이면 요구 안 함 (격자)", () => {
   it.each(GRID.map((g) => [g.name, g.asset] as const))("%s", (_n, a) => {
     const kind = blockKind(a);
     // 선행 오류가 있는 셀은 skip이 아니라 **분류된 이유**여야 한다 — 이유 불명의 선행 오류는 실패(공허 통과 방지).
-    expect(["ok", "h", "unsup"], `이유 불명의 ⑧ 선행 오류: ${validated(a).msg}`).toContain(kind);
+    expect(["ok", "h", "unsup", "c2hPhd"], `이유 불명의 ⑧ 선행 오류: ${validated(a).msg}`).toContain(kind);
+    if (kind === "c2hPhd") {
+      expect(mixedPhdBlockedByCommercialToHouse(a) && a.usePreHousingDisclosure === true).toBe(true);
+      return;
+    }
     if (kind === "h") {
       // H 없음 + 상속·증여 외: ⑧이 H 칸으로 막는다 = leaf가 H를 요구하는 조합(⑧ ⊇ leaf)
       expect(needsMixedHousingPriceAtAcq(a)).toBe(true);
@@ -246,7 +254,7 @@ describe("⑧ validate ⇔ ⑤ 일치 — 술어 참이면 미입력 차단(그 
   });
 
   it("격자 단언 셀 수가 고정돼 있다 — 단언 셀 / H 선행 / 미지원 조합 (공허 통과 방지)", () => {
-    const count = { ok: 0, h: 0, unsup: 0, other: 0 };
+    const count = { ok: 0, h: 0, unsup: 0, c2hPhd: 0, other: 0 };
     for (const g of GRID) count[blockKind(g.asset)]++;
     // 160셀 = PHD(2) × 방향(4) × 취득원인(5) × 취득일(2) × H(2) — 숫자가 바뀌면 fixture·⑧ 선행 검증이 달라진 것이다.
     expect(count).toEqual(EXPECTED_COUNT);

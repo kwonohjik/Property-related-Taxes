@@ -188,6 +188,15 @@ export const mixedUseAssetSchema = z.object({
     ctx.addIssue({ code: "custom", message: "usePreHousingDisclosure=true이면 preHousingDisclosure(3-시점 환산 입력)가 필요합니다", path: ["preHousingDisclosure"] });
   }
   const phd = v.usePreHousingDisclosure === true ? v.preHousingDisclosure : undefined;
+  // 상가 → 주택 용도변경 × §164⑦ — ⑧ `mixedPhdBlockedByCommercialToHouse`의 거울. 취득 당시 주택이 아니면 §164⑦ 대상이 아니다
+  //   (엔진은 방향을 보지 않고 최초공시 < 용도변경이면 Case A 「건물 전체 주택」 모델로 계산했다 — 2026-12-22 실측).
+  if (phd && v.partialUsageChange?.direction === "commercial_to_house") {
+    ctx.addIssue({
+      code: "custom",
+      message: "상가 → 주택 용도변경 겸용주택에는 개별주택가격 미공시 환산(§164⑦)을 쓰지 않습니다 — 취득 당시 주택이 아니었습니다",
+      path: ["usePreHousingDisclosure"],
+    });
+  }
   // 주택분 환산 분자(`transfer-tax-mixed-use-helpers.ts` `housingPrice ?? 0`) — 실가·추계·상속·증여·PHD·상가→주택
   // 용도변경은 다른 원천을 쓴다.
   if (

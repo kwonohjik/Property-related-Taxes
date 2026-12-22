@@ -119,6 +119,15 @@ describe("⑤ PHD 토글 노출 — 환산에서만 (방식 leaf)", () => {
     expect(screen.queryAllByText(TOGGLE).length).toBe(0);
   });
 
+  it("자동 ON effect — 상가 → 주택 용도변경 겸용은 켜지 않는다(§164⑦은 취득 당시 주택에만 · `mixedPhdBlockedByCommercialToHouse`) · 주택 → 상가는 켠다", () => {
+    const mixed = { ...METHOD.est, isMixedUseHouse: true, hasPartialUsageChange: true, usePreHousingDisclosure: false, acquisitionDate: "2000-03-01" };
+    const c2h = render(<Harness init={{ ...mixed, partialChangeDirection: "commercial_to_house" }} />);
+    expect(screen.getByTestId("state-probe").dataset.phd).toBe("false");
+    c2h.unmount();
+    render(<Harness init={{ ...mixed, partialChangeDirection: "house_to_commercial" }} />);
+    expect(screen.getByTestId("state-probe").dataset.phd).toBe("true");
+  });
+
   it("첫 자산이 아니면 환산에서만 «첫 자산에서만» 안내 — 감정은 안내 없음(종전과 같음)", () => {
     const a = render(<Harness nonPrimary init={{ ...METHOD.est }} />);
     expect(screen.queryAllByText(NON_PRIMARY_NOTICE).length).toBeGreaterThan(0);

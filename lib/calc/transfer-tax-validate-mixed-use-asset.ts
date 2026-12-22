@@ -7,6 +7,8 @@ import { parseAmount } from "@/lib/calc/number-parse";
 import { isPhdEligible } from "./phd-eligibility";
 import { mixedSec163_9CompareOf } from "./mixed-use-sec163-9";
 import { isMixedUseCaseA } from "./mixed-use-case";
+import { mixedPhdBlockedByCommercialToHouse } from "./mixed-use-case";
+import { MIXED_C2H_PHD_REASON } from "./mixed-use-case";
 import { validateMixedUseAreas } from "./transfer-tax-validate-mixed-area";
 import { validateMixedUseExprAsset } from "./transfer-tax-validate-expropriation";
 import { validateMixedUseInheritanceAsset } from "./transfer-tax-validate-mixed-use-inheritance";
@@ -74,6 +76,9 @@ export function validateMixedUseAsset(
     );
   const commonErr = validateMixedUseDatesAndAreas(asset, label, formTransferDate);
   if (commonErr) return commonErr;
+  // ⑧ 상가 → 주택 용도변경 × §164⑦ 3-시점 환산 — ⑤ 토글(켜기만 막음)·⑫와 같은 술어. 켜진 채 남은 값은 여기서 끄게 한다.
+  if (mixedUsePhdEffective(asset) && mixedPhdBlockedByCommercialToHouse(asset))
+    return fieldError("usePreHousingDisclosure", `${label}: ${MIXED_C2H_PHD_REASON}. 「취득 당시 개별주택가격 미공시」를 끄세요.`);
   if (!asset.mixedTransferHousingPrice || parseAmount(asset.mixedTransferHousingPrice) <= 0)
     return fieldError("mixedTransferHousingPrice", `${label}: 양도시 개별주택공시가격을 입력하세요. (양도시 기준시가)`);
   // ⑧ Validation fallback — UI 표시·API 변환이 mixedTransfer || phdLandPricePerSqmAtTransfer 로
