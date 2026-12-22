@@ -220,14 +220,14 @@ describe("늦게 취득한 지분 — 그 지분을 보유한 동안의 거주�
     const f = second(redevOrMixed(APT, false), { acquisitionDate: "2015-03-03" });
     const t = await calc(f);
     expect(t.status).toBe(200);
-    expect(t.warnings.some((w: string) => w.includes("지분별 보유기간 안에서 판정"))).toBe(true);
+    expect(t.warnings.some((w: string) => w.includes("지분마다 그 지분의 취득시기로 판정"))).toBe(true);
   });
 
   it("고지 — 늦게 취득한 지분이 있을 때만", async () => {
     const later = await calc(withPrimary(house(["50", "50"], "1500000000", ONE, [D2015, G]), LIVED_TO_END));
     const same = await calc(house(["50", "50"], "1500000000", ONE, [D2015, D2015]));
-    expect(later.warnings.some((w: string) => w.includes("지분별 보유기간 안에서 판정"))).toBe(true);
-    expect(same.warnings.some((w: string) => w.includes("지분별 보유기간 안에서 판정"))).toBe(false);
+    expect(later.warnings.some((w: string) => w.includes("지분마다 그 지분의 취득시기로 판정"))).toBe(true);
+    expect(same.warnings.some((w: string) => w.includes("지분마다 그 지분의 취득시기로 판정"))).toBe(false);
   });
 });
 

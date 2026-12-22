@@ -207,10 +207,10 @@ describe("[집계 소제목] G-4 — 자산별 echo에서 파생한다", () => {
     const a = aggOf([splitItem("AE"), plainLand()]);
     const h = headings(a);
     expect(h.acq).toContain("산정방식: 실거래가·환산취득가");
-    expect(h.acq).not.toContain("자산별 실제 거래가액 합계");
+    expect(h.acq).not.toContain("자산별 실지거래가액 합계");
     expect(h.exp).toContain("실거래가 파트는 자본적지출·양도비");
     expect(h.exp).toContain("개산공제");
-    expect(h.exp).not.toContain("자산별 양도비 합계");
+    expect(h.exp).not.toContain("자산별 자본적지출·양도비 합계");
   });
 
   it("평범한 환산 토지만 — 「자산별 환산취득가 합계」 (종전: 거짓 「실제 거래가액」)", () => {
@@ -224,8 +224,8 @@ describe("[집계 소제목] G-4 — 자산별 echo에서 파생한다", () => {
   it("전부 실가 — 종전 소제목 그대로 (회귀 0)", () => {
     const a = aggOf([plainLand(), { ...plainLand(), propertyId: "np3", propertyLabel: "건3" }]);
     const h = headings(a);
-    expect(h.acq).toBe("자산별 실제 거래가액 합계 (자본적지출은 필요경비 — §97① 2호)");
-    expect(h.exp).toBe("자산별 양도비 합계 (중개수수료·법무사 비용 등) — 소득세법 §97 ① 3호");
+    expect(h.acq).toBe("자산별 실지거래가액 합계 (상속·증여 자산은 평가액 — 소득세법 시행령 §163 ⑨ · 자본적지출은 필요경비 — §97① 2호)");
+    expect(h.exp).toBe("자산별 자본적지출·양도비 합계 — 소득세법 §97 ① 2호·소득세법 §97 ① 3호");
   });
 
   it("어댑터 플래그는 상수 false가 아니라 echo 파생 — 전부 환산일 때만 true", () => {

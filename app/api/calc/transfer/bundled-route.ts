@@ -48,7 +48,9 @@ import type { MixedUseBurdenedGiftBreakdown } from "@/lib/tax-engine/types/mixed
 import { GB_BG_SELF_BUILT_NOTICE } from "@/lib/tax-engine/general-building-bg-penalty-signal";
 
 const AXIS_B_LATER_SHARE_RESIDENCE_NOTICE =
-  "지분별 취득일이 달라 거주기간을 지분별 보유기간 안에서 판정했습니다. 증여·상속 지분의 공제율 기산은 사전-2025-법규재산-0506을 따랐고, 매매로 추가 취득한 지분을 정면으로 다룬 해석은 확인하지 못했습니다 — 확인 필요.";
+  "지분별 취득일이 달라 1세대1주택 비과세의 보유·거주 요건을 지분마다 그 지분의 취득시기로 판정했습니다(사전-2022-법규재산-1097 — 상속 지분에 매매·증여로 지분을 더한 사안). " +
+  "거주기간은 그 지분의 보유기간 안에서만 셉니다. 증여·상속 지분의 장기보유특별공제 거주 공제율 기산은 사전-2025-법규재산-0506을 따랐고, " +
+  "매매로 추가 취득한 지분의 공제율 기산을 정면으로 다룬 해석은 확인하지 못했습니다 — 확인 필요.";
 const AXIS_B_LATER_SHARE_SURCHARGE_NOTICE =
   "지분별 취득일이 달라 다주택 중과 배제의 보유기간·취득 시기 요건을 지분마다 그 지분의 취득일로 판정했습니다. 매매로 추가 취득한 지분을 정면으로 다룬 해석은 확인하지 못했습니다 — 확인 필요.";
 
@@ -487,7 +489,8 @@ export function calculateBundledTransfer(
     // 두 번째 이후 주택은 증여·상속 취득 경위(집행기준 104-0-10)를 묻지 않아 위기 취득 특례가 그대로 남는다 — 그 사실을 고지한다(세액 불변).
     for (const n of bundledCrisisOriginNotices(companions, aggregated)) if (!aggregated.warnings.includes(n)) aggregated.warnings.push(n);
   }
-  // 늦게 취득한 지분 — 거주를 지분별 보유기간으로 판정했다. 매매 추가 취득은 정면 해석을 확인하지 못해 고지한다(`axis-b-share-residence-overcount.plan.md` Q-3 a).
+  // 늦게 취득한 지분 — 비과세 보유·거주 요건을 지분별로 판정했다(사전-2022-법규재산-1097). 매매 추가 지분의 공제율 기산은 정면 해석을 확인하지 못해 고지한다
+  // (`axis-b-share-residence-overcount.plan.md` Q-3 a → `mokdong-share-followups.plan.md` Q-3 a로 문구 정정).
   if (
     isFullFractionalBundle &&
     (isOneHouseExemptionAsset(engineInput.propertyType) || engineInput.propertyType === "mixed-use-house") &&

@@ -60,7 +60,7 @@ describe("R-c05-03 단건·집계 필요경비 산식 (DetailedStatementFormulaB
 
   it("M8-3 집계 fallback 소제목 — 산정방식 집합이 없을 때", () => {
     expect(buildNecessaryExpenseFormula(res({ usedEstimatedAcquisition: false }), true, 0)).toBe(
-      `자산별 양도비 합계 (중개수수료·법무사 비용 등) — ${TRANSFER_COST}`,
+      `자산별 자본적지출·양도비 합계 — 소득세법 §97 ① 2호·${TRANSFER_COST}`,
     );
     expect(buildNecessaryExpenseFormula(res({ usedEstimatedAcquisition: true }), true, 0)).toBe(
       `자산별 개산공제·양도비 합계 — ${LUMP}·${TRANSFER_COST}`,
@@ -80,7 +80,7 @@ describe("R-c05-03 단건·집계 필요경비 산식 (DetailedStatementFormulaB
 
 describe("R-c11-02 집계 소제목 (split-acq-text `aggregateExpenseHeading`)", () => {
   it("M8-5 전부 실거래가 → ①3호 · 전부 환산/부담부증여 기준시가 → ②2호 + §163⑥ · ①3호", () => {
-    expect(aggregateExpenseHeading(new Set(["actual"]))).toBe(`자산별 양도비 합계 (중개수수료·법무사 비용 등) — ${TRANSFER_COST}`);
+    expect(aggregateExpenseHeading(new Set(["actual"]))).toBe(`자산별 자본적지출·양도비 합계 — 소득세법 §97 ① 2호·${TRANSFER_COST}`);
     for (const m of ["estimated", "bgStandard"] as const) {
       expect(aggregateExpenseHeading(new Set([m]))).toBe(`자산별 개산공제·양도비 합계 — ${LUMP}·${TRANSFER_COST}`);
     }

@@ -231,7 +231,8 @@ export function BundledAllocationCard({ apportionment, aggregated, ownershipMap,
   const gbViews = useMemo(() => gbBlockViewsOf(aggregated, apportionment, formData), [aggregated, apportionment, formData]);
   // 겸용주택 × 부담부증여 × 함께 양도 — 자산별 4부분 명세(증여세는 계약 단위 1회라 아래 §159 명세 카드에 있다 · PR-B Q-7)
   const mixedBgViews = useMemo(() => mixedBgBundleViewsOf(aggregated, apportionment, formData), [aggregated, apportionment, formData]);
-  const receiveOnlyShares = isFullFractionalBundle(formData.assets, formData.assetSplitMode) && allPropertiesReceiveOnly(aggregated.properties);
+  const fractionalBundle = isFullFractionalBundle(formData.assets, formData.assetSplitMode);
+  const receiveOnlyShares = fractionalBundle && allPropertiesReceiveOnly(aggregated.properties);
   /**
    * 출력 항목 선택 — 단건(`TransferTaxResultView`)과 동일한 패널.
    * 일반건물·일괄양도는 이 카드가 결과뷰 종착지인데 종전에는 패널 자체가 없어
@@ -374,25 +375,28 @@ export function BundledAllocationCard({ apportionment, aggregated, ownershipMap,
       {!receiveOnlyShares && (
       <div className="rounded-lg border bg-card p-4 shadow-sm">
         <div className="flex items-center justify-between mb-3">
-          <h3 className="font-semibold text-base">양도가액 안분</h3>
-          <LawArticleModal legalBasis={apportionment.legalBasis} />
+          {/* 축 B(같은 물건 지분 분할)는 양도가액을 「총양도가 × 지분율」로 정한다 — 기준시가 안분(영 §166⑥)이 아니라 기준시가 열(0원)·조문 배지를 그리지 않는다. */}
+          <h3 className="font-semibold text-base">{fractionalBundle ? "양도가액 지분 배분" : "양도가액 안분"}</h3>
+          {!fractionalBundle && <LawArticleModal legalBasis={apportionment.legalBasis} />}
         </div>
         <table className="w-full">
           <thead>
             <tr className="border-b text-xs text-muted-foreground">
               <th className="pb-1 pr-2 text-left font-normal">구분</th>
-              <th className="pb-1 pr-2 text-right font-normal">기준시가</th>
-              <th className="pb-1 pr-2 text-right font-normal">비율</th>
-              <th className="pb-1 text-right font-normal">안분 양도가액</th>
+              {!fractionalBundle && <th className="pb-1 pr-2 text-right font-normal">기준시가</th>}
+              <th className="pb-1 pr-2 text-right font-normal">{fractionalBundle ? "지분율" : "비율"}</th>
+              <th className="pb-1 text-right font-normal">{fractionalBundle ? "양도가액" : "안분 양도가액"}</th>
             </tr>
           </thead>
           <tbody>
             {apportionment.apportioned.map((a) => (
               <tr key={a.assetId} className="border-b last:border-0 text-sm">
                 <td className="py-1.5 pr-2">{a.assetLabel}</td>
-                <td className="py-1.5 pr-2 text-right font-mono tabular-nums">
-                  {formatKRW(a.standardPriceAtTransfer)}
-                </td>
+                {!fractionalBundle && (
+                  <td className="py-1.5 pr-2 text-right font-mono tabular-nums">
+                    {formatKRW(a.standardPriceAtTransfer)}
+                  </td>
+                )}
                 <td className="py-1.5 pr-2 text-right text-muted-foreground">
                   {(a.displayRatio * 100).toFixed(2)}%
                 </td>
@@ -405,9 +409,11 @@ export function BundledAllocationCard({ apportionment, aggregated, ownershipMap,
           <tfoot>
             <tr className="font-semibold text-sm">
               <td className="pt-2 pr-2">합계</td>
-              <td className="pt-2 pr-2 text-right font-mono tabular-nums">
-                {formatKRW(apportionment.totalStandardAtTransfer)}
-              </td>
+              {!fractionalBundle && (
+                <td className="pt-2 pr-2 text-right font-mono tabular-nums">
+                  {formatKRW(apportionment.totalStandardAtTransfer)}
+                </td>
+              )}
               <td className="pt-2 pr-2 text-right">100%</td>
               <td className="pt-2 text-right font-mono tabular-nums">
                 {formatKRW(apportionment.apportioned.reduce((s, a) => s + a.allocatedSalePrice, 0))}
