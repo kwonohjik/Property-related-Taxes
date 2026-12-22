@@ -105,3 +105,43 @@ describe("축 A — 키가 동·호를 본다", () => {
     expect(t1).toContain("501");
   });
 });
+
+/**
+ * 축 C — 동·호 목록이 없는 물건(상가 등)은 호수를 적을 곳이 상세주소 칸뿐이다.
+ * 종전에는 키·제목이 상세주소를 보지 않아 「1층 12호」 이력을 「1층 13호」가 덮어썼다.
+ * 계획서: docs/00-pm/commercial-yongdu-findings-fix.plan.md §3
+ */
+describe("축 C — 동·호가 없으면 상세주소로 가른다", () => {
+  beforeEach(async () => { await resetLocalDB(); });
+  const detail = (addressDetail: string, over: Record<string, unknown> = {}) => ({
+    assets: [{ addressJibun: JIBUN, addressDetail, ...over }],
+    transferDate: "2026-06-03",
+  });
+
+  it("K-9: 같은 지번·같은 양도일의 12호와 13호 → 이력 2건, 12호를 다시 저장하면 그 이력을 갱신", async () => {
+    const repo = createCalculationRepository(UID);
+    const a = await repo.saveOrUpdateByBusinessKey(rec(detail("1층 12호"), { totalTax: 111 }));
+    const b = await repo.saveOrUpdateByBusinessKey(rec(detail("1층 13호"), { totalTax: 222 }));
+    expect(b.id).not.toBe(a.id);
+    const again = await repo.saveOrUpdateByBusinessKey(rec(detail("1층 12호"), { totalTax: 333 }));
+    expect(again.id).toBe(a.id);
+    const all = await repo.list({ taxType: "transfer" });
+    expect(all.map((r) => (r.resultData as { totalTax: number }).totalTax).sort()).toEqual([222, 333]);
+  });
+
+  it("K-10: 제목에 상세주소가 보이고, 공백 차이는 같은 물건이다", () => {
+    expect(generateTitle("transfer", detail("1층 12호"), "2026-06-03")).toContain(`${JIBUN} 1층 12호`);
+    expect(extractBusinessKey("transfer", detail("  1층   12호 "))).toBe(extractBusinessKey("transfer", detail("1층 12호")));
+  });
+
+  it("K-11: 동·호가 있거나 상세주소가 비면 종전 키 그대로 — 상세주소에 같은 동·호가 중복 저장돼도 겹쳐 붙지 않는다", () => {
+    expect(extractBusinessKey("transfer", detail("101동 501", { addressDong: "101동", addressHo: "501" })))
+      .toBe(extractBusinessKey("transfer", unit("101동", "501")));
+    expect(extractBusinessKey("transfer", detail("  "))).toBe(`addr:${JIBUN}|2026.06.03`);
+  });
+
+  it("K-12: 1주택·비사업용 토지 판정도 상세주소로 갈린다", () => {
+    for (const t of ["one_house_exemption", "non_business_land_judgment"] as const)
+      expect(extractBusinessKey(t, detail("12호"))).not.toBe(extractBusinessKey(t, detail("13호")));
+  });
+});

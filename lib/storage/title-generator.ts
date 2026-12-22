@@ -52,12 +52,20 @@ export function formatDate(dateStr: string | undefined | null): string | null {
  *
  * 필드명이 세목별로 다르다 — 양도 `addressDong/addressHo` · 취득·재산 `dong/ho`.
  * 기존 `road ?? addressRoad` 패턴과 같은 방식으로 흡수한다.
+ *
+ * 동·호가 **둘 다** 비면 상세주소(`addressDetail`)를 붙인다 — 동·호 목록이 없는 상가 등은 호수를 적을 곳이 그 칸뿐이라,
+ * 보지 않으면 「1층 12호」를 「1층 13호」가 덮어썼다. 동·호를 고르면 상세주소에도 같은 값이 들어가므로 그때는 붙이지 않는다.
+ * 적은 글자 그대로 비교한다(공백만 정리 — 호수만 뽑으면 「지하 1층 12호」와 「1층 12호」가 합쳐진다).
  */
 function withUnit(addr: string, src: Record<string, unknown>): string {
   const dong = ((src.addressDong ?? src.dong) as string | undefined)?.trim();
   const rawHo = ((src.addressHo ?? src.ho) as string | undefined)?.trim();
   // AddressSearch의 동은 "201동"처럼 접미가 붙어 오고 호는 "3204"로 온다 — 제목 가독성만 맞춘다
   const ho = rawHo ? (rawHo.endsWith("호") ? rawHo : `${rawHo}호`) : "";
+  if (!dong && !ho) {
+    const detail = (src.addressDetail as string | undefined)?.trim().replace(/\s+/g, " ");
+    return detail ? `${addr} ${detail}` : addr;
+  }
   return [addr, dong, ho].filter(Boolean).join(" ");
 }
 
