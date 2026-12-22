@@ -280,6 +280,8 @@ export interface AssetForm extends BurdenedGiftFormSlice, RedevelopmentFormSlice
   isReplotIncrement: boolean;
   /** 상속개시일 직전 공시가격: 토지=원/㎡, 주택=원 총액 */
   publishedValueAtInheritance: string;
+  /** 상속·증여 취득의 취득세ㆍ등록면허세 기타 부대비용(원, 100% 기준) — 소득세법 시행령 §89①3호. 노출·전송 술어 `inheritanceIncidentalCostShown` */
+  inheritanceIncidentalCost: string;
   /**
    * 「가목(§163⑨ 평가액)을 확인할 수 없음」 명시 선언 — pre-deemed(기준일 < 1985.1.1.) 전용.
    *

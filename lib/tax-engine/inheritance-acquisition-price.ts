@@ -52,8 +52,37 @@ export function calculateInheritanceAcquisitionPrice(
   const isPreDeemed =
     input.inheritanceDate.getTime() < DEEMED_ACQUISITION_DATE.getTime();
 
-  const result = isPreDeemed ? calcPreDeemed(input, redevelopment166_3Price) : calcPostDeemed(input);
+  const base = isPreDeemed ? calcPreDeemed(input, redevelopment166_3Price) : calcPostDeemed(input);
+  const result = withIncidentalCost(base, input.incidentalCost);
   return input.isGift ? { ...result, isGift: true } : result;
+}
+
+/**
+ * 취득세ㆍ등록면허세 기타 부대비용 가산 — 소득세법 시행령 §163①1호 → §89①3호.
+ * 평가 방법 비교(max)는 이미 끝난 값에 더한다(부대비용은 방법 선택과 무관하다). ③ 환산취득가액이 채택되면 더하지 않는다 —
+ * 추계 경로라 필요경비는 개산공제(§163⑥)이고 실제 부대비용을 취득가액에 얹을 자리가 없다.
+ */
+function withIncidentalCost(
+  result: InheritanceAcquisitionResult,
+  incidentalCost: number | undefined,
+): InheritanceAcquisitionResult {
+  if (incidentalCost === undefined || incidentalCost <= 0) return result;
+  const amount = Math.floor(incidentalCost);
+  const v = amount.toLocaleString("ko-KR");
+  if (result.preDeemedBreakdown?.selectedMethod === "converted") {
+    return {
+      ...result,
+      formula: `${result.formula}\n취득세 등 부대비용 ${v}은 더하지 않음 — ③ 환산취득가액(추계)이 채택되어 필요경비는 개산공제(${TRANSFER.CARRYOVER_ESTIMATED_LUMP_DED})`,
+      incidentalCost: { amount, added: false },
+    };
+  }
+  const acquisitionPrice = result.acquisitionPrice + amount;
+  return {
+    ...result,
+    acquisitionPrice,
+    formula: `${result.formula}\n+ 취득세 등 부대비용 ${v} (${TRANSFER.INHERITED_INCIDENTAL_COST}) = ${acquisitionPrice.toLocaleString("ko-KR")}`,
+    incidentalCost: { amount, added: true },
+  };
 }
 
 // ─── 입력 검증 ─────────────────────────────────────────────────────────────
@@ -67,6 +96,9 @@ function validateInput(input: InheritanceAcquisitionInput): void {
   }
   if (input.reportedValue !== undefined && input.reportedValue < 0) {
     throw new Error("reportedValue는 0 이상이어야 합니다");
+  }
+  if (input.incidentalCost !== undefined && input.incidentalCost < 0) {
+    throw new Error("incidentalCost는 0 이상이어야 합니다");
   }
 }
 

@@ -260,6 +260,7 @@ export function migrateAsset(raw: unknown): AssetForm {
   if (a.hasDecedentActualPrice === undefined) a.hasDecedentActualPrice = false;
   if (!a.decedentAcquisitionPrice) a.decedentAcquisitionPrice = "";
   if (!a.inheritanceValuationMethod) a.inheritanceValuationMethod = "";
+  if (!a.inheritanceIncidentalCost) a.inheritanceIncidentalCost = "";
   // P2b 통합: 상속 취득가액 manual 모드 폐지 → auto 강제 (기존 세션 호환).
   // manual 취득가액(fixedAcquisitionPrice)을 신고가액(publishedValueAtInheritance)으로 이전.
   // P2c: 상속 manual 세션(저장값·loose 접근) 감지 → fixedAcq를 신고가액(publishedValueAtInheritance)으로

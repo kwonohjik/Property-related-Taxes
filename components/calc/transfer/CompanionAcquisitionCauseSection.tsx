@@ -15,6 +15,7 @@ import { LandPartCauseBlock } from "./LandPartCauseBlock";
 import { BuildingCauseMixBlock } from "./BuildingCauseMixBlock";
 import { computeEarliestDate } from "./NewConstructionDateBlock";
 import { CompanionAcqInheritanceBlock } from "./CompanionAcqInheritanceBlock";
+import { InheritanceIncidentalCostField } from "./inheritance/InheritanceIncidentalCostField";
 import { CompanionAcqGiftBlock } from "./CompanionAcqGiftBlock";
 import { isRedevSuccessorAptActualOnly } from "@/lib/calc/redev-acquisition-price-source";
 import { isRedevSuccessorAptEstimable } from "@/lib/calc/redev-acquisition-price-source";
@@ -371,6 +372,7 @@ export function CompanionAcquisitionCauseSection({
           // ④(`buildMixedUsePayload`)·⑫와 같은 술어 — 주택이 아닌데 겸용 플래그만 남은 잔재(이력 복원)는 칸을 보인다(⑫가 요구하므로 숨기면 막다른 길)
           mixedUseReportedElsewhere={asset.assetKind === "housing" && !!asset.isMixedUseHouse}
           donorDateRequiredForHousehold={giftHouseholdAsked}
+          incidentalCostSlot={<InheritanceIncidentalCostField asset={asset} onChange={onChange} />}
         />
       )}
 

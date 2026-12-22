@@ -33,6 +33,8 @@ const apartNtsPriceShape = {
   apartFirstPriceAgency: z.enum(["nts", "molit"]).optional(),
   /** 「없었음」일 때 첫 가격 고시·공시일 — 기준일 < 날짜 ≤ 양도일 */
   apartFirstPriceDate: z.string().date().optional(),
+  /** 취득세ㆍ등록면허세 기타 부대비용(원 · 지분 자산은 지분분) — 소득세법 시행령 §89①3호. 엔진이 실가 경로에서만 채택 가액에 더한다 */
+  incidentalCost: z.number().int().nonnegative().optional(),
 };
 
 export const inheritedAcquisitionSchema = z.discriminatedUnion("mode", [

@@ -202,6 +202,14 @@ export interface InheritanceAcquisitionInput {
   /** 「없었음」일 때 그 공동주택의 첫 가격 고시·공시일 — 기준일 < 이 날 ≤ 양도일(⑫) */
   apartFirstPriceDate?: Date;
 
+  /**
+   * 취득세ㆍ등록면허세 기타 부대비용 (원 — 지분 자산은 ④가 지분율을 곱해 보낸다).
+   * 소득세법 시행령 §163①1호 → §89①3호: 상속·증여 자산의 취득원가 = 취득 당시 시가 + 취득세ㆍ등록면허세 기타 부대비용.
+   * 실가 경로(의제취득일 이후 전부 · 의제취득일 전 ①② 채택)일 때만 채택 가액에 더한다 — 평가 방법 비교(max)는 더하기 **전** 값으로 한다.
+   * ③ 환산취득가액이 채택되면 더하지 않는다(추계 — 필요경비는 개산공제 §163⑥).
+   */
+  incidentalCost?: number;
+
   // ── 의제취득일 전 상속·증여 (case A): 가목 max(①,②) 우선, 나목 ③은 확인 불가 시 ──
 
   /** @deprecated 물가상승률 방식 폐지(상속·증여 미적용). Phase 2에서 제거 예정 — 엔진 미사용 */
@@ -278,4 +286,9 @@ export interface InheritanceAcquisitionResult {
   warnings?: string[];
   /** 증여받은 자산(입력 `isGift` echo) — 결과 카드가 평가방법 배지를 숨긴다(증여는 방법을 받지 않는다) */
   isGift?: boolean;
+  /**
+   * [echo] 입력 `incidentalCost` > 0일 때만 — 취득세 등 부대비용(소득세법 시행령 §89①3호).
+   * `added` = 채택 가액에 더했는가(③ 환산 채택이면 false). `acquisitionPrice`는 더한 뒤 값이다.
+   */
+  incidentalCost?: { amount: number; added: boolean };
 }

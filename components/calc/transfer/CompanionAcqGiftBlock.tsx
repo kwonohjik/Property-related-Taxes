@@ -21,6 +21,7 @@ import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { BgSec159AcqLead } from "./BgSec159AcqLead";
 import type { BgSec163_9ProvisoKind } from "@/lib/calc/bg-163-9-proviso";
+import type { ReactNode } from "react";
 
 interface BlockProps {
   acquisitionDate: string; // 증여일
@@ -66,6 +67,8 @@ interface BlockProps {
    * **필수**다(⑧ `giftHouseholdFactErrors`). 세대 통산의 기산 하한이고 엔진이 그 값 없이는 세대 사실을 반영하지 못한다.
    */
   donorDateRequiredForHousehold?: boolean;
+  /** 증여 신고가액 칸 바로 아래에 붙는 「취득세 등 부대비용」 칸(`InheritanceIncidentalCostField`) — 신고가액 칸이 보일 때만 그린다 */
+  incidentalCostSlot?: ReactNode;
 }
 
 export function CompanionAcqGiftBlock(props: BlockProps) {
@@ -147,6 +150,7 @@ export function CompanionAcqGiftBlock(props: BlockProps) {
           <LawArticleModal legalBasis="소득세법 §97 ① 1호" label="§97①1호" />
           <LawArticleModal legalBasis="소득세법 시행령 §163 ⑨" label="§163⑨" />
         </div>
+        {props.incidentalCostSlot}
       </div>
       )}
     </div>

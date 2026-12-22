@@ -16,6 +16,7 @@ import { isGiftPreDeemedConversionAsset } from "./gift-pre-deemed";
 import { isBgPreDeemedAsset } from "./bg-pre-deemed";
 import { bgSec163_9ProvisoKind, bgSec163_9ReportedField } from "./bg-163-9-proviso";
 import { preDeemedSentStdPrices } from "./pre-deemed-auto-std-price";
+import { inheritanceIncidentalCostPayload } from "./inheritance-incidental-cost";
 import {
   sec164HouseStatus,
   sec164CommercialStatus,
@@ -110,6 +111,8 @@ export function buildInheritedAcquisitionPayload(
         ...(stdAtTransfer > 0 && { standardPriceAtTransfer: stdAtTransfer }),
         // 공동주택 국세청 고시 가액 유무(영 §163⑨ 단서 2호) — 「있었음」이면 ②·③ 주입이 닫힌다(계획서 Q-3)
         ...buildApartNtsPricePayload(primary),
+        // 취득세 등 부대비용(영 §89①3호) — 칸이 열린 경로에서만 · 지분이면 × ratio(① 평가액과 같은 규칙). 엔진이 ③ 채택이면 더하지 않는다
+        ...inheritanceIncidentalCostPayload(primary, primaryRatio, primaryFractional),
       },
     };
   }
@@ -163,6 +166,8 @@ export function buildInheritedAcquisitionPayload(
       publishedValueAtInheritance: reportedValue,
       // 공동주택 국세청 고시 가액 유무(영 §163⑨ 단서 2호) — 「없었음」일 때만 엔진이 ②(§164⑥·⑦)를 연다
       ...buildApartNtsPricePayload(primary),
+      // 취득세 등 부대비용(영 §89①3호) — 칸이 열린 경로에서만 · 지분이면 × ratio
+      ...inheritanceIncidentalCostPayload(primary, primaryRatio, primaryFractional),
     },
   };
 }
