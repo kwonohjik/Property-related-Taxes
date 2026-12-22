@@ -16,6 +16,7 @@ import { capExInAcquisitionColumnOfProperty } from "./exempt-gross-gain";
 import { splitExpenseText } from "./split-acq-text";
 import { splitAcqModeLabel } from "@/lib/tax-engine/transfer-tax-split-display";
 import { buildBgExpenseFormula, bgOwnerSplitPerAssetFormulas } from "./DetailedStatementBgFormulas";
+import { bgAssetRowFormulas } from "./DetailedStatementBgFormulas";
 import { buildGbCarryoverExpenseFormula } from "./DetailedStatementGbCarryoverFormulas";
 import { apportionByStdPrice } from "@/lib/tax-engine/std-price-apportion";
 import { gbLandSplitTail } from "./gb-sale-split-transfer-formula";
@@ -171,6 +172,8 @@ export function buildGbExpenseFormula(
       return buildBgExpenseFormula(burdenedGift, bgAsset);
     }
   }
+  const bgRow = bgAssetRowFormulas(p, burdenedGift);
+  if (bgRow) return bgRow.expense;
 
   // 부담부증여 × 소유자 분리 — 증여한 파트의 개산공제 산식(취득가액 줄과 같은 슬롯 echo).
   const ownerSplitFormulas = bgOwnerSplitPerAssetFormulas(p);

@@ -17,24 +17,40 @@ import type { GbSec1639Basis } from "@/lib/tax-engine/types/general-building.typ
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import type { TransferBurdenedGiftBreakdown } from "@/lib/tax-engine/types/transfer-burdened-gift.types";
 import { baseCardId, isSameShare } from "@/lib/tax-engine/general-building-share-id";
+import { cardSuffixOf } from "@/lib/tax-engine/general-building-share-id";
+import type { GbBundledAssetDetail } from "@/lib/tax-engine/types/transfer-aggregate-gb.types";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes";
 import { NECESSARY_EXPENSE } from "@/lib/tax-engine/legal-codes/transfer-necessary-expense";
 import { capExInAcquisitionColumnOfProperty } from "./exempt-gross-gain";
 import { splitAcqFormulaText } from "./split-acq-text";
 import { splitAcqModeLabel } from "@/lib/tax-engine/transfer-tax-split-display";
 import { buildBgAcquisitionFormula, bgOwnerSplitPerAssetFormulas } from "./DetailedStatementBgFormulas";
+import { bgAssetRowFormulas } from "./DetailedStatementBgFormulas";
 import { buildGbNonStdTransferFormula } from "./gb-sale-split-transfer-formula";
 import { gbLandSplitTail } from "./gb-sale-split-transfer-formula";
 
 /**
  * 묶음 카드별 명세(`cards`)가 있으면 이 파트 카드가 속한 지분·자산의 명세를 읽는다 — 카드 id 접미사(`land#0` → `0`)가 `cards[].propertyId`와 같다
- * (`tagGbCards`). 접미사가 없는 단건·`cards`가 없는 물건 전체 명세는 그대로.
+ * (`tagGbCards`). 접미사가 없는 묶음 자산(주택·토지)은 카드 id가 곧 `cards[].propertyId`다. 단건·`cards`가 없는 물건 전체 명세는 그대로.
  */
 export function cardBg(bg: TransferBurdenedGiftBreakdown | undefined, propertyId: string): TransferBurdenedGiftBreakdown | undefined {
+  if (!bg?.cards) return bg;
   const i = propertyId.indexOf("#");
-  if (!bg?.cards || i < 0) return bg;
-  const key = propertyId.slice(i + 1);
+  const key = i < 0 ? propertyId : propertyId.slice(i + 1);
   return bg.cards.find((c) => c.propertyId === key)?.breakdown ?? bg;
+}
+
+/**
+ * 이 카드가 속한 §159 명세 — 연간 합산은 일반건물 자산 상세(`generalBuildingDetailsByAsset[자산].burdenedGiftBreakdown`)에, 단건·묶음은 결과 최상위에 있다.
+ * 종전에는 최상위만 읽어 연간 합산의 자산별 산식이 「0 × … = 50,000,000」 꼴 거짓 등식이 됐다(실측 2026-12-22).
+ */
+export function burdenedGiftOfCard(
+  propertyId: string,
+  whole: TransferBurdenedGiftBreakdown | undefined,
+  byAsset: Record<string, GbBundledAssetDetail> | undefined,
+): TransferBurdenedGiftBreakdown | undefined {
+  const suffix = cardSuffixOf(propertyId);
+  return cardBg((suffix !== undefined ? byAsset?.[suffix]?.burdenedGiftBreakdown : undefined) ?? whole, propertyId);
 }
 
 /**
@@ -279,6 +295,8 @@ function buildGbAcquisitionFormulaCore(
       return buildBgAcquisitionFormula(burdenedGift, bgAsset, p.acquisitionPrice);
     }
   }
+  const bgRow = bgAssetRowFormulas(p, burdenedGift);
+  if (bgRow) return bgRow.acquisition;
 
   /**
    * 🔴 **배우자등 이월과세 시나리오 A 채택 — 환산 산식을 그리면 거짓 등식이 된다.**
