@@ -202,6 +202,7 @@ export function GiftHouseholdFactInputs({
               <PriorHouseholdResidenceField
                 field="giftPriorHouseholdResidenceMonths"
                 testId="one-house-gift-prior-residence"
+                householdStart={asset.giftHouseholdHoldingStartDate}
                 value={asset.giftPriorHouseholdResidenceMonths}
                 onChange={(giftPriorHouseholdResidenceMonths) => onChange({ giftPriorHouseholdResidenceMonths })}
               />

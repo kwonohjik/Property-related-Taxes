@@ -20,6 +20,7 @@ import { IntegerInput } from "@/components/calc/inputs/IntegerInput";
 import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { parsePriorResidenceMonths } from "@/lib/calc/gift-household-payload";
+import { priorResidenceDeemedHint } from "@/lib/tax-engine/one-house/gift-household-basis";
 import { landPartResidenceRentalDeclared } from "@/lib/calc/transfer-split-land-residence-scope";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 
@@ -28,6 +29,9 @@ export function LandPartPriorResidenceCard(props: { asset: AssetForm; onChange: 
   const on = asset.landPartDonorSameHousehold === true;
   const rentalDeclared = landPartResidenceRentalDeclared(asset);
   const parsed = parsePriorResidenceMonths(asset.landPartPriorHouseholdResidenceMonths);
+  // 기산일 = 토지 취득일(의제취득 클램프 전 원값이 있으면 그 날)과 증여자 건물 취득일 중 늦은 날 — 1985 전이면 안내(⑧ 상한 leaf와 같은 기준)
+  const landStart = asset.preDeemedOriginalLandAcquisitionDate || asset.landAcquisitionDate;
+  const deemedHint = priorResidenceDeemedHint([landStart, asset.donorAcquisitionDate].filter(Boolean).sort().pop());
 
   return (
     <div className="space-y-2" data-testid="land-part-prior-residence">
@@ -50,7 +54,12 @@ export function LandPartPriorResidenceCard(props: { asset: AssetForm; onChange: 
           label="건물 증여 전 같은 세대 거주 개월 수"
           field="landPartPriorHouseholdResidenceMonths"
           unit="개월"
-          hint="건물 증여 전, 토지를 보유한 동안 건물 소유자와 같은 세대로 이 집에 거주한 개월 수 — 거주하지 않았으면 0을 입력하세요."
+          hint={
+            <>
+              건물 증여 전, 토지를 보유한 동안 건물 소유자와 같은 세대로 이 집에 거주한 개월 수 — 거주하지 않았으면 0을 입력하세요.
+              {deemedHint && <span data-testid="prior-residence-deemed-hint" className="mt-1 block">{deemedHint}</span>}
+            </>
+          }
         >
           <div data-testid="land-part-prior-residence-months">
             <IntegerInput

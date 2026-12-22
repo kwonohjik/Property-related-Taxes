@@ -16,6 +16,7 @@
 import { z } from "zod";
 import { toDate } from "@/lib/api/date-coerce";
 import { maxPriorResidenceMonthsBetween } from "@/lib/tax-engine/one-house/gift-household-basis";
+import { priorResidenceCapLabel } from "@/lib/tax-engine/one-house/gift-household-basis";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes";
 import { donorBuiltRejectedKey, donorBuiltShape } from "./transfer-tax-schema-donor-built";
 
@@ -132,11 +133,9 @@ export function carryoverHouseholdStartIssues(
     issue([...prefix, "donorHouseholdHoldingStartDate"], "세대 보유 시작일은 증여자 취득일 이후, 증여일 이전이어야 합니다");
   } else if (ct.donorPriorHouseholdResidenceMonths !== undefined) {
     const max = maxPriorResidenceMonthsBetween(toDate(start, "donorHouseholdHoldingStartDate"), toDate(ct.giftRegistryDate, "giftRegistryDate"));
+    const { from, note } = priorResidenceCapLabel(start, "세대 보유 시작일");
     if (ct.donorPriorHouseholdResidenceMonths > max)
-      issue(
-        [...prefix, "donorPriorHouseholdResidenceMonths"],
-        `증여 전 동일세대 거주 개월은 세대 보유 시작일부터 증여 등기접수일까지(${max}개월)를 넘을 수 없습니다`,
-      );
+      issue([...prefix, "donorPriorHouseholdResidenceMonths"], `증여 전 동일세대 거주 개월은 ${from}부터 증여 등기접수일까지(${max}개월)를 넘을 수 없습니다${note}`);
   }
 }
 

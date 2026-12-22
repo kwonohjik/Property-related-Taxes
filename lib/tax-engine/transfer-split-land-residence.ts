@@ -19,7 +19,8 @@
  *   토지를 보유하지 않았거나 증여자가 건물을 취득하기 전에는 이 집에서 건물 소유자와 함께 거주한 기간이 있을 수 없다.
  *   토글 「예」에 개월 수가 비면 차단한다 — 빈칸을 0이나 상한으로 보정하지 않는다.
  */
-import { differenceInMonths, parseISO } from "./utc-date";
+import { parseISO } from "./utc-date";
+import { maxPriorResidenceMonthsBetween } from "./one-house/gift-household-basis";
 import type { SplitPartCauseFacts, SplitPartCauseIssue } from "./transfer-split-part-cause";
 
 /** ⑧·⑫ 필드 키 — 엔진·와이어·폼 칸 이름이 같다. */
@@ -52,8 +53,13 @@ export const LAND_PART_RESIDENCE_MONTHS_INVALID_MESSAGE =
 export const LAND_PART_RESIDENCE_MONTHS_NOT_ELIGIBLE_MESSAGE =
   "건물 증여 전 같은 세대 거주기간을 입력할 수 없습니다 — 토지 취득일(또는 증여자의 건물 취득일)이 건물 증여일 이후이거나 날짜가 비어 있습니다";
 
-/** 상한 초과 문구 — 상한(개월)과 그 시작일 종류를 적는다. */
-export function landPartResidenceMonthsExceedsMessage(max: number, startedByDonor: boolean): string {
+/** 상한 초과 문구 — 상한(개월)과 그 시작일 종류를 적는다. 시작일이 의제취득일 전이면(`deemed`) 1985.1.1.부터 센다는 근거를 적는다. */
+export function landPartResidenceMonthsExceedsMessage(max: number, startedByDonor: boolean, deemed = false): string {
+  if (deemed)
+    return (
+      `건물 증여 전 같은 세대 거주 개월 수는 의제취득일(1985.1.1.)부터 건물 증여일까지(${max}개월)를 넘을 수 없습니다 — `
+      + "1984.12.31. 이전부터 보유한 주택은 1985.1.1.에 취득한 것으로 보므로(소득세법 부칙 제8조 · 법률 제4803호) 그 전 거주는 통산하지 않습니다"
+    );
   return (
     `건물 증여 전 같은 세대 거주 개월 수는 ${startedByDonor ? "증여자의 건물 취득일" : "토지 취득일"}부터 건물 증여일까지(${max}개월)를 넘을 수 없습니다 — `
     + "토지를 보유하지 않았거나 증여자가 건물을 취득하기 전에는 이 집에서 건물 소유자와 함께 거주한 기간이 있을 수 없습니다"
@@ -66,7 +72,7 @@ export function landPartResidenceMonthsExceedsMessage(max: number, startedByDono
  */
 export function landPartResidenceMaxMonths(
   f: Pick<SplitPartCauseFacts, "landAcquisitionDate" | "buildingAcquisitionDate" | "donorAcquisitionDate">,
-): { max: number; startedByDonor: boolean } | undefined {
+): { max: number; startedByDonor: boolean; deemed: boolean } | undefined {
   if (!f.landAcquisitionDate || !f.buildingAcquisitionDate) return undefined;
   const land = parseISO(f.landAcquisitionDate.slice(0, 10));
   const gift = parseISO(f.buildingAcquisitionDate.slice(0, 10));
@@ -74,7 +80,8 @@ export function landPartResidenceMaxMonths(
   const startedByDonor = !!donor && donor.getTime() > land.getTime();
   const start = startedByDonor ? donor : land;
   if (start.getTime() >= gift.getTime()) return undefined;
-  return { max: Math.max(differenceInMonths(gift, start), 0), startedByDonor };
+  // 의제취득일 하한 — 통산 칸 공용 leaf(`maxPriorResidenceMonthsBetween`)와 같은 셈(계획서 pre-deemed-inherit-gift-residence v1.3 Q-2 B).
+  return { max: maxPriorResidenceMonthsBetween(start, gift), startedByDonor, deemed: start.getTime() < Date.UTC(1985, 0, 1) };
 }
 
 /**
@@ -107,7 +114,7 @@ export function collectSplitLandResidenceIssues(f: SplitPartCauseFacts): SplitPa
   // 상한 — 날짜가 비면 다른 규칙(토지 취득일 필수 등)이 먼저 짚는다. 그 규칙이 안 걸린 채 날짜만 비는 입력은 없지만, 비었을 때 상한 없이 통과시키지도 않는다.
   const cap = landPartResidenceMaxMonths(f);
   if (!cap) return at(LAND_PART_PRIOR_RESIDENCE_MONTHS_FIELD, LAND_PART_RESIDENCE_MONTHS_NOT_ELIGIBLE_MESSAGE);
-  if (months > cap.max) return at(LAND_PART_PRIOR_RESIDENCE_MONTHS_FIELD, landPartResidenceMonthsExceedsMessage(cap.max, cap.startedByDonor));
+  if (months > cap.max) return at(LAND_PART_PRIOR_RESIDENCE_MONTHS_FIELD, landPartResidenceMonthsExceedsMessage(cap.max, cap.startedByDonor, cap.deemed));
   return [];
 }
 

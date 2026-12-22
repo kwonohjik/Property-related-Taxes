@@ -54,6 +54,7 @@
  */
 
 import { differenceInMonths } from "../utc-date";
+import { DEEMED_ACQUISITION_DATE } from "../types/inheritance-acquisition.types";
 import type { TransferTaxInput } from "../types/transfer.types";
 
 /** 증여받은 주택의 세대 사실 — 엔진 입력(`TransferTaxInput.giftHouseholdBasis`). */
@@ -129,9 +130,39 @@ export function giftHouseholdMaxPriorResidenceMonths(b: GiftHouseholdBasis | und
   return s && b ? maxPriorResidenceMonthsBetween(s, b.giftDate) : 0;
 }
 
-/** 세대 보유 시작일부터 증여일까지의 개월 수(내림) — 엔진·⑫·⑧이 같은 계산을 쓴다. */
+/**
+ * 세대 보유 시작일부터 증여일(상속개시일·증여 등기접수일)까지의 개월 수(내림) — 엔진·⑫·⑧이 같은 계산을 쓴다.
+ * 상속 §154⑧3호(`cohabitationResidenceMonthsCap`)·증여 동일세대·이월과세 통산 칸이 모두 이 leaf다.
+ *
+ * 🔑 **의제취득일 하한** — 시작일이 1985-01-01 전이면 1985-01-01부터 센다. 1984.12.31. 이전에 취득한 주택은 1985.1.1.에 취득한
+ *    것으로 보므로(「소득세법」 법률 제4803호 부칙 제8조) 보유기간도 그날부터이고(법 §95④·영 §154⑤), 통산하는 거주도 「보유기간 중
+ *    거주기간」(영 §154① 괄호·§159의4)이다 — 통산 기간에도 의제취득일이 적용된다(사용자 결정 2026-12-22 · 계획서
+ *    `pre-deemed-inherit-gift-residence.plan.md` v1.3 Q-2 B). 증여일·상속개시일 자체가 1985 전이면 상한은 0이다.
+ */
 export function maxPriorResidenceMonthsBetween(householdStart: Date, giftDate: Date): number {
-  return Math.max(differenceInMonths(giftDate, householdStart), 0);
+  const start = householdStart.getTime() < DEEMED_ACQUISITION_DATE.getTime() ? DEEMED_ACQUISITION_DATE : householdStart;
+  return Math.max(differenceInMonths(giftDate, start), 0);
+}
+
+/**
+ * 통산 개월 칸 안내 — 세대(동일세대) 보유 시작일이 1985-01-01 전이면 1985.1.1. 이후 개월만 넣으라는 문구, 아니면 undefined.
+ * 개월 칸에는 날짜가 없어 자를 수 없으므로 상한(`maxPriorResidenceMonthsBetween`)과 이 안내로만 맞춘다. 상속·증여·이월과세·D2 토지 파트 칸 공용.
+ */
+export function priorResidenceDeemedHint(start: string | undefined): string | undefined {
+  return start && start.slice(0, 10) < "1985-01-01"
+    ? "보유 시작이 1984.12.31. 이전이면 1985.1.1. 이후 거주 개월만 입력하세요 — 그 주택은 1985.1.1.에 취득한 것으로 봅니다(소득세법 부칙 제8조 · 법률 제4803호)."
+    : undefined;
+}
+
+/**
+ * 통산 상한 문구의 기산일 이름 — 시작일이 의제취득일 전이면 「의제취득일(1985.1.1.)」과 그 근거를, 아니면 호출부의 이름을 그대로 쓴다.
+ * ⑧·⑫ 문구가 `maxPriorResidenceMonthsBetween`의 하한과 어긋나지 않게 같은 기준(1985-01-01)을 읽는다.
+ */
+export function priorResidenceCapLabel(start: Date | string | undefined, label: string): { from: string; note: string } {
+  const iso = start instanceof Date ? start.toISOString().slice(0, 10) : (start ?? "").slice(0, 10);
+  return iso && iso < "1985-01-01"
+    ? { from: "의제취득일(1985.1.1.)", note: " 1984.12.31. 이전부터 보유한 주택은 1985.1.1.에 취득한 것으로 보므로(소득세법 부칙 제8조 · 법률 제4803호) 그 전 거주는 통산하지 않습니다." }
+    : { from: label, note: "" };
 }
 
 /**

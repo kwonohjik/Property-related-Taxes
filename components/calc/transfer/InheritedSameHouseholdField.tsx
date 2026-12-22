@@ -26,6 +26,7 @@
  * (`CompanionAcqInheritanceBlock`)와 같은 게이트로 동일세대 통산(§154⑧3호 — 주택 전용)만 감춘다.
  */
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
+import { priorResidenceDeemedHint } from "@/lib/tax-engine/one-house/gift-household-basis";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { IntegerInput } from "@/components/calc/inputs/IntegerInput";
 import { DateInput } from "@/components/ui/date-input";
@@ -132,7 +133,12 @@ export function InheritedSameHouseholdField({ asset, onChange, isHousing = true,
               </FieldCard>
               <FieldCard
                 label="상속개시 전 동일세대 거주기간"
-                hint="개월. 상속개시일 이후 본인 거주는 아래 거주기간에 따로 입력합니다"
+                hint={
+                  <>
+                    개월. 상속개시일 이후 본인 거주는 아래 거주기간에 따로 입력합니다
+                    {priorResidenceDeemedHint(asset.decedentCohabitationHoldingStartDate) && <span data-testid="prior-residence-deemed-hint" className="mt-1 block">{priorResidenceDeemedHint(asset.decedentCohabitationHoldingStartDate)}</span>}
+                  </>
+                }
               >
                 <IntegerInput
                   ariaLabel="상속개시 전 동일세대 거주기간"
