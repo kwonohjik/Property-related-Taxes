@@ -231,7 +231,14 @@ export function BundledAllocationCard({ apportionment, aggregated, ownershipMap,
   const gbViews = useMemo(() => gbBlockViewsOf(aggregated, apportionment, formData), [aggregated, apportionment, formData]);
   // 겸용주택 × 부담부증여 × 함께 양도 — 자산별 4부분 명세(증여세는 계약 단위 1회라 아래 §159 명세 카드에 있다 · PR-B Q-7)
   const mixedBgViews = useMemo(() => mixedBgBundleViewsOf(aggregated, apportionment, formData), [aggregated, apportionment, formData]);
-  const receiveOnlyShares = isFullFractionalBundle(formData.assets, formData.assetSplitMode) && allPropertiesReceiveOnly(aggregated.properties);
+  const fractionalBundle = isFullFractionalBundle(formData.assets, formData.assetSplitMode);
+  const receiveOnlyShares = fractionalBundle && allPropertiesReceiveOnly(aggregated.properties);
+  /**
+   * 지분마다 안분 행이 하나뿐인 축 B — 양도가액이 「총양도가 × 지분율」 그대로라 기준시가 안분(영 §166⑥)이 없다.
+   * 일반건물 지분은 지분 안에서 토지·건물을 기준시가로 다시 나눠 행이 지분 수보다 많다(`land_business#0` 등 —
+   * `transfer.route.gb-fractional-cases.anchor.test.ts`) — 그때는 종전 안분 표가 맞다.
+   */
+  const shareOnlyAllocation = fractionalBundle && apportionment.apportioned.length === formData.assets.length;
   /**
    * 출력 항목 선택 — 단건(`TransferTaxResultView`)과 동일한 패널.
    * 일반건물·일괄양도는 이 카드가 결과뷰 종착지인데 종전에는 패널 자체가 없어
@@ -374,25 +381,28 @@ export function BundledAllocationCard({ apportionment, aggregated, ownershipMap,
       {!receiveOnlyShares && (
       <div className="rounded-lg border bg-card p-4 shadow-sm">
         <div className="flex items-center justify-between mb-3">
-          <h3 className="font-semibold text-base">양도가액 안분</h3>
-          <LawArticleModal legalBasis={apportionment.legalBasis} />
+          {/* 지분마다 한 행인 축 B는 양도가액이 「총양도가 × 지분율」이다 — 기준시가 안분(영 §166⑥)이 아니라 기준시가 열(0원)·조문 배지를 그리지 않는다(`shareOnlyAllocation`). */}
+          <h3 className="font-semibold text-base">{shareOnlyAllocation ? "양도가액 지분 배분" : "양도가액 안분"}</h3>
+          {!shareOnlyAllocation && <LawArticleModal legalBasis={apportionment.legalBasis} />}
         </div>
         <table className="w-full">
           <thead>
             <tr className="border-b text-xs text-muted-foreground">
               <th className="pb-1 pr-2 text-left font-normal">구분</th>
-              <th className="pb-1 pr-2 text-right font-normal">기준시가</th>
-              <th className="pb-1 pr-2 text-right font-normal">비율</th>
-              <th className="pb-1 text-right font-normal">안분 양도가액</th>
+              {!shareOnlyAllocation && <th className="pb-1 pr-2 text-right font-normal">기준시가</th>}
+              <th className="pb-1 pr-2 text-right font-normal">{shareOnlyAllocation ? "지분율" : "비율"}</th>
+              <th className="pb-1 text-right font-normal">{shareOnlyAllocation ? "양도가액" : "안분 양도가액"}</th>
             </tr>
           </thead>
           <tbody>
             {apportionment.apportioned.map((a) => (
               <tr key={a.assetId} className="border-b last:border-0 text-sm">
                 <td className="py-1.5 pr-2">{a.assetLabel}</td>
-                <td className="py-1.5 pr-2 text-right font-mono tabular-nums">
-                  {formatKRW(a.standardPriceAtTransfer)}
-                </td>
+                {!shareOnlyAllocation && (
+                  <td className="py-1.5 pr-2 text-right font-mono tabular-nums">
+                    {formatKRW(a.standardPriceAtTransfer)}
+                  </td>
+                )}
                 <td className="py-1.5 pr-2 text-right text-muted-foreground">
                   {(a.displayRatio * 100).toFixed(2)}%
                 </td>
@@ -405,9 +415,11 @@ export function BundledAllocationCard({ apportionment, aggregated, ownershipMap,
           <tfoot>
             <tr className="font-semibold text-sm">
               <td className="pt-2 pr-2">합계</td>
-              <td className="pt-2 pr-2 text-right font-mono tabular-nums">
-                {formatKRW(apportionment.totalStandardAtTransfer)}
-              </td>
+              {!shareOnlyAllocation && (
+                <td className="pt-2 pr-2 text-right font-mono tabular-nums">
+                  {formatKRW(apportionment.totalStandardAtTransfer)}
+                </td>
+              )}
               <td className="pt-2 pr-2 text-right">100%</td>
               <td className="pt-2 text-right font-mono tabular-nums">
                 {formatKRW(apportionment.apportioned.reduce((s, a) => s + a.allocatedSalePrice, 0))}

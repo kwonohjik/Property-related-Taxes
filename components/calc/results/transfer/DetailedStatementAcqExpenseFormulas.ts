@@ -11,6 +11,8 @@ import { NECESSARY_EXPENSE } from "@/lib/tax-engine/legal-codes/transfer-necessa
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
 import type { AggHeadingMode } from "./split-acq-text";
+import { AGG_ACTUAL_ACQ_HEADING } from "./split-acq-text";
+import { AGG_ACTUAL_EXPENSE_HEADING } from "./split-acq-text";
 import {
   aggregateAcqHeading,
   aggregateExpenseHeading,
@@ -95,7 +97,7 @@ export function buildAcquisitionPriceFormula(
     if (heading) return heading;
     return result.usedEstimatedAcquisition
       ? "자산별 환산취득가 합계 — 시행령 §163·§176의2②"
-      : "자산별 실제 거래가액 합계 (자본적지출은 필요경비 — §97① 2호)";
+      : AGG_ACTUAL_ACQ_HEADING;
   }
   // B1 — 겸용 별개 취득 파트 모델: 파트별 산정방식·4부분 값을 echo로 그린다. **route·`usedEstimatedAcquisition`보다 먼저** 봐야 한다 —
   // 어댑터가 파트 모델을 「추계」 플래그로 내려 보내므로(값 정합용) 아래 분기로 가면 실거래가 파트도 「환산취득가」로 적힌다.
@@ -258,7 +260,7 @@ export function buildNecessaryExpenseFormula(
     if (heading) return heading;
     return result.usedEstimatedAcquisition
       ? `자산별 개산공제·양도비 합계 — ${NECESSARY_EXPENSE.LUMP_DEDUCTION}·${NECESSARY_EXPENSE.TRANSFER_COST}`
-      : `자산별 양도비 합계 (중개수수료·법무사 비용 등) — ${NECESSARY_EXPENSE.TRANSFER_COST}`;
+      : AGG_ACTUAL_EXPENSE_HEADING;
   }
   // B1 — 겸용 별개 취득 파트 모델: 실거래가 파트는 실제 필요경비, 그 밖은 개산공제(echo `deemedDeduction`).
   const sepExpText = separateAcqExpenseText(result.mixedUseDetail, singleExp);

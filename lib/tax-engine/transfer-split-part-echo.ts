@@ -15,12 +15,13 @@ import {
   resolveLandRateBasis,
   resolveLandRebuildAggregation,
 } from "./transfer-tax-appurtenant-land";
+import { shortTermRateBand } from "./transfer-tax-appurtenant-land-notices";
 import type { SplitPartResult } from "./types/transfer-split-gain.types";
 import type { TransferTaxInput } from "./types/transfer.types";
 
 type CauseEcho = Pick<
   SplitPartResult,
-  "acquisitionCause" | "acquisitionDate" | "rateBasisAcquisitionDate" | "rateBasisRule" | "appliedRateBasisDate" | "rateHoldingAggregation"
+  "acquisitionCause" | "acquisitionDate" | "rateBasisAcquisitionDate" | "rateBasisRule" | "appliedRateBasisDate" | "houseBasisShiftsRateBand" | "rateHoldingAggregation"
 >;
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
@@ -66,12 +67,16 @@ export function buildSplitPartCauseEcho(raw: TransferTaxInput): { land: CauseEch
   const applied = resolveAppurtenantLandRateBasisDate(input);
   // 구주택 멸실·신축 통산 — `applied`가 등가 기산일이 되므로 두 구간을 따로 싣는다(표시가 실제 취득일로 오독하지 않게).
   const agg = resolveLandRebuildAggregation(input);
+  const transfer = coerceOptionalDate(input.transferDate as Date | string | undefined);
+  // 주택 `max`가 토지의 단기세율 구간을 바꿨는가 — 표시 게이트(비주택은 두 날짜가 같아 항상 거짓).
+  const shifted = !agg && !!land && !!applied && !!transfer && shortTermRateBand(land.date, transfer) !== shortTermRateBand(applied, transfer);
   return {
     land: {
       ...causeOf(input.landAcquisitionCause ?? input.acquisitionCause),
       ...(input.landAcquisitionDate ? { acquisitionDate: day(input.landAcquisitionDate) } : {}),
       ...(land ? { rateBasisAcquisitionDate: day(land.date), rateBasisRule: land.rule } : {}),
       ...(applied ? { appliedRateBasisDate: day(applied) } : {}),
+      ...(shifted ? { houseBasisShiftsRateBand: true as const } : {}),
       ...(agg
         ? {
             rateHoldingAggregation: {

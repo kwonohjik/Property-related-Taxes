@@ -19,6 +19,8 @@ import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { isPhdEligible } from "@/lib/calc/phd-eligibility";
 import { phdAcqMethodEstimated } from "@/lib/calc/phd-toggle-scope";
 import { isPhdApartment } from "@/lib/calc/phd-housing-term";
+import { resolveHousingKind } from "@/lib/calc/phd-housing-term";
+import { PHD_APARTMENT_TOGGLE_HINT } from "@/lib/calc/phd-housing-term";
 import { SelfBuiltSection } from "./SelfBuiltSection";
 import { SelfBuiltHousingShareBlock } from "./SelfBuiltHousingShareBlock";
 import { LandBuildingSplitSection } from "./LandBuildingSplitSection";
@@ -220,9 +222,15 @@ export function CompanionAcqPurchaseBlock(props: BlockProps) {
   // 건물 취득일 < 2005.4.29. (개별주택공시가격 최초 고시 이전) → usePreHousingDisclosure 자동 체크
   // §164⑦ 3-시점 환산이 필요한 시점이므로 디폴트 ON.
   const acqDatePrePHD = !!(props.acquisitionDate && props.acquisitionDate < "2005-04-29");
+  // 공동주택으로 확인된 자산(PHD 라디오·상속 주택 구분·동·호 — 배율 초과 카드·⑧과 같은 단일 정의). 겸용주택에는 공동주택이 없다.
+  // 공동주택은 단지마다 처음 매겨진 가격(국세청장 고시 기준시가 §164⑥ · 공동주택가격 §164⑦)의 날짜가 달라 취득일만으로 켜지 않는다(계획서 Q-2 a).
+  const phdApartmentKnown = !props.asset?.isMixedUseHouse && resolveHousingKind(props.asset) === "apartment";
   useEffect(() => {
     if (
       acqDatePrePHD &&
+      // 1회 래치 — 이미 한 번 켰으면(사용자가 그 뒤 껐을 수 있다) 마운트마다 다시 켜지 않는다(계획서 docs/00-pm/phd-auto-on-user-off.plan.md Q-1 a)
+      !props.asset?.phdAutoOnApplied &&
+      !phdApartmentKnown &&
       // D2 건물 원인 모드는 PHD 토글을 렌더하지 않는다 — 켜 놓으면 끌 칸이 없는 잔재가 남아(OFF 후에도) ④가 분리 계산을 켰다(D2-2 Check).
       !props.buildingCause &&
       props.asset &&
@@ -234,7 +242,7 @@ export function CompanionAcqPurchaseBlock(props: BlockProps) {
       // §164⑦ 게이트 — 최초고시일이 이미 입력돼 있고 취득일 ≥ 최초고시일이면 자동 ON 억제
       isPhdEligible(props.acquisitionDate ?? "", props.asset.phdFirstDisclosureDate)
     ) {
-      props.onAssetChange({ usePreHousingDisclosure: true });
+      props.onAssetChange({ usePreHousingDisclosure: true, phdAutoOnApplied: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [acqDatePrePHD]);
@@ -489,6 +497,8 @@ export function CompanionAcqPurchaseBlock(props: BlockProps) {
               ? "취득 당시 공동주택가격 미공시 (§164⑥·⑦ 3-시점 계산)"
               : "취득 당시 개별주택가격 미공시 (§164⑦ 3-시점 계산)"
           }
+          // 공동주택은 자동으로 켜지 않는다(위 effect) — 켤지는 단지의 첫 고시일이 정한다
+          description={phdApartmentKnown ? PHD_APARTMENT_TOGGLE_HINT : undefined}
           checked={!!props.asset.usePreHousingDisclosure}
           onCheckedChange={(v) =>
             props.onAssetChange!({ usePreHousingDisclosure: v })

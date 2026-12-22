@@ -43,6 +43,8 @@ export function toExcessDividendPriorGifts(context: ExcessDividendGiftTaxContext
     giftTaxBase: p.giftTaxBase,
     computedTax: p.computedTax,
     additionalGenerationSkipSurcharge: p.additionalGenerationSkipSurcharge,
+    roundPriorTaxCredit: p.roundPriorTaxCredit, // 겹쳐 쌓이지 않는 합산 ⑭(재산세과-602)
+    roundGiftTaxableValue: p.roundGiftTaxableValue, // ⑧·⑫ 빠진 더 이른 증여 확인(세액 불변)
     donor,
     sameDonorAsCurrent: true,
   }));

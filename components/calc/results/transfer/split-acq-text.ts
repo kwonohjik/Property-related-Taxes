@@ -11,6 +11,7 @@
 import { baseCardId, isSameShare } from "@/lib/tax-engine/general-building-share-id";
 import { isPurchasedPieceId } from "@/lib/tax-engine/general-building-share-id";
 import { NECESSARY_EXPENSE } from "@/lib/tax-engine/legal-codes/transfer-necessary-expense";
+import { TRANSFER } from "@/lib/tax-engine/legal-codes";
 import {
   splitAcqModeLabel,
   splitAcqBasisFormula,
@@ -302,10 +303,19 @@ export function allEstimated(modes: Set<SplitAcqMode>): boolean {
 
 const MIXED_LAW = "소득세법 §97①1호 가목·나목";
 
+/**
+ * 전부 실가인 집계의 소제목 — 다건 상세명세서 정본(`DetailedStatementAcqExpenseFormulas.ts` 후퇴 경로도 이 값을 쓴다).
+ * 취득가액: 상속·증여 자산은 평가액이 실지거래가액으로 의제된다(영 §163⑨) — 종전 「실제 거래가액 합계」는 평가액을 담는 사실을 감췄다.
+ * 필요경비: 실가 모드의 자본적지출은 필요경비 칸에 있다(`capExInAcquisitionColumn`) — 종전 「양도비 합계」는 자본적지출을 빠뜨렸다
+ * (2026-12-22 목동 사례 실측 26,000,000 = 자본적지출 12,000,000 + 양도비 14,000,000 · 계획서 `mokdong-share-followups.plan.md` §3.2).
+ */
+export const AGG_ACTUAL_ACQ_HEADING = `자산별 실지거래가액 합계 (상속·증여 자산은 평가액 — ${TRANSFER.INHERITED_AFTER_DEEMED} · 자본적지출은 필요경비 — §97① 2호)`;
+export const AGG_ACTUAL_EXPENSE_HEADING = `자산별 자본적지출·양도비 합계 — ${NECESSARY_EXPENSE.CAPITAL_EXPENDITURE}·${NECESSARY_EXPENSE.TRANSFER_COST}`;
+
 /** 취득가액 집계 소제목 — 전부 실거래가/전부 환산취득가는 종전 문구, 그 밖은 산정방식을 밝힌다. 자산이 없으면 `undefined`. */
 export function aggregateAcqHeading(modes: Set<AggHeadingMode>): string | undefined {
   if (modes.size === 0) return undefined;
-  if (modes.size === 1 && modes.has("actual")) return "자산별 실제 거래가액 합계 (자본적지출은 필요경비 — §97① 2호)";
+  if (modes.size === 1 && modes.has("actual")) return AGG_ACTUAL_ACQ_HEADING;
   if (modes.size === 1 && modes.has("estimated")) return "자산별 환산취득가 합계 — 시행령 §163·§176의2②";
   if (modes.size === 1 && modes.has("bgStandard")) return `자산별 취득가액 합계 — ${BG_STANDARD_LABEL} (시행령 §159①1호)`;
   const names = [
@@ -318,7 +328,7 @@ export function aggregateAcqHeading(modes: Set<AggHeadingMode>): string | undefi
 /** 필요경비 집계 소제목 — 위와 같은 규칙. */
 export function aggregateExpenseHeading(modes: Set<AggHeadingMode>): string | undefined {
   if (modes.size === 0) return undefined;
-  if (modes.size === 1 && modes.has("actual")) return `자산별 양도비 합계 (중개수수료·법무사 비용 등) — ${NECESSARY_EXPENSE.TRANSFER_COST}`;
+  if (modes.size === 1 && modes.has("actual")) return AGG_ACTUAL_EXPENSE_HEADING;
   // 부담부증여 기준시가 평가의 취득가액도 개산공제(취득시 기준시가 × 채무비율 × 3%)를 쓴다 — 환산과 같은 머리.
   if (modes.size === 1 && (modes.has("estimated") || modes.has("bgStandard"))) return `자산별 개산공제·양도비 합계 — ${NECESSARY_EXPENSE.LUMP_DEDUCTION}·${NECESSARY_EXPENSE.TRANSFER_COST}`;
   const parts: string[] = [];

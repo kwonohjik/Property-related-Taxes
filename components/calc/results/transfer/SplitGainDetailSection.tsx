@@ -76,7 +76,9 @@ import {
   splitAcqModeLabel,
   splitCauseLabel,
   splitRateBasisNote,
+  splitHouseBasisRateNote,
   splitRateBasisDateText,
+  splitSaleApportionView,
   splitRateHoldingLines,
   summarizeSplitGain,
 } from "@/lib/tax-engine/transfer-tax-split-display";
@@ -144,6 +146,8 @@ export function SplitGainDetailSection({
     // 두 파트에 동시에 서지 않는다(1호는 건물 매매, 2호는 토지 매매일 때만) — 하나만 렌더한다.
     const acqBasis = splitAcqBasisView(splitDetail.land) ?? splitAcqBasisView(splitDetail.building);
     const rebuildLines = splitRateHoldingLines(splitDetail);
+    const houseBasisNote = splitHouseBasisRateNote(splitDetail);
+    const saleApportion = splitSaleApportionView(splitDetail);
     // «구분 기재 + 두 칸 비움» 안분 흔적 — 폼 선택(호출부) ∧ 엔진 echo가 모두 참일 때만 문장이 나온다.
     const unenteredText = saleSplitUnenteredNotice(saleSplitActual, splitDetail.saleApportionBasisKind);
   return (
@@ -215,6 +219,26 @@ export function SplitGainDetailSection({
             <span className="text-muted-foreground">양도가액</span>
             {hideLand ? <NotOwnedCell /> : <span className={colCls(landIsOwned)}>{splitDetail.land.transferPrice.toLocaleString("ko-KR")}</span>}
             {hideBuilding ? <NotOwnedCell /> : <span className={colCls(buildingIsOwned)}>{splitDetail.building.transferPrice.toLocaleString("ko-KR")}</span>}
+            {/* 구분 기재 없이 안분한 양도가액의 산식 — 값은 엔진 echo(`saleApportionBasis`) 그대로다. */}
+            {saleApportion && (
+              <div className="col-span-3 space-y-0.5 text-caption text-muted-foreground leading-snug" data-testid="split-card-sale-apportion">
+                <span className="block font-medium text-foreground/80">
+                  양도가액 안분 (양도 당시 {saleApportion.basisName} 비율 — {saleApportion.law})
+                </span>
+                <FLine>
+                  토지 = {saleApportion.total.toLocaleString("ko-KR")} ×{" "}
+                  <Frac
+                    top={`토지 ${saleApportion.basisName} ${saleApportion.landBasis.toLocaleString("ko-KR")}`}
+                    bottom={`토지 ${saleApportion.landBasis.toLocaleString("ko-KR")} + 건물 ${saleApportion.buildingBasis.toLocaleString("ko-KR")}`}
+                  />{" "}
+                  = <span className="font-mono tabular-nums">{saleApportion.land.toLocaleString("ko-KR")}</span>
+                </FLine>
+                <FLine>
+                  건물 = {saleApportion.total.toLocaleString("ko-KR")} − 토지 {saleApportion.land.toLocaleString("ko-KR")} ={" "}
+                  <span className="font-mono tabular-nums">{saleApportion.building.toLocaleString("ko-KR")}</span>
+                </FLine>
+              </div>
+            )}
             {/*
               🔴 **§97②2호 단서 swap이 발동한 파트는 취득가액이 차감되지 않는다**
                  (2026-09-07 UI 리뷰). 엔진은 그 파트에서 취득가액을 **전혀 빼지 않는다**
@@ -359,6 +383,10 @@ export function SplitGainDetailSection({
             <span className="text-muted-foreground">{mixedCause ? "보유연수 (장기보유특별공제)" : "보유연수"}</span>
             {hideLand ? <NotOwnedCell /> : <span className={colCls(landIsOwned)}>{splitDetail.land.holdingYears}년</span>}
             {hideBuilding ? <NotOwnedCell /> : <span className={colCls(buildingIsOwned)}>{splitDetail.building.holdingYears}년</span>}
+            {/* 토지 보유연수와 세율 구간이 어긋나 보이는 자리 — 토지 세율은 주택부수토지로서의 보유기간으로 판정했다(엔진 echo 게이트). */}
+            {houseBasisNote && (
+              <span className="col-span-3 text-caption text-muted-foreground leading-snug" data-testid="split-card-house-basis-rate">{houseBasisNote}</span>
+            )}
             <span className="text-muted-foreground">장특공제율</span>
             {hideLand ? <NotOwnedCell /> : <span className={colCls(landIsOwned)}>{(splitDetail.land.longTermRate * 100).toFixed(0)}%</span>}
             {hideBuilding ? <NotOwnedCell /> : <span className={colCls(buildingIsOwned)}>{(splitDetail.building.longTermRate * 100).toFixed(0)}%</span>}

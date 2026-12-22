@@ -27,6 +27,8 @@ const PNU_JEOKSEON = "1111010700" + "1" + "0080" + "0000";
 const PNU_UNJOINABLE = "1111010700" + "3" + "0080" + "0000";
 /** 강원 춘천(42110) — 2022년까지 미고시, 2023년부터 고시 */
 const PNU_CHUNCHEON = "4211011200" + "1" + "0001" + "0000";
+/** 용두동 26-14(동대문구) — 2005년 고시분만 호 끝에 「호」가 붙어 있는 실측 필지 */
+const PNU_YONGDU = "1123010200" + "1" + "0026" + "0014";
 
 function unit(over: Partial<StdPriceUnit>): StdPriceUnit {
   return {
@@ -87,6 +89,8 @@ beforeAll(() => {
       generatedAt: "2026-07-28T00:00:00.000Z",
       totalRows: 0,
       notices: [
+        notice("2005-01-01", ["11230"]),
+        notice("2006-01-01", ["11230"]),
         notice("2013-01-01", ["11110"]),
         notice("2020-01-01", ["11110"], "partial"),
         notice("2021-01-01", ["11110"]),
@@ -97,6 +101,15 @@ beforeAll(() => {
     }),
   );
 
+  // 2005·2006 용두동 — 12호는 표기만 다른 같은 호 / 13은 2006년에 「13」·「13호」가 함께 있는 충돌 위치
+  const yongdu = (ho: string, p: number, ea = 36) =>
+    unit({ b: "1123010200", bn: 26, jn: 14, nm: "경동프라자", ho, p, ea, sa: 33.52 });
+  writePartition("11230", "2005-01-01", [yongdu("12호", 2_178_000), yongdu("13호", 2_000_000, 20)]);
+  writePartition("11230", "2006-01-01", [
+    yongdu("12", 2_541_000),
+    yongdu("13", 2_300_000, 50),
+    yongdu("13호", 2_100_000, 20),
+  ]);
   // 2013 — 지상/지하 동일 층·호 (A-04 층구분 분리)
   writePartition("11110", "2013-01-01", [
     unit({ p: 4_000_000 }),
@@ -341,6 +354,29 @@ describe("건물명 드리프트 — 위치 유일성 검증 후 연결 (A-05 �
     expect(b.prices["2024-01-01"].price).toBe(3_190_000);
     expect(a.linkedBy).toBeUndefined();
     expect(b.linkedBy).toBeUndefined();
+  });
+});
+
+describe("호 표기 차이 — 「12호」와 「12」", () => {
+  type Row = { ho: string; hoSuffixRemoved?: boolean; prices: Record<string, { price: number } | null> };
+  const fetchRows = async (): Promise<Row[]> =>
+    (await (await GET(req(`pnu=${PNU_YONGDU}&dates=2005-01-01,2006-01-01`))).json()).units;
+  const pricesOf = (u: Row) => [u.prices["2005-01-01"]?.price ?? null, u.prices["2006-01-01"]?.price ?? null];
+
+  it("끝의 「호」만 다르면 같은 호로 연결하고 호는 「호」를 뗀 값으로 준다", async () => {
+    const twelve = (await fetchRows()).filter((u) => u.ho.startsWith("12"));
+    expect(twelve.map((u) => u.ho)).toEqual(["12"]);
+    expect(pricesOf(twelve[0])).toEqual([2_178_000, 2_541_000]);
+    expect(twelve[0].hoSuffixRemoved).toBe(true);
+  });
+
+  it("★ 한 고시분에 두 표기가 함께 있는 위치는 원문 그대로 비교한다", async () => {
+    const thirteen = (await fetchRows()).filter((u) => u.ho.startsWith("13"));
+    expect(Object.fromEntries(thirteen.map((u) => [u.ho, pricesOf(u)]))).toEqual({
+      "13": [null, 2_300_000],
+      "13호": [2_000_000, 2_100_000],
+    });
+    for (const u of thirteen) expect(u.hoSuffixRemoved).toBeUndefined();
   });
 });
 

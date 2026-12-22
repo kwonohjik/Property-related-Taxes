@@ -28,7 +28,7 @@
  * 수학적으로도 **작은 파트가 실질 제약**이다 — 차이 금액은 양쪽이 같은데 분모가 작아 비율이 크다.
  */
 import type { TransferTaxInput } from "./types/transfer.types";
-import type { SaleSplitJudgmentDetail } from "./types/transfer-split-gain.types";
+import type { SaleApportionBasisEcho, SaleSplitJudgmentDetail } from "./types/transfer-split-gain.types";
 import { judgeDeemedUnclearSplit } from "./sale-split-deemed-unclear";
 import { saleSplitContractOf, judgeSaleSplitByContract, contractJudgmentDetail } from "./sale-split-contract-judgment";
 import { sec100_3Era } from "./data/sec100-3-split-era";
@@ -79,6 +79,8 @@ export function resolveTransferPriceSplit(input: TransferTaxInput): {
   judgment?: SaleSplitJudgmentDetail;
   /** 구분 기재 없이 안분했을 때만 — 엔진이 실제로 쓴 basis 종류(표시 전용 echo, `judgment`와 배타) */
   apportionBasisKind?: ApportionBasisKind;
+  /** 위 안분에 쓴 총액·basis 값(표시 전용 echo) */
+  apportionBasis?: SaleApportionBasisEcho;
 } {
   const total = input.transferPrice;
   const landIn = input.landTransferPrice;
@@ -97,7 +99,11 @@ export function resolveTransferPriceSplit(input: TransferTaxInput): {
         { what: "양도가액" },
       );
     }
-    return { ...basis.apportioned, ...(basis.kind ? { apportionBasisKind: basis.kind } : {}) };
+    return {
+      ...basis.apportioned,
+      ...(basis.kind ? { apportionBasisKind: basis.kind } : {}),
+      ...(basis.basis ? { apportionBasis: { total, ...basis.basis } } : {}),
+    };
   }
 
   // ── 구분 기재 있음 — 한쪽만 입력됐으면 반대쪽은 `총액 − 입력값`으로 **유일하게 확정**된다

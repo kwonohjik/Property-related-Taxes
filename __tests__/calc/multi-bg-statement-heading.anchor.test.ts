@@ -55,7 +55,7 @@ describe("다건 상세 명세서 머리 — 부담부증여 취득가액 산정
     ],
     ["분리 없음 · 기준시가", { standardPriceAtTransfer: "200,000,000", standardPriceAtAcq: "80,000,000", bgGiftBuildingStdPriceAtTransfer: "200,000,000", bgOwnerSplitDebtConfirmed: false }, BG_STD_HEAD, LUMP_HEAD],
     ["시가 + 환산취득가액", { ...MKT, bgAcquisitionMethod: "converted" }, "자산별 환산취득가 합계 — 시행령 §163·§176의2②", LUMP_HEAD],
-    ["시가 + 실지취득가액", { ...MKT, bgAcquisitionMethod: "actual", bgActualAcquisitionTotal: "80,000,000" }, "자산별 실제 거래가액 합계 (자본적지출은 필요경비 — §97① 2호)", "자산별 양도비 합계 (중개수수료·법무사 비용 등) — 소득세법 §97 ① 3호"],
+    ["시가 + 실지취득가액", { ...MKT, bgAcquisitionMethod: "actual", bgActualAcquisitionTotal: "80,000,000" }, "자산별 실지거래가액 합계 (상속·증여 자산은 평가액 — 소득세법 시행령 §163 ⑨ · 자본적지출은 필요경비 — §97① 2호)", "자산별 자본적지출·양도비 합계 — 소득세법 §97 ① 2호·소득세법 §97 ① 3호"],
   ] as const)("%s", async (_n, o, acq, exp) => {
     const h = await headings(o as Record<string, unknown>);
     expect(h.acq).toBe(acq);

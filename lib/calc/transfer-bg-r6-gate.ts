@@ -1,0 +1,55 @@
+/**
+ * 양도세 부담부증여 — 수증자 증여세의 §58 R-6 차단(⑧·⑫ 단일 소스, 2026-12-22 사용자 결정 「1번으로 구현해」).
+ *
+ * 이 화면의 증여세는 증여세 마법사를 거치지 않고 따로 계산된다(엔진 `buildBurdenedGiftGiftTax` → `calcGiftTax`). 차단이 없으면
+ * 겹쳐 쌓이지 않는 합산·빠진 더 이른 증여가 ⑭를 조용히 0까지 떨어뜨렸다(법규과-2208 5차 실측: 결정세액 339,829,412 — 증여세
+ * 마법사 333,442,059). 증여세 마법사와 같은 판정 함수를 엔진과 같은 행 매핑(`burdenedGiftPriorGifts`)으로 부른다:
+ *   - `giftDropoutPriorDeductionIssue` — 직전 회차 공제 역산·감면 농지·재산세과-602 「그 회차 납부세액공제」·더 이른 증여 입력·
+ *     「그 회차 증여세 과세가액」
+ *   - `giftPriorTimeBarredIssue` — §58① 단서(만료 표시는 화면 칸이 없어 API 직접 호출에서만 생긴다)
+ */
+import { burdenedGiftDonor } from "@/lib/tax-engine/burdened-gift-gift-tax";
+import { burdenedGiftPriorGifts } from "@/lib/tax-engine/burdened-gift-gift-tax";
+import { giftDropoutPriorDeductionIssue } from "@/lib/calc/gift-required-inputs";
+import { giftPriorTimeBarredIssue } from "@/lib/calc/gift-required-inputs";
+import { r6PriorInputDates } from "@/lib/calc/gift-r6-prior-input-dates";
+import type { R6PriorInputDates } from "@/lib/calc/gift-r6-prior-input-dates";
+import type { BurdenedGiftInfo } from "@/lib/tax-engine/types/transfer-burdened-gift.types";
+import { bgR6InfoFromAsset } from "@/lib/calc/transfer-bg-prior-gifts";
+import type { AssetForm } from "@/lib/stores/calc-wizard-store";
+
+type BgR6Info = Pick<BurdenedGiftInfo, "donorRelation" | "isGenerationSkip" | "priorGiftsWithin10Years">;
+
+/** 증여일(= 양도일) 기준 R-6 차단 문구 — 없으면 undefined */
+export function bgR6PriorGiftIssue(transferDate: string | undefined, info: BgR6Info | null | undefined): string | undefined {
+  if (!transferDate || !info?.priorGiftsWithin10Years?.length) return undefined;
+  const donor = burdenedGiftDonor(info);
+  const rows = burdenedGiftPriorGifts(info);
+  return giftDropoutPriorDeductionIssue(transferDate, donor, rows) ?? giftPriorTimeBarredIssue(transferDate, donor, rows);
+}
+
+/**
+ * ⑧(`validateBurdenedGiftAsset`) — 폼 자산 기준 R-6 차단과 이동할 칸. 칸 = 「그 회차 납부세액공제」(합산 회차 첫 행) ›
+ * 「그 회차 증여세 과세가액」(탈락 회차 행) › 첫 행 과세표준 순.
+ */
+export function bgR6PriorGiftFieldIssue(
+  transferDate: string | undefined,
+  asset: Pick<AssetForm, "bgDonorRelation" | "bgIsGenerationSkip" | "bgPriorGifts">,
+): { field: `${string}.${string}`; message: string } | undefined {
+  const info = bgR6InfoFromAsset(asset);
+  const message = bgR6PriorGiftIssue(transferDate, info);
+  if (!message) return undefined;
+  const rows = asset.bgPriorGifts ?? [];
+  const dates = bgR6PriorInputDates(transferDate, info);
+  const creditIdx = rows.findIndex((r) => dates.roundCreditDates.includes(r.giftDate));
+  if (creditIdx >= 0) return { field: `bgPriorGifts.${creditIdx}.roundPriorTaxCredit`, message };
+  const valueIdx = dates.taxableValueDate ? rows.findIndex((r) => r.giftDate === dates.taxableValueDate) : -1;
+  if (valueIdx >= 0) return { field: `bgPriorGifts.${valueIdx}.roundGiftTaxableValue`, message };
+  return { field: "bgPriorGifts.0.giftTaxBase", message };
+}
+
+/** 화면 칸 노출 — 증여세 마법사와 같은 판정(`r6PriorInputDates`) */
+export function bgR6PriorInputDates(transferDate: string | undefined, info: BgR6Info | null | undefined): R6PriorInputDates {
+  if (!info) return { roundCreditDates: [] };
+  return r6PriorInputDates(transferDate, burdenedGiftDonor(info), burdenedGiftPriorGifts(info));
+}

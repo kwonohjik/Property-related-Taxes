@@ -8,6 +8,7 @@ import { DateInput } from "@/components/ui/date-input";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { isExcessDividendAnnualPrior } from "@/lib/tax-engine/gift-deemed/excess-dividend-annual";
 import type { EdPriorGiftRow } from "./deemed-form-rows";
+import type { R6PriorInputDates } from "@/lib/calc/gift-r6-prior-input-dates";
 
 type Props = {
   rows: EdPriorGiftRow[];
@@ -16,12 +17,14 @@ type Props = {
   needsSurcharge: boolean;
   /** 당해 배당 지급일 — §43② 1년 합산 칸의 노출 조건 */
   dividendDate: string;
+  /** §58 R-6 — 「그 회차 납부세액공제」·「그 회차 증여세 과세가액」 칸을 여는 증여일(⑧·⑫와 같은 판정) */
+  r6Dates: R6PriorInputDates;
 };
 
 const BUTTON =
   "rounded-md border border-violet-300 dark:border-violet-800 bg-violet-50 dark:bg-violet-950/30 px-3 py-1 text-xs font-medium text-violet-800 dark:text-violet-200 hover:bg-violet-100/60";
 
-export function ExcessDividendPriorGiftRows({ rows, onChange, needsSurcharge, dividendDate }: Props) {
+export function ExcessDividendPriorGiftRows({ rows, onChange, needsSurcharge, dividendDate, r6Dates }: Props) {
   const update = (i: number, patch: Partial<EdPriorGiftRow>) =>
     onChange(rows.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
   const add = () =>
@@ -37,7 +40,7 @@ export function ExcessDividendPriorGiftRows({ rows, onChange, needsSurcharge, di
     >
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs font-semibold text-violet-800 dark:text-violet-200">
-          10년 이내 같은 증여자에게서 받은 증여 (§47②)
+          같은 증여자에게서 받은 사전증여 (§47②)
         </p>
         <button type="button" onClick={add} data-testid="ed-prior-add" className={BUTTON}>
           + 사전증여 추가
@@ -45,7 +48,8 @@ export function ExcessDividendPriorGiftRows({ rows, onChange, needsSurcharge, di
       </div>
       <p className="text-xs text-muted-foreground">
         증여자가 직계존속이면 그 배우자에게서 받은 증여도 넣습니다. 이전에 과세된 초과배당은 초과배당금액 전액을
-        증여재산가액으로 넣고, 증여세액이 소득세 상당액보다 적어 과세되지 않은 초과배당은 넣지 않습니다.
+        증여재산가액으로 넣고, 증여세액이 소득세 상당액보다 적어 과세되지 않은 초과배당은 넣지 않습니다. 10년이 지났어도 그 뒤
+        회차가 합산한 증여(그 회차 과세표준에 들어 있는 증여)는 넣습니다 — 납부세액공제 계산에 씁니다.
       </p>
 
       {rows.map((row, i) => (
@@ -96,6 +100,24 @@ export function ExcessDividendPriorGiftRows({ rows, onChange, needsSurcharge, di
               onChange={(v) => update(i, { surcharge: v })}
               hint="없으면 0"
               data-testid={`ed-prior-surcharge-${i}`}
+            />
+          )}
+          {r6Dates.roundCreditDates.includes(row.giftDate) && (
+            <CurrencyInput
+              label="그 회차 납부세액공제 (§58)"
+              value={row.roundPriorTaxCredit ?? ""}
+              onChange={(v) => update(i, { roundPriorTaxCredit: v })}
+              hint="그 회차 신고서·결정 내역에서 앞 회차 증여세로 공제받은 금액. 앞 회차를 합산하지 않았으면 0"
+              data-testid={`ed-prior-round-tax-credit-${i}`}
+            />
+          )}
+          {r6Dates.taxableValueDate === row.giftDate && (
+            <CurrencyInput
+              label="그 회차 증여세 과세가액"
+              value={row.roundGiftTaxableValue ?? ""}
+              onChange={(v) => update(i, { roundGiftTaxableValue: v })}
+              hint="그 회차 신고서·결정 내역의 과세가액(앞 회차 가산액 포함). 증여자가 대납한 증여세를 더했다면 그 금액은 뺀 값"
+              data-testid={`ed-prior-round-taxable-value-${i}`}
             />
           )}
           {isExcessDividendAnnualPrior(dividendDate, row.giftDate) && (
