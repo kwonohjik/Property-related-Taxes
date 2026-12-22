@@ -14,7 +14,10 @@
  * | current | 그 밖 | 현행 ④⑤ |
  * 주거환경개선 체비지·보류지(④2호)는 부칙 제16865호 §17②가 「제4항제1호 및 제3호」만 열거하므로 인가일과 무관하게 현행 ④2호다.
  */
+import { ACQUISITION } from "./legal-codes";
+import { ACQUISITION_URBAN_REDEV as U } from "./legal-codes";
 import { ACQUISITION_URBAN_REDEV_CONST as C } from "./legal-codes";
+import { ruralDecreeListBasis } from "./acquisition-rural-decree-era";
 import type { UrbanRedevClause, UrbanRedevProject, UrbanRedevRoute } from "./types/acquisition-urban-redev.types";
 
 export type UrbanRedevOutOfRange = "before_2020" | "sunset";
@@ -66,4 +69,33 @@ export function resolveUrbanRedevRegime(a: {
   const heirAllowed = route === "legacy_a" || route === "legacy_bc" || d <= C.LEGACY_180_UNTIL || d >= C.HEIR_FROM;
   const overlapV10 = route === "legacy_a" && redevOwner && mgmtBefore2023 && d >= C.MGMT_PLAN_FROM;
   return { outOfRange, needsPlanDate, needsMgmtDate, route, heirAllowed, stackWithOthers, overlapV10 };
+}
+
+/**
+ * 감면분 농어촌특별세 비과세 근거 — 적용한 감면 조문 × 취득일(KoreanLaw 농어촌특별세법 시행령 §4 연혁 실독 2026-12-22)
+ * - 종전 §74① 면제분(`legacy74_1`) = 「법 제4조제12호」 목록: 2022.12.31.까지 ⑥5호 · 2023.1.1.부터 ⑦5호.
+ *   2024.2.29.부터 ⑦5호에 「제74조제1항」이 없다 — 법률 제19232호 부칙 §11①(재개발 소유자 · 관리처분 인가 2023.1.1. 전 = `addendum11`)만
+ *   영 제34275호 부칙 제2조②로 종전 규정(⑦5호). 그 밖은 국민주택 규모 이하 주택이면 농어촌특별세법 §4 9호, 아니면 목록 항 없이 확인 필요 고지(세액은 비과세 그대로).
+ * - 현행 ④⑤ · 종전 ⑤3호 과세분 경감 · 종전 §74③(`list8`) = 「법 제4조제8호」 목록: 2022.12.31.까지 ③ · 2023.1.1.부터 ④.
+ * 순서는 12호 → 8호.
+ */
+export function urbanRedevRuralBasis(
+  acquisitionDate: string,
+  p: { legacy74_1: boolean; list8: boolean; addendum11: boolean; seominScale: boolean },
+): { basis: string[]; notice?: string } {
+  const d = acquisitionDate.slice(0, 10);
+  const basis: string[] = [];
+  let notice: string | undefined;
+  if (p.legacy74_1) {
+    if (d < C.RURAL_74_1_DELISTED_FROM) basis.push(ruralDecreeListBasis(d, U.RURAL_EXEMPT_URBAN_REDEV_LEGACY_74_1, U.RURAL_EXEMPT_URBAN_REDEV_LEGACY_74_1_4_6_5));
+    else if (p.addendum11) {
+      basis.push(U.RURAL_EXEMPT_URBAN_REDEV_LEGACY_74_1);
+      notice = `감면분 농어촌특별세 비과세 근거 ${U.RURAL_EXEMPT_URBAN_REDEV_LEGACY_74_1}는 2024.2.29. 개정으로 「제74조제1항」이 빠졌으나, 같은 개정 시행령 부칙 제2조②가 법률 제19232호 부칙 제11조제1항에 따라 종전 §74①로 면제받는 경우는 종전 규정에 따르도록 정해 비과세로 계산했습니다.`;
+    } else if (p.seominScale) basis.push(ACQUISITION.RURAL_EXEMPT_SEOMIN_REDUCTION);
+    else {
+      notice = `2024.2.29. 이후 감면분은 ${U.RURAL_EXEMPT_URBAN_REDEV_LEGACY_74_1}에 「제74조제1항」이 없고 같은 개정 시행령 부칙 제2조②는 법률 제19232호 부칙 제11조제1항의 경우만 종전 규정에 따르도록 해, 2020.1.1. 전 사업시행계획 인가 경과조치로 받는 종전 §74① 면제의 감면분 농어촌특별세 비과세 근거를 찾지 못했습니다 — 계산은 비과세로 두었습니다(확인 필요).`;
+    }
+  }
+  if (p.list8) basis.push(ruralDecreeListBasis(d, U.RURAL_EXEMPT_URBAN_REDEV, U.RURAL_EXEMPT_URBAN_REDEV_4_3));
+  return { basis, notice };
 }
