@@ -18,6 +18,7 @@ import { preDeemedPurchaseApplies } from "@/lib/calc/transfer-pre-deemed-purchas
 import { effectiveBuildingCauseMix } from "@/lib/calc/transfer-land-part-cause";
 import { deriveSec163_9BaseDate } from "@/lib/calc/transfer-163-9-base-date";
 import { isSec163_9PreDeemed } from "@/lib/calc/transfer-163-9-base-date";
+import { inheritanceIncidentalCostPayload } from "@/lib/calc/inheritance-incidental-cost";
 import { hasStaleSplitInput } from "@/lib/calc/transfer-land-part-cause";
 import { neutralizeCarryoverDonorSplitForCompanion } from "@/lib/calc/transfer-land-part-cause";
 import type { TransferFormData } from "./calc-wizard-store";
@@ -368,6 +369,10 @@ export function computeTransferPerAssetSummary(
     // ── 취득가액 ──
     const acqSource = directAcqRaw(a);
     let acqPrice = fractional ? applyRatio(acqSource.value, ratio) : acqSource.value;
+    // 증여 취득세 등 부대비용(영 §89①3호) — 엔진이 증여 신고가액(위 ⑤ `fixedAcquisitionPrice`)에 더한다. ④와 같은 leaf(칸이 열린 경로 · × 지분율).
+    //   의제취득일 전은 ③ 환산 채택 여부를 엔진만 알아 더하지 않는다(그때 엔진은 더하지 않는다).
+    if (a.acquisitionCause === "gift" && acqPrice > 0 && !isSec163_9PreDeemed(a))
+      acqPrice += inheritanceIncidentalCostPayload(a, ratio, fractional).incidentalCost ?? 0;
     // 특수관계인 가격 조정 — 거래대가에 증여재산가액 등을 더한 조정 후 취득가액(영 §163⑩, 실지거래가액·매매 취득만 — 범위 밖이면 rpAcq가 없다)
     if (rpAcq !== undefined) acqPrice = rpAcq;
     // 미확정 파트·필지가 있으면 계산 후 확정 — 부분합을 총액으로 표시하지 않는다.
@@ -524,7 +529,7 @@ export function computeTransferPerAssetSummary(
         // 계산 결과(§163⑨ max(상증법 평가액, §164④~⑦)) 우선, 미계산 시 상증법 평가액 프리뷰
         acqPrice =
           singleResult?.inheritedAcquisitionDetail?.acquisitionPrice ||
-          (isSec163_9PreDeemed(a) ? 0 : parseRaw(a.publishedValueAtInheritance));
+          (isSec163_9PreDeemed(a) ? 0 : parseRaw(a.publishedValueAtInheritance) + (inheritanceIncidentalCostPayload(a, 1, false).incidentalCost ?? 0));
         /**
          * 계산 전에는 「계산 후 표시」 — 상속 자산의 취득가액은 「없음」일 수 없다.
          * · 의제취득일 전: ① 상증법 평가액·② §164 기준시가·③ 환산취득가액 중 큰 금액이라 엔진만 안다

@@ -16,6 +16,7 @@
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { PreDeemedInputs } from "./inheritance/PreDeemedInputs";
 import { PostDeemedInputs } from "./inheritance/PostDeemedInputs";
+import { InheritanceIncidentalCostField } from "./inheritance/InheritanceIncidentalCostField";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 
 import { LAW_BADGE_CLASS } from "@/components/calc/shared/lawBadge";
@@ -94,6 +95,9 @@ export function InheritedAcquisitionDeemedSection({ asset, onChange, transferDat
       {mode === "post-deemed" && (
         <PostDeemedInputs asset={asset} onChange={onChange} transferDate={transferDate} />
       )}
+
+      {/* 취득세 등 부대비용(영 §89①3호) — 평가액 뒤에 더하는 값이라 평가 입력 아래에 둔다(엔진 순서: 평가 방법 비교 → 가산) */}
+      <InheritanceIncidentalCostField asset={asset} onChange={onChange} />
     </div>
   );
 }

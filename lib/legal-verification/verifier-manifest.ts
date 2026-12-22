@@ -22,6 +22,7 @@ import { TRANSFER_NEW_HOUSING_994_5_ADDITIONS } from "./manifest/additions-trans
 import { TRANSFER_FOREIGN_REALESTATE_ADDITIONS } from "./manifest/additions-transfer-foreign-realestate";
 import { TRANSFER_EXIT_2027_ADDITIONS } from "./manifest/additions-transfer-exit-2027";
 import { TRANSFER_FARMLAND_REORG_ADDITIONS } from "./manifest/additions-transfer-farmland-reorg";
+import { TRANSFER_INHERITANCE_INCIDENTAL_ADDITIONS } from "./manifest/additions-transfer-inheritance-incidental";
 import { INHERITANCE_ADDITIONS } from "./manifest/additions-inheritance";
 import { INHERITANCE_DECREE_ADDITIONS } from "./manifest/additions-inheritance-decree";
 import { LOCAL_ADDITIONS } from "./manifest/additions-local";
@@ -355,6 +356,7 @@ export const VERIFICATION_MANIFEST: VerificationRule[] = [
   ...TRANSFER_FOREIGN_REALESTATE_ADDITIONS,
   ...TRANSFER_EXIT_2027_ADDITIONS,
   ...TRANSFER_FARMLAND_REORG_ADDITIONS,
+  ...TRANSFER_INHERITANCE_INCIDENTAL_ADDITIONS,
   ...INHERITANCE_ADDITIONS,
   ...INHERITANCE_DECREE_ADDITIONS,
   ...LOCAL_ADDITIONS,

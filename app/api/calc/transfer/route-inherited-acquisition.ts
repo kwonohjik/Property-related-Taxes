@@ -22,6 +22,8 @@ export function buildInheritedAcquisition(
     apartNtsPriceExisted: ia.apartNtsPriceExisted,
     apartFirstPriceAgency: ia.apartFirstPriceAgency,
     apartFirstPriceDate: toOptionalDate(ia.apartFirstPriceDate),
+    // 취득세 등 부대비용(영 §89①3호) — 두 모드 공통. 엔진이 ③ 환산 채택이면 더하지 않는다
+    ...(ia.incidentalCost ? { incidentalCost: ia.incidentalCost } : {}),
   };
 
   if (ia.mode === "pre-deemed") {
