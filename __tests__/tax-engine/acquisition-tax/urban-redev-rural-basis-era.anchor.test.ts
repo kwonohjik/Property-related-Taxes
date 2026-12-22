@@ -10,8 +10,10 @@
  *   부칙 제11조제1항에 따라 종전의 「지방세특례제한법」 … 제74조제1항에 따라 취득세를 면제받는 경우에는 제4조제7항제5호의 개정규정에도 불구하고 종전의 규정에 따른다」
  * - 농어촌특별세법 §4 9호 「대통령령으로 정하는 서민주택에 대한 취득세 또는 등록에 대한 등록면허세의 감면」(현행)
  *
- * 종전 §74① 면제분 = 12호 목록(⑥5호/⑦5호) · 현행 ④⑤·종전 ③·종전 ⑤3호 경감분 = 8호 목록(③/④). 세액은 그대로(감면분 농특세 0원).
- * 2024.2.29. 이후 부칙 §11① 밖 종전 ① 면제(Q-1)는 국민주택 규모 이하 주택이면 §4 9호, 그 밖은 목록 항 없이 「문언상 과세(§5①1호) · 계산은 아직 0원」 고지(세액은 이번에 바꾸지 않는다).
+ * 종전 §74① 면제분 = 12호 목록(⑥5호/⑦5호) · 현행 ④⑤·종전 ③·종전 ⑤3호 경감분 = 8호 목록(③/④) — 감면분 농특세 0원.
+ * 2024.2.29. 이후 부칙 §11① 밖 종전 ① 면제(Q-1)는 국민주택 규모 이하 주택이면 §4 9호(0원), 그 밖은 비과세 근거가 없어
+ * 농어촌특별세법 §5①1호 감면세액 × 100분의 20 과세(Q-1 세액 수정 — 수정 전 0원이라 실패 확인).
+ * 2024.2.28. 이전 취득이라도 2024.2.29. 이후 감면받으면 개정규정 대상(부칙 제2조①) — 엔진은 취득일로 대신 판정하고 고지만 한다(AF-15와 같은 방식).
  */
 import { describe, it, expect } from "vitest";
 import { RD_OWNER, urbanBuild, urbanBuy } from "../_helpers/urban-redev";
@@ -23,8 +25,11 @@ const L65 = "농어촌특별세법 시행령 §4⑥5호";
 const L75 = "농어촌특별세법 시행령 §4⑦5호";
 const SEOMIN = "농어촌특별세법 §4 9호";
 const rural = (b: readonly string[]) => b.filter((s) => s.startsWith("농어촌특별세법 시행령 §4") || s === SEOMIN);
-/** Q-1 고지(문언상 과세 · 계산은 아직 0원) — 다른 경로에 붙지 않는지 안전망으로도 쓴다 */
-const Q1 = "문언상 감면분 농어촌특별세";
+/** Q-1 고지(감면분 농특세 과세 · 납부세액에 더함) — 다른 경로에 붙지 않는지 안전망으로도 쓴다 */
+const Q1 = "감면세액의 100분의 20";
+/** 2024.2.28. 이전 취득 · Q-1 사실관계 — 감면받는 시점(신고·결정)이 2024.2.29. 이후면 개정규정 대상이라는 시점 대리 고지 */
+const PRE = "부칙 제2조①";
+const RURAL_ON = "농어촌특별세법 §5①1호";
 
 const P0 = { minTaxSameOwnerPriorTax: 0 } as const;
 /** ⓒ 재개발 원조합원 · 2020~2022 취득(관리처분 인가일 불요) */
@@ -92,43 +97,78 @@ describe("경계 — 2023.1.1.(12호 목록 ⑥→⑦) · 2024.2.29.(⑦5호에�
   });
 });
 
-describe("Q-1 — 2024.2.29. 이후 · 부칙 §11① 밖 종전 ① 면제(세액은 이번에 바꾸지 않음)", () => {
+describe("Q-1 — 2024.2.29. 이후 · 부칙 §11① 밖 종전 ① 면제 — 국민주택 규모 이하 주택만 비과세(§4 9호) · 그 밖은 §5①1호 20% 과세", () => {
   it("P13b 체비지 2025 · 59㎡ 주택 → §4 9호 · 확인 필요 고지 없음", () => {
     const r = urbanBuild(500_000_000, 59, "2025-06-10", RES);
     expect(rural(r.legalBasis)).toEqual([SEOMIN]);
     expect(tax(r)).toEqual(EXEMPT_ALL);
     expect(r.urbanRedevDetail?.warnings.join(" ")).not.toContain(Q1);
+    expect(r.legalBasis).not.toContain(RURAL_ON);
   });
   it("ⓐ 종전 ① 소유자 2025 · 59㎡ → §4 9호", () => {
     const r = urbanBuild(500_000_000, 59, "2025-06-10", { ...A, urbanRedevLiquidationAmount: 100_000_000 });
     expect(rural(r.legalBasis)).toEqual([SEOMIN]);
     expect(r.ruralSpecialTaxOnReduction ?? 0).toBe(0);
+    expect(r.legalBasis).not.toContain(RURAL_ON);
   });
   it.each([
-    ["P10 ⓐ 관리처분 2023-05-01 · 90㎡ · 2025", () => urbanBuild(500_000_000, 90, "2025-06-10", { ...A, urbanRedevLiquidationAmount: 100_000_000 }), EXEMPT_90],
-    ["체비지 2025 · 90㎡ 주택", () => urbanBuild(500_000_000, 90, "2025-06-10", RES), [11_900_000, 680_000, 850_000, 0, 2_370_000]],
-    ["체비지 2025 · 건물(비주택)", () => urbanBuy(500_000_000, 0, "2025-06-10", { ...RES, propertyType: "building", areaSqm: undefined }), [17_000_000, 1_700_000, 850_000, 0, 3_450_000]],
-  ] as const)("%s → 시행령 §4 항 없음 + 문언상 과세·계산 0원 고지 · 세액 그대로", (_, at, taxes) => {
+    // 감면 9,520,000 × 20% = 1,904,000 · 납부 5,056,000 + 1,904,000
+    ["P10 ⓐ 관리처분 2023-05-01 · 90㎡ · 2025(면제분·과세분 나눔 경로)", () => urbanBuild(500_000_000, 90, "2025-06-10", { ...A, urbanRedevLiquidationAmount: 100_000_000 }),
+      [9_520_000, 544_000, 680_000, 1_904_000, 6_960_000]],
+    // 화면 경로 ⓐ 매매 — 감면 3,400,000 × 20% = 680,000 · 납부 2,080,000 + 680,000
+    ["ⓐ 종전 ① 소유자 매매 90㎡ 2025", () => urbanBuy(500_000_000, 90, "2025-06-10", { ...A, urbanRedevLiquidationAmount: 100_000_000 }),
+      [3_400_000, 340_000, 680_000, 680_000, 2_760_000]],
+    // 감면 11,900,000 × 20% = 2,380,000 · 납부 2,370,000 + 2,380,000
+    ["체비지 2025 · 90㎡ 주택(감면율 경로)", () => urbanBuild(500_000_000, 90, "2025-06-10", RES), [11_900_000, 680_000, 850_000, 2_380_000, 4_750_000]],
+    // 감면 17,000,000 × 20% = 3,400,000 · 납부 3,450,000 + 3,400,000
+    ["체비지 2025 · 건물(비주택)", () => urbanBuy(500_000_000, 0, "2025-06-10", { ...RES, propertyType: "building", areaSqm: undefined }), [17_000_000, 1_700_000, 850_000, 3_400_000, 6_850_000]],
+  ] as const)("%s → 시행령 §4 항 없음 · 감면분 농특세 §5①1호 20% 과세", (_, at, taxes) => {
     const r = at();
+    expect(r.reductionType).toBe("urban_redev");
     expect(rural(r.legalBasis)).toEqual([]);
     expect(r.legalBasis).not.toContain(L4);
+    expect(r.legalBasis).toContain(RURAL_ON);
     expect(tax(r)).toEqual(taxes);
     const w = r.urbanRedevDetail?.warnings.join(" ") ?? "";
     expect(w).toContain(Q1);
-    expect(w).toContain("아직 0원으로 계산");
+    expect(w).not.toContain("아직 0원");
+    // 계산 과정 — 감면분 농어촌특별세 단계
+    expect(r.steps.find((s) => s.label === "감면분 농어촌특별세")?.amount).toBe(taxes[3]);
+  });
+});
+
+describe("Q-1 시점 대리 — 2024.2.28. 이전 취득은 취득일 기준 비과세 · 감면받는 시점이 2024.2.29. 이후면 개정규정 대상이라는 고지", () => {
+  it("P12b ⓐ 종전 ① 소유자 90㎡ 2024-02-28 — ⑦5호 비과세 · 부칙 제2조① 고지", () => {
+    const r = urbanBuild(500_000_000, 90, "2024-02-28", { ...A, urbanRedevLiquidationAmount: 100_000_000 });
+    expect(r.ruralSpecialTaxOnReduction ?? 0).toBe(0);
+    const w = r.urbanRedevDetail?.warnings.join(" ") ?? "";
+    expect(w).toContain(PRE);
+    expect(w).toContain("신고·결정");
+    expect(w).not.toContain("부칙 제2조②");
+  });
+  it.each([
+    ["국민주택 규모 이하 — 체비지 59㎡ 2024-02-28", () => urbanBuild(500_000_000, 59, "2024-02-28", RES)],
+    ["부칙 §11① — ⓑ 90㎡ 2023-06-10", () => urbanBuild(500_000_000, 90, "2023-06-10", { ...B, urbanRedevLiquidationAmount: 100_000_000 })],
+    ["종전 ③4호 — 2022", () => urbanBuild(500_000_000, 59, "2022-06-10", { ...A, urbanRedevOldScopeType: true })],
+    ["2024.2.29. 이후 Q-1(과세 고지만)", () => urbanBuild(500_000_000, 90, "2025-06-10", { ...A, urbanRedevLiquidationAmount: 100_000_000 })],
+  ] as const)("안전망 — %s 에는 시점 대리 고지가 붙지 않는다", (_, at) => {
+    expect(at().urbanRedevDetail?.warnings.join(" ")).not.toContain(PRE);
   });
 });
 
 describe("§73 뒤 2차 적용 — 종전 §74① 체비지(사업시행인가 2019-12-31) · 2025", () => {
-  it("결과 근거에 종전 §74①이 들어가고 8호 목록 §4④는 없다 · 100㎡라 확인 필요", () => {
+  it("결과 근거에 종전 §74①이 들어가고 8호 목록 §4④는 없다 · 100㎡라 2차 감면분 농특세 과세", () => {
     const r = replBuy(400_000_000, 100_000_000, "2025-06-10", { isUrbanRedevReduction: true, ...RES });
     expect(r.reductionType).toBe("replacement");
     expect(r.stackedReduction?.type).toBe("urban_redev");
     expect(r.legalBasis).toContain("지방세특례제한법 §74①");
     expect(r.legalBasis).not.toContain(L4);
     expect(rural(r.legalBasis)).toEqual([L75]); // §73① 몫
+    // 2차 §74 감면 2,550,000 × 20% = 510,000(§73 면제분은 비과세) · 납부 585,000 + 510,000
     expect([r.reductionAmount, r.localEducationTaxReduction, r.ruralSpecialTaxReduction, r.ruralSpecialTaxOnReduction ?? 0, r.totalTaxAfterReduction])
-      .toEqual([3_550_000, 355_000, 710_000, 0, 585_000]);
+      .toEqual([3_550_000, 355_000, 710_000, 510_000, 1_095_000]);
+    expect([r.stackedReduction?.amount, r.stackedReduction?.ruralSpecialTaxOnReduction]).toEqual([2_550_000, 510_000]);
+    expect(r.legalBasis).toContain(RURAL_ON);
     expect(r.warnings.join(" ")).toContain(Q1);
   });
 });
@@ -195,12 +235,14 @@ describe("감면 조문 라벨 — 판정 경로별(종전 ① · 종전 ③ · 
 });
 
 describe("고지 문구 — 실제 상태 그대로", () => {
-  it("Q-1(부칙 §11① 밖 · 90㎡ · 2025) — 문언상 과세 대상 · 계산기는 0원으로 계산했다고 적는다(「확인 필요」·「찾지 못했습니다」 아님)", () => {
+  it("Q-1(부칙 §11① 밖 · 90㎡ · 2025) — 과세 근거(§5①1호 · 영 §4⑦5호에 「제74조제1항」 없음)와 납부세액 반영을 적는다(「확인 필요」·「아직 0원」 아님)", () => {
     const r = urbanBuild(500_000_000, 90, "2025-06-10", { ...A, urbanRedevLiquidationAmount: 100_000_000 });
     const w = r.urbanRedevDetail?.warnings.find((s) => s.includes("「제74조제1항」이 없고")) ?? "";
-    expect(w).toContain("문언상");
     expect(w).toContain("농어촌특별세법 §5①1호");
-    expect(w).toContain("0원");
+    expect(w).toContain("농어촌특별세법 §4 9호");
+    expect(w).toContain("납부세액에 더했습니다");
+    expect(w).not.toContain("0원");
+    expect(w).not.toContain("문언상");
     expect(w).not.toContain("확인 필요");
     expect(w).not.toContain("찾지 못했습니다");
   });

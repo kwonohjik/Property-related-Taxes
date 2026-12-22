@@ -119,7 +119,9 @@ describe("경로 ⓐ — 사업시행계획 인가 2019-12-31 (종전 §74①·�
     expect(r.reductionAmount).toBe(9_520_000);
     // 6호 1,000,000 → 과표 1,000만 중 과세분 200만 · 면제분 800만 × 15% = 120만 → (200+120)만 × 10% = 32만 → 감면 68만
     expect([r.localEducationTaxReduction, r.ruralSpecialTaxReduction]).toEqual([544_000, 680_000]);
-    expect(r.totalTaxAfterReduction).toBe(5_056_000);
+    // 2025 취득 · 부칙 §11① 밖 · 90㎡ — 농특세령 §4⑦5호에 「제74조제1항」이 없어 감면분 농특세 9,520,000 × 20% = 1,904,000(농특세법 §5①1호 · Q-1)
+    expect(r.ruralSpecialTaxOnReduction).toBe(1_904_000);
+    expect(r.totalTaxAfterReduction).toBe(5_056_000 + 1_904_000);
   });
   it("ⓐ 상속인 — 종전 ③4호 전부 면제 → 85% (#14와 동일)", () => {
     const r = urbanBuild(500_000_000, 59, D, { ...A_OWNER, urbanRedevOwnerStatus: "heir" });
