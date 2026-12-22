@@ -329,7 +329,7 @@ export function BurdenedGiftDetailCard({ breakdown: bg, propertyType, warnings, 
               {bg.acquisitionIncidentalCost !== undefined && (
                 <tr data-testid="bg-acq-incidental-note">
                   <td colSpan={2} className="py-1 pr-2 pl-3 text-caption text-fuchsia-700 dark:text-fuchsia-400">
-                    ※ 실지취득가에 증여자의 취득세 등 부대비용 {fmt(bg.acquisitionIncidentalCost)} 포함 ({TRANSFER.INHERITED_INCIDENTAL_COST})
+                    ※ 실지취득가에 증여자의 취득세 등 부대비용 {fmt(bg.acquisitionIncidentalCost)}{bg.ownershipRatio !== undefined ? "(지분 몫)" : ""} 포함 ({TRANSFER.INHERITED_INCIDENTAL_COST})
                   </td>
                 </tr>
               )}

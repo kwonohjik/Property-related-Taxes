@@ -513,8 +513,10 @@ function applyResultToInput(
   //      바꾸면 환산조차 못 하고 「취득가액 0 실가」가 되어 더 나빠진다.
   const clauseAConfirmed = !isConvertedSelected && result.acquisitionPrice > 0;
   // 소유자 분리 — 부대비용은 총액 안분에서 빼고 소유 파트에 전액 더한다(`transfer-tax-split-gain.ts` · 계획서 inheritance-incidental-closed-paths.plan.md Q-1 a).
+  //   분리 계산(`calcSplitGain`)이 받는 자산(주택·건물)만 — 그 밖(재개발 등)은 분리 계산을 타지 않아 뺀 값이 소비되지 않고 사라진다(리뷰 L-1).
+  const splitConsumes = currentInput.propertyType === "housing" || currentInput.propertyType === "building";
   const ownedPartIncidental =
-    (currentInput.selfOwns ?? "both") !== "both" && result.incidentalCost?.added ? result.incidentalCost.amount : 0;
+    splitConsumes && (currentInput.selfOwns ?? "both") !== "both" && result.incidentalCost?.added ? result.incidentalCost.amount : 0;
 
   return {
     ...currentInput,

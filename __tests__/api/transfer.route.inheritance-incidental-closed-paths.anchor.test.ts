@@ -7,6 +7,10 @@
  * | IC2-7 | 소유자 분리(건물만·토지만 본인) × 상속 · 부대비용 10,000,000 | 소유 파트 취득가액 +10,000,000(안분 없음) · 차익 −10,000,000 · 비소유 파트 불변 · 산식 각주 |
  * | IC2-4 | D2 건물 상속 + 토지 매매 · 부대비용 10,000,000 | 건물 파트 +10,000,000 · ④ `buildingIncidentalCost` · 자산 단위 의제 미전송 · 사이드바 합계 가산 |
  * | IC2-5 | 부담부증여 K-4 · 채무비율 2/5 | 단서 밖 · 단서 구간(§164 칸 비움) · 단서 구간(STEP 0.45) 모두 차익 −4,000,000 — 두 경로가 함께 실려도 한 번만 |
+ * | IC2-7p | 소유자 분리 × 의제취득일 전 ① 채택(평가액 9억 · 1984 상속) | 건물만 27,785,000 → 25,335,000 · 건물 파트 +10,000,000 |
+ * | IC2-4s | D2 × 지분 1/2 | 건물 파트 +5,000,000(① 평가액과 같은 지분율) · 차익 −5,000,000 |
+ * | IC2-5s | 부담부증여 K-4 × 지분 1/2 | 차익 −4,000,000 · echo 5,000,000(지분 몫) |
+ * | IC2-9 | 신고서(⑦) 취득가액 칸 각주 | D2 건물 칸 「건물 취득가액에 취득세 등 부대비용 10,000,000 포함 (소득세법 시행령 §89 ① 3호)」 — 상세명세서·합산 신고서·PDF와 같은 leaf |
  * | IC2-8 | 닫힘 술어 | 다필지 안내 문구 · 가업상속 · 일반건물·겸용 · 부담부증여 × 입주권·소유자 분리 |
  * 재개발 의제취득일 전(IC2-1·2)은 엔진 anchor `__tests__/tax-engine/transfer-tax/redevelopment/pre-deemed-incidental-cost.anchor.test.ts`.
  */
@@ -28,6 +32,7 @@ import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stor
 import { computeTransferPerAssetSummary } from "@/lib/stores/transfer-per-asset-summary";
 import { rosterForDeclaredCount } from "@/__tests__/calc/_helpers/roster-for-declared-count";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
+import { buildRows } from "@/components/calc/results/transfer/FilingFormTableHelpers";
 import { splitAcqFormulaText } from "@/components/calc/results/transfer/split-acq-text";
 import { inheritanceIncidentalCostClosedReason, inheritanceIncidentalCostClosedNote } from "@/lib/calc/inheritance-incidental-cost";
 vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates() as never);
@@ -96,7 +101,35 @@ describe("IC2-7 소유자 분리 — 소유 파트에 전액(Q-1 a)", () => {
   });
 });
 
+const SHARE = { ownershipNumerator: "1", ownershipDenominator: "2", ownershipRemainderThirdParty: "yes" };
+
+describe("IC2-7p 소유자 분리 × 의제취득일 전 ① 채택", () => {
+  it("건물만 · 평가액 9억 · 1984 상속 → 건물 파트 +10,000,000 · 27,785,000 → 25,335,000", async () => {
+    const pre = { ...INH, selfOwns: "building_only", acquisitionDate: "1984-01-01", inheritanceStartDate: "1984-01-01", decedentAcquisitionDate: "1970-01-01", publishedValueAtInheritance: "900,000,000" };
+    const a = await run(pre);
+    const b = await run({ ...pre, ...INC });
+    expect([b.fe8, b.status]).toEqual([[], 200]);
+    expect([a.tax, b.tax]).toEqual([27_785_000, 25_335_000]);
+    expect(b.bld).toEqual([a.bld![0] + 10_000_000, 10_000_000]);
+    expect(b.land![0]).toBe(a.land![0]);
+  });
+});
+
 describe("IC2-4 D2 건물 상속 + 토지 매매 — 건물 파트에 가산(C-2)", () => {
+  it("IC2-4s 지분 1/2 → 건물 +5,000,000 · 차익 −5,000,000", async () => {
+    const a = await run({ ...D2, ...SHARE, actualSalePrice: "600,000,000" });
+    const b = await run({ ...D2, ...SHARE, actualSalePrice: "600,000,000", ...INC });
+    expect([b.fe8, b.status, b.bodyBInc]).toEqual([[], 200, 5_000_000]);
+    expect(b.bld).toEqual([a.bld![0] + 5_000_000, 5_000_000]);
+    expect(b.gain).toBe(a.gain - 5_000_000);
+  });
+  it("IC2-9 신고서 취득가액 칸 각주", async () => {
+    const f = form({ ...D2, ...INC });
+    const r = await postTransfer((await captureBody(f)) as Loose);
+    const row = buildRows(r.result as never, "split-2col", f, f.assets[0]).find((x) => x.label === "취득가액") as Loose;
+    expect(row.values.building).toBe(410_000_000);
+    expect(row.roseNotes.building).toBe("건물 취득가액에 취득세 등 부대비용 10,000,000 포함 (소득세법 시행령 §89 ① 3호)");
+  });
   it("건물 410,000,000 · 차익 −10,000,000 · 세액 128,260,000 → 124,580,000 · 사이드바 710,000,000", async () => {
     const a = await run(D2);
     const b = await run({ ...D2, ...INC });
@@ -138,6 +171,23 @@ describe("IC2-5 부담부증여 K-4 — 실지 A에 더한 뒤 × 채무비율 2
     expect(b.inhInc).toBe(viaStep ? 10_000_000 : undefined);
     expect(b.echo).toBe(viaStep ? undefined : 10_000_000);
     expect(b.side).toBe((a.side as number) + 4_000_000);
+  });
+});
+
+describe("IC2-5s 부담부증여 K-4 × 지분 1/2", () => {
+  it("차익 −4,000,000 · echo 5,000,000(지분 몫)", async () => {
+    const base = { ...LAND, ...bg("500,000,000", "200,000,000", "100,000,000", true), ...SHARE, acquisitionDate: "1991-06-01", actualSalePrice: "250,000,000" };
+    const go = async (a: Loose) => {
+      const f = form(a);
+      const r = await postTransfer((await captureBody(f)) as Loose);
+      const res = (r.result ?? {}) as Loose;
+      return { fe8: allIssues(f).map((i) => i.field), gain: res.transferGain as number, echo: res.transferBurdenedGiftBreakdown?.acquisitionIncidentalCost };
+    };
+    const a = await go(base);
+    const b = await go({ ...base, ...INC });
+    expect(b.fe8).toEqual([]);
+    expect(b.gain).toBe(a.gain - 4_000_000);
+    expect([a.echo, b.echo]).toEqual([undefined, 5_000_000]);
   });
 });
 

@@ -113,6 +113,15 @@ export function splitRateHoldingNote(sd: SplitGainResult | undefined): string | 
  * 각 항은 엔진이 **실제로 차감한** 값이다(§97②2호 단서 swap 파트는 0 — 신고서 합계 열과 같은 정의).
  * 글자 그대로 더하면 행 값이 나온다. 소유 파트만 싣는다(소유자 분리).
  */
+/**
+ * 파트 취득가액에 들어 있는 상속·증여 취득세 등 부대비용(영 §89①3호) 각주 — 소유자 분리 소유 파트 · D2 건물 파트
+ * (계획서 inheritance-incidental-closed-paths.plan.md C-2 · C-4). 상세명세서 · 신고서(단건·합산) · PDF가 같은 문장을 쓴다(리뷰 M-1).
+ */
+export function splitPartIncidentalNote(sd: SplitGainResult, part: { key: "land" | "building"; label: string }): string | undefined {
+  const v = sd[part.key].incidentalCost ?? 0;
+  return v > 0 ? `${part.label} 취득가액에 취득세 등 부대비용 ${fmt(v)} 포함 (${TRANSFER.INHERITED_INCIDENTAL_COST})` : undefined;
+}
+
 export function splitAcqFormulaText(sd: SplitGainResult | undefined): string | undefined {
   if (!sd) return undefined;
   const s = summarizeSplitGain(sd);
@@ -127,11 +136,7 @@ export function splitAcqFormulaText(sd: SplitGainResult | undefined): string | u
   // `find` 1개로 충분하다 — 단서 1호(토지)는 건물 매매, 2호(건물)는 토지 매매일 때만 서므로 두 파트에 동시에 서지 않는다.
   const basis = s.parts.map((p) => splitAcqBasisView(p)).find((v) => v !== undefined);
   const basisNote = basis ? ` ※ ${splitAcqBasisFormula(basis)} (${basis.legalBasis})` : "";
-  // 상속·증여 취득세 등 부대비용(영 §89①3호) — 소유자 분리 소유 파트 · D2 건물 파트(계획서 inheritance-incidental-closed-paths.plan.md C-2 · C-4)
-  const incidentalNote = s.parts
-    .filter((p) => (sd[p.key].incidentalCost ?? 0) > 0)
-    .map((p) => ` ※ ${p.label} 취득가액에 취득세 등 부대비용 ${fmt(sd[p.key].incidentalCost!)} 포함 (${TRANSFER.INHERITED_INCIDENTAL_COST})`)
-    .join("");
+  const incidentalNote = s.parts.map((p) => splitPartIncidentalNote(sd, p)).filter(Boolean).map((n) => ` ※ ${n}`).join("");
   return `${body} — 토지·건물 파트별 산정 (소득세법 §97①1호 가목·나목)${swapNote}${basisNote}${incidentalNote}${splitCarryoverAcqNote(sd)}`;
 }
 

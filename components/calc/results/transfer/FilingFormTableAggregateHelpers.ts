@@ -7,6 +7,7 @@
  */
 
 import { receiveOnlyTransferDateOf } from "./receive-only-display";
+import { splitPartIncidentalNote } from "./split-acq-text";
 import { multiFormAssetOf } from "./multi-result-groups";
 import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
 import {
@@ -390,7 +391,11 @@ export function buildAggregateRows(
     if (p.splitDetail) {
       const basisNotes = summarizeSplitGain(p.splitDetail).parts.flatMap((part) => {
         const basis = splitAcqBasisView(part);
-        return basis && !part.swapApplied ? [`${splitAcqBasisFormula(basis)} (${basis.legalBasis})`] : [];
+        const incidental = splitPartIncidentalNote(p.splitDetail!, part);
+        return [
+          ...(basis && !part.swapApplied ? [`${splitAcqBasisFormula(basis)} (${basis.legalBasis})`] : []),
+          ...(incidental ? [incidental] : []),
+        ];
       });
       if (basisNotes.length > 0) acqNotes[col] = basisNotes.join(" / ");
     }
