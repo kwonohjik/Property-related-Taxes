@@ -9,6 +9,7 @@
 import { isAggregationDonor } from "@/lib/tax-engine/gift-prior-aggregation";
 import { needsSameDonorAnswer } from "@/lib/tax-engine/gift-prior-aggregation";
 import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
+import type { DropoutNeedsDirectInput } from "@/lib/tax-engine/gift-prior-aggregation";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
@@ -406,6 +407,9 @@ function giftRoundMarriageBirthCumulativeIssue(form: GiftSubFormState, relation:
  *   - 직전 회차가 조특법 §71 감면 농지 회차(과세부분 ㉯만 합산): 그 회차 ⑤는 농지 전액으로 계산됐는데 이번 합산에는 ㉯만 들어가,
  *     가산 행에 공제가 남으면(가산 행 전액 기준 합 > 직전 ⑤) 그 몫이 ㉯에 얼마인지 나눌 근거가 없다(자동 안분 금지).
  *     공제가 탈락 행에서 다 쓰이면 나눌 일이 없어 통과(엔진 값 = 가산 가액 합). 공제 부호도 ㉮를 더한 전액 기준으로 본다.
+ * §58① ⑭ 뺄셈(직전 회차 ⑦ − 탈락 회차 ⑦ — 대법원 97누13146 · 재산세과-421)의 전제가 깨진 경우도 여기서 막는다
+ * (엔진 `dropoutNeedsDirectInput` — 입력 오류 문구 다음에 본다):
+ *   - farmland_partial: 직전 회차가 일반 증여 회차인데 탈락 회차에 §71 감면 농지(㉯ < 가액)가 있다 — 계산 미지원.
  */
 export function giftDropoutPriorDeductionIssue(
   giftDate: string,
@@ -436,7 +440,20 @@ export function giftDropoutPriorDeductionIssue(
       "(상속세 및 증여세법 §58② 가산한 증여재산의 과세표준)"
     );
   }
-  return undefined;
+  return dropoutCreditPremiseIssue(agg.dropoutNeedsDirectInput, agg.droppedSubPrior?.giftDate);
+}
+
+/** §58① ⑭ drop-out 뺄셈 전제가 깨진 경우의 문구(`giftDropoutPriorDeductionIssue` 끝 — 입력 오류 문구 다음) */
+function dropoutCreditPremiseIssue(
+  kind: DropoutNeedsDirectInput | undefined,
+  droppedDate: string | undefined,
+): string | undefined {
+  if (kind !== "farmland_partial" || !droppedDate) return undefined;
+  return (
+    `이번 합산기간이 지난 앞 회차(${droppedDate})에 조특법 §71 감면 농지가 있어, 가장 최근 사전증여 회차의 산출세액에는 ` +
+    "그 농지의 과세부분 ㉯만 들어 있습니다. 그 앞 회차 산출세액에서 얼마를 뺄지 정할 수 없어 이 조합은 계산을 지원하지 않습니다. " +
+    `(${GIFT.PRIOR_TAX_CREDIT} 납부세액공제)`
+  );
 }
 
 /**
