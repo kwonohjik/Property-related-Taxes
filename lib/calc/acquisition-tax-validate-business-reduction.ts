@@ -15,6 +15,7 @@ import { startupFlags } from "@/lib/calc/acquisition-business-reduction-fields";
 import { trialRunDaysOf } from "@/lib/calc/acquisition-business-reduction-fields";
 import { isListedSigunguCode } from "@/lib/calc/acquisition-local-reduction-fields";
 import { parseAmount } from "@/lib/calc/number-parse";
+import { isRealIsoDate } from "@/lib/tax-engine/utc-date";
 
 const OFF = "해당하지 않으면 이 감면을 끄세요.";
 /** 저장본 복원값의 음수 — 화면 금액 칸은 음수를 만들지 않지만 ⑫ Zod `nonnegative`가 400을 내므로 먼저 막는다 */
@@ -65,12 +66,22 @@ function validateFactoryReloc(form: FormState): string | null {
   if (!form.factoryRelocMovedAfter2022) return `${head} — 2022.1.1. 이후 이전했는지 확인하세요 — ${OFF}`;
   if (!form.factoryRelocIndustryScale) return `${head} — 시행규칙 §8① 공장 업종·생산설비 연면적 200㎡ 이상 요건을 확인하세요 — ${OFF}`;
   if (!answered(form.factoryRelocToOutsideCongestion)) return `${head} — 이전지가 과밀억제권역 밖이고 공장 설치가 금지·제한되지 않는 지역인지 선택하세요.`;
+  // 후속 리뷰 Q-2 — 법인·특수 단계의 「과밀억제권역 소재」·「공장 신설·증설(§13①)」은 취득 부동산이 과밀억제권역 안이라는 답이다(④가 법인일 때 싣고 엔진이 §13①② 중과).
+  // §80 부동산은 과밀억제권역 밖(이전지)에 있으므로 「예」와 함께 성립하지 않는다 — 엔진도 불성립
+  if (form.factoryRelocToOutsideCongestion === "yes" && form.acquiredBy === "corporation" && (form.isMetropolitanCongestion || form.isNonUrbanFactory)) {
+    return `${head} — 「법인·특수」 단계에서 「과밀억제권역 소재」 또는 「공장 신설·증설 (§13①)」을 선택했는데 이전지가 과밀억제권역 밖이라고 답했습니다. 이 감면은 과밀억제권역 외의 지역으로 이전한 후 취득하는 부동산만 대상입니다 — 「법인·특수」 단계의 소재지 또는 이 감면의 이전지 답을 확인하세요.`;
+  }
   if (!form.factoryRelocOldOperationStartDate.trim()) return `${head} — 대도시 공장 조업 시작일을 입력하세요 (시행규칙 §8②2호).`;
   if (!form.factoryRelocOldOperationStopDate.trim()) return `${head} — 대도시 공장 조업 중단일을 입력하세요 (시행규칙 §8②2호).`;
   if (!answered(form.factoryRelocOldLeased)) return `${head} — 대도시 공장이 임차한 공장인지 선택하세요 (임차는 2년 이상 조업).`;
   if (!form.factoryRelocNewBusinessStartDate.trim()) return `${head} — 이전지 사업 시작일(예정일 가능)을 입력하세요 (시행규칙 §8②1·3·4호).`;
   if (form.factoryRelocTrialRunDays.trim() && trialRunDaysOf(form.factoryRelocTrialRunDays) === undefined) return `${head} — 시운전 기간(일)은 0 이상의 정수로 입력하세요 (없으면 비워 두세요).`;
   if (!form.factoryRelocOldClosedDate.trim()) return `${head} — 대도시 공장 철거·폐쇄일(예정일 가능)을 입력하세요 (시행규칙 §8②3호).`;
+  // AF-07 — 철거·폐쇄한 공장에서는 조업할 수 없다(엔진도 불성립). 형식 밖 날짜는 아래 저장본 검사가 막는다
+  const closed = form.factoryRelocOldClosedDate.trim();
+  for (const [label, v] of [["조업 시작일", form.factoryRelocOldOperationStartDate.trim()], ["조업 중단일", form.factoryRelocOldOperationStopDate.trim()]] as const) {
+    if (isRealIsoDate(v) && isRealIsoDate(closed) && v > closed) return `${head} — 대도시 공장 ${label}(${v})이 철거·폐쇄일(${closed}) 뒤입니다 — 철거·폐쇄한 공장에서는 조업할 수 없으므로 날짜를 확인하세요 (시행규칙 §8②2호·3호).`;
+  }
   if (f.landWithBuilding && !form.factoryRelocJustCause && !answered(form.factoryRelocLandWithBuilding)) return `${head} — 토지를 건축물과 동시에 취득했는지 선택하세요 (시행규칙 §8②4호 — 동시 취득이면 6개월 안 사업 시작, 토지만이면 6개월 안 착공).`;
   if (f.constructionStart && !form.factoryRelocConstructionStartDate.trim()) return `${head} — 토지만 취득하면 공장용 건축물 착공일(예정일 가능)을 입력하세요 — 정당한 사유가 있으면 「정당한 사유」를 켜세요 (시행규칙 §8②4호).`;
   if (!answered(form.factoryRelocExceeds)) return `${head} — 이전 후 공장용 부동산 가액이 이전 전보다 큰지 선택하세요 (시행규칙 §8③).`;

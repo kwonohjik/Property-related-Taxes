@@ -28,7 +28,7 @@ const SELF = "공장 지방 이전";
  * Step 5 보조: 공장의 지방 이전 취득세 면제 — 지방세특례제한법 §80① · 같은 법 시행규칙 §8 · §177의2①
  * (계획: docs/00-pm/acquisition-business-58-2-58-3-80.plan.md §7 · D-8a·D-11). 칸 노출 술어는 `lib/calc/acquisition-business-reduction-fields.ts`
  * (④·⑧과 같은 소스), 시점 구간은 엔진 `acquisition-business-era.ts`. 시행규칙 §8② 요건은 날짜로 받아 엔진이 판정한다 — 화면은 기한 미리보기만 낸다.
- * 과밀억제권역 여부(이전지)는 이 카드가 직접 묻는다(Step4 「과밀억제권역 소재」 재사용 금지 · D-7).
+ * 과밀억제권역 여부(이전지)는 이 카드가 직접 묻는다(Step4 「과밀억제권역 소재」 재사용 금지 · D-7). 다만 Step4에서 과밀억제권역 안 취득이라고 답했으면 「예」와 모순이라 ⑧이 막는다(후속 리뷰 Q-2).
  * 초과액(규칙 §8③)은 「이전 후 가액이 이전 전보다 큰가」 예/아니오를 먼저 묻고, 「예」일 때만 가액 기준·합계 세 칸을 받는다.
  * 입력 순서 = 엔진 판정 순서(확인 칸 → §8② 날짜 요건 → 초과액 → 최소납부).
  */
@@ -120,7 +120,7 @@ export function Step5FactoryRelocation({ form, set }: Props) {
               testId="factory-reloc-to-outside"
               value={form.factoryRelocToOutsideCongestion}
               onChange={(v) => set("factoryRelocToOutsideCongestion", v)}
-              hint="이전한 공장이 있는 곳을 묻는 질문입니다 — 「중과 분기」 단계의 「과밀억제권역 소재」(취득 부동산 소재)와 별개이며, 「아니오」이면 감면하지 않습니다"
+              hint="이전한 공장이 있는 곳을 묻는 질문입니다 — 「아니오」이면 감면하지 않고, 「법인·특수」 단계에서 「과밀억제권역 소재」·「공장 신설·증설 (§13①)」(취득 부동산이 과밀억제권역 안)을 선택했으면 「예」와 함께 고를 수 없습니다"
             />
 
             <div data-testid="factory-reloc-old-operation-start">

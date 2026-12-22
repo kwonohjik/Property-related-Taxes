@@ -1,6 +1,6 @@
 /**
  * 공장 지방 이전(§80) 화면 입력 — 후속 리뷰 anchor (docs/review/acquisition-reduction-followup-2026-12/report.md)
- * AF-02 동시 취득 칸 · AF-06 건축물 정당한 사유 — 술어 · ④ · ⑧ · ⑫ · 엔진
+ * AF-02 동시 취득 칸 · AF-06 건축물 정당한 사유 · Q-2 법인·특수 단계 「과밀억제권역 소재」 모순 · AF-07 조업일·철거일 선후 — 술어 · ④ · ⑧ · ⑫ · 엔진
  */
 import { describe, it, expect } from "vitest";
 import { INITIAL_FORM, validateStep, type FormState } from "@/components/calc/acquisition/shared";
@@ -98,5 +98,34 @@ describe("AF-06 건축물 취득에도 규칙 §8②4호 단서 「정당한 사
     const r = engineOf(bld({ factoryRelocJustCause: true }));
     expect(r.factoryRelocDetail?.isEligible).toBe(true);
     expect(r.reductionAmount).toBe(27_200_000);
+  });
+});
+
+describe("Q-2 — 법인·특수 단계 「과밀억제권역 소재」·「공장 신설·증설(§13①)」과 §80 「이전지 과밀억제권역 밖=예」는 모순 → ⑧ 차단", () => {
+  it("법인 — 과밀억제권역 소재 또는 공장 신설·증설을 켜고 이전지 「예」면 차단", () => {
+    expect(validateStep(5, fr({ isMetropolitanCongestion: true }))).toMatch(/법인·특수/);
+    expect(validateStep(5, fr({ isNonUrbanFactory: true, factoryComponent: "land" }))).toMatch(/법인·특수/);
+  });
+  it("막지 않는 경우 — 이전지 「아니오」(엔진 불성립) · 개인(법인·특수 칸이 없고 전송도 안 함) · 카드 꺼짐", () => {
+    expect(validateStep(5, fr({ isMetropolitanCongestion: true, factoryRelocToOutsideCongestion: "no" }))).toBeNull();
+    expect(validateStep(5, fr({ isMetropolitanCongestion: true, acquiredBy: "individual" }))).toBeNull();
+    expect(validateStep(5, fr({ isMetropolitanCongestion: true, isFactoryRelocReduction: false }))).toBeNull();
+  });
+});
+
+describe("AF-07 — 조업 시작·중단일이 대도시 공장 철거·폐쇄일 뒤면 모순", () => {
+  const bad = fr({ factoryRelocOldOperationStartDate: "2026-11-01", factoryRelocOldOperationStopDate: "2027-12-01" });
+  it("⑧ 차단 · 같은 날은 통과", () => {
+    expect(validateStep(5, bad)).toMatch(/조업 중단일.*철거·폐쇄일/);
+    expect(validateStep(5, fr({ factoryRelocOldOperationStartDate: "2027-05-01", factoryRelocOldOperationStopDate: "2027-12-01" }))).toMatch(/철거·폐쇄일/);
+    expect(validateStep(5, fr({ factoryRelocOldOperationStopDate: "2027-03-31" }))).toBeNull();
+  });
+  it("미리보기가 모순을 「충족」으로 보이지 않는다", () => {
+    const p = factoryRelocDatePreview(bad, "2026-12-15") ?? "";
+    expect(p).not.toContain("이후라 충족");
+    expect(p).toContain("철거·폐쇄일 2027-03-31 뒤");
+  });
+  it("엔진(화면 body) — 불성립", () => {
+    expect(engineOf(fr({ factoryRelocOldOperationStartDate: "2026-11-01", factoryRelocOldOperationStopDate: "2027-03-31" })).factoryRelocDetail?.isEligible).toBe(false);
   });
 });

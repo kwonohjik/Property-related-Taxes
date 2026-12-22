@@ -3,7 +3,8 @@
  * (계획: docs/00-pm/acquisition-business-58-2-58-3-80.plan.md §2.3·D-4·D-8·D-8a·D-10·D-11 · Q-5·Q-7 · V-3 (a))
  *
  * 순서: 면제 → 초과액(규칙 §8③④) → §177의2 최소납부 85%. 감면은 후보로 얹는다 — 과세표준을 초과액으로 바꾸지 않는다.
- * 감면액 = 산출세액 − 초과액 세액(`recalc`) → 200만원 초과면 그 면제 대상 세액(중과분 제외) × 85%. 교육세·6호는 초과액으로 다시 계산한 차이.
+ * 감면액 = 산출세액 − 초과액 세액(`recalc`) → 200만원 초과면 그 면제 대상 세액 × 85%. 교육세·6호는 초과액으로 다시 계산한 차이.
+ * 지방세법 §13①② 중과(과밀억제권역·대도시 안 취득)가 걸리거나 「과밀억제권역 소재」면 불성립(후속 리뷰 Q-2) — 중과분을 빼는 D-4.4 경로는 §80에서 닿지 않는다.
  * 규칙 §8② 요건은 날짜를 입력받아 엔진이 판정한다(D-8a · 경계일은 확인 필요 고지). 필수 입력 미입력은 불성립 + 「…입력 필요」(차단은 ⑧·⑫).
  * 최소납부 시작일은 §80 전용(`FR_MIN_TAX_FROM` 2019.1.1.) — §31용 상수를 쓰지 않는다. 시점 게이트는 `acquisition-business-era.ts`.
  */
@@ -51,6 +52,11 @@ export function assessFactoryRelocReduction(args: FactoryRelocAssessArgs): Busin
   } else if (input.factoryRelocToOutsideCongestion === "no") {
     reasons.push("이전지가 과밀억제권역 외의 지역으로서 공장 설치가 금지되거나 제한되지 않는 지역이 아니면 대상이 아닙니다(§80①).");
   }
+  // 후속 리뷰 Q-2 — §80 부동산은 과밀억제권역 밖(이전지)에 있다. 지방세법 §13①②(과밀억제권역·대도시 안 취득) 중과나
+  // 「과밀억제권역 소재」 입력과 함께 성립할 수 없다 — 중과분을 뺀 세액에 85%를 거는 D-4.4 경로는 §80에서 닿지 않는다
+  if (args.isCorpSurcharged13 || input.isMetropolitanCongestion === true) {
+    reasons.push(`취득 부동산이 과밀억제권역 안이라고 입력했습니다(「과밀억제권역 소재」 또는 지방세법 §13①② 중과) — ${L.SECTION_80_1}는 과밀억제권역 외의 지역으로 이전한 후 취득하는 부동산만 대상입니다. 1단계 소재지 또는 이 감면의 이전지 답을 확인하세요.`);
+  }
   if (input.factoryRelocMovedAfter2022 === undefined) reasons.push("(입력 필요) 2022.1.1. 이후 이전했는지 입력되지 않았습니다.");
   else if (!input.factoryRelocMovedAfter2022) reasons.push("2022.1.1. 전에 이전한 경우는 종전 규정을 따르므로 범위 밖입니다(법률 제18656호 부칙 제15조③ · 확인 필요).");
   if (input.factoryRelocIndustryScale === undefined) reasons.push("(입력 필요) 규칙 §8① 업종(제조업 등)·생산설비 연면적 200㎡ 이상 요건 충족 여부가 입력되지 않았습니다.");
@@ -86,6 +92,7 @@ export function assessFactoryRelocReduction(args: FactoryRelocAssessArgs): Busin
   // 2호 — 대도시 공장 6개월(임차 2년) 이상 계속 조업
   const months = leased ? C.FR_OPERATION_MONTHS_LEASED : C.FR_OPERATION_MONTHS;
   if (opStop! < opStart!) reasons.push(`대도시 공장 조업 중단일(${opStop})이 조업 시작일(${opStart}) 전입니다.`);
+  else if (opStop! > closed!) reasons.push(`대도시 공장 조업 중단일(${opStop})이 철거·폐쇄일(${closed}) 뒤입니다 — 철거·폐쇄한 공장에서는 조업할 수 없으므로 날짜를 확인하세요 (규칙 §8②2호·3호).`);
   else {
     const opEnd = periodEndIso(opStart!, months);
     if (opStop! < opEnd) reasons.push(`대도시 공장을 조업 시작일(${opStart})부터 ${leased ? "2년(임차)" : "6개월"} 이상 계속 조업하지 않았습니다 — 기간 만료일 ${opEnd}, 조업 중단일 ${opStop} (규칙 §8②2호).`);
@@ -151,7 +158,6 @@ export function assessFactoryRelocReduction(args: FactoryRelocAssessArgs): Busin
       amount = minTax.amount;
       rate = RC.MIN_TAX_RATE;
       minFormula = `산출세액 ${won(minTax.judgedTax)}원 > ${won(RC.MIN_TAX_CAP)}원 — 최소납부 100분의 85 감면 = ${won(minTaxBase)}원 × 85% = ${won(amount)}원`;
-      if (args.isCorpSurcharged13) warnings.push(`지방세법 §13①~④ 중과가 함께 걸려 85% 감면율은 중과분을 뺀 세액(${won(minTaxBase)}원)에 적용했습니다(「제13조제1항부터 제4항까지의 세율은 적용하지 아니한 감면율」).`);
     } else {
       minFormula = `산출세액 ${won(minTax.judgedTax)}원 ≤ ${won(RC.MIN_TAX_CAP)}원 — 취득세 면제 유지 = ${won(amount)}원`;
     }
@@ -184,6 +190,7 @@ export function assessFactoryRelocReduction(args: FactoryRelocAssessArgs): Busin
   if (!anyTotal) {
     warnings.push("규칙 §8③ 초과액 칸(이전 전·후 공장용 부동산 가액 합계)을 입력하지 않아 초과액 없음으로 계산했습니다 — 이전 후 가액이 이전 전 가액을 넘으면 그 초과액에는 취득세를 과세합니다(확인 필요).");
   }
+  // §13①~④는 위에서 불성립 — 남는 중과는 §13⑤ 사치성뿐인데 그것도 §177로 불성립이라 방어 고지로만 남긴다
   if (args.isSurcharged && !args.isCorpSurcharged13) warnings.push("다주택·사치성 등 그 밖의 중과가 함께 걸려 면제를 중과 반영 세액에 적용했습니다(확인 필요).");
 
   const formula = excess > 0

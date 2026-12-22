@@ -197,7 +197,11 @@ export function factoryRelocDatePreview(form: FormState, acquisitionDate: string
   if (isRealIsoDate(opStart) && (form.factoryRelocOldLeased === "yes" || form.factoryRelocOldLeased === "no")) {
     const leased = form.factoryRelocOldLeased === "yes";
     const end = periodEndIso(opStart, leased ? C.FR_OPERATION_MONTHS_LEASED : C.FR_OPERATION_MONTHS);
-    const stopText = isRealIsoDate(opStop) ? (opStop >= end ? `중단일 ${opStop}은 이후라 충족` : `중단일 ${opStop}은 이전이라 미충족`) : "조업 중단일을 입력하면 대조합니다";
+    const closed = form.factoryRelocOldClosedDate;
+    // AF-07 — 철거·폐쇄일 뒤의 조업일은 모순이라 「충족」으로 보이지 않는다(⑧·엔진이 막는다)
+    const stopText = !isRealIsoDate(opStop) ? "조업 중단일을 입력하면 대조합니다"
+      : isRealIsoDate(closed) && (opStop > closed || opStart > closed) ? `조업일이 철거·폐쇄일 ${closed} 뒤라 날짜를 확인하세요`
+      : opStop >= end ? `중단일 ${opStop}은 이후라 충족` : `중단일 ${opStop}은 이전이라 미충족`;
     parts.push(`계속 조업 ${leased ? "2년(임차)" : "6개월"} 만료일 ${end} — ${stopText}`);
   }
   if (isRealIsoDate(newStart)) {

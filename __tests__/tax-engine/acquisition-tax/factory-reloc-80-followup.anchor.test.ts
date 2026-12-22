@@ -1,6 +1,6 @@
 /**
  * 공장 지방 이전 감면(지특법 §80) 후속 리뷰 anchor — docs/review/acquisition-reduction-followup-2026-12/report.md
- * AF-02 규칙 §8②4호 토지·건축물 동시 취득
+ * AF-02 규칙 §8②4호 토지·건축물 동시 취득 · AF-07 조업일·철거일 선후 모순 · Q-2 §13①② 중과(과밀억제권역 안 취득)와 §80 모순
  */
 import { describe, it, expect } from "vitest";
 import { bought, fr } from "./business-fixtures";
@@ -33,5 +33,36 @@ describe("AF-02 규칙 §8②4호 — 토지와 건축물을 동시에 취득하
     expect(bought("land", 1_000_000_000, fr({ factoryRelocLandWithBuilding: undefined, factoryRelocJustCause: true })).factoryRelocDetail?.isEligible).toBe(true);
     // 건축물 취득에는 묻지 않는다
     expect(bought("building", 500_000_000, fr({ factoryRelocLandWithBuilding: undefined })).factoryRelocDetail?.isEligible).toBe(true);
+  });
+});
+
+describe("AF-07 규칙 §8②2호 — 조업 시작·중단일이 대도시 공장 철거·폐쇄일 뒤면 불성립(모순 입력)", () => {
+  it("조업 2026-11-01 ~ 2027-12-01 · 철거 2027-03-31 → 불성립(실제 조업 최대 5개월) · 시작이 철거 뒤여도 불성립 · 같은 날은 성립", () => {
+    const at = (start: string, stop: string) => bought("land", 1_200_000_000, fr({ factoryRelocOldOperationStartDate: start, factoryRelocOldOperationStopDate: stop })).factoryRelocDetail;
+    const d2 = at("2026-11-01", "2027-12-01");
+    expect(d2?.isEligible).toBe(false);
+    expect(d2?.ineligibleReasons.join(" ")).toContain("철거·폐쇄일(2027-03-31) 뒤");
+    expect(at("2027-05-01", "2027-12-01")?.isEligible).toBe(false);
+    expect(at("2015-03-01", "2027-03-31")?.isEligible).toBe(true);
+  });
+});
+
+describe("Q-2 — 지방세법 §13①② 중과(취득 부동산이 과밀억제권역 안)와 §80(과밀억제권역 밖으로 이전해 취득)은 함께 성립하지 않는다", () => {
+  it("법인 과밀억제권역 공장 신설 중과(8%) 토지 5억 → §80 불성립 · 납부 45,000,000", () => {
+    const r = bought("land", 500_000_000, { ...fr(), isMetropolitanCongestion: true, isNonUrbanFactory: true, factoryComponent: "land" });
+    expect(r.appliedRate).toBe(0.08);
+    expect(r.factoryRelocDetail?.isEligible).toBe(false);
+    expect(r.factoryRelocDetail?.ineligibleReasons.join(" ")).toContain("과밀억제권역");
+    expect(r.reductionAmount).toBe(0);
+    expect(r.totalTaxAfterReduction).toBe(45_000_000);
+  });
+  it("§13② 대도시 법인(설립 5년 이내) 건축물 8억 → §80 불성립 · 납부 78,400,000", () => {
+    const r = bought("building", 800_000_000, { ...fr(), isMetropolitanCongestion: true, isWithin5YearsOfEstablishment: true });
+    expect(r.factoryRelocDetail?.isEligible).toBe(false);
+    expect(r.totalTaxAfterReduction).toBe(78_400_000);
+  });
+  it("중과가 걸리지 않아도 「과밀억제권역 소재」라고 입력하면 불성립 · 입력하지 않으면 성립(C1)", () => {
+    expect(bought("land", 1_200_000_000, { ...fr(), isMetropolitanCongestion: true }).factoryRelocDetail?.isEligible).toBe(false);
+    expect(bought("land", 1_200_000_000, fr()).factoryRelocDetail?.isEligible).toBe(true);
   });
 });

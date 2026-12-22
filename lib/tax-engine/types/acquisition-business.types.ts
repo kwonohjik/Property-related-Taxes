@@ -115,7 +115,7 @@ export interface BusinessReductionDetail {
 
 /** 3종 판정 함수가 같이 받는 인자 — 후보 수집(`acquisition-business-candidates.ts`)이 만든다 */
 export interface BusinessAssessArgs {
-  input: BusinessReductionInput & { acquiredBy?: string; isLuxuryProperty?: boolean; minTaxSameOwnerPriorTax?: number };
+  input: BusinessReductionInput & { acquiredBy?: string; isLuxuryProperty?: boolean; minTaxSameOwnerPriorTax?: number; isMetropolitanCongestion?: boolean };
   propertyType: string;
   /** 부담부증여 재정의 뒤 원인 */
   acquisitionCause: string;
@@ -142,6 +142,6 @@ export interface FactoryRelocAssessArgs extends BusinessAssessArgs {
   minTaxBaseTax: number;
   /** §177의2 200만원 판정 세액 — 「「지방세법」에 따라 산출한 취득세의 세액」(1차 감면 전 산출세액) */
   minTaxJudgeTax: number;
-  /** §13①~④ 법인·공장 중과 해당 */
+  /** §13①~④ 법인·공장 중과 해당 — §80은 취득 부동산이 과밀억제권역 안이라는 뜻이라 불성립(후속 리뷰 2026-12-22 Q-2) */
   isCorpSurcharged13: boolean;
 }
