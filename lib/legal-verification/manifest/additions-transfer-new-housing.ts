@@ -136,7 +136,7 @@ export const TRANSFER_NEW_HOUSING_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
-    // 영 §162①8호 — 잔금 청산일까지 미완성 자산의 취득시기(`NEW_HOUSING_SUB_ARTICLE.UNFINISHED_ASSET_ACQ_DATE` · §99의3 1호 입력 안내). KoreanLaw MCP 실독 2026-12-22(시행 2026.12.3.).
+    // 영 §162①8호 — 잔금 청산일까지 미완성 자산의 취득시기(`NEW_HOUSING_SUB_ARTICLE.UNFINISHED_ASSET_ACQ_DATE` · §99의3 1호·§99 2호 입력 안내). KoreanLaw MCP 실독 2026-12-22(시행 2026.12.3.).
     id: "TRANSFER_DECREE.UNFINISHED_ASSET_ACQ_DATE",
     citation: "소득세법 시행령 §162",
     keywords: [
