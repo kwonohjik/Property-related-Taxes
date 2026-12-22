@@ -12,12 +12,14 @@
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { IntegerInput } from "@/components/calc/inputs/IntegerInput";
 import { parsePriorResidenceMonths } from "@/lib/calc/gift-household-payload";
+import { priorResidenceDeemedHint } from "@/lib/tax-engine/one-house/gift-household-basis";
 
 export function PriorHouseholdResidenceField({
   value,
   onChange,
   field,
   testId,
+  householdStart,
 }: {
   /** 개월 수 문자열. `""` = 미답 */
   value: string;
@@ -25,6 +27,8 @@ export function PriorHouseholdResidenceField({
   /** 검증 오류 → 입력칸 이동 앵커 — ⑧ `ValidationIssue.field`와 같은 값 */
   field: string;
   testId?: string;
+  /** 세대 보유 시작일 — 1985-01-01 전이면 의제취득일 안내를 붙인다(`priorResidenceDeemedHint` — ⑧·⑫ 상한과 같은 기준) */
+  householdStart?: string;
 }) {
   const parsed = parsePriorResidenceMonths(value);
   return (
@@ -32,7 +36,12 @@ export function PriorHouseholdResidenceField({
       label="증여 전 동일세대 거주기간"
       field={field}
       unit="개월"
-      hint="증여일 전 증여자와 같은 세대로 이 집에 거주한 개월 수 — 비과세 거주요건·표2 대상 판정에 통산합니다(거주기간 공제율은 증여일부터, 이월과세도 같음 · 사전-2025-법규재산-1126). 증여 후 본인 거주는 아래 거주기간에. 비우면 통산 없이 확인 필요 고지."
+      hint={
+        <>
+          증여일 전 증여자와 같은 세대로 이 집에 거주한 개월 수 — 비과세 거주요건·표2 대상 판정에 통산합니다(거주기간 공제율은 증여일부터, 이월과세도 같음 · 사전-2025-법규재산-1126). 증여 후 본인 거주는 아래 거주기간에. 비우면 통산 없이 확인 필요 고지.
+          {priorResidenceDeemedHint(householdStart) && <span data-testid="prior-residence-deemed-hint" className="mt-1 block">{priorResidenceDeemedHint(householdStart)}</span>}
+        </>
+      }
     >
       <div data-testid={testId}>
         <IntegerInput

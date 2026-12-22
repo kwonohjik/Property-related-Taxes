@@ -201,11 +201,11 @@ describe("상한 — 토지 취득일과 증여자 건물 취득일 중 늦은 �
   });
 
   it("leaf `landPartResidenceMaxMonths` — 시작일이 증여일 이후이거나 날짜가 비면 상한 없음(undefined)", () => {
-    expect(landPartResidenceMaxMonths({ landAcquisitionDate: "2000-06-01", buildingAcquisitionDate: "2012-10-01" })).toEqual({ max: 148, startedByDonor: false });
+    expect(landPartResidenceMaxMonths({ landAcquisitionDate: "2000-06-01", buildingAcquisitionDate: "2012-10-01" })).toEqual({ max: 148, startedByDonor: false, deemed: false });
     expect(landPartResidenceMaxMonths({ landAcquisitionDate: "2012-10-01", buildingAcquisitionDate: "2012-10-01" })).toBeUndefined();
     expect(landPartResidenceMaxMonths({ landAcquisitionDate: "2013-01-01", buildingAcquisitionDate: "2012-10-01" })).toBeUndefined();
     expect(landPartResidenceMaxMonths({ landAcquisitionDate: "2000-06-01", buildingAcquisitionDate: undefined })).toBeUndefined();
-    expect(landPartResidenceMaxMonths({ landAcquisitionDate: "2000-06-01T00:00:00.000Z", buildingAcquisitionDate: "2000-06-30", donorAcquisitionDate: "2000-06-15" })).toEqual({ max: 0, startedByDonor: true });
+    expect(landPartResidenceMaxMonths({ landAcquisitionDate: "2000-06-01T00:00:00.000Z", buildingAcquisitionDate: "2000-06-30", donorAcquisitionDate: "2000-06-15" })).toEqual({ max: 0, startedByDonor: true, deemed: false });
   });
 });
 

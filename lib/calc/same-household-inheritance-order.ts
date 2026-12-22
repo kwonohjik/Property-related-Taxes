@@ -20,6 +20,7 @@
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { cohabitationResidenceMonthsCap } from "@/lib/tax-engine/one-house/residence-months";
+import { priorResidenceCapLabel } from "@/lib/tax-engine/one-house/gift-household-basis";
 
 export function sameHouseholdInheritanceOrderError(
   a: Pick<
@@ -61,5 +62,6 @@ export function cohabitationResidenceMonthsError(
   if (!Number.isFinite(months)) return null;
   const cap = cohabitationResidenceMonthsCap(toOptionalDate(a.decedentCohabitationHoldingStartDate), toOptionalDate(a.acquisitionDate));
   if (cap === undefined || months <= cap) return null;
-  return `상속개시 전 동일세대 거주기간은 동일세대 거주·보유 개시일부터 상속개시일까지(${cap}개월)를 넘을 수 없습니다. (§154⑧3호)`;
+  const { from, note } = priorResidenceCapLabel(a.decedentCohabitationHoldingStartDate, "동일세대 거주·보유 개시일");
+  return `상속개시 전 동일세대 거주기간은 ${from}부터 상속개시일까지(${cap}개월)를 넘을 수 없습니다. (§154⑧3호)${note}`;
 }

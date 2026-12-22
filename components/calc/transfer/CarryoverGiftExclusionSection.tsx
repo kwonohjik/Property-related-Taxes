@@ -228,6 +228,7 @@ export function CarryoverGiftExclusionSection({
             <PriorHouseholdResidenceField
               field="carryover.donorPriorHouseholdResidenceMonths"
               testId="carryover-prior-residence"
+              householdStart={donorHouseholdHoldingStartDate}
               value={donorPriorHouseholdResidenceMonths}
               onChange={(v) => onRelationChange({ donorPriorHouseholdResidenceMonths: v })}
             />

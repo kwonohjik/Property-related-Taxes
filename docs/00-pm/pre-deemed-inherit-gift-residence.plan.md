@@ -1,8 +1,8 @@
-# 의제취득일(1985.1.1.) 전 **상속·증여** 취득 주택의 거주기간 (계획서 v1.2)
+# 의제취득일(1985.1.1.) 전 **상속·증여** 취득 주택의 거주기간 (계획서 v1.3)
 
 - 작성: 2026-12-22 · 기준 master `e47de10df`
 - 선행: `pre-deemed-residence-start.plan.md`(계산기 안 B · #4580) · `pre-deemed-judgment-menu.plan.md`(판정 메뉴 안 A · #4582) — 그 계획서의 Q-2 「상속·증여는 별건」을 연다.
-- 상태: **Q-1·Q-2·Q-3 모두 안 A 사용자 결정(2026-12-22) · 구현 완료 §10**
+- 상태: Q-1·Q-3 안 A · **Q-2는 안 B로 변경(사용자 결정 2026-12-22 — 통산에도 의제취득일 적용)** · 구현 완료 §10·§11
 
 ## 1. 현상 (throwaway probe 실측 — 2026-12-22)
 
@@ -82,6 +82,8 @@
 
 ### Q-2 — 통산 개월 칸(상속 §154⑧3호 · 증여 전 동일세대)에 섞인 1985 전 기간
 
+> **사용자 결정(2026-12-22): 안 B.** 「의제취득일은 동일세대 통산에도 적용되어야 하며, 거주기간은 보유기간 중 거주기간을 말하는 것으로 보유기간은 취득일부터 양도일까지이므로 거주기간을 계산할 때에도 의제취득일 이후 거주기간을 계산하는 것이 논리적으로 타당하다.」 아래 표의 A 추천(손대지 않음)은 기각됐다 — 재제안 금지. 구현 §11.
+
 | 안 | 내용 |
 |---|---|
 | **A ★** | 이번에는 손대지 않는다. 계획서에 「확인 필요」로 남긴다 |
@@ -102,8 +104,8 @@
 
 | # | 항목 | 방법 | 상태 |
 |---|---|---|---|
-| V-1 | 의제취득일 전 취득 주택의 거주기간 기산을 직접 다룬 해석례 | 추가 검색(§6.1) | **확인 필요 유지 — 0건** |
-| V-2 | §154⑧3호 통산 기간에 피상속인 취득분의 의제취득일이 미치는가 | 동일세대 상속 통산 해석 7건 본문 확인(§6.1) | **확인 필요 유지** — 1985 전 취득 사례 1건은 있으나 쟁점이 아니었다 |
+| V-1 | 의제취득일 전 취득 주택의 거주기간 기산을 직접 다룬 해석례 | 추가 검색(§6.1) | 해석례 0건 · **사용자 결정으로 종결**(2026-12-22 — 조문 연결 L-1~L-4로 1985.1.1.부터 센다) |
+| V-2 | §154⑧3호 통산 기간에 피상속인 취득분의 의제취득일이 미치는가 | 동일세대 상속 통산 해석 7건 본문 확인(§6.1) | 해석례 없음 · **사용자 결정으로 종결 — 미친다**(Q-2 B · §11) |
 | V-3 | 이월과세 증여 자산의 취득일 칸이 1985 전일 수 있는가 | 코드 실측 + 법 §97의2① 원문 | **해소 — 2026년 양도에서는 성립하지 않는다**(§6.2) |
 | V-4 | D1·D2(토지·건물 원인 다름) 1985 전 | probe | **해소 — 이미 같은 술어로 잘린다**(§6.2) |
 | V-5 | 부담부증여(BG) 자산이 같은 술어 경로를 타는가 | probe | **해소 — 같은 경로로 잘린다**(§6.2) |
@@ -185,4 +187,22 @@ Q-1·Q-2·Q-3 모두 A면 약 2~3시간이다(코드 4곳 · 단위 셀 7 · E2E
 - 테스트: `__tests__/calc/pre-deemed-inherit-gift-residence.test.ts` 18건(셀 1 route 총세액 456,601,163 · 장특 30%) · `pre-deemed-judgment-menu.test.ts` 셀 2건 반전(상속 1983 → 1985-01-01 · 493) · E2E `PDJ-E2`(판정 메뉴 상속 1983 · 거주 1983-06-15~1986-06-30 → 합계 18개월 · 「1년 6개월은 빼고 셉니다」 · 요청 18 · `acquisitionDate` 원값).
 - 뮤테이션: 술어 원복 · 넘기기 가드 원복 · ⑫ 원복 · ⑧ 계산기 원복 · ⑧ 판정 원복 → 단위 5/5 실패 확인 · 술어 원복 → PDJ-E2 실패 확인.
 - 회귀: `__tests__/calc` `lib` `api` `tax-engine/transfer` `components` 4,530파일 통과 · tsc 0 · eslint 0.
-- 남은 것: V-1·V-2(해석례 — §6.1) — Q-2 A에 따라 통산 개월 칸은 손대지 않았다. V-3~V-6은 2026-12-22 해소(§6.2·§6.3).
+- V-3~V-6은 2026-12-22 해소(§6.2·§6.3). V-1·V-2는 Q-2 B 사용자 결정으로 종결 — 통산 칸 구현은 §11.
+
+## 11. Q-2 B 구현 — 통산 칸에도 의제취득일 (2026-12-22)
+
+통산 칸은 개월 수라 날짜로 자를 수 없다. **상한 기산일을 1985-01-01로 올리고**, 엔진은 넘는 값을 상한으로 자르며(종전 클램프 그대로), ⑧·⑫는 넘는 입력을 막고, 칸에 「1985.1.1. 이후 개월만」 안내를 단다.
+
+| 칸 | 상한 leaf | ⑧ | ⑫ | 엔진 | 화면 안내 |
+|---|---|---|---|---|---|
+| 상속 §154⑧3호 `decedentCohabitationResidenceMonths` | `cohabitationResidenceMonthsCap` → `maxPriorResidenceMonthsBetween` | `cohabitationResidenceMonthsError`(계산기·판정·부담부증여 공용) | `addPropertyRefines` | `resolveExemptionRequirementResidenceMonths` 클램프 | 판정 `InheritedSameHouseholdField` · 계산기 `InheritedCohabitationCard` |
+| 증여 동일세대 `giftPriorHouseholdResidenceMonths` | `maxPriorResidenceMonthsBetween` | `priorResidenceMonthsError` | `addPropertyRefines` | `giftHouseholdPriorResidenceMonths` 클램프 | `PriorHouseholdResidenceField`(`householdStart` prop) |
+| 이월과세 `donorPriorHouseholdResidenceMonths` | 같음 | 같음(`transfer-tax-validate-carryover-household.ts`) | `carryoverHouseholdStartIssues`(자산·파트 공용) | 같음 | `CarryoverGiftExclusionSection` → 같은 칸 |
+| D2 토지 파트 `landPartPriorHouseholdResidenceMonths` | `landPartResidenceMaxMonths`(→ 같은 leaf · `deemed` 반환) | `collectSplitLandResidenceIssues`(엔진·⑧·⑫ 공용) | 같음 | 같은 leaf가 막는다 | `LandPartPriorResidenceCard`(토지 원값·증여자 취득일 중 늦은 날) |
+
+- 문구: 시작일이 1985 전이면 「의제취득일(1985.1.1.)부터 … (N개월)를 넘을 수 없습니다 … 그 전 거주는 통산하지 않습니다」(`priorResidenceCapLabel`). 안내 문구는 `priorResidenceDeemedHint` 한 곳.
+- 상속개시일·증여일 자체가 1985 전이면 상한 0 — 통산 개월은 모두 막히고 엔진은 0으로 자른다.
+- 보유기간 통산(동일세대 개시일)은 바꾸지 않았다 — 1985 전 개시면 어느 쪽으로 세어도 보유 2년·3년을 넘고, 취득 당시 조정대상지역 판정도 1985 전·후 모두 비지정이라 결론이 같다.
+- 테스트: `__tests__/calc/pre-deemed-consolidation-residence.test.ts` 14건(상속 1983 개시 · 상속개시 1985-06-01 · 29개월 → 엔진 5개월 · 1980 개시 · 2000-03-01 → 상한 182 · 이월과세 2020 등기 → 422) · E2E `PDJ-E3`(판정 메뉴 안내 + 182개월 오류) · `split-land-residence-4289.engine.test.ts` 반환 키 `deemed` 추가.
+- 뮤테이션: 하한 제거 → 단위 10건 실패 · 문구 원복 → 5건 · D2 문구 원복 → 1건 · 하한 제거 → PDJ-E3 실패.
+- 회귀: `__tests__/calc` `lib` `api` `tax-engine` `components` 5,716파일 통과 · tsc 0 · eslint 0.

@@ -14,6 +14,7 @@ import { toOptionalDate } from "@/lib/api/date-coerce";
 import { CRISIS_ACQ_EXCLUSION_WINDOW, TRANSFER } from "@/lib/tax-engine/legal-codes";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { maxPriorResidenceMonthsBetween } from "@/lib/tax-engine/one-house/gift-household-basis";
+import { priorResidenceCapLabel } from "@/lib/tax-engine/one-house/gift-household-basis";
 import { effectiveBuildingCauseMix } from "./transfer-land-part-cause";
 import { houseContributedOriginalApt } from "./redev-field-scope";
 import { successorGiftHoldingConsolidationApplies } from "./redev-field-scope";
@@ -86,7 +87,9 @@ export function priorResidenceMonthsError(raw: string | undefined, householdStar
   const gift = toOptionalDate(giftDate);
   if (!start || !gift || start.getTime() >= gift.getTime()) return null;
   const max = maxPriorResidenceMonthsBetween(start, gift);
-  return n > max ? `증여 전 동일세대 거주기간은 세대 보유 시작일부터 증여일까지(${max}개월)를 넘을 수 없습니다.` : null;
+  if (n <= max) return null;
+  const { from, note } = priorResidenceCapLabel(householdStart, "세대 보유 시작일");
+  return `증여 전 동일세대 거주기간은 ${from}부터 증여일까지(${max}개월)를 넘을 수 없습니다.${note}`;
 }
 
 /**

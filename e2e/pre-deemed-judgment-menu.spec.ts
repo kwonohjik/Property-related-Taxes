@@ -6,6 +6,8 @@
  *           → 「이 결과로 세액 계산」 → 계산기 취득일 칸 1985-01-01 · 「의제취득일 전 매수」 카드에 실제 취득일 1983-06-15
  *   PDJ-E2. 상속(상속개시일 1983-06-15) · 거주 1983-06-15~1986-06-30 (계획서 docs/00-pm/pre-deemed-inherit-gift-residence.plan.md Q-1 A)
  *           → 취득일 안내 · 거주 합계 1년 6개월(18) · 「1985.1.1. 전 거주 1년 6개월은 빼고 셉니다」 · 판정 요청 18(종전 36)
+ *   PDJ-E3. 상속(2000-03-01) · 동일세대 개시일 1980-01-01 · 통산 200개월 (같은 계획서 v1.3 Q-2 B — 통산에도 의제취득일)
+ *           → 통산 칸 안내(1985.1.1. 이후 개월만) · 「다음」에서 「의제취득일(1985.1.1.)부터 상속개시일까지(182개월)」 오류
  *
  * worktree 실행: E2E_PORT=3101 npx playwright test e2e/pre-deemed-judgment-menu.spec.ts
  */
@@ -86,4 +88,35 @@ test("PDJ-E2: 판정 메뉴 1983 상속 — 1985.1.1. 전 거주 제외 · 판�
   const body = JSON.parse(resp.request().postData() ?? "{}");
   expect(body.residencePeriodMonths).toBe(18);
   expect(body.acquisitionDate).toBe("1983-06-15"); // 상속개시일은 원값 그대로
+});
+
+test("PDJ-E3: 판정 메뉴 동일세대 상속 통산 — 개시일 1980이면 1985.1.1.부터 상한(182개월)", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.goto("/calc/one-house-exemption?new=1");
+  await expect(page.getByTestId("one-house-household")).toBeVisible({ timeout: 120_000 });
+  await page.getByRole("button", { name: "다음" }).click();
+  await expect(page.getByText("② 양도 대상 주택")).toBeVisible();
+  await answerPhrp154_10NoIfUnanswered(page);
+
+  await fillDateAndVerify(page, { year: "2000", month: "03", day: "01" }, { scope: page.getByTestId("one-house-acq-date") });
+  const inherited = page.getByTestId("one-house-inherited-house").getByRole("switch").first();
+  await inherited.click();
+  await expect(inherited).toHaveAttribute("aria-checked", "true");
+  await fillDateAndVerify(page, { year: "1975", month: "01", day: "01" }, { scope: page.getByTestId("one-house-decedent-acq-date") });
+  const same = page.getByTestId("one-house-same-household-inheritance").getByRole("switch").first();
+  await same.click();
+  await expect(same).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByTestId("prior-residence-deemed-hint")).toHaveCount(0); // 개시일 입력 전 — 안내 없음
+  await fillDateAndVerify(page, { year: "1980", month: "01", day: "01" }, { scope: page.getByTestId("one-house-cohabitation-start") });
+  await expect(page.getByTestId("prior-residence-deemed-hint")).toContainText("1985.1.1. 이후 거주 개월만");
+  const months = page.getByRole("textbox", { name: "상속개시 전 동일세대 거주기간" });
+  await months.fill("200");
+  await expect(months).toHaveValue("200");
+  await fillDateAndVerify(page, { year: "2026", month: "02", day: "19" }, { scope: page.getByTestId("one-house-sale-date") });
+  await page.getByTestId("one-house-sale-price").fill("2800000000");
+  await fillDateAndVerify(page, { year: "2000", month: "03", day: "01" }, { scope: periodBox(page, "moveInDate") });
+  await fillDateAndVerify(page, { year: "2026", month: "02", day: "19" }, { scope: periodBox(page, "moveOutDate") });
+
+  await page.getByRole("button", { name: "다음" }).click();
+  await expect(page.getByText("의제취득일(1985.1.1.)부터 상속개시일까지(182개월)").first()).toBeVisible({ timeout: 15_000 });
 });

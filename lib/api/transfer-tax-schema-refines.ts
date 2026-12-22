@@ -16,6 +16,7 @@ import { cohabitationResidenceMonthsCap } from "@/lib/tax-engine/one-house/resid
 import { priorResidenceTransferDateRange } from "@/lib/tax-engine/transfer-tax/rental-housing-exception/prior-residence-range";
 import { TRANSFER_RENTAL_HOUSING } from "@/lib/tax-engine/legal-codes/transfer";
 import { maxPriorResidenceMonthsBetween } from "@/lib/tax-engine/one-house/gift-household-basis";
+import { priorResidenceCapLabel } from "@/lib/tax-engine/one-house/gift-household-basis";
 
 import { refineRedevelopment166_3Inputs } from "./transfer-tax-schema-redev-166-3-refines";
 import { refineCommercialFirstDisclosureDate } from "./transfer-tax-schema-commercial-refines";
@@ -212,10 +213,11 @@ export function addPropertyRefines(
   ) {
     const cap = cohabitationResidenceMonthsCap(toOptionalDate(data.decedentCohabitationHoldingStartDate), toOptionalDate(data.acquisitionDate));
     if (cap !== undefined && data.decedentCohabitationResidenceMonths > cap) {
+      const { from, note } = priorResidenceCapLabel(data.decedentCohabitationHoldingStartDate, "동일세대 개시일");
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["decedentCohabitationResidenceMonths"],
-        message: `상속개시 전 동일세대 거주 개월은 동일세대 개시일부터 상속개시일까지(${cap}개월)를 넘을 수 없습니다 (소득세법 시행령 §154⑧3호)`,
+        message: `상속개시 전 동일세대 거주 개월은 ${from}부터 상속개시일까지(${cap}개월)를 넘을 수 없습니다 (소득세법 시행령 §154⑧3호)${note}`,
       });
     }
   }
@@ -418,10 +420,11 @@ export function addPropertyRefines(
         // 결정 #38-7 — 증여 전 동일세대 거주 개월은 세대 보유 시작일부터 증여일까지를 넘을 수 없다(⑧과 같은 상한).
         const max = maxPriorResidenceMonthsBetween(toDate(start, "giftHouseholdHoldingStartDate"), toDate(data.acquisitionDate, "acquisitionDate"));
         if (data.giftPriorHouseholdResidenceMonths > max) {
+          const { from, note } = priorResidenceCapLabel(start, "세대 보유 시작일");
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             path: ["giftPriorHouseholdResidenceMonths"],
-            message: `증여 전 동일세대 거주 개월은 세대 보유 시작일부터 증여일까지(${max}개월)를 넘을 수 없습니다`,
+            message: `증여 전 동일세대 거주 개월은 ${from}부터 증여일까지(${max}개월)를 넘을 수 없습니다${note}`,
           });
         }
       }
