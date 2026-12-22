@@ -268,7 +268,7 @@ test("[RH-2] 신축 3억 — 280만원 공제 · 합계 6,400,000", async ({ pag
   expect(data.reductionType).toBe("rural_housing");
   expect(data.reductionAmount).toBe(2_800_000);
   expect(data.totalTaxAfterReduction).toBe(6_400_000);
-  await expect(page.getByTestId("rural-housing-detail")).toContainText("280만원 공제");
+  await expect(page.getByTestId("rural-housing-detail")).toContainText("280만원 공제 = 5,600,000원 (감면액 2,800,000원)");
 });
 
 test("[RH-3] 증축 — 기존 60㎡ + 증축 50㎡ · 공사비 3억 · 6호 농특세는 증축 후 110㎡로 판정(Q-1) · 합계 6,400,000", async ({ page }) => {

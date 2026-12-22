@@ -122,7 +122,7 @@ export function assessRuralHousingReduction(args: RegionalAssessArgs): RegionalH
     isEligible: true, amount: d.amount, reductionRate: d.reductionRate,
     formula: d.reductionRate === 1
       ? `취득세 ${won(acquisitionTax)}원 — 280만원 이하라 전액 면제(최소납부 적용 제외)`
-      : `취득세 ${won(acquisitionTax)}원 − 280만원 공제 = ${won(d.amount)}원`,
+      : `취득세 ${won(acquisitionTax)}원 − 280만원 공제 = ${won(acquisitionTax - d.amount)}원 (감면액 ${won(d.amount)}원)`,
     warnings, ineligibleReasons: [], legalBasis,
   };
 }

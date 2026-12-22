@@ -26,6 +26,11 @@ describe("§16① — 280만원 면제·공제 (R-1·R-2)", () => {
     expect(r.ruralHousingDetail?.reductionRate).toBeUndefined();
     expect(r.totalTaxAfterReduction).toBe(6_400_000);
   });
+  it("AF-19 공제 구간 산식 — 「취득세 − 280만원 공제 = 공제 후 세액(감면액)」 등식이 맞다 · 면제 구간 문구는 그대로", () => {
+    const r = built(300_000_000, "2026-04-01", rural());
+    expect(r.ruralHousingDetail?.formula).toBe("취득세 8,400,000원 − 280만원 공제 = 5,600,000원 (감면액 2,800,000원)");
+    expect(built(100_000_000, "2026-04-01", rural()).ruralHousingDetail?.formula).toBe("취득세 2,800,000원 — 280만원 이하라 전액 면제(최소납부 적용 제외)");
+  });
   it("감면분 농특세 비과세 근거(영 §4⑦5호) · 최소납부 제외 근거를 싣는다", () => {
     const r = built(100_000_000, "2026-04-01", rural());
     expect(r.legalBasis).toContain("농어촌특별세법 시행령 §4⑦5호");
