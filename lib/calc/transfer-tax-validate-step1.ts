@@ -28,6 +28,7 @@ import { successorAptResidenceOverflowMessage } from "./redev-field-scope";
 import { residenceStartWithMerge } from "./self-owns-scope";
 import { deriveResidencePeriodMonths } from "@/lib/stores/calc-wizard-asset-residence";
 import { preDeemedResidenceStart } from "@/lib/stores/calc-wizard-asset-residence";
+import { preDeemedResidenceCapStart } from "@/lib/stores/calc-wizard-asset-residence";
 import { collectCountExclusionIssues } from "./transfer-tax-validate-count-exclusion";
 import { mergeContextOf, mergeHouseSideOf } from "./merge-house-origin";
 import { PARENTAL_CARE_PARENT_AGE_REQUIRED_MESSAGE, parentalCareParentAgeMissing } from "./parental-care-age-issue";
@@ -406,15 +407,17 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
       });
     // 일반 상한 — 보유 기산일~양도일(구간 모드와 같은 기준일 · 승계조합원은 위가 더 구체적인 문구로 먼저 잡는다)
     else {
+      // 칸이 실제 날짜(< 1985)인 상속·증여·옛 매매 저장값은 상한을 의제취득일부터 센다(구간 입력의 자르기와 같은 기준 — 계획서 pre-deemed-inherit-gift-residence Q-3)
+      const cap = preDeemedResidenceCapStart(residenceStart.start, primary);
       const overflow = directResidenceMonthsOverflowError({
         months,
-        acquisitionDate: residenceStart.start,
-        startKind: residenceStart.kind,
+        acquisitionDate: cap.start,
+        startKind: cap.deemed ? "acquisition" : residenceStart.kind,
         transferDate: form.transferDate,
         field: "residencePeriodMonthsAsset",
         giftPriorHint: calcGiftPriorResidenceAsked(primary),
         landPriorHint: landPartResidenceAsked(primary),
-        preDeemed: !!preDeemedActualAcq,
+        preDeemed: !!preDeemedActualAcq || cap.deemed,
       });
       if (overflow) issues.push({ step, message: overflow });
     }

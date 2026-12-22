@@ -161,9 +161,11 @@ export const PRE_DEEMED_RESIDENCE_DATE = "1985-01-01";
  * 두 모양을 알아본다:
  *   ① 계산기 — 취득일 칸은 화면이 1985-01-01로 바꾸고 실제 취득일은 `preDeemedOriginalAcquisitionDate`에 남는다
  *      (`CompanionAcqDateSection` 클램프).
- *   ② 판정 메뉴·클램프 전 저장값 — 취득일 칸이 실제 날짜(< 1985-01-01) 그대로인 **매매**(원인 미지정 포함) 주택.
- *      판정 메뉴 취득일 칸에는 클램프가 없다(계획서 `pre-deemed-judgment-menu.plan.md` 안 A).
- *      상속·증여는 사실값(상속개시일·증여일)을 다른 축이 읽어 이번 범위 밖이다(같은 계획서 Q-2).
+ *   ② 판정 메뉴·클램프 전 저장값·상속·증여 — 취득일 칸이 실제 날짜(< 1985-01-01) 그대로인 매매(원인 미지정 포함)·상속·증여 주택.
+ *      판정 메뉴 취득일 칸에는 클램프가 없다(계획서 `pre-deemed-judgment-menu.plan.md` 안 A). 상속개시일·증여일은 계산기에서도
+ *      사실값으로 남는다(영 §162①5호 — 3자 max 등 다른 축이 원값을 읽는다). 칸 값은 바꾸지 않고 거주 개월만 여기서 자른다
+ *      (계획서 `pre-deemed-inherit-gift-residence.plan.md` Q-1 A — 부칙 제8조는 취득 원인을 가리지 않는다).
+ *      이월과세 증여·§154⑧3호 통산 개월은 범위 밖(같은 계획서 C-4·C-5).
  * 납세자는 실제 입주일(1985.1.1. 전)을 그대로 입력하고, 개월은 여기서 자른다:
  * 취득일이 1985.1.1.로 의제되므로(부칙 제8조) 보유기간도 그날부터이고(법 §95④·영 §154⑤),
  * 거주기간은 「그 보유기간 중」만 센다(영 §154① 괄호·§159의4).
@@ -178,7 +180,23 @@ export function preDeemedResidenceStart(a: {
   if (!d) return undefined;
   if (d === PRE_DEEMED_RESIDENCE_DATE)
     return !!a.preDeemedOriginalAcquisitionDate && a.preDeemedOriginalAcquisitionDate < PRE_DEEMED_RESIDENCE_DATE ? PRE_DEEMED_RESIDENCE_DATE : undefined;
-  return d < PRE_DEEMED_RESIDENCE_DATE && (!a.acquisitionCause || a.acquisitionCause === "purchase") ? PRE_DEEMED_RESIDENCE_DATE : undefined;
+  const c = a.acquisitionCause;
+  return d < PRE_DEEMED_RESIDENCE_DATE && (!c || c === "purchase" || c === "inheritance" || c === "gift") ? PRE_DEEMED_RESIDENCE_DATE : undefined;
+}
+
+/**
+ * 개월 직접 입력 상한의 기산일 — 기준일(취득일·합가일 등)과 의제취득일(`preDeemedResidenceStart`) 중 늦은 날.
+ * 개월 수에는 날짜가 없어 1985.1.1. 전 거주를 자를 수 없으므로 상한만 그날부터로 늦춘다
+ * (계획서 `pre-deemed-inherit-gift-residence.plan.md` Q-3 A). ⑧ 계산기·⑧ 판정 메뉴·⑫가 같은 leaf를 쓴다.
+ * 칸이 1985-01-01인 계산기 매매 모양은 기준일이 이미 그날이라 `deemed`가 거짓이다 — 그 문구는 호출부의 보존 날짜 판정이 맡는다.
+ * @returns deemed — 의제취득일이 기준일이 됐으면 true(호출부가 의제취득일 문구를 쓴다)
+ */
+export function preDeemedResidenceCapStart(
+  start: string,
+  a: Parameters<typeof preDeemedResidenceStart>[0],
+): { start: string; deemed: boolean } {
+  const deemed = preDeemedResidenceStart(a);
+  return deemed && start && deemed > start ? { start: deemed, deemed: true } : { start, deemed: false };
 }
 
 /**

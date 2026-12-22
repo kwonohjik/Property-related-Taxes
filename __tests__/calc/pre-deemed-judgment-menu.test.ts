@@ -51,8 +51,8 @@ describe("술어 — 판정 메뉴 모양(칸 = 실제 날짜)", () => {
   it("원인 미지정 → 매매로 본다", () => {
     expect(preDeemedResidenceStart({ acquisitionDate: "1983-06-15" })).toBe("1985-01-01");
   });
-  it("상속 1983 → 해당 없음(Q-2 범위 밖)", () => {
-    expect(preDeemedResidenceStart({ acquisitionDate: "1983-06-15", acquisitionCause: "inheritance" })).toBeUndefined();
+  it("상속 1983 → 1985-01-01 (계획서 pre-deemed-inherit-gift-residence Q-1 A — 종전 범위 밖)", () => {
+    expect(preDeemedResidenceStart({ acquisitionDate: "1983-06-15", acquisitionCause: "inheritance" })).toBe("1985-01-01");
   });
 });
 
@@ -64,8 +64,10 @@ describe("판정 메뉴 ④·⑧", () => {
     expect(b.residencePeriodMonths).toBe(493);
     expect(b.acquisitionDate).toBe("1983-06-15"); // 판정 엔진 장특 기산은 엔진이 1985로 올린다(`lthdDeemedFloor`) — 입력은 그대로
   });
-  it("셀 2 — 상속 1983 → 512 그대로(회귀 0)", () => {
-    expect((buildOneHouseExemptionApiBody(judgmentForm("1983-06-15", "inheritance")) as Record<string, unknown>).residencePeriodMonths).toBe(512);
+  it("셀 2 — 상속 1983 → 493 (종전 512 · 계획서 pre-deemed-inherit-gift-residence Q-1 A) · 칸은 원값", () => {
+    const b = buildOneHouseExemptionApiBody(judgmentForm("1983-06-15", "inheritance")) as Record<string, unknown>;
+    expect(b.residencePeriodMonths).toBe(493);
+    expect(b.acquisitionDate).toBe("1983-06-15");
   });
   it("셀 3 — 매매 2015-07-21 → 자르지 않는다", () => {
     const b = buildOneHouseExemptionApiBody(judgmentForm("2015-07-21")) as Record<string, unknown>;
