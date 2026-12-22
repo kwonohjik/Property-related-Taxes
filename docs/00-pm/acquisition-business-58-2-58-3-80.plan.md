@@ -498,3 +498,7 @@ export interface BusinessReductionInput {
   - §58의3은 취득일이 아니라 창업일에 일몰이 걸려 화면은 `outOfRange`를 두지 않고 기간 미리보기만 낸다(판정은 엔진 사유).
   - 지식산업센터 소재지 판정 시료는 시·군·구 목록에 있는 코드(수원시는 `41111`처럼 구 단위)를 써야 한다 — 목록에 없는 5자리(`41110`)는 ④가 싣지 않고 ⑧이 막는다.
 - 검증(2026-12-22): anchor `__tests__/calc/acquisition-business-reduction-inputs.anchor.test.ts` 84건 · PDF anchor `__tests__/print/acquisition-business-reduction-details-pdf.anchor.test.tsx` 6건 · E2E `e2e/acquisition-business-reductions.spec.ts` 11건(KC-1~3·SU-1·2·FR-1~3·공통 1~3) 통과 · `npm run test:acquisition` 256파일 3497 통과(2 skipped). 실제 PDF 파일 내려받기는 미수행(react-pdf 구조 순회로 문구 확인).
+- 동기화 점검(2026-12-22 · `ui-engine-sync-checker`): 입력 41칸 × 14지점 누락 0 · 결과 14필드 카드·PDF 표시. 저장본 이상값 3건을 ⑧에서 막도록 고쳤다(anchor 3건 추가 — 고치기 전 코드에서 3건 실패 확인).
+  - 위 「목록에 없는 5자리는 ④가 싣지 않고 ⑧이 막는다」가 코드에 없었다(④·⑧은 빈칸만 봄) → 저장본의 `41110`이면 화면은 설립승인일 칸을 숨기는데 엔진은 경기도로 읽어 「설립승인일 입력 필요」로 불성립. ④·⑧에 `isListedSigunguCode`를 붙였다.
+  - §80 가액 세 칸·최소납부 합산 칸의 음수 저장값은 ⑧ 통과 → Zod `nonnegative` 400이었다 → ⑧이 막는다.
+  - 시운전 일수는 `^\d+$`만 보아 안전 정수를 넘는 수가 ⑧을 통과하고 Zod 4 `int()`가 400을 냈다(화면 입력으로도 가능) → `trialRunDaysOf`가 안전 정수만 받는다.
