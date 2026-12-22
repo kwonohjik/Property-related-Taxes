@@ -76,8 +76,8 @@ export function validateCarryoverAsset(
         return fieldError("phdFirstDisclosureDate", `${label}: 증여자 취득일(의제취득일 1985-01-01 반영)이 최초 고시일 이후입니다. 취득 당시 ${phdAcqDisclosedPriceName(isPhdApartment(asset))}이 고시되어 있으므로 3-시점 환산(${phdClause(isPhdApartment(asset))}) 대상이 아닙니다 — 일반 기준시가 환산을 선택하세요.`);
       if (parseAmount(asset.phdFirstDisclosureHousingPrice) <= 0)
         return fieldError("phdFirstDisclosureHousingPrice", `${label}: 최초 고시 ${phdDisclosedPriceName(isPhdApartment(asset))}을 입력하세요.`);
-      const transferPrice =
-        parseAmount(asset.phdTransferHousingPrice) || parseAmount(asset.standardPriceAtTransfer);
+      // ④ `preHousingDisclosure.transferHousingPrice`는 이 칸만 싣는다 — ② 칸(`standardPriceAtTransfer`)으로 대신 통과시키면 0이 실려 ⑫가 400을 낸다(계획서 `carryover-general-selling-std-price.plan.md` §6).
+      const transferPrice = parseAmount(asset.phdTransferHousingPrice);
       if (transferPrice <= 0) return fieldError("phdTransferHousingPrice", `${label}: 양도시 ${phdDisclosedPriceName(isPhdApartment(asset))}을 입력하세요.`);
     } else if (c.estimationMode === "apd") {
       // APD — PHD와 동일 경로(preHousingDisclosure)를 사용하므로 같은 필드 검증
@@ -88,8 +88,8 @@ export function validateCarryoverAsset(
         return fieldError("phdFirstDisclosureDate", `${label}: 증여자 취득일(의제취득일 1985-01-01 반영)이 최초 고시일 이후입니다. 취득 당시 ${phdAcqDisclosedPriceName(true)}이 고시되어 있으므로 3-시점 환산(${phdClause(true)}) 대상이 아닙니다 — 일반 기준시가 환산을 선택하세요.`);
       if (parseAmount(asset.phdFirstDisclosureHousingPrice) <= 0)
         return fieldError("phdFirstDisclosureHousingPrice", `${label}: 최초공시 공동주택가격을 입력하세요.`);
-      const transferPrice =
-        parseAmount(asset.phdTransferHousingPrice) || parseAmount(asset.standardPriceAtTransfer);
+      // ④ `preHousingDisclosure.transferHousingPrice`는 이 칸만 싣는다 — ② 칸(`standardPriceAtTransfer`)으로 대신 통과시키면 0이 실려 ⑫가 400을 낸다(계획서 `carryover-general-selling-std-price.plan.md` §6).
+      const transferPrice = parseAmount(asset.phdTransferHousingPrice);
       if (transferPrice <= 0) return fieldError("phdTransferHousingPrice", `${label}: 양도시 공동주택가격을 입력하세요.`);
     }
   }
