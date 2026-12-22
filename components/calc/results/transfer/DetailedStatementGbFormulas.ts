@@ -25,6 +25,7 @@ import { capExInAcquisitionColumnOfProperty } from "./exempt-gross-gain";
 import { splitAcqFormulaText } from "./split-acq-text";
 import { splitAcqModeLabel } from "@/lib/tax-engine/transfer-tax-split-display";
 import { buildBgAcquisitionFormula, bgOwnerSplitPerAssetFormulas } from "./DetailedStatementBgFormulas";
+import { bgAssetRowFormulas } from "./DetailedStatementBgFormulas";
 import { buildGbNonStdTransferFormula } from "./gb-sale-split-transfer-formula";
 import { gbLandSplitTail } from "./gb-sale-split-transfer-formula";
 
@@ -294,6 +295,8 @@ function buildGbAcquisitionFormulaCore(
       return buildBgAcquisitionFormula(burdenedGift, bgAsset, p.acquisitionPrice);
     }
   }
+  const bgRow = bgAssetRowFormulas(p, burdenedGift);
+  if (bgRow) return bgRow.acquisition;
 
   /**
    * 🔴 **배우자등 이월과세 시나리오 A 채택 — 환산 산식을 그리면 거짓 등식이 된다.**

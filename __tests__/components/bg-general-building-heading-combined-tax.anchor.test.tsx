@@ -118,6 +118,41 @@ describe("일반건물 부담부증여 — 상세 명세서 소제목은 실제 
   }, 60_000);
 });
 
+describe("주택 자산 행 — 개산공제를 「양도비」로 적지 않는다", () => {
+  const NUM = /= ([0-9,]+)(?=\n|$)/g;
+  const last = (f: unknown) => Number([...String(f).matchAll(NUM)].pop()![1].replace(/,/g, ""));
+  // 양도가 10억 · 취득시 5억 · 채무 2억(묶음은 채무가 자산가액 비율로 재배분된다)
+  it.each([
+    ["주택 + 주택", [house(1), house(2)], [0, 1]],
+    ["주택 + 일반건물", [house(1), gb(2, STD)], [0]],
+  ] as const)("함께 부담부증여(%s)", async (_n, assets, idx) => {
+    const r = await single(formOf([...assets]));
+    for (const i of idx) {
+      const [a, e] = [r.acq.perAsset![i], r.exp.perAsset![i]];
+      expect(String(e.formula)).toContain("× 3% (개산공제, 소령 §163⑥)");
+      expect(String(e.formula)).not.toContain("양도비 합계");
+      expect(String(a.formula)).toContain("취득시 자산기준시가 × 채무액 / 증여재산 평가액");
+      expect(last(a.formula)).toBe(a.value); // 적힌 산식의 끝 값 = 행 값
+      expect(last(e.formula)).toBe(e.value);
+    }
+  }, 60_000);
+
+  it("연간 합산도 같은 산식", async () => {
+    const r = await annual(formOf([house(1)]));
+    expect(String(r.exp.perAsset![0].formula)).toContain("× 3% (개산공제, 소령 §163⑥)");
+    expect(last(r.exp.perAsset![0].formula)).toBe(r.exp.perAsset![0].value);
+    expect(last(r.acq.perAsset![0].formula)).toBe(r.acq.perAsset![0].value);
+  }, 60_000);
+
+  it("부담부증여가 아닌 주택은 종전 문구", async () => {
+    const plain = { ...house(1), transferType: "general", bgValuationMode: undefined, useEstimatedAcquisition: false, fixedAcquisitionPrice: "300,000,000", directExpenses: "3,000,000" };
+    const form = Object.assign(formOf([plain]), { contractTotalPrice: "500,000,000" });
+    const r = await annual(form);
+    expect(String(r.exp.perAsset![0].formula)).not.toContain("개산공제");
+    expect(String(r.acq.perAsset![0].formula)).not.toContain("채무액");
+  }, 60_000);
+});
+
 describe("증여자·수증자 총 세액 카드", () => {
   const digits = (el: Element | null) => Number((el?.textContent ?? "").replace(/[^0-9]/g, ""));
 
