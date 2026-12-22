@@ -42,3 +42,17 @@ describe("Q-1 §16 증축 — 6호 국민주택 규모는 증축 후 전체 연�
     expect(r.warnings.some((w) => w.includes("증축 후 연면적") && w.includes("국민주택 규모"))).toBe(false);
   });
 });
+
+describe("AF-20 부칙 제16041호 제9조① 종전 면적 기준 고지 — 증축은 합산 면적으로", () => {
+  const addenda = (ws: string[] | undefined) => (ws ?? []).some((w) => w.includes("부칙 제9조①"));
+  it("증축 기존 100 + 60 = 160㎡ → 불성립 + 종전 기준 고지", () => {
+    const d = built(100_000_000, "2026-04-01", { ...ext, ...rural({ ruralHousingExistingArea: 100, areaSqm: 60 }) }).ruralHousingDetail;
+    expect(d?.isEligible).toBe(false);
+    expect(addenda(d?.warnings)).toBe(true);
+  });
+  it("형제 — 신축 160㎡ 고지 유지 · 증축 100 + 50 = 150㎡ 고지 없음 · 신축 150㎡ 고지 없음", () => {
+    expect(addenda(built(100_000_000, "2026-04-01", rural({ areaSqm: 160 })).ruralHousingDetail?.warnings)).toBe(true);
+    expect(addenda(built(100_000_000, "2026-04-01", { ...ext, ...rural({ ruralHousingExistingArea: 100, areaSqm: 50 }) }).ruralHousingDetail?.warnings)).toBe(false);
+    expect(addenda(built(100_000_000, "2026-04-01", rural({ areaSqm: 150 })).ruralHousingDetail?.warnings)).toBe(false);
+  });
+});

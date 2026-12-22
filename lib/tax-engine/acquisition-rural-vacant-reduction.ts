@@ -74,6 +74,7 @@ export function assessRuralHousingReduction(args: RegionalAssessArgs): RegionalH
   else if (!input.ruralHousingResideIntent) reasons.push(`본인과 그 가족이 상시 거주(전입신고 후 계속 거주)할 목적이 아닙니다 (${L.SECTION_16_1})`);
 
   // 연면적 150㎡ 이하 — 증축은 기존 주거용 건축물 연면적과 합산(V-6: 건축물 연면적만)
+  let judgedArea = input.areaSqm;
   if (input.areaSqm === undefined || input.areaSqm <= 0) {
     reasons.push(`(확인 필요) 연면적이 입력되지 않아 150㎡ 이하 요건을 판정할 수 없습니다 (${L.SECTION_16_1})`);
   } else if (cause === "extension") {
@@ -81,12 +82,14 @@ export function assessRuralHousingReduction(args: RegionalAssessArgs): RegionalH
       reasons.push(`(확인 필요) 증축은 기존 주거용 건축물 연면적과 합산해 판정합니다 — 기존 연면적이 입력되지 않았습니다 (${L.SECTION_16_1})`);
     } else {
       const total = round2(input.ruralHousingExistingArea + input.areaSqm);
+      judgedArea = total;
       if (total > C.RURAL_MAX_AREA_SQM) reasons.push(`증축 후 연면적 합계 ${total}㎡(기존 ${input.ruralHousingExistingArea}㎡ + 취득 ${input.areaSqm}㎡)가 150㎡를 넘습니다 (${L.SECTION_16_1})`);
     }
   } else if (round2(input.areaSqm) > C.RURAL_MAX_AREA_SQM) {
     reasons.push(`연면적 ${input.areaSqm}㎡가 150㎡를 넘습니다 (${L.SECTION_16_1})`);
   }
-  if (input.areaSqm !== undefined && round2(input.areaSqm) > C.RURAL_MAX_AREA_SQM) {
+  // 부칙 제16041호 제9조① 종전 기준 고지 — 증축은 합산 면적으로 대조(AF-20)
+  if (judgedArea !== undefined && round2(judgedArea) > C.RURAL_MAX_AREA_SQM) {
     warnings.push("2018년 이전 사업계획으로 선정된 사람이 2019.1.1. 이후 취득하면 법률 제16041호 부칙 제9조①에 따라 종전 면적 기준(전용 100㎡ 이하·부속토지 바닥면적 7배)과 현행 기준 중 유리한 규정을 적용합니다 — 이 계산기는 종전 기준을 계산하지 않습니다(확인 필요).");
   }
 
