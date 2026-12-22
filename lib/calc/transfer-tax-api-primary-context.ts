@@ -32,7 +32,7 @@ import { phdFlagEffective } from "./phd-toggle-scope";
 import { isRedevelopmentSec166Asset } from "./redev-acquisition-price-source";
 import { isRedevSuccessorAptActualOnly } from "./redev-acquisition-price-source";
 import { bgIgnoresAssetAppraisalSalesCase } from "./bg-asset-acq-mode-scope";
-import { isRedevCarryoverDonorBasis } from "./redev-carryover-acq-mode";
+import { isCarryoverGeneralEstimation } from "./carryover-general-estimation";
 
 /**
  * 주 자산 **취득 모드 플래그** — `form`을 보지 않고 `primary`만으로 정해진다.
@@ -124,13 +124,9 @@ export function primaryAcquisitionModeFlags(primary: AssetForm) {
   // 이월과세 "general" 환산 모드: donorStandardPrice*를 최상위 standardPrice*로 override.
   // PHD/APD 모드와 달리 preHousingDisclosure 없이 기준시가를 직접 입력하므로 usesPhd=false 필요.
   // P2 C(증여자 토지·건물 취득일 상이)의 파트 환산(P6)은 `partEstimated`가 정본이다 — 건물 파트가 읽는 `carryover`에 남은 자산 전체 환산 잔재(`useEstimatedAcquisition`·`estimationMode`)를 쓰지 않는다.
-  const isCarryoverGeneral =
-    primary.acquisitionCause === "carryover_gift" &&
-    primary.carryover?.useEstimatedAcquisition === true &&
-    primary.carryover?.estimationMode === "general" &&
-    !partCarryover(primary).building && // P4 B도 같다
-    // 재개발 이월과세 환산은 ⑤의 §166③ 칸으로 계산한다 — 증여자 기준시가는 엔진이 쓰지 않는다(계획서 `redev-carryover-estimation-toggle-sync.plan.md` §1.3).
-    !isRedevCarryoverDonorBasis(primary);
+  // P4 B도 같다 · 재개발 이월과세 환산은 ⑤의 §166③ 칸으로 계산한다 — 증여자 기준시가는 엔진이 쓰지 않는다(계획서 `redev-carryover-estimation-toggle-sync.plan.md` §1.3).
+  //   양도 주택 기준시가 leaf(`selling-std-price-scope.ts`)와 같은 술어다.
+  const isCarryoverGeneral = isCarryoverGeneralEstimation(primary);
   return { isSuccessorRight, isSalesCase, isAppraisal, isEstimated, hasPre1990, hasPre1990ForSec164, usesPhd, isCarryoverGeneral };
 }
 

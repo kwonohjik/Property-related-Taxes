@@ -24,6 +24,8 @@ import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 import { effectiveIsRegulatedAtTransfer } from "./effective-regulated-at-acquisition";
 import { sellingHouseIsValueCriteria } from "./surcharge-price-criteria";
 import { phdFlagEffective } from "./phd-toggle-scope";
+import { carryoverPhdMode } from "./phd-toggle-scope";
+import { isCarryoverGeneralEstimation } from "./carryover-general-estimation";
 import { hidesGeneralAcqSection } from "./redev-acquisition-price-source";
 import { ownerSplitHousingNeedsTransferTotal } from "./transfer-tax-split-acq-mode";
 import { effectiveBuildingCarryoverMix, effectiveBuildingCauseMix } from "./transfer-land-part-cause";
@@ -62,11 +64,16 @@ export function sellingStdPriceRequired(asset: AssetForm, transferDate: string |
 /**
  * ④ 양도 주택 행 `officialPrice` — 같은 사실(양도 당시 주택 공시가격)을 받는 칸이 모드마다 다르다.
  * §164⑦ 3시점(PHD)은 그 카드의 양도시 개별주택가격, 상속·증여 주택 3시점 평가 카드만 채웠으면 그 값을 쓴다.
+ *
+ * 이월과세(증여) 환산은 이월과세 카드가 이 사실을 받는다(계획서 `docs/00-pm/carryover-general-selling-std-price.plan.md` Q-1 a).
+ * - PHD·APD(`carryoverPhdMode`) — store의 `usePreHousingDisclosure`는 꺼져 있다(⑤가 렌더 사본에만 켠다). 그 카드의 양도시 칸(④ `preHousingDisclosure`와 같은 값).
+ * - 일반 기준시가 환산 — `carryover.donorStandardPriceAtTransfer`(④ 환산 분모와 같은 값). ② 칸에 남은 옛 값보다 이긴다.
  */
 export function sellingHouseStdPriceAtTransfer(asset: AssetForm): number {
   const std = parseAmount(asset.standardPriceAtTransfer);
   if (asset.isMixedUseHouse) return std;
-  if (phdFlagEffective(asset)) return parseAmount(asset.phdTransferHousingPrice);
+  if (phdFlagEffective(asset) || carryoverPhdMode(asset)) return parseAmount(asset.phdTransferHousingPrice);
+  if (isCarryoverGeneralEstimation(asset)) return parseAmount(asset.carryover?.donorStandardPriceAtTransfer ?? "");
   return std || parseAmount(asset.inhHouseValHousePriceAtTransfer);
 }
 
@@ -110,20 +117,30 @@ export function sellingStdPriceInputElsewhere(asset: AssetForm, saleBlockShowsSt
   return (
     saleBlockShowsStd ||
     phdFlagEffective(asset) ||
+    carryoverPhdMode(asset) ||
+    isCarryoverGeneralEstimation(asset) ||
     purchaseEstimatedFieldShown(asset) ||
     (ownerSplitHousingNeedsTransferTotal(asset) && !!asset.hasSeperateLandAcquisitionDate) ||
     preDeemedConversionFieldShown(asset)
   );
 }
 
-/** ⑧ — 필수인데 값이 없으면 앵커 필드와 메시지. PHD는 그 카드의 칸이 앵커다. */
+/** ⑧ — 필수인데 값이 없으면 앵커 필드와 메시지. PHD·이월과세 환산은 그 카드의 칸이 앵커다(이 검사가 이월과세 검증보다 먼저 돈다). */
 export function sellingStdPriceIssue(
   asset: AssetForm,
   transferDate: string | undefined,
-): { field: "standardPriceAtTransfer" | "phdTransferHousingPrice"; message: string } | null {
+): {
+  field: "standardPriceAtTransfer" | "phdTransferHousingPrice" | "carryover.donorStandardPriceAtTransfer";
+  message: string;
+} | null {
   if (!sellingStdPriceRequired(asset, transferDate) || sellingHouseStdPriceAtTransfer(asset) > 0) return null;
   return {
-    field: phdFlagEffective(asset) ? "phdTransferHousingPrice" : "standardPriceAtTransfer",
+    field:
+      phdFlagEffective(asset) || carryoverPhdMode(asset)
+        ? "phdTransferHousingPrice"
+        : isCarryoverGeneralEstimation(asset)
+          ? "carryover.donorStandardPriceAtTransfer"
+          : "standardPriceAtTransfer",
     message:
       "양도 당시 기준시가(주택 공시가격)를 입력하세요 — 수도권·광역시·특별자치시 밖 주택은 양도 당시 기준시가가 3억원 이하이면 주택 수에서 빠지고 중과하지 않습니다(소득세법 시행령 §167의3①1호). 비워 두면 그 판정을 할 수 없습니다.",
   };
