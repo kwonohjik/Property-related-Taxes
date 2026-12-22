@@ -22,7 +22,7 @@ import {
   effectiveGrossGain,
   inverseAcquisitionForDisplay,
   capExInAcquisitionColumnOfResult,
-  capExInAcquisitionColumnOfProperty,
+  acquisitionColumnShiftOfProperty,
 } from "@/components/calc/results/transfer/exempt-gross-gain";
 import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
@@ -320,7 +320,7 @@ export function buildStatementItems(
   // 취득가액 칸에 얹는다 — 신고서 양식과 같은 leaf(`capExInAcquisitionColumn`)가 판정한다.
   const sumAcq = isAggregate
     ? properties.reduce(
-        (s, p) => s + p.acquisitionPrice + capExInAcquisitionColumnOfProperty(p),
+        (s, p) => s + p.acquisitionPrice + acquisitionColumnShiftOfProperty(p),
         0,
       )
     : 0;
@@ -418,7 +418,7 @@ export function buildStatementItems(
     perAsset: isAggregate
       ? buildPerAssetWithFormula(
           properties,
-          (p) => p.acquisitionPrice + capExInAcquisitionColumnOfProperty(p),
+          (p) => p.acquisitionPrice + acquisitionColumnShiftOfProperty(p),
           (p) => {
             const g = gbOf(p);
             const formula = purchasedPartPieceFormula(properties, p.propertyId, "acquisition") ?? buildGbAcquisitionFormula(p, g.gb, g.asset, burdenedGift);
@@ -432,7 +432,7 @@ export function buildStatementItems(
   // 필요경비 — 실가 모드는 자본적지출 + 양도비 전액(엔진이 차감한 값). 예외(swap·이월과세 A)는 양도비 등만.
   const sumExp = isAggregate
     ? properties.reduce(
-        (s, p) => s + Math.max(0, p.necessaryExpense - capExInAcquisitionColumnOfProperty(p)),
+        (s, p) => s + Math.max(0, p.necessaryExpense - acquisitionColumnShiftOfProperty(p)),
         0,
       )
     : 0;
@@ -479,7 +479,7 @@ export function buildStatementItems(
     perAsset: isAggregate
       ? buildPerAssetWithFormula(
           properties,
-          (p) => Math.max(0, p.necessaryExpense - capExInAcquisitionColumnOfProperty(p)),
+          (p) => Math.max(0, p.necessaryExpense - acquisitionColumnShiftOfProperty(p)),
           // 채무 부분 매입분 카드는 이월과세 상세가 없어 산식이 비었다 — 증여분 카드의 echo 로 찾는다(양도가액·취득가액과 같은 경로).
           (p) => purchasedPartPieceFormula(properties, p.propertyId, "expense") ?? buildGbExpenseFormula(p, gbOf(p).gb, burdenedGift),
         )

@@ -66,6 +66,8 @@ export type TransferTaxItemInput = Omit<
    * 결과의 같은 이름 echo(`PerPropertyBreakdown.displayAcquisitionMode`)로 넘어간다.
    */
   displayAcquisitionMode?: "actual" | "estimated" | "appraisal" | "salesCase";
+  /** [표시 전용] `expenses` 중 취득 부대비용 몫(일반건물 증축 일괄 카드 `acquisitionIncidentalCost`) — 세액 불변. 결과 같은 이름 echo로 넘어간다. */
+  acquisitionIncidentalCost?: number;
   /**
    * [표시 전용] 함께 부담부증여 묶음의 일반건물 파트 카드 — 그 **자산**의 §159 명세. 같은 자산의 파트 카드가 같은 값을 갖고(`assetId`로 1회만 센다),
    * 묶음 명세 카드(`withCardAcquisitions`)가 자산별 취득가액으로 쓴다. 파트 카드는 단건 엔진이 §159를 계산하지 않아 결과에 명세가 없다.
@@ -349,6 +351,8 @@ export interface PerPropertyBreakdown
    */
   /** [echo] 입력 `TransferTaxItemInput.displayAcquisitionMode` 그대로(표시 전용 — 겸용 컴패니언 파트 카드). */
   displayAcquisitionMode?: TransferTaxItemInput["displayAcquisitionMode"];
+  /** [echo] 입력 `TransferTaxItemInput.acquisitionIncidentalCost` 그대로 — 신고서 표가 필요경비 칸에서 취득가액 칸으로 옮겨 적는다(표시 전용). */
+  acquisitionIncidentalCost?: number;
   filingDisplay?: {
     /** §97②2호 **본문** 환산취득가 base (`estimatedBase`). 단서 swap이면 미제공. */
     estimatedBase?: number;

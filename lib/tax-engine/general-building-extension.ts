@@ -392,6 +392,15 @@ export function buildGeneralBuildingAssetCardsWithExtension(
    * 대체되지 않은 파트는 원건물 모드(조합 A=실가 / C·D=환산)를 그대로 따른다.
    */
   const landUsedEstimated = landPartApplied ? false : landIsConverted || originUsedEstimated;
+  /**
+   * 일괄 안분 필요경비가 **취득 부대비용**으로 남는 파트인가(표시 전용 echo `acquisitionIncidentalCost` — 세액 불변).
+   * 전용 칸(`capital`)만 성질이 확정된다 — 이전 형식(`mixed`)은 양도비가 섞였을 수 있어 싣지 않는다.
+   * 파트 값으로 대체됐거나 환산인 파트는 위에서 그 값으로 덮였고, 이월과세 카드는 표시가 시나리오 경로를 따로 탄다.
+   */
+  const incidentalStays = isOriginActual && ext.bundledExpenseNature === "capital";
+  const landIncidental = incidentalStays && !landPartApplied && !landIsConverted && !input.landCarryoverTaxation;
+  const building1Incidental =
+    incidentalStays && !buildingPartApplied && !buildingIsConverted && !input.buildingCarryoverTaxation;
   const building1UsedEstimated = buildingPartApplied
     ? false
     : buildingIsConverted || originUsedEstimated;
@@ -523,6 +532,7 @@ export function buildGeneralBuildingAssetCardsWithExtension(
       ...landSourceEcho,
       estimatedBase: landUsedEstimated ? acqPart : 0,
       estimatedDeduction: landUsedEstimated ? expPart : 0,
+      ...(landIncidental && expPart > 0 ? { acquisitionIncidentalCost: expPart } : {}),
       acquisitionDate: landAcqDate,
       transferDate: input.transferDate,
       isNonBusinessLand: slice.isNonBusinessLand,
@@ -552,6 +562,7 @@ export function buildGeneralBuildingAssetCardsWithExtension(
     ...building1SourceEcho,
     estimatedBase: building1UsedEstimated ? building1Acq : 0,
     estimatedDeduction: building1UsedEstimated ? building1Exp : 0,
+    ...(building1Incidental && building1Exp > 0 ? { acquisitionIncidentalCost: building1Exp } : {}),
     acquisitionDate: building1AcqDate,
     transferDate: input.transferDate,
     isNonBusinessLand: false,

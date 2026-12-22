@@ -191,6 +191,8 @@ export function buildProperties(
       // swap 카드는 취득가액을 차감하지 않으므로(0) 싣지 않는다(이중 차감 방지).
       ...(card.depreciationAmount && !isSwapCard ? { depreciationAmount: card.depreciationAmount } : {}),
       expenses: isSwapCard ? swapNabok : card.expenses + directAddition,
+      // 취득 부대비용 몫 echo(표시 전용 — 신고서 취득가액 칸). swap 카드는 필요경비가 나목으로 바뀌므로 싣지 않는다.
+      ...(card.acquisitionIncidentalCost && !isSwapCard ? { acquisitionIncidentalCost: card.acquisitionIncidentalCost } : {}),
       transferDate: card.transferDate,
       acquisitionDate: card.acquisitionDate,
       // useEstimatedAcquisition=false: aggregate 경로에서는 이미 취득가 계산 완료.

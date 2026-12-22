@@ -52,7 +52,8 @@ export { buildGbExpenseFormula } from "./DetailedStatementGbExpenseFormulas";
 // ── 취득가액·필요경비 산식 — `DetailedStatementAcqExpenseFormulas.ts`로 분리 (800줄 정책) · 같은 이유로 재-export ───
 export { buildAcquisitionPriceFormula, buildNecessaryExpenseFormula } from "./DetailedStatementAcqExpenseFormulas";
 import { fmt } from "./DetailedStatementGbFormulas";
-import { effectiveGrossGain, assetTaxableGain, capExInAcquisitionColumnOfProperty } from "./exempt-gross-gain";
+import { effectiveGrossGain, assetTaxableGain } from "./exempt-gross-gain";
+import { acquisitionColumnShiftOfProperty } from "./exempt-gross-gain";
 import { rhPartialBasis, rhPartialTaxableGainFormula, rhPartialLthFormula, rhPartialIncomeFormula } from "./DetailedStatementRhPartialFormulas";
 
 // ── 단순 산식 (자산별 동일 산식) ──────────────────────────────────
@@ -66,7 +67,7 @@ import { rhPartialBasis, rhPartialTaxableGainFormula, rhPartialLthFormula, rhPar
  *   같은 화면 신고서 양식은 이미 `effectiveGrossGain`을 쓰고 있어 두 표가 어긋났다.
  */
 export function buildSubGainFormula(p: PerPropertyBreakdown): string {
-  const capExShift = capExInAcquisitionColumnOfProperty(p);
+  const capExShift = acquisitionColumnShiftOfProperty(p);
   const displayAcq = p.acquisitionPrice + capExShift;
   const displayExp = Math.max(0, p.necessaryExpense - capExShift);
   return `${fmt(p.transferPrice)} - ${fmt(displayAcq)} - ${fmt(displayExp)} = ${fmt(effectiveGrossGain(p))}`;

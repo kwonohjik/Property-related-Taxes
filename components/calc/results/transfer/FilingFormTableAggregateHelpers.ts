@@ -11,7 +11,7 @@ import { multiFormAssetOf } from "./multi-result-groups";
 import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
 import {
   effectiveGrossGain,
-  capExInAcquisitionColumnOfProperty,
+  acquisitionColumnShiftOfProperty,
 } from "@/components/calc/results/transfer/exempt-gross-gain";
 import { filingExemptGainOf } from "./DetailedStatementRhPartialFormulas";
 import { filingTaxableGainOf } from "./DetailedStatementRhPartialFormulas";
@@ -254,7 +254,8 @@ export function buildAggregateRows(
      */
     const est = aggregateEstimatedDisplay(p);
     // 실가 모드는 자본적지출이 필요경비 칸에 머문다(swap·이월과세 A만 종전대로 취득가액 칸) — 단건과 같은 leaf.
-    const capExShift = capExInAcquisitionColumnOfProperty(p);
+    // 취득 부대비용(일반건물 증축 일괄 echo)은 취득가액 칸이다(시행령 §163①1호 · 부표1 ⑫ = 부표3 ⑤) — 명세서와 같은 leaf.
+    const capExShift = acquisitionColumnShiftOfProperty(p);
     const displayAcq = est ? est.base : p.acquisitionPrice + capExShift;
     const displayExp = est ? est.deduction : Math.max(0, p.necessaryExpense - capExShift);
     setNum("transferPrice", col, p.transferPrice);

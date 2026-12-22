@@ -184,6 +184,23 @@ export function previewCommercialBuildingEstimated(
 }
 
 /**
+ * 원건물 실가 + 증축 — route가 엔진에 넣는 `extensionInfo.actualBundled*`(`extensionBundledInjection`, `general-building-route-helper.ts`)를
+ * ④ payload에서 같은 값으로 만든다. route 인자는 `bundledAcquisitionPrice`·`bundledExpenses`(④가 증축이면 항상 싣는다 — `transfer-tax-api-gb.ts`)다.
+ */
+function gbExtensionBundledPreviewInjection(raw: Record<string, unknown>): { extensionInfo?: Record<string, unknown> } {
+  const ext = raw.extensionInfo as Record<string, unknown> | undefined;
+  if (!ext) return {};
+  return {
+    extensionInfo: {
+      ...ext,
+      actualBundledAcquisitionPrice: (raw.bundledAcquisitionPrice as number | undefined) ?? 0,
+      actualBundledExpenses: (raw.bundledExpenses as number | undefined) ?? 0,
+      ...(raw.bundledExpenseNature !== undefined ? { bundledExpenseNature: raw.bundledExpenseNature } : {}),
+    },
+  };
+}
+
+/**
  * 일반건물(토지+건물 일괄) 환산 프리뷰 (§176의2② · §163⑥ · §104의3).
  *
  * `buildEstimatedGeneralBuildingCards`는 route가 aggregate **직전**에 부르는 함수다 — 토지·건물
@@ -197,9 +214,19 @@ export function previewGeneralBuildingEstimated(
   asset: AssetForm,
   form: TransferFormData,
 ): EstimatedPreview | null {
-  if (asset.assetKind !== "general_building" || !asset.useEstimatedAcquisition) return null;
+  // 원건물 실가 + 증축도 같은 카드 빌더를 탄다(route `calculateGeneralBuildingTransfer(estimatedPayloadOf(…))`) — 증축분 환산·개산공제와
+  // 일괄 취득 시 필요경비가 카드에서 확정된다. 종전엔 이 조합이 프리뷰 밖이라 사이드바가 원건물 실가만 보였다(계산 전 200,000,000 · 필요경비 「-」 ↔ 엔진 232,395,915 · 9,218,126).
+  const originActualExtension = !asset.useEstimatedAcquisition && asset.gbHasExtension;
+  if (asset.assetKind !== "general_building" || !(asset.useEstimatedAcquisition || originActualExtension)) return null;
 
-  const raw = buildGeneralBuildingValuation(asset, form.transferDate);
+  // ④ 빌더는 증축 기준시가가 비면 던진다(`buildExtensionInfo` fail-fast — ⑧이 막는 입력). 사이드바는 입력 중에도 불리므로
+  // 던지게 두면 계산기 화면이 통째로 깨진다 — 입력 미완과 같게 «계산 후 표시»로 둔다.
+  let raw: ReturnType<typeof buildGeneralBuildingValuation>;
+  try {
+    raw = buildGeneralBuildingValuation(asset, form.transferDate);
+  } catch {
+    return null;
+  }
   if (!raw) return null; // 입력 미완 — «계산 후 표시» 유지
 
   const totalTransferPrice = parseRaw(asset.actualSalePrice) || parseRaw(form.contractTotalPrice);
@@ -213,6 +240,8 @@ export function previewGeneralBuildingEstimated(
 
   const payload = {
     ...coerced,
+    // route `extensionBundledInjection`과 같은 주입 — 일괄 취득가·필요경비와 그 성질(안분 시점).
+    ...(originActualExtension ? gbExtensionBundledPreviewInjection(coerced as Record<string, unknown>) : {}),
     totalTransferPrice,
     transferDate,
     acquisitionDate,
