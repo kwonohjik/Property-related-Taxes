@@ -182,3 +182,49 @@
 - **V-6 판정: 결함 없음.** 목동 시료에서 첫 지분 거주를 2019-12-31에 끝내고 둘째 지분 취득일만 바꿔 route로 실측했다. 2020-06-01(양천구 조정대상지역 기간) 취득 → 「거주기간 2년 이상(취득 당시 조정대상지역인 경우) 미충족(취득 당시 조정대상지역 해당, 거주기간 0개월)」로 과세. 2016-06-01(지정 전) 취득 → 고가주택 부분 비과세. 컴패니언 payload에 `wasRegulatedAtAcquisition`이 없어도 엔진이 지분 취득일로 다시 판정한다 — 1097과 같은 결론.
 - anchor: `__tests__/calc/axis-b-share-allocation-table.anchor.test.tsx` AB-1·AB-2·AB-3·HS-1 · 뮤테이션 M-A(축 B 판정 끔)→AB-1만 · M-B(1097 인용 제거)→AB-3만 · M-C(소제목 원복)→HS-1만 실패.
 - 기존 단언 갱신: 옛 소제목·고지 문구를 보던 단언 5파일(부정 단언은 새 문구로 바꿔 구별력 유지) + E2E `transfer-split-acq-result-display.spec.ts`.
+
+---
+
+## 7. PR-B — 상속·증여 취득세 등 부대비용 칸 (2026-12-22 · V-1 실측 후 1차 범위 「정상 경로만」 확정)
+
+### 7.1 V-1 실측 (임시 훅 · 상속·증여 관련 테스트 816파일 끔/켬 대조)
+
+`calculateInheritanceAcquisitionPrice`에 실가 경로일 때 1,000,000을 더하는 임시 훅을 넣고 엔진 호출마다 양도차익을 대조했다(훅은 되돌렸다).
+
+- **정상 반영(−1,000,000):** 단건·함께 양도·지분 분할 × 주택·토지·상가·건물·재개발 아파트(의제취득일 이후)·입주권 × 상속·증여. 부담부증여는 채무비율만큼(β 0.5 → −500,000), 고가주택은 과세 비율만큼(−200,000 등).
+- **의도대로 0:** 의제취득일 전 ③ 환산 채택 · 부담부증여 기준시가 평가(§159①1호 괄호).
+- **어긋남 → 1차에서 칸을 닫음(`lib/calc/inheritance-incidental-cost.ts`):**
+  - D-1 토지·건물 소유자 분리 — 자산 전체 가액을 파트 비율로 나눠 부대비용도 깎인다(−400,000·−600,000·−666,667).
+  - D-2 토지 다필지 — 0.
+  - D-3 가업상속공제 §97의2④ — 0(의제 취득가액이 덮는다).
+  - D-4 재개발 아파트·원조합원 입주권의 의제취득일 전 ①② 채택 — 0(§166 분기가 비교 내역으로 다시 정한다).
+  - D-5 엔진 단위 의제를 거치지 않는 일반건물·겸용·D2(건물 상속 + 토지 매매) — 파트 칸이 취득가액을 정한다.
+  - 부담부증여 — 위처럼 반영되는 경로도 있으나 §159가 취득가액을 정하는 축이라 1차에서 닫았다(기준시가 평가면 0이라 칸이 「입력했는데 그대로」가 된다).
+- **초판 판정 정정 — D-6은 결함이 아니다.** 첫 보고는 「비과세 자산의 `exemptGrossGain`이 취득가액 변화를 따라가지 않는다」였다. 기록을 다시 짝지어 보니 훅이 걸린 비과세 호출 37건 모두 `exemptGrossGain`이 −1,000,000 바뀌었고, 바뀌지 않은 것처럼 보인 9건은 함께 양도(`transfer.route.bundled.test.ts`)에서 훅이 엔진 밖 안분 호출에 걸려 엔진 레코드의 훅 횟수가 0으로 찍힌 짝맞춤 문제였다. ⇒ D-6 수정 없음.
+
+### 7.2 구현
+
+| # | 위치 | 내용 |
+|---|---|---|
+| 엔진 | `inheritance-acquisition-price.ts` `withIncidentalCost` | max 비교가 끝난 값에 가산 · ③ 환산 채택이면 더하지 않고 산식에 이유 · result echo `incidentalCost {amount, added}` |
+| 상수 | `TRANSFER.INHERITED_INCIDENTAL_COST` = 「소득세법 시행령 §89 ① 3호」 · 매니페스트 `additions-transfer-inheritance-incidental.ts`(verify:legal 통과) |
+| ①②③ | `inheritanceIncidentalCost: string` · 기본 `""` · 마이그레이션 `""` |
+| ④ | `buildInheritedAcquisitionPayload` 두 모드 — `inheritanceIncidentalCostPayload`(열린 경로만 · 지분 × 지분율) |
+| ⑤ | `InheritanceIncidentalCostField` — 상속은 의제 섹션 맨 아래, 증여는 신고가액 칸 아래(`CompanionAcqGiftBlock` `incidentalCostSlot`) · 닫힌 경로는 안내 한 줄(파트 카드 자산은 자리가 없어 그리지 않음) |
+| ⑥ | `transfer-per-asset-summary.ts` — 단건 상속 프리뷰·증여 신고가액 프리뷰에 같은 leaf로 가산(의제취득일 전 증여는 엔진만 알아 더하지 않음) |
+| ⑦ | 엔진 산식 줄 「+ 취득세 등 부대비용 N (소득세법 시행령 §89 ① 3호) = 합계」 — `InheritedAcquisitionDetailCard`가 그대로 그린다 |
+| ⑧ | 변경 없음 — 금액 칸(0 이상 정수)이고 닫힌 경로 잔재는 ④가 싣지 않는다 |
+| ⑫⑭ | Zod 공통 shape `incidentalCost` · `buildInheritedAcquisition` 두 모드 매핑 |
+
+### 7.3 검증
+
+- 교재 목동: 상속 지분 취득가액 **496,800,000** · 필요경비 **8,400,000**(합계 1,108,000,000 / 14,000,000 — 교재와 같다) · 결정세액 39,702,352 불변 · 사이드바 같은 값.
+- anchor `__tests__/calc/inheritance-incidental-cost.anchor.test.ts` IC-1~IC-9 · `__tests__/components/inheritance-incidental-cost-field.anchor.test.tsx` UF-1~3.
+- 뮤테이션 6건: 엔진 가산 끔 → IC-1~6 · ④ 전송 끔 → IC-1·2·8a·9 · 닫힘 술어 끔 → IC-8b · ③ 가드 끔 → IC-5 · 사이드바 증여 가산 끔 → IC-9 · ⑭ 매핑 끔 → IC-1·2. 각각 그 anchor만 실패.
+- 회귀: V-1 대상 816파일 14,355건 통과.
+
+### 7.4 남은 것
+
+- D-1~D-5·부담부증여 경로의 칸(2차) — 경로마다 취득가액을 정하는 곳이 달라 따로 설계해야 한다.
+- 함께 양도 안분의 `allocatedAcquisitionPrice`(`bundled-apportionment.ts` `primaryInheritanceValuation`)는 부대비용을 모른다 — 열린 경로에서는 엔진 §163⑨ 결과가 그 값을 덮어 세액·사이드바·신고서는 엔진 값이다(목동 실측: 안분 484,800,000 · 엔진 496,800,000). 그 안분 값을 직접 그리는 화면은 일반건물·부담부증여(둘 다 닫힌 경로)뿐이다.
+- V-2(§163⑨ 평가액 + §89①3호 가산을 정면으로 다룬 해석례)는 여전히 미확보 — 결과 문구에는 조문만 인용했다.
