@@ -85,6 +85,8 @@ import { surchargeClauseBeatenByShortTerm } from "./transfer-tax-rate-clause";
 import { unsold98RateNotices } from "./transfer-tax-unsold98-rate-notice";
 import { unregisteredReductionNotice } from "./transfer-tax-reductions-calc";
 import { selfFarmingRuleMissingNotice } from "./transfer-tax-reductions-calc";
+import { resolveRentalArticle89Clause2Gate } from "./transfer-tax/rental-housing-exception/article-89-2-gate";
+import { article89Clause2Notices } from "./transfer-tax-89-2-consequences";
 import type { PreDeemedPurchaseDetail } from "./types/transfer-pre-deemed-purchase.types";
 export { calcTax };
 
@@ -433,7 +435,10 @@ function calculateTransferTaxCore(
   // V-3′ — 다른 세대 주택의 부수토지는 이 세대의 거주주택이 아니다(§155⑳ 「1세대가」) — 특례 없이 일반 경로(STEP 1이 비과세를 거뒀다).
   const rheUnmet: { detail?: TransferTaxResult["rentalHousingExceptionDetail"] } = {}; // ⑳ 불성립 판정 출구(V-7)
   if (effectiveInput.rentalHousingException?.applyException && !landOnlyBuildingOwnerOtherHousehold(effectiveInput)) {
+    // N-01 — ⑳도 §89②를 넘지 못한다. 명부 「장기임대」 행이 있으면 그 행을 뺀 입력으로 다시 판정한다(판정 메뉴 단계 6.55와 같은 입력).
+    const article89Clause2Gate = resolveRentalArticle89Clause2Gate({ judgeInput: exemptionJudgeInput, exemptionResult, parsedRates });
     const rheResult = runRentalHousingExceptionStep({
+      article89Clause2Gate,
       unmetOut: rheUnmet,
       effectiveInput,
       input,
@@ -460,6 +465,14 @@ function calculateTransferTaxCore(
     });
     // 특례 경로의 배율 초과 파트도 8호 유예 «지정지역 확인 필요» 고지를 일반 경로와 같이 받는다(F-2). 미등기 고지는 이 경로에 없다(위 주석 — 미등기면 특례 부적용).
     if (rheResult) return withUnregisteredNotice(rheResult, nblNoticeInputOf(effectiveInput, rheResult.splitDetail));
+    // ⑳을 §89②로 막았으면 그 판정의 §89② 고지를 일반 경로 경고에 싣는다(STEP 1이 같은 판정이면 이미 실린 문장은 되풀이하지 않는다).
+    if (article89Clause2Gate.clause2?.status === "excluded") {
+      const gateNotices = article89Clause2Notices(article89Clause2Gate.clause2, false, effectiveInput.transferDate, {
+        coreWouldPass: article89Clause2Gate.coreWouldPass,
+        surchargeDeclarationMatters: false,
+      });
+      warnings.push(...gateNotices.filter((n) => !warnings.includes(n)));
+    }
     // B + applied=false: 특례 부존재면 임대주택 주택수 산입으로 "1채" 전제 무효 가능 — 침묵 비과세 소급 금지.
     const prhpNotice = prhpUnappliedExemptionNotice(effectiveInput, exemptionResult, prhpUnmet);
     if (prhpNotice) warnings.push(prhpNotice);

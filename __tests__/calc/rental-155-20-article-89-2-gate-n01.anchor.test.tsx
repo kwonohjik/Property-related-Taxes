@@ -1,0 +1,168 @@
+/**
+ * N-01 anchor (2026-12-22 1주택 판정기 리뷰) — 계산기 §155⑳ 경로(STEP 2.5)도 「소득세법」 §89②를 거친다.
+ *
+ * 영 §155⑳은 거주주택을 「국내에 1개의 주택을 소유하고 있는 것으로 보아 제154조제1항을 적용한다」 — §89② 단서의 예외(영 §156의2③~⑪ ·
+ * §156의3②~⑧)가 아니다. 사전-2025-법규재산-1048(법규과-2883, 2025.12.11.): ⑳과 §156의2④ 각 호 요건을 함께 갖춰야 한다 ·
+ * 부동산거래관리과-16(2013.1.11.) 「3년 이내」 양도가 조건.
+ *
+ * 종전 계산기는 ⑳ 충족이면 §89②를 보지 않고 비과세로 반환했다(10억 43,901,000 → 0 · 15억 128,766,000 → 12,012,000 — mock 세율).
+ * 판정 메뉴(단계 6.55)는 같은 사실을 과세로 판정했다.
+ *
+ * 명부에 「장기임대」 행이 있으면 STEP 1 판정은 그 행을 센 것이라(2주택 + 권리) 그대로 쓰면 3년 이내 양도까지 배제된다 — 판정 메뉴 단계 6.55와
+ * 같이 그 행을 뺀 입력으로 §89②를 다시 판정한다. ⚠️ 명부 행 + 3년 초과는 과세 결론은 같지만 장기보유특별공제 표가 명부 없는 경로(표2)와
+ * 다르다(표1) — ⑳ 요건은 섰으나 §89②로 막힌 거주주택이 영 §159의4 「제155조 … 에 따라 1세대 1주택으로 보는 주택」인지는 해석 확인 전(사용자 결정 대기).
+ */
+import { describe, it, expect } from "vitest";
+import { calculateTransferTax, type TransferTaxInput } from "@/lib/tax-engine/transfer-tax";
+import { makeMockRates, baseTransferInput, makeHouseInfo } from "../tax-engine/_helpers/mock-rates";
+import { buildCaseForm, type RulingCase } from "./one-house-rulings/harness";
+import { handoff, withToday } from "./_one-house-pr6a-routes";
+import { runCalc } from "./_one-house-pr3a-calc-route";
+import { judgeAndRender } from "./_one-house-pr12a-judge-view";
+
+const rates = makeMockRates();
+const GATE = "§89②에 따라 이 거주주택 특례를 적용하지 않습니다";
+
+const rhe = {
+  applyException: true,
+  scenario: "A",
+  rentalUnits: [
+    {
+      businessRegistrationDate: new Date("2018-06-01"), rentalRegistrationDate: new Date("2018-06-01"),
+      rentalCategory: "long_general", rentalAcquisitionType: "purchase", isApartment: false, region: "non-metro",
+      isExcluded918Rule: false, standardPriceAtRentalStart: 250_000_000, hasMinimum2Units: false, rentalMonths: 96,
+      rentalAutoTermination: false, requirementsConfirmed: true,
+    },
+  ],
+} as unknown as NonNullable<TransferTaxInput["rentalHousingException"]>;
+const right = (acq: string) => ({
+  id: "r", type: "redevelopment_right" as const, acquisitionDate: new Date(acq), region: "capital" as const,
+  memberOrigin: "successor" as const, managementDisposalApprovalDate: new Date("2012-06-01"),
+});
+/** 거주주택 2014-06-01 취득 · 거주 60개월 · 2024-06-01 양도 · 취득가 6억 */
+const engine = (o: { price?: number; right?: string; rental?: boolean; roster?: boolean }) =>
+  calculateTransferTax(
+    baseTransferInput({
+      propertyType: "housing", transferPrice: o.price ?? 1_000_000_000, acquisitionPrice: 600_000_000,
+      acquisitionDate: new Date("2014-06-01"), transferDate: new Date("2024-06-01"), residencePeriodMonths: 60,
+      isOneHousehold: true, householdHousingCount: o.roster ? 2 : 1, expenses: 0,
+      ...(o.right ? { presaleRights: [right(o.right)] } : {}),
+      ...(o.rental ? { rentalHousingException: rhe } : {}),
+      ...(o.roster
+        ? {
+            houses: [
+              makeHouseInfo("selling", { acquisitionDate: new Date("2014-06-01") }),
+              makeHouseInfo("rent1", { acquisitionDate: new Date("2016-01-01"), isLongTermRental: true }),
+            ],
+            sellingHouseId: "selling",
+          }
+        : {}),
+    } as Partial<TransferTaxInput>),
+    rates,
+  );
+const gateReasons = (r: ReturnType<typeof calculateTransferTax>) => r.rentalHousingExceptionDetail?.eligibility.gateFailReasons ?? [];
+
+describe("N-01 엔진 — ⑳ 충족이어도 §89② 배제면 특례를 적용하지 않는다", () => {
+  it("⑳ + 2019 입주권(3년 초과·예외 미선언) 10억 → ⑳ 없음 대조군과 같은 43,901,000 · 게이트 사유 · §89② 고지", () => {
+    const control = engine({ right: "2019-01-02" });
+    expect(control.totalTax).toBe(43_901_000);
+    const r = engine({ rental: true, right: "2019-01-02" });
+    expect(r.isExempt).toBe(false);
+    expect(r.totalTax).toBe(43_901_000);
+    expect(r.rentalHousingExceptionDetail?.applied).toBe(false);
+    expect(gateReasons(r).some((x) => x.includes(GATE))).toBe(true);
+    expect((r.warnings ?? []).some((w) => w.includes("§89② 배제를 적용했습니다"))).toBe(true);
+  });
+  it("⑳ + 2019 입주권 15억 → 128,766,000(종전 12,012,000) — ⑳ 없음 대조군과 같다", () => {
+    expect(engine({ right: "2019-01-02", price: 1_500_000_000 }).totalTax).toBe(128_766_000);
+    expect(engine({ rental: true, right: "2019-01-02", price: 1_500_000_000 }).totalTax).toBe(128_766_000);
+  });
+  it("⑳ + 입주권을 주택보다 먼저 취득(2013) → 과세 + 8011 사유", () => {
+    const r = engine({ rental: true, right: "2013-01-02" });
+    expect(r.isExempt).toBe(false);
+    expect(r.totalTax).toBe(43_901_000);
+    expect((r.warnings ?? []).some((w) => w.includes("서면-2021-법규재산-8011"))).toBe(true);
+  });
+  it("양성 짝 — ⑳ + 3년 이내 입주권(2022) · ⑳ + 권리 없음 → 비과세 0원", () => {
+    expect(engine({ rental: true, right: "2022-01-02" }).totalTax).toBe(0);
+    expect(engine({ rental: true }).totalTax).toBe(0);
+  });
+  it("명부 「장기임대」 행 + 3년 이내 입주권 → 그 행을 뺀 입력으로 판정해 ⑳ 적용 비과세(2주택 + 권리로 읽지 않는다)", () => {
+    const r = engine({ rental: true, roster: true, right: "2022-01-02" });
+    expect(r.isExempt).toBe(true);
+    expect(r.totalTax).toBe(0);
+    expect(r.rentalHousingExceptionDetail?.applied).toBe(true);
+    expect(engine({ rental: true, roster: true }).rentalHousingExceptionDetail?.applied).toBe(true);
+  });
+  it("명부 「장기임대」 행 + 2019 입주권 → 과세(종전 0원) — 장특 표는 사용자 결정 대기라 결론만 고정", () => {
+    const r = engine({ rental: true, roster: true, right: "2019-01-02" });
+    expect(r.isExempt).toBe(false);
+    expect(r.totalTax).toBeGreaterThan(0);
+    expect(gateReasons(r).some((x) => x.includes(GATE))).toBe(true);
+  });
+});
+
+/** 판정 메뉴 폼 → ⑧ → ④ → route · 넘긴 계산기 — `menu-roster-rental-155-20-met.anchor.test.tsx`의 ⑳ 입력 모양 */
+const mk = (rightAcq: string): RulingCase =>
+  ({
+    id: "n01", docNo: "", docDate: "", basis: "era", today: "2024-06-02", summary: "",
+    form: {
+      isOneHousehold: true,
+      transferDate: "2024-06-01",
+      contractTotalPrice: "1000000000",
+      houses: [],
+      presaleRights: [
+        { id: "p1", type: "redevelopment_right", acquisitionDate: rightAcq, region: "capital", memberOrigin: "successor", managementDisposalApprovalDate: "2012-06-01" },
+      ],
+      asset: {
+        assetKind: "housing",
+        acquisitionDate: "2008-01-01",
+        fixedAcquisitionPrice: "500000000",
+        addressJibun: "서울특별시 종로구 청운동 1",
+        residenceInputMode: "direct",
+        residencePeriodMonthsAsset: "60",
+        rentalHousingException: {
+          applyException: true,
+          scenario: "A",
+          rentalUnits: [
+            {
+              unitId: "b", businessRegistrationDate: "2023-02-01", rentalRegistrationDate: "2023-02-01", rentalRegisteredDate: "2023-02-01",
+              rentalCategory: "long_general", rentalAcquisitionType: "purchase", isApartment: false, region: "seoul-metro",
+              standardPriceAtRentalStart: "250000000", acquisitionOfficialPrice: "250000000", isNationalSizeHousing: true,
+              hasMinimum2Units: true, rentalMonths: "16", requirementsConfirmed: true,
+            },
+          ],
+          priorRentalExemptionHistory: "none",
+        },
+      },
+    },
+  }) as never;
+
+async function both(c: RulingCase) {
+  const v = await judgeAndRender(c);
+  expect(v.status).toBe(200);
+  expect(v.issues.filter((x: string) => x.startsWith("error"))).toEqual([]);
+  let r: Awaited<ReturnType<typeof runCalc>> | undefined;
+  await withToday(c.today, async () => {
+    r = await runCalc(handoff(buildCaseForm(c)));
+  });
+  expect(r!.status).toBe(200);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return { menuExempt: v.isExempt, passed: (v.data as any).rentalHousingException?.passed as boolean, calc: r! };
+}
+
+describe("N-01 판정 메뉴 ↔ 넘긴 계산기 — 같은 결론", () => {
+  it("⑳ 충족 + 2019 승계 입주권 → 판정 메뉴 과세 · 계산기 과세(종전 0원)", async () => {
+    const o = await both(mk("2019-01-02"));
+    expect(o.passed).toBe(true);
+    expect(o.menuExempt).toBe(false);
+    expect(o.calc.isExempt).toBe(false);
+    expect(o.calc.totalTax).toBeGreaterThan(0);
+  });
+  it("양성 짝 — ⑳ 충족 + 3년 이내(2022) 입주권 → 둘 다 비과세", async () => {
+    const o = await both(mk("2022-01-02"));
+    expect(o.menuExempt).toBe(true);
+    expect(o.calc.isExempt).toBe(true);
+    expect(o.calc.totalTax).toBe(0);
+  });
+});

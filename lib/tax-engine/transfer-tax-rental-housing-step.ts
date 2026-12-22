@@ -33,6 +33,10 @@ import type {
 import type { SplitGainResult } from "./types/transfer-split-gain.types";
 import type { RentalHousingExceptionResult } from "./transfer-tax/rental-housing-exception/types";
 import { buildGateUnmetDetail, withGateUnmet } from "./transfer-tax/rental-housing-exception/gate-unmet";
+import {
+  RENTAL_ARTICLE_89_2_GATE_REASON,
+  type RentalArticle89Clause2Gate,
+} from "./transfer-tax/rental-housing-exception/article-89-2-gate";
 import type { MultiHouseSurchargeResult } from "./multi-house-surcharge";
 import { calcTax } from "./transfer-tax-rate-calc";
 import type { ParsedRates } from "./transfer-tax-helpers";
@@ -120,6 +124,8 @@ export interface RentalHousingStepArgs {
   otherExemptionStands?: boolean;
   /** 그 다른 특례의 비과세 사유 — ⑳ 불성립 B를 영 §154⑩으로 안분할 때 고지·전액 비과세 사유에 쓴다 */
   otherExemptReason?: string;
+  /** N-01 — ⑳ 경로의 §89② 판정(`resolveRentalArticle89Clause2Gate`). `excluded`면 특례를 적용하지 않고 일반 경로로 넘긴다. */
+  article89Clause2Gate?: RentalArticle89Clause2Gate;
   /**
    * [echo] STEP 0.9 보유 감면주택 주택수 제외(§89①3호 의제) 판정 — `SpecialHouseExclusionDetailCard`가 읽는다.
    * 이 step은 조기반환이라 넘겨받지 않으면 단건·다건 결과 화면에서 카드가 사라진다(`inheritedAcquisitionStep`과
@@ -214,6 +220,22 @@ export function runRentalHousingExceptionStep(
       formula: "1세대 요건을 충족하지 않아 적용하지 않습니다 — 장기임대주택 거주주택 특례는 1세대가 거주주택을 양도하는 경우에 적용합니다",
       amount: 0,
       legalBasis: TRANSFER_RENTAL_HOUSING.PIT_RD_155_20,
+    });
+    return null;
+  }
+
+  /**
+   * N-01 — **§89② 게이트**. ⑳은 「1개의 주택을 소유하고 있는 것으로 보아 제154조제1항을 적용」하는 의제라 조합원입주권·분양권을 함께
+   * 보유한 세대의 §89② 배제를 넘지 못한다(`article-89-2-gate.ts` 머리 주석). 배제면 특례 없이 일반 경로로 돌린다 — 일반 경로는 STEP 1의
+   * §89② 판정·고지를 그대로 낸다(판정 메뉴 단계 6.55와 같은 결론). `undetermined`는 STEP 1과 같이 종전 동작(적용)을 유지한다.
+   */
+  if (args.article89Clause2Gate?.clause2?.status === "excluded") {
+    if (args.unmetOut) args.unmetOut.detail = buildGateUnmetDetail(effectiveInput.rentalHousingException!, [RENTAL_ARTICLE_89_2_GATE_REASON]);
+    steps.push({
+      label: "장기임대주택 거주주택 비과세 특례 — 적용 불가",
+      formula: RENTAL_ARTICLE_89_2_GATE_REASON,
+      amount: 0,
+      legalBasis: TRANSFER.RIGHT_HOLDING_EXCLUSION,
     });
     return null;
   }
