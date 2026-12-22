@@ -19,6 +19,7 @@ import { refreshAggregatedPriorGiftTaxes } from "@/lib/calc/prior-gift-auto-tax"
 import { PriorGiftTableView } from "@/components/calc/prior-gift/PriorGiftTableView";
 import { AggregationSummary } from "@/components/calc/prior-gift/AggregationSummary";
 import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
+import { droppedRoundTaxableValueCheck } from "@/lib/calc/gift-dropped-round-taxable-value";
 import {
   Dialog,
   DialogContent,
@@ -154,6 +155,14 @@ export function PriorGiftInput({
         : [],
     [mode, gifts, currentGiftDate, currentDonor],
   );
+  // 탈락 회차 역산 공제 < 그 회차 §53 한도 — 「그 회차 증여세 과세가액」 칸을 여는 탈락 회차 증여일(⑧·⑫와 같은 판정)
+  const taxableValueRoundDate = useMemo(
+    () =>
+      mode === "gift" && currentGiftDate?.length === 10 && currentDonor
+        ? droppedRoundTaxableValueCheck(currentGiftDate, currentDonor, gifts)?.droppedDate
+        : undefined,
+    [mode, gifts, currentGiftDate, currentDonor],
+  );
 
   const windowYears = mode === "inheritance" ? "10년 / 비상속인 5년" : "10년";
 
@@ -278,6 +287,7 @@ export function PriorGiftInput({
                 currentDonor={mode === "gift" ? currentDonor : undefined}
                 currentGiftDate={currentGiftDate}
                 needsRoundPriorTaxCredit={nestedChainRoundDates.includes(selectedGift.giftDate)}
+                needsRoundGiftTaxableValue={taxableValueRoundDate === selectedGift.giftDate}
                 currentDeathDate={mode === "inheritance" ? currentDeathDate : undefined}
                 onUpdate={(updated) => handleUpdate(selectedIndex, updated)}
                 onRemove={() => handleRemove(selectedIndex)}

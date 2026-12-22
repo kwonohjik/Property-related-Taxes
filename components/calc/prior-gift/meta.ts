@@ -35,6 +35,8 @@ export function hasUserEditedFields(prev: PriorGift, next: PriorGift): boolean {
     "computedTax",
     // 증여 모드 그 회차 납부세액공제(이력의 §58 공제를 옮겨 채운 값 — 고치면 이력 값이 아니다)
     "roundPriorTaxCredit",
+    // 증여 모드 그 회차 증여세 과세가액(이력의 합산 과세가액을 옮겨 채운 값)
+    "roundGiftTaxableValue",
     "additionalGenerationSkipSurcharge",
     "wasGenerationSkip",
     "propertyCategory",

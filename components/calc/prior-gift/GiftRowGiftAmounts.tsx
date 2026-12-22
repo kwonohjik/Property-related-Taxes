@@ -45,7 +45,8 @@ export function GiftRowTaxBaseBlock({
   set,
   onBaseTouched,
   needsRoundPriorTaxCredit,
-}: BlockProps & { onBaseTouched: () => void; needsRoundPriorTaxCredit: boolean }) {
+  needsRoundGiftTaxableValue,
+}: BlockProps & { onBaseTouched: () => void; needsRoundPriorTaxCredit: boolean; needsRoundGiftTaxableValue: boolean }) {
   return (
     <>
       {/* ⑤·⑦ — 증여재산가액 흐름에 연속 배치(카드 래퍼 없음) */}
@@ -79,6 +80,16 @@ export function GiftRowTaxBaseBlock({
           value={gift.roundPriorTaxCredit != null ? String(gift.roundPriorTaxCredit) : ""}
           onChange={(v) => set({ roundPriorTaxCredit: amountOrUndefined(v) })}
           hint="그 회차 신고서·결정 내역에서 앞 회차 증여세로 공제받은 납부세액공제액입니다. 앞 회차를 합산하지 않은 회차는 0을 입력하세요. 이번 합산기간이 지난 앞 회차가 더 이른 증여까지 합산한 경우에만 씁니다."
+        />
+      )}
+      {/* 탈락 회차 역산 공제가 그 회차 한도보다 작을 때만 — 빠진 더 이른 증여 확인용(⑧·⑫). 엔진 세액은 읽지 않는다 */}
+      {needsRoundGiftTaxableValue && (
+        <CurrencyInput
+          label="그 회차 증여세 과세가액"
+          data-testid="gift-prior-round-taxable-value"
+          value={gift.roundGiftTaxableValue != null ? String(gift.roundGiftTaxableValue) : ""}
+          onChange={(v) => set({ roundGiftTaxableValue: amountOrUndefined(v) })}
+          hint="그 회차 신고서·결정 내역의 증여세 과세가액(앞 회차 가산액 포함)입니다. 증여자가 대납한 증여세를 과세가액에 더했다면 그 금액은 빼고 입력하세요."
         />
       )}
       {gift.baseTaxPrefilled && (

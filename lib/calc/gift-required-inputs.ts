@@ -9,6 +9,7 @@
 import { isAggregationDonor } from "@/lib/tax-engine/gift-prior-aggregation";
 import { needsSameDonorAnswer } from "@/lib/tax-engine/gift-prior-aggregation";
 import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
+import { droppedRoundTaxableValueCheck } from "@/lib/calc/gift-dropped-round-taxable-value";
 import type { DropoutNeedsDirectInput } from "@/lib/tax-engine/gift-prior-aggregation";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -413,6 +414,8 @@ function giftRoundMarriageBirthCumulativeIssue(form: GiftSubFormState, relation:
  *   - round_credit: 겹쳐 쌓이지 않는 합산(재산세과-602 계산)인데 합산 회차의 「그 회차 납부세액공제」가 비었거나 같은 날 행끼리
  *     다르거나 ⑦보다 크다 — 입력을 요구한다.
  *   - earlier_rows: 탈락 회차 ⑤에 든 더 이른 증여가 입력되지 않아 뺄셈과 602 중 어느 쪽인지 가릴 수 없다 — 그 행 입력을 요구한다.
+ * 그 밖에 탈락 회차 역산 공제가 그 회차 §53 한도보다 작으면 「그 회차 증여세 과세가액」으로 빠진 증여를 찾는다
+ * (`droppedRoundTaxableValueIssue` — 맨 끝).
  */
 export function giftDropoutPriorDeductionIssue(
   giftDate: string,
@@ -443,7 +446,37 @@ export function giftDropoutPriorDeductionIssue(
       "(상속세 및 증여세법 §58② 가산한 증여재산의 과세표준)"
     );
   }
-  return dropoutCreditPremiseIssue(agg.dropoutNeedsDirectInput, agg.droppedSubPrior?.giftDate, agg.nestedChainRoundDates);
+  return (
+    dropoutCreditPremiseIssue(agg.dropoutNeedsDirectInput, agg.droppedSubPrior?.giftDate, agg.nestedChainRoundDates) ??
+    droppedRoundTaxableValueIssue(giftDate, donor, priorGifts)
+  );
+}
+
+/**
+ * 탈락 회차 역산 공제가 그 회차 §53 한도보다 작을 때 — 입력하지 않은 더 이른 증여가 의심된다(`droppedRoundTaxableValueCheck`).
+ * 「그 회차 증여세 과세가액」이 비면 입력을, 합산 행 가액 합보다 크면 빠진 증여 행 입력을 요구한다.
+ */
+function droppedRoundTaxableValueIssue(
+  giftDate: string,
+  donor: GiftDonorRelation,
+  priorGifts: readonly PriorGift[],
+): string | undefined {
+  const check = droppedRoundTaxableValueCheck(giftDate, donor, priorGifts);
+  if (!check || check.status === "ok") return undefined;
+  const won = (n: number) => n.toLocaleString("ko-KR");
+  if (check.status === "needs_value") {
+    return (
+      `이번 합산기간이 지난 앞 회차(${check.droppedDate})의 과세표준 ⑤로 역산한 증여재산공제 ${won(check.derivedDeduction)}원이 ` +
+      `그 회차 공제 한도 ${won(check.limit)}원보다 작습니다. 그 ⑤에 입력하지 않은 더 이른 증여가 들어 있으면 납부세액공제가 달라집니다. ` +
+      `그 회차 행에 「그 회차 증여세 과세가액」을 신고서·결정 내역에서 옮겨 입력하세요(같은 날 행은 같은 값). (${GIFT.PRIOR_TAX_CREDIT} 납부세액공제)`
+    );
+  }
+  return (
+    `앞 회차(${check.droppedDate})의 증여세 과세가액 ${won(check.taxableValue ?? 0)}원이 그 회차 합산기간 안 사전증여 가액 합계 ` +
+    `${won(check.rowsSum)}원보다 큽니다. 그 과세가액에 포함된 더 이른 증여를 이번 합산기간 밖이어도 사전증여 행으로 모두 입력하세요 ` +
+    "(증여자가 대납한 증여세를 과세가액에 더했다면 그 금액을 뺀 과세가액을 입력하세요). " +
+    `(${GIFT.PRIOR_TAX_CREDIT} 납부세액공제)`
+  );
 }
 
 /** §58① ⑭ drop-out 뺄셈 전제가 깨진 경우의 문구(`giftDropoutPriorDeductionIssue` 끝 — 입력 오류 문구 다음) */
