@@ -142,8 +142,8 @@ async function fillStartup(page: Page, opts: { youth: "yes" | "no" }) {
   await turnOn(page, "취득 부동산 전부를 직접 사용");
 }
 
-/** 공장 지방 이전 공통 입력 — 취득 2026-12-15 · 토지 · 조업 2015-03-01~2026-12-01 · 사업 시작 2027-01-10 · 철거 2027-03-31 · 토지만 취득(착공 2027-02-01) 또는 건축물과 동시 취득 */
-async function fillFactory(page: Page, opts: { opStart?: [string, string, string]; alreadyOn?: boolean; withBuilding?: boolean } = {}) {
+/** 공장 지방 이전 공통 입력 — 취득 2026-12-15 · 토지 · 조업 2015-03-01~2026-12-01 · 사업 시작 2027-01-10 · 철거 2027-03-31 · 토지만 취득(착공 2027-02-01) 또는 건축물과 동시 취득 · 건축물 취득(building)이면 토지 칸 없음 */
+async function fillFactory(page: Page, opts: { opStart?: [string, string, string]; alreadyOn?: boolean; withBuilding?: boolean; building?: boolean } = {}) {
   if (!opts.alreadyOn) await turnOn(page, FR);
   await turnOn(page, "이전 전 공장이 대도시(과밀억제권역, 산업단지 제외)에 있었음");
   await turnOn(page, "2022.1.1. 이후 이전");
@@ -154,7 +154,10 @@ async function fillFactory(page: Page, opts: { opStart?: [string, string, string
   await page.getByTestId("factory-reloc-old-leased-no").check();
   await fillCardDate(page, "factory-reloc-new-business-start", ["2027", "01", "10"]);
   await fillCardDate(page, "factory-reloc-old-closed", ["2027", "03", "31"]);
-  if (opts.withBuilding) {
+  if (opts.building) {
+    await expect(page.getByTestId("factory-reloc-land-with-building")).toHaveCount(0);
+    await expect(page.getByTestId("factory-reloc-construction-start")).toHaveCount(0);
+  } else if (opts.withBuilding) {
     await page.getByTestId("factory-reloc-land-with-building-yes").check();
     await expect(page.getByTestId("factory-reloc-construction-start")).toHaveCount(0);
   } else {
@@ -342,12 +345,19 @@ test("[FR-4] 토지·건축물 동시 취득(규칙 §8②4호) — 토지 10억
   expect(data.totalTaxAfterReduction).toBe(6_900_000);
 });
 
-test("[FR-5] 건축물 취득에도 정당한 사유 칸(규칙 §8②4호 단서) — 켜면 body에 실린다 · 착공·동시 취득 칸은 없다", async ({ page }) => {
-  await toStep5(page, { by: "법인", property: "building", amount: "800000000", date: ["2026", "12", "15"] });
-  await turnOn(page, FR);
-  await expect(page.getByTestId("factory-reloc-land-with-building")).toHaveCount(0);
-  await expect(page.getByTestId("factory-reloc-construction-start")).toHaveCount(0);
+test("[FR-5] 건축물 취득에도 정당한 사유 칸(규칙 §8②4호 단서) — 착공·동시 취득 칸은 없다 · 켜면 body에 실린다 · 매매 8억 2026-06-01 · 사업 시작 2027-01-10(기한 2026-12-01 넘음) → 27,200,000 · 합계 5,520,000", async ({ page }) => {
+  await toStep5(page, { by: "법인", property: "building", amount: "800000000", date: ["2026", "06", "01"] });
+  await fillFactory(page, { building: true });
   await expect(page.getByTestId("factory-reloc-just-cause")).toContainText("사업을 시작하지 못한 정당한 사유");
+  await turnOn(page, "6개월 안에 사업을 시작하지 못한 정당한 사유가 있음");
+  await page.getByTestId("factory-reloc-exceeds-no").check();
+
+  const { data, body } = await calcWithBody(page);
+  expect(body).toMatchObject({ isFactoryRelocReduction: true, factoryRelocJustCause: true });
+  expect(body).not.toHaveProperty("factoryRelocLandWithBuilding");
+  expect(body).not.toHaveProperty("factoryRelocConstructionStartDate");
+  expect(data.reductionAmount).toBe(27_200_000);
+  expect(data.totalTaxAfterReduction).toBe(5_520_000);
 });
 
 test("[공통-1] 두 감면이 함께 켜지면 §180 큰 1건 배너 · 큰 쪽(창업 75%)만 적용하고 진 감면은 사유 표시", async ({ page }) => {
