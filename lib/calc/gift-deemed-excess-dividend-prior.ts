@@ -7,6 +7,9 @@ import { isExcessDividendAnnualPrior } from "@/lib/tax-engine/gift-deemed/excess
 import type { EdPriorGiftRow } from "@/components/calc/deemed-gift/deemed-form-rows";
 import { toExcessDividendPriorGifts } from "@/lib/tax-engine/gift-deemed/excess-dividend-prior";
 import { belowThresholdPriorNeedsUsedDeduction } from "@/lib/calc/gift-required-inputs";
+import { giftDropoutPriorDeductionIssue } from "@/lib/calc/gift-required-inputs";
+import { r6PriorInputDates } from "@/lib/calc/gift-r6-prior-input-dates";
+import type { R6PriorInputDates } from "@/lib/calc/gift-r6-prior-input-dates";
 import type { ExcessDividendPriorGift } from "@/lib/tax-engine/gift-deemed/types";
 import type { DeemedFormState } from "@/components/calc/deemed-gift/shared";
 
@@ -41,7 +44,37 @@ export function toExcessDividendPriorInput(form: DeemedFormState): ExcessDividen
     computedTax: parseAmount(r.computedTax),
     ...(needsSurcharge && { additionalGenerationSkipSurcharge: parseAmount(r.surcharge) }),
     ...(isMarkedAnnualPrior(form.giftDate, r) && { excessDividendCreditedIncomeTax: parseAmount(r.creditedIncomeTax ?? "") }),
+    // §58 R-6 — 3-state(공란 = 미입력 → 키 없음 · "0" = 공제 없음 보존)
+    ...((r.roundPriorTaxCredit ?? "").trim() !== "" && { roundPriorTaxCredit: parseAmount(r.roundPriorTaxCredit ?? "") }),
+    ...((r.roundGiftTaxableValue ?? "").trim() !== "" && { roundGiftTaxableValue: parseAmount(r.roundGiftTaxableValue ?? "") }),
   }));
+}
+
+/** §58 R-6 판정 입력 — ④가 싣는 관계·세대생략·사전증여 행과 같은 값(관계 미선택이면 undefined) */
+function excessDividendR6Context(form: DeemedFormState) {
+  if (!form.edDonorRelationship) return undefined;
+  const context = {
+    donorRelationship: form.edDonorRelationship,
+    isGenerationSkip: form.edIsGenerationSkip,
+    priorGifts: toExcessDividendPriorInput(form),
+  };
+  return { donor: excessDividendDonor(context), priorGifts: toExcessDividendPriorGifts(context) };
+}
+
+/** ⑤ — 「그 회차 납부세액공제」·「그 회차 증여세 과세가액」 칸을 여는 증여일(⑧·⑫·증여세 마법사와 같은 판정) */
+export function excessDividendR6InputDates(form: DeemedFormState): R6PriorInputDates {
+  const ctx = excessDividendR6Context(form);
+  return ctx ? r6PriorInputDates(form.giftDate, ctx.donor, ctx.priorGifts) : { roundCreditDates: [] };
+}
+
+/**
+ * §58 R-6 — 증여세 마법사와 같은 차단(재산세과-602 「그 회차 납부세액공제」·더 이른 증여·「그 회차 증여세 과세가액」).
+ * 이 화면의 구법 비교·현행 정산 증여세는 증여세 마법사를 거치지 않는다. ⑫ excess_dividend refine과 같은 함수.
+ */
+function validateExcessDividendR6(form: DeemedFormState): string | null {
+  const ctx = excessDividendR6Context(form);
+  if (!ctx || !form.giftDate) return null;
+  return giftDropoutPriorDeductionIssue(form.giftDate, ctx.donor, ctx.priorGifts) ?? null;
 }
 
 /** §53 후단 — §47② 1천만원 미달로 합산에서 빠진 회차의 공제도 10년 한도에 들어간다(마법사 ⑧과 같은 술어) */
@@ -80,5 +113,5 @@ export function validateExcessDividendPriorGifts(form: DeemedFormState): string 
     const annualError = validateAnnualPrior(form, r, label);
     if (annualError) return annualError;
   }
-  return validateBelowThresholdDeduction(form);
+  return validateBelowThresholdDeduction(form) ?? validateExcessDividendR6(form);
 }

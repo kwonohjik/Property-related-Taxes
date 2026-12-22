@@ -106,6 +106,10 @@ export interface ExcessDividendPriorGift {
    * (2020년 배당만 — `excess-dividend-annual.ts`). 이때 `giftAmount`는 그 회차의 초과배당금액이다.
    */
   excessDividendCreditedIncomeTax?: number;
+  /** 그 회차 납부세액공제(§58) — 겹쳐 쌓이지 않는 합산 ⑭ = Σ(⑦ − 이 값)(재산세과-602). `PriorGift.roundPriorTaxCredit` */
+  roundPriorTaxCredit?: number;
+  /** 그 회차 증여세 과세가액 — 탈락 회차 빠진 더 이른 증여 확인(⑧·⑫만 읽음). `PriorGift.roundGiftTaxableValue` */
+  roundGiftTaxableValue?: number;
 }
 
 /** 정산 2-pass 계산을 위한 증여세 과세 맥락 */

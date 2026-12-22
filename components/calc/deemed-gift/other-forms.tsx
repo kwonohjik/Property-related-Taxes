@@ -27,6 +27,7 @@ import { KiwoomValuationAutoFetchButton } from "@/components/calc/KiwoomValuatio
 import { ExcessShareholderTable } from "./ExcessShareholderTable";
 import { ExcessDividendPriorGiftRows } from "./ExcessDividendPriorGiftRows";
 import { excessDividendPriorNeedsSurcharge } from "@/lib/calc/gift-deemed-excess-dividend-prior";
+import { excessDividendR6InputDates } from "@/lib/calc/gift-deemed-excess-dividend-prior";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import type { DeemedFormState } from "./shared";
 import { SameClausePriorTable } from "./SameClausePriorTable";
@@ -311,6 +312,7 @@ export function ExcessDividendFields({ form, set }: Props) {
           onChange={(rows) => set({ edPriorGifts: rows })}
           needsSurcharge={excessDividendPriorNeedsSurcharge(form)}
           dividendDate={form.giftDate}
+          r6Dates={excessDividendR6InputDates(form)}
         />
       )}
     </div>

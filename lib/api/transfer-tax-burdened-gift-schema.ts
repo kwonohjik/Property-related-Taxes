@@ -185,6 +185,11 @@ export const burdenedGiftInfoSchema = z.object({
         giftTaxTimeBarred: z.boolean().optional(),
         // 그 회차 납부세액공제(겹쳐 쌓이지 않는 합산 — 재산세과-602). 🔴 등록하지 않으면 침묵 strip(⑫)
         roundPriorTaxCredit: z.number().int().nonnegative().optional(),
+        // 그 회차 증여세 과세가액(탈락 회차 빠진 더 이른 증여 확인 — ⑫ R-6 게이트가 읽는다). 🔴 등록하지 않으면 침묵 strip(⑫)
+        roundGiftTaxableValue: z.number().int().nonnegative().optional(),
+        // 조특법 §71 감면 농지 회차·과세부분 ㉯(증여세 마법사 경로 — 엔진 합산 가액·R-6 농지 판정). 🔴 등록하지 않으면 침묵 strip(⑫)
+        farmlandReductionApplied: z.boolean().optional(),
+        farmlandTaxablePortion: z.number().int().nonnegative().optional(),
       }).superRefine((row, ctx) => {
         const deceasedError = checkDeceasedDonorRule(row);
         if (deceasedError !== null) {
