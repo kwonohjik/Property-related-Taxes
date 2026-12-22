@@ -128,7 +128,7 @@ export function Step5Startup({ form, set }: Props) {
                 testId="startup-outside-congestion"
                 value={form.startupOutsideCongestion}
                 onChange={(v) => set("startupOutsideCongestion", v)}
-                hint="창업중소기업은 창업한 장소가 수도권정비계획법상 과밀억제권역 밖이어야 합니다(창업벤처중소기업은 이 요건이 없습니다) — 취득 부동산의 소재를 묻는 「중과 분기」 단계의 「과밀억제권역 소재」와 별개의 질문입니다"
+                hint="창업중소기업은 창업한 장소가 수도권정비계획법상 과밀억제권역 밖이어야 합니다(창업벤처중소기업은 이 요건이 없습니다) — 취득 부동산의 소재를 묻는 「법인·특수」 단계의 「과밀억제권역 소재」와 별개의 질문입니다"
               />
             )}
             <div data-testid="startup-industry">
