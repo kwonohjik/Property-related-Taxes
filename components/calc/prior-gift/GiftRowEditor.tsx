@@ -102,6 +102,8 @@ export interface GiftRowEditorProps {
   /** 증여세 모드 — 이번 증여자·증여일. «같은 사람인가» 질문의 노출 조건 */
   currentDonor?: GiftDonorRelation;
   currentGiftDate?: string;
+  /** 증여세 모드 — 이 행이 겹쳐 쌓이지 않는 합산(재산세과-602)의 합산 회차: 「그 회차 납부세액공제」 칸을 연다 */
+  needsRoundPriorTaxCredit?: boolean;
   /** 상속세 모드 — 상속개시일. 증여일 칸 아래 개시일 뒤·같은 날 안내 */
   currentDeathDate?: string;
 }
@@ -120,6 +122,7 @@ export function GiftRowEditor({
   nomineeAggregation = false,
   currentDonor,
   currentGiftDate,
+  needsRoundPriorTaxCredit = false,
   currentDeathDate,
 }: GiftRowEditorProps) {
   const set = (patch: Partial<PriorGift>) => onUpdate({ ...gift, ...patch });
@@ -577,7 +580,12 @@ export function GiftRowEditor({
       {/* ⑤·⑦·§71 — 증여세 모드 전용. D2: 조특법 특례 회차는 §47 합산 제외 → 숨김.
        *  prefill(store commit)·userTouchedBaseTax는 이 Editor가 유지. */}
       {showGiftPhaseA && !gift.specialTreatmentType && (
-        <GiftRowTaxBaseBlock gift={gift} set={set} onBaseTouched={() => setUserTouchedBaseTax(true)} />
+        <GiftRowTaxBaseBlock
+          gift={gift}
+          set={set}
+          onBaseTouched={() => setUserTouchedBaseTax(true)}
+          needsRoundPriorTaxCredit={needsRoundPriorTaxCredit}
+        />
       )}
 
       {/* [B] 과세표준 산정 방식 — 상속세 모드(showIsHeir) 전용.

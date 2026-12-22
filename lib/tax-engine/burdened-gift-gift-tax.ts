@@ -94,6 +94,7 @@ export function buildBurdenedGiftGiftTax(params: {
       roundMarriageBirthDeduction: p.roundMarriageBirthDeduction, // 부표 3 ⑨ — §53의2 앞 회차 혼인·출산 공제 재차감
       donorDeceasedDate: p.donorDeceasedDate, // 이번 증여일 전 사망한 증여자의 회차 — §47② 합산 제외·§58 곱셈 안분
       giftTaxTimeBarred: p.giftTaxTimeBarred, // 부과제척기간 만료 회차 — §58① 단서(공제 제외·합산 유지)
+      roundPriorTaxCredit: p.roundPriorTaxCredit, // 그 회차 납부세액공제 — 겹쳐 쌓이지 않는 합산 ⑭(재산세과-602)
     })),
     isGenerationSkip: info.isGenerationSkip ?? false,
     isMinorDonee: info.isMinorDonee ?? false,

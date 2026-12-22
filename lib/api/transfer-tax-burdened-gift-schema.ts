@@ -183,6 +183,8 @@ export const burdenedGiftInfoSchema = z.object({
         donorDeceasedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 형식").optional(),
         // 그 회차 증여세 부과제척기간 만료(상증법 §58① 단서 — 공제 제외·합산 유지). 🔴 등록하지 않으면 침묵 strip(⑫)
         giftTaxTimeBarred: z.boolean().optional(),
+        // 그 회차 납부세액공제(겹쳐 쌓이지 않는 합산 — 재산세과-602). 🔴 등록하지 않으면 침묵 strip(⑫)
+        roundPriorTaxCredit: z.number().int().nonnegative().optional(),
       }).superRefine((row, ctx) => {
         const deceasedError = checkDeceasedDonorRule(row);
         if (deceasedError !== null) {

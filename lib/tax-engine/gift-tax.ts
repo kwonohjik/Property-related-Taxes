@@ -52,6 +52,7 @@ import {
   aggregatePriorGiftsForGift,
   getDonorGroup,
   resolveEffectivePriorAggregation,
+  priorGiftCreditEcho,
   resolveMarginalPriorAggregation,
 } from "./gift-prior-aggregation";
 import { giftPriorTaxCreditLimit } from "./inheritance-gift-credit-value-ratio";
@@ -520,16 +521,8 @@ export function calcGiftTax(
             ? { valueRatio: { priorAddedValue: priorAggregation.totalAmount, aggregatedValue: aggregatedGiftValue } }
             : {}),
           priorPaidCredit: creditResult.giftTaxCredit,
-          // 증여자 사망 안분 echo (서일46014-11750) — 결과카드 사례4(뺄셈)와 분기
-          deceasedExclusion: priorAggregation.priorRoundHadDeceasedExclusion || undefined,
-          deceasedMarginalNumerator: priorAggregation.priorRoundHadDeceasedExclusion
-            ? priorAggregation.deceasedSurvivingPriorAmount
-            : undefined,
-          deceasedMarginalDenominator: priorAggregation.priorRoundHadDeceasedExclusion
-            ? priorAggregation.deceasedAggregationDenominator
-            : undefined,
-          // §58① 단서 — 가장 최근 합산 회차가 부과제척기간 만료(⑭ = 그 앞 만료 안 된 회차 ⑦)
-          timeBarredLatestRoundDate: priorAggregation.timeBarredLatestRoundDate,
+          // 사망 안분·§58① 단서·겹쳐 쌓이지 않는 합산 echo — 메인·2-스트림 공용(gift-prior-effective.ts)
+          ...priorGiftCreditEcho(priorAggregation),
         }
       : null;
 

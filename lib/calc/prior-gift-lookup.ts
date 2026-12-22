@@ -111,6 +111,11 @@ export interface PriorGiftCandidate {
    * 산식·제외 규칙: `lib/calc/prior-gift-round-tax.ts`.
    */
   roundComputedTax: number;
+  /**
+   * 증여 모드 — 그 회차에 실제 적용된 §58 납부세액공제(⑦ − roundComputedTax). 사전증여 행 「그 회차 납부세액공제」(roundPriorTaxCredit —
+   * 겹쳐 쌓이지 않는 합산의 재산세과-602 계산)로 옮긴다. 상속 모드·특례 이력은 비운다.
+   */
+  roundPriorTaxCredit?: number;
   /** 상속 모드 조부모 이력에 합산된 앞 회차가 있다 — 다른 조부모 증여가 섞였는지 관계 값으로 가릴 수 없다(카드 안내) */
   grandparentMixNotice?: boolean;
   /** 상속 모드 부·모 혼합 이력 — roundComputedTax를 과세가액(순액) 비율로 나눈 값이다(카드 안내) */
@@ -419,6 +424,7 @@ export function filterPriorGiftCandidates(
       taxBase: result.taxBase as number,
       computedTax: result.computedTax as number,
       roundComputedTax: roundTax.roundComputedTax,
+      ...(roundTax.roundPriorTaxCredit !== undefined ? { roundPriorTaxCredit: roundTax.roundPriorTaxCredit } : {}),
       ...(roundTax.grandparentMixNotice ? { grandparentMixNotice: true } : {}),
       additionalGenerationSkipSurcharge:
         typeof result.additionalGenerationSkipSurcharge === "number"
@@ -534,6 +540,8 @@ export function candidateToPriorGift(
       : {}),
     donor: c.donor,
     computedTax: c.computedTax, // ⑦
+    // 증여: 그 회차 납부세액공제 — 겹쳐 쌓이지 않는 합산 ⑭ = Σ(⑦ − 이 값)(재산세과-602)에서만 엔진이 읽는다
+    ...(!options.forInheritance && c.roundPriorTaxCredit !== undefined ? { roundPriorTaxCredit: c.roundPriorTaxCredit } : {}),
     additionalGenerationSkipSurcharge: c.additionalGenerationSkipSurcharge, // ⑫
     wasGenerationSkip: c.wasGenerationSkip,
     sourceCalculationId: c.calculationId,
@@ -574,6 +582,7 @@ export function candidateToPriorGifts(
       wasGenerationSkip: _skip,
       marriageBirthDeduction: _mb, // §53의2는 일반 행 몫 — 특례 증여에는 없다
       roundMarriageBirthDeduction: _rmb, // 부표 3 ⑨ 재차감도 일반 행 몫
+      roundPriorTaxCredit: _rptc, // 그 회차 §58 납부세액공제도 일반 스트림 몫
       ...common
     } = general;
     rows.push({

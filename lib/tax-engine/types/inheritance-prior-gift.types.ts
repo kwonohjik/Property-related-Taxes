@@ -37,6 +37,12 @@ export interface PriorGift {
   donor?: GiftDonorRelation;
   /** 그 회차의 산출세액 ⑦ (§58 ⑭/⑧ — 가장 최근 합산 회차의 ⑦이 사용됨) */
   computedTax?: number;
+  /**
+   * 증여세 모드 — 그 회차 신고서·결정 내역의 납부세액공제(§58 — 그 회차에 실제로 공제받은 앞 회차 세액, 앞 회차 합산이 없으면 0).
+   * 이번 합산기간이 지난 앞 회차가 더 이른 증여까지 합산해 겹쳐 쌓이지 않는 합산(R-6 nested)에서만 읽는다:
+   * ⑭ = Σ(합산 회차 ⑦ − 그 회차 납부세액공제) — 재산세과-602(2011.12.20.). 그때 합산 회차마다 비우면 ⑧·⑫가 막는다.
+   */
+  roundPriorTaxCredit?: number;
   /** 그 회차의 추가 할증세액 ⑫ (§57 ⑨ 누적용, 세대생략 회차에만 입력) */
   additionalGenerationSkipSurcharge?: number;
   /** 그 회차에 §57 세대생략 할증 적용 여부 (미입력 시 donor=grandparent에서 자동 도출) */

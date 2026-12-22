@@ -109,6 +109,8 @@ export type RoundTaxOutcome =
   | {
       kind: "ok";
       roundComputedTax: number;
+      /** 증여 모드 — 그 회차에 실제 적용된 §58 납부세액공제(creditDetail.giftTaxCredit, 합산 회차 없으면 0) — 사전증여 행 roundPriorTaxCredit */
+      roundPriorTaxCredit?: number;
       grandparentMixNotice: boolean;
       parentMixApportioned?: boolean;
       /** 상속 모드 일반 행만 — 그 회차 과세표준(위 헤더). 증여 모드·일반 행 없는 이력은 비운다 */
@@ -146,7 +148,9 @@ export function resolveRoundComputedTax(
     return { kind: "excluded", reason: "result_missing", message: ROUND_TAX_ECHO_MISSING_MESSAGE };
   }
   const basic = Math.max(0, computedTax - (typeof credit === "number" ? credit : 0));
-  if (mode === "gift") return { kind: "ok", roundComputedTax: basic, grandparentMixNotice: false };
+  if (mode === "gift") {
+    return { kind: "ok", roundComputedTax: basic, roundPriorTaxCredit: typeof credit === "number" ? credit : 0, grandparentMixNotice: false };
+  }
   if (matched.length === 0) {
     return { kind: "ok", roundComputedTax: basic, grandparentMixNotice: false, roundTaxBase: clampRoundTaxBase(result, aggregationValue, 0) };
   }

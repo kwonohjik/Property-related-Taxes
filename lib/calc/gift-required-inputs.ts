@@ -410,6 +410,9 @@ function giftRoundMarriageBirthCumulativeIssue(form: GiftSubFormState, relation:
  * §58① ⑭ 뺄셈(직전 회차 ⑦ − 탈락 회차 ⑦ — 대법원 97누13146 · 재산세과-421)의 전제가 깨진 경우도 여기서 막는다
  * (엔진 `dropoutNeedsDirectInput` — 입력 오류 문구 다음에 본다):
  *   - farmland_partial: 직전 회차가 일반 증여 회차인데 탈락 회차에 §71 감면 농지(㉯ < 가액)가 있다 — 계산 미지원.
+ *   - round_credit: 겹쳐 쌓이지 않는 합산(재산세과-602 계산)인데 합산 회차의 「그 회차 납부세액공제」가 비었거나 같은 날 행끼리
+ *     다르거나 ⑦보다 크다 — 입력을 요구한다.
+ *   - earlier_rows: 탈락 회차 ⑤에 든 더 이른 증여가 입력되지 않아 뺄셈과 602 중 어느 쪽인지 가릴 수 없다 — 그 행 입력을 요구한다.
  */
 export function giftDropoutPriorDeductionIssue(
   giftDate: string,
@@ -440,15 +443,33 @@ export function giftDropoutPriorDeductionIssue(
       "(상속세 및 증여세법 §58② 가산한 증여재산의 과세표준)"
     );
   }
-  return dropoutCreditPremiseIssue(agg.dropoutNeedsDirectInput, agg.droppedSubPrior?.giftDate);
+  return dropoutCreditPremiseIssue(agg.dropoutNeedsDirectInput, agg.droppedSubPrior?.giftDate, agg.nestedChainRoundDates);
 }
 
 /** §58① ⑭ drop-out 뺄셈 전제가 깨진 경우의 문구(`giftDropoutPriorDeductionIssue` 끝 — 입력 오류 문구 다음) */
 function dropoutCreditPremiseIssue(
   kind: DropoutNeedsDirectInput | undefined,
   droppedDate: string | undefined,
+  roundDates: readonly string[] | undefined,
 ): string | undefined {
-  if (kind !== "farmland_partial" || !droppedDate) return undefined;
+  if (!droppedDate) return undefined;
+  if (kind === "round_credit" && roundDates?.length) {
+    return (
+      `이번 합산기간이 지난 앞 회차(${droppedDate})의 산출세액에 가장 최근 회차가 합산하지 않은 더 이른 증여가 들어 있어, ` +
+      "납부세액공제를 각 합산 회차의 「산출세액 ⑦ − 그 회차 납부세액공제」 합계로 계산합니다(재산세과-602). " +
+      `합산 회차(${roundDates.join(" · ")}) 행마다 「그 회차 납부세액공제」를 그 회차 신고서·결정 내역에서 옮겨 입력하세요 ` +
+      `(앞 회차 합산이 없었으면 0 · 같은 날 행은 같은 값 · 산출세액 ⑦ 이하). (${GIFT.PRIOR_TAX_CREDIT} 납부세액공제)`
+    );
+  }
+  if (kind === "earlier_rows") {
+    return (
+      `이번 합산기간이 지난 앞 회차(${droppedDate})의 과세표준 ⑤가 그 회차 합산기간 안 사전증여 가액 합계보다 큽니다. ` +
+      "그 ⑤에 포함된 더 이른 증여를 이번 합산기간 밖이어도 사전증여 행으로 모두 입력하거나 ⑤를 고치세요. " +
+      "그 증여가 가장 최근 회차에도 합산됐는지에 따라 가장 최근 회차 산출세액에서 뺄 금액이 달라집니다. " +
+      `(${GIFT.PRIOR_TAX_CREDIT} 납부세액공제)`
+    );
+  }
+  if (kind !== "farmland_partial") return undefined;
   return (
     `이번 합산기간이 지난 앞 회차(${droppedDate})에 조특법 §71 감면 농지가 있어, 가장 최근 사전증여 회차의 산출세액에는 ` +
     "그 농지의 과세부분 ㉯만 들어 있습니다. 그 앞 회차 산출세액에서 얼마를 뺄지 정할 수 없어 이 조합은 계산을 지원하지 않습니다. " +

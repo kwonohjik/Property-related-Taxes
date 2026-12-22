@@ -7,8 +7,11 @@
  *       없다 → 탈락 회차가 아니다. 직전 회차가 §71 농지 회차면 앞 농지가액 전액이 합산됐다(법규재산-2314) → 종전대로 뺀다.
  *   (b) 탈락 회차(같은 날 행 포함)에 감면 농지(㉯ < 가액)가 있으면 직전 회차 ⑦에는 ㉯만 들어 있어 그 회차 ⑦(농지 전액)을 뺄
  *       근거가 없다 → ⑧·⑫ 차단. 행 순서와 무관하다.
- *   (c) 확인 필요(사용자 결정 대기): 탈락 회차가 합산한 더 이른 회차가 직전 회차 합산기간 밖이면(겹쳐 쌓이지 않음 — 법규과-2208
- *       5차 사실관계) 뺄셈이 과대다. 97누13146 문언과 재산세과-602(각 회차 ⑦ − 그 회차 ⑭의 합)가 다른 값을 낸다 — 현행 고정만 한다.
+ *   (c) 탈락 회차가 합산한 더 이른 회차가 직전 회차 합산기간 밖이면(겹쳐 쌓이지 않음 — 법규과-2208 5차 사실관계) 뺄셈이 과대다
+ *       → ⑭ = Σ(합산 회차 ⑦ − 그 회차 납부세액공제)(재산세과-602 — 사용자 결정 2026-12-22 「응 구현해」). 「그 회차 납부세액공제」가
+ *       비었거나 같은 날 행끼리 다르거나 ⑦보다 크면 ⑧·⑫ 차단(round_credit). 더 이른 행이 없어도 탈락 회차 ⑤ > 그 회차 합산기간
+ *       입력 가액 합이면 같은 경우로 본다.
+ *       Pre-Do(수정 전 9fe792696): (c) 사실관계 ⑭ 0 · 차단 없음.
  */
 import { describe, it, expect } from "vitest";
 import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
@@ -103,15 +106,126 @@ describe("R-6 ⑭ 뺄셈의 전제", () => {
     expect(aggregatePriorGiftsForGift(priors, GIFT_DATE, "father").dropoutNeedsDirectInput).toBe("farmland_partial");
   });
 
-  it("(c) 현행 고정 — 겹쳐 쌓이지 않는 합산(2013 ⑦ 2,400만에 2016 합산기간 밖 2005분)은 종전 뺄셈: ⑭ = max(0, 2천만 − 2,400만) = 0", () => {
+  // 2005 ⑤ 7천만 · 2013 ⑤ 1.7억(2005 합산) · 2016 ⑤ 1.5억(2013 합산 — 2005는 2016의 10년 밖) · 금번 2024(2013 탈락)
+  const nested = (extra2016: Partial<PriorGift> = {}): PriorGift[] => [
+    row("2005-03-01", 70_000_000, 7_000_000),
+    row("2013-03-01", 170_000_000, 24_000_000),
+    row("2016-03-01", 150_000_000, 20_000_000, extra2016),
+  ];
+
+  it("(c) 겹쳐 쌓이지 않는 합산 + 「그 회차 납부세액공제」 공란 → round_credit · ⑧·⑫ 문구(합산 회차 증여일) · ⑭는 종전 뺄셈 값 그대로", () => {
+    const agg = aggregatePriorGiftsForGift(nested(), GIFT_DATE, "father");
+    expect(agg.nestedChainRoundDates).toEqual(["2016-03-01"]);
+    expect(agg.dropoutNeedsDirectInput).toBe("round_credit");
+    expect(agg.nestedChainRoundNetTaxes).toBeUndefined();
+    expect(agg.marginalPriorComputedTax).toBe(0);
+    const issue = giftDropoutPriorDeductionIssue(GIFT_DATE, "father", nested());
+    expect(issue).toContain("앞 회차(2013-03-01)");
+    expect(issue).toContain("합산 회차(2016-03-01)");
+    expect(issue).toContain("그 회차 납부세액공제");
+  });
+
+  it("(c′) 2016 납부세액공제 13,333,333(2016 당시 §58② 한도 = 2천만 × 1억/1.5억) → ⑭ = 2천만 − 13,333,333 = 6,666,667 · 차단 없음", () => {
+    const priors = nested({ roundPriorTaxCredit: 13_333_333 });
+    const agg = aggregatePriorGiftsForGift(priors, GIFT_DATE, "father");
+    expect(agg.dropoutNeedsDirectInput).toBeUndefined();
+    expect(agg.nestedChainRoundNetTaxes).toEqual([{ giftDate: "2016-03-01", computedTax: 20_000_000, priorTaxCredit: 13_333_333 }]);
+    expect(agg.marginalPriorComputedTax).toBe(6_666_667);
+    expect(giftDropoutPriorDeductionIssue(GIFT_DATE, "father", priors)).toBeUndefined();
+    const r = calcGiftTax(input(priors));
+    expect(r.priorGiftCreditDetail?.priorComputedTax).toBe(6_666_667);
+    expect(r.priorGiftCreditDetail?.roundNetTaxes).toEqual(agg.nestedChainRoundNetTaxes);
+  });
+
+  it("(c″) 더 이른 2005 행이 없고 2013 ⑤ 1.7억 > 그 회차 합산 행 가액 1억 → earlier_rows(그 행 입력 요구 — 직전 회차 합산기간 안·밖을 가릴 수 없다)", () => {
+    const priors = nested().filter((g) => g.giftDate !== "2005-03-01");
+    const agg = aggregatePriorGiftsForGift(priors, GIFT_DATE, "father");
+    expect(agg.dropoutNeedsDirectInput).toBe("earlier_rows");
+    expect(agg.nestedChainRoundDates).toBeUndefined();
+    expect(giftDropoutPriorDeductionIssue(GIFT_DATE, "father", priors)).toContain("그 ⑤에 포함된 더 이른 증여");
+    // 경계: 2013 ⑤가 입력 가액(1억)과 같으면 빠진 행이 없다 — 종전 뺄셈
+    const boundary = priors.map((g) => (g.giftDate === "2013-03-01" ? { ...g, giftTaxBase: EOK } : g));
+    const b = aggregatePriorGiftsForGift(boundary, GIFT_DATE, "father");
+    expect(b.dropoutNeedsDirectInput).toBeUndefined();
+    expect(b.marginalPriorComputedTax).toBe(0);
+  });
+
+  it("(c″′) 빠진 행이 직전 회차 합산기간 안이었던 경우(리뷰 반영) — 입력하면 겹친 합산이 아니라 종전 뺄셈 · 입력 전에는 earlier_rows", () => {
+    // 2008 4천만(2016 합산기간 안) · 2013 1억 ⑤ 1.1억 ⑦ 1,200만 · 2016 1천만 ⑤ 1억 ⑦ 1천만 — 2016 ⑦에도 2008분이 있다
+    const rows = [
+      row("2013-03-01", 110_000_000, 12_000_000),
+      row("2016-03-01", 100_000_000, 10_000_000, { giftAmount: 10_000_000, roundPriorTaxCredit: 9_000_000 }),
+    ];
+    expect(aggregatePriorGiftsForGift(rows, GIFT_DATE, "father").dropoutNeedsDirectInput).toBe("earlier_rows");
+    const withE = [row("2008-03-01", 0, 0, { giftAmount: 40_000_000 }), ...rows];
+    const agg = aggregatePriorGiftsForGift(withE, GIFT_DATE, "father");
+    expect(agg.nestedChainRoundDates).toBeUndefined();
+    expect(agg.dropoutNeedsDirectInput).toBeUndefined();
+    expect(agg.marginalPriorComputedTax).toBe(0);
+  });
+
+  it("(c⁵) 탈락 회차 전에 사망한 부의 더 이른 행 · 일반 회차가 합산하지 않은 ㉯ 0 농지 행은 겹친 합산 근거가 아니다(리뷰 반영) → 종전 뺄셈 1,300만", () => {
+    const mom = (d: string, tb: number, tax: number): PriorGift => row(d, tb, tax, { donor: "mother" });
+    const deceasedDad = [row("2005-03-01", 70_000_000, 7_000_000, { donorDeceasedDate: "2010-01-01" }), mom("2013-03-01", 70_000_000, 7_000_000), mom("2016-03-01", 150_000_000, 20_000_000)];
+    const a = aggregatePriorGiftsForGift(deceasedDad, GIFT_DATE, "mother");
+    expect(a.nestedChainRoundDates).toBeUndefined();
+    expect(a.dropoutNeedsDirectInput).toBeUndefined();
+    expect(a.marginalPriorComputedTax).toBe(13_000_000);
+
+    const farm = [
+      row("2005-03-01", 0, 0, { farmlandReductionApplied: true, farmlandTaxablePortion: 0, farmlandReductionAmount: 5_000_000 }),
+      row("2013-03-01", 70_000_000, 7_000_000),
+      row("2016-03-01", 150_000_000, 20_000_000),
+    ];
+    const f = aggregatePriorGiftsForGift(farm, GIFT_DATE, "father");
+    expect(f.nestedChainRoundDates).toBeUndefined();
+    expect(f.dropoutNeedsDirectInput).toBeUndefined();
+    expect(f.marginalPriorComputedTax).toBe(13_000_000);
+  });
+
+  it("(c⁶) 부과제척기간 만료 중간 회차는 602 합계·입력 요구에서 뺀다(§58① 단서 — 리뷰 반영) · 합산 회차가 전부 만료면 차단 없이 ⑭ 0", () => {
     const priors = [
       row("2005-03-01", 70_000_000, 7_000_000),
-      row("2013-03-01", 170_000_000, 24_000_000), // 2005 합산
-      row("2016-03-01", 150_000_000, 20_000_000), // 2013 합산(2005는 2016의 10년 밖)
+      row("2013-03-01", 170_000_000, 24_000_000),
+      row("2015-03-01", 150_000_000, 20_000_000, { giftTaxTimeBarred: true }),
+      row("2018-03-01", 250_000_000, 30_000_000, { roundPriorTaxCredit: 15_000_000 }),
     ];
     const agg = aggregatePriorGiftsForGift(priors, GIFT_DATE, "father");
-    expect(agg.marginalPriorComputedTax).toBe(0);
+    expect(agg.nestedChainRoundDates).toEqual(["2018-03-01"]);
+    expect(agg.nestedChainRoundNetTaxes).toEqual([{ giftDate: "2018-03-01", computedTax: 30_000_000, priorTaxCredit: 15_000_000 }]);
+    expect(agg.marginalPriorComputedTax).toBe(15_000_000);
+
+    const allBarred = nested({ giftTaxTimeBarred: true });
+    const b = aggregatePriorGiftsForGift(allBarred, GIFT_DATE, "father");
+    expect(b.dropoutNeedsDirectInput).toBeUndefined();
+    expect(giftDropoutPriorDeductionIssue(GIFT_DATE, "father", allBarred)).toBeUndefined();
+    expect(calcGiftTax(input(allBarred)).priorGiftCreditDetail).toBeNull();
+  });
+
+  it.each([
+    ["⑦보다 큼", [row("2016-03-01", 150_000_000, 20_000_000, { roundPriorTaxCredit: 20_000_001 })]],
+    [
+      "같은 날 행끼리 다름",
+      [
+        row("2016-03-01", 150_000_000, 20_000_000, { roundPriorTaxCredit: 13_333_333 }),
+        row("2016-03-01", 150_000_000, 20_000_000, { roundPriorTaxCredit: 13_000_000 }),
+      ],
+    ],
+    [
+      "같은 날 한 행만 입력",
+      [row("2016-03-01", 150_000_000, 20_000_000, { roundPriorTaxCredit: 13_333_333 }), row("2016-03-01", 150_000_000, 20_000_000)],
+    ],
+  ])("(c‴) 납부세액공제 %s → round_credit", (_label, rows2016) => {
+    const priors = [row("2005-03-01", 70_000_000, 7_000_000), row("2013-03-01", 170_000_000, 24_000_000), ...rows2016];
+    expect(aggregatePriorGiftsForGift(priors, GIFT_DATE, "father").dropoutNeedsDirectInput).toBe("round_credit");
+  });
+
+  it("(c⁗) 사망 합산제외 분기가 우선 — 겹친 합산 판정·칸 노출 없음", () => {
+    // 2016 회차와 함께 합산된 2015 모(2020 사망) 행 → 서일46014-11750 곱셈 안분
+    const priors = [...nested(), row("2015-03-01", 50_000_000, 5_000_000, { donor: "mother", donorDeceasedDate: "2020-01-01" })];
+    const agg = aggregatePriorGiftsForGift(priors, GIFT_DATE, "father");
+    expect(agg.priorRoundHadDeceasedExclusion).toBe(true);
+    expect(agg.nestedChainRoundDates).toBeUndefined();
     expect(agg.dropoutNeedsDirectInput).toBeUndefined();
-    expect(giftDropoutPriorDeductionIssue(GIFT_DATE, "father", priors)).toBeUndefined();
   });
 });

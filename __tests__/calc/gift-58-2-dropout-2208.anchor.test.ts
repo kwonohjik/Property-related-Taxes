@@ -18,6 +18,7 @@
  *
  * Pre-Do(수정 전 b683a6686 실측): 776 58,200,000 · 2208 3차 1,604,999 · 775 87,300,000 · 421 45,360,000 · 366 29,209,246 ·
  * 774 2,263,334 · DS 705,455 · P 29,100,000 · 교재4 92,264,119 · 가산 과세표준 449 721,894,430 · 773 1,016,129,032 · 2208 5차 111,480,138.
+ * 2208 5차 ⑭는 겹쳐 쌓이지 않는 합산 — 재산세과-602 계산(2026-12-22, 아래 [D2208-1]).
  */
 import { describe, expect, it } from "vitest";
 
@@ -83,10 +84,12 @@ const C776: Case = {
     { d: "2018-05-15", g: 600 * M, tb: 597_600_000, tax: 119_280_000 },
   ],
 };
+/** 1차 2003-12-26 — 5차 합산기간 밖이지만 2차(2011) ⑤·⑦에 들어 있다(겹쳐 쌓이지 않는 합산 판정에 쓴다) */
+const ROW_2003: Row = { d: "2003-12-26", g: 112_094 * K, tb: 82_094 * K, tax: 8_209_400 };
 const C2208_5: Case = {
   donor: "father", cur: { d: "2025-12-11", v: 1_210_000 * K },
   rows: [
-    // 1차 2003-12-26은 4차(직전 회차) 합산기간 밖 — 탈락 행 판정에 들지 않는다(입력 안 함)
+    // 1차 2003-12-26(ROW_2003)은 4차(직전 회차) 합산기간 밖 — 탈락 행이 아니다. 2차 ⑤·⑦에 들어 있어 겹친 합산 판정에만 쓴다
     { d: "2011-06-30", g: 15_230 * K, tb: 97_324 * K, tax: 9_732_400 },
     { d: "2016-12-23", g: 57_340 * K, tb: 22_570 * K, tax: 2_257_000 },
     { d: "2018-11-02", g: 58_509 * K, tb: 81_079 * K, tax: 8_107_900 },
@@ -182,12 +185,47 @@ describe("[D2208-1] 해석례와 일치 — 2208·449·776·773", () => {
     expect(r.finalTax).toBe(698_400);
   });
 
-  it("2208 5차: 가산 과세표준 81,079,000(= 115,849천 − 34,770천) · 결정세액 339,829,412 불변(⑭ 0 — 2단 탈락 별건)", () => {
-    const form = formOf(C2208_5);
+  it("2208 5차: 2003 행이 없으면 2011 ⑤ 97,324천 > 그 회차 행 가액 15,230천 → ⑧·⑫가 더 이른 증여 입력 요구", () => {
+    expectBlocked(formOf(C2208_5), "그 ⑤에 포함된 더 이른 증여");
+  });
+
+  it("2208 5차: 2003 행 입력 + 「그 회차 납부세액공제」 공란 → ⑧·⑫ 차단(겹쳐 쌓이지 않는 합산 — 2011 ⑦에 4차 합산기간 밖 2003분 · 재산세과-602)", () => {
+    expectBlocked(formOf(C2208_5, [ROW_2003, ...C2208_5.rows]), "합산 회차(2016-12-23 · 2018-11-02)");
+  });
+
+  /**
+   * 사용자 결정 2026-12-22 「응 구현해」 — ⑭ = Σ(합산 회차 ⑦ − 그 회차 납부세액공제)(재산세과-602). 회신 표에는 납부세액공제 칸이 없어
+   * 3차·4차 공제는 같은 사실관계를 운영 경로로 계산한 값을 옮긴다(3차 = 위 C2208_3 · 4차 = 2003·2011·2016 행으로 2018 계산).
+   * Pre-Do(수정 전 9fe792696): ⑭ 0 · 결정세액 339,829,412.
+   */
+  it("2208 5차: 2003 행 + 3차 1,523,000 · 4차 2,257,000 → ⑭ 734,000 + 5,850,900 = 6,584,900 · 한도 22,263,750 · 결정세액 333,442,059 · 가산 과세표준 81,079,000 불변", () => {
+    const credit3 = run(formOf(C2208_3)).creditDetail.giftTaxCredit;
+    const c4: Case = {
+      donor: "father", cur: { d: "2018-11-02", v: 58_509 * K },
+      rows: [
+        { d: "2003-12-26", g: 112_094 * K, tb: 82_094 * K, tax: 8_209_400 },
+        { d: "2011-06-30", g: 15_230 * K, tb: 97_324 * K, tax: 9_732_400 },
+        { d: "2016-12-23", g: 57_340 * K, tb: 22_570 * K, tax: 2_257_000 },
+      ],
+    };
+    const r4 = run(formOf(c4));
+    expect(r4.taxBase).toBe(81_079_000); // 회신 표 4차 과세표준
+    expect([credit3, r4.creditDetail.giftTaxCredit]).toEqual([1_523_000, 2_257_000]);
+    const credits: Record<string, number> = { "2016-12-23": credit3, "2018-11-02": r4.creditDetail.giftTaxCredit };
+    const form = formOf(C2208_5, [ROW_2003, ...C2208_5.rows]);
+    form.priorGifts = form.priorGifts.map((p) => (credits[p.giftDate] !== undefined ? { ...p, roundPriorTaxCredit: credits[p.giftDate] } : p));
     const r = run(form);
     expect(r.taxBase).toBe(1_275_849_000);
+    expect(r.priorGiftCreditDetail?.roundNetTaxes).toEqual([
+      { giftDate: "2016-12-23", computedTax: 2_257_000, priorTaxCredit: 1_523_000 },
+      { giftDate: "2018-11-02", computedTax: 8_107_900, priorTaxCredit: 2_257_000 },
+    ]);
+    expect(r.priorGiftCreditDetail?.priorComputedTax).toBe(6_584_900);
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(81_079_000);
+    expect(r.priorGiftCreditDetail?.creditLimit).toBe(22_263_750);
+    expect(r.creditDetail.giftTaxCredit).toBe(6_584_900);
+    expect(r.finalTax).toBe(333_442_059);
     expect(effectiveAddedBase(form, r)).toBe(81_079_000);
-    expect(r.finalTax).toBe(339_829_412);
   });
 
   it("2208 3차(2016): 탈락 1차가 공제 3천만원을 다 받아 2차 가액 그대로 15,230,000 · 결정세액 660,600 (수정 전 4,736,683 · 1,604,999)", () => {

@@ -18,6 +18,7 @@ import { GiftRowEditor } from "@/components/calc/prior-gift/GiftRowEditor";
 import { refreshAggregatedPriorGiftTaxes } from "@/lib/calc/prior-gift-auto-tax";
 import { PriorGiftTableView } from "@/components/calc/prior-gift/PriorGiftTableView";
 import { AggregationSummary } from "@/components/calc/prior-gift/AggregationSummary";
+import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
 import {
   Dialog,
   DialogContent,
@@ -145,6 +146,15 @@ export function PriorGiftInput({
     [gifts],
   );
 
+  // 겹쳐 쌓이지 않는 합산(재산세과-602) — 「그 회차 납부세액공제」 칸을 여는 합산 회차 증여일. ⑧·⑫와 같은 엔진 술어(단일 소스)
+  const nestedChainRoundDates = useMemo(
+    () =>
+      mode === "gift" && currentGiftDate?.length === 10 && currentDonor
+        ? (aggregatePriorGiftsForGift(gifts, currentGiftDate, currentDonor).nestedChainRoundDates ?? [])
+        : [],
+    [mode, gifts, currentGiftDate, currentDonor],
+  );
+
   const windowYears = mode === "inheritance" ? "10년 / 비상속인 5년" : "10년";
 
   return (
@@ -267,6 +277,7 @@ export function PriorGiftInput({
                 nomineeAggregation={mode === "gift" && nomineeAggregation}
                 currentDonor={mode === "gift" ? currentDonor : undefined}
                 currentGiftDate={currentGiftDate}
+                needsRoundPriorTaxCredit={nestedChainRoundDates.includes(selectedGift.giftDate)}
                 currentDeathDate={mode === "inheritance" ? currentDeathDate : undefined}
                 onUpdate={(updated) => handleUpdate(selectedIndex, updated)}
                 onRemove={() => handleRemove(selectedIndex)}

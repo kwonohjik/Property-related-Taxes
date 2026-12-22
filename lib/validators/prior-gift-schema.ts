@@ -47,6 +47,8 @@ export const priorGiftSchema = z
     /** §47② 이번 증여자와 같은 사람인가 — 동기화 지점 ⑫(strip 방지). 필수 여부는 증여 route의 required refine */
     sameDonorAsCurrent: z.boolean().optional(),
     computedTax: z.number().nonnegative().optional(),
+    // 그 회차 납부세액공제 — 겹쳐 쌓이지 않는 합산 ⑭ = Σ(⑦ − 이 값)(재산세과-602). 동기화 지점 ⑫(빠지면 침묵 strip). 필수 여부는 증여 route의 required refine
+    roundPriorTaxCredit: z.number().nonnegative().optional(),
     additionalGenerationSkipSurcharge: z.number().nonnegative().optional(),
     wasGenerationSkip: z.boolean().optional(),
     // 종합사례 PDF 확장 — 상속인별 배부·영리법인 면제

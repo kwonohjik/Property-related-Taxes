@@ -44,7 +44,8 @@ export function GiftRowTaxBaseBlock({
   gift,
   set,
   onBaseTouched,
-}: BlockProps & { onBaseTouched: () => void }) {
+  needsRoundPriorTaxCredit,
+}: BlockProps & { onBaseTouched: () => void; needsRoundPriorTaxCredit: boolean }) {
   return (
     <>
       {/* ⑤·⑦ — 증여재산가액 흐름에 연속 배치(카드 래퍼 없음) */}
@@ -70,6 +71,16 @@ export function GiftRowTaxBaseBlock({
         }}
         hint="위 과세표준에 대한 산출세액입니다(세대생략 할증·세액공제 반영 전). 납부한 세액이 아닙니다."
       />
+      {/* 겹쳐 쌓이지 않는 합산 회차에서만 — 엔진 Σ(⑦ − 이 값)(재산세과-602). 그 밖에는 엔진이 읽지 않는다(이력 행은 값만 실려 있음) */}
+      {needsRoundPriorTaxCredit && (
+        <CurrencyInput
+          label="그 회차 납부세액공제"
+          data-testid="gift-prior-round-tax-credit"
+          value={gift.roundPriorTaxCredit != null ? String(gift.roundPriorTaxCredit) : ""}
+          onChange={(v) => set({ roundPriorTaxCredit: amountOrUndefined(v) })}
+          hint="그 회차 신고서·결정 내역에서 앞 회차 증여세로 공제받은 납부세액공제액입니다. 앞 회차를 합산하지 않은 회차는 0을 입력하세요. 이번 합산기간이 지난 앞 회차가 더 이른 증여까지 합산한 경우에만 씁니다."
+        />
+      )}
       {gift.baseTaxPrefilled && (
         <p className="text-caption text-emerald-700 dark:text-emerald-400">
           🧮 자동 채움 — 이 회차 단독·증여일의 공제 한도 기준 추정입니다. 앞 회차와 합산 신고했다면 신고서의 ⑤·⑦로 고치세요.
