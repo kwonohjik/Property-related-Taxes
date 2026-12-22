@@ -10,6 +10,7 @@
 
 import { INITIAL_FORM, createOwnedHouseInfo, type FormState, type OwnedHouseInfo } from "./shared";
 import { normalizeLocalReductions } from "./normalize-local-reductions";
+import { normalizeBusinessReductions } from "./normalize-business-reductions";
 import type { AcquiredHouseExclusionCode } from "@/lib/tax-engine/acquisition-surcharge/acquired-house-exclusion";
 
 // ============================================================
@@ -401,6 +402,8 @@ export function normalizeAcquisitionForm(
 
     // 인구감소지역 §75의5·미분양 §33의3·농어촌 주택개량 §16·빈집 §75의6 감면 — 저장 문자열 그대로 보존
     ...normalizeLocalReductions(legacy),
+    // 지식산업센터 §58의2·창업중소기업 §58의3·공장 지방 이전 §80 감면 — 저장 문자열 그대로 보존
+    ...normalizeBusinessReductions(legacy),
 
     // 행 단위 기본값 보강 — 이후 추가된 칸(contractDate·otherTiedHeirResides 등)이 없는 저장본도
     // 폼 계약(모든 칸 존재)을 지키게 한다.

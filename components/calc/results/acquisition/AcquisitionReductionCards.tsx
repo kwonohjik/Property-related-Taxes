@@ -11,6 +11,9 @@ import { PopDeclineDetailCard } from "./LocalReductionDetailCards";
 import { RuralHousingDetailCard } from "./LocalReductionDetailCards";
 import { UnsoldAptDetailCard } from "./LocalReductionDetailCards";
 import { VacantHouseDetailCard } from "./LocalReductionDetailCards";
+import { KnowledgeCenterDetailCard } from "./BusinessReductionDetailCards";
+import { StartupDetailCard } from "./BusinessReductionDetailCards";
+import { FactoryRelocDetailCard } from "./BusinessReductionDetailCards";
 import { TaxRow } from "./AcquisitionTaxRow";
 
 /**
@@ -65,7 +68,7 @@ export function ReductionAmountRows({ result }: { result: AcquisitionTaxResult }
 }
 
 /**
- * 감면 상세 카드 묶음 — 자경농지·민간임대사업자·토지수용 대체취득·주거환경개선·재개발·농업용 시설·귀농인·서민주택·천재지변 피해·국가유공자 대부금·인구감소지역 주택·지방 미분양 아파트·농어촌 주택개량·빈집 정비
+ * 감면 상세 카드 묶음 — 자경농지·민간임대사업자·토지수용 대체취득·주거환경개선·재개발·농업용 시설·귀농인·서민주택·천재지변 피해·국가유공자 대부금·인구감소지역 주택·지방 미분양 아파트·농어촌 주택개량·빈집 정비·지식산업센터·창업중소기업·공장 지방 이전
  * 순차 적용(§180 종전 단서)의 「다른 감면 1건」(`stackedReduction`)은 1차 감면 카드(`reductionType`)에만 보인다.
  */
 export function ReductionDetailCards({ result }: { result: AcquisitionTaxResult }) {
@@ -89,6 +92,9 @@ export function ReductionDetailCards({ result }: { result: AcquisitionTaxResult 
       {result.unsoldAptDetail && <UnsoldAptDetailCard detail={result.unsoldAptDetail} />}
       {result.ruralHousingDetail && <RuralHousingDetailCard detail={result.ruralHousingDetail} />}
       {result.vacantHouseDetail && <VacantHouseDetailCard detail={result.vacantHouseDetail} />}
+      {result.knowledgeCenterDetail && <KnowledgeCenterDetailCard detail={result.knowledgeCenterDetail} />}
+      {result.startupDetail && <StartupDetailCard detail={result.startupDetail} />}
+      {result.factoryRelocDetail && <FactoryRelocDetailCard detail={result.factoryRelocDetail} />}
     </>
   );
 }

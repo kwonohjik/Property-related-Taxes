@@ -487,3 +487,14 @@ export interface BusinessReductionInput {
   - `coverage-collect.ts` MODULES에 `acquisition-business`를 추가했다(안 넣으면 커버리지 게이트에서 조용히 빠진다).
   - ⑫ 하단 컴파일 가드는 기존 전체 키 가드가 이미 새 필드를 잡았고, `BusinessReductionInput` 전용 가드를 한 줄 더 얹었다.
 - 미확인(구현 중 검증하지 못한 것): §73·§92·종전 §74 1차 감면 뒤 §80을 순차 적용하는 경로(후보로는 들어가지만 anchor 없음) · §58의2 소재지 판정의 접경 인구감소지역 코드 중 일부 · 브라우저/E2E.
+
+## 13. PR-B 구현 기록 (2026-12-22)
+
+- 14지점: ①②③ `form-state-business-reductions.ts`·`normalize-business-reductions.ts` · ④ `acquisition-tax-api-business-reduction.ts` · ⑤ `Step5KnowledgeCenter/Startup/FactoryRelocation.tsx` · ⑥ 변경 없음(사이드바에 감면 합계 없음) · ⑦ `BusinessReductionDetailCards.tsx` + PDF `acquisition-business-reduction-section.tsx` · ⑧ `acquisition-tax-validate-business-reduction.ts` · 공용 술어 `acquisition-business-reduction-fields.ts`. ⑨~⑭는 PR-A.
+- 계획과 달라진 점:
+  - §80 초과액은 화면 전용 `factoryRelocExceeds`(예/아니오)를 먼저 묻는다. ⑧은 미응답을 막고, 「예」일 때만 가액 기준·세 합계를 요구하며 ④도 그때만 싣는다. 「아니오」면 네 칸을 보내지 않는다(엔진의 「모두 비면 초과액 0 + 확인 필요」 경로).
+  - §80 최소납부 합산 칸(`minTaxSameOwnerPriorTax`)은 엔진이 산출세액 200만원 이하일 때만 요구하지만 화면은 산출세액을 모르므로 §74 카드와 같이 ⑧이 항상 요구한다(없으면 0). ④는 다른 카드가 이미 실었으면 건드리지 않는다.
+  - 시운전 일수는 `IntegerInput`(allowEmpty)이며 폼 상태는 문자열이다.
+  - §58의3은 취득일이 아니라 창업일에 일몰이 걸려 화면은 `outOfRange`를 두지 않고 기간 미리보기만 낸다(판정은 엔진 사유).
+  - 지식산업센터 소재지 판정 시료는 시·군·구 목록에 있는 코드(수원시는 `41111`처럼 구 단위)를 써야 한다 — 목록에 없는 5자리(`41110`)는 ④가 싣지 않고 ⑧이 막는다.
+- 검증(2026-12-22): anchor `__tests__/calc/acquisition-business-reduction-inputs.anchor.test.ts` 84건 · PDF anchor `__tests__/print/acquisition-business-reduction-details-pdf.anchor.test.tsx` 6건 · E2E `e2e/acquisition-business-reductions.spec.ts` 11건(KC-1~3·SU-1·2·FR-1~3·공통 1~3) 통과 · `npm run test:acquisition` 256파일 3497 통과(2 skipped). 실제 PDF 파일 내려받기는 미수행(react-pdf 구조 순회로 문구 확인).

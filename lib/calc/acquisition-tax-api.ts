@@ -21,6 +21,7 @@ import { agriReductionBody } from "@/lib/calc/acquisition-tax-api-agri";
 import { seominHouseReductionBody } from "@/lib/calc/acquisition-tax-api-seomin";
 import { veteranCalamityReductionBody } from "@/lib/calc/acquisition-tax-api-veteran-calamity";
 import { localReductionBody } from "@/lib/calc/acquisition-tax-api-local-reduction";
+import { businessReductionBody } from "@/lib/calc/acquisition-tax-api-business-reduction";
 // 법률 제17473호 부칙 제6조 입력 게이트 leaf — ⑤와 같은 술어
 import { effectiveSaleContractDate } from "@/lib/calc/acquisition-sale-contract-transition";
 import { isPre17473ContractDate } from "@/lib/calc/acquisition-sale-contract-transition";
@@ -586,6 +587,8 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
   Object.assign(body, veteranCalamityReductionBody(form, body));
   // ─── 인구감소지역(§75의5)·미분양(§33의3)·농어촌 주택개량(§16)·빈집(§75의6) — 취득 시기가 채워진 뒤 · 카드가 보이는 경우만(⑤·⑧과 같은 술어) ───
   Object.assign(body, localReductionBody(form, body));
+  // ─── 지식산업센터(§58의2)·창업중소기업(§58의3)·공장 지방 이전(§80) — 취득 시기가 채워진 뒤 · 카드가 보이는 경우만(⑤·⑧과 같은 술어) ───
+  Object.assign(body, businessReductionBody(form, body));
 
   // ─── 간주취득 ───
   const isDeemedMajor = form.acquisitionCause === "deemed_major_shareholder";
