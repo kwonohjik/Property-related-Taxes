@@ -12,6 +12,7 @@ import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { isMixedUsePerPartAcq, mixedUsePhdEffective } from "@/lib/calc/mixed-use-part-acq-split";
 import { isMixedBurdenedGift } from "@/lib/calc/burdened-gift-mixed-use-scope";
+import { isMixedUseCaseA } from "@/lib/calc/mixed-use-case";
 import { genericScopeEntryClearPatch } from "@/lib/calc/transfer-generic-scope-entry";
 import { MixedUseStandardPriceInputs } from "./mixed-use/MixedUseStandardPriceInputs";
 import { PartialUsageChangeInputs } from "./mixed-use/PartialUsageChangeInputs";
@@ -127,9 +128,20 @@ export function MixedUseExpandedPanel({
         <div className="rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 text-xs text-amber-900 space-y-1 dark:text-amber-200 dark:bg-amber-950/40">
           <p className="font-semibold">겸용주택 + 환산취득가 + 토지/건물 분리 + §164⑦ 미공시 4-way 적용</p>
           <ol className="ml-4 list-decimal space-y-0.5 leading-relaxed">
-            <li>양도가액을 면적·기준시가 비율로 주택/상가 안분</li>
-            <li>주택부분: §164⑦ 3-시점 환산으로 취득시 주택가격 역산 → 토지/건물 보유연수 분리·표2 장특공제</li>
-            <li>상가부분: §97 직접 환산 + 토지/건물 보유연수 분리·표1 장특공제</li>
+            <li>
+              양도가액을 양도시 기준시가 비율로 주택/상가 안분(계약서에 토지·건물 가액을 구분 기재했거나 감정가액이 있으면 그
+              가액으로 토지·건물을 먼저 나눔)
+            </li>
+            {/* 표2는 1세대1주택(소득세법 §95② 단서 → 영 §159의4)일 때만 — 세대 정보는 다음 단계라 조건 문구로 적는다(계획서 Q-1 a). */}
+            <li>
+              주택부분: §164⑦ 3-시점 환산으로 취득시 주택가격 역산 → 토지/건물 보유연수 분리 · 장기보유특별공제는
+              1세대1주택(양도일 현재 1주택 + 보유 중 거주 2년 이상)이면 표2, 그 밖은 표1
+            </li>
+            <li>
+              {isMixedUseCaseA(asset)
+                ? "상가부분: 최초공시 때 주택이었으므로 §164⑦ 역산 개별주택가격 중 상가 몫으로 환산(4부분 안분) + 토지/건물 보유연수 분리·표1 장특공제"
+                : "상가부분: §97 직접 환산 + 토지/건물 보유연수 분리·표1 장특공제"}
+            </li>
             <li>주택부수토지 배율초과 면적은 비사업용토지로 이전(+10%p 가산)</li>
           </ol>
         </div>

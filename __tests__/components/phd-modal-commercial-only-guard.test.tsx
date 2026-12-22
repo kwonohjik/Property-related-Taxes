@@ -71,3 +71,18 @@ describe("겸용 PHD 배치 모달 — 주택 행 부재 가드 (M2/M3)", () => 
     expect(screen.getByText(BUILT_YEAR_ERROR)).toBeTruthy();
   });
 });
+
+describe("겸용 PHD 배치 모달 — Case A 상가 취득·최초공시 용도 안내", () => {
+  const NOTE = "취득·최초공시 시점의 상가분은 그때 실제 용도인 주택의 구조·용도로 계산합니다";
+
+  it("N-1: Case A 결합 모달은 계산 전부터 안내를 보인다(교재 가평 사례 — 근린생활시설로 넣으면 산출세액 100,406원 차이)", () => {
+    openCaseAModal();
+    expect(screen.getByText(new RegExp(NOTE))).toBeTruthy();
+  });
+
+  it("N-2: Case A가 아니면(양도시 상가만) 안내 없음", () => {
+    render(<MultiPointBuildingStdPriceModal points={points} onApply={() => {}} enableCommercial />);
+    fireEvent.click(screen.getByText(/건물기준시가 일괄 계산/));
+    expect(screen.queryByText(new RegExp(NOTE))).toBeNull();
+  });
+});

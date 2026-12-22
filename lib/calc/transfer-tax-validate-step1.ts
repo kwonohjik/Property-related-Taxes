@@ -35,6 +35,7 @@ import { temporaryTwoHouseSectionVisible } from "./temporary-two-house-section-s
 import { calcTemporaryTwoHouseSectionVisible } from "./temporary-two-house-section-scope";
 import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { marriageNewAcquisitionUnanswered } from "./spouse-holding-scope";
+import { calcHouseRowPriceRequired } from "./calc-house-row-price-required";
 import { spouseHoldingUnansweredIndexes } from "./spouse-holding-scope";
 import { spouseHoldingUnansweredMessage } from "./spouse-holding-scope";
 import { fieldError } from "./transfer-tax-validate-field";
@@ -205,7 +206,8 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
     const rowKey = `houses.${i}` as const;
     const firstError = (() => {
       if (!h.acquisitionDate) return fieldError(rowKey, `${label}: 취득일을 입력하세요.`);
-      if (!h.officialPrice || parseAmount(h.officialPrice) <= 0)
+      // 공시가격이 결론에 쓰이는 행만 막는다(가액기준 지역·장기임대·§99의4⑤ — `calcHouseRowPriceRequired`). 수도권 일반 행은 비워도 된다.
+      if (calcHouseRowPriceRequired(h, form) && (!h.officialPrice || parseAmount(h.officialPrice) <= 0))
         return fieldError(rowKey, `${label}: 기준시가(공시가격)를 입력하세요.`);
       // 중과 축(상속 5년·장기임대·3호·⑪·부득이·4호·8호의2·3호/7호 기산·§155⑧) — 다주택 중과 판정 메뉴 ⑧과 같은 leaf.
       const surchargeIssue = ownedRows.has(h) ? houseRowSurchargeAxisIssue(h, label, form.transferDate, uocDuplicateOf.get(i)) : null;

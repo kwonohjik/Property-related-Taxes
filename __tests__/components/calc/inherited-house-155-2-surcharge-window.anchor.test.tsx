@@ -149,7 +149,8 @@ describe("§155②③ 한시배제 창 × 상속주택 입력 경로", () => {
   });
 
   it("H155-9: 🔴 ⑧ — 창 안에서도 주택 행 기준시가 미입력이 차단된다", () => {
-    const form = makeForm(IN_WINDOW, { houses: [houseEntry({ officialPrice: "" })] });
+    // 수도권 일반 행은 공시가격이 결론에 쓰이지 않아 비워도 된다(`calcHouseRowPriceRequired`) — 값이 쓰이는 가액기준 지역 행으로 본다.
+    const form = makeForm(IN_WINDOW, { houses: [houseEntry({ officialPrice: "", region: "non_capital" })] });
     const issues = collectStepIssues(1, form);
     expect(issues.some((i) => i.message.includes("기준시가(공시가격)를 입력하세요"))).toBe(true);
   });

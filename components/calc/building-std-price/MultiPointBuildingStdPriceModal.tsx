@@ -467,7 +467,10 @@ export function MultiPointBuildingStdPriceModal({
               {`같은 건물의 층/구역별 구조·용도·연면적을 입력하면 ${activePoints
                 .map((p) => p.label || POINT_LABEL[p.key])
                 .join("·")} ${pointCount}시점 건물기준시가를 함께 산출합니다.`}
-              {enableCommercial && " 겸용은 주택분 전 시점과 상가분을 함께 냅니다."}{" "}
+              {enableCommercial && " 겸용은 주택분 전 시점과 상가분을 함께 냅니다."}
+              {/* Case A — 취득·최초공시 때는 아직 주택이었다: 상가분을 그때 용도(주택)로 산출한다(재일46014-2396 · handleCalc 주입). */}
+              {commercialAcqFirstMode &&
+                " 취득·최초공시 시점의 상가분은 그때 실제 용도인 주택의 구조·용도로 계산합니다(상가 용도로 계산하지 않습니다)."}{" "}
               계산 후 “모두 적용”을 누르면 각 시점 필드에 채워집니다.
             </DialogDescription>
           </DialogHeader>
