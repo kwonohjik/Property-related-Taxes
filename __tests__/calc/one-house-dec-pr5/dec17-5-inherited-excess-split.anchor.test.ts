@@ -131,6 +131,18 @@ describe("#17-5 ② 폼→④→⑧→⑫⑭→엔진 — 개별주택가격(보
     expect(inheritedNotice(warningsOf(r))).toBe(true);
   });
 
+  it("취득세 등 부대비용(영 §89①3호) 3,500만 — 토지·건물 분 취득가액 합이 평가액 + 부대비용 = 335,000,000 · 초과분 차익이 준다(분리 경로도 엔진 §163⑨ 결과를 안분 — 리뷰 게이트 2026-12-22 실측)", async () => {
+    for (const cause of [INHERIT, GIFT]) {
+      const r = await runCalc(single({ ...cause, inheritanceIncidentalCost: "35000000" }));
+      expect(r.status).toBe(200);
+      const sd = r.result.splitDetail!;
+      expect(sd.land.acquisitionPrice + sd.building!.acquisitionPrice).toBe(335_000_000);
+      expect(sd.nonBusinessLandPart!.gain).toBeLessThan(NBL_GAIN);
+      expect(r.result.totalTax).toBe(16_465_302); // 실측값(부대비용 0이면 18,485,500)
+      expect(r.body.inheritedAcquisition.incidentalCost).toBe(35_000_000);
+    }
+  });
+
   it("④ — 취득시 개별주택가격(5칸 총액)은 폼에 남은 칸이 아니라 상속 평가액을 싣는다(화면에 없는 값이 계산에 쓰이지 않는다)", async () => {
     const r = await runCalc(single({ ...INHERIT, standardPriceAtAcq: "999999999" }));
     expect(r.body.standardPriceAtAcquisition).toBe(300_000_000);

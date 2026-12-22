@@ -67,6 +67,9 @@ function withIncidentalCost(
   incidentalCost: number | undefined,
 ): InheritanceAcquisitionResult {
   if (incidentalCost === undefined || incidentalCost <= 0) return result;
+  // 평가액·§164 가액이 모두 없으면(취득가액 0) 더하지 않는다 — 부대비용만으로 취득가액을 만들면 실가 모드가 강제된다
+  // (`applyResultToInput`). 화면 경로는 ④가 그 조합을 보내지 않는다(평가액 미입력 = payload 없음) — API 직접 호출 방어.
+  if (result.acquisitionPrice <= 0) return result;
   const amount = Math.floor(incidentalCost);
   const v = amount.toLocaleString("ko-KR");
   if (result.preDeemedBreakdown?.selectedMethod === "converted") {

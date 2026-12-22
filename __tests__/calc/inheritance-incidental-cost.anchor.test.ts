@@ -128,6 +128,11 @@ describe("engine — calculateInheritanceAcquisitionPrice", () => {
     expect(r.acquisitionPrice).toBe(523_000_000);
     expect(r.formula).toContain("+ 취득세 등 부대비용 23,000,000");
   });
+  it("IC-7b 평가액 0(취득가액 0) + 부대비용 → 더하지 않는다(부대비용만으로 취득가액을 만들지 않음)", () => {
+    const r = calculateInheritanceAcquisitionPrice({ inheritanceDate: D("2020-05-01"), assetKind: "land", reportedValue: 0, reportedMethod: "supplementary", incidentalCost: 1_000_000 });
+    expect(r.acquisitionPrice).toBe(0);
+    expect(r.incidentalCost).toBeUndefined();
+  });
   it("IC-7 부대비용 없음 → incidentalCost 키 없음 · 값 종전과 같다", () => {
     const base = { inheritanceDate: D("2020-05-01"), assetKind: "land" as const, reportedValue: 500_000_000, reportedMethod: "supplementary" as const };
     expect(calculateInheritanceAcquisitionPrice(base)).toEqual(calculateInheritanceAcquisitionPrice({ ...base, incidentalCost: 0 }));
