@@ -8,6 +8,7 @@
  * |---|---|---|
  * | AB-1 | 목동 아파트 60% 상속(2008) + 40% 매매(2024) · 17억 | 제목 「양도가액 지분 배분」 · 열 「지분율·양도가액」 · 기준시가 열·§166⑥ 배지 없음 · 1,020,000,000 / 680,000,000 |
  * | AB-2 | 짝 — 다른 물건 함께 양도(주택 + 나대지 · 구분 기재) | 종전 표 그대로(「양도가액 안분」·기준시가 열) |
+ * | AB-4 | 짝 — 지분 안에서 토지·건물을 기준시가로 다시 나눈 축 B(행 수 > 지분 수 · 일반건물 지분) | 종전 표 그대로 |
  * | AB-3 | 목동 고지 | 비과세 지분별 판정 = 사전-2022-법규재산-1097 · 「확인 필요」는 매매 지분 공제율 기산 (§3.1 Q-3 a) |
  * | HS-1 | 목동 상세명세서 | 필요경비 소제목 「자산별 자본적지출·양도비 합계」 · 취득가액 소제목 「실지거래가액(상속·증여는 평가액)」 (§3.2) |
  */
@@ -115,6 +116,26 @@ describe("축 B 결과 — 양도가액 지분 배분 표", () => {
     expect(text).toContain("자산별 자본적지출·양도비 합계");
     expect(text).not.toContain("자산별 양도비 합계 (중개수수료");
     expect(text).toContain("자산별 실지거래가액 합계 (상속·증여 자산은 평가액");
+  });
+});
+
+describe("범위 가드 — 지분 안에서 다시 안분하는 축 B(일반건물 토지·건물)는 종전 표", () => {
+  it("AB-4 안분 행이 지분 수보다 많으면 「양도가액 안분」 · 기준시가 열 유지", async () => {
+    const f = mokdongForm();
+    const r = await runCalc(f);
+    const base = r.json.data.apportionment;
+    const row = (id: string, std: number, price: number, ratio: number) => ({ ...base.apportioned[0], assetId: id, standardPriceAtTransfer: std, allocatedSalePrice: price, displayRatio: ratio });
+    const apportionment = {
+      ...base,
+      apportioned: [row("land#0", 600_000_000, 612_000_000, 0.6), row("building#0", 400_000_000, 408_000_000, 0.4), row("land#1", 600_000_000, 408_000_000, 0.6), row("building#1", 400_000_000, 272_000_000, 0.4)],
+      totalStandardAtTransfer: 2_000_000_000,
+    };
+    const c = render(
+      <BundledAllocationCard apportionment={apportionment} aggregated={r.json.data.aggregated} formData={f} ownershipMap={new Map()} onBack={() => {}} onReset={() => {}} />,
+    ).container;
+    const heads = [...c.querySelectorAll("h3")].map((h) => h.textContent ?? "");
+    expect(heads).toContain("양도가액 안분");
+    expect(heads).not.toContain("양도가액 지분 배분");
   });
 });
 
