@@ -13,6 +13,7 @@ import { isListedSigunguCode } from "@/lib/calc/acquisition-local-reduction-fiel
 import { competingReductionNames } from "@/lib/calc/acquisition-veteran-calamity-fields";
 import { lookupSigungu } from "@/lib/korean-law/sigungu-codes";
 import { ACQUISITION_BUSINESS } from "@/lib/tax-engine/legal-codes";
+import { ACQUISITION_BUSINESS_CONST } from "@/lib/tax-engine/legal-codes";
 import { StackBanner, hintCls } from "./Step5LocalParts";
 import { labelCls, warnBannerCls, type FormState } from "./shared";
 
@@ -36,6 +37,8 @@ export function Step5KnowledgeCenter({ form, set }: Props) {
   const others = useMemo(() => competingReductionNames(form, SELF), [form]);
   const code = form.knowledgeCenterRegionCode.trim();
   const entry = isListedSigunguCode(code) ? lookupSigungu(code) : undefined;
+  // 추징 문구는 취득 시점 시행본 — 2023.1.1. 전 경감분은 종전 규정(법률 제19232호 부칙 제10조 · 엔진과 같은 경계 상수)
+  const oldRecapture = f.acquisitionDate < ACQUISITION_BUSINESS_CONST.KC_RECAPTURE_NEW_FROM;
 
   return (
     <ToggleCard
@@ -62,7 +65,8 @@ export function Step5KnowledgeCenter({ form, set }: Props) {
 ## 추징 (계산에 반영하지 않음)
 - ① 직접 사용: 1년 내 미착공 · 1년 내 미사용 · 직접 사용 4년 미만 매각·증여·다른 용도
 - ① 분양·임대: 1년 내 미착공 · 5년 이내 미분양·미임대·다른 용도
-- ②: 1년 내 미사용 · 직접 사용 4년 미만 매각·증여·다른 용도`}
+- ②: 1년 내 미사용 · 직접 사용 4년 미만 매각·증여·다른 용도
+- 2023.1.1. 전 취득은 종전 규정(법률 제19232호 부칙 제10조): ① 1년 내 미착공 · 5년 이내 매각·증여·다른 용도 분양·임대 / ② 1년 내 미사용 · 5년 이내 매각·증여·다른 용도 사용`}
           legalBasis={[ACQUISITION_BUSINESS.SECTION_58_2_1, ACQUISITION_BUSINESS.SECTION_58_2_2]}
         />
       }
@@ -175,9 +179,13 @@ export function Step5KnowledgeCenter({ form, set }: Props) {
         <StackBanner testId="knowledge-center-stack-banner" others={others} />
         <ToneCard tone="amber" title="추징 주의사항">
           <p className="text-sm text-amber-800 dark:text-amber-300">
-            {f.path === "first_buyer"
-              ? "취득일부터 1년 내 사업시설용으로 사용하지 않거나, 직접 사용 4년 미만 상태에서 매각·증여하거나 다른 용도로 사용하면 감면세액이 추징됩니다."
-              : "취득일부터 1년 내 착공하지 않거나 사용하지 않는 경우, 직접 사용 4년 미만 매각·증여·다른 용도 사용(분양·임대는 5년 이내 미분양·미임대·다른 용도)이면 감면세액이 추징됩니다."}
+            {oldRecapture
+              ? f.path === "first_buyer"
+                ? "2023.1.1. 전 취득은 종전 규정에 따라 취득일부터 1년 내 해당 용도로 사용하지 않거나, 취득일부터 5년 이내 매각·증여하거나 다른 용도로 사용하면 감면세액이 추징됩니다(법률 제19232호 부칙 제10조)."
+                : "2023.1.1. 전 취득은 종전 규정에 따라 취득일부터 1년 내 착공하지 않거나, 취득일부터 5년 이내 매각·증여하거나 다른 용도로 분양·임대하면 감면세액이 추징됩니다(법률 제19232호 부칙 제10조)."
+              : f.path === "first_buyer"
+                ? "취득일부터 1년 내 사업시설용으로 사용하지 않거나, 직접 사용 4년 미만 상태에서 매각·증여하거나 다른 용도로 사용하면 감면세액이 추징됩니다."
+                : "취득일부터 1년 내 착공하지 않거나 사용하지 않는 경우, 직접 사용 4년 미만 매각·증여·다른 용도 사용(분양·임대는 5년 이내 미분양·미임대·다른 용도)이면 감면세액이 추징됩니다."}
             {" "}이 계산기는 추징을 계산하지 않습니다.
           </p>
         </ToneCard>

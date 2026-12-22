@@ -45,3 +45,22 @@ describe("AF-13(c) 시기별 율 — 엔진 regime과 같은 50%를 카드 설�
     expect(document.body.textContent).toContain("2017.1.1.~2017.12.31. 취득은 50%(법률 제14477호 부칙 제10조 — 종전 감면율)");
   });
 });
+
+describe("AF-14 추징 주의 카드 — 2023.1.1. 전 취득은 종전 규정 문구", () => {
+  const buyer = (d: string) => ({
+    ...INITIAL_FORM, propertyType: "building", acquisitionCause: "purchase", acquiredBy: "individual",
+    reportedPrice: "200000000", balancePaymentDate: d,
+    isKnowledgeCenterReduction: true, knowledgeCenterFirstSale: true, knowledgeCenterSme: true, knowledgeCenterBusinessFacility: true,
+  }) as FormState;
+  it("설립자 2022-06-01 · 입주자 2022-06-01 → 5년 이내 문구 · 4년 미만 없음 · 2026 취득은 현행 문구", () => {
+    let c = renderCard(founder({ usageApprovalDate: "2022-06-01" })).container.textContent ?? "";
+    expect(c).toContain("취득일부터 5년 이내 매각·증여하거나 다른 용도로 분양·임대");
+    expect(c).not.toContain("4년 미만");
+    cleanup();
+    c = renderCard(buyer("2022-06-01")).container.textContent ?? "";
+    expect(c).toContain("취득일부터 5년 이내 매각·증여하거나 다른 용도로 사용");
+    expect(c).not.toContain("4년 미만");
+    cleanup();
+    expect(renderCard(founder()).container.textContent).toContain("직접 사용 4년 미만");
+  });
+});

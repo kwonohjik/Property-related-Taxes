@@ -16,6 +16,7 @@ import type { BusinessAssessArgs, BusinessReductionDetail } from "./types/acquis
 
 const won = (n: number) => n.toLocaleString("ko-KR");
 const pctText = (r: number) => `${Number((r * 100).toFixed(2))}%`;
+const OLD_RECAPTURE_BASIS = "법률 제19232호 부칙 제10조";
 
 export function assessKnowledgeCenterReduction(args: BusinessAssessArgs): BusinessReductionDetail {
   const { input, acquisitionDate, acquisitionTax } = args;
@@ -50,6 +51,8 @@ export function assessKnowledgeCenterReduction(args: BusinessAssessArgs): Busine
   else reasons.push("설립자(건축물 신축·증축 또는 건축할 토지 매매)나 최초 분양 입주자(건축물 매매·분양)가 아니면 지식산업센터 감면 대상이 아닙니다.");
   if (reasons.length > 0) return fail(path);
 
+  // 추징 문구는 취득 시점 시행본 — 2023.1.1. 전 경감분은 종전 규정(법률 제19232호 부칙 제10조)
+  const oldRecapture = acq < C.KC_RECAPTURE_NEW_FROM;
   let rate: number;
   if (path === "founder") {
     legalBasis.push(L.SECTION_58_2_1);
@@ -89,7 +92,9 @@ export function assessKnowledgeCenterReduction(args: BusinessAssessArgs): Busine
       }
     }
     warnings.push(
-      "추징 사유(직접 사용): 취득일부터 1년 내 미착공 · 1년 내 미사용 · 직접 사용 4년 미만 매각·증여·다른 용도 사용 / (분양·임대): 1년 내 미착공 · 5년 이내 미분양·미임대·다른 용도 사용(계산에 반영하지 않음).",
+      oldRecapture
+        ? `추징 사유(2023.1.1. 전 취득 — 종전 규정, ${OLD_RECAPTURE_BASIS}): 정당한 사유 없이 취득일부터 1년 내 미착공 · 취득일부터 5년 이내 매각·증여하거나 다른 용도로 분양·임대(계산에 반영하지 않음).`
+        : "추징 사유(직접 사용): 취득일부터 1년 내 미착공 · 1년 내 미사용 · 직접 사용 4년 미만 매각·증여·다른 용도 사용 / (분양·임대): 1년 내 미착공 · 5년 이내 미분양·미임대·다른 용도 사용(계산에 반영하지 않음).",
     );
     if (args.propertyType === "land") {
       warnings.push("건축 전 취득한 토지를 설립자 경로로 판정했습니다 — 신축 예정 부속토지를 「신축 또는 증축하여 취득하는 부동산」에 포함하는 것으로 본 것입니다(확인 필요).");
@@ -103,7 +108,11 @@ export function assessKnowledgeCenterReduction(args: BusinessAssessArgs): Busine
     else if (!input.knowledgeCenterSme) reasons.push("입주자는 중소기업을 영위하는 자로 한정합니다.");
     if (input.knowledgeCenterBusinessFacility === undefined) reasons.push("(입력 필요) 사업시설용 직접 사용 여부가 입력되지 않았습니다.");
     else if (!input.knowledgeCenterBusinessFacility) reasons.push("사업시설용으로 직접 사용하기 위한 취득이 아니면 대상이 아닙니다.");
-    warnings.push("추징 사유: 취득일부터 1년 내 미사용 · 직접 사용 4년 미만 매각·증여·다른 용도 사용(계산에 반영하지 않음).");
+    warnings.push(
+      oldRecapture
+        ? `추징 사유(2023.1.1. 전 취득 — 종전 규정, ${OLD_RECAPTURE_BASIS}): 정당한 사유 없이 취득일부터 1년 내 해당 용도로 미사용 · 취득일부터 5년 이내 매각·증여하거나 다른 용도로 사용(계산에 반영하지 않음).`
+        : "추징 사유: 취득일부터 1년 내 미사용 · 직접 사용 4년 미만 매각·증여·다른 용도 사용(계산에 반영하지 않음).",
+    );
   }
   if (reasons.length > 0) return fail(path);
 
