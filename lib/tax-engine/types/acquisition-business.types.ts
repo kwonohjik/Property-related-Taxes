@@ -144,4 +144,6 @@ export interface FactoryRelocAssessArgs extends BusinessAssessArgs {
   minTaxJudgeTax: number;
   /** §13①~④ 법인·공장 중과 해당 — §80은 취득 부동산이 과밀억제권역 안이라는 뜻이라 불성립(후속 리뷰 2026-12-22 Q-2) */
   isCorpSurcharged13: boolean;
+  /** §73·§92·종전 §74 1차 감면 뒤 남은 교육세·6호·6호 과세표준 — 초과액 경로의 교육세·6호는 이 값과 면제 대상 몫 중 작은 것에 감면율(본세와 같은 상한 뒤 율 · AF-05). 단독이면 없음 */
+  remainingSurtax?: { localEducationTax: number; ruralSpecialTax: number; ruralSpecialTaxBase: number | undefined };
 }

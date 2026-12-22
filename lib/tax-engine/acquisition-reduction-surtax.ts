@@ -93,7 +93,8 @@ export function computeReductionSurtax(args: {
     };
   }
 
-  // 공장 지방 이전(§80 · 농특세령 §4⑦5호) 초과액이 있으면 — 초과액으로 다시 계산한 교육세·6호 차이(감면분 농특세 비과세)
+  // 공장 지방 이전(§80 · 농특세령 §4⑦5호) 초과액이 있으면 — 초과액으로 다시 계산한 교육세·6호 차이(감면분 농특세 비과세).
+  // 순차 적용이면 후보가 이미 「남은 값과 면제 대상 몫 중 작은 것 × 감면율」로 구했다(AF-05) — 아래 상한은 방어용
   if (args.reductionType === "factory_relocation" && args.excessSurtax) {
     legalBasis.push(ACQUISITION_BUSINESS.RURAL_EXEMPT_DECREE_4_7_5_58_2_80);
     return {

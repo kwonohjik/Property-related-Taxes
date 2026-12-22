@@ -165,17 +165,20 @@ export function assessFactoryRelocReduction(args: FactoryRelocAssessArgs): Busin
     minFormula = `취득세 면제 = ${won(amount)}원`;
   }
 
-  // 초과액이 있으면 교육세·6호는 초과액으로 다시 계산한 차이에 감면율을 건다(§29①·§92와 같은 excessSurtax 경로)
+  // 초과액이 있으면 교육세·6호는 초과액으로 다시 계산한 차이(면제 대상 몫)에 감면율을 건다(§29①·§92와 같은 excessSurtax 경로).
+  // 본세와 같은 순서 — min(남은 값, 면제 대상 몫) × 감면율(상한 뒤 율). 율 뒤 상한이면 §73 등 1차 감면 뒤 남은 값 전액이 감면된다(AF-05)
   let eduRed: number | undefined;
   let rural6Red: number | undefined;
   if (excess > 0) {
+    const rem = args.remainingSurtax ?? { localEducationTax: additional.localEducationTax, ruralSpecialTax: args.ruralSpecialTax, ruralSpecialTaxBase: additional.ruralSpecialTaxBase };
     const exemptEdu = Math.max(0, additional.localEducationTax - excessAdd.localEducationTax);
-    eduRed = applyRate(exemptEdu, rate);
+    eduRed = applyRate(Math.min(rem.localEducationTax, exemptEdu), rate);
     const R = additional.ruralSpecialTaxBase;
-    if (R !== undefined && args.ruralSpecialTax > 0) {
-      const exemptR = Math.max(0, R - (excessAdd.ruralSpecialTaxBase ?? 0));
-      const after = applyRate(R - applyRate(exemptR, rate), RATE_6HO);
-      rural6Red = Math.max(0, args.ruralSpecialTax - after);
+    const remR = rem.ruralSpecialTaxBase;
+    if (R !== undefined && remR !== undefined && rem.ruralSpecialTax > 0) {
+      const exemptR = Math.min(remR, Math.max(0, R - (excessAdd.ruralSpecialTaxBase ?? 0)));
+      const after = applyRate(remR - applyRate(exemptR, rate), RATE_6HO);
+      rural6Red = Math.max(0, rem.ruralSpecialTax - after);
     } else rural6Red = 0;
   }
 

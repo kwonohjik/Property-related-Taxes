@@ -58,6 +58,28 @@ export interface PrimaryReduction {
   note: string;
 }
 
+/** 1차 감면분 부가세 — §73은 초과액으로 다시 계산한 교육세·6호 차이(감면분 농특세 비과세), §74는 감면율 경로 */
+function primaryReductionSurtax(args: SelectArgs, primary: PrimaryReduction): ReductionSurtaxResult {
+  return computeReductionSurtax({
+    reductionType: primary.type,
+    reductionAmount: primary.amount,
+    localEducationTax: args.additional.localEducationTax,
+    propertyType: args.input.propertyType,
+    ...primary.surtaxArgs,
+  });
+}
+
+/** 1차 감면 뒤 남은 교육세·6호·6호 과세표준 — 다른 감면 부가세의 상한·기준(§80 초과액 경로도 이 값으로 상한 뒤 율 · 후속 리뷰 AF-05) */
+export interface RemainingSurtax { localEducationTax: number; ruralSpecialTax: number; ruralSpecialTaxBase: number | undefined }
+
+export function remainingAfterPrimary(args: SelectArgs, primary: PrimaryReduction, repSurtax = primaryReductionSurtax(args, primary)): RemainingSurtax {
+  return {
+    localEducationTax: Math.max(0, args.additional.localEducationTax - repSurtax.localEducationTaxReduction),
+    ruralSpecialTax: Math.max(0, args.ruralSpecialTax - repSurtax.ruralSpecialTaxReduction),
+    ruralSpecialTaxBase: primary.remainingRuralBase,
+  };
+}
+
 export function applyStackedReduction(a: {
   args: SelectArgs;
   primary: PrimaryReduction;
@@ -80,14 +102,8 @@ export function applyStackedReduction(a: {
   const warnings: string[] = [];
   const legalBasis: string[] = [];
 
-  // 1차 감면분 부가세 — §73은 초과액으로 다시 계산한 교육세·6호 차이(감면분 농특세 비과세), §74는 감면율 경로
-  const repSurtax = computeReductionSurtax({
-    reductionType: primary.type,
-    reductionAmount: primary.amount,
-    localEducationTax: args.additional.localEducationTax,
-    propertyType: args.input.propertyType,
-    ...primary.surtaxArgs,
-  });
+  const repSurtax = primaryReductionSurtax(args, primary);
+  const remaining = remainingAfterPrimary(args, primary, repSurtax);
   legalBasis.push(...repSurtax.legalBasis);
 
   // 다른 감면 1건 — §180 본문 큰 1건(동액이면 나중에 push한 후보)
@@ -111,7 +127,6 @@ export function applyStackedReduction(a: {
   }
 
   // 다른 감면분 부가세 — §73 뒤 남은 교육세·6호, 초과액 기준 6호 과세표준
-  const excessBase = primary.remainingRuralBase;
   const st = computeReductionSurtax({
     reductionType: best.type,
     reductionAmount: best.amount,
@@ -121,12 +136,12 @@ export function applyStackedReduction(a: {
     excessSurtax: best.excessSurtax,
     limited25: best.limited25,
     acquisitionDate: args.acquisitionDate,
-    localEducationTax: Math.max(0, args.additional.localEducationTax - repSurtax.localEducationTaxReduction),
+    localEducationTax: remaining.localEducationTax,
     propertyType: args.input.propertyType,
     areaSqm: args.input.areaSqm,
     isRuralRegion: args.input.isRuralRegion,
-    ruralSpecialTax: Math.max(0, args.ruralSpecialTax - repSurtax.ruralSpecialTaxReduction),
-    ruralSpecialTaxBase: excessBase,
+    ruralSpecialTax: remaining.ruralSpecialTax,
+    ruralSpecialTaxBase: remaining.ruralSpecialTaxBase,
     firstHome: best.type === "first_home" && args.firstHomeInfo?.regime
       ? { regime: args.firstHomeInfo.regime, acquisitionValue: args.taxBase, maxReductionAmount: args.firstHomeInfo.maxReductionAmount }
       : undefined,
