@@ -18,6 +18,7 @@ import { applyRatio } from "@/lib/tax-engine/tax-utils";
 import { capExInAcquisitionColumnOfResult } from "@/components/calc/results/transfer/exempt-gross-gain";
 import { summarizeSplitGain } from "@/lib/tax-engine/transfer-tax-split-display";
 import { splitCauseLabel } from "@/lib/tax-engine/transfer-tax-split-display";
+import { splitHouseBasisRateNote } from "@/lib/tax-engine/transfer-tax-split-display";
 import { splitRateBasisDateTitle, splitRateBasisNote } from "@/lib/tax-engine/transfer-tax-split-display";
 import { splitAcqBasisFormula } from "@/lib/tax-engine/transfer-tax-split-display";
 import { splitRateHoldingNote } from "@/components/calc/results/transfer/split-acq-text";
@@ -342,7 +343,8 @@ export function buildRows(
     // 파트 이월과세(§97의2①) — 파트별 기산일·취득가액 분해·증여세 상당액 안분 (P2 C, 별도 파일)
     if (splitCarryover) fillSplitCarryoverCells(splitCarryover, transferDate, spSummary.mixedCause, setStr, setRoseNote);
     // 구주택 멸실·신축 통산(해석 (5)) — 원인이 같아 아래 각주가 없을 때도 토지 세율 판정 보유기간의 근거(두 구간·합산 개월)를 밝힌다.
-    const rebuildNote = splitRateHoldingNote(sp);
+    // 주택부수토지로서의 보유기간으로 토지 단기세율 구간이 바뀐 경우도 같은 자리(통산과 배타).
+    const rebuildNote = splitRateHoldingNote(sp) ?? splitHouseBasisRateNote(sp);
     if (rebuildNote) setStatementRoseNote("acquisitionDate", "land", rebuildNote);
     if (spSummary.mixedCause) {
       for (const k of ["land", "building"] as const) {

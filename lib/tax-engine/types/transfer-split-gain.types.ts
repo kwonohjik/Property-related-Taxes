@@ -295,6 +295,11 @@ export interface SplitPartResult {
    */
   appliedRateBasisDate?: string;
   /**
+   * 주택 `max`(주택부수토지로서의 보유기간) 때문에 **토지 파트**의 단기세율 보유 구간(1년 미만 · 1~2년 · 2년 이상)이 토지 법정 기산일로 셀 때와 달라졌는가(표시 전용 · 세액 불변).
+   * 달라졌을 때만 `true` — 결과 화면이 「토지 보유 1년 1월인데 왜 1년 미만 세율인가」를 설명하는 게이트다. 구주택 통산(`rateHoldingAggregation`)이면 싣지 않는다(자기 안내가 있다).
+   */
+  houseBasisShiftsRateBand?: true;
+  /**
    * 구주택 멸실·신축 통산(`landRebuildPriorHouse`)이 적용된 **토지 파트**만 — 세율 보유기간을 정한 두 구간·합산 개월·등가 기산일.
    * 이때 `appliedRateBasisDate`는 실제 취득일이 아니라 합산 개월을 만드는 **등가 기산일**(= `equivalentBasisDate`)이다 — 표시는 이 echo를 우선 읽는다.
    * 장기보유특별공제·건물 파트는 불변이다.
@@ -435,6 +440,13 @@ export interface AcqSplitJudgmentDetail {
   buildingOver: boolean;
 }
 
+/** 양도가액 안분 산식 echo — `토지 = floor(total × land ÷ (land + building))`, `건물 = total − 토지` */
+export interface SaleApportionBasisEcho {
+  total: number;
+  land: number;
+  building: number;
+}
+
 export interface SplitGainResult {
   land: SplitPartResult;
   building: SplitPartResult;
@@ -473,6 +485,11 @@ export interface SplitGainResult {
    * 세액·양도가액에는 영향이 없다.
    */
   saleApportionBasisKind?: ApportionBasisKind;
+  /**
+   * 양도가액을 구분 기재 없이 안분했을 때 엔진이 **실제로 쓴** 총액·토지·건물 basis 값(표시 전용 echo — `saleApportionBasisKind`와 함께 존재).
+   * §164⑦ 3-시점(PHD) 경로는 싣지 않는다 — basis가 개별주택가격의 토지·건물 몫이고 전용 섹션이 산식을 이미 보인다.
+   */
+  saleApportionBasis?: SaleApportionBasisEcho;
   /** 취득가액 총액을 취득 당시 **감정평가가액** 비율로 안분했을 때만 `"appraisal"` — 표시 전용 echo(없으면 기준시가 비율 또는 안분 없음) */
   acqApportionBasisKind?: "appraisal";
   /** 취득 당시 계약서 구분금액 §100③ 판정 — 계약서 구분금액을 입력한 같은 날 취득 주택(배율 초과분 분리)에서만 (#17-6) */

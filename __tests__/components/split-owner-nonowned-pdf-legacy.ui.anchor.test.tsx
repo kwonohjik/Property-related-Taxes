@@ -37,7 +37,7 @@ const tokens = (r: TransferTaxResult) => collect(TransferSplitSection({ r: r as 
 
 type Own = "both" | "land_only" | "building_only";
 const current = (own: Own) => run(SCN_N, COMBOS.AE, { selfOwns: own } as never);
-/** 구 이력 형태 — 두 파트의 `acqMode` echo를 지운다. */
+/** 구 이력 형태 — 두 파트의 `acqMode` echo와 양도가액 안분 echo(`saleApportionBasis`, 2026-12-22 신설)를 지운다. */
 function legacy(r: TransferTaxResult): TransferTaxResult {
   const sd = r.splitDetail as unknown as Record<string, Record<string, unknown>>;
   const strip = (p: Record<string, unknown>) => {
@@ -45,7 +45,7 @@ function legacy(r: TransferTaxResult): TransferTaxResult {
     delete q.acqMode;
     return q;
   };
-  return { ...r, splitDetail: { ...sd, land: strip(sd.land), building: strip(sd.building) } } as unknown as TransferTaxResult;
+  return { ...r, splitDetail: { ...sd, land: strip(sd.land), building: strip(sd.building), saleApportionBasis: undefined } } as unknown as TransferTaxResult;
 }
 
 const HEAD = "토지/건물 분리 내역 (§164⑤·§166⑥)";

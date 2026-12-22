@@ -31,8 +31,10 @@ import {
   splitAcqModeLabel,
   splitCauseLabel,
   splitRateBasisNote,
+  splitHouseBasisRateNote,
   splitRateBasisDateText,
   splitRateHoldingLines,
+  splitSaleApportionLines,
   summarizeSplitGain,
   type SplitGainPartSummary,
 } from "@/lib/tax-engine/transfer-tax-split-display";
@@ -347,6 +349,12 @@ export function TransferSplitSection({ r, phdApartment }: { r: R; phdApartment?:
           <Text style={{ ...s.val, flex: 1 }}>{modern ? cell("land", (p) => fmt(p.transferPrice)) : partOf("land") ? fmt(land.transferPrice) : "-"}</Text>
           <Text style={{ ...s.val, flex: 1 }}>{modern ? cell("building", (p) => fmt(p.transferPrice)) : partOf("building") ? fmt(bldg.transferPrice) : "-"}</Text>
         </View>
+        {/* 양도가액 안분 산식 · 토지 세율을 주택부수토지 보유기간으로 정한 이유 — 화면 카드와 같은 leaf(없으면 빈 배열). */}
+        {[...splitSaleApportionLines(sd as unknown as SplitGainResult), splitHouseBasisRateNote(sd as unknown as SplitGainResult)].filter(Boolean).map((line, i) => (
+          <View key={`why-${i}`} style={s.row}>
+            <Text style={{ ...s.lblSub, flex: 1 }}>{line}</Text>
+          </View>
+        ))}
         {modern ? (
           <>
             {/* 취득가액 — 엔진이 **차감한** 값이다(§97②2호 단서 swap 파트는 0). */}
