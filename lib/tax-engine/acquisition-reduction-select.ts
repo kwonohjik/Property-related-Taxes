@@ -113,6 +113,8 @@ export interface ReductionSelection {
   sourceWarnings: ReductionWarningSource[];
   /** 생애최초 감면으로 §13의2 중과를 걷은 계산 — 다른 감면은 이 계산의 비교에서 빠졌다(AF-04 · 상세 「미적용」 사유가 다르다) */
   firstHomeLifted?: boolean;
+  /** 먼저 적용한 감면(§73·§92·종전 §74) — 순차 적용 경로만 · 남은 세액 0으로 감면액 0원이 된 상세의 사유(AF-09) */
+  primaryType?: PrimaryReduction["type"];
 }
 
 /** §73 뒤 남은 초과액 세액에 적용한 다른 감면 1건 — 결과 필드(`reduction`)와 계산 과정 표시용 부가 정보 */
@@ -612,6 +614,7 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
       stacked: stacked.stacked,
       sourceWarnings: others.sourceWarnings,
       firstHomeLifted: firstHomeInfo?.liftedSurchargeRate !== undefined,
+      primaryType: primary.type,
     };
   }
 

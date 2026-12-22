@@ -14,6 +14,8 @@ import { ACQUISITION_REDUCTION_NAMES } from "./acquisition-reduction-names";
 import type { AcquisitionReductionType } from "./types/acquisition.types";
 
 const UNSELECTED_LEAD = "요건은 충족하지만";
+/** 성립했지만 감면액이 0원이라 적용하지 않은 상세의 사유 머리(AF-09) */
+const ZERO_AMOUNT_LEAD = "감면액 0원 —";
 
 /** 「중복 감면 배제」로 미적용된 상세인가 — 카드·PDF 머리말 분기 */
 export function isUnselectedReason(reason: string): boolean {
@@ -44,13 +46,37 @@ export interface AppliedReduction {
   winner?: { type: AcquisitionReductionType; amount: number };
   /** 생애최초 감면으로 §13의2 중과를 걷은 계산 — 다른 감면은 중과세율로 다시 계산한 시나리오와 견주었다(AF-04) */
   firstHomeLift?: boolean;
+  /** 먼저 적용한 감면(§73·§92·종전 §74 — §180 단서 순차 적용) · 남은 세액에 다른 감면을 건 경우 */
+  primary?: AcquisitionReductionType;
 }
 
-/** 진 감면의 상세 — 감면액 0 · 사유 추가(요건 미충족·감면액 0인 상세와 적용된 상세는 그대로) */
+/** 감면액 0원 성립 상세의 사유 — 먼저 적용한 감면 뒤 남은 세액 0 · 초과액(초과분) 세액을 빼면 0 · 그 밖 */
+function zeroAmountReason(d: Detail & { excess?: number }, applied: AppliedReduction): string {
+  const why = applied.primary
+    ? `먼저 적용한 ${ACQUISITION_REDUCTION_NAMES[applied.primary]} 감면 뒤 남은 세액이 없어(${ACQUISITION_REPLACEMENT.DUPLICATE_EXCLUSION_180} 단서 순차 적용)`
+    : (d.excess ?? 0) > 0
+      ? `초과액(${(d.excess ?? 0).toLocaleString("ko-KR")}원)에 부과하는 세액을 빼면 면제 대상 세액이 남지 않아`
+      : "감면할 세액이 없어";
+  return `${ZERO_AMOUNT_LEAD} 요건은 충족했지만 ${why} 감면액이 0원이라 이 감면은 적용하지 않았습니다(적용을 전제로 한 추징 안내는 싣지 않습니다).`;
+}
+
+/**
+ * 진 감면의 상세 — 감면액 0 · 사유 추가(요건 미충족 상세와 적용된 상세는 그대로).
+ * 성립했지만 감면액 0원인 상세(§80 초과액이 과세표준 전부 · 먼저 적용한 감면 뒤 남은 세액 0)도 「감면액 0원 — 미적용」으로 둔다(AF-09).
+ */
 export function markUnselected<T extends Detail>(d: T | undefined, type: AcquisitionReductionType, applied: AppliedReduction): T | undefined {
   if (!d?.isEligible || applied.types.includes(type)) return d;
   const own = d.amount ?? d.reductionAmount ?? 0;
-  if (!(own > 0)) return d;
+  if (!(own > 0)) {
+    return {
+      ...d,
+      isEligible: false,
+      ...(d.localEducationTaxReduction !== undefined ? { localEducationTaxReduction: 0 } : {}),
+      ...(d.ruralSpecialTaxReduction !== undefined ? { ruralSpecialTaxReduction: 0 } : {}),
+      ...(d.warnings !== undefined ? { warnings: [] } : {}),
+      ineligibleReasons: [...d.ineligibleReasons, zeroAmountReason(d, applied)],
+    };
+  }
   const w = applied.winner;
   const winnerText = w && w.amount > 0
     ? `감면되는 세액이 ${w.amount >= own ? "같거나 더 큰" : "더 큰"} ${ACQUISITION_REDUCTION_NAMES[w.type]} 감면(${w.amount.toLocaleString("ko-KR")}원)을 적용했습니다`
@@ -99,12 +125,14 @@ export function dropUnselectedWarnings(
       : []),
   ];
   const keep = new Set(all.filter((s) => applied.types.includes(s.type)).flatMap((s) => s.warnings));
-  const drop = new Set(all.filter((s) => s.isEligible && s.amount > 0 && !applied.types.includes(s.type)).flatMap((s) => s.warnings));
+  // 성립했지만 적용되지 않은 감면 — §180에서 진 것과 감면액 0원(AF-09) 모두
+  const drop = new Set(all.filter((s) => s.isEligible && !applied.types.includes(s.type)).flatMap((s) => s.warnings));
   return warnings.filter((w) => keep.has(w) || !drop.has(w));
 }
 
-/** 미적용 상세 카드·PDF 머리말 — §180에서 진 감면(본문 큰 1건·단서 §73·§74·§92 간 큰 1건)은 「중복 감면 배제」 */
+/** 미적용 상세 카드·PDF 머리말 — §180에서 진 감면(본문 큰 1건·단서 §73·§74·§92 간 큰 1건)은 「중복 감면 배제」 · 감면액 0원은 그대로 */
 export function notAppliedHeading(reasons: readonly string[] | undefined): string {
+  if ((reasons ?? []).some((r) => r.startsWith(ZERO_AMOUNT_LEAD))) return "감면액 0원 — 감면 미적용";
   const lost180 = (reasons ?? []).some((r) => isUnselectedReason(r) || r.startsWith(`${ACQUISITION_REPLACEMENT.DUPLICATE_EXCLUSION_180} 단서`));
   return lost180 ? "중복 감면 배제 — 감면 미적용" : "요건 미충족 — 감면 미적용";
 }
