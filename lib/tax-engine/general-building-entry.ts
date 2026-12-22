@@ -27,10 +27,28 @@ import { giftTaxedValue } from "@/lib/tax-engine/carryover-gift-tax-apportion";
 import { buildGeneralBuildingAssetCards } from "@/lib/tax-engine/general-building-valuation";
 import { resolveGeneralBuildingSwap } from "@/lib/tax-engine/general-building-swap";
 import { attachBuildingDepreciation } from "@/lib/tax-engine/general-building-depreciation";
+import { baseCardId } from "@/lib/tax-engine/general-building-share-id";
+import type { AssetCardForAggregate } from "@/lib/tax-engine/types/general-building.types";
 import type { GeneralBuildingInput } from "@/lib/tax-engine/general-building-valuation";
 
 /** `generalBuildingValuation` payload — 엔진 input과 같은 모양. */
 export type GeneralBuildingValuationPayload = GeneralBuildingInput;
+
+/**
+ * 상속·증여 취득세 등 부대비용 각주 echo(3차 C-1 · 표시 전용 — 세액 불변). 값은 ④가 이미 파트 슬롯에 더했다.
+ * 환산 경로에서 **실가로 남은** 파트 카드(토지 · 원건물)만 — 환산 파트(의제취득일 전 ③ 채택 포함)는 슬롯을 읽지 않아 부대비용이 없다.
+ * 실가 경로 카드는 route(`general-building-route-actual.ts`)가 붙인다.
+ */
+function attachInheritanceIncidentalEcho(cards: AssetCardForAggregate[], gbv: GeneralBuildingValuationPayload): AssetCardForAggregate[] {
+  const land = gbv.landInheritanceIncidentalCost ?? 0;
+  const building = gbv.buildingInheritanceIncidentalCost ?? 0;
+  if (!(land > 0) && !(building > 0)) return cards;
+  return cards.map((c) => {
+    if (c.acquisitionMode !== "actual") return c;
+    const v = c.propertyType === "land" ? land : c.propertyType === "general_building_unit" && baseCardId(c.propertyId) !== "building2" ? building : 0;
+    return v > 0 ? { ...c, inheritanceIncidentalCost: v } : c;
+  });
+}
 
 /**
  * ⑭ 증여자 신축·증축(§114조의2) 신축일 변환 — **입력 도중(토글 ON · 신축일 아직 비어 있음)인 값은 버린다.**
@@ -274,7 +292,10 @@ export function buildEstimatedGeneralBuildingCards(gbv: GeneralBuildingValuation
   };
   const gbOut0 = buildGeneralBuildingAssetCards(normalizedGbv);
   // §97③ 감가상각비 — 원건물 카드에 싣는다. swap 비교(아래)와 buildProperties/buildApportionment가 같은 카드를 읽는다.
-  const gbOut = { ...gbOut0, assetCards: attachBuildingDepreciation(gbOut0.assetCards, gbv.depreciationAmount) };
+  const gbOut = {
+    ...gbOut0,
+    assetCards: attachInheritanceIncidentalEcho(attachBuildingDepreciation(gbOut0.assetCards, gbv.depreciationAmount), gbv),
+  };
   /**
    * §97②2호 판정 단위 — **혼합 모드**면 파트 축, 그 밖에는 종전 **자산총액**(안 A).
    *

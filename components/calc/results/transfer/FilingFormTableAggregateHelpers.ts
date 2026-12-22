@@ -8,6 +8,7 @@
 
 import { receiveOnlyTransferDateOf } from "./receive-only-display";
 import { splitPartIncidentalNote } from "./split-acq-text";
+import { gbPartIncidentalNote } from "./split-acq-text";
 import { multiFormAssetOf } from "./multi-result-groups";
 import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
 import {
@@ -406,6 +407,9 @@ export function buildAggregateRows(
       });
       if (basisNotes.length > 0) acqNotes[col] = basisNotes.join(" / ");
     }
+    // 일반건물 파트 열 — 취득가액에 들어 있는 상속·증여 부대비용(3차 C-1 · 상세명세서·PDF와 같은 leaf)
+    const gbIncidental = gbPartIncidentalNote(p);
+    if (gbIncidental) acqNotes[col] = [acqNotes[col], gbIncidental].filter(Boolean).join(" / ");
     // 의제취득일 전 매수 영 §176조의2④ — 실제 취득일·①② 채택(V-6). 칸 값은 그대로다.
     const preDeemed = preDeemedDetailOfCard(col, p.preDeemedPurchaseDetail, aggregated);
     if (preDeemed) {

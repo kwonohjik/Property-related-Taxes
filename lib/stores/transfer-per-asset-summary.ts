@@ -19,6 +19,7 @@ import { effectiveBuildingCauseMix } from "@/lib/calc/transfer-land-part-cause";
 import { deriveSec163_9BaseDate } from "@/lib/calc/transfer-163-9-base-date";
 import { isSec163_9PreDeemed } from "@/lib/calc/transfer-163-9-base-date";
 import { inheritanceIncidentalCostPayload } from "@/lib/calc/inheritance-incidental-cost";
+import { gbInheritanceIncidentalCostOf } from "@/lib/calc/inheritance-incidental-cost";
 import { hasStaleSplitInput } from "@/lib/calc/transfer-land-part-cause";
 import { neutralizeCarryoverDonorSplitForCompanion } from "@/lib/calc/transfer-land-part-cause";
 import type { TransferFormData } from "./calc-wizard-store";
@@ -376,6 +377,13 @@ export function computeTransferPerAssetSummary(
     const d2 = effectiveBuildingCauseMix(a) !== "";
     if (acqPrice > 0 && (d2 || (a.acquisitionCause === "gift" && !isSec163_9PreDeemed(a))))
       acqPrice += inheritanceIncidentalCostPayload(a, ratio, fractional).incidentalCost ?? 0;
+    // 일반건물 증여 파트 부대비용(3차 C-1) — 계산 전 값이 파트 칸 합(증여 신고가액)일 때 그 파트 몫만 더한다(엔진은 파트 슬롯에 더한다).
+    //   상속 파트 값은 이 합에 들어 있지 않고 · 단서 구간은 합이 미확정(pending)이라 더하지 않는다. 계산 후는 엔진 값이 덮는다.
+    if (acqPrice > 0 && !acqSource.pending && a.assetKind === "general_building") {
+      const gift = (["land", "building"] as const).filter((p) => (p === "land" ? a.acquisitionCause : a.gbBuildingAcquisitionCause) === "gift");
+      const inc = gift.reduce((t, p) => t + gbInheritanceIncidentalCostOf(a, p), 0);
+      if (inc > 0) acqPrice += fractional ? applyRatio(inc, ratio) : inc;
+    }
     // 특수관계인 가격 조정 — 거래대가에 증여재산가액 등을 더한 조정 후 취득가액(영 §163⑩, 실지거래가액·매매 취득만 — 범위 밖이면 rpAcq가 없다)
     if (rpAcq !== undefined) acqPrice = rpAcq;
     // 미확정 파트·필지가 있으면 계산 후 확정 — 부분합을 총액으로 표시하지 않는다.

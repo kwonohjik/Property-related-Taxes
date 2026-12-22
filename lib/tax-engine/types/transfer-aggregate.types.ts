@@ -68,6 +68,8 @@ export type TransferTaxItemInput = Omit<
   displayAcquisitionMode?: "actual" | "estimated" | "appraisal" | "salesCase";
   /** [표시 전용] `expenses` 중 취득 부대비용 몫(일반건물 증축 일괄 카드 `acquisitionIncidentalCost`) — 세액 불변. 결과 같은 이름 echo로 넘어간다. */
   acquisitionIncidentalCost?: number;
+  /** [표시 전용] `acquisitionPrice`에 **이미 들어 있는** 상속·증여 취득세 등 부대비용(일반건물 파트 카드 · 영 §89①3호) — 세액 불변. 결과 같은 이름 echo. */
+  inheritanceIncidentalCost?: number;
   /**
    * [표시 전용] 함께 부담부증여 묶음의 일반건물 파트 카드 — 그 **자산**의 §159 명세. 같은 자산의 파트 카드가 같은 값을 갖고(`assetId`로 1회만 센다),
    * 묶음 명세 카드(`withCardAcquisitions`)가 자산별 취득가액으로 쓴다. 파트 카드는 단건 엔진이 §159를 계산하지 않아 결과에 명세가 없다.
@@ -353,6 +355,8 @@ export interface PerPropertyBreakdown
   displayAcquisitionMode?: TransferTaxItemInput["displayAcquisitionMode"];
   /** [echo] 입력 `TransferTaxItemInput.acquisitionIncidentalCost` 그대로 — 신고서 표가 필요경비 칸에서 취득가액 칸으로 옮겨 적는다(표시 전용). */
   acquisitionIncidentalCost?: number;
+  /** [echo] 입력 `TransferTaxItemInput.inheritanceIncidentalCost` 그대로 — 신고서·PDF 취득가액 각주(표시 전용). */
+  inheritanceIncidentalCost?: number;
   /**
    * [echo] 주택→상가 용도변경으로 장기보유특별공제 기산일이 **용도변경일로 옮겨진** 카드만(표시 전용).
    * `date` = 기산일 "YYYY-MM-DD" · `years` = 그날부터 양도일까지 보유연수. 기산일이 취득일이면 싣지 않는다.

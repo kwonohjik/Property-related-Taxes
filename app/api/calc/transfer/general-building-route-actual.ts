@@ -72,6 +72,7 @@ export function buildActualGeneralBuildingCards(
     houseToCommercialConversion, conversionDate, wasMultiHouseAtConversion,
     acquisitionByInheritance, buildingAcquisitionByInheritance,
     inheritedLandValue, inheritedBuildingValue, landSec1639Basis, buildingSec1639Basis,
+    landInheritanceIncidentalCost, buildingInheritanceIncidentalCost,
     landAcquisitionCause, decedentAcquisitionDate, donorAcquisitionDate, buildingDecedentAcquisitionDate,
     landAcquisitionDate, buildingAcquisitionDate, buildingAcquisitionCause,
     landDirectExpenses, buildingDirectExpenses,
@@ -506,6 +507,9 @@ export function buildActualGeneralBuildingCards(
     // §163⑨ 상속·증여 파트의 근거 — 파트 값이 그대로 취득가액인 분기(C1 상속·파트 직접 배정)에서만. 일괄 총액 안분이면 그 값이 아니다.
     const sec1639 = c.propertyType === "land" ? landSec1639Basis : buildingSec1639Basis;
     if (sec1639 && (actualSource === "inherited" || actualSource === "part_input")) c.sec1639Basis = sec1639;
+    // 상속·증여 부대비용 각주(3차 C-1) — 파트 값이 그대로 취득가액인 분기에서만(위와 같은 이유 · 일괄 안분이면 그 값이 아니다).
+    const incidental = c.propertyType === "land" ? landInheritanceIncidentalCost : buildingInheritanceIncidentalCost;
+    if (incidental && (actualSource === "inherited" || actualSource === "part_input")) c.inheritanceIncidentalCost = incidental;
     if (c.propertyType === "land") {
       if (landAcquisitionCause) c.landAcquisitionCause = landAcquisitionCause;
       if (decedentAcquisitionDate) c.decedentAcquisitionDate = decedentAcquisitionDate;

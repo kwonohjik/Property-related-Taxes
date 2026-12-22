@@ -311,6 +311,7 @@ export function buildGeneralBuildingValuation(
     preDeemedFields,
     bgPostDeemedProvisoFields,
     acqLandPerSqm,
+    incidentalEcho,
   } = gbSec1639Acquisition(asset, transferDate, isBurdenedGiftGb);
 
   /**
@@ -333,6 +334,8 @@ export function buildGeneralBuildingValuation(
         ...(buildingPartPrice
           ? { buildingAcquisitionPrice: buildingPartPrice, ...(buildingSec1639Basis ? { buildingSec1639Basis } : {}) }
           : {}),
+        // 파트 슬롯에 들어간 상속·증여 부대비용 — 카드 각주 echo(3차 C-1). 슬롯과 함께만 싣는다.
+        ...incidentalEcho,
       };
   /** F-1 — 파트별 매매사례가액은 **분리 ON + 그 파트가 매매사례일 때만** 싣는다(0이면 미전송). */
   const landSalesCase = separate && landMode === "salesCase" ? parseAmount(asset.landSalesCaseValue) : 0;

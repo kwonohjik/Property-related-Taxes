@@ -193,6 +193,8 @@ export function buildProperties(
       expenses: isSwapCard ? swapNabok : card.expenses + directAddition,
       // 취득 부대비용 몫 echo(표시 전용 — 신고서 취득가액 칸). swap 카드는 필요경비가 나목으로 바뀌므로 싣지 않는다.
       ...(card.acquisitionIncidentalCost && !isSwapCard ? { acquisitionIncidentalCost: card.acquisitionIncidentalCost } : {}),
+      // 상속·증여 부대비용 각주(3차 C-1) — 취득가액 칸 값에 이미 들어 있다. swap 카드는 취득가액을 0으로 두므로 싣지 않는다.
+      ...(card.inheritanceIncidentalCost && !isSwapCard ? { inheritanceIncidentalCost: card.inheritanceIncidentalCost } : {}),
       transferDate: card.transferDate,
       acquisitionDate: card.acquisitionDate,
       // useEstimatedAcquisition=false: aggregate 경로에서는 이미 취득가 계산 완료.

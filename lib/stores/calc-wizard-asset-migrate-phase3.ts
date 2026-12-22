@@ -147,6 +147,9 @@ export function migrateGeneralBuildingFields(a: Record<string, unknown>): void {
   if (a.gbFirstDisclosureBuildingStdPrice === undefined) a.gbFirstDisclosureBuildingStdPrice = "";
   // §163⑨ 상속 취득가액 직접 산정 (Phase 1) — 구 세션 복원 방어
   if (a.gbBuildingInheritedValue === undefined) a.gbBuildingInheritedValue = "";
+  // 3차 C-1(2026-12-23) 일반건물 파트별 상속·증여 부대비용 — 구 세션 복원 방어
+  if (a.gbLandInheritanceIncidentalCost === undefined) a.gbLandInheritanceIncidentalCost = "";
+  if (a.gbBuildingInheritanceIncidentalCost === undefined) a.gbBuildingInheritanceIncidentalCost = "";
   // D3(2026-09-30) 건물 피상속인 취득일 — 구 세션 복원 방어(접근부도 `?? ""`로 방어한다)
   if (a.gbBuildingDecedentAcquisitionDate === undefined) a.gbBuildingDecedentAcquisitionDate = "";
   // gbHasExtension=false 인 legacy 데이터에 나머지 필드가 잘못 저장된 경우 정리

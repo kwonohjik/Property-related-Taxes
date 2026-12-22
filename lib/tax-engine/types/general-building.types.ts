@@ -416,6 +416,9 @@ export type GeneralBuildingInput = {
   /** §163⑨ 상속·증여 파트 취득가액의 근거 — 표시 전용 echo(④가 정하고 실가 파트 카드로 되돌린다 · 세액 무관). */
   landSec1639Basis?: GbSec1639Basis;
   buildingSec1639Basis?: GbSec1639Basis;
+  /** 파트 슬롯에 이미 들어간 상속·증여 취득세 등 부대비용(영 §89①3호) — 표시 전용 echo(3차 C-1 · 실가 파트 카드 `inheritanceIncidentalCost`). */
+  landInheritanceIncidentalCost?: number;
+  buildingInheritanceIncidentalCost?: number;
 };
 
 /** 양도가 안분 결과 */
@@ -590,6 +593,11 @@ export type AssetCardForAggregate = {
    * 옛 결과에는 없다 — 소비처는 `undefined`면 종전 표시(필요경비 칸)를 유지한다. 계획: `gb-ext-incidental-cost-filing-row`.
    */
   acquisitionIncidentalCost?: number;
+  /**
+   * [표시 전용] 이 실가 파트 취득가액(§163⑨ 평가액 · 단서 max 뒤)에 **이미 들어 있는** 상속·증여 취득세 등 부대비용(영 §89①3호) — 세액 불변.
+   * 위 `acquisitionIncidentalCost`(카드 `expenses` 중 취득 부대비용 몫 — 증축 일괄)와 다른 값이다. 계획: inheritance-incidental-remaining-closed C-1.
+   */
+  inheritanceIncidentalCost?: number;
   /**
    * 건물 카드에만 set. 토지 카드는 undefined.
    * `propertyType === "general_building_unit"` 카드에만 의미 있음.

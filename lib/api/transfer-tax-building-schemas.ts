@@ -463,6 +463,9 @@ export const generalBuildingValuationSchema = z.object({
   /** §163⑨ 상속·증여 파트 취득가액의 근거(본문 평가액 / 단서 영 §164 가액) — 결과 산식 문구 전용 echo. 침묵 strip 방지. */
   landSec1639Basis: gbSec1639BasisSchema.optional(),
   buildingSec1639Basis: gbSec1639BasisSchema.optional(),
+  /** 파트 취득가액(위 평가액·파트 슬롯)에 이미 들어간 상속·증여 취득세 등 부대비용(영 §89①3호) — 결과 카드 각주 echo(3차 C-1 · 세액 무관). 침묵 strip 방지. */
+  landInheritanceIncidentalCost: z.number().int().positive().optional(),
+  buildingInheritanceIncidentalCost: z.number().int().positive().optional(),
   /**
    * ⑫ 사례 35: 주택→상가 용도변경 토글.
    * true 시 conversionDate·wasMultiHouseAtConversion 의미 있음. superRefine에서 필수 강제.
