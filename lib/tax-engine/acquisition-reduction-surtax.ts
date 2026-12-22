@@ -18,6 +18,7 @@ import { ACQUISITION_URBAN_REDEV } from "./legal-codes";
 import { ACQUISITION_REGIONAL } from "./legal-codes";
 import { ACQUISITION_BUSINESS, ACQUISITION_BUSINESS_CONST } from "./legal-codes";
 import { calcLimited25 } from "./acquisition-limited-25";
+import { ruralDecreeListBasis } from "./acquisition-rural-decree-era";
 import type { Limited25Params } from "./acquisition-limited-25";
 import { ACQUISITION_VETERAN_CALAMITY } from "./legal-codes";
 import { applyRate } from "./tax-utils";
@@ -93,9 +94,9 @@ export function computeReductionSurtax(args: {
     };
   }
 
-  // 공장 지방 이전(§80 · 농특세령 §4⑦5호) 초과액이 있으면 — 초과액으로 다시 계산한 교육세·6호 차이(감면분 농특세 비과세)
+  // 공장 지방 이전(§80 · 농특세령 §4⑦5호 — 2022.12.31. 이전 취득은 ⑥5호) 초과액이 있으면 — 초과액으로 다시 계산한 교육세·6호 차이(감면분 농특세 비과세)
   if (args.reductionType === "factory_relocation" && args.excessSurtax) {
-    legalBasis.push(ACQUISITION_BUSINESS.RURAL_EXEMPT_DECREE_4_7_5_58_2_80);
+    legalBasis.push(ruralDecreeListBasis(args.acquisitionDate, ACQUISITION_BUSINESS.RURAL_EXEMPT_DECREE_4_7_5_58_2_80, ACQUISITION_BUSINESS.RURAL_EXEMPT_DECREE_4_6_5_58_2_80));
     return {
       localEducationTaxReduction: Math.min(args.localEducationTax, args.excessSurtax.localEducationTaxReduction),
       ruralSpecialTaxOnReduction: 0,
@@ -152,11 +153,11 @@ export function computeReductionSurtax(args: {
     // 농특세령 §4⑦5호 — 「지방세특례제한법」 제33조제1항ㆍ제2항 감면분 비과세(법 §4 12호 위임)
     legalBasis.push(ACQUISITION_AGRI.RURAL_EXEMPT_SEOMIN_33);
   } else if (args.reductionType === "rural_housing") {
-    // 농특세령 §4⑦5호 — 「지방세특례제한법」 제16조제1항 감면분 비과세(법 §4 12호 위임)
-    legalBasis.push(ACQUISITION_REGIONAL.RURAL_EXEMPT_DECREE_4_7_5_16);
+    // 농특세령 §4⑦5호(2022.12.31. 이전 취득은 ⑥5호) — 「지방세특례제한법」 제16조제1항 감면분 비과세(법 §4 12호 위임)
+    legalBasis.push(ruralDecreeListBasis(args.acquisitionDate, ACQUISITION_REGIONAL.RURAL_EXEMPT_DECREE_4_7_5_16, ACQUISITION_REGIONAL.RURAL_EXEMPT_DECREE_4_6_5_16));
   } else if (args.reductionType === "knowledge_center" || args.reductionType === "factory_relocation") {
-    // 농특세령 §4⑦5호 — 「지방세특례제한법」 제58조의2·제80조 감면분 비과세(법 §4 12호 위임) — 명시 분기(else로 떨어지면 20% 부과)
-    legalBasis.push(ACQUISITION_BUSINESS.RURAL_EXEMPT_DECREE_4_7_5_58_2_80);
+    // 농특세령 §4⑦5호(2022.12.31. 이전 취득은 ⑥5호) — 「지방세특례제한법」 제58조의2·제80조 감면분 비과세(법 §4 12호 위임) — 명시 분기(else로 떨어지면 20% 부과)
+    legalBasis.push(ruralDecreeListBasis(args.acquisitionDate, ACQUISITION_BUSINESS.RURAL_EXEMPT_DECREE_4_7_5_58_2_80, ACQUISITION_BUSINESS.RURAL_EXEMPT_DECREE_4_6_5_58_2_80));
   } else if (args.reductionType === "startup") {
     // 농특세법 §4 4의2호(2024.1.1.~) · 그 전 §4 3호 — 「제58조의3」 감면분 비과세
     legalBasis.push(args.acquisitionDate !== undefined && args.acquisitionDate.slice(0, 10) < ACQUISITION_BUSINESS_CONST.SU_VENTURE_ACQ_FROM

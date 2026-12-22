@@ -33,6 +33,8 @@ export const ACQUISITION_REGIONAL = {
   SECTION_75_6_2: "지방세특례제한법 §75의6②",
   /** 농어촌특별세법 시행령 §4⑦5호 — 「지방세특례제한법」 제16조제1항 감면분 비과세(법 §4 12호 위임) */
   RURAL_EXEMPT_DECREE_4_7_5_16: "농어촌특별세법 시행령 §4⑦5호",
+  /** 농어촌특별세법 시행령 §4⑥5호 — 같은 목록의 2022.12.31.까지 시행본 항 번호(`ACQUISITION_BUSINESS_CONST.RURAL_DECREE_LIST_7_FROM`) */
+  RURAL_EXEMPT_DECREE_4_6_5_16: "농어촌특별세법 시행령 §4⑥5호",
   /** 지방세특례제한법 §177의2①2호 — 최소납부(100분의 85) 제외 목록에 「제16조」 → 280만원 이하 전액 면제 */
   MIN_TAX_EXCLUDED_177_2_16: "지방세특례제한법 §177의2①2호",
 } as const;

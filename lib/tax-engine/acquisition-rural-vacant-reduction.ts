@@ -14,6 +14,7 @@ import { applyRate } from "./tax-utils";
 import { readOrdinanceRate, pct, type RegionalAssessArgs } from "./acquisition-pop-decline-reduction";
 import { resolveRuralHousingRegime, resolveVacantHouseRange } from "./acquisition-regional-housing-era";
 import { isRealIsoDate } from "./utc-date";
+import { ruralDecreeListBasis } from "./acquisition-rural-decree-era";
 import type { RegionalHousingDetail } from "./types/acquisition-regional-housing.types";
 
 const won = (n: number) => n.toLocaleString("ko-KR");
@@ -80,7 +81,7 @@ export function assessRuralHousingReduction(args: RegionalAssessArgs): RegionalH
 
   // 취득세액 = 엔진 산출 취득세(중과 반영 · Q-7) — 280만원 이하 면제 · 초과 280만원 공제
   const d = calcFixedDeductionAmount({ assessedTax: acquisitionTax, acquisitionTax, cap: C.RURAL_CAP });
-  legalBasis.push(L.MIN_TAX_EXCLUDED_177_2_16, L.RURAL_EXEMPT_DECREE_4_7_5_16);
+  legalBasis.push(L.MIN_TAX_EXCLUDED_177_2_16, ruralDecreeListBasis(acq, L.RURAL_EXEMPT_DECREE_4_7_5_16, L.RURAL_EXEMPT_DECREE_4_6_5_16));
   const share = input.acquisitionOwnershipShare;
   if (share !== undefined && share > 0 && share < 1) {
     warnings.push("공동취득 — 지분 취득 세액 기준으로 계산했습니다. 주택개량 대상자로 선정된 사람의 지분만 감면 대상이므로 이 계산의 취득자가 선정된 사람이어야 합니다(조심 2017지1037).");
