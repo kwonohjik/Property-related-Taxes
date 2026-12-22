@@ -25,6 +25,7 @@ import { New99FirstContractField } from "@/components/calc/transfer/New99LuxuryH
 import { needsFirstContractAnswer } from "@/lib/tax-engine/transfer-reductions/new-99-acquisition-cause";
 import type { RedevMemberFormScope } from "@/lib/calc/redev-field-scope";
 import { RedevMemberNewHouseFields } from "@/components/calc/transfer/RedevMemberNewHouseFields";
+import { NEW_HOUSING_SUB_ARTICLE } from "@/lib/tax-engine/legal-codes/transfer-house";
 
 type New99Form = Extract<AssetReductionForm, { type: "new_99" }>;
 
@@ -118,6 +119,10 @@ export function New99InputForm({
           <div>
             <label className="mb-1 block text-sm font-medium">최초 매매계약일 (비우면 자산 매매계약일 사용)</label>
             <DateInput data-field="reduction.new_99.contractDate99" value={value.contractDate99} onChange={(v) => onChange({ contractDate99: v })} />
+            <p className="mt-1 text-micro text-muted-foreground leading-relaxed" data-testid="new99-unfinished-acq-date-hint">
+              잔금을 치른 날까지 주택이 완공되지 않았다면 취득일은 잔금일이 아니라 완공된 날(사용승인일 — 그 전에 사실상 사용했거나
+              임시사용승인을 받았으면 그중 빠른 날)입니다. 자산의 취득일을 확인하세요 ({NEW_HOUSING_SUB_ARTICLE.UNFINISHED_ASSET_ACQ_DATE}).
+            </p>
           </div>
         ) : (
           <div>
