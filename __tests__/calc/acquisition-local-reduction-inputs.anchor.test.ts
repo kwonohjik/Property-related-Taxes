@@ -365,6 +365,19 @@ describe("소재지 코드 · 표시 보조", () => {
     expect(line(pd({ regionCode: "", regionCodeManual: "12210", balancePaymentDate: "2026-08-01" }))).toContain("인구감소관심지역으로 지정됐지만 광역시 소재라");
     expect(engineOf(pd({ regionCode: "26200" })).popDeclineDetail?.ineligibleReasons.join(" ")).toContain("인구감소지역으로 지정된 곳이지만 광역시");
   });
+  it("AF-25 저장본 철거일 형식 이상값 — normalize는 보존 · ⑧이 형식에서 막는다(⑫ 400 선차단) · 달력에 없는 날은 엔진 사유", () => {
+    for (const bad of ["2026.03.10", "abc", "2026-3-10"]) {
+      const f = vh({ vacantHouseDemolishDate: bad });
+      expect(normalizeAcquisitionForm(f as unknown as Record<string, unknown>).vacantHouseDemolishDate).toBe(bad);
+      expect(validateStep(5, f)).toMatch(/빈집 정비 감면.*철거.*날짜/);
+      expect(acquisitionTaxInputSchema.safeParse(buildAcquisitionTaxBody(f)).success).toBe(false);
+    }
+    // 형식이 맞으면 ⑧ 통과 · ⑫ 통과(달력에 없는 날은 엔진 불성립 사유 — 형제 대조)
+    expect(validateStep(5, vh())).toBeNull();
+    const feb30 = vh({ vacantHouseDemolishDate: "2026-02-30" });
+    expect(validateStep(5, feb30)).toBeNull();
+    expect(engineOf(feb30).vacantHouseDetail?.ineligibleReasons.join(" ")).toContain("달력에 없는 날짜");
+  });
   it("AF-24 비영리법인 건물 신축 2억 · 철거 2026-03-10 → ④ body에 빈집 칸이 실리고 엔진 750,000 경감(법인과 같음)", () => {
     const f = vh({ acquiredBy: "nonprofit", propertyType: "building" });
     expect(validateStep(5, f)).toBeNull();
