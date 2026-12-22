@@ -28,7 +28,8 @@ const D = (s: string) => new Date(s);
 const house = (id: string, acq: string, isInherited = false) =>
   ({ id, acquisitionDate: D(acq), officialPrice: 0, region: "capital", isInherited, isLongTermRental: false }) as HouseInfo;
 const right = (id: string, acq: string, type: PresaleRight["type"] = "redevelopment_right") =>
-  ({ id, type, acquisitionDate: D(acq), region: "capital", managementDisposalApprovalDate: D("2015-02-04") }) as PresaleRight;
+  // 원조합원(기존주택) — 승계취득·경위 모름은 대체주택 특례 불성립(N-02 · 사전-2023-법규재산-0102)이라 구성 판정을 보려면 경위를 채운다.
+  ({ id, type, acquisitionDate: D(acq), region: "capital", managementDisposalApprovalDate: D("2015-02-04"), memberOrigin: "original_house" }) as PresaleRight;
 
 const REPL = {
   businessApprovalDate: D("2014-06-15"),

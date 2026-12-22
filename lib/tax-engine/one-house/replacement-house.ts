@@ -31,6 +31,7 @@
 import { isWithinDeadline } from "../civil-period";
 import { resolve1562DeadlineYears } from "../data/article-156-2-completion-era";
 import { isHeirInheritedHouse, isHeirInheritedRight } from "../transfer-inheritance-exclusion";
+import { TRANSFER } from "../legal-codes";
 import type { TransferTaxInput } from "../types/transfer.types";
 
 export type ReplacementHouseInput = Pick<
@@ -83,6 +84,66 @@ export function replacementHouseHeldAfterAcquisitionUnits(input: ReplacementHous
   return houses + rights;
 }
 
+/**
+ * 취득 경위(N-02 · 2026-12-22 리뷰) — 본문은 「국내에 1주택을 소유한 1세대가 **그 주택에 대한** 재개발사업 … 시행기간 동안 거주하기 위하여」다.
+ * 대체주택 취득 전에 보유한 조합원입주권을 **승계취득**했으면 세대가 소유하던 주택이 재개발된 것이 아니다 —
+ * 사전-2023-법규재산-0102(법규과-1195, 2023.5.9.): 승계취득 후 다른 주택을 취득하면 「대체주택 특례를 적용받을 수 없는 것」.
+ * 같은 조 ⑧4호·⑨3호 가·나목도 최초 조합원입주권과 승계취득을 나눠 적는다.
+ *
+ * - 경위 미입력(모름)은 원조합원·승계취득의 결론이 갈리므로 불성립 + 확인 필요다(`memberOrigin` 규약 — 화면은 ⑧이 입력을 강제한다).
+ * - 상가·토지 원조합원(`original_non_house`)은 해석 확인 전이라 막지 않는다(리뷰 Q-7 — 사용자 결정 대기).
+ * - 상속받은 권리는 §156의2⑦이 따로 정해 세지 않는다(위 `replacementHouseHeldUnits`와 달리 경위 판정 대상이 아니다).
+ */
+export type ReplacementHouseOriginBlock = { kind: "successor" | "unknown"; rightAcquisitionDate: Date };
+
+export function replacementHouseOriginBlock(input: ReplacementHouseInput): ReplacementHouseOriginBlock | undefined {
+  const acq = input.acquisitionDate.getTime();
+  const held = (input.presaleRights ?? []).filter(
+    (r) => r.type === "redevelopment_right" && !isHeirInheritedRight(r) && r.acquisitionDate.getTime() < acq,
+  );
+  const successor = held.find((r) => r.memberOrigin === "successor");
+  if (successor) return { kind: "successor", rightAcquisitionDate: successor.acquisitionDate };
+  const unknown = held.find((r) => r.memberOrigin === undefined);
+  if (unknown) return { kind: "unknown", rightAcquisitionDate: unknown.acquisitionDate };
+  return undefined;
+}
+
+const fmtDay = (d: Date) => `${d.getUTCFullYear()}.${d.getUTCMonth() + 1}.${d.getUTCDate()}.`;
+
+/** 위 경위 불성립의 사유 문장 — 판정 메뉴 「적용되지 않은 특례」·§89② 배제 사유·계산기 경고가 같은 문장을 쓴다. */
+export function replacementHouseOriginReason(block: ReplacementHouseOriginBlock): string {
+  if (block.kind === "successor") {
+    return (
+      `대체주택 취득 전에 보유한 조합원입주권(${fmtDay(block.rightAcquisitionDate)} 취득)을 승계취득했습니다 — ` +
+      "§156의2⑤는 1주택을 소유한 1세대가 「그 주택에 대한」 재개발·재건축 기간에 거주하려고 취득한 대체주택에만 적용하므로 " +
+      "대체주택 특례를 적용하지 않았습니다(사전-2023-법규재산-0102)."
+    );
+  }
+  return (
+    `대체주택 취득 전에 보유한 조합원입주권(${fmtDay(block.rightAcquisitionDate)} 취득)의 취득 경위(원조합원·승계취득)가 입력되지 않아 ` +
+    "대체주택 특례를 적용하지 않았습니다(확인 필요) — 승계취득이면 적용되지 않으므로(사전-2023-법규재산-0102) 분양권·입주권 목록에서 취득 경위를 선택하세요."
+  );
+}
+
+/** 「선언했는데 왜 적용되지 않았나」 — 경위 불성립만 말한다(판정 메뉴 `unmetExceptions` · 계산기 경고 `CALC_WARNING_UNMET_IDS`). */
+export const REPLACEMENT_HOUSE_ORIGIN_UNMET_ID = "156-2-5-replacement-house-origin";
+
+export function collectReplacementHouseOriginUnmet(
+  input: ReplacementHouseInput,
+): { id: string; label: string; legalBasis: string; reasons: string[] }[] {
+  if (!input.replacementHouse) return [];
+  const block = replacementHouseOriginBlock(input);
+  if (!block) return [];
+  return [
+    {
+      id: REPLACEMENT_HOUSE_ORIGIN_UNMET_ID,
+      label: "재개발·재건축 대체주택 특례",
+      legalBasis: TRANSFER.REPLACEMENT_HOUSE_156_2_5,
+      reasons: [replacementHouseOriginReason(block)],
+    },
+  ];
+}
+
 /** §156의2⑤ 요건을 모두 갖췄는가 — 선언이 없으면 false */
 export function meetsReplacementHouse(input: ReplacementHouseInput): boolean {
   const rh = input.replacementHouse;
@@ -103,6 +164,7 @@ export function meetsReplacementHouse(input: ReplacementHouseInput): boolean {
     rh.willResideNewHouse === true &&
     replacementHouseHeldUnits(input) <= 1 &&
     replacementHouseHeldAfterAcquisitionUnits(input) === 0 &&
-    (input.householdHousingCount ?? 0) < 3
+    (input.householdHousingCount ?? 0) < 3 &&
+    replacementHouseOriginBlock(input) === undefined
   );
 }

@@ -47,6 +47,7 @@ import { baseRequirementPhrase } from "./base-requirement-phrase";
 import { overlappedTemporaryTwoHouseTimingReasons } from "./unmet-deadline-reasons";
 import { temporaryTwoHouseOrderReason } from "./new-house-origin";
 import { collectInheritedUnmet } from "./unmet-inherited";
+import { collectReplacementHouseOriginUnmet, REPLACEMENT_HOUSE_ORIGIN_UNMET_ID } from "./replacement-house";
 import { deadlineEndFrom, isWithinDeadline } from "../civil-period";
 import type { OneHouseJudgeInput, OneHouseUnmetException } from "./types";
 
@@ -103,6 +104,7 @@ export function collectUnmetExceptions(
     ...collectCulturalHeritageUnmet(input, oneHouseRules),
     ...collectRuralUnmet(input, oneHouseRules),
     ...collectRental4hoUnmet(input), // OH-38 삭제 전 §154①4호
+    ...collectReplacementHouseOriginUnmet(input), // N-02 §156의2⑤ 입주권 승계취득
   ];
 }
 
@@ -343,7 +345,11 @@ function pushInheritedBothPoolsCapReason(reasons: string[], input: OneHouseJudge
 /** §155① 종전·신규 취득 선후 불충족(D-1) — 1년 요건 면제 사유가 있어도 불성립이라 따로 싣는다 */
 export const TEMP_TWO_HOUSE_ORDER_UNMET_ID = "155-1-acquisition-order";
 /** 계산기 결과 경고로 옮기는 미충족 특례 — 판정 메뉴 「적용되지 않은 특례」와 같은 사유를 계산기·부담부증여 결과에도 낸다 */
-export const CALC_WARNING_UNMET_IDS: ReadonlySet<string> = new Set([RENTAL_4HO_UNMET_ID, TEMP_TWO_HOUSE_ORDER_UNMET_ID]);
+export const CALC_WARNING_UNMET_IDS: ReadonlySet<string> = new Set([
+  RENTAL_4HO_UNMET_ID,
+  TEMP_TWO_HOUSE_ORDER_UNMET_ID,
+  REPLACEMENT_HOUSE_ORIGIN_UNMET_ID,
+]);
 
 function collectTemporaryTwoHouseUnmet(
   input: OneHouseJudgeInput,

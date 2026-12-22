@@ -170,7 +170,8 @@ function replacementForm(on: boolean): Form {
       contractTotalPrice: "900,000,000",
       householdHousingCount: "1",
       presaleRights: [
-        { id: "r-prev", type: "redevelopment_right", acquisitionDate: "2012-01-01", region: "capital" },
+        // 원조합원 — 화면 ⑧이 경위를 필수로 받는다(경위 모름·승계취득은 대체주택 불성립 · N-02).
+        { id: "r-prev", type: "redevelopment_right", acquisitionDate: "2012-01-01", region: "capital", memberOrigin: "original_house" },
       ],
       residencePeriodMonths: "16",
       replacementHouseSpecial: on,
