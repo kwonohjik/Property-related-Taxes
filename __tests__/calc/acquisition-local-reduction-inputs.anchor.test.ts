@@ -90,6 +90,9 @@ describe("술어 격자 — 카드 노출 (원인 × 취득자 × 물건)", () =
     ["상속", { acquisitionCause: "inheritance" }, false, false, false, false],
     ["법인 매매", { acquiredBy: "corporation" }, false, false, false, false],
     ["법인 신축", { acquiredBy: "corporation", acquisitionCause: "new_construction" }, false, false, false, true],
+    // AF-24 — §75의6①은 취득자 제한 문언이 없다(엔진도 취득자를 보지 않는다) → 비영리법인도 카드가 보인다
+    ["비영리법인 신축", { acquiredBy: "nonprofit", acquisitionCause: "new_construction" }, false, false, false, true],
+    ["비영리법인 건물 신축", { acquiredBy: "nonprofit", propertyType: "building", acquisitionCause: "new_construction" }, false, false, false, true],
     ["국가·지자체 신축", { acquiredBy: "government", acquisitionCause: "new_construction" }, false, false, false, false],
     ["토지 매매", { propertyType: "land" }, false, false, false, false],
     ["건물 신축", { propertyType: "building", acquisitionCause: "new_construction" }, false, false, false, true],
@@ -361,6 +364,15 @@ describe("소재지 코드 · 표시 보조", () => {
     expect(line(pd({ regionCode: "41650" }))).toContain("인구감소관심지역으로 지정됐지만 수도권 소재라 대상이 아닙니다");
     expect(line(pd({ regionCode: "", regionCodeManual: "12210", balancePaymentDate: "2026-08-01" }))).toContain("인구감소관심지역으로 지정됐지만 광역시 소재라");
     expect(engineOf(pd({ regionCode: "26200" })).popDeclineDetail?.ineligibleReasons.join(" ")).toContain("인구감소지역으로 지정된 곳이지만 광역시");
+  });
+  it("AF-24 비영리법인 건물 신축 2억 · 철거 2026-03-10 → ④ body에 빈집 칸이 실리고 엔진 750,000 경감(법인과 같음)", () => {
+    const f = vh({ acquiredBy: "nonprofit", propertyType: "building" });
+    expect(validateStep(5, f)).toBeNull();
+    expect(parse(f).body).toMatchObject({ isVacantHouseReduction: true, vacantHouseDemolishDate: "2026-03-10" });
+    expect(engineOf(f).vacantHouseDetail?.amount).toBe(750_000);
+    expect(engineOf(vh({ acquiredBy: "corporation", propertyType: "building" })).vacantHouseDetail?.amount).toBe(750_000);
+    // 미응답은 ⑧이 막는다(카드가 보이므로 술어 동기화)
+    expect(validateStep(5, vh({ acquiredBy: "nonprofit", propertyType: "building", vacantHouseMultiUnit: "" }))).toMatch(/공동주택·오피스텔인지/);
   });
   it("AF-23 미분양 가액 대조 줄 — 공동명의는 주택 전체 가액으로(엔진 판정과 같은 결론)", () => {
     const f = ua({ acquisitionOwnershipShare: "0.5" });

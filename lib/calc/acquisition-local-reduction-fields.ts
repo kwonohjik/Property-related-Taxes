@@ -35,6 +35,7 @@ import { lookupSigungu } from "@/lib/korean-law/sigungu-codes";
 
 const POP_CAUSES = ["purchase", "auction", "exchange", "new_construction"];
 const RURAL_CAUSES = ["new_construction", "extension", "reconstruction"];
+const VACANT_ACQUIRERS: readonly string[] = ["individual", "corporation", "nonprofit"];
 
 /** 조례 추가 경감율 입력(%) 상한 — 법정 범위 0~25% */
 export const ORDINANCE_MAX_PERCENT = C.ORDINANCE_MAX * 100;
@@ -216,7 +217,7 @@ export function ruralAreaLine(form: FormState): string {
 
 export interface VacantHouseFlags {
   acquisitionDate: string;
-  /** 카드 노출 — 개인·법인 · 주택·건물 · 신축 */
+  /** 카드 노출 — 개인·법인·비영리법인(§75의6①은 취득자 제한 문언 없음 · 국가 등은 §9① 비과세) · 주택·건물 · 신축 */
   visible: boolean;
   /** 카드 켬 — 철거일·취득일 관계는 엔진이 사유로 판정한다 */
   on: boolean;
@@ -226,7 +227,8 @@ export interface VacantHouseFlags {
 
 export function vacantHouseFlags(form: FormState, acquisitionDate?: string): VacantHouseFlags {
   const date = dateOf(form, acquisitionDate);
-  const visible = (form.acquiredBy === "individual" || form.acquiredBy === "corporation")
+  // §75의6①은 취득자를 가리지 않는다(엔진도 취득자를 보지 않는다 · AF-24) — 국가·지자체 등은 지방세법 §9① 비과세라 카드가 필요 없다
+  const visible = VACANT_ACQUIRERS.includes(form.acquiredBy)
     && (form.propertyType === "housing" || form.propertyType === "building")
     && form.acquisitionCause === "new_construction";
   const on = visible && form.isVacantHouseReduction;
