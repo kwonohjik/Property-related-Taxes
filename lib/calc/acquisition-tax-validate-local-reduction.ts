@@ -56,7 +56,7 @@ function validateRuralHousing(form: FormState): string | null {
   if (!form.ruralHousingSelected) return `${head} — 생활환경정비사업 주택개량 대상자로 선정됐는지 확인하세요 — ${off}`;
   if (!form.ruralHousingResideIntent) return `${head} — 본인과 가족이 상시 거주할 목적인지 확인하세요 — ${off}`;
   if (!(parseFloat(form.areaSqm) > 0)) return `${head} — 연면적(㎡)을 입력하세요 (1단계 물건 상세${form.acquisitionCause === "extension" ? " — 증축은 새로 증축한 면적" : ""}).`;
-  if (f.existingArea && !(parseFloat(form.ruralHousingExistingArea) >= 0)) return `${head} — 증축 전 기존 주거용 건축물 연면적(㎡)을 입력하세요 (새로 증축한 면적과 합산해 150㎡ 판정).`;
+  if (f.existingArea && !(parseFloat(form.ruralHousingExistingArea) >= 0)) return `${head} — 증축 전 기존 주거용 건축물 연면적(㎡)을 입력하세요 (새로 증축한 면적과 합산해 150㎡ 요건과 농어촌특별세 국민주택 규모를 판정).`;
   if (!answered(form.ruralHousingOvercrowded)) return `${head} — 과밀억제권역에 있는지 선택하세요.`;
   if (f.resided1Year && !answered(form.ruralHousingResided1Year)) return `${head} — 취득일 현재 해당 시·군·구에 1년 이상 계속 거주했는지 선택하세요 (과밀억제권역).`;
   if (f.residentAtAcq && !answered(form.ruralHousingResidentAtAcq)) return `${head} — 취득일 현재 해당 시·군·구에 거주하는지 선택하세요 (2019.1.1.~2021.12.31. 취득분).`;

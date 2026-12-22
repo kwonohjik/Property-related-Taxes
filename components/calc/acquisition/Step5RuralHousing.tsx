@@ -93,7 +93,7 @@ export function Step5RuralHousing({ form, set }: Props) {
               <div data-testid="rural-housing-existing-area">
                 <label className={labelCls}>증축 전 기존 주거용 건축물 연면적</label>
                 <DecimalInput value={form.ruralHousingExistingArea} onChange={(v) => set("ruralHousingExistingArea", v)} unit="㎡" data-testid="rural-housing-existing-area-input" />
-                <p className={hintCls}>1단계 면적 칸에는 새로 증축한 연면적을 입력하세요 — 두 면적을 합산해 150㎡ 이하인지 판정합니다</p>
+                <p className={hintCls}>1단계 면적 칸에는 새로 증축한 연면적을 입력하세요 — 두 면적을 합산한 증축 후 연면적으로 150㎡ 이하 요건과 농어촌특별세 국민주택 규모(85㎡ · 수도권 외 읍·면 100㎡)를 판정합니다(국민주택 규모 판정 단위는 확인 필요)</p>
               </div>
             )}
             <p data-testid="rural-housing-area-line" className="text-xs">{areaLine}</p>

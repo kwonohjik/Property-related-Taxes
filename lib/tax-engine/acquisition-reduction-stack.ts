@@ -26,6 +26,7 @@
  * 두 개의 감면규정을 모두 적용할 수 있다」)과 천재지변 피해(§92 — 현행 단서에도 있다)도 받는다 — `PrimaryReduction`으로 일반화(§73 계산은 그대로).
  */
 import { ACQUISITION_REPLACEMENT } from "./legal-codes";
+import { resolveNationalHousingScaleArea } from "./acquisition-rural-vacant-reduction";
 import { computeReductionSurtax } from "./acquisition-reduction-surtax";
 import type { ReductionSurtaxResult } from "./acquisition-reduction-surtax";
 import { selfCultivationShareText } from "./acquisition-self-cultivation-reduction";
@@ -123,7 +124,7 @@ export function applyStackedReduction(a: {
     acquisitionDate: args.acquisitionDate,
     localEducationTax: Math.max(0, args.additional.localEducationTax - repSurtax.localEducationTaxReduction),
     propertyType: args.input.propertyType,
-    areaSqm: args.input.areaSqm,
+    areaSqm: resolveNationalHousingScaleArea(args.input).areaSqm,
     isRuralRegion: args.input.isRuralRegion,
     ruralSpecialTax: Math.max(0, args.ruralSpecialTax - repSurtax.ruralSpecialTaxReduction),
     ruralSpecialTaxBase: excessBase,

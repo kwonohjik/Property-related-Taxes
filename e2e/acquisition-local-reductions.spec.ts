@@ -109,9 +109,9 @@ async function houseBuyToStep5(page: Page, opts: { price: string; area: string; 
 }
 
 /** 주택 신축 → 5단계. 공사비 cost · 연면적 area · 사용승인일 date */
-async function houseBuildToStep5(page: Page, opts: { cost: string; area: string; date: [string, string, string] }) {
+async function houseBuildToStep5(page: Page, opts: { cost: string; area: string; date: [string, string, string]; cause?: "new_construction" | "extension" }) {
   await open(page);
-  await pickCause(page, "new_construction");
+  await pickCause(page, opts.cause ?? "new_construction");
   await fillAndVerify(page.getByPlaceholder("공사비 + 설계비 합계"), opts.cost);
   await fillFirstDate(page, ...opts.date);
   await next(page); // 0 → 1
@@ -269,6 +269,25 @@ test("[RH-2] 신축 3억 — 280만원 공제 · 합계 6,400,000", async ({ pag
   expect(data.reductionAmount).toBe(2_800_000);
   expect(data.totalTaxAfterReduction).toBe(6_400_000);
   await expect(page.getByTestId("rural-housing-detail")).toContainText("280만원 공제");
+});
+
+test("[RH-3] 증축 — 기존 60㎡ + 증축 50㎡ · 공사비 3억 · 6호 농특세는 증축 후 110㎡로 판정(Q-1) · 합계 6,400,000", async ({ page }) => {
+  await houseBuildToStep5(page, { cost: "300000000", area: "50", date: ["2026", "06", "01"], cause: "extension" });
+  await turnOn(page, RH);
+  await turnOn(page, "주택개량 대상자로 선정됨");
+  await turnOn(page, "본인과 가족이 상시 거주할 목적");
+  await expect(page.getByTestId("rural-housing-existing-area")).toContainText("농어촌특별세 국민주택 규모");
+  await fillAndVerify(page.getByTestId("rural-housing-existing-area-input"), "60");
+  await expect(page.getByTestId("rural-housing-area-line")).toContainText("= 110㎡ — 150㎡ 이하 충족");
+  await page.getByTestId("rural-housing-overcrowded-no").check();
+
+  const { data, body } = await calcWithBody(page);
+  expect(body).toMatchObject({ isRuralHousingReduction: true, ruralHousingExistingArea: 60, areaSqm: 50 });
+  expect(data.reductionType).toBe("rural_housing");
+  expect(data.ruralSpecialTax).toBe(600_000);
+  expect(data.ruralSpecialTaxReduction).toBe(280_000);
+  expect(data.totalTaxAfterReduction).toBe(6_400_000);
+  expect((data.warnings as string[]).some((w) => w.includes("증축 후 연면적 110㎡") && w.includes("확인 필요"))).toBe(true);
 });
 
 test("[VH-1] 빈집 철거 2026-03-10 후 신축 2억 100㎡ · 2027-06-01 — 25% 경감 750,000 · 합계 5,565,000", async ({ page }) => {
