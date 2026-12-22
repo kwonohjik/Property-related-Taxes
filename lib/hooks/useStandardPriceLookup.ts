@@ -79,9 +79,14 @@ export function currentYearNoticeDate(
 
 export function useStandardPriceLookup(defaultPropertyType = "housing") {
   const currentYear = new Date().getFullYear();
-  const yearOptions = Array.from({ length: currentYear - 1984 }, (_, i) => String(currentYear - i));
-
   const [year, setYear] = useState(() => getDefaultPriceYear("", defaultPropertyType));
+  /**
+   * 연도 목록 — 올해부터 1985년까지, 단 현재 연도 상태가 그보다 이르면 그 연도까지 넓힌다.
+   * 기준일로 정한 연도(예: 1985-01-01 → 1984)가 목록에 없으면 `<select>`가 첫 항목(올해)을 보여 주면서 조회는 숨은 상태 연도로 나가
+   * 화면과 조회 연도가 어긋났다(2026-12-22 실측). 계획서: docs/00-pm/std-price-year-pre1985.plan.md (Q-1 a)
+   */
+  const lowestYear = Math.min(1985, Number(year) || 1985);
+  const yearOptions = Array.from({ length: currentYear - lowestYear + 1 }, (_, i) => String(currentYear - i));
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState<LookupMsg | null>(null);
   const [announcedLabel, setAnnouncedLabel] = useState<string>("");

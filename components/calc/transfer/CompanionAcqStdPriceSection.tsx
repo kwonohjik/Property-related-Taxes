@@ -67,7 +67,11 @@ export function CompanionAcqStdPriceSection({
 }: Props) {
   const propertyKind = toPropertyKind(props.assetKind);
   const successorPhdView = props.asset ? successorAptPhdAssistView(props.asset) : undefined;
-  const pre1990ForceYear = acqDatePre1990 ? "1990" : undefined;
+  // 1990.8.30. 전 취득 → 조회 연도 1990 고정(토지 §164④ 흐름과 함께 들어왔다 — 토지는 같은 조건에서 조회가 꺼진다).
+  // 주택은 고정하지 않는다 — 취득일(의제취득일 1985.1.1. 포함) 현재 직전 고시분(§164③) 연도가 기준일로 정해진다(1985-01-01 → 1984).
+  // 건물은 그대로 둔다(확인 필요 V-1). 계획서: docs/00-pm/std-price-year-pre1985.plan.md (Q-2 a)
+  const isHousingKind = propertyKind === "house_individual" || propertyKind === "house_apart";
+  const pre1990ForceYear = acqDatePre1990 && !isHousingKind ? "1990" : undefined;
   /**
    * 취득시 기준시가 위젯이 곱할 면적이 「양도분」인가 — ④와 **같은 술어**를 쓴다(§9-7).
    * 갈리면 화면이 파생한 총액과 엔진이 쓰는 면적이 어긋난다.
