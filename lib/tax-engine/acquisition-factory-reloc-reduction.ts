@@ -70,7 +70,12 @@ export function assessFactoryRelocReduction(args: FactoryRelocAssessArgs): Busin
   if (input.factoryRelocOldLeased !== "yes" && input.factoryRelocOldLeased !== "no") reasons.push("(입력 필요) 대도시 공장이 임차한 공장인지 선택해야 합니다.");
   const trial = input.factoryRelocTrialRunDays;
   if (trial !== undefined && (!Number.isInteger(trial) || trial < 0)) reasons.push("시운전 기간(일)은 0 이상의 정수여야 합니다.");
-  const constStart = input.factoryRelocJustCause === true || !isLand ? day(input.factoryRelocConstructionStartDate, "착공일", false) : day(input.factoryRelocConstructionStartDate, "착공일(토지 취득은 6개월 안 공사 시작 · 정당한 사유가 있으면 생략)");
+  // 4호 — 토지만 취득하면 착공일, 건축물 또는 토지·건축물 동시 취득이면 사업 시작일로 판정(정당한 사유면 기한을 보지 않으므로 묻지 않는다)
+  const justCause = input.factoryRelocJustCause === true;
+  const withBuilding = input.factoryRelocLandWithBuilding;
+  if (isLand && !justCause && withBuilding !== "yes" && withBuilding !== "no") reasons.push("(입력 필요) 토지를 건축물과 동시에 취득했는지 선택해야 합니다(규칙 §8②4호 — 동시 취득이면 6개월 안 사업 시작, 토지만이면 6개월 안 착공).");
+  const landOnly = isLand && withBuilding === "no";
+  const constStart = justCause || !landOnly ? day(input.factoryRelocConstructionStartDate, "착공일", false) : day(input.factoryRelocConstructionStartDate, "착공일(토지만 취득하면 6개월 안 공사 시작 · 정당한 사유가 있으면 생략)");
   if (reasons.length > 0) return fail();
 
   const leased = input.factoryRelocOldLeased === "yes";
@@ -92,14 +97,14 @@ export function assessFactoryRelocReduction(args: FactoryRelocAssessArgs): Busin
   const closeEnd = periodEndIso(closeFrom, C.FR_CLOSE_MONTHS);
   if (closed! > closeEnd) reasons.push(`대도시 공장 철거·폐쇄일(${closed})이 이전지 사업 시작일(${newStart})부터 6개월(시운전 ${trialDays}일 제외) 기한(${closeEnd})을 넘었습니다 (규칙 §8②3호).`);
   else if (closed === closeEnd) confirmNotes.push(`철거·폐쇄일이 기한(${closeEnd}) 당일입니다 — 기한 경계 산입은 해석례를 찾지 못했습니다(확인 필요).`);
-  // 4호 — 토지는 취득일부터 6개월 안 공사 시작, 건축물은 6개월 안 사업 시작(정당한 사유 예외)
+  // 4호 — 토지만 취득하면 취득일부터 6개월 안 공사 시작, 건축물 또는 토지·건축물 동시 취득은 6개월 안 사업 시작(정당한 사유 예외)
   const buildEnd = periodEndIso(acq, C.FR_CONSTRUCTION_MONTHS);
-  if (input.factoryRelocJustCause === true) {
+  if (justCause) {
     confirmNotes.push("규칙 §8②4호 단서 정당한 사유가 있다고 입력해 6개월 기한을 판정하지 않았습니다 — 정당한 사유의 인정은 사실관계에 따르므로 확인 필요입니다.");
-  } else if (isLand) {
+  } else if (landOnly) {
     if (constStart! > buildEnd) reasons.push(`토지 취득일(${acq})부터 6개월 기한(${buildEnd}) 안에 공장용 건축물 공사를 시작하지 않았습니다 — 착공일 ${constStart} (규칙 §8②4호).`);
   } else if (newStart! > buildEnd) {
-    reasons.push(`건축물 취득일(${acq})부터 6개월 기한(${buildEnd}) 안에 이전지 사업을 시작하지 않았습니다 — 사업 시작일 ${newStart} (규칙 §8②4호).`);
+    reasons.push(`${isLand ? "토지와 건축물을 동시에 취득한" : "건축물"} 취득일(${acq})부터 6개월 기한(${buildEnd}) 안에 이전지 사업을 시작하지 않았습니다 — 사업 시작일 ${newStart} (규칙 §8②4호).`);
   }
 
   // 초과액(규칙 §8③④) — 세 칸은 함께 입력(부분 입력은 입력 필요). 모두 비면 초과액 입력 없음 → 0으로 계산하고 확인 필요 고지

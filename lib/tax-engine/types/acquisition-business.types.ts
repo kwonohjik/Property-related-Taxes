@@ -74,7 +74,9 @@ export interface BusinessReductionInput {
   factoryRelocTrialRunDays?: number;
   /** 규칙 §8②3호 대도시 공장 철거·폐쇄일(예정일 가능) */
   factoryRelocOldClosedDate?: string;
-  /** 규칙 §8②4호 토지 취득 시 착공일(예정일 가능) */
+  /** 규칙 §8②4호 토지를 건축물과 동시에 취득했는가(토지일 때만) — 「예」면 착공일 대신 6개월 안 사업 시작으로 판정 · 미응답 `""` */
+  factoryRelocLandWithBuilding?: "" | "yes" | "no";
+  /** 규칙 §8②4호 토지만 취득할 때 착공일(예정일 가능) */
   factoryRelocConstructionStartDate?: string;
   /** 규칙 §8②4호 단서 정당한 사유 */
   factoryRelocJustCause?: boolean;

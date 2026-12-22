@@ -148,9 +148,13 @@ export interface FactoryRelocFlags {
   on: boolean;
   outOfRange: boolean;
   isLand: boolean;
-  /** 토지 — 정당한 사유 칸 */
+  /** 토지 — 건축물과 동시에 취득했는지 묻는 칸(규칙 §8②4호) */
+  landWithBuilding: boolean;
+  /** 토지만 취득(동시 취득 「아니오」) — 착공일 칸 */
+  constructionDate: boolean;
+  /** 정당한 사유 칸 — 토지·건축물 모두(규칙 §8②4호 단서는 착공·사업 시작 둘 다에 걸린다 · AF-06) */
   justCause: boolean;
-  /** 토지 + 정당한 사유 없음 — 착공일 필수 */
+  /** 토지만 취득 + 정당한 사유 없음 — 착공일 필수 */
   constructionStart: boolean;
   /** 초과액 「예」 — 가액 기준·합계 네 칸 */
   exceeds: boolean;
@@ -162,12 +166,15 @@ export function factoryRelocFlags(form: FormState, acquisitionDate?: string): Fa
   const visible = bizTaxpayer(form) && isBuildingOrLand(form) && FACTORY_CAUSES.includes(form.acquisitionCause);
   const on = visible && form.isFactoryRelocReduction && !range;
   const isLand = form.propertyType === "land";
+  const landOnly = on && isLand && form.factoryRelocLandWithBuilding === "no";
   return {
     acquisitionDate: date, range, visible, on,
     outOfRange: visible && form.isFactoryRelocReduction && !!range,
     isLand,
-    justCause: on && isLand,
-    constructionStart: on && isLand && !form.factoryRelocJustCause,
+    landWithBuilding: on && isLand,
+    constructionDate: landOnly,
+    justCause: on,
+    constructionStart: landOnly && !form.factoryRelocJustCause,
     exceeds: on && form.factoryRelocExceeds === "yes",
   };
 }
@@ -198,7 +205,10 @@ export function factoryRelocDatePreview(form: FormState, acquisitionDate: string
     const closeFrom = format(addDays(parseISO(newStart), days), "yyyy-MM-dd");
     parts.push(`철거·폐쇄 기한 ${periodEndIso(closeFrom, C.FR_CLOSE_MONTHS)}까지`);
     const buildEnd = periodEndIso(acquisitionDate, C.FR_CONSTRUCTION_MONTHS);
-    parts.push(`${form.propertyType === "land" ? "착공" : "사업 시작"} 기한 ${buildEnd}까지`);
+    // 규칙 §8②4호 — 토지만 취득하면 착공, 건축물·토지와 건축물 동시 취득이면 사업 시작
+    const isLand = form.propertyType === "land";
+    const what = !isLand || form.factoryRelocLandWithBuilding === "yes" ? "사업 시작" : form.factoryRelocLandWithBuilding === "no" ? "착공" : "착공(토지만 취득)·사업 시작(건축물과 동시 취득)";
+    parts.push(`${what} 기한 ${buildEnd}까지`);
   }
   return parts.length > 0 ? parts.join(" · ") : undefined;
 }

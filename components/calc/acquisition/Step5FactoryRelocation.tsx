@@ -59,7 +59,7 @@ export function Step5FactoryRelocation({ form, set }: Props) {
   - 이전한 공장의 사업을 시작하기 **이전에 취득**
   - 대도시 공장을 **6개월(임차 2년) 이상 계속 조업**한 뒤 중단
   - 이전지 사업 시작일부터 **6개월(시운전 기간 제외) 안에** 대도시 공장을 철거·폐쇄
-  - 토지는 취득일부터 **6개월 안에 공사 시작**, 건축물은 **6개월 안에 사업 시작**(정당한 사유 예외)
+  - 토지만 취득하면 취득일부터 **6개월 안에 공사 시작**, 건축물을 취득하거나 토지와 건축물을 동시에 취득하면 **6개월 안에 사업 시작**(정당한 사유 예외)
 - 2022.1.1. 전에 이전한 경우는 종전 규정을 따르므로 이 계산기 범위 밖입니다(법률 제18656호 부칙 제15조③)
 
 ## 초과액 (§8③④)
@@ -160,23 +160,33 @@ export function Step5FactoryRelocation({ form, set }: Props) {
               <label className={labelCls}>대도시 공장 철거·폐쇄일 (예정일 가능)</label>
               <DateInput value={form.factoryRelocOldClosedDate} onChange={(v) => set("factoryRelocOldClosedDate", v)} />
             </div>
+            {f.landWithBuilding && (
+              <YesNoField
+                label="토지를 건축물과 동시에 취득"
+                name="factoryRelocLandWithBuilding"
+                testId="factory-reloc-land-with-building"
+                value={form.factoryRelocLandWithBuilding}
+                onChange={(v) => set("factoryRelocLandWithBuilding", v)}
+                hint="기존 공장처럼 토지와 건축물을 함께 취득했으면 「예」 — 취득일부터 6개월 안에 사업을 시작해야 하고, 토지만 취득했으면 「아니오」 — 6개월 안에 공장용 건축물 공사를 시작해야 합니다 (시행규칙 §8②4호)"
+              />
+            )}
+            {f.constructionDate && (
+              <div data-testid="factory-reloc-construction-start">
+                <label className={labelCls}>공장용 건축물 착공일 (예정일 가능)</label>
+                <DateInput value={form.factoryRelocConstructionStartDate} onChange={(v) => set("factoryRelocConstructionStartDate", v)} />
+                <p className={hintCls}>토지만 취득하면 취득일부터 6개월 안에 공장용 건축물 공사를 시작해야 합니다 (시행규칙 §8②4호)</p>
+              </div>
+            )}
             {f.justCause && (
-              <>
-                <div data-testid="factory-reloc-construction-start">
-                  <label className={labelCls}>공장용 건축물 착공일 (예정일 가능)</label>
-                  <DateInput value={form.factoryRelocConstructionStartDate} onChange={(v) => set("factoryRelocConstructionStartDate", v)} />
-                  <p className={hintCls}>토지는 취득일부터 6개월 안에 공장용 건축물 공사를 시작해야 합니다 (시행규칙 §8②4호)</p>
-                </div>
-                <ToggleCard
-                  tone="violet"
-                  size="sm"
-                  data-testid="factory-reloc-just-cause"
-                  title="6개월 안에 착공하지 못한 정당한 사유가 있음"
-                  description="시행규칙 §8②4호 단서 — 켜면 착공 기한을 판정하지 않고 「정당한 사유 인정은 확인 필요」로 알려 드립니다"
-                  checked={form.factoryRelocJustCause}
-                  onCheckedChange={(v) => set("factoryRelocJustCause", v)}
-                />
-              </>
+              <ToggleCard
+                tone="violet"
+                size="sm"
+                data-testid="factory-reloc-just-cause"
+                title={f.constructionDate ? "6개월 안에 착공하지 못한 정당한 사유가 있음" : "6개월 안에 사업을 시작하지 못한 정당한 사유가 있음"}
+                description="시행규칙 §8②4호 단서 — 켜면 6개월 기한을 판정하지 않고 「정당한 사유 인정은 확인 필요」로 알려 드립니다"
+                checked={form.factoryRelocJustCause}
+                onCheckedChange={(v) => set("factoryRelocJustCause", v)}
+              />
             )}
             {preview && <p data-testid="factory-reloc-date-preview" className="text-xs">{preview}</p>}
 

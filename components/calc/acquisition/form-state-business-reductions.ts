@@ -52,7 +52,9 @@ export interface BusinessReductionFormFields {
   /** 시운전 기간(일) — 선택 · 비면 미입력 */
   factoryRelocTrialRunDays: string;
   factoryRelocOldClosedDate: string;
-  /** 토지 취득일 때만 */
+  /** 토지 취득일 때만 — 건축물과 동시에 취득했는가(규칙 §8②4호: 「예」면 6개월 안 사업 시작, 「아니오」면 6개월 안 착공) */
+  factoryRelocLandWithBuilding: YesNo;
+  /** 토지만 취득(동시 취득 「아니오」)일 때만 */
   factoryRelocConstructionStartDate: string;
   factoryRelocJustCause: boolean;
   /** 화면 전용 — 이전 후 공장용 부동산 가액이 이전 전보다 큰가 */
@@ -95,6 +97,7 @@ export const INITIAL_BUSINESS_REDUCTIONS: BusinessReductionFormFields = {
   factoryRelocNewBusinessStartDate: "",
   factoryRelocTrialRunDays: "",
   factoryRelocOldClosedDate: "",
+  factoryRelocLandWithBuilding: "",
   factoryRelocConstructionStartDate: "",
   factoryRelocJustCause: false,
   factoryRelocExceeds: "",

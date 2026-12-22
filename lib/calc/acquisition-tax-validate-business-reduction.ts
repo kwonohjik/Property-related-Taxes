@@ -71,7 +71,8 @@ function validateFactoryReloc(form: FormState): string | null {
   if (!form.factoryRelocNewBusinessStartDate.trim()) return `${head} — 이전지 사업 시작일(예정일 가능)을 입력하세요 (시행규칙 §8②1·3·4호).`;
   if (form.factoryRelocTrialRunDays.trim() && trialRunDaysOf(form.factoryRelocTrialRunDays) === undefined) return `${head} — 시운전 기간(일)은 0 이상의 정수로 입력하세요 (없으면 비워 두세요).`;
   if (!form.factoryRelocOldClosedDate.trim()) return `${head} — 대도시 공장 철거·폐쇄일(예정일 가능)을 입력하세요 (시행규칙 §8②3호).`;
-  if (f.constructionStart && !form.factoryRelocConstructionStartDate.trim()) return `${head} — 토지 취득은 공장용 건축물 착공일(예정일 가능)을 입력하세요 — 정당한 사유가 있으면 「정당한 사유」를 켜세요 (시행규칙 §8②4호).`;
+  if (f.landWithBuilding && !form.factoryRelocJustCause && !answered(form.factoryRelocLandWithBuilding)) return `${head} — 토지를 건축물과 동시에 취득했는지 선택하세요 (시행규칙 §8②4호 — 동시 취득이면 6개월 안 사업 시작, 토지만이면 6개월 안 착공).`;
+  if (f.constructionStart && !form.factoryRelocConstructionStartDate.trim()) return `${head} — 토지만 취득하면 공장용 건축물 착공일(예정일 가능)을 입력하세요 — 정당한 사유가 있으면 「정당한 사유」를 켜세요 (시행규칙 §8②4호).`;
   if (!answered(form.factoryRelocExceeds)) return `${head} — 이전 후 공장용 부동산 가액이 이전 전보다 큰지 선택하세요 (시행규칙 §8③).`;
   if (f.exceeds) {
     if (!form.factoryRelocValueBasis) return `${head} — 가액 기준(사실상 취득가격 · 시가표준액)을 선택하세요.`;

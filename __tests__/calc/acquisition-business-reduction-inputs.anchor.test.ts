@@ -49,14 +49,15 @@ const su = (p: Partial<FormState> = {}): FormState => ({
   startupDirectUseWhole: true,
   ...p,
 });
-/** C1 — 법인 토지 매매 12억 · 공장 지방 이전 · 초과액 없음 */
+/** C1 — 법인 토지 매매 12억 · 공장 지방 이전 · 토지만 취득(동시 취득 아님 — 착공일 판정) · 초과액 없음 */
 const fr = (p: Partial<FormState> = {}): FormState => ({
   ...INITIAL_FORM,
   propertyType: "land", acquisitionCause: "purchase", acquiredBy: "corporation",
   reportedPrice: "1200000000", balancePaymentDate: "2026-12-15",
   isFactoryRelocReduction: true, factoryRelocFromMajorCity: true, factoryRelocToOutsideCongestion: "yes", factoryRelocMovedAfter2022: true,
   factoryRelocIndustryScale: true, factoryRelocOldOperationStartDate: "2015-03-01", factoryRelocOldOperationStopDate: "2026-12-01", factoryRelocOldLeased: "no",
-  factoryRelocNewBusinessStartDate: "2027-01-10", factoryRelocOldClosedDate: "2027-03-31", factoryRelocConstructionStartDate: "2027-02-01",
+  factoryRelocNewBusinessStartDate: "2027-01-10", factoryRelocOldClosedDate: "2027-03-31",
+  factoryRelocLandWithBuilding: "no", factoryRelocConstructionStartDate: "2027-02-01",
   factoryRelocExceeds: "no", minTaxSameOwnerPriorTax: "0",
   ...p,
 });
@@ -122,11 +123,12 @@ describe("술어 격자 — 카드 노출 (원인 × 취득자 × 물건)", () =
     expect(knowledgeCenterFlags(kc({ knowledgeCenterPurpose: "lease_sale_to_sme" })).leaseToSme).toBe(true);
     expect(knowledgeCenterFlags(kc()).leaseToSme).toBe(false);
   });
-  it("조건부 칸 — 토지일 때만 착공일·정당한 사유 · 정당한 사유가 있으면 착공일 불필요 · 초과액 예일 때만 네 칸", () => {
+  it("조건부 칸 — 토지만 취득일 때 착공일 · 정당한 사유는 토지·건축물 모두(AF-06) · 정당한 사유가 있으면 착공일 불필요 · 초과액 예일 때만 네 칸", () => {
     expect(factoryRelocFlags(fr()).justCause).toBe(true);
     expect(factoryRelocFlags(fr()).constructionStart).toBe(true);
     expect(factoryRelocFlags(fr({ factoryRelocJustCause: true })).constructionStart).toBe(false);
-    expect(factoryRelocFlags(fr({ propertyType: "building" })).justCause).toBe(false);
+    expect(factoryRelocFlags(fr({ propertyType: "building" })).justCause).toBe(true);
+    expect(factoryRelocFlags(fr({ propertyType: "building" })).constructionStart).toBe(false);
     expect(factoryRelocFlags(fr()).exceeds).toBe(false);
     expect(factoryRelocFlags(frExcess()).exceeds).toBe(true);
   });
@@ -181,7 +183,7 @@ describe("④ 변환 — 카드가 보이고 켜진 경우만 · 숨은 칸·꺼
     expect(body).toMatchObject({
       isFactoryRelocReduction: true, factoryRelocFromMajorCity: true, factoryRelocToOutsideCongestion: "yes", factoryRelocMovedAfter2022: true, factoryRelocIndustryScale: true,
       factoryRelocOldOperationStartDate: "2015-03-01", factoryRelocOldOperationStopDate: "2026-12-01", factoryRelocOldLeased: "no",
-      factoryRelocNewBusinessStartDate: "2027-01-10", factoryRelocOldClosedDate: "2027-03-31", factoryRelocConstructionStartDate: "2027-02-01", minTaxSameOwnerPriorTax: 0,
+      factoryRelocNewBusinessStartDate: "2027-01-10", factoryRelocOldClosedDate: "2027-03-31", factoryRelocLandWithBuilding: "no", factoryRelocConstructionStartDate: "2027-02-01", minTaxSameOwnerPriorTax: 0,
     });
     for (const k of ["factoryRelocExceeds", "factoryRelocValueBasis", "factoryRelocOldTotal", "factoryRelocNewLandTotal", "factoryRelocNewBuildingTotal", "factoryRelocJustCause", "factoryRelocTrialRunDays"]) {
       expect(body).not.toHaveProperty(k);
@@ -196,9 +198,10 @@ describe("④ 변환 — 카드가 보이고 켜진 경우만 · 숨은 칸·꺼
     // 합계 0은 0으로 싣는다(빈칸과 구분)
     expect(buildAcquisitionTaxBody(frExcess({ factoryRelocOldTotal: "0" }))).toMatchObject({ factoryRelocOldTotal: 0 });
   });
-  it("FR 토지·정당한 사유·시운전 — 건축물이면 착공일·정당한 사유를 싣지 않는다 · 시운전은 정수일 때만", () => {
+  it("FR 토지·정당한 사유·시운전 — 건축물이면 착공일은 싣지 않고 정당한 사유는 싣는다(AF-06) · 시운전은 정수일 때만", () => {
     expect(buildAcquisitionTaxBody(fr({ propertyType: "building" }))).not.toHaveProperty("factoryRelocConstructionStartDate");
-    expect(buildAcquisitionTaxBody(fr({ propertyType: "building", factoryRelocJustCause: true }))).not.toHaveProperty("factoryRelocJustCause");
+    expect(buildAcquisitionTaxBody(fr({ propertyType: "building", factoryRelocJustCause: true }))).toMatchObject({ factoryRelocJustCause: true });
+    expect(buildAcquisitionTaxBody(fr({ propertyType: "building" }))).not.toHaveProperty("factoryRelocJustCause");
     expect(buildAcquisitionTaxBody(fr({ factoryRelocJustCause: true }))).toMatchObject({ factoryRelocJustCause: true });
     expect(buildAcquisitionTaxBody(fr({ factoryRelocTrialRunDays: "30" }))).toMatchObject({ factoryRelocTrialRunDays: 30 });
     expect(buildAcquisitionTaxBody(fr({ factoryRelocTrialRunDays: "0" }))).toMatchObject({ factoryRelocTrialRunDays: 0 });

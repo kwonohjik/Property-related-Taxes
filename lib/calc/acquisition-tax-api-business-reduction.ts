@@ -5,7 +5,7 @@
  * 메인 `acquisition-tax-api.ts`는 `businessReductionBody` 호출 1줄만 갖는다. 카드가 보이고 토글이 켜진 경우만 싣고,
  * 칸이 화면에 보이는 경로만 body에 싣는다(⑤·⑧과 같은 `*Flags` — 원인·물건·취득자가 바뀌어 카드가 숨으면 키가 빠진다).
  * 날짜·금액은 「미입력」("")을 보내지 않고, 「예·아니오」 미응답("")도 보내지 않는다(엔진은 undefined=미입력).
- * 엔진 입력의 `startupOutsideCongestion`·`factoryRelocToOutsideCongestion`·`factoryRelocOldLeased`는 문자열 "yes"/"no", 청년창업·업종 제외는 boolean이다.
+ * 엔진 입력의 `startupOutsideCongestion`·`factoryRelocToOutsideCongestion`·`factoryRelocOldLeased`·`factoryRelocLandWithBuilding`은 문자열 "yes"/"no", 청년창업·업종 제외는 boolean이다.
  * `factoryRelocExceeds`(화면 전용)는 보내지 않는다 — 「예」일 때만 초과액 네 칸을 싣고 「아니오」·미응답이면 네 칸을 모두 뺀다.
  * 소재지(§58의2)는 카드에서 고른 `knowledgeCenterRegionCode`만 싣는다 — Step0 `regionCode`를 읽거나 채우지 않는다.
  */
@@ -79,10 +79,9 @@ export function businessReductionBody(form: FormState, body: Record<string, unkn
     set("factoryRelocNewBusinessStartDate", text(form.factoryRelocNewBusinessStartDate));
     set("factoryRelocTrialRunDays", trialRunDaysOf(form.factoryRelocTrialRunDays));
     set("factoryRelocOldClosedDate", text(form.factoryRelocOldClosedDate));
-    if (fr.justCause) {
-      if (form.factoryRelocJustCause) out.factoryRelocJustCause = true;
-      set("factoryRelocConstructionStartDate", text(form.factoryRelocConstructionStartDate));
-    }
+    if (fr.landWithBuilding) set("factoryRelocLandWithBuilding", yesNoText(form.factoryRelocLandWithBuilding));
+    if (fr.constructionDate) set("factoryRelocConstructionStartDate", text(form.factoryRelocConstructionStartDate));
+    if (fr.justCause && form.factoryRelocJustCause) out.factoryRelocJustCause = true;
     if (fr.exceeds) {
       set("factoryRelocValueBasis", form.factoryRelocValueBasis || undefined);
       set("factoryRelocOldTotal", amount(form.factoryRelocOldTotal));

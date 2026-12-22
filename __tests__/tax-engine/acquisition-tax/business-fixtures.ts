@@ -31,10 +31,10 @@ export const su = (x: Partial<AcquisitionTaxInput> = {}): Partial<AcquisitionTax
   startupIndustry: "manufacturing", startupIndustryExcluded: false, startupNotExcludedCase: true, startupSameBusiness: true,
   startupSme: true, startupDirectUseWhole: true, ...x,
 });
-/** §80 공장 지방 이전 공통 입력 — 요건 날짜 모두 충족(취득 2026-12-15 · 토지 · 사업 시작 2027-01-10) */
+/** §80 공장 지방 이전 공통 입력 — 요건 날짜 모두 충족(취득 2026-12-15 · 토지만 취득(동시 취득 아님) · 착공 2027-02-01 · 사업 시작 2027-01-10) */
 export const fr = (x: Partial<AcquisitionTaxInput> = {}): Partial<AcquisitionTaxInput> => ({
   isFactoryRelocReduction: true, factoryRelocFromMajorCity: true, factoryRelocToOutsideCongestion: "yes", factoryRelocMovedAfter2022: true,
   factoryRelocIndustryScale: true, factoryRelocOldOperationStartDate: "2015-03-01", factoryRelocOldOperationStopDate: "2026-12-01",
   factoryRelocOldLeased: "no", factoryRelocNewBusinessStartDate: "2027-01-10", factoryRelocOldClosedDate: "2027-03-31",
-  factoryRelocConstructionStartDate: "2027-02-01", minTaxSameOwnerPriorTax: 0, ...x,
+  factoryRelocLandWithBuilding: "no", factoryRelocConstructionStartDate: "2027-02-01", minTaxSameOwnerPriorTax: 0, ...x,
 });

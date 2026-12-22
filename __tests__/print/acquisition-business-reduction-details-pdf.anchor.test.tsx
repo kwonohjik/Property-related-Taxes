@@ -41,7 +41,7 @@ const land = (p: Partial<FormState>): FormState => ({
 const FR: Partial<FormState> = {
   isFactoryRelocReduction: true, factoryRelocFromMajorCity: true, factoryRelocToOutsideCongestion: "yes", factoryRelocMovedAfter2022: true,
   factoryRelocIndustryScale: true, factoryRelocOldOperationStartDate: "2015-03-01", factoryRelocOldOperationStopDate: "2026-12-01", factoryRelocOldLeased: "no",
-  factoryRelocNewBusinessStartDate: "2027-01-10", factoryRelocOldClosedDate: "2027-03-31", factoryRelocConstructionStartDate: "2027-02-01",
+  factoryRelocNewBusinessStartDate: "2027-01-10", factoryRelocOldClosedDate: "2027-03-31", factoryRelocLandWithBuilding: "no", factoryRelocConstructionStartDate: "2027-02-01",
   factoryRelocExceeds: "no", minTaxSameOwnerPriorTax: "0",
 };
 
