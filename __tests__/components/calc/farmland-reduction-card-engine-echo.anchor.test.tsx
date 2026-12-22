@@ -71,14 +71,14 @@ describe("카드 — 역산 금지", () => {
   it("손자: ㉡ 104,000,000 − ㉠ 0, 차감세액 4,000,000 (음수 없음)", () => {
     const { text } = renderCard(grandchild);
     expect(text).toMatch(/합산 산출세액 ㉡\s*104,000,000/);
-    expect(text).toMatch(/직전 회차 산출세액 ㉠\s*0농지분/);
+    expect(text).toMatch(/가산 증여재산 산출세액 ㉠\s*0농지분/);
     expect(text).toMatch(/농지 감면세액\)\s*4,000,000/);
     expect(text).not.toMatch(/-\s?24,000,000|-\s?20,000,000/);
   });
 
   it("혼합: ㉠ 0 · ㉣ = (㉡ − ㉠) × 농지가액 / 금번 증여재산가액 산식 · 차감세액 180,000,000", () => {
     const { text } = renderCard(mixed);
-    expect(text).toMatch(/직전 회차 산출세액 ㉠\s*0농지분/);
+    expect(text).toMatch(/가산 증여재산 산출세액 ㉠\s*0농지분/);
     expect(text).toContain("금번 증여재산가액 1,000,000,000");
     expect(text).toMatch(/농지 감면세액\)\s*180,000,000/);
   });
