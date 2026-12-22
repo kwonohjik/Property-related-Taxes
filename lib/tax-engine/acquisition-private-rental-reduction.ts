@@ -10,6 +10,7 @@
 import { ACQUISITION_RENTAL, ACQUISITION_RENTAL_CONST as C } from "./legal-codes";
 import { resolveRentalRegime } from "./acquisition-private-rental-era";
 import { calcMinTax177_2 } from "./acquisition-min-tax-177-2";
+import { isLuxuryReductionExcluded } from "./acquisition-surcharge/luxury";
 import { applyRate } from "./tax-utils";
 import { reductionWholeHouseValue, reductionWholeHouseValueNotice } from "./acquisition-reduction-whole-value";
 import { addDays, addMonths, format, parseISO } from "./utc-date";
@@ -59,6 +60,7 @@ export interface PrivateRentalArgs {
   /** §13의2 다주택·사치성(§13⑤) 등 그 밖의 중과가 걸렸는가 — Q-1 고지 */
   isOtherSurcharged: boolean;
   isLuxuryProperty?: boolean;
+  luxuryType?: string;
 }
 
 export function assessPrivateRentalReduction(args: PrivateRentalArgs): PrivateRentalDetail {
@@ -84,7 +86,7 @@ export function assessPrivateRentalReduction(args: PrivateRentalArgs): PrivateRe
     reasons.push("취득 원인이 신축(건축)·매매(최초 분양·유상거래)가 아니면 민간임대사업자 감면 대상이 아닙니다(증여·부담부증여·상속·경매 등 제외).");
     return fail();
   }
-  if (args.isLuxuryProperty) {
+  if (isLuxuryReductionExcluded(args, acquisitionDate)) {
     reasons.push("고급주택·골프장·고급오락장·고급선박 등 사치성 재산은 지방세특례제한법 §177에 따라 감면 대상에서 제외됩니다.");
     return fail();
   }

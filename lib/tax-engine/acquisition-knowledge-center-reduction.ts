@@ -11,6 +11,7 @@ import { isCapitalAreaByRegionCode } from "@/lib/geo/rural-house-location";
 import { classifyPopulationDeclineArea, toSigunguCode } from "./data/population-decline-areas";
 import { resolveKnowledgeCenterRegime } from "./acquisition-business-era";
 import { applyRate } from "./tax-utils";
+import { isLuxuryReductionExcluded } from "./acquisition-surcharge/luxury";
 import { isRealIsoDate } from "./utc-date";
 import { ruralDecreeListBasis } from "./acquisition-rural-decree-era";
 import type { BusinessAssessArgs, BusinessReductionDetail } from "./types/acquisition-business.types";
@@ -39,7 +40,7 @@ export function assessKnowledgeCenterReduction(args: BusinessAssessArgs): Busine
   if (input.acquiredBy !== "individual" && input.acquiredBy !== "corporation") {
     reasons.push(`${L.SECTION_58_2_1}·② 감면은 개인·법인이 취득하는 경우만 판정합니다.`);
   }
-  if (input.isLuxuryProperty) {
+  if (isLuxuryReductionExcluded(input, acquisitionDate)) {
     reasons.push(`고급주택·골프장·고급오락장·고급선박 등 사치성 재산은 ${L.REDUCTION_EXCLUDED_PROPERTY}에 따라 감면 대상에서 제외됩니다.`);
   }
 

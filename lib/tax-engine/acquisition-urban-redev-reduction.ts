@@ -18,6 +18,7 @@ import { exemptWithMinTax } from "./acquisition-urban-redev-common";
 import { won } from "./acquisition-urban-redev-common";
 import type { UrbanRedevArgs, UrbanRedevCtx } from "./acquisition-urban-redev-common";
 import { round2 } from "./area-utils";
+import { isLuxuryReductionExcluded } from "./acquisition-surcharge/luxury";
 import { applyRate } from "./tax-utils";
 import type { UrbanRedevDetail } from "./types/acquisition-urban-redev.types";
 
@@ -52,7 +53,7 @@ export function assessUrbanRedevReduction(args: UrbanRedevArgs): UrbanRedevDetai
     reasons.push("취득 원인이 신축(원시취득)·매매(분양·체비지 매수)가 아니면 주거환경개선·재개발 감면 대상이 아닙니다(증여·상속·경매 등 제외).");
     return fail();
   }
-  if (input.isLuxuryProperty) {
+  if (isLuxuryReductionExcluded(input, acquisitionDate)) {
     reasons.push("고급주택·골프장·고급오락장·고급선박 등 사치성 재산은 지방세특례제한법 §177에 따라 감면 대상에서 제외됩니다.");
     legalBasis.push(ACQUISITION.REDUCTION_EXCLUDED_PROPERTY);
     return fail();

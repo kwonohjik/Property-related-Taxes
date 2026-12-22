@@ -15,7 +15,7 @@ export const won = (n: number) => n.toLocaleString("ko-KR");
 export type UrbanRedevRecalc = (taxable: number) => { tax: number; additional: AdditionalTaxResult };
 
 export interface UrbanRedevArgs {
-  input: UrbanRedevReductionInput & { areaSqm?: number; minTaxSameOwnerPriorTax?: number; isLuxuryProperty?: boolean };
+  input: UrbanRedevReductionInput & { areaSqm?: number; minTaxSameOwnerPriorTax?: number; isLuxuryProperty?: boolean; luxuryType?: string };
   propertyType: string;
   acquisitionCause: string;
   /** §20 확정 취득일 */
