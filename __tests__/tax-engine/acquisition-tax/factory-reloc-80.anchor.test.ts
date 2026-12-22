@@ -63,7 +63,7 @@ describe("§80 초과액 (C3 · 규칙 §8③④ · V-3 (a))", () => {
     const cap = bought("land", 100_000_000, fr(excessInput(0, 1_200_000_000, 800_000_000)));
     expect(cap.factoryRelocDetail?.excess).toBe(100_000_000);
   });
-  it("초과액 칸 부분 입력 · 가액 기준 미선택 · 합계 0 → 불성립 입력 필요 / 모두 비면 초과액 없음 + 확인 필요 고지", () => {
+  it("초과액 칸 부분 입력 · 가액 기준 미선택 · 합계 0 → 불성립 입력 필요 / 모두 비면 초과액 없음 고지", () => {
     const part = bought("land", 1_200_000_000, fr({ factoryRelocValueBasis: "actual_price", factoryRelocOldTotal: 1_800_000_000 }));
     expect(part.factoryRelocDetail?.isEligible).toBe(false);
     expect(part.factoryRelocDetail?.ineligibleReasons.join(" ")).toContain("입력 필요");

@@ -198,3 +198,16 @@ describe("AF-26 저장본 이상값 — 목록 밖 enum·형식 밖 날짜는 �
     }
   });
 });
+
+describe("AF-13 (a) 초과액 질문 「아니오」 응답 — 「입력하지 않아」 고지가 아니라 답한 사실과 맞는 문구", () => {
+  it("화면 폼 「아니오」 → ④가 네 칸을 빼도 엔진 고지는 「입력하지 않아」·확인 필요가 아니다 · 초과액 없음으로 계산한 사실만 알린다", () => {
+    const r = engineOf(fr({ factoryRelocExceeds: "no" }));
+    expect(r.factoryRelocDetail?.isEligible).toBe(true);
+    const ws = r.factoryRelocDetail?.warnings ?? [];
+    expect(ws.join(" ")).not.toContain("입력하지 않아");
+    const note = ws.find((w) => w.includes("초과액 없음으로 계산"));
+    expect(note).toBeDefined();
+    expect(note).not.toContain("확인 필요");
+    expect(r.reductionAmount).toBe(40_800_000);
+  });
+});
