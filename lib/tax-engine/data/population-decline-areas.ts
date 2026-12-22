@@ -223,7 +223,10 @@ export function populationDeclineLocationExcluded(
 
 const toTime = (asOf: Date | string) => (typeof asOf === "string" ? Date.parse(`${asOf.slice(0, 10)}T00:00:00Z`) : asOf.getTime());
 
-/** 인구감소관심지역 첫 지정 고시(제2025-78호) 시행일 — 그 전에는 관심지역 지정이 없다. */
+/**
+ * 인구감소관심지역 첫 지정 고시(제2025-78호) 시행일 — 그 전에는 관심지역 지정이 없다.
+ * ⚠️ 사유 고지 함수(아래 `taxFilteredPopulationDeclineDesignation`)만 쓴다. `classifyPopulationDeclineArea`에는 일부러 걸지 않는다(그 함수 주석 참고).
+ */
 const INTEREST_GOSI_FROM = Date.UTC(2026, 0, 1);
 
 /**
@@ -281,6 +284,14 @@ export function taxFilteredPopulationDeclineDesignation(
  *   기준일을 모르는 화면 표시 fallback만 `undefined`를 넘긴다 — 현행(가장 늦은) 지정으로 본다.
  * @returns `{ kind }` — "decline"(다목·수도권밖 9억/수도권접경 4억)·"interest"(라목·4억)·null(해당 없음).
  *   가액 한도는 호출부(count.ts popCap)가 kind + 수도권 여부로 결정(여기서 한도 반환 안 함).
+ *
+ * ⚠️ 전제 — 관심지역은 첫 지정 고시 시행일(2026.1.1.) **전 날짜에도** 코드로 "interest"를 준다. 시점 판단은 호출부 몫이다:
+ *   - 조특법 §71의2: 부칙 <제21223호> 제14조 「2025년 11월 28일 이후 주택을 취득하는 경우부터」 게이트 + 고시 전(2025.11.28.~12.31.) 취득분
+ *     「불성립 + 확인 필요」 고지(결정 Q-20 (a) · D-51) — 이 고지가 여기의 "interest" 반환에 기댄다.
+ *   - 소득세법 시행령 §167의3①12호 라목: 「2026년 1월 1일 이후 취득하는 주택」.
+ *   - 지방세특례제한법 §75의5: 2025년 시행본 ③에 관심지역 문언 없음(취득세 AF-17 보완 분기).
+ *   여기서 2026.1.1. 전을 null로 막으면 위 Q-20 고지와 AF-17 사유 문구가 사라진다(2026-12-22 반사실 실측 — anchor 3건 실패, 세액 차이 0).
+ *   고정: `population-decline-71-2-era-designation.anchor.test.ts` C-4.
  */
 export function classifyPopulationDeclineArea(
   regionCode: string,

@@ -10,7 +10,7 @@
  *
  * | # | 층 | 주장 |
  * |---|---|---|
- * | C-* | 분류 | 네 지역 × 2026-10-19/10-20 · 가평 × 2025-03-10/03-11 · 기준일 미상(화면 fallback)은 현행 지정 |
+ * | C-* | 분류 | 네 지역 × 2026-10-19/10-20 · 가평 × 2025-03-10/03-11 · 기준일 미상(화면 fallback)은 현행 지정 · 관심지역은 고시 전 날짜에도 interest(C-4 — 호출부 게이트 전제) |
  * | E-* | 평가기 | 같은 경계 · 가액 한도(동두천 4억 · 통영 4억 → 9억) · 가평 편입 전후 · 토글 무관 |
  * | S-* | 중과 12호 다·라목 | 같은 분류 leaf — 동두천 2026-10-19 취득은 대상 아님, 10-20은 대상 |
  * | R-* | 판정 메뉴 route | 춘천 + 동두천(2026-11-01) → 비과세(수정 전 과세) · 춘천 + 가평(2024-01-15) 2025-03-05 양도 → 과세(수정 전 비과세) |
@@ -55,6 +55,13 @@ describe("C 분류 — 취득일 기준 지정", () => {
     expect(classifyPopulationDeclineArea(TONGYEONG, undefined).kind).toBe("decline");
     expect(classifyPopulationDeclineArea(YECHEON, undefined).kind).toBe("interest");
     expect(classifyPopulationDeclineArea(GAPYEONG, undefined).kind).toBe("decline");
+  });
+
+  it("C-4 관심지역은 첫 지정 고시(2026.1.1.) 전 날짜에도 interest — 시점 판단은 호출부(§71의2 Q-20 고지·12호 라목·§75의5 AF-17)의 전제", () => {
+    // 이 단언을 깨는 PR은 §71의2 P-5(D-51 · Q-20 (a))·판정 메뉴 R-2·취득세 AF-17 보완 anchor를 함께 확인해야 한다.
+    const GANGNEUNG = "51150";
+    expect(classifyPopulationDeclineArea(GANGNEUNG, "2025-12-31").kind).toBe("interest");
+    expect(classifyPopulationDeclineArea(GANGNEUNG, "2026-01-01").kind).toBe("interest");
   });
 });
 

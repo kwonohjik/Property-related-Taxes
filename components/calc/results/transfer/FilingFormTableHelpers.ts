@@ -8,6 +8,7 @@
  */
 
 import { donorBuiltPenaltyFilingNote, resultDonorBuiltEcho } from "@/lib/tax-engine/transfer-tax-carryover-donor-display";
+import { splitPartIncidentalNote } from "./split-acq-text";
 import { resultSelfBuiltEchoes, selfBuiltPenaltyFilingNote } from "@/lib/tax-engine/transfer-tax-self-built-display";
 import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
 import { relatedPartyPriceViews } from "@/lib/tax-engine/related-party-price-display";
@@ -402,9 +403,12 @@ export function buildRows(
     for (const part of ss.parts) {
       // D1-4·D2-4 — 취득가액 칸 값은 이미 채택값이다. 비교한 두 값을 각주로 밝힌다(영 §163⑨ 단서 1호·2호 — echo `rule`).
       const basis = splitAcqBasisView(part);
-      if (basis && !part.swapApplied) {
-        setStatementRoseNote("acquisitionPrice", part.key, `${splitAcqBasisFormula(basis)} (${basis.legalBasis})`);
-      }
+      // 취득가액 칸이 부대비용을 포함하면 그 사실도 같은 각주에 잇는다(영 §89①3호 · 리뷰 M-1).
+      const acqNote = [
+        basis && !part.swapApplied ? `${splitAcqBasisFormula(basis)} (${basis.legalBasis})` : undefined,
+        sp ? splitPartIncidentalNote(sp, part) : undefined,
+      ].filter(Boolean).join(" / ");
+      if (acqNote) setStatementRoseNote("acquisitionPrice", part.key, acqNote);
       if (part.swapApplied) {
         setRoseNote(
           "acquisitionPrice",

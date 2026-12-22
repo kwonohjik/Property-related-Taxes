@@ -13,7 +13,7 @@ import { isCapitalAreaByRegionCode } from "@/lib/geo/rural-house-location";
 import { classifyPopulationDeclineArea, populationDeclineLocationExcluded, toSigunguCode } from "./data/population-decline-areas";
 import { taxFilteredPopulationDeclineDesignation } from "./data/population-decline-areas";
 import { round2 } from "./area-utils";
-import { isVillaLuxurySurchargeApplicable } from "./acquisition-surcharge/luxury";
+import { isLuxuryReductionExcluded } from "./acquisition-surcharge/luxury";
 import { calcLimited25 } from "./acquisition-limited-25";
 import { applyRate } from "./tax-utils";
 import { resolvePopDeclineRegime, resolveUnsoldAptRange } from "./acquisition-regional-housing-era";
@@ -54,8 +54,7 @@ export function readOrdinanceRate(rate: number | undefined, clause: string, reas
  * §177 1호(별장)는 「삭제<2023.3.14>」(지방세법 법률 제19230호 부칙 제16조①) — 2023.3.14. 이후 취득한 별장은 제외하지 않는다(취득일 기준 · AF-03 보완).
  */
 export function pushLuxuryExclusion(input: RegionalAssessArgs["input"], acquisitionDate: string, reasons: string[], legalBasis: string[]): void {
-  if (!input.isLuxuryProperty) return;
-  if (input.luxuryType === "villa" && !isVillaLuxurySurchargeApplicable(acquisitionDate)) return;
+  if (!isLuxuryReductionExcluded(input, acquisitionDate)) return;
   reasons.push(`고급주택·골프장·고급오락장·고급선박 등 사치성 재산은 ${ACQUISITION.REDUCTION_EXCLUDED_PROPERTY}에 따라 감면 대상에서 제외됩니다.`);
   legalBasis.push(ACQUISITION.REDUCTION_EXCLUDED_PROPERTY);
 }

@@ -74,6 +74,7 @@ export interface BgAcquisitionSlots {
   buildingEstimatedDeductionRate?: number;
   necessaryExpenseSwap?: TransferBurdenedGiftBreakdown["necessaryExpenseSwap"];
   necessaryExpenseInput?: TransferBurdenedGiftBreakdown["necessaryExpenseInput"];
+  acquisitionIncidentalCost?: number;
   convertedAcquisitionBeforeSwap?: TransferBurdenedGiftBreakdown["convertedAcquisitionBeforeSwap"];
 }
 
@@ -143,6 +144,7 @@ export function resolveWholeBgAcquisition(ctx: BgAcquisitionContext): BgAcquisit
   let buildingAcquisitionPrice: number;
   let acquisitionMethodUsed: TransferBurdenedGiftBreakdown["acquisitionMethodUsed"];
   let landActualAcquisition: number | undefined;
+  let acquisitionIncidentalCost: number | undefined;
   let buildingActualAcquisition: number | undefined;
   let landPresumedAcquisition: number | undefined;
   let buildingPresumedAcquisition: number | undefined;
@@ -237,6 +239,22 @@ export function resolveWholeBgAcquisition(ctx: BgAcquisitionContext): BgAcquisit
     // 일반건물 파트별 단서 — 그 파트의 실지 칸(①)과 취득시 기준시가(②) 중 큰 금액(동점은 ① · 필요경비는 실지 경로 그대로)
     if (postDeemedProvisoParts?.land && landStdPriceAtAcquisition > landActualAcquisition) landActualAcquisition = landStdPriceAtAcquisition;
     if (postDeemedProvisoParts?.building && buildingStdPriceAtAcquisition > buildingActualAcquisition) buildingActualAcquisition = buildingStdPriceAtAcquisition;
+    // 증여자 상속 · 증여 취득의 취득세 등 부대비용(영 §89①3호) — A(실지 칸)에 더한 뒤 × B/C. 토지 · 건물은 실지 칸의 나눈 비율로(위 단서와 같은 규칙).
+    //   STEP 0.45를 탄 자산(`postDeemedAcquisition`)은 그 결과에 이미 들어 있어 더하지 않는다(이중 가산 방지 · C-3).
+    const incidental = postDeemedAcquisition === undefined && !postDeemedProvisoParts && !isRightToMoveInValuation ? (info.incidentalCost ?? 0) : 0;
+    if (incidental > 0) {
+      const whole = landActualAcquisition + buildingActualAcquisition;
+      const totalAcqStd = landStdPriceAtAcquisition + buildingStdPriceAtAcquisition;
+      const landInc =
+        whole > 0
+          ? safeMultiplyThenDivide(incidental, landActualAcquisition, whole)
+          : totalAcqStd > 0
+            ? safeMultiplyThenDivide(incidental, landStdPriceAtAcquisition, totalAcqStd)
+            : incidental;
+      landActualAcquisition += landInc;
+      buildingActualAcquisition += incidental - landInc;
+      acquisitionIncidentalCost = incidental;
+    }
     landAcquisitionPrice = apportionAcquisitionPrice(landActualAcquisition, assumedDebtAmount, giftValuation.max);
     buildingAcquisitionPrice = apportionAcquisitionPrice(buildingActualAcquisition, assumedDebtAmount, giftValuation.max);
   } else if (info.acquisitionMethod === "appraisal" || info.acquisitionMethod === "salesCase") {
@@ -454,5 +472,6 @@ export function resolveWholeBgAcquisition(ctx: BgAcquisitionContext): BgAcquisit
       ? { necessaryExpenseInput: { capitalExpenditure: capitalExpenditureRaw, transferExpense: transferExpenseRaw, debtApportioned: necessaryExpenseDebtTotal } }
       : {}),
     convertedAcquisitionBeforeSwap,
+    ...(acquisitionIncidentalCost ? { acquisitionIncidentalCost } : {}),
   };
 }

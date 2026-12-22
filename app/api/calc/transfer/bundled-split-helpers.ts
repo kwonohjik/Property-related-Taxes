@@ -250,6 +250,7 @@ export function buildCompanionEngineInputs(
     isSeparateAcquisition: c.isSeparateAcquisition,
     landAcquisitionPrice: c.landAcquisitionPrice,
     buildingAcquisitionPrice: c.buildingAcquisitionPrice,
+    buildingIncidentalCost: c.buildingIncidentalCost,
     landDirectExpenses: c.landDirectExpenses,
     buildingDirectExpenses: c.buildingDirectExpenses,
     landSalesCaseValue: c.landSalesCaseValue,

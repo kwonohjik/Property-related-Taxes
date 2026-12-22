@@ -10,6 +10,7 @@
  */
 import { ACQUISITION, ACQUISITION_VETERAN_CALAMITY as L } from "./legal-codes";
 import { round2 } from "./area-utils";
+import { isLuxuryReductionExcluded } from "./acquisition-surcharge/luxury";
 import { ruralDecreeListBasis } from "./acquisition-rural-decree-era";
 import { calamityDeadline, resolveCalamityRegime } from "./acquisition-veteran-calamity-era";
 import type { ReplacementRecalc } from "./acquisition-replacement-reduction";
@@ -28,7 +29,7 @@ const BUY_CAUSES: readonly string[] = ["purchase", "auction", "exchange"];
 const BEREAVED_CAUSES: readonly string[] = ["inheritance", "inheritance_farmland"];
 
 export interface CalamityArgs {
-  input: VeteranCalamityReductionInput & { acquiredBy?: string; acquisitionCause?: string; isLuxuryProperty?: boolean };
+  input: VeteranCalamityReductionInput & { acquiredBy?: string; acquisitionCause?: string; isLuxuryProperty?: boolean; luxuryType?: string };
   propertyType: string;
   acquisitionCause: string;
   acquisitionDate: string;
@@ -67,7 +68,7 @@ export function assessCalamityReduction(args: CalamityArgs): CalamityDetail {
     reasons.push("부담부증여는 천재지변 피해 감면 대상이 아닙니다.");
     return fail();
   }
-  if (input.isLuxuryProperty) {
+  if (isLuxuryReductionExcluded(input, args.acquisitionDate)) {
     reasons.push("고급주택·골프장·고급오락장·고급선박 등 사치성 재산은 지방세특례제한법 §177에 따라 감면 대상에서 제외됩니다.");
     legalBasis.push(ACQUISITION.REDUCTION_EXCLUDED_PROPERTY);
     return fail();

@@ -115,7 +115,7 @@ export interface BusinessReductionDetail {
 
 /** 3종 판정 함수가 같이 받는 인자 — 후보 수집(`acquisition-business-candidates.ts`)이 만든다 */
 export interface BusinessAssessArgs {
-  input: BusinessReductionInput & { acquiredBy?: string; isLuxuryProperty?: boolean; minTaxSameOwnerPriorTax?: number; isMetropolitanCongestion?: boolean };
+  input: BusinessReductionInput & { acquiredBy?: string; isLuxuryProperty?: boolean; luxuryType?: string; minTaxSameOwnerPriorTax?: number; isMetropolitanCongestion?: boolean };
   propertyType: string;
   /** 부담부증여 재정의 뒤 원인 */
   acquisitionCause: string;

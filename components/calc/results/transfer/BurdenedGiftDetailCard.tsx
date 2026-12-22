@@ -15,6 +15,7 @@ import type {
   TransferBurdenedGiftBreakdown,
 } from "@/lib/tax-engine/types/transfer-burdened-gift.types";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
+import { TRANSFER } from "@/lib/tax-engine/legal-codes";
 import { BgPreDeemedThreeWayRows } from "@/components/calc/results/transfer/BgPreDeemedAcqRows";
 import { BgCarryoverGiftTaxRow, BgNecessaryExpenseRow } from "@/components/calc/results/transfer/BgNecessaryExpenseRow";
 import { BgRedevSuccessorExpenseRow } from "@/components/calc/results/transfer/BgNecessaryExpenseRow";
@@ -325,6 +326,13 @@ export function BurdenedGiftDetailCard({ breakdown: bg, propertyType, warnings, 
                   ※ 실지취득가 모드 — 개산공제(§163⑥) 미적용, 자본적지출·양도비를 채무비율 안분하여 필요경비 반영
                 </td>
               </tr>
+              {bg.acquisitionIncidentalCost !== undefined && (
+                <tr data-testid="bg-acq-incidental-note">
+                  <td colSpan={2} className="py-1 pr-2 pl-3 text-caption text-fuchsia-700 dark:text-fuchsia-400">
+                    ※ 실지취득가에 증여자의 취득세 등 부대비용 {fmt(bg.acquisitionIncidentalCost)}{bg.ownershipRatio !== undefined ? "(지분 몫)" : ""} 포함 ({TRANSFER.INHERITED_INCIDENTAL_COST})
+                  </td>
+                </tr>
+              )}
             </>
           ) : bg.acquisitionMethodUsed === "salesCase" || bg.acquisitionMethodUsed === "appraisal" ? (
             <>

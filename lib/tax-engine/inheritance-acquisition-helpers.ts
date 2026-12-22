@@ -168,7 +168,10 @@ export function resolveInheritedRedevelopmentAcqPrice(
       r.preDeemedBreakdown.reportedAmount ?? 0,
       r.preDeemedBreakdown.sec164Amount ?? 0,
     );
-    return confirmed > 0 ? confirmed : null;
+    // 취득세 등 부대비용(영 §89①3호)은 ①② 확정값 뒤에 더한다 — STEP 0.45 결과(`r.acquisitionPrice`)와 같은 값이 되도록.
+    // 빠뜨리면 카드는 평가액 + 부대비용인데 계산은 평가액만 쓴다(계획서 inheritance-incidental-closed-paths.plan.md V-1).
+    const incidental = r.incidentalCost?.added ? r.incidentalCost.amount : 0;
+    return confirmed > 0 ? confirmed + incidental : null;
   }
   return r.acquisitionPrice > 0 ? r.acquisitionPrice : null;
 }
@@ -509,10 +512,16 @@ function applyResultToInput(
   //   ⚠️ **`acquisitionPrice > 0`일 때만** 해제한다. ①②③이 모두 없어 0인 경우까지 실가 모드로
   //      바꾸면 환산조차 못 하고 「취득가액 0 실가」가 되어 더 나빠진다.
   const clauseAConfirmed = !isConvertedSelected && result.acquisitionPrice > 0;
+  // 소유자 분리 — 부대비용은 총액 안분에서 빼고 소유 파트에 전액 더한다(`transfer-tax-split-gain.ts` · 계획서 inheritance-incidental-closed-paths.plan.md Q-1 a).
+  //   분리 계산(`calcSplitGain`)이 받는 자산(주택·건물)만 — 그 밖(재개발 등)은 분리 계산을 타지 않아 뺀 값이 소비되지 않고 사라진다(리뷰 L-1).
+  const splitConsumes = currentInput.propertyType === "housing" || currentInput.propertyType === "building";
+  const ownedPartIncidental =
+    splitConsumes && (currentInput.selfOwns ?? "both") !== "both" && result.incidentalCost?.added ? result.incidentalCost.amount : 0;
 
   return {
     ...currentInput,
-    acquisitionPrice: result.acquisitionPrice,
+    acquisitionPrice: result.acquisitionPrice - ownedPartIncidental,
+    ...(ownedPartIncidental > 0 && { ownedPartIncidentalCost: ownedPartIncidental }),
     // case A에서 환산취득가가 채택된 경우: 이후 단계의 useEstimatedAcquisition 흐름과 일치
     ...(isConvertedSelected && !isRedevelopment166_3 && resolvedInput.standardPriceAtDeemedDate && {
       useEstimatedAcquisition: true,

@@ -88,6 +88,8 @@ export const splitAcquisitionShape = {
   // ─── 파트별 금액 ──────────────────────────────────────────────────
   landAcquisitionPrice: z.number().int().nonnegative().optional(),
   buildingAcquisitionPrice: z.number().int().nonnegative().optional(),
+  /** D2 건물 상속·증여 취득세 등 부대비용(영 §89①3호) — 건물 파트 취득가액에 더한다 */
+  buildingIncidentalCost: z.number().int().nonnegative().optional(),
   landDirectExpenses: z.number().int().nonnegative().optional(),
   buildingDirectExpenses: z.number().int().nonnegative().optional(),
   /** 토지 파트 매매사례가액(§176의2③1호) — `landAcqMode === "salesCase"` 시 */

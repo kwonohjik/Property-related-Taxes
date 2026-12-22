@@ -1742,6 +1742,17 @@ export interface TransferTaxInput {
    */
   selfOwns?: "both" | "building_only" | "land_only";
   /**
+   * [엔진 내부 · STEP 0.45가 채운다] 소유자 분리(`selfOwns ≠ "both"`) 상속·증여 자산의 취득세 등 부대비용(영 §89①3호).
+   * 평가액(물건 전체)은 기준시가 비율로 토지·건물에 나누지만, 부대비용은 본인이 소유 파트분으로 낸 금액이라
+   * 나누지 않고 소유 파트 취득가액에 전액 더한다(계획서 inheritance-incidental-closed-paths.plan.md Q-1 a).
+   */
+  ownedPartIncidentalCost?: number;
+  /**
+   * 건물 상속·증여 + 토지 매매(D2) — 건물을 상속·증여받을 때 낸 취득세 등 부대비용(영 §89①3호). 0 이상 정수.
+   * 건물 파트 취득가액(평가액 또는 §163⑨ 단서 2호 비교 결과)이 정해진 **뒤**에 더한다(계획서 inheritance-incidental-closed-paths.plan.md C-2).
+   */
+  buildingIncidentalCost?: number;
+  /**
    * 토지만 본인(`selfOwns === "land_only"`)인 주택에서 건물(주택) 소유자가 **양도일 현재** 본인과 같은 세대인가.
    * false면 그 토지는 이 세대의 1세대1주택에 딸린 토지가 아니다 — 비과세·표2 미적용(`land-only-owner-household.ts`).
    * 미응답은 ⑧·⑫가 막는다(예·아니오 2택). 엔진은 undefined를 종전 동작(같은 세대)으로 읽는다.

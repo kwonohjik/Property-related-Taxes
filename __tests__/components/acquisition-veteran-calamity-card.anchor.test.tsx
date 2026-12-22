@@ -114,6 +114,26 @@ describe("⑤ §92 카드", () => {
   });
 });
 
+describe("⑤ §177 사치성 안내 — 엔진과 같은 술어(별장은 2023.3.14. 이후 취득이면 제외 아님)", () => {
+  const LUX_NOTE = "사치성 재산은 감면 대상이 아닙니다";
+  it("§29① 별장 2026 → 안내 없음 · 2023-03-13 → 안내 · 고급주택 2026 → 안내", () => {
+    expect(step5(vet({ isLuxuryProperty: true, luxuryType: "villa" })).textContent).not.toContain(LUX_NOTE);
+    cleanup();
+    expect(step5(vet({ isLuxuryProperty: true, luxuryType: "villa", balancePaymentDate: "2023-03-13", veteranLoanReceiptDate: "2023-03-10" })).textContent).toContain(LUX_NOTE);
+    cleanup();
+    expect(step5(vet({ isLuxuryProperty: true, luxuryType: "luxury_housing" })).textContent).toContain(LUX_NOTE);
+  });
+  it("§92 건물 신축 별장 2026 → 안내 없음(건물도 취득일로 판정) · 2023-03-13 → 안내", () => {
+    expect(step5(cal({ isLuxuryProperty: true, luxuryType: "villa" })).textContent).not.toContain(LUX_NOTE);
+    cleanup();
+    expect(step5(cal({ isLuxuryProperty: true, luxuryType: "villa", usageApprovalDate: "2023-03-13", calamityLossDate: "2022-03-01" })).textContent).toContain(LUX_NOTE);
+  });
+  it("화면 안내 = 엔진 판정(§29① 별장 2026 성립 · 2023-03-13 불성립)", () => {
+    expect(run(vet({ isLuxuryProperty: true, luxuryType: "villa" })).reductionType).toBe("veteran_loan");
+    expect(run(vet({ isLuxuryProperty: true, luxuryType: "villa", balancePaymentDate: "2023-03-13", veteranLoanReceiptDate: "2023-03-10" })).reductionType).not.toBe("veteran_loan");
+  });
+});
+
 describe("⑦ 결과 카드 — 산식·근거 줄·사유", () => {
   it("§29① 1호 — 산식 · 구분 · 수령 기한 · 면제 취득세 · 근거 줄", () => {
     const t = detailText(run(vet()));

@@ -5,6 +5,7 @@
  * 여기는 양도세 세목 섹션만 맡는다. 방향은 한쪽뿐이다(문서 → 여기).
  */
 import { Fragment } from "react";
+import { splitPartIncidentalNote } from "@/components/calc/results/transfer/split-acq-text";
 import { type R, C, s, fmt, fmtRate, num, str, bool } from "./ResultPdfPrimitives";
 import { PdfNoteSection } from "./ResultPdfNoteSection";
 import { donorBuiltPenaltyView, resultDonorBuiltEchoes } from "@/lib/tax-engine/transfer-tax-carryover-donor-display";
@@ -372,6 +373,15 @@ export function TransferSplitSection({ r, phdApartment }: { r: R; phdApartment?:
                 </View>
               ) : null;
             })}
+            {/* 상속·증여 취득세 등 부대비용(영 §89①3호) — 화면 상세명세서·신고서와 같은 문장(리뷰 M-1) */}
+            {summary.parts.map((p) => {
+              const note = splitPartIncidentalNote(sd as unknown as SplitGainResult, p);
+              return note ? (
+                <View key={`incidental-${p.key}`} style={s.row}>
+                  <Text style={{ ...s.lblSub, flex: 1 }}>{note}</Text>
+                </View>
+              ) : null;
+            })}
             {summary.parts.some((p) => p.directExpenses > 0) && (
               <View style={s.row}>
                 <Text style={{ ...s.lbl, flex: 2 }}>자본적지출·양도비 (필요경비)</Text>
@@ -680,7 +690,11 @@ function acqBasisNotesOf(p: R): string[] {
   return split
     ? summarizeSplitGain(split).parts.flatMap((part) => {
         const basis = splitAcqBasisView(part);
-        return basis && !part.swapApplied ? [`${splitAcqBasisFormula(basis)} (${basis.legalBasis})`] : [];
+        const incidental = splitPartIncidentalNote(split, part);
+        return [
+          ...(basis && !part.swapApplied ? [`${splitAcqBasisFormula(basis)} (${basis.legalBasis})`] : []),
+          ...(incidental ? [incidental] : []),
+        ];
       })
     : [];
 }
