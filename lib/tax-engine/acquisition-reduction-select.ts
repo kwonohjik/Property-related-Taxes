@@ -111,6 +111,8 @@ export interface ReductionSelection {
   stacked?: StackedSelection;
   /** 상세 카드가 없는 후보(생애최초·출산·양육·전세사기)의 판정 고지 — §180에서 지면 결과 경고에서 뺀다(AR-08 후속) */
   sourceWarnings: ReductionWarningSource[];
+  /** 생애최초 감면으로 §13의2 중과를 걷은 계산 — 다른 감면은 이 계산의 비교에서 빠졌다(AF-04 · 상세 「미적용」 사유가 다르다) */
+  firstHomeLifted?: boolean;
 }
 
 /** §73 뒤 남은 초과액 세액에 적용한 다른 감면 1건 — 결과 필드(`reduction`)와 계산 과정 표시용 부가 정보 */
@@ -168,6 +170,7 @@ function collectOtherCandidates(
   const warnings: string[] = [];
   const reductionCandidates: ReductionCandidate[] = [];
   const sourceWarnings: ReductionWarningSource[] = [];
+  const lifted = firstHomeInfo?.liftedSurchargeRate !== undefined;
   // 후보 1: 생애최초 감면 (§36의3) — 구간·한도·금액은 `acquisition-first-home-era.ts` 단일 소스
   //   (2022.6.20. 이전 취득은 종전 ① 면제·50% · 300만원 한도는 2025.1.1. 이후 소형주택만)
   // 판정 고지(구간 미적용·종전 소득 요건·300만원 구간 전·추징 사유)는 종전에 결과에 실리지 않았다
@@ -193,7 +196,7 @@ function collectOtherCandidates(
       reductionRate,
     });
     // 생애최초로 중과를 걷은 계산은 진 경우에도 세율에 반영돼 있어 고지를 남긴다
-    if (firstHomeInfo.liftedSurchargeRate === undefined) {
+    if (!lifted) {
       sourceWarnings.push({ type: "first_home", isEligible: true, amount, warnings: firstHomeInfo.warnings });
     }
   }
@@ -229,7 +232,7 @@ function collectOtherCandidates(
   warnings.push(...fixedDeduction.warnings);
   // 생애최초 감면으로 §13의2 중과를 걷은 계산(§36의3① 괄호)에서는 기본세율 세액이 생애최초 감면을 전제로
   // 한다 — 다른 감면은 중과세율로 다시 계산한 시나리오와 견준다(`acquisition-first-home-lift.ts`).
-  if (firstHomeInfo?.liftedSurchargeRate === undefined) {
+  if (!lifted) {
     reductionCandidates.push(...fixedDeduction.candidates);
     sourceWarnings.push(...fixedDeduction.sources);
   }
@@ -305,7 +308,7 @@ function collectOtherCandidates(
   });
   warnings.push(...businessWarnings);
   agri.candidates.unshift(...businessCandidates);
-  for (const n of agri.candidates) {
+  for (const n of lifted ? [] : agri.candidates) {
     const same = reductionCandidates.find((c) => c.amount === n.amount && (c.type === "first_home" || c.type === "self_cultivation"));
     if (same) {
       warnings.push(`${ACQUISITION_REDUCTION_NAMES[n.type]} 감면도 요건을 충족해 감면세액이 ${ACQUISITION_REDUCTION_NAMES[same.type]} 감면과 같습니다(${n.amount.toLocaleString("ko-KR")}원) — 지방세특례제한법 §180에 따라 1건만 적용하므로 ${ACQUISITION_REDUCTION_NAMES[same.type]} 감면을 표시했습니다. 두 감면의 사후관리(추징) 요건은 다릅니다.`);
@@ -314,7 +317,9 @@ function collectOtherCandidates(
   reductionCandidates.unshift(...agri.candidates);
 
   return {
-    candidates: reductionCandidates, warnings, privateRentalDetail,
+    // 생애최초로 §13의2 중과를 걷은 계산(§36의3① 괄호)은 생애최초 감면 적용이 전제다 — 다른 감면은 중과세율로 다시 계산한
+    // 시나리오(`acquisition-first-home-lift.ts`)에서 견주므로 이 계산의 §180 비교에 넣지 않는다(AF-04 · 판정 상세는 그대로 싣는다)
+    candidates: lifted ? reductionCandidates.filter((c) => c.type === "first_home") : reductionCandidates, warnings, privateRentalDetail,
     agriFacilityDetail: agri.agriFacilityDetail, returnFarmerDetail: agri.returnFarmerDetail, seominHouseDetail: agri.seominHouseDetail,
     veteranLoanDetail, sourceWarnings, ...regionalDetails, ...businessDetails,
   };
@@ -606,6 +611,7 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
       ...regionalOf(others), ...businessOf(others),
       stacked: stacked.stacked,
       sourceWarnings: others.sourceWarnings,
+      firstHomeLifted: firstHomeInfo?.liftedSurchargeRate !== undefined,
     };
   }
 
@@ -664,5 +670,6 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
     reductionAmount, reductionType, bestReduction, reductionSurtax, totalTaxAfterReduction, warnings, legalBasis, privateRentalDetail, replacementDetail, urbanRedevDetail: urbanDetail,
     agriFacilityDetail: others.agriFacilityDetail, returnFarmerDetail: others.returnFarmerDetail, seominHouseDetail: others.seominHouseDetail,
     veteranLoanDetail: others.veteranLoanDetail, calamityDetail, ...regionalOf(others), ...businessOf(others), sourceWarnings: others.sourceWarnings,
+    firstHomeLifted: firstHomeInfo?.liftedSurchargeRate !== undefined,
   };
 }

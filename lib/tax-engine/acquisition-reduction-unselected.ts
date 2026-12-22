@@ -9,6 +9,7 @@
  * 후보가 둘 이상 겨루면 선택 단계가 `legacy180Notice`를 결과 경고에 싣는다(리뷰 Q-3 결정: 계산 유지 + 고지).
  */
 import { ACQUISITION_REPLACEMENT, ACQUISITION_URBAN_REDEV_CONST } from "./legal-codes";
+import { ACQUISITION } from "./legal-codes";
 import { ACQUISITION_REDUCTION_NAMES } from "./acquisition-reduction-names";
 import type { AcquisitionReductionType } from "./types/acquisition.types";
 
@@ -41,6 +42,8 @@ export interface AppliedReduction {
   types: ReadonlyArray<AcquisitionReductionType | undefined>;
   /** 진 감면과 비교된 감면(단독이면 그 감면 · 순차 적용이면 남은 세액에 건 감면) */
   winner?: { type: AcquisitionReductionType; amount: number };
+  /** 생애최초 감면으로 §13의2 중과를 걷은 계산 — 다른 감면은 중과세율로 다시 계산한 시나리오와 견주었다(AF-04) */
+  firstHomeLift?: boolean;
 }
 
 /** 진 감면의 상세 — 감면액 0 · 사유 추가(요건 미충족·감면액 0인 상세와 적용된 상세는 그대로) */
@@ -52,7 +55,10 @@ export function markUnselected<T extends Detail>(d: T | undefined, type: Acquisi
   const winnerText = w && w.amount > 0
     ? `감면되는 세액이 ${w.amount >= own ? "같거나 더 큰" : "더 큰"} ${ACQUISITION_REDUCTION_NAMES[w.type]} 감면(${w.amount.toLocaleString("ko-KR")}원)을 적용했습니다`
     : "다른 감면을 적용했습니다";
-  const reason = `${UNSELECTED_LEAD} ${ACQUISITION_REPLACEMENT.DUPLICATE_EXCLUSION_180} 본문에 따라 감면이 겹치면 하나만 적용합니다 — ${winnerText}(이 감면 판정액 ${own.toLocaleString("ko-KR")}원은 차감하지 않음).`;
+  // 생애최초 lift 계산의 판정액은 중과를 걷은 세액 기준이라 이 감면의 실제 감면액이 아니다 — 금액 대신 비교 방식을 적는다(AF-04)
+  const reason = applied.firstHomeLift
+    ? `${UNSELECTED_LEAD} 생애최초 감면을 적용해 「지방세법」 제13조의2의 세율을 적용하지 않은 계산(${ACQUISITION.FIRST_HOME_REDUCTION}①)이라 차감하지 않았습니다 — 이 감면은 중과세율로 산출한 세액에서 감면하므로 두 경우의 감면 뒤 취득세를 견주어 생애최초 감면을 적용했습니다(${ACQUISITION_REPLACEMENT.DUPLICATE_EXCLUSION_180} 본문 · 비교 금액은 결과 안내 참고).`
+    : `${UNSELECTED_LEAD} ${ACQUISITION_REPLACEMENT.DUPLICATE_EXCLUSION_180} 본문에 따라 감면이 겹치면 하나만 적용합니다 — ${winnerText}(이 감면 판정액 ${own.toLocaleString("ko-KR")}원은 차감하지 않음).`;
   return {
     ...d,
     isEligible: false,

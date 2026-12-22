@@ -44,6 +44,7 @@ import {
 import { assessSurcharge, resolveFinalRate } from "./acquisition-tax-surcharge";
 import { resolveBurdenedGiftRelation } from "./acquisition-surcharge/corp-house";
 import { chooseFirstHomeLiftScenario } from "./acquisition-first-home-lift";
+import { appliesFirstHome } from "./acquisition-first-home-lift";
 import { computeBurdenedGiftResult, type BurdenedGiftComputation } from "./acquisition-tax-burdened";
 import { burdenedPartNotices } from "./acquisition-tax-burdened";
 import { resolveSurchargeTypeForEdu } from "./acquisition-tax-edu-type";
@@ -87,8 +88,8 @@ import type { HouseCountResult } from "./house-count/types";
  */
 export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxResult {
   const result = calcAcquisitionTaxOnce(input);
-  // 지특법 §36의3① 괄호(§13의2 중과 배제) × 출산·양육·전세사기 감면 — 생애최초 없이 다시 계산해 견준다
-  if (!input.isFirstHome || !(input.isBirthChildcare || input.isJeonseFraudVictim)) return result;
+  // 지특법 §36의3① 괄호(§13의2 중과 배제) × 다른 감면 — 생애최초 없이(중과세율) 다시 계산해 견준다(AF-04)
+  if (!input.isFirstHome || !appliesFirstHome(result)) return result;
   return chooseFirstHomeLiftScenario(result, calcAcquisitionTaxOnce({ ...input, isFirstHome: false }));
 }
 
