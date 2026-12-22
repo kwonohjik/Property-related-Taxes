@@ -219,6 +219,10 @@ export function buildGiftBurdenedTransferBody(
           // 조특법 §71 감면 농지 회차 — 주 건처럼 합산 가액 = 과세부분 ㉯(§71⑥)·R-6 농지 판정. 빠지면 양도 쪽만 총액으로 합산한다
           ...(p.farmlandReductionApplied === true ? { farmlandReductionApplied: true } : {}),
           ...(p.farmlandTaxablePortion !== undefined ? { farmlandTaxablePortion: p.farmlandTaxablePortion } : {}),
+          // §57 — 그 회차 세대생략 할증세액(상증령 §46의3② 종전 납부 할증과세액). 증여세 마법사 ⑧이 세대생략 회차에 요구한다
+          ...(p.additionalGenerationSkipSurcharge !== undefined
+            ? { additionalGenerationSkipSurcharge: p.additionalGenerationSkipSurcharge }
+            : {}),
         }))
     : undefined;
 

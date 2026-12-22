@@ -89,6 +89,10 @@ const excessDividendGiftTaxContextSchema = z.object({
         // §58 R-6 — 그 회차 납부세액공제·증여세 과세가액(⑫ R-6 게이트가 읽는다). 🔴 등록하지 않으면 침묵 strip(⑫)
         roundPriorTaxCredit: z.number().nonnegative().optional(),
         roundGiftTaxableValue: z.number().nonnegative().optional(),
+        // 부표 3 ⑨ 그 회차 혼인·출산 공제액 · 증여자 사망일 · 부과제척기간 만료(§58① 단서). 🔴 등록하지 않으면 침묵 strip(⑫)
+        roundMarriageBirthDeduction: z.number().int().nonnegative().optional(),
+        donorDeceasedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 형식").optional(),
+        giftTaxTimeBarred: z.boolean().optional(),
       }),
     )
     .optional(),

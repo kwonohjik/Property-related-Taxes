@@ -190,6 +190,8 @@ export const burdenedGiftInfoSchema = z.object({
         // 조특법 §71 감면 농지 회차·과세부분 ㉯(증여세 마법사 경로 — 엔진 합산 가액·R-6 농지 판정). 🔴 등록하지 않으면 침묵 strip(⑫)
         farmlandReductionApplied: z.boolean().optional(),
         farmlandTaxablePortion: z.number().int().nonnegative().optional(),
+        // 당시 세대생략 할증세액(상증령 §46의3② 종전 납부 할증과세액 — §57 할증에서 뺀다). 🔴 등록하지 않으면 침묵 strip(⑫)
+        additionalGenerationSkipSurcharge: z.number().int().nonnegative().optional(),
       }).superRefine((row, ctx) => {
         const deceasedError = checkDeceasedDonorRule(row);
         if (deceasedError !== null) {

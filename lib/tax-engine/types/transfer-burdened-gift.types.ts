@@ -198,6 +198,8 @@ export interface BurdenedGiftInfo {
     farmlandReductionApplied?: boolean;
     /** 그 회차 §71 과세부분 ㉯ — `PriorGift.farmlandTaxablePortion`(§47② 합산 가액) */
     farmlandTaxablePortion?: number;
+    /** 당시 세대생략 할증세액 — `PriorGift.additionalGenerationSkipSurcharge`(상증령 §46의3② 종전 납부 할증과세액) */
+    additionalGenerationSkipSurcharge?: number;
   }>;
 
   // === 자산별 기준시가 — 보충적평가·취득가액 안분 (소령 §159 ① 1호) ===

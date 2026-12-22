@@ -171,13 +171,13 @@ function isFarmlandRoundOn(
 }
 
 /**
- * 그 회차(`roundDate`)가 앞선 증여를 실제로 합산했는가 — §47② 「…증여재산가액을 합친 금액이 1천만원 이상인 경우에는 그 가액을 …
- * 가산한다」. 금번 회차 임계(`aggregatePriorGiftsForGift` — 앞선 증여만 합친다)와 같은 해석을 그 회차에도 쓴다: 그 회차 합산기간 안·
- * 그 날보다 이전의 후보 행(그 회차 전에 사망한 증여자 행 제외 — 재산-58) 가액 합. 가액은 그 회차가 일반 증여 회차면 §71 과세부분 ㉯,
- * 농지 회차면 전액(`droppedRoundAggregatedSum`과 같은 규칙). 미달이면 그 회차 ⑦에 앞선 증여가 없으므로 R-6 뺄셈·사망 안분·
- * 겹친 합산 판정의 근거가 되지 않는다(2026-12-22 리뷰 — 조부 증여로 §53 한도가 소진된 소액 회차 ⑦을 빼던 결함).
+ * 그 회차(`roundDate`)의 §47② 1천만 임계를 입력 행만으로 판정 — 「…증여재산가액을 합친 금액이 1천만원 이상인 경우에는 그 가액을 … 가산한다」.
+ * 금번 회차 임계(`aggregatePriorGiftsForGift` — 앞선 증여만 합친다)와 같은 해석: 그 회차 합산기간 안·그 날보다 이전의 후보 행(그 회차 전에
+ * 사망한 증여자 행 제외 — 재산-58) 가액 합. 가액은 그 회차가 일반 증여 회차면 §71 과세부분 ㉯, 농지 회차면 전액(`droppedRoundAggregatedSum`
+ * 규칙). 입력 행 합이 1천만 이상이면 합산했다(입력 행은 실제 증여다). 미만이면 빠진 행·같은 날 다른 행 때문에 실제로는 합산했을 수 있어
+ * 입력 행만으로 정할 수 없다(2026-12-22 반박 검토 — 빠진 더 이른 증여가 탈락 회차를 조용히 지웠다).
  */
-function roundAggregatedEarlier(
+function roundEnteredEarlierMeetsThreshold(
   priorGifts: readonly PriorGift[],
   roundDate: string,
   giftDate: string,
@@ -198,6 +198,34 @@ function roundAggregatedEarlier(
 }
 
 /**
+ * 그 회차 행(같은 날 후보 행 — 특례 행·합산 대상 아닌 증여자·금번 전 사망한 타인 제외). 「그 회차 증여세 과세가액」 판정·⑧·⑫ 요구·
+ * 칸 노출이 같은 행 집합을 쓴다(2026-12-22 반박 검토 — 같은 날 특례·다른 증여자 행까지 값을 요구하면 막다른 길).
+ */
+export function roundRowsOn(priorGifts: readonly PriorGift[], roundDate: string, giftDate: string, currentDonor: GiftDonorRelation): PriorGift[] {
+  return priorGifts.filter((g) => g.giftDate === roundDate && isDropoutCandidateDonor(g, giftDate, currentDonor));
+}
+
+/**
+ * 그 회차가 앞선 증여를 실제로 합산했는가(R-6 뺄셈·사망 안분·겹친 합산의 전제). 입력 행 합이 1천만 이상이면 합산했다. 미만이면
+ * 그 회차 「그 회차 증여세 과세가액」(같은 날 행 첫 값 — 앞 회차 가산액 포함)이 근거다: 과세가액 > 그 회차 행 가액 합이면 앞 증여를
+ * 가산했다. 과세가액이 없거나 그 회차에 §71 감면 농지가 있으면 종전대로 합산한 것으로 본다 — ⑧·⑫가 과세가액을 요구한다
+ * (`roundThresholdValueDate` · 추정 금지). 2026-12-22 별건 ⑤(조부 증여로 §53 한도가 소진된 소액 회차 ⑦을 빼던 결함).
+ */
+function roundAggregatedEarlier(
+  priorGifts: readonly PriorGift[],
+  roundDate: string,
+  giftDate: string,
+  currentDonor: GiftDonorRelation,
+): boolean {
+  if (roundEnteredEarlierMeetsThreshold(priorGifts, roundDate, giftDate, currentDonor)) return true;
+  const rows = roundRowsOn(priorGifts, roundDate, giftDate, currentDonor);
+  if (rows.some(isReducedFarmlandRow)) return true;
+  const value = rows.find((g) => g.roundGiftTaxableValue !== undefined)?.roundGiftTaxableValue;
+  if (value === undefined) return true;
+  return value > rows.reduce((s, g) => s + g.giftAmount, 0);
+}
+
+/**
  * R-6 재차증여 체인 탈락 회차 전부 — 금번 합산기간 밖 + 직전회차(`mostRecentGiftDate`) 합산기간 안 + 직전회차보다 이전 +
  * 동일 그룹(특례 행·금번 전 사망한 타인 제외). 증여일 내림차순(첫 번째가 가장 최근).
  * 직전 회차가 일반 증여 회차면 조특법 §71 전액 감면 농지 회차(과세부분 ㉯ 0)는 §71⑥(2023~ ⑦) 합산 배제로 그 합산에 들지
@@ -212,10 +240,20 @@ export function collectDroppedSubPriors(
   giftDate: string,
   currentDonor: GiftDonorRelation,
 ): PriorGift[] {
-  const current = parseISO(giftDate);
-  const mostRecentDate = parseISO(mostRecentGiftDate);
   // 직전 회차가 §47② 1천만 미달로 앞선 증여를 합산하지 않았으면 그 ⑦에 탈락 몫이 없다
   if (!roundAggregatedEarlier(priorGifts, mostRecentGiftDate, giftDate, currentDonor)) return [];
+  return droppedSubPriorCandidates(priorGifts, mostRecentGiftDate, giftDate, currentDonor);
+}
+
+/** 탈락 회차 후보(직전 회차 임계 판정 전) — `collectDroppedSubPriors` 본체 · 임계 근거 요구(`roundThresholdValueDate`) 판정 */
+function droppedSubPriorCandidates(
+  priorGifts: readonly PriorGift[],
+  mostRecentGiftDate: string,
+  giftDate: string,
+  currentDonor: GiftDonorRelation,
+): PriorGift[] {
+  const current = parseISO(giftDate);
+  const mostRecentDate = parseISO(mostRecentGiftDate);
   const skipFullyReducedFarmland = !isFarmlandRoundOn(priorGifts, mostRecentGiftDate, giftDate, currentDonor);
   return priorGifts
     .filter((g) => {
@@ -366,6 +404,16 @@ function collectDeceasedDroppedPriors(
 ): PriorGift[] {
   // 그 회차가 §47② 1천만 미달로 앞선 증여를 합산하지 않았으면 그 ⑦에 사망자 몫이 없다(안분 근거 없음)
   if (!roundAggregatedEarlier(priorGifts, roundGiftDate, giftDate, currentDonor)) return [];
+  return deceasedDroppedCandidates(priorGifts, roundGiftDate, giftDate, currentDonor);
+}
+
+/** 사망 안분 후보(그 회차 임계 판정 전) — `collectDeceasedDroppedPriors` 본체 */
+function deceasedDroppedCandidates(
+  priorGifts: readonly PriorGift[],
+  roundGiftDate: string,
+  giftDate: string,
+  currentDonor: GiftDonorRelation,
+): PriorGift[] {
   const current = parseISO(giftDate);
   const round = parseISO(roundGiftDate);
   return priorGifts.filter((g) => {
@@ -641,8 +689,19 @@ export function aggregatePriorGiftsForGift(
     lawRef: GIFT.AGGREGATION_SAME_PERSON,
   }));
 
+  // 직전 회차 §47② 임계를 입력 행만으로 정할 수 없고 그 판정이 세액에 닿을 때(탈락 후보 ⑦ > 0 · 사망 안분 후보) — ⑧·⑫·칸 노출
+  const roundThresholdValueDate =
+    mostRecent &&
+    !roundEnteredEarlierMeetsThreshold(priorGifts, mostRecent.giftDate, giftDate, currentDonor) &&
+    !roundRowsOn(priorGifts, mostRecent.giftDate, giftDate, currentDonor).some(isReducedFarmlandRow) &&
+    (droppedSubPriorCandidates(priorGifts, mostRecent.giftDate, giftDate, currentDonor).some((g) => (g.computedTax ?? 0) > 0) ||
+      deceasedDroppedCandidates(priorGifts, mostRecent.giftDate, giftDate, currentDonor).length > 0)
+      ? mostRecent.giftDate
+      : undefined;
+
   return {
     matchedPriorGifts: matched,
+    ...(roundThresholdValueDate ? { roundThresholdValueDate } : {}),
     totalAmount,
     totalTaxPaid,
     totalComputedTax,

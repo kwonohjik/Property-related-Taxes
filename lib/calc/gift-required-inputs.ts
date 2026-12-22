@@ -9,6 +9,7 @@
 import { isAggregationDonor } from "@/lib/tax-engine/gift-prior-aggregation";
 import { needsSameDonorAnswer } from "@/lib/tax-engine/gift-prior-aggregation";
 import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
+import { roundRowsOn } from "@/lib/tax-engine/gift-prior-aggregation";
 import { droppedRoundTaxableValueCheck } from "@/lib/calc/gift-dropped-round-taxable-value";
 import type { DropoutNeedsDirectInput } from "@/lib/tax-engine/gift-prior-aggregation";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -424,6 +425,8 @@ export function giftDropoutPriorDeductionIssue(
 ): string | undefined {
   if (!giftDate || !donor || !priorGifts?.length) return undefined;
   const agg = aggregatePriorGiftsForGift([...priorGifts], giftDate, donor);
+  const thresholdIssue = roundThresholdValueIssue(agg.roundThresholdValueDate, priorGifts, giftDate, donor);
+  if (thresholdIssue) return thresholdIssue;
   if (agg.dropoutPriorRoundDeduction === undefined) return undefined;
   const latest = agg.matchedPriorGifts[0];
   let deduction = agg.dropoutPriorRoundDeduction;
@@ -449,6 +452,28 @@ export function giftDropoutPriorDeductionIssue(
   return (
     dropoutCreditPremiseIssue(agg.dropoutNeedsDirectInput, agg.droppedSubPrior?.giftDate, agg.nestedChainRoundDates) ??
     droppedRoundTaxableValueIssue(giftDate, donor, priorGifts)
+  );
+}
+
+/**
+ * 가장 최근 합산 회차가 앞선 증여를 §47②로 합산했는지 입력 행만으로 정할 수 없을 때(그 회차 합산기간 안 앞 행 가액 합 < 1천만 —
+ * 엔진 `roundThresholdValueDate`) 그 회차 「그 회차 증여세 과세가액」을 요구한다. 빠진 더 이른 증여·같은 날 다른 행이 있으면 실제로는
+ * 합산했을 수 있어, 추정하지 않고 신고서 값으로 정한다(2026-12-22 반박 검토). 같은 날 행끼리 값이 다르면 같은 값을 요구한다.
+ */
+function roundThresholdValueIssue(
+  roundDate: string | undefined,
+  priorGifts: readonly PriorGift[],
+  giftDate: string,
+  donor: GiftDonorRelation,
+): string | undefined {
+  if (!roundDate) return undefined;
+  // 엔진과 같은 행 집합(같은 날 특례 행·다른 증여자 행은 그 회차 과세가액 판정에 들지 않는다 — 칸도 없다)
+  const values = roundRowsOn(priorGifts, roundDate, giftDate, donor).map((g) => g.roundGiftTaxableValue);
+  if (values[0] !== undefined && values.every((v) => v === values[0])) return undefined;
+  return (
+    `가장 최근 회차(${roundDate})의 합산기간 안에 입력한 앞 증여 합계가 1천만원 미만이라, 그 회차가 앞 증여를 합산했는지(§47② 1천만원 이상) ` +
+    "입력한 행만으로는 알 수 없습니다. 그 회차 행에 「그 회차 증여세 과세가액」을 신고서·결정 내역에서 옮겨 입력하세요(앞 회차 가산액 포함 · " +
+    `같은 날 행은 같은 값 · 증여자가 대납한 증여세는 뺀 금액). (${GIFT.PRIOR_TAX_CREDIT} 납부세액공제)`
   );
 }
 

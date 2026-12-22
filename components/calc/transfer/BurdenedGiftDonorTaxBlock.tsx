@@ -93,7 +93,7 @@ export function BurdenedGiftDonorTaxBlock({ asset, onChange, transferDate }: Pro
           <FieldCard
             field="bgPriorUsedDeduction"
             label="10년 내 기사용 증여재산공제 합계"
-            hint="합산되지 않는 증여(같은 공제 구분의 다른 증여자분, 1천만원 미만·증여자 사망으로 빠진 사전증여분)에서 10년 안에 이미 받은 공제. 아래 사전증여 목록 회차분은 자동 계산합니다. 없으면 비워 두세요."
+            hint="합산되지 않는 증여(같은 공제 구분의 다른 증여자분, 1천만원 미만분, 아래 목록에서 사망을 표시한 회차)에서 10년 안에 이미 받은 공제. 목록의 합산 회차분은 자동 계산합니다. 없으면 비워 두세요."
           >
             <CurrencyInput
               label=""

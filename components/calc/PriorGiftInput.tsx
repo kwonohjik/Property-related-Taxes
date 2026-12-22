@@ -19,7 +19,8 @@ import { refreshAggregatedPriorGiftTaxes } from "@/lib/calc/prior-gift-auto-tax"
 import { PriorGiftTableView } from "@/components/calc/prior-gift/PriorGiftTableView";
 import { AggregationSummary } from "@/components/calc/prior-gift/AggregationSummary";
 import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
-import { droppedRoundTaxableValueCheck } from "@/lib/calc/gift-dropped-round-taxable-value";
+import { isAggregationDonor } from "@/lib/tax-engine/gift-prior-aggregation";
+import { r6PriorInputDates } from "@/lib/calc/gift-r6-prior-input-dates";
 import {
   Dialog,
   DialogContent,
@@ -155,12 +156,10 @@ export function PriorGiftInput({
         : [],
     [mode, gifts, currentGiftDate, currentDonor],
   );
-  // 탈락 회차 역산 공제 < 그 회차 §53 한도 — 「그 회차 증여세 과세가액」 칸을 여는 탈락 회차 증여일(⑧·⑫와 같은 판정)
-  const taxableValueRoundDate = useMemo(
-    () =>
-      mode === "gift" && currentGiftDate?.length === 10 && currentDonor
-        ? droppedRoundTaxableValueCheck(currentGiftDate, currentDonor, gifts)?.droppedDate
-        : undefined,
+  // 「그 회차 증여세 과세가액」 칸을 여는 증여일 — 가장 최근 회차(§47② 임계를 입력 행만으로 못 정할 때)·역산 공제 < 한도인 탈락 회차
+  //   (⑧·⑫와 같은 판정 `r6PriorInputDates` — 양도세 부담부증여·초과배당 화면과 같다)
+  const taxableValueRoundDates = useMemo(
+    () => (mode === "gift" ? r6PriorInputDates(currentGiftDate, currentDonor || undefined, gifts).taxableValueDates : []),
     [mode, gifts, currentGiftDate, currentDonor],
   );
 
@@ -287,7 +286,12 @@ export function PriorGiftInput({
                 currentDonor={mode === "gift" ? currentDonor : undefined}
                 currentGiftDate={currentGiftDate}
                 needsRoundPriorTaxCredit={nestedChainRoundDates.includes(selectedGift.giftDate)}
-                needsRoundGiftTaxableValue={taxableValueRoundDate === selectedGift.giftDate}
+                needsRoundGiftTaxableValue={
+                  taxableValueRoundDates.includes(selectedGift.giftDate) &&
+                  !!currentDonor &&
+                  !selectedGift.specialTreatmentType &&
+                  isAggregationDonor(selectedGift, currentDonor)
+                }
                 currentDeathDate={mode === "inheritance" ? currentDeathDate : undefined}
                 onUpdate={(updated) => handleUpdate(selectedIndex, updated)}
                 onRemove={() => handleRemove(selectedIndex)}

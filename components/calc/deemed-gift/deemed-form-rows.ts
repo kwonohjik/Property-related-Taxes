@@ -168,6 +168,12 @@ export interface EdPriorGiftRow {
   roundPriorTaxCredit?: string;
   /** 그 회차 증여세 과세가액 — 역산 공제가 한도보다 작은 탈락 회차에서만 칸이 열린다. 3-state 같음 */
   roundGiftTaxableValue?: string;
+  /** 그 회차 혼인·출산 공제액(§53의2 · 부표 3 ⑨) — 이번 증여 합산 대상인 2024.1.1. 이후 직계존속 회차에서만 칸이 열린다. 3-state 같음 */
+  roundMarriageBirthDeduction?: string;
+  /** 그 회차 증여자(이번 증여자의 배우자) 사망일 — undefined = 토글 끔, "" = 켬·미입력(⑧ 차단). 직계존속 관계에서만 싣는다 */
+  donorDeceasedDate?: string;
+  /** 그 회차 증여세 부과제척기간 만료(§58① 단서) — true만 싣는다 */
+  giftTaxTimeBarred?: boolean;
 }
 
 /** §45의3 일감몰아주기 — 주주 roster 1행 (전부 string) */

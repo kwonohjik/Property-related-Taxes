@@ -110,6 +110,12 @@ export interface ExcessDividendPriorGift {
   roundPriorTaxCredit?: number;
   /** 그 회차 증여세 과세가액 — 탈락 회차 빠진 더 이른 증여 확인(⑧·⑫만 읽음). `PriorGift.roundGiftTaxableValue` */
   roundGiftTaxableValue?: number;
+  /** 그 회차 혼인·출산 공제액(부표 3 ⑨ — 이번 공제에 다시 넣는다). `PriorGift.roundMarriageBirthDeduction` */
+  roundMarriageBirthDeduction?: number;
+  /** 그 회차 증여자(직계존속의 배우자) 사망일 — 이번 전 사망이면 §47② 합산 제외·§58 곱셈 안분. `PriorGift.donorDeceasedDate` */
+  donorDeceasedDate?: string;
+  /** 그 회차 부과제척기간 만료(§58① 단서). `PriorGift.giftTaxTimeBarred` */
+  giftTaxTimeBarred?: boolean;
 }
 
 /** 정산 2-pass 계산을 위한 증여세 과세 맥락 */
