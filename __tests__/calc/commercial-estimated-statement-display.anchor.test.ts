@@ -28,6 +28,7 @@ import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
 import type { PerPropertyBreakdown } from "@/lib/tax-engine/types/transfer-aggregate.types";
 import { buildStatementItems } from "@/components/calc/results/transfer/DetailedStatementHelpers";
 import { aggregateAcqHeading, aggregateExpenseHeading, aggregateHeadingModes } from "@/components/calc/results/transfer/split-acq-text";
+import { AGG_ACTUAL_ACQ_HEADING } from "@/components/calc/results/transfer/split-acq-text";
 import { runSingle, buildMultiBody, postMulti } from "./_helpers/single-multi-route-parity";
 
 beforeEach(() => {
@@ -188,6 +189,6 @@ describe("상가 환산 다건 합산 — 소제목", () => {
 
   it("[CS-11] 단서 적용 상가 — 환산으로 세지 않는다(일반 환산 자산과 같은 규칙)", async () => {
     const h = await headings({ capitalExpenditure: "300000000" } as Partial<AssetForm>);
-    expect(h.acq).toContain("실제 거래가액");
+    expect(h.acq).toBe(AGG_ACTUAL_ACQ_HEADING);
   }, 60_000);
 });
