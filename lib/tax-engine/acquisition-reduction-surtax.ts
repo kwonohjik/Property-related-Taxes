@@ -84,10 +84,12 @@ export function computeReductionSurtax(args: {
   const warnings: string[] = [];
   const legalBasis: string[] = [];
 
-  // 토지수용 대체취득 — 초과액으로 다시 계산한 교육세·6호 차이를 그대로 쓴다(D-5). 영 §4⑦5호(§73①) · ④(§73③) 비과세
+  // 토지수용 대체취득 — 초과액으로 다시 계산한 교육세·6호 차이를 그대로 쓴다(D-5). 영 §4⑦5호(§73①) · ④(§73③) 비과세(2022.12.31. 이전 취득은 ⑥5호 · ③)
   if (args.reductionType === "replacement" && args.replacementSurtax) {
     const r = args.replacementSurtax;
-    legalBasis.push(r.isRepurchase ? ACQUISITION_REPLACEMENT.RURAL_EXEMPT_REPURCHASE : ACQUISITION_REPLACEMENT.RURAL_EXEMPT_REPLACEMENT);
+    legalBasis.push(r.isRepurchase
+      ? ruralDecreeListBasis(args.acquisitionDate, ACQUISITION_REPLACEMENT.RURAL_EXEMPT_REPURCHASE, ACQUISITION_REPLACEMENT.RURAL_EXEMPT_REPURCHASE_4_3)
+      : ruralDecreeListBasis(args.acquisitionDate, ACQUISITION_REPLACEMENT.RURAL_EXEMPT_REPLACEMENT, ACQUISITION_REPLACEMENT.RURAL_EXEMPT_REPLACEMENT_4_6_5));
     return {
       localEducationTaxReduction: r.localEducationTaxReduction, ruralSpecialTaxOnReduction: 0,
       ruralSpecialTaxReduction: r.ruralSpecialTaxReduction, warnings, legalBasis,
@@ -105,11 +107,11 @@ export function computeReductionSurtax(args: {
     };
   }
 
-  // 국가유공자 대부금(§29① · 농특세령 §4⑦5호)·천재지변(§92 · 농특세령 §4④) — 초과분으로 다시 계산한 교육세·6호 차이(순차 적용이면 남은 세액으로 상한)
+  // 국가유공자 대부금(§29① · 농특세령 §4⑦5호)·천재지변(§92 · 농특세령 §4④) — 2022.12.31. 이전 취득은 ⑥5호·③ · 초과분으로 다시 계산한 교육세·6호 차이(순차 적용이면 남은 세액으로 상한)
   if ((args.reductionType === "veteran_loan" || args.reductionType === "calamity") && args.excessSurtax) {
     legalBasis.push(args.reductionType === "veteran_loan"
-      ? ACQUISITION_VETERAN_CALAMITY.RURAL_EXEMPT_DECREE_4_7_5
-      : ACQUISITION_VETERAN_CALAMITY.RURAL_EXEMPT_DECREE_4_4);
+      ? ruralDecreeListBasis(args.acquisitionDate, ACQUISITION_VETERAN_CALAMITY.RURAL_EXEMPT_DECREE_4_7_5, ACQUISITION_VETERAN_CALAMITY.RURAL_EXEMPT_DECREE_4_6_5)
+      : ruralDecreeListBasis(args.acquisitionDate, ACQUISITION_VETERAN_CALAMITY.RURAL_EXEMPT_DECREE_4_4, ACQUISITION_VETERAN_CALAMITY.RURAL_EXEMPT_DECREE_4_3));
     return {
       localEducationTaxReduction: Math.min(args.localEducationTax, args.excessSurtax.localEducationTaxReduction),
       ruralSpecialTaxOnReduction: 0,
@@ -118,9 +120,9 @@ export function computeReductionSurtax(args: {
     };
   }
 
-  // 주거환경개선·재개발 — 면제분·과세분이 갈리는 종전 소유자 경로(감면율 하나로 못 쓴다). 농특세령 §4④ 비과세
+  // 주거환경개선·재개발 — 면제분·과세분이 갈리는 종전 소유자 경로(감면율 하나로 못 쓴다). 농특세령 §4④(2022.12.31. 이전 취득은 ③) 비과세
   if (args.reductionType === "urban_redev" && args.urbanRedevSurtax) {
-    legalBasis.push(ACQUISITION_URBAN_REDEV.RURAL_EXEMPT_URBAN_REDEV);
+    legalBasis.push(ruralDecreeListBasis(args.acquisitionDate, ACQUISITION_URBAN_REDEV.RURAL_EXEMPT_URBAN_REDEV, ACQUISITION_URBAN_REDEV.RURAL_EXEMPT_URBAN_REDEV_4_3));
     return {
       localEducationTaxReduction: args.urbanRedevSurtax.localEducationTaxReduction, ruralSpecialTaxOnReduction: 0,
       ruralSpecialTaxReduction: args.urbanRedevSurtax.ruralSpecialTaxReduction, warnings, legalBasis,
@@ -142,16 +144,16 @@ export function computeReductionSurtax(args: {
   } else if (args.reductionType === "private_rental") {
     // 농특세령 §4⑦5호 — §31①②(2011.1.1.(당시 ⑥5호)·2018.3.27.·2024.2.29. 시행본 등재 확인) · §31의3①②(영 제35360호 추가).
     // 영 제35360호 부칙 제2조③: 법률 제20632호(2025.1.1. 시행) 시행 이후 감면분부터 적용 → 공백 없음(계획서 V-3 해소)
-    legalBasis.push(ACQUISITION_RENTAL.RURAL_EXEMPT_RENTAL);
+    legalBasis.push(ruralDecreeListBasis(args.acquisitionDate, ACQUISITION_RENTAL.RURAL_EXEMPT_RENTAL, ACQUISITION_RENTAL.RURAL_EXEMPT_RENTAL_4_6_5));
   } else if (args.reductionType === "urban_redev") {
-    // 농특세령 §4④ — 「제74조제4항ㆍ제5항」 감면분 비과세(법 §4 8호 위임)
-    legalBasis.push(ACQUISITION_URBAN_REDEV.RURAL_EXEMPT_URBAN_REDEV);
+    // 농특세령 §4④(2022.12.31. 이전 취득은 ③) — 「제74조제4항ㆍ제5항」 감면분 비과세(법 §4 8호 위임)
+    legalBasis.push(ruralDecreeListBasis(args.acquisitionDate, ACQUISITION_URBAN_REDEV.RURAL_EXEMPT_URBAN_REDEV, ACQUISITION_URBAN_REDEV.RURAL_EXEMPT_URBAN_REDEV_4_3));
   } else if (args.reductionType === "agri_facility" || args.reductionType === "return_farmer") {
     // 농특세령 §4①3호 — 「지방세특례제한법」 제6조제1항ㆍ제2항 및 제4항 감면분 비과세(법 §4 2호 위임)
     legalBasis.push(ACQUISITION_AGRI.RURAL_EXEMPT_AGRI);
   } else if (args.reductionType === "seomin_house") {
-    // 농특세령 §4⑦5호 — 「지방세특례제한법」 제33조제1항ㆍ제2항 감면분 비과세(법 §4 12호 위임)
-    legalBasis.push(ACQUISITION_AGRI.RURAL_EXEMPT_SEOMIN_33);
+    // 농특세령 §4⑦5호(2022.12.31. 이전 취득은 ⑥5호) — 「지방세특례제한법」 제33조제1항ㆍ제2항 감면분 비과세(법 §4 12호 위임)
+    legalBasis.push(ruralDecreeListBasis(args.acquisitionDate, ACQUISITION_AGRI.RURAL_EXEMPT_SEOMIN_33, ACQUISITION_AGRI.RURAL_EXEMPT_SEOMIN_33_4_6_5));
   } else if (args.reductionType === "rural_housing") {
     // 농특세령 §4⑦5호(2022.12.31. 이전 취득은 ⑥5호) — 「지방세특례제한법」 제16조제1항 감면분 비과세(법 §4 12호 위임)
     legalBasis.push(ruralDecreeListBasis(args.acquisitionDate, ACQUISITION_REGIONAL.RURAL_EXEMPT_DECREE_4_7_5_16, ACQUISITION_REGIONAL.RURAL_EXEMPT_DECREE_4_6_5_16));

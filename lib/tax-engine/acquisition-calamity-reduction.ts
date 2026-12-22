@@ -10,6 +10,7 @@
  */
 import { ACQUISITION, ACQUISITION_VETERAN_CALAMITY as L } from "./legal-codes";
 import { round2 } from "./area-utils";
+import { ruralDecreeListBasis } from "./acquisition-rural-decree-era";
 import { calamityDeadline, resolveCalamityRegime } from "./acquisition-veteran-calamity-era";
 import type { ReplacementRecalc } from "./acquisition-replacement-reduction";
 import type { AdditionalTaxResult } from "./acquisition-tax-rate";
@@ -87,7 +88,7 @@ export function assessCalamityReduction(args: CalamityArgs): CalamityDetail {
     else if (input.calamityBereavedRelation === "other") reasons.push("§92⑤의 유족은 사망자의 부모·배우자·자녀입니다 — 그 밖의 상속인은 대상이 아닙니다.");
     if (input.calamityDeathConfirmed !== true) reasons.push("특별재난지역 선포와 관련된 재난으로 사망한 사람 소유 부동산을 상속으로 취득하는지 확인해야 합니다.");
     if (reasons.length > 0) return fail("bereaved");
-    legalBasis.push(L.MIN_TAX_EXCLUDED_177_2, L.RURAL_EXEMPT_DECREE_4_4);
+    legalBasis.push(L.MIN_TAX_EXCLUDED_177_2, ruralDecreeListBasis(acq, L.RURAL_EXEMPT_DECREE_4_4, L.RURAL_EXEMPT_DECREE_4_3));
     const { additional: zero } = args.recalc(0);
     warnings.push("§92⑤는 부칙 제19862호 제8조의 제목은 ⑤(사망자·유족), 본문은 「제92조제4항」을 가리켜 적용 시점이 분명하지 않습니다 — 상속개시일 2024.1.1. 이후로 계산했습니다. 특별재난지역 선포일이 2024.1.1. 전이면 확인 필요입니다.");
     return {
@@ -121,7 +122,7 @@ export function assessCalamityReduction(args: CalamityArgs): CalamityDetail {
   }
   if (reasons.length > 0) return fail("building");
 
-  legalBasis.push(L.MIN_TAX_EXCLUDED_177_2, L.RURAL_EXEMPT_DECREE_4_4);
+  legalBasis.push(L.MIN_TAX_EXCLUDED_177_2, ruralDecreeListBasis(acq, L.RURAL_EXEMPT_DECREE_4_4, L.RURAL_EXEMPT_DECREE_4_3));
   const newC = centi(newA!), oldC = centi(oldA!);
   const buildingExcess = newC > oldC ? safeMultiplyThenDivide(bValue!, newC - oldC, newC) : 0;
   const landPart = taxBase - bValue!;

@@ -18,6 +18,8 @@ export const ACQUISITION_RENTAL = {
   SURCHARGE_13: "지방세법 §13",
   /** 농어촌특별세법 시행령 §4⑦5호 — 지특법 §31①②·§31의3①② 감면은 농어촌특별세 비과세(§31의3은 영 제35360호 2025.2.28. 추가 · 부칙 제2조③ 2025.1.1. 감면분부터) */
   RURAL_EXEMPT_RENTAL: "농어촌특별세법 시행령 §4⑦5호",
+  /** 농어촌특별세법 시행령 §4⑥5호 — 같은 「법 제4조제12호」 목록(「제31조제1항부터 제3항까지」)의 2022.12.31.까지 시행본 항 번호(③ 증권시장 신설 전 · `ACQUISITION_BUSINESS_CONST.RURAL_DECREE_LIST_7_FROM`) */
+  RURAL_EXEMPT_RENTAL_4_6_5: "농어촌특별세법 시행령 §4⑥5호",
 } as const;
 
 export const ACQUISITION_RENTAL_CONST = {

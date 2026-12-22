@@ -87,6 +87,7 @@ export function applyStackedReduction(a: {
     reductionAmount: primary.amount,
     localEducationTax: args.additional.localEducationTax,
     propertyType: args.input.propertyType,
+    acquisitionDate: args.acquisitionDate,
     ...primary.surtaxArgs,
   });
   legalBasis.push(...repSurtax.legalBasis);
