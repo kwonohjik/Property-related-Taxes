@@ -16,8 +16,12 @@ export const ACQUISITION_VETERAN_CALAMITY = {
   MIN_TAX_EXCLUDED_177_2: "지방세특례제한법 §177의2①2호",
   /** 농어촌특별세법 시행령 §4④ — 「제92조」 감면분 비과세(법 §4 8호 위임) */
   RURAL_EXEMPT_DECREE_4_4: "농어촌특별세법 시행령 §4④",
+  /** 농어촌특별세법 시행령 §4③ — 같은 「법 제4조제8호」 목록(「제92조」)의 2022.12.31.까지 시행본 항 번호(③ 증권시장 신설 전 · `ACQUISITION_BUSINESS_CONST.RURAL_DECREE_LIST_7_FROM`) */
+  RURAL_EXEMPT_DECREE_4_3: "농어촌특별세법 시행령 §4③",
   /** 농어촌특별세법 시행령 §4⑦5호 — 「제29조」 감면분 비과세(법 §4 12호 위임) */
   RURAL_EXEMPT_DECREE_4_7_5: "농어촌특별세법 시행령 §4⑦5호",
+  /** 농어촌특별세법 시행령 §4⑥5호 — 같은 「법 제4조제12호」 목록(「제29조」)의 2022.12.31.까지 시행본 항 번호(③ 증권시장 신설 전 · `ACQUISITION_BUSINESS_CONST.RURAL_DECREE_LIST_7_FROM`) */
+  RURAL_EXEMPT_DECREE_4_6_5: "농어촌특별세법 시행령 §4⑥5호",
 } as const;
 
 export const ACQUISITION_VETERAN_CALAMITY_CONST = {

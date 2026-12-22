@@ -26,9 +26,11 @@
  * 두 개의 감면규정을 모두 적용할 수 있다」)과 천재지변 피해(§92 — 현행 단서에도 있다)도 받는다 — `PrimaryReduction`으로 일반화(§73 계산은 그대로).
  */
 import { ACQUISITION_REPLACEMENT } from "./legal-codes";
+import { resolveNationalHousingScaleArea } from "./acquisition-rural-vacant-reduction";
 import { computeReductionSurtax } from "./acquisition-reduction-surtax";
 import type { ReductionSurtaxResult } from "./acquisition-reduction-surtax";
 import { selfCultivationShareText } from "./acquisition-self-cultivation-reduction";
+import { reductionWholeHouseValue } from "./acquisition-reduction-whole-value";
 import type { ReductionCandidate, SelectArgs, StackedSelection } from "./acquisition-reduction-select";
 import type { StackedReduction } from "./types/acquisition-replacement.types";
 
@@ -65,6 +67,7 @@ function primaryReductionSurtax(args: SelectArgs, primary: PrimaryReduction): Re
     reductionAmount: primary.amount,
     localEducationTax: args.additional.localEducationTax,
     propertyType: args.input.propertyType,
+    acquisitionDate: args.acquisitionDate,
     ...primary.surtaxArgs,
   });
 }
@@ -138,12 +141,13 @@ export function applyStackedReduction(a: {
     acquisitionDate: args.acquisitionDate,
     localEducationTax: remaining.localEducationTax,
     propertyType: args.input.propertyType,
-    areaSqm: args.input.areaSqm,
+    areaSqm: resolveNationalHousingScaleArea(args.input).areaSqm,
     isRuralRegion: args.input.isRuralRegion,
     ruralSpecialTax: remaining.ruralSpecialTax,
     ruralSpecialTaxBase: remaining.ruralSpecialTaxBase,
+    // 종전 ① 1.5억 면제 구간 — 단독 경로와 같이 공유지분은 주택 전체 가액(조세심판원 2025지2487 · 후속 리뷰 X-04)
     firstHome: best.type === "first_home" && args.firstHomeInfo?.regime
-      ? { regime: args.firstHomeInfo.regime, acquisitionValue: args.taxBase, maxReductionAmount: args.firstHomeInfo.maxReductionAmount }
+      ? { regime: args.firstHomeInfo.regime, acquisitionValue: reductionWholeHouseValue(args.taxBase, args.input.acquisitionOwnershipShare), maxReductionAmount: args.firstHomeInfo.maxReductionAmount }
       : undefined,
   });
   warnings.push(...st.warnings, primary.stackedWarning);

@@ -16,6 +16,7 @@
 
 import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
 import { applyRate } from "./tax-utils";
+import { round2 } from "./area-utils";
 import { isPre16855MidBracket } from "./acquisition-housing-rate-era";
 import { isHousingShareBasisInForce } from "./acquisition-housing-rate-era";
 import type {
@@ -395,6 +396,7 @@ function resolveRuralStandardRate(input: AdditionalTaxInput, basicRate: number):
  * 농특세법 §4 9호·11호 「서민주택」 — 영 §4⑤ → 「주택법」 §2 6호 국민주택 규모(주거전용 85㎡ ·
  * 수도권 외 도시지역이 아닌 읍·면 100㎡) 이하 주택. 면적 미입력이면 false(비과세 불성립).
  * 6호 농특세 비과세(§4 11호)와 감면분 농특세 비과세(§4 9호)가 같이 쓴다.
+ * 면적은 `round2` 뒤 비교 — 같은 85㎡ 기준을 쓰는 감면 요건(§33의3④4호 등)과 한 계산 안에서 판정이 갈리지 않게(AF-22).
  */
 export function isNationalHousingScale(input: {
   propertyType: string;
@@ -404,7 +406,7 @@ export function isNationalHousingScale(input: {
   const exemptLimitSqm = input.isRuralRegion
     ? ACQUISITION_CONST.RURAL_RURAL_EXEMPT_AREA_SQM  // 100㎡
     : ACQUISITION_CONST.RURAL_EXEMPT_AREA_SQM;        // 85㎡
-  return input.propertyType === "housing" && input.areaSqm !== undefined && input.areaSqm <= exemptLimitSqm;
+  return input.propertyType === "housing" && input.areaSqm !== undefined && round2(input.areaSqm) <= exemptLimitSqm;
 }
 
 /**

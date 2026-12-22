@@ -1,6 +1,7 @@
 /**
- * Dexie v8 → v9 업그레이드 배선 (14지점 점검 F4) — 구 국외전출세 record의 businessKey가 새 규칙으로 재계산된다.
+ * Dexie v8 → 현행(v10) 업그레이드 배선 (14지점 점검 F4) — 구 국외전출세 record의 businessKey가 새 규칙으로 재계산된다.
  * 코어(`recomputeRecordBusinessKey`)는 `exit-tax-business-key.anchor.test.ts`가 본다 — 여기는 db.ts 배선만.
+ * v9 → v10(상세주소가 키에 들어감)은 `address-detail-business-key-v10-upgrade.anchor.test.ts`.
  */
 import "fake-indexeddb/auto";
 import Dexie from "dexie";
@@ -42,7 +43,7 @@ describe("db v9 — businessKey 재계산 배선", () => {
 
     const { db } = await import("@/lib/storage/db");
     await db.open();
-    expect(db.verno).toBe(9);
+    expect(db.verno).toBe(10);
     expect((await db.calculations.get("exit-1"))?.businessKey).toBe("sec:갑 사례||exit:2027.03.10");
     expect((await db.calculations.get("plain-1"))?.businessKey).toBe("sec:삼성전자|2026.02.20");
     expect(await db.calculations.count()).toBe(2);

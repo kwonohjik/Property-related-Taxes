@@ -62,7 +62,7 @@ async function pickProperty(page: Page, value: string) {
 async function pickCause(page: Page, value: string) {
   await page.locator("select").filter({ has: page.locator("option", { hasText: "공유수면" }) }).selectOption(value);
 }
-const pickBy = (page: Page, label: "개인" | "법인") => page.getByRole("radio", { name: label, exact: true }).click();
+const pickBy = (page: Page, label: "개인" | "법인" | "비영리법인") => page.getByRole("radio", { name: label, exact: true }).click();
 
 /** 주소 검색(mock) — 결과를 골라 PNU가 폼에 실리게 한다 */
 async function pickAddress(page: Page, hit: typeof ADDRESS_GANGNEUNG) {
@@ -87,7 +87,7 @@ async function calcWithBody(page: Page) {
 }
 
 interface StartOpts {
-  by: "개인" | "법인";
+  by: "개인" | "법인" | "비영리법인";
   property: "building" | "land";
   cause?: "new_construction" | "purchase";
   /** 신축이면 공사비 · 매매면 거래금액 */
@@ -409,6 +409,17 @@ test("[공통-2] 기존 감면 카드의 §180 배너도 새 감면 이름을 �
   await expect(page.getByTestId("vacant-house-stack-banner")).toContainText("지식산업센터");
 });
 
+test("[공통-4] 비영리법인 건물 신축 — 빈집 정비(§75의6) 카드가 보이고 body에 실린다 · 75만원 한도 (AF-24 · 취득자 제한 문언 없음)", async ({ page }) => {
+  await toStep5(page, { by: "비영리법인", property: "building", cause: "new_construction", amount: "200000000", date: ["2027", "06", "01"] });
+  await turnOn(page, "빈집 정비 감면 (지방세특례제한법 §75의6)");
+  await turnOn(page, "철거한 건물이 빈집");
+  await fillCardDate(page, "vacant-house-demolish-date", ["2026", "03", "10"]);
+  await page.getByTestId("vacant-house-multi-unit-no").check();
+  const { body } = await calcWithBody(page);
+  expect(body).toMatchObject({ acquiredBy: "nonprofit", isVacantHouseReduction: true, vacantHouseDemolishDate: "2026-03-10" });
+  await expect(page.getByTestId("vacant-house-detail")).toContainText("750,000원");
+});
+
 test("[공통-3] 취득자를 비영리법인으로 바꾸면 세 카드가 사라지고 body 키가 빠진다", async ({ page }) => {
   await toStep5(page, { by: "법인", property: "land", amount: "1200000000", date: ["2026", "12", "15"] });
   await turnOn(page, KC);
@@ -420,4 +431,22 @@ test("[공통-3] 취득자를 비영리법인으로 바꾸면 세 카드가 사�
   for (const t of [KC, SU, FR]) await expect(toggleSwitch(page, t)).toHaveCount(0);
   const { body } = await calcWithBody(page);
   expect(Object.keys(body).filter((k) => BIZ_KEYS.test(k))).toEqual([]);
+});
+
+test("[AF-09] 초과액이 이번 취득 과세표준 전부 — 이전 전 1억 · 이전 후 토지 12억 + 건축물 8억 · 토지 1억 → 감면액 0원 — 감면 미적용 · 적용·추징 고지 없음", async ({ page }) => {
+  // 초과액 19억 × 12/20 = 11.4억 ≥ 이번 토지 1억 → 면제 대상 세액 0원. 종전에는 「성립 · 0원」과 「공장의 지방 이전 감면 적용 — … 추징」이 남았다(후속 리뷰 G4-02)
+  await toStep5(page, { by: "법인", property: "land", amount: "100000000", date: ["2026", "12", "15"] });
+  await fillFactory(page);
+  await page.getByTestId("factory-reloc-exceeds-yes").check();
+  await page.getByTestId("factory-reloc-basis-actual").check();
+  await fillAndVerify(page.getByTestId("factory-reloc-old-total"), "100000000");
+  await fillAndVerify(page.getByTestId("factory-reloc-new-land-total"), "1200000000");
+  await fillAndVerify(page.getByTestId("factory-reloc-new-building-total"), "800000000");
+
+  const { data } = await calcWithBody(page);
+  expect(data.reductionAmount).toBe(0);
+  const detail = page.getByTestId("factory-reloc-detail");
+  await expect(detail).toContainText("감면액 0원 — 감면 미적용");
+  await expect(detail).not.toContainText("85%만 감면했습니다");
+  await expect(page.getByText(/공장의 지방 이전 감면 적용/)).toHaveCount(0);
 });

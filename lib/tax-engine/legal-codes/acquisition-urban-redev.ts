@@ -29,6 +29,8 @@ export const ACQUISITION_URBAN_REDEV = {
   LEGACY_DECREE_35_2: "지방세특례제한법 시행령 §35②",
   /** 농어촌특별세법 시행령 §4④ — 「제74조제4항ㆍ제5항」 감면분 비과세(법 §4 8호 위임) */
   RURAL_EXEMPT_URBAN_REDEV: "농어촌특별세법 시행령 §4④",
+  /** 농어촌특별세법 시행령 §4③ — 같은 「법 제4조제8호」 목록(「제74조제4항ㆍ제5항」)의 2022.12.31.까지 시행본 항 번호(③ 증권시장 신설 전 · `ACQUISITION_BUSINESS_CONST.RURAL_DECREE_LIST_7_FROM`) */
+  RURAL_EXEMPT_URBAN_REDEV_4_3: "농어촌특별세법 시행령 §4③",
 } as const;
 
 export const ACQUISITION_URBAN_REDEV_CONST = {

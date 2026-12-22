@@ -9,6 +9,7 @@
  */
 import { ACQUISITION, ACQUISITION_REPLACEMENT, ACQUISITION_REPLACEMENT_CONST as C } from "./legal-codes";
 import { resolveReplacementEra } from "./acquisition-replacement-era";
+import { ruralDecreeListBasis } from "./acquisition-rural-decree-era";
 import type { AdditionalTaxResult } from "./acquisition-tax-rate";
 import { format, parseISO } from "./utc-date";
 import { periodEndFromMonths } from "./civil-period";
@@ -80,7 +81,7 @@ export function assessReplacementReduction(args: ReplacementArgs): ReplacementDe
 
   // §73③ 환매권 행사 매수 — 초과액 단서·기간·지역·부재부동산 요건이 없다(전액 면제 · D-11)
   if (input.replacementPath === "repurchase") {
-    legalBasis.push(ACQUISITION_REPLACEMENT.SECTION_73_3, ACQUISITION_REPLACEMENT.MIN_TAX_EXCLUDED, ACQUISITION_REPLACEMENT.RURAL_EXEMPT_REPURCHASE);
+    legalBasis.push(ACQUISITION_REPLACEMENT.SECTION_73_3, ACQUISITION_REPLACEMENT.MIN_TAX_EXCLUDED, ruralDecreeListBasis(acquisitionDate, ACQUISITION_REPLACEMENT.RURAL_EXEMPT_REPURCHASE, ACQUISITION_REPLACEMENT.RURAL_EXEMPT_REPURCHASE_4_3));
     return {
       isEligible: true, path: "repurchase", amount: acquisitionTax,
       localEducationTaxReduction: args.additional.localEducationTax,
@@ -162,7 +163,7 @@ export function assessReplacementReduction(args: ReplacementArgs): ReplacementDe
   }
   if (reasons.length > 0) return fail();
 
-  legalBasis.push(ACQUISITION_REPLACEMENT.DECREE_34_1, ACQUISITION_REPLACEMENT.MIN_TAX_EXCLUDED, ACQUISITION_REPLACEMENT.RURAL_EXEMPT_REPLACEMENT);
+  legalBasis.push(ACQUISITION_REPLACEMENT.DECREE_34_1, ACQUISITION_REPLACEMENT.MIN_TAX_EXCLUDED, ruralDecreeListBasis(acquisitionDate, ACQUISITION_REPLACEMENT.RURAL_EXEMPT_REPLACEMENT, ACQUISITION_REPLACEMENT.RURAL_EXEMPT_REPLACEMENT_4_6_5));
   const deduction = method === "standard_value_diff" ? oldStd! : usable;
   const excess = Math.min(taxBase, Math.max(0, excessBase - deduction));
   const { tax: excessTax, additional: excessAdd } = args.recalc(excess);

@@ -203,6 +203,23 @@ class LocalTaxDB extends Dexie {
       .upgrade(async (tx) => {
         await migrateBusinessKeyRecompute(tx);
       });
+
+    // v10 — businessKey 재계산(상세주소). 동·호가 없는 물건은 키가 상세주소를 본다(`title-generator.ts` `withUnit`) ⇒
+    //   상세주소만 적힌 기존 record가 새 키에 매칭되지 않아 다음 저장 때 이력 중복이 생긴다.
+    //   schema 변경 없음 — 데이터 정정만(v8·v9와 같은 코어).
+    //   계획서: docs/00-pm/commercial-yongdu-findings-fix.plan.md §3
+    this.version(10)
+      .stores({
+        userProfile: "id, updatedAt",
+        calculations:
+          "id, userId, taxType, createdAt, [userId+createdAt], [userId+taxType+createdAt], [userId+linkedCalculationId], [userId+clientId+createdAt]",
+        clients: "id, userId, name, lastUsedAt, [userId+name], [userId+createdAt], [userId+lastUsedAt]",
+        reverseGeocodeCache: "id, expiresAt",
+        rtmsSalesCache: "id, expiresAt",
+      })
+      .upgrade(async (tx) => {
+        await migrateBusinessKeyRecompute(tx);
+      });
   }
 }
 

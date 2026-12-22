@@ -10,6 +10,7 @@
  */
 import { ACQUISITION, ACQUISITION_VETERAN_CALAMITY as L, ACQUISITION_VETERAN_CALAMITY_CONST as C } from "./legal-codes";
 import { round2 } from "./area-utils";
+import { ruralDecreeListBasis } from "./acquisition-rural-decree-era";
 import { resolveVeteranLoanRegime, veteranLoanReceiptDeadline } from "./acquisition-veteran-calamity-era";
 import type { ReplacementRecalc } from "./acquisition-replacement-reduction";
 import type { AdditionalTaxResult } from "./acquisition-tax-rate";
@@ -95,7 +96,7 @@ export function assessVeteranLoanReduction(args: VeteranLoanArgs): VeteranLoanDe
   }
   if (reasons.length > 0) return fail();
 
-  legalBasis.push(L.MIN_TAX_EXCLUDED_177_2, L.RURAL_EXEMPT_DECREE_4_7_5);
+  legalBasis.push(L.MIN_TAX_EXCLUDED_177_2, ruralDecreeListBasis(acq, L.RURAL_EXEMPT_DECREE_4_7_5, L.RURAL_EXEMPT_DECREE_4_6_5));
   const excess = clause === "ho1" ? 0 : taxBase - Math.min(loan!, taxBase);
   const { tax: excessTax, additional: excessAdd } = args.recalc(excess);
   const amount = Math.min(args.acquisitionTax, Math.max(0, args.fullTax - excessTax));

@@ -8,6 +8,7 @@ import { describe, it, expect } from "vitest";
 import { calcAcquisitionTax } from "../../../lib/tax-engine/acquisition-tax";
 import type { AcquisitionTaxInput } from "../../../lib/tax-engine/types/acquisition.types";
 import { rentalBuy } from "../_helpers/private-rental";
+import { replBuy } from "../_helpers/replacement";
 import { INITIAL_FORM, validateStep, type FormState } from "@/components/calc/acquisition/shared";
 import { acquisitionTaxInputSchema } from "@/lib/validators/acquisition-input";
 
@@ -108,5 +109,22 @@ describe("⑧·⑫ 소형주택 대조도 전체 가액 (3중 패턴)", () => {
     };
     expect(acquisitionTaxInputSchema.safeParse({ ...base, acquisitionOwnershipShare: 0.5 }).success).toBe(false);
     expect(acquisitionTaxInputSchema.safeParse(base).success).toBe(true);
+  });
+});
+
+describe("X-04 (후속 리뷰 2026-12-22) — §73 뒤 순차 적용한 생애최초의 6호 재적용도 전체 가액으로 구간 판정", () => {
+  // 2021-06-01 · 지분 1/2 1.4억(전체 2.8억 → 종전 ① 1.5억 초과 50% 구간) · 100㎡ · 보상금 0.4억
+  // 본세: §73 면제 400,000 → 남은 1,000,000 × 50% = 500,000(전체 가액 구간). 6호: 남은 과세표준 2,000,000 × 50% → 6호 100,000 감면
+  // 종전은 지분 가액 1.4억(1.5억 이하 면제 구간)으로 판정해 남은 6호 200,000 전액을 감면했다
+  it("6호 감면 200,000 → 100,000 · 감면 뒤 합계 650,000 → 750,000", () => {
+    const r = replBuy(140_000_000, 40_000_000, "2021-06-01", {
+      acquisitionOwnershipShare: 0.5, isFirstHome: true, firstHomeIncomeWithin70M: true, isMetropolitanRegion: false,
+      replacementStartDate: "2020-01-01", replacementBasisDate: "2020-12-01", replacementContractDate: "2021-05-01",
+    });
+    expect(r.replacementDetail?.amount).toBe(400_000);
+    expect(r.stackedReduction?.type).toBe("first_home");
+    expect(r.stackedReduction?.amount).toBe(500_000);
+    expect(r.stackedReduction?.ruralSpecialTaxReduction).toBe(100_000);
+    expect(r.totalTaxAfterReduction).toBe(750_000);
   });
 });
