@@ -8,7 +8,7 @@
  * anchor 자료: docs/02-design/features/anchors/reduction-99-3-case-2023.md
  *
  * **anchor 정책**: 메모리 `feedback_pdf_example_test_anchoring.md` — 원단위 toBe() 고정.
- * 단, 사례 26은 PHD 환산 통합 후 정확값 도출되므로 본 라운드는 직접 산식 검증만.
+ * 사례 26 정확값은 「PDF 사례 26 PHD 통합 anchor」 describe에서 건물 기준시가 엔진 + §164⑦ 환산까지 묶어 고정한다.
  */
 
 import { describe, it, expect } from "vitest";
@@ -18,6 +18,8 @@ import {
   isWithin5YearsCheck,
   type New993Input,
 } from "@/lib/tax-engine/transfer-reductions/new-99-3";
+import { calcReductionAcquisitionStdPrice } from "@/lib/tax-engine/transfer-reductions";
+import { calcBuildingStandardPrice } from "@/lib/tax-engine/building-standard-price";
 
 // B5-LOW #18 회귀 — isWithin5YearsCheck 윤년 처리 (addYears, 민법 §160③)
 describe("[LOW-18] isWithin5YearsCheck 윤년 경계", () => {
@@ -392,16 +394,41 @@ describe("§99의3 — PDF 사례 26 PHD 통합 anchor (P1-1)", () => {
    *   - 5년시점(2008.1.1 고시) = 700,000,000 추정
    *   - 취득시(PHD 환산) X = (Y - ratio × Z) / (1 - ratio) ≈ 547,080,000
    *
-   * X는 PHD §164⑤ 환산 결과: 540M × (취득시 기준시가 합계 / 최초고시 기준시가 합계)
-   *   - 취득시 토지 공시지가(2003): 1,640,000/㎡ × 16.36㎡ = 26,830,400
-   *   - 최초고시 토지 공시지가(2004): 1,810,000/㎡ × 16.36㎡ = 29,611,600
-   *   - 건물 기준시가는 PDF 미명시 — 사용자 추가 자료 필요
-   *
-   * 따라서 본 anchor는:
-   *   (a) PHD 엔진 호출 흐름이 결합되는지 확인 (placeholder 건물 기준시가)
-   *   (b) 정확값 검증은 todo (사용자 추가 자료 후 활성화)
+   * X는 소득세법 시행령 §164⑦ 환산 결과: 540M × (취득시 기준시가 합계 / 최초고시 기준시가 합계)
+   *   - 취득시(2003.9.23.) 토지: 2003년 공시지가 1,640,000/㎡ × 16.36㎡
+   *   - 최초고시시(2004.4.30.) 토지: **2003년 공시지가 1,640,000/㎡** — 2004년 공시지가(1,810,000)는 4.30. 현재 아직
+   *     공시 전이다. 2004년 값을 넣으면 X = 536,659,763 · 감면 186,617,327로 교재와 어긋난다(2026-12-22 실측).
+   *   - 건물 기준시가: 교재에 없다 — 앱 건물 기준시가 엔진으로 산정(철골철근콘크리트·아파트·연면적 187.2㎡·2003 신축).
+   *     → X = 547,010,030 · 감면 179,917,278 = 교재 값과 원 단위 일치(2026-12-22 교재 2026 양도판 풀이에서 확인).
    */
-  it.todo("PDF 사례 26 정확값 검증 — 건물 기준시가 추가 자료 제공 시 활성화");
+  it("PDF 사례 26 정확값 — 건물 기준시가(엔진 산정) + §164⑦ 환산 → 감면 소득금액 179,917,278", () => {
+    const bsp = calcBuildingStandardPrice({
+      taxType: "transfer", floorArea: 187.2, builtYear: 2003,
+      acquisitionYear: 2003, transferYear: 2004, secondPointFirstNotice: true,
+      acquisition: { structureKey: "steel_frame_rc", usageNo: 1, landPricePerM2: 1_640_000 },
+      transfer: { structureKey: "steel_frame_rc", usageNo: 1, landPricePerM2: 1_640_000 },
+    });
+    expect(bsp.acquisition?.standardPrice).toBe(119_246_400);
+    expect(bsp.transfer?.standardPrice).toBe(117_374_400);
+
+    const phd = calcReductionAcquisitionStdPrice({
+      firstDisclosurePrice: 540_000_000,
+      landAreaSqm: 16.36,
+      landPricePerSqmAtAcquisition: 1_640_000,
+      landPricePerSqmAtFirstDisclosure: 1_640_000,
+      buildingStdPriceAtAcquisition: bsp.acquisition!.standardPrice,
+      buildingStdPriceAtFirstDisclosure: bsp.transfer!.standardPrice,
+    });
+    expect(phd.estimatedAcquisitionStdPrice).toBe(547_010_030);
+
+    const r = evaluateNew993(makeBaseInput({ standardPriceAtAcquisition: phd.estimatedAcquisitionStdPrice }));
+    expect(r.isEligible).toBe(true);
+    expect(r.signCase).toBe("all_positive");
+    expect(r.reducibleTransferIncome).toBe(179_917_278);
+    // 교재 농어촌특별세 신고서: 소득세 감면세액 70,620,940 × 20% = 14,124,188
+    expect(r.taxReductionForRuralSurtax).toBe(70_620_940);
+    expect(r.ruralSurtax).toBe(14_124_188);
+  });
 
   it("PDF 사례 26 단순 가정값(X=540M) 안분 비율 검증 — 정확값 미일치 명시", () => {
     // X=540M, Y=700M, Z=900M 단순 가정 → ratio = 160/360 = 0.4444...

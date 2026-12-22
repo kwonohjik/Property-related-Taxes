@@ -454,7 +454,8 @@ export function buildIncomeDeductionReducibleFormula(
 ): ReactNode {
   const reducible = src.reducibleTransferIncome;
   const base = src.transferIncomeApplied ?? income;
-  const article = src.articleLabel;
+  // 법령명을 붙인다 — 조문 번호만 두면 같은 괄호의 소득세법 §90②와 섞여 「§99의3 §90②」로 읽힌다(사례 26 풀이 2026-12-22).
+  const article = `조세특례제한법 ${src.articleLabel}`;
   // 재개발·재건축 변형은 5년 이내 양도도 안분한다(조특령 §99①1호 단서 · §99의3②1호 단서 — NH-66). 변형이 아니면 전액.
   const variant = src.previousHouseStdPriceApplied != null;
   // US-77 — 하이브리드 5년 이내(세액감면)·특칙형·부적격은 소득금액 차감이 없다. 「전액 차감」「5년 안분 결과 0」으로 적지 않는다.
@@ -478,7 +479,7 @@ export function buildIncomeDeductionReducibleFormula(
   // echo가 없는 구 저장 이력 — 값 없이 결과만 (graceful fallback)
   if (acq == null || y5 == null || tr == null) {
     return reducible > 0
-      ? `양도소득금액 ${base.toLocaleString("ko-KR")} × 5년 안분비율 = ${reducible.toLocaleString("ko-KR")} (${article} §90② 소득금액차감)`
+      ? `양도소득금액 ${base.toLocaleString("ko-KR")} × 5년 안분비율 = ${reducible.toLocaleString("ko-KR")} (${article} · 소득세법 §90② 소득금액 차감)`
       : `감면 대상 없음 (${article} — 5년 안분 결과 0)`;
   }
   // 분모 — 재개발 변형(§99·§99의3)은 종전주택 취득시 기준시가 (NH-67)
@@ -507,7 +508,7 @@ export function buildIncomeDeductionReducibleFormula(
     // 분자 > 0 · 분모 ≤ 0 — 5년간 발생분을 상한 없는 값으로 보아 율 적용 후 양도소득금액 전액 (엔진과 같은 정책)
     if (src.signCase === "pos_neg" || src.signCase === "pos_zero") {
       const why = src.signCase === "pos_zero" ? "양도시 기준시가가 취득시 기준시가와 같아 분모가 0" : "양도시 기준시가가 취득시 기준시가보다 낮아 분모가 음수";
-      return `${why}이므로 5년간 발생분 × ${ratePct}%가 양도소득금액 ${base.toLocaleString("ko-KR")}을 넘는 것으로 보아 초과금액은 없는 것으로 하여 ${reducible.toLocaleString("ko-KR")} (${article} §90② 소득금액차감) — ${ALLOCATION_NONPOSITIVE_DENOMINATOR_BELOW_FULL_RATE_NOTICE}`;
+      return `${why}이므로 5년간 발생분 × ${ratePct}%가 양도소득금액 ${base.toLocaleString("ko-KR")}을 넘는 것으로 보아 초과금액은 없는 것으로 하여 ${reducible.toLocaleString("ko-KR")} (${article} · 소득세법 §90② 소득금액 차감) — ${ALLOCATION_NONPOSITIVE_DENOMINATOR_BELOW_FULL_RATE_NOTICE}`;
     }
     // 5년간 발생분 = 령 §40① 산식 값(양도소득금액 한도 전) — 엔진이 쓴 부호 정책과 같다.
     const fiveYear =
@@ -517,8 +518,8 @@ export function buildIncomeDeductionReducibleFormula(
     const applied = applyRate(fiveYear, rate);
     const tail =
       applied > base
-        ? ` = ${applied.toLocaleString("ko-KR")}이나 양도소득금액 ${base.toLocaleString("ko-KR")}을 넘는 초과금액은 없는 것으로 하여 ${reducible.toLocaleString("ko-KR")} (${article} §90② 소득금액차감)`
-        : ` = ${reducible.toLocaleString("ko-KR")} (${article} §90② 소득금액차감)`;
+        ? ` = ${applied.toLocaleString("ko-KR")}이나 양도소득금액 ${base.toLocaleString("ko-KR")}을 넘는 초과금액은 없는 것으로 하여 ${reducible.toLocaleString("ko-KR")} (${article} · 소득세법 §90② 소득금액 차감)`
+        : ` = ${reducible.toLocaleString("ko-KR")} (${article} · 소득세법 §90② 소득금액 차감)`;
     return createElement(
       Fragment,
       null,
@@ -539,6 +540,6 @@ export function buildIncomeDeductionReducibleFormula(
     null,
     `양도소득금액 ${base.toLocaleString("ko-KR")} × `,
     frac,
-    ` = ${reducible.toLocaleString("ko-KR")} (${article} §90② 소득금액차감)`,
+    ` = ${reducible.toLocaleString("ko-KR")} (${article} · 소득세법 §90② 소득금액 차감)`,
   );
 }
