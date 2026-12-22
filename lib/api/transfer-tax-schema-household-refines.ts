@@ -10,6 +10,7 @@
 import { z } from "zod";
 import { directResidenceMonthsOverflowError } from "@/lib/calc/residence-interval-validate";
 import { residenceStartWithMerge } from "@/lib/calc/self-owns-scope";
+import { preDeemedResidenceCapStart } from "@/lib/stores/calc-wizard-asset-residence";
 import { collectAppurtenantCardHoldingResidenceIssues } from "@/lib/tax-engine/transfer-land-holding-residence";
 import { reverseAppurtenantWireHouse } from "./reverse-appurtenant-wire";
 import { refineBgOwnerSplit } from "./transfer-tax-schema-bg-owner-split";
@@ -333,17 +334,21 @@ export function residenceMonthsOverflowIssue(d: ResidenceCapFacts & {
   const residenceMonths = isMixedUse ? (mu?.residencePeriodYears === undefined ? undefined : mu.residencePeriodYears * 12) : d.residencePeriodMonths;
   if (residenceMonths === undefined || !d.acquisitionDate) return null;
   const start = residenceCapStart(d, d.acquisitionDate, isMixedUse);
+  // 칸이 실제 날짜(< 1985)인 매매·상속·증여는 의제취득일부터 — ⑧과 같은 leaf(계획서 pre-deemed-inherit-gift-residence Q-3).
+  //   ⑫ 기산일(가장 이른 후보) ≤ ⑧ 기산일이므로 둘 다 1985-01-01로 늦춰도 「⑧ 통과 ⇒ ⑫ 통과」가 유지된다.
+  const cap = preDeemedResidenceCapStart(start.start, { acquisitionDate: d.acquisitionDate, acquisitionCause: d.acquisitionCause });
   const msg = directResidenceMonthsOverflowError({
     months: residenceMonths,
-    acquisitionDate: start.start,
-    startKind: start.kind,
+    acquisitionDate: cap.start,
+    startKind: cap.deemed ? "acquisition" : start.kind,
     transferDate: d.transferDate,
     field: "residencePeriodMonthsAsset",
     giftPriorHint: d.acquisitionCause === "gift",
-    preDeemed: start.kind === "acquisition" && start.start === "1985-01-01" && !!(d.preDeemedPurchase as { originalAcquisitionDate?: string } | undefined)?.originalAcquisitionDate,
+    preDeemed: cap.deemed || (start.kind === "acquisition" && start.start === "1985-01-01" && !!(d.preDeemedPurchase as { originalAcquisitionDate?: string } | undefined)?.originalAcquisitionDate),
   });
   // 통산 후보가 기준일이 된 경우 — leaf 문구는 «취득일(…)»이라 그 날짜가 무엇인지 밝히도록 바꾼다(값 판정은 같은 leaf).
-  return msg && start.kind === "acquisition" && start.start !== d.acquisitionDate
+  //   의제취득일 문구(«의제취득일(1985-01-01)»)는 «취득일(…)»을 부분 문자열로 품어 바꾸면 깨진다 — 건너뛴다.
+  return msg && !cap.deemed && start.kind === "acquisition" && start.start !== d.acquisitionDate
     ? msg.replace(`취득일(${start.start})`, `보유 기산 후보 중 가장 이른 날(${start.start} — 증여자 취득일·세대 보유 시작일 포함)`)
     : msg;
 }

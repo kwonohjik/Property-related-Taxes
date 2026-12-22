@@ -181,9 +181,12 @@ export function toTransferFormPatch(
  * 실제 날짜를 `preDeemedOriginalAcquisitionDate`에 보존하는 표현을 쓴다(`CompanionAcqDateSection` blur 클램프 — 넘겨받은 값에는 돌지 않는다).
  * 넘기는 자리에서 계산기 표현으로 바꾼다 — 그래야 계산기의 「의제취득일 전 매수」 카드(영 §176조의2④)·거주 자르기·⑧이 직접 입력과 같아진다
  * (계획서 `pre-deemed-judgment-menu.plan.md` 안 A). 술어는 계산기와 같은 leaf(`preDeemedResidenceStart`의 판정 메뉴 모양).
+ * 🔴 **매매(원인 미지정 포함)만 바꾼다.** 술어는 상속·증여도 참이지만(거주 자르기 — 계획서 `pre-deemed-inherit-gift-residence.plan.md` Q-1 A),
+ *    계산기도 상속개시일·증여일은 칸 원값으로 둔다(`CompanionAcqDateSection` 클램프 제외) — 바꾸면 3자 max 등 원값을 읽는 축이 틀어진다.
  */
 function preDeemedHandoffAsset(a: TransferFormData["assets"][number]): TransferFormData["assets"][number] {
-  if (a.acquisitionDate === PRE_DEEMED_RESIDENCE_DATE || !preDeemedResidenceStart(a)) return a;
+  const purchase = !a.acquisitionCause || a.acquisitionCause === "purchase";
+  if (!purchase || a.acquisitionDate === PRE_DEEMED_RESIDENCE_DATE || !preDeemedResidenceStart(a)) return a;
   return { ...a, acquisitionDate: PRE_DEEMED_RESIDENCE_DATE, preDeemedOriginalAcquisitionDate: a.acquisitionDate };
 }
 

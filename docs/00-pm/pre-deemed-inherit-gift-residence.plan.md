@@ -1,8 +1,8 @@
-# 의제취득일(1985.1.1.) 전 **상속·증여** 취득 주택의 거주기간 (계획서 v1.0)
+# 의제취득일(1985.1.1.) 전 **상속·증여** 취득 주택의 거주기간 (계획서 v1.1)
 
 - 작성: 2026-12-22 · 기준 master `e47de10df`
 - 선행: `pre-deemed-residence-start.plan.md`(계산기 안 B · #4580) · `pre-deemed-judgment-menu.plan.md`(판정 메뉴 안 A · #4582) — 그 계획서의 Q-2 「상속·증여는 별건」을 연다.
-- 상태: **결정 대기** (Q-1·Q-2·Q-3)
+- 상태: **Q-1·Q-2·Q-3 모두 안 A 사용자 결정(2026-12-22) · 구현 완료 §10**
 
 ## 1. 현상 (throwaway probe 실측 — 2026-12-22)
 
@@ -143,3 +143,14 @@
 ## 9. 작업량
 
 Q-1·Q-2·Q-3 모두 A면 약 2~3시간이다(코드 4곳 · 단위 셀 7 · E2E 1 · CI 대기 포함).
+
+## 10. 구현 결과 (2026-12-22)
+
+- 술어 `preDeemedResidenceStart`에 상속·증여 추가 · 상한 leaf `preDeemedResidenceCapStart` 신설(`lib/stores/calc-wizard-asset-residence.ts`) — ⑧ 계산기(`transfer-tax-validate-step1.ts`)·⑧ 판정(`one-house-exemption-validate-step3.ts`)·⑫(`transfer-tax-schema-household-refines.ts`)가 같은 leaf를 쓴다.
+- ⑫ 주의: 통산 후보 문구 치환(«취득일(…)» → «보유 기산 후보 중 …»)은 의제취득일 문구가 «취득일(1985-01-01)»을 부분 문자열로 품어 깨지므로 `cap.deemed`면 건너뛴다.
+- 넘기기 가드(`one-house-judgment-handoff.ts` `preDeemedHandoffAsset`): 매매·미지정만 변환.
+- 판정 Step3 안내 문구: 「1984.12.31. 이전에 취득한 주택(매매·상속·증여)은 …」.
+- 테스트: `__tests__/calc/pre-deemed-inherit-gift-residence.test.ts` 18건(셀 1 route 총세액 456,601,163 · 장특 30%) · `pre-deemed-judgment-menu.test.ts` 셀 2건 반전(상속 1983 → 1985-01-01 · 493) · E2E `PDJ-E2`(판정 메뉴 상속 1983 · 거주 1983-06-15~1986-06-30 → 합계 18개월 · 「1년 6개월은 빼고 셉니다」 · 요청 18 · `acquisitionDate` 원값).
+- 뮤테이션: 술어 원복 · 넘기기 가드 원복 · ⑫ 원복 · ⑧ 계산기 원복 · ⑧ 판정 원복 → 단위 5/5 실패 확인 · 술어 원복 → PDJ-E2 실패 확인.
+- 회귀: `__tests__/calc` `lib` `api` `tax-engine/transfer` `components` 4,530파일 통과 · tsc 0 · eslint 0.
+- 남은 것: V-1~V-6(§6) — Q-2 A에 따라 통산 개월 칸은 손대지 않았다.

@@ -29,6 +29,7 @@ import { judgmentSaleIsHousing, type OneHouseJudgmentFormData } from "@/lib/stor
 import { phrp154_10AnswerError } from "./phrp-154-10-fact-question";
 import { PHRP_154_10_QUESTION_FIELD } from "./phrp-154-10-fact-question";
 import { err, type Errors } from "./one-house-exemption-validate-shared";
+import { preDeemedResidenceCapStart } from "@/lib/stores/calc-wizard-asset-residence";
 
 /**
  * ② 양도 대상 주택 — 판정에 **실제로 필요한** 값만 막는다.
@@ -160,12 +161,15 @@ export function validateStep3(form: OneHouseJudgmentFormData, menu: JudgmentMenu
     primary.assetKind !== "right_to_move_in" &&
     primary.residenceInputMode === "direct"
   ) {
+    // 의제취득일 전 취득(매매·상속·증여)은 상한을 1985-01-01부터 — 구간 입력의 자르기와 같은 leaf(계획서 pre-deemed-inherit-gift-residence Q-3)
+    const cap = preDeemedResidenceCapStart(primary.acquisitionDate ?? "", primary);
     const overflow = directResidenceMonthsOverflowError({
       months: deriveResidencePeriodMonths(primary, form.transferDate, form.residencePeriodMonths),
-      acquisitionDate: primary.acquisitionDate,
+      acquisitionDate: cap.start,
       transferDate: form.transferDate,
       field: "residencePeriodMonthsAsset",
       giftPriorHint: giftPriorResidenceAsked(primary),
+      preDeemed: cap.deemed,
     });
     if (overflow) errors.push(err("residencePeriodMonthsAsset", overflow));
   }
