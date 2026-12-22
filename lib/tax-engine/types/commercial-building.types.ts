@@ -159,6 +159,11 @@ export interface CommercialBuildingValuationResult {
    */
   estimatedBasisAtAcq?: number;
   /**
+   * [echo·표시 전용] 취득시 호별총액 = 취득시 ㎡당 호별고시가 × 연면적 — 호별고시 **후** 취득(C-02)에서만 존재.
+   * 환산 산식 「양도가액 × 취득시 ÷ 양도시 기준시가」의 분자다. `lumpDeductionBase`는 지분율이 곱해져 있어 분자로 쓸 수 없다.
+   */
+  unitPriceTotalAtAcq?: number;
+  /**
    * 개산공제 base로 **실제 사용된 값** = `floor(취득시 기준시가 × 지분율)`.
    * 표시 산식 「… × 3%」가 표시된 개산공제를 그대로 만들어내게 하는 echo다 — 100% 기준시가를
    * 노출하면 지분 자산에서 산식이 자기 값을 못 만든다(`feedback_engine_result_display_drift`).

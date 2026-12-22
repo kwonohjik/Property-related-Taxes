@@ -25,6 +25,39 @@ import { resolveFamilyBusinessRateFraction } from "@/lib/tax-engine/family-busin
 import { formatFractionPercent } from "@/lib/calc/format-fraction-percent";
 
 /**
+ * 산식에 쓸 환산 값 묶음 — 일반 환산은 자산 단위 echo, 상업용건물·오피스텔은 `commercialBuildingValuationDetail`에서 읽는다.
+ * 엔진이 상가 환산 결과를 실가처럼 주입하므로(`transfer-tax-commercial-step.ts`) `usedEstimatedAcquisition`만 보면 상가가
+ * 「실제 거래가액」·「양도비」로 적힌다(신고서 `estimatedDisplay`와 같은 판정). 환산이 아니면 `null`.
+ */
+function estimatedEcho(result: TransferTaxResult): {
+  base: number;
+  deduction: number;
+  stdAcq?: number;
+  stdTransfer?: number;
+  /** 개산공제 산식의 기준시가 — 상가는 지분율이 곱해진 값(`lumpDeductionBase`)이라 분수식의 분자와 다를 수 있다. */
+  lumpBase?: number;
+} | null {
+  if (result.usedEstimatedAcquisition) {
+    return {
+      base: result.estimatedBase ?? 0,
+      deduction: result.estimatedDeduction ?? 0,
+      stdAcq: result.estimatedStdPriceAtAcquisition,
+      stdTransfer: result.estimatedStdPriceAtTransfer,
+      lumpBase: result.estimatedStdPriceAtAcquisition,
+    };
+  }
+  const cb = result.commercialBuildingValuationDetail;
+  if (!cb) return null;
+  return {
+    base: cb.estimatedAcquisitionTotal,
+    deduction: cb.estimatedDeductionTotal,
+    stdAcq: cb.estimatedBasisAtAcq ?? cb.unitPriceTotalAtAcq,
+    stdTransfer: cb.unitPriceTotalAtTransfer,
+    lumpBase: cb.lumpDeductionBase,
+  };
+}
+
+/**
  * 취득가액 산식 — 단건은 실제 변수값(양도차익 항목과 동일 표기), 다건은 자산별 합계 요약.
  * 환산취득가 모드는 기준시가 비율식까지 풀어쓰되, 기준시가 echo가 없는
  * 감정가액·매매사례가액 모드는 추계 취득가액만 표시(비율식 부적용).
@@ -143,7 +176,8 @@ export function buildAcquisitionPriceFormula(
    *   남긴다. 비교 수치는 전부 엔진 echo다(`swapComparison` · `estimatedBase` ·
    *   `estimatedDeduction`) — 표시층이 산식을 다시 계산하지 않는다.
    */
-  if (result.swapApplied && result.usedEstimatedAcquisition) {
+  const est = estimatedEcho(result);
+  if (result.swapApplied && est) {
     const transferExp = Math.max(0, (result.expenses ?? 0) - capEx);
     // RO2612 r2-transfer-new-04 — 머리는 **칸 값(자본적지출)** 으로 끝난다. 양도비는 필요경비 칸(행)이 적으므로
     // 나목 합계(자본적지출 + 양도비)는 비교 근거 괄호에만 둔다 — 종전 「자본적지출 + 양도비 = 나목 합계」는 칸 값과 달랐다.
@@ -160,14 +194,13 @@ export function buildAcquisitionPriceFormula(
           : `나목 ${cmp.directSide.toLocaleString("ko-KR")}`;
     const basis =
       cmp != null
-        ? ` (가목 환산취득가액 ${(result.estimatedBase ?? 0).toLocaleString("ko-KR")} + 개산공제 ${(result.estimatedDeduction ?? 0).toLocaleString("ko-KR")} = ${cmp.estimatedSide.toLocaleString("ko-KR")} < ${directText}이므로 나목을 필요경비로 적용 — 환산취득가액은 차감하지 않습니다${transferExpNote})`
+        ? ` (가목 환산취득가액 ${est.base.toLocaleString("ko-KR")} + 개산공제 ${est.deduction.toLocaleString("ko-KR")} = ${cmp.estimatedSide.toLocaleString("ko-KR")} < ${directText}이므로 나목을 필요경비로 적용 — 환산취득가액은 차감하지 않습니다${transferExpNote})`
         : ` (가목보다 커 나목을 필요경비로 적용 — 환산취득가액은 차감하지 않습니다${transferExpNote})`;
     return head + basis;
   }
-  if (result.usedEstimatedAcquisition) {
-    const estBase = (result.estimatedBase ?? 0).toLocaleString("ko-KR");
-    const stdAcq = result.estimatedStdPriceAtAcquisition;
-    const stdTransfer = result.estimatedStdPriceAtTransfer;
+  if (est) {
+    const estBase = est.base.toLocaleString("ko-KR");
+    const { stdAcq, stdTransfer } = est;
     /**
      * ⑦ §164⑧ 동일조정기간 환산 고지.
      *
@@ -291,15 +324,16 @@ export function buildNecessaryExpenseFormula(
     const splitText = splitExpenseText(result.splitDetail, lumpRate);
     if (splitText) return splitText;
   }
-  if (result.usedEstimatedAcquisition) {
+  const est = estimatedEcho(result);
+  if (est) {
     if (result.swapApplied) {
       // 취득가액 칸이 **나목**(자본적지출 + 양도비)이므로 이 칸은 양도비만 남는다.
       // 종전 문구(「자본적지출은 취득가액에 합산 표시」)는 취득가액 칸에 환산취득가액까지
       // 섞여 있던 동안 **사실이 아니었다** — 그 칸이 나목 축으로 내려와 이제 성립한다.
       return `양도비 ${singleExp.toLocaleString("ko-KR")} (「소득세법」 §97②2호 단서 적용 — 자본적지출은 취득가액 칸에 합산 표시)`;
     }
-    const ded = (result.estimatedDeduction ?? 0).toLocaleString("ko-KR");
-    const stdAcq = result.estimatedStdPriceAtAcquisition;
+    const ded = est.deduction.toLocaleString("ko-KR");
+    const stdAcq = est.lumpBase;
     const rateLabel = formatLumpRate(lumpRate);
     return stdAcq != null
       ? `개산공제 ${ded} = 취득시 기준시가 ${stdAcq.toLocaleString("ko-KR")} × ${rateLabel} — ${NECESSARY_EXPENSE.LUMP_DEDUCTION}`

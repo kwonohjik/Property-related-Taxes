@@ -138,9 +138,9 @@ export function CommercialAppurtenantLandSection({ asset, onChange, transferDate
       ) : (
         <>
           <FieldCard
-            label="용도지역 (필수)"
+            label="용도지역"
             field="cbZoneType"
-            hint="국토계획법상 용도지역. 미선택 시 계산이 진행되지 않습니다."
+            hint="국토계획법상 용도지역. 위 두 면적을 입력하면 반드시 선택해야 합니다. 두 면적을 모두 비우면 이 판정을 하지 않고 계산합니다."
           >
             <RadioCardGroup
               name={`cbZoneType-${asset.assetId ?? "primary"}`}
