@@ -35,6 +35,10 @@ export function chooseFirstHomeLiftScenario(
   const primary = (withoutFirstHome.reductionAmount ?? 0) > 0 ? withoutFirstHome.reductionType : undefined;
   if (!primary) return withFirstHome;
   const stacked = withoutFirstHome.stackedReduction?.type;
+  // 생애최초 없이 차감된 감면이 모두 생애최초 계산에서도 차감됐으면(§73·§92·종전 §74 뒤 생애최초 순차 적용) 「하나만」 겨룬 것이
+  // 아니다 — 생애최초 쪽을 고를 때 비교 고지를 싣지 않는다(AF-04 보완).
+  const withTypes = [withFirstHome.reductionType, withFirstHome.stackedReduction?.type];
+  const subsumed = withTypes.includes(primary) && (!stacked || withTypes.includes(stacked));
   const label = stacked
     ? `${ACQUISITION_REDUCTION_NAMES[primary]} 감면과 ${ACQUISITION_REDUCTION_NAMES[stacked]} 감면`
     : `${ACQUISITION_REDUCTION_NAMES[primary]} 감면`;
@@ -50,11 +54,12 @@ export function chooseFirstHomeLiftScenario(
       ],
     };
   }
+  if (subsumed) return withFirstHome;
   return {
     ...withFirstHome,
     warnings: [
       ...withFirstHome.warnings,
-      `${label}은 「지방세법」 제13조의2의 중과세율(${rate})로 산출한 세액에서 감면해 감면 뒤 취득세가 ${won(alt)}원 — 생애최초 감면(${won(fh)}원)을 적용합니다 (감면되는 세액이 큰 것 하나만 적용 · ${ACQUISITION.FIRST_HOME_REDUCTION}①).`,
+      `${label}은 「지방세법」 제13조의2의 중과세율(${rate})로 산출한 세액에서 감면해 감면 뒤 취득세가 ${won(alt)}원 — 생애최초 감면(감면 뒤 취득세 ${won(fh)}원)을 적용합니다 (감면되는 세액이 큰 것 하나만 적용 · ${ACQUISITION.FIRST_HOME_REDUCTION}①).`,
     ],
   };
 }

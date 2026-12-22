@@ -10,6 +10,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { house, unsold } from "./regional-housing-fixtures";
+import { replBuy } from "../_helpers/replacement";
 
 const base = { houseCountAfter: 3, isRegulatedArea: false, isMetropolitanRegion: false, areaSqm: 84 } as const;
 const both = (price: number, ordinance: number) =>
@@ -30,7 +31,7 @@ describe("AF-04 생애최초 lift × 지방 미분양(§33의3④) — 두 시�
     expect(reason).toContain("제13조의2");
     expect(reason).not.toContain("더 큰 생애최초");
     const w = r.warnings.join("\n");
-    expect(w).toContain("지방 미분양 아파트 감면은 「지방세법」 제13조의2의 중과세율(8%)로 산출한 세액에서 감면해 감면 뒤 취득세가 24,000,000원 — 생애최초 감면(4,000,000원)을 적용합니다");
+    expect(w).toContain("지방 미분양 아파트 감면은 「지방세법」 제13조의2의 중과세율(8%)로 산출한 세액에서 감면해 감면 뒤 취득세가 24,000,000원 — 생애최초 감면(감면 뒤 취득세 4,000,000원)을 적용합니다");
     expect(w).not.toContain("지방 미분양 아파트 감면 적용");
     expect(w).toContain("생애최초 주택 취득 감면 적용");
   });
@@ -68,3 +69,22 @@ describe("AF-04 생애최초 lift × 지방 미분양(§33의3④) — 두 시�
     expect(r.reductionAmount).toBe(2_500_000);
   });
 });
+
+describe("AF-04 보완 — §180 단서 1차 감면(§73) 뒤 생애최초를 함께 적용한 lift 계산", () => {
+  it("3주택 · 4억 · 보상금 1억 · §73 + 생애최초 → §73 3,000,000 + 생애최초 2,000,000 함께 · 「하나만 적용」 비교 고지 없음", () => {
+    // 생애최초 없이: 8% 32,000,000 − §73 8,000,000 = 24,000,000 / 함께: 1% 4,000,000 − §73 1,000,000 − 생애최초 2,000,000 = 1,000,000
+    const r = replBuy(400_000_000, 100_000_000, "2025-06-01", { houseCountAfter: 3, isFirstHome: true, areaSqm: 84 });
+    expect(r.appliedRate).toBe(0.01);
+    expect(r.reductionType).toBe("replacement");
+    expect(r.stackedReduction?.type).toBe("first_home");
+    expect(r.stackedReduction?.amount).toBe(2_000_000);
+    expect(r.reductionAmount).toBe(3_000_000);
+    expect(r.totalTaxAfterReduction).toBe(1_300_000);
+    const w = r.warnings.join("\n");
+    expect(w).not.toContain("하나만 적용");
+    expect(w).not.toContain("토지수용 대체취득 감면은 「지방세법」 제13조의2의 중과세율");
+    // 순차 적용 고지(§180 단서)는 그대로
+    expect(w).toContain("토지수용 대체취득(§73) 면제와 다른 감면을 함께 적용했습니다");
+  });
+});
+
