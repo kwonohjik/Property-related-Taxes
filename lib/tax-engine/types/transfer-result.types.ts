@@ -433,10 +433,10 @@ export interface TransferTaxResult {
    */
   localTaxPenalty?: number;
   /**
-   * 지방소득세 = (결정세액 + §114조의2 가산세) × 10%, 원 미만 절사.
+   * 지방소득세 = 결정세액 × 10% + 건물별 §114조의2 가산세 × 10%, 각각 원 미만 절사(`localIncomeTaxOf`).
    *
    * 근거: 과세표준 「지방세법」 §103②(=「소득세법」 §92 과세표준) × 세율 §103의3 − 감면 §103의4,
-   * 여기에 §114조의2분을 §103의9②(환산·감정취득가액 × 0.5%)로 가산한 것과 같은 값이다.
+   * 여기에 §114조의2분을 §103의9②(환산·감정취득가액 × 0.5%)로 따로 가산한다.
    * 축 설명: `components/calc/results/transfer/local-income-tax-display.ts`.
    */
   localIncomeTax: number;

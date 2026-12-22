@@ -9,6 +9,7 @@
  */
 
 import { applyRate, truncateToWon } from "./tax-utils";
+import { localIncomeTaxOf } from "./transfer-local-income-tax";
 import type { MultiHouseSurchargeResult } from "./multi-house-surcharge";
 import type { ParsedRates } from "./transfer-tax-helpers";
 import { calcBasicDeduction } from "./transfer-tax-helpers";
@@ -273,7 +274,8 @@ export function handleMultiParcelBranch(
   const mpPenaltyResult = calculateBuildingPenalty(effectiveInput, mpPenaltyBase);
   const mpPenaltyTax = mpPenaltyResult?.penalty ?? 0;
   const mpDeterminedTaxWithPenalty = mpDeterminedTax + mpPenaltyTax;
-  const mpLocalIncomeTax = applyRate(mpDeterminedTaxWithPenalty, 0.1);
+  // 지방세법 §103의9② 가산분은 결정세액과 따로 절사한다(`localIncomeTaxOf`).
+  const mpLocalIncomeTax = localIncomeTaxOf(mpDeterminedTax, [mpPenaltyTax]);
 
   let mpFilingDelayedPenalty = 0;
   let mpPenaltyDetail: TransferTaxPenaltyResult | undefined;

@@ -13,16 +13,16 @@
  *
  * 「소득세법」 §114조의2 환산가액적용가산세분이 지방소득세에 반영되는 근거는 §103의3이 아니라
  * **§103의9②**다 — 「감정가액 또는 환산취득가액의 **1천분의 5**에 해당하는 금액을 … 결정세액에
- * 더한다」. 소득세 §114조의2가 환산취득가액의 5%이므로 그 10분의 1과 값이 같고, 그래서 엔진의
- * `(결정세액 + §114조의2 가산세) × 10%`가 조문대로의 `결정세액 × 10% + 환산취득가액 × 0.5%`와
- * 우연히 일치한다. **값은 맞지만 근거는 §103의9②다.**
+ * 더한다」. 결정세액과 **따로** 더하므로 끝수도 따로 자른다: `결정세액 × 10%` + 건물별 `가산세 × 10%`
+ * (⌊가산세 ÷ 10⌋ = ⌊가액 × 0.5%⌋). 종전 `(결정세액 + 가산세) × 10%` 한 번 절사는 1원 많을 수 있었다.
+ * 계산 정본: `lib/tax-engine/transfer-local-income-tax.ts`(`localIncomeTaxOf`).
  *
  * 국세기본법 §47의2~§47의4 신고불성실·납부지연 가산세는 §103의2 3호의 열거(§103의8 ·
  * §103의9② · 지방세기본법 §53~§55)에 **없다** — 그래서 지방소득세에 더해지지 않는다.
  * (§103의8은 더할 국세 가산세로 「소득세법」 §115만 열거하고 §114조의2는 열거하지 않는다.)
  * 엔진 3종이 모두 이 축이고 각각 주석으로 명시돼 있다:
- *   · 단건 `transfer-tax-finalize.ts` STEP 11 — applyRate(determinedTax + penaltyTax, 0.1)
- *   · 집계 `transfer-tax-aggregate.ts`  STEP M-10 — applyRate(determinedTax + perAssetBuildingPenalty, 0.1)
+ *   · 단건 `transfer-tax-finalize.ts` STEP 10 — localIncomeTaxOf(determinedTax, [penaltyTax])
+ *   · 집계 `transfer-tax-aggregate-once.ts` STEP M-10 — localIncomeTaxOf(determinedTax, 자산별 penaltyTax)
  *   · 겸용 `transfer-tax-mixed-use-totals.ts` — applyRate(determinedTax, 0.10) (겸용엔 §114조의2가 없다)
  *
  * 🔴 US-29 — 반대로 **지방세기본법 §53~§55 가산세는 §103의2 3호가 열거**한다. 「대상이 아니다」는 국기법 가산세에
@@ -57,16 +57,17 @@ export function localTaxablePenaltyOf(
  * §114조의2 가산세가 없으면 가산세 항을 넣지 않는다 — 0을 적으면 「무슨 가산세인가」가 흐려진다.
  */
 export function localCalculatedTaxFormula(determinedTax: number, section114_2Penalty: number): string {
-  // ⚠️ 묶음(`(a + b) × 10%`)을 풀지 않는다 — 항별로 나눠 적으면 절사가 두 번 일어나 엔진
-  //    `applyRate(determinedTax + penalty, 0.1)` 값과 1원 어긋날 수 있다(표시 드리프트).
+  // 항별로 적는다 — 엔진 `localIncomeTaxOf`가 결정세액분과 §103의9② 가산분을 **따로** 절사한다.
+  //    다건에서 가산세 있는 자산이 둘 이상이면 엔진은 자산별로 자르므로, 합계 가산세로 적은 이 문구와
+  //    1원 어긋날 수 있다(값은 엔진이 정본).
   const note = "국세기본법 §47의2~§47의4 가산세는 대상이 아니다(지방세기본법 §53~§55 가산세는 별도 행으로 산정)";
   if (section114_2Penalty > 0) {
     // ⚠️ 여는 괄호와 닫는 괄호를 **같은 줄**에 둔다 — 결과탭 표시 규약 anchor
     //    (`transfer-result-display-convention.anchor.test.ts` D-2)가 줄 단위로 검사한다.
     const d = determinedTax.toLocaleString("ko-KR");
     const p = section114_2Penalty.toLocaleString("ko-KR");
-    const base = `(결정세액 ${d} + 소득세법 §114조의2 가산세 ${p}) × 10%`;
-    const basis = "§114조의2분의 근거는 지방세법 §103의9②(환산·감정취득가액 × 0.5%)";
+    const base = `결정세액 ${d} × 10% + 소득세법 §114조의2 가산세 ${p} × 10%`;
+    const basis = "§114조의2분의 근거는 지방세법 §103의9②(환산·감정취득가액 × 0.5%, 결정세액분과 따로 원 미만 절사)";
     return `${base} — ${basis}이며, ${note}`;
   }
   return `결정세액 ${determinedTax.toLocaleString("ko-KR")} × 10% — ${note}`;
