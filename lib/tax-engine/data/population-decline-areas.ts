@@ -223,6 +223,58 @@ export function populationDeclineLocationExcluded(
 
 const toTime = (asOf: Date | string) => (typeof asOf === "string" ? Date.parse(`${asOf.slice(0, 10)}T00:00:00Z`) : asOf.getTime());
 
+/** 인구감소관심지역 첫 지정 고시(제2025-78호) 시행일 — 그 전에는 관심지역 지정이 없다. */
+const INTEREST_GOSI_FROM = Date.UTC(2026, 0, 1);
+
+/**
+ * 지정 고시엔 있으나 세법 단서(수도권·광역시 제외 — 위 머리 주석 「세법 필터」)로 위 두 집합에 넣지 않은 시·군·구.
+ * 불성립 **사유**(「지정됐지만 소재지로 대상 아님」) 고지용이다 — 대상 여부는 위 두 집합에 없다는 사실로 이미 정해져 있어 판정에 쓰지 않는다.
+ * 근거(고시 원문 PDF 대조 · 2026-12-22 리뷰 AF-18):
+ * - 인구감소지역 ~2026.10.19.: 고시 제2024-15호 89곳 중 광역시 자치구 5곳(부산 동구·서구·영도구, 대구 남구·서구)
+ * - 인구감소지역 2026.10.20.~: 고시 제2026-61호 92곳 중 광역시 자치구 6곳(위 5곳 + 부산 금정구 · 인구활력+지역 포함)
+ * - 관심지역 2026.1.1.~10.19.: 고시 제2025-78호 18곳 중 9곳 — 광역시 자치구 7곳(부산 금정구·중구, 인천 동구, 광주 동구, 대전 대덕구·동구·중구) · 수도권 2곳(경기 동두천시·포천시)
+ * - 관심지역 2026.10.20.~: 고시 제2026-61호 18곳 중 8곳 — 광역시 자치구 7곳(광주 동구, 부산 북구·중구, 인천 제물포구, 대전 대덕구·동구·중구) · 수도권 1곳(포천시)
+ * 인천 제물포구(옛 중구 일부 + 옛 동구 · 2026.7.1.)는 2026.10.19.까지 옛 동구 부분만 지정이라 코드로 가를 수 없어 2026.10.20.부터만 넣었다.
+ * 광주 자치구는 전남광주통합특별시(2026.7.1.) 뒤에도 「자치구의 관할구역에 대해서는 광역시에 적용되는 법령」이라 광역시로 본다(「전남광주통합특별시 설치를 위한 특별법」 §11⑩).
+ */
+const TAX_FILTERED_DESIGNATION = {
+  declineMetroUntil: new Set(["26170", "26140", "26200", "27200", "27170"]),
+  declineMetroFrom: new Set(["26410", "26170", "26140", "26200", "27200", "27170"]),
+  interestUntil: {
+    metro: new Set(["26410", "26110", "28140", "29110", "30230", "30110", "30140"]),
+    capital: new Set(["41250", "41650"]),
+  },
+  interestFrom: {
+    metro: new Set(["29110", "26320", "26110", "28125", "30230", "30110", "30140"]),
+    capital: new Set(["41650"]),
+  },
+};
+
+/**
+ * 기준일에 지정 고시상 인구감소지역·관심지역인데 세법 단서(수도권·광역시)로 대상에서 빠지는 곳인가 — 사유 고지용.
+ * 위 두 집합으로 판정되는 곳(`classifyPopulationDeclineArea`가 kind를 주는 곳)은 `null`이다.
+ * 수도권 접경지역 편입일 전 가평군(고시 제2024-15호 인구감소지역 · 그때는 수도권)도 여기서 「수도권」으로 잡는다.
+ */
+export function taxFilteredPopulationDeclineDesignation(
+  regionCode: string | undefined,
+  asOf: Date | string,
+): { kind: "decline" | "interest"; excluded: "metro_district" | "capital" } | null {
+  const sgg = toSigunguCode(regionCode);
+  if (!sgg) return null;
+  const t = toTime(asOf);
+  const redesignated = t >= POP_DECLINE_REDESIGNATION_2026_10_20.getTime();
+  const borderFrom = CAPITAL_BORDER_FROM[sgg];
+  if (borderFrom && t < borderFrom.getTime() && POPULATION_DECLINE_AREA_CODES.has(sgg)) return { kind: "decline", excluded: "capital" };
+  if (hasAnySigunguAlias(redesignated ? TAX_FILTERED_DESIGNATION.declineMetroFrom : TAX_FILTERED_DESIGNATION.declineMetroUntil, sgg)) {
+    return { kind: "decline", excluded: "metro_district" };
+  }
+  if (t < INTEREST_GOSI_FROM) return null;
+  const interest = redesignated ? TAX_FILTERED_DESIGNATION.interestFrom : TAX_FILTERED_DESIGNATION.interestUntil;
+  if (hasAnySigunguAlias(interest.metro, sgg)) return { kind: "interest", excluded: "metro_district" };
+  if (hasAnySigunguAlias(interest.capital, sgg)) return { kind: "interest", excluded: "capital" };
+  return null;
+}
+
 /**
  * 시군구코드로 인구감소지역/관심지역 종류를 자동 판정한다.
  * @param asOf 판정 기준일 — 「취득 당시」 요건이므로 호출부는 **취득일**을 넘긴다. 문자열이면 `YYYY-MM-DD`.

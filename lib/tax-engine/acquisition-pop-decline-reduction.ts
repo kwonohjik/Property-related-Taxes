@@ -11,6 +11,7 @@ import { ACQUISITION_REGIONAL as L, ACQUISITION_REGIONAL_CONST as C } from "./le
 import { ACQUISITION } from "./legal-codes";
 import { isCapitalAreaByRegionCode } from "@/lib/geo/rural-house-location";
 import { classifyPopulationDeclineArea, populationDeclineLocationExcluded, toSigunguCode } from "./data/population-decline-areas";
+import { taxFilteredPopulationDeclineDesignation } from "./data/population-decline-areas";
 import { round2 } from "./area-utils";
 import { calcLimited25 } from "./acquisition-limited-25";
 import { applyRate } from "./tax-utils";
@@ -103,16 +104,19 @@ export function assessPopDeclineReduction(args: RegionalAssessArgs): RegionalHou
     reasons.push(`(확인 필요) 소재지(시군구 코드)가 입력되지 않아 인구감소지역 여부를 판정할 수 없습니다 — 주소를 검색하세요.`);
   } else {
     const area = classifyPopulationDeclineArea(sgg, acq);
-    const kind = area.kind;
+    // 두 집합은 세법 단서를 미리 거른 것이라, 지정 고시엔 있으나 수도권·광역시로 빠진 곳은 따로 찾아 사유를 단다(AF-18)
+    const filtered = area.kind === null ? taxFilteredPopulationDeclineDesignation(sgg, acq) : null;
+    const kind = area.kind ?? filtered?.kind ?? null;
     isCapital = isCapitalAreaByRegionCode(sgg) === true;
     if (kind === null) {
       reasons.push(`소재지(${sgg})는 취득일(${acq}) 기준 인구감소지역·인구감소관심지역이 아닙니다.`);
     } else if (kind === "interest" && !regime.clause4) {
       reasons.push(`2025년 취득분(③)은 인구감소지역만 대상입니다 — 소재지(${sgg})는 인구감소관심지역입니다.`);
     } else {
-      const excluded = populationDeclineLocationExcluded(sgg, kind, acq);
-      if (excluded === "capital") reasons.push(`수도권 소재 ${kind === "decline" ? "인구감소지역(접경지역 제외)" : "인구감소관심지역"}은 대상이 아닙니다 (${L.DECREE_35_6_4}).`);
-      if (excluded === "metro_district") reasons.push(`광역시 소재 지역(군 제외)은 대상이 아닙니다 (${L.DECREE_35_6_4}).`);
+      const excluded = filtered?.excluded ?? populationDeclineLocationExcluded(sgg, kind, acq);
+      const designated = `소재지(${sgg})는 취득일(${acq}) 기준 ${kind === "decline" ? "인구감소지역" : "인구감소관심지역"}으로 지정된 곳이지만`;
+      if (excluded === "capital") reasons.push(`${designated} 수도권${kind === "decline" ? "(접경지역 제외)" : ""}에 있어 대상이 아닙니다 (${L.DECREE_35_6_4}2호).`);
+      if (excluded === "metro_district") reasons.push(`${designated} 광역시${kind === "decline" ? "(군 지역 제외)" : ""}에 있어 대상이 아닙니다 (${L.DECREE_35_6_4}2호).`);
       if (!excluded) {
         // 가액 한도(영 §35의6④1호) — 12억원은 2026.1.1. 시행본부터, 수도권을 제외한 인구감소지역만
         const cap = regime.clause4 && kind === "decline" && !isCapital ? C.POP_PRICE_CAP_NON_CAPITAL_DECLINE : C.POP_PRICE_CAP;

@@ -355,6 +355,13 @@ describe("소재지 코드 · 표시 보조", () => {
     expect(line(pd({ regionCode: SGG.capital }))).toContain("해당 지역 아님");
     expect(line(pd({ regionCode: "" }))).toContain("주소를 검색하거나 위 「소재지 시·군·구」를 고르면 판정합니다");
   });
+  it("AF-18 지정 고시엔 있으나 수도권·광역시로 빠지는 곳 — 「지정됐지만 대상 아님」(엔진 사유와 같은 술어)", () => {
+    const line = (f: FormState) => popDeclineAreaLine(f, popDeclineFlags(f).acquisitionDate, popDeclineFlags(f).regime);
+    expect(line(pd({ regionCode: "26200" }))).toContain("인구감소지역으로 지정됐지만 광역시(군 지역 제외) 소재라 대상이 아닙니다");
+    expect(line(pd({ regionCode: "41650" }))).toContain("인구감소관심지역으로 지정됐지만 수도권 소재라 대상이 아닙니다");
+    expect(line(pd({ regionCode: "", regionCodeManual: "12210", balancePaymentDate: "2026-08-01" }))).toContain("인구감소관심지역으로 지정됐지만 광역시 소재라");
+    expect(engineOf(pd({ regionCode: "26200" })).popDeclineDetail?.ineligibleReasons.join(" ")).toContain("인구감소지역으로 지정된 곳이지만 광역시");
+  });
   it("미분양 대조 줄 · §16 연면적 줄 · 빈집 미리보기", () => {
     expect(unsoldAptCheckLines(ua()).join("|")).toMatch(/수도권 외.*85㎡ 이하 충족.*6억원 이하 충족/);
     expect(unsoldAptCheckLines(ua({ regionCode: SGG.capital, areaSqm: "85.01" })).join("|")).toMatch(/수도권 — 수도권 외의 지역만.*초과/);
