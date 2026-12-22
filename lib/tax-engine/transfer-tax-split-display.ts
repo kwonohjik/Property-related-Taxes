@@ -14,6 +14,7 @@
  * 설계: docs/02-design/features/transfer-split-acq-result-display.engine.design.md §4
  */
 import { applyRateFraction } from "./tax-utils";
+import { TRANSFER } from "./legal-codes";
 import { LTHD_TABLE2_RESIDENCE_MIN_YEARS } from "./data/lthd-table2-era";
 import type { SplitGainResult, SplitPartResult } from "./types/transfer-split-gain.types";
 
@@ -139,6 +140,70 @@ export function splitRebuildShown(sd: Pick<SplitGainResult, "partRateBasisApplie
 /** 게이트를 거친 통산 구간 안내 — 카드·PDF·상세명세서·신고서가 같은 줄을 낸다(닫혀 있으면 빈 배열). */
 export function splitRateHoldingLines(sd: SplitGainResult): string[] {
   return splitRebuildShown(sd) ? splitRateHoldingAggregationLines(sd.land) : [];
+}
+
+/**
+ * 토지 세율이 토지 자기 보유기간과 다른 단기 구간으로 정해진 이유 한 줄 — 결과 4뷰(카드·상세명세서·신고서 각주·PDF)가 같은 문장을 낸다.
+ *
+ * 취득원인이 다르면(`mixedCause`) 「세율 기산일」 행이, 파트 이월과세면 그 비교 카드가 같은 사실을 이미 말하므로 내지 않는다.
+ * 엔진이 파트별로 세율을 판정했고(`partRateBasisApplied`) 두 파트를 모두 신고하며 구간이 실제로 바뀐 경우(`houseBasisShiftsRateBand`)만 낸다.
+ */
+export function splitHouseBasisRateNote(sd: SplitGainResult): string | undefined {
+  const { land, building } = sd;
+  if (sd.partRateBasisApplied !== true || (sd.selfOwns ?? "both") !== "both" || sd.carryoverEvent) return undefined;
+  if (!land.houseBasisShiftsRateBand || !land.rateBasisRule || !land.rateBasisAcquisitionDate || !land.appliedRateBasisDate) return undefined;
+  if (summarizeSplitGain(sd).mixedCause) return undefined;
+  const { subject } = houseDateName(building.acquisitionCause);
+  // 재산세제과-1354·조심 2024인3140은 «토지를 먼저 취득하고 주택을 신축»한 사안이다 — 건물이 상속·증여면 인용하지 않는다.
+  const rulings = building.acquisitionCause === "purchase" || building.acquisitionCause === "newConstruction" ? " · 기획재정부 재산세제과-1354 · 조심 2024인3140" : "";
+  return (
+    `토지 세율은 토지 ${RATE_BASIS_RULE[land.rateBasisRule].label}(${land.rateBasisAcquisitionDate})이 아니라 ${subject}(${land.appliedRateBasisDate})부터 센 ` +
+    `주택부수토지로서의 보유기간으로 정했습니다 (소득세법 §104①2호 괄호 · ${TRANSFER.SHORT_TERM_APPURTENANT_LAND}${rulings})`
+  );
+}
+
+/** 양도가액 안분 산식 — 화면 카드(분수)와 문장형 뷰(상세명세서 각주·PDF)가 함께 읽는 값. */
+export interface SaleApportionView {
+  /** 「기준시가」 / 「감정평가가액」 */
+  basisName: string;
+  law: string;
+  total: number;
+  landBasis: number;
+  buildingBasis: number;
+  land: number;
+  building: number;
+}
+
+/**
+ * 구분 기재 없이 안분한 양도가액의 산식 — 엔진 echo(`saleApportionBasis`)만 읽는다. echo가 없으면(구분 기재 · §164⑦ 3-시점 · 구 이력) `undefined`.
+ * 소유자 분리(토지만·건물만)도 내지 않는다 — 산식이 타인 소유 파트의 금액을 드러낸다(그 칸은 PDF에서 «-»로 비운다).
+ * 파트 양도가액 합이 안분한 총액과 다르면(뒤 단계가 파트 양도가액을 바꾼 결과) 등식이 서지 않으므로 내지 않는다.
+ */
+export function splitSaleApportionView(sd: SplitGainResult): SaleApportionView | undefined {
+  const b = sd.saleApportionBasis;
+  if (!b || !sd.saleApportionBasisKind || (sd.selfOwns ?? "both") !== "both" || sd.land.transferPrice + sd.building.transferPrice !== b.total) return undefined;
+  const appraisal = sd.saleApportionBasisKind === "appraisal";
+  return {
+    basisName: appraisal ? "감정평가가액" : "기준시가",
+    law: appraisal ? `${TRANSFER.BUNDLED_APPORTIONMENT} · 부가가치세법 시행령 §64①1호 단서` : TRANSFER.BUNDLED_APPORTIONMENT,
+    total: b.total,
+    landBasis: b.land,
+    buildingBasis: b.building,
+    land: sd.land.transferPrice,
+    building: sd.building.transferPrice,
+  };
+}
+
+/** 위 산식의 문장형 — 상세명세서 각주·PDF. 두 곳 다 `FormulaText`를 거치지 않아 `÷`가 분수로 치환되지 않는다. */
+export function splitSaleApportionLines(sd: SplitGainResult): string[] {
+  const v = splitSaleApportionView(sd);
+  if (!v) return [];
+  const f = (n: number) => n.toLocaleString("ko-KR");
+  return [
+    `양도 당시 토지·건물 ${v.basisName} 비율로 안분 (${v.law})`,
+    `토지 = ${f(v.total)} × 토지 ${v.basisName} ${f(v.landBasis)} ÷ (토지 ${f(v.landBasis)} + 건물 ${f(v.buildingBasis)}) = ${f(v.land)}`,
+    `건물 = ${f(v.total)} − 토지 ${f(v.land)} = ${f(v.building)}`,
+  ];
 }
 
 /**
