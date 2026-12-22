@@ -199,11 +199,12 @@ export function computeTransferPerAssetSummary(
      * 단건 자산에만 적용한다 — 멀티 자산은 양도가액이 안분으로 갈리고 그 안분값이 환산 분자에
      * 들어가므로, 자산 하나만 떼어 계산하면 실제와 다른 값이 나온다.
      */
+    // 일반건물은 원건물 실가 + 증축도 프리뷰한다 — 증축분 취득가액·개산공제, 일괄 취득 시 필요경비가 카드에서 정해진다(함수 머리 참조).
     const dedicatedPreview =
-      isSingle && !result && a.useEstimatedAcquisition && a.transferType !== "burdened_gift"
-        ? a.assetKind === "commercial_building"
+      isSingle && !result && a.transferType !== "burdened_gift"
+        ? a.assetKind === "commercial_building" && a.useEstimatedAcquisition
           ? previewCommercialBuildingEstimated(a, formData)
-          : a.assetKind === "general_building"
+          : a.assetKind === "general_building" && (a.useEstimatedAcquisition || a.gbHasExtension)
             ? previewGeneralBuildingEstimated(a, formData)
             : null
         : null;
@@ -680,6 +681,14 @@ export function computeTransferPerAssetSummary(
       expense = computeEstimatedDeduction(parseRaw(a.standardPriceAtAcq), rate, ratio);
     }
     if (expense === 0 && !result && (isLumpSumMode(a) || isGbNonActualPart(a) || splitHasNonActualOwnedPart(a))) expensePending = true;
+    // 일반건물 원건물 실가 + 증축 — 프리뷰(단건·입력 완료)가 없으면 증축분 취득가액·필요경비가 계산 후에야 정해진다.
+    // 원건물 실가만 보이면 자산 전체 값으로 읽힌다(계산 전 200,000,000 ↔ 엔진 232,395,915). 부담부증여는 위 §159 분기가 맡는다.
+    if (!result && !dedicatedPreview && a.assetKind === "general_building" && a.gbHasExtension && !a.useEstimatedAcquisition && !usesSelfComputedTransferPrice(a)) {
+      acqPrice = 0;
+      acqPending = true;
+      expense = 0;
+      expensePending = true;
+    }
 
     // 한쪽에 양도가 없으면(채무가 한 부분에만 귀속) 사이드바가 그 사실을 한 줄로 말한다 — 「비과세」로 읽히지 않게 «양도 없음»이다.
     const saleTransferNote = blockedMixedBg

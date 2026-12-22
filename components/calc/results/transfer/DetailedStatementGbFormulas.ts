@@ -22,6 +22,7 @@ import type { GbBundledAssetDetail } from "@/lib/tax-engine/types/transfer-aggre
 import { TRANSFER } from "@/lib/tax-engine/legal-codes";
 import { NECESSARY_EXPENSE } from "@/lib/tax-engine/legal-codes/transfer-necessary-expense";
 import { capExInAcquisitionColumnOfProperty } from "./exempt-gross-gain";
+import { incidentalCostInAcquisitionColumnOfProperty } from "./exempt-gross-gain";
 import { splitAcqFormulaText } from "./split-acq-text";
 import { splitAcqModeLabel } from "@/lib/tax-engine/transfer-tax-split-display";
 import { buildBgAcquisitionFormula, bgOwnerSplitPerAssetFormulas } from "./DetailedStatementBgFormulas";
@@ -113,6 +114,17 @@ function findSiblingCard(
  * 토지가 사업용·비사업용 초과분 두 장이면 토지 **전체** 식(`head`) 뒤에 이 카드 몫 꼬리를 붙인다(`gbLandSplitTail`).
  * 엔진은 토지 전체를 먼저 환산·안분·개산공제한 뒤 인정면적 비율로 가른다 — 카드 몫에 비율을 바로 곱하면 좌변이 우변을 못 만든다(후보 ⑤).
  */
+/**
+ * 취득 부대비용 꼬리 — 신고서 취득가액 칸으로 옮겨 적은 몫(시행령 §163①1호)을 일괄 안분 산식 끝에 더한다.
+ * 칸 값(`p.acquisitionPrice + 이동분`)과 산식이 같은 수를 적게 한다. echo가 없으면 산식 그대로.
+ */
+function withIncidentalTail(formula: string, p: PerPropertyBreakdown): string {
+  const inc = incidentalCostInAcquisitionColumnOfProperty(p);
+  if (inc <= 0) return formula;
+  const cell = p.acquisitionPrice + capExInAcquisitionColumnOfProperty(p) + inc;
+  return `${formula} + 취득 부대비용 안분 ${fmt(inc)} = ${fmt(cell)} (${TRANSFER.ACQ_PURCHASE_INCIDENTAL_COST})`;
+}
+
 export function withLandSplitTail(head: string, split: { tail: string; residual: boolean }): string {
   return `${head}\n        ${split.tail}${split.residual ? " (비사업용 초과분 · 잔액)" : ""}`;
 }
@@ -443,9 +455,12 @@ function buildGbAcquisitionFormulaCore(
       const bundledAcq =
         (acqSplit ? acqSplit.whole : displayValue) +
         (findSiblingCard(gb.assetCards, "building1", p.propertyId)?.acquisitionPrice ?? 0);
-      return acqSplit
-        ? withLandSplitTail(buildAllocationFormula(bundledAcq, acqLandStd, [acqLandStd, acqB1Std], acqSplit.whole), acqSplit)
-        : buildAllocationFormula(bundledAcq, acqLandStd, [acqLandStd, acqB1Std], p.acquisitionPrice);
+      return withIncidentalTail(
+        acqSplit
+          ? withLandSplitTail(buildAllocationFormula(bundledAcq, acqLandStd, [acqLandStd, acqB1Std], acqSplit.whole), acqSplit)
+          : buildAllocationFormula(bundledAcq, acqLandStd, [acqLandStd, acqB1Std], p.acquisitionPrice),
+        p,
+      );
     }
     if (isBuilding1Prop(p.propertyId)) {
       // 토지가 두 장(사업용·비사업용 초과분)이면 둘 다 더한다 — 한 장만 빼면 잔액식이 일괄 총액을 못 만든다(후보 ⑤).
@@ -453,9 +468,9 @@ function buildGbAcquisitionFormulaCore(
         .filter((c) => isLandProp(c.propertyId) && isSameShare(c.propertyId, p.propertyId))
         .reduce((s, c) => s + c.acquisitionPrice, 0);
       const bundledAcq = landAcq + p.acquisitionPrice;
-      return buildResidualFormula(bundledAcq, [
+      return withIncidentalTail(buildResidualFormula(bundledAcq, [
         { label: "토지", value: landAcq },
-      ], p.acquisitionPrice);
+      ], p.acquisitionPrice), p);
     }
     if (isBuilding2Prop(p.propertyId)) {
       const b2TransferCard = findSiblingCard(gb.assetCards, "building2", p.propertyId);
