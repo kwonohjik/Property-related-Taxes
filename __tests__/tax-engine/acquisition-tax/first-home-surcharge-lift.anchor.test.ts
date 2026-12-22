@@ -71,6 +71,6 @@ describe("§180 — 생애최초(중과 미적용) vs 출산·양육(중과세�
     expect(r.isSurcharged).toBe(false);
     expect(r.acquisitionTax).toBe(11_690_000);
     expect(r.reductionAmount).toBe(2_000_000);
-    expect(r.warnings.join(" ")).toContain("51,000,000원 — 생애최초 감면(9,690,000원)");
+    expect(r.warnings.join(" ")).toContain("51,000,000원 — 생애최초 감면(감면 뒤 취득세 9,690,000원)");
   });
 });

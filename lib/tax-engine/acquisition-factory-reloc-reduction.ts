@@ -10,6 +10,7 @@
 import { ACQUISITION_BUSINESS as L, ACQUISITION_BUSINESS_CONST as C, ACQUISITION_RENTAL_CONST as RC } from "./legal-codes";
 import { factoryMinTaxApplies, periodEndIso, resolveFactoryRelocRange } from "./acquisition-business-era";
 import { calcMinTax177_2 } from "./acquisition-min-tax-177-2";
+import { ruralDecreeListBasis } from "./acquisition-rural-decree-era";
 import { applyRate, safeMultiplyThenDivide } from "./tax-utils";
 import { addDays, format, isRealIsoDate, parseISO } from "./utc-date";
 import type { BusinessReductionDetail, FactoryRelocAssessArgs } from "./types/acquisition-business.types";
@@ -124,7 +125,7 @@ export function assessFactoryRelocReduction(args: FactoryRelocAssessArgs): Busin
   }
   if (reasons.length > 0) return fail();
 
-  legalBasis.push(L.MIN_TAX_80, L.RURAL_EXEMPT_DECREE_4_7_5_58_2_80);
+  legalBasis.push(L.MIN_TAX_80, ruralDecreeListBasis(acq, L.RURAL_EXEMPT_DECREE_4_7_5_58_2_80, L.RURAL_EXEMPT_DECREE_4_6_5_58_2_80));
   const { tax: excessTax, additional: excessAdd } = args.recalc(excess);
   const exemptTax = Math.min(ctxTax, Math.max(0, fullTax - excessTax));
 

@@ -76,6 +76,9 @@ export function assembleAcquisitionResult(ctx: AcquisitionResultContext): Acquis
   const applied: AppliedReduction = {
     types: [reductionAmount > 0 ? reductionType : undefined, stacked?.reduction.type],
     winner: stacked ? { type: stacked.reduction.type, amount: stacked.reduction.amount } : reductionType ? { type: reductionType, amount: reductionAmount } : undefined,
+    firstHomeLift: reduction.firstHomeLifted,
+    primary: reduction.primaryType,
+    primaryRemaining: reduction.primaryRemaining,
   };
 
   return {

@@ -22,8 +22,12 @@ export const ACQUISITION_REPLACEMENT = {
   DUPLICATE_EXCLUSION_180: "지방세특례제한법 §180",
   /** 농어촌특별세법 시행령 §4⑦5호 — 「제73조제1항」 감면분 비과세(법 §4 12호 위임) */
   RURAL_EXEMPT_REPLACEMENT: "농어촌특별세법 시행령 §4⑦5호",
+  /** 농어촌특별세법 시행령 §4⑥5호 — 같은 「법 제4조제12호」 목록(「제73조제1항ㆍ제2항」)의 2022.12.31.까지 시행본 항 번호(③ 증권시장 신설 전 · `ACQUISITION_BUSINESS_CONST.RURAL_DECREE_LIST_7_FROM`) */
+  RURAL_EXEMPT_REPLACEMENT_4_6_5: "농어촌특별세법 시행령 §4⑥5호",
   /** 농어촌특별세법 시행령 §4④ — 「제73조제3항」 감면분 비과세(법 §4 8호 위임) */
   RURAL_EXEMPT_REPURCHASE: "농어촌특별세법 시행령 §4④",
+  /** 농어촌특별세법 시행령 §4③ — 같은 「법 제4조제8호」 목록(「제73조제3항」)의 2022.12.31.까지 시행본 항 번호(③ 증권시장 신설 전 · `ACQUISITION_BUSINESS_CONST.RURAL_DECREE_LIST_7_FROM`) */
+  RURAL_EXEMPT_REPURCHASE_4_3: "농어촌특별세법 시행령 §4③",
 } as const;
 
 export const ACQUISITION_REPLACEMENT_CONST = {

@@ -12,6 +12,7 @@ import { classifyPopulationDeclineArea, toSigunguCode } from "./data/population-
 import { resolveKnowledgeCenterRegime } from "./acquisition-business-era";
 import { applyRate } from "./tax-utils";
 import { isRealIsoDate } from "./utc-date";
+import { ruralDecreeListBasis } from "./acquisition-rural-decree-era";
 import type { BusinessAssessArgs, BusinessReductionDetail } from "./types/acquisition-business.types";
 
 const won = (n: number) => n.toLocaleString("ko-KR");
@@ -120,8 +121,9 @@ export function assessKnowledgeCenterReduction(args: BusinessAssessArgs): Busine
   if (args.isSurcharged) {
     warnings.push("중과세율이 함께 걸려 감면율을 중과 반영 세액에 적용했습니다 — 중과분에도 감면율을 거는지는 직접 해석례를 찾지 못했습니다(확인 필요).");
   }
-  warnings.push(`지식산업센터 감면 적용 — 지방세특례제한법 §180에 따라 다른 감면과 겹치면 감면세액이 큰 1건만 적용합니다. 감면분 농어촌특별세는 비과세입니다(${L.RURAL_EXEMPT_DECREE_4_7_5_58_2_80}).`);
-  legalBasis.push(L.RURAL_EXEMPT_DECREE_4_7_5_58_2_80);
+  const ruralExempt = ruralDecreeListBasis(acq, L.RURAL_EXEMPT_DECREE_4_7_5_58_2_80, L.RURAL_EXEMPT_DECREE_4_6_5_58_2_80);
+  warnings.push(`지식산업센터 감면 적용 — 지방세특례제한법 §180에 따라 다른 감면과 겹치면 감면세액이 큰 1건만 적용합니다. 감면분 농어촌특별세는 비과세입니다(${ruralExempt}).`);
+  legalBasis.push(ruralExempt);
   return {
     isEligible: true, amount, reductionRate: rate!, path,
     formula: `취득세 ${won(acquisitionTax)}원 × ${pctText(rate!)} = ${won(amount)}원`,
