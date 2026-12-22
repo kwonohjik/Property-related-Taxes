@@ -139,7 +139,7 @@ describe("#17-5 ② 폼→④→⑧→⑫⑭→엔진 — 개별주택가격(보
       expect(sd.land.acquisitionPrice + sd.building!.acquisitionPrice).toBe(335_000_000);
       expect(sd.nonBusinessLandPart!.gain).toBeLessThan(NBL_GAIN);
       expect(r.result.totalTax).toBe(16_465_302); // 실측값(부대비용 0이면 18,485,500)
-      expect(r.body.inheritedAcquisition.incidentalCost).toBe(35_000_000);
+      expect((r.body.inheritedAcquisition as { incidentalCost?: number }).incidentalCost).toBe(35_000_000);
     }
   });
 
