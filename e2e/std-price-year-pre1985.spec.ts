@@ -87,7 +87,8 @@ test.describe("기준시가 조회 연도 — 1985년 이전", () => {
   });
 
   // 계획서 std-price-year-building-pre1990.plan.md (Q-1 a). 수정 전 실측: 1990 고정 · 조회 요청 year=1990 · 1990년분 × 면적이 총액에 채워짐.
-  test("SY-2 건물 · 1985-01-01 → 취득시 칸 1984년 · 조회 요청 year=1984 · 「없음」이면 총액 비어 있음 (수정 전: 1990 · 1990년분 채움)", async ({ page }) => {
+  // 건물(토지 제외) · 매매 · 같은 날 취득은 취득시 칸이 「토지분 + 건물분」 두 칸이다(building-std-total-land-only Q-1 a) — 연도는 토지분 칸에서 본다.
+  test("SY-2 건물 · 1985-01-01 → 취득시 토지분 칸 1984년 · 조회 요청 year=1984 · 「없음」이면 단가·합계 비어 있음 (수정 전: 1990 · 1990년분 채움)", async ({ page }) => {
     test.setTimeout(90_000);
     const years: string[] = [];
     await page.route("**/api/address/standard-price**", (r) => {
@@ -96,13 +97,16 @@ test.describe("기준시가 조회 연도 — 1985년 이전", () => {
       // 실제 API 실측(역삼동 737): 1990.8.30. 전 연도는 PRICE_NOT_FOUND
       return r.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: { code: "PRICE_NOT_FOUND", message: `개별공시지가 없음 (PNU: 1168010100100010000, ${y}년)` } }) });
     });
-    await seed(page, formOf({ assetKind: "building" }));
+    await seed(page, formOf({ assetKind: "building", acquisitionArea: "100", transferArea: "100" }));
     await expandAssetSection(page, 3);
-    await expect.poll(async () => (await acqYear(page))?.shown).toBe("1984");
-    const box = page.locator('[data-field="standardPriceAtAcq"]').first().locator("xpath=ancestor::div[.//select][1]");
-    await box.getByRole("button", { name: /조회/ }).first().click();
+    const persqm = page.getByTestId("bundled-land-std-acq-persqm");
+    await expect(persqm).toBeVisible();
+    const box = persqm.locator("xpath=ancestor::div[.//button[contains(., '공시지가 조회')]][1]");
+    await expect(box.getByText(/1984년/).first()).toBeVisible();
+    await box.getByRole("button", { name: "공시지가 조회" }).click();
     await expect.poll(() => years).toEqual(["1984"]);
     await expect(page.getByText(/개별공시지가 없음/).first()).toBeVisible();
-    await expect(page.locator('[data-field="standardPriceAtAcq"] input').first()).toHaveValue("");
+    await expect(persqm).toHaveValue("");
+    await expect(page.getByTestId("bundled-std-total-acq-value")).toHaveText("—");
   });
 });

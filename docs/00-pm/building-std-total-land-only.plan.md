@@ -1,8 +1,8 @@
 # 건물(토지 제외) 자산 — 기준시가 총액 칸이 토지분(개별공시지가 × 면적)만 채운다 · 계획서
 
-- 버전: v1.0 (2026-12-23)
+- 버전: v1.1 (2026-12-23 — 구현 §9)
 - 출처: [std-price-year-building-pre1990.plan.md](std-price-year-building-pre1990.plan.md) §5 F-2 · 사용자 지시 「남은 별건 1건 진행해」
-- 상태: **Q-1 · Q-2 사용자 결정 대기**
+- 상태: **Q-1 (a) · Q-2 (a) — 사용자 결정 2026-12-23 「추천안으로 진행해」** · 구현 §9
 - 세액 영향: **있다.** 같은 입력에서 결정세액이 30,616,078원 다르다(§1.2). 단, 사용자가 「공시가격 조회」를 누르거나 ㎡당 단가를 넣어 총액이 자동으로 채워진 경우에 한한다. 총액을 직접 고쳐 쓰면 영향이 없다.
 
 ## 1. 현상
@@ -125,3 +125,33 @@
 
 - probe `__tests__/calc/zz-probe-f2.test.ts`는 실행 뒤 지웠다. 로그는 세션 한정 scratchpad `f2.log`에 있다.
 - 법령: KoreanLaw MCP `get_law_text`(소득세법 제99조, 시행 2026.7.1.).
+
+## 9. 구현 (2026-12-23 · Q-1 a · Q-2 a)
+
+§6 계획에서 바뀐 점:
+- 총액은 화면 칸 처리에서 쓰지 않는다. **자산 패치를 적용하는 곳**(`CompanionAssetsSection.updateAsset`)에서 다시 쓴다. ① 기본정보 면적 칸도 같은 길을 지나므로, 면적을 고쳐도 총액이 어긋나지 않는다(anchor T2).
+- 토지분 칸은 `StandardPriceInput` 대신 `LandPriceLookupField`(개별공시지가 칸 필수 컴포넌트)를 쓴다. `StandardPriceInput`은 조회할 때 총액을 따로 덮어써서, 같은 패치 경로로 합계를 지킬 수 없다.
+
+| 파일 | 변경 |
+|---|---|
+| `lib/calc/building-std-two-parts.ts` (새) | 술어 `buildingStdTwoPartsApplies`(건물 · 매매 · 부담부증여 아님 · 양쪽 소유 · 같은 날 취득). 토지분 `buildingAcqLandStd`·`buildingTransferLandStd`. 패치 `withBuildingStdTotals`: 부분 값이 바뀔 때만 총액 = 토지분 + 건물분이고, 하나라도 비면 빈 값이다. 자산 종류만 바뀔 때는 총액을 지우지 않는다. ⑧ `buildingStdTwoPartsError`. |
+| `components/calc/transfer/CompanionAssetsSection.tsx` | `updateAsset`이 패치에 `withBuildingStdTotals`를 적용한다(언마운트 뒤 늦은 패치도 같다). |
+| `components/calc/transfer/CompanionAcqStdPriceSection.tsx` | 이 경로에서 취득시·양도시를 「토지 공시지가(`LandPriceLookupField`) + 건물 기준시가 + 합계(읽기 전용)」로 그린다. |
+| `components/calc/transfer/AcqBuildingStdField.tsx` | variant `bundled`(필수 표시 · 안내 · testid `bundled-building-std-acq` · 계산기에 취득시 공시지가를 넘긴다). |
+| `components/calc/transfer/BuildingStdTwoPartsTotal.tsx` (새) | 합계 표시. 건물분이 비어 있는데 총액이 남아 있으면(옛 저장값) 「계산에 쓰지 않습니다」 안내를 낸다. |
+| `lib/calc/transfer-tax-validate-acquisition.ts` (⑧) | 「4) 환산 기준시가」 앞에서 토지 단가·면적 → 취득시 건물분 → 양도시 토지 → 양도시 건물분 순으로 빠진 칸을 지목한다. |
+
+- 14지점:
+  - ①②③: 기존 필드 — 바뀌지 않는다.
+  - ④⑫⑬⑭: 총액 필드 그대로 — 바뀌지 않는다.
+  - ⑤⑧: 바뀐다.
+  - ⑥: 총액을 읽는다 — 바뀌지 않는다.
+- 테스트:
+  - anchor `__tests__/calc/building-std-two-parts.anchor.test.ts` 6건(T1 route 결정세액 128,270,588 · T2 면적 변경 · T3·T4 ⑧ 차단 · T5·T6 대조). Pre-Do 때 T3·T4가 실패하는 것을 확인했다.
+  - `__tests__/components/std-price-year-pre1985.anchor.test.tsx` H3·H4는 토지분 칸 연도를 읽도록 바꿨다. 뮤테이션: 토지분 칸 연도를 1990 고정 → H3 실패.
+  - E2E `e2e/building-std-two-parts.spec.ts` BS-1·BS-2. `e2e/std-price-year-pre1985.spec.ts` SY-2는 토지분 칸으로 옮겼다.
+  - 뮤테이션 2건(합계에서 건물분 빼기 · `updateAsset` 연결 끊기) → BS-1·BS-2가 실패한다.
+- 계산 버튼까지 누르는 화면 흐름은 E2E에 없다. 같은 저장값이 ④ → route로 가는 것은 anchor T1이 확인한다.
+- 남은 한계:
+  - 1990.8.30. 전 취득 건물의 토지분은 조회해도 「없음」이다. 사용자가 §164④ 환산값(㎡당)을 직접 넣어야 한다(토지 자산의 토지등급 환산 위젯은 이 경로에 없다).
+  - §7 V-2·V-3 그대로.

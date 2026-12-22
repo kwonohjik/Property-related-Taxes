@@ -88,14 +88,36 @@ describe("Q-2 a — 1990.8.30. 전 취득 주택은 1990으로 고정하지 않�
 
 });
 
+/**
+ * 건물(토지 제외) · 매매 · 같은 날 취득은 취득시 칸이 「토지분(LandPriceLookupField) + 건물분」 두 칸이다
+ * (계획서 building-std-total-land-only Q-1 a). 연도는 토지분 칸의 연도 표시(SelectTrigger)에서 읽는다.
+ */
+function bundledLandYearShown(over: Partial<AssetForm>) {
+  const a = {
+    ...makeDefaultAsset(1),
+    addressJibun: "서울 강남구 테스트동 1",
+    acquisitionCause: "purchase",
+    useEstimatedAcquisition: true,
+    ...over,
+  } as AssetForm;
+  const { container } = render(
+    <CompanionAcquisitionCauseSection asset={a} onChange={() => {}} transferDate="2026-02-19" isNewConstruction={false} />,
+  );
+  let node: HTMLElement | null = container.querySelector('[data-testid="bundled-land-std-acq-persqm"]');
+  expect(node).not.toBeNull();
+  let m: RegExpMatchArray | null = null;
+  while (node && !(m = (node.querySelector("button")?.closest("div")?.textContent ?? "").match(/(\d{4})년/))) node = node.parentElement;
+  return m?.[1];
+}
+
 // 계획서: docs/00-pm/std-price-year-building-pre1990.plan.md (Q-1 a) — 건물도 1990으로 고정하지 않는다.
 // 수정 전 실측: 1985-01-01 건물 → 1990 고정 · 조회하면 1990년 개별공시지가 × 면적이 환산 전 값 그대로 총액에 채워졌다.
 describe("건물 — 1990.8.30. 전 취득도 기준일 연도", () => {
   it("H3 건물 · 1985-01-01 → 1984 (수정 전: 1990)", () => {
-    expect(acqYearShown({ assetKind: "building", acquisitionDate: "1985-01-01" })).toBe("1984");
+    expect(bundledLandYearShown({ assetKind: "building", acquisitionDate: "1985-01-01" })).toBe("1984");
   });
 
   it("H4 건물 · 1990-07-01 → 1990 (토지 경계 5/31 이후 — 기준일 연도 자체가 1990 · 긍정 짝)", () => {
-    expect(acqYearShown({ assetKind: "building", acquisitionDate: "1990-07-01" })).toBe("1990");
+    expect(bundledLandYearShown({ assetKind: "building", acquisitionDate: "1990-07-01" })).toBe("1990");
   });
 });

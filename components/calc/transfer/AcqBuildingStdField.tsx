@@ -32,25 +32,29 @@ interface Props {
   asset: AssetForm;
   onChange: (patch: Partial<AssetForm>) => void;
   transferDate?: string;
-  variant: "proportional" | "separate";
+  /** `bundled` — 건물(토지 제외) · 매매 · 양쪽 소유 · 같은 날 취득: 총액 = 토지분 + 이 칸(`building-std-two-parts.ts`). */
+  variant: "proportional" | "separate" | "bundled";
   /** `proportional` hint의 «…주택가격» 이름 — 기본 «개별주택가격». 배율 초과 분리 카드가 주택 종류에 맞춰 넘긴다(호출부 대부분은 개별주택 전제). */
   priceName?: string;
 }
 
 export function AcqBuildingStdField({ asset, onChange, transferDate, variant, priceName = "개별주택가격" }: Props) {
   const proportional = variant === "proportional";
+  const bundled = variant === "bundled";
   return (
     <>
-      <div data-testid={proportional ? "acq-building-std-card" : "split-building-std-acq-card"}>
+      <div data-testid={proportional ? "acq-building-std-card" : bundled ? "bundled-building-std-acq-card" : "split-building-std-acq-card"}>
         <FieldCard
           field="buildingStandardPriceAtAcq"
-          label={proportional ? "취득시 건물 기준시가" : "취득시 건물기준시가"}
-          required={proportional}
+          label={proportional || bundled ? "취득시 건물 기준시가" : "취득시 건물기준시가"}
+          required={proportional || bundled}
           unit="원"
           hint={
             proportional
               ? `국세청 건물 기준시가 산정 방법(건축물대장 연면적 기준)으로 구한 취득일 직전 고시분입니다. ${priceName}(부수토지 포함)을 토지 기준시가 : 건물 기준시가 비율로 나누는 데 씁니다.`
-              : "건물 취득일 직전 고시분 (§164③). 취득시기가 다르므로 결합 공시액을 나눠 쓰면 건물분에 토지 취득시점이 섞인다."
+              : bundled
+                ? "건물분(소득세법 §99①1호 나목) — 국세청 건물 기준시가의 취득일 직전 고시분(§164③)입니다. 위 토지분과 더한 값이 취득시 기준시가입니다."
+                : "건물 취득일 직전 고시분 (§164③). 취득시기가 다르므로 결합 공시액을 나눠 쓰면 건물분에 토지 취득시점이 섞인다."
           }
         >
           <CurrencyInput
@@ -58,7 +62,7 @@ export function AcqBuildingStdField({ asset, onChange, transferDate, variant, pr
             hideUnit
             value={asset.buildingStandardPriceAtAcq}
             onChange={(v) => onChange({ buildingStandardPriceAtAcq: v })}
-            data-testid={proportional ? "acq-building-std" : "split-building-std-acq"}
+            data-testid={proportional ? "acq-building-std" : bundled ? "bundled-building-std-acq" : "split-building-std-acq"}
           />
         </FieldCard>
       </div>
@@ -82,7 +86,7 @@ export function AcqBuildingStdField({ asset, onChange, transferDate, variant, pr
             // 넘기지 않는다(다른 해의 값 → 위치지수 오산, G-9). 형제 일반건물 배치와 같은 leaf.
             // 토지 칸이 조회로 채운 연도를 알면 그 연도로 판정한다(당해분 재조회 · 결정 5 — `acqLandPriceFillOf`).
             acqLandPricePerSqm:
-              proportional || sharesAcqLandPriceYear(asset, acqLandPriceFillOf(asset)) ? asset.standardPricePerSqmAtAcq : undefined,
+              proportional || bundled || sharesAcqLandPriceYear(asset, acqLandPriceFillOf(asset)) ? asset.standardPricePerSqmAtAcq : undefined,
           }}
           onApply={(v: number) => onChange({ buildingStandardPriceAtAcq: String(v) })}
         />

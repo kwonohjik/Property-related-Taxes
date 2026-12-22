@@ -10,6 +10,7 @@
  *
  * 종전 import 경로 호환을 위해 `transfer-tax-validate-asset.ts`가 재export한다.
  */
+import { buildingStdTwoPartsError } from "./building-std-two-parts";
 import { isGbFirstDisclosureApplicable } from "./gb-first-disclosure";
 import { cohabitationResidenceMonthsError } from "./same-household-inheritance-order";
 import { isGbFirstDisclosureApplicableForProperty } from "./gb-first-disclosure";
@@ -606,6 +607,9 @@ function validateAssetAcquisitionBranches(
   const usesPhd = usesPhdGate(asset, isNonPrimaryAsset);
 
   if (isEstimated && !hasPre1990 && !usesPhd) {
+    // 건물(토지 제외) · 매매 · 양쪽 소유 · 같은 날 취득 — 총액 = 토지분 + 건물분. 빠진 부분 칸을 지목한다(⑤ 노출·패치 기록과 같은 술어).
+    const twoPartsErr = buildingStdTwoPartsError(asset, label);
+    if (twoPartsErr) return twoPartsErr;
     if (!asset.standardPriceAtAcq || parseAmount(asset.standardPriceAtAcq) <= 0)
       return fieldError("standardPriceAtAcq", `${label}: 취득 당시 기준시가를 입력하세요.`);
     if (!asset.standardPriceAtTransfer || parseAmount(asset.standardPriceAtTransfer) <= 0)
