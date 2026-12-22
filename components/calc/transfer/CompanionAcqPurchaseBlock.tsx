@@ -46,6 +46,7 @@ import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import type { RadioCardOption } from "@/components/calc/inputs/RadioCardGroup";
 import { generalExtensionAppraisalApplies } from "@/lib/calc/extension-appraisal-penalty";
 import { hidesGeneralAcqSection } from "@/lib/calc/redev-acquisition-price-source";
+import { mixedPhdBlockedByCommercialToHouse } from "@/lib/calc/mixed-use-case";
 
 /**
  * 취득가액 산정 방식 — 화면상 **단일 축**. 폼 모델(boolean 3개)의 조합을 하나의 union으로
@@ -228,6 +229,8 @@ export function CompanionAcqPurchaseBlock(props: BlockProps) {
       props.onAssetChange &&
       !props.asset.usePreHousingDisclosure &&
       (props.asset.assetKind === "housing" || isMixedUse) &&
+      // 상가 → 주택 용도변경 겸용은 §164⑦을 쓰지 않는다 — ⑤ 토글·⑧·⑫와 같은 술어(켜 두면 ⑧이 「끄세요」로 막는다)
+      !mixedPhdBlockedByCommercialToHouse(props.asset) &&
       // §164⑦ 게이트 — 최초고시일이 이미 입력돼 있고 취득일 ≥ 최초고시일이면 자동 ON 억제
       isPhdEligible(props.acquisitionDate ?? "", props.asset.phdFirstDisclosureDate)
     ) {

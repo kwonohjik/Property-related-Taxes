@@ -152,9 +152,12 @@ export function PartialUsageChangeInputs({ asset, onChange, sectionNum }: Props)
            원인 모를 차단을 만났다. 라벨을 ⑧과 같은 조건으로 파생시킨다.
       */}
       <FieldCard
-        label={asset.usePreHousingDisclosure ? "용도변경일 (필수)" : "용도변경일 (선택)"}
+        label={asset.usePreHousingDisclosure && direction !== "commercial_to_house" ? "용도변경일 (필수)" : "용도변경일 (선택)"}
         hint={
-          asset.usePreHousingDisclosure
+          // 상가 → 주택은 §164⑦을 쓰지 않는다(`mixedPhdBlockedByCommercialToHouse`) — 이 날짜가 계산에 쓰이지 않는다.
+          direction === "commercial_to_house"
+            ? "상가 → 주택은 3-시점 환산(§164⑦)을 쓰지 않아 계산에 쓰이지 않습니다 — 장기보유특별공제는 취득일부터 셉니다."
+            : asset.usePreHousingDisclosure
             ? "3-시점 환산(§164⑦)을 함께 쓰면 필수입니다 — 환산 산식이 최초고시일과 용도변경일의 선후에 따라 달라집니다."
             : "3-시점 환산(§164⑦)을 쓸 때만 계산에 쓰입니다 — 최초고시일과의 선후로 환산 산식이 갈립니다. 장기보유특별공제는 취득일부터 셉니다."
         }
