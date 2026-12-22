@@ -17,6 +17,7 @@ import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { PartialAcqApportionSection } from "./PartialAcqApportionSection";
 import { SalesCaseSection } from "./SalesCaseSection";
 import { LUMP_SUM_DEDUCTION_BASE_HINT, PRE_DISCLOSURE_STD_PRICE_HINT } from "./pre-disclosure-std-hint";
+import { ACQ_INCIDENTAL_COST_HINT } from "./pre-disclosure-std-hint";
 import { PhdConvertedPriceFill } from "./PhdConvertedPriceFill";
 import { successorAptPhdAssistView } from "@/lib/calc/redev-successor-phd-assist";
 import type { BlockProps } from "./CompanionAcqPurchaseBlock.types";
@@ -121,7 +122,7 @@ export function CompanionAcqAmountSection({
         required
         data-testid="fixed-acquisition-price"
         data-field="fixedAcquisitionPrice"
-        hint={
+        hint={[
           /**
            * B4-2 — 일부양도 안내. 실거래가 모드는 엔진이 면적·가액 안분을 하지 않으므로
            * **사용자가 양도분 대응 취득가액을 넣어야 정답**이 된다. 종전에는 라벨이
@@ -167,8 +168,11 @@ export function CompanionAcqAmountSection({
                   : isMixedUse
                     ? "공인감정기관의 감정가액(겸용 전체). 법 §100²에 따라 취득시 기준시가 비율로 주택분·상가분에 안분하며, §163⑥ 개산공제(취득시 기준시가 × 3%)가 자동 적용됩니다."
                     : "공인감정기관의 감정가액. 소득세법 시행령 §163⑥에 따라 필요경비 개산공제(취득시 기준시가 × 3%)가 자동 적용됩니다.")
-                : undefined
-        }
+                : undefined,
+          // 실거래가 — 취득 부대비용은 이 칸에 더한다(영 §163①1호 → §89①1호). 감정가액은 §163⑫ 가액 그대로라 붙이지 않고,
+          // 증축 일괄은 「토지·원건물 일괄 취득 시 필요경비」 칸이 따로 받으므로 붙이지 않는다(계획서 acq-price-incidental-cost-hint).
+          !props.isAppraisalAcquisition && !isBundledExtension ? ACQ_INCIDENTAL_COST_HINT : undefined,
+        ].filter(Boolean).join(" ") || undefined}
       />
       {/* B4-2b 일부양도 취득가액 안분 계산기 — 실거래가 모드 전용.
           환산 모드는 B4-1이 취득 기준시가 면적을 정정했으므로 이 축이 필요 없다.
