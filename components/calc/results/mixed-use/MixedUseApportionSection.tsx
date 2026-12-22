@@ -10,6 +10,7 @@
  */
 import type { MixedUseGainBreakdown } from "@/lib/tax-engine/types/transfer-mixed-use.types";
 import type { MixedDeemedUnclear } from "@/lib/tax-engine/types/transfer-mixed-use-sale-split.types";
+import type { PreHousingDisclosureResult } from "@/lib/tax-engine/types/transfer-phd.types";
 import { fmt, fmtPlain, fmtPct, ResultSection, Row, DivRow, Frac, FLine } from "./MixedUseResultCardParts";
 
 interface Props {
@@ -268,3 +269,41 @@ export function PerPartConversionFormula({
   );
 }
 
+
+/**
+ * 겸용 §164⑦ Case A 4부분 안분 — 주택 또는 상가의 토지·건물 부분별 환산(엔진 `fourPartApportionment` echo 그대로).
+ * 취득시 값은 역산 취득시 개별주택가격을 취득시 4부분 기준시가 비율로 나눈 몫이다(취득·최초공시 때 건물 전체가 주택).
+ */
+export function FourPartConversionFormula({
+  side,
+  fp,
+}: {
+  side: "housing" | "commercial";
+  fp: NonNullable<PreHousingDisclosureResult["fourPartApportionment"]>;
+}) {
+  const h = side === "housing";
+  const name = h ? "주택" : "상가";
+  const trnName = h ? "양도시 개별주택공시가격 " : "양도시 상가";
+  const row = (part: "토지" | "건물", transfer: number, acqStd: number, transferStd: number) => (
+    <>
+      {name}
+      {part} {fmtPlain(transfer)} ×{" "}
+      <Frac
+        top={`취득시 환산 개별주택가격 중 ${name}${part}분 ${fmtPlain(acqStd)}`}
+        bottom={`${trnName}${part}${h ? "분" : " 기준시가"} ${fmtPlain(transferStd)}`}
+      />
+    </>
+  );
+  return (
+    <FLine>
+      시행령 §164⑦ 4부분 안분 — 토지·건물 부분별 환산의 합:{" "}
+      {h
+        ? row("토지", fp.housingLandTransferPrice, fp.housingLandAcqShare, fp.housingLandStdShare)
+        : row("토지", fp.commercialLandTransferPrice, fp.commercialLandAcqShare, fp.commercialLandStdAtTransfer)}{" "}
+      +{" "}
+      {h
+        ? row("건물", fp.housingBuildingTransferPrice, fp.housingBuildingAcqShare, fp.housingBuildingStdShare)
+        : row("건물", fp.commercialBuildingTransferPrice, fp.commercialBuildingAcqShare, fp.commercialBuildingStdAtTransfer)}
+    </FLine>
+  );
+}

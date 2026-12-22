@@ -155,8 +155,9 @@ describe("겸용 PHD 4부분 안분 × 공유지분", () => {
     );
     // 🔑 4부분이 실제로 켜져야 이 파일의 나머지 단언이 의미를 갖는다.
     expect(r.json.data?.result?.housingPart?.phdResult?.fourPartApportionment).toBeDefined();
-    // 2026-12-22 4부분 양도가액 끝수 정정(주택·상가 양도가액을 먼저 정하고 토지·건물로 다시 나눔)으로 주택 건물분이 1원 늘어 978 → 979.
-    expect(r.json.data?.result?.housingPart?.transferGain).toBe(919_976_979);
+    // 2026-12-22 4부분 양도가액 끝수 정정(주택·상가 양도가액을 먼저 정하고 토지·건물로 다시 나눔)으로 주택 건물분이 1원 늘어 978 → 979,
+    // 같은 날 4부분 환산취득가액을 부분별 원 단위 환산으로 바꿔(소수 안분 → INT) 979 → 981.
+    expect(r.json.data?.result?.housingPart?.transferGain).toBe(919_976_981);
     const fp = r.json.data!.result!.housingPart!.phdResult!.fourPartApportionment!;
     expect(fp.housingLandTransferPrice + fp.housingBuildingTransferPrice).toBe(
       r.json.data?.result?.apportionment?.housingTransferPrice,
@@ -182,16 +183,17 @@ describe("겸용 PHD 4부분 안분 × 공유지분", () => {
     /**
      * 🔑 **차익이 지분율에 비례한다** — 스케일이 옳다는 직접 근거다.
      * ⚠️ 1원 허용: 4부분은 성분별로 floor하므로 `합(floor(성분×0.6))`이
-     *    `floor(합×0.6)`과 최대 몇 원 어긋난다(P4-3 주석 참조). 실측 551,986,187 vs 551,986,186.
+     *    `floor(합×0.6)`과 최대 몇 원 어긋난다(P4-3 주석 참조). 실측 551,986,189 vs 551,986,188(2026-12-22 4부분 원 단위 환산 후).
      */
     expect(Math.abs(shareGain - fullGain * 0.6)).toBeLessThanOrEqual(1);
-    expect(shareGain).toBe(551_986_187);
+    expect(shareGain).toBe(551_986_189);
 
     /**
      * 🔑 **구별력** — 분모를 스케일하지 않으면 60% 지분인데 **물건 전체 차익**이 나온다:
      *    차익 921,700,921 · 세액 326,162,218 (**145,766,874 과대**).
      */
-    expect(share.json.data?.result?.total?.transferTax).toBe(180_395_344);
+    // 2026-12-22 4부분 원 단위 환산(차익 +2원)으로 344 → 345.
+    expect(share.json.data?.result?.total?.transferTax).toBe(180_395_345);
   });
 
   it("P4-3 축 B 60/40 합계 ≈ 단건 100% (4부분 성분별 독립 floor만큼 차)", async () => {

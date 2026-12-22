@@ -285,11 +285,6 @@ export function calcPreHousingDisclosureGain(
       ? safeMultiplyThenDivide(commercialTransferTotal4, commercialLandStdAtTransfer, commercialStdAtTransfer4) : 0;
     const commercialBuildingTransferPrice = commercialTransferTotal4 - commercialLandTransferPrice;
 
-    // 환산취득가액 (C11) = INT(C10 × C35 / H34) — C35 = P_A_est, H34 = sumAtTransferShare
-    const totalEstAcq = sumAtTransferShare > 0
-      ? safeMultiplyThenDivide(totalTransfer4, P_A_est, sumAtTransferShare)
-      : 0;
-
     // 취득시 4부분 P_A_est 안분 (Row 35, D35~G35) — 개산공제 base
     const housingLandAcqShare = sumAtAcq4 > 0
       ? safeMultiplyThenDivide(P_A_est, housingLandStdAtAcq, sumAtAcq4) : 0;
@@ -299,11 +294,17 @@ export function calcPreHousingDisclosureGain(
       ? safeMultiplyThenDivide(P_A_est, commercialLandStdAtAcq, sumAtAcq4) : 0;
     const commercialBuildingAcqShare = P_A_est - housingLandAcqShare - housingBuildingAcqShare - commercialLandAcqShare;
 
-    // 환산취득가액 4부분 안분 (Row 11, D11~G11) — Excel: 소수 보존 후 마지막 G11에서 잔여 처리
-    const housingLandAcqPrice = P_A_est > 0 ? totalEstAcq * housingLandAcqShare / P_A_est : 0;
-    const housingBuildingAcqPrice = P_A_est > 0 ? totalEstAcq * housingBuildingAcqShare / P_A_est : 0;
-    const commercialLandAcqPrice = P_A_est > 0 ? totalEstAcq * commercialLandAcqShare / P_A_est : 0;
-    const commercialBuildingAcqPrice = totalEstAcq - housingLandAcqPrice - housingBuildingAcqPrice - commercialLandAcqPrice;
+    // 환산취득가액 4부분 (Row 11, D11~G11) — 부분마다 양도가액 × 취득시 기준시가(P_A 안분분) ÷ 양도시 기준시가를 원 단위로 절사하고
+    // 합계(C11)는 네 부분의 합이다. 종전엔 C11 = INT(C10 × C35 / H34)를 소수 그대로 나눠 부분값이 소수였고, 표(부분별 절사 합)·
+    // 상세명세서(주택·상가 합 절사)·산출근거(C11)가 1~3원씩 달랐다(교재 가평 A겸용주택 83,842,085 / 087 / 088).
+    // 교재(양도코리아) 신고서도 부분별 환산값의 합이다 — anchor `mixed-use-phd-fourpart-acq-integer`.
+    const convertPart = (transferPart: number, acqStd: number, transferStd: number) =>
+      transferStd > 0 ? safeMultiplyThenDivide(transferPart, acqStd, transferStd) : 0;
+    const housingLandAcqPrice = convertPart(housingLandTransferPrice, housingLandAcqShare, housingLandStdShare);
+    const housingBuildingAcqPrice = convertPart(housingBuildingTransferPrice, housingBuildingAcqShare, housingBuildingStdShare);
+    const commercialLandAcqPrice = convertPart(commercialLandTransferPrice, commercialLandAcqShare, commercialLandStdAtTransfer);
+    const commercialBuildingAcqPrice = convertPart(commercialBuildingTransferPrice, commercialBuildingAcqShare, commercialBuildingStdAtTransfer);
+    const totalEstAcq = housingLandAcqPrice + housingBuildingAcqPrice + commercialLandAcqPrice + commercialBuildingAcqPrice;
 
     // 개산공제 4부분 (Row 12) = INT(D35~G35 × 3%)
     // 성분별 독립 floor — Step 7과 같은 이유로 잔액 흡수하지 않는다.
@@ -312,19 +313,19 @@ export function calcPreHousingDisclosureGain(
     const commercialLandLumpDed = computeEstimatedDeduction(commercialLandAcqShare, dedRate, input.ownershipRatio);
     const commercialBuildingLumpDed = computeEstimatedDeduction(commercialBuildingAcqShare, dedRate, input.ownershipRatio);
 
-    // 양도차익 4부분 (Row 13) — 소수점 이하 절사 (사용자 요청)
-    const housingLandGain = Math.floor(housingLandTransferPrice - housingLandAcqPrice - housingLandLumpDed);
-    const housingBuildingGain = Math.floor(housingBuildingTransferPrice - housingBuildingAcqPrice - housingBuildingLumpDed);
-    const commercialLandGain = Math.floor(commercialLandTransferPrice - commercialLandAcqPrice - commercialLandLumpDed);
-    const commercialBuildingGain = Math.floor(commercialBuildingTransferPrice - commercialBuildingAcqPrice - commercialBuildingLumpDed);
+    // 양도차익 4부분 (Row 13) — 양도가액·환산취득가액·개산공제가 모두 원 단위라 차익도 정수다(표시 산식과 원 단위로 맞는다).
+    const housingLandGain = housingLandTransferPrice - housingLandAcqPrice - housingLandLumpDed;
+    const housingBuildingGain = housingBuildingTransferPrice - housingBuildingAcqPrice - housingBuildingLumpDed;
+    const commercialLandGain = commercialLandTransferPrice - commercialLandAcqPrice - commercialLandLumpDed;
+    const commercialBuildingGain = commercialBuildingTransferPrice - commercialBuildingAcqPrice - commercialBuildingLumpDed;
 
     // 주택/상가 합계
     const housingTransferPriceSum = housingLandTransferPrice + housingBuildingTransferPrice;
-    const housingAcqPriceSum = Math.floor(housingLandAcqPrice + housingBuildingAcqPrice);
+    const housingAcqPriceSum = housingLandAcqPrice + housingBuildingAcqPrice;
     const housingLumpDedSum = housingLandLumpDed + housingBuildingLumpDed;
     const housingGainSum = housingLandGain + housingBuildingGain;
     const commercialTransferPriceSum = commercialLandTransferPrice + commercialBuildingTransferPrice;
-    const commercialAcqPriceSum = Math.floor(commercialLandAcqPrice + commercialBuildingAcqPrice);
+    const commercialAcqPriceSum = commercialLandAcqPrice + commercialBuildingAcqPrice;
     const commercialLumpDedSum = commercialLandLumpDed + commercialBuildingLumpDed;
     const commercialGainSum = commercialLandGain + commercialBuildingGain;
 

@@ -80,9 +80,11 @@ describe("PHD 4부분 안분 — 엑셀 사례 재현", () => {
     expect(fp.commercialBuildingTransferPrice).toBe(11_654_201);
   });
 
-  it("환산취득가액 합계 C11 = 83,490,907", () => {
+  // 2026-12-22 — C11을 INT(C10×C35/H34)로 먼저 정하고 소수로 나누던 것을 부분별 INT 환산의 합으로 바꿨다(D11~G11이 원 단위).
+  // 엑셀 C11 83,490,907 → 부분 합 83,490,906. anchor `mixed-use-phd-fourpart-acq-integer`.
+  it("환산취득가액 합계 C11 = 83,490,906 (부분별 환산의 합)", () => {
     const fp = result.fourPartApportionment!;
-    expect(fp.totalEstAcq).toBe(83_490_907);
+    expect(fp.totalEstAcq).toBe(83_490_906);
   });
 
   it("취득시 P_A_est 4부분 (Row 35): D35=15,665,096 / E35=1,552,296 / F35=33,254,408 / G35=2,981,737", () => {

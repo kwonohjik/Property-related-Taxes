@@ -248,12 +248,12 @@ export interface PreHousingDisclosureResult {
     commercialLandTransferPrice: number;     // F10
     commercialBuildingTransferPrice: number; // G10
 
-    /** 환산취득가액 합계 (C11) + 4부분 (Row 11). 4부분은 INT 미적용 (Excel 원본 그대로 — 양도차익 계산에 소수 사용) */
-    totalEstAcq: number;                  // C11 = INT(C10 × C35 / H34)
-    housingLandAcqPrice: number;          // D11 (소수 포함)
-    housingBuildingAcqPrice: number;      // E11 (소수)
-    commercialLandAcqPrice: number;       // F11 (소수)
-    commercialBuildingAcqPrice: number;   // G11 (소수, C11-D11-E11-F11)
+    /** 환산취득가액 4부분 (Row 11) — 부분마다 INT(양도가액 × 취득시 안분분(Row 35) ÷ 양도시 기준시가) · 합계 C11 = D11+E11+F11+G11 (2026-12-22 — 종전 소수 안분) */
+    totalEstAcq: number;                  // C11 = D11 + E11 + F11 + G11
+    housingLandAcqPrice: number;          // D11 = INT(D10 × D35 / D34)
+    housingBuildingAcqPrice: number;      // E11 = INT(E10 × E35 / E34)
+    commercialLandAcqPrice: number;       // F11 = INT(F10 × F35 / F40)
+    commercialBuildingAcqPrice: number;   // G11 = INT(G10 × G35 / G40)
 
     /** 개산공제 4부분 (Row 12) — 취득시 안분 성분 × 3%, 각 INT */
     housingLandLumpDed: number;        // D12 = INT(D35 × 3%)

@@ -41,6 +41,7 @@ import {
   MixedUseApportionSection,
   MixedBuildingExtrasNote,
   PerPartConversionFormula,
+  FourPartConversionFormula,
 } from "@/components/calc/results/mixed-use/MixedUseApportionSection";
 import {
   SeparateAcqPartRows,
@@ -181,16 +182,10 @@ export function MixedUseCalculationSections({
               return (
                 <>
                   <FLine>
-                    4부분 안분 — 주택부분 = 주택토지분 {fmtPlain(Math.floor(fp.housingLandAcqPrice))} +
-                    주택건물분 {fmtPlain(Math.floor(fp.housingBuildingAcqPrice))}
+                    4부분 안분 — 주택부분 = 주택토지분 {fmtPlain(fp.housingLandAcqPrice)} + 주택건물분{" "}
+                    {fmtPlain(fp.housingBuildingAcqPrice)}
                   </FLine>
-                  <FLine>
-                    산출근거: 전체 환산취득가 {fmtPlain(fp.totalEstAcq)} ×{" "}
-                    <Frac
-                      top={`취득시 주택분 기준시가 ${fmtPlain(fp.housingLandAcqShare + fp.housingBuildingAcqShare)}`}
-                      bottom={`역산 취득시 개별주택가격 ${fmtPlain(h.phdEstimatedAcqHousingPrice)}`}
-                    />
-                  </FLine>
+                  <FourPartConversionFormula side="housing" fp={fp} />
                 </>
               );
             }
@@ -608,6 +603,9 @@ export function MixedUseCalculationSections({
                 return `${deemedAcqBase(c.inheritedAcquisitionDetail, false)} — 취득당시 실지거래가액으로 의제 (소령 §163⑨)`;
               }
               const apF = acqApportionFormula(breakdown, "commercial"); if (apF) return apF; // 총액 안분(§100②) — 환산 산식 줄로 떨어지지 않게
+              // §164⑦ Case A 4부분 — 상가 취득시 값은 역산 취득시 개별주택가격의 상가분 몫이다(위 「취득시 상가부분 기준시가 합계」는 안분 전 기준시가).
+              const cfp = h.phdResult?.fourPartApportionment;
+              if (cfp) return <FourPartConversionFormula side="commercial" fp={cfp} />;
               if (perPartConversion) {
                 return (
                   <PerPartConversionFormula
