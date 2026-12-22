@@ -348,11 +348,16 @@ export function applyRedevelopmentOverrides(
     if (isReceiveOnly) {
       expItem.formula = `필요경비 = 종전 부동산의 필요경비를 평가액 대비 청산금 수령액 비율로 안분 (${REDEVELOPMENT.REDEV_RECEIVE_ONLY_GAIN_GUIDELINE})`;
       expItem.legalBasis = redev.receiveOnlyProvisoComparison?.chosen === "direct" ? REDEVELOPMENT.REDEV_RECEIVE_ONLY_CONVERSION_PROVISO : "소득세법 §97 ①";
-    } else {
-      expItem.formula = isRightReceive
-        ? "분할별 필요경비 합 — 인가전 개산공제(§163⑥) 또는 필요경비(나목 비율 안분) + 인가후 필요경비"
-        : "분할별 필요경비 합 — 인가전 개산공제(§163⑥) + 인가후·청산금 분 필요경비";
+    } else if (isRightReceive) {
+      expItem.formula = "분할별 필요경비 합 — 인가전 개산공제(§163⑥) 또는 필요경비(나목 비율 안분) + 인가후 필요경비";
       expItem.legalBasis = "소득세법 시행령 §163⑥";
+    } else {
+      // 개산공제는 환산(또는 부담부증여 기준시가) 때만 — 분할 행(`buildRedevExpenseFormula`)과 같은 술어로 가른다.
+      const lumpApplied = (redev.estimatedLumpDeduction ?? 0) > 0;
+      expItem.formula = lumpApplied
+        ? "분할별 필요경비 합 — 인가전 개산공제(§163⑥) + 인가후·청산금 분 필요경비"
+        : "분할별 필요경비 합 — 인가전 필요경비(실지거래가액 — 개산공제 미적용) + 인가후·청산금 분 필요경비";
+      expItem.legalBasis = lumpApplied ? "소득세법 시행령 §163⑥" : "소득세법 §97 ①";
     }
     expItem.perAsset = buildRedevPerAssetForExpense(redev, subject, settlementDirection);
   }
