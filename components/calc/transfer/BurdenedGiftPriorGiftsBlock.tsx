@@ -17,6 +17,8 @@ import { DateInput } from "@/components/ui/date-input";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { bgRoundMarriageBirthRequired } from "@/lib/calc/transfer-bg-round-marriage-birth";
 import { parseAmount } from "@/lib/calc/number-parse";
+import { bgR6PriorInputDates } from "@/lib/calc/transfer-bg-r6-gate";
+import { bgR6InfoFromAsset } from "@/lib/calc/transfer-bg-prior-gifts";
 
 interface Props {
   asset: AssetForm;
@@ -27,6 +29,8 @@ interface Props {
 
 export function BurdenedGiftPriorGiftsBlock({ asset, onChange, transferDate }: Props) {
   const rows = asset.bgPriorGifts ?? [];
+  // §58 R-6 — 「그 회차 납부세액공제」·「그 회차 증여세 과세가액」 칸을 여는 증여일(⑧·⑫와 같은 판정 — 증여세 마법사와 같다)
+  const r6Dates = bgR6PriorInputDates(transferDate, bgR6InfoFromAsset(asset));
 
   function addRow() {
     onChange({
@@ -57,7 +61,7 @@ export function BurdenedGiftPriorGiftsBlock({ asset, onChange, transferDate }: P
             §47
           </span>
           <p className="text-xs font-semibold text-violet-800 dark:text-violet-200">
-            10년 이내 사전증여 (상증법 §47② 합산·§58 기납부세액공제)
+            사전증여 (상증법 §47② 합산·§58 기납부세액공제)
           </p>
           <div className="flex flex-wrap items-center gap-1.5">
             <LawArticleModal legalBasis="상속세및증여세법 §47 ②" label="상증법 §47②" />
@@ -80,6 +84,7 @@ export function BurdenedGiftPriorGiftsBlock({ asset, onChange, transferDate }: P
               요구하며 **계산을 차단**한다. 안내가 「진행은 된다」고 말하면 사용자는 차단 사유를
               엉뚱한 곳에서 찾는다(`feedback_blocked_message_is_not_missing_input_path`). */}
         미입력 시 <strong>계산이 차단됩니다</strong>. 행이 필요 없으면 삭제하세요.
+        10년이 지났어도 그 뒤 회차가 합산한 증여(그 회차 과세표준에 들어 있는 증여)는 지우지 마세요 — 납부세액공제 계산에 씁니다.
       </p>
 
       {rows.length === 0 ? (
@@ -161,6 +166,39 @@ export function BurdenedGiftPriorGiftsBlock({ asset, onChange, transferDate }: P
                   />
                 </div>
               </div>
+              {/* §58 R-6 — 겹쳐 쌓이지 않는 합산의 합산 회차(재산세과-602)·역산 공제가 한도보다 작은 탈락 회차에서만 연다 */}
+              {r6Dates.roundCreditDates.includes(row.giftDate) && (
+                <div className="rounded-md border border-violet-200 bg-violet-50/60 p-1.5 dark:bg-violet-950/40">
+                  <p className="text-micro text-violet-700 mb-0.5 dark:text-violet-300">그 회차 납부세액공제 (§58) *</p>
+                  <CurrencyInput
+                    label=""
+                    hideUnit
+                    value={row.roundPriorTaxCredit ?? ""}
+                    data-field={`bgPriorGifts.${idx}.roundPriorTaxCredit`}
+                    data-testid={`bg-prior-round-tax-credit-${idx}`}
+                    onChange={(v) => updateRow(idx, { roundPriorTaxCredit: v })}
+                  />
+                  <p className="mt-0.5 text-caption text-violet-700 dark:text-violet-300">
+                    그 회차 신고서·결정 내역에서 앞 회차 증여세로 공제받은 금액입니다. 앞 회차를 합산하지 않았으면 0을 입력하세요.
+                  </p>
+                </div>
+              )}
+              {r6Dates.taxableValueDate === row.giftDate && (
+                <div className="rounded-md border border-violet-200 bg-violet-50/60 p-1.5 dark:bg-violet-950/40">
+                  <p className="text-micro text-violet-700 mb-0.5 dark:text-violet-300">그 회차 증여세 과세가액 *</p>
+                  <CurrencyInput
+                    label=""
+                    hideUnit
+                    value={row.roundGiftTaxableValue ?? ""}
+                    data-field={`bgPriorGifts.${idx}.roundGiftTaxableValue`}
+                    data-testid={`bg-prior-round-taxable-value-${idx}`}
+                    onChange={(v) => updateRow(idx, { roundGiftTaxableValue: v })}
+                  />
+                  <p className="mt-0.5 text-caption text-violet-700 dark:text-violet-300">
+                    그 회차 신고서·결정 내역의 증여세 과세가액(앞 회차 가산액 포함)입니다. 증여자가 대납한 증여세를 더했다면 그 금액은 빼고 입력하세요.
+                  </p>
+                </div>
+              )}
               {/* 부표 3 ⑨ — 그 회차 혼인·출산 공제액(§53의2). 이번 증여에 합산되는 2024.1.1. 이후 회차에서만 필수, 값이 남은 행은 지울 수 있게 보인다 */}
               {(() => {
                 const required = bgRoundMarriageBirthRequired(row, transferDate, asset.bgDonorRelation);

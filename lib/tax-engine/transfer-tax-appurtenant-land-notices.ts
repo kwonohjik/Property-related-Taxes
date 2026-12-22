@@ -129,6 +129,13 @@ export function highValueExcessRulingNoticeText(transferDate: Date, laterLandExc
   );
 }
 
+/** 단기세율 보유 구간 — 0: 1년 미만 / 1: 1년 이상 2년 미만 / 2: 2년 이상 (「소득세법」 §104①2·3호). */
+export function shortTermRateBand(basisDate: Date, transferDate: Date): 0 | 1 | 2 {
+  const h = calculateHoldingPeriod(basisDate, transferDate);
+  const months = h.years * 12 + h.months;
+  return months < 12 ? 0 : months < 24 ? 1 : 2;
+}
+
 /**
  * 고지(D2, 세액 불변) — 건물을 상속·증여받기 **전에** 토지를 매수했고, 토지 적용 기산을 **건물 취득일(상속개시일·증여일)**로 잡은 결과
  * 세율 보유 구간(1년 미만 / 1~2년 / 2년 이상)이 토지 자기 취득일 기산과 달라질 때.
@@ -149,11 +156,7 @@ export function landBeforeBuildingAcquisitionRateNotice(
   const own = splitDetail.land.rateBasisAcquisitionDate;
   const applied = splitDetail.land.appliedRateBasisDate;
   if (!own || !applied || own >= applied) return null;
-  const band = (iso: string): number => {
-    const h = calculateHoldingPeriod(new Date(`${iso}T00:00:00.000Z`), input.transferDate);
-    const months = h.years * 12 + h.months;
-    return months < 12 ? 0 : months < 24 ? 1 : 2;
-  };
+  const band = (iso: string) => shortTermRateBand(new Date(`${iso}T00:00:00.000Z`), input.transferDate);
   if (band(own) === band(applied)) return null;
   const [verb, day] = input.acquisitionCause === "gift" ? ["증여받기", "증여일"] : ["상속받기", "상속개시일"];
   return (

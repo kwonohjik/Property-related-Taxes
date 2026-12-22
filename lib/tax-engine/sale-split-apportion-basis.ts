@@ -68,6 +68,8 @@ export interface SaleApportionBasisResult {
   kind: ApportionBasisKind | null;
   /** 안분값. 산출 불가면 `null` — **0으로 메우지 않는다**. */
   apportioned: SaleSplitPair | null;
+  /** 비율로 **실제 쓴** 토지·건물 가액(표시 전용). 산출 불가면 없다. */
+  basis?: SaleSplitPair;
   /** 감정을 배제한 이유 (배제한 경우만). */
   appraisalRejected?: AppraisalRejectReason;
 }
@@ -127,6 +129,7 @@ export function resolveSaleApportionBasis(
       return {
         kind: "appraisal",
         apportioned: apportion(totalTransferPrice, appraisal.value),
+        basis: { land: appraisal.value.land, building: appraisal.value.building },
       };
     }
     appraisalRejected = "incomplete";
@@ -136,6 +139,7 @@ export function resolveSaleApportionBasis(
     return {
       kind: "std_price",
       apportioned: apportion(totalTransferPrice, stdPrice!),
+      basis: { land: stdPrice!.land, building: stdPrice!.building },
       ...(appraisalRejected ? { appraisalRejected } : {}),
     };
   }

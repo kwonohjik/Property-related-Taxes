@@ -250,6 +250,7 @@ export function makeDefaultAsset(index: number = 1): AssetForm {
     landSalesCaseValue: "",
     buildingSalesCaseValue: "",
     usePreHousingDisclosure: false,
+    phdAutoOnApplied: false,
     phdHousingType: "individual",
     phdFirstDisclosureDate: "",
     phdFirstDisclosureHousingPrice: "",

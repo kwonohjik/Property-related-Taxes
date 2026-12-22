@@ -20,6 +20,7 @@ import { computeSangjeungbeopValuation } from "@/lib/tax-engine/burdened-gift-va
 import { burdenedGiftPreDeemedBasis } from "@/lib/tax-engine/burdened-gift-valuation";
 import type { BurdenedGiftInfo } from "@/lib/tax-engine/types/transfer-burdened-gift.types";
 import { parseAmount } from "@/lib/calc/number-parse";
+import { toBgPriorGiftsInput } from "./transfer-bg-prior-gifts";
 import {
   deriveMemberRightsValue,
   deriveRightValuationTotal,
@@ -102,13 +103,7 @@ export interface BurdenedGiftInfoPayload {
   isFiledOnTime?: boolean;
   /** §53 후단 10년 내 기사용 증여재산공제 — 이 건에 합산되지 않는 증여에서 받은 공제 */
   priorUsedDeduction?: number;
-  priorGiftsWithin10Years?: Array<{
-    giftDate: string;
-    giftAmount: number;
-    giftTaxPaid: number;
-    computedTax?: number;
-    giftTaxBase?: number;
-  }>;
+  priorGiftsWithin10Years?: BurdenedGiftInfo["priorGiftsWithin10Years"];
   /** 양도시 토지 기준시가 (housing·building 시 0, 합산은 land+building) */
   landStdPriceAtTransfer: number;
   /** 양도시 건물 기준시가. housing 시 주택 단일 공시가격 통째로. land 시 0. */
@@ -340,25 +335,8 @@ export function buildBurdenedGiftInfo(
     isFiledOnTime: primary.bgIsFiledOnTime === false ? false : undefined,
     // §53 후단 기사용 공제 — 공란·0은 보내지 않는다(엔진 미입력 = 0과 같다)
     priorUsedDeduction: parseAmount(primary.bgPriorUsedDeduction ?? "") || undefined,
-    // Phase 3 후속: 10년 이내 사전증여 (giftDate·giftAmount 필수, giftTaxPaid 0 허용)
-    priorGiftsWithin10Years:
-      primary.bgPriorGifts && primary.bgPriorGifts.length > 0
-        ? primary.bgPriorGifts
-            .filter((p) => p.giftDate && parseAmount(p.giftAmount) > 0)
-            .map((p) => ({
-              giftDate: p.giftDate,
-              giftAmount: parseAmount(p.giftAmount) || 0,
-              giftTaxPaid: parseAmount(p.giftTaxPaid) || 0,
-              // §58 Phase A — 당시 산출세액·과세표준 (미입력 시 undefined → §58 미적용, validate에서 강제)
-              computedTax: parseAmount(p.computedTax) || undefined,
-              giftTaxBase: parseAmount(p.giftTaxBase) || undefined,
-              // 부표 3 ⑨ — 그 회차 혼인·출산 공제액. 3-state: 공란 → undefined(미입력), "0" → 0(공제 없음 — 보존), 양수 → 값.
-              // `|| undefined`로 쓰면 입력한 0이 미입력으로 둔갑한다. 필수 판정은 ⑧(`bgRoundMarriageBirthIssue`)이 한다.
-              ...((p.roundMarriageBirthDeduction ?? "").trim() !== ""
-                ? { roundMarriageBirthDeduction: parseAmount(p.roundMarriageBirthDeduction) }
-                : {}),
-            }))
-        : undefined,
+    // Phase 3 후속: 10년 이내 사전증여 (giftDate·giftAmount 필수, giftTaxPaid 0 허용) — ⑧·⑤와 같은 변환(`transfer-bg-prior-gifts.ts`)
+    priorGiftsWithin10Years: toBgPriorGiftsInput(primary.bgPriorGifts),
   };
 
   /**

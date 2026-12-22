@@ -5,6 +5,7 @@
  * 일몰은 취득일이 아니라 **창업일**(2026.12.31.)에 걸린다 — 창업일 2021.1.1.~2026.12.31.만 판정(Q-3 · 그 전은 부칙 제17771호 제9조 종전 규정).
  * 취득은 창업일(벤처는 확인일)부터 4년(청년 5년) 이내(`startupPeriodEnd` · 민법 §157·§160). 엔진이 확인할 수 없는 요건
  * (과밀억제권역 외 창업·업종·중소기업·창업 제외 사유 등)은 사용자 확인 칸으로 받고 미선택이면 불성립 + 입력 필요(D-8).
+ * 「과밀억제권역 외의 지역에서 창업」은 ① 창업중소기업만의 요건이다 — ② 창업벤처중소기업 문언(현행·2021.1.1. 시행본·종전 ①2호)에는 지역 요건이 없다.
  * 경감(75%)이라 §177의2 최소납부는 해당 없다.
  */
 import { ACQUISITION_BUSINESS as L, ACQUISITION_BUSINESS_CONST as C } from "./legal-codes";
@@ -52,9 +53,9 @@ export function assessStartupReduction(args: BusinessAssessArgs): BusinessReduct
 
   const founded = resolveStartupFounded(startup!);
   if (founded === "before_start") {
-    reasons.push(`창업일(${startup})이 2021.1.1. 전입니다 — 그 전에 창업한 기업은 법률 제17771호 부칙 제9조에 따라 종전 규정(수도권과밀억제권역·24개 업종)을 따르므로 이 계산기 범위 밖입니다(확인 필요).`);
+    reasons.push(`창업일(${startup})이 2021.1.1. 전입니다 — 그 전에 창업한 기업은 법률 제17771호 부칙 제9조에 따라 종전 규정(${isVenture ? "" : "수도권과밀억제권역·"}24개 업종)을 따르므로 이 계산기 범위 밖입니다(확인 필요).`);
   } else if (founded === "sunset") {
-    reasons.push(`창업일(${startup})이 2026.12.31.을 넘었습니다 — ${L.SECTION_58_3_1}는 2026년 12월 31일까지 창업하는 기업이 대상입니다.`);
+    reasons.push(`창업일(${startup})이 2026.12.31.을 넘었습니다 — ${isVenture ? L.SECTION_58_3_2 : L.SECTION_58_3_1}는 2026년 12월 31일까지 창업하는 기업이 대상입니다.`);
   }
   if (reasons.length > 0) return fail();
 
@@ -63,9 +64,10 @@ export function assessStartupReduction(args: BusinessAssessArgs): BusinessReduct
     if (v === undefined) reasons.push(`(입력 필요) ${label} 여부가 입력되지 않았습니다.`);
     else if (!v) reasons.push(failText);
   };
-  if (input.startupOutsideCongestion !== "yes" && input.startupOutsideCongestion !== "no") {
+  // 지역 요건은 ① 창업중소기업만 — ② 창업벤처중소기업은 묻지 않는다(남은 값도 읽지 않는다)
+  if (!isVenture && input.startupOutsideCongestion !== "yes" && input.startupOutsideCongestion !== "no") {
     reasons.push("(입력 필요) 창업 장소가 과밀억제권역 밖인지 선택해야 합니다.");
-  } else if (input.startupOutsideCongestion === "no") {
+  } else if (!isVenture && input.startupOutsideCongestion === "no") {
     reasons.push("과밀억제권역에서 창업한 기업은 대상이 아닙니다(§58의3① 「과밀억제권역 외의 지역에서 창업」).");
   }
   need(input.startupSme, "「중소기업기본법」 §2 중소기업", "중소기업이 아니면 대상이 아닙니다.");

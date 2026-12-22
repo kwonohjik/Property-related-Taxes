@@ -8,6 +8,15 @@ export interface AcqPriceConversionFormSlice {
   /** true 시 3-시점 미공시 취득 환산 모드 활성화 */
   usePreHousingDisclosure: boolean;
   /**
+   * 「2005.4.29. 전 취득 → 3-시점 토글 자동 켜짐」을 **이미 한 번 했다**는 1회 래치 — 폼 전용(④⑧⑫ 미사용, API에 싣지 않는다).
+   *
+   * 자동 켜짐 effect(`CompanionAcqPurchaseBlock`)는 마운트마다 돈다. `usePreHousingDisclosure`의 `false`만으로는
+   * 「아직 안 켬」과 「사용자가 끔」을 구분할 수 없어, 끈 토글이 단계 이동·새로고침 뒤 되살아났다(2026-12-22 실측).
+   * 이 값이 true면 effect는 다시 켜지 않는다. 자산 종류를 바꿔 토글이 사라질 때(`housing-flag-reset.ts`)만 함께 false로 돌린다.
+   * 옛 세션·이력(키 없음)은 falsy — 한 번은 종전처럼 켜진다. 계획서: docs/00-pm/phd-auto-on-user-off.plan.md (Q-1 a)
+   */
+  phdAutoOnApplied?: boolean;
+  /**
    * 주택유형 — 「개별주택가격(단독·다가구)」 / 「공동주택가격(아파트)」 라벨 축.
    *
    * 🔴 종전에는 `PreHousingDisclosureSection`의 `useState` 로컬이었다(R12). 단계를 옮기거나

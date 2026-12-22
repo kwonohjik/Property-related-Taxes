@@ -14,6 +14,7 @@ import {
   BUILDING_KIND_LABEL,
   FLOOR_CLASS_LABEL,
   stdPriceUnitKey,
+  stripHoSuffix,
   type StdPriceUnit,
 } from "@/lib/stdprice/types";
 
@@ -32,7 +33,10 @@ export interface CommercialStdPriceUnitEntry {
   dong: string;
   floorClass: "지하" | "지상" | "옥탑";
   floor: string;
+  /** 호수 — 끝의 「호」를 뗀 값. 한 고시분에 「12」·「12호」가 함께 있는 위치만 원문 그대로다 */
   ho: string;
+  /** 원문이 「12호」여서 「호」를 뗀 시점이 있다 — `findUnitFirstNotice`가 두 표기가 함께 있는 고시분에서 쓴다 */
+  hoSuffixRemoved?: boolean;
   kind: "상가" | "오피스텔" | "복합건물";
   /** 고시일자별 가격·면적. `null` = 그 시점에 이 물건이 없음 */
   prices: Record<string, { price: number; ea: number; sa: number } | null>;
@@ -185,7 +189,7 @@ export async function GET(
   return NextResponse.json({
     success: true,
     dateStatus,
-    units: mergeUnitsAcrossDates(dates, matchedByDate),
+    units: mergeUnitsAcrossDates(dates, unifyHoNotation(matchedByDate)),
     availableDates,
   });
 }
@@ -193,6 +197,36 @@ export async function GET(
 /** 위치 키 — 물건 키에서 **건물명만** 뺀 것. 같은 필지 안의 동·층구분·층·호. */
 function positionKey(u: StdPriceUnit): string {
   return `${u.dg}|${u.fc}|${u.fl}|${u.ho}`;
+}
+
+type HoUnifiedUnit = StdPriceUnit & { hoSuffixRemoved?: true };
+
+/**
+ * 호 표기 통일 — 끝의 「호」를 떼어 「12호」(2005)와 「12」(2006)를 같은 호로 잇는다.
+ *
+ * 한 고시분의 같은 위치에 「12」와 「12호」가 **함께** 있으면 다른 물건일 수 있으므로 그 위치는 모든 시점에서 원문 그대로 둔다.
+ * 전국 실측(2005→2006 · 2005→2022 · 2006→2007 · 2022→2023): 이 예외가 없으면 기존 연결이 최대 12건 끊기고, 두면 0건이다.
+ * 근거: docs/00-pm/commercial-yongdu-findings-fix.plan.md §2.2
+ */
+function unifyHoNotation(
+  matchedByDate: ReadonlyMap<string, StdPriceUnit[]>,
+): Map<string, HoUnifiedUnit[]> {
+  const strippedPositionKey = (u: StdPriceUnit) => positionKey({ ...u, ho: stripHoSuffix(u.ho) });
+  const bothNotations = new Set<string>();
+  for (const units of matchedByDate.values()) {
+    const rawHoByPosition = new Map<string, string>();
+    for (const u of units) {
+      const pk = strippedPositionKey(u);
+      const seen = rawHoByPosition.get(pk);
+      if (seen === undefined) rawHoByPosition.set(pk, u.ho);
+      else if (seen !== u.ho) bothNotations.add(pk);
+    }
+  }
+  const unify = (u: StdPriceUnit): HoUnifiedUnit => {
+    const ho = stripHoSuffix(u.ho);
+    return ho === u.ho || bothNotations.has(strippedPositionKey(u)) ? u : { ...u, ho, hoSuffixRemoved: true };
+  };
+  return new Map([...matchedByDate].map(([date, units]) => [date, units.map(unify)]));
 }
 
 /**
@@ -214,7 +248,7 @@ function positionKey(u: StdPriceUnit): string {
  */
 function mergeUnitsAcrossDates(
   dates: readonly string[],
-  matchedByDate: ReadonlyMap<string, StdPriceUnit[]>,
+  matchedByDate: ReadonlyMap<string, HoUnifiedUnit[]>,
 ): CommercialStdPriceUnitEntry[] {
   const ambiguousFullKeys = new Set<string>();
   const positionCollides = new Set<string>();
@@ -257,6 +291,7 @@ function mergeUnitsAcrossDates(
       const existing = merged.get(groupKey);
       if (existing) {
         existing.prices[date] = price;
+        if (u.hoSuffixRemoved) existing.hoSuffixRemoved = true;
       } else {
         merged.set(groupKey, {
           ...describe(u, groupKey),
@@ -285,7 +320,7 @@ function mergeUnitsAcrossDates(
   return [...merged.values(), ...ambiguous].sort(compareUnits);
 }
 
-function describe(u: StdPriceUnit, key: string): Omit<CommercialStdPriceUnitEntry, "prices"> {
+function describe(u: HoUnifiedUnit, key: string): Omit<CommercialStdPriceUnitEntry, "prices"> {
   return {
     key,
     buildingName: u.nm,
@@ -293,6 +328,7 @@ function describe(u: StdPriceUnit, key: string): Omit<CommercialStdPriceUnitEntr
     floorClass: FLOOR_CLASS_LABEL[u.fc],
     floor: u.fl,
     ho: u.ho,
+    ...(u.hoSuffixRemoved ? { hoSuffixRemoved: true } : {}),
     kind: BUILDING_KIND_LABEL[u.k],
   };
 }

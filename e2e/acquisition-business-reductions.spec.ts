@@ -173,6 +173,7 @@ test("[KC-1] 설립자 · 법인 건물 신축 10억 · 강릉(수도권 밖) 35
   await toStep5(page, { by: "법인", property: "building", cause: "new_construction", amount: "1000000000", date: ["2026", "12", "15"] });
   await fillKcFounder(page);
   await expect(page.getByTestId("knowledge-center-path")).toContainText("설립자 경로");
+  await expect(page.getByTestId("knowledge-center-path")).toContainText("§28의2에 따라 지식산업센터를 설립하는 자");
   // 소재지 미선택은 ⑧이 막는다
   await page.getByRole("button", { name: /취득세 계산/ }).click();
   await expect(page.getByText(/지식산업센터 소재지 시·군·구를 고르세요/).first()).toBeVisible();
@@ -189,6 +190,7 @@ test("[KC-1] 설립자 · 법인 건물 신축 10억 · 강릉(수도권 밖) 35
   expect(data.totalTaxAfterReduction).toBe(20_540_000);
   await expect(page.getByTestId("knowledge-center-detail")).toContainText("9,800,000원");
   await expect(page.getByTestId("knowledge-center-detail")).toContainText("근거: 지방세특례제한법 §58의2①");
+  await expect(page.getByTestId("knowledge-center-detail")).toContainText("설립자(§58의2①) — 신축·증축 또는 건축할 토지 매매");
 });
 
 test("[KC-2] 수도권(수원시 장안구) 15% — 설립승인일 2026-03-01 · 4,200,000 · 합계 26,860,000 · 「취득 정보」 주소(강릉)는 읽지 않는다", async ({ page }) => {
@@ -269,6 +271,32 @@ test("[SU-2] 청년 아님 — 창업일 2022-03-01부터 4년(2026-03-01) 지�
   expect(data.reductionAmount).toBe(0);
   await expect(page.getByTestId("startup-detail")).toContainText("2026-03-01");
   await expect(page.getByTestId("startup-detail")).toContainText("넘었습니다");
+});
+
+test("[SU-3] 창업벤처중소기업은 창업 장소(과밀억제권역) 질문이 없다 — 확인일 2023-06-01 · 75% 21,000,000 · 합계 7,900,000 · body에 창업 장소 키 없음 (AF-01)", async ({ page }) => {
+  await toStep5(page, { by: "법인", property: "building", cause: "new_construction", amount: "1000000000", date: ["2026", "12", "15"] });
+  await turnOn(page, SU);
+  await page.getByTestId("startup-kind-sme").check();
+  await page.getByTestId("startup-outside-congestion-no").check();
+  await page.getByTestId("startup-kind-venture").check();
+  await expect(page.getByTestId("startup-outside-congestion")).toHaveCount(0);
+  await fillCardDate(page, "startup-date", ["2022", "03", "01"]);
+  await fillCardDate(page, "startup-venture-confirm-date", ["2023", "06", "01"]);
+  await page.getByTestId("startup-youth-no").check();
+  await page.getByTestId("startup-industry-manufacturing").check();
+  await page.getByTestId("startup-industry-excluded-no").check();
+  await turnOn(page, "창업으로 보지 않는 경우(§58의3⑥)가 아님");
+  await turnOn(page, "창업일 당시 업종의 사업을 계속 영위하기 위한 취득");
+  await turnOn(page, "중소기업");
+  await turnOn(page, "창업벤처 대상 기업(시행령 §29의2④)");
+  await turnOn(page, "취득 부동산 전부를 직접 사용");
+
+  const { data, body } = await calcWithBody(page);
+  expect(body).toMatchObject({ startupKind: "startup_venture", ventureConfirmDate: "2023-06-01", startupVentureQualified: true });
+  expect(body).not.toHaveProperty("startupOutsideCongestion");
+  expect(data.reductionType).toBe("startup");
+  expect(data.reductionAmount).toBe(21_000_000);
+  expect(data.totalTaxAfterReduction).toBe(7_900_000);
 });
 
 test("[FR-1] 공장 지방 이전 · 법인 토지 매매 12억 · 초과액 없음 — 85% 40,800,000 · 합계 8,280,000 · 초과액 네 칸은 body에 없다", async ({ page }) => {

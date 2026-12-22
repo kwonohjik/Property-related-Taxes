@@ -3,7 +3,7 @@
  *
  * 단건 buildRows(`FilingFormTableHelpers.ts`)의 32행 rowOrder와 동일 구조를 유지하면서
  * 합계 열 + 자산별 열로 enumerate. 자산별 산정이 어려운 합산-only 행
- * (과세표준·기본공제·지방세 등)은 합계만 채우고 자산 셀은 null.
+ * (지방세 등)은 합계만 채우고 자산 셀은 null. 기본공제·과세표준은 엔진의 자산별 배정값을 싣는다.
  */
 
 import { receiveOnlyTransferDateOf } from "./receive-only-display";
@@ -327,9 +327,11 @@ export function buildAggregateRows(
     sumLossExpired += expiredCell ?? 0;
     setNum("priorIncomeAmount", col, null); // 신고서 단위 개념 — 자산별 "-" (합계만 산정)
 
-    // 합산-only 행 — 자산 셀 null
-    setNum("basicDeduction", col, null);
-    setNum("taxBase", col, null);
+    // 기본공제·과세표준 — 엔진이 자산마다 배정한 값(`allocatedBasicDeduction`·`taxBaseShare` = 감면후 소득금액 − 배정 기본공제).
+    //   종전에는 합산-only로 비워 기본공제 250만원이 어느 자산에서 빠졌는지 보이지 않았다(2026-12-22 사용자 지적 — 지분 60%·40% 사례).
+    //   GB 파트 열은 한 자산의 계산 파트라 산출세액 행과 같은 규칙으로 비운다. 값이 없는 옛 저장 결과도 비운다.
+    setNum("basicDeduction", col, isGbPartColumn ? null : p.allocatedBasicDeduction ?? null);
+    setNum("taxBase", col, isGbPartColumn ? null : p.taxBaseShare ?? null);
 
     /**
      * 자산별 세액 (참고) — **일반건물이 엔진 내부에서 쪼갠 파트 열에는 싣지 않는다**

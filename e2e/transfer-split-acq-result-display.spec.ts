@@ -243,7 +243,7 @@ test.describe("컴패니언 · 다건 — 분리 자산의 취득가액·필요�
     expect(await stmtValue(page, "필요경비")).toBe(1_500_000);
     const acqText = await stmtText(page, "취득가액");
     expect(acqText).toContain("산정방식: 실거래가·환산취득가");
-    expect(acqText).not.toContain("자산별 실제 거래가액 합계");
+    expect(acqText).not.toContain("자산별 실지거래가액 합계");
     expect(acqText).toContain("토지(실거래가) 200,000,000 + 건물(환산취득가) 120,000,000"); // 자산별 행(펼침 전 DOM)
     await expect(stmtRow(page, "필요경비")).toContainText("건물 개산공제 1,500,000");
     await expect(card(page, "split-card-acq-mode-building")).toHaveText("환산취득가");
@@ -318,7 +318,7 @@ test.describe("컴패니언 · 다건 — 분리 자산의 취득가액·필요�
     const acqText = await stmtText(page, "취득가액");
     // 건1(실가·환산) + 건2(환산) → 환산이 섞인 집계 — 종전은 「자산별 실제 거래가액 합계」
     expect(acqText).toContain("산정방식: 실거래가·환산취득가");
-    expect(acqText).not.toContain("자산별 실제 거래가액 합계");
+    expect(acqText).not.toContain("자산별 실지거래가액 합계");
   });
 
 });
@@ -371,7 +371,7 @@ test.describe("다건 — 평범한 자산만으로도 집계 소제목이 거�
 
     const acqText = await stmtText(page, "취득가액");
     expect(acqText).toContain("산정방식: 실거래가·환산취득가");
-    expect(acqText).not.toContain("자산별 실제 거래가액 합계");
+    expect(acqText).not.toContain("자산별 실지거래가액 합계");
     expect(await stmtText(page, "필요경비")).toContain("환산취득가·감정가액·매매사례가액 파트는 개산공제");
   });
 });
@@ -412,14 +412,14 @@ test.describe("일반건물 — 실가 파트 거짓 등식 제거 · 일괄 실
     await calculate(page);
     const acqText = await stmtText(page, "취득가액");
     expect(acqText).toContain("산정방식: 실거래가·환산취득가");
-    expect(acqText).not.toContain("자산별 실제 거래가액 합계");
+    expect(acqText).not.toContain("자산별 실지거래가액 합계");
     expect(acqText).toContain("자산별 취득가액 = 300,000,000 (실거래가 — 소득세법 §97①1호 가목)");
     // 종전 거짓 등식 「양도가액 × 취득시 기준시가 ÷ 양도시 기준시가 = 300,000,000」(좌변 505,748,404)
     expect(acqText).not.toContain("1,956,162,578 × 238,000,000");
     // 필요경비 소제목 — 「양도비 합계」가 아니라 파트별(개산공제 포함)
     const expText = await stmtText(page, "필요경비");
     expect(expText).toContain("개산공제");
-    expect(expText).not.toContain("자산별 양도비 합계 (중개수수료");
+    expect(expText).not.toContain("자산별 자본적지출·양도비 합계");
   });
 
   test("G2: 같은 취득일 일괄 실가 700,000,000 — 안분 산식 분모가 취득시 기준시가(값 691,818,892을 산식이 만든다)", async ({ page }) => {

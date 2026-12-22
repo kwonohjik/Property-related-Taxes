@@ -90,3 +90,52 @@ describe("§58의2 소재지·입력 (D-6 · Q-2)", () => {
     expect(r.knowledgeCenterDetail?.warnings.join(" ")).toContain("신축 예정 부속토지");
   });
 });
+
+describe("AF-11 설립승인일 — 신축·증축 사용승인일 뒤 · 일몰(2028.12.31.) 뒤 승인일은 확인 필요 고지 (율은 부칙 제21309호 제10조② 그대로)", () => {
+  const cap = (approval: string, x: object = {}) => kc({ knowledgeCenterRegionCode: SGG.capital, knowledgeCenterApprovalDate: approval, ...x });
+  it("신축 사용승인 2026-12-15 · 승인 2026-12-20(뒤) → 15% 유지 + 확인 필요 고지 · 같은 날·앞이면 고지 없음", () => {
+    const after = built(1_000_000_000, cap("2026-12-20")).knowledgeCenterDetail;
+    expect(after?.isEligible).toBe(true);
+    expect(after?.reductionRate).toBe(0.15);
+    expect(after?.warnings.join(" ")).toMatch(/설립승인일\(2026-12-20\)이 사용승인일\(취득일 2026-12-15\) 뒤입니다.*확인 필요/);
+    for (const d of ["2026-12-15", "2026-03-01"]) {
+      expect(built(1_000_000_000, cap(d)).knowledgeCenterDetail?.warnings.join(" "), d).not.toContain("설립승인일(");
+    }
+    // 증축도 같은 경로
+    expect(built(1_000_000_000, { ...cap("2026-12-20"), acquisitionCause: "extension" }).knowledgeCenterDetail?.warnings.join(" ")).toContain("사용승인일(취득일 2026-12-15) 뒤입니다");
+  });
+  it("토지 매입 설립자 · 승인 2027-03-01(매입 뒤) → 고지 없음(매입 뒤 승인 가능) · 승인 2030-01-01(일몰 뒤) → 고지", () => {
+    expect(bought("land", 500_000_000, cap("2027-03-01")).knowledgeCenterDetail?.warnings.join(" ")).not.toMatch(/설립승인일\(2027-03-01\)/);
+    const late = bought("land", 500_000_000, cap("2030-01-01")).knowledgeCenterDetail;
+    expect(late?.reductionRate).toBe(0.15);
+    expect(late?.warnings.join(" ")).toMatch(/설립승인일\(2030-01-01\)이 감면 기한\(2028\.12\.31\.\) 뒤입니다.*확인 필요/);
+  });
+});
+
+describe("AF-14 추징 사유 고지 — 2023.1.1. 전 취득은 종전 규정(법률 제19232호 부칙 제10조)", () => {
+  const OLD_FOUNDER = "취득일부터 5년 이내 매각·증여하거나 다른 용도로 분양·임대";
+  const OLD_BUYER = "취득일부터 5년 이내 매각·증여하거나 다른 용도로 사용";
+  const founderAt = (d: string) => built(1_000_000_000, { ...kc(), usageApprovalDate: d }).knowledgeCenterDetail;
+  const buyerAt = (d: string) => bought("building", 200_000_000, { ...buyer, balancePaymentDate: d, registrationDate: d }).knowledgeCenterDetail;
+  it("① 설립자 2017-01-01 · 2022-12-31 → 종전 문구(1년 내 미착공 · 5년 이내 매각·증여·다른 용도 분양·임대) · 4년 문구 없음", () => {
+    for (const d of ["2017-01-01", "2022-12-31"]) {
+      const w = founderAt(d)?.warnings.join(" ") ?? "";
+      expect(founderAt(d)?.isEligible, d).toBe(true);
+      expect(w, d).toContain(OLD_FOUNDER);
+      expect(w, d).toContain("1년 내 미착공");
+      expect(w, d).toContain("법률 제19232호 부칙 제10조");
+      expect(w, d).not.toContain("4년 미만");
+    }
+  });
+  it("② 입주자 2022-12-31 → 종전 문구(1년 내 미사용 · 5년 이내 매각·증여·다른 용도 사용)", () => {
+    const w = buyerAt("2022-12-31")?.warnings.join(" ") ?? "";
+    expect(w).toContain(OLD_BUYER);
+    expect(w).toContain("법률 제19232호 부칙 제10조");
+    expect(w).not.toContain("4년 미만");
+  });
+  it("2023-01-01 이후 취득은 현행 문구(직접 사용 4년 미만) 유지", () => {
+    expect(founderAt("2023-01-01")?.warnings.join(" ")).toContain("직접 사용 4년 미만 매각·증여·다른 용도 사용");
+    expect(buyerAt("2023-01-01")?.warnings.join(" ")).toContain("직접 사용 4년 미만 매각·증여·다른 용도 사용");
+    expect(founderAt("2023-01-01")?.warnings.join(" ")).not.toContain(OLD_FOUNDER);
+  });
+});

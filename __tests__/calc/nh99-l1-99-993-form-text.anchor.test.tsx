@@ -85,3 +85,14 @@ describe("§99의3 1호 취득시기 안내 (소득세법 시행령 §162①8호
     expect(text993({ acquisitionType993: "self_built" })).not.toContain("잔금을 치른 날까지 아파트가 완공되지 않았다면");
   });
 });
+
+describe("§99 2호 취득시기 안내 (소득세법 시행령 §162①8호)", () => {
+  it("2호(주택건설사업자 취득)에는 완공일 취득시기 안내와 조문이 보인다", () => {
+    const t = text99({ acquisitionType99: "from_builder" });
+    expect(t).toContain("잔금을 치른 날까지 주택이 완공되지 않았다면 취득일은 잔금일이 아니라 완공된 날");
+    expect(t).toContain("소득세법 시행령 §162 ① 8호");
+  });
+  it("🔴 1호(자기건설)에는 보이지 않는다 — 사용승인일 칸이 따로 있다", () => {
+    expect(text99({ acquisitionType99: "self_built" })).not.toContain("잔금을 치른 날까지 주택이 완공되지 않았다면");
+  });
+});

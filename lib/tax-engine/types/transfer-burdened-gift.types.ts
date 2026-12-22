@@ -192,6 +192,12 @@ export interface BurdenedGiftInfo {
     giftTaxTimeBarred?: boolean;
     /** 그 회차 납부세액공제 — `PriorGift.roundPriorTaxCredit`와 같은 뜻(겹쳐 쌓이지 않는 합산 ⑭ = Σ(⑦ − 이 값), 재산세과-602). */
     roundPriorTaxCredit?: number;
+    /** 그 회차 증여세 과세가액 — `PriorGift.roundGiftTaxableValue`와 같은 뜻(탈락 회차 빠진 더 이른 증여 확인 — ⑧·⑫만 읽음). */
+    roundGiftTaxableValue?: number;
+    /** 그 회차 조특법 §71 농지 감면 회차 — `PriorGift.farmlandReductionApplied`(증여세 마법사 경로만 싣는다) */
+    farmlandReductionApplied?: boolean;
+    /** 그 회차 §71 과세부분 ㉯ — `PriorGift.farmlandTaxablePortion`(§47② 합산 가액) */
+    farmlandTaxablePortion?: number;
   }>;
 
   // === 자산별 기준시가 — 보충적평가·취득가액 안분 (소령 §159 ① 1호) ===

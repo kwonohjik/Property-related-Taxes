@@ -19,6 +19,8 @@ import { boRosterIssue } from "@/lib/tax-engine/gift-deemed/business-opportunity
 import { boEffectiveProfitFields } from "@/lib/tax-engine/gift-deemed/business-opportunity-calc";
 import { resolveExcessDividendIncomeTaxMode } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { excessDividendDonor } from "@/lib/tax-engine/gift-deemed/excess-dividend-prior";
+import { toExcessDividendPriorGifts } from "@/lib/tax-engine/gift-deemed/excess-dividend-prior";
+import { giftDropoutPriorDeductionIssue } from "@/lib/calc/gift-required-inputs";
 import { capitalBranchNeedsRelatedParty } from "@/lib/tax-engine/gift-deemed/capital-helpers";
 import { judgeMergerRecipientMajor } from "@/lib/tax-engine/gift-deemed/merger-valuation";
 import { mergerMajorFaceValueMessage } from "./gift-deemed-required-gates";
@@ -311,6 +313,16 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
           need(p.excessDividendCreditedIncomeTax <= p.giftAmount, at("excessDividendCreditedIncomeTax"), "공제한 소득세 상당액은 초과배당금액보다 클 수 없습니다");
         }
       });
+      // §58 R-6 — ⑧ `validateExcessDividendPriorGifts`와 같은 함수(엔진과 같은 행 매핑 `toExcessDividendPriorGifts`)
+      if (data.giftTaxContext?.priorGifts?.length) {
+        const r6 = giftDropoutPriorDeductionIssue(
+          data.dividendDate.toISOString().slice(0, 10),
+          excessDividendDonor(data.giftTaxContext),
+          // "none"(비친족)도 엔진 매핑이 받는다(excessDividendDonor → "other") — 타입만 좁힌다
+          toExcessDividendPriorGifts(data.giftTaxContext as Parameters<typeof toExcessDividendPriorGifts>[0]),
+        );
+        need(r6 === undefined, ["giftTaxContext", "priorGifts"], r6 ?? "");
+      }
       break;
     // #30 상장차익
     case "listing_gain":

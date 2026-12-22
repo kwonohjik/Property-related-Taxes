@@ -86,6 +86,9 @@ const excessDividendGiftTaxContextSchema = z.object({
         computedTax: z.number().nonnegative(),
         additionalGenerationSkipSurcharge: z.number().nonnegative().optional(),
         excessDividendCreditedIncomeTax: z.number().positive().optional(),
+        // §58 R-6 — 그 회차 납부세액공제·증여세 과세가액(⑫ R-6 게이트가 읽는다). 🔴 등록하지 않으면 침묵 strip(⑫)
+        roundPriorTaxCredit: z.number().nonnegative().optional(),
+        roundGiftTaxableValue: z.number().nonnegative().optional(),
       }),
     )
     .optional(),

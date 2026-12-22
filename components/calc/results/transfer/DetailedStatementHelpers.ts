@@ -76,6 +76,7 @@ import {
   buildBgMixedExpenseFormula,
 } from "./DetailedStatementBgMixedFormulas";
 import { aggregateHeadingModes } from "./split-acq-text";
+import { splitSaleApportionLines } from "@/lib/tax-engine/transfer-tax-split-display";
 import { isOwnerSplitCarryoverA } from "./split-acq-text";
 import { collectSaleSplitUnenteredNotices } from "./sale-split-unentered-notice";
 
@@ -273,13 +274,16 @@ export function buildStatementItems(
 
   // «구분 기재를 골랐으나 양도가액 두 칸이 비어 안분했다» — 신고서 각주·결과 카드와 같은 문장(양도가액 칸이 안분값이라는 사실).
   const unenteredNote = collectSaleSplitUnenteredNotices({ result, formData, asset, aggregate }).join(" / ");
+  // 단건 분리 취득 — 토지·건물 양도가액을 나눈 산식(엔진 echo). 다건은 자산별 카드가 보인다.
+  const apportionNote = !isAggregate && splitSummary && result.splitDetail ? splitSaleApportionLines(result.splitDetail).join(" · ") : "";
+  const transferNote = [unenteredNote, apportionNote].filter(Boolean).join(" / ");
   // 특수관계인 가격 조정 — 단건만(다건은 v1 거부). 양도가액 줄의 근거 문구가 「사용자 입력」이 아니라 조정 산식이다.
   const rpViews = isAggregate ? [] : relatedPartyPriceViews(result.relatedPartyPriceAdjustment).filter((v) => v.applied);
   const rpSaleView = rpViews.find((v) => v.side === "sale");
   const rpPurchaseView = rpViews.find((v) => v.side === "purchase");
   items.set("transferPrice", {
     label: "양도가액",
-    ...(unenteredNote ? { note: unenteredNote } : {}),
+    ...(transferNote ? { note: transferNote } : {}),
     value: isAggregate ? sumPropTransfer : ownerSplitTransfer ? ownerSplitTransfer.transferPrice : totalTransferPrice,
     formula: bgMixed
       ? buildBgMixedTransferFormula(bgMixed)
