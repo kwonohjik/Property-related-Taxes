@@ -127,6 +127,8 @@ describe("전 지분 단독 — 표시 값은 단건의 지분 몫이다", () =>
     const f = form(MULTI, ["60", "40"], "2000000000", [S("50000000"), S("50000000")]);
     const t = await calc(f);
     const c = render(<BundledAllocationCard apportionment={t.data!.apportionment} aggregated={t.data!.aggregated} formData={f} onBack={() => {}} onReset={() => {}} />);
+    // 축 B 표 제목은 「양도가액 지분 배분」이다(§2 Q-2 a) — 옛 열 이름 「안분 양도가액」으로는 이 부재 단언이 무조건 통과한다.
+    expect(c.container.textContent).not.toContain("양도가액 지분 배분");
     expect(c.container.textContent).not.toContain("안분 양도가액");
   });
 });
@@ -142,7 +144,8 @@ describe("대조 — 다른 경로는 그대로다", () => {
     const f = form({ ...MULTI, ...LATE }, ["50", "50"], "2000000000", [{ ...S("50000000"), ...NO, ...OLD }, { ...S("50000000"), ...NO, ...OLD }]);
     const t = await calc(f);
     const c = render(<BundledAllocationCard apportionment={t.data!.apportionment} aggregated={t.data!.aggregated} formData={f} onBack={() => {}} onReset={() => {}} />);
-    expect(c.container.textContent).toContain("안분 양도가액");
+    // 축 B 표는 「양도가액 지분 배분」이다(`mokdong-share-followups.plan.md` §2 Q-2 a) — 표가 남는다는 주장은 그대로다.
+    expect(c.container.textContent).toContain("양도가액 지분 배분");
   });
 
   it("함께 양도 — 단독 APT 5천 + 주택 10억", async () => {

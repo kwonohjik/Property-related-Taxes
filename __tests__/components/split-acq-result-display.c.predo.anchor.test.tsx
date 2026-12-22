@@ -201,7 +201,7 @@ describe("[집계 소제목] G-4 — 산정방식 집합을 못 받은 구 호�
 
   it("후퇴 경로(aggModes 미지정): 어댑터 상수 false면 「자산별 실제 거래가액 합계」 — 소제목의 정본은 echo 집합(c.ui.anchor)", () => {
     const heading = buildAcquisitionPriceFormula(adapterLike, true, 0, 0, 0);
-    expect(heading).toBe("자산별 실제 거래가액 합계 (자본적지출은 필요경비 — §97① 2호)");
+    expect(heading).toBe("자산별 실지거래가액 합계 (상속·증여 자산은 평가액 — 소득세법 시행령 §163 ⑨ · 자본적지출은 필요경비 — §97① 2호)");
   });
 });
 
