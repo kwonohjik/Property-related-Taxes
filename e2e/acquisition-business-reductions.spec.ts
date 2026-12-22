@@ -262,6 +262,32 @@ test("[SU-2] 청년 아님 — 창업일 2022-03-01부터 4년(2026-03-01) 지�
   await expect(page.getByTestId("startup-detail")).toContainText("넘었습니다");
 });
 
+test("[SU-3] 창업벤처중소기업은 창업 장소(과밀억제권역) 질문이 없다 — 확인일 2023-06-01 · 75% 21,000,000 · 합계 7,900,000 · body에 창업 장소 키 없음 (AF-01)", async ({ page }) => {
+  await toStep5(page, { by: "법인", property: "building", cause: "new_construction", amount: "1000000000", date: ["2026", "12", "15"] });
+  await turnOn(page, SU);
+  await page.getByTestId("startup-kind-sme").check();
+  await page.getByTestId("startup-outside-congestion-no").check();
+  await page.getByTestId("startup-kind-venture").check();
+  await expect(page.getByTestId("startup-outside-congestion")).toHaveCount(0);
+  await fillCardDate(page, "startup-date", ["2022", "03", "01"]);
+  await fillCardDate(page, "startup-venture-confirm-date", ["2023", "06", "01"]);
+  await page.getByTestId("startup-youth-no").check();
+  await page.getByTestId("startup-industry-manufacturing").check();
+  await page.getByTestId("startup-industry-excluded-no").check();
+  await turnOn(page, "창업으로 보지 않는 경우(§58의3⑥)가 아님");
+  await turnOn(page, "창업일 당시 업종의 사업을 계속 영위하기 위한 취득");
+  await turnOn(page, "중소기업");
+  await turnOn(page, "창업벤처 대상 기업(시행령 §29의2④)");
+  await turnOn(page, "취득 부동산 전부를 직접 사용");
+
+  const { data, body } = await calcWithBody(page);
+  expect(body).toMatchObject({ startupKind: "startup_venture", ventureConfirmDate: "2023-06-01", startupVentureQualified: true });
+  expect(body).not.toHaveProperty("startupOutsideCongestion");
+  expect(data.reductionType).toBe("startup");
+  expect(data.reductionAmount).toBe(21_000_000);
+  expect(data.totalTaxAfterReduction).toBe(7_900_000);
+});
+
 test("[FR-1] 공장 지방 이전 · 법인 토지 매매 12억 · 초과액 없음 — 85% 40,800,000 · 합계 8,280,000 · 초과액 네 칸은 body에 없다", async ({ page }) => {
   await toStep5(page, { by: "법인", property: "land", amount: "1200000000", date: ["2026", "12", "15"] });
   await turnOn(page, FR);

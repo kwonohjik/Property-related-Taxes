@@ -56,7 +56,7 @@ export function businessReductionBody(form: FormState, body: Record<string, unkn
     set("startupDate", text(form.startupDate));
     if (su.venture) set("ventureConfirmDate", text(form.ventureConfirmDate));
     set("startupYouth", yesNoBool(form.startupYouth));
-    set("startupOutsideCongestion", yesNoText(form.startupOutsideCongestion));
+    if (su.outsideCongestion) set("startupOutsideCongestion", yesNoText(form.startupOutsideCongestion));
     set("startupIndustry", form.startupIndustry || undefined);
     set("startupIndustryExcluded", yesNoBool(form.startupIndustryExcluded));
     out.startupNotExcludedCase = form.startupNotExcludedCase;

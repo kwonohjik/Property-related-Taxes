@@ -176,6 +176,22 @@ describe("④ 변환 — 카드가 보이고 켜진 경우만 · 숨은 칸·꺼
     for (const k of ["startupYouth", "startupOutsideCongestion", "startupIndustryExcluded", "startupIndustry"]) expect(b).not.toHaveProperty(k);
     expect(buildAcquisitionTaxBody(su({ startupYouth: "no", startupOutsideCongestion: "no", startupIndustryExcluded: "yes" }))).toMatchObject({ startupYouth: false, startupOutsideCongestion: "no", startupIndustryExcluded: true });
   });
+  it("AF-01 창업벤처는 창업 장소(과밀억제권역) 질문이 없다 — 술어 꺼짐 · ⑧ 통과 · ④ 미전송 · 엔진 성립 7,900,000", () => {
+    const venture = (p: Partial<FormState> = {}) =>
+      su({ startupKind: "startup_venture", ventureConfirmDate: "2023-06-01", startupVentureQualified: true, ...p });
+    expect(startupFlags(su()).outsideCongestion).toBe(true);
+    expect(startupFlags(su({ startupKind: "" })).outsideCongestion).toBe(false);
+    for (const where of ["", "no", "yes"] as const) {
+      const f = venture({ startupOutsideCongestion: where });
+      expect(startupFlags(f).outsideCongestion, where).toBe(false);
+      expect(validateStep(5, f), where).toBeNull();
+      expect(buildAcquisitionTaxBody(f), where).not.toHaveProperty("startupOutsideCongestion");
+      const r = engineOf(f);
+      expect(r.startupDetail?.isEligible, where).toBe(true);
+      expect(r.reductionAmount).toBe(21_000_000);
+      expect(r.totalTaxAfterReduction).toBe(7_900_000);
+    }
+  });
   it("FR 초과액 없음(아니오) — 날짜·확인·최소납부 합산만 · 초과액 네 칸·화면 전용 질문은 없다", () => {
     const { body } = parse(fr());
     expect(body).toMatchObject({

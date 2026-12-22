@@ -112,13 +112,19 @@ export interface StartupFlags {
   /** 카드 켬 — 창업일 게이트·기간은 엔진이 사유로 판정한다 */
   on: boolean;
   venture: boolean;
+  /** 창업중소기업(§58의3①)만 — 「과밀억제권역 외의 지역에서 창업」 질문. 창업벤처(②)에는 지역 요건이 없다 */
+  outsideCongestion: boolean;
 }
 
 export function startupFlags(form: FormState, acquisitionDate?: string): StartupFlags {
   const date = dateOf(form, acquisitionDate);
   const visible = bizTaxpayer(form) && isBuildingOrLand(form) && STARTUP_CAUSES.includes(form.acquisitionCause);
   const on = visible && form.isStartupReduction;
-  return { acquisitionDate: date, visible, on, venture: on && form.startupKind === "startup_venture" };
+  return {
+    acquisitionDate: date, visible, on,
+    venture: on && form.startupKind === "startup_venture",
+    outsideCongestion: on && form.startupKind === "startup_sme",
+  };
 }
 
 /** 취득 기간 미리보기 한 줄 — 표시 전용. 기준일(창업일·벤처는 확인일)이 달력에 없거나 청년 여부가 비면 안내 */

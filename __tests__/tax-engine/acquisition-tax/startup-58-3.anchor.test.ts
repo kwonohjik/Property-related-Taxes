@@ -74,6 +74,29 @@ describe("§58의3 창업벤처 (Q-4)", () => {
     expect(built(1_000_000_000, su({ ...venture, ventureConfirmDate: "2025-03-02" })).startupDetail?.isEligible).toBe(false);
     expect(built(1_000_000_000, su({ ...venture, ventureConfirmDate: "2022-02-28" })).startupDetail?.isEligible).toBe(false);
   });
+  it("AF-01 창업벤처(§58의3②)는 지역 요건 없음 — 과밀억제권역 창업(「아니오」)·미응답이어도 성립 21,000,000 · 납부 7,900,000", () => {
+    for (const where of ["no", "", undefined] as const) {
+      const r = built(1_000_000_000, su({ ...venture, startupYouth: true, startupOutsideCongestion: where }));
+      expect(r.startupDetail?.isEligible).toBe(true);
+      expect(r.reductionAmount).toBe(21_000_000);
+      expect(r.localEducationTaxReduction).toBe(1_200_000);
+      expect(r.ruralSpecialTaxReduction).toBe(1_500_000);
+      expect(r.totalTaxAfterReduction).toBe(7_900_000);
+      expect(r.startupDetail?.ineligibleReasons.join(" ")).not.toContain("과밀억제권역");
+    }
+    // 창업중소기업(①)은 그대로 「과밀억제권역 외의 지역에서 창업」 요건
+    expect(built(1_000_000_000, su({ startupOutsideCongestion: "no" })).startupDetail?.isEligible).toBe(false);
+  });
+  it("AF-01 2021.1.1. 전 창업 벤처의 범위 밖 사유는 수도권과밀억제권역을 들지 않는다(종전 ①2호에도 지역 요건 없음)", () => {
+    const r = built(1_000_000_000, su({ ...venture, startupDate: "2020-06-01", ventureConfirmDate: "2021-06-01" }));
+    expect(r.startupDetail?.isEligible).toBe(false);
+    expect(r.startupDetail?.ineligibleReasons.join(" ")).toContain("종전 규정");
+    expect(r.startupDetail?.ineligibleReasons.join(" ")).not.toContain("수도권과밀억제권역");
+    expect(built(1_000_000_000, su({ startupDate: "2020-06-01" })).startupDetail?.ineligibleReasons.join(" ")).toContain("수도권과밀억제권역");
+    // 일몰 사유도 ②를 인용한다
+    const late = built(1_000_000_000, { ...su({ ...venture, startupDate: "2027-01-01", ventureConfirmDate: "2027-02-01" }), usageApprovalDate: "2027-03-01" });
+    expect(late.startupDetail?.ineligibleReasons.join(" ")).toContain("§58의3②는 2026년 12월 31일까지");
+  });
   it("영 §29의2④ 대상 기업 미확인 · 확인일 미입력 → 불성립 입력 필요", () => {
     expect(built(1_000_000_000, su({ ...venture, startupVentureQualified: undefined })).startupDetail?.isEligible).toBe(false);
     expect(built(1_000_000_000, su({ ...venture, ventureConfirmDate: undefined })).startupDetail?.ineligibleReasons.join(" ")).toContain("입력 필요");

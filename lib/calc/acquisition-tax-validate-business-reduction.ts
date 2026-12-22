@@ -46,7 +46,7 @@ function validateStartup(form: FormState): string | null {
   if (!form.startupDate.trim()) return `${head} — 창업일(${form.acquiredBy === "corporation" ? "법인 설립등기일" : "사업자등록일"})을 입력하세요.`;
   if (f.venture && !form.ventureConfirmDate.trim()) return `${head} — 벤처기업 최초 확인일을 입력하세요.`;
   if (!answered(form.startupYouth)) return `${head} — 청년창업기업(대표자 15~34세)인지 선택하세요.`;
-  if (!answered(form.startupOutsideCongestion)) return `${head} — 창업 장소가 과밀억제권역 밖인지 선택하세요.`;
+  if (f.outsideCongestion && !answered(form.startupOutsideCongestion)) return `${head} — 창업 장소가 과밀억제권역 밖인지 선택하세요.`;
   if (!form.startupIndustry) return `${head} — 창업 업종(§58의3④ 12종)을 선택하세요.`;
   if (!answered(form.startupIndustryExcluded)) return `${head} — 업종 안 제외 항목(비디오물 감상실·뉴스 제공·가상자산 매매중개 등)에 해당하는지 선택하세요.`;
   if (!form.startupNotExcludedCase) return `${head} — 창업으로 보지 않는 경우(§58의3⑥)가 아닌지 확인하세요 — ${OFF}`;
