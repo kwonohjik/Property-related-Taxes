@@ -349,3 +349,41 @@ describe("S08-5 — 의제·제외로 1주택인 짝 주택의 부수토지 카�
     expect(a.totalTax).toBe(4_801_500);
   });
 });
+
+/**
+ * ⑳(장기임대주택 거주주택 특례) 선언 짝 주택 × 부수토지 카드 — 1주택 리뷰 Q-9 후속(사용자 지시 2026-12-23).
+ * 짝 주택이 임대주택을 세대 주택 수에 넣어 표1이면(⑳ 불성립 STEP 0.96 되돌림) 카드도 같은 1주택 축으로 표1이다 — 카드 자기 주택 수는
+ * 주 자산 복제본(1)이라 임대주택을 모른다. 종전: 명부 없이 넣으면 카드만 표2 — 주택 수 2 입력과 합계가 갈렸다.
+ */
+describe("⑳ 선언 짝 주택이 임대주택을 세어 표1이면 부수토지 카드도 표1", () => {
+  const unit = (standardPriceAtRentalStart: number) => ({
+    businessRegistrationDate: "2018-06-01T00:00:00.000Z", rentalRegistrationDate: "2018-06-01T00:00:00.000Z",
+    rentalCategory: "long_general", rentalAcquisitionType: "purchase", isApartment: false, region: "non-metro",
+    isExcluded918Rule: false, hasContractDepositProof: false, isExcludedShortToLongChange: false,
+    standardPriceAtRentalStart, acquisitionOfficialPrice: standardPriceAtRentalStart, isNationalSizeHousing: true,
+    hasMinimum2Units: false, hasMinimum5UnitsInCity: false, rentalMonths: 96, rentalAutoTermination: false, requirementsConfirmed: true,
+  });
+  /** 임대개시일 기준시가 9억 — ⑳ 호별 요건 불충족(STEP 0.96이 임대 1호를 주택 수에 되돌린다) */
+  const rhe = { applyException: true, scenario: "A", rentalUnits: [unit(900_000_000)], priorRentalExemptionHistory: "none" };
+  const body = (count: number) => ({
+    ...primary(600_000_000, 300_000_000, { householdHousingCount: count, rentalHousingException: rhe }),
+    companionAssets: [land(300_000_000)],
+  });
+
+  it("명부 없음·주택 수 1 → 카드 표1 — 주택 수 2 입력과 같은 장특·합계(종전 카드 표2)", async () => {
+    const one = await post(body(1));
+    const two = await post(body(2));
+    expect(byId(one, "c1").longTermHoldingDeduction).toBe(byId(two, "c1").longTermHoldingDeduction);
+    expect(one.totalTax).toBe(two.totalTax);
+    // 카드 차익 1.5억 × 표1(30% 한도) 이하 — 표2라면 보유분 + 거주분으로 30%를 넘는다
+    expect(byId(one, "c1").longTermHoldingDeduction).toBeLessThanOrEqual(45_000_000);
+  });
+
+  it("양성 짝 — ⑳ 충족(기준시가 2.5억)·권리 없음이면 종전대로 비과세 묶음", async () => {
+    const ok = await post({
+      ...primary(600_000_000, 300_000_000, { rentalHousingException: { ...rhe, rentalUnits: [unit(250_000_000)] } }),
+      companionAssets: [land(300_000_000)],
+    });
+    expect(byId(ok, "c1").isExempt).toBe(true);
+  });
+});
