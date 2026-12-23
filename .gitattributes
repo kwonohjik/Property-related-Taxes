@@ -1,0 +1,4 @@
+# bash가 실행하는 파일은 Windows(core.autocrlf=true)에서도 LF로 유지한다.
+# CRLF면 `$'\r': command not found`로 실패한다.
+*.sh text eol=lf
+.husky/* text eol=lf
