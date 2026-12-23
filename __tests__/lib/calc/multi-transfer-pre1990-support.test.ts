@@ -70,10 +70,14 @@ describe("다건 pre1990 토지 지원", () => {
     expect(pre1990Land!.gradeAtAcquisition).toEqual({ gradeValue: 80 });
   });
 
-  it("표시 재구성 load-bearing 필드(std at acq/transfer)를 양수로 전송한다 (round-3)", () => {
-    const payload = buildPropertyPayload(pre1990LandForm()) as unknown as Record<string, number>;
-    expect(payload.standardPriceAtAcquisition).toBeGreaterThan(0);
+  it("취득시 기준시가는 싣지 않고(엔진 `pre1990Land`가 산출 — 단건 ④와 같다) 양도시 기준시가는 양수로 전송한다 (round-3)", () => {
+    // 2026-12-23 계획서 multi-carryover-estimated §3 — 다건 ④를 단건 ④ 순서(`hasPre1990 || usesPhd ? undefined`)에 맞췄다.
+    //   종전 단언(취득시 기준시가 > 0)은 「표시 재구성 load-bearing」 전제였으나, 엔진 STEP 0.4가 `pre1990Land`로 취득시 기준시가를 스스로 만들어
+    //   세액·표시 취득가액이 바뀌지 않는다(적대적 검토 probe: 단건 116,430,780 = 다건 수정 전·후 · 표시 취득가액 25,640,625 — 아래 end-to-end anchor가 고정).
+    const payload = buildPropertyPayload(pre1990LandForm()) as unknown as Record<string, number | undefined>;
+    expect(payload.standardPriceAtAcquisition).toBeUndefined();
     expect(payload.standardPriceAtTransfer).toBeGreaterThan(0);
+    expect(payload.useEstimatedAcquisition).toBe(false);
   });
 });
 

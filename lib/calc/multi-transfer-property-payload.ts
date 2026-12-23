@@ -10,6 +10,8 @@ import { GIFT_HOUSEHOLD_SCOPE_PRIMARY } from "@/lib/calc/effective-regulated-at-
 import { sellingHousePreviousDateOverride } from "@/lib/calc/selling-house-origin-scope";
 import { sellingHouseStdPricePayload } from "@/lib/calc/selling-std-price-scope";
 import { effectiveBuildingCauseMix } from "./transfer-land-part-cause";
+import { partCarryover } from "./transfer-land-part-cause";
+import { primaryEngineStdPriceAtTransfer } from "./engine-std-price-at-transfer";
 
 import { buildCalcGiftHouseholdPayload } from "./gift-household-payload";
 import { depreciationSupport } from "./depreciation-scope";
@@ -171,11 +173,15 @@ export function buildPropertyPayload(formInput: TransferFormData, filingUnitAmen
   // 취득가 산정방식은 자산-수준 플래그에서 도출 (단건 callTransferTaxAPI와 동일 규칙).
   // 폼-전역 form.acquisitionMethod / form.appraisalValue 는 deprecated — 더 이상 사용하지 않음.
   // D2(건물 상속·증여 + 토지 매매) — 자산 단위 추계 플래그는 무시한다: 건물은 평가액(실가), 토지 방식은 파트 모드가 정한다(단건 ④·⑧과 같은 술어).
-  const d2Mix = !!primary && !!effectiveBuildingCauseMix(primary);
+  //   P4 B(건물만 이월과세 + 토지 매매)도 같다 — 단건 `transfer-tax-api-primary-context.ts` `d2Mix`와 같은 식(계획서 multi-carryover-estimated §3 · Q-2 a).
+  const d2Mix = !!primary && (!!effectiveBuildingCauseMix(primary) || partCarryover(primary).building);
   const isSalesCase = !d2Mix && primary?.isSalesCaseAcquisition === true;
   const isAppraisal = !d2Mix && !isSalesCase && primary?.isAppraisalAcquisition === true;
   const isEstimated = !d2Mix && !isSalesCase && !isAppraisal && (primary?.useEstimatedAcquisition ?? false);
   const acquisitionCause = primary?.acquisitionCause ?? "purchase";
+  // 이월과세 「증여자 취득가액 모름 · 일반 기준시가 환산」 — 단건 ④(`transfer-tax-api.ts` `isCarryoverGeneral`)와 같은 술어. 최상위 환산 플래그·기준시가 2키를
+  //   증여자 값으로 싣는다. 종전 다건 ④에는 이 갈래가 없어 ⑧ 통과 · ⑫ 400(자산 플래그 꺼짐) 또는 숨은 자산 환산 잔재로 계산했다(계획서 multi-carryover-estimated §1).
+  const isCarryoverGeneral = primary ? primaryAcquisitionModeFlags(primary).isCarryoverGeneral : false;
 
   // ④⑬ 공유 지분율 — 폼 입력은 100% 기준이고 API 변환이 × ratio를 적용한다
   // (`OwnershipRatioInput.tsx` 규약 · 단건 정본 `transfer-tax-api.ts:198-206`).
@@ -303,19 +309,32 @@ export function buildPropertyPayload(formInput: TransferFormData, filingUnitAmen
         : parseAmount(primary?.depreciationAmount ?? "")
       : undefined,
     // §163⑨ 상속 상가는 환산 미적용 — 단건 ④(`transfer-tax-api.ts` `useEstimatedAcquisition`)와 같이 false(숨은 토글의 stale 값이 ⑫ 기준시가 필수를 일으키지 않게).
-    useEstimatedAcquisition: isSalesCase || (primary !== undefined && isInheritedCommercialBuilding(primary)) ? false : isEstimated,
+    //   단건 ④와 같은 순서: 매매사례·상속 상가 → false · 1990 전 토지 환산(서브엔진) → false · 이월과세 일반 환산(상가·일반건물 제외 — 단건은 그 둘을 원 플래그로 보낸다) → true.
+    useEstimatedAcquisition: isSalesCase || (primary !== undefined && isInheritedCommercialBuilding(primary)) || hasPre1990
+      ? false
+      : isCarryoverGeneral && primary?.assetKind !== "commercial_building" && primary?.assetKind !== "general_building"
+        ? true
+        : isEstimated,
     // 🔴 감정·매매사례도 개산공제(§163⑥) base로 쓴다 — 단건 ④(`transfer-tax-api.ts`)와 **같은 규칙**.
     //    ⚠️ `|| undefined`가 **필수**다. 종전 형태는 미입력 시 `0`을 보내는데 ⑫ 스키마가
     //       `.positive()`라 400이 된다. 환산은 ⑧이 기준시가를 먼저 막아 도달하지 않았을 뿐이다.
     //    분리 축도 §166⑥ 안분 3요소로 이 값을 쓴다 — 단건 ④와 같은 조건(F-12).
     standardPriceAtAcquisition:
       // §164⑦ 3시점 환산이면 싣지 않는다 — 단건 ④(`transfer-tax-api.ts` `hasPre1990 || usesPhd ? undefined`)와 같은 본문(세액 무영향 실측 · 계획서 multi-phd-164-7-support 2-3).
-      (isEstimated || isSplitActive || isAppraisal || isSalesCase) && !usesPhd
-        ? parseAmount(primary?.standardPriceAtAcq ?? "") || undefined
-        : undefined,
+      hasPre1990 || usesPhd
+        ? undefined
+        // 이월과세 일반 환산 — 증여자 취득 당시 기준시가(지분 스케일 없음 · 단건 ④·`transfer-tax-api-carryover.ts`와 같다)
+        : isCarryoverGeneral
+          ? parseAmount(primary?.carryover?.donorStandardPriceAtAcquisition ?? "") || undefined
+          : isEstimated || isSplitActive || isAppraisal || isSalesCase
+            ? parseAmount(primary?.standardPriceAtAcq ?? "") || undefined
+            : undefined,
     // 공란이면 싣지 않는다(`|| undefined`) — 단건 ④ `primaryEngineStdPriceAtTransfer`와 같은 형태. 상업용건물 환산은 이 칸이 아니라
     //   `commercialBuildingValuation`의 호별고시가로 환산하므로 공란이다 — 0을 보내면 ⑫ `.positive()`가 400을 낸다.
-    standardPriceAtTransfer: isEstimated ? parseAmount(primary?.standardPriceAtTransfer ?? "") || undefined : undefined,
+    //   이월과세 일반 환산은 단건과 같은 leaf(`primaryEngineStdPriceAtTransfer` — 증여자 양도시 기준시가)다.
+    standardPriceAtTransfer: isCarryoverGeneral && primary
+      ? primaryEngineStdPriceAtTransfer(primary, form)
+      : isEstimated ? parseAmount(primary?.standardPriceAtTransfer ?? "") || undefined : undefined,
     // ⑬ §164⑧ 동일조정기간 환산 — 단건과 같은 빌더(단일 소스)
     // 🔴 ⑬ 법정동코드 10자리 — 단건 ④(`transfer-tax-api.ts:421`)에만 있었다.
     //    없으면 엔진이 `isRegulatedArea` boolean fallback으로 떨어져 조정대상지역 **정밀 판정**

@@ -274,3 +274,67 @@ describe("다건 — 이월과세 하위 모드: 채무 인수분(연다) · 파
     }
   }, 120_000);
 });
+
+/**
+ * [CO-6] 이월과세 「증여자 취득가액 모름 · 일반 기준시가 환산」 — 다건 ④가 단건 ④의 `isCarryoverGeneral` 갈래를 같은 순서로 싣는다
+ * (계획서 `docs/00-pm/multi-carryover-estimated.plan.md` Q-1 a · Q-2 a — 사용자 결정 2026-12-23).
+ * 수정 전: 자산 환산 플래그가 꺼진 화면 정상 경로는 ⑧ 통과 · 다건 route 400(「이월과세 환산취득가액은 … 기준시가가 필요합니다」),
+ *   숨은 자산 환산 잔재가 있으면 그 잔재 기준시가로 계산(단건과 다른 세액). 파트 B + 잔재도 400.
+ */
+const GEN = carryover({
+  giftRegistryDate: "2021-06-01", donorAcquisitionDate: "2010-05-20", donorAcquisitionPrice: "", useEstimatedAcquisition: true, estimationMode: "general",
+  donorStandardPriceAtAcquisition: "200000000", donorStandardPriceAtTransfer: "600000000", giftDateValuation: "700000000",
+  giftTaxAmount: "0", donorCapitalExpenditure: "",
+});
+const GEN_HOUSE: Partial<AssetForm> = {
+  assetKind: "housing", acquisitionCause: "carryover_gift", acquisitionDate: "", actualSalePrice: "1500000000",
+  addressJibun: "테스트 6", regionCode: "2826010100", carryover: GEN,
+};
+const genForm = (asset: Partial<AssetForm>) => form(asset, { transferDate: "2026-02-16", contractTotalPrice: "1500000000" });
+
+describe("[CO-6] 다건 — 이월과세 일반 환산(증여자 기준시가)", () => {
+  it("[CO-6a] 🔴 주택 · 자산 환산 플래그 꺼짐(화면 정상 경로) — 다건 200 · 단건과 같은 세액 299,343,000 · 본문 2키 = 증여자 값", async () => {
+    const f = genForm(GEN_HOUSE);
+    expect(validateMultiSupportedMode(f)).toBeNull();
+    const body = buildPropertyPayload(f) as Obj;
+    expect([body.useEstimatedAcquisition, body.standardPriceAtAcquisition, body.standardPriceAtTransfer]).toEqual([true, 200_000_000, 600_000_000]);
+    const s = await single(f);
+    expect(s.totalTax).toBe(299_343_000);
+    const m = await multi([f]);
+    expect(m.totalTax).toBe(s.totalTax);
+  }, 60_000);
+
+  it("[CO-6b] 숨은 자산 환산 잔재(1억/5억) — 잔재가 아니라 증여자 값으로 계산(단건과 같은 세액)", async () => {
+    const f = genForm({ ...GEN_HOUSE, useEstimatedAcquisition: true, standardPriceAtAcq: "100000000", standardPriceAtTransfer: "500000000" });
+    const s = await single(f);
+    const m = await multi([f]);
+    expect(m.totalTax).toBe(s.totalTax);
+    expect(s.totalTax).toBe(299_343_000);
+  }, 60_000);
+
+  it("[CO-6c] 지분 50% · 상업용건물 · 건물(토지 제외) — 다건 200 · 단건과 같은 세액", async () => {
+    const cases: Partial<AssetForm>[] = [
+      { ...GEN_HOUSE, ownershipNumerator: "50", ownershipDenominator: "100" },
+      { ...GEN_HOUSE, assetKind: "commercial_building", addressJibun: "테스트 6-1" },
+      { ...GEN_HOUSE, assetKind: "building", addressJibun: "테스트 6-2" },
+    ];
+    for (const c of cases) {
+      const f = genForm(c);
+      const s = await single(f);
+      const m = await multi([f]);
+      expect(m.totalTax, String(c.assetKind) + String(c.ownershipNumerator ?? "")).toBe(s.totalTax);
+    }
+  }, 120_000);
+
+  it("[CO-6d] 파트 B(건물만 이월과세) + 자산 환산 잔재 — 다건 200 · 단건과 같은 세액 (수정 전 400 「환산취득가 사용 시 취득시 기준시가 필수」)", async () => {
+    const f = bForm({}, { ...bForm().assets[0], useEstimatedAcquisition: true, standardPriceAtAcq: "300000000", standardPriceAtTransfer: "800000000" } as AssetForm);
+    const s = await single(f);
+    const m = await multi([f]);
+    expect(m.totalTax).toBe(s.totalTax);
+  }, 60_000);
+
+  it("[CO-6e] 아파트와 2건 합산 — 400 없이 계산된다", async () => {
+    const m = await multi([genForm(GEN_HOUSE), { ...APT, transferDate: "2026-09-01" } as TransferFormData]);
+    expect(m.props).toHaveLength(2);
+  }, 60_000);
+});

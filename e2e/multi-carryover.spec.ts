@@ -74,3 +74,31 @@ test("MCO-E1: 다건 — 이월과세 주택 + 아파트 → 계산되고 신고
 
   await expect(page.getByText("판정 근거 — 신고 전체 결정세액 비교").first()).toBeAttached({ timeout: 15_000 });
 });
+
+/**
+ * MCO-E2 — 이월과세 「증여자 취득가액 모름 · 일반 기준시가 환산」(계획서 `docs/00-pm/multi-carryover-estimated.plan.md` Q-1 a).
+ * 수정 전: 화면 ⑧은 통과하고 다건 route가 400(「이월과세 환산취득가액은 … 기준시가가 필요합니다」). 이제 본문에 증여자 기준시가 2키가 실린다.
+ * 세액은 단건 parity anchor(`__tests__/calc/multi-carryover-parity.anchor.test.ts` [CO-6])가 고정한다 — dev 서버 요율이 mock과 같은지 보장이 없어 여기서는 단언하지 않는다.
+ */
+const CO_GENERAL = {
+  ...makeDefaultAsset(1), addressJibun: "인천 서구 테스트동 6-6", regionCode: "2826010100", assetKind: "housing",
+  acquisitionCause: "carryover_gift", acquisitionDate: "", actualSalePrice: "1500000000", fixedSalePrice: "1500000000",
+  carryover: {
+    ...CARRYOVER_DEFAULTS, giftRegistryDate: "2021-06-01", donorAcquisitionDate: "2010-05-20", donorAcquisitionPrice: "",
+    useEstimatedAcquisition: true, estimationMode: "general", donorStandardPriceAtAcquisition: "200000000", donorStandardPriceAtTransfer: "600000000",
+    giftDateValuation: "700000000", giftTaxAmount: "0", donorRelation: "spouse", donorSameHousehold: "no",
+  },
+};
+
+test("MCO-E2: 다건 — 이월과세 일반 환산 주택 → 200 · 본문 취득시·양도시 기준시가 = 증여자 값", async ({ page }) => {
+  test.setTimeout(150_000);
+  await seedMulti(page, [formOf(CO_GENERAL, "2024-06-01", "1500000000")]);
+  const resp = page.waitForResponse((r) => r.url().includes("/api/calc/transfer/multi") && r.request().method() === "POST", { timeout: 30_000 });
+  await page.getByRole("button", { name: "세액 계산" }).click();
+  const r = await resp;
+  const json = (await r.json()) as Loose;
+  const sent = r.request().postDataJSON() as Loose;
+  expect(r.status(), JSON.stringify(json).slice(0, 400)).toBe(200);
+  expect([sent.properties?.[0]?.standardPriceAtAcquisition, sent.properties?.[0]?.standardPriceAtTransfer]).toEqual([200_000_000, 600_000_000]);
+  await expect(page.getByRole("alert").filter({ hasText: /입력값이 올바르지 않습니다/ })).toHaveCount(0);
+});
