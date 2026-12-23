@@ -17,7 +17,8 @@ afterEach(async () => {
 describe("D-71 캐시 경로 가드", () => {
   it("캐시 밖을 가리키는 키로는 읽지 않는다", async () => {
     await fs.writeFile(`${outside}.json`, JSON.stringify({ planted: true }), "utf-8");
-    expect(keyTo(outside).startsWith("..")).toBe(true);
+    // 임시 폴더가 다른 드라이브면(Windows) `..`가 아니라 절대 경로다 — 키가 실제로 캐시 밖을 가리키는지로 본다
+    expect(path.resolve(CACHE_DIR, keyTo(outside))).toBe(outside);
     expect(await readCache(keyTo(outside), true)).toBeNull();
   });
   it("캐시 밖을 가리키는 키로는 쓰지 않는다", async () => {

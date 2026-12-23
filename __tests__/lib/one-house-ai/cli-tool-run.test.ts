@@ -94,8 +94,8 @@ describe("CT-2 CLI 도구 루프", () => {
     const c = lawMcpConfig(["lookup_statute"], "/r.json", "/repo");
     expect(c.mcpServers.law).toEqual({
       type: "stdio",
-      command: "/repo/node_modules/.bin/tsx",
-      args: ["--tsconfig", "/repo/tsconfig.json", "/repo/lib/one-house-ai/law-mcp-main.ts"],
+      command: path.join("/repo", "node_modules", ".bin", "tsx"),
+      args: ["--tsconfig", path.join("/repo", "tsconfig.json"), path.join("/repo", "lib", "one-house-ai", "law-mcp-main.ts")],
       env: { ONE_HOUSE_LAW_MCP_ALLOW: "lookup_statute", ONE_HOUSE_LAW_MCP_RECORD: "/r.json" },
     });
   });

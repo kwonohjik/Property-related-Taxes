@@ -50,8 +50,8 @@ case "$SCOPE" in
   graph)
     echo "  · 부분 테스트: 변경에 기대는 테스트 $(wc -l < "$LIST" | tr -d ' ')개   [전체 강제: FULL_TEST=1 git push]"
     # vitest 필터는 경로 부분 문자열이다 — `a.test.ts`는 `a.test.tsx`도 고른다(더 도는 쪽이라 안전).
-    # shellcheck disable=SC2046
-    npx vitest run $(cat "$LIST") || { rm -f "$LIST"; exit 1; }
+    # 목록이 Windows 명령줄 한도를 넘으므로 파일로 넘긴다.
+    node scripts/run-vitest-files.mjs "$LIST" || { rm -f "$LIST"; exit 1; }
     rm -f "$LIST"
     ;;
 esac

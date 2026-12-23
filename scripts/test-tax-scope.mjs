@@ -8,9 +8,9 @@
 //   - 종전 필터는 그대로 남긴다 — 엔진(lib/tax-engine) 테스트처럼 세목 화면을 import하지 않는 세목 테스트를 고른다.
 //
 // 쓰는 법: node scripts/test-tax-scope.mjs <세목> [vitest 인자…]   (--list: 실행 대신 목록만)
-import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { buildGraph } from "./test-graph-closure.mjs";
+import { runVitest } from "./run-vitest-files.mjs";
 
 // 세목 전용 소스 경로 — 그래프의 출발점. 각 갈래는 경로 접두사다(가드: 갈래마다 실제 파일이 있어야 한다).
 //   화면(components/calc/{세목}/) · 페이지(app/calc/{세목}-tax/) · API(app/api/calc/{세목}/) + 양도·취득은 lib/calc 변환·검증.
@@ -69,8 +69,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     } else {
       console.error(`▶ test:${tax} — 테스트 ${r.tests.length}개 (경로 필터 ${r.byFilter} ∪ 세목 코드에 기대는 ${r.byGraph})`);
       // vitest 필터는 경로 부분 문자열이다 — `a.test.ts`는 `a.test.tsx`도 고른다(더 도는 쪽이라 안전).
-      const res = spawnSync("npx", ["vitest", "run", ...r.tests, ...rest], { stdio: "inherit" });
-      process.exitCode = res.status ?? 1;
+      await runVitest(r.tests, rest);
     }
   }
 }

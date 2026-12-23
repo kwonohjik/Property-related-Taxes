@@ -35,6 +35,7 @@
 import { describe, it, expect } from "vitest";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { toPosix } from "@/__tests__/_helpers/posix-path";
 
 const ROOT = process.cwd();
 const SCAN_DIRS = ["lib", "components", "app", "__tests__"];
@@ -44,7 +45,7 @@ const SELF = "__tests__/tax-engine/transfer/redev-citation-literal-audit.anchor.
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const entry of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
-    const rel = path.join(dir, entry.name);
+    const rel = toPosix(path.join(dir, entry.name));
     if (entry.isDirectory()) {
       if (entry.name === "node_modules" || entry.name.startsWith(".")) continue;
       walk(rel, out);

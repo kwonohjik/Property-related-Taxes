@@ -31,6 +31,9 @@ const IS_TEST = /\.test\.tsx?$/;
 const READS_OUTSIDE_IMPORTS =
   /node:fs|from\s+["']fs["']|require\(\s*["']fs["']\s*\)|fs\/promises|child_process|import\.meta\.glob|\?raw["']/;
 
+// Windows의 path는 `\\`를 돌려준다 — git 경로(`/`)·아래 접두사 비교와 맞춘다.
+const toPosix = (p) => p.replaceAll("\\", "/");
+
 function listFiles(root) {
   const out = [];
   const walk = (d) => {
@@ -38,7 +41,7 @@ function listFiles(root) {
       if (n === "node_modules" || n.startsWith(".")) continue;
       const p = join(d, n);
       if (statSync(p).isDirectory()) walk(p);
-      else if (EXT.some((e) => n.endsWith(e))) out.push(relative(root, p));
+      else if (EXT.some((e) => n.endsWith(e))) out.push(toPosix(relative(root, p)));
     }
   };
   for (const r of GRAPH_ROOTS) if (existsSync(join(root, r))) walk(join(root, r));
@@ -90,10 +93,10 @@ function moduleSpecifiers(file, source, onOpaque) {
 function resolveSpec(root, from, spec) {
   let base;
   if (spec.startsWith("@/")) base = spec.slice(2);
-  else if (spec.startsWith(".")) base = relative(root, join(root, dirname(from), spec));
+  else if (spec.startsWith(".")) base = toPosix(relative(root, join(root, dirname(from), spec)));
   else return null;
   if (existsSync(join(root, base)) && statSync(join(root, base)).isFile()) return base; // .ts·.json·.css 등 그대로
-  for (const c of [...EXT.map((e) => base + e), ...EXT.map((e) => join(base, "index" + e))]) {
+  for (const c of [...EXT.map((e) => base + e), ...EXT.map((e) => toPosix(join(base, "index" + e)))]) {
     if (existsSync(join(root, c))) return c;
   }
   return undefined;

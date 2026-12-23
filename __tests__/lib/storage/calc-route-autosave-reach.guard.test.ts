@@ -15,6 +15,7 @@
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join, dirname, normalize, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { toPosix } from "@/__tests__/_helpers/posix-path";
 
 const ROOT = process.cwd();
 
@@ -51,25 +52,37 @@ function resolveSpec(spec: string, from: string): string | null {
   else if (spec.startsWith(".")) base = normalize(join(dirname(from), spec));
   else return null;
   for (const c of [`${base}.tsx`, `${base}.ts`, join(base, "index.tsx"), join(base, "index.ts")]) {
-    if (existsSync(c) && statSync(c).isFile()) return c;
+    if (existsSync(c) && statSync(c).isFile()) return toPosix(c);
   }
   return null;
+}
+
+/** 파일별 분석은 한 번만 한다 — 라우트마다 같은 공용 모듈을 다시 읽으면 느린 디스크에서 5초 제한을 넘는다 */
+const analyzed = new Map<string, { callsHook: boolean; deps: string[] }>();
+function analyze(f: string) {
+  const known = analyzed.get(f);
+  if (known) return known;
+  const src = readFileSync(f, "utf8");
+  const callsHook = !f.endsWith(HOOK_FILE) && HOOK_CALL.test(src);
+  const deps = [...src.matchAll(IMPORT_RE)]
+    .map((m) => resolveSpec(m[1] ?? m[2], f))
+    .filter((r): r is string => r !== null && !r.endsWith(HOOK_FILE));
+  const result = { callsHook, deps };
+  analyzed.set(f, result);
+  return result;
 }
 
 /** page에서 import 그래프를 따라가 훅 **호출**을 만나면 그 파일을 돌려준다 */
 function reachesAutoSave(page: string): string | null {
   const seen = new Set<string>();
-  const stack = [join(ROOT, page)];
+  const stack = [toPosix(join(ROOT, page))];
   while (stack.length) {
     const f = stack.pop()!;
     if (seen.has(f)) continue;
     seen.add(f);
-    const src = readFileSync(f, "utf8");
-    if (!f.endsWith(HOOK_FILE) && HOOK_CALL.test(src)) return relative(ROOT, f);
-    for (const m of src.matchAll(IMPORT_RE)) {
-      const r = resolveSpec(m[1] ?? m[2], f);
-      if (r && !r.endsWith(HOOK_FILE)) stack.push(r);
-    }
+    const { callsHook, deps } = analyze(f);
+    if (callsHook) return toPosix(relative(ROOT, f));
+    stack.push(...deps);
   }
   return null;
 }

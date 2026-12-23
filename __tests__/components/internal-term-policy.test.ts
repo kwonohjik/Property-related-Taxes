@@ -28,6 +28,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { toPosix } from "@/__tests__/_helpers/posix-path";
 
 /** 계산 UI 전 세목 — 마법사·결과뷰·페이지 전부. */
 const ROOTS = ["components/calc", "app/calc"];
@@ -51,7 +52,7 @@ const FORBIDDEN: { term: string; re: RegExp; 정본: string }[] = [
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
-    const p = join(dir, name);
+    const p = toPosix(join(dir, name));
     if (statSync(p).isDirectory()) walk(p, out);
     else if (p.endsWith(".tsx") || p.endsWith(".ts")) out.push(p);
   }

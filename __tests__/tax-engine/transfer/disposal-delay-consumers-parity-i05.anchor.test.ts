@@ -18,6 +18,7 @@ import {
   isDisposalDelayReasonAvailable,
 } from "@/lib/tax-engine/data/temporary-two-house-delay-era";
 import type { TemporaryTwoHouseDelayReason } from "@/lib/tax-engine/types/transfer.types";
+import { toPosix } from "@/__tests__/_helpers/posix-path";
 
 const REASONS: (TemporaryTwoHouseDelayReason | undefined)[] = [
   undefined, "kamco", "auction", "public_sale", "cash_settlement_suit", "expropriation_suit",
@@ -54,7 +55,7 @@ describe("I-05 소스 스캔 — ⑱ 사유를 읽는 엔진 파일", () => {
   const files: string[] = [];
   const walk = (dir: string) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-      const p = path.join(dir, e.name);
+      const p = toPosix(path.join(dir, e.name));
       if (e.isDirectory()) walk(p);
       else if (p.endsWith(".ts")) files.push(p);
     }
