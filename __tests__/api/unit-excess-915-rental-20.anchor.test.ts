@@ -134,3 +134,33 @@ describe("⑳ A2 × 함께 양도 배율 초과 — 단위 몫(재산세제과-9
     expect(byId(on, "c1__excess").income).toBe(91_200_000);
   }, 60_000);
 });
+
+/**
+ * 영 §167의2①1호 — 차손은 「같은 세율을 적용받는 자산」에서 먼저 공제한다. ⑳ 특례 결과에 적용 호(`rateClause`) echo가 없어 다건 차손 통산의
+ * 세율 축(`lossOffsetRateKey`)이 ⑳ 주택을 `solo:`(호 불명)로 떼었다 — 한도 내 차손 카드(§55① 누진표)의 차손이 같은 표의 주택 대신 다른 세율
+ * 그룹(배율 초과 비사업용 토지)으로 갔다.
+ */
+describe("⑳ 결과의 적용 호 echo — 차손 통산 같은 세율 축이 ⑳ 없는 묶음과 같다", () => {
+  type Row = Prop & { lossOffsetRateKey?: string; rateClause?: string; incomeAfterOffset?: number };
+  it("이익·차손 혼합 M1(주택 8억 · 필지1 +2억 · 필지2 −1억, 각 200㎡) → 2,649,428 (수정 전 ⑳ 2,422,840)", async () => {
+    const body = (o: object) => ({
+      ...primary(800_000_000, 600_000_000, o),
+      companionAssets: [landCard(300_000_000, 100_000_000, { assetId: "c1" }), landCard(300_000_000, 400_000_000, { assetId: "c2" })],
+    });
+    const on = await post(body({ rentalHousingException: rhe(true) }));
+    const off = await post(body({}));
+    expect(off.totalTax).toBe(2_649_428);
+    expect(on.totalTax).toBe(2_649_428);
+    const house = byId(on, "primary") as Row;
+    expect(house.lossOffsetRateKey).toBe("prog:104-1-1");
+    expect(house.rateClause).toBe("104-1-1");
+    // 주택 카드 소득금액 끝수 1원(22,857,142 vs 22,857,143 — 카드별 절사 · 기존 수용) 안에서 같은 통산
+    expect(Math.abs(house.incomeAfterOffset! - (byId(off, "primary") as Row).incomeAfterOffset!)).toBeLessThanOrEqual(1);
+  }, 60_000);
+
+  it("단건 ⑳ A2(배율 이내 300㎡) 결과도 적용 호를 싣는다(신고서 ③ 세율구분 코드 — 종전 「-」) · 배율 초과 파트가 있으면 일반 경로처럼 자산 단위 호는 없다", () => {
+    const r = single(1_000_000_000, 400_000_000, 200_000_000, 300, 500_000_000);
+    expect(r.rentalHousingExceptionDetail?.scenarioId).toBe("RH-A2");
+    expect(r.rateClause).toBe("104-1-1");
+  });
+});

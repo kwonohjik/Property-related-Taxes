@@ -72,6 +72,8 @@ import { RENTAL_SURCHARGE_LTHD_EXCLUDED_CRISIS_ACQ_NOTICE } from "./transfer-tax
 import { buildRentalSpecialNotices } from "./transfer-tax-rental-housing-step-notices";
 import { pushRentalTaxStageSteps } from "./transfer-tax-rental-housing-step-notices";
 import { isMultiHouseLthdExclusionEra } from "./data/lthd-multi-house-exclusion-era";
+import { surchargeClauseBeatenByShortTerm } from "./transfer-tax-rate-clause";
+import { splitPartRateClauses } from "./transfer-tax-split-part-rate-clause";
 
 // 요건 판정·조기반환 게이트는 800줄 정책으로 분리 — 기존 import 경로 호환 재export.
 export {
@@ -640,6 +642,20 @@ export function runRentalHousingExceptionStep(
     appliedRate: rheTaxResult.appliedRate,
     progressiveDeduction: rheTaxResult.progressiveDeduction,
     calculatedTax: rheTaxResult.calculatedTax,
+    /**
+     * 엔진이 실제로 적용한 §104① 호 — 일반 경로(`transfer-tax-normal-return.ts`)와 같은 echo. 세액 불변.
+     * 없으면 다건 §102② 차손 통산의 「같은 세율」 축(`lossOffsetRateKey`)이 이 주택을 `solo:`(호 불명)로 떼어, 같은 누진표 자산의 차손을
+     * 먼저 받지 못했다(영 §167의2①1호 — 함께 양도 부수토지 이익·차손 혼합 묶음: ⑳ 2,422,840 · ⑳ 없음 2,649,428). 신고서 ③ 세율구분 코드도 「-」였다.
+     */
+    rateClause: rheTaxResult.rateClause,
+    ...(() => {
+      const c = surchargeClauseBeatenByShortTerm(rheTaxResult);
+      return c ? { surchargeShortTermClause: c } : {};
+    })(),
+    ...(() => {
+      const c = splitPartRateClauses(laterLandTax?.splitPartDetail);
+      return c ? { splitPartRateClauses: c } : {};
+    })(),
     /**
      * E-14g — 중과 판정 echo. 다건 집계는 자산별 세액을 `calcTax`로 다시 구하면서 이 판정을 넘기고
      * (`transfer-tax-aggregate-group-tax.ts` `assetTaxOf`), 없으면 원시 플래그(주택 수 ≥ 2 · 조정지역)로
