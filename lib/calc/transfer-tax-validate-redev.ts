@@ -15,6 +15,9 @@
 
 import { parseAmount } from "@/lib/calc/number-parse";
 import { isRedevPhdTriggered } from "@/lib/calc/redev-phd-trigger";
+import { redevPhdNeedsSec164_8 } from "@/lib/calc/redev-phd-same-sum";
+import { redevPhdSumsEqual } from "@/lib/calc/redev-phd-same-sum";
+import { REDEV_PHD_SAME_SUM_MESSAGE } from "@/lib/calc/redev-phd-same-sum";
 import { householdBuildingCarryoverApplied, landContributedOriginalApt, postApprovalHousingUseInScope, successorGiftHouseholdApplies } from "@/lib/calc/redev-field-scope";
 import { successorGiftHoldingConsolidationApplies } from "@/lib/calc/redev-field-scope";
 import { successorGiftHouseholdStartIssue } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
@@ -517,6 +520,10 @@ export function validateRedevelopmentAsset(
     if (parseAmount(asset.redevBuildingStdPriceAtFirst) < 0) {
       return fieldError("redevBuildingStdPriceAtFirst", `${label}: §164⑦ 본문 — 최초공시 당시 건물 기준시가 입력 필수입니다.`);
     }
+    // 산식 괄호 단서(§164⑧ 준용) — 비율이 1이 되어 최초공시 가격이 그대로 취득당시 가액이 되는 구간. 비울 칸(최초공시일)으로 보낸다.
+    if (redevPhdNeedsSec164_8(asset, isFractionalSplit)) {
+      return fieldError("redevFirstDisclosureDate", `${label}: ${REDEV_PHD_SAME_SUM_MESSAGE}`);
+    }
   } else if (isEstimatedMode && !isHousingRightReceiveEstimated) {
     // 본문 미발동 — 취득당시 라목값 단일 필수 (housing+right+receive+estimated 분기 제외)
     if (parseAmount(asset.redevAcquisitionHousingPrice) <= 0) {
@@ -551,7 +558,8 @@ export function validateRedevelopmentAsset(
    *    게이트) — 좁혀도 계산이 조용히 틀어지지 않는다.
    */
   const phdInputsOnScreen = isEstimatedMode && !isHousingRightReceiveEstimated;
-  if (phdInputsOnScreen && (hasA || hasAnyPhd) && !hasFirstDisclosureDate) {
+  // 두 합계가 같으면 위 괄호 단서 안내대로 최초공시일을 비운 상태다 — A·단가 칸은 가려져 지울 수 없으므로 막지 않는다(취득당시 가격은 위에서 이미 필수).
+  if (phdInputsOnScreen && (hasA || hasAnyPhd) && !hasFirstDisclosureDate && !redevPhdSumsEqual(asset)) {
     return fieldError("redevFirstDisclosureDate", `${label}: A 또는 PHD 단가를 입력하셨다면 최초공시일도 입력하세요. (§164⑦ 본문 트리거)`);
   }
 

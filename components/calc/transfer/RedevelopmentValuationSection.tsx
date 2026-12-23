@@ -22,6 +22,8 @@ import { BuildingStdPriceModalButton } from "@/components/calc/building-std-pric
 import { stdPriceAddressOf } from "@/components/calc/transfer/asset-std-price-address";
 import { prefillAcqLandPrice } from "@/lib/calc/phd-acq-land-price-track";
 import { isRedevPhdTriggered } from "@/lib/calc/redev-phd-trigger";
+import { redevPhdNeedsSec164_8 } from "@/lib/calc/redev-phd-same-sum";
+import { REDEV_PHD_SAME_SUM_MESSAGE } from "@/lib/calc/redev-phd-same-sum";
 import { redevPreApprovalAcqMode } from "@/lib/calc/redev-pre-approval-acq-mode";
 import { redevPreApprovalAcquisitionDate } from "@/lib/calc/redev-carryover-acq-mode";
 import { isRedevCarryoverDonorBasis } from "@/lib/calc/redev-carryover-acq-mode";
@@ -198,6 +200,9 @@ export function RedevelopmentValuationSection({ asset, onChange, isFractionalSpl
    *  술어의 `useEstimatedAcquisition` 조건은 항상 충족된다 — 동작 동일.)
    */
   const isPreDisclosureTriggered = isRedevPhdTriggered(asset, isFractionalSplit);
+
+  // §164⑦ 산식 괄호 단서(§164⑧ 준용) 구간 — ⑧과 같은 판정. 비율 1로 낸 환산취득가를 보이지 않는다.
+  const needsSec164_8 = redevPhdNeedsSec164_8(asset, isFractionalSplit);
 
   const landAreaNumber = parseDecimal(asset.redevLandArea) || undefined;
   // 세 칸(인가일·취득당시·최초공시)이 같은 종전 세대를 조회한다 — 소재지 동·호는 신축 세대라 쓰지 않는다.
@@ -413,7 +418,13 @@ export function RedevelopmentValuationSection({ asset, onChange, isFractionalSpl
           </div>
         )}
 
-        {valuationPreview && (
+        {needsSec164_8 && (
+          <ToneCard tone="amber">
+            <p className="text-xs" data-testid="redev-phd-same-sum-notice">{REDEV_PHD_SAME_SUM_MESSAGE}</p>
+          </ToneCard>
+        )}
+
+        {valuationPreview && !needsSec164_8 && (
           <div className="mt-2 rounded-md bg-rose-100/60 border border-rose-200 p-2 text-xs space-y-1 dark:bg-rose-900/40">
             <p className="font-semibold text-rose-800 dark:text-rose-200">환산취득가 미리보기</p>
             {valuationPreview.canApplyMain && valuationPreview.step1Formula && (

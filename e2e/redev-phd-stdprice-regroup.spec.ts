@@ -23,6 +23,7 @@ function seedForm(acquisitionDate: string) {
           acquisitionDate,
           // ⑤ 라디오를 환산으로 — 이 값이 환산 입력 본문의 게이트다
           useEstimatedAcquisition: true,
+          actualSalePrice: "420000000",
           redevSubject: "right",
           redevApprovalLawBasis: "urban_renovation_art_74",
           redevOriginalAssetType: "housing",
@@ -115,5 +116,32 @@ test.describe("재개발 §164⑦ PHD — 기준시가 항목축 재편", () => 
     await expect(page.getByText("취득당시 주택공시가격").first()).toBeVisible();
     await expect(page.getByRole("button", { name: /건물 기준시가 계산/ })).toHaveCount(0);
     await expect(page.getByText("토지 기준시가", { exact: true })).toHaveCount(0);
+  });
+
+  test("P-4: 두 합계가 같으면 §164⑧ 준용 안내로 막고, 안내대로 하면 다음 단계로 간다", async ({ page }) => {
+    test.setTimeout(90_000);
+    await openAssetStep(page, "2005-04-09"); // 최초공시(2005-04-30)와 같은 연도 · 두 시점 합계 동일
+
+    const notice = page.getByTestId("redev-phd-same-sum-notice");
+    await expect(notice).toBeVisible();
+    await expect(page.getByText("환산취득가 미리보기")).toHaveCount(0);
+
+    const next = page.getByRole("button", { name: "다음", exact: true });
+    const issue = page.getByRole("button", { name: /§164⑧을 준용해야/ });
+    await next.click();
+    await expect(issue).toBeVisible();
+
+    // 안내대로 — 최초공시일을 비우면 취득당시 가격 칸이 나온다
+    const date = page.locator('[data-asset-card-index="0"] [data-field="redevFirstDisclosureDate"]');
+    for (const part of ["일", "월", "연도"]) await date.getByLabel(part, { exact: true }).fill("");
+    await expect(notice).toHaveCount(0);
+    const price = page.locator('[data-asset-card-index="0"] [data-field="redevAcquisitionHousingPrice"] input').first();
+    await price.click();
+    await price.press("ControlOrMeta+a");
+    await price.pressSequentially("85034988");
+    await expect(page.getByText("환산취득가 미리보기")).toBeVisible();
+
+    await next.click();
+    await expect(page.getByRole("button", { name: "보유 상황", exact: true })).toHaveAttribute("aria-current", "step");
   });
 });
