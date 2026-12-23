@@ -47,6 +47,18 @@ export function ParcelDisclosure({
             {pr.expenses > 0 && (
               <Row label={pr.swapApplied ? "필요경비 (자본·양도비 §97②단서)" : pr.estimatedDeduction > 0 ? "필요경비 (자본·양도비)" : "필요경비"} value={`- ${formatKRW(pr.expenses)}`} sub />
             )}
+            {(pr.commonTransferExpenseShare ?? 0) > 0 && (
+              // 함께 양도의 총 양도비 중 이 필지 몫 — 위 필요경비에 들어 있다(「소득세법」 §100② 후단 · 필지 안분 양도가액 비율).
+              <Row
+                label={
+                  pr.estimatedDeduction > 0
+                    ? "총 양도비 몫 (§100② 후단 안분) — 환산이라 개산공제만 공제(§97②2호)"
+                    : "└ 그중 총 양도비 몫 (§100② 후단 안분)"
+                }
+                value={formatKRW(pr.commonTransferExpenseShare ?? 0)}
+                sub
+              />
+            )}
             <Row label="양도차익" value={formatKRW(pr.transferGain)} />
             <Row
               label={`장기보유특별공제 (${(pr.longTermHoldingRate * 100).toFixed(0)}%)`}

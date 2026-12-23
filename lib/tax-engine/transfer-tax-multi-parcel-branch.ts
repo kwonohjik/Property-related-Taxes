@@ -108,6 +108,9 @@ export function handleMultiParcelBranch(
     ownershipRatio: effectiveInput.ownershipRatio,
     // 소득세법 시행령 §163⑨ 단서 1호 — 상속·증여 토지의 필지별 평가액 vs §164④ 가액(1990.8.30. 전 필지만 · `multi-parcel-sec163-9.ts`).
     //   부담부증여 양도(§159)·가업상속공제(§97의2④)는 산식이 달라 넘기지 않는다.
+    // 함께 양도의 총 양도비 몫(`bundled-route.ts`가 넣는 엔진 내부 필드) — 필지로 나뉘지 않은 자산 단위 금액이라 엔진이 필지 안분 양도가액 비율로
+    //   나눈다(계획서 parcel-bundled-common-expense Q-1 a). 함께 양도가 아니면 없다.
+    commonTransferExpense: effectiveInput.parcelCommonTransferExpense,
     sec163_9Cause:
       (effectiveInput.acquisitionCause === "inheritance" || effectiveInput.acquisitionCause === "gift") &&
       effectiveInput.transferType !== "burdened_gift" &&
