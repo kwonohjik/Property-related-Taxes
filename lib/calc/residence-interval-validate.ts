@@ -68,7 +68,7 @@ export function collectResidenceIntervalErrors(args: {
   periods.forEach((p, i) => {
     const label = `거주 구간 #${i + 1}`;
     const firstError = (() => {
-      if (!p.moveInDate) return fieldError(`residencePeriods.${i}.moveInDate`, `${label}: 입주일을 입력하세요.`);
+      if (!p.moveInDate) return fieldError(`residencePeriods.${i}.moveInDate`, `${label}: 입주일을 입력하세요. (거주하지 않았으면 이 구간을 삭제)`);
       if (!p.moveOutDate)
         return fieldError(`residencePeriods.${i}.moveOutDate`, `${label}: 퇴거일을 입력하세요. (양도일까지 거주한 경우 양도일을 퇴거일로 입력)`);
       if (p.moveOutDate < p.moveInDate) return fieldError(`residencePeriods.${i}.moveOutDate`, `${label}: 퇴거일은 입주일보다 이후여야 합니다.`);

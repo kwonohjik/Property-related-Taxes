@@ -90,8 +90,8 @@ describe("RD-1 신규 자산 기본값 — 구간 입력 + 빈 구간 1개", () 
   });
 
   it("[RD-1c] 빈 구간을 그대로 두면 ⑧이 입주일을 요구한다(거주하지 않았으면 구간을 삭제)", () => {
-    expect(calcMsgs(calcForm({}))).toContain("거주 구간 #1: 입주일을 입력하세요.");
-    expect(jMsgs(jForm({}))).toContain("거주 구간 #1: 입주일을 입력하세요.");
+    expect(calcMsgs(calcForm({}))).toContain("거주 구간 #1: 입주일을 입력하세요. (거주하지 않았으면 이 구간을 삭제)");
+    expect(jMsgs(jForm({}))).toContain("거주 구간 #1: 입주일을 입력하세요. (거주하지 않았으면 이 구간을 삭제)");
     // 짝 — 구간을 지우면 통과한다
     expect(calcMsgs(calcForm({ residencePeriods: [] })).some((m) => m.startsWith("거주 구간 #1"))).toBe(false);
     expect(jMsgs(jForm({ residencePeriods: [] })).some((m) => m.startsWith("거주 구간 #1"))).toBe(false);

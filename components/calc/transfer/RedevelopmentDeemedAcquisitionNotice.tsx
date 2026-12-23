@@ -20,6 +20,7 @@ export function RedevelopmentDeemedAcquisitionNotice({
   bgPreDeemed = false,
   bgActualFieldCause = null,
   shareCard = false,
+  isSuccessorApt = false,
 }: {
   acquisitionCause?: string;
   /** 부담부증여 — ⑤ 실가·환산 라디오가 없고 의제취득일 전이면 §166③ 칸이 늘 뜬다(`redevPreApprovalAcqMode` · PR-7b-4) */
@@ -33,6 +34,8 @@ export function RedevelopmentDeemedAcquisitionNotice({
   bgActualFieldCause?: "inheritance" | "gift" | null;
   /** 축 B 지분 카드(자산 2~N) — 입력 위치가 이 카드 위 지분 토글이다. */
   shareCard?: boolean;
+  /** 승계조합원 완공 APT — 종전자산·⑤ 산정 방식이 없다(취득가액 안내는 아래 승계조합원 상자가 한다). */
+  isSuccessorApt?: boolean;
 }) {
   if (isBurdenedGift && !bgPreDeemed) {
     // 부담부증여(의제취득일 이후) — 실지취득가액 칸이 쓰이지 않는 방식(재개발 기준시가 · 환산 · 담보 승 · 승계 입주권)이면 평가액을 넣을 칸이 없어 띄우지 않는다
@@ -54,6 +57,7 @@ export function RedevelopmentDeemedAcquisitionNotice({
       </ToneCard>
     );
   }
+  if (isSuccessorApt && !isBurdenedGift) return null;
   // ③(§166③)의 입력 위치 — 일반 양도는 ⑤ 라디오의 「환산취득가액」, 부담부증여는 아래 §166③ 칸(라디오 없음)
   const sec166Where = isBurdenedGift ? "아래 §166③ 칸" : "아래 ⑤에서 「환산취득가액」 선택 시";
   if (acquisitionCause === "inheritance") {

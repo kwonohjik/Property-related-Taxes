@@ -353,6 +353,10 @@ export function applyRedevelopmentOverrides(
     } else if (isRightReceive) {
       expItem.formula = "분할별 필요경비 합 — 인가전 개산공제(§163⑥) 또는 필요경비(나목 비율 안분) + 인가후 필요경비";
       expItem.legalBasis = "소득세법 시행령 §163⑥";
+    } else if (redev.successorMemberApplied === true) {
+      // 「승계조합원 신축APT」 칸 산식(개산공제·§97②2호 단서 포함)이 곧 합계 산식이다.
+      expItem.formula = "합계 필요경비 = 「승계조합원 신축APT」 칸의 필요경비 (승계조합원은 §166 안분을 하지 않음)";
+      expItem.legalBasis = "소득세법 §97 ①";
     } else {
       // 개산공제는 환산(또는 부담부증여 기준시가) 때만 — 분할 행(`buildRedevExpenseFormula`)과 같은 술어로 가른다.
       const lumpApplied = (redev.estimatedLumpDeduction ?? 0) > 0;
@@ -373,6 +377,9 @@ export function applyRedevelopmentOverrides(
     } else if (isRightReceive) {
       gainItem.formula = "입주권 §166①2호 분할별 양도차익 합 = 인가전(나목 축소) + 인가후 분(가목)";
       gainItem.legalBasis = "소득세법 시행령 §166①2호 가목·나목";
+    } else if (redev.successorMemberApplied === true) {
+      gainItem.formula = "양도차익 = 양도가액 − 취득가액 − 필요경비 (승계조합원은 §166 안분을 하지 않는 단순 차감)";
+      gainItem.legalBasis = "소득세법 시행령 §162 ① 4호";
     } else {
       gainItem.formula = isRightSubject
         ? "입주권 §166①1호 분할별 양도차익 합 = 인가전 + 인가후·청산금"
@@ -397,6 +404,9 @@ export function applyRedevelopmentOverrides(
     } else if (isRightReceive) {
       ltItem.formula = "§95② 본문 괄호 + §166⑤1호 — 인가전(나목) 분만 장기보유특별공제 적용. 인가후 분(가목) 장기보유특별공제 0 (§94①2호)";
       ltItem.legalBasis = "소득세법 §95② 본문 괄호 · §94①2호 · 시행령 §166⑤1호 · §166①2호 가목";
+    } else if (redev.successorMemberApplied === true) {
+      ltItem.formula = "승계조합원 신축주택 — 준공일(사용승인서 교부일)부터 양도일까지의 보유기간으로 장기보유특별공제 적용";
+      ltItem.legalBasis = "소득세법 §95② · 시행령 §162①4호";
     } else {
       ltItem.formula = isRightSubject
         ? "§95② 본문 괄호 + §166⑤1호 — 인가전 분만 장기보유특별공제 적용 (취득일~인가일 기산). 인가후·청산금 분 장기보유특별공제 0"
@@ -414,20 +424,24 @@ export function applyRedevelopmentOverrides(
     redevLthdPart(redev.preApproval, part) + redevLthdPart(redev.postApprovalExistingHouse, part) + redevLthdPart(redev.settlement, part);
   const holdingTotal = branchSum("holding");
   const residenceTotal = branchSum("residence");
-  const splitNote = "재개발은 분기별로 표1·표2를 따로 적용한다 — 분기별 보유기간분·거주기간분의 합";
+  const isSuccessor = redev.successorMemberApplied === true;
+  const splitNote = isSuccessor ? undefined : "재개발은 분기별로 표1·표2를 따로 적용한다 — 분기별 보유기간분·거주기간분의 합";
+  const partLegal = isSuccessor ? "소득세법 §95② · 시행령 §162①4호" : "소득세법 §95② · 시행령 §166⑤";
+  const partPrefix = isSuccessor ? "" : "분기별 ";
+  const partSuffix = isSuccessor ? "" : " 합";
   const ltHoldItem = items.get("ltHoldingPart");
   if (ltHoldItem) {
     ltHoldItem.value = holdingTotal;
-    ltHoldItem.formula = `분기별 보유기간분 합 ${fmt(holdingTotal)}`;
-    ltHoldItem.legalBasis = "소득세법 §95② · 시행령 §166⑤";
+    ltHoldItem.formula = `${partPrefix}보유기간분${partSuffix} ${fmt(holdingTotal)}`;
+    ltHoldItem.legalBasis = partLegal;
     ltHoldItem.note = splitNote;
     ltHoldItem.perAsset = buildRedevPerAssetForLthdPart(redev, "holding", subject, settlementDirection);
   }
   const ltResItem = items.get("ltResidencePart");
   if (ltResItem) {
     ltResItem.value = residenceTotal;
-    ltResItem.formula = residenceTotal > 0 ? `분기별 거주기간분 합 ${fmt(residenceTotal)}` : "0 (거주기간 공제가 있는 분기 없음 — 표1)";
-    ltResItem.legalBasis = "소득세법 §95② · 시행령 §166⑤";
+    ltResItem.formula = residenceTotal > 0 ? `${partPrefix}거주기간분${partSuffix} ${fmt(residenceTotal)}` : isSuccessor ? "0 (거주기간 공제 없음 — 표1)" : "0 (거주기간 공제가 있는 분기 없음 — 표1)";
+    ltResItem.legalBasis = partLegal;
     ltResItem.note = splitNote;
     ltResItem.perAsset = buildRedevPerAssetForLthdPart(redev, "residence", subject, settlementDirection);
   }
@@ -437,7 +451,9 @@ export function applyRedevelopmentOverrides(
   if (incomeItem) {
     incomeItem.formula = isReceiveOnly
       ? "청산금 수령분 양도차익 − 장기보유특별공제"
-      : "재개발 §166 분할별 (양도차익 − 장기보유특별공제) 합";
+      : isSuccessor
+        ? "양도차익 − 장기보유특별공제"
+        : "재개발 §166 분할별 (양도차익 − 장기보유특별공제) 합";
     incomeItem.legalBasis = "소득세법 §95①";
     incomeItem.perAsset = buildRedevPerAssetForIncome(redev, subject, settlementDirection);
   }

@@ -87,6 +87,7 @@ import { hasRentalSplitColumns, rentalSplitTwoColFinancials } from "./FilingForm
 import { fillSplitRateCodeCells, splitPartColumnsOf } from "./FilingFormSplitRateCode";
 import { fillSplitCarryoverCells } from "./FilingFormTableSplitCarryover";
 import { buildAggregateRows } from "./FilingFormTableAggregateHelpers";
+import { displayAcquisitionDateOf } from "./FilingFormTableDateHelpers";
 import { fillRedev4SplitBranchData, fillRedevRightPayBranchData, fillRedevRightReceiveBranchData, fillRedevRightLandPayBranchData } from "./FilingFormTableRedevRows";
 import { buildRowsFromOrder, fmtRatePct } from "./FilingFormTableRowDefs";
 import { resolveFilingRateCode } from "./filing-rate-code";
@@ -138,7 +139,7 @@ export function buildRows(
   const acquisitionDate =
     acquisitionDateOverride && acquisitionDateOverride !== ""
       ? acquisitionDateOverride
-      : ((splitCarryover?.buildingGifted ? splitCarryover.giftRegistryDate : undefined) || primary?.acquisitionDate) ?? "";
+      : (splitCarryover?.buildingGifted ? splitCarryover.giftRegistryDate : undefined) || displayAcquisitionDateOf(primary);
 
   // 양도가액 표시 — 지분 모드(자산 1건 + ratio < 1.0) 방어적 처리:
   //   form.contractTotalPrice는 100% 기준값이므로, 자산이 지분이라면 × ratio 적용해서 본 자산의 지분분 표시.
