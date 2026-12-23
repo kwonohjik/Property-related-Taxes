@@ -84,6 +84,10 @@ const LTHD_TABLE_GROUP_BASIS: Record<string, string> = {
 /** ⑯처럼 단정하지 않는 자산(토지·건물 분리·재개발) */
 const LTHD_TABLE_GROUP_UNDETERMINED = "자산 안에서 표1·표2 구분(자산별 펼침 참고)";
 
+/** 공제액 0원·엔진 sub-step 없음 — 어느 표로도 계산하지 않은 결과의 보유·거주 기간분 표시 */
+const NO_LTHD_NOTE = "장기보유특별공제 없음 (공제액 0원)";
+const NO_LTHD_FORMULA = "0 (장기보유특별공제 없음)";
+
 /** 3단계 항목(`ltDeduction` 외 부분별 행)을 `items`에 set 한다. */
 export function setLongTermDeductionItems(
   items: Map<string, StatementItem>,
@@ -230,12 +234,21 @@ export function setLongTermDeductionItems(
   const lthd982Basis = `${TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2}① · 소득세법 §95② 표2`;
   const {
     exclusionLabel: lthdExclusionLabel,
-    holdingFormula: lthHoldingFallbackFormula,
-    residenceFormula: lthResidenceFallbackFormula,
+    holdingFormula: lthHoldingTableFormula,
+    residenceFormula: lthResidenceTableFormula,
   } = buildLthdFallbackFormulas({
     result, isAggregate, totalHoldingMs, residenceMs, useTable2, totalLth, lthSplit, transferDate,
     lthd982HoldingRatePct: lthd982RatePct,
   });
+  /**
+   * 공제액 0원인데 엔진 sub-step도 없으면 어느 표로 계산한 결과가 아니다(전액 비과세·양도차손·보유 3년 미만 등).
+   * 이런 결과는 판정 표지(`lthdTable2OneHouseAxis`)도 없어 `table2Fallback`이 화면 거주 ≥ 24개월로 「표2」를 추정했다 —
+   * 2주택 양도차손에도 「1세대1주택 … 표2」·근거 §95② 표2·표2 산식이 붙었다. 표1·표2를 단정하지 않는다(배제 사유가 있으면 그것이 먼저).
+   */
+  const noLthd = totalLth <= 0 && !lthHoldingStep && !lthResidenceStep && lthd982RatePct === undefined && !lthdExclusionLabel;
+  const lthHoldingFallbackFormula = noLthd ? NO_LTHD_FORMULA : lthHoldingTableFormula;
+  const lthResidenceFallbackFormula = noLthd ? NO_LTHD_FORMULA : lthResidenceTableFormula;
+  const lthdPartBasis = noLthd ? "소득세법 §95②" : tableBasis;
 
   if (mu) {
     // 겸용 — 주택분(표1/표2 보유·거주) + 비주택분(상가, 표1 보유) 분리.
@@ -363,7 +376,7 @@ export function setLongTermDeductionItems(
       label: " 보유 기간분 장특",
       value: aggLthdTotals?.holdingAmount ?? lthHoldingStep?.amount ?? lthSplit.holdingAmount,
       formula: aggLthdTotals ? aggSumFormula((s) => s.holdingAmount) : (lthHoldingStep?.formula ?? lthHoldingFallbackFormula),
-      legalBasis: lthHoldingStep?.legalBasis ?? (lthd982RatePct !== undefined ? lthd982Basis : tableBasis),
+      legalBasis: lthHoldingStep?.legalBasis ?? (lthd982RatePct !== undefined ? lthd982Basis : lthdPartBasis),
       note: lthdExclusionLabel
         ? lthdExclusionLabel
         : mixedTableNote
@@ -373,8 +386,13 @@ export function setLongTermDeductionItems(
         : result.usageConversionDetail
           // §95⑤ — 보유분이 표2 단독이 아니라 「비주택 기간 표1 + 주택 기간 표2」다.
           ? `비주택 → 주택 용도변경 (§95⑤) — 비주택 ${result.usageConversionDetail.nonHousingYears}년 표1 ${result.usageConversionDetail.table1Pct}% + 주택 ${result.usageConversionDetail.housingYears}년 표2 ${result.usageConversionDetail.table2HoldingPct}%`
+          : noLthd
+            ? NO_LTHD_NOTE
+          // 「고가주택」·「(거주 ≥ 24개월)」은 쓰지 않는다 — 법문(§95② 단서)에 고가주택 한정이 없고, 2019.12.31. 이전 양도분은
+          // 거주 요건이 없으며(영 §159의3 · 대통령령 제29242호 부칙 제3조), 2020.1.1. 이후에도 상생임대(영 §155의3①)·동일세대 통산
+          // (사전-2025-법규재산-0506)으로 본인 거주 2년 미만인 표2가 있다(2026-12-24 조사 · 사용자 결정 A).
           : useTable2
-            ? "1세대1주택 고가주택 표2 적용 (거주 ≥ 24개월)"
+            ? "1세대1주택 표2 적용"
             : "표1 적용 — 거주분 0 (거주 미충족 또는 일반 자산)",
       perAsset: ltHoldingPerAsset,
     });
@@ -382,7 +400,7 @@ export function setLongTermDeductionItems(
       label: " 거주 기간분 장특",
       value: aggLthdTotals?.residenceAmount ?? lthResidenceStep?.amount ?? lthSplit.residenceAmount,
       formula: aggLthdTotals ? aggSumFormula((s) => s.residenceAmount) : (lthResidenceStep?.formula ?? lthResidenceFallbackFormula),
-      legalBasis: lthResidenceStep?.legalBasis ?? (lthd982RatePct !== undefined ? lthd982Basis : tableBasis),
+      legalBasis: lthResidenceStep?.legalBasis ?? (lthd982RatePct !== undefined ? lthd982Basis : lthdPartBasis),
       perAsset: ltResidencePerAsset,
     });
   }

@@ -103,5 +103,6 @@ test("E1·E2 길음동 — 건물만 본인 + 3시점 환산이 1단계를 넘�
 
   // E2 — 명세서의 보유·거주 기간분 줄이 표1 문구다
   await expect(page.getByText("표1 적용 — 거주분 0 (거주 미충족 또는 일반 자산)").first()).toBeAttached();
-  await expect(page.getByText("1세대1주택 고가주택 표2 적용 (거주 ≥ 24개월)")).toHaveCount(0);
+  // 표2 문구는 2026-12-24 「1세대1주택 표2 적용」으로 바뀌었다 — 옛 문자열로 `toHaveCount(0)`을 두면 조용히 헛통과한다.
+  await expect(page.getByText(/1세대1주택 (고가주택 )?표2 적용/)).toHaveCount(0);
 });

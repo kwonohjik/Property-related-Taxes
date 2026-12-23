@@ -95,7 +95,7 @@ describe("다건·묶음 상세명세서 장특 줄 — 적용 표는 자산별 
   it("T3 [짝] 고가주택(표2) + 차손 토지(공제 0) → 표2 문구 유지", () => {
     const { a, holding } = statement([house("H1"), land("L1", 100_000_000)]);
     expect(a.properties.find((p: Any) => p.propertyId === "L1").longTermHoldingDeduction).toBe(0);
-    expect(holding.note).toBe("1세대1주택 고가주택 표2 적용 (거주 ≥ 24개월)");
+    expect(holding.note).toBe("1세대1주택 표2 적용");
     expect(holding.legalBasis).toBe("소득세법 §95② 표2");
   });
 
