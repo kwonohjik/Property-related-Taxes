@@ -33,6 +33,9 @@ import { usesUnlistedSupplementaryValuation } from "./supplementary-valuation-ma
 import { isSection165_4_1ReversalCorp } from "./section165-4-reversal-corp";
 import { getValuationWeights } from "./valuation-165-4-basis";
 import { resolveNetAssetOnlyBasis } from "./net-asset-only-basis";
+import { isFacilityRight } from "./stock-facility-right";
+import { facilityEstimatedBasis } from "./stock-facility-right-valuation";
+import { facilitySampleBasis } from "./stock-facility-right-valuation";
 import { apply163_9Conversion, resolveTransferStd } from "./apply-163-9-conversion";
 import { STOCK_ESTIMATED_EXPENSE_RATE } from "@/lib/tax-engine/legal-codes/stock";
 import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
@@ -132,7 +135,10 @@ export function resolveAcquisitionBasis(
     // 환산취득가
     usedEstimatedAcquisition = true;
 
-    if (input.acquiredBeforeListing) {
+    if (isFacilityRight(input)) {
+      ({ acquisitionPrice, estimatedBase, valuationDetail } = facilityEstimatedBasis(input, transferPrice));
+
+    } else if (input.acquiredBeforeListing) {
       // [C-3] 거래정지(양도)+취득후상장은 법령상 양립 불가(§165⑤ 양도일 §3항 전제 ↔ §52의2③ 거래정지 제외).
       //   validate G-5 + Zod refine 이중 차단 → 본 분기는 거래정지 미동반 전제(post-listing 先行 안전).
       // 취득 후 상장 — §165⑤ 본문 (1주당 취득기준시가) + 시령 §176의2②1호 환산 (D-2 정정)
@@ -333,6 +339,9 @@ export function resolveAcquisitionBasis(
         warningsDelta.push("§165⑨ — 상장 양도·취득 종가평균이 동일합니다(§81④ 2호, 보정 없음).");
       }
     }
+
+  } else if (acquisitionMode === "sale_case" && isFacilityRight(input)) {
+    ({ acquisitionPrice, estimatedBase, valuationDetail } = facilitySampleBasis(input));
 
   } else if (acquisitionMode === "sale_case") {
     // R-1' 매매사례가액 — 영§176의2③1호 (주권상장법인 주식등 제외)

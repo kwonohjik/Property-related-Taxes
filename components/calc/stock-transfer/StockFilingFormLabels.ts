@@ -37,6 +37,7 @@ export function sectionLabel(appliedSection94: StockTransferResult["appliedSecti
     "①3나_본문": "§94①3 나목 본문 — 비상장",
     "①3나_단서": "§94①3 나목 단서 — K-OTC",
     "①3다": "§94①3 다목 — 국외주식",
+    "①4나": "§94①4 나목 — 시설물이용권(회원권)",
     "①4다": "§94①4 다목 — 과점주주",
     "①4라": "§94①4 라목 — 부동산과다보유",
     // §94 각 호의 「양도」가 아니라 §118의9 **간주양도**다.
@@ -126,6 +127,7 @@ export function taxCategoryLabel(cat: StockTransferResult["taxCategory"]): strin
     unlisted_non_major: "비상장 소액",
     kotc_sme_mid_exempt: "K-OTC 중소·중견 (비과세)",
     kotc_venture_exempt: "K-OTC 벤처 (비과세)",
+    other_asset_facility_right: "시설물이용권·회원권 (§94①4 나목)",
     other_asset_block_shareholder: "과점주주 (§94①4 다목)",
     other_asset_heavy_re: "부동산과다보유 (§94①4 라목)",
     // §104①9호 — 분류는 다목·라목 그대로이고 세율만 기본세율 + 10%p다.
@@ -166,13 +168,17 @@ export function isExitTaxCategory(result: StockTransferResult): boolean {
 }
 
 /**
- * 기타자산 주식(§94①4호 다목·라목)인가 — §94② 우선으로 4호가 된 상장·비상장 주식 포함(엔진 `appliedSection94`).
+ * 기타자산(§94①4호 나목 회원권 · 다목·라목 주식)인가 — §94② 우선으로 4호가 된 상장·비상장 주식 포함(엔진 `appliedSection94`).
  *
  * 예정신고 기한이 §105①**1호**(양도일이 속하는 **달**의 말일부터 2개월)이고, 세율은 §104①1호(§55①) 또는 9호다.
  * 반기 기준(§105①2호)은 §94①3호 가목·나목 주식에만 걸린다.
  */
 export function isOtherAssetStock(result: StockTransferResult): boolean {
-  return result.appliedSection94 === "①4다" || result.appliedSection94 === "①4라";
+  return (
+    result.appliedSection94 === "①4나" ||
+    result.appliedSection94 === "①4다" ||
+    result.appliedSection94 === "①4라"
+  );
 }
 
 /** §104①9호(비사업용 토지 과다소유법인 주식) 분류인가 — 세율표가 §104①9호 표(16~55%)다. */

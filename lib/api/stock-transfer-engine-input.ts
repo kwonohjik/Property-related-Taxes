@@ -20,6 +20,11 @@ export function buildEngineInput(coerced: Record<string, unknown>): StockTransfe
     //    (엔진은 자기 산출값을 그대로 쓰고 아무도 실패하지 않는다). anchor W-5.
     crossLossOffsetIncome: coerced.crossLossOffsetIncome as number | undefined,
     marketType: coerced.marketType as StockTransferInput["marketType"],
+    // ⑭ 회원권 — 누락하면 기타자산 주식(라목)으로 조용히 계산된다
+    otherAssetKind: coerced.otherAssetKind as StockTransferInput["otherAssetKind"],
+    facilityStdPriceAtAcquisition: coerced.facilityStdPriceAtAcquisition as number | undefined,
+    facilityStdPriceAtTransfer: coerced.facilityStdPriceAtTransfer as number | undefined,
+    facilityEstimateBasis: coerced.facilityEstimateBasis as StockTransferInput["facilityEstimateBasis"],
     isMajorShareholder: coerced.isMajorShareholder as boolean,
     selfShareRatio: coerced.selfShareRatio as number,
     selfMarketCap: coerced.selfMarketCap as number,

@@ -50,6 +50,20 @@ export type StockTransferInput = {
   // §94①3 — 시장 분류
   marketType: "kospi" | "kosdaq" | "konex" | "unlisted" | "other_asset";
 
+  /**
+   * §94①4호 **나목** 시설물이용권(회원권) — `marketType: "other_asset"`일 때만 의미가 있다.
+   * 미지정 = 종전 다목·라목 주식. 판정은 `isFacilityRight`(`stock-facility-right.ts`) 한 곳만 쓴다.
+   *   "facility_right"       골프·콘도 등 이용권
+   *   "facility_right_share" 이용권이 딸린 주식(주주회원권)
+   */
+  otherAssetKind?: "facility_right" | "facility_right_share";
+  /** 취득 당시 시가표준액(원·총액) — 영 §165⑧3호. 고시 전 취득이면 산정한 가액을 그대로 받는다 */
+  facilityStdPriceAtAcquisition?: number;
+  /** 양도 당시 시가표준액(원·총액) — 영 §165⑧3호 */
+  facilityStdPriceAtTransfer?: number;
+  /** 추계 취득가액의 종류 — 계산은 `sale_case`로 같고 결과 표시만 가른다(영 §176의2③1호·2호) */
+  facilityEstimateBasis?: "sale_case" | "appraisal";
+
   // 대주주 판정 (시행령 §157) — 2-step 판정
   isMajorShareholder: boolean;
   /** 본인 단독 지분율 (0.01 = 1%) */
@@ -1049,6 +1063,8 @@ export type StockTransferResult = {
      */
     | "other_asset_block_shareholder_nbl"
     | "other_asset_heavy_re_nbl"
+    /** §94①4호 나목 — 시설물이용권(회원권). 세율은 §104①1호(§55① 기본세율) */
+    | "other_asset_facility_right"
     | "out_of_scope_foreign"
     | "foreign_stock"
     | "exit_tax";
@@ -1073,6 +1089,7 @@ export type StockTransferResult = {
      * 국외주식이 이 결과 타입에 들어올 수 없었다.
      */
     | "①3다"
+    | "①4나"
     | "①4다"
     | "①4라"
     /**
@@ -1168,7 +1185,9 @@ export type StockTransferResult = {
       | "acq_face_value_only"
       | "post_listing_conversion"
       | "monthly_avg_listed"
-      | "halt_acquisition_conversion";
+      | "halt_acquisition_conversion"
+      /** 시설물이용권 — 지방세 시가표준액 비율 환산(영 §165⑧3호·§176의2②1호) */
+      | "facility_standard_value";
     weightedAvgPerShare?: number;
     /** 80% 하한 적용 여부 (§165④1 단서) — **양도**기준시가 */
     netAssetFloorApplied: boolean;

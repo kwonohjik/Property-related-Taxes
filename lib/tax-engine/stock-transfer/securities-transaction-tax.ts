@@ -49,6 +49,7 @@ import {
  */
 export interface SecuritiesTaxParams {
   marketType: StockTransferInput["marketType"];
+  otherAssetKind?: StockTransferInput["otherAssetKind"];
   isKOTCTrading: boolean;
   /**
    * 미제공 시 과거 거래일 경고 생략 (C-09 게이트 건너뜀).
@@ -131,6 +132,10 @@ export function calcSecuritiesTransactionTax(
   // 증권거래세법 §2 본문: "주권·지분의 양도 전부" 과세 대상.
   // other_asset 분류여도 실제 주권 양도이면 과세 가능.
   // 시장 구분이 없어 세율 단정 불가 → 0 반환 + C-06 경고.
+  // 시설물이용권(회원권) — 이용권은 주권이 아니라 안내할 증권거래세가 없다. 주주회원권은 주권이라 아래 안내를 받는다.
+  if (params.otherAssetKind === "facility_right" && marketType === "other_asset") {
+    return buildZeroResult(undefined);
+  }
   if (marketType === "other_asset") {
     return buildZeroResult(
       "주권 양도 해당 시 증권거래세 별도 발생 — 시장 구분 확인 필요",

@@ -23,6 +23,7 @@ import type { FamilyBusinessRateBasis } from "@/lib/tax-engine/family-business-a
 import { basisToFraction } from "@/lib/tax-engine/family-business-applied-rate";
 import { calcFamilyBusinessImputedAcquisitionPrice } from "@/lib/tax-engine/family-business-imputed-acquisition";
 import { isFamilyBusinessAssetScopeDecreeEra, isFamilyBusinessCgtEra } from "@/lib/tax-engine/data/family-business-cgt-era";
+import { isFacilityRight } from "@/lib/tax-engine/stock-transfer/stock-facility-right";
 import { stockFamilyBusinessInputError } from "@/lib/tax-engine/stock-transfer/stock-family-business-input-check";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { effectiveSingleAcquisitionCause } from "./stock-acquisition-cause";
@@ -44,6 +45,8 @@ export function isStockFbDomesticMarket(marketType: StockFbForm["marketType"]): 
 
 /** 카드를 보이는 조건 — 국내 시장 ∧ 단건 취득원인이 상속(분할 모드는 lot 원인이 정본이라 「매매」로 파생 → 안 보임) */
 export function isStockFbCardVisible(form: StockFbForm): boolean {
+  // 회원권(시설물이용권)은 가업상속 재산(상증령 §15⑤2호의 주식등)이 아니다
+  if (isFacilityRight(form)) return false;
   return isStockFbDomesticMarket(form.marketType) && effectiveSingleAcquisitionCause(form) === "inheritance";
 }
 

@@ -128,6 +128,7 @@ const TAX_CATEGORY_LABEL: Record<StockTransferResult["taxCategory"], string> = {
   unlisted_non_major: "§94①3 나목 — 비상장 소액",
   kotc_sme_mid_exempt: "§94①3 나목 단서 — K-OTC 중소·중견 비과세",
   kotc_venture_exempt: "조특법 §14①7호 — K-OTC 벤처 비과세",
+  other_asset_facility_right: "§94①4 나목 — 시설물이용권(회원권)",
   other_asset_block_shareholder: "§94①4 다목 — 과점주주",
   other_asset_heavy_re: "§94①4 라목 — 부동산과다보유",
   other_asset_block_shareholder_nbl: "§94①4 다목 — 과점주주 (§104①9호 비사업용토지 과다소유법인)",
@@ -147,6 +148,7 @@ const CATEGORY_LAW_MAP: Record<StockTransferResult["taxCategory"], string> = {
   unlisted_non_major: "소득세법 §94①3 나목",
   kotc_sme_mid_exempt: "소득세법 §94①3 나목 단서",
   kotc_venture_exempt: "조세특례제한법 §14①7호",
+  other_asset_facility_right: "소득세법 §94①4 나목",
   other_asset_block_shareholder: "소득세법 §94①4 다목",
   other_asset_heavy_re: "소득세법 §94①4 라목",
   // 세율 근거가 §104①9호로 갈리므로 법령근거도 그쪽을 가리킨다(분류 자체는 다목·라목 그대로).

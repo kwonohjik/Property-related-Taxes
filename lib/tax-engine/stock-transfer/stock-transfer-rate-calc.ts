@@ -123,6 +123,7 @@ export function resolveStockRateKey(
     // 기타자산 — §55① 누진(§104①9호는 +10%p). §102①1호 그룹이라 주식과 섞이지 않는다.
     case "other_asset_block_shareholder":
     case "other_asset_heavy_re":
+    case "other_asset_facility_right":
       return "other_asset_progressive";
     case "other_asset_block_shareholder_nbl":
     case "other_asset_heavy_re_nbl":
@@ -214,7 +215,8 @@ export function applyStockTaxRate(
     // 기타자산 §55 누진 8단계 (§104①1호)
     // --------------------------------------------------------
     case "other_asset_block_shareholder":
-    case "other_asset_heavy_re": {
+    case "other_asset_heavy_re":
+    case "other_asset_facility_right": {
       const { rate, deduction, tax } = calcProgressiveTaxFromBrackets(
         taxBase,
         basicProgressiveBracketsFor(transferDate),

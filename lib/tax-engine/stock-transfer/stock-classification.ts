@@ -11,6 +11,7 @@
 import type { StockTransferInput, StockTransferResult } from "./types/stock-transfer.types";
 import { getMajorShareholderThreshold } from "./stock-rate-tables";
 import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
+import { isFacilityRight } from "./stock-facility-right";
 import { isNblRateDeferralWindow } from "@/lib/tax-engine/data/nbl-rate-deferral-era";
 import {
   judgeBlockShareholderGate,
@@ -214,6 +215,7 @@ const SECTION_94_4_CATEGORIES: ReadonlySet<StockTransferResult["taxCategory"]> =
   "other_asset_heavy_re",
   "other_asset_block_shareholder_nbl",
   "other_asset_heavy_re_nbl",
+  "other_asset_facility_right",
 ]);
 
 /** 분류 결과가 §94①4호(기타자산)인가 — 의제취득일(영 §162⑦1호) 등 4호 축 판정의 엔진 정본 */
@@ -393,6 +395,16 @@ function classifySection94(
     marketType === "kosdaq" ||
     marketType === "konex" ||
     marketType === "unlisted";
+
+  // §94①4호 나목 — 시설물이용권. 다목 게이트·라목·9호(비사업용 토지 과다소유법인)는 이 목에 없다.
+  if (isFacilityRight(input)) {
+    return {
+      taxCategory: "other_asset_facility_right",
+      appliedSection94: "①4나",
+      section94_2Applied: false,
+      basicDeductionGroup: "real_estate_and_other_asset",
+    };
+  }
 
   // §94② 우선순위: 3호+4호 동시 충족 시 4호(기타자산) 강제
   if (hasSection94_3 && hasSection94_4) {

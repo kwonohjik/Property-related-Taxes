@@ -213,6 +213,11 @@ export const specificMatchingSchema = z.object({
 export const stockTransferInputSchema = z.object({
   // §94①3 시장 분류
   marketType: marketTypeSchema,
+  // ⑫ 회원권(시설물이용권 §94①4호 나목) — `marketType: "other_asset"`의 하위 종류와 시가표준액(영 §165⑧3호)
+  otherAssetKind: z.enum(["facility_right", "facility_right_share"]).optional(),
+  facilityStdPriceAtAcquisition: z.number().int().positive().optional(),
+  facilityStdPriceAtTransfer: z.number().int().positive().optional(),
+  facilityEstimateBasis: z.enum(["sale_case", "appraisal"]).optional(),
 
   // 대주주 판정 (시행령 §157) — 2-step
   isMajorShareholder: z.boolean(),

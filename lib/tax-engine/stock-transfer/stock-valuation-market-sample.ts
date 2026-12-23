@@ -79,6 +79,8 @@ export function evaluateMarketSample(input: {
   acquisitionDateLabel?: string;
   acquisitionMarketSamplePrice?: number;
   acquisitionMarketSampleDate?: Date;
+  /** 감정가액이면 문구의 이름과 조문(영 §176의2③2호)이 달라진다 — 계산은 같다 */
+  isAppraisal?: boolean;
 }): MarketSampleEvaluationResult {
   const warnings: string[] = [];
   const appliedRules: string[] = [];
@@ -98,7 +100,9 @@ export function evaluateMarketSample(input: {
       acquisitionOverThreeMonths = isOverThreeMonths(acquisitionDeltaDays);
       if (acquisitionOverThreeMonths) {
         warnings.push(
-          `취득 매매사례 거래일이 ${input.acquisitionDateLabel ?? "취득일"}과 ${acquisitionDeltaDays}일 차이 — 시행령 §176의2③1호 본문 "전후 3개월" 초과. 결정·경정 단계 부인 가능성 안내.`,
+          input.isAppraisal
+            ? `감정가액 기준일이 ${input.acquisitionDateLabel ?? "취득일"}과 ${acquisitionDeltaDays}일 차이 — 시행령 §176의2③2호 "전후 3개월" 초과. 결정·경정 단계 부인 가능성 안내.`
+            : `취득 매매사례 거래일이 ${input.acquisitionDateLabel ?? "취득일"}과 ${acquisitionDeltaDays}일 차이 — 시행령 §176의2③1호 본문 "전후 3개월" 초과. 결정·경정 단계 부인 가능성 안내.`,
         );
       }
     }

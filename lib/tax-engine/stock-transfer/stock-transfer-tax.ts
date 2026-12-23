@@ -26,6 +26,7 @@ import type { ExitTaxInput, ExitTaxResult } from "./types/exit-tax.types";
 import { calculateForeignStockTaxResolved } from "./foreign-stock-resolved";
 import { calculateExitTax } from "./exit-tax";
 import { classifyStockTransfer } from "./stock-classification";
+import { isFacilityRight } from "./stock-facility-right";
 import { isSection94_4Category } from "./stock-classification";
 import { calcHoldingPeriod, calcBasicDeduction, floorTaxBase, floorTen, applyDeemedAcquisitionDate, buildAppliedThreshold, buildPriorAggregation, isSplitMode } from "./stock-transfer-helpers";
 import { applyClause168_2 } from "./stock-transfer-helpers";
@@ -330,13 +331,17 @@ export function calculateStockTransferTaxInternal(input: StockTransferInput): St
 
   if (input.carryoverOutcome === "applied") {
     warnings.push(
-      "§97의2① 이월과세 적용 — 취득가액을 증여자 취득 당시 금액으로 승계하고, " +
-        "세율 보유기간도 증여자 취득일부터 계산합니다(§104②2호).",
+      isFacilityRight(input)
+        ? "§97의2① 이월과세 적용 — 취득가액을 증여자 취득 당시 금액으로 계산했습니다."
+        : "§97의2① 이월과세 적용 — 취득가액을 증여자 취득 당시 금액으로 승계하고, " +
+            "세율 보유기간도 증여자 취득일부터 계산합니다(§104②2호).",
     );
   } else if (input.carryoverOutcome === "excluded") {
     warnings.push(
       "§97의2② — 이월과세를 적용하지 않습니다(적용 시 결정세액이 더 적거나 요건 미충족). " +
-        "취득가액은 증여 당시 평가액이고 세율 보유기간도 증여받은 날부터 계산합니다.",
+        (isFacilityRight(input)
+          ? "취득가액은 증여 당시 평가액입니다."
+          : "취득가액은 증여 당시 평가액이고 세율 보유기간도 증여받은 날부터 계산합니다."),
     );
   }
 
