@@ -138,7 +138,8 @@ const PATHS: PathCase[] = [
   { name: "다필지(multi-parcel)", form: multiParcelForm, setTop: setPlain, detail: (r) => r.replacementLandDetail, amount: (r) => r.reductionAmount ?? 0,
     onPath: (r) => (r.steps as Loose[]).some((s) => /\[필지 1\] 양도차익/.test(s.label)), baseline: 66_024_000 },
   { name: "재개발(redevelopment · 원조합원 입주권)", form: redevForm, setTop: setPlain, detail: (r) => r.replacementLandDetail, amount: (r) => r.reductionAmount ?? 0,
-    onPath: (r) => r.redevelopmentDetail !== undefined, baseline: 55_169_600 },
+    // 2026-12-23 실지거래가액 양도비 전액 인가 후(교재 사례 45) — Q-2 안분 때 55,169,600.
+    onPath: (r) => r.redevelopmentDetail !== undefined, baseline: 55_016_000 },
   { name: "거주주택 특례(rental-housing · §155⑳)", form: rentalForm, setTop: setPlain, detail: (r) => r.replacementLandDetail, amount: (r) => r.reductionAmount ?? 0,
     onPath: (r) => r.rentalHousingExceptionDetail?.applied === true, baseline: 30_556_000 },
   { name: "겸용 합계(mixed-use-totals)", form: mixedUseForm,

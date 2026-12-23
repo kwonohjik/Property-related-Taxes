@@ -82,6 +82,10 @@ import {
   isMixedCarryoverUnsupported,
 } from "./mixed-use-carryover-scope";
 
+import { parcelSec163_9Proviso1Applies } from "./multi-parcel-sec163-9";
+import { parcelBeforeDeemedDate } from "./transfer-tax-api-parcels";
+import { LAND_PRE_DEEMED_STD_AT_TRANSFER_REQUIRED_MESSAGE } from "@/lib/tax-engine/transfer-split-part-cause";
+
 /** 다필지 자산 검증 — 다필지 모드일 때(A12: 컴패니언은 호출부에서 먼저 차단된다). */
 function validateParcelMode(primary: AssetForm, formTransferDate?: string): string | null {
   const parcels = primary.parcels ?? [];
@@ -127,6 +131,10 @@ function validateParcelMode(primary: AssetForm, formTransferDate?: string): stri
     } else {
       if (!p.acquisitionPrice || parseAmount(p.acquisitionPrice) <= 0)
         return fieldError(`parcels.${i}.acquisitionPrice`, `${label}: 취득가액을 입력하세요.`);
+      // §163⑨ 단서 1호 · 의제취득일 전 필지 — §164④ 가액을 넣었으면 ③ 환산 분모가 있어야 3자 max가 된다(단건·분리 파트와 같은 요구).
+      if (parcelSec163_9Proviso1Applies(primary, p) && parcelBeforeDeemedDate(p) && parseAmount(p.inheritedSec164Value ?? "") > 0
+        && !(parseFloat(p.standardPricePerSqmAtTransfer) > 0))
+        return fieldError(`parcels.${i}.standardPricePerSqmAtTransfer`, `${label}: ${LAND_PRE_DEEMED_STD_AT_TRANSFER_REQUIRED_MESSAGE}`);
     }
   }
   return null;

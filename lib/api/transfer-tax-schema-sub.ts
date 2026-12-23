@@ -546,6 +546,9 @@ export const parcelSchema = z.object({
   // 공익수용 §164⑨ 1호 — 필지별 min[] 특례. 엔진이 게이트(수용·환산·2009.02.04) 판정.
   compensationPerSqm: z.number().int().nonnegative().optional(),
   compensationBasisStdPrice: z.number().int().nonnegative().optional(),
+  // 소득세법 시행령 §163⑨ 단서 1호(필지별) — 1990.8.30. 전 상속·증여 실가 필지. 엔진이 자산 원인·날짜로 최종 게이트.
+  inheritedSec164Value: z.number().int().nonnegative().optional(),
+  inheritedIncidentalCost: z.number().int().nonnegative().optional(),
 }).superRefine((p, ctx) => {
   if (p.acquisitionMethod === "estimated") {
     if (!p.standardPricePerSqmAtAcq || p.standardPricePerSqmAtAcq <= 0) {

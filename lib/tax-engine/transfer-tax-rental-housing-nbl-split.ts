@@ -411,19 +411,26 @@ export function resolveClause5TaxDetailed(args: Clause5Args): Clause5Detail {
 export function buildRentalHighValueExcessRuling(
   input: Pick<TransferTaxInput, "transferDate" | "transferPrice" | "totalPropertyTransferPrice" | "burdenedGiftDenominator">,
   splitDetail: SplitGainResult,
-  nbl: Pick<AppurtenantExcessSplit, "gain">,
+  /** 이 카드 자기 배율 초과분 양도차익(없으면 0) */
+  ownExcessGain: number,
+  /**
+   * 함께 양도 1세대1주택 단위의 몫(`highValueExcessShare` — `resolveUnitExcessShares`). 있으면 한도 내 토지분(자기 토지 − 자기 초과분)에 이 몫을 더해
+   * «전체 부수토지»를 이루고 이 몫을 초과분으로 뺀다 — 일반 경로(`applyHousingLandExclusions` `unitShare`)와 같다. 없으면 몫 = 자기 초과분(종전).
+   */
+  unitShare?: number,
 ): HighValueExcessRulingTrace {
   const prorate = (gain: number) =>
     calcOneHouseProration(input.transferDate, gain, input.transferPrice, input.totalPropertyTransferPrice, input.burdenedGiftDenominator);
-  const wholeLandGain = splitDetail.land.gain;
+  const excessGain = unitShare ?? ownExcessGain;
+  const wholeLandGain = splitDetail.land.gain - ownExcessGain + excessGain;
   // 토지만 본인은 건물을 갖지 않는다 — 일반 경로(`applyHousingLandExclusions`)와 같이 건물분은 본인 신고분이 아니다.
   const buildingGain = splitDetail.selfOwns === "land_only" ? 0 : splitDetail.building.gain;
-  const landTaxableGain = highValueExcessLandTaxableGain({ landGain: wholeLandGain, excessGain: nbl.gain, prorate });
+  const landTaxableGain = highValueExcessLandTaxableGain({ landGain: wholeLandGain, excessGain, prorate });
   const buildingTaxableGain = prorate(buildingGain);
   return {
     wholeLandGain,
     wholeLandProrated: prorate(wholeLandGain),
-    excessGain: nbl.gain,
+    excessGain,
     landTaxableGain,
     buildingTaxableGain,
     taxableBeforeLthd: landTaxableGain + buildingTaxableGain,

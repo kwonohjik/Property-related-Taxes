@@ -122,19 +122,27 @@ export function oneHouseUnitOrder(length: number, unit: OneHouseUnit | undefined
   return unit ? [unit.houseIdx, ...all.filter((i) => i !== unit.houseIdx)] : all;
 }
 
+/**
+ * 주택 카드가 12억 초과 고가주택 부분과세인가 — 일반 경로는 `isPartialExempt`, ⑳ 특례 경로(`runRentalHousingExceptionStep`)는 조기반환이라 그 필드가 없어
+ * RH-A2(시나리오 A 적용 · 12억 초과) 판정으로 본다. 부수토지 카드 판정(`toHouseVerdict`)과 단위 초과분 몫(`unitExcessFacts`)이 같은 술어를 쓴다.
+ */
+function isHousePartialExempt(result: TransferTaxResult): boolean {
+  const rental = result.rentalHousingExceptionDetail;
+  return result.isPartialExempt === true || (rental?.applied === true && rental.scenarioId === "RH-A2");
+}
+
 /** 주택 카드 결과 → 부수토지 카드에 넘길 판정 */
 export function toHouseVerdict(
   house: TransferTaxItemInput,
   result: TransferTaxResult,
 ): NonNullable<TransferTaxInput["appurtenantHouseVerdict"]> {
-  // ⑳ 특례 경로(`runRentalHousingExceptionStep`)는 조기반환이라 `isPartialExempt`·`lthdTable2OneHouseAxis`를 싣지 않는다.
-  // 시나리오 A가 적용되면 거주주택을 1주택으로 보아 §154①을 적용하므로(영 §155⑳) 부수토지 카드도 같은 판정이다 —
-  // RH-A2(12억 초과 부분과세)면 카드도 합계액 기준 12억 안분 · 표2 1주택 축(종전: 카드 전액 과세).
+  // ⑳ 특례 경로는 `isPartialExempt`·`lthdTable2OneHouseAxis`를 싣지 않는다. 시나리오 A가 적용되면 거주주택을 1주택으로 보아 §154①을 적용하므로
+  // (영 §155⑳) 부수토지 카드도 같은 판정이다 — RH-A2면 카드도 합계액 기준 12억 안분 · 표2 1주택 축(종전: 카드 전액 과세).
   const rental = result.rentalHousingExceptionDetail;
   const rentalA = rental?.applied === true && (rental.scenarioId === "RH-A1" || rental.scenarioId === "RH-A2");
   return {
     isExempt: result.isExempt === true,
-    isPartialExempt: result.isPartialExempt === true || (rentalA && rental.scenarioId === "RH-A2"),
+    isPartialExempt: isHousePartialExempt(result),
     houseAcquisitionDate: house.acquisitionDate,
     carryoverOneHouseExcluded: result.carryoverTaxationDetail?.exclusionReason === "one_house_exemption",
     oneHouseForTable2: result.lthdTable2OneHouseAxis === true || rentalA,
@@ -203,7 +211,7 @@ function unitExcessFacts(
   results: readonly TransferTaxResult[],
 ): { pieces: { idx: number; gain: number }[]; excesses: number[] } | null {
   const house = results[unit.houseIdx];
-  if (!house || house.isPartialExempt !== true || house.isExempt === true) return null;
+  if (!house || !isHousePartialExempt(house) || house.isExempt === true) return null;
 
   const gainOf = (i: number) => results[i]?.transferGain ?? 0;
   const ownExcess = house.splitDetail?.nonBusinessLandPart?.gain ?? 0;

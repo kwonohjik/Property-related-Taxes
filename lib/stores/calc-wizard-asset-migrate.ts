@@ -169,6 +169,8 @@ export function migrateAsset(raw: unknown): AssetForm {
     for (const p of a.parcels as Record<string, unknown>[]) {
       if (p && p.compensationPerSqm === undefined) p.compensationPerSqm = "";
       if (p && p.compensationBasisStdPrice === undefined) p.compensationBasisStdPrice = "";
+      if (p && p.inheritedSec164Value === undefined) p.inheritedSec164Value = "";
+      if (p && p.inheritedIncidentalCost === undefined) p.inheritedIncidentalCost = "";
     }
   }
   if (a.isReplotIncrement === undefined) a.isReplotIncrement = false;

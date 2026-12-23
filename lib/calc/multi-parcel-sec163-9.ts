@@ -10,6 +10,9 @@
  */
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { isSec163_9Cause } from "./transfer-163-9-base-date";
+import { sendsFamilyBusinessInheritance } from "./transfer-fb-gate";
+import { parcelInLandFirstDisclosureWindow } from "./transfer-tax-api-parcels";
+import type { ParcelFormItem } from "@/lib/stores/calc-wizard-parcel";
 
 type ParcelAsset = Pick<AssetForm, "parcelMode" | "assetKind" | "parcels">;
 
@@ -24,4 +27,24 @@ export function isMultiParcelLand(asset: ParcelAsset): boolean {
  */
 export function multiParcelIgnoresAssetSec163_9(asset: ParcelAsset & Pick<AssetForm, "acquisitionCause" | "transferType">): boolean {
   return isSec163_9Cause(asset.acquisitionCause) && asset.transferType !== "burdened_gift" && isMultiParcelLand(asset);
+}
+
+type Proviso1Asset = Parameters<typeof multiParcelIgnoresAssetSec163_9>[0] &
+  Parameters<typeof sendsFamilyBusinessInheritance>[0] &
+  Pick<AssetForm, "familyBusinessInheritance">;
+
+/**
+ * 「소득세법 시행령」 §163⑨ 단서 1호를 **필지별로** 받는 자산 — 상속·증여 다필지(부담부증여 제외) ∧ 가업상속공제 미전송.
+ * 엔진 게이트(`transfer-tax-multi-parcel-branch.ts` `sec163_9Cause`)와 같은 조건이다 — 가업상속공제는 ④가 싣는 조건
+ * (`familyBusinessInheritance !== undefined && sendsFamilyBusinessInheritance`)을 그대로 쓴다(엔진은 실린 값으로 판정).
+ * 계획서: docs/00-pm/multi-parcel-pre1990-inherit-163-9.plan.md
+ */
+export function multiParcelSec163_9Proviso1Asset(asset: Proviso1Asset): boolean {
+  if (!multiParcelIgnoresAssetSec163_9(asset)) return false;
+  return !(asset.familyBusinessInheritance !== undefined && sendsFamilyBusinessInheritance(asset));
+}
+
+/** 필지 카드에 「평가액 vs §164④ 가액」 칸을 띄우고 ④가 싣는 조건 — ⑤·④·⑥·⑧ 공용. */
+export function parcelSec163_9Proviso1Applies(asset: Proviso1Asset, p: ParcelFormItem): boolean {
+  return multiParcelSec163_9Proviso1Asset(asset) && parcelInLandFirstDisclosureWindow(p);
 }

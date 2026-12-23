@@ -1,6 +1,7 @@
 /**
  * anchor — 재개발·입주권(§166) 양도비의 인가 전·후 안분과 총 양도비 도달.
  * 계획서 `docs/02-design/features/redev-total-transfer-expense.plan.md` (사용자 결정 Q-1 a · Q-2 평가액 : (양도가액 − 평가액) · 환산이면 인가 전 몫 공제 안 함 · Q-3 a).
+ * 2026-12-23 사용자 결정(교재 사례 45): **실지거래가액이면 양도비 전액 인가 후 분** — Q-2 안분은 개산공제 경로(환산·부담부증여 기준시가)에만 남는다.
  *
  * 종전: 안분 몫이 §166 산식이 읽지 않는 `expenses`로만 가서 총 양도비의 §166 자산 몫이 사라졌고, 자산 칸 양도비는 전액 인가 후 분이었다.
  * 검증: A. 총 양도비 ≡ 같은 몫의 자산 칸 · B. 양도비 ≡ 인가 전 분 칸 + 자본적지출 칸(인가 후 분)으로 나눠 입력. 세액은 mock 세율표 값이다.
@@ -176,7 +177,7 @@ describe("A. 총 양도비 1천만 ≡ 같은 몫을 자산 칸에 입력", () =
   }, 30_000);
 });
 
-describe("B. 인가 전·후 안분 — 평가액 : (양도가액 − 평가액)", () => {
+describe("B. 양도비 귀속 — 실지거래가액이면 전액 인가 후 분 (2026-12-23 사용자 결정 · 교재 사례 45)", () => {
   const SALE = "700000000";
   const single = (mk: typeof apt, over: A = {}, sale = SALE) => form([mk(1, sale, over)], sale);
 
@@ -187,20 +188,20 @@ describe("B. 인가 전·후 안분 — 평가액 : (양도가액 − 평가액)
     ["입주권 수령", right, RECEIVE],
   ];
   for (const [name, mk, over] of cases) {
-    it(`${name} — 평가액 5억·양도가액 7억·양도비 7백만 = 인가 전 5백만 + 인가 후 2백만`, async () => {
+    it(`${name} — 평가액 5억·양도가액 7억·양도비 7백만 = 인가 후 분 7백만(종전 Q-2 안분 아님)`, async () => {
       const r = await run(single(mk, { ...over, transferExpense: "7000000" }));
       const split = await run(single(mk, { ...over, redevPreApprovalExpenses: "5000000", capitalExpenditure: "2000000" }));
       const postOnly = await run(single(mk, { ...over, capitalExpenditure: "7000000" }));
-      expect(r.tax).toBe(split.tax);
-      expect(r.gain).toEqual(split.gain);
-      expect(r.tax).not.toBe(postOnly.tax);
+      expect(r.tax).toBe(postOnly.tax);
+      expect(r.gain).toEqual(postOnly.gain);
+      expect(r.tax).not.toBe(split.tax);
     }, 30_000);
   }
 
-  it("자본적지출은 안분하지 않는다 — 전액 인가 후 분", async () => {
+  it("자본적지출·양도비 모두 인가 후 분", async () => {
     const r = await run(single(apt, { capitalExpenditure: "3000000", transferExpense: "7000000" }));
-    const split = await run(single(apt, { redevPreApprovalExpenses: "5000000", capitalExpenditure: "5000000" }));
-    expect(r.tax).toBe(split.tax);
+    const postOnly = await run(single(apt, { capitalExpenditure: "10000000" }));
+    expect(r.tax).toBe(postOnly.tax);
   }, 30_000);
 
   it("요청 본문 — 양도비는 자본적지출과 분리해 싣는다", async () => {
@@ -209,11 +210,11 @@ describe("B. 인가 전·후 안분 — 평가액 : (양도가액 − 평가액)
     expect(body.redevelopment.transferExpense).toBe(7_000_000);
   }, 30_000);
 
-  it("양도가액이 평가액 이하 — 인가 후 몫이 없어 전액 인가 전 분", async () => {
+  it("양도가액이 평가액 이하여도 실지거래가액이면 인가 후 분", async () => {
     const r = await run(single(apt, { transferExpense: "7000000" }, "450000000"));
-    const pre = await run(single(apt, { redevPreApprovalExpenses: "7000000" }, "450000000"));
-    expect(r.tax).toBe(pre.tax);
-    expect(r.gain).toEqual(pre.gain);
+    const post = await run(single(apt, { capitalExpenditure: "7000000" }, "450000000"));
+    expect(r.tax).toBe(post.tax);
+    expect(r.gain).toEqual(post.gain);
   }, 30_000);
 
   // 2026-12-23 B안: 환산이면 필요경비는 개산공제뿐이다 — 인가 후 몫·자본적지출도 공제하지 않는다(종전: 인가 후 몫 2백만 공제).
@@ -335,40 +336,40 @@ describe("C. 부담부증여·이월과세", () => {
   }, 30_000);
 });
 
-describe("D. 안분 함수", () => {
+describe("D. 안분 함수 — 개산공제 경로(환산·부담부증여 기준시가)", () => {
   const info = (o: Partial<RedevelopmentInfo>) =>
     ({ subject: "apt", settlementDirection: "pay", rightsValue: 500_000_000, settlementAmount: 80_000_000, preApprovalExpenses: 1_000, postApprovalExpenses: 2_000, ...o }) as RedevelopmentInfo;
 
   it("양도비 없음 — 같은 객체를 돌려준다(일반 경로 무변경)", () => {
     const i = info({});
-    expect(apportionRedevTransferExpense(i, 700_000_000)).toBe(i);
+    expect(apportionRedevTransferExpense(i, 700_000_000, true)).toBe(i);
     const zero = info({ transferExpense: 0 });
-    expect(apportionRedevTransferExpense(zero, 700_000_000)).toBe(zero);
+    expect(apportionRedevTransferExpense(zero, 700_000_000, true)).toBe(zero);
   });
 
   it("기존 칸에 더하고 잔액은 인가 후가 흡수한다", () => {
-    const r = apportionRedevTransferExpense(info({ transferExpense: 7_000_001 }), 700_000_000);
+    const r = apportionRedevTransferExpense(info({ transferExpense: 7_000_001 }), 700_000_000, true);
     expect(r.preApprovalExpenses).toBe(1_000 + 5_000_000);
     expect(r.postApprovalExpenses).toBe(2_000 + 2_000_001);
     expect(r.transferExpense).toBeUndefined();
   });
 
   it("양도가액 = 평가액 경계 — 전액 인가 전", () => {
-    const r = apportionRedevTransferExpense(info({ transferExpense: 7_000_000 }), 500_000_000);
+    const r = apportionRedevTransferExpense(info({ transferExpense: 7_000_000 }), 500_000_000, true);
     expect(r.preApprovalExpenses).toBe(7_001_000);
     expect(r.postApprovalExpenses).toBe(2_000);
   });
 
   it("양도가액이 평가액보다 크면 인가 후 몫이 생긴다", () => {
-    const r = apportionRedevTransferExpense(info({ transferExpense: 1_000_000_000 }), 500_000_001);
+    const r = apportionRedevTransferExpense(info({ transferExpense: 1_000_000_000 }), 500_000_001, true);
     expect(r.postApprovalExpenses).toBeGreaterThan(2_000);
   });
 
   it("승계조합원·단독 신고 — 전액 인가 후 칸", () => {
-    const s = apportionRedevTransferExpense(info({ transferExpense: 7_000_000, isSuccessorMember: true }), 700_000_000);
+    const s = apportionRedevTransferExpense(info({ transferExpense: 7_000_000, isSuccessorMember: true }), 700_000_000, true);
     expect(s.preApprovalExpenses).toBe(1_000);
     expect(s.postApprovalExpenses).toBe(7_002_000);
-    const ro = apportionRedevTransferExpense(info({ transferExpense: 7_000_000, settlementDirection: "receive", receiveOnlyMode: true }), 700_000_000);
+    const ro = apportionRedevTransferExpense(info({ transferExpense: 7_000_000, settlementDirection: "receive", receiveOnlyMode: true }), 700_000_000, true);
     expect(ro.preApprovalExpenses).toBe(1_000);
     expect(ro.postApprovalExpenses).toBe(7_002_000);
   });
@@ -379,15 +380,25 @@ describe("D. 안분 함수", () => {
       info({ rightsValue: 900_000_000, preApprovalExpenses: 0, postApprovalExpenses: 0, transferExpense: 10_000_000 }),
       { debt: 600_000_000, valuation: 1_200_000_000 },
     );
-    const r = apportionRedevTransferExpense(scaled, 600_000_000);
+    const r = apportionRedevTransferExpense(scaled, 600_000_000, true);
     expect(r.preApprovalExpenses).toBe(3_750_000);
     expect(r.postApprovalExpenses).toBe(1_250_000);
   });
 
   it("입주권에 단독 신고 플래그가 남아도 안분한다 — 엔진의 단독 신고 분기는 완공 APT 수령 전용이다", () => {
-    const r = apportionRedevTransferExpense(info({ subject: "right", transferExpense: 7_000_000, settlementDirection: "receive", receiveOnlyMode: true }), 700_000_000);
+    const r = apportionRedevTransferExpense(info({ subject: "right", transferExpense: 7_000_000, settlementDirection: "receive", receiveOnlyMode: true }), 700_000_000, true);
     expect(r.preApprovalExpenses).toBe(5_001_000);
     expect(r.postApprovalExpenses).toBe(2_002_000);
+  });
+
+  it("실지거래가액(개산공제 없음) — 전액 인가 후 분 (2026-12-23 사용자 결정 · 교재 사례 45)", () => {
+    const r = apportionRedevTransferExpense(info({ transferExpense: 7_000_001 }), 700_000_000, false);
+    expect(r.preApprovalExpenses).toBe(1_000);
+    expect(r.postApprovalExpenses).toBe(2_000 + 7_000_001);
+    expect(r.transferExpense).toBeUndefined();
+    const edge = apportionRedevTransferExpense(info({ transferExpense: 7_000_000 }), 500_000_000, false);
+    expect(edge.preApprovalExpenses).toBe(1_000);
+    expect(edge.postApprovalExpenses).toBe(7_002_000);
   });
 });
 
@@ -419,15 +430,15 @@ describe("E. 계산 설명 단계 — 분기가 실제로 뺀 값을 적는다",
     return { tax: r.totalTax, step: r.steps.find((s) => s.label === "인가전 분 양도차익")! };
   };
 
-  it("양도비 인가 전 몫이 산식과 금액에 함께 나온다", () => {
-    const { step: s, tax } = step({ transferExpense: 7_000_000 });
+  it("인가 전 실비가 산식과 금액에 나오고, 실지거래가액 양도비는 인가 전 분에 들어가지 않는다", () => {
+    const { step: s, tax } = step({ preApprovalExpenses: 5_000_000, transferExpense: 7_000_000 });
     expect(s.formula).toContain("필요경비(법 §97①2·3호) 5,000,000");
     expect(s.amount).toBe(500_000_000 - 300_000_000 - 5_000_000);
-    expect(tax).toBe(step({ preApprovalExpenses: 5_000_000, postApprovalExpenses: 2_000_000 }).tax);
+    expect(tax).toBe(step({ preApprovalExpenses: 5_000_000, postApprovalExpenses: 7_000_000 }).tax);
   });
 
   it("이월과세 증여세 상당액은 필요경비 항에 겹치지 않고 따로 적는다", () => {
-    const { step: s } = step({ transferExpense: 7_000_000 }, { carryoverGiftTaxExpense: 4_000_000 });
+    const { step: s } = step({ preApprovalExpenses: 5_000_000, transferExpense: 7_000_000 }, { carryoverGiftTaxExpense: 4_000_000 });
     expect(s.formula).toContain("필요경비(법 §97①2·3호) 5,000,000");
     expect(s.formula).toContain("이월과세 증여세 상당액 4,000,000");
     expect(s.amount).toBe(500_000_000 - 300_000_000 - 5_000_000 - 4_000_000);

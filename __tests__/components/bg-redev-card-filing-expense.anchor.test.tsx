@@ -265,6 +265,7 @@ describe("단건 카드 — 신고서 필요경비 줄 (Q-1 a · Q-2 b)", () => 
  * `redev-total-transfer-expense.plan.md`). 종전 계획서 §6 V-1은 승계조합원 전용 칸으로 잘못 재현했다.
  * 기존 부담부증여 묶음 응답 계측 247건에는 자본적지출 입력 시료가 0건이라, 「카드별 필요경비 합 = 자산별 필요경비 합」을 이 시료들로 다시 고정한다.
  * 값은 route 실측(자본적지출 5,000,000 + 양도비 1,000,000 → 채무비율 40% = 2,400,000 · 양도비 몫 400,000 중 인가 전 167,023). 환산(③)이면 2026-12-23 B안으로 전부 공제되지 않는다(「소득세법」 §97②2호).
+ * 2026-12-23 사용자 결정(교재 사례 45): 실지거래가액(① 채택)이면 양도비 몫 400,000 전액 인가 후 분 — 인가 전 안분은 개산공제 경로에만 남는다.
  */
 const CAP: A = { capitalExpenditure: "5,000,000", transferExpense: "1,000,000" };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -290,12 +291,12 @@ describe("입력 경로 — 자본적지출·양도비(인가 후 분 · 청산�
     expect(v.tax).toBe(none.tax);
   });
 
-  it("묶음 · 완공 APT ① 실비 + 자본적지출·양도비 — 합 3,600,000 = 인가 전 실비 1,200,000 + 양도비 몫 167,023 + 인가 후 + 청산금", async () => {
+  it("묶음 · 완공 APT ① 실비 + 자본적지출·양도비 — 합 3,600,000 = 인가 전 실비 1,200,000 + 인가 후 1,686,296 + 청산금 713,704 (양도비 몫 전액 인가 후)", async () => {
     const v = await bundleView(mk([HOUSING, { ...REDEV_ACTUAL, ...CAP }], "825000000"));
     expect(v.total[0]).toContain("3,600,000");
-    expect(v.pre[0]).toContain("1,367,023");
-    expect(v.post[0]).toContain("1,568,942");
-    expect(v.settlement[0]).toContain("664,035");
+    expect(v.pre[0]).toContain("1,200,000");
+    expect(v.post[0]).toContain("1,686,296");
+    expect(v.settlement[0]).toContain("713,704");
     expect(cardExpenseSum(v.d)).toBe(propertyExpenseSum(v.d));
     expect(v.tax).toBe(16_896_454); // 종전 14,228,885 — 기존건물분 상계(시행령 §166②1호 · #V6)로 갱신
   });
@@ -315,7 +316,7 @@ describe("입력 경로 — 자본적지출·양도비(인가 후 분 · 청산�
     expect(v.settlement).toHaveLength(1);
     expect(v.necessary).toEqual([1_800_000, 600_000]);
     expect(cardExpenseSum(v.d)).toBe(propertyExpenseSum(v.d));
-    expect(v.tax).toBe(128_506_928);
+    expect(v.tax).toBe(128_498_480); // 2026-12-23 실지거래가액 양도비 전액 인가 후 — Q-2 안분 때 128,506,928
   });
 
   it("단건 · 완공 APT ③ + 자본적지출·양도비 — 합 1,020,419(개산공제뿐 · 2026-12-23 B안) · 인가 후·청산금 분 줄 없음", async () => {
@@ -336,8 +337,9 @@ describe("입력 경로 — 자본적지출·양도비(인가 후 분 · 청산�
     cleanup();
     const withCap = await singleView(single({ ...RT, ...CAP } as AssetForm));
     expect(withCap.total[0]).toContain("3,600,000");
-    expect(withCap.pre[0]).toContain("1,440,000"); // 인가 전 실비 1,200,000 + 양도비 몫 400,000의 240,000
-    expect(withCap.settlement[0]).toContain("2,160,000");
+    // 2026-12-23 실지거래가액 양도비 전액 인가 후(교재 사례 45) — 종전 Q-2 안분은 인가 전 1,440,000 · 청산금 분 2,160,000.
+    expect(withCap.pre[0]).toContain("1,200,000");
+    expect(withCap.settlement[0]).toContain("2,400,000");
     expect(redevBranchTotals(withCap.res.redevelopmentDetail).expenses).toBe(3_600_000);
   });
 });

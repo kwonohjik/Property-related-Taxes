@@ -43,6 +43,7 @@ import { DepreciationField } from "../DepreciationField";
 import { fractionalEntryBlockedReason as fractionalEntryBlockedReasonOf } from "./fractional-entry-gate";
 import { bgIgnoresCommercialEstimated } from "@/lib/calc/bg-asset-acq-mode-scope";
 import { RelatedPartyAcqPriceSection } from "../RelatedPartyAcqPriceSection";
+import { multiParcelSec163_9Proviso1Asset } from "@/lib/calc/multi-parcel-sec163-9";
 
 interface Props {
   asset: AssetForm;
@@ -286,6 +287,14 @@ export function AssetSectionAcquisition({
               !!transferDate &&
               transferDate >= EXPR_VALUATION_MIN_TRANSFER_DATE
             }
+            // 소득세법 시행령 §163⑨ 단서 1호(필지별) — ④·⑥·⑧과 같은 자산 술어
+            sec163_9Cause={
+              multiParcelSec163_9Proviso1Asset(asset) && (asset.acquisitionCause === "inheritance" || asset.acquisitionCause === "gift")
+                ? asset.acquisitionCause
+                : undefined
+            }
+            transferDate={transferDate}
+            jibun={asset.addressJibun || undefined}
           />
         </ToggleCard>
       )}

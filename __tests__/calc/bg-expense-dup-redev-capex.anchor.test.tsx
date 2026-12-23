@@ -149,7 +149,9 @@ describe("BDX-3 ④ 안내 — 인가 전 필요경비가 실비인 모드: 재�
     ["일반 양도 원조합원 입주권 · 실지", genRightEst({ useEstimatedAcquisition: false, redevActualAcquisitionPrice: "300,000,000" })],
   ] as const)("%s", (_l, a) => {
     const t = notice(a);
-    expect(t).toContain("자본적지출은 관리처분계획인가 후 분 필요경비로");
+    // 2026-12-23 사용자 결정(교재 사례 45): 실지거래가액이면 양도비도 전액 인가 후 분 — 안분 문구는 개산공제 모드에만.
+    expect(t).toContain("양도비(총 양도비의 이 자산 몫 포함)는 관리처분계획인가 후 분 필요경비로");
+    expect(t).not.toContain("인가 전·후 분에 나누어");
     expect(t).toContain(ACTUAL);
     expect(t).not.toContain(LUMP);
   });
