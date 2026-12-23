@@ -8,6 +8,7 @@
  * |---|---|---|
  * | P-1~P-9 | 평가기 | 양성 · 취득기간 경계 · 양도일 선후 · 가액 한도 연혁 · 관심지역(양도일 2026-02-27 경계) · 동일 시·군·구(코드 개편 별칭) · 모름은 불성립 + 확인 필요 |
  * | P-10~P-13 | 평가기 | 취득 전 2채 이상 · 종전 주택 권리 유래 · 겹침 · 이중 차감 |
+ * | T-1~T-7 | 평가기 · 화면 술어 · 판정 메뉴 | 2027.1.1. 이후 취득분 — 1·2호는 현행 시행령 안내 · 3호(수도권 밖 그 밖의 지역)는 시행령 미공포라 불성립 + 확인 필요 (법률 제22152호 · 부칙 §16) |
  * | R-* | 판정 메뉴 route | D1·D2 비과세 고정(④ 토글 무관) · 12억 초과 안분 · 모름 + 확인 필요 · 결론 무관이면 고지 없음 · 중과 15호 추종 |
  * | RS-* | 판정 메뉴 route — 입주권 양도 | §89①4호 가·나목 「다른 주택」에서도 뺀다 · 12억 초과 안분 · 모름 + 확인 필요(결론을 가를 때만) |
  * | D-* | 평가기 · 판정 메뉴 · 계산기 | 상속·증여 취득은 피상속인·증여자가 별도세대일 때만 적용(국세청 해석 서면-2025-법규재산-1621·2010) — 같은 세대·모름·미답은 불성립 + 확인 필요 (결정 #42-2) |
@@ -19,6 +20,7 @@ import { NextRequest } from "next/server";
 import {
   resolvePopulationDecline71_2,
   POP_DECLINE_71_2_ARTICLE,
+  popDeclineUnconfirmedNotice,
   type PopDeclineInput,
   type PopDeclineHouse,
 } from "@/lib/tax-engine/transfer-reductions/population-decline-71-2";
@@ -28,7 +30,7 @@ import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
 import { callTransferTaxAPI } from "@/lib/calc/transfer-tax-api";
 import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
 import { POST as SINGLE } from "@/app/api/calc/transfer/route";
-import { popDeclineRowCandidate, popDeclinePriorRightQuestionVisible } from "@/lib/calc/pop-decline-71-2-scope";
+import { popDeclineRowCandidate, popDeclineRowDecreePending, popDeclinePriorRightQuestionVisible } from "@/lib/calc/pop-decline-71-2-scope";
 import { popDeclineQuestionAsset } from "@/lib/calc/pop-decline-71-2-scope";
 import { toTransferFormPatch } from "@/lib/calc/one-house-judgment-handoff";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-form.types";
@@ -44,6 +46,9 @@ const PYEONGCHANG = "5176025021"; // 강원 평창군 — 인구감소지역(수
 const GANGHWA = "2871025021"; // 인천 강화군 — 인구감소지역(수도권 접경)
 const GANGNEUNG = "5115010100"; // 강원 강릉시 — 인구감소관심지역
 const SEOUL_JUNGGU = "1114010100";
+const CHEONGJU = "4311110100"; // 충북 청주시 — 인구감소·관심지역 아님(2027년 이후 취득은 ①3호 지역)
+const HAEUNDAE = "2635010500"; // 부산 해운대구 — 고시 지정 없음(①3호)
+const BUSAN_DONGGU = "2617010100"; // 부산 동구 — 고시상 인구감소지역(①1호)이나 시행령이 광역시 자치구를 뺀다
 
 const selling = (over: Partial<PopDeclineHouse> = {}): PopDeclineHouse => ({
   id: "selling",
@@ -91,14 +96,16 @@ describe("P-1 양성", () => {
   });
 });
 
-describe("P-2 취득기간 2024.1.4.~2026.12.31. (경계 ±1일)", () => {
+describe("P-2 취득기간 2024.1.4.~2029.12.31. (경계 ±1일 — 법률 제22152호가 2026.12.31.에서 연장)", () => {
   it.each([
     ["2024-01-03", 0],
     ["2024-01-04", 1],
     ["2026-12-31", 1],
-    ["2027-01-01", 0],
+    ["2027-01-01", 1],
+    ["2029-12-31", 1],
+    ["2030-01-01", 0],
   ])("취득일 %s → 적격 %i", (acq, n) => {
-    const r = run({ transferDate: D("2027-06-01") }, { acquisitionDate: D(acq) });
+    const r = run({ transferDate: D("2030-06-01") }, { acquisitionDate: D(acq) });
     expect(eligible(r)).toBe(n);
     if (n === 0) expect(r.entries).toHaveLength(0); // 후보가 아니면 침묵
   });
@@ -401,6 +408,78 @@ const menu = (house: Record<string, unknown>, top: Record<string, unknown> = {},
     ],
     ...top,
   } as RulingCase["form"],
+});
+
+describe("T 법률 제22152호 — 2027.1.1. 이후 취득분", () => {
+  const other = (acq: string, c: Partial<PopDeclineHouse> = {}, s: Partial<PopDeclineHouse> = {}, o: Partial<PopDeclineInput> = {}) =>
+    run({ transferDate: D("2030-06-01"), ...o }, { regionCode: CHEONGJU, acquisitionDate: D(acq), ...c }, s);
+  const scopeRow = (over: object) => ({ acquisitionDate: "2027-02-01", regionCode: CHEONGJU, isPopulationDeclineArea: undefined, populationAreaType: undefined, ...over }) as never;
+
+  it("T-1 1·2호 지역 — 적격이고, 현행 시행령 요건으로 봤다는 안내와 새 명칭이 붙는다 (2026.12.31. 취득분에는 없다)", () => {
+    const e = run({ transferDate: D("2030-06-01") }, { acquisitionDate: D("2027-01-01") }).entries[0];
+    expect(e.eligible).toBe(true);
+    expect(e.articleLabel).toBe("인구감소지역 등 주택(조특법 §71의2①)");
+    expect(e.notice).toContain("현행 조특령 §68의2①로 판정했습니다");
+    const old = run({ transferDate: D("2030-06-01") }, { acquisitionDate: D("2026-12-31") }).entries[0];
+    expect(old.articleLabel).toBe("인구감소지역주택(조특법 §71의2①)");
+    expect(old.notice).not.toContain("현행 조특령");
+  });
+
+  it("T-2 3호 지역 — 2026-12-31 취득은 후보 아님(부칙 §16), 2027-01-01·2029-12-31 취득은 불성립 + 확인 필요, 2030-01-01은 후보 아님", () => {
+    for (const acq of ["2026-12-31", "2030-01-01"]) expect(other(acq).entries, acq).toHaveLength(0);
+    for (const acq of ["2027-01-01", "2027-02-01", "2029-12-31"]) {
+      const r = other(acq);
+      expect(eligible(r), acq).toBe(0);
+      expect(unconfirmed(r), acq).toHaveLength(1);
+      expect(unconfirmed(r)[0].reason).toContain("시행령이 아직 공포되지 않아");
+    }
+    expect(unconfirmed(other("2027-02-01", { regionCode: HAEUNDAE }))).toHaveLength(1);
+  });
+
+  it("T-3 3호가 아닌 곳 — 수도권 · 고시된 인구감소지역(광역시 자치구) · 주소 없음은 침묵", () => {
+    for (const regionCode of [SEOUL_JUNGGU, BUSAN_DONGGU, undefined]) expect(other("2027-02-01", { regionCode }).entries, String(regionCode)).toHaveLength(0);
+  });
+
+  it("T-4 법률에 적힌 요건에서 탈락하면 침묵 — 취득 당시 2채 이상 · 양도일이 취득일 이전 · 종전 주택이 뒤에 취득된 일반 취득", () => {
+    expect(other("2027-02-01", { popDeclSoleAtAcquisition: "no" }).entries).toHaveLength(0);
+    expect(other("2027-02-01", {}, {}, { transferDate: D("2027-02-01") }).entries).toHaveLength(0);
+    expect(other("2027-02-01", { popDeclPriorRight: "no" }, { acquisitionDate: D("2027-06-01") }).entries).toHaveLength(0);
+    // 시행령이 정할 사항(가액·동일 시·군·구·증여)은 탈락 사유로 쓰지 않는다 — 요건을 모른다
+    expect(unconfirmed(other("2027-02-01", { acquisitionOfficialPrice: 3_000_000_000, popDeclAcquiredByGift: undefined }, { regionCode: CHEONGJU }))).toHaveLength(1);
+  });
+
+  it("T-5 화면 술어 — 3호 행도 질문을 열되 「시행령 대기」로 가른다 · 1호 행은 대기가 아니다", () => {
+    expect([popDeclineRowCandidate(scopeRow({})), popDeclineRowDecreePending(scopeRow({}))]).toEqual([true, true]);
+    expect([popDeclineRowCandidate(scopeRow({ isPopulationDeclineArea: false })), popDeclineRowDecreePending(scopeRow({ isPopulationDeclineArea: false }))]).toEqual([true, true]);
+    expect([popDeclineRowCandidate(scopeRow({ regionCode: PYEONGCHANG })), popDeclineRowDecreePending(scopeRow({ regionCode: PYEONGCHANG }))]).toEqual([true, false]);
+    for (const over of [{ acquisitionDate: "2026-12-31" }, { acquisitionDate: "2030-01-01" }, { regionCode: SEOUL_JUNGGU }, { regionCode: BUSAN_DONGGU }, { regionCode: "" }]) {
+      expect(popDeclineRowCandidate(scopeRow(over)), JSON.stringify(over)).toBe(false);
+      expect(popDeclineRowDecreePending(scopeRow(over)), JSON.stringify(over)).toBe(false);
+    }
+  });
+
+  it("T-6 판정 메뉴 — 1호 지역 2027-02-01 취득은 비과세, 3호 지역은 과세 + 확인 필요, 결론을 가르지 않으면 고지 없음", async () => {
+    const top = { transferDate: "2030-06-01" };
+    const on = await observeCase({ ...menu({ acquisitionDate: "2027-02-01" }, top), today: "2030-06-02" });
+    expect(on.validationErrors).toEqual([]);
+    expect(on.isExempt).toBe(true);
+    const third = await observeCase({ ...menu({ acquisitionDate: "2027-02-01", regionCode: CHEONGJU }, top), today: "2030-06-02" });
+    expect(third.validationErrors).toEqual([]);
+    expect(third.isExempt).toBe(false);
+    expect(third.undetermined).toContain("71-2-pop-decline-unconfirmed");
+    expect(third.excludedHouses).toEqual([]);
+    // 취득 후 3년 안의 양도는 일시적 2주택(§155①)으로 이미 비과세다
+    const temp = await observeCase({ ...menu({ acquisitionDate: "2027-02-01", regionCode: CHEONGJU }, { transferDate: "2028-06-01" }), today: "2028-06-02" });
+    expect(temp.isExempt).toBe(true);
+    expect(temp.undetermined).not.toContain("71-2-pop-decline-unconfirmed");
+  });
+
+  it("T-7 고지 맺음말 — 3호는 「답을 고르면 다시 판정」이 아니라 시행령 공포를 기다리라고 한다", () => {
+    const third = popDeclineUnconfirmedNotice([unconfirmed(other("2027-02-01"))[0].reason!]);
+    expect(third).toContain("시행령이 공포되면 요건을 확인하세요");
+    expect(third).not.toContain("다시 판정합니다");
+    expect(popDeclineUnconfirmedNotice(["모름"])).toContain("답을 고르면 다시 판정합니다");
+  });
 });
 
 describe("R 판정 메뉴 route", () => {
@@ -767,6 +846,13 @@ describe("CR 계산기 입주권 양도 — 판정 메뉴와 같은 사실, 같�
     expect(r.specialHouseExclusionDetail?.entries).toEqual([
       expect.objectContaining({ article: POP_DECLINE_71_2_ARTICLE, houseId: "p", eligible: true }),
     ]);
+  });
+
+  it("CR-6 ①3호(청주 2027-02-01 취득) — 과세 + 확인 필요 경고 1건, 명세 카드에는 싣지 않는다 (법률 제22152호 · 시행령 미공포)", async () => {
+    const { r } = await calcRight(rightMenu({ regionCode: CHEONGJU, acquisitionDate: "2027-02-01" }, { transferDate: "2030-06-01" }));
+    expect(r.isExempt).toBe(false);
+    expect((r.warnings ?? []).filter((w) => w.includes("시행령이 아직 공포되지 않아"))).toHaveLength(1);
+    expect(r.specialHouseExclusionDetail).toBeUndefined();
   });
 
   it("CR-2 대조군 노원 → 과세 245,751,000 · 명세 없음", async () => {

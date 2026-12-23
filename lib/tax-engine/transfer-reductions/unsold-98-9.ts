@@ -7,7 +7,7 @@
  *
  * 요건 (law.go.kr 2026-06-11 원문 — 법 §98의9 ①~④ + 령 §98의8 ①~④.
  *       ⚠️ 법 §98의9의 위임 시행령은 조번호가 어긋난 령 §98의8):
- * - ①: 1주택 보유 1세대가 2024.1.10~2026.12.31 중 준공후미분양주택 취득 후
+ * - ①: 1주택 보유 1세대가 2024.1.10~2027.12.31 중 준공후미분양주택 취득 후
  *   취득 전 보유한 주택 양도 (보유 요건·연접 배제·추징 없음)
  * - 령 §98의8①: 전용 85㎡ 이하 / 취득가 7억 이하 / 양도자 = 사업주체·분양사업자·시공자 /
  *   최초 매매계약 체결자 / 사용검사·사용승인까지 미분양 → 선착순 공급분
@@ -27,9 +27,12 @@ import type {
   Unsold989Result,
 } from "./types";
 
-/** 취득기간 (법 §98의9① — 2024.1.10~2026.12.31) */
+/** 취득기간 (법 §98의9① — 2024.1.10~2027.12.31). 끝은 법률 제22152호(2026.12.22.)가 2026.12.31.에서 연장했다 — 전용 적용례 없음. */
 export const UNSOLD_98_9_FROM = new Date("2024-01-10");
-export const UNSOLD_98_9_TO = new Date("2026-12-31");
+export const UNSOLD_98_9_TO = new Date("2027-12-31");
+const dot = (d: Date) => `${d.getUTCFullYear()}.${d.getUTCMonth() + 1}.${d.getUTCDate()}`;
+/** 화면·사유 문구용 취득기간 표기 — 상수에서 만든다 */
+export const UNSOLD_98_9_PERIOD_LABEL = `${dot(UNSOLD_98_9_FROM)}~${dot(UNSOLD_98_9_TO)}`;
 /** 령 §98의8①2호 — 취득가액 한도 (7억. 통설 "6억"과 다름 — 원문 확정) */
 export const UNSOLD_98_9_PRICE_LIMIT = 700_000_000;
 /** 령 §98의8①1호 — 전용면적 한도 (㎡) */
@@ -68,7 +71,7 @@ export function evaluateUnsold989(input: Unsold989EvaluationInput): Unsold989Res
     if (acq < UNSOLD_98_9_FROM.getTime() || acq > UNSOLD_98_9_TO.getTime()) {
       reasons.push({
         code: "OUT_OF_PERIOD",
-        message: "준공후미분양주택 취득일이 취득기간(2024.1.10~2026.12.31) 외입니다 (§98의9①).",
+        message: `준공후미분양주택 취득일이 취득기간(${UNSOLD_98_9_PERIOD_LABEL}) 외입니다 (§98의9①).`,
         legalBasis,
       });
     }

@@ -454,7 +454,11 @@ export const TRANSFER_ADDITIONS: VerificationRule[] = [
   {
     id: "SPECIAL.PUBLIC_PROJECT_LAND",
     citation: "조특법 §77",
-    keywords: ["공익사업", "사업인정고시일", "양도소득세의 100분의 15"],
+    // 공포본 대조 — 엔진 상수가 2027.1.1. 시행 문언(법률 제22152호)을 앞서 반영했다. 시행 후 `basis`·`announcedMst`를 지운다(계획서 PR-8).
+    basis: "announced",
+    announcedMst: "292831",
+    // 양도기한 — 엔진 상수 `PUBLIC_EXPROPRIATION_SUNSET`
+    keywords: ["공익사업", "사업인정고시일", "양도소득세의 100분의 15", "취득한 토지등을 2028년 12월 31일 이전에 양도함으로써"],
     keywordMode: "ALL",
   },
   {
@@ -541,22 +545,30 @@ export const TRANSFER_ADDITIONS: VerificationRule[] = [
   {
     id: "SPECIAL.LOCAL_COMPLETED_UNSOLD_2024",
     citation: "조특법 §98의9",
+    // 공포본 대조 — 엔진 상수가 2027.1.1. 시행 문언(법률 제22152호)을 앞서 반영했다. 시행 후 `basis`·`announcedMst`를 지운다(계획서 PR-8).
+    basis: "announced",
+    announcedMst: "292831",
     // ③ 종부세 특례 신청 기간(`UNSOLD_98_9_CPT_APPLICATION.PERIOD`) — 원문 MST 284389 실독 2026-11-22
-    keywords: ["1주택을 보유한 1세대", "2024년 1월 10일부터 2026년 12월 31일", "수도권 밖의 지역에 소재할 것", "해당 연도 9월 16일부터 9월 30일까지"],
+    keywords: ["1주택을 보유한 1세대", "2024년 1월 10일부터 2027년 12월 31일", "수도권 밖의 지역에 소재할 것", "해당 연도 9월 16일부터 9월 30일까지"],
     keywordMode: "ALL",
   },
   {
     // 결정 #42 — 인구감소지역주택을 소유주택이 아닌 것으로 보는 양도세 특례(①). 원문 MST 284389 실독 2026-10-11.
     id: "SPECIAL.POP_DECLINE_HOUSE_71_2",
     citation: "조특법 §71의2",
+    // 공포본 대조 — 엔진 상수가 2027.1.1. 시행 문언(법률 제22152호)을 앞서 반영했다. 시행 후 `basis`·`announcedMst`를 지운다(계획서 PR-8).
+    basis: "announced",
+    announcedMst: "292831",
     // I-23 — ① 고유 문맥의 취득기간(②도 같은 기간이라 「2024년 1월 4일부터」만으로는 ①만 연장된 개정을 놓친다)·①2호 관심지역.
     //   엔진 상수 POP_DECLINE_WINDOW_START·END(population-decline-71-2.ts)가 이 문언에 걸려 있다. 원문 MST 284389 실독 2026-11-20.
     keywords: [
-      "인구감소지역주택",
+      "인구감소지역등주택",
       "소유주택이 아닌 것으로 보아",
       "제89조제1항제3호 또는 제4호를 적용한다",
-      "같은 조 제6호의 1세대를 말한다)가 2024년 1월 4일부터 2026년 12월 31일까지의 기간 중에",
-      "수도권 밖의 지역으로서",
+      "같은 조 제6호의 1세대를 말한다)가 2024년 1월 4일부터 2029년 12월 31일까지의 기간 중에",
+      "수도권 밖의 지역으로서 「지방자치분권 및 균형성장에 관한 특별법」",
+      // ①3호(2027.1.1. 이후 취득분) — `popDeclineOtherRegion`
+      "수도권 밖의 지역으로서 제1호 및 제2호에 해당하지 아니하는 지역",
     ],
     keywordMode: "ALL",
   },
@@ -688,7 +700,12 @@ export const TRANSFER_ADDITIONS: VerificationRule[] = [
     // transfer.ts REDUCTION_REPLACEMENT_LAND — 대토보상 과세특례
     id: "TRANSFER.REDUCTION_REPLACEMENT_LAND",
     citation: "조특법 §77의2",
+    // 공포본 대조 — 엔진 상수가 2027.1.1. 시행 문언(법률 제22152호)을 앞서 반영했다. 시행 후 `basis`·`announcedMst`를 지운다(계획서 PR-8).
+    basis: "announced",
+    announcedMst: "292831",
     keywords: [
+      // 양도기한 — 엔진 상수 `REPLACEMENT_LAND_SUNSET`
+      "취득한 토지등을 2028년 12월 31일 이전에",
       "해당 공익사업의 시행으로 조성한 토지로 보상",
       "양도소득세의 100분의 40에 상당하는 세액을 감면받거나 양도소득세의 과세를 이연",
       "감면받거나 과세이연받은 세액 및 이자 상당 가산액",

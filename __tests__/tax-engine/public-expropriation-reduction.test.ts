@@ -84,7 +84,7 @@ describe("R77-ACQ: §77① 고시일 소급 2년 이전 취득 요건 (B2 회귀
   });
 });
 
-describe("R77-SUNSET: §77① 일몰 2026-12-31 (양도일 기준)", () => {
+describe("R77-SUNSET: §77① 일몰 2028-12-31 (양도일 기준 — 법률 제22152호가 2026-12-31에서 연장)", () => {
   const base = {
     cashCompensation: 100_000_000,
     bondCompensation: 0,
@@ -95,16 +95,16 @@ describe("R77-SUNSET: §77① 일몰 2026-12-31 (양도일 기준)", () => {
     taxBase: 97_500_000,
   };
 
-  it("2026-12-31 양도 → 적격(일몰 경계 이내)", () => {
-    const r = calculatePublicExpropriationReduction({ ...base, transferDate: new Date("2026-12-31") });
+  it.each(["2026-12-31", "2027-01-01", "2028-12-31"])("%s 양도 → 적격(일몰 경계 이내)", (d) => {
+    const r = calculatePublicExpropriationReduction({ ...base, transferDate: new Date(d) });
     expect(r.isEligible).toBe(true);
   });
 
-  it("2027-01-01 양도 → 부적격(일몰 초과)", () => {
-    const r = calculatePublicExpropriationReduction({ ...base, transferDate: new Date("2027-01-01") });
+  it("2029-01-01 양도 → 부적격(일몰 초과)", () => {
+    const r = calculatePublicExpropriationReduction({ ...base, transferDate: new Date("2029-01-01") });
     expect(r.isEligible).toBe(false);
     expect(r.reductionAmount).toBe(0);
-    expect(r.notEligibleReason).toContain("일몰");
+    expect(r.notEligibleReason).toBe("양도일이 감면 기한(2028.12.31.)을 지났습니다 (조특법 §77① 일몰)");
   });
 });
 

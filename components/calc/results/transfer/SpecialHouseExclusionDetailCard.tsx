@@ -31,8 +31,22 @@ interface Props {
 
 export function SpecialHouseExclusionDetailCard({ detail, houses }: Props) {
   if (!detail.entries || detail.entries.length === 0) return null;
+  // §71의2①3호 후보만 있는 결과(겸용 경로 — 확인 필요 경고가 따로 나가지 않는다)는 뺀 주택이 없고 인구감소지역주택도 아니다.
+  if (detail.entries.every((e) => e.pendingDecree)) {
+    return (
+      <div data-testid="special-house-exclusion-pending-card" className="rounded-lg border border-dashed border-border p-4 space-y-2 text-xs">
+        <p className="text-sm font-semibold">{detail.entries[0].articleLabel} 후보 — 적용하지 않음 (확인 필요)</p>
+        {detail.entries.map((e, i) => (
+          <p key={i} className="text-muted-foreground">
+            {countExclusionHouseRef(houses, e.houseId) && `${countExclusionHouseRef(houses, e.houseId)} — `}
+            {e.reason}
+          </p>
+        ))}
+      </div>
+    );
+  }
 
-  const hasPopDecline = detail.entries.some((e) => e.article === POP_DECLINE_71_2_ARTICLE);
+  const hasPopDecline = detail.entries.some((e) => e.article === POP_DECLINE_71_2_ARTICLE && !e.pendingDecree);
   const hasReduced = detail.entries.some((e) => e.article !== POP_DECLINE_71_2_ARTICLE);
   const subject = !hasPopDecline
     ? "조특법 감면주택"
@@ -110,6 +124,7 @@ export function SpecialHouseExclusionDetailCard({ detail, houses }: Props) {
             {!e.eligible && e.reason && (
               <p className="text-rose-900 dark:text-rose-200/90">{e.reason}</p>
             )}
+            {e.eligible && e.notice && <p className="text-violet-900 dark:text-violet-200/90">{e.notice}</p>}
             <p className="text-micro text-muted-foreground">근거 조문: {e.legalBasis}</p>
           </div>
         ))}

@@ -18,6 +18,7 @@ import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import type { AssetReductionForm } from "@/lib/stores/calc-wizard-asset-reduction";
 import { UNSOLD_98_9_CPT_APPLICATION } from "@/lib/tax-engine/legal-codes/transfer-house";
+import { UNSOLD_98_9_PERIOD_LABEL } from "@/lib/tax-engine/transfer-reductions/unsold-98-9";
 
 type Unsold989Form = Extract<AssetReductionForm, { type: "unsold_98_9" }>;
 
@@ -65,7 +66,7 @@ export function Unsold989InputForm({ value, onChange, rowFacts }: Props) {
             />
           )}
           <p className="mt-1 text-micro text-muted-foreground">
-            취득기간 2024.1.10~2026.12.31 — 종전주택(양도 주택)을 먼저 취득한 후 취득하고,
+            취득기간 {UNSOLD_98_9_PERIOD_LABEL} — 종전주택(양도 주택)을 먼저 취득한 후 취득하고,
             취득한 후에 종전주택을 양도해야 합니다 (§98의9①)
           </p>
         </div>

@@ -17,6 +17,7 @@ import { selfFarmingOwnYearsSufficient } from "@/lib/calc/self-farming-own-years
 import { selfFarmingDecedentAggregable } from "@/lib/calc/self-farming-own-years";
 import { axisBEffectiveAsset } from "@/lib/calc/axis-b-effective-asset";
 import { reductionNoticeDateOf } from "@/lib/calc/axis-b-reduction-notice-date";
+import { REPLACEMENT_LAND_SUNSET_LABEL } from "@/lib/tax-engine/replacement-land-reduction";
 
 // ============================================================
 // Step 5 (→ Step 4): 감면·공제 (자산별 체크박스 복수 선택)
@@ -428,7 +429,7 @@ function AssetReductionBlock({
           <div>
             <p className="text-xs font-medium text-primary">대토보상 과세특례 (조특법 §77의2)</p>
             <p className="text-xs text-muted-foreground mt-1">
-              대토(토지)보상 받는 부분의 양도세 40% 세액감면. 2026.12.31까지 양도. {involuntaryLimitNote}. 과세이연 선택은 별도(추후 지원). 현금 전환·현물출자 시 이자상당가산액 추징(§77의2③).
+              대토(토지)보상 받는 부분의 양도세 40% 세액감면. {REPLACEMENT_LAND_SUNSET_LABEL}까지 양도. {involuntaryLimitNote}. 과세이연 선택은 별도(추후 지원). 현금 전환·현물출자 시 이자상당가산액 추징(§77의2③).
             </p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

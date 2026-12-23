@@ -32,6 +32,7 @@ import { asksRowGiftQuestion, SPOUSE_SHARE_GIFT_EXCEPTION_NOTE } from "@/lib/tax
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { getReductionDefault } from "@/components/calc/transfer/UnifiedReductionPanel-defaults";
 import { isCapitalAreaByRegionCode } from "@/lib/geo/rural-house-location";
+import { UNSOLD_98_9_PERIOD_LABEL } from "@/lib/tax-engine/transfer-reductions/unsold-98-9";
 import type {
   HouseEntry,
   HouseCountExclusionRowFact,
@@ -152,7 +153,7 @@ export function HouseEntryCountExclusionSection({
               value: "unsold_98_9",
               label: "수도권 밖 준공후미분양주택",
               description:
-                "조특법 §98의9 — 1주택 세대가 2024.1.10~2026.12.31에 취득",
+                `조특법 §98의9 — 1주택 세대가 ${UNSOLD_98_9_PERIOD_LABEL}에 취득`,
               testId: "house-row-count-exclusion-unsold_98_9",
             },
             {

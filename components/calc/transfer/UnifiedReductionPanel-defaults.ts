@@ -5,6 +5,7 @@
  */
 
 import type { AssetReductionForm } from "@/lib/stores/calc-wizard-store";
+import { REPLACEMENT_LAND_SUNSET_LABEL } from "@/lib/tax-engine/replacement-land-reduction";
 import {
   REDUCTION_METADATA,
   type TransferReductionId,
@@ -21,7 +22,7 @@ export const STANDALONE_LABELS: Record<StandaloneReductionType, { label: string;
   self_farming: { label: "자경농지 감면 (§69)", desc: "8년 이상 자경 (한도 1억)" },
   public_expropriation: { label: "공익사업 수용 감면 (§77)", desc: "현금 15% / 채권 20~45% (2025+ · 연간 2억)" },
   gb_designated_land: { label: "개발제한구역 매수 토지 감면 (§77의3)", desc: "40%(지정일 前+거주) / 25%(20년 前+거주) · 연간 2억" },
-  replacement_land_comp: { label: "대토보상 과세특례 (§77의2)", desc: "대토보상분 40% 세액감면 · 2026.12.31까지 · 연간 2억" },
+  replacement_land_comp: { label: "대토보상 과세특례 (§77의2)", desc: `대토보상분 40% 세액감면 · ${REPLACEMENT_LAND_SUNSET_LABEL}까지 · 연간 2억` },
 };
 
 export function getStandaloneDefault(type: StandaloneReductionType): AssetReductionForm {

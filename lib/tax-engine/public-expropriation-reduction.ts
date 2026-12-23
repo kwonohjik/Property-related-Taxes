@@ -1,4 +1,4 @@
-import { subYears } from "./utc-date";
+import { format, subYears } from "./utc-date";
 import { TRANSFER } from "./legal-codes";
 import { applyRate, safeMultiplyThenDivide } from "./tax-utils";
 import type { TransferTaxInput } from "./types/transfer.types";
@@ -77,8 +77,8 @@ export const AMENDED_2025_TRANSFER_CUTOFF = new Date("2025-01-01T00:00:00.000Z")
 export const LEGACY_APPROVAL_CUTOFF = new Date("2015-12-31T23:59:59.999Z");
 /** 부칙 §53 「2017년 12월 31일까지 … 양도한 경우」 ⇒ 양도일 ≤ 2017-12-31 (원문 대조 ✅) */
 export const LEGACY_TRANSFER_CUTOFF = new Date("2017-12-31T23:59:59.999Z");
-/** 조특법 §77① 일몰 — 2026.12.31 이전 양도분에 한정(양도일 기준). */
-export const PUBLIC_EXPROPRIATION_SUNSET = new Date("2026-12-31T23:59:59.999Z");
+/** 조특법 §77① 일몰 — 2028.12.31. 이전 양도분에 한정(양도일 기준). 법률 제22152호(2026.12.22.)가 2026.12.31.에서 연장했다 — 전용 적용례 없음. */
+export const PUBLIC_EXPROPRIATION_SUNSET = new Date("2028-12-31T23:59:59.999Z");
 
 export interface PublicExpropriationReductionInput {
   cashCompensation: number;
@@ -242,7 +242,7 @@ export function calculatePublicExpropriationReduction(
     }
   }
 
-  // 조특법 §77① 일몰: 2026.12.31 이전 양도분에 한정(양도일 기준).
+  // 조특법 §77① 일몰(양도일 기준)
   const failsSunset = input.transferDate > PUBLIC_EXPROPRIATION_SUNSET;
 
   // 비적격 조기 반환
@@ -272,7 +272,7 @@ export function calculatePublicExpropriationReduction(
       legalBasis: TRANSFER.REDUCTION_PUBLIC_EXPROPRIATION,
       warnings,
       notEligibleReason: failsSunset
-        ? "양도일이 2026-12-31 이후입니다 (조특법 §77① 일몰)"
+        ? `양도일이 감면 기한(${format(PUBLIC_EXPROPRIATION_SUNSET, "yyyy.MM.dd")}.)을 지났습니다 (조특법 §77① 일몰)`
         : failsAcqRequirement
         ? "사업인정고시일부터 소급 2년 이전에 취득한 토지등이 아닙니다(조특법 §77①)"
         : totalCompensation <= 0

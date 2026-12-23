@@ -11,7 +11,7 @@
 import { resolveInheritedHouseExclusionFromInput, buildInheritedExclusionSteps } from "./transfer-inheritance-exclusion";
 import { resolveHouseCountExclusion, buildHouseCountExclusionStep } from "./transfer-reductions/unsold-98-9";
 import type { New994MergeOrderContext } from "./transfer-reductions/new-99-4";
-import { resolveSpecialHouseExclusions } from "./transfer-reductions/unsold-hybrid-p5";
+import { resolveSpecialHouseExclusions, withoutDecreePending } from "./transfer-reductions/unsold-hybrid-p5";
 import { resolvePopulationDecline71_2FromInput, POP_DECLINE_71_2_ARTICLE } from "./transfer-reductions/population-decline-71-2";
 import type { SpecialHouseExclusionResolution } from "./transfer-reductions/unsold-hybrid-p5";
 import type { TransferTaxInput, CalculationStep } from "./types/transfer.types";
@@ -110,7 +110,7 @@ export function resolveExemptionHouseCountExclusions(
     count: hceApplied.length + specialDeclared.excludedCount + inheritedExclusion.excludedCount,
   });
   const specialHouseExclusionDetail = {
-    entries: [...specialDeclared.entries, ...popDecline.entries],
+    entries: [...specialDeclared.entries, ...withoutDecreePending(popDecline).entries],
     excludedCount: specialDeclared.excludedCount + popDecline.excludedCount,
   };
   // §155④⑤ × ⑳ — 합가 상대 쪽 임대 행(`one-house/merge-rental-carveout.ts`). 비과세·중과 15호 ① 요소가 함께 뺀다. 중과 주택 수 자체는 그대로다.

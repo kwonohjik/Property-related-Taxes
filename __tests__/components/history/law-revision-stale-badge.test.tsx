@@ -11,6 +11,7 @@ import { MultiTransferHistoryLoadModal } from "@/components/calc/transfer/MultiT
 import { HistoryDetailDrawer } from "@/components/history/HistoryDetailDrawer";
 import { LAW_REVISION_STALE_BADGE } from "@/lib/calc/law-revision-stale";
 import { LAW_REVISION_STALE_NOTICE } from "@/lib/calc/law-revision-stale";
+import { CURRENT_LAW_REVISION_LEVEL } from "@/lib/tax-engine/data/amendment-2027-notice";
 import { calculationRepository } from "@/lib/storage";
 import { resetLocalDB } from "@/lib/storage";
 import { buildBackup } from "@/lib/storage/backup-export";
@@ -36,7 +37,7 @@ let stamped: CalculationRecord;
 beforeEach(async () => {
   await resetLocalDB();
   old = await save("옛 결과", {});
-  stamped = await save("새 결과", { lawRevisionLevel: 1 });
+  stamped = await save("새 결과", { lawRevisionLevel: CURRENT_LAW_REVISION_LEVEL });
 });
 afterEach(cleanup);
 
@@ -77,17 +78,17 @@ describe("표시", () => {
 
 describe("저장 경로 — 표지 보존과 dedup", () => {
   it("저장 → 백업 → 검증 → 가져오기를 지나도 표지가 남는다", async () => {
-    expect(stamped.resultData.lawRevisionLevel).toBe(1);
+    expect(stamped.resultData.lawRevisionLevel).toBe(CURRENT_LAW_REVISION_LEVEL);
     const parsed = validateBackup(JSON.parse(JSON.stringify(await buildBackup())));
     if (!parsed.ok) throw new Error(parsed.error);
     await importBackup(parsed.data, "overwrite");
-    expect((await calculationRepository.get(stamped.id))!.resultData.lawRevisionLevel).toBe(1);
+    expect((await calculationRepository.get(stamped.id))!.resultData.lawRevisionLevel).toBe(CURRENT_LAW_REVISION_LEVEL);
     expect((await calculationRepository.get(old.id))!.resultData.lawRevisionLevel).toBeUndefined();
   });
 
   it("주소가 있으면 재계산이 같은 이력을 갱신하고, 없으면(내용 해시) 옛 이력 옆에 새 이력이 생긴다", async () => {
-    expect((await save("옛 결과", { lawRevisionLevel: 1 })).id).toBe(old.id);
+    expect((await save("옛 결과", { lawRevisionLevel: CURRENT_LAW_REVISION_LEVEL })).id).toBe(old.id);
     const noAddress = await save("", {});
-    expect((await save("", { lawRevisionLevel: 1 })).id).not.toBe(noAddress.id);
+    expect((await save("", { lawRevisionLevel: CURRENT_LAW_REVISION_LEVEL })).id).not.toBe(noAddress.id);
   });
 });

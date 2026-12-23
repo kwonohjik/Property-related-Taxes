@@ -426,7 +426,9 @@ export interface SpecialHouseExclusionEntryResult {
   article: SpecialHouseExclusionArticle | DerivedSpecialHouseExclusionArticle;
   /** 「모름」·미답·해석 미확보 때문에 불성립으로 본 도출 항목(§71의2) — 결론을 가를 때 확인 필요를 알린다. 선언 항목에는 없다. */
   unconfirmed?: boolean;
-  /** 적용됐을 때 함께 알릴 안내(§71의2 과세특례신고서 제출) — 명세 라벨에 붙는다. */
+  /** §71의2①3호 — 시행령 미공포라 답과 무관하게 판정할 수 없는 후보. 명세·카드에는 싣지 않고 결론을 가를 때 확인 필요로만 알린다(`withoutDecreePending`). */
+  pendingDecree?: boolean;
+  /** 적용됐을 때 함께 알릴 안내(§71의2 과세특례신고서 제출 등) — 판정 메뉴 명세 라벨과 계산기 결과 카드에 붙는다. */
   notice?: string;
   /** 선언의 명부 행 id (있을 때만) */
   houseId?: string;
@@ -440,6 +442,11 @@ export interface SpecialHouseExclusionResolution {
   entries: SpecialHouseExclusionEntryResult[];
   /** 적격 감면주택 수 — 비과세(§89①3호) 판정 주택수에서 차감 */
   excludedCount: number;
+}
+
+/** 결과·명세에 실을 항목 — §71의2①3호 후보(시행령 대기)를 뺀다. 인구감소지역이 아닌 집에 특례 카드가 뜨지 않게 한다. */
+export function withoutDecreePending(r: SpecialHouseExclusionResolution): SpecialHouseExclusionResolution {
+  return { ...r, entries: r.entries.filter((e) => !e.pendingDecree) };
 }
 
 /**

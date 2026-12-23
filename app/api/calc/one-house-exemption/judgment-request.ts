@@ -35,6 +35,7 @@ import {
 import { runOneHouseJudgmentPipeline } from "./judgment-pipeline";
 import { withSameDayRightNotice } from "@/lib/tax-engine/one-house/same-day-right";
 import { resolveRightSaleSpecialExclusion } from "@/lib/tax-engine/one-house/right-sale-special-act-exclusion";
+import { withoutDecreePending } from "@/lib/tax-engine/transfer-reductions/unsold-hybrid-p5";
 import type { OneHouseJudgment } from "@/lib/tax-engine/one-house/types";
 import {
   resolveExemptionHoldingStartDate,
@@ -242,7 +243,7 @@ export function buildOneHouseExemptionPayload(
   const houseCount = buildOneHouseCountBreakdown({
     total: engineInput.householdHousingCount,
     houseCountExclusion: isRightSale ? { appliedList: [], details: [] } : exclusion.houseCountExclusion,
-    specialHouseExclusion: isRightSale ? resolveRightSaleSpecialExclusion(engineInput) : exclusion.specialHouseExclusionDetail,
+    specialHouseExclusion: isRightSale ? withoutDecreePending(resolveRightSaleSpecialExclusion(engineInput)) : exclusion.specialHouseExclusionDetail,
     inheritedExclusion: exclusion.inheritedExclusion,
     // 입주권 양도 판정은 §155②③ 상속주택을 「다른 주택」에서 빼지 않는다 — 명세도 같은 입장이어야 한다(S03-6).
     inheritedExclusionApplies: !isRightSale,

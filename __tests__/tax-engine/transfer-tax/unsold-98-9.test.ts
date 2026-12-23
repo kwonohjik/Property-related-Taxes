@@ -63,24 +63,25 @@ describe("§98의9 evaluateUnsold989", () => {
     expect(codesOf(r)).toContain("ACQUISITION_ORDER");
   });
 
-  it("A-5: 시한 — 2024.1.9 / 2027.1.1 취득 → 불적용 (경계 2024.1.10·2026.12.31 적용)", () => {
+  it("A-5: 시한 — 2024.1.9 / 2028.1.1 취득 → 불적용 (경계 2024.1.10·2027.12.31 적용 — 법률 제22152호가 2026.12.31에서 연장)", () => {
     const before = evaluateUnsold989(base({ unsoldHouseAcquisitionDate: new Date("2024-01-09") }));
     expect(codesOf(before)).toContain("OUT_OF_PERIOD");
 
     const after = evaluateUnsold989(base({
-      unsoldHouseAcquisitionDate: new Date("2027-01-01"),
-      transferDate: new Date("2027-06-01"),
+      unsoldHouseAcquisitionDate: new Date("2028-01-01"),
+      transferDate: new Date("2028-06-01"),
     }));
     expect(codesOf(after)).toContain("OUT_OF_PERIOD");
+    if (after.isEligible) throw new Error("취득기간 밖인데 적격");
+    expect(after.ineligibleReasons.find((x) => x.code === "OUT_OF_PERIOD")?.message).toContain("2024.1.10~2027.12.31");
 
     const fromEdge = evaluateUnsold989(base({ unsoldHouseAcquisitionDate: new Date("2024-01-10") }));
     expect(fromEdge.isEligible).toBe(true);
 
-    const toEdge = evaluateUnsold989(base({
-      unsoldHouseAcquisitionDate: new Date("2026-12-31"),
-      transferDate: new Date("2027-06-01"),
-    }));
-    expect(toEdge.isEligible).toBe(true);
+    for (const d of ["2026-12-31", "2027-01-01", "2027-12-31"]) {
+      const inside = evaluateUnsold989(base({ unsoldHouseAcquisitionDate: new Date(d), transferDate: new Date("2028-06-01") }));
+      expect(inside.isEligible, d).toBe(true);
+    }
   });
 
   it("A-6: 토글 미확인 3종 → 각 불적용 사유", () => {

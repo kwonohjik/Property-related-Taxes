@@ -2,7 +2,7 @@
  * 조특법 §77의2 — 대토보상에 대한 양도소득세 과세특례 (40% 세액감면 모드)
  *
  * (KoreanLaw 현행 원문 확정 · 조특법 MST 280409, 시행 2026-07-01)
- *  §77의2① 사업인정고시일(고시 전 양도 시 양도일) 소급 2년 이전 취득 토지등을 2026.12.31.
+ *  §77의2① 사업인정고시일(고시 전 양도 시 양도일) 소급 2년 이전 취득 토지등을 2028.12.31.
  *          이전에 시행자에게 양도하고, 양도대금 중 **대토보상**(토지로 보상)받는 부분에 대해
  *          → 양도소득세의 40% 세액감면 **또는 과세이연** 중 선택.
  *  §77의2③ 추징: 현금 전환·현물출자 등 → 감면·이연세액 + 이자상당가산액.
@@ -13,15 +13,18 @@
  * 대토보상분 안분: 총 양도대금(=현금보상+대토보상) 중 대토보상 비율로 양도소득금액 안분,
  * 기본공제는 감면율 낮은 현금보상분(0% 감면)에 우선 배정(§103② 동형, §77 패턴 재사용).
  * §133② 종합한도(양도연도별): 2025+ 연간 2억 — getInvoluntaryTransferLimits.
- * ⚠️ sunset(2026-12-31)은 **양도일** 기준.
+ * ⚠️ sunset(`REPLACEMENT_LAND_SUNSET`)은 **양도일** 기준.
  */
 
-import { subYears } from "./utc-date";
+import { format, subYears } from "./utc-date";
 import { TRANSFER } from "./legal-codes";
 import { applyRate, safeMultiplyThenDivide } from "./tax-utils";
 import { getInvoluntaryTransferLimits } from "./public-expropriation-reduction";
 
-export const REPLACEMENT_LAND_SUNSET = new Date("2026-12-31T23:59:59.999Z");
+/** 조특법 §77의2① 양도기한 — 법률 제22152호(2026.12.22.)가 2026.12.31.에서 연장했다(전용 적용례 없음). */
+export const REPLACEMENT_LAND_SUNSET = new Date("2028-12-31T23:59:59.999Z");
+/** 화면·사유 문구용 기한 표기 — 상수에서 만든다(다음 연장 때 문구가 어긋나지 않게) */
+export const REPLACEMENT_LAND_SUNSET_LABEL = `${format(REPLACEMENT_LAND_SUNSET, "yyyy.MM.dd")}.`;
 export const REPLACEMENT_LAND_RATE = 0.4;
 /** 고시일·취득일이 비어 §77의2① 취득시기 요건을 판정할 수 없을 때의 불성립 사유 (NBL2611-C10) */
 export const REPLACEMENT_LAND_NOTICE_UNKNOWN_REASON =
@@ -102,7 +105,7 @@ export function calculateReplacementLandReduction(
   const total = input.cashCompensation + input.replacementLandComp;
 
   if (input.transferDate > REPLACEMENT_LAND_SUNSET) {
-    return ineligible("양도일이 2026-12-31 이후입니다 (§77의2 일몰)", annualLimit);
+    return ineligible(`양도일이 감면 기한(${REPLACEMENT_LAND_SUNSET_LABEL})을 지났습니다 (§77의2 일몰)`, annualLimit);
   }
   if (input.replacementLandComp <= 0) {
     return ineligible("대토보상액이 0 이하입니다 (대토보상분만 감면 대상)", annualLimit);

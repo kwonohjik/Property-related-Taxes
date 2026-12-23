@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { needsLawRevisionRecalc } from "@/lib/calc/law-revision-stale";
 import { LAW_REVISION_STALE_NOTICE } from "@/lib/calc/law-revision-stale";
+import { CURRENT_LAW_REVISION_LEVEL } from "@/lib/tax-engine/data/amendment-2027-notice";
 import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
 import type { CalculationRecord } from "@/lib/storage/types";
 import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
@@ -62,11 +63,12 @@ const bundled = (date: string, assets: Over[]) =>
   rec({ transferDate: date, assets: [{}, {}] }, stored({ mode: "bundled", aggregated: aggregate(assets) }));
 
 describe("단건", () => {
-  it("표지 없는 2027년 양도 → true, 표지 0 → true, 표지 1 → false", () => {
+  it("표지 없는 2027년 양도 → true, 지금보다 낮은 표지(0·1) → true, 지금 표지 → false", () => {
     const o = twoHouses("2027-01-01", { isRegulatedArea: false });
     expect(needsLawRevisionRecalc(single("2027-01-01", o))).toBe(true);
-    expect(needsLawRevisionRecalc(single("2027-01-01", o, { lawRevisionLevel: 0 }))).toBe(true);
-    expect(needsLawRevisionRecalc(single("2027-01-01", o, { lawRevisionLevel: 1 }))).toBe(false);
+    // 표지 1 = 고지만 하던 때(PR-1) — 감면 기한 연장(PR-2) 전 결과라 다시 계산해야 한다
+    for (const lv of [0, 1]) expect(needsLawRevisionRecalc(single("2027-01-01", o, { lawRevisionLevel: lv })), String(lv)).toBe(true);
+    expect(needsLawRevisionRecalc(single("2027-01-01", o, { lawRevisionLevel: CURRENT_LAW_REVISION_LEVEL }))).toBe(false);
   });
   it("2025년 양도 → false", () => {
     expect(needsLawRevisionRecalc(single("2025-06-01", twoHouses("2025-06-01")))).toBe(false);
@@ -89,10 +91,10 @@ describe("단건", () => {
 });
 
 describe("다건·일괄 — 자산 행으로 판정한다", () => {
-  it("2027년 다건 → true, 표지 1 → false, 2025년 → false", () => {
+  it("2027년 다건 → true, 지금 표지 → false, 2025년 → false", () => {
     const at = (d: string) => [twoHouses(d, { isRegulatedArea: false }), twoHouses(d, { isRegulatedArea: false })];
     expect(needsLawRevisionRecalc(multi(at("2027-06-01")))).toBe(true);
-    expect(needsLawRevisionRecalc(multi(at("2027-06-01"), { lawRevisionLevel: 1 }))).toBe(false);
+    expect(needsLawRevisionRecalc(multi(at("2027-06-01"), { lawRevisionLevel: CURRENT_LAW_REVISION_LEVEL }))).toBe(false);
     expect(needsLawRevisionRecalc(multi(at("2025-06-01")))).toBe(false);
   });
   it("2026년 다건 — 중과된 자산의 양도일로 본다(다른 자산의 양도일과 섞지 않는다)", () => {
