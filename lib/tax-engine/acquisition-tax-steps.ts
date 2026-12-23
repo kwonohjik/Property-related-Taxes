@@ -64,14 +64,20 @@ export function buildMainTaxSteps(ctx: {
   stacked?: StackedSelection;
   /** 부담부증여 분리 계산 — 본세·부가세 산식을 유상분·무상분으로 나눠 적는다(최상위 세율은 분리 전 단일 판정) */
   burdened?: { breakdown: BurdenedGiftBreakdown; parts: { onerous: BurdenedPartAdditional; gratuitous: BurdenedPartAdditional } };
+  /** 농특세 서민주택 판정 echo — partial(일부만 서민주택)이면 6호·감면분 산식을 서민주택이 아닌 부분 과세표준으로 풀어 쓴다(반증 R-3) */
+  natHousing?: AcquisitionTaxResult["natHousingScope"];
 }): AcquisitionCalculationStep[] {
   const {
     input, effectiveInput, taxBaseResult, taxBase, basicRateDecision, corpSurchargeResult, surchargeDecision,
     specialRateResult, shareRateBasis, finalRate, acquisitionTax, ruralSpecialTax, additional, totalTax,
     surchargeTypeForEdu, reductionAmount, reductionType, bestReduction, totalTaxAfterReduction,
-    reductionSurtax, selfCultivationShare, burdened, stacked,
+    reductionSurtax, selfCultivationShare, burdened, stacked, natHousing,
   } = ctx;
   const won = (n: number) => n.toLocaleString("ko-KR");
+  const nh = natHousing?.mode === "partial" && natHousing.nonScaleTaxBase !== undefined && natHousing.taxBase !== undefined ? natHousing : undefined;
+  const nhRatio = nh ? `(서민주택이 아닌 부분 과세표준 ${won(nh.nonScaleTaxBase!)}원 ÷ 전체 과세표준 ${won(nh.taxBase!)}원)` : "";
+  /** 부담부증여 partial — 부분별 서민주택이 아닌 부분 과세표준(유상분은 입력 몫, 무상분은 나머지) */
+  const nhPartBase = (label: string) => (label === "유상분" ? nh?.onerousNonScaleTaxBase ?? 0 : (nh?.nonScaleTaxBase ?? 0) - (nh?.onerousNonScaleTaxBase ?? 0));
   const ratePct = (r: number | undefined) => `${((r ?? 0) * 100).toFixed(4).replace(/\.?0+$/, "")}%`;
   // 부담부증여: 유상분(§10의3 — 매매로 보는 부분)·무상분(§10의2 — 증여로 보는 부분)을 각각 산출해 합한다
   const bgParts = burdened
@@ -126,8 +132,14 @@ export function buildMainTaxSteps(ctx: {
       label: "농어촌특별세",
       // 부분별 합이 최상위 값과 같을 때만 나눠 적는다(자경농지 비과세 등으로 0이 되면 이 단계 자체가 없다)
       formula: bgParts && bgParts[0][4].ruralSpecialTax + bgParts[1][4].ruralSpecialTax === ruralSpecialTax
-        ? `${bgSum(([label, base, , , part]) => `${label} (표준세율 2% + 중과분) × 과세표준 ${won(base)} × 10% = ${won(part.ruralSpecialTax)}`, ruralSpecialTax)} (${ACQUISITION.RURAL_SPECIAL_TAX})`
-        : `(표준세율 2% + 중과분) × 과세표준 ${taxBase.toLocaleString("ko-KR")} × 10% = ${ruralSpecialTax.toLocaleString("ko-KR")} (${ACQUISITION.RURAL_SPECIAL_TAX})`,
+        ? `${bgSum(([label, base, , , part]) => nh
+          ? nhPartBase(label) > 0
+            ? `${label} (표준세율 2% + 중과분) × 서민주택이 아닌 부분 과세표준 ${won(nhPartBase(label))} × 10% = ${won(part.ruralSpecialTax)}`
+            : `${label} 전부 서민주택 = 0`
+          : `${label} (표준세율 2% + 중과분) × 과세표준 ${won(base)} × 10% = ${won(part.ruralSpecialTax)}`, ruralSpecialTax)} (${ACQUISITION.RURAL_SPECIAL_TAX})`
+        : nh
+          ? `(표준세율 2% + 중과분) × 서민주택이 아닌 부분 과세표준 ${won(nh.nonScaleTaxBase!)} × 10% = ${won(ruralSpecialTax)} (전체 과세표준 ${won(nh.taxBase!)} 중 · ${ACQUISITION.RURAL_SPECIAL_TAX})`
+          : `(표준세율 2% + 중과분) × 과세표준 ${taxBase.toLocaleString("ko-KR")} × 10% = ${ruralSpecialTax.toLocaleString("ko-KR")} (${ACQUISITION.RURAL_SPECIAL_TAX})`,
       amount: ruralSpecialTax,
       legalBasis: ACQUISITION.RURAL_SPECIAL_TAX_RATE_BASIS,
     });
@@ -188,7 +200,7 @@ export function buildMainTaxSteps(ctx: {
     if (st.ruralSpecialTaxOnReduction > 0) {
       steps.push({
         label: "감면분 농어촌특별세",
-        formula: `${st.label} 감면세액 ${won(st.amount)} × 20% = ${won(st.ruralSpecialTaxOnReduction)} (${stacked.primaryPartLabel}은 비과세)`,
+        formula: `${st.label} 감면세액 ${won(st.amount)} × ${nh ? `${nhRatio} × ` : ""}20% = ${won(st.ruralSpecialTaxOnReduction)} (${stacked.primaryPartLabel}은 비과세)`,
         amount: st.ruralSpecialTaxOnReduction,
         legalBasis: ACQUISITION.RURAL_ON_REDUCTION,
       });
@@ -236,7 +248,9 @@ export function buildMainTaxSteps(ctx: {
     if (ruralCut > 0) {
       steps.push({
         label: "농어촌특별세 부과분 감면",
-        formula: `감면 전 농어촌특별세 ${ruralSpecialTax.toLocaleString("ko-KR")} − 2%로 계산한 취득세에 ${reductionType ? ACQUISITION_REDUCTION_NAMES[reductionType] : "생애최초"} 감면을 다시 적용한 농어촌특별세 ${(ruralSpecialTax - ruralCut).toLocaleString("ko-KR")} = ${ruralCut.toLocaleString("ko-KR")}`,
+        formula: nh && reductionSurtax.natHousingShareApplied
+          ? `2%로 계산한 전체 과세표준 기준 취득세에 ${reductionType ? ACQUISITION_REDUCTION_NAMES[reductionType] : "생애최초"} 감면을 다시 적용해 줄어드는 농어촌특별세 × ${nhRatio} = ${ruralCut.toLocaleString("ko-KR")} (감면 전 농어촌특별세 ${ruralSpecialTax.toLocaleString("ko-KR")} → ${(ruralSpecialTax - ruralCut).toLocaleString("ko-KR")})`
+          : `감면 전 농어촌특별세 ${ruralSpecialTax.toLocaleString("ko-KR")} − 2%로 계산한 취득세에 ${reductionType ? ACQUISITION_REDUCTION_NAMES[reductionType] : "생애최초"} 감면을 다시 적용한 농어촌특별세 ${(ruralSpecialTax - ruralCut).toLocaleString("ko-KR")} = ${ruralCut.toLocaleString("ko-KR")}`,
         amount: -ruralCut,
         legalBasis: ACQUISITION.RURAL_BASE_AFTER_REDUCTION,
       });
@@ -244,7 +258,9 @@ export function buildMainTaxSteps(ctx: {
     if (ruralAdd > 0) {
       steps.push({
         label: "감면분 농어촌특별세",
-        formula: `취득세 감면세액 ${reductionAmount.toLocaleString("ko-KR")} × 20% = ${ruralAdd.toLocaleString("ko-KR")}`,
+        formula: nh
+          ? `취득세 감면세액 ${reductionAmount.toLocaleString("ko-KR")} × ${nhRatio} × 20% = ${ruralAdd.toLocaleString("ko-KR")}`
+          : `취득세 감면세액 ${reductionAmount.toLocaleString("ko-KR")} × 20% = ${ruralAdd.toLocaleString("ko-KR")}`,
         amount: ruralAdd,
         legalBasis: ACQUISITION.RURAL_ON_REDUCTION,
       });

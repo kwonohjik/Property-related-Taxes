@@ -663,6 +663,7 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
     propertyType: input.propertyType,
     areaSqm: resolveNationalHousingScaleArea(input).areaSqm,
     isRuralRegion: input.isRuralRegion,
+    natHousingScope: additional.natHousingScope,
     ruralSpecialTax,
     ruralSpecialTaxBase: additional.ruralSpecialTaxBase,
     firstHome: reductionType === "first_home" && firstHomeInfo?.regime

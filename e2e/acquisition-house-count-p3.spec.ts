@@ -25,7 +25,7 @@ async function fillBalanceDate(page: Page, y: string, m: string, d: string) {
 
 async function toStep2(page: Page) {
   await page.getByRole("button", { name: /다음/ }).click();
-  await expect(page.getByPlaceholder("85㎡ 이하이면 농특세 면제")).toBeVisible();
+  await expect(page.getByTestId("acq-area-sqm")).toBeVisible();
   await page.getByRole("button", { name: /다음/ }).click();
   await expect(page.getByText("취득 후 보유 주택 수")).toBeVisible();
 }

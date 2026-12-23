@@ -45,6 +45,8 @@ export interface LocalReductionFormFields {
   ruralHousingResideIntent: boolean;
   /** 증축일 때 기존 주거용 건축물 연면적(㎡) */
   ruralHousingExistingArea: string;
+  /** 연면적(㎡) — 150㎡ 판정 전용(1단계 면적 칸은 농특세 판정용 주거전용면적). 증축이면 새로 증축한 연면적 */
+  ruralHousingGrossArea: string;
   ruralHousingOvercrowded: YesNo;
   ruralHousingResided1Year: YesNo;
   /** 2019.1.1.~2021.12.31. 취득만 */
@@ -81,6 +83,7 @@ export const INITIAL_LOCAL_REDUCTIONS: LocalReductionFormFields = {
   ruralHousingSelected: false,
   ruralHousingResideIntent: false,
   ruralHousingExistingArea: "",
+  ruralHousingGrossArea: "",
   ruralHousingOvercrowded: "",
   ruralHousingResided1Year: "",
   ruralHousingResidentAtAcq: "",

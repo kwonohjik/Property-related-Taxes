@@ -89,11 +89,16 @@ export function Step5RuralHousing({ form, set }: Props) {
               checked={form.ruralHousingResideIntent}
               onCheckedChange={(v) => set("ruralHousingResideIntent", v)}
             />
+            <div data-testid="rural-housing-gross-area">
+              <label className={labelCls}>{form.acquisitionCause === "extension" ? "새로 증축한 연면적" : "취득하는 주거용 건축물 연면적"}</label>
+              <DecimalInput value={form.ruralHousingGrossArea} onChange={(v) => set("ruralHousingGrossArea", v)} unit="㎡" data-testid="rural-housing-gross-area-input" />
+              <p className={hintCls}>150㎡ 이하 요건은 연면적으로 판정합니다 — 1단계 「주거전용면적」 칸과 다른 값일 수 있어 따로 입력합니다 (지방세특례제한법 §16①)</p>
+            </div>
             {f.existingArea && (
               <div data-testid="rural-housing-existing-area">
                 <label className={labelCls}>증축 전 기존 주거용 건축물 연면적</label>
                 <DecimalInput value={form.ruralHousingExistingArea} onChange={(v) => set("ruralHousingExistingArea", v)} unit="㎡" data-testid="rural-housing-existing-area-input" />
-                <p className={hintCls}>1단계 면적 칸에는 새로 증축한 연면적을 입력하세요 — 두 면적을 합산한 증축 후 연면적으로 150㎡ 이하 요건과 농어촌특별세 국민주택 규모(85㎡ · 수도권 외 읍·면 100㎡)를 판정합니다(국민주택 규모 판정 단위는 확인 필요)</p>
+                <p className={hintCls}>위 새로 증축한 연면적과 합산한 증축 후 연면적으로 150㎡ 이하 요건과 농어촌특별세 국민주택 규모(85㎡ · 수도권 외 읍·면 100㎡)를 판정합니다(국민주택 규모 판정 단위·면적 기준은 확인 필요)</p>
               </div>
             )}
             <p data-testid="rural-housing-area-line" className="text-xs">{areaLine}</p>

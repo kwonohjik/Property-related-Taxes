@@ -35,6 +35,7 @@ import { Step5FactoryRelocation } from "./Step5FactoryRelocation";
 import { Step5RentalBusiness } from "./Step5RentalBusiness";
 import { Step5Replacement } from "./Step5Replacement";
 import { Step5UrbanRedevelopment } from "./Step5UrbanRedevelopment";
+import { Step5NatHousing } from "./Step5NatHousing";
 import {
   infoBannerCls,
   warnBannerCls,
@@ -66,6 +67,7 @@ interface Step5Props {
  * - 인구감소지역 주택 §75의5 · 지방 미분양 아파트 §33의3 · 농어촌 주택개량 §16 · 빈집 정비 §75의6 (Step5PopDecline·UnsoldApt·RuralHousing·VacantHouse)
  * - 지식산업센터 §58의2 · 창업중소기업 §58의3 · 공장 지방 이전 §80 (Step5KnowledgeCenter·Startup·FactoryRelocation)
  * - 농특세 읍·면 지역 분기 (violet)
+ * - 농특세 서민주택 판정 (Step5NatHousing)
  * - 공유지분 취득 정보
  * tone: violet (감면·자격 정보)
  */
@@ -250,11 +252,14 @@ export function Step5({
         <ToggleCard
           tone="violet"
           title="수도권 외 도시지역 외 읍·면 지역 소재"
-          description="농특세 비과세 한도 100㎡ 적용 (기본 85㎡에서 확대) — 농어촌특별세법 시행령 §4⑤ · 「주택법」 §2 6호 국민주택 규모"
+          description="농특세 비과세 한도 100㎡ 적용 (기본 85㎡에서 확대) — 농어촌특별세법 시행령 §4⑤ · 「주택법」 §2 6호 국민주택 규모 · 부수토지는 주택바닥면적 × 용도지역 배율 이내만 — 아래 서민주택 판정 카드"
           checked={form.isRuralRegion}
           onCheckedChange={(v) => set("isRuralRegion", v)}
         />
       )}
+
+      {/* 농특세 서민주택 판정 — 유형·부수토지 배율·다가구 가구당 면적·서민주택이 아닌 부분 (읍·면 한도가 정해진 뒤) */}
+      {isHousing && <Step5NatHousing form={form} set={set} />}
 
       {/* 공유지분 취득 정보 */}
       {isHousing && (

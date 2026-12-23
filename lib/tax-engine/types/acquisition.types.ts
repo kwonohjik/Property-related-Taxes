@@ -327,8 +327,21 @@ export interface AcquisitionTaxInput extends RentalReductionInput, ReplacementRe
   isRelatedParty?: boolean;
 
   // ─── 주택 관련 ───
-  /** 전용면적 ㎡ (농특세 85㎡ 이하 면제 판단) */
+  /**
+   * 주거전용면적 ㎡ (농특세 85㎡ 이하 면제 판단) — 농어촌특별세법 시행령 §4⑤: 국민주택 규모 이하 + 배율 이내 부수토지가 서민주택.
+   * 다가구주택은 가구당 전용면적이라 「가장 큰 가구」 면적을 넣는다. 단독주택은 「주택법 시행규칙」 §2 1호(지하실·분리된 창고·차고 제외).
+   */
   areaSqm?: number;
+  /** 농특세령 §4⑤ 서민주택 판정 — 주택 유형. 미전송 = 면적만 보는 종전 판정(legacy) + 「확인 필요」 고지 */
+  natHousingKind?: "collective" | "single_family" | "multi_household";
+  /** 단독·다가구 + 토지를 함께 취득하는 원인 — 부수토지가 주택바닥면적 × 용도지역 배율을 넘는가(true = 초과) */
+  natHousingLandOverRatio?: boolean;
+  /** 다가구 + 면적(가장 큰 가구) > 한도 — 국민주택규모 이하 가구가 있는가 */
+  natHousingWithinUnitsExist?: boolean;
+  /** 서민주택이 아닌 부분의 과세표준(원) — 사용자 직접 입력. 엔진은 면적·가액으로 나누지 않는다(자동 안분 금지) */
+  natHousingNonScaleTaxBase?: number;
+  /** 부담부증여(분리 계산) — 위 금액 중 유상분(채무 인수분) 몫. 무상분 = 전체 − 유상분 */
+  natHousingNonScaleOnerousTaxBase?: number;
   /** 취득 후 주택 수 (취득 대상 포함) */
   houseCountAfter?: number;
   /** 조정대상지역 여부 (취득일 기준) */
@@ -838,6 +851,26 @@ export interface AcquisitionTaxResult {
     isHousingPurchaseEduRule?: boolean;
     /** 농특세 읍·면 지역 100㎡ 면제 적용 여부 (P4-4) */
     isRuralExemption?: boolean;
+  };
+
+  /**
+   * 농특세 서민주택 판정 echo (농어촌특별세법 시행령 §4⑤) — 산식은 바뀌지 않고 화면·PDF가 읽기만 한다.
+   * mode: legacy(유형 미전송 — 면적만) · none(전부 과세) · all(전부 서민주택) · partial(일부만 — 서민주택 아닌 부분만 과세)
+   */
+  natHousingScope?: {
+    mode: "legacy" | "none" | "all" | "partial";
+    housingKind?: "collective" | "single_family" | "multi_household";
+    /** partial일 때 — 전체 과세표준·서민주택이 아닌 부분 과세표준 */
+    taxBase?: number;
+    nonScaleTaxBase?: number;
+    /** 부담부증여 partial — 유상분 몫 */
+    onerousNonScaleTaxBase?: number;
+    /** partial 사유 — 부수토지 배율 초과·국민주택 규모 초과 가구(다가구 한도 초과 + 이하 가구 있음). 판정 줄 표시용 */
+    partialReasons?: ("land_over_ratio" | "over_limit_units")[];
+    /** 감면분 농특세(9호)·6호 감면에 과세표준 비율을 적용했는가 */
+    reductionShareApplied?: boolean;
+    /** 취득일 < 2023.1.1. → 시행령 §4④, 아니면 §4⑤ */
+    legalBasis: string;
   };
 
   // ─── 간주취득 판정 상세 (결과 화면 표시용) ───

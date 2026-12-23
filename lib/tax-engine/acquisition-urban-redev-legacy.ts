@@ -23,6 +23,7 @@ import { won } from "./acquisition-urban-redev-common";
 import { ruralExemptBasisOf } from "./acquisition-urban-redev-common";
 import type { UrbanRedevCtx } from "./acquisition-urban-redev-common";
 import { round2 } from "./area-utils";
+import { natRuralReduction } from "./acquisition-nat-housing-scope";
 import { applyRate, safeMultiplyThenDivide } from "./tax-utils";
 import type { UrbanRedevDetail } from "./types/acquisition-urban-redev.types";
 
@@ -212,7 +213,8 @@ function compositeOwner(ctx: UrbanRedevCtx, o: { relief: boolean; noticeDateOwne
   if (args.ruralSpecialTax > 0 && R > 0) {
     const Rp = Math.min(R, taxableRecalc?.additional.ruralSpecialTaxBase ?? 0);
     const after = (Rp - applyRate(Rp, reliefRate)) + ((R - Rp) - applyRate(R - Rp, ex.rate));
-    ruralSpecialTaxReduction = Math.max(0, args.ruralSpecialTax - applyRate(after, ACQUISITION_CONST.RURAL_SURCHARGE_RATE));
+    // 일부만 서민주택이면 이 산식(전부 과세 기준 R)을 비율로 나눈다 — 안 나누면 감면 전 6호(partial)보다 커 0으로 떨어진다(반증 R-2)
+    ruralSpecialTaxReduction = natRuralReduction({ ruralBefore: args.ruralSpecialTax, baseR: R, ruralAfter: applyRate(after, ACQUISITION_CONST.RURAL_SURCHARGE_RATE), scope: args.additional.natHousingScope });
   }
   return {
     ...base, isEligible: true, amount, minTaxApplied: ex.minTaxApplied, minTaxJudgedTax: ex.minTaxJudgedTax,

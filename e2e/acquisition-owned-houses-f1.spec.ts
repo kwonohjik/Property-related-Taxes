@@ -20,7 +20,7 @@ async function toStep2WithOneRow(page: Page) {
   await page.goto("/calc/acquisition-tax");
   await fillAndVerify(page.getByPlaceholder("계약서상 거래금액"), "500000000");
   await page.getByRole("button", { name: /다음/ }).click();
-  await expect(page.getByPlaceholder("85㎡ 이하이면 농특세 면제")).toBeVisible();
+  await expect(page.getByTestId("acq-area-sqm")).toBeVisible();
   await page.getByRole("button", { name: /다음/ }).click();
   await expect(page.getByText("취득 후 보유 주택 수")).toBeVisible();
   await page.getByRole("button", { name: "+ 보유 주택 추가" }).click();

@@ -13,6 +13,7 @@ import { factoryMinTaxApplies, periodEndIso, resolveFactoryRelocRange } from "./
 import { calcMinTax177_2 } from "./acquisition-min-tax-177-2";
 import { isLuxuryReductionExcluded } from "./acquisition-surcharge/luxury";
 import { ruralDecreeListBasis } from "./acquisition-rural-decree-era";
+import { natRuralReduction } from "./acquisition-nat-housing-scope";
 import { applyRate, safeMultiplyThenDivide } from "./tax-utils";
 import { addDays, format, isRealIsoDate, parseISO } from "./utc-date";
 import type { BusinessReductionDetail, FactoryRelocAssessArgs } from "./types/acquisition-business.types";
@@ -186,7 +187,8 @@ export function assessFactoryRelocReduction(args: FactoryRelocAssessArgs): Busin
     if (R !== undefined && remR !== undefined && rem.ruralSpecialTax > 0) {
       const exemptR = Math.min(remR, Math.max(0, R - (excessAdd.ruralSpecialTaxBase ?? 0)));
       const after = applyRate(remR - applyRate(exemptR, rate), RATE_6HO);
-      rural6Red = Math.max(0, rem.ruralSpecialTax - after);
+      // 일부만 서민주택이면 전부 과세 기준 산식을 비율로 나눈다(반증 R-2)
+      rural6Red = natRuralReduction({ ruralBefore: rem.ruralSpecialTax, baseR: remR, ruralAfter: after, scope: additional.natHousingScope });
     } else rural6Red = 0;
   }
 

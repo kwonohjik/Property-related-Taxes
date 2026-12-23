@@ -57,8 +57,10 @@ function validateRuralHousing(form: FormState): string | null {
   const off = "해당하지 않으면 이 감면을 끄세요.";
   if (!form.ruralHousingSelected) return `${head} — 생활환경정비사업 주택개량 대상자로 선정됐는지 확인하세요 — ${off}`;
   if (!form.ruralHousingResideIntent) return `${head} — 본인과 가족이 상시 거주할 목적인지 확인하세요 — ${off}`;
-  if (!(parseFloat(form.areaSqm) > 0)) return `${head} — 연면적(㎡)을 입력하세요 (1단계 물건 상세${form.acquisitionCause === "extension" ? " — 증축은 새로 증축한 면적" : ""}).`;
-  if (f.existingArea && !(parseFloat(form.ruralHousingExistingArea) >= 0)) return `${head} — 증축 전 기존 주거용 건축물 연면적(㎡)을 입력하세요 (새로 증축한 면적과 합산해 150㎡ 요건과 농어촌특별세 국민주택 규모를 판정).`;
+  // 1단계 주거전용면적 — §16 150㎡는 아래 연면적 칸으로 판정하지만, 비우면 서민주택 판정 카드가 숨고 농특세 6호가 고지 없이 전부 과세된다(종전 ⑧ 유지)
+  if (!(parseFloat(form.areaSqm) > 0)) return `${head} — 1단계 주거전용면적(㎡)을 입력하세요 (농어촌특별세 서민주택 판정용 — 다가구주택은 가장 큰 가구의 전용면적).`;
+  if (!(parseFloat(form.ruralHousingGrossArea) > 0)) return `${head} — 연면적(㎡)을 입력하세요 (이 카드의 연면적 칸${form.acquisitionCause === "extension" ? " — 증축은 새로 증축한 연면적" : ""}).`;
+  if (f.existingArea && !(parseFloat(form.ruralHousingExistingArea) >= 0)) return `${head} — 증축 전 기존 주거용 건축물 연면적(㎡)을 입력하세요 (새로 증축한 연면적과 합산해 150㎡ 요건을 판정).`;
   if (!answered(form.ruralHousingOvercrowded)) return `${head} — 과밀억제권역에 있는지 선택하세요.`;
   if (f.resided1Year && !answered(form.ruralHousingResided1Year)) return `${head} — 취득일 현재 해당 시·군·구에 1년 이상 계속 거주했는지 선택하세요 (과밀억제권역).`;
   if (f.residentAtAcq && !answered(form.ruralHousingResidentAtAcq)) return `${head} — 취득일 현재 해당 시·군·구에 거주하는지 선택하세요 (2019.1.1.~2021.12.31. 취득분).`;

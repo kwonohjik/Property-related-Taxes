@@ -11,6 +11,7 @@
  * 컴파일 타임 가드가 키 누락·타입 드리프트를 차단한다.
  */
 
+import { natHousingInputIssue } from "@/lib/tax-engine/acquisition-nat-housing-scope";
 import { ACQUIRED_HOUSE_EXCLUSION_CODES } from "@/lib/tax-engine/acquisition-surcharge/acquired-house-exclusion";
 import { z } from "zod";
 import { DEEMED_PROVISO_VALUES } from "@/lib/tax-engine/acquisition-deemed-proviso";
@@ -398,6 +399,12 @@ export const acquisitionTaxInputSchema = z.object({
 
   // ─── 주택 관련 ───
   areaSqm: z.number().nonnegative().optional(),
+  // 농특세 서민주택 판정(농어촌특별세법 시행령 §4⑤) — 유형 미전송은 현행(면적만) + 고지, 유형을 보냈는데 하위 답 누락·모순이면 아래 superRefine이 거부(엔진과 같은 판정 함수)
+  natHousingKind: z.enum(["collective", "single_family", "multi_household"]).optional(),
+  natHousingLandOverRatio: z.boolean().optional(),
+  natHousingWithinUnitsExist: z.boolean().optional(),
+  natHousingNonScaleTaxBase: z.number().int().nonnegative().optional(),
+  natHousingNonScaleOnerousTaxBase: z.number().int().nonnegative().optional(),
   houseCountAfter: z.number().int().positive().optional(),
   isRegulatedArea: z.boolean().optional(),
   isLuxuryProperty: z.boolean().optional(),
@@ -645,6 +652,9 @@ export const acquisitionTaxInputSchema = z.object({
     newHouseRegion: d.newHouseRegion,
   }))
     issue([key], TEMPORARY_TWO_HOUSE_REGION_MESSAGE[key]);
+  // 농특세 서민주택 판정 — 엔진 방어(`resolveNatHousingScope`)와 같은 술어. 유형 미전송이면 검사하지 않는다(⑧ UI는 미선택을 막지만 API는 하위호환)
+  const natIssue = natHousingInputIssue(d as Parameters<typeof natHousingInputIssue>[0]);
+  if (natIssue) issue([natIssue.path], natIssue.message);
   // 출산·양육 감면(지특법 §36의5①) — 출산일이 없으면 출산일 전 1년·후 5년 기간을 판정할 수 없다 (⑧ `acquisition-tax-validate.ts`와 같은 술어)
   if (d.propertyType === "housing" && d.isBirthChildcare === true && !d.childBirthDate)
     issue(["childBirthDate"], "출산·양육 감면(지방세특례제한법 §36의5①)은 자녀 출산일이 필요합니다");

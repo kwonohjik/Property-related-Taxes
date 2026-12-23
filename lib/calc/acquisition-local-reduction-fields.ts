@@ -201,10 +201,10 @@ export function ruralHousingFlags(form: FormState, acquisitionDate?: string): Ru
   };
 }
 
-/** §16 연면적 150㎡ 대조 줄 — 증축은 새로 증축한 면적 + 기존 연면적 합산 */
+/** §16 연면적 150㎡ 대조 줄 — 카드의 연면적 칸 기준(1단계 면적은 농특세용 주거전용면적). 증축은 새로 증축한 연면적 + 기존 연면적 합산 */
 export function ruralAreaLine(form: FormState): string {
-  const area = parseFloat(form.areaSqm);
-  if (!(area > 0)) return "연면적: 1단계 면적 칸 입력 전 — 150㎡ 이하 요건을 대조합니다";
+  const area = parseFloat(form.ruralHousingGrossArea);
+  if (!(area > 0)) return "연면적: 위 연면적 칸 입력 전 — 150㎡ 이하 요건을 대조합니다";
   if (form.acquisitionCause === "extension") {
     const existing = parseFloat(form.ruralHousingExistingArea);
     if (!(existing >= 0)) return `연면적: 새로 증축한 ${area}㎡ — 기존 연면적을 입력하면 합계를 150㎡와 대조합니다`;

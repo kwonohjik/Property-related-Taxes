@@ -56,6 +56,7 @@ const smallForm = (x: Partial<FormState>): FormState =>
     isFirstHome: true,
     isSmallHouseFirstHome: true,
     areaSqm: "70",
+    natHousingKind: "collective",
     ...x,
   }) as FormState;
 

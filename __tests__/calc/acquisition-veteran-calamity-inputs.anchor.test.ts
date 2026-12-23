@@ -19,7 +19,7 @@ import type { AcquisitionTaxInput } from "@/lib/tax-engine/types/acquisition.typ
 const vet = (p: Partial<FormState> = {}): FormState => ({
   ...INITIAL_FORM,
   propertyType: "housing", acquisitionCause: "purchase", acquiredBy: "individual",
-  reportedPrice: "300000000", balancePaymentDate: "2026-06-01", areaSqm: "59", houseCountAfter: "1",
+  reportedPrice: "300000000", balancePaymentDate: "2026-06-01", areaSqm: "59", natHousingKind: "collective", houseCountAfter: "1",
   isVeteranLoanReduction: true, veteranLoanReceiptDate: "2026-05-20",
   ...p,
 });
@@ -40,7 +40,7 @@ const calBuy = (p: Partial<FormState> = {}): FormState => calBuild({
 const calInherit = (p: Partial<FormState> = {}): FormState => ({
   ...INITIAL_FORM,
   propertyType: "housing", acquisitionCause: "inheritance", acquiredBy: "individual",
-  standardValue: "300000000", balancePaymentDate: "2026-06-01", areaSqm: "59", houseCountAfter: "1",
+  standardValue: "300000000", balancePaymentDate: "2026-06-01", areaSqm: "59", natHousingKind: "collective", houseCountAfter: "1",
   isCalamityReduction: true, calamityBereavedRelation: "child", calamityDeathConfirmed: true,
   ...p,
 });

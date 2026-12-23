@@ -68,6 +68,7 @@ function primaryReductionSurtax(args: SelectArgs, primary: PrimaryReduction): Re
     localEducationTax: args.additional.localEducationTax,
     propertyType: args.input.propertyType,
     acquisitionDate: args.acquisitionDate,
+    natHousingScope: args.additional.natHousingScope,
     ...primary.surtaxArgs,
   });
 }
@@ -144,6 +145,7 @@ export function applyStackedReduction(a: {
     propertyType: args.input.propertyType,
     areaSqm: resolveNationalHousingScaleArea(args.input).areaSqm,
     isRuralRegion: args.input.isRuralRegion,
+    natHousingScope: args.additional.natHousingScope,
     ruralSpecialTax: remaining.ruralSpecialTax,
     ruralSpecialTaxBase: remaining.ruralSpecialTaxBase,
     // 종전 ① 1.5억 면제 구간 — 단독 경로와 같이 공유지분은 주택 전체 가액(조세심판원 2025지2487 · 후속 리뷰 X-04)
@@ -179,6 +181,7 @@ export function applyStackedReduction(a: {
     localEducationTaxReduction: edu,
     ruralSpecialTaxOnReduction: st.ruralSpecialTaxOnReduction,
     ruralSpecialTaxReduction: rural6,
+    natHousingShareApplied: repSurtax.natHousingShareApplied === true || st.natHousingShareApplied === true,
     warnings: [...repSurtax.warnings, ...st.warnings],
     legalBasis: [...repSurtax.legalBasis, ...st.legalBasis],
   };

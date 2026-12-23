@@ -36,7 +36,7 @@ const SGG = { decline: "51820", nonCapital: "47130", capital: "41110", capitalBo
 const pd = (p: Partial<FormState> = {}): FormState => ({
   ...INITIAL_FORM,
   propertyType: "housing", acquisitionCause: "purchase", acquiredBy: "individual",
-  reportedPrice: "200000000", balancePaymentDate: "2026-06-01", areaSqm: "84", houseCountAfter: "1",
+  reportedPrice: "200000000", balancePaymentDate: "2026-06-01", areaSqm: "84", natHousingKind: "collective", houseCountAfter: "1",
   regionCode: SGG.decline, isPopDeclineReduction: true, popDeclineHousehold: "no_house",
   ...p,
 });
@@ -44,7 +44,7 @@ const pd = (p: Partial<FormState> = {}): FormState => ({
 const ua = (p: Partial<FormState> = {}): FormState => ({
   ...INITIAL_FORM,
   propertyType: "housing", acquisitionCause: "purchase", acquiredBy: "individual",
-  reportedPrice: "400000000", balancePaymentDate: "2026-06-01", areaSqm: "84", houseCountAfter: "1",
+  reportedPrice: "400000000", balancePaymentDate: "2026-06-01", areaSqm: "84", natHousingKind: "collective", houseCountAfter: "1",
   regionCode: SGG.nonCapital, isUnsoldAptReduction: true, unsoldAptIsApartment: true, unsoldAptConfirmed: true,
   unsoldAptFirstFromBuilder: true, unsoldAptOccupiedUnderYear: true,
   ...p,
@@ -53,7 +53,7 @@ const ua = (p: Partial<FormState> = {}): FormState => ({
 const rh = (p: Partial<FormState> = {}): FormState => ({
   ...INITIAL_FORM,
   propertyType: "housing", acquisitionCause: "new_construction", acquiredBy: "individual",
-  constructionCost: "100000000", usageApprovalDate: "2026-06-01", areaSqm: "120", houseCountAfter: "1",
+  constructionCost: "100000000", usageApprovalDate: "2026-06-01", areaSqm: "120", ruralHousingGrossArea: "120", houseCountAfter: "1",
   isRuralHousingReduction: true, ruralHousingSelected: true, ruralHousingResideIntent: true, ruralHousingOvercrowded: "no",
   ...p,
 });
@@ -237,10 +237,13 @@ describe("엔진 결과 — 화면 body로 계산 (케이스 매트릭스)", () 
     expect(engineOf(rh({ constructionCost: "300000000" })).totalTaxAfterReduction).toBe(6_400_000);
   });
   it("RH-3 150㎡ 성립 · 150.01㎡ 불성립 · 증축 기존 100 + 새 60 불성립", () => {
-    expect(engineOf(rh({ areaSqm: "150" })).ruralHousingDetail?.isEligible).toBe(true);
-    expect(engineOf(rh({ areaSqm: "150.01" })).ruralHousingDetail?.isEligible).toBe(false);
-    expect(engineOf(rh({ acquisitionCause: "extension", areaSqm: "60", ruralHousingExistingArea: "100" })).ruralHousingDetail?.isEligible).toBe(false);
-    expect(engineOf(rh({ acquisitionCause: "extension", areaSqm: "50", ruralHousingExistingArea: "100" })).ruralHousingDetail?.isEligible).toBe(true);
+    // 150㎡는 §16 카드의 연면적 칸으로 판정한다(1단계 면적은 농특세용 주거전용면적 — 계획 §15 Q10)
+    expect(engineOf(rh({ ruralHousingGrossArea: "150" })).ruralHousingDetail?.isEligible).toBe(true);
+    expect(engineOf(rh({ ruralHousingGrossArea: "150.01" })).ruralHousingDetail?.isEligible).toBe(false);
+    expect(engineOf(rh({ acquisitionCause: "extension", ruralHousingGrossArea: "60", areaSqm: "60", ruralHousingExistingArea: "100" })).ruralHousingDetail?.isEligible).toBe(false);
+    expect(engineOf(rh({ acquisitionCause: "extension", ruralHousingGrossArea: "50", areaSqm: "50", ruralHousingExistingArea: "100" })).ruralHousingDetail?.isEligible).toBe(true);
+    // 1단계 면적(전용)이 150을 넘어도 연면적 칸이 150 이하면 성립 — 두 면적은 서로 대신하지 않는다
+    expect(engineOf(rh({ areaSqm: "151", ruralHousingGrossArea: "120" })).ruralHousingDetail?.isEligible).toBe(true);
   });
   it("VH-1 철거 후 신축 — 감면 750,000 · 합계 5,565,000 · VH-2 2026-01-01 전 철거·3년 초과·일몰 불성립", () => {
     const r = engineOf(vh());
@@ -255,7 +258,7 @@ describe("엔진 결과 — 화면 body로 계산 (케이스 매트릭스)", () 
 
 describe("⑧ 검증 — 엔진 「…입력 필요」 1:1 (범위 밖 값·「아니오」 응답은 막지 않는다)", () => {
   it("채운 폼은 통과", () => {
-    for (const f of [pd(), ua(), rh(), vh(), pd({ popDeclineHousehold: "one_house", popDeclineExistingSameSigungu: "no" }), rh({ acquisitionCause: "extension", areaSqm: "40", ruralHousingExistingArea: "100" })]) {
+    for (const f of [pd(), ua(), rh(), vh(), pd({ popDeclineHousehold: "one_house", popDeclineExistingSameSigungu: "no" }), rh({ acquisitionCause: "extension", areaSqm: "40", ruralHousingGrossArea: "40", ruralHousingExistingArea: "100" })]) {
       expect(validateStep(5, f), f.acquisitionCause).toBeNull();
     }
   });
@@ -275,7 +278,8 @@ describe("⑧ 검증 — 엔진 「…입력 필요」 1:1 (범위 밖 값·「�
     ["§33의3 조례 ON 율 미입력", ua({ unsoldAptOrdinanceOn: true }), /조례 추가 경감율/],
     ["§16 대상자 선정 OFF", rh({ ruralHousingSelected: false }), /대상자로 선정/],
     ["§16 상시 거주 목적 OFF", rh({ ruralHousingResideIntent: false }), /상시 거주할 목적/],
-    ["§16 연면적 미입력", rh({ areaSqm: "" }), /연면적/],
+    ["§16 연면적 미입력", rh({ ruralHousingGrossArea: "" }), /연면적/],
+    ["§16 연면적 칸 미입력 — 1단계 면적이 대신하지 않는다", rh({ ruralHousingGrossArea: "", areaSqm: "120" }), /이 카드의 연면적 칸/],
     ["§16 증축 기존 연면적 미입력", rh({ acquisitionCause: "extension" }), /기존 주거용 건축물 연면적/],
     ["§16 과밀 미응답", rh({ ruralHousingOvercrowded: "" }), /과밀억제권역/],
     ["§16 과밀 예인데 1년 거주 미응답", rh({ ruralHousingOvercrowded: "yes" }), /1년 이상 계속 거주/],
@@ -407,7 +411,8 @@ describe("소재지 코드 · 표시 보조", () => {
     expect(unsoldAptCheckLines(ua()).join("|")).toMatch(/수도권 외.*85㎡ 이하 충족.*6억원 이하 충족/);
     expect(unsoldAptCheckLines(ua({ regionCode: SGG.capital, areaSqm: "85.01" })).join("|")).toMatch(/수도권 — 수도권 외의 지역만.*초과/);
     expect(ruralAreaLine(rh())).toBe("연면적: 120㎡ — 150㎡ 이하 충족");
-    expect(ruralAreaLine(rh({ acquisitionCause: "extension", areaSqm: "60", ruralHousingExistingArea: "100" }))).toContain("기존 100㎡ + 새로 증축한 60㎡ = 160㎡ — 150㎡ 이하 초과");
+    expect(ruralAreaLine(rh({ ruralHousingGrossArea: "" }))).toContain("위 연면적 칸 입력 전");
+    expect(ruralAreaLine(rh({ acquisitionCause: "extension", ruralHousingGrossArea: "60", ruralHousingExistingArea: "100" }))).toContain("기존 100㎡ + 새로 증축한 60㎡ = 160㎡ — 150㎡ 이하 초과");
     expect(vacantPeriodPreview(vh())).toContain("3년 이내(2029-03-10까지)");
     // 현행 일몰(2028.12.31.)이 3년 끝(2029.1.1.)보다 먼저라 기간 밖은 일몰 문구로 나온다
     expect(vacantPeriodPreview(vh({ vacantHouseDemolishDate: "2026-01-01", usageApprovalDate: "2029-06-01" }))).toContain("감면 기한(2028.12.31.)");
