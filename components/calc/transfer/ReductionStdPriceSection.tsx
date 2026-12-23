@@ -10,6 +10,7 @@
  * 설계: docs/02-design/features/reduction-stdprice-lookup-phd-unification.plan.md §4-C
  */
 
+import { reductionPhdProvisoIssue } from "@/lib/calc/reduction-phd-same-sum";
 import { useMemo, useState } from "react";
 import { DecimalInput, parseDecimal } from "@/components/calc/inputs/DecimalInput";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
@@ -143,9 +144,13 @@ export function ReductionStdPriceSection({
       buildingStdPriceAtFirstDisclosure: parseAmount(phd.buildingStdAtFirst ?? "0"),
     };
     if (!canCalcReductionPhd(phdInput)) return null;
+    // §164⑦ 산식 괄호 단서(§164⑧ 준용) 대상이면 위젯이 안내한다 — 비율 1로 계산한 값을 보이지 않는다
+    if (reductionPhdProvisoIssue(phdInput, acquisitionDate, phd.firstDisclosureDate)) return null;
     return calcReductionAcquisitionStdPrice(phdInput).estimatedAcquisitionStdPrice;
   }, [
     phdActive,
+    acquisitionDate,
+    phd.firstDisclosureDate,
     phd.firstDisclosurePrice,
     phd.landAreaSqm,
     phd.landPricePerSqmAtAcq,
@@ -196,7 +201,7 @@ export function ReductionStdPriceSection({
                 <span className="font-semibold font-mono">
                   {phdEchoAcqStdPrice != null
                     ? `${phdEchoAcqStdPrice.toLocaleString("ko-KR")} 원`
-                    : "위 환산 입력을 완료하세요"}
+                    : "위 환산 입력을 확인하세요"}
                 </span>
               </p>
               <p className="mt-0.5 text-xs text-amber-800 dark:text-amber-300">

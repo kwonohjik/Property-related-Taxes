@@ -74,7 +74,7 @@ export function appurtenantCardPhrpOf(
     `함께 양도한 주택부수토지 카드 — 짝 주택이 직전거주주택보유주택(${rentalHousingBasisShort(rentalHousingBasisOf(phrp.laws))})으로 계산돼, ` +
     `이 토지의 양도소득금액도 짝 주택과 같은 기준시가(취득 당시 ${won(rh.standardPriceAtAcquisition)} · 직전거주주택 양도 당시 ${won(rh.standardPriceAtPriorTransfer)} · ` +
     `양도 당시 ${won(rh.standardPriceAtTransfer)})로 ${TRANSFER_RENTAL_HOUSING.PIT_RD_161_1} 안분을 적용해 계산했습니다` +
-    `(주택·부수토지 양도가액 합계 ${won(resolveHighValuePriceCheck(input))}가 고가주택 기준금액을 넘으면 같은 조 ② · 장기보유특별공제는 같은 조 ④). ` +
+    `(주택·부수토지 양도가액 합계 ${won(resolveHighValuePriceCheck(input))}이 고가주택 기준금액을 넘으면 같은 조 ② · 장기보유특별공제는 같은 조 ④). ` +
     "주택과 부수토지를 한 자산으로 입력했을 때와 같은 방식입니다. 부수토지를 주택과 따로 입력한 경우의 §161 안분을 정면으로 다룬 해석은 확인하지 못했습니다 — 확인 필요";
 
   return {

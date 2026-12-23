@@ -185,8 +185,12 @@ describe("⑳ B × 함께 양도 부수토지 카드 — 카드도 짝 주택과
     expect(n).toHaveLength(1);
     expect(n[0]).toContain("직전거주주택보유주택(§155⑳)");
     expect(n[0]).toContain("취득 당시 300,000,000원 · 직전거주주택 양도 당시 450,000,000원 · 양도 당시 600,000,000원");
-    expect(n[0]).toContain("양도가액 합계 1,000,000,000원가 고가주택 기준금액을 넘으면 같은 조 ②");
+    expect(n[0]).toContain("양도가액 합계 1,000,000,000원이 고가주택 기준금액을 넘으면 같은 조 ②");
     expect(n[0]).toContain("확인 필요");
+    // 결과 카드 표시 echo — 카드만 「짝 주택 판정을 따름」(주택 문구 대신 토지 문구)
+    type WithRhe = Prop & { rentalHousingExceptionDetail?: { followsHouseVerdict?: true } };
+    expect((card(b) as WithRhe).rentalHousingExceptionDetail?.followsHouseVerdict).toBe(true);
+    expect((b.properties.find((p) => p.propertyId === "primary") as WithRhe).rentalHousingExceptionDetail?.followsHouseVerdict).toBeUndefined();
   }, 60_000);
 
   /**

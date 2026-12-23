@@ -32,6 +32,8 @@ import { isMixedUsePerPartAcq, mixedUsePhdEffective } from "./mixed-use-part-acq
 import { validateMixedUsePartAcq } from "./transfer-tax-validate-mixed-use-part-acq";
 import { isMixedUseSplitTransfer } from "@/lib/tax-engine/data/mixed-use-split-era";
 import { mixedUseExtensionError } from "./house-footprint-extension";
+import { mixedPhdDirectInputAvailable } from "./mixed-use-phd-same-sum";
+import { mixedPhdProvisoMessage } from "./mixed-use-phd-same-sum";
 
 /**
  * 겸용 공통 앞부분 — 건물 취득일 · 토지 취득일 · 면적. `validateMixedUseAsset`과 부담부증여 전용 검증(`validateMixedUseBurdenedGift`)이 **같은 함수**를 쓴다.
@@ -312,5 +314,9 @@ export function mixedUsePhdFieldError(asset: AssetForm, label: string, formTrans
       return fieldError("phdCommercialBuildingStdPriceAtFirst", `${label}: 4부분 안분 — 최초고시 상가건물 기준시가를 입력하세요. (홈택스 조회)`);
     }
   }
+  // §164⑦ 산식 괄호 단서(§164⑧ 준용) — 겸용은 전기 자료를 받지 않아 막는다. 환산을 끌 수 있으면 토글로 보낸다. 엔진 거울.
+  const proviso = mixedPhdProvisoMessage(asset, formTransferDate ?? "");
+  if (proviso)
+    return fieldError(mixedPhdDirectInputAvailable(asset) ? "usePreHousingDisclosure" : "phdLandPricePerSqmAtFirst", `${label}: ${proviso}`);
   return null;
 }

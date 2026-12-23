@@ -24,6 +24,8 @@ import { residualArea } from "@/lib/tax-engine/area-utils";
 import { Pre1990LandValuationInput } from "@/components/calc/inputs/Pre1990LandValuationInput";
 import { derivePre1990PhdLandPricePerSqmAtAcqString } from "@/lib/calc/transfer-pre1990-phd-bridge";
 import { isMixedUsePerPartAcq } from "@/lib/calc/mixed-use-part-acq-split";
+import { mixedPhdProvisoMessage } from "@/lib/calc/mixed-use-phd-same-sum";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 
 interface Props {
@@ -104,6 +106,8 @@ export function MixedUsePreHousingDisclosureSection({
   // "파생 계산 결과를 store에 저장"하는 정책 위반(무한 루프 위험)이라 제거됨. 동일 헬퍼를
   // API 변환(transfer-tax-api.ts)·validate(transfer-tax-validate-asset.ts)도 fallback으로 공유.
   const pre1990AutoPricePerSqmStr = derivePre1990PhdLandPricePerSqmAtAcqString(asset, transferDate);
+  /** §164⑦ 산식 괄호 단서(§164⑧ 준용) 안내 — ⑧ 차단과 같은 함수 */
+  const provisoMessage = mixedPhdProvisoMessage(asset, transferDate);
 
   return (
     <div className="space-y-4 rounded-md border border-primary/30 bg-primary/5 p-4">
@@ -324,6 +328,12 @@ export function MixedUsePreHousingDisclosureSection({
           // 값은 phdLandPricePerSqm* (미입력 시 섹션 2 mixed 값으로 prefill·fallback).
         />
       </div>
+
+      {provisoMessage && (
+        <ToneCard tone="amber">
+          <p className="text-xs" data-testid="mixed-phd-same-sum-notice">{provisoMessage}</p>
+        </ToneCard>
+      )}
     </div>
   );
 }

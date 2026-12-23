@@ -56,6 +56,8 @@ function ScenarioBadge({ id, threshold }: { id: RentalHousingExceptionResult["sc
 export function RentalHousingExceptionDetailCard({ detail }: Props) {
   const { scenarioId, taxableGain, exemptGain, appliedTable, formulaTrace } = detail;
   const isScenarioB = scenarioId === "RH-B1" || scenarioId === "RH-B2";
+  // 함께 양도 부수토지 카드가 짝 주택 판정을 따른 결과 — 토지 자체를 「직전거주주택보유주택」·「요건 충족」으로 적지 않는다(엔진 echo `followsHouseVerdict`).
+  const followsHouse = detail.followsHouseVerdict === true;
 
   // ── 미적용 분기 (요건 미충족) ───────────────────────────────────
   if (!detail.applied) {
@@ -126,9 +128,11 @@ export function RentalHousingExceptionDetailCard({ detail }: Props) {
       <div className="flex items-center gap-2 flex-wrap">
         <p className="text-sm font-semibold text-violet-900 dark:text-violet-200">
           {/* D-28 — B는 §154⑩ 기간분 한정(판정 결과 카드와 같은 술어) */}
-          {isScenarioB ? "직전거주주택보유주택 — 기간분 비과세" : "장기임대주택 보유자 거주주택 비과세 특례"}
+          {followsHouse
+            ? "직전거주주택보유주택의 부수토지 — 짝 주택과 같은 §161 안분"
+            : isScenarioB ? "직전거주주택보유주택 — 기간분 비과세" : "장기임대주택 보유자 거주주택 비과세 특례"}
         </p>
-        <ScenarioBadge id={scenarioId} threshold={thresholdLabel(detail)} />
+        {!followsHouse && <ScenarioBadge id={scenarioId} threshold={thresholdLabel(detail)} />}
         <span className="text-micro text-muted-foreground">{rentalHousingBasisOf(detail.eligibility.laws)}</span>
       </div>
 
@@ -136,9 +140,15 @@ export function RentalHousingExceptionDetailCard({ detail }: Props) {
       <div className="rounded border border-violet-200 bg-violet-50/80 dark:border-violet-800/30 dark:bg-violet-950/30 p-2.5 space-y-1">
         <p className="text-xs font-semibold text-violet-800 dark:text-violet-300">요건 판정</p>
         <div className="flex items-center gap-2">
-          <span className={`text-xs font-medium ${detail.eligibility.passed ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}`}>
-            {detail.eligibility.passed ? "✓ 요건 충족" : "✗ 요건 미충족"}
-          </span>
+          {followsHouse ? (
+            <span className="text-xs font-medium text-muted-foreground" data-testid="rental-card-follows-house">
+              짝 주택의 판정에 따름 — 이 토지는 함께 양도한 주택부수토지입니다
+            </span>
+          ) : (
+            <span className={`text-xs font-medium ${detail.eligibility.passed ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}`}>
+              {detail.eligibility.passed ? "✓ 요건 충족" : "✗ 요건 미충족"}
+            </span>
+          )}
         </div>
         {detail.eligibility.residenceFailReasons.length > 0 && (
           <ul className="text-xs text-muted-foreground space-y-0.5 pl-3 list-disc">

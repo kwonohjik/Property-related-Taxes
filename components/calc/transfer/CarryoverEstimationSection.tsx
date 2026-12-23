@@ -53,6 +53,8 @@ const ESTIMATION_MODE_OPTIONS: {
   },
 ];
 
+const BUILDING_TOTAL_HINT = "토지분(㎡당 개별공시지가 × 토지 면적 — 소득세법 §99①1호 가목) + 건물분(국세청 건물 기준시가 — 같은 호 나목) 합계";
+
 interface Props {
   asset: AssetForm;
   carryover: CarryoverTaxationForm;
@@ -78,6 +80,9 @@ export function CarryoverEstimationSection({
   debtPiecesOn,
 }: Props) {
   const isBuildingPart = part === "building";
+  // 건물(토지 제외) — 기준시가는 토지분(가목) + 건물분(나목) 합계다. 주택 문구(공동·개별주택가격)를 보이면 토지분만 넣기 쉽고, 그러면 소유자 분리 건물 파트 취득가액이
+  //   조용히 0이 된다(계획서 building-std-remaining-fixes §3 V8-3). 건물 파트(`part="building"`)는 일반건물 전용이라 여기 걸리지 않는다.
+  const buildingOnlyLand = !isBuildingPart && asset.assetKind === "building";
   /**
    * 이 자산이 지원하는 환산 방식만 연다(`carryoverEstimationModeSupported` — ⑧·④와 같은 술어, H-6).
    * 일반건물은 `general`만 — 엔진이 PHD·APD를 읽지 않아 고르면 칸이 없는 막다른 길이거나 고른 방식이 반영되지 않는다.
@@ -144,7 +149,7 @@ export function CarryoverEstimationSection({
           <FieldCard
             field={isBuildingPart ? "buildingCarryover.donorStandardPriceAtAcquisition" : "carryover.donorStandardPriceAtAcquisition"}
             label="취득시 기준시가"
-            hint={"증여자 취득일 기준 공동주택가격 또는 개별주택가격 (부동산공시가격알리미 조회)" + (debtPiecesOn ? DEBT_GIFT_PART_ONLY_HINT : "")}
+            hint={(buildingOnlyLand ? "증여자 취득일 기준 " + BUILDING_TOTAL_HINT : "증여자 취득일 기준 공동주택가격 또는 개별주택가격 (부동산공시가격알리미 조회)") + (debtPiecesOn ? DEBT_GIFT_PART_ONLY_HINT : "")}
             trailing={<LegalBadge text="시행령 §163⑨" />}
           >
             <CurrencyInput
@@ -157,7 +162,7 @@ export function CarryoverEstimationSection({
           <FieldCard
             field="carryover.donorStandardPriceAtTransfer"
             label="양도시 기준시가"
-            hint={"양도일 기준 공동주택가격 또는 개별주택가격 (부동산공시가격알리미 조회)" + (debtPiecesOn ? DEBT_GIFT_PART_ONLY_HINT : "")}
+            hint={(buildingOnlyLand ? "양도일 기준 " + BUILDING_TOTAL_HINT : "양도일 기준 공동주택가격 또는 개별주택가격 (부동산공시가격알리미 조회)") + (debtPiecesOn ? DEBT_GIFT_PART_ONLY_HINT : "")}
           >
             <CurrencyInput
               label=""

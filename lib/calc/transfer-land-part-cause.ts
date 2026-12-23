@@ -482,13 +482,17 @@ export function ownerSplitDonorEstimated(
 }
 
 /**
- * 소유자 분리 화면의 개별주택가격 총액 칸을 닫는가 — 이월과세 환산 소유자 분리 **주택**은 그 총액을 이월과세 블록의 「증여자 취득 당시 기준시가」
- * (`carryover.donorStandardPriceAtAcquisition`)로 받는다(④ `topLevelOverrides`가 본문 총액을 그 값으로 덮는다). 같은 의미의 칸이 두 곳이면 한쪽이
- * 조용히 버려진다(리뷰 게이트 D-2). ⑤ 칸 노출·⑧ V8 총액 필수가 이 술어를 같이 읽는다. 비주택 건물은 단가 × 면적 칸이 토지 기준시가 입력이라 그대로 둔다.
+ * 소유자 분리 화면의 취득시 기준시가 총액 칸을 닫는가 — 이월과세 환산 소유자 분리(주택·건물(토지 제외))는 그 총액을 이월과세 블록의
+ * 「증여자 취득 당시 기준시가」(`carryover.donorStandardPriceAtAcquisition`)로 받는다(④ `topLevelOverrides`가 본문 총액을 그 값으로 덮는다). 같은 의미의
+ * 칸이 두 곳이면 한쪽이 조용히 버려진다(리뷰 게이트 D-2). ⑤ 칸 노출·⑧ V8 총액 필수·두 칸 술어(`buildingStdAcqTwoPartsApplies`)가 이 술어를 같이 읽는다.
+ *
+ * 건물(토지 제외)도 같다(계획서 building-std-remaining-fixes §3 V-8 · Q-2 a — 사용자 결정 2026-12-23): 엔진은 건물분을 「블록 총액 − 토지분(㎡당 × 면적)」으로
+ * 구해(`calcDerivedBuildingStdAtAcq`) 소유자 분리 칸의 건물분·합계를 읽지 않는다(실측: 건물분 100M·245.1M 모두 산출세액 189,810,000). **토지 ㎡당 칸은 읽으므로**
+ * ⑤는 토지 칸을 남긴다. 대상 종류는 `ownerSplitDonorEstimated` → `nonPurchaseOwnerSplit`(주택·건물만)이 이미 거른다.
  */
 export function ownerSplitDonorTotalFromCarryover(asset: Parameters<typeof ownerSplitDonorEstimated>[0]): boolean {
   const e = ownerSplitDonorEstimated(asset);
-  return (e.land || e.building) && asset.assetKind === "housing";
+  return e.land || e.building;
 }
 
 // ─── 비주택 건물 2001.1.1.~2005.4.29. 상속·증여 — 일괄 고시 오피스텔·상업용 건물인가 (계획서 §13.5) ───────────────

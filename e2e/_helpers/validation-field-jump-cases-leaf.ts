@@ -216,6 +216,23 @@ const SEC164_CASES: FieldJumpCase[] = [
     form: sec({ inhHouseValLandArea: "100", inhHouseValLandPricePerSqmAtTransfer: "1000000", inhHouseValLandPricePerSqmAtFirst: "900000", inhHouseValHousePriceAtFirst: "200000000" }),
   },
   {
+    // 두 시점 합계가 같은 2005년 상속 — 전기 자료를 받지 않아 직접 입력 토글로 보낸다
+    name: "leaf: 상속주택 §164⑦ 괄호 단서(§164⑧ 준용) — 직접 입력 토글", field: "inhHouseValUseHousePriceOverride", step: 0, assetIndex: A,
+    message: /^자산: 취득당시 기준시가 합계와 최초공시 당시 기준시가 합계가 같습니다/,
+    form: sec({
+      acquisitionDate: "2005-04-09", inheritanceStartDate: "2005-04-09", decedentAcquisitionDate: "1990-01-01", inheritanceAssetKind: "house_individual",
+      inhHouseValLandArea: "100", inhHouseValLandPricePerSqmAtTransfer: "1000000", inhHouseValLandPricePerSqmAtFirst: "900000", inhHouseValHousePriceAtFirst: "200000000", inhHouseValLandPricePerSqmAtInheritance: "900000",
+    }),
+  },
+  {
+    name: "leaf: 상속주택 §164⑦ 괄호 단서(§164⑧ 준용) — 직접 입력 칸", field: "inhHouseValHousePriceAtInheritanceOverride", step: 0, assetIndex: A,
+    message: /^자산: 취득당시 기준시가 합계와 최초공시 당시 기준시가 합계가 같습니다/,
+    form: sec({
+      acquisitionDate: "2005-04-09", inheritanceStartDate: "2005-04-09", decedentAcquisitionDate: "1990-01-01", inheritanceAssetKind: "house_individual",
+      inhHouseValLandArea: "100", inhHouseValLandPricePerSqmAtTransfer: "1000000", inhHouseValLandPricePerSqmAtFirst: "900000", inhHouseValHousePriceAtFirst: "200000000", inhHouseValLandPricePerSqmAtInheritance: "900000", inhHouseValUseHousePriceOverride: true,
+    }),
+  },
+  {
     name: "leaf: §164⑥ 상가 일부 입력 — 취득시 개별공시지가", field: "cbLandPricePerSqmAtAcq", step: 0, assetIndex: A, message: SEC_MSG("§164⑥"),
     form: sec({ assetKind: "commercial_building", cbExclusiveArea: "50", cbSharedArea: "10", cbLandArea: "20", cbUnitPriceAtFirstOrAcq: "1000000" }),
   },

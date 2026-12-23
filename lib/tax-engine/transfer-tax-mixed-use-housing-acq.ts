@@ -21,6 +21,8 @@ import type { MixedUseAssetInput, MixedUseDerivedAreas } from "./types/transfer-
 import { acqHousingStdNumerator } from "./mixed-use-housing-std";
 import { multiplyByArea } from "./area-utils";
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
+import { needsSec164_8 } from "./sec164-7-proviso";
+import { sec164_8UnsupportedMessage } from "./sec164-7-proviso";
 
 // ──────────────────────────────────────────────────────────────
 // 3. 주택부분 환산취득가액 (STEP 3, §97 또는 §164⑦ PHD)
@@ -199,6 +201,18 @@ export function calcHousingEstimatedAcq(
       isUnregistered: asset.isUnregistered,
       ...fourPartFields,
     });
+    // §164⑦ 산식 괄호 단서 — 두 합계가 같으면 §164⑧ 준용. 전기 자료를 받지 않으므로 막는다(⑧ `mixedPhdProvisoMessage` 거울).
+    if (
+      needsSec164_8({
+        sumAtAcq: phdResult.sumAtAcquisition,
+        sumAtFirst: phdResult.sumAtFirstDisclosure,
+        landArea: effectiveLandArea,
+        acquisitionDate: asset.buildingAcquisitionDate,
+        firstDisclosureDate: asset.preHousingDisclosure.firstDisclosureDate,
+      })
+    ) {
+      throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, sec164_8UnsupportedMessage());
+    }
     // 상속·증여 취득(소령 §163⑨2호) — 미공시 주택분 = max(신고가액, §164⑦ 환산). 4부분 조합은 Phase 2 범위 밖.
     if (asset.acquisitionByInheritance || asset.acquisitionByGift) {
       if (phdResult.fourPartApportionment) {

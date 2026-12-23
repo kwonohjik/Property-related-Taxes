@@ -42,6 +42,8 @@ import {
   type HousePriceEstimationMethod,
 } from "./types/inheritance-house-valuation.types";
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
+import { needsSec164_8 } from "./sec164-7-proviso";
+import { sec164_8UnsupportedMessage } from "./sec164-7-proviso";
 
 export type {
   InheritanceHouseValuationInput,
@@ -225,6 +227,23 @@ function resolveHousePriceAtInheritance(
   const sumAtInheritance = landStdAtInheritance + (input.buildingStdPriceAtInheritance ?? 0);
   const buildingStdF = input.buildingStdPriceAtFirstDisclosure ?? 0;
   const sumAtFirstDisclosure = landStdAtFirstDisclosure + buildingStdF;
+
+  // 산식 괄호 단서 — 두 합계가 같으면 §164⑧ 준용. 전기 자료를 받지 않으므로 막는다(직접 입력은 위에서 반환했다).
+  // ⑧·⑤(`lib/calc/inherited-house-same-sum.ts`)는 이 throw가 아니라 같은 술어(`needsSec164_8`)로 미리 안내한다.
+  if (
+    needsSec164_8({
+      sumAtAcq: sumAtInheritance,
+      sumAtFirst: sumAtFirstDisclosure,
+      landArea: input.landArea,
+      acquisitionDate: input.inheritanceDate,
+      firstDisclosureDate: input.firstDisclosureDate ?? HOUSE_FIRST_DISCLOSURE_DATE,
+    })
+  ) {
+    throw new TaxCalculationError(
+      TaxErrorCode.INVALID_INPUT,
+      sec164_8UnsupportedMessage(input.apartFirstPriceAgency === "nts" ? "§164⑥" : "§164⑦"),
+    );
+  }
 
   // 정수 단일 floor: safeMultiply 후 부동소수 나눗셈은 곱이 2^53 초과 시 나눗셈 전
   // 반올림으로 1원 오차가 날 수 있어 safeMultiplyThenDivide(BigInt 단일 floor)로 대체 (M-7).

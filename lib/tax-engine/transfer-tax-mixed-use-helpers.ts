@@ -35,8 +35,8 @@ import type {
   MixedUseHousingPart,
   MixedUseCommercialPart,
 } from "./types/transfer-mixed-use.types";
-import { computeDerivedAreas, round2 } from "./mixed-use-derived-areas";
-import { residualArea } from "./area-utils";
+import { computeDerivedAreas } from "./mixed-use-derived-areas";
+import { computeAcqDerivedAreas } from "./mixed-use-derived-areas";
 import { multiplyByArea } from "./area-utils";
 
 // ──────────────────────────────────────────────────────────────
@@ -48,53 +48,7 @@ import { multiplyByArea } from "./area-utils";
 // `MixedUseAssetInput` 은 leaf 파라미터(residentialLandAreaOverride? 포함) 구조를 만족하므로
 // 호출부 `computeDerivedAreas(asset)` 가 그대로 override 를 자동 전파한다 (취득·양도 양시점).
 export { computeDerivedAreas };
-
-/**
- * 취득시 면적 파생값 산출 — 보유 중 일부 용도변경 (시행령 §166⑥).
- *
- * `partialUsageChange === undefined`이면 양도시 derived 그대로 반환 (backward compat).
- *
- * direction별 처리:
- *   - house_to_commercial: 취득시 전체가 주택. acqResidentialArea = 사용자입력 ?? 양도시 합계,
- *                          acqCommercialArea = 0
- *   - commercial_to_house: 취득시 전체가 상가. 반대.
- */
-export function computeAcqDerivedAreas(
-  asset: MixedUseAssetInput,
-  transferDerived: MixedUseDerivedAreas,
-): MixedUseDerivedAreas {
-  if (!asset.partialUsageChange) return transferDerived;
-
-  const { direction, acqResidentialArea, acqCommercialArea } = asset.partialUsageChange;
-  const transferTotal = asset.residentialFloorArea + asset.nonResidentialFloorArea;
-
-  const acqRes = direction === "house_to_commercial"
-    ? (acqResidentialArea ?? transferTotal)
-    : (acqResidentialArea ?? 0);
-  const acqComm = direction === "house_to_commercial"
-    ? (acqCommercialArea ?? 0)
-    : (acqCommercialArea ?? transferTotal);
-
-  const acqTotalFloor = acqRes + acqComm;
-  if (acqTotalFloor <= 0) {
-    return {
-      residentialRatio: 0,
-      residentialLandArea: 0,
-      commercialLandArea: round2(asset.totalLandArea),
-      residentialFootprintArea: 0,
-    };
-  }
-  const acqResRatio = acqRes / acqTotalFloor;
-  const acqResLand = round2(asset.totalLandArea * acqResRatio);
-  return {
-    residentialRatio: acqResRatio,
-    residentialLandArea: acqResLand,
-    // 잔액 흡수 정본 — round2(T − x)는 T가 2자리 초과일 때 ±0.01㎡ 어긋난다
-    // (예: T=1.005, x=0.08 → 현행 0.93 / 정본 0.92). feedback_area_apportion_residual_absorption
-    commercialLandArea: residualArea(asset.totalLandArea, acqResLand),
-    residentialFootprintArea: round2(asset.buildingFootprintArea * acqResRatio),
-  };
-}
+export { computeAcqDerivedAreas };
 
 // ──────────────────────────────────────────────────────────────
 // 2. 양도가액 안분 (STEP 2)

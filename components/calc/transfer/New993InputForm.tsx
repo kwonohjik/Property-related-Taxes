@@ -6,6 +6,7 @@
  * 외부 계약 무변경 — 패널에서 import 1줄.
  */
 
+import { reductionPhdProvisoIssue } from "@/lib/calc/reduction-phd-same-sum";
 import { useMemo, useState } from "react";
 import { DateInput } from "@/components/ui/date-input";
 import { DecimalInput, parseDecimal } from "@/components/calc/inputs/DecimalInput";
@@ -159,9 +160,13 @@ export function New993InputForm({
       buildingStdPriceAtFirstDisclosure: parseAmount(value.phdBuildingStdAtFirst993 ?? "0"),
     };
     if (!canCalcReductionPhd(phdInput)) return null;
+    // §164⑦ 산식 괄호 단서(§164⑧ 준용) 대상이면 위젯이 안내한다 — 비율 1로 계산한 값을 보이지 않는다
+    if (reductionPhdProvisoIssue(phdInput, newHouseAcqDate, value.phdFirstDisclosureDate993)) return null;
     return calcReductionAcquisitionStdPrice(phdInput).estimatedAcquisitionStdPrice;
   }, [
     phdActive,
+    newHouseAcqDate,
+    value.phdFirstDisclosureDate993,
     value.phdFirstDisclosurePrice993,
     value.phdLandAreaSqm993,
     value.phdLandPricePerSqmAtAcq993,
@@ -231,7 +236,7 @@ export function New993InputForm({
         <p className="text-xs text-amber-900 dark:text-amber-200">
           최초공시 전 환산 자동 계산(§164⑦):{" "}
           <span className="font-semibold font-mono tabular-nums">
-            {phdEchoAcqStdPrice != null ? `${phdEchoAcqStdPrice.toLocaleString("ko-KR")} 원` : "위 환산 입력을 완료하세요"}
+            {phdEchoAcqStdPrice != null ? `${phdEchoAcqStdPrice.toLocaleString("ko-KR")} 원` : "위 환산 입력을 확인하세요"}
           </span>
         </p>
         <p className="mt-0.5 text-micro text-amber-800 dark:text-amber-300">
