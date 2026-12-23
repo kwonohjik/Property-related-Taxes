@@ -3,6 +3,7 @@
  * 단건 ④(`transfer-tax-api.ts`)와 같은 leaf를 쓴다. 요청 조립·호출은 `multi-transfer-tax-api.ts`(800줄 정책 분리).
  */
 
+import { surchargeReliefPayload } from "./surcharge-relief-scope";
 import { inheritedPresalePayload } from "./unsold-98-inherited-presale";
 import { buildExemptionProvisoPayload } from "./exemption-proviso-payload";
 import { calcEffectiveIsRegulatedAtTransfer, calcEffectiveWasRegulatedAtAcquisition, calcStoredRegulatedFlags } from "@/lib/calc/effective-regulated-at-acquisition";
@@ -447,6 +448,7 @@ export function buildPropertyPayload(formInput: TransferFormData, filingUnitAmen
     nonHeirBequest: acquisitionCause === "inheritance" && primary?.nonHeirBequest ? true : undefined,
     // ④ US-07 — 단건과 같은 leaf
     inheritedPresaleCompletedByHeir: inheritedPresalePayload(primary),
+    surchargeReliefHouse: surchargeReliefPayload(form, 0),
     // §154⑧3호 상속주택 자체 양도 보유기간 통산
     decedentSameHouseholdBeforeInheritance:
       acquisitionCause === "inheritance"

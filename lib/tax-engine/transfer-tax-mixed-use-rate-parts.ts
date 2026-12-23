@@ -25,9 +25,11 @@ export function buildMixedRateParts(args: {
   localSurchargeAddon: number | undefined;
   /** §104⑦ 중과 호 — 가산율과 함께만 싣는다(신고서 ③ 표시 전용) */
   surchargeClause?: SurchargeRateClause;
+  /** 위 가산율이 §104⑧ 완화 값인가 */
+  surchargeRelief?: boolean;
 }): MixedUseRatePart[] | undefined {
   const { housingPart, housingGainSplit, commercialGainSplit, commercialPart, nonBusinessLandPart } = args;
-  const { landRateYears, buildingRateYears, surchargeAddon, localSurchargeAddon, surchargeClause } = args;
+  const { landRateYears, buildingRateYears, surchargeAddon, localSurchargeAddon, surchargeClause, surchargeRelief } = args;
   const commercialLandIncome = commercialPart.landIncomeAmount;
   const commercialBuildingIncome = commercialPart.buildingIncomeAmount;
   return commercialLandIncome !== undefined &&
@@ -43,7 +45,7 @@ export function buildMixedRateParts(args: {
             buildingRateYears(housingGainSplit.buildingHoldingYears),
           ),
           // §104⑦ — 상가 파트에는 붙이지 않는다(대상이 「주택+딸린 토지」).
-          ...(surchargeAddon !== undefined ? { surchargeAddon, localSurchargeAddon, ...(surchargeClause ? { surchargeClause } : {}) } : {}),
+          ...(surchargeAddon !== undefined ? { surchargeAddon, localSurchargeAddon, ...(surchargeClause ? { surchargeClause } : {}), ...(surchargeRelief ? { surchargeRelief } : {}) } : {}),
         },
         {
           kind: "commercial_land" as const,

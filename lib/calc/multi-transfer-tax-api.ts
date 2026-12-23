@@ -10,7 +10,7 @@ import type { MultiTransferFormData, PropertyItem } from "@/lib/stores/multi-tra
 import type { AggregateTransferResult } from "@/lib/tax-engine/transfer-tax-aggregate";
 import type { CrossLossExternalAsset } from "@/lib/tax-engine/types/transfer-aggregate.types";
 import { computeAutoPriorPaid } from "@/lib/calc/multi-prior-filed";
-import { ruralSurtaxAmountPayload } from "./transfer-unpaid-tax-mode";
+import { originalLocalTaxPayload, ruralSurtaxAmountPayload } from "./transfer-unpaid-tax-mode";
 import { buildPropertyPayload } from "./multi-transfer-property-payload";
 
 export { buildPropertyPayload };
@@ -85,6 +85,7 @@ export async function callMultiTransferTaxAPI(
             originalDeterminedTax: parseAmount(multiForm.originalDeterminedTax),
             // NH-39 — 당초 농특세(단건 ④와 같은 leaf)
             ...ruralSurtaxAmountPayload("originalRuralSurtax", multiForm.originalRuralSurtax),
+            ...originalLocalTaxPayload(multiForm.originalLocalDeterminedTax),
             // [F6] 경정청구(refund)는 가산세 없음 → 플래그 강제 false(stale 누출 차단)
             applyUnderReportingPenalty:
               multiForm.correctionKind === "refund_claim" ? false : multiForm.applyUnderReportingPenalty,
@@ -151,6 +152,7 @@ function humanizeFieldPath(path: string): string {
     wasRegulatedAtAcquisition: "조정대상지역(취득시)",
     isOneHousehold: "1세대 여부",
     isUnregistered: "미등기 여부",
+    surchargeReliefHouse: "중과 가산율 완화 대상",
     isNonBusinessLand: "비사업용 토지",
     reductions: "감면",
     taxYear: "과세연도",

@@ -23,6 +23,7 @@
  *   F-4 `TemporaryTwoHouseSection`은 판정값을 **전부 상위에서 파생해 props로 받는다**.
  *       그 파생 5종을 여기서 같은 식으로 계산한다(계산기 `Step4.tsx`와 같은 leaf).
  */
+import { SurchargeReliefQuestion } from "@/components/calc/transfer/SurchargeReliefQuestion";
 import { useMemo } from "react";
 import { SectionHeader } from "@/components/calc/shared/SectionHeader";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
@@ -237,6 +238,14 @@ export function Step2({ form, onChange, menu = "one_house" }: Props) {
         // 명시 prop — 머리말·확인 토글이 이 화면에서 달라진다(S14a-12·S10-9).
         judgmentMenu={flags.judgmentMenu}
       />
+
+      {/* §104⑧ 가산율 완화 대상 — 1주택 메뉴는 중과 축을 묻지 않는다. 범위 술어는 계산기와 같다(입주권 양도 · 비조정이면 그려지지 않는다). */}
+      {menu === "surcharge" && (
+        <SurchargeReliefQuestion
+          form={viewForm}
+          onAssetChange={(index, patch) => onChange({ assets: form.assets.map((a, i) => (i === index ? { ...a, ...patch } : a)) })}
+        />
+      )}
 
       {/* 행을 지정하지 않은 옛 세대 단위 선언 — ⑧이 막으므로 해소 경로를 함께 둔다(Q-2). */}
       {judgmentSaleIsHousing(form) && <LegacyCountExclusionNotice form={form} onChange={onChange} />}

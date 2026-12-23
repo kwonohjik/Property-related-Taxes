@@ -12,7 +12,7 @@ import { finalizeTransferTax, buildTransferResultDetails } from "./transfer-tax-
 import { publicExpropriationPartWiseNotice } from "./public-expropriation-reduction";
 import { resolveLTHDStartDate } from "./transfer-tax-lthd-start";
 import { UNSOLD_98_FLAT_RATE } from "./transfer-reductions/unsold-98-constants";
-import { surchargeClauseBeatenByShortTerm } from "./transfer-tax-rate-clause";
+import { surchargeClauseBeatenByShortTerm, surchargeReliefEcho } from "./transfer-tax-rate-clause";
 import { splitPartRateClauses } from "./transfer-tax-split-part-rate-clause";
 import { isLaterAcquiredLandExemptExcluded } from "./transfer-tax-appurtenant-land";
 import type { SurchargeApplication } from "./transfer-tax-surcharge-predicate";
@@ -317,7 +317,7 @@ function withSplitPartRateClauses(d: Parameters<typeof splitPartRateClauses>[0])
   return c ? { splitPartRateClauses: c } : {};
 }
 
-function withSurchargeShortTermClause(t: Parameters<typeof surchargeClauseBeatenByShortTerm>[0]) {
+function withSurchargeShortTermClause(t: Parameters<typeof surchargeClauseBeatenByShortTerm>[0] & { surchargeReliefRate?: number }) {
   const c = surchargeClauseBeatenByShortTerm(t);
-  return c ? { surchargeShortTermClause: c } : {};
+  return { ...(c ? { surchargeShortTermClause: c } : {}), ...surchargeReliefEcho(t) };
 }

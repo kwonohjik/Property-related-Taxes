@@ -63,8 +63,8 @@ describe("단건 — 발동 경계", () => {
   it("다주택 중과: 2026-05-09(유예)·2029 없음, 2026-11-30 부칙, 2027·2028 완화 — 세액 272,560,000 불변", () => {
     expect(ids(calc(twoHouses("2026-05-09")))).toEqual([]);
     expect(ids(calc(twoHouses("2026-11-30")))).toEqual(["surcharge_relief_2026", "local_tax_rate"]);
-    expect(ids(calc(twoHouses("2027-06-01")))).toEqual(["surcharge_relief", "local_tax_rate"]);
-    expect(ids(calc(twoHouses("2028-06-01")))).toEqual(["surcharge_relief", "local_tax_rate"]);
+    expect(ids(calc(twoHouses("2027-06-01")))).toEqual(["surcharge_relief"]);
+    expect(ids(calc(twoHouses("2028-06-01")))).toEqual(["surcharge_relief"]);
     expect(ids(calc(twoHouses("2029-06-01")))).toEqual([]);
     for (const d of ["2026-11-30", "2027-06-01", "2028-06-01", "2029-06-01"]) expect(calc(twoHouses(d)).calculatedTax).toBe(272_560_000);
   });
@@ -148,7 +148,7 @@ describe("집계(다건·일괄 공용) — 자산별 고지를 한 번씩만 �
       } as unknown as AggregateTransferInput,
       loadFallbackTransferRates(D(transferDate)),
     );
-  it("2027년 — 같은 항목은 하나", () => expect(ids(agg("2027-06-01"))).toEqual(["surcharge_relief", "local_tax_rate", "public_rental_land"]));
+  it("2027년 — 같은 항목은 하나", () => expect(ids(agg("2027-06-01"))).toEqual(["surcharge_relief", "public_rental_land"]));
   it("2025년 — 키가 없다", () => expect("lawChangeNotices" in agg("2025-06-01")).toBe(false));
 });
 

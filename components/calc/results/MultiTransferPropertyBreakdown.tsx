@@ -147,6 +147,7 @@ export function breakdownToFilingResult(b: PerPropertyBreakdown): TransferTaxRes
     specialRateBasis: b.specialRateBasis,
     nonBusinessLandShortTerm: b.nonBusinessLandShortTerm,
     surchargeShortTermClause: b.surchargeShortTermClause,
+    surchargeReliefRate: b.surchargeReliefRate,
     surchargeCountedRightCount: b.surchargeHouseholdHasCountedRight ? 1 : undefined,
     nblSurchargeExcluded: b.nblSurchargeExcluded,
     nblSurchargeExcludedBy: b.nblSurchargeExcludedBy,

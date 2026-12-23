@@ -30,6 +30,7 @@ import {
   type ResidenceReqInput,
 } from "@/lib/tax-engine/transfer-tax-exemption-requirements";
 import { isRegulatedByBjdCode } from "@/lib/tax-engine/data/regulated-areas";
+import { isSurchargeReliefPeriod } from "@/lib/tax-engine/data/multi-house-surcharge-rate-history";
 import { effectiveWasRegulatedAtAcquisition } from "@/lib/calc/effective-regulated-at-acquisition";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { threeHouseMergeRequirementsHold } from "@/lib/tax-engine/one-house/merge-confirm-warnings";
@@ -150,6 +151,21 @@ export function giftBurdenedEffectiveIsRegulatedArea(
 ): boolean {
   if (bgt.isRegulatedArea !== undefined) return bgt.isRegulatedArea === true;
   return giftBurdenedRegulatedByAddress(regionCode, undefined, giftDate, bgt.regionInDesignatedDistrict).atGift ?? false;
+}
+
+/**
+ * 중과 가산율 완화 대상을 묻는 범위(§104⑧) — 양도시(증여일) 조정대상지역 · 세대 주택 2 이상 · 2027~2028년 증여.
+ * ⑤ 노출과 ④ 전송이 함께 쓴다. 이 화면에는 보유 주택 목록이 없어 엔진도 같은 사실(원시 플래그)로 중과를 정한다.
+ */
+export function giftBurdenedSurchargeReliefInScope(
+  bgt: Pick<BurdenedGiftTransferTaxInput, "isRegulatedArea" | "regionInDesignatedDistrict" | "householdHousingCount">,
+  regionCode: string | undefined,
+  giftDate: string | undefined,
+): boolean {
+  const gift = toOptionalDate(giftDate);
+  return (
+    !!gift && isSurchargeReliefPeriod(gift) && (bgt.householdHousingCount ?? 1) >= 2 && giftBurdenedEffectiveIsRegulatedArea(bgt, regionCode, giftDate)
+  );
 }
 
 /**

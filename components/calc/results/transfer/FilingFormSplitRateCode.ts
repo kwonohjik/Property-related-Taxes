@@ -34,6 +34,7 @@ function codeOf(p: SplitPartRateClause, ctx: Ctx): string | undefined {
     transferDate: ctx.transferDate,
     nonBusinessLandShortTerm: p.nonBusinessLandShortTerm,
     surchargeShortTermClause: p.surchargeShortTermClause,
+    surchargeReliefRate: p.surchargeReliefRate,
     surchargeHouseholdHasCountedRight: ctx.hasCountedRight,
   });
 }

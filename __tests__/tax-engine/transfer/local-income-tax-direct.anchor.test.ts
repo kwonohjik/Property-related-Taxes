@@ -17,7 +17,7 @@ vi.mock("@/lib/tax-engine/data/multi-house-surcharge-rate-history", async (orig)
   return {
     ...m,
     resolveSurchargeAddonRate: (d: Date, t: "multi_house_2" | "multi_house_3plus") =>
-      relief.on ? (t === "multi_house_2" ? 0.05 : 0.1) : m.resolveSurchargeAddonRate(d, t),
+      relief.on ? (t === "multi_house_2" ? 0.05 : 0.1) : m.resolveSurchargeAddonRate(d, t, undefined),
   };
 });
 

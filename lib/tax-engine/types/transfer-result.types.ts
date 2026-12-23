@@ -6,6 +6,7 @@
  */
 
 import type { CalculationStep } from "./transfer.types";
+import type { SurchargeReliefReference } from "../transfer-surcharge-relief";
 import type { DonorBuiltEchoEntry } from "../gb-result-donor-built-echoes";
 import type { PurchasedPartEchoEntry } from "../result-purchased-part-echoes";
 import type { RateClause } from "../transfer-tax-rate-clause";
@@ -336,6 +337,10 @@ export interface TransferTaxResult {
    * 출처: `calcTax`의 `candidateClauses`(`surchargeClauseBeatenByShortTerm`).
    */
   surchargeShortTermClause?: import("../transfer-tax-rate-clause").SurchargeRateClause;
+  /** §104⑧ 완화 가산율(완화 대상으로 답한 중과 주택에만 — `CalcTaxResult.surchargeReliefRate`). 통산 키 · 신고서 ③ 코드가 읽는다. */
+  surchargeReliefRate?: number;
+  /** 완화 대상인지 모르는 중과 주택을 «완화 대상»으로 보고 같은 신고를 다시 계산한 세액(병기 · 계획서 Q-1). 세액에는 쓰지 않는다. */
+  surchargeReliefReference?: SurchargeReliefReference;
   /**
    * [echo] 차손 조기 반환의 다주택 중과 판정이 주택 수에 산입한 조합원입주권·분양권 수(`SurchargeApplication.countedRightCount`) — 신고서 ③ 코드 표시 전용(R-c10-04). 세액 무영향.
    * 차손 부수토지 카드는 정밀 판정을 싣지 않아 이 수만 따로 싣는다(차손 조기 반환도 `surchargeEcho`를 싣는다 — 짝 주택이 차손이어도 카드가 중과를 따른다).

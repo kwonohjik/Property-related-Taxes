@@ -736,6 +736,11 @@ export interface TransferTaxInput {
    * `acquisitionCause === "inheritance"`가 아니면 읽지 않는다.
    */
   inheritedPresaleCompletedByHeir?: "yes" | "no" | "unknown";
+  /**
+   * 중과 가산율 완화 대상 주택인가(「소득세법」 §104⑧ «보유기간 등을 고려하여 대통령령으로 정하는 주택») — 2027 · 2028년 양도 다주택 중과 주택에만 묻는다.
+   * `"yes"`만 완화 세율이고, 없거나 `"unknown"`이면 원칙 세율로 계산하고 완화 시 세액을 병기한다. 유예(`gracePeriod`)와 다른 제도다.
+   */
+  surchargeReliefHouse?: import("../data/multi-house-surcharge-rate-history").SurchargeReliefAnswer;
 
   /**
    * 양도 형태 (양도자 관점) — Phase 2(2026-05-12) 신규.

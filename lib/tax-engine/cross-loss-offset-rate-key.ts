@@ -90,6 +90,7 @@ export function crossLossOffsetRateKey(
 
   // 부동산은 전부 §102①1호 그룹이다(§94①1·2호).
   const mapped = REAL_ESTATE_PROG[rateKey];
+  // 완화 주택(`prog:104-7-1:0.05` — §104⑧)은 표에 없다 — 기타자산에 대응이 없으므로 아래처럼 출처만 붙인다(완화 주택끼리는 한 키).
   if (mapped) return mapped;
 
   /**

@@ -15,6 +15,8 @@ import { rateHoldingBasis } from "./rate-holding-months";
 import { MULTI_HOUSE_SURCHARGE_START_DATE } from "./data/multi-house-surcharge-rate-history";
 import { resolveShortTermRate } from "./data/short-term-rate-history";
 import { MULTI_HOUSE, TRANSFER } from "./legal-codes";
+import { TRANSFER_AMENDMENT_2027 } from "./legal-codes/transfer-amendment-2027";
+import type { SurchargeReliefAnswer } from "./data/multi-house-surcharge-rate-history";
 import type { TransferTaxInput } from "./types/transfer.types";
 import type { SurchargeApplication } from "./transfer-tax-surcharge-predicate";
 import { judgeCarryoverEligibility } from "./transfer-tax-carryover-eligibility";
@@ -35,7 +37,15 @@ export interface SurchargeRateFacts {
   shortTerm: ShortTermFact | null;
   /** 판정 메뉴가 선언할 수 없는 사실 때문에 단기 줄이 달라질 수 있는 경우 — 확인 필요 문장을 붙인다 */
   shortTermCaveats: "gift_carryover"[];
+  /** 단기 비교 규정의 인용 — 양도일 시행본의 항(`shortTermCompareCitation`) */
+  compareCitation: string;
+  /** 가산율 완화(§104⑧) 대상 답 — 완화 기간의 중과 주택에만 있다 */
+  reliefHouse?: SurchargeReliefAnswer;
 }
+
+/** 중과세율과 단기세율의 비교 — 2027.1.1. 이후 양도는 §104⑨(종전 ⑦ 후단이 옮겨 갔다 · 법률 제22151호). */
+export const shortTermCompareCitation = (transferDate: Date): string =>
+  format(transferDate, "yyyy-MM-dd") >= "2027-01-01" ? TRANSFER_AMENDMENT_2027.SURCHARGE_SHORT_TERM_COMPARE : MULTI_HOUSE.SURCHARGE_SHORT_TERM_COMPARE;
 
 /**
  * 양도일의 §104⑦ 후단 단기 비교 임계. §104⑦ 시행(2018.4.1.) 전 양도는 null이다 — 연혁표만으로 고르면 시행 전 양도에 「§104 ⑦ 후단」을 인용하게 된다.
@@ -84,7 +94,7 @@ function giftCarryoverMayApply(engineInput: TransferTaxInput): boolean {
 
 export function buildSurchargeRateFacts(
   engineInput: TransferTaxInput,
-  application: Pick<SurchargeApplication, "isRateSurchargeApplied">,
+  application: Pick<SurchargeApplication, "isRateSurchargeApplied" | "reliefHouse">,
   /** 판정 메뉴 비과세 판정의 전액 비과세 여부(`exemption.judgment.isExempt`) — 부분 과세는 과세분에 단기세율이 걸리므로 false여야 한다 */
   exemptionIsExempt: boolean,
 ): SurchargeRateFacts {
@@ -97,6 +107,8 @@ export function buildSurchargeRateFacts(
     shortTerm,
     // 엔진 `resolveRateBasis`는 단순 증여(`gift`)를 §104②2호 대상으로 보지 않고, 판정 메뉴에는 이월과세(§97의2①) 선언 칸이 없다 — 모름 = 확인 필요.
     shortTermCaveats: shortTerm && giftCarryoverMayApply(engineInput) ? ["gift_carryover"] : [],
+    compareCitation: shortTermCompareCitation(engineInput.transferDate),
+    ...(application.reliefHouse ? { reliefHouse: application.reliefHouse } : {}),
   };
 }
 
@@ -111,7 +123,7 @@ export function shortTermRateNote(facts: SurchargeRateFacts): string | null {
   if (!s) return null;
   const years = s.thresholdMonths / 12;
   const base = facts.isRateSurchargeApplied
-    ? `보유 ${s.holdingMonths}개월로 ${years}년 미만이라 ${MULTI_HOUSE.SURCHARGE_SHORT_TERM_COMPARE}에 따라 ${CLAUSE_LABEL[s.clause]} 세율로 계산한 세액과 비교해 큰 세액을 산출세액으로 합니다 — 금액은 ⑤ 세부담 시뮬레이션에서 확인하세요.`
+    ? `보유 ${s.holdingMonths}개월로 ${years}년 미만이라 ${facts.compareCitation}에 따라 ${CLAUSE_LABEL[s.clause]} 세율로 계산한 세액과 비교해 큰 세액을 산출세액으로 합니다 — 금액은 ⑤ 세부담 시뮬레이션에서 확인하세요.`
     : `보유 ${s.holdingMonths}개월이라 ${CLAUSE_LABEL[s.clause]} 세율로 계산한 세액과 기본세율 세액 중 큰 세액을 적용합니다(${TRANSFER.HIGHER_TAX_RULE}).`;
   return facts.shortTermCaveats.includes("gift_carryover")
     ? `${base} 배우자·직계존비속에게 증여받은 주택이면 이월과세(${TRANSFER.CARRYOVER_TAXATION})가 적용될 수 있고, 그때는 보유기간을 증여자가 취득한 날부터 세므로(${MULTI_HOUSE.SHORT_TERM_DONOR_START}) 달라질 수 있습니다 — 확인이 필요합니다.`
@@ -126,5 +138,5 @@ export function simulationShortTermNote(transferDate: Date | undefined): string 
   const era = shortTermCompareEra(transferDate);
   if (!era) return null;
   const rates = era.clauses.map((c) => CLAUSE_LABEL[c]);
-  return `보유 ${era.thresholdMonths / 12}년 미만이면 단기 보유 세율(${rates.join("·")})과 중과세율 중 큰 세액으로 계산합니다(${MULTI_HOUSE.SURCHARGE_SHORT_TERM_COMPARE}).`;
+  return `보유 ${era.thresholdMonths / 12}년 미만이면 단기 보유 세율(${rates.join("·")})과 중과세율 중 큰 세액으로 계산합니다(${shortTermCompareCitation(transferDate)}).`;
 }

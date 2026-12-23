@@ -60,6 +60,8 @@ const EXCLUDED: Record<string, readonly string[]> = {
     "correctionKind", "claimReasonType", "posteriorEventDate", "originalPaymentDate",
     // NH-38·NH-39 — 기납부 농특세 · 당초 농특세
     "priorPaidRuralSurtax", "originalRuralSurtax",
+    // 당초 지방소득세(PR-4)
+    "originalLocalDeterminedTax",
   ],
 };
 

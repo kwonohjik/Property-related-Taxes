@@ -374,6 +374,7 @@ export function buildAggregateRows(
       nblSurchargeExcluded: p.nblSurchargeExcluded,
       nonBusinessLandShortTerm: p.nonBusinessLandShortTerm,
       surchargeShortTermClause: p.surchargeShortTermClause,
+      surchargeReliefRate: p.surchargeReliefRate,
       surchargeHouseholdHasCountedRight: p.surchargeHouseholdHasCountedRight,
     });
     if (!isGbPartColumn && assetCode) setStr("rateCode", col, assetCode);

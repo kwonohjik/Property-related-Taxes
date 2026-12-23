@@ -66,7 +66,8 @@ const count = (text: string, part: string) => text.split(part).length - 1;
 function expectOnce(text: string, notices: readonly Amendment2027Notice[] | undefined, ids: string[]) {
   expect((notices ?? []).map((n) => n.id)).toEqual(ids);
   for (const line of amendment2027Lines(notices)) expect(count(text, line), line.slice(0, 40)).toBe(1);
-  expect(count(text, MARK)).toBe(ids.length);
+  // 완화(§104⑧)는 반영했고 대상 여부만 남아 머리표가 다르다
+  expect(count(text, MARK) + (text.match(/\[확인 필요\] [^\[]*?보유기간 등을 고려하여/g) ?? []).length).toBe(ids.length);
 }
 
 /** react-pdf 트리의 글자를 모은다(`transfer-filing-form-penalty-g01.test.tsx`와 같은 방식) */
@@ -122,19 +123,19 @@ const aggregate = (transferDate: string) =>
     } as unknown as AggregateTransferInput,
     RATES,
   );
-const SURCHARGE_AND_LAND = ["surcharge_relief", "local_tax_rate", "public_rental_land"];
+const SURCHARGE_AND_LAND = ["surcharge_relief", "public_rental_land"];
 
 describe("단건 — TransferTaxResultView", () => {
   it("2027년 중과 주택: 화면·PDF에 한 번씩", () => {
     const r = calculateTransferTax(house("2027-06-01"), RATES);
     const { container } = render(<TransferTaxResultView result={r} onReset={vi.fn()} onBack={vi.fn()} />);
-    expectOnce(container.textContent ?? "", r.lawChangeNotices, ["surcharge_relief", "local_tax_rate"]);
-    expectOnce(pdfTextFromView(), r.lawChangeNotices, ["surcharge_relief", "local_tax_rate"]);
+    expectOnce(container.textContent ?? "", r.lawChangeNotices, ["surcharge_relief"]);
+    expectOnce(pdfTextFromView(), r.lawChangeNotices, ["surcharge_relief"]);
   });
   it("PDF 고지는 「계산 내역」을 고르지 않아도 실린다", () => {
     const r = calculateTransferTax(house("2027-06-01"), RATES);
     render(<TransferTaxResultView result={r} onReset={vi.fn()} onBack={vi.fn()} />);
-    expectOnce(pdfTextFromView(["building-std-report"]), r.lawChangeNotices, ["surcharge_relief", "local_tax_rate"]);
+    expectOnce(pdfTextFromView(["building-std-report"]), r.lawChangeNotices, ["surcharge_relief"]);
   });
   it("2025년 양도: 화면·PDF 모두 없다", () => {
     const r = calculateTransferTax(house("2025-06-01"), RATES);

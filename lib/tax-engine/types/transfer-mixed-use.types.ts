@@ -122,6 +122,8 @@ export interface MixedUseAssetInput extends MixedUseSaleSplitFields {
   acquisitionCause?: "purchase" | "inheritance" | "gift" | "carryover_gift" | "newConstruction" | "burdened_gift";
   /** US-07 — 상속 자산 §98의3·§98의5·§98의7: 상속 당시 분양권 + 상속인 잔금 취득(중과 배제 선판정의 취득 원인 게이트만 읽는다). 컴패니언은 `undefined`. */
   inheritedPresaleCompletedByHeir?: "yes" | "no" | "unknown";
+  /** 주택분이 중과 가산율 완화 대상인가(§104⑧) — 단건 `TransferTaxInput.surchargeReliefHouse`와 같다 */
+  surchargeReliefHouse?: import("../data/multi-house-surcharge-rate-history").SurchargeReliefAnswer;
 
   // ── 면적 (㎡, 건축물대장) ──
   /** 주택 연면적 (4·5층 단독주택 등 거주용 합계) */
@@ -1126,6 +1128,8 @@ export interface MixedUsePartRateClause {
   surchargeShortTermClause?: import("../transfer-tax-rate-clause").SurchargeRateClause;
   /** §104① 후단에서 단기세율이 이긴 비사업용 토지(배율 초과분) 파트 */
   nonBusinessLandShortTerm?: true;
+  /** §104⑧ 완화 가산율이 적용된 주택분 — 개정 서식의 코드가 없어 ③을 비운다 */
+  surchargeReliefRate?: number;
 }
 
 export interface MixedUseTotalTax {
@@ -1172,8 +1176,10 @@ export interface MixedUseTotalTax {
   rateBasis?: "progressive" | "clause2" | "unregistered";
   /** 파트별 적용 호(신고서 ③ — 열마다 코드) · 과세표준 0이면 없다 · 표시 전용(`mixedPartRateClauses`) */
   partRateClauses?: MixedUsePartRateClause[];
-  /** 적용된 §104⑦ 다주택 중과 가산율(0.20·0.30). 미적용 시 undefined. */
+  /** 적용된 §104⑦ 다주택 중과 가산율(0.20·0.30 · 완화 대상이면 §104⑧ 값). 미적용 시 undefined. */
   surchargeAddon?: number;
+  /** 위 가산율이 §104⑧ 완화 값이다 — 산식 문구의 조문 인용용 */
+  surchargeRelief?: true;
   /**
    * §104⑤2호 자산별 산출세액의 항(R-c02-04) — **표시 전용 echo, 산식 불변**. `rateBasis === "clause2"`일 때만 있다.
    * 엔진 `clause2` 계산과 같은 단위다(누진 호 합산 1항 · 같은 단기세율 합산 1항 · 가산 파트 단독). `tax` 합 = `transferTax`.
@@ -1394,6 +1400,8 @@ export interface MixedUseGainBreakdown {
    * 결과 「확인이 필요한 사항」·PDF가 그린다. 해당이 없으면 키가 없다.
    */
   lawChangeNotices?: import("../data/amendment-2027-notice").Amendment2027Notice[];
+  /** 완화 대상인지 모르는 주택분을 «완화 대상»으로 본 세액(병기) — 단건과 같은 뜻 */
+  surchargeReliefReference?: import("../transfer-surcharge-relief").SurchargeReliefReference;
   /**
    * [echo] §155⑳ 거주주택·0061 합가 상대 쪽 임대 고지 — `warnings`에도 같은 문장이 있다. 함께 양도 파트 카드(`mixed-use-part-cards.ts`)는
    * 서브엔진 `warnings`를 버리므로 이 값을 결과 경고로 옮긴다. 0061 문형은 판정 뒤 실제 근거로 고른다(D-72). 선언이 없으면 키가 없다.

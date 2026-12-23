@@ -200,6 +200,7 @@ export function toMultiEngineItem(
     nonHeirBequest: p.nonHeirBequest,
     // ⑭ US-07 — 단건 정본(`engine-input.ts`)과 같다
     inheritedPresaleCompletedByHeir: p.acquisitionCause === "inheritance" ? p.inheritedPresaleCompletedByHeir : undefined,
+    surchargeReliefHouse: p.surchargeReliefHouse, // ⑭ 단건 정본과 같다
     decedentSameHouseholdBeforeInheritance: p.decedentSameHouseholdBeforeInheritance,
     decedentCohabitationHoldingStartDate: toOptionalDate(p.decedentCohabitationHoldingStartDate),
     decedentCohabitationResidenceMonths: p.decedentCohabitationResidenceMonths,

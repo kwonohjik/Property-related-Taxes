@@ -46,6 +46,7 @@ export const PENALTY_ONLY_KEYS: ReadonlySet<string> = new Set([
   // AmendmentBlock — 수정신고·경정청구
   "amendmentMode",
   "originalDeterminedTax",
+  "originalLocalDeterminedTax", // 지방소득세 정정 줄만 움직인다(결정세액 불변)
   "originalRuralSurtax", // NH-39 — 농특세 정정 줄만 움직인다(결정세액 불변)
   "claimReasonType",
   "statutoryFilingDeadline",

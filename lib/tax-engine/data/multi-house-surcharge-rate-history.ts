@@ -9,6 +9,9 @@
  * 근거: 소득세법 §104⑦ 현행(KoreanLaw MST285523 본문 +20/+30 확인) + 시행일별 변천
  *       (국세청 양도세 세율 안내·다출처 일치). 한시 유예(2022.5.10~2026.5.9)는 본 가산율과
  *       별개로 isSurchargeSuspended가 처리.
+ *
+ * §104⑧(법률 제22151호 · 2026.12.22. 공포) — 「보유기간 등을 고려하여 대통령령으로 정하는 주택」은 2027 · 2028년 양도분의 가산율이 낮다.
+ * 대상 주택을 정하는 시행령이 없어 사용자의 답(`SurchargeReliefAnswer`)을 받는다. 유예와 달리 장기보유특별공제 배제는 그대로다.
  */
 
 /** 시행일 내림차순 — 첫 매칭(transferDate >= from) 적용. */
@@ -20,14 +23,39 @@ export const MULTI_HOUSE_SURCHARGE_RATE_HISTORY = [
 /** 중과 제도 시행일 — 이 날짜 이전 양도분은 중과 미적용. */
 export const MULTI_HOUSE_SURCHARGE_START_DATE = "2018-04-01";
 
+/** 「대통령령으로 정하는 주택」(§104⑧)인가에 대한 자산별 답 */
+export type SurchargeReliefAnswer = "yes" | "no" | "unknown";
+
+/** §104⑧ 완화 가산율 — `[from, until)` 양도분 */
+const SURCHARGE_RELIEF_TIERS = [
+  { from: "2028-01-01", until: "2029-01-01", multi_house_2: 0.1, multi_house_3plus: 0.15 },
+  { from: "2027-01-01", until: "2028-01-01", multi_house_2: 0.05, multi_house_3plus: 0.1 },
+] as const;
+
+/** 완화 대상일 때의 가산율. 완화 기간이 아닌 양도는 `null` — 이 값이 있는 양도에만 완화 대상 여부를 묻는다. */
+export function resolveSurchargeReliefRate(
+  transferDate: Date,
+  surchargeType: "multi_house_2" | "multi_house_3plus",
+): number | null {
+  const t = SURCHARGE_RELIEF_TIERS.find((x) => transferDate >= new Date(x.from) && transferDate < new Date(x.until));
+  return t ? t[surchargeType] : null;
+}
+
+/** 완화 기간(2027 · 2028년)의 양도인가 — 완화 대상 여부를 묻는 범위 */
+export const isSurchargeReliefPeriod = (transferDate: Date): boolean => resolveSurchargeReliefRate(transferDate, "multi_house_2") !== null;
+
 /**
  * 양도일·중과유형에 해당하는 중과 가산율을 반환한다.
- * @returns 가산율(0.1~0.3). 2018.4.1 이전 양도분은 `null`(중과 미적용).
+ * @param relief 완화 대상 답 — `"yes"`만 완화한다(모르면 원칙 가산율 · 계획서 Q-1). 빠뜨리면 완화가 조용히 사라지므로 필수 인자다.
+ * @returns 가산율(0.05~0.3). 2018.4.1 이전 양도분은 `null`(중과 미적용).
  */
 export function resolveSurchargeAddonRate(
   transferDate: Date,
   surchargeType: "multi_house_2" | "multi_house_3plus",
+  relief: SurchargeReliefAnswer | undefined,
 ): number | null {
+  const reliefRate = relief === "yes" ? resolveSurchargeReliefRate(transferDate, surchargeType) : null;
+  if (reliefRate !== null) return reliefRate;
   for (const tier of MULTI_HOUSE_SURCHARGE_RATE_HISTORY) {
     if (transferDate >= new Date(tier.from)) return tier[surchargeType];
   }

@@ -49,6 +49,12 @@ export function SurchargeRateImpactCard({
       <dd data-testid="surcharge-rate-type">{SURCHARGE_TYPE_LABEL[rateImpact.surchargeType]}</dd>
       <dt className="text-muted-foreground">세율</dt>
       <dd data-testid="surcharge-rate-line">{rateLine(rateImpact)}</dd>
+      {rateImpact.reliefNote && (
+        <>
+          <dt className="text-muted-foreground">가산율 완화</dt>
+          <dd data-testid="surcharge-rate-relief">{rateImpact.reliefNote}</dd>
+        </>
+      )}
       <dt className="text-muted-foreground">장기보유특별공제</dt>
       <dd data-testid="surcharge-rate-lthd">
         {rateImpact.isUnregistered

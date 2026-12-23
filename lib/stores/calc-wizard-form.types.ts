@@ -612,6 +612,8 @@ export interface TransferFormData extends ForeignRealEstateFormSlice {
   originalDeterminedTax: string;
   /** NH-39 — 당초 신고·납부한 농어촌특별세(「농어촌특별세법」 §7①). 이력에서 자동 prefill · 빈 값 = 0 */
   originalRuralSurtax: string;
+  /** 당초 신고한 개인지방소득세 결정세액(가산세 제외). 이력에서 자동 prefill · 빈 값 = 모름(농특세와 달리 0이 아니다) */
+  originalLocalDeterminedTax: string;
   /** 불러온 당초 이력 id (추적용) */
   amendmentSourceId: string;
   /** 법정신고기한(YYYY-MM-DD) — 양도일 파생, 수정 가능 (소득세법 §110①) */

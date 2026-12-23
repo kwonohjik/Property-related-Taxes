@@ -95,6 +95,8 @@ export const propertyBaseShape = {
   householdFactsCompanionAssetId: z.string().optional(),
   /** ⑫ US-07 — 상속 자산 §98의3·§98의5·§98의7: 상속 당시 분양권 + 상속인 잔금 취득(누락 시 침묵 strip → 엔진이 「확인 필요」로 불성립) */
   inheritedPresaleCompletedByHeir: z.enum(["yes", "no", "unknown"]).optional(),
+  /** ⑫ §104⑧ 중과 가산율 완화 대상 답(누락 시 침묵 strip → 원칙 가산율) */
+  surchargeReliefHouse: z.enum(["yes", "no", "unknown"]).optional(),
   decedentSameHouseholdBeforeInheritance: z.boolean().optional(),
   decedentCohabitationHoldingStartDate: z.string().date().optional(),
   decedentCohabitationResidenceMonths: z.number().int().nonnegative().optional(),

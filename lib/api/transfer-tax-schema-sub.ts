@@ -499,6 +499,8 @@ export const amendmentSchema = z.object({
   originalDeterminedTax:      z.number().int().nonnegative(),
   /** NH-39 — 당초 신고·납부 농어촌특별세(미입력 = 0). 소득세와 별도 줄로 정정한다 */
   originalRuralSurtax:        z.number().int().nonnegative().optional(),
+  /** 당초 신고한 개인지방소득세 결정세액(가산세 제외). 없으면 모름 — 소득세의 10%로 단정하지 않는다 */
+  originalLocalDeterminedTax: z.number().int().nonnegative().optional(),
   applyUnderReportingPenalty: z.boolean(),
   underReportingReason:       z.enum(["normal", "fraudulent", "offshore_fraud"]),
   underReductionMode:         z.enum(["exempt", "auto_48_2"]),

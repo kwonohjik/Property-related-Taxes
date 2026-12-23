@@ -3,6 +3,7 @@
  * 카드는 문장을 다시 조립하지 않는다 — 결론 단계의 추가 문장과 같은 문자열(`shortTermRateNote`)이다. 사실 묶음·route 쪽 값은
  * `multi-house-surcharge-rate-facts.anchor.test.ts`(RI-1~16)가 고정한다.
  */
+import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes";
 import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import { SurchargeRateImpactCard } from "@/components/calc/results/surcharge/SurchargeRateImpactCard";
@@ -49,7 +50,7 @@ describe("MS-28 카드 — 미등기가 가장 먼저", () => {
 });
 
 describe("MS-28 카드 — 단기 보유 줄은 응답 문장 그대로", () => {
-  const facts = { isUnregistered: false, isRateSurchargeApplied: true, shortTerm: { holdingMonths: 8, clause: "104-1-3" as const, thresholdMonths: 24 as const }, shortTermCaveats: [] };
+  const facts = { isUnregistered: false, isRateSurchargeApplied: true, shortTerm: { holdingMonths: 8, clause: "104-1-3" as const, thresholdMonths: 24 as const }, shortTermCaveats: [], compareCitation: MULTI_HOUSE.SURCHARGE_SHORT_TERM_COMPARE };
   it("[CD-4] shortTermNote가 있으면 dt/dd 한 쌍 — 문장은 `shortTermRateNote`와 같은 문자열", () => {
     const note = shortTermRateNote(facts)!;
     render(<SurchargeRateImpactCard rateImpact={impact({ shortTermNote: note, shortTerm: facts.shortTerm })} />);

@@ -1,5 +1,6 @@
 import type { useRouter } from "next/navigation";
 import type { CalculationRecord } from "@/lib/storage/types";
+import { applyRate } from "@/lib/tax-engine/tax-utils";
 import { useProfessionalStore } from "@/lib/stores/professional-store";
 import type { MultiTransferFormData } from "@/lib/stores/multi-transfer-tax-store";
 
@@ -115,6 +116,20 @@ export function extractOriginalRuralSurtax(record: CalculationRecord): number | 
   return rd.result?.ruralSurtax ?? rd.result?.total?.ruralSurtax ?? rd.aggregated?.ruralSurtax;
 }
 
+/**
+ * 당초 개인지방소득세 **결정세액**(가산세 제외). 결과의 `localIncomeTax`에는 §103의9② 가산분이 섞일 수 있어 쓰지 않는다.
+ * 겸용주택은 본세가 **감면 전** 산출세액 축이라(`extractOriginalDeterminedTax` · 엔진 정정도 같다) 지방소득세도 감면 전 값을 쓴다 — 축이 갈리면 바뀐 것이 없는 수정신고에 감면액의 10%가 나온다.
+ * 소득세의 10%와 다른 결과는 `localIncomeTaxDetail`에 그 값이 있고, 없으면 소득세 결정세액의 10%다. 결정세액을 못 읽으면 undefined(빈 칸 = 모름).
+ */
+export function extractOriginalLocalDeterminedTax(record: CalculationRecord): number | undefined {
+  type Src = { determinedTax?: number; localIncomeTaxDetail?: { determinedTax: number; calculatedTax: number } };
+  const rd = record.resultData as Src & { result?: Src & { total?: Src }; aggregated?: Src };
+  const detail = (rd.result?.localIncomeTaxDetail ?? rd.aggregated?.localIncomeTaxDetail ?? rd.localIncomeTaxDetail)?.determinedTax ?? rd.result?.total?.localIncomeTaxDetail?.calculatedTax;
+  if (detail !== undefined) return detail;
+  const national = extractOriginalDeterminedTax(record) ?? rd.determinedTax;
+  return national === undefined ? undefined : applyRate(national, 0.1);
+}
+
 /** 수정신고(경정) 진입 — 당초 결정세액 차감·추가 납부세액 (국세기본법 §45) */
 export function enterAmendment(record: CalculationRecord, router: AppRouter): void {
   const kind = classifyAmendableTransfer(record);
@@ -137,6 +152,7 @@ export function enterAmendment(record: CalculationRecord, router: AppRouter): vo
       amendmentSourceId: record.id,
       originalDeterminedTax: String(extractOriginalDeterminedTax(record) ?? ""),
       originalRuralSurtax: String(extractOriginalRuralSurtax(record) ?? ""),
+      originalLocalDeterminedTax: String(extractOriginalLocalDeterminedTax(record) ?? ""),
       statutoryFilingDeadline: deriveStatutoryDeadline(transferDate),
       // 당초 무신고/과소신고 가산세 입력은 수정신고와 상호배타 — 초기화
       enablePenalty: false,
@@ -173,6 +189,7 @@ export function enterRefundClaim(record: CalculationRecord, router: AppRouter): 
       amendmentSourceId: record.id,
       originalDeterminedTax: String(extractOriginalDeterminedTax(record) ?? ""),
       originalRuralSurtax: String(extractOriginalRuralSurtax(record) ?? ""),
+      originalLocalDeterminedTax: String(extractOriginalLocalDeterminedTax(record) ?? ""),
       statutoryFilingDeadline: deriveStatutoryDeadline(transferDate),
       amendedFilingDate: todayISO(), // [F7] 경정청구일=오늘 → 도과 경고 활성
       enablePenalty: false,
@@ -204,6 +221,7 @@ export function enterMultiAmendment(record: CalculationRecord, router: AppRouter
       correctionKind: "amend",
       originalDeterminedTax: String(rd.determinedTax ?? ""),
       originalRuralSurtax: String(rd.ruralSurtax ?? ""),
+      originalLocalDeterminedTax: String(extractOriginalLocalDeterminedTax(record) ?? ""),
       statutoryFilingDeadline: deriveStatutoryDeadline(`${input.taxYear}-12-31`),
       applyUnderReportingPenalty: false,
       applyLatePaymentPenalty: false,
@@ -234,6 +252,7 @@ export function enterMultiRefundClaim(record: CalculationRecord, router: AppRout
       applyLatePaymentPenalty: false,
       originalDeterminedTax: String(rd.determinedTax ?? ""),
       originalRuralSurtax: String(rd.ruralSurtax ?? ""),
+      originalLocalDeterminedTax: String(extractOriginalLocalDeterminedTax(record) ?? ""),
       statutoryFilingDeadline: deriveStatutoryDeadline(`${input.taxYear}-12-31`),
       amendedFilingDate: todayISO(),
     });

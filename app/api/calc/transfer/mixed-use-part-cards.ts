@@ -654,6 +654,7 @@ export function buildMixedUseCompanionItems(
     acquisitionCause: companionEngine.acquisitionCause,
     // US-07 — 분양권 상속 답도 그 자산의 것이다(컴패니언 item은 상속일 때만 싣는다 — `bundled-split-helpers.ts`). 취득 원인과 함께 있어야 STEP 0.45 게이트가 카드 판정과 갈리지 않는다.
     inheritedPresaleCompletedByHeir: companionEngine.inheritedPresaleCompletedByHeir,
+    surchargeReliefHouse: companionEngine.surchargeReliefHouse,
     // NBL2611-C5 — 배율 초과분 수용 의제·유예 사실도 그 자산의 item 값이다(주 자산 묶음은 primary item = `...engineInput`).
     appurtenantExcessFacts: companionEngine.appurtenantExcessFacts,
   });
