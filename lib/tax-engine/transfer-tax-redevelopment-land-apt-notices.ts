@@ -18,6 +18,7 @@ import { resolveRateBasis } from "./transfer-rate-holding-basis";
 import { isRegulatedByBjdCode } from "./data/regulated-areas";
 import { describeOneHouseResidenceRequirement } from "./transfer-tax-exemption-holding";
 import { householdBuildingCarryover } from "./one-house/redev-apt-judgment-input";
+import { REDEVELOPMENT } from "./legal-codes/transfer-redevelopment";
 import { isLandContributedOriginalApt } from "./one-house/redev-apt-judgment-input";
 import { redevRateBasisAcquisitionDate } from "./one-house/redev-apt-judgment-input";
 import { translateRedevAptForHousingJudgment } from "./one-house/redev-apt-judgment-input";
@@ -134,5 +135,24 @@ export function redevSettlementSimultaneousHoldingNotice(input: TransferTaxInput
     "청산금 수령분(종전 토지 양도)은 단기세율 보유기간을 토지 취득일부터 따로 봐야 할 수 있습니다 — " +
     "이 계산은 신축주택과 청산금 수령분을 한 건으로 보아 단기세율 보유기간을 준공일(사용승인일)부터 세었습니다. " +
     "청산금 몫은 단독신고로 나눠 계산하세요 — 확인 필요."
+  );
+}
+
+/**
+ * 원조합원 조합원입주권 양도 + 청산금 **수령** — 청산금 상당분이 이 계산에 없음을 알린다(표시 전용 · 세액 불변).
+ *
+ * 「소득세법 시행령」 §166①2호 나목이 `×(평가액 − 청산금) ÷ 평가액`으로 청산금 상당분을 빼므로, 입주권 양도차익만으로는 그 몫이 어디에도 과세되지 않는다.
+ * 그 몫은 종전 부동산의 분할양도이고 양도시기가 소유권이전 고시일의 다음날이라(부동산거래관리과-35 · 사전-2021-법령해석재산-0280) 입주권 양도와 신고 시기가 다르다.
+ * 완공 APT는 동시신고·단독신고로 계산에 넣으므로 대상이 아니다.
+ */
+export function redevRightSettlementExcludedNotice(input: Pick<TransferTaxInput, "redevelopment">): string | undefined {
+  const redev = input.redevelopment;
+  if (!redev || redev.subject !== "right" || redev.isSuccessorMember === true) return undefined;
+  if (redev.settlementDirection !== "receive" || !(redev.settlementAmount > 0)) return undefined;
+  return (
+    `지급받은 청산금 ${redev.settlementAmount.toLocaleString("ko-KR")}에 대한 양도소득세는 이 계산에 들어 있지 않습니다. ` +
+    `청산금은 종전 부동산 일부를 판 것으로 보아(${REDEVELOPMENT.REDEV_SETTLEMENT_DISPOSAL_RULING}) 입주권과 별도로 신고합니다. ` +
+    `양도시기는 소유권이전 고시일의 다음날(${REDEVELOPMENT.REDEV_SETTLEMENT_SALE_DATE_GUIDELINE})이고, 1세대1주택 비과세도 그 날을 기준으로 따로 판정합니다. ` +
+    `양도차익은 청산금에서, 취득가액과 필요경비 중 평가액 대비 청산금 비율만큼을 빼서 계산합니다(${REDEVELOPMENT.REDEV_RECEIVE_ONLY_GAIN_GUIDELINE}).`
   );
 }

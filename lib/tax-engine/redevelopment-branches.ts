@@ -407,8 +407,8 @@ export function runHousingContribReceiveEstimated(
       denominator: redevelopment.housingStdPriceAtApproval,
       rationale:
         `§166③ 주택 환산취득가 = 권리가액 ${redevelopment.rightsValue.toLocaleString("ko-KR")}` +
-        ` × 취득시PHD ${(redevelopment.housingStdPriceAtAcq ?? 0).toLocaleString("ko-KR")}` +
-        ` / 인가시PHD ${(redevelopment.housingStdPriceAtApproval ?? 0).toLocaleString("ko-KR")}` +
+        ` × 취득 당시 개별주택가격 ${(redevelopment.housingStdPriceAtAcq ?? 0).toLocaleString("ko-KR")}` +
+        ` ÷ 인가 당시 개별주택가격 ${(redevelopment.housingStdPriceAtApproval ?? 0).toLocaleString("ko-KR")}` +
         ` = ${housingResult.convertedAcquisition.toLocaleString("ko-KR")}` +
         ` / 개산공제 §163⑥ = ${computeLumpSumDeductionBase(redevelopment.housingStdPriceAtAcq ?? 0, input.ownershipRatio).toLocaleString("ko-KR")} × ${lumpRatePct(input.isUnregistered)}` +
         ` = ${housingResult.estimatedDeduction.toLocaleString("ko-KR")}`,
