@@ -90,6 +90,7 @@ const PHD_FIXTURE: Partial<AssetForm> = {
   phdLandPricePerSqmAtAcq: "1,000,000",
   phdBuildingStdPriceAtAcq: "40,000,000",
   phdBuildingStdPriceAtFirst: "45,000,000",
+  phdBuildingStdPriceAtTransfer: "100,000,000",
   phdCommercialBuildingStdPriceAtFirst: "30,000,000",
 };
 const PHD: Cell[] = [

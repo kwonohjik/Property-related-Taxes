@@ -51,6 +51,7 @@ const phd = (patch: Record<string, unknown>) =>
     phdLandPricePerSqmAtAcq: "1000000",
     phdBuildingStdPriceAtAcq: "40000000",
     phdBuildingStdPriceAtFirst: "45000000",
+    phdBuildingStdPriceAtTransfer: "100000000",
     ...patch,
   });
 /** Case A — 주택→상가 일부 용도변경 + 최초공시일 < 용도변경일 */
@@ -201,6 +202,9 @@ export const MIXED_FIELD_JUMP_CASES: FieldJumpCase[] = [
   },
   { name: "mixed: phdFirstDisclosureHousingPrice", field: "phdFirstDisclosureHousingPrice", step: 0, assetIndex: A, message: /^자산: 최초 고시 개별주택가격/, form: phd({ phdFirstDisclosureHousingPrice: "" }) },
   { name: "mixed: phdLandPricePerSqmAtFirst", field: "phdLandPricePerSqmAtFirst", step: 0, assetIndex: A, message: /^자산: 최초공시일 토지 단위 공시지가/, form: phd({ phdLandPricePerSqmAtFirst: "" }) },
+  { name: "mixed: phdBuildingStdPriceAtAcq", field: "phdBuildingStdPriceAtAcq", step: 0, assetIndex: A, message: /^자산: 취득시 주택건물 기준시가를 입력하세요. \(개별주택가격 미공시/, form: phd({ phdBuildingStdPriceAtAcq: "" }) },
+  { name: "mixed: phdBuildingStdPriceAtFirst", field: "phdBuildingStdPriceAtFirst", step: 0, assetIndex: A, message: /^자산: 최초공시일 주택건물 기준시가/, form: phd({ phdBuildingStdPriceAtFirst: "" }) },
+  { name: "mixed: phdBuildingStdPriceAtTransfer", field: "phdBuildingStdPriceAtTransfer", step: 0, assetIndex: A, message: /^자산: 양도시 주택건물 기준시가를 입력하세요. \(개별주택가격 미공시/, form: phd({ phdBuildingStdPriceAtTransfer: "" }) },
 
   // ── Case A(주택→상가 일부 용도변경, 최초공시 < 용도변경) ──
   {
@@ -208,6 +212,9 @@ export const MIXED_FIELD_JUMP_CASES: FieldJumpCase[] = [
     name: "mixed: phdLandPricePerSqmAtAcq (Case A)", field: "phdLandPricePerSqmAtAcq", step: 0, assetIndex: A, message: /^자산: 취득시 토지 단위 공시지가/,
     form: caseA({ phdLandPricePerSqmAtAcq: "", mixedAcqLandPricePerSqm: "" }),
   },
+  { name: "mixed: phdBuildingStdPriceAtAcq (Case A)", field: "phdBuildingStdPriceAtAcq", step: 0, assetIndex: A, message: /^자산: 취득시 주택건물 기준시가를 입력하세요. \(개별주택가격 미공시/, form: caseA({ phdBuildingStdPriceAtAcq: "" }) },
+  { name: "mixed: phdBuildingStdPriceAtFirst (Case A)", field: "phdBuildingStdPriceAtFirst", step: 0, assetIndex: A, message: /^자산: 최초공시일 주택건물 기준시가/, form: caseA({ phdBuildingStdPriceAtFirst: "" }) },
+  { name: "mixed: phdBuildingStdPriceAtTransfer (Case A)", field: "phdBuildingStdPriceAtTransfer", step: 0, assetIndex: A, message: /^자산: 양도시 주택건물 기준시가를 입력하세요. \(개별주택가격 미공시/, form: caseA({ phdBuildingStdPriceAtTransfer: "" }) },
   {
     name: "mixed: mixedAcqCommercialBuildingPrice (Case A 취득시 상가건물)", field: "mixedAcqCommercialBuildingPrice", step: 0, assetIndex: A, message: /^자산: 4부분 안분 — 취득시 상가건물/,
     form: caseA({ mixedAcqCommercialBuildingPrice: "" }),
@@ -234,10 +241,10 @@ export const MIXED_FIELD_JUMP_CASES: FieldJumpCase[] = [
   },
   {
     // 화면에는 phdCommercialBuildingStdPriceAtAcq 입력칸이 없다(폐지 — 같은 값을 mixedAcqCommercialBuildingPrice가 받는다).
-    // 그 값이 stale로 남아야만 앞 Case A 검증을 지나 여기에 닿는다.
+    // 그 값이 stale로 남아야만 앞 Case A 검증을 지나 여기에 닿는다. 주택건물 1원 = 비우면 앞에서 막히고, 상가분 자동 안분은 0원이 되는 값.
     name: "mixed: mixedAcqCommercialBuildingPrice (주택→상가 용도변경)", field: "mixedAcqCommercialBuildingPrice", step: 0, assetIndex: A,
     message: /^자산: 보유 중 일부 용도변경\(주택→상가\) — 취득시 상가건물/,
-    form: caseA({ mixedAcqCommercialBuildingPrice: "", phdCommercialBuildingStdPriceAtAcq: "30000000", phdBuildingStdPriceAtAcq: "" }),
+    form: caseA({ mixedAcqCommercialBuildingPrice: "", phdCommercialBuildingStdPriceAtAcq: "30000000", phdBuildingStdPriceAtAcq: "1" }),
     unreachableInUi:
       "`phdCommercialBuildingStdPriceAtAcq`는 입력칸이 없는 폐지 필드다 — 화면의 Case A 취득시 상가건물 칸은 `mixedAcqCommercialBuildingPrice`를 쓰고, 그 값이 비면 앞 「4부분 안분 — 취득시 상가건물」이 먼저 막는다",
   },

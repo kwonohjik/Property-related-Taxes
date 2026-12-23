@@ -235,6 +235,9 @@ export function MixedUsePreHousingDisclosureSection({
         <ThreePointStandardPriceInput
           fieldLandAtAcq="phdLandPricePerSqmAtAcq"
           fieldLandAtFirst="phdLandPricePerSqmAtFirst"
+          fieldBuildingAtAcq="phdBuildingStdPriceAtAcq"
+          fieldBuildingAtFirst="phdBuildingStdPriceAtFirst"
+          fieldBuildingAtTransfer="phdBuildingStdPriceAtTransfer"
           fieldCommercialBuildingAtAcq="mixedAcqCommercialBuildingPrice"
           fieldCommercialBuildingAtFirst="phdCommercialBuildingStdPriceAtFirst"
           targetLabel="주택"

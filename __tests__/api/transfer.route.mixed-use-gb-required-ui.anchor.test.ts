@@ -6,7 +6,7 @@
  *
  * - MU-1 겸용 환산: 취득시 개별주택공시가격이 비면 주택분 취득가액이 조용히 0 (175,236,001 → 238,236,001)
  * - MU-2 겸용: 취득시 상가건물 기준시가·개별공시지가가 비면 엔진이 던져 500
- * - MU-3 겸용 PHD: 최초공시일 토지 단가가 비면 ④가 PHD 객체를 빼고 보내 주택분 0 (134,004,001 → 238,236,001)
+ * - MU-3 겸용 PHD: 최초공시일 토지 단가가 비면 ④가 PHD 객체를 빼고 보내 주택분 0 (당시 134,004,001 → 238,236,001 — 주택건물 기준시가를 비운 자료였다. 2026-12-24부터 필수라 채운 값은 139,992,507)
  * - Z1 부담부증여 일반건물: 용도지역이 비면 500 (⑧ 부담부증여 분기가 요구하지 않았다)
  * - Z1b 무허가 건물: 용도지역 선택이 숨겨지는데 ⑧이 요구했다(보이지 않는 칸) — 엔진은 요구하지 않는다
  */
@@ -180,13 +180,16 @@ describe("겸용주택 PHD", () => {
     phdFirstDisclosureDate: "2005-04-30",
     phdFirstDisclosureHousingPrice: "400000000",
     phdTransferHousingPrice: "900000000",
+    phdBuildingStdPriceAtAcq: "50000000",
+    phdBuildingStdPriceAtFirst: "60000000",
+    phdBuildingStdPriceAtTransfer: "100000000",
   };
-  it("🟢 최초공시일 토지 단가 있음 → 200 · 134,004,001", async () => {
+  it("🟢 최초공시일 토지 단가 있음 → 200 · 139,992,507", async () => {
     const f = mixedForm({ ...PHD, phdLandPricePerSqmAtFirst: "800000" });
     expect(issues(f)).toEqual([]);
     const r = await run(f);
     expect(r.status).toBe(200);
-    expect(detTax(r.json)).toBe(134_004_001);
+    expect(detTax(r.json)).toBe(139_992_507);
   });
   it("MU-3 🔴 최초공시일 토지 단가 빈 칸 → ⑧ 차단 · ⑫ 400 (종전 PHD 객체 누락 · 주택분 0 · 238,236,001)", async () => {
     const f = mixedForm(PHD);

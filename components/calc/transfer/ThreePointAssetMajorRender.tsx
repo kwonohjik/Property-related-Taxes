@@ -44,8 +44,9 @@ interface Point {
   onHousingBuilding: (v: string) => void;
   commercialBuilding: string;
   onCommercialBuilding?: (v: string) => void;
-  /** 검증 오류 → 입력칸 이동 앵커 — 토지 공시지가·상가건물 기준시가 칸 */
+  /** 검증 오류 → 입력칸 이동 앵커 — 토지 공시지가·주택건물·상가건물 기준시가 칸 */
   landField?: string;
+  housingField?: string;
   commercialField?: string;
 }
 
@@ -82,7 +83,7 @@ function AssetSection({
             <FieldCard label={`${label}건물 기준시가`}>
               <CurrencyInput
                 label=""
-                data-field={which === "commercial" ? p.commercialField : undefined}
+                data-field={which === "commercial" ? p.commercialField : p.housingField}
                 value={building}
                 onChange={onBuilding ?? (() => {})}
                 placeholder="원"
@@ -150,6 +151,7 @@ export function ThreePointAssetMajorRender(
       commercialBuilding: props.commercialBuildingStdPriceAtAcq ?? "",
       onCommercialBuilding: props.onCommercialBuildingStdPriceAtAcqChange,
       landField: props.fieldLandAtAcq,
+      housingField: props.fieldBuildingAtAcq,
       commercialField: props.fieldCommercialBuildingAtAcq,
     },
     {
@@ -167,6 +169,7 @@ export function ThreePointAssetMajorRender(
       commercialBuilding: props.commercialBuildingStdPriceAtFirst ?? "",
       onCommercialBuilding: props.onCommercialBuildingStdPriceAtFirstChange,
       landField: props.fieldLandAtFirst,
+      housingField: props.fieldBuildingAtFirst,
       commercialField: props.fieldCommercialBuildingAtFirst,
     },
     {
@@ -183,6 +186,7 @@ export function ThreePointAssetMajorRender(
       onHousingBuilding: props.onBuildingStdPriceAtTransferChange,
       commercialBuilding: props.commercialBuildingStdPriceAtTransfer ?? "",
       onCommercialBuilding: props.onCommercialBuildingStdPriceAtTransferChange,
+      housingField: props.fieldBuildingAtTransfer,
     },
   ];
 
