@@ -1,8 +1,8 @@
 # 건물 자산 기준시가 칸 — 조회가 토지분만 채우는 결함의 나머지 경로 · 1990 전 별개 취득 토지 · 계획서
 
-- 버전: v1.2 (2026-12-23 — PR-1 §8 · PR-2 §9)
+- 버전: v1.3 (2026-12-23 — PR-1 §8 · PR-2 §9 · PR-3 §10)
 - 출처: [building-std-total-land-only.plan.md](building-std-total-land-only.plan.md)(F-2 · PR #4631)의 남은 확인 항목 · [building-land-sec164-button.plan.md](building-land-sec164-button.plan.md)(PR #4638) §8 V-2 · 사용자 지시 「조사해」 → 「응 계획서 작성해」
-- 상태: **Q-1 ~ Q-4 모두 (a) — 사용자 결정 2026-12-23 「진행해」** · PR-1 ✅ PR #4645 머지(7a530f612) · PR-2 구현 §9 · PR-3·4 대기
+- 상태: **Q-1 ~ Q-4 모두 (a) — 사용자 결정 2026-12-23 「진행해」** · PR-1 ✅ PR #4645 머지(7a530f612) · PR-2 ✅ PR #4648 머지(fa372a0e4) · PR-3 구현 §10 · PR-4 대기
 - 세액 영향: **있다.** 아래 §1 표의 모든 경로에서 저장 전 검사(⑧)를 통과한 채 세액이 달라진다.
 
 ## 0. 한 줄 요약
@@ -195,3 +195,30 @@ F-2와 같은 모양으로 맞춘다. 엔진·④는 가능한 한 바꾸지 않
 
 - 매매 환산 소유자 분리의 **양도시 총액**(`standardPriceAtTransfer`, 종전 단가×면적 위젯)은 계산에 쓰이지 않는다 — 340M/300M 입력의 결정세액이 같다(probe). 그런데 ⑧은 그 칸을 요구한다(「양도 당시 기준시가를 입력하세요」). → V-6: 쓰이지 않는 칸 요구 — 별건.
 - V-7: 이월과세(`carryover_gift`) 건물 소유자 분리 — 건물분 칸의 계산기 prefill 취득일이 증여일이다(증여자 취득일이 아니다). 사용자가 계산기 안에서 날짜를 바꿔야 한다. 수치 영향은 재지 않았다.
+
+## 10. PR-3 구현 (2026-12-23 · P3)
+
+| 파일 | 내용 |
+|---|---|
+| `lib/calc/building-std-two-parts.ts` | `buildingStdBgTwoPartsApplies`(건물 · 부담부증여 · 양쪽 소유 · 같은 날 · `bgHouseSplitMode` 아님) · `buildingStdTransferTwoPartsApplies`(F-2 ∨ 부담부증여 — 판매 블록·⑧ 양도시 절반·`withBuildingStdTotals` 양도시) · 취득시 술어에 부담부증여 추가 |
+| `components/calc/transfer/CompanionSaleModeBlock.tsx` · `BuildingSaleStdParts.tsx` | 부담부증여 건물의 양도시 칸도 두 칸(안내 문구는 §159 평가·환산 분모용 · `TransferBuildingStdFields` placement `bgTransfer`) |
+| `components/calc/transfer/asset-sections/AssetSectionTransfer.tsx` | 부담부증여 취득시 칸 → 토지 공시지가(`bg-land-std-acq`) + 건물분 + 합계(`bg-std-total-acq`) |
+| `lib/calc/transfer-tax-validate-bg.ts` | (5-c⁰ᴮ) 양도시(칸이 있을 때)·취득시(`needsBgAcqStdPriceInput`) 두 칸 검사 · K-5 총액 검사는 이 경로에서 건너뜀(빈 총액 대신 빠진 부분 칸을 지목) · **축 B 지분 카드는 제외**(아래 V-1) |
+
+④는 그대로(「단일 공시가격」 경로가 총액을 건물 자리에 싣는다 — 총액 = 토지분 + 건물분이면 엔진 sum이 맞다).
+
+### 10.1 검증
+
+- anchor `__tests__/calc/building-std-bg-two-parts.anchor.test.ts` 4건: B1 두 부분 → 결정세액 11,332,800(총액 400M/200M 직접 입력과 같다) · B2 조회 결과만(토지분만) → ⑧ 차단, ⑧을 건너뛰면 **16,336,500**(5,003,700 과다) · B3 덮어쓴 총액 차단 · B4 범위 밖. **수정 전 코드에서 B1~B3 실패.**
+- DOM anchor `__tests__/components/building-bg-std-parts.anchor.test.tsx` 3건: P1 양도시·취득시 두 칸 · 총액 칸 없음 / P2 옛 총액 안내 / P3 주택 대조.
+- E2E `e2e/building-bg-std-parts.spec.ts` BG-1.
+- 뮤테이션 4건 모두 잡힘(원복): 술어 끔 → B1~B3·P1·P2 / ⑧ (5-c⁰ᴮ) 끔 → B2·B3 / 취득시 분기 끔 → P1·P2 / 판매 블록에서 부담부증여 제외 → P1·P2.
+- 기존 테스트 조정: `bg-std-mode-transfer-std-required` S-2(건물) — 총액만 넣던 시료를 두 부분(합 400M/200M — 세액 불변 11,332,800)으로, 「비움」을 양도시 건물분 칸으로(⑧ 그 칸 · route 400 그대로).
+
+- E2E `bg-owner-split-calc` BGO-E6(소유자 같음 · 부담부증여) 시료가 총액만 있고 건물분이 비어 있었다(Q-4 a로 막는 모양) — 총액이 같도록 부분 값(양도시 1,000,000 × 100㎡ + 1억 · 취득시 300,000 × 100㎡ + 5천만)을 넣었다. 단언(「증여한 부분」 표기 없음)은 그대로.
+- 회귀: vitest calc+components 2,574파일 — 부하 90에서 7파일 실패 → 단독 재실행 6파일 통과 · 1파일(`gb-bg-carryover-donor-price-residue` 5초 초과)은 **master 코드에서도 같은 부하에서 같은 시간 초과**(변경 무관). 부담부증여·건물 E2E 5 spec 20건 통과(시료 조정 후).
+
+### 10.2 V-1 결론 (지분 카드)
+
+- ⑧은 지분 카드를 자산 1과 병합한 값으로 검사한다(`mergePrimaryBasic`). 병합은 양도시 총액·㎡당 값만 자산 1에서 가져오고 **양도시 건물분은 가져오지 않는다** — 지분 카드에는 두 칸도 없다.
+- 새 검사를 지분 카드에 걸면 화면에 없는 칸을 요구하는 막다른 길이 된다 → **지분 카드는 이번 범위에서 제외**(⑧ `!shareCard`). 지분 카드의 「이 지분의 취득시 기준시가(물건 전체)」는 여전히 단가×면적 위젯 — 토지분만 들어갈 수 있다(V-1 열림 · 별건).

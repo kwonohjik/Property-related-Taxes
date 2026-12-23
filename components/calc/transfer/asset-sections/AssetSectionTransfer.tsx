@@ -5,6 +5,12 @@
  * CompanionAssetCard L474–533 JSX를 그대로 이동.
  */
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
+import { LandPriceLookupField } from "@/components/calc/inputs/LandPriceLookupField";
+import { AcqBuildingStdField } from "../AcqBuildingStdField";
+import { BuildingStdTwoPartsTotal } from "../BuildingStdTwoPartsTotal";
+import { buildingStdBgTwoPartsApplies } from "@/lib/calc/building-std-two-parts";
+import { buildingAcqStdExpected } from "@/lib/calc/building-std-two-parts";
+import { usesTransferAreaForAcqStdPrice } from "@/lib/calc/transfer-tax-api-helpers";
 import { TransferModeBlock } from "../TransferModeBlock";
 import { isExprValuationEligibleAssetKind } from "@/lib/tax-engine/expropriation-scope";
 import { CompanionSaleModeBlock, saleModeBlockShowsStdPrice, toPropertyKind, type BundledSaleMode } from "../CompanionSaleModeBlock";
@@ -272,6 +278,27 @@ export function AssetSectionTransfer({
                 </>
               )}
             </p>
+            {buildingStdBgTwoPartsApplies(asset) ? (
+              // 건물(토지 제외) · 양쪽 소유 · 같은 날 — 토지분 + 건물분 두 칸 · 총액은 읽기 전용 합계(계획서 building-std-land-only-other-paths PR-3).
+              //   종전 단가×면적 위젯은 총액에 토지분만 썼고 ④가 그 총액을 건물 기준시가 자리에 통째로 실었다(P3).
+              <div className="space-y-2">
+                <LandPriceLookupField
+                  label="취득시 토지 공시지가"
+                  data-field="standardPricePerSqmAtAcq"
+                  pricePerSqm={asset.standardPricePerSqmAtAcq}
+                  onPricePerSqmChange={(v) => onChange({ standardPricePerSqmAtAcq: v })}
+                  area={parseDecimal(usesTransferAreaForAcqStdPrice(asset.areaScenario) ? asset.transferArea : asset.acquisitionArea) || undefined}
+                  onAreaChange={(v) => onChange(usesTransferAreaForAcqStdPrice(asset.areaScenario) ? { transferArea: v } : { acquisitionArea: v })}
+                  referenceDate={asset.acquisitionDate || undefined}
+                  jibun={asset.addressJibun || undefined}
+                  hint="토지분(소득세법 §99①1호 가목) = 취득일 직전 고시 ㎡당 개별공시지가 × 토지 면적(① 기본정보)"
+                  landStdPriceTestId="bg-land-std-acq"
+                  pricePerSqmTestId="bg-land-std-acq-persqm"
+                />
+                <AcqBuildingStdField asset={asset} onChange={onChange} transferDate={transferDate} variant="bundled" />
+                <BuildingStdTwoPartsTotal label="취득시 기준시가" total={asset.standardPriceAtAcq} expected={buildingAcqStdExpected(asset)} testId="bg-std-total-acq" />
+              </div>
+            ) : (
             <StandardPriceInput
               // 위 양도시 칸과 **같은 매핑 함수**를 쓴다(모드 불일치 방지 — 그 함수 JSDoc 참조).
               // `CompanionSaleModeBlock`의 assetKind 축소 타입에 맞춰 좁힌다.
@@ -300,6 +327,7 @@ export function AssetSectionTransfer({
                   : "§159①1호 A괄호 — 채무비율을 곱해 취득가액이 된다"
               }
             />
+            )}
           </div>
         )}
 
