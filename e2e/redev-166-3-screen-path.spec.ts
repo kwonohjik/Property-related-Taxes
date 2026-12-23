@@ -177,7 +177,7 @@ test.describe("재개발 §166③ 환산 — 화면 경로", () => {
       await page.getByRole("button", { name: step }).first().click();
     }
     await page.getByRole("button", { name: /계산하기/ }).last().click();
-    await expect(page.getByText("자산 2: 환산 모드 — 취득당시 개별주택공시가격을 입력하세요", { exact: false }).first()).toBeVisible();
+    await expect(page.getByText("자산 2: 환산 모드 — 취득당시 주택공시가격을 입력하세요", { exact: false }).first()).toBeVisible();
     await expect(page.locator('[data-print-id="form-table"]')).toHaveCount(0);
     expect(posted).toBe(false);
   });

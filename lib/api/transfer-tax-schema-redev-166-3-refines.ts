@@ -103,7 +103,7 @@ export function refineRedevelopment166_3Inputs(
         !rd.managementDisposalHousingPrice ||
         (rd.managementDisposalHousingPrice as number) <= 0
       ) {
-        issue("managementDisposalHousingPrice", "환산 모드 — D(관리처분 인가일 개별주택공시가격, §166③ 분모) 필수");
+        issue("managementDisposalHousingPrice", "환산 모드 — D(관리처분 인가일 주택공시가격, §166③ 분모) 필수");
       }
       // 분자(취득당시 개별주택가격 P_A)도 엔진이 쓰는 그대로 — 최초공시일 전 취득이면 §164⑦ 본문 입력으로 만들고, 아니면 직접 입력.
       // 비면 엔진은 P_A = 0으로 취득가액 0을 오류 없이 계산했다(⑧은 막는다 — 계획서 같은 곳).
@@ -120,7 +120,7 @@ export function refineRedevelopment166_3Inputs(
           positive(rd.landPricePerSqmAtAcq) && typeof rd.buildingStdPriceAtAcq === "number" && rd.buildingStdPriceAtAcq >= 0 &&
           positive(rd.landPricePerSqmAtFirst) && typeof rd.buildingStdPriceAtFirst === "number" && rd.buildingStdPriceAtFirst >= 0;
         if (!preDisclosureMain)
-          issue("acquisitionHousingPrice", "환산 모드 — 취득당시 개별주택공시가격(§166③ 분자) 필수 — 최초공시일 전 취득이면 §164⑦ 본문 입력(최초공시 주택가격·토지·건물 기준시가)");
+          issue("acquisitionHousingPrice", "환산 모드 — 취득당시 주택공시가격(§166③ 분자) 필수 — 최초공시일 전 취득이면 §164⑦ 본문 입력(최초공시 주택가격·토지·건물 기준시가)");
       }
     }
   }

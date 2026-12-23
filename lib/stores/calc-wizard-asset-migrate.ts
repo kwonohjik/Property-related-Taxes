@@ -497,6 +497,8 @@ export function migrateAsset(raw: unknown): AssetForm {
   if (a.redevBuildingStdPriceAtFirst === undefined) a.redevBuildingStdPriceAtFirst = "";
   if (a.redevManagementDisposalHousingPrice === undefined) a.redevManagementDisposalHousingPrice = "";
   if (a.redevAcquisitionHousingPrice === undefined) a.redevAcquisitionHousingPrice = "";
+  if (a.redevPriorHouseDong === undefined) a.redevPriorHouseDong = "";
+  if (a.redevPriorHouseHo === undefined) a.redevPriorHouseHo = "";
   if (a.redevActualAcquisitionPrice === undefined) a.redevActualAcquisitionPrice = "";
   // 사례 45 — 거주월수 분리 (§154⑧1호 + 해석례 2020-386)
   if (a.redevPriorHouseResidenceMonths === undefined) a.redevPriorHouseResidenceMonths = "";

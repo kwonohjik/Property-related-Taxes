@@ -127,17 +127,24 @@ export interface RedevelopmentFormSlice {
   redevBuildingStdPriceAtFirst: string;
 
   /**
-   * D — 관리처분 인가일 개별주택공시가격 (원, 단일 라목값).
+   * D — 관리처분 인가일 주택공시가격 (원, 단일 라목값).
    * 환산 모드 + 환산취득가 산정 시 필수 (§166③ 분모).
    * 관리처분 인가일에는 라목값이 이미 공시되어 있으므로 단일 입력으로 충분.
    */
   redevManagementDisposalHousingPrice: string;
 
   /**
-   * 본문 미발동 시 — 취득당시 개별주택공시가격 (원, 단일 라목값).
+   * 본문 미발동 시 — 취득당시 주택공시가격 (원, 단일 라목값).
    * 취득일 ≥ 최초공시일 또는 최초공시일 미입력 케이스 (사례 44 회귀 경로).
    */
   redevAcquisitionHousingPrice: string;
+
+  /**
+   * 출자한 종전 공동주택의 동·호 — 위 공시가격 조회 전용(UI only, API·엔진 미전달).
+   * 소재지의 `addressDong`·`addressHo`는 완공된 신축 세대라 종전 세대를 가리키지 못한다.
+   */
+  redevPriorHouseDong: string;
+  redevPriorHouseHo: string;
 
   /**
    * 실가 모드 인가전 분 종전 주택 취득가액 (실거래가, 원).

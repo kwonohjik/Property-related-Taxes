@@ -4,7 +4,7 @@
  * 계획서 `docs/02-design/features/redev-carryover-phd-donor-date.plan.md`(사용자 결정 Q-1 a · Q-2 a · Q-3 a).
  *
  * 종전(실측 §1.2): ⑤·⑧·④·⑫가 증여 등기일로 판정 — 공시 전 증여자 · 공시 후 증여면 화면이 §164⑦ 칸을 숨기고 그때 공시되지 않은
- * 「취득당시 개별주택공시가격」으로 A를 계산했다(300,849,600). 결정세액은 mock 세율.
+ * 「취득당시 주택공시가격」으로 A를 계산했다(300,849,600). 결정세액은 mock 세율.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
@@ -225,7 +225,7 @@ describe("⑤ 화면 — §164⑦ 블록과 「취득당시」 칸 조회 기준
     // 2000년 이하 취득은 계산서 모달에 취득시 공시지가를 미리 채우지 않는다(`prefillAcqLandPrice` — 2001.1.1 현재 공시지가 트랙) — 증여 등기일(2023)로 보면 채웠다.
     expect(probe("bsp-modal")?.getAttribute("data-acq-land")).toBe("");
   });
-  it("증여자 2012(공시 후) → 「취득당시 개별주택공시가격」 조회 기준일이 증여 등기일이 아니라 증여자 취득일", () => {
+  it("증여자 2012(공시 후) → 「취득당시 주택공시가격」 조회 기준일이 증여 등기일이 아니라 증여자 취득일", () => {
     render(<RedevelopmentValuationSection asset={{ ...makeDefaultAsset(1), ...asset({}, {}) } as AssetForm} onChange={() => {}} />);
     expect(probe("redevAcquisitionHousingPrice")?.getAttribute("data-ref")).toBe("2012-01-01");
     expect(probe("redevAcquisitionHousingPrice")?.getAttribute("data-hint")).toContain("당초 증여자 취득일(2012-01-01)");

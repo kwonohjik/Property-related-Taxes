@@ -146,7 +146,7 @@ export function computeConvertedAcquisitionPrice(
         method: "estimated_post_disclosure_decree_166_3",
         numerator: 0,
         denominator: 0,
-        rationale: "관리처분 인가일 개별주택공시가격(D)이 0 또는 미입력 — 환산 불가 (검증 단계에서 차단)",
+        rationale: "관리처분 인가일 주택공시가격이 0 또는 미입력 — 환산 불가 (검증 단계에서 차단)",
       },
     };
   }
@@ -210,7 +210,6 @@ export function computeConvertedAcquisitionPrice(
     canApplyPreDisclosureMain,
     acquisitionDate,
     firstDisclosureDate,
-    method,
   });
 
   return {
@@ -234,11 +233,10 @@ interface BuildRationaleArgs {
   canApplyPreDisclosureMain: boolean;
   acquisitionDate: Date;
   firstDisclosureDate?: Date;
-  method: RedevelopmentValuationMeta["method"];
 }
 
 function buildRationale(args: BuildRationaleArgs): string {
-  const { isPreDisclosure, canApplyPreDisclosureMain, acquisitionDate, firstDisclosureDate, method } = args;
+  const { isPreDisclosure, canApplyPreDisclosureMain, acquisitionDate, firstDisclosureDate } = args;
   const acqDateStr = formatDate(acquisitionDate);
 
   if (canApplyPreDisclosureMain && firstDisclosureDate) {
@@ -249,20 +247,20 @@ function buildRationale(args: BuildRationaleArgs): string {
     //    Sum_F·D)·함수 표기 `floor(`·내부 식별자 `method=`가 한 문장에 모여 있었다.
     //    이름은 이 파일 헤더(:14~26)의 정의를 그대로 한국어로 옮긴 것이다.
     //    나눗셈 피연산자를 괄호로 감싸 `renderFormula`가 분수로 그리게 한다.
-    return `취득일 ${acqDateStr} < 최초공시일 ${disclosureStr} → ${REDEVELOPMENT.PRE_DISCLOSURE_PROVISO} 본문 발동, 2단계 산식 — ① 취득당시 개별주택가격 = 최초공시 개별주택가격 × (취득시 합계기준시가) ÷ (최초공시 합계기준시가), ② 환산취득가 = 권리가액 × (취득당시 개별주택가격) ÷ (관리처분 인가일 개별주택가격)`;
+    return `취득일 ${acqDateStr} < 최초공시일 ${disclosureStr} → ${REDEVELOPMENT.PRE_DISCLOSURE_PROVISO} 본문 발동, 2단계 산식 — ① 취득당시 주택가격 = 최초공시 주택가격 × (취득시 합계기준시가) ÷ (최초공시 합계기준시가), ② 환산취득가 = 권리가액 × (취득당시 주택가격) ÷ (관리처분 인가일 주택가격)`;
   }
 
   if (isPreDisclosure && firstDisclosureDate) {
     const disclosureStr = formatDate(firstDisclosureDate);
-    return `취득일 ${acqDateStr} < 최초공시일 ${disclosureStr} 이나 본문 필수입력(A·landArea·단가×2·건물×2) 중 일부 미입력 → 본문 미적용, 본문 미발동 경로(단일 라목값 직접 입력) 사용 (method=${method})`;
+    return `취득일 ${acqDateStr} < 최초공시일 ${disclosureStr} 이나 최초공시 주택가격·토지 면적·개별공시지가·건물 기준시가 중 일부 미입력 → 본문 미적용, 취득당시 주택공시가격 입력값 사용`;
   }
 
   if (firstDisclosureDate) {
     const disclosureStr = formatDate(firstDisclosureDate);
-    return `취득일 ${acqDateStr} ≥ 최초공시일 ${disclosureStr} → ${REDEVELOPMENT.PRE_DISCLOSURE_PROVISO} 본문 미발동, 단일 라목값 직접 입력 (method=${method})`;
+    return `취득일 ${acqDateStr} ≥ 최초공시일 ${disclosureStr} → ${REDEVELOPMENT.PRE_DISCLOSURE_PROVISO} 본문 미발동, 취득당시 주택공시가격 입력값 사용`;
   }
 
-  return `최초공시일 미입력 → ${REDEVELOPMENT.PRE_DISCLOSURE_PROVISO} 본문 미발동, 단일 라목값 직접 입력 (method=${method})`;
+  return `최초공시일 미입력 → ${REDEVELOPMENT.PRE_DISCLOSURE_PROVISO} 본문 미발동, 취득당시 주택공시가격 입력값 사용`;
 }
 
 /** Date → "YYYY-MM-DD" */

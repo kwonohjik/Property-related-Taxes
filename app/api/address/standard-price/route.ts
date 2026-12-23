@@ -8,6 +8,7 @@
  *   &year={YYYY}
  *   &dong={동명}               선택 시 해당 동·호 가격 반환
  *   &ho={호명}
+ *   &requireUnit=1            공동주택이 세대 하나로 정해지지 않으면 임의 세대 대신 422(UNIT_REQUIRED)
  *
  * 응답:
  *   - units: 전체 동·호 목록 (프론트 드롭다운용)
@@ -178,6 +179,29 @@ async function callNedAllPages(
 // 동·호 필터링 + 가격 추출
 // ──────────────────────────────────────────────────
 
+const cleanDongNm = (v: unknown) => String(v ?? "").trim().replace(/동$/, "").trim();
+const cleanHoNm   = (v: unknown) => String(v ?? "").trim().replace(/호$/, "").trim();
+
+/** 입력한 동·호에 맞는 세대 — 비운 쪽은 거르지 않는다 */
+function matchUnits(items: NedPriceItem[], dong?: string, ho?: string): NedPriceItem[] {
+  const d = cleanDongNm(dong);
+  const h = cleanHoNm(ho);
+  return items.filter((it) => (!d || cleanDongNm(it.dongNm) === d) && (!h || cleanHoNm(it.hoNm) === h));
+}
+
+/**
+ * `requireUnit=1` — 공동주택 목록이 입력한 동·호로 세대 하나에 정해지지 않으면 안내 문구, 정해지면 null.
+ * 종전에는 동·호 없이 조회하면 연도마다 다른 임의 세대의 가격이 나왔다(2026-12-23 실측 — 잠실동 27: 2011년 511동 1504호 · 2016년 507동 910호).
+ */
+function unitIssue(items: NedPriceItem[], dong?: string, ho?: string): string | null {
+  if (items.length === 0) return null;
+  const units = new Set(matchUnits(items, dong, ho).map((it) => `${cleanDongNm(it.dongNm)}|${cleanHoNm(it.hoNm)}`));
+  if (units.size === 1) return null;
+  return units.size === 0
+    ? "입력한 동·호의 공동주택 공시가격이 없습니다. 동·호를 확인하거나 직접 입력하세요."
+    : "공동주택은 세대마다 공시가격이 다릅니다. 동·호를 입력한 뒤 다시 조회하세요.";
+}
+
 function pickUnit(
   items: NedPriceItem[],
   priceField: string,
@@ -187,13 +211,7 @@ function pickUnit(
   let candidates = items;
 
   if (dong || ho) {
-    const cleanDong = dong?.replace(/동$/, "").trim() ?? "";
-    const cleanHo   = ho?.replace(/호$/, "").trim() ?? "";
-    const matched = items.filter((it) => {
-      const iDong = String(it.dongNm ?? "").replace(/동$/, "").trim();
-      const iHo   = String(it.hoNm   ?? "").replace(/호$/, "").trim();
-      return (!cleanDong || iDong === cleanDong) && (!cleanHo || iHo === cleanHo);
-    });
+    const matched = matchUnits(items, dong, ho);
     // 동·호를 지정했으면 정확히 매칭된 세대만 사용. 매치가 없으면 임의 세대로 fallback하지 않고
     // 조회 실패(null)를 반환 — 잘못된 세대 공시가격이 세금 계산에 들어가는 것을 방지.
     if (matched.length === 0) return null;
@@ -215,6 +233,7 @@ function pickUnit(
 type Lookup =
   | { kind: "hit"; body: Record<string, unknown> & { ldCodeNm?: string } }
   | { kind: "failed"; rejection?: string }
+  | { kind: "unit"; message: string }
   | { kind: "none" };
 
 // 동·호 드롭다운용 unit 목록 생성
@@ -242,6 +261,7 @@ export async function GET(request: NextRequest) {
   const year         = searchParams.get("year") ?? String(new Date().getFullYear());
   const dong         = searchParams.get("dong") ?? undefined;
   const ho           = searchParams.get("ho") ?? undefined;
+  const requireUnit  = searchParams.get("requireUnit") === "1";
 
   const apiKey = process.env.VWORLD_API_KEY;
   if (!apiKey) {
@@ -327,6 +347,8 @@ export async function GET(request: NextRequest) {
 
     // ── 공동주택 우선 → 개별주택 fallback ─────────
     const { items: aptItems, failed: aptFailed, rejection: aptRejection } = await callNedAllPages("getApartHousingPriceAttr", pnu, year, nedKey, "apartHousingPrices");
+    const issue = requireUnit ? unitIssue(aptItems, dong, ho) : null;
+    if (issue) return { kind: "unit", message: issue };
     const aptHit = pickUnit(aptItems, "pblntfPc", dong, ho);
     if (aptHit) {
       return { kind: "hit", body: {
@@ -377,8 +399,12 @@ export async function GET(request: NextRequest) {
     return { kind: "none" };
   }
 
+  const unitRequired = (message: string) =>
+    NextResponse.json({ error: { code: "UNIT_REQUIRED", message }, pnu }, { status: 422 });
+
   try {
     const primary = await lookupAt(pnu);
+    if (primary.kind === "unit") return unitRequired(primary.message);
     if (primary.kind === "hit") return NextResponse.json(primary.body);
     if (primary.kind === "failed") return nedFetchFailed(pnu, primary.rejection);
 
@@ -387,6 +413,7 @@ export async function GET(request: NextRequest) {
     // 🔴 결과의 법정동명이 기대와 다르면 버린다 — 다른 필지의 가격을 넣지 않는다.
     for (const c of legacyPnuCandidates(pnu)) {
       const r = await lookupAt(c.pnu);
+      if (r.kind === "unit") return unitRequired(r.message);
       if (r.kind === "failed") return nedFetchFailed(c.pnu, r.rejection);
       if (r.kind === "hit" && legacyHitMatches(c, r.body.ldCodeNm)) {
         return NextResponse.json({ ...r.body, pnu, legacyPnu: c.pnu, legacyLdCodeNm: r.body.ldCodeNm });

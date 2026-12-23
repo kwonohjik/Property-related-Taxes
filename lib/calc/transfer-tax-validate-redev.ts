@@ -480,7 +480,7 @@ export function validateRedevelopmentAsset(
   } else if (isEstimatedMode) {
     // 일반 환산 모드 — D(관리처분 라목값) 필수
     if (parseAmount(asset.redevManagementDisposalHousingPrice) <= 0) {
-      return fieldError("redevManagementDisposalHousingPrice", `${label}: 환산 모드 — D(관리처분 인가일 개별주택공시가격)를 입력하세요. (시행령 §166③ 분모)`);
+      return fieldError("redevManagementDisposalHousingPrice", `${label}: 환산 모드 — 관리처분 인가일 주택공시가격을 입력하세요. (시행령 §166③ 분모)`);
     }
   }
 
@@ -520,7 +520,7 @@ export function validateRedevelopmentAsset(
   } else if (isEstimatedMode && !isHousingRightReceiveEstimated) {
     // 본문 미발동 — 취득당시 라목값 단일 필수 (housing+right+receive+estimated 분기 제외)
     if (parseAmount(asset.redevAcquisitionHousingPrice) <= 0) {
-      return fieldError("redevAcquisitionHousingPrice", `${label}: 환산 모드 — 취득당시 개별주택공시가격을 입력하세요. (취득일 ≥ 최초공시일 또는 최초공시일 미입력${carryoverEstimationToggle ? " — 이월과세는 당초 증여자 취득일 기준" : ""})`);
+      return fieldError("redevAcquisitionHousingPrice", `${label}: 환산 모드 — 취득당시 주택공시가격을 입력하세요. (취득일 ≥ 최초공시일 또는 최초공시일 미입력${carryoverEstimationToggle ? " — 이월과세는 당초 증여자 취득일 기준" : ""})`);
     }
   }
 
