@@ -46,6 +46,8 @@ function migrateParcel(p: unknown): ParcelFormItem {
     // §164⑨ 1호 특례 보상필드 (2026-07-16 신설) — legacy 폼엔 없으므로 기본값 주입
     compensationPerSqm: parcel.compensationPerSqm ?? "",
     compensationBasisStdPrice: parcel.compensationBasisStdPrice ?? "",
+    inheritedSec164Value: parcel.inheritedSec164Value ?? "",
+    inheritedIncidentalCost: parcel.inheritedIncidentalCost ?? "",
   };
 }
 
