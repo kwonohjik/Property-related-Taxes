@@ -137,7 +137,7 @@ export const PRIOR_REDUCTION_USAGE_TYPES = [
       // §133 한도군에 있으나 종전 enum에서 빠져 있던 것들 — 이력 입력 경로가 없었다 (D8-03·CA-04)
       "gb_designated_land", "replacement_land_comp",
       "self_farming_inherited", "self_farming_incorp", "livestock", "fishing",
-      "farmland_substitute_70", "self_cultivated_forest_69_4",
+      "farmland_substitute_70", "self_cultivated_forest_69_4", "in_kind_contribution_66_68",
       // 장기임대 §97 시리즈 신규
       "rental_97_main", "rental_97_proviso", "rental_97_2", "rental_97_3", "rental_97_4", "rental_97_5",
       // 신축 §99 시리즈 신규
