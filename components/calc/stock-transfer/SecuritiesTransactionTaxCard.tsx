@@ -75,11 +75,9 @@ export function SecuritiesTransactionTaxCard(props: SecuritiesTransactionTaxCard
   const { stx } = props;
 
   // 표시 게이트는 부모에서 판정 후 렌더 — 카드 내부 게이트 제거
-  // (기타자산 C-06 경고 표시 위해 totalTax===0 && warning 케이스도 렌더)
 
   // 코스피 2025 영세율 구간 (Phase 2) — 증권거래세 0 + 농특세만.
   // "× 0.00%" 산식 표기 대신 영세율 안내 행 (양 variant 공통).
-  // 기타자산(num=0·농특세 0)은 totalTax=0이라 미충돌.
   const isZeroRate = stx.appliedRateNum === 0 && stx.agriculturalTax > 0;
 
   if (props.variant === "inline") {

@@ -132,21 +132,27 @@ describe("STX-05: 비상장 장외 기본 케이스", () => {
 });
 
 // ============================================================
-// STX-06: 기타자산 — 0원 + warning
-// "주권 양도 해당 시 증권거래세 별도 발생 — 시장 구분 확인 필요"
+// STX-06: 기타자산 — 비상장주식과 같은 세율 + 전제 안내
 // ============================================================
-describe("STX-06: 기타자산 경고 케이스", () => {
-  it("기타자산: 0원 + warning 포함", () => {
+describe("STX-06: 기타자산 = 비상장주식 세율", () => {
+  it("1억 × 35/10000 = 350,000 · 농특세 없음 · 비상장 전제 안내", () => {
     const result = calcSecuritiesTransactionTax(
       { marketType: "other_asset", isKOTCTrading: false, transferDate: DATE_2026 },
       100_000_000,
     );
-    expect(result.securitiesTransactionTax).toBe(0);
+    expect(result.securitiesTransactionTax).toBe(350_000);
     expect(result.agriculturalTax).toBe(0);
-    expect(result.totalTax).toBe(0);
-    expect(result.warning).toBeDefined();
-    expect(result.warning).toContain("주권 양도 해당 시");
-    expect(result.warning).toContain("시장 구분 확인 필요");
+    expect(result.totalTax).toBe(350_000);
+    expect(result.rateReference).toBe("증권거래세법 §8①");
+    expect(result.warning).toContain("비상장주식으로 보아");
+  });
+  it("K-OTC 거래면 비상장 K-OTC와 같은 20/10000 = 200,000 · 안내 없음", () => {
+    const result = calcSecuritiesTransactionTax(
+      { marketType: "other_asset", isKOTCTrading: true, transferDate: DATE_2026 },
+      100_000_000,
+    );
+    expect(result.totalTax).toBe(200_000);
+    expect(result.warning).toBeUndefined();
   });
 });
 
