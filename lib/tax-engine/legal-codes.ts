@@ -48,3 +48,4 @@ export * from "./legal-codes/building-standard-price";
 export * from "./legal-codes/income-tax";
 export * from "./legal-codes/local-tax";
 export * from "./legal-codes/transfer-foreign-realestate";
+export * from "./legal-codes/transfer-amendment-2027";

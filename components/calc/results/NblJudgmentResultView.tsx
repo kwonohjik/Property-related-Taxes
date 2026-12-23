@@ -15,6 +15,7 @@ import { NonBusinessLandResultCard } from "@/components/calc/NonBusinessLandResu
 import { CtaButton } from "@/components/calc/shared/WizardNav";
 import { DisclaimerBanner, JUDGMENT_DISCLAIMER } from "@/components/calc/shared/DisclaimerBanner";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { CalculationWarningsCard } from "@/components/calc/results/shared/CalculationWarningsCard";
 import { NblCarryoverDeemedNoteCard } from "@/components/calc/results/transfer/NblCarryoverDeemedNoteCard";
 import { nblCarryoverDeemedBeforeGift } from "@/lib/calc/nbl-carryover-deemed-before-gift";
 import { withoutCarryoverDeemedDuplicate } from "@/lib/calc/nbl-carryover-deemed-before-gift";
@@ -157,6 +158,8 @@ export function NblJudgmentResultView({
       )}
 
       {card}
+
+      <CalculationWarningsCard lawChangeNotices={result.lawChangeNotices} />
 
       {/* 세율 한정 안내 — 숫자 없음 */}
       <p className="text-xs text-muted-foreground" data-testid="nbl-judgment-qualifier-note">

@@ -23,6 +23,10 @@ import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { calculationRepository } from "@/lib/storage/calculation-repository";
 import type { CalculationRecord } from "@/lib/storage/types";
 import { classifyLoadableTransfer } from "@/lib/calc/transfer-multi-load-entry";
+import { needsLawRevisionRecalc } from "@/lib/calc/law-revision-stale";
+import { LAW_REVISION_STALE_BADGE } from "@/lib/calc/law-revision-stale";
+import { LAW_REVISION_STALE_NOTICE } from "@/lib/calc/law-revision-stale";
+import { TONE } from "@/components/calc/shared/tones";
 
 interface Props {
   open: boolean;
@@ -143,6 +147,15 @@ export function MultiTransferHistoryLoadModal({
                       <span className="min-w-0 font-medium break-words">{r.title}</span>
                       {already && (
                         <Badge variant="secondary" className="text-micro">불러옴</Badge>
+                      )}
+                      {needsLawRevisionRecalc(r) && (
+                        <Badge
+                          title={LAW_REVISION_STALE_NOTICE}
+                          data-testid={`law-revision-stale-${r.id}`}
+                          className={`text-micro ${TONE.amber.badge}`}
+                        >
+                          {LAW_REVISION_STALE_BADGE}
+                        </Badge>
                       )}
                     </div>
                     <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">

@@ -161,6 +161,11 @@ export interface TransferTaxResult {
    */
   warnings?: string[];
   /**
+   * [echo] 2026.12.22. 공포 개정세법 중 이 결과에 닿지만 **아직 반영하지 않은** 항목(`data/amendment-2027-notice.ts`). 세액 불변.
+   * 결과 「확인이 필요한 사항」·PDF가 그린다. 해당이 없으면 키가 없다.
+   */
+  lawChangeNotices?: import("../data/amendment-2027-notice").Amendment2027Notice[];
+  /**
    * [echo] 특수관계인 등 고가양도·저가양수 가격 조정(소득세법 §96③ · 시행령 §163⑩) — **route가 입력 가격을 치환한 내역**.
    * 엔진은 치환된 `transferPrice`·`acquisitionPrice`로만 계산하므로 이 값은 세액에 쓰이지 않는다(표시용).
    * 상대방을 고른 쪽만 싣는다(해당 없음은 키 없음). 조정하지 않은 경우(요건 미충족·모름)도 사유와 함께 싣는다.

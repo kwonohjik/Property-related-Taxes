@@ -66,6 +66,7 @@ import { resolveBaseHoldingStartDate } from "@/lib/tax-engine/transfer-tax-exemp
 import { giftHouseholdHoldingStart } from "@/lib/tax-engine/one-house/gift-household-basis";
 import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
 import { toAreaMicro } from "@/lib/tax-engine/area-limit";
+import { mixedUsageConversionOf } from "@/lib/tax-engine/transfer-amendment-2027";
 import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 
 /** 상가분이 주택에서 갈라진 카드(land·building)에서 그 종류에 허용되지 않는 감면을 뺀다. 주택 카드·모르는 종류는 그대로. */
@@ -344,6 +345,11 @@ export function buildMixedUsePartCards(
     propertyId: `${idBase}#${assetId}`,
     propertyLabel: `${assetLabel} ${label}`.trim(),
     propertyType,
+    // 고지 전용(세액 불변) — 겸용 단건 결과와 같은 고지가 나오게 카드가 잃는 사실을 싣는다.
+    lawChangeNoticeFacts: {
+      partOfBuildingSale: true,
+      ...(r.partialUsageChange ? { usageConversion: mixedUsageConversionOf(r.partialUsageChange.direction) } : {}),
+    },
     ...amounts,
     acquisitionDate,
     transferDate,

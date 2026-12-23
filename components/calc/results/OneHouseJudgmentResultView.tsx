@@ -24,6 +24,7 @@ import { OneHouseRequirementReviewCard } from "@/components/calc/results/OneHous
 import { OneHouseContestedIssuesCard } from "@/components/calc/results/OneHouseContestedIssuesCard";
 import { DisclaimerBanner, JUDGMENT_DISCLAIMER } from "@/components/calc/shared/DisclaimerBanner";
 import { JudgmentHandoffNotes } from "./JudgmentHandoffNotes";
+import { CalculationWarningsCard } from "@/components/calc/results/shared/CalculationWarningsCard";
 import { OneHousePendingCard, OneHouseUndeterminedCard, type PendingItem } from "@/components/calc/results/OneHouseJudgmentFollowUpCards";
 import type { OneHouseExemptionResponse } from "@/app/api/calc/one-house-exemption/route";
 import { oneHouseVerdictOf } from "@/lib/calc/one-house-judgment-verdict";
@@ -475,6 +476,9 @@ export function OneHouseJudgmentResultView({ result, onCalculateTax, transferDat
            이름이라 그대로 두고 머리 문구만 두 종류를 포괄한다.
       */}
       {judgment.undetermined.length > 0 && <OneHouseUndeterminedCard undetermined={judgment.undetermined} sectionNum={nextNo()} />}
+
+      {/* 개정 미반영 고지 — 전액 비과세가 아닐 때만 서버가 싣는다 */}
+      <CalculationWarningsCard lawChangeNotices={result.lawChangeNotices} />
 
       {/* ── 근거 조문 ── */}
       {judgment.legalBasis.length > 0 && (

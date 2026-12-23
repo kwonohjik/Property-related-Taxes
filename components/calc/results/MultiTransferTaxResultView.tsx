@@ -497,7 +497,7 @@ export function MultiTransferTaxResultView({
     <div className="space-y-4">
       {/* 자산별 경고 — 집계 엔진이 단건 warnings를 자산 라벨과 함께 모은다(R-5). */}
       {/* NBL2611-V10-BX06·V2-C2 — 일반건물 배율 초과분 고지(문구 단일 소스 `nbl-confirm-notices.ts`). */}
-      <CalculationWarningsCard warnings={[...new Set([...result.warnings, ...mergeGbExcessConfirmNotices(Object.values(result.generalBuildingDetailsByAsset ?? {}))])]} />
+      <CalculationWarningsCard lawChangeNotices={result.lawChangeNotices} warnings={[...new Set([...result.warnings, ...mergeGbExcessConfirmNotices(Object.values(result.generalBuildingDetailsByAsset ?? {}))])]} />
 
       {/*
         출처 (P5-b-1) — **건마다 따로** 띄운다.

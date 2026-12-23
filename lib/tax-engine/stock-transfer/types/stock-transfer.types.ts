@@ -11,6 +11,7 @@
 import type { PostListingValuationResult } from "./post-listing-result.types";
 import type { Section165_4Model } from "../valuation-165-4-basis";
 import type { Cross1045Adjustment } from "../../comparative-104-5-cross";
+import type { Amendment2027Notice } from "../../data/amendment-2027-notice";
 import type { FraudPortionSplit } from "../../transfer-tax-penalty";
 import type {
   StockFamilyBusinessInput,
@@ -1361,6 +1362,11 @@ export type StockTransferResult = {
    * 이 종목이 §104①9호일 때만 만들어진다. **세액에는 반영되지 않는다**(귀속이 없다).
    */
   cross1045Adjustment?: Cross1045Adjustment;
+  /**
+   * [echo] 2026.12.22. 공포 개정세법 중 이 결과에 닿지만 **아직 반영하지 않은** 항목(`data/amendment-2027-notice.ts`). 세액 불변.
+   * 해당이 없으면 키가 없다.
+   */
+  lawChangeNotices?: Amendment2027Notice[];
   /**
    * §104⑤ **크로스 조정용 호별 echo** — 이 종목이 §104① **1호**·**9호** 중 어디에 속하는지와
    * 그 과세표준·산출세액. 기타자산(§94①4호)이 아니거나 비과세면 **전부 0**이다.

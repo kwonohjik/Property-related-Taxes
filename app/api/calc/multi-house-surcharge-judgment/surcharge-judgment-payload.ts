@@ -60,6 +60,8 @@ import type { ExcludedHouse, MultiHouseSurchargeResult, PresaleRight } from "@/l
 import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
 import type { OneHouseExemptionResponse } from "../one-house-exemption/judgment-request";
 import type { SurchargeSimulation } from "./surcharge-simulation";
+import { amendment2027Notices } from "@/lib/tax-engine/data/amendment-2027-notice";
+import type { Amendment2027Notice } from "@/lib/tax-engine/data/amendment-2027-notice";
 
 /**
  * 판정하지 않는 범위.
@@ -151,6 +153,33 @@ export interface MultiHouseSurchargeJudgmentResponse {
   /** D3c 세부담 시뮬레이션 — 요청에 `simulation`이 있고 `scope.supported`일 때만 */
   simulation?: SurchargeSimulation;
   notices: string[];
+  /**
+   * [echo] 2026.12.22. 공포 개정세법 중 이 결과에 닿지만 **아직 반영하지 않은** 항목(`data/amendment-2027-notice.ts`). 세액 불변.
+   * 해당이 없으면 키가 없다.
+   */
+  lawChangeNotices?: Amendment2027Notice[];
+}
+
+/**
+ * 개정 미반영 고지 — 가산율이 실제로 더해지는 판정에만(유예·배제·위기 취득·미등기 70% 단일세율이면 없음).
+ * 전액 비과세 술어는 결과뷰의 「중과는 세액에 영향 없음」과 같다.
+ */
+function surchargeAmendmentNotices(
+  transferDate: Date,
+  rateImpact: SurchargeRateImpact,
+  exemption: OneHouseExemptionResponse["judgment"],
+): Pick<MultiHouseSurchargeJudgmentResponse, "lawChangeNotices"> {
+  if (!rateImpact.isRateSurchargeApplied || rateImpact.isUnregistered) return {};
+  const lawChangeNotices = amendment2027Notices({
+    transferDate,
+    assetClass: "housing",
+    isFullyExempt: exemption.isExempt && !exemption.isPartialExempt,
+    isOneHouse: false,
+    isMultiHouseSurchargeApplied: true,
+    isNonBusinessLand: false,
+    isUnregistered: false,
+  });
+  return lawChangeNotices.length > 0 ? { lawChangeNotices } : {};
 }
 
 const FUTURE_TRANSFER_NOTICE =
@@ -440,6 +469,7 @@ export function buildSurchargeJudgmentPayload(
 
   const houses = houseRowsOf(engineInput, judgeSurchargeRows(engineInput, parsedRates, headline, hce), headline);
   const rights = rightRowsOf(engineInput, parsedRates, headline);
+  const rateImpact = rateImpactOf(headline, application, transferDate, rateFacts);
 
   return {
     scope: { supported: true },
@@ -451,7 +481,8 @@ export function buildSurchargeJudgmentPayload(
       narrative: buildSurchargeNarrative(engineInput, parsedRates, headline, hce, { ...narrativeFacts, rateFacts, surchargeExclusionByReduction: exclusionByReduction })!,
     },
     rows: { houses, rights },
-    rateImpact: rateImpactOf(headline, application, transferDate, rateFacts),
+    rateImpact,
+    ...surchargeAmendmentNotices(transferDate, rateImpact, exemption.judgment),
     // MHS2612-MS-42 — 비거주자면 거주자와 같은 방법으로 판정했다는 고지(①) + 양도 주택의 3호 선언을 닫았으면 그 사실(②)
     notices: [...base.notices, ...nonResidentNotices(engineInput, transferDate), ...sameDayNotices],
   };

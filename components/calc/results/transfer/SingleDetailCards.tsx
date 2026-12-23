@@ -121,6 +121,7 @@ export function SingleDetailCards({
           // 소유자 분리 — 증여한 부분은 엔진 결과(`splitDetail.selfOwns`)에서 읽는다(폼을 다시 판정하지 않는다)
           ownerPart={bgOwnedPartOfResult(result)}
           warnings={result.warnings}
+          lawChangeNotices={result.lawChangeNotices}
           // 재개발 완공 아파트 × K-5 — 엔진이 §166③으로 계산한 값(명세의 일반 환산값 대신 표시)
           redevSec166={redevSec166DisplayOf(result)}
           // 원조합원 입주권·완공 아파트 — 인가 전 분과 신고서 합계(§166①1호)를 잇는다

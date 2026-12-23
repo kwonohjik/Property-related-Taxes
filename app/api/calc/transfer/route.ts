@@ -26,6 +26,7 @@ import { taxCalculationErrorResponse } from "@/lib/api/tax-error-response";
 import { toDate, toOptionalDate } from "@/lib/api/date-coerce";
 import { checkRateLimit, getClientIp, shouldBypassRateLimit } from "@/lib/api/rate-limit";
 import { assertFiniteResponse } from "@/lib/api/non-finite-guard";
+import { CURRENT_LAW_REVISION_LEVEL } from "@/lib/tax-engine/data/amendment-2027-notice";
 import {
   propertySchema as inputSchema,
 } from "@/lib/api/transfer-tax-schema";
@@ -42,9 +43,11 @@ import {
  * `NextResponse.json`은 NaN을 `null`로 직렬화해 200으로 내보내므로, 여기서 끊지 않으면
  * 계산이 깨진 결과가 정상 응답으로 보인다(`lib/api/non-finite-guard.ts`).
  */
-function okJson<T>(body: T) {
-  assertFiniteResponse(body);
-  return NextResponse.json(body, { status: 200 });
+function okJson<T extends object>(body: { data: T }) {
+  // 계산 기준 표지 — 이력에 함께 저장돼 개정 반영 전 결과를 「다시 계산 필요」로 가른다(`data/amendment-2027-notice.ts`). 세액 불변.
+  const stamped = { data: { ...body.data, lawRevisionLevel: CURRENT_LAW_REVISION_LEVEL } };
+  assertFiniteResponse(stamped);
+  return NextResponse.json(stamped, { status: 200 });
 }
 
 // ============================================================

@@ -165,6 +165,8 @@ function hasTransferBurdenedGift(r: R): boolean {
 // ─── 양도세 섹션 3종 — ResultPdfTransferSections.tsx로 분리 (800줄 정책) ───
 import { TransferSection, TransferMultiSection, RegulatedAssumptionPdfNote } from "./ResultPdfTransferSections";
 import { ForeignTransferSection } from "./ResultPdfForeignSections";
+import { LawChangePdfNotes } from "./sections/law-change-notes";
+import type { Amendment2027Notice } from "@/lib/tax-engine/data/amendment-2027-notice";
 import type { RegulatedAssumptionPdfGroup } from "@/lib/calc/regulated-area-assumption-text";
 import type { FilingHeadPdfRow } from "@/components/calc/results/transfer/filing-head-pdf-rows";
 import { displayLocalDueDate } from "@/lib/calc/filing-deadline";
@@ -574,6 +576,10 @@ export function ResultPdfDocument({
         {/* 조정대상지역 주소 문자열 판정 가정 — 화면 줄처럼 항목 선택과 무관하게 싣는다(결과뷰가 같은 leaf로 만든 값). */}
         {(taxType === "transfer" || taxType === "transfer_multi") && (
           <RegulatedAssumptionPdfNote groups={inputData?.regulatedAreaAssumptions as RegulatedAssumptionPdfGroup[] | undefined} />
+        )}
+        {/* 개정 미반영 고지 — 맨 위 금액 카드에도 걸리는 사항이라 항목 선택과 무관하게 싣는다. */}
+        {(taxType === "transfer" || taxType === "transfer_multi") && (
+          <LawChangePdfNotes notices={r.lawChangeNotices as Amendment2027Notice[] | undefined} />
         )}
         {taxType === "acquisition" && <AcquisitionSection r={r} selectedSectionIds={selectedSectionIds} />}
         {(taxType === "inheritance" || taxType === "gift") && <InheritanceGiftSection r={r} taxType={taxType} inputData={inputData} selectedSectionIds={selectedSectionIds} />}

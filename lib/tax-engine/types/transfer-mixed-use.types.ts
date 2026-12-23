@@ -1379,6 +1379,11 @@ export interface MixedUseGainBreakdown {
   /** 경고 메시지 (PHD 적합성, 22.1.1 이전 양도일 등) */
   warnings: string[];
   /**
+   * [echo] 2026.12.22. 공포 개정세법 중 이 결과에 닿지만 **아직 반영하지 않은** 항목(`data/amendment-2027-notice.ts`). 세액 불변.
+   * 결과 「확인이 필요한 사항」·PDF가 그린다. 해당이 없으면 키가 없다.
+   */
+  lawChangeNotices?: import("../data/amendment-2027-notice").Amendment2027Notice[];
+  /**
    * [echo] §155⑳ 거주주택·0061 합가 상대 쪽 임대 고지 — `warnings`에도 같은 문장이 있다. 함께 양도 파트 카드(`mixed-use-part-cards.ts`)는
    * 서브엔진 `warnings`를 버리므로 이 값을 결과 경고로 옮긴다. 0061 문형은 판정 뒤 실제 근거로 고른다(D-72). 선언이 없으면 키가 없다.
    */

@@ -145,6 +145,8 @@ export function aggregateToFilingResult(a: AggregateTransferResult): TransferTax
     // 수정신고·경정청구 정정 상세 — 싣지 않으면 일괄 PDF 맨 위 금액이 화면 AmendmentResultCard(추가 납부세액/환급 청구세액)와
     // 달리 「총 납부세액 = totalTax」로 찍혔다(RO2612 pdf-transfer-01 일괄 경로). 신고서 표·명세서는 이 키를 읽지 않는다.
     ...(a.amendmentDetail ? { amendmentDetail: a.amendmentDetail } : {}),
+    // 개정 미반영 고지 — 싣지 않으면 일괄 PDF에서 사라진다(화면 카드는 `aggregated`를 직접 읽는다).
+    ...(a.lawChangeNotices ? { lawChangeNotices: a.lawChangeNotices } : {}),
     steps: a.steps,
     // UI 자산별 산식 인라인 표시용 — 사례 31·33 일반건물 일괄 모드만 채워짐.
     generalBuildingValuationDetail: a.generalBuildingValuationDetail,
@@ -306,7 +308,7 @@ export function BundledAllocationCard({ apportionment, aggregated, ownershipMap,
       {/* 자산별 경고 — 집계 엔진이 단건 warnings를 자산 라벨과 함께 모은다(R-5).
           종전에는 일괄양도 결과에 경고 카드가 **아예 없었다**. */}
       {/* NBL2611-V10-BX06·V2-C2 — 일반건물 배율 초과분의 «판정하지 않은 사항·상태 가정» 고지를 같은 목록에 얹는다(문구 단일 소스 `nbl-confirm-notices.ts`). */}
-      <CalculationWarningsCard warnings={[...new Set([...aggregated.warnings, ...mergeGbExcessConfirmNotices(gbViews.map((v) => v.detail))])]} />
+      <CalculationWarningsCard lawChangeNotices={aggregated.lawChangeNotices} warnings={[...new Set([...aggregated.warnings, ...mergeGbExcessConfirmNotices(gbViews.map((v) => v.detail))])]} />
 
       {/* 출력 항목 선택 패널 (선택 항목만 인쇄·PDF) */}
       {/*

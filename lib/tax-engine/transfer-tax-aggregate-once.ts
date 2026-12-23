@@ -8,6 +8,7 @@
  * 순수 함수. DB 직접 호출 없음.
  */
 
+import { mergeAmendment2027Notices } from "./data/amendment-2027-notice";
 import { buildBundleBurdenedGiftWhole } from "./transfer-tax-aggregate-burdened-gift";
 import { withCardAcquisitions } from "./transfer-tax-aggregate-burdened-gift";
 import {
@@ -218,6 +219,8 @@ export function computeAggregateOnce(
    */
   const reducibleGroups =
     allocationAxis === "EARLIEST_TRANSFER" ? sameDayReducibleRateGroups(units.eligible, availableThisCalc) : [];
+
+  const lawChangeNotices = mergeAmendment2027Notices(assetRecords.map((r) => r.result.lawChangeNotices));
 
   /** M-4 배분부터 끝까지 — 동순위 순서(`TieCandidate`)만 바꿔 다시 돌릴 수 있게 감싼다. `steps`·`warnings`는 호출마다 사본이다. */
   const finishWith = (
@@ -724,6 +727,7 @@ export function computeAggregateOnce(
     totalTax,
     steps,
     warnings,
+    ...(lawChangeNotices ? { lawChangeNotices } : {}),
     ...(amendmentDetail ? { amendmentDetail } : {}),
   };
   };

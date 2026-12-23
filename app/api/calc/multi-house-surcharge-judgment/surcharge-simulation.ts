@@ -16,6 +16,8 @@ import { isUsageChangedNonHouseSale } from "@/lib/tax-engine/data/usage-changed-
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
 import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
 import type { TransferTaxResult } from "@/lib/tax-engine/types/transfer-result.types";
+import { mergeAmendment2027Notices } from "@/lib/tax-engine/data/amendment-2027-notice";
+import type { Amendment2027Notice } from "@/lib/tax-engine/data/amendment-2027-notice";
 
 export interface SurchargeSimulationInput {
   acquisitionPrice: number;
@@ -51,6 +53,8 @@ export type SurchargeSimulation =
       withoutSurcharge: SurchargeSimulationSide;
       /** A − B (총 납부세액) */
       difference: number;
+      /** A·B 계산에 닿는 개정 미반영 고지 — 엔진이 두 결과에 실은 것을 합친다. 없으면 키가 없다(세액 불변). */
+      lawChangeNotices?: Amendment2027Notice[];
     }
   | { status: "unsupported"; reason: "not_purchase_housing" | "non_resident" | "demolished_before_balance" | "usage_changed_before_balance" };
 
@@ -101,10 +105,12 @@ export function runSurchargeSimulation(
         };
   const a = calculateTransferTax(input, rates);
   const b = calculateTransferTax({ ...input, forceNoMultiHouseSurcharge: true }, rates);
+  const lawChangeNotices = mergeAmendment2027Notices([a.lawChangeNotices, b.lawChangeNotices]);
   return {
     status: "computed",
     withSurcharge: sideOf(a),
     withoutSurcharge: sideOf(b),
     difference: a.totalTax - b.totalTax,
+    ...(lawChangeNotices ? { lawChangeNotices } : {}),
   };
 }

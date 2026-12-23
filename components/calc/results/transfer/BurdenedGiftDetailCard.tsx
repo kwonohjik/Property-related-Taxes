@@ -27,6 +27,7 @@ import { BgPreDeemedPartsRows } from "@/components/calc/results/transfer/BgPreDe
 import { BgBundleCardAcqRows } from "@/components/calc/results/transfer/BgBundleCardAcqRows";
 import { BurdenedGiftGiftTaxRows } from "@/components/calc/results/transfer/BurdenedGiftGiftTaxRows";
 import { CalculationWarningsCard } from "@/components/calc/results/shared/CalculationWarningsCard";
+import type { Amendment2027Notice } from "@/lib/tax-engine/data/amendment-2027-notice";
 import { redevSec166LumpRateLabel } from "@/lib/calc/redev-pre-approval-acq-mode";
 import {
   BG_NOT_OWNED_NOTE,
@@ -62,6 +63,8 @@ interface Props {
   propertyType?: "housing" | "land" | "building" | "general_building" | string;
   /** Phase 2: 엔진 result.warnings — 다주택 중과 비스코프 등 정보성 경고 */
   warnings?: string[];
+  /** 개정 미반영 고지(결과의 `lawChangeNotices`) — `warnings`와 같이 단건만 넘긴다. 다건·일괄은 결과 화면이 한 번 그린다. */
+  lawChangeNotices?: readonly Amendment2027Notice[];
   /**
    * 재개발 완공 아파트 × 환산(K-5) — 엔진이 §159 명세의 일반 환산(§176의2②2호) 대신 §166③으로 계산한 값(채무비율 안분 후).
    * 있으면 환산 행을 이것으로 바꾼다 — 명세의 일반 환산값은 계산에 쓰이지 않는다(`transfer-tax-burdened-gift-step.ts` `redevSec166Conversion`).
@@ -108,7 +111,7 @@ const PROPERTY_TYPE_LABEL: Record<string, string> = {
   right_to_move_in: "입주권",
 };
 
-export function BurdenedGiftDetailCard({ breakdown: bg, propertyType, warnings, redevSec166, redevFilingAcquisition, redevFilingExpenses, redevSuccessorExpense, redevFilingSuccessor = false, successorRight = false, ownerPart, mixedBundleNote = false }: Props) {
+export function BurdenedGiftDetailCard({ breakdown: bg, propertyType, warnings, lawChangeNotices, redevSec166, redevFilingAcquisition, redevFilingExpenses, redevSuccessorExpense, redevFilingSuccessor = false, successorRight = false, ownerPart, mixedBundleNote = false }: Props) {
   const fmt = (n: number) => n.toLocaleString("ko-KR");
   const buildingAcqLabel = successorRight
     ? "입주권 취득가"
@@ -126,7 +129,7 @@ export function BurdenedGiftDetailCard({ breakdown: bg, propertyType, warnings, 
   return (
     <div className="rounded-lg border border-fuchsia-200 bg-fuchsia-50/40 p-4 space-y-2 print:break-inside-avoid dark:bg-fuchsia-950/40">
       {/* Phase 2: warnings[] 상단 배너 — 8개 동기화 지점 ⑦. 단건 부담부증여는 공용 카드를 빼고 여기에 맡긴다(TransferTaxResultView) — 같은 공용 카드로 그린다(R-c03-02). */}
-      <CalculationWarningsCard warnings={warnings} />
+      <CalculationWarningsCard warnings={warnings} lawChangeNotices={lawChangeNotices} />
       <div className="flex items-center justify-between flex-wrap gap-2">
         <p className="text-sm font-semibold text-fuchsia-900 dark:text-fuchsia-200">
           부담부증여 평가 명세 (소득세법 시행령 §159)

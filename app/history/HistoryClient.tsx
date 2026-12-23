@@ -23,6 +23,10 @@ import { foreignPlace } from "@/lib/storage/foreign-history";
 import { oneHouseVerdictLabel } from "@/lib/calc/one-house-judgment-verdict";
 import { nblVerdictLabel } from "@/lib/calc/nbl-judgment-verdict";
 import { inheritedRightHistoryNotice } from "@/lib/calc/history-inherited-right-notice";
+import { needsLawRevisionRecalc } from "@/lib/calc/law-revision-stale";
+import { LAW_REVISION_STALE_BADGE } from "@/lib/calc/law-revision-stale";
+import { LAW_REVISION_STALE_NOTICE } from "@/lib/calc/law-revision-stale";
+import { TONE } from "@/components/calc/shared/tones";
 import { HistoryDetailDrawer } from "@/components/history/HistoryDetailDrawer";
 import { HistoryBackupActions } from "@/components/history/HistoryBackupActions";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -475,6 +479,15 @@ export function HistoryClient() {
                   <span className="text-xs text-muted-foreground">
                     {formatDate(record.createdAt)}
                   </span>
+                  {needsLawRevisionRecalc(record) && (
+                    <span
+                      data-testid={`law-revision-stale-${record.id}`}
+                      title={LAW_REVISION_STALE_NOTICE}
+                      className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${TONE.amber.badge}`}
+                    >
+                      {LAW_REVISION_STALE_BADGE}
+                    </span>
+                  )}
                 </div>
                 <p className="text-sm font-medium truncate">{stripTaxLabel(record.title, record.taxType)}</p>
                 {/* 합산 결과가 저장되지 않은 레거시 이력 — 복구는 불가하고 재계산만 안내한다(계획서 §4.5) */}

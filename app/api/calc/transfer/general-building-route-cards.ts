@@ -185,6 +185,7 @@ export function buildProperties(
       propertyId: card.propertyId,
       propertyLabel: card.propertyLabel,
       propertyType: card.propertyType,
+      ...(card.propertyType === "land" ? { lawChangeNoticeFacts: { partOfBuildingSale: true as const } } : {}), // 고지 전용 — 독립된 토지 양도가 아니다
       transferPrice: card.transferPrice,
       acquisitionPrice: isSwapCard ? 0 : card.acquisitionPrice,
       // §97③ 감가상각비 — 원건물 카드만. 공제는 단건 엔진이 acquisitionPrice에서 한 번 한다.

@@ -11,6 +11,7 @@
  *   2차: determinedTax 주입 후 가산세 포함 재계산
  */
 
+import { CURRENT_LAW_REVISION_LEVEL } from "@/lib/tax-engine/data/amendment-2027-notice";
 import { rentalPhrpPriceFieldErrors } from "@/lib/api/rental-phrp-price-guard";
 import { rentalResidenceNoRosterFieldErrors } from "@/lib/api/rental-residence-roster-guard";
 import { NextRequest, NextResponse } from "next/server";
@@ -330,7 +331,8 @@ export async function POST(request: NextRequest) {
     if (Object.keys(gbExpansion.detailsByAsset).length > 0) result.generalBuildingDetailsByAsset = gbExpansion.detailsByAsset;
     // NaN·Infinity는 JSON에서 null이 되어 200으로 나간다 — 반환 전에 끊는다(E-14l).
     assertFiniteResponse(result);
-    return NextResponse.json({ data: result }, { status: 200 });
+    // 계산 기준 표지 — 단건 route `okJson`과 같다(세액 불변)
+    return NextResponse.json({ data: { ...result, lawRevisionLevel: CURRENT_LAW_REVISION_LEVEL } }, { status: 200 });
   } catch (err) {
     // INVALID_INPUT → 400 (+ details.path가 있으면 fieldErrors) — `lib/api/tax-error-response.ts`
     if (err instanceof TaxCalculationError) return taxCalculationErrorResponse(err);

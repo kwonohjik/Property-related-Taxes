@@ -23,6 +23,9 @@ import {
   type HistoryAggregateAdapter,
 } from "@/components/calc/shared/HistoryAggregateSelectShell";
 import type { CalculationRecord } from "@/lib/storage/types";
+import { needsLawRevisionRecalc } from "@/lib/calc/law-revision-stale";
+import { LAW_REVISION_STALE_BADGE } from "@/lib/calc/law-revision-stale";
+import { LAW_REVISION_STALE_NOTICE } from "@/lib/calc/law-revision-stale";
 import {
   selectAggregateCandidates,
   enterMultiAggregate,
@@ -74,6 +77,8 @@ export function HistoryAggregateSelectModal({ open, onOpenChange, base, clientNa
       enter: (records) => enterMultiAggregate(records, router),
       itemLabel: transferDateLabel,
       itemAmount: determinedTaxOf,
+      itemBadge: (record) =>
+        needsLawRevisionRecalc(record) ? { label: LAW_REVISION_STALE_BADGE, title: LAW_REVISION_STALE_NOTICE } : null,
       // 다건 세션에 **사용자 실입력**이 남아 있을 때만 폐기 확인을 받는다.
       // 직전 단건 계산의 자동 백업은 지워도 잃을 것이 없다(원본은 이력에 있다).
       hasPendingWork: () => {

@@ -33,6 +33,7 @@ import { calcReplacementHouseApplies } from "@/lib/calc/replacement-house-scope"
 import { JudgmentHandoffNoticeCard } from "@/components/calc/transfer/JudgmentHandoffNoticeCard";
 import { DeclaredNewHouseOriginBlock } from "@/components/calc/transfer/DeclaredNewHouseOriginBlock";
 import { presaleRightNoHouseExceptionVisible } from "@/lib/calc/presale-right-no-house-exception-scope";
+import { Amendment2027NoticeCard } from "@/components/calc/transfer/Amendment2027NoticeCard";
 import { FirstAssetChangeNoticeCard } from "./step4-sections/FirstAssetChangeNoticeCard";
 
 // Step4 내부 공용 헬퍼 — 주택·입주권·분양권·재개발APT 계열 판정
@@ -488,6 +489,9 @@ export function Step4({ form, onChange }: { form: TransferFormData; onChange: (d
           </div>
         </section>
       )}
+
+      {/* 개정 미반영 고지 — 위 1세대·거주기간 입력이 요건인 항목(중과 항목은 ④ 섹션) */}
+      <Amendment2027NoticeCard form={form} ids={["basic_deduction", "capital_area_relocation", "long_residence_deduction"]} />
 
       {/* ③ 보유 주택수 ≥ 2 일 때만 의미 있음 (시행령 §155 일시적 2주택은 정의상 종전+신규 2채 보유 중).
           게이트는 ④ 전송·⑧ 검증과 **같은 술어**다 — 종전에는 세 층이 각자 달라 양방향으로 어긋났다.

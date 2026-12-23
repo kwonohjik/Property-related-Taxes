@@ -93,12 +93,13 @@ import { RENTAL_ARTICLE_89_2_TABLE1_REASON } from "./transfer-tax/rental-housing
 import { article89Clause2Notices } from "./transfer-tax-89-2-consequences";
 import { surchargeDeclarationMatters } from "./transfer-tax-89-2-consequences";
 import type { PreDeemedPurchaseDetail } from "./types/transfer-pre-deemed-purchase.types";
+import { withAmendment2027Notices } from "./transfer-amendment-2027";
 export { calcTax };
 
 export function calculateTransferTax(rawInput: TransferTaxInput, rates: TaxRatesMap, options?: TransferTaxAcquisitionOptions): TransferTaxResult {
   // STEP 0.471 영 §176조의2④ 비교 내역은 반환 경로(비과세·차손·다필지·§155⑳·정상)와 무관하게 여기 한 곳에서 싣는다.
   const echo: { preDeemedPurchaseDetail?: PreDeemedPurchaseDetail } = {};
-  const r = calculateTransferTaxCore(rawInput, rates, options, echo);
+  const r = withAmendment2027Notices(rawInput, calculateTransferTaxCore(rawInput, rates, options, echo));
   return echo.preDeemedPurchaseDetail ? { ...r, preDeemedPurchaseDetail: echo.preDeemedPurchaseDetail } : r;
 }
 

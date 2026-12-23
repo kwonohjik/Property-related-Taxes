@@ -15,14 +15,20 @@
  * 문구·색은 단건 카드와 같아야 사용자가 같은 것으로 읽는다 ⇒ 여기가 단일 소스다.
  */
 
+import { amendment2027Lines } from "@/lib/tax-engine/data/amendment-2027-notice";
+import type { Amendment2027Notice } from "@/lib/tax-engine/data/amendment-2027-notice";
+
 type Props = {
   warnings?: string[];
+  /** 2026.12.22. 공포 개정세법 미반영 고지 — 결과의 `lawChangeNotices`. 경고보다 먼저 그린다. */
+  lawChangeNotices?: readonly Amendment2027Notice[];
   /** 인쇄 레이아웃에서 외곽 여백을 조정할 때만 */
   className?: string;
 };
 
-export function CalculationWarningsCard({ warnings, className }: Props) {
-  if (!warnings || warnings.length === 0) return null;
+export function CalculationWarningsCard({ warnings, lawChangeNotices, className }: Props) {
+  const lines = [...amendment2027Lines(lawChangeNotices), ...(warnings ?? [])];
+  if (lines.length === 0) return null;
   return (
     <div
       className={
@@ -32,7 +38,7 @@ export function CalculationWarningsCard({ warnings, className }: Props) {
     >
       <p className="font-semibold text-amber-900 dark:text-amber-300">확인이 필요한 사항</p>
       <ul className="list-disc pl-5 space-y-1 text-xs text-amber-800 dark:text-amber-400">
-        {warnings.map((w, i) => (
+        {lines.map((w, i) => (
           <li key={i}>{w}</li>
         ))}
       </ul>
