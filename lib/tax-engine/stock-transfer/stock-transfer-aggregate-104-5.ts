@@ -126,6 +126,8 @@ export function computeOtherAssetComparativeTax(
     .map((r, i) => ({ r, i }))
     .filter(({ r }) => r.basicDeductionGroup === OTHER_ASSET_GROUP && !r.isExempt);
   if (targets.length < 2) return undefined;
+  // §104⑤은 한 과세기간의 자산을 합산하므로 어느 자산의 양도일로 골라도 세율표가 같다
+  const { transferDate } = inputs[targets[0].i];
 
   const aggregatedTaxBase = targets.reduce((s, { r }) => s + r.taxBase, 0);
   const itemSumTax = targets.reduce((s, { r }) => s + r.calculatedTax, 0);
@@ -157,6 +159,7 @@ export function computeOtherAssetComparativeTax(
         rep.r.taxCategory,
         smeFlag(inputs[rep.i]),
         rep.r.isShortTermHolding,
+        transferDate,
       ).calculatedTax,
     );
     clause2Tax += bucketTax;
@@ -172,7 +175,7 @@ export function computeOtherAssetComparativeTax(
   // ── §104⑤1호 — 「과세표준 **합계액**에 §55①」 ────────────────────────────
   // 9호분도 **기본세율**로 계산한다(법문이 §55①만 지목한다). 그래서 `taxCategory` 경유가
   // 아니라 전용 헬퍼를 쓴다 — 대표가 9호면 +10%p가 섞여 1호가 아니게 된다.
-  const clause1Tax = floorTen(applyBasicProgressiveRate(aggregatedTaxBase).tax);
+  const clause1Tax = floorTen(applyBasicProgressiveRate(aggregatedTaxBase, transferDate).tax);
 
   const aggregatedTax = Math.max(clause1Tax, clause2Tax);
   return {

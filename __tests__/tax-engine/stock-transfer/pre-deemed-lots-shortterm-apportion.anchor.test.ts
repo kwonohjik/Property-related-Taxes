@@ -49,8 +49,8 @@ function input(actualExpenses: number, o: Partial<StockTransferInput> = {}): Sto
 function expectedTax(taxBase: number, shortNet: number, totalNet: number): number {
   const shortBase = Math.floor((taxBase * shortNet) / totalNet);
   const t =
-    applyStockTaxRate(shortBase, "listed_major", false, true).calculatedTax +
-    applyStockTaxRate(taxBase - shortBase, "listed_major", false, false).calculatedTax;
+    applyStockTaxRate(shortBase, "listed_major", false, true, new Date("2026-01-01")).calculatedTax +
+    applyStockTaxRate(taxBase - shortBase, "listed_major", false, false, new Date("2026-01-01")).calculatedTax;
   return Math.floor(t / 10) * 10;
 }
 

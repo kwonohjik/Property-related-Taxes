@@ -99,7 +99,7 @@ export function aggregateEachItem(
     floorTen(determinedTotal + totalUnderReportPenalty + totalLatePaymentPenalty),
   );
   const totalLocalIncomeTax =
-    Math.floor(((totalLocalBasisTax({ items, totalCalculatedTax, clause168_2Total: 0 }) - totalForeignTaxCreditShort) * 0.10) / 10) * 10;
+    Math.floor(((totalLocalBasisTax({ items, transferDate: inputs[0].transferDate, totalCalculatedTax, clause168_2Total: 0 }) - totalForeignTaxCreditShort) * 0.10) / 10) * 10;
 
   return {
     items,

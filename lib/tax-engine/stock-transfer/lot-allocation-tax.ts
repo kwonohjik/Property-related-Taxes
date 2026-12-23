@@ -93,6 +93,8 @@ export function calcSplitModeTax(
   if (taxBase <= 0 || totalGain <= 0) {
     return { calculatedTax: 0, isMixedRate: false };
   }
+  // 분할 매도는 한 과세기간 안이라 어느 매도일로 골라도 세율표가 같다(`stock-split-sale-period-gate`)
+  const transferDate = lotDetail.matched[0].saleDate;
 
   // §104①11호 가목 1) 단기 30%는 "**중소기업 외**의 법인의 주식등"에만 적용된다.
   //   ⇒ 단기/장기 구분이 세율을 가르는 경우는 **대주주 + 비중소기업**뿐이다.
@@ -111,7 +113,7 @@ export function calcSplitModeTax(
     //     과세표준 5천만: 10,000,000 → 6,240,000 (과대), 10억: 384,060,000 (과소).
     // 재구현 대신 정본 `applyStockTaxRate`에 위임해 드리프트 자체를 없앤다
     // (memory `feedback_ui_engine_dual_truth_avoidance`).
-    const single = applyStockTaxRate(taxBase, taxCategory, isSME, false);
+    const single = applyStockTaxRate(taxBase, taxCategory, isSME, false, transferDate);
     return {
       calculatedTax: single.calculatedTax,
       isMixedRate: false,
@@ -149,8 +151,8 @@ export function calcSplitModeTax(
   const longBase = taxBase - shortBase;
 
   const shortTax =
-    shortBase > 0 ? applyStockTaxRate(shortBase, taxCategory, isSME, true).calculatedTax : 0;
-  const longResult = longBase > 0 ? applyStockTaxRate(longBase, taxCategory, isSME, false) : undefined;
+    shortBase > 0 ? applyStockTaxRate(shortBase, taxCategory, isSME, true, transferDate).calculatedTax : 0;
+  const longResult = longBase > 0 ? applyStockTaxRate(longBase, taxCategory, isSME, false, transferDate) : undefined;
   const longTax = longResult?.calculatedTax ?? 0;
 
   const isMixedRate = shortBase > 0 && longBase > 0;
@@ -160,9 +162,9 @@ export function calcSplitModeTax(
   const soleGroup = isMixedRate
     ? undefined
     : shortBase > 0
-      ? applyStockTaxRate(shortBase, taxCategory, isSME, true)
+      ? applyStockTaxRate(shortBase, taxCategory, isSME, true, transferDate)
       : longBase > 0
-        ? applyStockTaxRate(longBase, taxCategory, isSME, false)
+        ? applyStockTaxRate(longBase, taxCategory, isSME, false, transferDate)
         : undefined;
 
   return {
