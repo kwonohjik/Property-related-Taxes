@@ -94,7 +94,28 @@ export function NonPurchaseSplitInputsBlock(props: {
         <label className="block text-sm font-medium">
           {donorBasis ? "증여자 취득 당시 기준시가 (원)" : "취득시 기준시가 (원)"} <span className="text-destructive">*</span>
         </label>
-        {donorTotalFromCarryover ? (
+        {donorTotalFromCarryover && asset.assetKind === "building" ? (
+          // 이월과세 환산 · 건물(토지 제외) — 총액은 이월과세 블록 값이고 엔진은 건물분을 「그 총액 − 토지분」으로 구한다. 건물분·합계 칸은 쓰이지 않아 그리지 않는다
+          //   (계획서 building-std-remaining-fixes §3 V-8 · Q-2 a). 토지 ㎡당 칸은 엔진이 읽으므로 남긴다(V8-4 실측).
+          <>
+            <p className="text-caption leading-snug text-muted-foreground" data-testid="owner-split-donor-total-note-building">
+              기준시가 총액은 위 이월과세 정보의 「증여자 취득 당시 기준시가」(토지분 + 건물분)를 씁니다 — 건물분은 그 총액에서 아래 토지분을 뺀 값입니다 (§166⑥).
+            </p>
+            <LandPriceLookupField
+              label="증여자 취득 당시 토지 공시지가"
+              data-field="standardPricePerSqmAtAcq"
+              pricePerSqm={asset.standardPricePerSqmAtAcq}
+              onPricePerSqmChange={(v) => onChange({ standardPricePerSqmAtAcq: v })}
+              area={parseDecimal(acqStdArea) || undefined}
+              onAreaChange={(v) => onChange(acqStdUsesTransferArea ? { transferArea: v } : { acquisitionArea: v })}
+              referenceDate={acqStdRefDate}
+              jibun={asset.addressJibun}
+              hint="토지분(소득세법 §99①1호 가목) = ㎡당 개별공시지가 × 토지 면적(① 기본정보)"
+              landStdPriceTestId="np-land-std-acq"
+              pricePerSqmTestId="np-land-std-acq-persqm"
+            />
+          </>
+        ) : donorTotalFromCarryover ? (
           <p className="text-caption leading-snug text-muted-foreground" data-testid="owner-split-donor-total-note">
             개별주택가격 총액은 위 이월과세 정보의 「증여자 취득 당시 기준시가」를 씁니다 — 아래 토지·건물 기준시가 비율로 토지분·건물분에 나눕니다 (§166⑥).
           </p>
@@ -115,7 +136,7 @@ export function NonPurchaseSplitInputsBlock(props: {
               landStdPriceTestId="np-land-std-acq"
               pricePerSqmTestId="np-land-std-acq-persqm"
             />
-            <AcqBuildingStdField asset={asset} onChange={onChange} transferDate={props.transferDate} variant="bundled" />
+            <AcqBuildingStdField asset={asset} onChange={onChange} transferDate={props.transferDate} variant="bundled" acqRefDate={acqStdRefDate} donorBasis={donorBasis} />
             <BuildingStdTwoPartsTotal
               label={donorBasis ? "증여자 취득 당시 기준시가" : "취득시 기준시가"}
               total={asset.standardPriceAtAcq ?? ""}
@@ -191,6 +212,8 @@ export function NonPurchaseSplitInputsBlock(props: {
                   onChange={onChange}
                   transferDate={props.transferDate}
                   variant="proportional"
+                  acqRefDate={acqStdRefDate}
+                  donorBasis={donorBasis}
                 />
               )}
             </div>

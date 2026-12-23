@@ -22,6 +22,7 @@ import { bgHouseSplitMode } from "./bg-house-split";
 import { usesTransferAreaForAcqStdPrice } from "./transfer-tax-api-helpers";
 import { fieldError } from "./transfer-tax-validate-field";
 import { phdFlagEffective } from "./phd-toggle-scope";
+import { ownerSplitDonorTotalFromCarryover } from "./transfer-land-part-cause";
 
 type Scope = Pick<
   AssetForm,
@@ -71,7 +72,9 @@ export function buildingStdAcqTwoPartsApplies(asset: AssetForm): boolean {
     asset.assetKind === "building" &&
     asset.transferType !== "burdened_gift" &&
     (effectiveSelfOwns(asset) ?? "both") !== "both" &&
-    !isSeparateAcquisition(asset)
+    !isSeparateAcquisition(asset) &&
+    // 이월과세 환산 소유자 분리 — 총액은 이월과세 블록이 받고 엔진은 소유자 분리 칸의 건물분·합계를 읽지 않는다(V-8 · `ownerSplitDonorTotalFromCarryover`).
+    !ownerSplitDonorTotalFromCarryover(asset)
   );
 }
 

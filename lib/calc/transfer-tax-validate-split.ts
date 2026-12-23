@@ -18,6 +18,7 @@
 import { phdSplitBothEstimated } from "./transfer-lump-sum-base-gate";
 import { buildingStdAcqPartsError } from "./building-std-two-parts";
 import { buildingStdAcqTwoPartsApplies } from "./building-std-two-parts";
+import { buildingAcqLandStd } from "./building-std-two-parts";
 import { bgHouseSplitActive } from "./bg-house-split";
 import { parseAmount } from "@/lib/calc/number-parse";
 import { parseDecimal } from "@/lib/calc/number-parse";
@@ -226,6 +227,19 @@ export function validateSplitDirectInputs(
     //   구하므로 총액이 토지분만이면 건물분이 0이 된다(계획서 building-std-land-only-other-paths P4·P5 · Q-3 a · Q-4 a). ⑤ 두 칸과 같은 술어.
     const buildingParts = buildingStdAcqPartsError(asset, label);
     if (buildingParts) return buildingParts;
+    // V8-C. 이월과세 환산 · 건물(토지 제외) 소유자 분리 — 엔진은 건물분을 「이월과세 블록 총액 − 토지분」으로 구하고 0 아래는 0으로 둔다
+    //   (`calcDerivedBuildingStdAtAcq` · `Math.max(…, 0)`). 블록 총액이 토지분 이하면 건물 파트 취득가액이 조용히 0이 된다(실측 산출세액 265,410,000 —
+    //   계획서 building-std-remaining-fixes §3 V8-3 · Q-3 a). 건물(토지 제외)의 기준시가는 정의상 가목 + 나목이라 나목 0은 입력 오류다. ⑧ 전용(의도된 ⑧/⑫ 비대칭).
+    if (donorTotal && asset.assetKind === "building") {
+      const land = buildingAcqLandStd(asset);
+      const block = parseAmount(asset.carryover?.donorStandardPriceAtAcquisition ?? "");
+      if (land != null && block > 0 && block <= land) {
+        return fieldError(
+          "carryover.donorStandardPriceAtAcquisition",
+          `${label}: 이월과세 「증여자 취득 당시 기준시가」(${block.toLocaleString("ko-KR")}원)가 토지분(${land.toLocaleString("ko-KR")}원) 이하입니다 — 건물(토지 제외)의 기준시가는 토지분(소득세법 §99①1호 가목) + 건물분(같은 호 나목) 합계로 입력하세요.`,
+        );
+      }
+    }
   }
 
   // ── V8-N. 주택 소유자 분리 — 취득시 건물 기준시가(나목) 필수 (S3-1) ─────────────────

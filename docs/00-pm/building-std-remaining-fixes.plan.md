@@ -1,9 +1,9 @@
 # 건물 기준시가 남은 결함 4건 수정 — V-2 · V-5 · V-6 · V-7(+V-8) · 계획서
 
-- 버전: v1.0 (2026-12-23)
+- 버전: v1.1 (2026-12-23 — PR-1 구현 §3.7)
 - 출처: [building-std-land-only-other-paths.plan.md](building-std-land-only-other-paths.plan.md) §12 측정 · 사용자 지시 「4건 모두 수정 계획서 작성해」(「4건」 = 남은 확인 항목 1~4 — V-5·V-6·V-7·V-2. V-8은 V-7과 같은 경로라 함께 넣었다)
 - 작성 방법: 항목별 초안(코드 확인 · 임시 probe 실측) → 항목별 적대적 검증(인용 줄·주장·수치 반박 시도, 정정 반영) → 네 계획 상호작용 점검. 에이전트 9개 · probe는 모두 실행 후 삭제.
-- 상태: **사용자 결정 대기** — 아래 「사용자 결정 모음」 · §2 C(중복 통합안)
+- 상태: **사용자 결정 2026-12-23 「응 진행해」 — 네 PR 모두 추천안 (a)** (V-7/8 Q-2 a가 PR-2 Q-3 a 결정을 이월과세 환산에서 좁히는 것도 포함) · PR-1 구현 §3.7
 - 세액 영향: V-2 · V-5 · V-7은 ⑧을 통과한 채 세액이 달라진다(§12 · 각 절 실측). V-6 · V-8은 쓰이지 않는 칸을 요구하는 문제다(V-8은 지금 ⑧이 막아 계산이 막힌다).
 
 ## 사용자 결정 모음 (각 절의 원문이 정본 — 여기는 색인)
@@ -332,6 +332,28 @@
 - 소유자 같음(both) 건물 이월과세 환산도 이월과세 블록 총액 하나만 받는다. 토지분만 넣을 위험은 hint로만 줄어든다. 근본 수정은 Q-2 (b) 별건이다.
 - V-7 수치는 위치 공시지가를 두 해에 같게 둔 단순화다(§12 주의와 같다).
 - 「잔재 날짜가 있으면 모달을 다시 열 때 그 연도로 돌아간다」는 코드 읽기 결과다. 재열기 실측은 하지 않았다.
+
+### 3.7 구현 (2026-12-23)
+
+| 파일 | 변경 |
+|---|---|
+| `lib/calc/transfer-land-part-cause.ts` | `ownerSplitDonorTotalFromCarryover` — `assetKind === "housing"` 조건 삭제(대상 종류는 `nonPurchaseOwnerSplit`이 주택·건물로 이미 거른다) |
+| `lib/calc/building-std-two-parts.ts` | `buildingStdAcqTwoPartsApplies` 소유자 분리 갈래에 `!ownerSplitDonorTotalFromCarryover(asset)` — ⑤ 두 칸 · ⑧ V8-B · 합계 기록이 함께 꺼진다 |
+| `lib/calc/transfer-tax-validate-split.ts` | V8-C(Q-3 a): 이월과세 환산 건물 소유자 분리에서 블록 총액 ≤ 토지분(`buildingAcqLandStd` — ⑤와 같은 면적 술어)이면 `carryover.donorStandardPriceAtAcquisition` 지목 |
+| `components/calc/transfer/NonPurchaseSplitInputsBlock.tsx` | 이월과세 환산 건물: 안내(`owner-split-donor-total-note-building`) + 토지 칸(`np-land-std-acq` — 엔진이 읽는다)만. 실가 두 칸·주택 비례 칸의 계산기에 `acqRefDate`(증여자 취득일)·`donorBasis` |
+| `components/calc/transfer/AcqBuildingStdField.tsx` | 선택 prop `acqRefDate`(계산기 prefill 취득일 · 기본 `asset.acquisitionDate`) · `donorBasis`(라벨 「증여자 취득 당시 건물 기준시가」 · hint에 소득세법 §97의2①1호). 다른 호출부는 prop을 넘기지 않아 그대로 |
+| `components/calc/transfer/CarryoverEstimationSection.tsx` | 건물(토지 제외) 자산(파트 아님)이면 취득시·양도시 hint를 「토지분(가목) + 건물분(나목) 합계」로 |
+
+검증:
+- route anchor `__tests__/api/transfer.route.carryover-building-owner-split-std.anchor.test.ts` 9건 — C1 건물만 189,810,000 · C2 토지만 60,304,057 · C3 ㎡당 빈칸 ⑧⇔⑫ 400 · C4 블록 2억·2.4억(경계) 차단 + 240,000,001 통과 · C5 실가 대조 · C6 주택 152,360,571 · C6b 주택 블록 2억 정상 169,393,714 · C7·C8 컴패니언(둘째 자산 본문 취득시 기준시가 = 블록 300M · 블록 2억 차단).
+- DOM anchor `__tests__/components/carryover-building-owner-split-std.anchor.test.tsx` 5건 — D1 건물 실가 계산기 기준일 2015-06-01(빈 값·잔재 날짜 모두) · D2 주택 실가·환산 · D3 건물 환산 칸 · D4 증여 대조 · D5 라벨·블록 hint.
+- 수정 전 7건 실패(대조 4건은 전후 통과). 뮤테이션 6건 catch: 술어 주택 한정 · 제외 조건 끔 · 기준일 전달 끔 · V8-C 끔 · `<=`→`<`(경계) · V8-C 종류 조건 제거(주택 오차단).
+- E2E `e2e/carryover-building-owner-split-std.spec.ts` CBO-1(칸 없음 · 토지 칸·안내 · 계산 200 · 본문 취득시 기준시가 300,000,000).
+- 적대적 검토 workflow(술어 파급 · ⑧↔⑫ · 화면 · 테스트 구별력 — 6 에이전트): 코드 결함 0 · 테스트 공백 3건(경계·주택 대조·컴패니언) → 위 C4·C6b·C7·C8로 보강.
+
+### 3.8 별건 (검토 중 발견 · 이번 PR 전부터 있던 결함)
+
+- **다건(연간 합산) × 이월과세 일반 환산 — ⑧ 통과 · ⑫ 400**: 다건 ④(`lib/calc/multi-transfer-property-payload.ts:313-318`)는 단건(`transfer-tax-api.ts:417·424-425`)·컴패니언(`transfer-tax-api-companion-payload.ts:597-604`)과 달리 `carryover.donorStandardPrice*` 덮어쓰기를 하지 않아 `properties.0.standardPriceAtAcquisition/Transfer` 「이월과세 환산취득가액은 … 기준시가가 필요합니다」(`lib/api/transfer-tax-schema-required-refines.ts:344-349`)로 400. 소유자 분리가 아닌 주택에서도 재현(probe · 삭제). 이번 diff는 다건 파일을 건드리지 않는다.
 
 ## 4. PR-2 · V-5 — 일괄양도 안분 · 비매매 건물(토지 제외)의 안분 키(양도시 기준시가)를 두 칸으로 · 수정 계획 (초안 v0.2 — 적대적 검증 반영)
 
