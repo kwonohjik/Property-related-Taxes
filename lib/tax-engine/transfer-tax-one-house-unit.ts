@@ -153,6 +153,10 @@ export function toHouseVerdict(
     houseLandOnlyOtherHousehold: landOnlyBuildingOwnerOtherHousehold(house),
     houseMergeDate: landOnlyHouseholdMergeDate(house),
     expropriationLandCutoff: expropriationProvisoLandCutoff(house),
+    // ⑳ B(§161 안분)는 `isExempt`·`isPartialExempt`가 아니라 카드가 전액 과세됐다 — 같은 안분 입력을 넘겨 카드도 §161을 따르게 한다(사용자 결정 2026-12-23 A).
+    ...(rental?.applied === true && (rental.scenarioId === "RH-B1" || rental.scenarioId === "RH-B2") && house.rentalHousingException
+      ? { housePhrp: { rentalHousingException: house.rentalHousingException, laws: rental.eligibility.laws } }
+      : {}),
   };
 }
 

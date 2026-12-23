@@ -1959,6 +1959,16 @@ export interface TransferTaxInput {
      * (`expropriationProvisoLandCutoff`). `undefined` 단서 불성립 · `null` 괄호 없는 연혁 · `Date` 사업인정 고시일 전 취득분만.
      */
     expropriationLandCutoff?: Date | null;
+    /**
+     * 짝 주택이 영 §155⑳ 시나리오 B(직전거주주택보유주택 — RH-B1·RH-B2, §154⑩ 안분 경로 포함)로 계산됐을 때 그 §161 안분 입력.
+     * 부수토지 카드도 같은 3시점 기준시가·같은 판정 근거로 §161(①·② · ④ 장특표)을 적용한다 — 단일 입력은 토지분까지 한 번에 안분한다
+     * (사용자 결정 2026-12-23 A · `appurtenant-card-phrp.ts`). `undefined` = 짝 주택이 B가 아니다(종전). 엔진 내부(합산 엔진 주입).
+     */
+    housePhrp?: {
+      rentalHousingException: import("../transfer-tax/rental-housing-exception/types").RentalHousingExceptionInput;
+      /** 짝 주택 판정의 근거 조문(`eligibility.laws` — §155⑳ 또는 §154⑩) */
+      laws: string[];
+    };
   };
 
   /**
