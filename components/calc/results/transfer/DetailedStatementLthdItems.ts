@@ -75,6 +75,12 @@ const LTHD_TABLE_GROUP_LABEL: Record<LthdFilingKind, string> = {
   rental_97_4: `${TRANSFER_REDUCTION_ARTICLE.RENTAL_97_4} 추가공제`,
   unsold_98_2: `${TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2}① 특칙(표2 보유기간별)`,
 };
+/** 표 밖 특례 묶음 하나뿐일 때의 근거 조문 */
+const LTHD_TABLE_GROUP_BASIS: Record<string, string> = {
+  [LTHD_TABLE_GROUP_LABEL.unsold_98_2]: `${TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2}① · 소득세법 §95② 표2`,
+  [LTHD_TABLE_GROUP_LABEL.rental_97_3]: `${TRANSFER_REDUCTION_ARTICLE.RENTAL_97_3} · 소득세법 §95②`,
+  [LTHD_TABLE_GROUP_LABEL.rental_97_4]: `${TRANSFER_REDUCTION_ARTICLE.RENTAL_97_4} · 소득세법 §95②`,
+};
 /** ⑯처럼 단정하지 않는 자산(토지·건물 분리·재개발) */
 const LTHD_TABLE_GROUP_UNDETERMINED = "자산 안에서 표1·표2 구분(자산별 펼침 참고)";
 
@@ -144,9 +150,12 @@ export function setLongTermDeductionItems(
       ? groups.has(LTHD_TABLE_GROUP_LABEL.one_house_table2) || (aggTableMixed && lthdAssets.some((p) => isTable2Applied(withLthdPartSteps(p), false)))
       : isTable2Applied(result.steps, table2Fallback(result, residenceMs));
   const mixedTableNote = aggTableMixed
-    ? `자산별 적용 표 — ${[...groups].map(([g, labels]) => `${g}: ${labels.join(", ")}`).join(" · ")}`
+    ? `${groups.size > 1 ? "자산별 적용 표" : "적용 표"} — ${[...groups].map(([g, labels]) => `${g}: ${labels.join(", ")}`).join(" · ")}`
     : undefined;
-  const tableBasis = aggTableMixed ? "소득세법 §95② 표1·표2" : useTable2 ? "소득세법 §95② 표2" : "소득세법 §95② 표1";
+  // 표 밖 특례 묶음 하나뿐이면 그 특례의 근거(단건 §98의2 경로와 같은 문자열) — 「표1·표2」는 두 묶음 이상·단정 불가 자산일 때만.
+  const tableBasis = aggTableMixed
+    ? (onlyGroup !== undefined ? LTHD_TABLE_GROUP_BASIS[onlyGroup] : undefined) ?? "소득세법 §95② 표1·표2"
+    : useTable2 ? "소득세법 §95② 표2" : "소득세법 §95② 표1";
   const totalLth = isAggregate
     ? properties.reduce((s, p) => s + p.longTermHoldingDeduction, 0)
     : result.longTermHoldingDeduction;

@@ -13,6 +13,7 @@
  * | T3 | [짝] 고가주택(표2) + 차손 토지(공제 0) | 표2 문구 유지(공제 0 자산은 판정에서 제외) |
  * | T4 | 재개발 완공 APT(2018 양도 · 표2 단일축 80%) + 차손 토지 · 대표 자산 거주 60개월 | 「표1 적용」으로 단정하지 않음 — 신고서 ⑯처럼 「자산 안에서 표1·표2 구분」(Fable 검증 F-1) |
  * | T5 | 조특법 §98의2 특칙 주택(표2 보유기간별) + 토지(표1) | 「표1: …」로 지목하지 않음 — ⑯ 06과 같은 「조특법 §98의2① 특칙」(F-2) |
+ * | T6 | §98의2 특칙 주택 + 차손 토지(특례 묶음 하나뿐) | 근거 = 단건 §98의2 경로와 같은 「조특법 §98의2① · 소득세법 §95② 표2」(「표1·표2」 아님 · 재검증 N-1) |
  *
  * 판정은 같은 화면 신고서 자산 열 ⑯ 코드의 해석 함수(`resolveLthdFilingKind(breakdownFilingCodeSource(p))`)를 그대로 쓴다.
  */
@@ -101,7 +102,7 @@ describe("다건·묶음 상세명세서 장특 줄 — 적용 표는 자산별 
   it("T4 재개발 2018 양도(표2 단일축) + 차손 토지 · 대표 거주 60개월 → 「표1 적용」 아님 · 「자산 안에서 표1·표2 구분」", () => {
     const { a, holding } = statement([redevApt("RD", "2018-06-01"), land("L1", 100_000_000, "2018-06-01")], "2018-06-01");
     expect(a.properties.find((p: Any) => p.propertyId === "RD").longTermHoldingDeduction).toBeGreaterThan(0);
-    expect(holding.note).toBe("자산별 적용 표 — 자산 안에서 표1·표2 구분(자산별 펼침 참고): RD");
+    expect(holding.note).toBe("적용 표 — 자산 안에서 표1·표2 구분(자산별 펼침 참고): RD");
     expect(holding.note).not.toContain("표1 적용");
     expect(holding.legalBasis).toBe("소득세법 §95② 표1·표2");
   });
@@ -110,5 +111,13 @@ describe("다건·묶음 상세명세서 장특 줄 — 적용 표는 자산별 
     const { a, holding } = statement([unsold982("U982"), land("L1")]);
     expect(a.properties.find((p: Any) => p.propertyId === "U982").unsold982Detail?.lthd982Echo?.outcome).toBe("table2_holding");
     expect(holding.note).toBe("자산별 적용 표 — 조특법 §98의2① 특칙(표2 보유기간별): U982 · 표1: L1");
+  });
+
+  it("T6 §98의2 특칙 주택 + 차손 토지 → 특례 근거(「표1·표2」 아님)", () => {
+    const { a, holding, residence } = statement([unsold982("U982"), land("L1", 100_000_000)]);
+    expect(a.properties.find((p: Any) => p.propertyId === "L1").longTermHoldingDeduction).toBe(0);
+    expect(holding.note).toBe("적용 표 — 조특법 §98의2① 특칙(표2 보유기간별): U982");
+    expect(holding.legalBasis).toBe("조특법 §98의2① · 소득세법 §95② 표2");
+    expect(residence.legalBasis).toBe("조특법 §98의2① · 소득세법 §95② 표2");
   });
 });
