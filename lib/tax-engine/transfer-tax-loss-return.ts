@@ -170,7 +170,10 @@ export function buildLossTransferTaxResult({
   const { penaltyDetail: lossPenaltyDetail, filingDelayedPenalty: lossFilingDelayed } =
     emitPenaltySteps(input, steps, 0, pt0, pb0, pr0?.note);
   // US-29 — 지방소득세 가산세(지방세기본법 §53~§55). 초과환급·미납이 있는 차손 신고에서만 0보다 크다.
-  const lossLocalPenalty = computeLocalIncomePenalty(input.filingPenaltyDetails, lossPenaltyDetail);
+  const lossLocalPenalty = computeLocalIncomePenalty(input.filingPenaltyDetails, lossPenaltyDetail, {
+    delayed: input.delayedPaymentDetails,
+    own: { determinedTax: 0, basisDelta: 0 },
+  });
   if (lossLocalPenalty) steps.push(...localIncomePenaltySteps(lossLocalPenalty));
   const lossTotalTax = pt0 + lit0 + lossFilingDelayed + (lossLocalPenalty?.total ?? 0);
   if (lossTotalTax > 0) {

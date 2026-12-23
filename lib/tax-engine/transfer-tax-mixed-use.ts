@@ -32,6 +32,7 @@ import {
 } from "./transfer-tax-mixed-use-reduction-surcharge";
 import { resolveSurchargeApplication } from "./transfer-tax-surcharge-predicate";
 import { resolveSurchargeAddonRate } from "./data/multi-house-surcharge-rate-history";
+import { resolveLocalSurchargeAddonRate } from "./data/local-surcharge-rate-history";
 import { buildMixedRateParts } from "./transfer-tax-mixed-use-rate-parts";
 import { surchargeClause } from "./transfer-tax-rate-clause";
 import type { SurchargeRateClause } from "./transfer-tax-rate-clause";
@@ -602,6 +603,11 @@ function calcMixedUseCore(
         undefined
       : undefined;
 
+  const localSurchargeAddon =
+    surchargeAddon !== undefined && surchargeApplication.effectiveSurchargeType !== "none"
+      ? resolveLocalSurchargeAddonRate(transferDate, surchargeApplication.effectiveSurchargeType) ?? undefined
+      : undefined;
+
   // P6(계획서 D-8) — 배율초과 비사업용 토지도 §104⑤2호 파트로 들어가므로 종전의
   // 「중과 세율 가산 미적용」 경고는 더 이상 사실이 아니다. 삭제했다.
   // NH-33 · US-13 — 조특법 §99·§99의3·§98의3~§98의8 주택분 양도소득금액 차감(Q-14 (a)) — 라우터가 주택분 소득을 기초로 차감액을 정한다. 적용·불가 사유 모두 step으로 싣는다.
@@ -612,7 +618,7 @@ function calcMixedUseCore(
   if (landPriorNotice) warnings.push(landPriorNotice);
   const rateParts = buildMixedRateParts({
     housingPart, housingGainSplit, commercialGainSplit, commercialPart, nonBusinessLandPart,
-    landRateYears, buildingRateYears, surchargeAddon,
+    landRateYears, buildingRateYears, surchargeAddon, localSurchargeAddon,
     // 신고서 ③ — 중과 호는 주택 수 판정이 정한다(가산율은 시기마다 2주택·3주택 값이 달라 호를 못 가른다)
     ...(surchargeAddon !== undefined && surchargeApplication.effectiveSurchargeType !== "none" ? { surchargeClause: surchargeClause(surchargeApplication.effectiveSurchargeType) as SurchargeRateClause } : {}),
   });
@@ -688,7 +694,7 @@ function calcMixedUseCore(
   // ⚠️ buildRejectionResult 경로에는 부착하지 않는다 — 계산 불가 상태이지 '세액 0'이라는 유효한 결과가 아니다
   //    (determinedTax=0으로 부착 시 refundTax = 당초 전액 오표시).
   const amendmentDetail = amendment
-    ? computeAmendment(amendment, total.transferTax, total.ruralSurtax)
+    ? computeAmendment(amendment, total.transferTax, total.ruralSurtax, total.localBasisDelta)
     : undefined;
 
   return {

@@ -35,6 +35,7 @@ import {
   type SecuritiesTransactionTaxTotal,
 } from "./securities-transaction-tax";
 import { resolveStockCarryover } from "./stock-carryover";
+import { totalLocalBasisTax } from "./stock-local-basis";
 import { resolveAggregateFamilyBusiness } from "./stock-family-business";
 import { resolveSplitRateResult } from "./lot-allocation-tax";
 import {
@@ -671,7 +672,10 @@ function aggregateInOrder(
   );
   // 지방세법 §103의2 순서 — 지방 산출세액(산출세액 합계 × 10%) − 외국납부세액공제 합계의 10% → 10원 미만 절사(RO2612 X-stock 5).
   // 전자신고 세액공제(조특법 §104의8)는 지특법 §167의2① 괄호가 제외한다.
-  const totalLocalIncomeTax = calcStockLocalIncomeTax(totalCalculatedTax, totalForeignTaxCredit);
+  const totalLocalIncomeTax = calcStockLocalIncomeTax(
+    totalLocalBasisTax({ items: processedItems, totalCalculatedTax, comparative: otherAssetComparativeTax, clause168_2Total }),
+    totalForeignTaxCredit,
+  );
 
   /**
    * §111③ 확정신고 기납부세액 정산 — 세목 중립 leaf(`computeSettlement`)를 그대로 쓴다.

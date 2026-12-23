@@ -746,8 +746,8 @@ export function CrossResult({ result, realEstateResult }: { result: CrossCalcRes
 
       <p className="text-caption text-muted-foreground">
         이 금액은 <strong>양도소득 산출세액</strong>입니다. 감면세액·지방소득세·가산세·기납부세액은
-        포함되어 있지 않습니다. 특히 <strong>지방소득세는 산출세액의 10%</strong>라 합산으로 함께
-        늘어나므로, 신고 시 세무대리인의 확인을 받으시기 바랍니다.
+        포함되어 있지 않습니다. 특히 <strong>지방소득세</strong>도 지방세법에 따라 과세표준을 합산해
+        따로 계산하므로, 신고 시 세무대리인의 확인을 받으시기 바랍니다.
       </p>
       <CalculationWarningsCard lawChangeNotices={crossLawChangeNotices(result, realEstateResult)} />
     </ToneCard>

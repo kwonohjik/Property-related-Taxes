@@ -24,12 +24,14 @@ import {
 } from "./appurtenant-card-surcharge";
 import { resolveSurchargeApplication } from "./transfer-tax-surcharge-predicate";
 import type { MultiHouseSurchargeResult } from "./multi-house-surcharge";
+// ⚠️ 타입만 가져온다 — `transfer-tax-helpers`는 DB 조회 코드(`lib/db/tax-rates`)를 불러오고, 이 파일은 결과 화면(클라이언트)도 쓴다.
 import type { ParsedRates } from "./transfer-tax-helpers";
 import { resolveCompanionLandRate } from "./appurtenant-land-rate";
 import { APPURTENANT_LAND_HOUSING_RATE_FROM } from "./appurtenant-land-rate";
 import { appurtenantCardHouseHoldingMonths } from "./land-only-owner-household";
 import { rateHoldingBasis } from "./rate-holding-months";
 import { resolveSurchargeAddonRate } from "./data/multi-house-surcharge-rate-history";
+import { LOCAL_NON_BUSINESS_ADDON_RATE, resolveLocalSurchargeAddonRate } from "./data/local-surcharge-rate-history";
 import { resolveShortTermRate, type ShortTermAssetClass } from "./data/short-term-rate-history";
 import type { ShortTermRateResolution } from "./data/short-term-rate-history";
 // re-export — 기존 import 경로 하위 호환 유지
@@ -67,7 +69,7 @@ export { calculateBuildingPenalty, resolveExtensionPenaltyBase } from "./transfe
 // ============================================================
 
 
-interface CalcTaxResult {
+export interface CalcTaxResult {
   calculatedTax: number;
   surchargeType?: string;
   surchargeRate?: number;
@@ -238,6 +240,9 @@ export function calcTax(
   // 중과 대상 짝 주택의 부수토지 카드는 §104⑦ 후단 비교의 보유기간을 짝 주택 취득일로 본다(`appurtenant-card-surcharge.ts`).
   const input = appurtenantCardSurchargeRateInput(rawInput);
   const { brackets, surchargeRates, surchargeSpecialRules } = parsedRates;
+  // 가산율 **값**만 기준(국세 · 지방)에 따라 다르다 — 중과 대상 · 배제 판정과 세율 비교 순서는 같다.
+  const isLocal = parsedRates.surchargeBasis === "local";
+  const multiHouseAddonRate = isLocal ? resolveLocalSurchargeAddonRate : resolveSurchargeAddonRate;
 
   // T-1: 미등기 70% 단일세율 (§104①10호)
   if (input.isUnregistered && surchargeRates.unregistered) {
@@ -451,7 +456,7 @@ export function calcTax(
       : nblTransferDeferred
         ? "transfer_deferral"
         : undefined;
-    const additionalRate = nblCrisisExcluded ? 0 : surchargeRates.non_business_land.additionalRate;
+    const additionalRate = nblCrisisExcluded ? 0 : isLocal ? LOCAL_NON_BUSINESS_ADDON_RATE : surchargeRates.non_business_land.additionalRate;
     // 단일 필지 기준면적 초과분 부분 면적안분(목장 §168의10③·기타토지 §168의11①) — 중과분(+10%p)만 비사업용 면적비율로 안분(누진 기본세액은 전체 taxBase). 연접 다필지(§168의11⑤)·복합용도(§168의11⑥) 미구현
     const ratio = input.nonBusinessLandAreaRatio ?? 1;
     const { progressiveTax, baseRate, deduction } = computeBracketBreakdown(taxBase, brackets);
@@ -630,7 +635,7 @@ export function calcTax(
       : undefined;
     // 양도일 기준 중과 가산율 (§104⑦ 시행일별). null = 2018.4.1 이전 → 중과 미적용.
     const stHistoricalRate = stSurchargeType
-      ? resolveSurchargeAddonRate(input.transferDate, stSurchargeType)
+      ? multiHouseAddonRate(input.transferDate, stSurchargeType)
       : null;
     // §104⑦ 후단 비교 대상이 되는 **해당 호 집합** — 승자와 무관하게 아래 두 반환이 **공유**한다.
     const stSurchargeActive = stSurchargeInfo !== undefined && stHistoricalRate !== null;
@@ -696,7 +701,7 @@ export function calcTax(
 
     // 양도일 기준 중과 가산율 (§104⑦ 시행일별: 2018.4.1~ +10/+20, 2021.6.1~ +20/+30).
     // null = 2018.4.1 이전 양도 → 중과 미적용(아래 일반 누진세율로 fall through).
-    const historicalRate = resolveSurchargeAddonRate(input.transferDate, effectiveSurchargeType);
+    const historicalRate = multiHouseAddonRate(input.transferDate, effectiveSurchargeType);
     if (surchargeInfo && historicalRate !== null) {
       const additionalRate = historicalRate;
       const { progressiveTax, baseRate, deduction } = computeBracketBreakdown(taxBase, brackets);
@@ -728,6 +733,28 @@ export function calcTax(
     rateClause: "104-1-1",
     shortTermNote: suppressedShortTermNote,
     candidateClauses: clauseSet("104-1-1"),
+  };
+}
+
+/** 지방소득세용 세율 — 누진표 · 단기세율은 국세의 1/10이라 국세 눈금에서 같고, 중과 가산율만 지방세법 값을 쓴다. */
+export const toLocalRates = (parsed: ParsedRates): ParsedRates => ({ ...parsed, surchargeBasis: "local" });
+
+/**
+ * 소득세 산출세액과, 같은 과세표준에 「지방세법」 §103의3 가산율을 적용한 결과(`local` — 국세 눈금 ×10).
+ * 결정세액 이후 단계는 이 타입을 받는다 — `local`이 필수라 지방소득세를 「소득세의 10%」로 되돌리는 누락을 컴파일러가 잡는다.
+ */
+export type WithLocalTax<T> = T & { local: T };
+
+/** 자산 단위 세율(`calcTax`)만 쓰는 경로용 — 국세와 지방을 각각 판정한다(단기세율 · 1호와의 비교에서 서로 다른 쪽을 채택할 수 있다). */
+export function calcTaxWithLocal(
+  taxBase: number,
+  parsedRates: ParsedRates,
+  rawInput: TransferTaxInput,
+  multiHouseSurchargeResult?: MultiHouseSurchargeResult,
+): WithLocalTax<CalcTaxResult> {
+  return {
+    ...calcTax(taxBase, parsedRates, rawInput, multiHouseSurchargeResult),
+    local: calcTax(taxBase, toLocalRates(parsedRates), rawInput, multiHouseSurchargeResult),
   };
 }
 

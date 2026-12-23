@@ -46,6 +46,8 @@ import type {
   MixedUseTotalTax,
 } from "./types/transfer-mixed-use.types";
 import type { TaxBracket } from "./types";
+import { LOCAL_NON_BUSINESS_ADDON_RATE } from "./data/local-surcharge-rate-history";
+import { localIncomeTaxDetailEcho, resolveLocalIncomeTax } from "./transfer-local-income-tax";
 import { MIXED_NBL_ADDITIONAL_RATE, type MixedNblRate } from "./transfer-tax-mixed-use-nbl-rate";
 
 /** 비사업용토지 부분 조립 */
@@ -125,6 +127,8 @@ export interface MixedUseRatePart {
    * 미적용(비조정·유예·2008위기취득·2018-04-01 이전 양도) 시 undefined.
    */
   surchargeAddon?: number;
+  /** 위 가산율에 대응하는 지방 가산율(「지방세법」 §103의3 · 국세 눈금). 없으면 `surchargeAddon`과 같다 */
+  localSurchargeAddon?: number;
   /** §104⑦ 중과 호(주택 수로 정해진 `104-7-1`·`104-7-3`) — 주택분 전용 · 신고서 ③ 표시 전용(세액 계산에 쓰지 않는다) */
   surchargeClause?: SurchargeRateClause;
 }
@@ -287,6 +291,8 @@ export function buildTotalTax(
     //   ⚠️ 규칙을 손으로 다시 쓰지 않는다 — 후단 비교는 단건 정본 `compareWithClause1`에 위임한다.
     let progressiveBase = 0;
     let sum = 0;
+    // 지방 가산율로 구한 합이 국세 합보다 얼마나 큰지 — 가산이 붙는 파트에서만 갈린다.
+    let localExcess = 0;
     // R-c02-04 — 표시 전용 echo(항별 세율·세액). 아래 합산과 같은 값만 싣는다(산식 불변).
     const terms: NonNullable<MixedUseTotalTax["clause2Terms"]> = [];
     const progressiveKinds: MixedUseRatePart["kind"][] = [];
@@ -302,6 +308,8 @@ export function buildTotalTax(
         // §104⑦ **후단** — 보유 2년 미만이면 §104①2·3호 세액과 MAX
         const partTax = st === null ? surcharged : Math.max(surcharged, applyRate(bases[i], st));
         sum += partTax;
+        const localSurcharged = surcharged - applyRate(bases[i], addon) + applyRate(bases[i], part.localSurchargeAddon ?? addon);
+        localExcess += (st === null ? localSurcharged : Math.max(localSurcharged, applyRate(bases[i], st))) - partTax;
         terms.push({
           kinds: [part.kind], taxBase: bases[i], tax: partTax, addon,
           applied: st !== null && partTax > surcharged ? "short_term" : "surcharge",
@@ -335,7 +343,7 @@ export function buildTotalTax(
       sum += progressiveTax;
       terms.push({ kinds: progressiveKinds, taxBase: progressiveBase, tax: progressiveTax, applied: "progressive" });
     }
-    return { tax: sum, maxRate: Math.max(...rateParts.map((_, i) => effRate(i))), terms };
+    return { tax: sum, localTax: sum + localExcess, maxRate: Math.max(...rateParts.map((_, i) => effRate(i))), terms };
     };
     let best = evaluate(defaultOrder);
     for (const order of permutationsOf(rateParts.length)) {
@@ -374,6 +382,11 @@ export function buildTotalTax(
   const usesClause2 = unregisteredTax === null && clause2 !== null && clause2.tax > clause1;
   const transferTax = unregisteredTax ?? (usesClause2 ? clause2.tax : clause1);
 
+  // 지방 기준 산출세액(국세 눈금) — 지방세법 §103의3⑥의 비교는 지방 세액끼리 한다. 기본공제를 뺀 순서는 국세가 고른 것을 그대로 쓴다.
+  const localClause1 =
+    taxByBasicRate + (nonBizInRateParts || nonBizAdditionalRate === 0 ? 0 : applyRate(nonBizSurchargeBase, LOCAL_NON_BUSINESS_ADDON_RATE));
+  const localBasisTax = unregisteredTax ?? Math.max(clause2?.localTax ?? 0, localClause1);
+
   // ── 산출세액 이후 — 감면 · 농특세 · 가산세 (F17-B) ────────────────────────
   // NH-33 — 차감 전 산출세액(= 차감 없이 같은 입력으로 다시 계산)과 농특세·상세. 차감이 0이면 종전과 같다.
   const housingDeductionApplied = deduction?.applied ?? 0;
@@ -391,7 +404,7 @@ export function buildTotalTax(
       ? applyIncomeDeductionSurtax(deductionEcho, activeDeduction, { before: taxBeforeDeduction, after: transferTax })
       : undefined;
   const post = computeMixedUsePostTax(
-    transferTax, aggregateIncome, BASIC_DEDUCTION, taxBase, postTax && { ...postTax, isUnregistered },
+    transferTax, localBasisTax, aggregateIncome, BASIC_DEDUCTION, taxBase, postTax && { ...postTax, isUnregistered },
     Math.max(0, housingIncome),
     deductionEcho && { details: deductionSurtax?.details ?? deductionEcho, ruralSurtax: deductionSurtax?.ruralSurtax ?? 0 },
   );
@@ -399,7 +412,8 @@ export function buildTotalTax(
   // 지방소득세 base는 **결정세액**이다(지방세법 §103② 과세표준 × §103의3 세율 − §103의4 감면).
   // 국세기본법 §47의2~§47의4 가산세는 §103의2 3호 열거에 없어 대상이 아니다.
   // (겸용에는 §114조의2가 없으므로 §103의9② 가산분도 없다.)
-  const localTax = applyRate(determinedTax, 0.10);
+  const local = resolveLocalIncomeTax({ localBasisTax, determinedTax, reductionAmount: post.reductionAmount });
+  const localTax = local.localIncomeTax;
 
   return {
     aggregateIncome,
@@ -441,6 +455,8 @@ export function buildTotalTax(
     ...(post.ruralSurtaxDelayedPenalty ? { ruralSurtaxDelayedPenalty: post.ruralSurtaxDelayedPenalty } : {}),
     ...(post.localIncomePenalty ? { localIncomePenalty: post.localIncomePenalty } : {}),
     localTax,
+    ...localIncomeTaxDetailEcho(local),
+    ...(localBasisTax !== transferTax ? { localBasisDelta: localBasisTax - transferTax } : {}),
     totalPayable:
       determinedTax + localTax + post.penaltyTax + post.ruralSurtax + (post.ruralSurtaxDelayedPenalty?.penalty ?? 0) + (post.localIncomePenalty?.total ?? 0),
   };
@@ -553,6 +569,7 @@ const EMPTY_POST: MixedUsePostTaxResult = { reductionAmount: 0, ruralSurtax: 0, 
 
 function computeMixedUsePostTax(
   calculatedTax: number,
+  localBasisTax: number,
   aggregateIncome: number,
   basicDeduction: number,
   taxBase: number,
@@ -692,7 +709,10 @@ function computeMixedUsePostTax(
   // NH-38 — 농특세 미납분 납부지연가산세(국세기본법 §2 1호 차목·§47의4①)
   const ruralSurtaxDelayedPenalty = computeRuralSurtaxDelayedPenalty(input.delayedPaymentDetails, surtax.surtax);
   // US-29 — 지방소득세 가산세(지방세기본법 §53~§55)
-  const localIncomePenalty = computeLocalIncomePenalty(input.filingPenaltyDetails, penalty);
+  const localIncomePenalty = computeLocalIncomePenalty(input.filingPenaltyDetails, penalty, {
+    delayed: input.delayedPaymentDetails,
+    own: { determinedTax, basisDelta: resolveLocalIncomeTax({ localBasisTax, determinedTax, reductionAmount }).basisDelta },
+  });
 
   return {
     reductionAmount,

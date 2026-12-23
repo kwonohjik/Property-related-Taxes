@@ -44,7 +44,7 @@ import { lthdConversionStartEcho, resolveDisplayAcquisitionAndExpense, resolveLt
 import { computeSettlement } from "./transfer-tax-settlement";
 import { TRANSFER } from "./legal-codes";
 import { applyRate } from "./tax-utils";
-import { localIncomeTaxOf } from "./transfer-local-income-tax";
+import { localIncomeTaxDetailEcho, localIncomeTaxFormula, resolveLocalIncomeTax } from "./transfer-local-income-tax";
 import {
   validateInput,
   offsetLosses,
@@ -269,6 +269,7 @@ export function computeAggregateOnce(
   // M-5·M-6·M-7: 세율군별 집계 + 전체누진 + 비교과세(§104⑤) — 감면후 income(taxableAfterReduction) 기준.
   const {
     groupTaxes,
+    assetLocalDelta,
     calculatedTaxByGroups,
     calculatedTaxByGeneral,
     calculatedTax: calculatedTaxBeforeReduction,
@@ -321,6 +322,19 @@ export function computeAggregateOnce(
       comparedTaxApplied: comparedBeforeReduction,
       perClause: { clauseTaxes, assetClauseKeys, assetPartClauseKeys, assetPartBasic, assetPartIncome, allocatedBasic },
     });
+  // 지방 기준 산출세액(국세 눈금) — 지방세법 §103의3⑥. 호 버킷 · 1호와 2호의 비교 · 감면 뒤 재선택까지 지방 세액으로 따로 한다.
+  const lb = computeGroupsAndComparison(assetRecords, taxableAfterReduction, allocatedBasic, rates, partBasic, "local");
+  const localBasisTax = choose104_5AfterReduction({
+    base: m8Base,
+    calculatedTaxByGroups: lb.calculatedTaxByGroups,
+    calculatedTaxByGeneral: lb.calculatedTaxByGeneral,
+    calculatedTax: lb.calculatedTax,
+    comparedTaxApplied: lb.comparedTaxApplied,
+    perClause: {
+      clauseTaxes: lb.clauseTaxes, assetClauseKeys: lb.assetClauseKeys, assetPartClauseKeys: lb.assetPartClauseKeys,
+      assetPartBasic: lb.assetPartBasic, assetPartIncome: lb.assetPartIncome, allocatedBasic,
+    },
+  }).calculatedTax;
 
   steps.push({
     label: "비교과세 (§104⑤)",
@@ -429,10 +443,22 @@ export function computeAggregateOnce(
   // §114조의2 건물 가산세분은 §103의9②(감정·환산취득가액의 1천분의 5)로 **자산별로 따로** 절사해 더한다
   // (단건 엔진 finalize와 같은 `localIncomeTaxOf`). 합친 뒤 10%를 자르면 끝수가 합쳐져 1원 어긋난다.
   // 신고불성실·납부지연 가산세(국세기본법 §47의2~5)는 §103의2 3호 열거에 없어 대상이 아니다.
-  const localIncomeTax = localIncomeTaxOf(
-    determinedTaxBeforePenalty,
-    assetRecords.map((r) => (r.result.isExempt ? 0 : r.result.penaltyTax ?? 0)),
-  );
+  const local = resolveLocalIncomeTax({
+    localBasisTax,
+    determinedTax: determinedTaxBeforePenalty,
+    reductionAmount,
+    section114_2Penalties: assetRecords.map((r) => (r.result.isExempt ? 0 : r.result.penaltyTax ?? 0)),
+  });
+  const localIncomeTax = local.localIncomeTax;
+  if (local.detail) {
+    steps.push({ label: "지방소득세", formula: localIncomeTaxFormula(local, determinedTaxBeforePenalty, perAssetBuildingPenalty), amount: localIncomeTax, legalBasis: TRANSFER.LOCAL_INCOME_TAX });
+  }
+  if (local.detail && reductionAmount > 0) {
+    warnings.push(
+      "이 신고는 지방소득세 세율이 소득세의 10%와 다르고 감면도 있습니다. 지방소득세는 소득세 감면세액의 10%를 뺀 것으로 계산했습니다 — " +
+        "합산 신고에서 세율이 갈릴 때 감면세액을 정하는 방법에 관한 해석례를 확인하지 못했습니다. 확인 필요.",
+    );
+  }
   // 감면 배분 — floor 잔액 말단 흡수(Σ = 전체 불변식). 상세는 reduction-step ② 참조.
   const reductionAllocations = allocateAggregateReductions(assetRecords, reductionBreakdown);
 
@@ -497,7 +523,10 @@ export function computeAggregateOnce(
     (s, r) => s + (r.result.isExempt ? 0 : r.result.localIncomePenalty?.total ?? 0),
     0,
   );
-  const filingUnitLocalIncomePenalty = computeLocalIncomePenalty(input.filingPenaltyDetails, filingUnitPenaltyDetail);
+  const filingUnitLocalIncomePenalty = computeLocalIncomePenalty(input.filingPenaltyDetails, filingUnitPenaltyDetail, {
+    delayed: input.delayedPaymentDetails,
+    own: { determinedTax: determinedTaxBeforePenalty, basisDelta: local.basisDelta },
+  });
   if (filingUnitLocalIncomePenalty) steps.push(...localIncomePenaltySteps(filingUnitLocalIncomePenalty));
   const localPenaltyAll = perAssetLocalPenalty + (filingUnitLocalIncomePenalty?.total ?? 0);
   const totalTax =
@@ -514,7 +543,7 @@ export function computeAggregateOnce(
   // correctionKind ?? "amend" 내부 분기(refund면 computeRefundClaim 자동 호출).
   // NH-39 — 농특세 총액이 확정된 뒤에 부른다(농특세 정정 별도 줄).
   const amendmentDetail = input.amendment
-    ? computeAmendment(input.amendment, determinedTaxBeforePenalty, ruralSurtaxAll)
+    ? computeAmendment(input.amendment, determinedTaxBeforePenalty, ruralSurtaxAll, local.basisDelta)
     : undefined;
 
   // M-11: 예정신고 기납부세액 정산 (소득세법 §111③) — 항상 실행(P??0).
@@ -654,6 +683,7 @@ export function computeAggregateOnce(
       // [echo] 자산별 부담부증여 §159 명세 — 연간 합산만. 묶음(`burdenedGiftWholeInfo`)은 물건 전체 1건(`burdenedGift`)이 맡는다(타입 주석 · V-BG1).
       ...(input.burdenedGiftWholeInfo || !r.result.transferBurdenedGiftBreakdown ? {} : { transferBurdenedGiftBreakdown: r.result.transferBurdenedGiftBreakdown }),
       refDeterminedTax,
+      ...(!r.result.isExempt && assetLocalDelta[idx] !== 0 ? { refLocalBasisTax: Math.max(0, refCalculatedTax + assetLocalDelta[idx]) } : {}),
       reductionAmount: standalone,
       reductionType,
       reducibleIncome,
@@ -718,6 +748,7 @@ export function computeAggregateOnce(
     // `penaltyTax`(총액)를 쓰면 「산출세액 ≠ 결정세액」 모순이 화면에 나온다.
     buildingPenaltyTax: perAssetBuildingPenalty,
     localIncomeTax,
+    ...localIncomeTaxDetailEcho(local),
     ruralSurtax: ruralSurtaxAll,
     ...(ruralSurtaxReductionBase !== undefined ? { ruralSurtaxReductionBase } : {}),
     ...(ruralPenaltyAll > 0 ? { ruralSurtaxDelayedPenalty: ruralPenaltyAll } : {}),

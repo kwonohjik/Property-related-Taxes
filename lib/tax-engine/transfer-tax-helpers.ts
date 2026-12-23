@@ -71,6 +71,11 @@ export interface ParsedRates {
   longTermHoldingRules: Extract<DeductionRulesData, { type: "long_term_holding" }>;
   basicDeductionRules: Extract<DeductionRulesData, { type: "basic_deduction" }>;
   surchargeRates: SurchargeRateData;
+  /**
+   * 중과 가산율의 기준 — 없으면 소득세법, `"local"`이면 「지방세법」 §103의3(국세 눈금 ×10). `calcTax`만 읽는다.
+   * 지방소득세는 같은 세율 판정 전체를 이 값만 바꿔 한 번 더 돌려 구한다(`toLocalRates`).
+   */
+  surchargeBasis?: "local";
   surchargeSpecialRules: SurchargeSpecialRulesData;
   oneHouseSpecialRules: OneHouseSpecialRulesData;
   selfFarmingRules?: Extract<DeductionRulesData, { type: "self_farming" }>;

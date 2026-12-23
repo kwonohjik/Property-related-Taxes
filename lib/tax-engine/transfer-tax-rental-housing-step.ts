@@ -9,7 +9,8 @@
  * 법령 근거: 소득세법 시행령 §155⑳ + §161
  */
 
-import { applyRate, calculateHoldingPeriod, truncateToWon } from "./tax-utils";
+import { calculateHoldingPeriod, truncateToWon } from "./tax-utils";
+import { localIncomeTaxDetailEcho, localIncomeTaxFormula, resolveLocalIncomeTax } from "./transfer-local-income-tax";
 import { TRANSFER_RENTAL_HOUSING } from "./legal-codes/transfer";
 import { TRANSFER } from "./legal-codes/transfer";
 import { calculateRentalHousingException } from "./transfer-tax/rental-housing-exception";
@@ -38,7 +39,7 @@ import {
   type RentalArticle89Clause2Gate,
 } from "./transfer-tax/rental-housing-exception/article-89-2-gate";
 import type { MultiHouseSurchargeResult } from "./multi-house-surcharge";
-import { calcTax } from "./transfer-tax-rate-calc";
+import { calcTaxWithLocal } from "./transfer-tax-rate-calc";
 import type { ParsedRates } from "./transfer-tax-helpers";
 import { emitPenaltySteps } from "./transfer-tax-helpers";
 import { buildMultiHouseSurchargeDetail } from "./transfer-tax-helpers";
@@ -497,7 +498,7 @@ export function runRentalHousingExceptionStep(
             parsedRates,
             multiHouseSurchargeResult,
           })
-        : calcTax(taxBase, parsedRates, effectiveInput, multiHouseSurchargeResult));
+        : calcTaxWithLocal(taxBase, parsedRates, effectiveInput, multiHouseSurchargeResult));
     return { totalIncome, taxBase, taxResult, laterLandTaxAt };
   };
   const {
@@ -545,7 +546,10 @@ export function runRentalHousingExceptionStep(
   // L-2 (2026-06-03): 특례 경로는 finalizeTransferTax를 거치지 않으므로
   // 신고불성실·납부지연 가산세를 emitPenaltySteps로 직접 반영 (미입력 시 no-op).
   const rheDeterminedTax = Math.max(0, rheTaxResult.calculatedTax - rheReductionAmount);
-  const rheLocalIncomeTax = applyRate(rheDeterminedTax, 0.1);
+  const rheLocal = resolveLocalIncomeTax({ localBasisTax: rheTaxResult.local.calculatedTax, determinedTax: rheDeterminedTax, reductionAmount: rheReductionAmount });
+  const rheLocalIncomeTax = rheLocal.localIncomeTax;
+  // 이 경로는 지방소득세 단계를 싣지 않는다 — 소득세의 10%와 갈릴 때만 근거를 남긴다.
+  if (rheLocal.detail) steps.push({ label: "지방소득세", formula: localIncomeTaxFormula(rheLocal, rheDeterminedTax), amount: rheLocalIncomeTax, legalBasis: TRANSFER.LOCAL_INCOME_TAX });
   const { penaltyDetail, filingDelayedPenalty } = emitPenaltySteps(
     input,
     steps,
@@ -562,7 +566,7 @@ export function runRentalHousingExceptionStep(
   // 인자 축은 finalize와 동일한 「감면 전 결정세액」 — 이 경로는 감면이 없어 산출세액과 같다.
   // `amendmentDetail`은 totalTax에 반영되지 않는 echo이므로 세액은 불변이다.
   const amendmentDetail = input.amendment
-    ? computeAmendment(input.amendment, rheDeterminedTax, ruralSurtaxTotal)
+    ? computeAmendment(input.amendment, rheDeterminedTax, ruralSurtaxTotal, rheLocal.basisDelta)
     : undefined;
   if (amendmentDetail) {
     for (const s of amendmentDetail.steps) steps.push({ ...s, sub: s.sub ?? true });
@@ -571,7 +575,10 @@ export function runRentalHousingExceptionStep(
   const ruralSurtaxDelayedPenalty = computeRuralSurtaxDelayedPenalty(input.delayedPaymentDetails, ruralSurtaxTotal);
   if (ruralSurtaxDelayedPenalty) steps.push(ruralSurtaxDelayedPenaltyStep(ruralSurtaxDelayedPenalty));
   // US-29 — 지방소득세 가산세(지방세기본법 §53~§55) — 정상 경로 finalize와 같은 leaf
-  const localIncomePenalty = computeLocalIncomePenalty(input.filingPenaltyDetails, penaltyDetail);
+  const localIncomePenalty = computeLocalIncomePenalty(input.filingPenaltyDetails, penaltyDetail, {
+    delayed: input.delayedPaymentDetails,
+    own: { determinedTax: rheDeterminedTax, basisDelta: rheLocal.basisDelta },
+  });
   if (localIncomePenalty) steps.push(...localIncomePenaltySteps(localIncomePenalty));
 
   // 전액 비과세인가 — 과세분이 0이어도 함께 양도 단위 몫(재산세제과-915)을 받은 12억 초과 고가주택(RH-A2)은 부분과세다(일반 경로가 `isPartialExempt`로 두는 것과 같다).
@@ -713,6 +720,7 @@ export function runRentalHousingExceptionStep(
     penaltyTax: 0,
     penaltyBase: 0,
     localIncomeTax: rheLocalIncomeTax,
+    ...localIncomeTaxDetailEcho(rheLocal),
     /**
      * [echo] 농특세 — 종전에는 `totalTax`에만 넣고 이 키를 빠뜨렸다 (D10-03).
      *

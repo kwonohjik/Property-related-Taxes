@@ -135,6 +135,7 @@ export function aggregateToFilingResult(a: AggregateTransferResult): TransferTax
     // 엔진이 실제로 base에 넣은 §114조의2분 echo를 그대로 승계한다.
     localTaxPenalty: a.buildingPenaltyTax ?? 0,
     localIncomeTax: a.localIncomeTax,
+    ...(a.localIncomeTaxDetail ? { localIncomeTaxDetail: a.localIncomeTaxDetail } : {}),
     // 집계 엔진은 농특세를 이미 총액(소득금액차감분 + 세액감면분)으로 노출한다.
     ruralSurtax: a.ruralSurtax,
     // NH-38 — 일괄·일반건물은 가산세가 신고서 단위다(자산별 입력 없음) — 그 농특세분 납부지연가산세 상세를 승계한다.

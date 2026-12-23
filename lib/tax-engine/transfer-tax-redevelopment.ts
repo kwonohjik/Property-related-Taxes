@@ -33,7 +33,7 @@ import { settleCarryoverGiftTaxForRedevelopment } from "./redevelopment-burdened
 import type { TransferBurdenedGiftBreakdown } from "./types/transfer-burdened-gift.types";
 import { runRedevelopmentGainSteps } from "./transfer-tax-redevelopment-steps";
 import { resolveRightTable2Clause, rightTable2Notices } from "./redevelopment-right-table2";
-import { calcTax } from "./transfer-tax-rate-calc";
+import { calcTaxWithLocal } from "./transfer-tax-rate-calc";
 import { applyRedevelopmentReductions } from "./transfer-tax-redevelopment-reductions";
 import {
   resolveIncomeDeduction,
@@ -45,7 +45,8 @@ import {
 } from "./transfer-tax-redevelopment-transforms";
 import type { MultiHouseSurchargeResult } from "./types/multi-house-surcharge.types";
 import { calcBasicDeduction } from "./transfer-tax-helpers";
-import { applyRate, truncateToWon } from "./tax-utils";
+import { truncateToWon } from "./tax-utils";
+import { localIncomeTaxDetailEcho, localIncomeTaxFormula, resolveLocalIncomeTax } from "./transfer-local-income-tax";
 import { REDEVELOPMENT, TRANSFER } from "./legal-codes";
 import { resolveLTHDStartDate } from "./transfer-tax-finalize";
 import { emitPenaltySteps } from "./transfer-tax-penalty-steps";
@@ -335,7 +336,7 @@ export function calculateRedevelopmentTax(
     : rateSpecialActive
       ? { ...input, suppressShortTermRate: true, suppressShortTermRateBy: incomeDeduction.eligibleId as TransferTaxInput["suppressShortTermRateBy"] }
       : input;
-  const taxResult = calcTax(taxBase, parsedRates, taxRateInput, multiHouseSurchargeResult);
+  const taxResult = calcTaxWithLocal(taxBase, parsedRates, taxRateInput, multiHouseSurchargeResult);
   const fmtPct = (r: number) => `${Math.round(r * 100)}%`;
   steps.push({
     label: "산출세액",
@@ -374,11 +375,12 @@ export function calculateRedevelopmentTax(
       legalBasis: TRANSFER.FINAL_TAX,
     });
   }
-  const localIncomeTax = truncateToWon(applyRate(determinedTax, 0.1));
-  if (determinedTax > 0) {
+  const local = resolveLocalIncomeTax({ localBasisTax: taxResult.local.calculatedTax, determinedTax, reductionAmount: cappedReductionAmount });
+  const localIncomeTax = local.localIncomeTax;
+  if (localIncomeTax > 0 || determinedTax > 0) {
     steps.push({
       label: "지방소득세",
-      formula: `${determinedTax.toLocaleString("ko-KR")} × 10%`,
+      formula: localIncomeTaxFormula(local, determinedTax),
       amount: localIncomeTax,
       legalBasis: TRANSFER.LOCAL_INCOME_TAX,
     });
@@ -404,7 +406,10 @@ export function calculateRedevelopmentTax(
   const ruralPenalty = ruralSurtaxDelayedPenalty?.penalty ?? 0;
   if (ruralSurtaxDelayedPenalty) steps.push(ruralSurtaxDelayedPenaltyStep(ruralSurtaxDelayedPenalty));
   // US-29 — 지방소득세 가산세(지방세기본법 §53~§55) — 정상 경로 finalize와 같은 leaf
-  const localIncomePenalty = computeLocalIncomePenalty(input.filingPenaltyDetails, penaltyDetail);
+  const localIncomePenalty = computeLocalIncomePenalty(input.filingPenaltyDetails, penaltyDetail, {
+    delayed: input.delayedPaymentDetails,
+    own: { determinedTax, basisDelta: local.basisDelta },
+  });
   if (localIncomePenalty) steps.push(...localIncomePenaltySteps(localIncomePenalty));
   const totalTax = determinedTax + localIncomeTax + filingDelayedPenalty + ruralSurtaxTotal + ruralPenalty + (localIncomePenalty?.total ?? 0);
   steps.push({
@@ -422,7 +427,7 @@ export function calculateRedevelopmentTax(
   // ─ Step H.5: 수정신고(경정) — 추가납부세액 + 선택적 가산세 (끝 append) ─
   // input.amendment 없으면 undefined → 무영향(additive). finalize STEP 12.5와 동일 패턴.
   const amendmentDetail = input.amendment
-    ? computeAmendment(input.amendment, determinedTax, ruralSurtaxTotal)
+    ? computeAmendment(input.amendment, determinedTax, ruralSurtaxTotal, local.basisDelta)
     : undefined;
   if (amendmentDetail) {
     for (const s of amendmentDetail.steps) steps.push({ ...s, sub: s.sub ?? true });
@@ -589,6 +594,7 @@ export function calculateRedevelopmentTax(
     penaltyTax: 0,
     penaltyBase: 0,
     localIncomeTax,
+    ...localIncomeTaxDetailEcho(local),
     penaltyDetail,
     // [echo] 농특세 총액(§99의3분 + 감면분). 종전에는 이 경로가 `ruralSurtax993`조차 싣지
     // 않아 재개발·입주권에서는 소득금액차감형 농특세까지 화면에서 0이 됐다 — `totalTax`엔 있다.

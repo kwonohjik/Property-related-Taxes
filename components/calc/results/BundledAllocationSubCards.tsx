@@ -6,6 +6,7 @@
  */
 "use client";
 
+import { LOCAL_TAX_DIRECT_LABEL, LOCAL_TAX_REFERENCE_LABEL } from "@/components/calc/results/transfer/local-income-tax-display";
 import { penaltyMethodSums } from "@/lib/tax-engine/penalty-method-of-properties";
 import { cn } from "@/lib/utils";
 import { ReductionDetailCards } from "@/components/calc/results/transfer/ReductionDetailCards";
@@ -394,13 +395,18 @@ export function AggregatedTaxSummary({ aggregated }: { aggregated: AggregateTran
            */}
           <Row
             label={
-              buildingPenaltySum > 0
+              aggregated.localIncomeTaxDetail
+                ? `지방세 납부세액 — ${LOCAL_TAX_DIRECT_LABEL}`
+                : buildingPenaltySum > 0
                 ? "지방세 납부세액 (지방소득세 = (결정세액 + 소득세법 §114조의2 가산세) × 10% — 국세기본법 §47의2~§47의4 가산세는 대상 아님)"
                 : "지방세 납부세액 (지방소득세 = 결정세액 × 10% — 국세기본법 §47의2~§47의4 가산세는 대상 아님)"
             }
             value={formatKRW(aggregated.localIncomeTax)}
             sub
           />
+          {aggregated.localIncomeTaxDetail && (
+            <Row label={LOCAL_TAX_REFERENCE_LABEL} value={formatKRW(aggregated.localIncomeTaxDetail.tenPercentReference)} sub />
+          )}
 
           {/* 농어촌특별세 — 「농어촌특별세법」 §5①1호. `totalTax`에는 이미 들어 있어
               이 행이 없으면 국세 + 지방세 합과 총납부세액이 농특세만큼 어긋난다. */}

@@ -45,7 +45,7 @@ export interface RateCalcResult {
 // 내부 유틸: 누진세율 계산 (brackets 기반)
 // ============================================================
 
-function calcProgressiveTaxFromBrackets(
+export function calcProgressiveTaxFromBrackets(
   taxBase: number,
   brackets: readonly { max?: number; rate: number; deduction: number }[],
 ): { rate: number; deduction: number; tax: number } {

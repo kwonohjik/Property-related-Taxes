@@ -219,13 +219,18 @@ export function TransferSection({ r, selectedSectionIds, phdApartment, headRows,
         {/* NH-38 — 농특세 미납분 납부지연가산세(소득세 가산세와 별도 줄) */}
         {ruralPenalty > 0 && (<View style={s.row}><Text style={s.lbl}>농어촌특별세 납부지연가산세</Text><Text style={s.val}>{fmt(ruralPenalty)}</Text></View>)}
         {localPenalty > 0 && (<View style={s.row}><Text style={s.lbl}>지방소득세 가산세</Text><Text style={s.val}>{fmt(localPenalty)}</Text></View>)}
-        {num(r.localIncomeTax) !== undefined && (<View style={s.rowLast}><Text style={s.lbl}>지방소득세 산출세액</Text><Text style={s.val}>{fmt(r.localIncomeTax)}</Text></View>)}
+        {num(r.localIncomeTax) !== undefined && (<View style={s.rowLast}><Text style={s.lbl}>{localTaxLabel(r)}</Text><Text style={s.val}>{fmt(r.localIncomeTax)}</Text></View>)}
       </View>
       {showLossOffset && <LossOffsetTable lossTable={aggLossTable} />}
       <TransferSplitSection r={r} phdApartment={phdApartment} />
       <PdfNoteSection lines={noteLines} />
     </>
   );
+}
+
+/** 지방소득세 줄 — 값은 감면 뒤 금액이다. 소득세의 10%와 다른 결과는 세율 근거를 라벨에 적는다. */
+function localTaxLabel(r: R): string {
+  return r.localIncomeTaxDetail ? "지방소득세 결정세액 (지방세법 §103의3 세율)" : "지방소득세 산출세액";
 }
 
 /**
@@ -609,7 +614,7 @@ export function TransferMultiSection({ r, selectedSectionIds, codeRows }: { r: R
         {codeLines("소득세 감면세액")}
         {/* NH-38·US-29 — 집계 totalTax에 들어가는 두 가산세(단건 표와 같은 라벨, pdf-transfer-06) */}
         {aggRuralPenalty > 0 && (<View style={s.row}><Text style={s.lbl}>농어촌특별세 납부지연가산세</Text><Text style={s.val}>{fmt(aggRuralPenalty)}</Text></View>)}
-        <View style={finalDue === undefined ? s.rowLast : s.row}><Text style={s.lbl}>지방소득세 산출세액</Text><Text style={s.val}>{fmt(r.localIncomeTax)}</Text></View>
+        <View style={finalDue === undefined ? s.rowLast : s.row}><Text style={s.lbl}>{localTaxLabel(r)}</Text><Text style={s.val}>{fmt(r.localIncomeTax)}</Text></View>
         {aggLocalPenalty > 0 && (<View style={s.row}><Text style={s.lbl}>지방소득세 가산세</Text><Text style={s.val}>{fmt(aggLocalPenalty)}</Text></View>)}
         {priorPaidLocal > 0 && (<View style={s.row}><Text style={s.lbl}>지방세 기납부 세액</Text><Text style={s.val}>- {fmt(priorPaidLocal)}</Text></View>)}
         {priorPaidLocal > 0 && ((num(r.settlementLocalRefund) ?? 0) > 0

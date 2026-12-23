@@ -106,7 +106,7 @@ export default function TransferTaxGuidePage() {
           <p className={pCls}>
             <strong>양도소득세</strong>는 토지·건물 등 부동산을 양도(매도·교환·현물출자)할 때
             발생하는 차익(양도가액 − 취득가액)에 부과하는 국세입니다.
-            소득세법 제94조~제104조에 근거하며, 지방소득세 10%가 별도로 부과됩니다.
+            소득세법 제94조~제104조에 근거하며, 지방소득세가 별도로 부과됩니다(지방세법 §103의3 세율 — 중과 가산율이 소득세와 같으면 소득세의 10%와 같음).
           </p>
           <div className="grid sm:grid-cols-2 gap-4">
             <div className="rounded-lg border bg-card p-4 space-y-1">
@@ -144,7 +144,7 @@ export default function TransferTaxGuidePage() {
             <p className="text-muted-foreground pl-4">× 세율 (6%~45%, 다주택 중과 시 +{addonPct("multi_house_2")}~{addonPct("multi_house_3plus")}%p)</p>
             <p className="border-t pt-1 font-semibold text-foreground">= 산출세액</p>
             <p className="text-muted-foreground pl-4">- 세액공제·감면</p>
-            <p className="border-t pt-1 font-bold text-primary">= 결정세액 + 지방소득세 10%</p>
+            <p className="border-t pt-1 font-bold text-primary">= 결정세액 + 지방소득세</p>
           </div>
           <div className={calloutCls}>
             <strong>환산취득가액</strong>이란 취득 당시 실거래가를 알 수 없을 때
