@@ -87,9 +87,6 @@ export function buildPr2Detail(
       warnings: caResult.warnings,
     };
     warningsDelta.push(...caResult.warnings);
-    for (const rule of caResult.appliedRules) {
-      if (!warningsDelta.includes(rule)) warningsDelta.push(rule);
-    }
     if (caResult.adjustedShareCount !== shareCount) {
       warningsDelta.push(
         `자본조정 환산 후 주식수(${caResult.adjustedShareCount}) ≠ 입력 양도 주식수(${shareCount}) — 입력 확인 권장.`,

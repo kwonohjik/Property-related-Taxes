@@ -373,6 +373,10 @@ export function StockTransferTaxResultView({
 
         {/* 취득 후 상장 환산 산식 카드 (정보용 — postListingDetail 있을 때) */}
         <PostListingDetailCard result={result} />
+
+        {/* 자본조정 — 비과세여도 정보용 취득가액·주식수에 반영된다 */}
+        {result.capitalAdjustmentsDetail && <CapitalAdjustmentsTimelineCard detail={result.capitalAdjustmentsDetail} />}
+        {result.lotCapitalAdjustmentsDetail && <LotCapitalAdjustmentsCard detail={result.lotCapitalAdjustmentsDetail} />}
         </PrintSection>
 
         {/* ── 증권거래세 (정보용) — 양도소득세와 별도 납부 ── */}

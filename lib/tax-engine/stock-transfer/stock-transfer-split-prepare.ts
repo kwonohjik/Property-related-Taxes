@@ -42,7 +42,7 @@ export function prepareSplitLots(
   // 의제취득일 전 매수 lot — 영 §176의2④2호 ② (자본조정 희석보다 앞) + ① ctx(매도 lot 별 비교는 allocateLots)
   const clause1 = buildPreDeemedLotClause1Context(input, is94_4);
   const preDeemedLots = applyPreDeemedToLots(input.acquisitionLots!, input.marketType, is94_4, clause1.ctx !== undefined);
-  warnings.push(...preDeemedLots.warnings, ...clause1.warnings, ...clause1.appliedRules);
+  warnings.push(...preDeemedLots.warnings, ...clause1.warnings);
   if (preDeemedLots.applied) appliedRules.push("의제취득일물가상승가산");
   else if (clause1.ctx) {
     warnings.push("① 비교를 골랐지만 의제취득일 전 매수 lot 이 없어 비교할 대상이 없습니다(소득세법 시행령 §176의2④).");
@@ -54,8 +54,6 @@ export function prepareSplitLots(
     effectiveLots = ca.adjustedLots;
     lotCapitalAdjustmentsDetail = ca.perLotApplied;
     warnings.push(...ca.warnings);
-    // 자본조정 규칙은 warnings로 전달 — 단일모드(pr2-detail.ts) 패턴 일치, appliedRules union 미변경
-    for (const r of ca.appliedRules) if (!warnings.includes(r)) warnings.push(r);
   }
   const lotMatchingDetail = allocateLots(
     effectiveLots,

@@ -420,7 +420,7 @@ export function calculateStockTransferTaxInternal(input: StockTransferInput): St
    */
   if (rawTransferIncome < 0 && classification.basicDeductionGroup === "stock") {
     // ⚠️ 국내 `appliedRules`는 **마커 union**이라 조문 문자열이 들어가지 않는다 —
-    //    이 엔진의 규약은 「마커는 appliedRules · 조문은 warnings」다(같은 파일 STEP 9 주석).
+    //    설명 문장은 `warnings`에 싣는다(조문만 있는 줄은 싣지 않는다).
     //    국외(`foreign-stock.ts`)는 `appliedRules`가 자유 문자열이라 거기에 근거를 싣는다.
     //    문장 안에 §94①3호·§102②가 이미 들어 있어 근거는 화면에 그대로 보인다.
     warnings.push(stockLossOffsetNotice(rawTransferIncome));
@@ -525,10 +525,8 @@ export function calculateStockTransferTaxInternal(input: StockTransferInput): St
     input.priorMajorShareholderTax,
   );
   if (clause168_2Deducted > 0) {
-    // 규칙 마커는 `appliedRules`(결과 배지) · 조문 문자열은 `warnings`(산식 각주) —
-    // 두 축이 다르다. 마커만 넣으면 화면이 조문을 못 찾고, 조문만 넣으면 배지가 안 뜬다.
+    // 조문은 배지(`RULE_BADGE_LAW_MAP`)와 결과 행 「영 §168②」가 보여 준다 — 경고로 내지 않는다.
     appliedRules.push("§168②대주주기납부차감");
-    warnings.push(STOCK.CLAUSE_168_2_PRIOR_MAJOR_CREDIT);
   }
 
   // ──────────────────────────────────────────────────────────
@@ -539,7 +537,6 @@ export function calculateStockTransferTaxInternal(input: StockTransferInput): St
     clause168_2Applicable: isClause168_2Applicable, priorMajorShareholderTax: input.priorMajorShareholderTax,
   });
   const finalizeResult = finalizeStockTax(calculatedTax, input, 0, localBasis?.calculatedTax);
-  warnings.push(...(finalizeResult.appliedRules ?? []));
   // 2015.7.1. 전 양도분은 종전 가산세 규정(산출세액 기준 등) — 현행 기준 계산임을 세액 불변으로 고지한다(V-18).
   const penaltyEraNotice = stockFilingPenaltyEraNotice({
     filingViolation: input.filingViolation,

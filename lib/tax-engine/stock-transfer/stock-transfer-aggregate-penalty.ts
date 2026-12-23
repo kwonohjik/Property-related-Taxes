@@ -26,7 +26,6 @@ import { REVISED_FILING_NOT_COMPUTED_NOTICE } from "../data/revised-filing-notic
 import {
   computeStockFilingPenalty,
   computeStockLatePaymentPenalty,
-  STOCK_PENALTY_RULE_REFS,
   type FilingAxisFields,
 } from "./stock-transfer-finalize";
 
@@ -89,11 +88,10 @@ export function stripItemPenalties(items: StockTransferResult[]): StockTransferR
       latePaymentPenalty: 0,
       // 가산세를 뺀 결정세액으로 되돌린다 — finalize 의 `determinedTax` 와 같은 식이다.
       finalTax: Math.max(0, floorTen(r.calculatedTax - foreignCredit - r.electronicFilingCredit)),
-      // 값과 함께 **조문 표시도** 걷는다 — 안 그러면 「가산세 0인데 §47조의3 40% 배지」가 남는다
+      // 값과 함께 **신고 단위 고지도** 걷는다 — 안 그러면 「가산세 0인데 가산세 고지」가 남는다
       // (메모리 `feedback_engine_result_display_drift`).
       warnings: (r.warnings ?? []).filter(
         (w) =>
-          !STOCK_PENALTY_RULE_REFS.includes(w) &&
           w !== FILING_PENALTY_BASE_ERA_NOTICE &&
           w !== ELECTRONIC_FILING_CREDIT_NOT_APPLIED_NOTICE &&
           w !== REVISED_FILING_NOT_COMPUTED_NOTICE,

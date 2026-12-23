@@ -31,6 +31,7 @@ export function buildPreDeemedLotsDetail(args: {
           clause1: {
             method: summary.method,
             deemedStdPerShare: summary.deemedStdPerShare,
+            ...(summary.stdBasis ? { stdBasis: summary.stdBasis } : {}),
             soldShares: summary.soldShares,
             clause1Shares: summary.clause1Shares,
             otherShares: summary.otherShares,
