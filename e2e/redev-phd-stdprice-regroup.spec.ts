@@ -221,4 +221,21 @@ test.describe("재개발 §164⑦ PHD — 기준시가 항목축 재편", () => 
     // 전기 건물 기준시가 계산서도 «전기» 제목으로 나온다
     await expect(page.getByText(/전기 · 재개발 환산 §164⑧ 준용 \(2004년\)/).first()).toBeAttached();
   });
+
+  test("P-6: 최초공시일의 월·일을 0부터 다시 쳐도 화면이 유지된다", async ({ page }) => {
+    test.setTimeout(60_000);
+    await openAssetStep(page, "2005-04-09");
+    const crashes: string[] = [];
+    page.on("pageerror", (e) => crashes.push(e.message));
+    const date = page.locator('[data-field="redevFirstDisclosureDate"]');
+    for (const [label, typed, shown] of [["월", "05", "05"], ["일", "09", "09"]] as const) {
+      const box = date.getByLabel(label, { exact: true });
+      await box.click();
+      await box.press("ControlOrMeta+a");
+      await box.pressSequentially(typed, { delay: 80 });
+      await expect(box).toHaveValue(shown);
+    }
+    await expect(page.getByTestId("redev-phd-same-sum-notice")).toBeVisible();
+    expect(crashes).toEqual([]);
+  });
 });

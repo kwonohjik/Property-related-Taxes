@@ -9,7 +9,7 @@ import { parseAmount, parseDecimal } from "@/lib/calc/number-parse";
 import { isRedevPhdTriggered } from "@/lib/calc/redev-phd-trigger";
 import { redevPreApprovalAcquisitionDate } from "@/lib/calc/redev-carryover-acq-mode";
 import { effectiveRedevLandPricePerSqmAtAcq } from "@/lib/calc/transfer-pre1990-redev-bridge";
-import { toDate } from "@/lib/api/date-coerce";
+import { toOptionalDate } from "@/lib/api/date-coerce";
 import { resolveSec164_7Proviso } from "@/lib/tax-engine/sec164-7-proviso";
 import type { Sec164_7PriorInputs } from "@/lib/tax-engine/sec164-7-proviso";
 import type { Sec164_7Proviso } from "@/lib/tax-engine/sec164-7-proviso";
@@ -48,17 +48,22 @@ export function redevPhdPriorInputs(asset: AssetForm): Sec164_7PriorInputs {
   };
 }
 
-/** 준용 판정에 넣을 사실(전기 자료 제외). §164⑦ 본문이 발동하지 않았거나 합계를 낼 수 없으면 null. */
+/**
+ * 준용 판정에 넣을 사실(전기 자료 제외). §164⑦ 본문이 발동하지 않았거나 합계를 낼 수 없으면 null.
+ * 화면이 그릴 때마다 부르므로 던지지 않는다 — 날짜를 고쳐 치는 도중에는 `2005-04-00`이 들어온다.
+ */
 export function redevPhdProvisoFacts(asset: AssetForm, isFractionalSplit?: boolean) {
   if (!isRedevPhdTriggered(asset, isFractionalSplit)) return null;
   const sums = redevPhdSums(asset);
-  if (!sums) return null;
+  const acquisitionDate = toOptionalDate(redevPreApprovalAcquisitionDate(asset));
+  const firstDisclosureDate = toOptionalDate(asset.redevFirstDisclosureDate);
+  if (!sums || !acquisitionDate || !firstDisclosureDate) return null;
   return {
     sumAtAcq: sums.atAcq,
     sumAtFirst: sums.atFirst,
     landArea: parseDecimal(asset.redevLandArea),
-    acquisitionDate: toDate(redevPreApprovalAcquisitionDate(asset), "acquisitionDate"),
-    firstDisclosureDate: toDate(asset.redevFirstDisclosureDate, "redevFirstDisclosureDate"),
+    acquisitionDate,
+    firstDisclosureDate,
   };
 }
 

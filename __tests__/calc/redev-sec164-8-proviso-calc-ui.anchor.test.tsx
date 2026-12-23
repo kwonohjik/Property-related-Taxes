@@ -98,6 +98,20 @@ function Host({ initial, spy }: { initial: AssetForm; spy: (p: Partial<AssetForm
 }
 const type = (id: string, v: string) => fireEvent.change(screen.getByTestId(id), { target: { value: v } });
 
+describe("날짜를 고쳐 치는 도중(월·일 첫 글자 0)", () => {
+  // DateInput은 연·월·일이 모두 차 있으면 「2005-04-00」·「2005-00-09」를 그대로 내보낸다.
+  it.each([
+    { acquisitionDate: "2005-04-00" },
+    { acquisitionDate: "2005-00-09" },
+    { redevFirstDisclosureDate: "2005-05-00" },
+  ])("%o — 화면이 죽지 않고 판정을 미룬다", (over) => {
+    const a = case44({ ...APPLIED, ...over });
+    expect(() => render(<RedevelopmentValuationSection asset={a} onChange={() => {}} />)).not.toThrow();
+    expect(screen.queryByTestId("redev-phd-same-sum-notice")).toBeNull();
+    expect(() => V(a)).not.toThrow();
+  });
+});
+
 describe("⑤ — 버튼 → 모달 → 적용", () => {
   it("세 칸을 채워 적용하면 한 번의 patch로 저장되고 미리보기가 141,221,534로 돌아온다", () => {
     const spy = vi.fn();
@@ -147,6 +161,20 @@ describe("⑤ — 버튼 → 모달 → 적용", () => {
     fireEvent.click(screen.getByRole("button", { name: "§164⑧ 준용 가액 계산" }));
     fireEvent.click(screen.getByRole("button", { name: "전기 공시지가 조회" }));
     await waitFor(() => expect((screen.getByTestId("sec164-7-prior-land") as HTMLInputElement).value).toBe("200,400"));
+  });
+
+  it("공시일을 확인하지 못하면 이전 조정월수를 남기지 않는다", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      const y = new URL(url, "http://x").searchParams.get("year")!;
+      return { ok: true, json: async () => ({ price: 945000, year: y }) };
+    }));
+    render(<Host initial={case44(APPLIED)} spy={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "다시 계산" }));
+    expect((screen.getByTestId("sec164-7-adjust-months") as HTMLInputElement).value).toBe("12");
+    fireEvent.click(screen.getByRole("button", { name: "전기 공시지가 조회" }));
+    await waitFor(() => expect(screen.getByTestId("sec164-7-lookup-message").textContent).toContain("직접 입력"));
+    expect((screen.getByTestId("sec164-7-adjust-months") as HTMLInputElement).value).toBe("");
+    expect((screen.getByRole("button", { name: "적용" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("기준이 바뀐 자료는 다시 계산하라고 알리고 모달에 옛 값을 띄우지 않는다", () => {

@@ -124,7 +124,7 @@ function ProvisoForm({
         return;
       }
       const months = acqHit.ok ? deriveAdjustmentMonths("prev", acqHit.json, prior.json).months : null;
-      set({ landPricePerSqm: String(prior.json.price), ...(months !== null ? { adjustMonths: String(months) } : {}) });
+      set({ landPricePerSqm: String(prior.json.price), adjustMonths: months !== null ? String(months) : "" });
       setLookup({
         status: months !== null ? "done" : "error",
         message:
