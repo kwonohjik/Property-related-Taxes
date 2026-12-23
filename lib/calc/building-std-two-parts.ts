@@ -18,6 +18,7 @@ import { parseAmount } from "@/lib/calc/number-parse";
 import { effectiveSelfOwns } from "./self-owns-scope";
 import { calcLandStdPriceAtAcq } from "./transfer-tax-split-acq-mode";
 import { isSeparateAcquisition } from "./transfer-tax-split-acq-mode";
+import { bgHouseSplitMode } from "./bg-house-split";
 import { usesTransferAreaForAcqStdPrice } from "./transfer-tax-api-helpers";
 import { fieldError } from "./transfer-tax-validate-field";
 import { phdFlagEffective } from "./phd-toggle-scope";
@@ -39,13 +40,33 @@ export function buildingStdTwoPartsApplies(asset: Scope): boolean {
 }
 
 /**
+ * 부담부증여 · 건물(토지 제외) · 양쪽 소유 · 같은 날 — 양도시(§159 평가·환산 분모)·취득시(채무비율·환산 분자) 기준시가 = 토지분 + 건물분.
+ * ④는 이 자산을 「단일 공시가격」으로 보낸다(총액을 `buildingStdPriceAt*`에 통째로 · 토지 0) — 총액이 토지분만이면 엔진의 취득가액·환산이 모두 토지분이었다
+ * (계획서 building-std-land-only-other-paths P3 · 실측 보충적 5,684,117 vs 4,093,676). 파트 칸을 쓰는 부담부증여 분리(`bgHouseSplitMode` — 날짜 다름·이월과세 파트)는 제외.
+ */
+export function buildingStdBgTwoPartsApplies(asset: AssetForm): boolean {
+  return (
+    asset.assetKind === "building" &&
+    asset.transferType === "burdened_gift" &&
+    (effectiveSelfOwns(asset) ?? "both") === "both" &&
+    !isSeparateAcquisition(asset) &&
+    bgHouseSplitMode(asset) === undefined
+  );
+}
+
+/** 양도시 두 칸 — F-2 경로 ∨ 부담부증여. 판매 블록(`BuildingSaleStdParts`)·⑧ 양도시 절반·`withBuildingStdTotals` 양도시 쪽이 같은 술어. */
+export function buildingStdTransferTwoPartsApplies(asset: AssetForm): boolean {
+  return buildingStdTwoPartsApplies(asset) || buildingStdBgTwoPartsApplies(asset);
+}
+
+/**
  * 취득시 두 칸 — 위 경로(양쪽 소유 · 매수) **또는** 토지·건물 소유자 분리(취득원인 무관 · 같은 날 · 부담부증여 아님).
  * 소유자 분리 건물은 엔진이 건물분을 「총액 − 토지분」으로 구한다(`calcDerivedBuildingStdAtAcq`) — 총액이 토지분만이면 건물분이 0이었다
  * (계획서 building-std-land-only-other-paths P4·P5 · Q-3 a: 총액 = 토지분 + 건물분으로 맞추면 엔진 그대로 건물분이 복원된다).
  * 부담부증여 소유자 분리는 `bgOwnerSplitActive` 블록이 따로 받는다.
  */
 export function buildingStdAcqTwoPartsApplies(asset: AssetForm): boolean {
-  if (buildingStdTwoPartsApplies(asset)) return true;
+  if (buildingStdTwoPartsApplies(asset) || buildingStdBgTwoPartsApplies(asset)) return true;
   return (
     asset.assetKind === "building" &&
     asset.transferType !== "burdened_gift" &&
@@ -84,7 +105,7 @@ const TRANSFER_KEYS: (keyof AssetForm)[] = ["standardPricePerSqmAtTransfer", "tr
 export function withBuildingStdTotals(prev: AssetForm, patch: Partial<AssetForm>): Partial<AssetForm> {
   const next = { ...prev, ...patch } as AssetForm;
   const acq = buildingStdAcqTwoPartsApplies(next);
-  const transfer = buildingStdTwoPartsApplies(next);
+  const transfer = buildingStdTransferTwoPartsApplies(next);
   if (!acq && !transfer) return patch;
   const touched = (keys: (keyof AssetForm)[]) => keys.some((k) => k in patch);
   const out: Partial<AssetForm> = { ...patch };
@@ -124,7 +145,7 @@ const STALE = "합계가 토지분 + 건물분과 다릅니다 — 전에 저장
 
 /** ⑧ 양도시 절반 — 두 부분이 다 있고 저장된 총액이 그 합인지. 일괄양도 안분 키(실지취득 포함)도 이것을 쓴다. */
 export function buildingStdTransferPartsError(asset: AssetForm, label: string): string | null {
-  if (!buildingStdTwoPartsApplies(asset)) return null;
+  if (!buildingStdTransferTwoPartsApplies(asset)) return null;
   if (buildingTransferLandStd(asset) == null)
     return fieldError("standardPricePerSqmAtTransfer", `${label}: 양도시 토지 공시지가(원/㎡)와 토지 면적을 입력하세요. ${RULE}.`);
   if (!(parseAmount(asset.buildingStandardPriceAtTransfer ?? "") > 0))

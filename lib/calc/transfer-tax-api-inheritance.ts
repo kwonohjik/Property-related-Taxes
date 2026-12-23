@@ -17,6 +17,7 @@ import { isBgPreDeemedAsset } from "./bg-pre-deemed";
 import { bgSec163_9ProvisoKind, bgSec163_9ReportedField } from "./bg-163-9-proviso";
 import { preDeemedSentStdPrices } from "./pre-deemed-auto-std-price";
 import { inheritanceIncidentalCostPayload } from "./inheritance-incidental-cost";
+import { multiParcelIgnoresAssetSec163_9 } from "./multi-parcel-sec163-9";
 import {
   sec164HouseStatus,
   sec164CommercialStatus,
@@ -56,6 +57,8 @@ export function buildInheritedAcquisitionPayload(
   // D2(건물 상속·증여 + 토지 매매) — 건물 평가액은 건물 파트 취득가액 칸(`buildingAcquisitionPrice`)이 정본이다. 자산 단위 의제는
   // 파트 가액을 덮지 못하면서 결과에 실제와 다른 취득가액 단계를 남긴다(V-11) → 보내지 않는다(⑫ Y7이 직접 호출을 막는다).
   if (effectiveBuildingCauseMix(primary)) return {};
+  // 다필지 — 엔진은 필지 칸만 읽는다. 자산 단위 ①②③은 세액에 닿지 않고, 의제취득일 전 빈 ①은 ⑫가 400으로 막았다(3차 V-6 · C-4).
+  if (multiParcelIgnoresAssetSec163_9(primary)) return {};
   // 부담부증여는 §159가 취득가액을 정한다 — 의제취득일 전 토지·주택·상가·건물(`isBgPreDeemedAsset`)만 그 A를 3자 max·의제취득일 기준시가로 정하려고 싣는다
   // (계획서 inheritance-pre-deemed-clause-b-revisit.plan.md §18). 그 밖은 ①② 칸이 화면에 없어 남은 값이 엔진에 닿으면 안 된다(결함 R).
   // 의제취득일 이후 × §163⑨ 단서 구간(토지 1호 · 단독주택 2호)은 예외 — §159①1호 A가 평가액과 §164 가액 중 큰 금액이라 ②와 비교하려고 싣는다

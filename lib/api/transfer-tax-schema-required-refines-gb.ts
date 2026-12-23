@@ -355,7 +355,7 @@ export function refineGbPropertyRequired(
       partSatisfied(v.landAcqMode, v.landAcquisitionPrice, v.landSalesCaseValue) &&
       partSatisfied(v.buildingAcqMode, v.buildingAcquisitionPrice, v.buildingSalesCaseValue);
     if (!anyInherited && !data.useEstimatedAcquisition && !partsSatisfied && !(bundled > 0))
-      issue(["bundledAcquisitionPrice"], "증축이 있는 일반건물 — 토지·건물1 일괄 취득가액이 필요합니다 (사례 33 · 소득세법 §97①1호)");
+      issue(["bundledAcquisitionPrice"], "증축이 있는 일반건물 — 토지·건물1 일괄 취득가액이 필요합니다 (소득세법 §97①1호)");
   }
 
   refineGbCarryover(v, issue, data);

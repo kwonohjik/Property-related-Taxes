@@ -126,6 +126,16 @@ export interface RedevelopmentFormSlice {
   /** 최초공시 당시 건물 기준시가 (원, 총액) — 수동 입력 */
   redevBuildingStdPriceAtFirst: string;
 
+  // ─ §164⑦ 산식 괄호 단서(§164⑧ 준용) 전기 자료 — 두 시점 합계가 같을 때만 쓴다(`lib/calc/redev-phd-same-sum.ts`) ─
+  /** 전기(취득 직전 고시분) 토지 ㎡당 개별공시지가 (원/㎡) */
+  redevPhdPriorLandPricePerSqm: string;
+  /** 전기 건물 기준시가 (원, 총액) — "0"은 자료 있음, ""은 미입력 */
+  redevPhdPriorBuildingStdPrice: string;
+  /** 기준시가 조정월수 (「소득세법 시행규칙」 §80②1호) — 비우면 계산하지 않는다(12로 대신하지 않음) */
+  redevPhdAdjustMonths: string;
+  /** 위 자료를 적용할 때의 취득일·최초공시일·지번. 지금 값과 다르면 다른 취득의 자료라 쓰지 않는다. 서버로 보내지 않는다. */
+  redevPhdPriorBasis: string;
+
   /**
    * D — 관리처분 인가일 주택공시가격 (원, 단일 라목값).
    * 환산 모드 + 환산취득가 산정 시 필수 (§166③ 분모).

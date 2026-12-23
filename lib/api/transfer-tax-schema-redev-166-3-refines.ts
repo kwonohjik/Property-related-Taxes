@@ -7,10 +7,12 @@
  * (`transfer-tax-burdened-gift-step.ts` `redevSec166Conversion` — 이 경우 본문의 `useEstimatedAcquisition`이 false여도 §166③을 쓴다).
  */
 import { z } from "zod";
+import { toDate } from "@/lib/api/date-coerce";
 import { isHousingContribEstimatedAxes } from "@/lib/tax-engine/redevelopment-branch-gate";
 import { computeSangjeungbeopValuation } from "@/lib/tax-engine/burdened-gift-valuation";
 import { resolveBgAcquisitionBasis } from "@/lib/tax-engine/burdened-gift-valuation";
 import { scaleBurdenedGiftInfo } from "@/lib/tax-engine/burdened-gift-valuation";
+import { resolveSec164_7Proviso, SEC164_7_PRIOR_REQUIRED_MESSAGE } from "@/lib/tax-engine/sec164-7-proviso";
 import type { BurdenedGiftInfo } from "@/lib/tax-engine/types/transfer-burdened-gift.types";
 
 type Redev166_3Like = {
@@ -54,10 +56,10 @@ export function refineRedevelopment166_3Inputs(
     });
     if (isHousingEstimated) {
       if (!rd.housingStdPriceAtAcq || (rd.housingStdPriceAtAcq as number) <= 0) {
-        issue("housingStdPriceAtAcq", "단독주택 출자 환산취득가 — 취득당시 개별주택가격(§166③ 분자) 필수");
+        issue("housingStdPriceAtAcq", "주택 출자 환산취득가 — 취득당시 주택공시가격(§166③ 분자) 필수");
       }
       if (!rd.housingStdPriceAtApproval || (rd.housingStdPriceAtApproval as number) <= 0) {
-        issue("housingStdPriceAtApproval", "단독주택 출자 환산취득가 — 인가당시 개별주택가격(§166③ 분모) 필수");
+        issue("housingStdPriceAtApproval", "주택 출자 환산취득가 — 인가당시 주택공시가격(§166③ 분모) 필수");
       }
     }
 
@@ -107,7 +109,7 @@ export function refineRedevelopment166_3Inputs(
       }
       // 분자(취득당시 개별주택가격 P_A)도 엔진이 쓰는 그대로 — 최초공시일 전 취득이면 §164⑦ 본문 입력으로 만들고, 아니면 직접 입력.
       // 비면 엔진은 P_A = 0으로 취득가액 0을 오류 없이 계산했다(⑧은 막는다 — 계획서 같은 곳).
-      if (rd.originalAssetType !== "land" && !positive(rd.acquisitionHousingPrice)) {
+      if (rd.originalAssetType !== "land") {
         // 이월과세(부담부증여 아님)면 당초 증여자 취득일로 본다 — 엔진 A의 취득일·⑧(`redevPreApprovalAcquisitionDate`)과 같다
         //   (「소득세법」 제97조의2①1호 · 계획서 `redev-carryover-phd-donor-date.plan.md` D-2). 컴패니언은 `transferType` 대신 `burdenedGiftInfo`로 부담부증여를 안다.
         const donorDate = data.carryoverTaxation?.donorAcquisitionDate;
@@ -119,8 +121,23 @@ export function refineRedevelopment166_3Inputs(
           positive(rd.firstDisclosureHousingPrice) && positive(rd.landArea) &&
           positive(rd.landPricePerSqmAtAcq) && typeof rd.buildingStdPriceAtAcq === "number" && rd.buildingStdPriceAtAcq >= 0 &&
           positive(rd.landPricePerSqmAtFirst) && typeof rd.buildingStdPriceAtFirst === "number" && rd.buildingStdPriceAtFirst >= 0;
-        if (!preDisclosureMain)
+        if (!preDisclosureMain && !positive(rd.acquisitionHousingPrice))
           issue("acquisitionHousingPrice", "환산 모드 — 취득당시 주택공시가격(§166③ 분자) 필수 — 최초공시일 전 취득이면 §164⑦ 본문 입력(최초공시 주택가격·토지·건물 기준시가)");
+        // 본문이 발동하고 두 시점 합계가 같으면 산식 괄호 단서(§164⑧ 준용) — 전기 자료가 없는 요청을 비율 1로 계산하지 않는다(엔진·⑧과 같은 함수).
+        if (preDisclosureMain) {
+          const area = rd.landArea as number;
+          const proviso = resolveSec164_7Proviso({
+            sumAtAcq: (rd.landPricePerSqmAtAcq as number) * area + (rd.buildingStdPriceAtAcq as number),
+            sumAtFirst: (rd.landPricePerSqmAtFirst as number) * area + (rd.buildingStdPriceAtFirst as number),
+            landArea: area,
+            acquisitionDate: toDate(acq, "acquisitionDate"),
+            firstDisclosureDate: toDate(first, "redevelopment.firstDisclosureDate"),
+            priorLandPricePerSqm: rd.priorLandPricePerSqm as number | undefined,
+            priorBuildingStdPrice: rd.priorBuildingStdPrice as number | undefined,
+            stdPriceAdjustMonths: rd.stdPriceAdjustMonths as number | undefined,
+          });
+          if (proviso.kind === "needs_input") issue("priorLandPricePerSqm", SEC164_7_PRIOR_REQUIRED_MESSAGE);
+        }
       }
     }
   }

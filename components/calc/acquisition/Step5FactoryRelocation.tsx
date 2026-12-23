@@ -10,6 +10,7 @@ import { TaxHelp } from "@/components/calc/inputs/TaxHelp";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { factoryRelocDatePreview } from "@/lib/calc/acquisition-business-reduction-fields";
 import { factoryRelocFlags } from "@/lib/calc/acquisition-business-reduction-fields";
+import { factoryRelocIndustryText } from "@/lib/calc/acquisition-business-reduction-fields";
 import { factoryRelocKnownTaxBase } from "@/lib/calc/acquisition-business-reduction-fields";
 import { trialRunDaysOf } from "@/lib/calc/acquisition-business-reduction-fields";
 import { competingReductionNames } from "@/lib/calc/acquisition-veteran-calamity-fields";
@@ -54,7 +55,9 @@ export function Step5FactoryRelocation({ form, set }: Props) {
           details={`## 요건 (§80① · 시행규칙 §8)
 - **대도시**(시행령 §39): 과밀억제권역(「산업집적활성화 및 공장설립에 관한 법률」을 적용받는 **산업단지는 제외**)에서 공장시설을 갖추고 직접 사업을 하던 자 — 산업단지에서 옮기면 감면하지 않습니다
 - 이전지는 **과밀억제권역 외**의 지역으로서 공장 설치가 금지·제한되지 않는 지역
-- 공장의 업종·규모(§8①): 제조업 등, 생산설비 건축물 연면적 **200㎡ 이상**
+- 공장의 업종·규모(§8①): 생산설비 건축물 연면적 **200㎡ 이상**이고 업종은 취득일에 따라 다릅니다
+  - **2026.1.1. 이후 취득**: 한국표준산업분류의 제조업과 전기, 가스, 증기 및 공기조절 공급업(「지방세특례제한법 시행규칙」 부칙(제601호, 2025.12.31.) 제2조)
+  - **2025.12.31. 이전 취득**: 「지방세법 시행규칙」 별표 2의 업종 — 1~24호에 열거된 제조업(산업용 기계 및 장비 수리업은 없음), 전기·가스·증기 및 공기조절 공급업, 수도사업, 비금속광물 광업, 자동차 및 모터사이클 수리업. 같은 표 29호(도관 가스업·상수도업·차량 정비·수리업·연탄 제조업·얼음 제조업·등록 신문·뉴스통신 인쇄업·지역난방사업·전기업)는 제외합니다
 - **§8② 요건 — 날짜로 판정합니다**
   - 이전한 공장의 사업을 시작하기 **이전에 취득**
   - 대도시 공장을 **6개월(임차 2년) 이상 계속 조업**한 뒤 중단
@@ -110,7 +113,7 @@ export function Step5FactoryRelocation({ form, set }: Props) {
               size="sm"
               data-testid="factory-reloc-industry-scale"
               title="공장 업종·규모 요건 충족 (시행규칙 §8①)"
-              description="제조업 등 대상 업종이고 생산설비 건축물 연면적(옥외 기계·저장시설 수평투영면적 포함)이 200㎡ 이상입니다 · 선택하지 않으면 감면하지 않습니다"
+              description={`${factoryRelocIndustryText(f.acquisitionDate)}이고 생산설비 건축물 연면적(옥외 기계·저장시설 수평투영면적 포함)이 200㎡ 이상입니다 · 선택하지 않으면 감면하지 않습니다`}
               checked={form.factoryRelocIndustryScale}
               onCheckedChange={(v) => set("factoryRelocIndustryScale", v)}
             />

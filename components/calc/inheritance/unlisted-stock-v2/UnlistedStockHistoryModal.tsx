@@ -154,7 +154,7 @@ export function UnlistedStockHistoryModal({
           >
             저장된 비상장주식 평가 이력이 없습니다.
             <br />
-            <span className="text-xs text-gray-600 dark:text-gray-400 mt-1 block">사례 6 등을 먼저 계산·저장해 보세요.</span>
+            <span className="text-xs text-gray-600 dark:text-gray-400 mt-1 block">비상장주식 평가를 먼저 계산·저장해 보세요.</span>
           </p>
         )}
 

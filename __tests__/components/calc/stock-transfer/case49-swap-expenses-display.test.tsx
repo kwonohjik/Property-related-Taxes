@@ -66,6 +66,8 @@ describe("U-41: 사례 49 카드 ④ — 개산공제 echo", () => {
     const card = screen.getByTestId("case49-formula-card");
     expect(card.textContent).toContain("= 취득기준시가 × 1% = 40,000,000 × 1% = 400,000");
     expect(screen.queryByTestId("case49-swap-note")).toBeNull();
+    expect(card.textContent).toContain("환산취득가 산식 풀어쓰기");
+    expect(card.textContent).not.toMatch(/사례\s*\d/); // 교재 번호는 화면에 쓰지 않는다
   });
 
   it("실비 500,000,000 → 단서 발동 · ④는 400,000 그대로 · 단서 줄에 500,000,000 · 세액 불변", () => {

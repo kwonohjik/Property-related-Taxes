@@ -203,12 +203,12 @@ export const REDEV_FIELD_JUMP_CASES: FieldJumpCase[] = [
   // ── 환산 — 단독주택 출자 §166③ 2-point(주택+입주권+수령+환산) ──
   {
     name: "redev: redevHousingStdPriceAtAcq", field: "redevHousingStdPriceAtAcq", step: 0, assetIndex: A,
-    message: /^자산: 단독주택 출자 환산취득가 — 취득당시 개별주택가격/,
+    message: /^자산: 주택 출자 환산취득가 — 취득당시 주택공시가격/,
     form: right({ redevSettlementDirection: "receive", redevSettlementAmount: "30000000", useEstimatedAcquisition: true }),
   },
   {
     name: "redev: redevHousingStdPriceAtApproval", field: "redevHousingStdPriceAtApproval", step: 0, assetIndex: A,
-    message: /^자산: 단독주택 출자 환산취득가 — 인가당시 개별주택가격/,
+    message: /^자산: 주택 출자 환산취득가 — 인가당시 주택공시가격/,
     form: right({ redevSettlementDirection: "receive", redevSettlementAmount: "30000000", useEstimatedAcquisition: true, redevHousingStdPriceAtAcq: "100000000" }),
   },
 
@@ -225,6 +225,12 @@ export const REDEV_FIELD_JUMP_CASES: FieldJumpCase[] = [
   {
     name: "redev: redevBuildingStdPriceAtFirst (음수)", field: "redevBuildingStdPriceAtFirst", step: 0, assetIndex: A,
     message: /^자산: §164⑦ 본문 — 최초공시 당시 건물/, form: phd({ redevBuildingStdPriceAtFirst: "-1" }), unreachableInUi: NEGATIVE,
+  },
+  {
+    // 채울 칸이 모달 안에 있어 카드의 계산 버튼으로 이동한다
+    name: "redev: §164⑦ 괄호 단서(§164⑧ 준용) 전기 자료 없음", field: "redevPhdPriorLandPricePerSqm", step: 0, assetIndex: A,
+    message: /^자산: 취득당시 기준시가 합계와 최초공시 당시 기준시가 합계가 같습니다/,
+    form: phd({ acquisitionDate: "2005-04-09", redevLandPricePerSqmAtFirst: "500000", redevBuildingStdPriceAtFirst: "20000000" }),
   },
   { name: "redev: redevAcquisitionHousingPrice", field: "redevAcquisitionHousingPrice", step: 0, assetIndex: A, message: /^자산: 환산 모드 — 취득당시 주택공시가격/, form: est({ redevAcquisitionHousingPrice: "" }) },
   {

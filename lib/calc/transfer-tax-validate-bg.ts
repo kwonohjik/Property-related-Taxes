@@ -19,6 +19,9 @@
  */
 
 import { parseAmount } from "@/lib/calc/number-parse";
+import { buildingStdBgTwoPartsApplies } from "./building-std-two-parts";
+import { buildingStdTransferPartsError } from "./building-std-two-parts";
+import { buildingStdAcqPartsError } from "./building-std-two-parts";
 import { redevPreApprovalAcqMode } from "./redev-pre-approval-acq-mode";
 import { getOwnershipRatio } from "./transfer-tax-api-helpers";
 import { formatOwnershipPercent } from "./transfer-tax-api-helpers";
@@ -194,6 +197,9 @@ export function validateBurdenedGiftAsset(
    * (계획서 remaining-4-measurements.plan.md §C · Q-48 a).
    */
   const shareCard = isFractionalSplitAxis === true && isNonPrimaryShare === true;
+  // 건물(토지 제외) 두 칸 경로(계획서 building-std-land-only-other-paths PR-3). 축 B 지분 카드는 제외한다 — 양도시 건물분을 자산 1에서 승계하지 않고
+  //   지분 카드에는 두 칸이 없다(V-1 — 종전 칸 그대로). 자산 1은 이 경로다.
+  const bgBuildingParts = !shareCard && buildingStdBgTwoPartsApplies(asset);
   const acqStdOnSecondPart = shareCard
     ? "이 지분 카드의 「이 지분의 취득시 기준시가 (물건 전체)」 칸에 이 지분 취득일 현재 기준시가를"
     : "「② 양도정보」의 취득시 기준시가를";
@@ -464,7 +470,8 @@ export function validateBurdenedGiftAsset(
       //   그 분자·분모는 재개발 블록 ⑤가 받는다(`redevPreApprovalAcqMode` · `needsBgAcqStdPriceInput`과 같은 예외).
       const redevSec166 = asset.assetKind === "redevelopment_apt" && redevPreApprovalAcqMode(asset, isFractionalSplitAxis === true) === "estimated";
       // 겸용주택은 양도시·취득시 기준시가를 4부분 겸용 패널이 받는다 — 총액 칸이 화면에 없다(요구하면 막다른 길). 엔진 MB-11이 4부분을 요구한다.
-      if (asset.assetKind !== "general_building" && asset.assetKind !== "land" && !isMixedBurdenedGift(asset) && !bgOwnerSplitActive(asset)) {
+      // 건물(토지 제외) 두 칸 경로는 총액이 읽기 전용 합계다 — 아래 (5-c⁰ᴮ)가 빠진 부분 칸을 지목한다.
+      if (asset.assetKind !== "general_building" && asset.assetKind !== "land" && !isMixedBurdenedGift(asset) && !bgOwnerSplitActive(asset) && !bgBuildingParts) {
         if (
           !parseAmount(asset.standardPriceAtTransfer) ||
           (!redevSec166 && !bgConvertedCarryoverReadsGiftValuation(asset) && !parseAmount(asset.standardPriceAtAcq))
@@ -577,6 +584,20 @@ export function validateBurdenedGiftAsset(
    * 판정 값은 ④가 엔진에 싣는 leaf 그대로다 — 토지는 「양도시 기준시가 ‖ ㎡당 공시지가 × 면적」(3중 패턴).
    * 일반건물·겸용·조합원입주권은 공용 칸이 없어 각자 칸 규칙이 막는다(`stdPriceAtTransferComesFromElsewhere`).
    */
+  // (5-c⁰ᴮ) 건물(토지 제외) · 양쪽 소유 · 같은 날 — 양도시·취득시 기준시가 = 토지분 + 건물분(⑤ 두 칸과 같은 술어).
+  //   ④가 총액을 건물 기준시가 자리에 통째로 싣는다 — 총액이 토지분만이면 §159 평가·채무비율 취득가액·환산이 모두 토지분이었다
+  //   (계획서 building-std-land-only-other-paths P3 · Q-4 a — 건물분 빈칸·총액 ≠ 합 차단).
+  if (bgBuildingParts) {
+    if (!stdPriceAtTransferComesFromElsewhere(asset)) {
+      const e = buildingStdTransferPartsError(asset, label);
+      if (e) return e;
+    }
+    if (needsBgAcqStdPriceInput(asset, isFractionalSplitAxis === true)) {
+      const e = buildingStdAcqPartsError(asset, label);
+      if (e) return e;
+    }
+  }
+
   if (asset.bgValuationMode === "sangjeungbeop_standard" && !stdPriceAtTransferComesFromElsewhere(asset)) {
     const info = buildBurdenedGiftInfo(asset);
     if (info.landStdPriceAtTransfer + info.buildingStdPriceAtTransfer <= 0) {

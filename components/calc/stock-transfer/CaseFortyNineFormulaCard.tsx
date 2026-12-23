@@ -72,7 +72,7 @@ export function CaseFortyNineFormulaCard({
       className="rounded-lg border border-fuchsia-200 bg-fuchsia-50/60 p-4 space-y-4 text-sm dark:bg-fuchsia-950/40"
     >
       <p className="font-semibold text-fuchsia-900 dark:text-fuchsia-200">
-        사례 49 산식 풀어쓰기 (<LawArticleModal legalBasis="소득세법 §99 ① 4호" label="§99①4 후단" /> + <LawArticleModal legalBasis="소득세법 시행령 §165 ④" label="§165④" /> 혼합)
+        환산취득가 산식 풀어쓰기 (<LawArticleModal legalBasis="소득세법 §99 ① 4호" label="§99①4 후단" /> + <LawArticleModal legalBasis="소득세법 시행령 §165 ④" label="§165④" /> 혼합)
       </p>
 
       {/* 양도기준시가 */}

@@ -83,10 +83,12 @@ const REDEV = { assetKind: "redevelopment_apt", redevSubject: "apt", redevIsSucc
   redevSettlementDirection: "pay", redevSettlementAmount: "100000000", redevCompletionDate: "2025-09-01", redevManagementDisposalHousingPrice: "600000000",
   redevAcquisitionHousingPrice: "250000000", addressJibun: "서울 B 2", bgCoDonorLandStdPriceAtAcq: "100,000,000", bgCoDonorBuildingStdPriceAtAcq: "0" } as Partial<AssetForm>;
 
+/** 건물(토지 제외)은 양도시 기준시가 = 토지분 + 건물분 두 칸이다(계획서 building-std-land-only-other-paths PR-3) — 합계 5억이 같도록 토지 1억 + 건물 4억. */
+const BLD = { assetKind: "building", acquisitionArea: "100", transferArea: "100", standardPricePerSqmAtTransfer: "1,000,000", buildingStandardPriceAtTransfer: "400,000,000" };
 const scenarioB = (d: Body) => (d.carryoverTaxationDetail ?? d.burdenedGiftCarryoverDetail).scenarioB as Body;
 
 describe("B-1 단일 기준시가 자산 — B 취득가액 = 평가액 8억 × 0.4", () => {
-  for (const [kind, over] of [["housing", {}], ["building", { assetKind: "building" }], ["commercial_building", { assetKind: "commercial_building" }], ["land", LAND]] as const) {
+  for (const [kind, over] of [["housing", {}], ["building", BLD], ["commercial_building", { assetKind: "commercial_building" }], ["land", LAND]] as const) {
     it(`${kind}: B 취득가액 320,000,000 · B 결정세액 12,840,000 (수정 前 240,000,000 · 38,542,000) · A 채택`, async () => {
       const d = await run(base(over as Partial<AssetForm>));
       const c = d.carryoverTaxationDetail as Body;
@@ -158,7 +160,7 @@ describe("B-6 ④ — K-5 이월과세에서 평가액 칸을 싣는다", () => 
 
 describe("B-7 양도인 취득시 기준시가(② 양도정보) — K-5 이월과세에서는 묻지 않는다(Q-3 a · K-6/K-7과 같음)", () => {
   const CAPEX = { capitalExpenditure: "30,000,000", transferExpense: "5,000,000" } as Partial<AssetForm>;
-  for (const [kind, over] of [["housing", {}], ["building", { assetKind: "building" }], ["land", { ...LAND, standardPricePerSqmAtAcq: "", acquisitionArea: "100" }]] as const) {
+  for (const [kind, over] of [["housing", {}], ["building", BLD], ["land", { ...LAND, standardPricePerSqmAtAcq: "", acquisitionArea: "100" }]] as const) {
     it(`${kind}: 비워도 ⑧ 통과 · 채운 값과 같은 세액(자본적지출·양도비 있음)`, async () => {
       const filled = await run(base({ ...(over as Partial<AssetForm>), ...CAPEX }));
       const empty = await run(base({ ...(over as Partial<AssetForm>), ...CAPEX, standardPriceAtAcq: "" }));

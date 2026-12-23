@@ -81,6 +81,7 @@ describe("EstimatedUnlistedBlock — 사례 49 acqFaceValueOnly UI 분기 (UI-C4
     expect(conversionPreview).toBeInTheDocument();
     // 환산취득가 = 100M × (5000 / 64000) = 7,812,500
     expect(conversionPreview?.textContent).toContain("7,812,500");
+    expect(conversionPreview?.textContent).not.toMatch(/사례\s*\d/); // 교재 번호는 화면에 쓰지 않는다
   });
 });
 

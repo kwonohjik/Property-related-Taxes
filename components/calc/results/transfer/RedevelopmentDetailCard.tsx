@@ -26,6 +26,7 @@ import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { Frac, FLine } from "@/components/calc/results/shared/FormulaParts";
 import { formatHighValueThresholdLabel } from "@/lib/tax-engine/one-house/threshold";
 import { Row, fmt, fmtPct } from "./RedevDetailRow";
+import { RedevSec164_8ProvisoDetail } from "./RedevSec164_8ProvisoDetail";
 import { RedevRightReceiveBlocks } from "./RedevRightReceiveBlocks";
 
 interface Props {
@@ -94,7 +95,7 @@ export function RedevelopmentDetailCard({ detail, subject = "apt", settlementDir
     const kind = detail.landContribDetail
       ? "취득당시 가목값(개별공시지가)"
       : detail.housingContribDetail
-        ? "취득당시 라목값(개별주택가격)"
+        ? "취득당시 주택공시가격"
         : "취득당시 기준시가";
     return lumpBase ? `${kind} ${lumpBase.toLocaleString("ko-KR")}` : kind;
   })();
@@ -308,6 +309,7 @@ export function RedevelopmentDetailCard({ detail, subject = "apt", settlementDir
       {valuationMeta && valuationMeta.method !== "actual" && valuationMeta.method !== "successor_member_decree_162_1_4" && (
         <div className="rounded-md bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 p-2 text-caption text-rose-800 dark:text-rose-200">
           <span className="font-semibold">환산취득가 적용</span> · {valuationMeta.rationale}
+          <RedevSec164_8ProvisoDetail step1={valuationMeta.preDisclosureStep1} />
         </div>
       )}
 

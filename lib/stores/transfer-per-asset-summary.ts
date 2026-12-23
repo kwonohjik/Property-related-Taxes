@@ -72,6 +72,7 @@ import { canApportion } from "./transfer-per-asset-summary-helpers";
 import { computeApportionedSaleMap } from "./transfer-per-asset-summary-helpers";
 import { previewStdPriceAtTransfer } from "./transfer-per-asset-summary-helpers";
 import { relatedPartySummaryPrices } from "./transfer-per-asset-summary-related-party";
+import { multiParcelIgnoresAssetSec163_9 } from "@/lib/calc/multi-parcel-sec163-9";
 
 export interface TransferAssetSummaryRow {
   assetId: string;
@@ -536,7 +537,8 @@ export function computeTransferPerAssetSummary(
       // 🔴 상속개시일은 `deriveSec163_9BaseDate`로 읽는다(취득일 fallback) — ④·⑤가 쓰는 같은 파생이다.
       //    판정 메뉴 「이 결과로 세액 계산」은 `acquisitionDate`만 채우고 `inheritanceStartDate`를 비워 두는데,
       //    종전 raw 게이트는 그 자산을 이 분기에서 떨어뜨려 계산 **후에도** 「취득가액 -」을 보였다(2026-12-21 방배동 실측).
-      if (a.acquisitionCause === "inheritance" && deriveSec163_9BaseDate(a) && !effectiveBuildingCauseMix(a)) {
+      // 다필지 — 자산 단위 평가액 칸은 숨겨져 있고 계산에 쓰이지 않는다. 필지 칸이 비면 그 값이 아니라 pending이어야 한다(3차 PR-F 리뷰 L-2).
+      if (a.acquisitionCause === "inheritance" && deriveSec163_9BaseDate(a) && !effectiveBuildingCauseMix(a) && !multiParcelIgnoresAssetSec163_9(a)) {
         // 계산 결과(§163⑨ max(상증법 평가액, §164④~⑦)) 우선, 미계산 시 상증법 평가액 프리뷰
         acqPrice =
           singleResult?.inheritedAcquisitionDetail?.acquisitionPrice ||

@@ -47,6 +47,14 @@ const COM = (sc: number, kind: "commercial_building" | "building"): Record<strin
   transferType: "burdened_gift", bgDonorRelation: "lineal_descendant", bgLendingDepositTotal: "0", standardPriceAtTransfer: S(400000000, sc), standardPriceAtAcq: S(200000000, sc),
   // 증여일 기준시가(건물 기준시가 평가 필수) — 양도시 기준시가와 같은 값(종전 엔진 대체값)이라 세액 불변
   bgGiftBuildingStdPriceAtTransfer: S(400000000, sc),
+  // 건물(토지 제외)은 양도시 기준시가 = 토지분 + 건물분 두 칸이다(계획서 building-std-land-only-other-paths PR-3 · 총액만 있으면 ⑧이 막는다 — Q-4 a).
+  //   합계가 S(4억)과 같도록 토지분 = ㎡당 S(100만) × 100㎡, 건물분 = 합계 − 토지분. 세액 불변.
+  ...(kind === "building"
+    ? {
+        acquisitionArea: "100", transferArea: "100", standardPricePerSqmAtTransfer: S(1000000, sc),
+        buildingStandardPriceAtTransfer: String(Number(S(400000000, sc)) - Number(S(1000000, sc)) * 100),
+      }
+    : {}),
 });
 /** 상가 §164⑥ 8칸 — 규모에 비례하는 가격 칸만 줄이고 면적은 그대로 */
 const CB8 = (sc: number) => ({

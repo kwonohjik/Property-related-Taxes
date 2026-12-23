@@ -69,6 +69,13 @@ describe("R14 · 출자 환산 미리보기 개산공제 = 지분 기준시가 �
     expect(screen.getByText("500,000,000")).toBeDefined();
   });
 
+  it("주택 출자에는 아파트도 있으므로 칸 이름은 「주택공시가격」이고 단독주택으로 한정하지 않는다", () => {
+    const text = render(<HousingContribEstimatedSection asset={asset()} onChange={vi.fn()} />).container.textContent ?? "";
+    expect(text).toContain("취득당시 주택공시가격 (§166③ 분자)");
+    expect(text).toContain("인가당시 주택공시가격 (§166③ 분모)");
+    expect(text).not.toMatch(/(취득|인가)당시 개별주택가격|단독주택 출자/);
+  });
+
   it("엔진 leaf와 같은 값을 쓴다 (dual-truth 방지)", () => {
     expect(computeLumpSumDeductionBase(400_000_000, 0.5)).toBe(200_000_000);
     expect(computeLumpSumDeductionBase(400_000_000, 1)).toBe(400_000_000);

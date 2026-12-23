@@ -15,7 +15,7 @@
 
 import { parseAmount } from "@/lib/calc/number-parse";
 import { isRedevPhdTriggered } from "@/lib/calc/redev-phd-trigger";
-import { redevPhdNeedsSec164_8 } from "@/lib/calc/redev-phd-same-sum";
+import { resolveRedevPhdProviso } from "@/lib/calc/redev-phd-same-sum";
 import { redevPhdSumsEqual } from "@/lib/calc/redev-phd-same-sum";
 import { REDEV_PHD_SAME_SUM_MESSAGE } from "@/lib/calc/redev-phd-same-sum";
 import { householdBuildingCarryoverApplied, landContributedOriginalApt, postApprovalHousingUseInScope, successorGiftHouseholdApplies } from "@/lib/calc/redev-field-scope";
@@ -473,10 +473,10 @@ export function validateRedevelopmentAsset(
   if (isHousingRightReceiveEstimated) {
     // §166③ 분자·분모 모두 필수 (미입력 → 자동 안분 fallback 금지)
     if (parseAmount(asset.redevHousingStdPriceAtAcq) <= 0) {
-      return fieldError("redevHousingStdPriceAtAcq", `${label}: 단독주택 출자 환산취득가 — 취득당시 개별주택가격을 입력하세요. (§166③ 분자)`);
+      return fieldError("redevHousingStdPriceAtAcq", `${label}: 주택 출자 환산취득가 — 취득당시 주택공시가격을 입력하세요. (§166③ 분자)`);
     }
     if (parseAmount(asset.redevHousingStdPriceAtApproval) <= 0) {
-      return fieldError("redevHousingStdPriceAtApproval", `${label}: 단독주택 출자 환산취득가 — 인가당시 개별주택가격을 입력하세요. (§166③ 분모)`);
+      return fieldError("redevHousingStdPriceAtApproval", `${label}: 주택 출자 환산취득가 — 인가당시 주택공시가격을 입력하세요. (§166③ 분모)`);
     }
     // housing+right+receive+estimated 분기는 일반 D(managementDisposalHousingPrice) 검증 skip
     // (§166③ 분모 구조가 다름 — §166③ 산식 별도 적용)
@@ -520,9 +520,9 @@ export function validateRedevelopmentAsset(
     if (parseAmount(asset.redevBuildingStdPriceAtFirst) < 0) {
       return fieldError("redevBuildingStdPriceAtFirst", `${label}: §164⑦ 본문 — 최초공시 당시 건물 기준시가 입력 필수입니다.`);
     }
-    // 산식 괄호 단서(§164⑧ 준용) — 비율이 1이 되어 최초공시 가격이 그대로 취득당시 가액이 되는 구간. 비울 칸(최초공시일)으로 보낸다.
-    if (redevPhdNeedsSec164_8(asset, isFractionalSplit)) {
-      return fieldError("redevFirstDisclosureDate", `${label}: ${REDEV_PHD_SAME_SUM_MESSAGE}`);
+    // 산식 괄호 단서(§164⑧ 준용) — 비율이 1이 되어 최초공시 가격이 그대로 취득당시 가액이 되는 구간. 전기 자료를 채우는 계산 버튼으로 보낸다.
+    if (resolveRedevPhdProviso(asset, isFractionalSplit).kind === "needs_input") {
+      return fieldError("redevPhdPriorLandPricePerSqm", `${label}: ${REDEV_PHD_SAME_SUM_MESSAGE}`);
     }
   } else if (isEstimatedMode && !isHousingRightReceiveEstimated) {
     // 본문 미발동 — 취득당시 라목값 단일 필수 (housing+right+receive+estimated 분기 제외)
