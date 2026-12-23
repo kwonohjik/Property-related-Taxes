@@ -77,7 +77,8 @@ import type {
   AggregateTransferResult,
 } from "./types/transfer-aggregate.types";
 import { ruralSurtaxDeductionBasis } from "./rural-surtax-basis";
-import { surchargeHouseholdHasCountedRight } from "./transfer-tax-rate-clause";
+import { surchargeHouseholdHasCountedRight, surchargeReliefEcho } from "./transfer-tax-rate-clause";
+import { labeledReliefNotices, SURCHARGE_RELIEF_RATE_SPLIT_NOTICE } from "./transfer-surcharge-relief";
 
 /**
  * 기본공제 배분 전략 → 화면 라벨.
@@ -220,7 +221,7 @@ export function computeAggregateOnce(
   const reducibleGroups =
     allocationAxis === "EARLIEST_TRANSFER" ? sameDayReducibleRateGroups(units.eligible, availableThisCalc) : [];
 
-  const lawChangeNotices = mergeAmendment2027Notices(assetRecords.map((r) => r.result.lawChangeNotices));
+  const lawChangeNotices = mergeAmendment2027Notices(labeledReliefNotices(assetRecords));
 
   /** M-4 배분부터 끝까지 — 동순위 순서(`TieCandidate`)만 바꿔 다시 돌릴 수 있게 감싼다. `steps`·`warnings`는 호출마다 사본이다. */
   const finishWith = (
@@ -285,7 +286,7 @@ export function computeAggregateOnce(
     assetPartBasic,
     assetPartIncome,
     surchargeClause3And4OverlapSplit,
-    surchargeSplitSharesShortTerm,
+    surchargeSplitSharesShortTerm, surchargeReliefRateSplit,
   } = computeGroupsAndComparison(assetRecords, taxableAfterReduction, allocatedBasic, rates, partBasic);
   if (surchargeClause3And4OverlapSplit) {
     warnings.push(
@@ -295,6 +296,7 @@ export function computeAggregateOnce(
     );
   }
 
+  if (surchargeReliefRateSplit) warnings.push(SURCHARGE_RELIEF_RATE_SPLIT_NOTICE);
   if (surchargeSplitSharesShortTerm) {
     warnings.push(
       `${TRANSFER.SURCHARGE} — 같은 과세기간에 양도한 중과 주택이 둘 다 보유기간 2년 미만(${TRANSFER.TAX_RATE_SHORT_1Y_TO_2Y} 또는 ${TRANSFER.TAX_RATE_SHORT_UNDER_1Y})으로 같은 단기 세율의 호에 해당해도 ` +
@@ -654,7 +656,7 @@ export function computeAggregateOnce(
       ...(r.result.rateSurchargeStatutoryExcluded ? { rateSurchargeStatutoryExcluded: true } : {}),
       ...(r.result.specialRateBasis ? { specialRateBasis: r.result.specialRateBasis } : {}),
       ...(r.result.nonBusinessLandShortTerm ? { nonBusinessLandShortTerm: true } : {}),
-      ...(r.result.surchargeShortTermClause ? { surchargeShortTermClause: r.result.surchargeShortTermClause } : {}),
+      ...(r.result.surchargeShortTermClause ? { surchargeShortTermClause: r.result.surchargeShortTermClause } : {}), ...surchargeReliefEcho(r.result),
       ...(surchargeHouseholdHasCountedRight(r.result) ? { surchargeHouseholdHasCountedRight: true } : {}),
       nblSurchargeExcluded: r.result.nblSurchargeExcluded,
       nblSurchargeExcludedBy: r.result.nblSurchargeExcludedBy,

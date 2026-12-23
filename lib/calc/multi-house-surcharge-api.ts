@@ -18,6 +18,7 @@ import { buildHousesPayload } from "./transfer-tax-api-houses";
 import { gracePeriodInScope } from "./grace-period-scope";
 import { rosterOriginQuestionOpen } from "./roster-origin-question";
 import { formatFieldErrors } from "./transfer-tax-error-format";
+import { surchargeReliefPayload } from "./surcharge-relief-scope";
 import { withDerivedHouseCount, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 import { parseAmount } from "@/lib/calc/number-parse";
 import { toSurchargeSimulationPayload, type SurchargeSimulationInputForm } from "./surcharge-simulation-input";
@@ -46,6 +47,7 @@ export function buildMultiHouseSurchargeApiBody(form: OneHouseJudgmentFormData):
       ...base,
       ...(houses ? { houses, sellingHouseId: "selling" } : {}),
       ...(judgmentSaleIsHousing(form) && gracePeriodInScope(withDerivedHouseCount(form)) && form.gracePeriod ? { gracePeriod: form.gracePeriod } : {}),
+      surchargeReliefHouse: surchargeReliefPayload(withDerivedHouseCount(form), 0), // §104⑧ 완화 대상 답(⑤와 같은 술어)
     },
     ...(sellingRightValue ? { sellingRightValue } : {}),
   };

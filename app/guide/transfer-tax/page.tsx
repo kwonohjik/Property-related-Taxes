@@ -21,7 +21,7 @@ const DESCRIPTION =
 
 const dot = (ymd: string) => `${ymd.split("-").map(Number).join(".")}.`;
 const dayAfter = (ymd: string) => new Date(Date.parse(ymd) + 86_400_000).toISOString().slice(0, 10);
-const addonPct = (type: "multi_house_2" | "multi_house_3plus") => Math.round((resolveSurchargeAddonRate(BASIS_DATE, type) ?? 0) * 100);
+const addonPct = (type: "multi_house_2" | "multi_house_3plus") => Math.round((resolveSurchargeAddonRate(BASIS_DATE, type, undefined) ?? 0) * 100);
 const holdingPct = (years: number) => Math.round(table2HoldingRateAt(BASIS_DATE, years) * 100);
 
 /** 표1 — 보유 3년부터 15년(한도)까지 */

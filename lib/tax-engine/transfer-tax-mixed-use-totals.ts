@@ -131,6 +131,8 @@ export interface MixedUseRatePart {
   localSurchargeAddon?: number;
   /** §104⑦ 중과 호(주택 수로 정해진 `104-7-1`·`104-7-3`) — 주택분 전용 · 신고서 ③ 표시 전용(세액 계산에 쓰지 않는다) */
   surchargeClause?: SurchargeRateClause;
+  /** 주택분 가산율이 §104⑧ 완화 값인가 — 신고서 ③을 비우고, 비사업용 토지와 가산율이 같아도 통산 키를 가른다 */
+  surchargeRelief?: boolean;
 }
 
 /**
@@ -145,12 +147,14 @@ function mixedPartRateKey(p: MixedUseRatePart, brackets: TaxBracket[]): string {
   const st = shortTermRate(p.holdingYears, p.kind === "housing");
   const addon = p.surchargeAddon ?? 0;
   const progressive = calculateProgressiveTax(base, brackets);
+  // §104⑧ 완화 주택은 2027년 3주택 +10%p처럼 비사업용 토지와 가산율이 같을 수 있다 — 호가 다르면 표도 다르다(`loss-offset-rate-key.ts` 규약 1).
+  const progKey = p.surchargeRelief ? `prog:${addon}:relief` : `prog:${addon}`;
   if (addon > 0) {
     const surcharged = progressive + applyRate(base, addon);
-    if (st === null) return `prog:${addon}`;
+    if (st === null) return progKey;
     const shortTax = applyRate(base, st);
     const shortWins = p.kind === "non_business_land" ? shortTax > surcharged : !(surcharged > shortTax);
-    return shortWins ? `rate:${st}` : `prog:${addon}`;
+    return shortWins ? `rate:${st}` : progKey;
   }
   if (st === null) return "prog:0";
   return progressive > applyRate(base, st) ? "prog:0" : `rate:${st}`;
@@ -426,6 +430,7 @@ export function buildTotalTax(
     progressiveDeduction: usesClause2 ? 0 : progressiveDeduction,
     rateBasis: isUnregistered ? "unregistered" : usesClause2 ? "clause2" : "progressive",
     ...(housingSurchargeAddon !== undefined ? { surchargeAddon: housingSurchargeAddon } : {}),
+    ...(rateParts?.some((p) => p.surchargeRelief) ? { surchargeRelief: true as const } : {}),
     ...(usesClause2 ? { clause2Terms: clause2.terms } : {}),
     ...withPartRateClauses(mixedPartRateClauses(rateParts, clause2?.terms, taxBase, isUnregistered)),
     nonBusinessSurcharge,

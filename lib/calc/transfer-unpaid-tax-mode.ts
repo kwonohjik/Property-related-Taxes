@@ -38,3 +38,11 @@ export function ruralSurtaxAmountPayload<K extends string>(
   const v = parseAmount(raw ?? "");
   return v > 0 ? ({ [key]: v } as Partial<Record<K, number>>) : {};
 }
+
+/**
+ * 당초 지방소득세 결정세액의 ④ 키 — 농특세와 달리 **0도 싣는다**. 엔진은 부재를 「모름」(참고값 + 확인 필요)으로, 0을 「당초 0원」으로 읽는다.
+ * 빈 칸만 키를 만들지 않는다. 단건 · 다건 ④ 공용.
+ */
+export function originalLocalTaxPayload(raw: string | undefined): { originalLocalDeterminedTax?: number } {
+  return raw?.trim() ? { originalLocalDeterminedTax: parseAmount(raw) } : {};
+}

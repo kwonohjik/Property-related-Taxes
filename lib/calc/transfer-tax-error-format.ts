@@ -36,6 +36,7 @@ const FIELD_LABEL: Record<string, string> = {
   isRegulatedArea: "조정대상지역 여부",
   wasRegulatedAtAcquisition: "취득시 조정대상지역 여부",
   isUnregistered: "미등기 여부",
+  surchargeReliefHouse: "중과 가산율 완화 대상",
   isNonBusinessLand: "비사업용 토지 여부",
   acquisitionCause: "취득 원인",
   decedentAcquisitionDate: "피상속인 취득일",

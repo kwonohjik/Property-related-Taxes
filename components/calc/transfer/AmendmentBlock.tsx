@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { DateInput } from "@/components/ui/date-input";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
@@ -6,6 +7,8 @@ import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { SectionHeader } from "@/components/calc/shared/SectionHeader";
 import { RURAL_SURTAX_FILING_7_1 } from "@/lib/tax-engine/legal-codes";
 import { REFUND_GAIN_RATE_ANNUAL } from "@/lib/tax-engine/legal-codes";
+import { applyRate } from "@/lib/tax-engine/tax-utils";
+import { parseAmount } from "@/lib/calc/number-parse";
 import { resolveAmendmentReductionRate, resolveClaimDeadline } from "@/lib/tax-engine/transfer-tax-amendment";
 
 /**
@@ -19,6 +22,19 @@ export function AmendmentBlock({
   form: TransferFormData;
   onChange: (d: Partial<TransferFormData>) => void;
 }) {
+  // 당초 지방소득세가 소득세의 10%로 채워져 있었으면 결정세액을 고칠 때 함께 고친다 — 남겨 두면 옛 금액으로 지방소득세를 정정한다.
+  const tenPercentOf = (v: string) => String(applyRate(parseAmount(v), 0.1));
+  // 결정세액 칸을 비웠다가 다시 쓰는 동안에도 연동이 이어지게 기억한다. 지방소득세 칸을 직접 고치면 끊는다.
+  const localFollows = useRef(false);
+  const changeOriginalTax = (v: string) => {
+    if (form.originalLocalDeterminedTax && String(parseAmount(form.originalLocalDeterminedTax)) === tenPercentOf(form.originalDeterminedTax))
+      localFollows.current = true;
+    onChange({ originalDeterminedTax: v, ...(localFollows.current ? { originalLocalDeterminedTax: v.trim() ? tenPercentOf(v) : "" } : {}) });
+  };
+  const changeOriginalLocalTax = (v: string) => {
+    localFollows.current = false;
+    onChange({ originalLocalDeterminedTax: v });
+  };
   // ── 경정청구(세액 감소·환급) 분기 — 국세기본법 §45의2 ──
   if (form.correctionKind === "refund_claim") {
     // 청구기한 프리뷰 — 엔진 단일진실 resolveClaimDeadline (display only, store 미러링 아님)
@@ -51,9 +67,16 @@ export function AmendmentBlock({
           <CurrencyInput
             label="당초 결정세액"
             value={form.originalDeterminedTax}
-            onChange={(v) => onChange({ originalDeterminedTax: v })}
+            onChange={changeOriginalTax}
             data-field="originalDeterminedTax"
             hint="당초 신고·납부한 양도소득세 본세 (이력에서 자동 입력)"
+          />
+          <CurrencyInput
+            label="당초 지방소득세"
+            value={form.originalLocalDeterminedTax ?? ""}
+            onChange={changeOriginalLocalTax}
+            data-field="originalLocalDeterminedTax"
+            hint="당초 신고·납부한 개인지방소득세(가산세 제외, 이력에서 자동 입력). 비워 두면 모르는 것으로 보고, 지방소득세가 소득세의 10%와 다른 양도에서는 참고값만 보여 드립니다"
           />
           <CurrencyInput
             label="당초 농어촌특별세"
@@ -184,9 +207,16 @@ export function AmendmentBlock({
         <CurrencyInput
           label="당초 결정세액"
           value={form.originalDeterminedTax}
-          onChange={(v) => onChange({ originalDeterminedTax: v })}
+          onChange={changeOriginalTax}
           data-field="originalDeterminedTax"
           hint="당초 신고·납부한 양도소득세 본세 (이력에서 자동 입력)"
+        />
+        <CurrencyInput
+          label="당초 지방소득세"
+          value={form.originalLocalDeterminedTax ?? ""}
+          onChange={changeOriginalLocalTax}
+          data-field="originalLocalDeterminedTax"
+          hint="당초 신고·납부한 개인지방소득세(가산세 제외, 이력에서 자동 입력). 비워 두면 모르는 것으로 보고, 지방소득세가 소득세의 10%와 다른 양도에서는 참고값만 보여 드립니다"
         />
         <CurrencyInput
           label="당초 농어촌특별세"

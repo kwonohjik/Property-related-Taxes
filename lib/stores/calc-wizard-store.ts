@@ -187,6 +187,7 @@ const defaultFormData: TransferFormData = {
   amendmentMode: false,
   originalDeterminedTax: "",
   originalRuralSurtax: "",
+  originalLocalDeterminedTax: "",
   amendmentSourceId: "",
   statutoryFilingDeadline: "",
   amendedFilingDate: "",

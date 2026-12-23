@@ -103,14 +103,14 @@ import type {
  *   자산의 성격이 지목하는 호를 쓰는 것이 자연스럽다.
  */
 function resolveRateFacts(
-  pa: { correctedSingleInput: TransferTaxInput; result: { transferGain: number; rateClause?: RateClause; appliedRate: number; multiHouseSurchargeEvaluation?: MultiHouseSurchargeResult } },
+  pa: { correctedSingleInput: TransferTaxInput; result: { transferGain: number; rateClause?: RateClause; appliedRate: number; surchargeReliefRate?: number; multiHouseSurchargeEvaluation?: MultiHouseSurchargeResult } },
   parsedRates: ParsedRates,
-): { rateClause: RateClause | undefined; appliedRate: number } {
+): { rateClause: RateClause | undefined; appliedRate: number; surchargeReliefRate: number | undefined } {
   if (pa.result.transferGain > 0) {
-    return { rateClause: pa.result.rateClause, appliedRate: pa.result.appliedRate };
+    return { rateClause: pa.result.rateClause, appliedRate: pa.result.appliedRate, surchargeReliefRate: pa.result.surchargeReliefRate };
   }
   const tr = calcTax(0, parsedRates, pa.correctedSingleInput, pa.result.multiHouseSurchargeEvaluation);
-  return { rateClause: tr.rateClause, appliedRate: tr.appliedRate };
+  return { rateClause: tr.rateClause, appliedRate: tr.appliedRate, surchargeReliefRate: tr.surchargeReliefRate };
 }
 
 export function buildAssetRecords(
@@ -426,6 +426,7 @@ function lossPartsOf(
       appliedRate: p.appliedRate,
       propertyType: p.propertyType,
       propertyId: `${pa.item.propertyId}#${p.kind}`,
+      surchargeReliefRate: p.surchargeReliefRate,
     }),
   }));
 }

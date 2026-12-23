@@ -169,6 +169,10 @@ export function surchargeClauseBeatenByShortTerm(r: {
   return r.candidateClauses?.find((c): c is SurchargeRateClause => c === "104-7-1" || c === "104-7-3");
 }
 
+/** §104⑧ 완화 가산율 echo — 완화가 적용된 주택에만 키를 만든다. */
+export const surchargeReliefEcho = (t: { surchargeReliefRate?: number }): { surchargeReliefRate?: number } =>
+  t.surchargeReliefRate === undefined ? {} : { surchargeReliefRate: t.surchargeReliefRate };
+
 /**
  * 신고서 ③ 세율구분 코드가 읽는 세율 echo 묶음 — 엔진이 적용한 호(`rateClause`)·§98 특례 표지·비사업용 단기 표지·중과 후보 단기 호.
  * 일반 경로(`transfer-tax-normal-return.ts`)와 같은 키 규약이다(값이 있을 때만 싣는다 · `rateClause`는 그대로). 세액 무영향.
@@ -181,11 +185,13 @@ export function filingRateEcho(t: {
   candidateClauses?: readonly RateClause[];
   specialRateBasis?: SpecialRateBasis;
   nonBusinessLandShortTerm?: boolean;
+  surchargeReliefRate?: number;
 }): {
   rateClause?: RateClause;
   specialRateBasis?: SpecialRateBasis;
   nonBusinessLandShortTerm?: true;
   surchargeShortTermClause?: SurchargeRateClause;
+  surchargeReliefRate?: number;
 } {
   const st = surchargeClauseBeatenByShortTerm(t);
   return {
@@ -193,6 +199,7 @@ export function filingRateEcho(t: {
     ...(t.specialRateBasis ? { specialRateBasis: t.specialRateBasis } : {}),
     ...(t.nonBusinessLandShortTerm ? { nonBusinessLandShortTerm: true as const } : {}),
     ...(st ? { surchargeShortTermClause: st } : {}),
+    ...surchargeReliefEcho(t),
   };
 }
 

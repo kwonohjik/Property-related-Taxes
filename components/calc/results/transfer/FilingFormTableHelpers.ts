@@ -650,6 +650,7 @@ export function buildRows(
     nblSurchargeExcluded: result.nblSurchargeExcluded,
     nonBusinessLandShortTerm: result.nonBusinessLandShortTerm,
     surchargeShortTermClause: result.surchargeShortTermClause,
+    surchargeReliefRate: result.surchargeReliefRate,
     surchargeHouseholdHasCountedRight: surchargeHouseholdHasCountedRight(result),
   });
   if (rateCode) setStr("rateCode", "total", rateCode);

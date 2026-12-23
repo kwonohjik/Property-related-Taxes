@@ -12,6 +12,8 @@
  */
 import { format } from "./utc-date";
 import { TRANSFER_RENTAL_HOUSING } from "./legal-codes/transfer";
+import { TRANSFER_AMENDMENT_2027 } from "./legal-codes/transfer-amendment-2027";
+import { surchargeReliefSentence } from "./transfer-surcharge-relief";
 import { shortTermRateNote, type SurchargeRateFacts } from "./multi-house-surcharge-rate-facts";
 import { marriageSubtractionStatusSentences } from "./multi-house-surcharge-marriage-subtraction";
 import { isRegulatedByBjdCode } from "./data/regulated-areas";
@@ -354,7 +356,7 @@ function conclusionStep(headline: MultiHouseSurchargeResult, transferDate: Date,
   // MHS2612-MS-28 — 단기 보유 비교 한 문장(카드 단기 줄과 같은 문자열). 판정 결론(verdict)은 바꾸지 않는다.
   const shortTermNote = rateFacts ? shortTermRateNote(rateFacts) : null;
   const shortTermSentence = shortTermNote === null ? [] : [shortTermNote];
-  const noteBasis = shortTermNote === null ? [] : [rateFacts?.isRateSurchargeApplied ? MULTI_HOUSE.SURCHARGE_SHORT_TERM_COMPARE : TRANSFER.HIGHER_TAX_RULE];
+  const noteBasis = shortTermNote === null ? [] : [rateFacts?.isRateSurchargeApplied ? rateFacts.compareCitation : TRANSFER.HIGHER_TAX_RULE];
   if (noSurcharge) {
     return {
       id: "conclusion",
@@ -377,15 +379,16 @@ function conclusionStep(headline: MultiHouseSurchargeResult, transferDate: Date,
       sources: [],
     };
   }
-  const addon = resolveSurchargeAddonRate(transferDate, type);
+  const addon = resolveSurchargeAddonRate(transferDate, type, rateFacts?.reliefHouse);
+  const reliefSentence = rateFacts?.reliefHouse ? surchargeReliefSentence(rateFacts.reliefHouse, transferDate, type) : null;
   const addonText = addon === null ? "" : `(기본세율 +${Math.round(addon * 100)}%p)`;
   return {
     id: "conclusion",
     title: "결론",
     verdict: `${label} 중과${addonText}`,
-    sentences: [`${label} 중과${addonText}를 적용합니다.`, ...shortTermSentence],
+    sentences: [`${label} 중과${addonText}를 적용합니다.`, ...(reliefSentence ? [reliefSentence] : []), ...shortTermSentence],
     houseNotes: [],
-    basis: [MULTI_HOUSE.SURCHARGE_RATE, ...noteBasis],
+    basis: [MULTI_HOUSE.SURCHARGE_RATE, ...(reliefSentence ? [TRANSFER_AMENDMENT_2027.SURCHARGE_RELIEF] : []), ...noteBasis],
     sources: [],
   };
 }

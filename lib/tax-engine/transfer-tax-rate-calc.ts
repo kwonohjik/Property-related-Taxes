@@ -30,7 +30,7 @@ import { resolveCompanionLandRate } from "./appurtenant-land-rate";
 import { APPURTENANT_LAND_HOUSING_RATE_FROM } from "./appurtenant-land-rate";
 import { appurtenantCardHouseHoldingMonths } from "./land-only-owner-household";
 import { rateHoldingBasis } from "./rate-holding-months";
-import { resolveSurchargeAddonRate } from "./data/multi-house-surcharge-rate-history";
+import { resolveSurchargeAddonRate, resolveSurchargeReliefRate } from "./data/multi-house-surcharge-rate-history";
 import { LOCAL_NON_BUSINESS_ADDON_RATE, resolveLocalSurchargeAddonRate } from "./data/local-surcharge-rate-history";
 import { resolveShortTermRate, type ShortTermAssetClass } from "./data/short-term-rate-history";
 import type { ShortTermRateResolution } from "./data/short-term-rate-history";
@@ -110,6 +110,11 @@ export interface CalcTaxResult {
    * 해당하는 자산은 승패와 무관하게 이 값으로 키를 만든다(`clauseBucketKey`). 결과 화면에는 쓰지 않는다.
    */
   bucketFlatRate?: number;
+  /**
+   * §104⑦이 후보인 주택의 **완화 가산율**(§104⑧) — 완화 대상일 때만 있고, 단기세율이 이겨도 싣는다.
+   * 같은 호라도 이 값이 다르면 합산 · 차손 통산의 단위가 다르다(계획서 Q-9 · 영 §167의2①).
+   */
+  surchargeReliefRate?: number;
 }
 
 
@@ -242,7 +247,7 @@ export function calcTax(
   const { brackets, surchargeRates, surchargeSpecialRules } = parsedRates;
   // 가산율 **값**만 기준(국세 · 지방)에 따라 다르다 — 중과 대상 · 배제 판정과 세율 비교 순서는 같다.
   const isLocal = parsedRates.surchargeBasis === "local";
-  const multiHouseAddonRate = isLocal ? resolveLocalSurchargeAddonRate : resolveSurchargeAddonRate;
+  const multiHouseAddonRate: typeof resolveSurchargeAddonRate = isLocal ? resolveLocalSurchargeAddonRate : resolveSurchargeAddonRate;
 
   // T-1: 미등기 70% 단일세율 (§104①10호)
   if (input.isUnregistered && surchargeRates.unregistered) {
@@ -414,7 +419,14 @@ export function calcTax(
     isSuspended: suspended,
     isRateSurchargeApplied: surchargeApplicable,
     effectiveSurchargeType,
+    reliefHouse,
   } = resolveSurchargeApplication(input, multiHouseSurchargeResult, surchargeSpecialRules);
+  // §104⑧ 완화 가산율 — 소득세에만 있다(지방세법 §103의3은 그대로).
+  const reliefRate =
+    !isLocal && reliefHouse === "yes" && effectiveSurchargeType !== "none"
+      ? (resolveSurchargeReliefRate(input.transferDate, effectiveSurchargeType) ?? undefined)
+      : undefined;
+  const reliefEcho = reliefRate === undefined ? {} : { surchargeReliefRate: reliefRate };
 
   const roundRate = (r: number) => Math.round(r * 10000) / 10000;
 
@@ -635,7 +647,7 @@ export function calcTax(
       : undefined;
     // 양도일 기준 중과 가산율 (§104⑦ 시행일별). null = 2018.4.1 이전 → 중과 미적용.
     const stHistoricalRate = stSurchargeType
-      ? multiHouseAddonRate(input.transferDate, stSurchargeType)
+      ? multiHouseAddonRate(input.transferDate, stSurchargeType, reliefHouse)
       : null;
     // §104⑦ 후단 비교 대상이 되는 **해당 호 집합** — 승자와 무관하게 아래 두 반환이 **공유**한다.
     const stSurchargeActive = stSurchargeInfo !== undefined && stHistoricalRate !== null;
@@ -659,6 +671,7 @@ export function calcTax(
           shortTermNote: redevBasisUsed ? undefined : shortTermNote,
           rateClause: surchargeClause(effectiveSurchargeType),
           candidateClauses: stCandidates,
+          ...reliefEcho,
         };
       }
     }
@@ -690,6 +703,7 @@ export function calcTax(
       ...(stClause !== "104-1-1" && !stSurchargeActive
         ? withClause1Candidate(stClause, shortTermFlatRate)
         : { candidateClauses: stCandidates }),
+      ...(stSurchargeActive ? reliefEcho : {}),
     };
   }
 
@@ -701,7 +715,7 @@ export function calcTax(
 
     // 양도일 기준 중과 가산율 (§104⑦ 시행일별: 2018.4.1~ +10/+20, 2021.6.1~ +20/+30).
     // null = 2018.4.1 이전 양도 → 중과 미적용(아래 일반 누진세율로 fall through).
-    const historicalRate = multiHouseAddonRate(input.transferDate, effectiveSurchargeType);
+    const historicalRate = multiHouseAddonRate(input.transferDate, effectiveSurchargeType, reliefHouse);
     if (surchargeInfo && historicalRate !== null) {
       const additionalRate = historicalRate;
       const { progressiveTax, baseRate, deduction } = computeBracketBreakdown(taxBase, brackets);
@@ -718,6 +732,7 @@ export function calcTax(
         // 2년 이상이라 §104⑦ 후단(단기 비교)이 없다 — 해당 호가 하나뿐이다.
         // ※ **1호**와도 비교하지 않는다 — ⑦ 세액은 「§55① 누진 + 가산(≥0)」이라 항등식으로 1호 이상이다.
         candidateClauses: clauseSet(surchargeClause(effectiveSurchargeType)),
+        ...reliefEcho,
       };
     }
   }

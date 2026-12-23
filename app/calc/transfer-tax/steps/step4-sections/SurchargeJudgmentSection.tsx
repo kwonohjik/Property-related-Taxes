@@ -15,6 +15,7 @@
 
 import { SectionHeader } from "@/components/calc/shared/SectionHeader";
 import { Amendment2027NoticeCard } from "@/components/calc/transfer/Amendment2027NoticeCard";
+import { SurchargeReliefQuestion } from "@/components/calc/transfer/SurchargeReliefQuestion";
 import { RegulatedAreaField } from "@/components/calc/transfer/RegulatedAreaField";
 import { calcEffectiveIsRegulatedAtTransfer, calcTransferRegulatedVerdict } from "@/lib/calc/effective-regulated-at-acquisition";
 import { isOneHouseExemptionAsset } from "@/lib/calc/housing-like-asset";
@@ -165,7 +166,11 @@ export function SurchargeJudgmentSection({
           </div>
         )}
 
-        <Amendment2027NoticeCard form={form} ids={["surcharge_relief", "surcharge_relief_2026"]} />
+        <SurchargeReliefQuestion
+          form={form}
+          onAssetChange={(index, patch) => onChange({ assets: form.assets.map((a, i) => (i === index ? { ...a, ...patch } : a)) })}
+        />
+        <Amendment2027NoticeCard form={form} ids={["surcharge_relief_2026"]} />
       </div>
     </section>
   );

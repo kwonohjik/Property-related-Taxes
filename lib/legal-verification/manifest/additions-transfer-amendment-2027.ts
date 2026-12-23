@@ -84,6 +84,14 @@ export const TRANSFER_AMENDMENT_2027_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    id: "TRANSFER_AMENDMENT_2027.SURCHARGE_SHORT_TERM_COMPARE",
+    citation: "소득세법 §104 ⑨",
+    basis: "announced",
+    announcedMst: INCOME_TAX_ACT_22151,
+    keywords: ["보유기간이 2년 미만"],
+    keywordMode: "ALL",
+  },
+  {
     id: "TRANSFER_AMENDMENT_2027.TREASURY_STOCK",
     citation: "소득세법 §94 ①",
     basis: "announced",

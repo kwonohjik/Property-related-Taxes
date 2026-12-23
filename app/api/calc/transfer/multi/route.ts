@@ -41,6 +41,7 @@ import { attachGbCarryoverUnits } from "../bundled-gb-carryover-units";
 import { attachGbDonorBuiltEchoes } from "../bundled-gb-carryover-units";
 import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
 import { resolveUnpaidTax } from "@/lib/tax-engine/transfer-tax-unpaid-tax";
+import { assumeSurchargeRelief, hasUnansweredSurchargeRelief, withSurchargeReliefReference } from "@/lib/tax-engine/transfer-surcharge-relief";
 import { ratesForTransferDate } from "@/lib/tax-engine/transfer-tax-item-rates";
 import { anySameDayRightChangesConclusion, SAME_DAY_RIGHT_NOTICE } from "@/lib/tax-engine/one-house/same-day-right";
 
@@ -202,6 +203,7 @@ export async function POST(request: NextRequest) {
           originalDeterminedTax: data.amendment.originalDeterminedTax,
           // ⑭ NH-39 — 당초 농특세(단건 engine-input과 같은 키)
           originalRuralSurtax: data.amendment.originalRuralSurtax,
+          originalLocalDeterminedTax: data.amendment.originalLocalDeterminedTax, // ⑭ 단건 engine-input과 같은 키
           applyUnderReportingPenalty: data.amendment.applyUnderReportingPenalty,
           underReportingReason: data.amendment.underReportingReason,
           underReductionMode: data.amendment.underReductionMode,
@@ -223,70 +225,79 @@ export async function POST(request: NextRequest) {
     const gbCarryoverUnits = toGbCarryoverUnits(gbExpansion.carryoverDrafts, gbExpansion.properties, (c) => c);
     // 자산별 가산세 2-pass — 자산별 단건 엔진 호출 시 결정세액을 사전 계산해 주입.
     // 1차: 가산세 미주입 상태로 자산별 결정세액 산출.
-    const baseResult = calculateTransferTaxAggregateWithUnits(engineInput, rates, ratesByTransferDate, gbCarryoverUnits).result;
+    const computeFiling = (filing: AggregateTransferInput) => {
+      const baseResult = calculateTransferTaxAggregateWithUnits(filing, rates, ratesByTransferDate, gbCarryoverUnits).result;
 
-    /**
-     * 🔴 가산세 base는 **예정신고 세액**이다 — 집계 1차 pass의 자산별 standalone 값이 아니다(F03).
-     *
-     * 종전에는 `baseResult.properties[idx].determinedTax`를 그대로 넣었는데, 그 값은
-     * `skipBasicDeduction: true`로 계산된다(집계가 §103 기본공제를 신고 단위로 따로 배분한다).
-     * 그래서 **기본공제가 빠진 세액**이 base가 됐다 — 실측 200,000(0.85%) 과대.
-     *
-     * 「국세기본법」 §47의2①의 base는 「그 신고로 납부하여야 할 세액」이고 괄호가 **예정신고를
-     * 포함**한다. 그 세액은 「소득세법」 §107①이 정한 (양도차익 − 장특 − **기본공제**) × 세율이다.
-     * 기본공제 배분 순서는 §103②이 「먼저 양도한 자산부터 순서대로」로 **명문화**했다.
-     */
-    const preliminary = computePreliminaryFilingTaxes(
-      engineInput.properties as unknown as TransferTaxInput[],
-      rates,
-      engineInput.annualBasicDeductionUsed,
-      calculateTransferTax,
-      ratesByTransferDate,
-      // 일반건물 1건 = 예정신고 1건 — 카드 묶음을 한 번에 계산한다(`multi-gb-expansion.ts`).
-      // 이월과세 × 채무 인수분 자산은 카드 1장짜리 신고 단위 집계로(단건 `carryover-debt-route.ts`와 같은 계산 · 단건 엔진은 채무 키에서 멈춘다).
-      [
-        ...gbPreliminaryUnits(gbExpansion.cardUnits, data.taxYear, rates, ratesByTransferDate, gbCarryoverUnits),
-        // 일반건물 카드(채무가 파트 카드에 실린다)는 위 물건 단위가 이미 계산한다 — 카드 하나만 따로 세면 그 물건의 신고가 쪼개진다.
-        ...carryoverDebtPreliminaryUnits(engineInput.properties as unknown as TransferTaxInput[], data.taxYear, rates, ratesByTransferDate, new Set(gbExpansion.cardUnits.flat())),
-      ],
-    );
+      /**
+       * 🔴 가산세 base는 **예정신고 세액**이다 — 집계 1차 pass의 자산별 standalone 값이 아니다(F03).
+       *
+       * 종전에는 `baseResult.properties[idx].determinedTax`를 그대로 넣었는데, 그 값은
+       * `skipBasicDeduction: true`로 계산된다(집계가 §103 기본공제를 신고 단위로 따로 배분한다).
+       * 그래서 **기본공제가 빠진 세액**이 base가 됐다 — 실측 200,000(0.85%) 과대.
+       *
+       * 「국세기본법」 §47의2①의 base는 「그 신고로 납부하여야 할 세액」이고 괄호가 **예정신고를
+       * 포함**한다. 그 세액은 「소득세법」 §107①이 정한 (양도차익 − 장특 − **기본공제**) × 세율이다.
+       * 기본공제 배분 순서는 §103②이 「먼저 양도한 자산부터 순서대로」로 **명문화**했다.
+       */
+      const preliminary = computePreliminaryFilingTaxes(
+        filing.properties as unknown as TransferTaxInput[],
+        rates,
+        filing.annualBasicDeductionUsed,
+        calculateTransferTax,
+        ratesByTransferDate,
+        // 일반건물 1건 = 예정신고 1건 — 카드 묶음을 한 번에 계산한다(`multi-gb-expansion.ts`).
+        // 이월과세 × 채무 인수분 자산은 카드 1장짜리 신고 단위 집계로(단건 `carryover-debt-route.ts`와 같은 계산 · 단건 엔진은 채무 키에서 멈춘다).
+        [
+          ...gbPreliminaryUnits(gbExpansion.cardUnits, data.taxYear, rates, ratesByTransferDate, gbCarryoverUnits),
+          // 일반건물 카드(채무가 파트 카드에 실린다)는 위 물건 단위가 이미 계산한다 — 카드 하나만 따로 세면 그 물건의 신고가 쪼개진다.
+          ...carryoverDebtPreliminaryUnits(filing.properties as unknown as TransferTaxInput[], data.taxYear, rates, ratesByTransferDate, new Set(gbExpansion.cardUnits.flat())),
+        ],
+      );
 
-    // 자산별 결정세액·미납세액 주입 후 2차 계산 (가산세 자산별 합산 반영).
-    const enrichedProperties = engineInput.properties.map((p, idx) => {
-      const pre = preliminary.get(idx);
-      const breakdown = baseResult.properties[idx];
-      const determinedTax = pre?.determinedTax ?? breakdown?.determinedTax ?? 0;
-      const reductionAmount = pre?.reductionAmount ?? breakdown?.reductionAmount ?? 0;
-      const enriched: TransferTaxItemInput = { ...p };
-      if (p.filingPenaltyDetails) {
-        enriched.filingPenaltyDetails = {
-          ...p.filingPenaltyDetails,
-          determinedTax,
-          reductionAmount,
-          ...(pre ? { localPenaltyBasis: { determinedTax, basisDelta: pre.localBasisDelta } } : {}),
-        };
-      }
-      if (p.delayedPaymentDetails) {
-        enriched.delayedPaymentDetails = {
-          ...p.delayedPaymentDetails,
-          unpaidTax: resolveUnpaidTax(p.delayedPaymentDetails, determinedTax),
-          // NH-38 — 농특세분 납부지연가산세 base도 예정신고 값(소득세분 F03과 같은 축)
-          ...(pre ? { ruralSurtaxForPenalty: pre.ruralSurtax, localPenaltyBasis: { determinedTax, basisDelta: pre.localBasisDelta } } : {}),
-        };
-      }
-      return enriched;
-    });
+      // 자산별 결정세액·미납세액 주입 후 2차 계산 (가산세 자산별 합산 반영).
+      const enrichedProperties = filing.properties.map((p, idx) => {
+        const pre = preliminary.get(idx);
+        const breakdown = baseResult.properties[idx];
+        const determinedTax = pre?.determinedTax ?? breakdown?.determinedTax ?? 0;
+        const reductionAmount = pre?.reductionAmount ?? breakdown?.reductionAmount ?? 0;
+        const enriched: TransferTaxItemInput = { ...p };
+        if (p.filingPenaltyDetails) {
+          enriched.filingPenaltyDetails = {
+            ...p.filingPenaltyDetails,
+            determinedTax,
+            reductionAmount,
+            ...(pre ? { localPenaltyBasis: { determinedTax, basisDelta: pre.localBasisDelta } } : {}),
+          };
+        }
+        if (p.delayedPaymentDetails) {
+          enriched.delayedPaymentDetails = {
+            ...p.delayedPaymentDetails,
+            unpaidTax: resolveUnpaidTax(p.delayedPaymentDetails, determinedTax),
+            // NH-38 — 농특세분 납부지연가산세 base도 예정신고 값(소득세분 F03과 같은 축)
+            ...(pre ? { ruralSurtaxForPenalty: pre.ruralSurtax, localPenaltyBasis: { determinedTax, basisDelta: pre.localBasisDelta } } : {}),
+          };
+        }
+        return enriched;
+      });
 
-    const finalInput: AggregateTransferInput = { ...engineInput, properties: enrichedProperties };
-    // A 카드도 같은 자리 B 카드의 가산세 입력(첫 카드에만 · 예정신고 세액 주입 뒤)을 받는다 — 채택 시나리오와 무관하게 같은 가산세 입력으로 비교한다.
-    const finalUnits = gbCarryoverUnits.map((u) => ({
-      ...u,
-      cardsA: u.cardsA.map((c, i) => {
-        const b = enrichedProperties[u.start + i];
-        return { ...c, filingPenaltyDetails: b.filingPenaltyDetails, delayedPaymentDetails: b.delayedPaymentDetails };
-      }),
-    }));
-    const calc = calculateTransferTaxAggregateWithUnits(finalInput, rates, ratesByTransferDate, finalUnits);
+      const finalInput: AggregateTransferInput = { ...filing, properties: enrichedProperties };
+      // A 카드도 같은 자리 B 카드의 가산세 입력(첫 카드에만 · 예정신고 세액 주입 뒤)을 받는다 — 채택 시나리오와 무관하게 같은 가산세 입력으로 비교한다.
+      const finalUnits = gbCarryoverUnits.map((u) => ({
+        ...u,
+        cardsA: u.cardsA.map((c, i) => {
+          const b = enrichedProperties[u.start + i];
+          return { ...c, filingPenaltyDetails: b.filingPenaltyDetails, delayedPaymentDetails: b.delayedPaymentDetails };
+        }),
+      }));
+      return { finalInput, finalUnits, calc: calculateTransferTaxAggregateWithUnits(finalInput, rates, ratesByTransferDate, finalUnits) };
+    };
+    const { finalInput, finalUnits, calc } = computeFiling(engineInput);
+    // 완화 대상인지 모르는 중과 주택의 병기 세액(§104⑧) — 자산별 가산세 기준(예정신고 세액)도 «완화 대상»으로 다시 구한다.
+    const hasPenalty = engineInput.properties.some((p) => p.filingPenaltyDetails || p.delayedPaymentDetails);
+    if (hasPenalty && hasUnansweredSurchargeRelief(calc.result)) {
+      const alt = computeFiling({ ...engineInput, properties: engineInput.properties.map(assumeSurchargeRelief) }).calc.result;
+      calc.result = withSurchargeReliefReference(calc.result, alt);
+    }
     const result = calc.result;
     // 양도일과 같은 날 취득한 권리를 보유로 세면 어느 자산의 결론이 달라질 때만 확인 필요를 싣는다(코드 리뷰 결정 #1) — 단건과 같은 고지.
     if (

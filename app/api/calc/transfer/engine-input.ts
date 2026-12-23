@@ -110,6 +110,7 @@ export function buildTransferEngineInput(
     nonHeirBequest: data.nonHeirBequest,
     // ⑭ US-07 — 상속일 때만 읽는다(엔진도 같은 게이트)
     inheritedPresaleCompletedByHeir: data.acquisitionCause === "inheritance" ? data.inheritedPresaleCompletedByHeir : undefined,
+    surchargeReliefHouse: data.surchargeReliefHouse, // ⑭ §104⑧ 완화 대상 답
     decedentSameHouseholdBeforeInheritance: data.decedentSameHouseholdBeforeInheritance,
     decedentCohabitationHoldingStartDate: toOptionalDate(data.decedentCohabitationHoldingStartDate),
     decedentCohabitationResidenceMonths: data.decedentCohabitationResidenceMonths,
@@ -490,6 +491,7 @@ export function buildTransferEngineInput(
           originalDeterminedTax: data.amendment.originalDeterminedTax,
           // ⑭ NH-39 — 당초 농특세(optional — 빠지면 당초 0으로 읽혀 농특세 전액이 추가 납부로 나온다)
           originalRuralSurtax: data.amendment.originalRuralSurtax,
+          originalLocalDeterminedTax: data.amendment.originalLocalDeterminedTax, // ⑭ 당초 지방소득세 — 없으면 «모름»(0과 다르다)
           applyUnderReportingPenalty: data.amendment.applyUnderReportingPenalty,
           underReportingReason: data.amendment.underReportingReason,
           underReductionMode: data.amendment.underReductionMode,

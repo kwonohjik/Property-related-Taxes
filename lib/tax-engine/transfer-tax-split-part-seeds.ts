@@ -119,6 +119,7 @@ export interface LossOffsetPart {
   rateClause: RateClause | undefined;
   appliedRate: number;
   propertyType: TransferTaxInput["propertyType"];
+  surchargeReliefRate: number | undefined;
 }
 
 /**
@@ -148,14 +149,14 @@ export function splitPartsForLossOffset(
       { kind: "land" as const, income: income - nblIncome, rateInput: other },
     ].map((s) => {
       const t = calcTax(Math.max(0, s.income), parsedRates, s.rateInput, multiHouseSurchargeResult);
-      return { kind: s.kind, income: s.income, rateClause: t.rateClause, appliedRate: t.appliedRate, propertyType: s.rateInput.propertyType };
+      return { kind: s.kind, income: s.income, rateClause: t.rateClause, appliedRate: t.appliedRate, propertyType: s.rateInput.propertyType, surchargeReliefRate: t.surchargeReliefRate };
     });
   }
   const seeds = buildSplitPartSeeds(splitDetail, input);
   if (!seeds) return null;
   return seeds.map((s) => {
     const t = calcTax(Math.max(0, s.raw), parsedRates, s.rateInput, multiHouseSurchargeResult);
-    return { kind: s.kind, income: s.raw, rateClause: t.rateClause, appliedRate: t.appliedRate, propertyType: s.rateInput.propertyType };
+    return { kind: s.kind, income: s.raw, rateClause: t.rateClause, appliedRate: t.appliedRate, propertyType: s.rateInput.propertyType, surchargeReliefRate: t.surchargeReliefRate };
   });
 }
 
@@ -200,7 +201,7 @@ function offsetPartLosses(
       const t = calcTax(Math.max(0, s.raw), parsedRates, s.rateInput, multiHouseSurchargeResult);
       return {
         income: s.raw,
-        rateKey: lossOffsetRateKey({ rateClause: t.rateClause, appliedRate: t.appliedRate, propertyType: s.rateInput.propertyType, propertyId: s.kind }),
+        rateKey: lossOffsetRateKey({ rateClause: t.rateClause, appliedRate: t.appliedRate, propertyType: s.rateInput.propertyType, propertyId: s.kind, surchargeReliefRate: t.surchargeReliefRate }),
       };
     }),
   );
@@ -275,7 +276,12 @@ export function prepareSplitParts(
   // 7. 파트별 확정세율이 모두 같으면 분해해도 결과가 같다 — 진입하지 않는다(회귀 0의 핵심).
   //    세율**군**이 아니라 **확정세율 + 누진공제쌍**으로 판정한다. 1년 미만 50% + 1~2년 40%는
   //    둘 다 short_term 군이라 군 단위로 보면 누락된다.
-  const uniform = preRates.every(
+  //    §104⑧ 완화 주택은 가산율이 비사업용 토지(8호)와 같아질 수 있다(2027년 3주택 +10%p) — 세율이 같아도 해당 호가 다르면
+  //    별개의 합산 단위다(§104⑤2호). 접으면 두 파트의 과세표준이 합쳐져 산출세액이 커진다.
+  const reliefSplitsClauses =
+    preRates.some((r) => r.surchargeReliefRate !== undefined) &&
+    preRates.some((r) => r.candidateClauses?.join("+") !== preRates[0].candidateClauses?.join("+"));
+  const uniform = !reliefSplitsClauses && preRates.every(
     (r) =>
       r.appliedRate === preRates[0].appliedRate &&
       r.progressiveDeduction === preRates[0].progressiveDeduction,

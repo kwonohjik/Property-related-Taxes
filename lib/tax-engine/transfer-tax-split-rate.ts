@@ -39,7 +39,7 @@ import { calcTax, computeBracketBreakdown, clauseBucketKey } from "./transfer-ta
 import type { RateClause, WithLocalTax } from "./transfer-tax-rate-calc";
 import { toLocalRates } from "./transfer-tax-rate-calc";
 import type { ParsedRates } from "./transfer-tax-helpers";
-import { provisoMergeId } from "./transfer-tax-rate-clause";
+import { provisoMergeId, surchargeReliefEcho } from "./transfer-tax-rate-clause";
 import { resolveLandStatutoryAcquisitionDate } from "./transfer-tax-appurtenant-land";
 import { buildNblPartRateInput } from "./transfer-tax-appurtenant-land";
 import { hasPartialNonBusinessLand, keepsNonHousingParts, partialNblIncome, partialNblRateInputs, prepareSplitParts } from "./transfer-tax-split-part-seeds";
@@ -108,6 +108,8 @@ export interface SplitRatePart {
   candidateClauses?: RateClause[];
   /** §104⑤2호 버킷 키 전용 단일세율 — `CalcTaxResult.bucketFlatRate`를 그대로 싣는다(Q-F1 α). */
   bucketFlatRate?: number;
+  /** §104⑧ 완화 가산율 — `CalcTaxResult.surchargeReliefRate`를 그대로 싣는다. */
+  surchargeReliefRate?: number;
   /**
    * 이 파트의 **세율 판정에 실제로 쓰인 입력** — 다건 호별 합산이 같은 규칙을 재현하려면 필요하다.
    *
@@ -344,6 +346,7 @@ function evaluateSplitPartTax(ctx: SplitPartRateContext): { parts: SplitPartRate
     nblSurchargeExcluded: finals[i].nblSurchargeExcluded,
     nblSurchargeExcludedBy: finals[i].nblSurchargeExcludedBy,
     nonBusinessLandShortTerm: finals[i].nonBusinessLandShortTerm,
+    ...surchargeReliefEcho(finals[i]),
   }));
   const aggregateProgressive = calculateProgressiveTax(taxBase, parsedRates.brackets);
 
@@ -607,6 +610,7 @@ function resolveRentalHousingSplitTax(
     nblSurchargeExcluded: p.tax.nblSurchargeExcluded,
     nblSurchargeExcludedBy: p.tax.nblSurchargeExcludedBy,
     nonBusinessLandShortTerm: p.tax.nonBusinessLandShortTerm,
+    ...surchargeReliefEcho(p.tax),
   });
   return {
     ...d.result,
@@ -686,7 +690,9 @@ function resolveOnce(ctx: SplitPartRateContext): SplitAwareTax & { partShare?: P
     if (base.calculatedTax === chosenTax) {
       const excess = parts.parts.some((p) => p.kind === "non_business_land");
       const nonHousing = keepsNonHousingParts(ctx);
-      const keep = ctx.aggregateFiling === true && (excess || nonHousing);
+      // 완화 주택 파트(§104⑧)는 원칙 가산율보다 1호가 이기기 쉽다 — 버리면 파트 호(신고서 ③ · 다건 합산 단위)가 함께 사라진다.
+      const relief = parts.parts.some((p) => p.surchargeReliefRate !== undefined);
+      const keep = relief || (ctx.aggregateFiling === true && (excess || nonHousing));
       if (!keep) return { ...base, partRateBasisApplied: true, partShare };
       // 파트를 남기면 자산 breakdown의 「산출세액 (참고)」 산식 문구가 이 분기의 값(1호 합산 누진)을 설명해야 한다.
       const clause1Note =
@@ -697,6 +703,8 @@ function resolveOnce(ctx: SplitPartRateContext): SplitAwareTax & { partShare?: P
         // 비주택은 자산 단위 문구(건물 취득일 하나로 본 단기세율 비교)가 파트 계산을 설명하지 못한다 — 파트 비교 문구로 바꾼다.
         shortTermNote: excess
           ? (base.shortTermNote ?? `${clause1Note} (배율 초과 토지는 비사업용 토지로 호별 합산)`)
+          : relief && !nonHousing
+          ? (base.shortTermNote ?? `${clause1Note}${lossOffsetNote(parts)}`)
           : `${clause1Note} (토지·건물은 별개 자산으로 호별 합산)${lossOffsetNote(parts)}`,
         splitPartDetail: parts,
         partRateBasisApplied: true,

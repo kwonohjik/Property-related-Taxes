@@ -1303,6 +1303,8 @@ export interface BurdenedGiftTransferTaxInput {
    * (`giftBurdenedDistrictResetPatch`).
    */
   regionInDesignatedDistrict?: boolean;
+  /** 중과 가산율 완화 대상 주택인가(「소득세법」 §104⑧ · 2027~2028년 증여) — 없으면 모름. 양도세 계산기 `surchargeReliefHouse`와 같다. */
+  surchargeReliefHouse?: "yes" | "no" | "unknown";
   /** 취득시 조정대상지역 여부 (거주요건 경과규정 판단) */
   wasRegulatedAtAcquisition?: boolean;
   /**

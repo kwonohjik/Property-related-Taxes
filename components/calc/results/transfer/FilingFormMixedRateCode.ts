@@ -44,6 +44,7 @@ export function fillMixedRateCodeCells(
           transferDate,
           nonBusinessLandShortTerm: p.nonBusinessLandShortTerm,
           surchargeShortTermClause: p.surchargeShortTermClause,
+          surchargeReliefRate: p.surchargeReliefRate,
           surchargeHouseholdHasCountedRight: hasRight,
         })
       : undefined;

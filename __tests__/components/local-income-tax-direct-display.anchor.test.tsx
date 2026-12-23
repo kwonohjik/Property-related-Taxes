@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 const relief = vi.hoisted(() => ({ on: false }));
 vi.mock("@/lib/tax-engine/data/multi-house-surcharge-rate-history", async (orig) => {
   const m = await orig<typeof import("@/lib/tax-engine/data/multi-house-surcharge-rate-history")>();
-  return { ...m, resolveSurchargeAddonRate: (d: Date, t: "multi_house_2" | "multi_house_3plus") => (relief.on ? 0.05 : m.resolveSurchargeAddonRate(d, t)) };
+  return { ...m, resolveSurchargeAddonRate: (d: Date, t: "multi_house_2" | "multi_house_3plus") => (relief.on ? 0.05 : m.resolveSurchargeAddonRate(d, t, undefined)) };
 });
 
 import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";

@@ -12,6 +12,7 @@
  * 기존 단건 엔진(`calculateTransferTax`)을 건별로 재사용하며, 상위에서 합산·통산·비교과세 수행.
  */
 
+import { assumeSurchargeRelief, hasUnansweredSurchargeRelief, withSurchargeReliefReference } from "./transfer-surcharge-relief";
 import {
   resolveFilingUnitCarryoverScope,
   type CarryoverScenarioOverrides,
@@ -53,8 +54,6 @@ export type {
   LossOffsetRow,
   AggregateTransferResult,
 };
-
-
 
 // ============================================================
 // 공개 진입점 — §97의2②3호를 **신고단위 결정세액**으로 판정한다
@@ -117,6 +116,24 @@ export function calculateTransferTaxAggregate(
  * 푼다 — 둘을 따로 풀면 단위 순서가 카드 순서가 아니게 되어 규약과 결과가 달라질 수 있다(계획서 §4.2 기각안).
  */
 export function calculateTransferTaxAggregateWithUnits(
+  input: AggregateTransferInput,
+  rates: TaxRatesMap,
+  ratesByTransferDate: RatesByTransferDate | undefined,
+  externalUnits: readonly ExternalCarryoverUnit[],
+): { result: AggregateTransferResult; units: Record<string, ExternalCarryoverUnitOutcome> } {
+  const out = aggregateWithUnits(input, rates, ratesByTransferDate, externalUnits);
+  if (!hasUnansweredSurchargeRelief(out.result)) return out;
+  // 완화 대상인지 모르는 중과 주택(§104⑧) — 모두 완화 대상으로 보고 신고 전체를 한 번 더 계산해 병기한다.
+  const alt = aggregateWithUnits(
+    { ...input, properties: input.properties.map(assumeSurchargeRelief) },
+    rates,
+    ratesByTransferDate,
+    externalUnits.map((u) => ({ ...u, cardsA: u.cardsA.map(assumeSurchargeRelief) })),
+  ).result;
+  return { ...out, result: withSurchargeReliefReference(out.result, alt) };
+}
+
+function aggregateWithUnits(
   input: AggregateTransferInput,
   rates: TaxRatesMap,
   ratesByTransferDate: RatesByTransferDate | undefined,

@@ -57,6 +57,7 @@ import { landOnlyBuildingOwnerOtherHousehold } from "./land-only-owner-household
 import type { TransferTaxInput } from "./types/transfer.types";
 import { presaleRightCountReason } from "./multi-house-surcharge-count";
 import { HOUSE_COUNT_EXCLUSION_RULES } from "./data/transfer-rate-seed";
+import { resolveSurchargeReliefRate, type SurchargeReliefAnswer } from "./data/multi-house-surcharge-rate-history";
 
 /**
  * `tax-utils.ts`의 `SurchargeSpecialRules`는 **미export**다 — 새 export를 만들어
@@ -158,6 +159,8 @@ export interface SurchargeApplicationInput {
   redevelopment?: TransferTaxInput["redevelopment"];
   /** MHS2612-MS-20 — **fallback 전용**. 이월과세 시나리오 A의 증여자 취득일 — 있으면 재개발 날짜보다 이월과세가 먼저다(`redevSurchargeDates`). */
   carryoverHoldingStartDate?: Date;
+  /** 중과 가산율 완화 대상 주택인가(§104⑧ · 자산별 답). 정밀 · fallback 공통. 리터럴 호출부가 함께 싣는다(빠지면 «모름»으로 읽혀 완화되지 않는다). */
+  surchargeReliefHouse?: SurchargeReliefAnswer;
 }
 
 export interface SurchargeApplication {
@@ -192,6 +195,11 @@ export interface SurchargeApplication {
    * 신고서 ③ 코드 표시 전용(R-c10-04). fallback(명부 없음)은 함께 보낸 권리의 산입 수(`noRosterCountedRightCount`)를 싣는다.
    */
   countedRightCount?: number;
+  /**
+   * §104⑧ 완화 대상 답 — **완화 기간의 양도이고 세율 가산이 실제로 걸린 주택에만** 있다(답이 없으면 `"unknown"`).
+   * 세율만 바꾼다: 장특 배제 축(`isSurchargeCase` · `isSurchargeApplied`)은 그대로다. 짝 부수토지 카드는 이 판정을 통째로 받아 함께 완화된다.
+   */
+  reliefHouse?: SurchargeReliefAnswer;
 }
 
 /**
@@ -305,15 +313,20 @@ export function resolveSurchargeApplication(
         isSurchargeSuspended(surchargeSpecialRules, input.transferDate, surchargeTypeKey)
       : false;
 
+  const isRateSurchargeApplied =
+    isSubjectAsset &&
+    (multiHouseSurchargeResult
+      ? multiHouseSurchargeResult.surchargeApplicable
+      : isSurchargeCase && !isSuspended && !fallbackRateStatutoryExcluded);
+
   return {
     isSurchargeCase,
     isSuspended,
     isSurchargeApplied: isSurchargeCase && !isSuspended,
-    isRateSurchargeApplied:
-      isSubjectAsset &&
-      (multiHouseSurchargeResult
-        ? multiHouseSurchargeResult.surchargeApplicable
-        : isSurchargeCase && !isSuspended && !fallbackRateStatutoryExcluded),
+    isRateSurchargeApplied,
+    ...(isRateSurchargeApplied && resolveSurchargeReliefRate(input.transferDate, surchargeTypeKey) !== null
+      ? { reliefHouse: input.surchargeReliefHouse ?? "unknown" }
+      : {}),
     ...(multiHouseSurchargeResult
       ? multiHouseSurchargeResult.rateSurchargeStatutoryExcluded
         ? { rateSurchargeStatutoryExcluded: true }
