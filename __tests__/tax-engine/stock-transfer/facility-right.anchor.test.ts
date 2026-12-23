@@ -163,6 +163,27 @@ describe("세율", () => {
     // 과세표준 157.3M × 2 − 2.5M = 312.1M → × 40% − 25,940,000
     expect(r.totalFinalTax).toBe(98_900_000);
   });
+  it("C8 회원권 + 비상장주식 합산 — 기본공제 그룹이 갈려 각 250만", () => {
+    const stock = seoulCC({
+      ...ACTUAL,
+      marketType: "unlisted",
+      otherAssetKind: undefined,
+      shareCount: 1_000,
+      totalIssuedShares: 1_000_000,
+      transferTotalPrice: 200_000_000,
+      acquisitionTotalPrice: 100_000_000,
+    });
+    const r = calculateStockTransferTaxAggregate([seoulCC(), stock]);
+    // 회원권 38,884,000 + 주식 (1억 − 250만) × 20% = 19,500,000
+    expect(r.totalFinalTax).toBe(58_384_000);
+    expect(r.items.map((i) => i.basicDeduction)).toEqual([2_500_000, 2_500_000]);
+  });
+  it("C7 회원권 차손은 같은 그룹의 다른 회원권 이익에서 뺀다", () => {
+    const loss = seoulCC({ ...ACTUAL, transferTotalPrice: 200_000_000, acquisitionTotalPrice: 300_000_000 });
+    const r = calculateStockTransferTaxAggregate([seoulCC(), loss]);
+    // 157.3M − 100M − 2.5M = 54.8M → × 24% − 5,760,000
+    expect(r.totalFinalTax).toBe(7_392_000);
+  });
 });
 
 describe("C11 이월과세 — 증여일 2023.1.1. 전 5년, 이후 10년", () => {

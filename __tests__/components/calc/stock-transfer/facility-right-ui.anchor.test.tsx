@@ -21,6 +21,7 @@ import { generateTitle } from "@/lib/storage/title-generator";
 import { facilitySummaryRows } from "@/lib/calc/stock-facility-right-form";
 import { Step1 } from "@/app/calc/stock-transfer-tax/steps/Step1";
 import { Step2 } from "@/app/calc/stock-transfer-tax/steps/Step2";
+import { Step4 } from "@/app/calc/stock-transfer-tax/steps/Step4";
 import { Step3 } from "@/app/calc/stock-transfer-tax/steps/Step3";
 
 vi.mock("next/navigation", () => ({
@@ -148,6 +149,15 @@ describe("2·3단계", () => {
     expect(screen.queryByLabelText("취득 당시 시가표준액")).toBeNull();
   });
 
+  it("U-13 취득 당시 시가표준액이 없을 때의 산식 — 2009.2.4. 전 취득이면 부칙 산식도 보인다", () => {
+    const { unmount } = render(<Harness step={Step2 as typeof Step1} initial={form()} />);
+    expect(text()).toContain("소득세법 시행규칙 §81③ 1호");
+    expect(text()).not.toContain("제21301호");
+    unmount();
+    render(<Harness step={Step2 as typeof Step1} initial={form({ acquisitionDate: "2005-03-02" })} />);
+    expect(text()).toContain("대통령령 제21301호 부칙 제22조");
+  });
+
   it("U-6 주주회원권은 산정 방식을 묻지 않는다", () => {
     render(<Harness step={Step2 as typeof Step1} initial={form({ otherAssetKind: "facility_right_share" })} />);
     expect(radio("estimated")).toBeNull();
@@ -185,6 +195,13 @@ describe("결과·이력", () => {
     for (const w of ["1주당", "종목명", "주식 양도소득세 신고서", "순자산가치", "증권거래세 —", "환산취득가 산식 분해"]) {
       expect(text(), w).not.toContain(w);
     }
+  });
+
+  it("U-14 주식에서 바꾼 폼에 남은 주식수·장부분실 값이 결과에 나오지 않는다", () => {
+    const f = form({ shareCount: "1000", acqFaceValueOnly: true, unlistedValuationMode: "full", securityCode: "005930" });
+    render(<Step4 result={run(f)} form={f} error={null} isLoading={false} onCalculate={() => {}} />);
+    expect(text()).toContain("42,772,400");
+    for (const w of ["1주당", "취득 액면가", "행-수준", "005930"]) expect(text(), w).not.toContain(w);
   });
 
   it("U-10 감정가액은 「매매사례가액」이라 부르지 않는다", () => {

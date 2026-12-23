@@ -123,6 +123,24 @@ describe("폼 → 엔진", () => {
     expect(isStockFbCardVisible({ ...dirty, acquisitionCause: "inheritance" })).toBe(false);
   });
 
+  it("W-10 상속 — 상속개시일 평가액으로 계산한다", () => {
+    const r = run(form({ ...actual, acquisitionCause: "inheritance", acquisitionTotalPrice: "400,000,000" }));
+    // 520M − 400M − 2.5M = 117.5M → × 35% − 15,440,000
+    expect(r.finalTax).toBe(25_685_000);
+  });
+
+  it("W-11 2009.2.4. 전 취득 — 산정해 입력한 취득 당시 기준시가로 환산한다 (C12)", () => {
+    const r = run(form({ acquisitionDate: "2005-03-02", facilityStdPriceAtAcquisition: "195,000,000" }));
+    expect(r.acquisitionPrice).toBe(260_000_000);
+    expect(r.expenses).toBe(1_950_000);
+  });
+
+  it("W-12 이월과세 — 증여자 자본적지출을 필요경비에 더한다 (§97의2①2호)", () => {
+    const r = run(form({ ...carry, donorCapitalExpenditure: "10,000,000" }));
+    expect(r.acquisitionPrice).toBe(200_000_000);
+    expect(r.expenses).toBe(10_000_000);
+  });
+
   it("W-9 회원권이 아닌 기타자산은 종류를 보내지 않는다", () => {
     expect("otherAssetKind" in wire(form({ otherAssetKind: "" }))).toBe(false);
   });
@@ -136,6 +154,10 @@ describe("⑧ ↔ ⑫", () => {
     ["상속", { ...actual, acquisitionCause: "inheritance" }, null],
     ["증여(그 밖의 관계)", gift, null],
     ["이월과세", carry, null],
+    ["경계 — 1985.1.1. 취득", { acquisitionDate: "1985-01-01" }, null],
+    ["경계 — 2009.2.4. 양도", { acquisitionDate: "2005-01-01", transferDate: "2009-02-04", filingDate: "2009-04-30" }, null],
+    ["경계 — 2017.7.1. 이월과세 양도", { ...carry, acquisitionDate: "2015-01-01", transferDate: "2017-07-01", filingDate: "2017-09-30" }, null],
+    ["경계 — 2024.1.1. 양도 + 증여자 자본적지출", { ...carry, acquisitionDate: "2021-01-01", transferDate: "2024-01-01", filingDate: "2024-03-31", donorCapitalExpenditure: "1,000" }, null],
     ["취득 당시 시가표준액 없음", { facilityStdPriceAtAcquisition: "" }, "facilityStdPriceAtAcquisition"],
     ["양도 당시 시가표준액 없음", { facilityStdPriceAtTransfer: "0" }, "facilityStdPriceAtTransfer"],
     ["양도가액 없음", { transferTotalPrice: "" }, "transferTotalPrice"],
