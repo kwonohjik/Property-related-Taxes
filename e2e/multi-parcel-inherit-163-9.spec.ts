@@ -5,6 +5,7 @@
  *   MPE-1. 상속 1988 · 「환산」으로 저장된 필지(새 필지 기본값) — 선택지 대신 고정 문구 · 라벨 「상속개시일 평가액」 · 카드 · 빈칸 안내.
  *          §164④ 4,777,600 입력 → 200 · 필지 취득가액 4,777,600(§164④ 채택) · 결과 필지 내역에 「← 큰 금액」
  *   MPE-2. 매매 — 선택지(「취득가액 산정 방식」) 그대로 · 고정 문구·카드 없음
+ *   MPE-3. 다필지 — 자산 카드 「④ 자본적 지출, 필요경비」 칸 대신 「필지 카드마다 입력」 안내(계획서 parcel-asset-expense-hidden.plan.md)
  * 세액은 DB 세율에 따라 달라 단언하지 않는다(vitest anchor가 mock 세율로 고정 — 111,722,272).
  */
 import { test, expect, type Page } from "@playwright/test";
@@ -80,5 +81,14 @@ test.describe("다필지 상속 토지 — 평가액 고정 · §163⑨ 단서 1
     await expect(c.getByText("환산취득가 (기준시가 비율)").first()).toBeVisible();
     await expect(c.getByTestId("parcel-0-method-fixed")).toHaveCount(0);
     await expect(c.getByTestId("parcel-0-sec163-9")).toHaveCount(0);
+  });
+
+  test("MPE-3: 다필지 — 자산 카드 ④ 필요경비 칸 대신 안내", async ({ page }) => {
+    await seed(page, land({ acquisitionCause: "purchase", inheritanceStartDate: "", decedentAcquisitionDate: "", capitalExpenditure: "10,000,000" }));
+    await expandAssetSection(page, 4);
+    const sec4 = card(page).locator('[data-asset-section="4"]');
+    await expect(sec4.getByTestId("parcel-asset-expense-notice")).toBeVisible();
+    await expect(sec4.locator('[data-field="capitalExpenditure"]')).toHaveCount(0);
+    await expect(sec4).toContainText("필지 카드에서 입력");
   });
 });
