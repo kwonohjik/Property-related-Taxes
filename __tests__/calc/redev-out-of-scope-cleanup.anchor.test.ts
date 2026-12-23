@@ -88,6 +88,18 @@ describe("clearOutOfScopeRedevPatch — ③-c 자기선언 축", () => {
     expect(patch.redevExemptionEligibleAtApproval).toBeUndefined();
   });
 
+  it.each([
+    ["청산금 납부로 전환", { redevSettlementDirection: "pay" as const }],
+    ["승계조합원으로 전환", { redevIsSuccessorMember: "yes" as const }],
+    ["입주권으로 전환", { assetKind: "right_to_move_in" as const, redevSubject: "right" as const }],
+  ])("🔴 %s — 「단독 신고」 토글이 사라지므로 켜진 값도 비운다(남으면 ⑧이 차단)", (_n, over) => {
+    expect(clearOutOfScopeRedevPatch(inScopeAsset({ redevReceiveOnlyMode: "yes", ...over })).redevReceiveOnlyMode).toBe("");
+  });
+
+  it("짝 — 청산금 수령 축 안에서는 「단독 신고」를 지우지 않는다", () => {
+    expect(clearOutOfScopeRedevPatch(inScopeAsset({ redevReceiveOnlyMode: "yes" }))).not.toHaveProperty("redevReceiveOnlyMode");
+  });
+
   it("이미 비어 있으면 patch에 키를 넣지 않는다 (불필요한 store 쓰기 방지)", () => {
     const clean = inScopeAsset({
       redevSettlementDirection: "pay",

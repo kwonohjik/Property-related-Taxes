@@ -80,6 +80,12 @@ describe("RO-C1 단독 신고 — 한 칸 카드", () => {
     expect(t).toContain("청산금 수령분 양도차익 전체가 과세대상");
     expect(t).not.toContain("신축주택분 양도차익 전체가 과세대상");
   });
+  it("일반 과세 박스 — 확인할 곳으로 「자산 목록」의 비과세 보유 요건 선언을 가리킨다(거주기간은 이 판정에 쓰이지 않는다)", () => {
+    const t = card(r);
+    expect(t).toContain("“자산 목록” 단계의 “비과세 보유 요건” 선언");
+    expect(t).toContain("“보유 상황” 단계의 1세대 여부·보유 주택 수를 확인하세요");
+    expect(t).not.toContain("거주기간을 확인하세요");
+  });
 });
 
 describe("RO-C2 동시신고(수령) — 3분할 그대로", () => {
@@ -90,6 +96,7 @@ describe("RO-C2 동시신고(수령) — 3분할 그대로", () => {
     expect(t).toContain("② 인가후 기존건물분");
     expect(t).toContain("③ 청산금 수령분");
     expect(t).toContain("분양가 386,000,000");
+    expect(t).toContain("1세대 여부·보유 주택 수와 거주기간을 확인하세요");
     expect(t).toContain("신축주택분 양도차익 전체가 과세대상"); // R-c08-11 짝 — 동시신고는 종전 문구
     // 동시신고도 열마다 필요경비 행을 그린다 — `redev-simultaneous-card-expenses.anchor.test.tsx`
     expect(t).toContain("안분 필요경비 등(=인가전 필요경비 등 × 청산금권리가액)2,280,000");

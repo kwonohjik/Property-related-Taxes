@@ -218,6 +218,8 @@ export function clearOutOfScopeRedevPatch(next: AssetForm): Partial<AssetForm> {
   if (!postApprovalHousingUseInScope(next)) {
     if (next.redevPostApprovalHousingUse) patch.redevPostApprovalHousingUse = "";
     if (next.redevPostApprovalHousingUseEndDate) patch.redevPostApprovalHousingUseEndDate = "";
+    // ③-a 「단독 신고」 토글도 같은 축(완공APT · 청산금 수령 · 원조합원)에서만 렌더된다 — 남기면 끌 토글 없이 ⑧이 차단한다.
+    if (next.redevReceiveOnlyMode === "yes") patch.redevReceiveOnlyMode = "";
   }
   if (!postApprovalExpensesInScope(next) && next.redevPostApprovalExpenses) {
     patch.redevPostApprovalExpenses = "";

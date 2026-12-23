@@ -40,10 +40,18 @@ describe("입주권 — 완공 APT 전용 저장값 정규화", () => {
   });
 
   it("N-3: 완공 APT 자산은 값이 보존된다 (사례 45·46 회귀 방지)", () => {
-    const a = migrateAsset({ assetId: 1, assetKind: "redevelopment_apt", ...APT_ONLY });
+    // 「단독 신고」는 청산금 수령에서만 성립한다 — 실제 저장값에는 방향이 함께 있다.
+    const a = migrateAsset({ assetId: 1, assetKind: "redevelopment_apt", redevSettlementDirection: "receive", ...APT_ONLY });
 
     expect(a.assetKind).toBe("redevelopment_apt");
     expect(a.redevReceiveOnlyMode).toBe("yes");
+    expect(a.redevNewHouseResidenceMonths).toBe("120");
+  });
+
+  it("N-4: 완공 APT라도 청산금 납부면 「단독 신고」만 비운다 — 끌 토글이 화면에 없어 계산이 막힌다", () => {
+    const a = migrateAsset({ assetId: 1, assetKind: "redevelopment_apt", redevSettlementDirection: "pay", ...APT_ONLY });
+
+    expect(a.redevReceiveOnlyMode).toBe("");
     expect(a.redevNewHouseResidenceMonths).toBe("120");
   });
 });
