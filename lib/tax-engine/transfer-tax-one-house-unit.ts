@@ -127,12 +127,17 @@ export function toHouseVerdict(
   house: TransferTaxItemInput,
   result: TransferTaxResult,
 ): NonNullable<TransferTaxInput["appurtenantHouseVerdict"]> {
+  // ⑳ 특례 경로(`runRentalHousingExceptionStep`)는 조기반환이라 `isPartialExempt`·`lthdTable2OneHouseAxis`를 싣지 않는다.
+  // 시나리오 A가 적용되면 거주주택을 1주택으로 보아 §154①을 적용하므로(영 §155⑳) 부수토지 카드도 같은 판정이다 —
+  // RH-A2(12억 초과 부분과세)면 카드도 합계액 기준 12억 안분 · 표2 1주택 축(종전: 카드 전액 과세).
+  const rental = result.rentalHousingExceptionDetail;
+  const rentalA = rental?.applied === true && (rental.scenarioId === "RH-A1" || rental.scenarioId === "RH-A2");
   return {
     isExempt: result.isExempt === true,
-    isPartialExempt: result.isPartialExempt === true,
+    isPartialExempt: result.isPartialExempt === true || (rentalA && rental.scenarioId === "RH-A2"),
     houseAcquisitionDate: house.acquisitionDate,
     carryoverOneHouseExcluded: result.carryoverTaxationDetail?.exclusionReason === "one_house_exemption",
-    oneHouseForTable2: result.lthdTable2OneHouseAxis === true,
+    oneHouseForTable2: result.lthdTable2OneHouseAxis === true || rentalA,
     houseTable2Subject: isLthdTable2SubjectAsset(house),
     // ⑳을 선언한 짝 주택이 임대주택을 세대 주택 수에 넣어 표1이 됐다(⑳ 불성립 STEP 0.96 · §89② 게이트 Q-9 · 명부 「장기임대」 행).
     houseTable1ByRentalUnits: house.rentalHousingException?.applyException === true && result.lthdTable2OneHouseAxis === false,

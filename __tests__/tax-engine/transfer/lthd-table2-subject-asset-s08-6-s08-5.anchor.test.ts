@@ -386,4 +386,25 @@ describe("⑳ 선언 짝 주택이 임대주택을 세어 표1이면 부수토�
     });
     expect(byId(ok, "c1").isExempt).toBe(true);
   });
+
+  /**
+   * ⑳ 충족(RH-A2) + 주택·부수토지 합계 12억 초과 — 특례 경로 조기반환에 `isPartialExempt`가 없어 카드가 「비과세 아님」으로 읽혀
+   * 전액 과세됐다(종전 합계 23,853,498 · 주택 수 2 입력은 52,499,856 · 카드 장특 120,000,000 / 48,000,000).
+   * 영 §155⑳은 거주주택을 1주택으로 보아 §154①을 적용하므로 카드도 합계액 기준 12억 안분 · 표2 — 단건 14억 입력·⑳ 없는 1주택과 같은 값.
+   */
+  it("🔑 ⑳ 충족 · 10억 + 부수토지 4억 → 카드 12억 안분·표2 60%(17,142,856) · 합계 4,801,500 — 주택 수 1·2 같은 값", async () => {
+    const met = { ...rhe, rentalUnits: [unit(250_000_000)] };
+    for (const count of [1, 2]) {
+      const a = await post({
+        ...primary(1_000_000_000, 400_000_000, { householdHousingCount: count, rentalHousingException: met }),
+        companionAssets: [land(400_000_000)],
+      });
+      expect(byId(a, "c1").isExempt).not.toBe(true);
+      expect(byId(a, "c1").longTermHoldingDeduction).toBe(17_142_856);
+      expect(a.totalTax).toBe(4_801_500);
+    }
+    // 대조 — ⑳ 없는 실제 1주택 같은 묶음
+    const ctrl = await post({ ...primary(1_000_000_000, 400_000_000), companionAssets: [land(400_000_000)] });
+    expect(ctrl.totalTax).toBe(4_801_500);
+  });
 });
