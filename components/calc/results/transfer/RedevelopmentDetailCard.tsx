@@ -423,8 +423,11 @@ export function RedevelopmentDetailCard({ detail, subject = "apt", settlementDir
           {/* 1세대1주택 입력이어도 §154① 보유·거주 요건을 못 채우면 이 박스가 뜬다(E3-01·OH-19) —
               「1세대1주택이 아닌 입력」이라고만 적으면 그 경우에 사실과 다르다. */}
           <p className="text-sky-800 dark:text-sky-200">
-            <span className="font-semibold">1세대1주택이 아니거나, 1세대1주택 비과세 요건(보유·거주 — 시행령 §154①)을 충족하지 않은 것</span>으로 판정되어, §95③ 비과세 안분 없이 {isReceiveOnly ? "청산금 수령분" : "신축주택분"} 양도차익 전체가 과세대상입니다.
-            &ldquo;보유 상황&rdquo; 단계의 1세대 여부·보유 주택 수와 거주기간을 확인하세요.
+            <span className="font-semibold">1세대1주택이 아니거나, 1세대1주택 비과세 요건(보유·거주 — 시행령 §154①)을 충족하지 않은 것</span>으로 판정되어, §95③ 비과세 안분 없이 {isReceiveOnly ? "청산금 수령분" : "신축주택분"} 양도차익 전체가 과세대상입니다.{" "}
+            {/* 단독 신고의 보유 요건은 자산 카드의 선언으로만 판정한다(`applySettlementExemption`) — 「보유 상황」의 거주기간은 읽지 않는다. */}
+            {isReceiveOnly
+              ? "“자산 목록” 단계의 “비과세 보유 요건” 선언과 “보유 상황” 단계의 1세대 여부·보유 주택 수를 확인하세요."
+              : "“보유 상황” 단계의 1세대 여부·보유 주택 수와 거주기간을 확인하세요."}
           </p>
         </div>
       )}

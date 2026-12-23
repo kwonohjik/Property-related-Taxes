@@ -22,6 +22,7 @@ import { useMemo } from "react";
 import { highValueThresholdForDisplay } from "@/lib/calc/high-value-threshold-display";
 import { landContributedOriginalApt } from "@/lib/calc/redev-field-scope";
 import { houseContributedOriginalApt } from "@/lib/calc/redev-field-scope";
+import { isReceiveOnlyFiling } from "@/lib/calc/redev-field-scope";
 
 interface Props {
   asset: AssetForm;
@@ -29,6 +30,40 @@ interface Props {
   isOneHouseSingle?: boolean;
   /** 양도일 — 안내 카드의 고가주택 기준금액(6억·9억·12억)을 고른다 (OH-65) */
   transferDate?: string;
+}
+
+/**
+ * 청산금 수령분 단독 신고의 비과세 안내 — 엔진 `applySettlementExemption`과 같은 기준을 말한다.
+ * 비과세는 「비과세 보유 요건」을 충족으로 선언했을 때만이고, 고가 여부는 양도가액(청산금)이 아니라 권리가액(물건 전체)으로 본다.
+ */
+function receiveOnlyGuidance(asset: AssetForm, highValueThreshold: number, hv: string) {
+  if (asset.redevExemptionEligibleAtApproval !== "yes") {
+    return {
+      tone: "amber" as const,
+      title: "청산금 수령분 전액 과세",
+      body: "위 “비과세 보유 요건”을 “충족으로 선언”하지 않아 청산금 수령분 양도차익 전체가 과세대상입니다.",
+    };
+  }
+  const rightsValue = parseAmount(asset.redevRightsValue || "");
+  if (rightsValue <= 0) {
+    return {
+      tone: "sky" as const,
+      title: `권리가액 미입력, ${hv} 초과 여부 판정 불가`,
+      body: `청산금 수령분의 고가주택 여부는 청산금이 아니라 권리가액으로 판정합니다. 권리가액을 입력하세요.`,
+    };
+  }
+  if (rightsValue <= highValueThreshold) {
+    return {
+      tone: "emerald" as const,
+      title: `권리가액 ${hv} 이하 — 청산금 수령분 비과세`,
+      body: `권리가액이 ${hv}원 이하이므로 청산금 수령분 양도차익이 비과세 대상입니다 (1세대1주택 충족 시).`,
+    };
+  }
+  return {
+    tone: "sky" as const,
+    title: `권리가액 ${hv} 초과 — 청산금 수령분 일부 과세`,
+    body: `청산금 수령분의 고가주택 여부는 청산금이 아니라 권리가액으로 판정합니다. 양도차익 중 (권리가액 − ${hv}원) ÷ 권리가액 비율만 과세대상입니다 (1세대1주택 충족 시).`,
+  };
 }
 
 export function RedevelopmentResidenceSplitSection({ asset, onChange, isOneHouseSingle, transferDate }: Props) {
@@ -39,7 +74,7 @@ export function RedevelopmentResidenceSplitSection({ asset, onChange, isOneHouse
   /** 증여받은 종전주택으로 원조합원이 된 경우 — 증여 전 거주는 이 칸이 아니라 「증여자와의 세대 관계」 카드에서 받는다(⑧·⑫가 입주일 < 증여일을 막는다). */
   const giftedPriorHouse = asset.acquisitionCause === "gift" && houseContributedOriginalApt(asset);
 
-  const guidance = useMemo(() => {
+  const saleGuidance = useMemo(() => {
     const tp = parseAmount(asset.actualSalePrice || "");
     const prior = landContributed ? 0 : parseInt((asset.redevPriorHouseResidenceMonths || "0").replace(/,/g, ""), 10) || 0;
     const newM = parseInt((asset.redevNewHouseResidenceMonths || "0").replace(/,/g, ""), 10) || 0;
@@ -94,6 +129,8 @@ export function RedevelopmentResidenceSplitSection({ asset, onChange, isOneHouse
       body: `${landContributed ? "신축주택" : "종전+신축 통산"} 거주월수가 24개월 미만이면 표2(80% 캡) 진입 조건 미충족. 기존건물분·청산금분 모두 §95② 본문 표1(30% 캡) 적용.`,
     };
   }, [asset.actualSalePrice, asset.redevPriorHouseResidenceMonths, asset.redevNewHouseResidenceMonths, landContributed, highValueThreshold, hv]);
+
+  const guidance = isReceiveOnlyFiling(asset) ? receiveOnlyGuidance(asset, highValueThreshold, hv) : saleGuidance;
 
   if (shouldHide) return null;
 
