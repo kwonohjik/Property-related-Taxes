@@ -22,13 +22,11 @@ import { allIssues, captureBody } from "../calc/_one-house-pr3a-calc-route";
 import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
 import { createDefaultTransferFormData, type AssetForm, type TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { rosterForDeclaredCount } from "@/__tests__/calc/_helpers/roster-for-declared-count";
-import { mergePrimaryBasic } from "@/lib/calc/transfer-tax-api-helpers";
 
 vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates() as never);
 
 type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Kind = "housing" | "land" | "commercial_building" | "building";
-const KINDS: Kind[] = ["housing", "land", "commercial_building", "building"];
 const x = (o: Record<string, unknown>) => o as unknown as Partial<AssetForm>;
 const FIELD: Record<Kind, string> = { housing: "bgActualAcquisitionTotal", land: "bgActualAcquisitionLand", commercial_building: "bgActualAcquisitionTotal", building: "bgActualAcquisitionTotal" };
 const LAND = { landAreaM2: "100", acquisitionArea: "100", transferArea: "100", landNature: "independent", companionLandNature: "independent" };

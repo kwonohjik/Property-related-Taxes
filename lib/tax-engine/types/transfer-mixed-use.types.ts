@@ -701,6 +701,11 @@ export interface MixedUseAssetInput extends MixedUseSaleSplitFields {
   delayedPaymentDetails?: import("./transfer.types").TransferTaxInput["delayedPaymentDetails"];
   /** 조특법 §133 5년 누적 한도 판정용 과거 이력 */
   priorReductionUsage?: { year: number; type: string; amount: number }[];
+  /**
+   * 같은 과세기간의 다른 양도에서 이미 쓴 양도소득기본공제(소득세법 §103① — 연 한도에서 뺀 나머지만 공제한다).
+   * 함께 양도 묶음의 파트 카드는 집계 엔진이 묶음 전체에서 한 번 빼므로 여기에 싣지 않는다.
+   */
+  annualBasicDeductionUsed?: number;
   /** §77 농특세 비과세 — 「직접 경작한 토지」(농특세령 §4①1호) */
   isSelfCultivatedExpropriatedLand?: boolean;
 
@@ -1136,8 +1141,10 @@ export interface MixedUseTotalTax {
     amount: number;
     scope: "same_group" | "other_group";
   }[];
-  /** 기본공제 250만원 */
+  /** 기본공제 — 연 한도(250만원)에서 같은 해 기사용분을 뺀 금액. 미등기는 0 */
   basicDeduction: number;
+  /** 같은 해 다른 양도에서 이미 쓴 기본공제 — 0보다 클 때만(산식 표시용) */
+  basicDeductionPriorUsed?: number;
   /** 과세표준 */
   taxBase: number;
   /** 기본세율 산출세액 */

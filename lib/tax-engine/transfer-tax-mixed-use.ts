@@ -616,12 +616,14 @@ function calcMixedUseCore(
     // 신고서 ③ — 중과 호는 주택 수 판정이 정한다(가산율은 시기마다 2주택·3주택 값이 달라 호를 못 가른다)
     ...(surchargeAddon !== undefined && surchargeApplication.effectiveSurchargeType !== "none" ? { surchargeClause: surchargeClause(surchargeApplication.effectiveSurchargeType) as SurchargeRateClause } : {}),
   });
+  // §103① — 연 한도에서 같은 해 다른 양도에 쓴 공제를 뺀 나머지만 공제한다(단건 `calcBasicDeduction`과 같은 규칙).
+  const priorBasicDeduction = asset.annualBasicDeductionUsed ?? 0;
   const total = buildTotalTax(
     housingPart.incomeAmount,
     commercialPart.incomeAmount,
     nonBusinessLandPart?.incomeAmount ?? 0,
     brackets,
-    basicDeductionRules.annualLimit,
+    Math.max(0, basicDeductionRules.annualLimit - priorBasicDeduction),
     rateParts,
     isUnregistered,
     /**
@@ -650,6 +652,7 @@ function calcMixedUseCore(
     incomeDeduction,
     nblRate.additionalRate,
   );
+  if (priorBasicDeduction > 0 && !isUnregistered) total.basicDeductionPriorUsed = priorBasicDeduction;
   // 차감 step — 적용이든 적용 불가든 사유를 남긴다(주택분 차감 후 소득은 통산 안분 반영값).
   if (incomeDeduction?.stepLabel) {
     steps.push(
