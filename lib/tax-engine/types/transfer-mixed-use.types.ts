@@ -1261,8 +1261,12 @@ export interface MixedUseTotalTax {
   ruralSurtaxDelayedPenalty?: import("../transfer-tax-rural-surtax-penalty").RuralSurtaxDelayedPenaltyDetail;
   /** US-29 — 양도소득분 지방소득세의 가산세(지방세기본법 §53~§55 · 지방 법정기한 기준). `totalPayable`에 포함 · `localTax`(본세)에는 넣지 않는다 */
   localIncomePenalty?: import("../transfer-tax-local-income-penalty").LocalIncomePenaltyDetail;
-  /** 지방소득세 (결정세액 × 10%) */
+  /** 지방소득세 — 「지방세법」 §103의3. 소득세와 가산율이 같으면 결정세액 × 10%와 같다 */
   localTax: number;
+  /** 지방 기준 산출세액(국세 눈금) − 소득세 산출세액 — 갈릴 때만. 겸용 수정신고가 감면 전 산출세액을 비교하므로 그 축의 값이다. */
+  localBasisDelta?: number;
+  /** 지방소득세가 「소득세의 10%」와 다를 때만 — 직접 적용 내역과 10% 참고값. */
+  localIncomeTaxDetail?: import("../transfer-local-income-tax").LocalIncomeTaxDetail;
   /** 총 납부세액 = 결정세액 + 지방소득세 + 가산세 + 농특세 + 농특세 납부지연가산세 + 지방소득세 가산세 */
   totalPayable: number;
 }

@@ -106,7 +106,7 @@ test.describe("§104⑤ 크로스 합산", () => {
     await expect(page.getByText("380,740,000").first()).toBeVisible();
     await expect(page.getByText("+47,620,000")).toBeVisible();
     // 범위 고지(U-3)
-    await expect(page.getByText(/지방소득세는 산출세액의 10%/)).toBeVisible();
+    await expect(page.getByText(/지방세법에 따라 과세표준을 합산해/)).toBeVisible();
   });
 
   test("X-3: 주식(§94①3호)은 후보에 나타나지 않는다", async ({ page }) => {

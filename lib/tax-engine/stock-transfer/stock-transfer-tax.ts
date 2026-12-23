@@ -38,6 +38,7 @@ import {
 } from "../data/electronic-filing-credit-scope";
 import { stockRevisedFilingNotice } from "../data/revised-filing-notice";
 import { NBL_HEAVY_CORP_BRACKETS, NBL_HEAVY_CORP_CATEGORIES } from "./stock-rate-tables";
+import { stockLocalBasisOf } from "./stock-local-basis";
 import { applyStockTaxRate } from "./stock-transfer-rate-calc";
 import { finalizeStockTax } from "./stock-transfer-finalize";
 import { buildPr2Detail } from "./stock-transfer-pr2-detail";
@@ -533,7 +534,11 @@ export function calculateStockTransferTaxInternal(input: StockTransferInput): St
   // ──────────────────────────────────────────────────────────
   // STEP 10~12: Finalize (가산세·공제·지방세)
   // ──────────────────────────────────────────────────────────
-  const finalizeResult = finalizeStockTax(calculatedTax, input);
+  const localBasis = stockLocalBasisOf({
+    taxBase, taxCategory: classification.taxCategory, grossCalculatedTax,
+    clause168_2Applicable: isClause168_2Applicable, priorMajorShareholderTax: input.priorMajorShareholderTax,
+  });
+  const finalizeResult = finalizeStockTax(calculatedTax, input, 0, localBasis?.calculatedTax);
   warnings.push(...(finalizeResult.appliedRules ?? []));
   // 2015.7.1. 전 양도분은 종전 가산세 규정(산출세액 기준 등) — 현행 기준 계산임을 세액 불변으로 고지한다(V-18).
   const penaltyEraNotice = stockFilingPenaltyEraNotice({
@@ -677,6 +682,7 @@ export function calculateStockTransferTaxInternal(input: StockTransferInput): St
 
     finalTax: finalizeResult.finalTax,
     localIncomeTax: finalizeResult.localIncomeTax,
+    ...(localBasis ? { localBasis } : {}),
 
     holdingPeriodMonths: holdingResult.months,
     holdingPeriodDays: holdingResult.days,

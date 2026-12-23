@@ -23,7 +23,7 @@
  * 엔진 3종이 모두 이 축이고 각각 주석으로 명시돼 있다:
  *   · 단건 `transfer-tax-finalize.ts` STEP 10 — localIncomeTaxOf(determinedTax, [penaltyTax])
  *   · 집계 `transfer-tax-aggregate-once.ts` STEP M-10 — localIncomeTaxOf(determinedTax, 자산별 penaltyTax)
- *   · 겸용 `transfer-tax-mixed-use-totals.ts` — applyRate(determinedTax, 0.10) (겸용엔 §114조의2가 없다)
+ *   · 겸용 `transfer-tax-mixed-use-totals.ts` — resolveLocalIncomeTax (겸용엔 §114조의2가 없다)
  *
  * 🔴 US-29 — 반대로 **지방세기본법 §53~§55 가산세는 §103의2 3호가 열거**한다. 「대상이 아니다」는 국기법 가산세에
  * 한정된 말이다. 엔진(`transfer-tax-local-income-penalty.ts`)이 지방 법정기한(소득세 기한 + 2개월 → 지방세기본법 §24①)으로
@@ -34,13 +34,39 @@
  * 국기법 가산세를 base에 넣었다. 「지방소득세 산출세액」이 「지방세 결정세액」보다 큰데
  * 사이의 「지방세 감면세액」은 0이라, 화면이 스스로 반증하는 등식을 출력했다.
  *
- * ⚠️ **값은 다시 계산하지 않는다.** 지방세 감면세액은 전 경로에서 0 하드코딩이므로
+ * ⚠️ **값은 다시 계산하지 않는다.** 지방소득세가 소득세의 10%와 같은 결과는 감면세액을 0으로 적으므로
  * 「산출세액 ≡ 결정세액 ≡ 엔진 `localIncomeTax`」다. 두 번째 계산은 드리프트만 만든다.
  * 이 모듈이 제공하는 것은 **산식 문구에 쓸 §114조의2분 해석**뿐이다.
  *
  * anchor: `__tests__/components/transfer-local-tax-base.anchor.test.ts`
  */
 import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
+import type { LocalIncomeTaxDetail } from "@/lib/tax-engine/transfer-local-income-tax";
+
+/**
+ * 「지방소득세 산출세액 − 감면세액 = 결정세액」 3행.
+ * 소득세의 10%와 갈리지 않는 결과는 종전처럼 감면 0(산출세액 ≡ 결정세액)이다. §103의9② 가산분은 산출세액에 넣는다(종전과 같은 자리).
+ */
+export function localTaxRowsOf(r: { localIncomeTax: number; localIncomeTaxDetail?: LocalIncomeTaxDetail }): {
+  calculated: number;
+  reduction: number;
+  determined: number;
+} {
+  // 옛 저장 결과에는 지방소득세가 없을 수 있다 — 갈리지 않으면 값을 더하지 않고 그대로 넘긴다.
+  if (!r.localIncomeTaxDetail) return { calculated: r.localIncomeTax, reduction: 0, determined: r.localIncomeTax };
+  const reduction = r.localIncomeTaxDetail.reductionAmount;
+  return { calculated: r.localIncomeTax + reduction, reduction, determined: r.localIncomeTax };
+}
+
+/** 「지방소득세 = …」 산식 — 감면 **뒤** 금액 옆에 쓴다. 위 `localCalculatedTaxFormula`는 감면 전(산출세액) 행의 산식이다. */
+export function localNetTaxFormula(determinedTax: number, section114_2Penalty: number, detail?: LocalIncomeTaxDetail): string {
+  const gross = localCalculatedTaxFormula(determinedTax, section114_2Penalty, detail);
+  return detail && detail.reductionAmount > 0 ? gross.replace(" — 참고:", ` − 감면 ${detail.reductionAmount.toLocaleString("ko-KR")} — 참고:`) : gross;
+}
+
+/** 결과 카드 라벨 — 갈리는 결과에서 「10%」라고 적지 않는다 */
+export const LOCAL_TAX_DIRECT_LABEL = "지방소득세 (지방세법 §103의3 세율 직접 적용)";
+export const LOCAL_TAX_REFERENCE_LABEL = "참고: 소득세의 10%로 본 지방소득세 (신고 금액 아님)";
 
 /**
  * 지방소득세 결정세액에 가산되는 가산세(§114조의2분 — 지방세법 §103의9②).
@@ -56,11 +82,21 @@ export function localTaxablePenaltyOf(
  * 「지방소득세 산출세액」 산식 문구.
  * §114조의2 가산세가 없으면 가산세 항을 넣지 않는다 — 0을 적으면 「무슨 가산세인가」가 흐려진다.
  */
-export function localCalculatedTaxFormula(determinedTax: number, section114_2Penalty: number): string {
+export function localCalculatedTaxFormula(
+  determinedTax: number,
+  section114_2Penalty: number,
+  /** 지방소득세가 소득세의 10%와 다른 결과의 산출 내역 — 없으면 종전 「× 10%」 문구다 */
+  detail?: LocalIncomeTaxDetail,
+): string {
   // 항별로 적는다 — 엔진 `localIncomeTaxOf`가 결정세액분과 §103의9② 가산분을 **따로** 절사한다.
   //    다건에서 가산세 있는 자산이 둘 이상이면 엔진은 자산별로 자르므로, 합계 가산세로 적은 이 문구와
   //    1원 어긋날 수 있다(값은 엔진이 정본).
   const note = "국세기본법 §47의2~§47의4 가산세는 대상이 아니다(지방세기본법 §53~§55 가산세는 별도 행으로 산정)";
+  if (detail) {
+    const n = (v: number) => v.toLocaleString("ko-KR");
+    const add = section114_2Penalty > 0 ? ` + 소득세법 §114조의2 가산세 ${n(section114_2Penalty)} × 10%(지방세법 §103의9②)` : "";
+    return `과세표준에 지방세법 §103의3 세율을 직접 적용한 세액 ${n(detail.calculatedTax)}${add} — 참고: 소득세의 10%로 보면 ${n(detail.tenPercentReference)}(신고 금액 아님) — ${note}`;
+  }
   if (section114_2Penalty > 0) {
     // ⚠️ 여는 괄호와 닫는 괄호를 **같은 줄**에 둔다 — 결과탭 표시 규약 anchor
     //    (`transfer-result-display-convention.anchor.test.ts` D-2)가 줄 단위로 검사한다.

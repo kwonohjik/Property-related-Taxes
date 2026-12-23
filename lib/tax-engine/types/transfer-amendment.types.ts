@@ -22,6 +22,11 @@ export interface AmendmentInput {
    * 소득세와 상계하지 않고 별도 줄로 추가 납부·환급을 낸다(Q-22).
    */
   originalRuralSurtax?: number;
+  /**
+   * 당초 지방소득세 **결정세액**(「지방세법」 §103의9② 가산분 제외). 소득세의 10%와 다른 양도(2027년 다주택 완화 등)의 정정에 쓴다.
+   * 미제공이면 국세 차액의 10%를 참고값으로 보인다.
+   */
+  originalLocalDeterminedTax?: number;
   /** 신고불성실가산세(§47의3) 적용 여부 */
   applyUnderReportingPenalty: boolean;
   /** 신고불성실 기본율 (normal 10% / fraudulent 40% / offshore_fraud 60%) */

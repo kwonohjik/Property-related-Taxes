@@ -165,12 +165,14 @@ export function computeGroupsAndComparison(
   rates: TaxRatesMap,
   /** split 자산의 파트별 기본공제(§103② 배분을 파트 단위로 마친 것 — F-B). 없으면 파트 내부 배분. */
   partBasic?: (number[] | undefined)[],
+  /** `"local"` — 같은 소득 · 기본공제 배분에 지방 가산율(지방세법 §103의3)을 적용한다 */
+  basis: "national" | "local" = "national",
 ) {
   const {
     groupTaxes, assetPartTax, clause8TaxBase, clause8Tax, clause1BucketTaxBase, clause1BucketTax,
-    clauseTaxes, assetClauseKeys, assetPartClauseKeys, assetPartBasic, assetPartIncome, surchargeClause3And4OverlapSplit,
+    clauseTaxes, assetLocalDelta, assetClauseKeys, assetPartClauseKeys, assetPartBasic, assetPartIncome, surchargeClause3And4OverlapSplit,
     surchargeSplitSharesShortTerm,
-  } = aggregateByGroup(records, incomeArray, allocatedBasic, partBasic);
+  } = aggregateByGroup(records, incomeArray, allocatedBasic, partBasic, basis);
   const calculatedTaxByGroups = groupTaxes.reduce((s, g) => s + g.groupCalculatedTax, 0);
   /**
    * §98①1호 20% 자산은 §104⑤ 비교과세의 「전체 누진」 쪽에서 뺀다 — 사용자 결정 Q-9 (b)(2026-11-08, 리뷰 US-39):
@@ -251,7 +253,7 @@ export function computeGroupsAndComparison(
       : hasSurchargeGroup
         ? "groups"
         : "none";
-  return { groupTaxes, assetPartTax, calculatedTaxByGroups, calculatedTaxByGeneral, calculatedTax, comparedTaxApplied, clause8TaxBase, clause8Tax, clause1BucketTaxBase, clause1BucketTax, clauseTaxes, assetClauseKeys, assetPartClauseKeys, assetPartBasic, assetPartIncome, surchargeClause3And4OverlapSplit, surchargeSplitSharesShortTerm };
+  return { groupTaxes, assetPartTax, assetLocalDelta, calculatedTaxByGroups, calculatedTaxByGeneral, calculatedTax, comparedTaxApplied, clause8TaxBase, clause8Tax, clause1BucketTaxBase, clause1BucketTax, clauseTaxes, assetClauseKeys, assetPartClauseKeys, assetPartBasic, assetPartIncome, surchargeClause3And4OverlapSplit, surchargeSplitSharesShortTerm };
 }
 
 /** 감면 유형별 주 법령 조문 매핑 (한도 조문과 별개) */

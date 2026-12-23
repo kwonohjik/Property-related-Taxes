@@ -12,7 +12,8 @@
  */
 
 import { truncateToWon } from "./tax-utils";
-import { localIncomeTaxOf } from "./transfer-local-income-tax";
+import { localIncomeTaxDetailEcho, localIncomeTaxFormula, resolveLocalIncomeTax } from "./transfer-local-income-tax";
+import type { LocalIncomeTaxDetail } from "./transfer-local-income-tax";
 import { applyReductionStatutoryCap } from "./transfer-tax-reduction-cap";
 import { resolveTaxCreditRuralSurtax, HYBRID_ARTICLE } from "./transfer-tax-rural-surtax";
 import { ruralSurtaxUnknownStep } from "./transfer-tax-rural-surtax";
@@ -145,6 +146,7 @@ export interface FinalizeResult {
   determinedTaxWithPenalty: number;
   // 지방소득세
   localIncomeTax: number;
+  localIncomeTaxDetail?: LocalIncomeTaxDetail;
   // STEP 12 가산세
   penaltyDetail?: TransferTaxPenaltyResult;
   filingDelayedPenalty: number;
@@ -373,13 +375,14 @@ export function finalizeTransferTax(args: FinalizeArgs): FinalizeResult {
   // ── STEP 10: 지방소득세 (결정세액 × 10% + §103의9② 가산분, 각각 원 미만 절사) ──
   // 🔴 G-29: 근거는 「지방세법」 §103②(과세표준) × §103의3(세율) − §103의4(감면)이다.
   //          §114조의2 가산세분은 §103의9②(감정·환산취득가액의 1천분의 5)로 **따로** 더한다 — 끝수도 따로.
-  const localIncomeTax = localIncomeTaxOf(determinedTax, [penaltyTax]);
+  // 국세와 지방의 중과 가산율이 갈리는 양도(2027년 다주택 완화 등)는 「지방세법」 세율로 구한 값이 정본이다 — 같으면 종전 「× 10%」와 같은 값이다.
+  const local = resolveLocalIncomeTax({
+    localBasisTax: taxResult.local.calculatedTax, determinedTax, reductionAmount: cappedReductionAmount, section114_2Penalties: [penaltyTax],
+  });
+  const localIncomeTax = local.localIncomeTax;
   steps.push({
     label: "지방소득세",
-    formula:
-      penaltyTax > 0
-        ? `${determinedTax.toLocaleString("ko-KR")} × 10% + 가산세 ${penaltyTax.toLocaleString("ko-KR")} × 10%`
-        : `${determinedTax.toLocaleString("ko-KR")} × 10%`,
+    formula: localIncomeTaxFormula(local, determinedTax, penaltyTax),
     amount: localIncomeTax,
     legalBasis:
       penaltyTax > 0
@@ -442,7 +445,10 @@ export function finalizeTransferTax(args: FinalizeArgs): FinalizeResult {
   const ruralPenalty = ruralSurtaxDelayedPenalty?.penalty ?? 0;
   if (ruralSurtaxDelayedPenalty) steps.push(ruralSurtaxDelayedPenaltyStep(ruralSurtaxDelayedPenalty));
   // US-29 — 지방소득세 가산세(지방세기본법 §53~§55). 지방 법정기한으로 따로 산정하며 localIncomeTax(본세)에는 넣지 않는다.
-  const localIncomePenalty = computeLocalIncomePenalty(input.filingPenaltyDetails, penaltyDetail);
+  const localIncomePenalty = computeLocalIncomePenalty(input.filingPenaltyDetails, penaltyDetail, {
+    delayed: input.delayedPaymentDetails,
+    own: { determinedTax, basisDelta: local.basisDelta },
+  });
   if (localIncomePenalty) steps.push(...localIncomePenaltySteps(localIncomePenalty));
   const totalTax =
     determinedTaxWithPenalty + localIncomeTax + filingDelayedPenalty + ruralSurtaxTotal + ruralPenalty + (localIncomePenalty?.total ?? 0);
@@ -456,7 +462,7 @@ export function finalizeTransferTax(args: FinalizeArgs): FinalizeResult {
   // ── STEP 12.5: 수정신고(경정) — 추가납부세액 + 선택적 가산세 (끝 append) ──
   // 당초 결정세액은 입력값, 수정 결정세액은 이번 run → 2-pass 불필요.
   const amendmentDetail = input.amendment
-    ? computeAmendment(input.amendment, determinedTax, ruralSurtaxTotal)
+    ? computeAmendment(input.amendment, determinedTax, ruralSurtaxTotal, local.basisDelta)
     : undefined;
   if (amendmentDetail) {
     for (const s of amendmentDetail.steps) steps.push({ ...s, sub: s.sub ?? true });
@@ -497,6 +503,7 @@ export function finalizeTransferTax(args: FinalizeArgs): FinalizeResult {
     ...selfBuiltEcho,
     determinedTaxWithPenalty,
     localIncomeTax,
+    ...localIncomeTaxDetailEcho(local),
     penaltyDetail,
     filingDelayedPenalty,
     totalAllPenalty,

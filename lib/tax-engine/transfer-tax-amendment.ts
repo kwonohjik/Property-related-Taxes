@@ -236,9 +236,11 @@ function withRuralSurtax(
  * 경정청구 환급세액 계산 (correctionKind="refund_claim").
  * 환급세액 = max(0, 당초 결정세액 − 경정 결정세액). 국세환급가산금은 세무서 산정(지급결정일 미정) — UI 안내만.
  */
-function computeRefundClaim(a: AmendmentInput, determinedTax: number): AmendmentDetail {
+function computeRefundClaim(a: AmendmentInput, determinedTax: number, localBasisDelta: number): AmendmentDetail {
   const refundTax = Math.max(0, a.originalDeterminedTax - determinedTax);
-  const refundLocalIncomeTax = applyRate(refundTax, 0.1); // 참고 근사(지자체 별도 경정청구)
+  // 참고 근사(지자체 별도 경정청구) — 세율이 갈리고 당초 지방소득세를 알면 지방세액끼리 뺀다.
+  const local = resolveLocalCorrection(a, determinedTax, localBasisDelta);
+  const refundLocalIncomeTax = local.kind === "direct" ? Math.max(0, local.original - local.amended) : applyRate(refundTax, 0.1);
   const claimDeadline = resolveClaimDeadline(
     a.claimReasonType,
     a.statutoryFilingDeadline,
@@ -269,7 +271,10 @@ function computeRefundClaim(a: AmendmentInput, determinedTax: number): Amendment
     },
     {
       label: "참고 · 지방소득세 환급 (지자체 별도 경정청구)",
-      formula: `환급세액 ${refundTax.toLocaleString("ko-KR")} × 10%`,
+      formula:
+        local.kind === "direct"
+          ? `당초 지방소득세 ${local.original.toLocaleString("ko-KR")} − 경정 지방소득세 ${local.amended.toLocaleString("ko-KR")} (지방세법 세율 직접 적용)`
+          : `환급세액 ${refundTax.toLocaleString("ko-KR")} × 10%${local.kind === "unknown" ? LOCAL_ORIGINAL_UNKNOWN_NOTE : ""}`,
       amount: refundLocalIncomeTax,
       legalBasis: TRANSFER.LOCAL_INCOME_TAX_CLAIM,
       sub: true,
@@ -308,16 +313,38 @@ export function computeAmendment(
   amendment: AmendmentInput,
   determinedTax: number,
   ruralSurtax = 0,
+  /** 지방 기준 결정세액(국세 눈금) − 국세 결정세액. 0이면 지방소득세는 국세의 10%다 */
+  localBasisDelta = 0,
 ): AmendmentDetail {
   // 경정청구(세액 감소·환급) — 방향 분기 (미지정=amend → 기존 경로 바이트 불변)
   if ((amendment.correctionKind ?? "amend") === "refund_claim")
-    return withRuralSurtax(computeRefundClaim(amendment, determinedTax), amendment, ruralSurtax, true);
-  return withRuralSurtax(computeIncomeTaxAmendment(amendment, determinedTax), amendment, ruralSurtax, false);
+    return withRuralSurtax(computeRefundClaim(amendment, determinedTax, localBasisDelta), amendment, ruralSurtax, true);
+  return withRuralSurtax(computeIncomeTaxAmendment(amendment, determinedTax, localBasisDelta), amendment, ruralSurtax, false);
 }
+
+/**
+ * 정정분 지방소득세 — 국세 차액의 10%와 갈리는가.
+ *
+ * 당초 또는 정정 후의 지방소득세가 소득세의 10%와 다르면 차액의 10%로는 맞지 않는다. 당초 지방 결정세액을 알면 지방세액끼리 뺀다.
+ * 모르면 국세 차액의 10%를 참고값으로 두고 확정할 수 없다고 밝힌다(`unknown`).
+ */
+function resolveLocalCorrection(
+  a: AmendmentInput,
+  determinedTax: number,
+  localBasisDelta: number,
+): { kind: "ten_percent" | "unknown" } | { kind: "direct"; original: number; amended: number } {
+  const original = a.originalLocalDeterminedTax;
+  if (original === undefined) return { kind: localBasisDelta === 0 ? "ten_percent" : "unknown" };
+  if (localBasisDelta === 0 && original === applyRate(a.originalDeterminedTax, 0.1)) return { kind: "ten_percent" };
+  return { kind: "direct", original, amended: applyRate(determinedTax + localBasisDelta, 0.1) };
+}
+
+const LOCAL_ORIGINAL_UNKNOWN_NOTE = " (참고값 — 이 양도는 지방소득세가 소득세의 10%와 다른데 당초 지방소득세를 입력하지 않아 확정할 수 없다. 확인 필요)";
 
 function computeIncomeTaxAmendment(
   amendment: AmendmentInput,
   determinedTax: number,
+  localBasisDelta: number,
 ): AmendmentDetail {
 
   const steps: CalculationStep[] = [];
@@ -415,13 +442,27 @@ function computeIncomeTaxAmendment(
     }
   }
 
-  const additionalLocalIncomeTax = applyRate(additionalTax, 0.1);
+  const local = resolveLocalCorrection(amendment, determinedTax, localBasisDelta);
+  const additionalLocalIncomeTax = local.kind === "direct" ? Math.max(0, local.amended - local.original) : applyRate(additionalTax, 0.1);
+  if (local.kind !== "ten_percent") {
+    steps.push({
+      label: "참고 · 추가 지방소득세 (지자체 별도 신고)",
+      formula:
+        local.kind === "direct"
+          ? `수정 지방소득세 ${local.amended.toLocaleString("ko-KR")} − 당초 지방소득세 ${local.original.toLocaleString("ko-KR")} (지방세법 세율 직접 적용)`
+          : `추가 납부 본세 ${additionalTax.toLocaleString("ko-KR")} × 10%${LOCAL_ORIGINAL_UNKNOWN_NOTE}`,
+      amount: additionalLocalIncomeTax,
+      legalBasis: TRANSFER.LOCAL_INCOME_TAX,
+      sub: true,
+    });
+  }
   const totalPayable = additionalTax + underReportingPenalty + latePaymentPenalty;
 
   // ── 지방소득세 추가 가산세 (US-29) — 지방세기본법 §54 과소신고(+§57②1호 감면) · §55 납부지연 ──
   // 국세 `totalPayable`에는 넣지 않는다(국세 납부액). 지방소득세는 지방자치단체에 따로 신고·납부하므로 별도 줄이다.
   const localIncomePenalty = computeAmendmentLocalPenalty({
     additionalTax,
+    ...(local.kind === "direct" ? { localAdditionalTax: additionalLocalIncomeTax } : {}),
     applyUnderReportingPenalty: amendment.applyUnderReportingPenalty,
     underReportingReason: amendment.underReportingReason,
     underExempt: underReportingExempt,

@@ -14,6 +14,7 @@
  *   - feedback_no_internal_id_in_result: 내부 id 노출 금지
  */
 
+import { LOCAL_TAX_DIRECT_LABEL, LOCAL_TAX_REFERENCE_LABEL } from "@/components/calc/results/transfer/local-income-tax-display";
 import { useState } from "react";
 import type { TransferTaxResult } from "@/lib/tax-engine/types/transfer.types";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
@@ -250,13 +251,18 @@ function SingleTransferResultCard({
         )}
         <Row
           label={
-            result.penaltyTax > 0
+            result.localIncomeTaxDetail
+              ? LOCAL_TAX_DIRECT_LABEL
+              : result.penaltyTax > 0
               ? "지방소득세 ((결정세액+가산세) × 10%)"
               : "지방소득세 (10%)"
           }
           value={formatKRW(result.localIncomeTax)}
           sub
         />
+        {result.localIncomeTaxDetail && (
+          <Row label={LOCAL_TAX_REFERENCE_LABEL} value={formatKRW(result.localIncomeTaxDetail.tenPercentReference)} sub />
+        )}
         <Row
           label="총 납부세액"
           value={formatKRW(result.totalTax)}

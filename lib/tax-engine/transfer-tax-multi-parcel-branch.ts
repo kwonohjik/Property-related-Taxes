@@ -9,7 +9,7 @@
  */
 
 import { applyRate, truncateToWon } from "./tax-utils";
-import { localIncomeTaxOf } from "./transfer-local-income-tax";
+import { localIncomeTaxDetailEcho, localIncomeTaxFormula, resolveLocalIncomeTax } from "./transfer-local-income-tax";
 import type { MultiHouseSurchargeResult } from "./multi-house-surcharge";
 import type { ParsedRates } from "./transfer-tax-helpers";
 import { calcBasicDeduction } from "./transfer-tax-helpers";
@@ -21,7 +21,7 @@ import { computeLocalIncomePenalty, localIncomePenaltySteps } from "./transfer-t
 import type { Pre1990LandValuationResult } from "./pre-1990-land-valuation";
 import type { CarryoverTaxationDetail } from "./types/transfer-carryover.types";
 import type { TransferTaxAcquisitionOptions } from "./transfer-tax-acquisition-override";
-import { calcTax } from "./transfer-tax-rate-calc";
+import { calcTaxWithLocal } from "./transfer-tax-rate-calc";
 import { calcReductions } from "./transfer-tax-reductions-calc";
 import { expropriationAcquisitionDate } from "./public-expropriation-reduction";
 import { calculateBuildingPenalty } from "./transfer-tax-building-penalty";
@@ -158,7 +158,7 @@ export function handleMultiParcelBranch(
   }
   steps.push({ label: "과세표준", formula: `${mpTransferIncome.toLocaleString("ko-KR")} - ${mpBasicDeduction.toLocaleString("ko-KR")}`, amount: mpTaxBase, legalBasis: TRANSFER.TAX_BASE_CALC });
 
-  const mpTaxResult = calcTax(mpTaxBase, parsedRates, effectiveInput, multiHouseSurchargeResult);
+  const mpTaxResult = calcTaxWithLocal(mpTaxBase, parsedRates, effectiveInput, multiHouseSurchargeResult);
   steps.push({ label: "산출세액", formula: `${mpTaxBase.toLocaleString("ko-KR")} × ${Math.round(mpTaxResult.appliedRate * 100)}%${mpTaxResult.progressiveDeduction ? ` - 누진공제 ${mpTaxResult.progressiveDeduction.toLocaleString("ko-KR")}` : ""}`, amount: mpTaxResult.calculatedTax, legalBasis: TRANSFER.TAX_RATE });
 
   const {
@@ -291,7 +291,12 @@ export function handleMultiParcelBranch(
   const mpPenaltyTax = mpPenaltyResult?.penalty ?? 0;
   const mpDeterminedTaxWithPenalty = mpDeterminedTax + mpPenaltyTax;
   // 지방세법 §103의9② 가산분은 결정세액과 따로 절사한다(`localIncomeTaxOf`).
-  const mpLocalIncomeTax = localIncomeTaxOf(mpDeterminedTax, [mpPenaltyTax]);
+  const mpLocal = resolveLocalIncomeTax({
+    localBasisTax: mpTaxResult.local.calculatedTax, determinedTax: mpDeterminedTax, reductionAmount: mpCappedReduction, section114_2Penalties: [mpPenaltyTax],
+  });
+  const mpLocalIncomeTax = mpLocal.localIncomeTax;
+  // 이 경로는 지방소득세 단계를 싣지 않는다 — 소득세의 10%와 갈릴 때만 근거를 남긴다.
+  if (mpLocal.detail) steps.push({ label: "지방소득세", formula: localIncomeTaxFormula(mpLocal, mpDeterminedTax, mpPenaltyTax), amount: mpLocalIncomeTax, legalBasis: TRANSFER.LOCAL_INCOME_TAX });
 
   let mpFilingDelayedPenalty = 0;
   let mpPenaltyDetail: TransferTaxPenaltyResult | undefined;
@@ -303,7 +308,10 @@ export function handleMultiParcelBranch(
     mpFilingDelayedPenalty = mpPenaltyDetail?.totalPenalty ?? 0;
   }
   // US-29 — 지방소득세 가산세(지방세기본법 §53~§55) — 정상 경로 finalize와 같은 leaf
-  const mpLocalIncomePenalty = computeLocalIncomePenalty(input.filingPenaltyDetails, mpPenaltyDetail);
+  const mpLocalIncomePenalty = computeLocalIncomePenalty(input.filingPenaltyDetails, mpPenaltyDetail, {
+    delayed: input.delayedPaymentDetails,
+    own: { determinedTax: mpDeterminedTax, basisDelta: mpLocal.basisDelta },
+  });
   if (mpLocalIncomePenalty) steps.push(...localIncomePenaltySteps(mpLocalIncomePenalty));
 
   return {
@@ -345,6 +353,7 @@ export function handleMultiParcelBranch(
     determinedTax: mpDeterminedTax,
     penaltyTax: mpPenaltyTax,
     localIncomeTax: mpLocalIncomeTax,
+    ...localIncomeTaxDetailEcho(mpLocal),
     ruralSurtax: mpRuralSurtax,
     totalTax:
       mpDeterminedTaxWithPenalty + mpLocalIncomeTax + mpFilingDelayedPenalty + mpRuralSurtax + (mpLocalIncomePenalty?.total ?? 0),

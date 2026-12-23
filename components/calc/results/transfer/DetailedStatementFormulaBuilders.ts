@@ -243,6 +243,7 @@ import { findStepByLabel } from "./DetailedStatementLeaf";
 import { resolveRuralSurtax } from "./reduction-eligible-income";
 import {
   localCalculatedTaxFormula,
+  localTaxRowsOf,
   localTaxablePenaltyOf,
 } from "@/components/calc/results/transfer/local-income-tax-display";
 import { localIncomePenaltyStatementItem } from "./local-income-penalty-display";
@@ -358,19 +359,22 @@ export function buildSurtaxAndLocalTaxItems(
    * 바로 아래 「산출세액 − 감면 0 = 결정세액」이 산술적으로 거짓이 됐다.
    * 축 설명·단일 소스: `local-income-tax-display.ts`.
    */
-  const localCalc = result.localIncomeTax;
+  const localRows = localTaxRowsOf(result);
+  const localCalc = localRows.calculated;
   items.set("localCalculatedTax", {
     label: "지방소득세 산출세액",
     value: localCalc,
-    formula: localCalculatedTaxFormula(result.determinedTax, localTaxablePenaltyOf(result)),
+    formula: localCalculatedTaxFormula(result.determinedTax, localTaxablePenaltyOf(result), result.localIncomeTaxDetail),
     // 🔴 G-29: §103의3은 **세율** 조항이다. 과세표준은 §103②, §114조의2분 가산은 §103의9②.
     legalBasis: "지방세법 §103② · §103의3 · §103의9②",
     summaryOnly: true,
   });
   items.set("localReduction", {
     label: "지방세 감면세액",
-    value: 0,
-    formula: "현재 미구현 (지방세 감면 정책 미반영)",
+    value: localRows.reduction,
+    formula: result.localIncomeTaxDetail
+      ? "소득세 감면세액의 10% (지방세특례제한법 §167의2① — 2026.12.31. 뒤 양도는 유효기간 연장 여부 확인 필요)"
+      : "현재 미구현 (지방세 감면 정책 미반영)",
     /**
      * 🔴 종전에는 개인지방소득세 장 전체를 뭉뚱그린 **범위 인용**이었고, 그 시작 조문은
      *   「세율」 — **종합소득·퇴직소득**의 표준세율표라 양도소득분과 무관했다(실측).
@@ -385,7 +389,7 @@ export function buildSurtaxAndLocalTaxItems(
   items.set("localDeterminedTax", {
     label: "지방세 결정세액",
     value: result.localIncomeTax,
-    formula: `지방소득세 산출세액 ${localCalc.toLocaleString("ko-KR")} − 지방세 감면세액 0 = ${result.localIncomeTax.toLocaleString("ko-KR")} (원 미만 절사)`,
+    formula: `지방소득세 산출세액 ${localCalc.toLocaleString("ko-KR")} − 지방세 감면세액 ${localRows.reduction.toLocaleString("ko-KR")} = ${result.localIncomeTax.toLocaleString("ko-KR")} (원 미만 절사)`,
     /**
      * 🔴 종전에는 **「과세표준」** 조문을 인용해(실측) 「산출세액 − 감면세액」의 근거가
      *   아니었다. 산출세액은 §103의3(세율), 감면은 §103의4(세액공제 및 세액감면)다.

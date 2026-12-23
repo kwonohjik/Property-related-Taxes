@@ -1498,6 +1498,11 @@ export type StockTransferResult = {
   finalTax: number;
   /** 지방소득세 — 10원 미만 절사 (국고금 관리법 §47③ 준용) */
   localIncomeTax: number;
+  /**
+   * 지방 기준 산출세액(국세 눈금 ×10 · 영 §168② 차감 후) — §104①9호 주식의 국세 가산율이 「지방세법」 §103의3①과 다를 때만.
+   * 있으면 지방소득세는 산출세액의 10%가 아니라 이 값의 10%다.
+   */
+  localBasis?: { calculatedTax: number; clause168_2Deducted: number };
 
   // 보유기간
   holdingPeriodMonths: number;

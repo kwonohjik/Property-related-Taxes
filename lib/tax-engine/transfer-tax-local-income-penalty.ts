@@ -27,7 +27,7 @@ import { LOCAL_PENALTY } from "./legal-codes";
 import { localTaxDeadlineEnd } from "./civil-period";
 import { reductionPeriodEnd } from "./civil-period";
 import { applyRate, applyRateFraction, coerceOptionalDate, safeMultiply } from "./tax-utils";
-import type { FilingPenaltyInput, PenaltyReason, TransferTaxPenaltyResult } from "./transfer-tax-penalty";
+import type { DelayedPaymentInput, FilingPenaltyInput, LocalPenaltyBasis, PenaltyReason, TransferTaxPenaltyResult } from "./transfer-tax-penalty";
 import type { LateFilingReductionInput } from "./late-filing-reduction";
 import type { CalculationStep } from "./types/transfer.types";
 import {
@@ -392,6 +392,10 @@ export const LOCAL_INCOME_PENALTY_ASSUMPTIONS: readonly string[] = [
   "지방 법정기한이 2014년 1월 1일 전이면 구 지방세법상 소득세 부가세 체계(지방소득세 소득분)라 독립 가산세(지방세기본법 §53~§55)를 산정하지 않습니다. 확인 필요.",
 ];
 
+/** 국세와 지방의 세율이 갈리는 양도에서 국세 금액만 입력받은 항목이 있을 때 */
+const LOCAL_PENALTY_NATIONAL_INPUT_NOTICE =
+  "이 양도는 지방소득세가 소득세의 10%와 다릅니다. 입력한 당초 신고세액·기납부세액·미납세액의 지방소득세분은 그 금액의 10%로 보았습니다. 확인 필요.";
+
 function toDate(v: Date | string | undefined): Date | undefined {
   return coerceOptionalDate(v);
 }
@@ -412,9 +416,14 @@ function pushDelayedAssumptions(d: LocalDelayedPenaltyDetail, assumptions: strin
 export function computeLocalIncomePenalty(
   filing: FilingPenaltyInput | undefined,
   penalty: TransferTaxPenaltyResult | undefined,
+  /** 지방소득세가 국세의 10%와 갈리는 양도의 기준. 없으면 갈리지 않는 것으로 본다(차손 · 비과세). */
+  ctx?: { delayed: DelayedPaymentInput | undefined; own: LocalPenaltyBasis },
 ): LocalIncomePenaltyDetail | undefined {
   if (!penalty) return undefined;
   const assumptions = [...LOCAL_INCOME_PENALTY_ASSUMPTIONS];
+  // 다건 자산별 가산세는 예정신고 세액이 기준이다 — route가 주입한 값이 있으면 그것을 먼저 쓴다.
+  const localBasis = filing?.localPenaltyBasis ?? ctx?.delayed?.localPenaltyBasis ?? ctx?.own;
+  const basisDelta = localBasis?.basisDelta ?? 0;
   let filingDetail: LocalFilingPenaltyDetail | undefined;
   let delayedDetail: LocalDelayedPenaltyDetail | undefined;
   let prelimIso: string | undefined;
@@ -423,8 +432,15 @@ export function computeLocalIncomePenalty(
   let unsupportedReason: LocalPenaltyUnsupportedReason | undefined;
   const d = penalty.delayedPaymentPenalty;
   const f = penalty.filingPenalty;
-  if (filing && f && filing.filingType !== "correct" && f.penaltyBase > 0) {
-    const base = applyRate(f.penaltyBase, 0.1);
+  // 갈리는 양도에서 당초 신고세액 · 기납부세액이 있으면 그 지방소득세분을 알 수 없다(당초 신고도 같은 세율로 갈렸을 수 있다) —
+  // 차이를 더하면 전부 신고한 사람에게도 가산세가 생기므로, 수정신고와 같이 국세 기준금액의 10%를 쓰고 확인 필요로 알린다.
+  const localFiledUnknown = basisDelta !== 0 && !!filing && (filing.priorPaidTax > 0 || filing.originalFiledTax > 0);
+  const filingBasis = f ? Math.max(0, f.penaltyBase + (localFiledUnknown ? 0 : basisDelta)) : 0;
+  if (filing && f && filing.filingType !== "correct" && filingBasis > 0) {
+    if (localFiledUnknown) assumptions.push(LOCAL_PENALTY_NATIONAL_INPUT_NOTICE);
+    const base = applyRate(filingBasis, 0.1);
+    // 부정행위분은 입력한 국세 금액의 10%로 두고, 세율이 갈린 차이는 그 밖의 분에서 먼저 더하거나 뺀다(근거 조문을 찾지 못한 선택 — 설계 D-1).
+    const fraudBasis = f.fraudSplit ? Math.min(f.fraudSplit.fraudBase, filingBasis) : 0;
     const kind = filing.filingType === "none" ? "non_filing" : "under_filing";
     // 무신고·과소신고 가산세의 시기 판정 기준일 — 법정신고기한(기한 후 신고 입력) 우선, 없으면 납부기한(양도소득세는 신고·납부기한이 같다)
     const refNational = (kind === "non_filing" ? toDate(filing.lateFiling?.statutoryDeadline) : undefined) ?? d?.paymentDeadline;
@@ -460,8 +476,8 @@ export function computeLocalIncomePenalty(
           kind,
           base,
           reason: filing.penaltyReason,
-          fraudBase: f.fraudSplit ? applyRate(f.fraudSplit.fraudBase, 0.1) : undefined,
-          normalBase: f.fraudSplit ? applyRate(f.fraudSplit.normalBase, 0.1) : undefined,
+          fraudBase: f.fraudSplit ? applyRate(fraudBasis, 0.1) : undefined,
+          normalBase: f.fraudSplit ? applyRate(filingBasis - fraudBasis, 0.1) : undefined,
           reduction,
           oldStatute: !!refLocal && dayKey(refLocal) < ERA.OLD_STATUTE_UNTIL,
         });
@@ -474,9 +490,13 @@ export function computeLocalIncomePenalty(
     }
   }
 
-  if (d && d.unpaidTax > 0) {
+  // 결정세액 전액 미납이면 지방도 지방 결정세액 전액이 미납이다. 미납세액을 직접 입력했으면 그 국세 금액의 10%로 본다.
+  const fullyUnpaid = ctx?.delayed?.unpaidTaxMode !== "manual" && d?.unpaidTax === localBasis?.determinedTax;
+  const unpaidBasis = d ? (fullyUnpaid ? Math.max(0, d.unpaidTax + basisDelta) : d.unpaidTax) : 0;
+  if (d && unpaidBasis > 0) {
+    if (basisDelta !== 0 && !fullyUnpaid && !assumptions.includes(LOCAL_PENALTY_NATIONAL_INPUT_NOTICE)) assumptions.push(LOCAL_PENALTY_NATIONAL_INPUT_NOTICE);
     delayedDetail = computeLocalDelayedPenalty({
-      unpaidLocalTax: applyRate(d.unpaidTax, 0.1),
+      unpaidLocalTax: applyRate(unpaidBasis, 0.1),
       nationalDeadline: d.paymentDeadline,
       paymentDate: d.calculationDate,
     });
@@ -499,6 +519,8 @@ export function computeLocalIncomePenalty(
 
 /** 수정신고 입력 중 지방 가산세 산정에 쓰는 부분 */
 export interface LocalAmendmentPenaltyArgs {
+  /** 추가 납부 지방소득세 — 국세 추가분의 10%와 다를 때만 준다 */
+  localAdditionalTax?: number;
   /** 추가 납부 본세(국세) */
   additionalTax: number;
   applyUnderReportingPenalty: boolean;
@@ -522,8 +544,8 @@ export interface LocalAmendmentPenaltyArgs {
  * 지방소득세는 아직 기한 내라 과소신고가 아니다. 지방 법정기한이 2014-01-01 전이면 산정하지 않는다(`unsupportedReason`).
  */
 export function computeAmendmentLocalPenalty(a: LocalAmendmentPenaltyArgs): LocalIncomePenaltyDetail | undefined {
-  if (a.additionalTax <= 0 || !a.nationalDeadline) return undefined;
-  const localAdditional = applyRate(a.additionalTax, 0.1);
+  const localAdditional = a.localAdditionalTax ?? applyRate(a.additionalTax, 0.1);
+  if ((a.localAdditionalTax ?? a.additionalTax) <= 0 || !a.nationalDeadline) return undefined;
   const assumptions = [...LOCAL_INCOME_PENALTY_ASSUMPTIONS];
   const local = localDeadlineOf(a.nationalDeadline);
   const localIso = isoOf(local.end);

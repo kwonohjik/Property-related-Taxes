@@ -6,6 +6,7 @@
  * (지방세 등)은 합계만 채우고 자산 셀은 null. 기본공제·과세표준은 엔진의 자산별 배정값을 싣는다.
  */
 
+import { localTaxRowsOf } from "@/components/calc/results/transfer/local-income-tax-display";
 import { receiveOnlyTransferDateOf } from "./receive-only-display";
 import { splitPartIncidentalNote } from "./split-acq-text";
 import { gbPartIncidentalNote } from "./split-acq-text";
@@ -552,9 +553,10 @@ export function buildAggregateRows(
    * 납부지연분까지 합한 총액**이라(`transfer-aggregate.types.ts` 주석) 엔진이 실제로 쓴
    * base(`buildingPenaltyTax`)보다 커졌고, 「산출세액 > 결정세액 · 감면 0」 모순이 나왔다.
    */
-  setNum("localCalculatedTax", "total", aggregated.localIncomeTax);
-  setNum("localReduction", "total", 0);
-  setNum("localDeterminedTax", "total", aggregated.localIncomeTax);
+  const localRows = localTaxRowsOf(aggregated);
+  setNum("localCalculatedTax", "total", localRows.calculated);
+  setNum("localReduction", "total", localRows.reduction);
+  setNum("localDeterminedTax", "total", localRows.determined);
   // 기납부·차감납부 (§111③ 예정신고 정산) — 합계 열만. MultiTransferTaxSummaryCard와 동일 엔진 필드(절대값).
   setNum("priorPaidTax", "total", aggregated.priorPaidTax);
   /**

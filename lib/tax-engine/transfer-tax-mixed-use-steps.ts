@@ -440,7 +440,7 @@ export function buildTotalStep(t: ReturnType<typeof buildTotalTax>): MixedUseSte
             { label: "결정세액", value: t.determinedTax },
           ]
         : []),
-      { label: "지방소득세 (10%)", value: t.localTax },
+      { label: t.localIncomeTaxDetail ? "지방소득세 (지방세법 세율 직접 적용)" : "지방소득세 (10%)", value: t.localTax },
       ...(t.penaltyTax > 0
         ? [{ label: "가산세 (신고불성실·납부지연)", value: t.penaltyTax }]
         : []),

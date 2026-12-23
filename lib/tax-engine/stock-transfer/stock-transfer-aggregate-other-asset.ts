@@ -37,6 +37,7 @@ import { applyStockTaxRate } from "./stock-transfer-rate-calc";
 import { finalizeStockTax } from "./stock-transfer-finalize";
 import { NBL_HEAVY_CORP_CATEGORIES } from "./stock-rate-tables";
 import { NBL_HEAVY_CORP_BRACKETS } from "./stock-rate-tables";
+import { stockLocalBasisOf } from "./stock-local-basis";
 import { computeCross89Adjustment } from "@/lib/tax-engine/comparative-104-5-cross";
 import { BASIC_DEDUCTION_LIMIT } from "./stock-transfer-aggregate-deduction";
 // 중소기업 판정은 정본 leaf를 그대로 쓴다 — 손술어 사본을 만들지 않는다
@@ -96,7 +97,11 @@ export function processOtherAssetItem(
     input.priorMajorShareholderTax,
   );
   const calculatedTax = clause168_2.calculatedTax;
-  const finalize = finalizeStockTax(calculatedTax, input);
+  const localBasis = stockLocalBasisOf({
+    taxBase, taxCategory: raw.taxCategory, grossCalculatedTax,
+    clause168_2Applicable: raw.appliedSection94 === "①4다" && !raw.isExempt, priorMajorShareholderTax: input.priorMajorShareholderTax,
+  });
+  const finalize = finalizeStockTax(calculatedTax, input, 0, localBasis?.calculatedTax);
 
   /** §104①9호(비사업용토지 과다소유법인) 버킷인가 — 영 §167의7 「100분의 50 이상」 */
   const isClause9 = NBL_HEAVY_CORP_CATEGORIES.has(raw.taxCategory);
@@ -126,6 +131,8 @@ export function processOtherAssetItem(
       determinedTax: finalize.determinedTax,
       finalTax: finalize.finalTax,
       localIncomeTax: finalize.localIncomeTax,
+      // `recalc`의 값은 통산 전 과세표준 기준이라 항상 덮어쓴다.
+      localBasis,
       // §104⑤ 크로스 조정용 호별 echo — 위 🔴 참조.
       clause1BucketTaxBase: isClause9 ? 0 : taxBase,
       clause1BucketTax: isClause9 ? 0 : calculatedTax,

@@ -659,6 +659,8 @@ export function buildRows(
     labelNote:
       exitD?.localIncomeTaxAlternative !== undefined
         ? "지방세법 §103의3 — 과세표준에 지방세법 §103의3⑧ 표 적용, 10원 절사"
+        : filingItems.some((i) => i.localBasis)
+          ? "지방세법 §103의3 — 비사업용 토지 과다보유 법인 주식은 과세표준에 지방세법 세율 적용(소득세의 10%와 다름), 그 밖의 종목은 산출세액 × 10%, 10원 절사"
         : exitCredited
           ? "지방세법 §103의3 — 산출세액 × 10% − 조정·외국납부·비거주자 공제 × 10%, 10원 절사"
           : has168_2
