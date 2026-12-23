@@ -423,10 +423,11 @@ export function fillRedevRightPayBranchData(
   }
 
   // 일자·기간 — ② 인가후 (settlement 데이터)
+  // LTHD 미적용(§95② 본문 괄호) → 보유기간 표시 불필요 ("-") — 수령(가목)·토지 출자 납부 열과 같은 표시.
   {
     const hasMonths = (post.residenceMonths ?? 0) > 0;
     const ph = hasMonths ? "(개월수만 입력됨)" : "-";
-    setStr("holdingPeriod", "postApproval", branchHoldingPeriod(post));
+    setStr("holdingPeriod", "postApproval", "-");
     setStr("acquisitionDate", "postApproval", fmtD(post.branchAcqDate));
     setStr("transferDate", "postApproval", fmtD(post.branchTransferDate));
     setStr("moveIn", "postApproval", post.residenceStartDate || ph);
