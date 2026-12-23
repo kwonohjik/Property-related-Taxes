@@ -417,11 +417,17 @@ describe("applyRedevelopmentOverrides — StatementItem 갱신", () => {
     expect(item.perAsset?.[0].formula).toContain("30%");
   });
 
-  it("ltHoldingPart/ltResidencePart: perAsset 제거 + note 변경", () => {
+  it("ltHoldingPart/ltResidencePart: 분기별 엔진 분해의 합 + 분기별 행 (2026-12-23 — 신고서 표와 같은 값)", () => {
     const items = buildBaseItems();
     applyRedevelopmentOverrides(items, detail, totalTransferPrice);
-    expect(items.get("ltHoldingPart")!.perAsset).toBeUndefined();
-    expect(items.get("ltHoldingPart")!.note).toContain("재개발");
+    const hold = items.get("ltHoldingPart")!;
+    const res = items.get("ltResidencePart")!;
+    // 엔진 분해 echo가 없는 분기는 전액 보유분(표1) — 신고서 표(`FilingFormTableRedevRows.ts`)와 같은 규약
+    const lthdSum = detail.preApproval.lthd + detail.postApprovalExistingHouse.lthd + detail.settlement.lthd;
+    expect((hold.value as number) + (res.value as number)).toBe(lthdSum);
+    expect(hold.perAsset).toHaveLength(3);
+    expect(hold.note).toContain("재개발");
+    expect(hold.note).not.toContain("분리 미적용");
   });
 });
 
