@@ -62,7 +62,7 @@ function receiveOnlyGuidance(asset: AssetForm, highValueThreshold: number, hv: s
   return {
     tone: "sky" as const,
     title: `권리가액 ${hv} 초과 — 청산금 수령분 일부 과세`,
-    body: `청산금 수령분의 고가주택 여부는 청산금이 아니라 권리가액으로 판정합니다. 양도차익 중 (권리가액 − ${hv}원) ÷ 권리가액 비율만 과세대상입니다 (1세대1주택 충족 시).`,
+    body: `청산금 수령분의 고가주택 여부는 청산금이 아니라 권리가액으로 판정합니다. 양도차익 중 권리가액에서 ${hv}원을 넘는 금액이 차지하는 비율만큼만 과세대상입니다 (1세대1주택 충족 시).`,
   };
 }
 
