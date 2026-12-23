@@ -268,7 +268,7 @@ for (const [src, n] of SELF) {
 
 function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {
-    const p = join(dir, name);
+    const p = join(dir, name).replaceAll("\\", "/"); // Windows의 `\` 경로도 WHITE_FORM(`/` 표기)과 맞춘다
     if (statSync(p).isDirectory()) {
       if (name !== "node_modules") walk(p, out);
     } else if (/\.tsx?$/.test(name) && !p.endsWith("shared/tones.ts")) out.push(p);
