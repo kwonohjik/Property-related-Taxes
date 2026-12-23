@@ -730,7 +730,7 @@ export function runRentalHousingExceptionStep(
     totalTax:
       rheDeterminedTax + rheLocalIncomeTax + filingDelayedPenalty + ruralSurtaxTotal + (ruralSurtaxDelayedPenalty?.penalty ?? 0) + (localIncomePenalty?.total ?? 0),
     steps,
-    rentalHousingExceptionDetail: rhe,
+    rentalHousingExceptionDetail: card ? { ...rhe, followsHouseVerdict: true } : rhe,
     penaltyDetail,
   };
 }
