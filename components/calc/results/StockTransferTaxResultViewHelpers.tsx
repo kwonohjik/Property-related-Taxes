@@ -17,6 +17,7 @@ import { RELATED_PARTY_PRICE } from "@/lib/tax-engine/legal-codes/related-party-
 import { netAssetOnlyCitationLabel } from "@/lib/tax-engine/stock-transfer/net-asset-only-basis";
 import { UNLISTED_MESSAGES } from "@/lib/tax-engine/stock-transfer/unlisted-messages";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
+import { stockValuationBasisLines } from "@/components/calc/results/shared/stock-valuation-basis-lines";
 import { STX_CUTOFF_DATE } from "@/lib/tax-engine/data/securities-transaction-tax-rates";
 import { progressiveBasisLabel } from "@/components/calc/stock-transfer/StockFilingFormLabels";
 import type { StockTransferAggregateResult } from "@/lib/tax-engine/stock-transfer/stock-transfer-aggregate";
@@ -138,6 +139,9 @@ export function EstimatedValuationBreakdown({ result }: { result: StockTransferR
             </p>
           </>
         )}
+        {/* 취득일 거래정지·취득 후 상장·장부분실 액면가는 각자의 산식 줄이 평가 방법을 이미 보여 준다 */}
+        {(detail.method === "weighted_avg" || detail.method === "net_asset_only") &&
+          stockValuationBasisLines(result, { includeFloor: false }).map((line) => <p key={line}>{line}</p>)}
         {result.estimatedBase !== undefined && (
           <p>
             취득기준시가 합계 (개산공제 전) = {fmt(result.estimatedBase)}

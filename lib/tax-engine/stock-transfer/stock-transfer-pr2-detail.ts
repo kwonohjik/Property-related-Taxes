@@ -68,9 +68,6 @@ export function buildPr2Detail(
         warnings: msResult.warnings,
       };
       warningsDelta.push(...msResult.warnings);
-      for (const rule of msResult.appliedRules) {
-        if (!warningsDelta.includes(rule)) warningsDelta.push(rule);
-      }
     }
   }
 
