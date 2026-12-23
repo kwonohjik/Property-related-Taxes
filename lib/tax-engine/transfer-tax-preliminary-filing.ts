@@ -47,6 +47,8 @@ export type PreliminaryFilingTaxes = Map<
     reductionAmount: number;
     /** NH-38 — 예정신고 농어촌특별세(농특세분 납부지연가산세 base · 소득세분과 같은 축) */
     ruralSurtax: number;
+    /** 지방 기준 결정세액 − 소득세 결정세액(국세 눈금) — 지방소득세 가산세 기준. 갈리지 않으면 0 */
+    localBasisDelta: number;
   }
 >;
 
@@ -56,6 +58,7 @@ interface CalcFn {
     reductionAmount?: number;
     basicDeduction?: number;
     ruralSurtax?: number;
+    localIncomeTaxDetail?: { basisDelta: number };
   };
 }
 
@@ -81,6 +84,7 @@ export interface PreliminaryCardUnit {
     reductionAmount: number;
     ruralSurtax: number;
     basicDeduction: number;
+    localBasisDelta: number;
   };
 }
 
@@ -115,7 +119,7 @@ export function computePreliminaryFilingTaxes(
         delayedPaymentDetails: undefined,
       }));
       const r = unit.calculate(cards, used);
-      result.set(index, { determinedTax: r.determinedTax, reductionAmount: r.reductionAmount, ruralSurtax: r.ruralSurtax });
+      result.set(index, { determinedTax: r.determinedTax, reductionAmount: r.reductionAmount, ruralSurtax: r.ruralSurtax, localBasisDelta: r.localBasisDelta });
       used += r.basicDeduction;
       continue;
     }
@@ -140,6 +144,7 @@ export function computePreliminaryFilingTaxes(
       determinedTax: r.determinedTax,
       reductionAmount: r.reductionAmount ?? 0,
       ruralSurtax: r.ruralSurtax ?? 0,
+      localBasisDelta: r.localIncomeTaxDetail?.basisDelta ?? 0,
     });
     used += r.basicDeduction ?? 0;
   }

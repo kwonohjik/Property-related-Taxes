@@ -10,6 +10,7 @@
  * ⚠️ 접기 상태는 **부모 소유**다(인쇄 전체펼침 토글이 함께 쓴다) — 값과 핸들러만 받는다.
  */
 
+import { LOCAL_TAX_DIRECT_LABEL } from "@/components/calc/results/transfer/local-income-tax-display";
 import { formatDelayedPaymentFormula } from "@/lib/tax-engine/transfer-tax-penalty";
 import type { MixedUseGainBreakdown } from "@/lib/tax-engine/types/transfer-mixed-use.types";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
@@ -221,9 +222,13 @@ export function MixedUseTotalTaxSection({ breakdown, formData, open, onToggle }:
           </>
         )}
         <Row
-          label="지방소득세 (10%)"
+          label={t.localIncomeTaxDetail ? LOCAL_TAX_DIRECT_LABEL : "지방소득세 (10%)"}
           value={fmt(t.localTax)}
-          formula={`결정세액 ${fmtPlain(t.determinedTax)} × 10% (지방세법 §103의3)`}
+          formula={
+            t.localIncomeTaxDetail
+              ? `산출세액 ${fmtPlain(t.localIncomeTaxDetail.calculatedTax)} - 감면 ${fmtPlain(t.localIncomeTaxDetail.reductionAmount)} — 참고: 소득세의 10%로 보면 ${fmtPlain(t.localIncomeTaxDetail.tenPercentReference)} (신고 금액 아님)`
+              : `결정세액 ${fmtPlain(t.determinedTax)} × 10% (지방세법 §103의3)`
+          }
         />
         {t.penaltyTax > 0 && (
           <Row

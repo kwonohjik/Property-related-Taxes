@@ -36,8 +36,19 @@ export type PenaltyReason =
   | "fraudulent"     // 부정행위 (이중장부·허위증빙·재산은닉 등 — 국세기본법 §26의2②2호 · 같은 법 시행령 §12의2① · 조세범 처벌법 §3⑥)
   | "offshore_fraud"; // 역외거래 부정행위 (2015.7.1 이후 양도분 60%)
 
+/**
+ * 지방소득세 가산세의 기준 — 국세 결정세액과, 지방 기준 결정세액(국세 눈금 ×10)이 그보다 얼마나 큰지.
+ * 「지방세기본법」 §53~§55는 지방세 자체의 세액이 기준이라, 국세와 세율이 갈리면 국세 기준금액의 10%로 대신할 수 없다.
+ */
+export interface LocalPenaltyBasis {
+  determinedTax: number;
+  basisDelta: number;
+}
+
 /** 신고불성실가산세 입력 */
 export interface FilingPenaltyInput {
+  /** route 주입 전용(Zod에 없다) — 다건 자산별 **예정신고**의 지방소득세 기준. 미제공이면 그 계산의 값을 쓴다. */
+  localPenaltyBasis?: LocalPenaltyBasis;
   /** 결정세액 (세액공제·감면 적용 후, §114조의2 가산세 가산 전) */
   determinedTax: number;
   /**
@@ -96,6 +107,8 @@ export interface FilingPenaltyInput {
 
 /** 지연납부가산세 입력 */
 export interface DelayedPaymentInput {
+  /** route 주입 전용(Zod에 없다) — `FilingPenaltyInput.localPenaltyBasis`와 같다. */
+  localPenaltyBasis?: LocalPenaltyBasis;
   /** 미납·미달납부세액 */
   unpaidTax: number;
   /** PEN-C — 「자동(결정세액 전액)」·「직접 입력(0=완납 포함)」. 결정세액 주입은 `resolveUnpaidTax` */

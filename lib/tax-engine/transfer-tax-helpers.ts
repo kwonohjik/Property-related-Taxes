@@ -71,6 +71,11 @@ export interface ParsedRates {
   longTermHoldingRules: Extract<DeductionRulesData, { type: "long_term_holding" }>;
   basicDeductionRules: Extract<DeductionRulesData, { type: "basic_deduction" }>;
   surchargeRates: SurchargeRateData;
+  /**
+   * 중과 가산율의 기준 — 없으면 소득세법, `"local"`이면 「지방세법」 §103의3(국세 눈금 ×10). `calcTax`만 읽는다.
+   * 지방소득세는 같은 세율 판정 전체를 이 값만 바꿔 한 번 더 돌려 구한다(`toLocalRates`).
+   */
+  surchargeBasis?: "local";
   surchargeSpecialRules: SurchargeSpecialRulesData;
   oneHouseSpecialRules: OneHouseSpecialRulesData;
   selfFarmingRules?: Extract<DeductionRulesData, { type: "self_farming" }>;
@@ -79,6 +84,9 @@ export interface ParsedRates {
   nonBusinessLandJudgmentRules?: NonBusinessLandJudgmentRules;
   newHousingMatrix?: NewHousingMatrixData;
 }
+
+/** 지방소득세용 세율 — 누진표 · 단기세율은 국세의 1/10이라 국세 눈금에서 같고, 중과 가산율만 지방세법 값을 쓴다. */
+export const toLocalRates = (parsed: ParsedRates): ParsedRates => ({ ...parsed, surchargeBasis: "local" });
 
 /**
  * §88 10호 「분양권」 정의 시행일 — §89② 판정의 분양권 축 취득일 게이트.

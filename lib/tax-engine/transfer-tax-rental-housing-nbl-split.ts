@@ -9,7 +9,7 @@ import { calcTable1Rate } from "./transfer-tax/rental-housing-exception/ltc-tabl
 import type { TransferTaxInput, CalculationStep } from "./types/transfer.types";
 import type { DeemedBusinessExcess, SplitGainResult, SplitNonBusinessLandPart } from "./types/transfer-split-gain.types";
 import type { MultiHouseSurchargeResult } from "./multi-house-surcharge";
-import { calcTax, computeBracketBreakdown } from "./transfer-tax-rate-calc";
+import { calcTax, computeBracketBreakdown, type WithLocalTax } from "./transfer-tax-rate-calc";
 import {
   resolveAppurtenantLandExcess,
   resolveLandStatutoryAcquisitionDate,
@@ -18,7 +18,7 @@ import {
   buildNblPartRateInput,
 } from "./transfer-tax-appurtenant-land";
 import { allocateBasicDeductionAcrossParts } from "./transfer-tax-aggregate-helpers";
-import { calcOneHouseProration, type ParsedRates } from "./transfer-tax-helpers";
+import { calcOneHouseProration, toLocalRates, type ParsedRates } from "./transfer-tax-helpers";
 import { highValueExcessLandTaxableGain } from "./high-value-excess-land";
 import type { HighValueExcessRulingTrace, RentalHousingExceptionResult } from "./transfer-tax/rental-housing-exception/types";
 
@@ -261,8 +261,15 @@ export function toNonBusinessLandPart(nbl: AppurtenantExcessSplit): SplitNonBusi
  * §104① 후단·§104⑦은 정본이 수행한다. `computePartialNblTax`(한 필지 중 일부만 비사업용)와
  * 같은 구조다.
  */
-export function resolveClause5Tax(args: Clause5Args): ReturnType<typeof calcTax> {
-  return resolveClause5TaxDetailed(args).result;
+export function resolveClause5Tax(args: Clause5Args): WithLocalTax<ReturnType<typeof calcTax>> {
+  const national = resolveClause5TaxDetailed(args);
+  const local = resolveClause5TaxDetailed({
+    ...args,
+    parsedRates: toLocalRates(args.parsedRates),
+    // 과세표준은 소득세와 같은 금액이다(지방세법 §103②) — 기본공제를 파트에 나눈 결과도 국세 것을 쓴다.
+    allocatedBasicDeduction: [national.housing.allocatedBasicDeduction, national.nbl.allocatedBasicDeduction],
+  });
+  return { ...national.result, local: local.result };
 }
 
 export interface Clause5Args {
@@ -275,6 +282,8 @@ export interface Clause5Args {
   input: TransferTaxInput;
   parsedRates: ParsedRates;
   multiHouseSurchargeResult?: MultiHouseSurchargeResult;
+  /** 이미 정한 기본공제 배분 [주택분, 배율 초과분] — 지방소득세 계산이 국세의 배분을 그대로 쓸 때 준다 */
+  allocatedBasicDeduction?: readonly number[];
 }
 
 /** `resolveClause5Tax`가 낸 파트 1건의 내역 — 다건 §104⑤ 호별 합산이 파트 단위로 읽는다. */
@@ -324,7 +333,7 @@ export function resolveClause5TaxDetailed(args: Clause5Args): Clause5Detail {
     ],
     basicDeduction,
   );
-  const allocated = (idx: number) => allocation.find((a) => a.idx === idx)?.amount ?? 0;
+  const allocated = (idx: number) => args.allocatedBasicDeduction?.[idx] ?? allocation.find((a) => a.idx === idx)?.amount ?? 0;
   const housingBase = Math.max(0, housingIncome - allocated(0));
   // 마지막 파트가 잔액을 흡수해 `Σ 파트 과세표준 = 자산 과세표준` 불변식을 지킨다
   // (memory `feedback_floor_residual_absorption`).

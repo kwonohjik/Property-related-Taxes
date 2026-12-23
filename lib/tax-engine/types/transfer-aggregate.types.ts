@@ -408,6 +408,8 @@ export interface PerPropertyBreakdown
    * 표시 전용이다(상세명세서 산식·신고서 건별 열·아코디언·건별 신고서 어댑터). 합산 세액 계산은 이 값을 읽지 않는다.
    */
   refDeterminedTax: number;
+  /** 자산별 참고 지방 기준 산출세액(국세 눈금) — 소득세와 가산율이 다른 자산만. 자산별 지방소득세 표시 전용 */
+  refLocalBasisTax?: number;
   /**
    * 건별 단독 감면액 (단건 엔진이 이미 중복배제 적용).
    * 합산 재계산 전의 값으로 비교·디버깅용.
@@ -744,6 +746,8 @@ export interface AggregateTransferResult {
    * 국기법 신고불성실·납부지연 가산세는 과세표준에서 제외된다 — `transfer-tax-aggregate.ts` STEP M-10.
    */
   localIncomeTax: number;
+  /** 지방소득세가 「소득세의 10%」와 다를 때만 — 「지방세법」 §103의3 직접 적용 내역과 10% 참고값. */
+  localIncomeTaxDetail?: import("../transfer-local-income-tax").LocalIncomeTaxDetail;
   /** 농어촌특별세 = §99의3 등 소득금액차감 감면세액 × 20% (농특세법 §3·§5). 감면 없으면 0. */
   ruralSurtax: number;
   /**

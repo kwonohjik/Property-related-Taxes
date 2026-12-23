@@ -219,7 +219,7 @@ export function gbPreliminaryUnits(
         ratesByTransferDate,
         local,
       ).result;
-      return { determinedTax: r.determinedTax, reductionAmount: r.reductionAmount, ruralSurtax: r.ruralSurtax, basicDeduction: r.basicDeduction };
+      return { determinedTax: r.determinedTax, reductionAmount: r.reductionAmount, ruralSurtax: r.ruralSurtax, basicDeduction: r.basicDeduction, localBasisDelta: r.localIncomeTaxDetail?.basisDelta ?? 0 };
     },
   }));
 }

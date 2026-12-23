@@ -263,6 +263,7 @@ export async function POST(request: NextRequest) {
           ...p.filingPenaltyDetails,
           determinedTax,
           reductionAmount,
+          ...(pre ? { localPenaltyBasis: { determinedTax, basisDelta: pre.localBasisDelta } } : {}),
         };
       }
       if (p.delayedPaymentDetails) {
@@ -270,7 +271,7 @@ export async function POST(request: NextRequest) {
           ...p.delayedPaymentDetails,
           unpaidTax: resolveUnpaidTax(p.delayedPaymentDetails, determinedTax),
           // NH-38 — 농특세분 납부지연가산세 base도 예정신고 값(소득세분 F03과 같은 축)
-          ...(pre ? { ruralSurtaxForPenalty: pre.ruralSurtax } : {}),
+          ...(pre ? { ruralSurtaxForPenalty: pre.ruralSurtax, localPenaltyBasis: { determinedTax, basisDelta: pre.localBasisDelta } } : {}),
         };
       }
       return enriched;

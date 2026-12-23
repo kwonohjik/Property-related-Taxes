@@ -19,6 +19,7 @@
 import type { StockTransferInput, StockTransferResult } from "./types/stock-transfer.types";
 import type { AggregateStockItemInput } from "./foreign-stock-aggregate-adapter";
 import { floorTen } from "./stock-transfer-helpers";
+import { totalLocalBasisTax } from "./stock-local-basis";
 import { sumSecuritiesTransactionTax } from "./securities-transaction-tax";
 import { taxableField } from "./stock-transfer-aggregate-deduction";
 import {
@@ -98,7 +99,7 @@ export function aggregateEachItem(
     floorTen(determinedTotal + totalUnderReportPenalty + totalLatePaymentPenalty),
   );
   const totalLocalIncomeTax =
-    Math.floor(((totalCalculatedTax - totalForeignTaxCreditShort) * 0.10) / 10) * 10;
+    Math.floor(((totalLocalBasisTax({ items, totalCalculatedTax, clause168_2Total: 0 }) - totalForeignTaxCreditShort) * 0.10) / 10) * 10;
 
   return {
     items,

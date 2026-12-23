@@ -445,6 +445,8 @@ export interface TransferTaxResult {
    * 축 설명: `components/calc/results/transfer/local-income-tax-display.ts`.
    */
   localIncomeTax: number;
+  /** 지방소득세가 「소득세의 10%」와 다를 때만 — 「지방세법」 §103의3 직접 적용 내역과 10% 참고값. */
+  localIncomeTaxDetail?: import("../transfer-local-income-tax").LocalIncomeTaxDetail;
   /**
    * [echo] 농어촌특별세 **총액** (「농어촌특별세법」 §5①1호 — 조특법 감면세액 × 20%).
    *

@@ -531,8 +531,8 @@ export function StockTransferTaxResultView({
             penalty={result.underReportPenalty + result.latePaymentPenalty}
             finalTax={result.finalTax}
           />
-          <ResultRow label="지방소득세 (10%)" value={result.localIncomeTax} />
-          {result.clause168_2Credit ? (
+          <ResultRow label={result.localBasis ? "지방소득세 (지방세법 §103의3 세율 직접 적용)" : "지방소득세 (10%)"} value={result.localIncomeTax} />
+          {result.clause168_2Credit && !result.localBasis ? (
             <p className="px-4 pb-2 text-caption text-slate-600 dark:text-slate-400">
               지방소득세는 차감 후 산출세액 기준입니다 — 개인지방소득세 신고서
               「기신고·결정·경정세액」 {fmt(result.clause168_2Credit.localDeducted)} 정산과 같은

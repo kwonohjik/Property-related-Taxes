@@ -170,6 +170,7 @@ export function buildNormalTransferTaxResult(args: NormalReturnArgs): TransferTa
     penaltyBase,
     selfBuiltHousingPenalty,
     localIncomeTax,
+    localIncomeTaxDetail,
     penaltyDetail,
     // 농특세 총액 — 구조분해에서 빠뜨리면 조용히 소실된다(위 §77의3·§77의2와 같은 사고).
     ruralSurtax,
@@ -258,6 +259,7 @@ export function buildNormalTransferTaxResult(args: NormalReturnArgs): TransferTa
     penaltyBase,
     ...(selfBuiltHousingPenalty ? { selfBuiltHousingPenalty } : {}),
     localIncomeTax,
+    ...(localIncomeTaxDetail ? { localIncomeTaxDetail } : {}),
     ruralSurtax,
     ...(ruralSurtaxDelayedPenalty ? { ruralSurtaxDelayedPenalty } : {}),
     ...(localIncomePenalty ? { localIncomePenalty } : {}),

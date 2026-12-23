@@ -7,6 +7,7 @@
  * 재개발 분기 행 생성은 FilingFormTableRedevRows.ts 에 분리.
  */
 
+import { localTaxRowsOf } from "@/components/calc/results/transfer/local-income-tax-display";
 import { donorBuiltPenaltyFilingNote, resultDonorBuiltEcho } from "@/lib/tax-engine/transfer-tax-carryover-donor-display";
 import { splitPartIncidentalNote } from "./split-acq-text";
 import { resultSelfBuiltEchoes, selfBuiltPenaltyFilingNote } from "@/lib/tax-engine/transfer-tax-self-built-display";
@@ -703,9 +704,10 @@ export function buildRows(
    * (`breakdownToFilingResult`)에서는 국기법분이 합산된 총액이기 때문이다.
    * 축 설명은 `local-income-tax-display.ts` 참조.
    */
-  setNum("localCalculatedTax", "total", result.localIncomeTax);
-  setNum("localReduction", "total", 0);
-  setNum("localDeterminedTax", "total", result.localIncomeTax);
+  const localRows = localTaxRowsOf(result);
+  setNum("localCalculatedTax", "total", localRows.calculated);
+  setNum("localReduction", "total", localRows.reduction);
+  setNum("localDeterminedTax", "total", localRows.determined);
 
   // 특수관계인 가격 조정(소득세법 §96③ · 영 §163⑩) — 칸 값은 조정 후 값이다. 거래대가·증여재산가액을 행 주석으로 밝힌다(계획서 Q-10 · 새 수를 만들지 않는다).
   for (const view of relatedPartyPriceViews(result.relatedPartyPriceAdjustment)) {

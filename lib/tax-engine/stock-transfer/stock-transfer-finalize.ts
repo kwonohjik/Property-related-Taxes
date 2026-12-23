@@ -211,6 +211,8 @@ export function finalizeStockTax(
   calculatedTax: number,
   input: StockTransferInput,
   foreignTaxCredit = 0,
+  /** 지방 기준 산출세액(국세 눈금) — §104①9호 주식만 산출세액과 다를 수 있다(`stock-local-basis.ts`) */
+  localBasisTax = calculatedTax,
 ): FinalizeStockResult {
   const appliedRules: string[] = [];
 
@@ -249,7 +251,7 @@ export function finalizeStockTax(
 
   // STEP 12: 지방소득세 = 산출세액 × 10% + 10원 미만 절사 (§47③ 지자체 준용)
   // 가산세는 지방소득세 과세표준이 아니다 (지방세법 §103의3).
-  const localIncomeTax = floorLocalTax(Math.floor(calculatedTax * 0.10));
+  const localIncomeTax = floorLocalTax(Math.floor(localBasisTax * 0.10));
 
   return {
     underReportPenalty: filing.penalty,
