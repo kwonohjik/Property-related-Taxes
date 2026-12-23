@@ -29,8 +29,10 @@ function totalsOf(r: MixedUseGainBreakdown): Totals {
     const commercial = before("commercialLand") + before("commercialBuilding");
     return { housing, commercial, total: housing + commercial };
   }
-  const housing = r.housingPart.estimatedAcquisitionPrice;
-  const commercial = r.commercialPart.estimatedAcquisitionPrice;
+  // 상속·증여 부대비용(영 §89①3호)은 빼고 비교한다 — ③(환산) 후보에는 없는 금액이라 ①②에만 섞이면 승패가 기운다(3차 V-4).
+  //   이긴 후보의 결과(부대비용 포함)는 그대로 쓴다. 비교 echo(`MixedSec163_9Comparison`)도 부대비용을 뺀 값이다.
+  const housing = r.housingPart.estimatedAcquisitionPrice - (r.housingPart.inheritedAcquisitionDetail?.incidentalCost ?? 0);
+  const commercial = r.commercialPart.estimatedAcquisitionPrice - (r.commercialPart.inheritedAcquisitionDetail?.incidentalCost ?? 0);
   return { housing, commercial, total: housing + commercial };
 }
 

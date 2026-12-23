@@ -574,6 +574,14 @@ export interface MixedUseAssetInput extends MixedUseSaleSplitFields {
   commercialInheritedValue?: number;
 
   /**
+   * 주택분·상가분 상속·증여 취득세 등 부대비용(원, 지분분 — ④가 평가액과 같은 `share()`) — 소득세법 시행령 §163①1호 → §89①3호.
+   * 그 몫의 §163⑨ 취득가액(평가액 · 미공시 주택은 영 §164⑦ 가액과 큰 금액) **뒤**에 더한다(`transfer-tax-mixed-use-inheritance.ts`).
+   * §163⑨ 자산 합계 비교(`mixed-use-sec163-9-compare.ts`)는 이 값을 뺀 합계로 ①②와 ③을 겨룬다(3차 V-4). 상속·증여 플래그가 꺼진 경로(③ 환산)는 무시.
+   */
+  housingInheritanceIncidentalCost?: number;
+  commercialInheritanceIncidentalCost?: number;
+
+  /**
    * 주택분 실제 필요경비(자본적지출+양도비, 원) — 개산공제 대체.
    * 상속(실지거래가액 의제) 모드는 개산공제(§163⑥) 적용 대상이 아니므로, 실제 지출이 있으면
    * 이 필드로 입력. **취득시 토지/건물 기준시가 비율로 안분**(splitDeemedExpense — 개산공제 슬롯과

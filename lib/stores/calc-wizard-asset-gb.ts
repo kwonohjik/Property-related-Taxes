@@ -414,6 +414,13 @@ export interface GeneralBuildingFormSlice {
    */
   mixedCommercialInheritedValueOverride: string;
   /**
+   * 겸용주택 **주택분·상가분** 상속·증여 취득세 등 부대비용(원, 100% 기준 — ④가 지분율을 곱한다) — 소득세법 시행령 §163①1호 → §89①3호.
+   * 그 몫의 §163⑨ 취득가액(평가액 · 미공시 주택이면 영 §164⑦ 가액과 큰 금액) 뒤에 더한다(엔진 `transfer-tax-mixed-use-inheritance.ts`).
+   * 노출·전송 술어 `mixedInheritanceIncidentalShown` — 계획서 docs/00-pm/inheritance-incidental-remaining-closed.plan.md C-2(Q-2 b · 자동 안분 안 함).
+   */
+  mixedHousingInheritanceIncidentalCost: string;
+  mixedCommercialInheritanceIncidentalCost: string;
+  /**
    * 상속(실가) 모드 주택분 실제 필요경비 — 자본적지출·양도비 (원, 문자열). 선택 입력.
    * 개산공제(§163⑥, 취득시 기준시가×3%) 대체 — 상속은 실지거래가액 의제라 개산공제 미적용.
    */

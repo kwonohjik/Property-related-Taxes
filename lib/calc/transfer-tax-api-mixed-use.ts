@@ -55,6 +55,7 @@ import type { MixedUseAssetInput } from "@/lib/tax-engine/types/transfer-mixed-u
  * 기존 import 경로 호환을 위해 여기서 재수출한다.
  */
 import { mixedAcqCommercialBuildingStd, mixedAcqLandPricePerSqm } from "./mixed-use-std-fallback";
+import { mixedInheritanceIncidentalCostOf } from "./inheritance-incidental-cost";
 export { mixedAcqCommercialBuildingStd, mixedAcqLandPricePerSqm };
 
 /** 겸용주택 mixedUse 페이로드. 비-겸용이면 undefined. */
@@ -374,6 +375,10 @@ export function buildMixedUsePayload(primary: AssetForm, form: TransferFormData)
         ? parseAmount(primary.mixedCommercialGiftValueOverride)
         : parseAmount(primary.mixedCommercialInheritedValueOverride)) || undefined,
     ),
+    // 상속·증여 취득세 등 부대비용(영 §89①3호 · 3차 C-2) — 주택분·상가분 평가액(max 뒤)에 엔진이 더한다. 평가액과 같은 지분분(`share`).
+    //   부담부증여는 술어가 닫는다(평가액을 싣는 BG 시가 경로도 포함 — 증여자 부대비용은 범위 밖).
+    housingInheritanceIncidentalCost: share(mixedInheritanceIncidentalCostOf(primary, "housing") || undefined),
+    commercialInheritanceIncidentalCost: share(mixedInheritanceIncidentalCostOf(primary, "commercial") || undefined),
     // 실비(자본적지출·양도비) — 상속/증여/매매실가 공용 엔진 슬롯(usesDeemedAcq 경로 건물분 차감).
     // ⚠️ 취득원인 종속 선택(stale 방지): 매매→Actual·증여→Gift·그 외(상속)→Inherited.
     housingInheritedExpense: bgMixed ? undefined : share(
