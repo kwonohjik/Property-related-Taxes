@@ -85,7 +85,7 @@ export function resolveUrbanRedevRegime(a: {
  */
 export function urbanRedevRuralBasis(
   acquisitionDate: string,
-  p: { legacy74_1: boolean; list8: boolean; addendum11: boolean; seominScale: boolean; overlapV10?: boolean },
+  p: { legacy74_1: boolean; list8: boolean; addendum11: boolean; seominScale: boolean; overlapV10?: boolean; seominPartial?: boolean },
 ): { basis: string[]; notice?: string } {
   // 반환 basis가 빈 배열 = 감면분 농특세 비과세 근거 없음(과세) — 종전 ① 면제분만 있는 경로라 `list8`이 함께 서지 않는다(부칙 §11① 밖 = 경로 ⓐ · 과세분 경감 없음)
   const d = acquisitionDate.slice(0, 10);
@@ -96,10 +96,11 @@ export function urbanRedevRuralBasis(
       const listed = ruralDecreeListBasis(d, U.RURAL_EXEMPT_URBAN_REDEV_LEGACY_74_1, U.RURAL_EXEMPT_URBAN_REDEV_LEGACY_74_1_4_6_5);
       basis.push(listed);
       // 시점 대리 한계 — 부칙 §11① 밖 · 국민주택 규모 초과·비주택이면 2024.2.29. 이후 감면받을 때 개정규정(과세) 대상
-      if (!p.addendum11 && !p.seominScale) {
+      // 일부만 서민주택(partial)이면 서민주택이 아닌 부분이 그 대상이다 — 고지를 유지한다
+      if (!p.addendum11 && (!p.seominScale || p.seominPartial)) {
         // 2024.2.29. 개정 대상은 ⑦5호 — 2022.12.31. 이전 취득(⑥5호)이면 2023.1.1.부터 같은 목록이 ⑦5호라는 점을 함께 적는다
         const moved = listed === U.RURAL_EXEMPT_URBAN_REDEV_LEGACY_74_1 ? "" : `같은 목록은 2023.1.1.부터 ${U.RURAL_EXEMPT_URBAN_REDEV_LEGACY_74_1}이고 `;
-        notice = `감면분 농어촌특별세는 취득일 기준으로 ${listed} 비과세로 계산했습니다 — ${moved}2024.2.29. 개정(영 제34275호)으로 ${U.RURAL_EXEMPT_URBAN_REDEV_LEGACY_74_1}에서 「제74조제1항」이 빠졌고 개정규정은 그날 이후 지방세를 감면받는 경우부터 적용하므로(부칙 제2조①), 2024.2.29. 이후 신고·결정으로 감면받으면 국민주택 규모를 넘는 주택이나 주택이 아닌 것은 감면세액의 20%가 과세됩니다(이 계산기는 신고·결정 시점을 받지 않습니다).`;
+        notice = `감면분 농어촌특별세는 취득일 기준으로 ${listed} 비과세로 계산했습니다 — ${moved}2024.2.29. 개정(영 제34275호)으로 ${U.RURAL_EXEMPT_URBAN_REDEV_LEGACY_74_1}에서 「제74조제1항」이 빠졌고 개정규정은 그날 이후 지방세를 감면받는 경우부터 적용하므로(부칙 제2조①), 2024.2.29. 이후 신고·결정으로 감면받으면 국민주택 규모를 넘는 주택·배율을 넘는 부수토지나 주택이 아닌 것은 감면세액의 20%가 과세됩니다(이 계산기는 신고·결정 시점을 받지 않습니다).`;
       }
     } else if (p.addendum11) {
       basis.push(U.RURAL_EXEMPT_URBAN_REDEV_LEGACY_74_1);
@@ -112,7 +113,7 @@ export function urbanRedevRuralBasis(
     } else if (p.seominScale) basis.push(ACQUISITION.RURAL_EXEMPT_SEOMIN_REDUCTION);
     else {
       // 비과세 근거 없음 → 감면분 농특세 과세(농특세법 §5①1호 감면세액 × 100분의 20) — basis를 비워 돌려준다
-      notice = `2024.2.29. 이후 감면분은 ${U.RURAL_EXEMPT_URBAN_REDEV_LEGACY_74_1}에 「제74조제1항」이 없고 같은 개정 시행령 부칙 제2조②는 법률 제19232호 부칙 제11조제1항의 경우만 종전 규정에 따르도록 해, 2020.1.1. 전 사업시행계획 인가 경과조치로 받는 종전 §74① 면제는 국민주택 규모 이하 주택(${ACQUISITION.RURAL_EXEMPT_SEOMIN_REDUCTION})이 아니면 감면분 농어촌특별세 과세 대상입니다 — 감면세액의 100분의 20(${ACQUISITION.RURAL_ON_REDUCTION})을 납부세액에 더했습니다.`;
+      notice = `2024.2.29. 이후 감면분은 ${U.RURAL_EXEMPT_URBAN_REDEV_LEGACY_74_1}에 「제74조제1항」이 없고 같은 개정 시행령 부칙 제2조②는 법률 제19232호 부칙 제11조제1항의 경우만 종전 규정에 따르도록 해, 2020.1.1. 전 사업시행계획 인가 경과조치로 받는 종전 §74① 면제는 서민주택(국민주택 규모 이하 주택과 배율 이내 부수토지 · ${ACQUISITION.RURAL_EXEMPT_SEOMIN_REDUCTION})이 아니면 감면분 농어촌특별세 과세 대상입니다 — 감면세액의 100분의 20(${ACQUISITION.RURAL_ON_REDUCTION})을 납부세액에 더했습니다.`;
     }
   }
   if (p.list8) basis.push(ruralDecreeListBasis(d, U.RURAL_EXEMPT_URBAN_REDEV, U.RURAL_EXEMPT_URBAN_REDEV_4_3));

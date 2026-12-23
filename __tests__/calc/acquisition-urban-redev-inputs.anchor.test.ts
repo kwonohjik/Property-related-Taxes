@@ -19,7 +19,7 @@ function house(p: Partial<FormState> = {}): FormState {
   return {
     ...INITIAL_FORM,
     propertyType: "housing", acquisitionCause: "purchase", acquiredBy: "individual",
-    reportedPrice: "500000000", balancePaymentDate: "2025-06-10", areaSqm: "59", houseCountAfter: "1",
+    reportedPrice: "500000000", balancePaymentDate: "2025-06-10", areaSqm: "59", natHousingKind: "collective", houseCountAfter: "1",
     isUrbanRedevReduction: true, urbanRedevProject: "housing_improvement", urbanRedevClause: "owner",
     urbanRedevPlanApprovalDate: "2021-03-01", urbanRedevOwnerStatus: "owner", urbanRedevImproveMethod: "self_improve",
     minTaxSameOwnerPriorTax: "0",

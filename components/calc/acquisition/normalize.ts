@@ -386,6 +386,21 @@ export function normalizeAcquisitionForm(
     seominPriorSaleDate: typeof legacy.seominPriorSaleDate === "string" ? legacy.seominPriorSaleDate : INITIAL_FORM.seominPriorSaleDate,
     seominResideIntent: legacy.seominResideIntent === true,
 
+    // 농특세 서민주택 판정 — 저장 문자열 그대로 보존. 이상값은 ⑧(`isNatHousingKind` 등)이 미선택과 같이 막는다(RA-3)
+    natHousingKind: typeof legacy.natHousingKind === "string"
+      ? (legacy.natHousingKind as FormState["natHousingKind"])
+      : INITIAL_FORM.natHousingKind,
+    natHousingLandRatio: typeof legacy.natHousingLandRatio === "string"
+      ? (legacy.natHousingLandRatio as FormState["natHousingLandRatio"])
+      : INITIAL_FORM.natHousingLandRatio,
+    natHousingWithinUnits: typeof legacy.natHousingWithinUnits === "string"
+      ? (legacy.natHousingWithinUnits as FormState["natHousingWithinUnits"])
+      : INITIAL_FORM.natHousingWithinUnits,
+    natHousingNonScaleBase: typeof legacy.natHousingNonScaleBase === "string" ? legacy.natHousingNonScaleBase : INITIAL_FORM.natHousingNonScaleBase,
+    natHousingNonScaleBaseGratuitous: typeof legacy.natHousingNonScaleBaseGratuitous === "string"
+      ? legacy.natHousingNonScaleBaseGratuitous
+      : INITIAL_FORM.natHousingNonScaleBaseGratuitous,
+
     // 국가유공자 대부금(§29①)·천재지변 피해(§92) 감면 — 저장 문자열 그대로 보존. 이상값은 ⑧·엔진이 미입력·불성립으로 읽는다
     isVeteranLoanReduction: legacy.isVeteranLoanReduction === true,
     veteranLoanAmount: typeof legacy.veteranLoanAmount === "string" ? legacy.veteranLoanAmount : INITIAL_FORM.veteranLoanAmount,

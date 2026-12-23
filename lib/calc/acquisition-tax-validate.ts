@@ -20,6 +20,7 @@ import { veteranLoanFlags } from "@/lib/calc/acquisition-veteran-calamity-fields
 import { BEREAVED_RELATIONS } from "@/lib/calc/acquisition-veteran-calamity-fields";
 import { validateLocalReductions } from "@/lib/calc/acquisition-tax-validate-local-reduction";
 import { validateBusinessReductions } from "@/lib/calc/acquisition-tax-validate-business-reduction";
+import { validateNatHousing } from "@/lib/calc/acquisition-tax-validate-nat-housing";
 import { SELF_CULTIVATION_LAND_KIND_LABEL } from "@/lib/tax-engine/acquisition-self-cultivation-reduction";
 import {
   TEMPORARY_TWO_HOUSE_REGION_MESSAGE,
@@ -148,6 +149,13 @@ export function validateAcquisitionCrossFields(
   // ── step 5 (감면) — 주거환경개선·재개발(지특법 §74④⑤): 엔진이 「…입력 필요」로 불성립 처리하는 미입력 + §73 동시 적용을 명시 차단 ──
   if (step === 5 && isUrbanRedevReductionVisible(form) && form.isUrbanRedevReduction) {
     const msg = validateUrbanRedev(form);
+    if (msg) return msg;
+  }
+
+  // ── step 5 (감면) — 농특세 서민주택 판정(농어촌특별세법 시행령 §4⑤): 유형·배율·가구·서민주택이 아닌 부분 과세표준 ──
+  // 카드는 읍·면 토글 바로 뒤(모든 감면 카드 뒤)라 이 검사를 감면 검사 맨 끝에 둔다(UI 순서 = 검증 순서). ⑫와 같은 질문 술어
+  if (step === 5) {
+    const msg = validateNatHousing(form);
     if (msg) return msg;
   }
 

@@ -14,6 +14,7 @@
  * (농특세·지방교육세 산식은 이 파일 내 정의).
  */
 
+import type { NatHousingScope } from "./acquisition-nat-housing-scope";
 import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
 import { applyRate } from "./tax-utils";
 import { round2 } from "./area-utils";
@@ -337,6 +338,11 @@ export interface AdditionalTaxInput {
   basicRate?: number;
   /** §15① 세율특례 적용 여부 — 본세가 특례세율로 줄어 있어 표준세율 본세를 따로 산출한다 */
   isSpecialRate?: boolean;
+  /**
+   * 농특세 서민주택 판정 — `partial`(일부만 서민주택)일 때만 6호를 서민주택이 아닌 부분 과세표준에만 매긴다.
+   * 그 밖(legacy·none·all·undefined)은 면적만 보는 `isNationalHousingScale` 그대로(계획서 §5.3 — 의미를 바꾸지 않는다)
+   */
+  natHousingScope?: NatHousingScope;
 }
 
 export interface AdditionalTaxResult {
@@ -349,6 +355,8 @@ export interface AdditionalTaxResult {
   localEducationTax: number; // 지방교육세
   ruralTaxBasis: string;     // 농특세 계산 근거
   eduTaxBasis: string;       // 지방교육세 계산 근거
+  /** 이 부가세를 계산한 서민주택 scope(partial일 때만) — 감면분 9호·6호 감면이 같은 비율을 읽는다 */
+  natHousingScope?: NatHousingScope;
 }
 
 /**
@@ -394,7 +402,8 @@ function resolveRuralStandardRate(input: AdditionalTaxInput, basicRate: number):
 
 /**
  * 농특세법 §4 9호·11호 「서민주택」 — 영 §4⑤ → 「주택법」 §2 6호 국민주택 규모(주거전용 85㎡ ·
- * 수도권 외 도시지역이 아닌 읍·면 100㎡) 이하 주택. 면적 미입력이면 false(비과세 불성립).
+ * 수도권 외 도시지역이 아닌 읍·면 100㎡ · 다가구주택은 가구당) 이하 주택. 면적 미입력이면 false(비과세 불성립).
+ * 면적만 본다 — 부수토지 배율·다가구 가구 답은 `resolveNatHousingScope`(`acquisition-nat-housing-scope.ts`)가 얹는다.
  * 6호 농특세 비과세(§4 11호)와 감면분 농특세 비과세(§4 9호)가 같이 쓴다.
  * 면적은 `round2` 뒤 비교 — 같은 85㎡ 기준을 쓰는 감면 요건(§33의3④4호 등)과 한 계산 안에서 판정이 갈리지 않게(AF-22).
  */
@@ -459,6 +468,10 @@ export function calcRuralSpecialTaxBase(input: AdditionalTaxInput): number {
  * - [P4-4] 수도권 외 도시지역 외 읍·면 지역 100㎡ 이하 주택 (§4 11호 · 영 §4⑤ → 「주택법」 §2 6호)
  */
 export function calcRuralSpecialTax(input: AdditionalTaxInput): number {
+  // 일부만 서민주택(농특세령 §4⑤ — 배율 초과 부수토지·국민주택 규모 초과 가구): 서민주택이 아닌 부분 과세표준에만 과세
+  if (input.natHousingScope?.mode === "partial") {
+    return Math.floor(calcRuralSpecialTaxBase({ ...input, taxBase: input.natHousingScope.nonScaleTaxBase }) * ACQUISITION_CONST.RURAL_SURCHARGE_RATE);
+  }
   // 주택 면제 기준 이하 — [P4-4] 읍·면 지역 100㎡
   if (isNationalHousingScale(input)) {
     return 0;
@@ -612,6 +625,7 @@ export function calcTaxWithAdditional(
     isRuralRegion?: boolean;
     basicRate?: number;
     isSpecialRate?: boolean;
+    natHousingScope?: NatHousingScope;
   }
 ): AdditionalTaxResult {
   const input: AdditionalTaxInput = {
@@ -626,6 +640,7 @@ export function calcTaxWithAdditional(
     isRuralRegion: options?.isRuralRegion,
     basicRate: options?.basicRate,
     isSpecialRate: options?.isSpecialRate,
+    natHousingScope: options?.natHousingScope,
   };
 
   const ruralSpecialTax = calcRuralSpecialTax(input);
@@ -637,6 +652,7 @@ export function calcTaxWithAdditional(
     localEducationTax,
     ruralTaxBasis: ACQUISITION.RURAL_SPECIAL_TAX,
     eduTaxBasis: ACQUISITION.LOCAL_EDUCATION_TAX,
+    ...(options?.natHousingScope?.mode === "partial" ? { natHousingScope: options.natHousingScope } : {}),
   };
 }
 

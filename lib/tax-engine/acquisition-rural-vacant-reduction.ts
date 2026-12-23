@@ -26,23 +26,25 @@ const won = (n: number) => n.toLocaleString("ko-KR");
 // ───────────────────────── §16 ─────────────────────────
 
 /**
- * 농어촌특별세 국민주택 규모(6호 비과세 · 감면분 비과세) 판정 면적 — Q-1 (b) 사용자 결정 2026-12-22.
- * §16 카드를 켠 증축은 1단계 면적 칸이 「새로 증축한 면적」이라(카드 안내) 증축 후 전체 연면적(기존 + 증축)으로 판정하고
- * 판정 단위 「확인 필요」를 고지한다. 그 밖(§16을 끈 증축 · 신축 등)은 입력 면적 그대로. 기존 연면적은 ④가 §16 증축 칸이 열렸을 때만 싣는다.
+ * 농어촌특별세 국민주택 규모(6호 비과세 · 감면분 비과세) 판정 면적 — Q-1 (b) 사용자 결정 2026-12-22 · 계획서 acquisition-seomin-land-ratio §15 Q10.
+ * §16 카드를 켠 증축은 증축 후 전체 연면적(기존 연면적 + §16 카드의 「새로 증축한 연면적」 칸)으로 판정하고 판정 단위 「확인 필요」를 고지한다.
+ * 1단계 면적 칸은 주거전용면적(다가구는 가장 큰 가구)이라 연면적과 더하지 않는다 — 연면적 칸을 보내지 않은 직접 API만 종전처럼 1단계 면적을 증축분으로 읽는다.
+ * 그 밖(§16을 끈 증축 · 신축 등)은 입력 면적 그대로. 기존 연면적은 ④가 §16 증축 칸이 열렸을 때만 싣는다.
  */
 export function resolveNationalHousingScaleArea(
-  input: Pick<AcquisitionTaxInput, "areaSqm" | "acquisitionCause"> & Pick<RegionalHousingReductionInput, "isRuralHousingReduction" | "ruralHousingExistingArea">,
+  input: Pick<AcquisitionTaxInput, "areaSqm" | "acquisitionCause"> & Pick<RegionalHousingReductionInput, "isRuralHousingReduction" | "ruralHousingExistingArea" | "ruralHousingGrossArea">,
 ): { areaSqm?: number; notice?: string } {
   const existing = input.ruralHousingExistingArea;
   if (input.isRuralHousingReduction !== true || input.acquisitionCause !== "extension" || input.areaSqm === undefined || existing === undefined || !(existing >= 0)) {
     return { areaSqm: input.areaSqm };
   }
-  const total = round2(existing + input.areaSqm);
+  const added = input.ruralHousingGrossArea ?? input.areaSqm;
+  const total = round2(existing + added);
   return {
     areaSqm: total,
     notice:
-      `농어촌 주택개량 감면(증축) — 1단계 면적 칸은 새로 증축한 면적이므로 농어촌특별세 비과세 국민주택 규모(${ACQUISITION.RURAL_RURAL_REGION_EXEMPT} → 「주택법」 제2조제6호 「1호(戶) 또는 1세대당 85제곱미터 이하」, 수도권 외 도시지역이 아닌 읍·면은 100제곱미터)는 ` +
-      `증축 후 연면적 ${total}㎡(기존 ${existing}㎡ + 증축 ${input.areaSqm}㎡)로 판정했습니다. 증축 취득의 판정 단위(증축분인지 증축 후 주택 전체인지)에 대한 해석례는 찾지 못했습니다(확인 필요).`,
+      `농어촌 주택개량 감면(증축) — 농어촌특별세 비과세 국민주택 규모(${ACQUISITION.RURAL_RURAL_REGION_EXEMPT} → 「주택법」 제2조제6호 「1호(戶) 또는 1세대당 85제곱미터 이하」, 수도권 외 도시지역이 아닌 읍·면은 100제곱미터)는 ` +
+      `증축 후 연면적 ${total}㎡(기존 ${existing}㎡ + 증축 ${added}㎡)로 판정했습니다. 증축 취득의 판정 단위(증축분인지 증축 후 주택 전체인지)와 연면적·주거전용면적 중 어느 면적으로 볼지에 대한 해석례는 찾지 못했습니다(확인 필요).`,
   };
 }
 
@@ -76,19 +78,25 @@ export function assessRuralHousingReduction(args: RegionalAssessArgs): RegionalH
   else if (!input.ruralHousingResideIntent) reasons.push(`본인과 그 가족이 상시 거주(전입신고 후 계속 거주)할 목적이 아닙니다 (${L.SECTION_16_1})`);
 
   // 연면적 150㎡ 이하 — 증축은 기존 주거용 건축물 연면적과 합산(V-6: 건축물 연면적만)
-  let judgedArea = input.areaSqm;
-  if (input.areaSqm === undefined || input.areaSqm <= 0) {
+  // 150㎡는 연면적 기준이다. 1단계 면적 칸(`areaSqm`)은 농특세 서민주택 판정용 주거전용면적이라 §16은 전용 칸(`ruralHousingGrossArea`)을 읽는다(계획서 §15 Q10 · 반증 R-4).
+  // 칸을 보내지 않은 직접 API는 종전처럼 `areaSqm`을 연면적으로 읽고 「확인 필요」를 고지한다(하위호환 — 화면 ⑧은 §16 선택 시 연면적 칸을 필수로 막는다)
+  const grossArea = input.ruralHousingGrossArea ?? input.areaSqm;
+  let judgedArea = grossArea;
+  if (input.ruralHousingGrossArea === undefined && input.areaSqm !== undefined && input.areaSqm > 0) {
+    warnings.push(`§16 연면적 칸이 입력되지 않아 1단계 면적(${input.areaSqm}㎡)을 연면적으로 보고 150㎡ 요건을 판정했습니다 — 1단계 면적은 농어촌특별세 판정용 주거전용면적이라 연면적과 다를 수 있습니다(확인 필요).`);
+  }
+  if (grossArea === undefined || grossArea <= 0) {
     reasons.push(`(확인 필요) 연면적이 입력되지 않아 150㎡ 이하 요건을 판정할 수 없습니다 (${L.SECTION_16_1})`);
   } else if (cause === "extension") {
     if (input.ruralHousingExistingArea === undefined || input.ruralHousingExistingArea < 0) {
       reasons.push(`(확인 필요) 증축은 기존 주거용 건축물 연면적과 합산해 판정합니다 — 기존 연면적이 입력되지 않았습니다 (${L.SECTION_16_1})`);
     } else {
-      const total = round2(input.ruralHousingExistingArea + input.areaSqm);
+      const total = round2(input.ruralHousingExistingArea + grossArea);
       judgedArea = total;
-      if (total > C.RURAL_MAX_AREA_SQM) reasons.push(`증축 후 연면적 합계 ${total}㎡(기존 ${input.ruralHousingExistingArea}㎡ + 취득 ${input.areaSqm}㎡)가 150㎡를 넘습니다 (${L.SECTION_16_1})`);
+      if (total > C.RURAL_MAX_AREA_SQM) reasons.push(`증축 후 연면적 합계 ${total}㎡(기존 ${input.ruralHousingExistingArea}㎡ + 취득 ${grossArea}㎡)가 150㎡를 넘습니다 (${L.SECTION_16_1})`);
     }
-  } else if (round2(input.areaSqm) > C.RURAL_MAX_AREA_SQM) {
-    reasons.push(`연면적 ${input.areaSqm}㎡가 150㎡를 넘습니다 (${L.SECTION_16_1})`);
+  } else if (round2(grossArea) > C.RURAL_MAX_AREA_SQM) {
+    reasons.push(`연면적 ${grossArea}㎡가 150㎡를 넘습니다 (${L.SECTION_16_1})`);
   }
   // 부칙 제16041호 제9조① 종전 기준 고지 — 증축은 합산 면적으로 대조(AF-20)
   if (judgedArea !== undefined && round2(judgedArea) > C.RURAL_MAX_AREA_SQM) {

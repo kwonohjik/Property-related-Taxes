@@ -18,12 +18,13 @@ import {
   type AcquisitionPrintSectionId,
 } from "@/lib/print/acquisition-print-sections";
 
-// 설계 §2.2 기준 leaf 11종
+// 설계 §2.2 기준 leaf 12종
 const ALL_LEAVES: AcquisitionPrintSectionId[] = [
   "deemed-acquisition",
   "tax-info",
   "tax-detail",
   "surtax-detail",
+  "nat-housing",
   "reduction-panel",
   "surcharge-detail",
   "house-count",
@@ -53,7 +54,7 @@ describe("취득세 선택 출력 레지스트리 — Pre-Do anchor (PR-C)", () 
     }
   });
 
-  it("PD-acq-3: flattenPrintSectionIds는 11개 유니크 leaf, group: 접두 없음", () => {
+  it("PD-acq-3: flattenPrintSectionIds는 12개 유니크 leaf, group: 접두 없음", () => {
     const ids = flattenPrintSectionIds();
     expect(ids).toHaveLength(ALL_LEAVES.length);
     expect(new Set(ids).size).toBe(ids.length);

@@ -4,7 +4,9 @@ import { StandardPriceInput } from "@/components/calc/inputs/StandardPriceInput"
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { TaxHelp } from "@/components/calc/inputs/TaxHelp";
+import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { ACQUISITION } from "@/lib/tax-engine/legal-codes";
 import {
   isDeemedAcquisitionCause,
   type FormState,
@@ -34,7 +36,7 @@ function toPropertyKind(propertyType: string): "land" | "building_non_residentia
 }
 
 /**
- * Step 1: 물건 상세 — 전용면적·시가표준액·사치성·특수관계인
+ * Step 1: 물건 상세 — 주거전용면적·시가표준액·사치성·특수관계인
  * 간주취득 시: Step 1-D 패널로 대체 (과점주주·지목변경·건물 개수)
  * tone: sky (면적·시가표준액) / amber (사치성·특수관계인)
  */
@@ -73,15 +75,18 @@ export function Step1({
       {/* 면적·시가표준액 — sky 카드 */}
       <ToneCard tone="sky" sectionNum={1} title="물건 상세" bodyClassName="space-y-3">
         {isHousing && (
-          <div>
-            <p className="text-sm font-medium mb-1">전용면적 (㎡) — 단독주택은 연면적</p>
+          <FieldCard
+            label="주거전용면적 (㎡) — 다가구주택은 가장 큰 가구의 전용면적, 단독주택은 지하실·분리된 창고·차고 제외"
+            hint={`${ACQUISITION.HOUSING_ACT_RULE_2} — 단독주택은 지하실(거실로 쓰는 면적 제외)·본 건축물과 분리된 창고·차고·화장실을 뺀 면적, 다가구주택은 공용 복도·계단·현관도 뺀 면적입니다. 서민주택 판정(농어촌특별세)은 이 면적으로 85㎡(수도권 외 읍·면 100㎡) 이하인지 먼저 대조하며, 부수토지 배율은 「감면 확인」 단계의 「농특세 서민주택 판정」 카드에서 확인합니다`}
+            stacked
+          >
             <DecimalInput
               value={form.areaSqm}
               onChange={(v) => set("areaSqm", v)}
-              placeholder="85㎡ 이하이면 농특세 면제"
               unit="㎡"
+              data-testid="acq-area-sqm"
             />
-          </div>
+          </FieldCard>
         )}
 
         <div className="space-y-1.5">

@@ -35,6 +35,7 @@ export const regionalHousingReductionShape = {
   ruralHousingSelected: z.boolean().optional(),
   ruralHousingResideIntent: z.boolean().optional(),
   ruralHousingExistingArea: z.number().nonnegative().optional(),
+  ruralHousingGrossArea: z.number().nonnegative().optional(),
   ruralHousingOvercrowded: z.boolean().optional(),
   ruralHousingResided1Year: z.boolean().optional(),
   ruralHousingResidentAtAcq: z.boolean().optional(),

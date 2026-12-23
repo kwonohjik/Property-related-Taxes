@@ -33,6 +33,7 @@ export function normalizeLocalReductions(legacy: Legacy): LocalReductionFormFiel
     ruralHousingSelected: bool("ruralHousingSelected"),
     ruralHousingResideIntent: bool("ruralHousingResideIntent"),
     ruralHousingExistingArea: str("ruralHousingExistingArea"),
+    ruralHousingGrossArea: str("ruralHousingGrossArea"),
     ruralHousingOvercrowded: str("ruralHousingOvercrowded"),
     ruralHousingResided1Year: str("ruralHousingResided1Year"),
     ruralHousingResidentAtAcq: str("ruralHousingResidentAtAcq"),

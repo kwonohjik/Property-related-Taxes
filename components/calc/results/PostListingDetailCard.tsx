@@ -21,6 +21,7 @@ import type { Section165_4Model } from "@/lib/tax-engine/stock-transfer/valuatio
 import { UNLISTED_MESSAGES } from "@/lib/tax-engine/stock-transfer/unlisted-messages";
 import { netAssetOnlyRuleRef } from "@/lib/tax-engine/stock-transfer/net-asset-only-basis";
 import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
+import { POST_LISTING_MODE_LABEL } from "@/components/calc/stock-transfer/post-listing-mode-label";
 import type { PostListingWeightedSideBasis } from "@/lib/tax-engine/stock-transfer/types/post-listing-result.types";
 
 interface PostListingDetailCardProps {
@@ -139,8 +140,8 @@ export function PostListingDetailCard({ result }: PostListingDetailCardProps) {
         <h3 className="font-semibold text-violet-900 dark:text-violet-200">
           취득 후 상장 환산취득가 (소령 §165⑤)
         </h3>
-        <span className="text-micro uppercase rounded-full bg-violet-200 text-violet-800 px-2 py-0.5">
-          {post.detail?.mode ?? "simple"} mode
+        <span className="text-micro rounded-full bg-violet-200 text-violet-800 px-2 py-0.5">
+          {POST_LISTING_MODE_LABEL[post.detail?.mode ?? "simple"]}
         </span>
       </div>
 
@@ -229,10 +230,10 @@ export function PostListingDetailCard({ result }: PostListingDetailCardProps) {
             <>종가평균 × 환산비율</>
           )}{" "}
           (절사) = <strong>{post.finalPerShareValue.toLocaleString("ko-KR")}</strong>{" "}
-          <span className="text-violet-700 dark:text-violet-400">(§163⑨ 분자)</span>
+          <span className="text-violet-700 dark:text-violet-400">(환산 분자)</span>
         </p>
         <p className="font-medium text-violet-900 dark:text-violet-200">
-          §163⑨ 환산취득가 = 양도가 × <Frac top="1주당 취득기준" bottom="1주당 양도기준" />
+          환산취득가 ({STOCK.ENFORCEMENT_DECREE_176_2_2_1_CONVERSION}) = 양도가 × <Frac top="1주당 취득기준" bottom="1주당 양도기준" />
           <br />
           {/* 당회차분 — 기신고 합산(영 §158②) 시 `transferPrice`·`acquisitionPrice` 는 합계라 이 산식의 항이 아니다 · 구 이력은 own 이 없다 */}
           = <strong>{(result.ownTransferPrice ?? result.transferPrice).toLocaleString("ko-KR")}</strong> ×{" "}
@@ -250,7 +251,7 @@ export function PostListingDetailCard({ result }: PostListingDetailCardProps) {
           <p className="text-caption text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded px-2 py-1 mt-1">
             ✓ 양도일 이전 1개월 종가 일자별 입력 모드 — 자동 산정 평균{" "}
             <strong>{(result.valuationDetail?.transferDailyAverage ?? 0).toLocaleString("ko-KR")}</strong>
-            {" "}을 §163⑨ 환산 분모로 사용
+            {" "}을 환산 분모로 사용
           </p>
         )}
         {/* ② 축의 짝 — 종전에는 ①만 배너가 있어, 결과만 보고는 «상장일 이후 1개월 종가»를

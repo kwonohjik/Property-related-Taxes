@@ -64,7 +64,7 @@ test.describe("취득세 — 황금 경로", () => {
 
     // Step 1: 물건 상세 — 전용면적 placeholder 노출 확인 후 다음
     await expect(
-      page.getByPlaceholder("85㎡ 이하이면 농특세 면제"),
+      page.getByTestId("acq-area-sqm"),
     ).toBeVisible();
     await page.getByRole("button", { name: /다음/ }).click();
 
@@ -107,7 +107,7 @@ test.describe("취득세 — 일시적 2주택 validation", () => {
 
     // Step 1 — 다음
     await expect(
-      page.getByPlaceholder("85㎡ 이하이면 농특세 면제"),
+      page.getByTestId("acq-area-sqm"),
     ).toBeVisible();
     await page.getByRole("button", { name: /다음/ }).click();
 

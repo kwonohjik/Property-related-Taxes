@@ -15,7 +15,7 @@ import type { AcquisitionTaxInput } from "@/lib/tax-engine/types/acquisition.typ
 const seomin = (p: Partial<FormState> = {}): FormState => ({
   ...INITIAL_FORM,
   propertyType: "housing", acquisitionCause: "purchase", acquiredBy: "individual",
-  reportedPrice: "90000000", balancePaymentDate: "2026-06-01", areaSqm: "35", houseCountAfter: "1",
+  reportedPrice: "90000000", balancePaymentDate: "2026-06-01", areaSqm: "35", natHousingKind: "collective", houseCountAfter: "1",
   isSeominHouseReduction: true, seominHousehold: "one_house", seominResideIntent: true,
   ...p,
 });
