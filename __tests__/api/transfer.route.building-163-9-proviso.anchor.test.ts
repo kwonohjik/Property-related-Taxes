@@ -147,7 +147,8 @@ describe("BLD164 — 건물 × §163⑨ 단서 2호 · §164⑤", () => {
     };
     const bundle = (over: Loose) => Object.assign(createDefaultTransferFormData(), {
       transferDate: "2023-02-16", filingDate: "2023-04-30", householdHousingCount: "0", isOneHousehold: false, contractTotalPrice: "1000000000",
-      assets: [land, { ...makeDefaultAsset(2), ...B, ...over }],
+      // 건물(토지 제외) 안분 키 = 토지분 + 건물분 두 칸(V-5 · building-std-remaining-fixes §4 Q-4 a) — 합계 = 종전 총액 300M 그대로.
+      assets: [land, { ...makeDefaultAsset(2), ...B, transferArea: "100", standardPricePerSqmAtTransfer: "2000000", buildingStandardPriceAtTransfer: "100000000", ...over }],
     }) as TransferFormData;
     const gains: number[] = [];
     for (const over of [{}, V]) {

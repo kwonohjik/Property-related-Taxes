@@ -104,6 +104,8 @@ interface BlockProps {
   /** 자산 전체 — 건물(토지 제외) 두 칸 경로(`buildingStdTransferTwoPartsApplies`)면 안분 키를 토지분 + 건물분으로 받는다(`BuildingSaleStdParts`). */
   asset?: AssetForm;
   onAssetChange?: (patch: Partial<AssetForm>) => void;
+  /** 함께 양도하는 두 번째 이후 자산 — 이월과세 C·증여자 신축이 꺼진다(두 칸 술어 위치 인자 · V-5). */
+  isNonPrimary?: boolean;
 }
 
 /**
@@ -325,7 +327,7 @@ export function CompanionSaleModeBlock(props: BlockProps) {
     ? `물건 전체(100%) 기준시가를 입력하세요 — 지분율 ${sharePct}%를 곱한 값이 이 자산의 안분 비율 분모입니다 (§166⑥ 단서)`
     : undefined;
   // 건물(토지 제외) · 양쪽 소유 · 같은 날(매수 — 안분 키 · 부담부증여 — §159 평가·환산 분모) = 토지분 + 건물분(계획서 building-std-land-only-other-paths PR-1·PR-3).
-  if (props.asset && props.onAssetChange && buildingStdTransferTwoPartsApplies(props.asset)) {
+  if (props.asset && props.onAssetChange && buildingStdTransferTwoPartsApplies(props.asset, { isNonPrimary: props.isNonPrimary })) {
     return <BuildingSaleStdParts asset={props.asset} onAssetChange={props.onAssetChange} transferDate={props.transferDate} shareNote={shareNote} />;
   }
   return (

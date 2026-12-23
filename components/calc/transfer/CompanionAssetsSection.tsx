@@ -143,7 +143,7 @@ export function CompanionAssetsSection({ assets, bundledSaleMode, onChange, sing
     const base = mountedRef.current || !getLatestAssets
       ? assetsRef.current[idx]
       : getLatestAssets().find((a) => a.assetId === assetsRef.current[idx]?.assetId);
-    const patch = base ? withBuildingStdTotals(base, rawPatch) : rawPatch;
+    const patch = base ? withBuildingStdTotals(base, rawPatch, { isNonPrimary: idx > 0 }) : rawPatch;
     // 🔴 늦게 끝난 비동기(주소 세대 조회 `onUnitsResolved`)는 이 섹션이 언마운트된 뒤에도 부른다. 그때 assetsRef는
     //    단계를 떠날 때의 스냅샷이라 ① 다음 단계에서 바꾼 자산 값(비사업용 토지 스위치 등)을 통째로 덮어썼고,
     //    ② 값이 같아도 저장 경로가 계산 결과를 지웠다. 언마운트 뒤에는 최신 배열에 assetId로 패치하고, 바뀌는 값이
