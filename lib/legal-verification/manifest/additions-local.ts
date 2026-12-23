@@ -48,6 +48,13 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    /** acquisition.ts `INSTALLMENT` — 연부 과세표준(연부금액). 본문 실측 2026-12-24(시행 2026-07-01). */
+    id: "ACQUISITION.INSTALLMENT_TAX_BASE",
+    citation: "지방세법 §10 단서",
+    keywords: ["연부로 취득하는 경우 취득세의 과세표준은 연부금액", "매회 사실상 지급되는 금액"],
+    keywordMode: "ALL",
+  },
+  {
     /** acquisition.ts `LINEAR_RATE` — 6억 초과 9억 이하 주택 세율 산식(§11①8호 나목, MST 282559 실독 2026-11-28) */
     id: "ACQUISITION.LINEAR_RATE",
     citation: "지방세법 §11①8호 나목",

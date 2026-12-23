@@ -9,6 +9,7 @@
  */
 
 import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
+import { sortInstallmentsByDate } from "./acquisition-installment-util";
 import type { AcquisitionCause, InstallmentPayment } from "./types/acquisition.types";
 import { parseISO } from "./utc-date";
 import { format } from "./utc-date";
@@ -117,30 +118,46 @@ export function determineAcquisitionTiming(
 
   // ── 유상취득 (매매·교환·공매경매·현물출자) ──
   if (["purchase", "exchange", "auction", "in_kind_investment"].includes(cause)) {
-    // 연부취득: 시행령 §20⑤ — 각 연부금 지급일이 취득시기 (마지막 회차 = 실질 취득 완료일)
+    // 연부취득: 시행령 §20⑤ — 각 연부금 지급일이 취득시기 (가장 늦은 지급일 = 실질 취득 완료일)
+    // 행 입력 순서와 무관하게 지급일 오름차순을 기준으로 한다.
     if (input.installments && input.installments.length >= 2) {
-      const lastPayment = input.installments[input.installments.length - 1];
-      const acquisitionDate = lastPayment.paymentDate;
+      const rows = sortInstallmentsByDate(input.installments);
+      const lastPaymentDate = rows[rows.length - 1].paymentDate;
+      // 시행령 §20⑭ — 취득일(마지막 회차) 전에 등기·등록을 한 경우 그 등기일에 취득한 것으로 본다.
+      const earlyRegistration =
+        input.registrationDate && input.registrationDate < lastPaymentDate ? input.registrationDate : undefined;
+      const acquisitionDate = earlyRegistration ?? lastPaymentDate;
 
-      // 각 회차별 신고기한 계산 (지급일 + 60일)
-      const filingSchedule = input.installments.map((p, i) => ({
-        paymentDate: p.paymentDate,
-        deadline: addDays(p.paymentDate, ACQUISITION_CONST.INSTALLMENT_FILING_DAYS),
-        label: p.label ?? `${i + 1}회차`,
-      }));
+      // 각 회차별 신고기한 계산 (지급일 + 60일) — 등기일 뒤 회차는 등기일에 취득한 것으로 보아 등기일 + 60일
+      const filingSchedule = rows.map((p, i) => {
+        const basisDate = earlyRegistration && p.paymentDate > earlyRegistration ? earlyRegistration : p.paymentDate;
+        return {
+          paymentDate: p.paymentDate,
+          deadline: addDays(basisDate, ACQUISITION_CONST.INSTALLMENT_FILING_DAYS),
+          label: p.label ?? `${i + 1}회차`,
+        };
+      });
 
       warnings.push(
-        `연부취득: 취득시기는 각 연부금 지급일입니다 (시행령 §20⑤). ` +
+        `연부취득: 취득시기는 각 연부금 지급일입니다 (${ACQUISITION.INSTALLMENT_TIMING}). ` +
         `신고기한은 각 지급일로부터 60일 이내입니다.`
       );
+      if (earlyRegistration) {
+        warnings.push(
+          `등기일(${earlyRegistration})이 마지막 회차 지급일(${lastPaymentDate})보다 앞서 ${earlyRegistration}에 취득한 것으로 봅니다 ` +
+          `(${ACQUISITION.INSTALLMENT_REGISTRATION_DATE}). 등기일 뒤 회차의 신고기한은 등기일부터 60일입니다.`
+        );
+      }
       filingSchedule.forEach(s => {
         warnings.push(`${s.label} (${s.paymentDate}) 신고기한: ${s.deadline}`);
       });
 
       return {
         acquisitionDate,
-        filingDeadline: filingSchedule[filingSchedule.length - 1].deadline,
-        timingBasis: `연부취득 마지막 회차 지급일(${acquisitionDate})`,
+        filingDeadline: addDays(acquisitionDate, ACQUISITION_CONST.INSTALLMENT_FILING_DAYS),
+        timingBasis: earlyRegistration
+          ? `연부취득 등기일(${acquisitionDate}) — 마지막 회차 지급일(${lastPaymentDate})보다 앞선 등기`
+          : `연부취득 마지막 회차 지급일(${acquisitionDate})`,
         legalBasis: ACQUISITION.INSTALLMENT_TIMING,
         filingSchedule,
         warnings,
