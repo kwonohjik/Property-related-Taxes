@@ -565,6 +565,9 @@ export function runRentalHousingExceptionStep(
   const localIncomePenalty = computeLocalIncomePenalty(input.filingPenaltyDetails, penaltyDetail);
   if (localIncomePenalty) steps.push(...localIncomePenaltySteps(localIncomePenalty));
 
+  // 전액 비과세인가 — 과세분이 0이어도 함께 양도 단위 몫(재산세제과-915)을 받은 12억 초과 고가주택(RH-A2)은 부분과세다(일반 경로가 `isPartialExempt`로 두는 것과 같다).
+  // 몫 반영 뒤 0이 됐다고 「비과세」로 두면 짝 부수토지 카드까지 비과세·양도차익 0으로 표시됐다(세액은 같음).
+  const fullyExempt = totalTaxableIncomeBeforeDeduction === 0 && !(unitShare !== undefined && rhe.scenarioId === "RH-A2");
   // 해석 (5) 구주택 멸실·신축 통산 — 이 경로는 파트별 세율 판정을 거치지 않으므로(`partRateBasisApplied !== true`) 통산이 세율에 반영되지 않았다는 확인 필요를 낸다(세액 불변).
   const rebuildNotice = landRebuildNoticeOf(effectiveInput, splitDetail) ?? undefined;
   return {
@@ -604,9 +607,9 @@ export function runRentalHousingExceptionStep(
         }
       : {}),
     // 배율 초과분이 남아 있으면 자산 전체가 비과세된 것이 아니다(그 부분은 전액 과세된다).
-    isExempt: totalTaxableIncomeBeforeDeduction === 0,
+    isExempt: fullyExempt,
     exemptReason:
-      totalTaxableIncomeBeforeDeduction === 0
+      fullyExempt
         ? phrp154_10Notice ? args.otherExemptReason : `장기임대주택 보유자 거주주택 비과세 (§155⑳${provisoLabel ? ` · ${provisoLabel}` : ""})`
         : undefined,
     transferGain,
@@ -617,7 +620,7 @@ export function runRentalHousingExceptionStep(
      *  - `expenses`·`capitalExpenditureForDisplay`: 없으면 양도비가 0으로 찍히고 취득가액에 흡수됐다(양도비 20,000,000 → 취득가액 320,000,000).
      *    일반 경로(`transfer-tax-normal-return.ts`)와 같은 필드다. 부분과세(고가주택)에서도 마찬가지였다.
      */
-    ...(totalTaxableIncomeBeforeDeduction === 0 ? { exemptGrossGain: Math.max(0, transferGain) } : {}),
+    ...(fullyExempt ? { exemptGrossGain: Math.max(0, transferGain) } : {}),
     expenses: appliedExpenses,
     capitalExpenditureForDisplay: input.capitalExpenditure ?? 0,
     taxableGain: totalTaxableIncomeBeforeDeduction,

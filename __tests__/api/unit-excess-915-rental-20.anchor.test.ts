@@ -110,6 +110,24 @@ describe("⑳ A2 × 함께 양도 배율 초과 — 단위 몫(재산세제과-9
     expect(sr.totalTax).toBe(tax);
   }, 60_000);
 
+  it("주택 카드 건물 양도차익 0 · 몫 반영 뒤 과세분 0이어도 부분과세(비과세 아님) — 카드 판정·915 고지 줄 수가 ⑳ 없는 묶음과 같다", async () => {
+    const body = (o: object) => ({
+      ...sepHouse(800_000_000, 800_000_000, 400_000_000, 200_000_000, 600_000_000), ...o,
+      companionAssets: [landCard(600_000_000, 300_000_000, { areaM2: 300 })],
+    });
+    const on = await post(body({ rentalHousingException: rhe(true) }));
+    const off = await post(body({}));
+    expect(on.totalTax).toBe(off.totalTax);
+    type Flags = { isExempt?: boolean; isPartialExempt?: boolean };
+    for (const id of ["primary", "c1__appurtenant"]) {
+      expect((byId(on, id) as unknown as Flags).isExempt, id).not.toBe(true);
+      expect((byId(off, id) as unknown as Flags).isExempt, id).not.toBe(true);
+    }
+    // 수정 전 ⑳ 묶음은 주택 카드가 「§155⑳ 비과세」 · 카드가 「주택부수토지 — 1세대1주택 비과세」였다.
+    const n915 = (a: Agg) => (a.warnings ?? []).filter((w) => w.includes("고가주택에 배율 초과 부수토지가 함께 있어")).length;
+    expect(n915(on)).toBe(n915(off));
+  }, 60_000);
+
   it("한도 내 카드는 초과분이 안분값보다 커서 0 — 10억 + 6억(500㎡): 수정 전 ⑳만 18,000,000 과세", async () => {
     const on = await post({ ...primary(1_000_000_000, 600_000_000, { rentalHousingException: rhe(true) }), companionAssets: [landCard(600_000_000, 300_000_000, { areaM2: 500 })] });
     expect(byId(on, "c1__appurtenant").income).toBe(0);

@@ -83,8 +83,10 @@ export function buildRentalSpecialNotices(a: RentalSpecialNoticeArgs): RentalSpe
     });
   }
   // 고가주택 + 배율 초과 부수토지 — 어떤 산식으로 안분했는지 남긴다. A2는 재산세제과-915 회신 방식, B2는 그 회신을 적용하지 않았다는 사실(결합 근거 없음).
+  // 자기 배율 초과분이 없는 카드(함께 양도 단위 몫만 받은 주택 카드)는 고지하지 않는다 — 일반 경로(`highValueExcessFormulaNotice` — `nonBusinessLandPart`가 있을 때만)와
+  // 같다. 그 고지는 초과분을 가진 카드가 낸다(⑳ 묶음만 같은 문구가 두 줄 나왔다).
   const rulingTrace = rhe.formulaTrace.highValueExcessRuling;
-  const highValueExcessNotice = rulingTrace
+  const highValueExcessNotice = rulingTrace && nbl
     ? highValueExcessRulingNoticeText(effectiveInput.transferDate)
     : nbl && rhe.scenarioId === "RH-B2"
       ? "고가주택에 배율 초과 부수토지가 함께 있으나, 직전거주주택보유주택(소득세법 시행령 §161② 안분) 계산에는 기획재정부 재산세제과-915(2011.10.27.) 회신 방식을 적용하지 않았습니다 — " +
