@@ -19,6 +19,7 @@ vi.mock("@/lib/api/rate-limit", () => ({
 import { preloadTaxRates } from "@/lib/db/tax-rates";
 import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
 import { buildInheritedAcquisitionPayload } from "@/lib/calc/transfer-tax-api-inheritance";
+import { buildInheritedHouseValuationPayload } from "@/lib/calc/transfer-tax-api-inheritance";
 import { inheritedHouseProvisoMessage } from "@/lib/calc/inherited-house-same-sum";
 import { mixedPhdProvisoMessage } from "@/lib/calc/mixed-use-phd-same-sum";
 import { reductionPhdInputOf } from "@/lib/calc/reduction-phd-same-sum";
@@ -215,6 +216,9 @@ describe("C. 상속·증여 주택 환산", () => {
       const bg = { ...cause, transferType: "burdened_gift", bgMarketValueAtTransfer: "1500000000", bgMortgageDebtAmount: "600000000", standardPriceAtAcq: "100000000" };
       const std = house({ ...bg, bgValuationMode: "standard_price" });
       expect(buildInheritedAcquisitionPayload(std, 1, false).inheritedAcquisition).toBeUndefined();
+      // 환산 칸 값은 그대로 전송된다 — 판정이 이 값만 보면 막는다
+      expect(buildInheritedHouseValuationPayload(std, TD).inheritedHouseValuation).toBeDefined();
+      expect(inheritedHouseProvisoMessage(std, TD)).toBeNull();
       expect(sameSumIssues(std)).toHaveLength(0);
       expect(inheritedHouseProvisoMessage(house({ ...bg, bgValuationMode: "sangjeungbeop_market", bgAcquisitionMethod: "actual", bgActualAcquisitionTotal: "100000000" }), TD)).toMatch(SAME);
     },
