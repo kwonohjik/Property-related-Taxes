@@ -65,7 +65,7 @@ const mixed = (over: O = {}): AssetForm =>
     useEstimatedAcquisition: true, usePreHousingDisclosure: true, phdHousingType: "individual",
     phdFirstDisclosureDate: "2005-04-30", phdFirstDisclosureHousingPrice: "200000000",
     phdLandPricePerSqmAtAcq: "1400000", phdLandPricePerSqmAtFirst: "1400000",
-    phdBuildingStdPriceAtAcq: "40000000", phdBuildingStdPriceAtFirst: "40000000",
+    phdBuildingStdPriceAtAcq: "40000000", phdBuildingStdPriceAtFirst: "40000000", phdBuildingStdPriceAtTransfer: "100000000",
     ...over,
   }) as unknown as AssetForm;
 const H2C = { hasPartialUsageChange: true, partialChangeDirection: "house_to_commercial" };
