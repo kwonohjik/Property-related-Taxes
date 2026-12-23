@@ -561,7 +561,7 @@ export function EstimatedUnlistedBlock({ form, onChange, simpleOnly = false, acq
           data-testid="eu-conversion-preview"
           className="mt-2 rounded border border-fuchsia-200 bg-fuchsia-50/60 px-3 py-2 text-sm text-fuchsia-800 space-y-1 dark:text-fuchsia-200 dark:bg-fuchsia-950/40"
         >
-          <p className="font-medium">환산취득가 (사례 49 — §99①4 후단 + §165④)</p>
+          <p className="font-medium">환산취득가 (§99①4 후단 + §165④)</p>
           <p className="text-xs">
             = 양도가 × <Frac top="1주당 액면가" bottom="양도기준시가" />
           </p>

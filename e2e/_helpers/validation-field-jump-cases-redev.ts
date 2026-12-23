@@ -203,12 +203,12 @@ export const REDEV_FIELD_JUMP_CASES: FieldJumpCase[] = [
   // ── 환산 — 단독주택 출자 §166③ 2-point(주택+입주권+수령+환산) ──
   {
     name: "redev: redevHousingStdPriceAtAcq", field: "redevHousingStdPriceAtAcq", step: 0, assetIndex: A,
-    message: /^자산: 단독주택 출자 환산취득가 — 취득당시 개별주택가격/,
+    message: /^자산: 주택 출자 환산취득가 — 취득당시 주택공시가격/,
     form: right({ redevSettlementDirection: "receive", redevSettlementAmount: "30000000", useEstimatedAcquisition: true }),
   },
   {
     name: "redev: redevHousingStdPriceAtApproval", field: "redevHousingStdPriceAtApproval", step: 0, assetIndex: A,
-    message: /^자산: 단독주택 출자 환산취득가 — 인가당시 개별주택가격/,
+    message: /^자산: 주택 출자 환산취득가 — 인가당시 주택공시가격/,
     form: right({ redevSettlementDirection: "receive", redevSettlementAmount: "30000000", useEstimatedAcquisition: true, redevHousingStdPriceAtAcq: "100000000" }),
   },
 

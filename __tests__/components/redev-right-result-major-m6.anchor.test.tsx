@@ -53,6 +53,12 @@ const RECV = right("receive", { rights: 300_000_000, settle: 100_000_000, tp: 52
 const RECV_EST = right("receive", { rights: 300_000_000, settle: 100_000_000, tp: 520_000_000, acq: 100_000_000, est: true });
 const PAY_EST = right("pay", { rights: 300_000_000, settle: 100_000_000, tp: 520_000_000, acq: 100_000_000, est: true });
 
+it("주택 출자 환산(청산금 수령) 결과 카드 — 단독·공동주택 공용 이름 「주택공시가격」", () => {
+  const text = card(RECV_EST, "receive");
+  expect(text).toContain("취득시 주택공시가격 120,000,000 × 3%");
+  expect(text).not.toMatch(/개별주택가격|라목값/);
+});
+
 describe("R-c05-06 입주권 분할 산식 — §166①1호·2호 구조", () => {
   it("납부: 인가후 기존건물분(0) 행이 없고 ② 한 행 · 산식이 값을 만든다", () => {
     const t = buildRedevPerAssetForTransfer(PAY, 520_000_000, "right", "pay");

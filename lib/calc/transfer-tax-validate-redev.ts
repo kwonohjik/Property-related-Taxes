@@ -470,10 +470,10 @@ export function validateRedevelopmentAsset(
   if (isHousingRightReceiveEstimated) {
     // §166③ 분자·분모 모두 필수 (미입력 → 자동 안분 fallback 금지)
     if (parseAmount(asset.redevHousingStdPriceAtAcq) <= 0) {
-      return fieldError("redevHousingStdPriceAtAcq", `${label}: 단독주택 출자 환산취득가 — 취득당시 개별주택가격을 입력하세요. (§166③ 분자)`);
+      return fieldError("redevHousingStdPriceAtAcq", `${label}: 주택 출자 환산취득가 — 취득당시 주택공시가격을 입력하세요. (§166③ 분자)`);
     }
     if (parseAmount(asset.redevHousingStdPriceAtApproval) <= 0) {
-      return fieldError("redevHousingStdPriceAtApproval", `${label}: 단독주택 출자 환산취득가 — 인가당시 개별주택가격을 입력하세요. (§166③ 분모)`);
+      return fieldError("redevHousingStdPriceAtApproval", `${label}: 주택 출자 환산취득가 — 인가당시 주택공시가격을 입력하세요. (§166③ 분모)`);
     }
     // housing+right+receive+estimated 분기는 일반 D(managementDisposalHousingPrice) 검증 skip
     // (§166③ 분모 구조가 다름 — §166③ 산식 별도 적용)

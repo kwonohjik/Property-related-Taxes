@@ -1,12 +1,12 @@
 "use client";
 
 /**
- * HousingContribEstimatedSection — 단독주택 출자 §166③ 2-point 환산취득가 입력 카드
+ * HousingContribEstimatedSection — 주택 출자 §166③ 2-point 환산취득가 입력 카드
  *
  * 활성 조건:
  *   originalAssetType="housing" + subject="right" + direction="receive" + useEstimatedAcquisition=true
  *
- * 사례 39: 취득당시 개별주택가격(분자) + 인가당시 개별주택가격(분모) → 환산취득가 도출
+ * 사례 39: 취득당시 주택공시가격(분자) + 인가당시 주택공시가격(분모) → 환산취득가 도출
  *
  * 법령 근거:
  *   - §166③: 환산취득가 = floor(권리가액 × 취득시PHD / 인가시PHD)
@@ -65,7 +65,7 @@ export function HousingContribEstimatedSection({ asset, onChange }: Props) {
           5a
         </span>
         <p className="text-xs font-semibold text-fuchsia-700 dark:text-fuchsia-300">
-          단독주택 출자 환산취득가 (§166③ + §163⑥)
+          주택 출자 환산취득가 (§166③ + §163⑥)
         </p>
       </div>
 
@@ -73,21 +73,21 @@ export function HousingContribEstimatedSection({ asset, onChange }: Props) {
       <div className="rounded-md bg-fuchsia-100/60 border border-fuchsia-200 p-2 text-caption text-fuchsia-900 leading-relaxed dark:text-fuchsia-200 dark:bg-fuchsia-900/40">
         <p className="font-semibold mb-0.5">§166③ 환산취득가 산식</p>
         <p>
-          환산취득가 = 권리가액 × <Frac top="취득당시 개별주택가격" bottom="인가당시 개별주택가격" />
+          환산취득가 = 권리가액 × <Frac top="취득당시 주택공시가격" bottom="인가당시 주택공시가격" />
         </p>
         <p className="mt-0.5 text-micro text-fuchsia-700 dark:text-fuchsia-300">
-          ※ 분자: 취득일 직전 최근 개별주택가격(공시일 기준) / 분모: 관리처분인가일 직전 최근 개별주택가격
+          ※ 분자: 취득일 직전 최근 주택공시가격(공시일 기준) / 분모: 관리처분인가일 직전 최근 주택공시가격
         </p>
         <p className="mt-0.5 text-micro text-fuchsia-700 dark:text-fuchsia-300">
-          ※ 개산공제(§163⑥) = 취득당시 개별주택가격 × 3% — 자동 산출, 별도 입력 불필요
+          ※ 개산공제(§163⑥) = 취득당시 주택공시가격 × 3% — 자동 산출, 별도 입력 불필요
         </p>
       </div>
 
-      {/* 취득당시 개별주택가격 (분자) */}
+      {/* 취득당시 주택공시가격 (분자) */}
       <FieldCard
-        label="취득당시 개별주택가격 (§166③ 분자)"
+        label="취득당시 주택공시가격 (§166③ 분자)"
         field="redevHousingStdPriceAtAcq"
-        hint="취득일 직전 최근 공시된 개별주택가격 총액 (원). 취득일이 최초공시일 이전이면 최초공시 직후 가격 사용."
+        hint="취득일 직전 최근 공시된 개별주택가격(단독·다가구) 또는 공동주택가격(아파트 등) 총액 (원). 취득일이 최초공시일 이전이면 최초공시 직후 가격 사용."
       >
         <CurrencyInput
           label=""
@@ -97,11 +97,11 @@ export function HousingContribEstimatedSection({ asset, onChange }: Props) {
         />
       </FieldCard>
 
-      {/* 인가당시 개별주택가격 (분모) */}
+      {/* 인가당시 주택공시가격 (분모) */}
       <FieldCard
-        label="인가당시 개별주택가격 (§166③ 분모)"
+        label="인가당시 주택공시가격 (§166③ 분모)"
         field="redevHousingStdPriceAtApproval"
-        hint="관리처분 인가일 직전 최근 공시된 개별주택가격 총액 (원). 인가일이 2013-10-23이면 2013-01-01 공시 가격."
+        hint="관리처분 인가일 직전 최근 공시된 개별주택가격(단독·다가구) 또는 공동주택가격(아파트 등) 총액 (원). 인가일이 2013-10-23이면 2013-01-01 공시 가격."
       >
         <CurrencyInput
           label=""
@@ -129,7 +129,7 @@ export function HousingContribEstimatedSection({ asset, onChange }: Props) {
           </p>
           {ownershipRatio < 1 && (
             <p className="text-micro text-fuchsia-700 dark:text-fuchsia-300" data-testid="housing-contrib-ratio-note">
-              ※ 개산공제 기준은 지분 기준시가입니다 (취득당시 개별주택가격 ×{" "}
+              ※ 개산공제 기준은 지분 기준시가입니다 (취득당시 주택공시가격 ×{" "}
               {asset.ownershipNumerator}/{asset.ownershipDenominator}).
             </p>
           )}

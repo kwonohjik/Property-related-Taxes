@@ -54,10 +54,10 @@ export function refineRedevelopment166_3Inputs(
     });
     if (isHousingEstimated) {
       if (!rd.housingStdPriceAtAcq || (rd.housingStdPriceAtAcq as number) <= 0) {
-        issue("housingStdPriceAtAcq", "단독주택 출자 환산취득가 — 취득당시 개별주택가격(§166③ 분자) 필수");
+        issue("housingStdPriceAtAcq", "주택 출자 환산취득가 — 취득당시 주택공시가격(§166③ 분자) 필수");
       }
       if (!rd.housingStdPriceAtApproval || (rd.housingStdPriceAtApproval as number) <= 0) {
-        issue("housingStdPriceAtApproval", "단독주택 출자 환산취득가 — 인가당시 개별주택가격(§166③ 분모) 필수");
+        issue("housingStdPriceAtApproval", "주택 출자 환산취득가 — 인가당시 주택공시가격(§166③ 분모) 필수");
       }
     }
 

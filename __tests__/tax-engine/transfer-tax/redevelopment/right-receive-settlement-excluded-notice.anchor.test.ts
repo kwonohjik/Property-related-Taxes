@@ -56,6 +56,6 @@ describe("입주권 양도 + 청산금 수령 고지", () => {
 
 it("환산 산식 — 개발 약어 대신 한국어 이름", () => {
   const s = calculateTransferTax(input(), rates).redevelopmentDetail!.valuationMeta!.rationale!;
-  expect(s).toContain("취득 당시 개별주택가격 120,000,000 ÷ 인가 당시 개별주택가격 200,000,000 = 180,000,000");
+  expect(s).toContain("취득 당시 주택공시가격 120,000,000 ÷ 인가 당시 주택공시가격 200,000,000 = 180,000,000");
   expect(s).not.toContain("PHD");
 });
