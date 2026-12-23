@@ -85,9 +85,6 @@ export interface ParsedRates {
   newHousingMatrix?: NewHousingMatrixData;
 }
 
-/** 지방소득세용 세율 — 누진표 · 단기세율은 국세의 1/10이라 국세 눈금에서 같고, 중과 가산율만 지방세법 값을 쓴다. */
-export const toLocalRates = (parsed: ParsedRates): ParsedRates => ({ ...parsed, surchargeBasis: "local" });
-
 /**
  * §88 10호 「분양권」 정의 시행일 — §89② 판정의 분양권 축 취득일 게이트.
  *

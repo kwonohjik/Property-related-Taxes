@@ -7,6 +7,8 @@
  * 지방세법은 그대로이므로 **과세표준이 같으면 지방소득세가 주입 전과 같아야** 한다. 경로 하나라도 「소득세 × 10%」로 남아 있으면 여기서 깨진다.
  * 절대값은 과세표준에서 손으로 계산했다(§55① 누진 + 가산).
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const relief = vi.hoisted(() => ({ on: false }));
@@ -332,6 +334,17 @@ describe("끝수 — 가산율이 같으면 「결정세액 × 10%」와 1원도
       const r = calculateTransferTax(i, rates);
       expect(r.localIncomeTax).toBe(Math.floor(r.determinedTax / 10));
       expect(r.localIncomeTaxDetail).toBeUndefined();
+    }
+  });
+});
+
+describe("클라이언트 번들", () => {
+  it("결과 화면이 쓰는 파일은 DB 조회 코드를 불러오는 transfer-tax-helpers에서 타입만 가져온다", () => {
+    // 값을 가져오면 `lib/db/tax-rates` → `lib/supabase/server`가 브라우저 번들에 들어가 양도세 화면이 빌드되지 않는다(2026-12-24 CI E2E 전체 실패).
+    for (const f of ["transfer-tax-rate-calc.ts", "transfer-local-income-tax.ts", "transfer-tax-mixed-use-totals.ts"]) {
+      const src = readFileSync(join(process.cwd(), "lib/tax-engine", f), "utf8");
+      const imports = src.match(/^import [^;]*from "\.\/transfer-tax-helpers";/gm) ?? [];
+      expect(imports.filter((l) => !l.startsWith("import type "))).toEqual([]);
     }
   });
 });

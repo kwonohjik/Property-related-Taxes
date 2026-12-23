@@ -24,7 +24,8 @@ import {
 } from "./appurtenant-card-surcharge";
 import { resolveSurchargeApplication } from "./transfer-tax-surcharge-predicate";
 import type { MultiHouseSurchargeResult } from "./multi-house-surcharge";
-import { toLocalRates, type ParsedRates } from "./transfer-tax-helpers";
+// ⚠️ 타입만 가져온다 — `transfer-tax-helpers`는 DB 조회 코드(`lib/db/tax-rates`)를 불러오고, 이 파일은 결과 화면(클라이언트)도 쓴다.
+import type { ParsedRates } from "./transfer-tax-helpers";
 import { resolveCompanionLandRate } from "./appurtenant-land-rate";
 import { APPURTENANT_LAND_HOUSING_RATE_FROM } from "./appurtenant-land-rate";
 import { appurtenantCardHouseHoldingMonths } from "./land-only-owner-household";
@@ -734,6 +735,9 @@ export function calcTax(
     candidateClauses: clauseSet("104-1-1"),
   };
 }
+
+/** 지방소득세용 세율 — 누진표 · 단기세율은 국세의 1/10이라 국세 눈금에서 같고, 중과 가산율만 지방세법 값을 쓴다. */
+export const toLocalRates = (parsed: ParsedRates): ParsedRates => ({ ...parsed, surchargeBasis: "local" });
 
 /**
  * 소득세 산출세액과, 같은 과세표준에 「지방세법」 §103의3 가산율을 적용한 결과(`local` — 국세 눈금 ×10).

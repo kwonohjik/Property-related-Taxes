@@ -12,7 +12,7 @@
 
 import { splitPartRateClauses, type SplitPartRateClause } from "./transfer-tax-split-part-rate-clause";
 import { calcTax, parseRatesFromMap, type TransferTaxInput } from "./transfer-tax";
-import { toLocalRates } from "./transfer-tax-helpers";
+import { toLocalRates } from "./transfer-tax-rate-calc";
 import { hasPartialNonBusinessLand, resolveSplitAwareTax } from "./transfer-tax-split-rate";
 import type { SplitRatePart, SplitPartRateContext } from "./transfer-tax-split-rate";
 import { publicExpropriationReducedPart } from "./public-expropriation-reduction";

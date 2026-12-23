@@ -9,7 +9,7 @@ import { calcTable1Rate } from "./transfer-tax/rental-housing-exception/ltc-tabl
 import type { TransferTaxInput, CalculationStep } from "./types/transfer.types";
 import type { DeemedBusinessExcess, SplitGainResult, SplitNonBusinessLandPart } from "./types/transfer-split-gain.types";
 import type { MultiHouseSurchargeResult } from "./multi-house-surcharge";
-import { calcTax, computeBracketBreakdown, type WithLocalTax } from "./transfer-tax-rate-calc";
+import { calcTax, computeBracketBreakdown, toLocalRates, type WithLocalTax } from "./transfer-tax-rate-calc";
 import {
   resolveAppurtenantLandExcess,
   resolveLandStatutoryAcquisitionDate,
@@ -18,7 +18,7 @@ import {
   buildNblPartRateInput,
 } from "./transfer-tax-appurtenant-land";
 import { allocateBasicDeductionAcrossParts } from "./transfer-tax-aggregate-helpers";
-import { calcOneHouseProration, toLocalRates, type ParsedRates } from "./transfer-tax-helpers";
+import { calcOneHouseProration, type ParsedRates } from "./transfer-tax-helpers";
 import { highValueExcessLandTaxableGain } from "./high-value-excess-land";
 import type { HighValueExcessRulingTrace, RentalHousingExceptionResult } from "./transfer-tax/rental-housing-exception/types";
 
