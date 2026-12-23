@@ -592,9 +592,11 @@ describe("computeTransferPerAssetSummary — 자산 종류별 가액 소스 (B �
       result: {
         mode: "single",
         result: {
+          // 엔진 `ParcelResult` 모양 — 환산 필지는 `expenses` 0 · 개산공제는 `estimatedDeduction`(종전 픽스처는 개산공제를
+          // `expenses`에 넣어 사이드바가 개산공제를 빼먹는 결함을 가렸다 · 계획서 parcel-expense-strip.plan.md).
           parcelDetails: [
-            { acquisitionPrice: 200_000_000, expenses: 1_000_000 },
-            { acquisitionPrice: 150_000_000, expenses: 4_500_000 },
+            { acquisitionPrice: 200_000_000, expenses: 1_000_000, estimatedDeduction: 0 },
+            { acquisitionPrice: 150_000_000, expenses: 0, estimatedDeduction: 4_500_000 },
           ],
         },
         // eslint-disable-next-line @typescript-eslint/no-explicit-any

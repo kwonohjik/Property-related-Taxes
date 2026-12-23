@@ -537,6 +537,10 @@ export const parcelSchema = z.object({
   standardPricePerSqmAtAcq: z.number().nonnegative().optional(),
   standardPricePerSqmAtTransfer: z.number().nonnegative().optional(),
   expenses: z.number().int().nonnegative().optional(),
+  // ⑫ 필지별 자본적지출(§97①2호)·양도비(§97①3호) — §97② 단서 비교와 실가 필요경비. 종전에 없어 ④가 보낸 값이 침묵 strip됐다
+  //   (엔진은 legacy `expenses`만 남아 0으로 계산 · 2026-12-23 실측 — 계획서 docs/00-pm/parcel-expense-strip.plan.md).
+  capitalExpenditure: z.number().int().nonnegative().optional(),
+  transferExpense: z.number().int().nonnegative().optional(),
   useDayAfterReplotting: z.boolean().optional(),
   replottingConfirmDate: z.string().date().optional(),
   // 환지 감환지/증환지 (소득세법 시행령 §162①9호 단서)

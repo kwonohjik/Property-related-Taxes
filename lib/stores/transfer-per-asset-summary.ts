@@ -639,7 +639,9 @@ export function computeTransferPerAssetSummary(
       expense = gbShareCards.exp; // 축 B 일반건물 지분 — 그 지분 카드의 개산공제·실비 합
     } else if (isParcelMode(a) && singleResult?.parcelDetails?.length) {
       // 다필지 — 필지별 결과 필요경비 합(환산 필지의 개산공제 §163⑥ 포함). pending 해소.
-      expense = singleResult.parcelDetails.reduce((s, p) => s + p.expenses, 0);
+      //   엔진 `ParcelResult`는 개산공제를 `estimatedDeduction`에 따로 두고 환산 필지의 `expenses`는 0이다(swap이면 반대) —
+      //   둘을 더해야 엔진이 차감한 필요경비다(종전에는 `expenses`만 더해 개산공제가 빠졌다 · V-7 리뷰 LOW-2).
+      expense = singleResult.parcelDetails.reduce((s, p) => s + p.expenses + p.estimatedDeduction, 0);
       expensePending = false;
     } else if (redevResultTotals) {
       // §166 — 분기별 필요경비 합(환산 경로의 §163⑥ 개산공제 포함). 위 역산과 **같은 인자**다.
