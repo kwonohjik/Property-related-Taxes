@@ -74,6 +74,7 @@ import { pushRentalTaxStageSteps } from "./transfer-tax-rental-housing-step-noti
 import { isMultiHouseLthdExclusionEra } from "./data/lthd-multi-house-exclusion-era";
 import { surchargeClauseBeatenByShortTerm } from "./transfer-tax-rate-clause";
 import { splitPartRateClauses } from "./transfer-tax-split-part-rate-clause";
+import type { AppurtenantCardPhrp } from "./appurtenant-card-phrp";
 
 // 요건 판정·조기반환 게이트는 800줄 정책으로 분리 — 기존 import 경로 호환 재export.
 export {
@@ -144,6 +145,11 @@ export interface RentalHousingStepArgs {
    * 호출부가 이 값을 최종 결과의 `rentalHousingExceptionDetail`로 싣는다. 세액 불변(표시 전용).
    */
   unmetOut?: { detail?: RentalHousingExceptionResult };
+  /**
+   * 함께 양도 부수토지 카드가 짝 주택의 ⑳ B(§161 안분)를 따를 때(`appurtenant-card-phrp.ts` · 사용자 결정 2026-12-23 A) — 짝 주택이 이미 지난
+   * 세대 구성·§89② 게이트를 다시 보지 않고 요건 판정은 짝 주택의 것을 쓴다. 장특 파트는 카드 자신의 보유·거주다.
+   */
+  appurtenantCardPhrp?: AppurtenantCardPhrp;
 }
 
 /**
@@ -270,7 +276,8 @@ export function runRentalHousingExceptionStep(
   // 장기보유특별공제는 토지·건물 **파트별 보유연수**로 구한다(§95④ — 일반 경로 split 분기와 같은 규칙). 분리 취득이 아니면 종전 단일 보유연수.
   // 토지를 건물보다 나중에 취득했으면 토지 파트 거주분 공제율의 거주 연수는 토지 보유기간 중 거주다(일반 경로 split 분기와 같은 leaf).
   const landRes = rentalLandHoldingResidence(effectiveInput, splitDetail);
-  const lthdParts = buildRentalLthdParts({
+  const card = args.appurtenantCardPhrp;
+  const lthdParts = card?.lthdParts ?? buildRentalLthdParts({
     splitDetail, nonBusinessGain: nbl?.gain ?? 0, laterLandExcluded: !!laterLand, housingGain,
     houseYearsOverride: splitDetail ? landOnlyAppurtenantHouseYears(effectiveInput, splitDetail.building.holdingYears) : undefined,
     landLiveYears: landRes.landLiveYears,
@@ -324,7 +331,7 @@ export function runRentalHousingExceptionStep(
     eligibilityOverride,
     lthdExcludedBySurcharge,
   );
-  let rhe = calcRhe(effectiveInput.rentalHousingException!);
+  let rhe = calcRhe(effectiveInput.rentalHousingException!, card?.eligibility);
   /**
    * 영 §154⑩ — ⑳이 불성립(호별·거주 · 세대 구성)인 B(직전거주주택보유주택)가 다른 특례(일시적 2주택 등)로 1세대1주택이 되면,
    * §154⑩이 「제1항에 따른 1세대 1주택」에 걸어 직전거주주택 양도일 후 기간분만 비과세한다(§161① 안분 — 1호 등록 사실은 B 선언에 들어 있다).
@@ -346,7 +353,7 @@ export function runRentalHousingExceptionStep(
   /** ⑳ 불성립 사유 — 있으면 아래에서 §154⑩ 안분(`phrp154_10`)으로 넘어간다 */
   let phrpUnmetReason: string | undefined;
 
-  if (composition.status === "exceeded") {
+  if (!card && composition.status === "exceeded") {
     if (args.unmetOut) args.unmetOut.detail = withGateUnmet(rhe, composition.reason);
     steps.push({
       label: "장기임대주택 거주주택 비과세 특례 — 적용 불가",
@@ -431,8 +438,8 @@ export function runRentalHousingExceptionStep(
 
   // §154① 단서가 보유 2년을 풀어 ⑳이 선 경우 — 근거 표기 + 확인 필요 고지(Q-R2 (a)). ⑳ 불성립 → §154⑩ 안분 경로는 ⑳을 적용하지 않았다.
   // §154⑩ 단독 경로(V-R3 (a))는 판정이 근거 표기를 돌려주고 고지는 `eligibility.notices`로 싣는다.
-  const provisoLabel = phrpUnmetReason ? undefined : rentalResidenceProvisoLabel(effectiveInput) ?? rhe.eligibility.provisoLabel;
-  const provisoNotice = phrpUnmetReason ? undefined : rentalResidenceProvisoNotice(effectiveInput);
+  const provisoLabel = phrpUnmetReason || card ? undefined : rentalResidenceProvisoLabel(effectiveInput) ?? rhe.eligibility.provisoLabel;
+  const provisoNotice = phrpUnmetReason || card ? undefined : rentalResidenceProvisoNotice(effectiveInput);
 
   // ── 특례 적용: taxableGain을 특례 결과로 대체하고 최종 결과 반환 ──
   // 고지 6종과 그에 딸린 steps는 `transfer-tax-rental-housing-step-notices.ts`(분리 — 기능 변경 0).
@@ -586,9 +593,13 @@ export function runRentalHousingExceptionStep(
     ...(unsold989Detail ? { unsold989Detail } : {}),
     ...(houseCountExclusionDetails ? { houseCountExclusionDetails } : {}),
     // 결과 화면 상단 경고 — steps를 펼치지 않아도 보이게 한다(F08).
-    ...(phrp154_10Notice || provisoNotice || reductionNotice || deductionOrderNotice || lthdNotice || rebuildNotice || appurtenantLthdNotice || periodPendingNotice || table2ReadingNotice || prhpSurchargeNotice || surchargeLthdNotice || highValueExcessNotice || laterLandNotice || laterLandPhrpNotice || rhe.eligibility.notices?.length
+    ...(card || phrp154_10Notice || provisoNotice || reductionNotice || deductionOrderNotice || lthdNotice || rebuildNotice || appurtenantLthdNotice || periodPendingNotice || table2ReadingNotice || prhpSurchargeNotice || surchargeLthdNotice || highValueExcessNotice || laterLandNotice || laterLandPhrpNotice || rhe.eligibility.notices?.length
       ? {
-          warnings: [
+          warnings: card
+            // 부수토지 카드 — 카드 고지만(짝 주택이 이미 낸 판정·중과 장특 배제·B 중과 문장은 주택 문구라 싣지 않는다 · `appurtenant-card-phrp.ts`).
+            ? [card.notice, ...card.cardNotices, reductionNotice, deductionOrderNotice, lthdNotice, periodPendingNotice, table2ReadingNotice, highValueExcessNotice, laterLandNotice, rebuildNotice]
+              .filter((x): x is string => x !== undefined)
+            : [
             phrp154_10Notice,
             provisoNotice,
             reductionNotice,
@@ -612,7 +623,7 @@ export function runRentalHousingExceptionStep(
     isExempt: fullyExempt,
     exemptReason:
       fullyExempt
-        ? phrp154_10Notice ? args.otherExemptReason : `장기임대주택 보유자 거주주택 비과세 (§155⑳${provisoLabel ? ` · ${provisoLabel}` : ""})`
+        ? card ? "주택부수토지 — 1세대1주택 비과세" : phrp154_10Notice ? args.otherExemptReason : `장기임대주택 보유자 거주주택 비과세 (§155⑳${provisoLabel ? ` · ${provisoLabel}` : ""})`
         : undefined,
     transferGain,
     /**
