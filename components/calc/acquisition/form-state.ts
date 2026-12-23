@@ -368,6 +368,18 @@ export interface FormState extends VeteranCalamityFormFields, LocalReductionForm
   /** 상시거주 목적(2019.1.1. 이후 취득) */
   seominResideIntent: boolean;
 
+  // ─── 농특세 서민주택 판정(농어촌특별세법 시행령 §4⑤) — 칸 가시성은 `natHousingFieldFlags`(lib/calc) · 면적은 1단계 `areaSqm`(주거전용면적) ───
+  /** 주택 유형 — 미선택 "" (면적 ≤ 한도이면 ⑧이 막는다 · 한도 초과이면 선택 사항: 미선택 = 전액 과세) */
+  natHousingKind: "" | "collective" | "single_family" | "multi_household";
+  /** 부수토지가 주택바닥면적 × 용도지역 배율 이내/초과 — 단독·다가구 + 토지를 함께 취득하는 원인 */
+  natHousingLandRatio: "" | "within" | "over";
+  /** 다가구 + 면적(가장 큰 가구) > 한도 — 국민주택규모 이하 가구가 있음/없음 */
+  natHousingWithinUnits: "" | "exists" | "none";
+  /** 서민주택이 아닌 부분 과세표준(원) — 부담부증여(분리 계산)면 유상분 */
+  natHousingNonScaleBase: string;
+  /** 부담부증여(분리 계산) 무상분 */
+  natHousingNonScaleBaseGratuitous: string;
+
   // ─── [P3] 주택 수 정교화 ───
   /** 보유 주택 카드 배열 (입주권·분양권·오피스텔은 카드의 propertyType으로 입력) */
   ownedHouses: OwnedHouseInfo[];
@@ -639,6 +651,13 @@ export const INITIAL_FORM: FormState = {
   seominHousehold: "",
   seominPriorSaleDate: "",
   seominResideIntent: false,
+
+  // 농특세 서민주택 판정 — 전부 미선택·빈 값(기본값 없음)
+  natHousingKind: "",
+  natHousingLandRatio: "",
+  natHousingWithinUnits: "",
+  natHousingNonScaleBase: "",
+  natHousingNonScaleBaseGratuitous: "",
   ...INITIAL_VETERAN_CALAMITY, // 국가유공자 대부금(§29①)·천재지변 피해(§92)
   ...INITIAL_LOCAL_REDUCTIONS, // 인구감소지역 §75의5·미분양 §33의3·농어촌 주택개량 §16·빈집 §75의6
   ...INITIAL_BUSINESS_REDUCTIONS, // 지식산업센터 §58의2·창업중소기업 §58의3·공장 지방 이전 §80

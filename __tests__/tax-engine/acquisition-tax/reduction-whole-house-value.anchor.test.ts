@@ -94,7 +94,7 @@ describe("⑧·⑫ 소형주택 대조도 전체 가액 (3중 패턴)", () => {
   const form: FormState = {
     ...INITIAL_FORM,
     propertyType: "housing", acquisitionCause: "purchase", acquiredBy: "individual",
-    reportedPrice: "250000000", balancePaymentDate: "2025-06-01", areaSqm: "59", houseCountAfter: "1",
+    reportedPrice: "250000000", balancePaymentDate: "2025-06-01", areaSqm: "59", natHousingKind: "collective", houseCountAfter: "1",
     isMetropolitanRegion: false, isFirstHome: true, isSmallHouseFirstHome: true, acquisitionOwnershipShare: "0.5",
   };
   it("⑧ 비수도권 5억 주택 1/2 → 3억 초과로 5단계 차단 · 단독 2.5억은 통과", () => {

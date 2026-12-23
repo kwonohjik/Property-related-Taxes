@@ -62,11 +62,15 @@ export interface UrbanRedevCtx {
  */
 export function ruralExemptBasisOf(ctx: UrbanRedevCtx, parts: { legacy74_1: boolean; list8: boolean }): string[] {
   const { args, regime } = ctx;
+  const seominPartial = args.additional.natHousingScope?.mode === "partial";
   const r = urbanRedevRuralBasis(args.acquisitionDate, {
     ...parts,
     addendum11: (regime.route === "legacy_bc" && args.acquisitionDate.slice(0, 10) >= UC.MGMT_PLAN_FROM) || regime.overlapV10,
     overlapV10: regime.overlapV10,
-    seominScale: isNationalHousingScale({ propertyType: args.propertyType, areaSqm: args.input.areaSqm, isRuralRegion: args.input.isRuralRegion }),
+    // 일부만 서민주택(partial)이면 서민주택 부분이 있어 9호 근거를 세운다 — 감면분 농특세 비율은 `computeReductionSurtax`가 건다
+    seominScale: seominPartial
+      || isNationalHousingScale({ propertyType: args.propertyType, areaSqm: args.input.areaSqm, isRuralRegion: args.input.isRuralRegion }),
+    seominPartial,
   });
   if (r.notice) ctx.warnings.push(r.notice);
   return r.basis;

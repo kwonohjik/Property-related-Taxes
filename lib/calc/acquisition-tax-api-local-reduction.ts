@@ -53,6 +53,9 @@ export function localReductionBody(form: FormState, body: Record<string, unknown
     out.isRuralHousingReduction = true;
     out.ruralHousingSelected = form.ruralHousingSelected;
     out.ruralHousingResideIntent = form.ruralHousingResideIntent;
+    // 연면적 칸 — 150㎡ 판정 전용(1단계 면적은 농특세용 주거전용면적). 칸을 안 보내면 엔진이 1단계 면적을 연면적으로 읽는다
+    const gross = parseFloat(form.ruralHousingGrossArea);
+    if (Number.isFinite(gross) && gross > 0) out.ruralHousingGrossArea = gross;
     if (rh.existingArea && form.ruralHousingExistingArea.trim() && Number.isFinite(parseFloat(form.ruralHousingExistingArea))) {
       out.ruralHousingExistingArea = parseFloat(form.ruralHousingExistingArea);
     }

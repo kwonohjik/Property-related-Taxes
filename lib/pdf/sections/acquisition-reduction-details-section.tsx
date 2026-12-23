@@ -14,6 +14,8 @@ import { AcquisitionBusinessReductionPdf } from "./acquisition-business-reductio
 import { selfCultivationShareText } from "@/lib/tax-engine/acquisition-self-cultivation-reduction";
 import { ACQUISITION_REPLACEMENT } from "@/lib/tax-engine/legal-codes";
 import { notAppliedHeading } from "@/lib/tax-engine/acquisition-reduction-unselected";
+import { natHousingResultLines } from "@/lib/print/acquisition-nat-housing-lines";
+import type { AcquisitionTaxResult } from "@/lib/tax-engine/types/acquisition.types";
 
 const note = { fontSize: 8, color: C.muted, marginTop: 2 } as const;
 const warn = { fontSize: 8, color: "#b45309", marginTop: 2 } as const;
@@ -247,10 +249,33 @@ const calamityLead = (d: R): string[] => [
   ...(str(d.deadline) ? [`복구·대체취득 기한: ${str(d.deadline)}`] : []),
 ];
 
+/** 농특세 서민주택 판정(일부만 서민주택) — 화면 카드와 같은 문장(`natHousingResultLines`) */
+function NatHousingPdf({ r }: { r: R }) {
+  const lines = natHousingResultLines({
+    natHousingScope: r.natHousingScope as AcquisitionTaxResult["natHousingScope"],
+    ruralSpecialTax: num(r.ruralSpecialTax) ?? 0,
+    reductionAmount: num(r.reductionAmount) ?? 0,
+    ruralSpecialTaxOnReduction: num(r.ruralSpecialTaxOnReduction),
+    ruralSpecialTaxReduction: num(r.ruralSpecialTaxReduction),
+    stackedReduction: isRecord(r.stackedReduction) ? { amount: num(r.stackedReduction.amount) ?? 0 } : undefined,
+  });
+  if (!lines) return null;
+  return (
+    <>
+      <Text style={s.sectionTitle}>농특세 서민주택 판정 (농어촌특별세법 시행령 §4⑤)</Text>
+      <Text style={note}>{lines.verdict}</Text>
+      {lines.formulas.map((f, i) => <Text key={i} style={note}>{f}</Text>)}
+      {lines.notices.map((w, i) => <Text key={i} style={warn}>{`• ${w}`}</Text>)}
+      <Text style={note}>{`근거: ${lines.legalBasis}`}</Text>
+    </>
+  );
+}
+
 export function AcquisitionReductionDetailsPdf({ r }: { r: R }) {
   const stacked = isRecord(r.stackedReduction) ? r.stackedReduction : undefined;
   return (
     <>
+      {isRecord(r.natHousingScope) && r.natHousingScope.mode === "partial" && <NatHousingPdf r={r} />}
       {isRecord(r.selfCultivationReductionDetail) && <SelfCultivationPdf d={r.selfCultivationReductionDetail} />}
       {isRecord(r.privateRentalDetail) && <RentalPdf d={r.privateRentalDetail} />}
       {isRecord(r.replacementDetail) && (

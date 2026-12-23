@@ -8,6 +8,7 @@
  */
 import { test, expect, type Page } from "@playwright/test";
 import { fillAndVerify, fillDateAndVerify } from "./_helpers/tax-flow";
+import { pickCollectiveHousing } from "./_helpers/nat-housing";
 
 const PD = "인구감소지역 주택 감면 (지방세특례제한법 §75의5④)";
 const UA = "지방 미분양 아파트 감면 (지방세특례제한법 §33의3④)";
@@ -100,12 +101,13 @@ async function houseBuyToStep5(page: Page, opts: { price: string; area: string; 
   if (opts.address) await pickAddress(page, opts.address);
   if (opts.typedAddress) await typeAddress(page, opts.typedAddress);
   await next(page); // 0 → 1
-  await fillAndVerify(page.getByPlaceholder("85㎡ 이하이면 농특세 면제"), opts.area);
+  await fillAndVerify(page.getByTestId("acq-area-sqm"), opts.area);
   await next(page); // 1 → 2
   await selectHouseCountOne(page, opts.houses);
   await next(page); // 2 → 3
   await next(page); // 3 → 4
   await next(page); // 4 → 5
+  if (parseFloat(opts.area) <= 85) await pickCollectiveHousing(page);
 }
 
 /** 주택 신축 → 5단계. 공사비 cost · 연면적 area · 사용승인일 date */
@@ -115,12 +117,13 @@ async function houseBuildToStep5(page: Page, opts: { cost: string; area: string;
   await fillAndVerify(page.getByPlaceholder("공사비 + 설계비 합계"), opts.cost);
   await fillFirstDate(page, ...opts.date);
   await next(page); // 0 → 1
-  await fillAndVerify(page.getByPlaceholder("85㎡ 이하이면 농특세 면제"), opts.area);
+  await fillAndVerify(page.getByTestId("acq-area-sqm"), opts.area);
   for (let i = 0; i < 4; i++) {
     await next(page);
     if (await page.getByText("취득 후 보유 주택 수").isVisible()) await selectHouseCountOne(page);
   }
   await expect(page.getByRole("button", { name: /취득세 계산/ })).toBeVisible();
+  if (parseFloat(opts.area) <= 85) await pickCollectiveHousing(page);
 }
 
 test("[PD-1] 인구감소지역(고성) 2억 · 무주택 — 25% 경감 500,000 · 시군구 코드가 body에 실린다 · 합계 1,650,000", async ({ page }) => {
@@ -250,14 +253,16 @@ test("[RH-1] 농어촌 주택개량 신축 120㎡ 공사비 1억 — 280만원 �
   await turnOn(page, RH);
   await turnOn(page, "주택개량 대상자로 선정됨");
   await turnOn(page, "본인과 가족이 상시 거주할 목적");
-  await expect(page.getByTestId("rural-housing-area-line")).toContainText("120㎡ — 150㎡ 이하 충족");
-  // 과밀억제권역 미응답은 ⑧이 막는다
-  await page.getByRole("button", { name: /취득세 계산/ }).click();
-  await expect(page.getByText(/과밀억제권역에 있는지 선택하세요/).first()).toBeVisible();
+  // 150㎡ 판정은 카드의 연면적 칸으로 한다(1단계 면적은 농특세용 주거전용면적)
+  await expect(page.getByTestId("rural-housing-area-line")).toContainText("위 연면적 칸 입력 전");
   await page.getByTestId("rural-housing-overcrowded-no").check();
+  await page.getByRole("button", { name: /취득세 계산/ }).click();
+  await expect(page.getByText(/연면적\(㎡\)을 입력하세요/).first()).toBeVisible();
+  await fillAndVerify(page.getByTestId("rural-housing-gross-area-input"), "120");
+  await expect(page.getByTestId("rural-housing-area-line")).toContainText("120㎡ — 150㎡ 이하 충족");
 
   const { data, body } = await calcWithBody(page);
-  expect(body).toMatchObject({ isRuralHousingReduction: true, ruralHousingSelected: true, ruralHousingResideIntent: true, ruralHousingOvercrowded: false, areaSqm: 120 });
+  expect(body).toMatchObject({ isRuralHousingReduction: true, ruralHousingSelected: true, ruralHousingResideIntent: true, ruralHousingOvercrowded: false, areaSqm: 120, ruralHousingGrossArea: 120 });
   expect(body).not.toHaveProperty("regionCode");
   expect(body).not.toHaveProperty("ruralHousingExistingArea");
   expect(data.reductionType).toBe("rural_housing");
@@ -270,6 +275,7 @@ test("[RH-2] 신축 3억 — 280만원 공제 · 합계 6,400,000", async ({ pag
   await turnOn(page, RH);
   await turnOn(page, "주택개량 대상자로 선정됨");
   await turnOn(page, "본인과 가족이 상시 거주할 목적");
+  await fillAndVerify(page.getByTestId("rural-housing-gross-area-input"), "120");
   await page.getByTestId("rural-housing-overcrowded-no").check();
 
   const { data } = await calcWithBody(page);
@@ -285,12 +291,13 @@ test("[RH-3] 증축 — 기존 60㎡ + 증축 50㎡ · 공사비 3억 · 6호 �
   await turnOn(page, "주택개량 대상자로 선정됨");
   await turnOn(page, "본인과 가족이 상시 거주할 목적");
   await expect(page.getByTestId("rural-housing-existing-area")).toContainText("농어촌특별세 국민주택 규모");
+  await fillAndVerify(page.getByTestId("rural-housing-gross-area-input"), "50");
   await fillAndVerify(page.getByTestId("rural-housing-existing-area-input"), "60");
   await expect(page.getByTestId("rural-housing-area-line")).toContainText("= 110㎡ — 150㎡ 이하 충족");
   await page.getByTestId("rural-housing-overcrowded-no").check();
 
   const { data, body } = await calcWithBody(page);
-  expect(body).toMatchObject({ isRuralHousingReduction: true, ruralHousingExistingArea: 60, areaSqm: 50 });
+  expect(body).toMatchObject({ isRuralHousingReduction: true, ruralHousingExistingArea: 60, ruralHousingGrossArea: 50, areaSqm: 50 });
   expect(data.reductionType).toBe("rural_housing");
   expect(data.ruralSpecialTax).toBe(600_000);
   expect(data.ruralSpecialTaxReduction).toBe(280_000);

@@ -43,6 +43,8 @@ export interface AcquisitionResultContext
   burdenedParts: BurdenedGiftComputation["parts"] | undefined;
   burdenedLuxury: BurdenedGiftComputation["luxury"];
   burdenedCorp: BurdenedGiftComputation["corp"];
+  /** 농특세 서민주택 판정 echo(`resolveNatHousingScope`) — 감면 비율 적용 여부는 여기서 채운다 */
+  natHousingEcho?: AcquisitionTaxResult["natHousingScope"];
 }
 
 export function assembleAcquisitionResult(ctx: AcquisitionResultContext): AcquisitionTaxResult {
@@ -51,7 +53,7 @@ export function assembleAcquisitionResult(ctx: AcquisitionResultContext): Acquis
     corpSurchargeResult, surchargeDecision, specialRateResult, specialRateType, selfCultivResult, shareRateBasis,
     finalRate, acquisitionTax, ruralSpecialTax, additional, totalTax, surchargeTypeForEdu, reduction, timingResult,
     housingRateEra, transitional17473, pre17473, resolvedHouseCount, houseCountDetail, deemedDetailResult,
-    burdenedGiftBreakdown, burdenedParts, burdenedLuxury, burdenedCorp,
+    burdenedGiftBreakdown, burdenedParts, burdenedLuxury, burdenedCorp, natHousingEcho,
   } = ctx;
   const { reductionAmount, reductionType, bestReduction, reductionSurtax, totalTaxAfterReduction, stacked } = reduction;
   // ── 계산 과정 정리 · P2 상세 결과 구성 (결과 UI 상세 표시용 — acquisition-tax-steps.ts) ──
@@ -61,6 +63,7 @@ export function assembleAcquisitionResult(ctx: AcquisitionResultContext): Acquis
     surchargeTypeForEdu, reductionAmount, reductionType, bestReduction, totalTaxAfterReduction,
     reductionSurtax, selfCultivationShare: bestReduction.eligibleAreaShare, stacked,
     burdened: burdenedGiftBreakdown && burdenedParts ? { breakdown: burdenedGiftBreakdown, parts: burdenedParts } : undefined,
+    natHousing: natHousingEcho,
   }));
   // V-3: 부담부증여는 유상분(§13의2①)·무상분(§13의2②)을 따로 중과 판정한다 — 분리 전 단일 판정
   // (`surchargeDecision`)은 전체를 무상취득으로 보아 「중과 아님」이 된다. 부분 중 하나라도 중과면 최상위에 싣는다.
@@ -134,6 +137,11 @@ export function assembleAcquisitionResult(ctx: AcquisitionResultContext): Acquis
     factoryRelocDetail: markUnselected(reduction.factoryRelocDetail, "factory_relocation", applied),
     calamityDetail: reduction.calamityDetail,
     stackedReduction: stacked?.reduction,
+
+    // 농특세 서민주택 판정 echo — 산식은 바뀌지 않고 화면·PDF가 읽기만 한다
+    ...(natHousingEcho
+      ? { natHousingScope: natHousingEcho.mode === "partial" ? { ...natHousingEcho, reductionShareApplied: reductionSurtax.natHousingShareApplied === true } : natHousingEcho }
+      : {}),
 
     // 간주취득 판정 상세
     deemedDetail: deemedDetailResult,

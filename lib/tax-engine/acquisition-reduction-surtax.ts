@@ -27,6 +27,7 @@ import { isNationalHousingScale } from "./acquisition-tax-rate";
 import { calcFirstHomeReductionAmount } from "./acquisition-first-home-era";
 import type { FirstHomeRegime } from "./acquisition-first-home-era";
 import { calcFixedDeductionAmount } from "./acquisition-fixed-deduction-reductions";
+import { natHousingShare, natRuralReduction, type NatHousingScope } from "./acquisition-nat-housing-scope";
 import type { AcquisitionReductionType } from "./types/acquisition.types";
 
 export interface ReductionSurtaxResult {
@@ -40,6 +41,8 @@ export interface ReductionSurtaxResult {
   ruralSpecialTaxOnReduction: number;
   /** 농어촌특별세 부과분(§5①6호) 감면액 = 감면 전 6호 − 감면 후 6호 (생애최초만) */
   ruralSpecialTaxReduction: number;
+  /** 서민주택 부분 과세(partial) 비율을 감면분 농특세(9호)·6호 감면에 적용했는가 — 결과 echo `reductionShareApplied` */
+  natHousingShareApplied?: boolean;
   warnings: string[];
   legalBasis: string[];
 }
@@ -80,6 +83,11 @@ export function computeReductionSurtax(args: {
   limited25?: Limited25Params;
   /** 취득일(YYYY-MM-DD) — 창업중소기업(§58의3)의 감면분 농특세 비과세 근거(2024.1.1. 전 §4 3호 · 이후 4의2호) */
   acquisitionDate?: string;
+  /**
+   * 서민주택 부분 과세 scope(`partial`일 때만 의미) — 감면분 농특세(§4 9호 근거인 경로)와 6호 감면(R 재감면)에 같은 과세표준 비율을 건다.
+   * 비율은 감면액 × 서민주택 아닌 부분 ÷ 전체 과세표준 — 나누는 방법은 법령에 없다(확인 필요 · 사용자 확정 결정)
+   */
+  natHousingScope?: NatHousingScope;
 }): ReductionSurtaxResult {
   const none: ReductionSurtaxResult = {
     localEducationTaxReduction: 0, ruralSpecialTaxOnReduction: 0, ruralSpecialTaxReduction: 0, warnings: [], legalBasis: [],
@@ -88,6 +96,9 @@ export function computeReductionSurtax(args: {
 
   const warnings: string[] = [];
   const legalBasis: string[] = [];
+  const partial = args.natHousingScope?.mode === "partial";
+  // 초과액으로 다시 계산한 6호 감면 후보(§73·§29①·§92·§80)는 초과액 몫으로 나눈 scope를 이미 물려받았다 — 6호 감면이 있으면 비율을 적용한 것
+  const sharedBy = (ruralReduction: number) => partial && ruralReduction > 0;
 
   // 토지수용 대체취득 — 초과액으로 다시 계산한 교육세·6호 차이를 그대로 쓴다(D-5). 영 §4⑦5호(§73①) · ④(§73③) 비과세(2022.12.31. 이전 취득은 ⑥5호 · ③)
   if (args.reductionType === "replacement" && args.replacementSurtax) {
@@ -97,7 +108,7 @@ export function computeReductionSurtax(args: {
       : ruralDecreeListBasis(args.acquisitionDate, ACQUISITION_REPLACEMENT.RURAL_EXEMPT_REPLACEMENT, ACQUISITION_REPLACEMENT.RURAL_EXEMPT_REPLACEMENT_4_6_5));
     return {
       localEducationTaxReduction: r.localEducationTaxReduction, ruralSpecialTaxOnReduction: 0,
-      ruralSpecialTaxReduction: r.ruralSpecialTaxReduction, warnings, legalBasis,
+      ruralSpecialTaxReduction: r.ruralSpecialTaxReduction, natHousingShareApplied: sharedBy(r.ruralSpecialTaxReduction), warnings, legalBasis,
     };
   }
 
@@ -109,7 +120,7 @@ export function computeReductionSurtax(args: {
       localEducationTaxReduction: Math.min(args.localEducationTax, args.excessSurtax.localEducationTaxReduction),
       ruralSpecialTaxOnReduction: 0,
       ruralSpecialTaxReduction: Math.min(args.ruralSpecialTax ?? 0, args.excessSurtax.ruralSpecialTaxReduction),
-      warnings, legalBasis,
+      natHousingShareApplied: sharedBy(args.excessSurtax.ruralSpecialTaxReduction), warnings, legalBasis,
     };
   }
 
@@ -122,7 +133,7 @@ export function computeReductionSurtax(args: {
       localEducationTaxReduction: Math.min(args.localEducationTax, args.excessSurtax.localEducationTaxReduction),
       ruralSpecialTaxOnReduction: 0,
       ruralSpecialTaxReduction: Math.min(args.ruralSpecialTax ?? 0, args.excessSurtax.ruralSpecialTaxReduction),
-      warnings, legalBasis,
+      natHousingShareApplied: sharedBy(args.excessSurtax.ruralSpecialTaxReduction), warnings, legalBasis,
     };
   }
 
@@ -130,10 +141,12 @@ export function computeReductionSurtax(args: {
   if (args.reductionType === "urban_redev" && args.urbanRedevSurtax) {
     const basis = urbanRedevRuralBasisOf(args);
     legalBasis.push(...basis);
+    const seominOnly = partial && isSeominOnlyBasis(basis);
     return {
       localEducationTaxReduction: args.urbanRedevSurtax.localEducationTaxReduction,
-      ruralSpecialTaxOnReduction: basis.length === 0 ? ruralOnReductionTaxed(args, warnings, legalBasis) : 0,
-      ruralSpecialTaxReduction: args.urbanRedevSurtax.ruralSpecialTaxReduction, warnings, legalBasis,
+      ruralSpecialTaxOnReduction: seominOnly ? ruralOnReductionPartial(args, warnings, legalBasis) : basis.length === 0 ? ruralOnReductionTaxed(args, warnings, legalBasis) : 0,
+      ruralSpecialTaxReduction: args.urbanRedevSurtax.ruralSpecialTaxReduction,
+      natHousingShareApplied: seominOnly || sharedBy(args.urbanRedevSurtax.ruralSpecialTaxReduction), warnings, legalBasis,
     };
   }
 
@@ -147,6 +160,7 @@ export function computeReductionSurtax(args: {
   if (localEducationTaxReduction > 0) legalBasis.push(ACQUISITION.LOCAL_EDU_REDUCTION_LINK);
 
   let ruralSpecialTaxOnReduction = 0;
+  let shareApplied = false;
   if (args.reductionType === "self_cultivation") {
     legalBasis.push(ACQUISITION.RURAL_EXEMPT_FARMLAND);
   } else if (args.reductionType === "private_rental") {
@@ -157,6 +171,11 @@ export function computeReductionSurtax(args: {
     // 감면분 농특세 비과세 — 근거는 판정(urbanRedevRuralBasis)이 정함: 종전 §74① 12호 목록(⑥5호/⑦5호)·§4 9호 · 현행 ④⑤·종전 ③ 8호 목록(③/④).
     // 근거가 비면(Q-1) 아래 국민주택 규모 판정 → 과세로 내려간다(판정이 같은 isNationalHousingScale로 이미 규모 초과·비주택을 확인)
     legalBasis.push(...urbanRedevRuralBasisOf(args));
+    // 서민주택(9호)만이 근거이고 일부만 서민주택이면 감면분은 서민주택이 아닌 부분 비율로 과세 — 12호·8호 목록 근거는 규모와 무관(변경 없음)
+    if (partial && isSeominOnlyBasis(urbanRedevRuralBasisOf(args))) {
+      ruralSpecialTaxOnReduction = ruralOnReductionPartial(args, warnings, legalBasis);
+      shareApplied = true;
+    }
   } else if (args.reductionType === "agri_facility" || args.reductionType === "return_farmer") {
     // 농특세령 §4①3호 — 「지방세특례제한법」 제6조제1항ㆍ제2항 및 제4항 감면분 비과세(법 §4 2호 위임)
     legalBasis.push(ACQUISITION_AGRI.RURAL_EXEMPT_AGRI);
@@ -175,6 +194,10 @@ export function computeReductionSurtax(args: {
     legalBasis.push(args.acquisitionDate !== undefined && args.acquisitionDate.slice(0, 10) < ACQUISITION_BUSINESS_CONST.SU_VENTURE_ACQ_FROM
       ? ACQUISITION_BUSINESS.RURAL_EXEMPT_LAW_4_3
       : ACQUISITION_BUSINESS.RURAL_EXEMPT_LAW_4_4_2);
+  } else if (partial) {
+    // 목록 근거 감면(자경·민간임대·§33② 등)은 위 분기가 먼저 비과세로 잡는다 — 여기는 서민주택(§4 9호)만이 근거인 감면
+    ruralSpecialTaxOnReduction = ruralOnReductionPartial(args, warnings, legalBasis);
+    shareApplied = true;
   } else if (isNationalHousingScale(args)) {
     legalBasis.push(ACQUISITION.RURAL_EXEMPT_SEOMIN_REDUCTION);
   } else {
@@ -188,7 +211,7 @@ export function computeReductionSurtax(args: {
     const R = args.ruralSpecialTaxBase;
     const cut = calcFirstHomeReductionAmount({ ...args.firstHome, acquisitionTax: R }).amount;
     const ruralAfter = applyRate(R - cut, ACQUISITION_CONST.RURAL_SURCHARGE_RATE);
-    ruralSpecialTaxReduction = Math.max(0, ruralBefore - ruralAfter);
+    ruralSpecialTaxReduction = natRuralReduction({ ruralBefore, baseR: R, ruralAfter, scope: args.natHousingScope });
     if (ruralSpecialTaxReduction > 0) legalBasis.push(ACQUISITION.RURAL_BASE_AFTER_REDUCTION);
   } else if (
     (args.reductionType === "private_rental" || args.reductionType === "urban_redev" || args.reductionType === "agri_facility" ||
@@ -201,7 +224,7 @@ export function computeReductionSurtax(args: {
     const R = args.ruralSpecialTaxBase;
     const eligibleR = share ? safeMultiplyThenDivide(R, share.eligibleArea, share.totalArea) : R;
     const ruralAfter = applyRate(R - applyRate(eligibleR, args.reductionRate), ACQUISITION_CONST.RURAL_SURCHARGE_RATE);
-    ruralSpecialTaxReduction = Math.max(0, ruralBefore - ruralAfter);
+    ruralSpecialTaxReduction = natRuralReduction({ ruralBefore, baseR: R, ruralAfter, scope: args.natHousingScope });
     if (ruralSpecialTaxReduction > 0) legalBasis.push(ACQUISITION.RURAL_BASE_AFTER_REDUCTION);
   } else if (
     (args.reductionType === "birth_childcare" || args.reductionType === "jeonse_fraud" || args.reductionType === "rural_housing") &&
@@ -210,7 +233,7 @@ export function computeReductionSurtax(args: {
     const R = args.ruralSpecialTaxBase;
     const cut = calcFixedDeductionAmount({ assessedTax: R, acquisitionTax: R, cap: args.fixedDeductionCap }).amount;
     const ruralAfter = applyRate(R - cut, ACQUISITION_CONST.RURAL_SURCHARGE_RATE);
-    ruralSpecialTaxReduction = Math.max(0, ruralBefore - ruralAfter);
+    ruralSpecialTaxReduction = natRuralReduction({ ruralBefore, baseR: R, ruralAfter, scope: args.natHousingScope });
     if (ruralSpecialTaxReduction > 0) legalBasis.push(ACQUISITION.RURAL_BASE_AFTER_REDUCTION);
   } else if (
     (args.reductionType === "population_decline" || args.reductionType === "unsold_apt" || args.reductionType === "vacant_house") &&
@@ -219,12 +242,31 @@ export function computeReductionSurtax(args: {
     // 25% 경감형 — 2% 치환 세액 R에 같은 한도(75만원·150만원)·조례 규칙을 다시 적용(계획서 V-4: 해석례 없음 — 기존 정액 감면과 같은 방식 유추)
     const R = args.ruralSpecialTaxBase;
     const ruralAfter = applyRate(R - calcLimited25(R, args.limited25).amount, ACQUISITION_CONST.RURAL_SURCHARGE_RATE);
-    ruralSpecialTaxReduction = Math.max(0, ruralBefore - ruralAfter);
+    ruralSpecialTaxReduction = natRuralReduction({ ruralBefore, baseR: R, ruralAfter, scope: args.natHousingScope });
     if (ruralSpecialTaxReduction > 0) legalBasis.push(ACQUISITION.RURAL_BASE_AFTER_REDUCTION);
   }
   return {
-    localEducationTaxReduction, reductionRate: args.reductionRate, eligibleEducationTax: share ? eligibleEducationTax : undefined, ruralSpecialTaxOnReduction, ruralSpecialTaxReduction, warnings, legalBasis,
+    localEducationTaxReduction, reductionRate: args.reductionRate, eligibleEducationTax: share ? eligibleEducationTax : undefined, ruralSpecialTaxOnReduction, ruralSpecialTaxReduction,
+    natHousingShareApplied: shareApplied || sharedBy(ruralSpecialTaxReduction), warnings, legalBasis,
   };
+}
+
+/** 감면분 농특세 비과세 근거가 서민주택(§4 9호)뿐인가 — 12호·8호 목록 근거가 함께 있으면 규모와 무관하게 비과세 */
+function isSeominOnlyBasis(basis: readonly string[]): boolean {
+  return basis.length === 1 && basis[0] === ACQUISITION.RURAL_EXEMPT_SEOMIN_REDUCTION;
+}
+
+/**
+ * 일부만 서민주택일 때 감면분 농특세(§4 9호 근거 감면) — 감면세액 × (서민주택이 아닌 부분 ÷ 전체 과세표준) × 100분의 20.
+ * 감면액을 과세표준 비율로 나누는 방법은 법령에 없다(사용자 확정 결정 · 확인 필요).
+ */
+function ruralOnReductionPartial(args: { reductionAmount: number; natHousingScope?: NatHousingScope }, warnings: string[], legalBasis: string[]): number {
+  legalBasis.push(ACQUISITION.RURAL_ON_REDUCTION, ACQUISITION.RURAL_EXEMPT_SEOMIN_REDUCTION);
+  warnings.push(
+    "서민주택이 아닌 부분에만 감면분 농어촌특별세를 매겼습니다 — 감면세액 × (서민주택이 아닌 부분 과세표준의 전체 과세표준 대비 비율) × 100분의 20이며, 감면액을 과세표준 비율로 나누는 방법은 법령에 없습니다(확인 필요). " +
+    "농어촌특별세 부과분(6호) 감면도 같은 비율로 나눴습니다.",
+  );
+  return applyRate(natHousingShare(args.reductionAmount, args.natHousingScope), ACQUISITION_CONST.RURAL_ON_REDUCTION_RATE);
 }
 
 /** 감면분 농특세 과세 — 감면세액 × 100분의 20(농특세법 §5①1호 · 원 미만 절사). 면적 미입력이면 서민주택 비과세 가능성 고지 */
@@ -232,7 +274,7 @@ function ruralOnReductionTaxed(args: { reductionAmount: number; areaSqm?: number
   legalBasis.push(ACQUISITION.RURAL_ON_REDUCTION);
   if (args.areaSqm === undefined) {
     warnings.push(
-      `감면분 농어촌특별세 부과(확인 필요) — 전용면적 미입력. 국민주택 규모(85㎡, 수도권 외 읍·면 100㎡) 이하 주택이면 비과세입니다 (${ACQUISITION.RURAL_EXEMPT_SEOMIN_REDUCTION}).`,
+      `감면분 농어촌특별세 부과(확인 필요) — 전용면적 미입력. 국민주택 규모(85㎡, 수도권 외 읍·면 100㎡ · 다가구는 가구당) 이하 주택과 주택바닥면적 × 용도지역별 배율 이내 부수토지이면 비과세입니다 (${ACQUISITION.RURAL_EXEMPT_SEOMIN_REDUCTION}).`,
     );
   }
   return applyRate(args.reductionAmount, ACQUISITION_CONST.RURAL_ON_REDUCTION_RATE);

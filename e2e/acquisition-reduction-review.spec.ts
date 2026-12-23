@@ -11,6 +11,7 @@
  */
 import { test, expect, type Page } from "@playwright/test";
 import { fillAndVerify, fillDateAndVerify } from "./_helpers/tax-flow";
+import { pickCollectiveHousing } from "./_helpers/nat-housing";
 
 function toggleSwitch(page: Page, title: string) {
   const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -68,12 +69,13 @@ async function houseBuy(page: Page, o: { price: string; date: [string, string, s
   await fillAndVerify(page.getByPlaceholder("계약서상 거래금액"), o.price);
   await fillFirstDate(page, ...o.date);
   await next(page); // 0 → 1
-  if (o.area) await fillAndVerify(page.getByPlaceholder("85㎡ 이하이면 농특세 면제"), o.area);
+  if (o.area) await fillAndVerify(page.getByTestId("acq-area-sqm"), o.area);
   await next(page); // 1 → 2
   await selectHouseCount(page, o.houses ?? "1");
   await next(page); // 2 → 3
   if (o.regulated) await turnOn(page, "조정대상지역 내 주택");
   await untilVisible(page, o.card);
+  if (o.area && parseFloat(o.area) <= 85) await pickCollectiveHousing(page);
 }
 
 const FIRST = "생애최초 주택 구매 감면 신청";
@@ -109,10 +111,11 @@ test("[AR-03] 신축 5억 59㎡ 2024-06-10 · 종전 §74① 재개발 승계조
   await fillAndVerify(page.getByPlaceholder("공사비 + 설계비 합계"), "500000000");
   await fillFirstDate(page, "2024", "06", "10");
   await next(page); // 0 → 1
-  await fillAndVerify(page.getByPlaceholder("85㎡ 이하이면 농특세 면제"), "59");
+  await fillAndVerify(page.getByTestId("acq-area-sqm"), "59");
   await next(page); // 1 → 2
   await selectHouseCount(page, "1");
   await untilVisible(page, URB);
+  await pickCollectiveHousing(page);
 
   await turnOn(page, URB);
   const card = page.getByTestId("urban-redev-card");

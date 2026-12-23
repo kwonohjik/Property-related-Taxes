@@ -9,6 +9,7 @@
  */
 import { test, expect, type Page } from "@playwright/test";
 import { fillAndVerify } from "./_helpers/tax-flow";
+import { pickCollectiveHousing } from "./_helpers/nat-housing";
 
 function toggleSwitch(page: Page, title: string) {
   const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -322,7 +323,7 @@ test("[감면부가세] 수도권 3.5억 100㎡ 잔금 2021-03-01 · 생애최�
   await fillAndVerify(page.getByPlaceholder("계약서상 거래금액"), "350000000");
   await fillFirstDate(page, "2021", "03", "01");
   await next(page);
-  await fillAndVerify(page.getByPlaceholder("85㎡ 이하이면 농특세 면제"), "100");
+  await fillAndVerify(page.getByTestId("acq-area-sqm"), "100");
   await next(page);
   await selectHouseCountOne(page);
   for (let i = 0; i < 3 && !(await toggleSwitch(page, "수도권 소재").isVisible()); i++) await next(page);
@@ -353,11 +354,12 @@ async function toFirstHomeStep(page: Page, price: string, y: string, area: strin
   await fillAndVerify(page.getByPlaceholder("계약서상 거래금액"), price);
   await fillFirstDate(page, y, "06", "01");
   await next(page);
-  await fillAndVerify(page.getByPlaceholder("85㎡ 이하이면 농특세 면제"), area);
+  await fillAndVerify(page.getByTestId("acq-area-sqm"), area);
   await next(page);
   await selectHouseCountOne(page);
   for (let i = 0; i < 6 && !(await toggleSwitch(page, "생애최초 주택 구매 감면 신청").isVisible()); i++) await next(page);
   await turnOn(page, "생애최초 주택 구매 감면 신청");
+  if (parseFloat(area) <= 85) await pickCollectiveHousing(page);
 }
 
 test("[소형주택] 2025 비수도권 2.5억 100㎡ · 소형주택 토글 → ⑧ 「전용면적 60㎡ 초과」로 계산 차단", async ({ page }) => {
@@ -390,7 +392,7 @@ async function toBirthJeonseStep(page: Page) {
   await fillAndVerify(page.getByPlaceholder("계약서상 거래금액"), "500000000");
   await fillFirstDate(page, "2026", "03", "01");
   await next(page);
-  await fillAndVerify(page.getByPlaceholder("85㎡ 이하이면 농특세 면제"), "100");
+  await fillAndVerify(page.getByTestId("acq-area-sqm"), "100");
   await next(page);
   await selectHouseCountOne(page);
   for (let i = 0; i < 6 && !(await toggleSwitch(page, "출산·양육 주택 취득 감면 신청").isVisible()); i++) await next(page);
@@ -624,12 +626,13 @@ test("[RENTAL-b] 2025 분양 아파트 외 공동주택 70㎡ 20호 3억 — 50%
   await fillAndVerify(page.getByPlaceholder("계약서상 거래금액"), "300000000");
   await fillFirstDate(page, "2025", "06", "10");
   await next(page); // 0 → 1
-  await fillAndVerify(page.getByPlaceholder("85㎡ 이하이면 농특세 면제"), "70");
+  await fillAndVerify(page.getByTestId("acq-area-sqm"), "70");
   await next(page); // 1 → 2
   await selectHouseCountOne(page);
   await next(page); // 2 → 3
   await next(page); // 3 → 4
   await next(page); // 4 → 5
+  await pickCollectiveHousing(page);
 
   await turnOn(page, "민간임대사업자 취득세 감면 신청");
   await page.getByRole("radio", { name: /장기일반민간임대주택/ }).check();

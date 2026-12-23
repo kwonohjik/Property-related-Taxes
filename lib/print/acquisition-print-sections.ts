@@ -27,12 +27,13 @@ import {
 
 export type { PrintChannel, GroupCheckState };
 
-/** 선택 가능 leaf 11종 (오타 방지·exact 매칭) */
+/** 선택 가능 leaf 12종 (오타 방지·exact 매칭) */
 export type AcquisitionPrintSectionId =
   | "deemed-acquisition"
   | "tax-info"
   | "tax-detail"
   | "surtax-detail"
+  | "nat-housing"
   | "reduction-panel"
   | "surcharge-detail"
   | "house-count"
@@ -59,6 +60,8 @@ export const ACQUISITION_PRINT_SECTIONS: AcquisitionPrintSectionGroup[] = [
       // 서버 PDF: ResultPdfDocument 취득세 계산표(AcquisitionSection)로 표현 가능 → pdf 채널
       { id: "tax-detail", label: "세액 상세 명세", channel: SCREEN_PDF },
       { id: "surtax-detail", label: "부가세 상세", channel: SCREEN },
+      // 서버 PDF: 취득세 계산표(tax-detail)의 감면 상세 묶음이 같은 문장을 싣는다 → screen 채널
+      { id: "nat-housing", label: "농특세 서민주택 판정", channel: SCREEN },
     ],
   },
   {

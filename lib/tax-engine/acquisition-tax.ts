@@ -63,6 +63,7 @@ import {
 } from "./acquisition-self-cultivation-reduction";
 import { ACQUISITION } from "./legal-codes";
 import { resolveNationalHousingScaleArea } from "./acquisition-rural-vacant-reduction";
+import { resolveNatHousingScope, natHousingScopeForExcess } from "./acquisition-nat-housing-scope";
 import { resolveHouseCount } from "./house-count/index";
 import {
   resolveTransitional17473,
@@ -454,6 +455,13 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
       ? corpSurchargeResult.surchargeRate
       : nonCorpRate;
 
+  // 농특세 서민주택 scope(시행령 §4⑤) — 한 번만 정하고 본세 경로·감면 선택에는 전달만 한다.
+  // 국민주택 규모 판정 면적 — §16 증축은 증축 후 전체 연면적(Q-1)
+  const scaleArea = resolveNationalHousingScaleArea(input);
+  if (scaleArea.notice) warnings.push(scaleArea.notice);
+  const natResolution = resolveNatHousingScope(input, taxBase, scaleArea.areaSqm, timingResult.acquisitionDate);
+  warnings.push(...natResolution.notices);
+
   // ── Step 7: 세액 계산 ──
   let acquisitionTax: number;
   let burdenedGiftBreakdown: BurdenedGiftBreakdown | undefined;
@@ -493,7 +501,8 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
       taxBase,
       resolvedHouseCount,
       timingResult.acquisitionDate,
-      effectiveCorpMetro === true
+      effectiveCorpMetro === true,
+      natResolution.scope,
     );
     acquisitionTax = bgResult.acquisitionTax;
     burdenedGiftBreakdown = bgResult.breakdown;
@@ -567,17 +576,18 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
     basicRate: specialRateResult.isApplied ? specialRateResult.basicRate : effectiveBasicRate,
     isSpecialRate: specialRateResult.isApplied,
   };
-  // 국민주택 규모(6호 비과세) 판정 면적 — §16 증축은 증축 후 전체 연면적(Q-1)
-  const scaleArea = resolveNationalHousingScaleArea(input);
-  if (scaleArea.notice) warnings.push(scaleArea.notice);
-  const additional = burdenedAdditional ?? deemedBucketAdditional ?? calcTaxWithAdditional(
+  const mainAdditional = burdenedAdditional ?? deemedBucketAdditional ?? calcTaxWithAdditional(
     taxBase,
     finalRate,
     acquisitionTax,
     input.propertyType,
     scaleArea.areaSqm,
-    additionalOptions
+    { ...additionalOptions, natHousingScope: natResolution.scope }
   );
+  // 부담부증여는 부분별로 계산해 합쳐 scope가 안 실린다 — 감면분 9호·6호 감면이 읽을 전체 기준 scope를 붙인다
+  const additional = burdenedAdditional && natResolution.scope.mode === "partial"
+    ? { ...mainAdditional, natHousingScope: natResolution.scope }
+    : mainAdditional;
 
   // [R3-09] 농특세법 §4 10호: 지특법 §6① 적용대상 농지·임야 취득세는 농특세 비과세.
   //   자경농지 감면 요건 충족 시 농특세를 0으로 처리(감면이 아니라 비과세 — totalTax에서 제외).
@@ -612,7 +622,8 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
   const isPlainLinear = basicRateDecision.rateType === "linear_interpolation" && !surchargeDecision.isSurcharged && !specialRateResult.isApplied && !corpSurchargeResult.isSurcharged;
   const recalcOnExcess = (excess: number) => {
     const tax = isPlainLinear ? calcLinearInterpolationTax(excess, shareRateBasis ?? taxBase) : applyRate(excess, finalRate);
-    return { tax, additional: calcTaxWithAdditional(excess, finalRate, tax, input.propertyType, scaleArea.areaSqm, additionalOptions) };
+    // 서민주택 scope는 초과액 몫으로 나눠 넘긴다(Q4 (가) · 반증 R-1 — 본세 scope를 그대로 물려받으면 초과액·0원 재계산도 「비서민 전액」이 된다)
+    return { tax, additional: calcTaxWithAdditional(excess, finalRate, tax, input.propertyType, scaleArea.areaSqm, { ...additionalOptions, natHousingScope: natHousingScopeForExcess(natResolution.scope, excess) }) };
   };
   const reduction = selectAcquisitionReduction({
     input,
@@ -650,6 +661,6 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
     corpSurchargeResult, surchargeDecision, specialRateResult, specialRateType, selfCultivResult, shareRateBasis,
     finalRate, acquisitionTax, ruralSpecialTax, additional, totalTax, surchargeTypeForEdu, reduction, timingResult,
     housingRateEra, transitional17473, pre17473, resolvedHouseCount, houseCountDetail,
-    deemedDetailResult, burdenedGiftBreakdown, burdenedParts, burdenedLuxury, burdenedCorp,
+    deemedDetailResult, burdenedGiftBreakdown, burdenedParts, burdenedLuxury, burdenedCorp, natHousingEcho: natResolution.echo,
   });
 }

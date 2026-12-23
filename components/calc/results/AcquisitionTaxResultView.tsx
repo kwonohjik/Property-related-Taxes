@@ -37,6 +37,7 @@ import { corpSurchargeTypeLabel } from "./acquisition/acquisition-result-labels"
 import { DisclaimerBanner } from "@/components/calc/shared/DisclaimerBanner";
 import { PrintSelectionPanel } from "@/components/calc/results/PrintSelectionPanel";
 import { PrintSection } from "@/components/calc/results/shared/PrintSection";
+import { NatHousingDetailCard } from "@/components/calc/results/acquisition/NatHousingDetailCard";
 import { generateResultPdf } from "@/lib/pdf/generate-result-pdf";
 import { formatIsoStamp } from "@/lib/utils/file-download";
 import { FormulaText } from "@/components/calc/results/shared/FormulaParts";
@@ -343,6 +344,7 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
     s.add("tax-info");
     s.add("tax-detail");
     if (result.additionalTaxDetail) s.add("surtax-detail");
+    if (result.natHousingScope?.mode === "partial") s.add("nat-housing");
     if (result.installmentFilingSchedule && result.installmentFilingSchedule.length > 0)
       s.add("installment");
     if (!isDeemedAcquisition) s.add("reduction-panel");
@@ -509,6 +511,13 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
             detail={result.additionalTaxDetail}
             acquisitionTax={result.acquisitionTax}
           />
+        </PrintSection>
+      )}
+
+      {/* 농특세 서민주택 판정 — 일부만 서민주택일 때만 */}
+      {result.natHousingScope?.mode === "partial" && (
+        <PrintSection id="nat-housing" selectedIds={selectedPrintIds}>
+          <NatHousingDetailCard result={result} />
         </PrintSection>
       )}
 

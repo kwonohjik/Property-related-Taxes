@@ -6,6 +6,7 @@
  */
 import { test, expect, type Page } from "@playwright/test";
 import { fillAndVerify, fillDateAndVerify } from "./_helpers/tax-flow";
+import { pickCollectiveHousing } from "./_helpers/nat-housing";
 
 const VET = "국가유공자 등 대부금 감면 (지방세특례제한법 §29①)";
 const CAL = "천재지변 등 피해 감면 (지방세특례제한법 §92)";
@@ -68,12 +69,13 @@ async function houseToStep5(page: Page, opts: { price: string; area: string; dat
   await fillAndVerify(page.getByPlaceholder("계약서상 거래금액"), opts.price);
   await fillFirstDate(page, ...opts.date);
   await next(page); // 0 → 1
-  await fillAndVerify(page.getByPlaceholder("85㎡ 이하이면 농특세 면제"), opts.area);
+  await fillAndVerify(page.getByTestId("acq-area-sqm"), opts.area);
   await next(page); // 1 → 2
   await selectHouseCountOne(page);
   await next(page); // 2 → 3
   await next(page); // 3 → 4
   await next(page); // 4 → 5
+  if (parseFloat(opts.area) <= 85) await pickCollectiveHousing(page);
 }
 
 /** 비주택(건물) → 카드가 보일 때까지 「다음」 */

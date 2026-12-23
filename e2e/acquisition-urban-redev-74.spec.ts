@@ -6,6 +6,7 @@
  */
 import { test, expect, type Page } from "@playwright/test";
 import { fillAndVerify, fillDateAndVerify } from "./_helpers/tax-flow";
+import { pickCollectiveHousing } from "./_helpers/nat-housing";
 
 const CARD = "주거환경개선·재개발사업 취득세 감면 신청";
 
@@ -64,12 +65,13 @@ async function houseToStep5(page: Page) {
   await fillAndVerify(page.getByPlaceholder("계약서상 거래금액"), "500000000");
   await fillFirstDate(page, "2025", "06", "10");
   await next(page); // 0 → 1
-  await fillAndVerify(page.getByPlaceholder("85㎡ 이하이면 농특세 면제"), "59");
+  await fillAndVerify(page.getByTestId("acq-area-sqm"), "59");
   await next(page); // 1 → 2
   await selectHouseCountOne(page);
   await next(page); // 2 → 3
   await next(page); // 3 → 4
   await next(page); // 4 → 5
+  await pickCollectiveHousing(page);
 }
 
 async function pickRedevOwner(page: Page) {

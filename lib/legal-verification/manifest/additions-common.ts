@@ -567,12 +567,27 @@ export const COMMON_ADDITIONS: VerificationRule[] = [
       "제95조의2, 제98조의3, 제98조의5, 제99조의9",
       // ⑤ 법 §4 9호·11호 서민주택 = 국민주택 규모 (ACQUISITION.RURAL_RURAL_REGION_EXEMPT)
       "「주택법」 제2조제6호에 따른 국민주택 규모",
+      // ⑤ 서민주택 정의 — 다가구 가구당 전용면적 · 부수토지 배율 (ACQUISITION.RURAL_RURAL_REGION_EXEMPT · 2026-12-23 실독)
+      "가구당 전용면적을 기준으로 한다",
+      "주택바닥면적",
+      "용도지역별 적용배율",
       // ⑦5호 민간임대사업자 취득세 감면분 비과세 (ACQUISITION_RENTAL.RURAL_EXEMPT_RENTAL) — §31의3은 영 제35360호(2025.2.28.)
       // 추가 · 부칙 제2조③으로 법률 제20632호 시행(2025.1.1.) 이후 감면분부터 적용. 현행 본문 KoreanLaw 실독 2026-12-17
       "제31조제1항ㆍ제2항, 제31조의3제1항ㆍ제2항",
       // ⑦5호 토지수용 대체취득 감면분 비과세 (ACQUISITION_REPLACEMENT.RURAL_EXEMPT_REPLACEMENT) · ④ 환매권 매수분 (RURAL_EXEMPT_REPURCHASE) — 현행 본문 실독 2026-12-17
       "제72조제1항, 제73조제1항, 제73조의2",
       "제73조제3항, 제74조제4항ㆍ제5항",
+    ],
+    keywordMode: "ALL",
+  },
+  {
+    // 「주택법 시행규칙」 §2 — 주거전용면적 산정 (ACQUISITION.HOUSING_ACT_RULE_2) · KoreanLaw 현행 본문 실독 2026-12-23
+    id: "HOUSING_ACT_RULE.EXCLUSIVE_AREA",
+    citation: "주택법 시행규칙 §2",
+    keywords: [
+      "지하실(거실로 사용되는 면적은 제외한다)",
+      "본 건축물과 분리된 창고ㆍ차고 및 화장실의 면적을 제외한 면적",
+      "2세대 이상이 공동으로 사용하는 부분의 면적도 제외한다",
     ],
     keywordMode: "ALL",
   },

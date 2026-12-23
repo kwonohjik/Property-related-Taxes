@@ -103,7 +103,7 @@ describe("⑧ 검증 (④·⑤와 같은 술어)", () => {
     const land = officetel({ propertyType: "land", rentalUnitKind: "other_multi_unit", areaSqm: "55", balancePaymentDate: "2025-06-10" });
     expect(validateStep(5, land)).toMatch(/사업계획승인/);
     expect(validateStep(5, { ...land, rentalPermitDate: "2025-04-01" })).toBeNull();
-    const apt = officetel({ propertyType: "housing", rentalUnitKind: "apartment" });
+    const apt = officetel({ propertyType: "housing", rentalUnitKind: "apartment", natHousingKind: "collective" });
     expect(validateStep(5, apt)).toMatch(/신청일/);
     expect(validateStep(5, { ...apt, rentalRegistrationType: "public_support" })).toBeNull();
     const old = officetel({ balancePaymentDate: "2014-06-10", rentalRegistrationDate: "2014-06-20" });

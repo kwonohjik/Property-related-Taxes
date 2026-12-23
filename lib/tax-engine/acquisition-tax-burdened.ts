@@ -28,6 +28,7 @@ import {
   countHousesForPre17473,
 } from "./acquisition-surcharge/transitional-17473";
 import { ACQUISITION_CONST } from "./legal-codes";
+import { natHousingScopeForBurdened, type NatHousingScope } from "./acquisition-nat-housing-scope";
 import {
   calcLuxurySurchargeRate,
   isVillaLuxurySurchargeApplicable,
@@ -91,9 +92,12 @@ export function computeBurdenedGiftResult(
   taxBase: number,
   resolvedHouseCount: number,
   acquisitionDate: string,
-  isCorpMetro = false
+  isCorpMetro = false,
+  /** 농특세 서민주택 scope(전체 과세표준 기준) — partial이면 유상분·무상분 몫(사용자 입력)으로 나눠 부분별 6호에 건다 */
+  natScope?: NatHousingScope,
 ): BurdenedGiftComputation {
   const { onerousTaxBase = 0, gratuitousTaxBase = 0 } = breakdown;
+  const natParts = natHousingScopeForBurdened(natScope, input, onerousTaxBase, gratuitousTaxBase);
 
   // [H5] 주택이면 유상분에 §13의2① 다주택 중과, 무상분에 §13의2② 증여 중과를 각각 반영.
   // (기존에는 두 부분 모두 표준세율만 적용해 다주택자 부담부증여 중과가 통째 누락됐음.)
@@ -299,6 +303,7 @@ export function computeBurdenedGiftResult(
       isSurcharged: onerousSurchargeRate !== undefined || onerousCorpSurcharged || !!onerousLuxuryApplied || !!onerousCorp,
       surchargeType: onerousEduType,
       isRuralRegion: input.isRuralRegion,
+      natHousingScope: natParts.onerous,
       basicRate: onerousLuxuryApplied || onerousCorp
         ? onerousBasicRate
         : onerousSurchargeRate !== undefined
@@ -315,6 +320,7 @@ export function computeBurdenedGiftResult(
       isSurcharged: gratuitousSurchargeRate !== undefined || gratuitousCorpSurcharged || !!gratuitousLuxuryApplied || !!gratuitousCorp,
       surchargeType: gratuitousEduType,
       isRuralRegion: input.isRuralRegion,
+      natHousingScope: natParts.gratuitous,
       basicRate: gratuitousLuxuryApplied || gratuitousCorp
         ? gratuitousBasicRate
         : gratuitousSurchargeRate !== undefined

@@ -41,6 +41,11 @@ export interface RegionalHousingReductionInput {
   ruralHousingResideIntent?: boolean;
   /** 증축일 때 기존 주거용 건축물 연면적(㎡) — 신규 취득 연면적과 합산해 150㎡ 판정 · 농어촌특별세 국민주택 규모도 합산 면적으로 판정(Q-1) */
   ruralHousingExistingArea?: number;
+  /**
+   * §16 연면적(㎡) — 150㎡ 판정 전용 칸(1단계 `areaSqm`은 농특세 판정용 주거전용면적이라 분리 · 계획서 §15 Q10).
+   * 증축이면 증축분 연면적(기존 연면적 `ruralHousingExistingArea`와 합산). 미전송이면 `areaSqm`을 연면적으로 읽고 「확인 필요」를 고지한다(직접 API 하위호환)
+   */
+  ruralHousingGrossArea?: number;
   /** 과밀억제권역 여부 — 해당하면 취득일 현재 해당 시·군·구 1년 이상 계속 거주 필요 */
   ruralHousingOvercrowded?: boolean;
   ruralHousingResided1Year?: boolean;
