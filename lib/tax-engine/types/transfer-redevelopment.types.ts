@@ -150,7 +150,7 @@ export interface RedevelopmentInfo {
   postApprovalExpenses?: number;
 
   /**
-   * 양도비(「소득세법」 §97①3호, 원, optional). 인가 전·후로 안분해 위 두 칸에 더한다(`apportionRedevTransferExpense`).
+   * 양도비(「소득세법」 §97①3호, 원, optional). 실지거래가액이면 전액 인가 후 칸에, 개산공제 경로(환산·부담부증여 기준시가)면 인가 전·후로 안분해 위 두 칸에 더한다(`apportionRedevTransferExpense`).
    * 함께 양도의 총 양도비 몫은 route가 여기에 더한다(`withRedevCommonExpense`).
    */
   transferExpense?: number;

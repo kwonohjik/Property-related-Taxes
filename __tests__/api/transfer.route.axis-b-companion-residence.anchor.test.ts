@@ -89,9 +89,10 @@ describe("같은 취득일 — 100% 단건과 같아진다", () => {
     expect(ltd[1]).toBe(ltd[0]);
   });
 
-  it("재개발 APT 20억 50/50 — 89,974,632", async () => {
+  it("재개발 APT 20억 50/50 — 89,914,440", async () => {
     const t = await calc(redevOrMixed(APT, false));
-    expect(t.totalTax).toBe(89_974_632);
+    // 2026-12-23 실지거래가액 양도비 전액 인가 후(교재 사례 45) — Q-2 안분 때 89,974,632.
+    expect(t.totalTax).toBe(89_914_440);
   });
 
   it("겸용 20억 50/50 — 96,640,214", async () => {
