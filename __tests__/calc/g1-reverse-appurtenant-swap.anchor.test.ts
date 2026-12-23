@@ -278,14 +278,17 @@ describe("pre1990 토지등급 환산 가드 근거 실측 (리뷰 M2) — 컴�
     expect(reverseAppurtenantSwapPatch(withTax(form(land, H18) as F))).toBeNull();
   });
 
-  it("확정 취득가 + pre1990Enabled — 첫 자산이면 환산액, 컴패니언이면 입력한 확정 취득가로 바뀌어 총세액이 달라진다(알림 없음)", async () => {
-    const land = { ...L("l1"), ...PRE1990_CONFIRMED_PRICE };
-    const lf = await runCalc(withTax(form(land, H18) as F));
-    const hf = await runCalc(withTax(form(H18, land) as F));
-    expect(lf.status).toBe(200);
-    expect(hf.status).toBe(200);
-    expect(aggOf(hf).totalTax).not.toBe(aggOf(lf).totalTax);
-    expect(reverseAppurtenantSwapPatch(withTax(form(land, H18) as F))).toBeNull();
+  // 2026-12-23 갱신(계획서 pre1990-latch-residue Q-1 a): 종전 「첫 자산이면 환산액, 컴패니언이면 확정 취득가 → 총세액이 달라진다 · 가드가 교환을 막는다」는
+  //   실가 모드에 남은 래치가 첫 자산에서 실가를 덮던 결함 동작이었다. 술어가 매매 + 비환산을 배제하므로 두 위치 모두 확정 취득가로 계산하고 가드 대상도 아니다.
+  it("확정 취득가 + pre1990Enabled(실가 모드에 남은 래치) — 어느 위치든 래치 없는 계산과 같은 총세액 · 가드 대상 아님", async () => {
+    const on = { ...L("l1"), ...PRE1990_CONFIRMED_PRICE };
+    const off = { ...on, pre1990Enabled: false };
+    const [lOn, lOff, hOn, hOff] = await Promise.all([
+      runCalc(withTax(form(on, H18) as F)), runCalc(withTax(form(off, H18) as F)), runCalc(withTax(form(H18, on) as F)), runCalc(withTax(form(H18, off) as F)),
+    ]);
+    expect([lOn.status, hOn.status]).toEqual([200, 200]);
+    expect([aggOf(lOn).totalTax, aggOf(hOn).totalTax]).toEqual([aggOf(lOff).totalTax, aggOf(hOff).totalTax]);
+    expect(reverseAppurtenantSwapPatch(withTax(form(on, H18) as F))).not.toBeNull();
   });
 
   it("§163⑨ 취득원인(상속·증여)이면 컴패니언도 pre1990Land를 싣는다 — 가드 대상이 아니다", () => {
