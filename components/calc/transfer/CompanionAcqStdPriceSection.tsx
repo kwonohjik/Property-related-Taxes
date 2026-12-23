@@ -24,6 +24,8 @@ import { AcqBuildingStdField } from "./AcqBuildingStdField";
 import { TransferBuildingStdFields } from "./TransferStdPriceCards";
 import { buildingStdTwoPartsApplies } from "@/lib/calc/building-std-two-parts";
 import { BuildingStdTwoPartsTotal } from "./BuildingStdTwoPartsTotal";
+import { BundledLandSec164Button } from "./BundledLandSec164Button";
+import { buildingLandSec164ButtonShown } from "@/lib/calc/building-land-sec164";
 import { AcqAppraisalFields } from "./AcqAppraisalFields";
 import { acqAppraisalApportionApplies } from "@/lib/calc/transfer-acq-appraisal";
 import { type BlockProps, toPropertyKind } from "./CompanionAcqPurchaseBlock.types";
@@ -88,6 +90,8 @@ export function CompanionAcqStdPriceSection({
    * (총액은 자산 패치 적용 시 `withBuildingStdTotals`가 쓴다 · ⑧ `buildingStdTwoPartsError`와 같은 술어). 계획서 building-std-total-land-only Q-1 a.
    */
   const twoParts = !!props.asset && !!props.onAssetChange && buildingStdTwoPartsApplies(props.asset);
+  /** 두 칸 경로 · 1990.8.30. 전 취득 — 토지 칸 옆 「§164④ 환산 계산」(계획서 building-land-sec164-button · Q-1 a). */
+  const landSec164Shown = twoParts && buildingLandSec164ButtonShown(props.asset!);
   /** 분기 — 부모가 AmountSection에 «취득시 기준시가 칸은 이쪽이 맡는다»를 알릴 때 쓰는 것과 **같은 함수**(`acq-std-price-branch.ts`). */
   /** 감정가액·매매사례가액 — 이 칸이 개산공제 기준액(영 §163⑥)이기도 하다. 두 칸이 하나로 합쳐질 때 그쪽 hint를 잃지 않는다. */
   const lumpSumBase = !props.useEstimatedAcquisition && (!!props.isAppraisalAcquisition || !!props.isSalesCaseAcquisition);
@@ -197,10 +201,23 @@ export function CompanionAcqStdPriceSection({
                   onAreaChange={acqStdUsesTransferArea ? props.onTransferAreaChange : props.onAcquisitionAreaChange}
                   referenceDate={props.estimateReferenceDate || props.acquisitionDate}
                   jibun={props.jibun}
-                  hint="토지분(소득세법 §99①1호 가목) = 취득일 직전 고시 ㎡당 개별공시지가 × 토지 면적(① 기본정보)"
+                  hint={
+                    landSec164Shown
+                      ? "1990.8.30. 개별공시지가 고시 전 취득 — 아래 「§164④ 환산 계산」으로 ㎡당 가액을 구해 넣으세요(소득세법 시행령 §164④). 토지분 = ㎡당 가액 × 토지 면적(① 기본정보)"
+                      : "토지분(소득세법 §99①1호 가목) = 취득일 직전 고시 ㎡당 개별공시지가 × 토지 면적(① 기본정보)"
+                  }
                   landStdPriceTestId="bundled-land-std-acq"
                   pricePerSqmTestId="bundled-land-std-acq-persqm"
                 />
+                {landSec164Shown && (
+                  <BundledLandSec164Button
+                    area={acqStdUsesTransferArea ? props.transferArea : props.acquisitionArea}
+                    acquisitionDate={props.acquisitionDate}
+                    transferDate={props.transferDate}
+                    jibun={props.jibun}
+                    onApply={handleAcqPricePerSqmChange}
+                  />
+                )}
                 <AcqBuildingStdField asset={props.asset!} onChange={props.onAssetChange!} transferDate={props.transferDate} variant="bundled" />
                 <BuildingStdTwoPartsTotal
                   label="취득시 기준시가"
