@@ -32,6 +32,8 @@ import {
   successorGiftHouseholdInScope,
 } from "./redev-field-scope";
 import { multiplyByArea } from "@/lib/tax-engine/area-utils";
+import { resolveRedevPhdProviso } from "./redev-phd-same-sum";
+import { redevPhdPriorInputs } from "./redev-phd-same-sum";
 import { isRedevPhdTriggered } from "./redev-phd-trigger";
 import { deriveRedevLandSec164PerSqm } from "./transfer-pre1990-redev-bridge";
 import { effectiveRedevLandPricePerSqmAtAcq } from "./transfer-pre1990-redev-bridge";
@@ -96,6 +98,8 @@ export function buildRedevelopmentPayload(asset: AssetForm, ownershipRatio?: num
   const isApt = subject === "apt";
   /** §164⑦ 본문 발동 — ⑧·⑤와 같은 술어(`isRedevPhdTriggered`). */
   const phdTriggered = isRedevPhdTriggered(asset, isFractionalSplit);
+  /** §164⑦ 산식 괄호 단서(§164⑧ 준용)가 실제로 적용될 때만 전기 자료를 싣는다 — ⑤·⑧과 같은 함수. */
+  const sec164_8Applied = resolveRedevPhdProviso(asset, isFractionalSplit).kind === "applied";
   const rightsValueRaw =
     asset.redevIsSuccessorMember === "yes"
       ? parseAmount(asset.fixedAcquisitionPrice)
@@ -177,6 +181,7 @@ export function buildRedevelopmentPayload(asset: AssetForm, ownershipRatio?: num
       : phdTriggered
         ? 0
         : undefined,
+    ...(sec164_8Applied ? redevPhdPriorInputs(asset) : {}),
     // 단일 라목값
     managementDisposalHousingPrice: asset.redevManagementDisposalHousingPrice
       ? parseAmount(asset.redevManagementDisposalHousingPrice)

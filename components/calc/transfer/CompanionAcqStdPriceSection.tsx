@@ -27,7 +27,7 @@ import { buildingStdAcqTwoPartsApplies } from "@/lib/calc/building-std-two-parts
 import { buildingAcqStdExpected } from "@/lib/calc/building-std-two-parts";
 import { buildingTransferStdExpected } from "@/lib/calc/building-std-two-parts";
 import { BuildingStdTwoPartsTotal } from "./BuildingStdTwoPartsTotal";
-import { BundledLandSec164Button } from "./BundledLandSec164Button";
+import { LandSec164PerSqmButton } from "./LandSec164PerSqmButton";
 import { buildingLandSec164ButtonShown } from "@/lib/calc/building-land-sec164";
 import { AcqAppraisalFields } from "./AcqAppraisalFields";
 import { acqAppraisalApportionApplies } from "@/lib/calc/transfer-acq-appraisal";
@@ -215,7 +215,8 @@ export function CompanionAcqStdPriceSection({
                   pricePerSqmTestId="bundled-land-std-acq-persqm"
                 />
                 {landSec164Shown && (
-                  <BundledLandSec164Button
+                  <LandSec164PerSqmButton
+                    testIdPrefix="bundled-land-sec164"
                     area={acqStdUsesTransferArea ? props.transferArea : props.acquisitionArea}
                     acquisitionDate={props.acquisitionDate}
                     transferDate={props.transferDate}

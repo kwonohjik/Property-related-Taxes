@@ -22,6 +22,7 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { BgSec159AcqLead } from "./BgSec159AcqLead";
 import type { BgSec163_9ProvisoKind } from "@/lib/calc/bg-163-9-proviso";
 import type { ReactNode } from "react";
+import { MultiParcelSec163_9Notice } from "./inheritance/MultiParcelSec163_9Notice";
 
 interface BlockProps {
   acquisitionDate: string; // 증여일
@@ -60,6 +61,8 @@ interface BlockProps {
    * — 상속 블록의 겸용 안내(`CompanionAcqInheritanceBlock` `isMixedUse`)와 같은 모양(`docs/00-pm/mixed-gift-fixed-acq-price.plan.md` Q-1 a).
    */
   mixedUseReportedElsewhere?: boolean;
+  /** 다필지 토지 — 필지 칸이 취득가액이라 자산 전체 신고가액·부대비용 칸 대신 안내를 띄운다(`multiParcelIgnoresAssetSec163_9` · 3차 C-4) */
+  parcelReportedElsewhere?: boolean;
   /** 증여일 칸의 검증 오류 이동 앵커 키(기본 `acquisitionDate`) — `CompanionAcqPurchaseBlock.types.ts`의 같은 prop */
   fieldAcquisitionDate?: string;
   /**
@@ -109,7 +112,9 @@ export function CompanionAcqGiftBlock(props: BlockProps) {
         </Link>
       </p>
 
-      {!props.isBurdenedGift && props.mixedUseReportedElsewhere ? (
+      {!props.isBurdenedGift && props.parcelReportedElsewhere ? (
+        <MultiParcelSec163_9Notice cause="gift" />
+      ) : !props.isBurdenedGift && props.mixedUseReportedElsewhere ? (
         <ToneCard
           tone="violet"
           title="취득가액 — 겸용주택 증여일 평가액(주택분·상가분)"

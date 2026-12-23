@@ -24,6 +24,7 @@
  * ## 판정 대상 키 (하나씩 늘린다)
  *
  *  · `-redev-phd` — 재개발 §164⑦ 환산 섹션의 가시성 5중 게이트
+ *  · `-redev-prior-acq` — 재개발 §164⑦ 괄호 단서(§164⑧ 준용)의 전기 건물 기준시가. 준용이 적용되는 동안만
  *  · `-red{조문}-phd` — 감면 조문 PHD 환산(§164⑦). 그 조문이 후보에 있고 PHD 모드가 켜졌는가
  *  · `-mx-housing-{acq|transfer}` — 겸용 주택분 나목(S3-2). 그 시점의 나목이 아직 **쓰이는가**
  *    (PHD ON·용도변경 상가→주택으로 술어가 거짓이 되면 계산서는 어디에도 쓰이지 않는다)
@@ -32,6 +33,7 @@
  *         `docs/00-pm/red-phd-snapshot-followups.plan.md` (B-2)
  */
 import { isRedevPhdSectionActive } from "@/lib/calc/redev-phd-trigger";
+import { resolveRedevPhdProviso } from "@/lib/calc/redev-phd-same-sum";
 import { idOfSnapshotKey, redPhdArticle } from "@/lib/calc/building-std-snapshot-keys";
 import {
   needsMixedHousingBuildingStdAtAcq,
@@ -185,6 +187,15 @@ export function isBuildingStdSnapshotApplicable(
     // 트리거(모드+날짜)만이 아니라 **섹션 가시성 5중 게이트** 전체를 본다 —
     // 승계조합원·자산종류 변경·§164⑤ 분기 전환도 이 계산을 무효로 만든다.
     return isRedevPhdSectionActive(asset, fractionalSplitAxisOf(inputData));
+  }
+
+  // 재개발 §164⑦ 괄호 단서의 전기 건물 기준시가 — 준용이 실제로 적용될 때만(합계가 달라지거나 취득일이 바뀌면 쓰이지 않는다).
+  if (/-redev-prior-acq$/.test(key)) {
+    const asset = findAsset(inputData, idOfSnapshotKey(key));
+    // 자산을 못 찾거나 근거 필드가 없으면 판정 불능 — 위 `-redev-phd`와 같은 원칙.
+    if (!asset || !("redevPhdPriorBasis" in asset)) return true;
+    const split = fractionalSplitAxisOf(inputData);
+    return isRedevPhdSectionActive(asset, split) && resolveRedevPhdProviso(asset as unknown as AssetForm, split).kind === "applied";
   }
 
   // 겸용 주택분 나목(S3-2) — 노출·전송·⑧과 **같은 술어**. 입력이 술어를 거짓으로 돌리면 이 계산서는 쓰이지 않는다.

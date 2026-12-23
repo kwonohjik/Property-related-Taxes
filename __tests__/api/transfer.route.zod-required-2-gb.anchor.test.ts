@@ -272,6 +272,16 @@ describe("X1 — 증축 일괄 취득가액", () => {
     await expectTax(withGb(b, {}, "bundledAcquisitionPrice"), 56_292_192);
     await expectRejected({ ...withGb(b, {}, "bundledAcquisitionPrice"), acquisitionPrice: 0 }, G("bundledAcquisitionPrice"));
   });
+
+  it("오류 안내(⑧·⑫)에 교재 사례 번호를 쓰지 않는다", async () => {
+    const b = await uiBody(EXTENSION);
+    const r = await post({ ...withGb(b, {}, "bundledAcquisitionPrice"), acquisitionPrice: 0 });
+    const api = (r.json.error?.fieldErrors?.[G("bundledAcquisitionPrice")] ?? []).join();
+    const screen = issues({ ...EXTENSION, fixedAcquisitionPrice: "" }).join();
+    expect(api).toContain("일괄 취득가액이 필요합니다 (소득세법 §97①1호)");
+    expect(screen).toContain("토지·건물 일괄 취득가액을 입력하세요. (토지·원건물 일괄 실거래가)");
+    expect(api + screen).not.toMatch(/사례\s*\d/);
+  });
 });
 
 describe("Z4·Z5 — 실가 경로 취득시 기준시가 (일괄 취득가액 안분)", () => {

@@ -22,8 +22,7 @@ import { BuildingStdPriceModalButton } from "@/components/calc/building-std-pric
 import { stdPriceAddressOf } from "@/components/calc/transfer/asset-std-price-address";
 import { prefillAcqLandPrice } from "@/lib/calc/phd-acq-land-price-track";
 import { isRedevPhdTriggered } from "@/lib/calc/redev-phd-trigger";
-import { redevPhdNeedsSec164_8 } from "@/lib/calc/redev-phd-same-sum";
-import { REDEV_PHD_SAME_SUM_MESSAGE } from "@/lib/calc/redev-phd-same-sum";
+import { resolveRedevPhdProviso } from "@/lib/calc/redev-phd-same-sum";
 import { redevPreApprovalAcqMode } from "@/lib/calc/redev-pre-approval-acq-mode";
 import { redevPreApprovalAcquisitionDate } from "@/lib/calc/redev-carryover-acq-mode";
 import { isRedevCarryoverDonorBasis } from "@/lib/calc/redev-carryover-acq-mode";
@@ -35,6 +34,7 @@ import { computeSalePriceTotal } from "@/lib/tax-engine/redevelopment-settlement
 import { multiplyByArea } from "@/lib/tax-engine/area-utils";
 import { effectiveRedevLandPricePerSqmAtAcq } from "@/lib/calc/transfer-pre1990-redev-bridge";
 import { RedevLandSec164Input } from "./RedevLandSec164Input";
+import { RedevSec164_8ProvisoCard } from "./RedevSec164_8ProvisoCard";
 
 interface Props {
   asset: AssetForm;
@@ -52,6 +52,9 @@ export function RedevelopmentValuationSection({ asset, onChange, isFractionalSpl
   const landAcqEffective = effectiveRedevLandPricePerSqmAtAcq(asset);
   // §164⑦ 발동 여부 — 아래 미리보기는 환산 모드(acqMode === "estimated")에서만 이 값을 쓴다.
   const provisionTriggered = isRedevPhdTriggered(asset, isFractionalSplit);
+  // §164⑦ 산식 괄호 단서(§164⑧ 준용) — ④·⑧과 같은 판정. 적용되면 분모를 대체하고, 전기 자료가 없으면 미리보기를 숨긴다.
+  const proviso = resolveRedevPhdProviso(asset, isFractionalSplit);
+  const sec164_8Denominator = proviso.kind === "applied" ? proviso.detail.denominator : null;
   // 환산취득가 미리보기 (useMemo) — PHD 패턴, 엔진 redevelopment-valuation.ts 와 동일 산식.
   const valuationPreview = useMemo(() => {
     // 환산 모드 — 부담부증여 K-5(완공 아파트)도 같다(`redevPreApprovalAcqMode`).
@@ -79,8 +82,9 @@ export function RedevelopmentValuationSection({ asset, onChange, isFractionalSpl
       sumAtAcq = multiplyByArea(landAcq, area) + bldAcq;
       sumAtFirst = multiplyByArea(landFirst, area) + bldFirst;
       if (sumAtFirst > 0) {
-        P_A = Number((BigInt(A) * BigInt(sumAtAcq)) / BigInt(sumAtFirst));
-        step1Formula = `${A.toLocaleString("ko-KR")} × ${sumAtAcq.toLocaleString("ko-KR")} ÷ ${sumAtFirst.toLocaleString("ko-KR")}`;
+        const divisor = sec164_8Denominator ?? sumAtFirst;
+        P_A = Number((BigInt(A) * BigInt(sumAtAcq)) / BigInt(divisor));
+        step1Formula = `${A.toLocaleString("ko-KR")} × ${sumAtAcq.toLocaleString("ko-KR")} ÷ ${divisor.toLocaleString("ko-KR")}`;
       } else {
         P_A = 0;
       }
@@ -107,6 +111,7 @@ export function RedevelopmentValuationSection({ asset, onChange, isFractionalSpl
   }, [
     acqMode,
     provisionTriggered,
+    sec164_8Denominator,
     asset.redevRightsValue,
     asset.redevManagementDisposalHousingPrice,
     asset.redevAcquisitionHousingPrice,
@@ -200,9 +205,6 @@ export function RedevelopmentValuationSection({ asset, onChange, isFractionalSpl
    *  술어의 `useEstimatedAcquisition` 조건은 항상 충족된다 — 동작 동일.)
    */
   const isPreDisclosureTriggered = isRedevPhdTriggered(asset, isFractionalSplit);
-
-  // §164⑦ 산식 괄호 단서(§164⑧ 준용) 구간 — ⑧과 같은 판정. 비율 1로 낸 환산취득가를 보이지 않는다.
-  const needsSec164_8 = redevPhdNeedsSec164_8(asset, isFractionalSplit);
 
   const landAreaNumber = parseDecimal(asset.redevLandArea) || undefined;
   // 세 칸(인가일·취득당시·최초공시)이 같은 종전 세대를 조회한다 — 소재지 동·호는 신축 세대라 쓰지 않는다.
@@ -418,13 +420,9 @@ export function RedevelopmentValuationSection({ asset, onChange, isFractionalSpl
           </div>
         )}
 
-        {needsSec164_8 && (
-          <ToneCard tone="amber">
-            <p className="text-xs" data-testid="redev-phd-same-sum-notice">{REDEV_PHD_SAME_SUM_MESSAGE}</p>
-          </ToneCard>
-        )}
+        <RedevSec164_8ProvisoCard asset={asset} onChange={onChange} isFractionalSplit={isFractionalSplit} />
 
-        {valuationPreview && !needsSec164_8 && (
+        {valuationPreview && proviso.kind !== "needs_input" && (
           <div className="mt-2 rounded-md bg-rose-100/60 border border-rose-200 p-2 text-xs space-y-1 dark:bg-rose-900/40">
             <p className="font-semibold text-rose-800 dark:text-rose-200">환산취득가 미리보기</p>
             {valuationPreview.canApplyMain && valuationPreview.step1Formula && (
@@ -437,9 +435,15 @@ export function RedevelopmentValuationSection({ asset, onChange, isFractionalSpl
                   최초공시 당시 합계 기준시가 = 공시지가 × 면적 + 건물 기준시가 ={" "}
                   <span className="font-mono tabular-nums">{valuationPreview.sumAtFirst.toLocaleString("ko-KR")}</span>
                 </p>
+                {sec164_8Denominator !== null && (
+                  <p className="text-rose-700 dark:text-rose-300">
+                    두 합계가 같아 §164⑧ 준용 분모로 대체 ={" "}
+                    <span className="font-mono tabular-nums">{sec164_8Denominator.toLocaleString("ko-KR")}</span>
+                  </p>
+                )}
                 <p className="text-rose-700 dark:text-rose-300">
                   1단계 (§164⑦ 본문) — 환산 주택가격 = 최초공시 주택가격 ×{" "}
-              <Frac top="취득시 합계 기준시가" bottom="최초공시 당시 합계 기준시가" />
+              <Frac top="취득시 합계 기준시가" bottom={sec164_8Denominator !== null ? "§164⑧ 준용 분모" : "최초공시 당시 합계 기준시가"} />
                 </p>
                 <p className="text-rose-700 font-mono tabular-nums dark:text-rose-300">
                   = <FormulaText value={valuationPreview.step1Formula} /> = {valuationPreview.P_A.toLocaleString("ko-KR")}

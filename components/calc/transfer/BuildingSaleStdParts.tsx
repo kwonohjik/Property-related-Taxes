@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * 일괄양도 §166⑥ 단서 안분 — 「건물(토지 제외)」 · 매수 · 양쪽 소유 · 같은 날 자산의 양도시 기준시가(안분 키) = 토지분 + 건물분.
+ * 판매 블록의 양도시 기준시가 — 「건물(토지 제외)」 · 양쪽 소유 · 같은 날 자산 = 토지분 + 건물분.
+ * 일괄양도 §166⑥ 단서 안분 키(매수 — PR-1)와 부담부증여 양도시 기준시가(§159 평가·환산 분모 — PR-3)가 같은 모양이다.
  *
  * 판매 블록(`CompanionSaleModeBlock`)은 종전에 `StandardPriceInput`(토지 조회)을 그려 총액 칸에 토지분만 썼다.
  * - ③ 취득 정보에 양도시 두 칸이 이미 있으면(`buildingTransferPartsInAcqSection` — 매수·환산) 같은 폼 필드를 두 번 그리지 않는다:
@@ -23,6 +24,7 @@ export function BuildingSaleStdParts(props: {
   shareNote?: string;
 }) {
   const { asset, onAssetChange } = props;
+  const bg = asset.transferType === "burdened_gift";
   const total = (
     <BuildingStdTwoPartsTotal
       label="양도시 기준시가"
@@ -53,11 +55,16 @@ export function BuildingSaleStdParts(props: {
         onAreaChange={(v) => onAssetChange({ transferArea: v })}
         referenceDate={props.transferDate}
         jibun={asset.addressJibun || undefined}
-        hint={props.shareNote ?? "안분 비율 분모(§166⑥ 단서)의 토지분 = 양도일 직전 고시 ㎡당 개별공시지가 × 토지 면적 (소득세법 §99①1호 가목)"}
+        hint={
+          props.shareNote ??
+          (bg
+            ? "증여일(양도일) 토지분 — 증여가액·양도가액(소득세법 시행령 §159)과 환산 분모의 가목 = 직전 고시 ㎡당 개별공시지가 × 토지 면적"
+            : "안분 비율 분모(§166⑥ 단서)의 토지분 = 양도일 직전 고시 ㎡당 개별공시지가 × 토지 면적 (소득세법 §99①1호 가목)")
+        }
         landStdPriceTestId="sale-land-std-transfer"
         pricePerSqmTestId="sale-land-std-transfer-persqm"
       />
-      <TransferBuildingStdFields asset={asset} onChange={onAssetChange} transferDate={props.transferDate} placement="apportion" />
+      <TransferBuildingStdFields asset={asset} onChange={onAssetChange} transferDate={props.transferDate} placement={bg ? "bgTransfer" : "apportion"} />
       {total}
     </div>
   );

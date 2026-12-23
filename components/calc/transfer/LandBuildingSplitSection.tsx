@@ -48,6 +48,8 @@ import { isPreDeemedLandPart } from "@/lib/tax-engine/transfer-split-part-cause"
 import { sharesAcqLandPriceYear } from "@/lib/calc/building-std-batch-apply";
 import { acqLandPriceFillOf } from "@/lib/calc/building-std-batch-apply";
 import { landPriceFillPatch } from "@/lib/calc/building-std-batch-apply";
+import { LandSec164PerSqmButton } from "./LandSec164PerSqmButton";
+import { splitLandSec164ButtonShown } from "@/lib/calc/building-land-sec164";
 
 export type { PartAcqMode };
 
@@ -152,6 +154,8 @@ export function PartAcqStdPrice(props: {
   const stdPriceAddress = stdPriceAddressOf(asset);
 
   if (props.part === "land") {
+    // P6 — 토지 취득일이 1990.8.30. 전이면 「§164④ 환산 계산」(계산에 쓰이는 소유 토지 칸만 — 비소유·실거래가 안내가 붙은 카드는 뺀다).
+    const sec164Shown = !props.notOwnedReason && !props.calcUnusedNote && splitLandSec164ButtonShown(asset);
     return (
       // testid는 **카드 wrapper**에 둔다 — 내부 면적 input으로 카드 존재를 대리 판정하면
       // 카드가 남고 면적 칸만 빠졌을 때 거짓 통과한다(계획서 §7 testid 계획).
@@ -177,9 +181,23 @@ export function PartAcqStdPrice(props: {
           area={parseDecimal(asset.acquisitionArea) || undefined}
           referenceDate={asset.landAcquisitionDate}
           jibun={asset.addressJibun}
-          hint="토지 취득일 직전 고시 개별공시지가 (원/㎡) — 건물 취득일이 아니다 (소득령 §164③)"
+          hint={
+            sec164Shown
+              ? "토지 취득일이 1990.8.30. 개별공시지가 고시 전 — 아래 「§164④ 환산 계산」으로 ㎡당 가액을 구해 넣으세요(소득세법 시행령 §164④)"
+              : "토지 취득일 직전 고시 개별공시지가 (원/㎡) — 건물 취득일이 아니다 (소득령 §164③)"
+          }
           landStdPriceTestId="split-land-std-acq-total"
         />
+        {sec164Shown && (
+          <LandSec164PerSqmButton
+            testIdPrefix="split-land-sec164"
+            area={asset.acquisitionArea}
+            acquisitionDate={asset.landAcquisitionDate}
+            transferDate={props.transferDate}
+            jibun={asset.addressJibun}
+            onApply={(v) => onChange({ standardPricePerSqmAtAcq: v })}
+          />
+        )}
         <FieldCard field="acquisitionArea" label="토지 면적" unit="㎡" hint="토지분 기준시가 = ㎡당 공시지가 × 이 면적">
           <DecimalInput
             value={asset.acquisitionArea}

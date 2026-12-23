@@ -627,7 +627,7 @@ export function validateGeneralBuildingAsset(
       !asset.useEstimatedAcquisition &&
       !parseAmount(asset.fixedAcquisitionPrice)
     )
-      return fieldError("fixedAcquisitionPrice", `${label}: 토지·건물 일괄 취득가액을 입력하세요. (사례 33: 토지·원건물 일괄 실거래가)`);
+      return fieldError("fixedAcquisitionPrice", `${label}: 토지·건물 일괄 취득가액을 입력하세요. (토지·원건물 일괄 실거래가)`);
 
     // 이전 입력 형식 필요경비 × 파트 가격 대체 — 엔진이 덮어써 사라진다(E-1 Q-5 a). 칸을 나눠 입력하게 한다.
     if (gbExtensionLegacyExpenseUnused(asset, formTransferDate))

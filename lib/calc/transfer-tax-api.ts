@@ -48,6 +48,7 @@ import { successorRightActualAcquisition } from "./transfer-successor-right";
 import { buildPresaleRightsPayload } from "./presale-rights-payload";
 import { isReceiveOnlyFiling } from "./redev-field-scope";
 import { successorRightStdPriceAtAcq } from "./transfer-successor-right";
+import { multiParcelIgnoresAssetSec163_9 } from "./multi-parcel-sec163-9";
 import { buildParcelsPayload } from "./transfer-tax-api-parcels";
 import { buildBundledPrimaryPayload } from "./transfer-tax-api-bundled";
 import { postTransferCalc } from "./transfer-tax-api-post";
@@ -736,7 +737,8 @@ export function buildTransferTaxRequestBody(formInput: TransferFormData): Record
     // ── 1990.8.30. 이전 취득 토지 기준시가 환산 (자산-수준 필드 사용, 단건·다건 공용 헬퍼) ──
     // ⑬ pre1990 토지등급 — 환산 모드(`hasPre1990`)뿐 아니라 §163⑨1호 ②(가목) 산출에도 필요하다.
     //    `hasPre1990ForSec164`는 override를 켜지 않고 payload만 공급한다(G-1 입력 계층 분리).
-    ...(hasPre1990 || hasPre1990ForSec164
+    //    다필지 상속·증여 토지는 그 칸(②)을 숨기고 엔진도 필지 칸만 읽는다 — 남은 등급 값이 결과에 쓰이지 않는 환산 단계를 남겼다(3차 PR-F 리뷰 M-1).
+    ...((hasPre1990 || hasPre1990ForSec164) && !multiParcelIgnoresAssetSec163_9(primary)
       ? buildPre1990LandPayload(primary, form.transferDate)
       : {}),
     // ⑬ 의제취득일 전 매수 영 §176조의2④ — 1차 범위 자산이고 실제 취득일이 1985.1.1. 전일 때만(⑤⑧과 같은 leaf)

@@ -8,12 +8,15 @@
  *   P-2 건물 섹션의 「건물 기준시가 계산」 런처가 **1개**이고 모달이 실제로 열린다
  *       (종전에는 이 자산에 계산기 진입점이 아예 없었다 — "수동 입력")
  *   P-3 §164⑦ 미발동(취득일 ≥ 최초공시일)이면 두 섹션·런처가 없고 단일 라목값 칸이 뜬다
+ *   P-4 두 합계가 같으면 §164⑧ 준용 안내로 막고, 최초공시일을 비우면 직접 입력으로 이어진다
+ *   P-5 「§164⑧ 준용 가액 계산」 — 전기 자료를 채워 적용하면 결과까지 같은 산식·값이 나온다
  */
 import { test, expect, type Page } from "@playwright/test";
+import { seedWithDeclaredRoster } from "./_helpers/roster-for-declared-count";
 import { makeDefaultAsset } from "../lib/stores/calc-wizard-asset-factory";
 
 function seedForm(acquisitionDate: string) {
-  return {
+  return seedWithDeclaredRoster({
     state: {
       formData: {
         assets: [{
@@ -49,6 +52,8 @@ function seedForm(acquisitionDate: string) {
         filingDate: "2026-04-30",
         contractTotalPrice: "420000000",
         householdHousingCount: "2",
+        householdNoOtherHousesConfirmed: true,
+        householdNoPresaleRightsConfirmed: true,
         isRegulatedArea: false,
         wasRegulatedAtAcquisition: false,
         isUnregistered: false,
@@ -56,7 +61,7 @@ function seedForm(acquisitionDate: string) {
       pendingMigration: false,
     },
     version: 0,
-  };
+  });
 }
 
 async function openAssetStep(page: Page, acquisitionDate: string) {
@@ -143,5 +148,94 @@ test.describe("재개발 §164⑦ PHD — 기준시가 항목축 재편", () => 
 
     await next.click();
     await expect(page.getByRole("button", { name: "보유 상황", exact: true })).toHaveAttribute("aria-current", "step");
+  });
+
+  test("P-5: 계산 버튼 → 전기 자료(조회·건물 계산기·조정월수) → 적용 → 결과에 준용 산식", async ({ page }) => {
+    test.setTimeout(120_000);
+    // 보광동 실제 응답(2026-12-23 실호출)의 가격·공시일 — 취득 2005-04-09의 취득당시는 2004년분, 전기는 2003년분이다.
+    const NOTICE: Record<string, { price: number; announcedDate: string }> = {
+      "2003": { price: 945000, announcedDate: "2003-06-30" },
+      "2004": { price: 1360000, announcedDate: "2004-06-30" },
+      "2005": { price: 2120000, announcedDate: "2005-05-31" },
+    };
+    await page.route("**/api/address/standard-price**", (route) => {
+      const year = new URL(route.request().url()).searchParams.get("year") ?? "";
+      const hit = NOTICE[year];
+      return route.fulfill({ status: hit ? 200 : 404, json: hit ? { ...hit, year, priceType: "land_price" } : { error: { message: "없음" } } });
+    });
+    await openAssetStep(page, "2005-04-09");
+
+    // 오류를 누르면 계산 버튼으로 온다
+    await page.getByRole("button", { name: "다음", exact: true }).click();
+    await page.getByRole("button", { name: /§164⑧을 준용해야/ }).click();
+    const launcher = page.getByRole("button", { name: "§164⑧ 준용 가액 계산", exact: true });
+    await expect(launcher).toBeFocused();
+    await launcher.click();
+
+    const modal = page.getByRole("dialog").filter({ has: page.getByTestId("sec164-7-proviso-form") });
+    await modal.getByRole("button", { name: "전기 공시지가 조회" }).click();
+    await expect(modal.getByTestId("sec164-7-prior-land")).toHaveValue("945,000");
+    await expect(modal.getByTestId("sec164-7-adjust-months")).toHaveValue("12");
+    await expect(modal.getByRole("button", { name: "적용", exact: true })).toBeDisabled();
+
+    // 모달 위에 건물 기준시가 계산기를 겹쳐 열고 전기(2004년) 한 시점을 적용한다
+    await modal.getByRole("button", { name: "전기 건물 기준시가 계산" }).click();
+    const calc = page.getByRole("dialog").filter({ hasText: "계산 후 적용할 시점의 금액을" });
+    await expect(calc.getByText("2004년", { exact: true }).first()).toBeVisible();
+    await calc.getByText("구조 선택").first().click();
+    await page.getByRole("listbox").getByRole("option", { name: /철근콘크리트조/ }).first().click();
+    await calc.getByText("용도 선택").first().click();
+    await page.getByRole("listbox").getByRole("option", { name: /단독주택/ }).first().click();
+    await calc.getByPlaceholder("연면적").fill("60");
+    await calc.getByPlaceholder("신축연도 (4자리)").fill("1980");
+    await calc.getByRole("button", { name: "공시지가 조회" }).first().click();
+    await calc.getByRole("button", { name: /계산하기/ }).click();
+    await calc.getByRole("button", { name: /취득시.*적용|적용.*취득시/ }).click();
+    await expect(calc).toBeHidden();
+    await expect(modal.getByTestId("sec164-7-prior-building")).not.toHaveValue("");
+
+    // 계산기 값 대신 직접 넣어도 된다 — 손계산 값과 원 단위로 맞추려고 바꾼다
+    // 전기 합계 85,131,200 · 분모 126,141,866 = 122,987,200 + (122,987,200 − 85,131,200) × 1 ÷ 12
+    const building = modal.getByTestId("sec164-7-prior-building");
+    await building.click();
+    await building.press("ControlOrMeta+a");
+    await building.pressSequentially("6507200");
+    await expect(modal.getByTestId("sec164-7-proviso-price")).toHaveText("83,849,236");
+    await modal.getByRole("button", { name: "적용", exact: true }).click();
+    await expect(modal).toBeHidden();
+    await expect(page.getByTestId("redev-phd-proviso-applied")).toContainText("85,131,200");
+    await expect(page.getByText("환산취득가 미리보기").locator("..")).toContainText("190,566,445");
+
+    // 결과까지 — 요청에 전기 자료가 실리고 결과 카드가 같은 산식을 보인다
+    const calcResponse = page.waitForResponse((r) => r.url().includes("/api/calc/transfer") && r.request().method() === "POST", { timeout: 60_000 });
+    for (const step of ["보유 상황", "감면·공제", "가산세"]) await page.getByRole("button", { name: step }).first().click();
+    await page.getByRole("button", { name: /계산하기/ }).last().click();
+    const res = await calcResponse;
+    const json = await res.json();
+    expect(res.status(), JSON.stringify(json).slice(0, 800)).toBe(200);
+    expect(res.request().postDataJSON().redevelopment).toMatchObject({ priorLandPricePerSqm: 945_000, priorBuildingStdPrice: 6_507_200, stdPriceAdjustMonths: 12 });
+    expect(json.data.result.redevelopmentDetail.preApproval.apportionedAcquisition).toBe(190566445);
+    const detail = page.getByTestId("redev-sec164-8-proviso-detail").first();
+    await expect(detail).toContainText("126,141,866");
+    await expect(detail).toContainText("83,849,236");
+    // 전기 건물 기준시가 계산서도 «전기» 제목으로 나온다
+    await expect(page.getByText(/전기 · 재개발 환산 §164⑧ 준용 \(2004년\)/).first()).toBeAttached();
+  });
+
+  test("P-6: 최초공시일의 월·일을 0부터 다시 쳐도 화면이 유지된다", async ({ page }) => {
+    test.setTimeout(60_000);
+    await openAssetStep(page, "2005-04-09");
+    const crashes: string[] = [];
+    page.on("pageerror", (e) => crashes.push(e.message));
+    const date = page.locator('[data-field="redevFirstDisclosureDate"]');
+    for (const [label, typed, shown] of [["월", "05", "05"], ["일", "09", "09"]] as const) {
+      const box = date.getByLabel(label, { exact: true });
+      await box.click();
+      await box.press("ControlOrMeta+a");
+      await box.pressSequentially(typed, { delay: 80 });
+      await expect(box).toHaveValue(shown);
+    }
+    await expect(page.getByTestId("redev-phd-same-sum-notice")).toBeVisible();
+    expect(crashes).toEqual([]);
   });
 });

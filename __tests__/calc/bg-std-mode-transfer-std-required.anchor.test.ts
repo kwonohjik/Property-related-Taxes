@@ -69,8 +69,6 @@ async function route(f: TransferFormData) {
 describe("S-1~S-5 — 비우면 ⑧이 칸을 짚고, ⑧을 건너뛰어도 400", () => {
   const cases: [string, A, A][] = [
     ["S-1 주택", H, { standardPriceAtTransfer: "" }],
-    // 건물은 증여일 기준시가도 필수 — 양도시 기준시가와 같은 값(종전 엔진 대체값)이라 세액 불변 · 비운 칸은 양도시 기준시가가 먼저 짚힌다
-    ["S-2 건물", { ...H, assetKind: "building", bgGiftBuildingStdPriceAtTransfer: "400000000" }, { standardPriceAtTransfer: "" }],
     ["S-3 상가", { ...H, assetKind: "commercial_building" }, { standardPriceAtTransfer: "" }],
     ["S-4 토지", { ...H, assetKind: "land", transferArea: "100", acquisitionArea: "100" }, { standardPriceAtTransfer: "", standardPricePerSqmAtTransfer: "" }],
   ];
@@ -86,6 +84,23 @@ describe("S-1~S-5 — 비우면 ⑧이 칸을 짚고, ⑧을 건너뛰어도 400
       expect(r.text).toMatch(ENGINE);
     });
   }
+
+  // 건물(토지 제외)은 기준시가 = 토지분 + 건물분 두 칸이다(계획서 building-std-land-only-other-paths PR-3) — 총액은 읽기 전용 합계라
+  //   「비움」은 부분 칸(건물분)을 비우는 것이고 ⑧은 그 칸을 짚는다. 두 부분의 합은 주택 시료 총액과 같아(400M/200M) 세액 불변.
+  //   건물은 증여일 기준시가도 필수 — 양도시 기준시가와 같은 값(종전 엔진 대체값).
+  it("S-2 건물 — 채우면 세액 11,332,800 · 양도시 건물분을 비우면 ⑧ buildingStandardPriceAtTransfer + 400", async () => {
+    const fill: A = {
+      ...H, assetKind: "building", bgGiftBuildingStdPriceAtTransfer: "400000000", acquisitionArea: "100", transferArea: "100",
+      standardPricePerSqmAtAcq: "1500000", buildingStandardPriceAtAcq: "50000000", standardPricePerSqmAtTransfer: "3000000", buildingStandardPriceAtTransfer: "100000000",
+    };
+    expect(issues(form([fill]))).toEqual([]);
+    expect((await route(form([fill]))).tax).toBe(11_332_800);
+    const f = form([{ ...fill, buildingStandardPriceAtTransfer: "", standardPriceAtTransfer: "" }]);
+    expect(issues(f)[0]?.field).toBe("buildingStandardPriceAtTransfer");
+    const r = await route(f);
+    expect(r.status).toBe(400);
+    expect(r.text).toMatch(ENGINE);
+  });
 
   it("S-5 재개발 완공 아파트 — 채우면 115,169,714 · 비우면 ⑧ + 400", async () => {
     const RD: A = {

@@ -22,6 +22,7 @@
  * - 사례 44~46: 완공 APT 양도 / 주택출자 (환산납부 / 실가납부 / 실가수령)
  */
 import type { TemporaryTwoHouseDelayReason } from "./transfer.types";
+import type { Sec164_8AppliedDetail } from "../sec164-7-proviso";
 
 // ──────────────────────────────────────────────────────────────────────────────
 // 입력 타입
@@ -248,6 +249,14 @@ export interface RedevelopmentInfo {
 
   /** 최초공시 당시 건물 기준시가 (원, 총액). 본문 발동 시 필수. */
   buildingStdPriceAtFirst?: number;
+
+  // §164⑦ 산식 괄호 단서(§164⑧ 준용) — 두 시점 합계가 같을 때만 필요한 전기 자료(`sec164-7-proviso.ts`)
+  /** 전기 토지 ㎡당 단가 (원/㎡) */
+  priorLandPricePerSqm?: number;
+  /** 전기 건물 기준시가 (원, 총액) */
+  priorBuildingStdPrice?: number;
+  /** 기준시가 조정월수 (시행규칙 §80②1호) */
+  stdPriceAdjustMonths?: number;
 
   // ─ deprecated 단일 합산 입력 (옛 인터페이스, schema 호환만 유지) ─
 
@@ -507,6 +516,8 @@ export interface RedevelopmentValuationMeta {
     sumAtFirst: number;
     /** P_A = floor(A × Sum_A / Sum_F) — 취득당시 라목값 추정 */
     computedAcquisitionHousingPrice: number;
+    /** 산식 괄호 단서(§164⑧ 준용)로 분모(Sum_F)를 대체한 내역. 준용하지 않았으면 undefined */
+    sec164_8?: Sec164_8AppliedDetail;
   };
 }
 

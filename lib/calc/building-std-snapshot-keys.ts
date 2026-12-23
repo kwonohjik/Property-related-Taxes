@@ -52,6 +52,8 @@ export function idOfSnapshotKey(key: string): string {
          *    anchor: `__tests__/calc/building-std-snapshot-keys.test.ts` (redev-phd describe)
          */
         .replace(/-redev-phd$/, "")
+        // 재개발 §164⑦ 괄호 단서(§164⑧ 준용)의 **전기** 건물 기준시가 — 한 시점 계산기(`Sec164_7ProvisoModal`)
+        .replace(/-redev-prior-acq$/, "")
         /**
          * 감면 조문 PHD 환산 통합 모달(취득시+최초공시시 단일 스냅샷).
          *
@@ -99,7 +101,8 @@ export function snapshotKeyTimepoint(key: string): "acquisition" | "transfer" | 
   //    계산서로 둔갑**한다. 「대칭을 맞춘다」는 이유로 넣지 말 것.
   // `mx-housing`(겸용 주택분 나목 — 시점별 2키)도 같은 접두 집합에 있어야 한다(한쪽만 고치면 화면·PDF 불일치).
   // `d24`(D2-4 일괄)도 취득 ≤2000이면 2001 dummy 양도 인스턴스를 가진 transfer 스냅샷이다 — `phd`와 같이 거른다(G-7).
-  if (/-(?:phd|d24|gb-ext|gb|cbinh|cb|split|mx-housing|bldinh)-acq(?:-commercial)?$/.test(key)) return "acquisition";
+  // `redev-prior`(재개발 전기 건물 기준시가)는 취득 시점 한 칸만 쓰는 계산기라 양도 쪽 키가 없다(`bldinh`와 같다).
+  if (/-(?:phd|d24|gb-ext|gb|cbinh|cb|split|mx-housing|bldinh|redev-prior)-acq(?:-commercial)?$/.test(key)) return "acquisition";
   if (/-(?:phd|d24|gb-ext|gb|cbinh|cb|split|mx-housing)-transfer(?:-commercial)?$/.test(key)) return "transfer";
   return null;
 }
@@ -185,6 +188,10 @@ export function phdTimepointLabel(key: string): {
   //   `-cb-first`와 같은 시점이다 — 빠지면 결과탭·PDF에 「양도당시」 계산서로 표기된다.
   // `gb-first`는 상가(`cb`·`cbinh`) 캡처 그룹과 **따로** 잡는다 — 상가 그룹에 접두가 늘어도
   //   일반건물이 상가 표기로 새지 않게 한다(G-8).
+  // 전기 계산서 — 계산기는 취득 시점 폼을 빌려 쓰지만 «취득당시»가 아니라 취득 직전 고시분이다. 제목에서 구별한다.
+  if (/-redev-prior-acq$/.test(key)) {
+    return { timepoint: "전기", category: "housing", categoryLabel: "재개발 환산 §164⑧ 준용", order: 0 };
+  }
   const m = key.match(/-(?:(phd|d24)-(acq|first|transfer)|(cb|cbinh)-(first)|(gb)-(first))(-commercial)?$/);
   if (!m) return null;
   // 상가 접두는 **명시 열거**한다 — `m[3] !== undefined`로 쓰면 이 그룹에 다른 접두(예: 일반건물 `gb`)가
