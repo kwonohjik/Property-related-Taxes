@@ -70,7 +70,7 @@
 
 ## 6. 확인 필요
 
-- V-1a: 시가 + 매매사례가액·감정가액(개산공제 base) 모드 세액 차이 — 같은 칸을 읽으므로 방향은 같을 것으로 보이나 재지 않았다.
+- V-1a: ✅ 측정(2026-12-23) — K-6·K-7 토지분만 총액 63,418,928 vs 정상 63,189,104(+229,824). #4668 뒤 ⑧이 막는다(`building-std-land-only-other-paths.plan.md` §12).
 - V-1b: `AcqBuildingStdField` 계산기 prefill의 연면적(`buildingFloorArea`)은 병합하지 않는 값이라 지분 카드에서 비어 있다 — 모달 안에서 입력. 병합 대상에 넣을지는 이 PR 범위 밖.
 - V-1c: `transfer-tax-validate-bg.ts`는 771줄 — 이 변경(+10줄 안팎)으로 800 미만. 분리하지 않는다(파일 크기 정책 트리거 800).
 - V-1d: 지분 카드가 「토지·건물 취득일 다름」·소유자 분리를 따로 켤 수 있는지 — 켤 수 있으면 술어가 거른다(`isSeparateAcquisition`·`effectiveSelfOwns`). 화면 경로는 확인하지 않았다.
