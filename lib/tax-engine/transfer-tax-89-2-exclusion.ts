@@ -79,7 +79,7 @@ import { ARTICLE_89_2_GENERAL_EXCLUSION_LABEL } from "./transfer-tax-89-2-right-
 import type { PresaleRight } from "./types/multi-house-surcharge.types";
 import { isWithinDeadline } from "./civil-period";
 import { TRANSFER } from "./legal-codes";
-import { meetsReplacementHouse } from "./one-house/replacement-house";
+import { meetsReplacementHouse, replacementHouseOriginBlock } from "./one-house/replacement-house";
 import { resolveRedevelopmentRightTiming } from "./one-house/original-member-right";
 import { resolveAcquiredRightTiming } from "./transfer-tax-89-2-acquired-right-timing";
 import {
@@ -309,6 +309,9 @@ function resolveArticle89Clause2Core(
   if (meetsReplacementHouse(input)) {
     return { status: "exception_met", exception: TRANSFER.REPLACEMENT_HOUSE_156_2_5 };
   }
+  // N-02 — 입주권 승계취득(또는 경위 모름)으로 ⑤가 불성립했으면 최종 배제일 때 그 사유를 남긴다(`withClause2TraceNotes`).
+  const replacementOrigin = input.replacementHouse ? replacementHouseOriginBlock(input) : undefined;
+  if (replacementOrigin) trace.replacementHouseOrigin = replacementOrigin;
 
   const open: string[] = [];
 

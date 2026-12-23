@@ -12,6 +12,8 @@ import {
   qualifiesAsInheritanceGeneralHouse,
 } from "./data/inheritance-general-house-era";
 import { isHeirInheritedHouse, isSecondClausePoolHouse } from "./transfer-inheritance-exclusion";
+import { replacementHouseOriginReason, type ReplacementHouseOriginBlock } from "./one-house/replacement-house";
+import { ARTICLE_89_2_GENERAL_EXCLUSION_LABEL } from "./transfer-tax-89-2-right-timing-core";
 
 /**
  * 「상속개시 당시 보유한 주택」(§156의2⑥·⑦ · §156의3④·⑤ 후단) 요건이 날짜로 깨졌거나(`after`) 날짜를 몰라(`unknown`)
@@ -30,6 +32,8 @@ export type Article89Clause2Trace = {
   /** 상속인이 아닌 사람이 유증·사인증여로 받은 권리 종류 — 상속받은 권리로 보지 않았다(`isHeirInheritedRight`) · 확인 필요. */
   nonHeirRights?: PresaleRight["type"][];
   houses?: { kind: "after" | "unknown"; rightTypes: PresaleRight["type"][] };
+  /** §156의2⑤ 대체주택을 선언했으나 입주권 승계취득(또는 경위 모름)으로 불성립(N-02) — 일반 배제 사유·확인 필요로 옮긴다. */
+  replacementHouseOrigin?: ReplacementHouseOriginBlock;
 };
 
 export function withClause2TraceNotes(r: Article89Clause2Result, trace: Article89Clause2Trace): Article89Clause2Result {
@@ -103,14 +107,27 @@ export function withClause2TraceNotes(r: Article89Clause2Result, trace: Article8
   confirm.push(...(trace.mergeConfirmNotes ?? []));
   reasons.push(...(trace.mergeExclusionReasons ?? []));
   basis ??= trace.mergeExclusionReasons?.length ? TRANSFER.RIGHT_ONE_HOUSE_SPECIAL : undefined;
-  if (reasons.length === 0 && confirm.length === 0 && !undeclaredMerge) return r;
+  // N-02 — 대체주택 경위 불성립은 상속 축이 아니라 일반 배제 사유다(일반 배제 카드 라벨 · 상속 축 사유가 함께 있으면 상속 카드가 우선).
+  const generalReasons: string[] = [];
+  if (trace.replacementHouseOrigin) {
+    const text = replacementHouseOriginReason(trace.replacementHouseOrigin);
+    if (trace.replacementHouseOrigin.kind === "successor") generalReasons.push(text);
+    else confirm.push(text);
+  }
+  if (reasons.length === 0 && generalReasons.length === 0 && confirm.length === 0 && !undeclaredMerge) return r;
   return {
     ...r,
     ...(undeclaredMerge ? { undeclaredMergeArticles: undeclaredMerge } : {}),
     // 상속 축 사유가 있으면 상속 카드(종전 id·라벨)가 우선이다 — 일반 배제 라벨(D-47)을 거둔다.
     ...(reasons.length > 0
-      ? { exclusionReasons: [...(r.exclusionReasons ?? []), ...reasons], exclusionBasis: basis ?? r.exclusionBasis, exclusionLabel: undefined }
-      : {}),
+      ? { exclusionReasons: [...(r.exclusionReasons ?? []), ...reasons, ...generalReasons], exclusionBasis: basis ?? r.exclusionBasis, exclusionLabel: undefined }
+      : generalReasons.length > 0
+        ? {
+            exclusionReasons: [...(r.exclusionReasons ?? []), ...generalReasons],
+            exclusionBasis: r.exclusionBasis ? `${r.exclusionBasis} · ${TRANSFER.REPLACEMENT_HOUSE_156_2_5}` : TRANSFER.REPLACEMENT_HOUSE_156_2_5,
+            exclusionLabel: r.exclusionLabel ?? ARTICLE_89_2_GENERAL_EXCLUSION_LABEL,
+          }
+        : {}),
     ...(confirm.length > 0 ? { confirmNotes: [...(r.confirmNotes ?? []), ...confirm] } : {}),
   };
 }

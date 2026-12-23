@@ -3,7 +3,8 @@
  *
  * 일반 주택·완공APT는 정본 판정의 `unmetExceptions`를 `oneHouseJudgmentWarnings`로 옮긴다. 겸용주택은 자체 판정
  * (`judgeMixedUseOneHouseExemption`)이라 그 목록이 없어, 결론(과세)은 같은데 이유가 결과에 없었다.
- * 여기서는 일반 경로가 경고로 옮기는 두 종류(`CALC_WARNING_UNMET_IDS`)만 **같은 leaf·같은 문장**으로 만든다.
+ * 여기서는 일반 경로가 경고로 옮기는 종류(`CALC_WARNING_UNMET_IDS`) 중 두 가지를 **같은 leaf·같은 문장**으로 만든다
+ * (§156의2⑤ 대체주택 경위는 겸용 본체 판정에 대체주택 분기(E-5)가 없어 해당이 없다 — §89② 축은 대체주택 선언을 읽어 그 사유를 §89② 경고로 낸다).
  *
  * - 삭제 전 §154①4호 미충족 — `collectRental4hoUnmet`
  * - §155① 종전·신규 주택 취득 선후 — `collectTemporaryTwoHouseUnmet`과 같은 조건(주택 수 2 · 선후 역전)

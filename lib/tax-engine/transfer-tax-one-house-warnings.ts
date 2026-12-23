@@ -107,7 +107,8 @@ export function oneHouseJudgmentWarnings(
   // OH-38 삭제 전 §154①4호 · §155① 취득 선후(D-1) 미충족이면 판정 메뉴의 「적용되지 않은 특례」와 같은 사유를 낸다.
   for (const u of exemptionResult.unmetExceptions ?? []) {
     if (CALC_WARNING_UNMET_IDS.has(u.id)) {
-      warnings.push(unmetExceptionWarning(u));
+      // §89² 경고가 같은 사유 문장을 이미 냈으면 되풀이하지 않는다(N-02 — 대체주택 경위 사유가 두 경로로 나올 수 있다).
+      if (!u.reasons.some((r) => warnings.some((w) => w.includes(r)))) warnings.push(unmetExceptionWarning(u));
       continue;
     }
     // 2026-11 리뷰 I-10 · 결정 Q-5 — §155⑦ 농어촌주택·§155② 상속주택 불성립 사유도 옮긴다(판정 과세인데 계산기 경고 0건이던 시료 22/29).
