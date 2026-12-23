@@ -117,6 +117,12 @@ describe("ME 다필지 상속·증여 필지 — 환산취득가 차단", () => 
     addPropertyRefines({ useEstimatedAcquisition: false, acquisitionDate: "2015-01-01", transferDate: "2023-02-16", acquisitionCause: "gift", transferType: "burdened_gift", parcels: [{ acquisitionMethod: "estimated" }] }, ctx);
     expect(issues.filter((m) => m.includes("환산취득가액은 쓸 수 없습니다"))).toEqual([]);
   });
+  it("ME-11 가업상속공제 자산 — 같이 실가 고정(§97의2④ 산식에도 환산 자리가 없다 · 리뷰 LOW-3)", async () => {
+    const { parcelEffectiveMethod } = await import("@/lib/calc/multi-parcel-sec163-9");
+    const fb = { ...form(EST("2015-01-01")).assets[0], familyBusinessInheritance: {} } as unknown as AssetForm;
+    expect(parcelEffectiveMethod(fb, { acquisitionMethod: "estimated" })).toBe("actual");
+    expect(parcelEffectiveMethod({ ...fb, acquisitionCause: "purchase" } as AssetForm, { acquisitionMethod: "estimated" })).toBe("estimated");
+  });
   it("ME-10 ⑥ 사이드바 — 상속 환산 저장 필지는 평가액 합 · 매매 환산은 pending", () => {
     const row = (a: Loose) => {
       const r = computeTransferPerAssetSummary(form(a), null).rows[0];

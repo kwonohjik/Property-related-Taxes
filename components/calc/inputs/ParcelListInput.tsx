@@ -193,7 +193,8 @@ export function ParcelListInput({ parcels, totalTransferPrice, onChange, showExp
                 <p className="text-xs text-muted-foreground" data-testid={`parcel-${i}-method-fixed`}>
                   {methodFixedCause === "gift" ? "증여" : "상속"}받은 토지는 {methodFixedCause === "gift" ? "증여일" : "상속개시일"} 현재 평가액이
                   취득가액입니다(소득세법 시행령 §163⑨) — 환산취득가액은 쓰지 않습니다(소득세법 §97①1호 단서).
-                  {" "}1985.1.1. 전에 받은 필지는 아래 카드에서 환산취득가액까지 비교합니다.
+                  {/* V-7 카드가 있는 자산(가업상속 제외)만 — ③은 §164④ 가액을 넣어야 후보가 된다(리뷰 LOW-1) */}
+                  {sec163_9Cause && " 1985.1.1. 전에 받은 필지는 아래 카드에 영 §164④ 가액을 넣으면 환산취득가액까지 비교합니다."}
                 </p>
               ) : (
               <div className="space-y-1.5">
