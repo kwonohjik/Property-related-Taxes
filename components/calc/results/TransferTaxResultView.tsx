@@ -526,15 +526,17 @@ export function TransferTaxResultView({
           </div>
         )}
 
-        {/* 다주택 중과세 상세 */}
-        {result.multiHouseSurchargeDetail && (
+        {/* 다주택 중과세 상세 — 전액 비과세(`isExempt`)면 세율이 쓰이지 않으므로 카드·기산일 줄을 그리지 않는다(고가주택은 `isExempt:false`라 그대로 그린다) */}
+        {result.multiHouseSurchargeDetail && !result.isExempt && (
           <MultiHouseSurchargeDetailCard
             detail={result.multiHouseSurchargeDetail}
             lthdExcludedBySurcharge={result.lthdExclusionReason === "multi_house_surcharge"}
           />
         )}
         {/* MHS2612-MS-16·MS-24·MHS2612-MS-20 — 12의2·구 12호 보유기간 기산일 근거(카드 조건 밖 형제 — 재개발 결과에는 카드가 없어 MS-20 재개발 kind 줄도 여기서 그린다) */}
-        <SurchargeHoldingStartLine evaluation={result.multiHouseSurchargeEvaluation} cardShown={!!result.multiHouseSurchargeDetail} lthdExclusionReason={result.lthdExclusionReason} />
+        {!result.isExempt && (
+          <SurchargeHoldingStartLine evaluation={result.multiHouseSurchargeEvaluation} cardShown={!!result.multiHouseSurchargeDetail} lthdExclusionReason={result.lthdExclusionReason} />
+        )}
 
         {/* 비사업용토지 판정 상세 */}
         {result.nonBusinessLandJudgmentDetail && (
