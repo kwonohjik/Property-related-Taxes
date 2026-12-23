@@ -29,6 +29,7 @@ import { hasPre1990LandEstimation } from "./transfer-pre1990-land-gate";
 import { stdPriceAtTransferComesFromElsewhere } from "./burdened-gift-transfer-price-scope";
 import { isFullFractionalBundle, mergePrimaryBasic, getOwnershipRatio } from "./transfer-tax-api-helpers";
 import { effectiveBundledSaleMode } from "./bundled-sale-mode";
+import { bundleTransferStdIsApportionKey } from "./bundled-sale-mode";
 import { buildCarryoverPayload } from "./transfer-tax-api-carryover";
 import { neutralizeCarryoverDonorSplitForCompanion } from "./transfer-land-part-cause";
 
@@ -56,12 +57,7 @@ export function primaryEngineStdPriceAtTransfer(
    * (계획서 `docs/00-pm/burdened-gift-bundle-residuals.plan.md` Q-3 a · #2346 Q-2 a). 감면이 없으면 세액이 같다(PA-3 11종).
    * 축 B는 안분 키가 없고(총액 × 지분), 부담부증여는 §159가 양도가액을 정해 범위 밖이다.
    */
-  if (
-    form.assets.length >= 2 &&
-    !isFullFractionalBundle(form.assets, form.assetSplitMode) &&
-    effectiveBundledSaleMode(form) === "apportioned" &&
-    primary.transferType !== "burdened_gift"
-  )
+  if (bundleTransferStdIsApportionKey(form) && primary.transferType !== "burdened_gift")
     return parseAmount(primary.standardPriceAtTransfer) || undefined;
   return undefined;
 }

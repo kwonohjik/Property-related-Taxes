@@ -43,6 +43,10 @@ function buildingOnlyAsset() {
     landTransferPrice: "400000000",
     buildingTransferPrice: "100000000",
     landStandardPriceAtTransfer: "240000000",
+    // 양도시 토지분은 ㎡당 공시지가 × 면적으로 받는다 — 소유자 분리 매매 환산의 양도시 총액 = 토지분 + 건물분(읽기 전용 합계)을
+    //   ⑧이 부분 칸으로 검사한다(계획서 building-std-remaining-fixes §6 V-6 · Q-2 a). 2,400,000 × 100 = 240,000,000 · 총액 300M = 240M + 60M — 결과 불변.
+    standardPricePerSqmAtTransfer: "2400000",
+    transferArea: "100",
     buildingStandardPriceAtTransfer: "60000000",
     isOneHousehold: false,
   };
