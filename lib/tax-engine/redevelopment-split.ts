@@ -33,6 +33,7 @@ import {
   splitReceive,
 } from "./redevelopment-settlement";
 import type { RedevelopmentSplitInput, RedevelopmentSplitResult } from "./types/redevelopment-split.types";
+import { compareRedevConversionProviso } from "./redevelopment-transfer-expense";
 import type { RedevelopmentInfo, RedevelopmentValuationMeta } from "./types/transfer-redevelopment.types";
 
 
@@ -55,7 +56,8 @@ import type { RedevelopmentInfo, RedevelopmentValuationMeta } from "./types/tran
  *    ⇒ 이 헬퍼를 `redevelopment-split.ts`로 옮겨 **계산과 표시가 한 함수를 보게** 한다
  *    (`redevelopment.ts`는 이미 이 모듈을 import하므로 방향이 맞다 — 역방향이면 순환이다).
  *
- * 대비: 같은 호 **가목**(인가후)은 §163⑥ 병기가 없어 실제 필요경비만 차감한다 — 무변경.
+ * 대비: 같은 호 **가목**(인가후)은 §163⑥ 병기가 없어 실제 필요경비만 차감한다. 다만 환산·부담부증여 기준시가면 오케스트레이터가
+ * 인가후 칸을 비워 둔다 — 자산 전체가 법 §97②2호(개산공제)다(2026-12-23 B안 · `isRedevLumpOnlyExpense`).
  *
  * `carryoverGiftTax` — 이월과세 증여세 상당액(「소득세법」 §97의2①3호 · 시행령 §163의2②)은 택일 **밖의 독립 산입항**이라 택일 결과에 **더한다**
  * (§159 STEP 5.7이 개산공제·실비 모두 위에 얹는 것과 같다). 값은 `computeRedevelopmentSplit`이 한도를 적용한 `carryoverGiftTaxApplied`다.
@@ -82,8 +84,8 @@ export type { RedevelopmentSplitInput, RedevelopmentSplitResult } from "./types/
 export function computeRedevelopmentSplit(
   input: RedevelopmentSplitInput,
 ): RedevelopmentSplitResult {
-  const { redevelopment, acquisitionDate, transferPrice, useEstimatedAcquisition } =
-    input;
+  const { acquisitionDate, transferPrice, useEstimatedAcquisition } = input;
+  let { redevelopment } = input;
 
   // ─ Step A: 인가전 분 취득가액 결정 (실가 or 환산) ─
   let oldAcquisitionPrice: number;
@@ -162,6 +164,23 @@ export function computeRedevelopmentSplit(
     valuationMeta.lumpDeductionBase = lumpBase;
   }
 
+  // ─ Step B′: 「소득세법」 §97②2호 단서 (2026-12-23 B안) ─
+  // 가목(환산취득가액 + 개산공제) < 나목(자본적지출·양도비 합계)이면 나목을 필요경비로 한다 — 환산취득가액·개산공제를 빼지 않고
+  // 나목 전액을 인가 전 분 필요경비 자리(택일의 실비 쪽)에 둔다. 그러면 아래 Step C와 각 분기(수령의 나목·청산금분 안분 포함)가
+  // 단독 신고(`computeAptReceive` receiveOnly)와 같은 모양으로 흐른다. 나목은 오케스트레이터가 환산 · 부담부증여 아님일 때만 싣는다.
+  const conversionProviso = compareRedevConversionProviso(
+    input.conversionProvisoDirectSide,
+    oldAcquisitionPrice,
+    estimatedLumpDeduction,
+  );
+  if (conversionProviso?.chosen === "direct") {
+    oldAcquisitionPrice = 0;
+    estimatedLumpDeduction = 0;
+    redevelopment = { ...redevelopment, preApprovalExpenses: conversionProviso.directSide };
+  }
+  const withProviso = (r: RedevelopmentSplitResult): RedevelopmentSplitResult =>
+    conversionProviso ? { ...r, conversionProviso } : r;
+
   // ─ Step C: 인가전 양도차익 ─
   // 양도가액(의제) = 권리가액
   // 양도차익 = 권리가액 − 취득가액 − **필요경비(택일)**
@@ -181,7 +200,7 @@ export function computeRedevelopmentSplit(
   const isApt = redevelopment.subject === "apt";
 
   if (isApt && isPay) {
-    return computeAptPay({
+    return withProviso(computeAptPay({
       preApprovalGain: preApprovalGainBeforeAdjust,
       oldAcquisitionPrice,
       transferPrice,
@@ -190,11 +209,11 @@ export function computeRedevelopmentSplit(
       estimatedLumpDeduction,
       carryoverGiftTaxApplied,
       carryoverGiftTaxCap,
-    });
+    }));
   }
 
   if (isApt && !isPay) {
-    return computeAptReceive({
+    return withProviso(computeAptReceive({
       preApprovalGain: preApprovalGainBeforeAdjust,
       oldAcquisitionPrice,
       transferPrice,
@@ -205,11 +224,11 @@ export function computeRedevelopmentSplit(
       carryoverGiftTaxCap,
       carryoverGiftTaxExpense: input.carryoverGiftTaxExpense,
       conversionProvisoEligible: input.debtFraction === undefined && valuationMeta?.method.startsWith("estimated") === true,
-    });
+    }));
   }
 
   if (!isApt && isPay) {
-    return computeRightPay({
+    return withProviso(computeRightPay({
       preApprovalGain: preApprovalGainBeforeAdjust,
       oldAcquisitionPrice,
       transferPrice,
@@ -218,11 +237,11 @@ export function computeRedevelopmentSplit(
       estimatedLumpDeduction,
       carryoverGiftTaxApplied,
       carryoverGiftTaxCap,
-    });
+    }));
   }
 
   // !isApt && !isPay
-  return computeRightReceive({
+  return withProviso(computeRightReceive({
     preApprovalGain: preApprovalGainBeforeAdjust,
     oldAcquisitionPrice,
     transferPrice,
@@ -231,7 +250,7 @@ export function computeRedevelopmentSplit(
     estimatedLumpDeduction,
     carryoverGiftTaxApplied,
     carryoverGiftTaxCap,
-  });
+  }));
 }
 
 // ──────────────────────────────────────────────────────────────────────────────

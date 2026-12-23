@@ -177,7 +177,7 @@ describe("RC-3 대조군 — 다른 경로의 칸·안내는 그대로다", () =
     expect(redevPreApprovalExpensesUnused(a)).toBe(true);
     const v = ui(a);
     expect([v.field, v.lump]).toEqual([false, true]);
-    expect(v.violet).toContain("넣지 마세요");
+    expect(v.violet).toContain("인가 전 지출을 포함한 자본적지출·양도비 합계를 이 칸에 넣으면"); // 2026-12-23 B안 — §97②2호 단서 비교에 넣는다
   });
 
   it("부담부증여 이월과세는 범위 밖(이월과세 ② 토글을 읽지 않는다)", () => {

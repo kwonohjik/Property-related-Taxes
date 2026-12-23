@@ -678,7 +678,11 @@ export function emitRedevelopmentSteps(
         ? redev.preApproval.expenses - (redev.preApproval.carryoverGiftTaxExpense ?? 0)
         : preApprovalNecessaryExpense(preApprovalLumpDeduction, redevInfo.preApprovalExpenses);
   const preApprovalExpenseLabel =
-    preApprovalLumpDeduction > 0 ? "개산공제(시행령 §163⑥)" : "필요경비(법 §97①2·3호)";
+    preApprovalLumpDeduction > 0
+      ? "개산공제(시행령 §163⑥)"
+      : redev.conversionProvisoComparison?.chosen === "direct"
+        ? "자본적지출·양도비 등(법 §97②2호 단서)"
+        : "필요경비(법 §97①2·3호)";
   // 이월과세 증여세 상당액(「소득세법」 §97의2①3호)은 택일 밖의 산입항이라 따로 적는다 — 없으면 종전 산식 그대로.
   const preApprovalGiftTax = redev.preApproval.carryoverGiftTaxExpense ?? 0;
   steps.push({

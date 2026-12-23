@@ -80,11 +80,11 @@ const CARRY_DATES = { transferDate: "2026-02-16", filingDate: "2026-04-30" };
 
 const HEAD = "「직접 귀속 필요경비 — 이전 입력 형식」은 재개발·재건축 완공 아파트와 조합원입주권에서는 계산에 쓰이지 않습니다(";
 const FIELD = "금액을 「자본적 지출액」과 「양도비」 칸에 나눠 입력하고(원조합원이 관리처분계획 인가 전에 쓴 비용은 「인가전 분 필요경비」) 이 칸은 비우세요.";
-const LUMP =
-  "자본적 지출 중 관리처분계획 인가 후에 쓴 금액은 「자본적 지출액」 칸에, 양도비는 「양도비」 칸에 나눠 입력하고 이 칸은 비우세요. " +
-  "인가 전에 쓴 비용은 개산공제로 대신하므로 따로 입력하지 않습니다.";
-const RECEIVE_ONLY = "인가 전에 쓴 비용을 포함해 자본적 지출은 「자본적 지출액」 칸에, 양도비는 「양도비」 칸에 나눠 입력하고 이 칸은 비우세요.";
-const RECEIVE_ONLY_BG = "필요경비는 개산공제로 계산하므로 이 칸은 비우세요.";
+// 2026-12-23 B안 — 개산공제 모드는 단독 신고·동시신고 모두 인가 전 지출까지 두 칸에 넣는다(§97②2호 단서 비교). 부담부증여는 비교가 없어 비운다.
+const LUMP = "인가 전에 쓴 비용을 포함해 자본적 지출은 「자본적 지출액」 칸에, 양도비는 「양도비」 칸에 나눠 입력하고 이 칸은 비우세요.";
+const LUMP_BG = "필요경비는 개산공제로 계산하므로 이 칸은 비우세요.";
+const RECEIVE_ONLY = LUMP;
+const RECEIVE_ONLY_BG = LUMP_BG;
 
 /** [이름, 폼(옛 칸 7백만 포함), ③에 인가전 분 칸이 있는가, 문구 뒷 문장] — 계획서 §1 V-1 표의 경로 */
 const CASES: [string, TransferFormData, boolean, string][] = [
@@ -94,8 +94,8 @@ const CASES: [string, TransferFormData, boolean, string][] = [
   ["이월과세 완공 APT 증여자 기준", form([carryApt({ directExpenses: "7000000" })], "700000000", CARRY_DATES), true, FIELD],
   ["완공 APT 환산", form([apt(1, { ...EST, directExpenses: "7000000" })], "700000000"), false, LUMP],
   ["원조합원 입주권 환산", form([right(1, { ...EST, directExpenses: "7000000" })], "700000000"), false, LUMP],
-  ["부담부증여 완공 APT 시가·환산(K-5)", form([bgApt({ directExpenses: "7000000" })], "1500000000", BG_DATES), false, LUMP],
-  ["부담부증여 완공 APT 기준시가", form([bgApt({ bgValuationMode: "sangjeungbeop_standard", standardPriceAtAcq: "300,000,000", directExpenses: "7000000" })], "1500000000", BG_DATES), false, LUMP],
+  ["부담부증여 완공 APT 시가·환산(K-5)", form([bgApt({ directExpenses: "7000000" })], "1500000000", BG_DATES), false, LUMP_BG],
+  ["부담부증여 완공 APT 기준시가", form([bgApt({ bgValuationMode: "sangjeungbeop_standard", standardPriceAtAcq: "300,000,000", directExpenses: "7000000" })], "1500000000", BG_DATES), false, LUMP_BG],
   ["함께 양도 둘째 자산 완공 APT 환산", form([land(1), apt(2, { ...EST, directExpenses: "7000000" })], "1000000000"), false, LUMP],
   ["단독 신고 환산", form([roEst({ directExpenses: "7000000" })], "20000000"), false, RECEIVE_ONLY],
   [
@@ -114,7 +114,7 @@ const legacyIssues = (f: TransferFormData) =>
 const expenseSection = (a: AssetForm, transferDate: string) => {
   const { container } = render(<AssetSectionExpense asset={a} onChange={() => {}} totalTransferExpense="" isSingleAsset isNonPrimaryAsset={false} transferDate={transferDate} />);
   const text = (id: string) => container.querySelector(`[data-testid="${id}"]`)?.textContent ?? null;
-  const out = { legacy: text("redev-legacy-expense-unused-notice"), postApproval: text("redev-expense-post-approval-notice") };
+  const out = { legacy: text("redev-legacy-expense-unused-notice"), postApproval: text("redev-expense-post-approval-notice"), bgUnused: text("bg-expense-unused-notice") };
   cleanup();
   return out;
 };
@@ -144,16 +144,16 @@ describe("LM-1 문구는 ③ 인가전 분 칸 유무로 갈리고 ⑧·⑤가 �
 describe("LM-2 같은 ④의 보라 안내와 방향이 같다", () => {
   it.each(CASES)("%s", (_n, f, preField, tail) => {
     const a = lastAsset(f);
-    const { legacy, postApproval } = expenseSection(a, f.transferDate);
+    const { legacy, postApproval, bgUnused } = expenseSection(a, f.transferDate);
     if (preField) {
       expect(legacy).toContain("「인가전 분 필요경비」");
       return;
     }
     // 칸이 없는 경로 — 화면에 없는 칸을 지목하지 않는다
     expect(legacy).not.toContain("인가전 분 필요경비");
-    if (tail === LUMP) expect(postApproval).toContain("인가 전 비용은 이 칸에 넣지 마세요");
-    if (tail === RECEIVE_ONLY) expect(postApproval).toContain("인가 전 지출을 포함한 자본적지출·양도비 합계를 이 칸에 넣으면");
-    if (tail === RECEIVE_ONLY_BG) expect(postApproval).toContain("단서 비교가 계산에 반영되지 않으므로");
+    if (tail === LUMP) expect(postApproval).toContain("인가 전 지출을 포함한 자본적지출·양도비 합계를 이 칸에 넣으면");
+    // 부담부증여 — 보라 안내(K-5) 또는 기준시가 모드의 노랑 안내(칸 숨김 · `bgExpenseUnusedBasis`)가 「쓰이지 않는다」고 말한다.
+    if (tail === LUMP_BG) expect(postApproval ?? bgUnused).toMatch(/단서 비교가 계산에 반영되지 않으므로|자본적지출·양도비는 계산에 쓰이지 않습니다/);
   });
 });
 

@@ -77,11 +77,12 @@ test("완공 APT 환산 + 이전 형식 필요경비: 화면에 없는 「인가
   await page.getByRole("button", { name: "다음", exact: true }).click();
   const notice = page.getByTestId("redev-legacy-expense-unused-notice");
   await expect(notice).toHaveText(redevLegacyExpenseUnusedMessage(asset as unknown as AssetForm));
-  await expect(notice).toContainText("인가 전에 쓴 비용은 개산공제로 대신하므로 따로 입력하지 않습니다.");
+  // 2026-12-23 B안 — 환산이면 인가 전 지출까지 ④ 두 칸에 넣는다(「소득세법」 §97②2호 단서 비교).
+  await expect(notice).toContainText("인가 전에 쓴 비용을 포함해 자본적 지출은 「자본적 지출액」 칸에");
   await expect(notice).not.toContainText("인가전 분 필요경비");
   // ③에는 그 칸 대신 개산공제 안내가 있다 — 두 안내가 같은 방향이다
   await expect(page.getByTestId("redev-pre-expense-lump-notice")).toHaveCount(1);
-  await expect(page.getByTestId("redev-expense-post-approval-notice")).toContainText("인가 전 비용은 이 칸에 넣지 마세요");
+  await expect(page.getByTestId("redev-expense-post-approval-notice")).toContainText("인가 전 지출을 포함한 자본적지출·양도비 합계를 이 칸에 넣으면");
   await expect.poll(() => page.evaluate(inField, "directExpenses")).toBe(true);
 
   await page.locator('[data-field="directExpenses"]').locator("input").first().fill("");

@@ -214,7 +214,8 @@ describe("API 변환 — 숨은 인가전 분 칸이 나목에 들어가지 않�
     expect(p.postApprovalExpenses).toBe(100_000_000);
   });
 
-  it("동시신고는 종전과 같다", () => {
-    expect(buildRedevelopmentPayload(asset({ redevReceiveOnlyMode: "no" })).preApprovalExpenses).toBe(70_000_000);
+  // 2026-12-23 B안 — 동시신고 환산도 §97②2호 단서 나목을 비교하므로 숨은 칸 값을 보내지 않는다(종전 70,000,000 전송 · 엔진은 택일로 무시했다).
+  it("동시신고 환산도 칸이 숨으므로 보내지 않는다", () => {
+    expect(buildRedevelopmentPayload(asset({ redevReceiveOnlyMode: "no" })).preApprovalExpenses).toBe(0);
   });
 });
