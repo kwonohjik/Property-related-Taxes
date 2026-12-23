@@ -148,10 +148,11 @@ describe("재개발APT·입주권 × 지분 분할 취득 (축 B)", () => {
     const b = await run(axisB(APT));
     expect(single.json.data?.mode).toBe("single");
     expect(b.json.data?.mode).toBe("bundled");
-    // 카드별 독립 floor로 1원까지 갈린다 — 같은 금액을 인가 전 칸·자본적지출 칸으로 나눠 넣어도 453,734,442 ↔ 453,734,443으로 같다(양도비 안분과 무관).
+    // 카드별 독립 floor로 1원까지 갈린다(양도비 귀속과 무관).
     expect(Math.abs(Number(b.json.data?.aggregated?.totalTax) - Number(single.json.data?.result?.totalTax))).toBeLessThanOrEqual(1);
     // 값이 0이면 위 단언이 공허해진다.
-    expect(single.json.data?.result?.totalTax).toBe(453_734_442);
+    // 2026-12-23 실지거래가액 양도비 전액 인가 후(교재 사례 45) — Q-2 안분 때 453,734,442.
+    expect(single.json.data?.result?.totalTax).toBe(453_700_500);
   });
 
   it("RF-3 🔴 입주권 — 이미 열려 있었고 **틀려 있었다**", async () => {
@@ -162,7 +163,8 @@ describe("재개발APT·입주권 × 지분 분할 취득 (축 B)", () => {
      * 🔑 **구별력** — 컴패니언에 `ownershipRatio`를 안 넘기던 종전에는 40% 카드의 권리가액·
      *    필요경비가 100% 값으로 남아 **579,390,900**(45,381,600 과소)이었다.
      */
-    expect(single.json.data?.result?.totalTax).toBe(625_010_100);
+    // 2026-12-23 실지거래가액 양도비 전액 인가 후(교재 사례 45) — Q-2 안분 때 625,010,100.
+    expect(single.json.data?.result?.totalTax).toBe(624_772_500);
   });
 
   it("RF-4 컴패니언 §166 서브객체가 **지분 스케일**돼 실린다", async () => {
