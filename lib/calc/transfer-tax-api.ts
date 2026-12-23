@@ -49,6 +49,7 @@ import { buildPresaleRightsPayload } from "./presale-rights-payload";
 import { isReceiveOnlyFiling } from "./redev-field-scope";
 import { successorRightStdPriceAtAcq } from "./transfer-successor-right";
 import { multiParcelIgnoresAssetSec163_9 } from "./multi-parcel-sec163-9";
+import { multiParcelSec163_9Proviso1Asset } from "./multi-parcel-sec163-9";
 import { buildParcelsPayload } from "./transfer-tax-api-parcels";
 import { buildBundledPrimaryPayload } from "./transfer-tax-api-bundled";
 import { postTransferCalc } from "./transfer-tax-api-post";
@@ -660,7 +661,7 @@ export function buildTransferTaxRequestBody(formInput: TransferFormData): Record
     ...buildPenaltyAmendmentPayload(form),
     // ⑬ 다필지(§114⑦) — 필지별 페이로드 조립은 `transfer-tax-api-parcels.ts`로 분리(2026-08-23, 800줄 정책).
     ...(parcelModeActive
-      ? { parcels: buildParcelsPayload(primary.parcels, primaryFractional, primaryRatio) }
+      ? { parcels: buildParcelsPayload(primary.parcels, primaryFractional, primaryRatio, multiParcelSec163_9Proviso1Asset(primary)) }
       : {}),
     ...buildPreHousingDisclosurePayload(primary, isMixed, form.transferDate),
     // ── landNature (토지 자산 성격 — 부수토지 vs 독립 나대지) ──

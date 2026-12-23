@@ -79,7 +79,7 @@ export function inheritanceIncidentalCostPayload(
 export function inheritanceIncidentalCostClosedNote(reason: IncidentalCostClosedReason): string {
   // 다필지 — 계산이 필지별 취득가액 칸만 읽는다(V-4 실측) · 칸 대신 그 칸에 합쳐 넣으라고 안내(Q-2 a).
   if (reason === "multi_parcel")
-    return `여러 필지로 나눠 계산하는 토지는 필지마다 「취득가액」 칸에 상속개시일(증여일) 평가액과 그 필지분 취득세 등 부대비용(${TRANSFER.INHERITED_INCIDENTAL_COST})을 합쳐 입력하세요.`;
+    return `여러 필지로 나눠 계산하는 토지는 필지마다 「취득가액」 칸에 상속개시일(증여일) 평가액과 그 필지분 취득세 등 부대비용(${TRANSFER.INHERITED_INCIDENTAL_COST})을 합쳐 입력하세요. 1990.8.30. 전에 받은 필지는 필지 카드에서 평가액·영 §164④ 가액·부대비용을 따로 입력합니다(${TRANSFER.INHERITED_AFTER_DEEMED_LAND_MAX} · 가업상속공제 자산 제외).`;
   // 가업상속 — §97의2④ 산식에 상속인 부대비용 항목이 없고 더하는 자리(1호·2호·합계 밖)를 정한 해석도 없다(3차 Q-3 a · V-8). 칸을 열지 않는 이유를 산식으로 말한다.
   if (reason === "family_business")
     return `가업상속공제를 받은 자산의 취득가액은 「피상속인의 취득가액 × 가업상속공제적용률 + 상속개시일 현재 해당 자산가액 × (1 − 가업상속공제적용률)」로 정해집니다 — ${TRANSFER.CARRYOVER_FAMILY_BUSINESS}. 이 산식에는 상속인이 낸 취득세 등 부대비용(${TRANSFER.INHERITED_INCIDENTAL_COST})을 더하는 항목이 없어 계산에 넣지 않습니다.`;

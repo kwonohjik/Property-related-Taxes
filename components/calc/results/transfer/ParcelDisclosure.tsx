@@ -40,6 +40,7 @@ export function ParcelDisclosure({
           <tbody>
             <Row label="안분 양도가액" value={formatKRW(pr.allocatedTransferPrice)} sub />
             <Row label="취득가액" value={formatKRW(pr.acquisitionPrice)} sub />
+            {pr.sec163_9Proviso1 && <Sec163_9Rows d={pr.sec163_9Proviso1} />}
             {pr.estimatedDeduction > 0 && (
               <Row label="필요경비 (개산공제 §163⑥)" value={`- ${formatKRW(pr.estimatedDeduction)}`} sub />
             )}
@@ -66,5 +67,35 @@ export function ParcelDisclosure({
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * 1990.8.30. 전 상속·증여 필지 — 「소득세법 시행령」 §163⑨ 단서 1호 비교(의제취득일 전이면 ③ 환산까지).
+ * 엔진 echo(`ParcelResult.sec163_9Proviso1`) 그대로 — 화면이 다시 고르지 않는다.
+ */
+function Sec163_9Rows({ d }: { d: NonNullable<NonNullable<TransferTaxResult["parcelDetails"]>[number]["sec163_9Proviso1"]> }) {
+  const mark = (k: typeof d.selected) => (d.selected === k ? " ← 큰 금액" : "");
+  return (
+    <>
+      <Row label={`① 평가액${mark("reported")}`} value={formatKRW(d.reported)} sub />
+      {/* 입력이 없어 0인 후보는 숨긴다(채택된 행은 항상 보인다) */}
+      {(d.sec164 > 0 || d.selected === "sec164") && <Row label={`② 영 §164④ 가액${mark("sec164")}`} value={formatKRW(d.sec164)} sub />}
+      {d.converted !== undefined && (d.converted > 0 || d.selected === "converted") && (
+        <Row label={`③ 환산취득가액${mark("converted")}`} value={formatKRW(d.converted)} sub />
+      )}
+      {d.incidental && (
+        <Row
+          label={d.incidental.added ? "+ 취득세 등 부대비용 (소득세법 시행령 §89①3호)" : "취득세 등 부대비용 — 환산취득가액 채택이라 더하지 않음"}
+          value={formatKRW(d.incidental.amount)}
+          sub
+        />
+      )}
+      <tr>
+        <td colSpan={2} className="px-4 py-1.5 text-caption text-muted-foreground" data-testid="parcel-sec163-9-basis">
+          {d.legalBasis} — 필지마다 비교했습니다(여러 필지를 합쳐 비교해야 하는지는 확인 필요).
+        </td>
+      </tr>
+    </>
   );
 }

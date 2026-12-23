@@ -8,6 +8,7 @@
 import { parseAmount } from "@/lib/calc/number-parse";
 import { applyRatio, resolveAcqAreaForStdPrice } from "./transfer-tax-api-helpers";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
+import { LAND_PRICE_NOTICE_START } from "./transfer-pre1990-commercial-bridge";
 
 /**
  * @param parcels 자산-수준 필지 배열 (`primary.parcels`)
@@ -36,6 +37,27 @@ export function parcelEffectiveAcquisitionDate(p: {
       ? p.replottingConfirmDate
       : p.acquisitionDate) || ""
   );
+}
+
+/**
+ * 필지 단위 「소득세법 시행령」 §163⑨ 단서 1호 창 — 실가 필지 ∧ 실효 취득일 < 1990-08-30(엄격).
+ * 엔진(`lib/tax-engine/multi-parcel-sec163-9.ts`)은 ④가 보낸 필지 취득일(= 이 실효 취득일)로 같은 비교를 한다.
+ * 자산 조건(상속·증여 다필지)은 `lib/calc/multi-parcel-sec163-9.ts`가 더한다.
+ */
+export function parcelInLandFirstDisclosureWindow(p: {
+  acquisitionMethod?: string;
+  useDayAfterReplotting?: boolean;
+  replottingConfirmDate?: string;
+  acquisitionDate?: string;
+}): boolean {
+  const d = parcelEffectiveAcquisitionDate(p);
+  return p.acquisitionMethod === "actual" && d !== "" && d < LAND_PRICE_NOTICE_START;
+}
+
+/** 의제취득일(1985.1.1.) 전 필지 — §163⑨ 단서 1호 창 안에서 ③ 환산까지 3자 max(계획서 Q-3 a) · 분모 「양도시 ㎡당 기준시가」가 필요하다. */
+export function parcelBeforeDeemedDate(p: Parameters<typeof parcelEffectiveAcquisitionDate>[0]): boolean {
+  const d = parcelEffectiveAcquisitionDate(p);
+  return d !== "" && d < "1985-01-01";
 }
 
 /**
@@ -73,10 +95,25 @@ export function representativeParcelAcquisitionDate(
   return dates.length > 0 ? dates.reduce((a, b) => (a <= b ? a : b)) : "";
 }
 
+/**
+ * 필지의 취득 기준시가 산정용 면적 — 감환지는 의제취득면적, 그 밖은 `resolveAcqAreaForStdPrice`(일부양도면 양도분).
+ * ④ 페이로드와 필지 카드의 「§164④ 환산 계산」 버튼(⑤)이 같은 면적을 쓴다.
+ */
+export function parcelAcqAreaForStdPrice(p: AssetForm["parcels"][number]): number {
+  const scenario = p.areaScenario ?? "partial";
+  return scenario === "reduction"
+    ? (parseFloat(p.priorLandArea) * parseFloat(p.allocatedArea)) / parseFloat(p.entitlementArea)
+    // ⚠️ `scenario`를 명시 주입한다 — 필지 기본값은 `"partial"`이지만 헬퍼 기본값은 `"same"`이다.
+    //    `p`를 그대로 넘기면 `areaScenario`가 undefined인 구 세션 필지에서 정정이 조용히 미적용된다.
+    : resolveAcqAreaForStdPrice({ ...p, areaScenario: scenario }) ?? 0;
+}
+
 export function buildParcelsPayload(
   parcels: AssetForm["parcels"],
   primaryFractional: boolean,
   primaryRatio: number,
+  /** 상속·증여 다필지(§163⑨ 단서 1호 대상 자산) — `multiParcelSec163_9Proviso1Asset`. 아니면 새 칸을 싣지 않는다(숨은 값 미전송). */
+  sec163_9Asset = false,
 ) {
   return parcels.map((p) => {
         const scenario = p.areaScenario ?? "partial";
@@ -118,13 +155,7 @@ export function buildParcelsPayload(
          * `effectiveAcquisitionArea`(엔진 결과 echo, `:459`)도 이 값으로 표시되는데,
          * 계산 재사용처가 없는 **표시 전용**이라 정정된 값이 노출되는 것이 맞다.
          */
-        const finalAcqArea = isReduction
-          ? (parseFloat(p.priorLandArea) * parseFloat(p.allocatedArea)) /
-            parseFloat(p.entitlementArea)
-          // ⚠️ `scenario`를 명시 주입한다 — 필지 기본값은 `"partial"`(`:498`)이지만
-          //    헬퍼 기본값은 `"same"`이다. `p`를 그대로 넘기면 `areaScenario`가
-          //    undefined인 구 세션 필지에서 정정이 조용히 미적용된다.
-          : resolveAcqAreaForStdPrice({ ...p, areaScenario: scenario }) ?? 0;
+        const finalAcqArea = parcelAcqAreaForStdPrice(p);
 
         // 감환지: 양도면적 = 교부면적 (UI에서 transferArea=allocatedArea로 이미 동기화)
         const finalTransferArea = isReduction
@@ -167,6 +198,17 @@ export function buildParcelsPayload(
             (parseAmount(p.capitalExpenditure) || parseAmount(p.transferExpense))
               ? scaleAmt(parseAmount(p.transferExpense))
               : undefined,
+          // 소득세법 시행령 §163⑨ 단서 1호(필지별) — 대상 필지만. §164④ 가액은 100%(엔진이 지분율로 비교 · 단건 helpers와 같다),
+          // 부대비용은 다른 금액 칸과 같이 지분 스케일. 의제취득일 전이면 ③ 환산 분모(양도시 ㎡당 기준시가)도 싣는다.
+          ...(sec163_9Asset && parcelInLandFirstDisclosureWindow(p)
+            ? {
+                inheritedSec164Value: parseAmount(p.inheritedSec164Value ?? "") || undefined,
+                inheritedIncidentalCost: scaleAmt(parseAmount(p.inheritedIncidentalCost ?? "")) || undefined,
+                ...(parcelBeforeDeemedDate(p) && {
+                  standardPricePerSqmAtTransfer: parseFloat(p.standardPricePerSqmAtTransfer) || undefined,
+                }),
+              }
+            : {}),
           useDayAfterReplotting: p.useDayAfterReplotting || undefined,
           replottingConfirmDate:
             p.useDayAfterReplotting && p.replottingConfirmDate

@@ -13,6 +13,8 @@ import type { ParcelFormItem } from "@/lib/stores/calc-wizard-store";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { multiplyByArea } from "@/lib/tax-engine/area-utils";
 import { resolveAcqAreaForStdPrice } from "@/lib/calc/transfer-tax-api-helpers";
+import { parcelInLandFirstDisclosureWindow } from "@/lib/calc/transfer-tax-api-parcels";
+import { ParcelSec163_9Card } from "@/components/calc/transfer/ParcelSec163_9Card";
 
 interface ParcelListInputProps {
   parcels: ParcelFormItem[];
@@ -24,6 +26,14 @@ interface ParcelListInputProps {
    * (필지별 환산 여부는 이 컴포넌트가 p.acquisitionMethod로 추가 판정)
    */
   showExpropriationMin?: boolean;
+  /**
+   * 상속·증여 다필지(소득세법 시행령 §163⑨ 단서 1호 대상 자산 — `multiParcelSec163_9Proviso1Asset`)면 그 원인.
+   * 1990.8.30. 전 실가 필지에 「평가액 vs §164④ 가액」 카드를 띄우고 「취득가액」 라벨을 평가액으로 바꾼다.
+   */
+  sec163_9Cause?: "inheritance" | "gift";
+  /** §164④ 환산 계산 모달용 — 양도일·지번 */
+  transferDate?: string;
+  jibun?: string;
 }
 
 function newParcel(index: number): ParcelFormItem {
@@ -47,6 +57,8 @@ function newParcel(index: number): ParcelFormItem {
     priorLandArea: "",
     compensationPerSqm: "",
     compensationBasisStdPrice: "",
+    inheritedSec164Value: "",
+    inheritedIncidentalCost: "",
     areaScenario: "same",
   };
 }
@@ -87,7 +99,7 @@ function calcAllocation(parcels: ParcelFormItem[], totalPrice: number): number[]
 const AREA_INPUT_CLASS =
   "flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm ring-offset-background";
 
-export function ParcelListInput({ parcels, totalTransferPrice, onChange, showExpropriationMin }: ParcelListInputProps) {
+export function ParcelListInput({ parcels, totalTransferPrice, onChange, showExpropriationMin, sec163_9Cause, transferDate, jibun }: ParcelListInputProps) {
   const allocations = calcAllocation(parcels, totalTransferPrice);
 
   function update(index: number, patch: Partial<ParcelFormItem>) {
@@ -494,13 +506,28 @@ export function ParcelListInput({ parcels, totalTransferPrice, onChange, showExp
                 </ToneCard>
               )}
 
-              {/* 실가 방식 — 취득가액 */}
+              {/* 실가 방식 — 취득가액 (1990.8.30. 전 상속·증여 필지는 평가액 + §163⑨ 단서 1호 카드) */}
               {p.acquisitionMethod === "actual" && (
                 <CurrencyInput
-                  label="취득가액 (원)"
+                  label={
+                    sec163_9Cause && parcelInLandFirstDisclosureWindow(p)
+                      ? `${sec163_9Cause === "gift" ? "증여일" : "상속개시일"} 평가액 (원)`
+                      : "취득가액 (원)"
+                  }
                   data-field={`parcels.${i}.acquisitionPrice`}
                   value={p.acquisitionPrice}
                   onChange={(v) => update(i, { acquisitionPrice: v })}
+                />
+              )}
+              {sec163_9Cause && parcelInLandFirstDisclosureWindow(p) && (
+                <ParcelSec163_9Card
+                  index={i}
+                  parcel={p}
+                  cause={sec163_9Cause}
+                  transferDate={transferDate}
+                  jibun={jibun}
+                  inputClassName={AREA_INPUT_CLASS}
+                  onChange={(patch) => update(i, patch)}
                 />
               )}
 

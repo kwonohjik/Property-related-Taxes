@@ -32,6 +32,13 @@ export interface ParcelFormItem {
   compensationPerSqm: string;
   /** 보상액 산정의 기초가 되는 기준시가 (원/㎡) */
   compensationBasisStdPrice: string;
+  // ── 1990.8.30. 전 상속·증여 토지 (소득세법 시행령 §163⑨ 단서 1호 · 필지별) ──
+  // 노출: 상속·증여 다필지 ∧ 실가 필지 ∧ 필지 취득일 < 1990-08-30(`parcelSec163_9Proviso1Applies`).
+  // 그때 `acquisitionPrice`는 상속개시일(증여일) 평가액이다(부대비용은 아래 칸 — 계획서 Q-2 a). optional — 구 픽스처·필지 생성처가 많아 빈칸 = 미입력.
+  /** 영 §164④ 가액 (원, 필지 100%) */
+  inheritedSec164Value?: string;
+  /** 그 필지분 취득세 등 부대비용 (원) */
+  inheritedIncidentalCost?: string;
   /**
    * 면적 입력 시나리오 (UI 전용, API 전송 시 제외)
    * - "same"      : 취득면적 = 양도면적 (일반)
@@ -49,6 +56,9 @@ export function migrateParcel(p: unknown): ParcelFormItem {
   // §164⑨ 1호 보상 2필드 (2026-07-16) — 구 세션 복원 방어
   if (parcel.compensationPerSqm === undefined) parcel.compensationPerSqm = "";
   if (parcel.compensationBasisStdPrice === undefined) parcel.compensationBasisStdPrice = "";
+  // §163⑨ 단서 1호 2필드 (2026-12-23) — 구 세션 복원 방어
+  if (parcel.inheritedSec164Value === undefined) parcel.inheritedSec164Value = "";
+  if (parcel.inheritedIncidentalCost === undefined) parcel.inheritedIncidentalCost = "";
   if (parcel.areaScenario) return parcel as unknown as ParcelFormItem;
   let areaScenario: ParcelFormItem["areaScenario"];
   if (parcel.useExchangeLandReduction) {

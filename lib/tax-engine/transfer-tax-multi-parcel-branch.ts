@@ -74,7 +74,8 @@ export function handleMultiParcelBranch(
   const parcelsWithOverride = overrides
     ? rawInput.parcels.map((p) =>
         p.id !== undefined && Object.prototype.hasOwnProperty.call(overrides, p.id)
-          ? { ...p, acquisitionMethod: "actual" as const, acquisitionPrice: overrides[p.id] }
+          // 확정 취득가액 override — §163⑨ 단서 1호 비교 입력(§164④ 가액·부대비용)은 지운다(이미 정해진 값을 다시 비교하지 않는다).
+          ? { ...p, acquisitionMethod: "actual" as const, acquisitionPrice: overrides[p.id], inheritedSec164Value: undefined, inheritedIncidentalCost: undefined }
           : p,
       )
     : rawInput.parcels;
@@ -105,6 +106,14 @@ export function handleMultiParcelBranch(
       isUnregistered: p.isUnregistered ?? effectiveInput.isUnregistered,
     })),
     ownershipRatio: effectiveInput.ownershipRatio,
+    // 소득세법 시행령 §163⑨ 단서 1호 — 상속·증여 토지의 필지별 평가액 vs §164④ 가액(1990.8.30. 전 필지만 · `multi-parcel-sec163-9.ts`).
+    //   부담부증여 양도(§159)·가업상속공제(§97의2④)는 산식이 달라 넘기지 않는다.
+    sec163_9Cause:
+      (effectiveInput.acquisitionCause === "inheritance" || effectiveInput.acquisitionCause === "gift") &&
+      effectiveInput.transferType !== "burdened_gift" &&
+      !effectiveInput.familyBusinessInheritance
+        ? effectiveInput.acquisitionCause
+        : undefined,
   });
   for (let pi = 0; pi < mpResult.parcelResults.length; pi++) {
     const pr = mpResult.parcelResults[pi];
@@ -114,6 +123,10 @@ export function handleMultiParcelBranch(
       : pr.swapApplied
         ? `자본적지출+양도비 ${pr.expenses.toLocaleString("ko-KR")} (§97②단서)`
         : pr.expenses.toLocaleString("ko-KR");
+    if (pr.sec163_9Proviso1) {
+      const d = pr.sec163_9Proviso1;
+      steps.push({ label: `[${parcelLabel}] ${pr.sec163_9Proviso1.selected === "converted" ? "취득가액 (의제취득일 전 상속·증여)" : "취득가액 (1990.8.30. 전 상속·증여 토지)"}`, formula: d.formula, amount: d.acquisitionPrice, legalBasis: d.legalBasis, sub: true });
+    }
     steps.push({ label: `[${parcelLabel}] 양도차익`, formula: `안분가 ${pr.allocatedTransferPrice.toLocaleString("ko-KR")} - 취득가 ${pr.acquisitionPrice.toLocaleString("ko-KR")} - 경비 ${expenseDesc}`, amount: pr.transferGain });
     steps.push({ label: `[${parcelLabel}] 장특공제`, formula: `${(pr.longTermHoldingRate * 100).toFixed(0)}%`, amount: pr.longTermHoldingDeduction, sub: true });
   }

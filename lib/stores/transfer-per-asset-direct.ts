@@ -19,6 +19,8 @@ import { redevActualAcquisitionPriceRaw } from "@/lib/calc/redev-acquisition-pri
 import { isCarryoverSuccessorRight } from "@/lib/calc/transfer-successor-right";
 import { normalizeRedevCarryoverAcqMode } from "@/lib/calc/redev-carryover-acq-mode";
 import { effectiveCarryoverDonorSplit } from "@/lib/calc/transfer-land-part-cause";
+import { parcelSec163_9Proviso1Applies } from "@/lib/calc/multi-parcel-sec163-9";
+import { parcelBeforeDeemedDate } from "@/lib/calc/transfer-tax-api-parcels";
 
 export function parseRaw(v: string | undefined): number {
   return parseInt((v ?? "").replace(/[^0-9]/g, "") || "0", 10);
@@ -51,6 +53,17 @@ export function parcelAcqSum(a: AssetForm): { sum: number; pending: boolean } {
     }
     const v = parseRaw(p.acquisitionPrice);
     if (v <= 0) pending = true;
+    // 1990.8.30. 전 상속·증여 필지 — 엔진(`lib/tax-engine/multi-parcel-sec163-9.ts`)과 같이 max(평가액, §164④ 가액) + 부대비용(소득세법 시행령 §163⑨ 단서 1호).
+    //   의제취득일 전 필지는 ③ 환산(필지 안분 양도가액 필요)까지 비교하므로 계산 전에는 정하지 않는다(환산 필지와 같이 pending).
+    if (parcelSec163_9Proviso1Applies(a, p)) {
+      const sec164 = parseRaw(p.inheritedSec164Value ?? "");
+      if (sec164 > 0 && parcelBeforeDeemedDate(p)) {
+        pending = true;
+        continue;
+      }
+      sum += v > 0 ? Math.max(v, sec164) + parseRaw(p.inheritedIncidentalCost ?? "") : 0;
+      continue;
+    }
     sum += v;
   }
   return { sum, pending };

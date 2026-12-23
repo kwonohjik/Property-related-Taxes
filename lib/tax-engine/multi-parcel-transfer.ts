@@ -28,6 +28,7 @@ import type { ExpropriationValuationDetail } from "./transfer-tax-expropriation-
 import { estimatedDeductionRate } from "./legal-codes/transfer-nbl";
 import { multiplyByArea } from "@/lib/tax-engine/area-utils";
 import { table1RateAt } from "./data/lthd-table1-era";
+import { resolveParcelSec163_9, type ParcelSec163_9Detail } from "./multi-parcel-sec163-9";
 
 // ============================================================
 // 타입 정의
@@ -88,6 +89,14 @@ export interface ParcelInput {
   compensationPerSqm?: number;
   /** 보상액 산정의 기초가 되는 기준시가 (원/㎡) */
   compensationBasisStdPrice?: number;
+
+  // ─── 1990.8.30. 전 상속·증여 토지 (소득세법 시행령 §163⑨ 단서 1호 · 필지별) ─────────
+  // `MultiParcelInput.sec163_9Cause`가 있고 실가 필지 ∧ 취득일 < 1990-08-30일 때만 읽는다(`multi-parcel-sec163-9.ts`).
+  // 그때 `acquisitionPrice`는 상속개시일·증여일 현재 평가액(①)이다.
+  /** 영 §164④ 가액 (원, 필지 100%) — ② · 의제취득일 전이면 ③ 환산 분자 */
+  inheritedSec164Value?: number;
+  /** 그 필지분 취득세 등 부대비용 (원) — max 뒤 가산(소득세법 시행령 §163①1호 → §89①3호) */
+  inheritedIncidentalCost?: number;
 
   // ─── 환지 감환지/증환지 (소득세법 시행령 §162①9호 단서) ─────────────
   // 3필드가 모두 제공되고 entitlementArea > allocatedArea 이면 감환지로 판정하여
@@ -160,6 +169,8 @@ export interface ParcelResult {
   effectiveAcquisitionDate: Date;
   /** 법적 근거 (환지 의제 적용 시 포함) */
   legalBasis?: string;
+  /** 소득세법 시행령 §163⑨ 단서 1호 비교 — 1990.8.30. 전 상속·증여 필지에 §164④ 가액·부대비용이 있을 때만 */
+  sec163_9Proviso1?: ParcelSec163_9Detail;
 }
 
 export interface MultiParcelInput {
@@ -192,6 +203,11 @@ export interface MultiParcelInput {
    * 설계: docs/02-design/features/transfer-fractional-lump-sum-deduction.engine.design.md §2.1
    */
   ownershipRatio?: number;
+  /**
+   * 자산 취득원인이 상속·증여(부담부증여 양도·가업상속공제 제외)면 그 원인 — 필지별 §163⑨ 단서 1호 게이트.
+   * 호출부(`transfer-tax-multi-parcel-branch.ts`)가 정한다. 없으면 필지 칸 값을 그대로 쓴다.
+   */
+  sec163_9Cause?: "inheritance" | "gift";
 }
 
 export interface MultiParcelResult {
@@ -309,6 +325,8 @@ export function calculateMultiParcelTransfer(input: MultiParcelInput): MultiParc
     let effectiveAcquisitionArea: number | undefined;
     let exchangeLandReductionApplied = false;
     let swapApplied = false;
+    let estimatedMode = parcel.acquisitionMethod === "estimated";
+    let sec163_9Proviso1: ParcelSec163_9Detail | undefined;
 
     if (parcel.acquisitionMethod === "estimated") {
       // 환산취득가액 방식
@@ -384,30 +402,40 @@ export function calculateMultiParcelTransfer(input: MultiParcelInput): MultiParc
         input.ownershipRatio,
       );
 
-      // §97② 단서 swap — 환산 + 개산공제 < 자본 + 양도비 시 자본+양도비 적용
-      const capExp = parcel.capitalExpenditure ?? 0;
-      const trExp = parcel.transferExpense ?? 0;
-      const directSide = capExp + trExp;
-      const swapEligible = parcel.capitalExpenditure !== undefined || parcel.transferExpense !== undefined;
-      const estimatedSide = acquisitionPrice + estimatedDeduction;
-
-      if (swapEligible && directSide > estimatedSide) {
-        // 단서 적용: 자본+양도비를 필요경비로 (개산공제 대체)
-        expenses = directSide;
-        swapApplied = true;
-      } else {
-        // 본문: 개산공제만 인정
-        expenses = estimatedDeduction;
-      }
+      ({ expenses, swapApplied } = estimatedExpenses(parcel, acquisitionPrice, estimatedDeduction));
     } else {
-      // 실지취득가액 방식
-      acquisitionPrice = parcel.acquisitionPrice ?? 0;
+      // 1990.8.30. 전 상속·증여 필지 — §163⑨ 단서 1호 비교(의제취득일 전이면 ③ 환산까지 3자 max · 단건 정본 호출).
+      const sec = resolveParcelSec163_9({
+        cause: input.sec163_9Cause,
+        acquisitionMethod: parcel.acquisitionMethod,
+        acquisitionDate: parcel.acquisitionDate,
+        reportedValue: parcel.acquisitionPrice,
+        sec164Value: parcel.inheritedSec164Value,
+        incidentalCost: parcel.inheritedIncidentalCost,
+        standardPricePerSqmAtTransfer: parcel.standardPricePerSqmAtTransfer,
+        transferArea: parcel.transferArea,
+        allocatedTransferPrice: allocatedPrice,
+        ownershipRatio: input.ownershipRatio,
+      });
+      sec163_9Proviso1 = sec?.detail;
+      if (sec?.converted) {
+        // ③ 환산취득가액 채택 — 추계라 환산 필지와 같이 개산공제(§163⑥ · 의제취득일 기준시가 base)·§97② 단서 비교.
+        estimatedMode = true;
+        acquisitionPrice = sec.detail.acquisitionPrice;
+        standardAtAcq = sec.converted.standardAtAcq;
+        standardAtTransfer = sec.converted.standardAtTransfer;
+        estimatedDeduction = computeEstimatedDeduction(standardAtAcq, estimatedDeductionRate(parcel.isUnregistered), input.ownershipRatio);
+        ({ expenses, swapApplied } = estimatedExpenses(parcel, acquisitionPrice, estimatedDeduction));
+      } else {
+        // 실지취득가액 방식(①② 채택이면 실지거래가액 의제 — 부대비용 가산까지 끝난 값)
+        acquisitionPrice = sec ? sec.detail.acquisitionPrice : parcel.acquisitionPrice ?? 0;
 
-      // 실가 모드도 swap 가능: 자본+양도비 분리 입력 시 합산, 아니면 legacy expenses
-      const capExp = parcel.capitalExpenditure ?? 0;
-      const trExp = parcel.transferExpense ?? 0;
-      const swapEligible = parcel.capitalExpenditure !== undefined || parcel.transferExpense !== undefined;
-      expenses = swapEligible ? (capExp + trExp) : (parcel.expenses ?? 0);
+        // 실가 모드도 swap 가능: 자본+양도비 분리 입력 시 합산, 아니면 legacy expenses
+        const capExp = parcel.capitalExpenditure ?? 0;
+        const trExp = parcel.transferExpense ?? 0;
+        const swapEligible = parcel.capitalExpenditure !== undefined || parcel.transferExpense !== undefined;
+        expenses = swapEligible ? (capExp + trExp) : (parcel.expenses ?? 0);
+      }
     }
 
     // P-3: 양도차익
@@ -449,7 +477,7 @@ export function calculateMultiParcelTransfer(input: MultiParcelInput): MultiParc
       acquisitionPrice: swapApplied ? 0 : acquisitionPrice,
       estimatedDeduction: swapApplied ? 0 : estimatedDeduction,
       expenses:
-        parcel.acquisitionMethod === "estimated"
+        estimatedMode
           ? (swapApplied ? expenses : 0)
           : expenses,
       swapApplied: swapApplied || undefined,
@@ -470,6 +498,7 @@ export function calculateMultiParcelTransfer(input: MultiParcelInput): MultiParc
         : exchangeLandReductionApplied
           ? TRANSFER.EXCHANGE_LAND_REDUCTION
           : undefined,
+      ...(sec163_9Proviso1 && { sec163_9Proviso1 }),
     });
   }
 
@@ -493,4 +522,22 @@ export function calculateMultiParcelTransfer(input: MultiParcelInput): MultiParc
     totalTransferIncome,
     warnings,
   };
+}
+
+/**
+ * 환산 필지의 필요경비 — §97②2호 단서: 환산취득가액 + 개산공제 < 자본적지출 + 양도비면 뒤쪽을 필요경비 전체로(택일).
+ * 환산 방식 필지와 §163⑨ 단서 1호에서 ③ 환산이 채택된 실가 필지가 같이 쓴다.
+ */
+function estimatedExpenses(
+  parcel: ParcelInput,
+  acquisitionPrice: number,
+  estimatedDeduction: number,
+): { expenses: number; swapApplied: boolean } {
+  const capExp = parcel.capitalExpenditure ?? 0;
+  const trExp = parcel.transferExpense ?? 0;
+  const directSide = capExp + trExp;
+  const swapEligible = parcel.capitalExpenditure !== undefined || parcel.transferExpense !== undefined;
+  // 단서 적용: 자본+양도비를 필요경비로 (개산공제 대체) · 본문: 개산공제만 인정
+  if (swapEligible && directSide > acquisitionPrice + estimatedDeduction) return { expenses: directSide, swapApplied: true };
+  return { expenses: estimatedDeduction, swapApplied: false };
 }
