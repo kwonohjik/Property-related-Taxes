@@ -324,14 +324,17 @@ describe("BD-1 · 재개발 APT × 부담부증여 풀 파이프라인 — C 11�
     expect(r.totalTax).toBe(7_130_456);
   });
 
-  it("기준시가 모드 — 인가전 필요경비 = 개산공제 floor(취득가 × B/C 참값 × 3%) = 1,145,454 · 산출세액 6,503,615", () => {
+  // 2026-12-23 B안: 기준시가 모드는 필요경비가 개산공제뿐이라 인가후 필요경비(5백만 × B/C)도 빼지 않는다 — 종전 6,503,615 / 7,153,976.
+  it("기준시가 모드 — 인가전 필요경비 = 개산공제 floor(취득가 × B/C 참값 × 3%) = 1,145,454 · 인가후 필요경비 미차감 · 산출세액 6,617,627", () => {
     const r = run();
     const d = r.redevelopmentDetail!;
     const base = truth(300_000_000, 140_000_000, 1_100_000_000);
     expect(d.valuationMeta?.lumpDeductionBase).toBe(base);
     expect(d.preApproval.expenses).toBe(Math.floor((base * 3) / 100));
-    expect(r.calculatedTax).toBe(6_503_615);
-    expect(r.totalTax).toBe(7_153_976);
+    expect([d.postApprovalExistingHouse.expenses, d.settlement.expenses]).toEqual([0, 0]);
+    const noPost = run({ redevelopment: { ...(makeInput().redevelopment as object), postApprovalExpenses: 0 } });
+    expect(r.calculatedTax).toBe(noPost.calculatedTax);
+    expect(r.calculatedTax).toBe(6_617_627);
   });
 });
 

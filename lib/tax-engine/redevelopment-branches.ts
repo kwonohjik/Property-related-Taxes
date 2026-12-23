@@ -116,7 +116,9 @@ export function runLandContribEstimated(
     residencePeriodMonths: resolveRightResidenceMonths(input),
     transferDate,
     carryoverGiftTaxExpense: input.carryoverGiftTaxExpense,
+    conversionProvisoDirectSide: input.conversionProvisoDirectSide,
   });
+  const landProvisoDirect = landResult.conversionProviso?.chosen === "direct";
   const landGiftTax = landResult.carryoverGiftTaxApplied ?? 0;
 
   // ─ RedevelopmentBranchDetail 로 변환 ─
@@ -124,7 +126,7 @@ export function runLandContribEstimated(
 // preApproval: 인가전 분 (LTHD 적용)
   const preApprovalDetail: RedevelopmentBranchDetail = {
     apportionedTransfer: redevelopment.rightsValue,             // 의제 양도가액 = 권리가액
-    apportionedAcquisition: landResult.convertedAcquisition,    // §166③ 환산취득가
+    apportionedAcquisition: landProvisoDirect ? 0 : landResult.convertedAcquisition, // §166③ 환산취득가(§97②2호 단서면 차감 안 함)
     gain: landResult.preApprovalGain,
     // 취득일 ~ 인가일 보유기간 (§166⑤1호). 2026-07-29 정정(#591 감사 R7 — 표시 전용, 세액 불변):
     //   종전 `lthdHoldingYears × 12`는 **연단위 절사**라 잔여월·일수가 소실됐다
@@ -137,7 +139,9 @@ export function runLandContribEstimated(
     branchAcqDate: acquisitionDate,
     branchTransferDate: redevelopment.approvalDate,             // §166⑤1호 종기 = 인가일
     // §166①2호 나목 택일 — 개산공제와 실제 필요경비를 합산하지 않는다. 이월과세 증여세 상당액은 택일 밖의 독립 항이라 더한다.
-    expenses: preApprovalNecessaryExpense(landResult.estimatedDeduction, redevelopment.preApprovalExpenses ?? 0, landGiftTax),
+    expenses: landProvisoDirect
+      ? landResult.conversionProviso!.directSide + landGiftTax
+      : preApprovalNecessaryExpense(landResult.estimatedDeduction, redevelopment.preApprovalExpenses ?? 0, landGiftTax),
     ...(landGiftTax > 0 ? { carryoverGiftTaxExpense: landGiftTax } : {}),
     residenceStartDate: undefined,
     residenceEndDate: undefined,
@@ -220,7 +224,8 @@ export function runLandContribEstimated(
       denominator: redevelopment.landStdPriceAtApproval,
       rationale: `§166③ 토지 환산취득가 = 권리가액 ${redevelopment.rightsValue.toLocaleString("ko-KR")} × 취득시공시지가 ${(redevelopment.landStdPriceAtAcq ?? 0).toLocaleString("ko-KR")} / 인가시공시지가 ${(redevelopment.landStdPriceAtApproval ?? 0).toLocaleString("ko-KR")} = ${landResult.convertedAcquisition.toLocaleString("ko-KR")} / 개산공제 §163⑥ = ${computeLumpSumDeductionBase(redevelopment.landStdPriceAtAcq ?? 0, input.ownershipRatio).toLocaleString("ko-KR")} × ${lumpRatePct(input.isUnregistered)} = ${landResult.estimatedDeduction.toLocaleString("ko-KR")}`,
     },
-    estimatedLumpDeduction: landResult.estimatedDeduction,
+    estimatedLumpDeduction: landProvisoDirect ? 0 : landResult.estimatedDeduction,
+    ...(landResult.conversionProviso ? { conversionProvisoComparison: landResult.conversionProviso } : {}),
     ...(landResult.carryoverGiftTaxApplied !== undefined
       ? { carryoverGiftTaxApplied: landResult.carryoverGiftTaxApplied, carryoverGiftTaxCap: landResult.carryoverGiftTaxCap }
       : {}),
@@ -290,7 +295,9 @@ export function runHousingContribReceiveEstimated(
     ownershipRatio: input.ownershipRatio,
     isUnregistered: input.isUnregistered,
     carryoverGiftTaxExpense: input.carryoverGiftTaxExpense,
+    conversionProvisoDirectSide: input.conversionProvisoDirectSide,
   });
+  const housingProvisoDirect = housingResult.conversionProviso?.chosen === "direct";
   // 증여세 산입액(안분 전)과 나목 비율로 안분한 표시값 — 원조합원 분기(`runOriginalMember`)의 입주권 수령과 같은 규약.
   const housingGiftTax = housingResult.carryoverGiftTaxApplied ?? 0;
   const housingDisplayGiftTax =
@@ -320,8 +327,8 @@ export function runHousingContribReceiveEstimated(
     // 신고서 인가전 분 열이 「양도가액 − 취득가액 − 필요경비 ≠ 양도차익」으로 어긋난다.
     expenses: apportionPreApprovalExpenses(
       preApprovalNecessaryExpense(
-        housingResult.estimatedDeduction,
-        redevelopment.preApprovalExpenses ?? 0,
+        housingProvisoDirect ? 0 : housingResult.estimatedDeduction,
+        housingProvisoDirect ? housingResult.conversionProviso!.directSide : redevelopment.preApprovalExpenses ?? 0,
         housingGiftTax,
       ),
       housingResult.preApprovalApportionedTransfer, // = salePriceTotal (평가액 − 수령청산금)
@@ -414,7 +421,8 @@ export function runHousingContribReceiveEstimated(
         ` / 개산공제 §163⑥ = ${computeLumpSumDeductionBase(redevelopment.housingStdPriceAtAcq ?? 0, input.ownershipRatio).toLocaleString("ko-KR")} × ${lumpRatePct(input.isUnregistered)}` +
         ` = ${housingResult.estimatedDeduction.toLocaleString("ko-KR")}`,
     },
-    estimatedLumpDeduction: housingResult.estimatedDeduction,
+    estimatedLumpDeduction: housingProvisoDirect ? 0 : housingResult.estimatedDeduction,
+    ...(housingResult.conversionProviso ? { conversionProvisoComparison: housingResult.conversionProviso } : {}),
     // 입주권 청산금 수령 — 실제 양도차익에서 빠진 산입액은 나목이 안분한 몫이다(`runOriginalMember` 결과 echo와 같은 규약).
     ...(housingResult.carryoverGiftTaxApplied !== undefined
       ? { carryoverGiftTaxApplied: housingDisplayGiftTax, carryoverGiftTaxCap: housingResult.carryoverGiftTaxCap }
@@ -443,12 +451,17 @@ export function runHousingContribReceiveEstimated(
 export function runOriginalMember(
   input: RedevelopmentOrchestratorInput,
 ): RedevelopmentResult {
-  const { redevelopment, acquisitionDate, transferDate } = input;
+  const { acquisitionDate, transferDate } = input;
 
   // ─ Step 1: 3분할 양도차익 ─
   // 청산금분 양도일이 다른 해면 청산금분은 그 해의 별개 양도다 — 이 계산에서 뺀다(`isAptSettlementOtherYear`).
-  const settlementOtherYear = isAptSettlementOtherYear(redevelopment, transferDate);
+  const settlementOtherYear = isAptSettlementOtherYear(input.redevelopment, transferDate);
   const rawSplit = computeRedevelopmentSplit(input);
+  // §97②2호 단서로 나목을 택했으면 split이 나목을 인가 전 분 실비 자리에 두고 계산했다 — 표시도 같은 값을 읽는다.
+  const redevelopment =
+    rawSplit.conversionProviso?.chosen === "direct"
+      ? { ...input.redevelopment, preApprovalExpenses: rawSplit.conversionProviso.directSide }
+      : input.redevelopment;
   const split = settlementOtherYear
     ? { ...rawSplit, settlement: { ...rawSplit.settlement, apportionedTransfer: 0, apportionedAcquisition: 0, gain: 0 } }
     : rawSplit;
@@ -713,6 +726,7 @@ export function runOriginalMember(
     receiveOnlyMode: redevelopment.receiveOnlyMode === true ? true : undefined,
     ...(settlementOtherYear ? { settlementOtherYearExcluded: true as const } : {}),
     ...(split.receiveOnlyProvisoComparison ? { receiveOnlyProvisoComparison: split.receiveOnlyProvisoComparison } : {}),
+    ...(split.conversionProviso ? { conversionProvisoComparison: split.conversionProviso } : {}),
     // 완공APT 양도 + 청산금 **수령** 동시신고에서만 청산금이 폼 양도가액과 **별개의 대가**다.
     // 표시 계층의 합계 양도가액·역산 취득가액이 이것을 더해야 신고 단위와 일치한다.
     // (납부는 취득원가 · receiveOnly는 폼 양도가액이 이미 청산금 · 입주권은 settlement가 양도가액)

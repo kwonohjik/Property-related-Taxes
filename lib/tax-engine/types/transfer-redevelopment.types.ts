@@ -718,6 +718,12 @@ export interface RedevelopmentResult {
   receiveOnlyProvisoComparison?: { estimatedSide: number; directSide: number; chosen: "estimated" | "direct" };
 
   /**
+   * 단독 신고가 아닌 §166③ 환산의 「소득세법」 §97②2호 단서 비교(2026-12-23 B안 — `compareRedevConversionProviso`).
+   * direct면 인가 전 분에서 환산취득가액·개산공제 대신 자본적지출·양도비 합계(나목)를 뺐다. 나목이 없거나 부담부증여면 undefined.
+   */
+  conversionProvisoComparison?: { estimatedSide: number; directSide: number; chosen: "estimated" | "direct" };
+
+  /**
    * **청산금 수령분이 본 양도가액과 별개의 대가인 경우 그 금액** (표시 전용 echo).
    *
    * 완공APT 양도 + 청산금 수령 동시신고(사례 47)에서 신고 단위는 **두 개의 양도**다 —

@@ -18,6 +18,7 @@
  * 평행 구조: redevelopment-land-contribution.ts (§166③ 토지 환산)
  */
 
+import { compareRedevConversionProviso } from "./redevelopment-transfer-expense";
 import { estimatedDeductionRate } from "./legal-codes";
 import { computeEstimatedDeduction, safeMultiplyThenDivide } from "./tax-utils";
 import { computeRightLthd, applyLthdToGain } from "./redevelopment-lthd";
@@ -85,6 +86,8 @@ export interface RedevHousingContribReceiveEstimatedInput {
    * 나목 비율로 함께 안분한다. 한도는 안분 전 인가 전 분 양도차익(`redevelopment-split.ts` Step C와 같은 규약). 미전달 = 산입 없음.
    */
   carryoverGiftTaxExpense?: number;
+  /** 「소득세법」 §97②2호 단서 나목(자본적지출·양도비 합계) — 오케스트레이터가 환산 · 부담부증여 아님일 때만 싣는다(2026-12-23 B안). */
+  conversionProvisoDirectSide?: number;
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -96,6 +99,8 @@ export interface RedevHousingContribReceiveEstimatedResult {
   convertedAcquisition: number;
   /** §163⑥ 개산공제 = floor(취득당시PHD × 3%) */
   estimatedDeduction: number;
+  /** §97②2호 단서 비교 — direct면 인가 전 분에서 환산취득가액·개산공제 대신 나목을 뺐다. */
+  conversionProviso?: { estimatedSide: number; directSide: number; chosen: "estimated" | "direct" };
   /**
    * 인가전 양도차익 (§166①2호 나목).
    * = floor((권리가액 − 환산취득가 − 개산공제 − 인가전필요경비) × (평가액 − 수령청산금) / 평가액)
@@ -211,15 +216,15 @@ export function calcRedevHousingContribReceiveEstimated(
   // memory `feedback_97_2_swap_necessary_expense_max_not_sum` · 조심2016서2576)
   //
   // 대비: 같은 호 **가목**(인가후)은 "§97①2호 및 3호에 따른 필요경비"만 규정해 §163⑥ 병기가
-  // 없다 → 아래 Step 5에서 `postApprovalExpenses`를 그대로 차감하는 것이 맞다(무변경).
+  // 없다 → 아래 Step 5에서 `postApprovalExpenses`를 그대로 차감한다. 이 경로는 환산이라 오케스트레이터가 그 칸을 0으로 넘긴다
+  // (자산 전체가 법 §97②2호 개산공제 — 2026-12-23 B안 · `isRedevLumpOnlyExpense`).
   //
-  // 미구현 잔여: §97②2호 단서의 **가목↔나목 max 전환**(실제 필요경비가 환산취득가+개산공제보다
-  // 큰 경우)은 이 경로에 아직 없다. 본 fixture 범위(개산공제 3.6M vs 환산 180M)에서는
-  // 가목이 항상 커서 발동하지 않는다. 별도 항목으로 남긴다.
-  const preApprovalGainBeforeGift = Math.max(
-    0,
-    input.rightsValue - convertedAcquisition - estimatedDeduction,
-  );
+  // §97②2호 단서(가목↔나목)는 2026-12-23 B안에서 넣었다 — 나목은 오케스트레이터가 싣는다(`conversionProvisoDirectSide`).
+  // 「소득세법」 §97②2호 단서 — 가목(환산취득가액 + 개산공제) < 나목이면 나목을 필요경비로 하고 환산취득가액·개산공제는 빼지 않는다.
+  const conversionProviso = compareRedevConversionProviso(input.conversionProvisoDirectSide, convertedAcquisition, estimatedDeduction);
+  const preApprovalDeduction =
+    conversionProviso?.chosen === "direct" ? conversionProviso.directSide : convertedAcquisition + estimatedDeduction;
+  const preApprovalGainBeforeGift = Math.max(0, input.rightsValue - preApprovalDeduction);
   // 이월과세 증여세 상당액 — 택일 밖의 독립 산입항이라 괄호 안에서 빼고 나목 비율로 함께 안분한다.
   const carryoverGiftTaxApplied =
     input.carryoverGiftTaxExpense === undefined ? undefined : Math.min(input.carryoverGiftTaxExpense, preApprovalGainBeforeGift);
@@ -277,17 +282,16 @@ export function calcRedevHousingContribReceiveEstimated(
 
   // ── 신고서 양식 안분값 산출 ──────────────────────────────────────────────
   // 인가전 분 취득가액 안분 = floor(환산취득가 × salePriceTotal / 권리가액)
-  const preApprovalApportionedAcquisition = safeMultiplyThenDivide(
-    convertedAcquisition,
-    salePriceTotal,
-    input.rightsValue,
-  );
+  // 단서로 나목을 택했으면 환산취득가액을 빼지 않았다 — 표시 취득가액도 0이다.
+  const preApprovalApportionedAcquisition =
+    conversionProviso?.chosen === "direct" ? 0 : safeMultiplyThenDivide(convertedAcquisition, salePriceTotal, input.rightsValue);
   // 인가전 분 의제양도가액 = salePriceTotal (평가액 − 수령청산금)
   const preApprovalApportionedTransfer = salePriceTotal;
 
   return {
     convertedAcquisition,
     estimatedDeduction,
+    ...(conversionProviso ? { conversionProviso } : {}),
     preApprovalGain,
     ...(carryoverGiftTaxApplied !== undefined
       ? { carryoverGiftTaxApplied, carryoverGiftTaxCap: preApprovalGainBeforeGift }

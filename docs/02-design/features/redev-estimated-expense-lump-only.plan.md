@@ -99,3 +99,22 @@
 | V-6 | 저장 이력 재계산 영향 | 미측정 |
 | V-7 | 재개발 종전 부동산 감정가액 취득 경로 유무 | 미측정 |
 | V-8 | 다건(함께 양도·축 B)에서 총 양도비 몫이 같은 술어를 타는지 | 구조상 같은 지점(`withRedevCommonExpense` → `transferExpense`)을 지난다 — anchor로 확인 필요 |
+
+## 6. 결정·구현 결과 (2026-12-23)
+
+**결정**: Q-1 (a) 단서 넣음 · Q-1-1 (i) 나목은 인가 전 분 자리 · Q-2 (a) 부담부증여 기준시가 포함 · Q-3 측정 후 결정 · Q-4 문구 교체 — 모두 추천안(사용자 「모두 추천안대로」).
+
+**측정 해소**
+- V-4 ✅ 의제취득일 전 3자 max에서 ①(신고가액) 채택이면 `transfer-tax-burdened-gift-step.ts`의 `redevSec166Conversion`이 거짓이라 `useEstimatedAcquisition`이 꺼진다. 같은 변형으로 M-6의 ① 세액 559,270은 그대로였다. ③ 채택만 바뀐다.
+- V-7 ✅ 재개발 ⑤의 종전 부동산 취득가액 방식은 `useEstimatedAcquisition` 두 갈래(실지·환산)뿐이다(`RedevelopmentBlock.tsx` 모드 주석). 감정가액 경로는 없다 → Q-3은 할 일 없음.
+
+**구현**
+- 엔진: `isRedevLumpOnlyExpense`·`compareRedevConversionProviso`(`redevelopment-transfer-expense.ts`). `runRedevelopment`가 양도비 안분 뒤 개산공제 모드면 인가 전·후 칸을 비우고, 환산이면서 부담부증여가 아니면 그 합계를 나목으로 넘긴다. 나목 비교는 `computeRedevelopmentSplit`(Step B′)·토지 출자 입주권 환산·주택 출자 입주권 수령 환산이 한다. 단서를 택하면 인가 전 분에서 환산취득가액·개산공제를 빼지 않고 나목을 뺀다. 결과 echo는 `conversionProvisoComparison`이다.
+- ④: 개산공제 모드면 숨은 「인가전 분 필요경비」 저장값을 보내지 않는다(종전에는 단독 신고만 그랬다). 나목에 섞이지 않게 하려는 것이다.
+- 화면: ④ 보라 안내(일반 환산 = 인가 전 지출까지 이 칸에 넣으면 단서 비교 / 부담부증여 = 단서 비교 없음). 부담부증여 완공 아파트 기준시가는 칸을 숨기고 노랑 안내를 띄운다(`bgExpenseUnusedBasis`). 옛 칸 안내 문구를 함께 바꿨다. 결과 상세 카드에는 단서 비교 줄을, 계산 단계에는 「자본적지출·양도비 등(법 §97②2호 단서)」 라벨을 넣었다.
+- anchor: `estimated-expense-lump-only.anchor.test.ts` — 사례 44 + 양도비 900만 → 필요경비 2,551,049 · 세액합계 61,420,275. 자본적지출·인가 전 실비도 같은 값이다. 실가 대조군, 단서 1.5억(인가 전 분 69,218,500 · 계산 단계 문구), 경계(가목 = 나목이면 가목, +1원이면 나목)를 담았다. 판정을 끄면 5건 중 4건이 실패한다.
+- 바뀐 기존 기대값: V-3의 7파일 + 부담부증여 기준시가 2파일(`burdened-gift-redevelopment-apt` A-A2·K5-3, `burdened-gift-debt-ratio-precision` BD-1) + 안내 문구 4파일(`bg-expense-dup-redev-capex` BDX-4·BDX-6, `redev-legacy-expense-message-lump`, `redev-carryover-est-pre-approval-expense`, `burdened-gift-expense-notice-redev-card` BXN-1). 각 파일 주석에 종전 값과 「2026-12-23 B안」을 적었다.
+
+**남은 한계**
+- 부담부증여 × 환산(K-5)에는 §97②2호 단서 비교가 없다(단독 신고와 같은 종전 규약). 화면 안내가 「별도로 검토」를 알린다.
+- V-6 저장 이력: 환산 재개발 이력을 다시 계산하면 양도비·자본적지출이 있던 기록은 세액이 늘어난다.

@@ -139,7 +139,7 @@ describe("BDX-2 세액 — 칸을 옮겨도 같은 상태값이라 세액이 같
 const notice = (a: AssetForm) =>
   render(<AssetSectionExpense asset={a} onChange={() => {}} />).container.querySelector('[data-testid="redev-expense-post-approval-notice"]')?.textContent ?? null;
 const ACTUAL = "「인가전 분 필요경비」에 넣으세요";
-const LUMP = "공제되지 않습니다 — 인가 전 비용은 이 칸에 넣지 마세요";
+const LUMP = "인가 전 지출을 포함한 자본적지출·양도비 합계를 이 칸에 넣으면";
 
 describe("BDX-3 ④ 안내 — 인가 전 필요경비가 실비인 모드: 재개발 블록 칸으로", () => {
   it.each([
@@ -157,18 +157,29 @@ describe("BDX-3 ④ 안내 — 인가 전 필요경비가 실비인 모드: 재�
   });
 });
 
-describe("BDX-4 ④ 안내 — 인가 전 필요경비가 개산공제인 모드: 공제되지 않음", () => {
+// 2026-12-23 B안 — 개산공제 모드는 자산 전체의 필요경비가 개산공제뿐이다(「소득세법」 §97②2호). 일반 양도 환산은 같은 호 단서 비교에 쓰도록
+// 인가 전 지출까지 이 칸에 넣게 하고, 부담부증여는 단서 비교가 없어 쓰이지 않는다고 알린다(기준시가 모드는 칸을 숨기고 노랑 안내).
+describe("BDX-4 ④ 안내 — 인가 전 필요경비가 개산공제인 모드", () => {
   it.each([
-    ["부담부증여 완공 아파트 · 기준시가", apt({ bgValuationMode: "sangjeungbeop_standard", bgAcquisitionMethod: "" })],
-    ["부담부증여 완공 아파트 · K-5", apt({ bgAcquisitionMethod: "converted" })],
     ["일반 양도 완공 아파트 · 환산", genAptEst()],
     ["일반 양도 원조합원 입주권 · 환산", genRightEst()],
-  ] as const)("%s", (_l, a) => {
+  ] as const)("%s — 단서 비교용으로 인가 전 지출까지 넣는다", (_l, a) => {
     const t = notice(a);
-    expect(t).toContain("자본적지출은 관리처분계획인가 후 분 필요경비로");
-    expect(t).toContain("인가 전·후 분에 나누어");
     expect(t).toContain(LUMP);
     expect(t).not.toContain(ACTUAL);
+  });
+
+  it("부담부증여 완공 아파트 · K-5 — 단서 비교가 없어 쓰이지 않는다", () => {
+    const t = notice(apt({ bgAcquisitionMethod: "converted" }));
+    expect(t).toContain("단서 비교가 계산에 반영되지 않으므로");
+    expect(t).not.toContain(ACTUAL);
+  });
+
+  it("부담부증여 완공 아파트 · 기준시가 — 보라 안내 대신 칸을 숨기고 노랑 안내", () => {
+    const a = apt({ bgValuationMode: "sangjeungbeop_standard", bgAcquisitionMethod: "" });
+    expect(notice(a)).toBeNull();
+    const c = render(<AssetSectionExpense asset={a} onChange={() => {}} />).container;
+    expect(c.querySelector('[data-testid="bg-expense-unused-notice"]')?.textContent).toContain("자본적지출·양도비는 계산에 쓰이지 않습니다");
   });
 });
 
@@ -186,9 +197,10 @@ describe("BDX-6 세액 — 안내의 근거(④ 2천만 vs 인가 전 +2천만, 
   it.each([
     ["일반 양도 · 실지 · ④", genApt({ capitalExpenditure: "20,000,000" }), 263_166_000],
     ["일반 양도 · 실지 · 인가 전", genApt({ redevPreApprovalExpenses: "30,000,000" }), 263_550_000],
-    ["일반 양도 · 환산 · ④", genAptEst({ capitalExpenditure: "20,000,000" }), 241_410_000],
+    // 2026-12-23 B안 — 환산·기준시가는 ④도 공제하지 않는다(쓰이지 않음 줄과 같은 세액 · 종전 241,410,000 / 110,589,143).
+    ["일반 양도 · 환산 · ④", genAptEst({ capitalExpenditure: "20,000,000" }), 247_674_000],
     ["일반 양도 · 환산 · 인가 전(쓰이지 않음)", genAptEst({ redevPreApprovalExpenses: "30,000,000" }), 247_674_000],
-    ["부담부증여 · 기준시가 · ④", apt({ bgValuationMode: "sangjeungbeop_standard", bgAcquisitionMethod: "", capitalExpenditure: "20,000,000" }), 110_589_143],
+    ["부담부증여 · 기준시가 · ④", apt({ bgValuationMode: "sangjeungbeop_standard", bgAcquisitionMethod: "", capitalExpenditure: "20,000,000" }), 112_975_428],
     ["부담부증여 · 기준시가 · 인가 전(쓰이지 않음)", apt({ bgValuationMode: "sangjeungbeop_standard", bgAcquisitionMethod: "", redevPreApprovalExpenses: "30,000,000" }), 112_975_428],
   ] as const)("%s → %d", async (_l, a, tax) => {
     expect(await taxOf(single(a, { contractTotalPrice: a.transferType === "regular" ? "1500000000" : "" }))).toBe(tax);
