@@ -9,6 +9,7 @@
  * | W-2 | 「양도 주택이 늦게 기록된 경우」에만 권리 유래 질문이 열리고, 「예」일 때만 날짜 칸이 열린다 |
  * | W-3 | 신고서 제출은 요건이 아니라 안내다(질문·게이트 없음) |
  * | W-4 | 상속·증여로 받은 행에서만 「피상속인·증여자는 별도세대였는가」를 묻고, 고르면 같은 칸으로 올라간다(결정 #42-2) |
+ * | W-5 | 3호 행(2027.1.1. 이후 취득 · 수도권 밖 그 밖의 지역)은 시행령 대기를 알리고 법률에 적힌 사실만 묻는다 |
  * | E-1 | 편집 모달은 후보 행(취득일 창 + 인구감소지역)에서 `popDeclineEnabled`일 때만 그린다 |
  * | E-2 | ④ 세컨드홈 카드 문구 — 이 답이 중과 주택 수와 §71의2에 함께 쓰임 (Q-19 (b) · 종전 「중과 주택 수 전용」은 반대 안내) |
  * | E-3 | 계산기 명부(`HousesListSection`)는 주택 양도와 **조합원입주권 양도**에서 질문을 연다 — 분양권 양도는 닫는다(결정 #42) |
@@ -134,6 +135,21 @@ describe("W-3 신고서는 안내", () => {
     render(<HouseEntryPopDeclineBlock house={row()} onUpdate={vi.fn()} />);
     expect(screen.getByTestId("house-row-pop-decline-filing-notice").textContent).toContain("과세특례신고서");
     expect(screen.getByTestId("house-row-pop-decline-filing-notice").textContent).toContain("요건이 아니라");
+  });
+});
+
+describe("W-5 3호 행 — 시행령 대기", () => {
+  const third = row({ regionCode: "4311110100", acquisitionDate: "2027-02-01" });
+  it("가액·증여·신고 안내는 닫고 1채 보유 질문과 대기 안내만 연다", () => {
+    render(<HouseEntryEditor house={third} onUpdate={vi.fn()} popDeclineEnabled sellingAcquisitionDate="2023-06-01" />);
+    expect(screen.getByTestId("house-row-pop-decline-pending").textContent).toContain("적용하지 않고 계산");
+    expect(screen.queryByTestId("house-row-pop-decline-sole")).not.toBeNull();
+    for (const id of ["intro", "gift", "filing-notice", "prior-right-block"]) expect(screen.queryByTestId(`house-row-pop-decline-${id}`), id).toBeNull();
+  });
+  it("같은 곳을 2026-12-31에 취득했으면 블록이 없다", () => {
+    render(<HouseEntryEditor house={row({ regionCode: "4311110100", acquisitionDate: "2026-12-31" })} onUpdate={vi.fn()} popDeclineEnabled />);
+    expect(screen.queryByTestId("house-row-pop-decline-pending")).toBeNull();
+    expect(screen.queryByTestId("house-row-pop-decline-sole")).toBeNull();
   });
 });
 

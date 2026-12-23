@@ -138,8 +138,8 @@ describe("엔진 함수 — 시간대와 무관하게 같은 값", () => {
     // 시한 상수는 UTC 자정이다 — 2025-01-01 당일 양도(UTC 자정)는 「이후」, 12-31은 「이전」
     cutoffOnDay: utc("2025-01-01").getTime() >= LTHD_CONVERSION_95_5_CUTOFF.getTime(),
     cutoffDayBefore: utc("2024-12-31").getTime() >= LTHD_CONVERSION_95_5_CUTOFF.getTime(),
-    sunsetLastDay: utc("2026-12-31").getTime() <= PUBLIC_EXPROPRIATION_SUNSET.getTime(),
-    sunsetNextDay: utc("2027-01-01").getTime() <= PUBLIC_EXPROPRIATION_SUNSET.getTime(),
+    sunsetLastDay: utc("2028-12-31").getTime() <= PUBLIC_EXPROPRIATION_SUNSET.getTime(),
+    sunsetNextDay: utc("2029-01-01").getTime() <= PUBLIC_EXPROPRIATION_SUNSET.getTime(),
   });
   const expected = {
     ownershipStart: "2025-01-01",

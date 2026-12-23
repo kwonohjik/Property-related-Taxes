@@ -36,7 +36,7 @@ const PYEONGCHANG = "5176025021";
 const TRANSFER = D("2026-06-15");
 
 /** 엔진 평가기 그대로 — 노원 양도 + 평창 인구감소지역주택(2024-03-01 · 2억) */
-const pop = (sole: "yes" | "unknown") =>
+const pop = (sole: "yes" | "unknown", row: { regionCode?: string; acquisitionDate?: Date } = {}, transferDate = TRANSFER) =>
   resolvePopulationDecline71_2({
     houses: [
       { id: "selling", acquisitionDate: D("2015-03-15"), regionCode: NOWON, isInherited: false },
@@ -48,10 +48,11 @@ const pop = (sole: "yes" | "unknown") =>
         isInherited: false,
         popDeclSoleAtAcquisition: sole,
         popDeclAcquiredByGift: "no",
+        ...row,
       },
     ],
     sellingHouseId: "selling",
-    transferDate: TRANSFER,
+    transferDate,
     presaleRights: [],
     alreadyExcludedIds: new Set(),
     otherExcludedCount: 0,
@@ -97,6 +98,25 @@ describe("SC 감면주택 판정 카드 — §71의2 표제·중과 안내", () 
       "인구감소지역주택을 2026년 1월 1일 이후 취득했다면 중과 주택 수는 이 의제와 별개로 소득세법 시행령 §167의3①12 다·라목",
     );
     expect(secondHome()).toHaveTextContent("요건을 갖추면 주택 수에 산입하지 않습니다");
+  });
+
+  it("SC-6 적격 항목의 안내를 그린다 — 신고서 제출, 2027.1.1. 이후 취득분은 현행 시행령으로 봤다는 단서까지", () => {
+    render(<SpecialHouseExclusionDetailCard detail={pop("yes")} />);
+    expect(card()).toHaveTextContent("과세특례신고서를 제출해야");
+    expect(card()).not.toHaveTextContent("시행령이 바뀌었는지 확인하세요");
+    cleanup();
+    render(<SpecialHouseExclusionDetailCard detail={pop("yes", { acquisitionDate: D("2027-02-01") }, D("2030-06-01"))} />);
+    expect(card()).toHaveTextContent("시행령이 바뀌었는지 확인하세요");
+  });
+
+  it("SC-7 §71의2①3호 후보만 있으면 「제외」 카드가 아니라 적용하지 않았다는 카드다 (인구감소지역주택이라 부르지 않는다)", () => {
+    render(<SpecialHouseExclusionDetailCard detail={pop("unknown", { regionCode: "4311110100", acquisitionDate: D("2027-02-01") }, D("2030-06-01"))} />);
+    expect(screen.queryByTestId("special-house-exclusion-card")).toBeNull();
+    const c = screen.getByTestId("special-house-exclusion-pending-card");
+    expect(c).toHaveTextContent("인구감소지역 등 주택(조특법 §71의2①) 후보 — 적용하지 않음");
+    expect(c).toHaveTextContent("이 주택을 취득할 당시 1채");
+    expect(c).not.toHaveTextContent("인구감소지역주택");
+    expect(secondHome()).toBeNull();
   });
 
   it("SC-2 🔁 §98 미분양 — Q-16 (a)로 15호·13호 안내가 나오고 「확인 필요」 고지가 함께 붙는다 (종전: 확인 목록 밖 · 안내 없음, 리뷰 US-52)", () => {

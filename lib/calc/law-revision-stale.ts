@@ -1,5 +1,5 @@
 /**
- * 이력 재계산 안내 — 2026.12.22. 공포 개정세법의 「개정 미반영」 고지가 없던 때(계산 기준 표지가 낮거나 없는) 저장한 양도세 결과.
+ * 이력 재계산 안내 — 2026.12.22. 공포 개정세법을 지금보다 덜 반영한 때(계산 기준 표지가 낮거나 없는) 저장한 양도세 결과.
  *
  * 저장된 결과만 읽는다. 자동 재계산도, 저장값 변경도 하지 않는다.
  * 개정이 닿는 양도인지는 `isAffectedByAmendment2027` 한 곳이 정하고, 중과 여부는 저장된 결과에서 읽는다(다시 판정하지 않는다).
@@ -58,7 +58,7 @@ function anyRowAffected(rows: Row[] | undefined, input: StoredInput): boolean {
   });
 }
 
-/** 개정이 닿는 양도인데 「개정 미반영」 고지가 없던 때 저장한 결과인가. 판정할 값이 없으면 false. */
+/** 개정이 닿는 양도인데 계산 기준 표지가 지금보다 낮을 때 저장한 결과인가. 판정할 값이 없으면 false. */
 export function needsLawRevisionRecalc(record: CalculationRecord): boolean {
   if (record.taxType !== "transfer") return false;
   const rd = record.resultData as StoredResult | null;

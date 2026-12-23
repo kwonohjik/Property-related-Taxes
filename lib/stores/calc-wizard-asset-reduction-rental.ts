@@ -650,7 +650,7 @@ export type RentalReductionFormVariant =
       type: "unsold_98_9";
       /** 판정 메뉴 명부 행 id — 판정 → 계산기 전달분만 싣는다(「어느 주택인가」) */
       houseId?: string;
-      /** 준공후미분양주택 취득일 (YYYY-MM-DD) — 시한 2024.1.10~2026.12.31·취득순서·양도시점 */
+      /** 준공후미분양주택 취득일 (YYYY-MM-DD) — 시한 2024.1.10~2027.12.31·취득순서·양도시점 */
       unsoldHouseAcquisitionDate: string;
       /** 취득가액 (원) — 7억 이하 (령 §98의8①2호. 기준시가 아님) */
       unsoldHouseAcquisitionPrice: string;

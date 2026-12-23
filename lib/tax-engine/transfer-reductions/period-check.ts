@@ -20,6 +20,8 @@ import {
   unsold986AcquisitionGateReasons,
   unsold987TransferGateReasons,
 } from "./unsold-98-period-gates";
+import { UNSOLD_98_9_PERIOD_LABEL } from "./unsold-98-9";
+import { REPLACEMENT_LAND_SUNSET_LABEL } from "../replacement-land-reduction";
 
 interface PeriodRule {
   /** UI 표시용 시한 라벨 (예: "2001.5.23~2003.6.30") */
@@ -342,9 +344,9 @@ const RULES: Record<TransferReductionId, PeriodRule> = {
   // 자산(양도하는 종전주택) 취득일만 보유 → 라디오 사전판정은 낙관 통과.
   // 정확 판정은 evaluateUnsold989(unsold-98-9.ts)가 unsoldHouseAcquisitionDate 기준으로 수행.
   unsold_98_9: {
-    label: "취득 2024.1.10~2026.12.31",
+    label: `취득 ${UNSOLD_98_9_PERIOD_LABEL}`,
     check: () => true,
-    failReason: "수도권 밖 준공후미분양 취득기간(2024.1.10~2026.12.31) 시한 외 — 조특법 §98의9",
+    failReason: `수도권 밖 준공후미분양 취득기간(${UNSOLD_98_9_PERIOD_LABEL}) 시한 외 — 조특법 §98의9`,
   },
   unsold_99_2: {
     label: "매매계약 2013.4.1~2013.12.31",
@@ -374,8 +376,8 @@ const RULES: Record<TransferReductionId, PeriodRule> = {
     failReason: "",
   },
   replacement_land_comp: {
-    // §77의2 sunset(2026-12-31)은 **양도일** 기준 — 엔진 판정. period-check는 낙관 통과.
-    label: "양도 2026-12-31까지 (계산기 판정)",
+    // §77의2 sunset은 **양도일** 기준 — 엔진 판정. period-check는 낙관 통과.
+    label: `양도 ${REPLACEMENT_LAND_SUNSET_LABEL}까지 (계산기 판정)`,
     check: () => true,
     failReason: "",
   },

@@ -65,16 +65,21 @@ describe("R77-2-2: 대토보상 단독 (현금 0)", () => {
   });
 });
 
-describe("R77-2-3: sunset 2026-12-31 (양도일 기준)", () => {
-  it("2027 양도 → 감면 불가", () => {
+describe("R77-2-3: sunset 2028-12-31 (양도일 기준 — 법률 제22152호가 2026-12-31에서 연장)", () => {
+  it.each(["2027-01-01", "2028-12-31"])("%s 양도 → 적격", (d) => {
+    const r = calculateReplacementLandReduction({ ...base, transferDate: new Date(d), cashCompensation: 0, replacementLandComp: 200_000_000 });
+    expect(r.isEligible).toBe(true);
+    expect(r.rawReductionAmount).toBe(20_000_000);
+  });
+  it("2029-01-01 양도 → 감면 불가", () => {
     const r = calculateReplacementLandReduction({
       ...base,
-      transferDate: new Date("2027-01-01"),
+      transferDate: new Date("2029-01-01"),
       cashCompensation: 0,
       replacementLandComp: 200_000_000,
     });
     expect(r.isEligible).toBe(false);
-    expect(r.notEligibleReason).toContain("2026");
+    expect(r.notEligibleReason).toBe("양도일이 감면 기한(2028.12.31.)을 지났습니다 (§77의2 일몰)");
   });
 });
 
