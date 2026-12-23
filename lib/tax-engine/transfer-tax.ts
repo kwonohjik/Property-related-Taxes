@@ -439,9 +439,9 @@ function calculateTransferTaxCore(
   // false 시 미적용 사유만 steps에 기록하고 일반 경로 계속. (구현: transfer-tax-rental-housing-step.ts)
   // V-3′ — 다른 세대 주택의 부수토지는 이 세대의 거주주택이 아니다(§155⑳ 「1세대가」) — 특례 없이 일반 경로(STEP 1이 비과세를 거뒀다).
   const rheUnmet: { detail?: TransferTaxResult["rentalHousingExceptionDetail"] } = {}; // ⑳ 불성립 판정 출구(V-7)
-  // 장특 표 축의 주택 수 — ⑳을 §89②로 막으면 임대주택을 센다(Q-9). 짝 주택이 그래서 표1이면 부수토지 카드도 1주택 축을 닫는다.
+  // 장특 표 축의 주택 수 — ⑳을 §89②로 막으면 임대주택을 센다(Q-9). 짝 주택이 임대주택을 세어 표1이면(⑳ 불성립 포함) 부수토지 카드도 1주택 축을 닫는다.
   let lthdHouseInput =
-    effectiveInput.oneHouseUnitRole === "appurtenant_land" && effectiveInput.appurtenantHouseVerdict?.houseTable1ByRentalGate === true
+    effectiveInput.oneHouseUnitRole === "appurtenant_land" && effectiveInput.appurtenantHouseVerdict?.houseTable1ByRentalUnits === true
       ? { ...exemptionJudgeInput, householdHousingCount: Math.max(exemptionJudgeInput.householdHousingCount, 2) }
       : exemptionJudgeInput;
   if (effectiveInput.rentalHousingException?.applyException && !landOnlyBuildingOwnerOtherHousehold(effectiveInput)) {

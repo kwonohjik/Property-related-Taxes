@@ -166,7 +166,7 @@ describe("Q-9 — 표시·신고서·§98의2 축과 함께 양도한 부수토�
   it("짝 주택이 게이트로 표1이면 부수토지 카드도 표1(30,000,000) · 표시 없는 짝은 종전 표2(90,000,000)", () => {
     const o: EngineOpts = { rental: true, right: "2019-01-02" };
     const v = toHouseVerdict(inputOf(o) as never, engine(o));
-    expect(v.houseTable1ByRentalGate).toBe(true);
+    expect(v.houseTable1ByRentalUnits).toBe(true);
     const card = (verdict: typeof v) =>
       calculateTransferTax(
         baseTransferInput({
@@ -180,11 +180,11 @@ describe("Q-9 — 표시·신고서·§98의2 축과 함께 양도한 부수토�
     const blocked = card(v);
     expect(blocked.lthdTable2OneHouseAxis).toBe(false);
     expect(blocked.longTermHoldingDeduction).toBe(30_000_000);
-    expect(card({ ...v, houseTable1ByRentalGate: false }).longTermHoldingDeduction).toBe(90_000_000);
+    expect(card({ ...v, houseTable1ByRentalUnits: false }).longTermHoldingDeduction).toBe(90_000_000);
   });
   it("3년 이내(⑳ 적용) 짝 주택은 표시가 서지 않는다", () => {
     const o: EngineOpts = { rental: true, right: "2022-01-02" };
-    expect(toHouseVerdict(inputOf(o) as never, engine(o)).houseTable1ByRentalGate).toBe(false);
+    expect(toHouseVerdict(inputOf(o) as never, engine(o)).houseTable1ByRentalUnits).toBe(false);
   });
 });
 

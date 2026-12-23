@@ -10,7 +10,6 @@
  * - 단위 카드 전부의 12억 판정·안분 분모(`totalPropertyTransferPrice`)를 합계액으로 두고,
  * - 주택 카드를 **먼저** 계산해 그 판정을 부수토지 카드에 넘긴다(`appurtenantHouseVerdict`).
  */
-import { RENTAL_ARTICLE_89_2_TABLE1_REASON } from "./transfer-tax/rental-housing-exception/article-89-2-gate";
 import {
   allocateUnitExcessShares,
   expropriationProvisoLandCutoff,
@@ -135,9 +134,8 @@ export function toHouseVerdict(
     carryoverOneHouseExcluded: result.carryoverTaxationDetail?.exclusionReason === "one_house_exemption",
     oneHouseForTable2: result.lthdTable2OneHouseAxis === true,
     houseTable2Subject: isLthdTable2SubjectAsset(house),
-    houseTable1ByRentalGate:
-      result.lthdTable2OneHouseAxis === false &&
-      (result.rentalHousingExceptionDetail?.eligibility.gateFailReasons ?? []).includes(RENTAL_ARTICLE_89_2_TABLE1_REASON),
+    // ⑳을 선언한 짝 주택이 임대주택을 세대 주택 수에 넣어 표1이 됐다(⑳ 불성립 STEP 0.96 · §89② 게이트 Q-9 · 명부 「장기임대」 행).
+    houseTable1ByRentalUnits: house.rentalHousingException?.applyException === true && result.lthdTable2OneHouseAxis === false,
     houseSurcharge: result.surchargeEcho,
     houseLandOnlyOtherHousehold: landOnlyBuildingOwnerOtherHousehold(house),
     houseMergeDate: landOnlyHouseholdMergeDate(house),
