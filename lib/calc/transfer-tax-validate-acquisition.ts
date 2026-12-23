@@ -368,7 +368,8 @@ function validateAssetAcquisitionBranches(
   if (isMixedCarryoverUnsupported(asset)) return fieldError("acquisitionCause", `${label}: ${MIXED_USE_CARRYOVER_UNSUPPORTED_MESSAGE}`);
   // 다필지 × 이월과세도 같다 — 아래 이월과세 분기가 다필지 검증보다 먼저 반환해 통과했고, 다필지 분기가 §97의2를 읽지 않아 조용히 무시했다
   //   (계획서 `docs/00-pm/parcel-carryover-gift.plan.md` Q-1 a · ⑫ `refineParcelNoCarryover`와 같은 술어·문구).
-  if (isParcelCarryoverUnsupported(asset)) return fieldError("acquisitionCause", `${label}: ${PARCEL_CARRYOVER_UNSUPPORTED_MESSAGE}`);
+  //   함께 양도 둘째 이후 자산은 제외 — 다필지 토글이 없고 ④가 필지를 싣지 않아 이월과세가 정상 계산된다(리뷰 LOW-2 · 저장된 옛 `parcelMode`).
+  if (!isNonPrimaryAsset && isParcelCarryoverUnsupported(asset)) return fieldError("acquisitionCause", `${label}: ${PARCEL_CARRYOVER_UNSUPPORTED_MESSAGE}`);
 
   // ── 이월과세(증여) 전용 검증 — carryover_gift 시 일반 취득 검증 스킵 (본체는 transfer-tax-validate-carryover-asset.ts, 800줄 정책) ──
   if (asset.acquisitionCause === "carryover_gift") {

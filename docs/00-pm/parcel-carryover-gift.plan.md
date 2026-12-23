@@ -67,3 +67,14 @@
 - ⑤ `AssetSectionAcquisition.tsx` — 다필지 토글 안 amber 안내(`parcel-carryover-unsupported`) · 토글은 숨기지 않음
 - 검증: anchor PC-1~3(`__tests__/calc/parcel-carryover-gift-block.anchor.test.ts`) · PC-4(`__tests__/components/parcel-carryover-gift-notice.anchor.test.tsx`) · E2E MPE-4(안내 · 첫 단계 「다음」이 ⑧ 문구) · 뮤테이션 3건(⑧·⑫·⑤) 각각 잡힘 · 다필지·이월과세 관련 회귀 685파일 통과
 - E2E 메모: 사이드바 단계 버튼은 막지 않고 「!」만 표시한다 — ⑧ 문구는 본문 「다음」에서 뜬다.
+
+### 7.1 리뷰 게이트 (acquisition-cost-review · 2026-12-24)
+
+BLOCK 0 · HIGH 0 · MEDIUM 0 · LOW 2 — ⑧↔⑫ 정합(⑫가 더 넓어 ⑧ 통과 ↔ ⑫ 400 모순 없음) · ⑫는 단건·함께 양도 주 자산 공통 `propertySchema` · 컴패니언 parcels 채널 없음 · 다건 parcels 거부 · 증여·상속·매매 다필지 비차단 PASS. LOW 2건은 **종전에 맞게 계산되던 입력을 막는 과차단**이라 반영했다:
+
+| LOW | 내용 | 처리 |
+|---|---|---|
+| 1 | 다필지 ON · 필지 0개 + 이월과세 — ④는 다필지로 보내지 않아 이월과세가 정상인데 ⑧이 막음(손상된 저장값에서만) | 술어에 `parcels.length > 0`(④ `parcelModeActive`와 같게) · PC-5 |
+| 2 | 함께 양도 둘째 이후 자산의 저장된 옛 `parcelMode` + 이월과세 — 토글이 없고 ④가 필지를 싣지 않아 정상인데 막음 · 문구의 「토글을 끄라」가 그 카드엔 없음 | ⑧에 `!isNonPrimaryAsset` · PC-5 |
+
+뮤테이션 5건(⑧ · ⑫ · ⑤ · LOW-1 · LOW-2) 각각 잡힘. 확인 필요(리뷰): 건물 파트 이월과세(`landCarryoverTaxation`·`buildingCarryoverTaxation`)를 API 직접 호출로 parcels와 함께 보내는 조합 — 화면 경로에서는 만나지 않는다(주택·건물 전용 vs 다필지 토지 전용).

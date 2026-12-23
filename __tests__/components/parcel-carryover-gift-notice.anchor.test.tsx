@@ -12,7 +12,7 @@ import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 afterEach(cleanup);
 
 function view(cause: AssetForm["acquisitionCause"]) {
-  const asset = { ...makeDefaultAsset(1), assetKind: "land", acquisitionCause: cause, acquisitionDate: "2021-06-01", parcelMode: true, parcels: [] } as unknown as AssetForm;
+  const asset = { ...makeDefaultAsset(1), assetKind: "land", acquisitionCause: cause, acquisitionDate: "2021-06-01", parcelMode: true, parcels: [{ id: "p1", acquisitionDate: "2021-06-01", acquisitionMethod: "actual", acquisitionPrice: "300000000", acquisitionArea: "100", transferArea: "100" }] } as unknown as AssetForm;
   const { container } = render(
     <AssetSectionAcquisition
       asset={asset} onChange={() => {}} transferDate="2026-02-16" isNewConstruction={false} isPrimary

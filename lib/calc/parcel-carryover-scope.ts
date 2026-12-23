@@ -15,9 +15,12 @@ export const PARCEL_CARRYOVER_UNSUPPORTED_MESSAGE =
 export const PARCEL_CARRYOVER_NOTICE =
   "이월과세(증여) 취득은 여러 필지로 나눠 계산하지 않습니다 — 이 토글을 끄고 「이월과세」 칸에 증여자 취득일·취득가액을 입력하세요. 증여자가 필지마다 다른 때 취득했다면 한 자산 계산으로는 필지별 보유기간·취득가액을 나눠 담을 수 없으니 세무 전문가 확인이 필요합니다.";
 
-/** ⑧·⑤용 — 폼 자산이 다필지 토지이면서 이월과세 취득원인인가. */
-export function isParcelCarryoverUnsupported(a: { assetKind?: string; parcelMode?: boolean; acquisitionCause?: string }): boolean {
-  return a.assetKind === "land" && a.parcelMode === true && a.acquisitionCause === "carryover_gift";
+/**
+ * ⑧·⑤용 — 폼 자산이 다필지 토지이면서 이월과세 취득원인인가. 다필지 판정은 ④ `parcelModeActive`(`transfer-tax-api-primary-context.ts`)와 같다 —
+ * 필지가 0개면 ④가 다필지로 보내지 않아 이월과세가 정상 계산되므로 막지 않는다(리뷰 LOW-1).
+ */
+export function isParcelCarryoverUnsupported(a: { assetKind?: string; parcelMode?: boolean; parcels?: ReadonlyArray<unknown>; acquisitionCause?: string }): boolean {
+  return a.assetKind === "land" && a.parcelMode === true && (a.parcels?.length ?? 0) > 0 && a.acquisitionCause === "carryover_gift";
 }
 
 /** ⑫용 — API 요청이 필지 목록과 이월과세 취득원인을 함께 싣는가(다필지 분기 진입 조건 = `parcels` 1개 이상). */

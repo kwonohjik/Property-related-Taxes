@@ -9,6 +9,7 @@
  * | PC-1 | ⑧ 이월과세 + 다필지 | 차단(문구) · 다필지 끄면 통과 · 증여 + 다필지는 이 문구 없음 |
  * | PC-2 | ⑫ API 직접 이월과세 + parcels | 400(같은 문구) · 함께 양도 주 자산도 400 |
  * | PC-3 | 다필지 끄면 종전 계산 그대로 | 결정세액 80,190,000(이월과세 A) |
+ * | PC-5 | 과차단 방지(리뷰 LOW-1·2) — 다필지 ON·필지 0개 / 함께 양도 둘째 자산의 저장된 다필지 | 이 문구 없음(④가 필지를 싣지 않아 이월과세 정상) |
  */
 import { describe, it, expect, vi } from "vitest";
 import { NextRequest } from "next/server";
@@ -76,6 +77,12 @@ describe("PC 다필지 × 이월과세(증여) 차단", () => {
       expect(r.status).toBe(400);
       expect(JSON.stringify(r.json)).toContain(PARCEL_CARRYOVER_UNSUPPORTED_MESSAGE);
     }
+  });
+  it("PC-5 과차단 방지 — 필지 0개 · 함께 양도 둘째 자산의 저장된 다필지는 막지 않는다", () => {
+    expect(issuesOf(form({ parcelMode: true, parcels: [] } as never)).some((m) => m.includes(PARCEL_CARRYOVER_UNSUPPORTED_MESSAGE))).toBe(false);
+    const f = form({ acquisitionCause: "purchase", fixedAcquisitionPrice: "100,000,000", carryover: undefined } as never, true);
+    f.assets = [f.assets[1], { ...f.assets[0], acquisitionCause: "carryover_gift", carryover: CO(), parcelMode: true, parcels: [PARCEL()] } as AssetForm];
+    expect(issuesOf(f).some((m) => m.includes(PARCEL_CARRYOVER_UNSUPPORTED_MESSAGE))).toBe(false);
   });
   it("PC-3 다필지 끄면 이월과세 A 그대로 — 결정세액 80,190,000", async () => {
     const r = await post(await bodyOf(form({})));
