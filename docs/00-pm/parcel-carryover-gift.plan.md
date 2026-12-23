@@ -11,7 +11,7 @@
 | F-1 | 취득원인 「이월과세(증여)」 토지에서 다필지를 켜면 다필지 분기가 필지 칸(수증자 취득일·증여가액)만으로 계산한다 ⇒ 「소득세법」 §97의2①(증여자 취득가액·증여세 필요경비 산입)과 보유기간 기산(증여자 취득일)이 **통째로 빠진다**. 이월과세 비교(§97의2②3호) 상세는 A 채택으로 나오지만 A 시나리오 재계산도 다필지 분기를 타서 A·B가 같은 값이 된다(자기모순 표시) | **세액 과소** |
 | F-2 | 함께 양도에서 집계 echo가 이월과세 채택 취득가액(증여자 1억)을 우선하고 필요경비를 역산한다 ⇒ 주 자산 행 「취득가 1억 · 필요경비 2억 500만」(엔진은 3억·500만으로 계산) | 표시(F-1의 결과) |
 
-- 진입 경로: ⑤ 다필지 토글은 토지 첫 자산이면 취득원인과 무관하게 보인다(`AssetSectionAcquisition.tsx:246`). ⑧은 `carryover_gift` 분기가 다필지 검증보다 먼저 반환해(`transfer-tax-validate-acquisition.ts:362-364`) 막지 않는다. ⑫도 받는다(200).
+- 진입 경로: ⑤ 다필지 토글은 토지 첫 자산이면 취득원인과 무관하게 보인다(`AssetSectionAcquisition.tsx:246`). ⑧은 `carryover_gift` 분기가 다필지 검증보다 먼저 반환해(`transfer-tax-validate-acquisition.ts:368-370`) 막지 않는다. ⑫도 받는다(200).
 - 선례: 겸용주택 × 이월과세 — 같은 증상(엔진에 이월과세 처리가 없어 조용히 무시)을 ⑧·⑫·⑤에서 **차단**했다(`lib/calc/mixed-use-carryover-scope.ts` · 계획서 `mixed-use-4col-separate-acq-bg-carryover.plan.md` Q-1 a). 다건 계산기는 다필지 자체를 거부한다(`transfer-tax-schema-multi-refines.ts:70`).
 
 ## 2. 실측 (화면 경로 ⑧ → ④ → route · mock 세율 · probe)
