@@ -110,6 +110,8 @@ interface Props {
   gbFractionalShares?: readonly AssetForm[];
   /** 함께 양도 묶음 안 겸용 부담부증여 — 재배분 채무(`debt`)를 귀속 카드로 넘긴다. 묶음 밖·겸용 아님은 undefined. */
   mixedBgBundle?: { debt: number | undefined };
+  /** 주 자산 양도시 기준시가 총액이 일괄양도 안분 키인가(`bundleTransferStdIsApportionKey`) — ③ 소유자 분리 매매 환산 건물의 총액 칸을 가른다(V-6). 기본 false. */
+  transferStdIsApportionKey?: boolean;
 }
 
 const SECTION_CHIPS = [
@@ -152,6 +154,7 @@ export function CompanionAssetCard({
   hasSiblings,
   gbFractionalShares,
   mixedBgBundle,
+  transferStdIsApportionKey,
 }: Props) {
   const isMultiBundled = !singleMode && bundledSaleMode !== undefined;
   // 위치로 판정한다 — 저장 필드 `isPrimaryForHouseholdFlags`는 첫 자산 삭제·옛 저장분에서 어긋날 수 있다(같은 카드의 `isFirst`와 같은 축).
@@ -479,6 +482,7 @@ export function CompanionAssetCard({
           hasSiblings={hasSiblings}
           gbFractionalShares={gbFractionalShares}
           firstCardRedevRightsValue={firstCardRedevRightsValue}
+          transferStdIsApportionKey={transferStdIsApportionKey}
         />
       </AssetSection>
 

@@ -114,6 +114,28 @@ export function buildingStdTransferTwoPartsApplies(asset: AssetForm, opts: PosOp
 }
 
 /**
+ * 소유자 분리(토지만·건물만 본인) · 매매 · 환산 · 같은 날 — 양도시 기준시가 총액 = 토지분 + 건물분, 읽기 전용 합계 (V-6).
+ * 환산 분모는 ④ 축 A 카드의 두 부분이라 총액은 계산에 쓰이지 않았는데 ③에 총액 칸이 남아 따로 요구했다(실측 총액 300M·340M·900M 결정세액 같음).
+ * 계획서 `docs/00-pm/building-std-remaining-fixes.plan.md` §6 (Q-1~Q-4 a). 기존 `buildingStdTransferTwoPartsApplies`는 넓히지 않는다 —
+ * 그 술어는 판매 블록·⑧ 안분 키·부담부증여 ⑧이 같이 쓴다. 일괄양도 안분 모드는 호출부가 `transferTotalIsApportionKey`로 뺀다(총액 = 안분 키 · Q-3 a).
+ * 「같은 날」은 `!isSeparateAcquisition` — 소유자 분리를 고르면 「취득일 다름」 플래그가 강제로 켜져 원시 플래그로는 범위가 0이 된다(§2.B-5).
+ */
+export function buildingStdOwnerSplitTransferApplies(asset: AssetForm): boolean {
+  return (
+    asset.assetKind === "building" &&
+    asset.acquisitionCause === "purchase" &&
+    asset.transferType !== "burdened_gift" &&
+    (effectiveSelfOwns(asset) ?? "both") !== "both" &&
+    !isSeparateAcquisition(asset) &&
+    asset.useEstimatedAcquisition === true &&
+    !phdFlagEffective(asset)
+  );
+}
+
+/** `withBuildingStdTotals` 옵션 — 위치(V-5) + 주 자산 양도시 총액이 일괄양도 안분 키인가(V-6 · `bundleTransferStdIsApportionKey`). */
+export type TotalsOpts = PosOpts & { transferTotalIsApportionKey?: boolean };
+
+/**
  * 취득시 두 칸 — 위 경로(양쪽 소유 · 매수) **또는** 토지·건물 소유자 분리(취득원인 무관 · 같은 날 · 부담부증여 아님).
  * 소유자 분리 건물은 엔진이 건물분을 「총액 − 토지분」으로 구한다(`calcDerivedBuildingStdAtAcq`) — 총액이 토지분만이면 건물분이 0이었다
  * (계획서 building-std-land-only-other-paths P4·P5 · Q-3 a: 총액 = 토지분 + 건물분으로 맞추면 엔진 그대로 건물분이 복원된다).
@@ -159,7 +181,7 @@ const TRANSFER_KEYS: (keyof AssetForm)[] = ["standardPricePerSqmAtTransfer", "tr
  *   예외: 일반건물·상가(V-2)는 같은 자산 종류 안에서 판정이 「제외」 → 「파생」으로 바뀌고 칸이 다 찼으면 쓴다(아래 갈래 주석).
  * - 건물분이 비어 있는 옛 총액(토지분만 들어 있을 수 있다)은 ⑧이 막는다(Q-2 a). 부분 값을 하나라도 고치면 그때 다시 쓴다.
  */
-export function withBuildingStdTotals(prev: AssetForm, patch: Partial<AssetForm>, opts: PosOpts = {}): Partial<AssetForm> {
+export function withBuildingStdTotals(prev: AssetForm, patch: Partial<AssetForm>, opts: TotalsOpts = {}): Partial<AssetForm> {
   const next = { ...prev, ...patch } as AssetForm;
   // 일반건물·상가(V-2) — 위 건물 술어보다 먼저 본다(두 술어는 assetKind === "building"만 받아 GB·CB는 아래에서 그대로 반환된다).
   const derived = derivedSaleStdKind(next);
@@ -172,12 +194,21 @@ export function withBuildingStdTotals(prev: AssetForm, patch: Partial<AssetForm>
     return prev.assetKind === next.assetKind && derivedSaleStdKind(prev) !== derived && expected !== "" ? { ...patch, standardPriceAtTransfer: expected } : patch;
   }
   const acq = buildingStdAcqTwoPartsApplies(next);
-  const transfer = buildingStdTransferTwoPartsApplies(next, opts);
+  // 소유자 분리 매매 환산(V-6)만 모드 게이트 — 안분 모드에서는 총액이 안분 키라 합으로 바꾸면 세액이 바뀐다(M-8 · 소유자 분리 안분 키는 V-11 미정).
+  // 게이트는 이 갈래에만 붙인다: ∨ 전체에 붙이면 F-2 매수 건물의 안분 키 기록(PR-1 BA-1)이 꺼진다(§1.C).
+  const ownerSplit = buildingStdOwnerSplitTransferApplies(next) && !opts.transferTotalIsApportionKey;
+  const transfer = buildingStdTransferTwoPartsApplies(next, opts) || ownerSplit;
   if (!acq && !transfer) return patch;
   const touched = (keys: (keyof AssetForm)[]) => keys.some((k) => k in patch);
   const out: Partial<AssetForm> = { ...patch };
   if (acq && touched(ACQ_KEYS)) out.standardPriceAtAcq = sumOrEmpty(buildingAcqLandStd(next), next.buildingStandardPriceAtAcq);
   if (transfer && touched(TRANSFER_KEYS)) out.standardPriceAtTransfer = sumOrEmpty(buildingTransferLandStd(next), next.buildingStandardPriceAtTransfer);
+  // V-6 진입 패치(환산 선택·같은 날·소유 구분·취득원인 등)도 V-2 갈래처럼 다시 쓴다 — 축 A 카드는 환산 라디오보다 위라 부분 칸이 먼저 차고,
+  // 진입 패치에는 부분 키가 없어 총액이 빈 채로 ⑧에 막혔다. 칸이 덜 찼으면 저장값을 두고 ⑧이 빠진 칸을 지목한다. 자산 종류 변경은 쓰지 않는다(되돌리면 복원).
+  else if (ownerSplit && prev.assetKind === next.assetKind && !buildingStdOwnerSplitTransferApplies(prev)) {
+    const expected = buildingTransferStdExpected(next);
+    if (expected !== "") out.standardPriceAtTransfer = expected;
+  }
   return out;
 }
 
@@ -208,17 +239,32 @@ export function buildingTransferPartsInAcqSection(asset: AssetForm): boolean {
 }
 
 const RULE = "취득·양도시 기준시가 = 토지분(㎡당 개별공시지가 × 토지 면적 — 소득세법 §99①1호 가목) + 건물분(국세청 건물 기준시가 — 같은 호 나목)";
+/** 부분은 다 찼는데 총액이 비어 있다 — 옛 저장값이 아니라 기록 시점을 놓친 것(예: 일괄양도 안분 키 모드에서 나옴). 「전에 저장한 값」으로 단정하지 않는다. */
+const UNRECORDED = "합계가 아직 기록되지 않았습니다. 토지 공시지가나 건물 기준시가를 다시 입력하면 합계(토지분 + 건물분)를 계산합니다";
 const STALE = "합계가 토지분 + 건물분과 다릅니다 — 전에 저장한 값이거나 공시지가 조회가 토지분만 쓴 값입니다. 토지 공시지가나 건물 기준시가를 다시 입력하면 합계를 다시 계산합니다";
 
 /** ⑧ 양도시 절반 — 두 부분이 다 있고 저장된 총액이 그 합인지. 일괄양도 안분 키(실지취득 포함)도 이것을 쓴다. */
 export function buildingStdTransferPartsError(asset: AssetForm, label: string, opts: PosOpts = {}): string | null {
   if (!buildingStdTransferTwoPartsApplies(asset, opts)) return null;
+  return transferPartsError(asset, label);
+}
+
+/**
+ * ⑧ 소유자 분리 매매 환산(V-6) — 위와 같은 본문. 일괄양도 안분 모드(`transferTotalIsApportionKey`)는 총액이 안분 키라 검사하지 않는다(호출부가 총액을 요구).
+ * 감정평가가액이 안분 basis여도 합계용 토지 ㎡당 공시지가를 요구한다(Q-4 a — 칸은 화면에 있고 조회할 수 있다 · 한계).
+ */
+export function buildingStdOwnerSplitTransferError(asset: AssetForm, label: string, transferTotalIsApportionKey: boolean): string | null {
+  if (transferTotalIsApportionKey || !buildingStdOwnerSplitTransferApplies(asset)) return null;
+  return transferPartsError(asset, label);
+}
+
+function transferPartsError(asset: AssetForm, label: string): string | null {
   if (buildingTransferLandStd(asset) == null)
     return fieldError("standardPricePerSqmAtTransfer", `${label}: 양도시 토지 공시지가(원/㎡)와 토지 면적을 입력하세요. ${RULE}.`);
   if (!(parseAmount(asset.buildingStandardPriceAtTransfer ?? "") > 0))
     return fieldError("buildingStandardPriceAtTransfer", `${label}: 양도시 건물 기준시가를 입력하세요 — 「양도시 건물 기준시가 계산」으로 산정할 수 있습니다. ${RULE}.`);
   if (totalStale(asset.standardPriceAtTransfer, buildingTransferStdExpected(asset)))
-    return fieldError("buildingStandardPriceAtTransfer", `${label}: 양도시 기준시가 ${STALE}.`);
+    return fieldError("buildingStandardPriceAtTransfer", `${label}: 양도시 기준시가 ${parseAmount(asset.standardPriceAtTransfer ?? "") > 0 ? STALE : UNRECORDED}.`);
   return null;
 }
 

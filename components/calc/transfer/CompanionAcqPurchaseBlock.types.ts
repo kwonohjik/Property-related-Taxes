@@ -181,6 +181,8 @@ export interface BlockProps {
    *    채우면 통째로 버려졌다.
    */
   isNonPrimaryAsset?: boolean;
+  /** 주 자산 양도시 기준시가 총액이 일괄양도 안분 키인가(`bundleTransferStdIsApportionKey`) — ③ 소유자 분리 매매 환산 건물의 총액 칸을 가른다(V-6). 기본 false — 일반건물 카드(`GeneralBuildingAcquisitionCards`)는 넘기지 않는다(건물 자산이 아님). */
+  transferStdIsApportionKey?: boolean;
   /** 축 B 지분 카드(자산 2~N) — ② 양도정보가 숨어 부담부증여 안내가 실제 입력 위치를 가리킨다(`CompanionAcqSpecialAssetNotices` · D-3b). */
   shareAcquisitionOnly?: boolean;
   /**

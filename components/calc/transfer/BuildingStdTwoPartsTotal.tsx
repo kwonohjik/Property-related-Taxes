@@ -15,11 +15,15 @@ interface Props {
   /** 토지분 + 건물분 — `buildingAcqStdExpected`·`buildingTransferStdExpected`(⑧과 같은 함수). 둘 중 하나라도 없으면 빈 값. */
   expected: string;
   testId: string;
+  /** 두 부분 칸의 위치(안내 문구) — 기본 「아래 두 칸」. 소유자 분리 매매 환산(V-6)은 위 축 A 카드에 있다. */
+  partsWhere?: string;
 }
 
-export function BuildingStdTwoPartsTotal({ label, total, expected, testId }: Props) {
+export function BuildingStdTwoPartsTotal({ label, total, expected, testId, partsWhere = "아래 두 칸" }: Props) {
   const totalNum = parseAmount(total ?? "");
   const legacy = totalNum > 0 && String(totalNum) !== expected;
+  // 두 부분은 다 찼는데 총액이 비었다 — 기록 시점을 놓친 값(옛 저장값 아님). 「—」만 두면 이유를 알 수 없어 ⑧과 같은 안내를 둔다.
+  const unrecorded = !(totalNum > 0) && expected !== "";
   return (
     <div className="space-y-1" data-testid={testId}>
       <div className="flex items-baseline justify-between gap-3 rounded-md border px-3 py-2">
@@ -30,7 +34,12 @@ export function BuildingStdTwoPartsTotal({ label, total, expected, testId }: Pro
       </div>
       {legacy && (
         <p className="text-xs text-amber-700 dark:text-amber-300" data-testid={`${testId}-legacy`}>
-          전에 저장한 {label} {totalNum.toLocaleString("ko-KR")}원은 토지분만 들어 있거나 아래 두 칸의 합과 달라 계산에 쓰지 않습니다. 토지 공시지가나 건물 기준시가를 다시 입력하면 합계를 다시 계산합니다.
+          전에 저장한 {label} {totalNum.toLocaleString("ko-KR")}원은 토지분만 들어 있거나 {partsWhere}의 합과 달라 계산에 쓰지 않습니다. 토지 공시지가나 건물 기준시가를 다시 입력하면 합계를 다시 계산합니다.
+        </p>
+      )}
+      {unrecorded && (
+        <p className="text-xs text-amber-700 dark:text-amber-300" data-testid={`${testId}-unrecorded`}>
+          {label} 합계가 아직 기록되지 않았습니다. {partsWhere} 중 토지 공시지가나 건물 기준시가를 다시 입력하면 합계를 계산합니다.
         </p>
       )}
     </div>

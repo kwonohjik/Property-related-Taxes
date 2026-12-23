@@ -11,6 +11,8 @@
  * 종전 import 경로 호환을 위해 `transfer-tax-validate-asset.ts`가 재export한다.
  */
 import { buildingStdTwoPartsError } from "./building-std-two-parts";
+import { buildingStdOwnerSplitTransferError } from "./building-std-two-parts";
+import { bundleTransferStdIsApportionKey } from "./bundled-sale-mode";
 import { isGbFirstDisclosureApplicable } from "./gb-first-disclosure";
 import { cohabitationResidenceMonthsError } from "./same-household-inheritance-order";
 import { isGbFirstDisclosureApplicableForProperty } from "./gb-first-disclosure";
@@ -577,6 +579,9 @@ function validateAssetAcquisitionBranches(
     if (twoPartsErr) return twoPartsErr;
     if (!asset.standardPriceAtAcq || parseAmount(asset.standardPriceAtAcq) <= 0)
       return fieldError("standardPriceAtAcq", `${label}: 취득 당시 기준시가를 입력하세요.`);
+    // 소유자 분리 매매 환산 — 양도시 총액은 축 A 카드 두 부분의 합(읽기 전용)이다. 부분 칸·「합과 다름」을 지목한다(V-6 · 일괄양도 안분 모드 제외).
+    const ownerSplitErr = buildingStdOwnerSplitTransferError(asset, label, bundleTransferStdIsApportionKey(form));
+    if (ownerSplitErr) return ownerSplitErr;
     if (!asset.standardPriceAtTransfer || parseAmount(asset.standardPriceAtTransfer) <= 0)
       return fieldError("standardPriceAtTransfer", `${label}: 양도 당시 기준시가를 입력하세요.`);
   }

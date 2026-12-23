@@ -75,6 +75,8 @@ interface Props {
   gbFractionalShares?: readonly AssetForm[];
   /** 축 B 둘째 이후 원조합원 지분 — 첫 카드 권리가액(이 카드 권리가액과 다를 때만 · `shareRedevRightsValueMismatch`). */
   firstCardRedevRightsValue?: number;
+  /** 주 자산 양도시 기준시가 총액이 일괄양도 안분 키인가(`bundleTransferStdIsApportionKey`) — ③ 소유자 분리 매매 환산 건물의 총액 칸을 가른다(V-6). 기본 false. */
+  transferStdIsApportionKey?: boolean;
 }
 
 export function AssetSectionAcquisition({
@@ -91,6 +93,7 @@ export function AssetSectionAcquisition({
   hasSiblings,
   gbFractionalShares,
   firstCardRedevRightsValue,
+  transferStdIsApportionKey,
 }: Props) {
   const [pendingFractionalOff, setPendingFractionalOff] = useState(false);
 
@@ -213,6 +216,7 @@ export function AssetSectionAcquisition({
         /* 파트 이월과세(C)는 함께 양도 자산이 있으면 계산하지 못한다 — 첫 자산 카드의 안내(N8) 근거. */
         hasCompanions={hasSiblings}
         isFractionalSplit={splitMode === "fractional"}
+        transferStdIsApportionKey={transferStdIsApportionKey}
       />
 
       {/* 특수관계인 가격 조정(영 §163⑩) — 취득원인·취득일·취득가액을 정한 직후(계산 순서). 첫 자산만 · 매매 + 실지거래가액일 때만 */}

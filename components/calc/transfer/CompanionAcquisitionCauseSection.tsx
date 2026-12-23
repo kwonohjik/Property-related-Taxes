@@ -75,6 +75,8 @@ interface Props {
   hasCompanions?: boolean;
   /** 지분 자산의 축 — 부담부증여 담보 승 판정(`gbBgThreeWayParts`)에 넘긴다(`bgCollateralForcesStdAcq`와 같은 세 상태). */
   isFractionalSplit?: boolean;
+  /** 주 자산 양도시 기준시가 총액이 일괄양도 안분 키인가(`bundleTransferStdIsApportionKey`) — ③ 소유자 분리 매매 환산 건물의 총액 칸을 가른다(V-6). 기본 false. */
+  transferStdIsApportionKey?: boolean;
 }
 
 export function CompanionAcquisitionCauseSection({
@@ -86,6 +88,7 @@ export function CompanionAcquisitionCauseSection({
   isNonPrimaryAsset,
   hasCompanions,
   isFractionalSplit,
+  transferStdIsApportionKey,
 }: Props) {
   // 일반건물(토지+건물 일괄) — 토지/건물 2카드로 분리 표시
   if (asset.assetKind === "general_building") {
@@ -237,6 +240,7 @@ export function CompanionAcquisitionCauseSection({
       {(asset.acquisitionCause === "purchase" || d2On || buildingCarryoverOn) && (
         <CompanionAcqPurchaseBlock
           isNonPrimaryAsset={isNonPrimaryAsset}
+          transferStdIsApportionKey={transferStdIsApportionKey}
           shareAcquisitionOnly={shareAcquisitionOnly}
           buildingCause={buildingCauseMix || (buildingCarryoverOn ? "carryover_gift" : "")}
           acquisitionDate={asset.acquisitionDate}
