@@ -96,7 +96,7 @@ export interface SecuritiesTransactionTaxResult {
   rateReference: string;
   /**
    * 경고 문자열:
-   *   C-06: "주권 양도 해당 시 증권거래세 별도 발생 — 시장 구분 확인 필요"
+   *   C-06: 기타자산을 비상장주식으로 보아 계산했다는 안내 (K-OTC 거래면 없음)
    *   A-30: 매트릭스 커버(STX_CUTOFF_DATE) 미만 양도 — 당시 세율 미지원 안내
    */
   warning?: string;
@@ -112,9 +112,9 @@ export interface SecuritiesTransactionTaxResult {
  * 증권거래세 정보성 산출
  *
  * 계산 흐름:
- *   1. other_asset → 0 + C-06 경고 (단정 금지 — §2 본문 기타자산에도 과세 가능)
+ *   1. other_asset = 비상장주식 — unlisted와 같은 분기(K-OTC 포함) + C-06 안내
  *   2. 양도일 기준 세율 구간 resolve (STX_CUTOFF_DATE 미만 → 현행 fallback + 미지원 경고)
- *   3. 시장 분기: KOTC(unlisted+isKOTCTrading) → kospi → kosdaq → konex → unlisted
+ *   3. 시장 분기: KOTC(비상장·기타자산+isKOTCTrading) → kospi → kosdaq → konex → unlisted
  *   4. 분수 정수연산: Math.floor(price × num / den)
  *
  * @param params  - 최소 파라미터 (SecuritiesTaxParams | StockTransferInput 모두 가능)
@@ -127,19 +127,15 @@ export function calcSecuritiesTransactionTax(
   const { marketType, isKOTCTrading, transferDate } = params;
   const isOnMarket = params.isOnMarketTransaction ?? true; // 3중 패턴 default
 
-  // ── STEP 1: 기타자산 — 단정 금지, 경고 반환 ─────────────────────
-  // 증권거래세법 §2 본문: "주권·지분의 양도 전부" 과세 대상.
-  // other_asset 분류여도 실제 주권 양도이면 과세 가능.
-  // 시장 구분이 없어 세율 단정 불가 → 0 반환 + C-06 경고.
-  if (marketType === "other_asset") {
-    return buildZeroResult(
-      "주권 양도 해당 시 증권거래세 별도 발생 — 시장 구분 확인 필요",
-    );
-  }
+  // ── STEP 1: 기타자산 = 비상장주식 ──────────────────────────────
+  // 증권거래세법 §2 본문은 「주권 또는 지분의 양도」를 과세대상으로 하고 소득세법상 분류를 묻지 않는다.
+  // 이 앱의 `other_asset`은 비상장법인 주식이다 — 법인이 상장사인 기타자산은 범위 밖
+  // (`supplementary-valuation-market.ts` 와 같은 규약). 그래서 비상장과 같은 세율로 계산하고 전제를 안내한다.
+  const isUnlistedStock = marketType === "unlisted" || marketType === "other_asset";
 
   // ── STEP 2: transferPrice 음수·0 가드 ──────────────────────────
   if (transferPrice <= 0) {
-    return buildZeroResult(undefined);
+    return buildZeroResult();
   }
 
   // ── STEP 3: 양도일 기준 세율 구간 resolve ───────────────────────
@@ -147,12 +143,12 @@ export function calcSecuritiesTransactionTax(
 
   // ── STEP 4: 시장 분기 — num·인용 선택 ──────────────────────────
   // 우선순위: K-OTC > kospi > kosdaq > konex > unlisted
-  // (K-OTC는 marketType="unlisted"이므로 먼저 분기)
+  // (K-OTC는 비상장·기타자산이므로 먼저 분기)
   let num: number;
   let agriNum = 0;
   let rateReference: string;
 
-  if (isKOTCTrading && marketType === "unlisted") {
+  if (isKOTCTrading && isUnlistedStock) {
     // K-OTC(금융투자협회) — 현행은 시행령 §5 3호 나목 (코스닥과 동률)
     //
     // ⚠️ **항상 코스닥과 동률인 것은 아니다** — 2017.3.31 이전 §5 에는 협회 경유 목이 아예
@@ -194,7 +190,7 @@ export function calcSecuritiesTransactionTax(
     num = period.konexNum;
     rateReference = `${period.konexRef ?? STOCK_STX.STX_DECREE_5_2_KONEX} ${period.refSuffix}`;
   } else {
-    // 비상장 장외 — 법 §8① (2021~2022 한시 43/10000 단서 포함)
+    // 비상장·기타자산 장외 — 법 §8① (2021~2022 한시 43/10000 단서 포함)
     num = period.unlistedNum;
     rateReference = period.unlistedRef;
   }
@@ -208,6 +204,11 @@ export function calcSecuritiesTransactionTax(
     : 0;
   const totalTax = securitiesTransactionTax + agriculturalTax;
 
+  const warnings = [
+    cutoffWarning ? STOCK_STX.WARNING_UNSUPPORTED_PERIOD : undefined,
+    marketType === "other_asset" && !isKOTCTrading ? STOCK_STX.WARNING_OTHER_ASSET_AS_UNLISTED : undefined,
+  ].filter(Boolean);
+
   return {
     securitiesTransactionTax,
     agriculturalTax,
@@ -216,7 +217,7 @@ export function calcSecuritiesTransactionTax(
     appliedRateDen: STX_RATE_DEN,
     appliedAgriRateNum: agriNum,
     rateReference,
-    warning: cutoffWarning ? STOCK_STX.WARNING_UNSUPPORTED_PERIOD : undefined,
+    warning: warnings.length > 0 ? warnings.join(" / ") : undefined,
     isInformational: true,
   };
 }
@@ -292,8 +293,8 @@ export function sumSecuritiesTransactionTax(
 // 내부 헬퍼
 // ============================================================
 
-/** 0 반환 — 기타자산 경고 또는 음수·0 가드 */
-function buildZeroResult(warning: string | undefined): SecuritiesTransactionTaxResult {
+/** 0 반환 — 음수·0 가드 */
+function buildZeroResult(): SecuritiesTransactionTaxResult {
   return {
     securitiesTransactionTax: 0,
     agriculturalTax: 0,
@@ -301,12 +302,7 @@ function buildZeroResult(warning: string | undefined): SecuritiesTransactionTaxR
     appliedRateNum: 0,
     appliedRateDen: 10000,
     appliedAgriRateNum: 0,
-    rateReference: warning
-      // 기타자산: §2 본문 참조
-      ? "증권거래세법 §2 본문 (기타자산 분류 무관 — 주권 양도 시 해당 시장 세율 확인)"
-      // 음수·0: 과세표준 없음
-      : "과세표준 0 이하 — 증권거래세 미발생",
-    warning,
+    rateReference: "과세표준 0 이하 — 증권거래세 미발생",
     isInformational: true,
   };
 }

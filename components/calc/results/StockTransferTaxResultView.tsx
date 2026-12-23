@@ -176,9 +176,10 @@ export function StockTransferTaxResultView({
   aggregate,
   aggregateSummary,
 }: StockTransferTaxResultViewProps) {
-  // 증권거래세는 조정 전 거래대가 기준이다(가격 조정이 적용되면 `result.transferPrice`는 조정 «후» 값) — 카드의 «양도가액 × 세율»이 엔진 값과 맞게
+  // 증권거래세는 조정 전 거래대가 기준이다(가격 조정이 적용되면 `result.transferPrice`는 조정 «후» 값) — 카드의 «양도가액 × 세율»이 엔진 값과 맞게.
+  // 기신고분을 합산했으면(영 §158②) 총액이 아니라 «당회차» 양도가액이다 — 거래세는 이번 거래에만 붙는다
   const rpSaleApplied = result.relatedPartyPriceAdjustment?.sale?.applied === true;
-  const stxBasePrice = rpSaleApplied ? result.relatedPartyPriceAdjustment!.sale!.contractPrice : result.transferPrice;
+  const stxBasePrice = rpSaleApplied ? result.relatedPartyPriceAdjustment!.sale!.contractPrice : (result.ownTransferPrice ?? result.transferPrice);
   const categoryLabel = TAX_CATEGORY_LABEL[result.taxCategory] ?? result.taxCategory;
   const categoryLegalBasis = CATEGORY_LAW_MAP[result.taxCategory] ?? "";
 

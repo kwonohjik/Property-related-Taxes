@@ -322,6 +322,11 @@ describe("A-5 — 증권거래세는 «이번 거래»에만 부과된다", () =
     expect(withoutPrior.securitiesTransactionTax?.securitiesTransactionTax).toBe(5_250_000);
     expect(withPrior.securitiesTransactionTax?.securitiesTransactionTax).toBe(5_250_000);
   });
+  it("시장 유형이 「기타자산」이어도 같은 거래세다 — 0원으로 빠지지 않는다", () => {
+    const r = calculateStockTransferTax(base({ ...GATE_PASS, ...PRIOR, marketType: "other_asset" }));
+    expect(r.transferPrice).toBe(2_100_000_000);
+    expect(r.securitiesTransactionTax?.totalTax).toBe(5_250_000);
+  });
 });
 
 // ============================================================

@@ -279,11 +279,13 @@ describe("A-30~33: cutoff·미제공·기타자산", () => {
   it("A-32 2021-01-15 코스닥: 230,000 (영 31290호 부칙 적용례 — 2021.1.1 양도분부터)", () => {
     expect(calc(KOSDAQ, "2021-01-15").totalTax).toBe(230_000);
   });
-  it("A-33 기타자산 (2023-06-15): 0 + 시장 구분 경고 (구간 무관 — Phase 1 STX-06 유지)", () => {
-    const r = calc({ marketType: "other_asset", isKOTCTrading: false }, "2023-06-15");
-    expect(r.totalTax).toBe(0);
-    expect(r.warning).toBeDefined();
-    expect(r.warning).toContain("시장 구분 확인 필요");
+  it("A-33 기타자산은 구간별로 비상장과 같은 세액이다 (2021~2022 한시 43/10000 포함)", () => {
+    for (const d of ["2016-06-15", "2022-06-15", "2023-06-15", "2026-02-26"]) {
+      const other = calc({ marketType: "other_asset", isKOTCTrading: false }, d);
+      const unlisted = calc({ marketType: "unlisted", isKOTCTrading: false }, d);
+      expect(other.totalTax, d).toBe(unlisted.totalTax);
+      expect(other.totalTax, d).toBeGreaterThan(0);
+    }
   });
 });
 
