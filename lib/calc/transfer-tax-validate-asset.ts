@@ -19,6 +19,7 @@
  */
 
 import { validateHousingExcessGrace } from "./transfer-tax-validate-housing-excess-grace";
+import { buildingStdTransferPartsError } from "./building-std-two-parts";
 import { UNSOLD_98_SERIES_HOUSING_ONLY_IDS, UNSOLD_SPONSOR_FIRST_CONTRACT_EXTRA_IDS } from "@/lib/tax-engine/transfer-reductions/asset-kind-gate";
 import { REDUCTION_METADATA } from "@/lib/tax-engine/transfer-reductions/metadata";
 import { validateMixedSaleSplit } from "./transfer-tax-validate-mixed-use-sale-split";
@@ -422,6 +423,10 @@ export function validateAssetEntry(
        */
       // 증환지 증가분은 당초분(assets[0]) ㎡당 기준시가 × 증가분 면적으로 파생(live fallback) →
       // 자기 standardPriceAtTransfer 없어도 통과 (⑤·⑥·④와 **같은 leaf**, 모순 차단).
+      // 건물(토지 제외) 두 칸 경로 — 안분 키 = 토지분 + 건물분(⑤ `BuildingSaleStdParts`와 같은 술어). 실지취득도 요구한다 —
+      //   종전 판매 블록의 조회는 토지분만 썼다(계획서 building-std-land-only-other-paths P1·P2).
+      const twoPartsKey = buildingStdTransferPartsError(a, label);
+      if (twoPartsKey) return twoPartsKey;
       const replotIncDerivable =
         replotIncrementStdPriceAtTransfer(a, form.assets[0]) !== undefined;
       if (!replotIncDerivable && (!a.standardPriceAtTransfer || parseAmount(a.standardPriceAtTransfer) <= 0))

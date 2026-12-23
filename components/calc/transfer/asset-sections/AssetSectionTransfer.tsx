@@ -195,6 +195,9 @@ export function AssetSectionTransfer({
           isFractionalSplit={saleBlockFractional}
           standardPricePerSqmAtTransfer={effPerSqm}
           onStandardPricePerSqmAtTransferChange={(v) => onChange({ standardPricePerSqmAtTransfer: v })}
+          // 건물(토지 제외) 두 칸 경로 — 안분 키를 토지분 + 건물분으로 받는다(`BuildingSaleStdParts`).
+          asset={asset}
+          onAssetChange={onChange}
         />
       )}
 

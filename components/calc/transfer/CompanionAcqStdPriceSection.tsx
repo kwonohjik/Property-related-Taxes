@@ -23,6 +23,8 @@ import { usesTransferAreaForAcqStdPrice } from "@/lib/calc/transfer-tax-api-help
 import { AcqBuildingStdField } from "./AcqBuildingStdField";
 import { TransferBuildingStdFields } from "./TransferStdPriceCards";
 import { buildingStdTwoPartsApplies } from "@/lib/calc/building-std-two-parts";
+import { buildingAcqStdExpected } from "@/lib/calc/building-std-two-parts";
+import { buildingTransferStdExpected } from "@/lib/calc/building-std-two-parts";
 import { BuildingStdTwoPartsTotal } from "./BuildingStdTwoPartsTotal";
 import { BundledLandSec164Button } from "./BundledLandSec164Button";
 import { buildingLandSec164ButtonShown } from "@/lib/calc/building-land-sec164";
@@ -222,7 +224,7 @@ export function CompanionAcqStdPriceSection({
                 <BuildingStdTwoPartsTotal
                   label="취득시 기준시가"
                   total={props.standardPriceAtAcq}
-                  buildingPart={props.asset!.buildingStandardPriceAtAcq}
+                  expected={buildingAcqStdExpected(props.asset!)}
                   testId="bundled-std-total-acq"
                 />
               </>
@@ -334,7 +336,7 @@ export function CompanionAcqStdPriceSection({
                 <BuildingStdTwoPartsTotal
                   label="양도시 기준시가"
                   total={props.standardPriceAtTransfer}
-                  buildingPart={props.asset!.buildingStandardPriceAtTransfer}
+                  expected={buildingTransferStdExpected(props.asset!)}
                   testId="bundled-std-total-transfer"
                 />
               </>
