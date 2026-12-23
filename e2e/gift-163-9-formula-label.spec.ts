@@ -1,7 +1,7 @@
 /**
  * E2E: 증여받은 자산의 §163⑨ 취득가액 의제 — 결과 카드 문구. 계획서 `docs/02-design/features/successor-right-carryover-contribution.plan.md` §13.
  *
- *   GF-E1. 증여 승계 입주권 — 카드 산식 「증여세 신고가액(증여일 현재 상증법 평가액) 300,000,000 적용」 · 「상속세 신고가액」·배지 「보충적평가액 (공시가격)」 없음
+ *   GF-E1. 증여 승계 입주권 — 카드 산식 「증여세 신고가액(증여일 현재 상증법 평가액) 300,000,000 적용」 · 「상속세 신고가액」·배지 「보충적평가액」 없음
  *          (종전 「보충적평가액 300,000,000원 (상속세 신고가액) 적용」 + 배지)
  *   GF-E2. 상속(가드) — 종전 문구·배지 그대로
  */
@@ -56,12 +56,12 @@ test("GF-E1: 증여 — 카드 산식 「증여세 신고가액」 · 평가방�
   const card = await calcCard(page, GIFT);
   await expect(card).toContainText("증여세 신고가액(증여일 현재 상증법 평가액) 300,000,000 적용");
   await expect(card).not.toContainText("상속세 신고가액");
-  await expect(card.getByText("보충적평가액 (공시가격)", { exact: true })).toHaveCount(0);
+  await expect(card.getByText("보충적평가액", { exact: true })).toHaveCount(0);
 });
 
 test("GF-E2: 상속(가드) — 종전 문구·배지", async ({ page }) => {
   test.setTimeout(240_000);
   const card = await calcCard(page, INH);
   await expect(card).toContainText("보충적평가액 300,000,000원 (상속세 신고가액) 적용");
-  await expect(card.getByText("보충적평가액 (공시가격)", { exact: true })).toHaveCount(1);
+  await expect(card.getByText("보충적평가액", { exact: true })).toHaveCount(1);
 });

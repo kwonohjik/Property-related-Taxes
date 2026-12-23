@@ -39,6 +39,8 @@ import { ApartFirstPriceEntryCard, ApartNtsPriceQuestion } from "./ApartNtsPrice
 import { apartNtsQuestionRelevant, apartSec164FormOpen, isApartSec163_9Asset } from "@/lib/calc/apart-nts-price";
 import { isSec163_9HouseAsset, isSec163_9LandAsset, sec164LandAreaField } from "@/lib/calc/transfer-163-9-base-date";
 import { deriveSec163_9BaseDate } from "@/lib/calc/transfer-163-9-base-date";
+import { isSuccessorAptReceivedAsRight } from "@/lib/calc/transfer-163-9-base-date";
+import { isSuccessorRightTransfer } from "@/lib/calc/transfer-successor-right";
 
 /** 개별공시지가 최초 고시일 (소령 §164④) */
 const LAND_FIRST_DISCLOSURE_DATE = "1990-08-30";
@@ -56,6 +58,15 @@ const VALUATION_METHOD_OPTIONS = [
   { value: "supplementary",       label: "보충적평가액 (공시가격)" },
 ] as const;
 
+/** 받은 것이 입주권·분양권이면 보충적 평가는 공시가격이 아니다(상증령 §51②) — 이름과 계산 방법 설명. 부동산이면 null. */
+function rightSupplementary(asset: AssetForm): { label: string; hint: string } | null {
+  if (asset.assetKind === "presale_right")
+    return { label: "보충적평가액 (납입액 등)", hint: "분양권의 보충적평가액 = 상속개시일까지 낸 금액 + 상속개시일 현재 프리미엄 (상증령 §51②)" };
+  if (isSuccessorRightTransfer(asset) || isSuccessorAptReceivedAsRight(asset))
+    return { label: "보충적평가액 (권리가액 등)", hint: "입주권의 보충적평가액 = 조합원권리가액 + 상속개시일까지 낸 계약금·중도금 등 + 상속개시일 현재 프리미엄 (상증령 §51②)" };
+  return null;
+}
+
 type ValuationMethod = typeof VALUATION_METHOD_OPTIONS[number]["value"] | "";
 
 interface Props {
@@ -68,6 +79,8 @@ interface Props {
 export function PostDeemedInputs({ asset, onChange, transferDate }: Props) {
   const method = (asset.inheritanceValuationMethod || "") as ValuationMethod;
   const isSupplementary = method === "supplementary";
+  const rightSupp = rightSupplementary(asset);
+  const valuationMethodOptions = VALUATION_METHOD_OPTIONS.map((o) => (rightSupp && o.value === "supplementary" ? { ...o, label: rightSupp.label } : o));
   // 일반건물은 이 칸이 토지분이다(건물분 전용 칸이 따로 있다) — 판정·문구는 공용 단일 소스.
   const partSuffix = inheritanceReportedValuePartSuffix(asset.assetKind);
 
@@ -176,6 +189,7 @@ export function PostDeemedInputs({ asset, onChange, transferDate }: Props) {
       {/* ① 평가방법 선택 — 메모리 feedback_select_component 준수: SelectValue 단독 금지 */}
       <FieldCard
         label="상속세 신고 시 평가방법"
+        hint={isSupplementary ? rightSupp?.hint : undefined}
         // 방법을 고르기 전에는 신고가액 칸이 없다 — 「평가액을 입력하세요」 오류는 여기로 온다
         field={method ? undefined : "publishedValueAtInheritance"}
         required
@@ -202,12 +216,12 @@ export function PostDeemedInputs({ asset, onChange, transferDate }: Props) {
         >
           <SelectTrigger className="h-9 w-full">
             <span className="text-sm">
-              {VALUATION_METHOD_OPTIONS.find((o) => o.value === method)?.label
+              {valuationMethodOptions.find((o) => o.value === method)?.label
                 ?? "평가방법 선택"}
             </span>
           </SelectTrigger>
           <SelectContent>
-            {VALUATION_METHOD_OPTIONS.map((opt) => (
+            {valuationMethodOptions.map((opt) => (
               <SelectItem key={opt.value} value={opt.value}>
                 {opt.label}
               </SelectItem>

@@ -28,7 +28,8 @@ const METHOD_LABELS: Record<InheritanceAcquisitionResult["method"], string> = {
   appraisal: "감정평가액",
   auction_public_sale: "수용·경매·공매가액",
   similar_sale: "유사매매사례가액",
-  supplementary: "보충적평가액 (공시가격)",
+  // 「(공시가격)」을 붙이지 않는다 — 입주권·분양권은 권리가액·납입액·프리미엄으로 평가한다(상증령 §51②)
+  supplementary: "보충적평가액",
   /**
    * 엔진은 3자 max다 — `max(① 상증법 평가액, ② §164 기준시가, ③ 환산취득가액)`, 동점은 ① > ② > ③
    * (`inheritance-acquisition-price.ts` `calcPreDeemed`, 2026-10-22 「가목 우선」에서 변경 — 근거 상속증여세과-223).

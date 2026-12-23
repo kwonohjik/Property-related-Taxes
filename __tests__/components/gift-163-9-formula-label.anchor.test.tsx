@@ -136,13 +136,13 @@ describe("화면 경로(④→⑫→엔진) — 증여 문구 · 세액 불변",
 
 describe("⑦ 결과 카드 — 증여(의제취득일 이후)는 평가방법 배지를 숨긴다", () => {
   const base = { acquisitionPrice: 300_000_000, method: "supplementary" as const, legalBasis: TRANSFER.INHERITED_AFTER_DEEMED, formula: "f" };
-  it("증여 — 「보충적평가액 (공시가격)」 없음", () => {
+  it("증여 — 「보충적평가액」 배지 없음", () => {
     render(<InheritedAcquisitionDetailCard detail={{ ...base, isGift: true }} />);
-    expect(screen.queryByText("보충적평가액 (공시가격)")).toBeNull();
+    expect(screen.queryByText(/^보충적평가액/)).toBeNull();
   });
   it("상속 — 배지 있음(가드)", () => {
     render(<InheritedAcquisitionDetailCard detail={base} />);
-    expect(screen.getByText("보충적평가액 (공시가격)")).toBeTruthy();
+    expect(screen.getByText("보충적평가액")).toBeTruthy();
   });
   it("증여 · 의제취득일 전 — 3자 max 배지는 남긴다", () => {
     render(<InheritedAcquisitionDetailCard detail={{ ...base, method: "pre_deemed_max", isGift: true, preDeemedBreakdown: { reportedAmount: 300_000_000, convertedAmount: 0, sec164Amount: null, selectedMethod: "reported" } }} />);

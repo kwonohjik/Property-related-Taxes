@@ -133,3 +133,11 @@
 - 뮤테이션: M-1 「§95④ 단서」→「§95④」 → 3건 실패 · M-2 안내의 testid 제거 → 3건 실패. 둘 다 복원.
 - 회귀: `__tests__/calc` · `__tests__/components` · `__tests__/lib` 1,768파일 21,201건 통과 · tsc 0 · eslint 0.
 - E2E(headless Playwright): 기존 `inherit-decedent-date-early-return.spec.ts` DE-1~3 · `mixed-use-inheritance-acquisition.spec.ts` 통과 · throwaway probe — 오류 항목 클릭 후 안내가 보이고, 375px 폭에서 가로 스크롤 없음(캡처 확인).
+
+### 5.6 Q-1 c 범위 조정 — 승계조합원 완공 아파트만 선택 입력 (2026-12-24 사용자 지시)
+
+- **바뀐 것**: 승계조합원 완공 아파트(`redevelopment_apt` ∧ 승계조합원) 상속은 이 날짜를 쓰는 입력이 없으면 비워도 계산된다. 단기세율 보유기간을 준공일부터 세어(소득세법 시행령 §162①4호 · 엔진 `redevRateBasisAcquisitionDate`) §5.1 표의 §104②1호가 이 날짜를 읽지 않는다.
+- **종전대로 필수**: 같은 자산이라도 가업상속공제 의제취득가액 · 수용(양도 원인) · 수용 감면 · 개발제한구역 매수 감면 중 하나가 있으면 요구한다. 다른 상속 자산은 모두 Q-1 c(필수) 그대로다.
+- **단일 술어**: `lib/calc/decedent-date-requirement.ts` — ⑧ `inheritedDecedentDateError` · ⑫ 주 자산·컴패니언 · ⑤ 안내 「비워 두어도 됩니다」. 날짜를 넣었을 때의 순서 검사(상속개시일보다 앞)는 그대로다.
+- **실측**(세율 mock): 비움 · 1990-01-01 · 2020-04-14 모두 산출세액 327,250,000 · 컴패니언 합산 358,535,000 — anchor `transfer.route.redev-successor-inherit-valuation-required` H-5.
+- 같은 변경에서 평가방법 이름도 고쳤다 — 입주권 「보충적평가액 (권리가액 등)」, 분양권 「보충적평가액 (납입액 등)」(상증령 §51② 본문 — 산식은 칸 아래 설명), 결과 카드 배지는 자산 공통 「보충적평가액」.
