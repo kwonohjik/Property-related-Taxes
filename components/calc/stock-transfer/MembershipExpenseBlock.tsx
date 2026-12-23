@@ -8,6 +8,7 @@ import { CarryoverGiftTaxFields } from "./CarryoverGiftTaxFields";
 import { facilityAcquisitionMode } from "@/lib/calc/stock-facility-right-form";
 import { facilityCause } from "@/lib/calc/stock-facility-right-form";
 import { FACILITY_DONOR_CAPEX_TRANSFER_MIN_DATE } from "@/lib/tax-engine/stock-transfer/stock-facility-right";
+import { isFacilityRightShare } from "@/lib/tax-engine/stock-transfer/stock-facility-right";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
 
 interface Props {
@@ -40,7 +41,11 @@ export function MembershipExpenseBlock({ form, onChange }: Props) {
             )}
             <FieldCard
               label={mode === "estimated" ? "자본적지출액·양도비 (선택)" : "자본적지출액·양도비"}
-              hint="중개수수료·명의개서료·계약서 작성비 등 증빙이 있는 금액. 없으면 비워두세요"
+              hint={
+                isFacilityRightShare(form)
+                  ? "납부한 증권거래세·중개수수료·계약서 작성비 등 증빙이 있는 금액. 없으면 비워두세요"
+                  : "중개수수료·명의개서료·계약서 작성비 등 증빙이 있는 금액. 없으면 비워두세요"
+              }
               unit="원"
             >
               <CurrencyInput

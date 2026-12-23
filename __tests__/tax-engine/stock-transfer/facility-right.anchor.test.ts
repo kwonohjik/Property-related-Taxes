@@ -3,6 +3,7 @@
  * 계획서: docs/00-pm/stock-facility-membership.plan.md §1·§5. 기대값은 전부 손계산이다.
  */
 import { describe, expect, it } from "vitest";
+import { calcSecuritiesTransactionTax } from "@/lib/tax-engine/stock-transfer/securities-transaction-tax";
 import { calculateStockTransferTax } from "@/lib/tax-engine/stock-transfer/stock-transfer-tax";
 import { calculateStockTransferTaxAggregate } from "@/lib/tax-engine/stock-transfer/stock-transfer-tax";
 import type { StockTransferInput } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
@@ -91,6 +92,16 @@ describe("C1 교재 — 환산취득가액", () => {
   it("주식용 안내(증권거래세·보충적 평가)가 섞이지 않는다", () => {
     expect(r.warnings).toEqual([]);
     expect(r.securitiesTransactionTax?.warning).toBeUndefined();
+    expect(r.securitiesTransactionTax?.totalTax).toBe(0);
+  });
+  it("증권거래세 — 주주회원권은 주권이라 비상장주식 세율, 일반 회원권은 0", () => {
+    const params = { isKOTCTrading: false, transferDate: new Date("2026-02-16") };
+    const unlisted = calcSecuritiesTransactionTax({ ...params, marketType: "unlisted" }, 520_000_000);
+    const share = calcSecuritiesTransactionTax({ ...params, marketType: "other_asset", otherAssetKind: "facility_right_share" }, 520_000_000);
+    const right = calcSecuritiesTransactionTax({ ...params, marketType: "other_asset", otherAssetKind: "facility_right" }, 520_000_000);
+    expect(unlisted.totalTax).toBeGreaterThan(0);
+    expect(share.totalTax).toBe(unlisted.totalTax);
+    expect(right.totalTax).toBe(0);
   });
 });
 

@@ -305,6 +305,13 @@ export function mixedUsePhdFieldError(
     parseAmount(asset.mixedTransferHousingPrice);
   if (transferHousingValue <= 0)
     return fieldError("mixedTransferHousingPrice", `${label}: 양도시 개별주택가격을 입력하세요. (양도시 기준시가 섹션)`);
+  // 주택건물 기준시가 3시점 — 비면 ④가 0원으로 보내 토지:건물 비율과 환산 주택가격이 틀어진다(일반 주택은 `transfer-tax-validate-phd-general.ts`가 막는다). ⑫ 거울.
+  if (parseAmount(asset.phdBuildingStdPriceAtAcq) <= 0)
+    return fieldError("phdBuildingStdPriceAtAcq", `${label}: 취득시 주택건물 기준시가를 입력하세요. (개별주택가격 미공시 취득 환산)`);
+  if (parseAmount(asset.phdBuildingStdPriceAtFirst) <= 0)
+    return fieldError("phdBuildingStdPriceAtFirst", `${label}: 최초공시일 주택건물 기준시가를 입력하세요. (개별주택가격 미공시 취득 환산)`);
+  if (parseAmount(asset.phdBuildingStdPriceAtTransfer) <= 0)
+    return fieldError("phdBuildingStdPriceAtTransfer", `${label}: 양도시 주택건물 기준시가를 입력하세요. (개별주택가격 미공시 취득 환산)`);
   // Case A 4부분 안분 — house_to_commercial + 최초공시일 < 용도변경일 시 상가건물 기준시가 별도 입력 필수
   // 판정은 정본 헬퍼 하나뿐이다 — 종전에는 ⑤ Legacy·⑧·④가 각자 표현식을 갖고 있었다.
   if (isMixedUseCaseA(asset)) {

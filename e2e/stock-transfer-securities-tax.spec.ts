@@ -8,7 +8,7 @@
  * E-1: 코스피 상장 + 양도가액 입력 → Step3 inline 카드 표시
  * E-2: 비상장 + 전체 입력 → 계산 후 result 카드 표시
  * E-3: K-OTC + 계산 → 비과세 결과뷰 + STX 카드 표시 (S-3 경로)
- * E-4: 기타자산 + 과점주주 → STX 카드 경고 메시지 표시 (C-06)
+ * E-4: 기타자산 + 과점주주 → STX 카드에 비상장주식 세율로 계산한 세액 + 전제 안내 (C-06)
  *
  * 실행: E2E_PORT=3100 npx playwright test e2e/stock-transfer-securities-tax.spec.ts
  *
@@ -314,10 +314,10 @@ test("E-3: K-OTC 중소·중견 소액주주 비과세 경로 → result STX 카
 });
 
 // ─────────────────────────────────────────────────────────────────
-// E-4: 기타자산(과점주주) → Step3 STX 카드 경고 메시지 표시 (C-06)
+// E-4: 기타자산(과점주주) → Step3 STX 카드가 비상장주식 세율로 계산한다 (C-06)
 // ─────────────────────────────────────────────────────────────────
 
-test("E-4: 기타자산(과점주주) → STX 카드 양도소득세 별도 납부 경고 확인", async ({ page }) => {
+test("E-4: 기타자산(과점주주) → 증권거래세 0.35% 계산 + 비상장 전제 안내", async ({ page }) => {
   test.setTimeout(90_000);
 
   await gotoStockTransferTax(page);
@@ -374,14 +374,10 @@ test("E-4: 기타자산(과점주주) → STX 카드 양도소득세 별도 납�
     perShareAcquisitionPrice: "1000",
   });
 
-  // Step3 inline 카드 — 기타자산(C-06): totalTax = 0 이지만 warning이 표시되어야 함
-  // 기타자산: 증권거래세법상 비과세이므로 totalTax=0, warning 메시지 표시
+  // Step3 inline 카드 — 5,000,000 × 35/10000 = 17,500
   await expect(page.getByText("증권거래세 참고 (정보용)").first()).toBeVisible({ timeout: 10_000 });
-  // 기타자산은 증권거래세 비과세 — 경고 또는 카드 자체가 표시됨을 확인
-  // (warning 또는 rateReference 텍스트로 확인)
-  await expect(
-    page.getByText(/증권거래세법|비과세|납부 의무/).first(),
-  ).toBeVisible({ timeout: 5_000 });
+  await expect(page.getByText(/양도가액 5,000,000 × 0\.35%/)).toContainText("17,500");
+  await expect(page.getByText(/기타자산은 비상장주식으로 보아 계산했습니다/)).toBeVisible();
 });
 
 // ─────────────────────────────────────────────────────────────────

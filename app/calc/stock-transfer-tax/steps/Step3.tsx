@@ -183,7 +183,8 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
     const transferPrice = calcTransferPriceSimple(partial as StockTransferInput);
     if (transferPrice <= 0) return null;
 
-    const marketType = (form.marketType || "other_asset") as StockTransferInput["marketType"];
+    if (!form.marketType) return null; // 시장 유형 미선택 — 세율을 정할 수 없다
+    const marketType = form.marketType as StockTransferInput["marketType"];
     const stx = calcSecuritiesTransactionTax(
       {
         marketType,
@@ -196,7 +197,7 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
       },
       transferPrice,
     );
-    // 표시 게이트: totalTax > 0 || warning (기타자산 C-06 경고 포함)
+    // 표시 게이트: totalTax > 0 || warning
     if (stx.totalTax <= 0 && !stx.warning) return null;
     return { stx, transferPrice };
   }, [

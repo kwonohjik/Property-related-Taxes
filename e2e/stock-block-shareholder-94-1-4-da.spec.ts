@@ -430,6 +430,10 @@ test("B-4: 기신고 1건 선택 → 다섯 칸 자동 채움 → 373,985,000 (B
   await expect(page.getByText("2,100,000,000").first()).toBeVisible();
   await expect(page.getByRole("cell", { name: "07-1.  기신고분 합산", exact: true })).toBeVisible();
   await expect(page.getByRole("cell", { name: "07-2.  당회차분" })).toBeVisible();
+
+  // 증권거래세 — 합산 총액(21억)이 아니라 당회차 양도가액(15억)에만 붙고, 카드 산식도 그 값이다
+  await expect(page.getByText("양도가액 1,500,000,000 × 0.35%")).toBeVisible();
+  await expect(page.getByText("5,250,000").first()).toBeVisible();
 });
 
 // ─────────────────────────────────────────────────────────────────

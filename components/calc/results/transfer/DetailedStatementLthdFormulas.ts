@@ -24,7 +24,7 @@ interface LthdFallbackArgs {
   totalHoldingMs: number;
   /** 거주 개월 */
   residenceMs: number;
-  /** 거주 ≥ 24개월 — 1세대1주택 고가주택 표2 적용 신호 */
+  /** 표2 적용 여부(엔진 sub-step·표지 — `isTable2Applied`) */
   useTable2: boolean;
   totalLth: number;
   lthSplit: { holdingAmount: number; residenceAmount: number };
