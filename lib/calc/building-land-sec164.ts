@@ -17,12 +17,35 @@ import { parseAmount } from "@/lib/calc/number-parse";
 import { calculatePre1990LandValuation, type LandGradeInput } from "@/lib/tax-engine/pre-1990-land-valuation";
 import { buildingStdTwoPartsApplies } from "./building-std-two-parts";
 import { LAND_PRICE_NOTICE_START } from "./transfer-pre1990-commercial-bridge";
+import { isSeparateAcquisition } from "./transfer-tax-split-acq-mode";
+import { isLandCauseHost } from "./transfer-land-part-cause";
+import { landCauseDisplay } from "./transfer-land-part-cause";
 
 /** 버튼 노출 — 두 칸 경로 ∧ 취득일 < 1990-08-30. */
 export function buildingLandSec164ButtonShown(
   asset: Parameters<typeof buildingStdTwoPartsApplies>[0] & Pick<AssetForm, "acquisitionDate">,
 ): boolean {
   return buildingStdTwoPartsApplies(asset) && !!asset.acquisitionDate && asset.acquisitionDate < LAND_PRICE_NOTICE_START;
+}
+
+/**
+ * 별개 취득 토지 파트 카드의 버튼 노출(계획서 building-std-land-only-other-paths PR-4 · P6) — 건물(토지 제외) ∧ 별개 취득 ∧
+ * 토지도 호스트 원인(매매·신축의 토지 = 매매)으로 취득 ∧ **토지 취득일** < 1990-08-30.
+ *
+ * - 토지가 상속·증여(D1)·이월과세(P3 A)면 그 카드(`LandSec164Card` 등)가 따로 있다 — 여기서 뺀다.
+ * - 건물 상속·증여 + 토지 매매(D2)는 범위 밖(한계 — 계획서 §11).
+ * - 주택은 범위 밖 — 부수토지는 §164⑦ 3-시점 경로와 맞물린다(확인 필요, 계획서 §11).
+ * - 토지 비소유·토지 실거래가(계산 미사용) 카드는 호출부가 거른다(그 카드의 안내 prop으로 판정).
+ */
+export function splitLandSec164ButtonShown(asset: Parameters<typeof isSeparateAcquisition>[0] & Parameters<typeof landCauseDisplay>[0]): boolean {
+  return (
+    asset.assetKind === "building" &&
+    isLandCauseHost(asset.acquisitionCause) &&
+    isSeparateAcquisition(asset) &&
+    landCauseDisplay(asset) === "" &&
+    !!asset.landAcquisitionDate &&
+    asset.landAcquisitionDate < LAND_PRICE_NOTICE_START
+  );
 }
 
 /** 모달 안 계산기의 입력 조각 — `Pre1990LandValuationInput`의 `Pre1990FormSlice`와 같은 키. */
