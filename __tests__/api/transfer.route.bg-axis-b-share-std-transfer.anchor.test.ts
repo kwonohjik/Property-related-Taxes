@@ -43,7 +43,14 @@ const K5 = { bgAcquisitionMethod: "converted" };
 const debt = (d: number) => ({ bgMortgageDebtAmount: String(d), bgMortgageSetAmount: String(d) });
 const pct = (n: number) => ({ ownershipNumerator: String(n), ownershipDenominator: "100" });
 /** 건물 기준시가 평가는 증여일 기준시가(상증법 §61①2호) 필수 — 양도시 기준시가와 같은 값(종전 엔진 대체값)이라 세액 불변. 토지·주택·상가에는 싣지 않는다. */
-const GIFT_STD = { bgGiftBuildingStdPriceAtTransfer: "800000000" };
+const GIFT_STD = {
+  bgGiftBuildingStdPriceAtTransfer: "800000000",
+  // 건물(토지 제외)은 기준시가 = 토지분 + 건물분 두 칸이다(계획서 building-std-land-only-other-paths PR-3 · 총액만 있으면 ⑧이 막는다 — Q-4 a).
+  //   총액(8억/4억)이 같도록 부분 값을 넣는다 — 세액 불변.
+  acquisitionArea: "100", transferArea: "100",
+  standardPricePerSqmAtTransfer: "4000000", buildingStandardPriceAtTransfer: "400000000",
+  standardPricePerSqmAtAcq: "2000000", buildingStandardPriceAtAcq: "200000000",
+};
 const primary = (k: Kind, ...o: Record<string, unknown>[]) =>
   Object.assign({ ...makeDefaultAsset(1) }, x({ assetId: "p", ...COMMON, assetKind: k, acquisitionDate: "2015-01-01", ...(k === "land" ? LAND : {}), ...(k === "building" ? GIFT_STD : {}), [FIELD[k]]: "250000000" }), ...o.map(x)) as AssetForm;
 /** 「+ 지분 추가」 기본값 지분 카드 — 양도시 기준시가 칸 없음(빈 값). */
@@ -92,7 +99,9 @@ describe("SD-2 자산 1 양도시 기준시가를 비우면 계속 막는다(형
     it(`${k} 기준시가 보충 — ⑧이 자산 1을 짚는다 ∧ ⑫ 400`, async () => {
       const f = form([primary(k, pct(60), STD, debt(400_000_000), { standardPriceAtTransfer: "", standardPricePerSqmAtTransfer: "" }), share(pct(40))]);
       const is = allIssues(f).map(String);
-      expect(is.some((m) => m.includes("자산 1:") && m.includes("standardPriceAtTransfer"))).toBe(true);
+      // 건물(토지 제외)은 총액이 읽기 전용 합계라 빈 토지분 칸(㎡당 공시지가)을 짚는다(계획서 building-std-land-only-other-paths PR-3).
+      const field = k === "building" ? "standardPricePerSqmAtTransfer" : "standardPriceAtTransfer";
+      expect(is.some((m) => m.includes("자산 1:") && m.includes(field))).toBe(true);
       expect((await post(f)).status).toBe(400);
     });
   }

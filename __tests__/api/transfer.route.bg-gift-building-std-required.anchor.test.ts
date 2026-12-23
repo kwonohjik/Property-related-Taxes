@@ -26,6 +26,13 @@ const GIFT_PATH = "burdenedGiftInfo.giftBuildingStdPriceAtTransfer";
 
 /** 건물(소유자 같음) · 기준시가 평가 · 양도시 2억 · 취득시 8천만 · 채무 1억. */
 const BLDG = { selfOwns: "both", hasSeperateLandAcquisitionDate: false, standardPriceAtTransfer: "200,000,000", standardPriceAtAcq: "80,000,000" };
+/** 건물(토지 제외)은 기준시가 = 토지분 + 건물분 두 칸이다(계획서 building-std-land-only-other-paths PR-3 · 총액만 있으면 ⑧이 막는다 — Q-4 a).
+ *  총액(2억/8천만)이 같도록 부분 값 — 양도시 1,000,000 × 100㎡ + 1억 · 취득시 300,000 × 100㎡ + 5천만. 세액 불변. 주택·상가 대조 사례에는 붙이지 않는다. */
+const BLDG_PARTS = {
+  acquisitionArea: "100", transferArea: "100",
+  standardPricePerSqmAtTransfer: "1,000,000", buildingStandardPriceAtTransfer: "100,000,000",
+  standardPricePerSqmAtAcq: "300,000", buildingStandardPriceAtAcq: "50,000,000",
+};
 /** 일반건물 · 기준시가 평가 · 토지 3,000,000 × 100㎡ = 3억 + 건물 231,900,000 · 취득시 토지 1,500,000 × 100㎡ + 건물 1.2억 · 채무 1억. */
 const GB = {
   assetKind: "general_building", selfOwns: "both", hasSeperateLandAcquisitionDate: false, landAcquisitionDate: "2015-01-01",
@@ -35,7 +42,7 @@ const GB = {
 };
 
 describe("A — 건물·일반건물 기준시가 평가: 비우면 ⑧ 그 칸 · ⑫ 400", () => {
-  for (const [name, o] of [["건물", BLDG], ["일반건물", GB]] as const) {
+  for (const [name, o] of [["건물", { ...BLDG, ...BLDG_PARTS }], ["일반건물", GB]] as const) {
     it(`${name} — ⑧ bgGiftBuildingStdPriceAtTransfer · route 400 ${GIFT_PATH}`, async () => {
       const r = await run([asset(1, o)]);
       expect(fieldsOf(r)).toEqual(["bgGiftBuildingStdPriceAtTransfer"]);
@@ -63,8 +70,8 @@ describe("B — 범위 밖은 새 요구 없음", () => {
 
 describe("C — 값을 넣으면 200 · 양도시 기준시가와 같으면 종전 대체 계산과 같고, 다르면 세액이 달라진다", () => {
   it("건물 — 2억(= 양도시 기준시가) vs 1.8억(조정률 0.9 상당)", async () => {
-    const same = await run([asset(1, { ...BLDG, bgGiftBuildingStdPriceAtTransfer: "200,000,000" })]);
-    const lower = await run([asset(1, { ...BLDG, bgGiftBuildingStdPriceAtTransfer: "180,000,000" })]);
+    const same = await run([asset(1, { ...BLDG, ...BLDG_PARTS, bgGiftBuildingStdPriceAtTransfer: "200,000,000" })]);
+    const lower = await run([asset(1, { ...BLDG, ...BLDG_PARTS, bgGiftBuildingStdPriceAtTransfer: "180,000,000" })]);
     expect([fieldsOf(same), same.status, fieldsOf(lower), lower.status]).toEqual([[], 200, [], 200]);
     expect(same.body.burdenedGiftInfo).toMatchObject({ giftBuildingStdPriceAtTransfer: 200_000_000 });
     expect(same.result.determinedTax).toBe(BLDG_SAME_TAX);

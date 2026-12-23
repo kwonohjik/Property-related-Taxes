@@ -218,6 +218,9 @@ F-2와 같은 모양으로 맞춘다. 엔진·④는 가능한 한 바꾸지 않
 - E2E `bg-owner-split-calc` BGO-E6(소유자 같음 · 부담부증여) 시료가 총액만 있고 건물분이 비어 있었다(Q-4 a로 막는 모양) — 총액이 같도록 부분 값(양도시 1,000,000 × 100㎡ + 1억 · 취득시 300,000 × 100㎡ + 5천만)을 넣었다. 단언(「증여한 부분」 표기 없음)은 그대로.
 - 회귀: vitest calc+components 2,574파일 — 부하 90에서 7파일 실패 → 단독 재실행 6파일 통과 · 1파일(`gb-bg-carryover-donor-price-residue` 5초 초과)은 **master 코드에서도 같은 부하에서 같은 시간 초과**(변경 무관). 부담부증여·건물 E2E 5 spec 20건 통과(시료 조정 후).
 
+- pre-push(`__tests__/api` 포함)에서 7파일 16건 — 모두 **부담부증여 건물 시료가 총액만 넣은 모양**(Q-4 a로 막는 상태)이었다. 총액이 같도록 부분 값(㎡당 × 100㎡ + 건물분)을 넣었다 — 기대 세액·양도차익 불변:
+  `transfer.route.bg-axis-b-share-own-acquisition-other-kinds` · `…bg-axis-b-share-std-transfer`(SD-2 건물은 빈 칸 지목이 ㎡당 공시지가 칸으로 바뀜 — 「자산 1을 짚는다」 단언 유지) · `…bg-carryover-k5-donor-std-sum` · `…bg-carryover-k5-scenario-b-sec163-9` · `…bg-gift-building-std-required`(주택·상가 대조 사례에는 붙이지 않음) · `…bg-pre-deemed-fractional-other-kinds` · `…building-163-9-proviso` PD6.
+
 ### 10.2 V-1 결론 (지분 카드)
 
 - ⑧은 지분 카드를 자산 1과 병합한 값으로 검사한다(`mergePrimaryBasic`). 병합은 양도시 총액·㎡당 값만 자산 1에서 가져오고 **양도시 건물분은 가져오지 않는다** — 지분 카드에는 두 칸도 없다.

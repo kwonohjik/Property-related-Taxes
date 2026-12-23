@@ -207,7 +207,9 @@ describe("BLD164-PD — 의제취득일 전 건물 ② = ③ 분자", () => {
   });
   it("PD6 부담부증여 기준시가 평가 — 의제취득일 기준시가 × β 그대로(② 주입과 무관)", async () => {
     // 증여일 기준시가(기준시가 평가 필수) — 양도시 기준시가(LOW)와 같은 값(종전 엔진 대체값)이라 세액 불변
-    const r = await run({ ...B, ...PD, ...LOW, ...bg("", "100000000"), bgMarketValueAtTransfer: "", bgValuationMode: "sangjeungbeop_standard", bgAcquisitionMethod: "", bgGiftBuildingStdPriceAtTransfer: "400000000" });
+    // 건물(토지 제외) 부담부증여의 양도시 기준시가 = 토지분 + 건물분 두 칸(계획서 building-std-land-only-other-paths PR-3) — 합계 4억이 같도록 1,000,000 × 100㎡ + 3억
+    const parts = { acquisitionArea: "100", transferArea: "100", standardPricePerSqmAtTransfer: "1000000", buildingStandardPriceAtTransfer: "300000000" };
+    const r = await run({ ...B, ...PD, ...LOW, ...bg("", "100000000"), bgMarketValueAtTransfer: "", bgValuationMode: "sangjeungbeop_standard", bgAcquisitionMethod: "", bgGiftBuildingStdPriceAtTransfer: "400000000", ...parts });
     expect([r.fe8, r.status, r.err]).toEqual([[], 200, undefined]);
     expect(r.gain).toBe(48_500_000);
   });

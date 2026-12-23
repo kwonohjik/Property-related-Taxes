@@ -52,7 +52,14 @@ const OWN = { bgShareOwnAcquisition: true };
 
 /** 자산 1(주 자산) — 2015 취득 · 실지 2.5억. */
 /** 건물 기준시가 평가는 증여일 기준시가(상증법 §61①2호) 필수 — 양도시 기준시가와 같은 값(종전 엔진 대체값)이라 세액 불변. 토지·주택·상가에는 싣지 않는다. */
-const GIFT_STD = { bgGiftBuildingStdPriceAtTransfer: "800000000" };
+const GIFT_STD = {
+  bgGiftBuildingStdPriceAtTransfer: "800000000",
+  // 건물(토지 제외)은 기준시가 = 토지분 + 건물분 두 칸이다(계획서 building-std-land-only-other-paths PR-3 · 총액만 있으면 ⑧이 막는다 — Q-4 a).
+  //   총액(8억/4억)이 같도록 부분 값을 넣는다 — 세액 불변.
+  acquisitionArea: "100", transferArea: "100",
+  standardPricePerSqmAtTransfer: "4000000", buildingStandardPriceAtTransfer: "400000000",
+  standardPricePerSqmAtAcq: "2000000", buildingStandardPriceAtAcq: "200000000",
+};
 const primary = (k: Kind, ...over: Record<string, unknown>[]) =>
   Object.assign({ ...makeDefaultAsset(1) }, x({ assetId: "p", ...COMMON, assetKind: k, acquisitionDate: "2015-01-01", ...(k === "land" ? LAND : {}), ...(k === "building" ? GIFT_STD : {}), [FIELD[k]]: "250000000" }), ...over.map(x)) as AssetForm;
 /**
