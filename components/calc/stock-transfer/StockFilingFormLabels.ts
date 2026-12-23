@@ -11,6 +11,7 @@
  */
 
 import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
+import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
 import { resolveStockRateKey } from "@/lib/tax-engine/stock-transfer/stock-transfer-rate-calc";
 
 // ── 라벨 헬퍼 ─────────────────────────────────────────────────
@@ -100,7 +101,8 @@ export function acquisitionModeLabel(mode: StockTransferResult["acquisitionMode"
     actual: "실가",
     sale_case: "매매사례",
     appraisal: "감정가액",
-    estimated: "환산취득가 (§165⑤)",
+    // 환산 산식의 근거 — 비상장·상장·취득 후 상장 공통(§165⑤는 취득 후 상장의 취득 당시 기준시가 산정 조문일 뿐이다)
+    estimated: `환산취득가 (${STOCK.ENFORCEMENT_DECREE_176_2_2_1_CONVERSION})`,
     face_value: "액면가 (장부분실)",
   };
   return map[mode] ?? mode;
