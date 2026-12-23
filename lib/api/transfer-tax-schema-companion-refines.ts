@@ -12,6 +12,7 @@ import { z } from "zod";
 import { carryoverDebtPiecesUnsupportedReason, DEBT_PIECES_REASON } from "@/lib/tax-engine/carryover-debt-pieces-scope";
 import type { companionAssetSchema } from "./transfer-tax-schema-sub";
 // 의제취득일(1985.1.1.) — ⑧과 같은 상수(단일 소스)
+import { decedentDateUnused } from "@/lib/calc/decedent-date-requirement";
 import { DEEMED_ACQUISITION_DATE } from "@/lib/calc/transfer-163-9-base-date";
 import { refineCompanionMixedUseBurdenedGift } from "./transfer-tax-schema-mixed-bg-refines";
 import { refineCompanionMixedUseNoCarryover } from "./transfer-tax-schema-mixed-use";
@@ -206,7 +207,7 @@ export function addCompanionAcquisitionCauseRefines(
       }
     } else if (c.acquisitionCause === "inheritance") {
       // P2c: 상속 취득가액은 inheritanceValuation(신고가액) 경로로 항상 전송 (manual/fixedAcquisitionPrice 폐기).
-      if (!c.decedentAcquisitionDate) {
+      if (!c.decedentAcquisitionDate && !decedentDateUnused({ ...c, propertyType: c.assetKind })) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["companionAssets", i, "decedentAcquisitionDate"],

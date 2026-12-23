@@ -36,6 +36,7 @@ import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { isMixedBgDeemedPath } from "@/lib/calc/burdened-gift-mixed-use-scope";
 import { isRedevSuccessorApt } from "@/lib/calc/redev-acquisition-price-source";
 import { allowsFamilyBusinessInheritance } from "@/lib/calc/transfer-fb-gate";
+import { decedentDateUnusedForAsset } from "@/lib/calc/decedent-date-requirement";
 
 interface Props {
   asset: AssetForm;
@@ -107,6 +108,7 @@ export function CompanionAcqInheritanceBlock({ asset, onChange, transferDate, fi
         {/* 일반건물은 가업상속 입력이 없다(`transfer-fb-gate.ts`) — §95④ 단서가 쓰일 길이 없는 자산엔 그 문장을 뺀다(계획서 decedent-date-hint-followups.plan.md Q-1) */}
         {allowsFamilyBusinessInheritance(asset) && "가업상속공제 적용 비율분의 장기보유특별공제 기산일(소득세법 §95④ 단서), "}
         수용 감면의 취득일(조특법 §77⑨), 수용 토지의 비사업용 토지 제외 판정 취득일(소득령 §168의14③3호나목){isRedevSuccessorApt(asset) ? "로 씁니다." : "로도 씁니다."}
+        {decedentDateUnusedForAsset(asset) && " 지금 입력에는 이 쓰임이 없어 비워 두어도 됩니다."}
       </p>
 
       {/*
