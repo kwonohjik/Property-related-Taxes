@@ -35,7 +35,23 @@ export type RentalArticle89Clause2Gate = {
 export const RENTAL_ARTICLE_89_2_GATE_REASON =
   "주택과 조합원입주권·분양권을 함께 보유한 세대라 「소득세법」 §89②에 따라 이 거주주택 특례를 적용하지 않습니다 — 장기임대주택 거주주택 특례(§155⑳)는 " +
   "제154조제1항을 적용하는 의제라 §89② 단서의 예외(조합원입주권은 §156의2, 분양권은 §156의3의 요건)를 따로 갖춰야 합니다" +
-  "(조합원입주권 — 사전-2025-법규재산-1048).";
+  "(조합원입주권 — 사전-2025-법규재산-1048). 특례를 적용하지 않으므로 임대주택을 세대 주택 수에 넣어 장기보유특별공제 표1로 계산했습니다.";
+
+/**
+ * Q-9(사용자 결정 2026-12-23 — 표1 통일) — 이 게이트가 ⑳을 막으면 임대주택을 세대 주택 수에 넣은 입력으로 장기보유특별공제 표를 고른다.
+ *
+ * ⑳ 요건이 섰어도 §89②로 특례를 적용받지 못했으면 「1개의 주택을 소유하고 있는 것으로 보아」 의제를 받지 않은 것으로 본다 — 영 §159의4 괄호
+ * 「제155조 … 에 따라 1세대 1주택으로 보는 주택」에 들지 않아 표2 대상이 아니다(이 조합을 다룬 해석례는 확인하지 못했다 — 입력 모양마다
+ * 표가 갈리던 것을 사용자 결정으로 표1에 맞췄다: 명부 「장기임대」 행 입력은 이미 표1이었다). 이미 임대주택을 센 입력(명부 「장기임대」 행 ·
+ * 명부 없이 주택 수 ≥2)은 그대로 두고, 명부에 임대 행이 없고 주택 수 1(STEP 0.96 「임대주택 제외」 전제)인 입력만 카드 호수를 더한다.
+ */
+export function withRentalUnitsCountedForLthd<T extends TransferTaxInput>(judgeInput: T): T {
+  const roster = judgeInput.houses ?? [];
+  const alreadyCounted = roster.length > 0 ? rosterRentalRows(judgeInput).length > 0 : judgeInput.householdHousingCount !== 1;
+  const units = judgeInput.rentalHousingException?.rentalUnits?.length ?? 0;
+  if (alreadyCounted || units === 0) return judgeInput;
+  return { ...judgeInput, householdHousingCount: judgeInput.householdHousingCount + units };
+}
 
 /** 판정 메뉴 판정 보류(`undetermined`) id — 계산기 경고와 같은 문장 */
 export const CONVERTED_RENTAL_RIGHT_UNCONFIRMED_ID = "155-20-converted-rental-right-unconfirmed";

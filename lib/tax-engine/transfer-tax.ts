@@ -88,6 +88,7 @@ import { selfFarmingRuleMissingNotice } from "./transfer-tax-reductions-calc";
 import { resolveRentalArticle89Clause2Gate } from "./transfer-tax/rental-housing-exception/article-89-2-gate";
 import { convertedRentalRightConfirmNote } from "./transfer-tax/rental-housing-exception/article-89-2-gate";
 import { RENTAL_ARTICLE_89_2_GATE_REASON } from "./transfer-tax/rental-housing-exception/article-89-2-gate";
+import { withRentalUnitsCountedForLthd } from "./transfer-tax/rental-housing-exception/article-89-2-gate";
 import { article89Clause2Notices } from "./transfer-tax-89-2-consequences";
 import { surchargeDeclarationMatters } from "./transfer-tax-89-2-consequences";
 import type { PreDeemedPurchaseDetail } from "./types/transfer-pre-deemed-purchase.types";
@@ -437,6 +438,7 @@ function calculateTransferTaxCore(
   // false 시 미적용 사유만 steps에 기록하고 일반 경로 계속. (구현: transfer-tax-rental-housing-step.ts)
   // V-3′ — 다른 세대 주택의 부수토지는 이 세대의 거주주택이 아니다(§155⑳ 「1세대가」) — 특례 없이 일반 경로(STEP 1이 비과세를 거뒀다).
   const rheUnmet: { detail?: TransferTaxResult["rentalHousingExceptionDetail"] } = {}; // ⑳ 불성립 판정 출구(V-7)
+  let lthdHouseInput = exemptionJudgeInput; // 장특 표 축의 주택 수 — ⑳을 §89②로 막으면 임대주택을 센다(Q-9)
   if (effectiveInput.rentalHousingException?.applyException && !landOnlyBuildingOwnerOtherHousehold(effectiveInput)) {
     // N-01 — ⑳도 §89②를 넘지 못한다. 명부 「장기임대」 행이 있으면 그 행을 뺀 입력으로 다시 판정한다(판정 메뉴 단계 6.55와 같은 입력).
     const article89Clause2Gate = resolveRentalArticle89Clause2Gate({ judgeInput: exemptionJudgeInput, exemptionResult, parsedRates });
@@ -476,6 +478,7 @@ function calculateTransferTaxCore(
       });
       const converted = convertedRentalRightConfirmNote(article89Clause2Gate.clause2, article89Clause2Gate.coreWouldPass, effectiveInput);
       warnings.push(...[...gateNotices, ...(converted ? [converted] : [])].filter((n) => !warnings.includes(n)));
+      lthdHouseInput = withRentalUnitsCountedForLthd(exemptionJudgeInput); // Q-9 — 표1 통일(사용자 결정 2026-12-23)
     }
     // B + applied=false: 특례 부존재면 임대주택 주택수 산입으로 "1채" 전제 무효 가능 — 침묵 비과세 소급 금지.
     const prhpNotice = prhpUnappliedExemptionNotice(effectiveInput, exemptionResult, prhpUnmet);
@@ -586,7 +589,7 @@ function calculateTransferTaxCore(
     transferPrice: effectiveInput.transferPrice,
     totalPropertyTransferPrice: effectiveInput.totalPropertyTransferPrice,
   };
-  const lthdInput = withFbSliceGains({ ...exemptionJudgeInput, isNonBusinessLand: effectiveInput.isNonBusinessLand, nonBusinessLandAreaRatio: effectiveInput.nonBusinessLandAreaRatio, nonBusinessLandPartShare: effectiveInput.nonBusinessLandPartShare }, transferGain, depreciationAmount, fbSlicePremise);
+  const lthdInput = withFbSliceGains({ ...lthdHouseInput, isNonBusinessLand: effectiveInput.isNonBusinessLand, nonBusinessLandAreaRatio: effectiveInput.nonBusinessLandAreaRatio, nonBusinessLandPartShare: effectiveInput.nonBusinessLandPartShare }, transferGain, depreciationAmount, fbSlicePremise);
   // eslint-disable-next-line prefer-const -- deduction·rate는 STEP 4.05 §98의2 특칙에서 재할당
   let { deduction: longTermHoldingDeduction, rate: longTermHoldingRate, holdingPeriod, rental97LthdDetail, usageConversionDetail, exclusionReason: lthdExclusionReason, fbLthdFormula, fbLthdDetail, appurtenantTable1Applied, appurtenantLthdNotice, landHoldingResidenceCap, nblPartLthd } =
     calcLongTermHoldingDeductionByNblPart(taxableGain, lthdInput, isSurchargeCase, suspendedResult, splitDetail, deemedOneHouseBy155);
@@ -727,7 +730,7 @@ function calculateTransferTaxCore(
     nblPartLthd,
     fbLthdDetail,
     // 짝 부수토지 카드가 받는 표2 「1주택」 축 echo(S08-5 — `toHouseVerdict`) — L-3 게이트와 같은 술어.
-    lthdTable2OneHouseAxis: resolveLthdTable2OneHouseAxis(exemptionJudgeInput, deemedOneHouseBy155),
+    lthdTable2OneHouseAxis: resolveLthdTable2OneHouseAxis(lthdHouseInput, deemedOneHouseBy155),
     surchargeEcho: surchargeApplication,
     new994Detail,
     unsold989Detail,

@@ -9,8 +9,9 @@
  * 판정 메뉴(단계 6.55)는 같은 사실을 과세로 판정했다.
  *
  * 명부에 「장기임대」 행이 있으면 STEP 1 판정은 그 행을 센 것이라(2주택 + 권리) 그대로 쓰면 3년 이내 양도까지 배제된다 — 판정 메뉴 단계 6.55와
- * 같이 그 행을 뺀 입력으로 §89②를 다시 판정한다. ⚠️ 명부 행 + 3년 초과는 과세 결론은 같지만 장기보유특별공제 표가 명부 없는 경로(표2)와
- * 다르다(표1) — ⑳ 요건은 섰으나 §89②로 막힌 거주주택이 영 §159의4 「제155조 … 에 따라 1세대 1주택으로 보는 주택」인지는 해석 확인 전(사용자 결정 대기).
+ * 같이 그 행을 뺀 입력으로 §89②를 다시 판정한다.
+ * Q-9(사용자 결정 2026-12-23 — 표1 통일): ⑳ 요건은 섰으나 §89②로 막힌 거주주택은 의제를 받지 않은 것으로 보아 임대주택을 세대 주택 수에 넣고
+ * 장기보유특별공제 표1로 계산한다 — 명부 없는 입력(종전 표2 43,901,000)도 명부 「장기임대」 행 입력(표1 111,166,000)과 같다.
  */
 import { describe, it, expect } from "vitest";
 import { calculateTransferTax, type TransferTaxInput } from "@/lib/tax-engine/transfer-tax";
@@ -78,24 +79,26 @@ const engine = (o: {
 const gateReasons = (r: ReturnType<typeof calculateTransferTax>) => r.rentalHousingExceptionDetail?.eligibility.gateFailReasons ?? [];
 
 describe("N-01 엔진 — ⑳ 충족이어도 §89② 배제면 특례를 적용하지 않는다", () => {
-  it("⑳ + 2019 입주권(3년 초과·예외 미선언) 10억 → ⑳ 없음 대조군과 같은 43,901,000 · 게이트 사유 · §89② 고지", () => {
-    const control = engine({ right: "2019-01-02" });
-    expect(control.totalTax).toBe(43_901_000);
+  it("⑳ + 2019 입주권(3년 초과·예외 미선언) 10억 → 과세 표1 111,166,000(종전 0) · 명부 행 입력과 같다 · 게이트 사유 · §89² 고지", () => {
+    expect(engine({ right: "2019-01-02" }).totalTax).toBe(43_901_000); // ⑳ 없는 1주택 + 권리 — 실제 1주택이라 표2(대조)
     const r = engine({ rental: true, right: "2019-01-02" });
     expect(r.isExempt).toBe(false);
-    expect(r.totalTax).toBe(43_901_000);
+    expect(r.totalTax).toBe(111_166_000);
+    expect(r.lthdTable2OneHouseAxis).toBe(false);
+    expect(engine({ rental: true, roster: true, right: "2019-01-02" }).totalTax).toBe(111_166_000);
+    expect(gateReasons(r).some((x) => x.includes("장기보유특별공제 표1"))).toBe(true);
     expect(r.rentalHousingExceptionDetail?.applied).toBe(false);
     expect(gateReasons(r).some((x) => x.includes(GATE))).toBe(true);
     expect((r.warnings ?? []).some((w) => w.includes("§89② 배제를 적용했습니다"))).toBe(true);
   });
-  it("⑳ + 2019 입주권 15억 → 128,766,000(종전 12,012,000) — ⑳ 없음 대조군과 같다", () => {
-    expect(engine({ right: "2019-01-02", price: 1_500_000_000 }).totalTax).toBe(128_766_000);
-    expect(engine({ rental: true, right: "2019-01-02", price: 1_500_000_000 }).totalTax).toBe(128_766_000);
+  it("⑳ + 2019 입주권 15억 → 표1 291,951,000(종전 12,012,000) · 명부 행 입력과 같다", () => {
+    expect(engine({ rental: true, right: "2019-01-02", price: 1_500_000_000 }).totalTax).toBe(291_951_000);
+    expect(engine({ rental: true, roster: true, right: "2019-01-02", price: 1_500_000_000 }).totalTax).toBe(291_951_000);
   });
   it("⑳ + 입주권을 주택보다 먼저 취득(2013) → 과세 + 8011 사유", () => {
     const r = engine({ rental: true, right: "2013-01-02" });
     expect(r.isExempt).toBe(false);
-    expect(r.totalTax).toBe(43_901_000);
+    expect(r.totalTax).toBe(111_166_000);
     expect((r.warnings ?? []).some((w) => w.includes("서면-2021-법규재산-8011"))).toBe(true);
   });
   it("양성 짝 — ⑳ + 3년 이내 입주권(2022) · ⑳ + 권리 없음 → 비과세 0원", () => {
@@ -109,10 +112,10 @@ describe("N-01 엔진 — ⑳ 충족이어도 §89② 배제면 특례를 적용
     expect(r.rentalHousingExceptionDetail?.applied).toBe(true);
     expect(engine({ rental: true, roster: true }).rentalHousingExceptionDetail?.applied).toBe(true);
   });
-  it("명부 「장기임대」 행 + 2019 입주권 → 과세(종전 0원) + 그 행을 뺀 판정의 §89② 고지 — 장특 표는 사용자 결정 대기라 결론만 고정", () => {
+  it("명부 「장기임대」 행 + 2019 입주권 → 과세 표1 111,166,000(종전 0원) + 그 행을 뺀 판정의 §89② 고지", () => {
     const r = engine({ rental: true, roster: true, right: "2019-01-02" });
     expect(r.isExempt).toBe(false);
-    expect(r.totalTax).toBeGreaterThan(0);
+    expect(r.totalTax).toBe(111_166_000);
     expect(gateReasons(r).some((x) => x.includes(GATE))).toBe(true);
     expect((r.warnings ?? []).some((w) => w.includes("년이 지나 주택을 양도했고") && w.includes("§89② 배제를 적용했습니다"))).toBe(true);
   });
@@ -130,8 +133,8 @@ describe("N-01 엔진 — ⑳ 충족이어도 §89② 배제면 특례를 적용
     expect(r.rentalHousingExceptionDetail?.eligibility.failReasons.length).toBeGreaterThan(0);
     expect(gateReasons(r).some((x) => x.includes(GATE))).toBe(false);
   });
-  it("시나리오 B + 2019 입주권 → 게이트(⑳ 없음 대조군 43,901,000) · B + 3년 이내 입주권 → 권리 없는 B와 같은 세액", () => {
-    expect(engine({ rental: "B", right: "2019-01-02" }).totalTax).toBe(43_901_000);
+  it("시나리오 B + 2019 입주권 → 게이트 · 표1 111,166,000(Q-9) · B + 3년 이내 입주권 → 권리 없는 B와 같은 세액", () => {
+    expect(engine({ rental: "B", right: "2019-01-02" }).totalTax).toBe(111_166_000);
     const noRight = engine({ rental: "B" });
     expect(noRight.rentalHousingExceptionDetail?.applied).toBe(true);
     expect(engine({ rental: "B", right: "2022-01-02" }).totalTax).toBe(noRight.totalTax);
