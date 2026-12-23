@@ -56,11 +56,14 @@ describe("MP90-9 다필지 필지 카드 — §163⑨ 단서 1호", () => {
   it("증여 1980 — 증여일 평가액 · 양도시 ㎡당 칸", () => {
     expect(view("gift", { acquisitionDate: "1980-01-01" })).toEqual({ card: true, label: "증여일 평가액 (원)", blank: true, stdAtTransfer: true, button: true });
   });
-  it("상속 1995 · 매매 1988 · 환산 필지 — 카드 없음", () => {
-    for (const [cause, p] of [["inheritance", { acquisitionDate: "1995-01-01" }], ["purchase", {}], ["inheritance", { acquisitionMethod: "estimated" }]] as const) {
+  it("상속 1995 · 매매 1988 · 매매 환산 필지 — 카드 없음", () => {
+    for (const [cause, p] of [["inheritance", { acquisitionDate: "1995-01-01" }], ["purchase", {}], ["purchase", { acquisitionMethod: "estimated" }]] as const) {
       const v = view(cause, p as Partial<ParcelFormItem>);
       expect([v.card, v.button], `${cause} ${JSON.stringify(p)}`).toEqual([false, false]);
     }
+  });
+  it("「환산」으로 저장된 상속 1988 필지 — 실가로 그려 카드가 나온다(후속 계획 multi-parcel-inherit-estimated-method Q-1 a)", () => {
+    expect(view("inheritance", { acquisitionMethod: "estimated" }).card).toBe(true);
   });
 });
 
@@ -81,5 +84,31 @@ describe("MP90-9b ⑦ 결과 필지 내역 — §163⑨ 단서 1호 비교 행",
   it("0인 후보는 숨긴다 — §164④ 없이 부대비용만", () => {
     expect(rows({ reported: 1_000_000, sec164: 0, selected: "reported", incidental: { amount: 200_000, added: true }, acquisitionPrice: 1_200_000, formula: "", legalBasis: "x" }))
       .toEqual(["① 평가액 ← 큰 금액1,000,000", "+ 취득세 등 부대비용 (소득세법 시행령 §89①3호)200,000"]);
+  });
+});
+
+describe("ME-9 상속·증여 다필지 — 필지 방식 선택지 숨김(계획서 multi-parcel-inherit-estimated-method Q-1 a)", () => {
+  const methodUi = (cause: AssetForm["acquisitionCause"], method: ParcelFormItem["acquisitionMethod"]) => {
+    const asset = { ...makeDefaultAsset(1), assetKind: "land", acquisitionCause: cause, acquisitionDate: "2015-01-01", parcelMode: true,
+      parcels: [{ ...PARCEL, acquisitionDate: "2015-01-01", acquisitionMethod: method, standardPricePerSqmAtAcq: "1000000" }] } as AssetForm;
+    const { container } = render(
+      <AssetSectionAcquisition asset={asset} onChange={() => {}} transferDate="2023-02-16" isNewConstruction={false} isPrimary
+        splitMode="none" onFractionalToggle={() => {}} isFirst hasSiblings={false} />,
+    );
+    const labels = Array.from(container.querySelectorAll("label")).map((l) => (l.textContent ?? "").trim());
+    return {
+      fixed: !!container.querySelector('[data-testid="parcel-0-method-fixed"]'),
+      selector: labels.includes("취득가액 산정 방식"),
+      priceField: labels.some((t) => t === "취득가액 (원)"),
+      estimatedField: labels.includes("취득시 ㎡당 기준시가 (원)"),
+    };
+  };
+  it("상속·증여 — 고정 문구 · 환산으로 저장돼 있어도 실가 칸만", () => {
+    for (const cause of ["inheritance", "gift"] as const) {
+      expect(methodUi(cause, "estimated"), cause).toEqual({ fixed: true, selector: false, priceField: true, estimatedField: false });
+    }
+  });
+  it("매매 — 선택지(라벨 「취득가액 산정 방식」) · 환산 칸", () => {
+    expect(methodUi("purchase", "estimated")).toEqual({ fixed: false, selector: true, priceField: false, estimatedField: true });
   });
 });

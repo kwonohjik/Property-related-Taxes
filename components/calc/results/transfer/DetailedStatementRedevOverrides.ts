@@ -25,6 +25,8 @@ import {
   buildRedevPerAssetForGrossGain,
   buildRedevPerAssetForLthd,
   buildRedevPerAssetForIncome,
+  buildRedevPerAssetForLthdPart,
+  redevLthdPart,
 } from "./DetailedStatementRedevelopmentBuilders";
 
 /** 개산공제율 표시 — 엔진 echo(§163⑥ 3/100 · 미등기 3/1000). */
@@ -406,16 +408,28 @@ export function applyRedevelopmentOverrides(
     ltItem.perAsset = buildRedevPerAssetForLthd(redev, subject, settlementDirection);
   }
 
-  // 보유분/거주분 — 재개발은 분할별 표1·표2 적용으로 보유/거주 분리 미적용
+  // 보유분/거주분 — 분기별 엔진 분해의 합. 신고서 표(`FilingFormTableRedevRows.ts`)와 같은 값이다.
+  //   종전에는 「보유/거주 분리 미적용」으로 두어 범용 항목이 합계를 전액 보유분(표1)으로 적었고, 같은 화면 신고서 표(분기별 분해)와 어긋났다.
+  const branchSum = (part: "holding" | "residence") =>
+    redevLthdPart(redev.preApproval, part) + redevLthdPart(redev.postApprovalExistingHouse, part) + redevLthdPart(redev.settlement, part);
+  const holdingTotal = branchSum("holding");
+  const residenceTotal = branchSum("residence");
+  const splitNote = "재개발은 분기별로 표1·표2를 따로 적용한다 — 분기별 보유기간분·거주기간분의 합";
   const ltHoldItem = items.get("ltHoldingPart");
   if (ltHoldItem) {
-    ltHoldItem.note = "재개발은 분할별 표1·표2 적용 — 보유/거주 분리 미적용";
-    ltHoldItem.perAsset = undefined;
+    ltHoldItem.value = holdingTotal;
+    ltHoldItem.formula = `분기별 보유기간분 합 ${fmt(holdingTotal)}`;
+    ltHoldItem.legalBasis = "소득세법 §95② · 시행령 §166⑤";
+    ltHoldItem.note = splitNote;
+    ltHoldItem.perAsset = buildRedevPerAssetForLthdPart(redev, "holding", subject, settlementDirection);
   }
   const ltResItem = items.get("ltResidencePart");
   if (ltResItem) {
-    ltResItem.note = "재개발은 분할별 표1·표2 적용 — 보유/거주 분리 미적용";
-    ltResItem.perAsset = undefined;
+    ltResItem.value = residenceTotal;
+    ltResItem.formula = residenceTotal > 0 ? `분기별 거주기간분 합 ${fmt(residenceTotal)}` : "0 (거주기간 공제가 있는 분기 없음 — 표1)";
+    ltResItem.legalBasis = "소득세법 §95② · 시행령 §166⑤";
+    ltResItem.note = splitNote;
+    ltResItem.perAsset = buildRedevPerAssetForLthdPart(redev, "residence", subject, settlementDirection);
   }
 
   // 양도소득금액 — 합계 기존 유지
@@ -450,5 +464,12 @@ function applyLthdExclusionOverride(
   ltItem.legalBasis = "소득세법 §95② 본문 괄호 · §104⑦";
   // 분할별 값도 전부 0이므로 「분할별 산식」을 남기면 0%가 보유기간 탓으로 읽힌다.
   ltItem.perAsset = undefined;
+  // 보유기간분·거주기간분도 같은 사유다 — 분기별 「전액 (거주기간분 없음)」 행을 남기지 않는다.
+  for (const key of ["ltHoldingPart", "ltResidencePart"] as const) {
+    const it = items.get(key);
+    if (!it) continue;
+    it.formula = `0 — ${label}`;
+    it.perAsset = undefined;
+  }
 }
 

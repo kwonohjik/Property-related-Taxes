@@ -20,6 +20,7 @@ import { isCarryoverSuccessorRight } from "@/lib/calc/transfer-successor-right";
 import { normalizeRedevCarryoverAcqMode } from "@/lib/calc/redev-carryover-acq-mode";
 import { effectiveCarryoverDonorSplit } from "@/lib/calc/transfer-land-part-cause";
 import { parcelSec163_9Proviso1Applies } from "@/lib/calc/multi-parcel-sec163-9";
+import { parcelEffectiveMethod } from "@/lib/calc/multi-parcel-sec163-9";
 import { parcelBeforeDeemedDate } from "@/lib/calc/transfer-tax-api-parcels";
 
 export function parseRaw(v: string | undefined): number {
@@ -47,7 +48,8 @@ export function parcelAcqSum(a: AssetForm): { sum: number; pending: boolean } {
   let sum = 0;
   let pending = false;
   for (const p of a.parcels ?? []) {
-    if (p.acquisitionMethod === "estimated") {
+    // 상속·증여 다필지는 늘 실가(평가액) — ④와 같은 실효 방식(`parcelEffectiveMethod`)을 읽는다.
+    if (parcelEffectiveMethod(a, p) === "estimated") {
       pending = true;
       continue;
     }

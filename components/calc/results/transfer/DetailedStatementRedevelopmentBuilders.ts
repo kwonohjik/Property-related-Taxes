@@ -716,6 +716,42 @@ export function buildRedevPerAssetForLthd(
   );
 }
 
+/**
+ * 장기보유특별공제의 **보유기간분·거주기간분** 분기별 행 — 신고서 표(`FilingFormTableRedevRows.ts`)와 같은 엔진 분해
+ * (`lthdHoldingPart ?? lthd` · `lthdResidencePart ?? 0`)를 읽는다. 분기마다 표1·표2가 다르다(예: 청산금분은 신축 거주가 없으면 표1).
+ */
+export function buildRedevPerAssetForLthdPart(
+  redev: RedevelopmentResult,
+  part: "holding" | "residence",
+  subject?: "apt" | "right",
+  settlementDirection?: "pay" | "receive",
+): PerAssetValue[] {
+  return buildPerAsset(
+    redev,
+    (b, r) => redevLthdPart(r[b], part),
+    (b, r) => {
+      const d = r[b];
+      const hp = redevLthdPart(d, "holding");
+      const rp = redevLthdPart(d, "residence");
+      if (part === "holding") {
+        return rp > 0
+          ? `장기보유특별공제 ${fmt(d.lthd)} − 거주기간분 ${fmt(rp)} = ${fmt(hp)}`
+          : `장기보유특별공제 ${fmt(d.lthd)} 전액 (거주기간분 없음)`;
+      }
+      return rp > 0
+        ? `거주 ${Math.floor((d.residenceMonths ?? 0) / 12)}년 — 거주기간분 ${fmt(rp)} (§95② 표2)`
+        : "0 (거주기간 공제 없음)";
+    },
+    subject,
+    settlementDirection,
+  );
+}
+
+/** 분기 장특의 보유기간분·거주기간분 — 엔진 분해가 없으면 전액 보유분(표1). 신고서 표와 같은 규약. */
+export function redevLthdPart(d: RedevelopmentResult[RedevBranch], part: "holding" | "residence"): number {
+  return part === "holding" ? (d.lthdHoldingPart ?? d.lthd) : (d.lthdResidencePart ?? 0);
+}
+
 export function buildRedevPerAssetForIncome(
   redev: RedevelopmentResult,
   subject?: "apt" | "right",
