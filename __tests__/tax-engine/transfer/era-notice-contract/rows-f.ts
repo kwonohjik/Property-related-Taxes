@@ -10,6 +10,7 @@ import { INHERITED_PRESALE_RIGHT_SEPARATE_HOUSEHOLD_ID, INHERITED_SPECIAL_OVERLA
 import { SAME_DAY_RIGHT_UNVERIFIED_ID } from "@/lib/tax-engine/one-house/same-day-right";
 import { DEMOLISHED_BEFORE_BALANCE_UNVERIFIED_ID } from "@/lib/tax-engine/data/demolished-before-balance-era";
 import { MERGE_RENTAL_CARVEOUT_MISSING_ID, MERGE_RENTAL_CARVEOUT_NOTICE_ID } from "@/lib/tax-engine/one-house/merge-rental-carveout";
+import { CONVERTED_RENTAL_RIGHT_UNCONFIRMED_ID } from "@/lib/tax-engine/transfer-tax/rental-housing-exception/article-89-2-gate";
 
 type Form = PipelineCell["form"];
 const unregistered = (c: PipelineCell): PipelineCell => ({ ...c, form: { ...c.form, isUnregistered: true } });
@@ -162,6 +163,35 @@ const MERGE_RENTAL_MISSING: PipelineCell = (() => {
   return { today: E0061.today, form };
 })();
 
+/**
+ * N-01 — ⑳ 충족(임대 1호) + 원조합원 입주권(기존주택 2016-01-01 · 관리처분인가 2023-06-01) — ⑳ 임대주택이 전환된 입주권이면 ⑳을 적용한다는 회신이
+ * 있으나(서면-2015-법령해석재산-1821 등) 입력이 없어 §89② 배제(본체는 비과세).
+ */
+const CONVERTED_RENTAL_RIGHT: PipelineCell = {
+  today: "2024-06-02",
+  form: {
+    isOneHousehold: true, transferDate: "2024-06-01", contractTotalPrice: "1000000000", houses: [],
+    presaleRights: [
+      { id: "p1", type: "redevelopment_right", acquisitionDate: "2016-01-01", region: "capital", memberOrigin: "original_house", managementDisposalApprovalDate: "2023-06-01" },
+    ],
+    asset: {
+      assetKind: "housing", acquisitionDate: "2008-01-01", fixedAcquisitionPrice: "500000000", addressJibun: "서울특별시 종로구 청운동 1",
+      residenceInputMode: "direct", residencePeriodMonthsAsset: "60",
+      rentalHousingException: {
+        applyException: true, scenario: "A", priorRentalExemptionHistory: "none",
+        rentalUnits: [
+          {
+            unitId: "b", businessRegistrationDate: "2023-02-01", rentalRegistrationDate: "2023-02-01", rentalRegisteredDate: "2023-02-01",
+            rentalCategory: "long_general", rentalAcquisitionType: "purchase", isApartment: false, region: "seoul-metro",
+            standardPriceAtRentalStart: "250000000", acquisitionOfficialPrice: "250000000", isNationalSizeHousing: true,
+            hasMinimum2Units: true, rentalMonths: "16", requirementsConfirmed: true,
+          },
+        ],
+      },
+    },
+  } as unknown as Form,
+};
+
 const BUNDLED_IN_CALC = "계산기는 §89② 배제 고지를 다른 문장(`article89Clause2Notices`)으로 묶어 낸다 — 게이트는 같은 `coreWouldPass`·중과 배제 축(G5-8 anchor)";
 const MENU_ONLY = "판정 메뉴 전용 단계(`judgment-pipeline.ts`) — 계산기에는 이 단계가 없다";
 
@@ -238,5 +268,10 @@ export const ROWS_F: PipelineContractRow[] = [
     id: MERGE_RENTAL_CARVEOUT_MISSING_ID,
     decides: MERGE_RENTAL_MISSING, decidesWhy: "⑳ 미선언 — 임대 요건을 입력하면 0061로 비과세가 될 수 있다",
     silent: unregistered(MERGE_RENTAL_MISSING), silentWhy: "미등기 — 임대 요건을 입력해도 과세",
+  },
+  {
+    id: CONVERTED_RENTAL_RIGHT_UNCONFIRMED_ID,
+    decides: CONVERTED_RENTAL_RIGHT, decidesWhy: "⑳ 충족 · 본체 비과세 — 원조합원 입주권의 §89² 배제로만 과세(⑳ 임대주택 전환 입주권이면 비과세)",
+    silent: unregistered(CONVERTED_RENTAL_RIGHT), silentWhy: "미등기 — 전환 입주권이어도 과세",
   },
 ];

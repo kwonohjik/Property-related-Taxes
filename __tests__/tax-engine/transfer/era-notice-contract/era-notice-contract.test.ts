@@ -32,6 +32,7 @@ import * as Pending from "@/lib/tax-engine/one-house/pending";
 import * as SameDay from "@/lib/tax-engine/one-house/same-day-right";
 import * as Demolished from "@/lib/tax-engine/data/demolished-before-balance-era";
 import * as MergeRental from "@/lib/tax-engine/one-house/merge-rental-carveout";
+import * as RentalGate from "@/lib/tax-engine/transfer-tax/rental-housing-exception/article-89-2-gate";
 import { DESIGNATED_DISTRICT_UNDECLARED_ID_PREFIX } from "@/lib/tax-engine/one-house/designated-district-undeclared";
 
 const ROWS: EraContractRow[] = [...ROWS_A, ...ROWS_B, ...ROWS_C, ...ROWS_D, ...ROWS_E];
@@ -135,7 +136,7 @@ describe("I-26 완전성", () => {
     const fromCheckExemption = checkExemptionCallees()
       .filter((c) => c !== "collectUndetermined")
       .flatMap((c) => CHECK_EXEMPTION_KEYS[c] ?? unknown("checkExemption", c));
-    const consts = { ...PopDecline, ...MergeRental } as unknown as Record<string, unknown>;
+    const consts = { ...PopDecline, ...MergeRental, ...RentalGate } as unknown as Record<string, unknown>;
     const pipe = pipelineSource();
     const fromPipeline = [
       ...pipe.stages.flatMap((s) => PIPELINE_STAGE_KEYS[s] ?? unknown("판정 route 단계", s)),
