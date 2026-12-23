@@ -31,7 +31,7 @@ export type RentalArticle89Clause2Gate = {
   coreWouldPass: boolean;
 };
 
-/** ⑳ 게이트 불성립 사유 — 결과 카드(`gateFailReasons`)와 계산 과정이 같은 문장을 쓴다 */
+/** ⑳ 게이트 불성립 사유 — 결과 카드(`gateFailReasons`)와 계산 과정이 같은 문장을 쓴다(아래 표1 문장은 결과 카드에만 덧붙는다) */
 export const RENTAL_ARTICLE_89_2_GATE_REASON =
   "주택과 조합원입주권·분양권을 함께 보유한 세대라 「소득세법」 §89②에 따라 이 거주주택 특례를 적용하지 않습니다 — 장기임대주택 거주주택 특례(§155⑳)는 " +
   "제154조제1항을 적용하는 의제라 §89② 단서의 예외(조합원입주권은 §156의2, 분양권은 §156의3의 요건)를 따로 갖춰야 합니다" +
