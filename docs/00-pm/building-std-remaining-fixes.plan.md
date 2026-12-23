@@ -1,9 +1,9 @@
 # 건물 기준시가 남은 결함 4건 수정 — V-2 · V-5 · V-6 · V-7(+V-8) · 계획서
 
-- 버전: v1.1 (2026-12-23 — PR-1 구현 §3.7)
+- 버전: v1.2 (2026-12-24 — PR-3 V-2 구현 §5.8 · v1.1 2026-12-23 PR-1 구현 §3.7)
 - 출처: [building-std-land-only-other-paths.plan.md](building-std-land-only-other-paths.plan.md) §12 측정 · 사용자 지시 「4건 모두 수정 계획서 작성해」(「4건」 = 남은 확인 항목 1~4 — V-5·V-6·V-7·V-2. V-8은 V-7과 같은 경로라 함께 넣었다)
 - 작성 방법: 항목별 초안(코드 확인 · 임시 probe 실측) → 항목별 적대적 검증(인용 줄·주장·수치 반박 시도, 정정 반영) → 네 계획 상호작용 점검. 에이전트 9개 · probe는 모두 실행 후 삭제.
-- 상태: **사용자 결정 2026-12-23 「응 진행해」 — 네 PR 모두 추천안 (a)** (V-7/8 Q-2 a가 PR-2 Q-3 a 결정을 이월과세 환산에서 좁히는 것도 포함) · PR-1 구현 §3.7
+- 상태: **사용자 결정 2026-12-23 「응 진행해」 — 네 PR 모두 추천안 (a)** (V-7/8 Q-2 a가 PR-2 Q-3 a 결정을 이월과세 환산에서 좁히는 것도 포함) · PR-1 구현 §3.7 · PR-2 구현 §4.8 · PR-3(V-2) 구현 §5.8(2026-12-24 · 커밋 전)
 - 세액 영향: V-2 · V-5 · V-7은 ⑧을 통과한 채 세액이 달라진다(§12 · 각 절 실측). V-6 · V-8은 쓰이지 않는 칸을 요구하는 문제다(V-8은 지금 ⑧이 막아 계산이 막힌다).
 
 ## 사용자 결정 모음 (각 절의 원문이 정본 — 여기는 색인)
@@ -506,6 +506,8 @@ Q-4(옛 저장값 — 총액만 있고 건물분 빈칸)는 묻지 않는다. �
 
 ## 5. PR-3 · V-2 일괄양도 안분 — 일반건물·상가 안분 키 수정 계획 (초안 2026-12-23 · 적대 검증 반영)
 
+- 상태: **Q-1~Q-4 (a) — 사용자 결정 2026-12-23** · 구현 §5.8(2026-12-24 · V-a·V-k 실측 결과 포함)
+
 - 기준 코드는 작업 트리 HEAD 3c39842fc다. 지시서에는 99cf562eb(HEAD를 조상으로 둔 커밋)라고 되어 있다.
   - 두 커밋은 **13개 파일**이 다르다(`git diff --stat`). 이름에 parcels가 없는 파일도 섞여 있지만(`AssetSectionAcquisition.tsx` · `transfer-tax-api.ts` · `transfer-tax-validate-acquisition.ts` · `transfer-per-asset-direct.ts` · `transfer-tax-schema-refines.ts` · plan md), 바뀐 내용은 모두 다필지(§163⑨ 상속·증여 실가 고정) 관련이다.
   - 이 절이 인용한 파일 중 내용이 다른 것은 `AssetSectionAcquisition.tsx` 하나다. 그 파일의 줄 번호는 아래에 HEAD·99cf562eb 둘 다 적었다. 나머지 인용 파일은 두 커밋에서 내용이 같다(`git diff --quiet`).
@@ -685,17 +687,87 @@ F-2 Q-2 a와 이 계획서 Q-4 a(옛 총액은 ⑧ 차단)를 새 경로에 그�
 
 ### 5.7 확인 필요
 
-- V-a §164⑨ 수용 특례: 판매 블록이 쓰던 `standardPricePerSqmAtTransfer`·`transferArea`가 GB·CB 함께 양도 자산 payload(`transfer-tax-api-companion-payload-blocks.ts:53-60` — `isExprValuationEligibleAssetKind`가 general_building·commercial_building 포함, `expropriation-scope.ts:79-83`) → route(`bundled-split-helpers.ts:384-385`·`engine-input.ts:77-78`)로도 실린다. 위젯이 없어진 뒤 수용 시료에서 결과가 같은지 실측해야 한다.
+- V-a §164⑨ 수용 특례: 판매 블록이 쓰던 `standardPricePerSqmAtTransfer`·`transferArea`가 GB·CB 함께 양도 자산 payload(`transfer-tax-api-companion-payload-blocks.ts:53-60` — `isExprValuationEligibleAssetKind`가 general_building·commercial_building 포함, `expropriation-scope.ts:79-83`) → route(`bundled-split-helpers.ts:384-385`·`engine-input.ts:77-78`)로도 실린다. 위젯이 없어진 뒤 수용 시료에서 결과가 같은지 실측해야 한다. **→ §5.8에서 실측: 16조합 모두 같다(닫음).**
 - V-b GB 「일부 양도」(`areaScenario` partial): 그때 `gbLandArea`가 양도분 면적인지 재지 않았다.
 - V-c 상가 부담부증여 판매 블록(§159 분모): 같은 위젯인데 세액 영향을 재지 않았다(Q-4).
 - V-d 부가령 §64①1호 단서(감정평가가액 우선): 자산 간 안분 키에는 감정가액이 반영되지 않는다. 기존 한계이고 이번 범위 밖이다.
 - V-e 앱 문구 「§166⑥ 단서」: 현행 영 §166⑥(시행 2026.12.3.)에는 단서가 없다(후단은 선박 등 장부가액). 과거 연혁을 확인한 뒤 문구를 별건으로 다룬다.
 - V-f 상속 상가(`CommercialInheritanceStdPriceSection`): 양도시 호별 칸이 없어 판매 블록 칸이 유일한 입력이 된다. 코드 판독만 했다.
-- V-g 축 B 지분 카드 패치도 `updateAsset`을 지나 `standardPriceAtTransfer`를 쓰게 된다. 지분 병합(`mergeGbPropertyLevel`·`commercial-share-object-fields`)에 영향이 없는지 실측해야 한다.
+- V-g 축 B 지분 카드 패치도 `updateAsset`을 지나 `standardPriceAtTransfer`를 쓰게 된다. 지분 병합(`mergeGbPropertyLevel`·`commercial-share-object-fields`)에 영향이 없는지 실측해야 한다. **→ §5.8에서 실측: 축 B 환산 GB·CB 결정세액이 카드 키와 무관(닫음).**
 - V-h 기존 시료가 실제로 몇 건 막히는지(13.6-5).
 - V-i (신규) 함께 양도 지분 GB·CB: G6에서 ④가 물건 전체 키에 지분율을 곱하는 것은 쟀다. gb·cb 칸이 물건 수준 필드라는 것은 코드 판독이다(`transfer-tax-api-gb-shares.ts:84` · `commercial-share-object-fields.ts:22`). 지분 CB 시료는 재지 않았다.
 - V-j (신규) 부가령 §64①1호의 기준 시점은 「공급계약일 현재」인데, 앱의 안분 키는 양도시(양도일 기준 공시) 기준시가다. 이번 변경과 무관한 기존 동작이다. 해석례·집행기준은 확인하지 않았다.
-- V-k (신규) 안분 모드 주 자산 키 = 감면 기준시가(`engine-std-price-at-transfer.ts:58-65`). 감면이 있는 GB·CB 시료에서 키 변경(토지분 → 가목 + 나목 / 다목)이 감면액을 바꾸는지 재지 않았다.
+- V-k (신규) 안분 모드 주 자산 키 = 감면 기준시가(`engine-std-price-at-transfer.ts:58-65`). 감면이 있는 GB·CB 시료에서 키 변경(토지분 → 가목 + 나목 / 다목)이 감면액을 바꾸는지 재지 않았다. **→ §5.8에서 실측: 감면 기준시가 경로로는 바뀌지 않는다 · 안분 양도가 변화만큼 바뀐다(닫음).**
+
+### 5.8 구현 (2026-12-24)
+
+Q-1~Q-4 모두 (a). V-5(§4.8) 위에 쌓았다(같은 브랜치 계열). 엔진·④·⑥·⑫·⑬·⑭는 바꾸지 않았다.
+
+**바꾼 파일**
+
+| 파일 | 변경 |
+|---|---|
+| `lib/calc/building-std-two-parts.ts` (233 → 327줄) | `derivedSaleStdKind`(GB·CB · 부담부증여 제외 · 의제취득일 전 상속 GB·CB와 의제취득일 전 증여 CB 제외) · `gbTransferStdExpected`(`calcLandStdPriceAtAcq`(= `multiplyByArea`) · 면적 `parseDecimal` — ④ `transfer-tax-api-gb.ts`·엔진 `general-building-valuation.ts:157`과 같은 leaf · 증축이면 + 건물2) · `cbTransferStdExpected`(`multiplyByArea(호별, round2(전용 + 공유))` — 엔진 `commercial-building-valuation.ts:213-216`과 같은 식 · 전용·공유 모두 > 0 요구, ⑧ `transfer-tax-validate-commercial-asset.ts:183-184`와 같은 조건) · `derivedSaleStdKeyError` · `withBuildingStdTotals` GB·CB 갈래를 조기 반환 **앞**에 둠(§1.C). 새 import는 leaf 2개(`area-utils` · `number-parse`)뿐 |
+| `components/calc/transfer/DerivedSaleStdKey.tsx` (신규 80줄) | GB: 읽기 전용 합계 + 「③ 일반건물 카드의 …」 안내. CB: ③ 상가 카드에 양도시 호별 칸이 있으면(상속 아님 ∧ 환산 ∧ 취득 시점 판정 있음 — `CommercialBuildingBlock` 마운트·토글·`hasEra`와 같은 조건) 읽기 전용, 없으면 `cbUnitPriceAtTransfer` 칸(`FieldCard field` = data-field · 같은 필드 양방향) + 면적(전용 + 공유) 표기 + 합계. 옛 키는 amber 안내 |
+| `components/calc/transfer/CompanionSaleModeBlock.tsx` | 건물(토지 제외) 두 칸 분기 **뒤**에 `derivedSaleStdKind` 분기(자산 종류가 겹치지 않아 순서는 동작과 무관) |
+| `lib/calc/transfer-tax-validate-asset.ts` | 안분 블록: `derivedSaleStdKind`면 `derivedSaleStdKeyError`로 대신하고 `standardPriceAtTransfer` 요구(`:432`)는 건너뜀 |
+
+⑧ 지목 순서 — GB: `gbTransferLandPricePerSqm` → `gbLandArea` → `gbTransferBuildingValue` → (증축) `gbTransferExtensionBuildingStdPrice` → 옛 키 `gbTransferBuildingValue`. CB: `cbExclusiveArea` → `cbSharedArea` → `cbUnitPriceAtTransfer` → 옛 키 `cbUnitPriceAtTransfer`.
+
+**§5.4 초안과 다른 점(실측 반영)**
+- 의제취득일 전 상속(GB·CB)·증여(CB)는 **뺐다**(종전 위젯 유지). DOM probe(자산 카드 전체 · 안분 모드)에서 `data-field="standardPriceAtTransfer"`가 판매 블록 2개 + ③ `PreDeemedConversionFields` 1개 = **3개**였다 — 같은 필드를 ③ 환산 분모 총액으로 받는다(V-5 Q-2 a와 같은 이유 · 넣으면 gb·cb 칸 패치가 그 총액을 덮는다). GB 증여 1980은 2개(③ 칸 없음)라 넣었다.
+- CB 판매 블록 입력 칸 판정: DOM에서 상가 환산이라도 취득일이 비어 `resolveCbEra`가 없으면 ③의 호별 칸이 0개였다 → 그때는 판매 블록이 칸을 받는다(막다른 길 방지).
+
+**착수 전 실측 — V-a · V-k (probe `_probe-v2-ak` · 실행 뒤 삭제)**
+
+시료: §5.1과 같음(토지 동반 2020 매수 1억 · 계약 10억 · 양도 2026-02-16 · GB 가목 3억 + 나목 2억 · CB 호별 3,000,000 × 150). 수용은 `transferCause: public_expropriation` · 보상 2,000,000/㎡ · 보상기초 2,500,000/㎡ + 조특법 §77 감면(현금 10억).
+
+- **V-a §164⑨ — 결과 같음(16조합 전부).** GB 실지·GB 환산·CB 실지·CB 환산 × 수용 있음/없음 × 주 자산/함께 양도 자산에서, 새 키 + 종전 위젯 잔재(`standardPricePerSqmAtTransfer` 3,000,000 · `transferArea` 100)와 새 키 + 잔재 없음의 결정세액이 모두 같았다(예: GB 환산 수용 146,823,591 = 146,823,591 · CB 환산 수용 116,214,394 = 116,214,394). 특례가 실제로 걸렸는지는 함께 양도 자산의 보상 2필드를 body에서 지워 대조했다(GB 환산 146,823,591 → 161,939,831 · CB 환산 116,214,394 → 152,542,941 — 걸려 있다). 엔진은 GB·CB의 특례에 위젯 칸이 아니라 `gbTransferLandPricePerSqm`·`gbLandArea`(`general-building-converted-acquisition.ts:51-60`)와 `cbUnitPriceAtTransfer`·round2 연면적(`transfer-tax-commercial-step.ts:73-83`)을 쓴다 → 위젯이 없어져도 결과가 같다.
+- **V-k 감면 기준시가 — 감면액 변화 없음(8조합 전부).** 주 자산(GB·CB × 실지·환산 × §77 있음/없음)에서 안분 키(`standardPriceAtTransferForApportion`)는 새 값으로 두고 top-level `standardPriceAtTransfer`(감면 기준시가 폴백)만 300,000,000으로 덮거나 지워도 결정세액·감면세액이 같았다. 키를 바꿀 때의 감면액 변화는 **안분 양도가액이 바뀐 결과뿐**이다 — GB 실지 §77: 키 300M 191,174,908(감면 11,235,092) → 키 500M 176,123,855(감면 15,786,145) · GB 환산 §77: 176,928,517 → 146,823,591 · CB 실지 §77: 191,174,908 → 179,127,042 · CB 환산 §77: 145,935,038 → 116,214,394. 법령 방향: 자산 간 안분 키는 영 §166⑥ → 부가령 §64①1호의 기준시가(법 §99①1호 가목 + 나목 · 다목)이고, §77 감면은 산출세액에 율을 곱하는 구조라(기준시가를 읽지 않음) 바른 키로 늘어난 일반건물·상가 몫의 양도소득에 따라 감면액이 바뀌는 것이 맞는 방향이다. 기준시가를 읽는 감면(장기임대 §97 계열·신축 §99 계열·미분양 §98 계열)은 자산 종류 게이트(`asset-kind-gate.ts` — 주택·입주권·분양권 계열)로 GB·CB에 닿지 않는다(코드 판독).
+- **V-g 축 B 지분 카드 — 영향 없음.** `withBuildingStdTotals`가 지분 카드에서도 돈다. 축 B GB 환산·CB 환산 60:40에서 카드별 `standardPriceAtTransfer`를 "" · 500M · 300M · 999로 바꿔도 결정세액이 같았다(GB 139,380,000 · CB 111,170,000 — §5.1 N1의 환산 값과 같다).
+
+**검증**
+- anchor `__tests__/calc/bundled-apportion-key-gb-cb.anchor.test.ts` 20건: K1 GB 주 자산 키 500,000,000 · 안분 625,000,000/375,000,000 · 191,910,000 · K2 함께 양도 191,910,000 · K3 증축 건물2 5천만 → 키 550,000,000 · 안분 647,058,824/352,941,176 · 180,176,337(건물2 6천만 → 560,000,000 · 증축 끄면 500,000,000) · K4·K7 옛 키 300M → ⑧ `gbTransferBuildingValue`·`cbUnitPriceAtTransfer` · 빠진 칸 지목 · K5 CB 실지 450,000,000 · 194,010,000 · K6 CB 환산 파생 키 = 엔진 `unitPriceTotalAtTransfer` 450,000,000 · 163,170,000 · K6′ 전용 10 + 공유 54.04 → 192,120,000 = 엔진 값 · K8 단건(GB·CB × 실지·환산)·구분 기재 함께 양도에서 키 ""/300M/500M 결정세액 불변 · K9 GB 지분 1/2 → ④ 250,000,000 · 235,628,182 · K10 빼는 경로(상가 부담부증여 · 의제취득일 전 증여 상가 · 의제취득일 전 상속 상가·일반건물)는 패치가 총액을 보존 · 의제취득일 전 증여 일반건물은 파생.
+  - **수정 전 코드에서 먼저 실행**(K10 추가 전 15건): **10건 실패**(K1·K2·K3·K4·K7·빠진 칸·K5·K6·K6′·K9), K8 5건 통과(대조). K10은 구현 뒤 추가한 제외 경로 단언이다.
+- DOM `__tests__/components/derived-sale-std-key.anchor.test.tsx` 13건: D1 GB 실지·환산(총액 칸·입력·버튼 0 · 합계 500,000,000원) · D2 CB 실지(호별 칸 1 · 입력 1 · 150㎡ · 450,000,000원 · 입력이 `cbUnitPriceAtTransfer` 패치) · D2′ CB 상속(판매 블록이 칸을 받음) · D3 CB 환산(입력 0) · D4 옛 키 안내 · D5 대조(건물 두 칸 블록 · 토지 · 의제취득일 전 상속 상가는 종전 위젯) · D6 자산 카드 전체에서 같은 사실 칸 하나(GB 실지·증여 · CB 실지·환산·환산 취득일 없음·상속 — `standardPriceAtTransfer` 0 · `cbUnitPriceAtTransfer` 1). 판매 블록 분기를 끈 코드(= 수정 전 화면)에서 **12건 실패**, D5(대조)만 통과.
+- 뮤테이션 11종 모두 catch(원복 후 diff 확인): 증축 항 제거 → K3 · GB 키 기록 끔 → K1·K2·K3·K9 · CB round2 제거 → K6′ · ⑧ 불일치 검사 끔 → K4·K7 · 판매 블록 분기 끔 → D1~D4·D6 · 의제취득일 전 상가 제외 끔 → D5 · ⑧ 헬퍼 호출 끔 → K4·K7·빠진 칸 · ③ 상가 칸 판정 항상 참 → D2·D2′·D6 3건 · CB 키 기록 끔 → K5·K6·K6′ · 의제취득일 전 상속 GB 제외 끔 → K10 · 부담부증여 제외 끔 → K10.
+- E2E `e2e/bundled-apportion-key-gb-cb.spec.ts` V2-1(③ 일반건물 카드 입력만으로 판매 블록 합계 500,000,000원 · 판매 블록 입력 0 · 저장 키 500000000 · 본문 `standardPriceAtTransferForApportion` 500,000,000): 수정 전 소스로 되돌려 실행하면 실패(판매 블록 합계 요소 없음) · 수정 후 통과. 관련 E2E 5 spec 19건 통과(`building-std-apportioned-two-parts` BA-1~3 · `gb-transfer-expense-sale-basis` · `general-building-fractional-share` · `sale-split-unentered-notice` · `transfer-sidebar-asset-kind-amounts`).
+- madge: 변경 전 이 HEAD 실측 1,133건 · `building-std-two-parts` 포함 4건 → 변경 후 1,133건 · 4건(지시서 기준선 1,132는 이 HEAD에서 1,133으로 쟀다 — 변경 전후 같음). `DerivedSaleStdKey` 포함 순환 0.
+- `npx tsc --noEmit` 0건 · eslint 0건 · 폰트·톤·다크 짝 게이트 통과.
+- 회귀: `__tests__/{calc,components,api,lib,stores,tax-engine}` 5,839파일을 150파일 청크 39개로 실행 — 처음 실행에서 10파일 22건이 막혔고(아래 표 — 모두 옛 키 ⑧ 차단 · 대조 단언), 시료를 고친 뒤 재실행에서 **실패 0**(5,838파일 통과 · 1파일 skip · 75,813건 통과 · 14 skip · 307 todo).
+
+**갱신한 기존 시료(Q-3 a — 안분 모드의 키 ≠ gb·cb 합이 이제 ⑧에 막힌다)**
+
+| 파일 | 왜 막혔나 | 바꾼 것 | 단언 |
+|---|---|---|---|
+| `__tests__/components/statement-gb-part-tax.anchor.test.tsx` · `filing-card-asset-dates.anchor.test.tsx` · `gb-part-column-tax-any-order.anchor.test.tsx` | GB 키 2,000,000,000 ≠ gb 칸 합 710,000,000 | `G()` 시료의 `gbTransferBuildingValue`를 1,590,000,000으로(키 2,000,000,000 = 2,000,000 × 205 + 1,590,000,000 · 키 유지) | 그대로(수치 포함) |
+| `__tests__/components/pre-deemed-purchase-statement-notes.anchor.test.tsx` | GB 키 500,000,000 ≠ 710,000,000 | 키를 710,000,000(gb 칸 합)으로 | 그대로(주석 단언) |
+| `__tests__/calc/sidebar-bundled-engine-acq.anchor.test.ts` | GB 키 500,000,000 ≠ 710,000,000 | 키를 710,000,000으로 | 「사이드바 = 신고서 echo = 카드 합」 그대로. GB 환산 취득가액 기대값 250,000,000 → 293,388,429(= 안분 양도가 586,776,859 × 355,000,000 / 710,000,000 · 필요경비 10,650,000 그대로) |
+| `__tests__/calc/nbl-designated-area-derived-parts.anchor.test.ts` | GB 키 500,000,000 ≠ 1,550,000,000 | 함께 양도 테스트만 키 1,550,000,000(1,500,000 × 900 + 200,000,000) | 선언 효과(미선언 중과 + 고지 1건 / «아님» 유예 −10%p · transfer_deferral / «지정지역» 중과) 그대로. 안분 양도가가 커져 기본세율 구간이 바뀌어 세율 기대값 0.45/0.35/0.45 → 0.48/0.38/0.48 |
+| `__tests__/calc/nbl-designated-area-commercial.anchor.test.ts` | CB 컴패니언에 cb 칸 없음 → ⑧ `cbExclusiveArea` | 함께 양도 테스트의 CB에 전용 100 · 공유 100 · 호별 5,000,000(곱 = 키 1,000,000,000 유지 · 실지라 cb 칸은 키에만 쓰임) | 그대로(280,280,000 / 262,430,000) |
+| `__tests__/api/transfer.route.companion-inherit-valuation-share.anchor.test.ts` | 상속 상가 1995(지분 50%·30%) 키 ≠ cb 곱 | `FLAT` 시료의 상가(의제취득일 후)에 전용 100 · 공유 100 · 호별 3,000,000 × sc(곱 = 키 600M × sc 유지) | 그대로 |
+| `__tests__/api/transfer.route.companion-commercial-estimated.anchor.test.ts` CE-2 | 오피스텔 키 200,000,000 ≠ 5,000,000 × round2(36 + 33.52) = 347,600,000 | 키를 347,600,000으로 | 「⑧ 통과면 200」 그대로. 총세액 기대값 152,523,606 → 117,776,236(실측) |
+| `__tests__/components/redev-apt-std-price-widget.anchor.test.tsx` | 「상업용 건물(대조)」가 안분 판매 블록의 종전 단가 × 면적 위젯·토지 조회를 단언 | ① 상가 행을 「키를 상가 칸에서 파생 — 단가·면적 칸 0」으로, ③ 토지 조회 대조를 상가 **부담부증여**(같은 위젯이 남는 경로 · Q-4 a)로 | 재개발 APT·주택·토지 단언 그대로 |
+
+**남은 확인 필요**
+- 의제취득일 전 상속 GB·CB · 의제취득일 전 증여 CB의 안분 키는 종전 위젯 그대로다(토지 조회 = 토지분만). ③ 환산 분모 총액과 같은 필드라 V-9(§4.7)와 같은 축으로 별건 — 분모·키를 함께 바꿀지 사용자 결정이 필요하다.
+- V-b(GB 일부 양도 `gbLandArea`) · V-c(상가 부담부증여 §159 분모 — Q-4 a로 제외 유지) · V-d · V-e · V-j는 그대로 열려 있다.
+- V-i: 지분 CB 시료는 재지 않았다(GB 지분 K9만).
+- 다건(합산 계산) 경로에서 GB·CB 키 파생·⑧은 재지 않았다(§2.B-11과 같은 항목).
+- 상가 실지취득의 판매 블록 호별 칸에는 조회 버튼이 없다(Q-2 (b) 미채택 — 직접 입력).
+- 브라우저 수동 확인은 E2E V2-1(일반건물)로 대신했다. 상가 화면은 DOM anchor(D2·D3·D6)만 있고 E2E는 없다.
+- `e2e/transfer-validation-field-jump.spec.ts`(입력칸 이동)는 실행해 815건 통과 · 20건 skip(기존 skip)이다.
+
+**리뷰 반영 (2026-12-24 · 확정 지적 3건)**
+
+| # | 지적 | 바꾼 것 | 수정 전 → 후 |
+|---|---|---|---|
+| R-1 | 새 화면 문구 「(§166⑥ 단서)」 — KoreanLaw MCP로 영 §166⑥ 현행(2026.12.3. 시행) 본문을 다시 열어 단서가 없음을 확인했다(본문은 「…「부가가치세법 시행령」 제64조제1항에 따라 안분계산 하며, …」 한 문장 · 후단은 선박 등 장부가액). | `DerivedSaleStdKey.tsx` 문구를 「(소득세법 시행령 §166⑥ → 부가가치세법 시행령 §64①1호)」로. 기존 4곳(`CompanionSaleModeBlock.tsx:42·195·329` · `BuildingSaleStdParts.tsx:41`)은 V-e 별건 그대로 — 새 인용만 늘리지 않았다 | DOM D1(실지·환산) 2건에 「단서」 없음 · 본문 인용 단언 추가 → 수정 전 2건 실패 · 수정 후 통과 |
+| R-2 | 같은 자산 종류에서 날짜·취득원인·양도유형 패치로 `derivedSaleStdKind`가 「제외」 → 「파생」이 되면 키를 다시 쓰지 않아, 칸이 다 찼는데 키 ""가 남아 ⑧이 「전에 저장한 값」으로 막았다(판매 블록 amber 안내도 저장값 0이라 안 뜸) | `withBuildingStdTotals` V-2 갈래: gb·cb 칸 패치가 아니어도 `prev.assetKind === next.assetKind` ∧ `derivedSaleStdKind(prev) !== derived` ∧ 기대값 ≠ ""이면 그 패치에서 `standardPriceAtTransfer = derivedSaleStdExpected(next)`(이벤트 시점 · useEffect 아님). 칸이 덜 찼으면 저장값을 두고 ⑧이 빠진 칸을 지목한다. 자산 종류 변경 패치는 종전 원칙(되돌리면 복원)대로 쓰지 않는다 | anchor K11 3건(일반건물 상속 1980 → 2005(날짜 두 번 패치) 500,000,000 · 상가 부담부증여 → 일반 양도 450,000,000 · 상가 상속 1980 → 2005 450,000,000 · 셋 다 `derivedSaleStdKeyError` null) → 수정 전 3건 실패(키 "") · 수정 후 통과. 대조 2건(덜 찬 칸 → 저장값 340,000,000 유지 · ⑧ 「양도시 토지 공시지가」 · 토지 → 일반건물 종류 패치 → 300,000,000 유지)은 수정 전·후 통과. 뮤테이션: 같은 종류 조건 제거 → 종류 대조 실패 · 빈 값 조건 제거 → 덜 찬 칸 대조 실패(원복 확인) |
+| R-3 | E2E V2-1 본문 단언 `standardPriceAtTransferForApportion ?? standardPriceAtTransfer` — 주 자산은 top-level에도 같은 키가 실려 대체값으로 통과 | `expect(body.standardPriceAtTransferForApportion).toBe(500_000_000)` | ④ `transfer-tax-api-bundled.ts`의 안분 키를 undefined로 뮤테이션: 종전 단언 **통과**(실측) · 새 단언 실패(`Received: undefined`) · 원복 후 통과 |
+
+- R-2로 남는 한계: 의제취득일 전 상속 등 「제외」 상태에서 ③ 환산 분모 칸에 넣은 총액은 판정이 「파생」으로 바뀌며 칸이 다 찼으면 파생 합계로 덮인다. 날짜를 다시 1985 전으로 돌리면 ③ 칸에는 그 파생 합계가 보인다(같은 「양도시 기준시가」 필드). 자산 종류를 오가는 경로에서 저장값이 비어 있고 칸이 다 찬 경우(드묾)는 여전히 ⑧ 「전에 저장한 값」 문구로 막히고 amber 안내가 뜨지 않는다 — gb·cb 칸 하나를 다시 입력하면 풀린다.
+- 검증: `npx tsc --noEmit` 0건 · eslint 0건 · madge 1,133건 · `building-std-two-parts` 포함 4건 · `DerivedSaleStdKey` 포함 0건(변경 전과 같음 · 새 import 없음). 영향 테스트(`scripts/test-graph-closure.mjs` — 두 소스 파일 기준 3,552파일)를 150파일 청크 24개로 실행 — **실패 0**(3,552파일 통과 · 48,394건 통과 · 4 skip · 307 todo). E2E `bundled-apportion-key-gb-cb` · `building-std-apportioned-two-parts` 4건 통과.
 
 ## 6. PR-4 · V-6 소유자 분리 · 매매 환산 — 계산에 쓰이지 않는 양도시 총액을 요구함 · 수정 계획서 (검증 반영본)
 

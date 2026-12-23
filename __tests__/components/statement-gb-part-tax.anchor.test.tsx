@@ -66,7 +66,8 @@ const GB = (o: A = {}): A => ({
   ...o,
 });
 const N = (o: A = {}) => LAND({ landNature: "standalone", acquisitionDate: "2015-06-01", preDeemedOriginalAcquisitionDate: "", fixedAcquisitionPrice: "300,000,000", actualSalePrice: "500,000,000", standardPriceAtTransfer: "500000000", ...o });
-const G = (o: A = {}) => GB({ actualSalePrice: "2,000,000,000", fixedSalePrice: "2,000,000,000", standardPriceAtTransfer: "2000000000", acquisitionDate: "2000-06-01", landAcquisitionDate: "2000-06-01", preDeemedOriginalAcquisitionDate: "", ...o });
+// 안분 키 2,000,000,000 = 양도시 토지 2,000,000 × 205㎡ + 건물기준시가 1,590,000,000 (V-2 · building-std-remaining-fixes §5 Q-3 a — 키 ≠ gb 칸 합이면 ⑧이 막는다)
+const G = (o: A = {}) => GB({ actualSalePrice: "2,000,000,000", fixedSalePrice: "2,000,000,000", standardPriceAtTransfer: "2000000000", gbTransferBuildingValue: "1590000000", acquisitionDate: "2000-06-01", landAcquisitionDate: "2000-06-01", preDeemedOriginalAcquisitionDate: "", ...o });
 async function statement(assets: A[], total: string) {
   const f = mk(assets, { contractTotalPrice: total });
   const agg = (await run(f)).aggregated;

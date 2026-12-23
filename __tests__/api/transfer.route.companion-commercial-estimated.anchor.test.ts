@@ -96,11 +96,13 @@ describe("컴패니언 오피스텔(환산) — ⑧ 통과면 계산된다", () 
   }, 60_000);
 
   it("[CE-2] 🔴 함께 양도 · 안분 — 화면에 있는 양도시 기준시가만 채우면 200", async () => {
-    const f = form([{ ...HOUSE, standardPriceAtTransfer: "600000000" }, { ...OFFICETEL, standardPriceAtTransfer: "200000000" }]);
+    // 오피스텔 안분 키 = 양도시 ㎡당 호별고시가 5,000,000 × round2(36 + 33.52) = 347,600,000 — 상가 카드 칸에서 파생한다
+    //   (V-2 · building-std-remaining-fixes §5 Q-2·Q-3 a). 종전 시료 키 200,000,000은 ⑧이 막고, 그때 총세액은 152,523,606이었다.
+    const f = form([{ ...HOUSE, standardPriceAtTransfer: "600000000" }, { ...OFFICETEL, standardPriceAtTransfer: "347600000" }]);
     expect(issuesOf(f)).toEqual([]);
     const r = await run(f);
     expect(r.status, r.error).toBe(200);
-    expect(r.totalTax).toBe(152_523_606);
+    expect(r.totalTax).toBe(117_776_236);
   }, 60_000);
 
   it("[CE-3] 🔴 지분 분할(축 B) 1/2 + 1/2 — 200 · 총세액이 오피스텔 단건과 같다", async () => {

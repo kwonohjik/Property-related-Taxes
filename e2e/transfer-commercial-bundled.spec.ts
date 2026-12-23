@@ -88,6 +88,8 @@ const COMPANION = [
   {
     ...makeDefaultAsset(2), addressJibun: "서울 강남구 테스트동 1-1",
     ...CB,
+    // 일괄양도 안분 키 = 양도시 ㎡당 호별고시가 × (전용 + 공유)(V-2 · 다목 일괄고시) — 5,000,000 × 160 = 800,000,000(종전 키 그대로)
+    cbExclusiveArea: "100", cbSharedArea: "60", cbUnitPriceAtTransfer: "5000000",
     standardPriceAtTransfer: "800000000",
     actualSalePrice: "700000000",
     ownershipNumerator: "100",

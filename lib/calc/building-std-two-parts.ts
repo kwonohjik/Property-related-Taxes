@@ -15,6 +15,9 @@
  */
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { parseAmount } from "@/lib/calc/number-parse";
+import { parseDecimal } from "@/lib/calc/number-parse";
+import { multiplyByArea } from "@/lib/tax-engine/area-utils";
+import { round2 } from "@/lib/tax-engine/area-utils";
 import { effectiveSelfOwns } from "./self-owns-scope";
 import { calcLandStdPriceAtAcq } from "./transfer-tax-split-acq-mode";
 import { isSeparateAcquisition } from "./transfer-tax-split-acq-mode";
@@ -64,7 +67,7 @@ const NON_PURCHASE_CAUSES: readonly AssetForm["acquisitionCause"][] = ["gift", "
  * import하지 않고 날짜·플래그만 본다 — 그 모듈들을 이 파일이 끌어오면 순환 import가 늘어(madge 4 → 33) 모듈 초기화 순서 오류가 났다
  * (`RENTAL_HOUSING_EXCEPTION_DEFAULTS` before initialization). 둘 다 원래 술어보다 넓게 뺀다 — 빠진 자산은 종전 위젯을 그대로 쓴다.
  */
-/** 의제취득일(1985.1.1.) 전 상속·증여 건물 — ③ 환산 분모 칸이 같은 필드를 총액으로 받는다(기준일은 `deriveSec163_9BaseDate`와 같다 · 재개발 분기는 건물에 없다). */
+/** 의제취득일(1985.1.1.) 전 상속·증여 건물 — ③ 환산 분모 칸이 같은 필드를 총액으로 받는다(기준일은 `deriveSec163_9BaseDate`와 같다 · 재개발 분기는 건물에 없다). 일반건물·상가(`derivedSaleStdKind`)도 같은 날짜 판정을 쓴다. */
 function preDeemedGiftInheritBuilding(asset: AssetForm): boolean {
   if (asset.acquisitionCause !== "gift" && asset.acquisitionCause !== "inheritance") return false;
   const base = asset.acquisitionCause === "gift" ? asset.acquisitionDate : asset.inheritanceStartDate || asset.acquisitionDate;
@@ -153,10 +156,21 @@ const TRANSFER_KEYS: (keyof AssetForm)[] = ["standardPricePerSqmAtTransfer", "tr
 /**
  * 자산 패치에 총액을 덧붙인다. 경로 밖이거나 부분 값이 바뀌지 않았으면 패치를 그대로 돌려준다.
  * - 자산 종류·소유·취득원인만 바뀌어 경로에 들어올 때는 총액을 쓰지 않는다 — 종류를 되돌리면 그 값이 복원돼야 한다.
+ *   예외: 일반건물·상가(V-2)는 같은 자산 종류 안에서 판정이 「제외」 → 「파생」으로 바뀌고 칸이 다 찼으면 쓴다(아래 갈래 주석).
  * - 건물분이 비어 있는 옛 총액(토지분만 들어 있을 수 있다)은 ⑧이 막는다(Q-2 a). 부분 값을 하나라도 고치면 그때 다시 쓴다.
  */
 export function withBuildingStdTotals(prev: AssetForm, patch: Partial<AssetForm>, opts: PosOpts = {}): Partial<AssetForm> {
   const next = { ...prev, ...patch } as AssetForm;
+  // 일반건물·상가(V-2) — 위 건물 술어보다 먼저 본다(두 술어는 assetKind === "building"만 받아 GB·CB는 아래에서 그대로 반환된다).
+  const derived = derivedSaleStdKind(next);
+  if (derived) {
+    const keys = derived === "gb" ? GB_TRANSFER_KEYS : CB_TRANSFER_KEYS;
+    if (keys.some((k) => k in patch)) return { ...patch, standardPriceAtTransfer: derivedSaleStdExpected(next) };
+    // 같은 자산 종류에서 날짜·취득원인·양도유형 패치로 「제외」 → 「파생」이 되면 그 패치에서 다시 쓴다 — 안 쓰면 칸이 다 찼는데 키가 남아 ⑧에 막힌다.
+    // 칸이 덜 찼으면(기대값 빈 값) 저장값을 두고 ⑧이 빠진 칸을 지목한다. 자산 종류 변경은 위 원칙대로 쓰지 않는다(되돌리면 복원).
+    const expected = derivedSaleStdExpected(next);
+    return prev.assetKind === next.assetKind && derivedSaleStdKind(prev) !== derived && expected !== "" ? { ...patch, standardPriceAtTransfer: expected } : patch;
+  }
   const acq = buildingStdAcqTwoPartsApplies(next);
   const transfer = buildingStdTransferTwoPartsApplies(next, opts);
   if (!acq && !transfer) return patch;
@@ -229,5 +243,90 @@ export function buildingStdAcqPartsError(asset: AssetForm, label: string, areaWh
     return fieldError("buildingStandardPriceAtAcq", `${label}: 취득시 건물 기준시가를 입력하세요 — 「취득시 건물 기준시가 계산」으로 산정할 수 있습니다. ${RULE}.`);
   if (totalStale(asset.standardPriceAtAcq, buildingAcqStdExpected(asset)))
     return fieldError("buildingStandardPriceAtAcq", `${label}: 취득시 기준시가 ${STALE}.`);
+  return null;
+}
+
+/*
+ * ─── 일반건물·상가 — 일괄양도 안분 키(양도시 기준시가)를 자산 카드 칸에서 파생 (V-2) ───
+ * 계획서 `docs/00-pm/building-std-remaining-fixes.plan.md` §5 (Q-1~Q-4 a). 「소득세법」 §100② → 영 §166⑥ → 부가령 §64①1호(기준시가 비례).
+ * - 일반건물 = §99①1호 가목(양도시 ㎡당 개별공시지가 × 토지 면적) + 나목(건물기준시가) — 증축이면 + 건물2(엔진 3-way 분모 `general-building-extension.ts`와 같은 합).
+ * - 상가(기준시가 고시 상업용 건물·오피스텔) = 다목 일괄 고시 가액 = 양도시 ㎡당 호별고시가 × round2(전용 + 공유) — 엔진 `commercial-building-valuation.ts`와 같은 leaf.
+ * 종전 판매 블록은 토지용 「단가 × 면적」 위젯이라 조회하면 키가 토지분만이었다(실측 일반건물 202,410,000 vs 191,910,000 · 상가 환산 185,725,500 vs 163,170,000).
+ * 정본은 그대로 `standardPriceAtTransfer`다 — 자산 패치 시점에 파생 기록하고(useEffect 미러링 아님) ④⑥⑫⑬⑭·엔진은 바꾸지 않는다(Q-1 a).
+ * 값은 **물건 전체(100%)** — 함께 양도 지분은 ④가 지분율을 곱한다.
+ */
+export type DerivedSaleStdKind = "gb" | "cb";
+
+/**
+ * 안분 키를 gb·cb 칸에서 파생하는 자산인가. 빼는 경로:
+ * - 부담부증여(Q-4 a): 일반건물은 판매 블록이 없고(`stdPriceAtTransferComesFromElsewhere`) 상가는 §159 분모 — 이번 범위 밖.
+ * - 의제취득일 전 상속(일반건물·상가)·증여(상가): ③ 환산 분모 칸(`PreDeemedConversionFields`)이 같은 필드를 총액으로 받는다(DOM 실측 —
+ *   V-5 Q-2 a와 같은 이유). 일반건물 증여는 그 칸이 없어 넣는다. 빠진 자산은 종전 위젯을 그대로 쓴다.
+ */
+export function derivedSaleStdKind(asset: AssetForm): DerivedSaleStdKind | undefined {
+  if (asset.transferType === "burdened_gift") return undefined;
+  if (asset.assetKind === "general_building")
+    return asset.acquisitionCause === "inheritance" && preDeemedGiftInheritBuilding(asset) ? undefined : "gb";
+  if (asset.assetKind === "commercial_building") return preDeemedGiftInheritBuilding(asset) ? undefined : "cb";
+  return undefined;
+}
+
+const GB_TRANSFER_KEYS: (keyof AssetForm)[] = ["gbTransferLandPricePerSqm", "gbLandArea", "gbTransferBuildingValue", "gbHasExtension", "gbTransferExtensionBuildingStdPrice"];
+const CB_TRANSFER_KEYS: (keyof AssetForm)[] = ["cbUnitPriceAtTransfer", "cbExclusiveArea", "cbSharedArea"];
+
+/** 일반건물 키 기대값 — 토지분(④ `parseDecimal` 면적 · 엔진과 같은 `multiplyByArea`) + 건물1 (+ 증축 건물2). 하나라도 없으면 빈 값. */
+export function gbTransferStdExpected(asset: AssetForm): string {
+  const land = calcLandStdPriceAtAcq(parseAmount(asset.gbTransferLandPricePerSqm), parseDecimal(asset.gbLandArea));
+  const building = parseAmount(asset.gbTransferBuildingValue);
+  const ext = asset.gbHasExtension ? parseAmount(asset.gbTransferExtensionBuildingStdPrice) : 0;
+  if (land == null || !(building > 0) || (asset.gbHasExtension && !(ext > 0))) return "";
+  return String(land + building + ext);
+}
+
+/** 상가 키 기대값 — 양도시 ㎡당 호별고시가 × round2(전용 + 공유). ⑧(`transfer-tax-validate-commercial-asset`)처럼 두 면적 모두 요구. */
+export function cbTransferStdExpected(asset: AssetForm): string {
+  const unit = parseAmount(asset.cbUnitPriceAtTransfer);
+  const exclusive = parseDecimal(asset.cbExclusiveArea);
+  const shared = parseDecimal(asset.cbSharedArea);
+  if (!(unit > 0) || !(exclusive > 0) || !(shared > 0)) return "";
+  return String(multiplyByArea(unit, round2(exclusive + shared)));
+}
+
+export function derivedSaleStdExpected(asset: AssetForm): string {
+  const kind = derivedSaleStdKind(asset);
+  return kind === "gb" ? gbTransferStdExpected(asset) : kind === "cb" ? cbTransferStdExpected(asset) : "";
+}
+
+const GB_RULE = "일괄양도 안분 키(양도시 기준시가) = 토지분(㎡당 개별공시지가 × 토지 면적 — 소득세법 §99①1호 가목) + 건물기준시가(같은 호 나목, 증축이면 건물2 포함)";
+const CB_RULE = "일괄양도 안분 키(양도시 기준시가) = 양도시 ㎡당 호별고시가 × (전용면적 + 공유면적) — 소득세법 §99①1호 다목 일괄 고시 가액(토지 포함)";
+const DERIVED_STALE = "저장된 양도시 기준시가가 아래 칸으로 계산한 합계와 다릅니다 — 전에 저장한 값이거나 공시지가 조회가 토지분만 쓴 값입니다. 이 칸을 다시 입력하면 합계를 다시 계산합니다";
+
+/**
+ * ⑧ 일괄양도 안분(축 B 아님 · 부담부증여 아님)의 일반건물·상가 키 — 빠진 칸을 지목하고, 저장된 키가 기대값과 다르면(옛 저장값) 막는다(Q-3 a).
+ * 호출부(`transfer-tax-validate-asset` 안분 블록)는 이것이 null이면 `standardPriceAtTransfer` 요구를 건너뛴다 — 그 칸은 화면에 없다.
+ */
+export function derivedSaleStdKeyError(asset: AssetForm, label: string): string | null {
+  const kind = derivedSaleStdKind(asset);
+  if (kind === "gb") {
+    if (!(parseAmount(asset.gbTransferLandPricePerSqm) > 0))
+      return fieldError("gbTransferLandPricePerSqm", `${label}: 양도시 토지 공시지가(원/㎡)를 입력하세요. ${GB_RULE}.`);
+    if (!(parseDecimal(asset.gbLandArea) > 0)) return fieldError("gbLandArea", `${label}: 토지면적을 입력하세요. ${GB_RULE}.`);
+    if (!(parseAmount(asset.gbTransferBuildingValue) > 0))
+      return fieldError("gbTransferBuildingValue", `${label}: 양도시 건물기준시가 총액을 입력하세요. ${GB_RULE}.`);
+    if (asset.gbHasExtension && !(parseAmount(asset.gbTransferExtensionBuildingStdPrice) > 0))
+      return fieldError("gbTransferExtensionBuildingStdPrice", `${label}: 양도시 건물2 기준시가 총액(원)을 입력하세요. ${GB_RULE}.`);
+    if (totalStale(asset.standardPriceAtTransfer, gbTransferStdExpected(asset)))
+      return fieldError("gbTransferBuildingValue", `${label}: ${DERIVED_STALE}(양도시 건물기준시가). ${GB_RULE}.`);
+    return null;
+  }
+  if (kind === "cb") {
+    if (!(parseDecimal(asset.cbExclusiveArea) > 0)) return fieldError("cbExclusiveArea", `${label}: 전용면적을 입력하세요. ${CB_RULE}.`);
+    if (!(parseDecimal(asset.cbSharedArea) > 0)) return fieldError("cbSharedArea", `${label}: 공유면적을 입력하세요. ${CB_RULE}.`);
+    if (!(parseAmount(asset.cbUnitPriceAtTransfer) > 0))
+      return fieldError("cbUnitPriceAtTransfer", `${label}: 양도시 ㎡당 호별고시가(원/㎡)를 입력하세요. ${CB_RULE}.`);
+    if (totalStale(asset.standardPriceAtTransfer, cbTransferStdExpected(asset)))
+      return fieldError("cbUnitPriceAtTransfer", `${label}: ${DERIVED_STALE}(양도시 ㎡당 호별고시가). ${CB_RULE}.`);
+    return null;
+  }
   return null;
 }
