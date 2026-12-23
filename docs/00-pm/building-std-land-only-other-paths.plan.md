@@ -1,8 +1,8 @@
 # 건물 자산 기준시가 칸 — 조회가 토지분만 채우는 결함의 나머지 경로 · 1990 전 별개 취득 토지 · 계획서
 
-- 버전: v1.1 (2026-12-23 — PR-1 구현 §8)
+- 버전: v1.2 (2026-12-23 — PR-1 §8 · PR-2 §9)
 - 출처: [building-std-total-land-only.plan.md](building-std-total-land-only.plan.md)(F-2 · PR #4631)의 남은 확인 항목 · [building-land-sec164-button.plan.md](building-land-sec164-button.plan.md)(PR #4638) §8 V-2 · 사용자 지시 「조사해」 → 「응 계획서 작성해」
-- 상태: **Q-1 ~ Q-4 모두 (a) — 사용자 결정 2026-12-23 「진행해」** · PR-1 구현 §8 · PR-2~4 대기
+- 상태: **Q-1 ~ Q-4 모두 (a) — 사용자 결정 2026-12-23 「진행해」** · PR-1 ✅ PR #4645 머지(7a530f612) · PR-2 구현 §9 · PR-3·4 대기
 - 세액 영향: **있다.** 아래 §1 표의 모든 경로에서 저장 전 검사(⑧)를 통과한 채 세액이 달라진다.
 
 ## 0. 한 줄 요약
@@ -164,3 +164,34 @@ F-2와 같은 모양으로 맞춘다. 엔진·④는 가능한 한 바꾸지 않
 ### 8.2 확인 필요 (추가)
 
 - V-5: 비매매(상속·증여) · 양쪽 소유 건물의 안분 키 — 판매 블록이 아직 `StandardPriceInput`이다. `PreDeemedInputs` 등 같은 필드를 쓰는 칸이 있어 술어를 넓히기 전에 실측이 필요하다(PR-2 때 함께 본다).
+
+## 9. PR-2 구현 (2026-12-23 · P4·P5)
+
+| 파일 | 내용 |
+|---|---|
+| `lib/calc/building-std-two-parts.ts` | `buildingStdAcqTwoPartsApplies` — F-2 경로 ∨ 건물 소유자 분리(취득원인 무관 · `!isSeparateAcquisition` · 부담부증여 아님). `withBuildingStdTotals`는 취득시·양도시 술어를 따로 본다(양도시는 F-2 그대로). `buildingStdAcqPartsError`(취득시 절반 — F-2 ⑧과 V8-B 공용). |
+| `lib/calc/transfer-tax-validate-split.ts` | V8-B: 건물 소유자 분리 → `buildingStdAcqPartsError`. V8의 「총액 칸」 요구는 두 칸 경로에서 건너뛴다(총액은 읽기 전용 — 빈 총액은 V8-B가 건물분 칸을 지목). |
+| `components/calc/transfer/NonPurchaseSplitInputsBlock.tsx` | 건물이면 토지 공시지가(`np-land-std-acq`) + `AcqBuildingStdField` bundled + 합계(`np-std-total-acq`) |
+| `components/calc/transfer/CompanionAcqStdPriceSection.tsx` | 취득시 칸만 `twoPartsAcq`(새 술어) — 양도시는 F-2 `twoParts` 그대로 |
+
+엔진·④·⑫ 변경 없음(Q-3 a) — 엔진 토지분 면적(`resolveAcqAreaForStdPrice`)과 화면 토지분 면적이 같은 술어(`usesTransferAreaForAcqStdPrice`)라 「총액 − 토지분」 = 건물분이 정확히 나온다.
+
+### 9.1 검증
+
+- anchor `__tests__/calc/building-std-owner-split-two-parts.anchor.test.ts` 6건: O1 증여 건물만 소유 → 결정세액 697,058 · O2 매매 환산 → 0 · O3 건물분 빈칸 · O4 옛 총액 · O5 덮어쓴 총액 차단 · O6 범위 밖 대조. **수정 전 코드에서 O1~O5 실패.**
+- DOM anchor `__tests__/components/building-owner-split-std-parts.anchor.test.tsx` 4건: S1 증여 두 칸 · 총액 칸 없음 / S2 매매 / S3 옛 총액 안내 / S4 대조.
+- E2E `e2e/building-owner-split-std-parts.spec.ts` BO-1: 조회는 토지분만 → 건물분 입력 → 합계 150,000,000 저장.
+- 뮤테이션 4건 모두 잡힘(원복): 술어 확장 끔 → O1~O5·S1~S3 / V8-B 끔 → O3~O5 / 비매매 분기 끔 → S1·S3 / 매매 칸을 종전 술어로 → S2.
+
+### 9.2 기존 테스트 조정 (단언의 의미는 유지)
+
+- `__tests__/components/price-year-boundary-requery.anchor.test.tsx` (e): 건물 비매매 블록이 이제 `LandPriceLookupField`(버튼 「공시지가 조회」)다. 연도 재조회(2024 → 2025)·㎡당 패치 단언은 그대로 두고, 「총액 칸에 토지분 120,000을 쓴다」 단언은 결함 동작이라 「이 블록은 총액을 쓰지 않는다」로 바꿨다.
+- `__tests__/calc/carryover-validate-parity.anchor.test.ts` H-5 격자: 건물 시료 총액을 토지분 + 건물분(200M)으로 맞추고, **의도된 ⑧/⑫ 비대칭** 4칸(건물 × 소유자 분리 2 × 「건물분 빈칸」·「총액 빈칸」)을 명시했다 — ⑧은 건물분 칸으로 막고, ⑫는 건물분을 받지 않아(「총액 − 토지분」) 구별하지 못한다(Q-3 a · Q-4 a의 귀결).
+- E2E 두 spec(`transfer-self-owns-filing-form` · `transfer-companion-owner-split-std-channel`)의 건물 소유자 분리 시료가 총액만 있고 건물분 칸이 비어 있었다(= Q-4 a로 막는 옛 저장 모양). 총액 − 토지분 값을 건물분 칸에 넣었다(20M · 60M) — 엔진이 구하던 값과 같아 기대 세액 불변.
+- 회귀: vitest calc+components 2,572파일 전부 통과 · 소유자 분리·건물 E2E 7 spec 18건 통과(시료 조정 후).
+- 「총액 빈칸 + 부분 다 있음」도 ⑧이 막는다(`totalStale` — ⑫가 총액을 요구하므로 화면에서 건물분을 다시 입력해 합계를 다시 쓰게 한다).
+
+### 9.3 확인한 것 · 남은 것
+
+- 매매 환산 소유자 분리의 **양도시 총액**(`standardPriceAtTransfer`, 종전 단가×면적 위젯)은 계산에 쓰이지 않는다 — 340M/300M 입력의 결정세액이 같다(probe). 그런데 ⑧은 그 칸을 요구한다(「양도 당시 기준시가를 입력하세요」). → V-6: 쓰이지 않는 칸 요구 — 별건.
+- V-7: 이월과세(`carryover_gift`) 건물 소유자 분리 — 건물분 칸의 계산기 prefill 취득일이 증여일이다(증여자 취득일이 아니다). 사용자가 계산기 안에서 날짜를 바꿔야 한다. 수치 영향은 재지 않았다.

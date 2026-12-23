@@ -25,6 +25,9 @@ function buildingOnlyAsset() {
     useEstimatedAcquisition: true, // 환산 → standardPriceAtAcquisition 송신 → calcApportionRatio 활성
     standardPriceAtAcq: "100000000",
     standardPricePerSqmAtAcq: "800000",
+    // 건물(토지 제외) 소유자 분리 — 취득시 총액 = 토지분(800,000 × 100) + 건물분. 건물분 칸이 비면 ⑧ V8-B가 막는다
+    //   (계획서 building-std-land-only-other-paths PR-2 · Q-4 a). 총액 100M − 토지분 80M = 20M — 엔진의 「총액 − 토지분」과 같은 값이라 결과 불변.
+    buildingStandardPriceAtAcq: "20000000",
     // 이 seed는 `building`(건물, 토지 제외)에 **토지분** 기준시가·양도가액을 함께 넣는다 —
     // 모순이 아니다(U-12 종결, 2026-07-30): 「소득세법」 제99조 제1항 제1호는 **나목**(건물)에
     // "딸린 토지" 문구를 두지 않고 **다목**(오피스텔·상업용건물)에만 "이에 딸린 토지를

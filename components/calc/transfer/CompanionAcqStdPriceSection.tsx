@@ -23,6 +23,7 @@ import { usesTransferAreaForAcqStdPrice } from "@/lib/calc/transfer-tax-api-help
 import { AcqBuildingStdField } from "./AcqBuildingStdField";
 import { TransferBuildingStdFields } from "./TransferStdPriceCards";
 import { buildingStdTwoPartsApplies } from "@/lib/calc/building-std-two-parts";
+import { buildingStdAcqTwoPartsApplies } from "@/lib/calc/building-std-two-parts";
 import { buildingAcqStdExpected } from "@/lib/calc/building-std-two-parts";
 import { buildingTransferStdExpected } from "@/lib/calc/building-std-two-parts";
 import { BuildingStdTwoPartsTotal } from "./BuildingStdTwoPartsTotal";
@@ -94,6 +95,8 @@ export function CompanionAcqStdPriceSection({
   const twoParts = !!props.asset && !!props.onAssetChange && buildingStdTwoPartsApplies(props.asset);
   /** 두 칸 경로 · 1990.8.30. 전 취득 — 토지 칸 옆 「§164④ 환산 계산」(계획서 building-land-sec164-button · Q-1 a). */
   const landSec164Shown = twoParts && buildingLandSec164ButtonShown(props.asset!);
+  /** 취득시 칸만 — 위 경로 + 건물 소유자 분리(같은 날 · 취득원인 무관). 계획서 building-std-land-only-other-paths PR-2 (Q-3 a). */
+  const twoPartsAcq = !!props.asset && !!props.onAssetChange && buildingStdAcqTwoPartsApplies(props.asset);
   /** 분기 — 부모가 AmountSection에 «취득시 기준시가 칸은 이쪽이 맡는다»를 알릴 때 쓰는 것과 **같은 함수**(`acq-std-price-branch.ts`). */
   /** 감정가액·매매사례가액 — 이 칸이 개산공제 기준액(영 §163⑥)이기도 하다. 두 칸이 하나로 합쳐질 때 그쪽 hint를 잃지 않는다. */
   const lumpSumBase = !props.useEstimatedAcquisition && (!!props.isAppraisalAcquisition || !!props.isSalesCaseAcquisition);
@@ -192,7 +195,7 @@ export function CompanionAcqStdPriceSection({
               * **양도자산의** 것이고, 일부양도에서는 양도한 부분이 그 자산이다(조심 2018부0572).
               * 술어를 `usesTransferAreaForAcqStdPrice`로 **④와 공유**해 두 층이 갈리지 않게 했다.
               */}
-            {twoParts ? (
+            {twoPartsAcq ? (
               <>
                 <LandPriceLookupField
                   label="취득시 토지 공시지가"

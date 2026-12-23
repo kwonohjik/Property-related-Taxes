@@ -149,10 +149,18 @@ describe("H-5 이월과세 × 소유자 분리 — ⑧ ≡ ⑫", () => {
     for (const kind of ["housing", "building"] as const) {
       for (const selfOwns of ["both", "building_only", "land_only"] as const) {
         for (const st of states) {
-          const f = carryoverHostForm(kind, selfOwns, st.fill);
+          // 건물(토지 제외)은 취득시 총액 = 토지분 + 건물분이다(⑤ 두 칸 · `withBuildingStdTotals`) — 주택 시료의 개별주택가격 300M 대신 100M + 100M.
+          const fill = kind === "building" && st.fill.standardPriceAtAcq ? { ...st.fill, standardPriceAtAcq: "200000000" } : st.fill;
+          const f = carryoverHostForm(kind, selfOwns, fill);
           const issues = step0(f);
           const r = await runCalc(f);
           const cell = `${kind}/${selfOwns}/${st.name}`;
+          // 🔶 의도된 비대칭(계획서 building-std-land-only-other-paths Q-3 a · Q-4 a): 건물 소유자 분리에서 건물분 칸이 비거나 총액이 비면
+          //   ⑧이 건물분 칸으로 막는다 — ⑫는 건물분을 받지 않고 「총액 − 토지분」으로 구해 토지분만 든 옛 총액을 구별하지 못한다.
+          if (kind === "building" && selfOwns !== "both" && (st.name === "-buildingStandardPriceAtAcq" || st.name === "-standardPriceAtAcq")) {
+            expect(issues[0]?.field, `${cell}: ⑧이 건물분 칸으로 막는다`).toBe("buildingStandardPriceAtAcq");
+            continue;
+          }
           expect(issues.length > 0, `${cell}: ⑧ 차단 ⇔ ⑫ 400 (⑧=${issues[0]?.message ?? "통과"} / ⑫=${r.status})`).toBe(r.status === 400);
           if (r.status === 400) {
             blockedCells++;

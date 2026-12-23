@@ -17,6 +17,7 @@ import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { parseAmount } from "@/lib/calc/number-parse";
 import { effectiveSelfOwns } from "./self-owns-scope";
 import { calcLandStdPriceAtAcq } from "./transfer-tax-split-acq-mode";
+import { isSeparateAcquisition } from "./transfer-tax-split-acq-mode";
 import { usesTransferAreaForAcqStdPrice } from "./transfer-tax-api-helpers";
 import { fieldError } from "./transfer-tax-validate-field";
 import { phdFlagEffective } from "./phd-toggle-scope";
@@ -34,6 +35,22 @@ export function buildingStdTwoPartsApplies(asset: Scope): boolean {
     asset.transferType !== "burdened_gift" &&
     (effectiveSelfOwns(asset) ?? "both") === "both" &&
     !asset.hasSeperateLandAcquisitionDate
+  );
+}
+
+/**
+ * 취득시 두 칸 — 위 경로(양쪽 소유 · 매수) **또는** 토지·건물 소유자 분리(취득원인 무관 · 같은 날 · 부담부증여 아님).
+ * 소유자 분리 건물은 엔진이 건물분을 「총액 − 토지분」으로 구한다(`calcDerivedBuildingStdAtAcq`) — 총액이 토지분만이면 건물분이 0이었다
+ * (계획서 building-std-land-only-other-paths P4·P5 · Q-3 a: 총액 = 토지분 + 건물분으로 맞추면 엔진 그대로 건물분이 복원된다).
+ * 부담부증여 소유자 분리는 `bgOwnerSplitActive` 블록이 따로 받는다.
+ */
+export function buildingStdAcqTwoPartsApplies(asset: AssetForm): boolean {
+  if (buildingStdTwoPartsApplies(asset)) return true;
+  return (
+    asset.assetKind === "building" &&
+    asset.transferType !== "burdened_gift" &&
+    (effectiveSelfOwns(asset) ?? "both") !== "both" &&
+    !isSeparateAcquisition(asset)
   );
 }
 
@@ -66,11 +83,13 @@ const TRANSFER_KEYS: (keyof AssetForm)[] = ["standardPricePerSqmAtTransfer", "tr
  */
 export function withBuildingStdTotals(prev: AssetForm, patch: Partial<AssetForm>): Partial<AssetForm> {
   const next = { ...prev, ...patch } as AssetForm;
-  if (!buildingStdTwoPartsApplies(next)) return patch;
+  const acq = buildingStdAcqTwoPartsApplies(next);
+  const transfer = buildingStdTwoPartsApplies(next);
+  if (!acq && !transfer) return patch;
   const touched = (keys: (keyof AssetForm)[]) => keys.some((k) => k in patch);
   const out: Partial<AssetForm> = { ...patch };
-  if (touched(ACQ_KEYS)) out.standardPriceAtAcq = sumOrEmpty(buildingAcqLandStd(next), next.buildingStandardPriceAtAcq);
-  if (touched(TRANSFER_KEYS)) out.standardPriceAtTransfer = sumOrEmpty(buildingTransferLandStd(next), next.buildingStandardPriceAtTransfer);
+  if (acq && touched(ACQ_KEYS)) out.standardPriceAtAcq = sumOrEmpty(buildingAcqLandStd(next), next.buildingStandardPriceAtAcq);
+  if (transfer && touched(TRANSFER_KEYS)) out.standardPriceAtTransfer = sumOrEmpty(buildingTransferLandStd(next), next.buildingStandardPriceAtTransfer);
   return out;
 }
 
@@ -84,11 +103,12 @@ export function buildingTransferStdExpected(asset: AssetForm): string {
 
 /**
  * 저장된 총액이 기대값과 다른가 — 옛 저장값(건물분 빈칸 · 토지분만)이거나, 다른 칸의 공시지가 조회가 총액을 토지분으로 덮어쓴 값이다
- * (계획서 building-std-land-only-other-paths P1). 총액이 비어 있으면 다르지 않다(빈 칸은 부분 칸 검사가 지목한다).
+ * (계획서 building-std-land-only-other-paths P1). 부분이 하나라도 없으면 총액이 남아 있을 때만 다르다(빈 부분 칸은 부분 칸 검사가 먼저 지목한다).
  */
 function totalStale(total: string | undefined, expected: string): boolean {
   const t = parseAmount(total ?? "");
-  return t > 0 && String(t) !== expected;
+  // 부분이 다 있는데 총액이 비어 있어도 다르다 — ⑫는 총액을 요구하므로 여기서 건물분 칸으로 보내 다시 쓰게 한다(막다른 길 방지).
+  return expected === "" ? t > 0 : String(t) !== expected;
 }
 
 /**
@@ -120,11 +140,19 @@ export function buildingStdTransferPartsError(asset: AssetForm, label: string): 
  */
 export function buildingStdTwoPartsError(asset: AssetForm, label: string): string | null {
   if (!buildingStdTwoPartsApplies(asset)) return null;
+  return buildingStdAcqPartsError(asset, label) ?? buildingStdTransferPartsError(asset, label);
+}
+
+/**
+ * ⑧ 취득시 절반 — 두 부분이 다 있고 저장된 총액이 그 합인지. 소유자 분리 건물(V8-B · `transfer-tax-validate-split`)도 이것을 쓴다.
+ */
+export function buildingStdAcqPartsError(asset: AssetForm, label: string): string | null {
+  if (!buildingStdAcqTwoPartsApplies(asset)) return null;
   if (buildingAcqLandStd(asset) == null)
     return fieldError("standardPricePerSqmAtAcq", `${label}: 취득시 토지 공시지가(원/㎡)와 토지 면적(① 기본정보)을 입력하세요. ${RULE}.`);
   if (!(parseAmount(asset.buildingStandardPriceAtAcq ?? "") > 0))
     return fieldError("buildingStandardPriceAtAcq", `${label}: 취득시 건물 기준시가를 입력하세요 — 「취득시 건물 기준시가 계산」으로 산정할 수 있습니다. ${RULE}.`);
   if (totalStale(asset.standardPriceAtAcq, buildingAcqStdExpected(asset)))
     return fieldError("buildingStandardPriceAtAcq", `${label}: 취득시 기준시가 ${STALE}.`);
-  return buildingStdTransferPartsError(asset, label);
+  return null;
 }
