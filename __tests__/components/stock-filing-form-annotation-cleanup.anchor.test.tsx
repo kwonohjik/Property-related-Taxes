@@ -61,9 +61,17 @@ describe("P3 — 주식 신고서 양식", () => {
     expect(box.closest("[data-print-section='calculation'], [data-print-id='calculation']")).not.toBeNull();
   });
 
+  it("🔴 04행 환산취득가 근거는 환산 산식 조문(영 §176의2②1호) — 취득 후 상장 전용 §165⑤가 아니다", () => {
+    const lines = stockFilingAnnotationLines({ ...calculateStockTransferTax(input()), acquisitionMode: "estimated" });
+    expect(lines).toContain("04. 취득가액 산정 방식 — 환산취득가 (소득세법 시행령 §176의2②1호)");
+  });
+
   it("splitBasis — 「값 (…§…)」은 값과 원문으로, § 없는 괄호·괄호 없는 값은 그대로", () => {
     expect(splitBasis("20% (§118의11 → §104①11 가목2) 준용)")).toEqual({ value: "20%", basis: "20% (§118의11 → §104①11 가목2) 준용)" });
-    expect(splitBasis("환산취득가 (§165⑤)")).toEqual({ value: "환산취득가", basis: "환산취득가 (§165⑤)" });
+    expect(splitBasis("환산취득가 (소득세법 시행령 §176의2②1호)")).toEqual({
+      value: "환산취득가",
+      basis: "환산취득가 (소득세법 시행령 §176의2②1호)",
+    });
     expect(splitBasis("기타자산 §104①9호 (③란 합산 제외)")).toEqual({ value: "기타자산 §104①9호 (③란 합산 제외)" });
     expect(splitBasis("실가")).toEqual({ value: "실가" });
   });
