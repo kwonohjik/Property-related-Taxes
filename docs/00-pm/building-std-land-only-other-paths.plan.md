@@ -1,0 +1,138 @@
+# 건물 자산 기준시가 칸 — 조회가 토지분만 채우는 결함의 나머지 경로 · 1990 전 별개 취득 토지 · 계획서
+
+- 버전: v1.0 (2026-12-23)
+- 출처: [building-std-total-land-only.plan.md](building-std-total-land-only.plan.md)(F-2 · PR #4631)의 남은 확인 항목 · [building-land-sec164-button.plan.md](building-land-sec164-button.plan.md)(PR #4638) §8 V-2 · 사용자 지시 「조사해」 → 「응 계획서 작성해」
+- 상태: **Q-1 ~ Q-4 사용자 결정 대기**
+- 세액 영향: **있다.** 아래 §1 표의 모든 경로에서 저장 전 검사(⑧)를 통과한 채 세액이 달라진다.
+
+## 0. 한 줄 요약
+
+`StandardPriceInput`은 건물 자산을 「토지」로 조회한다. 조회하면 ㎡당 공시지가 × 면적(토지분, 가목)만 총액 칸에 쓴다. F-2는 매매·환산·양쪽 소유·같은 날 경로만 고쳤다. 같은 위젯을 쓰는 경로가 다섯 곳 더 있다.
+
+## 1. 실측 (2026-12-23 · vitest probe · ⑧ → ④ → route · 세율 mock `makeMockRates` · 소스 수정 없음, probe는 삭제)
+
+공통 시료: 2005-06-01 매수 · 2026-02-16 양도 · 토지 100㎡ · 양도시 토지분 300,000,000 / 토지 + 건물 340,000,000(경로별 차이는 표에 적는다).
+
+| # | 경로 | 위젯 위치 | ⑧ (토지분만) | 토지분만 | 토지분 + 건물분 |
+|---|---|---|---|---|---|
+| P1 | 일괄양도 §166⑥ 단서 안분 + F-2 두 칸 경로(매매·환산·양쪽 소유·같은 날) | 판매 블록 `ApportionedPriceBlock`(`CompanionSaleModeBlock.tsx`) — 두 칸 경로 양도시 칸(`CompanionAcqStdPriceSection.tsx` twoParts)과 **같은 `standardPriceAtTransfer`를 함께 그림** | 통과 | 결정세액 169,180,000 | 173,992,500 |
+| P2 | 일괄양도 안분 · 건물 실지취득 | 판매 블록(`AssetSectionTransfer.tsx:166-170`) | 통과 | 이 자산 안분 양도가 500,000,000 | 531,250,000 |
+| P3 | 부담부증여 건물 — 보충적 / 시가·환산(K-5) | 양도시: 판매 블록(`usesSelfComputedTransferPrice`) · 취득시: `AssetSectionTransfer.tsx:272` | 통과 | 5,684,117 / 5,333,500 | 4,093,676 / 4,185,397 |
+| P4 | 소유자 분리 건물 · 비매매(상속·증여 등) — 건물만 소유 | `NonPurchaseSplitInputsBlock.tsx:94` | 통과 | 16,626,176 (건물 취득가 0) | 697,058 |
+| P5 | 소유자 분리 건물 · 매매·환산 — 건물만 소유 | `CompanionAcqStdPriceSection.tsx` 비-twoParts `StandardPriceInput` | 통과 | 16,626,176 (건물 환산취득가 0) | 0 (건물 환산취득가 147,058,823) |
+| P6 | 별개 취득 · 토지만 1990.8.30. 전 매매(토지 1987-03-02 · 건물 1995-06-01 · 환산) | 토지 파트 칸 `PartAcqStdPrice`(`LandBuildingSplitSection.tsx:154-189`) | 1990 공시지가를 환산 없이 넣어도 통과 | 결정세액 179,242,956 (345,678/㎡ 그대로) | 182,165,074 (예시 환산값 312,226/㎡ — 실제 등급 산식이 아닌 예시) |
+
+P4 토지만 소유: 토지분만 159,412,941 · 합계 192,280,588(취득가 3억 → 2억으로 바뀐다).
+
+### 1.1 원인 (코드 확인)
+
+- **조회 패치 순서:** 조회는 ㎡당 값 패치를 보내고(`StandardPriceInput.tsx:187`), 그 뒤 총액(`multiplyByArea(price, area)` — 토지분) 패치를 따로 보낸다(`:198-199`).
+- **P1 덮어쓰기:** `withBuildingStdTotals`는 ㎡당 패치 때 합계를 다시 쓴다. 그 뒤 오는 총액 패치(`standardPriceAtTransfer`)는 `TRANSFER_KEYS` 밖이라 다시 계산하지 않는다(`lib/calc/building-std-two-parts.ts:66`~).
+  - 그래서 건물분이 칸에 남은 채 총액은 토지분이 된다.
+  - ⑧ `buildingStdTwoPartsError`는 부분 칸이 찼는지만 보고 총액 = 합인지는 보지 않는다.
+- **P2:** 실지취득이면 두 칸 경로의 양도시 칸이 그려지지 않는다(`useEstimatedAcquisition` 게이트). 판매 블록의 `StandardPriceInput`이 유일한 입력이고, ⑧의 두 칸 검사는 `isEstimated` 블록 안에만 있다.
+- **P3:** ④가 건물 자산을 「단일 공시가격」으로 보낸다. 총액을 `buildingStdPriceAt*`에 통째로 싣고 `landStd`는 0이다(`lib/calc/transfer-tax-api-burdened-gift.ts:478-487`).
+  - 총액이 토지분이면 엔진의 취득가액·환산 분자·분모가 모두 토지분이 된다.
+- **P4·P5:** 엔진은 비주택 소유자 분리의 건물분을 「총액 − 토지분」으로 구한다(`lib/tax-engine/transfer-tax-split-acq-price.ts:118` → `calcDerivedBuildingStdAtAcq`, `lib/calc/transfer-tax-split-acq-mode.ts:368-371`). 총액이 토지분이면 건물분이 0이다.
+  - ⑧ V8은 ㎡당·면적·총액 세 칸만 요구한다(`lib/calc/transfer-tax-validate-split.ts:199-224`).
+  - 건물분 필수(V8-N)는 주택만 본다(`:226-232`). ④도 건물분을 별개 취득·주택일 때만 싣는다(`lib/calc/transfer-tax-api-split.ts:273-275`).
+- **P6:** 토지 파트 칸에 §164④ 안내·계산기가 없다. 같은 섹션의 `LandSec164Card`는 토지 취득원인이 상속·증여일 때만 그려진다. ⑧·④·엔진에 1990.8.30. 기준 판정이 없다.
+
+### 1.2 정정
+
+- F-2 계획서 §1.2와 MEMORY는 「소유자 분리는 ⑧·⑫가 건물분 칸을 요구해 결함 없음」이라고 적었다.
+- 그 판단은 **양도시** 칸만 본 것이었다. 취득시 칸은 P4·P5대로 막지 않는다. 이 계획서가 정정한다.
+
+## 2. 법령
+
+- 「소득세법」 §99①1호: 가목(토지 = 개별공시지가) · 나목(건물 = 국세청장 산정 건물 기준시가, 딸린 토지 문구 없음). F-2 계획서 §3에서 KoreanLaw MCP로 확인했다.
+- 「건물(토지 제외)」 자산의 부수토지는 가목으로 따로 평가한다(`AssetAreaSection.tsx:320-325` U-12). 그래서 이 자산의 기준시가 총액은 가목 + 나목이다.
+- 「소득세법 시행령」 §164④: 1990.8.30. 전에 취득한 토지의 취득당시 기준시가(가목)는 토지등급으로 환산한다(시행 2026.12.3. 본문 MCP 확인 — [building-land-sec164-button.plan.md](building-land-sec164-button.plan.md) §2).
+
+## 3. 고치는 방식 (공통 원칙)
+
+F-2와 같은 모양으로 맞춘다. 엔진·④는 가능한 한 바꾸지 않는다.
+
+1. 건물 자산이 기준시가 총액을 받는 칸은 **토지 공시지가(`LandPriceLookupField`) + 건물 기준시가 + 읽기 전용 합계**로 바꾼다.
+2. 합계는 자산 패치 시점(`CompanionAssetsSection.updateAsset` → `withBuildingStdTotals`)이 쓴다.
+3. 한 화면에 같은 폼 필드를 두 번 그리지 않는다.
+4. 건물분이 비면(옛 총액 포함) ⑧이 그 칸을 지목해 막는다(Q-4).
+5. 적용 범위 술어는 **시점별로 나눈다**(취득시 / 양도시). 노출(⑤)·기록(`withBuildingStdTotals`)·⑧이 같은 술어를 쓴다.
+   - 지금의 `buildingStdTwoPartsApplies` 하나로는 P1~P5의 조건이 다 표현되지 않는다.
+
+## 4. 사용자 결정
+
+### Q-1 PR 묶음과 순서
+
+| 안 | 내용 |
+|---|---|
+| **(a) 추천** | PR-1 P1·P2(일괄양도 안분 — P1은 PR #4631 경로 안의 결함) → PR-2 P4·P5(소유자 분리 — 세액 차이 가장 큼) → PR-3 P3(부담부증여) → PR-4 P6(§164④ 버튼 재사용) |
+| (b) | 한 PR로 모두 — 리뷰·회귀 범위가 커진다 |
+
+### Q-2 일괄양도 안분에서 양도시 칸이 두 곳에 나올 때 (PR-1)
+
+| 안 | 내용 |
+|---|---|
+| **(a) 추천** | 두 칸 경로 칸이 화면에 있으면(매매·환산) 판매 블록은 읽기 전용 합계 + 「③ 취득정보에서 입력」 안내만 둔다. 두 칸 칸이 없으면(실지취득 등) 판매 블록이 두 칸(토지 조회 + 건물분 + 합계)을 그린다. |
+| (b) | 판매 블록을 유일한 입력 위치로 하고 ③의 양도시 두 칸을 안분 모드에서 숨긴다 — ③의 환산 분모 칸이 화면에서 사라져 「환산에 쓰는 값이 어디 있나」가 흐려진다. |
+
+### Q-3 소유자 분리 건물의 건물분 (PR-2)
+
+| 안 | 내용 |
+|---|---|
+| **(a) 추천** | 두 칸 + 읽기 전용 합계. 합계 = 가목 + 나목이 되므로 엔진의 기존 「총액 − 토지분」이 건물분을 정확히 복원한다 — 엔진·④·⑫ 변경 없음. ⑧에 건물 자산 건물분 필수(V8-B)만 더한다. |
+| (b) | 건물분을 엔진에 직접 보내고 「총액 − 토지분」 후퇴를 건물 소유자 분리에서 끊는다 — ④·⑫·route·엔진 동기화(14지점)가 필요하다. |
+
+### Q-4 옛 저장값(총액만 있고 건물분 빈칸) — 새로 포함되는 P1~P5 경로
+
+| 안 | 내용 |
+|---|---|
+| **(a) 추천** | F-2 Q-2 (a)와 같이 ⑧이 건물분 칸을 지목해 막는다(합계 칸 옆 「토지분만 들어 있을 수 있어 계산에 쓰지 않습니다」 안내 재사용). |
+| (b) | 막지 않는다 — 옛 이력이 토지분만으로 계속 계산될 수 있다. |
+
+## 5. 구현 계획 (Q-1~Q-4 모두 (a) 기준)
+
+### PR-1 일괄양도 안분 (P1·P2)
+
+1. 술어 `buildingStdTransferTwoPartsApplies(asset)` — 건물 · 양쪽 소유 · 같은 날 · 겸용 아님 · 부담부증여 아님(PR-3에서 넓힘). 취득원인·환산 여부와 무관하다.
+2. `withBuildingStdTotals`의 양도시 쪽을 이 술어로 바꾼다. 매매·환산이 아니어도 양도시 합계를 쓰게 된다.
+3. `ApportionedPriceBlock`:
+   - ③ 두 칸이 그려지면(`useEstimatedAcquisition` ∧ 취득 쪽 두 칸 술어) 읽기 전용 합계 + 안내만 둔다.
+   - 아니면 토지 조회 + `TransferBuildingStdFields` + 합계를 그린다.
+4. ⑧: 안분 모드 키 검사에 양도시 건물분 필수 · 옛 총액 차단을 더한다.
+5. anchor: P1 덮어쓰기 재현(수정 전 실패) · P2 배분 531,250,000 · 옛 총액 차단. E2E: 안분 모드에서 판매 블록 조회 → 합계 유지.
+
+### PR-2 소유자 분리 건물 (P4·P5)
+
+1. 술어 `buildingStdAcqTwoPartsApplies(asset)` — 건물 · 같은 날 · 겸용 아님 · (양쪽 소유 ∧ 매매[F-2] ∨ 소유자 분리[취득원인 무관]).
+2. `CompanionAcqStdPriceSection`(매매)·`NonPurchaseSplitInputsBlock`(비매매)의 취득시 칸을 두 칸으로 바꾼다. `AcqBuildingStdField` 변형 재사용.
+3. `withBuildingStdTotals` 취득시 쪽을 이 술어로 바꾼다.
+4. ⑧ V8-B: 건물 자산 소유자 분리 건물분 필수 · 옛 총액 차단. 엔진·④·⑫ 그대로(Q-3 a).
+5. anchor: §1 P4·P5 수치를 고정(건물만 소유 697,058 / 0) · 토지만 소유. E2E 1건.
+
+### PR-3 부담부증여 건물 (P3)
+
+1. 양도시 판매 블록(PR-1 위젯 재사용)·취득시 `AssetSectionTransfer.tsx:272`를 두 칸으로 바꾼다. 술어를 부담부증여까지 넓힌다(소유자 분리 `bgOwnerSplitActive`·겸용은 제외 — 각자 칸이 있다).
+2. ④ `single` 경로는 그대로 둔다(총액 = 가목 + 나목이면 엔진 sum이 맞다).
+3. 지분 카드 `BurdenedGiftTrancheBasisBlock.tsx:73` — V-1 실측 뒤 같은 방식 적용 여부를 정한다.
+4. anchor: 보충적 4,093,676 · 시가·환산 4,185,397 고정.
+
+### PR-4 별개 취득 · 토지 1990.8.30. 전 매매 (P6)
+
+1. `BundledLandSec164Button`을 일반 이름(`LandSec164PerSqmButton`)으로 바꿔 `PartAcqStdPrice` 토지 칸 아래에도 둔다.
+   - 술어: 별개 취득 ∧ 토지 취득원인 매매 ∧ `landAcquisitionDate` < 1990-08-30.
+   - 등급 기준일·CAP-2 판정은 토지 취득일을 쓴다.
+2. 안내 문구를 바꾼다. 엔진·④·⑧ 그대로 둔다(㎡당 값 하나 — PR #4638과 같은 구조).
+3. anchor: 버튼 노출 경계 · 「적용」 패치 1개. E2E 1건.
+
+## 6. 확인 필요
+
+- V-1: 부담부증여 지분 카드(`BurdenedGiftTrancheBasisBlock`) — 코드상 P3과 같은 위젯·같은 ④ 경로. 수치는 재지 않았다.
+- V-2: 일괄양도 안분 모드에서 「일반건물」·「상가건물」도 판매 블록에서 `building`으로 묶여 같은 토지 조회 위젯을 받는다(`AssetSectionTransfer.tsx:170`). 엔진이 그 값을 안분 키로 쓰는지는 재지 않았다. 상가는 국세청 일괄고시(토지 포함)라 의미가 다르다.
+- V-3: P6 경로의 토지 칸 조회가 1990 전 연도에 「없음」이 되는지 화면 실측. 같은 `LandPriceLookupField`라 두 칸 경로(SY-2)와 같을 것으로 보이나 실측하지 않았다.
+- V-4: P1 화면 실측(두 칸이 실제로 동시에 보이는지) — 코드 판독과 probe(패치 순서 재현)로만 확인했다.
+
+## 7. 검증 기록
+
+- 2026-12-23 probe 두 묶음(P1·P2·P3 / P4·P5·P6) — 임시 vitest(실행 후 삭제). 수치는 §1 표.
+- 인용 줄 번호: `StandardPriceInput.tsx:187,198-199` · `transfer-tax-api-burdened-gift.ts:478-487` · `transfer-tax-split-acq-price.ts:118` · `transfer-tax-split-acq-mode.ts:368-371` · `transfer-tax-validate-split.ts:199-232` · `transfer-tax-api-split.ts:273-275` · `LandBuildingSplitSection.tsx:154-189` · `AssetAreaSection.tsx:320-325` 직접 확인.
