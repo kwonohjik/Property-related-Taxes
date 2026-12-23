@@ -337,13 +337,14 @@ test.describe("CDPP-15 E2 함께 양도(컴패니언) 일반건물 — 꼬리 id
     useEstimatedAcquisition: false,
     fixedAcquisitionPrice: "300000000",
     actualSalePrice: "600000000",
-    standardPriceAtTransfer: "500000000",
+    // 안분 키 — 자산 2(일반건물)의 키가 gb 칸 합(토지 2,000,000 × 100 + 건물 200,000,000 = 400,000,000)으로 정해지므로(V-2) 같은 비율이 되게 400M으로 둔다.
+    standardPriceAtTransfer: "400000000",
     standardPriceAtAcq: "250000000",
   };
   const companionGb = (debtOn: boolean) =>
     gbAsset(
       coOf({ donorAcquisitionPrice: "300000000", donorCapitalExpenditure: "40000000", giftDateValuation: "600000000", giftTaxCalculated: "80000000", giftTaxBase: "1200000000", giftDebtAssumed: debtOn, giftAssumedDebt: debtOn ? "150000000" : "" }),
-      { assetId: "gb2", assetLabel: "자산 2", addressJibun: "서울 강남구 테스트동 2-2", standardPriceAtTransfer: "500000000", actualSalePrice: "" },
+      { assetId: "gb2", assetLabel: "자산 2", addressJibun: "서울 강남구 테스트동 2-2", standardPriceAtTransfer: "400000000", actualSalePrice: "" },
     );
   const seedCompanion = (page: Page, debtOn: boolean) =>
     seedAndOpen(page, [housing, companionGb(debtOn)], { assetSplitMode: "companion", contractTotalPrice: "1600000000" });
