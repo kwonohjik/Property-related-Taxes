@@ -27,6 +27,8 @@ interface LookupOptions {
   dong?: string;
   /** 공동주택 호수 (선택) */
   ho?: string;
+  /** 공동주택이 세대 하나로 정해지지 않으면 임의 세대 가격 대신 오류로 안내한다 */
+  requireUnit?: boolean;
   /**
    * 기준일(YYYY-MM-DD) — 주면 요청 연도가 기준일 연도보다 앞일 때 당해분을 한 번 더 조회해,
    * 실제 공시일 ≤ 기준일로 확인되면 당해분으로 채운다(리뷰 G-1 (나) · 사용자 결정 2026-11-30 결정 2).
@@ -129,6 +131,7 @@ export function useStandardPriceLookup(defaultPropertyType = "housing") {
       });
       if (opts.dong) params.set("dong", opts.dong);
       if (opts.ho) params.set("ho", opts.ho);
+      if (opts.requireUnit) params.set("requireUnit", "1");
 
       const res = await fetch(`/api/address/standard-price?${params}`);
       let data = await res.json();

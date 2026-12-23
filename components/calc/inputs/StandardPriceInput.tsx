@@ -39,6 +39,8 @@ interface Props {
   dong?: string;
   /** 선택한 호(예: "3204") — 공동주택 조회 시 세대 식별. 미전달 시 건물 임의 세대 반환 */
   ho?: string;
+  /** true면 공동주택이 세대 하나로 정해지지 않을 때 임의 세대 가격을 채우지 않고 동·호 입력을 안내한다. 기본 false */
+  requireUnit?: boolean;
   /** 기준일 (양도일·취득일·과세기준일 등) — 조회 연도 기본값 계산에 사용 */
   referenceDate?: string;
   label?: string;
@@ -88,6 +90,7 @@ export function StandardPriceInput({
   jibun,
   dong,
   ho,
+  requireUnit = false,
   referenceDate,
   label,
   areaLabel,
@@ -177,7 +180,7 @@ export function StandardPriceInput({
     // pblntfDe 없음)은 확인 불가라 바꾸지 않는다(`currentYearNoticeDate`). 수동(연도를 바꿨거나 forceYear)이면 고른 연도 그대로 — 경고만.
     const isAuto = !forceYear && year === getDefaultPriceYear(referenceDate ?? "", propertyType);
     const price = await lookup({
-      jibun: jibun ?? "", propertyType, year, dong, ho,
+      jibun: jibun ?? "", propertyType, year, dong, ho, requireUnit,
       currentYearIfPublishedBy: isAuto ? referenceDate : undefined,
     });
     if (price === null) return;

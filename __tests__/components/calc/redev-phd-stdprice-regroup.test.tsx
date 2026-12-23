@@ -129,6 +129,6 @@ describe("RedevelopmentValuationSection — 건물 기준시가 계산기", () =
     expect(screen.queryByRole("button", { name: /건물 기준시가 계산/ })).toBeNull();
     expect(screen.queryByText("건물 기준시가")).toBeNull();
     // 대신 취득당시 단일 라목값 칸이 열린다
-    expect(screen.getByText("취득당시 개별주택공시가격")).toBeTruthy();
+    expect(screen.getByText("취득당시 주택공시가격")).toBeTruthy();
   });
 });

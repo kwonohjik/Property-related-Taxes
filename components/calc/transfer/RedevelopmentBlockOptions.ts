@@ -8,13 +8,13 @@
  */
 
 export const ORIGINAL_ASSET_OPTIONS = [
-  { value: "housing" as const, label: "주택 출자", description: "기존 주택(공동주택·단독주택)을 조합에 출자 — 사례 41·44~47" },
-  { value: "land" as const, label: "토지 출자", description: "기존 토지를 조합에 출자 — 사례 37(입주권)·40(APT 양도)" },
+  { value: "housing" as const, label: "주택 출자", description: "기존 주택(공동주택·단독주택)을 조합에 출자" },
+  { value: "land" as const, label: "토지 출자", description: "기존 토지를 조합에 출자" },
 ];
 
 export const SETTLEMENT_OPTIONS = [
-  { value: "pay" as const, label: "청산금 납부", description: "권리가액 < 분양가 → 차액 납부 (시행령 §166②1호, 사례 40·41·44·45)" },
-  { value: "receive" as const, label: "청산금 수령", description: "권리가액 > 분양가 → 차액 수령 (시행령 §166①2호 가목 / ②2호, 사례 38·39·46·47)" },
+  { value: "pay" as const, label: "청산금 납부", description: "권리가액 < 분양가 → 차액 납부 (시행령 §166②1호)" },
+  { value: "receive" as const, label: "청산금 수령", description: "권리가액 > 분양가 → 차액 수령 (시행령 §166①2호 가목 / ②2호)" },
 ];
 
 /**

@@ -112,7 +112,7 @@ test.describe("재개발 §164⑦ PHD — 기준시가 항목축 재편", () => 
     test.setTimeout(60_000);
     await openAssetStep(page, "2010-03-01"); // ≥ 2005-04-30 → 미발동
 
-    await expect(page.getByText("취득당시 개별주택공시가격").first()).toBeVisible();
+    await expect(page.getByText("취득당시 주택공시가격").first()).toBeVisible();
     await expect(page.getByRole("button", { name: /건물 기준시가 계산/ })).toHaveCount(0);
     await expect(page.getByText("토지 기준시가", { exact: true })).toHaveCount(0);
   });

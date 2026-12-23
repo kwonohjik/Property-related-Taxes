@@ -628,6 +628,8 @@ export function makeDefaultAsset(index: number = 1): AssetForm {
     redevBuildingStdPriceAtFirst: "",
     redevManagementDisposalHousingPrice: "",
     redevAcquisitionHousingPrice: "",
+    redevPriorHouseDong: "",
+    redevPriorHouseHo: "",
     redevActualAcquisitionPrice: "",
     // 사례 45 — 거주월수 분리 입력
     redevPriorHouseResidenceMonths: "",

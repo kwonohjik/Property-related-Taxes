@@ -200,6 +200,12 @@ export function RedevelopmentValuationSection({ asset, onChange, isFractionalSpl
   const isPreDisclosureTriggered = isRedevPhdTriggered(asset, isFractionalSplit);
 
   const landAreaNumber = parseDecimal(asset.redevLandArea) || undefined;
+  // 세 칸(인가일·취득당시·최초공시)이 같은 종전 세대를 조회한다 — 소재지 동·호는 신축 세대라 쓰지 않는다.
+  const priorUnitLookup = {
+    dong: asset.redevPriorHouseDong.trim() || undefined,
+    ho: asset.redevPriorHouseHo.trim() || undefined,
+    requireUnit: true,
+  };
 
   // 모드 선택은 상위 ⑤ 「종전 부동산 취득가액」 섹션의 라디오가 담당한다
   // (종전에는 이 컴포넌트가 「환산취득가 사용」 ToggleCard로 모드까지 겸했다 — 2026-08-13 통합).
@@ -231,15 +237,40 @@ export function RedevelopmentValuationSection({ asset, onChange, isFractionalSpl
           <LawArticleModal legalBasis="소득세법 시행령 §176의2 ② 2호" label="시행령 §176의2②2호" />
         </div>
 
+        <FieldCard
+          label="종전 공동주택 동·호"
+          hint="재건축·재개발 전 아파트 등의 동·호 — 아래 공시가격 조회에만 씁니다. 단독·다가구주택이면 비워 두세요."
+        >
+          <div className="flex items-center gap-2 text-sm">
+            <input
+              type="text"
+              aria-label="종전 공동주택 동"
+              value={asset.redevPriorHouseDong}
+              onChange={(e) => onChange({ redevPriorHouseDong: e.target.value })}
+              className="w-24 rounded-md border border-border bg-background px-3 py-2"
+            />
+            <span>동</span>
+            <input
+              type="text"
+              aria-label="종전 공동주택 호"
+              value={asset.redevPriorHouseHo}
+              onChange={(e) => onChange({ redevPriorHouseHo: e.target.value })}
+              className="w-24 rounded-md border border-border bg-background px-3 py-2"
+            />
+            <span>호</span>
+          </div>
+        </FieldCard>
+
         <StandardPriceInput
+          {...priorUnitLookup}
           propertyKind="house_individual"
           data-field="redevManagementDisposalHousingPrice"
           totalPrice={asset.redevManagementDisposalHousingPrice}
           onTotalPriceChange={(v) => onChange({ redevManagementDisposalHousingPrice: v })}
           jibun={asset.addressJibun || undefined}
           referenceDate={asset.redevApprovalDate}
-          label="관리처분 인가일 개별주택공시가격"
-          hint="§166③ 분모 — 양도 의제 시점의 §99①1호 라목 단일 라목값"
+          label="관리처분 인가일 주택공시가격"
+          hint="§166③ 분모 — 인가일 현재 공시된 개별주택가격(단독·다가구) 또는 공동주택가격(아파트 등)"
         />
 
         <FieldCard
@@ -255,25 +286,27 @@ export function RedevelopmentValuationSection({ asset, onChange, isFractionalSpl
 
         {!isPreDisclosureTriggered && (
           <StandardPriceInput
+            {...priorUnitLookup}
             propertyKind="house_individual"
             data-field="redevAcquisitionHousingPrice"
             totalPrice={asset.redevAcquisitionHousingPrice}
             onTotalPriceChange={(v) => onChange({ redevAcquisitionHousingPrice: v })}
             jibun={asset.addressJibun || undefined}
             referenceDate={acqRefDate}
-            label="취득당시 개별주택공시가격"
-            hint={`§166③ 분자 — 취득당시 §99①1호 라목 단일 라목값 (취득일 ≥ 최초공시일)${donorNote}`}
+            label="취득당시 주택공시가격"
+            hint={`§166③ 분자 — 취득일 현재 공시된 개별주택가격(단독·다가구) 또는 공동주택가격(아파트 등)${donorNote}`}
           />
         )}
 
         {isPreDisclosureTriggered && (
           <div className="rounded-md border border-rose-200 bg-rose-50/60 p-3 space-y-3 dark:bg-rose-950/40">
             <p className="text-caption font-semibold text-rose-700 dark:text-rose-300">
-              §164⑦ 본문 발동 — 환산 개별주택가격 = 최초공시 주택가격 ×{" "}
+              §164⑦ 본문 발동 — 환산 주택가격 = 최초공시 주택가격 ×{" "}
               <Frac top="취득시 합계 기준시가" bottom="최초공시 당시 합계 기준시가" />
             </p>
 
             <StandardPriceInput
+              {...priorUnitLookup}
               propertyKind="house_individual"
               data-field="redevFirstDisclosureHousingPrice"
               totalPrice={asset.redevFirstDisclosureHousingPrice}
@@ -394,7 +427,7 @@ export function RedevelopmentValuationSection({ asset, onChange, isFractionalSpl
                   <span className="font-mono tabular-nums">{valuationPreview.sumAtFirst.toLocaleString("ko-KR")}</span>
                 </p>
                 <p className="text-rose-700 dark:text-rose-300">
-                  1단계 (§164⑦ 본문) — 환산 개별주택가격 = 최초공시 주택가격 ×{" "}
+                  1단계 (§164⑦ 본문) — 환산 주택가격 = 최초공시 주택가격 ×{" "}
               <Frac top="취득시 합계 기준시가" bottom="최초공시 당시 합계 기준시가" />
                 </p>
                 <p className="text-rose-700 font-mono tabular-nums dark:text-rose-300">
@@ -404,7 +437,7 @@ export function RedevelopmentValuationSection({ asset, onChange, isFractionalSpl
             )}
             <p className="text-rose-700 dark:text-rose-300">
               2단계 (§166③) — 환산취득가 = 권리가액 ×{" "}
-              <Frac top={valuationPreview.canApplyMain ? "환산 개별주택가격" : "취득당시 주택가격"} bottom="관리처분 인가일 주택가격" />
+              <Frac top={valuationPreview.canApplyMain ? "환산 주택가격" : "취득당시 주택가격"} bottom="관리처분 인가일 주택가격" />
             </p>
             <p className="text-rose-700 font-mono tabular-nums dark:text-rose-300">= <FormulaText value={valuationPreview.step2Formula} /></p>
             <p className="text-rose-700 font-mono tabular-nums dark:text-rose-300">= {valuationPreview.converted.toLocaleString("ko-KR")}</p>
@@ -415,7 +448,7 @@ export function RedevelopmentValuationSection({ asset, onChange, isFractionalSpl
                   ? "발동 — 2단계 산식 적용"
                   : valuationPreview.provisionTriggered
                     ? "트리거(취득일 < 최초공시일) 이나 필수입력 누락 → 본문 미적용"
-                    : "미발동 — 취득당시 라목값 단일 입력"}
+                    : "미발동 — 취득당시 주택공시가격 사용"}
               </span>
             </p>
             {valuationPreview.missingFields && (
@@ -486,7 +519,7 @@ function LandContribValuationContent({ asset, onChange, preview, isFractionalSpl
       <div className="rounded-md border border-amber-200 bg-amber-50/70 p-2 space-y-1 dark:bg-amber-950/40">
         <div className="flex items-center gap-2">
           <span className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-200 text-micro font-bold text-amber-800 select-none">5a</span>
-          <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">토지 출자 — §166③ 비율 환산 (사례 37)</p>
+          <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">토지 출자 — §166③ 비율 환산</p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <LawArticleModal legalBasis="소득세법 시행령 §166 ③" label="시행령 §166③" />

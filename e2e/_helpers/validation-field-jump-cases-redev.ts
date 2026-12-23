@@ -213,7 +213,7 @@ export const REDEV_FIELD_JUMP_CASES: FieldJumpCase[] = [
   },
 
   // ── 환산 — 일반(§166③ + §164⑦) ──
-  { name: "redev: redevManagementDisposalHousingPrice", field: "redevManagementDisposalHousingPrice", step: 0, assetIndex: A, message: /^자산: 환산 모드 — D\(관리처분/, form: est({ redevManagementDisposalHousingPrice: "" }) },
+  { name: "redev: redevManagementDisposalHousingPrice", field: "redevManagementDisposalHousingPrice", step: 0, assetIndex: A, message: /^자산: 환산 모드 — 관리처분 인가일 주택공시가격/, form: est({ redevManagementDisposalHousingPrice: "" }) },
   { name: "redev: redevFirstDisclosureHousingPrice", field: "redevFirstDisclosureHousingPrice", step: 0, assetIndex: A, message: /^자산: §164⑦ 본문 — A\(최초공시 주택가격\)/, form: phd({ redevFirstDisclosureHousingPrice: "" }) },
   { name: "redev: redevLandArea (§164⑦)", field: "redevLandArea", step: 0, assetIndex: A, message: /^자산: §164⑦ 본문 — 토지면적/, form: phd({ redevLandArea: "" }) },
   { name: "redev: redevLandPricePerSqmAtAcq (§164⑦)", field: "redevLandPricePerSqmAtAcq", step: 0, assetIndex: A, message: /^자산: §164⑦ 본문 — 취득시 토지 ㎡당 단가/, form: phd({ redevLandPricePerSqmAtAcq: "" }) },
@@ -226,7 +226,7 @@ export const REDEV_FIELD_JUMP_CASES: FieldJumpCase[] = [
     name: "redev: redevBuildingStdPriceAtFirst (음수)", field: "redevBuildingStdPriceAtFirst", step: 0, assetIndex: A,
     message: /^자산: §164⑦ 본문 — 최초공시 당시 건물/, form: phd({ redevBuildingStdPriceAtFirst: "-1" }), unreachableInUi: NEGATIVE,
   },
-  { name: "redev: redevAcquisitionHousingPrice", field: "redevAcquisitionHousingPrice", step: 0, assetIndex: A, message: /^자산: 환산 모드 — 취득당시 개별주택공시가격/, form: est({ redevAcquisitionHousingPrice: "" }) },
+  { name: "redev: redevAcquisitionHousingPrice", field: "redevAcquisitionHousingPrice", step: 0, assetIndex: A, message: /^자산: 환산 모드 — 취득당시 주택공시가격/, form: est({ redevAcquisitionHousingPrice: "" }) },
   {
     name: "redev: redevFirstDisclosureDate (A만 있고 최초공시일 없음)", field: "redevFirstDisclosureDate", step: 0, assetIndex: A,
     message: /^자산: A 또는 PHD 단가를 입력하셨다면 최초공시일/, form: est({ redevFirstDisclosureHousingPrice: "100000000" }),
