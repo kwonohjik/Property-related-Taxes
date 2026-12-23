@@ -6,6 +6,8 @@
  * 다른 분기로 조용히 채운다). 조건은 각 항목에 적은 ⑧ 위치의 거울이다 — 어긋나면 「⑧ 통과 ↔ ⑫ 400」
  * 모순이 된다(14지점 ⑧·⑩).
  */
+import { isParcelCarryoverRequest } from "@/lib/calc/parcel-carryover-scope";
+import { PARCEL_CARRYOVER_UNSUPPORTED_MESSAGE } from "@/lib/calc/parcel-carryover-scope";
 import { householdBuildingResidenceOverflow, redevCompletionDateRequiredForHolding } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
 import { redevCompletionAfterTransfer } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
 import { REDEV_COMPLETION_AFTER_TRANSFER_MESSAGE } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
@@ -622,6 +624,7 @@ export function refinePropertyRequiredInputs(
   refinePrimaryAcquisitionInputs(data, ctx);
   refineMixedUsePresence(data, ctx); // MU-7 (2차 점검)
   refineMixedUseNoCarryover(data, ctx); // 겸용 × 이월과세 거부 (⑧ `isMixedCarryoverUnsupported`와 같은 술어·문구)
+  refineParcelNoCarryover(data as Parameters<typeof refineParcelNoCarryover>[0], ctx); // 다필지 × 이월과세 거부 (⑧ `isParcelCarryoverUnsupported`)
   refineHouseholdRequiredInputs(data, ctx); // O3·O4·H-3·유예 나목·M2 (2차 점검)
   refineGbValuationPresent(data as Parameters<typeof refineGbValuationPresent>[0], ctx); // 일반건물 서브객체 필수 (gb-without-valuation-subobject)
   refineGbPropertyRequired(data, ctx); // 일반건물 I1·I3·X1·Z4·Z5·C1~C4 (2차 점검)
@@ -659,4 +662,14 @@ export function refineAmendmentInputs(amendment: AmendmentLike | undefined, ctx:
     issue(["amendment", "amendedFilingDate"], "§48② 자동감면 산정에는 수정신고일이 필요합니다");
   if (a.applyLatePaymentPenalty && !a.amendedPaymentDate)
     issue(["amendment", "amendedPaymentDate"], "납부지연가산세 산정에는 수정신고 납부(예정)일이 필요합니다");
+}
+
+/**
+ * 다필지 × 이월과세(증여) 거부 — 다필지 분기가 §97의2를 읽지 않아 조용히 무시했다(계획서 `docs/00-pm/parcel-carryover-gift.plan.md` Q-1 a).
+ * 단건·함께 양도 주 자산용(컴패니언은 `parcels` 채널이 없고 다건은 `parcels` 자체를 거부한다). ⑧과 같은 문구.
+ */
+function refineParcelNoCarryover(data: { parcels?: ReadonlyArray<unknown>; acquisitionCause?: string }, ctx: z.RefinementCtx): void {
+  if (isParcelCarryoverRequest(data)) {
+    ctx.addIssue({ code: "custom", path: ["acquisitionCause"], message: PARCEL_CARRYOVER_UNSUPPORTED_MESSAGE });
+  }
 }

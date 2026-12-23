@@ -1,6 +1,6 @@
 # 다필지 × 이월과세(증여) — §97의2 조용한 무시 — 계획서
 
-- 작성: 2026-12-24 · 상태: **v0.1 — 실측 완료 · Q-1 사용자 결정 대기**
+- 작성: 2026-12-24 · 상태: **v0.2 — Q-1 a 확정(2026-12-24 사용자 결정) · 구현(§7)**
 - 출발점: `parcel-bundled-common-expense.plan.md` §7.4 확인 필요(「이월과세 증여 × 다필지는 echo가 이월과세 채택값을 우선」) · 사용자 지시 「실측해」
 - 검증 깊이: **L3**(세액)
 
@@ -32,14 +32,14 @@
 
 | Q | 쟁점 | 선택지 | 권장 |
 |---|---|---|---|
-| Q-1 | F-1 처리 | **a 차단** — 이월과세(증여) × 다필지를 ⑧·⑫에서 막고 ⑤ 다필지 토글에 안내(겸용 × 이월과세와 같은 술어·문구 패턴). 사용자는 다필지를 끄고 증여자 취득일·취득가액으로 한 자산 계산 · b **지원** — 필지마다 증여자 취득일·취득가액(·환산 기준시가) 칸 신설, 증여세를 필지에 안분, A/B를 자산 단위로 비교(14지점 신규 필드 · 신규 기능 규모) · c 이월과세면 다필지를 무시하고 자산 칸으로 계산(다필지면 자산 칸이 숨겨져 있어 화면에 없는 값으로 계산됨 — 비권장) | a — 지금 지원하지 않는 계산을 조용히 내지 않게 막는 것이 먼저다. 선례(겸용 × 이월과세)와 같다. b는 증여자가 필지를 서로 다른 때 취득한 사례가 실제로 필요해질 때 별건 |
+| Q-1 ✅ a | F-1 처리 | **a 차단** — 이월과세(증여) × 다필지를 ⑧·⑫에서 막고 ⑤ 다필지 토글에 안내(겸용 × 이월과세와 같은 술어·문구 패턴). 사용자는 다필지를 끄고 증여자 취득일·취득가액으로 한 자산 계산 · b **지원** — 필지마다 증여자 취득일·취득가액(·환산 기준시가) 칸 신설, 증여세를 필지에 안분, A/B를 자산 단위로 비교(14지점 신규 필드 · 신규 기능 규모) · c 이월과세면 다필지를 무시하고 자산 칸으로 계산(다필지면 자산 칸이 숨겨져 있어 화면에 없는 값으로 계산됨 — 비권장) | a — 지금 지원하지 않는 계산을 조용히 내지 않게 막는 것이 먼저다. 선례(겸용 × 이월과세)와 같다. b는 증여자가 필지를 서로 다른 때 취득한 사례가 실제로 필요해질 때 별건 |
 
 - a의 한계(안내에 적는다): 증여자가 필지마다 다른 때 취득했으면 한 자산 계산으로는 필지별 보유기간·취득가액을 나눠 담을 수 없다 — 확인 필요 사안으로 남긴다.
 - F-2는 a면 경로가 닫혀 불필요(함께 양도도 같은 ⑧·⑫로 막힌다).
 
 ## 4. 설계 (권장안 a)
 
-- 술어 `isParcelCarryoverUnsupported(asset)` = 토지 · `parcelMode` · `acquisitionCause === "carryover_gift"`(부담부증여 이월과세 축은 V-1 실측 후 포함 여부 결정) — `lib/calc/` 단일 소스.
+- 술어 `isParcelCarryoverUnsupported(asset)` = 토지 · `parcelMode` · `acquisitionCause === "carryover_gift"`(부담부증여 양도도 포함 — V-1) — `lib/calc/parcel-carryover-scope.ts` 단일 소스.
 - ⑧ `validateAssetAcquisition`: 이월과세 분기 **앞**(겸용 × 이월과세 차단 바로 뒤)에서 반환.
 - ⑫ `refine…`: `acquisitionCause === "carryover_gift"` + `parcels.length > 0` → 400(같은 문구).
 - ⑤ 다필지 토글: 이월과세면 토글 안에 amber 안내(토글은 숨기지 않는다 — stale 저장 폼이 「화면에 없는 칸」 dead-end가 되지 않게 ⑧ 문구가 해제 방법을 말한다).
@@ -49,7 +49,7 @@
 
 | ID | 항목 | 상태 |
 |---|---|---|
-| V-1 | 부담부증여(transferType) × 이월과세 × 다필지 — 같은 무시인지 | ⏳ Do 첫 단계 probe |
+| V-1 | 부담부증여(transferType) × 이월과세 × 다필지 — 같은 무시인지 | ➖ 측정 생략 — 술어가 `transferType`을 보지 않아 함께 막힌다(다필지 분기는 어느 쪽도 이월과세를 읽지 않음 · `transfer-tax-multi-parcel-branch.ts`). 부담부증여 × 다필지 자체의 정합은 별건 확인 필요 |
 | V-2 | 컴패니언 이월과세는 다필지 불가(A12 차단) — 주 자산만 해당 | ✅ `transfer-tax-validate-acquisition.ts` A12 |
 
 ## 6. 테스트 계획
@@ -58,3 +58,12 @@
 - PC-2 ⑫: API 직접 `carryover_gift` + `parcels` → 400 · 증여(gift) + parcels → 200(V-7 경로 불변)
 - PC-3 ⑤: 이월과세 + 다필지 토글 → 안내 렌더
 - 뮤테이션: ⑧ 반환 제거 → PC-1 · ⑫ refine 제거 → PC-2
+
+## 7. 구현 (v0.2 · 2026-12-24)
+
+- `lib/calc/parcel-carryover-scope.ts` — 문구 2개(⑧·⑫ 차단 · ⑤ 안내) · 술어 2개(폼 `isParcelCarryoverUnsupported` · 요청 `isParcelCarryoverRequest` = `parcels` 1개 이상 + `carryover_gift`)
+- ⑧ `transfer-tax-validate-acquisition.ts` — 겸용 × 이월과세 차단 바로 뒤, 이월과세 분기 앞
+- ⑫ `transfer-tax-schema-required-refines.ts` `refineParcelNoCarryover` — 단건·함께 양도 주 자산(컴패니언은 `parcels` 채널 없음 · 다건은 `parcels` 거부)
+- ⑤ `AssetSectionAcquisition.tsx` — 다필지 토글 안 amber 안내(`parcel-carryover-unsupported`) · 토글은 숨기지 않음
+- 검증: anchor PC-1~3(`__tests__/calc/parcel-carryover-gift-block.anchor.test.ts`) · PC-4(`__tests__/components/parcel-carryover-gift-notice.anchor.test.tsx`) · E2E MPE-4(안내 · 첫 단계 「다음」이 ⑧ 문구) · 뮤테이션 3건(⑧·⑫·⑤) 각각 잡힘 · 다필지·이월과세 관련 회귀 685파일 통과
+- E2E 메모: 사이드바 단계 버튼은 막지 않고 「!」만 표시한다 — ⑧ 문구는 본문 「다음」에서 뜬다.

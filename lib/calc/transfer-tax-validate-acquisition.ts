@@ -10,6 +10,8 @@
  *
  * 종전 import 경로 호환을 위해 `transfer-tax-validate-asset.ts`가 재export한다.
  */
+import { isParcelCarryoverUnsupported } from "./parcel-carryover-scope";
+import { PARCEL_CARRYOVER_UNSUPPORTED_MESSAGE } from "./parcel-carryover-scope";
 import { buildingStdTwoPartsError } from "./building-std-two-parts";
 import { buildingStdOwnerSplitTransferError } from "./building-std-two-parts";
 import { bundleTransferStdIsApportionKey } from "./bundled-sale-mode";
@@ -364,6 +366,9 @@ function validateAssetAcquisitionBranches(
   // 겸용주택 분리계산 × 이월과세는 지원하지 않는다 — 아래 이월과세 분기가 겸용 분기보다 먼저라 통과한 뒤 서버가 이월과세를 조용히 무시했다
   // (계획서 `docs/00-pm/mixed-use-4col-separate-acq-bg-carryover.plan.md` Q-1 a · ⑫ `refineMixedUseNoCarryover`와 같은 술어·문구).
   if (isMixedCarryoverUnsupported(asset)) return fieldError("acquisitionCause", `${label}: ${MIXED_USE_CARRYOVER_UNSUPPORTED_MESSAGE}`);
+  // 다필지 × 이월과세도 같다 — 아래 이월과세 분기가 다필지 검증보다 먼저 반환해 통과했고, 다필지 분기가 §97의2를 읽지 않아 조용히 무시했다
+  //   (계획서 `docs/00-pm/parcel-carryover-gift.plan.md` Q-1 a · ⑫ `refineParcelNoCarryover`와 같은 술어·문구).
+  if (isParcelCarryoverUnsupported(asset)) return fieldError("acquisitionCause", `${label}: ${PARCEL_CARRYOVER_UNSUPPORTED_MESSAGE}`);
 
   // ── 이월과세(증여) 전용 검증 — carryover_gift 시 일반 취득 검증 스킵 (본체는 transfer-tax-validate-carryover-asset.ts, 800줄 정책) ──
   if (asset.acquisitionCause === "carryover_gift") {
