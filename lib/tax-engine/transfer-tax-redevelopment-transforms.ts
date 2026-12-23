@@ -717,8 +717,24 @@ export function emitRedevelopmentSteps(
   // LTHD 3줄 (finalize emit 매칭 — FilingFormTable 3열)
   // 두 분기 부호가 달라 상계했으면 양수 분기 줄이 상계한 기존건물분양도차익(`lthdBaseGain`)에 공제한다(§166②1호).
   pushLthdStep(steps, "인가전 분 장기보유공제", redev.preApproval.lthdBaseGain ?? redev.preApproval.gain, redev.preApproval.lthdRate, redev.preApproval.lthd, redev.preApproval.holdingMonths, redev.preApproval.lthdRateBasis, redev.preApproval.lthdBaseGain !== undefined);
+  // 입주권은 인가 후 분에 공제 대상 차익이 없다(§95② 본문 괄호) — 「보유 0년 0개월」로 쓰면 보유기간이 짧아 0%인 것처럼 읽힌다.
+  if (redevInfo.subject === "right") {
+    pushRightNoLthdStep(steps, "인가후 기존주택분 장기보유공제", redev.postApprovalExistingHouse.gain);
+    pushRightNoLthdStep(steps, "청산금 분 장기보유공제", redev.settlement.gain);
+    return;
+  }
   pushLthdStep(steps, "인가후 기존주택분 장기보유공제", redev.postApprovalExistingHouse.lthdBaseGain ?? redev.postApprovalExistingHouse.gain, redev.postApprovalExistingHouse.lthdRate, redev.postApprovalExistingHouse.lthd, redev.postApprovalExistingHouse.holdingMonths, redev.postApprovalExistingHouse.lthdRateBasis, redev.postApprovalExistingHouse.lthdBaseGain !== undefined);
   pushLthdStep(steps, "청산금 분 장기보유공제", redev.settlement.gain, redev.settlement.lthdRate, redev.settlement.lthd, redev.settlement.holdingMonths, redev.settlement.lthdRateBasis);
+}
+
+function pushRightNoLthdStep(steps: CalculationStep[], label: string, gain: number): void {
+  if (gain <= 0) return; // 대상 부존재 분기 skip
+  steps.push({
+    label,
+    formula: `양도차익 ${gain.toLocaleString("ko-KR")} — 장기보유특별공제 대상 아님 (조합원입주권은 관리처분계획 인가 전 토지·건물분 양도차익만 공제)`,
+    amount: 0,
+    legalBasis: REDEVELOPMENT.LTHD_RIGHT_GAIN_LIMIT,
+  });
 }
 
 function pushLthdStep(
