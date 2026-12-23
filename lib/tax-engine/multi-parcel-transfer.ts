@@ -171,6 +171,8 @@ export interface ParcelResult {
   legalBasis?: string;
   /** 소득세법 시행령 §163⑨ 단서 1호 비교 — 1990.8.30. 전 상속·증여 필지에 §164④ 가액·부대비용이 있을 때만 */
   sec163_9Proviso1?: ParcelSec163_9Detail;
+  /** 자산 몫 공통 양도비(함께 양도의 총 양도비 등) 중 이 필지 몫 — 필지 양도비에 더해졌다(「소득세법」 §100② 후단). 0이면 없음 */
+  commonTransferExpenseShare?: number;
 }
 
 export interface MultiParcelInput {
@@ -208,6 +210,12 @@ export interface MultiParcelInput {
    * 호출부(`transfer-tax-multi-parcel-branch.ts`)가 정한다. 없으면 필지 칸 값을 그대로 쓴다.
    */
   sec163_9Cause?: "inheritance" | "gift";
+  /**
+   * 자산에 배분된 공통 양도비(원) — 함께 양도의 총 양도비 몫(`bundled-route.ts` `allocatedExpenses`)처럼 필지로 나뉘지 않은 금액.
+   * 필지 안분 양도가액 비율로 나눠(마지막 필지 잔액 흡수) 각 필지 양도비에 더한다 — 자산 간 배분과 같은 「소득세법」 §100② 후단 규칙.
+   * 종전에는 필지 칸만 읽어 이 몫이 사라졌다(계획서 docs/00-pm/parcel-bundled-common-expense.plan.md F-1 · Q-1 a).
+   */
+  commonTransferExpense?: number;
 }
 
 export interface MultiParcelResult {
@@ -306,9 +314,10 @@ export function calculateMultiParcelTransfer(input: MultiParcelInput): MultiParc
 
   const warnings: string[] = [];
   const parcelResults: ParcelResult[] = [];
+  const commonShares = splitCommonTransferExpense(input.commonTransferExpense ?? 0, allocatedPrices);
 
   for (let i = 0; i < parcels.length; i++) {
-    const parcel = parcels[i];
+    const parcel = withCommonTransferExpense(parcels[i], commonShares[i]);
     const allocatedPrice = allocatedPrices[i];
 
     // P-6: 환지처분확정일 익일 취득일 의제
@@ -499,6 +508,7 @@ export function calculateMultiParcelTransfer(input: MultiParcelInput): MultiParc
           ? TRANSFER.EXCHANGE_LAND_REDUCTION
           : undefined,
       ...(sec163_9Proviso1 && { sec163_9Proviso1 }),
+      ...(commonShares[i] > 0 && { commonTransferExpenseShare: commonShares[i] }),
     });
   }
 
@@ -540,4 +550,31 @@ function estimatedExpenses(
   // 단서 적용: 자본+양도비를 필요경비로 (개산공제 대체) · 본문: 개산공제만 인정
   if (swapEligible && directSide > acquisitionPrice + estimatedDeduction) return { expenses: directSide, swapApplied: true };
   return { expenses: estimatedDeduction, swapApplied: false };
+}
+
+/** 공통 양도비를 필지 안분 양도가액 비율로 나눈다 — 마지막 필지가 잔액을 흡수한다(Σ = 총액). 총액·양도가액이 0이면 모두 0. */
+function splitCommonTransferExpense(total: number, allocatedPrices: readonly number[]): number[] {
+  const sumPrice = allocatedPrices.reduce((s, v) => s + v, 0);
+  if (!(total > 0) || !(sumPrice > 0)) return allocatedPrices.map(() => 0);
+  let used = 0;
+  return allocatedPrices.map((price, i) => {
+    if (i === allocatedPrices.length - 1) return total - used;
+    const share = safeMultiplyThenDivide(total, price, sumPrice);
+    used += share;
+    return share;
+  });
+}
+
+/**
+ * 필지에 공통 양도비 몫을 더한다 — 분리 필드(`capitalExpenditure`·`transferExpense`)로 넣어 §97②2호 단서 비교에도 들어가게 한다.
+ * 분리 필드가 없던 필지는 legacy `expenses`(실가 필지의 직접 필요경비)를 자본적지출 자리로 옮겨 값을 잃지 않는다(엔진은 분리 필드가 있으면 그것만 읽는다).
+ */
+function withCommonTransferExpense(parcel: ParcelInput, share: number): ParcelInput {
+  if (!(share > 0)) return parcel;
+  const hasSplit = parcel.capitalExpenditure !== undefined || parcel.transferExpense !== undefined;
+  return {
+    ...parcel,
+    capitalExpenditure: hasSplit ? parcel.capitalExpenditure : parcel.acquisitionMethod === "actual" ? parcel.expenses ?? 0 : 0,
+    transferExpense: (parcel.transferExpense ?? 0) + share,
+  };
 }
