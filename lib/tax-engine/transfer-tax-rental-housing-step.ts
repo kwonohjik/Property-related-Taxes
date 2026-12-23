@@ -646,12 +646,14 @@ export function runRentalHousingExceptionStep(
      * 엔진이 실제로 적용한 §104① 호 — 일반 경로(`transfer-tax-normal-return.ts`)와 같은 echo. 세액 불변.
      * 없으면 다건 §102② 차손 통산의 「같은 세율」 축(`lossOffsetRateKey`)이 이 주택을 `solo:`(호 불명)로 떼어, 같은 누진표 자산의 차손을
      * 먼저 받지 못했다(영 §167의2①1호 — 함께 양도 부수토지 이익·차손 혼합 묶음: ⑳ 2,422,840 · ⑳ 없음 2,649,428). 신고서 ③ 세율구분 코드도 「-」였다.
+     * 전액 비과세(`fullyExempt`)면 싣지 않는다 — 일반 경로 비과세 결과도 호가 없어 ③이 빈칸이다(과세표준 0의 `calcTax`가 1호를 돌려줘 「1-10」이 찍혔다).
      */
-    rateClause: rheTaxResult.rateClause,
-    ...(() => {
-      const c = surchargeClauseBeatenByShortTerm(rheTaxResult);
-      return c ? { surchargeShortTermClause: c } : {};
-    })(),
+    ...(fullyExempt
+      ? {}
+      : (() => {
+          const c = surchargeClauseBeatenByShortTerm(rheTaxResult);
+          return { rateClause: rheTaxResult.rateClause, ...(c ? { surchargeShortTermClause: c } : {}) };
+        })()),
     ...(() => {
       const c = splitPartRateClauses(laterLandTax?.splitPartDetail);
       return c ? { splitPartRateClauses: c } : {};

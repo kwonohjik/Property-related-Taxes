@@ -80,7 +80,7 @@ const rentalUnit = (iso: boolean) => ({
 const rhe = (iso: boolean) => ({ applyException: true, scenario: "A", rentalUnits: [rentalUnit(iso)], priorRentalExemptionHistory: "none" });
 
 /** 같은 사실의 단건 입력 — 주택 1건 · 토지 전체(면적 area) · 토지·건물 분리 실가 · ⑳ 선언. */
-const single = (house: number, landP: number, landAcq: number, area: number, houseAcq: number) =>
+const single = (house: number, landP: number, landAcq: number, area: number, houseAcq: number, over: object = {}) =>
   calculateTransferTax(
     baseTransferInput({
       propertyType: "housing", transferPrice: house + landP, acquisitionPrice: houseAcq + landAcq, transferDate: D(TD), acquisitionDate: D("2014-01-01"),
@@ -89,6 +89,7 @@ const single = (house: number, landP: number, landAcq: number, area: number, hou
       buildingStandardPriceAtTransfer: house, buildingFootprintArea: 100, acquisitionArea: area, appurtenantLandZone: "metropolitan_residential",
       residencePeriodMonths: 60, isOneHousehold: true, householdHousingCount: 1, annualBasicDeductionUsed: 0, expenses: 0,
       rentalHousingException: rhe(false),
+      ...over,
     } as never),
     rates,
   );
@@ -162,5 +163,12 @@ describe("⑳ 결과의 적용 호 echo — 차손 통산 같은 세율 축이 �
     const r = single(1_000_000_000, 400_000_000, 200_000_000, 300, 500_000_000);
     expect(r.rentalHousingExceptionDetail?.scenarioId).toBe("RH-A2");
     expect(r.rateClause).toBe("104-1-1");
+  });
+
+  it("전액 비과세 ⑳ A1(8억 + 3억, 300㎡ · 세대 주택 수 2 = 거주주택 + 임대주택)은 호를 싣지 않는다 — 일반 경로 비과세처럼 신고서 ③ 빈칸(종전 「1-10」)", () => {
+    const r = single(800_000_000, 300_000_000, 150_000_000, 300, 400_000_000, { householdHousingCount: 2 });
+    expect(r.rentalHousingExceptionDetail?.scenarioId).toBe("RH-A1");
+    expect(r.isExempt).toBe(true);
+    expect(r.rateClause).toBeUndefined();
   });
 });
