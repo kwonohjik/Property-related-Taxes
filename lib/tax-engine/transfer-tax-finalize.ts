@@ -85,7 +85,11 @@ export interface FinalizeArgs {
   multiHouseSurchargeResult?: MultiHouseSurchargeResult;
   taxableGain: number;
   longTermHoldingDeduction: number;
+  /** 기본공제 — 장기거주주택 초과분 포함 */
   basicDeduction: number;
+  /** 그중 장기거주주택 초과분(§103① 단서)과, 소득금액 차감형 감면 전 소득으로 다시 구한 초과분 */
+  longResidenceBasic: number;
+  longResidenceBasicBeforeReduction: number;
   taxBase: number;
   estimatedBase?: number;
   /** 차감형 감면 전 양도소득금액 (산출세액 차감 비교 기준) */
@@ -196,13 +200,15 @@ export function finalizeTransferTax(args: FinalizeArgs): FinalizeResult {
   let ruralSurtax993 = 0;
   const activeIncomeDeduction = selectActiveIncomeDeduction(incomeDeductionDetails);
   if (activeIncomeDeduction) {
-    const taxBaseBefore993 = Math.max(0, transferIncomeBefore993 - basicDeduction);
+    const basicBefore993 = basicDeduction - args.longResidenceBasic + args.longResidenceBasicBeforeReduction;
+    const taxBaseBefore993 = Math.max(0, transferIncomeBefore993 - basicBefore993);
     // 감면 전 산출세액도 STEP 7과 같은 경로로 구한다 — split 자산에서 여기만 자산 단위
     // 단일세율로 남으면 농특세 기초(감면액)가 과대·과소가 된다(이중 진실).
     const taxResultBefore993 = resolveSplitAwareTax({
       taxBase: taxBaseBefore993,
       transferIncome: transferIncomeBefore993,
-      basicDeduction,
+      basicDeduction: basicBefore993,
+      longResidenceBasic: args.longResidenceBasicBeforeReduction,
       splitDetail: splitDetailForRate,
       parsedRates,
       taxRateInput,

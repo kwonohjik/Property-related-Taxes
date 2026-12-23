@@ -98,6 +98,13 @@ export function crossableYears(
  */
 export const BASIC_DEDUCTION_LIMIT = 2_500_000;
 
+/** 부동산 결과의 기본공제 중 장기거주주택 초과분(§103① 단서) — 단건은 판정 echo, 다건은 신고 합계. 옛 이력에는 없다(0). */
+export function longResidenceExcessOf(result: Record<string, unknown>): number {
+  const single = (result.longResidenceDeduction as { amount?: number } | undefined)?.amount;
+  const filing = result.longResidenceBasicDeduction;
+  return single ?? (typeof filing === "number" ? filing : 0);
+}
+
 export function detectBasicDeductionOverlap(args: {
   realEstateBasicDeduction: number;
   otherAssetBasicDeduction: number;

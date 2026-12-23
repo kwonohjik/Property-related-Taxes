@@ -32,6 +32,8 @@ export interface RedevelopmentReductionArgs {
   incomeDeduction: ReturnType<typeof resolveIncomeDeduction>;
   transferIncomeBefore993: number;
   basicDeduction: number;
+  /** 소득금액 차감형 감면 전 소득으로 구한 기본공제 — 장기거주주택 초과분만 다를 수 있다 */
+  basicDeductionBeforeReduction: number;
   taxBase: number;
   taxResult: ReturnType<typeof calcTax>;
   taxRateInput: TransferTaxInput;
@@ -58,7 +60,7 @@ export function applyRedevelopmentReductions(a: RedevelopmentReductionArgs) {
   let ruralSurtax993 = 0;
   const activeIncomeDeduction = selectActiveIncomeDeduction(incomeDeductionDetails);
   if (activeIncomeDeduction) {
-    const taxBaseBefore993 = Math.max(0, transferIncomeBefore993 - basicDeduction);
+    const taxBaseBefore993 = Math.max(0, transferIncomeBefore993 - a.basicDeductionBeforeReduction);
     const taxResultBefore993 = calcTax(
       taxBaseBefore993,
       parsedRates,

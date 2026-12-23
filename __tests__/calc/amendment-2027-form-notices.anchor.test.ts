@@ -51,12 +51,12 @@ const twoHouses = (d: string, regionCode: string, newHouseDate = "2016-03-01") =
 const land = (d: string, asset: Record<string, unknown> = {}) => form(d, { asset: { assetKind: "land", landNature: "standalone", ...asset } });
 
 describe("장기거주 1주택", () => {
-  it("2026-12-31 없음 → 2027-01-01 기본공제 고지", () => {
+  it("기본공제 2,500만원은 반영됐다 — 고지가 아니라 요건 질문(`long-residence-scope.ts`)으로 안내한다", () => {
     expect(ids(form("2026-12-31"))).toEqual([]);
-    expect(ids(form("2027-01-01"))).toEqual(["basic_deduction"]);
+    expect(ids(form("2027-01-01"))).toEqual([]);
   });
   it("수도권 주택이면 수도권 밖 이주 감면도 고지한다", () => {
-    expect(ids(form("2027-06-01", { asset: { regionCode: GANGNAM } }))).toEqual(["basic_deduction", "capital_area_relocation"]);
+    expect(ids(form("2027-06-01", { asset: { regionCode: GANGNAM } }))).toEqual(["capital_area_relocation"]);
   });
   it("거주기간 미입력 · 119개월 · 30억 초과 · 미등기는 기본공제 고지가 없다", () => {
     expect(ids(form("2027-06-01", { asset: { residencePeriodMonthsAsset: "" } }))).toEqual([]);
@@ -131,7 +131,7 @@ describe("주택이 아닌 자산 · 감면", () => {
       asset: { actualSalePrice: "2000000000" },
       more: [{ assetKind: "land", actualSalePrice: "300000000" }, { assetKind: "land", actualSalePrice: "300000000" }],
     });
-    expect(ids(f)).toEqual(["basic_deduction", "public_rental_land"]);
+    expect(ids(f)).toEqual(["public_rental_land"]);
   });
   it("양도일이 비었거나 국외 부동산이면 없다", () => {
     expect(ids(form(""))).toEqual([]);
@@ -153,7 +153,8 @@ describe("같은 폼의 계산 결과와 같다 (④ → route → 엔진)", () 
   ])("%s", async (_n, f) => {
     const { status, json, result } = await postTransfer(await captureBody(f));
     expect(status, JSON.stringify(json)).toBe(200);
-    expect(ids(f)).toEqual(((result.lawChangeNotices ?? []) as { id: string }[]).map((n) => n.id));
+    // 기본공제 2,500만원 판정은 결과에만 있다 — 화면은 요건을 묻는다.
+    expect(ids(f)).toEqual(((result.lawChangeNotices ?? []) as { id: string }[]).map((n) => n.id).filter((id) => id !== "basic_deduction"));
   });
 });
 
@@ -161,7 +162,8 @@ describe("collectStepWarnings — 양도일 단계 한 줄", () => {
   const PREFIX = "2026.12.22. 공포 개정세법 중 다음 항목은 아직 계산에 반영되지 않았습니다: ";
   const messages = (step: number, f: TransferFormData) => collectStepWarnings(step, f).map((w) => w.message).filter((m) => m.startsWith("2026.12.22."));
   it("항목 이름을 「 · 」로 잇는다", () => {
-    expect(messages(0, form("2027-06-01", { asset: { regionCode: GANGNAM } }))).toEqual([`${PREFIX}장기거주 1세대1주택 기본공제 2,500만원 · 수도권 밖 이주 시 수도권주택 감면`]);
+    expect(messages(0, form("2028-06-01", { asset: { regionCode: GANGNAM } }))[0]).toContain(" · ");
+    expect(messages(0, form("2027-06-01", { asset: { regionCode: GANGNAM } }))).toEqual([`${PREFIX}수도권 밖 이주 시 수도권주택 감면`]);
   });
   it("중과 완화는 반영된 항목이라 미반영 목록이 아니라 질문 안내로 알린다", () => {
     for (const d of ["2026-11-30", "2027-06-01"]) {

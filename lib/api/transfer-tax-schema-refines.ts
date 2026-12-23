@@ -3,6 +3,7 @@
  * transfer-tax-schema-sub.ts 800줄 정책에 따라 분리 (2026-05-08).
  */
 
+import { maxAnnualBasicDeductionUsed } from "@/lib/tax-engine/long-residence-basic-deduction";
 import { refineHouseFootprintExtension } from "./transfer-tax-schema-house-extension";
 import { refineMixedUseHouseExtension } from "./transfer-tax-schema-house-extension";
 import { z } from "zod";
@@ -455,11 +456,12 @@ export function addPropertyRefines(
       });
     }
   }
-  if (data.annualBasicDeductionUsed !== undefined && data.annualBasicDeductionUsed > 2_500_000) {
+  const usedCap = maxAnnualBasicDeductionUsed(Number(String(data.transferDate).slice(0, 4)));
+  if (data.annualBasicDeductionUsed !== undefined && data.annualBasicDeductionUsed > usedCap) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ["annualBasicDeductionUsed"],
-      message: "연간 기본공제 한도(2,500,000)를 초과할 수 없습니다",
+      message: `연간 기본공제 한도(${usedCap.toLocaleString("ko-KR")})를 초과할 수 없습니다`,
     });
   }
   // 겸용주택 × 부담부증여 (소령 §159) — 판정은 엔진 leaf 하나(MB-1~MB-18). ⑧·엔진 throw와 같은 함수다.

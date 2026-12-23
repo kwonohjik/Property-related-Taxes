@@ -6,6 +6,7 @@
  * assets.length === 1 → single 엔드포인트, >= 2 → bundled 엔드포인트.
  */
 
+import { longResidencePayload } from "@/lib/calc/long-residence-scope";
 import { surchargeReliefPayload } from "./surcharge-relief-scope";
 import { inheritedPresalePayload } from "./unsold-98-inherited-presale";
 import { buildPreDeemedPurchasePayload } from "./transfer-pre-deemed-purchase-form";
@@ -583,6 +584,7 @@ export function buildTransferTaxRequestBody(formInput: TransferFormData): Record
     nonHeirBequest: primary.acquisitionCause === "inheritance" && primary.nonHeirBequest ? true : undefined,
     // ④ US-07 — 상속 자산 §98의3·§98의5·§98의7 분양권 상속 답(⑤·⑧과 같은 술어로 게이트)
     inheritedPresaleCompletedByHeir: inheritedPresalePayload(primary),
+    ...longResidencePayload(form, 0), // ④ §103① 단서 요건 답
     ...surchargeReliefPayload(form, 0), // ④ §104⑧ 완화 대상 답
     // §104②1·2호를 **토지 파트**에 적용 (G-4) — 다건과 같은 leaf.
     ...buildLandPartCausePayload(primary),

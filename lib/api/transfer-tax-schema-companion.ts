@@ -4,6 +4,7 @@
  * 800줄 정책에 따라 `transfer-tax-schema-sub.ts`에서 분리(2026-09-30). 공개 경로는 종전대로
  * `transfer-tax-schema-sub.ts`의 재export다.
  */
+import { longResidenceFactsSchema } from "./long-residence-schema";
 import { appurtenantExcessFactsSchema } from "./transfer-tax-schema-appurtenant-excess";
 import { preDeemedPurchaseSchema } from "./transfer-tax-schema-pre-deemed-purchase";
 import { z } from "zod";
@@ -347,6 +348,8 @@ export const companionAssetSchema = z.object({
   inheritedPresaleCompletedByHeir: z.enum(["yes", "no", "unknown"]).optional(),
   /** ⑫ §104⑧ 중과 가산율 완화 대상 답 */
   surchargeReliefHouse: z.enum(["yes", "no", "unknown"]).optional(),
+  /** ⑫ 「소득세법」 §103① 단서 — 장기거주 1세대1주택 기본공제 요건 답(비우면 모름) */
+  longResidenceFacts: longResidenceFactsSchema.optional(),
   /** ⑫ 부칙 §14② — 2027.1.1. 이후 예정신고 · 확정신고하는가(2026.5.10.~12.31. 양도) */
   filedFrom2027: z.enum(["yes", "no", "unknown"]).optional(),
   /** §154⑧3호 상속주택 자체 양도 보유기간 통산 (동일세대 게이트 + 거주·보유 개시일) */

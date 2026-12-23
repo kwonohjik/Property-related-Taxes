@@ -2051,6 +2051,11 @@ export interface TransferTaxInput {
     residenceMonthsTrimmed: number;
   };
 
+  /** 장기거주 1세대1주택 기본공제(§103① 단서) 요건 답 — 비우면 모름(초과분 미적용 + 고지) */
+  longResidenceFacts?: import("../long-residence-basic-deduction").LongResidenceFacts;
+  /** 겸용 파트 카드가 잃는 사실 — 물건 전체(상가 포함) 양도가액과 부담부증여 여부. route가 카드를 만들 때만 싣는다. */
+  longResidenceCard?: { wholePrice: number; burdenedGift: boolean };
+
   /**
    * [고지 전용 — 세액 불변] 물건을 나눈 파트 카드가 잃어버리는 사실. route가 카드를 만들 때 싣고 `transfer-amendment-2027.ts`만 읽는다.
    * - `partOfBuildingSale`: 건물과 함께 양도한 물건의 토지 파트(일반건물·겸용) — 독립된 토지 양도가 아니다.

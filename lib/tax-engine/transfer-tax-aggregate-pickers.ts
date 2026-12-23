@@ -167,12 +167,20 @@ export function computeGroupsAndComparison(
   partBasic?: (number[] | undefined)[],
   /** `"local"` — 같은 소득 · 기본공제 배분에 지방 가산율(지방세법 §103의3)을 적용한다 */
   basis: "national" | "local" = "national",
+  /** 자산별 장기거주주택 초과분(`allocatedBasic`에 들어 있다) */
+  longResidenceBasic?: readonly number[],
+  /** 그 초과분의 파트별 몫(`partBasic`에 들어 있다) */
+  partLongResidence?: readonly (readonly number[] | undefined)[],
 ) {
   const {
     groupTaxes, assetPartTax, clause8TaxBase, clause8Tax, clause1BucketTaxBase, clause1BucketTax,
-    clauseTaxes, assetLocalDelta, assetClauseKeys, assetPartClauseKeys, assetPartBasic, assetPartIncome, surchargeClause3And4OverlapSplit,
+    clauseTaxes, assetLocalDelta, assetClauseKeys, assetPartClauseKeys, assetPartBasic: assetPartBasicAll, assetPartIncome, assetPartLongResidence, surchargeClause3And4OverlapSplit,
     surchargeSplitSharesShortTerm, surchargeReliefRateSplit,
-  } = aggregateByGroup(records, incomeArray, allocatedBasic, partBasic, basis);
+  } = aggregateByGroup(records, incomeArray, allocatedBasic, partBasic, basis, longResidenceBasic, partLongResidence);
+  // 감면세액 산식의 C에는 장기거주주택 초과분을 넣지 않는다(계획서 Q-10) — 없으면 종전 값 그대로다.
+  const assetPartBasic = assetPartBasicAll.map((byKind, i) =>
+    Object.fromEntries(Object.entries(byKind).map(([k, v]) => [k, v - (assetPartLongResidence[i][k as keyof typeof byKind] ?? 0)])) as typeof byKind,
+  );
   const calculatedTaxByGroups = groupTaxes.reduce((s, g) => s + g.groupCalculatedTax, 0);
   /**
    * §98①1호 20% 자산은 §104⑤ 비교과세의 「전체 누진」 쪽에서 뺀다 — 사용자 결정 Q-9 (b)(2026-11-08, 리뷰 US-39):
