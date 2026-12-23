@@ -28,6 +28,7 @@ import type {
 export type { TransferTaxInput, TransferReduction, CalculationStep, TransferTaxResult };
 import { runRentalHousingExceptionStep, canEarlyReturnPrhp } from "./transfer-tax-rental-housing-step";
 import { prhpUnappliedExemptionNotice } from "./transfer-tax-rental-housing-judge";
+import { appurtenantCardPhrpOf } from "./appurtenant-card-phrp";
 import { rentalNoticesForEarlyReturn } from "./transfer-tax-rental-housing-step";
 import {
   RATE_SPECIAL_REDUCTION_IDS,
@@ -445,31 +446,23 @@ function calculateTransferTaxCore(
     effectiveInput.oneHouseUnitRole === "appurtenant_land" && effectiveInput.appurtenantHouseVerdict?.houseTable1ByRentalUnits === true
       ? { ...exemptionJudgeInput, householdHousingCount: Math.max(exemptionJudgeInput.householdHousingCount, 2) }
       : exemptionJudgeInput;
+  const rheCommon = {
+    input, transferGain, usedEstimated, depreciationAmount, appliedExpenses, estimatedBase, estimatedDeduction, parsedRates, multiHouseSurchargeResult, splitDetail, steps,
+    inheritedAcquisitionStep, generalHouseAcquisitionDate: hceGeneralHouseAcquisitionDate, new994Detail, unsold989Detail, houseCountExclusionDetails,
+    specialHouseExclusionDetail: specialHouseExclusionDetail.entries.length > 0 ? specialHouseExclusionDetail : undefined,
+  };
+  // 함께 양도 부수토지 카드 — 짝 주택이 ⑳ B(직전거주주택보유주택)면 같은 §161 안분을 따른다(사용자 결정 2026-12-23 A · `appurtenant-card-phrp.ts`).
+  const phrpCard = appurtenantCardPhrpOf(effectiveInput, transferGain);
+  const phrpCardResult = phrpCard && runRentalHousingExceptionStep({ ...rheCommon, effectiveInput: phrpCard.stepInput, appurtenantCardPhrp: phrpCard.card });
+  if (phrpCardResult) return withUnregisteredNotice(phrpCardResult, nblNoticeInputOf(effectiveInput, phrpCardResult.splitDetail));
   if (effectiveInput.rentalHousingException?.applyException && !landOnlyBuildingOwnerOtherHousehold(effectiveInput)) {
     // N-01 — ⑳도 §89②를 넘지 못한다. 명부 「장기임대」 행이 있으면 그 행을 뺀 입력으로 다시 판정한다(판정 메뉴 단계 6.55와 같은 입력).
     const article89Clause2Gate = resolveRentalArticle89Clause2Gate({ judgeInput: exemptionJudgeInput, exemptionResult, parsedRates });
     const rheResult = runRentalHousingExceptionStep({
+      ...rheCommon,
       article89Clause2Gate,
       unmetOut: rheUnmet,
       effectiveInput,
-      input,
-      transferGain,
-      usedEstimated,
-      depreciationAmount,
-      appliedExpenses,
-      estimatedBase,
-      estimatedDeduction,
-      parsedRates,
-      multiHouseSurchargeResult,
-      splitDetail,
-      steps,
-      inheritedAcquisitionStep,
-      generalHouseAcquisitionDate: hceGeneralHouseAcquisitionDate,
-      specialHouseExclusionDetail:
-        specialHouseExclusionDetail.entries.length > 0 ? specialHouseExclusionDetail : undefined,
-      new994Detail,
-      unsold989Detail,
-      houseCountExclusionDetails,
       // 다른 특례 비과세가 서면 세대 구성 「확인 필요」(⑳ 겹침 해석 미확보)는 결론을 가르지 않는다(composition-revoke Q-3).
       otherExemptionStands: exemptionResult.isExempt || exemptionResult.isPartialExempt,
       otherExemptReason: exemptionResult.exemptReason,
