@@ -15,7 +15,7 @@
 
 import { parseAmount } from "@/lib/calc/number-parse";
 import { isRedevPhdTriggered } from "@/lib/calc/redev-phd-trigger";
-import { redevPhdNeedsSec164_8 } from "@/lib/calc/redev-phd-same-sum";
+import { resolveRedevPhdProviso } from "@/lib/calc/redev-phd-same-sum";
 import { redevPhdSumsEqual } from "@/lib/calc/redev-phd-same-sum";
 import { REDEV_PHD_SAME_SUM_MESSAGE } from "@/lib/calc/redev-phd-same-sum";
 import { householdBuildingCarryoverApplied, landContributedOriginalApt, postApprovalHousingUseInScope, successorGiftHouseholdApplies } from "@/lib/calc/redev-field-scope";
@@ -520,9 +520,9 @@ export function validateRedevelopmentAsset(
     if (parseAmount(asset.redevBuildingStdPriceAtFirst) < 0) {
       return fieldError("redevBuildingStdPriceAtFirst", `${label}: §164⑦ 본문 — 최초공시 당시 건물 기준시가 입력 필수입니다.`);
     }
-    // 산식 괄호 단서(§164⑧ 준용) — 비율이 1이 되어 최초공시 가격이 그대로 취득당시 가액이 되는 구간. 비울 칸(최초공시일)으로 보낸다.
-    if (redevPhdNeedsSec164_8(asset, isFractionalSplit)) {
-      return fieldError("redevFirstDisclosureDate", `${label}: ${REDEV_PHD_SAME_SUM_MESSAGE}`);
+    // 산식 괄호 단서(§164⑧ 준용) — 비율이 1이 되어 최초공시 가격이 그대로 취득당시 가액이 되는 구간. 전기 자료를 채우는 계산 버튼으로 보낸다.
+    if (resolveRedevPhdProviso(asset, isFractionalSplit).kind === "needs_input") {
+      return fieldError("redevPhdPriorLandPricePerSqm", `${label}: ${REDEV_PHD_SAME_SUM_MESSAGE}`);
     }
   } else if (isEstimatedMode && !isHousingRightReceiveEstimated) {
     // 본문 미발동 — 취득당시 라목값 단일 필수 (housing+right+receive+estimated 분기 제외)

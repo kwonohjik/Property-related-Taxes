@@ -87,7 +87,7 @@ export function BuildingStdPriceReportSection({ inputData }: Props) {
         // `-cb-acq`·`-gb-acq`는 1시점 모달과 키를 공유해 제외한다(`phdTimepointLabel` 주석 참조) —
         // 그 키는 tp가 null이라 아래 override 자체가 발화하지 않는다.
         // `-d24-acq`(D2-4 일괄)도 취득 ≤2000이면 같은 transfer 취득 스냅샷이다(G-7).
-        const isTransferAcq = snap.taxType === "transfer" && /-(?:phd|d24)-acq(-commercial)?$/.test(key);
+        const isTransferAcq = snap.taxType === "transfer" && /-(?:phd|d24|redev-prior)-acq(-commercial)?$/.test(key);
         // 시점 전용 스냅샷의 반대 시점 인스턴스 제거 — 판정은 `snapshotKeyTimepoint` 단일 소스.
         // PDF 경로(building-std-pdf-data)도 같은 함수를 쓴다(화면↔PDF 어긋남 방지).
         const keyTimepoint = snap.taxType === "transfer" ? snapshotKeyTimepoint(key) : null;
