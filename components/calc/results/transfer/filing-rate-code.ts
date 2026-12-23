@@ -147,6 +147,8 @@ export interface FilingRateCodeInput {
    * 미전달이면 «1세대N주택» 행이다(명부 없는 fallback 판정은 권리를 세지 않는다).
    */
   surchargeHouseholdHasCountedRight?: boolean;
+  /** §104⑧ 완화 가산율이 적용된 주택 — 엔진 echo. 별지 제84호서식에 이 세율의 코드가 아직 없어 ③을 비운다. */
+  surchargeReliefRate?: number;
 }
 
 /**
@@ -208,6 +210,8 @@ export function resolveFilingRateCode(input: FilingRateCodeInput): string | unde
     // ㉓·㉝ 조정대상지역 1세대3주택 이상 중과 · ㉕·㊱ 주택과 조합원입주권 또는 분양권 합 3 이상
     case "104-7-1":
     case "104-7-3":
+      // 현행 코드는 +20%p · +30%p 전용이다. 완화 가산율(§104⑧)의 코드는 개정 서식이 나오면 넣는다.
+      if (input.surchargeReliefRate !== undefined) return undefined;
       return SURCHARGE_CODE[after20210601 ? "after20210601" : "before20210601"][householdColumn(input)][rateClause];
 
     // ① 일반세율 — 다만 분양권 2년 이상은 호가 1호이되 단일 60%라 코드가 다르다(⑦ 1-23). ’21.6.1. 전 분양권은 ① 그대로.

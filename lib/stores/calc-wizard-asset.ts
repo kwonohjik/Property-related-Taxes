@@ -402,6 +402,11 @@ export interface AssetForm extends BurdenedGiftFormSlice, RedevelopmentFormSlice
    * ⑤ `UnifiedReductionGroupSection`·⑧ `transfer-tax-validate-reductions`·④ `transfer-tax-api`가 `asksInheritedPresaleQuestion` 하나로 게이트한다.
    */
   inheritedPresaleCompletedByHeir?: "" | "yes" | "no" | "unknown";
+  /**
+   * 다주택 중과 가산율 완화 대상 주택인가(「소득세법」 §104⑧ · 2027~2028년 양도). 빈 값 = 모름 — 원칙 가산율로 계산하고 완화 시 세액을 병기한다.
+   * 물건이 아니라 이 카드(지분)의 답이다: 지분마다 취득일이 다르면 보유기간도 다르다. 노출 · 전송은 `surcharge-relief-scope.ts`가 정한다.
+   */
+  surchargeReliefHouse?: "" | "yes" | "no" | "unknown";
 
   /**
    * 양도 형태 (양도자 관점) — Phase 2(2026-05-12) 신규.

@@ -27,7 +27,7 @@ export function mixedPartRateClauses(
     const isNbl = p.kind === "non_business_land";
     if (t.applied === "surcharge") {
       // 주택 파트 §104⑦ — 호는 중과 판정(주택 수)이 정한다(가산율만으로는 시기에 따라 2주택·3주택을 가를 수 없다).
-      return isNbl ? { kind: p.kind, rateClause: "104-1-8" as RateClause } : { kind: p.kind, rateClause: p.surchargeClause };
+      return isNbl ? { kind: p.kind, rateClause: "104-1-8" as RateClause } : { kind: p.kind, rateClause: p.surchargeClause, ...(p.surchargeRelief ? { surchargeReliefRate: p.surchargeAddon } : {}) };
     }
     // 단기세율 채택 — 중과·비사업용 후보가 졌으면 그 표지를 함께 싣는다(일반 경로 `surchargeShortTermClause`·`nonBusinessLandShortTerm`과 같은 뜻).
     return {

@@ -59,6 +59,7 @@ function makeMultiForm(props: PropertyItem[]): MultiTransferFormData {
     correctionKind: "amend",
     originalDeterminedTax: "",
     originalRuralSurtax: "",
+    originalLocalDeterminedTax: "",
     amendmentSourceId: "",
     statutoryFilingDeadline: "",
     amendedFilingDate: "",

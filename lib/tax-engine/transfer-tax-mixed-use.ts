@@ -117,9 +117,9 @@ export function calcMixedUseTransferTax(
   // 부담부증여(§159)도 같다 — 후보를 채무비율 곱하기 전 금액으로 비교하고 이긴 후보의 결과(부분별 채무비율 적용)를 쓴다(PR-7b-7a-2·7b · Q-36).
   //   의제취득일 전의 ③ 후보는 prepare가 `converted_pre_deemed` 경로로 계산한다(양도가액 = 증여가액의 쪽 몫).
   if (asset.sec163_9Compare && isMixedUseSplitTransfer(transferDate)) {
-    return withMixedUseAmendment2027Notices(transferDate, asset, calcMixedSec163_9Compare(asset, core));
+    return withMixedUseAmendment2027Notices(transferDate, asset, (a) => calcMixedSec163_9Compare(a, core));
   }
-  return withMixedUseAmendment2027Notices(transferDate, asset, core(asset));
+  return withMixedUseAmendment2027Notices(transferDate, asset, core);
 }
 
 function calcMixedUseCore(
@@ -599,7 +599,7 @@ function calcMixedUseCore(
   const surchargeAddon =
     surchargeApplication.isRateSurchargeApplied &&
     surchargeApplication.effectiveSurchargeType !== "none"
-      ? resolveSurchargeAddonRate(transferDate, surchargeApplication.effectiveSurchargeType) ??
+      ? resolveSurchargeAddonRate(transferDate, surchargeApplication.effectiveSurchargeType, surchargeApplication.reliefHouse) ??
         undefined
       : undefined;
 
@@ -620,7 +620,7 @@ function calcMixedUseCore(
     housingPart, housingGainSplit, commercialGainSplit, commercialPart, nonBusinessLandPart,
     landRateYears, buildingRateYears, surchargeAddon, localSurchargeAddon,
     // 신고서 ③ — 중과 호는 주택 수 판정이 정한다(가산율은 시기마다 2주택·3주택 값이 달라 호를 못 가른다)
-    ...(surchargeAddon !== undefined && surchargeApplication.effectiveSurchargeType !== "none" ? { surchargeClause: surchargeClause(surchargeApplication.effectiveSurchargeType) as SurchargeRateClause } : {}),
+    ...(surchargeAddon !== undefined && surchargeApplication.effectiveSurchargeType !== "none" ? { surchargeClause: surchargeClause(surchargeApplication.effectiveSurchargeType) as SurchargeRateClause, surchargeRelief: surchargeApplication.reliefHouse === "yes" } : {}),
   });
   // §103① — 연 한도에서 같은 해 다른 양도에 쓴 공제를 뺀 나머지만 공제한다(단건 `calcBasicDeduction`과 같은 규칙).
   const priorBasicDeduction = asset.annualBasicDeductionUsed ?? 0;

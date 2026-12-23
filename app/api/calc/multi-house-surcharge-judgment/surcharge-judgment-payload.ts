@@ -61,6 +61,7 @@ import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
 import type { OneHouseExemptionResponse } from "../one-house-exemption/judgment-request";
 import type { SurchargeSimulation } from "./surcharge-simulation";
 import { amendment2027Notices } from "@/lib/tax-engine/data/amendment-2027-notice";
+import { surchargeReliefSentence } from "@/lib/tax-engine/transfer-surcharge-relief";
 import type { Amendment2027Notice } from "@/lib/tax-engine/data/amendment-2027-notice";
 
 /**
@@ -112,6 +113,8 @@ export interface SurchargeRateImpact {
   isRateSurchargeApplied: boolean;
   /** 기본세율에 더하는 율(0.1~0.3). 세율 가산이 없으면 null */
   addonRate: number | null;
+  /** 가산율 완화(§104⑧) 줄 — 완화 기간의 중과 주택이고 「아님」으로 답하지 않았을 때만. 설명문 결론과 같은 문장 */
+  reliefNote?: string;
   /** 장기보유특별공제를 배제하는가 — 중과 대상 · 유예 아님 · §95② 괄호가 §104⑦ 자산을 담는 시기 */
   lthdExcluded: boolean;
   /** 한시 유예 근거 목 · 나·다목 양도 기한 */
@@ -176,6 +179,8 @@ function surchargeAmendmentNotices(
     isFullyExempt: exemption.isExempt && !exemption.isPartialExempt,
     isOneHouse: false,
     isMultiHouseSurchargeApplied: true,
+    // 완화(§104⑧)는 세율 영향 카드 · 설명문 결론이 `reliefNote`로 이미 말한다
+    surchargeRelief: "no",
     isNonBusinessLand: false,
     isUnregistered: false,
   });
@@ -259,11 +264,13 @@ function rateImpactOf(
   rateFacts: SurchargeRateFacts,
 ): SurchargeRateImpact {
   const type = app.effectiveSurchargeType;
+  const reliefNote = app.reliefHouse && type !== "none" ? surchargeReliefSentence(app.reliefHouse, transferDate, type) : null;
   return {
     surchargeType: type,
     isSurchargeCase: app.isSurchargeCase,
     isRateSurchargeApplied: app.isRateSurchargeApplied,
-    addonRate: app.isRateSurchargeApplied && type !== "none" ? resolveSurchargeAddonRate(transferDate, type) : null,
+    addonRate: app.isRateSurchargeApplied && type !== "none" ? resolveSurchargeAddonRate(transferDate, type, app.reliefHouse) : null,
+    ...(reliefNote && !rateFacts.isUnregistered ? { reliefNote } : {}),
     // `transfer-tax-lthd.ts` L-1과 같은 조건
     lthdExcluded: app.isSurchargeCase && !app.isSuspended && isMultiHouseLthdExclusionEra(transferDate),
     suspension: headline.isSurchargeSuspended
@@ -440,6 +447,7 @@ export function buildSurchargeJudgmentPayload(
       isRegulatedArea: engineInput.isRegulatedArea,
       householdHousingCount: engineInput.householdHousingCount,
       transferDate,
+      surchargeReliefHouse: engineInput.surchargeReliefHouse,
     },
     headline,
     parsedRates.surchargeSpecialRules,

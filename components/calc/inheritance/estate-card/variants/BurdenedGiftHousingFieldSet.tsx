@@ -43,6 +43,7 @@ import {
 } from "@/lib/calc/gift-burdened-rental-exception";
 import { ValuationModeSection } from "./BurdenedGiftValuationModeSection";
 import { GIFT_BURDENED_ONE_HOUSEHOLD_OFF_HINT } from "@/lib/calc/gift-burdened-household-notice";
+import { SurchargeReliefCard, SurchargeReliefRadio } from "@/components/calc/transfer/SurchargeReliefQuestion";
 import { giftBurdenedValuationBasis } from "@/lib/calc/gift-burdened-valuation-basis";
 import { giftBgPreDeemedUsesThreeWay } from "@/lib/calc/gift-burdened-pre-deemed";
 import { dateToStr, strToDate } from "./burdened-gift-dates";
@@ -66,6 +67,7 @@ import { AddressSearch, type AddressValue } from "@/components/ui/address-search
 import { DesignatedDistrictQuestion } from "@/components/calc/transfer/DesignatedDistrictQuestion";
 import {
   giftBurdenedEffectiveIsRegulatedArea,
+  giftBurdenedSurchargeReliefInScope,
   giftBurdenedFinalHouseRestartInScope,
   giftBurdenedInheritanceSlice,
   giftBurdenedOneHouseSlice,
@@ -273,6 +275,12 @@ dateToStr(bgt.acquisitionDate)
         onCheckedChange={(v) => set({ isRegulatedArea: v })}
         data-testid="bg-transfer-regulated"
       />
+
+      {giftBurdenedSurchargeReliefInScope(bgt, regionCode, transferDate) && (
+        <SurchargeReliefCard>
+          <SurchargeReliefRadio name="bg-gift-house" value={bgt.surchargeReliefHouse} onChange={(surchargeReliefHouse) => set({ surchargeReliefHouse })} />
+        </SurchargeReliefCard>
+      )}
 
       {/* 취득시 조정대상지역 — 주소(법정동코드)가 있으면 엔진이 토글 대신 코드로 판정한다(양도세 계산기와 같은 우선순위 — 주소가 있으면 토글을 숨기고 코드로 판정).
           그때 토글을 두면 화면과 계산이 갈리므로 판정 결과만 보여 준다. */}

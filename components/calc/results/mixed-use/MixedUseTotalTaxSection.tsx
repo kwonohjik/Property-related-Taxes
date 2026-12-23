@@ -153,7 +153,7 @@ export function MixedUseTotalTaxSection({ breakdown, formData, open, onToggle }:
                 const body = terms
                   ? terms.map(clause2TermText).join(" + ") // 배율 초과분도 echo의 한 항이다(nbTerm 중복 금지)
                   : `파트별 과세표준 × 각 적용세율 합계(주택분은 누진세율 + ${fmtPct(addon)}, 보유 2년 미만이면 단기세율과 비교한 큰 것)${nbTerm}`;
-                return `${body} — 자산별 산출세액 합계가 합산 누진(${fmtPlain(t.taxByBasicRate)})보다 커서 채택 (소득세법 §104⑤ 2호·§104⑦)`;
+                return `${body} — 자산별 산출세액 합계가 합산 누진(${fmtPlain(t.taxByBasicRate)})보다 커서 채택 (소득세법 §104⑤ 2호·§104⑦${t.surchargeRelief ? "·⑧" : ""})`;
               }
               return `파트별 과세표준 × 각 적용세율 합계${nbTerm} — 합산 누진(${fmtPlain(t.taxByBasicRate)})보다 커서 채택 (소득세법 §104⑤ 2호)`;
             }
@@ -166,7 +166,7 @@ export function MixedUseTotalTaxSection({ breakdown, formData, open, onToggle }:
             //  중과가 켜져 있으면(`t.surchargeAddon`) 비교는 항상 했으므로, 안 적으면 2주택·3주택이 같은 세액인 이유가 화면에 없다.
             const compared = [
               nbTerm && nbAddPct > 0 ? "비사업용토지분은 별개 자산으로 보아 §104①8호를 적용" : null,
-              t.surchargeAddon !== undefined ? `주택분에 다주택 중과(§104⑦, 누진세율 + ${Math.round(t.surchargeAddon * 100)}%p)를 적용` : null,
+              t.surchargeAddon !== undefined ? `주택분에 다주택 중과(§104⑦${t.surchargeRelief ? "·⑧" : ""}, 누진세율 + ${Math.round(t.surchargeAddon * 100)}%p)를 적용` : null,
             ].filter((x): x is string => x !== null);
             const nbNote = compared.length > 0
               ? ` · ${compared.join("하고 ")}한 자산별 합계(§104⑤ 2호)와 비교했으나, 합산 누진(1호)이 더 커서 1호가 채택되었습니다`

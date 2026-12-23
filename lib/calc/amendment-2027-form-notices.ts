@@ -31,6 +31,7 @@ import { housingPlusRightsOfForm } from "./house-count-inputs-scope";
 import { householdFactsFormView } from "./household-facts-view";
 import { rightsOwnedAtTransfer } from "./household-house-count";
 import { parseAmount } from "./number-parse";
+import { isOneHouseExemptionAsset } from "./housing-like-asset";
 import { isReceiveOnlyFiling } from "./redev-field-scope";
 import { isFullFractionalBundle } from "./transfer-tax-api-asset-basics";
 import { deriveCalcTemporaryTwoHouse } from "./transfer-tax-api-body-blocks";
@@ -83,7 +84,37 @@ function mayBeOneHouse(view: TransferFormData, transferDate: Date): boolean {
   }).threeYearMet;
 }
 
+/**
+ * 세대 기준 자산이 조합원입주권 · 분양권인 묶음에서 함께 양도하는 **주택** 기준의 주택+권리 수. 공용 술어(`housingPlusRightsAtTransfer`)는 권리 양도에
+ * 권리를 더하지 않고 세대 주택 수에 함께 파는 주택도 없어서, 엔진이 중과를 거는 주택에 질문이 뜨지 않았다. 넓게 센다 — 실제 산입은 엔진이 정한다.
+ */
+function companionHousePlusRights(form: TransferFormData, head: AssetForm): number {
+  if (isOneHouseExemptionAsset(head.assetKind)) return 0;
+  const sold = form.assets.filter((a) => isOneHouseExemptionAsset(a.assetKind)).length;
+  const soldRights = form.assets.filter((a) => a.assetKind === "right_to_move_in" || a.assetKind === "presale_right").length;
+  const heldRights = rightsOwnedAtTransfer(form.presaleRights, form.transferDate).filter((r) => r.acquisitionDate).length;
+  return sold === 0 ? 0 : (parseInt(form.householdHousingCount, 10) || 0) + sold + soldRights + heldRights;
+}
+
+/** 자산 카드 하나의 고지 사실 — `form.assets`와 같은 순서다. */
+interface AssetNoticeFacts {
+  facts: Amendment2027Facts;
+  /** 1세대1주택 겸용주택 — 주택분 양도가액을 몰라 주택 공제 개편은 묻지 않는다 */
+  isMixedHead: boolean;
+  /** 조정대상지역 주택이고 세대의 주택 · 권리가 2 이상 — 1세대1주택 의제(일시적 2주택 등)로 보일 수 있는 세대도 포함한다(의제가 깨지면 중과가 걸린다) */
+  surchargePossible: boolean;
+}
+
 export function amendment2027FormNotices(form: TransferFormData): Amendment2027Notice[] {
+  const lists = amendment2027FormFacts(form).map(({ facts, isMixedHead }) => {
+    const notices = amendment2027Notices(facts);
+    return isMixedHead ? notices.filter((n) => n.id !== "long_residence_deduction") : notices;
+  });
+  return mergeAmendment2027Notices(lists) ?? [];
+}
+
+/** 자산별 사실 — 고지와 중과 가산율 완화 질문(`surcharge-relief-scope.ts`)이 같은 판정을 쓴다. */
+export function amendment2027FormFacts(form: TransferFormData): AssetNoticeFacts[] {
   // 국외 부동산은 자산마다 양도일이 따로 있고 이 개정의 대상이 아니다.
   if (isForeignRealEstateForm(form) || !form.assets?.length) return [];
   // 청산금 수령 단독 신고는 청산금분 양도일로 계산한다(④ `receiveOnlyTransferDate`와 같은 조건).
@@ -98,6 +129,7 @@ export function amendment2027FormNotices(form: TransferFormData): Amendment2027N
   const head = view.assets[0];
   const oneHouseContext = mayBeOneHouse(view, transferDate);
   const surchargeCount = !oneHouseContext && housingPlusRightsOfForm(form) >= 2;
+  const twoOrMore = surchargeCount || housingPlusRightsOfForm(form) >= 2 || companionHousePlusRights(form, head) >= 2;
   const primaryRegulated = calcEffectiveIsRegulatedAtTransfer(form);
   const residenceMonths = clampResidenceToHousingPeriod(
     head,
@@ -106,7 +138,7 @@ export function amendment2027FormNotices(form: TransferFormData): Amendment2027N
     isUsageConversionActive(head) ? head.residentialUseStartDate : undefined,
   ).months;
 
-  const lists = form.assets.map((raw, i) => {
+  return form.assets.map((raw, i) => {
     const asset = axisBEffectiveAsset(form, i);
     const assetClass = amendment2027AssetClassOf(primaryEnginePropertyType(asset));
     const isHousing = assetClass === "housing";
@@ -122,7 +154,7 @@ export function amendment2027FormNotices(form: TransferFormData): Amendment2027N
         : (companionRegulatedFlags(asset, form.transferDate).isRegulatedArea ?? primaryRegulated);
     const types = (asset.reductions ?? []).map((r) => r.type);
 
-    const notices = amendment2027Notices({
+    const facts: Amendment2027Facts = {
       transferDate,
       assetClass,
       isFullyExempt:
@@ -132,6 +164,7 @@ export function amendment2027FormNotices(form: TransferFormData): Amendment2027N
           withinExemption(oneRightHighValueThresholdForDisplay(saleDate).amount)),
       isOneHouse: isHeadHouse && !isMixed,
       isMultiHouseSurchargeApplied: isHousing && surchargeCount && regulated,
+      surchargeRelief: raw.surchargeReliefHouse || undefined,
       isNonBusinessLand: asset.assetKind === "land" && asset.isNonBusinessLand === true && !asset.nblUseDetailedJudgment,
       isUnregistered,
       residenceMonths: isHeadHouse ? residenceMonths : undefined,
@@ -140,8 +173,7 @@ export function amendment2027FormNotices(form: TransferFormData): Amendment2027N
       usageConversion: usageConversionOf(asset, isHeadHouse, residenceMonths),
       longTermRentalRelief: longTermRentalReliefOf(types),
       hasTaxCreditReduction: types.some(isTaxCreditReduction),
-    });
-    return isHeadHouse && isMixed ? notices.filter((n) => n.id !== "long_residence_deduction") : notices;
+    };
+    return { facts, isMixedHead: isHeadHouse && isMixed, surchargePossible: isHousing && twoOrMore && regulated };
   });
-  return mergeAmendment2027Notices(lists) ?? [];
 }

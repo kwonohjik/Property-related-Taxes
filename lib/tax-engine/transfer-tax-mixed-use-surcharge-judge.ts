@@ -66,6 +66,7 @@ export function mixedSurchargeFallbackFacts(asset: MixedUseAssetInput) {
     decedentSameHouseholdBeforeInheritance: asset.sameHouseholdInheritance ? true : undefined,
     giftHouseholdBasis: asset.giftHouseholdBasis,
     giftDonorHouseholdAtGift: asset.giftDonorHouseholdAtGift,
+    surchargeReliefHouse: asset.surchargeReliefHouse,
   };
 }
 

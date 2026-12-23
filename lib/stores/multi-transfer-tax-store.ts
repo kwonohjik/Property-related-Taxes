@@ -88,6 +88,8 @@ export interface MultiTransferFormData {
   originalDeterminedTax: string;
   /** NH-39 — 당초 농어촌특별세(단건 TransferFormData와 같은 필드명 — AmendmentBlock 재사용) */
   originalRuralSurtax: string;
+  /** 당초 개인지방소득세 결정세액(단건과 같은 필드명 — AmendmentBlock 재사용) */
+  originalLocalDeterminedTax: string;
   amendmentSourceId: string;
   statutoryFilingDeadline: string;
   amendedFilingDate: string;
@@ -134,6 +136,7 @@ const defaultFormData: MultiTransferFormData = {
   correctionKind: "amend",
   originalDeterminedTax: "",
   originalRuralSurtax: "",
+  originalLocalDeterminedTax: "",
   amendmentSourceId: "",
   statutoryFilingDeadline: "",
   amendedFilingDate: "",

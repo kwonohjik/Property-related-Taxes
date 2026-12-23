@@ -73,7 +73,7 @@ import { RENTAL_SURCHARGE_LTHD_EXCLUDED_CRISIS_ACQ_NOTICE } from "./transfer-tax
 import { buildRentalSpecialNotices } from "./transfer-tax-rental-housing-step-notices";
 import { pushRentalTaxStageSteps } from "./transfer-tax-rental-housing-step-notices";
 import { isMultiHouseLthdExclusionEra } from "./data/lthd-multi-house-exclusion-era";
-import { surchargeClauseBeatenByShortTerm } from "./transfer-tax-rate-clause";
+import { surchargeClauseBeatenByShortTerm, surchargeReliefEcho } from "./transfer-tax-rate-clause";
 import { splitPartRateClauses } from "./transfer-tax-split-part-rate-clause";
 import type { AppurtenantCardPhrp } from "./appurtenant-card-phrp";
 
@@ -670,7 +670,7 @@ export function runRentalHousingExceptionStep(
       ? {}
       : (() => {
           const c = surchargeClauseBeatenByShortTerm(rheTaxResult);
-          return { rateClause: rheTaxResult.rateClause, ...(c ? { surchargeShortTermClause: c } : {}) };
+          return { rateClause: rheTaxResult.rateClause, ...(c ? { surchargeShortTermClause: c } : {}), ...surchargeReliefEcho(rheTaxResult) };
         })()),
     ...(() => {
       const c = splitPartRateClauses(laterLandTax?.splitPartDetail);

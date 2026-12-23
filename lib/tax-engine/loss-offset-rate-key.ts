@@ -51,6 +51,8 @@ export interface LossOffsetRateKeyArgs {
   propertyType: string;
   /** 호 불명 시 자기만의 키를 만들기 위한 식별자. */
   propertyId: string;
+  /** §104⑧ 완화 가산율 — 완화 대상 주택만. 같은 ⑦ 호라도 가산율이 다르면 «같은 세율을 적용받는 자산»이 아니다. */
+  surchargeReliefRate: number | undefined;
 }
 
 export function lossOffsetRateKey({
@@ -58,13 +60,17 @@ export function lossOffsetRateKey({
   appliedRate,
   propertyType,
   propertyId,
+  surchargeReliefRate,
 }: LossOffsetRateKeyArgs): string {
   // 호 불명 — 묶지 않는다(안전측). `clauseBucketKey`와 같은 규약.
   if (!rateClause) return `solo:${propertyId}`;
   // 분양권은 호가 1호여도 누진표가 아니다(위 ⚠️).
   const isProgressiveTable =
     PROGRESSIVE_RATE_CLAUSES.has(rateClause) && propertyType !== "presale_right";
-  if (isProgressiveTable) return `prog:${rateClause}`;
+  if (isProgressiveTable)
+    return surchargeReliefRate !== undefined && (rateClause === "104-7-1" || rateClause === "104-7-3")
+      ? `prog:${rateClause}:${surchargeReliefRate}`
+      : `prog:${rateClause}`;
   // 세율은 DB에서 온 소수라 부동소수 오차를 정규화한다(`calcTax`의 `roundRate`와 같은 자릿수).
   return `rate:${Math.round(appliedRate * 10000) / 10000}`;
 }

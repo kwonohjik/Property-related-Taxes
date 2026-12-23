@@ -33,6 +33,7 @@ import {
 import { buildTransferEngineInput } from "./engine-input";
 import { substituteRelatedPartyPrice } from "./related-party-price-substitution";
 import { resolveUnpaidTax } from "@/lib/tax-engine/transfer-tax-unpaid-tax";
+import { assumeSurchargeRelief, hasUnansweredSurchargeRelief, withSurchargeReliefReference } from "@/lib/tax-engine/transfer-surcharge-relief";
 import {
   mixedUseWithSameDayRightWarning,
   withSameDayRightWarning,
@@ -325,6 +326,7 @@ export async function POST(request: NextRequest) {
         acquisitionCause: data.acquisitionCause,
         // ⑭ US-07 — 겸용 중과 배제 선판정의 취득 원인 게이트
         inheritedPresaleCompletedByHeir: data.acquisitionCause === "inheritance" ? data.inheritedPresaleCompletedByHeir : undefined,
+        surchargeReliefHouse: engineInput.surchargeReliefHouse,
         // ⑭ NBL2611-C5 — 배율 초과분 수용 의제·유예 사실 — ⚠️ `engineInput`(Date 변환본)
         appurtenantExcessFacts: engineInput.appurtenantExcessFacts,
       });
@@ -462,27 +464,29 @@ export async function POST(request: NextRequest) {
     // ─── 5-b. 기존 단건 경로 ───────────────────────────────────
     // 신고불성실가산세의 determinedTax + 지연납부의 unpaidTax는 실제 결정세액으로 주입 필요
     // → 먼저 가산세 없이 계산하여 결정세액 확보 후, 가산세 디테일에 주입
-    if (engineInput.filingPenaltyDetails || engineInput.delayedPaymentDetails) {
-      const baseResult = calculateTransferTax(
-        { ...engineInput, filingPenaltyDetails: undefined, delayedPaymentDetails: undefined },
-        rates,
-      );
-      if (engineInput.filingPenaltyDetails) {
-        engineInput.filingPenaltyDetails.determinedTax = baseResult.determinedTax;
-        engineInput.filingPenaltyDetails.reductionAmount = baseResult.reductionAmount;
-      }
-      // 자동(또는 모드 부재 + 0) = 결정세액 전액 미납 · 직접 입력은 그대로(0 = 완납) — PEN-C
-      if (engineInput.delayedPaymentDetails) {
-        engineInput.delayedPaymentDetails.unpaidTax = resolveUnpaidTax(
-          engineInput.delayedPaymentDetails,
-          baseResult.determinedTax,
-        );
-      }
-    }
+    const withPenaltyBase = (i: TransferTaxInput): TransferTaxInput => {
+      if (!i.filingPenaltyDetails && !i.delayedPaymentDetails) return i;
+      const base = calculateTransferTax({ ...i, filingPenaltyDetails: undefined, delayedPaymentDetails: undefined }, rates);
+      return {
+        ...i,
+        ...(i.filingPenaltyDetails
+          ? { filingPenaltyDetails: { ...i.filingPenaltyDetails, determinedTax: base.determinedTax, reductionAmount: base.reductionAmount } }
+          : {}),
+        // 자동(또는 모드 부재 + 0) = 결정세액 전액 미납 · 직접 입력은 그대로(0 = 완납) — PEN-C
+        ...(i.delayedPaymentDetails
+          ? { delayedPaymentDetails: { ...i.delayedPaymentDetails, unpaidTax: resolveUnpaidTax(i.delayedPaymentDetails, base.determinedTax) } }
+          : {}),
+      };
+    };
+    const finalInput = withPenaltyBase(engineInput);
+    const computed = calculateTransferTax(finalInput, rates);
+    // 완화 대상인지 모르는 중과 주택의 병기 세액(§104⑧) — 가산세 기준도 «완화 대상» 결정세액으로 다시 구한다.
+    const referenced =
+      finalInput !== engineInput && hasUnansweredSurchargeRelief(computed)
+        ? withSurchargeReliefReference(computed, calculateTransferTax(withPenaltyBase(assumeSurchargeRelief(engineInput)), rates))
+        : computed;
     // 양도일과 같은 날 취득한 권리를 보유로 세면 비과세·세액이 달라질 때만 확인 필요를 싣는다(코드 리뷰 결정 #1).
-    const result = withSameDayRightWarning(engineInput, calculateTransferTax(engineInput, rates), (counterfactual) =>
-      calculateTransferTax(counterfactual, rates),
-    );
+    const result = withSameDayRightWarning(finalInput, referenced, (counterfactual) => calculateTransferTax(counterfactual, rates));
     // 가격 조정 echo — 치환 내역(조정 전 대가·시가·증여재산가액)과 확인 필요 고지. 세액에는 쓰이지 않는다.
     const resultWithRp = rpSubstitution.echo
       ? { ...result, relatedPartyPriceAdjustment: rpSubstitution.echo, warnings: [...(result.warnings ?? []), ...rpSubstitution.warnings] }

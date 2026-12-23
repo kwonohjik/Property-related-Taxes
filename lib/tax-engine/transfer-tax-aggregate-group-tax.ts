@@ -205,6 +205,8 @@ export function aggregateByGroup(
    * 범위 확대 같은 날). 해석례 미확인 고지용. 세액 무영향.
    */
   surchargeSplitSharesShortTerm: boolean;
+  /** 같은 ⑦ 호의 주택이 완화(§104⑧) 여부로 갈려 합산하지 않은 경우 true — 확인 필요 고지용(계획서 Q-9). */
+  surchargeReliefRateSplit: boolean;
 } {
   const groupMap = new Map<RateGroup, number[]>();
   const clauseTaxes = new Map<string, ClauseTaxEcho>();
@@ -263,6 +265,7 @@ export function aggregateByGroup(
       tax: tr.calculatedTax,
       rate: tr.appliedRate,
       surcharge: tr.surchargeRate,
+      reliefRate: tr.surchargeReliefRate,
       /** 자산 단위 과세표준 — 파트가 없는 자산은 이 값이 곧 파트 과세표준이다. */
       taxBase: assetTaxBase,
       /**
@@ -316,6 +319,7 @@ export function aggregateByGroup(
      */
     rateInput: TransferTaxInput;
     surchargeRate?: number;
+    surchargeReliefRate?: number;
     /** 파트가 속한 자산의 houses[] 정밀 중과 판정 — 버킷 합산 재계산에 그대로 넘긴다 (F01). */
     mhResult?: MultiHouseSurchargeResult;
     /** 파트가 나온 자산 — 세율군 안분·호 버킷 echo(`assetClauseKeys`)용. */
@@ -340,6 +344,7 @@ export function aggregateByGroup(
           bucketFlatRate: p.bucketFlatRate,
           rateInput: p.rateInput,
           surchargeRate: p.surchargeRate,
+          surchargeReliefRate: p.surchargeReliefRate,
           mhResult,
           assetIdx: i,
           partKind: p.kind,
@@ -358,6 +363,7 @@ export function aggregateByGroup(
             ? { ...r.correctedSingleInput, nonBusinessLandAreaRatio: 1 }
             : r.correctedSingleInput,
         surchargeRate: a.surcharge,
+        surchargeReliefRate: a.reliefRate,
         mhResult,
         assetIdx: i,
       });
@@ -416,8 +422,11 @@ export function aggregateByGroup(
       (u.candidateClauses ?? []).some((c) => PROGRESSIVE_RATE_CLAUSES.has(c));
     // §104⑤2호 단서 시행 전(2019.1.1. 전 양도)의 복수 호 단위는 합산하지 않는다 — 식별자만 단위별로(`provisoMergeId`).
     const mergeId = provisoMergeId(key, u.candidateClauses, u.rateInput.transferDate, n);
-    const id = presaleProgressiveKey ? `presale:${mergeId}` : surchargeRightOf(u) ? `right:${mergeId}` : mergeId;
-    return { key, id, mergeId };
+    const clauseId = presaleProgressiveKey ? `presale:${mergeId}` : surchargeRightOf(u) ? `right:${mergeId}` : mergeId;
+    // §104⑧ 완화 — 같은 ⑦ 호라도 가산율이 다르면 따로 계산해 합한다(2026-12-23 사용자 결정 Q-9: 합산해 높은 세율을 적용할 명문이 없다).
+    //   묶으면 첫 자산의 가산율이 합산 전체에 걸려 입력 순서로 세액이 갈린다. 지방세법에는 완화가 없어 지방 기준에서는 갈리지 않는다.
+    const id = u.surchargeReliefRate === undefined ? clauseId : `relief:${clauseId}`;
+    return { key, id, mergeId, clauseId };
   };
   const unitIds = units.map((u, n) => bucketIdOf(u, n));
   const buckets = new Map<string, { key: string; members: ClausePart[] }>();
@@ -436,7 +445,11 @@ export function aggregateByGroup(
   };
   // 구분자가 없었다면 같은 버킷이었을 단위(식별자 = 겹침 단위의 구분자 앞 식별자)는 같은 호 키·권리 미산입 — 곧 3호에만 해당하는 주택이다.
   const surchargeClause3And4OverlapSplit = units.some(
-    (u, n) => isClause3And4Overlap(u) && unitIds.some((v) => v.id === unitIds[n].mergeId),
+    (u, n) => isClause3And4Overlap(u) && unitIds.some((v) => v.clauseId === unitIds[n].mergeId),
+  );
+  const surchargeReliefRateSplit = unitIds.some((u, n) =>
+    // 과세표준이 0인 단위(차손)는 나눠 계산한 세액이 없다
+    units[n].taxBase > 0 && unitIds.some((v, m) => units[m].taxBase > 0 && v.clauseId === u.clauseId && v.id !== u.id),
   );
   // ⑦의 호가 달라 갈린 두 중과 단위가 같은 단기 호(§104①2호 또는 3호)를 함께 후보로 가진 경우 — 넓게 읽으면(단기 호 공유 =
   // 「동일한 호」) 합산 과세표준에 ⑦ 세율까지 적용해 세액이 커진다(실측 1~2년 ⑦1+⑦2 1,198,500,000 ↔ 1,232,435,000). 현행은 합산하지 않고 고지만.
@@ -455,7 +468,7 @@ export function aggregateByGroup(
           // 방어용 — 현행 구조상 도달 불가: 같은 자산의 파트는 세대 판정(⑦ 호·right: 구분)이 같아 같은 단기 호면 같은 버킷이다.
           v.assetIdx !== u.assetIdx &&
           provisoInForce(m) &&
-          unitIds[m].id !== unitIds[n].id &&
+          unitIds[m].clauseId !== unitIds[n].clauseId &&
           shortClausesOf(u).some((c) => shortClausesOf(v).includes(c)),
       ),
   );
@@ -623,6 +636,7 @@ export function aggregateByGroup(
     assetPartIncome,
     surchargeClause3And4OverlapSplit,
     surchargeSplitSharesShortTerm,
+    surchargeReliefRateSplit,
   };
 }
 

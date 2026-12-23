@@ -9,6 +9,7 @@
 import { isCapitalAreaByRegionCode } from "@/lib/geo/rural-house-location";
 import { amendment2027Notices } from "./data/amendment-2027-notice";
 import type { Amendment2027AssetClass, Amendment2027Facts, Amendment2027Notice } from "./data/amendment-2027-notice";
+import { assumeSurchargeRelief, hasUnansweredSurchargeRelief, surchargeReliefAnswerOf, withSurchargeReliefReference } from "./transfer-surcharge-relief";
 import { calculateHoldingPeriod } from "./tax-utils";
 import type { MixedUseAssetInput, MixedUseGainBreakdown } from "./types/transfer-mixed-use.types";
 import type { TransferTaxInput } from "./types/transfer.types";
@@ -46,11 +47,20 @@ export function mixedUsageConversionOf(
 
 const reliefTypes = (reductions: TransferTaxInput["reductions"] | undefined): string[] => (reductions ?? []).map((r) => r.type);
 
+type ClauseEcho = Pick<TransferTaxResult, "rateClause" | "surchargeShortTermClause">;
+const isSurchargeClause = (c: ClauseEcho["rateClause"]) => c === "104-7-1" || c === "104-7-3";
+const surchargeClausesOf = (r: Partial<TransferTaxResult>): ClauseEcho[] => [r, ...(r.splitPartRateClauses ?? [])];
+/** 중과 후보였던 자산(파트)이 모두 단기세율로 과세됐는가(§104⑨ 비교) */
+const shortTermBeatsSurcharge = (clauses: readonly ClauseEcho[]): boolean =>
+  !clauses.some((c) => isSurchargeClause(c.rateClause)) && clauses.some((c) => c.surchargeShortTermClause !== undefined);
+
 /**
  * 다주택 중과 **가산율**이 실제로 걸렸는가(유예 아님). 정밀 판정 → 술어 echo → 세율 결과 순으로 읽는다.
  * 세율만 배제된 위기취득(부칙 제9270호 §14①)은 가산율이 없어 완화 대상도 아니다. 이력 재계산 안내(`law-revision-stale.ts`)도 이 술어를 쓴다.
  */
 export function multiHouseSurchargeRateApplied(r: Partial<TransferTaxResult>): boolean {
+  // 토지 · 건물 취득일이 다르면 자산 단위 표지(건물 취득일 기준 위기취득 배제)와 달리 토지 파트에만 중과가 걸릴 수 있다 — 파트 호를 먼저 본다.
+  if (surchargeClausesOf(r).some((c) => isSurchargeClause(c.rateClause) || c.surchargeShortTermClause !== undefined)) return true;
   if (r.isSurchargeSuspended || r.rateSurchargeStatutoryExcluded || r.surchargeExcludedByReduction) return false;
   if (r.surchargeType === "multi_house_2" || r.surchargeType === "multi_house_3plus") return true;
   return r.surchargeEcho?.isRateSurchargeApplied === true;
@@ -92,6 +102,8 @@ export function amendment2027NoticesForTransfer(input: TransferTaxInput, r: Tran
     isFullyExempt: r.isExempt,
     isOneHouse: isOneHouseSale(input, r),
     isMultiHouseSurchargeApplied: multiHouseSurchargeRateApplied(r),
+    surchargeRelief: surchargeReliefAnswerOf(input),
+    isShortTermRateApplied: shortTermBeatsSurcharge(surchargeClausesOf(r)),
     isNonBusinessLand:
       r.surchargeType === "non_business_land" ||
       (splitNbl !== undefined && !splitNbl.deemedBusiness) ||
@@ -124,16 +136,26 @@ export function amendment2027NoticesForTransfer(input: TransferTaxInput, r: Tran
 const HOUSE_ONLY_IDS: ReadonlySet<Amendment2027Notice["id"]> = new Set(["basic_deduction", "capital_area_relocation", "long_residence_deduction"]);
 
 /** 단건 결과에 고지를 싣는다 — 해당 항목이 없으면 결과를 그대로 돌려준다(키를 만들지 않는다). */
-export function withAmendment2027Notices(input: TransferTaxInput, r: TransferTaxResult): TransferTaxResult {
+export function withAmendment2027Notices(
+  input: TransferTaxInput,
+  r: TransferTaxResult,
+  /** 같은 계산을 다른 입력으로 다시 — 완화 대상인지 모르는 중과 주택의 병기 세액용. 집계의 자산 단위 호출(`skipBasicDeduction`)은 집계가 신고 전체로 다시 돌린다. */
+  recalculate: (input: TransferTaxInput) => TransferTaxResult,
+): TransferTaxResult {
   const lawChangeNotices = amendment2027NoticesForTransfer(input, r);
-  return lawChangeNotices.length > 0 ? { ...r, lawChangeNotices } : r;
+  if (lawChangeNotices.length === 0) return r;
+  const out = { ...r, lawChangeNotices };
+  return input.skipBasicDeduction !== true && hasUnansweredSurchargeRelief(out)
+    ? withSurchargeReliefReference(out, recalculate(assumeSurchargeRelief(input)))
+    : out;
 }
 
 export function withMixedUseAmendment2027Notices(
   transferDate: Date,
   asset: MixedUseAssetInput,
-  r: MixedUseGainBreakdown,
+  calculate: (asset: MixedUseAssetInput) => MixedUseGainBreakdown,
 ): MixedUseGainBreakdown {
+  const r = calculate(asset);
   if (r.splitMode !== "post-2022") return r;
   const notices = amendment2027Notices({
     transferDate,
@@ -143,6 +165,8 @@ export function withMixedUseAmendment2027Notices(
     isOneHouse: !r.housingPart.isExempt && r.housingPart.exemptBasis !== undefined,
     isMultiHouseSurchargeApplied:
       r.surchargeLthdExclusion !== undefined && r.multiHouseSurcharge?.rateSurchargeStatutoryExcluded !== true,
+    surchargeRelief: asset.surchargeReliefHouse,
+    isShortTermRateApplied: shortTermBeatsSurcharge(r.total.partRateClauses ?? []),
     isNonBusinessLand: r.nonBusinessLandPart !== null && !r.nonBusinessLandPart.deemedBusiness,
     isUnregistered: asset.isUnregistered === true,
     residenceMonths: asset.residencePeriodYears * 12,
@@ -156,5 +180,9 @@ export function withMixedUseAmendment2027Notices(
     hasTaxCreditReduction: (r.total.reductionAmount ?? 0) > 0,
   });
   const lawChangeNotices = r.housingPart.isExempt ? notices.filter((n) => !HOUSE_ONLY_IDS.has(n.id)) : notices;
-  return lawChangeNotices.length > 0 ? { ...r, lawChangeNotices } : r;
+  if (lawChangeNotices.length === 0) return r;
+  const out = { ...r, lawChangeNotices };
+  if (!hasUnansweredSurchargeRelief(out)) return out;
+  const { determinedTax, localTax, totalPayable } = calculate({ ...asset, surchargeReliefHouse: "yes" }).total;
+  return withSurchargeReliefReference(out, { determinedTax, localIncomeTax: localTax, totalTax: totalPayable });
 }

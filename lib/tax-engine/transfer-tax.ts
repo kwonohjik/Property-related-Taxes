@@ -100,7 +100,9 @@ export { calcTax };
 export function calculateTransferTax(rawInput: TransferTaxInput, rates: TaxRatesMap, options?: TransferTaxAcquisitionOptions): TransferTaxResult {
   // STEP 0.471 영 §176조의2④ 비교 내역은 반환 경로(비과세·차손·다필지·§155⑳·정상)와 무관하게 여기 한 곳에서 싣는다.
   const echo: { preDeemedPurchaseDetail?: PreDeemedPurchaseDetail } = {};
-  const r = withAmendment2027Notices(rawInput, calculateTransferTaxCore(rawInput, rates, options, echo));
+  const r = withAmendment2027Notices(rawInput, calculateTransferTaxCore(rawInput, rates, options, echo), (i) =>
+    calculateTransferTaxCore(i, rates, options, {}),
+  );
   return echo.preDeemedPurchaseDetail ? { ...r, preDeemedPurchaseDetail: echo.preDeemedPurchaseDetail } : r;
 }
 
@@ -431,7 +433,7 @@ function calculateTransferTaxCore(
         // 위기취득 세율 배제 표지 — 정상 반환과 같은 술어(다건 세율군 분류가 읽는다 · 계획서 `surcharge-oos-remaining.plan.md` C)
         const { rateSurchargeStatutoryExcluded, countedRightCount } = resolveSurchargeApplication(effectiveInput, multiHouseSurchargeResult, parsedRates.surchargeSpecialRules);
         // R-c10-01 — 정상 반환과 같은 echo. 과세표준 0이면 단기·중과 세액이 0 대 0이라 단기 호가 이기고 §104⑦ 호는 후보에만 남는다.
-        return { appliedRate: tr.appliedRate, rateClause: tr.rateClause, rateSurchargeStatutoryExcluded, surchargeShortTermClause: surchargeClauseBeatenByShortTerm(tr), countedRightCount };
+        return { appliedRate: tr.appliedRate, rateClause: tr.rateClause, rateSurchargeStatutoryExcluded, surchargeShortTermClause: surchargeClauseBeatenByShortTerm(tr), countedRightCount, surchargeReliefRate: tr.surchargeReliefRate };
       })(),
     });
   }
@@ -531,6 +533,7 @@ function calculateTransferTaxCore(
     acquisitionCause: effectiveInput.acquisitionCause, decedentSameHouseholdBeforeInheritance: effectiveInput.decedentSameHouseholdBeforeInheritance, giftHouseholdBasis: effectiveInput.giftHouseholdBasis, giftDonorHouseholdAtGift: effectiveInput.giftDonorHouseholdAtGift,
     // MHS2612-MS-20 — 재개발 완공APT는 `:183`이 먼저 반환해 닿지 않는다. 3중 패턴을 눈에 보이게 두 칸을 방어적으로 더한다(빠지면 본문 취득일로 센다).
     redevelopment: effectiveInput.redevelopment, carryoverHoldingStartDate: effectiveInput.carryoverHoldingStartDate,
+    surchargeReliefHouse: effectiveInput.surchargeReliefHouse, // §104⑧ 완화 대상 답
   };
   const surchargeApplication = resolveSurchargeApplication(surchargeArgs, multiHouseSurchargeResult, parsedRates.surchargeSpecialRules);
   const { isSurchargeCase, isSuspended: suspendedResult } = surchargeApplication;

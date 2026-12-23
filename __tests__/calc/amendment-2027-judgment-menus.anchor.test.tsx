@@ -32,7 +32,7 @@ const GANGNAM = "1168010100";
 const BUSAN = "2611010100";
 const ids = (d: J): string[] => (d.lawChangeNotices ?? []).map((n: J) => n.id);
 /** 화면에 그린 고지 줄 수 — 같은 화면에 두 번 나오면 배로 잡힌다 */
-const noticeLines = (c: HTMLElement) => Array.from(c.querySelectorAll("li")).filter((li) => li.textContent?.startsWith("[개정 미반영]"));
+const noticeLines = (c: HTMLElement) => Array.from(c.querySelectorAll("li")).filter((li) => li.textContent?.match(/^\[(개정 미반영|확인 필요)\]/));
 
 async function call(post: (r: NextRequest) => Promise<Response>, body: unknown): Promise<J> {
   const res = await post(
@@ -64,9 +64,9 @@ describe("다주택 중과 판정", () => {
 
   it.each([
     ["2026-12-31", ["surcharge_relief_2026", "local_tax_rate"]],
-    ["2027-01-01", ["surcharge_relief", "local_tax_rate"]],
-    ["2027-12-31", ["surcharge_relief", "local_tax_rate"]],
-    ["2028-01-01", ["surcharge_relief", "local_tax_rate"]],
+    ["2027-01-01", []],
+    ["2027-12-31", []],
+    ["2028-01-01", []],
     ["2029-01-01", []],
   ])("3주택 중과 · %s → %j", async (date, expected) => {
     const d = await judge(form(2, date));
@@ -74,9 +74,19 @@ describe("다주택 중과 판정", () => {
     expect(ids(d)).toEqual(expected);
     expect("lawChangeNotices" in d).toBe(expected.length > 0);
   });
-  it("가산율은 양도 연도의 것이다 — 2027-12-31은 5·10%p, 2028-01-01은 10·15%p", async () => {
-    expect((await judge(form(2, "2027-12-31"))).lawChangeNotices[0].text).toContain("2주택 5%p·3주택 이상 10%p");
-    expect((await judge(form(2, "2028-01-01"))).lawChangeNotices[0].text).toContain("2주택 10%p·3주택 이상 15%p");
+  it("완화는 세율 영향 카드가 말한다 — 3주택 2027-12-31은 10%p, 2028-01-01은 15%p", async () => {
+    expect((await judge(form(2, "2027-12-31"))).rateImpact.reliefNote).toContain("가산율이 10%p입니다");
+    expect((await judge(form(2, "2028-01-01"))).rateImpact.reliefNote).toContain("가산율이 15%p입니다");
+  });
+  it("완화 대상으로 답하면 카드 · 설명문 · 시뮬레이션이 모두 완화 가산율이다", async () => {
+    const f = form(2, "2027-06-01");
+    f.assets = f.assets.map((a) => ({ ...a, surchargeReliefHouse: "yes" as const }));
+    const [yes, blank] = [await judge(f, SIM), await judge(form(2, "2027-06-01"), SIM)];
+    expect([blank.rateImpact.addonRate, yes.rateImpact.addonRate]).toEqual([0.3, 0.1]);
+    expect(JSON.stringify(yes.headline.narrative)).toContain("기본세율 +10%p");
+    expect(yes.rateImpact.reliefNote).toContain("완화 가산율 10%p로 판정했습니다");
+    expect([blank.simulation.withSurcharge.surchargeRate, yes.simulation.withSurcharge.surchargeRate]).toEqual([0.3, 0.1]);
+    expect(yes.rateImpact.lthdExcluded).toBe(true);
   });
   it("중과가 걸리지 않으면 없다 — 한시 유예(2026-05-09)·1주택·미등기(70% 단일세율)", async () => {
     const suspended = await judge(form(2, "2026-05-09"));
@@ -89,14 +99,16 @@ describe("다주택 중과 판정", () => {
   it("결과 화면·시뮬레이션 화면이 각각 한 번씩 그린다", async () => {
     const f = form(2, "2027-06-01");
     const d = await judge(f, SIM);
-    expect(ids(d.simulation)).toEqual(["surcharge_relief", "local_tax_rate"]);
+    expect(ids(d.simulation)).toEqual(["surcharge_relief"]);
     const view = render(<MultiHouseSurchargeResultView result={d} formHouses={f.houses} formRights={[]} sellingStdPrice="500000000" />);
-    expect(noticeLines(view.container)).toHaveLength(2);
+    // 판정 결과는 세율 영향 카드 한 줄(`reliefNote`)이 말하고 고지를 또 내지 않는다
+    expect(noticeLines(view.container)).toHaveLength(0);
+    expect(view.getByTestId("surcharge-rate-relief").textContent).toContain("10%p");
     cleanup();
     const step = render(
       <StepSimulation form={f} result={d} input={{ acquisitionPrice: "500000000", expenses: "10000000" }} onInputChange={() => {}} onSimulate={() => {}} isLoading={false} error={null} />,
     );
-    expect(noticeLines(step.container)).toHaveLength(2);
+    expect(noticeLines(step.container)).toHaveLength(1);
   });
   it("2028년 시뮬레이션은 「중과가 없다면」 쪽 장기보유특별공제 개편도 알린다", async () => {
     expect(ids((await judge(form(2, "2027-12-31"), SIM)).simulation)).not.toContain("long_residence_deduction");

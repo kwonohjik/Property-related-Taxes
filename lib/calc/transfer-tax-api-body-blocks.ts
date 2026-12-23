@@ -27,7 +27,7 @@ import { sameDayPriorAcquisitionDates } from "./spouse-holding-scope";
 import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
 import { phdPayloadActive } from "./phd-toggle-scope";
 import { unpaidTaxPayload } from "./transfer-unpaid-tax-mode";
-import { ruralSurtaxAmountPayload } from "./transfer-unpaid-tax-mode";
+import { originalLocalTaxPayload, ruralSurtaxAmountPayload } from "./transfer-unpaid-tax-mode";
 import { temporaryTwoHouseCandidateExcludedIds } from "./temp-two-house-candidate-exclusion";
 import { rentalResidenceCandidateHouseIds } from "./temp-two-house-candidate-exclusion";
 import { exemptionCountExcludedHouseIds } from "./temp-two-house-candidate-exclusion";
@@ -384,6 +384,7 @@ export function buildPenaltyAmendmentPayload(form: TransferFormData): object {
           originalDeterminedTax: parseAmount(form.originalDeterminedTax),
           // NH-39 — 당초 농특세(빈 값 = 0 → 키 생략)
           ...ruralSurtaxAmountPayload("originalRuralSurtax", form.originalRuralSurtax),
+          ...originalLocalTaxPayload(form.originalLocalDeterminedTax),
           // [F6] 경정청구(refund)는 가산세 없음 → 플래그 강제 false(stale 누출 차단)
           applyUnderReportingPenalty:
             form.correctionKind === "refund_claim" ? false : form.applyUnderReportingPenalty,

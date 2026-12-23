@@ -1,7 +1,7 @@
 /**
  * 2026.12.22. 공포 개정세법(소득세법 제22151호 · 조세특례제한법 제22152호) — **「개정 미반영」 고지 목록**과 계산 기준 표지
  *
- * 계산기는 아래 목록의 규정을 아직 개정 전 규정으로 계산한다. 그 사실을 양도일 칸·입력 카드·결과 「확인이 필요한 사항」·PDF가 **같은 문구**로 알린다.
+ * 계산기는 아래 목록의 규정을 아직 개정 전 규정으로 계산한다(예외: `tag`가 있는 항목은 반영했고 사용자가 확인할 사실만 남았다). 그 사실을 양도일 칸·입력 카드·결과 「확인이 필요한 사항」·PDF가 **같은 문구**로 알린다.
  * 문구는 여기 한 곳에만 둔다. 이 파일은 세액을 바꾸지 않는다.
  *
  * ── 갱신 규칙 ──
@@ -13,6 +13,7 @@
  */
 
 import { TRANSFER_AMENDMENT_2027 as LAW } from "../legal-codes/transfer-amendment-2027";
+import type { SurchargeReliefAnswer } from "./multi-house-surcharge-rate-history";
 
 // ── 경계일 (공포본 부칙) ────────────────────────────────────────────
 
@@ -35,6 +36,7 @@ const RELOCATION_RESIDENCE_MONTHS = 60;
 export type Amendment2027NoticeId =
   | "basic_deduction"
   | "surcharge_relief"
+  | "surcharge_relief_applied"
   | "surcharge_relief_2026"
   | "local_tax_rate"
   | "local_tax_reduction"
@@ -48,8 +50,13 @@ export type Amendment2027NoticeId =
   | "treasury_stock"
   | "exit_tax_reentry";
 
+/** 규칙은 반영했지만 사용자가 확인할 사실이 남은 항목의 머리표 */
+const CHECK_TAG = "확인 필요";
+
 export interface Amendment2027Notice {
   id: Amendment2027NoticeId;
+  /** 결과 줄 머리표 — 없으면 「개정 미반영」 */
+  tag?: string;
   /** 짧은 이름 — 양도일 칸 아래 한 줄 요약이 쓴다 */
   label: string;
   /** 완결된 문장 — 결과·PDF·입력 카드가 그대로 그린다 */
@@ -70,6 +77,10 @@ export interface Amendment2027Facts {
   isOneHouse: boolean;
   /** 다주택 중과 **가산율**이 실제로 걸렸다(유예·배제·위기취득 세율 배제 아님) */
   isMultiHouseSurchargeApplied: boolean;
+  /** §104⑧ 완화 대상 답 — 없으면 모름으로 본다 */
+  surchargeRelief?: SurchargeReliefAnswer;
+  /** 중과 주택이지만 보유 2년 미만 단기세율 세액이 더 커서 가산율이 적용되지 않았다(§104⑨) */
+  isShortTermRateApplied?: boolean;
   isNonBusinessLand: boolean;
   /** 비사업용 토지이지만 가산율은 배제됐다(2009.3.16.~2012.12.31. 취득 — 법률 제9270호 부칙 §14①) — 공제 배제만 닿는다 */
   isNonBusinessLandRateExcluded?: boolean;
@@ -95,6 +106,9 @@ export interface Amendment2027Facts {
 function within(t: number, start: number, end?: number): boolean {
   return t >= start && (end === undefined || t < end);
 }
+
+const RELIEF_APPLIED_TAIL =
+  " 장기보유특별공제는 완화 대상이어도 적용하지 않습니다. 개인지방소득세에는 이 완화가 없어 종전 중과세율로 계산하고, 신고서 세율구분 코드는 개정 서식이 나오기 전이라 비워 둡니다.";
 
 export function amendment2027Notices(f: Amendment2027Facts): Amendment2027Notice[] {
   const t = f.transferDate.getTime();
@@ -123,14 +137,30 @@ export function amendment2027Notices(f: Amendment2027Facts): Amendment2027Notice
   if (isHousing && f.isMultiHouseSurchargeApplied) {
     if (within(t, Y2027, Y2029)) {
       const rates = t < Y2028 ? "2주택 5%p·3주택 이상 10%p" : "2주택 10%p·3주택 이상 15%p";
-      out.push({
-        id: "surcharge_relief",
-        label: "다주택 중과 가산율 한시 완화",
-        text:
-          `보유기간 등을 고려하여 대통령령으로 정하는 주택은 ${t < Y2028 ? "2027년" : "2028년"} 양도분의 다주택 중과 가산율이 ${rates}입니다. ` +
-          "이 계산은 아직 종전 가산율(2주택 20%p·3주택 이상 30%p)로 계산합니다. 대상 주택을 정하는 시행령은 아직 공포되지 않았습니다.",
-        legalBasis: LAW.SURCHARGE_RELIEF,
-      });
+      const rule = `보유기간 등을 고려하여 대통령령으로 정하는 주택은 ${t < Y2028 ? "2027년" : "2028년"} 양도분의 다주택 중과 가산율이 ${rates}입니다. `;
+      if (f.surchargeRelief === "yes") {
+        out.push({
+          id: "surcharge_relief_applied",
+          tag: CHECK_TAG,
+          label: "다주택 중과 가산율 완화 적용",
+          text:
+            `${rule}완화 대상 주택이라고 답해 ` +
+            (f.isShortTermRateApplied
+              ? "이 가산율로 비교했지만, 보유기간 2년 미만 단기세율로 계산한 세액이 더 커서 단기세율을 적용했습니다. "
+              : "이 가산율로 계산했습니다. ") +
+            "대상 주택을 정하는 시행령은 아직 공포되지 않았으므로 신고 전에 확인하세요." +
+            (f.isShortTermRateApplied ? "" : RELIEF_APPLIED_TAIL),
+          legalBasis: LAW.SURCHARGE_RELIEF,
+        });
+      } else if (f.surchargeRelief !== "no") {
+        out.push({
+          id: "surcharge_relief",
+          tag: CHECK_TAG,
+          label: "다주택 중과 가산율 한시 완화",
+          text: `${rule}대상 주택을 정하는 시행령이 아직 공포되지 않았고 완화 대상인지 알 수 없어, 원칙 가산율(2주택 20%p·3주택 이상 30%p)로 계산합니다.`,
+          legalBasis: LAW.SURCHARGE_RELIEF,
+        });
+      }
     } else if (within(t, SURCHARGE_RETRO_START, Y2027)) {
       out.push({
         id: "surcharge_relief_2026",
@@ -141,7 +171,8 @@ export function amendment2027Notices(f: Amendment2027Facts): Amendment2027Notice
         legalBasis: LAW.SURCHARGE_RELIEF,
       });
     }
-    if (within(t, SURCHARGE_RETRO_START, Y2029)) {
+    // 2027년 이후는 지방소득세를 지방세법 세율로 직접 계산해 결과에 내역을 싣는다 — 완화를 아직 반영하지 않은 2026년 소급분만 남긴다.
+    if (within(t, SURCHARGE_RETRO_START, Y2027)) {
       out.push({
         id: "local_tax_rate",
         label: "중과 완화 시 개인지방소득세",
@@ -305,7 +336,7 @@ export function mergeAmendment2027Notices(
 
 /** 결과 카드·PDF 한 줄 — 어디서나 같은 모양으로 적는다 */
 export function amendment2027Line(n: Amendment2027Notice): string {
-  return `[개정 미반영] ${n.text} (${n.legalBasis})`;
+  return `[${n.tag ?? "개정 미반영"}] ${n.text} (${n.legalBasis})`;
 }
 
 export function amendment2027Lines(notices: readonly Amendment2027Notice[] | undefined): string[] {
@@ -316,9 +347,9 @@ export function amendment2027Lines(notices: readonly Amendment2027Notice[] | und
 
 /**
  * 이 엔진이 2026.12.22. 공포 개정을 **어디까지 반영했는가**. 결과(`lawRevisionLevel`)에 실어 이력과 함께 저장한다.
- * 1 = 고지만(세액은 개정 전 규정). 2 = 감면 기한 연장(조특법 §77·§77의2 양도기한, §98의9·§71의2 취득기한). 3 = 조특법 §133① 5년 한도에 §70·§69의4·종전 §66~§68 현물출자 이력 합산(부칙 §35② 포함)과 겸용주택 기사용 기본공제 차감. 세액을 바꾸는 PR마다 1 올린다. 표지가 없는 옛 결과는 0으로 읽는다.
+ * 1 = 고지만(세액은 개정 전 규정). 2 = 감면 기한 연장(조특법 §77·§77의2 양도기한, §98의9·§71의2 취득기한). 3 = 조특법 §133① 5년 한도에 §70·§69의4·종전 §66~§68 현물출자 이력 합산(부칙 §35② 포함)과 겸용주택 기사용 기본공제 차감. 4 = 다주택 중과 가산율 완화(§104⑧ · 2027~2028년 양도 · 대상으로 답한 주택). 세액을 바꾸는 PR마다 1 올린다. 표지가 없는 옛 결과는 0으로 읽는다.
  */
-export const CURRENT_LAW_REVISION_LEVEL = 3;
+export const CURRENT_LAW_REVISION_LEVEL = 4;
 
 /** 개정이 닿는 양도인가 — 2027.1.1. 이후 양도, 또는 2026.5.10. 이후 다주택 중과가 걸린 양도(부칙 §14②). */
 export function isAffectedByAmendment2027(transferDate: Date, isMultiHouseSurchargeApplied: boolean): boolean {

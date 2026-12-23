@@ -320,6 +320,8 @@ export interface PerPropertyBreakdown
   nonBusinessLandShortTerm?: boolean;
   /** [echo] §104⑦ 후단에서 단기세율이 이긴 다주택 중과 후보 호 — 신고서 ③ «중과 대상 단기» 코드의 단일 소스(R-c10-01). 표시 전용(세액 불변). */
   surchargeShortTermClause?: import("../transfer-tax-rate-clause").SurchargeRateClause;
+  /** [echo] §104⑧ 완화 가산율 — 단건 결과 그대로. 신고서 ③을 비우는 표지. */
+  surchargeReliefRate?: number;
   /** [echo] 중과 판정에서 조합원입주권·분양권이 주택 수에 산입된 세대 — 신고서 ③ «주택과 조합원입주권 또는 분양권» 코드의 단일 소스(R-c10-04). 표시 전용(세액 불변). */
   surchargeHouseholdHasCountedRight?: boolean;
   /** [echo] 엔진이 정한 §104 밖 세율 특례 표지(조특법 §98 20%) — 신고서 ③ 1-92의 단일 소스. 표시 전용(세액 불변). */
@@ -770,6 +772,8 @@ export interface AggregateTransferResult {
    * 결과 「확인이 필요한 사항」·PDF가 그린다. 해당이 없으면 키가 없다.
    */
   lawChangeNotices?: import("../data/amendment-2027-notice").Amendment2027Notice[];
+  /** 완화 대상인지 모르는 중과 주택을 모두 «완화 대상»으로 본 신고 전체 세액(병기). 단건과 같은 뜻. */
+  surchargeReliefReference?: import("../transfer-surcharge-relief").SurchargeReliefReference;
 
   /**
    * 일반건물(토지+건물 일괄) 환산 산정 상세 (사례 31·33 일괄 모드만 채워짐).

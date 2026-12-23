@@ -78,7 +78,7 @@ describe("다주택 · 조정대상지역", () => {
   it("2026-05-09 없음 → 2026-11-30 부칙 → 2027년 완화", () => {
     expect(ids(twoHouses("2026-05-09", GANGNAM))).toEqual([]);
     expect(ids(twoHouses("2026-11-30", GANGNAM))).toEqual(["surcharge_relief_2026", "local_tax_rate"]);
-    expect(ids(twoHouses("2027-01-01", GANGNAM))).toEqual(["surcharge_relief", "local_tax_rate"]);
+    expect(ids(twoHouses("2027-01-01", GANGNAM))).toEqual(["surcharge_relief"]);
   });
   it("조정대상지역이 아니면 중과 고지가 없고 2028년부터 공제 개편만 고지한다", () => {
     expect(ids(twoHouses("2026-11-30", JEJU))).toEqual([]);

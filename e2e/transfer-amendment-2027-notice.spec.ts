@@ -9,7 +9,7 @@ import { gotoTransferHoldingsStep } from "./_helpers/transfer-seed";
 import { otherHouse } from "./_helpers/transfer-seed";
 
 const BANNER = "2026.12.22. 공포 개정세법 중 다음 항목은 아직 계산에 반영되지 않았습니다";
-const RELIEF = /^\[개정 미반영\] .*2027년 양도분의 다주택 중과 가산율이 2주택 5%p·3주택 이상 10%p/;
+const RELIEF = /^\[확인 필요\] .*2027년 양도분의 다주택 중과 가산율이 2주택 5%p·3주택 이상 10%p/;
 const BADGE = "개정 전 기준 계산";
 
 async function seed(page: Page, transferDate: string) {
@@ -31,15 +31,17 @@ async function calculate(page: Page) {
 
 test("2027년 양도 — 배너·중과 카드·결과에 고지하고, 표지 없는 옛 이력에만 재계산 배지를 붙인다", async ({ page }) => {
   await seed(page, "2027-06-01");
-  await expect(page.getByTestId("amendment-2027-surcharge_relief")).toBeVisible();
+  await expect(page.getByTestId(/^surcharge-relief-/)).toHaveCount(1);
   await page.getByRole("button", { name: "자산 목록" }).first().click();
-  await expect(page.getByText(BANNER)).toContainText("다주택 중과 가산율 한시 완화");
+  await expect(page.getByText(BANNER)).toHaveCount(0); // 완화는 반영됐다 — 미반영 배너가 아니라 질문 안내가 뜬다
+  await expect(page.getByText(/가산율 완화 대상일 수 있습니다/)).toBeVisible();
   await page.getByRole("button", { name: "보유 상황" }).first().click();
 
   const data = await calculate(page);
   expect(data.lawRevisionLevel).toBeGreaterThan(0);
   expect(data.result.calculatedTax).toBe(272_560_000);
   await expect(page.getByRole("listitem").filter({ hasText: RELIEF })).toHaveCount(1);
+  expect(data.result.surchargeReliefReference.determinedTax).toBe(197_935_000);
 
   await page.goto("/history");
   await expect(page.getByText("양도소득세").first()).toBeVisible();
@@ -68,9 +70,18 @@ test("2027년 양도 — 배너·중과 카드·결과에 고지하고, 표지 �
   await expect(page.getByText(BADGE).first()).toBeVisible();
 });
 
+test("완화 대상으로 답하면 완화 가산율로 계산하고 지방소득세는 따로 구한다", async ({ page }) => {
+  await seed(page, "2027-06-01");
+  await page.getByTestId(/^surcharge-relief-/).getByText("완화 대상입니다").click();
+  const data = await calculate(page);
+  expect(data.result.calculatedTax).toBe(197_935_000);
+  expect(data.result.localIncomeTax).toBe(27_256_000);
+  await expect(page.getByRole("listitem").filter({ hasText: /완화 대상 주택이라고 답해/ })).toHaveCount(1);
+});
+
 test("대조군 — 2026-03-02 양도에는 고지가 없다", async ({ page }) => {
   await seed(page, "2026-03-02");
-  await expect(page.getByTestId("amendment-2027-surcharge_relief")).toHaveCount(0);
+  await expect(page.getByTestId(/^surcharge-relief-/)).toHaveCount(0);
   const data = await calculate(page);
   expect(data.result.lawChangeNotices).toBeUndefined();
   await expect(page.getByText(/\[개정 미반영\]/)).toHaveCount(0);

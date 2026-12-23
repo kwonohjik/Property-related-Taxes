@@ -38,9 +38,12 @@ export const APPURTENANT_CARD_SURCHARGE_LTHD_ONLY_NOTICE =
  * 주택 단기세율은 세율 계산(`calcTax` → `resolveShortTermRate` `housing_or_right`)과 같은 표에서 읽는다 — 문구와 세액이 갈리지 않게.
  * 2018.4.1. 전 양도분에는 호출부가 고지하지 않는다(§104⑦ 시행 전 — `appurtenantCardSurchargeNotice`).
  */
-export function appurtenantCardSurchargeNoticeText(transferDate: Date): string {
+export function appurtenantCardSurchargeNoticeText(transferDate: Date, reliefApplied = false): string {
   const under12 = resolveShortTermRate(transferDate, 0, "housing_or_right").rate;
   const under24 = resolveShortTermRate(transferDate, 12, "housing_or_right").rate;
+  // 2027.1.1. 이후 양도 — 완화 가산율은 §104⑧, 단기 비교는 ⑦ 후단에서 ⑨로 옮겨 갔다(법률 제22151호).
+  if (transferDate >= new Date("2027-01-01"))
+    return APPURTENANT_CARD_SURCHARGE_NOTICE.replace("§104⑦ 세율·보유기간 2년 미만 세율 비교", `${reliefApplied ? "§104⑦·⑧" : "§104⑦"} 세율, ⑨의 보유기간 2년 미만 세율 비교`);
   if (under12 === 0.7 && under24 === 0.6) return APPURTENANT_CARD_SURCHARGE_NOTICE;
   const pct = (r: number) => `${(r * 100).toFixed(0)}%`;
   if (under12 !== null && under24 === null) {
@@ -84,5 +87,5 @@ export function appurtenantCardSurchargeRateInput(input: TransferTaxInput): Tran
 export function appurtenantCardSurchargeNotice(input: CardArg): string | undefined {
   const h = appurtenantCardHouseSurcharge(input);
   if (h?.isSurchargeApplied !== true || input.transferDate < new Date(MULTI_HOUSE_SURCHARGE_START_DATE)) return undefined;
-  return h.isRateSurchargeApplied ? appurtenantCardSurchargeNoticeText(input.transferDate) : APPURTENANT_CARD_SURCHARGE_LTHD_ONLY_NOTICE;
+  return h.isRateSurchargeApplied ? appurtenantCardSurchargeNoticeText(input.transferDate, h.reliefHouse === "yes") : APPURTENANT_CARD_SURCHARGE_LTHD_ONLY_NOTICE;
 }
