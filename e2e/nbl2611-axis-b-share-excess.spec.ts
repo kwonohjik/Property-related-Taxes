@@ -67,7 +67,7 @@ const fill3 = async (scope: Locator, y: string, m: string, d: string) => {
 };
 const ZONE_RADIO = /수도권 도시지역/;
 const ZONED = { ...OBJ, appurtenantLandZone: "metropolitan_residential" };
-const DEEMED = /비사업용 토지로 보지 않아 \+10%p 가산·장기보유특별공제 배제를 적용하지 않았습니다/;
+const DEEMED = /비사업용 토지로 보지 않아 \+10%p 가산을 적용하지 않았습니다/;
 const SINGLE_100 = { ownershipNumerator: "100", ownershipDenominator: "100" };
 
 /** 같은 주택을 지분 분할 없이 100% 한 장으로 — 정답 기준(지분 분할이 땅의 성질을 바꾸지 않는다). */

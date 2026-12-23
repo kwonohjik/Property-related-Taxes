@@ -1,20 +1,49 @@
 /**
  * 양도소득세 가이드 페이지 (T-11)
  * URL: /guide/transfer-tax
+ *
+ * 공제율·중과 가산율·유예 종료일은 계산 엔진의 상수에서 읽는다(손으로 적은 숫자가 엔진과 갈렸다 — 계획서 transfer-2027-amendment FX-3).
  */
 
 import Link from "next/link";
 import { HomeButton } from "@/components/calc/shared/HomeButton";
 import { GuideTableOfContents, type TocItem } from "@/components/guide/GuideTableOfContents";
+import { CARRYOVER_PERIOD_YEARS } from "@/lib/tax-engine/data/carryover-scope-era";
+import { table1RateAt } from "@/lib/tax-engine/data/lthd-table1-era";
+import { table2HoldingRateAt, table2ResidencePct } from "@/lib/tax-engine/data/lthd-table2-era";
+import { resolveSurchargeAddonRate } from "@/lib/tax-engine/data/multi-house-surcharge-rate-history";
+import { SURCHARGE_SUSPENSION_TRANSFER_DATE_WINDOW, SURCHARGE_TRANSITION } from "@/lib/tax-engine/legal-codes";
+
+/** 이 가이드가 설명하는 세법의 기준일(양도일) — 2027.1.1. 이후 양도분은 상단 안내로 가른다 */
+const BASIS_DATE = new Date("2026-12-23");
+const DESCRIPTION =
+  "양도소득세 계산 구조, 1세대1주택 비과세 요건, 세율표, 장기보유특별공제, 다주택 중과세율, 양도 전 확인할 점까지 — 2026년 12월 현행 세법 기준";
+
+const dot = (ymd: string) => `${ymd.split("-").map(Number).join(".")}.`;
+const dayAfter = (ymd: string) => new Date(Date.parse(ymd) + 86_400_000).toISOString().slice(0, 10);
+const addonPct = (type: "multi_house_2" | "multi_house_3plus") => Math.round((resolveSurchargeAddonRate(BASIS_DATE, type) ?? 0) * 100);
+const holdingPct = (years: number) => Math.round(table2HoldingRateAt(BASIS_DATE, years) * 100);
+
+/** 표1 — 보유 3년부터 15년(한도)까지 */
+const TABLE1_ROWS = Array.from({ length: 13 }, (_, i) => i + 3).map((y) => [
+  y === 15 ? "15년 이상" : `${y}년 이상 ~ ${y + 1}년 미만`,
+  `${Math.round(table1RateAt(y, BASIS_DATE) * 100)}%`,
+]);
+/** 표2 — [보유, 거주] 예시 */
+const TABLE2_ROWS = [[3, 2], [3, 3], [5, 5], [8, 8], [10, 5], [10, 10]].map(([hold, reside]) => [
+  hold === 10 ? "10년 이상" : `${hold}년`,
+  `${holdingPct(hold)}%`,
+  reside === 10 ? "10년 이상" : `${reside}년`,
+  `${table2ResidencePct(reside)}%`,
+  `${holdingPct(hold) + table2ResidencePct(reside)}%`,
+]);
 
 export const metadata = {
   title: "양도소득세 계산 방법 완전 가이드",
-  description:
-    "양도소득세 계산 구조, 1세대1주택 비과세 요건, 세율표, 장기보유특별공제, 다주택 중과세율, 절세 포인트까지 — 2024~2025 최신 세법 기준",
+  description: DESCRIPTION,
   openGraph: {
     title: "양도소득세 계산 방법 완전 가이드",
-    description:
-      "양도소득세 계산 구조, 1세대1주택 비과세 요건, 세율표, 장기보유특별공제, 다주택 중과세율, 절세 포인트까지 — 2024~2025 최신 세법 기준",
+    description: DESCRIPTION,
     type: "article",
   },
 };
@@ -26,7 +55,7 @@ const TOC_ITEMS: TocItem[] = [
   { id: "rates",      label: "4. 세율" },
   { id: "surcharge",  label: "5. 중과세율" },
   { id: "long-term",  label: "6. 장기보유특별공제" },
-  { id: "tax-tips",   label: "7. 절세 포인트" },
+  { id: "tax-tips",   label: "7. 양도 전 확인할 점" },
   { id: "faq",        label: "8. 자주 묻는 질문" },
 ];
 
@@ -59,9 +88,14 @@ export default function TransferTaxGuidePage() {
           <p className="text-xs text-muted-foreground">세금 가이드</p>
           <h1 className="text-2xl font-bold">양도소득세 계산 방법 완전 가이드</h1>
           <p className={pCls}>
-            부동산을 팔 때 내야 하는 세금, 양도소득세. 계산 구조부터 비과세 요건·절세 전략까지
-            2024~2025년 최신 세법 기준으로 정리했습니다.
+            부동산을 팔 때 내야 하는 세금, 양도소득세. 계산 구조부터 비과세 요건·세율·공제까지
+            2026년 12월 현행 세법 기준으로 정리했습니다.
           </p>
+          <div className={warnCls}>
+            <strong>2027.1.1. 이후 양도한다면</strong> — 2026.12.22. 공포된 개정 소득세법에 따라 2027년 양도분부터 다주택 중과
+            가산율(한시 완화)과 일부 1세대1주택의 기본공제가, 2028년 양도분부터 주택의 장기보유특별공제와 비사업용 토지의 세율·공제가 바뀝니다. 이 가이드는
+            2026.12.31.까지 양도하는 경우의 설명입니다. 계산기에 양도일을 넣으면 그 양도에 해당하는 개정 사항을 알려 줍니다.
+          </div>
         </header>
 
         {/* ────────────────────────────────── */}
@@ -78,15 +112,15 @@ export default function TransferTaxGuidePage() {
             <div className="rounded-lg border bg-card p-4 space-y-1">
               <p className={h3Cls}>납세 시기</p>
               <p className={pCls}>
-                양도일이 속하는 달의 말일부터 <strong>2개월 이내</strong> 예정신고·납부
-                (소득세법 §105)
+                부동산은 양도일이 속하는 달의 말일부터 <strong>2개월 이내</strong> 예정신고·납부
+                (소득세법 §105 — 부담부증여는 3개월, 국내주식은 양도일이 속하는 반기의 말일부터 2개월)
               </p>
             </div>
             <div className="rounded-lg border bg-card p-4 space-y-1">
               <p className={h3Cls}>과세 대상</p>
               <p className={pCls}>
                 토지·건물·부동산에 관한 권리(분양권·조합원입주권 포함),
-                비사업용 토지, 주식(대주주)
+                비사업용 토지, 주식(상장주식 대주주 양도분·장외 양도분, 비상장주식 등)
               </p>
             </div>
           </div>
@@ -105,9 +139,9 @@ export default function TransferTaxGuidePage() {
             <p className="border-t pt-1 font-semibold text-foreground">= 양도차익</p>
             <p className="text-muted-foreground pl-4">- 장기보유특별공제 (최대 80%)</p>
             <p className="border-t pt-1 font-semibold text-foreground">= 양도소득금액</p>
-            <p className="text-muted-foreground pl-4">- 기본공제 250만 원 (연 1회)</p>
+            <p className="text-muted-foreground pl-4">- 기본공제 (연 250만 원)</p>
             <p className="border-t pt-1 font-semibold text-foreground">= 과세표준</p>
-            <p className="text-muted-foreground pl-4">× 세율 (6%~45%, 중과 시 +20~30%p)</p>
+            <p className="text-muted-foreground pl-4">× 세율 (6%~45%, 다주택 중과 시 +{addonPct("multi_house_2")}~{addonPct("multi_house_3plus")}%p)</p>
             <p className="border-t pt-1 font-semibold text-foreground">= 산출세액</p>
             <p className="text-muted-foreground pl-4">- 세액공제·감면</p>
             <p className="border-t pt-1 font-bold text-primary">= 결정세액 + 지방소득세 10%</p>
@@ -132,7 +166,7 @@ export default function TransferTaxGuidePage() {
           <h3 className={h3Cls}>기본 요건</h3>
           <ul className="text-sm text-muted-foreground space-y-2 list-disc pl-5">
             <li>
-              <strong>보유 기간 2년 이상</strong> — 취득일 다음 날부터 양도일까지
+              <strong>보유 기간 2년 이상</strong> — 취득일부터 양도일까지(취득한 날도 넣어 계산)
             </li>
             <li>
               <strong>조정대상지역 내 취득 주택</strong> (2017.8.3. 이후 취득분): 보유 2년 + <strong>거주 2년</strong> 추가 요건
@@ -147,9 +181,9 @@ export default function TransferTaxGuidePage() {
 
           <h3 className={h3Cls}>일시적 2주택 특례 (시행령 §155①)</h3>
           <p className={pCls}>
-            1주택을 보유한 1세대가 종전 주택을 양도하기 전에 신규 주택을 취득해 일시적으로
-            2주택이 된 경우, 신규 주택을 취득한 날부터 아래 기한 이내에 종전 주택을 양도하면
-            1세대1주택으로 봅니다. 종전·신규 주택 중 한쪽이라도 비조정대상지역이면 취득 시기와
+            1주택을 보유한 1세대가 종전 주택을 취득한 날부터 <strong>1년 이상이 지난 후</strong> 신규 주택을 취득해
+            일시적으로 2주택이 된 경우, 신규 주택을 취득한 날부터 아래 기한 이내에 종전 주택을 양도하면
+            1세대1주택으로 봅니다(1년 요건은 수용 등 일부 예외가 있습니다). 종전·신규 주택 중 한쪽이라도 비조정대상지역이면 취득 시기와
             무관하게 <strong>3년 이내</strong>입니다. 조정대상지역 → 조정대상지역인 경우의 기한은
             신규 주택 취득 시기·양도 시기에 따라 아래와 같이 바뀌어 왔습니다.
           </p>
@@ -211,7 +245,7 @@ export default function TransferTaxGuidePage() {
         <section id="rates" className={sectionCls}>
           <h2 className={h2Cls}>4. 세율 (소득세법 §104)</h2>
 
-          <h3 className={h3Cls}>기본세율 — 보유 2년 이상 (일반과세)</h3>
+          <h3 className={h3Cls}>기본세율 — 보유 2년 이상 (일반과세, 분양권 제외)</h3>
           <div className="overflow-x-auto">
             <table className={tableCls}>
               <thead>
@@ -256,7 +290,7 @@ export default function TransferTaxGuidePage() {
                 {[
                   ["1년 미만", "70%", "50%"],
                   ["1년 이상 ~ 2년 미만", "60%", "40%"],
-                  ["2년 이상", "기본세율", "기본세율"],
+                  ["2년 이상", "기본세율 (분양권은 60%)", "기본세율"],
                 ].map(([period, housing, other]) => (
                   <tr key={period} className="hover:bg-muted/20">
                     <td className={tdCls}>{period}</td>
@@ -275,9 +309,14 @@ export default function TransferTaxGuidePage() {
         <section id="surcharge" className={sectionCls}>
           <h2 className={h2Cls}>5. 중과세율</h2>
           <div className={warnCls}>
-            2022.5.10.~2025.5.9. 중과세율 <strong>한시 배제</strong> (조세특례제한법 §69의2):
-            이 기간 중 조정대상지역 내 다주택자도 기본세율 적용.
-            2025.5.10. 이후 양도분부터 아래 중과세율 재적용 예정.
+            보유 2년 이상인 주택을 {dot(SURCHARGE_SUSPENSION_TRANSFER_DATE_WINDOW.start)}~{dot(SURCHARGE_SUSPENSION_TRANSFER_DATE_WINDOW.end)}에
+            양도한 경우 다주택 중과를 <strong>한시 배제</strong>했습니다({SURCHARGE_TRANSITION.BASIS_A}).{" "}
+            <strong>{dot(dayAfter(SURCHARGE_SUSPENSION_TRANSFER_DATE_WINDOW.end))} 이후 양도분에는 아래 중과세율이 적용됩니다.</strong>{" "}
+            다만 {dot(SURCHARGE_TRANSITION.DEADLINE)}까지 매매계약을 체결해 계약금을 받았거나 토지거래허가를 신청한 경우에는, 계약일부터{" "}
+            {SURCHARGE_TRANSITION.MONTHS_DEFAULT}개월(일부 지역 {SURCHARGE_TRANSITION.MONTHS_TABLE_REGION}개월) 이내로서 늦어도{" "}
+            {dot(SURCHARGE_TRANSITION.ABSOLUTE_DEADLINE_4M)}(일부 지역 {dot(SURCHARGE_TRANSITION.ABSOLUTE_DEADLINE_6M)})까지 양도하는 등 요건을 갖춘
+            양도분도 배제했습니다. 2026.5.10.~12.31. 양도분도 2027.1.1. 이후 신고하면 대통령령으로 정하는 주택은 낮아진 가산율을 적용합니다(대상 주택을 정하는
+            시행령은 아직 공포되지 않았습니다).
           </div>
 
           <div className="overflow-x-auto">
@@ -291,9 +330,9 @@ export default function TransferTaxGuidePage() {
               </thead>
               <tbody>
                 {[
-                  ["조정대상지역 2주택 (개인)", "기본세율 + 20%p", "배제"],
-                  ["조정대상지역 3주택 이상 (개인)", "기본세율 + 30%p", "배제"],
-                  ["비사업용 토지", "기본세율 + 10%p", "배제"],
+                  ["조정대상지역 2주택 (개인)", `기본세율 + ${addonPct("multi_house_2")}%p`, "배제"],
+                  ["조정대상지역 3주택 이상 (개인)", `기본세율 + ${addonPct("multi_house_3plus")}%p`, "배제"],
+                  ["비사업용 토지", "기본세율 + 10%p", "적용 (일반 공제율)"],
                   ["분양권 (1년 미만)", "70%", "—"],
                   ["분양권 (1년 이상)", "60%", "—"],
                 ].map(([target, rate, deduction]) => (
@@ -318,7 +357,7 @@ export default function TransferTaxGuidePage() {
             80%(1세대1주택)까지 공제받을 수 있습니다.
           </p>
 
-          <h3 className={h3Cls}>일반 공제율 (주택 외 토지·건물 포함)</h3>
+          <h3 className={h3Cls}>일반 공제율 (토지·건물·주택 공통)</h3>
           <div className="overflow-x-auto">
             <table className={tableCls}>
               <thead>
@@ -328,16 +367,7 @@ export default function TransferTaxGuidePage() {
                 </tr>
               </thead>
               <tbody>
-                {[
-                  ["3년 이상 ~ 4년 미만", "6%"],
-                  ["4년 이상 ~ 5년 미만", "8%"],
-                  ["5년 이상 ~ 6년 미만", "10%"],
-                  ["6년 이상 ~ 7년 미만", "12%"],
-                  ["7년 이상 ~ 8년 미만", "14%"],
-                  ["8년 이상 ~ 9년 미만", "16%"],
-                  ["9년 이상 ~ 10년 미만", "18%"],
-                  ["10년 이상", "20% (비주택) / 30% (토지)"],
-                ].map(([period, rate]) => (
+                {TABLE1_ROWS.map(([period, rate]) => (
                   <tr key={period} className="hover:bg-muted/20">
                     <td className={tdCls}>{period}</td>
                     <td className={`${tdCls} font-semibold`}>{rate}</td>
@@ -349,29 +379,23 @@ export default function TransferTaxGuidePage() {
 
           <h3 className={h3Cls}>1세대1주택 공제율 (보유+거주 연수 합산)</h3>
           <p className="text-xs text-muted-foreground -mt-2">
-            보유 연 2% + 거주 연 4% → 최대 40%+40% = 80%
+            보유 연 4%(3년 이상, 최대 40%) + 거주 연 4%(2년 이상, 최대 40%) = 최대 80%. 보유 기간 중 거주 기간이 2년 이상이어야 하며, 2년 미만이면 위 일반
+            공제율을 적용합니다.
           </p>
           <div className="overflow-x-auto">
             <table className={tableCls}>
               <thead>
                 <tr>
                   <th className={thCls}>보유 기간</th>
-                  <th className={thCls}>보유 공제 (연 2%)</th>
+                  <th className={thCls}>보유 공제 (연 4%)</th>
                   <th className={thCls}>거주 기간</th>
                   <th className={thCls}>거주 공제 (연 4%)</th>
-                  <th className={thCls}>합계 (최대)</th>
+                  <th className={thCls}>합계</th>
                 </tr>
               </thead>
               <tbody>
-                {[
-                  ["3년", "6%", "3년", "12%", "18%"],
-                  ["5년", "10%", "5년", "20%", "30%"],
-                  ["8년", "16%", "8년", "32%", "48%"],
-                  ["10년+", "20%", "10년+", "40%", "60%"],
-                  ["15년+", "30%", "10년+", "40%", "70%"],
-                  ["20년+", "40%", "10년+", "40%", "80% (한도)"],
-                ].map(([hold, holdRate, reside, resideRate, total]) => (
-                  <tr key={hold} className="hover:bg-muted/20">
+                {TABLE2_ROWS.map(([hold, holdRate, reside, resideRate, total]) => (
+                  <tr key={`${hold}-${reside}`} className="hover:bg-muted/20">
                     <td className={tdCls}>{hold}</td>
                     <td className={tdCls}>{holdRate}</td>
                     <td className={tdCls}>{reside}</td>
@@ -389,19 +413,19 @@ export default function TransferTaxGuidePage() {
         </section>
 
         {/* ────────────────────────────────── */}
-        {/* 섹션 7. 절세 포인트 */}
+        {/* 섹션 7. 양도 전 확인할 점 */}
         {/* ────────────────────────────────── */}
         <section id="tax-tips" className={sectionCls}>
-          <h2 className={h2Cls}>7. 절세 포인트 3가지</h2>
+          <h2 className={h2Cls}>7. 양도 전에 확인할 점 3가지</h2>
 
           <div className="space-y-4">
             {[
               {
                 num: "01",
                 title: "보유 기간 2년 기산 시점 확인",
-                body: `취득일(잔금 지급일 또는 등기 접수일 중 빠른 날)의 \`다음 날\`부터 양도일까지 계산합니다.
-예: 2022.3.31. 취득 → 2024.3.31. 양도 시 보유 기간 730일 미충족 → 세율 60%.
-\`2024.4.1.\` 이후 양도해야 기본세율 적용.`,
+                body: `취득일(잔금 지급일 또는 등기 접수일 중 빠른 날)부터 양도일까지 계산하며, 취득한 날도 넣습니다.
+예: 2022.3.31. 취득한 주택은 2024.3.30. 양도분부터 보유 2년 이상입니다.
+2023.3.30.~2024.3.29.에 양도하면 1년 이상 2년 미만이라 60%, 그 전에 양도하면 70% 세율을 적용합니다.`,
               },
               {
                 num: "02",
@@ -412,10 +436,11 @@ export default function TransferTaxGuidePage() {
               },
               {
                 num: "03",
-                title: "배우자 증여 후 이월과세 주의",
-                body: `배우자 또는 직계존비속에게 증여받은 자산을 \`5년 이내\` 양도하면
-증여 전 취득가액으로 양도차익을 계산합니다 (소득세법 §97의2 이월과세).
-절세 목적의 증여 후 단기 양도는 효과가 없을 수 있습니다.`,
+                title: "가족에게 증여받은 부동산의 이월과세",
+                body: `배우자 또는 직계존비속에게 증여받은 부동산을 ${CARRYOVER_PERIOD_YEARS.realEstate}년 이내(2022.12.31. 이전 증여분은 5년)에 양도하면
+증여한 사람의 취득가액으로 양도차익을 계산합니다 (소득세법 §97의2 이월과세).
+다만 이월과세로 계산한 세액이 적용하지 않은 세액보다 적은 경우, 이월과세를 적용하면 1세대1주택 양도에
+해당하게 되는 경우, 사업인정고시일부터 2년 이전에 증여받아 수용된 경우는 적용하지 않습니다 (같은 조 ②).`,
               },
             ].map((tip) => (
               <div key={tip.num} className="rounded-lg border bg-card p-5 flex gap-4">
@@ -444,13 +469,14 @@ export default function TransferTaxGuidePage() {
               {
                 q: "상속받은 주택의 취득일은 언제인가요?",
                 a: `상속에 의한 취득은 \`피상속인의 사망일(상속개시일)\`이 취득일입니다.
-피상속인이 오래전에 취득했더라도, 상속인 기준 보유 기간은 상속개시일부터 계산합니다.
-단, 동거봉양·상속 특례(소득세법 시행령 §155)를 적용하면 피상속인의 보유 기간을 승계받을 수 있습니다.`,
+1세대1주택 비과세의 보유·거주 기간은 상속개시일부터 계산하되, 상속개시 당시 피상속인과 같은 세대였다면
+같은 세대로서 피상속인과 함께 보유·거주한 기간을 더합니다 (소득세법 시행령 §154⑧3호).
+단기 양도 세율을 정하는 보유 기간은 피상속인이 취득한 날부터 계산합니다 (소득세법 §104②1호).`,
               },
               {
                 q: "다가구주택과 다세대주택의 세금 차이는?",
                 a: `다가구주택은 \`단독주택\` 유형으로 건물 전체를 1채로 봅니다.
-1세대1주택 비과세 적용 시 유리하지만, 일부 호실 임대 시 주택 수 판단에 유의해야 합니다.
+다만 호실별로 나누지 않고 하나의 매매단위로 양도하는 경우입니다 (소득세법 시행령 §155⑮).
 다세대주택은 \`공동주택\` 유형으로 각 호실이 개별 주택으로 인정됩니다.
 다세대를 다가구로 오인하는 실수에 주의하세요.`,
               },
@@ -463,9 +489,9 @@ export default function TransferTaxGuidePage() {
               },
               {
                 q: "부부가 공동명의로 보유한 주택은 주택 수 산정 시 어떻게 되나요?",
-                a: `공동명의 주택은 각 지분 보유자 모두에게 1주택으로 산정됩니다.
-부부 합산으로 주택 수를 계산하므로, 부부 각자 명의의 주택을 합산한 수가
-1세대 주택 수가 됩니다 (소득세법 §88 "1세대" 정의).`,
+                a: `주택 수는 세대 단위로 셉니다. 같은 세대인 부부가 1채를 공동명의로 보유하면 1세대 1주택이고,
+부부가 각자 다른 주택을 보유하면 합산합니다 (소득세법 §88 "1세대" 정의).
+세대가 다른 사람과 공동으로 소유한 주택은 공동 소유자 각자가 그 주택을 소유한 것으로 봅니다 (소득세법 시행령 §154의2).`,
               },
             ].map((faq, i) => (
               <details key={i} className="group border rounded-lg">
@@ -505,7 +531,7 @@ export default function TransferTaxGuidePage() {
         {/* 면책 안내 */}
         <p className="text-xs text-muted-foreground border-t pt-4">
           본 가이드는 일반적인 세법 정보를 제공하며, 개인별 상황에 따라 세금이 달라질 수 있습니다.
-          정확한 세금 계산은 세무사 상담을 권장합니다. (기준: 소득세법 2024.1.1. 개정 반영)
+          정확한 세금 계산은 세무사 상담을 권장합니다. (기준: 2026.12.23. 현행 소득세법)
         </p>
         <div className="pt-2">
           <HomeButton />
