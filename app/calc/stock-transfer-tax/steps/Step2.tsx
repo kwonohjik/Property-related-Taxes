@@ -207,7 +207,7 @@ export function Step2({ form, onChange, isMultiFiling = false }: Step2Props) {
               { value: "actual", label: "실가", description: "1주당 양도가액 × 주식수" },
               {
                 value: "exchange",
-                label: "교환 (PR-2)",
+                label: "교환",
                 description: "부동산·채무면제·현금 교환 (비상장·기타자산)",
               },
             ]}
