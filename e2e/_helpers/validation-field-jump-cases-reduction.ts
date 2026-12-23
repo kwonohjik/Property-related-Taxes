@@ -68,6 +68,19 @@ const phdRow = (label: string, phdMode: string): Row => ({
   name: "PHD 환산 모드(최초공시 가격)", prop: "phdFirstDisclosurePrice", message: new RegExp(`^${label} PHD 환산 모드`), patch: { [phdMode]: true },
 });
 
+/** §164⑦ 산식 괄호 단서(§164⑧ 준용) — 두 시점 합계가 같은 2005년 취득(최초공시 2005-04-30). 전기 자료를 받지 않으므로 환산 토글로 보낸다. */
+const SAME_SUM_ASSET = { acquisitionDate: "2005-04-09" };
+const provisoRow = (label: string, sfx: string, patch: Record<string, unknown> = {}, asset: Record<string, unknown> = {}): Row => ({
+  name: "§164⑦ 괄호 단서(§164⑧ 준용)", prop: "phdMode",
+  message: new RegExp(`^${label} 적용: 취득당시 기준시가 합계와 최초공시 당시 기준시가 합계가 같습니다`),
+  patch: {
+    [`phdMode${sfx}`]: true, [`phdFirstDisclosureDate${sfx}`]: "2005-04-30", [`phdFirstDisclosurePrice${sfx}`]: "200000000", [`phdLandAreaSqm${sfx}`]: "33.33",
+    [`phdLandPricePerSqmAtAcq${sfx}`]: "1400000", [`phdLandPricePerSqmAtFirst${sfx}`]: "1400000",
+    [`phdBuildingStdAtAcq${sfx}`]: "40000000", [`phdBuildingStdAtFirst${sfx}`]: "40000000", ...patch,
+  },
+  asset: { ...SAME_SUM_ASSET, ...asset },
+});
+
 // ── §99의3 ────────────────────────────────────────────────────────────────
 const n993Ok = { acquisitionType993: "from_builder", standardPriceAtAcquisition993: "100000000", exclusiveAreaSqm993: "84", houseType993: "apartment", firstContract993: "yes", standardPriceAt5Years: "150000000", standardPriceAtTransfer993: "300000000" };
 /** 종전 고급주택 단독주택 사실 — 이 중 한 칸만 비운다 (NH-02) */
@@ -83,6 +96,7 @@ const NEW_99_3 = table("new_99_3", hybrid("new_99_3"), n993Ok, n993Asset, [
   { name: "자기건설 사용승인일", prop: "usageApprovalDate993", message: /^§99의3 2호 적용: 사용승인일/, patch: { acquisitionType993: "self_built", usageApprovalDate993: "" } },
   { name: "매매계약일(자산 입력칸)", prop: "assetContractDate", message: /^§99의3 1호 적용: 매매계약일/, asset: { assetContractDate: "" } },
   phdRow("§99의3", "phdMode993"),
+  provisoRow("§99의3", "993"),
   { name: "PHD 환산 모드(토지면적)", prop: "phdLandAreaSqm", message: /^§99의3 PHD 환산 모드/, patch: { phdMode993: true, ...phdFilled(1) } },
   { name: "PHD 환산 모드(취득시 공시지가)", prop: "phdLandPricePerSqmAtAcq", message: /^§99의3 PHD 환산 모드/, patch: { phdMode993: true, ...phdFilled(2) } },
   { name: "PHD 환산 모드(최초공시시 공시지가)", prop: "phdLandPricePerSqmAtFirst", message: /^§99의3 PHD 환산 모드/, patch: { phdMode993: true, ...phdFilled(3) } },
@@ -107,6 +121,7 @@ const NEW_99 = table("new_99", hybrid("new_99"), n99Ok, {}, [
   { name: "자기건설 사용승인일", prop: "usageApprovalDate99", message: /^§99 적용: 자기건설 주택의 사용승인일/, patch: { acquisitionType99: "self_built", usageApprovalDate99: "" } },
   { name: "매매계약일", prop: "contractDate99", message: /^§99 적용: 매매계약일을 입력하세요/, patch: { contractDate99: "" } },
   phdRow("§99", "phdMode99"),
+  provisoRow("§99", "99"),
   { name: "취득시 기준시가", prop: "standardPriceAtAcquisition", message: /^§99 적용: 취득시 기준시가를 입력하세요/, patch: { standardPriceAtAcquisition99: "" } },
   { name: "전용면적", prop: "exclusiveAreaSqm", message: /^§99 적용: 전용면적/, patch: { exclusiveAreaSqm99: "" } },
   { name: "주택 유형(고급주택)", prop: "houseType99", message: /^§99 적용: 고급주택 판정을 위해 주택 유형/, patch: { houseType99: "" } },
@@ -128,6 +143,7 @@ const UNSOLD_98_8 = table("unsold_98_8", hybrid("unsold_98_8"), u988Ok, {}, [
   { name: "임대사업자등록일", prop: "rentalRegistrationDate988", message: /^§98의8 적용: 임대사업자등록일/, patch: { rentalRegistrationDate988: "" } },
   { name: "공실 구간 미완성", prop: "rentalVacancyPeriods988", message: /^§98의8 적용: 공실 구간의 시작일/, patch: { rentalVacancyPeriods988: [{ startDate: "2016-01-01", endDate: "" }] } },
   phdRow("§98의8", "phdMode988"),
+  provisoRow("§98의8", "988"),
   { name: "취득시 기준시가(5년 경과)", prop: "standardPriceAtAcquisition", message: /^§98의8 적용: 취득 후 5년 경과 양도는 취득시 기준시가/, patch: { standardPriceAtAcquisition988: "" } },
   { name: "5년 시점 기준시가", prop: "standardPriceAt5Years", message: /^§98의8 적용: 취득 후 5년 경과 양도는 취득 5년 시점/, patch: { standardPriceAt5Years988: "" } },
 ]);
@@ -143,6 +159,7 @@ const UNSOLD_98_3 = table("unsold_98_3", hybrid("unsold_98_3"), u983Ok, {}, [
   { name: "대지면적", prop: "landAreaSqm983", message: /^§98의3 적용: 수도권과밀억제권역 주택은 대지면적/, patch: { isOverconcentration983: "yes", landAreaSqm983: "", floorAreaSqm983: "100" } },
   { name: "연면적", prop: "floorAreaSqm983", message: /^§98의3 적용: 수도권과밀억제권역 주택은 연면적/, patch: { isOverconcentration983: "yes", landAreaSqm983: "500", floorAreaSqm983: "" } },
   phdRow("§98의3", "phdMode983"),
+  provisoRow("§98의3", "983"),
   { name: "취득시 기준시가(5년 경과)", prop: "standardPriceAtAcquisition", message: /^§98의3 적용: 취득 후 5년 경과 양도는 취득시 기준시가/, patch: { standardPriceAtAcquisition983: "" } },
   { name: "5년 시점 기준시가", prop: "standardPriceAt5Years", message: /^§98의3 적용: 취득 후 5년 경과 양도는 취득 5년 시점/, patch: { standardPriceAt5Years983: "" } },
 ]);
@@ -154,6 +171,7 @@ const UNSOLD_98_5 = table("unsold_98_5", hybrid("unsold_98_5"), u985Ok, {}, [
   { name: "공시 분양가격", prop: "announcedPrice985", message: /^§98의5 적용: 입주자 모집공고안에 공시된 분양가격\(원\)을 입력하세요/, patch: { announcedPrice985: "" } },
   { name: "매매가격", prop: "contractPrice985", message: /^§98의5 적용: 매매계약서상의 매매가격\(원\)을 입력하세요/, patch: { contractPrice985: "" } },
   phdRow("§98의5", "phdMode985"),
+  provisoRow("§98의5", "985"),
   { name: "취득시 기준시가(5년 경과)", prop: "standardPriceAtAcquisition", message: /^§98의5 적용: 취득 후 5년 경과 양도는 취득시 기준시가/, patch: { standardPriceAtAcquisition985: "" } },
   { name: "5년 시점 기준시가", prop: "standardPriceAt5Years", message: /^§98의5 적용: 취득 후 5년 경과 양도는 취득 5년 시점/, patch: { standardPriceAt5Years985: "" } },
 ]);
@@ -169,6 +187,7 @@ const UNSOLD_98_6 = table("unsold_98_6", hybrid("unsold_98_6"), u986Ok, {}, [
   { name: "임대사업자등록일", prop: "rentalRegistrationDate986", message: /^§98의6 2호 적용: 임대사업자등록일/, patch: { hoType986: "buyer_rented", rentalRegistrationDate986: "" } },
   { name: "공실 구간 미완성", prop: "rentalVacancyPeriods986", message: /^§98의6 2호 적용: 공실 구간의 시작일/, patch: { hoType986: "buyer_rented", rentalVacancyPeriods986: [{ startDate: "2012-01-01", endDate: "" }] } },
   phdRow("§98의6", "phdMode986"),
+  provisoRow("§98의6", "986"),
   { name: "취득시 기준시가(5년 경과)", prop: "standardPriceAtAcquisition", message: /^§98의6 적용: 취득 후 5년 경과 양도는 취득시 기준시가/, patch: { standardPriceAtAcquisition986: "" } },
   { name: "5년 시점 기준시가", prop: "standardPriceAt5Years", message: /^§98의6 적용: 취득 후 5년 경과 양도는 취득 5년 시점/, patch: { standardPriceAt5Years986: "" } },
 ]);
@@ -179,6 +198,7 @@ const UNSOLD_98_7 = table("unsold_98_7", hybrid("unsold_98_7"), u987Ok, {}, [
   { name: "매매계약일", prop: "contractDate987", message: /^§98의7 적용: 최초 매매계약일/, patch: { contractDate987: "" } },
   { name: "취득가액", prop: "acquisitionPrice987", message: /^§98의7 적용: 취득가액/, patch: { acquisitionPrice987: "" } },
   phdRow("§98의7", "phdMode987"),
+  provisoRow("§98의7", "987"),
   { name: "취득시 기준시가(5년 경과)", prop: "standardPriceAtAcquisition", message: /^§98의7 적용: 취득 후 5년 경과 양도는 취득시 기준시가/, patch: { standardPriceAtAcquisition987: "" } },
   { name: "5년 시점 기준시가", prop: "standardPriceAt5Years", message: /^§98의7 적용: 취득 후 5년 경과 양도는 취득 5년 시점/, patch: { standardPriceAt5Years987: "" } },
 ]);
@@ -191,6 +211,7 @@ const UNSOLD_99_2 = table("unsold_99_2", hybrid("unsold_99_2"), u992Ok, {}, [
   { name: "취득가액", prop: "acquisitionPrice992", message: /^§99의2 적용: 실거래 취득가액/, patch: { acquisitionPrice992: "" } },
   { name: "연면적", prop: "exclusiveAreaSqm992", message: /^§99의2 적용: 연면적/, patch: { exclusiveAreaSqm992: "" } },
   phdRow("§99의2", "phdMode992"),
+  provisoRow("§99의2", "992"),
   { name: "취득시 기준시가(5년 경과)", prop: "standardPriceAtAcquisition", message: /^§99의2 적용: 취득 후 5년 경과 양도는 취득시 기준시가/, patch: { standardPriceAtAcquisition992: "" } },
   { name: "5년 시점 기준시가", prop: "standardPriceAt5Years", message: /^§99의2 적용: 취득 후 5년 경과 양도는 취득 5년 시점/, patch: { standardPriceAt5Years992: "" } },
 ]);

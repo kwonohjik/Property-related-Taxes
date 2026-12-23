@@ -280,8 +280,13 @@ function resolveHouseValuation(
   const agency = rawInput.inheritedAcquisition?.assetKind === "house_apart"
     ? rawInput.inheritedAcquisition.apartFirstPriceAgency
     : undefined;
+  // 공동주택의 첫 가격 날짜는 따로 받는다 — `firstDisclosureDate`는 단독·다가구 칸(기본 2005-04-30)이다.
+  const apartFirstDate = rawInput.inheritedAcquisition?.assetKind === "house_apart"
+    ? rawInput.inheritedAcquisition.apartFirstPriceDate
+    : undefined;
   return calculateInheritanceHouseValuation({
     ...rawInput.inheritedHouseValuation,
+    ...(apartFirstDate && { firstDisclosureDate: apartFirstDate }),
     ...(agency && { apartFirstPriceAgency: agency }),
   });
 }

@@ -37,6 +37,8 @@ import { DEEMED_ACQUISITION_YEAR } from "@/lib/calc/transfer-163-9-base-date";
 import { sec163_9CauseLabel } from "@/lib/calc/transfer-163-9-base-date";
 import { filledLandPriceYearOf } from "@/lib/calc/building-std-batch-apply";
 import { landPriceFillPatch } from "@/lib/calc/building-std-batch-apply";
+import { inheritedHouseProvisoMessage } from "@/lib/calc/inherited-house-same-sum";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 
 // ─── 공시지가 조회 + 토지기준시가 서브 컴포넌트 ──────────────────────────
@@ -102,6 +104,8 @@ export function HouseValuationSection({ asset, onChange, transferDate }: Props) 
   const clauseLabel = isApart ? labels.clause : "§164⑦";
   // §164⑥·⑦ 산식 결과의 이름 — 개별 «환산 개별주택가격» / 공동주택 «환산 공동주택가격» (엔진 산식·결과 카드와 같은 함수)
   const convertedName = convertedHousePriceNames(labelAgency).sentence;
+  /** 산식 괄호 단서(§164⑧ 준용) 안내 — ⑧ 차단과 같은 함수. 떠 있으면 환산 결과를 보이지 않는다. */
+  const provisoMessage = inheritedHouseProvisoMessage(asset, transferDate ?? "");
 
   // 1990 이전 토지기준시가는 매 렌더 시 동기적으로 직접 계산 (useEffect 콜백 의존성 제거).
   // 엔진 측은 어차피 inheritedHouseValuation.pre1990 등급 데이터를 받아 자체 계산하므로
@@ -484,7 +488,7 @@ export function HouseValuationSection({ asset, onChange, transferDate }: Props) 
           const P_F = parseAmount(asset.inhHouseValHousePriceAtFirst) || 0;
           const sumA = landStdA + buildingA;
           const sumF = landStdF + buildingStdF;
-          const estimated = sumF > 0 && P_F > 0
+          const estimated = !provisoMessage && sumF > 0 && P_F > 0
             ? Math.floor(P_F * sumA / sumF)
             : null;
 
@@ -525,6 +529,13 @@ export function HouseValuationSection({ asset, onChange, transferDate }: Props) 
           );
         })()}
 
+        {provisoMessage && (
+          <ToneCard tone="amber">
+            <p className="text-xs" data-testid="inherited-house-same-sum-notice">{provisoMessage}</p>
+          </ToneCard>
+        )}
+
+        <div data-field="inhHouseValUseHousePriceOverride">
         <ToggleCard
           tone="amber"
           size="sm"
@@ -538,6 +549,7 @@ export function HouseValuationSection({ asset, onChange, transferDate }: Props) 
           }}
         >
           <FieldCard
+            field="inhHouseValHousePriceAtInheritanceOverride"
             label={`${acqTimeLabel} 주택가격`}
             unit="원"
             hint="별도 산정 근거가 있을 때 직접 입력 (국세청 기준시가, 감정가액 등)"
@@ -551,6 +563,7 @@ export function HouseValuationSection({ asset, onChange, transferDate }: Props) 
             />
           </FieldCard>
         </ToggleCard>
+        </div>
       </div>
     </div>
   );

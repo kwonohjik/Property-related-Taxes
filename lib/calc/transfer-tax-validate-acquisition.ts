@@ -27,6 +27,7 @@ import { successorAptResidenceOverflowMessage } from "./redev-field-scope";
 import type { AssetForm, TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { giftEstimatedModeError } from "./transfer-tax-validate-gift-163-9";
 import { sec164PartialInputError, sameAdjustmentPeriodError } from "./transfer-tax-validate-sec164";
+import { inheritedHouseProvisoMessage } from "./inherited-house-same-sum";
 import { clauseADeclarationError } from "./transfer-tax-validate-clause-a";
 import { postDeemedClauseARequiredError } from "./transfer-tax-validate-clause-a";
 import { multiParcelIgnoresAssetSec163_9 } from "./multi-parcel-sec163-9";
@@ -180,6 +181,13 @@ function validateAssetAcquisitionBranches(
   // 분기하지 않는다. **상속 상가 블록(:아래)보다 앞**이어야 증여 경로가 도달한다.
   const sec164Error = parcelSkipsSec163_9 ? null : sec164PartialInputError(asset, label);
   if (sec164Error) return sec164Error;
+  // §164⑥·⑦ 산식 괄호 단서(§164⑧ 준용) — 상속·증여 주택 환산은 전기 자료를 받지 않아 막는다. 직접 입력 칸으로 보낸다. 엔진 거울.
+  const houseProviso = parcelSkipsSec163_9 ? null : inheritedHouseProvisoMessage(asset, formTransferDate ?? "");
+  if (houseProviso)
+    return fieldError(
+      asset.inhHouseValUseHousePriceOverride ? "inhHouseValHousePriceAtInheritanceOverride" : "inhHouseValUseHousePriceOverride",
+      `${label}: ${houseProviso}`,
+    );
 
   // ⑧ §164⑧ 동일조정기간 환산 — 토글 ON인데 상대 기준시가가 비면 침묵 no-op이 된다.
   const sapError = sameAdjustmentPeriodError(asset, label, formTransferDate);

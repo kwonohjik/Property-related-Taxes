@@ -34,6 +34,11 @@ const parseArea = (raw: string | undefined): number =>
  * ⚠️ 자체 재구현 금지 — override를 놓쳐 dual-truth가 된다(D1/D2와 동일 계열).
  */
 export function derivePhdResidentialLandArea(asset: AssetForm): number {
+  return deriveMixedAreasOfForm(asset).residentialLandArea;
+}
+
+/** 겸용 부수토지 면적 파생(엔진 `computeDerivedAreas`에 폼 값을 넣은 것) — 주택·상가 부수토지를 함께 돌려준다. */
+export function deriveMixedAreasOfForm(asset: AssetForm): ReturnType<typeof computeDerivedAreas> {
   const landOv = (asset.mixedResidentialLandAreaOverride ?? "").trim();
   const commLandOv = (asset.mixedCommercialLandAreaOverride ?? "").trim();
   return computeDerivedAreas({
@@ -45,7 +50,7 @@ export function derivePhdResidentialLandArea(asset: AssetForm): number {
     // ⚠️ `||`·`??` 금지: parseArea는 항상 number를 반환해 `||`는 적법한 0을 덮어쓰고 `??`는 미발동.
     ...(landOv !== "" ? { residentialLandAreaOverride: parseArea(landOv) } : {}),
     ...(commLandOv !== "" ? { commercialLandAreaOverride: parseArea(commLandOv) } : {}),
-  }).residentialLandArea;
+  });
 }
 
 /**
