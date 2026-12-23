@@ -292,7 +292,17 @@ export function MixedUseCalculationSections({
           const ph = r.inputs;
           const fp = r.fourPartApportionment;
           // Case A 4부분 안분 활성 시 — 4부분(주택분토지·주택건물·상가분토지·상가건물) 합산 표시
-          const formula = fp ? (
+          const direct = r.acquisitionHousingPriceDirect === true;
+          const formula = direct ? (
+            <>
+              <FLine>
+                직접 입력한 가액 (§164⑧ 준용) — 취득시 합산기준시가 {fmtPlain(r.sumAtAcquisition)} = 최초공시 합산기준시가 {fmtPlain(r.sumAtFirstDisclosure)} (소득세법 시행령 §164⑦)
+              </FLine>
+              <FLine>
+                토지·건물 구분: 취득시 토지기준시가 {fmtPlain(r.landStdAtAcquisition)} : 건물기준시가 {fmtPlain(r.buildingStdAtAcquisition)}
+              </FLine>
+            </>
+          ) : fp ? (
             <>
               <FLine>
                 최초공시 개별주택가격 {fmtPlain(ph.firstDisclosureHousingPrice)} ×{" "}
@@ -330,7 +340,7 @@ export function MixedUseCalculationSections({
           );
           return (
             <Row
-              label={fp ? "  ▸ 환산 개별주택가격 (4부분 안분)" : "  ▸ 환산 개별주택가격"}
+              label={direct ? "  ▸ 취득당시 주택가액 (§164⑧ 준용 · 직접 입력)" : fp ? "  ▸ 환산 개별주택가격 (4부분 안분)" : "  ▸ 환산 개별주택가격"}
               value={fmtPlain(h.phdEstimatedAcqHousingPrice)}
               small
               formula={formula}

@@ -106,16 +106,16 @@ describe("A. 겸용주택 3-시점 환산", () => {
     expect(sameSumIssues(mixed({ usePreHousingDisclosure: false, mixedAcqHousingPrice: "190000000" }))).toHaveLength(0);
   });
 
-  it("2005.4.30. 전 상속은 환산을 끌 수 없으므로 직접 입력을 안내하지 않는다", () => {
+  it("2005.4.30. 전 상속은 환산을 끌 수 없으므로 토글 끄기 대신 준용 가액 칸으로 보낸다(계산은 mixed-163-9-direct-housing-price anchor)", () => {
     const [issue] = sameSumIssues(
       mixed({
         acquisitionCause: "inheritance", inheritanceStartDate: "2005-04-09", decedentAcquisitionDate: "1990-01-01", useEstimatedAcquisition: false,
         mixedHousingInheritedValueOverride: "100000000", mixedCommercialInheritedValueOverride: "100000000",
       }),
     );
-    expect(issue.message).toContain("이 앱으로 계산할 수 없습니다");
-    expect(issue.message).not.toContain("직접 입력하세요");
-    expect(issue.field).toBe("phdLandPricePerSqmAtFirst");
+    expect(issue.message).toContain("「취득당시 주택가액(§164⑧ 준용)」 칸에");
+    expect(issue.message).not.toContain("끄고");
+    expect(issue.field).toBe("mixedAcqHousingPrice");
   });
 
   it("날짜를 고쳐 치는 도중·빈칸이어도 던지지 않는다", () => {
