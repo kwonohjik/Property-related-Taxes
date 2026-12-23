@@ -146,6 +146,9 @@ describe.each([
     const detail = s.r.preHousingDisclosureDetail as PreHousingDisclosureResult;
     expect(detail.estimatedHousingPriceAtAcquisition).toBe(85_034_988);
     expect(detail.sec164_8?.denominator).toBe(123_577_066);
+    // 이월과세 적용 시나리오 카드의 취득가액도 같은 준용 가액에서 나온다(증여자 취득일 — 별도 호출)
+    const scenarioA = (s.r.carryoverTaxationDetail as { scenarioA: { acquisitionPrice: number } } | undefined)?.scenarioA;
+    if (_l !== "일반 주택") expect(scenarioA?.acquisitionPrice).toBe(detail.totalEstimatedAcquisitionPrice);
     const body = await buildMultiBody([f]);
     const sent = (body.properties as O[])[0].preHousingDisclosure as O;
     expect(sent).toMatchObject(PRIOR);
@@ -161,7 +164,8 @@ describe.each([
     delete phd.priorLandPricePerSqm;
     const m = await postMulti(body);
     expect(m.status).toBe(400);
-    expect(JSON.stringify(m.json)).toContain("전기");
+    // 엔진 오류가 아니라 서버 입력 검사가 막는다 — 고칠 칸을 가리킨다
+    expect(JSON.stringify(m.json)).toMatch(/preHousingDisclosure\.priorLandPricePerSqm.*전기/);
   });
   it("F-4 적용 뒤 최초공시일·지번이 바뀌면 전기 자료를 쓰지 않는다", () => {
     const a = make({}, true);
