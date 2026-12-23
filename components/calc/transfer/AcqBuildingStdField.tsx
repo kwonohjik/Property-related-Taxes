@@ -36,9 +36,16 @@ interface Props {
   variant: "proportional" | "separate" | "bundled";
   /** `proportional` hint의 «…주택가격» 이름 — 기본 «개별주택가격». 배율 초과 분리 카드가 주택 종류에 맞춰 넘긴다(호출부 대부분은 개별주택 전제). */
   priceName?: string;
+  /**
+   * 계산기 취득 기준일 — 기본 `asset.acquisitionDate`. 이월과세 소유자 분리는 **증여자 취득일**이다(소득세법 §97의2①1호 — 취득가액이 증여자 취득 당시 금액).
+   * 이월과세 자산의 `acquisitionDate`는 화면에 없는 잔재(기본 빈 값)라 그대로 넘기면 계산기가 엉뚱한 연도를 받는다(계획서 building-std-remaining-fixes §3 V-7).
+   */
+  acqRefDate?: string;
+  /** 이월과세(증여자 취득 당시 기준) — 라벨·hint를 「증여자 취득 당시」로 맞춘다(같은 블록 토지 칸·합계 라벨과 같은 문구 · Q-1 a). */
+  donorBasis?: boolean;
 }
 
-export function AcqBuildingStdField({ asset, onChange, transferDate, variant, priceName = "개별주택가격" }: Props) {
+export function AcqBuildingStdField({ asset, onChange, transferDate, variant, priceName = "개별주택가격", acqRefDate, donorBasis = false }: Props) {
   const proportional = variant === "proportional";
   const bundled = variant === "bundled";
   return (
@@ -46,11 +53,15 @@ export function AcqBuildingStdField({ asset, onChange, transferDate, variant, pr
       <div data-testid={proportional ? "acq-building-std-card" : bundled ? "bundled-building-std-acq-card" : "split-building-std-acq-card"}>
         <FieldCard
           field="buildingStandardPriceAtAcq"
-          label={proportional || bundled ? "취득시 건물 기준시가" : "취득시 건물기준시가"}
+          label={donorBasis ? "증여자 취득 당시 건물 기준시가" : proportional || bundled ? "취득시 건물 기준시가" : "취득시 건물기준시가"}
           required={proportional || bundled}
           unit="원"
           hint={
-            proportional
+            donorBasis
+              ? proportional
+                ? `국세청 건물 기준시가 산정 방법(건축물대장 연면적 기준)으로 구한 증여자 취득일 직전 고시분입니다(소득세법 §97의2①1호). ${priceName}(부수토지 포함)을 토지 기준시가 : 건물 기준시가 비율로 나누는 데 씁니다.`
+                : "건물분(소득세법 §99①1호 나목) — 국세청 건물 기준시가의 증여자 취득일 직전 고시분입니다(소득세법 §97의2①1호). 위 토지분과 더한 값이 증여자 취득 당시 기준시가입니다."
+              : proportional
               ? `국세청 건물 기준시가 산정 방법(건축물대장 연면적 기준)으로 구한 취득일 직전 고시분입니다. ${priceName}(부수토지 포함)을 토지 기준시가 : 건물 기준시가 비율로 나누는 데 씁니다.`
               : bundled
                 ? "건물분(소득세법 §99①1호 나목) — 국세청 건물 기준시가의 취득일 직전 고시분(§164③)입니다. 위 토지분과 더한 값이 취득시 기준시가입니다."
@@ -79,7 +90,7 @@ export function AcqBuildingStdField({ asset, onChange, transferDate, variant, pr
             landAreaM2: asset.acquisitionArea,
             // 기본정보 「건물 연면적」이 정본(anchor A-3).
             floorArea: asset.buildingFloorArea || undefined,
-            acquisitionDate: asset.acquisitionDate,
+            acquisitionDate: acqRefDate ?? asset.acquisitionDate,
             transferDate,
             // 취득시 위치지수 소스. 트랙 분기(취득 ≤2000이면 2001 기준)는 모달이 `pickAcqLocationIndexLandPrice`로 처리한다.
             // 별개 취득은 이 칸이 **토지 취득일** 기준 조회값이라, 건물 취득일과 공시지가 기준연도가 다르면
