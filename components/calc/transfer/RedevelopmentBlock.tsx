@@ -57,6 +57,7 @@ import { RedevelopmentValuationSection } from "./RedevelopmentValuationSection";
 import { RedevelopmentResidenceSplitSection } from "./RedevelopmentResidenceSplitSection";
 import { HouseholdBuildingCarryoverSection } from "./HouseholdBuildingCarryoverSection";
 import { RedevHoldingStartMapNotice } from "./RedevHoldingStartMapNotice";
+import { isRedevSuccessorApt } from "@/lib/calc/redev-acquisition-price-source";
 import { ImportedRedevRightFactsCard } from "./ImportedRedevRightFactsCard";
 import { HousingContribEstimatedSection } from "./HousingContribEstimatedSection";
 import {
@@ -163,6 +164,7 @@ export function RedevelopmentBlock({ asset, onChange, isOneHouseSingle, judgment
     <div className="space-y-3">
       {/* 상속·증여 종전자산 취득가액 안내 — §163⑨: 상속개시일/증여일 평가액을 취득가액(실가)으로 사용 */}
       <RedevelopmentDeemedAcquisitionNotice
+        isSuccessorApt={isRedevSuccessorApt(asset)}
         acquisitionCause={asset.acquisitionCause}
         isBurdenedGift={asset.transferType === "burdened_gift"}
         bgPreDeemed={isBgPreDeemedAsset(asset)}
@@ -424,7 +426,7 @@ export function RedevelopmentBlock({ asset, onChange, isOneHouseSingle, judgment
             )}
             <div className="pt-1 text-micro text-sky-700 dark:text-sky-300">
               ※ 시행령 §166④의 &ldquo;권리가액&rdquo;은 관리처분 인가일 기준 평가액이며 원조합원 전용 개념입니다.
-              승계조합원의 신축APT 취득가액은 시행령 §162①5호(상속·증여 시점 평가액) 또는 §97①(매매 실가)이 적용됩니다.
+              승계조합원의 신축APT 취득가액은 시행령 §163⑨(상속개시일·증여일 현재 평가액) 또는 §97①(매매 실가)이 적용됩니다.
             </div>
           </div>
         )}

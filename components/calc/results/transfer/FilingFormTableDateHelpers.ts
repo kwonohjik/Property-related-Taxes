@@ -5,6 +5,7 @@
  * 기존 import 경로 유지를 위해 원 파일이 같은 이름으로 re-export한다.
  */
 import { partAcquisitionDates } from "@/lib/calc/transfer-tax-split-acq-mode";
+import { isRedevSuccessorApt } from "@/lib/calc/redev-acquisition-price-source";
 import { baseCardId } from "@/lib/tax-engine/general-building-share-id";
 import { cardSuffixOf } from "@/lib/tax-engine/general-building-share-id";
 import { SHARE_ID_SEPARATOR } from "@/lib/tax-engine/general-building-share-id";
@@ -69,6 +70,15 @@ const MIXED_USE_LAND_CARD_IDS = new Set(["mu-house-land", "mu-comm-land", "mu-nb
 // ── 장특공제 보유/거주 분할 ────────────────────────────────────
 
 /**
+ * 신고서·명세서에 표시할 자산 취득일. 승계조합원 완공 APT는 준공일(사용승인서 교부일 — 소득세법 시행령 §162①4호)이다.
+ * 폼 `acquisitionDate`는 입주권을 승계한 날이라, 그대로 쓰면 합계 열이 준공일 기산 분기 열·세율과 어긋난다.
+ */
+export function displayAcquisitionDateOf(asset: import("@/lib/stores/calc-wizard-asset").AssetForm | undefined): string {
+  if (!asset) return "";
+  return (isRedevSuccessorApt(asset) && asset.redevCompletionDate) || asset.acquisitionDate || "";
+}
+
+/**
  * GB(일반건물) 카드 propertyId별 정확한 취득일 산출.
  *
  * 엔진 내부 카드의 acquisitionDate를 UI에서도 동일하게 표시하기 위한 도메인 매핑:
@@ -76,7 +86,7 @@ const MIXED_USE_LAND_CARD_IDS = new Set(["mu-house-land", "mu-comm-land", "mu-nb
  *  - 원건물 카드(building·building1) → 건물 취득일 (M-1a 이후 `acquisitionDate`가 건물 취득일)
  *  - 증축건물 카드(building2) → 증축일 (gbExtensionDate, 영 §162①4호 빠른 날 — 사례 33)
  *
- * 비-GB 자산은 asset.acquisitionDate 그대로 반환.
+ * 비-GB 자산은 `displayAcquisitionDateOf`(승계조합원 완공 APT만 준공일, 그 밖은 asset.acquisitionDate).
  *
  * 사용처: FilingFormTableAggregateHelpers·DetailedStatementHelpers (DRY).
  */
@@ -84,7 +94,7 @@ export function getAcqDateForCard(asset: import("@/lib/stores/calc-wizard-asset"
   if (!asset) return "";
   // 겸용 파트 카드(`mu-house-land#${자산id}` 등) — 토지 파트는 토지 취득일이다(④ `transfer-tax-api-mixed-use.ts`가 엔진에 보내는 값과 같은 식).
   if (asset.isMixedUseHouse && MIXED_USE_LAND_CARD_IDS.has(baseCardId(pid))) return partAcquisitionDates(asset).land;
-  if (asset.assetKind !== "general_building") return asset.acquisitionDate || "";
+  if (asset.assetKind !== "general_building") return displayAcquisitionDateOf(asset);
   // 🔴 지분(%) 분할 카드는 `building2#0` 꼴이라 접미사를 벗기고 봐야 한다 —
   //    안 벗기면 증축분 카드가 default로 떨어져 **증축일 대신 원건물 취득일**을 표시한다.
   // 채무 부분(매입분) 꼬리 카드는 부모 카드와 같은 파트다(열별 취득일은 `purchasedPartAcqDateOverride`가 먼저 정하고, 여기는 그 echo가 없을 때의 폴백).
