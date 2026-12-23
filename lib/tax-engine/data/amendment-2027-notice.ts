@@ -316,9 +316,9 @@ export function amendment2027Lines(notices: readonly Amendment2027Notice[] | und
 
 /**
  * 이 엔진이 2026.12.22. 공포 개정을 **어디까지 반영했는가**. 결과(`lawRevisionLevel`)에 실어 이력과 함께 저장한다.
- * 1 = 고지만(세액은 개정 전 규정). 2 = 감면 기한 연장(조특법 §77·§77의2 양도기한, §98의9·§71의2 취득기한). 세액을 바꾸는 PR마다 1 올린다. 표지가 없는 옛 결과는 0으로 읽는다.
+ * 1 = 고지만(세액은 개정 전 규정). 2 = 감면 기한 연장(조특법 §77·§77의2 양도기한, §98의9·§71의2 취득기한). 3 = 조특법 §133① 5년 한도에 §70·§69의4·종전 §66~§68 현물출자 이력 합산(부칙 §35② 포함)과 겸용주택 기사용 기본공제 차감. 세액을 바꾸는 PR마다 1 올린다. 표지가 없는 옛 결과는 0으로 읽는다.
  */
-export const CURRENT_LAW_REVISION_LEVEL = 2;
+export const CURRENT_LAW_REVISION_LEVEL = 3;
 
 /** 개정이 닿는 양도인가 — 2027.1.1. 이후 양도, 또는 2026.5.10. 이후 다주택 중과가 걸린 양도(부칙 §14②). */
 export function isAffectedByAmendment2027(transferDate: Date, isMultiHouseSurchargeApplied: boolean): boolean {
