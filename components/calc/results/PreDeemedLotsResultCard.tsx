@@ -16,6 +16,7 @@ import type { MatchedSubLot, StockTransferResult } from "@/lib/tax-engine/stock-
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { Frac } from "./shared/FormulaParts";
+import { supplementaryStdBasisLines } from "./shared/stock-valuation-basis-lines";
 import { PRE_DEEMED_PPI_FOOTNOTE } from "./PreDeemedAcquisitionResultCard";
 
 type Detail = NonNullable<StockTransferResult["preDeemedLotsDetail"]>;
@@ -100,6 +101,12 @@ export function PreDeemedLotsResultCard({ detail, matched }: { detail: Detail; m
               <strong>{shares(c1.clause1Shares)}</strong>주 · 그 외 <strong>{shares(c1.otherShares)}</strong>주 / 매도{" "}
               <strong>{num(c1.soldShares)}</strong>주.
             </p>
+            {c1.stdBasis &&
+              supplementaryStdBasisLines("의제취득일 현재", c1.stdBasis).map((line) => (
+                <p key={line} className="text-xs text-amber-800 dark:text-amber-200" data-testid="pre-deemed-lots-std-basis">
+                  {line}
+                </p>
+              ))}
 
             {c1.pooled ? (
               <p className="text-xs text-amber-800 dark:text-amber-200" data-testid="pre-deemed-lots-pooled">

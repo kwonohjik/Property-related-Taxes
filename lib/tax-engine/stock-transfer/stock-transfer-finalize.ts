@@ -45,7 +45,6 @@ export interface FinalizeStockResult {
   determinedTax: number;
   finalTax: number;
   localIncomeTax: number;
-  appliedRules: string[];
   /** 가산세 기준금액 — 「과소신고납부세액등」(§47조의3①). 결과 화면 산식 표시용 echo */
   penaltyBase?: number;
   /**
@@ -97,20 +96,6 @@ function resolvePenaltyRule(
   }
   return nonReport ? STOCK.SECTION_47_2_1_1_NO_REPORT : STOCK.SECTION_47_2_1_2_UNDER_REPORT;
 }
-
-/**
- * 가산세 적용 조문 전체 — 다종목에서 **종목별 표시를 걷어낼 때** 대조 집합으로 쓴다.
- * 가산세는 신고 단위 1회라 종목 카드에 조문만 남으면 「가산세 0인데 40% 배지」가 된다.
- */
-export const STOCK_PENALTY_RULE_REFS: readonly string[] = [
-  STOCK.SECTION_47_2_1_1_NO_REPORT,
-  STOCK.SECTION_47_2_1_2_UNDER_REPORT,
-  STOCK.SECTION_47_2_2_1_FRAUDULENT,
-  STOCK.SECTION_47_2_2_1_INTERNATIONAL_FRAUD,
-  STOCK.SECTION_47_2_NO_REPORT_FRAUDULENT,
-  STOCK.SECTION_47_2_NO_REPORT_INTERNATIONAL_FRAUD,
-  STOCK.SECTION_47_4_LATE_PAYMENT,
-];
 
 /**
  * 가산세 신고축 — 국내(`StockTransferInput`)·국외(`ForeignStockInput`) **공용**.
@@ -214,17 +199,12 @@ export function finalizeStockTax(
   /** 지방 기준 산출세액(국세 눈금) — §104①9호 주식만 산출세액과 다를 수 있다(`stock-local-basis.ts`) */
   localBasisTax = calculatedTax,
 ): FinalizeStockResult {
-  const appliedRules: string[] = [];
-
   // STEP 11: 전자신고 세액공제 (조특법 §104의8 · 조특령 §104의5① — 양도소득세는 예정신고, 2021-02-17 이후 양도분)
   const electronicFilingCredit = calcElectronicFilingCredit(
     input.isElectronicFiling,
     calculatedTax,
     isElectronicFilingCreditApplicable(input.filingType, input.transferDate),
   );
-  if (electronicFilingCredit > 0) {
-    appliedRules.push(STOCK.ELECTRONIC_FILING_CREDIT);
-  }
 
   /**
    * 결정세액 = 산출세액 − 세액공제.
@@ -237,11 +217,9 @@ export function finalizeStockTax(
 
   // STEP 10: 신고불성실 가산세
   const filing = computeStockFilingPenalty(determinedTax, input);
-  if (filing.ruleRef) appliedRules.push(filing.ruleRef);
 
   // STEP 10.5: 납부지연 가산세
   const latePaymentPenalty = computeStockLatePaymentPenalty(input);
-  if (latePaymentPenalty > 0) appliedRules.push(STOCK.SECTION_47_4_LATE_PAYMENT);
 
   // 최종세액 = 결정세액 + 가산세 (10원 미만 절사 — 국고금 관리법 §47①)
   const finalTax = Math.max(
@@ -260,7 +238,6 @@ export function finalizeStockTax(
     determinedTax,
     finalTax,
     localIncomeTax,
-    appliedRules,
     penaltyBase: filing.penaltyBase,
     ...(filing.fraudSplit ? { fraudSplit: filing.fraudSplit } : {}),
   };

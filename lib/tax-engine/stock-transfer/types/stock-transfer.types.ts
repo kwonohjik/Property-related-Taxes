@@ -961,6 +961,14 @@ export interface MatchedSubLot {
   preDeemedClause2PerShare?: number;
 }
 
+/** 한 시점 기준시가의 §165④ 보충평가 방법 echo — 결과 카드 안내 줄의 출처 */
+export interface SupplementaryStdBasis {
+  isHeavyRE: boolean;
+  section165_4Model: Section165_4Model;
+  netAssetOnlyReason?: string;
+  floorApplied: boolean;
+}
+
 export interface LotMatchingDetail {
   method: "specific" | "fifo" | "moving_avg";
   matched: MatchedSubLot[];
@@ -993,6 +1001,7 @@ export interface LotMatchingDetail {
     method: "estimated" | "sale_case";
     /** 의제취득일 현재 1주당 기준시가 — 환산 분자 · 개산공제 base (영 §163⑥4) */
     deemedStdPerShare: number;
+    stdBasis?: SupplementaryStdBasis;
     /** 매도 주식수 합 */
     soldShares: number;
     /** ① 채택 sub-lot 의 매도 주식수 합 (moving_avg 는 풀 비율 안분이라 소수 가능 — 표시용 근삿값) */
@@ -1275,6 +1284,8 @@ export type StockTransferResult = {
     clause1?: {
       method: "estimated" | "sale_case";
       deemedStdPerShare: number;
+      /** 매매사례 ① — 의제취득일 기준시가(§165④ 보충평가)의 평가 방법 */
+      stdBasis?: SupplementaryStdBasis;
       soldShares: number;
       clause1Shares: number;
       otherShares: number;
