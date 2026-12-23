@@ -71,6 +71,18 @@ describe("신고서 양식 — 합계 열 취득일자·보유기간", () => {
     expect(row("보유기간").total).toBe("0년 2월");
   });
 
+  it("승계조합원: 해당 없는 인가전·청산금 열은 일자·기간이 「-」이고, 원조합원은 종전대로 찍힌다", () => {
+    const values = (r: ReturnType<typeof result>, a: AssetForm, label: string) =>
+      buildRows(r, "redev-4split", form(a)).find((x) => x.label === label)!.values;
+    for (const label of ["양도일자", "취득일자", "보유기간"])
+      for (const col of ["preApproval", "settlement"]) expect(values(result(), asset(), label)[col], `${label} ${col}`).toBe("-");
+    expect(values(result(), asset(), "양도일자").postApprovalExistingHouse).toBe("2026-02-16");
+    // 대조군 — 같은 결과에서 승계 표시만 끄면 두 열에 일자가 찍힌다
+    const r = result();
+    const original = { ...r, redevelopmentDetail: { ...r.redevelopmentDetail!, successorMemberApplied: undefined } };
+    expect(values(original, asset({ redevIsSuccessorMember: "no" }), "취득일자").preApproval).not.toBe("-");
+  });
+
   it("다건 열도 같은 취득일이고, 원조합원은 종전 취득일 그대로다", () => {
     expect(getAcqDateForCard(asset(), "primary")).toBe("2025-12-02");
     expect(getAcqDateForCard(asset({ redevIsSuccessorMember: "no" }), "primary")).toBe("2020-04-15");

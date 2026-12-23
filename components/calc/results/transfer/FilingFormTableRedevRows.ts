@@ -83,6 +83,11 @@ export function fillRedev4SplitBranchData(
 
   // 일자·기간
   for (const [key, b] of branches) {
+    // 승계조합원은 §166 안분을 하지 않아 인가전·청산금 열이 비어 있다 — 0으로 채운 칸의 일자(준공일)를 찍지 않는다.
+    if (r.successorMemberApplied === true && key !== "postApprovalExistingHouse") {
+      for (const row of ["holdingPeriod", "acquisitionDate", "transferDate", "moveIn", "moveOut", "residencePeriod"]) setStr(row, key, "-");
+      continue;
+    }
     const hasMonths = (b.residenceMonths ?? 0) > 0;
     const ph = hasMonths ? "(개월수만 입력됨)" : "-";
     setStr("holdingPeriod", key, branchHoldingPeriod(b));
