@@ -205,6 +205,7 @@ import { nblCarryoverDeemedBeforeGift } from "@/lib/calc/nbl-carryover-deemed-be
 import { sumAssetGains } from "./transfer/exempt-gross-gain";
 import { sumFilingStageGains } from "./transfer/DetailedStatementRhPartialFormulas";
 import { aggregateNontaxableIncomeLabel } from "./transfer/DetailedStatementRhPartialFormulas";
+import { TRANSFER } from "@/lib/tax-engine/legal-codes";
 
 
 // ─── 메인 컴포넌트 ────────────────────────────────────────────
@@ -242,6 +243,11 @@ export function BundledAllocationCard({ apportionment, aggregated, ownershipMap,
    * `transfer.route.gb-fractional-cases.anchor.test.ts`) — 그때는 종전 안분 표가 맞다.
    */
   const shareOnlyAllocation = fractionalBundle && apportionment.apportioned.length === formData.assets.length;
+  /**
+   * 기준시가 열을 그리지 않는 표 — 축 B 지분 배분과, 이월과세 × 인수 채무의 증여분·매입분(한 물건을 채무 비율로 나눈 조각,
+   * 소득세법 §88 1호 후단 · `carryover-debt-route.ts`). 후자는 두 행에 같은 물건 전체 기준시가를 실어 합계가 2배로 읽혔다.
+   */
+  const hideStdColumn = shareOnlyAllocation || apportionment.legalBasis === TRANSFER.CARRYOVER_DEBT_PURCHASED_PART;
   /**
    * 출력 항목 선택 — 단건(`TransferTaxResultView`)과 동일한 패널.
    * 일반건물·일괄양도는 이 카드가 결과뷰 종착지인데 종전에는 패널 자체가 없어
@@ -392,7 +398,7 @@ export function BundledAllocationCard({ apportionment, aggregated, ownershipMap,
           <thead>
             <tr className="border-b text-xs text-muted-foreground">
               <th className="pb-1 pr-2 text-left font-normal">구분</th>
-              {!shareOnlyAllocation && <th className="pb-1 pr-2 text-right font-normal">기준시가</th>}
+              {!hideStdColumn && <th className="pb-1 pr-2 text-right font-normal">기준시가</th>}
               <th className="pb-1 pr-2 text-right font-normal">{shareOnlyAllocation ? "지분율" : "비율"}</th>
               <th className="pb-1 text-right font-normal">{shareOnlyAllocation ? "양도가액" : "안분 양도가액"}</th>
             </tr>
@@ -401,7 +407,7 @@ export function BundledAllocationCard({ apportionment, aggregated, ownershipMap,
             {apportionment.apportioned.map((a) => (
               <tr key={a.assetId} className="border-b last:border-0 text-sm">
                 <td className="py-1.5 pr-2">{a.assetLabel}</td>
-                {!shareOnlyAllocation && (
+                {!hideStdColumn && (
                   <td className="py-1.5 pr-2 text-right font-mono tabular-nums">
                     {formatKRW(a.standardPriceAtTransfer)}
                   </td>
@@ -418,7 +424,7 @@ export function BundledAllocationCard({ apportionment, aggregated, ownershipMap,
           <tfoot>
             <tr className="font-semibold text-sm">
               <td className="pt-2 pr-2">합계</td>
-              {!shareOnlyAllocation && (
+              {!hideStdColumn && (
                 <td className="pt-2 pr-2 text-right font-mono tabular-nums">
                   {/* 행에 그린 기준시가의 합 — 엔진 `totalStandardAtTransfer`는 안분 분모(구분 기재 아닌 자산만)라
                       전부 구분 기재(실가)면 0이 되어 「600,000 + 400,000 = 0」으로 찍혔다. */}

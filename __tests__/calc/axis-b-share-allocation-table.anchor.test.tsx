@@ -34,6 +34,7 @@ import { runCalc } from "./_helpers/redev-one-house-route";
 import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
 import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { BundledAllocationCard } from "@/components/calc/results/BundledAllocationCard";
+import { TRANSFER } from "@/lib/tax-engine/legal-codes";
 
 beforeEach(() => {
   vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates());
@@ -176,5 +177,22 @@ describe("범위 가드 — 다른 물건 함께 양도는 종전 표", () => {
     const foot = [...table.querySelectorAll("tfoot td")].map((e) => e.textContent);
     expect(foot[0]).toBe("합계");
     expect(foot[1]).toBe("1,000,000");
+  });
+
+  it("AB-6 이월과세 × 인수 채무(증여분·매입분 — 한 물건을 채무 비율로 나눈 조각, §88 1호 후단) → 기준시가 열 없음(두 행에 물건 전체 기준시가가 실려 합계가 2배로 읽혔다)", async () => {
+    const f = companionForm();
+    const r = await runCalc(f);
+    const base = r.json.data.apportionment;
+    const row = (i: number, price: number, ratio: number) => ({ ...base.apportioned[i], standardPriceAtTransfer: 500_000_000, allocatedSalePrice: price, displayRatio: ratio, saleMode: "actual" });
+    // `carryover-debt-route.ts` buildApportionment와 같은 모양 — 두 행 모두 같은 물건 전체 기준시가 · 분모 0
+    const apportionment = { ...base, apportioned: [row(0, 900_000_000, 0.6), row(1, 600_000_000, 0.4)], totalStandardAtTransfer: 0, legalBasis: TRANSFER.CARRYOVER_DEBT_PURCHASED_PART };
+    const c = render(
+      <BundledAllocationCard apportionment={apportionment} aggregated={r.json.data.aggregated} formData={f} ownershipMap={new Map()} onBack={() => {}} onReset={() => {}} />,
+    ).container;
+    const table = [...c.querySelectorAll("table")].find((t) => (t.closest("div")?.querySelector("h3")?.textContent ?? "") === "양도가액 안분")!;
+    expect([...table.querySelectorAll("th")].map((e) => e.textContent)).toEqual(["구분", "비율", "안분 양도가액"]);
+    expect([...table.querySelectorAll("tbody tr")].map((tr) => tr.querySelectorAll("td").length)).toEqual([3, 3]);
+    expect(table.textContent).not.toContain("1,000,000,000");
+    expect([...table.querySelectorAll("tfoot td")].map((e) => e.textContent)).toEqual(["합계", "100%", "1,500,000,000"]);
   });
 });

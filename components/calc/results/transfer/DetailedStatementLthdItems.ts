@@ -12,6 +12,9 @@ import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
 import { isTable2Applied } from "@/components/calc/results/transfer/lthd-split-display";
 import { table2Fallback } from "@/components/calc/results/transfer/lthd-split-display";
 import { withLthdPartSteps } from "@/components/calc/results/transfer/lthd-split-display";
+import { breakdownFilingCodeSource } from "@/components/calc/results/transfer/filing-form-codes";
+import { resolveLthdFilingKind } from "@/components/calc/results/transfer/filing-form-codes";
+import type { LthdFilingKind } from "@/components/calc/results/transfer/filing-form-codes";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import type { PerPropertyBreakdown } from "@/lib/tax-engine/types/transfer-aggregate.types";
 import { calcLongTermRate } from "@/lib/tax-engine/transfer-tax-mixed-use-helpers";
@@ -63,6 +66,18 @@ interface LthdItemsArgs {
   transferDateOf: (propertyId: string) => string;
 }
 
+/** 다건 명세서 장특 줄의 자산별 적용 표 묶음 이름 — 부표1 ⑯ 코드 종류와 1:1(`Record`라 종류가 늘면 컴파일러가 누락을 잡는다). */
+const LTHD_TABLE_GROUP_LABEL: Record<LthdFilingKind, string> = {
+  one_house_table2: "표2",
+  general_table1: "표1",
+  excluded: "적용 배제",
+  rental_97_3: `${TRANSFER_REDUCTION_ARTICLE.RENTAL_97_3} 특례`,
+  rental_97_4: `${TRANSFER_REDUCTION_ARTICLE.RENTAL_97_4} 추가공제`,
+  unsold_98_2: `${TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2}① 특칙(표2 보유기간별)`,
+};
+/** ⑯처럼 단정하지 않는 자산(토지·건물 분리·재개발) */
+const LTHD_TABLE_GROUP_UNDETERMINED = "자산 안에서 표1·표2 구분(자산별 펼침 참고)";
+
 /** 3단계 항목(`ltDeduction` 외 부분별 행)을 `items`에 set 한다. */
 export function setLongTermDeductionItems(
   items: Map<string, StatementItem>,
@@ -111,19 +126,25 @@ export function setLongTermDeductionItems(
   // 표2 여부는 엔진 신호가 정본이다 — sub-step이 없을 때의 대체 판정은 `table2Fallback`(새 결과=표1 · 옛 결과=거주 ≥ 24개월).
   // 다건·묶음은 어댑터 결과(`aggregateToFilingResult`)에 표2 신호(자산별 sub-step·`lthdTable2OneHouseAxis`)가 없어 대표 자산의
   // 거주 개월수로 떨어졌다 — 표1로 공제한 묶음(⑳ B 주택 + 부수토지 등)에도 「표2 적용 (거주 ≥ 24개월)」이 붙었다.
-  // 자산별 결과의 엔진 sub-step(없으면 집계 echo를 얹은 것 — 신고서 자산 열 ⑯ 코드와 같은 입력 `withLthdPartSteps`)으로 판정한다.
+  // 자산마다 같은 화면 신고서 자산 열 ⑯ 코드의 판정(`resolveLthdFilingKind` — 엔진 sub-step·집계 echo·§98의2·§97의3·4 echo)을
+  // 그대로 쓴다(single-source). 토지·건물 분리·재개발은 한 자산 안에 표1·표2가 섞일 수 있어 ⑯처럼 단정하지 않는다.
   // 공제 0인 자산은 어느 표도 쓰지 않아 제외한다.
-  const assetUsesTable2 = (p: PerPropertyBreakdown) => isTable2Applied(withLthdPartSteps(p), residenceMsOf(p.propertyId) >= 24);
   const lthdAssets = isAggregate ? properties.filter((p) => p.longTermHoldingDeduction > 0) : [];
-  const table2Assets = lthdAssets.filter(assetUsesTable2);
-  const aggTableMixed = table2Assets.length > 0 && table2Assets.length < lthdAssets.length;
+  const groupOf = (p: PerPropertyBreakdown): string => {
+    const kind = resolveLthdFilingKind(breakdownFilingCodeSource(p), !!(p.splitDetail || p.redevelopmentDetail));
+    return kind ? LTHD_TABLE_GROUP_LABEL[kind] : LTHD_TABLE_GROUP_UNDETERMINED;
+  };
+  const groups = new Map<string, string[]>();
+  for (const p of lthdAssets) groups.set(groupOf(p), [...(groups.get(groupOf(p)) ?? []), p.propertyLabel]);
+  const onlyGroup = groups.size === 1 ? [...groups.keys()][0] : undefined;
+  const aggUniform = onlyGroup === LTHD_TABLE_GROUP_LABEL.one_house_table2 || onlyGroup === LTHD_TABLE_GROUP_LABEL.general_table1;
+  const aggTableMixed = groups.size > 0 && !aggUniform;
   const useTable2 =
-    lthdAssets.length > 0 ? table2Assets.length > 0 : isTable2Applied(result.steps, table2Fallback(result, residenceMs));
+    lthdAssets.length > 0
+      ? groups.has(LTHD_TABLE_GROUP_LABEL.one_house_table2) || (aggTableMixed && lthdAssets.some((p) => isTable2Applied(withLthdPartSteps(p), false)))
+      : isTable2Applied(result.steps, table2Fallback(result, residenceMs));
   const mixedTableNote = aggTableMixed
-    ? `자산별 적용 표 상이 — 표2: ${table2Assets.map((p) => p.propertyLabel).join(", ")} · 표1: ${lthdAssets
-        .filter((p) => !table2Assets.includes(p))
-        .map((p) => p.propertyLabel)
-        .join(", ")}`
+    ? `자산별 적용 표 — ${[...groups].map(([g, labels]) => `${g}: ${labels.join(", ")}`).join(" · ")}`
     : undefined;
   const tableBasis = aggTableMixed ? "소득세법 §95② 표1·표2" : useTable2 ? "소득세법 §95② 표2" : "소득세법 §95② 표1";
   const totalLth = isAggregate
