@@ -279,6 +279,13 @@ export interface GeneralBuildingFormSlice {
    */
   gbBuildingInheritedValue: string;
   /**
+   * 일반건물 **파트별** 상속·증여 취득세 등 부대비용(원, 100% 기준) — 소득세법 시행령 §163①1호 → §89①3호.
+   * 그 파트의 §163⑨ 취득가액(평가액 · 단서 구간이면 영 §164 가액과 큰 금액)에 더한다(④ `gbSec1639Acquisition`).
+   * 노출·전송 술어 `gbInheritanceIncidentalPartState` — 계획서 docs/00-pm/inheritance-incidental-remaining-closed.plan.md C-1.
+   */
+  gbLandInheritanceIncidentalCost: string;
+  gbBuildingInheritanceIncidentalCost: string;
+  /**
    * 건물 파트 **피상속인 취득일** (YYYY-MM-DD) — 분리 ON + 건물 상속일 때 건물 카드에서 받는다
    * (2026-09-30 D3). 「소득세법」 제95조 제4항·제104조 제2항 제1호 단기보유 통산의 기산일이다.
    * 비우면 토지도 상속인 경우 토지의 피상속인 취득일(`decedentAcquisitionDate`)을 쓴다(엔진 fallback과 같다).

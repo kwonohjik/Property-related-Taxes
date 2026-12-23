@@ -31,6 +31,7 @@ import { CarryoverGiftBlock } from "./CarryoverGiftBlock";
 import { CarryoverPartsSaleAxis } from "./CarryoverPartsSaleAxis";
 import { NewConstructionDateBlock } from "./NewConstructionDateBlock";
 import { GeneralBuildingAcquisitionCards } from "./GeneralBuildingAcquisitionCards";
+import { GbInheritanceIncidentalCostFields } from "./GbInheritanceIncidentalCostFields";
 import { FamilyBusinessInheritanceTransferSection } from "./FamilyBusinessInheritanceTransferSection";
 import { deriveLegacyPartAcqMode } from "@/lib/calc/transfer-tax-split-acq-mode";
 import { giftEstimationClearPatch } from "@/lib/calc/transfer-tax-split-acq-mode";
@@ -88,13 +89,17 @@ export function CompanionAcquisitionCauseSection({
   // 일반건물(토지+건물 일괄) — 토지/건물 2카드로 분리 표시
   if (asset.assetKind === "general_building") {
     return (
-      <GeneralBuildingAcquisitionCards
-        asset={asset}
-        onChange={onChange}
-        transferDate={transferDate}
-        shareAcquisitionOnly={shareAcquisitionOnly}
-        isFractionalSplit={isFractionalSplit}
-      />
+      <>
+        <GeneralBuildingAcquisitionCards
+          asset={asset}
+          onChange={onChange}
+          transferDate={transferDate}
+          shareAcquisitionOnly={shareAcquisitionOnly}
+          isFractionalSplit={isFractionalSplit}
+        />
+        {/* 토지분·건물분 상속·증여 부대비용(3차 C-1) — 파트 카드가 취득가액을 받으므로 자산 단위 칸 대신 파트별 칸 */}
+        <GbInheritanceIncidentalCostFields asset={asset} onChange={onChange} />
+      </>
     );
   }
 

@@ -6,6 +6,7 @@
  */
 import { Fragment } from "react";
 import { splitPartIncidentalNote } from "@/components/calc/results/transfer/split-acq-text";
+import { gbPartIncidentalNote } from "@/components/calc/results/transfer/split-acq-text";
 import { type R, C, s, fmt, fmtRate, num, str, bool } from "./ResultPdfPrimitives";
 import { PdfNoteSection } from "./ResultPdfNoteSection";
 import { donorBuiltPenaltyView, resultDonorBuiltEchoes } from "@/lib/tax-engine/transfer-tax-carryover-donor-display";
@@ -687,6 +688,9 @@ export function TransferMultiSection({ r, selectedSectionIds, codeRows }: { r: R
 /** 영 §163⑨ 단서 1호·2호 채택값 주석 — 화면 합산 신고서(`FilingFormTableAggregateHelpers` acqNotes)와 같은 leaf·문구(#11). */
 function acqBasisNotesOf(p: R): string[] {
   const split = p.splitDetail as SplitGainResult | undefined;
+  // 일반건물 파트 카드 — 상속·증여 부대비용(3차 C-1 · 화면 합산 신고서와 같은 leaf)
+  const gbIncidental = gbPartIncidentalNote({ propertyId: str(p.propertyId) ?? "", inheritanceIncidentalCost: num(p.inheritanceIncidentalCost) });
+  if (gbIncidental) return [gbIncidental];
   return split
     ? summarizeSplitGain(split).parts.flatMap((part) => {
         const basis = splitAcqBasisView(part);

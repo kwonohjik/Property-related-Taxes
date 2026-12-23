@@ -122,6 +122,19 @@ export function splitPartIncidentalNote(sd: SplitGainResult, part: { key: "land"
   return v > 0 ? `${part.label} 취득가액에 취득세 등 부대비용 ${fmt(v)} 포함 (${TRANSFER.INHERITED_INCIDENTAL_COST})` : undefined;
 }
 
+/**
+ * 일반건물 파트 카드(합산 결과 행) — 그 토지·건물 취득가액(§163⑨ 평가액 · 단서 max 뒤)에 들어 있는 상속·증여 취득세 등 부대비용
+ * (계획서 inheritance-incidental-remaining-closed.plan.md C-1). 상세명세서 · 합산 신고서 · PDF가 같은 문장을 쓴다.
+ * 사업용·비사업용으로 나뉜 토지 카드의 값은 나누기 전 토지분 전체 금액이다.
+ */
+export function gbPartIncidentalNote(p: { propertyId: string; inheritanceIncidentalCost?: number }): string | undefined {
+  const v = p.inheritanceIncidentalCost ?? 0;
+  if (!(v > 0)) return undefined;
+  const id = baseCardId(p.propertyId);
+  const label = id === "land" ? "토지분" : id.startsWith("land") ? "토지분 전체(사업용·비사업용으로 나누기 전)" : "건물분";
+  return `${label} 취득가액에 취득세 등 부대비용 ${fmt(v)} 포함 (${TRANSFER.INHERITED_INCIDENTAL_COST})`;
+}
+
 export function splitAcqFormulaText(sd: SplitGainResult | undefined): string | undefined {
   if (!sd) return undefined;
   const s = summarizeSplitGain(sd);

@@ -161,6 +161,9 @@ export function applyShareScale(
     // 둘 다 상속(C1) 실가 분기가 파트 슬롯보다 먼저 읽는 상속개시일 평가액(영 §163⑨) — 100% 기준 입력. 빠지면 지분 100%로 새어 과소과세.
     "inheritedLandValue",
     "inheritedBuildingValue",
+    // 위 평가액·파트 슬롯에 이미 들어간 상속·증여 부대비용의 각주 echo(3차 C-1) — 같은 100% 기준이라 같이 줄인다(각주 ≠ 칸 값 방지).
+    "landInheritanceIncidentalCost",
+    "buildingInheritanceIncidentalCost",
     // 파트별 매매사례가액(영 §176의2③1호) — 100% 기준 입력. 빠지면 지분 100%로 새어 **과소과세**(F-7).
     "landSalesCaseValue",
     "buildingSalesCaseValue",

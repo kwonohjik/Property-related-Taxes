@@ -11,6 +11,7 @@
  * 데이터 출처: `result.generalBuildingValuationDetail` (GeneralBuildingOutput).
  */
 
+import { gbPartIncidentalNote } from "./split-acq-text";
 import type { GeneralBuildingOutput } from "@/lib/tax-engine/general-building-valuation";
 import type { PerPropertyBreakdown } from "@/lib/tax-engine/types/transfer-aggregate.types";
 import type { GbSec1639Basis } from "@/lib/tax-engine/types/general-building.types";
@@ -278,14 +279,17 @@ export function buildGbAcquisitionFormula(
    * 우변에 그 값을 적으므로 그대로 두면 **좌변이 우변을 만들지 못한다**(산식 = 공제 전 취득가액).
    * 공제 전 값(`+ 감가상각비`)으로 산식을 만들고 마지막 줄에 공제를 덧붙인다 — 값이 산식 끝에서 자기를 만든다.
    */
+  // 상속·증여 부대비용(3차 C-1) — 값은 이미 파트 취득가액 안에 있다. 산식 근거 문구(「상속개시일 평가액」 등)와 값이 어긋나 보이지 않게 각주를 단다.
+  const incidental = gbPartIncidentalNote(p);
+  const withNote = (f: string | undefined) => (f !== undefined && incidental ? `${f} ※ ${incidental}` : f);
   const dep = p.depreciationAmount ?? 0;
   if (dep > 0) {
     const gross = buildGbAcquisitionFormulaCore({ ...p, acquisitionPrice: p.acquisitionPrice + dep, depreciationAmount: undefined }, gb, asset, burdenedGift);
     return gross === undefined
       ? undefined
-      : `${gross}\n        − 감가상각비 ${fmt(dep)} (소득세법 §97③ — 건물분 취득가액에서 공제) = ${fmt(p.acquisitionPrice)}`;
+      : withNote(`${gross}\n        − 감가상각비 ${fmt(dep)} (소득세법 §97③ — 건물분 취득가액에서 공제) = ${fmt(p.acquisitionPrice)}`);
   }
-  return buildGbAcquisitionFormulaCore(p, gb, asset, burdenedGift);
+  return withNote(buildGbAcquisitionFormulaCore(p, gb, asset, burdenedGift));
 }
 
 function buildGbAcquisitionFormulaCore(

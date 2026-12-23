@@ -24,6 +24,7 @@ import type { GbBlockView, GbShareBlockView } from "@/components/calc/results/tr
 import type { GbPreDeemedEcho } from "@/lib/tax-engine/types/general-building.types";
 import type { GbSec1639Basis } from "@/lib/tax-engine/types/general-building.types";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes";
+import { shareIndexOf } from "@/lib/tax-engine/general-building-share-id";
 import type { PreDeemedPurchaseDetail } from "@/lib/tax-engine/types/transfer-pre-deemed-purchase.types";
 
 /** §163⑨ 상속 블록의 파트 라벨 — 의제취득일 전 상속 파트는 엔진이 채택한 후보를 따른다(PR-4). */
@@ -49,6 +50,8 @@ interface InheritUnit {
   converted: (kind: "land" | "building") => boolean;
   /** 파트 카드의 §163⑨ 근거 echo — 단서(영 §164④·⑤ 가액) 채택이면 `adopted: "sec164"`(R-c07-03). */
   basis: (kind: "land" | "building") => GbSec1639Basis | undefined;
+  /** 파트 취득가액에 들어 있는 상속·증여 취득세 등 부대비용(3차 C-1 · 카드 echo) — 라벨(「상속개시일 평가액」)과 값이 어긋나 보이지 않게 덧붙인다. */
+  incidental: (kind: "land" | "building") => number | undefined;
 }
 
 const shareName = (s: GbShareBlockView) =>
@@ -128,6 +131,12 @@ export function GbResultBlocks({ view }: { view: GbBlockView }) {
     (d.assetCards ?? []).find((c) =>
       c.sec1639Basis &&
       (kind === "land" ? c.propertyType === "land" : c.propertyType === "general_building_unit" && !c.propertyId.includes("building2")))?.sec1639Basis;
+  /** 파트 카드 echo(`inheritanceIncidentalCost`) — 지분 분할이면 그 지분 카드만(`shareIndexOf`). 사업용·비사업용으로 나뉜 토지 카드는 같은 값을 가진다. */
+  const partIncidental = (kind: "land" | "building", shareKey?: string) =>
+    (d.assetCards ?? []).find((c) =>
+      c.inheritanceIncidentalCost &&
+      (shareKey === undefined || String(shareIndexOf(c.propertyId)) === shareKey) &&
+      (kind === "land" ? c.propertyType === "land" : c.propertyType === "general_building_unit" && !c.propertyId.includes("building2")))?.inheritanceIncidentalCost;
   const units: InheritUnit[] = view.shares
     ? view.shares.map((s) => ({
         key: s.key,
@@ -139,6 +148,7 @@ export function GbResultBlocks({ view }: { view: GbBlockView }) {
         acq: s.partAcquisitionPrice,
         converted: s.partConverted,
         basis: s.partSec1639Basis,
+        incidental: (kind) => partIncidental(kind, s.key),
       }))
     : [{
         key: "",
@@ -149,6 +159,7 @@ export function GbResultBlocks({ view }: { view: GbBlockView }) {
         acq: view.partAcquisitionPrice,
         converted: partConverted,
         basis: partBasis,
+        incidental: (kind) => partIncidental(kind),
       }];
   const inheritedUnits = units.filter((u) => u.land || u.building);
   /**
@@ -226,6 +237,11 @@ export function GbResultBlocks({ view }: { view: GbBlockView }) {
                       <span className="ml-1 text-violet-700 dark:text-violet-400">
                         {u[kind] ? PRE_DEEMED_ADOPTED_LABEL[adoptedOf(u, kind)] : "(상속 아님 — 종전 산정)"}
                       </span>
+                      {u.incidental(kind) !== undefined && (
+                        <span className="ml-1 text-violet-700 dark:text-violet-400" data-testid="gb-inherited-incidental-note">
+                          + 취득세 등 부대비용 {formatKRW(u.incidental(kind)!)} ({TRANSFER.INHERITED_INCIDENTAL_COST})
+                        </span>
+                      )}
                     </span>
                     <span className="font-mono tabular-nums font-semibold whitespace-nowrap">
                       {formatKRW(acq)}

@@ -13,6 +13,7 @@ import { gbPreDeemedClauseAFields } from "./gb-pre-deemed";
 import { bgCollateralForcesStdAcq } from "./burdened-gift-collateral-win";
 import { bgAnyCarryover } from "./bg-carryover-parts";
 import { multiplyByArea } from "@/lib/tax-engine/area-utils";
+import { gbInheritanceIncidentalCostOf } from "./inheritance-incidental-cost";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 import type { GbSec1639Basis } from "@/lib/tax-engine/types/general-building.types";
 
@@ -104,8 +105,17 @@ export function gbSec1639Acquisition(asset: AssetForm, transferDate: string | un
 
   const reportedLandValue = parseAmount(asset.publishedValueAtInheritance);
   const reportedBuildingValue = parseAmount(asset.gbBuildingInheritedValue);
-  const inheritedLandValue = compareSec164(reportedLandValue, landSec164Applies, sec164LandTotal);
-  const inheritedBuildingValue = compareSec164(reportedBuildingValue, buildingSec164Applies, sec164BuildingValue);
+  /**
+   * 상속·증여 취득세 등 부대비용(영 §163①1호 → §89①3호) — 단서 max **뒤** 그 파트 취득가액에 더한다(3차 C-1 · Q-1 a).
+   * C1 평가액(`inherited*Value`)·파트 슬롯(`*PartPrice`)이 모두 이 값을 쓰므로 실가 C1·파트 입력·환산 경로의 실가 파트·
+   * 의제취득일 전 ①② 채택이 한 곳에서 닿는다. ①②(`preDeemedFields`)·근거 echo(`*Sec1639Basis`)는 평가액 그대로 —
+   * ③과의 비교에는 넣지 않는다(V-1 · ③이 이기면 환산 파트라 슬롯을 읽지 않아 부대비용 0).
+   */
+  const landIncidental = gbInheritanceIncidentalCostOf(asset, "land");
+  const buildingIncidental = gbInheritanceIncidentalCostOf(asset, "building");
+  const withIncidental = (v: number | undefined, inc: number) => (v && inc > 0 ? v + inc : v);
+  const inheritedLandValue = withIncidental(compareSec164(reportedLandValue, landSec164Applies, sec164LandTotal), landIncidental);
+  const inheritedBuildingValue = withIncidental(compareSec164(reportedBuildingValue, buildingSec164Applies, sec164BuildingValue), buildingIncidental);
   /**
    * 상속 필드 — **양 경로 모두**에 싣는다.
    *
@@ -170,18 +180,21 @@ export function gbSec1639Acquisition(asset: AssetForm, transferDate: string | un
 
   const landPartPrice = acquisitionByInheritance
     ? inheritedLandValue
-    : compareSec164(
-        parseAmount(asset.landAcquisitionPrice),
-        isLandGift && landSec164Applies,
-        sec164LandTotal,
+    : withIncidental(
+        compareSec164(parseAmount(asset.landAcquisitionPrice), isLandGift && landSec164Applies, sec164LandTotal),
+        landIncidental,
       );
   const buildingPartPrice = buildingAcquisitionByInheritance
     ? inheritedBuildingValue
-    : compareSec164(
-        parseAmount(asset.buildingAcquisitionPrice),
-        isBuildingGift && buildingSec164Applies,
-        sec164BuildingValue,
+    : withIncidental(
+        compareSec164(parseAmount(asset.buildingAcquisitionPrice), isBuildingGift && buildingSec164Applies, sec164BuildingValue),
+        buildingIncidental,
       );
+  /** 파트 취득가액에 들어간 부대비용 — 결과 카드 각주 echo(세액 무관 · 값이 실린 파트만). 100% 기준이라 지분 축소 목록(`applyShareScale`)에 있다. */
+  const incidentalEcho = {
+    ...(landPartPrice && landIncidental > 0 ? { landInheritanceIncidentalCost: landIncidental } : {}),
+    ...(buildingPartPrice && buildingIncidental > 0 ? { buildingInheritanceIncidentalCost: buildingIncidental } : {}),
+  };
 
   /**
    * 파트 슬롯 값의 근거 — 결과 산식 문구 전용 echo(세액 무관). 본문 평가액(①)인가, 단서 1·2호의 영 §164④·⑤ 가액(②)이 더 많아 그것인가.
@@ -238,5 +251,6 @@ export function gbSec1639Acquisition(asset: AssetForm, transferDate: string | un
     buildingSec1639Basis,
     preDeemedFields,
     acqLandPerSqm,
+    incidentalEcho,
   };
 }

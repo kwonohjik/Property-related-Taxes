@@ -87,6 +87,9 @@ export interface GeneralBuildingActualPricePayload {
   /** §163⑨ 상속·증여 파트 취득가액의 근거 — 표시 전용 echo(실가 파트 카드의 `sec1639Basis`). */
   landSec1639Basis?: GbSec1639Basis;
   buildingSec1639Basis?: GbSec1639Basis;
+  /** 파트 슬롯·평가액에 이미 들어간 상속·증여 부대비용 — 카드 각주 echo(3차 C-1 · 세액 무관). */
+  landInheritanceIncidentalCost?: number;
+  buildingInheritanceIncidentalCost?: number;
   // ── §95④ 단기보유 기산점 — actual 분기 기존 결측(회귀 동반 수정) ──
   /** 토지 취득원인 — 단기보유 기산점 분기(법 §104②). */
   landAcquisitionCause?: "purchase" | "inheritance" | "gift" | "carryover_gift";

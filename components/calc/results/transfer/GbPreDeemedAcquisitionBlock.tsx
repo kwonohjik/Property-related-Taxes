@@ -10,6 +10,7 @@
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { PreDeemedCandidateRow } from "./InheritedAcquisitionDetailCard";
 import type { GbPreDeemedEcho, GbPreDeemedPartEcho } from "@/lib/tax-engine/types/general-building.types";
+import { TRANSFER } from "@/lib/tax-engine/legal-codes";
 
 const PARTS = [
   { key: "land", label: "토지분", sec164: "② 영 §164④ 가액" },
@@ -36,7 +37,8 @@ export function GbPreDeemedAcquisitionBlock({
         <p className="text-xs text-muted-foreground">
           ① 상증법 평가액·② 영 §164 가액 중 큰 금액과 ③ 환산취득가액(양도가액에 의제취득일 기준시가와 양도시 기준시가의 비율을 곱한 금액)을
           비교해 큰 금액을 취득가액으로 봅니다. ③이 적용된 파트는 추계라 개산공제를 더합니다
-          (소득세법 시행령 §163⑨·§176조의2④·§163⑥).
+          (소득세법 시행령 §163⑨·§176조의2④·§163⑥). ①·②가 적용된 파트에 상속·증여 취득세 등 부대비용을 입력했으면 비교 뒤 그 파트 취득가액에 더합니다
+          ({TRANSFER.INHERITED_INCIDENTAL_COST}).
         </p>
         {rows.map(({ key, label, sec164, e }) => (
           <div key={key} data-testid={`gb-pre-deemed-${key}`} className="space-y-1 text-xs">
