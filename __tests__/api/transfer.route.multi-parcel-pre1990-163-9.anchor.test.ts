@@ -137,6 +137,10 @@ describe("MP90 다필지 × 1990.8.30. 전 상속·증여 — §163⑨ 단서 1�
     // 부담부증여는 자산 술어에서 빠진다(PR-F와 같은 경계 — §159 경로는 범위 밖).
     const { multiParcelSec163_9Proviso1Asset } = await import("@/lib/calc/multi-parcel-sec163-9");
     expect(multiParcelSec163_9Proviso1Asset({ ...form(withParcel(P88, SEC164)).assets[0], transferType: "burdened_gift" } as AssetForm)).toBe(false);
+    // 가업상속공제 자산 — ④가 familyBusinessInheritance를 싣는 조건이면 빠진다(§97의2④ 산식이 따로 있다).
+    const base = form(withParcel(P88, SEC164)).assets[0];
+    expect(multiParcelSec163_9Proviso1Asset(base)).toBe(true);
+    expect(multiParcelSec163_9Proviso1Asset({ ...base, familyBusinessInheritance: {} } as unknown as AssetForm)).toBe(false);
   });
   it("MP90-8 ⑥ 사이드바(계산 전) — 1985~1990 max+부대비용 · 1985 전은 pending", () => {
     const row = (a: Loose) => {

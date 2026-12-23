@@ -79,8 +79,11 @@ function Sec163_9Rows({ d }: { d: NonNullable<NonNullable<TransferTaxResult["par
   return (
     <>
       <Row label={`① 평가액${mark("reported")}`} value={formatKRW(d.reported)} sub />
-      <Row label={`② 영 §164④ 가액${mark("sec164")}`} value={formatKRW(d.sec164)} sub />
-      {d.converted !== undefined && <Row label={`③ 환산취득가액${mark("converted")}`} value={formatKRW(d.converted)} sub />}
+      {/* 입력이 없어 0인 후보는 숨긴다(채택된 행은 항상 보인다) */}
+      {(d.sec164 > 0 || d.selected === "sec164") && <Row label={`② 영 §164④ 가액${mark("sec164")}`} value={formatKRW(d.sec164)} sub />}
+      {d.converted !== undefined && (d.converted > 0 || d.selected === "converted") && (
+        <Row label={`③ 환산취득가액${mark("converted")}`} value={formatKRW(d.converted)} sub />
+      )}
       {d.incidental && (
         <Row
           label={d.incidental.added ? "+ 취득세 등 부대비용 (소득세법 시행령 §89①3호)" : "취득세 등 부대비용 — 환산취득가액 채택이라 더하지 않음"}

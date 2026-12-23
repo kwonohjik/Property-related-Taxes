@@ -21,6 +21,7 @@ import { calcLandStdPriceAtAcq } from "@/lib/calc/transfer-tax-split-acq-mode";
 import { parcelAcqAreaForStdPrice } from "@/lib/calc/transfer-tax-api-parcels";
 import { parcelBeforeDeemedDate } from "@/lib/calc/transfer-tax-api-parcels";
 import { parcelEffectiveAcquisitionDate } from "@/lib/calc/transfer-tax-api-parcels";
+import { sec164AcqTimePointLabel } from "@/lib/calc/transfer-163-9-base-date";
 
 export function ParcelSec163_9Card(props: {
   index: number;
@@ -48,7 +49,8 @@ export function ParcelSec163_9Card(props: {
             {" "}필지마다 따로 비교합니다 — 여러 필지를 합쳐 비교해야 하는지는 해석례를 찾지 못해 확인 필요입니다.
           </p>
           <CurrencyInput
-            label="영 §164④ 가액 (원)"
+            // 시점 통제점은 라벨이다 — 1985.1.1. 전이면 의제취득일 현재 가액(단건 B-1 결정 · `sec164AcqTimePointLabel`).
+            label={`영 §164④ 가액 — ${sec164AcqTimePointLabel(parcelEffectiveAcquisitionDate(p), dateLabel)} 현재 (원)`}
             data-field={`parcels.${i}.inheritedSec164Value`}
             data-testid={`parcel-${i}-sec164-value`}
             value={p.inheritedSec164Value ?? ""}

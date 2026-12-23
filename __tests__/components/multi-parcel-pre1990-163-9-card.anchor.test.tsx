@@ -16,6 +16,7 @@ import { AssetSectionAcquisition } from "@/components/calc/transfer/asset-sectio
 import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import type { ParcelFormItem } from "@/lib/stores/calc-wizard-parcel";
+import { ParcelDisclosure } from "@/components/calc/results/transfer/ParcelDisclosure";
 
 afterEach(cleanup);
 
@@ -60,5 +61,25 @@ describe("MP90-9 다필지 필지 카드 — §163⑨ 단서 1호", () => {
       const v = view(cause, p as Partial<ParcelFormItem>);
       expect([v.card, v.button], `${cause} ${JSON.stringify(p)}`).toEqual([false, false]);
     }
+  });
+});
+
+describe("MP90-9b ⑦ 결과 필지 내역 — §163⑨ 단서 1호 비교 행", () => {
+  const pr = {
+    id: "p1", allocatedTransferPrice: 500_000_000, acquisitionPrice: 5_972_000, estimatedDeduction: 143_328, expenses: 0, transferGain: 1,
+    holdingYears: 30, longTermHoldingRate: 0.3, longTermHoldingDeduction: 0, transferIncome: 1, didUseReplotting: false,
+    effectiveAcquisitionDate: new Date("1980-01-01"),
+  };
+  const rows = (d: Record<string, unknown>) => {
+    const { container } = render(<ParcelDisclosure pr={{ ...pr, sec163_9Proviso1: d } as never} idx={0} />);
+    return Array.from(container.querySelectorAll("tr")).map((t) => (t.textContent ?? "").replace(/\s+/g, " ").trim()).filter((t) => /^[①②③+]|부대비용/.test(t));
+  };
+  it("③ 채택 · 부대비용 미가산 표시", () => {
+    expect(rows({ reported: 1_000_000, sec164: 4_777_600, converted: 5_972_000, selected: "converted", incidental: { amount: 200_000, added: false }, acquisitionPrice: 5_972_000, formula: "", legalBasis: "x" }))
+      .toEqual(["① 평가액1,000,000", "② 영 §164④ 가액4,777,600", "③ 환산취득가액 ← 큰 금액5,972,000", "취득세 등 부대비용 — 환산취득가액 채택이라 더하지 않음200,000"]);
+  });
+  it("0인 후보는 숨긴다 — §164④ 없이 부대비용만", () => {
+    expect(rows({ reported: 1_000_000, sec164: 0, selected: "reported", incidental: { amount: 200_000, added: true }, acquisitionPrice: 1_200_000, formula: "", legalBasis: "x" }))
+      .toEqual(["① 평가액 ← 큰 금액1,000,000", "+ 취득세 등 부대비용 (소득세법 시행령 §89①3호)200,000"]);
   });
 });

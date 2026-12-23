@@ -21,7 +21,8 @@ export function MultiParcelSec163_9Notice({ cause }: { cause: "inheritance" | "g
       titleExtra={<LawArticleModal legalBasis="소득세법 시행령 §163 ⑨" label="소령 §163⑨" />}
     >
       <p className="text-xs text-amber-800 dark:text-amber-200">
-        여러 필지로 나눠 계산하는 토지는 아래 필지마다 입력한 「취득가액」으로 계산합니다. 자산 전체의 {label}은 계산에 쓰이지 않으므로
+        여러 필지로 나눠 계산하는 토지는 아래 필지마다 입력한 「취득가액」으로 계산합니다(1990.8.30. 전에 받은 필지는 필지 카드의
+        평가액과 영 §164④ 가액 중 큰 금액). 자산 전체의 {label}은 계산에 쓰이지 않으므로
         이 화면에는 입력란을 표시하지 않습니다.
       </p>
       <p className="mt-1 text-caption text-muted-foreground">{inheritanceIncidentalCostClosedNote("multi_parcel")}</p>
