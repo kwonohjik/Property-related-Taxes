@@ -20,6 +20,8 @@ import { buildCaseForm, type RulingCase } from "./one-house-rulings/harness";
 import { handoff, withToday } from "./_one-house-pr6a-routes";
 import { runCalc } from "./_one-house-pr3a-calc-route";
 import { judgeAndRender } from "./_one-house-pr12a-judge-view";
+import { toHouseVerdict } from "@/lib/tax-engine/transfer-tax-one-house-unit";
+import { resolveLthdFilingKind } from "@/components/calc/results/transfer/filing-form-codes";
 
 const rates = makeMockRates();
 const GATE = "§89②에 따라 이 거주주택 특례를 적용하지 않습니다";
@@ -53,11 +55,12 @@ const right = (acq: string, origin: Origin = "successor", approval = "2012-06-01
   id: "r", type: "redevelopment_right" as const, acquisitionDate: new Date(acq), region: "capital" as const,
   memberOrigin: origin, managementDisposalApprovalDate: new Date(approval),
 });
-/** 거주주택 2014-06-01 취득 · 거주 60개월 · 2024-06-01 양도 · 취득가 6억 */
-const engine = (o: {
+type EngineOpts = {
   price?: number; right?: string; origin?: Origin; approval?: string; rental?: boolean | "B" | "unmet"; roster?: boolean; count?: number;
-}) =>
-  calculateTransferTax(
+};
+/** 거주주택 2014-06-01 취득 · 거주 60개월 · 2024-06-01 양도 · 취득가 6억 */
+const engine = (o: EngineOpts) => calculateTransferTax(inputOf(o), rates);
+const inputOf = (o: EngineOpts): TransferTaxInput =>
     baseTransferInput({
       propertyType: "housing", transferPrice: o.price ?? 1_000_000_000, acquisitionPrice: 600_000_000,
       acquisitionDate: new Date("2014-06-01"), transferDate: new Date("2024-06-01"), residencePeriodMonths: 60,
@@ -73,9 +76,7 @@ const engine = (o: {
             sellingHouseId: "selling",
           }
         : {}),
-    } as Partial<TransferTaxInput>),
-    rates,
-  );
+    } as Partial<TransferTaxInput>);
 const gateReasons = (r: ReturnType<typeof calculateTransferTax>) => r.rentalHousingExceptionDetail?.eligibility.gateFailReasons ?? [];
 
 describe("N-01 엔진 — ⑳ 충족이어도 §89② 배제면 특례를 적용하지 않는다", () => {
@@ -145,6 +146,45 @@ describe("N-01 엔진 — ⑳ 충족이어도 §89② 배제면 특례를 적용
     expect((converted.warnings ?? []).some((w) => w.includes("서면-2015-법령해석재산-1821") && w.includes("확인 필요"))).toBe(true);
     const successor = engine({ rental: true, right: "2019-01-02" });
     expect((successor.warnings ?? []).some((w) => w.includes("서면-2015-법령해석재산-1821"))).toBe(false);
+  });
+});
+
+describe("Q-9 — 표시·신고서·§98의2 축과 함께 양도한 부수토지 카드도 표1(사용자 결정 2026-12-23)", () => {
+  const lthdFormulas = (r: ReturnType<typeof engine>) =>
+    r.steps.filter((x) => x.label.includes("장기보유특별공제") || x.label.includes("기간분 장특")).map((x) => x.formula);
+  it("명부 없음 입력의 장특 산식·신고서 장특 코드가 명부 행 입력과 같은 표1 — 표2 산식(×4%)·거주 기간분이 없다", () => {
+    const a = engine({ rental: true, right: "2019-01-02" });
+    const b = engine({ rental: true, roster: true, right: "2019-01-02" });
+    expect(lthdFormulas(a)).toEqual(lthdFormulas(b));
+    expect(lthdFormulas(a).join(" ")).not.toContain("×4%");
+    expect(resolveLthdFilingKind(a)).toBe("general_table1");
+    expect(resolveLthdFilingKind(a)).toBe(resolveLthdFilingKind(b));
+  });
+  it("명부 없이 주택 수 2 입력도 같은 세액 111,166,000", () => {
+    expect(engine({ rental: true, count: 2, right: "2019-01-02" }).totalTax).toBe(111_166_000);
+  });
+  it("짝 주택이 게이트로 표1이면 부수토지 카드도 표1(30,000,000) · 표시 없는 짝은 종전 표2(90,000,000)", () => {
+    const o: EngineOpts = { rental: true, right: "2019-01-02" };
+    const v = toHouseVerdict(inputOf(o) as never, engine(o));
+    expect(v.houseTable1ByRentalGate).toBe(true);
+    const card = (verdict: typeof v) =>
+      calculateTransferTax(
+        baseTransferInput({
+          propertyType: "land", transferPrice: 300_000_000, acquisitionPrice: 150_000_000,
+          acquisitionDate: new Date("2014-06-01"), transferDate: new Date("2024-06-01"), residencePeriodMonths: 60,
+          isOneHousehold: true, householdHousingCount: 1, expenses: 0,
+          oneHouseUnitRole: "appurtenant_land", appurtenantHouseVerdict: verdict,
+        } as Partial<TransferTaxInput>),
+        rates,
+      );
+    const blocked = card(v);
+    expect(blocked.lthdTable2OneHouseAxis).toBe(false);
+    expect(blocked.longTermHoldingDeduction).toBe(30_000_000);
+    expect(card({ ...v, houseTable1ByRentalGate: false }).longTermHoldingDeduction).toBe(90_000_000);
+  });
+  it("3년 이내(⑳ 적용) 짝 주택은 표시가 서지 않는다", () => {
+    const o: EngineOpts = { rental: true, right: "2022-01-02" };
+    expect(toHouseVerdict(inputOf(o) as never, engine(o)).houseTable1ByRentalGate).toBe(false);
   });
 });
 

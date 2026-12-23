@@ -10,6 +10,7 @@
  * - 단위 카드 전부의 12억 판정·안분 분모(`totalPropertyTransferPrice`)를 합계액으로 두고,
  * - 주택 카드를 **먼저** 계산해 그 판정을 부수토지 카드에 넘긴다(`appurtenantHouseVerdict`).
  */
+import { RENTAL_ARTICLE_89_2_TABLE1_REASON } from "./transfer-tax/rental-housing-exception/article-89-2-gate";
 import {
   allocateUnitExcessShares,
   expropriationProvisoLandCutoff,
@@ -134,6 +135,9 @@ export function toHouseVerdict(
     carryoverOneHouseExcluded: result.carryoverTaxationDetail?.exclusionReason === "one_house_exemption",
     oneHouseForTable2: result.lthdTable2OneHouseAxis === true,
     houseTable2Subject: isLthdTable2SubjectAsset(house),
+    houseTable1ByRentalGate:
+      result.lthdTable2OneHouseAxis === false &&
+      (result.rentalHousingExceptionDetail?.eligibility.gateFailReasons ?? []).includes(RENTAL_ARTICLE_89_2_TABLE1_REASON),
     houseSurcharge: result.surchargeEcho,
     houseLandOnlyOtherHousehold: landOnlyBuildingOwnerOtherHousehold(house),
     houseMergeDate: landOnlyHouseholdMergeDate(house),

@@ -1931,6 +1931,11 @@ export interface TransferTaxInput {
      */
     houseTable2Subject?: boolean;
     /**
+     * Q-9(사용자 결정 2026-12-23) — 짝 주택의 ⑳을 §89②가 막아 임대주택을 세대 주택 수에 넣고 장특 표1로 계산했는가.
+     * 부수토지 카드는 「이에 딸린 토지」라 같은 1주택 축을 따른다(카드 자기 주택 수는 주 자산 복제본이라 임대주택을 모른다). 엔진 내부(합산 엔진 주입).
+     */
+    houseTable1ByRentalGate?: boolean;
+    /**
      * 짝 주택이 푼 다주택 중과 판정(`result.surchargeEcho`) — 부수토지 카드는 「주택(이에 딸린 토지를 포함한다)」(§104⑦)이라 그대로 따른다.
      * 다른 세대 토지만 본인은 짝 주택이 이미 «중과 없음»이라 자동으로 빠진다. `undefined`(verdict 미주입 직접 호출) = 종전.
      * 계획서 `bundled-appurtenant-card-multi-house-surcharge.plan.md`.
