@@ -2,7 +2,7 @@
 
 - 버전: v1.1 (2026-12-23 — v1.0 초안을 적대적으로 검토해 정정. 지적 16건을 probe·파일로 다시 확인해 반영했다. 반영·기각 내역은 §10)
   - v1.0(파일 안 표기 v0.1): 조사 3갈래(화면·계산·법령)의 실측 결과를 모은 초안
-- 상태: **사용자 결정 대기** (§7 Q-1 ~ Q-8)
+- 상태: **Q-1 ~ Q-8 모두 (a) — 사용자 결정 2026-12-23 「모두 추천안으로」** · 구현 §11
 - 사용자 지시: 「잔재 별건도 수정 계획서 작성해」
 - 관련 계획서
   - `docs/00-pm/multi-carryover-estimated.plan.md` — §9 별건 `:270`에서 이 결함을 처음 적었다. V-5(`:224`, 이월과세 토지 + 래치 잔재 400)도 이 계획서와 겹친다.
@@ -456,3 +456,26 @@ v1.0 초안에 대한 적대적 검토 지적 16건을 파일을 열고 probe(`_
 | 14 | V-2 파일 단위 grep | 반영 — 실측으로 닫는 절차와 판정 표. 지적이 든 파일 목록은 재현되지 않아 직접 잰 목록(32개 중 26개가 §163⑨ 원인 문자열 포함 · 나머지 6개)으로 적었다 | §6.3 · V-2 |
 | 15 | 이력 회귀 · 뮤테이션 빈칸 | 반영 — 이력 시료는 3건이 아니라 **4건**(`unlisted-case-k-daehanminguk.json` 추가)이다. 「매매 + 비환산 + 래치」 0건은 같다 | §6.1-4 · §6.2 · V-7 |
 | 16 | 두 번째 진입 경로 · Q-8 (b) 선례 제약 · V-14 | 반영 — 전환 patch `{}` 함수 단위 probe 확인(브라우저 미실측) | §1.0 · §4 · Q-1 · Q-8 · §6.4 · V-14 |
+
+## 11. 구현 (2026-12-24)
+
+- `lib/calc/transfer-pre1990-land-gate.ts` — 요건 5: `acquisitionCause === "purchase"`이면 `acqEstimatedLeaf(asset).isEstimated`일 때만 성립(Q-1 a · Q-2 a). 저장된 래치 값은 지우지 않는다.
+- `lib/calc/acq-estimated-leaf.ts`(신규) — `primaryAcquisitionModeFlags`의 방식 leaf(D2 혼합·승계 APT·부담부증여 감정/매매사례 무시·부담부증여 승계 입주권·R-12 게이트)를 그대로 옮겼다. ④는 같은 함수를 부른다(무동작 · 순환 회피).
+- `lib/calc/multi-transfer-property-payload.ts` — `acquisitionPrice`(hasPre1990 → 0) · `standardPriceAtTransfer`(hasPre1990 → 단건 leaf `primaryEngineStdPriceAtTransfer`) · `acquisitionMethod`(hasPre1990 → "actual")를 단건과 같게(Q-3 a). `expenses`는 Q-5(별건)를 따라 그대로 두었다.
+- 화면(⑤)·안내(Q-6)·이력 고지(Q-7)·개산공제 base 버튼(Q-8)은 바꾸지 않았다.
+
+검증:
+- `__tests__/calc/pre1990-latch-residue.anchor.test.ts` 23건 — P1 술어(매매 실가·감정·매매사례·이중 잔재 false · 환산·의제 전 매수 true · 의제 전 상속 경계 · 부담부증여 leaf · 1985 전 증여 방어) · P2 route((i) 92,598,000 · (ii) 35,953,500 · (ii-d) 35,279,750 · L5a·L5b 93,709,880 — 단건 = 다건 = 래치 지운 값) · P3 감정 217,545,900·⑧(취득시 기준시가 / 취득가액 / 숨은 양도시 칸 요구 사라짐) · P4 컴패니언 감정 301,353,600·⑧ · P5 회귀(매매 환산 116,430,780 · 의제 전 상속 116,430,780 · 부담부증여 잔재 25,173,500) · P6 다건 본문 3키. **수정 전 16건 실패**(나머지 7건은 긍정 짝·회귀 행).
+- E2E `e2e/pre1990-latch-residue.spec.ts` PLR-1(환산→실가 · 본문 실가 · 1990 카드 없음 · 총 납부세액 = `pre1990Land` 뺀 계산) · PLR-2(실가→환산 복귀 · 래치 유지 · 등급 환산) · PLR-3(환산→감정 · 자동 채움 기준시가가 개산공제 base) · PLR-4(의제 전 상속 1990 토글 → 매매 → 실가 · §1.0-2 브라우저 확인). **수정 전 PLR-1·3·4 실패**.
+- 뮤테이션 6종 모두 catch — 축 삭제(12건 빨강) · 원인 무관(3) · 원시 플래그(2 — 부담부증여 이중 잔재) · 다건 3키 각각(1).
+- V-2 실측(§6.3 표): (a) 패치로 빨강이 된 기존 테스트는 3건이고 모두 「매매 + 래치 + 비환산」 결함 동작 고정이었다.
+
+| 테스트 | 시료 | 수정 전 기대 | 수정 후 | 판정 |
+|---|---|---|---|---|
+| `__tests__/api/transfer.route.engine-std-price-at-transfer.anchor.test.ts` 「주 자산 1990 전 토지 환산」 | 매매 1985 · 래치 · 헬퍼 기본 useEst false | 양도시 칸 5억 전송 | 환산 시료로 바꿔 5억 유지 + 실가 짝 행 `undefined` 추가 | 결함 고정 |
+| `__tests__/calc/transfer-land-part-cause.d1-4.predo.test.ts` B1′ | 매매 1984 · 래치 · useEst 없음 | `pre1990Land` 전송 | `useEstimatedAcquisition: true` 명시 | 결함 고정(의도는 「환산 래치」) |
+| `__tests__/calc/g1-reverse-appurtenant-swap.anchor.test.ts` 「확정 취득가 + pre1990Enabled」 | 매매 1985 · 래치 · 확정 취득가 | 위치에 따라 총세액이 다르다 · 가드가 교환을 막는다 | 어느 위치든 래치 없는 계산과 같다 · 가드 대상 아님 | 결함 고정 |
+
+- vitest calc·components·api·lib·stores·tax-engine 5,832 파일 통과 · tsc 0건.
+- 적대적 검토 workflow(leaf 추출 무동작·소비처 12곳 · 정당 사용처·실제 이력 4건 · 테스트 구별력): 코드 결함 0건. 실제 이력 4건은 모두 환산(useEst true)이라 술어 영향이 없다(다건 이력 1건은 본문 `acquisitionMethod`가 "estimated" → "actual" — 엔진 STEP 0.4가 덮는 값). 테스트 누락 2건(E2E PLR-3·4 · 감정·매매사례 route 행)은 반영했다. PD1·L1b·L6b·컴패니언 실가 행은 넣지 않았다(PD1은 계획서에 입력이 명시되지 않아 재현값이 다르다 — 확인 필요).
+
