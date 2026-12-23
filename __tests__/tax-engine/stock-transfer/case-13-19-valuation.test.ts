@@ -134,13 +134,12 @@ describe("케이스 13 — 부동산과다보유법인 가중치 반전 (순손�
     expect(result.valuationDetail?.method).toBe("weighted_avg");
   });
 
-  it("C13-04: 가중치 반전 시 warnings에 반전 사유 포함", () => {
+  it("C13-04: 가중치 반전은 valuationDetail echo로 전달한다 (결과 카드 안내 줄의 출처) — 내부 표시를 경고로 내지 않는다", () => {
     const result = calculateStockTransferTax(baseUnlistedInput({
       isHeavyRealEstateForValuation: true,
     }));
-    // warnings 또는 appliedRules에 반전 관련 텍스트 포함
-    const allRules = [...result.appliedRules, ...result.warnings].join(" ");
-    expect(allRules).toMatch(/가중치반전|부동산과다보유/);
+    expect(result.valuationDetail?.isHeavyRE).toBe(true);
+    expect(result.warnings.join(" ")).not.toMatch(/가중치반전/);
   });
 });
 

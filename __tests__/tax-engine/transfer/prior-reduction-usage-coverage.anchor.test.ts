@@ -53,6 +53,7 @@ describe("§133 한도군 ⊆ 이력 입력 경로", () => {
       "fishing", // §69의3
       "farmland_substitute_70", // §70 — CA-04
       "self_cultivated_forest_69_4", // §69의4 — CA-04
+      "in_kind_contribution_66_68", // 종전 §66④·§67④·§68② — FX-2
     ]) {
       expect(ALL_LIMIT_GROUP_TYPES, t).toContain(t);
       expect(PRIOR_REDUCTION_USAGE_TYPES as readonly string[], t).toContain(t);

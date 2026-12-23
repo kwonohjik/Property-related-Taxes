@@ -87,43 +87,7 @@ function applySubCap(
   return out;
 }
 
-/**
- * §133 한도 그룹 **기본값** — 2025 이후(개정 후) 구조다.
- *
- * ⚠️ 주석이 「2024년 기준」이라 적혀 있었으나 두 번째 그룹은 §133②(연 2억·5년 3억)로
- *   **2025 이후 구조**다 — 주석↔값 드리프트였다. 2024년 이전 양도의 정본은
- *   `buildLimitGroups(2024)`가 내는 **단일 그룹**(자경 + §77 계열이 §133①의 1억을 공유)이다.
- *
- * 🔴 이 상수를 **기본값으로 받는 경로에 의존하지 말 것.** `applyAnnualLimits`·
- *   `applyFiveYearLimits`·`lookupLimit`은 `groups` 인자를 생략하면 이 값을 쓰는데,
- *   그러면 양도연도와 무관하게 2025 구조가 적용된다. 실사용 경로 3곳
- *   (`transfer-tax-reduction-cap.ts` · `transfer-tax-aggregate-reduction-step.ts` ×2)은
- *   전부 `buildLimitGroups(transferYear)`를 명시적으로 넘긴다 — 새 호출부도 그렇게 할 것.
- */
-export const DEFAULT_LIMIT_GROUPS: readonly LimitGroup[] = [
-  {
-    // 자경농지·축산업·어업 1년 1억원, 5년 2억원 종합한도 (§133① — 2018 이후 값. 그 전 시행본은 `preAmendmentLimitAmounts`)
-    types: [
-      "self_farming",
-      "self_farming_inherited",
-      "self_farming_incorp",
-      "livestock",
-      "fishing",
-    ],
-    annualLimit: 100_000_000,
-    fiveYearLimit: 200_000_000,
-    legalBasis: "조특법 §133 ①",
-  },
-  {
-    // 공익사업용 토지 수용 1년 2억원, 5년 3억원 별도 한도 (§133② — **2025 과세연도부터**)
-    types: ["public_expropriation"],
-    annualLimit: 200_000_000,
-    fiveYearLimit: 300_000_000,
-    legalBasis: "조특법 §133 ②",
-  },
-] as const;
-
-/** 개정 전·후 공통 — 자경농지·축산·어업 유형 */
+/** 개정 전·후 공통 — §133① 자경 계열(§69·§69의2~§69의4·§70). 연도와 무관하게 이 집합 하나를 쓴다. */
 const SELF_FARMING_TYPES = [
   "self_farming",
   "self_farming_inherited",
@@ -145,6 +109,46 @@ const SELF_FARMING_TYPES = [
   "self_cultivated_forest_69_4",
 ] as const;
 
+/**
+ * 현물출자 감면 이력(종전 조특법 §66④·§67④·§68②) — **과거 감면 이력 전용**. 당해연도 감면으로는 계산하지 않는다.
+ *
+ * - 2015.7.1.~2026.12.31. 시행본 §133①은 「제66조부터 제69조까지」를 1호와 2호(2017년까지 다목, 2018년부터 나목)에 열거한다.
+ *   그룹은 양도연도로만 가르므로 2016년 양도분부터 넣는다(2015년 하반기 양도분은 빠진다 — 한계).
+ * - 2027.1.1. 시행본은 §66~§68을 열거에서 뺐지만, 부칙(법률 제22152호) §35②가 시행 전 현물출자로 감면받은 세액을 **2호나목(5개 과세기간 2억)에 합산**하게 한다
+ *   ⇒ 2027년 이후 양도는 5년 합산(`fiveYearTypes`)에만 넣는다.
+ */
+const IN_KIND_CONTRIBUTION = "in_kind_contribution_66_68";
+
+/**
+ * §133 한도 그룹 **기본값** — 2025 이후(개정 후) 구조다.
+ *
+ * ⚠️ 주석이 「2024년 기준」이라 적혀 있었으나 두 번째 그룹은 §133②(연 2억·5년 3억)로
+ *   **2025 이후 구조**다 — 주석↔값 드리프트였다. 2024년 이전 양도의 정본은
+ *   `buildLimitGroups(2024)`가 내는 **단일 그룹**(자경 + §77 계열이 §133①의 1억을 공유)이다.
+ *
+ * 🔴 이 상수를 **기본값으로 받는 경로에 의존하지 말 것.** `applyAnnualLimits`·
+ *   `applyFiveYearLimits`·`lookupLimit`은 `groups` 인자를 생략하면 이 값을 쓰는데,
+ *   그러면 양도연도와 무관하게 2025 구조가 적용된다. 실사용 경로 3곳
+ *   (`transfer-tax-reduction-cap.ts` · `transfer-tax-aggregate-reduction-step.ts` ×2)은
+ *   전부 `buildLimitGroups(transferYear)`를 명시적으로 넘긴다 — 새 호출부도 그렇게 할 것.
+ */
+export const DEFAULT_LIMIT_GROUPS: readonly LimitGroup[] = [
+  {
+    // 자경농지·축산업·어업 1년 1억원, 5년 2억원 종합한도 (§133① — 2018 이후 값. 그 전 시행본은 `preAmendmentLimitAmounts`)
+    types: SELF_FARMING_TYPES,
+    annualLimit: 100_000_000,
+    fiveYearLimit: 200_000_000,
+    legalBasis: "조특법 §133 ①",
+  },
+  {
+    // 공익사업용 토지 수용 1년 2억원, 5년 3억원 별도 한도 (§133② — **2025 과세연도부터**)
+    types: ["public_expropriation"],
+    annualLimit: 200_000_000,
+    fiveYearLimit: 300_000_000,
+    legalBasis: "조특법 §133 ②",
+  },
+] as const;
+
 /** §77·§77의2·§77의3 (비자발적 양도) 유형 */
 const INVOLUNTARY_TYPES = [
   "public_expropriation",
@@ -164,7 +168,7 @@ const INVOLUNTARY_TYPES = [
  *
  * ⚠️ 한계: (1) §77 중 감면율 15%·20%분(2015.1.1. 시행본 §133①1호 가목 문언 — 2009~2013 시행본 가목 문언은 미조회)과 §77의3은 2015 이전에 가목(1억)이라 «가목/나목 중 큰 초과금액» 구조인데 `LimitGroup`이 표현하지 못한다
  *    — 이 함수는 자경·§77 100%분 기준이다(§77의3·§77의2의 자산별 연 한도는 `getInvoluntaryTransferLimits`가 따로 1억으로 유지). (2) 2015-07-01
- *    전에는 §133 열거가 «제69조·제69조의2·제70조·제77조 …»였고(제66조~제68조 제외) 같은 날부터 «제66조부터 제69조까지»다 — 유형 집합은 연도로 안 쪼갠다.
+ *    전에는 §133 열거가 «제69조·제69조의2·제70조·제77조 …»였고(제66조~제68조 제외) 같은 날부터 «제66조부터 제69조까지»다 — 유형 집합은 연도로 안 쪼갠다(현물출자 이력만 2016년부터 — `IN_KIND_CONTRIBUTION`).
  *    (3) 공익사업 수용 경과특례(사업인정고시 2016.1.1. 전 → 연 2억 ~2017-12-31 양도, 5개 과세기간 3억 ~2019-12-31 양도)는 미구현.
  */
 function preAmendmentLimitAmounts(transferYear: number): { annualLimit: number; fiveYearLimit: number } {
@@ -195,7 +199,11 @@ function preAmendmentLimitAmounts(transferYear: number): { annualLimit: number; 
 export function buildLimitGroups(transferYear: number): readonly LimitGroup[] {
   if (transferYear >= 2025) {
     return [
-      DEFAULT_LIMIT_GROUPS[0], // 자경농지·축산·어업 (§133① — 1억/2억, 2018 이후와 같은 값)
+      {
+        ...DEFAULT_LIMIT_GROUPS[0], // 자경 계열 (§133① — 1억/2억, 2018 이후와 같은 값)
+        types: transferYear >= 2027 ? SELF_FARMING_TYPES : [...SELF_FARMING_TYPES, IN_KIND_CONTRIBUTION],
+        fiveYearTypes: [...SELF_FARMING_TYPES, IN_KIND_CONTRIBUTION],
+      },
       {
         types: INVOLUNTARY_TYPES,
         annualLimit: 200_000_000,
@@ -206,16 +214,17 @@ export function buildLimitGroups(transferYear: number): readonly LimitGroup[] {
   }
   // 개정 전 — 자경과 §77 계열이 §133①의 **하나의 한도**를 공유한다. 금액은 시행본별로 갈린다(`preAmendmentLimitAmounts`).
   const { annualLimit, fiveYearLimit } = preAmendmentLimitAmounts(transferYear);
+  const selfFarmingTypes = transferYear >= 2016 ? [...SELF_FARMING_TYPES, IN_KIND_CONTRIBUTION] : SELF_FARMING_TYPES;
   return [
     {
-      types: [...SELF_FARMING_TYPES, ...INVOLUNTARY_TYPES],
+      types: [...selfFarmingTypes, ...INVOLUNTARY_TYPES],
       annualLimit,
       fiveYearLimit,
       // ①2호나목에 §77의3(gb_designated_land)이 없다 — 5년 한도 대상에서 제외.
       fiveYearTypes:
         transferYear <= 2010
           ? [...SELF_FARMING_TYPES] // 2009~2010 ①2호나목: «제69조와 제70조» / «제69조, 제70조 또는 제77조(고율만)» — 저율 §77은 5년 열거에 없다
-          : [...SELF_FARMING_TYPES, "public_expropriation", "replacement_land_comp"],
+          : [...selfFarmingTypes, "public_expropriation", "replacement_land_comp"],
       subCaps: preAmendmentSubCaps(transferYear),
       legalBasis: "조특법 §133 ①",
     },

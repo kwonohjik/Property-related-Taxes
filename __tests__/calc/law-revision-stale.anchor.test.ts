@@ -63,11 +63,11 @@ const bundled = (date: string, assets: Over[]) =>
   rec({ transferDate: date, assets: [{}, {}] }, stored({ mode: "bundled", aggregated: aggregate(assets) }));
 
 describe("단건", () => {
-  it("표지 없는 2027년 양도 → true, 지금보다 낮은 표지(0·1) → true, 지금 표지 → false", () => {
+  it("표지 없는 2027년 양도 → true, 지금보다 낮은 표지(0·1·2) → true, 지금 표지 → false", () => {
     const o = twoHouses("2027-01-01", { isRegulatedArea: false });
     expect(needsLawRevisionRecalc(single("2027-01-01", o))).toBe(true);
-    // 표지 1 = 고지만 하던 때(PR-1) — 감면 기한 연장(PR-2) 전 결과라 다시 계산해야 한다
-    for (const lv of [0, 1]) expect(needsLawRevisionRecalc(single("2027-01-01", o, { lawRevisionLevel: lv })), String(lv)).toBe(true);
+    // 표지 1 = 고지만 하던 때(PR-1) — 감면 기한 연장(PR-2) 전, 2 = §133 이력 합산(FX-2) 전 결과라 다시 계산해야 한다
+    for (const lv of [0, 1, 2]) expect(needsLawRevisionRecalc(single("2027-01-01", o, { lawRevisionLevel: lv })), String(lv)).toBe(true);
     expect(needsLawRevisionRecalc(single("2027-01-01", o, { lawRevisionLevel: CURRENT_LAW_REVISION_LEVEL }))).toBe(false);
   });
   it("2025년 양도 → false", () => {

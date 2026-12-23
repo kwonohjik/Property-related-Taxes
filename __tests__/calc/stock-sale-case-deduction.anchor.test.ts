@@ -17,8 +17,8 @@
  *   SC-2  엔진 직접 expenseMode:"actual"+실비 → 실비 미반영 (P2)
  *   SC-3  구 body의 transferMarketSamplePrice → 양도가액 치환 없음 (P3)
  *   SC-4  순자산 단독 사유 → NI 없이 통과, 기준시가 = NA (P4)
- *   SC-5  인용에 §165③(거래정지)이 섞이지 않고 §163⑥4가 남는다 (P6)
- *   SC-6  취득일 거래정지(C-1) 형제 경로 인용 불변 (P7)
+ *   SC-5  경고·배지에 거래정지(§165③)가 섞이지 않는다 (P6 — 조문 표시는 매매사례 카드: stock-citation-only-warnings CW-4)
+ *   SC-6  취득일 거래정지(C-1) 형제 경로는 거래정지 배지를 남긴다 (P7 — §165③ 조문 표시는 CW-3)
  *   SC-7  취득연도 NI/NA 미입력 → ⑧ validate가 막는다 (P8)
  *   SC-8  상장 + sale_case는 종전대로 차단 (P9)
  *   SC-9  (2026-10-04 반전) full이면 결산서 취득 열이 기준시가를 만든다 — 취득 열이 비면 ⑧이 막는다.
@@ -142,17 +142,17 @@ describe("SC (P4·P6·P7): 취득기준시가 산정 규율", () => {
     expect(result.estimatedDeduction).toBe(200_000);
   });
 
-  it("SC-5: 인용 — 거래정지(§165③) 조문이 섞이지 않고 §163⑥4가 남는다", () => {
+  it("SC-5: 거래정지(§165③) 근거가 섞이지 않고 개산공제는 적용된다", () => {
     const { result } = ok(runFullStack(saleCaseForm()));
     const notes = [...result.warnings, ...result.appliedRules].join(" | ");
     expect(notes).not.toContain("§165③");
     expect(notes).not.toContain("거래정지");
-    // 긍정 짝 — 개산공제 근거(§163⑥4)와 기준시가 근거(§165④)가 «있어야» 위 부정이 의미를 갖는다
-    expect(notes).toContain("§163⑥4");
-    expect(notes).toContain("§165④");
+    // 긍정 짝 — 개산공제 경로를 «실제로 탔어야» 위 부정이 의미를 갖는다
+    expect(result.valuationDetail?.method).toBe("actual_acquisition");
+    expect(result.estimatedDeduction).toBe(100_000);
   });
 
-  it("SC-6: 취득일 거래정지(C-1) 형제 경로는 여전히 §165③ 인용을 남긴다 (회귀 가드)", () => {
+  it("SC-6: 취득일 거래정지(C-1) 형제 경로는 여전히 거래정지 배지를 남긴다 (회귀 가드)", () => {
     const { result } = ok(
       runFullStack({
         ...saleCaseForm({
@@ -164,9 +164,8 @@ describe("SC (P4·P6·P7): 취득기준시가 산정 규율", () => {
         }),
       } as StockTransferFormData),
     );
-    const notes = [...result.warnings, ...result.appliedRules].join(" | ");
-    expect(notes).toMatch(/165/);
-    expect(notes).toContain("거래정지");
+    expect(result.appliedRules).toContain("취득일거래정지우회");
+    expect(result.valuationDetail?.method).toBe("halt_acquisition_conversion");
   });
 });
 

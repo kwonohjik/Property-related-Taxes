@@ -34,6 +34,7 @@ export const REDUCTION_TYPE_LABELS: Record<string, string> = {
   // 과거 감면 이력 전용 — 당해연도 계산기는 미구현이나 §133 한도 합산 대상이다 (CA-04)
   farmland_substitute_70: "농지대토 (§70)",
   self_cultivated_forest_69_4: "자경산지 (§69의4)",
+  in_kind_contribution_66_68: "현물출자 감면 (종전 §66④·§67④·§68②)",
   // Round 8 (2026-05-06): 신규 23개 ID 한국어 라벨
   rental_97_main: "장기임대주택 (§97 ① 본문)",
   rental_97_proviso: "장기임대주택 (§97 ① 단서)",

@@ -155,7 +155,9 @@ describe("MTX — 상장 환산 4갈래 회귀표 (S3 수용 기준)", () => {
     // 🔑 세액은 R1과 같다(분자가 같으니까) — 갈리는 것은 method다
     expect(r.valuationDetail?.method).toBe("halt_acquisition_conversion");
     expect(r.valuationDetail?.finalPerShareValue).toBe(5_600);
-    expect(r.warnings).toContain("소득세법 시행령 §165③");
+    // 적용 조문은 배지(appliedRules)·결과 카드가 보여 준다 — 경고로 내지 않는다
+    expect(r.appliedRules).toContain("취득일거래정지우회");
+    expect(r.warnings).toEqual([]);
   });
 
   it("MTX-R3 취득 후 상장 §165⑤ (분모는 종가평균 유지)", () => {
