@@ -633,6 +633,7 @@ export function buildMixedUseCompanionItems(
     isRegulatedArea: ctx.primaryEngineInput.isRegulatedArea,
     isSelfCultivatedExpropriatedLand: g.isSelfCultivatedExpropriatedLand,
     priorReductionUsage: [],
+    annualBasicDeductionUsed: undefined, // 집계 엔진이 묶음 전체에서 한 번 뺀다
     // ── §104⑦ 중과 판정 입력 ──
     rawHouses: g.rawHouses,
     houses: g.houses,

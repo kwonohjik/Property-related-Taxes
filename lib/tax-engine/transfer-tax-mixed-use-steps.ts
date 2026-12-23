@@ -412,7 +412,10 @@ export function buildTotalStep(t: ReturnType<typeof buildTotalTax>): MixedUseSte
         value: r.amount,
       })),
       { label: "합산 양도소득금액", value: t.aggregateIncome },
-      { label: "기본공제", value: t.basicDeduction },
+      {
+        label: t.basicDeductionPriorUsed ? `기본공제 (같은 해 기사용 ${t.basicDeductionPriorUsed.toLocaleString("ko-KR")} 차감 후)` : "기본공제",
+        value: t.basicDeduction,
+      },
       { label: "과세표준", value: t.taxBase },
       { label: "산출세액 (기본세율)", value: t.taxByBasicRate },
       // P6 — 비사토가 §104⑤2호 파트로 계산되면 이 값은 0이다(총액에 별도 가산하지 않음).

@@ -172,7 +172,7 @@ export function buildTotalTax(
   commercialIncome: number,
   nonBizIncome: number,
   brackets: TaxBracket[],
-  /** 기본공제 연간 한도 (DB 세율 basicDeductionRules.annualLimit). 미전달 시 250만원 fallback. */
+  /** 공제할 기본공제 — 연 한도(DB 세율 basicDeductionRules.annualLimit)에서 같은 해 기사용분을 뺀 나머지. 미전달 시 250만원 fallback. */
   basicDeductionLimit = 2_500_000,
   /**
    * 단기보유 세율 판정용 파트. **미전달 또는 `nonBizIncome > 0`이면 종전 경로**
