@@ -94,7 +94,7 @@ export function RedevelopmentDetailCard({ detail, subject = "apt", settlementDir
     const kind = detail.landContribDetail
       ? "취득당시 가목값(개별공시지가)"
       : detail.housingContribDetail
-        ? "취득당시 라목값(개별주택가격)"
+        ? "취득당시 주택공시가격"
         : "취득당시 기준시가";
     return lumpBase ? `${kind} ${lumpBase.toLocaleString("ko-KR")}` : kind;
   })();

@@ -55,7 +55,7 @@ export function RedevRightReceiveBlocks({ detail, estimatedDeductionRateLabel, p
                   못하고 같은 카드의 지분 배지와 모순된다(2026-09-07 대장 재대조 · #19). */}
               {/* 엔진의 인가 전 필요경비(`preApproval.expenses`)에는 이월과세 증여세 상당액(안분 후)이 함께 실려 있다 — 아래 줄로 떼어 보인다. */}
               <Row
-                label={`− 필요경비(안분 후) — §163⑥ 개산공제 원액 ${detail.housingContribDetail.estimatedDeduction.toLocaleString("ko-KR")} = 취득시 개별주택가격 ${(valuationMeta?.lumpDeductionBase ?? detail.housingContribDetail.housingStdPriceAtAcq).toLocaleString("ko-KR")} × ${estimatedDeductionRateLabel}`}
+                label={`− 필요경비(안분 후) — §163⑥ 개산공제 원액 ${detail.housingContribDetail.estimatedDeduction.toLocaleString("ko-KR")} = 취득시 주택공시가격 ${(valuationMeta?.lumpDeductionBase ?? detail.housingContribDetail.housingStdPriceAtAcq).toLocaleString("ko-KR")} × ${estimatedDeductionRateLabel}`}
                 value={(preApproval.expenses ?? 0) - preApprovalGiftTax}
               />
             </>
