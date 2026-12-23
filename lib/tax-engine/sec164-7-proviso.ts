@@ -99,3 +99,19 @@ export const SEC164_7_PRIOR_REQUIRED_MESSAGE =
 export const SEC164_7_SEPARATE_DATES_MESSAGE =
   `취득당시와 최초공시 당시의 토지·건물 기준시가 합계가 같습니다 — ${REDEVELOPMENT.PRE_DISCLOSURE_PROVISO} 산식 괄호 단서에 따라 ` +
   `${TRANSFER.SAME_ADJ_PERIOD_BASE}을 준용해야 하는데, 토지와 건물의 취득일이 달라 준용 가액을 계산하지 않습니다`;
+
+/**
+ * 전기 자료를 받지 않는 경로(겸용주택·감면 조문·상속주택)가 준용 대상인가 — 대상이면 계산하지 않고 막는다.
+ * 비율 1로 계산하면 최초공시 가격이 그대로 취득당시 가액이 된다.
+ */
+export function needsSec164_8(args: Omit<Parameters<typeof resolveSec164_7Proviso>[0], keyof Sec164_7PriorInputs>): boolean {
+  return resolveSec164_7Proviso(args).kind !== "not_applicable";
+}
+
+/** 위 경로의 공통 문구. `clause`는 공동주택 국세청 첫 고시(§164⑥)만 다르고 괄호 단서는 같다. 뒤에 직접 입력하는 방법을 붙인다. */
+export function sec164_8UnsupportedMessage(clause: "§164⑥" | "§164⑦" = "§164⑦"): string {
+  return (
+    `취득당시 기준시가 합계와 최초공시 당시 기준시가 합계가 같습니다 — 소득세법 시행령 ${clause} 산식 괄호 단서에 따라 §164⑧을 준용해야 하는데, ` +
+    `이 화면은 준용 가액을 계산하지 않습니다`
+  );
+}
