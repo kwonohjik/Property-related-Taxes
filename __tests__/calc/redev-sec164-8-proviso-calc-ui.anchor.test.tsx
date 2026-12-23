@@ -148,8 +148,9 @@ describe("⑤ — 버튼 → 모달 → 적용", () => {
     fireEvent.click(screen.getByRole("button", { name: "§164⑧ 준용 가액 계산" }));
     fireEvent.click(screen.getByRole("button", { name: "전기 공시지가 조회" }));
     await waitFor(() => expect(screen.getByTestId("sec164-7-lookup-message").textContent).toContain("2003년분"));
-    expect((screen.getByTestId("sec164-7-prior-land") as HTMLInputElement).value).toBe("945,000");
-    expect((screen.getByTestId("sec164-7-adjust-months") as HTMLInputElement).value).toBe("12");
+    // 입력칸 표시는 안내 문구보다 한 박자 늦게 바뀔 수 있다(CurrencyInput의 표시 동기화) — 값도 기다린다
+    await waitFor(() => expect((screen.getByTestId("sec164-7-prior-land") as HTMLInputElement).value).toBe("945,000"));
+    await waitFor(() => expect((screen.getByTestId("sec164-7-adjust-months") as HTMLInputElement).value).toBe("12"));
   });
 
   it("취득연도분이 취득 전에 공시됐으면 두 연도를 함께 한 해 옮긴다", async () => {
@@ -173,7 +174,7 @@ describe("⑤ — 버튼 → 모달 → 적용", () => {
     expect((screen.getByTestId("sec164-7-adjust-months") as HTMLInputElement).value).toBe("12");
     fireEvent.click(screen.getByRole("button", { name: "전기 공시지가 조회" }));
     await waitFor(() => expect(screen.getByTestId("sec164-7-lookup-message").textContent).toContain("직접 입력"));
-    expect((screen.getByTestId("sec164-7-adjust-months") as HTMLInputElement).value).toBe("");
+    await waitFor(() => expect((screen.getByTestId("sec164-7-adjust-months") as HTMLInputElement).value).toBe(""));
     expect((screen.getByRole("button", { name: "적용" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
