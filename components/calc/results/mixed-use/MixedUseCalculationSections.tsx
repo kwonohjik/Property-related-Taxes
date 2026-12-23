@@ -70,6 +70,8 @@ import {
   FLine,
   PartialUsageChangeCard,
 } from "@/components/calc/results/mixed-use/MixedUseResultCardParts";
+import { withMixedIncidentalNote } from "./mixed-use-incidental-text";
+import { incidentalLabel } from "./mixed-use-incidental-text";
 
 interface Props {
   breakdown: MixedUseGainBreakdown;
@@ -135,10 +137,10 @@ export function MixedUseCalculationSections({
 
   /** 주택 취득가액 산식 — 종전 행과 B1 환산 파트 행이 **같은 산식**을 쓴다(복제 금지). */
   const housingAcqFormula = (): React.ReactNode => {
-            if (sec163_9 && sec163_9.selected !== "converted") return mixedSec163_9PartFormula(sec163_9, "housing", h.estimatedAcquisitionPrice);
+            if (sec163_9 && sec163_9.selected !== "converted") return withMixedIncidentalNote(mixedSec163_9PartFormula(sec163_9, "housing", h.estimatedAcquisitionPrice), h.inheritedAcquisitionDetail, "housing");
             if (isDeemedAcq && h.inheritedAcquisitionDetail) {
               const base = deemedAcqBase(h.inheritedAcquisitionDetail, acqRoute === "inheritance_phd_max" || acqRoute === "gift_phd_max");
-              return `${base} — 취득당시 실지거래가액으로 의제 (소령 §163⑨)`;
+              return withMixedIncidentalNote(`${base} — 취득당시 실지거래가액으로 의제 (소령 §163⑨)`, h.inheritedAcquisitionDetail, "housing");
             }
             const apF = acqApportionFormula(breakdown, "housing"); if (apF) return apF; // 총액 안분(§100②) — 환산 산식 줄로 떨어지지 않게
             if (isAppraisalSalesAcq) {
@@ -280,7 +282,7 @@ export function MixedUseCalculationSections({
           <SeparateAcqPartRows kind="housing" breakdown={breakdown} estimatedFormula={housingAcqFormula()} />
         ) : (
           <Row
-            label={sec163_9 && sec163_9.selected !== "converted" ? "취득가액(§163⑨ 합계 비교)" : isActualAcq ? "취득 실거래가(취득가액)" : isDeemedAcq ? `${isGiftAcq ? "증여일" : "상속개시일"} 평가액(취득가액)` : isAppraisalSalesAcq ? "주택 감정·매매사례 취득가액" : "주택 환산취득가액"}
+            label={sec163_9 && sec163_9.selected !== "converted" ? `취득가액(§163⑨ 합계 비교${incidentalLabel(h.inheritedAcquisitionDetail)})` : isActualAcq ? "취득 실거래가(취득가액)" : isDeemedAcq ? `${isGiftAcq ? "증여일" : "상속개시일"} 평가액${incidentalLabel(h.inheritedAcquisitionDetail)}(취득가액)` : isAppraisalSalesAcq ? "주택 감정·매매사례 취득가액" : "주택 환산취득가액"}
             value={fmt(h.estimatedAcquisitionPrice)}
             formula={housingAcqFormula()}
           />
@@ -595,12 +597,12 @@ export function MixedUseCalculationSections({
           />
         ) : (
           <Row
-            label={sec163_9 && sec163_9.selected !== "converted" ? "취득가액(§163⑨ 합계 비교)" : isActualAcq ? "취득 실거래가(취득가액)" : isDeemedAcq ? `${isGiftAcq ? "증여일" : "상속개시일"} 평가액(취득가액)` : isAppraisalSalesAcq ? "상가 감정·매매사례 취득가액" : "상가 환산취득가액"}
+            label={sec163_9 && sec163_9.selected !== "converted" ? `취득가액(§163⑨ 합계 비교${incidentalLabel(c.inheritedAcquisitionDetail)})` : isActualAcq ? "취득 실거래가(취득가액)" : isDeemedAcq ? `${isGiftAcq ? "증여일" : "상속개시일"} 평가액${incidentalLabel(c.inheritedAcquisitionDetail)}(취득가액)` : isAppraisalSalesAcq ? "상가 감정·매매사례 취득가액" : "상가 환산취득가액"}
             value={fmt(c.estimatedAcquisitionPrice)}
             formula={(() => {
-              if (sec163_9 && sec163_9.selected !== "converted") return mixedSec163_9PartFormula(sec163_9, "commercial", c.estimatedAcquisitionPrice);
+              if (sec163_9 && sec163_9.selected !== "converted") return withMixedIncidentalNote(mixedSec163_9PartFormula(sec163_9, "commercial", c.estimatedAcquisitionPrice), c.inheritedAcquisitionDetail, "commercial");
               if (isDeemedAcq && c.inheritedAcquisitionDetail) {
-                return `${deemedAcqBase(c.inheritedAcquisitionDetail, false)} — 취득당시 실지거래가액으로 의제 (소령 §163⑨)`;
+                return withMixedIncidentalNote(`${deemedAcqBase(c.inheritedAcquisitionDetail, false)} — 취득당시 실지거래가액으로 의제 (소령 §163⑨)`, c.inheritedAcquisitionDetail, "commercial");
               }
               const apF = acqApportionFormula(breakdown, "commercial"); if (apF) return apF; // 총액 안분(§100②) — 환산 산식 줄로 떨어지지 않게
               // §164⑦ Case A 4부분 — 상가 취득시 값은 역산 취득시 개별주택가격의 상가분 몫이다(위 「취득시 상가부분 기준시가 합계」는 안분 전 기준시가).

@@ -196,6 +196,23 @@ export interface InheritedAcquisitionDetail {
   /** 채택된 후보. 공시(비-PHD)는 fallback이므로 reportedValue 있으면 항상 "reported".
    *  미공시(PHD)는 max 비교 결과. */
   selected: "reported" | "standard_price";
+  /** 위 채택값 **뒤**에 더한 상속·증여 취득세 등 부대비용(영 §89①3호 · 3차 C-2). 없으면 키 없음. 자산 합계 비교는 이 값을 뺀다. */
+  incidentalCost?: number;
+}
+
+/**
+ * 부대비용 입력 — 부담부증여(`burdenedGift`)면 무시한다. 그 취득가액은 BG 엔진이 따로 정하고(증여자 부대비용은 범위 밖) ④도 싣지 않는다 —
+ * API 직접 호출에서 값엔 안 들어가는데 각주만 「포함」이라 적히는 어긋남을 막는다(PR-E 리뷰 L-1).
+ */
+function incidentalOf(asset: MixedUseAssetInput, part: "housing" | "commercial"): number | undefined {
+  if (asset.burdenedGift) return undefined;
+  return part === "housing" ? asset.housingInheritanceIncidentalCost : asset.commercialInheritanceIncidentalCost;
+}
+
+/** 상속·증여 부대비용 — 채택값 뒤에 더하고 detail에 echo(3차 C-2). 0이면 값·detail 그대로. */
+function withIncidental(value: number, detail: InheritedAcquisitionDetail, inc: number | undefined) {
+  const v = inc ?? 0;
+  return v > 0 ? { value: value + v, detail: { ...detail, incidentalCost: v } } : { value, detail };
 }
 
 /**
@@ -305,14 +322,12 @@ export function resolveHousingInheritedAcqDirect(
         `${kind}세 신고가액 또는 취득시(${at}) 개별주택가격을 입력하세요.`,
     );
   }
-  return {
-    estimatedAcq: reported ?? stdCandidate,
-    detail: {
-      reportedValue: reported,
-      standardPriceCandidate: stdCandidate,
-      selected: reported !== null ? "reported" : "standard_price",
-    },
-  };
+  const r = withIncidental(
+    reported ?? stdCandidate,
+    { reportedValue: reported, standardPriceCandidate: stdCandidate, selected: reported !== null ? "reported" : "standard_price" },
+    incidentalOf(asset, "housing"),
+  );
+  return { estimatedAcq: r.value, detail: r.detail };
 }
 
 /** §163⑨2호 — 미공시(PHD) 주택분 = max(신고가액, §164⑦ 환산). 토지/건물 분리까지 반환. */
@@ -330,9 +345,15 @@ export function resolveHousingInheritedAcqPhd(
   const stdCandidate = stdShare(asset, stdFull);
   // 자산 합계 비교(`sec163_9Compare` — PR-6)가 후보 하나로 다시 계산하면 그 값을 그대로 쓴다(파트별 max를 하면 비교 결과가 뒤집힌다 — Q-20).
   const asIs = asset.inheritedValuesAsIs === true;
-  const estimatedAcq = asIs ? (reported ?? stdCandidate) : Math.max(reported ?? 0, stdCandidate);
   const selected: "reported" | "standard_price" =
     reported !== null && (asIs || reported >= stdCandidate) ? "reported" : "standard_price";
+  // 부대비용은 max **뒤** — 아래 토지·건물 재분할은 평가액과 같은 비율로 부대비용도 나눈다(3차 V-4).
+  const withInc = withIncidental(
+    asIs ? (reported ?? stdCandidate) : Math.max(reported ?? 0, stdCandidate),
+    { reportedValue: reported, standardPriceCandidate: stdCandidate, selected },
+    incidentalOf(asset, "housing"),
+  );
+  const estimatedAcq = withInc.value;
 
   // 토지/건물 분리 — PHD 내부 취득시 미스케일 비율(landHousingAtAcquisition/P_A_est) 재사용.
   // phd.landHousingAtAcquisition + phd.buildingHousingAtAcquisition === P_A_est 항상 성립(Step5).
@@ -346,7 +367,7 @@ export function resolveHousingInheritedAcqPhd(
     estimatedAcq,
     landAcqPrice,
     buildingAcqPrice,
-    detail: { reportedValue: reported, standardPriceCandidate: stdCandidate, selected },
+    detail: withInc.detail,
   };
 }
 
@@ -365,14 +386,12 @@ export function resolveCommercialInheritedAcq(
         `${kind}세 신고가액 또는 취득시(${at}) 상가건물 기준시가+개별공시지가를 입력하세요.`,
     );
   }
-  return {
-    estimatedAcqPrice: reported ?? stdCandidate,
-    detail: {
-      reportedValue: reported,
-      standardPriceCandidate: stdCandidate,
-      selected: reported !== null ? "reported" : "standard_price",
-    },
-  };
+  const r = withIncidental(
+    reported ?? stdCandidate,
+    { reportedValue: reported, standardPriceCandidate: stdCandidate, selected: reported !== null ? "reported" : "standard_price" },
+    incidentalOf(asset, "commercial"),
+  );
+  return { estimatedAcqPrice: r.value, detail: r.detail };
 }
 
 /**

@@ -127,6 +127,9 @@ export const mixedUseAssetSchema = z.object({
   commercialInheritedValue: z.number().int().positive().optional(),
   housingInheritedExpense: z.number().int().nonnegative().optional(),
   commercialInheritedExpense: z.number().int().nonnegative().optional(),
+  /** 주택분·상가분 상속·증여 취득세 등 부대비용(영 §89①3호 · 3차 C-2) — 엔진이 평가액(max 뒤)에 더한다. 지분 축소로 0이 될 수 있어 nonnegative. 침묵 strip 방지. */
+  housingInheritanceIncidentalCost: z.number().int().nonnegative().optional(),
+  commercialInheritanceIncidentalCost: z.number().int().nonnegative().optional(),
   // ⑫ §163⑨ 단서 자산 합계 비교 구간(PR-6) — ④가 상속개시일·증여일로 파생. 엔진 `calcMixedSec163_9Compare`.
   sec163_9Compare: z
     .object({

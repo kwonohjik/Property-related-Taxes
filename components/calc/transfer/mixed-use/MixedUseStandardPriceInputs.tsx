@@ -3,6 +3,7 @@
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { MixedUseLegacyStdPrice } from "./MixedUseLegacyStdPrice";
 import { MixedUseAssetMajorStdPrice } from "./MixedUseAssetMajorStdPrice";
+import { MixedUseInheritanceIncidentalCostFields } from "./MixedUseInheritanceIncidentalCostFields";
 
 interface Props {
   asset: AssetForm;
@@ -64,16 +65,20 @@ export function MixedUseStandardPriceInputs({
   }
 
   return (
-    <MixedUseAssetMajorStdPrice
-      asset={asset}
-      onChange={onChange}
-      transferDate={transferDate}
-      useEstimatedAcquisition={useEstimatedAcquisition}
-      housingSectionNum={transferSectionNum}
-      commercialSectionNum={acqSectionNum}
-      jibun={jibun}
-      shareCard={shareCard}
-      fractionalSplit={fractionalSplit}
-    />
+    <>
+      <MixedUseAssetMajorStdPrice
+        asset={asset}
+        onChange={onChange}
+        transferDate={transferDate}
+        useEstimatedAcquisition={useEstimatedAcquisition}
+        housingSectionNum={transferSectionNum}
+        commercialSectionNum={acqSectionNum}
+        jibun={jibun}
+        shareCard={shareCard}
+        fractionalSplit={fractionalSplit}
+      />
+      {/* 주택분·상가분 상속·증여 부대비용(3차 C-2) — 평가액 칸 아래. 보유 중 용도변경(위 분기)은 상속·증여 계산 자체를 지원하지 않는다. */}
+      <MixedUseInheritanceIncidentalCostFields asset={asset} onChange={onChange} />
+    </>
   );
 }

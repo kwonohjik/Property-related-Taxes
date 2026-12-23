@@ -131,7 +131,13 @@ export function gbPartIncidentalNote(p: { propertyId: string; inheritanceInciden
   const v = p.inheritanceIncidentalCost ?? 0;
   if (!(v > 0)) return undefined;
   const id = baseCardId(p.propertyId);
-  const label = id === "land" ? "토지분" : id.startsWith("land") ? "토지분 전체(사업용·비사업용으로 나누기 전)" : "건물분";
+  // 겸용 함께 양도 파트 카드(3차 C-2) — 주택분·상가분 부대비용은 토지·건물 합계 몫이라 토지 카드에 한 번 싣는다.
+  const label =
+    id === "mu-house-land" ? "주택분(토지·건물 합계)"
+    : id === "mu-comm-land" ? "상가분(토지·건물 합계)"
+    : id === "land" ? "토지분"
+    : id.startsWith("land") ? "토지분 전체(사업용·비사업용으로 나누기 전)"
+    : "건물분";
   return `${label} 취득가액에 취득세 등 부대비용 ${fmt(v)} 포함 (${TRANSFER.INHERITED_INCIDENTAL_COST})`;
 }
 

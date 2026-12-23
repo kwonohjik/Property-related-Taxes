@@ -11,9 +11,9 @@
  * 닫는 경로(칸 대신 안내):
  *   - D-2 토지 다필지 — 계산이 필지 취득가액 칸만 읽는다 → 그 칸에 합쳐 입력하라고 안내(Q-2 a)
  *   - D-3 가업상속공제 §97의2④ — 상속인 부대비용의 자리가 문언에 없다(V-3 · Q-3 a)
- *   - 겸용주택 — 파트 카드가 취득가액을 정한다(3차 PR-E)
  *   - 부담부증여 × 조합원입주권·재개발·분양권 · 소유자 분리 · 일반건물 — 범위 밖
  * 일반건물은 자산 단위 칸 대신 **파트별 칸 2개**(3차 C-1 · `gbInheritanceIncidentalPartState` — 계획서 inheritance-incidental-remaining-closed.plan.md).
+ * 겸용주택은 **주택분·상가분 칸 2개**(3차 C-2 · Q-2 b · `mixedInheritanceIncidentalShown`) — 평가액 칸과 같은 축이고 자동 안분하지 않는다.
  */
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { parseAmount } from "@/lib/calc/number-parse";
@@ -45,7 +45,7 @@ export type IncidentalCostClosedReason = "multi_parcel" | "family_business" | "p
 export function inheritanceIncidentalCostClosedReason(asset: IncidentalAsset): IncidentalCostClosedReason | null | undefined {
   if (!isSec163_9Cause(asset.acquisitionCause)) return undefined;
   // 부담부증여 × 일반건물 — 부담부증여 분기는 파트 슬롯을 읽지 않는다(3차 V-2) · 증여자 부대비용은 범위 밖.
-  if (asset.transferType === "burdened_gift" && asset.assetKind === "general_building") return "burdened_gift";
+  if (asset.transferType === "burdened_gift" && (asset.assetKind === "general_building" || asset.isMixedUseHouse)) return "burdened_gift";
   if (asset.assetKind === "general_building" || asset.isMixedUseHouse) return "part_cards";
   if (asset.transferType === "burdened_gift") {
     const owns = effectiveSelfOwns(asset);
@@ -82,7 +82,7 @@ export function inheritanceIncidentalCostClosedNote(reason: IncidentalCostClosed
   const why: Record<Exclude<IncidentalCostClosedReason, "multi_parcel">, string> = {
     family_business: "가업상속공제 의제 취득가액을 쓰는 자산은",
     part_cards: "토지·건물(주택·상가) 파트별로 취득가액을 입력하는 자산은",
-    burdened_gift: "부담부증여하는 조합원입주권·재개발 자산·일반건물과 토지·건물 중 한쪽만 소유한 자산은",
+    burdened_gift: "부담부증여하는 조합원입주권·재개발 자산·일반건물·겸용주택과 토지·건물 중 한쪽만 소유한 자산은",
   };
   return `${why[reason]} 상속·증여 취득의 취득세 등 부대비용(${TRANSFER.INHERITED_INCIDENTAL_COST}) 칸을 아직 지원하지 않습니다.`;
 }
@@ -122,5 +122,29 @@ export function gbInheritanceIncidentalPartState(asset: GbIncidentalAsset, part:
 export function gbInheritanceIncidentalCostOf(asset: GbIncidentalAsset, part: "land" | "building"): number {
   if (gbInheritanceIncidentalPartState(asset, part) !== "open") return 0;
   const raw = parseAmount(part === "land" ? asset.gbLandInheritanceIncidentalCost : asset.gbBuildingInheritanceIncidentalCost);
+  return raw > 0 ? raw : 0;
+}
+
+type MixedIncidentalAsset = Pick<
+  AssetForm,
+  "isMixedUseHouse" | "acquisitionCause" | "transferType" | "mixedHousingInheritanceIncidentalCost" | "mixedCommercialInheritanceIncidentalCost"
+>;
+
+/**
+ * 겸용주택 주택분·상가분 부대비용 칸(3차 C-2 · Q-2 b) — ⑤ 노출 · ④ 전송이 함께 쓴다. 상속·증여 원인이면 연다.
+ * 부담부증여(신규 `transferType`·레거시 `acquisitionCause`)는 닫는다 — 증여자 부대비용은 범위 밖(자산 사유 `burdened_gift`).
+ */
+export function mixedInheritanceIncidentalShown(asset: MixedIncidentalAsset): boolean {
+  return (
+    asset.isMixedUseHouse === true &&
+    (asset.acquisitionCause === "inheritance" || asset.acquisitionCause === "gift") &&
+    asset.transferType !== "burdened_gift"
+  );
+}
+
+/** ④ — 칸이 열렸을 때의 입력값(100% 기준 · 지분율은 ④ `share()`가 곱한다). 0·빈칸·닫힘이면 0. */
+export function mixedInheritanceIncidentalCostOf(asset: MixedIncidentalAsset, part: "housing" | "commercial"): number {
+  if (!mixedInheritanceIncidentalShown(asset)) return 0;
+  const raw = parseAmount(part === "housing" ? asset.mixedHousingInheritanceIncidentalCost : asset.mixedCommercialInheritanceIncidentalCost);
   return raw > 0 ? raw : 0;
 }

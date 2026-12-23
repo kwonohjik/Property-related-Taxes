@@ -66,6 +66,8 @@ export const MIXED_USE_DEFAULTS: Pick<
   | "mixedCommercialInheritedValueOverride"
   | "mixedHousingInheritedExpense"
   | "mixedCommercialInheritedExpense"
+  | "mixedHousingInheritanceIncidentalCost"
+  | "mixedCommercialInheritanceIncidentalCost"
   | "mixedHousingGiftValueOverride"
   | "mixedCommercialGiftValueOverride"
   | "mixedHousingGiftExpense"
@@ -125,6 +127,9 @@ export const MIXED_USE_DEFAULTS: Pick<
   mixedCommercialInheritedValueOverride: "",
   mixedHousingInheritedExpense: "",
   mixedCommercialInheritedExpense: "",
+  // 상속·증여 취득세 등 부대비용 — 주택분·상가분(3차 C-2 · 영 §89①3호)
+  mixedHousingInheritanceIncidentalCost: "",
+  mixedCommercialInheritanceIncidentalCost: "",
   // ── 증여 취득 겸용주택 — §163⑨ (D1=옵션B) ──
   mixedHousingGiftValueOverride: "",
   mixedCommercialGiftValueOverride: "",
@@ -219,6 +224,9 @@ export function migrateMixedUseFields(a: Record<string, unknown>): void {
   if (!a.mixedCommercialInheritedValueOverride) a.mixedCommercialInheritedValueOverride = "";
   if (!a.mixedHousingInheritedExpense) a.mixedHousingInheritedExpense = "";
   if (!a.mixedCommercialInheritedExpense) a.mixedCommercialInheritedExpense = "";
+  // 3차 C-2(2026-12-23) 주택분·상가분 상속·증여 부대비용 — 구 세션 복원 방어
+  if (!a.mixedHousingInheritanceIncidentalCost) a.mixedHousingInheritanceIncidentalCost = "";
+  if (!a.mixedCommercialInheritanceIncidentalCost) a.mixedCommercialInheritanceIncidentalCost = "";
 
   // 매매 취득 실거래가 겸용주택 — 법 §100² 안분 실비 (신규 — R1 후속)
   if (!a.mixedHousingActualExpense) a.mixedHousingActualExpense = "";

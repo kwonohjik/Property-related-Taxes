@@ -14,6 +14,14 @@ import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
 import { relatedPartyPriceViews } from "@/lib/tax-engine/related-party-price-display";
 import { relatedPartySaleDisplayPrice } from "@/lib/tax-engine/related-party-price-display";
 import { separateAcqFilingNotes } from "@/components/calc/results/mixed-use/mixed-use-separate-acq-text";
+import { mixedIncidentalFilingNotes } from "@/components/calc/results/mixed-use/mixed-use-incidental-text";
+
+/** 같은 열의 각주는 「 / 」로 잇는다 — 겸용 별개 취득 파트 각주 + 상속·증여 부대비용 각주(3차 C-2). 둘 다 없으면 undefined. */
+function mergeNotes(a: Partial<Record<string, string>> | undefined, b: Partial<Record<string, string>>): Record<string, string> | undefined {
+  const out: Record<string, string> = { ...(a as Record<string, string> | undefined) };
+  for (const [k, v] of Object.entries(b)) if (v) out[k] = out[k] ? `${out[k]} / ${v}` : v;
+  return Object.keys(out).length > 0 ? out : undefined;
+}
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { applyRatio } from "@/lib/tax-engine/tax-utils";
 import { capExInAcquisitionColumnOfResult } from "@/components/calc/results/transfer/exempt-gross-gain";
@@ -719,7 +727,7 @@ export function buildRows(
   const preDeemedCol = preDeemed?.part ?? "total";
   const acqNotes =
     mode === "fourpart" || mode === "mixed-4col"
-      ? separateAcqFilingNotes(mu)
+      ? mergeNotes(separateAcqFilingNotes(mu), mixedIncidentalFilingNotes(mu))
       : preDeemed
         ? { [preDeemedCol]: preDeemedAcqPriceNote(preDeemed) }
         : undefined;
