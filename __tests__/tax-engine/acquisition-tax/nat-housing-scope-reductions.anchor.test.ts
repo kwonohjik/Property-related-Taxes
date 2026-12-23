@@ -141,7 +141,7 @@ describe("§16 연면적 칸(ruralHousingGrossArea · Q10) — 150㎡ 판정은 
   it("칸 미전송(직접 API) — 1단계 면적을 연면적으로 읽고 확인 필요 고지", () => {
     const r = built(100_000_000, "2026-04-01", rural({ areaSqm: 120 }));
     expect(r.ruralHousingDetail?.isEligible).toBe(true);
-    expect(r.warnings.join(" ")).toContain("ruralHousingGrossArea");
+    expect(r.warnings.join(" ")).toContain("§16 연면적 칸이 입력되지 않아");
     expect(r.warnings.join(" ")).toContain("확인 필요");
   });
   it("증축 — 연면적 칸(증축분) + 기존 연면적 합산 150㎡ 경계", () => {

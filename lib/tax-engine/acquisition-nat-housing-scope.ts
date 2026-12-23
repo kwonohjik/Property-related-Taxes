@@ -122,7 +122,7 @@ function classify(input: ScopeInput, areaSqm: number | undefined): Classified | 
   // 단독·다가구
   if (flags.withinUnits) {
     if (input.natHousingWithinUnitsExist === undefined) {
-      return { issue: { path: "natHousingWithinUnitsExist", message: "다가구주택이고 면적(가장 큰 가구)이 국민주택 규모를 넘으면 국민주택 규모 이하 가구가 있는지(natHousingWithinUnitsExist) 입력해야 합니다 — 농어촌특별세법 시행령 §4⑤" } };
+      return { issue: { path: "natHousingWithinUnitsExist", message: "다가구주택이고 면적(가장 큰 가구)이 국민주택 규모를 넘으면 국민주택 규모 이하 가구가 있는지 입력해야 합니다 — 농어촌특별세법 시행령 §4⑤" } };
     }
     // S11 배율 답(landRatio 질문)은 판정에 쓰지 않는다 — 배율 초과 토지분을 금액에 합산하라는 안내·사유 echo용(계획서 §4.1 · 엔진은 두 몫을 구분하지 않는다)
     return { kind: input.natHousingWithinUnitsExist ? "partial" : "none", flags };
@@ -130,7 +130,7 @@ function classify(input: ScopeInput, areaSqm: number | undefined): Classified | 
   if (!flags.withinLimit) return { kind: "none", flags };
   if (!flags.landRatio) return { kind: "all", flags }; // 원시취득 등 토지를 취득하지 않는다
   if (input.natHousingLandOverRatio === undefined) {
-    return { issue: { path: "natHousingLandOverRatio", message: "부수토지가 주택바닥면적 × 용도지역별 적용배율 이내인지(natHousingLandOverRatio) 입력해야 합니다 — 농어촌특별세법 시행령 §4⑤" } };
+    return { issue: { path: "natHousingLandOverRatio", message: "부수토지가 주택바닥면적 × 용도지역별 적용배율 이내인지 입력해야 합니다 — 농어촌특별세법 시행령 §4⑤" } };
   }
   return { kind: input.natHousingLandOverRatio ? "partial" : "all", flags };
 }
@@ -152,23 +152,23 @@ export function natHousingInputIssue(input: ScopeInput): { path: string; message
       ["natHousingNonScaleTaxBase", nonScale],
       ["natHousingNonScaleOnerousTaxBase", input.natHousingNonScaleOnerousTaxBase],
     ] as const) {
-      if (v !== undefined && c.flags.visible) return { path, message: "공동주택은 대지권이라 부수토지 배율·한도 이하 가구·서민주택이 아닌 부분 과세표준을 입력하지 않습니다(natHousingKind = collective)" };
+      if (v !== undefined && c.flags.visible) return { path, message: "공동주택은 대지권이라 부수토지 배율·한도 이하 가구·서민주택이 아닌 부분 과세표준을 입력하지 않습니다" };
     }
     return null;
   }
   if (c.kind !== "partial") {
     if (c.flags.visible && nonScale !== undefined) {
-      return { path: "natHousingNonScaleTaxBase", message: "서민주택이 아닌 부분 과세표준(natHousingNonScaleTaxBase)은 일부만 서민주택일 때(부수토지 배율 초과 · 한도 이하 가구 있음)만 입력합니다" };
+      return { path: "natHousingNonScaleTaxBase", message: "서민주택이 아닌 부분 과세표준은 일부만 서민주택일 때(부수토지 배율 초과 · 한도 이하 가구 있음)만 입력합니다" };
     }
     return null;
   }
   if (!(nonScale !== undefined && nonScale > 0)) {
-    return { path: "natHousingNonScaleTaxBase", message: "일부만 서민주택이면 서민주택이 아닌 부분의 과세표준(natHousingNonScaleTaxBase, 원 · 0 초과)을 직접 입력해야 합니다 — 엔진은 면적·가액으로 나누지 않습니다" };
+    return { path: "natHousingNonScaleTaxBase", message: "일부만 서민주택이면 서민주택이 아닌 부분의 과세표준(원, 0 초과)을 직접 입력해야 합니다 — 계산기는 면적·가액으로 나누지 않습니다" };
   }
   if (isBurdenedSeparated(input)) {
     const on = input.natHousingNonScaleOnerousTaxBase;
     if (on === undefined) {
-      return { path: "natHousingNonScaleOnerousTaxBase", message: "부담부증여는 서민주택이 아닌 부분 중 유상분(채무 인수분) 몫(natHousingNonScaleOnerousTaxBase, 0 가능)을 직접 입력해야 합니다" };
+      return { path: "natHousingNonScaleOnerousTaxBase", message: "부담부증여는 서민주택이 아닌 부분 중 유상분(채무 인수분) 몫(0 가능)을 직접 입력해야 합니다" };
     }
     if (on < 0 || on > nonScale) {
       return { path: "natHousingNonScaleOnerousTaxBase", message: "유상분 몫은 0 이상이고 서민주택이 아닌 부분 과세표준 이하여야 합니다" };

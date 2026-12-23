@@ -83,7 +83,7 @@ export function assessRuralHousingReduction(args: RegionalAssessArgs): RegionalH
   const grossArea = input.ruralHousingGrossArea ?? input.areaSqm;
   let judgedArea = grossArea;
   if (input.ruralHousingGrossArea === undefined && input.areaSqm !== undefined && input.areaSqm > 0) {
-    warnings.push(`연면적 칸(ruralHousingGrossArea)이 입력되지 않아 1단계 면적(${input.areaSqm}㎡)을 연면적으로 보고 150㎡ 요건을 판정했습니다 — 1단계 면적은 농어촌특별세 판정용 주거전용면적이라 연면적과 다를 수 있습니다(확인 필요).`);
+    warnings.push(`§16 연면적 칸이 입력되지 않아 1단계 면적(${input.areaSqm}㎡)을 연면적으로 보고 150㎡ 요건을 판정했습니다 — 1단계 면적은 농어촌특별세 판정용 주거전용면적이라 연면적과 다를 수 있습니다(확인 필요).`);
   }
   if (grossArea === undefined || grossArea <= 0) {
     reasons.push(`(확인 필요) 연면적이 입력되지 않아 150㎡ 이하 요건을 판정할 수 없습니다 (${L.SECTION_16_1})`);
