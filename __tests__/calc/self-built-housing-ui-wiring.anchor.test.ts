@@ -157,7 +157,9 @@ describe("N — 범위 밖이면 키를 싣지 않고 ⑧도 요구하지 않는
     ["신축일부터 5년 경과(양도 2027-01-11)", {}, { transferDate: "2027-01-11" }],
     ["본인 신축 토글 OFF", { isSelfBuilt: false }],
     ["증축", { buildingType: "extension", extensionFloorArea: "120", extensionStdPriceAtAcquisition: "40000000" }],
-    ["비주택(건물 단독)", { assetKind: "building" }],
+    // 건물(토지 제외)은 취득시 총액 = 토지분 + 건물분이어야 한다(⑧ — 계획서 building-std-land-only-other-paths Q-4 a). 주택 시료의 개별주택가격 200M을 남기면
+    //   그 검사가 막는다 — 이 사례가 보려는 것은 신축 칸이므로 총액을 건물 기준(100M + 60M)으로 맞춘다. 양도시는 시료가 이미 240M + 160M = 400M.
+    ["비주택(건물 단독)", { assetKind: "building", standardPriceAtAcq: "160000000" }],
     ["겸용주택", { isMixedUseHouse: true }],
   ];
   it.each(cases)("N %s → 키 없음 · 우리 칸 요구 없음", async (_n, over, formOver) => {

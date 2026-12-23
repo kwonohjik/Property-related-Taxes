@@ -1,8 +1,8 @@
 # 건물 자산 기준시가 칸 — 조회가 토지분만 채우는 결함의 나머지 경로 · 1990 전 별개 취득 토지 · 계획서
 
-- 버전: v1.0 (2026-12-23)
+- 버전: v1.1 (2026-12-23 — PR-1 구현 §8)
 - 출처: [building-std-total-land-only.plan.md](building-std-total-land-only.plan.md)(F-2 · PR #4631)의 남은 확인 항목 · [building-land-sec164-button.plan.md](building-land-sec164-button.plan.md)(PR #4638) §8 V-2 · 사용자 지시 「조사해」 → 「응 계획서 작성해」
-- 상태: **Q-1 ~ Q-4 사용자 결정 대기**
+- 상태: **Q-1 ~ Q-4 모두 (a) — 사용자 결정 2026-12-23 「진행해」** · PR-1 구현 §8 · PR-2~4 대기
 - 세액 영향: **있다.** 아래 §1 표의 모든 경로에서 저장 전 검사(⑧)를 통과한 채 세액이 달라진다.
 
 ## 0. 한 줄 요약
@@ -136,3 +136,31 @@ F-2와 같은 모양으로 맞춘다. 엔진·④는 가능한 한 바꾸지 않
 
 - 2026-12-23 probe 두 묶음(P1·P2·P3 / P4·P5·P6) — 임시 vitest(실행 후 삭제). 수치는 §1 표.
 - 인용 줄 번호: `StandardPriceInput.tsx:187,198-199` · `transfer-tax-api-burdened-gift.ts:478-487` · `transfer-tax-split-acq-price.ts:118` · `transfer-tax-split-acq-mode.ts:368-371` · `transfer-tax-validate-split.ts:199-232` · `transfer-tax-api-split.ts:273-275` · `LandBuildingSplitSection.tsx:154-189` · `AssetAreaSection.tsx:320-325` 직접 확인.
+
+## 8. PR-1 구현 (2026-12-23 · P1·P2)
+
+| 파일 | 내용 |
+|---|---|
+| `lib/calc/building-std-two-parts.ts` | `buildingAcqStdExpected`·`buildingTransferStdExpected`(토지분 + 건물분) · `buildingTransferPartsInAcqSection`(③에 양도시 두 칸이 있는가 — 매수 · 환산 · PHD 아님) · `buildingStdTransferPartsError`(양도시 절반 + **저장 총액 ≠ 합이면 차단**) · `buildingStdTwoPartsError`도 같은 「합과 다름」 검사 |
+| `components/calc/transfer/BuildingSaleStdParts.tsx` (신규) | 판매 블록의 안분 키 — ③에 두 칸이 있으면 읽기 전용 합계 + 안내(Q-2 a), 없으면 토지 조회 + 건물 기준시가 + 합계 |
+| `components/calc/transfer/CompanionSaleModeBlock.tsx` | `buildingStdTwoPartsApplies` 자산은 `ApportionedPriceBlock` 대신 위 컴포넌트 · `asset`/`onAssetChange` prop 추가 |
+| `components/calc/transfer/asset-sections/AssetSectionTransfer.tsx` | 판매 블록에 `asset`/`onAssetChange` 전달 |
+| `lib/calc/transfer-tax-validate-asset.ts` | 안분 키 검사 앞에 `buildingStdTransferPartsError` (실지취득도 — 종전 두 칸 검사는 환산 블록 안에만 있었다) |
+| `components/calc/transfer/BuildingStdTwoPartsTotal.tsx` | 옛 값 판정을 「건물분 빈칸」에서 「저장 총액 ≠ 토지분 + 건물분」으로 넓힘(같은 `expected` 함수 — ⑧과 일치) |
+| `components/calc/transfer/TransferStdPriceCards.tsx` | `TransferBuildingStdFields` placement `apportion` hint |
+
+술어 범위는 F-2 그대로(`buildingStdTwoPartsApplies` — 매수 · 양쪽 소유 · 같은 날 · 부담부증여 아님). 비매매 양쪽 소유 건물의 안분 키는 이번 범위 밖이다(V-5).
+
+### 8.1 검증
+
+- anchor `__tests__/calc/building-std-apportioned-two-parts.anchor.test.ts` 5건: K1 실지취득 → 이 자산 안분 양도가 531,250,000 · K2 P1 덮어쓰기 재현 → ⑧ 차단 → 부분 칸 재입력 시 통과 · K3 옛 총액 차단 · K4 토지 칸 지목 · K5 구분 기재 대조.
+  - **수정 전 코드에서 K2·K3·K4 실패**(K1·K5는 수정 전에도 통과 — 화면 경로는 아래 DOM·E2E가 지킨다).
+- DOM anchor `__tests__/components/building-sale-std-parts.anchor.test.tsx` 4건: D1 실지취득 두 칸 · 총액 칸 없음 · 판매 블록이 총액을 직접 쓰지 않음 / D2 환산 → 입력 칸 0개 / D3 옛 총액 안내 / D4 토지 자산 대조.
+- E2E `e2e/building-std-apportioned-two-parts.spec.ts` BA-1(실지취득 조회 + 건물분 → 340,000,000) · BA-2(환산 → 판매 블록 읽기 전용 · ③에만 입력 칸).
+- 뮤테이션 4건 모두 잡힘(원복): 「합과 다름」 검사 끔 → K2 / ③ 판정 false → D2 / ⑧ 호출 끔 → K3·K4 / 판매 블록 분기 끔 → D1·D2·D3 · BA-1·BA-2.
+- 관련 E2E 9 spec 통과(부하 119에서 2 spec이 시간 초과 → 단독 재실행 통과).
+- vitest `__tests__/calc` + `__tests__/components` 2,567파일: 3 실패 → 2건은 부하 시간 초과(단독 통과), 1건 `self-built-housing-ui-wiring` N 「비주택(건물 단독)」은 주택 시료 총액 200M을 남긴 채 건물로 바꾼 사례가 새 「합과 다름」 검사에 걸린 것 — 의도된 차단이라 시료 총액을 건물 기준 160M으로 맞춤(단언 불변).
+
+### 8.2 확인 필요 (추가)
+
+- V-5: 비매매(상속·증여) · 양쪽 소유 건물의 안분 키 — 판매 블록이 아직 `StandardPriceInput`이다. `PreDeemedInputs` 등 같은 필드를 쓰는 칸이 있어 술어를 넓히기 전에 실측이 필요하다(PR-2 때 함께 본다).
