@@ -30,6 +30,8 @@ import { isOtherAssetGroup } from "@/lib/calc/stock-other-asset-scope";
 import { isPreDeemedLotClause1On } from "@/lib/calc/stock-transfer-section94-4-form";
 import { isClause9Applicable } from "@/lib/calc/stock-other-asset-scope";
 import { ForeignStockExpenseBlock } from "@/components/calc/stock-transfer/ForeignStockExpenseBlock";
+import { MembershipExpenseBlock } from "@/components/calc/stock-transfer/MembershipExpenseBlock";
+import { isFacilityRight } from "@/lib/tax-engine/stock-transfer/stock-facility-right";
 import { ExitTaxSettlementBlock } from "@/components/calc/stock-transfer/ExitTaxSettlementBlock";
 import {
   ExitTaxBasicDeductionAllocation,
@@ -142,6 +144,7 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
    *   는 국외 body 에 실리지 않는다(계획서 §3 실측). 화면도 그에 맞춰 갈라야 «두 번 입력»이 없어진다.
    */
   const isForeignStock = form.marketType === "foreign_stock";
+  const isFacility = isFacilityRight(form);
 
   /**
    * §103①1호(부동산·기타자산) 그룹인가 — ② 기본공제 섹션의 두 칸을 여는 축.
@@ -239,8 +242,15 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
         </section>
       )}
 
+      {isFacility && (
+        <section>
+          <SectionTitle n={1} title="필요경비" />
+          <MembershipExpenseBlock form={form} onChange={onChange} />
+        </section>
+      )}
+
       {/* ① 필요경비 — 취득가액 방식에 따라 자동 결정 (소령 §163⑥4) */}
-      {!isForeignStock && !isExitTax && (
+      {!isForeignStock && !isExitTax && !isFacility && (
       <section>
         <SectionTitle n={1} title="필요경비" />
         <div className="space-y-4">

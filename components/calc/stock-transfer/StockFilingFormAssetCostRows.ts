@@ -43,6 +43,11 @@ export interface FilingRowCtx {
   basicDeductGroupBasis: (r: StockTransferResult) => string;
 }
 
+/** 산정 방식 이름 — 회원권 감정가액은 계산이 매매사례가액과 같아 같은 mode를 쓰지만 이름은 다르다 */
+function modeLabelOf(r: StockTransferResult): string {
+  return r.marketSampleDetail?.isAppraisal ? "감정가액" : acquisitionModeLabel(r.acquisitionMode);
+}
+
 /**
  * [A]~[D] 구간(01~17행)을 `rows` 에 밀어 넣는다.
  *
@@ -94,11 +99,11 @@ export function pushAssetAndCostRows(
   // 04. 취득가액 산정 방식
   rows.push({
     label: "04. 취득가액 산정 방식",
-    labelNote: basisNoteOf((aggregate?.items ?? [result]).map((r) => acquisitionModeLabel(r.acquisitionMode))),
+    labelNote: basisNoteOf((aggregate?.items ?? [result]).map(modeLabelOf)),
     values: val(
-      splitBasis(acquisitionModeLabel(result.acquisitionMode)).value,
+      splitBasis(modeLabelOf(result)).value,
       () => "— (종목별 상이)",
-      (item) => splitBasis(acquisitionModeLabel(item.acquisitionMode)).value,
+      (item) => splitBasis(modeLabelOf(item)).value,
     ),
   });
 
@@ -334,6 +339,10 @@ export function pushAssetAndCostRows(
     });
   }
 
+  // 회원권(§94①4호 나목)만 있으면 1주당이 아니라 1건의 시가표준액이다. 주식과 섞인 다건 신고는 공용 이름을 쓴다
+  const onlyFacility = (aggregate?.items ?? [result]).every((r) => r.taxCategory === "other_asset_facility_right");
+  const stdPriceName = onlyFacility ? "시가표준액" : "1주당 기준시가";
+
   // 12~13. 환산취득가액 산식(영 §176의2②1호) — 분자·분모 (모두 **1주당**)
   //
   // 종전에는 「12. 환산 base (취득기준시가)」 한 줄에 **총액**을 보여줬다. 라벨이 「환산…」으로
@@ -343,7 +352,7 @@ export function pushAssetAndCostRows(
   // ⚠️ 12·13은 **1주당**, `estimatedBase`는 **총액**이다. 섞으면 항등식이 깨진다 —
   //    총액 base는 17행(개산공제 §163⑥4)이 이미 그 역할로 쓰고 있다.
   rows.push({
-    label: "12-1.  환산 분자 — 취득 당시 1주당 기준시가",
+    label: `12-1.  환산 분자 — 취득 당시 ${stdPriceName}`,
     values: val(
       result.valuationDetail?.conversionAcqStdPerShare ?? null,
       () => null,
@@ -356,7 +365,7 @@ export function pushAssetAndCostRows(
    * 분모 라벨은 **무조건**이다 — 종전에는 「미입력 · 1주당 양도가액으로 대체」를 병기했는데,
    * 그 자동 대체 자체를 없앴다(Q-1 차단 정본, 2026-09-10). 분모가 비면 이제 12-2도 0이다.
    */
-  const TRANSFER_STD_LABEL = "12-2.  환산 분모 — 양도 당시 1주당 기준시가";
+  const TRANSFER_STD_LABEL = `12-2.  환산 분모 — 양도 당시 ${stdPriceName}`;
 
   rows.push({
     label: TRANSFER_STD_LABEL,

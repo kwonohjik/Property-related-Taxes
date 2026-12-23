@@ -1340,6 +1340,8 @@ export type StockTransferResult = {
     acquisitionDeltaDays?: number;
     /** ±3개월 초과 warning 발동 여부 */
     acquisitionOverThreeMonths: boolean;
+    /** 회원권 감정가액(영 §176의2③2호)이면 true — 계산은 매매사례가액과 같고 이름만 다르다 */
+    isAppraisal?: boolean;
     warnings: string[];
   };
 

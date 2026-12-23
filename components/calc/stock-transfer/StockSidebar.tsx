@@ -25,6 +25,8 @@ import { isExitTaxFrom2027 } from "@/lib/tax-engine/data/exit-tax-2027-era";
 import { foreignDepartureValueKrw } from "@/lib/calc/stock-transfer-exit-tax-fx-preview";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-form";
 import { sumBasicDeductionByGroup } from "@/lib/tax-engine/stock-transfer/stock-basic-deduction-total";
+import { facilitySummaryRows } from "@/lib/calc/stock-facility-right-form";
+import { isFacilityRightForm } from "@/lib/calc/stock-facility-right-form";
 import { isStockFbOn, isStockFbImputationEra, previewStockFbAcquisitionPrice } from "@/lib/calc/stock-family-business";
 import { isSplitAcqOn, splitAcqPerShareFromFields } from "@/lib/calc/stock-split-acquisition-form";
 import { safeMultiply } from "@/lib/tax-engine/tax-utils";
@@ -310,6 +312,8 @@ export function StockSidebar({
       if (result.localIncomeTax > 0) {
         items.push({ label: "지방소득세", value: result.localIncomeTax });
       }
+    } else if (isFacilityRightForm(formData)) {
+      items.push(...facilitySummaryRows(formData));
     } else {
       // 결과 없음 — 실가 취득가 직접 계산
       let acqPrice: number | null = null;

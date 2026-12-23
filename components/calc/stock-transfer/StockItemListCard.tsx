@@ -23,6 +23,7 @@
 
 import { Button } from "@/components/ui/button";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { isFacilityRight } from "@/lib/tax-engine/stock-transfer/stock-facility-right";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-form";
 
 const MARKET_LABEL: Record<string, string> = {
@@ -39,7 +40,7 @@ const MARKET_LABEL: Record<string, string> = {
 /** 종목 1건 요약 — 목록 카드에 보일 최소 정보 */
 function itemSummary(f: StockTransferFormData): string {
   const parts: string[] = [];
-  if (f.shareCount) parts.push(`${Number(f.shareCount).toLocaleString("ko-KR")}주`);
+  if (f.shareCount && !isFacilityRight(f)) parts.push(`${Number(f.shareCount).toLocaleString("ko-KR")}주`);
   if (f.transferDate) parts.push(`${f.transferDate} 양도`);
   if (f.marketType === "foreign_stock" && f.fgCountryCode) parts.push(f.fgCountryCode);
   return parts.join(" · ");
@@ -96,7 +97,7 @@ export function StockItemListCard({
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">
                   <span className="mr-1.5 rounded bg-sky-100 px-1.5 py-0.5 text-micro font-semibold text-sky-700">
-                    {MARKET_LABEL[f.marketType] ?? f.marketType}
+                    {isFacilityRight(f) ? "회원권" : (MARKET_LABEL[f.marketType] ?? f.marketType)}
                   </span>
                   {f.securityName || "(종목명 미입력)"}
                   {incompleteIndexes.includes(i) && (

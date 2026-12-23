@@ -35,6 +35,8 @@ interface SecurityMetadataBlockProps {
   brokerage: string;
   accountNumberMasked: string;
   marketType: StockTransferFormData["marketType"];
+  /** 회원권이면 종목명·종목코드(키움 조회) 대신 회원권 명칭만 받는다 */
+  isFacilityRight?: boolean;
   /** F-12 출처 라벨링 — 종목코드 자동조회 마지막 성공 시각 (ISO 8601) */
   securityMetaFetchedAt?: string;
   onChange: (patch: Partial<StockTransferFormData>) => void;
@@ -46,6 +48,7 @@ export function SecurityMetadataBlock({
   brokerage,
   accountNumberMasked,
   marketType,
+  isFacilityRight = false,
   securityMetaFetchedAt,
   onChange,
 }: SecurityMetadataBlockProps) {
@@ -172,6 +175,17 @@ export function SecurityMetadataBlock({
       </div>
 
       {/* 종목명(좌·필수) → 종목코드(우·선택) — 어느 쪽을 먼저 채워도 나머지가 자동 확정된다 */}
+      {isFacilityRight ? (
+        <FieldCard label="회원권 명칭" required hint="시설 이름과 회원 종류를 적으세요">
+          <input
+            type="text"
+            value={securityName}
+            onChange={(e) => onChange({ securityName: e.target.value })}
+            className={inputClassName}
+            data-testid="membership-name"
+          />
+        </FieldCard>
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <FieldCard
           label="종목명"
@@ -253,6 +267,7 @@ export function SecurityMetadataBlock({
           />
         </FieldCard>
       </div>
+      )}
     </div>
   );
 }

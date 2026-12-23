@@ -31,6 +31,7 @@ import type { ForeignStockResult } from "@/lib/tax-engine/stock-transfer/types/f
 import type { ExitTaxResult } from "@/lib/tax-engine/stock-transfer/types/exit-tax.types";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
 import type { StockAggregateMeta } from "@/components/calc/stock-transfer/StockFilingFormTableHelpers";
+import { isFacilityRight } from "@/lib/tax-engine/stock-transfer/stock-facility-right";
 import { effectiveTransferDate } from "@/lib/calc/stock-effective-transfer-date";
 
 interface Step4Props {
@@ -80,7 +81,8 @@ export function Step4({ result, form, error, isLoading, onCalculate, aggregate, 
     acqFaceValueOnly: form.acqFaceValueOnly === true,
     perShareTransferPrice: parseAmount(form.perShareTransferPrice),
     securityName: form.securityName,
-    securityCode: form.securityCode,
+    // 회원권에는 종목코드가 없다 — 주식에서 바꾼 폼에 남은 값을 싣지 않는다
+    securityCode: isFacilityRight(form) ? "" : form.securityCode,
     brokerage: form.brokerage,
     transferDate: effectiveTransferDate(form), // 분할 = 가장 이른 매도 lot 일자(엔진 양도일)
     accountNumberMasked: form.accountNumberMasked,

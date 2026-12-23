@@ -38,7 +38,10 @@ export function StockFilingFormTable({
   result,
   aggregate,
   onPrint,
-  title = "주식 양도소득세 신고서",
+  // 회원권(시설물이용권) 단건은 주식이 아니다
+  title = result.taxCategory === "other_asset_facility_right" && !(aggregate && aggregate.items.length > 1)
+    ? "양도소득세 신고서"
+    : "주식 양도소득세 신고서",
   subtitle = "소득세법 §105·§110 기준 — 참고용 (실제 신고서식과 다를 수 있음)",
   stockName,
   taxpayerName,
@@ -237,7 +240,7 @@ export function StockFilingFormTable({
                 )}
                 {(stockName || stockCode) && (
                   <div className="flex gap-1">
-                    <span className="text-slate-600 dark:text-slate-400">종목:</span>
+                    <span className="text-slate-600 dark:text-slate-400">{result.taxCategory === "other_asset_facility_right" && !isMulti ? "회원권:" : "종목:"}</span>
                     <span>{stockName}{stockCode ? ` (${stockCode})` : ""}</span>
                   </div>
                 )}

@@ -67,6 +67,7 @@ export function buildPr2Detail(
         acquisitionPerShare: msResult.acquisitionPerShare,
         acquisitionDeltaDays: msResult.acquisitionDeltaDays,
         acquisitionOverThreeMonths: msResult.acquisitionOverThreeMonths,
+        ...(isFacilityRight(input) && input.facilityEstimateBasis === "appraisal" ? { isAppraisal: true } : {}),
         warnings: msResult.warnings,
       };
       warningsDelta.push(...msResult.warnings);

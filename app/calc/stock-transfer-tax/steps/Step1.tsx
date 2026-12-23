@@ -38,6 +38,9 @@ import { SecurityMetadataBlock } from "@/components/calc/stock-transfer/Security
 import { ForeignStockIdentityBlock } from "@/components/calc/stock-transfer/ForeignStockIdentityBlock";
 import { ExitTaxIdentityBlock } from "@/components/calc/stock-transfer/ExitTaxIdentityBlock";
 import { withAutoSyncMajor } from "@/components/calc/stock-transfer/major-sync";
+import { MembershipAcquisitionBlock } from "@/components/calc/stock-transfer/MembershipAcquisitionBlock";
+import { facilityMarketPatch } from "@/lib/calc/stock-facility-right-form";
+import { isFacilityRight } from "@/lib/tax-engine/stock-transfer/stock-facility-right";
 import { withDeemedBaseReset } from "@/lib/calc/stock-transfer-section94-4-form";
 import { useProfessionalStore } from "@/lib/stores/professional-store";
 import { normalizeStockSplitAcqFields } from "@/lib/stores/calc-wizard-stock-split-acq";
@@ -74,6 +77,8 @@ export function Step1({ form, onChange }: Step1Props) {
   const syncedChange = withAutoSyncMajor(form, deemedSafeChange);
   /** 분할 → 단일 전환 확인 — 확정 전까지 토글·데이터 불변 */
   const [pendingSingle, setPendingSingle] = useState(false);
+  /** 매수·매도 건이 있는 채로 회원권을 고름 — 회원권에는 건 입력이 없어 확인 뒤에 비운다 */
+  const [pendingFacility, setPendingFacility] = useState(false);
 
   /**
    * 발행주식 총수 — 대주주 판정 주식수 모드의 **분모**다 (C-7, 2026-09-08).
@@ -189,6 +194,7 @@ export function Step1({ form, onChange }: Step1Props) {
           brokerage={form.brokerage}
           accountNumberMasked={form.accountNumberMasked}
           marketType={form.marketType}
+          isFacilityRight={isFacilityRight(form)}
           securityMetaFetchedAt={form.securityMetaFetchedAt}
           onChange={deemedSafeChange}
         />
@@ -202,7 +208,13 @@ export function Step1({ form, onChange }: Step1Props) {
       render: () => (
         <MarketTypeBlock
           marketType={form.marketType}
-          onChange={(marketType) => syncedChange({ marketType })}
+          isFacilityRight={isFacilityRight(form)}
+          onChange={(marketType) => syncedChange({ marketType, ...facilityMarketPatch(form, false) })}
+          onSelectFacilityRight={() =>
+            form.acquisitionLots.length > 0 || form.transferLots.length > 0
+              ? setPendingFacility(true)
+              : syncedChange(facilityMarketPatch(form, true))
+          }
         />
       ),
     });
@@ -225,6 +237,16 @@ export function Step1({ form, onChange }: Step1Props) {
         render: () => <ExitTaxIdentityBlock form={form} onChange={onChange} />,
       });
       return items;  // 대주주·기타자산 섹션 스킵
+    }
+
+    // 회원권(시설물이용권 §94①4호 나목) — 회사·대주주·기타자산 주식 섹션 스킵
+    if (isFacilityRight(form)) {
+      items.push({
+        key: "facility_right",
+        title: "회원권 취득·양도",
+        render: () => <MembershipAcquisitionBlock form={form} onChange={deemedSafeChange} />,
+      });
+      return items;
     }
 
     // 2. 회사 분류 (국내주식 전용)
@@ -414,6 +436,15 @@ export function Step1({ form, onChange }: Step1Props) {
         confirmLabel="삭제하고 단일 모드로"
         destructive
         onConfirm={applySingleMode}
+      />
+      <ConfirmDialog
+        open={pendingFacility}
+        onOpenChange={setPendingFacility}
+        title="입력한 매수·매도 건을 버리고 회원권으로 바꿀까요?"
+        description={`회원권은 1건씩 입력합니다. 입력한 취득 ${form.acquisitionLots.length}건·양도 ${form.transferLots.length}건이 삭제되며 되돌릴 수 없습니다.`}
+        confirmLabel="삭제하고 회원권으로"
+        destructive
+        onConfirm={() => syncedChange(facilityMarketPatch(form, true))}
       />
     </div>
   );
