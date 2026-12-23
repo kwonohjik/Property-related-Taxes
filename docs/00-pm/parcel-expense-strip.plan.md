@@ -38,3 +38,13 @@
 ## 5. 같이 넣은 것
 
 - `__tests__/api/transfer.route.bg-axis-b-share-building-two-parts.anchor.test.ts`의 미사용 import·상수 2건 제거(eslint 경고 2건).
+
+## 6. 리뷰 게이트 (acquisition-cost-review · 2026-12-23)
+
+BLOCK 0 · HIGH 0 · MEDIUM 0 · LOW 3. ④ 지분 스케일·레거시 `expenses`와의 이중계상 없음(엔진은 분리 필드가 있으면 그것만) · §97②2호 단서 택일 · 자산 단위 양도비와 겹침 없음 · `parcelSchema`의 나머지 필드 누락 없음(`isUnregistered`는 엔진이 자산 값으로 채움) PASS.
+
+| LOW | 내용 | 처리 |
+|---|---|---|
+| 1 | 계산 전 사이드바는 환산 필지의 자본적지출·양도비도 더한다 — swap이 아니면 계산 후(개산공제)와 다르다(기존 동작 · 표시만) | 별건 후보 |
+| 2 | 다필지 모드에서 자산 카드 「자본적 지출, 필요경비」 섹션·총 양도비가 보이는지 미확인 — 보이면 ④가 버려 조용히 무시된다(기존 동작) | 별건 후보 · 브라우저 확인 필요 |
+| 3 | 지분 양도 × swap 수치 anchor 없음(코드로는 `scaleAmt` 확인) | 보류 |
