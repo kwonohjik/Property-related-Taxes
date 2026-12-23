@@ -248,7 +248,8 @@ export function setLongTermDeductionItems(
   const noLthd = totalLth <= 0 && !lthHoldingStep && !lthResidenceStep && lthd982RatePct === undefined && !lthdExclusionLabel;
   const lthHoldingFallbackFormula = noLthd ? NO_LTHD_FORMULA : lthHoldingTableFormula;
   const lthResidenceFallbackFormula = noLthd ? NO_LTHD_FORMULA : lthResidenceTableFormula;
-  const lthdPartBasis = noLthd ? "소득세법 §95②" : tableBasis;
+  // 배제 사유(미등기·중과 등)로 0원인 결과도 어느 표로 계산한 것이 아니다 — 근거는 표 없이 §95②(비고가 배제 사유를 말한다).
+  const lthdPartBasis = noLthd || (lthdExclusionLabel && totalLth <= 0) ? "소득세법 §95②" : tableBasis;
 
   if (mu) {
     // 겸용 — 주택분(표1/표2 보유·거주) + 비주택분(상가, 표1 보유) 분리.

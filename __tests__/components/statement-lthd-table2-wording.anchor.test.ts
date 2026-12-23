@@ -17,6 +17,7 @@
  * | W4 | 1세대1주택 8억 전액 비과세 · 화면 거주 36 | 같은 「없음」 |
  * | W5 | [짝] 2주택 · 표1 공제 · 화면 거주 36 | 종전 「표1 적용 — 거주분 0」 그대로 |
  * | W6 | 다건 — 2주택 차손 + 토지 차손 | 「없음」 |
+ * | W7 | 미등기 2주택 10년(배제 — 공제 0원) | 비고 = 배제 사유 · 근거 §95②(종전 「§95② 표1」 — 표로 계산한 결과가 아니다) |
  */
 import { describe, it, expect } from "vitest";
 import { calculateTransferTax, type TransferTaxInput } from "@/lib/tax-engine/transfer-tax";
@@ -108,5 +109,13 @@ describe("공제액 0원 결과 — 표1·표2를 단정하지 않는다", () =>
     const items = buildStatementItems(aggregateToFilingResult(a), f, { ...asset, assetId: "H1" } as AssetForm, { properties: a.properties, aggregated: a } as never, undefined);
     expect(items.get("ltHoldingPart")!.note).toBe("장기보유특별공제 없음 (공제액 0원)");
     expect(items.get("ltResidencePart")!.legalBasis).toBe("소득세법 §95②");
+  });
+
+  it("W7 미등기 2주택(배제) → 비고 = 배제 사유 · 근거 §95②", () => {
+    const { r, holding, residence } = single("2015-06-15", "2025-06-15", 36, { householdHousingCount: 2, isUnregistered: true, residencePeriodMonths: 36 });
+    expect(r.longTermHoldingDeduction).toBe(0);
+    expect(holding.note).toContain("미등기");
+    expect(holding.legalBasis).toBe("소득세법 §95②");
+    expect(residence.legalBasis).toBe("소득세법 §95②");
   });
 });
