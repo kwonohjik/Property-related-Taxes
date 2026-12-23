@@ -63,6 +63,7 @@ import { activeSplitAcquisition } from "./stock-actual-acquisition";
 import { buildSplitAcquisitionDetail } from "./stock-split-acquisition";
 import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
 import { stockLossOffsetNotice } from "./loss-offset-notice";
+import { withStockAmendment2027Notices } from "./stock-amendment-2027";
 
 // ============================================================
 // 메인 계산 함수
@@ -110,7 +111,8 @@ export function calculateStockTransferTax(
     return calculateStockTransferTaxInternal(resolved);
   };
   // §97의2④ 가업상속공제 자산 — 의제 취득가액은 이월과세 해소 **앞**에서 확정한다(본문 강제 · `stock-family-business.ts`).
-  return calculateStockFamilyBusiness(input as StockTransferInput, run) ?? run(input as StockTransferInput);
+  const result = calculateStockFamilyBusiness(input as StockTransferInput, run) ?? run(input as StockTransferInput);
+  return withStockAmendment2027Notices((input as StockTransferInput).transferDate, result);
 }
 
 /**

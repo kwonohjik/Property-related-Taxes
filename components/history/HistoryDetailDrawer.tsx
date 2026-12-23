@@ -14,6 +14,9 @@ import { resumeCalculationRecord } from "@/lib/calc/history-resume-entry";
 import { oneHouseVerdictLabel } from "@/lib/calc/one-house-judgment-verdict";
 import { nblVerdictLabel } from "@/lib/calc/nbl-judgment-verdict";
 import { inheritedRightHistoryNotice } from "@/lib/calc/history-inherited-right-notice";
+import { needsLawRevisionRecalc } from "@/lib/calc/law-revision-stale";
+import { LAW_REVISION_STALE_BADGE } from "@/lib/calc/law-revision-stale";
+import { LAW_REVISION_STALE_NOTICE } from "@/lib/calc/law-revision-stale";
 import { HistoryAggregateSelectModal } from "@/components/calc/transfer/HistoryAggregateSelectModal";
 import { StockHistoryAggregateModal } from "@/components/calc/stock-transfer/StockHistoryAggregateModal";
 
@@ -375,6 +378,14 @@ export function HistoryDetailDrawer({
             >
               이 조건으로 재계산
             </button>
+          )}
+          {needsLawRevisionRecalc(record) && (
+            <p
+              data-testid="drawer-law-revision-stale"
+              className="rounded-lg border border-amber-400 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-300"
+            >
+              <b>{LAW_REVISION_STALE_BADGE}</b> — {LAW_REVISION_STALE_NOTICE}
+            </p>
           )}
           {inheritedRightNotice && (
             <p

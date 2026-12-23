@@ -58,7 +58,7 @@ export async function verifyRule(rule: VerificationRule): Promise<VerificationRe
   // basis 기본값은 "enforced" — 현행 시행본(lawId 경로)으로 검증한다.
   // "announced"인 규칙만 공포본(MST 경로)을 본다(verifier-types.ts의 basis 주석 참조).
   const article = await fetchArticle(
-    lawInfo.mst,
+    rule.basis === "announced" ? (rule.announcedMst ?? lawInfo.mst) : lawInfo.mst,
     lawInfo.lawName,
     parsed.articleNo,
     rule.basis === "announced" ? undefined : lawInfo.lawId,

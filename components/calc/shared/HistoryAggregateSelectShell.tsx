@@ -29,6 +29,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
+import { TONE } from "@/components/calc/shared/tones";
 import { calculationRepository } from "@/lib/storage/calculation-repository";
 import type { CalculationRecord, LocalTaxType } from "@/lib/storage/types";
 import type { AggregateCandidate } from "@/lib/calc/aggregate-candidate";
@@ -50,6 +51,8 @@ export interface HistoryAggregateAdapter {
   itemLabel: (record: CalculationRecord) => string;
   /** 목록 1행의 오른쪽 금액 */
   itemAmount: (record: CalculationRecord) => number;
+  /** 목록 1행의 주의 배지(문구와 설명) — 없으면 null */
+  itemBadge?: (record: CalculationRecord) => { label: string; title: string } | null;
   /**
    * 진입하면 **사라질 사용자 실입력**이 있는가.
    * true 면 폐기 확인을 받는다. 자동 백업·빈 세션은 지워도 잃을 것이 없으므로 false.
@@ -170,6 +173,7 @@ export function HistoryAggregateSelectShell({
               {candidates.map((c) => {
                 const checked = c.isBase || selectedIds.includes(c.record.id);
                 const disabled = c.disabledReason !== null;
+                const itemBadge = adapter.itemBadge?.(c.record);
                 return (
                   <button
                     key={c.record.id}
@@ -194,6 +198,11 @@ export function HistoryAggregateSelectShell({
                         {c.isBase && (
                           <Badge variant="secondary" className="text-micro">
                             기준
+                          </Badge>
+                        )}
+                        {itemBadge && (
+                          <Badge title={itemBadge.title} className={`text-micro ${TONE.amber.badge}`}>
+                            {itemBadge.label}
                           </Badge>
                         )}
                       </span>

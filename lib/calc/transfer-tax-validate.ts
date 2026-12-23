@@ -19,6 +19,7 @@ import {
   TRANSFER_DATE_BEFORE_SUPPORTED_MESSAGE,
 } from "@/lib/tax-engine/data/transfer-supported-period";
 import { parseAmount } from "@/lib/calc/number-parse";
+import { amendment2027FormNotices } from "./amendment-2027-form-notices";
 import { assetCardCapMessage } from "./asset-card-count-cap";
 import { maxAssetCards } from "./asset-card-count-cap";
 import { shareSplitResidenceMissingField } from "./axis-b-share-residence";
@@ -637,6 +638,7 @@ export function validateStepDetailed(step: number, form: TransferFormData): Vali
  *
  * - 미래 양도일: 미래 시점 가정 계산(시뮬레이션) 허용 — 입력 확인용 경고만.
  *   (취득일 미래는 입력 오류로 collectStepIssues에서 차단 — validateAssetEntry)
+ * - 2026.12.22. 공포 개정세법 미반영: 해당 항목 이름만 한 줄로. 전체 문구는 입력 카드(`Amendment2027NoticeCard`)와 결과가 보인다.
  */
 export function collectStepWarnings(step: number, form: TransferFormData): ValidationIssue[] {
   const warnings: ValidationIssue[] = [];
@@ -646,6 +648,13 @@ export function collectStepWarnings(step: number, form: TransferFormData): Valid
       warnings.push({
         step,
         message: `양도일(${form.transferDate})이 오늘 이후입니다. 미래 시점 가정 계산입니다 — 입력값을 확인하세요.`,
+      });
+    }
+    const amendment = amendment2027FormNotices(form);
+    if (amendment.length > 0) {
+      warnings.push({
+        step,
+        message: `2026.12.22. 공포 개정세법 중 다음 항목은 아직 계산에 반영되지 않았습니다: ${amendment.map((n) => n.label).join(" · ")}`,
       });
     }
   }

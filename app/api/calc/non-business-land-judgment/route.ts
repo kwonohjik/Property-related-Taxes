@@ -26,6 +26,8 @@ import type { NonBusinessLandJudgment } from "@/lib/tax-engine/non-business-land
 import { buildNblInputEffects } from "@/lib/tax-engine/non-business-land-menu-effects";
 import type { NblInputEffects } from "@/lib/tax-engine/non-business-land-menu-effects";
 import { parseRatesFromMap } from "@/lib/tax-engine/transfer-tax-helpers";
+import { amendment2027Notices } from "@/lib/tax-engine/data/amendment-2027-notice";
+import type { Amendment2027Notice } from "@/lib/tax-engine/data/amendment-2027-notice";
 import {
   judgmentRateLimitResponse,
   judgmentZodErrorResponse,
@@ -44,6 +46,11 @@ export type NonBusinessLandJudgmentResponse = {
   judgmentIfCarryoverExcluded?: NonBusinessLandJudgment;
   /** `judgmentIfCarryoverExcluded`와 짝 — 시나리오 B 입력 기준의 `inputEffects`(무조건 의제 성립 여부가 취득일 기산에 따라 갈릴 수 있다) */
   inputEffectsIfCarryoverExcluded?: NblInputEffects;
+  /**
+   * [echo] 2026.12.22. 공포 개정세법 중 이 결과에 닿지만 **아직 반영하지 않은** 항목(`data/amendment-2027-notice.ts`). 세액 불변.
+   * 해당이 없으면 키가 없다.
+   */
+  lawChangeNotices?: Amendment2027Notice[];
 };
 
 export async function POST(request: NextRequest) {
@@ -78,6 +85,18 @@ export async function POST(request: NextRequest) {
       payload.judgmentIfCarryoverExcluded = judgmentB;
       payload.inputEffectsIfCarryoverExcluded = buildNblInputEffects(giftBasisInput, judgmentB);
     }
+    // 이월과세 A·B 중 한쪽만 비사업용이어도 싣는다 — 어느 쪽이 적용되는지 이 route가 정하지 않는다.
+    const lawChangeNotices = amendment2027Notices({
+      transferDate: input.transferDate,
+      // 이 메뉴의 사실은 비사업용 여부뿐이다 — `land`로 두면 묻지 않은 토지 감면 고지까지 나온다.
+      assetClass: "other",
+      isFullyExempt: false,
+      isOneHouse: false,
+      isMultiHouseSurchargeApplied: false,
+      isNonBusinessLand: judgment.isNonBusinessLand || payload.judgmentIfCarryoverExcluded?.isNonBusinessLand === true,
+      isUnregistered: false,
+    });
+    if (lawChangeNotices.length > 0) payload.lawChangeNotices = lawChangeNotices;
     return finiteJson({ data: payload }, { status: 200 });
   } catch (err) {
     console.error("[/api/calc/non-business-land-judgment] engine error:", err);

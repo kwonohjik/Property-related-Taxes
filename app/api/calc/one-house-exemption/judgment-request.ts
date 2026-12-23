@@ -41,6 +41,8 @@ import {
   resolveExemptionResidenceMonths,
 } from "@/lib/tax-engine/transfer-tax-exemption-requirements";
 import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
+import type { Amendment2027Notice } from "@/lib/tax-engine/data/amendment-2027-notice";
+import { oneHouseJudgmentAmendmentNotices } from "./judgment-amendment-notices";
 
 /** 판정 메뉴 응답 — 화면(④ 결과)이 읽는 전부. */
 export type OneHouseExemptionResponse = {
@@ -78,6 +80,11 @@ export type OneHouseExemptionResponse = {
    * `judgment`는 그중 엔진 입장(`enginePosition`)의 판정이다. 구 이력에는 없다.
    */
   contestedIssues?: OneHouseContestedIssue[];
+  /**
+   * [echo] 2026.12.22. 공포 개정세법 중 이 결과에 닿지만 **아직 반영하지 않은** 항목(`data/amendment-2027-notice.ts`). 세액 불변.
+   * 해당이 없으면 키가 없다.
+   */
+  lawChangeNotices?: Amendment2027Notice[];
 };
 
 /** 단계 0: Rate Limiting — 계산 route와 같은 분당 30회. 막히면 429 응답, 통과하면 null. */
@@ -264,7 +271,7 @@ export function buildOneHouseExemptionPayload(
       runOneHouseJudgmentPipeline(counterfactual, parsedRates, judgmentBaseDate, isRightSale).judgment,
   );
 
-  return {
+  const payload: OneHouseExemptionResponse = {
     judgment: judgmentWithSameDayNotice,
     judgmentBaseDate: judgmentBaseDate.toISOString().slice(0, 10),
     houseCount,
@@ -273,4 +280,6 @@ export function buildOneHouseExemptionPayload(
     ...(inheritedPeriodConsolidation ? { inheritedPeriodConsolidation } : {}),
     ...(contestedIssues.length > 0 ? { contestedIssues } : {}),
   };
+  const lawChangeNotices = oneHouseJudgmentAmendmentNotices(engineInput, payload);
+  return lawChangeNotices.length > 0 ? { ...payload, lawChangeNotices } : payload;
 }

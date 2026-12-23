@@ -2023,6 +2023,16 @@ export interface TransferTaxInput {
      */
     residenceMonthsTrimmed: number;
   };
+
+  /**
+   * [고지 전용 — 세액 불변] 물건을 나눈 파트 카드가 잃어버리는 사실. route가 카드를 만들 때 싣고 `transfer-amendment-2027.ts`만 읽는다.
+   * - `partOfBuildingSale`: 건물과 함께 양도한 물건의 토지 파트(일반건물·겸용) — 독립된 토지 양도가 아니다.
+   * - `usageConversion`: 겸용주택의 일부 용도변경 방향(카드에는 용도변경 입력이 없다).
+   */
+  lawChangeNoticeFacts?: {
+    partOfBuildingSale?: true;
+    usageConversion?: "house_to_non_house" | "non_house_to_house";
+  };
 }
 
 // TransferReduction union — transfer-reduction-input.types.ts로 분리 (800줄 정책, 2026-06-11)

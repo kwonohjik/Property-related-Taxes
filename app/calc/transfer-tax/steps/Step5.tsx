@@ -8,6 +8,7 @@ import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SectionHeader } from "@/components/calc/shared/SectionHeader";
 import { SelfFarmingIncorporationInput } from "@/components/calc/inputs/SelfFarmingIncorporationInput";
+import { Amendment2027NoticeCard } from "@/components/calc/transfer/Amendment2027NoticeCard";
 import { UnifiedReductionPanel } from "@/components/calc/transfer/UnifiedReductionPanel";
 import { ALL_LIMIT_GROUP_TYPES } from "@/lib/tax-engine/aggregate-reduction-limits";
 import { REDUCTION_TYPE_LABELS } from "@/lib/tax-engine/transfer-reduction-type-labels";
@@ -611,6 +612,7 @@ export function Step5({
 
       {/* 자산별 감면 선택 */}
       <SectionHeader title="자산별 감면·공제" description="조특법 §127⑦ — 유리한 감면이 자동 선택됩니다" />
+      <Amendment2027NoticeCard form={form} ids={["public_rental_land", "purchased_rental_apartment"]} />
       {form.assets.map((asset, i) => (
         <AssetReductionBlock
           key={asset.assetId || i}
@@ -633,6 +635,7 @@ export function Step5({
 
       {/* 연간 기사용 기본공제 */}
       <SectionHeader title="기본공제" description="연간 한도 250만원, 동일 연도 다른 양도에서 이미 사용한 금액을 입력하세요" />
+      <Amendment2027NoticeCard form={form} ids={["basic_deduction"]} />
       <FieldCard label="기사용 기본공제" unit="원" hint="동일 연도 다른 양도에서 이미 사용한 기본공제 금액 (연간 한도 2,500,000)">
         <CurrencyInput
           label=""

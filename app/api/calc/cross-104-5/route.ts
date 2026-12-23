@@ -23,6 +23,9 @@ import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
 import { parseRatesFromMap } from "@/lib/tax-engine/transfer-tax";
 import { computeCross1045 } from "@/lib/tax-engine/comparative-104-5-cross";
 import { buildCross1045Input, type CrossSide } from "@/lib/calc/cross-104-5-adapter";
+import { amendment2027Notices } from "@/lib/tax-engine/data/amendment-2027-notice";
+import { stockAmendment2027Notices } from "@/lib/tax-engine/data/amendment-2027-notice";
+import type { Amendment2027Notice } from "@/lib/tax-engine/data/amendment-2027-notice";
 
 const sideSchema = z.object({
   taxBase: z.number().int().min(0),
@@ -49,6 +52,27 @@ function deriveNbl89Brackets(
     rate: Math.round(b.rate * 100 + 10) / 100,
     deduction: b.deduction,
   }));
+}
+
+/**
+ * 개정 미반영 고지 — 8호(비사업용 토지)·9호(비사업용 토지 과다보유 법인 주식) 과세표준이 있는 2028년 이후 과세기간.
+ * 둘은 문장이 달라 있는 쪽만 싣는다. 그 밖의 개정은 합산하는 두 계산의 결과가 이미 고지한다.
+ */
+function crossAmendmentNotices(rateDate: Date, clause8TaxBase: number, clause9TaxBase: number): Amendment2027Notice[] {
+  return [
+    ...(clause8TaxBase > 0
+      ? amendment2027Notices({
+          transferDate: rateDate,
+          assetClass: "other",
+          isFullyExempt: false,
+          isOneHouse: false,
+          isMultiHouseSurchargeApplied: false,
+          isNonBusinessLand: true,
+          isUnregistered: false,
+        })
+      : []),
+    ...stockAmendment2027Notices({ transferDate: rateDate, isDomesticStock: false, isNonBusinessLandStock: clause9TaxBase > 0 }),
+  ];
 }
 
 export async function POST(request: NextRequest) {
@@ -130,6 +154,7 @@ export async function POST(request: NextRequest) {
 
     // 「현행(교차 미적용)」 = 두 계산기가 각각 낸 §104⑤2호의 단순합.
     const currentSum = realEstate.clause2Tax + otherAsset.clause2Tax;
+    const lawChangeNotices = crossAmendmentNotices(rateDate, input.clause8TaxBase, input.clause9TaxBase);
 
     return finiteJson(
       {
@@ -146,6 +171,7 @@ export async function POST(request: NextRequest) {
           currentSum,
           /** 크로스 적용 시 늘어나는 산출세액 (음수면 0으로 보지 않고 그대로 노출) */
           difference: result.calculatedTax - currentSum,
+          ...(lawChangeNotices.length > 0 ? { lawChangeNotices } : {}),
         },
       },
       { status: 200 },

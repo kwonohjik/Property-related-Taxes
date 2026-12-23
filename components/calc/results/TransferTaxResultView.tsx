@@ -425,7 +425,7 @@ export function TransferTaxResultView({
             화면 어디에도 나오지 않았다(§155⑳ 요건 미충족 안내·§155⑦3호 귀농 사후관리 등).
             부담부증여 카드가 뜨는 경우는 그쪽이 표시하므로 여기서는 제외해 중복을 막는다. */}
         {!result.transferBurdenedGiftBreakdown && (
-          <CalculationWarningsCard warnings={result.warnings} />
+          <CalculationWarningsCard warnings={result.warnings} lawChangeNotices={result.lawChangeNotices} />
         )}
 
         {/* 특수관계인 등과의 거래대가 조정(소득세법 §96③ · 시행령 §163⑩) — 양도가액·취득가액이 거래대가와 다른 근거. echo 가 있을 때만 뜬다(PR-5). */}

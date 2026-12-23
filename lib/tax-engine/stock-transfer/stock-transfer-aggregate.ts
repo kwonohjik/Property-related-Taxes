@@ -59,6 +59,7 @@ import {
 import { aggregateEachItem, type CalcOneFn } from "./stock-transfer-aggregate-each-item";
 import { runStockLossOffset, sumOffset } from "./stock-transfer-aggregate-loss-offset";
 import { evaluateSameDayOrder } from "./stock-transfer-same-day-order";
+import { withStockAggregateAmendment2027Notices } from "./stock-amendment-2027";
 
 import {
   computeOtherAssetComparativeTax,
@@ -198,6 +199,8 @@ export interface StockTransferAggregateResult {
    * (`lossOffset`·`otherAssetComparativeTax`와 같은 규약).
    */
   settlement?: StockAggregateSettlement;
+  /** 종목별 `lawChangeNotices`를 합친 것 — 같은 항목은 한 번만. 해당이 없으면 키가 없다(세액 불변). */
+  lawChangeNotices?: StockTransferResult["lawChangeNotices"];
 }
 
 /** §111③ 정산 echo — 국세·지방 모두 납부/환급 양방향을 싣는다. */
@@ -265,7 +268,7 @@ export function calculateStockTransferTaxAggregate(
     return aggregateCore(resolved, deductionMode, filing);
   };
   // §97의2④ 가업상속공제 종목 — 의제 취득가액을 이월과세 해소 앞에서 확정하고 §18의2⑩은 신고 단위로 비교한다.
-  return resolveAggregateFamilyBusiness(inputs, run);
+  return withStockAggregateAmendment2027Notices(inputs, resolveAggregateFamilyBusiness(inputs, run));
 }
 
 /**

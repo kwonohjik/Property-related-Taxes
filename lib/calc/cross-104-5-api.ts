@@ -6,6 +6,7 @@
  */
 import type { CrossSide } from "./cross-104-5-adapter";
 import type { Cross1045Result } from "@/lib/tax-engine/comparative-104-5-cross";
+import type { Amendment2027Notice } from "@/lib/tax-engine/data/amendment-2027-notice";
 
 export interface CrossCalcResponse extends Cross1045Result {
   input: {
@@ -20,6 +21,21 @@ export interface CrossCalcResponse extends Cross1045Result {
   currentSum: number;
   /** `calculatedTax − currentSum` */
   difference: number;
+  /** 8호·9호 과세표준에 닿는 개정 미반영 고지(세액 불변). 해당이 없으면 키가 없다. */
+  lawChangeNotices?: Amendment2027Notice[];
+}
+
+/**
+ * 합산 결과 화면의 개정 미반영 고지 — 합산 응답의 것에 **편입한 부동산 결과**(`resultData`)의 것을 잇는다. 같은 항목은 응답의 것만 둔다.
+ */
+export function crossLawChangeNotices(
+  cross: Pick<CrossCalcResponse, "lawChangeNotices">,
+  realEstateResult: object | null | undefined,
+): Amendment2027Notice[] {
+  const own = cross.lawChangeNotices ?? [];
+  const re = realEstateResult as { lawChangeNotices?: Amendment2027Notice[]; aggregated?: { lawChangeNotices?: Amendment2027Notice[] } } | null | undefined;
+  const fromRealEstate = (re?.aggregated ?? re)?.lawChangeNotices ?? [];
+  return [...own, ...fromRealEstate.filter((n) => !own.some((o) => o.id === n.id))];
 }
 
 export async function callCross1045API(args: {

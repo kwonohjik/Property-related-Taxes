@@ -108,15 +108,17 @@ import { calcParentalCareMergeSendable } from "./temporary-two-house-section-sco
 import type { ForeignTransferResult } from "./transfer-foreign-result";
 export { toEngineReductions } from "./transfer-tax-api-helpers";
 
-export type SingleTransferResult = { mode: "single"; result: TransferTaxResult };
+/** 계산 기준 표지(서버가 싣는다) — 없으면 2026.12.22. 공포 개정 전 엔진의 결과다 */
+type LawRevisionStamp = { lawRevisionLevel?: number };
+export type SingleTransferResult = { mode: "single"; result: TransferTaxResult } & LawRevisionStamp;
 export type BundledTransferResult = {
   mode: "bundled";
   apportionment: BundledApportionmentResult;
   aggregated: AggregateTransferResult;
   /** 부담부증여 §159·증여세 통합 명세 (일반건물 + 부담부증여 모드에서만 포함). */
   transferBurdenedGiftBreakdown?: import("@/lib/tax-engine/types/transfer-burdened-gift.types").TransferBurdenedGiftBreakdown;
-};
-export type MixedUseTransferResult = { mode: "mixed-use"; result: MixedUseGainBreakdown };
+} & LawRevisionStamp;
+export type MixedUseTransferResult = { mode: "mixed-use"; result: MixedUseGainBreakdown } & LawRevisionStamp;
 export type TransferAPIResult = SingleTransferResult | BundledTransferResult | MixedUseTransferResult | ForeignTransferResult;
 
 /** 엔진이 이해하는 3종 assetKind (right_to_move_in / presale_right → housing) */

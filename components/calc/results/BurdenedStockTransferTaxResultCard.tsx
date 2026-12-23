@@ -34,6 +34,7 @@ import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggleButton";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { CalculationWarningsCard } from "@/components/calc/results/shared/CalculationWarningsCard";
+import { mergeAmendment2027Notices } from "@/lib/tax-engine/data/amendment-2027-notice";
 
 // ─── 행 컴포넌트 ─────────────────────────────────────────────────────────────
 
@@ -232,6 +233,8 @@ export function BurdenedStockTransferTaxResultCard({ stockTransferTaxResults }: 
       {stockTransferTaxResults.map((r, i) => (
         <SingleStockTransferResultCard key={i} result={r} index={i} />
       ))}
+      {/* 개정 미반영 고지 — 자산마다 같은 문장이라 묶음에 한 번만 그린다 */}
+      <CalculationWarningsCard lawChangeNotices={mergeAmendment2027Notices(stockTransferTaxResults.map((r) => r.lawChangeNotices))} />
     </div>
   );
 }

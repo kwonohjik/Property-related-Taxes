@@ -5,9 +5,16 @@
  * A = 판정 그대로 계산한 세액 · B = 중과가 애초에 없는 세대 구성의 세액(엔진 반사실 플래그).
  */
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
+import { CalculationWarningsCard } from "@/components/calc/results/shared/CalculationWarningsCard";
+import type { Amendment2027Notice } from "@/lib/tax-engine/data/amendment-2027-notice";
 import type { SurchargeSimulationSide } from "@/app/api/calc/multi-house-surcharge-judgment/surcharge-simulation";
 
-type Computed = { withSurcharge: SurchargeSimulationSide; withoutSurcharge: SurchargeSimulationSide; difference: number };
+type Computed = {
+  withSurcharge: SurchargeSimulationSide;
+  withoutSurcharge: SurchargeSimulationSide;
+  difference: number;
+  lawChangeNotices?: readonly Amendment2027Notice[];
+};
 
 const pct = (rate: number) => `${Math.round(rate * 1000) / 10}%`;
 
@@ -93,6 +100,7 @@ export function SurchargeSimulationCard({ simulation }: { simulation: Computed }
           두 경우의 세액이 같습니다.
         </p>
       )}
+      <CalculationWarningsCard lawChangeNotices={simulation.lawChangeNotices} />
     </div>
   );
 }

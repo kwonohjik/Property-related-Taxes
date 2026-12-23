@@ -761,6 +761,11 @@ export interface AggregateTransferResult {
 
   steps: CalculationStep[];
   warnings: string[];
+  /**
+   * [echo] 2026.12.22. 공포 개정세법 중 이 결과에 닿지만 **아직 반영하지 않은** 항목(`data/amendment-2027-notice.ts`). 세액 불변.
+   * 결과 「확인이 필요한 사항」·PDF가 그린다. 해당이 없으면 키가 없다.
+   */
+  lawChangeNotices?: import("../data/amendment-2027-notice").Amendment2027Notice[];
 
   /**
    * 일반건물(토지+건물 일괄) 환산 산정 상세 (사례 31·33 일괄 모드만 채워짐).

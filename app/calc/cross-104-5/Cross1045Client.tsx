@@ -32,6 +32,8 @@ import {
   type CrossCandidate,
 } from "@/lib/calc/cross-104-5-history";
 import { callCross1045API, type CrossCalcResponse } from "@/lib/calc/cross-104-5-api";
+import { crossLawChangeNotices } from "@/lib/calc/cross-104-5-api";
+import { CalculationWarningsCard } from "@/components/calc/results/shared/CalculationWarningsCard";
 import {
   extractRealEstateSide,
   extractOtherAssetSide,
@@ -654,7 +656,12 @@ export default function Cross1045Client() {
             </ToneCard>
           )}
 
-          {result && <CrossResult result={result} />}
+          {result && (
+            <CrossResult
+              result={result}
+              realEstateResult={allocation?.best.realEstate ?? (recalcedRe?.recordId === reId ? recalcedRe.raw : rePick?.record.resultData)}
+            />
+          )}
         </>
       )}
     </div>
@@ -670,7 +677,7 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
   );
 }
 
-export function CrossResult({ result }: { result: CrossCalcResponse }) {
+export function CrossResult({ result, realEstateResult }: { result: CrossCalcResponse; realEstateResult?: object | null }) {
   const applied1 = result.applied === "clause1";
   const [clause2Open, setClause2Open] = useState(false);
   return (
@@ -742,6 +749,7 @@ export function CrossResult({ result }: { result: CrossCalcResponse }) {
         포함되어 있지 않습니다. 특히 <strong>지방소득세는 산출세액의 10%</strong>라 합산으로 함께
         늘어나므로, 신고 시 세무대리인의 확인을 받으시기 바랍니다.
       </p>
+      <CalculationWarningsCard lawChangeNotices={crossLawChangeNotices(result, realEstateResult)} />
     </ToneCard>
   );
 }

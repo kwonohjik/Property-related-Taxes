@@ -33,6 +33,7 @@ import { MarketSampleDetailCard } from "@/components/calc/results/MarketSampleDe
 import { CapitalAdjustmentsTimelineCard } from "@/components/calc/results/CapitalAdjustmentsTimelineCard";
 import { PrintSelectionPanel } from "@/components/calc/results/PrintSelectionPanel";
 import { PrintSection } from "@/components/calc/results/shared/PrintSection";
+import { CalculationWarningsCard } from "@/components/calc/results/shared/CalculationWarningsCard";
 import {
   STOCK_TRANSFER_PRINT_SECTIONS,
   type StockTransferPrintSectionId,
@@ -387,7 +388,8 @@ export function StockTransferTaxResultView({
         {/* appliedRules 배지 (항상 인쇄) */}
         <RuleBadges appliedRules={result.appliedRules} />
 
-        {/* 경고 (항상 인쇄) */}
+        {/* 경고·개정 미반영 고지 (항상 인쇄) */}
+        <CalculationWarningsCard lawChangeNotices={result.lawChangeNotices} />
         <Warnings warnings={result.warnings} />
       </div>
     );
@@ -732,7 +734,8 @@ export function StockTransferTaxResultView({
       {result.basicDeductionGroup === "real_estate_and_other_asset" &&
         !result.cross1045Adjustment && <CrossEngine1045Notice from="other_asset" />}
 
-      {/* 경고 (항상 인쇄) */}
+      {/* 경고·개정 미반영 고지 (항상 인쇄) — 다종목이면 합산 결과의 것(대표 `result`는 마지막 종목뿐이다) */}
+      <CalculationWarningsCard lawChangeNotices={isMultiItem ? aggregate.aggregated.lawChangeNotices : result.lawChangeNotices} />
       <Warnings warnings={result.warnings} />
 
       {/* 다종목 합산 요약 — 결과뷰 뒤(신고서가 먼저, SO-1). 출력 항목 선택을 따른다(view-stock-22). */}

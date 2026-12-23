@@ -1,0 +1,196 @@
+/**
+ * 2026.12.22. 공포 개정세법 「개정 미반영」 고지 — 판정 메뉴 3종·§104⑤ 크로스 (계획서 transfer-2027-amendment §6.1 PR-1)
+ *
+ * 실제 route 응답의 `lawChangeNotices` 발동 경계와 그 응답을 그린 화면을 본다. 문구 자체는 leaf anchor가 고정한다.
+ */
+import { describe, it, expect, afterEach, vi } from "vitest";
+import { render, cleanup } from "@testing-library/react";
+import { NextRequest } from "next/server";
+import { POST as POST_SURCHARGE } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { POST as POST_ONE_HOUSE } from "@/app/api/calc/one-house-exemption/route";
+import { POST as POST_CROSS } from "@/app/api/calc/cross-104-5/route";
+import { CrossResult } from "@/app/calc/cross-104-5/Cross1045Client";
+import { StepSimulation } from "@/app/calc/multi-house-surcharge/steps/StepSimulation";
+import { MultiHouseSurchargeResultView } from "@/components/calc/results/MultiHouseSurchargeResultView";
+import { NblJudgmentResultView } from "@/components/calc/results/NblJudgmentResultView";
+import { OneHouseJudgmentResultView } from "@/components/calc/results/OneHouseJudgmentResultView";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { buildNblJudgmentApiBody } from "@/lib/calc/non-business-land-judgment-api";
+import { createInitialNblJudgmentForm } from "@/lib/stores/nbl-judgment-form.types";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { MENU_GRID, landForm, postMenu } from "./_helpers/nbl-judgment-menu";
+import { buildCaseForm } from "./one-house-rulings/harness";
+import type { RulingCase } from "./one-house-rulings/harness";
+
+vi.mock("@/components/ui/law-article-modal", () => ({ LawArticleModal: ({ label }: { label?: string }) => <span>{label}</span> }));
+afterEach(cleanup);
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type J = any;
+const GANGNAM = "1168010100";
+const BUSAN = "2611010100";
+const ids = (d: J): string[] => (d.lawChangeNotices ?? []).map((n: J) => n.id);
+/** 화면에 그린 고지 줄 수 — 같은 화면에 두 번 나오면 배로 잡힌다 */
+const noticeLines = (c: HTMLElement) => Array.from(c.querySelectorAll("li")).filter((li) => li.textContent?.startsWith("[개정 미반영]"));
+
+async function call(post: (r: NextRequest) => Promise<Response>, body: unknown): Promise<J> {
+  const res = await post(
+    new NextRequest("http://localhost/api/calc/x", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  const json = (await res.json()) as J;
+  expect(res.status, JSON.stringify(json).slice(0, 400)).toBe(200);
+  return json.data;
+}
+
+describe("다주택 중과 판정", () => {
+  const form = (otherHouses: number, transferDate: string, over: Record<string, unknown> = {}): OneHouseJudgmentFormData => ({
+    ...buildCaseForm({
+      id: "amend", docNo: "", docDate: "", basis: "current", today: "2026-12-23", summary: "", bucket: "match",
+      form: {
+        transferDate, contractTotalPrice: "1000000000", isOneHousehold: true,
+        asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "500000000" },
+        houses: Array.from({ length: otherHouses }, (_, i) => ({ id: `h${i + 1}`, regionCode: GANGNAM, officialPrice: "500000000", acquisitionDate: "2015-01-01" })),
+      },
+    } as unknown as RulingCase),
+    ...over,
+  });
+  const SIM = { acquisitionPrice: 500_000_000, expenses: 10_000_000 };
+  const judge = (f: OneHouseJudgmentFormData, simulation?: unknown) => call(POST_SURCHARGE, { ...buildMultiHouseSurchargeApiBody(f), simulation });
+
+  it.each([
+    ["2026-12-31", ["surcharge_relief_2026", "local_tax_rate"]],
+    ["2027-01-01", ["surcharge_relief", "local_tax_rate"]],
+    ["2027-12-31", ["surcharge_relief", "local_tax_rate"]],
+    ["2028-01-01", ["surcharge_relief", "local_tax_rate"]],
+    ["2029-01-01", []],
+  ])("3주택 중과 · %s → %j", async (date, expected) => {
+    const d = await judge(form(2, date));
+    expect(d.rateImpact.isRateSurchargeApplied).toBe(true);
+    expect(ids(d)).toEqual(expected);
+    expect("lawChangeNotices" in d).toBe(expected.length > 0);
+  });
+  it("가산율은 양도 연도의 것이다 — 2027-12-31은 5·10%p, 2028-01-01은 10·15%p", async () => {
+    expect((await judge(form(2, "2027-12-31"))).lawChangeNotices[0].text).toContain("2주택 5%p·3주택 이상 10%p");
+    expect((await judge(form(2, "2028-01-01"))).lawChangeNotices[0].text).toContain("2주택 10%p·3주택 이상 15%p");
+  });
+  it("중과가 걸리지 않으면 없다 — 한시 유예(2026-05-09)·1주택·미등기(70% 단일세율)", async () => {
+    const suspended = await judge(form(2, "2026-05-09"));
+    expect(suspended.rateImpact.suspension).not.toBeNull();
+    const single = await judge(form(0, "2027-06-01"));
+    const unregistered = await judge(form(2, "2027-06-01", { isUnregistered: true }));
+    expect(unregistered.rateImpact.isUnregistered).toBe(true);
+    for (const d of [suspended, single, unregistered]) expect("lawChangeNotices" in d).toBe(false);
+  });
+  it("결과 화면·시뮬레이션 화면이 각각 한 번씩 그린다", async () => {
+    const f = form(2, "2027-06-01");
+    const d = await judge(f, SIM);
+    expect(ids(d.simulation)).toEqual(["surcharge_relief", "local_tax_rate"]);
+    const view = render(<MultiHouseSurchargeResultView result={d} formHouses={f.houses} formRights={[]} sellingStdPrice="500000000" />);
+    expect(noticeLines(view.container)).toHaveLength(2);
+    cleanup();
+    const step = render(
+      <StepSimulation form={f} result={d} input={{ acquisitionPrice: "500000000", expenses: "10000000" }} onInputChange={() => {}} onSimulate={() => {}} isLoading={false} error={null} />,
+    );
+    expect(noticeLines(step.container)).toHaveLength(2);
+  });
+  it("2028년 시뮬레이션은 「중과가 없다면」 쪽 장기보유특별공제 개편도 알린다", async () => {
+    expect(ids((await judge(form(2, "2027-12-31"), SIM)).simulation)).not.toContain("long_residence_deduction");
+    expect(ids((await judge(form(2, "2028-01-01"), SIM)).simulation)).toContain("long_residence_deduction");
+  });
+});
+
+describe("1세대1주택 비과세 판정", () => {
+  const BASE = {
+    propertyType: "housing", transferDate: "2027-01-01", acquisitionDate: "2014-06-01", transferPrice: 2_000_000_000, acquisitionPrice: 300_000_000,
+    expenses: 0, useEstimatedAcquisition: false, isRegulatedArea: false, wasRegulatedAtAcquisition: false, isUnregistered: false, isNonBusinessLand: false,
+    isOneHousehold: true, householdHousingCount: 1, residencePeriodMonths: 120, annualBasicDeductionUsed: 0, reductions: [], regionCode: BUSAN,
+    sellingHouseId: "selling",
+    houses: [{
+      id: "selling", region: "non_capital", acquisitionDate: "2014-06-01", officialPrice: 300_000_000, isInherited: false, isLongTermRental: false,
+      isApartment: false, isOfficetel: false, isUnsoldHousing: false,
+    }],
+  };
+  const judge = (o: Record<string, unknown> = {}) => call(POST_ONE_HOUSE, { ...BASE, ...o });
+
+  it("12억 초과 부분 비과세 — 2026-12-31 없음 → 2027-01-01 기본공제 → 2028-01-01 장기보유특별공제 추가", async () => {
+    const before = await judge({ transferDate: "2026-12-31" });
+    expect(before.judgment).toMatchObject({ isExempt: false, isPartialExempt: true });
+    expect("lawChangeNotices" in before).toBe(false);
+    expect(ids(await judge())).toEqual(["basic_deduction"]);
+    expect(ids(await judge({ transferDate: "2027-12-31" }))).toEqual(["basic_deduction"]);
+    expect(ids(await judge({ transferDate: "2028-01-01" }))).toEqual(["basic_deduction", "long_residence_deduction"]);
+  });
+  it("12억은 전액 비과세라 없고 12억 1원은 있다", async () => {
+    const exempt = await judge({ transferPrice: 1_200_000_000 });
+    expect(exempt.judgment.isExempt).toBe(true);
+    expect("lawChangeNotices" in exempt).toBe(false);
+    expect(ids(await judge({ transferPrice: 1_200_000_001 }))).toEqual(["basic_deduction"]);
+  });
+  it("거주개월·양도가액·지역코드는 엔진 입력을 읽는다", async () => {
+    expect(ids(await judge({ residencePeriodMonths: 119 }))).toEqual([]);
+    expect(ids(await judge({ transferPrice: 3_000_000_001 }))).toEqual([]);
+    expect(ids(await judge({ regionCode: GANGNAM }))).toEqual(["basic_deduction", "capital_area_relocation"]);
+  });
+  it("결과 화면이 한 번 그린다", async () => {
+    const { container } = render(<OneHouseJudgmentResultView result={await judge()} transferDate="2027-01-01" />);
+    expect(noticeLines(container)).toHaveLength(1);
+  });
+});
+
+describe("비사업용 토지 판정", () => {
+  const judge = async (gridId: string, transferDate: string) => {
+    const f = landForm(MENU_GRID.find((r) => r.id === gridId)!.asset, { transferDate });
+    const r = await postMenu(buildNblJudgmentApiBody(f.assets[0], f.transferDate));
+    expect(r.status, JSON.stringify(r.json).slice(0, 300)).toBe(200);
+    return r.data as J;
+  };
+  it("비사업용 — 2027-12-31 없음 → 2028-01-01 있음, 화면에 한 번", async () => {
+    const before = await judge("G1-vacant", "2027-12-31");
+    expect(before.judgment.isNonBusinessLand).toBe(true);
+    expect("lawChangeNotices" in before).toBe(false);
+    const after = await judge("G1-vacant", "2028-01-01");
+    expect(ids(after)).toEqual(["non_business_land"]);
+    const { container } = render(<NblJudgmentResultView result={after} form={createInitialNblJudgmentForm()} />);
+    expect(noticeLines(container)).toHaveLength(1);
+  });
+  it("사업용이면 없다", async () => {
+    const d = await judge("G2-farm-self", "2028-01-01");
+    expect(d.judgment.isNonBusinessLand).toBe(false);
+    expect("lawChangeNotices" in d).toBe(false);
+  });
+});
+
+describe("§104⑤ 크로스 합산", () => {
+  const side = (nbl: number) => ({
+    taxBase: 200_000_000 + nbl, clause1TaxBase: 200_000_000, clause1Tax: 56_060_000, nblClauseTaxBase: nbl, nblClauseTax: nbl ? 96_940_000 : 0,
+    clause2Tax: 56_060_000 + (nbl ? 96_940_000 : 0),
+  });
+  const cross = (taxYear: number, c8: number, c9: number) => call(POST_CROSS, { taxYear, realEstate: side(c8), otherAsset: side(c9) });
+
+  it("과세연도 2028년 이후이고 8호·9호 과세표준이 있을 때만 — 세액은 연도와 무관하게 같다", async () => {
+    const y2027 = await cross(2027, 243_500_000, 243_500_000);
+    const y2028 = await cross(2028, 243_500_000, 243_500_000);
+    expect("lawChangeNotices" in y2027).toBe(false);
+    expect("lawChangeNotices" in (await cross(2028, 0, 0))).toBe(false);
+    expect(y2028.lawChangeNotices.map((n: J) => n.label)).toEqual(["비사업용 토지 가산율 20%p·공제 배제", "비사업용 토지 과다보유 법인 주식 가산율 20%p"]);
+    expect((await cross(2028, 243_500_000, 0)).lawChangeNotices).toHaveLength(1);
+    expect((await cross(2028, 0, 243_500_000)).lawChangeNotices[0].label).toContain("법인 주식");
+    expect(y2028.calculatedTax).toBe(y2027.calculatedTax);
+  });
+  it("편입한 부동산 결과의 고지를 잇되 같은 항목은 한 번만 그린다", async () => {
+    const result = await cross(2028, 243_500_000, 0);
+    const other = { id: "surcharge_relief", label: "x", text: "부동산 고지", legalBasis: "y" };
+    const agg = { lawChangeNotices: [result.lawChangeNotices[0], other] };
+    for (const realEstateResult of [agg, { mode: "bundled", aggregated: agg }]) {
+      const { container } = render(<CrossResult result={result} realEstateResult={realEstateResult} />);
+      expect(noticeLines(container)).toHaveLength(2);
+      cleanup();
+    }
+    expect(noticeLines(render(<CrossResult result={result} />).container)).toHaveLength(1);
+  });
+});

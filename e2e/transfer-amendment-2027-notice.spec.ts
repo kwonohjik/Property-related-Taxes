@@ -1,0 +1,77 @@
+/**
+ * 2026.12.22. 공포 개정세법 「개정 미반영」 고지 — 양도일 배너 · 입력 카드 · 결과 · 이력 배지 (계획서 transfer-2027-amendment §6.1 PR-1)
+ *
+ * 조정대상지역 2주택. 2027-06-01 양도에는 뜨고, 대조군(2026-03-02 양도 — 중과 유예 기간)에는 뜨지 않는다.
+ */
+import { test, expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { gotoTransferHoldingsStep } from "./_helpers/transfer-seed";
+import { otherHouse } from "./_helpers/transfer-seed";
+
+const BANNER = "2026.12.22. 공포 개정세법 중 다음 항목은 아직 계산에 반영되지 않았습니다";
+const RELIEF = /^\[개정 미반영\] .*2027년 양도분의 다주택 중과 가산율이 2주택 5%p·3주택 이상 10%p/;
+const BADGE = "개정 전 기준 계산";
+
+async function seed(page: Page, transferDate: string) {
+  await gotoTransferHoldingsStep(page, {
+    houses: [otherHouse("h2", "2016-03-01", { region: "capital", regionCode: "1168010100", officialPrice: "900000000", addressJibun: "서울특별시 강남구 역삼동 2" })],
+    assetOver: { addressJibun: "서울특별시 강남구 역삼동 1", regionCode: "1168010100", acquisitionDate: "2014-01-01", actualSalePrice: "1000000000", fixedAcquisitionPrice: "500000000" },
+    formOver: { transferDate, filingDate: transferDate, contractTotalPrice: "1000000000", isRegulatedArea: true },
+  });
+}
+
+async function calculate(page: Page) {
+  for (const step of ["감면·공제", "가산세"]) await page.getByRole("button", { name: step }).first().click();
+  const response = page.waitForResponse((r) => r.url().includes("/api/calc/transfer") && r.request().method() === "POST");
+  await page.getByRole("button", { name: /계산하기/ }).click();
+  const res = await response;
+  expect(res.ok()).toBe(true);
+  return (await res.json()).data;
+}
+
+test("2027년 양도 — 배너·중과 카드·결과에 고지하고, 표지 없는 옛 이력에만 재계산 배지를 붙인다", async ({ page }) => {
+  await seed(page, "2027-06-01");
+  await expect(page.getByTestId("amendment-2027-surcharge_relief")).toBeVisible();
+  await page.getByRole("button", { name: "자산 목록" }).first().click();
+  await expect(page.getByText(BANNER)).toContainText("다주택 중과 가산율 한시 완화");
+  await page.getByRole("button", { name: "보유 상황" }).first().click();
+
+  const data = await calculate(page);
+  expect(data.lawRevisionLevel).toBeGreaterThan(0);
+  expect(data.result.calculatedTax).toBe(272_560_000);
+  await expect(page.getByRole("listitem").filter({ hasText: RELIEF })).toHaveCount(1);
+
+  await page.goto("/history");
+  await expect(page.getByText("양도소득세").first()).toBeVisible();
+  await expect(page.getByText(BADGE)).toHaveCount(0);
+  // 고지가 없던 때 저장한 이력을 흉내 낸다 — 표지만 지운다.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open("KoreanTaxCalcLocal");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const tx = open.result.transaction("calculations", "readwrite");
+          const cursor = tx.objectStore("calculations").openCursor();
+          cursor.onsuccess = () => {
+            const c = cursor.result;
+            if (!c) return;
+            delete c.value.resultData.lawRevisionLevel;
+            c.update(c.value);
+            c.continue();
+          };
+          tx.oncomplete = () => { open.result.close(); resolve(); };
+        };
+      }),
+  );
+  await page.reload();
+  await expect(page.getByText(BADGE).first()).toBeVisible();
+});
+
+test("대조군 — 2026-03-02 양도에는 고지가 없다", async ({ page }) => {
+  await seed(page, "2026-03-02");
+  await expect(page.getByTestId("amendment-2027-surcharge_relief")).toHaveCount(0);
+  const data = await calculate(page);
+  expect(data.result.lawChangeNotices).toBeUndefined();
+  await expect(page.getByText(/\[개정 미반영\]/)).toHaveCount(0);
+});

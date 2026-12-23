@@ -1,0 +1,327 @@
+/**
+ * 2026.12.22. 공포 개정세법(소득세법 제22151호 · 조세특례제한법 제22152호) — **「개정 미반영」 고지 목록**과 계산 기준 표지
+ *
+ * 계산기는 아직 개정 전 규정으로 계산한다. 그 사실을 양도일 칸·입력 카드·결과 「확인이 필요한 사항」·PDF가 **같은 문구**로 알린다.
+ * 문구는 여기 한 곳에만 둔다. 이 파일은 세액을 바꾸지 않는다.
+ *
+ * ── 갱신 규칙 ──
+ * - 어떤 규칙이 **모든 계산 경로에 반영된 뒤에만** 그 항목을 지운다(일부 경로만 끝난 상태에서 지우면 나머지 경로가 침묵한다).
+ * - 세액을 바꾸는 PR마다 `CURRENT_LAW_REVISION_LEVEL`을 1 올린다 — 옛 결과(이력)를 「다시 계산 필요」로 가른다.
+ * - 새 조문을 인용하면 `legal-codes/transfer-amendment-2027.ts`와 manifest(`additions-transfer-amendment-2027.ts`)에 함께 등록한다.
+ *
+ * 항목별 발동 조건·제거 PR은 계획서 `docs/00-pm/transfer-2027-amendment.plan.md` §6.1이 정본이다. 클라이언트도 직접 import한다(DB·서버 의존 없음).
+ */
+
+import { TRANSFER_AMENDMENT_2027 as LAW } from "../legal-codes/transfer-amendment-2027";
+
+// ── 경계일 (공포본 부칙) ────────────────────────────────────────────
+
+const Y2027 = Date.UTC(2027, 0, 1);
+const Y2028 = Date.UTC(2028, 0, 1);
+const Y2029 = Date.UTC(2029, 0, 1);
+/** 소득세법 부칙 §14② — 2026.5.10.~12.31. 양도분도 2027.1.1. 이후 예정·확정신고하면 완화 세율 */
+const SURCHARGE_RETRO_START = Date.UTC(2026, 4, 10);
+/** 조특법 부칙 §59② — 2026.8.13.~12.31. 토지 양도분도 2027.1.1. 이후 신고하면 15%를 적용받을 수 있다 */
+const PUBLIC_RENTAL_LAND_RETRO_START = Date.UTC(2026, 7, 13);
+/** 조특법 §97의10① 양도기한 2028.12.31. */
+const PUBLIC_RENTAL_LAND_END_EXCLUSIVE = Y2029;
+
+const LONG_RESIDENCE_PRICE_CAP = 3_000_000_000;
+const LONG_RESIDENCE_MONTHS = 120;
+const RELOCATION_RESIDENCE_MONTHS = 60;
+
+// ── 고지 ────────────────────────────────────────────────────────────
+
+export type Amendment2027NoticeId =
+  | "basic_deduction"
+  | "surcharge_relief"
+  | "surcharge_relief_2026"
+  | "local_tax_rate"
+  | "local_tax_reduction"
+  | "public_rental_land"
+  | "capital_area_relocation"
+  | "purchased_rental_apartment"
+  | "compensation_presale_right"
+  | "long_residence_deduction"
+  | "non_business_land"
+  | "usage_conversion"
+  | "treasury_stock"
+  | "exit_tax_reentry";
+
+export interface Amendment2027Notice {
+  id: Amendment2027NoticeId;
+  /** 짧은 이름 — 양도일 칸 아래 한 줄 요약이 쓴다 */
+  label: string;
+  /** 완결된 문장 — 결과·PDF·입력 카드가 그대로 그린다 */
+  text: string;
+  legalBasis: string;
+}
+
+/** 양도 자산 종류 — 개정 규정이 갈리는 단위 */
+export type Amendment2027AssetClass = "housing" | "move_in_right" | "presale_right" | "land" | "other";
+
+/** 고지 판정에 쓰는 **사실**. 모르는 값은 비운다 — 비우면 그 조건은 «해당할 수 있음»으로 본다(수도권 여부) 또는 고지하지 않는다(거주기간). */
+export interface Amendment2027Facts {
+  transferDate: Date;
+  assetClass: Amendment2027AssetClass;
+  /** 전액 비과세 — 과세 규정의 개정은 세액에 닿지 않는다 */
+  isFullyExempt: boolean;
+  /** 세대 1주택(고가주택 초과분 과세 포함) */
+  isOneHouse: boolean;
+  /** 다주택 중과 **가산율**이 실제로 걸렸다(유예·배제·위기취득 세율 배제 아님) */
+  isMultiHouseSurchargeApplied: boolean;
+  isNonBusinessLand: boolean;
+  /** 비사업용 토지이지만 가산율은 배제됐다(2009.3.16.~2012.12.31. 취득 — 법률 제9270호 부칙 §14①) — 공제 배제만 닿는다 */
+  isNonBusinessLandRateExcluded?: boolean;
+  isUnregistered: boolean;
+  residenceMonths?: number;
+  /** 주택 **전체** 양도가액(지분 양도도 100% 기준) */
+  totalTransferPrice?: number;
+  /** 수도권 소재 — 모르면 null/undefined */
+  isCapitalArea?: boolean | null;
+  /** 용도변경 방향 — 비주택 → 주택은 종전 §95⑤⑥(표1·표2 혼합)이 실제로 적용되는 경우만 */
+  usageConversion?: "house_to_non_house" | "non_house_to_house";
+  /** 고른 장기임대 특례 — 조특법 §97의3(공제율 70%·50%) 또는 §97의4(추가공제율) */
+  longTermRentalRelief?: "97_3" | "97_4";
+  /** 보유기간별 공제가 개정 전후 모두 없는 자산(보유 3년 미만·중과 공제 배제·승계 입주권) 또는 토지 출자 입주권 — 주택 공제 개편이 닿지 않는다 */
+  isOutsideLongResidenceDeduction?: boolean;
+  /** 양도차손 — 공제·기본공제·감면이 닿지 않는다 */
+  hasNoGain?: boolean;
+  /** 세액감면이 적용됐다(차감형 제외) */
+  hasTaxCreditReduction?: boolean;
+}
+
+/** `[start, end)` 안인가 — end가 없으면 이후 전부 */
+function within(t: number, start: number, end?: number): boolean {
+  return t >= start && (end === undefined || t < end);
+}
+
+export function amendment2027Notices(f: Amendment2027Facts): Amendment2027Notice[] {
+  const t = f.transferDate.getTime();
+  // 미등기는 70% 단일세율이고 공제·기본공제·감면이 모두 배제돼 아래 어느 규정도 닿지 않는다.
+  if (Number.isNaN(t) || t < SURCHARGE_RETRO_START || f.isFullyExempt || f.isUnregistered) return [];
+  const out: Amendment2027Notice[] = [];
+  const isHousing = f.assetClass === "housing";
+  const hasGain = f.hasNoGain !== true;
+  const residence = f.residenceMonths ?? 0;
+
+  if (
+    t >= Y2027 && isHousing && f.isOneHouse && hasGain && residence >= LONG_RESIDENCE_MONTHS &&
+    (f.totalTransferPrice === undefined || f.totalTransferPrice <= LONG_RESIDENCE_PRICE_CAP)
+  ) {
+    out.push({
+      id: "basic_deduction",
+      label: "장기거주 1세대1주택 기본공제 2,500만원",
+      text:
+        "보유기간 중 10년 이상 거주하고 양도가액이 30억원 이하인 1세대1주택은 2027.1.1. 이후 양도분부터 기본공제가 연 2,500만원입니다. " +
+        "연 250만원을 넘는 부분은 그 주택의 양도소득금액에서만 공제하고, 배우자 외의 사람과 공동으로 소유하거나 나누어 양도하면 비율에 따라 안분합니다. " +
+        "이 계산은 아직 연 250만원으로 계산합니다. 특수관계인에게 양도하는 경우는 제외되며, 1세대1주택·특수관계인의 범위는 대통령령으로 정합니다(시행령 미공포).",
+      legalBasis: LAW.LONG_RESIDENCE_BASIC_DEDUCTION,
+    });
+  }
+
+  if (isHousing && f.isMultiHouseSurchargeApplied) {
+    if (within(t, Y2027, Y2029)) {
+      const rates = t < Y2028 ? "2주택 5%p·3주택 이상 10%p" : "2주택 10%p·3주택 이상 15%p";
+      out.push({
+        id: "surcharge_relief",
+        label: "다주택 중과 가산율 한시 완화",
+        text:
+          `보유기간 등을 고려하여 대통령령으로 정하는 주택은 ${t < Y2028 ? "2027년" : "2028년"} 양도분의 다주택 중과 가산율이 ${rates}입니다. ` +
+          "이 계산은 아직 종전 가산율(2주택 20%p·3주택 이상 30%p)로 계산합니다. 대상 주택을 정하는 시행령은 아직 공포되지 않았습니다.",
+        legalBasis: LAW.SURCHARGE_RELIEF,
+      });
+    } else if (within(t, SURCHARGE_RETRO_START, Y2027)) {
+      out.push({
+        id: "surcharge_relief_2026",
+        label: "2026.5.10.~12.31. 양도분 중과 가산율 완화",
+        text:
+          "2026.5.10.~12.31. 양도분도 2027.1.1. 이후 예정신고 또는 확정신고를 하는 경우에는 대통령령으로 정하는 주택의 다주택 중과 가산율이 2주택 5%p·3주택 이상 10%p입니다(법률 제22151호 부칙 제14조 제2항). " +
+          "이 계산은 아직 종전 가산율(2주택 20%p·3주택 이상 30%p)로 계산합니다. 대상 주택을 정하는 시행령은 아직 공포되지 않았습니다.",
+        legalBasis: LAW.SURCHARGE_RELIEF,
+      });
+    }
+    if (within(t, SURCHARGE_RETRO_START, Y2029)) {
+      out.push({
+        id: "local_tax_rate",
+        label: "중과 완화 시 개인지방소득세",
+        text:
+          "위 중과 가산율 완화는 소득세에만 있습니다. 개인지방소득세의 다주택 중과세율은 개정되지 않아, 완화 대상이면 지방소득세가 소득세의 10%와 달라집니다.",
+        legalBasis: LAW.LOCAL_INCOME_TAX_RATE,
+      });
+    }
+  }
+
+  if (t >= Y2027 && f.hasTaxCreditReduction) {
+    out.push({
+      id: "local_tax_reduction",
+      label: "감면세액의 개인지방소득세 감면 기한",
+      text:
+        "소득세 감면액의 10%를 개인지방소득세에서도 감면하는 규정은 2026.12.31.까지 적용됩니다(법률 제12955호 부칙 제2조). 2026.12.23. 확인 당시 연장되지 않았습니다. " +
+        "이 계산은 종전대로 감면 후 소득세의 10%를 지방소득세로 계산하므로, 신고 전에 연장 여부를 확인하세요.",
+      legalBasis: LAW.LOCAL_TAX_REDUCTION,
+    });
+  }
+
+  if (f.assetClass === "land" && hasGain && within(t, PUBLIC_RENTAL_LAND_RETRO_START, PUBLIC_RENTAL_LAND_END_EXCLUSIVE)) {
+    out.push({
+      id: "public_rental_land",
+      label: "공공매입임대주택 건설 목적 토지 감면",
+      text:
+        "공공주택사업자와 약정한 공공매입임대주택 건설사업자에게 주택 건설용 토지를 양도하면 양도소득세의 15%를 감면합니다" +
+        (t < Y2027
+          ? "(2026.8.13.~12.31. 양도분은 2027.1.1. 이후 예정신고 또는 확정신고를 하는 경우 선택할 수 있고, 그 밖에는 10%입니다 — 법률 제22152호 부칙 제59조). "
+          : "(2028.12.31.까지 양도). ") +
+        "이 계산기는 이 감면을 계산하지 않습니다.",
+      legalBasis: LAW.PUBLIC_RENTAL_LAND,
+    });
+  }
+
+  if (
+    within(t, Y2027, Y2029) && isHousing && f.isOneHouse && hasGain &&
+    f.isCapitalArea !== false && residence >= RELOCATION_RESIDENCE_MONTHS
+  ) {
+    out.push({
+      id: "capital_area_relocation",
+      label: "수도권 밖 이주 시 수도권주택 감면",
+      text:
+        "수도권주택 1채를 양도하고 수도권 밖으로 이주하는 경우(5년 이상 거주, 양도일 전후 6개월 이내 이주 등) 양도소득세를 감면하는 규정이 신설됐습니다" +
+        (t < Y2028 ? "(2027년 양도: 60세 이상 50%, 지방주택 취득·이주 25%). " : "(2028년 양도: 60세 이상 30%, 지방주택 취득·이주 15%). ") +
+        "대상 주택·지역을 정하는 시행령이 공포되지 않아 이 계산은 감면을 반영하지 않습니다.",
+      legalBasis: LAW.CAPITAL_AREA_RELOCATION,
+    });
+  }
+
+  if (t >= Y2027 && f.longTermRentalRelief) {
+    const sale =
+      "이 아파트를 공공지원민간임대주택 등으로 공급하려는 자에게 2027~2028년에 양도하면 양도소득세를 감면하는 규정도 신설됐습니다. ";
+    const pending = "대상 주택과 적용기간의 예외를 정하는 시행령이 공포되지 않아 ";
+    out.push({
+      id: "purchased_rental_apartment",
+      label: "조정대상지역 매입임대아파트 특례 변경",
+      text:
+        f.longTermRentalRelief === "97_3"
+          ? "조정대상지역의 매입임대아파트는 조특법 제97조의3 장기임대 공제 특례가 바뀝니다. 적용기간(원칙 2028년) 중 양도는 임대기간분 공제율이 30%이고, 적용기간이 지난 뒤에는 종전 특례를 적용하지 않습니다. " +
+            `${sale}${pending}이 계산은 종전 특례로 계산합니다.`
+          : `조정대상지역의 매입임대아파트에 새 특례가 생겼습니다. ${sale}${pending}이 계산은 이 특례를 반영하지 않습니다.`,
+      legalBasis: LAW.PURCHASED_RENTAL_APARTMENT,
+    });
+  }
+
+  if (t >= Y2027 && f.assetClass === "presale_right") {
+    out.push({
+      id: "compensation_presale_right",
+      label: "공공주택 현물보상분양권 특례",
+      text:
+        "도심 공공주택 복합사업 등에서 현물보상으로 받은 공공주택 분양권은 일정한 1세대 요건을 갖추면 조합원입주권으로 보아 비과세와 공제를 적용합니다. 이 계산은 일반 분양권으로 계산합니다.",
+      legalBasis: LAW.COMPENSATION_PRESALE_RIGHT,
+    });
+  }
+
+  if (
+    t >= Y2028 && (isHousing || f.assetClass === "move_in_right") && hasGain &&
+    !f.isMultiHouseSurchargeApplied && f.isOutsideLongResidenceDeduction !== true
+  ) {
+    out.push({
+      id: "long_residence_deduction",
+      label: "장기보유특별공제 개편(거주기간 중심)과 공제 한도",
+      text:
+        (t < Y2029
+          ? "2028년 양도분부터 주택의 장기보유특별공제가 장기거주 소득공제로 바뀝니다. 1세대1주택은 보유 연 2%(최대 20%)와 거주 연 6%(최대 60%)를 더하고, 그 밖의 주택은 보유 연 1%(최대 15%)와 거주 연 2%(최대 30%) 중 높은 율을 적용하며, 공제액은 연간·주택별 각각 20억원이 한도입니다. "
+          : "2029.1.1. 이후 양도하는 주택은 거주기간만으로 공제합니다. 1세대1주택은 거주 연 8%(최대 80%), 그 밖의 주택은 거주 연 2%(최대 30%)이고, 공제액은 연간·주택별 각각 10억원이 한도입니다. ") +
+        "이 계산은 아직 종전 공제율로 계산합니다.",
+      legalBasis: LAW.LONG_RESIDENCE_DEDUCTION,
+    });
+  }
+
+  if (t >= Y2028 && f.isNonBusinessLand) {
+    out.push({
+      id: "non_business_land",
+      label: f.isNonBusinessLandRateExcluded ? "비사업용 토지 공제 배제" : "비사업용 토지 가산율 20%p·공제 배제",
+      text: f.isNonBusinessLandRateExcluded
+        ? "2028.1.1. 이후 양도하는 비사업용 토지는 보유기간에 따른 공제를 적용하지 않습니다. 이 계산은 아직 종전 공제로 계산합니다."
+        : "2028.1.1. 이후 양도하는 비사업용 토지는 가산율이 10%p에서 20%p로 오르고 보유기간에 따른 공제를 적용하지 않습니다. 이 계산은 아직 종전 가산율과 공제로 계산합니다.",
+      legalBasis: f.isNonBusinessLandRateExcluded ? LAW.LTHD_EXCLUSION : `${LAW.NON_BUSINESS_LAND_RATE} · ${LAW.LTHD_EXCLUSION}`,
+    });
+  }
+
+  if (t >= Y2028 && f.usageConversion && hasGain) {
+    out.push({
+      id: "usage_conversion",
+      label: "용도변경 자산의 보유·거주기간 계산",
+      text:
+        f.usageConversion === "house_to_non_house"
+          ? "2027.1.1. 이후 주택을 주택이 아닌 자산으로 바꾸고 2028.1.1. 이후 양도하면 공제율을 정하는 보유기간 계산이 바뀝니다. 이 계산은 아직 종전 방식으로 계산합니다."
+          : "주택이 아닌 건물을 주택으로 바꾼 1세대1주택에 비주택 기간과 주택 기간의 공제율을 나누어 더하던 방식은 2027.12.31. 양도분까지만 적용됩니다. 이 계산은 아직 종전 방식으로 계산합니다.",
+      legalBasis: f.usageConversion === "house_to_non_house" ? LAW.HOUSE_TO_NON_HOUSE : LAW.HOLDING_PERIOD,
+    });
+  }
+
+  return out;
+}
+
+/** 주식 계산기 — 국내주식·기타자산 주식 양도. `isNonBusinessLandStock`은 §104①9호(비사업용 토지 과다보유 법인 주식). */
+export function stockAmendment2027Notices(f: { transferDate: Date; isDomesticStock: boolean; isNonBusinessLandStock: boolean }): Amendment2027Notice[] {
+  const t = f.transferDate.getTime();
+  if (Number.isNaN(t) || t < Y2027) return [];
+  const out: Amendment2027Notice[] = [];
+  if (f.isDomesticStock) {
+    out.push(
+      {
+        id: "treasury_stock",
+        label: "발행법인에 양도하는 주식",
+        text:
+          "2027.1.1. 이후 발행법인이 자기주식으로 취득하는 주식의 양도는 원칙적으로 의제배당으로 보며, 증권시장에서 취득하는 경우 등 의제배당에서 제외되는 거래만 양도소득입니다. 이 계산은 양수인이 발행법인인지 묻지 않고 양도소득으로 계산합니다.",
+        legalBasis: LAW.TREASURY_STOCK,
+      },
+      {
+        id: "exit_tax_reentry",
+        label: "국외전출세를 납부한 주식의 취득가액",
+        text:
+          "국외전출세를 납부하고 출국일부터 5년 후에 다시 입국한 거주자(2027.1.1. 이후 입국)가 그 주식을 출국 당시 양도가액 이상으로 양도하면 출국 당시 양도가액을 취득가액으로 합니다. 이 계산은 이 규정을 반영하지 않습니다.",
+        legalBasis: LAW.EXIT_TAX_REENTRY,
+      },
+    );
+  }
+  if (t >= Y2028 && f.isNonBusinessLandStock) {
+    out.push({
+      id: "non_business_land",
+      label: "비사업용 토지 과다보유 법인 주식 가산율 20%p",
+      text: "2028.1.1. 이후 양도하는 비사업용 토지 과다보유 법인의 주식은 가산율이 10%p에서 20%p로 오릅니다. 이 계산은 아직 종전 가산율로 계산합니다.",
+      legalBasis: LAW.NON_BUSINESS_LAND_RATE,
+    });
+  }
+  return out;
+}
+
+/** 자산 여럿의 고지를 하나로 — 같은 항목은 한 번만(첫 자산 문구). 없으면 undefined(결과에 키를 만들지 않는다). */
+export function mergeAmendment2027Notices(
+  lists: readonly (readonly Amendment2027Notice[] | undefined)[],
+): Amendment2027Notice[] | undefined {
+  const byId = new Map<Amendment2027NoticeId, Amendment2027Notice>();
+  for (const list of lists) for (const n of list ?? []) if (!byId.has(n.id)) byId.set(n.id, n);
+  return byId.size > 0 ? [...byId.values()] : undefined;
+}
+
+/** 결과 카드·PDF 한 줄 — 어디서나 같은 모양으로 적는다 */
+export function amendment2027Line(n: Amendment2027Notice): string {
+  return `[개정 미반영] ${n.text} (${n.legalBasis})`;
+}
+
+export function amendment2027Lines(notices: readonly Amendment2027Notice[] | undefined): string[] {
+  return (notices ?? []).map(amendment2027Line);
+}
+
+// ── 계산 기준 표지 ──────────────────────────────────────────────────
+
+/**
+ * 이 엔진이 2026.12.22. 공포 개정을 **어디까지 반영했는가**. 결과(`lawRevisionLevel`)에 실어 이력과 함께 저장한다.
+ * 1 = 고지만(세액은 개정 전 규정). 세액을 바꾸는 PR마다 1 올린다. 표지가 없는 옛 결과는 0으로 읽는다.
+ */
+export const CURRENT_LAW_REVISION_LEVEL = 1;
+
+/** 개정이 닿는 양도인가 — 2027.1.1. 이후 양도, 또는 2026.5.10. 이후 다주택 중과가 걸린 양도(부칙 §14②). */
+export function isAffectedByAmendment2027(transferDate: Date, isMultiHouseSurchargeApplied: boolean): boolean {
+  const t = transferDate.getTime();
+  return t >= Y2027 || (t >= SURCHARGE_RETRO_START && isMultiHouseSurchargeApplied);
+}

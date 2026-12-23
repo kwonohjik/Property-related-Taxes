@@ -9,6 +9,7 @@
  * 설계 문서: docs/02-design/features/transfer-tax-mixed-use-house.engine.design.md
  */
 
+import { withMixedUseAmendment2027Notices } from "./transfer-amendment-2027";
 import { giftHouseholdPriorResidenceMonths } from "./one-house/gift-household-basis";
 import { mixedTable2BaseResidenceMonths } from "./one-house/gift-table2-notice";
 import { mixedUseGiftTable2Notices } from "./one-house/gift-table2-notice";
@@ -115,9 +116,9 @@ export function calcMixedUseTransferTax(
   // 부담부증여(§159)도 같다 — 후보를 채무비율 곱하기 전 금액으로 비교하고 이긴 후보의 결과(부분별 채무비율 적용)를 쓴다(PR-7b-7a-2·7b · Q-36).
   //   의제취득일 전의 ③ 후보는 prepare가 `converted_pre_deemed` 경로로 계산한다(양도가액 = 증여가액의 쪽 몫).
   if (asset.sec163_9Compare && isMixedUseSplitTransfer(transferDate)) {
-    return calcMixedSec163_9Compare(asset, core);
+    return withMixedUseAmendment2027Notices(transferDate, asset, calcMixedSec163_9Compare(asset, core));
   }
-  return core(asset);
+  return withMixedUseAmendment2027Notices(transferDate, asset, core(asset));
 }
 
 function calcMixedUseCore(

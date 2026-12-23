@@ -20,6 +20,7 @@ import { SurchargeHouseTable } from "./surcharge/SurchargeHouseTable";
 import { SurchargeSellingDetail } from "./surcharge/SurchargeSellingDetail";
 import { SurchargeRateImpactCard } from "./surcharge/SurchargeRateImpactCard";
 import { ExemptionSummaryCard } from "./surcharge/ExemptionSummaryCard";
+import { CalculationWarningsCard } from "./shared/CalculationWarningsCard";
 import { DisclaimerBanner, JUDGMENT_DISCLAIMER } from "@/components/calc/shared/DisclaimerBanner";
 import { OneHouseContestedIssuesCard } from "./OneHouseContestedIssuesCard";
 import { OneHousePendingCard, OneHouseUndeterminedCard, type PendingItem } from "./OneHouseJudgmentFollowUpCards";
@@ -148,6 +149,7 @@ export function MultiHouseSurchargeResultView({
           />
         </ToneCard>
       )}
+      <CalculationWarningsCard lawChangeNotices={result.lawChangeNotices} />
 
       <ExemptionSummaryCard exemption={result.exemption} transferDate={result.transferDate} sectionNum={next()} />
       {/*
