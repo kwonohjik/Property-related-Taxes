@@ -1,8 +1,8 @@
 # 건물(토지 제외) 1990.8.30. 전 취득 — 토지 공시지가 칸 옆 「§164④ 환산 계산」 버튼 · 계획서
 
-- 버전: v1.0 (2026-12-23)
+- 버전: v1.1 (2026-12-23 — 구현 §10)
 - 출처: [building-std-total-land-only.plan.md](building-std-total-land-only.plan.md) §9 남은 한계 1번 · 사용자 지시 「칸 옆 계산 버튼으로 계획서 작성해」(방식 (a) 선택 — 계산 로직 연결 (b)는 택하지 않음)
-- 상태: **Q-1 결정 대기**
+- 상태: **Q-1 (a) — 사용자 결정 2026-12-23 「a로 진행해」** · 구현 §10
 - 세액 영향: **없다.** 칸에 들어가는 값의 종류(㎡당 원, 정수)와 그 뒤의 합계·전송·계산 경로는 그대로다. 버튼은 사용자가 지금 손으로 구해 넣어야 하는 값을 대신 계산해 줄 뿐이다.
 
 ## 1. 현상
@@ -120,3 +120,26 @@ PR #4631이 만든 두 칸 경로다(`buildingStdTwoPartsApplies` — `lib/calc/
 
 - 2026-12-23 §3.1 probe: 임시 vitest 파일(실행 후 삭제) — 180건 차이 0.
 - §2 법령: KoreanLaw MCP `get_law_text` 「소득세법 시행령」 제164조(시행 2026.12.3.) 본문 확인.
+
+## 10. 구현 (2026-12-23 · Q-1 a)
+
+| 파일 | 내용 |
+|---|---|
+| `lib/calc/building-land-sec164.ts` (신규) | `buildingLandSec164ButtonShown`(두 칸 경로 ∧ 취득일 < 1990-08-30) · `sec164PerSqmFromSlice`(엔진 `pricePerSqmAtAcquisition` 그대로 · 날짜는 `toDate`) |
+| `components/calc/transfer/BundledLandSec164Button.tsx` (신규) | `modalLauncher` 「§164④ 환산 계산」 → Dialog 안 `Pre1990LandValuationInput`(`alwaysOpen` · `onCalculatedPrice` 없음 · 상태는 `useState`) → 미리보기 → 「적용」 |
+| `components/calc/transfer/CompanionAcqStdPriceSection.tsx` | 두 칸 경로 토지 칸 바로 아래에 버튼 · 1990 전이면 hint 교체 · 「적용」은 토지 칸 입력과 같은 `handleAcqPricePerSqmChange` |
+
+엔진·④·⑧·⑫~⑭ 변경 없음(계획 §5).
+
+### 10.1 검증
+
+- anchor `__tests__/calc/building-land-sec164.anchor.test.ts` 6건: A1 격자 180건 · null 3종 · 등급가액 모드 · A2 노출 경계·범위 밖 3종 · A4 적용값 → ⑧ 통과 → ④ → route 취득시 기준시가 = 토지분 + 건물분.
+- DOM anchor `__tests__/components/building-land-sec164-button.anchor.test.tsx` 3건: A2 버튼 유무 · A3 모달 입력 → 「적용」 패치가 `{ standardPricePerSqmAtAcq }` 하나(등급 저장 안 함) · 합계 · A5 1983 취득 → 셋째 등급 칸 「의제취득일(1985.1.1.) 유효 등급」(§8 V-1 해소).
+- E2E `e2e/building-land-sec164-button.spec.ts` BL-1: 모달 → 「적용」 → ㎡당 칸·합계 칸·sessionStorage · `pre1990*` 빈 값.
+- 뮤테이션 3건 모두 잡힘(원복): 헬퍼가 1990 공시지가를 그대로 반환 → A1 등 3건 실패 / 게이트 `<=` → A2 2건 실패 / 「적용」이 합계 칸에 직접 씀 → A3·BL-1 실패.
+- 관련 E2E(BL-1 · `building-std-two-parts` · `std-price-year-pre1985`) 5건 통과 · vitest `__tests__/calc` + `__tests__/components` 2,561파일 통과(A5 추가 전 실행 · A5는 단독 통과).
+
+### 10.2 남은 것
+
+- §8 V-1은 A5로 해소(jsdom 렌더 확인). V-2 그대로.
+- 브라우저 수동 확인(계산 버튼까지) 안 함 — A4가 같은 저장값의 ⑧ → route 경로를 고정한다.
