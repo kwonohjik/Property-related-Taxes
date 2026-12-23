@@ -639,6 +639,9 @@ export function runRentalHousingExceptionStep(
     nblSurchargeExcludedBy: rheTaxResult.nblSurchargeExcludedBy,
     rateSurchargeStatutoryExcluded: multiHouseSurchargeResult?.rateSurchargeStatutoryExcluded ?? surchargeForLthd.rateSurchargeStatutoryExcluded, ...(surchargeForLthd.crisisOriginBar ? { crisisOriginBar: surchargeForLthd.crisisOriginBar } : {}), ...(effectiveInput.surchargeExcludedByReduction ? { surchargeExcludedByReduction: true } : {}),
     multiHouseSurchargeEvaluation: multiHouseSurchargeResult,
+    // 짝 부수토지 카드가 받는 중과 판정(`toHouseVerdict` → `houseSurcharge`) — 정상·차손 반환과 같은 echo. 없으면 2021.2.17. 전 양도(A도 중과)에서
+    // 카드만 중과·장특 배제(§104⑦·§95② 괄호 「주택(이에 딸린 토지를 포함한다)」) 없이 계산됐다. 이 결과의 세액은 불변.
+    surchargeEcho: surchargeForLthd,
     // MHS2612-MS-12 — 특례 결과에도 계산기 중과 카드(주택 수·카드 임대 호 출처)가 그려지도록 상세를 싣는다. 일반 경로(`transfer-tax-finalize.ts`)와 같은 조건 · 세액 불변.
     multiHouseSurchargeDetail: multiHouseSurchargeResult ? buildMultiHouseSurchargeDetail(multiHouseSurchargeResult) : undefined,
     /**

@@ -407,4 +407,33 @@ describe("⑳ 선언 짝 주택이 임대주택을 세어 표1이면 부수토�
     const ctrl = await post({ ...primary(1_000_000_000, 400_000_000), companionAssets: [land(400_000_000)] });
     expect(ctrl.totalTax).toBe(4_801_500);
   });
+
+  /**
+   * 2021.2.17. 전 양도는 ⑳ A 거주주택도 다주택 중과·장특 배제 대상이다. 특례 경로 조기반환이 `surchargeEcho`를 싣지 않아 카드만 중과 없이
+   * 계산됐다(종전 147,235,000 — 위 카드 판정 전달만 고친 중간 상태는 124,355,000). 카드도 짝 주택의 중과를 따라 단건 15억 입력과 같은 값.
+   */
+  it("🔑 2020.8.3. 양도 · 강남 · 918 임대 2호 · 11억 + 4억 → 카드도 중과·장특 0 · 합계 168,465,000 = 단건 15억", async () => {
+    const td = "2020-08-03";
+    vi.mocked(preloadTaxRates).mockResolvedValue(loadFallbackTransferRates(new Date(td)) as never);
+    const G = "1168010100";
+    const u918 = {
+      ...unit(250_000_000), isExcluded918Rule: true, businessRegistrationDate: "2019-03-01T00:00:00.000Z",
+      rentalRegistrationDate: "2019-03-01T00:00:00.000Z", rentalMonths: 90, region: "seoul-metro", regionCode: G, hasMinimum2Units: true,
+    };
+    const o = {
+      transferDate: td, regionCode: G, isRegulatedArea: true, acquisitionDate: "2015-01-01",
+      rentalHousingException: { ...rhe, rentalUnits: [u918, u918] },
+    };
+    const a = await post({ ...primary(1_100_000_000, 400_000_000, o), companionAssets: [land(400_000_000, { acquisitionDate: "2015-01-01" })] });
+    expect(byId(a, "c1").rateGroup).toBe("multi_house_surcharge");
+    expect(byId(a, "c1").longTermHoldingDeduction).toBe(0);
+    expect(a.totalTax).toBe(168_465_000);
+    const res = await POST(
+      new NextRequest("http://localhost/api/calc/transfer", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(primary(1_500_000_000, 0, o)),
+      }),
+    );
+    const single = (await res.json()) as { data: { result: { totalTax: number } } };
+    expect(single.data.result.totalTax).toBe(168_465_000);
+  });
 });
