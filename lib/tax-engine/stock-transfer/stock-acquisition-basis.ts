@@ -159,9 +159,7 @@ export function resolveAcquisitionBasis(
         listingDailyModeUsed: input.listingStdInputMode === "daily",
       };
 
-      for (const rule of postListingResult.appliedRules) {
-        if (!warningsDelta.includes(rule)) warningsDelta.push(rule);
-      }
+      // `appliedRules`(조문 인용)는 경고로 옮기지 않는다 — 결과 카드(PostListingDetailCard)가 배지·산식으로 보여 준다.
       warningsDelta.push(...postListingResult.warnings);
 
       if (postListingResult.monthlyAccrualApplied) {

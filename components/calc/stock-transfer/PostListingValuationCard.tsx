@@ -31,6 +31,8 @@ import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store
 import { isReversalCorpForm } from "@/lib/calc/stock-transfer-section94-4-form";
 import { ReversalCorpToggle } from "./ReversalCorpToggle";
 import { PostListingClosingPriceTable, autoFillDates, dayOfWeek } from "./PostListingClosingPriceTable";
+import { POST_LISTING_MODE_LABEL } from "./post-listing-mode-label";
+import { isKrxHolidayInFixture, isWeekend, nonTradingLabel } from "@/lib/kiwoom/calendar";
 import { PostListingCapitalEventSection } from "./PostListingCapitalEventSection";
 import { KiwoomPostListingAutoFetchButton } from "./KiwoomPostListingAutoFetchButton";
 import { PostListingNetIncomeStatement } from "./PostListingNetIncomeStatement";
@@ -46,6 +48,17 @@ import { UNLISTED_MESSAGES } from "@/lib/tax-engine/stock-transfer/unlisted-mess
 interface PostListingValuationCardProps {
   form: StockTransferFormData;
   onChange: (patch: Partial<StockTransferFormData>) => void;
+}
+
+/**
+ * 상장일이 매매가 없는 날이면 알린다 — 날짜를 직전 거래일로 옮기지 않는다(소령 §165⑤에 그런 규정이 없다).
+ * 납회기간(12/29~31)은 평가기준일용 규칙이라 여기서는 보지 않는다 — 12/29·30에 상장할 수 있다.
+ */
+function listingDateNotice(listingDate: string): string | undefined {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(listingDate ?? "")) return undefined;
+  if (!isWeekend(listingDate) && !isKrxHolidayInFixture(listingDate)) return undefined;
+  const reason = nonTradingLabel(listingDate).split(" · ")[0];
+  return `${listingDate}은 ${reason}이라 종가가 없습니다. 상장일이 맞는지 확인하세요 — 날짜는 자동으로 옮기지 않으며, 이 날부터 1개월간의 거래일 종가만 평균합니다.`;
 }
 
 export function PostListingValuationCard({ form, onChange }: PostListingValuationCardProps) {
@@ -169,9 +182,9 @@ export function PostListingValuationCard({ form, onChange }: PostListingValuatio
             tone="amber"
             layout="inline"
             options={[
-              { value: "full", label: "재무제표로 계산" },
-              { value: "simple", label: "평가액 직접 입력" },
-              { value: "listing_only", label: "상장연도만 재무제표" },
+              { value: "full", label: POST_LISTING_MODE_LABEL.full },
+              { value: "simple", label: POST_LISTING_MODE_LABEL.simple },
+              { value: "listing_only", label: POST_LISTING_MODE_LABEL.listing_only },
             ]}
           />
         </FieldCard>
@@ -188,7 +201,12 @@ export function PostListingValuationCard({ form, onChange }: PostListingValuatio
                이 칸의 법문상 이름은 「상장일 이후 1개월간 … 최종시세가액의 평균액」이다. */}
         <ToneCard tone="amber" sectionNum={1} title="상장일 이후 1개월 종가" bodyClassName="space-y-3">
           {/* 상장일 (기존 — 종가 표 자동 채움 trigger) */}
-          <FieldCard label="상장일" required hint="최초 상장 기준일. 입력 시 종가 표 32셀 일자가 자동 채워집니다.">
+          <FieldCard
+            label="상장일"
+            required
+            hint="최초 상장 기준일. 입력 시 종가 표의 일자가 자동 채워집니다."
+            warning={listingDateNotice(form.listingDate)}
+          >
             <DateInput
               value={form.listingDate}
               onChange={(v) => {
