@@ -359,7 +359,7 @@
 
 - 기준 코드: 작업 트리 HEAD `3c39842fc`. master `99cf562eb`와의 차이는 #4671(다필지 상속 환산)뿐이다(`git log HEAD..99cf562eb`). 아래에서 인용하는 파일은 `git diff --stat HEAD 99cf562eb` 목록에 없다.
 - 실측: 임시 probe를 돌리고 삭제했다(초안 `_probe-v5a`·`_probe-v5b` · 검증 `_probe-v5x-run`·`_probe-v5x-dom`·`_probe-v5x-sep`).
-- 상태: **결정 대기(Q-1 ~ Q-3)**. Q-4(옛 저장값)는 관례(Q-4 a)를 그대로 적용하고 따로 묻지 않는다.
+- 상태: **Q-1~Q-4 (a) — 사용자 결정 2026-12-23** · 구현 §4.8(Q-3 해석 확인 대기). Q-4(옛 저장값)는 관례(Q-4 a)를 그대로 적용한다.
 
 ### 4.1 실측
 
@@ -485,6 +485,24 @@ Q-4(옛 저장값 — 총액만 있고 건물분 빈칸)는 묻지 않는다. �
 - ⑥ 자산별 사이드바가 안분 미리보기에 같은 총액을 읽는지(코드 확인 안 함).
 - (범위 밖 관찰 · 실측) PD 일괄양도에서 엔진 ③을 **계약 총액 10억** 기준으로 계산한다(100,000,000 · 340M이면 88,235,294). 그 값으로 3자 max를 고른 뒤 안분 비율로 줄인다(46,875,000 < ① 50,000,000). 결함으로 단정하지 않으며 별건이다.
 - (별건 문구) 신축 사용승인일 ⑧ 메시지가 건물에도 「신축 주택」이다(`transfer-tax-validate-acquisition.ts:442`).
+
+### 4.8 구현 (2026-12-24)
+
+- `lib/calc/building-std-two-parts.ts` — `buildingStdNonPurchaseSaleTwoPartsApplies(asset, opts)`를 `buildingStdTransferTwoPartsApplies`에 ∨로 붙였다. 조건: 건물 · 취득원인 ∈ {증여·상속·이월과세·신축} · 부담부증여 아님 · 양쪽 소유 · 정규화 사본(`normalizeBuildingCauseInputs`)의 「취득일 다름」 꺼짐 · 자산 단위 환산 플래그 꺼짐 · 의제취득일 전 ③ 분모 칸 없음 · 이월과세 C 아님 · 증여자 신축 아님.
+  - §4.4 초안과 다른 점(적대적 검토 반영):
+    - D2·P4 B 제외를 원시 플래그 대신 **정규화 사본**으로 판정한다. D2 없이 남은 상속·증여의 옛 플래그(`hasStaleSplitInput`)는 ④가 「분리 없음」으로 읽으므로 범위에 넣는다(실측: 원시 플래그면 옛 키 300M이 ⑧ 통과 · 202,410,000).
+    - **자산 단위 환산 플래그 잔재**(신축 등 — 그 라디오가 없는 카드)는 뺀다. 넣으면 단건 모드의 면적 패치가 숨은 환산 분모 총액을 비워 ⑧ 통과 · ⑫ 400(검토 실측).
+    - **위치 인자** `opts.isNonPrimary`를 ⑤(`CompanionSaleModeBlock` ← `AssetSectionTransfer` `isPrimary`)·⑧(`validate-asset` 자산 인덱스)·기록(`CompanionAssetsSection.updateAsset` idx)이 넘긴다. 두 번째 이후 자산은 이월과세 C가 꺼지므로(⑤·④와 같은 인자) C 잔재 자산도 두 칸으로 받는다(실측: 종전 525,000 과다 · ⑧ 통과). 증여자 신축은 두 번째 자산에도 켜져 그대로 뺀다.
+- 의제취득일 전·증여자 신축 판정은 원래 술어(`preDeemedConversionFieldShown` · `donorBuiltActive`)를 import하지 않고 날짜·플래그만 보는 지역 함수로 둔다 — import하면 이 파일이 낀 순환이 4 → 33으로 늘어 모듈 초기화 순서 오류(`RENTAL_HOUSING_EXCEPTION_DEFAULTS` before initialization · 284 파일 실패)가 났다. 지역 함수는 원래 술어보다 넓게 뺀다(빠진 자산은 종전 위젯). madge 순환 1,132 · 이 파일 4로 master와 같다.
+- 기존 시료 2건 갱신(Q-4 a — 안분 모드의 옛 총액만 입력이 이제 ⑧에 막힌다): `__tests__/api/transfer.route.building-163-9-proviso.anchor.test.ts` G12 · `__tests__/api/transfer.route.companion-inherit-valuation-share.anchor.test.ts` 건물(토지 제외) 상속 행 — 합계가 같은 토지분 + 건물분 두 칸 입력으로 바꿨다(세액 단언 그대로).
+- **Q-3 해석**: 이 문서 머리 색인은 Q-3 (a)를 「이번 범위 제외」로, §4.5 본문은 (a)를 「이번 PR 포함」으로 적어 어긋난다. 구현은 §4.4 술어 조건대로 **주 자산의 이월과세 C·증여자 신축을 뺐다**(종전 위젯). 주 자산 C는 함께 양도가 있으면 ⑫가 막아(「함께 양도하는 자산이 있으면 첫 자산의 토지·건물 파트 이월과세를 지원하지 않습니다」) 안분 모드에서 세액에 닿지 않는다. 증여자 신축 + 안분은 재지 않았다(V-10 유지). 사용자 확인 대기.
+
+검증:
+- `__tests__/calc/building-std-nonpurchase-apportioned-two-parts.anchor.test.ts` 15건 — V1~V3 증여·상속·신축(키 340M · 531,250,000 · 199,785,000) · V4 이월과세(531,250,000 · 203,985,000 · 종전 키와 차 525,000) · V5·V6 ⑧ · V7·V7′ 의제취득일 전과 경계(증여 1980·상속 1984-12-31 false · 1985-01-01 true) · V8 D2·P4 B · V8a 옛 플래그 · V8′·V8″ C·증여자 신축·위치 · V8‴ 환산 잔재 · V9 구분 기재 · V10 단건 면적 패치. 수정 전 V1~V6 실패.
+- DOM `__tests__/components/building-sale-std-parts.anchor.test.tsx` D5(증여·상속·신축 두 칸)·D6(의제취득일 전 종전 위젯)·D7(두 번째 자산 C 잔재) — 수정 전 D5 실패.
+- E2E `e2e/building-std-apportioned-two-parts.spec.ts` BA-3(증여 건물 조회 + 건물분 → 340,000,000 · 본문 안분 키) — 수정 전 실패.
+- vitest calc·components·api·lib·stores·tax-engine 전 파일 통과 · tsc 0건.
+- 뮤테이션 11종 모두 catch(새 술어 끔 · 의제취득일 전 · 원시 플래그 · gift 제외 · C 제외 · ⑧ 호출 · 정규화 → 원시 · 환산 잔재 · C 위치 인자 · 증여자 신축 · ⑤ 위치 인자).
 
 ## 5. PR-3 · V-2 일괄양도 안분 — 일반건물·상가 안분 키 수정 계획 (초안 2026-12-23 · 적대 검증 반영)
 

@@ -204,6 +204,7 @@ export function AssetSectionTransfer({
           // 건물(토지 제외) 두 칸 경로 — 안분 키를 토지분 + 건물분으로 받는다(`BuildingSaleStdParts`).
           asset={asset}
           onAssetChange={onChange}
+          isNonPrimary={isPrimary === false}
         />
       )}
 

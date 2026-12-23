@@ -425,7 +425,8 @@ export function validateAssetEntry(
       // 자기 standardPriceAtTransfer 없어도 통과 (⑤·⑥·④와 **같은 leaf**, 모순 차단).
       // 건물(토지 제외) 두 칸 경로 — 안분 키 = 토지분 + 건물분(⑤ `BuildingSaleStdParts`와 같은 술어). 실지취득도 요구한다 —
       //   종전 판매 블록의 조회는 토지분만 썼다(계획서 building-std-land-only-other-paths P1·P2).
-      const twoPartsKey = buildingStdTransferPartsError(a, label);
+      //   비매매(증여·상속·이월과세·신축) 건물도 같은 술어다(V-5 · building-std-remaining-fixes §4 — 의제취득일 전·이월과세 C·증여자 신축 제외).
+      const twoPartsKey = buildingStdTransferPartsError(a, label, { isNonPrimary: index > 0 });
       if (twoPartsKey) return twoPartsKey;
       const replotIncDerivable =
         replotIncrementStdPriceAtTransfer(a, form.assets[0]) !== undefined;
