@@ -140,6 +140,14 @@ export const preHousingDisclosureSchema = z.object({
   /** 양도시 건물 기준시가 (원) */
   buildingStdPriceAtTransfer: z.number().int().nonnegative(),
 
+  // §164⑦ 산식 괄호 단서(§164⑧ 준용) 전기 자료 — 두 시점 합계가 같을 때만 온다. 필요한데 없는 요청은 `refineSec164_7Prior`가 막는다.
+  /** 전기 토지 ㎡당 개별공시지가 (원/㎡) */
+  priorLandPricePerSqm: z.number().int().positive().optional(),
+  /** 전기 건물 기준시가 (원) */
+  priorBuildingStdPrice: z.number().int().nonnegative().optional(),
+  /** 기준시가 조정월수 — 시행규칙 §80②1호 */
+  stdPriceAdjustMonths: z.number().int().positive().optional(),
+
   // Case A 4부분 안분 전용 (겸용주택 + house_to_commercial + firstDisclosure < usageChange)
   // 모두 충족 시 PHD 엔진이 4부분 안분 모드로 분기.
   /** 취득시 상가건물 기준시가 (원) */

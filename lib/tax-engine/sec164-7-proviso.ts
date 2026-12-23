@@ -12,6 +12,7 @@
 import { calcStdPriceMonths, classifySameAdjustmentPeriod } from "./same-adjustment-period-std-price";
 import { calcSec164_8AdjustedDenominator } from "./commercial-building-valuation";
 import { REDEVELOPMENT, TRANSFER } from "./legal-codes";
+import { DEEMED_ACQUISITION_DATE } from "./types/inheritance-acquisition.types";
 
 /** 전기(취득당시 기준시가 결정일 전일 현재) 자료 — 사용자가 채우는 3값 */
 export interface Sec164_7PriorInputs {
@@ -52,11 +53,16 @@ export function resolveSec164_7Proviso(
     firstDisclosureDate: Date;
   } & Sec164_7PriorInputs,
 ): Sec164_7Proviso {
+  // 1984.12.31. 이전 취득은 1985.1.1. 취득으로 의제한다 — 연도 판정·보유월수 모두 그날부터(§164⑦ 적용 게이트 `isPhdEligible`과 같다).
+  const acquisitionDate =
+    args.acquisitionDate.getTime() < DEEMED_ACQUISITION_DATE.getTime() ? DEEMED_ACQUISITION_DATE : args.acquisitionDate;
+  // 최초공시일 이후 취득은 §164⑦ 대상이 아니다
+  if (acquisitionDate.getTime() >= args.firstDisclosureDate.getTime()) return { kind: "not_applicable" };
   const cls = classifySameAdjustmentPeriod({
     standardPriceAtAcquisition: args.sumAtAcq,
     // §164⑦ 준용에서 「양도」 자리는 「최초공시」다
     standardPriceAtTransfer: args.sumAtFirst,
-    acquisitionDate: args.acquisitionDate,
+    acquisitionDate,
     transferDate: args.firstDisclosureDate,
   });
   if (cls !== "clause_1") return { kind: "not_applicable" };
@@ -66,7 +72,7 @@ export function resolveSec164_7Proviso(
     return { kind: "needs_input" };
   }
   const priorSum = land * args.landArea + building;
-  const holdingMonths = calcStdPriceMonths(args.acquisitionDate, args.firstDisclosureDate);
+  const holdingMonths = calcStdPriceMonths(acquisitionDate, args.firstDisclosureDate);
   const denominator = calcSec164_8AdjustedDenominator(args.sumAtAcq, priorSum, holdingMonths, adjustMonths);
   // 전기가 취득당시의 두 배를 넘어 분모가 0 이하면 산식이 성립하지 않는다 — 입력을 다시 받는다.
   if (denominator === null) return { kind: "needs_input" };
@@ -88,3 +94,8 @@ export function resolveSec164_7Proviso(
 export const SEC164_7_PRIOR_REQUIRED_MESSAGE =
   `취득당시와 최초공시 당시의 토지·건물 기준시가 합계가 같습니다 — ${REDEVELOPMENT.PRE_DISCLOSURE_PROVISO} 산식 괄호 단서에 따라 ` +
   `${TRANSFER.SAME_ADJ_PERIOD_BASE}을 준용하므로 전기(취득 직전 고시분)의 토지 단가·건물 기준시가와 기준시가 조정월수가 필요합니다`;
+
+/** 토지와 건물을 다른 날 취득한 주택 — 「취득당시」가 하나가 아니라 준용 산정을 하지 않는다 */
+export const SEC164_7_SEPARATE_DATES_MESSAGE =
+  `취득당시와 최초공시 당시의 토지·건물 기준시가 합계가 같습니다 — ${REDEVELOPMENT.PRE_DISCLOSURE_PROVISO} 산식 괄호 단서에 따라 ` +
+  `${TRANSFER.SAME_ADJ_PERIOD_BASE}을 준용해야 하는데, 토지와 건물의 취득일이 달라 준용 가액을 계산하지 않습니다`;

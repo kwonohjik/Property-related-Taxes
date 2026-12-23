@@ -25,6 +25,9 @@
  */
 
 import { estimatedDeductionRate } from "./legal-codes";
+import { resolveSec164_7Proviso } from "./sec164-7-proviso";
+import { SEC164_7_PRIOR_REQUIRED_MESSAGE } from "./sec164-7-proviso";
+import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
 import type { PreHousingDisclosureInput, PreHousingDisclosureResult } from "./types/transfer.types";
 import { computeEstimatedDeduction, computeLumpSumDeductionBase } from "./tax-utils";
 import { safeMultiplyThenDivide } from "./tax-utils";
@@ -143,8 +146,23 @@ export function calcPreHousingDisclosureGain(
     : landStdAtTransfer + buildingStdPriceAtTransfer;
 
   // ── Step 2: P_A_est — 취득시 개별주택가격 추정 (§164⑦ 본문) ──
+  // 산식 괄호 단서 — 두 합계가 같으면 §164⑧을 준용한 분모로 바꾼다. 토지·건물 안분(Step 5)은 취득시 합계만 쓰므로 그대로다.
+  const proviso =
+    input.acquisitionDate && !fourPartActive
+      ? resolveSec164_7Proviso({
+          ...input,
+          sumAtAcq: sumAtAcquisition,
+          sumAtFirst: sumAtFirstDisclosure,
+          landArea: areaAtAcq,
+          acquisitionDate: input.acquisitionDate,
+        })
+      : undefined;
+  if (proviso?.kind === "needs_input") {
+    throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, SEC164_7_PRIOR_REQUIRED_MESSAGE);
+  }
+  const sec164_8 = proviso?.kind === "applied" ? proviso.detail : undefined;
   const P_A_est = sumAtFirstDisclosure > 0
-    ? safeMultiplyThenDivide(firstDisclosureHousingPrice, sumAtAcquisition, sumAtFirstDisclosure)
+    ? safeMultiplyThenDivide(firstDisclosureHousingPrice, sumAtAcquisition, sec164_8?.denominator ?? sumAtFirstDisclosure)
     : 0;
 
   const P_T = transferHousingPrice;
@@ -351,6 +369,7 @@ export function calcPreHousingDisclosureGain(
     sumAtFirstDisclosure,
     sumAtTransfer,
     estimatedHousingPriceAtAcquisition: P_A_est,
+    ...(sec164_8 ? { sec164_8 } : {}),
     landStdAtAcquisition,
     buildingStdAtAcquisition: buildingStdPriceAtAcquisition,
     landStdAtFirstDisclosure,

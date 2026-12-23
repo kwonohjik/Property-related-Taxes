@@ -26,6 +26,7 @@ import { effectiveCarryoverDonorSplit } from "./transfer-land-part-cause";
 import { buildSplitCarryoverPayload } from "./transfer-tax-api-split-carryover";
 import type { SplitCarryoverPayload } from "./transfer-tax-api-split-carryover";
 import { carryoverAcquisitionDateFallback } from "./transfer-tax-api-carryover";
+import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
 import { splitBuildingAcqPriceInput } from "./transfer-land-part-cause";
 import { buildingBundledStdPriceSent } from "./transfer-land-part-cause";
 import {
@@ -256,7 +257,8 @@ export function buildSplitPayload(
       : (primary.hasSeperateLandAcquisitionDate || selfOwnsEff !== "both") && primary.landAcquisitionDate
         ? primary.landAcquisitionDate
         : usesPhd || selfOwnsEff !== "both" || excessSplit
-          ? primary.acquisitionDate
+          ? // 이월과세는 본문 취득일(증여 등기접수일)과 같은 값 — 화면에 칸이 없는 옛 취득일 잔재를 별개 취득으로 보내지 않는다.
+            primaryAcquisitionDateOf(primary)
           : undefined,
     // 파트별 취득 모드 + 양도 분리 모드 — 엔진 명시 입력(§9 M2, "죽은 모드" 재발 방지).
     ...(isSplitActive

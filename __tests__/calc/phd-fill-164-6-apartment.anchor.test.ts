@@ -101,9 +101,9 @@ describe("B4 ⑧ 메시지 (Q-2 b)", () => {
     // 취득·최초 고시 합계를 같게(토지 같은 단가 · 건물 같은 값) — 취득연도 다음 연도 말 이전 최초 고시
     const same = { acquisitionDate: "2004-06-01", phdLandPricePerSqmAtFirst: "1000000", phdBuildingStdPriceAtFirst: "60000000" };
     const all = (over: Partial<AssetForm>) => allPhdIssues(phdForm({ ...LATE, ...same, ...over })).map((i) => i.message).join("\n");
-    expect(all({ phdHousingType: "apartment" })).toContain("§164⑥·⑦ 산식 괄호 단서에 따라 §164⑧을 준용해야 하는데");
+    expect(all({ phdHousingType: "apartment" })).toContain("§164⑥·⑦ 산식 괄호 단서에 따라 §164⑧을 준용해야 합니다");
     expect(all({ phdHousingType: "apartment" })).toContain("3-시점 환산(§164⑥·⑦)을 끄고");
-    expect(all({ phdHousingType: "individual" })).toContain("§164⑦ 산식 괄호 단서에 따라 §164⑧을 준용해야 하는데");
+    expect(all({ phdHousingType: "individual" })).toContain("§164⑦ 산식 괄호 단서에 따라 §164⑧을 준용해야 합니다");
   });
   it("이월과세 APD(공동주택 최초고시 전) — §164⑥·⑦ · PHD(개별) — 라디오가 단독이면 §164⑦", () => {
     const co = (mode: "phd" | "apd", over: Partial<AssetForm> = {}) =>

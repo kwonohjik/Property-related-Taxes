@@ -1,6 +1,7 @@
 import { parseAmount } from "@/lib/calc/number-parse";
 import { validateCarryoverHouseholdFact } from "./transfer-tax-validate-carryover-household";
 import { isPhdEligible } from "./phd-eligibility";
+import { phdProvisoBlockMessage } from "./phd-same-sum";
 import { isPhdApartment, phdAcqDisclosedPriceName, phdClause, phdDisclosedPriceName } from "./phd-housing-term";
 import { carryoverEstimationModeSupported } from "./phd-toggle-scope";
 import { carryoverPhdMode } from "./phd-toggle-scope";
@@ -91,6 +92,11 @@ export function validateCarryoverAsset(
       // ④ `preHousingDisclosure.transferHousingPrice`는 이 칸만 싣는다 — ② 칸(`standardPriceAtTransfer`)으로 대신 통과시키면 0이 실려 ⑫가 400을 낸다(계획서 `carryover-general-selling-std-price.plan.md` §6).
       const transferPrice = parseAmount(asset.phdTransferHousingPrice);
       if (transferPrice <= 0) return fieldError("phdTransferHousingPrice", `${label}: 양도시 공동주택가격을 입력하세요.`);
+    }
+    // §164⑦ 산식 괄호 단서(§164⑧ 준용) — 일반 주택 ⑧과 같은 leaf, 비교일은 증여자 취득일
+    if (c.estimationMode === "phd" || c.estimationMode === "apd") {
+      const provisoMessage = phdProvisoBlockMessage(asset, formTransferDate ?? "");
+      if (provisoMessage) return fieldError("phdPriorLandPricePerSqm", `${label}: ${provisoMessage}`);
     }
   }
 
