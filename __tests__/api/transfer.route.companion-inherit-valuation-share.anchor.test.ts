@@ -143,7 +143,9 @@ describe.each(KINDS)("V-P2d %s — 매매 함께 양도 × 주 자산 상속 지
 const SH = (n: number) => ({ ownershipNumerator: String(n), ownershipDenominator: "100", ownershipRemainderThirdParty: "yes" });
 const inh = (date: string, dec = "1970-01-01") => ({ acquisitionCause: "inheritance", acquisitionDate: date, inheritanceStartDate: date, decedentAcquisitionDate: dec });
 const FLAT = (kind: string, date: string) => (sc: number) => ({ addressJibun: "서울 강남구 테스트동 3", assetKind: kind, ...inh(date),
-  publishedValueAtInheritance: S(200000000, sc), standardPriceAtTransfer: S(600000000, sc), actualSalePrice: S(1000000000, sc), acquisitionArea: "100", transferArea: "100" });
+  publishedValueAtInheritance: S(200000000, sc), standardPriceAtTransfer: S(600000000, sc), actualSalePrice: S(1000000000, sc), acquisitionArea: "100", transferArea: "100",
+  // 건물(토지 제외) — 안분 키 = 토지분 + 건물분 두 칸(V-5 · building-std-remaining-fixes §4 Q-4 a: 총액만 있으면 ⑧이 막는다). 합계 = 총액 600M × sc 그대로.
+  ...(kind === "building" ? { standardPricePerSqmAtTransfer: S(4000000, sc), buildingStandardPriceAtTransfer: S(200000000, sc) } : {}) });
 const GB = (date: string) => (sc: number) => ({ assetKind: "general_building", addressJibun: "서울 강남구 역삼동 1", gbAcqLandPricePerSqm: "1000000", gbAcqBuildingValue: S(150_000_000, sc),
   gbLandArea: String(205 * sc), gbBuildingArea: String(300 * sc), gbBuildingFootprintArea: String(135 * sc), gbZoneType: "general_residential", gbTransferLandPricePerSqm: "5514000",
   gbTransferBuildingValue: S(259_072_400, sc), actualSalePrice: S(1_000_000_000, sc), standardPriceAtTransfer: S(1_389_442_400, sc), acquisitionCause: "inheritance", gbBuildingAcquisitionCause: "inheritance",

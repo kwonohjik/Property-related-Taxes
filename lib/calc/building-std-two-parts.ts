@@ -23,6 +23,8 @@ import { usesTransferAreaForAcqStdPrice } from "./transfer-tax-api-helpers";
 import { fieldError } from "./transfer-tax-validate-field";
 import { phdFlagEffective } from "./phd-toggle-scope";
 import { ownerSplitDonorTotalFromCarryover } from "./transfer-land-part-cause";
+import { effectiveCarryoverDonorSplit } from "./transfer-land-part-cause";
+import { normalizeBuildingCauseInputs } from "./transfer-land-part-cause";
 
 type Scope = Pick<
   AssetForm,
@@ -55,9 +57,57 @@ export function buildingStdBgTwoPartsApplies(asset: AssetForm): boolean {
   );
 }
 
-/** 양도시 두 칸 — F-2 경로 ∨ 부담부증여. 판매 블록(`BuildingSaleStdParts`)·⑧ 양도시 절반·`withBuildingStdTotals` 양도시 쪽이 같은 술어. */
-export function buildingStdTransferTwoPartsApplies(asset: AssetForm): boolean {
-  return buildingStdTwoPartsApplies(asset) || buildingStdBgTwoPartsApplies(asset);
+const NON_PURCHASE_CAUSES: readonly AssetForm["acquisitionCause"][] = ["gift", "inheritance", "carryover_gift", "newConstruction"];
+
+/*
+ * 아래 두 판정은 원래 술어(`selling-std-price-scope` `preDeemedConversionFieldShown` · `donor-built-scope` `donorBuiltActive`)를
+ * import하지 않고 날짜·플래그만 본다 — 그 모듈들을 이 파일이 끌어오면 순환 import가 늘어(madge 4 → 33) 모듈 초기화 순서 오류가 났다
+ * (`RENTAL_HOUSING_EXCEPTION_DEFAULTS` before initialization). 둘 다 원래 술어보다 넓게 뺀다 — 빠진 자산은 종전 위젯을 그대로 쓴다.
+ */
+/** 의제취득일(1985.1.1.) 전 상속·증여 건물 — ③ 환산 분모 칸이 같은 필드를 총액으로 받는다(기준일은 `deriveSec163_9BaseDate`와 같다 · 재개발 분기는 건물에 없다). */
+function preDeemedGiftInheritBuilding(asset: AssetForm): boolean {
+  if (asset.acquisitionCause !== "gift" && asset.acquisitionCause !== "inheritance") return false;
+  const base = asset.acquisitionCause === "gift" ? asset.acquisitionDate : asset.inheritanceStartDate || asset.acquisitionDate;
+  return !!base && base < "1985-01-01";
+}
+/** 이월과세 증여자 신축 토글이 켜진 일반 환산 — ③ 카드(`CarryoverDonorBuiltSection`)가 같은 양도시 부분 칸을 그린다(두 번째 이후 자산에도 켜진다). */
+function donorBuiltOn(asset: AssetForm): boolean {
+  const c = asset.carryover;
+  return asset.acquisitionCause === "carryover_gift" && c?.donorBuilt === true && c.useEstimatedAcquisition === true && c.estimationMode === "general";
+}
+
+/**
+ * 비매매(상속·증여·이월과세·신축) · 건물(토지 제외) · 양쪽 소유 · 같은 날 — 일괄양도 안분 키(양도시 기준시가) = 토지분 + 건물분 (V-5).
+ * 종전 판매 블록은 토지용 「단가 × 면적」 위젯이라 조회하면 키가 토지분만이었다(실측 증여 결정세액 202,410,000 vs 199,785,000).
+ * 계획서 `docs/00-pm/building-std-remaining-fixes.plan.md` §4 Q-1 a. 빼는 경로:
+ * - 의제취득일 전 상속·증여(Q-2 a · V-9): ③ 환산 분모 칸(`PreDeemedConversionFields`)이 같은 필드를 총액으로 받는다 — 넓히면 면적 패치 때 분모를 비운다.
+ * - 이월과세 C(증여자 분리)·증여자 신축(Q-3 · V-10): ③ 카드(`TransferStdPriceCard`)가 같은 양도시 부분 칸을 이미 그린다 — 이번 범위 밖.
+ * - D2·P4 B(토지 원인 다름): ④·⑧과 같은 정규화 사본(`normalizeBuildingCauseInputs`)의 「취득일 다름」으로 거른다 — 날짜 빈칸·같은 날이어도 D2·B는 유효하고,
+ *   D2 없이 남은 상속·증여의 옛 플래그(`hasStaleSplitInput`)는 ④가 「분리 없음」으로 읽으므로 범위에 넣는다.
+ * - 자산 단위 환산 플래그가 켜진 경우(신축에 남은 잔재 등 — 비매매 카드에는 그 라디오가 없다): ④가 환산으로 계산하므로 숨은 환산 분모 총액을
+ *   단건 모드의 면적 패치가 비우면 ⑧ 통과 · ⑫ 400이 된다. 잔재는 범위를 덜 넓히는 쪽(종전 위젯)으로 둔다.
+ * `opts.isNonPrimary` — 함께 양도하는 두 번째 이후 자산은 이월과세 C·증여자 신축이 꺼진다(⑤·④와 같은 위치 인자).
+ */
+export function buildingStdNonPurchaseSaleTwoPartsApplies(asset: AssetForm, opts: PosOpts = {}): boolean {
+  return (
+    asset.assetKind === "building" &&
+    NON_PURCHASE_CAUSES.includes(asset.acquisitionCause) &&
+    asset.transferType !== "burdened_gift" &&
+    (effectiveSelfOwns(asset) ?? "both") === "both" &&
+    !normalizeBuildingCauseInputs(asset).hasSeperateLandAcquisitionDate &&
+    asset.useEstimatedAcquisition !== true &&
+    !preDeemedGiftInheritBuilding(asset) &&
+    !effectiveCarryoverDonorSplit(asset, opts) &&
+    !donorBuiltOn(asset)
+  );
+}
+
+/** 자산 위치 — 함께 양도하는 두 번째 이후 자산인가(⑤ `isPrimary === false` · ⑧ 자산 인덱스 > 0 · 기록 `updateAsset` idx > 0). */
+export type PosOpts = { isNonPrimary?: boolean };
+
+/** 양도시 두 칸 — F-2 경로 ∨ 부담부증여 ∨ 비매매 안분 키(V-5). 판매 블록(`BuildingSaleStdParts`)·⑧ 양도시 절반·`withBuildingStdTotals` 양도시 쪽이 같은 술어. */
+export function buildingStdTransferTwoPartsApplies(asset: AssetForm, opts: PosOpts = {}): boolean {
+  return buildingStdTwoPartsApplies(asset) || buildingStdBgTwoPartsApplies(asset) || buildingStdNonPurchaseSaleTwoPartsApplies(asset, opts);
 }
 
 /**
@@ -105,10 +155,10 @@ const TRANSFER_KEYS: (keyof AssetForm)[] = ["standardPricePerSqmAtTransfer", "tr
  * - 자산 종류·소유·취득원인만 바뀌어 경로에 들어올 때는 총액을 쓰지 않는다 — 종류를 되돌리면 그 값이 복원돼야 한다.
  * - 건물분이 비어 있는 옛 총액(토지분만 들어 있을 수 있다)은 ⑧이 막는다(Q-2 a). 부분 값을 하나라도 고치면 그때 다시 쓴다.
  */
-export function withBuildingStdTotals(prev: AssetForm, patch: Partial<AssetForm>): Partial<AssetForm> {
+export function withBuildingStdTotals(prev: AssetForm, patch: Partial<AssetForm>, opts: PosOpts = {}): Partial<AssetForm> {
   const next = { ...prev, ...patch } as AssetForm;
   const acq = buildingStdAcqTwoPartsApplies(next);
-  const transfer = buildingStdTransferTwoPartsApplies(next);
+  const transfer = buildingStdTransferTwoPartsApplies(next, opts);
   if (!acq && !transfer) return patch;
   const touched = (keys: (keyof AssetForm)[]) => keys.some((k) => k in patch);
   const out: Partial<AssetForm> = { ...patch };
@@ -147,8 +197,8 @@ const RULE = "취득·양도시 기준시가 = 토지분(㎡당 개별공시지�
 const STALE = "합계가 토지분 + 건물분과 다릅니다 — 전에 저장한 값이거나 공시지가 조회가 토지분만 쓴 값입니다. 토지 공시지가나 건물 기준시가를 다시 입력하면 합계를 다시 계산합니다";
 
 /** ⑧ 양도시 절반 — 두 부분이 다 있고 저장된 총액이 그 합인지. 일괄양도 안분 키(실지취득 포함)도 이것을 쓴다. */
-export function buildingStdTransferPartsError(asset: AssetForm, label: string): string | null {
-  if (!buildingStdTransferTwoPartsApplies(asset)) return null;
+export function buildingStdTransferPartsError(asset: AssetForm, label: string, opts: PosOpts = {}): string | null {
+  if (!buildingStdTransferTwoPartsApplies(asset, opts)) return null;
   if (buildingTransferLandStd(asset) == null)
     return fieldError("standardPricePerSqmAtTransfer", `${label}: 양도시 토지 공시지가(원/㎡)와 토지 면적을 입력하세요. ${RULE}.`);
   if (!(parseAmount(asset.buildingStandardPriceAtTransfer ?? "") > 0))

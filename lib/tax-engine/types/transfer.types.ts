@@ -2015,6 +2015,13 @@ export interface TransferTaxInput {
 
   /** 가업상속공제 §97의2④ 의제 취득가액 입력 (선택). 미제공 시 일반 §97 산식 불변. */
   familyBusinessInheritance?: FamilyBusinessInheritanceTransferInput;
+  /**
+   * 다필지(`parcels`) 자산에 배분된 공통 양도비 — 함께 양도 route가 총 양도비의 이 자산 몫(「소득세법」 §100② 후단)을 넣는다(`bundled-route.ts`).
+   * **엔진 내부 주입 — 와이어 필드 아님**(Zod에 없다). 다필지 엔진이 필지 안분 양도가액 비율로 필지 양도비에 나눈다(`multi-parcel-transfer.ts`).
+   * 자산 단위 `expenses`를 쓰지 않는 이유: 다필지 요청의 `expenses`는 필지 칸과 겹칠 수 있다(API 직접 호출 픽스처가 필지 합계를 함께 싣는다).
+   * 계획서 docs/00-pm/parcel-bundled-common-expense.plan.md Q-1 a.
+   */
+  parcelCommonTransferExpense?: number;
 
   /** 수정신고(경정) 입력 (선택). 제공 시 추가납부세액·가산세 산출 (국세기본법 §45·§48). */
   amendment?: AmendmentInput;

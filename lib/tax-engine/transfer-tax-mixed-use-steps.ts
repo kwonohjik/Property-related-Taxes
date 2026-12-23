@@ -48,7 +48,9 @@ export function buildCalculationRoute(
   const acqHousing = asset.acquisitionStandardPrice.housingPrice;
   const housingAcqPriceSource =
     asset.usePreHousingDisclosure
-      ? ("phd_auto" as const)
+      ? housingPart.phdResult?.acquisitionHousingPriceDirect
+        ? ("direct_input" as const) // §164⑧ 준용 가액 직접 입력(2005.4.30. 전 상속·증여)
+        : ("phd_auto" as const)
       : acqHousing && acqHousing > 0
         ? ("direct_input" as const)
         : ("missing" as const);

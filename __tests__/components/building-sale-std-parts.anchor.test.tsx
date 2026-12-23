@@ -17,7 +17,7 @@ const asset = (over: Partial<AssetForm> = {}) => ({
   acquisitionDate: "2005-06-01", acquisitionArea: "100", transferArea: "100", useEstimatedAcquisition: false, ...over,
 }) as AssetForm;
 
-function mount(a: AssetForm) {
+function mount(a: AssetForm, isNonPrimary?: boolean) {
   const onAssetChange = vi.fn();
   const onTotal = vi.fn();
   const { container } = render(
@@ -27,7 +27,7 @@ function mount(a: AssetForm) {
       standardPriceAtTransfer={a.standardPriceAtTransfer} onStandardPriceAtTransferChange={onTotal}
       jibun={a.addressJibun} transferDate="2026-02-16" transferArea={a.transferArea} onTransferAreaChange={() => {}}
       standardPricePerSqmAtTransfer={a.standardPricePerSqmAtTransfer} onStandardPricePerSqmAtTransferChange={() => {}}
-      asset={a} onAssetChange={onAssetChange}
+      asset={a} onAssetChange={onAssetChange} isNonPrimary={isNonPrimary}
     />,
   );
   return { container, onAssetChange, onTotal };
@@ -64,5 +64,34 @@ describe("판매 블록 — 건물(토지 제외) 안분 키", () => {
     const { container } = mount(asset({ assetKind: "land" }));
     expect(container.querySelector('[data-field="standardPriceAtTransfer"]')).not.toBeNull();
     expect(screen.queryByTestId("sale-std-total-transfer")).toBeNull();
+  });
+
+  // V-5(계획서 building-std-remaining-fixes §4 Q-1 a) — 비매매 건물도 같은 두 칸. 수정 전: 종전 StandardPriceInput(data-field 2개).
+  for (const [name, over] of [
+    ["증여", { acquisitionCause: "gift" }],
+    ["상속", { acquisitionCause: "inheritance", inheritanceStartDate: "2005-06-01", decedentAcquisitionDate: "1995-01-01" }],
+    ["신축", { acquisitionCause: "newConstruction" }],
+  ] as const) {
+    it(`D5 ${name} — 토지 공시지가 + 건물 기준시가 칸 · 총액 직접 칸 없음 (V-5)`, () => {
+      const { container } = mount(asset(over as Partial<AssetForm>));
+      expect(screen.queryByTestId("sale-land-std-transfer-persqm")).not.toBeNull();
+      expect(screen.queryByTestId("split-building-std-transfer")).not.toBeNull();
+      expect(container.querySelectorAll('[data-field="standardPriceAtTransfer"]').length).toBe(0);
+    });
+  }
+
+  it("D6 대조 — 의제취득일 전 상속 건물은 종전 위젯 그대로 (Q-2 a · ③ 분모 칸이 같은 필드)", () => {
+    const { container } = mount(asset({ acquisitionCause: "inheritance", acquisitionDate: "1980-01-01", inheritanceStartDate: "1980-01-01", decedentAcquisitionDate: "1975-01-01" }));
+    expect(screen.queryByTestId("sale-land-std-transfer-persqm")).toBeNull();
+    expect(container.querySelector('[data-field="standardPriceAtTransfer"]')).not.toBeNull();
+  });
+
+  it("D7 두 번째 이후 자산의 이월과세 C 잔재 — 두 칸 (주 자산이면 C 카드가 받으므로 종전 위젯)", () => {
+    const c = asset({ acquisitionCause: "carryover_gift", carryoverDonorSplit: true } as Partial<AssetForm>);
+    mount(c, true);
+    expect(screen.queryByTestId("sale-land-std-transfer-persqm")).not.toBeNull();
+    cleanup();
+    mount(c, false);
+    expect(screen.queryByTestId("sale-land-std-transfer-persqm")).toBeNull();
   });
 });
