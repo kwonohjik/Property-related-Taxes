@@ -111,6 +111,12 @@ const shared = {
   resolve: { alias: { "@": path.resolve(__dirname, ".") } },
 };
 
+/**
+ * 테스트 하나의 기본 제한 시간. Windows는 전체 실행 부하에서 파일 I/O·import가 느려, 단독으로는 1초 안에 끝나는
+ * 테스트도 5초를 넘긴다(2026-12-23 실측: 4~5초대 9건 · 초과 1건). 그 외 환경(CI·Mac)은 vitest 기본값 5초를 유지한다.
+ */
+const TEST_TIMEOUT = process.platform === "win32" ? 20_000 : 5_000;
+
 export default defineConfig({
   ...shared,
   test: {
@@ -119,6 +125,7 @@ export default defineConfig({
         ...shared,
         test: {
           name: "node",
+          testTimeout: TEST_TIMEOUT,
           environment: "node",
           isolate: false,
           include: ["__tests__/**/*.test.ts"],
@@ -129,6 +136,7 @@ export default defineConfig({
         ...shared,
         test: {
           name: "node-isolated",
+          testTimeout: TEST_TIMEOUT,
           environment: "node",
           include: NODE_ISOLATED,
         },
@@ -137,6 +145,7 @@ export default defineConfig({
         ...shared,
         test: {
           name: "dom",
+          testTimeout: TEST_TIMEOUT,
           environment: "jsdom",
           setupFiles: ["./__tests__/setup.ts"],
           include: ["__tests__/**/*.test.tsx", ...DOM_TS],
