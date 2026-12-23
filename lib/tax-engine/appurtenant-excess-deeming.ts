@@ -18,6 +18,7 @@ import { judgePublicExpropriationDeemed, type PublicExpropriationDeemResult } fr
 import { DEFAULT_NON_BUSINESS_LAND_RULES } from "./non-business-land/types";
 import { resolveRateBasis } from "./transfer-rate-holding-basis";
 import { NBL } from "./legal-codes/transfer-nbl";
+import { isNblLthdExclusionEra } from "./data/lthd-non-business-land-era";
 import {
   NBL_EXPROPRIATION_CARRYOVER_BASIS_NOTICE,
   NBL_EXPROPRIATION_NOTICE_DATE_MISSING_NOTICE,
@@ -129,7 +130,7 @@ export function housingExcessDeemNotices(input: HousingFacts, excessExists: bool
   if (exp?.status === "notice_missing") out.push(NBL_EXPROPRIATION_NOTICE_DATE_MISSING_NOTICE);
   const deemed = housingExcessDeemedBusiness(input);
   if (deemed) {
-    out.push(`${deemed.detail} → 비사업용 토지로 보지 않아 +10%p 가산·장기보유특별공제 배제를 적용하지 않았습니다 (${deemed.legalBasis}). 배율 초과분은 비과세 범위가 아니라 과세 대상입니다.`);
+    out.push(`${deemed.detail} → 비사업용 토지로 보지 않아 +10%p 가산${isNblLthdExclusionEra(input.transferDate) ? "·장기보유특별공제 배제를" : "을"} 적용하지 않았습니다 (${deemed.legalBasis}). 배율 초과분은 비과세 범위가 아니라 과세 대상입니다.`);
   } else {
     const grace = housingExcessGraceOutcome(input);
     if (grace && !grace.meets) out.push(`배율 초과분에 입력한 유예기간 ${grace.graceDays}일을 사업용으로 보아도 기간기준을 충족하지 못해 비사업용으로 판정했습니다 (${NBL.UNAVOIDABLE_PERIOD}).`);
