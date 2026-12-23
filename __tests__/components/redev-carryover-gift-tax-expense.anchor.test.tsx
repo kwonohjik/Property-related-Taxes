@@ -171,8 +171,8 @@ describe("증여세 상당액(§97의2①3호) — 비부담부증여 재개발 
     const pay = await one(APTX({}, G(30_000_000)));
     expect(A_(pay).transferGain).toBe(970_000_000);
     expect(A_(pay).determinedTax).toBe(260_614_363);
-    const rcv = await one(APTX({ ...RECV, redevSettlementSaleDate: "2025-12-02" }, G(30_000_000)));
-    const rcv0 = await one(APTX({ ...RECV, redevSettlementSaleDate: "2025-12-02" }));
+    const rcv = await one(APTX({ ...RECV, redevSettlementSaleDate: "2026-01-02" }, G(30_000_000)));
+    const rcv0 = await one(APTX({ ...RECV, redevSettlementSaleDate: "2026-01-02" }));
     expect(A_(rcv0).transferGain).toBe(1_300_000_000);
     expect(A_(rcv0).transferGain - A_(rcv).transferGain).toBeGreaterThanOrEqual(30_000_000); // 나목 안분분 + 청산금 분할양도 분 — floor 1원 차이
     expect(A_(rcv0).transferGain - A_(rcv).transferGain).toBeLessThanOrEqual(30_000_001);

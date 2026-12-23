@@ -83,7 +83,7 @@ describe("BRL-1 기준시가 모드 — 인가 전 분 필요경비 = 개산공�
   });
 
   it("청산금 수령: 인가 전 + 청산금 분 필요경비 합 = 개산공제 1,200,000 (§166①2호 나목 비율 안분) · 실비와 무관", async () => {
-    const recv = { redevSettlementDirection: "receive", redevSettlementSaleDate: "2021-09-02" };
+    const recv = { redevSettlementDirection: "receive", redevSettlementSaleDate: "2026-01-02" };
     const [a, b] = await Promise.all([run(std(recv)), run(std({ ...recv, redevPreApprovalExpenses: "0" }))]);
     expect((a.redev.preApproval.expenses ?? 0) + (a.redev.settlement.expenses ?? 0)).toBe(1_200_000);
     expect(b.tax).toBe(a.tax);

@@ -41,6 +41,8 @@ const ONE = { isOneHousehold: true, householdHousingCount: "1", householdNoOther
 const S = (n: string) => ({ redevSettlementAmount: n });
 const LATE = { transferDate: "2026-06-01", filingDate: "2026-08-31" };
 const OLD = { redevSettlementSaleDate: "2020-03-01" };
+/** 동시 신고는 청산금분 양도일이 양도일(2026-06-01)과 같은 해여야 청산금분이 계산에 든다(2026-12-23 — 다른 해면 빠진다). */
+const SAME_YEAR = { redevSettlementSaleDate: "2026-03-01" };
 const NO = { redevReceiveOnlyMode: "no" };
 
 function form(hh: L, pcts: string[], total: string, per: L[] = [], base: L = APT) {
@@ -135,13 +137,13 @@ describe("전 지분 단독 — 표시 값은 단건의 지분 몫이다", () =>
 
 describe("대조 — 다른 경로는 그대로다", () => {
   it("동시 신고 50/50 — 지분가액 + 수령액, 세액 불변", async () => {
-    const t = await calc(form({ ...MULTI, ...LATE }, ["50", "50"], "2000000000", [{ ...S("50000000"), ...NO, ...OLD }, { ...S("50000000"), ...NO, ...OLD }]));
-    expect(t.tax).toBe(516_928_501);
+    const t = await calc(form({ ...MULTI, ...LATE }, ["50", "50"], "2000000000", [{ ...S("50000000"), ...NO, ...SAME_YEAR }, { ...S("50000000"), ...NO, ...SAME_YEAR }]));
+    expect(t.tax).toBe(515_278_500); // 청산금분 양도일 2020→2026-03-01(같은 해)로 옮겨 청산금분 장특 기간이 늘었다(종전 516,928,501)
     expect(t.props.map((p) => p.transferPrice)).toEqual([1_050_000_000, 1_050_000_000]);
   });
 
   it("동시 신고 결과 카드 — 안분 표가 남는다", async () => {
-    const f = form({ ...MULTI, ...LATE }, ["50", "50"], "2000000000", [{ ...S("50000000"), ...NO, ...OLD }, { ...S("50000000"), ...NO, ...OLD }]);
+    const f = form({ ...MULTI, ...LATE }, ["50", "50"], "2000000000", [{ ...S("50000000"), ...NO, ...SAME_YEAR }, { ...S("50000000"), ...NO, ...SAME_YEAR }]);
     const t = await calc(f);
     const c = render(<BundledAllocationCard apportionment={t.data!.apportionment} aggregated={t.data!.aggregated} formData={f} onBack={() => {}} onReset={() => {}} />);
     // 축 B 표는 「양도가액 지분 배분」이다(`mokdong-share-followups.plan.md` §2 Q-2 a) — 표가 남는다는 주장은 그대로다.
@@ -202,7 +204,7 @@ describe("지분별 불일치 — ⑧·⑫가 같이 막는다", () => {
 
   const ALLOWED: [string, L[], string][] = [
     ["전 지분 단독 · 같은 날", [{ ...S("50000000"), ...OLD }, { ...S("50000000"), ...OLD }], "2,799,500"],
-    ["전 지분 동시 신고 · 고시일 같음", [{ ...S("50000000"), ...NO, ...OLD }, { ...S("50000000"), ...NO, ...OLD }], "516,928,501"],
+    ["전 지분 동시 신고 · 고시일 같음", [{ ...S("50000000"), ...NO, ...SAME_YEAR }, { ...S("50000000"), ...NO, ...SAME_YEAR }], "515,278,500"],
   ];
   it.each(ALLOWED)("통과 — %s", async (_n, per, tax) => {
     const f = form({ ...MULTI, ...LATE }, ["50", "50"], "2000000000", per);

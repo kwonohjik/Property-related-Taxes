@@ -38,6 +38,29 @@ function settlementSaleDateOf(input: {
   return input.redevelopment?.settlementSaleDate ?? input.transferDate;
 }
 
+/**
+ * 완공APT + 청산금 **수령** 동시신고에서 청산금분 양도일(소유권이전 고시일 다음날 — 집행기준 98-162-14)이
+ * 신축주택 양도일과 **다른 해**인가.
+ *
+ * 청산금분은 종전 부동산의 분할양도(법규재산2012-358)라 그 양도일이 속한 해에 신고한다. 다른 해면
+ * 신축주택 양도의 과세표준에 합산하지 않고 이 계산에서 뺀다(2026-12-23 사용자 결정 — 같은 해면 합산 유지).
+ * 단독신고(`receiveOnlyMode`)는 청산금분 자체의 계산이라 대상이 아니다.
+ */
+export function isAptSettlementOtherYear(
+  redev: Pick<RedevelopmentInfo, "subject" | "settlementDirection" | "settlementAmount" | "settlementSaleDate" | "receiveOnlyMode" | "isSuccessorMember">,
+  transferDate: Date,
+): boolean {
+  return (
+    redev.subject === "apt" &&
+    redev.settlementDirection === "receive" &&
+    redev.receiveOnlyMode !== true &&
+    redev.isSuccessorMember !== true &&
+    redev.settlementAmount > 0 &&
+    redev.settlementSaleDate !== undefined &&
+    redev.settlementSaleDate.getUTCFullYear() !== transferDate.getUTCFullYear()
+  );
+}
+
 /** 청산금분 고가주택 기준금액 — **청산금분 양도일** 시점 값(6억·9억·12억). step 문구와 판정이 같은 값을 본다. */
 export function settlementHighValueThreshold(
   input: Pick<TransferTaxInput, "transferDate" | "redevelopment">,
@@ -105,6 +128,7 @@ export function applySettlementExemption(
   if (
     redevInfo.subject !== "apt" ||
     redevInfo.settlementDirection !== "receive" ||
+    redev.settlementOtherYearExcluded === true || // 다른 해의 청산금분은 이 계산에 없다
     redevInfo.exemptionEligibleAtApproval !== true ||
     resolveOneHouseAtSettlementSale(input, isOneHouseSingle) !== true
   ) {

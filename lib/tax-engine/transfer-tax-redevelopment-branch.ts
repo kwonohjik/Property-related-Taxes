@@ -11,6 +11,7 @@ import { judgeRedevAptOneHouseExemption } from "./transfer-tax-redevelopment-apt
 import { detectRedevelopmentBurdenedGiftNotice } from "./redevelopment-burdened-gift";
 import { redevSettlementSimultaneousHoldingNotice } from "./transfer-tax-redevelopment-land-apt-notices";
 import { redevRightSettlementExcludedNotice } from "./transfer-tax-redevelopment-land-apt-notices";
+import { redevAptSettlementOtherYearNotice } from "./transfer-tax-redevelopment-land-apt-notices";
 import type { TransferTaxAcquisitionOptions } from "./transfer-tax-acquisition-override";
 import type { PreCalcResult } from "./transfer-tax-precalc";
 import type { runSurchargeAndLandSteps } from "./transfer-tax-precalc";
@@ -135,6 +136,9 @@ export function runRedevelopmentBranch(a: RedevelopmentBranchArgs): TransferTaxR
   // 입주권 양도 + 청산금 수령 — 청산금 상당분(종전 부동산의 분할양도)은 §166①2호 나목이 빼므로 따로 신고해야 함을 알린다.
   const settlementExcludedNotice = redevRightSettlementExcludedNotice(redevInput);
   if (settlementExcludedNotice) warnings.push(settlementExcludedNotice);
+  // 완공 아파트 양도 + 청산금 수령 — 청산금분 양도일이 다른 해면 청산금분을 뺐음을 알린다.
+  const settlementOtherYearNotice = redevAptSettlementOtherYearNotice(redevInput);
+  if (settlementOtherYearNotice) warnings.push(settlementOtherYearNotice);
   // MHS2612-MS-20 (P-03-h) — 청산금 수령 동시신고 × 토지 출자 준공일 단기세율 기산: 세액은 현행, 몫별 분리는 확인 필요로만 알린다.
   //   고지는 단기세율(104-1-2·104-1-3)이 실제로 세율을 정한 결과에만 싣는다(R20-L5n — 중과·일반 누진이 이기면 준공일 기산 단기세율이 선 것이 아니다). 아래 계산 뒤에 붙인다.
   const redevSettlementHoldingNotice = redevSettlementSimultaneousHoldingNotice(redevInput);

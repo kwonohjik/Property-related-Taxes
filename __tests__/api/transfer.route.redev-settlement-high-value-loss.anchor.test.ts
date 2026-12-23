@@ -11,7 +11,7 @@
  *
  * · V5-1 권리 15억 · 취득 18억 · 청산 3억: 청산금분 −60,000,000 × 3/15 = −12,000,000 (종전 −60,000,000) · 산출세액 40,943,600 (종전 23,837,000)
  * · V5-2 권리 10억(≤ 12억): 비과세 — 차손도 0 (불변)
- * · V5-3 권리 15억 · 이익: +100,000,000 × 3/15 = 20,000,000 (불변)
+ * · V5-3 권리 15억 · 이익: +100,000,000 × 3/15 = 20,000,000 (불변) · 공제 22%
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
@@ -45,7 +45,7 @@ const redevFields = (sc: number, v: Variant): Record<string, unknown> => {
   const b: Record<string, unknown> = { assetKind: "redevelopment_apt", actualSalePrice: S(525_000_000, sc), redevSubject: "apt", redevApprovalLawBasis: "urban_renovation_art_74", redevApprovalDate: "2018-06-01",
     redevRightsValue: S(219_218_500, sc), redevSettlementDirection: "pay", redevSettlementAmount: S(92_781_500, sc), redevCompletionDate: "2022-09-01", redevPreApprovalExpenses: "0", redevOriginalAssetType: "housing",
     redevActualAcquisitionPrice: S(100_000_000, sc), bgActualAcquisitionTotal: S(250_000_000, sc), useEstimatedAcquisition: false };
-  if (v === "receive") Object.assign(b, { redevSettlementDirection: "receive", redevSettlementAmount: S(30_000_000, sc), actualSalePrice: S(189_218_500, sc), redevSettlementSaleDate: "2022-10-01" });
+  if (v === "receive") Object.assign(b, { redevSettlementDirection: "receive", redevSettlementAmount: S(30_000_000, sc), actualSalePrice: S(189_218_500, sc), redevSettlementSaleDate: "2026-01-10" });
   if (v === "successor") Object.assign(b, { redevIsSuccessorMember: "yes", acquisitionDate: "2019-03-01", redevSettlementAmount: "0" });
   if (v === "land") Object.assign(b, { redevOriginalAssetType: "land" });
   return b;
@@ -74,7 +74,7 @@ const regForm = (a: AssetForm, sale: number, over: Record<string, unknown> = {})
 
 const RCV = (rights: number, acq: number, settle: number) =>
   Object.assign(REG(2_000_000_000, acq, rights, settle, "receive"),
-    x({ redevSettlementSaleDate: "2022-10-01", redevExemptionEligibleAtApproval: "yes", redevOneHouseAtSettlementSale: "yes" }));
+    x({ redevSettlementSaleDate: "2026-01-10", redevExemptionEligibleAtApproval: "yes", redevOneHouseAtSettlementSale: "yes" }));
 const run = async (rights: number, acq: number, settle: number) => {
   const r = await post(regForm(RCV(rights, acq, settle), 2_000_000_000, { isOneHousehold: true }));
   expect(r.status, JSON.stringify(r.j).slice(0, 300)).toBe(200);
@@ -102,9 +102,9 @@ describe("V5 청산금 수령분 고가 안분 — 차손도 같은 비율", () 
     expect(d.exemptedGain).toBe(-90_000_000);
     expect(d.settlementHighValueAllocation).toBeUndefined();
   });
-  it("V5-3 권리 15억 · 청산금분 이익 100,000,000 → × 3/15 = 20,000,000 · 공제 14% (불변)", async () => {
+  it("V5-3 권리 15억 · 청산금분 이익 100,000,000 → × 3/15 = 20,000,000 · 공제 22%(청산금분 양도일 2026-01-10 — 다른 해면 빠지므로 같은 해로 옮김 · 종전 2022-10-01 14%)", async () => {
     const { d } = await run(1_500_000_000, 1_000_000_000, 300_000_000);
     expect(d.settlement.gain).toBe(20_000_000);
-    expect(d.settlement.lthd).toBe(2_800_000);
+    expect(d.settlement.lthd).toBe(4_400_000);
   });
 });
