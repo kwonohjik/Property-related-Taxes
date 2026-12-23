@@ -32,8 +32,9 @@ import { haltAcquisitionValuationEcho } from "./stock-valuation-unlisted-single-
 import { usesUnlistedSupplementaryValuation } from "./supplementary-valuation-market";
 import { isSection165_4_1ReversalCorp } from "./section165-4-reversal-corp";
 import { getValuationWeights } from "./valuation-165-4-basis";
+import { resolveNetAssetOnlyBasis } from "./net-asset-only-basis";
 import { apply163_9Conversion, resolveTransferStd } from "./apply-163-9-conversion";
-import { STOCK, STOCK_ESTIMATED_EXPENSE_RATE } from "@/lib/tax-engine/legal-codes/stock";
+import { STOCK_ESTIMATED_EXPENSE_RATE } from "@/lib/tax-engine/legal-codes/stock";
 import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 
 export interface AcquisitionBasisResult {
@@ -210,13 +211,9 @@ export function resolveAcquisitionBasis(
       if (unlistedResult.section1659Detail) {
         appliedRulesDelta.push("월할가산");
       }
+      // `unlistedResult.appliedRules`(조문·내부 표시)는 경고로 옮기지 않는다 — 평가 방법은 결과 카드가 echo로 보여 준다
+      // (`components/calc/results/shared/stock-valuation-basis-lines.ts`). 아래 형제 분기도 같다.
       warningsDelta.push(...unlistedResult.warnings);
-      for (const rule of unlistedResult.appliedRules) {
-        if (!appliedRulesDelta.includes(rule as typeof appliedRulesDelta[number])) {
-          // 문자열 규칙은 warnings로 전달
-          warningsDelta.push(rule);
-        }
-      }
 
     } else if (usesUnlistedSupplementaryValuation(input.marketType)) {
       // 비상장 보충 평가 (§165④1 + 80% 하한 + 순자산 단독 4사유)
@@ -264,9 +261,6 @@ export function resolveAcquisitionBasis(
         appliedRulesDelta.push("월할가산");
       }
       warningsDelta.push(...unlistedResult.warnings);
-      for (const rule of unlistedResult.appliedRules) {
-        warningsDelta.push(rule); // 비타입 문자열 규칙은 warnings로 전달
-      }
 
     } else if (input.tradingHaltAtAcquisition) {
       // [C-1] 취득일 거래정지 — 취득시 기준시가만 §165④ 보충 평가 (소령 §165③ 후문, §165⑤ 비적용 판정)
@@ -308,9 +302,6 @@ export function resolveAcquisitionBasis(
         acquisitionStdPriceTotal: acqSide.perShare * shareCount,
       };
       warningsDelta.push(...acqSide.warnings);
-      for (const rule of acqSide.appliedRules) {
-        warningsDelta.push(rule); // 비타입 문자열 규칙(법령 인용)은 warnings로 전달
-      }
 
     } else {
       // 상장 — 1개월 종가평균 환산 (시행령 §176의2②1호 직접 적용 — D-2 정정)
@@ -359,8 +350,6 @@ export function resolveAcquisitionBasis(
      * 🔑 `usedEstimatedAcquisition`은 **세팅하지 않는다** — 그 플래그는 §97②2호 **단서**(실비로 갈아타기)의
      *    게이트이고 단서는 «환산취득가액으로 하는 경우»에 한정이라 매매사례에는 없다.
      *    개산공제 산정은 아래 합류 지점이 `acquisitionMode === "sale_case"`로 따로 받는다.
-     *
-     * 🔑 헬퍼가 첫 인용으로 넣는 §165③(거래정지)은 이 경로와 무관하므로 걸러낸다.
      */
     /**
      * §97의2① 이월과세 A(증여자 매매사례)면 「취득당시의 기준시가」가 **증여자 취득 당시**의 것이다 —
@@ -370,17 +359,13 @@ export function resolveAcquisitionBasis(
     const override = input.acquisitionStdPriceOverridePerShare;
     const acqStd =
       override !== undefined
-        ? { perShare: Math.floor(override), floorApplied: false, warnings: [] as string[], appliedRules: [] as string[] }
+        ? { perShare: Math.floor(override), floorApplied: false, warnings: [] as string[] }
         : calcAcquisitionStdPerShareSupplementary(input);
     estimatedBase = acqStd.perShare > 0 ? acqStd.perShare * shareCount : 0;
     if (override !== undefined && !(override > 0)) {
       warningsDelta.push("증여자 취득 당시 기준시가가 없어 개산공제(소득세법 시행령 §163⑥4)를 적용하지 않았습니다.");
     }
     warningsDelta.push(...acqStd.warnings);
-    for (const rule of acqStd.appliedRules) {
-      if (rule !== STOCK.ENFORCEMENT_DECREE_165_3_TRADING_HALT) warningsDelta.push(rule);
-    }
-    warningsDelta.push(STOCK.ENFORCEMENT_DECREE_163_6_4_ESTIMATED_EXPENSE);
 
     valuationDetail = {
       method: "actual_acquisition",
@@ -388,6 +373,14 @@ export function resolveAcquisitionBasis(
       acquisitionNetAssetFloorApplied: acqStd.floorApplied,
       finalPerShareValue: samplePerShare,
       acquisitionStdPriceTotal: estimatedBase,
+      // 개산공제 기준(취득 당시 기준시가)의 평가 방법 echo — 증여자 기준시가를 쓰면 평가하지 않았으므로 싣지 않는다
+      ...(override === undefined
+        ? {
+            isHeavyRE: isSection165_4_1ReversalCorp(input),
+            section165_4Model: getValuationWeights(input.transferDate).model,
+            acquisitionNetAssetOnlyReason: resolveNetAssetOnlyBasis(input, "acquisition"),
+          }
+        : {}),
     };
 
   } else {

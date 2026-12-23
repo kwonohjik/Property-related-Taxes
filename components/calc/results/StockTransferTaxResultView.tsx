@@ -60,6 +60,7 @@ import {
 } from "@/lib/calc/stock-swap-display";
 import { Cross1045AdjustmentCard } from "@/components/calc/stock-transfer/Cross1045AdjustmentCard";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { stockValuationBasisLines } from "@/components/calc/results/shared/stock-valuation-basis-lines";
 import {
   fmt,
   ResultRow,
@@ -586,7 +587,11 @@ export function StockTransferTaxResultView({
 
       {/* R-1' 매매사례가액 detail */}
       {result.marketSampleDetail && (
-        <MarketSampleDetailCard detail={result.marketSampleDetail} shareCount={shareCount} />
+        <MarketSampleDetailCard
+          detail={result.marketSampleDetail}
+          shareCount={shareCount}
+          basisLines={stockValuationBasisLines(result, { includeFloor: true })}
+        />
       )}
 
       {/* R-2 자본조정 시계열 */}

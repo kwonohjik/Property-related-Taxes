@@ -33,6 +33,7 @@ import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggleButton";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
+import { stockValuationBasisLines } from "@/components/calc/results/shared/stock-valuation-basis-lines";
 import { CalculationWarningsCard } from "@/components/calc/results/shared/CalculationWarningsCard";
 import { mergeAmendment2027Notices } from "@/lib/tax-engine/data/amendment-2027-notice";
 
@@ -192,6 +193,12 @@ function SingleStockTransferResultCard({
               안분합니다.
             </p>
           )}
+          {/* 이 화면에는 환산 산식 카드가 없다 — 평가 방법(순자산 단독·80% 하한 등)을 여기서 보여 준다 */}
+          {stockValuationBasisLines(result, { includeFloor: true }).map((line) => (
+            <p key={line} data-testid="burdened-stock-valuation-basis">
+              {line}
+            </p>
+          ))}
           <p>
             과세 구분: 상장주식 §94①3가목2 (장외양도, 소액주주도 과세)
             / 비상장주식 §94①3나목 (전부 과세)
