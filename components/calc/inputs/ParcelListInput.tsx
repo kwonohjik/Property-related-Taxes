@@ -31,6 +31,11 @@ interface ParcelListInputProps {
    * 1990.8.30. 전 실가 필지에 「평가액 vs §164④ 가액」 카드를 띄우고 「취득가액」 라벨을 평가액으로 바꾼다.
    */
   sec163_9Cause?: "inheritance" | "gift";
+  /**
+   * 상속·증여 다필지(`multiParcelIgnoresAssetSec163_9` — 가업상속 포함)면 그 원인 — 필지 방식을 실가(평가액)로 고정한다.
+   * 선택지를 숨기고 저장된 「환산」 값은 표시에서도 실가로 읽는다(④⑥⑧과 같은 `parcelEffectiveMethod` — store에 쓰지 않는다).
+   */
+  methodFixedCause?: "inheritance" | "gift";
   /** §164④ 환산 계산 모달용 — 양도일·지번 */
   transferDate?: string;
   jibun?: string;
@@ -99,7 +104,7 @@ function calcAllocation(parcels: ParcelFormItem[], totalPrice: number): number[]
 const AREA_INPUT_CLASS =
   "flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm ring-offset-background";
 
-export function ParcelListInput({ parcels, totalTransferPrice, onChange, showExpropriationMin, sec163_9Cause, transferDate, jibun }: ParcelListInputProps) {
+export function ParcelListInput({ parcels, totalTransferPrice, onChange, showExpropriationMin, sec163_9Cause, methodFixedCause, transferDate, jibun }: ParcelListInputProps) {
   const allocations = calcAllocation(parcels, totalTransferPrice);
 
   function update(index: number, patch: Partial<ParcelFormItem>) {
@@ -144,7 +149,9 @@ export function ParcelListInput({ parcels, totalTransferPrice, onChange, showExp
 
   return (
     <div className="space-y-4">
-      {parcels.map((p, i) => {
+      {parcels.map((raw, i) => {
+        // 상속·증여 다필지는 실가 고정 — 저장값이 「환산」이어도 실가로 그린다(display fallback · 계획서 multi-parcel-inherit-estimated-method Q-1 a).
+        const p: ParcelFormItem = methodFixedCause && raw.acquisitionMethod !== "actual" ? { ...raw, acquisitionMethod: "actual" } : raw;
         const scenario = p.areaScenario ?? "partial";
         const effArea = calcExchangeEffectiveArea(p);
 
@@ -181,9 +188,16 @@ export function ParcelListInput({ parcels, totalTransferPrice, onChange, showExp
                 </div>
               </div>
 
-              {/* 취득원인 */}
+              {/* 취득가액 산정 방식 — 상속·증여는 평가액 고정(소득세법 §97①1호 단서 · 시행령 §163⑨) */}
+              {methodFixedCause ? (
+                <p className="text-xs text-muted-foreground" data-testid={`parcel-${i}-method-fixed`}>
+                  {methodFixedCause === "gift" ? "증여" : "상속"}받은 토지는 {methodFixedCause === "gift" ? "증여일" : "상속개시일"} 현재 평가액이
+                  취득가액입니다(소득세법 시행령 §163⑨) — 환산취득가액은 쓰지 않습니다(소득세법 §97①1호 단서).
+                  {" "}1985.1.1. 전에 받은 필지는 아래 카드에서 환산취득가액까지 비교합니다.
+                </p>
+              ) : (
               <div className="space-y-1.5">
-                <Label className="text-sm">취득 원인</Label>
+                <Label className="text-sm">취득가액 산정 방식</Label>
                 <Select
                   value={p.acquisitionMethod}
                   onValueChange={(v) =>
@@ -203,6 +217,7 @@ export function ParcelListInput({ parcels, totalTransferPrice, onChange, showExp
                   </SelectContent>
                 </Select>
               </div>
+              )}
 
               {/* 취득일 */}
               <div className="space-y-1.5">

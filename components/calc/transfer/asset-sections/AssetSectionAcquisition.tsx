@@ -44,6 +44,7 @@ import { fractionalEntryBlockedReason as fractionalEntryBlockedReasonOf } from "
 import { bgIgnoresCommercialEstimated } from "@/lib/calc/bg-asset-acq-mode-scope";
 import { RelatedPartyAcqPriceSection } from "../RelatedPartyAcqPriceSection";
 import { multiParcelSec163_9Proviso1Asset } from "@/lib/calc/multi-parcel-sec163-9";
+import { multiParcelIgnoresAssetSec163_9 } from "@/lib/calc/multi-parcel-sec163-9";
 
 interface Props {
   asset: AssetForm;
@@ -290,6 +291,12 @@ export function AssetSectionAcquisition({
             // 소득세법 시행령 §163⑨ 단서 1호(필지별) — ④·⑥·⑧과 같은 자산 술어
             sec163_9Cause={
               multiParcelSec163_9Proviso1Asset(asset) && (asset.acquisitionCause === "inheritance" || asset.acquisitionCause === "gift")
+                ? asset.acquisitionCause
+                : undefined
+            }
+            // 상속·증여 다필지 — 필지 방식 실가(평가액) 고정(④⑥⑧과 같은 술어 · 가업상속 포함)
+            methodFixedCause={
+              multiParcelIgnoresAssetSec163_9(asset) && (asset.acquisitionCause === "inheritance" || asset.acquisitionCause === "gift")
                 ? asset.acquisitionCause
                 : undefined
             }
