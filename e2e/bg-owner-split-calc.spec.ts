@@ -126,7 +126,13 @@ test.describe("부담부증여 × 토지·건물 소유자 분리 — 건물 종
   test("BGO-E6 회귀 — 소유자 같음 · 날짜 분리 부담부증여는 증여한 부분 표기가 없다", async ({ page }) => {
     test.setTimeout(180_000);
     // 소유자 같음(단일 칸) — 일반 부담부증여
-    await seedWizard(page, singleSeed([bldg({ selfOwns: "both", hasSeperateLandAcquisitionDate: false, buildingStandardPriceAtTransfer: "", buildingStandardPriceAtAcq: "", standardPriceAtTransfer: "200000000", standardPriceAtAcq: "80000000" })], { contractTotalPrice: "1000000000" }));
+    // 건물(토지 제외) · 양쪽 소유 · 같은 날 부담부증여는 기준시가 = 토지분 + 건물분 두 칸이다(계획서 building-std-land-only-other-paths PR-3 · 총액만 있고
+    //   건물분이 비면 ⑧이 막는다 — Q-4 a). 총액(2억/8천만)이 같도록 부분 값을 넣는다: 양도시 1,000,000 × 100㎡ + 1억 · 취득시 300,000 × 100㎡ + 5천만.
+    await seedWizard(page, singleSeed([bldg({
+      selfOwns: "both", hasSeperateLandAcquisitionDate: false, acquisitionArea: "100", transferArea: "100",
+      standardPricePerSqmAtTransfer: "1000000", buildingStandardPriceAtTransfer: "100000000", standardPriceAtTransfer: "200000000",
+      standardPricePerSqmAtAcq: "300000", buildingStandardPriceAtAcq: "50000000", standardPriceAtAcq: "80000000",
+    })], { contractTotalPrice: "1000000000" }));
     await calculate(page);
     await expect(page.getByTestId("bg-owner-split-headline")).toHaveCount(0);
     await expect(page.getByTestId("bg-owner-split-not-owned")).toHaveCount(0);

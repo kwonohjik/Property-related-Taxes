@@ -73,7 +73,9 @@ describe("K5-1 주택·건물·상가 — 당초 증여자 기준시가를 어�
   for (const kind of ["housing", "building", "commercial_building"] as const) {
     it(`${kind}: 1억·0 = 0·1억 = 5천만·5천만 — A 취득가액 ${SUM_ACQ_A} · 결정세액 ${SUM_DET}`, async () => {
       for (const [l, b] of [["100,000,000", "0"], ["0", "100,000,000"], ["50,000,000", "50,000,000"]]) {
-        const r = await run(k5(l, b, { assetKind: kind }));
+        // 건물(토지 제외)은 양도시 기준시가 = 토지분 + 건물분 두 칸이다(계획서 building-std-land-only-other-paths PR-3) — 합계 5억이 같도록 토지 1억 + 건물 4억
+        const parts = kind === "building" ? { acquisitionArea: "100", transferArea: "100", standardPricePerSqmAtTransfer: "1,000,000", buildingStandardPriceAtTransfer: "400,000,000" } : {};
+        const r = await run(k5(l, b, { assetKind: kind, ...parts }));
         expect({ l, b, ...r }).toEqual({ l, b, det: SUM_DET, adopted: "A", acqA: SUM_ACQ_A });
       }
     });

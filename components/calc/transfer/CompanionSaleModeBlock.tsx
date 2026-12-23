@@ -17,7 +17,7 @@ import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import type { RadioCardOption } from "@/components/calc/inputs/RadioCardGroup";
 import { useState } from "react";
 import { applyRatio } from "@/lib/tax-engine/tax-utils";
-import { buildingStdTwoPartsApplies } from "@/lib/calc/building-std-two-parts";
+import { buildingStdTransferTwoPartsApplies } from "@/lib/calc/building-std-two-parts";
 import { BuildingSaleStdParts } from "./BuildingSaleStdParts";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 
@@ -101,7 +101,7 @@ interface BlockProps {
    * 양도시 기준시가(§166⑥ 안분) 입력을 노출하지 않는다(모드 기반 게이트).
    */
   isFractionalSplit?: boolean;
-  /** 자산 전체 — 건물(토지 제외) 두 칸 경로(`buildingStdTwoPartsApplies`)면 안분 키를 토지분 + 건물분으로 받는다(`BuildingSaleStdParts`). */
+  /** 자산 전체 — 건물(토지 제외) 두 칸 경로(`buildingStdTransferTwoPartsApplies`)면 안분 키를 토지분 + 건물분으로 받는다(`BuildingSaleStdParts`). */
   asset?: AssetForm;
   onAssetChange?: (patch: Partial<AssetForm>) => void;
 }
@@ -324,8 +324,8 @@ export function CompanionSaleModeBlock(props: BlockProps) {
   const shareNote = shareInCompanion
     ? `물건 전체(100%) 기준시가를 입력하세요 — 지분율 ${sharePct}%를 곱한 값이 이 자산의 안분 비율 분모입니다 (§166⑥ 단서)`
     : undefined;
-  // 건물(토지 제외) · 매수 · 양쪽 소유 · 같은 날 — 안분 키 = 토지분 + 건물분(계획서 building-std-land-only-other-paths PR-1).
-  if (props.asset && props.onAssetChange && buildingStdTwoPartsApplies(props.asset)) {
+  // 건물(토지 제외) · 양쪽 소유 · 같은 날(매수 — 안분 키 · 부담부증여 — §159 평가·환산 분모) = 토지분 + 건물분(계획서 building-std-land-only-other-paths PR-1·PR-3).
+  if (props.asset && props.onAssetChange && buildingStdTransferTwoPartsApplies(props.asset)) {
     return <BuildingSaleStdParts asset={props.asset} onAssetChange={props.onAssetChange} transferDate={props.transferDate} shareNote={shareNote} />;
   }
   return (
