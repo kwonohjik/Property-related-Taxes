@@ -79,6 +79,16 @@ test("완화 대상으로 답하면 완화 가산율로 계산하고 지방소�
   await expect(page.getByRole("listitem").filter({ hasText: /완화 대상 주택이라고 답해/ })).toHaveCount(1);
 });
 
+test("2026-11-30 양도 — 완화 대상이고 2027년 이후 신고한다고 답해야 완화 가산율이다", async ({ page }) => {
+  await seed(page, "2026-11-30");
+  await page.getByTestId(/^surcharge-relief-/).getByText("완화 대상입니다").click();
+  await page.getByTestId("filed-from-2027-form").getByText("예", { exact: true }).click();
+  const data = await calculate(page);
+  expect(data.result.calculatedTax).toBe(197_935_000);
+  expect(data.result.localIncomeTax).toBe(27_256_000);
+  await expect(page.getByRole("listitem").filter({ hasText: /두 요건에 모두 해당한다고 답해/ })).toHaveCount(1);
+});
+
 test("대조군 — 2026-03-02 양도에는 고지가 없다", async ({ page }) => {
   await seed(page, "2026-03-02");
   await expect(page.getByTestId(/^surcharge-relief-/)).toHaveCount(0);

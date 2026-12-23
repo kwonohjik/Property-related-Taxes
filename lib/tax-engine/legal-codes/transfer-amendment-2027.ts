@@ -24,6 +24,8 @@ export const TRANSFER_AMENDMENT_2027 = {
   NON_BUSINESS_LAND_RATE: "소득세법 §104 ①",
   /** 소득세법 §104⑧ — 다주택 중과 가산율 한시 완화 */
   SURCHARGE_RELIEF: "소득세법 §104 ⑧",
+  /** 소득세법(법률 제22151호) 부칙 §14② — 2026.5.10.~12.31. 양도분을 2027.1.1. 이후 예정 · 확정신고하는 경우. 부칙은 조문 검증기가 조회하지 못한다 */
+  SURCHARGE_RELIEF_RETRO: "소득세법 법률 제22151호 부칙 제14조 ②",
   /** 소득세법 §104⑨ — 중과 주택의 보유 2년 미만 단기세율 비교(2027.1.1. 이후 양도 — 종전 ⑦ 후단에서 옮겼다) */
   SURCHARGE_SHORT_TERM_COMPARE: "소득세법 §104 ⑨",
   /** 소득세법 §94①3호 후단 — 발행법인이 취득하는 자기주식등 */
@@ -38,8 +40,6 @@ export const TRANSFER_AMENDMENT_2027 = {
   PURCHASED_RENTAL_APARTMENT: "조특법 §97의11",
   /** 조특법 §97의12 — 공공주택 현물보상분양권 */
   COMPENSATION_PRESALE_RIGHT: "조특법 §97의12",
-  /** 지방세법 §103의3 — 개인지방소득세 양도소득 세율(미개정). 검증은 기존 규칙 `PROPERTY.LOCAL_INCOME_TAX_RATE`가 한다 */
-  LOCAL_INCOME_TAX_RATE: "지방세법 §103의3",
   /** 지방세특례제한법 §167의2① — 국세 감면액의 10%를 개인지방소득세에서도 감면(유효기간 2026.12.31. — 법률 제12955호 부칙 §2) */
   LOCAL_TAX_REDUCTION: "지방세특례제한법 §167의2",
 } as const;

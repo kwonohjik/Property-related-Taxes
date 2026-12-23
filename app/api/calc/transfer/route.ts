@@ -327,6 +327,7 @@ export async function POST(request: NextRequest) {
         // ⑭ US-07 — 겸용 중과 배제 선판정의 취득 원인 게이트
         inheritedPresaleCompletedByHeir: data.acquisitionCause === "inheritance" ? data.inheritedPresaleCompletedByHeir : undefined,
         surchargeReliefHouse: engineInput.surchargeReliefHouse,
+        filedFrom2027: engineInput.filedFrom2027,
         // ⑭ NBL2611-C5 — 배율 초과분 수용 의제·유예 사실 — ⚠️ `engineInput`(Date 변환본)
         appurtenantExcessFacts: engineInput.appurtenantExcessFacts,
       });

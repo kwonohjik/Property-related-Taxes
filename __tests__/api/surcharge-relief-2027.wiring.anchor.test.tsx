@@ -26,7 +26,8 @@ import { buildPropertyPayload } from "@/lib/calc/multi-transfer-tax-api";
 import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
 import { buildPenaltyAmendmentPayload } from "@/lib/calc/transfer-tax-api-body-blocks";
 import { extractOriginalLocalDeterminedTax } from "@/lib/calc/transfer-amendment-entry";
-import { surchargeReliefAssetIndexes } from "@/lib/calc/surcharge-relief-scope";
+import { filedFrom2027Issue, surchargeReliefAssetIndexes } from "@/lib/calc/surcharge-relief-scope";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
 import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
 import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { createHouseEntry } from "@/lib/stores/house-entry-factory";
@@ -62,13 +63,28 @@ function form(answers: Answer[], over: Partial<Omit<TransferFormData, "assets">>
 }
 const single = async (a: Answer, over = {}) => (await post(SINGLE, buildTransferTaxRequestBody(form([a], over)))).result;
 
+const mixedPost = async (over: object): Promise<J> =>
+  (await post(SINGLE, withIdentityStdInBody({
+        transferPrice: 5_000_000_000, transferDate: "2027-03-01", acquisitionPrice: 300_000_000, acquisitionDate: "2009-03-01", expenses: 0,
+        useEstimatedAcquisition: false, householdHousingCount: 2, isRegulatedArea: true, wasRegulatedAtAcquisition: false, isUnregistered: false,
+        isNonBusinessLand: false, isOneHousehold: false, annualBasicDeductionUsed: 0, residencePeriodMonths: 0, propertyType: "mixed-use-house", reductions: [],
+        mixedUse: {
+          isMixedUseHouse: true, residentialFloorArea: 60, nonResidentialFloorArea: 40, buildingFootprintArea: 50, totalLandArea: 100,
+          landAcquisitionDate: "2009-03-01", buildingAcquisitionDate: "2009-03-01",
+          transferStandardPrice: { housingPrice: 300_000_000, commercialBuildingPrice: 100_000_000, landPricePerSqm: 2_000_000 },
+          acquisitionStandardPrice: { housingPrice: 150_000_000, commercialBuildingPrice: 50_000_000, landPricePerSqm: 1_000_000 },
+          residencePeriodYears: 0, zoneType: "general_residential",
+        },
+    ...over,
+  }))).result;
+
 describe("④ 전송 범위", () => {
   it("질문이 뜨는 카드의 답만 싣는다", () => {
     expect(surchargeReliefAssetIndexes(form(["yes", "no"]))).toEqual([0, 1]);
     const sent = (f: TransferFormData) => (buildTransferTaxRequestBody(f) as J).surchargeReliefHouse;
     expect(sent(form(["yes"]))).toBe("yes");
     expect(sent(form([""]))).toBeUndefined();
-    expect(sent(form(["yes"], { transferDate: "2026-12-31" }))).toBeUndefined();
+    expect(sent(form(["yes"], { transferDate: "2026-05-09" }))).toBeUndefined();
     expect(sent(form(["yes"], { transferDate: "2029-01-01" }))).toBeUndefined();
     expect(sent(form(["yes"], { isUnregistered: true }))).toBeUndefined();
     expect(sent(form(["yes"], {}, { assetKind: "land" }))).toBeUndefined();
@@ -99,20 +115,7 @@ describe("화면 → 엔진", () => {
     expect((await run("no")).calculatedTax).toBe(272_560_000);
   });
   it("겸용 — 주택분에만 닿는다", async () => {
-    const mixed = (surchargeReliefHouse: "yes" | "no" | undefined) =>
-      post(SINGLE, withIdentityStdInBody({
-        transferPrice: 5_000_000_000, transferDate: "2027-03-01", acquisitionPrice: 300_000_000, acquisitionDate: "2009-03-01", expenses: 0,
-        useEstimatedAcquisition: false, householdHousingCount: 2, isRegulatedArea: true, wasRegulatedAtAcquisition: false, isUnregistered: false,
-        isNonBusinessLand: false, isOneHousehold: false, annualBasicDeductionUsed: 0, residencePeriodMonths: 0, propertyType: "mixed-use-house", reductions: [],
-        surchargeReliefHouse,
-        mixedUse: {
-          isMixedUseHouse: true, residentialFloorArea: 60, nonResidentialFloorArea: 40, buildingFootprintArea: 50, totalLandArea: 100,
-          landAcquisitionDate: "2009-03-01", buildingAcquisitionDate: "2009-03-01",
-          transferStandardPrice: { housingPrice: 300_000_000, commercialBuildingPrice: 100_000_000, landPricePerSqm: 2_000_000 },
-          acquisitionStandardPrice: { housingPrice: 150_000_000, commercialBuildingPrice: 50_000_000, landPricePerSqm: 1_000_000 },
-          residencePeriodYears: 0, zoneType: "general_residential",
-        },
-      })).then((d) => d.result);
+    const mixed = (surchargeReliefHouse: "yes" | "no" | undefined) => mixedPost({ surchargeReliefHouse });
     const [yes, no, unknown] = [await mixed("yes"), await mixed("no"), await mixed(undefined)];
     // 위기취득(2009.3.16.~) 밖이라 가산이 붙는다. 주택분 과세표준 × 15%p만큼 갈린다.
     const housing = no.total.clause2Terms.find((t: J) => t.kinds.includes("housing"));
@@ -150,6 +153,68 @@ describe("병기 세액의 가산세 — 기준도 완화 세액으로 다시 �
     const two = { yes: await multi("yes"), blank: await multi("") };
     expect(two.yes.totalTax).toBeGreaterThan(two.yes.determinedTax + two.yes.localIncomeTax);
     expect(two.blank.surchargeReliefReference.totalTax).toBe(two.yes.totalTax);
+  });
+});
+
+describe("2026.5.10.~12.31. 양도분 소급 — 신고 시기(부칙 §14②)", () => {
+  const RETRO = { transferDate: "2026-11-30" } as const;
+  it("④ 신고 시기는 2026년 양도의 중과 주택에만 싣는다", () => {
+    const sent = (over: object, asset = {}) => (buildTransferTaxRequestBody(form(["yes"], { filedFrom2027: "yes", ...over } as J, asset)) as J).filedFrom2027;
+    expect(sent(RETRO)).toBe("yes");
+    expect(sent({ transferDate: "2027-06-01" })).toBeUndefined();
+    expect(sent({ transferDate: "2026-05-09" })).toBeUndefined();
+    expect(sent(RETRO, { assetKind: "land" })).toBeUndefined();
+  });
+  it("단건 · 함께 양도 · 다건 · 겸용 · 부담부증여까지 닿는다", async () => {
+    for (const [filed, tax] of [["yes", 197_935_000], ["no", 272_560_000], ["", 272_560_000]] as const)
+      expect((await single("yes", { ...RETRO, filedFrom2027: filed })).calculatedTax).toBe(tax);
+    const bundled = async (filedFrom2027: string) => (await post(SINGLE, buildTransferTaxRequestBody(form(["yes", "yes"], { ...RETRO, filedFrom2027, contractTotalPrice: "2000000000" } as J)))).aggregated;
+    const [by, bn, bb] = [await bundled("yes"), await bundled("no"), await bundled("")];
+    // 두 카드 모두 완화 — 과세표준 997,500,000 × (20% − 5%)만큼 갈린다
+    expect(bn.calculatedTax - by.calculatedTax).toBe(149_625_000);
+    expect(bb.surchargeReliefReference.determinedTax).toBe(by.determinedTax);
+    const multi = (filedFrom2027: string) =>
+      post(MULTI, { taxYear: 2026, annualBasicDeductionUsed: 0, properties: [{ ...buildPropertyPayload(form(["yes"], { ...RETRO, filedFrom2027 } as J)), propertyId: "p1", propertyLabel: "p1" }] });
+    expect([(await multi("yes")).calculatedTax, (await multi("no")).calculatedTax]).toEqual([197_935_000, 272_560_000]);
+    const mixed = async (filedFrom2027: string) => (await mixedPost({ transferDate: "2026-11-30", surchargeReliefHouse: "yes", filedFrom2027 })).total;
+    const [my, mn] = [await mixed("yes"), await mixed("no")];
+    expect(my.transferTax).toBeLessThan(mn.transferTax);
+    expect(my.localTax).toBe(mn.localTax);
+    const bgt = { isHousing: true, acquisitionDate: new Date("2015-01-01"), householdHousingCount: 2, isRegulatedArea: true, isOneHousehold: false, surchargeReliefHouse: "yes" };
+    const g = async (filedFrom2027: string) => ((await gift("2026-11-30", { ...bgt, filedFrom2027 } as J)) as J).surchargeRate;
+    expect([await g("yes"), await g("no")]).toEqual([0.05, 0.2]);
+    expect((giftBody("2027-06-01", { ...bgt, filedFrom2027: "yes" } as J) as J).filedFrom2027).toBeUndefined();
+  });
+  it("예정신고를 마친 단건 — 신고일이 2026년이면 가산세 없이 완화 세액이다", async () => {
+    const f = form(["yes"], { ...RETRO, filedFrom2027: "yes", filingDate: "2026-12-20" } as J);
+    expect(collectStepIssues(1, f).filter((i) => i.field === "filedFrom2027")).toEqual([]);
+    expect((await post(SINGLE, buildTransferTaxRequestBody(f))).result.totalTax).toBe(225_191_000);
+  });
+  it("Step4 — 2026년 양도에만 신고 시기를 묻고 폼에 저장한다", () => {
+    const onChange = vi.fn();
+    const { container } = render(<Step4 form={form([""], RETRO)} onChange={onChange} />);
+    const box = container.querySelector<HTMLElement>('[data-testid="filed-from-2027-form"]')!;
+    fireEvent.click(within(box).getByLabelText("예"));
+    expect(onChange.mock.calls.at(-1)![0]).toEqual({ filedFrom2027: "yes" });
+    cleanup();
+    expect(render(<Step4 form={form([""])} onChange={onChange} />).container.querySelector('[data-testid="filed-from-2027-form"]')).toBeNull();
+  });
+  it("⑧ «예»인데 신고일이 기한후신고일 때만 막는다", () => {
+    const issue = (o: object) => filedFrom2027Issue(form(["yes"], { ...RETRO, filedFrom2027: "yes", ...o } as J))?.field;
+    expect(issue({ filingDate: "" })).toBeUndefined();
+    // 2026년에 예정신고를 마치고 2027년에 확정신고하는 경우(Q-5)
+    expect(issue({ filingDate: "2026-12-20" })).toBeUndefined();
+    // 2026-11-30 양도의 예정신고기한 2027-01-31(일)은 2027-02-01로 연장된다
+    expect([issue({ filingDate: "2027-01-01" }), issue({ filingDate: "2027-02-01" }), issue({ filingDate: "2027-02-02" })]).toEqual([undefined, undefined, "filedFrom2027"]);
+    expect(issue({ transferDate: "2026-06-15", filingDate: "2027-02-10" })).toBe("filedFrom2027");
+    expect([issue({ filingDate: "2027-04-30" }), issue({ filingDate: "2027-05-01" })]).toEqual(["filedFrom2027", undefined]);
+    expect(issue({ filingDate: "2027-05-31", enablePenalty: true, filingType: "none" })).toBeUndefined();
+    expect(issue({ filingDate: "2027-06-01" })).toBe("filedFrom2027");
+    expect(issue({ filingDate: "2027-06-01", amendmentMode: true })).toBeUndefined();
+    expect(issue({ filingDate: "2027-06-01", filedFrom2027: "no" })).toBeUndefined();
+    expect(issue({ filingDate: "2027-06-01", transferDate: "2026-05-09" })).toBeUndefined();
+    expect(filedFrom2027Issue(form(["no"], { ...RETRO, filedFrom2027: "yes", filingDate: "2027-06-01" } as J))).toBeUndefined();
+    expect(collectStepIssues(1, form(["yes"], { ...RETRO, filedFrom2027: "yes", filingDate: "2027-06-01" } as J)).some((i) => i.field === "filedFrom2027")).toBe(true);
   });
 });
 

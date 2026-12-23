@@ -437,6 +437,7 @@ export function buildCompanionEngineInputs(
     nonHeirBequest: c.acquisitionCause === "inheritance" ? c.nonHeirBequest : undefined,
     // ⑭ US-07 — 컴패니언 상속 자산의 분양권 상속 답
     inheritedPresaleCompletedByHeir: c.acquisitionCause === "inheritance" ? c.inheritedPresaleCompletedByHeir : undefined,
+    filedFrom2027: c.filedFrom2027,
     surchargeReliefHouse: c.surchargeReliefHouse, // ⑭ §104⑧ — 지분 분할(축 B)도 지분마다의 답이다(세대 사실이 아니다)
     // ⑭ §154⑧3호 통산 3필드 — 없으면 컴패니언 상속주택의 비과세·표2 대상판정이 열리지 않는다(F13).
     //    ⚠️ 일자는 `toOptionalDate` 필수: JSON 경유 string이 그대로 도달하면

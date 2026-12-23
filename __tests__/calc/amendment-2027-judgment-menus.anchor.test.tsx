@@ -63,7 +63,7 @@ describe("다주택 중과 판정", () => {
   const judge = (f: OneHouseJudgmentFormData, simulation?: unknown) => call(POST_SURCHARGE, { ...buildMultiHouseSurchargeApiBody(f), simulation });
 
   it.each([
-    ["2026-12-31", ["surcharge_relief_2026", "local_tax_rate"]],
+    ["2026-12-31", []],
     ["2027-01-01", []],
     ["2027-12-31", []],
     ["2028-01-01", []],
@@ -87,6 +87,18 @@ describe("다주택 중과 판정", () => {
     expect(yes.rateImpact.reliefNote).toContain("완화 가산율 10%p로 판정했습니다");
     expect([blank.simulation.withSurcharge.surchargeRate, yes.simulation.withSurcharge.surchargeRate]).toEqual([0.3, 0.1]);
     expect(yes.rateImpact.lthdExcluded).toBe(true);
+  });
+  it("2026.5.10.~12.31. 양도는 신고 시기까지 «예»여야 완화 가산율이다(부칙 §14②)", async () => {
+    const f = (filedFrom2027: "yes" | "no" | "") => {
+      const x = form(2, "2026-11-30", { filedFrom2027 });
+      x.assets = x.assets.map((a) => ({ ...a, surchargeReliefHouse: "yes" as const }));
+      return x;
+    };
+    const [yes, no, blank] = [await judge(f("yes"), SIM), await judge(f("no"), SIM), await judge(f(""), SIM)];
+    expect([yes, no, blank].map((d) => d.rateImpact.addonRate)).toEqual([0.1, 0.3, 0.3]);
+    expect([yes, no, blank].map((d) => d.simulation.withSurcharge.surchargeRate)).toEqual([0.1, 0.3, 0.3]);
+    expect(no.rateImpact.reliefNote).toBeUndefined();
+    expect(blank.rateImpact.reliefNote).toContain("2027.1.1. 이후 예정신고 또는 확정신고하면 가산율이 10%p");
   });
   it("중과가 걸리지 않으면 없다 — 한시 유예(2026-05-09)·1주택·미등기(70% 단일세율)", async () => {
     const suspended = await judge(form(2, "2026-05-09"));

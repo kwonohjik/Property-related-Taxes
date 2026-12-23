@@ -37,8 +37,6 @@ export type Amendment2027NoticeId =
   | "basic_deduction"
   | "surcharge_relief"
   | "surcharge_relief_applied"
-  | "surcharge_relief_2026"
-  | "local_tax_rate"
   | "local_tax_reduction"
   | "public_rental_land"
   | "capital_area_relocation"
@@ -77,7 +75,7 @@ export interface Amendment2027Facts {
   isOneHouse: boolean;
   /** 다주택 중과 **가산율**이 실제로 걸렸다(유예·배제·위기취득 세율 배제 아님) */
   isMultiHouseSurchargeApplied: boolean;
-  /** §104⑧ 완화 대상 답 — 없으면 모름으로 본다 */
+  /** §104⑧ 완화 여부(2026년 양도분은 신고 시기까지 합친 답) — 없으면 모름으로 본다 */
   surchargeRelief?: SurchargeReliefAnswer;
   /** 중과 주택이지만 보유 2년 미만 단기세율 세액이 더 커서 가산율이 적용되지 않았다(§104⑨) */
   isShortTermRateApplied?: boolean;
@@ -135,20 +133,24 @@ export function amendment2027Notices(f: Amendment2027Facts): Amendment2027Notice
   }
 
   if (isHousing && f.isMultiHouseSurchargeApplied) {
-    if (within(t, Y2027, Y2029)) {
+    if (within(t, SURCHARGE_RETRO_START, Y2029)) {
+      const isRetro = t < Y2027;
       const rates = t < Y2028 ? "2주택 5%p·3주택 이상 10%p" : "2주택 10%p·3주택 이상 15%p";
-      const rule = `보유기간 등을 고려하여 대통령령으로 정하는 주택은 ${t < Y2028 ? "2027년" : "2028년"} 양도분의 다주택 중과 가산율이 ${rates}입니다. `;
+      const rule = isRetro
+        ? `2026.5.10.~12.31.에 양도한 주택도 대통령령으로 정하는 주택이고 2027.1.1. 이후 예정신고 또는 확정신고를 하면 다주택 중과 가산율이 ${rates}입니다(${LAW.SURCHARGE_RELIEF_RETRO}). `
+        : `보유기간 등을 고려하여 대통령령으로 정하는 주택은 ${t < Y2028 ? "2027년" : "2028년"} 양도분의 다주택 중과 가산율이 ${rates}입니다. `;
       if (f.surchargeRelief === "yes") {
         out.push({
           id: "surcharge_relief_applied",
           tag: CHECK_TAG,
           label: "다주택 중과 가산율 완화 적용",
           text:
-            `${rule}완화 대상 주택이라고 답해 ` +
+            `${rule}${isRetro ? "두 요건에 모두 해당한다고 답해" : "완화 대상 주택이라고 답해"} ` +
             (f.isShortTermRateApplied
               ? "이 가산율로 비교했지만, 보유기간 2년 미만 단기세율로 계산한 세액이 더 커서 단기세율을 적용했습니다. "
               : "이 가산율로 계산했습니다. ") +
             "대상 주택을 정하는 시행령은 아직 공포되지 않았으므로 신고 전에 확인하세요." +
+            (isRetro ? " 2026년에 예정신고를 했더라도 2027년에 확정신고를 하면 적용하는 것으로 보았으며, 이에 관한 해석례는 아직 없습니다. 기한후신고·수정신고·경정청구만 하는 경우에는 적용하지 않습니다." : "") +
             (f.isShortTermRateApplied ? "" : RELIEF_APPLIED_TAIL),
           legalBasis: LAW.SURCHARGE_RELIEF,
         });
@@ -157,29 +159,10 @@ export function amendment2027Notices(f: Amendment2027Facts): Amendment2027Notice
           id: "surcharge_relief",
           tag: CHECK_TAG,
           label: "다주택 중과 가산율 한시 완화",
-          text: `${rule}대상 주택을 정하는 시행령이 아직 공포되지 않았고 완화 대상인지 알 수 없어, 원칙 가산율(2주택 20%p·3주택 이상 30%p)로 계산합니다.`,
+          text: `${rule}대상 주택을 정하는 시행령이 아직 공포되지 않았고 ${isRetro ? "두 요건을 모두 확인하지 못해" : "완화 대상인지 알 수 없어"}, 원칙 가산율(2주택 20%p·3주택 이상 30%p)로 계산합니다.`,
           legalBasis: LAW.SURCHARGE_RELIEF,
         });
       }
-    } else if (within(t, SURCHARGE_RETRO_START, Y2027)) {
-      out.push({
-        id: "surcharge_relief_2026",
-        label: "2026.5.10.~12.31. 양도분 중과 가산율 완화",
-        text:
-          "2026.5.10.~12.31. 양도분도 2027.1.1. 이후 예정신고 또는 확정신고를 하는 경우에는 대통령령으로 정하는 주택의 다주택 중과 가산율이 2주택 5%p·3주택 이상 10%p입니다(법률 제22151호 부칙 제14조 제2항). " +
-          "이 계산은 아직 종전 가산율(2주택 20%p·3주택 이상 30%p)로 계산합니다. 대상 주택을 정하는 시행령은 아직 공포되지 않았습니다.",
-        legalBasis: LAW.SURCHARGE_RELIEF,
-      });
-    }
-    // 2027년 이후는 지방소득세를 지방세법 세율로 직접 계산해 결과에 내역을 싣는다 — 완화를 아직 반영하지 않은 2026년 소급분만 남긴다.
-    if (within(t, SURCHARGE_RETRO_START, Y2027)) {
-      out.push({
-        id: "local_tax_rate",
-        label: "중과 완화 시 개인지방소득세",
-        text:
-          "위 중과 가산율 완화는 소득세에만 있습니다. 개인지방소득세의 다주택 중과세율은 개정되지 않아, 완화 대상이면 지방소득세가 소득세의 10%와 달라집니다.",
-        legalBasis: LAW.LOCAL_INCOME_TAX_RATE,
-      });
     }
   }
 
@@ -347,9 +330,9 @@ export function amendment2027Lines(notices: readonly Amendment2027Notice[] | und
 
 /**
  * 이 엔진이 2026.12.22. 공포 개정을 **어디까지 반영했는가**. 결과(`lawRevisionLevel`)에 실어 이력과 함께 저장한다.
- * 1 = 고지만(세액은 개정 전 규정). 2 = 감면 기한 연장(조특법 §77·§77의2 양도기한, §98의9·§71의2 취득기한). 3 = 조특법 §133① 5년 한도에 §70·§69의4·종전 §66~§68 현물출자 이력 합산(부칙 §35② 포함)과 겸용주택 기사용 기본공제 차감. 4 = 다주택 중과 가산율 완화(§104⑧ · 2027~2028년 양도 · 대상으로 답한 주택). 세액을 바꾸는 PR마다 1 올린다. 표지가 없는 옛 결과는 0으로 읽는다.
+ * 1 = 고지만(세액은 개정 전 규정). 2 = 감면 기한 연장(조특법 §77·§77의2 양도기한, §98의9·§71의2 취득기한). 3 = 조특법 §133① 5년 한도에 §70·§69의4·종전 §66~§68 현물출자 이력 합산(부칙 §35② 포함)과 겸용주택 기사용 기본공제 차감. 4 = 다주택 중과 가산율 완화(§104⑧ · 2027~2028년 양도 · 대상으로 답한 주택). 5 = 2026.5.10.~12.31. 양도분 중과 완화 소급(부칙 §14②). 세액을 바꾸는 PR마다 1 올린다. 표지가 없는 옛 결과는 0으로 읽는다.
  */
-export const CURRENT_LAW_REVISION_LEVEL = 4;
+export const CURRENT_LAW_REVISION_LEVEL = 5;
 
 /** 개정이 닿는 양도인가 — 2027.1.1. 이후 양도, 또는 2026.5.10. 이후 다주택 중과가 걸린 양도(부칙 §14②). */
 export function isAffectedByAmendment2027(transferDate: Date, isMultiHouseSurchargeApplied: boolean): boolean {

@@ -55,6 +55,7 @@ import { Pre1990LandValuationInput } from "@/components/calc/inputs/Pre1990LandV
 /** housing 전용 1세대1주택 후속 입력(E-1 후속)을 비운 patch — 주택 여부를 끌 때 함께 비운다 */
 const CLEARED_ONE_HOUSE_FOLLOWUPS: Partial<BurdenedGiftTransferTaxInput> = {
   surchargeReliefHouse: undefined,
+  filedFrom2027: undefined,
   provisoReason: undefined,
   provisoDepartureDate: undefined,
   provisoDepartureOnlyHouse: undefined,
@@ -133,6 +134,7 @@ function hasData(bgt: BurdenedGiftTransferTaxInput): boolean {
     !!bgt.residencePeriodMonths ||
     !!bgt.householdHousingCount ||
     bgt.surchargeReliefHouse !== undefined ||
+    bgt.filedFrom2027 !== undefined ||
     bgt.acquisitionMethod !== undefined ||
     !!bgt.actualAcquisitionTotal ||
     !!bgt.presumedAcquisitionTotal ||

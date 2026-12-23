@@ -448,6 +448,7 @@ export function buildSurchargeJudgmentPayload(
       householdHousingCount: engineInput.householdHousingCount,
       transferDate,
       surchargeReliefHouse: engineInput.surchargeReliefHouse,
+      filedFrom2027: engineInput.filedFrom2027,
     },
     headline,
     parsedRates.surchargeSpecialRules,

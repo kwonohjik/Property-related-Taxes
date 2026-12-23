@@ -67,6 +67,7 @@ export function mixedSurchargeFallbackFacts(asset: MixedUseAssetInput) {
     giftHouseholdBasis: asset.giftHouseholdBasis,
     giftDonorHouseholdAtGift: asset.giftDonorHouseholdAtGift,
     surchargeReliefHouse: asset.surchargeReliefHouse,
+    filedFrom2027: asset.filedFrom2027,
   };
 }
 

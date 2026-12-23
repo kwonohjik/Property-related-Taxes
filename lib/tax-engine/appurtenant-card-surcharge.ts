@@ -8,6 +8,7 @@
  */
 import { appurtenantCardHoldingStart } from "./appurtenant-card-holding-start";
 import { resolveShortTermRate } from "./data/short-term-rate-history";
+import { TRANSFER_AMENDMENT_2027 } from "./legal-codes/transfer-amendment-2027";
 import { MULTI_HOUSE_SURCHARGE_START_DATE } from "./data/multi-house-surcharge-rate-history";
 import type { SurchargeApplication } from "./transfer-tax-surcharge-predicate";
 import type { TransferTaxInput } from "./types/transfer.types";
@@ -44,7 +45,8 @@ export function appurtenantCardSurchargeNoticeText(transferDate: Date, reliefApp
   // 2027.1.1. 이후 양도 — 완화 가산율은 §104⑧, 단기 비교는 ⑦ 후단에서 ⑨로 옮겨 갔다(법률 제22151호).
   if (transferDate >= new Date("2027-01-01"))
     return APPURTENANT_CARD_SURCHARGE_NOTICE.replace("§104⑦ 세율·보유기간 2년 미만 세율 비교", `${reliefApplied ? "§104⑦·⑧" : "§104⑦"} 세율, ⑨의 보유기간 2년 미만 세율 비교`);
-  if (under12 === 0.7 && under24 === 0.6) return APPURTENANT_CARD_SURCHARGE_NOTICE;
+  if (under12 === 0.7 && under24 === 0.6)
+    return reliefApplied ? APPURTENANT_CARD_SURCHARGE_NOTICE.replace("§104⑦ 세율", `§104⑦·${TRANSFER_AMENDMENT_2027.SURCHARGE_RELIEF_RETRO} 세율`) : APPURTENANT_CARD_SURCHARGE_NOTICE;
   const pct = (r: number) => `${(r * 100).toFixed(0)}%`;
   if (under12 !== null && under24 === null) {
     return (

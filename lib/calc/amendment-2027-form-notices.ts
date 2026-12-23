@@ -12,6 +12,7 @@ import type { AssetForm, TransferFormData } from "@/lib/stores/calc-wizard-store
 import { clampResidenceToHousingPeriod } from "@/lib/stores/calc-wizard-asset-residence";
 import { isUsageConversionActive } from "@/lib/stores/calc-wizard-asset-usage-conversion";
 import { amendment2027Notices } from "@/lib/tax-engine/data/amendment-2027-notice";
+import { resolveSurchargeReliefAnswer } from "@/lib/tax-engine/data/multi-house-surcharge-rate-history";
 import { mergeAmendment2027Notices } from "@/lib/tax-engine/data/amendment-2027-notice";
 import type { Amendment2027Facts } from "@/lib/tax-engine/data/amendment-2027-notice";
 import type { Amendment2027Notice } from "@/lib/tax-engine/data/amendment-2027-notice";
@@ -164,7 +165,7 @@ export function amendment2027FormFacts(form: TransferFormData): AssetNoticeFacts
           withinExemption(oneRightHighValueThresholdForDisplay(saleDate).amount)),
       isOneHouse: isHeadHouse && !isMixed,
       isMultiHouseSurchargeApplied: isHousing && surchargeCount && regulated,
-      surchargeRelief: raw.surchargeReliefHouse || undefined,
+      surchargeRelief: resolveSurchargeReliefAnswer(transferDate, raw.surchargeReliefHouse || undefined, form.filedFrom2027 || undefined),
       isNonBusinessLand: asset.assetKind === "land" && asset.isNonBusinessLand === true && !asset.nblUseDetailedJudgment,
       isUnregistered,
       residenceMonths: isHeadHouse ? residenceMonths : undefined,

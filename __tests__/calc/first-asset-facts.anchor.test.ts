@@ -40,7 +40,7 @@ const EXCLUDED: Record<string, readonly string[]> = {
     "householdRightCount", "houses", "presaleRights", "specialHouseExclusions", "priorReductionUsage",
   ],
   "분양권 단서(분양권 첫 자산에서만 전송 · Step4 별도 effect가 범위 밖이면 지운다)": ["presaleRightNoOtherRight", "presaleRightAgeOrSpouseMet"],
-  "거래·세액 값": ["contractTotalPrice", "totalTransferExpense", "bundledSaleMode", "transferDate", "filingDate", "annualBasicDeductionUsed"],
+  "거래·세액 값": ["contractTotalPrice", "totalTransferExpense", "bundledSaleMode", "transferDate", "filingDate", "filedFrom2027", "annualBasicDeductionUsed"],
   "옛 폼 전역 취득·환산 값(자산 객체가 정본 — ④가 읽지 않는다)": [
     "acquisitionMethod", "appraisalValue", "isSelfBuilt", "buildingType", "constructionDate", "extensionFloorArea",
     "pre1990Enabled", "pre1990PricePerSqm_1990", "pre1990PricePerSqm_atTransfer", "pre1990Grade_current", "pre1990Grade_prev",

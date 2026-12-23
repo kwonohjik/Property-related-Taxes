@@ -43,7 +43,7 @@ import {
 } from "@/lib/calc/gift-burdened-rental-exception";
 import { ValuationModeSection } from "./BurdenedGiftValuationModeSection";
 import { GIFT_BURDENED_ONE_HOUSEHOLD_OFF_HINT } from "@/lib/calc/gift-burdened-household-notice";
-import { SurchargeReliefCard, SurchargeReliefRadio } from "@/components/calc/transfer/SurchargeReliefQuestion";
+import { FiledFrom2027Radio, SurchargeReliefCard, SurchargeReliefRadio } from "@/components/calc/transfer/SurchargeReliefQuestion";
 import { giftBurdenedValuationBasis } from "@/lib/calc/gift-burdened-valuation-basis";
 import { giftBgPreDeemedUsesThreeWay } from "@/lib/calc/gift-burdened-pre-deemed";
 import { dateToStr, strToDate } from "./burdened-gift-dates";
@@ -67,6 +67,7 @@ import { AddressSearch, type AddressValue } from "@/components/ui/address-search
 import { DesignatedDistrictQuestion } from "@/components/calc/transfer/DesignatedDistrictQuestion";
 import {
   giftBurdenedEffectiveIsRegulatedArea,
+  giftBurdenedAsksFiledFrom2027,
   giftBurdenedSurchargeReliefInScope,
   giftBurdenedFinalHouseRestartInScope,
   giftBurdenedInheritanceSlice,
@@ -277,8 +278,11 @@ dateToStr(bgt.acquisitionDate)
       />
 
       {giftBurdenedSurchargeReliefInScope(bgt, regionCode, transferDate) && (
-        <SurchargeReliefCard>
+        <SurchargeReliefCard retro={giftBurdenedAsksFiledFrom2027(transferDate)}>
           <SurchargeReliefRadio name="bg-gift-house" value={bgt.surchargeReliefHouse} onChange={(surchargeReliefHouse) => set({ surchargeReliefHouse })} />
+          {giftBurdenedAsksFiledFrom2027(transferDate) && (
+            <FiledFrom2027Radio name="bg-gift-house" value={bgt.filedFrom2027} onChange={(filedFrom2027) => set({ filedFrom2027 })} />
+          )}
         </SurchargeReliefCard>
       )}
 

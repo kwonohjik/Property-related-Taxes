@@ -347,6 +347,8 @@ export const companionAssetSchema = z.object({
   inheritedPresaleCompletedByHeir: z.enum(["yes", "no", "unknown"]).optional(),
   /** ⑫ §104⑧ 중과 가산율 완화 대상 답 */
   surchargeReliefHouse: z.enum(["yes", "no", "unknown"]).optional(),
+  /** ⑫ 부칙 §14② — 2027.1.1. 이후 예정신고 · 확정신고하는가(2026.5.10.~12.31. 양도) */
+  filedFrom2027: z.enum(["yes", "no", "unknown"]).optional(),
   /** §154⑧3호 상속주택 자체 양도 보유기간 통산 (동일세대 게이트 + 거주·보유 개시일) */
   decedentSameHouseholdBeforeInheritance: z.boolean().optional(),
   decedentCohabitationHoldingStartDate: z.string().date().optional(),
