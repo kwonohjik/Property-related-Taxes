@@ -258,10 +258,13 @@ export function runRentalHousingExceptionStep(
   // A 시나리오만이다 — B(§161 안분)와의 결합은 근거가 없어 종전 계산을 유지하고 아래에서 고지한다.
   // 나중 취득 부수토지가 보유요건에 못 미치는 경우(G-3)는 토지분 전체가 비과세 대상이 아니라 회신 방식(기준면적 이내 토지분 안분)을 쓰지 않는다 —
   // 일반 경로(`applyHousingLandExclusions`)와 같다. 그 토지분은 위에서 주택분 밖으로 떼어냈다.
+  // 함께 양도 단위의 다른 카드(배율 초과 카드 · 다른 한도 내 카드)가 있어 합산 엔진이 몫을 실은 경우 — 자기 초과분이 없어도 회신 방식을 쓴다(일반 경로 `unitShare`와 같다).
+  const unitShare =
+    effectiveInput.highValueExcessShare !== undefined && effectiveInput.highValueExcessShare !== 0 ? effectiveInput.highValueExcessShare : undefined;
   const rulingGateOpen =
-    !!nbl && !laterLand && !!splitDetail && effectiveInput.rentalHousingException!.scenario === "A" &&
+    (!!nbl || unitShare !== undefined) && !laterLand && !!splitDetail && effectiveInput.rentalHousingException!.scenario === "A" &&
     resolveHighValueDenominator(effectiveInput) > resolveHighValueHouseThreshold(effectiveInput.transferDate);
-  const rulingFacts = rulingGateOpen ? buildRentalHighValueExcessRuling(effectiveInput, splitDetail!, nbl!) : undefined;
+  const rulingFacts = rulingGateOpen ? buildRentalHighValueExcessRuling(effectiveInput, splitDetail!, nbl?.gain ?? 0, unitShare) : undefined;
   // 장기보유특별공제는 토지·건물 **파트별 보유연수**로 구한다(§95④ — 일반 경로 split 분기와 같은 규칙). 분리 취득이 아니면 종전 단일 보유연수.
   // 토지를 건물보다 나중에 취득했으면 토지 파트 거주분 공제율의 거주 연수는 토지 보유기간 중 거주다(일반 경로 split 분기와 같은 leaf).
   const landRes = rentalLandHoldingResidence(effectiveInput, splitDetail);
