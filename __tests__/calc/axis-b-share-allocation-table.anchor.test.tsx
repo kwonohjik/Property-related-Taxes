@@ -140,20 +140,41 @@ describe("범위 가드 — 지분 안에서 다시 안분하는 축 B(일반건
 });
 
 describe("범위 가드 — 다른 물건 함께 양도는 종전 표", () => {
-  it("AB-2 주택 + 나대지(구분 기재) → 「양도가액 안분」 · 기준시가 열 유지", async () => {
+  /** 주택 + 나대지 함께 양도(구분 기재) */
+  function companionForm(): TransferFormData {
     const f = mokdongForm();
     const house = { ...f.assets[1], assetId: "h1", ownershipNumerator: "100", acquisitionDate: "2015-01-01", fixedAcquisitionPrice: "500000000", actualSalePrice: "1000000000", residencePeriods: [] };
     const land = {
       ...makeDefaultAsset(2), assetId: "land2", assetKind: "land", acquisitionCause: "purchase", acquisitionDate: "2015-01-01",
       fixedAcquisitionPrice: "100000000", actualSalePrice: "300000000", addressJibun: "경상북도 구미시 송정동 9", landArea: "300", landNature: "standalone",
     };
-    const companion = {
+    return {
       ...f, contractTotalPrice: "1300000000", totalTransferExpense: "", assetSplitMode: "companion", isOneHousehold: false,
       householdHousingCount: "1", assets: [{ ...house, isPrimaryForHouseholdFlags: true }, land],
     } as unknown as TransferFormData;
-    const { heads, table } = await renderCard(companion);
+  }
+
+  it("AB-2 주택 + 나대지(구분 기재) → 「양도가액 안분」 · 기준시가 열 유지", async () => {
+    const { heads, table } = await renderCard(companionForm());
     expect(heads).toContain("양도가액 안분");
     const th = [...table.querySelectorAll("th")].map((e) => e.textContent);
     expect(th).toEqual(["구분", "기준시가", "비율", "안분 양도가액"]);
+  });
+
+  it("AB-5 전부 구분 기재(실가) — 합계 행 기준시가 = 행 기준시가 합(엔진 안분 분모 `totalStandardAtTransfer` 0을 그대로 찍지 않는다)", async () => {
+    const f = companionForm();
+    const r = await runCalc(f);
+    expect(r.status).toBe(200);
+    const base = r.json.data.apportionment;
+    const row = (i: number, std: number, price: number, ratio: number) => ({ ...base.apportioned[i], standardPriceAtTransfer: std, allocatedSalePrice: price, displayRatio: ratio, saleMode: "actual" });
+    // ⑳ B 묶음 브라우저 실측 재현 — 주택 600,000 · 부수토지 400,000 · 구분 기재라 분모 0
+    const apportionment = { ...base, apportioned: [row(0, 600_000, 600_000_000, 0.6), row(1, 400_000, 400_000_000, 0.4)], totalStandardAtTransfer: 0 };
+    const c = render(
+      <BundledAllocationCard apportionment={apportionment} aggregated={r.json.data.aggregated} formData={f} ownershipMap={new Map()} onBack={() => {}} onReset={() => {}} />,
+    ).container;
+    const table = [...c.querySelectorAll("table")].find((t) => (t.closest("div")?.querySelector("h3")?.textContent ?? "") === "양도가액 안분")!;
+    const foot = [...table.querySelectorAll("tfoot td")].map((e) => e.textContent);
+    expect(foot[0]).toBe("합계");
+    expect(foot[1]).toBe("1,000,000");
   });
 });

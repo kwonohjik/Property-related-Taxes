@@ -11,6 +11,7 @@
 import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
 import { isTable2Applied } from "@/components/calc/results/transfer/lthd-split-display";
 import { table2Fallback } from "@/components/calc/results/transfer/lthd-split-display";
+import { withLthdPartSteps } from "@/components/calc/results/transfer/lthd-split-display";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import type { PerPropertyBreakdown } from "@/lib/tax-engine/types/transfer-aggregate.types";
 import { calcLongTermRate } from "@/lib/tax-engine/transfer-tax-mixed-use-helpers";
@@ -108,7 +109,23 @@ export function setLongTermDeductionItems(
   // FilingFormTable·BundledAllocationCard와 동일 정책 (DRY 핵심 로직 재사용)
   const totalHoldingMs = holdingMonthsFromDates(primary?.acquisitionDate, transferDate);
   // 표2 여부는 엔진 신호가 정본이다 — sub-step이 없을 때의 대체 판정은 `table2Fallback`(새 결과=표1 · 옛 결과=거주 ≥ 24개월).
-  const useTable2 = isTable2Applied(result.steps, table2Fallback(result, residenceMs));
+  // 다건·묶음은 어댑터 결과(`aggregateToFilingResult`)에 표2 신호(자산별 sub-step·`lthdTable2OneHouseAxis`)가 없어 대표 자산의
+  // 거주 개월수로 떨어졌다 — 표1로 공제한 묶음(⑳ B 주택 + 부수토지 등)에도 「표2 적용 (거주 ≥ 24개월)」이 붙었다.
+  // 자산별 결과의 엔진 sub-step(없으면 집계 echo를 얹은 것 — 신고서 자산 열 ⑯ 코드와 같은 입력 `withLthdPartSteps`)으로 판정한다.
+  // 공제 0인 자산은 어느 표도 쓰지 않아 제외한다.
+  const assetUsesTable2 = (p: PerPropertyBreakdown) => isTable2Applied(withLthdPartSteps(p), residenceMsOf(p.propertyId) >= 24);
+  const lthdAssets = isAggregate ? properties.filter((p) => p.longTermHoldingDeduction > 0) : [];
+  const table2Assets = lthdAssets.filter(assetUsesTable2);
+  const aggTableMixed = table2Assets.length > 0 && table2Assets.length < lthdAssets.length;
+  const useTable2 =
+    lthdAssets.length > 0 ? table2Assets.length > 0 : isTable2Applied(result.steps, table2Fallback(result, residenceMs));
+  const mixedTableNote = aggTableMixed
+    ? `자산별 적용 표 상이 — 표2: ${table2Assets.map((p) => p.propertyLabel).join(", ")} · 표1: ${lthdAssets
+        .filter((p) => !table2Assets.includes(p))
+        .map((p) => p.propertyLabel)
+        .join(", ")}`
+    : undefined;
+  const tableBasis = aggTableMixed ? "소득세법 §95② 표1·표2" : useTable2 ? "소득세법 §95② 표2" : "소득세법 §95② 표1";
   const totalLth = isAggregate
     ? properties.reduce((s, p) => s + p.longTermHoldingDeduction, 0)
     : result.longTermHoldingDeduction;
@@ -142,7 +159,8 @@ export function setLongTermDeductionItems(
        *   2번이 실제 거주한 고가주택이면 전역 판정이 표1이 되어 **거주한 자산의 거주분까지
        *   0으로 눌렸다**. 엔진 신호가 있으면 그것이 우선인 것은 종전과 같다.
        */
-      isTable2Applied(result.steps, rms >= 24),
+      // 그 자산 결과의 sub-step(다건 어댑터 결과의 steps에는 자산별 장특 sub-step이 없다).
+      isTable2Applied(p.steps, rms >= 24),
       transferDateOf(p.propertyId),
     );
   };
@@ -315,9 +333,11 @@ export function setLongTermDeductionItems(
       label: " 보유 기간분 장특",
       value: aggLthdTotals?.holdingAmount ?? lthHoldingStep?.amount ?? lthSplit.holdingAmount,
       formula: aggLthdTotals ? aggSumFormula((s) => s.holdingAmount) : (lthHoldingStep?.formula ?? lthHoldingFallbackFormula),
-      legalBasis: lthHoldingStep?.legalBasis ?? (lthd982RatePct !== undefined ? lthd982Basis : useTable2 ? "소득세법 §95② 표2" : "소득세법 §95② 표1"),
+      legalBasis: lthHoldingStep?.legalBasis ?? (lthd982RatePct !== undefined ? lthd982Basis : tableBasis),
       note: lthdExclusionLabel
         ? lthdExclusionLabel
+        : mixedTableNote
+          ? mixedTableNote
         : lthd982RatePct !== undefined && !lthHoldingStep
           ? `${TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2}① 특칙 — 표2 보유기간별 공제율 ${lthd982RatePct}% (거주분 0)`
         : result.usageConversionDetail
@@ -332,7 +352,7 @@ export function setLongTermDeductionItems(
       label: " 거주 기간분 장특",
       value: aggLthdTotals?.residenceAmount ?? lthResidenceStep?.amount ?? lthSplit.residenceAmount,
       formula: aggLthdTotals ? aggSumFormula((s) => s.residenceAmount) : (lthResidenceStep?.formula ?? lthResidenceFallbackFormula),
-      legalBasis: lthResidenceStep?.legalBasis ?? (lthd982RatePct !== undefined ? lthd982Basis : useTable2 ? "소득세법 §95② 표2" : "소득세법 §95② 표1"),
+      legalBasis: lthResidenceStep?.legalBasis ?? (lthd982RatePct !== undefined ? lthd982Basis : tableBasis),
       perAsset: ltResidencePerAsset,
     });
   }

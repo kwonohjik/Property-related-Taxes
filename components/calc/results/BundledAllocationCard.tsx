@@ -420,7 +420,9 @@ export function BundledAllocationCard({ apportionment, aggregated, ownershipMap,
               <td className="pt-2 pr-2">합계</td>
               {!shareOnlyAllocation && (
                 <td className="pt-2 pr-2 text-right font-mono tabular-nums">
-                  {formatKRW(apportionment.totalStandardAtTransfer)}
+                  {/* 행에 그린 기준시가의 합 — 엔진 `totalStandardAtTransfer`는 안분 분모(구분 기재 아닌 자산만)라
+                      전부 구분 기재(실가)면 0이 되어 「600,000 + 400,000 = 0」으로 찍혔다. */}
+                  {formatKRW(apportionment.apportioned.reduce((s, a) => s + a.standardPriceAtTransfer, 0))}
                 </td>
               )}
               <td className="pt-2 pr-2 text-right">100%</td>
