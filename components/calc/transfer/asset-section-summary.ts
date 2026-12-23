@@ -9,6 +9,7 @@
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 import { ASSET_KIND_LABELS, ACQUISITION_CAUSE_LABELS, TRANSFER_TYPE_LABELS } from "./asset-labels";
 import { bgExpenseInputsUnused } from "@/lib/calc/burdened-gift-expense-scope";
+import { isMultiParcelLand } from "@/lib/calc/multi-parcel-sec163-9";
 import { bgIgnoresAssetAppraisalSalesCase } from "@/lib/calc/bg-asset-acq-mode-scope";
 import { primaryAcquisitionDateOf } from "@/lib/calc/transfer-tax-api-carryover";
 import { canDeclareRentalHousingException } from "@/lib/calc/rental-housing-exception-scope";
@@ -137,7 +138,10 @@ export function summarizeAssetSections(
     amount(asset.directExpenses) > 0;
   // 부담부증여 · 기준시가(감정가액·매매사례가액) 산정 — 칸이 숨겨지고 개산공제만 쓰인다. 숨은 값을 「입력됨」으로 세지 않는다.
   //   사용자가 입력할 것이 없으므로 완료(✓)로 표시하지 않는다.
-  const expense: SectionSummary = bgExpenseInputsUnused(asset, ctx.isFractionalSplit === true, ctx.transferDate)
+  // 다필지 — 칸이 숨겨지고 필지 카드가 받는다(`AssetSectionExpense`와 같은 술어). 숨은 자산 값을 「입력됨」으로 세지 않는다.
+  const expense: SectionSummary = isMultiParcelLand(asset)
+    ? { label: "필지 카드에서 입력", filled: false }
+    : bgExpenseInputsUnused(asset, ctx.isFractionalSplit === true, ctx.transferDate)
     ? { label: "개산공제만", filled: false }
     : {
         label: expenseFilled ? "입력됨" : "미입력",

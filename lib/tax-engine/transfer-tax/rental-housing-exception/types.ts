@@ -444,4 +444,9 @@ export type RentalHousingExceptionResult = {
   appliedTable: "table-1" | "table-2" | "mixed";
   /** §161 산식 추적 데이터 */
   formulaTrace: FormulaTrace;
+  /**
+   * [표시 전용] 함께 양도 부수토지 카드가 짝 주택의 ⑳ B 판정을 따라 같은 §161 안분을 받은 결과(`appurtenant-card-phrp.ts` · 사용자 결정 2026-12-23 A).
+   * 요건 판정은 짝 주택의 것이다 — 결과 카드가 토지를 「직전거주주택보유주택」·「요건 충족」으로 적지 않게 한다.
+   */
+  followsHouseVerdict?: true;
 };

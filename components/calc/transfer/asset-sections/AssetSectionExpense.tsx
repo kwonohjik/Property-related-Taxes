@@ -18,6 +18,7 @@ import { redevLegacyExpenseUnused } from "@/lib/calc/redev-legacy-expense-unused
 import { redevLegacyExpenseUnusedMessage } from "@/lib/calc/redev-legacy-expense-unused";
 import { bgExpenseUnusedBasis } from "@/lib/calc/burdened-gift-expense-scope";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { isMultiParcelLand } from "@/lib/calc/multi-parcel-sec163-9";
 import { isRedevelopmentSec166Asset } from "@/lib/calc/redev-acquisition-price-source";
 import { redevPreApprovalExpensesUnused } from "@/lib/calc/redev-pre-approval-acq-mode";
 import { redevPreApprovalExpensesScenarioDependent } from "@/lib/calc/redev-pre-approval-acq-mode";
@@ -100,6 +101,19 @@ export function AssetSectionExpense({ asset, onChange, totalTransferExpense, isS
       : null;
   // 청산금 수령 단독 신고 — 신축주택을 양도하지 않으므로 두 칸은 종전 부동산의 필요경비로 안분된다(양도소득세 집행기준 100-166-10).
   const redevReceiveOnly = redevPostOnly !== null && isReceiveOnlyFiling(asset);
+  // 다필지(여러 필지로 나눠 계산하는 토지) — 필요경비는 필지 카드마다 받는다(엔진은 필지별로 §97②2호 단서를 비교한다).
+  //   ④는 다필지면 자산 단위 자본적지출·양도비·이전 형식 필요경비를 싣지 않는다(`transfer-tax-api.ts` `parcelModeActive`) — 칸을 숨겨
+  //   입력이 조용히 버려지지 않게 한다. 값은 지우지 않는다(다필지를 끄면 다시 쓰인다). 계획서 docs/00-pm/parcel-asset-expense-hidden.plan.md.
+  if (isMultiParcelLand(asset)) {
+    return (
+      <ToneCard tone="amber">
+        <p className="text-xs text-amber-900 dark:text-amber-200" data-testid="parcel-asset-expense-notice">
+          여러 필지로 나눠 계산하는 토지는 자본적지출·양도비를 「③ 취득정보」의 필지 카드마다 입력합니다 — 필지별로 필요경비를 계산하고
+          환산 필지는 「소득세법」 제97조 제2항 제2호 단서도 필지마다 비교합니다. 이 자산 단위 칸은 계산에 쓰이지 않아 표시하지 않습니다.
+        </p>
+      </ToneCard>
+    );
+  }
   return (
     <>
       {/* 필요경비 — 자본적지출 / 양도비 분리 입력 (소득세법 §97①2호·3호)

@@ -19,12 +19,15 @@
 import { useMemo } from "react";
 import { DateInput } from "@/components/ui/date-input";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
-import { DecimalInput, parseDecimal } from "@/components/calc/inputs/DecimalInput";
+import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { LandPriceLookupField } from "@/components/calc/inputs/LandPriceLookupField";
 import { BuildingStdPriceModalButton } from "@/components/calc/building-std-price/BuildingStdPriceModalButton";
 import { prefillAcqLandPrice } from "@/lib/calc/phd-acq-land-price-track";
 import { isPhdEligible } from "@/lib/calc/phd-eligibility";
+import { reductionPhdProvisoIssue } from "@/lib/calc/reduction-phd-same-sum";
+import { reductionPhdInputOf } from "@/lib/calc/reduction-phd-same-sum";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 import {
   calcReductionAcquisitionStdPrice,
   canCalcReductionPhd,
@@ -145,23 +148,20 @@ export function ReductionPhdInput({
 
   const isOn = value.phdMode === true;
 
-  // 환산 결과 계산 (메모이즈)
+  /** §164⑦ 산식 괄호 단서(§164⑧ 준용) 안내 — ⑧ 차단과 같은 함수 */
+  const proviso = isOn ? reductionPhdProvisoIssue(reductionPhdInputOf(value), acquisitionDate, value.firstDisclosureDate) : null;
+  const provisoBlocked = proviso !== null;
+
+  // 환산 결과 계산 (메모이즈) — 준용 대상이면 비율 1로 계산한 값을 보이지 않는다
   const result = useMemo(() => {
-    if (!isOn) return null;
-    const phdInput = {
-      firstDisclosurePrice: parseAmount(value.firstDisclosurePrice ?? "0"),
-      landAreaSqm: parseDecimal(value.landAreaSqm ?? "0"),
-      landPricePerSqmAtAcquisition: parseAmount(value.landPricePerSqmAtAcq ?? "0"),
-      landPricePerSqmAtFirstDisclosure: parseAmount(value.landPricePerSqmAtFirst ?? "0"),
-      buildingStdPriceAtAcquisition: parseAmount(value.buildingStdAtAcq ?? "0"),
-      buildingStdPriceAtFirstDisclosure: parseAmount(value.buildingStdAtFirst ?? "0"),
-    };
+    if (!isOn || provisoBlocked) return null;
+    const phdInput = reductionPhdInputOf(value);
     if (!canCalcReductionPhd(phdInput)) return null;
     return calcReductionAcquisitionStdPrice(phdInput);
-  }, [isOn, value]);
+  }, [isOn, provisoBlocked, value]);
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" data-field={`reduction.${fieldType}.phdMode`}>
       <ToggleCard
         checked={isOn}
         onCheckedChange={(v) => onChange({ phdMode: v })}
@@ -212,10 +212,12 @@ export function ReductionPhdInput({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block text-sm font-medium">최초공시일자</label>
+              <div data-field={`reduction.${fieldType}.phdFirstDisclosureDate`}>
               <DateInput
                 value={value.firstDisclosureDate ?? ""}
                 onChange={(v) => onChange({ firstDisclosureDate: v })}
               />
+              </div>
               <p className="mt-1 text-xs text-muted-foreground">공동주택가격/개별주택가격 최초 고시일</p>
             </div>
 
@@ -370,7 +372,13 @@ export function ReductionPhdInput({
             </div>
           )}
 
-          {!result && isOn && (
+          {proviso && (
+            <ToneCard tone="amber">
+              <p className="text-xs" data-testid="reduction-phd-same-sum-notice">{proviso.message}</p>
+            </ToneCard>
+          )}
+
+          {!result && isOn && !provisoBlocked && (
             <p className="text-caption text-amber-700 dark:text-amber-400">
               ⚠ 환산을 위해 최초공시일·최초공시가격·토지면적·취득시·최초공시시 토지 공시지가
               {/* 🔴 `canCalcReductionPhd`는 **취득시 건물 기준시가가 있으면** 최초공시시 건물
