@@ -131,7 +131,9 @@ describe("함께 양도 — 상업용건물이 컴패니언", () => {
   const land = (n: number) =>
     ({ ...makeDefaultAsset(n), assetKind: "land", acquisitionCause: "purchase", acquisitionDate: "2000-01-01", fixedAcquisitionPrice: "100000000",
       actualSalePrice: "300000000", standardPriceAtTransfer: "300000000", addressJibun: "서울 테스트동 9" }) as unknown as AssetForm;
-  const run = (over: Record<string, unknown>) => runCalc(form([land(1), commercial(2, over)], { contractTotalPrice: "1300000000" }));
+  // 상가 안분 키 1,000,000,000 = 양도시 ㎡당 호별고시가 5,000,000 × (전용 100 + 공유 100) (V-2 · building-std-remaining-fixes §5 Q-3 a — 키 ≠ 그 곱이면 ⑧이 막는다)
+  const run = (over: Record<string, unknown>) =>
+    runCalc(form([land(1), commercial(2, { cbExclusiveArea: "100", cbSharedArea: "100", cbUnitPriceAtTransfer: "5000000", ...over })], { contractTotalPrice: "1300000000" }));
   const comp = (r: R) => (r.body.companionAssets as { isDesignatedArea?: boolean }[])[0];
   type Row = { nblSurchargeExcludedBy?: string };
   it("🔑 미선언 280,280,000 + 고지 1건 / «아님» → 262,430,000 · 사유 transfer_deferral (수정 전: 컴패니언 값이 사라져 중과 유지)", async () => {

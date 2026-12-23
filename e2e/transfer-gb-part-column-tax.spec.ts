@@ -8,7 +8,7 @@ const LAND = { ...makeDefaultAsset(1), addressJibun: "서울 강남구 테스트
 const GB = {
   ...makeDefaultAsset(2), addressJibun: "서울 강남구 테스트동 3-1", assetKind: "general_building", acquisitionCause: "purchase", gbBuildingAcquisitionCause: "purchase", transferType: "regular",
   acquisitionDate: "2000-06-01", landAcquisitionDate: "2000-06-01",
-  actualSalePrice: "500,000,000", fixedSalePrice: "500,000,000", fixedAcquisitionPrice: "200,000,000", standardPriceAtTransfer: "500000000",
+  actualSalePrice: "500,000,000", fixedSalePrice: "500,000,000", fixedAcquisitionPrice: "200,000,000", standardPriceAtTransfer: "710000000", // 안분 키 = 토지 2,000,000 × 205 + 건물 300,000,000(V-2 · gb 칸 합)
   gbLandArea: "205", gbBuildingArea: "200", gbBuildingFootprintArea: "100", gbZoneType: "general_residential",
   gbTransferLandPricePerSqm: "2000000", gbTransferBuildingValue: "300000000", gbAcqLandPricePerSqm: "1000000", gbAcqBuildingValue: "150000000",
 };

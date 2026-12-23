@@ -20,6 +20,8 @@
 
 import { validateHousingExcessGrace } from "./transfer-tax-validate-housing-excess-grace";
 import { buildingStdTransferPartsError } from "./building-std-two-parts";
+import { derivedSaleStdKind } from "./building-std-two-parts";
+import { derivedSaleStdKeyError } from "./building-std-two-parts";
 import { UNSOLD_98_SERIES_HOUSING_ONLY_IDS, UNSOLD_SPONSOR_FIRST_CONTRACT_EXTRA_IDS } from "@/lib/tax-engine/transfer-reductions/asset-kind-gate";
 import { REDUCTION_METADATA } from "@/lib/tax-engine/transfer-reductions/metadata";
 import { validateMixedSaleSplit } from "./transfer-tax-validate-mixed-use-sale-split";
@@ -428,10 +430,17 @@ export function validateAssetEntry(
       //   비매매(증여·상속·이월과세·신축) 건물도 같은 술어다(V-5 · building-std-remaining-fixes §4 — 의제취득일 전·이월과세 C·증여자 신축 제외).
       const twoPartsKey = buildingStdTransferPartsError(a, label, { isNonPrimary: index > 0 });
       if (twoPartsKey) return twoPartsKey;
-      const replotIncDerivable =
-        replotIncrementStdPriceAtTransfer(a, form.assets[0]) !== undefined;
-      if (!replotIncDerivable && (!a.standardPriceAtTransfer || parseAmount(a.standardPriceAtTransfer) <= 0))
-        return fieldError("standardPriceAtTransfer", `${label}: 양도시 기준시가를 입력하세요.`);
+      // 일반건물·상가 — 키는 gb·cb 칸에서 파생한다(V-2 · 같은 계획서 §5 · 의제취득일 전 상속 등은 `derivedSaleStdKind`가 뺀다).
+      //   판매 블록에 키 입력 칸이 없으므로 아래 `standardPriceAtTransfer` 요구는 건너뛴다 — 빠진 gb·cb 칸·옛 키를 이 헬퍼가 지목한다.
+      if (derivedSaleStdKind(a)) {
+        const derivedKey = derivedSaleStdKeyError(a, label);
+        if (derivedKey) return derivedKey;
+      } else {
+        const replotIncDerivable =
+          replotIncrementStdPriceAtTransfer(a, form.assets[0]) !== undefined;
+        if (!replotIncDerivable && (!a.standardPriceAtTransfer || parseAmount(a.standardPriceAtTransfer) <= 0))
+          return fieldError("standardPriceAtTransfer", `${label}: 양도시 기준시가를 입력하세요.`);
+      }
     }
   }
 

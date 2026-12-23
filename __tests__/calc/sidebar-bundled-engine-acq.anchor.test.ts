@@ -108,7 +108,8 @@ describe("함께 양도 계산 후 사이드바 — 취득가액·필요경비�
   const EXCESS = { landNature: "appurtenant", acquisitionArea: "1000", transferArea: "1000" };
   const GB = (o: A = {}): A => ({
     addressJibun: "서울 강남구 테스트동 3-1", assetKind: "general_building", acquisitionCause: "purchase", gbBuildingAcquisitionCause: "purchase", transferType: "regular", acquisitionDate: "2000-06-01", landAcquisitionDate: "2000-06-01",
-    actualSalePrice: "500,000,000", fixedSalePrice: "500,000,000", standardPriceAtTransfer: "500000000", fixedAcquisitionPrice: "200,000,000", gbLandArea: "205", gbBuildingArea: "200", gbBuildingFootprintArea: "100", gbZoneType: "general_residential",
+    // 안분 키 = 양도시 토지 2,000,000 × 205㎡ + 건물기준시가 300,000,000 = 710,000,000 (V-2 · building-std-remaining-fixes §5 Q-3 a — 종전 500,000,000은 ⑧이 막는다)
+    actualSalePrice: "500,000,000", fixedSalePrice: "500,000,000", standardPriceAtTransfer: "710000000", fixedAcquisitionPrice: "200,000,000", gbLandArea: "205", gbBuildingArea: "200", gbBuildingFootprintArea: "100", gbZoneType: "general_residential",
     gbTransferLandPricePerSqm: "2000000", gbTransferBuildingValue: "300000000", gbAcqLandPricePerSqm: "1000000", gbAcqBuildingValue: "150000000", ...o,
   });
   const MIXED = (o: A = {}): A => ({
@@ -121,8 +122,9 @@ describe("함께 양도 계산 후 사이드바 — 취득가액·필요경비�
   const CARDS: Array<[string, A[], 0 | 1, number, number, number]> = [
     ["배율 초과 부수토지 환산", [HOUSE, LAND({ ...EXCESS, ...EST })], 1, 2, 200_000_000, 12_000_000],
     ["배율 초과 부수토지 실가(대조군)", [HOUSE, LAND(EXCESS)], 1, 2, 100_000_000, 0],
-    ["일반건물 환산 · 둘째", [OTHER, GB(EST_ONLY)], 1, 2, 250_000_000, 10_650_000],
-    ["일반건물 환산 · 첫째", [GB(EST_ONLY), OTHER], 0, 2, 250_000_000, 10_650_000],
+    // 일반건물 키 710,000,000(gb 칸 합) — 안분 양도가 586,776,859 × 취득시 355,000,000 / 양도시 710,000,000 = 293,388,429 (종전 키 500,000,000이면 250,000,000)
+    ["일반건물 환산 · 둘째", [OTHER, GB(EST_ONLY)], 1, 2, 293_388_429, 10_650_000],
+    ["일반건물 환산 · 첫째", [GB(EST_ONLY), OTHER], 0, 2, 293_388_429, 10_650_000],
     ["일반건물 실가 · 둘째(대조군)", [OTHER, GB()], 1, 2, 200_000_000, 0],
     ["겸용주택 환산 · 둘째", [OTHER, MIXED(EST_ONLY)], 1, 4, 250_000_000, 18_000_000],
     ["겸용주택 환산 · 첫째", [MIXED(EST_ONLY), OTHER], 0, 4, 250_000_000, 18_000_000],

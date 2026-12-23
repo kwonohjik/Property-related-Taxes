@@ -250,18 +250,19 @@ describe("G — 일반건물 배율초과 토지 카드(land_nbl)", () => {
       expect(pick(no, id).nblSurchargeExcludedBy).toBeUndefined();
     }
   });
-  it("함께 양도 컴패니언(환산) — 미선언 0.45 + 고지 1건 / «아님» 0.35 · transfer_deferral / «지정지역» 0.45", async () => {
-    const run = (over: Record<string, unknown>) => runCalc(form([house(1, { acquisitionArea: "400", transferArea: "400" }), gb(2, gbEstimated, over)], { contractTotalPrice: "2200000000" }));
+  it("함께 양도 컴패니언(환산) — 미선언 0.48 + 고지 1건 / «아님» 0.38 · transfer_deferral / «지정지역» 0.48 (키 1,550,000,000 — 안분 양도가가 커져 기본세율 구간 38%)", async () => {
+    // 일반건물 안분 키 = 토지 1,500,000 × 900㎡ + 건물 200,000,000 = 1,550,000,000 (V-2 · building-std-remaining-fixes §5 Q-3 a — 종전 500,000,000은 ⑧이 막는다)
+    const run = (over: Record<string, unknown>) => runCalc(form([house(1, { acquisitionArea: "400", transferArea: "400" }), gb(2, gbEstimated, { standardPriceAtTransfer: "1550000000", ...over })], { contractTotalPrice: "2200000000" }));
     const und = await run({});
     expect(und.issues).toEqual([]);
-    expect(nblCard(und).appliedRate).toBe(0.45);
+    expect(nblCard(und).appliedRate).toBe(0.48);
     expect(noticesOf(aggOf(und).warnings)).toBe(1);
     const no = await run({ isDesignatedArea: false });
-    expect(nblCard(no).appliedRate).toBe(0.35);
+    expect(nblCard(no).appliedRate).toBe(0.38);
     expect(nblCard(no).nblSurchargeExcludedBy).toBe("transfer_deferral");
     expect(noticesOf(aggOf(no).warnings)).toBe(0);
     const yes = await run({ isDesignatedArea: true });
-    expect(nblCard(yes).appliedRate).toBe(0.45);
+    expect(nblCard(yes).appliedRate).toBe(0.48);
     expect(noticesOf(aggOf(yes).warnings)).toBe(0);
   });
 });
