@@ -67,6 +67,22 @@ function phdField(
   return `reduction.${type}.${prop}`;
 }
 
+/** §164⑦ 산식 괄호 단서(§164⑧ 준용) — 환산 칸이 다 찬 뒤에 부른다. 칸 이름은 앵커 전수 검사가 읽도록 직접 적는다. */
+function phdProvisoError(
+  type: string,
+  label: string,
+  input: Parameters<typeof reductionPhdProvisoIssue>[0],
+  acquisitionDate: string | undefined,
+  firstDisclosureDate: string | undefined,
+): string | null {
+  const issue = reductionPhdProvisoIssue(input, acquisitionDate, firstDisclosureDate);
+  if (!issue) return null;
+  const message = `${label} 적용: ${issue.message}`;
+  return issue.prop === "phdMode"
+    ? fieldError(`reduction.${type}.phdMode`, message)
+    : fieldError(`reduction.${type}.phdFirstDisclosureDate`, message);
+}
+
 /**
  * 하이브리드 조문(§99의2·§98의3·§98의5·§98의6·§98의7·§98의8)의 PHD 환산 입력 충분성 검사를 **5년 이내 양도에서는 건너뛴다** (리뷰 US-72).
  * 기준시가 안분은 취득일부터 5년이 지난 뒤 양도할 때만 필요하다(5년 이내는 세액감면 경로 — 엔진이 취득시 기준시가를 쓰지 않는다).
@@ -335,8 +351,8 @@ export function validateStep2Reductions(step: number, form: TransferFormData): V
             if (!canCalcReductionPhd(phdInput)) {
               return fail(fieldError(phdField(r.type, phdInput), "§99의3 PHD 환산 모드: 최초공시일·최초공시가격·토지면적·취득시/최초공시시 토지 공시지가를 모두 입력하세요."));
             }
-            const proviso993 = reductionPhdProvisoIssue(phdInput, member993 ? member993.completionDate : primaryAcquisitionDateOf(asset), r.phdFirstDisclosureDate993);
-            if (proviso993) return fail(fieldError(`reduction.${r.type}.${proviso993.prop}`, `§99의3 적용: ${proviso993.message}`));
+            const proviso993 = phdProvisoError(r.type, "§99의3", phdInput, member993 ? member993.completionDate : primaryAcquisitionDateOf(asset), r.phdFirstDisclosureDate993);
+            if (proviso993) return fail(proviso993);
           } else if (parseAmount(r.standardPriceAtAcquisition993 || "0") <= 0) {
             return fail(fieldError("reduction.new_99_3.standardPriceAtAcquisition", "§99의3 적용: 취득시 기준시가를 입력하세요. (공동주택 최초고시 전 취득 시 PHD 환산 모드 ON 권장)"));
           }
@@ -435,8 +451,8 @@ export function validateStep2Reductions(step: number, form: TransferFormData): V
             };
             if (!canCalcReductionPhd(phdInput))
               return fail(fieldError(phdField(r.type, phdInput), "§99 PHD 환산 모드: 최초공시일·최초공시가격·토지면적·취득시/최초공시시 토지 공시지가를 모두 입력하세요."));
-            const proviso99 = reductionPhdProvisoIssue(phdInput, member99 ? member99.completionDate : primaryAcquisitionDateOf(asset), r.phdFirstDisclosureDate99);
-            if (proviso99) return fail(fieldError(`reduction.${r.type}.${proviso99.prop}`, `§99 적용: ${proviso99.message}`));
+            const proviso99 = phdProvisoError(r.type, "§99", phdInput, member99 ? member99.completionDate : primaryAcquisitionDateOf(asset), r.phdFirstDisclosureDate99);
+            if (proviso99) return fail(proviso99);
           } else if (parseAmount(r.standardPriceAtAcquisition99 || "0") <= 0) {
             return fail(fieldError(`reduction.${r.type}.standardPriceAtAcquisition`, "§99 적용: 취득시 기준시가를 입력하세요. (공동주택 최초고시 전 취득 시 PHD 환산 모드 ON 권장)"));
           }
@@ -504,8 +520,8 @@ export function validateStep2Reductions(step: number, form: TransferFormData): V
             };
             if (!canCalcReductionPhd(phdInput))
               return fail(fieldError(phdField(r.type, phdInput), "§98의8 PHD 환산 모드: 최초공시일·최초공시가격·토지면적·취득시/최초공시시 토지 공시지가를 모두 입력하세요."));
-            const proviso988 = reductionPhdProvisoIssue(phdInput, primaryAcquisitionDateOf(asset), r.phdFirstDisclosureDate988);
-            if (proviso988) return fail(fieldError(`reduction.${r.type}.${proviso988.prop}`, `§98의8 적용: ${proviso988.message}`));
+            const proviso988 = phdProvisoError(r.type, "§98의8", phdInput, primaryAcquisitionDateOf(asset), r.phdFirstDisclosureDate988);
+            if (proviso988) return fail(proviso988);
             phdOk988 = true;
           }
           const i988 = failIfStdPriceMissingOver5Y(fail, asset, form, r.standardPriceAtAcquisition988, r.standardPriceAt5Years988, "§98의8", phdOk988, r.type, r.standardPriceAtTransfer988, engineStdPriceAtTransfer(form, ai));
@@ -562,8 +578,8 @@ export function validateStep2Reductions(step: number, form: TransferFormData): V
             };
             if (!canCalcReductionPhd(phdInput))
               return fail(fieldError(phdField(r.type, phdInput), "§98의3 PHD 환산 모드: 최초공시일·최초공시가격·토지면적·취득시/최초공시시 토지 공시지가를 모두 입력하세요."));
-            const proviso983 = reductionPhdProvisoIssue(phdInput, primaryAcquisitionDateOf(asset), r.phdFirstDisclosureDate983);
-            if (proviso983) return fail(fieldError(`reduction.${r.type}.${proviso983.prop}`, `§98의3 적용: ${proviso983.message}`));
+            const proviso983 = phdProvisoError(r.type, "§98의3", phdInput, primaryAcquisitionDateOf(asset), r.phdFirstDisclosureDate983);
+            if (proviso983) return fail(proviso983);
             phdOk983 = true;
           }
           // 5년 경과 양도 시 안분용 기준시가 필수 (F-1). PHD ON이면 취득시 검증 skip.
@@ -597,8 +613,8 @@ export function validateStep2Reductions(step: number, form: TransferFormData): V
             };
             if (!canCalcReductionPhd(phdInput))
               return fail(fieldError(phdField(r.type, phdInput), "§98의5 PHD 환산 모드: 최초공시일·최초공시가격·토지면적·취득시/최초공시시 토지 공시지가를 모두 입력하세요."));
-            const proviso985 = reductionPhdProvisoIssue(phdInput, primaryAcquisitionDateOf(asset), r.phdFirstDisclosureDate985);
-            if (proviso985) return fail(fieldError(`reduction.${r.type}.${proviso985.prop}`, `§98의5 적용: ${proviso985.message}`));
+            const proviso985 = phdProvisoError(r.type, "§98의5", phdInput, primaryAcquisitionDateOf(asset), r.phdFirstDisclosureDate985);
+            if (proviso985) return fail(proviso985);
             phdOk985 = true;
           }
           // 5년 경과 양도 시 안분용 기준시가 필수 (F-1). PHD ON이면 취득시 검증 skip.
@@ -628,8 +644,8 @@ export function validateStep2Reductions(step: number, form: TransferFormData): V
             };
             if (!canCalcReductionPhd(phdInput))
               return fail(fieldError(phdField(r.type, phdInput), "§98의6 PHD 환산 모드: 최초공시일·최초공시가격·토지면적·취득시/최초공시시 토지 공시지가를 모두 입력하세요."));
-            const proviso986 = reductionPhdProvisoIssue(phdInput, primaryAcquisitionDateOf(asset), r.phdFirstDisclosureDate986);
-            if (proviso986) return fail(fieldError(`reduction.${r.type}.${proviso986.prop}`, `§98의6 적용: ${proviso986.message}`));
+            const proviso986 = phdProvisoError(r.type, "§98의6", phdInput, primaryAcquisitionDateOf(asset), r.phdFirstDisclosureDate986);
+            if (proviso986) return fail(proviso986);
             phdOk986 = true;
           }
           // 5년 경과 양도 시 안분용 기준시가 필수 (안분용 — stdPriceSumAtBase986과 별개 — F-1). PHD ON이면 취득시 검증 skip.
@@ -656,8 +672,8 @@ export function validateStep2Reductions(step: number, form: TransferFormData): V
             };
             if (!canCalcReductionPhd(phdInput))
               return fail(fieldError(phdField(r.type, phdInput), "§98의7 PHD 환산 모드: 최초공시일·최초공시가격·토지면적·취득시/최초공시시 토지 공시지가를 모두 입력하세요."));
-            const proviso987 = reductionPhdProvisoIssue(phdInput, primaryAcquisitionDateOf(asset), r.phdFirstDisclosureDate987);
-            if (proviso987) return fail(fieldError(`reduction.${r.type}.${proviso987.prop}`, `§98의7 적용: ${proviso987.message}`));
+            const proviso987 = phdProvisoError(r.type, "§98의7", phdInput, primaryAcquisitionDateOf(asset), r.phdFirstDisclosureDate987);
+            if (proviso987) return fail(proviso987);
             phdOk987 = true;
           }
           // 취득 후 5년 경과 양도 시 안분용 기준시가 필수 (M-4 → F-1 헬퍼 단일화). PHD ON이면 취득시 검증 skip.
@@ -690,8 +706,8 @@ export function validateStep2Reductions(step: number, form: TransferFormData): V
             };
             if (!canCalcReductionPhd(phdInput))
               return fail(fieldError(phdField(r.type, phdInput), "§99의2 PHD 환산 모드: 최초공시일·최초공시가격·토지면적·취득시/최초공시시 토지 공시지가를 모두 입력하세요."));
-            const proviso992 = reductionPhdProvisoIssue(phdInput, primaryAcquisitionDateOf(asset), r.phdFirstDisclosureDate992);
-            if (proviso992) return fail(fieldError(`reduction.${r.type}.${proviso992.prop}`, `§99의2 적용: ${proviso992.message}`));
+            const proviso992 = phdProvisoError(r.type, "§99의2", phdInput, primaryAcquisitionDateOf(asset), r.phdFirstDisclosureDate992);
+            if (proviso992) return fail(proviso992);
             phdOk992 = true;
           }
           // 5년 경과 양도 시 안분용 기준시가 필수 (5년 분기는 houseType 무관 공통 — F-1). PHD ON이면 취득시 검증 skip.
