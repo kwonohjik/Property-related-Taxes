@@ -1,6 +1,6 @@
 # 다건(연간 합산) × 이월과세 일반 기준시가 환산 — 화면 ⑧은 통과, 다건 route ⑫는 400 · 수정 계획서
 
-- 버전: v1.1 (2026-12-23). v1.0 초안을 적대적으로 검토해 정정했다. 아직 구현하지 않았다.
+- 버전: v1.2 (2026-12-23 — 구현 §8). v1.0 초안을 적대적으로 검토해 정정했다.
 - 출처: `docs/00-pm/building-std-remaining-fixes.plan.md` §3.8에서 발견했다. 사용자 지시는 「다건(연간 합산) 화면의 기존 결함 - 수정 계획서 작성해」.
   - §3.8은 `origin/master`에 없다(`grep -c "3\.8"` 결과 0). 브랜치 `fix/carryover-building-owner-split-std`에만 있다. 이 브랜치의 PR-1 변경은 검토 도중 같은 세션이 로컬 커밋 `555a6e083`로 커밋했다(검토 시점 master 미머지). 이 검토는 PR-1 파일을 건드리지 않았다.
   - §3.8은 다건 ④를 `:313-318`로 인용했다. 실제로 고칠 줄은 `:174`·`:306`·`:311-315`·`:318`이다.
@@ -8,7 +8,7 @@
   - 작업 트리의 base는 `b393371c8`이다. 둘의 차이는 #4678 하나다.
   - **v1.0의 「#4678은 무관한 파일」은 정정한다.** #4678은 엔진 `lib/tax-engine/transfer-tax.ts`를 고쳤다(+`appurtenant-card-phrp.ts` 등). 다만 고친 곳은 「함께 양도 부수토지 카드 × ⑳ B」 경로다. 이 건 경로와는 무관하다(코드로 확인).
   - probe는 작업 트리에서 돌렸다. 이 계획서가 인용한 파일(다건 ④·단건 ④·컴패니언·⑫·⑧·UI)은 `origin/master`와 작업 트리가 같다. `multi-transfer-property-payload.ts`는 diff 0이다.
-- 상태: **사용자 결정 대기 (Q-1 ~ Q-4)**
+- 상태: **Q-1 ~ Q-4 모두 (a) — 사용자 결정 2026-12-23 「모두 추천안으로」** · 구현 §8
 - 세액 영향: **있다.** 두 갈래다.
   1. **막다른 길**: ⑧은 통과하는데 다건 route가 400을 낸다. 화면에는 고칠 칸이 없다.
   2. **조용한 세액 차이**: 숨은 자산 단위 환산 잔재가 있으면 200인데 세액이 단건과 다르다.
@@ -247,3 +247,26 @@
 - 이 검토 중 소스·PR-1 파일은 수정하지 않았다.
   - 검토 도중 같은 세션이 PR-1을 로컬 커밋 `555a6e083`로 커밋했다(작업 트리 clean).
 - 문서 위치 제안: `docs/00-pm/multi-carryover-general-estimation.plan.md` (아직 쓰지 않음).
+
+## 8. 구현 (2026-12-23)
+
+`lib/calc/multi-transfer-property-payload.ts` 한 파일(Q-1 a · Q-2 a):
+- `d2Mix`에 `partCarryover(primary).building`(단건 `transfer-tax-api-primary-context.ts`와 같은 식).
+- `isCarryoverGeneral = primaryAcquisitionModeFlags(primary).isCarryoverGeneral`.
+- `useEstimatedAcquisition`: 매매사례·상속 상가 · `hasPre1990` → false → 이월과세 일반 환산(상가·일반건물 제외) → true → `isEstimated`.
+- `standardPriceAtAcquisition`: `hasPre1990 || usesPhd` → undefined → 이월과세 일반 환산 → 증여자 취득 당시 기준시가 → 기존 식.
+- `standardPriceAtTransfer`: 이월과세 일반 환산 → `primaryEngineStdPriceAtTransfer`(단건 leaf) → 기존 식.
+
+검증:
+- `__tests__/calc/multi-carryover-parity.anchor.test.ts` [CO-6] 5건 — a 주택(본문 2키 = 2억·6억 · 단건 = 다건 299,343,000) · b 숨은 잔재 1억/5억 · c 지분 50% · 상업용건물 · 건물(토지 제외) · d 파트 B + 잔재 · e 아파트와 2건. **수정 전 5건 모두 실패.**
+- `__tests__/calc/cross-104-5-recalc-carryover-general.anchor.test.ts` — §104⑤ 크로스 재계산(단건 이력 → 다건 route)이 단건과 같은 세액. 수정 전 400.
+- 뮤테이션 6종(계획 §5.2) 모두 catch — ④ `!usesPhd` 삭제는 기존 `multi-phd-164-7` M-10이 잡는다.
+- E2E `e2e/multi-carryover.spec.ts` MCO-E2(본문 2키 = 증여자 값 · 오류 Alert 없음) — 수정 전 실패 확인.
+- 기존 시료 조정: `__tests__/lib/calc/multi-transfer-pre1990-support.test.ts` round-3 — 1990 전 토지 환산의 취득시 기준시가는 이제 싣지 않는다(단건 ④와 같다). 엔진 `pre1990Land`가 산출하므로 세액·표시 취득가액 불변(적대적 검토 probe: 116,430,780 · 25,640,625 · 같은 파일 end-to-end anchor 통과).
+- 적대적 검토 workflow(단건 parity · 기존 다건 회귀 · 테스트 구별력 — 6 에이전트): 위 round-3 회귀 1건(조정) · 기존 결함 1건(아래 §9).
+
+## 9. 별건 (검토 중 발견 · 이번 PR 전부터 있던 결함)
+
+- **1990 전 토지 환산 래치 잔재(`pre1990Enabled` true) + 자산 환산 꺼짐**: 단건 ④는 `hasPre1990`이면 취득가액 0 · 필요경비 0 · `acquisitionMethod` actual · 양도시 기준시가(자산 칸)를 싣고 엔진이 등급 환산한다. 다건 ④는 `acquisitionPrice`·`expenses`·`standardPriceAtTransfer`를 `isEstimated`로만 갈라 실가로 계산한다 — 시료에서 단건 116,430,780 vs 다건 124,328,092(+7,897,312) · 다른 시료 단건 121,800,952 vs 다건 124,328,092. ⑧은 양쪽 모두 통과. 이번 diff 전후 같다.
+  - 단건도 사용자가 고른 실가를 버리고 **화면에 보이지 않는 래치 값**으로 환산한다(실가로 바꿔도 래치를 지우는 코드가 없다 · 1990 전 카드는 실가 모드에서 숨는다 — `acq-std-price-branch.ts:37`). 다건을 단건에 맞추기 전에 「실가 전환 때 래치를 지울지 · ⑧로 막을지」를 먼저 정해야 한다. 화면 재현은 확인 필요.
+
