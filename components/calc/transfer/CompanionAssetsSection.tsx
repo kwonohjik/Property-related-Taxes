@@ -1,6 +1,7 @@
 "use client";
 
 import { withBuildingStdTotals } from "@/lib/calc/building-std-two-parts";
+import { bundleTransferStdIsApportionKey } from "@/lib/calc/bundled-sale-mode";
 import type { RentalResidenceRequirementFacts } from "@/lib/calc/rental-residence-requirement-status";
 import type { MergeRentalState } from "@/lib/calc/merge-rental-carveout-form";
 import { useEffect, useMemo, useRef } from "react";
@@ -107,6 +108,9 @@ export function CompanionAssetsSection({ assets, bundledSaleMode, onChange, sing
     [assets, bundleDeclaredMode],
   );
 
+  // 주 자산 양도시 총액이 일괄양도 안분 키인가 — ③ 소유자 분리 매매 환산 건물의 총액 칸(읽기 전용 합계 ↔ 종전 입력 칸)을 가른다(V-6 · 아래 updateAsset 기록과 같은 헬퍼).
+  const transferStdIsApportionKey = bundleTransferStdIsApportionKey({ assets, bundledSaleMode, assetSplitMode: bundleDeclaredMode });
+
   // 언마운트 뒤 늦게 도착한 카드 패치를 가르기 위한 표지(아래 updateAsset)
   const mountedRef = useRef(false);
   useEffect(() => {
@@ -143,7 +147,9 @@ export function CompanionAssetsSection({ assets, bundledSaleMode, onChange, sing
     const base = mountedRef.current || !getLatestAssets
       ? assetsRef.current[idx]
       : getLatestAssets().find((a) => a.assetId === assetsRef.current[idx]?.assetId);
-    const patch = base ? withBuildingStdTotals(base, rawPatch, { isNonPrimary: idx > 0 }) : rawPatch;
+    // 소유자 분리 매매 환산(V-6)은 일괄양도 안분 모드에서 총액이 안분 키라 합으로 다시 쓰지 않는다 — ⑤·⑧과 같은 헬퍼로 판정한다.
+    const transferTotalIsApportionKey = bundleTransferStdIsApportionKey({ assets: assetsRef.current, bundledSaleMode, assetSplitMode: bundleDeclaredMode });
+    const patch = base ? withBuildingStdTotals(base, rawPatch, { isNonPrimary: idx > 0, transferTotalIsApportionKey }) : rawPatch;
     // 🔴 늦게 끝난 비동기(주소 세대 조회 `onUnitsResolved`)는 이 섹션이 언마운트된 뒤에도 부른다. 그때 assetsRef는
     //    단계를 떠날 때의 스냅샷이라 ① 다음 단계에서 바꾼 자산 값(비사업용 토지 스위치 등)을 통째로 덮어썼고,
     //    ② 값이 같아도 저장 경로가 계산 결과를 지웠다. 언마운트 뒤에는 최신 배열에 assetId로 패치하고, 바뀌는 값이
@@ -197,6 +203,7 @@ export function CompanionAssetsSection({ assets, bundledSaleMode, onChange, sing
           mixedBgBundle={mixedBgBundles[idx]}
           // 일반건물 최초공시(물건 사건) 토글 — 주 자산 카드가 전 지분의 산정방식을 본다(축 B만).
           gbFractionalShares={splitMode === "fractional" && idx === 0 ? assets : undefined}
+          transferStdIsApportionKey={transferStdIsApportionKey}
         />
       ))}
 

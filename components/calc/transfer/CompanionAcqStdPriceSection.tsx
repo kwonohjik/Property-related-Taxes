@@ -26,6 +26,7 @@ import { buildingStdTwoPartsApplies } from "@/lib/calc/building-std-two-parts";
 import { buildingStdAcqTwoPartsApplies } from "@/lib/calc/building-std-two-parts";
 import { buildingAcqStdExpected } from "@/lib/calc/building-std-two-parts";
 import { buildingTransferStdExpected } from "@/lib/calc/building-std-two-parts";
+import { buildingStdOwnerSplitTransferApplies } from "@/lib/calc/building-std-two-parts";
 import { BuildingStdTwoPartsTotal } from "./BuildingStdTwoPartsTotal";
 import { LandSec164PerSqmButton } from "./LandSec164PerSqmButton";
 import { buildingLandSec164ButtonShown } from "@/lib/calc/building-land-sec164";
@@ -93,6 +94,11 @@ export function CompanionAcqStdPriceSection({
    * (총액은 자산 패치 적용 시 `withBuildingStdTotals`가 쓴다 · ⑧ `buildingStdTwoPartsError`와 같은 술어). 계획서 building-std-total-land-only Q-1 a.
    */
   const twoParts = !!props.asset && !!props.onAssetChange && buildingStdTwoPartsApplies(props.asset);
+  /**
+   * 소유자 분리 · 매매 · 환산 건물 — 양도시 총액은 위 축 A 카드(토지 공시지가·건물 기준시가)의 합, 읽기 전용(V-6 · 계획서 building-std-remaining-fixes §6 Q-1 a).
+   * 종전 단가×면적 위젯은 같은 ㎡당 칸을 한 번 더 그리고 계산에 쓰이지 않는 총액을 요구했다. 일괄양도 안분 모드는 총액이 안분 키라 종전 위젯 그대로(Q-3 a).
+   */
+  const ownerSplitTotal = !!props.asset && !!props.onAssetChange && buildingStdOwnerSplitTransferApplies(props.asset) && !props.transferStdIsApportionKey;
   /** 두 칸 경로 · 1990.8.30. 전 취득 — 토지 칸 옆 「§164④ 환산 계산」(계획서 building-land-sec164-button · Q-1 a). */
   const landSec164Shown = twoParts && buildingLandSec164ButtonShown(props.asset!);
   /** 취득시 칸만 — 위 경로 + 건물 소유자 분리(같은 날 · 취득원인 무관). 계획서 building-std-land-only-other-paths PR-2 (Q-3 a). */
@@ -342,6 +348,19 @@ export function CompanionAcqStdPriceSection({
                   total={props.standardPriceAtTransfer}
                   expected={buildingTransferStdExpected(props.asset!)}
                   testId="bundled-std-total-transfer"
+                />
+              </>
+            ) : ownerSplitTotal ? (
+              <>
+                <p className="text-xs text-muted-foreground" data-testid="owner-split-std-total-transfer-note">
+                  양도시 토지 공시지가·건물 기준시가는 위 「양도시 기준시가 (§99①1호 가목·나목)」 카드에서 입력합니다 — 이 합계는 그 두 칸으로 계산합니다.
+                </p>
+                <BuildingStdTwoPartsTotal
+                  label="양도시 기준시가"
+                  total={props.standardPriceAtTransfer}
+                  expected={buildingTransferStdExpected(props.asset!)}
+                  testId="owner-split-std-total-transfer"
+                  partsWhere="위 카드의 두 칸"
                 />
               </>
             ) : (

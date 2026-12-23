@@ -1,9 +1,9 @@
 # 건물 기준시가 남은 결함 4건 수정 — V-2 · V-5 · V-6 · V-7(+V-8) · 계획서
 
-- 버전: v1.2 (2026-12-24 — PR-3 V-2 구현 §5.8 · v1.1 2026-12-23 PR-1 구현 §3.7)
+- 버전: v1.3 (2026-12-24 — PR-4 V-6 구현 §6.8 · v1.2 PR-3 V-2 구현 §5.8 · v1.1 2026-12-23 PR-1 구현 §3.7)
 - 출처: [building-std-land-only-other-paths.plan.md](building-std-land-only-other-paths.plan.md) §12 측정 · 사용자 지시 「4건 모두 수정 계획서 작성해」(「4건」 = 남은 확인 항목 1~4 — V-5·V-6·V-7·V-2. V-8은 V-7과 같은 경로라 함께 넣었다)
 - 작성 방법: 항목별 초안(코드 확인 · 임시 probe 실측) → 항목별 적대적 검증(인용 줄·주장·수치 반박 시도, 정정 반영) → 네 계획 상호작용 점검. 에이전트 9개 · probe는 모두 실행 후 삭제.
-- 상태: **사용자 결정 2026-12-23 「응 진행해」 — 네 PR 모두 추천안 (a)** (V-7/8 Q-2 a가 PR-2 Q-3 a 결정을 이월과세 환산에서 좁히는 것도 포함) · PR-1 구현 §3.7 · PR-2 구현 §4.8 · PR-3(V-2) 구현 §5.8(2026-12-24 · 커밋 전)
+- 상태: **사용자 결정 2026-12-23 「응 진행해」 — 네 PR 모두 추천안 (a)** (V-7/8 Q-2 a가 PR-2 Q-3 a 결정을 이월과세 환산에서 좁히는 것도 포함) · PR-1 구현 §3.7 · PR-2 구현 §4.8 · PR-3(V-2) 구현 §5.8(2026-12-24 · 커밋 전) · PR-4(V-6) 구현 §6.8(2026-12-24 · 커밋 전 · V-2 브랜치 위에 쌓음)
 - 세액 영향: V-2 · V-5 · V-7은 ⑧을 통과한 채 세액이 달라진다(§12 · 각 절 실측). V-6 · V-8은 쓰이지 않는 칸을 요구하는 문제다(V-8은 지금 ⑧이 막아 계산이 막힌다).
 
 ## 사용자 결정 모음 (각 절의 원문이 정본 — 여기는 색인)
@@ -771,6 +771,8 @@ Q-1~Q-4 모두 (a). V-5(§4.8) 위에 쌓았다(같은 브랜치 계열). 엔진
 
 ## 6. PR-4 · V-6 소유자 분리 · 매매 환산 — 계산에 쓰이지 않는 양도시 총액을 요구함 · 수정 계획서 (검증 반영본)
 
+- 상태: **Q-1~Q-4 (a) — 사용자 결정 2026-12-23** · 구현 §6.8(2026-12-24 · 커밋 전)
+
 - **기준 코드**: master 99cf562eb. 인용 줄 번호는 이 커밋 기준이고, `git show 99cf562eb:<file>`로 열어 확인했다.
 - **작업 트리와의 차이**: 작업 트리 HEAD는 3c39842fc다. 두 커밋 차이는 13개 파일이고, 그중 인용한 `transfer-tax-validate-acquisition.ts`(master 690줄 / HEAD 746줄 — `validateParcelMode`를 다른 파일로 뺐다)와 `transfer-tax-schema-refines.ts`(master 594줄 / HEAD 578줄)가 들어 있다. 바뀐 동작은 다필지뿐이지만, 두 파일의 줄 번호는 커밋마다 다르다.
 - **probe**: 초안 probe 2개(`_probe-v6o-owner` · `_probe-v6o-strip`)는 이미 삭제됐다. 검증 단계에서 3개를 더 돌렸다(`__tests__/api/_probe-v6r-owner.test.ts` · `__tests__/api/_probe-v6r-ext.test.ts` · `__tests__/components/_probe-v6r-dom.test.tsx`). 실행 뒤 삭제했고 `git status`로 확인했다. 세율은 mock(`makeMockRates`)이다.
@@ -904,6 +906,88 @@ Q-1~Q-4 모두 (a). V-5(§4.8) 위에 쌓았다(같은 브랜치 계열). 엔진
 - 일괄양도 안분 모드에서 소유자 분리 자산의 안분 키(Q-3 c · V-5).
 - ㎡당 값 없이 `landStandardPriceAtTransfer`만 저장된 옛 자산이 있는지(새 ⑧이 ㎡당 칸을 요구한다).
 - M-3·M-4·M-6·M-7·M-9·M-10은 초안 probe에만 근거한다(이번 검증에서 다시 돌리지 않음).
+
+### 6.8 구현 (2026-12-24)
+
+Q-1~Q-4 모두 (a). V-2(§5.8) 브랜치 위에 쌓았다. **엔진·④·⑨~⑭는 바꾸지 않았다**(§6.3 (a)). 기준 HEAD `ef048feb2`.
+
+**바꾼 파일**
+
+| 파일 | 변경 |
+|---|---|
+| `lib/calc/bundled-sale-mode.ts` (29 → 47줄) | `bundleTransferStdIsApportionKey(form?)` = form 있음 ∧ 자산 ≥ 2 ∧ ¬축 B(`isFullFractionalBundle`) ∧ 실효 결정방식 「안분」. 부담부증여 제외는 넣지 않았다(④가 따로 본다). import는 `transfer-tax-api-asset-basics` 하나(§6.4 초안의 `transfer-tax-api-helpers`가 아니라 정의 파일). 파라미터 타입을 `AssetForm`으로 import하면 순환 1건이 늘어(madge 1,134 → 1,135 · `calc-wizard-asset` ↔ `bundled-sale-mode`) `Parameters<typeof isFullFractionalBundle>[0]`로 바꿨다 |
+| `lib/calc/engine-std-price-at-transfer.ts` | `:59-64`의 앞 세 조건만 헬퍼로 바꿨다. `primary.transferType !== "burdened_gift"`는 그 자리에 그대로 둔다(동작 불변 — 뮤테이션 M12로 확인) |
+| `lib/calc/building-std-two-parts.ts` (332 → 370줄) | ① `buildingStdOwnerSplitTransferApplies` — 건물 · 매매 · 부담부증여 아님 · `selfOwns ≠ both` · `!isSeparateAcquisition` · 환산 · `!phdFlagEffective`. ② `TotalsOpts = PosOpts & { transferTotalIsApportionKey? }` · `withBuildingStdTotals` 양도시 갈래 = 기존 술어 ∨ (새 술어 ∧ ¬opts.transferTotalIsApportionKey) — **게이트는 V-6 갈래에만**(§1.C). ③ `buildingStdTransferPartsError` 본문을 내부 `transferPartsError`로 빼고 새 `buildingStdOwnerSplitTransferError(asset, label, transferTotalIsApportionKey)`가 같이 쓴다. 기존 `buildingStdTransferTwoPartsApplies`는 넓히지 않았다. **새 import 없음** |
+| `lib/calc/transfer-tax-validate-acquisition.ts` (698 → 703줄) | 「4) 환산취득가 — 기준시가」 블록에서 양도시 총액 요구 바로 앞에 `buildingStdOwnerSplitTransferError(asset, label, bundleTransferStdIsApportionKey(form))`. `form`이 없으면 안분 키 아님으로 본다 |
+| `components/calc/transfer/CompanionAssetsSection.tsx` | 렌더 값 `transferStdIsApportionKey` = 헬퍼({ assets, bundledSaleMode(실효), assetSplitMode: splitMode ≠ none }) → 카드로 내림. `updateAsset`은 같은 헬퍼를 `assetsRef.current`로 불러 `withBuildingStdTotals`에 넘긴다(같은 이벤트 안 파생 기록) |
+| prop 경로 4단계 | `CompanionAssetCard` → `AssetSectionAcquisition` → `CompanionAcquisitionCauseSection` → `CompanionAcqPurchaseBlock`(`BlockProps.transferStdIsApportionKey`) → `CompanionAcqStdPriceSection`. `GeneralBuildingAcquisitionCards`의 `CompanionAcqPurchaseBlock`은 넘기지 않는다(기본 false · 일반건물이라 새 술어가 거짓) |
+| `components/calc/transfer/CompanionAcqStdPriceSection.tsx` (376 → 395줄) | 양도시 블록: `twoParts` 다음에 `ownerSplitTotal`(새 술어 ∧ ¬안분 키) 분기 — `StandardPriceInput` 대신 안내(`owner-split-std-total-transfer-note` 「양도시 토지 공시지가·건물 기준시가는 위 「양도시 기준시가 (§99①1호 가목·나목)」 카드에서 입력합니다 — 이 합계는 그 두 칸으로 계산합니다.」) + `BuildingStdTwoPartsTotal`(testId `owner-split-std-total-transfer`) |
+| `components/calc/transfer/BuildingStdTwoPartsTotal.tsx` | `partsWhere` prop(기본 「아래 두 칸」) — 옛 총액 안내 문구의 칸 위치. 소유자 분리는 두 칸이 위 축 A 카드에 있어 「위 카드의 두 칸」 |
+
+**착수 전 실측 (probe `_probe-v6-base` · `_probe-v6-consumers` · `_probe-v6-dom` · 실행 뒤 삭제 · 세율 mock)**
+
+- 기준값(수정 전 코드) — §6.1과 같은 시료: M-1 건물만 10,908,917 · M-2 토지만 213,686,506(총액 300M/340M/900M 모두 같음) · 빈칸 ⑧ `standardPriceAtTransfer` · ⑫ 400 · F-2 243,907,112 · 일괄양도 안분(토지 동반 2020 매수 1억 · 계약 10억) 건물만 키 300M 131,429,765 / 340M 121,080,500 / 900M 50,906,865 · 토지만 300M 239,504,153 · 구분 기재(6억/4억) 건물만 300M = 900M = 98,312,118 · 감정평가 basis(건물만 · 토지 5억/건물 7억) ㎡당 칸 비움·3M·6M 모두 115,934,667 · ⑧ 통과.
+- **§6.7 엔진 소비처 — 「사용자 입력 → 합」으로 바뀌어도 세액 변화 없음(실측).** 건물만·토지만 × {기본 · 증축 2023-03-01(100㎡ · 증축 취득시 기준시가 2천만) · 신축 2023-03-01 · 수용(보상 2,000,000/㎡ · 보상기초 2,500,000/㎡ · 분리 보상 총액 2억/2.5억) + §77(현금 10억) · 수용(감면 없음) · 공매·경락(2억)} × 총액 300M/340M/900M: 18행 모두 결정세액·가산세·감면세액이 총액과 무관했다(예: 건물만 증축 `penaltyTax` 2,941,176 · 신축 735,294 · 수용 §77 9,272,580/감면 1,636,337 · 토지만 수용 §77 177,958,530/감면 31,404,446). §164⑧(같은 조정기간 · 양도시 부분 = 취득시 부분 · `sapEnabled`)도 총액 10M(토지분만)·15M(합) 둘 다 결정세액 0. 증축 §114의2 분모(`resolveExtensionPenaltyBase`가 `standardPriceAtTransfer`를 읽는다)도 이 경로에서는 결과가 같았다 — 소유자 분리는 분리 경로가 가산세를 따로 구한다(코드 미추적 · 결과만 실측). 임대 §97 계열·자경 §69는 자산 종류 게이트로 건물에 닿지 않는다(코드 판독).
+- DOM(수정 전, `CompanionAcquisitionCauseSection` 렌더): 건물만·토지만 × 양도가액 안분 방식 3종(기준시가 비율 · 구분 기재 · 감정평가) 모두 축 A 카드(`split-sale-std-card`)가 있고 ③에 `data-field="standardPriceAtTransfer"` 1개 · ㎡당 3,000,000 입력 2개(D-1 재현). 감정평가 basis에서도 축 A 카드의 토지 칸은 화면에 있다(Q-4 a 전제 확인).
+
+**검증**
+
+- anchor `__tests__/calc/building-std-owner-split-transfer-total.anchor.test.ts` 15건(⑧ → ④ → route): T1 건물만 총액 「340000000」 · ⑧ null · 본문 340,000,000 · 10,908,917 · T2 토지만 213,686,506 · T3 옛 총액 300M → ⑧ `buildingStandardPriceAtTransfer` 「합계가 토지분 + 건물분과 다릅니다」 · T4 건물분 빈칸 → 건물분 칸 · 토지 빈칸 → `standardPricePerSqmAtTransfer`(두 소유 모두) · T5 안분 모드 건물만·토지만 — 키 300M 유지(부분 칸을 다시 고쳐도) · ⑧ 통과 · 131,429,765 / 239,504,153(수정 전과 같음) + 헬퍼 판정(구분 기재·단건·축 B·form 없음 false · 증환지 증가분 true) · T6 감정평가 basis 토지 칸 비움 → ⑧ `standardPricePerSqmAtTransfer`(Q-4 a) / 입력 → 340M · 115,934,667 · T7 F-2 243,907,112 · T9 `transferTotalIsApportionKey: true`여도 F-2 매수 건물 키는 합으로 기록(§1.C · BA-1 회귀) · T10 구분 기재 98,312,118 · T11 술어 범위(실지·부담부증여·별개 취득·증여·양쪽 소유·주택 거짓) · T12 안분 → 구분 기재 전환: 남은 300M은 ⑧이 건물분 칸 지목 → 건물분 다시 입력하면 340M · ⑧ 통과 · T8 `validateAssetAcquisition` form 없이 throw 없음 · 옛 총액은 「합계」 오류.
+  - **수정 전 코드에서 먼저 실행**(새 심볼은 지역 대역으로 바꾼 사본): **11건 실패** — 동작 실패 9(T1·T2 총액 "" · T3 ⑧ 통과 · T4 ⑧ `standardPriceAtTransfer` · T6 둘 · T10 · T12 · T8) + 새 심볼 없음 2(헬퍼 · T11). 4건 통과(T5 둘 · T7 · T9 — 대조).
+- DOM `__tests__/components/owner-split-std-total-transfer.anchor.test.tsx` 11건: D1 건물만·토지만 × 안분 방식 3종 — `data-field="standardPriceAtTransfer"` 0 · ㎡당 칸 1 · 합계 「340,000,000원」 · 안내가 축 A 카드를 가리킴 · D2 옛 총액 300M → 「—」 · 안내 「300,000,000원」 「위 카드의 두 칸」 · D3 `transferStdIsApportionKey` → 종전 위젯(총액 칸 1 · ㎡당 칸 2) · D4 대조(F-2 두 칸 블록 · 실지취득 칸 없음) · D5 배선(실제 `CompanionAssetsSection`): 구분 기재에서 축 A 건물분 45,000,000 입력 → 저장 총액 345000000 · 합계 「345,000,000원」 / 안분에서 같은 입력 → 키 300M 유지 · 종전 위젯. **수정 전 소스로 되돌려 실행: 8건 실패**(D1 6 · D2 · D5 구분 기재), 3건 통과(D3 · D4 · D5 안분 — 대조).
+- E2E `e2e/building-std-owner-split-transfer-total.spec.ts` OT-1(건물만 · 매매 환산 · 축 A 건물분 입력 → ③ 합계 「—」 → 「340,000,000원」 · 카드 안 `data-field="standardPriceAtTransfer"` 0 · 저장 총액 340000000 · 계산 요청 본문 `standardPriceAtTransfer` 340,000,000): 수정 전 소스로 실행하면 실패(③에 종전 「양도시 기준시가 (원) *」 위젯 · 합계 요소 없음) · 수정 후 통과.
+- 뮤테이션 13종 모두 catch(원복 후 diff 확인): M1 새 술어 끔 → 18건 · M2 기록 분기 끔 → T1·T2·T6·T10·T12·D5 · M3 ⑧ 호출 끔 → T3·T4·T6·T12·T8 · M4 기록의 안분 키 제외 끔 → T5 둘·D5 안분 · M5 ⑤ 분기 끔 → D1 6·D2·D5 · M6 opts 게이트를 ∨ 전체로 → T9 · M7 ⑤ 안분 키 prop 무시 → D3·D5 안분 · M8 ⑧ form 판정 끔 → T5 둘 · M9 헬퍼 축 B 조건 제거 → 헬퍼 테스트 · M10 `CompanionAssetsSection` → 카드 배선 끊음 → D5 안분 · M11 「합과 다름」 제거 → T3·T12·T8 + 기존 K2 · M12 `engine-std-price-at-transfer` 헬퍼 갈래 끔 → 기존 `transfer.route.primary-apportion-key-std`·`engine-std-price-at-transfer`·`rental-proration-std-price-validate` anchor 다수 · M13 술어의 `!isSeparateAcquisition` 제거 → T11.
+- madge: 변경 전 이 HEAD 실측 **1,134건** · `building-std-two-parts` 포함 4건 · `bundled-sale-mode` 포함 0건 → 변경 후 1,134 · 4 · 0(지시서 기준선 1,133은 이 HEAD에서 1,134로 쟀다 — 변경 전후 같음).
+- `npx tsc --noEmit` 0건 · eslint(변경·신규 파일) 0건.
+- 회귀: `__tests__/{calc,components,api,lib,stores,tax-engine}` 5,844파일을 150파일 청크 39개로 실행 — **실패 0**(5,843파일 통과 · 1파일 skip · 75,893건 통과 · 14 skip · 307 todo).
+- E2E 회귀(E2E_PORT=3101 · `--retries=0`): 새 OT-1 + 소유자 분리(`selfOwns`)를 시드하는 spec 전부(18개)와 `building-std-apportioned-two-parts`(BA-1~3) · `bundled-apportion-key-gb-cb` · `sale-split-unentered-notice` · `transfer-sidebar-asset-kind-amounts` — 첫 실행 77건 중 1건 실패(`transfer-self-owns-filing-form` — 아래 시료 표) → 시드 수정 후 그 spec 포함 나머지 11 spec 116건 통과(앞 실행의 76건 통과분과 합쳐 192건). `transfer-validation-field-jump`(입력칸 이동 전수): 812 통과 · 20 skip(기존) · 3 타임아웃(감면 행 `new_99_3`·`unsold_98_6`·`unsold_98_7` — 30초 대기 초과) → 그 3건을 `-g`로 단독 재실행하니 통과(같은 이름 7건).
+
+**갱신한 기존 시료(Q-2 a — 옛 저장 모양이 새 ⑧에 막힌다)**
+
+vitest 시료는 0건이었다(§6.6-5 grep 후보 21파일 포함 — 회귀 전 파일 통과). E2E 1건:
+
+| 파일 | 왜 막혔나 | 바꾼 것 | 단언 |
+|---|---|---|---|
+| `e2e/transfer-self-owns-filing-form.spec.ts` | 건물만 소유 · 매매 환산 시드가 양도시 토지분을 `landStandardPriceAtTransfer: 240,000,000`(총액)만으로 넣고 ㎡당 공시지가·양도 면적이 없다 → 새 ⑧ `standardPricePerSqmAtTransfer`(「양도시 토지 공시지가(원/㎡)와 토지 면적을 입력하세요」)에서 멈춰 결과 화면이 뜨지 않았다(§6.7 「㎡당 값 없이 토지분만 저장된 옛 자산」의 실제 사례). 현재 화면은 토지분을 ㎡당 × 면적으로만 쓴다(`TransferLandStdFields.writeLandStd`) | `standardPricePerSqmAtTransfer: "2400000"` · `transferArea: "100"` 추가(2,400,000 × 100 = 240,000,000 = 기존 토지분 · 총액 300M = 240M + 60M) | 그대로(토지 컬럼 미표시 · 합계 = 건물분) |
+
+**§6.4 초안과 다른 점**
+- 헬퍼 import는 `transfer-tax-api-helpers`가 아니라 정의 파일 `transfer-tax-api-asset-basics`(재수출 경유를 피함). 파라미터 타입도 `AssetForm` import 대신 구조 타입(순환 +1 회피 — 실측).
+- `BuildingStdTwoPartsTotal`에 `partsWhere` 추가 — 옛 총액 안내의 「아래 두 칸」이 소유자 분리에서는 위 카드라 틀린 위치를 가리켰다.
+- ⑧ 위치는 「취득 당시 기준시가」 요구 **뒤**, 「양도 당시 기준시가」 요구 **앞**(§6.4 「:572 앞」과 같은 자리).
+
+**남은 확인 필요**
+- 일괄양도 안분 모드의 소유자 분리 건물 안분 키(V-11 · Q-3 a로 제외 유지) — 이 모드에서는 ③ 종전 위젯과 판매 블록이 같은 총액 필드를 함께 그린다(D5 안분 · 종전과 같음).
+- 감정평가가액 basis(건물만)에서도 합계용 토지 ㎡당 공시지가를 요구한다(Q-4 a 한계) — 그 값은 계산에 쓰이지 않는다.
+- 모드 전환: 안분 → 구분 기재로 바꾸면 남은 키(토지분만 등)는 ⑧ 「합과 다름」이 건물분 칸을 지목한다(T12 — 막다른 길 아님). 구분 기재 → 안분이면 합이 키로 남는다(종전 「총액 = 사용자 입력」과 다를 수 있다 · 안분 키 값 자체는 V-11).
+- ⑤·기록은 `splitMode`(Step1 state)로, ⑧은 `form.assetSplitMode`로 축 B를 판정한다. Step1이 모드 변경 때 `assetSplitMode`를 쓰므로 보통 같지만, 저장된 선택이 없는 옛 폼에서 「companion 화면 · 전 자산 지분」이면 ⑤는 안분 키 아님 · ⑧은 축 B로 읽을 수 있다(재지 않음).
+- `CompanionAcqPurchaseBlock`이 D2·P4 B(`d2On`·`buildingCarryoverOn`)로 열리는 비매매 경로는 새 술어(매매만)가 거짓이라 종전 위젯 그대로다. `landCauseMixActive` 주석상 소유자 분리와 상호 잠금이지만 화면 실측은 하지 않았다(§2.B-4 그대로).
+- ㎡당 값 없이 `landStandardPriceAtTransfer`만 저장된 옛 자산은 새 ⑧이 ㎡당 칸을 요구한다(④·V7은 토지분 총액으로 후퇴 — 새 ⑧이 더 엄격하다). E2E 시드 1건이 이 모양이었다(위 표). 사용자 이력에 이런 저장값이 있는지는 확인 못 함 — 있으면 ㎡당 칸을 다시 입력해야 계산된다(Q-2 a 관례).
+- 다건(합산 계산) 경로는 재지 않았다(§2.B-11).
+- 별건(이번 PR 전부터 · probe 실측): 토지만 소유(land_only) 자산에 증축 2023 입력이 있으면 결과 `penaltyTax`가 2,941,176이다(건물만 소유와 같은 값 · 결정세액과는 별도 필드). 건물을 소유하지 않는 납세자에게 건물 증축 가산세(§114의2) 값이 잡히는 것이 맞는지, 그 입력 칸이 토지만 소유 화면에 보이는지(잔재로만 생기는지) **확인 필요**.
+
+**리뷰 반영 (2026-12-24 · 확정 지적 2건 — 같은 결함)**
+
+- 결함: 축 A 카드(`CompanionAcqDateSection` → 「양도시 기준시가 (§99①1호 가목·나목)」)는 「취득가액 산정 방식」 라디오보다 위에 있고 자산 기본값은 실지취득(`useEstimatedAcquisition: false`)이다. 그래서 보통 순서는 「부분 칸 → 환산 선택」이다. 그런데 V-6 기록 갈래는 `TRANSFER_KEYS`를 건드린 패치에서만 총액을 썼고, 환산 라디오 패치(`{ useEstimatedAcquisition: true }`)에는 부분 키가 없다. 그 결과 총액이 ""로 남고 ③ 합계는 「—」(안내 없음)였으며, ⑧은 건물분 칸을 지목하며 「전에 저장한 값이거나 공시지가 조회가 토지분만 쓴 값」이라는 틀린 사유를 댔다. 수정 전 재현: 새 anchor T13 4건 실패(총액 "" · 문구에 「전에 저장한 값」) · DOM 하네스 1건 실패 · E2E OT-2 실패(합계 「—」).
+- 수정 `lib/calc/building-std-two-parts.ts` (370 → 378줄 · **새 import 없음**): `withBuildingStdTotals`에서 V-6 갈래가 부분 키 패치가 아니어도 「V-6 밖 → V-6 안」 진입 패치면 V-2 갈래처럼 다시 쓴다. 조건은 `ownerSplit`(= 새 술어 ∧ ¬`opts.transferTotalIsApportionKey`) ∧ 같은 `assetKind` ∧ `!buildingStdOwnerSplitTransferApplies(prev)` ∧ 기대값 ≠ ""이다. 진입 패치에는 환산 선택·같은 날·소유 구분·취득원인·양도유형·PHD 해제가 들어간다. 칸이 덜 찼으면 저장값을 그대로 두고 ⑧이 빠진 칸을 지목한다. 자산 종류 변경은 종전 원칙대로 쓰지 않는다(되돌리면 복원).
+- ⑧ 문구: `transferPartsError`에서 총액이 비어 있고 부분은 다 찬 경우에는 「합계가 아직 기록되지 않았습니다. 토지 공시지가나 건물 기준시가를 다시 입력하면 합계(토지분 + 건물분)를 계산합니다」(`UNRECORDED`)를 쓴다. 옛 값이 남은 경우에만 `STALE`(「전에 저장한 값…」)을 쓴다. 지목 칸은 같다(`buildingStandardPriceAtTransfer`). F-2·부담부증여·V-5 양도시 절반도 같은 함수를 지난다. 취득시 절반(`buildingStdAcqPartsError`)·V-2(`derivedSaleStdKeyError`) 문구는 바꾸지 않았다.
+- ⑤ `BuildingStdTwoPartsTotal`: 총액이 비어 있고 기대값이 있으면 「—」 아래에 안내(`{testId}-unrecorded` 「… 합계가 아직 기록되지 않았습니다. {partsWhere} 중 토지 공시지가나 건물 기준시가를 다시 입력하면 합계를 계산합니다.」 · amber 다크 짝)를 그린다. 공용 컴포넌트라 F-2 등 다른 합계에도 같은 조건으로 나온다.
+- 남는 경로: 일괄양도 안분 → 구분 기재 전환이나 자산 삭제로 안분 키 상태에서 벗어나는 것은 폼 단위 변경이라 이 자산의 `updateAsset`을 지나지 않는다. 그래서 진입 기록이 없다. 남은 값이 「합과 다름」이면 ⑧ `STALE`이 건물분 칸을 지목하고(T12 — 이때 「전에 저장한 값」은 사실이다), 비어 있으면 `UNRECORDED` 안내가 나온다. 둘 다 부분 칸 하나를 다시 입력하면 풀린다(막다른 길 아님). 모드 전환 핸들러에서 쓰려면 기록 지점을 넓혀야 하므로 이번 수정에서는 하지 않았다.
+- 테스트 (수정 전 실패 → 수정 후 통과)
+  - anchor T13 5건(통과 20/20):
+    - 건물만·토지만: 실지취득 부분 입력 → 환산 → 취득시 → 총액 340000000 · 취득시 15000000 · ⑧ null.
+    - 취득일 다름 → 같은 날, 양쪽 소유 → 건물만: 진입 패치에서 340000000.
+    - 대조(수정 전에도 통과): 덜 참 → "" · ⑧ 건물분 칸 · 안분 키 300M 유지 · 토지 → 건물 종류 변경 300M 유지.
+    - 빈 총액 ⑧ 문구에 「전에 저장한 값」 없음.
+  - DOM(통과 13/13):
+    - D2b 빈 총액 → `-unrecorded` 안내 · `-legacy` 없음.
+    - D5 실제 `CompanionAssetsSection`: 실지취득에서 축 A 건물분 입력(총액 "") → `input[type=radio][value=estimated]` 클릭 → `useEstimatedAcquisition` true · 총액 340000000 · 「340,000,000원」.
+  - E2E OT-2(`e2e/building-std-owner-split-transfer-total.spec.ts`): 실지취득 시드 → 축 A 건물분 → 환산 라디오 → 「340,000,000원」 · 저장 총액 340000000. 진입 분기를 끈 사본에서는 「—」로 실패했다.
+  - 뮤테이션: 진입 분기 끔 → T13 3 · D5 1 · OT-2 실패. 같은 `assetKind` 조건 제거 → T13 「쓰지 않는 경우」 실패. 둘 다 원복했다.
+- 회귀
+  - `scripts/test-graph-closure.mjs`로 고른 3,557파일(변경 두 파일 기준)을 450파일 청크 8개로 돌렸다. **실패 0**(48,476건 통과 · 4 skip · 307 todo).
+  - E2E(E2E_PORT=3101 · `--retries=0`): 합계 testid를 쓰는 11 spec(OT-1·OT-2 포함 · `building-std-apportioned-two-parts` BA-1~3 · `building-std-two-parts` · `building-owner-split-std-parts` · `building-bg-std-parts` · `bg-axis-b-share-building-std-parts` · `building-land-sec164-button` · `carryover-building-owner-split-std` · `std-price-year-pre1985` · `transfer-bg-mixed-use` · `transfer-self-owns-filing-form`) 32건 통과.
+  - `npx tsc --noEmit` 0건 · eslint(변경 파일) 0건.
+  - madge는 새 import가 없어 다시 재지 않았다.
 
 ## 7. 검증 기록
 
