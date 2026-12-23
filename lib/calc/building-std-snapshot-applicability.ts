@@ -25,6 +25,7 @@
  *
  *  · `-redev-phd` — 재개발 §164⑦ 환산 섹션의 가시성 5중 게이트
  *  · `-redev-prior-acq` — 재개발 §164⑦ 괄호 단서(§164⑧ 준용)의 전기 건물 기준시가. 준용이 적용되는 동안만
+ *  · `-phd-prior-acq` — 일반 주택 3-시점 환산(보조 카드·이월과세 포함)의 같은 전기 건물 기준시가
  *  · `-red{조문}-phd` — 감면 조문 PHD 환산(§164⑦). 그 조문이 후보에 있고 PHD 모드가 켜졌는가
  *  · `-mx-housing-{acq|transfer}` — 겸용 주택분 나목(S3-2). 그 시점의 나목이 아직 **쓰이는가**
  *    (PHD ON·용도변경 상가→주택으로 술어가 거짓이 되면 계산서는 어디에도 쓰이지 않는다)
@@ -34,6 +35,10 @@
  */
 import { isRedevPhdSectionActive } from "@/lib/calc/redev-phd-trigger";
 import { resolveRedevPhdProviso } from "@/lib/calc/redev-phd-same-sum";
+import { resolvePhdProviso } from "@/lib/calc/phd-same-sum";
+import { phdPayloadActive } from "@/lib/calc/phd-toggle-scope";
+import { phdFillAssistVisible } from "@/lib/calc/phd-converted-housing-price";
+import { successorAptPhdAssistView } from "@/lib/calc/redev-successor-phd-assist";
 import { idOfSnapshotKey, redPhdArticle } from "@/lib/calc/building-std-snapshot-keys";
 import {
   needsMixedHousingBuildingStdAtAcq,
@@ -196,6 +201,17 @@ export function isBuildingStdSnapshotApplicable(
     if (!asset || !("redevPhdPriorBasis" in asset)) return true;
     const split = fractionalSplitAxisOf(inputData);
     return isRedevPhdSectionActive(asset, split) && resolveRedevPhdProviso(asset as unknown as AssetForm, split).kind === "applied";
+  }
+
+  // 일반 주택 3-시점 환산의 전기 건물 기준시가 — 환산 경로(④가 싣는다)나 계산 보조 카드에서 준용이 적용되는 동안만.
+  if (/-phd-prior-acq$/.test(key)) {
+    const asset = findAsset(inputData, idOfSnapshotKey(key));
+    if (!asset || !("phdPriorBasis" in asset)) return true;
+    const form = asset as unknown as AssetForm;
+    const view = successorAptPhdAssistView(form) ?? form;
+    // 취득시 토지 단가를 §164④ 등급가액으로 환산하면 양도일이 있어야 합계를 낸다 — 여기서는 판정하지 않고 통과시킨다.
+    if (!phdPayloadActive(form) && !phdFillAssistVisible(view)) return false;
+    return !form.phdLandPricePerSqmAtAcq || resolvePhdProviso(view, "").kind === "applied";
   }
 
   // 겸용 주택분 나목(S3-2) — 노출·전송·⑧과 **같은 술어**. 입력이 술어를 거짓으로 돌리면 이 계산서는 쓰이지 않는다.

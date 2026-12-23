@@ -4,6 +4,7 @@
  * `ResultPdfDocument.tsx`에서 분리했다(800줄 정책). 그 파일은 문서 전체의 조립을 맡고,
  * 여기는 양도세 세목 섹션만 맡는다. 방향은 한쪽뿐이다(문서 → 여기).
  */
+import type { Sec164_8AppliedDetail } from "@/lib/tax-engine/sec164-7-proviso";
 import { Fragment } from "react";
 import { splitPartIncidentalNote } from "@/components/calc/results/transfer/split-acq-text";
 import { gbPartIncidentalNote } from "@/components/calc/results/transfer/split-acq-text";
@@ -262,6 +263,7 @@ function LossOffsetTable({ lossTable }: { lossTable: R[] }) {
 export function TransferSplitSection({ r, phdApartment }: { r: R; phdApartment?: boolean }) {
   const sd = r.splitDetail as R | undefined;
   const phd = r.preHousingDisclosureDetail as R | undefined;
+  const phdProviso = phd?.sec164_8 as Sec164_8AppliedDetail | undefined;
   if (!sd) return null;
   const land = sd.land as R;
   const bldg = sd.building as R;
@@ -290,6 +292,12 @@ export function TransferSplitSection({ r, phdApartment }: { r: R; phdApartment?:
         <View style={s.table}>
           <View style={s.row}><Text style={s.lbl}>취득시 토지+건물 기준시가 합계</Text><Text style={s.val}>{fmt(phd.sumAtAcquisition)}</Text></View>
           <View style={s.row}><Text style={s.lbl}>최초공시일 토지+건물 기준시가 합계</Text><Text style={s.val}>{fmt(phd.sumAtFirstDisclosure)}</Text></View>
+          {phdProviso && (
+            <>
+              <View style={s.row}><Text style={s.lbl}>전기 토지+건물 기준시가 합계</Text><Text style={s.val}>{fmt(Math.floor(phdProviso.priorSum))}</Text></View>
+              <View style={s.row}><Text style={s.lbl}>§164⑧ 준용 분모 (보유월수 {phdProviso.holdingMonths} ÷ 조정월수 {phdProviso.adjustMonths})</Text><Text style={s.val}>{fmt(phdProviso.denominator)}</Text></View>
+            </>
+          )}
           <View style={s.rowBg}><Text style={s.lbl}>{phdConvertedPriceName(phdApartment)} (취득시)</Text><Text style={s.valAccent}>{fmt(phd.estimatedHousingPriceAtAcquisition)}</Text></View>
           <View style={s.row}><Text style={s.lbl}>총 환산취득가</Text><Text style={s.val}>{fmt(phd.totalEstimatedAcquisitionPrice)}</Text></View>
         </View>

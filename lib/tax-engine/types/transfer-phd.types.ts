@@ -4,6 +4,8 @@
  * 소득세법 시행령 §164⑦ 기반.
  * 800줄 정책 준수를 위해 `transfer.types.ts`에서 분리. 하위 호환을 위해 본체에서 재수출됨.
  */
+import type { Sec164_7PriorInputs } from "../sec164-7-proviso";
+import type { Sec164_8AppliedDetail } from "../sec164-7-proviso";
 
 /**
  * 개별주택가격 미공시 취득 시 환산취득가액 3-시점 계산 입력
@@ -18,7 +20,12 @@
  *   P_A_est = Math.floor(firstDisclosureHousingPrice × Sum_A / Sum_F)
  *   totalEstAcq = Math.floor(totalTransfer × P_A_est / transferHousingPrice)
  */
-export interface PreHousingDisclosureInput {
+export interface PreHousingDisclosureInput extends Sec164_7PriorInputs {
+  /**
+   * 취득일(이월과세는 증여자 취득일) — §164⑦ 산식 괄호 단서(§164⑧ 준용) 판정용. 엔진 호출부가 채운다(요청에 싣지 않는다).
+   * 안 넘기면 괄호 단서를 판정하지 않는다(겸용주택 경로).
+   */
+  acquisitionDate?: Date;
   /** 최초 고시일 (개별주택가격이 처음 고시된 날, 사용자 직접 입력) */
   firstDisclosureDate: Date;
   /** 최초 고시 개별주택가격 P_F (원) */
@@ -111,6 +118,8 @@ export interface PreHousingDisclosureResult {
 
   /** 추정 취득시 개별주택가격 P_A_est = floor(P_F × Sum_A / Sum_F) */
   estimatedHousingPriceAtAcquisition: number;
+  /** [echo] §164⑦ 산식 괄호 단서(§164⑧ 준용)로 최초공시일 합계를 대신한 분모의 내역 — 준용했을 때만 */
+  sec164_8?: Sec164_8AppliedDetail;
 
   /** 취득시 토지 기준시가 (= landPricePerSqm × area) */
   landStdAtAcquisition: number;
