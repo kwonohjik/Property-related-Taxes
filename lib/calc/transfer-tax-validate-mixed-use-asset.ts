@@ -32,7 +32,7 @@ import { isMixedUsePerPartAcq, mixedUsePhdEffective } from "./mixed-use-part-acq
 import { validateMixedUsePartAcq } from "./transfer-tax-validate-mixed-use-part-acq";
 import { isMixedUseSplitTransfer } from "@/lib/tax-engine/data/mixed-use-split-era";
 import { mixedUseExtensionError } from "./house-footprint-extension";
-import { mixedPhdDirectInputAvailable } from "./mixed-use-phd-same-sum";
+import { mixedPhdDirectPriceOpen } from "./mixed-use-phd-same-sum";
 import { mixedPhdProvisoMessage } from "./mixed-use-phd-same-sum";
 
 /**
@@ -276,7 +276,13 @@ export function validateMixedUseAsset(
  * PHD(§164⑦ 3-시점 환산) 입력 칸 검증 — 겸용 일반 양도와 겸용 부담부증여(상속·증여 취득 · PR-7b-7a-2)가 같이 쓴다.
  * ④(`buildMixedUsePayload`)는 필수 값이 다 찼을 때만 PHD 입력을 싣는다 — 빠지면 주택분 §164⑦ 가액을 만들 수 없다.
  */
-export function mixedUsePhdFieldError(asset: AssetForm, label: string, formTransferDate: string | undefined): string | null {
+export function mixedUsePhdFieldError(
+  asset: AssetForm,
+  label: string,
+  formTransferDate: string | undefined,
+  /** 지분 분할 취득(축 B) — 부담부증여 담보 승 판정을 ④와 맞춘다 */
+  isFractionalSplit?: boolean,
+): string | null {
   if (!asset.phdFirstDisclosureDate) return fieldError("phdFirstDisclosureDate", `${label}: 최초 고시일을 입력하세요.`);
   // §164⑦ 게이트 — 취득일(의제취득일 1985-01-01 반영) ≥ 최초고시일이면 취득당시 고시분 존재 → 3-시점 환산 대상 아님
   // 단서 구간(2005.4.30. 전 상속·증여)은 토글이 필수라 「끄고 직접 입력」 안내가 순환한다(사용자 결정 R-1) — 고시일을 고치게 한다.
@@ -314,9 +320,11 @@ export function mixedUsePhdFieldError(asset: AssetForm, label: string, formTrans
       return fieldError("phdCommercialBuildingStdPriceAtFirst", `${label}: 4부분 안분 — 최초고시 상가건물 기준시가를 입력하세요. (홈택스 조회)`);
     }
   }
-  // §164⑦ 산식 괄호 단서(§164⑧ 준용) — 겸용은 전기 자료를 받지 않아 막는다. 환산을 끌 수 있으면 토글로 보낸다. 엔진 거울.
-  const proviso = mixedPhdProvisoMessage(asset, formTransferDate ?? "");
-  if (proviso)
-    return fieldError(mixedPhdDirectInputAvailable(asset) ? "usePreHousingDisclosure" : "phdLandPricePerSqmAtFirst", `${label}: ${proviso}`);
+  // §164⑦ 산식 괄호 단서(§164⑧ 준용) — 겸용은 전기 자료를 받지 않아 막는다. 환산을 끌 수 있으면 토글로, 끌 수 없으면 준용 가액 칸으로 보낸다. 엔진 거울.
+  const proviso = mixedPhdProvisoMessage(asset, formTransferDate ?? "", isFractionalSplit);
+  if (proviso) {
+    if (!mixedPhdDirectPriceOpen(asset, formTransferDate ?? "", isFractionalSplit)) return fieldError("usePreHousingDisclosure", `${label}: ${proviso}`);
+    if (!(parseAmount(asset.mixedAcqHousingPrice) > 0)) return fieldError("mixedAcqHousingPrice", `${label}: ${proviso}`);
+  }
   return null;
 }

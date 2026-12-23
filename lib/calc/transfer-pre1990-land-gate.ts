@@ -24,6 +24,7 @@ import {
   LAND_PRICE_NOTICE_START,
   commercialAcquisitionDate,
 } from "./transfer-pre1990-commercial-bridge";
+import { acqEstimatedLeaf } from "./acq-estimated-leaf";
 
 /**
  * §164④ 게이트가 보는 취득일 — **상속은 상속개시일**이 취득일이다.
@@ -50,6 +51,7 @@ export function pre1990LandGateAcquisitionDate(asset: AssetForm): string {
  *    전에 취득한 토지의 취득당시의 기준시가는 …」)이 명시한 기간 요건
  * 4. post-1985 증여 배제 — §163⑨ 신고가액이 취득당시 실지거래가액으로 확인 가능하므로
  *    토지등급 환산 대상이 아니다(PR#731)
+ * 5. 매매는 ④ 유효 방식이 환산일 때만(2026-12-23 · pre1990-latch-residue Q-1 a) — 실가·감정·매매사례로 바꾼 뒤 남은 래치 배제
  *
  * ⚠️ **§163⑨1호의 ②(가목) 산출용 게이트와 혼동하지 말 것.** 그쪽(`hasPre1990ForSec164`)은
  *    override를 켜지 않으므로 `pre1990Enabled` 래치를 조건에 넣지 않는다.
@@ -65,6 +67,12 @@ export function hasPre1990LandEstimation(asset: AssetForm): boolean {
   if (asset.acquisitionCause === "gift" && (asset.acquisitionDate ?? "") >= "1985-01-01") {
     return false;
   }
+
+  // 매매는 「환산」을 골랐을 때만 — 래치는 「실가·감정·매매사례」로 바꿔도 남는다(그 칸은 실가 모드에서 숨는다 ·
+  //   `components/calc/transfer/acq-std-price-branch.ts`). 법 §97①1호 단서: 실지거래가액을 확인할 수 없는 경우에 한정하여 환산.
+  //   방식은 ④와 같은 유효 leaf로 본다(원시 플래그면 부담부증여 「useEst + 감정 잔재」에서 ④와 갈라진다).
+  //   의제취득일 전 상속 등은 토글이 화면 모드 신호라 손대지 않는다(계획서 `docs/00-pm/pre1990-latch-residue.plan.md` Q-1·Q-2 a).
+  if (asset.acquisitionCause === "purchase" && !acqEstimatedLeaf(asset).isEstimated) return false;
 
   return true;
 }

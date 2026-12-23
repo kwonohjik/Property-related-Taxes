@@ -278,7 +278,8 @@ export function buildPropertyPayload(formInput: TransferFormData, filingUnitAmen
     // 상속: (b) 취득가액 소스 단일화 — fixedAcquisitionPrice(현행 직접입력) 우선, 없으면 publishedValueAtInheritance(신고가액).
     // 통합 UI(P2b)가 상속 fixedAcq 입력을 제거하면 publishedValue로 자동 전환(과도기 fallback, mirror-pattern 3중).
     acquisitionPrice: (() => {
-      if (isEstimated || isAppraisal || isSalesCase) return 0;
+      // 1990 전 토지 등급 환산(`hasPre1990`)은 엔진이 취득가액을 산출한다 — 단건 ④와 같이 0(pre1990-latch-residue Q-3 a).
+      if (hasPre1990 || isEstimated || isAppraisal || isSalesCase) return 0;
       const raw =
         acquisitionCause === "inheritance"
           ? parseAmount(primary?.fixedAcquisitionPrice ?? "0") ||
@@ -332,7 +333,8 @@ export function buildPropertyPayload(formInput: TransferFormData, filingUnitAmen
     // 공란이면 싣지 않는다(`|| undefined`) — 단건 ④ `primaryEngineStdPriceAtTransfer`와 같은 형태. 상업용건물 환산은 이 칸이 아니라
     //   `commercialBuildingValuation`의 호별고시가로 환산하므로 공란이다 — 0을 보내면 ⑫ `.positive()`가 400을 낸다.
     //   이월과세 일반 환산은 단건과 같은 leaf(`primaryEngineStdPriceAtTransfer` — 증여자 양도시 기준시가)다.
-    standardPriceAtTransfer: isCarryoverGeneral && primary
+    //   1990 전 토지 등급 환산도 단건 leaf다(자산 칸 — 의제취득일 전 상속은 useEst가 꺼져 있어 종전엔 분모를 빠뜨렸다 · pre1990-latch-residue Q-3 a).
+    standardPriceAtTransfer: (isCarryoverGeneral || hasPre1990) && primary
       ? primaryEngineStdPriceAtTransfer(primary, form)
       : isEstimated ? parseAmount(primary?.standardPriceAtTransfer ?? "") || undefined : undefined,
     // ⑬ §164⑧ 동일조정기간 환산 — 단건과 같은 빌더(단일 소스)
@@ -349,7 +351,8 @@ export function buildPropertyPayload(formInput: TransferFormData, filingUnitAmen
     // ⑬ 개별주택가격 미공시 취득 3시점 환산(영 §164⑦) — 단건 ④와 **같은 빌더·같은 인자**(자산 토글 축 + 이월과세 증여자 환산 축 합집합 `phdPayloadActive`).
     //    겸용 판정도 단건(`transfer-tax-api.ts` `isMixed`)과 같은 식 — 겸용은 ⑧·⑫가 막지만 상수로 박지 않는다. ⑭(`route-property-input.ts`)가 최초 고시일을 Date로 옮긴다.
     ...(primary ? buildPreHousingDisclosurePayload(primary, primary.assetKind === "housing" && !!primary.isMixedUseHouse, form.transferDate) : {}),
-    acquisitionMethod: isSalesCase ? "salesCase" : isAppraisal ? "appraisal" : isEstimated ? "estimated" : "actual",
+    // 1990 전 토지 등급 환산은 "actual"로 보낸다 — 단건 ④(`transfer-tax-api.ts` `hasPre1990 || …`)와 같다(엔진 STEP 0.4가 환산 · Q-3 a).
+    acquisitionMethod: hasPre1990 ? "actual" : isSalesCase ? "salesCase" : isAppraisal ? "appraisal" : isEstimated ? "estimated" : "actual",
     // 개산공제(§163⑥) base 축소용 지분율 — 금액 필드와 달리 **기준시가는 raw 100% 유지**하고
     // 엔진이 개산공제 지점에서만 적용한다(단건 정본 `transfer-tax-api.ts:205-207`).
     ownershipRatio: primaryFractional ? primaryRatio : undefined,

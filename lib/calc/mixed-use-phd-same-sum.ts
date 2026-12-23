@@ -2,6 +2,8 @@
  * 겸용주택 3-시점 환산의 §164⑦ 산식 괄호 단서(§164⑧ 준용) — ⑤ 안내·⑧ 차단의 단일 소스.
  *
  * 전기 자료를 받지 않으므로 준용 대상이면 계산하지 않는다(사용자 결정 Q-3 (a)). 엔진(`calcHousingEstimatedAcq`)도 같은 술어로 막는다.
+ * 2005.4.30. 전 상속·증여는 환산을 끌 수 없어(R-1) 준용해 구한 가액을 이 패널 안의 칸(`mixedAcqHousingPrice`)으로 받는다
+ * (계획서: docs/00-pm/mixed-163-9-direct-housing-price.plan.md).
  * 합계 식은 엔진과 같다 — 보유 중 용도변경이 있으면 시점별 면적이 다르고(Case B), Case A는 상가건물 기준시가까지 더한다.
  * 계획서: docs/00-pm/sec164-7-proviso-164-8-calc.plan.md
  */
@@ -69,15 +71,21 @@ function mixedPhdNeedsSec164_8(asset: AssetForm, transferDate: string): boolean 
   });
 }
 
-/** 2005.4.30. 전 상속·증여는 환산을 끌 수 없어(R-1) 직접 입력할 칸이 없다. */
-export function mixedPhdDirectInputAvailable(asset: AssetForm): boolean {
-  return mixedSec163_9CompareOf(asset)?.era !== "clause";
+/** 2005.4.30. 전 상속·증여인가 — 환산을 끌 수 없다(R-1). `isFractionalSplit`은 부담부증여 담보 승 판정용(④와 같은 값을 넘긴다). */
+const cannotTurnOff = (asset: AssetForm, isFractionalSplit?: boolean): boolean =>
+  mixedSec163_9CompareOf(asset, isFractionalSplit)?.era === "clause";
+
+/** ⑤ 칸 노출 = ⑧ 요구 = 엔진이 읽는 조건: 준용 대상이고 환산을 끌 수 없을 때만 준용 가액을 직접 받는다. */
+export function mixedPhdDirectPriceOpen(asset: AssetForm, transferDate: string, isFractionalSplit?: boolean): boolean {
+  return cannotTurnOff(asset, isFractionalSplit) && mixedPhdNeedsSec164_8(asset, transferDate);
 }
 
-/** 준용 대상이면 안내 문구, 아니면 null (⑤·⑧ 공용) */
-export function mixedPhdProvisoMessage(asset: AssetForm, transferDate: string): string | null {
+export const MIXED_PHD_DIRECT_PRICE_LABEL = "취득당시 주택가액(§164⑧ 준용)";
+
+/** 준용 대상이면 안내 문구, 아니면 null (⑤·⑧ 공용) — 직접 받은 가액이 있어도 문구는 그대로다(⑤는 칸과 함께 계속 보인다). */
+export function mixedPhdProvisoMessage(asset: AssetForm, transferDate: string, isFractionalSplit?: boolean): string | null {
   if (!mixedPhdNeedsSec164_8(asset, transferDate)) return null;
-  return mixedPhdDirectInputAvailable(asset)
-    ? `${sec164_8UnsupportedMessage()}. 「취득 당시 개별주택가격 미공시」를 끄고 취득시 개별주택공시가격 칸에 준용해 산정한 가액을 직접 입력하세요.`
-    : `${sec164_8UnsupportedMessage()}. 2005.4.30. 전에 상속·증여받은 겸용주택은 환산을 끄고 직접 입력하는 방법도 없어 이 앱으로 계산할 수 없습니다. 두 시점의 공시지가·건물 기준시가가 맞는지 확인하세요.`;
+  return cannotTurnOff(asset, isFractionalSplit)
+    ? `${sec164_8UnsupportedMessage()}. 「${MIXED_PHD_DIRECT_PRICE_LABEL}」 칸에 준용해 산정한 가액을 직접 입력하세요.`
+    : `${sec164_8UnsupportedMessage()}. 「취득 당시 개별주택가격 미공시」를 끄고 취득시 개별주택공시가격 칸에 준용해 산정한 가액을 직접 입력하세요.`;
 }

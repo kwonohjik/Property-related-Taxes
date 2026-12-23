@@ -276,7 +276,7 @@ export function calcCommercialGainSplit(
    * 🔴 자산 단위 **공통** 자본적지출·양도비의 **상가분 안분분**(2026-08-07 W-3).
    * 주택분과 **같은 헬퍼·같은 축**을 쓴다 — 자본적지출=취득시 · 양도비=양도시(§100② 후문).
    */
-  // ⚠️ PHD(§164⑦ 미공시) + 단서 조합에서는 `acquisitionStandardPrice.housingPrice`가 부재라
+  // ⚠️ PHD(§164⑦ 미공시) + 단서 조합에서는 `acquisitionStandardPrice.housingPrice`가 비었거나 남은 값이라
   //    주택분 분자가 0이 되어 **상가분이 나목 전액을 흡수**한다(F18). PHD가 역산한 취득시
   //    개별주택가격(P_A_est)을 주입해 축을 복원한다. 주택분(`applyHousingProviso`)과 같은 축이라
   //    두 파트의 합이 나목과 정확히 일치한다(잔액 흡수).

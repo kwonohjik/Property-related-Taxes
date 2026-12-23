@@ -367,6 +367,8 @@ describe("B. 공유 키 `pre1990*`·`acquisitionArea` — 이 상태에서 다�
       acquisitionDate: "1984-05-01",
       actualSalePrice: "1,200,000,000",
       pre1990Enabled: true,
+      // 매매 토지의 등급 환산은 「환산」일 때만 성립한다(방식 축 — docs/00-pm/pre1990-latch-residue.plan.md Q-1 a). 갱신 전: 래치만으로 true.
+      useEstimatedAcquisition: true,
       ...SEC164_FILLED,
     } as unknown as AssetForm;
     expect(hasPre1990LandEstimation(land)).toBe(true);

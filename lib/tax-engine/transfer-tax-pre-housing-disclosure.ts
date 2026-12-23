@@ -161,7 +161,10 @@ export function calcPreHousingDisclosureGain(
     throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, SEC164_7_PRIOR_REQUIRED_MESSAGE);
   }
   const sec164_8 = proviso?.kind === "applied" ? proviso.detail : undefined;
-  const P_A_est = sumAtFirstDisclosure > 0
+  const direct = input.acquisitionHousingPriceDirect;
+  const P_A_est = direct !== undefined
+    ? direct
+    : sumAtFirstDisclosure > 0
     ? safeMultiplyThenDivide(firstDisclosureHousingPrice, sumAtAcquisition, sec164_8?.denominator ?? sumAtFirstDisclosure)
     : 0;
 
@@ -370,6 +373,7 @@ export function calcPreHousingDisclosureGain(
     sumAtTransfer,
     estimatedHousingPriceAtAcquisition: P_A_est,
     ...(sec164_8 ? { sec164_8 } : {}),
+    ...(direct !== undefined ? { acquisitionHousingPriceDirect: true as const } : {}),
     landStdAtAcquisition,
     buildingStdAtAcquisition: buildingStdPriceAtAcquisition,
     landStdAtFirstDisclosure,
