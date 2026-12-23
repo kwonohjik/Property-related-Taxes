@@ -46,5 +46,19 @@ export function multiParcelSec163_9Proviso1Asset(asset: Proviso1Asset): boolean 
 
 /** 필지 카드에 「평가액 vs §164④ 가액」 칸을 띄우고 ④가 싣는 조건 — ⑤·④·⑥·⑧ 공용. */
 export function parcelSec163_9Proviso1Applies(asset: Proviso1Asset, p: ParcelFormItem): boolean {
-  return multiParcelSec163_9Proviso1Asset(asset) && parcelInLandFirstDisclosureWindow(p);
+  return multiParcelSec163_9Proviso1Asset(asset) && parcelInLandFirstDisclosureWindow({ ...p, acquisitionMethod: parcelEffectiveMethod(asset, p) });
+}
+
+/**
+ * 필지의 실효 취득가액 방식 — 상속·증여 다필지(부담부증여 양도 제외)는 늘 실가(평가액)다.
+ * 「소득세법」 §97①1호 단서: 나목(환산취득가액 등)은 「가목의 실지거래가액을 확인할 수 없는 경우에 한정」하는데,
+ * 「소득세법 시행령」 §163⑨가 상속·증여 평가액을 실지거래가액으로 본다. 의제취득일 전 필지의 ③ 환산은 실가 필지의
+ * §163⑨ 단서 1호 카드가 3자 max로 비교한다(V-7). ④⑤⑥⑧이 이 값 하나를 읽는다 — 숨긴 선택지의 「환산」은 어디에도 닿지 않는다.
+ * 계획서: docs/00-pm/multi-parcel-inherit-estimated-method.plan.md Q-1 a.
+ */
+export function parcelEffectiveMethod(
+  asset: Parameters<typeof multiParcelIgnoresAssetSec163_9>[0],
+  p: Pick<ParcelFormItem, "acquisitionMethod">,
+): ParcelFormItem["acquisitionMethod"] {
+  return multiParcelIgnoresAssetSec163_9(asset) ? "actual" : p.acquisitionMethod;
 }

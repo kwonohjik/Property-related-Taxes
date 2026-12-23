@@ -114,8 +114,15 @@ export function buildParcelsPayload(
   primaryRatio: number,
   /** 상속·증여 다필지(§163⑨ 단서 1호 대상 자산) — `multiParcelSec163_9Proviso1Asset`. 아니면 새 칸을 싣지 않는다(숨은 값 미전송). */
   sec163_9Asset = false,
+  /**
+   * 상속·증여 다필지(`multiParcelIgnoresAssetSec163_9`) — 필지 방식을 실가로 고정한다. 평가액이 실지거래가액으로 의제되므로
+   * (소득세법 시행령 §163⑨) 환산취득가액(소득세법 §97①1호 나목)이 들어설 자리가 없다. 숨긴 선택지에 남은 「환산」 값은 싣지 않는다.
+   * 계획서: docs/00-pm/multi-parcel-inherit-estimated-method.plan.md Q-1 a.
+   */
+  forceActual = false,
 ) {
-  return parcels.map((p) => {
+  return parcels.map((raw) => {
+    const p = forceActual && raw.acquisitionMethod !== "actual" ? { ...raw, acquisitionMethod: "actual" as const } : raw;
         const scenario = p.areaScenario ?? "partial";
         const isReduction = scenario === "reduction";
 

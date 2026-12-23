@@ -43,7 +43,6 @@ import { isSeparateAcquisition } from "./transfer-tax-split-acq-mode";
 import { selfBuiltActive } from "./self-built-scope";
 import { generalExtensionAppraisalApplies } from "./extension-appraisal-penalty";
 import { splitBuildingAcqPriceInput } from "./transfer-land-part-cause";
-import { validateExprValuationParcel } from "./transfer-tax-validate-expropriation";
 import { validateGeneralBuildingAsset } from "./transfer-tax-validate-gb";
 import { validateBurdenedGiftAsset } from "./transfer-tax-validate-bg";
 import { validateMixedUseAsset } from "./transfer-tax-validate-mixed-use-asset";
@@ -77,68 +76,13 @@ import { apartNtsPriceIssue, isApartSec163_9Asset } from "./apart-nts-price";
 import { HOUSE_FIRST_DISCLOSURE_RANGE_MESSAGE } from "@/lib/tax-engine/transfer-split-part-cause";
 import { bgIgnoresAssetAppraisalSalesCase } from "./bg-asset-acq-mode-scope";
 import { bgIgnoresCommercialEstimated } from "./bg-asset-acq-mode-scope";
+import { validateParcelMode } from "./transfer-tax-validate-parcels";
 import {
   MIXED_USE_CARRYOVER_UNSUPPORTED_MESSAGE,
   isMixedCarryoverUnsupported,
 } from "./mixed-use-carryover-scope";
 
-import { parcelSec163_9Proviso1Applies } from "./multi-parcel-sec163-9";
-import { parcelBeforeDeemedDate } from "./transfer-tax-api-parcels";
-import { LAND_PRE_DEEMED_STD_AT_TRANSFER_REQUIRED_MESSAGE } from "@/lib/tax-engine/transfer-split-part-cause";
 
-/** 다필지 자산 검증 — 다필지 모드일 때(A12: 컴패니언은 호출부에서 먼저 차단된다). */
-function validateParcelMode(primary: AssetForm, formTransferDate?: string): string | null {
-  const parcels = primary.parcels ?? [];
-  if (parcels.length === 0) return fieldError("parcels", "필지를 최소 1개 추가하세요.");
-  for (let i = 0; i < parcels.length; i++) {
-    const p = parcels[i];
-    const label = `필지 ${i + 1}`;
-    const scenario = p.areaScenario ?? "partial";
-
-    if (!p.useDayAfterReplotting && !p.acquisitionDate)
-      return fieldError(`parcels.${i}.acquisitionDate`, `${label}: 취득일을 선택하세요.`);
-    if (p.useDayAfterReplotting && !p.replottingConfirmDate)
-      return fieldError(`parcels.${i}.replottingConfirmDate`, `${label}: 환지처분확정일을 선택하세요.`);
-
-    if (scenario === "reduction") {
-      if (!p.entitlementArea || parseFloat(p.entitlementArea) <= 0)
-        return fieldError(`parcels.${i}.entitlementArea`, `${label}: 권리면적을 입력하세요.`);
-      if (!p.allocatedArea || parseFloat(p.allocatedArea) <= 0)
-        return fieldError(`parcels.${i}.allocatedArea`, `${label}: 교부면적을 입력하세요.`);
-      if (!p.priorLandArea || parseFloat(p.priorLandArea) <= 0)
-        return fieldError(`parcels.${i}.priorLandArea`, `${label}: 종전토지면적을 입력하세요.`);
-      if (parseFloat(p.entitlementArea) <= parseFloat(p.allocatedArea))
-        return fieldError(`parcels.${i}.entitlementArea`, `${label}: 감환지는 권리면적이 교부면적보다 커야 합니다.`);
-    } else {
-      if (!p.transferArea || parseFloat(p.transferArea) <= 0)
-        return fieldError(`parcels.${i}.transferArea`, `${label}: 양도면적을 입력하세요.`);
-      if (scenario === "partial") {
-        if (!p.acquisitionArea || parseFloat(p.acquisitionArea) <= 0)
-          return fieldError(`parcels.${i}.acquisitionArea`, `${label}: 총 취득면적을 입력하세요.`);
-        if (parseFloat(p.acquisitionArea) < parseFloat(p.transferArea))
-          return fieldError(`parcels.${i}.acquisitionArea`, `${label}: 취득면적은 양도면적 이상이어야 합니다.`);
-      }
-    }
-
-    if (p.acquisitionMethod === "estimated") {
-      if (!p.standardPricePerSqmAtAcq || parseFloat(p.standardPricePerSqmAtAcq) <= 0)
-        return fieldError(`parcels.${i}.standardPricePerSqmAtAcq`, `${label}: 취득시 ㎡당 기준시가를 입력하세요.`);
-      if (!p.standardPricePerSqmAtTransfer || parseFloat(p.standardPricePerSqmAtTransfer) <= 0)
-        return fieldError(`parcels.${i}.standardPricePerSqmAtTransfer`, `${label}: 양도시 ㎡당 기준시가를 입력하세요.`);
-      // 공익수용 §164⑨ 1호 필지별 min[] 특례 — 보상 2필드 필수 (별도 모듈)
-      const parcelExprError = validateExprValuationParcel(primary, p, label, formTransferDate);
-      if (parcelExprError) return parcelExprError;
-    } else {
-      if (!p.acquisitionPrice || parseAmount(p.acquisitionPrice) <= 0)
-        return fieldError(`parcels.${i}.acquisitionPrice`, `${label}: 취득가액을 입력하세요.`);
-      // §163⑨ 단서 1호 · 의제취득일 전 필지 — §164④ 가액을 넣었으면 ③ 환산 분모가 있어야 3자 max가 된다(단건·분리 파트와 같은 요구).
-      if (parcelSec163_9Proviso1Applies(primary, p) && parcelBeforeDeemedDate(p) && parseAmount(p.inheritedSec164Value ?? "") > 0
-        && !(parseFloat(p.standardPricePerSqmAtTransfer) > 0))
-        return fieldError(`parcels.${i}.standardPricePerSqmAtTransfer`, `${label}: ${LAND_PRE_DEEMED_STD_AT_TRANSFER_REQUIRED_MESSAGE}`);
-    }
-  }
-  return null;
-}
 
 
 /**

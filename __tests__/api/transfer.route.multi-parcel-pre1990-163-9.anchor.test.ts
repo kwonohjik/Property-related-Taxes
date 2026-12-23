@@ -11,7 +11,7 @@
  * | MP90-4 | 필지 2개(1988 상속 · 1995) | 1995 필지는 비교·전송 없음 |
  * | MP90-5 | §164④ 빈칸 | 지금과 같은 112,780,000 · ⑧ 통과 |
  * | MP90-6 | 부대비용 200,000 | §164④ 채택 뒤 가산 4,977,600 · ③ 채택이면 더하지 않음 |
- * | MP90-7 | 경계 — 1990-08-30 당일 · 부담부증여 · 매매 · 환산 필지 | 새 칸 미전송 · 비교 없음 |
+ * | MP90-7 | 경계 — 1990-08-30 당일 · 부담부증여 · 매매 | 새 칸 미전송 · 비교 없음 · 「환산」으로 저장된 상속 필지는 실가로 비교(후속 Q-1 a) |
  * | MP90-8 | ⑥ 사이드바(계산 전) | 1985~1990은 max+부대비용 · 1985 전은 pending |
  * | MP90-10 | ⑧ 1985 전 · §164④ 넣고 양도시 ㎡당 빈칸 | 그 칸을 요구 |
  * 세율 mock.
@@ -126,14 +126,17 @@ describe("MP90 다필지 × 1990.8.30. 전 상속·증여 — §163⑨ 단서 1�
     const b = await run(withParcel(P80, { ...SEC164, standardPricePerSqmAtTransfer: "4000000", inheritedIncidentalCost: "200,000" }));
     expect([b.tax, b.parcels]).toEqual([111_347_708, [{ acq: 5_972_000, ded: 143_328, sel: "converted" }]]);
   });
-  it("MP90-7 경계 — 1990-08-30 당일·부담부증여·매매·환산 필지는 새 칸 미전송·비교 없음", async () => {
+  it("MP90-7 경계 — 1990-08-30 당일·부담부증여·매매는 새 칸 미전송·비교 없음 · 「환산」 저장 상속 필지는 실가로 비교", async () => {
     const day = withParcel({ ...P88, acquisitionDate: "1990-08-30", inheritanceStartDate: "1990-08-30" }, { ...SEC164, acquisitionDate: "1990-08-30" });
     const purchase: Loose = { ...withParcel(P88, SEC164), acquisitionCause: "purchase", decedentAcquisitionDate: "" };
     const est = withParcel(P88, { ...SEC164, acquisitionMethod: "estimated", standardPricePerSqmAtAcq: "50000" });
-    for (const a of [day, purchase, est]) {
+    for (const a of [day, purchase]) {
       const r = await run(a);
       expect([r.status, r.sentParcels?.[0]?.[0], r.parcels[0]?.sel], JSON.stringify(a.parcels[0].acquisitionDate)).toEqual([200, undefined, undefined]);
     }
+    // 상속·증여 필지는 「환산」으로 저장돼 있어도 실가(평가액)다(계획서 multi-parcel-inherit-estimated-method Q-1 a) — 비교가 그대로 적용된다.
+    const r = await run(est);
+    expect([r.status, r.sentParcels?.[0]?.[0], r.parcels[0]?.sel]).toEqual([200, 4_777_600, "sec164"]);
     // 부담부증여는 자산 술어에서 빠진다(PR-F와 같은 경계 — §159 경로는 범위 밖).
     const { multiParcelSec163_9Proviso1Asset } = await import("@/lib/calc/multi-parcel-sec163-9");
     expect(multiParcelSec163_9Proviso1Asset({ ...form(withParcel(P88, SEC164)).assets[0], transferType: "burdened_gift" } as AssetForm)).toBe(false);
