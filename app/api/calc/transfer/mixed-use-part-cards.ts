@@ -350,6 +350,11 @@ export function buildMixedUsePartCards(
       partOfBuildingSale: true,
       ...(r.partialUsageChange ? { usageConversion: mixedUsageConversionOf(r.partialUsageChange.direction) } : {}),
     },
+    // §103① 단서 — 30억원 판정이 볼 물건 전체(상가 포함) 가액과 부담부증여 여부. 카드 금액에는 주택분만 남는다.
+    longResidenceCard: {
+      wholePrice: mixedAsset.totalPropertyTransferPrice ?? partTransferPrice,
+      burdenedGift: companionEngine.transferType === "burdened_gift",
+    },
     ...amounts,
     acquisitionDate,
     transferDate,
@@ -656,6 +661,7 @@ export function buildMixedUseCompanionItems(
     inheritedPresaleCompletedByHeir: companionEngine.inheritedPresaleCompletedByHeir,
     surchargeReliefHouse: companionEngine.surchargeReliefHouse,
     filedFrom2027: companionEngine.filedFrom2027,
+    longResidence: undefined, // 서브엔진 `total`은 버린다 — 기본공제는 집계가 카드의 `longResidenceFacts`로 판정한다
     // NBL2611-C5 — 배율 초과분 수용 의제·유예 사실도 그 자산의 item 값이다(주 자산 묶음은 primary item = `...engineInput`).
     appurtenantExcessFacts: companionEngine.appurtenantExcessFacts,
   });

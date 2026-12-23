@@ -156,7 +156,8 @@ describe("겸용주택", () => {
   const run = (a: MixedUseAssetInput, d = "2028-06-01", price = 2_300_000_000) =>
     calcMixedUseTransferTax(price, D(d), { isOneHouseExempt: true, ...a }, loadFallbackTransferRates(D(d)));
   it("과세 주택분 — 2027년 기본공제·이주, 2028년 공제 개편", () => {
-    expect(ids(run(mixedUseCase14(), "2027-06-01", 4_000_000_000))).toEqual(["basic_deduction", "capital_area_relocation"]);
+    const longResidence = { actualOneHouse: true, residenceMonths: 300 };
+    expect(ids(run({ ...mixedUseCase14(), longResidence }, "2027-06-01", 4_000_000_000))).toEqual(["basic_deduction", "capital_area_relocation"]);
     expect(ids(run(mixedUseCase14(), "2028-06-01", 4_000_000_000))).toContain("long_residence_deduction");
   });
   it("주택분이 비과세면 주택 항목은 없다", () => {

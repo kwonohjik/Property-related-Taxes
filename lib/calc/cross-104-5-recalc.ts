@@ -22,6 +22,8 @@
  *   (`transfer-tax-mixed-use.ts`)라 다자산으로 옮기면 4부분 안분이 달라질 수 있는데
  *   **실측하지 않았다**. 안전측으로 제외한다.
  */
+import { parseAmount } from "./number-parse";
+import { GENERAL_BASIC_DEDUCTION } from "@/lib/tax-engine/long-residence-basic-deduction";
 import {
   callMultiTransferTaxAPI,
 } from "./multi-transfer-tax-api";
@@ -132,7 +134,9 @@ export async function recalcRealEstate(
   if (!eligibility.ok) throw new Error(eligibility.reason);
 
   const input = (record.inputData ?? {}) as Record<string, unknown>;
-  const used = String(opts.annualBasicDeductionUsed ?? 0);
+  // 저장된 신고의 기사용액이 250만원을 넘으면 일반분은 이 두 신고 밖에서 이미 다 썼고 장기거주주택 초과분(§103① 단서)도 일부 쓴 것이다 — 덮어쓰면 다시 공제된다.
+  const savedUsed = parseAmount(String(input.annualBasicDeductionUsed ?? "0"));
+  const used = String(savedUsed > GENERAL_BASIC_DEDUCTION ? savedUsed : (opts.annualBasicDeductionUsed ?? 0));
 
   if (eligibility.kind === "multi") {
     const form = input as unknown as MultiTransferFormData;

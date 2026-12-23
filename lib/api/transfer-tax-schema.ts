@@ -7,6 +7,7 @@
  * 서브스키마는 ./transfer-tax-schema-sub.ts 로 분리 (800줄 정책).
  */
 
+import { maxAnnualBasicDeductionUsed } from "@/lib/tax-engine/long-residence-basic-deduction";
 import { refineMixedSaleSplitSingleOnly } from "./transfer-tax-schema-mixed-use";
 import { z } from "zod";
 import { familyBusinessShareMarketValueVanishes } from "@/lib/tax-engine/family-business-share";
@@ -625,11 +626,12 @@ export const multiInputSchema = z
       });
     }
     // annualBasicDeductionUsed 한도 검증
-    if (data.annualBasicDeductionUsed > 2_500_000) {
+    const usedCap = maxAnnualBasicDeductionUsed(data.taxYear);
+    if (data.annualBasicDeductionUsed > usedCap) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["annualBasicDeductionUsed"],
-        message: "연간 기본공제 한도(2,500,000)를 초과할 수 없습니다",
+        message: `연간 기본공제 한도(${usedCap.toLocaleString("ko-KR")})를 초과할 수 없습니다`,
       });
     }
   });

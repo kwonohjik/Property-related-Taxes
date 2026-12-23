@@ -38,6 +38,7 @@ const FIELD_LABEL: Record<string, string> = {
   isUnregistered: "미등기 여부",
   surchargeReliefHouse: "중과 가산율 완화 대상",
   filedFrom2027: "2027년 이후 신고 여부",
+  longResidenceFacts: "장기거주 1세대1주택 기본공제 요건",
   isNonBusinessLand: "비사업용 토지 여부",
   acquisitionCause: "취득 원인",
   decedentAcquisitionDate: "피상속인 취득일",

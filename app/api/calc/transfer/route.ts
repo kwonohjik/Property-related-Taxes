@@ -7,6 +7,7 @@
  * POST /api/calc/transfer
  */
 
+import { mixedLongResidenceOf } from "@/lib/tax-engine/transfer-tax-mixed-use-long-residence";
 import { rentalPhrpPriceFieldErrors } from "@/lib/api/rental-phrp-price-guard";
 import { rentalResidenceNoRosterFieldErrors } from "@/lib/api/rental-residence-roster-guard";
 import { NextRequest, NextResponse } from "next/server";
@@ -328,6 +329,7 @@ export async function POST(request: NextRequest) {
         inheritedPresaleCompletedByHeir: data.acquisitionCause === "inheritance" ? data.inheritedPresaleCompletedByHeir : undefined,
         surchargeReliefHouse: engineInput.surchargeReliefHouse,
         filedFrom2027: engineInput.filedFrom2027,
+        longResidence: mixedLongResidenceOf(engineInput),
         // ⑭ NBL2611-C5 — 배율 초과분 수용 의제·유예 사실 — ⚠️ `engineInput`(Date 변환본)
         appurtenantExcessFacts: engineInput.appurtenantExcessFacts,
       });

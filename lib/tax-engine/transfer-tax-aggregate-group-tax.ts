@@ -137,7 +137,13 @@ export function aggregateByGroup(
    * 국세 버킷에 지방 세액만 얹지 않는 이유: 국세가 파트를 버리거나 합친 자산은 지방의 합산 단위가 사라진다.
    */
   basis: "national" | "local" = "national",
+  /** 자산별 장기거주주택 초과분(`allocatedBasic`에 들어 있다) — 파트 배분을 넘기지 않은 자산이 비사업용 토지 파트에 배분하지 않게 한다 */
+  longResidenceBasic?: readonly number[],
+  /** 그 초과분의 파트별 몫 — `partBasic`에 들어 있다 */
+  partLongResidence?: readonly (readonly number[] | undefined)[],
 ): {
+  /** 자산별 파트 종류 → 파트가 받은 장기거주주택 초과분 — 감면 귀속의 C에서 뺀다(계획서 Q-10). */
+  assetPartLongResidence: Partial<Record<SplitRatePart["kind"], number>>[];
   groupTaxes: GroupTaxResult[];
   /**
    * 파트가 있는 자산(토지·건물 분리취득 · 한 필지 중 일부만 비사업용)의 **자산 단독 세액**.
@@ -214,6 +220,7 @@ export function aggregateByGroup(
   const assetPartClauseKeySets = records.map(() => new Map<SplitRatePart["kind"], Set<string>>());
   const assetPartBasic = records.map((): Partial<Record<SplitRatePart["kind"], number>> => ({}));
   const assetPartIncome = records.map((): Partial<Record<SplitRatePart["kind"], number>> => ({}));
+  const assetPartLongResidence = records.map((): Partial<Record<SplitRatePart["kind"], number>> => ({}));
   records.forEach((r, i) => {
     if (r.result.isExempt) return;
     const list = groupMap.get(r.rateGroup) ?? [];
@@ -244,6 +251,7 @@ export function aggregateByGroup(
   const splitCtxOf = (i: number): SplitPartRateContext => ({
     ...aggregateSplitContextOf(records[i], incomeAfterOffset[i], allocatedBasic[i], parseRatesFromMap(records[i].rates)),
     ...(partBasic?.[i] ? { partBasicDeduction: partBasic[i] } : {}),
+    ...(longResidenceBasic?.[i] ? { longResidenceBasic: longResidenceBasic[i], partLongResidenceBasic: partLongResidence?.[i] } : {}),
   });
   /**
    * 자산 1건의 산출세액 — 토지·건물 취득일이 다른 split 자산은 파트별 세율 + §104⑤ 비교과세.
@@ -336,6 +344,7 @@ export function aggregateByGroup(
       for (const p of a.parts) {
         assetPartBasic[i][p.kind] = (assetPartBasic[i][p.kind] ?? 0) + p.allocatedBasicDeduction;
         assetPartIncome[i][p.kind] = (assetPartIncome[i][p.kind] ?? 0) + p.taxBase + p.allocatedBasicDeduction;
+        if (p.longResidenceBasic) assetPartLongResidence[i][p.kind] = (assetPartLongResidence[i][p.kind] ?? 0) + p.longResidenceBasic;
         units.push({
           taxBase: p.taxBase,
           calculatedTax: p.calculatedTax,
@@ -633,7 +642,7 @@ export function aggregateByGroup(
       Object.fromEntries([...byKind].map(([kind, ids]) => [kind, [...ids]])),
     ),
     assetPartBasic,
-    assetPartIncome,
+    assetPartIncome, assetPartLongResidence,
     surchargeClause3And4OverlapSplit,
     surchargeSplitSharesShortTerm,
     surchargeReliefRateSplit,

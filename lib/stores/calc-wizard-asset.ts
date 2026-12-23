@@ -407,6 +407,11 @@ export interface AssetForm extends BurdenedGiftFormSlice, RedevelopmentFormSlice
    * 물건이 아니라 이 카드(지분)의 답이다: 지분마다 취득일이 다르면 보유기간도 다르다. 노출 · 전송은 `surcharge-relief-scope.ts`가 정한다.
    */
   surchargeReliefHouse?: "" | "yes" | "no" | "unknown";
+  /**
+   * 장기거주 1세대1주택 기본공제(「소득세법」 §103① 단서 · 2027.1.1. 이후 양도) 요건 답. 비우면 모름 — 연 250만원으로 계산하고 사유를 고지한다.
+   * 노출 · 전송은 `long-residence-scope.ts`가 정한다(지분 분할 취득이면 첫 카드의 답이 물건 전체의 답이다).
+   */
+  longResidenceFacts?: import("@/lib/tax-engine/long-residence-basic-deduction").LongResidenceFacts;
 
   /**
    * 양도 형태 (양도자 관점) — Phase 2(2026-05-12) 신규.

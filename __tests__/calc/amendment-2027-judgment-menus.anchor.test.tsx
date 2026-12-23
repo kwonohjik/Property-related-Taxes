@@ -141,27 +141,25 @@ describe("1세대1주택 비과세 판정", () => {
   };
   const judge = (o: Record<string, unknown> = {}) => call(POST_ONE_HOUSE, { ...BASE, ...o });
 
-  it("12억 초과 부분 비과세 — 2026-12-31 없음 → 2027-01-01 기본공제 → 2028-01-01 장기보유특별공제 추가", async () => {
+  it("12억 초과 부분 비과세 — 2027년까지 없음 → 2028-01-01 장기보유특별공제", async () => {
     const before = await judge({ transferDate: "2026-12-31" });
     expect(before.judgment).toMatchObject({ isExempt: false, isPartialExempt: true });
     expect("lawChangeNotices" in before).toBe(false);
-    expect(ids(await judge())).toEqual(["basic_deduction"]);
-    expect(ids(await judge({ transferDate: "2027-12-31" }))).toEqual(["basic_deduction"]);
-    expect(ids(await judge({ transferDate: "2028-01-01" }))).toEqual(["basic_deduction", "long_residence_deduction"]);
+    expect(ids(await judge())).toEqual([]);
+    expect(ids(await judge({ transferDate: "2027-12-31" }))).toEqual([]);
+    expect(ids(await judge({ transferDate: "2028-01-01" }))).toEqual(["long_residence_deduction"]);
   });
   it("12억은 전액 비과세라 없고 12억 1원은 있다", async () => {
-    const exempt = await judge({ transferPrice: 1_200_000_000 });
+    const exempt = await judge({ transferPrice: 1_200_000_000, transferDate: "2028-01-01" });
     expect(exempt.judgment.isExempt).toBe(true);
     expect("lawChangeNotices" in exempt).toBe(false);
-    expect(ids(await judge({ transferPrice: 1_200_000_001 }))).toEqual(["basic_deduction"]);
+    expect(ids(await judge({ transferPrice: 1_200_000_001, transferDate: "2028-01-01" }))).toEqual(["long_residence_deduction"]);
   });
-  it("거주개월·양도가액·지역코드는 엔진 입력을 읽는다", async () => {
-    expect(ids(await judge({ residencePeriodMonths: 119 }))).toEqual([]);
-    expect(ids(await judge({ transferPrice: 3_000_000_001 }))).toEqual([]);
-    expect(ids(await judge({ regionCode: GANGNAM }))).toEqual(["basic_deduction", "capital_area_relocation"]);
+  it("지역코드는 엔진 입력을 읽는다", async () => {
+    expect(ids(await judge({ regionCode: GANGNAM }))).toEqual(["capital_area_relocation"]);
   });
   it("결과 화면이 한 번 그린다", async () => {
-    const { container } = render(<OneHouseJudgmentResultView result={await judge()} transferDate="2027-01-01" />);
+    const { container } = render(<OneHouseJudgmentResultView result={await judge({ transferDate: "2028-01-01" })} transferDate="2028-01-01" />);
     expect(noticeLines(container)).toHaveLength(1);
   });
 });

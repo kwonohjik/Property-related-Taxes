@@ -187,6 +187,29 @@ export const partialNblIncome = (income: number, ratio: number, share?: Transfer
   return income >= 0 ? part(income) : -part(-income);
 };
 
+/** 주택 자산에서 주택이 아닌 몫(배율 초과 부수토지)의 통산 **전** 금액 — 차손이면 음수 */
+export function rawNonHousingIncome(income: number, splitDetail: SplitGainResult | undefined, input: TransferTaxInput): number {
+  if (!splitDetail) return hasPartialNonBusinessLand(input) ? partialNblIncome(income, input.nonBusinessLandAreaRatio!, input.nonBusinessLandPartShare) : 0;
+  const nb = splitDetail.nonBusinessLandPart;
+  return nb ? (nb.taxableGainAfterProration ?? nb.gain) - nb.longTermDeduction : 0;
+}
+
+/**
+ * 주택 자산의 양도소득금액 중 **주택이 아닌** 몫 — 배율 초과 부수토지(「1세대 1주택(이에 딸린 토지 포함)」이 아니다). 차손은 서로 통산한다.
+ * 장기거주주택 기본공제 초과분(§103① 단서)을 주택 소득에서만 빼는 데 쓴다.
+ */
+export function nonHousingIncomeOf(transferIncome: number, splitDetail: SplitGainResult | undefined, input: TransferTaxInput): number {
+  if (transferIncome <= 0) return 0;
+  if (!splitDetail) return hasPartialNonBusinessLand(input) ? partialNblIncome(transferIncome, input.nonBusinessLandAreaRatio!, input.nonBusinessLandPartShare) : 0;
+  const nb = splitDetail.nonBusinessLandPart;
+  if (!nb) return 0;
+  const seeds = buildSplitPartSeeds(splitDetail, input);
+  const raw = rawNonHousingIncome(transferIncome, splitDetail, input);
+  const total = seeds ? seeds.reduce((s, p) => s + p.raw, 0) : transferIncome;
+  if (raw <= 0 || total <= 0) return 0;
+  return transferIncome === total ? Math.min(raw, total) : safeMultiplyThenDivide(transferIncome, Math.min(raw, total), total);
+}
+
 /**
  * 파트 차손 통산(「소득세법 시행령」 §167의2①) — 다건과 같은 코어(`offsetLossesCore`)·같은 「같은 세율」 키(`lossOffsetRateKey`)를 쓴다.
  * 세율 사실은 다건 차손 자산 규약과 같다(`transfer-tax-aggregate-asset-records.ts` `resolveRateFacts`) — 차손 파트는 `calcTax(0)`.

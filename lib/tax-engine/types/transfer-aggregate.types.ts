@@ -302,6 +302,8 @@ export interface PerPropertyBreakdown
   incomeDeductionReducible?: number;
   /** 배분된 기본공제액 */
   allocatedBasicDeduction: number;
+  /** 그중 장기거주 1세대1주택 초과분(§103① 단서) — 있을 때만 */
+  longResidenceBasicDeduction?: number;
   /** 그룹 과세표준 중 본 자산 기여분 */
   taxBaseShare: number;
   /** 자산별 적용 세율 (단건 엔진 결과) — 자산별 산출세액 재계산용 */
@@ -611,6 +613,8 @@ export interface AggregateTransferResult {
   totalIncomeAfterOffset: number;
 
   basicDeduction: number;
+  /** 기본공제 중 장기거주 1세대1주택 초과분(§103① 단서) — 있을 때만 */
+  longResidenceBasicDeduction?: number;
   taxBase: number;
 
   groupTaxes: GroupTaxResult[];

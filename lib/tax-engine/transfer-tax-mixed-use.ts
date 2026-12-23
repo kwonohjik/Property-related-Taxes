@@ -9,6 +9,7 @@
  * 설계 문서: docs/02-design/features/transfer-tax-mixed-use-house.engine.design.md
  */
 
+import { judgeMixedLongResidence } from "./transfer-tax-mixed-use-long-residence";
 import { withMixedUseAmendment2027Notices } from "./transfer-amendment-2027";
 import { giftHouseholdPriorResidenceMonths } from "./one-house/gift-household-basis";
 import { mixedTable2BaseResidenceMonths } from "./one-house/gift-table2-notice";
@@ -624,6 +625,11 @@ function calcMixedUseCore(
   });
   // §103① — 연 한도에서 같은 해 다른 양도에 쓴 공제를 뺀 나머지만 공제한다(단건 `calcBasicDeduction`과 같은 규칙).
   const priorBasicDeduction = asset.annualBasicDeductionUsed ?? 0;
+  const longResidence = judgeMixedLongResidence({
+    longResidence: asset.longResidence, transferDate, wholePrice: asset.totalPropertyTransferPrice ?? transferPrice,
+    housingPrice: apportionment.wholeHousingTransferPrice ?? apportionment.housingTransferPrice, isUnregistered, isHousingExempt: housingPart.isExempt || housingPart.incomeAmount <= 0,
+    isOneHouse: exemptBasis !== undefined, ownershipRatio: asset.ownershipRatio, isBurdenedGift: asset.burdenedGift !== undefined,
+  });
   const total = buildTotalTax(
     housingPart.incomeAmount,
     commercialPart.incomeAmount,
@@ -657,6 +663,7 @@ function calcMixedUseCore(
     },
     incomeDeduction,
     nblRate.additionalRate,
+    longResidence?.applied ? { used: priorBasicDeduction } : undefined,
   );
   if (priorBasicDeduction > 0 && !isUnregistered) total.basicDeductionPriorUsed = priorBasicDeduction;
   // 차감 step — 적용이든 적용 불가든 사유를 남긴다(주택분 차감 후 소득은 통산 안분 반영값).
@@ -711,6 +718,7 @@ function calcMixedUseCore(
     commercialPart,
     nonBusinessLandPart,
     total,
+    ...(longResidence ? { longResidenceDeduction: { ...longResidence, ...(total.longResidenceBasicDeduction ? { amount: total.longResidenceBasicDeduction } : {}) } } : {}),
     steps,
     calculationRoute,
     warnings,

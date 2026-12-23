@@ -13,6 +13,7 @@
  * 🔒 이 화면은 **산출세액까지만** 낸다(§4.5 U-3) — 감면·지방소득세·가산세는 내지 않는다.
  */
 
+import { longResidenceExcessOf } from "@/lib/calc/cross-104-5-history";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -225,7 +226,9 @@ export default function Cross1045Client() {
     const oa = (recalcedOa?.recordId === oaId ? recalcedOa.raw : oaPick.record.resultData) ?? {};
     const pick = (v: Record<string, unknown>) => {
       const inner = (v.aggregated ?? v) as Record<string, unknown>;
-      return typeof inner.basicDeduction === "number" ? inner.basicDeduction : 0;
+      if (typeof inner.basicDeduction !== "number") return 0;
+      // 장기거주주택 초과분(§103① 단서)은 그 주택에서만 빼는 금액이라 기타자산과 나눠 쓰는 250만원이 아니다.
+      return inner.basicDeduction - longResidenceExcessOf(inner);
     };
     return detectBasicDeductionOverlap({
       realEstateBasicDeduction: pick(re as Record<string, unknown>),
