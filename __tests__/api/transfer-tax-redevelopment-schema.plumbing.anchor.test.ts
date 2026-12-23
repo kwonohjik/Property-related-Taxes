@@ -122,3 +122,18 @@ describe("T1-02 · ⑫ redevelopmentSchema 필드 집합 보존", () => {
     ).toEqual([]);
   });
 });
+
+describe("⑫ 교차 검증 오류 문구 — 내부 필드 이름·교재 사례 번호 없이 한국어로 적는다", () => {
+  const APT = { ...FULL_PAYLOAD, subject: "apt" };
+  it.each([
+    ["수령분 단독 신고 + 청산금 납부", { ...APT, receiveOnlyMode: true }, "「청산금 수령분 단독 신고」는 청산금을 수령한 경우에만"],
+    ["완공 APT 수령 + 고시일 다음날 없음", { ...APT, settlementDirection: "receive", settlementSaleDate: undefined }, "소유권이전 고시일의 다음날이 필요합니다"],
+    ["완공 APT + 출자 자산 종류 없음", { ...APT, originalAssetType: undefined }, "종전 자산의 종류(주택·토지)가 필요합니다"],
+  ])("%s", (_n, payload, expected) => {
+    const r = redevelopmentSchema.safeParse(payload);
+    expect(r.success).toBe(false);
+    const text = r.error!.issues.map((i) => i.message).join("\n");
+    expect(text).toContain(expected);
+    expect(text).not.toMatch(/사례\s*\d|[a-z]+[A-Z][A-Za-z]+|subject/);
+  });
+});

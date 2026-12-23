@@ -100,11 +100,11 @@ export const redevelopmentSchema = z
     // subject="apt"(완공 APT 양도, 사례 46)에서만 settlementSaleDate 필수.
     // subject="right"(입주권 양도, 사례 36 R-5)는 신축 완공 전 권리 양도 — 잔금일(saleDate)이 양도일이므로 불필요.
     (v) => v.subject !== "apt" || v.settlementDirection !== "receive" || v.settlementSaleDate != null,
-    { message: "청산금 수령 + 완공 APT 양도(subject='apt') 시 settlementSaleDate(소유권이전 고시일 다음날) 필수" },
+    { message: "완공된 신축아파트를 양도하면서 청산금을 수령한 경우 소유권이전 고시일의 다음날이 필요합니다" },
   )
   .refine(
     (v) => v.receiveOnlyMode !== true || v.settlementDirection === "receive",
-    { message: "receiveOnlyMode=true 인 경우 settlementDirection은 'receive' 이어야 함 (사례 46 정합성)" },
+    { message: "「청산금 수령분 단독 신고」는 청산금을 수령한 경우에만 선택할 수 있습니다" },
   )
   .refine(
     (v) => !redevRightsValueMissing(v),
@@ -116,7 +116,7 @@ export const redevelopmentSchema = z
   )
   .refine(
     (v) => v.subject !== "apt" || v.originalAssetType != null,
-    { message: "subject='apt' (완공 APT 양도) 시 originalAssetType ('land' | 'housing') 필수" },
+    { message: "완공된 신축아파트를 양도하는 경우 출자한 종전 자산의 종류(주택·토지)가 필요합니다" },
   )
   .refine(
     (v) =>
