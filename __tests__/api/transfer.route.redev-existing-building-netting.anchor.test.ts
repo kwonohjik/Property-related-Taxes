@@ -47,7 +47,7 @@ const redevFields = (sc: number, v: Variant): Record<string, unknown> => {
   const b: Record<string, unknown> = { assetKind: "redevelopment_apt", actualSalePrice: S(525_000_000, sc), redevSubject: "apt", redevApprovalLawBasis: "urban_renovation_art_74", redevApprovalDate: "2018-06-01",
     redevRightsValue: S(219_218_500, sc), redevSettlementDirection: "pay", redevSettlementAmount: S(92_781_500, sc), redevCompletionDate: "2022-09-01", redevPreApprovalExpenses: "0", redevOriginalAssetType: "housing",
     redevActualAcquisitionPrice: S(100_000_000, sc), bgActualAcquisitionTotal: S(250_000_000, sc), useEstimatedAcquisition: false };
-  if (v === "receive") Object.assign(b, { redevSettlementDirection: "receive", redevSettlementAmount: S(30_000_000, sc), actualSalePrice: S(189_218_500, sc), redevSettlementSaleDate: "2022-10-01" });
+  if (v === "receive") Object.assign(b, { redevSettlementDirection: "receive", redevSettlementAmount: S(30_000_000, sc), actualSalePrice: S(189_218_500, sc), redevSettlementSaleDate: "2026-01-10" });
   if (v === "successor") Object.assign(b, { redevIsSuccessorMember: "yes", acquisitionDate: "2019-03-01", redevSettlementAmount: "0" });
   if (v === "land") Object.assign(b, { redevOriginalAssetType: "land" });
   return b;
@@ -122,7 +122,7 @@ describe("EN-2 일반 양도 · 청산금 납부 · 인가 후 차손(양도가�
 
 describe("EN-3 일반 양도 · 청산금 수령 — 가목 + 나목 상계(결정 A)", () => {
   it("가목 +4.5억 · 나목 −75,000,000: (가 + 나) 375,000,000 × 22% = 82,500,000 · 청산금 수령분(−25,000,000)은 상계하지 않는다", async () => {
-    const a = Object.assign(REG(600_000_000, 300_000_000, 200_000_000, 50_000_000, "receive"), x({ redevSettlementSaleDate: "2022-10-01" }));
+    const a = Object.assign(REG(600_000_000, 300_000_000, 200_000_000, 50_000_000, "receive"), x({ redevSettlementSaleDate: "2026-01-10" }));
     const d = rd(await post(regForm(a, 600_000_000)));
     expect(d.preApproval.gain).toBe(-75_000_000);
     expect(d.postApprovalExistingHouse.gain).toBe(450_000_000);

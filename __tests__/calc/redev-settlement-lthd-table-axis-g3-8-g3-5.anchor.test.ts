@@ -123,12 +123,12 @@ describe("G3-8 — 미충족 선언(false)은 「그 청산금」 분기만 표1
 });
 
 describe("G3-5 — 청산금분 양도일 현재 1주택 「아님」·판정 불가 → 청산금분 표1", () => {
-  /** 신축 양도 2024-06-01 · 청산금분 양도일 2020-03-01 · 종전 거주 60 + 신축 거주 36 — 두 날이 다르다. */
+  /** 신축 양도 2024-06-01 · 청산금분 양도일 2024-03-01(같은 해 — 다른 해면 청산금분이 빠진다) · 종전 거주 60 + 신축 거주 36 — 두 날이 다르다. */
   const split = (decl: boolean | undefined, over: Partial<RedevelopmentInfo> = {}) =>
     sim(
       2_000_000_000,
       {
-        settlementSaleDate: D("2020-03-01"),
+        settlementSaleDate: D("2024-03-01"),
         priorHouseResidenceMonths: 60,
         newHouseResidenceMonths: 36,
         ...(decl === undefined ? {} : { oneHouseAtSettlementSale: decl }),
@@ -152,10 +152,18 @@ describe("G3-5 — 청산금분 양도일 현재 1주택 「아님」·판정 �
     });
   }
 
-  it("긍정 짝 · 선언 yes → 청산금분 비과세(gain 0) · 공제율은 청산금분 양도일(2020-03-01)의 표2 연혁 — 보유 19년 × 연 8% = 0.8(종전: 현행 식 0.52) · 총세액 67,141,800", () => {
+  it("긍정 짝 · 선언 yes → 청산금분 비과세(gain 0) · 총세액 67,141,800", () => {
     const { r, d } = run(split(true));
     expect(d.settlement.gain).toBe(0);
-    expect(d.settlement.lthdRate).toBe(0.8);
+    expect(r.totalTax).toBe(67_141_800);
+  });
+
+  // 종전 이 자리는 청산금분 양도일 2020-03-01(신축 양도 2024)의 표2 연혁(0.8)을 고정했다. 2026-12-23부터 다른 해의
+  // 청산금분은 이 계산에서 빠지므로 그 축은 같은 신고 안에서 생기지 않는다(표2 연혁 경계가 1월 1일) — 제외를 고정한다.
+  it("청산금분 양도일이 다른 해(2020-03-01)면 청산금분이 빠진다 — 총세액은 비과세일 때와 같다", () => {
+    const { r, d } = run(split(true, { settlementSaleDate: D("2020-03-01") }));
+    expect(d.settlementOtherYearExcluded).toBe(true);
+    expect(d.settlement.gain).toBe(0);
     expect(r.totalTax).toBe(67_141_800);
   });
 
@@ -200,7 +208,7 @@ function receiveForm(opts: {
       fixedAcquisitionPrice: "100000000",
       redevApprovalDate: "2014-02-01",
       redevSettlementDirection: "receive",
-      redevSettlementSaleDate: opts.saleDate ?? "2020-03-01",
+      redevSettlementSaleDate: opts.saleDate ?? "2024-03-01",
       redevRightsValue: "800000000",
       redevSettlementAmount: "200000000",
       redevActualAcquisitionPrice: "100000000",

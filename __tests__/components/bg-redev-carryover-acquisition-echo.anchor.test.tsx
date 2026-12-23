@@ -256,7 +256,7 @@ describe("증여세 상당액(§97의2①3호)은 §166 인가 전 분 필요경
   it("완공 아파트 청산금 수령 — 증여세 30M(안분 6,000,000) 전액이 양도차익에서 빠진다 (나목 안분분 + 청산금 분할양도 분)", async () => {
     const apt = (g: string): A => ({
       addressJibun: "서울 B 2", assetKind: "redevelopment_apt", redevSubject: "apt", redevApprovalLawBasis: "urban_renovation_art_74",
-      redevApprovalDate: "2024-01-10", redevRightsValue: "900000000", redevSettlementDirection: "receive", redevSettlementAmount: "100000000", redevSettlementSaleDate: "2025-12-02",
+      redevApprovalDate: "2024-01-10", redevRightsValue: "900000000", redevSettlementDirection: "receive", redevSettlementAmount: "100000000", redevSettlementSaleDate: "2026-01-02",
       redevCompletionDate: "2025-09-01", redevManagementDisposalHousingPrice: "600000000", redevAcquisitionHousingPrice: "250000000",
       acquisitionCause: "carryover_gift", acquisitionDate: "2023-06-01", carryover: { ...CARRYOVER, giftTaxAmount: g, donorHouseholdHoldingStartDate: "2012-01-01" },
       transferType: "burdened_gift", bgDonorRelation: "lineal_descendant", standardPriceAtTransfer: "320000000", bgValuationMode: "sangjeungbeop_market",

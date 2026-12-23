@@ -19,6 +19,7 @@ import { isRegulatedByBjdCode } from "./data/regulated-areas";
 import { describeOneHouseResidenceRequirement } from "./transfer-tax-exemption-holding";
 import { householdBuildingCarryover } from "./one-house/redev-apt-judgment-input";
 import { REDEVELOPMENT } from "./legal-codes/transfer-redevelopment";
+import { isAptSettlementOtherYear } from "./transfer-tax-redevelopment-settlement";
 import { isLandContributedOriginalApt } from "./one-house/redev-apt-judgment-input";
 import { redevRateBasisAcquisitionDate } from "./one-house/redev-apt-judgment-input";
 import { translateRedevAptForHousingJudgment } from "./one-house/redev-apt-judgment-input";
@@ -127,6 +128,7 @@ export function redevSettlementSimultaneousHoldingNotice(input: TransferTaxInput
   const redev = input.redevelopment;
   if (!redev || !isLandContributedOriginalApt(input)) return undefined;
   if (redev.settlementDirection !== "receive" || redev.receiveOnlyMode === true || !(redev.settlementAmount > 0)) return undefined;
+  if (isAptSettlementOtherYear(redev, input.transferDate)) return undefined; // 청산금분이 이 계산에 없다
   const basis = redevRateBasisAcquisitionDate(input);
   if (!basis || input.carryoverHoldingStartDate !== undefined || resolveRateBasis(input).rule !== "own") return undefined;
   const holding = calculateHoldingPeriod(basis, input.transferDate);
@@ -154,5 +156,21 @@ export function redevRightSettlementExcludedNotice(input: Pick<TransferTaxInput,
     `청산금은 종전 부동산 일부를 판 것으로 보아(${REDEVELOPMENT.REDEV_SETTLEMENT_DISPOSAL_RULING}) 입주권과 별도로 신고합니다. ` +
     `양도시기는 소유권이전 고시일의 다음날(${REDEVELOPMENT.REDEV_SETTLEMENT_SALE_DATE_GUIDELINE})이고, 1세대1주택 비과세도 그 날을 기준으로 따로 판정합니다. ` +
     `양도차익은 청산금에서, 취득가액과 필요경비 중 평가액 대비 청산금 비율만큼을 빼서 계산합니다(${REDEVELOPMENT.REDEV_RECEIVE_ONLY_GAIN_GUIDELINE}).`
+  );
+}
+
+/**
+ * 완공APT + 청산금 수령 동시신고에서 청산금분 양도일이 **다른 해**라 청산금분을 뺐음을 알린다(`isAptSettlementOtherYear`).
+ * 입주권 고지(`redevRightSettlementExcludedNotice`)와 같은 내용에 「다른 해」 사유를 붙인다.
+ */
+export function redevAptSettlementOtherYearNotice(input: Pick<TransferTaxInput, "redevelopment" | "transferDate">): string | undefined {
+  const redev = input.redevelopment;
+  if (!redev || !isAptSettlementOtherYear(redev, input.transferDate)) return undefined;
+  const saleDate = format(redev.settlementSaleDate!, "yyyy-MM-dd");
+  return (
+    `지급받은 청산금 ${redev.settlementAmount.toLocaleString("ko-KR")}에 대한 양도소득세는 이 계산에 들어 있지 않습니다. ` +
+    `청산금은 종전 부동산 일부를 판 것으로 보아(${REDEVELOPMENT.REDEV_SETTLEMENT_DISPOSAL_RULING}) 양도시기가 소유권이전 고시일의 다음날` +
+    `(${saleDate} · ${REDEVELOPMENT.REDEV_SETTLEMENT_SALE_DATE_GUIDELINE})이고, 그 날이 신축주택 양도일과 다른 해이므로 그 해에 따로 신고합니다. ` +
+    `청산금 분만 계산하려면 「청산금 수령분 단독 신고」를 켜세요.`
   );
 }

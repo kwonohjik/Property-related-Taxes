@@ -99,7 +99,8 @@ export function deriveColumns(
         { key: "total", label: "합계" },
         { key: "preApproval", label: "① 인가전 분" },
         { key: "postApprovalExistingHouse", label: "② 인가후 기존건물분" },
-        { key: "settlement", label: settlementLabel },
+        // 청산금분 양도일이 다른 해면 청산금분이 이 계산에 없다(엔진 `settlementOtherYearExcluded`) — 열을 두지 않는다.
+        ...(result.redevelopmentDetail?.settlementOtherYearExcluded ? [] : [{ key: "settlement", label: settlementLabel }]),
       ],
     };
   }

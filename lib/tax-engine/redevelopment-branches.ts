@@ -19,6 +19,7 @@ import {
 } from "./redevelopment-split";
 import { computeRedevelopmentLthd, applyLthdToGain } from "./redevelopment-lthd";
 import { existingBuildingLthdBases } from "./redevelopment-existing-netting";
+import { isAptSettlementOtherYear } from "./transfer-tax-redevelopment-settlement";
 import {
   calcRedevLandContribEstimated,
 } from "./redevelopment-land-contribution";
@@ -445,7 +446,12 @@ export function runOriginalMember(
   const { redevelopment, acquisitionDate, transferDate } = input;
 
   // ─ Step 1: 3분할 양도차익 ─
-  const split = computeRedevelopmentSplit(input);
+  // 청산금분 양도일이 다른 해면 청산금분은 그 해의 별개 양도다 — 이 계산에서 뺀다(`isAptSettlementOtherYear`).
+  const settlementOtherYear = isAptSettlementOtherYear(redevelopment, transferDate);
+  const rawSplit = computeRedevelopmentSplit(input);
+  const split = settlementOtherYear
+    ? { ...rawSplit, settlement: { ...rawSplit.settlement, apportionedTransfer: 0, apportionedAcquisition: 0, gain: 0 } }
+    : rawSplit;
 
   // ─ Step 2: 분기별 LTHD 보유기간·율 ─
   const lthd = computeRedevelopmentLthd({
@@ -541,8 +547,9 @@ export function runOriginalMember(
    *
    * ⚠️ 입주권(`isRight`)의 settlement은 §166①2호 **가목**(인가후 분)이라 이 축이 아니다.
    */
-  const settlementPreExpenseShare =
-    redevelopment.receiveOnlyMode === true && split.receiveOnlyExpenseShare !== undefined
+  const settlementPreExpenseShare = settlementOtherYear
+    ? 0
+    : redevelopment.receiveOnlyMode === true && split.receiveOnlyExpenseShare !== undefined
       ? split.receiveOnlyExpenseShare
       : !isRight && redevelopment.settlementDirection === "receive"
         ? rawPreApprovalExpenses - preApprovalDisplayExpenses
@@ -704,6 +711,7 @@ export function runOriginalMember(
     },
     salePriceTotal: split.salePriceTotal,
     receiveOnlyMode: redevelopment.receiveOnlyMode === true ? true : undefined,
+    ...(settlementOtherYear ? { settlementOtherYearExcluded: true as const } : {}),
     ...(split.receiveOnlyProvisoComparison ? { receiveOnlyProvisoComparison: split.receiveOnlyProvisoComparison } : {}),
     // 완공APT 양도 + 청산금 **수령** 동시신고에서만 청산금이 폼 양도가액과 **별개의 대가**다.
     // 표시 계층의 합계 양도가액·역산 취득가액이 이것을 더해야 신고 단위와 일치한다.
@@ -711,7 +719,8 @@ export function runOriginalMember(
     settlementSeparateConsideration:
       isApt &&
       redevelopment.settlementDirection === "receive" &&
-      redevelopment.receiveOnlyMode !== true
+      redevelopment.receiveOnlyMode !== true &&
+      !settlementOtherYear
         ? settlementDetail.apportionedTransfer
         : undefined,
     valuationMeta: split.valuationMeta,

@@ -170,29 +170,31 @@ describe("L-12 (c) 신축 고가 + 청산금분 자체 요건 미충족 → 신�
 });
 
 describe("L-12 (d) 판정 기준일 — 청산금분 양도일 vs 신축주택 양도일", () => {
-  const SETTLE_2020 = { settlementSaleDate: new Date("2020-06-01") };
+  // 청산금분 양도일은 신축주택 양도일(2022-03-01)과 **같은 해의 다른 날**이다 — 다른 해면 청산금분이 이 계산에서
+  // 빠진다(2026-12-23 · `apt-receive-settlement-other-year.anchor.test.ts`). 종전 2020-06-01에서 옮겼고 세액은 같다(실측).
+  const SETTLE_OTHER_DAY = { settlementSaleDate: new Date("2022-01-03") };
 
   it("🔑 D-1 청산금분 양도일 1주택 · 신축 양도일 2주택 — 선언 yes면 청산금분 비과세 (수정 전 과세)", () => {
     const { r, d } = run(
-      sim(1_000_000_000, { ...SETTLE_2020, oneHouseAtSettlementSale: true }, { householdHousingCount: 2 }),
+      sim(1_000_000_000, { ...SETTLE_OTHER_DAY, oneHouseAtSettlementSale: true }, { householdHousingCount: 2 }),
     );
     expect(d.settlementExemptionApplied).toBe(true);
     expect(r.totalTax).toBe(258_456_000); // 수정 전 315,051,000
   });
 
   it("🔑 D-2 청산금분 양도일 2주택 · 신축 양도일 1주택 — 선언 no면 청산금분 과세 (수정 전 0)", () => {
-    const { r, d } = run(sim(1_000_000_000, { ...SETTLE_2020, oneHouseAtSettlementSale: false }));
+    const { r, d } = run(sim(1_000_000_000, { ...SETTLE_OTHER_DAY, oneHouseAtSettlementSale: false }));
     expect(d.settlementExemptionApplied).toBeUndefined();
     expect(d.settlement.gain).toBe(175_000_000);
     expect(r.totalTax).toBe(29_216_000);
   });
 
   it("D-2 긍정 짝 — 같은 사실에 선언 yes면 비과세", () => {
-    expect(run(sim(1_000_000_000, { ...SETTLE_2020, oneHouseAtSettlementSale: true })).r.totalTax).toBe(0);
+    expect(run(sim(1_000_000_000, { ...SETTLE_OTHER_DAY, oneHouseAtSettlementSale: true })).r.totalTax).toBe(0);
   });
 
   it("🔑 D-3 두 날이 다르고 선언 없음 → 판정 불가: 비과세 미적용 + 경고 (조용히 신축 양도일 사실을 쓰지 않는다)", () => {
-    const { r, d } = run(sim(1_000_000_000, SETTLE_2020));
+    const { r, d } = run(sim(1_000_000_000, SETTLE_OTHER_DAY));
     expect(d.settlementExemptionApplied).toBeUndefined();
     expect(d.settlement.gain).toBe(175_000_000);
     expect(r.warnings).toContain(SETTLEMENT_ONE_HOUSE_UNDETERMINED_WARNING);
@@ -236,11 +238,12 @@ describe("L-12 (e) 기준금액은 청산금분 양도일 시점 값 (E-3 — �
 
   it("E-3 기준 시점은 신축주택 양도일이 아니라 청산금분 양도일 — 2021-12-07 이전 청산금분은 9억", () => {
     const { d } = run(
-      sim(1_000_000_000, {
-        rightsValue: 1_000_000_000,
-        settlementSaleDate: new Date("2021-12-07"),
-        oneHouseAtSettlementSale: true,
-      }),
+      // 신축주택 양도일을 같은 해(2021-12-20 — 12억 시기)로 둔다: 다른 해면 청산금분이 이 계산에서 빠진다(2026-12-23).
+      sim(
+        1_000_000_000,
+        { rightsValue: 1_000_000_000, settlementSaleDate: new Date("2021-12-07"), oneHouseAtSettlementSale: true },
+        { transferDate: new Date("2021-12-20") },
+      ),
     );
     expect(d.settlementHighValueAllocation?.threshold).toBe(900_000_000);
   });
