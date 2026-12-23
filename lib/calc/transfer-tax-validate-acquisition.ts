@@ -29,6 +29,7 @@ import { giftEstimatedModeError } from "./transfer-tax-validate-gift-163-9";
 import { sec164PartialInputError, sameAdjustmentPeriodError } from "./transfer-tax-validate-sec164";
 import { clauseADeclarationError } from "./transfer-tax-validate-clause-a";
 import { postDeemedClauseARequiredError } from "./transfer-tax-validate-clause-a";
+import { multiParcelIgnoresAssetSec163_9 } from "./multi-parcel-sec163-9";
 import { originalMemberClauseARequiredError } from "./transfer-tax-validate-clause-a";
 import { preDeemedConversionInputError } from "./transfer-tax-validate-clause-a";
 import { preDeemedPurchaseInputError } from "./transfer-pre-deemed-purchase-form";
@@ -212,6 +213,10 @@ function validateAssetAcquisitionBranches(
   // ── 건물 상속·증여 + 토지 매매(D2) — 자산 단위 상속 요구(아래 §164·E-1·PD-1·post-deemed)보다 **앞**에서 갈라 분리 검증으로 ──
   if (effectiveBuildingCauseMix(asset)) return validateBuildingCauseSplit(asset, label, formTransferDate, { isNonPrimary: isNonPrimaryAsset });
 
+  // ── 다필지 상속·증여 토지 — 엔진이 필지 칸만 읽어 아래 자산 단위 §163⑨ 요구(§164 부분 입력 · E-1 · PD-1 · post-deemed)가 읽히지 않는 칸을 막았다.
+  //    ④·⑤와 같은 술어로 건너뛴다(3차 V-6 · C-4). 필지 칸 검증은 아래 「1) 다필지 모드」가 그대로 한다.
+  const parcelSkipsSec163_9 = multiParcelIgnoresAssetSec163_9(asset);
+
   // ── 공동주택 — 상속·증여 당시 국세청 고시 가액 유무(영 §163⑨ 단서 2호) · 「모름」 없음 ──
   // 답이 ② 카드(§164⑥·⑦)를 여닫으므로 그 카드의 부분 입력 차단(아래)보다 앞. ⑫ `refineApartNtsPrice`와 같은 leaf.
   const apartIssue = apartNtsPriceIssue(asset, formTransferDate);
@@ -221,7 +226,7 @@ function validateAssetAcquisitionBranches(
   // ②는 all-or-nothing opt-in이라 일부만 입력하면 payload가 생성되지 않고 ① 단독으로 조용히
   // 계산된다. 자산종류·취득원인·기간 분기는 `sec164*Status`가 내부에서 처리하므로 여기서
   // 분기하지 않는다. **상속 상가 블록(:아래)보다 앞**이어야 증여 경로가 도달한다.
-  const sec164Error = sec164PartialInputError(asset, label);
+  const sec164Error = parcelSkipsSec163_9 ? null : sec164PartialInputError(asset, label);
   if (sec164Error) return sec164Error;
 
   // ⑧ §164⑧ 동일조정기간 환산 — 토글 ON인데 상대 기준시가가 비면 침묵 no-op이 된다.
@@ -233,10 +238,10 @@ function validateAssetAcquisitionBranches(
   // 비워둔 것을 「확인 불가」로 취급하지 않도록 선언하게 한다.
   // ⚠️ **§164 부분입력 차단 뒤**여야 한다 — 앞에 두면 「②를 절반 채운」 사용자가 선언 요구를
   //    먼저 받아 정작 채우다 만 칸을 못 찾는다. 술어는 ⑤ UI와 공유(`needsClauseADeclaration`).
-  const clauseAError = clauseADeclarationError(asset, label);
+  const clauseAError = parcelSkipsSec163_9 ? null : clauseADeclarationError(asset, label);
   if (clauseAError) return clauseAError;
   // PD-1 — ③(환산)으로 가는 의제 전 자산은 분자·분모 필수(비우면 취득가액 0). ⑫와 같은 ④ payload로 판정.
-  const preDeemedConvError = preDeemedConversionInputError(asset, label, formTransferDate, isNonPrimaryAsset);
+  const preDeemedConvError = parcelSkipsSec163_9 ? null : preDeemedConversionInputError(asset, label, formTransferDate, isNonPrimaryAsset);
   if (preDeemedConvError) return preDeemedConvError;
   // 재개발 종전자산은 ③이 §166③ — ①② 없이 선언했으면 ⑤ 「환산」이어야 한다(실가면 취득가액 0).
   const redevPreDeemedError = redevPreDeemedEstimatedRequiredError(asset, label);
@@ -247,7 +252,7 @@ function validateAssetAcquisitionBranches(
 
   // ── post-deemed 상속: ①(상증법 평가액) 또는 ②(§164⑤~⑦) 필수 (근거·예외는 함수 JSDoc) ──
   // ⚠️ E-1과 **같은 자리**여야 한다 — 위 조기 return(용도변경·부담부증여)보다 뒤면 dead code다.
-  const postDeemedError = postDeemedClauseARequiredError(asset, label);
+  const postDeemedError = parcelSkipsSec163_9 ? null : postDeemedClauseARequiredError(asset, label);
   if (postDeemedError) return postDeemedError;
   // 원조합원 종전자산 상속·증여 — 같은 규칙(재개발은 위 함수가 뺀다 · 「종전 부동산 실거래가」 fallback 차단)
   const originalMemberError = originalMemberClauseARequiredError(asset, label);

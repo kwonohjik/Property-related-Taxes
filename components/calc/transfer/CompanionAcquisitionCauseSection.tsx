@@ -49,6 +49,7 @@ import { isMixedBgDeemedPath } from "@/lib/calc/burdened-gift-mixed-use-scope";
 import { bgSec163_9ProvisoKind } from "@/lib/calc/bg-163-9-proviso";
 import { bgStdBasis } from "@/lib/calc/bg-163-9-proviso";
 import { bgPreDeemedUsesThreeWay } from "@/lib/calc/bg-pre-deemed-mode";
+import { multiParcelIgnoresAssetSec163_9 } from "@/lib/calc/multi-parcel-sec163-9";
 
 const ACQUISITION_CAUSE_OPTIONS = [
   { value: "purchase", label: "매매" },
@@ -106,6 +107,8 @@ export function CompanionAcquisitionCauseSection({
   // D2(건물 상속·증여 + 토지 매매) 유효 여부 — **1회 계산해 아래 마운트 조건·매매 블록에 주입**한다(재파생 금지, `landCause` 주입과 같은 규약).
   const buildingCauseMix = effectiveBuildingCauseMix(asset);
   const d2On = !!buildingCauseMix;
+  // 다필지 상속·증여 토지 — 필지 칸이 취득가액이라 자산 단위 §163⑨ 칸(①②③)은 ④가 보내지 않는다(3차 C-4 · ④⑧과 같은 술어)
+  const parcelSkipsSec163_9 = multiParcelIgnoresAssetSec163_9(asset);
   /** 상속·증여·부담부증여로 승계한 조합원 완공 APT — 실거래가 고정(⑤ 라디오 없음 · 남은 추계 플래그는 칸 렌더에도 쓰지 않는다 · ④⑧ 같은 술어). 매매 승계는 추계 3종을 고른다. */
   const successorAptActualOnly = isRedevSuccessorAptActualOnly(asset);
   // P4 B(건물만 이월과세 + 토지 매매) — 매매 블록을 건물 원인 「이월과세(증여)」 모드로 열고 자산 전체 이월과세 블록을 대신한다(같은 1회 계산 주입 규약).
@@ -376,6 +379,8 @@ export function CompanionAcquisitionCauseSection({
           // 겸용 — 증여일 평가액은 주택분·상가분 칸이 받는다(이 칸은 세액에 쓰이지 않는다 · 계획서 mixed-gift-fixed-acq-price Q-1 a)
           // ④(`buildMixedUsePayload`)·⑫와 같은 술어 — 주택이 아닌데 겸용 플래그만 남은 잔재(이력 복원)는 칸을 보인다(⑫가 요구하므로 숨기면 막다른 길)
           mixedUseReportedElsewhere={asset.assetKind === "housing" && !!asset.isMixedUseHouse}
+          // 다필지 — 필지 칸이 취득가액(④⑧과 같은 술어 · 3차 C-4)
+          parcelReportedElsewhere={parcelSkipsSec163_9}
           donorDateRequiredForHousehold={giftHouseholdAsked}
           incidentalCostSlot={<InheritanceIncidentalCostField asset={asset} onChange={onChange} />}
         />
@@ -404,12 +409,12 @@ export function CompanionAcquisitionCauseSection({
 
       {/* 증여 토지 §164④ 취득당시 기준시가 — max(증여일 상증법 평가액, §164④). 소령 §163⑨1호.
           환산(나목)과 무관한 가목 입력이라 환산 모드 토글 밖에 둔다. */}
-      {!d2On && <GiftLandStdPriceSection asset={asset} onChange={onChange} transferDate={transferDate} />}
+      {!d2On && !parcelSkipsSec163_9 && <GiftLandStdPriceSection asset={asset} onChange={onChange} transferDate={transferDate} />}
 
       {/* 의제취득일(1985.1.1.) 전 증여 — ③ 환산취득가액의 분자·분모(①·② 칸 뒤 · 상속 `PreDeemedInputs`와 같은 칸). 자체 게이트
           (`isGiftPreDeemedConversionAsset` — ④ 전송 게이트와 같은 술어). 상가는 위 증여 블록 뒤에 오고 §164⑥ 칸은 아래 상가 섹션에 있다
           (상속 상가와 같은 배치). 계획서 inheritance-pre-deemed-clause-b-revisit.plan.md §16. */}
-      {!d2On && <GiftPreDeemedConversionSection asset={asset} onChange={onChange} transferDate={transferDate} />}
+      {!d2On && !parcelSkipsSec163_9 && <GiftPreDeemedConversionSection asset={asset} onChange={onChange} transferDate={transferDate} />}
 
       {/* 의제취득일 前 상속·증여 + ①·② 미충족 → §163⑨ 평가액 미반영 안내 + 「가목 확인 불가」 선언.
           E-1(U2-E)로 **차단이 붙었다** — 선언이 없으면 `clauseADeclarationError`가 계산을 막는다.
@@ -419,7 +424,7 @@ export function CompanionAcquisitionCauseSection({
              와야 한다. 상속은 위 `CompanionAcqInheritanceBlock`이, 증여는 바로 위 두 §164 섹션이
              그 칸을 낸다. 그래서 가업상속공제(§97의2④)는 이 아래로 미뤘다 — 종전에는 그것이 ①과
              선언 토글 사이에 끼어 "못 구하겠다"는 사용자가 무관한 카드를 지나쳐야 했다. */}
-      {!d2On && <PreDeemedEstimatedNotice asset={asset} onChange={onChange} />}
+      {!d2On && !parcelSkipsSec163_9 && <PreDeemedEstimatedNotice asset={asset} onChange={onChange} />}
 
       {/* 가업상속공제 §97의2④ 의제 취득가액 — 상속 취득원인 시만 표시.
           §163⑨의 ①②③ 결정이 끝난 **뒤에 얹히는 특례**라 순서상으로도 여기가 맞다. */}

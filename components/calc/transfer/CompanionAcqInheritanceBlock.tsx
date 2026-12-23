@@ -27,6 +27,8 @@ import { DateInput } from "@/components/ui/date-input";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { InheritedAcquisitionDeemedSection } from "./InheritedAcquisitionDeemedSection";
+import { MultiParcelSec163_9Notice } from "./inheritance/MultiParcelSec163_9Notice";
+import { multiParcelIgnoresAssetSec163_9 } from "@/lib/calc/multi-parcel-sec163-9";
 import { InheritedCohabitationCard } from "./InheritedCohabitationCard";
 import { buildingDatePatch } from "@/lib/calc/transfer-land-part-cause";
 import { sec164LandLatchClearPatch } from "@/lib/calc/transfer-163-9-base-date";
@@ -204,7 +206,9 @@ export function CompanionAcqInheritanceBlock({ asset, onChange, transferDate, fi
           핵심 입력은 아래 "평가방법 + 신고가액". */}
 
       {/* 취득가액 산정 — 의제취득일(1985.1.1.) 전후 자동 분기 (pre/post, 비-겸용 전용) */}
-      {!isBurdenedGift && !isMixedUse && (
+      {/* 다필지 — 필지 칸이 취득가액이라 자산 단위 의제 섹션(①②③·부대비용 칸)은 계산에 쓰이지 않는다 · ④⑧과 같은 술어(3차 C-4) */}
+      {!isBurdenedGift && !isMixedUse && multiParcelIgnoresAssetSec163_9(asset) && <MultiParcelSec163_9Notice cause="inheritance" />}
+      {!isBurdenedGift && !isMixedUse && !multiParcelIgnoresAssetSec163_9(asset) && (
         <InheritedAcquisitionDeemedSection asset={asset} onChange={onChange} transferDate={transferDate} />
       )}
 
