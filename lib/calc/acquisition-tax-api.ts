@@ -35,6 +35,9 @@ import { isOnerousCause } from "@/lib/calc/acquisition-cause-group";
 import { isInheritanceCause } from "@/lib/calc/acquisition-cause-group";
 import { isGiftLikeCause } from "@/lib/calc/acquisition-cause-group";
 import { isOriginalCause } from "@/lib/calc/acquisition-cause-group";
+import { hasAcquisitionDateInput } from "@/lib/calc/acquisition-cause-group";
+import { acquisitionDateFromBody } from "@/lib/calc/acquisition-date-from-body";
+import { isLuxuryReductionExcluded } from "@/lib/tax-engine/acquisition-surcharge/luxury";
 import type { AcquisitionTaxResult } from "@/lib/tax-engine/types/acquisition.types";
 import type { HouseCountInput, OwnedHouseInfo as EngineOwnedHouseInfo, RightAsset, OfficeAsset, PendingAcquisition } from "@/lib/tax-engine/house-count/types";
 import { resolveHouseCount } from "@/lib/tax-engine/house-count/index";
@@ -573,6 +576,15 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
     if (lastPayment?.paymentDate) {
       body.balancePaymentDate = lastPayment.paymentDate;
     }
+  }
+
+  // ─── §13⑦ 사치성 + 대도시 법인 — 카드가 보일 때만 싣는다(⑤ Step4와 같은 술어 `isLuxuryReductionExcluded`) ───
+  // 숨은 카드(2023.3.14. 이후 별장 · 사치성 끔)에 남은 값이 엔진 `effectiveCorpMetro`를 거쳐 §15① 단서 × 3을 켜는 경로를 막는다
+  if (
+    body.isCorpMetroSurcharge &&
+    !isLuxuryReductionExcluded(form, hasAcquisitionDateInput(form) ? acquisitionDateFromBody(form.acquisitionCause, body) : undefined)
+  ) {
+    delete body.isCorpMetroSurcharge;
   }
 
   // ─── 토지수용 등 대체취득 감면(지특법 §73) — 취득 시기 칸이 채워진 뒤 · 카드가 보이는 경우만(⑤·⑧과 같은 술어) ───
