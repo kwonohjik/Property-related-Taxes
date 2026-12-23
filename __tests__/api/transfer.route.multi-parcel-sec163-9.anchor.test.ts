@@ -11,6 +11,8 @@
  * | IC3-8c | 증여 2015 · 신고가액 빈칸·5억 | 미전송 · 세액 42,950,000 동일 |
  * | IC3-8d | 사이드바(계산 전) | 필지 칸 합계 300,000,000 — 평가액과 무관 |
  * | IC3-8e | 술어 경계 | 다필지 해제·필지 0개·부담부증여는 대상 아님 — 다필지 해제 상속은 ⑧이 평가액을 계속 요구 |
+ * | IC3-8f | 상속·증여 1988 · 숨은 §164④ 등급 5칸이 남은 폼(리뷰 M-1) | `pre1990Land` 미전송 · 결과에 쓰이지 않는 「1990.8.30. 이전 취득 토지 기준시가 환산」 단계 없음 · 세액 112,780,000 동일 |
+ * | IC3-8g | 사이드바 · 필지 칸 빈칸(리뷰 L-2) | 숨은 평가액(300,000,000)을 읽지 않고 0 · pending |
  * | IC3-9 | 가업상속 안내 | §97의2④ 산식과 「더하는 항목이 없어 계산에 넣지 않습니다」 |
  * 세율 mock.
  */
@@ -75,7 +77,8 @@ async function run(a: Loose) {
   return {
     fe8: allIssues(f).map((i) => i.field), status: r.status,
     tax: (r.json?.data?.aggregated?.determinedTax ?? (r.result as Loose | undefined)?.calculatedTax) as number | undefined,
-    sent: "inheritedAcquisition" in body,
+    sent: "inheritedAcquisition" in body, p90: "pre1990Land" in body,
+    steps: (((r.result as Loose | undefined)?.steps ?? []) as Loose[]).map((x) => x.label as string).filter((l) => l.includes("1990")),
   };
 }
 const PRE: Loose = {
@@ -92,7 +95,7 @@ describe("IC3-8 다필지 상속·증여 — 자산 단위 §163⑨ 칸", () => 
   ] as const)("%s — 빈칸도 통과 · 미전송 · 세액 동일", async (_n, base, field, values, tax) => {
     for (const v of values) {
       const r = await run({ ...base, [field]: v });
-      expect(r, `${field}=${v}`).toEqual({ fe8: [], status: 200, tax, sent: false });
+      expect(r, `${field}=${v}`).toEqual({ fe8: [], status: 200, tax, sent: false, p90: false, steps: [] });
     }
   });
   it("IC3-8d 사이드바(계산 전) — 필지 칸 합계 · 평가액과 무관", () => {
@@ -100,11 +103,25 @@ describe("IC3-8 다필지 상속·증여 — 자산 단위 §163⑨ 칸", () => 
       expect(computeTransferPerAssetSummary(form({ ...PARCEL, publishedValueAtInheritance: v }), null).rows[0].acqPrice).toBe(300_000_000);
     }
   });
+  it("IC3-8f 1988 상속·증여 · 숨은 §164④ 등급 5칸 — 미전송 · 환산 단계 없음 · 세액 동일", async () => {
+    const P88: Loose = {
+      ...PARCEL, acquisitionDate: "1988-06-01", inheritanceStartDate: "1988-06-01", decedentAcquisitionDate: "1980-01-01",
+      parcels: [{ ...PARCEL.parcels[0], acquisitionDate: "1988-06-01", acquisitionPrice: "1,000,000" }],
+    };
+    const GRADES = { pre1990Enabled: true, pre1990PricePerSqm_1990: "100000", pre1990Grade_current: "100", pre1990Grade_prev: "90", pre1990Grade_atAcq: "80" };
+    for (const a of [P88, { ...P88, ...GRADES }, { ...P88, ...GRADES, acquisitionCause: "gift", decedentAcquisitionDate: "" }]) {
+      expect(await run(a)).toEqual({ fe8: [], status: 200, tax: 112_780_000, sent: false, p90: false, steps: [] });
+    }
+  });
+  it("IC3-8g 사이드바 · 필지 칸 빈칸 — 숨은 평가액을 읽지 않는다(0 · pending)", () => {
+    const row = computeTransferPerAssetSummary(form({ ...PARCEL, parcels: [{ ...PARCEL.parcels[0], acquisitionPrice: "" }] }), null).rows[0];
+    expect([row.acqPrice, row.acqPending]).toEqual([0, true]);
+  });
   it("IC3-8e 술어 경계 — 다필지 해제·필지 0개·부담부증여·매매는 대상 아님 · 다필지 해제 상속은 ⑧이 평가액을 계속 요구", async () => {
     expect(multiParcelIgnoresAssetSec163_9(PARCEL as AssetForm)).toBe(true);
     expect(multiParcelIgnoresAssetSec163_9(GIFT as AssetForm)).toBe(true);
     expect(multiParcelIgnoresAssetSec163_9({ ...PARCEL, parcelMode: false } as AssetForm)).toBe(false);
-    expect(multiParcelIgnoresAssetSec163_9({ ...PARCEL, parcels: [] } as AssetForm)).toBe(false);
+    expect(multiParcelIgnoresAssetSec163_9({ ...PARCEL, parcels: [] } as unknown as AssetForm)).toBe(false);
     expect(multiParcelIgnoresAssetSec163_9({ ...PARCEL, transferType: "burdened_gift" } as AssetForm)).toBe(false);
     expect(multiParcelIgnoresAssetSec163_9({ ...PARCEL, acquisitionCause: "purchase" } as AssetForm)).toBe(false);
     const off = await run({ ...PARCEL, parcelMode: false, publishedValueAtInheritance: "" });
