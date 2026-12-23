@@ -189,7 +189,8 @@ describe("결과·이력", () => {
   it("U-9 환산 산식과 합계 — 주식 문구가 없다", () => {
     renderResult(form());
     const card = within(screen.getByTestId("facility-valuation"));
-    expect(card.getByText(/520,000,000 × 취득 당시 시가표준액 270,000,000/).textContent).toContain("360,000,000");
+    const formula = screen.getByTestId("facility-valuation").textContent;
+    expect(formula).toContain("양도가액 520,000,000 × 취득 당시 시가표준액 270,000,000양도 당시 시가표준액 390,000,000 = 360,000,000");
     expect(card.getByText(/개산공제/).textContent).toContain("2,700,000");
     expect(text()).toContain("42,772,400");
     for (const w of ["1주당", "종목명", "주식 양도소득세 신고서", "순자산가치", "증권거래세 —", "환산취득가 산식 분해"]) {

@@ -1,6 +1,7 @@
 /** FacilityRightValuationCard — 회원권(시설물이용권) 취득가액 산식 (환산 · 매매사례 · 감정) */
 import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { SwapComparisonBlock } from "@/components/calc/results/StockTransferTaxResultViewHelpers";
 import { STOCK_FACILITY_RIGHT } from "@/lib/tax-engine/legal-codes/stock-facility-right";
 
@@ -25,8 +26,12 @@ export function FacilityRightValuationCard({ result }: { result: StockTransferRe
       >
         <div data-testid="facility-valuation" className="space-y-1 text-xs tabular-nums text-amber-800 dark:text-amber-200">
           <p>
-            환산취득가액 = 양도가액 {n(result.transferPrice)} × 취득 당시 시가표준액 {n(d.conversionAcqStdPerShare ?? 0)} ÷
-            양도 당시 시가표준액 {n(d.conversionTransferStd ?? 0)} = <strong>{n(result.acquisitionPrice)}</strong>
+            환산취득가액 = 양도가액 {n(result.transferPrice)} ×{" "}
+            <Frac
+              top={`취득 당시 시가표준액 ${n(d.conversionAcqStdPerShare ?? 0)}`}
+              bottom={`양도 당시 시가표준액 ${n(d.conversionTransferStd ?? 0)}`}
+            />{" "}
+            = <strong>{n(result.acquisitionPrice)}</strong>
           </p>
           {deduction(d.conversionAcqStdPerShare)}
         </div>
