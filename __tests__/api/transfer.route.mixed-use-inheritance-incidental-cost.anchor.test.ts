@@ -102,6 +102,9 @@ async function run(f: TransferFormData) {
 import { buildRows, deriveColumns } from "@/components/calc/results/transfer/FilingFormTableHelpers";
 import { mixedUseToFilingResult } from "@/components/calc/results/mixed-use/MixedUseResultCardAdapter";
 import { withMixedIncidentalNote } from "@/components/calc/results/mixed-use/mixed-use-incidental-text";
+import { incidentalLabel } from "@/components/calc/results/mixed-use/mixed-use-incidental-text";
+import { resolveHousingInheritedAcqDirect } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
+import type { MixedUseAssetInput } from "@/lib/tax-engine/types/transfer-mixed-use.types";
 import { buildAggregateRows } from "@/components/calc/results/transfer/FilingFormTableAggregateHelpers";
 import { aggregateToFilingResult } from "@/components/calc/results/BundledAllocationCard";
 import type { AggregateMeta } from "@/components/calc/results/transfer/FilingFormTableHelpers";
@@ -191,5 +194,22 @@ describe("IC3-14 표시 · 함께 양도 · 술어", () => {
     const bg = asset(Y2010, { transferType: "burdened_gift" } as Partial<AssetForm>);
     expect([mixedInheritanceIncidentalShown(bg), inheritanceIncidentalCostClosedReason(bg)]).toEqual([false, "burdened_gift"]);
     expect(inheritanceIncidentalCostClosedReason(asset(Y2010))).toBe("part_cards");
+  });
+});
+
+describe("IC3-15 리뷰 게이트 보강 — 지분 · 부담부증여 API 직접 · 행 라벨", () => {
+  it("지분 1/2 — ④가 평가액과 같은 share()로 부대비용도 절반(25,000,000 · 15,000,000)", async () => {
+    const r = await run(form(asset(Y2010, inh("450000000", "100000000"), INC, { ownershipNumerator: "50", ownershipDenominator: "100" } as Partial<AssetForm>)));
+    expect(r.body.mixedUse).toMatchObject({ housingInheritedValue: 225_000_000, housingInheritanceIncidentalCost: 25_000_000, commercialInheritanceIncidentalCost: 15_000_000 });
+  });
+  it("엔진 — 부담부증여 입력이면 부대비용을 무시(값·각주 모두 없음)", () => {
+    const base = { housingInheritedValue: 450_000_000, housingInheritanceIncidentalCost: 50_000_000, acquisitionStandardPrice: { housingPrice: 0 } } as unknown as MixedUseAssetInput;
+    expect(resolveHousingInheritedAcqDirect(base).estimatedAcq).toBe(500_000_000);
+    const bg = resolveHousingInheritedAcqDirect({ ...base, burdenedGift: {} } as unknown as MixedUseAssetInput);
+    expect([bg.estimatedAcq, bg.detail.incidentalCost]).toEqual([450_000_000, undefined]);
+  });
+  it("결과 행 라벨 꼬리 — 「 + 취득세 등 부대비용 N」 · 없으면 빈 문자열", () => {
+    expect(incidentalLabel({ incidentalCost: 50_000_000 })).toBe(" + 취득세 등 부대비용 50,000,000");
+    expect(incidentalLabel(undefined)).toBe("");
   });
 });

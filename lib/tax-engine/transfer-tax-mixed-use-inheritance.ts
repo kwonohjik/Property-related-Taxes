@@ -200,6 +200,15 @@ export interface InheritedAcquisitionDetail {
   incidentalCost?: number;
 }
 
+/**
+ * 부대비용 입력 — 부담부증여(`burdenedGift`)면 무시한다. 그 취득가액은 BG 엔진이 따로 정하고(증여자 부대비용은 범위 밖) ④도 싣지 않는다 —
+ * API 직접 호출에서 값엔 안 들어가는데 각주만 「포함」이라 적히는 어긋남을 막는다(PR-E 리뷰 L-1).
+ */
+function incidentalOf(asset: MixedUseAssetInput, part: "housing" | "commercial"): number | undefined {
+  if (asset.burdenedGift) return undefined;
+  return part === "housing" ? asset.housingInheritanceIncidentalCost : asset.commercialInheritanceIncidentalCost;
+}
+
 /** 상속·증여 부대비용 — 채택값 뒤에 더하고 detail에 echo(3차 C-2). 0이면 값·detail 그대로. */
 function withIncidental(value: number, detail: InheritedAcquisitionDetail, inc: number | undefined) {
   const v = inc ?? 0;
@@ -316,7 +325,7 @@ export function resolveHousingInheritedAcqDirect(
   const r = withIncidental(
     reported ?? stdCandidate,
     { reportedValue: reported, standardPriceCandidate: stdCandidate, selected: reported !== null ? "reported" : "standard_price" },
-    asset.housingInheritanceIncidentalCost,
+    incidentalOf(asset, "housing"),
   );
   return { estimatedAcq: r.value, detail: r.detail };
 }
@@ -342,7 +351,7 @@ export function resolveHousingInheritedAcqPhd(
   const withInc = withIncidental(
     asIs ? (reported ?? stdCandidate) : Math.max(reported ?? 0, stdCandidate),
     { reportedValue: reported, standardPriceCandidate: stdCandidate, selected },
-    asset.housingInheritanceIncidentalCost,
+    incidentalOf(asset, "housing"),
   );
   const estimatedAcq = withInc.value;
 
@@ -380,7 +389,7 @@ export function resolveCommercialInheritedAcq(
   const r = withIncidental(
     reported ?? stdCandidate,
     { reportedValue: reported, standardPriceCandidate: stdCandidate, selected: reported !== null ? "reported" : "standard_price" },
-    asset.commercialInheritanceIncidentalCost,
+    incidentalOf(asset, "commercial"),
   );
   return { estimatedAcqPrice: r.value, detail: r.detail };
 }

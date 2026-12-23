@@ -71,6 +71,7 @@ import {
   PartialUsageChangeCard,
 } from "@/components/calc/results/mixed-use/MixedUseResultCardParts";
 import { withMixedIncidentalNote } from "./mixed-use-incidental-text";
+import { incidentalLabel } from "./mixed-use-incidental-text";
 
 interface Props {
   breakdown: MixedUseGainBreakdown;
@@ -281,7 +282,7 @@ export function MixedUseCalculationSections({
           <SeparateAcqPartRows kind="housing" breakdown={breakdown} estimatedFormula={housingAcqFormula()} />
         ) : (
           <Row
-            label={sec163_9 && sec163_9.selected !== "converted" ? "취득가액(§163⑨ 합계 비교)" : isActualAcq ? "취득 실거래가(취득가액)" : isDeemedAcq ? `${isGiftAcq ? "증여일" : "상속개시일"} 평가액(취득가액)` : isAppraisalSalesAcq ? "주택 감정·매매사례 취득가액" : "주택 환산취득가액"}
+            label={sec163_9 && sec163_9.selected !== "converted" ? `취득가액(§163⑨ 합계 비교${incidentalLabel(h.inheritedAcquisitionDetail)})` : isActualAcq ? "취득 실거래가(취득가액)" : isDeemedAcq ? `${isGiftAcq ? "증여일" : "상속개시일"} 평가액${incidentalLabel(h.inheritedAcquisitionDetail)}(취득가액)` : isAppraisalSalesAcq ? "주택 감정·매매사례 취득가액" : "주택 환산취득가액"}
             value={fmt(h.estimatedAcquisitionPrice)}
             formula={housingAcqFormula()}
           />
@@ -596,7 +597,7 @@ export function MixedUseCalculationSections({
           />
         ) : (
           <Row
-            label={sec163_9 && sec163_9.selected !== "converted" ? "취득가액(§163⑨ 합계 비교)" : isActualAcq ? "취득 실거래가(취득가액)" : isDeemedAcq ? `${isGiftAcq ? "증여일" : "상속개시일"} 평가액(취득가액)` : isAppraisalSalesAcq ? "상가 감정·매매사례 취득가액" : "상가 환산취득가액"}
+            label={sec163_9 && sec163_9.selected !== "converted" ? `취득가액(§163⑨ 합계 비교${incidentalLabel(c.inheritedAcquisitionDetail)})` : isActualAcq ? "취득 실거래가(취득가액)" : isDeemedAcq ? `${isGiftAcq ? "증여일" : "상속개시일"} 평가액${incidentalLabel(c.inheritedAcquisitionDetail)}(취득가액)` : isAppraisalSalesAcq ? "상가 감정·매매사례 취득가액" : "상가 환산취득가액"}
             value={fmt(c.estimatedAcquisitionPrice)}
             formula={(() => {
               if (sec163_9 && sec163_9.selected !== "converted") return withMixedIncidentalNote(mixedSec163_9PartFormula(sec163_9, "commercial", c.estimatedAcquisitionPrice), c.inheritedAcquisitionDetail, "commercial");

@@ -23,3 +23,9 @@ export function mixedIncidentalFilingNotes(mu: MixedUseGainBreakdown | undefined
   const c = mixedIncidentalNote(mu?.commercialPart.inheritedAcquisitionDetail, "commercial");
   return { ...(h ? { housingLand: h } : {}), ...(c ? { commercialLand: c } : {}) };
 }
+
+/** 행 라벨 꼬리 — 「평가액」 라벨 옆 값에 부대비용이 들어 있으면 「 + 취득세 등 부대비용 N」(PR-E 리뷰 M-2 · PR-D UF3-2와 같은 방식). */
+export function incidentalLabel(d: { incidentalCost?: number } | undefined): string {
+  const v = d?.incidentalCost ?? 0;
+  return v > 0 ? ` + 취득세 등 부대비용 ${v.toLocaleString("ko-KR")}` : "";
+}
