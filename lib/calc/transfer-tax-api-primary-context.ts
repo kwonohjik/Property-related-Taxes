@@ -8,15 +8,12 @@
  * ⚠️ 여기 있는 것들의 공통점은 **`form`·`primary`만 보고 파생된다**는 것이다. 그 밖의 값에
  *    의존하는 파생은 옮기지 말 것(파라미터가 늘면 이 파일의 존재 이유가 사라진다).
  */
-import { effectiveBuildingCauseMix } from "./transfer-land-part-cause";
-import { partCarryover } from "./transfer-land-part-cause";
 import type { TransferFormData, AssetForm } from "@/lib/stores/calc-wizard-store";
 import { hasPre1990LandEstimation } from "./transfer-pre1990-land-gate";
+import { acqEstimatedLeaf } from "./acq-estimated-leaf";
 import { isSec163_9Cause, isOriginalMemberLandAsset } from "./transfer-163-9-base-date";
 import { sec164LandStatus } from "./sec164-required-fields";
 import { representativeParcelAcquisitionDate } from "./transfer-tax-api-parcels";
-import { isSuccessorRightTransfer } from "./transfer-successor-right";
-import { isBgSuccessorRight } from "./transfer-successor-right";
 import { buildPrimaryCommercialBuildingValuation } from "./transfer-tax-api-commercial";
 import { buildPrimaryGeneralBuildingValuation } from "./transfer-tax-api-gb-shares";
 import {
@@ -30,8 +27,6 @@ import { buildBurdenedGiftInfo } from "./transfer-tax-api-burdened-gift";
 import { apportionCompanionBurdenedGiftDebt } from "./transfer-tax-api-burdened-gift";
 import { phdFlagEffective } from "./phd-toggle-scope";
 import { isRedevelopmentSec166Asset } from "./redev-acquisition-price-source";
-import { isRedevSuccessorAptActualOnly } from "./redev-acquisition-price-source";
-import { bgIgnoresAssetAppraisalSalesCase } from "./bg-asset-acq-mode-scope";
 import { isCarryoverGeneralEstimation } from "./carryover-general-estimation";
 
 /**
@@ -41,48 +36,9 @@ import { isCarryoverGeneralEstimation } from "./carryover-general-estimation";
  * 그 밖의 페이로드 빌더를 부르지 않으므로 ⑧이 매 렌더에 불러도 된다.
  */
 export function primaryAcquisitionModeFlags(primary: AssetForm) {
-  const isRightToMoveIn = primary.assetKind === "right_to_move_in";
-  /** 승계조합원 입주권 — §166 미적용(§97①1호 가목). 술어는 `transfer-successor-right.ts` 단일 소스. */
-  const isSuccessorRight = isSuccessorRightTransfer(primary);
-  /**
-   * 추계 게이트 — **원조합원 입주권만** 막는다 (R-12, 2026-08-23).
-   *
-   * 종전에는 `!isRightToMoveIn`이라 승계조합원까지 함께 막혔다. 원조합원(§166①)은 취득가액
-   * 확인 불가 시의 대체수단을 §166③ **환산으로 법이 이미 정해 두었고**, 엔진도 §166 경로에서
-   * `appraisalValue`·`similarSalesValue`를 읽지 않는다 ⇒ 계속 막는다(R-9에서 §166③ 전속 확정).
-   *
-   * 승계조합원은 §166을 타지 않고 §97①1호 일반 경로로 가므로 §176의2③ 추계 3종이 그대로
-   * 적용된다. 기준시가는 §99①2호 가목 → 영 **§165①**(납입액 + 프리미엄)이 명문으로 정한다.
-   */
-  /**
-   * ⚠️ **두 게이트는 범위가 다르다** — 종전 코드가 그랬고, R-12도 그 구분을 지킨다.
-   *
-   * | | 종전 | 현행(R-12) |
-   * |---|---|---|
-   * | 감정·매매사례 | `!isRightToMoveIn` — **입주권 전체** 차단 | 원조합원만 차단 |
-   * | 환산 | `!isSuccessorRight` — **승계만** 차단 | 차단 없음 |
-   *
-   * 원조합원의 `useEstimatedAcquisition`은 §166③ 환산(종전 부동산)을 켜는 플래그라
-   * **원래부터 통과해야 한다**. 이것을 `blocksEstimation` 하나로 묶으면 §166③ 환산이 꺼진다
-   * (P-9 ⑦ 실측에서 `useEst=false`로 잡혔다).
-   */
-  // 승계조합원 완공 APT도 막는다 — 실거래가 전용(`isRedevSuccessorAptActualOnly` · ⑤ 라디오 없음). 남은 플래그로 취득가액을 0으로 싣지 않는다.
-  const successorAptActualOnly = isRedevSuccessorAptActualOnly(primary);
-  const blocksAppraisalSalesCase = (isRightToMoveIn && !isSuccessorRight) || successorAptActualOnly;
-  // D2(건물 상속·증여 + 토지 매매) — 자산 단위 추계 플래그(stale 포함)는 무시한다: 건물은 평가액(실가) 고정, 토지 방식은 파트 모드가 정한다.
-  // ⑧ D2 분기·다건 ④와 같은 술어 — 남은 환산 플래그가 ⑫에 「환산 기준시가 필수」를 일으키는 칸 없는 400을 막는다.
-  //   P2 C(파트 이월과세)도 같다: 두 파트가 실가(증여자 취득가액·증여 신고가액) 고정이라 자산 단위 추계 플래그 잔재를 읽지 않는다(`normalizeBuildingCauseInputs`의 파트 방식 고정과 짝).
-  //   P4 B(건물만 이월과세 + 토지 매매)도 같다 — 건물은 증여 신고가액 고정, 토지 방식은 파트 모드가 정한다.
-  const d2Mix = !!effectiveBuildingCauseMix(primary) || partCarryover(primary).building;
-  // 부담부증여 — 취득가액은 `bgAcquisitionMethod`가 정하고 자산 단위 감정·매매사례 라디오는 화면에 없다. 남은 플래그를 싣지 않는다(컴패니언 ④와 같은 술어).
-  const bgHidesAcqMode = bgIgnoresAssetAppraisalSalesCase(primary);
-  const isSalesCase = !d2Mix && !blocksAppraisalSalesCase && !bgHidesAcqMode && primary.isSalesCaseAcquisition === true;
-  const isAppraisal =
-    !d2Mix && !blocksAppraisalSalesCase && !bgHidesAcqMode && !isSalesCase && primary.isAppraisalAcquisition === true;
-  // 승계 입주권 환산은 §176의2②2호(입주권 자체) · 원조합원 환산은 §166③(종전 부동산) — 둘 다 통과.
-  //   단 부담부증여 승계 입주권은 실지거래가액만 받는다 — ⑤가 라디오를 숨기므로 남은 환산 플래그를 싣지 않는다(`isBgSuccessorRight`).
-  const isEstimated =
-    !d2Mix && !successorAptActualOnly && !isBgSuccessorRight(primary) && !isSalesCase && !isAppraisal && primary.useEstimatedAcquisition;
+  // 승계조합원 입주권 §166 미적용 · 원조합원만 감정·매매사례 차단(R-12) · D2 혼합 · 부담부증여 · 승계 APT 실가 전용 —
+  //   leaf를 `acq-estimated-leaf.ts`로 뺐다(1990 전 매매 토지 게이트가 같은 leaf를 쓴다 · pre1990-latch-residue Q-1 a).
+  const { isSuccessorRight, isSalesCase, isAppraisal, isEstimated } = acqEstimatedLeaf(primary);
   // pre1990 토지등급 환산은 §176의2④ 의제취득(pre-1985) 영역. post-1985 증여는 §163⑨ 신고가액이
   // 취득당시 실지거래가액으로 확인 가능 → 토지등급 환산 배제. pre1990Enabled은 환산 클릭 시 set되는
   // uncleaable 래치(CompanionAcqPurchaseBlock:92)라 gift 실거래가 전환 후 stale true로 남을 수 있으므로

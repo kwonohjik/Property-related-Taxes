@@ -203,7 +203,10 @@ describe("EA-5 leaf 분기별 기대값 — ④ 본문 = 기대값 = ⑧ leaf", 
     Object.assign(createDefaultTransferFormData(), BASE, { assets: [bgHouse(1), c], contractTotalPrice: "", assetSplitMode: "companion", bundledSaleMode: "actual" }) as TransferFormData;
 
   const CASES: [string, () => TransferFormData, number, number | undefined][] = [
-    ["주 자산 1990 전 토지 환산 — 실가 플래그여도 양도시 칸을 싣는다", () => single(asset(1, { assetKind: "land", acquisitionArea: "200", landNature: "standalone", acquisitionDate: "1985-06-01", pre1990Enabled: true, standardPriceAtTransfer: "500000000" })), 0, 500_000_000],
+    // 2026-12-23 갱신(계획서 pre1990-latch-residue §6.3): 종전 시료는 헬퍼 기본 `useEstimatedAcquisition: false`라 「실가 모드에 남은 래치」 결함 동작을 고정했다.
+    //   환산 시료로 바꾸고(⑧↔④ 같은 leaf 의도 유지), 실가 짝은 싣지 않는다(술어가 매매 + 비환산을 배제).
+    ["주 자산 1990 전 토지 환산 — 양도시 칸을 싣는다", () => single(asset(1, { assetKind: "land", acquisitionArea: "200", landNature: "standalone", acquisitionDate: "1985-06-01", pre1990Enabled: true, useEstimatedAcquisition: true, standardPriceAtTransfer: "500000000" })), 0, 500_000_000],
+    ["주 자산 1990 전 매매 토지 · 실가 모드에 남은 래치 — 숨은 양도시 칸을 싣지 않는다", () => single(asset(1, { assetKind: "land", acquisitionArea: "200", landNature: "standalone", acquisitionDate: "1985-06-01", pre1990Enabled: true, useEstimatedAcquisition: false, standardPriceAtTransfer: "500000000" })), 0, undefined],
     ["주 자산 PHD — 환산이어도 싣지 않는다(3시점 입력이 대신한다)", () => single(asset(1, { acquisitionDate: "2003-01-01", usePreHousingDisclosure: true, useEstimatedAcquisition: true, standardPriceAtTransfer: "500000000" })), 0, undefined],
     ["주 자산 이월과세 general 환산 — 증여자 양도시 기준시가", () => single(asset(1, carry({ standardPriceAtTransfer: "500000000" }))), 0, 700_000_000],
     ["컴패니언 이월과세 general 환산 — 증여자 양도시 기준시가(override)", () => bundle(asset(2, carry({ standardPriceAtTransfer: "500000000" })), "actual"), 1, 700_000_000],
