@@ -279,11 +279,21 @@ export function runRentalHousingExceptionStep(
    * 입력 · `transfer.route.unknown-unfavorable-interp-axes`; 단 R4 ① 열기 관례(세대 1 · 카드 ≥ 1호)는 중과 쪽이 의제를 성립으로 읽으니 게이트도 연다)는 A에서 D-2대로 종전 값(장특 적용)을 유지한다(P05-O1 (a)). B는 종전대로 게이트하지 않는다.
    */
   const surchargeForLthd = resolveSurchargeApplication(effectiveInput, multiHouseSurchargeResult, parsedRates.surchargeSpecialRules);
+  const lthdSurchargeGateOpen =
+    effectiveInput.rentalHousingException!.scenario === "B" || composition.status !== "undetermined" ||
+    // MHS2612-MS-12 R4 ① 열기(명부 없음 · 세대 1 · 카드) — 중과 주택 집합이 의제를 성립으로 읽으므로 장특 배제도 같은 술어를 쓴다(입력 모양이 세액을 가르지 않게).
+    qualifiesRentalResidenceDeeming(effectiveInput, parsedRates, generalHouseAcquisitionDate);
   const lthdExcludedBySurcharge =
-    (effectiveInput.rentalHousingException!.scenario === "B" || composition.status !== "undetermined" ||
-      // MHS2612-MS-12 R4 ① 열기(명부 없음 · 세대 1 · 카드) — 중과 주택 집합이 의제를 성립으로 읽으므로 장특 배제도 같은 술어를 쓴다(입력 모양이 세액을 가르지 않게).
-      qualifiesRentalResidenceDeeming(effectiveInput, parsedRates, generalHouseAcquisitionDate)) &&
+    lthdSurchargeGateOpen &&
     surchargeForLthd.isSurchargeCase && !surchargeForLthd.isSuspended && isMultiHouseLthdExclusionEra(effectiveInput.transferDate);
+  /**
+   * 짝 부수토지 카드에 넘길 중과 판정(`surchargeEcho` → `toHouseVerdict` `houseSurcharge`) — 이 주택이 **실제로** 받은 판정이어야 한다.
+   * 판정 보류(P05-O1 (a))로 위에서 장특 배제를 열지 않았으면 장특 축(`isSurchargeCase`)을 닫는다 — 세율 축(`isRateSurchargeApplied`)은 그대로.
+   * 그대로 넘기면 카드만 장특이 빠져 묶음이 단건보다 커졌다(2020.8.3. 11억+4억 판정 보류: 89,276,000 · 단건 15억 72,380,000).
+   */
+  const houseSurchargeEcho = lthdSurchargeGateOpen
+    ? surchargeForLthd
+    : { ...surchargeForLthd, isSurchargeCase: false, isSurchargeApplied: false };
   // 위기 취득(부칙 §14① — 세율만 기본세율)이면 「중과세율을 적용하는 주택」이라는 문구가 사실과 맞지 않아 상수를 가른다.
   const surchargeLthdNotice = lthdExcludedBySurcharge
     ? surchargeForLthd.rateSurchargeStatutoryExcluded
@@ -639,6 +649,9 @@ export function runRentalHousingExceptionStep(
     nblSurchargeExcludedBy: rheTaxResult.nblSurchargeExcludedBy,
     rateSurchargeStatutoryExcluded: multiHouseSurchargeResult?.rateSurchargeStatutoryExcluded ?? surchargeForLthd.rateSurchargeStatutoryExcluded, ...(surchargeForLthd.crisisOriginBar ? { crisisOriginBar: surchargeForLthd.crisisOriginBar } : {}), ...(effectiveInput.surchargeExcludedByReduction ? { surchargeExcludedByReduction: true } : {}),
     multiHouseSurchargeEvaluation: multiHouseSurchargeResult,
+    // 짝 부수토지 카드가 받는 중과 판정(`toHouseVerdict` → `houseSurcharge`) — 정상·차손 반환과 같은 echo. 없으면 2021.2.17. 전 양도(A도 중과)에서
+    // 카드만 중과·장특 배제(§104⑦·§95② 괄호 「주택(이에 딸린 토지를 포함한다)」) 없이 계산됐다. 이 결과의 세액은 불변.
+    surchargeEcho: houseSurchargeEcho,
     // MHS2612-MS-12 — 특례 결과에도 계산기 중과 카드(주택 수·카드 임대 호 출처)가 그려지도록 상세를 싣는다. 일반 경로(`transfer-tax-finalize.ts`)와 같은 조건 · 세액 불변.
     multiHouseSurchargeDetail: multiHouseSurchargeResult ? buildMultiHouseSurchargeDetail(multiHouseSurchargeResult) : undefined,
     /**
