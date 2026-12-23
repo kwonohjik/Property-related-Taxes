@@ -25,7 +25,6 @@ import {
   settlementOneHouseAtSaleInScope,
   redevCompletionDateInScope,
   houseContributedOriginalApt,
-  isReceiveOnlyFiling,
   householdBuildingCarryoverApplied,
   landContributedOriginalApt,
   landHouseholdBuildingInScope,
@@ -118,10 +117,10 @@ export function buildRedevelopmentPayload(asset: AssetForm, ownershipRatio?: num
     settlementAmount: parseAmount(asset.redevSettlementAmount),
     settlementSaleDate: asset.redevSettlementSaleDate || undefined,
     // 스케일 O — 필요경비(§97①2·3호). 화면 규약 「필요경비는 100% 기준 입력」.
-    // 단독 신고 × 환산은 칸이 숨어도 §97②2호 단서의 나목에 합산되므로 저장값을 싣지 않는다.
+    // 환산(단독 신고 포함)은 칸이 숨어도 §97②2호 단서의 나목에 합산되므로 저장값을 싣지 않는다.
     // 감정·매매사례 플래그가 남으면 ④가 환산으로 보내지 않으므로(`transfer-tax-api-primary-context.ts` isEstimated) 여기서도 환산으로 보지 않는다.
+    // 2026-12-23 B안 — 동시신고·입주권도 환산이면 이 칸이 숨고, 남은 저장값이 §97②2호 단서 나목에 섞이지 않게 싣지 않는다(인가 전 지출은 ④ 자본적지출 칸).
     preApprovalExpenses:
-      isReceiveOnlyFiling(asset) &&
       redevPreApprovalExpensesUnused(asset, isFractionalSplit) &&
       asset.isAppraisalAcquisition !== true &&
       asset.isSalesCaseAcquisition !== true

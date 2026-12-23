@@ -22,6 +22,7 @@ import {
 import { runSuccessorMember } from "./redevelopment-successor";
 import { scaleRedevelopmentForBurdenedGift } from "./redevelopment-burdened-gift";
 import { apportionRedevTransferExpense } from "./redevelopment-transfer-expense";
+import { isRedevLumpOnlyExpense } from "./redevelopment-transfer-expense";
 import {
 } from "./redevelopment-land-contribution";
 import {
@@ -109,11 +110,31 @@ export function runRedevelopment(
     );
   }
   // 양도비 인가 전·후 안분 — β 스케일 뒤의 평가액·양도가액으로 나눈다. 분기별 산식은 안분된 두 칸만 읽는다.
-  const resolvedRedevelopment = apportionRedevTransferExpense(scaledRedevelopment, rawInput.transferPrice);
+  const apportionedRedevelopment = apportionRedevTransferExpense(scaledRedevelopment, rawInput.transferPrice);
+  /**
+   * 환산(§166③)·부담부증여 기준시가 — 필요경비는 개산공제뿐이다(「소득세법」 §97②2호 본문 · 2026-12-23 사용자 결정 B).
+   * 인가 전·후 칸의 자본적지출·양도비를 비우고, 환산이면서 부담부증여가 아니면 그 합계를 같은 호 단서의 나목으로 넘긴다
+   * (가목과의 비교는 환산취득가액을 아는 분기가 한다 — `compareRedevConversionProviso`).
+   */
+  const lumpOnly = isRedevLumpOnlyExpense(apportionedRedevelopment, rawInput);
+  const directSide = lumpOnly
+    ? apportionedRedevelopment.preApprovalExpenses + (apportionedRedevelopment.postApprovalExpenses ?? 0)
+    : 0;
+  const resolvedRedevelopment = lumpOnly
+    ? { ...apportionedRedevelopment, preApprovalExpenses: 0, postApprovalExpenses: 0 }
+    : apportionedRedevelopment;
+  const provisoDirectSide =
+    lumpOnly && rawInput.useEstimatedAcquisition === true && rawInput.debtFraction === undefined && directSide > 0
+      ? directSide
+      : undefined;
   const input: RedevelopmentOrchestratorInput =
-    resolvedRedevelopment === rawInput.redevelopment
+    resolvedRedevelopment === rawInput.redevelopment && provisoDirectSide === undefined
       ? rawInput
-      : { ...rawInput, redevelopment: resolvedRedevelopment };
+      : {
+          ...rawInput,
+          redevelopment: resolvedRedevelopment,
+          ...(provisoDirectSide !== undefined ? { conversionProvisoDirectSide: provisoDirectSide } : {}),
+        };
 
   // 사례 48 — 승계조합원 분기 (관리처분 후 입주권 승계 → 신축APT 양도).
   // §166 안분 우회 + 준공일 기산 LTHD/세율 (사전-2019-법령해석재산-0649).

@@ -163,7 +163,9 @@ describe("A. 총 양도비 1천만 ≡ 같은 몫을 자산 칸에 입력", () =
       const none = await run(form(axisB(mk, "", over), SALE, SPLIT));
       expect(total.tax).toBe(direct.tax);
       expect(total.gain).toEqual(direct.gain);
-      expect(total.tax).toBeLessThan(none.tax);
+      // 환산이면 양도비를 공제하지 않는다(「소득세법」 §97②2호 본문 · 2026-12-23 B안 — 계획서 redev-estimated-expense-lump-only).
+      if (over === ESTIMATED) expect(total.tax).toBe(none.tax);
+      else expect(total.tax).toBeLessThan(none.tax);
     }, 30_000);
   }
 
@@ -214,13 +216,14 @@ describe("B. 인가 전·후 안분 — 평가액 : (양도가액 − 평가액)
     expect(r.gain).toEqual(pre.gain);
   }, 30_000);
 
-  it("환산 — 인가 전 몫 5백만은 개산공제와 택일이라 공제하지 않는다", async () => {
+  // 2026-12-23 B안: 환산이면 필요경비는 개산공제뿐이다 — 인가 후 몫·자본적지출도 공제하지 않는다(종전: 인가 후 몫 2백만 공제).
+  it("환산 — 양도비·자본적지출은 인가 전·후 어느 몫도 공제하지 않는다(B안)", async () => {
     const r = await run(single(apt, { ...ESTIMATED, transferExpense: "7000000" }));
-    const postShareOnly = await run(single(apt, { ...ESTIMATED, capitalExpenditure: "2000000" }));
+    const capexOnly = await run(single(apt, { ...ESTIMATED, capitalExpenditure: "2000000" }));
     const noExpense = await run(single(apt, ESTIMATED));
-    expect(r.tax).toBe(postShareOnly.tax);
-    expect(r.gain).toEqual(postShareOnly.gain);
-    expect(r.gain[0]).toBe(noExpense.gain[0] - 2_000_000);
+    expect(r.tax).toBe(noExpense.tax);
+    expect(r.gain).toEqual(noExpense.gain);
+    expect(capexOnly.gain).toEqual(noExpense.gain);
   }, 30_000);
 
   it("승계 APT — 인가 전 분이 없어 전액 공제", async () => {

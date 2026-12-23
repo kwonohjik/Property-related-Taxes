@@ -7,7 +7,7 @@
  * `mixed-use-burdened-gift.ts`(겸용도 같은 갈래). 계획서 `docs/00-pm/burdened-gift-expense-notice-and-redev-card.plan.md`.
  *
  * 칸을 남기는(null) 경우 — 엔진이 쓰거나, 숨기면 막다른 길이 되는 경로:
- *  · 원조합원 입주권(실지취득가액 고정) · 재개발 완공 아파트(§166 경로가 필요경비를 따로 붙인다)
+ *  · 원조합원 입주권(실지취득가액 고정) · 재개발 완공 아파트의 시가 모드(실지 K-4 · 환산 K-5 · 의제취득일 전 — §166 경로가 판정)
  *  · 토지·건물 분리 — ⑧ 분리 검증이 자산 단위 자본적지출을 파트 칸으로 보낸다(`isSplitValidationActive`)
  *  · 이월과세 — 양도인 평가액 박스가 실지취득가액 경로로 자본적지출을 받는다
  *  · 시가 모드 담보평가 승 — ⑧이 먼저 막아 화면에서 계산까지 가지 못한다(계획서 §1.4). 판정하지 않는다.
@@ -20,13 +20,24 @@ import { bgSuccessorRightStdForced } from "./bg-rtmi-std-acq";
 import { isBgPreDeemedAsset } from "./bg-pre-deemed";
 import { isMixedBgDeemedPath } from "./burdened-gift-mixed-use-scope";
 import { bgAnyCarryover } from "./bg-carryover-parts";
+import { redevPreApprovalAcqMode } from "./redev-pre-approval-acq-mode";
+import { redevPreApprovalExpensesUnused } from "./redev-pre-approval-acq-mode";
 
 /** 취득가액 산정 근거 — 안내 문구가 그 이름으로 말한다. 칸이 쓰이면 null. */
 export function bgExpenseUnusedBasis(asset: AssetForm, isFractionalSplit?: boolean, transferDate?: string): "기준시가" | "감정가액" | "매매사례가액" | null {
   if (asset.transferType !== "burdened_gift") return null;
   // 승계 입주권 × 담보·임대 승(괄호 열거 시기) — 취득가액이 입주권 기준시가라 필요경비는 개산공제(1%)뿐이다(I-1). 양도일을 알아야 판정한다.
   if (asset.assetKind === "right_to_move_in") return bgSuccessorRightStdForced(asset, transferDate, isFractionalSplit) ? "기준시가" : null;
-  if (asset.assetKind === "redevelopment_apt") return null;
+  // 재개발 완공 아파트(원조합원) × 기준시가 모드(담보 승 포함) — 취득가액이 실지거래가액이 아니라 필요경비는 개산공제뿐이다
+  // (「소득세법」 §97②2호 본문 · 2026-12-23 B안 — 엔진 `isRedevLumpOnlyExpense`). 시가 · 실지(K-4)·환산(K-5)·의제취득일 전은 칸을 남긴다.
+  if (asset.assetKind === "redevelopment_apt") {
+    return asset.redevIsSuccessorMember !== "yes" &&
+      asset.redevSubject !== "right" &&
+      redevPreApprovalAcqMode(asset, isFractionalSplit) === "burdened_gift" &&
+      redevPreApprovalExpensesUnused(asset, isFractionalSplit)
+      ? "기준시가"
+      : null;
+  }
   if (bgAnyCarryover(asset)) return null;
   if (isSplitValidationActive(asset)) return null;
   // 평가 모드 미선택은 ④가 기준시가 모드로 보낸다(`buildBurdenedGiftInfo` — `bgValuationMode || "sangjeungbeop_standard"`).

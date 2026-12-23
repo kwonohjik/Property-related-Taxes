@@ -334,6 +334,15 @@ export function RedevelopmentDetailCard({ detail, subject = "apt", settlementDir
         </div>
       )}
 
+      {/* 환산 동시신고·입주권 — §97②2호 단서 비교(2026-12-23 B안 · 엔진 `conversionProvisoComparison`). 단독 신고는 위 상자가 같은 내용을 적는다. */}
+      {detail.conversionProvisoComparison && (
+        <p className="rounded-md bg-violet-100/60 border border-violet-200 p-2 text-caption text-violet-900 leading-relaxed dark:text-violet-200 dark:bg-violet-900/40" data-testid="redev-conversion-proviso">
+          {detail.conversionProvisoComparison.chosen === "direct"
+            ? `${REDEVELOPMENT.REDEV_RECEIVE_ONLY_CONVERSION_PROVISO} 적용 — 환산취득가액 + 개산공제 ${fmt(detail.conversionProvisoComparison.estimatedSide)} < 자본적지출·양도비 등 ${fmt(detail.conversionProvisoComparison.directSide)}이므로 인가전 분에서 환산취득가액·개산공제 대신 자본적지출·양도비 등을 공제합니다.`
+            : `취득가액을 환산하면 필요경비는 개산공제뿐입니다(소득세법 §97 ② 2호). 환산취득가액 + 개산공제 ${fmt(detail.conversionProvisoComparison.estimatedSide)} ≥ 자본적지출·양도비 등 ${fmt(detail.conversionProvisoComparison.directSide)}이므로 ${REDEVELOPMENT.REDEV_RECEIVE_ONLY_CONVERSION_PROVISO}를 적용하지 않아 자본적지출·양도비는 공제하지 않습니다.`}
+        </p>
+      )}
+
       {/* 1세대1주택 + 고가주택 안분 박스 (§95③·시행령 §160 — 사례 45, subject="apt" 전용)
           🔴 OH-63 — 기준금액은 엔진이 **양도일** 기준으로 쓴 값(`nontaxableThreshold`)이다. 「12억」을
              리터럴로 적으면 9억 시기 양도에서 「12억을 초과하므로」 옆에 900,000,000이 찍힌다. */}

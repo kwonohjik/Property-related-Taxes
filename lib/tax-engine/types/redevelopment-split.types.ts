@@ -80,6 +80,11 @@ export interface RedevelopmentSplitInput {
    */
   burdenedGiftStdLumpBase?: number;
   /**
+   * 「소득세법」 §97②2호 단서의 나목(자본적지출·양도비 합계 — 인가 전·후 몫을 모두 더한 원액). 오케스트레이터(`runRedevelopment`)가
+   * §166③ 환산 · 부담부증여 아님일 때만 싣는다. 분기는 가목(환산취득가액 + 개산공제)과 비교한다(`compareRedevConversionProviso`).
+   */
+  conversionProvisoDirectSide?: number;
+  /**
    * 부담부증여 × 이월과세(시나리오 A) 증여세 상당액 — 「소득세법」 §97의2①3호·시행령 §163의2②의 **채무비율 안분 후·한도 적용 전** 금액
    * (§159 명세 `carryoverGiftTax.apportioned`). 이미 안분된 값이라 β로 줄이지 않는다.
    *
@@ -129,6 +134,12 @@ export interface RedevelopmentSplitResult {
 
   /** 청산금 수령 단독 신고에서 settlement 양도차익이 부담한 필요경비(양도소득세 집행기준 100-166-10 — 원, 정수). */
   receiveOnlyExpenseShare?: number;
+
+  /**
+   * 단독 신고가 아닌 §166③ 환산의 「소득세법」 §97②2호 단서 비교 — direct면 인가 전 분에서 환산취득가액·개산공제 대신 나목을 뺐다
+   * (오케스트레이터가 `conversionProvisoDirectSide`를 실었을 때만).
+   */
+  conversionProviso?: { estimatedSide: number; directSide: number; chosen: "estimated" | "direct" };
 
   /**
    * 청산금 수령 단독 신고 × 환산의 「소득세법」 §97②2호 단서 비교(지분 반영 · 안분 전 금액).

@@ -471,8 +471,9 @@ export function RedevelopmentBlock({ asset, onChange, isOneHouseSingle, judgment
               ) : (
                 <p className="text-xs text-amber-900 dark:text-amber-200" data-testid="redev-pre-expense-lump-notice">
                   인가 전 분 필요경비는 개산공제(취득일 기준시가 × 율 — 「소득세법 시행령」 제163조 제6항)로 계산합니다.
-                  종전 부동산 취득가액을 환산(같은 영 제166조 제3항)으로 정하므로 인가 전에 쓴 실제 비용은 계산에 쓰이지 않습니다
-                  (같은 영 제166조 제1항 제1호 — 실제 필요경비 「또는」 개산공제).
+                  종전 부동산 취득가액을 환산(같은 영 제166조 제3항)으로 정하므로 필요경비는 개산공제뿐입니다(「소득세법」 제97조 제2항 제2호).
+                  인가 전 지출을 포함한 자본적지출·양도비 합계가 환산취득가액과 개산공제의 합계보다 크면 같은 호 단서로 그 합계를 공제하므로,
+                  그 비용은 필요경비의 「자본적 지출액」·「양도비」 칸에 넣으세요.
                 </p>
               )}
             </ToneCard>

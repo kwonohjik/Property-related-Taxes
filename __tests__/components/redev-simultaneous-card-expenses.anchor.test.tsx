@@ -75,8 +75,10 @@ describe("SC-2 수령 · 환산 — ① 개산공제는 안분 후 값", () => {
   it("① 3,000,000 · ③ 600,000 (원액 3,600,000을 나눈다)", () => {
     const t = text(d, "receive");
     expect(t).toContain("개산공제 (취득당시 기준시가 120,000,000 × 3%, §163⑥) × 권리가액 − 청산금권리가액3,000,000");
-    expect(t).not.toContain("3,600,000");
-    expect(t).toContain("인가후 필요경비4,000,000");
+    // 원액 개산공제 3,600,000 단독 표기가 없다(단서 비교 줄의 「123,600,000」은 다른 수)
+    expect(t).not.toMatch(/(?<![\d,])3,600,000/);
+    // 2026-12-23 B안 — 환산이면 인가후 필요경비(4,000,000)도 공제하지 않아 그 줄이 없다(「소득세법」 §97②2호).
+    expect(t).not.toContain("인가후 필요경비4,000,000");
     expect(t).toContain("안분 필요경비 등(=인가전 필요경비 등 × 청산금권리가액)600,000");
   });
 });
@@ -89,14 +91,14 @@ describe("SC-3 납부", () => {
     expect(t).toContain("안분 인가후 필요경비(=인가후 필요경비 × 권리가액분양가)4,166,666");
     expect(t).toContain("안분 인가후 필요경비(=인가후 필요경비 × 청산금분양가)833,334");
   });
-  it("환산 — ① 개산공제 원액 그대로 · ②③ 잔액 규약으로 열 산식 1원까지(3,428,572 + 571,428 = 4,000,000)", () => {
+  // 2026-12-23 B안 — 환산이면 인가후 필요경비를 공제하지 않는다(종전 ② 3,428,572 + ③ 571,428 = 4,000,000). 열 산식은 그대로 맞는다.
+  it("환산 — ① 개산공제 원액 그대로 · ②③ 필요경비 0 · 열 산식 1원까지", () => {
     const d = converted("pay");
     for (const c of [d.preApproval, d.postApprovalExistingHouse, d.settlement]) expect(residual(c)).toBe(0);
-    expect((d.postApprovalExistingHouse.expenses ?? 0) + (d.settlement.expenses ?? 0)).toBe(4_000_000);
+    expect((d.postApprovalExistingHouse.expenses ?? 0) + (d.settlement.expenses ?? 0)).toBe(0);
     const t = text(d, "pay");
     expect(t).toContain("개산공제 (취득당시 기준시가 120,000,000 × 3%, §163⑥)3,600,000");
-    expect(t).toContain("권리가액분양가)3,428,572");
-    expect(t).toContain("청산금분양가)571,428");
+    expect(t).not.toContain("권리가액분양가)");
   });
 });
 
