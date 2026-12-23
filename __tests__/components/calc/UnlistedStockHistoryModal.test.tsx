@@ -16,6 +16,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
 import { UnlistedStockHistoryModal } from "@/components/calc/inheritance/unlisted-stock-v2/UnlistedStockHistoryModal";
+import { calculationRepository } from "@/lib/storage/calculation-repository";
 import type { UnlistedStockValuationInput } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 
 afterEach(() => cleanup());
@@ -114,6 +115,16 @@ describe("[H-16] 모달 open + Dialog 표시", () => {
     await screen.findByTestId("same-corp-section");
     expect(screen.getByTestId("unlisted-stock-history-modal")).toBeInTheDocument();
     expect(screen.getByText(/비상장주식 평가 이력 조회/)).toBeInTheDocument();
+  });
+
+  it("이력이 없으면 교재 사례 번호 없이 안내한다", async () => {
+    vi.mocked(calculationRepository.list).mockResolvedValueOnce([]);
+    render(
+      <UnlistedStockHistoryModal open={true} onOpenChange={() => {}} currentCorpName="㈜향기" currentClientId={null} excludeCalculationIds={[]} onSelect={vi.fn()} />,
+    );
+    const notice = await screen.findByTestId("empty-history-notice");
+    expect(notice.textContent).toContain("비상장주식 평가를 먼저 계산·저장해 보세요.");
+    expect(notice.textContent).not.toMatch(/사례\s*\d/);
   });
 });
 
