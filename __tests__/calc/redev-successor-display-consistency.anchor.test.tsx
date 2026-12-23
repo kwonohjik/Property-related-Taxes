@@ -12,6 +12,7 @@ import type { StatementItem } from "@/components/calc/results/transfer/DetailedS
 import { RedevelopmentDeemedAcquisitionNotice } from "@/components/calc/transfer/RedevelopmentDeemedAcquisitionNotice";
 import { CompanionAcqInheritanceBlock } from "@/components/calc/transfer/CompanionAcqInheritanceBlock";
 import { RedevelopmentBlock } from "@/components/calc/transfer/RedevelopmentBlock";
+import { PostDeemedInputs } from "@/components/calc/transfer/inheritance/PostDeemedInputs";
 import { calculateTransferTax, type TransferTaxInput } from "@/lib/tax-engine/transfer-tax";
 import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
@@ -127,5 +128,29 @@ describe("입력 안내", () => {
     expect(text).toContain("시행령 §163⑨(상속개시일·증여일 현재 평가액)");
     expect(text).not.toContain("§162①5호");
     expect(text).not.toContain("종전자산 취득가액 — 상속개시일");
+  });
+});
+
+describe("피상속인 취득일 · 평가방법 이름 — 입주권 상속", () => {
+  const valuation = (over: Partial<AssetForm>) => {
+    render(<PostDeemedInputs asset={asset({ inheritanceValuationMethod: "supplementary", ...over })} onChange={() => {}} transferDate="2026-02-16" />);
+    return document.body.textContent ?? "";
+  };
+  it("쓰임이 없으면 「비워 두어도 됩니다」 · 수용이면 그 문장이 없다", () => {
+    const { rerender } = render(<CompanionAcqInheritanceBlock asset={asset()} onChange={() => {}} />);
+    expect(screen.getByTestId("decedent-acq-date-uses").textContent).toContain("비워 두어도 됩니다");
+    rerender(<CompanionAcqInheritanceBlock asset={asset({ transferCause: "public_expropriation" })} onChange={() => {}} />);
+    expect(screen.getByTestId("decedent-acq-date-uses").textContent).not.toContain("비워 두어도");
+  });
+  it.each([
+    ["준공 전 상속(입주권) 완공APT", {}, "보충적평가액 (권리가액 등)"],
+    ["승계 입주권", { assetKind: "right_to_move_in", isSuccessorRightToMoveIn: true }, "보충적평가액 (권리가액 등)"],
+    ["분양권", { assetKind: "presale_right" }, "보충적평가액 (납입액 등)"],
+    ["준공 뒤 상속(건물) 완공APT", { acquisitionDate: "2025-12-10", inheritanceStartDate: "2025-12-10" }, "보충적평가액 (공시가격)"],
+    ["주택", { assetKind: "housing", redevIsSuccessorMember: "" }, "보충적평가액 (공시가격)"],
+  ] as [string, Partial<AssetForm>, string][])("%s → %s", (_n, over, label) => {
+    const text = valuation(over);
+    expect(text).toContain(label);
+    expect(text.includes("상증령 §51②")).toBe(!label.includes("공시가격"));
   });
 });

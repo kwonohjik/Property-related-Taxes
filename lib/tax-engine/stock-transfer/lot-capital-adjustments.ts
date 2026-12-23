@@ -16,7 +16,6 @@
  */
 
 import type { StockTransferInput, AcquisitionLot } from "./types/stock-transfer.types";
-import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
 import { applyRatio } from "@/lib/tax-engine/tax-utils";
 
 type CapitalAdjustment = NonNullable<StockTransferInput["capitalAdjustments"]>[number];
@@ -48,7 +47,6 @@ export interface LotCapitalAdjustmentsResult {
   /** 전 lot 포함 (무영향 lot은 before==after) */
   perLotApplied: LotCapitalAdjustmentDetail[];
   warnings: string[];
-  appliedRules: string[];
 }
 
 function formatDate(d: Date): string {
@@ -66,7 +64,6 @@ export function applyCapitalAdjustmentsToLots(
   adjustments: CapitalAdjustment[],
 ): LotCapitalAdjustmentsResult {
   const warnings: string[] = [];
-  const appliedRules: string[] = [];
   const perLotApplied: LotCapitalAdjustmentDetail[] = [];
 
   // 시계열 오름차순 정렬
@@ -91,16 +88,10 @@ export function applyCapitalAdjustmentsToLots(
         case "bonus_capital_reserve":
           shares = shares + applyRatio(shares, adj.ratio);
           appliedTypes.push(adj.type);
-          if (!appliedRules.includes(STOCK.SECTION_17_2_2_A_PROVISO_CAPITAL_RESERVE))
-            appliedRules.push(STOCK.SECTION_17_2_2_A_PROVISO_CAPITAL_RESERVE);
-          if (!appliedRules.includes(STOCK.DECREE_27_2_BONUS_PER_SHARE))
-            appliedRules.push(STOCK.DECREE_27_2_BONUS_PER_SHARE);
           break;
         case "reduction_proportional":
           shares = shares + applyRatio(-shares, adj.ratio);
           appliedTypes.push(adj.type);
-          if (!appliedRules.includes(STOCK.EXEC_STANDARD_97_163_10))
-            appliedRules.push(STOCK.EXEC_STANDARD_97_163_10);
           break;
         case "bonus_retained_earnings": {
           const reason = `${formatDate(adj.eventDate)}: 이익잉여금 무상증자 — 의제배당 (소득세법 §17②2호 본문) — 배당소득 도메인 별도 처리`;
@@ -189,5 +180,5 @@ export function applyCapitalAdjustmentsToLots(
     };
   });
 
-  return { adjustedLots, perLotApplied, warnings, appliedRules };
+  return { adjustedLots, perLotApplied, warnings };
 }

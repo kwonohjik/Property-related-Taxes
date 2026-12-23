@@ -4,7 +4,7 @@
  * 엔진 echo(`valuationDetail`·`postListingDetail`)만 읽는다. 종전에는 같은 내용이 조문·내부 표시와 섞여
  * 경고(`warnings`)로 나갔다. 산식 카드가 따로 없는 화면(증여 부담부·매매사례 개산공제)도 이 줄을 쓴다.
  */
-import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
+import type { StockTransferResult, SupplementaryStdBasis } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
 import { netAssetOnlyRuleRef, type NetAssetOnlyBasis } from "@/lib/tax-engine/stock-transfer/net-asset-only-basis";
 import { UNLISTED_MESSAGES } from "@/lib/tax-engine/stock-transfer/unlisted-messages";
@@ -15,7 +15,13 @@ interface ValuationSideFacts {
   floorApplied: boolean;
 }
 
-function sidesOf(result: StockTransferResult): { sides: ValuationSideFacts[]; isMax: boolean; isReversed: boolean } | undefined {
+interface ValuationBasis {
+  sides: ValuationSideFacts[];
+  isMax: boolean;
+  isReversed: boolean;
+}
+
+function sidesOf(result: StockTransferResult): ValuationBasis | undefined {
   const d = result.valuationDetail;
   if (!d) return undefined;
   if (d.method === "post_listing_conversion") {
@@ -54,7 +60,22 @@ function sidesOf(result: StockTransferResult): { sides: ValuationSideFacts[]; is
 /** `includeFloor: false` — 80% 하한 줄을 따로 그리는 카드용 */
 export function stockValuationBasisLines(result: StockTransferResult, opts: { includeFloor: boolean }): string[] {
   const basis = sidesOf(result);
-  if (!basis) return [];
+  return basis ? linesOf(basis, opts) : [];
+}
+
+/** 한 시점 기준시가만 평가한 경우 — 의제취득일 전 매수 건의 ① 매매사례 개산공제 기준 */
+export function supplementaryStdBasisLines(label: string, b: SupplementaryStdBasis): string[] {
+  return linesOf(
+    {
+      sides: [{ label, netAssetOnly: b.netAssetOnlyReason, floorApplied: b.floorApplied }],
+      isMax: b.section165_4Model === "max",
+      isReversed: b.isHeavyRE,
+    },
+    { includeFloor: true },
+  );
+}
+
+function linesOf(basis: ValuationBasis, opts: { includeFloor: boolean }): string[] {
   const lines = basis.sides
     .filter((s) => s.netAssetOnly)
     .map((s) => `${s.label} 평가 = 순자산가치 단독 (${netAssetOnlyRuleRef(s.netAssetOnly as NetAssetOnlyBasis)})`);

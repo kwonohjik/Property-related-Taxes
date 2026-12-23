@@ -56,6 +56,7 @@ import { isSuccessorRightTransfer, successorTypeToggleSectionLabel } from "./tra
 import { validateUsageConversion } from "./transfer-tax-validate-usage-conversion";
 import { validateSuccessorRightAsset } from "./transfer-tax-validate-successor-right";
 import { validateRedevelopmentAsset } from "./transfer-tax-validate-redev";
+import { decedentDateUnusedForAsset } from "./decedent-date-requirement";
 import { redevPreApprovalAcqMode } from "./redev-pre-approval-acq-mode";
 import { redevLegacyExpenseUnused } from "./redev-legacy-expense-unused";
 import { redevLegacyExpenseUnusedMessage } from "./redev-legacy-expense-unused";
@@ -89,7 +90,7 @@ import {
 
 
 /**
- * 상속 — 피상속인 취득일. ⑫는 상속 자산이면 조건 없이 요구한다(`transfer-tax-schema-refines.ts` · 컴패니언 arm).
+ * 상속 — 피상속인 취득일. ⑫와 같은 술어로 요구한다(`transfer-tax-schema-refines.ts` · 컴패니언 arm) — 세액에 쓰이지 않는 승계조합원 완공APT만 뺀다.
  * ④는 화면의 취득원인을 그대로 싣는다(`transfer-tax-api.ts` · 컴패니언 · 겸용 payload).
  *
  * 🔴 분기마다 붙이지 않고 `validateAssetAcquisition`의 **마지막 관문**으로 둔다. 일반 상속 분기(아래 5번)보다 먼저
@@ -98,7 +99,7 @@ import {
  *    각 분기의 고유 검사(전용 문구 포함 — 일반건물 토지 상속 §95④ 등)가 먼저다.
  */
 export function inheritedDecedentDateError(asset: AssetForm, label: string): string | null {
-  if (asset.acquisitionCause !== "inheritance" || asset.decedentAcquisitionDate) return null;
+  if (asset.acquisitionCause !== "inheritance" || asset.decedentAcquisitionDate || decedentDateUnusedForAsset(asset)) return null;
   return fieldError("decedentAcquisitionDate", `${label}: 피상속인 취득일을 입력하세요.`);
 }
 

@@ -4,7 +4,7 @@
  *   RI-1 매매 승계(취득가액 450,000,000)에서 화면으로 취득원인을 「상속」으로 바꾸고 평가액을 비운 채 계산 — 종전에는 ⑧이 통과해
  *        상속 카드엔 없는 남은 취득가액으로 계산됐다(평가액·남은 값 모두 없으면 서버 400). 지금: 「계산하기」에서 막히고 요청이 나가지 않는다.
  *   RI-2 상속 승계 · 평가액 450,000,000 → 계산 · 본문 `inheritedAcquisition.reportedValue` 450,000,000 · 산출세액 327,250,000.
- *   RI-3 상속 승계 · 평가액 채움 · 피상속인 취득일 비움 — 종전에는 ⑧이 통과해 서버가 400(피상속인 취득일 필수)을 냈다. 지금: 「계산하기」에서 막힌다.
+ *   RI-3 상속 승계 · 평가액 채움 · 피상속인 취득일 비움 — 세액에 쓰이지 않는 날짜라 계산된다(산출세액 327,250,000 — RI-2와 같다).
  * 사람이 브라우저로 직접 한 수동 확인은 아니다(headless Playwright). 워크트리는 `E2E_PORT=<포트> npx playwright test <spec>`.
  */
 import { test, expect, type Page } from "@playwright/test";
@@ -63,18 +63,19 @@ test.describe("승계조합원 완공 아파트 — 상속 승계 평가액", ()
     expect(posted).toBe(false);
   });
 
-  test("RI-3: 상속 승계 · 피상속인 취득일 비움 → 계산하기에서 막히고 요청 없음", async ({ page }) => {
+  test("RI-3: 상속 승계 · 피상속인 취득일 비움 → 산출세액 327,250,000", async ({ page }) => {
     test.setTimeout(180_000);
     await seed(page, form({
       ...SUCC, acquisitionCause: "inheritance", fixedAcquisitionPrice: "", decedentAcquisitionDate: "",
       inheritanceValuationMethod: "supplementary", publishedValueAtInheritance: "450000000",
     }));
-    let posted = false;
-    page.on("request", (r) => { if (r.url().includes("/api/calc/transfer") && r.method() === "POST") posted = true; });
+    const res = page.waitForResponse((r) => r.url().includes("/api/calc/transfer") && r.request().method() === "POST", { timeout: 60_000 });
     await goToCalculate(page);
-    await expect(page.getByText("피상속인 취득일을 입력하세요", { exact: false }).first()).toBeVisible();
-    await expect(page.locator('[data-print-id="form-table"]')).toHaveCount(0);
-    expect(posted).toBe(false);
+    const r = await res;
+    const json = (await r.json()) as Loose;
+    expect(r.status(), JSON.stringify(json).slice(0, 600)).toBe(200);
+    expect((r.request().postDataJSON() as Loose).decedentAcquisitionDate).toBeUndefined();
+    expect((json.data?.result ?? json.result)?.calculatedTax).toBe(327_250_000);
   });
 
   test("RI-2: 상속 승계 · 평가액 450,000,000 → 산출세액 327,250,000", async ({ page }) => {

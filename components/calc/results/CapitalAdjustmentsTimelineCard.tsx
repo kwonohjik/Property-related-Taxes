@@ -6,6 +6,7 @@
  * 디자인 §8.2 표시 명세에 따라 시계열 표 + 환산 단가 요약.
  */
 
+import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
 import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 
@@ -83,6 +84,9 @@ export function CapitalAdjustmentsTimelineCard({ detail }: Props) {
           총 취득원가 (불변) ={" "}
           <strong className="font-mono tabular-nums">{fmt(detail.baseTotalCost)}원</strong>
         </p>
+        {detail.applied.some((a) => a.type === "reduction_proportional" && !a.skipped) && (
+          <p>무상감자(비례감자·결손보전)는 의제배당 대상이 아니며, 감자 전 취득가액 전액이 남은 주식의 취득가액입니다 ({STOCK.EXEC_STANDARD_97_163_10}).</p>
+        )}
       </div>
 
       {detail.warnings.length > 0 && (

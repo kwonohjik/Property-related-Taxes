@@ -23,7 +23,13 @@
 
 import { describe, it, expect } from "vitest";
 import { calculateStockTransferTax } from "@/lib/tax-engine/stock-transfer/stock-transfer-tax";
+import { computeStockFilingPenalty } from "@/lib/tax-engine/stock-transfer/stock-transfer-finalize";
+import type { FilingAxisFields } from "@/lib/tax-engine/stock-transfer/stock-transfer-finalize";
+import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
 import type { StockTransferInput } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
+
+/** 가산세 산정이 고른 적용 조문 — 결정세액 19,480,000 */
+const ruleRefOf = (axis: FilingAxisFields) => computeStockFilingPenalty(19_480_000, axis).ruleRef;
 
 // ============================================================
 // 공용 기본 입력 팩토리
@@ -178,13 +184,11 @@ describe("케이스 25 — 국세기본법 §47조의3 ①1호 가목 — 과소
     expect(result.localIncomeTax).toBe(1_950_000);
   });
 
-  it("C25-14: appliedRules에 국세기본법 §47조의3 ①1호 가목 포함", () => {
-    // warnings 또는 appliedRules에 부정 가산세 ref 기록 (v3: 국세기본법 §47조의3 정합)
-    const allRules = [...(result.appliedRules ?? []), ...(result.warnings ?? [])];
-    const hasFraudRule = allRules.some(
-      (r) => r.includes("§47조의3") || r.includes("§47조의2") || r.includes("부정"),
+  it("C25-14: 적용 조문 = 국세기본법 §47조의3 ①1호 가목 — 경고로는 내지 않는다", () => {
+    expect(ruleRefOf({ filingViolation: "under_report", isFraudulent: true, isInternationalTransaction: false })).toBe(
+      STOCK.SECTION_47_2_2_1_FRAUDULENT,
     );
-    expect(hasFraudRule).toBe(true);
+    expect(result.warnings.join(" ")).not.toContain("§47조의");
   });
 });
 
@@ -219,12 +223,11 @@ describe("케이스 26 — 국세기본법 §47조의3 ①1호 가목 괄호 —
     expect(result.localIncomeTax).toBe(1_950_000);
   });
 
-  it("C26-07: appliedRules에 국세기본법 §47조의3 ①1호 가목 (역외) 포함", () => {
-    const allRules = [...(result.appliedRules ?? []), ...(result.warnings ?? [])];
-    const hasOffshoreFraudRule = allRules.some(
-      (r) => r.includes("§47조의3") || r.includes("§47조의2") || r.includes("역외") || r.includes("국제"),
+  it("C26-07: 적용 조문 = 국세기본법 §47조의3 ①1호 가목 (역외) — 경고로는 내지 않는다", () => {
+    expect(ruleRefOf({ filingViolation: "under_report", isFraudulent: true, isInternationalTransaction: true })).toBe(
+      STOCK.SECTION_47_2_2_1_INTERNATIONAL_FRAUD,
     );
-    expect(hasOffshoreFraudRule).toBe(true);
+    expect(result.warnings.join(" ")).not.toContain("§47조의");
   });
 });
 
@@ -378,12 +381,11 @@ describe("CR-25-02 — 무신고 + 부정 40% — appliedRules: 국세기본법 
     expect(result.underReportPenalty).toBe(7_792_000);
   });
 
-  it("CR-25-02-02: appliedRules에 국세기본법 §47조의2 ①1호 포함", () => {
-    const allRules = [...(result.appliedRules ?? []), ...(result.warnings ?? [])];
-    const hasNoReportFraud = allRules.some(
-      (r) => r.includes("§47조의2 ①1호") && !r.includes("괄호"),
+  it("CR-25-02-02: 적용 조문 = 국세기본법 §47조의2 ①1호 — 경고로는 내지 않는다", () => {
+    expect(ruleRefOf({ filingViolation: "non_report", isFraudulent: true, isInternationalTransaction: false })).toBe(
+      STOCK.SECTION_47_2_NO_REPORT_FRAUDULENT,
     );
-    expect(hasNoReportFraud).toBe(true);
+    expect(result.warnings.join(" ")).not.toContain("§47조의");
   });
 });
 
@@ -400,11 +402,10 @@ describe("CR-26-02 — 무신고 + 부정 + 역외 60% — 국세기본법 §47�
     expect(result.underReportPenalty).toBe(11_688_000);
   });
 
-  it("CR-26-02-02: appliedRules에 국세기본법 §47조의2 ①1호 (괄호) 포함", () => {
-    const allRules = [...(result.appliedRules ?? []), ...(result.warnings ?? [])];
-    const hasNoReportOffshore = allRules.some(
-      (r) => r.includes("§47조의2 ①1호") && r.includes("괄호"),
+  it("CR-26-02-02: 적용 조문 = 국세기본법 §47조의2 ①1호 (괄호) — 경고로는 내지 않는다", () => {
+    expect(ruleRefOf({ filingViolation: "non_report", isFraudulent: true, isInternationalTransaction: true })).toBe(
+      STOCK.SECTION_47_2_NO_REPORT_INTERNATIONAL_FRAUD,
     );
-    expect(hasNoReportOffshore).toBe(true);
+    expect(result.warnings.join(" ")).not.toContain("§47조의");
   });
 });

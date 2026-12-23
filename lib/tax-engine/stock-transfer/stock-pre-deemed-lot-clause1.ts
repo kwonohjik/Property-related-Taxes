@@ -27,6 +27,9 @@ import { calcAcquisitionStdPerShareSupplementary } from "./stock-valuation-unlis
 import { evaluateMarketSample, isMarketSampleAllowedMarket } from "./stock-valuation-market-sample";
 import { resolveLotAcquisitionPrice } from "./stock-carryover";
 import { stockDeemedAcquisitionDate } from "./stock-deemed-acquisition-date";
+import { isSection165_4_1ReversalCorp } from "./section165-4-reversal-corp";
+import { getValuationWeights } from "./valuation-165-4-basis";
+import { resolveNetAssetOnlyBasis } from "./net-asset-only-basis";
 import {
   FRAC_ZERO,
   frac,
@@ -44,6 +47,7 @@ import type {
   AcquisitionLot,
   LotMatchingDetail,
   MatchedSubLot,
+  SupplementaryStdBasis,
   StockTransferInput,
   TransferLot,
 } from "./types/stock-transfer.types";
@@ -69,6 +73,8 @@ export interface PreDeemedLotClause1Ctx {
   method: Method;
   /** 의제취득일 현재 1주당 기준시가 — 환산 분자 · 개산공제 base. sale_case 는 0 일 수 있다(개산공제 미적용 경고) */
   deemedStdPerShare: number;
+  /** sale_case — 위 기준시가(§165④ 보충평가)의 평가 방법 echo. 결과 카드 표시용 */
+  stdBasis?: SupplementaryStdBasis;
   /** 이 매도 lot 기준 ① 1주당 — 산정 불가면 undefined */
   clause1PerShare: (trn: TransferLot) => number | undefined;
 }
@@ -98,11 +104,11 @@ export function isLotClause1MethodAllowed(
 export function buildPreDeemedLotClause1Context(
   input: StockTransferInput,
   is94_4: boolean,
-): { ctx?: PreDeemedLotClause1Ctx; warnings: string[]; appliedRules: string[] } {
+): { ctx?: PreDeemedLotClause1Ctx; warnings: string[] } {
   const method = input.preDeemedLotClause1;
-  if (!method) return { warnings: [], appliedRules: [] };
+  if (!method) return { warnings: [] };
   const tag = `${STOCK.ENFORCEMENT_DECREE_176_2_4_PRE_DEEMED}1호`;
-  const skip = (reason: string) => ({ warnings: [`${tag} ① 비교를 하지 않았습니다 — ${reason}. ②만 적용합니다.`], appliedRules: [] });
+  const skip = (reason: string) => ({ warnings: [`${tag} ① 비교를 하지 않았습니다 — ${reason}. ②만 적용합니다.`] });
 
   if (input.capitalAdjustments && input.capitalAdjustments.length > 0) {
     return skip("무상증자·감자(자본조정)가 있어 의제취득일 시점과 양도 시점의 주식수 단위가 다릅니다");
@@ -112,7 +118,6 @@ export function buildPreDeemedLotClause1Context(
   if (allowed === "listed_sale_case") return skip("상장주식은 매매사례가액을 쓸 수 없습니다(영 §176의2③1호 괄호)");
 
   const warnings: string[] = [];
-  const appliedRules: string[] = [];
 
   if (method === "estimated") {
     const deemedStd = Math.floor(input.acquisitionDatePriceAvg1Month ?? 0);
@@ -129,7 +134,6 @@ export function buildPreDeemedLotClause1Context(
         },
       },
       warnings,
-      appliedRules,
     };
   }
 
@@ -147,13 +151,29 @@ export function buildPreDeemedLotClause1Context(
   // 개산공제 base = 의제취득일 현재 §165④ 보충평가(취득측) — 단건 sale_case 경로와 같은 leaf
   const std = calcAcquisitionStdPerShareSupplementary(input);
   warnings.push(...std.warnings);
-  for (const r of std.appliedRules) if (r !== STOCK.ENFORCEMENT_DECREE_165_3_TRADING_HALT) appliedRules.push(r);
   if (!(std.perShare > 0)) {
     warnings.push(
       `${tag} 매매사례 ① — 의제취득일 현재 기준시가가 0 이하라 개산공제(${STOCK.ENFORCEMENT_DECREE_163_6_4_ESTIMATED_EXPENSE})를 적용하지 않았습니다.`,
     );
   }
-  return { ctx: { method, deemedStdPerShare: Math.max(0, std.perShare), clause1PerShare: () => sample }, warnings, appliedRules };
+  return {
+    ctx: {
+      method,
+      deemedStdPerShare: Math.max(0, std.perShare),
+      ...(std.perShare > 0
+        ? {
+            stdBasis: {
+              isHeavyRE: isSection165_4_1ReversalCorp(input),
+              section165_4Model: getValuationWeights(input.transferDate).model,
+              netAssetOnlyReason: resolveNetAssetOnlyBasis(input, "acquisition"),
+              floorApplied: std.floorApplied,
+            },
+          }
+        : {}),
+      clause1PerShare: () => sample,
+    },
+    warnings,
+  };
 }
 
 /**
@@ -228,6 +248,7 @@ export function buildClause1Summary(
   return {
     method: ctx.method,
     deemedStdPerShare: ctx.deemedStdPerShare,
+    ...(ctx.stdBasis ? { stdBasis: ctx.stdBasis } : {}),
     soldShares,
     clause1Shares: fracToNumber(c),
     ...(c.d !== 1n ? { clause1SharesExact: { numerator: c.n.toString(), denominator: c.d.toString() } } : {}),

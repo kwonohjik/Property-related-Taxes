@@ -25,6 +25,8 @@ import { makeMockRates } from "../tax-engine/_helpers/mock-rates";
 import { allIssues } from "../calc/_helpers/redev-one-house-route";
 import { captureBody } from "../calc/_helpers/redev-one-house-route";
 import { postTransfer } from "../calc/_helpers/redev-one-house-route";
+import { decedentDateUnusedForAsset } from "@/lib/calc/decedent-date-requirement";
+import { inheritedDecedentDateError } from "@/lib/calc/transfer-tax-validate-acquisition";
 import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
 import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
@@ -196,7 +198,6 @@ describe("H-4 재개발·입주권 상속 — 피상속인 취득일 비움: 종
   const RIGHT = { assetKind: "right_to_move_in", redevSubject: "right", redevIsSuccessorMember: "", redevCompletionDate: "" };
   const ORIGINAL = { redevIsSuccessorMember: "", acquisitionDate: "2010-04-15", redevRightsValue: "300,000,000", redevActualAcquisitionPrice: "200,000,000" };
   const cases: [string, Record<string, unknown>][] = [
-    ["승계 완공 아파트", INH],
     ["승계 입주권", { ...INH, ...RIGHT, isSuccessorRightToMoveIn: true, successorRightAcqPrice: "450,000,000" }],
     ["원조합원 완공 아파트", { ...INH, ...ORIGINAL }],
     ["원조합원 입주권", { ...INH, ...RIGHT, ...ORIGINAL }],
@@ -212,9 +213,44 @@ describe("H-4 재개발·입주권 상속 — 피상속인 취득일 비움: 종
       expect(filled.status).toBe(200);
     });
   }
-  it("H-4e 컴패니언 승계 완공 아파트", async () => {
-    const r = await run(bundle({ ...INH, decedentAcquisitionDate: "" }));
-    expect(r.fields).toEqual(["decedentAcquisitionDate"]);
-    expect(r.fieldErrors).toEqual(["companionAssets.0.decedentAcquisitionDate"]);
+});
+
+/** 승계조합원 완공 아파트 — 단기세율 기산이 준공일(영 §162①4호)이라 이 날짜가 세액에 쓰이지 않는다(`decedent-date-requirement.ts`). */
+describe("H-5 승계 완공 아파트 — 피상속인 취득일은 쓰임이 없으면 선택 입력", () => {
+  const NO_DATE = { ...INH, decedentAcquisitionDate: "" };
+  it("H-5a 주 자산 — 비움 = 채움(1990-01-01 · 2020-04-14) 327,250,000", async () => {
+    for (const decedentAcquisitionDate of ["", "1990-01-01", "2020-04-14"]) {
+      const r = await run(single({ ...INH, decedentAcquisitionDate }));
+      expect(r.fields).toEqual([]);
+      expect(r.status).toBe(200);
+      expect(r.tax).toBe(327_250_000);
+    }
+  });
+  it("H-5b 컴패니언 — 비움 = 채움 358,535,000", async () => {
+    const r = await run(bundle(NO_DATE));
+    expect(r.fields).toEqual([]);
+    expect(r.status).toBe(200);
+    expect(r.total).toBe(358_535_000);
+  });
+  it("H-5c 넣었으면 순서 검사는 그대로다 — 상속개시일 이후면 ⑧·⑫ 모두 막는다", async () => {
+    const r = await run(single({ ...INH, decedentAcquisitionDate: "2020-04-15" }));
+    expect(r.fields).toContain("decedentAcquisitionDate");
+    expect(r.status).toBe(400);
+  });
+  it.each([
+    ["수용(양도 원인)", { transferCause: "public_expropriation" }],
+    ["수용 감면", { reductions: [{ type: "public_expropriation" }] }],
+    ["개발제한구역 매수 감면", { reductions: [{ type: "gb_designated_land" }] }],
+    ["가업상속", { familyBusinessInheritance: {} }],
+  ])("H-5d 쓰임이 있으면 종전대로 필수 — %s", (_n, over) => {
+    const a = { ...makeDefaultAsset(1), ...SUCC, ...NO_DATE, ...over } as AssetForm;
+    expect(decedentDateUnusedForAsset(a)).toBe(false);
+    expect(inheritedDecedentDateError(a, "자산 1")).toContain("피상속인 취득일을 입력하세요");
+  });
+  it("H-5e ⑫도 같다 — 수용이 실리면 주 자산·컴패니언 모두 400", async () => {
+    const main = await run(single(NO_DATE), (b) => { b.transferCause = "public_expropriation"; });
+    expect(main.fieldErrors).toContain("decedentAcquisitionDate");
+    const companion = await run(bundle(NO_DATE), (b) => { b.companionAssets[0].transferCause = "public_expropriation"; });
+    expect(companion.fieldErrors).toContain("companionAssets.0.decedentAcquisitionDate");
   });
 });

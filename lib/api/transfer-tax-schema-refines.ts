@@ -9,6 +9,7 @@ import { refineMixedUseHouseExtension } from "./transfer-tax-schema-house-extens
 import { z } from "zod";
 import { isPhdEligible } from "@/lib/calc/phd-eligibility";
 import { decedentOrderBasisDate } from "@/lib/calc/decedent-order-basis";
+import { decedentDateUnused } from "@/lib/calc/decedent-date-requirement";
 import { toDate } from "@/lib/api/date-coerce";
 import { nonHousingUseRuleIssues } from "@/lib/calc/non-housing-use-rules";
 import { toOptionalDate } from "@/lib/api/date-coerce";
@@ -381,11 +382,13 @@ export function addPropertyRefines(
   }
   if (data.acquisitionCause === "inheritance") {
     if (!data.decedentAcquisitionDate) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["decedentAcquisitionDate"],
-        message: "상속의 경우 피상속인 취득일이 필수입니다",
-      });
+      // 세액에 쓰이지 않는 승계조합원 완공APT는 비워도 된다(⑧과 같은 술어)
+      if (!decedentDateUnused(data))
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["decedentAcquisitionDate"],
+          message: "상속의 경우 피상속인 취득일이 필수입니다",
+        });
     } else if (
       // 상속개시일 = 일반건물 분리 ON이면 토지 상속개시일 — ⑧ `getAssetDateOrderIssue`와 같은 기준(`decedentOrderBasisDate`)
       data.decedentAcquisitionDate >=
