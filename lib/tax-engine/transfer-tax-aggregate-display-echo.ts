@@ -152,6 +152,15 @@ export function resolveDisplayAcquisitionAndExpense(r: {
    *    §166 자산(입주권)은 위 §166 역산이 먼저다 — §159 명세의 `perAsset`은 인가 전 분만 담는다(120,000,000 vs §166 합계 200,000,000).
    *    일반건물은 route가 카드마다 §159 값을 입력으로 넣고 카드 결과에 명세가 없어 여기 오지 않는다.
    */
+  // 다필지(§114⑦) — 필지 결과 합이 정본이다. 자산 단위 취득가액 칸은 다필지면 0이라 아래 일반 축으로 가면 취득가액 0 · 필요경비 = 실제 취득가액으로
+  //   역산됐다(함께 양도 실측 — 계획서 docs/00-pm/parcel-bundled-common-expense.plan.md F-2 · Q-2 a). 필지 양도가액 합 = 자산 양도가액이라 항등식이 그대로다.
+  const parcelDetails = adoptedCarryover === undefined ? r.result.parcelDetails : undefined;
+  const parcelTotals = parcelDetails?.length
+    ? {
+        acquisition: parcelDetails.reduce((s, p) => s + p.acquisitionPrice, 0),
+        expenses: parcelDetails.reduce((s, p) => s + p.expenses + p.estimatedDeduction, 0),
+      }
+    : undefined;
   // 위계는 아래 삼항의 순서가 정한다(§159 명세 있는 이월과세 → 이월과세 → §166 → 분리 → §159) — 여기서 같은 조건을 또 걸면 두 층이 서로를 가린다.
   const bgTotals = r.result.transferBurdenedGiftBreakdown
     ? burdenedGiftPerAssetTotals(r.result.transferBurdenedGiftBreakdown)
@@ -168,6 +177,8 @@ export function resolveDisplayAcquisitionAndExpense(r: {
     adoptedCarryover ??
     (redevTotals
       ? redevTotals.acquisition
+      : parcelTotals
+      ? parcelTotals.acquisition
       : splitSummary
       ? splitSummary.acquisitionDeducted
       : bgTotals
@@ -216,6 +227,8 @@ export function resolveDisplayAcquisitionAndExpense(r: {
   // 비소유 파트분을 필요경비로 섞는다. 소유 파트 둘 다면 역산값과 같다(`양도가 − 취득가 − 필요경비 = 양도차익` 항등식).
   const effectiveNecessaryExpense = redevTotals
     ? redevTotals.expenses
+    : parcelTotals
+    ? parcelTotals.expenses
     : splitSummary
     ? splitSummary.necessaryExpense
     : r.result.isExempt

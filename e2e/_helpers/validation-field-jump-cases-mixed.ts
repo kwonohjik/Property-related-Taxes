@@ -253,6 +253,15 @@ export const MIXED_FIELD_JUMP_CASES: FieldJumpCase[] = [
     form: phd({ acquisitionDate: "2005-04-09", phdLandPricePerSqmAtAcq: "1500000", phdBuildingStdPriceAtAcq: "45000000" }),
   },
   {
+    // 2005.4.30. 전 상속은 환산을 끌 수 없다 — 준용 가액을 받는 칸으로 보낸다
+    name: "mixed: §164⑦ 괄호 단서(§164⑧ 준용) — 2005.4.30. 전 상속", field: "mixedAcqHousingPrice", step: 0, assetIndex: A,
+    message: /^자산: 취득당시 기준시가 합계와 최초공시 당시 기준시가 합계가 같습니다/,
+    form: phd({
+      acquisitionCause: "inheritance", acquisitionDate: "2005-04-09", inheritanceStartDate: "2005-04-09", decedentAcquisitionDate: "1990-01-01",
+      useEstimatedAcquisition: false, mixedAcqHousingPrice: "", phdLandPricePerSqmAtAcq: "1500000", phdBuildingStdPriceAtAcq: "45000000",
+    }),
+  },
+  {
     name: "mixed: usePreHousingDisclosure (상가→주택 × §164⑦)", field: "usePreHousingDisclosure", step: 0, assetIndex: A, message: /^자산: 취득시 전체가 상가였던 겸용주택/,
     form: phd({ hasPartialUsageChange: true, partialChangeDirection: "commercial_to_house", partialChangeDate: "2015-06-01" }),
   },

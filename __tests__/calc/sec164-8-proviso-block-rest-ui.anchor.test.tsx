@@ -3,7 +3,7 @@
  * 안내 문구는 ⑧ 차단과 같은 함수에서 나온다. 대상이면 비율 1로 계산한 값을 화면에 보이지 않는다.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { HouseValuationSection } from "@/components/calc/transfer/inheritance/HouseValuationSection";
 import { MixedUsePreHousingDisclosureSection } from "@/components/calc/transfer/mixed-use/MixedUsePreHousingDisclosureSection";
 import { ReductionPhdInput } from "@/components/calc/transfer/ReductionPhdInput";
@@ -40,6 +40,52 @@ describe("겸용주택", () => {
     cleanup();
     show({ phdBuildingStdPriceAtFirst: "40000001" });
     expect(screen.queryByTestId("mixed-phd-same-sum-notice")).toBeNull();
+  });
+});
+
+describe("겸용주택 — 2005.4.30. 전 상속·증여의 준용 가액 칸", () => {
+  const LABEL = "취득당시 주택가액(§164⑧ 준용)";
+  const INHERIT = { acquisitionCause: "inheritance", inheritanceStartDate: "2005-04-09" };
+  const show = (over: Record<string, unknown> = {}, onChange: (p: Partial<AssetForm>) => void = NOOP) =>
+    render(
+      <MixedUsePreHousingDisclosureSection
+        asset={
+          {
+            ...makeDefaultAsset(1), assetKind: "housing", acquisitionDate: "2005-04-09", isMixedUseHouse: true, ...INHERIT,
+            residentialFloorArea: "100", nonResidentialFloorArea: "100", mixedUseTotalLandArea: "200", buildingFootprintArea: "100",
+            usePreHousingDisclosure: true, phdFirstDisclosureDate: "2005-04-30", phdFirstDisclosureHousingPrice: "200000000",
+            phdLandPricePerSqmAtAcq: "1400000", phdLandPricePerSqmAtFirst: "1400000", phdBuildingStdPriceAtAcq: "40000000", phdBuildingStdPriceAtFirst: "40000000",
+            ...over,
+          } as unknown as AssetForm
+        }
+        onChange={onChange}
+        transferDate={TD}
+      />,
+    );
+  it("칸이 나오고 입력하면 취득시 개별주택가격 필드에 저장한다 · 조회·계산 버튼은 카드에 없다", () => {
+    const patches: Partial<AssetForm>[] = [];
+    show({}, (p) => patches.push(p));
+    fireEvent.change(screen.getByLabelText(LABEL), { target: { value: "197983501" } });
+    expect(patches).toContainEqual({ mixedAcqHousingPrice: "197983501" });
+    const card = screen.getByTestId("mixed-phd-same-sum-notice").parentElement!;
+    expect(card.querySelector('[data-field="mixedAcqHousingPrice"]')).not.toBeNull();
+    expect(card.querySelectorAll("button")).toHaveLength(0);
+  });
+  it("값을 넣어도 칸이 남는다 / 최초공시 가격과 같을 때만 확인 안내", () => {
+    show({ mixedAcqHousingPrice: "197983501" });
+    expect(screen.getByLabelText(LABEL)).toBeTruthy();
+    expect(screen.queryByTestId("mixed-phd-direct-same-as-first")).toBeNull();
+    cleanup();
+    show({ mixedAcqHousingPrice: "200000000" });
+    expect(screen.getByTestId("mixed-phd-direct-same-as-first").textContent).toContain("전기 합계와 취득당시 합계가 같을 때만");
+  });
+  it.each<[string, Record<string, unknown>]>([
+    ["매매", { acquisitionCause: "purchase", useEstimatedAcquisition: true }],
+    ["2005.4.30. 이후 상속", { acquisitionDate: "2005-06-01", inheritanceStartDate: "2005-06-01", phdFirstDisclosureDate: "2006-04-28" }],
+    ["합계가 다름", { phdBuildingStdPriceAtFirst: "50000000" }],
+  ])("%s → 칸이 없다(남은 값이 있어도)", (_n, over) => {
+    show({ mixedAcqHousingPrice: "197983501", ...over });
+    expect(screen.queryByLabelText(LABEL)).toBeNull();
   });
 });
 

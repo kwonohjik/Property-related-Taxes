@@ -62,7 +62,7 @@ export function validateMixedUseBurdenedGift(
 
   // 2-a) 상속·증여 취득(시가)의 PHD — 칸별 검증(겸용 일반 양도와 같은 leaf). 엔진 MB-11은 PHD 입력 전체를 한 문장으로만 알린다(PR-7b-7a-2).
   if (asset.usePreHousingDisclosure === true && isMixedBgDeemedPath(asset)) {
-    const phdErr = mixedUsePhdFieldError(asset, label, formTransferDate);
+    const phdErr = mixedUsePhdFieldError(asset, label, formTransferDate, isAxisB);
     if (phdErr) return phdErr;
   }
 

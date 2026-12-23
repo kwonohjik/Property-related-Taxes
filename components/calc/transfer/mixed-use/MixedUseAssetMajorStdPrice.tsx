@@ -356,6 +356,7 @@ export function MixedUseAssetMajorStdPrice({
               asset={asset}
               transferDate={transferDate ?? ""}
               onChange={onChange}
+              fractionalSplit={fractionalSplit}
             />
           </ToggleCard>
           )}
