@@ -435,5 +435,18 @@ describe("⑳ 선언 짝 주택이 임대주택을 세어 표1이면 부수토�
     );
     const single = (await res.json()) as { data: { result: { totalTax: number } } };
     expect(single.data.result.totalTax).toBe(168_465_000);
+
+    // 판정 보류(명부 없음 · 주택 수 2 — 그 밖의 주택 수 모순) — 주택은 장특을 유지한다(P05-O1 (a)). 카드도 세율만 중과 · 장특 유지 = 단건(종전 89,276,000).
+    const o2 = { ...o, householdHousingCount: 2 };
+    const b = await post({ ...primary(1_100_000_000, 400_000_000, o2), companionAssets: [land(400_000_000, { acquisitionDate: "2015-01-01" })] });
+    expect(byId(b, "c1").rateGroup).toBe("multi_house_surcharge");
+    expect(byId(b, "c1").longTermHoldingDeduction).toBeGreaterThan(0);
+    expect(b.totalTax).toBe(72_380_000);
+    const res2 = await POST(
+      new NextRequest("http://localhost/api/calc/transfer", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(primary(1_500_000_000, 0, o2)),
+      }),
+    );
+    expect(((await res2.json()) as { data: { result: { totalTax: number } } }).data.result.totalTax).toBe(72_380_000);
   });
 });
