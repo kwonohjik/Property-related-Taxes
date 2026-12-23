@@ -4,7 +4,8 @@
  *
  * 종전: `CompanionSaleModeBlock.toPropertyKind`가 재개발 APT를 «비주거 건물»로 돌려줘 ㎡당 단가 × 면적 × 총액 칸이 떴고,
  *       공시가격 조회가 개별공시지가(`propertyType=land`) 경로로 갔다. 엔진은 총액만 읽는다.
- * 대조군: 주택(총액 칸) · 상업용 건물·토지(단가 × 면적 — 맞다).
+ * 대조군: 주택(총액 칸) · 토지(단가 × 면적 — 맞다). 상업용 건물은 함께 양도 안분에서 키를 상가 칸에서 파생하므로(V-2 · 계획서
+ * `docs/00-pm/building-std-remaining-fixes.plan.md` §5) 단가 × 면적 위젯이 없고, 부담부증여(Q-4 a — 범위 밖)에서만 그 위젯·토지 조회를 쓴다.
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, cleanup, fireEvent, waitFor, screen } from "@testing-library/react";
@@ -41,7 +42,7 @@ describe("① 함께 양도 안분 — 양도시 기준시가 칸", () => {
   it.each([
     ["재개발 APT", "redevelopment_apt", { unit: 0, area: 0 }],
     ["주택", "housing", { unit: 0, area: 0 }],
-    ["상업용 건물(대조)", "commercial_building", { unit: 1, area: 1 }],
+    ["상업용 건물 — 키를 상가 칸에서 파생(V-2)", "commercial_building", { unit: 0, area: 0 }],
     ["토지(대조)", "land", { unit: 1, area: 1 }],
   ] as const)("%s", (_n, kind, want) => {
     const { container } = section(mk(kind), "apportioned");
@@ -62,13 +63,13 @@ describe("② 부담부증여 기준시가 평가 — 양도시·취득시 기�
 });
 
 describe("③ 공시가격 조회 — 재개발 APT는 공동주택(housing) 경로", () => {
-  async function lookupType(kind: Kind): Promise<string | null> {
+  async function lookupType(kind: Kind, over: Partial<AssetForm> = {}, mode: "apportioned" | "actual" = "apportioned"): Promise<string | null> {
     const urls: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (u: string) => {
       urls.push(String(u));
       return { ok: true, json: async () => ({ success: true, price: 1, data: { price: 1 } }) } as unknown as Response;
     }));
-    const { container } = section(mk(kind), "apportioned");
+    const { container } = section(mk(kind, over), mode);
     const btn = Array.from(container.querySelectorAll("button")).find((b) => (b.textContent ?? "").includes("공시가격 조회"));
     expect(btn).toBeTruthy();
     fireEvent.click(btn!);
@@ -77,7 +78,8 @@ describe("③ 공시가격 조회 — 재개발 APT는 공동주택(housing) 경
   }
   it("재개발 APT → housing", async () => expect(await lookupType("redevelopment_apt")).toBe("housing"));
   it("주택(대조) → housing", async () => expect(await lookupType("housing")).toBe("housing"));
-  it("상업용 건물(대조) → land", async () => expect(await lookupType("commercial_building")).toBe("land"));
+  // 상업용 건물은 함께 양도 안분에서 조회 버튼이 없다(V-2) — 같은 위젯을 쓰는 부담부증여 칸으로 대조한다.
+  it("상업용 건물 부담부증여(대조) → land", async () => expect(await lookupType("commercial_building", BG, "actual")).toBe("land"));
 });
 
 describe("④ 지분별 취득시 기준시가 칸(BurdenedGiftTrancheBasisBlock)", () => {

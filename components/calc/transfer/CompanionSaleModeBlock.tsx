@@ -19,6 +19,8 @@ import { useState } from "react";
 import { applyRatio } from "@/lib/tax-engine/tax-utils";
 import { buildingStdTransferTwoPartsApplies } from "@/lib/calc/building-std-two-parts";
 import { BuildingSaleStdParts } from "./BuildingSaleStdParts";
+import { derivedSaleStdKind } from "@/lib/calc/building-std-two-parts";
+import { DerivedSaleStdKey } from "./DerivedSaleStdKey";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 
 export type BundledSaleMode = "actual" | "apportioned";
@@ -329,6 +331,11 @@ export function CompanionSaleModeBlock(props: BlockProps) {
   // 건물(토지 제외) · 양쪽 소유 · 같은 날(매수 — 안분 키 · 부담부증여 — §159 평가·환산 분모) = 토지분 + 건물분(계획서 building-std-land-only-other-paths PR-1·PR-3).
   if (props.asset && props.onAssetChange && buildingStdTransferTwoPartsApplies(props.asset, { isNonPrimary: props.isNonPrimary })) {
     return <BuildingSaleStdParts asset={props.asset} onAssetChange={props.onAssetChange} transferDate={props.transferDate} shareNote={shareNote} />;
+  }
+  // 일반건물·상가 — 안분 키를 gb·cb 칸에서 파생한다(계획서 building-std-remaining-fixes §5 V-2 · 위 건물 분기와 자산 종류가 겹치지 않는다).
+  const derivedKind = props.asset ? derivedSaleStdKind(props.asset) : undefined;
+  if (props.asset && props.onAssetChange && derivedKind) {
+    return <DerivedSaleStdKey kind={derivedKind} asset={props.asset} onAssetChange={props.onAssetChange} shareNote={shareNote} />;
   }
   return (
     <ApportionedPriceBlock

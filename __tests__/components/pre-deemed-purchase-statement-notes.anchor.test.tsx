@@ -227,7 +227,7 @@ describe("다른 경로", () => {
     expect(row(rows, DATE).notes?.[ids.find((i) => i.startsWith("building"))!]).toBeUndefined();
   });
   it("토지 + 일반건물 함께 양도 — 일반건물 카드 열 주석", async () => {
-    const f = mk([LAND({ acquisitionDate: "2015-06-01", preDeemedOriginalAcquisitionDate: "", standardPriceAtTransfer: "500000000", actualSalePrice: "500,000,000" }), GB({ actualSalePrice: "500,000,000", fixedSalePrice: "500,000,000", standardPriceAtTransfer: "500000000" })], { contractTotalPrice: "1000000000" });
+    const f = mk([LAND({ acquisitionDate: "2015-06-01", preDeemedOriginalAcquisitionDate: "", standardPriceAtTransfer: "500000000", actualSalePrice: "500,000,000" }), GB({ actualSalePrice: "500,000,000", fixedSalePrice: "500,000,000", standardPriceAtTransfer: "710000000" })], { contractTotalPrice: "1000000000" }); // 일반건물 키 = 토지 2,000,000 × 205 + 건물 300,000,000(V-2 · ⑧)
     const agg = (await run(f)).aggregated;
     const meta = { properties: agg.properties, aggregated: agg };
     const rows = buildRows(aggregateToFilingResult(agg), "aggregate", f, f.assets[0], undefined, undefined, undefined, meta as never);
