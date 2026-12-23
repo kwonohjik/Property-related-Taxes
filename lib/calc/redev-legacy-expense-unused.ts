@@ -14,7 +14,6 @@ import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 import { parseAmount } from "./number-parse";
 import { isRedevelopmentSec166Asset } from "./redev-acquisition-price-source";
 import { redevPreApprovalExpensesUnused } from "./redev-pre-approval-acq-mode";
-import { isReceiveOnlyFiling } from "./redev-field-scope";
 import { REDEVELOPMENT } from "@/lib/tax-engine/legal-codes/transfer-redevelopment";
 
 /**
@@ -28,17 +27,11 @@ export function redevLegacyExpenseUnusedMessage(asset: AssetForm, isFractionalSp
   if (!redevPreApprovalExpensesUnused(asset, isFractionalSplit)) {
     return head + "금액을 「자본적 지출액」과 「양도비」 칸에 나눠 입력하고(원조합원이 관리처분계획 인가 전에 쓴 비용은 「인가전 분 필요경비」) 이 칸은 비우세요.";
   }
-  if (isReceiveOnlyFiling(asset)) {
-    // 단독 신고 × 환산 — 인가 전 지출도 두 칸에 넣어야 §97②2호 단서 비교에 들어간다. 부담부증여는 그 비교가 없어 두 칸도 쓰이지 않는다(계획서 V-4).
-    return asset.transferType === "burdened_gift"
-      ? head + "필요경비는 개산공제로 계산하므로 이 칸은 비우세요."
-      : head + "인가 전에 쓴 비용을 포함해 자본적 지출은 「자본적 지출액」 칸에, 양도비는 「양도비」 칸에 나눠 입력하고 이 칸은 비우세요.";
-  }
-  return (
-    head +
-    "자본적 지출 중 관리처분계획 인가 후에 쓴 금액은 「자본적 지출액」 칸에, 양도비는 「양도비」 칸에 나눠 입력하고 이 칸은 비우세요. " +
-    "인가 전에 쓴 비용은 개산공제로 대신하므로 따로 입력하지 않습니다."
-  );
+  // 개산공제 모드(환산·부담부증여 기준시가) — 인가 전 지출도 두 칸에 넣어야 §97②2호 단서 비교에 들어간다(단독 신고·동시신고 공통 —
+  // 2026-12-23 B안). 부담부증여는 그 비교가 없어 두 칸도 쓰이지 않는다(계획서 V-4).
+  return asset.transferType === "burdened_gift"
+    ? head + "필요경비는 개산공제로 계산하므로 이 칸은 비우세요."
+    : head + "인가 전에 쓴 비용을 포함해 자본적 지출은 「자본적 지출액」 칸에, 양도비는 「양도비」 칸에 나눠 입력하고 이 칸은 비우세요.";
 }
 
 export function redevLegacyExpenseUnused(asset: AssetForm): boolean {

@@ -31,6 +31,14 @@ import { BurdenedGiftCarryoverBlock } from "./BurdenedGiftCarryoverBlock";
 import { bgAnyCarryover } from "@/lib/calc/bg-carryover-parts";
 import { bgShareOwnAcquisitionApplies } from "@/lib/calc/bg-share-own-acquisition";
 import { BurdenedGiftShareOwnAcquisitionBlock } from "./BurdenedGiftShareOwnAcquisitionBlock";
+import { LandPriceLookupField } from "@/components/calc/inputs/LandPriceLookupField";
+import { parseDecimal } from "@/components/calc/inputs/DecimalInput";
+import { AcqBuildingStdField } from "./AcqBuildingStdField";
+import { BuildingStdTwoPartsTotal } from "./BuildingStdTwoPartsTotal";
+import { buildingStdBgTwoPartsApplies } from "@/lib/calc/building-std-two-parts";
+import { buildingAcqStdExpected } from "@/lib/calc/building-std-two-parts";
+import { withBuildingStdTotals } from "@/lib/calc/building-std-two-parts";
+import { usesTransferAreaForAcqStdPrice } from "@/lib/calc/transfer-tax-api-helpers";
 
 interface Props {
   asset: AssetForm;
@@ -51,6 +59,9 @@ export function BurdenedGiftTrancheBasisBlock({ asset, primaryAsset, onChange, t
   const needsStd = needsBgAcqStdPriceInput(merged, true);
   const ownAcq = bgShareOwnAcquisitionApplies(merged);
   if (!presumedMethod && !needsStd && !isCarryover && !ownAcq) return null;
+  const buildingParts = needsStd && buildingStdBgTwoPartsApplies(merged);
+  // 지분 카드 원본은 자산 종류·양도 유형이 기본값이라 `CompanionAssetsSection.updateAsset`의 합계 기록이 서지 않는다 — 병합 자산으로 이 이벤트 안에서 합계를 다시 쓴다.
+  const onShareAcqChange = (patch: Partial<AssetForm>) => onChange(withBuildingStdTotals(merged, patch));
 
   return (
     <div className="space-y-2" data-testid="bg-tranche-basis">
@@ -70,6 +81,27 @@ export function BurdenedGiftTrancheBasisBlock({ asset, primaryAsset, onChange, t
           <p className="text-caption text-amber-700 dark:text-amber-300">
             지분마다 취득일이 다르므로 <b>이 지분의 취득일</b> 현재 물건 전체 기준시가를 입력하세요(지분율은 시스템이 곱합니다).
           </p>
+          {buildingParts ? (
+            // 건물(토지 제외) — 토지분 + 건물분 두 칸 · 합계 읽기 전용(계획서 building-std-bg-share-card-two-parts §3 · Q-1 a · Q-2 a).
+            //   종전 단가×면적 위젯은 조회 시 총액에 토지분만 썼고 ④가 그 총액을 건물 기준시가 자리에 통째로 실었다(V-1 실측 +9,863,280).
+            //   면적은 자산 1의 것(병합)이라 이 카드에서 바꾸지 않는다 — 자산 1 면적을 나중에 고치면 ⑧이 이 카드 합계의 어긋남을 지목한다(Q-2 a).
+            <div className="space-y-2">
+              <LandPriceLookupField
+                label="취득시 토지 공시지가"
+                data-field="standardPricePerSqmAtAcq"
+                pricePerSqm={asset.standardPricePerSqmAtAcq}
+                onPricePerSqmChange={(v) => onShareAcqChange({ standardPricePerSqmAtAcq: v })}
+                area={parseDecimal(usesTransferAreaForAcqStdPrice(merged.areaScenario) ? merged.transferArea : merged.acquisitionArea) || undefined}
+                referenceDate={asset.acquisitionDate || undefined}
+                jibun={merged.addressJibun || undefined}
+                hint="토지분(소득세법 §99①1호 가목) = 이 지분 취득일 직전 고시 ㎡당 개별공시지가 × 토지 면적(자산 1 ① 기본정보)"
+                landStdPriceTestId="share-land-std-acq"
+                pricePerSqmTestId="share-land-std-acq-persqm"
+              />
+              <AcqBuildingStdField asset={merged} onChange={onShareAcqChange} transferDate={transferDate} variant="bundled" />
+              <BuildingStdTwoPartsTotal label="이 지분의 취득시 기준시가" total={asset.standardPriceAtAcq} expected={buildingAcqStdExpected(merged)} testId="share-std-total-acq" />
+            </div>
+          ) : (
           <StandardPriceInput
             propertyKind={toPropertyKind(
               merged.assetKind === "housing" || merged.assetKind === "land" || merged.assetKind === "redevelopment_apt" ? merged.assetKind : "building",
@@ -88,6 +120,7 @@ export function BurdenedGiftTrancheBasisBlock({ asset, primaryAsset, onChange, t
             label="취득시 기준시가 (원)"
             hint="개산공제(§163⑥)·기준시가 안분·환산취득가액의 분자로 쓰입니다"
           />
+          )}
         </ToneCard>
       )}
       {isCarryover && (

@@ -401,7 +401,7 @@ describe("C39 — 조합원입주권 right+receive 단독주택 환산취득가 
 // 동일 입력값으로 통합 경로(calculateTransferTax) 경유 시에도 settlement.expenses 정합 확인
 // ──────────────────────────────────────────────────────────────────────────────
 
-describe("C39-var — right+receive + 환산 + 양도비 5,000,000 (인가후 필요경비 반영 회귀 보호)", () => {
+describe("C39-var — right+receive + 환산 + 인가후 필요경비 5,000,000 → 공제 안 함 (2026-12-23 B안 — 「소득세법」 §97②2호 본문)", () => {
   const redevWithExpenses: RedevelopmentInfo = {
     ...case39RedevInfo(),
     postApprovalExpenses: 5_000_000,
@@ -423,27 +423,23 @@ describe("C39-var — right+receive + 환산 + 양도비 5,000,000 (인가후 �
   const calcResult = calculateTransferTax(inputWithExpenses, mockRates);
   const detail = calcResult.redevelopmentDetail!;
 
-  it("[C39-25] settlement.expenses = 5,000,000 (환산 경로 인가후 필요경비 반영)", () => {
-    expect(detail.settlement.expenses).toBe(5_000_000);
+  // 종전(B안 전): 인가후 분에서 5,000,000을 빼 settlement.gain 65,000,000 · 산출세액 36,990,000.
+  it("[C39-25] settlement.expenses = 0 (환산이면 필요경비는 개산공제뿐)", () => {
+    expect(detail.settlement.expenses).toBe(0);
   });
 
-  it("[C39-26] settlement.gain = 65,000,000 (320M − 250M − 5M)", () => {
-    // §166①2호 가목: 양도가액 − salePriceTotal − 인가후 필요경비
-    expect(detail.settlement.gain).toBe(65_000_000);
+  it("[C39-26] settlement.gain = 70,000,000 (320M − 250M)", () => {
+    expect(detail.settlement.gain).toBe(70_000_000);
   });
 
-  it("[C39-27] total.taxableIncome = 152,300,000 (87.3M + 65M)", () => {
-    // preApproval: 97M − 9.7M = 87.3M, settlement: 65M − 0 = 65M
-    // total.gain = 97M + 65M = 162M, total.lthd = 9.7M
-    // taxableIncome = 162M − 9.7M = 152,300,000
-    expect(detail.total.taxableIncome).toBe(152_300_000);
+  it("[C39-27] total.taxableIncome = 157,300,000 (87.3M + 70M) · 단서 비교는 가목(환산 + 개산공제)이 이긴다", () => {
+    expect(detail.total.taxableIncome).toBe(157_300_000);
+    expect(detail.conversionProvisoComparison?.chosen).toBe("estimated");
+    expect(detail.conversionProvisoComparison?.directSide).toBe(5_000_000);
   });
 
-  it("[C39-28] calculatedTax = 36,990,000 (mock §55 세율 — 8,800만~1.5억 구간 35%)", () => {
-    // 과세표준 = 152.3M − 2.5M = 149,800,000
-    // mock 세율표: min=88,000,001 ~ max=150,000,000 → 35% − 누진공제 15,440,000
-    // floor(149,800,000 × 0.35) − 15,440,000 = 52,430,000 − 15,440,000 = 36,990,000
-    // (주의: 실세율 1.5억~3억 구간은 38%이나 mock 세율표 경계값은 150,000,001부터 38% 진입)
-    expect(calcResult.calculatedTax).toBe(36_990_000);
+  it("[C39-28] calculatedTax = 38,884,000 (= 필요경비 없는 사례 39 본 anchor와 같다)", () => {
+    // 과세표준 154,800,000 × 38% − 19,940,000 = 38,884,000
+    expect(calcResult.calculatedTax).toBe(38_884_000);
   });
 });

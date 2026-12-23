@@ -141,7 +141,7 @@ describe("BXN-1 leaf — 자본적지출·양도비가 세액에 쓰이지 않�
     ["겸용 · 시가 · 실지", false, (o: Record<string, unknown>) => mixed(o)],
     ["겸용 · 시가 · 환산", false, (o: Record<string, unknown>) => mixed({ bgAcquisitionMethod: "converted", ...o })],
     ["원조합원 입주권 · 기준시가 모드", false, (o: Record<string, unknown>) => right(o)],
-    ["완공 아파트 · 기준시가 모드", false, (o: Record<string, unknown>) => apt({ bgValuationMode: "sangjeungbeop_standard", standardPriceAtAcq: "300,000,000", ...o })],
+    ["완공 아파트 · 기준시가 모드(2026-12-23 B안 — 개산공제뿐)", true, (o: Record<string, unknown>) => apt({ bgValuationMode: "sangjeungbeop_standard", standardPriceAtAcq: "300,000,000", ...o })],
   ] as const)("%s → 쓰이지 않음 %s", async (_l, unused, mk) => {
     expect(bgExpenseInputsUnused(mk({}))).toBe(unused);
     const [without, withExp] = await Promise.all([taxOf(formOf(mk({}))), taxOf(formOf(mk(EXP)))]);

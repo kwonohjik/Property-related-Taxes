@@ -71,6 +71,9 @@ const share = (...over: Record<string, unknown>[]) =>
 /** 오라클용 축 A 단건 — 그 지분 재료로 넣은 같은 종류 단건(나머지 제3자). */
 const single = (k: Kind, id: string, acq: string, actual: string, ...over: Record<string, unknown>[]) =>
   Object.assign({ ...makeDefaultAsset(1) }, x({ assetId: id, ...COMMON, assetKind: k, acquisitionDate: acq, ...(k === "land" ? LAND : {}), ...(k === "building" ? GIFT_STD : {}), [FIELD[k]]: actual }), ...over.map(x)) as AssetForm;
+/** 건물(토지 제외) 지분 카드는 「이 지분의 취득시 기준시가」 = 토지분 + 건물분 두 칸이다(계획서 building-std-bg-share-card-two-parts · 총액만 있으면 ⑧이 막는다 — Q-1 a).
+ *  총액 4억이 같도록 2,000,000 × 100㎡(자산 1 면적) + 2억 — 세액 불변. 다른 종류에는 싣지 않는다(토지는 ㎡당 칸을 따로 읽는다). */
+const SHARE_BLD = (k: string) => (k === "building" ? { standardPricePerSqmAtAcq: "2000000", buildingStandardPriceAtAcq: "200000000" } : {});
 const form = (assets: AssetForm[], over: Record<string, unknown> = {}) =>
   rosterForDeclaredCount(rosterForDeclaredCount(Object.assign(createDefaultTransferFormData(), {
     transferDate: "2026-02-16", filingDate: "2026-04-30", totalTransferExpense: "0", householdHousingCount: "2", isOneHousehold: false,
@@ -101,7 +104,7 @@ describe("OK-1 토글 켬 — 축 B 양도차익 = 지분별 재료 축 A 단건
   ];
   for (const k of KINDS) for (const [name, own, oracleExtra, fixed64, fixed37] of CELLS) for (const [r1, r2, fixed] of [[60, 40, fixed64], [30, 70, fixed37]] as const) {
     it(`${k} · ${name} · ${r1}/${r2}`, async () => {
-      const b = await gainOk(form([primary(k, pct(r1), debt(600_000_000)), share(pct(r2), own(k))], AB));
+      const b = await gainOk(form([primary(k, pct(r1), debt(600_000_000)), share(pct(r2), own(k), SHARE_BLD(k))], AB));
       const a1 = await gainOk(form([single(k, "p", "2015-01-01", "250000000", pct(r1, true), debt(600_000_000 * r1 / 100))]));
       const a2 = await gainOk(form([single(k, "s", "2018-01-01", "300000000", pct(r2, true), debt(600_000_000 * r2 / 100), oracleExtra)]));
       expect(b).toBe(a1 + a2);
@@ -137,7 +140,7 @@ describe("OK-4 범위 밖 — 기준시가 평가는 토글이 켜져 있어도 
   for (const k of KINDS) {
     it(k, async () => {
       // 지분 카드의 양도시 기준시가는 시료에서 직접 넣는다 — 실제 화면 지분 카드에는 이 칸이 없다(⑧이 숨은 ②를 가리킴 · 계획서 §16 D-3d 별건)
-      const g = await gainOk(form([primary(k, pct(60), STD, debt(400_000_000)), share(pct(40), OWN, { standardPriceAtTransfer: "800000000", bgAcquisitionMethod: "actual", [FIELD[k]]: "300000000" })], AB));
+      const g = await gainOk(form([primary(k, pct(60), STD, debt(400_000_000)), share(pct(40), OWN, SHARE_BLD(k), { standardPriceAtTransfer: "800000000", bgAcquisitionMethod: "actual", [FIELD[k]]: "300000000" })], AB));
       expect(g).toBe(194_000_000);
     });
   }

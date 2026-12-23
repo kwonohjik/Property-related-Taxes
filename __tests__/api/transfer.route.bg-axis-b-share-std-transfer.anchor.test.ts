@@ -56,6 +56,9 @@ const primary = (k: Kind, ...o: Record<string, unknown>[]) =>
 /** 「+ 지분 추가」 기본값 지분 카드 — 양도시 기준시가 칸 없음(빈 값). */
 const share = (...o: Record<string, unknown>[]) =>
   Object.assign({ ...makeDefaultAsset(2) }, x({ assetId: "s", acquisitionCause: "purchase", acquisitionDate: "2018-01-01", standardPriceAtAcq: "400000000" }), ...o.map(x)) as AssetForm;
+/** 건물(토지 제외) 지분 카드는 「이 지분의 취득시 기준시가」 = 토지분 + 건물분 두 칸이다(계획서 building-std-bg-share-card-two-parts · 총액만 있으면 ⑧이 막는다 — Q-1 a).
+ *  총액 4억이 같도록 2,000,000 × 100㎡(자산 1 면적) + 2억 — 세액 불변. 다른 종류에는 싣지 않는다(토지는 ㎡당 칸을 따로 읽는다). */
+const SHARE_BLD = (k: string) => (k === "building" ? { standardPricePerSqmAtAcq: "2000000", buildingStandardPriceAtAcq: "200000000" } : {});
 const form = (assets: AssetForm[], over: Record<string, unknown> = {}) =>
   rosterForDeclaredCount(rosterForDeclaredCount(Object.assign(createDefaultTransferFormData(), {
     transferDate: "2026-02-16", filingDate: "2026-04-30", totalTransferExpense: "0", householdHousingCount: "2", isOneHousehold: false,
@@ -87,7 +90,7 @@ describe("SD-1 지분 2 양도시 기준시가 칸 없음(빈 값) — ⑧ 0 · 
   ];
   for (const k of KINDS) for (const [name, mode, d, fixed] of CELLS) {
     it(`${k} · ${name}`, async () => {
-      const b = await gainOk(form([primary(k, pct(60), mode, debt(d)), share(pct(40))]));
+      const b = await gainOk(form([primary(k, pct(60), mode, debt(d)), share(pct(40), SHARE_BLD(k))]));
       expect(b).toBe(await gainOk(single(k, mode, debt(d))));
       expect(b).toBe(fixed);
     });

@@ -11,6 +11,7 @@
  * 지원 범위 (본 PR): 청산금 pay 방향만. receive 방향은 후속 Task.
  */
 
+import { compareRedevConversionProviso } from "./redevelopment-transfer-expense";
 import { estimatedDeductionRate } from "./legal-codes";
 import { computeEstimatedDeduction, safeMultiplyThenDivide } from "./tax-utils";
 import { computeRightLthd, applyLthdToGain } from "./redevelopment-lthd";
@@ -26,6 +27,8 @@ export interface RedevLandContribResult {
   convertedAcquisition: number;
   /** §163⑥ 개산공제 = floor(취득당시공시지가 × 3%) */
   estimatedDeduction: number;
+  /** §97②2호 단서 비교 — direct면 인가 전 분에서 환산취득가액·개산공제 대신 나목을 뺐다. */
+  conversionProviso?: { estimatedSide: number; directSide: number; chosen: "estimated" | "direct" };
   /** 인가전 양도차익 = 권리가액 − 환산취득가 − 개산공제 − 이월과세 증여세 상당액 산입액 (음수 → 0) */
   preApprovalGain: number;
   /** 이월과세 증여세 상당액 산입액 — 입력이 있을 때만(한도 = 인가 전 분 양도차익). */
@@ -113,6 +116,8 @@ export interface RedevLandContribInput {
    * 한도는 인가 전 분 양도차익이고 넘친 몫은 버린다(`redevelopment-split.ts` Step C와 같은 규약). 미전달 = 산입 없음.
    */
   carryoverGiftTaxExpense?: number;
+  /** 「소득세법」 §97②2호 단서 나목(자본적지출·양도비 합계) — 오케스트레이터가 환산 · 부담부증여 아님일 때만 싣는다(2026-12-23 B안). */
+  conversionProvisoDirectSide?: number;
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -161,10 +166,11 @@ export function calcRedevLandContribEstimated(
   // ── Step 3: 인가전 양도차익 ─────────────────────────────────────────────
   // 권리가액 − 환산취득가 − 개산공제 (음수 = 손실 → 0)
   // 인가전 필요경비는 본 PR 범위 외 (개산공제에 흡수됨)
-  const preApprovalGainBeforeGift = Math.max(
-    0,
-    input.rightsValue - convertedAcquisition - estimatedDeduction,
-  );
+  // 「소득세법」 §97②2호 단서 — 가목(환산취득가액 + 개산공제) < 나목이면 나목을 필요경비로 하고 환산취득가액·개산공제는 빼지 않는다.
+  const conversionProviso = compareRedevConversionProviso(input.conversionProvisoDirectSide, convertedAcquisition, estimatedDeduction);
+  const preApprovalDeduction =
+    conversionProviso?.chosen === "direct" ? conversionProviso.directSide : convertedAcquisition + estimatedDeduction;
+  const preApprovalGainBeforeGift = Math.max(0, input.rightsValue - preApprovalDeduction);
   // 이월과세 증여세 상당액 — 택일 밖의 독립 산입항. LTHD는 산입 뒤 양도차익에 곱한다(Step 6).
   const carryoverGiftTaxApplied =
     input.carryoverGiftTaxExpense === undefined ? undefined : Math.min(input.carryoverGiftTaxExpense, preApprovalGainBeforeGift);
@@ -212,6 +218,7 @@ export function calcRedevLandContribEstimated(
   return {
     convertedAcquisition,
     estimatedDeduction,
+    ...(conversionProviso ? { conversionProviso } : {}),
     preApprovalGain,
     ...(carryoverGiftTaxApplied !== undefined
       ? { carryoverGiftTaxApplied, carryoverGiftTaxCap: preApprovalGainBeforeGift }

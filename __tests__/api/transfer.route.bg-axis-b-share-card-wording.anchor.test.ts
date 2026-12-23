@@ -61,13 +61,21 @@ describe("SW-1 지분 카드 ⑧ 문구 — 「② 양도정보」 대신 지분
       const f = form([primary(k, pct(60), debt(600_000_000)), share(pct(40), OWN, K6, { standardPriceAtAcq: "" })], AB);
       const shareIssues = allIssues(f).filter((i) => i.includes("자산 2"));
       expect(shareIssues).toHaveLength(1);
+      expect(shareIssues[0]).not.toContain("② 양도정보");
+      if (k === "building") {
+        // 건물(토지 제외) 지분 카드는 토지 공시지가 + 건물 기준시가 두 칸이다 — 빈 칸 지목은 ㎡당 칸 · 면적은 자산 1 값(계획서 building-std-bg-share-card-two-parts Q-1 a)
+        expect(shareIssues[0]).toContain(":standardPricePerSqmAtAcq:");
+        expect(shareIssues[0]).toContain("자산 1 ① 기본정보");
+        return;
+      }
       expect(shareIssues[0]).toContain(":standardPriceAtAcq:");
       expect(shareIssues[0]).toContain(SHARE_FIELD);
-      expect(shareIssues[0]).not.toContain("② 양도정보");
     });
     it(`${k} · 기준시가 평가 지분 카드 취득시 기준시가 비움`, () => {
       const f = form([primary(k, pct(60), debt(400_000_000), STD), share(pct(40), { standardPriceAtAcq: "" })], AB);
       const shareIssues = allIssues(f).filter((i) => i.includes("자산 2"));
+      // 건물 — 두 칸(위 K-6 줄과 같은 이유)
+      if (k === "building") return void expect(shareIssues.some((i) => i.includes(":standardPricePerSqmAtAcq:") && !i.includes("② 양도정보"))).toBe(true);
       expect(shareIssues.some((i) => i.includes(SHARE_FIELD))).toBe(true);
     });
   }
