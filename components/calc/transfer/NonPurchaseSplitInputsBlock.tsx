@@ -32,6 +32,10 @@ import { normalizeBuildingCauseInputs } from "@/lib/calc/transfer-land-part-caus
 import { ownerSplitDonorTotalFromCarryover } from "@/lib/calc/transfer-land-part-cause";
 import { ownerSplitHousingNeedsBuildingStd } from "@/lib/calc/transfer-tax-split-acq-mode";
 import { AcqBuildingStdField } from "./AcqBuildingStdField";
+import { BuildingStdTwoPartsTotal } from "./BuildingStdTwoPartsTotal";
+import { buildingStdAcqTwoPartsApplies } from "@/lib/calc/building-std-two-parts";
+import { buildingAcqStdExpected } from "@/lib/calc/building-std-two-parts";
+import { usesTransferAreaForAcqStdPrice } from "@/lib/calc/transfer-tax-api-helpers";
 import { SplitPartCapexFields } from "./SplitPartCapexFields";
 import { AcqAppraisalFields } from "./AcqAppraisalFields";
 import { acqAppraisalApportionApplies } from "@/lib/calc/transfer-acq-appraisal";
@@ -66,6 +70,10 @@ export function NonPurchaseSplitInputsBlock(props: {
   const acqStdRefDate = donorBasis ? (asset.carryover?.donorAcquisitionDate ?? "") : asset.acquisitionDate;
   // 증여자 취득가액을 모르는(환산) 주택은 총액을 이월과세 블록에서 받는다 — 같은 칸을 두 번 받지 않는다(⑧ V8과 같은 술어).
   const donorTotalFromCarryover = ownerSplitDonorTotalFromCarryover(asset);
+  // 건물(토지 제외) 소유자 분리 — 취득시 기준시가를 토지분 + 건물분 두 칸으로 받는다(⑧ V8-B · `withBuildingStdTotals`와 같은 술어).
+  const buildingTwoParts = buildingStdAcqTwoPartsApplies(asset);
+  const acqStdUsesTransferArea = usesTransferAreaForAcqStdPrice(asset.areaScenario);
+  const acqStdArea = acqStdUsesTransferArea ? asset.transferArea : asset.acquisitionArea;
 
   return (
     <div className="space-y-3" data-testid="non-purchase-split-inputs">
@@ -90,6 +98,31 @@ export function NonPurchaseSplitInputsBlock(props: {
           <p className="text-caption leading-snug text-muted-foreground" data-testid="owner-split-donor-total-note">
             개별주택가격 총액은 위 이월과세 정보의 「증여자 취득 당시 기준시가」를 씁니다 — 아래 토지·건물 기준시가 비율로 토지분·건물분에 나눕니다 (§166⑥).
           </p>
+        ) : buildingTwoParts ? (
+          // 건물(토지 제외) — 토지분 + 건물분 두 칸 · 총액은 읽기 전용 합계(계획서 building-std-land-only-other-paths PR-2 · Q-3 a).
+          //   종전 단가×면적 위젯은 총액에 토지분만 써서 엔진의 「총액 − 토지분」 건물분이 0이었다(P4).
+          <>
+            <LandPriceLookupField
+              label={donorBasis ? "증여자 취득 당시 토지 공시지가" : "취득시 토지 공시지가"}
+              data-field="standardPricePerSqmAtAcq"
+              pricePerSqm={asset.standardPricePerSqmAtAcq}
+              onPricePerSqmChange={(v) => onChange({ standardPricePerSqmAtAcq: v })}
+              area={parseDecimal(acqStdArea) || undefined}
+              onAreaChange={(v) => onChange(acqStdUsesTransferArea ? { transferArea: v } : { acquisitionArea: v })}
+              referenceDate={acqStdRefDate}
+              jibun={asset.addressJibun}
+              hint="토지분(소득세법 §99①1호 가목) = ㎡당 개별공시지가 × 토지 면적(① 기본정보)"
+              landStdPriceTestId="np-land-std-acq"
+              pricePerSqmTestId="np-land-std-acq-persqm"
+            />
+            <AcqBuildingStdField asset={asset} onChange={onChange} transferDate={props.transferDate} variant="bundled" />
+            <BuildingStdTwoPartsTotal
+              label={donorBasis ? "증여자 취득 당시 기준시가" : "취득시 기준시가"}
+              total={asset.standardPriceAtAcq ?? ""}
+              expected={buildingAcqStdExpected(asset)}
+              testId="np-std-total-acq"
+            />
+          </>
         ) : (
           <StandardPriceInput
             propertyKind={toPropertyKind(asset.assetKind)}

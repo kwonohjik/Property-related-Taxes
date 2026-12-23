@@ -16,6 +16,8 @@
  * 그 외 경로는 미검증(엔진이 음수를 그대로 노출 — 눈에 띄는 이상값).
  */
 import { phdSplitBothEstimated } from "./transfer-lump-sum-base-gate";
+import { buildingStdAcqPartsError } from "./building-std-two-parts";
+import { buildingStdAcqTwoPartsApplies } from "./building-std-two-parts";
 import { bgHouseSplitActive } from "./bg-house-split";
 import { parseAmount } from "@/lib/calc/number-parse";
 import { parseDecimal } from "@/lib/calc/number-parse";
@@ -211,7 +213,8 @@ export function validateSplitDirectInputs(
     const hasArea = parseDecimal(asset.acquisitionArea) > 0;
     // 이월과세 환산 소유자 분리 주택 — 총액은 이월과세 블록의 증여자 취득 당시 기준시가가 정본이다(④ `topLevelOverrides`가 이 칸을 덮는다 · ⑤도 칸을 닫는다).
     const donorTotal = ownerSplitDonorTotalFromCarryover(asset);
-    const hasTotal = donorTotal || opt(asset.standardPriceAtAcq) != null;
+    // 건물(토지 제외) 두 칸 경로는 총액이 읽기 전용 합계다 — 빈 총액은 아래 V8-B가 빠진 부분 칸(건물분)을 지목한다.
+    const hasTotal = donorTotal || opt(asset.standardPriceAtAcq) != null || buildingStdAcqTwoPartsApplies(asset);
     if (!hasPerSqm || !hasArea || !hasTotal) {
       const ownerMsg = `${label}: 토지·건물 소유자가 다르면 본인 소유분만 과세하므로 취득가액을 토지·건물로 나눠야 합니다 — 취득 당시 ㎡당 개별공시지가·면적·기준시가 총액을 입력하세요 (소득세법 §99①1호·시행령 §166⑥).`;
       // 비어 있는 칸으로 — 메시지 순서(㎡당 개별공시지가 → 면적 → 기준시가 총액)대로 첫 빈 칸
@@ -219,6 +222,10 @@ export function validateSplitDirectInputs(
       if (!hasArea) return fieldError("acquisitionArea", ownerMsg);
       return fieldError("standardPriceAtAcq", ownerMsg);
     }
+    // V8-B. 건물(토지 제외) 소유자 분리 — 총액 = 토지분 + 건물분(나목 필수 · 옛 총액·덮어쓴 총액 차단). 엔진은 건물분을 「총액 − 토지분」으로
+    //   구하므로 총액이 토지분만이면 건물분이 0이 된다(계획서 building-std-land-only-other-paths P4·P5 · Q-3 a · Q-4 a). ⑤ 두 칸과 같은 술어.
+    const buildingParts = buildingStdAcqPartsError(asset, label);
+    if (buildingParts) return buildingParts;
   }
 
   // ── V8-N. 주택 소유자 분리 — 취득시 건물 기준시가(나목) 필수 (S3-1) ─────────────────

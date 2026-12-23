@@ -38,6 +38,9 @@ const withCompanion = bundle({
   transferArea: "100",
   standardPricePerSqmAtAcq: "1000000",
   standardPriceAtAcq: "160000000",
+  // 건물(토지 제외) 소유자 분리 — 총액 = 토지분(1,000,000 × 100) + 건물분. 건물분 칸이 비면 ⑧ V8-B가 막는다
+  //   (계획서 building-std-land-only-other-paths PR-2 · Q-4 a). 160M − 100M = 60M — 엔진의 「총액 − 토지분」과 같은 값이라 결과 불변.
+  buildingStandardPriceAtAcq: "60000000",
   landStandardPriceAtTransfer: "60000000",
   buildingStandardPriceAtTransfer: "40000000",
 });

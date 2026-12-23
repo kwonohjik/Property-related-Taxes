@@ -190,11 +190,15 @@ describe("(e) 호출부 실제 렌더 — NonPurchaseSplitInputsBlock(건물 →
       acquisitionArea: "100",
     } as AssetForm;
     render(<NonPurchaseSplitInputsBlock asset={asset} onChange={onChange} transferDate="2026-06-30" />);
-    const btn = screen.getByRole("button", { name: "공시가격 조회" });
+    // 건물은 토지 공시지가 칸(`LandPriceLookupField`) — 버튼 「공시지가 조회」. 계획서 building-std-land-only-other-paths PR-2.
+    //   양도시 축 A 토지 칸에도 같은 버튼이 있다 — DOM 순서상 첫 번째가 취득시 칸이다(아래 패치 키 `standardPricePerSqmAtAcq`가 그 증거).
+    const btn = screen.getAllByRole("button", { name: "공시지가 조회" })[0];
     fireEvent.click(btn);
     await waitFor(() => expect(onChange).toHaveBeenCalledWith({ standardPricePerSqmAtAcq: "1200" }));
     expect(years).toEqual(["2024", "2025"]);
-    expect(onChange).toHaveBeenCalledWith({ standardPriceAtAcq: "120000" });
+    // 종전에는 이 블록이 총액 칸에 토지분(1,200 × 100 = 120,000)을 직접 썼다 — 건물분이 빠진 총액이라 엔진의 「총액 − 토지분」 건물분이 0이었다(P4).
+    //   이제 총액은 자산 패치 시점(`withBuildingStdTotals`)이 토지분 + 건물분으로 쓴다 — 이 블록은 총액을 쓰지 않는다.
+    expect(onChange).not.toHaveBeenCalledWith(expect.objectContaining({ standardPriceAtAcq: expect.anything() }));
   });
 });
 
