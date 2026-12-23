@@ -9,6 +9,7 @@ import { buildAcquisitionTaxBody } from "@/lib/calc/acquisition-tax-api";
 import { businessReductionNames } from "@/lib/calc/acquisition-business-reduction-fields";
 import { factoryRelocDatePreview } from "@/lib/calc/acquisition-business-reduction-fields";
 import { factoryRelocFlags } from "@/lib/calc/acquisition-business-reduction-fields";
+import { factoryRelocIndustryText } from "@/lib/calc/acquisition-business-reduction-fields";
 import { knowledgeCenterAreaLine } from "@/lib/calc/acquisition-business-reduction-fields";
 import { knowledgeCenterFlags } from "@/lib/calc/acquisition-business-reduction-fields";
 import { startupFlags } from "@/lib/calc/acquisition-business-reduction-fields";
@@ -467,5 +468,20 @@ describe("저장본 이상값 — ⑧이 막아야 ⑫ 400·엔진 막다른 길
     expect(buildAcquisitionTaxBody(big)).not.toHaveProperty("factoryRelocTrialRunDays");
     expect(acquisitionTaxInputSchema.safeParse({ ...buildAcquisitionTaxBody(fr()), factoryRelocTrialRunDays: 1e20 }).success).toBe(false);
     expect(parse(fr({ factoryRelocTrialRunDays: "30" })).body).toMatchObject({ factoryRelocTrialRunDays: 30 });
+  });
+});
+
+describe("V-9 규칙 §8① 공장 업종 문구 — 취득일로 시행본이 갈린다(지특칙 부칙 제601호 제2조)", () => {
+  it("2025-12-31 취득은 「지방세법 시행규칙」 별표 2 업종(29호 제외 포함) · 2026-01-01 취득은 한국표준산업분류", () => {
+    const before = factoryRelocIndustryText("2025-12-31");
+    expect(before).toContain("「지방세법 시행규칙」 별표 2");
+    expect(before).toContain("수도사업");
+    expect(before).toContain("29호");
+    expect(before).toContain("산업용 기계 및 장비 수리업은 없음");
+    expect(before).not.toContain("한국표준산업분류");
+    const from = factoryRelocIndustryText("2026-01-01");
+    expect(from).toContain("한국표준산업분류의 제조업 또는 전기·가스·증기 및 공기조절 공급업");
+    expect(from).not.toContain("별표 2");
+    expect(factoryRelocIndustryText("2022-01-01")).toBe(before);
   });
 });

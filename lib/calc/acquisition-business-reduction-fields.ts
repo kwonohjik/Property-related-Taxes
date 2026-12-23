@@ -185,6 +185,21 @@ export function factoryRelocFlags(form: FormState, acquisitionDate?: string): Fa
   };
 }
 
+/**
+ * 규칙 §8① 공장 업종 — 취득일(납세의무 성립일)로 시행본이 갈린다(표시 전용 · 엔진은 확인 칸 답만 본다).
+ * - 2026.1.1. 이후: 「한국표준산업분류에 따른 제조업과 전기, 가스, 증기 및 공기조절 공급업」(지특칙 부칙 제601호 제2조 — 시행 이후 납세의무 성립분부터)
+ * - 그 전: 「「지방세법 시행규칙」 별표 2에서 규정하는 업종」 — 별표 2 1~28호에서 29호 가~아목을 뺀다
+ *   (1~24호 제조업은 분류 코드 101~339 열거 — 산업용 기계 및 장비 수리업은 없고 2026.1.1. 개정으로 추가됐다(개정이유))
+ *   (29호 단서의 제외 예외는 §78 감면에만 있어 §80에는 그대로 제외). 별표 2는 2022.1.1.~2025.10.31. 시행본 모두 「개정 2021. 9. 7.」 본문으로 같다.
+ */
+export const FACTORY_RELOC_INDUSTRY_KSIC_FROM = "2026-01-01";
+
+export function factoryRelocIndustryText(acquisitionDate: string): string {
+  return acquisitionDate >= FACTORY_RELOC_INDUSTRY_KSIC_FROM
+    ? "한국표준산업분류의 제조업 또는 전기·가스·증기 및 공기조절 공급업 공장"
+    : "「지방세법 시행규칙」 별표 2의 업종 공장(같은 표 1~24호에 열거된 제조업(산업용 기계 및 장비 수리업은 없음), 전기·가스·증기 및 공기조절 공급업, 수도사업, 비금속광물 광업, 자동차 및 모터사이클 수리업 — 같은 표 29호의 도관 가스업·상수도업·차량 정비·수리업·연탄 제조업·얼음 제조업·등록 신문·뉴스통신 인쇄업·지역난방사업·전기업은 제외 · 2025.12.31. 이전 취득)";
+}
+
 /** 시운전 일수 입력 — 비면 undefined(미입력) · 0 이상 정수만 유효 */
 export function trialRunDaysOf(v: string): number | undefined {
   const t = v.trim();
