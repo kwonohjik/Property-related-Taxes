@@ -39,7 +39,7 @@ import { calcStdPriceMonths } from "@/lib/tax-engine/same-adjustment-period-std-
 
 export interface StdPriceLookupHit {
   price: number;
-  /** YYYYMMDD */
+  /** YYYYMMDD 또는 YYYY-MM-DD(개별공시지가 조회 응답) */
   announcedDate: string;
   /** 공시일이 실제값이 아니라 추정치인가 */
   announcedDateEstimated?: boolean;
@@ -60,8 +60,10 @@ export function priorNoticeYearFor(acquisitionDate: string, propertyType: Notice
   return noticeYearFor(acquisitionDate, propertyType) - 1;
 }
 
-/** "YYYYMMDD" → Date. 형식이 아니면 null */
-function parseCompactDate(v: string | undefined): Date | null {
+/** "YYYYMMDD"·"YYYY-MM-DD" → Date. 형식이 아니면 null */
+function parseCompactDate(raw: string | undefined): Date | null {
+  // 개별공시지가 응답의 공시일은 대시를 포함한다(2026-12-23 실호출 "2004-06-30") — 걷어내지 않으면 월수가 늘 비었다.
+  const v = raw?.replace(/-/g, "");
   if (!v || !/^\d{8}$/.test(v)) return null;
   // UTC 자정 — `calcStdPriceMonths`가 UTC 달력 날짜를 읽으므로 로컬 자정(`T00:00:00`)을 쓰면
   // 실행 타임존만큼 어긋나 조정월수가 1월 절상된다.

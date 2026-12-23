@@ -36,6 +36,11 @@ export const redevelopmentSchema = z
     buildingStdPriceAtAcq: z.number().int().nonnegative().optional(),
     landPricePerSqmAtFirst: z.number().int().nonnegative().optional(),
     buildingStdPriceAtFirst: z.number().int().nonnegative().optional(),
+    // §164⑦ 산식 괄호 단서(§164⑧ 준용) 전기 자료 — 두 합계가 같을 때만 온다. ★★★ 침묵 stripping 차단. 누락 거부는 취득일을 아는
+    // `refineRedevelopment166_3Inputs`가 한다(이 객체에는 취득일이 없다).
+    priorLandPricePerSqm: z.number().int().positive().optional(),
+    priorBuildingStdPrice: z.number().int().nonnegative().optional(),
+    stdPriceAdjustMonths: z.number().int().positive().optional(),
     // 단일 라목값
     managementDisposalHousingPrice: z.number().int().nonnegative().optional(),
     acquisitionHousingPrice: z.number().int().nonnegative().optional(),

@@ -72,6 +72,20 @@ beforeEach(() => {
   useBuildingStdSnapshotStore.setState({ snapshots: {} });
 });
 
+describe("재개발 전기 건물 기준시가(`-redev-prior-acq`) — 서버 PDF", () => {
+  it("취득 시점 한 장만, 제목은 «전기 … (2004년)»이고 취득당시(2001 이후) 칸에 표시한다", () => {
+    const reports = buildBuildingStdReportsFromInput({
+      buildingStdSnapshots: {
+        "bsp-a1-redev-prior-acq": { ...PHD_CONV_SNAP, acquisitionYear: "2004", singleTimePoint: "acquisition" },
+      },
+    });
+    const instances = reports.flatMap((r) => r.instances);
+    expect(instances).toHaveLength(1);
+    expect(instances[0].timepointLabel).toBe("전기 (2004년) · 재개발 환산 §164⑧ 준용");
+    expect(instances[0].markCell).toBe("acq2001");
+  });
+});
+
 describe("G-7 · `-d24` 접두 — 소속·시점 판정", () => {
   it("idOfSnapshotKey가 자산 id로 환원한다", () => {
     expect(idOfSnapshotKey("bsp-asset-x-d24-acq")).toBe("asset-x");

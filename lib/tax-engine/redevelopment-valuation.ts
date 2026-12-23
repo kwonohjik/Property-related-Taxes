@@ -15,6 +15,7 @@
  *     A     = 최초공시 주택가격 (단일 라목값)
  *     Sum_A = 취득당시 토지(㎡단가 × 면적) + 취득당시 건물 기준시가
  *     Sum_F = 최초공시 당시 토지(㎡단가 × 면적) + 최초공시 당시 건물 기준시가
+ *     Sum_A = Sum_F면 산식 괄호 단서로 §164⑧을 준용해 분모를 대체한다(`sec164-7-proviso.ts`).
  *
  *   ※ PHD 패턴 (transfer-tax-pre-housing-disclosure.ts:100-103 동일 산식 구조)
  *
@@ -34,7 +35,10 @@
  */
 
 import { safeMultiplyThenDivide } from "./tax-utils";
-import { REDEVELOPMENT } from "./legal-codes";
+import { REDEVELOPMENT, TRANSFER } from "./legal-codes";
+import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
+import { resolveSec164_7Proviso, SEC164_7_PRIOR_REQUIRED_MESSAGE } from "./sec164-7-proviso";
+import type { Sec164_7PriorInputs } from "./sec164-7-proviso";
 import type {
   RedevelopmentInfo,
   RedevelopmentValuationMeta,
@@ -55,7 +59,7 @@ import type {
  *     Sum_A = landPricePerSqmAtAcq × landArea + buildingStdPriceAtAcq
  *     Sum_F = landPricePerSqmAtFirst × landArea + buildingStdPriceAtFirst
  */
-export interface ConvertedAcquisitionInput {
+export interface ConvertedAcquisitionInput extends Sec164_7PriorInputs {
   /** 자산 취득일 — §164⑦ 본문 분기 트리거 */
   acquisitionDate: Date;
 
@@ -180,7 +184,22 @@ export function computeConvertedAcquisitionPrice(
       // 방어 — Sum_F 0인 케이스 (이론상 도달 안 함, validate에서 차단)
       P_A = acquisitionHousingPrice ?? 0;
     } else {
-      P_A = safeMultiplyThenDivide(firstDisclosureHousingPrice!, sumAtAcq, sumAtFirst);
+      // 두 합계가 같으면 비율 1 대신 §164⑧ 준용 분모 — 전기 자료가 없으면 비율 1로 계산하지 않고 멈춘다(⑧·⑫가 먼저 막는다).
+      const proviso = resolveSec164_7Proviso({
+        sumAtAcq,
+        sumAtFirst,
+        landArea: landArea!,
+        acquisitionDate,
+        firstDisclosureDate: firstDisclosureDate!,
+        priorLandPricePerSqm: input.priorLandPricePerSqm,
+        priorBuildingStdPrice: input.priorBuildingStdPrice,
+        stdPriceAdjustMonths: input.stdPriceAdjustMonths,
+      });
+      if (proviso.kind === "needs_input") {
+        throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, SEC164_7_PRIOR_REQUIRED_MESSAGE);
+      }
+      const sec164_8 = proviso.kind === "applied" ? proviso.detail : undefined;
+      P_A = safeMultiplyThenDivide(firstDisclosureHousingPrice!, sumAtAcq, sec164_8?.denominator ?? sumAtFirst);
       preDisclosureStep1 = {
         firstDisclosureHousingPrice: firstDisclosureHousingPrice!,
         landArea: landArea!,
@@ -191,6 +210,7 @@ export function computeConvertedAcquisitionPrice(
         sumAtAcq,
         sumAtFirst,
         computedAcquisitionHousingPrice: P_A,
+        ...(sec164_8 ? { sec164_8 } : {}),
       };
     }
   } else {
@@ -210,6 +230,7 @@ export function computeConvertedAcquisitionPrice(
     canApplyPreDisclosureMain,
     acquisitionDate,
     firstDisclosureDate,
+    sec164_8Applied: preDisclosureStep1?.sec164_8 !== undefined,
   });
 
   return {
@@ -233,6 +254,8 @@ interface BuildRationaleArgs {
   canApplyPreDisclosureMain: boolean;
   acquisitionDate: Date;
   firstDisclosureDate?: Date;
+  /** 산식 괄호 단서(§164⑧ 준용)로 분모를 대체했는가 */
+  sec164_8Applied: boolean;
 }
 
 function buildRationale(args: BuildRationaleArgs): string {
@@ -247,7 +270,8 @@ function buildRationale(args: BuildRationaleArgs): string {
     //    Sum_F·D)·함수 표기 `floor(`·내부 식별자 `method=`가 한 문장에 모여 있었다.
     //    이름은 이 파일 헤더(:14~26)의 정의를 그대로 한국어로 옮긴 것이다.
     //    나눗셈 피연산자를 괄호로 감싸 `renderFormula`가 분수로 그리게 한다.
-    return `취득일 ${acqDateStr} < 최초공시일 ${disclosureStr} → ${REDEVELOPMENT.PRE_DISCLOSURE_PROVISO} 본문 발동, 2단계 산식 — ① 취득당시 주택가격 = 최초공시 주택가격 × (취득시 합계기준시가) ÷ (최초공시 합계기준시가), ② 환산취득가 = 권리가액 × (취득당시 주택가격) ÷ (관리처분 인가일 주택가격)`;
+    const step1Denominator = args.sec164_8Applied ? `${TRANSFER.SAME_ADJ_PERIOD_BASE} 준용 분모` : "최초공시 합계기준시가";
+    return `취득일 ${acqDateStr} < 최초공시일 ${disclosureStr} → ${REDEVELOPMENT.PRE_DISCLOSURE_PROVISO} 본문 발동, 2단계 산식 — ① 취득당시 주택가격 = 최초공시 주택가격 × (취득시 합계기준시가) ÷ (${step1Denominator}), ② 환산취득가 = 권리가액 × (취득당시 주택가격) ÷ (관리처분 인가일 주택가격)`;
   }
 
   if (isPreDisclosure && firstDisclosureDate) {
@@ -345,5 +369,8 @@ export function computeRedevelopmentValuation(
     buildingStdPriceAtAcq: info.buildingStdPriceAtAcq,
     landPricePerSqmAtFirst: info.landPricePerSqmAtFirst,
     buildingStdPriceAtFirst: info.buildingStdPriceAtFirst,
+    priorLandPricePerSqm: info.priorLandPricePerSqm,
+    priorBuildingStdPrice: info.priorBuildingStdPrice,
+    stdPriceAdjustMonths: info.stdPriceAdjustMonths,
   });
 }
