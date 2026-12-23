@@ -105,6 +105,29 @@ export function PreHousingDisclosureDetailSection({ result, phdApartment, onPrin
         formula={`토지기준시가(${fmt(i.landPricePerSqmAtTransfer)}/㎡ × ${fmt(i.landArea)}㎡) + 건물기준시가(${fmt(i.buildingStdPriceAtTransfer)})`}
       />
 
+      {/* 1-2. §164⑦ 산식 괄호 단서 — 두 시점 합계가 같아 §164⑧을 준용한 분모 */}
+      {phd.sec164_8 && (
+        <div data-testid="phd-sec164-8-proviso-detail">
+          <PhdRow
+            label="전기 기준시가 합계"
+            value={Math.floor(phd.sec164_8.priorSum)}
+            formula={`전기 토지기준시가(${fmt(phd.sec164_8.priorLandPricePerSqm)}/㎡ × ${fmt(i.landArea)}㎡) + 전기 건물기준시가(${fmt(phd.sec164_8.priorBuildingStdPrice)})`}
+          />
+          <PhdRow
+            label="§164⑧ 준용 분모"
+            value={phd.sec164_8.denominator}
+            formula={
+              <>
+                취득시 합계 {fmt(phd.sumAtAcquisition)} + (취득시 합계 {fmt(phd.sumAtAcquisition)} − 전기 합계{" "}
+                {fmt(Math.floor(phd.sec164_8.priorSum))}) ×{" "}
+                <Frac top={`보유월수 ${phd.sec164_8.holdingMonths}`} bottom={`조정월수 ${phd.sec164_8.adjustMonths}`} />
+                {phd.sec164_8.capApplied && " (보유월수가 조정월수를 넘어 비율은 100%)"}
+              </>
+            }
+          />
+        </div>
+      )}
+
       {/* 2. 환산 개별주택가격 / 환산 공동주택가격 (§164⑦ 산식) */}
       <PhdRow
         label={`${convertedName} (취득시)`}
@@ -115,7 +138,7 @@ export function PreHousingDisclosureDetailSection({ result, phdApartment, onPrin
             최초 고시 주택가격 {fmt(i.firstDisclosureHousingPrice)} ×{" "}
             <Frac
               top={`취득시 합계 ${fmt(phd.sumAtAcquisition)}`}
-              bottom={`최초공시일 합계 ${fmt(phd.sumAtFirstDisclosure)}`}
+              bottom={phd.sec164_8 ? `§164⑧ 준용 분모 ${fmt(phd.sec164_8.denominator)}` : `최초공시일 합계 ${fmt(phd.sumAtFirstDisclosure)}`}
             />
           </>
         }

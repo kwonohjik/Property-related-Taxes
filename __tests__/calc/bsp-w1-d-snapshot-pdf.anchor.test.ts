@@ -84,6 +84,15 @@ describe("재개발 전기 건물 기준시가(`-redev-prior-acq`) — 서버 PD
     expect(instances[0].timepointLabel).toBe("전기 (2004년) · 재개발 환산 §164⑧ 준용");
     expect(instances[0].markCell).toBe("acq2001");
   });
+  it("일반 주택(`-phd-prior-acq`)도 같다", () => {
+    const reports = buildBuildingStdReportsFromInput({
+      buildingStdSnapshots: { "bsp-a1-phd-prior-acq": { ...PHD_CONV_SNAP, acquisitionYear: "2004", singleTimePoint: "acquisition" } },
+    });
+    const instances = reports.flatMap((r) => r.instances);
+    expect(instances).toHaveLength(1);
+    expect(instances[0].timepointLabel).toBe("전기 (2004년) · 3-시점 환산 §164⑧ 준용");
+    expect(instances[0].markCell).toBe("acq2001");
+  });
 });
 
 describe("G-7 · `-d24` 접두 — 소속·시점 판정", () => {

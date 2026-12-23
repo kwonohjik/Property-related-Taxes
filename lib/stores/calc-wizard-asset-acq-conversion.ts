@@ -57,6 +57,15 @@ export interface AcqPriceConversionFormSlice {
   phdLandPricePerSqmAtFirst: string;
   /** 최초공시일 건물 기준시가 (원) */
   phdBuildingStdPriceAtFirst: string;
+  // ─ §164⑦ 산식 괄호 단서(§164⑧ 준용) 전기 자료 — 두 시점 합계가 같을 때만 쓴다(`lib/calc/phd-same-sum.ts`). 재개발 `redevPhdPrior*`와 같은 뜻 ─
+  /** 전기(취득 직전 고시분) 토지 ㎡당 개별공시지가 (원/㎡) */
+  phdPriorLandPricePerSqm: string;
+  /** 전기 건물 기준시가 (원, 총액) — "0"은 자료 있음, ""은 미입력 */
+  phdPriorBuildingStdPrice: string;
+  /** 기준시가 조정월수 (「소득세법 시행규칙」 §80②1호) — 비우면 계산하지 않는다(12로 대신하지 않음) */
+  phdAdjustMonths: string;
+  /** 위 자료를 적용할 때의 취득일·최초공시일·지번. 지금 값과 다르면 쓰지 않는다. 서버로 보내지 않는다. */
+  phdPriorBasis: string;
   /** 양도시 개별주택가격 P_T (원) */
   phdTransferHousingPrice: string;
   /** 양도시 선택 연도 */

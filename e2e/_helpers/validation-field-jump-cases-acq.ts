@@ -58,6 +58,16 @@ const carryPhd = (mode: "phd" | "apd", asset: Record<string, unknown>) =>
     { phdFirstDisclosureDate: "2005-04-30", phdFirstDisclosureHousingPrice: "100000000", phdTransferHousingPrice: "300000000", ...asset },
   );
 
+/** 두 시점 합계가 같은 2005년 취득 — §164⑦ 산식 괄호 단서 */
+const SAME_SUM = {
+  acquisitionDate: "2005-04-09", acquisitionArea: "100", phdLandPricePerSqmAtAcq: "1400000", phdBuildingStdPriceAtAcq: "6000000",
+  phdLandPricePerSqmAtFirst: "1400000", phdBuildingStdPriceAtFirst: "6000000", phdLandPricePerSqmAtTransfer: "4000000", phdBuildingStdPriceAtTransfer: "5000000",
+};
+const carryPhdSameSum = carry(
+  { donorAcquisitionDate: "2005-04-09", useEstimatedAcquisition: true, estimationMode: "phd" },
+  { phdFirstDisclosureDate: "2005-04-30", phdFirstDisclosureHousingPrice: "100000000", phdTransferHousingPrice: "300000000", ...SAME_SUM, acquisitionDate: "2020-01-01" },
+);
+
 /** 일반 환산 3-시점(§164⑤) — 첫 자산·주택·취득일 < 2005-04-29 */
 const phd = (asset: Record<string, unknown>) => () =>
   withPrimary({
@@ -318,6 +328,15 @@ export const ACQ_FIELD_JUMP_CASES: FieldJumpCase[] = [
   { field: "phdTransferHousingPrice", step: 0, assetIndex: A, message: /^자산: 양도시 개별주택가격/, form: phd({ phdTransferHousingPrice: "" }) },
   { field: "phdLandPricePerSqmAtTransfer", step: 0, assetIndex: A, message: /^자산: 양도시 토지 단위 공시지가/, form: phd({ phdLandPricePerSqmAtTransfer: "" }) },
   { field: "phdBuildingStdPriceAtTransfer", step: 0, assetIndex: A, message: /^자산: 양도시 건물 기준시가/, form: phd({ phdBuildingStdPriceAtTransfer: "" }) },
+  {
+    // 채울 칸이 모달 안에 있어 카드의 계산 버튼으로 이동한다
+    name: "§164⑦ 괄호 단서(§164⑧ 준용) 전기 자료 없음", field: "phdPriorLandPricePerSqm", step: 0, assetIndex: A,
+    message: /^자산: 취득당시 기준시가 합계와 최초공시 당시 기준시가 합계가 같습니다/, form: phd(SAME_SUM),
+  },
+  {
+    name: "이월과세 §164⑦ 괄호 단서(§164⑧ 준용) 전기 자료 없음", field: "phdPriorLandPricePerSqm", step: 0, assetIndex: A,
+    message: /^자산: 취득당시 기준시가 합계와 최초공시 당시 기준시가 합계가 같습니다/, form: carryPhdSameSum,
+  },
 
   // ── 취득가액 (취득원인별) ──
   { name: "fixedAcquisitionPrice (매매)", field: "fixedAcquisitionPrice", step: 0, assetIndex: A, message: /^자산: 취득가액을 입력하세요/, form: () => withPrimary({ fixedAcquisitionPrice: "" }) },

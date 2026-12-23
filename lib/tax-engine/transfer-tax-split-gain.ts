@@ -468,7 +468,8 @@ function calcSplitGainPreDisclosure(input: TransferTaxInput): SplitGainResult {
   });
   const phdRaw = calcPreHousingDisclosureGain(
     input.transferPrice,
-    { ...input.preHousingDisclosure!, ownershipRatio: input.ownershipRatio, isUnregistered: input.isUnregistered },
+    // 취득일 — 이월과세 A 시나리오는 증여자 취득일로 바뀐 입력이 온다(`transfer-tax-carryover.ts` 4c)
+    { ...input.preHousingDisclosure!, acquisitionDate: input.acquisitionDate, ownershipRatio: input.ownershipRatio, isUnregistered: input.isUnregistered },
     housingExprVal?.denominator,
   );
   // 양도가액 구분 — 계약서 구분 기재·§100③·감정평가 안분을 일반 분리 경로와 같은 판정으로(③ 성분이 안분 basis). 구분 가액이 쓰이면 환산은 파트별.

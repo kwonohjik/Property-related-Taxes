@@ -6,6 +6,8 @@
  * 조건 미충족 시 `{}`를 반환해 필드를 아예 보내지 않는다(Zod optional 계약).
  * 선례: `buildReplacementHousePayload`(transfer-tax-api-helpers.ts).
  */
+import { phdPriorInputs } from "@/lib/calc/phd-same-sum";
+import { resolvePhdProviso } from "@/lib/calc/phd-same-sum";
 import { footprintExtensionPayload } from "./house-footprint-extension";
 import { parseAmount } from "@/lib/calc/number-parse";
 import type { AssetForm, TransferFormData } from "@/lib/stores/calc-wizard-store";
@@ -440,6 +442,8 @@ export function buildPreHousingDisclosurePayload(
           transferHousingPrice: parseAmount(primary.phdTransferHousingPrice) || 0,
           landPricePerSqmAtTransfer: parseAmount(primary.phdLandPricePerSqmAtTransfer) || 0,
           buildingStdPriceAtTransfer: parseAmount(primary.phdBuildingStdPriceAtTransfer) || 0,
+          // §164⑦ 산식 괄호 단서(§164⑧ 준용) 전기 자료 — 적용될 때만 싣는다(⑤·⑧과 같은 판정)
+          ...(resolvePhdProviso(primary, transferDate).kind === "applied" ? phdPriorInputs(primary) : {}),
         },
       }
     : {}),

@@ -98,7 +98,13 @@ export function PhdConvertedPriceFill({ asset, onAssetChange, transferDate, onFi
                 {convertedName} = 최초 고시 주택가격 {fmt(calc.firstDisclosureHousingPrice)} ×{" "}
                 <Frac
                   top={<>취득 당시 토지+건물 기준시가 {fmt(calc.sumAtAcquisition)}</>}
-                  bottom={<>최초 고시 당시 토지+건물 기준시가 {fmt(calc.sumAtFirstDisclosure)}</>}
+                  bottom={
+                    calc.provisoDenominator !== undefined ? (
+                      <>§164⑧ 준용 분모 {fmt(calc.provisoDenominator)}</>
+                    ) : (
+                      <>최초 고시 당시 토지+건물 기준시가 {fmt(calc.sumAtFirstDisclosure)}</>
+                    )
+                  }
                 />{" "}
                 = <strong data-testid="phd-fill-value">{fmt(calc.value)}</strong>
               </p>
@@ -107,7 +113,7 @@ export function PhdConvertedPriceFill({ asset, onAssetChange, transferDate, onFi
                 {calc.blocked === "not_eligible"
                   ? `취득일이 최초 고시일 이후라 계산하지 않습니다 — 취득일 현재 고시된 ${phdAcqDisclosedPriceName(apartment)}을 직접 입력하세요.`
                   : calc.blocked === "same_sum"
-                    ? `취득 당시와 최초 고시 당시의 기준시가 합계가 같습니다 — 소득세법 시행령 ${clause} 괄호 단서(§164⑧ 준용) 대상이라 이 계산으로는 산정하지 않습니다. 취득시 기준시가를 직접 입력하세요.`
+                    ? `취득 당시와 최초 고시 당시의 기준시가 합계가 같습니다 — 소득세법 시행령 ${clause} 괄호 단서(§164⑧ 준용) 대상입니다. 위 안내를 확인하세요.`
                     : calc.blocked === "needs_164_5_confirm"
                       ? `2000년 이전 시점의 건물 기준시가는 §164⑤를 준용해 산정합니다(소득세법 시행령 ${clause} 후단) — 산정한 값을 넣고 위 확인란을 체크하세요.`
                       : `입력이 필요합니다: ${calc.missing.join(" · ")}`}

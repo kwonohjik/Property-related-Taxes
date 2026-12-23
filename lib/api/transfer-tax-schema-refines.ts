@@ -19,6 +19,7 @@ import { maxPriorResidenceMonthsBetween } from "@/lib/tax-engine/one-house/gift-
 import { priorResidenceCapLabel } from "@/lib/tax-engine/one-house/gift-household-basis";
 
 import { refineRedevelopment166_3Inputs } from "./transfer-tax-schema-redev-166-3-refines";
+import { refineSec164_7Prior } from "./transfer-tax-schema-phd-proviso-refine";
 import { refineCommercialFirstDisclosureDate } from "./transfer-tax-schema-commercial-refines";
 import { refineCommercialInheritanceFirstDisclosureDate } from "./transfer-tax-schema-commercial-refines";
 import { refineReductionRequiredInputs } from "./transfer-tax-schema-reduction-refines";
@@ -330,6 +331,7 @@ export function addPropertyRefines(
       });
     }
   }
+  refineSec164_7Prior(data, ctx);
   if (data.acquisitionDate >= data.transferDate) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,

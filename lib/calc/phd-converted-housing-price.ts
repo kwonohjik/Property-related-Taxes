@@ -27,7 +27,9 @@ import { landCauseMixActive } from "@/lib/calc/transfer-land-part-cause";
 import { derivePre1990PlainHousePhdLandPricePerSqmAtAcq } from "@/lib/calc/transfer-pre1990-phd-bridge";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { calcPreHousingDisclosureGain } from "@/lib/tax-engine/transfer-tax-pre-housing-disclosure";
-import { classifySameAdjustmentPeriod } from "@/lib/tax-engine/same-adjustment-period-std-price";
+import { phdCompareDateOf } from "@/lib/calc/phd-same-sum";
+import { phdPriorInputs } from "@/lib/calc/phd-same-sum";
+import { resolvePhdProviso } from "@/lib/calc/phd-same-sum";
 import { isBeforeBuildingStdPriceNotice } from "@/lib/calc/commercial-164-6-proviso";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 
@@ -53,6 +55,8 @@ export type ConvertedHousingPriceResult =
       sumAtAcquisition: number;
       /** 최초 고시 당시 토지+건물 기준시가 합계 */
       sumAtFirstDisclosure: number;
+      /** §164⑧ 준용으로 최초 고시 당시 합계를 대신한 분모 — 준용했을 때만 */
+      provisoDenominator?: number;
     }
   | {
       ok: false;
@@ -108,7 +112,13 @@ export function computeConvertedHousingPrice(asset: AssetForm, transferDate: str
   // §164⑦ 적용가능 게이트 — 취득 당시 이미 고시분이 있으면 3-시점 산식 대상이 아니다(⑧·PreHousingDisclosureSection 과 같은 단일 소스)
   if (!isPhdEligible(asset.acquisitionDate, firstDate)) return { ok: false, missing: [], blocked: "not_eligible" };
 
+  // §164⑦ 산식 괄호 단서(§164⑧ 준용) — 전기 자료가 없으면 값을 만들지 않는다(환산 경로 ⑧과 같은 판정). 있으면 아래 엔진이 준용 분모로 계산한다.
+  const proviso = resolvePhdProviso(asset, transferDate).kind;
+  if (proviso === "needs_input" || proviso === "separate_dates") return { ok: false, missing: [], blocked: "same_sum" };
+
   const gain = calcPreHousingDisclosureGain(0, {
+    ...phdPriorInputs(asset),
+    acquisitionDate: toOptionalDate(phdCompareDateOf(asset)),
     firstDisclosureDate: toOptionalDate(firstDate) as Date,
     firstDisclosureHousingPrice: firstPrice,
     landArea: area,
@@ -122,18 +132,6 @@ export function computeConvertedHousingPrice(asset: AssetForm, transferDate: str
     buildingStdPriceAtTransfer: 0,
   });
 
-  // §164⑦ 산식 괄호 단서(§164⑧ 준용) — 두 합계가 같고 취득연도 다음 연도 말일 이전 최초 고시면 준용 산정이 필요한데 입력 칸이 없다.
-  // 환산(PHD) 경로의 ⑧ 이 같은 조건을 차단한다(`transfer-tax-validate-acquisition.ts` A11) — 여기서도 값을 만들지 않는다.
-  if (
-    classifySameAdjustmentPeriod({
-      standardPriceAtAcquisition: gain.sumAtAcquisition,
-      standardPriceAtTransfer: gain.sumAtFirstDisclosure,
-      acquisitionDate: toOptionalDate(asset.acquisitionDate) as Date,
-      transferDate: toOptionalDate(firstDate) as Date,
-    }) === "clause_1"
-  )
-    return { ok: false, missing: [], blocked: "same_sum" };
-
   // §164⑥·⑦ 후단(§164⑤ 준용) — 2000년 이전 시점의 건물 기준시가는 사용자가 준용 산정 값을 넣었다고 확인해야 채운다(상가 `cbAcqBuildingStdBy164_5`와 같은 방식).
   if (phdAssistNeeds164_5(asset) && !asset.phdAssistBuildingStdBy164_5)
     return { ok: false, missing: [], blocked: "needs_164_5_confirm" };
@@ -144,5 +142,6 @@ export function computeConvertedHousingPrice(asset: AssetForm, transferDate: str
     firstDisclosureHousingPrice: firstPrice,
     sumAtAcquisition: gain.sumAtAcquisition,
     sumAtFirstDisclosure: gain.sumAtFirstDisclosure,
+    ...(gain.sec164_8 ? { provisoDenominator: gain.sec164_8.denominator } : {}),
   };
 }

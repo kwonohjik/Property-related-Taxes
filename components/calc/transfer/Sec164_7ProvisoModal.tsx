@@ -23,6 +23,7 @@ import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { BuildingStdPriceModalButton } from "@/components/calc/building-std-price/BuildingStdPriceModalButton";
 import type { AddressValue } from "@/components/ui/address-search";
 import { parseAmount } from "@/lib/calc/number-parse";
+import { DEEMED_ACQUISITION_DATE } from "@/lib/calc/phd-eligibility";
 import { deriveAdjustmentMonths } from "@/lib/calc/same-adjustment-period-lookup";
 import { noticeYearFor } from "@/lib/calc/same-adjustment-period-lookup";
 import { currentYearNoticeDate } from "@/lib/hooks/useStandardPriceLookup";
@@ -82,7 +83,7 @@ type LookupState = { status: "idle" | "loading" } | { status: "done" | "error"; 
 
 function ProvisoForm({
   facts,
-  acquisitionDate,
+  acquisitionDate: rawAcquisitionDate,
   firstDisclosureHousingPrice,
   jibun,
   address,
@@ -95,6 +96,8 @@ function ProvisoForm({
   const [lookup, setLookup] = useState<LookupState>({ status: "idle" });
   const set = (patch: Partial<Sec164_7PriorDraft>) => setDraft((d) => ({ ...d, ...patch }));
 
+  // 1985.1.1. 전 취득은 그날 취득한 것으로 본다 — 엔진의 판정·월수(`resolveSec164_7Proviso`)와 같은 날짜로 전기를 찾는다.
+  const acquisitionDate = rawAcquisitionDate < DEEMED_ACQUISITION_DATE ? DEEMED_ACQUISITION_DATE : rawAcquisitionDate;
   const acqYear = Number(acquisitionDate.slice(0, 4));
 
   /** 전기 토지 단가와 조정월수를 함께 채운다 — 연도 규칙은 `SameAdjustmentPeriodSection`과 같다. */

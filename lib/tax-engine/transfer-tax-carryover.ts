@@ -213,7 +213,7 @@ function calcCarryoverScenariosCore(
       // PHD/APD 환산 재사용 (M-2 결정: apartmentPreDisclosure도 동일 함수)
       const phdResult = calcPreHousingDisclosureGain(
         rawInput.transferPrice,
-        { ...rawInput.preHousingDisclosure, ownershipRatio: rawInput.ownershipRatio, isUnregistered: rawInput.isUnregistered },
+        { ...rawInput.preHousingDisclosure, acquisitionDate: ct.donorAcquisitionDate, ownershipRatio: rawInput.ownershipRatio, isUnregistered: rawInput.isUnregistered },
       );
       donorAcqPrice = phdResult.totalEstimatedAcquisitionPrice;
     } else {

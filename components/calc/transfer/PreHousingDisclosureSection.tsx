@@ -14,10 +14,12 @@ import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ThreePointStandardPriceInput } from "./ThreePointStandardPriceInput";
+import { PhdSec164_8ProvisoCard } from "./PhdSec164_8ProvisoCard";
 import { StandardPriceInput } from "@/components/calc/inputs/StandardPriceInput";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { stdPriceAddressOf } from "@/components/calc/transfer/asset-std-price-address";
 import { isPhdEligible } from "@/lib/calc/phd-eligibility";
+import { phdCompareDateOf } from "@/lib/calc/phd-same-sum";
 import { isPhdApartment, phdAcqDisclosedPriceName, phdClause, phdConvertedPriceName } from "@/lib/calc/phd-housing-term";
 import { phdAssistNeeds164_5 } from "@/lib/calc/phd-converted-housing-price";
 import { phdAssist164_5EditPatch } from "@/lib/calc/phd-converted-housing-price";
@@ -100,10 +102,7 @@ export function PreHousingDisclosureSection({ asset, transferDate, onChange, mod
   // §164⑤ 준용 확인(보조 모드 전용)이 가리키는 칸을 고치면 같은 patch에서 확인을 푼다 — 환산 모드 patch는 종전 그대로
   const assistEdit = (patch: Partial<AssetForm>) => (assist ? phdAssist164_5EditPatch(patch, asset) : patch);
   // §164⑦ 게이트 비교일 — 이월과세(§97의2)는 증여자 취득가액 기준이므로 증여자 취득일
-  const phdCompareDate =
-    asset.acquisitionCause === "carryover_gift"
-      ? (asset.carryover?.donorAcquisitionDate ?? "")
-      : asset.acquisitionDate;
+  const phdCompareDate = phdCompareDateOf(asset);
   // 개별/공동주택 공시가격 자동조회 — StandardPriceInput 재사용 (propertyKind로 분기)
   const housePropertyKind = housingType === "apartment" ? "house_apart" : "house_individual";
 
@@ -362,6 +361,8 @@ export function PreHousingDisclosureSection({ asset, transferDate, onChange, mod
             onChange({ phdBuildingStdPriceAtTransfer: v })
           }
         />
+        {/* §164⑦ 산식 괄호 단서 — 두 시점 합계가 같으면 §164⑧ 준용(전기 자료 필요) */}
+        <PhdSec164_8ProvisoCard asset={asset} transferDate={transferDate} onChange={onChange} assist={assist} />
       </div>
     </div>
   );
