@@ -197,9 +197,11 @@ export function validateBurdenedGiftAsset(
    * (계획서 remaining-4-measurements.plan.md §C · Q-48 a).
    */
   const shareCard = isFractionalSplitAxis === true && isNonPrimaryShare === true;
-  // 건물(토지 제외) 두 칸 경로(계획서 building-std-land-only-other-paths PR-3). 축 B 지분 카드는 제외한다 — 양도시 건물분을 자산 1에서 승계하지 않고
-  //   지분 카드에는 두 칸이 없다(V-1 — 종전 칸 그대로). 자산 1은 이 경로다.
+  // 건물(토지 제외) 두 칸 경로(계획서 building-std-land-only-other-paths PR-3). 자산 1은 이 경로다. 축 B 지분 카드는 아래 별도 술어 —
+  //   양도시 건물분을 자산 1에서 승계하지 않으므로 양도시 절반을 검사하지 않는다.
   const bgBuildingParts = !shareCard && buildingStdBgTwoPartsApplies(asset);
+  // 축 B 지분 카드 · 건물(토지 제외) — 취득시만 두 칸이다(양도시는 자산 1 값 · 자산 1이 자기 검사를 받는다). 계획서 building-std-bg-share-card-two-parts §3 · Q-1 a.
+  const bgShareBuildingParts = shareCard && buildingStdBgTwoPartsApplies(asset);
   const acqStdOnSecondPart = shareCard
     ? "이 지분 카드의 「이 지분의 취득시 기준시가 (물건 전체)」 칸에 이 지분 취득일 현재 기준시가를"
     : "「② 양도정보」의 취득시 기준시가를";
@@ -474,7 +476,7 @@ export function validateBurdenedGiftAsset(
       if (asset.assetKind !== "general_building" && asset.assetKind !== "land" && !isMixedBurdenedGift(asset) && !bgOwnerSplitActive(asset) && !bgBuildingParts) {
         if (
           !parseAmount(asset.standardPriceAtTransfer) ||
-          (!redevSec166 && !bgConvertedCarryoverReadsGiftValuation(asset) && !parseAmount(asset.standardPriceAtAcq))
+          (!redevSec166 && !bgConvertedCarryoverReadsGiftValuation(asset) && !bgShareBuildingParts && !parseAmount(asset.standardPriceAtAcq))
         ) {
           const transferMissing = !parseAmount(asset.standardPriceAtTransfer);
           return fieldError(
@@ -587,6 +589,10 @@ export function validateBurdenedGiftAsset(
   // (5-c⁰ᴮ) 건물(토지 제외) · 양쪽 소유 · 같은 날 — 양도시·취득시 기준시가 = 토지분 + 건물분(⑤ 두 칸과 같은 술어).
   //   ④가 총액을 건물 기준시가 자리에 통째로 싣는다 — 총액이 토지분만이면 §159 평가·채무비율 취득가액·환산이 모두 토지분이었다
   //   (계획서 building-std-land-only-other-paths P3 · Q-4 a — 건물분 빈칸·총액 ≠ 합 차단).
+  if (bgShareBuildingParts && needsBgAcqStdPriceInput(asset, true)) {
+    const e = buildingStdAcqPartsError(asset, label, "자산 1 ① 기본정보");
+    if (e) return e;
+  }
   if (bgBuildingParts) {
     if (!stdPriceAtTransferComesFromElsewhere(asset)) {
       const e = buildingStdTransferPartsError(asset, label);

@@ -166,11 +166,12 @@ export function buildingStdTwoPartsError(asset: AssetForm, label: string): strin
 
 /**
  * ⑧ 취득시 절반 — 두 부분이 다 있고 저장된 총액이 그 합인지. 소유자 분리 건물(V8-B · `transfer-tax-validate-split`)도 이것을 쓴다.
+ * `areaWhere` — 면적 칸 위치 안내. 축 B 지분 카드는 ①이 없어 자산 1의 면적을 쓴다(「자산 1 ① 기본정보」).
  */
-export function buildingStdAcqPartsError(asset: AssetForm, label: string): string | null {
+export function buildingStdAcqPartsError(asset: AssetForm, label: string, areaWhere = "① 기본정보"): string | null {
   if (!buildingStdAcqTwoPartsApplies(asset)) return null;
   if (buildingAcqLandStd(asset) == null)
-    return fieldError("standardPricePerSqmAtAcq", `${label}: 취득시 토지 공시지가(원/㎡)와 토지 면적(① 기본정보)을 입력하세요. ${RULE}.`);
+    return fieldError("standardPricePerSqmAtAcq", `${label}: 취득시 토지 공시지가(원/㎡)와 토지 면적(${areaWhere})을 입력하세요. ${RULE}.`);
   if (!(parseAmount(asset.buildingStandardPriceAtAcq ?? "") > 0))
     return fieldError("buildingStandardPriceAtAcq", `${label}: 취득시 건물 기준시가를 입력하세요 — 「취득시 건물 기준시가 계산」으로 산정할 수 있습니다. ${RULE}.`);
   if (totalStale(asset.standardPriceAtAcq, buildingAcqStdExpected(asset)))

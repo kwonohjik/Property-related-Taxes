@@ -1,8 +1,8 @@
 # 부담부증여 지분 카드(축 B 둘째 지분부터) · 건물(토지 제외) 취득시 기준시가 — 토지분 + 건물분 두 칸 · 계획서
 
-- 버전: v1.0 (2026-12-23)
+- 버전: v1.1 (2026-12-23 — 구현 §8)
 - 출처: [building-std-land-only-other-paths.plan.md](building-std-land-only-other-paths.plan.md) §10.2 V-1(PR-3에서 제외한 지분 카드) · 사용자 지시 「1번 V-1(지분 카드)부터 세액 영향을 재」 → 「이 방향으로 V-1 수정 계획서를 작성」
-- 상태: **Q-1 · Q-2 사용자 결정 대기**
+- 상태: **Q-1 (a) · Q-2 (a) — 사용자 결정 2026-12-23 「Q-1과 Q-2를 (a)·(a)로 진행」** · 구현 §8
 - 세액 영향: **있다.** 저장 전 검사(⑧)를 통과한 채 결정세액이 약 986만원 달라진다(§1).
 
 ## 0. 한 줄 요약
@@ -78,3 +78,21 @@
 ## 7. 검증 기록
 
 - 2026-12-23 probe(§1) — `__tests__/api/_probe-v1.test.ts`(실행 후 삭제). 인용 줄 번호는 이 날 master(ff291806c)에서 직접 확인.
+
+## 8. 구현 (2026-12-23)
+
+| 파일 | 변경 |
+|---|---|
+| `components/calc/transfer/BurdenedGiftTrancheBasisBlock.tsx` | `needsStd ∧ buildingStdBgTwoPartsApplies(merged)` → 토지 ㎡당(`share-land-std-acq`) · `AcqBuildingStdField variant="bundled"`(병합 자산) · 읽기 전용 합계(`share-std-total-acq`). 세 칸의 `onChange`는 `withBuildingStdTotals(merged, patch)`를 거친다. 면적은 자산 1 값이라 이 카드에서 바꾸지 않는다(`onAreaChange` 없음) |
+| `lib/calc/transfer-tax-validate-bg.ts` | `bgShareBuildingParts`(지분 카드 ∧ 두 칸 술어) — `needsBgAcqStdPriceInput(asset, true)`면 `buildingStdAcqPartsError`(취득시만). K-5 총액 검사의 취득시 절반을 이 경로에서 건너뛴다 |
+| `lib/calc/building-std-two-parts.ts` | `buildingStdAcqPartsError`에 `areaWhere`(기본 「① 기본정보」) — 지분 카드는 「자산 1 ① 기본정보」(지분 카드에는 ①이 없다) |
+
+### 8.1 검증
+
+- route anchor `__tests__/api/transfer.route.bg-axis-b-share-building-two-parts.anchor.test.ts` 4건(B1 결정세액 38,380,880 · 38,747,504 · B2 옛 총액 ⑧ · B3 ㎡당 빈칸·K-5 빈 총액·자산 1 면적 변경 어긋남 ⑧ · B4 범위 밖). 수정 전 ⑧로 B2·B3 실패.
+- DOM anchor `__tests__/components/bg-share-card-building-std-parts.anchor.test.tsx` 4건(S1 세 칸 · S2 원본 자산이 주택 기본값이어도 같은 패치에 합계 · S3 옛 총액 「—」 · S4 주택 종전 칸). 수정 전 3건 실패.
+- 뮤테이션 4건 catch: ⑧ 지분 분기 제거 · K-5 건너뜀 제거(B3 빈 총액만 잡는다) · 합계 기록 제거 · 술어를 원본 자산으로.
+- E2E `e2e/bg-axis-b-share-building-std-parts.spec.ts` SBE-1(화면 입력 → 합계 400,000,000 · 결정세액 38,380,880). 기존 축 B 부담부증여 E2E 112건 통과.
+- 기존 시료 조정(Q-1 a로 막히는 건물 지분 카드 총액만 시료 — 같은 합의 부분 값 · 세액 불변): `transfer.route.bg-axis-b-share-own-acquisition-other-kinds` · `…bg-axis-b-share-std-transfer`. 문구 시료 `…bg-axis-b-share-card-wording` SW-1 건물은 빈 칸 지목이 ㎡당 칸 · 「자산 1 ① 기본정보」로 바뀜(「② 양도정보」 없음 단언 유지).
+- 브라우저 수동 확인(조회 버튼 실제 클릭) 안 함 — SBE-1이 화면 입력 → 계산 결정세액을 고정.
+
