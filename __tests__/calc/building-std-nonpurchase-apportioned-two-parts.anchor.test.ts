@@ -2,6 +2,8 @@
  * anchor — 일괄양도 안분 · 비매매(증여·상속·이월과세·신축) 「건물(토지 제외)」 · 양쪽 소유 · 같은 날: 안분 키(양도시 기준시가) = 토지분 + 건물분 (V-5).
  *
  * 계획서 `docs/00-pm/building-std-remaining-fixes.plan.md` §4 (Q-1 a · Q-2 a · Q-3 a · Q-4 a — 사용자 결정 2026-12-23).
+ * V-5 Q-3의 「증여자 신축 제외」는 V-10(`docs/00-pm/building-std-carryover-c-donor-built-key.plan.md` Q-1 a)에서 없앴다 — 짝 anchor:
+ * `building-std-donor-built-apportioned-two-parts.anchor.test.ts`.
  * 수정 전: 판매 블록이 토지용 「단가 × 면적」 위젯이라 조회하면 키가 토지분(300M)만 — 증여 결정세액 202,410,000(정상 199,785,000) · ⑧ 통과.
  * 경로: 화면 패치(`withBuildingStdTotals`) → ⑧ → ④ → route(세율 mock). 시료: 건물 100㎡ · 양도시 ㎡당 3,000,000 · 건물분 4천만 ·
  * 토지(동반) 2020-06-01 매수 1억 · 계약 총액 10억 · 양도 2026-02-16.
@@ -146,12 +148,12 @@ describe("[V7~V10] 빼는 경로 · 대조", () => {
     expect(buildingStdTransferTwoPartsApplies(stale)).toBe(true);
     expect(firstIssue(form(stale))?.field).toBe("buildingStandardPriceAtTransfer");
   });
-  it("V8′ 이월과세 C(증여자 분리)·증여자 신축 — 주 자산이면 술어 false · 두 번째 이후 자산이면 C는 꺼져 범위 안(증여자 신축은 두 번째 자산에도 켜져 ③ 카드가 받으므로 false)", () => {
+  it("V8′ 이월과세 C(증여자 분리)는 주 자산이면 술어 false · 두 번째 이후 자산이면 C가 꺼져 범위 안 / 증여자 신축 건물은 위치와 무관하게 범위 안(V-10 Q-1 a — ③ 카드는 일체 주택에서만 칸을 그린다)", () => {
     const c = { ...makeDefaultAsset(1), ...CARRY, carryoverDonorSplit: true } as AssetForm;
     const built = { ...makeDefaultAsset(1), ...CARRY, carryover: { ...CARRY.carryover!, useEstimatedAcquisition: true, estimationMode: "general", donorBuilt: true } } as AssetForm;
     const notBuilt = { ...built, carryover: { ...built.carryover!, donorBuilt: false } } as AssetForm;
-    expect([buildingStdTransferTwoPartsApplies(c), buildingStdTransferTwoPartsApplies(built), buildingStdTransferTwoPartsApplies(notBuilt)]).toEqual([false, false, true]);
-    expect([buildingStdTransferTwoPartsApplies(c, { isNonPrimary: true }), buildingStdTransferTwoPartsApplies(built, { isNonPrimary: true })]).toEqual([true, false]);
+    expect([buildingStdTransferTwoPartsApplies(c), buildingStdTransferTwoPartsApplies(built), buildingStdTransferTwoPartsApplies(notBuilt)]).toEqual([false, true, true]);
+    expect([buildingStdTransferTwoPartsApplies(c, { isNonPrimary: true }), buildingStdTransferTwoPartsApplies(built, { isNonPrimary: true })]).toEqual([true, true]);
   });
   it("V8″ 두 번째 자산의 C 잔재 · 옛 키 300M — ⑧이 건물분 칸 (수정 전 통과 · 결정세액 525,000 과다)", () => {
     const c = { ...makeDefaultAsset(2), ...CARRY, ...AREA, assetId: "b", carryoverDonorSplit: true, standardPricePerSqmAtTransfer: "3000000", standardPriceAtTransfer: "300000000" } as AssetForm;
