@@ -46,7 +46,7 @@ describe("Step4 · Step5 배선", () => {
     const { container } = render(<Step4 form={form({ transferDate: "2028-06-01" })} onChange={noop} />);
     expect(shown(container).sort()).toEqual(["basic_deduction", "capital_area_relocation", "long_residence_deduction"]);
   });
-  it.each([["2026-11-30", ["surcharge_relief_2026"], 0], ["2027-06-01", [], 1], ["2029-01-01", [], 0]] as const)("Step4 — 조정대상지역 2주택 %s: 고지 %j · 완화 질문 %i개", (transferDate, notices, questions) => {
+  it.each([["2026-11-30", [], 1], ["2027-06-01", [], 1], ["2029-01-01", [], 0]] as const)("Step4 — 조정대상지역 2주택 %s: 고지 %j · 완화 질문 %i개", (transferDate, notices, questions) => {
     const houses = [{ ...createHouseEntry("h1"), acquisitionDate: "2016-03-01", officialPrice: "900000000" }];
     const { container } = render(<Step4 form={form({ transferDate, householdHousingCount: "2", houses }, { residencePeriodMonthsAsset: "0" })} onChange={noop} />);
     expect(shown(container)).toEqual(notices);

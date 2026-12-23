@@ -97,6 +97,8 @@ export const propertyBaseShape = {
   inheritedPresaleCompletedByHeir: z.enum(["yes", "no", "unknown"]).optional(),
   /** ⑫ §104⑧ 중과 가산율 완화 대상 답(누락 시 침묵 strip → 원칙 가산율) */
   surchargeReliefHouse: z.enum(["yes", "no", "unknown"]).optional(),
+  /** ⑫ 부칙 §14② — 2027.1.1. 이후 예정신고 · 확정신고하는가(2026.5.10.~12.31. 양도) */
+  filedFrom2027: z.enum(["yes", "no", "unknown"]).optional(),
   decedentSameHouseholdBeforeInheritance: z.boolean().optional(),
   decedentCohabitationHoldingStartDate: z.string().date().optional(),
   decedentCohabitationResidenceMonths: z.number().int().nonnegative().optional(),

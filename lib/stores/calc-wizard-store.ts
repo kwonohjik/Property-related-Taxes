@@ -63,6 +63,7 @@ const defaultFormData: TransferFormData = {
   bundledSaleMode: "apportioned",
   transferDate: "",
   filingDate: "",
+  filedFrom2027: "",
   acquisitionMethod: "actual",
   appraisalValue: "",
   isSelfBuilt: false,

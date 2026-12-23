@@ -38,6 +38,7 @@ function validatorKeys(): Set<string> {
     "final-house-restart.ts",
     "pre-designation-contract-scope.ts",
     "selling-house-12ho-9ho.ts", // MHS2612-MS-05 — 양도 주택 9호 단서·12호 칸 ⑧ field 키
+    "surcharge-relief-scope.ts", // 부칙 §14② 신고 시기 ⑧ field 키
     "selling-co-inherited.ts", // MHS2612-COINH — 양도 주택 공동상속 지위 ⑧ field 키
   ]);
   for (const name of readdirSync(dir)) {

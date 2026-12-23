@@ -5,6 +5,7 @@
  * 감면 단계(`transfer-tax-validate-reductions.ts`)와 같은 방식 — 로직은 그대로 옮겼다.
  * 순서도 그대로다: push 순서가 곧 오류 목록 순서이고 `[0]`이 자동 이동 대상이다.
  */
+import { filedFrom2027Issue } from "./surcharge-relief-scope";
 import { generalHouseRightAtInheritanceVisible } from "./inheritance-general-house-scope";
 import { parseAmount } from "@/lib/calc/number-parse";
 import { isHousingLike } from "@/lib/calc/housing-like-asset";
@@ -289,6 +290,10 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
 
   // ⑧ 다주택 중과 한시 유예(§167의3①12의2 나·다목) — 다주택 중과 판정 메뉴 ⑧과 같은 leaf.
   for (const issue of collectGracePeriodIssues(form)) issues.push({ step, ...issue });
+
+  // ⑧ 부칙 §14② 신고 시기 — 답과 신고일이 어긋나는 경우만(답하지 않은 것은 막지 않는다)
+  const filedIssue = filedFrom2027Issue(form);
+  if (filedIssue) issues.push({ step, ...filedIssue });
 
   /**
    * 🔄 §156의2⑤ 대체주택(4필드)·§155① 일시적 2주택(2필드) 검증은 **판정 메뉴로 이관**됐다

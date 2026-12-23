@@ -57,7 +57,7 @@ import { landOnlyBuildingOwnerOtherHousehold } from "./land-only-owner-household
 import type { TransferTaxInput } from "./types/transfer.types";
 import { presaleRightCountReason } from "./multi-house-surcharge-count";
 import { HOUSE_COUNT_EXCLUSION_RULES } from "./data/transfer-rate-seed";
-import { resolveSurchargeReliefRate, type SurchargeReliefAnswer } from "./data/multi-house-surcharge-rate-history";
+import { resolveSurchargeReliefAnswer, resolveSurchargeReliefRate, type SurchargeReliefAnswer } from "./data/multi-house-surcharge-rate-history";
 
 /**
  * `tax-utils.ts`의 `SurchargeSpecialRules`는 **미export**다 — 새 export를 만들어
@@ -161,6 +161,8 @@ export interface SurchargeApplicationInput {
   carryoverHoldingStartDate?: Date;
   /** 중과 가산율 완화 대상 주택인가(§104⑧ · 자산별 답). 정밀 · fallback 공통. 리터럴 호출부가 함께 싣는다(빠지면 «모름»으로 읽혀 완화되지 않는다). */
   surchargeReliefHouse?: SurchargeReliefAnswer;
+  /** 2027.1.1. 이후 예정신고 · 확정신고하는가(부칙 §14②) — 2026.5.10.~12.31. 양도에서만 읽는다. 리터럴 호출부는 위 답과 함께 싣는다. */
+  filedFrom2027?: SurchargeReliefAnswer;
 }
 
 export interface SurchargeApplication {
@@ -196,7 +198,7 @@ export interface SurchargeApplication {
    */
   countedRightCount?: number;
   /**
-   * §104⑧ 완화 대상 답 — **완화 기간의 양도이고 세율 가산이 실제로 걸린 주택에만** 있다(답이 없으면 `"unknown"`).
+   * §104⑧ 완화 여부(2026년 양도분은 부칙 §14② 신고 요건까지 합친 답) — **완화 기간의 양도이고 세율 가산이 실제로 걸린 주택에만** 있다(답이 없으면 `"unknown"`).
    * 세율만 바꾼다: 장특 배제 축(`isSurchargeCase` · `isSurchargeApplied`)은 그대로다. 짝 부수토지 카드는 이 판정을 통째로 받아 함께 완화된다.
    */
   reliefHouse?: SurchargeReliefAnswer;
@@ -325,7 +327,7 @@ export function resolveSurchargeApplication(
     isSurchargeApplied: isSurchargeCase && !isSuspended,
     isRateSurchargeApplied,
     ...(isRateSurchargeApplied && resolveSurchargeReliefRate(input.transferDate, surchargeTypeKey) !== null
-      ? { reliefHouse: input.surchargeReliefHouse ?? "unknown" }
+      ? { reliefHouse: resolveSurchargeReliefAnswer(input.transferDate, input.surchargeReliefHouse, input.filedFrom2027) }
       : {}),
     ...(multiHouseSurchargeResult
       ? multiHouseSurchargeResult.rateSurchargeStatutoryExcluded

@@ -78,7 +78,7 @@ import type {
 } from "./types/transfer-aggregate.types";
 import { ruralSurtaxDeductionBasis } from "./rural-surtax-basis";
 import { surchargeHouseholdHasCountedRight, surchargeReliefEcho } from "./transfer-tax-rate-clause";
-import { labeledReliefNotices, SURCHARGE_RELIEF_RATE_SPLIT_NOTICE } from "./transfer-surcharge-relief";
+import { filedAnswersDifferNotice, labeledReliefNotices, SURCHARGE_RELIEF_RATE_SPLIT_NOTICE } from "./transfer-surcharge-relief";
 
 /**
  * 기본공제 배분 전략 → 화면 라벨.
@@ -297,6 +297,8 @@ export function computeAggregateOnce(
   }
 
   if (surchargeReliefRateSplit) warnings.push(SURCHARGE_RELIEF_RATE_SPLIT_NOTICE);
+  const filedDiffer = filedAnswersDifferNotice(assetRecords);
+  if (filedDiffer) warnings.push(filedDiffer);
   if (surchargeSplitSharesShortTerm) {
     warnings.push(
       `${TRANSFER.SURCHARGE} — 같은 과세기간에 양도한 중과 주택이 둘 다 보유기간 2년 미만(${TRANSFER.TAX_RATE_SHORT_1Y_TO_2Y} 또는 ${TRANSFER.TAX_RATE_SHORT_UNDER_1Y})으로 같은 단기 세율의 호에 해당해도 ` +

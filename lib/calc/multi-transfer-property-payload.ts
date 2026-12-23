@@ -448,7 +448,7 @@ export function buildPropertyPayload(formInput: TransferFormData, filingUnitAmen
     nonHeirBequest: acquisitionCause === "inheritance" && primary?.nonHeirBequest ? true : undefined,
     // ④ US-07 — 단건과 같은 leaf
     inheritedPresaleCompletedByHeir: inheritedPresalePayload(primary),
-    surchargeReliefHouse: surchargeReliefPayload(form, 0),
+    ...surchargeReliefPayload(form, 0),
     // §154⑧3호 상속주택 자체 양도 보유기간 통산
     decedentSameHouseholdBeforeInheritance:
       acquisitionCause === "inheritance"

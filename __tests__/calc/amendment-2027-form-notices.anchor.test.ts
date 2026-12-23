@@ -77,7 +77,7 @@ describe("장기거주 1주택", () => {
 describe("다주택 · 조정대상지역", () => {
   it("2026-05-09 없음 → 2026-11-30 부칙 → 2027년 완화", () => {
     expect(ids(twoHouses("2026-05-09", GANGNAM))).toEqual([]);
-    expect(ids(twoHouses("2026-11-30", GANGNAM))).toEqual(["surcharge_relief_2026", "local_tax_rate"]);
+    expect(ids(twoHouses("2026-11-30", GANGNAM))).toEqual(["surcharge_relief"]);
     expect(ids(twoHouses("2027-01-01", GANGNAM))).toEqual(["surcharge_relief"]);
   });
   it("조정대상지역이 아니면 중과 고지가 없고 2028년부터 공제 개편만 고지한다", () => {
@@ -86,12 +86,12 @@ describe("다주택 · 조정대상지역", () => {
   });
   it("주택 1채 + 분양권 1개도 합해 2로 본다", () => {
     const presaleRights = [{ id: "r1", type: "presale_right", acquisitionDate: "2022-01-01", region: "capital" }] as unknown as TransferFormData["presaleRights"];
-    expect(ids(form("2026-11-30", { asset: { regionCode: GANGNAM }, presaleRights }))).toEqual(["surcharge_relief_2026", "local_tax_rate"]);
+    expect(ids(form("2026-11-30", { asset: { regionCode: GANGNAM }, presaleRights }))).toEqual(["surcharge_relief"]);
     expect(ids(form("2026-11-30", { asset: { regionCode: GANGNAM } }))).toEqual([]);
   });
   it("처분기한 3년 안의 일시적 2주택은 중과로 보지 않고, 기한이 지나면 중과로 본다", () => {
     expect(ids(twoHouses("2026-11-30", GANGNAM, "2023-12-01"))).toEqual([]);
-    expect(ids(twoHouses("2026-11-30", GANGNAM, "2023-11-01"))).toEqual(["surcharge_relief_2026", "local_tax_rate"]);
+    expect(ids(twoHouses("2026-11-30", GANGNAM, "2023-11-01"))).toEqual(["surcharge_relief"]);
   });
   it("§155 의제(합가) 세대는 1세대1주택으로 본다 — 중과 고지 없음", () => {
     expect(ids({ ...twoHouses("2026-11-30", GANGNAM), marriageDate: "2024-01-01" })).toEqual([]);
@@ -161,7 +161,13 @@ describe("collectStepWarnings — 양도일 단계 한 줄", () => {
   const PREFIX = "2026.12.22. 공포 개정세법 중 다음 항목은 아직 계산에 반영되지 않았습니다: ";
   const messages = (step: number, f: TransferFormData) => collectStepWarnings(step, f).map((w) => w.message).filter((m) => m.startsWith("2026.12.22."));
   it("항목 이름을 「 · 」로 잇는다", () => {
-    expect(messages(0, twoHouses("2026-11-30", GANGNAM))).toEqual([`${PREFIX}2026.5.10.~12.31. 양도분 중과 가산율 완화 · 중과 완화 시 개인지방소득세`]);
+    expect(messages(0, form("2027-06-01", { asset: { regionCode: GANGNAM } }))).toEqual([`${PREFIX}장기거주 1세대1주택 기본공제 2,500만원 · 수도권 밖 이주 시 수도권주택 감면`]);
+  });
+  it("중과 완화는 반영된 항목이라 미반영 목록이 아니라 질문 안내로 알린다", () => {
+    for (const d of ["2026-11-30", "2027-06-01"]) {
+      expect(messages(0, twoHouses(d, GANGNAM))).toEqual([]);
+      expect(collectStepWarnings(0, twoHouses(d, GANGNAM)).some((w) => w.message.includes("가산율 완화 대상일 수 있습니다"))).toBe(true);
+    }
   });
   it("미래 양도일 경고는 그대로 있고 그 뒤에 붙는다", () => {
     const w = collectStepWarnings(0, form("2098-06-01")).map((x) => x.message);

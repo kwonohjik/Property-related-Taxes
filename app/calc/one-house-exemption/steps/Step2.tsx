@@ -244,6 +244,7 @@ export function Step2({ form, onChange, menu = "one_house" }: Props) {
         <SurchargeReliefQuestion
           form={viewForm}
           onAssetChange={(index, patch) => onChange({ assets: form.assets.map((a, i) => (i === index ? { ...a, ...patch } : a)) })}
+          onFiledChange={(filedFrom2027) => onChange({ filedFrom2027 })}
         />
       )}
 

@@ -68,6 +68,11 @@ export interface TransferFormData extends ForeignRealEstateFormSlice {
   transferDate: string;
   /** 양도소득세 신고일 (YYYY-MM-DD) */
   filingDate: string;
+  /**
+   * 2027.1.1. 이후 **예정신고 또는 확정신고**하는가(법률 제22151호 부칙 §14② — 2026.5.10.~12.31. 양도 중과 주택). 신고일 칸으로 대신하지 않는다 —
+   * 같은 날짜라도 기한후신고 · 수정신고는 해당하지 않는다. 빈 값 = 모름.
+   */
+  filedFrom2027: "" | "yes" | "no" | "unknown";
 
   // ── Step 2 (구 Step3 잔여): 대표 자산 고급 취득 정보 ──
   /**

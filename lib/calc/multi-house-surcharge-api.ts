@@ -47,7 +47,7 @@ export function buildMultiHouseSurchargeApiBody(form: OneHouseJudgmentFormData):
       ...base,
       ...(houses ? { houses, sellingHouseId: "selling" } : {}),
       ...(judgmentSaleIsHousing(form) && gracePeriodInScope(withDerivedHouseCount(form)) && form.gracePeriod ? { gracePeriod: form.gracePeriod } : {}),
-      surchargeReliefHouse: surchargeReliefPayload(withDerivedHouseCount(form), 0), // §104⑧ 완화 대상 답(⑤와 같은 술어)
+      ...surchargeReliefPayload(withDerivedHouseCount(form), 0), // §104⑧ 완화 대상 답(⑤와 같은 술어)
     },
     ...(sellingRightValue ? { sellingRightValue } : {}),
   };

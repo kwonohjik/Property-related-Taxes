@@ -533,7 +533,7 @@ function calculateTransferTaxCore(
     acquisitionCause: effectiveInput.acquisitionCause, decedentSameHouseholdBeforeInheritance: effectiveInput.decedentSameHouseholdBeforeInheritance, giftHouseholdBasis: effectiveInput.giftHouseholdBasis, giftDonorHouseholdAtGift: effectiveInput.giftDonorHouseholdAtGift,
     // MHS2612-MS-20 — 재개발 완공APT는 `:183`이 먼저 반환해 닿지 않는다. 3중 패턴을 눈에 보이게 두 칸을 방어적으로 더한다(빠지면 본문 취득일로 센다).
     redevelopment: effectiveInput.redevelopment, carryoverHoldingStartDate: effectiveInput.carryoverHoldingStartDate,
-    surchargeReliefHouse: effectiveInput.surchargeReliefHouse, // §104⑧ 완화 대상 답
+    filedFrom2027: effectiveInput.filedFrom2027, surchargeReliefHouse: effectiveInput.surchargeReliefHouse, // §104⑧ 완화 대상 답
   };
   const surchargeApplication = resolveSurchargeApplication(surchargeArgs, multiHouseSurchargeResult, parsedRates.surchargeSpecialRules);
   const { isSurchargeCase, isSuspended: suspendedResult } = surchargeApplication;

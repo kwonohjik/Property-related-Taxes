@@ -163,6 +163,7 @@ export interface MixedUseAssetInputSources {
   inheritedPresaleCompletedByHeir: MixedUseAssetInput["inheritedPresaleCompletedByHeir"];
   /** §104⑧ 완화 대상 답 — 컴패니언은 그 자산의 답 */
   surchargeReliefHouse: MixedUseAssetInput["surchargeReliefHouse"];
+  filedFrom2027: MixedUseAssetInput["filedFrom2027"];
   /**
    * NBL2611-C5 — 주택 부수토지 배율 초과분의 수용 의제(고시일)·유예 구간. ⚠️ `toEngineAppurtenantExcessFacts`가 만든 Date 변환본(`engineInput.appurtenantExcessFacts`) —
    * raw `data.appurtenantExcessFacts`는 날짜가 string이라 `Date <= string`이 침묵 false가 된다. 컴패니언·함께 양도 주 자산은 그 item(`companionEngine`)의 값이다.
@@ -326,6 +327,7 @@ export function buildMixedUseAssetInput(s: MixedUseAssetInputSources): MixedUseA
     acquisitionCause: s.acquisitionCause,
     inheritedPresaleCompletedByHeir: s.inheritedPresaleCompletedByHeir,
     surchargeReliefHouse: s.surchargeReliefHouse,
+    filedFrom2027: s.filedFrom2027,
     // ⑭ NBL2611-C5 — 배율 초과분 수용 의제·유예 사실(⑫ 최상위 `appurtenantExcessFacts`의 Date 변환본). 누락 시 침묵 strip(의제 미적용).
     appurtenantExcessFacts: s.appurtenantExcessFacts,
     // 엔진 내부 전용(§163⑨ 자산 합계 비교가 후보로 다시 계산할 때만 켠다 — `mixed-use-sec163-9-compare.ts`). 요청으로는 받지 않는다.

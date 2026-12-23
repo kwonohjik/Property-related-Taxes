@@ -153,6 +153,7 @@ function humanizeFieldPath(path: string): string {
     isOneHousehold: "1세대 여부",
     isUnregistered: "미등기 여부",
     surchargeReliefHouse: "중과 가산율 완화 대상",
+    filedFrom2027: "2027년 이후 신고 여부",
     isNonBusinessLand: "비사업용 토지",
     reductions: "감면",
     taxYear: "과세연도",

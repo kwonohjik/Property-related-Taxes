@@ -62,7 +62,7 @@ describe("단건 — 발동 경계", () => {
   });
   it("다주택 중과: 2026-05-09(유예)·2029 없음, 2026-11-30 부칙, 2027·2028 완화 — 세액 272,560,000 불변", () => {
     expect(ids(calc(twoHouses("2026-05-09")))).toEqual([]);
-    expect(ids(calc(twoHouses("2026-11-30")))).toEqual(["surcharge_relief_2026", "local_tax_rate"]);
+    expect(ids(calc(twoHouses("2026-11-30")))).toEqual(["surcharge_relief"]);
     expect(ids(calc(twoHouses("2027-06-01")))).toEqual(["surcharge_relief"]);
     expect(ids(calc(twoHouses("2028-06-01")))).toEqual(["surcharge_relief"]);
     expect(ids(calc(twoHouses("2029-06-01")))).toEqual([]);

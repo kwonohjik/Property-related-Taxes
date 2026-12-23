@@ -656,7 +656,7 @@ export function collectStepWarnings(step: number, form: TransferFormData): Valid
     if (notices.some((n) => n.id === "surcharge_relief")) {
       warnings.push({
         step,
-        message: "2027년과 2028년에 양도하는 중과 주택은 가산율 완화 대상일 수 있습니다. 「보유 상황」 단계에서 완화 대상인지 답할 수 있고, 답하지 않으면 원칙 가산율로 계산합니다.",
+        message: "2026.5.10.~2028.12.31.에 양도하는 중과 주택은 가산율 완화 대상일 수 있습니다. 「보유 상황」 단계에서 완화 요건을 답할 수 있고, 답하지 않으면 원칙 가산율로 계산합니다.",
       });
     }
     if (amendment.length > 0) {

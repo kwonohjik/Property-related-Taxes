@@ -741,6 +741,11 @@ export interface TransferTaxInput {
    * `"yes"`만 완화 세율이고, 없거나 `"unknown"`이면 원칙 세율로 계산하고 완화 시 세액을 병기한다. 유예(`gracePeriod`)와 다른 제도다.
    */
   surchargeReliefHouse?: import("../data/multi-house-surcharge-rate-history").SurchargeReliefAnswer;
+  /**
+   * 이 양도를 2027.1.1. 이후 **예정신고(§105) 또는 확정신고(§110)** 하는가 — 기한후신고 · 수정신고 · 경정청구는 아니다.
+   * 2026.5.10.~12.31. 양도 주택의 중과 완화(법률 제22151호 부칙 §14②)가 읽는다. 신고 단위 사실이라 한 신고의 자산은 값이 같다.
+   */
+  filedFrom2027?: import("../data/multi-house-surcharge-rate-history").SurchargeReliefAnswer;
 
   /**
    * 양도 형태 (양도자 관점) — Phase 2(2026-05-12) 신규.

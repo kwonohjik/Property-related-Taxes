@@ -10,6 +10,7 @@
  *       (국세청 양도세 세율 안내·다출처 일치). 한시 유예(2022.5.10~2026.5.9)는 본 가산율과
  *       별개로 isSurchargeSuspended가 처리.
  *
+ * 2026.5.10.~12.31. 양도분도 2027.1.1. 이후 예정신고 · 확정신고하면 2027년 가산율이다(같은 법 부칙 §14②).
  * §104⑧(법률 제22151호 · 2026.12.22. 공포) — 「보유기간 등을 고려하여 대통령령으로 정하는 주택」은 2027 · 2028년 양도분의 가산율이 낮다.
  * 대상 주택을 정하는 시행령이 없어 사용자의 답(`SurchargeReliefAnswer`)을 받는다. 유예와 달리 장기보유특별공제 배제는 그대로다.
  */
@@ -30,6 +31,8 @@ export type SurchargeReliefAnswer = "yes" | "no" | "unknown";
 const SURCHARGE_RELIEF_TIERS = [
   { from: "2028-01-01", until: "2029-01-01", multi_house_2: 0.1, multi_house_3plus: 0.15 },
   { from: "2027-01-01", until: "2028-01-01", multi_house_2: 0.05, multi_house_3plus: 0.1 },
+  // 부칙 §14② — 2027.1.1. 이후 예정신고 · 확정신고하는 경우에만(`resolveSurchargeReliefAnswer`)
+  { from: "2026-05-10", until: "2027-01-01", multi_house_2: 0.05, multi_house_3plus: 0.1 },
 ] as const;
 
 /** 완화 대상일 때의 가산율. 완화 기간이 아닌 양도는 `null` — 이 값이 있는 양도에만 완화 대상 여부를 묻는다. */
@@ -41,12 +44,30 @@ export function resolveSurchargeReliefRate(
   return t ? t[surchargeType] : null;
 }
 
-/** 완화 기간(2027 · 2028년)의 양도인가 — 완화 대상 여부를 묻는 범위 */
+/** 부칙 §14②의 양도인가(2026.5.10.~12.31.) — 완화 대상 주택이어도 2027.1.1. 이후 예정신고 · 확정신고를 해야 한다. */
+export const isRetroSurchargeReliefPeriod = (transferDate: Date): boolean =>
+  transferDate >= new Date("2026-05-10") && transferDate < new Date("2027-01-01");
+
+/**
+ * 완화 여부 — 주택 요건(§104⑧)과, 2026년 양도분이면 신고 시기 요건(부칙 §14②)을 합친 답.
+ * 하나라도 «아님»이면 아님이고, 모두 «예»일 때만 완화한다. 그 밖은 모름이다(원칙 가산율 + 병기).
+ */
+export function resolveSurchargeReliefAnswer(
+  transferDate: Date,
+  house: SurchargeReliefAnswer | undefined,
+  filedFrom2027: SurchargeReliefAnswer | undefined,
+): SurchargeReliefAnswer {
+  const answers = isRetroSurchargeReliefPeriod(transferDate) ? [house, filedFrom2027] : [house];
+  if (answers.includes("no")) return "no";
+  return answers.every((a) => a === "yes") ? "yes" : "unknown";
+}
+
+/** 완화 기간(2026.5.10.~2028.12.31.)의 양도인가 — 완화 대상 여부를 묻는 범위 */
 export const isSurchargeReliefPeriod = (transferDate: Date): boolean => resolveSurchargeReliefRate(transferDate, "multi_house_2") !== null;
 
 /**
  * 양도일·중과유형에 해당하는 중과 가산율을 반환한다.
- * @param relief 완화 대상 답 — `"yes"`만 완화한다(모르면 원칙 가산율 · 계획서 Q-1). 빠뜨리면 완화가 조용히 사라지므로 필수 인자다.
+ * @param relief 완화 여부(`resolveSurchargeReliefAnswer`가 합친 답) — `"yes"`만 완화한다(모르면 원칙 가산율 · 계획서 Q-1). 빠뜨리면 완화가 조용히 사라지므로 필수 인자다.
  * @returns 가산율(0.05~0.3). 2018.4.1 이전 양도분은 `null`(중과 미적용).
  */
 export function resolveSurchargeAddonRate(

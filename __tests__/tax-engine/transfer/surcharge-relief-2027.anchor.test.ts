@@ -27,7 +27,7 @@ const noticeOf = (r: { lawChangeNotices?: { id: string; text: string }[] }) => r
 
 describe("가산율 표", () => {
   it.each([
-    ["2026-12-31", 0.2, 0.3], ["2027-01-01", 0.05, 0.1], ["2027-12-31", 0.05, 0.1],
+    ["2026-05-09", 0.2, 0.3], ["2026-05-10", 0.05, 0.1], ["2027-01-01", 0.05, 0.1], ["2027-12-31", 0.05, 0.1],
     ["2028-01-01", 0.1, 0.15], ["2028-12-31", 0.1, 0.15], ["2029-01-01", 0.2, 0.3],
   ] as const)("%s 완화 대상: 2주택 %d · 3주택 %d, 그 밖에는 +20/+30%p", (d, two, three) => {
     expect(resolveSurchargeAddonRate(D(d), "multi_house_2", "yes")).toBe(two);
@@ -66,9 +66,9 @@ describe("단건 (계획서 S-1~S-5 · S-9)", () => {
     expect(r.surchargeReliefReference).toEqual({ determinedTax: 197_935_000, localIncomeTax: 27_256_000, totalTax: 225_191_000 });
     expect(noticeOf(r)?.text).toContain("225,191,000원");
   });
-  it("완화가 닿지 않는 양도에는 병기도 고지도 없다 — 2026년 · 2029년 · 비조정지역 · 1주택 · 미등기", () => {
+  it("완화가 닿지 않는 양도에는 병기도 고지도 없다 — 유예 기간 · 2029년 · 비조정지역 · 1주택 · 미등기", () => {
     for (const o of [
-      { transferDate: D("2026-12-31") }, { transferDate: D("2029-01-01") }, { isRegulatedArea: false }, { householdHousingCount: 1 }, { isUnregistered: true },
+      { transferDate: D("2026-05-09") }, { transferDate: D("2029-01-01") }, { isRegulatedArea: false }, { householdHousingCount: 1 }, { isUnregistered: true },
     ]) {
       const r = run("unknown", o);
       expect(r.surchargeReliefReference).toBeUndefined();
@@ -86,7 +86,7 @@ describe("단건 (계획서 S-1~S-5 · S-9)", () => {
 it("짝 부수토지 카드가 물려받는 판정에 답이 실린다 — 완화 기간의 중과 주택에만", () => {
   expect(run("yes").surchargeEcho?.reliefHouse).toBe("yes");
   expect(run(undefined).surchargeEcho?.reliefHouse).toBe("unknown");
-  expect(run("yes", { transferDate: D("2026-12-31") }).surchargeEcho?.reliefHouse).toBeUndefined();
+  expect(run("yes", { transferDate: D("2026-05-09") }).surchargeEcho?.reliefHouse).toBeUndefined();
   expect(run("yes", { householdHousingCount: 1 }).surchargeEcho?.reliefHouse).toBeUndefined();
 });
 

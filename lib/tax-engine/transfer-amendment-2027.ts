@@ -10,6 +10,7 @@ import { isCapitalAreaByRegionCode } from "@/lib/geo/rural-house-location";
 import { amendment2027Notices } from "./data/amendment-2027-notice";
 import type { Amendment2027AssetClass, Amendment2027Facts, Amendment2027Notice } from "./data/amendment-2027-notice";
 import { assumeSurchargeRelief, hasUnansweredSurchargeRelief, surchargeReliefAnswerOf, withSurchargeReliefReference } from "./transfer-surcharge-relief";
+import { resolveSurchargeReliefAnswer } from "./data/multi-house-surcharge-rate-history";
 import { calculateHoldingPeriod } from "./tax-utils";
 import type { MixedUseAssetInput, MixedUseGainBreakdown } from "./types/transfer-mixed-use.types";
 import type { TransferTaxInput } from "./types/transfer.types";
@@ -165,7 +166,7 @@ export function withMixedUseAmendment2027Notices(
     isOneHouse: !r.housingPart.isExempt && r.housingPart.exemptBasis !== undefined,
     isMultiHouseSurchargeApplied:
       r.surchargeLthdExclusion !== undefined && r.multiHouseSurcharge?.rateSurchargeStatutoryExcluded !== true,
-    surchargeRelief: asset.surchargeReliefHouse,
+    surchargeRelief: resolveSurchargeReliefAnswer(transferDate, asset.surchargeReliefHouse, asset.filedFrom2027),
     isShortTermRateApplied: shortTermBeatsSurcharge(r.total.partRateClauses ?? []),
     isNonBusinessLand: r.nonBusinessLandPart !== null && !r.nonBusinessLandPart.deemedBusiness,
     isUnregistered: asset.isUnregistered === true,
@@ -183,6 +184,6 @@ export function withMixedUseAmendment2027Notices(
   if (lawChangeNotices.length === 0) return r;
   const out = { ...r, lawChangeNotices };
   if (!hasUnansweredSurchargeRelief(out)) return out;
-  const { determinedTax, localTax, totalPayable } = calculate({ ...asset, surchargeReliefHouse: "yes" }).total;
+  const { determinedTax, localTax, totalPayable } = calculate({ ...asset, surchargeReliefHouse: "yes", filedFrom2027: "yes" }).total;
   return withSurchargeReliefReference(out, { determinedTax, localIncomeTax: localTax, totalTax: totalPayable });
 }

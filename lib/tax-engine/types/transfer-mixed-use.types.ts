@@ -124,6 +124,8 @@ export interface MixedUseAssetInput extends MixedUseSaleSplitFields {
   inheritedPresaleCompletedByHeir?: "yes" | "no" | "unknown";
   /** 주택분이 중과 가산율 완화 대상인가(§104⑧) — 단건 `TransferTaxInput.surchargeReliefHouse`와 같다 */
   surchargeReliefHouse?: import("../data/multi-house-surcharge-rate-history").SurchargeReliefAnswer;
+  /** 2027.1.1. 이후 예정신고 · 확정신고하는가 — 단건과 같다(부칙 §14②) */
+  filedFrom2027?: import("../data/multi-house-surcharge-rate-history").SurchargeReliefAnswer;
 
   // ── 면적 (㎡, 건축물대장) ──
   /** 주택 연면적 (4·5층 단독주택 등 거주용 합계) */
