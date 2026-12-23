@@ -247,10 +247,12 @@ export function setIncomeAndBasicDeductionItems(
   });
 
   const basicStep = findStepByLabel(result.steps, "기본공제");
+  // 겸용 — 「기본공제」 단계가 따로 없어(합산 세액 단계 안의 한 줄) 기사용분을 결과 echo에서 읽는다.
+  const mixedPriorUsed = result.mixedUseDetail?.total.basicDeductionPriorUsed;
   items.set("basicDeduction", {
     label: "기본공제",
     value: result.basicDeduction,
-    formula: basicStep?.formula ?? "연 250만원 한도 (§103) — 자산별 배분 후 합계",
+    formula: basicStep?.formula ?? (mixedPriorUsed ? `연 250만원 - 기사용 ${mixedPriorUsed.toLocaleString("ko-KR")}` : "연 250만원 한도 (§103) — 자산별 배분 후 합계"),
     legalBasis: basicStep?.legalBasis ?? "소득세법 §103",
     summaryOnly: true,
   });

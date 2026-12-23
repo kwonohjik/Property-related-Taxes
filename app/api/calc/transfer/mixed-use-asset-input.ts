@@ -113,6 +113,8 @@ export interface MixedUseAssetInputSources {
   isRegulatedArea: boolean;
   isSelfCultivatedExpropriatedLand: boolean | undefined;
   priorReductionUsage: MixedUseAssetInput["priorReductionUsage"];
+  /** 연간 기사용 기본공제(§103①) — 단건만 싣는다. 파트 카드 경로는 `undefined`(집계 엔진이 묶음에서 한 번 뺀다). */
+  annualBasicDeductionUsed: MixedUseAssetInput["annualBasicDeductionUsed"];
 
   // ── §104⑦ 중과 판정 입력 ──────────────────────────────────
   /** **원시(Zod) houses** — 존재 판정과 `sellingHouseId` fallback에만 쓴다. */
@@ -313,6 +315,7 @@ export function buildMixedUseAssetInput(s: MixedUseAssetInputSources): MixedUseA
     filingPenaltyDetails: s.filingPenaltyDetails,
     delayedPaymentDetails: s.delayedPaymentDetails,
     priorReductionUsage: s.priorReductionUsage ?? [],
+    annualBasicDeductionUsed: s.annualBasicDeductionUsed,
     isSelfCultivatedExpropriatedLand: s.isSelfCultivatedExpropriatedLand,
     preHousingDisclosure: phdInput,
     burdenedGift: s.burdenedGift,

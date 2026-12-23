@@ -307,6 +307,7 @@ export async function POST(request: NextRequest) {
         isRegulatedArea: data.isRegulatedArea,
         isSelfCultivatedExpropriatedLand: data.isSelfCultivatedExpropriatedLand,
         priorReductionUsage: data.priorReductionUsage ?? [],
+        annualBasicDeductionUsed: data.annualBasicDeductionUsed,
         rawHouses: data.houses,
         houses: engineInput.houses,
         sellingHouseId: data.sellingHouseId,
