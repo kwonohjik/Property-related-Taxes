@@ -191,7 +191,7 @@ export function calcHousingEstimatedAcq(
         }
       : {};
 
-    const phdResult = calcPreHousingDisclosureGain(housingTransferPrice, {
+    const phdInput = {
       ...asset.preHousingDisclosure,
       landArea: effectiveLandArea,
       landAreaAtAcquisition: asset.preHousingDisclosure.landAreaAtAcquisition ?? landAreaAtAcquisition,
@@ -200,8 +200,12 @@ export function calcHousingEstimatedAcq(
       ownershipRatio: asset.ownershipRatio,
       isUnregistered: asset.isUnregistered,
       ...fourPartFields,
-    });
+    };
+    let phdResult = calcPreHousingDisclosureGain(housingTransferPrice, phdInput);
     // §164⑦ 산식 괄호 단서 — 두 합계가 같으면 §164⑧ 준용. 전기 자료를 받지 않으므로 막는다(⑧ `mixedPhdProvisoMessage` 거울).
+    // 2005.4.30. 전 상속·증여는 미공시 환산을 끌 수 없어(R-1) 사용자가 준용해 구한 가액을 취득시 개별주택가격 칸으로 받는다.
+    //   `inheritedValuesAsIs`는 §163⑨ 자산 합계 비교의 ①② 후보 계산에서만 켜진다(의제취득일 전은 규칙 §80①2호라 여기 오지 않는다).
+    //   그 밖의 경로는 화면에 이 칸이 없어 남은 값일 수 있으므로 쓰지 않고 막는다.
     if (
       needsSec164_8({
         sumAtAcq: phdResult.sumAtAcquisition,
@@ -211,7 +215,11 @@ export function calcHousingEstimatedAcq(
         firstDisclosureDate: asset.preHousingDisclosure.firstDisclosureDate,
       })
     ) {
-      throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, sec164_8UnsupportedMessage());
+      const direct = asset.acquisitionStandardPrice.housingPrice ?? 0;
+      if (asset.inheritedValuesAsIs !== true || !(direct > 0)) {
+        throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, sec164_8UnsupportedMessage());
+      }
+      phdResult = calcPreHousingDisclosureGain(housingTransferPrice, { ...phdInput, acquisitionHousingPriceDirect: direct });
     }
     // 상속·증여 취득(소령 §163⑨2호) — 미공시 주택분 = max(신고가액, §164⑦ 환산). 4부분 조합은 Phase 2 범위 밖.
     if (asset.acquisitionByInheritance || asset.acquisitionByGift) {

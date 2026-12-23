@@ -24,8 +24,13 @@ import { residualArea } from "@/lib/tax-engine/area-utils";
 import { Pre1990LandValuationInput } from "@/components/calc/inputs/Pre1990LandValuationInput";
 import { derivePre1990PhdLandPricePerSqmAtAcqString } from "@/lib/calc/transfer-pre1990-phd-bridge";
 import { isMixedUsePerPartAcq } from "@/lib/calc/mixed-use-part-acq-split";
+import { MIXED_PHD_DIRECT_PRICE_LABEL } from "@/lib/calc/mixed-use-phd-same-sum";
+import { mixedPhdDirectPriceOpen } from "@/lib/calc/mixed-use-phd-same-sum";
 import { mixedPhdProvisoMessage } from "@/lib/calc/mixed-use-phd-same-sum";
+import { parseAmount } from "@/lib/calc/number-parse";
+import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 
 interface Props {
@@ -33,6 +38,8 @@ interface Props {
   /** 양도일 (양도시 공시지가 기준연도용) */
   transferDate: string;
   onChange: (patch: Partial<AssetForm>) => void;
+  /** 지분 분할 취득(축 B) — 부담부증여 담보 승 판정용(⑧·④와 같은 값) */
+  fractionalSplit?: boolean;
 }
 
 function LegalBadge() {
@@ -49,6 +56,7 @@ export function MixedUsePreHousingDisclosureSection({
   asset,
   transferDate,
   onChange,
+  fractionalSplit = false,
 }: Props) {
   const residential = parseDecimal(asset.residentialFloorArea);
   const commercial = parseDecimal(asset.nonResidentialFloorArea);
@@ -107,7 +115,12 @@ export function MixedUsePreHousingDisclosureSection({
   // API 변환(transfer-tax-api.ts)·validate(transfer-tax-validate-asset.ts)도 fallback으로 공유.
   const pre1990AutoPricePerSqmStr = derivePre1990PhdLandPricePerSqmAtAcqString(asset, transferDate);
   /** §164⑦ 산식 괄호 단서(§164⑧ 준용) 안내 — ⑧ 차단과 같은 함수 */
-  const provisoMessage = mixedPhdProvisoMessage(asset, transferDate);
+  const provisoMessage = mixedPhdProvisoMessage(asset, transferDate, fractionalSplit);
+  /** 2005.4.30. 전 상속·증여 — 환산을 끌 수 없어 준용 가액을 이 카드에서 직접 받는다(⑧·엔진과 같은 조건) */
+  const directPriceOpen = mixedPhdDirectPriceOpen(asset, transferDate, fractionalSplit);
+  // 다른 취득원인·취득일로 넣었던 공시가격이 남았거나 최초공시 가격을 그대로 옮긴 경우 — 맞는 경우(전기 합계 = 취득당시 합계)도 있어 막지는 않는다
+  const directPrice = parseAmount(asset.mixedAcqHousingPrice);
+  const directSameAsFirst = directPriceOpen && directPrice > 0 && directPrice === parseAmount(asset.phdFirstDisclosureHousingPrice);
 
   return (
     <div className="space-y-4 rounded-md border border-primary/30 bg-primary/5 p-4">
@@ -332,6 +345,39 @@ export function MixedUsePreHousingDisclosureSection({
       {provisoMessage && (
         <ToneCard tone="amber">
           <p className="text-xs" data-testid="mixed-phd-same-sum-notice">{provisoMessage}</p>
+          {directPriceOpen && (
+            <div className="mt-2 space-y-1">
+              {/* 공시가격 조회를 붙이지 않는다 — 조회되는 값은 최초공시 가격이라 준용 가액이 아니다 */}
+              <CurrencyInput
+                label={MIXED_PHD_DIRECT_PRICE_LABEL}
+                value={asset.mixedAcqHousingPrice}
+                data-field="mixedAcqHousingPrice"
+                onChange={(v) => onChange({ mixedAcqHousingPrice: v })}
+                hint="공시된 개별주택가격이 아니라 아래 산식으로 구한 가액입니다. 건물 전체(지분 100%) 기준으로 입력하세요"
+              />
+              <p className="text-xs">
+                최초공시 개별주택가격 ×{" "}
+                <Frac
+                  top="취득당시 합계"
+                  bottom={
+                    <>
+                      취득당시 합계 + (취득당시 합계 − 전기 합계) × <Frac top="보유월수" bottom="기준시가 조정월수" />
+                    </>
+                  }
+                />
+              </p>
+              <p className="text-xs">
+                보유월수는 취득일부터
+                최초공시일까지, 조정월수는 전기 기준시가 결정일부터 취득당시 기준시가 결정일 전날까지이고 1월 미만은 1월로 셉니다. 월수 비율은 1을 넘지
+                않습니다(소득세법 시행규칙 §80①1호 가목·②·⑤).
+              </p>
+              {directSameAsFirst && (
+                <p className="text-xs font-semibold" data-testid="mixed-phd-direct-same-as-first">
+                  최초공시 개별주택가격과 같은 금액입니다. 전기 합계와 취득당시 합계가 같을 때만 맞는 값입니다. 준용해 산정한 가액인지 확인하세요.
+                </p>
+              )}
+            </div>
+          )}
         </ToneCard>
       )}
     </div>

@@ -26,6 +26,11 @@ export interface PreHousingDisclosureInput extends Sec164_7PriorInputs {
    * 안 넘기면 괄호 단서를 판정하지 않는다(겸용주택 경로).
    */
   acquisitionDate?: Date;
+  /**
+   * 사용자가 §164⑧을 준용해 구한 취득당시 주택가액(원, 물건 전체) — 있으면 P_A_est를 이 값으로 한다. **엔진 내부 주입 전용**(요청에 싣지 않는다).
+   * 2005.4.30. 전 상속·증여 겸용주택에서 두 시점 합계가 같을 때만 `calcHousingEstimatedAcq`가 채운다(계획서 mixed-163-9-direct-housing-price).
+   */
+  acquisitionHousingPriceDirect?: number;
   /** 최초 고시일 (개별주택가격이 처음 고시된 날, 사용자 직접 입력) */
   firstDisclosureDate: Date;
   /** 최초 고시 개별주택가격 P_F (원) */
@@ -118,6 +123,8 @@ export interface PreHousingDisclosureResult {
 
   /** 추정 취득시 개별주택가격 P_A_est = floor(P_F × Sum_A / Sum_F) */
   estimatedHousingPriceAtAcquisition: number;
+  /** [echo] P_A_est가 산식이 아니라 사용자가 직접 입력한 §164⑧ 준용 가액이다 — 결과 화면이 산식 대신 입력값임을 적는다 */
+  acquisitionHousingPriceDirect?: true;
   /** [echo] §164⑦ 산식 괄호 단서(§164⑧ 준용)로 최초공시일 합계를 대신한 분모의 내역 — 준용했을 때만 */
   sec164_8?: Sec164_8AppliedDetail;
 
