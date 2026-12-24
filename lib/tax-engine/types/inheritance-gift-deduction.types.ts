@@ -96,7 +96,7 @@ export interface InheritanceDeductionInput {
    * §23의2 동거주택·§18의2 가업·§18의3 영농은 전부 "거주자의 사망으로" 한정(비거주자 배제). C-12·C-13.
    */
   decedentType?: "resident" | "non_resident";
-  /** 배우자 실제 상속금액 (미입력 시 법정상속분으로 산정) */
+  /** 배우자 실제 상속금액 (미입력 시 상속재산을 법정상속분대로 나눈 금액 — 추정상속재산·사전증여 제외) */
   spouseActualAmount?: number;
   /** 순금융재산 (§22 금융재산공제 계산용) */
   netFinancialAssets?: number;

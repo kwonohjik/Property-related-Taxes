@@ -31,6 +31,7 @@ import { heirsAsIfNotRenounced } from "./inheritance-legal-share";
 import { deriveLegateeAmountNonHeir } from "./inheritance-legal-share";
 import { buildPhaseDFinancialRows } from "./inheritance-tax-financial-rows";
 import { computeTaxIfNoFamilyBusinessDeduction } from "./deductions/family-business-200pct-guard";
+import { computeDefaultSpouseActualAmount } from "./deductions/spouse-actual-default";
 import { deriveFamilyBusinessValue } from "./deductions/family-business";
 import { marriageBirthDeductionsByDate } from "@/lib/calc/prior-gift-marriage-birth-cap";
 import type { runEstateValuationSteps } from "./inheritance-tax-estate-steps";
@@ -231,6 +232,23 @@ export function runInheritanceDeductionStep(
     }
   }
 
+  // 배우자 실제 상속액 기본값 — 비워 두면 상속재산을 법정상속분대로 나눈 것으로 본다(추정상속재산·사전증여 제외).
+  const defaultActualAmountTable =
+    input.deductionInput.spouseActualAmount === undefined
+      ? computeDefaultSpouseActualAmount({
+          heirs: input.heirs,
+          estateValue: grossEstateValue,
+          legateeNonHeir: resolvedLegateeNonHeir,
+          debts: nonFuneralDebts,
+          exempt: exemptAmount,
+        })
+      : undefined;
+  // 본 계산(PASS2)과 가업상속공제 200% 판정(PASS1)이 같은 값을 쓴다.
+  const deductionInput = {
+    ...input.deductionInput,
+    spouseActualAmount: input.deductionInput.spouseActualAmount ?? defaultActualAmountTable?.actualAmount,
+  };
+
   // E7(c): §22 금융재산 분해 rows[] 집계 — inheritance-tax-financial-rows.ts로 분리 (800줄).
   // 공제 base(suggestNetFinancialAssets)와 정합: Σ적격금융 − 금융채무 − 담보 금융저당. §22② 최대주주 제외.
   const phaseDFinancialRows: FinancialBreakdownRow[] = buildPhaseDFinancialRows(
@@ -279,7 +297,7 @@ export function runInheritanceDeductionStep(
       (fbInput.heirOtherEstateValue ?? 0) - (fbInput.heirDebt ?? 0),
     );
     taxIfNoFBD = computeTaxIfNoFamilyBusinessDeduction({
-      deductionInput: input.deductionInput,
+      deductionInput,
       deathDate: input.deathDate,
       spouseLegalShareOverride: resolvedSpouseLegalShareOverride,
       taxableEstateValue,
@@ -295,7 +313,7 @@ export function runInheritanceDeductionStep(
   // PASS2 — 가업상속공제 적용 (taxIfNoFBD 주입)
   const deductionResult = calcInheritanceDeductions(
     {
-      ...input.deductionInput,
+      ...deductionInput,
       deathDate: input.deathDate,
       decedentType: input.decedentType, // C-12/C-13: 비거주자 공제 게이트 (§18만)
       spouseLegalShareOverride: resolvedSpouseLegalShareOverride,
@@ -313,7 +331,9 @@ export function runInheritanceDeductionStep(
   // (a) spouseDeductionDetail — legalShareTable(Phase D) + actualAmountTable(협의분할 집계) 보강
   if (deductionResult.spouseDeductionDetail) {
     deductionResult.spouseDeductionDetail.legalShareTable = phaseDLegalShareTable;
-    deductionResult.spouseDeductionDetail.actualAmountTable = phaseDActualAmountTable;
+    // 기본값을 쓴 때는 일부 자산만의 배분 합계(실제 계산에 안 쓴 값)를 싣지 않는다
+    deductionResult.spouseDeductionDetail.actualAmountTable = defaultActualAmountTable ? undefined : phaseDActualAmountTable;
+    deductionResult.spouseDeductionDetail.defaultActualAmountTable = defaultActualAmountTable;
   }
   // (b) financialDeductionDetail — rows[] 주입 (estateItems/debtItems 종류별 집계)
   if (deductionResult.financialDeductionDetail) {
