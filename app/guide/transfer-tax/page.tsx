@@ -11,17 +11,18 @@ import { GuideTableOfContents, type TocItem } from "@/components/guide/GuideTabl
 import { CARRYOVER_PERIOD_YEARS } from "@/lib/tax-engine/data/carryover-scope-era";
 import { table1RateAt } from "@/lib/tax-engine/data/lthd-table1-era";
 import { table2HoldingRateAt, table2ResidencePct } from "@/lib/tax-engine/data/lthd-table2-era";
-import { resolveSurchargeAddonRate } from "@/lib/tax-engine/data/multi-house-surcharge-rate-history";
+import { resolveSurchargeAddonRate, resolveSurchargeReliefRate } from "@/lib/tax-engine/data/multi-house-surcharge-rate-history";
 import { SURCHARGE_SUSPENSION_TRANSFER_DATE_WINDOW, SURCHARGE_TRANSITION } from "@/lib/tax-engine/legal-codes";
 
-/** 이 가이드가 설명하는 세법의 기준일(양도일) — 2027.1.1. 이후 양도분은 상단 안내로 가른다 */
-const BASIS_DATE = new Date("2026-12-23");
+/** 이 가이드가 설명하는 세법의 기준일(양도일) — 2027년. 2026년 양도와 다른 곳은 표와 상단 안내에 함께 적는다 */
+const BASIS_DATE = new Date("2027-01-01");
 const DESCRIPTION =
-  "양도소득세 계산 구조, 1세대1주택 비과세 요건, 세율표, 장기보유특별공제, 다주택 중과세율, 양도 전 확인할 점까지 — 2026년 12월 현행 세법 기준";
+  "양도소득세 계산 구조, 1세대1주택 비과세 요건, 세율표, 장기보유특별공제, 다주택 중과세율, 양도 전 확인할 점까지 — 2027년 1월 현행 세법 기준";
 
 const dot = (ymd: string) => `${ymd.split("-").map(Number).join(".")}.`;
 const dayAfter = (ymd: string) => new Date(Date.parse(ymd) + 86_400_000).toISOString().slice(0, 10);
 const addonPct = (type: "multi_house_2" | "multi_house_3plus") => Math.round((resolveSurchargeAddonRate(BASIS_DATE, type, undefined) ?? 0) * 100);
+const reliefPct = (type: "multi_house_2" | "multi_house_3plus") => Math.round((resolveSurchargeReliefRate(BASIS_DATE, type) ?? 0) * 100);
 const holdingPct = (years: number) => Math.round(table2HoldingRateAt(BASIS_DATE, years) * 100);
 
 /** 표1 — 보유 3년부터 15년(한도)까지 */
@@ -89,14 +90,14 @@ export default function TransferTaxGuidePage() {
           <h1 className="text-2xl font-bold">양도소득세 계산 방법 완전 가이드</h1>
           <p className={pCls}>
             부동산을 팔 때 내야 하는 세금, 양도소득세. 계산 구조부터 비과세 요건·세율·공제까지
-            2026년 12월 현행 세법 기준으로 정리했습니다.
+            2027년 1월 현행 세법 기준으로 정리했습니다.
           </p>
           <div className={warnCls}>
-            <strong>2027.1.1. 이후 양도한다면</strong> — 2026.12.22. 공포된 개정 소득세법에 따라 2027년 양도분부터 다주택 중과
-            가산율(한시 완화)과 일부 1세대1주택의 기본공제가, 2028년 양도분부터 주택의 장기보유특별공제와 비사업용 토지의 세율·공제가 바뀝니다. 이 가이드는
-            2026.12.31.까지 양도하는 경우의 설명입니다. 다만 2026.5.10.~12.31.에 양도한 다주택 중과 주택도 2027.1.1. 이후 예정신고 또는 확정신고를 하면 완화된 가산율이
-            적용될 수 있습니다. 2027.1.1. 이후 양도하는 1세대1주택 중 10년 이상 거주하고 양도가액이 30억원 이하인 주택은 기본공제가 연
-            2,500만원입니다(소득세법 §103① 단서 — 2026년까지의 양도는 연 250만원). 계산기에 양도일을 넣으면 그 양도에 해당하는 개정 사항을 알려 줍니다.
+            <strong>2026년 양도와 2027년 양도가 다른 점</strong> — 2026.12.22. 공포된 개정 소득세법에 따라 2027년 양도분부터 대통령령으로 정하는 다주택 중과
+            주택의 가산율이 한시적으로 낮아지고, 10년 이상 거주하고 양도가액이 30억원 이하인 1세대1주택의 기본공제가 연 2,500만원이 됩니다(소득세법 §103①
+            단서 — 2026년까지의 양도는 연 250만원). 2026.5.10.~12.31.에 양도한 다주택 중과 주택도 2027.1.1. 이후 예정신고 또는 확정신고를 하면 낮아진
+            가산율이 적용될 수 있습니다. 2028년 양도분부터는 주택의 장기보유특별공제와 비사업용 토지의 세율·공제가 바뀝니다. 계산기에 양도일을 넣으면 그 양도에
+            해당하는 개정 사항을 알려 줍니다.
           </div>
         </header>
 
@@ -141,7 +142,7 @@ export default function TransferTaxGuidePage() {
             <p className="border-t pt-1 font-semibold text-foreground">= 양도차익</p>
             <p className="text-muted-foreground pl-4">- 장기보유특별공제 (최대 80%)</p>
             <p className="border-t pt-1 font-semibold text-foreground">= 양도소득금액</p>
-            <p className="text-muted-foreground pl-4">- 기본공제 (연 250만 원)</p>
+            <p className="text-muted-foreground pl-4">- 기본공제 (연 250만 원 · 2027년부터 요건을 갖춘 장기거주 1세대1주택은 연 2,500만 원)</p>
             <p className="border-t pt-1 font-semibold text-foreground">= 과세표준</p>
             <p className="text-muted-foreground pl-4">× 세율 (6%~45%, 다주택 중과 시 +{addonPct("multi_house_2")}~{addonPct("multi_house_3plus")}%p)</p>
             <p className="border-t pt-1 font-semibold text-foreground">= 산출세액</p>
@@ -326,21 +327,23 @@ export default function TransferTaxGuidePage() {
               <thead>
                 <tr>
                   <th className={thCls}>대상</th>
-                  <th className={thCls}>중과세율</th>
+                  <th className={thCls}>2026년 양도</th>
+                  <th className={thCls}>2027년 양도</th>
                   <th className={thCls}>장기보유특별공제</th>
                 </tr>
               </thead>
               <tbody>
                 {[
-                  ["조정대상지역 2주택 (개인)", `기본세율 + ${addonPct("multi_house_2")}%p`, "배제"],
-                  ["조정대상지역 3주택 이상 (개인)", `기본세율 + ${addonPct("multi_house_3plus")}%p`, "배제"],
-                  ["비사업용 토지", "기본세율 + 10%p", "적용 (일반 공제율)"],
-                  ["분양권 (1년 미만)", "70%", "—"],
-                  ["분양권 (1년 이상)", "60%", "—"],
-                ].map(([target, rate, deduction]) => (
+                  ["조정대상지역 2주택 (개인)", `기본세율 + ${addonPct("multi_house_2")}%p`, `기본세율 + ${addonPct("multi_house_2")}%p (완화 대상 주택 +${reliefPct("multi_house_2")}%p)`, "배제"],
+                  ["조정대상지역 3주택 이상 (개인)", `기본세율 + ${addonPct("multi_house_3plus")}%p`, `기본세율 + ${addonPct("multi_house_3plus")}%p (완화 대상 주택 +${reliefPct("multi_house_3plus")}%p)`, "배제"],
+                  ["비사업용 토지", "기본세율 + 10%p", "기본세율 + 10%p", "적용 (일반 공제율)"],
+                  ["분양권 (1년 미만)", "70%", "70%", "—"],
+                  ["분양권 (1년 이상)", "60%", "60%", "—"],
+                ].map(([target, rate, rate2027, deduction]) => (
                   <tr key={target} className="hover:bg-muted/20">
                     <td className={tdCls}>{target}</td>
                     <td className={`${tdCls} font-semibold text-destructive`}>{rate}</td>
+                    <td className={`${tdCls} font-semibold text-destructive`}>{rate2027}</td>
                     <td className={tdCls}>{deduction}</td>
                   </tr>
                 ))}

@@ -2,7 +2,8 @@
  * 검증 매니페스트 추가분 — 2026.12.22. 공포 개정세법 중 「개정 미반영」 고지가 인용하는 조문
  *
  * 상수: `TRANSFER_AMENDMENT_2027.*`(`legal-codes/transfer-amendment-2027.ts`).
- * 시행예정 문언이라 `basis: "announced"`(공포본 대조)다 — 2027.1.1. 시행분은 PR-8, 2028.1.1. 시행분은 PR-16b에서 `basis`·`announcedMst`를 지워 enforced로 되돌린다.
+ * 2027.1.1. 시행분은 시행본(enforced)과 대조한다(PR-8에서 환원). 2028.1.1. 시행분(§95 ②④⑩⑪ · §104①8호 세율표)만 `basis: "announced"`(공포본 대조)이고,
+ * PR-16b에서 `basis`·`announcedMst`를 지워 enforced로 되돌린다.
  * 키워드는 법제처 공포본(소득세법 lsiSeq 292829 · 조특법 lsiSeq 292831) 본문의 verbatim 표현이다(2026-12-23 확인).
  *
  * 계획서: docs/00-pm/transfer-2027-amendment.plan.md §6
@@ -12,7 +13,6 @@ import type { VerificationRule } from "../verifier-types";
 
 /** 법령일련번호 — 시행 전 공포본은 검색으로 닿지 않아 직접 지정한다(`verifier-types.ts` `announcedMst`) */
 const INCOME_TAX_ACT_22151 = "292829";
-const SPECIAL_TAX_ACT_22152 = "292831";
 
 export const TRANSFER_AMENDMENT_2027_ADDITIONS: VerificationRule[] = [
   {
@@ -65,8 +65,6 @@ export const TRANSFER_AMENDMENT_2027_ADDITIONS: VerificationRule[] = [
   {
     id: "TRANSFER_AMENDMENT_2027.LONG_RESIDENCE_BASIC_DEDUCTION",
     citation: "소득세법 §103 ①",
-    basis: "announced",
-    announcedMst: INCOME_TAX_ACT_22151,
     keywords: [
       "보유기간 중 거주기간이 10년 이상이고 양도가액이 30억원 이하인 주택",
       "연 2천500만원을 공제하되",
@@ -76,8 +74,6 @@ export const TRANSFER_AMENDMENT_2027_ADDITIONS: VerificationRule[] = [
   {
     id: "TRANSFER_AMENDMENT_2027.SURCHARGE_RELIEF",
     citation: "소득세법 §104 ⑧",
-    basis: "announced",
-    announcedMst: INCOME_TAX_ACT_22151,
     keywords: [
       "보유기간 등을 고려하여 대통령령으로 정하는 주택을 양도하는 경우에는 다음 각 호의 구분에 따른 세율을 적용한다",
     ],
@@ -86,16 +82,12 @@ export const TRANSFER_AMENDMENT_2027_ADDITIONS: VerificationRule[] = [
   {
     id: "TRANSFER_AMENDMENT_2027.SURCHARGE_SHORT_TERM_COMPARE",
     citation: "소득세법 §104 ⑨",
-    basis: "announced",
-    announcedMst: INCOME_TAX_ACT_22151,
     keywords: ["보유기간이 2년 미만"],
     keywordMode: "ALL",
   },
   {
     id: "TRANSFER_AMENDMENT_2027.TREASURY_STOCK",
     citation: "소득세법 §94 ①",
-    basis: "announced",
-    announcedMst: INCOME_TAX_ACT_22151,
     keywords: [
       "해당 주식등의 양도가 법인의 자기주식등의 취득으로 인한 경우에는",
     ],
@@ -104,8 +96,6 @@ export const TRANSFER_AMENDMENT_2027_ADDITIONS: VerificationRule[] = [
   {
     id: "TRANSFER_AMENDMENT_2027.EXIT_TAX_REENTRY",
     citation: "소득세법 §118의17 ⑤",
-    basis: "announced",
-    announcedMst: INCOME_TAX_ACT_22151,
     keywords: [
       "출국일부터 5년 후에 국내에 다시 입국한 거주자가",
     ],
@@ -114,8 +104,6 @@ export const TRANSFER_AMENDMENT_2027_ADDITIONS: VerificationRule[] = [
   {
     id: "TRANSFER_AMENDMENT_2027.CAPITAL_AREA_RELOCATION",
     citation: "조특법 §71의3",
-    basis: "announced",
-    announcedMst: SPECIAL_TAX_ACT_22152,
     keywords: [
       "2027년 1월 1일부터 2028년 12월 31일까지 대통령령으로 정하는 특수관계인 외의 자에게 양도하는 거주자",
       "60세 이상일 것",
@@ -125,8 +113,6 @@ export const TRANSFER_AMENDMENT_2027_ADDITIONS: VerificationRule[] = [
   {
     id: "TRANSFER_AMENDMENT_2027.PUBLIC_RENTAL_LAND",
     citation: "조특법 §97의10",
-    basis: "announced",
-    announcedMst: SPECIAL_TAX_ACT_22152,
     keywords: [
       "2028년 12월 31일까지 주택 건설을 위한 토지를 양도함으로써 발생하는 소득에 대해서는 양도소득세의 100분의 15",
     ],
@@ -135,8 +121,6 @@ export const TRANSFER_AMENDMENT_2027_ADDITIONS: VerificationRule[] = [
   {
     id: "TRANSFER_AMENDMENT_2027.PURCHASED_RENTAL_APARTMENT",
     citation: "조특법 §97의11",
-    basis: "announced",
-    announcedMst: SPECIAL_TAX_ACT_22152,
     keywords: [
       "매입임대아파트",
       "제8항에 따른 적용기간 중에 양도하는 경우에는",
@@ -146,8 +130,6 @@ export const TRANSFER_AMENDMENT_2027_ADDITIONS: VerificationRule[] = [
   {
     id: "TRANSFER_AMENDMENT_2027.COMPENSATION_PRESALE_RIGHT",
     citation: "조특법 §97의12",
-    basis: "announced",
-    announcedMst: SPECIAL_TAX_ACT_22152,
     keywords: [
       "공공주택 현물보상분양권",
     ],
