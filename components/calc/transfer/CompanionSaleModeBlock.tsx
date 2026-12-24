@@ -106,7 +106,7 @@ interface BlockProps {
   /** 자산 전체 — 건물(토지 제외) 두 칸 경로(`buildingStdTransferTwoPartsApplies`)면 안분 키를 토지분 + 건물분으로 받는다(`BuildingSaleStdParts`). */
   asset?: AssetForm;
   onAssetChange?: (patch: Partial<AssetForm>) => void;
-  /** 함께 양도하는 두 번째 이후 자산 — 이월과세 C·증여자 신축이 꺼진다(두 칸 술어 위치 인자 · V-5). */
+  /** 함께 양도하는 두 번째 이후 자산 — 이월과세 C가 꺼진다(두 칸 술어 위치 인자 · V-5). */
   isNonPrimary?: boolean;
 }
 

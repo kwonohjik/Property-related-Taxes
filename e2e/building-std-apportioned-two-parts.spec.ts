@@ -1,5 +1,6 @@
 /**
- * 일괄양도 §166⑥ 단서 안분 · 「건물(토지 제외)」 — 판매 블록의 안분 키 = 토지분 + 건물분 (BA-1·BA-2 · BA-3 증여 건물 — building-std-remaining-fixes §4 V-5)
+ * 일괄양도 §166⑥ 단서 안분 · 「건물(토지 제외)」 — 판매 블록의 안분 키 = 토지분 + 건물분 (BA-1·BA-2 · BA-3 증여 건물 — building-std-remaining-fixes §4 V-5
+ *   · BA-4 이월과세 증여자 신축 건물 — building-std-carryover-c-donor-built-key §6.3 V-10)
  *
  * 계획서: docs/00-pm/building-std-land-only-other-paths.plan.md PR-1 (P1·P2 · Q-2 a)
  * 짝 anchor: __tests__/calc/building-std-apportioned-two-parts.anchor.test.ts · __tests__/components/building-sale-std-parts.anchor.test.tsx
@@ -9,6 +10,7 @@
  */
 import { test, expect, type Page } from "@playwright/test";
 import { createDefaultTransferFormData } from "../lib/stores/calc-wizard-store";
+import { CARRYOVER_DEFAULTS } from "../lib/stores/calc-wizard-asset-carryover";
 import { makeDefaultAsset } from "../lib/stores/calc-wizard-asset-factory";
 import { expandAssetSection } from "./_helpers/expandAssetSection";
 import { seedWithDeclaredRoster } from "./_helpers/roster-for-declared-count";
@@ -104,6 +106,37 @@ test.describe("일괄양도 안분 — 건물(토지 제외) 안분 키 = 토지
     });
     await seed(page, formOf({ acquisitionCause: "gift", useEstimatedAcquisition: false, fixedAcquisitionPrice: "200000000" }));
     await expandAssetSection(page, 2);
+    const persqm = page.getByTestId("sale-land-std-transfer-persqm");
+    await expect(persqm).toBeVisible();
+    await persqm.locator("xpath=ancestor::div[.//button[contains(., '공시지가 조회')]][1]").getByRole("button", { name: "공시지가 조회" }).click();
+    await expect(persqm).toHaveValue("3,000,000");
+    await page.getByTestId("split-building-std-transfer").fill("40000000");
+    await expect(page.getByTestId("sale-std-total-transfer-value")).toHaveText("340,000,000원");
+    await expect.poll(() => storedTransfer(page)).toBe("340000000");
+    await page.getByRole("button", { name: "가산세", exact: true }).first().click();
+    const reqP = page.waitForRequest((r) => r.url().includes("/api/calc/transfer") && r.method() === "POST");
+    await page.getByRole("button", { name: "세금 계산하기" }).click();
+    const body = (await reqP).postDataJSON() as Record<string, unknown>;
+    expect(body.standardPriceAtTransferForApportion ?? body.standardPriceAtTransfer).toBe(340_000_000);
+  });
+
+  test("BA-4 이월과세 증여자 신축 건물 — 판매 블록에서 토지 조회 + 건물분 → 합계 340,000,000 · 본문 안분 키 340,000,000 (V-10 · 수정 전: 두 칸 없음 · 종전 위젯 조회가 총액에 토지분 300,000,000)", async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.route("**/api/address/standard-price**", (r) => {
+      const y = String(new URL(r.request().url()).searchParams.get("year") ?? "");
+      return r.fulfill({ json: { pnu: "1168010100100050001", priceType: "land_price", year: y, price: 3_000_000, announcedDate: `${y}-05-31`, message: `${y}년 개별공시지가 (원/㎡)` } });
+    });
+    await seed(page, formOf({
+      acquisitionCause: "carryover_gift", acquisitionDate: "2024-05-01", useEstimatedAcquisition: false,
+      carryover: {
+        ...CARRYOVER_DEFAULTS, giftRegistryDate: "2024-05-01", donorAcquisitionDate: "2022-01-10", useEstimatedAcquisition: true, estimationMode: "general",
+        donorStandardPriceAtAcquisition: "200000000", donorStandardPriceAtTransfer: "340000000", giftDateValuation: "800000000", giftTaxAmount: "0",
+        donorRelation: "lineal", donorSameHousehold: "no", donorBuilt: true, donorBuiltType: "new", donorBuiltDate: "2022-01-10",
+      },
+    }));
+    await expandAssetSection(page, 2);
+    await expandAssetSection(page, 3);
+    await expect(page.locator('[data-asset-card-index="0"]').getByTestId("donor-built-toggle")).toHaveCount(1);
     const persqm = page.getByTestId("sale-land-std-transfer-persqm");
     await expect(persqm).toBeVisible();
     await persqm.locator("xpath=ancestor::div[.//button[contains(., '공시지가 조회')]][1]").getByRole("button", { name: "공시지가 조회" }).click();

@@ -63,9 +63,9 @@ export function buildingStdBgTwoPartsApplies(asset: AssetForm): boolean {
 const NON_PURCHASE_CAUSES: readonly AssetForm["acquisitionCause"][] = ["gift", "inheritance", "carryover_gift", "newConstruction"];
 
 /*
- * 아래 두 판정은 원래 술어(`selling-std-price-scope` `preDeemedConversionFieldShown` · `donor-built-scope` `donorBuiltActive`)를
- * import하지 않고 날짜·플래그만 본다 — 그 모듈들을 이 파일이 끌어오면 순환 import가 늘어(madge 4 → 33) 모듈 초기화 순서 오류가 났다
- * (`RENTAL_HOUSING_EXCEPTION_DEFAULTS` before initialization). 둘 다 원래 술어보다 넓게 뺀다 — 빠진 자산은 종전 위젯을 그대로 쓴다.
+ * 아래 판정은 원래 술어(`selling-std-price-scope` `preDeemedConversionFieldShown`)를 import하지 않고 날짜만 본다 — 그 모듈을
+ * 이 파일이 끌어오면 순환 import가 늘어(madge 4 → 33) 모듈 초기화 순서 오류가 났다(`RENTAL_HOUSING_EXCEPTION_DEFAULTS` before initialization).
+ * 원래 술어보다 넓게 뺀다 — 빠진 자산은 종전 위젯을 그대로 쓴다.
  */
 /** 의제취득일(1985.1.1.) 전 상속·증여 건물 — ③ 환산 분모 칸이 같은 필드를 총액으로 받는다(기준일은 `deriveSec163_9BaseDate`와 같다 · 재개발 분기는 건물에 없다). 일반건물·상가(`derivedSaleStdKind`)도 같은 날짜 판정을 쓴다. */
 function preDeemedGiftInheritBuilding(asset: AssetForm): boolean {
@@ -73,23 +73,23 @@ function preDeemedGiftInheritBuilding(asset: AssetForm): boolean {
   const base = asset.acquisitionCause === "gift" ? asset.acquisitionDate : asset.inheritanceStartDate || asset.acquisitionDate;
   return !!base && base < "1985-01-01";
 }
-/** 이월과세 증여자 신축 토글이 켜진 일반 환산 — ③ 카드(`CarryoverDonorBuiltSection`)가 같은 양도시 부분 칸을 그린다(두 번째 이후 자산에도 켜진다). */
-function donorBuiltOn(asset: AssetForm): boolean {
-  const c = asset.carryover;
-  return asset.acquisitionCause === "carryover_gift" && c?.donorBuilt === true && c.useEstimatedAcquisition === true && c.estimationMode === "general";
-}
 
 /**
  * 비매매(상속·증여·이월과세·신축) · 건물(토지 제외) · 양쪽 소유 · 같은 날 — 일괄양도 안분 키(양도시 기준시가) = 토지분 + 건물분 (V-5).
  * 종전 판매 블록은 토지용 「단가 × 면적」 위젯이라 조회하면 키가 토지분만이었다(실측 증여 결정세액 202,410,000 vs 199,785,000).
  * 계획서 `docs/00-pm/building-std-remaining-fixes.plan.md` §4 Q-1 a. 빼는 경로:
  * - 의제취득일 전 상속·증여(Q-2 a · V-9): ③ 환산 분모 칸(`PreDeemedConversionFields`)이 같은 필드를 총액으로 받는다 — 넓히면 면적 패치 때 분모를 비운다.
- * - 이월과세 C(증여자 분리)·증여자 신축(Q-3 · V-10): ③ 카드(`TransferStdPriceCard`)가 같은 양도시 부분 칸을 이미 그린다 — 이번 범위 밖.
+ * - 이월과세 C(증여자 분리 · 주 자산 — V-10 Q-2 a): 함께 양도에서는 ⑧·⑫가 막고, 단건에는 자산 간 안분이 없다.
+ *   증여자 신축은 빼지 않는다(V-10 Q-1 a) — 그 ③ 카드(`CarryoverDonorBuiltSection`)는 일체 주택에서만 양도시 부분 칸을 그리고,
+ *   이 술어는 건물(토지 제외)만 받는다. 계획서 `docs/00-pm/building-std-carryover-c-donor-built-key.plan.md`.
  * - D2·P4 B(토지 원인 다름): ④·⑧과 같은 정규화 사본(`normalizeBuildingCauseInputs`)의 「취득일 다름」으로 거른다 — 날짜 빈칸·같은 날이어도 D2·B는 유효하고,
  *   D2 없이 남은 상속·증여의 옛 플래그(`hasStaleSplitInput`)는 ④가 「분리 없음」으로 읽으므로 범위에 넣는다.
  * - 자산 단위 환산 플래그가 켜진 경우(신축에 남은 잔재 등 — 비매매 카드에는 그 라디오가 없다): ④가 환산으로 계산하므로 숨은 환산 분모 총액을
  *   단건 모드의 면적 패치가 비우면 ⑧ 통과 · ⑫ 400이 된다. 잔재는 범위를 덜 넓히는 쪽(종전 위젯)으로 둔다.
- * `opts.isNonPrimary` — 함께 양도하는 두 번째 이후 자산은 이월과세 C·증여자 신축이 꺼진다(⑤·④와 같은 위치 인자).
+ *   이월과세는 예외 — 잔재를 읽지 않는다(V-10 리뷰 후속). 일반 환산의 분모는 이월과세 블록 값이고(`primaryEngineStdPriceAtTransfer`가 이월과세 일반 환산을 먼저 본다),
+ *   컴패니언 ④는 안분 키를 잔재와 무관하게 싣는다. 빼면 매매·환산 → 이월과세로 바꾼 자산(끌 라디오 없음)에서 옛 키 300M이 ⑧을 통과했다(결정세액 +6,840,441).
+ *   (주 자산 · 증여자 실가 + 잔재는 이 술어와 무관하게 수정 전부터 ⑧ 통과 · ⑫ 400 — 계획서 building-std-carryover-c-donor-built-key §13.7 별건.)
+ * `opts.isNonPrimary` — 함께 양도하는 두 번째 이후 자산은 이월과세 C가 꺼진다(⑤·④와 같은 위치 인자).
  */
 export function buildingStdNonPurchaseSaleTwoPartsApplies(asset: AssetForm, opts: PosOpts = {}): boolean {
   return (
@@ -98,10 +98,9 @@ export function buildingStdNonPurchaseSaleTwoPartsApplies(asset: AssetForm, opts
     asset.transferType !== "burdened_gift" &&
     (effectiveSelfOwns(asset) ?? "both") === "both" &&
     !normalizeBuildingCauseInputs(asset).hasSeperateLandAcquisitionDate &&
-    asset.useEstimatedAcquisition !== true &&
+    (asset.acquisitionCause === "carryover_gift" || asset.useEstimatedAcquisition !== true) &&
     !preDeemedGiftInheritBuilding(asset) &&
-    !effectiveCarryoverDonorSplit(asset, opts) &&
-    !donorBuiltOn(asset)
+    !effectiveCarryoverDonorSplit(asset, opts)
   );
 }
 

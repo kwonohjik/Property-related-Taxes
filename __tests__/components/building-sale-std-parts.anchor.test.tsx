@@ -94,4 +94,34 @@ describe("판매 블록 — 건물(토지 제외) 안분 키", () => {
     mount(c, false);
     expect(screen.queryByTestId("sale-land-std-transfer-persqm")).toBeNull();
   });
+
+  // V-10(계획서 building-std-carryover-c-donor-built-key Q-1 a) — 이월과세 증여자 신축 건물(토지 제외)도 두 칸. 수정 전: 종전 위젯(0 · 0 · 2).
+  it("D8 이월과세 증여자 신축 건물 — 주·두 번째 자산 모두 두 칸 · 총액 직접 칸 없음 (V-10)", () => {
+    const built = asset({
+      acquisitionCause: "carryover_gift",
+      carryover: { ...makeDefaultAsset(1).carryover, useEstimatedAcquisition: true, estimationMode: "general", donorBuilt: true, donorBuiltType: "new", donorBuiltDate: "2022-01-10" },
+    } as Partial<AssetForm>);
+    for (const isNonPrimary of [false, true]) {
+      const { container } = mount(built, isNonPrimary);
+      expect(screen.queryAllByTestId("sale-land-std-transfer-persqm").length).toBe(1);
+      expect(screen.queryAllByTestId("split-building-std-transfer").length).toBe(1);
+      expect(container.querySelectorAll('[data-field="standardPriceAtTransfer"]').length).toBe(0);
+      cleanup();
+    }
+  });
+
+  // 리뷰 후속 — 매매·환산에서 이월과세로 바꾼 뒤 남은 자산 단위 환산 플래그(끌 라디오 없음)가 있어도 두 칸. 수정 전: 종전 위젯(0 · 0 · 2).
+  it("D9 이월과세 건물 + 자산 단위 환산 플래그 잔재 — 주·두 번째 자산 모두 두 칸", () => {
+    const residue = asset({
+      acquisitionCause: "carryover_gift", useEstimatedAcquisition: true,
+      carryover: { ...makeDefaultAsset(1).carryover, useEstimatedAcquisition: true, estimationMode: "general", donorBuilt: true, donorBuiltType: "new", donorBuiltDate: "2022-01-10" },
+    } as Partial<AssetForm>);
+    for (const isNonPrimary of [false, true]) {
+      const { container } = mount(residue, isNonPrimary);
+      expect(screen.queryAllByTestId("sale-land-std-transfer-persqm").length).toBe(1);
+      expect(screen.queryAllByTestId("split-building-std-transfer").length).toBe(1);
+      expect(container.querySelectorAll('[data-field="standardPriceAtTransfer"]').length).toBe(0);
+      cleanup();
+    }
+  });
 });
