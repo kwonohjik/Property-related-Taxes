@@ -291,7 +291,7 @@ function calculateTransferTaxCore(
 
   // STEP 1.5: 다필지 분리 계산 (환지·합병 등)
   const mpBranchResult = handleMultiParcelBranch(
-    { rawInput, effectiveInput, input, parsedRates, multiHouseSurchargeResult, pre1990LandResult, carryoverDetail, options },
+    { rawInput, effectiveInput, input, parsedRates, multiHouseSurchargeResult, pre1990LandResult, carryoverDetail, nonBusinessLandJudgment, options },
     steps,
   );
   if (mpBranchResult) return withUnregisteredNotice(mpBranchResult, effectiveInput);

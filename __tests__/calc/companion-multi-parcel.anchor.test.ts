@@ -16,6 +16,7 @@
  * | CP-10 | 지분 분할(축 B) 둘째 지분 |
  * | CP-11 | 사이드바 — 환산 필지 계산 뒤 필요경비 확정 |
  * | CP-12 | ⑧ 통과 = ⑫ 통과 격자 |
+ * | CP-13 | 비사업용 정밀판정 × 다필지 — 판정이 집계 세율에 닿는다(첫째·둘째·비다필지 같음) |
  * | CP-14 | §69 자경감면 × 다필지 |
  * | CP-15 | 토지 세율 수동 지정(둘째 자산 전용 칸) × 다필지 = 비다필지 |
  */
@@ -227,6 +228,16 @@ it("둘째 자산 필지 오류는 어느 자산인지 밝히고, 첫 자산 문
   expect(second?.message).toBe("자산 2: 필지 1: 취득가액을 입력하세요.");
   expect([second?.assetIndex, second?.field]).toEqual([1, "parcels.0.acquisitionPrice"]);
   expect(messages(mk([bad, OTHER]))).toContain("필지 1: 취득가액을 입력하세요.");
+});
+
+it("CP-13 비사업용 정밀판정 — 다필지여도 비다필지와 같다(종전: 판정이 버려져 169,670,000)", async () => {
+  const D = { isNonBusinessLand: true, nblUseDetailedJudgment: true, nblLandType: "other_land", nblZoneType: "general_residential", nblOtherHasBuilding: true, nblOtherPropertyTaxType: "separate",
+    nblOtherBuildingValue: "50000000", nblOtherLandValue: "400000000", nblOtherStateHistoryMode: "unchanged" };
+  for (const [floor, tax] of [["100", 161_860_000], ["5", 163_240_000]] as const)
+    for (const parcels of [{}, SAME_DAY]) {
+      const a = L({ ...D, nblOtherBuildingFloorArea: floor, ...parcels });
+      expect([await det(mk([a, OTHER])), await det(mk([OTHER, a]))]).toEqual([tax, tax]);
+    }
 });
 
 it("CP-14 §69 자경감면 — 편입일 부분감면 포함, 첫째 = 둘째", async () => {
