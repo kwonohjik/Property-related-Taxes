@@ -47,6 +47,8 @@ const FIELD_LABEL: Record<string, string> = {
   capitalExpenditure: "자본적 지출",
   depreciationAmount: "감가상각비",
   transferExpense: "양도비",
+  buyerPaysTransferTax: "매수자 양도소득세 부담",
+  buyerPaidTaxScope: "매수자가 부담하는 세금",
   // 특수관계인 가격 조정(소득세법 §96③·영 §163⑩) — ⑧이 먼저 막지만 400이 도달해도 와이어 경로가 보이지 않게 한다
   rpSaleCounterparty: "양도 거래 상대방",
   rpSaleMarketValue: "양도 시가",

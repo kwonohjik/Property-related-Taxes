@@ -71,6 +71,7 @@ import { isPlainLumpSumAsset } from "./transfer-per-asset-summary-helpers";
 import { canApportion } from "./transfer-per-asset-summary-helpers";
 import { computeApportionedSaleMap } from "./transfer-per-asset-summary-helpers";
 import { previewStdPriceAtTransfer } from "./transfer-per-asset-summary-helpers";
+import { buyerPaidTaxOn } from "./calc-wizard-asset-buyer-paid-tax";
 import { relatedPartySummaryPrices } from "./transfer-per-asset-summary-related-party";
 import { multiParcelIgnoresAssetSec163_9 } from "@/lib/calc/multi-parcel-sec163-9";
 
@@ -349,6 +350,11 @@ export function computeTransferPerAssetSummary(
     const rpSale = i === 0 ? rpAdj?.sale : undefined;
     if (rpSale !== undefined) salePrice = rpSale;
     const rpAcq = i === 0 ? rpAdj?.acq : undefined;
+    // 매수자 부담세액 합산 — 계산 전에는 매매대금, 계산 후에는 엔진이 쓴 합산 양도가액
+    const buyerPaidOn = i === 0 && buyerPaidTaxOn(formData);
+    const buyerPaid = i === 0 ? singleResult?.buyerPaidTaxAddition : undefined;
+    if (buyerPaid) salePrice = buyerPaid.adjustedTransferPrice;
+    const saleAdjustNote = buyerPaid ? "매수자 부담세액 합산" : buyerPaidOn && !result ? "매매대금 · 부담세액은 계산 후 합산" : rpSale !== undefined ? "가격 조정 반영" : undefined;
 
     /**
      * §166 재개발·입주권 — 계산 후 합계 취득가액·필요경비 (C1-04).
@@ -573,7 +579,7 @@ export function computeTransferPerAssetSummary(
         // (`transfer-tax-commercial-step.ts:136` · `transfer-tax.ts:654`). 전용 상세에서 읽는다.
         // §97②2호 swap이 발동하면 환산취득가액 대신 실가 쪽이 채택되므로 제외한다.
         acqPrice = singleResult.commercialBuildingValuationDetail.estimatedAcquisitionTotal;
-      } else if (canPreviewEstimated) {
+      } else if (canPreviewEstimated && !(buyerPaidOn && !result)) { // 환산 분자는 합산 양도가액 — 계산 전에는 모른다
         const stdAcq = parseRaw(a.standardPriceAtAcq);
         // ⑥ §164⑧ 동일조정기간 환산 — 사이드바 추정도 엔진과 **같은 leaf**를 쓴다.
         //    안 쓰면 취득·양도 기준시가가 같은 구간에서 사이드바만 「양도차익 0」을 보여준다.
@@ -749,7 +755,7 @@ export function computeTransferPerAssetSummary(
       acqPending,
       expensePending,
       saleIsApportioned,
-      ...(saleTransferNote ? { saleTransferNote } : rpSale !== undefined ? { saleTransferNote: "가격 조정 반영" } : {}),
+      ...(saleTransferNote ? { saleTransferNote } : saleAdjustNote ? { saleTransferNote: saleAdjustNote } : {}),
       ...(rpAcq !== undefined ? { acqNote: "가격 조정 반영" } : {}),
       ownershipRatio: ratio,
     };

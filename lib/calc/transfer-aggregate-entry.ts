@@ -20,6 +20,7 @@ import {
 } from "@/lib/stores/multi-transfer-tax-store";
 import { classifyLoadableTransfer, buildPropertyFromSingleRecord } from "./transfer-multi-load-entry";
 import { extractTaxYear } from "./cross-104-5-history";
+import { buyerPaidTaxOn } from "@/lib/stores/calc-wizard-asset-buyer-paid-tax";
 
 const MULTI_TRANSFER_ROUTE = "/calc/transfer-tax/multi";
 
@@ -47,6 +48,19 @@ export interface AggregateCandidate {
  * 전용 분류값이 **자동 배제**된다(`transfer-amendment-entry.ts`의 경고 참조).
  */
 export function canAggregateFromHistory(record: CalculationRecord): boolean {
+  // 다건은 매수자 부담 양도소득세 합산을 지원하지 않는다 — 목록에는 이유와 함께 남긴다(`selectAggregateCandidates`)
+  return isDatedSingleRecord(record) && !hasBuyerPaidTax(record);
+}
+
+/** 합산 버튼 자리에 보일 이유 — 단건 이력인데 이 기능 때문에만 못 들어가는 경우 */
+export function aggregateBlockedReason(record: CalculationRecord): string | null {
+  return isDatedSingleRecord(record) && hasBuyerPaidTax(record) ? "매수자 부담 양도소득세 합산 — 다건 합산 미지원" : null;
+}
+
+const hasBuyerPaidTax = (record: CalculationRecord): boolean =>
+  buyerPaidTaxOn(record.inputData as Parameters<typeof buyerPaidTaxOn>[0]);
+
+function isDatedSingleRecord(record: CalculationRecord): boolean {
   if (classifyLoadableTransfer(record) !== "single") return false;
   // 과세연도를 못 뽑으면 「같은 과세연도」 요건 자체를 판정할 수 없다 → 진입시키지 않는다.
   return extractTaxYear(record) !== null;
@@ -76,7 +90,7 @@ export function selectAggregateCandidates(
   base: CalculationRecord,
 ): AggregateCandidate[] {
   const baseYear = extractTaxYear(base);
-  const pool = records.filter((r) => canAggregateFromHistory(r) && sameTransferor(r, base));
+  const pool = records.filter((r) => isDatedSingleRecord(r) && sameTransferor(r, base));
   const ordered = [
     ...pool.filter((r) => r.id === base.id),
     ...pool.filter((r) => r.id !== base.id),
@@ -87,7 +101,7 @@ export function selectAggregateCandidates(
     return {
       record,
       taxYear,
-      disabledReason: mismatch ? `${taxYear}년 (과세연도 불일치)` : null,
+      disabledReason: mismatch ? `${taxYear}년 (과세연도 불일치)` : aggregateBlockedReason(record),
       isBase: record.id === base.id,
     };
   });

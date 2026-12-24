@@ -11,6 +11,7 @@ import { surchargeReliefPayload } from "./surcharge-relief-scope";
 import { inheritedPresalePayload } from "./unsold-98-inherited-presale";
 import { buildPreDeemedPurchasePayload } from "./transfer-pre-deemed-purchase-form";
 import { buildRelatedPartyPricePayload } from "./related-party-price-payload";
+import { buildBuyerPaidTaxPayload } from "./buyer-paid-tax-form";
 import { sellingHouseStdPricePayload } from "@/lib/calc/selling-std-price-scope";
 import { buildExemptionProvisoPayload } from "./exemption-proviso-payload";
 import { depreciationSupport } from "./depreciation-scope";
@@ -774,6 +775,7 @@ export function buildTransferTaxRequestBody(formInput: TransferFormData): Record
     }),
     // ⑬ 특수관계인 가격 조정(§96③·영 §163⑩) — 상대방을 고른 쪽만. 범위 밖이면 ⑧·⑫가 같은 술어로 막는다(키를 조용히 떼지 않는다).
     ...buildRelatedPartyPricePayload(primary),
+    ...buildBuyerPaidTaxPayload(form), // ⑬ 매수자 부담 양도소득세 — route가 양도가액에 더한다
   };
 }
 

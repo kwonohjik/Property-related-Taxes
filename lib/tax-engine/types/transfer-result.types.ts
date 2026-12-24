@@ -175,6 +175,8 @@ export interface TransferTaxResult {
     sale?: import("../related-party-price-adjustment").RelatedPartyPriceAdjustment;
     purchase?: import("../related-party-price-adjustment").RelatedPartyPriceAdjustment;
   };
+  /** [echo] 매수자 부담 양도소득세 합산 — route가 양도가액을 바꾼 내역. 엔진은 읽지 않는다(표시용). */
+  buyerPaidTaxAddition?: import("../transfer-buyer-paid-tax").BuyerPaidTaxAddition;
   /** 양도차익 */
   transferGain: number;
   /**

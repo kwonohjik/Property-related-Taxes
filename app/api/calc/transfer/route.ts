@@ -33,6 +33,10 @@ import {
 } from "@/lib/api/transfer-tax-schema";
 import { buildTransferEngineInput } from "./engine-input";
 import { substituteRelatedPartyPrice } from "./related-party-price-substitution";
+import { BUYER_PAID_TAX_MESSAGES, isBuyerPaidTaxRequested } from "@/lib/calc/buyer-paid-tax-scope";
+import { createBuyerPaidTaxSolver } from "./buyer-paid-tax-substitution";
+import { BUYER_PAID_TAX_RELIEF_REFERENCE_NOTE, buyerPaidTaxNotices } from "@/lib/tax-engine/transfer-buyer-paid-tax-display";
+import { withSameDayRightsHeld } from "@/lib/tax-engine/one-house/same-day-right";
 import { resolveUnpaidTax } from "@/lib/tax-engine/transfer-tax-unpaid-tax";
 import { assumeSurchargeRelief, hasUnansweredSurchargeRelief, withSurchargeReliefReference } from "@/lib/tax-engine/transfer-surcharge-relief";
 import {
@@ -463,6 +467,7 @@ export async function POST(request: NextRequest) {
     // ─── 5-a-4. 이월과세 × 당초 증여 때 인수한 채무 부분(매입분) — 단건이 신고 단위 집계로 간다(`carryover-debt-route.ts`) ───
     //   채무가 없으면 null → 5-b 그대로. 🔴 5-b보다 앞이어야 한다 — 단건 엔진은 채무 키를 받으면 던진다(G1).
     const debtBundle = calculateCarryoverDebtTransfer(engineInput, rates, transferDate);
+    if (debtBundle && isBuyerPaidTaxRequested(data as unknown as Record<string, unknown>)) throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, BUYER_PAID_TAX_MESSAGES.carryover_debt, { path: "buyerPaysTransferTax" });
     if (debtBundle) return okJson({ data: debtBundle });
 
     // ─── 5-b. 기존 단건 경로 ───────────────────────────────────
@@ -482,20 +487,42 @@ export async function POST(request: NextRequest) {
           : {}),
       };
     };
-    const finalInput = withPenaltyBase(engineInput);
+    // 매수자 부담 양도소득세 합산 — 부담세액을 더한 양도가액으로 엔진 입력을 다시 만든다. 범위는 ⑫가 단건으로만 좁혀 위 분기에 닿지 않는다.
+    const solveBuyerPaid = createBuyerPaidTaxSolver(data as unknown as Record<string, unknown>, {
+      contractPrice: data.transferPrice,
+      transferDate,
+      rates,
+      buildInput: (transferPrice) => buildTransferEngineInput({ ...data, transferPrice }, transferDate, acquisitionDate, assetContractDate),
+    });
+    const buyerPaid = solveBuyerPaid?.();
+    const singleInput = buyerPaid?.input ?? engineInput;
+    // 비교 계산 — 조건이 바뀌면 부담세액도 달라지므로 합산을 처음부터 다시 푼다
+    const recalcWith = (vary: (i: TransferTaxInput) => TransferTaxInput) =>
+      calculateTransferTax(withPenaltyBase(solveBuyerPaid ? solveBuyerPaid(vary).input : vary(singleInput)), rates);
+    const finalInput = withPenaltyBase(singleInput);
     const computed = calculateTransferTax(finalInput, rates);
     // 완화 대상인지 모르는 중과 주택의 병기 세액(§104⑧) — 가산세 기준도 «완화 대상» 결정세액으로 다시 구한다.
     const referenced =
-      finalInput !== engineInput && hasUnansweredSurchargeRelief(computed)
-        ? withSurchargeReliefReference(computed, calculateTransferTax(withPenaltyBase(assumeSurchargeRelief(engineInput)), rates))
+      (buyerPaid || finalInput !== singleInput) && hasUnansweredSurchargeRelief(computed)
+        ? withSurchargeReliefReference(computed, recalcWith(assumeSurchargeRelief))
         : computed;
     // 양도일과 같은 날 취득한 권리를 보유로 세면 비과세·세액이 달라질 때만 확인 필요를 싣는다(코드 리뷰 결정 #1).
-    const result = withSameDayRightWarning(finalInput, referenced, (counterfactual) => calculateTransferTax(counterfactual, rates));
+    const result = withSameDayRightWarning(finalInput, referenced, (counterfactual) =>
+      solveBuyerPaid ? recalcWith(withSameDayRightsHeld) : calculateTransferTax(counterfactual, rates),
+    );
     // 가격 조정 echo — 치환 내역(조정 전 대가·시가·증여재산가액)과 확인 필요 고지. 세액에는 쓰이지 않는다.
     const resultWithRp = rpSubstitution.echo
       ? { ...result, relatedPartyPriceAdjustment: rpSubstitution.echo, warnings: [...(result.warnings ?? []), ...rpSubstitution.warnings] }
       : result;
-    return okJson({ data: { mode: "single" as const, result: resultWithRp } });
+    // 매수자 부담세액 합산 echo — 세액에는 쓰이지 않는다(표시·고지).
+    const resultWithBuyerPaid = buyerPaid
+      ? { ...resultWithRp, buyerPaidTaxAddition: buyerPaid.echo, warnings: [
+            ...(resultWithRp.warnings ?? []),
+            ...buyerPaidTaxNotices(buyerPaid.echo),
+            ...(resultWithRp.surchargeReliefReference ? [BUYER_PAID_TAX_RELIEF_REFERENCE_NOTE] : []),
+          ] }
+      : resultWithRp;
+    return okJson({ data: { mode: "single" as const, result: resultWithBuyerPaid } });
   } catch (err) {
     // 서버 콘솔에 풀 스택 출력 — dev 터미널에서 즉시 원인 식별
     console.error("[/api/calc/transfer] engine error:", err);

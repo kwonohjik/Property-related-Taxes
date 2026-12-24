@@ -14,6 +14,7 @@ import { houseFootprintExtensionSchema } from "./transfer-tax-schema-house-exten
 import { appurtenantExcessFactsSchema } from "./transfer-tax-schema-appurtenant-excess";
 import { preDeemedPurchaseSchema } from "./transfer-tax-schema-pre-deemed-purchase";
 import { relatedPartyPriceShape } from "./transfer-tax-schema-related-party-price";
+import { buyerPaidTaxShape } from "./transfer-tax-schema-buyer-paid-tax";
 import { z } from "zod";
 import { COMPANION_ASSETS_MAX } from "@/lib/calc/asset-card-count-cap";
 import { PARENTAL_CARE_PARENT_AGE_REQUIRED_MESSAGE } from "@/lib/calc/parental-care-age-issue";
@@ -429,6 +430,7 @@ export const propertyBaseShape = {
   ...splitCarryoverShape,
   /** ⑫ 특수관계인 등 고가양도·저가양수 가격 조정(소득세법 §96③·영 §163⑩) — 10키. 누락 시 침묵 strip. 다건은 거부 규칙 */
   ...relatedPartyPriceShape,
+  ...buyerPaidTaxShape, // ⑫ 매수자 부담 양도소득세 합산 — 다건은 거부 규칙
   /** 부동산 전용 — 면적 「일부 양도」 사실(④가 §35 경로 취득 상대방일 때만 싣는다). 취득측 가격 조정 구조 차단(`acq_partial_area`) — 키가 없으면 ⑫가 strip해 ⑧만 막는다 */
   rpAcqPartialArea: z.literal(true).optional(),
   /** 구주택 멸실·신축 통산(해석 (5)) — 주택 split + 건물 신축 호스트 전용. 컴패니언은 `splitAcquisitionShape`가 받아서 명시 거부한다 */

@@ -14,7 +14,7 @@
 
 import { redevInverseTransferPrice } from "@/lib/tax-engine/burdened-gift-totals";
 import { relatedPartyPriceViews } from "@/lib/tax-engine/related-party-price-display";
-import { relatedPartySaleDisplayPrice } from "@/lib/tax-engine/related-party-price-display";
+import { buyerPaidTaxBasis, buyerPaidTaxFormula, saleDisplayPrice } from "@/lib/tax-engine/transfer-buyer-paid-tax-display";
 import { multiFormAssetOf } from "./multi-result-groups";
 import type { ReactNode } from "react";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
@@ -149,8 +149,8 @@ export function buildStatementItems(
     // 신고서 표와 같은 규칙 — 폼 계약금액은 100% 기준이라 지분 단건은 지분분으로 표시한다
     // 특수관계인 가격 조정(소득세법 §96③)이 적용됐으면 조정 후 양도가액 — 신고서 표와 같은 leaf
     transferPriceOverride ??
-      relatedPartySaleDisplayPrice(
-        result.relatedPartyPriceAdjustment,
+      saleDisplayPrice(
+        result,
         applyRatio(parseAmount(formData?.contractTotalPrice), ownershipRatioOfAsset(asset ?? formData?.assets[0])),
       ),
     formData?.transferDate ?? "",
@@ -283,6 +283,13 @@ export function buildStatementItems(
   const rpViews = isAggregate ? [] : relatedPartyPriceViews(result.relatedPartyPriceAdjustment).filter((v) => v.applied);
   const rpSaleView = rpViews.find((v) => v.side === "sale");
   const rpPurchaseView = rpViews.find((v) => v.side === "purchase");
+  // 양도가액이 거래대가와 다른 근거 — 매수자 부담세액 합산 또는 가격 조정(양도측은 함께 쓸 수 없다)
+  const buyerPaid = isAggregate ? undefined : result.buyerPaidTaxAddition;
+  const saleBasis = buyerPaid
+    ? { formula: buyerPaidTaxFormula(buyerPaid), law: buyerPaidTaxBasis(buyerPaid) }
+    : rpSaleView?.formula
+      ? { formula: rpSaleView.formula, law: rpSaleView.law }
+      : undefined;
   items.set("transferPrice", {
     label: "양도가액",
     ...(transferNote ? { note: transferNote } : {}),
@@ -297,13 +304,13 @@ export function buildStatementItems(
           : "자산별 양도가액 합계 — §166⑥ 안분(토지·건물·증축건물 기준시가 비율) 후"
         : ownerSplitTransfer
           ? `본인 소유 파트 양도가 — ${ownerSplitTransfer.parts.map((p) => `${p.label} ${p.transferPrice.toLocaleString("ko-KR")}`).join(" + ")} (일괄양도가액 ${totalTransferPrice.toLocaleString("ko-KR")} 중${ownerSplitApportioned ? ` · ${TRANSFER.BUNDLED_APPORTIONMENT}` : ""})`
-          : rpSaleView?.formula
-            ? `${rpSaleView.formula} — ${rpSaleView.law}`
+          : saleBasis
+            ? `${saleBasis.formula} — ${saleBasis.law}`
             : "사용자 입력 (실제 매매계약서상 거래금액)",
     legalBasis: burdenedGift || bgMixed
       ? "소득세법 시행령 §159·§166"
-      : !isAggregate && !ownerSplitTransfer && rpSaleView?.formula && rpSaleView.law
-        ? rpSaleView.law
+      : !isAggregate && !ownerSplitTransfer && saleBasis?.law
+        ? saleBasis.law
         : "소득세법 시행령 §166",
     perAsset: isAggregate
       ? buildPerAssetWithFormula(

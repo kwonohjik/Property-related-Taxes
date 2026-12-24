@@ -18,6 +18,7 @@ export * from "./transfer-one-house";
 export * from "./transfer-inventory-house";
 export * from "./transfer-gift-resale-101";
 export * from "./related-party-price";
+export * from "./buyer-paid-tax";
 import { ONE_HOUSEHOLD_DEF_CITATION } from "./transfer-house";
 
 // ============================================================
