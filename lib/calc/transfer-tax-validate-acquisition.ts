@@ -12,6 +12,8 @@
  */
 import { isParcelCarryoverUnsupported } from "./parcel-carryover-scope";
 import { PARCEL_CARRYOVER_UNSUPPORTED_MESSAGE } from "./parcel-carryover-scope";
+import { isParcelBurdenedGiftUnsupported } from "./parcel-burdened-gift-scope";
+import { PARCEL_BURDENED_GIFT_UNSUPPORTED_MESSAGE } from "./parcel-burdened-gift-scope";
 import { buildingStdTwoPartsError } from "./building-std-two-parts";
 import { buildingStdOwnerSplitTransferError } from "./building-std-two-parts";
 import { bundleTransferStdIsApportionKey } from "./bundled-sale-mode";
@@ -148,6 +150,10 @@ function validateAssetAcquisitionBranches(
   const hasCompanions = (form?.assets?.length ?? 0) > 1;
   const conversionError = validateUsageConversion(asset, label, formTransferDate);
   if (conversionError) return conversionError;
+
+  // 다필지 × 부담부증여는 지원하지 않는다 — 부담부증여 칸을 다 채운 뒤에 막히지 않게 전용 검증보다 앞에 둔다(⑫ `refineParcelNoBurdenedGift`와 같은 문구).
+  //   함께 양도 둘째 이후 자산은 제외 — 다필지 토글이 없고 ④가 필지를 싣지 않는다(저장된 옛 `parcelMode`).
+  if (!isNonPrimaryAsset && isParcelBurdenedGiftUnsupported(asset)) return fieldError("transferType", `${label}: ${PARCEL_BURDENED_GIFT_UNSUPPORTED_MESSAGE}`);
 
   // ── 부담부증여 (소령 §159 + 증여세 통합 §53·§47②) — 별도 모듈로 분리 (800줄 정책, 2026-05-12) ──
   // 함께 양도 자산은 토글 C(주택·건물 토지·건물 취득일 다름)를 꺼진 것으로 읽는다 — ④·⑤와 같은 함수(2026-10-27 실측: 켜진 것으로 읽어 통과 → 서버 400).
