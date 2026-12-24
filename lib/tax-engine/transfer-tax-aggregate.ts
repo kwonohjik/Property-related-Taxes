@@ -6,7 +6,7 @@
  *   - §102 ②·시행령 §167의2 : 양도차손 통산 (그룹 내 → 타군 pro-rata 안분, 이월 불인정)
  *   - §103             : 기본공제 연 1회 250만원, 미등기 배제
  *   - §104⑤          : 비교과세 MAX(세율군별 분리세액 합, 전체 누진세액)
- *   - 조특법 §127⑦    : 감면 중복배제는 건별 독립 적용 후 합산
+ *   - 조특법 §127⑦    : 겹치는 감면은 자산마다 하나 — 신고 전체 세액이 작은 조합(`transfer-reduction-choice.ts`)
  *
  * 순수 함수. DB 직접 호출 없음. 모든 세율 데이터는 rates 매개변수로 주입.
  * 기존 단건 엔진(`calculateTransferTax`)을 건별로 재사용하며, 상위에서 합산·통산·비교과세 수행.
@@ -20,6 +20,7 @@ import {
 } from "./transfer-tax-aggregate-carryover-scope";
 import { classifyRateGroup } from "./transfer-tax-aggregate-helpers";
 import { computeAggregateOnce } from "./transfer-tax-aggregate-once";
+import { REDUCTION_CHOICE_PARTIAL_NOTICE, withFilingReductionChoice } from "./transfer-reduction-choice";
 import { applyDebtUnits, attachPurchasedPartSplit, deriveCarryoverDebtUnits, stripDebtKey } from "./transfer-tax-aggregate-debt-units";
 
 export { classifyRateGroup };
@@ -120,7 +121,7 @@ export function calculateTransferTaxAggregateWithUnits(
   rates: TaxRatesMap,
   ratesByTransferDate: RatesByTransferDate | undefined,
   externalUnits: readonly ExternalCarryoverUnit[],
-): { result: AggregateTransferResult; units: Record<string, ExternalCarryoverUnitOutcome> } {
+): AggregateWithUnits {
   const out = aggregateWithUnits(input, rates, ratesByTransferDate, externalUnits);
   if (!hasUnansweredSurchargeRelief(out.result)) return out;
   // 완화 대상인지 모르는 중과 주택(§104⑧) — 모두 완화 대상으로 보고 신고 전체를 한 번 더 계산해 병기한다.
@@ -133,12 +134,19 @@ export function calculateTransferTaxAggregateWithUnits(
   return { ...out, result: withSurchargeReliefReference(out.result, alt) };
 }
 
+export interface AggregateWithUnits {
+  result: AggregateTransferResult;
+  units: Record<string, ExternalCarryoverUnitOutcome>;
+  /** 채택한 감면을 고정한 자산(입력 순서 — 채무분 꼬리 카드는 뒤에 붙는다). 예정신고 세액 계산이 같은 감면을 쓰게 한다. */
+  chosen: readonly TransferTaxItemInput[];
+}
+
 function aggregateWithUnits(
   input: AggregateTransferInput,
   rates: TaxRatesMap,
   ratesByTransferDate: RatesByTransferDate | undefined,
   externalUnits: readonly ExternalCarryoverUnit[],
-): { result: AggregateTransferResult; units: Record<string, ExternalCarryoverUnitOutcome> } {
+): AggregateWithUnits {
   let covered = 0;
   for (const u of [...externalUnits].sort((a, b) => a.start - b.start)) {
     if (u.cardsA.length === 0 || u.start < covered || u.start + u.cardsA.length > input.properties.length)
@@ -151,6 +159,7 @@ function aggregateWithUnits(
   const engineProperties = debtUnits.size === 0 ? input.properties : input.properties.map((p, i) => (debtUnits.has(i) ? stripDebtKey(p) : p));
 
   const memo = new Map<string, AggregateTransferResult>();
+  const chosenOf = new Map<AggregateTransferResult, readonly TransferTaxItemInput[]>();
   const run = (overrides: CarryoverScenarioOverrides): AggregateTransferResult => {
     // 외부 단위는 카드를 갈아 끼우고, 단건 엔진에는 자기 단위의 시나리오만 내려보낸다.
     // 외부 단위의 「B」와 「미지정」은 같은 카드라 같은 키로 메모이즈한다.
@@ -162,7 +171,15 @@ function aggregateWithUnits(
     if (hit) return hit;
     const properties = [...engineProperties];
     for (const u of swapped) properties.splice(u.start, u.cardsA.length, ...u.cardsA);
-    const computed = computeAggregateOnce({ ...input, properties: applyDebtUnits(properties, debtUnits, overrides) }, rates, engineOverrides, ratesByTransferDate);
+    // §127⑦ — 겹치는 세액감면은 신고 전체 세액으로 고른다(한도를 자산들이 나눠 쓴다).
+    const { result, properties: chosen, partial } = withFilingReductionChoice(
+      applyDebtUnits(properties, debtUnits, overrides),
+      (cards) => computeAggregateOnce({ ...input, properties: [...cards] }, rates, engineOverrides, ratesByTransferDate),
+      (r) => r.determinedTax + r.localIncomeTax + r.ruralSurtax,
+      (r) => r.properties.map((p) => p.reductionType),
+    );
+    const computed = partial ? { ...result, warnings: [...result.warnings, REDUCTION_CHOICE_PARTIAL_NOTICE] } : result;
+    chosenOf.set(computed, chosen);
     memo.set(key, computed);
     return computed;
   };
@@ -174,7 +191,7 @@ function aggregateWithUnits(
     ...baseline.properties.flatMap((p, idx) => (p.carryoverTaxationDetail?.isEligible === true ? [idx] : [])),
     ...externalStarts,
   ].sort((a, b) => a - b);
-  if (eligible.length === 0) return { result: baseline, units: {} };
+  if (eligible.length === 0) return { result: baseline, units: {}, chosen: chosenOf.get(baseline)! };
 
   // 2) 신고단위 비교로 채택 시나리오 확정
   const { overrides, comparisons } = resolveFilingUnitCarryoverScope(
@@ -210,7 +227,7 @@ function aggregateWithUnits(
       counterfactual: run({ ...overrides, [u.start]: adoptedScenario === "A" ? "B" : "A" }),
     };
   }
-  return { result, units };
+  return { result, units, chosen: chosenOf.get(final)! };
 }
 
 // 헬퍼 영역(M-0 검증 / M-2 세율군 / M-3 차손통산 / M-4 기본공제 / M-5 그룹집계 / M-6 누진)은

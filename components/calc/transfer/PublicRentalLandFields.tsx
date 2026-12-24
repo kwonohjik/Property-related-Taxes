@@ -12,7 +12,6 @@ type Value = Extract<AssetReductionForm, { type: "public_rental_land" }>;
 
 export function PublicRentalLandFields({
   name,
-  hasOtherReduction,
   value,
   transferDate,
   filedFrom2027,
@@ -20,8 +19,6 @@ export function PublicRentalLandFields({
   onFiledChange,
 }: {
   name: string;
-  /** 같은 자산에 다른 감면도 골랐는가 — 하나만 적용된다(조특법 §127⑦) */
-  hasOtherReduction: boolean;
   value: Value;
   transferDate: string;
   filedFrom2027: TransferFormData["filedFrom2027"];
@@ -62,12 +59,6 @@ export function PublicRentalLandFields({
         />
         <p className="text-xs text-muted-foreground">신고할 때 약정을 증명하는 서류를 세액감면신청서에 붙여야 합니다(조특령 §97의10③).</p>
       </div>
-      {hasOtherReduction && (
-        <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
-          같은 토지에는 감면을 하나만 적용합니다(조특법 §127⑦). 계산기는 한도 전 감면세액이 큰 쪽을 적용하며, 5년 한도로 줄어드는 금액과 농어촌특별세는 비교하지 않습니다.
-          감면을 하나씩만 골라 계산한 뒤 총 납부세액을 비교하세요.
-        </p>
-      )}
       {retro && <FiledFrom2027Radio name={`land-${name}`} value={filedFrom2027} onChange={onFiledChange} />}
       {retro && filedFrom2027 === "yes" && (
         <div className="space-y-1.5" data-field="reduction.public_rental_land.prlRule" data-testid={`prl-rule-${name}`}>

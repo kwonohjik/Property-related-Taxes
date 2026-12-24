@@ -95,9 +95,6 @@ function AssetReductionBlock({
             없습니다. 수용된 부분과 자경 부분이 <strong>서로 다른 필지(또는 면적)</strong>인 경우에만
             각각 적용 가능합니다.
           </p>
-          <p className="text-amber-700 dark:text-amber-400">
-            중복되는 부분이 있다면 유리한 감면 1건만 선택하세요.
-          </p>
         </div>
       )}
 
@@ -466,7 +463,6 @@ function AssetReductionBlock({
       {publicRentalLand && publicRentalLand.type === "public_rental_land" && (
         <PublicRentalLandFields
           name={`${assetIndex}`}
-          hasOtherReduction={reductions.length > 1}
           value={publicRentalLand}
           transferDate={transferDate}
           filedFrom2027={filedFrom2027}
@@ -617,7 +613,7 @@ export function Step5({
   return (
     <div className="space-y-5">
       <p className="text-sm text-muted-foreground">
-        자산별로 해당 감면을 선택하세요. 조특법 §127⑦ 중복배제에 따라 감면세액이 큰 것 하나만 적용됩니다.
+        자산별로 해당 감면을 선택하세요. 감면이 겹치면 하나만 적용됩니다(조특법 §127⑦) — 한도와 농어촌특별세까지 반영한 신고 전체의 세액 합계를 비교해 작은 쪽을 적용합니다.
       </p>
 
       {/* 감면 조문 인벤토리 안내 — 개수는 ALL_REDUCTION_IDS(25)와 일치시킬 것 (D9-08) */}
@@ -633,7 +629,7 @@ export function Step5({
       </div>
 
       {/* 자산별 감면 선택 */}
-      <SectionHeader title="자산별 감면·공제" description="조특법 §127⑦ — 유리한 감면이 자동 선택됩니다" />
+      <SectionHeader title="자산별 감면·공제" description="여러 개를 고르면 세액 합계를 비교해 하나를 적용합니다 (조특법 §127⑦)" />
       <Amendment2027NoticeCard form={form} ids={["purchased_rental_apartment"]} />
       {form.assets.map((asset, i) => (
         <AssetReductionBlock

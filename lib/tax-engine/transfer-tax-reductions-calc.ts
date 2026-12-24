@@ -48,6 +48,7 @@ import {
 } from "./self-farming-reduction";
 import { evaluateRental97TaxAmount } from "./transfer-reductions/rental-97-router";
 import { isIncomeDeductionTrack } from "./transfer-reductions/income-deduction-router";
+import { candidatesByChoice } from "./transfer-reduction-choice";
 import { isWithin5YearsCheck } from "./transfer-reductions/new-99-3";
 import { type UnsoldHybridResult } from "./transfer-reductions/unsold-hybrid";
 import { evaluateAnyHybridTaxAmount } from "./transfer-reductions/unsold-hybrid-p3";
@@ -217,10 +218,12 @@ export function calcReductions(
     return { reductionAmount: 0 };
   }
 
-  // 조특법 §127⑦ 감면 중복 배제: 납세자에게 유리한 1건만 적용
+  // 조특법 §127⑦ 감면 중복 배제: 1건만 적용 — 무엇을 쓸지는 진입부가 세액 합계로 고른다(`transfer-reduction-choice.ts`)
   interface ReductionCandidate {
     amount: number;
     type: string;
+    /** 이 후보를 낸 감면 행의 유형 — 결과 id(`type`)와 다를 수 있다(자경 3종 · §97의10 종전 규정) */
+    source?: string;
     /** 감면대상 양도소득금액 (합산 재계산용 분자, 편입 부분감면 시 비율 적용 후) */
     reducibleIncome?: number;
     /**
@@ -440,6 +443,7 @@ export function calcReductions(
       candidates.push({
         amount: result.reductionAmount,
         type: result.rule === "amended" ? PUBLIC_RENTAL_LAND : PUBLIC_RENTAL_LAND_PRIOR,
+        source: reduction.type,
         reducibleIncome: result.reducibleIncome,
         reducibleIncomeBuckets: reducibleBuckets([{ income: transferIncome, rate: result.reductionRate }]),
       });
@@ -578,12 +582,14 @@ export function calcReductions(
       candidates.push({
         amount,
         type: candidateType,
+        source: reduction.type,
         reducibleIncome: candidateReducibleIncome,
       });
     }
   }
 
-  const best = candidates.reduce<ReductionCandidate>(
+  // §127⑦ — 진입부(`transfer-reduction-choice.ts`)가 감면을 고정했으면 그 후보만, 아니면 한도 전 감면세액이 큰 것.
+  const best = candidatesByChoice(candidates, reductions).reduce<ReductionCandidate>(
     (a, b) => (a.amount >= b.amount ? a : b),
     { amount: 0, type: "" },
   );

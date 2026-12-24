@@ -9,6 +9,7 @@
  * 설계 문서: docs/02-design/features/transfer-tax-mixed-use-house.engine.design.md
  */
 
+import { withReductionChoice } from "./transfer-reduction-choice";
 import { judgeMixedLongResidence } from "./transfer-tax-mixed-use-long-residence";
 import { withMixedUseAmendment2027Notices } from "./transfer-amendment-2027";
 import { giftHouseholdPriorResidenceMonths } from "./one-house/gift-household-basis";
@@ -108,7 +109,12 @@ export function calcMixedUseTransferTax(
   rates: TaxRatesMap,
   amendment?: AmendmentInput,
 ): MixedUseGainBreakdown {
-  const core = (a: MixedUseAssetInput) => calcMixedUseCore(transferPriceInput, transferDate, a, rates, amendment);
+  // §127⑦ — 겹치는 세액감면은 끝까지 계산한 세액으로 고른다(단건 진입부와 같은 leaf).
+  const core = (a: MixedUseAssetInput) =>
+    withReductionChoice(a.reductions,
+      (reductions) => calcMixedUseCore(transferPriceInput, transferDate, reductions ? { ...a, reductions } : a, rates, amendment),
+      (x) => x.total.determinedTax + x.total.localTax + x.total.ruralSurtax,
+    );
   // V-11 — 상속 자산은 매매계약일을 읽지 않는다(단건 진입부와 같은 leaf · 겸용은 `calculateTransferTax`를 거치지 않는다).
   const asset =
     assetInput.assetContractDate && !assetContractDateForCause(assetInput.acquisitionCause, assetInput.assetContractDate)

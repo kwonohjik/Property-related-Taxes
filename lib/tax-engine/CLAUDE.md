@@ -108,10 +108,12 @@ if (rentalResult.isEligible) candidates.push({ amount: rentalResult.reductionAmo
 if (newHousingResult.isEligible) candidates.push({ amount: newHousingResult.reductionAmount, type: "new_housing" });
 // ...
 
-// 유리한 1건 선택
-const best = candidates.reduce((a, b) => a.amount >= b.amount ? a : b, { amount: 0, type: "" });
+// 진입부가 감면을 고정했으면 그 후보만, 아니면 한도 전 감면세액이 큰 것
+const best = candidatesByChoice(candidates, reductions).reduce((a, b) => a.amount >= b.amount ? a : b, { amount: 0, type: "" });
 const reductionAmount = Math.min(best.amount, calculatedTax);
 ```
+
+겹치는 감면의 최종 선택은 진입부가 한다 — `transfer-reduction-choice.ts`가 감면을 하나씩 고정해 끝까지 계산하고 결정세액 + 지방소득세 + 농특세가 가장 작은 결과를 쓴다(단건 · 겸용은 자산, 다건은 신고 전체). 새 감면의 후보 `type`이 행 유형과 다르면 `source`에 행 유형을 싣는다.
 
 참고 구현: `transfer-tax-reductions-calc.ts` 의 `calcReductions()` (`transfer-tax-rate-calc.ts` 에서 re-export).
 

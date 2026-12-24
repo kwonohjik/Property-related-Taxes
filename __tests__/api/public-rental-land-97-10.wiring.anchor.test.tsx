@@ -166,12 +166,6 @@ describe("⑤ 화면", () => {
     cleanup();
     expect(at({ filedFrom2027: "yes" }, "2027-06-01").queryByTestId("filed-from-2027-land-0")).toBeNull();
   });
-  it("다른 감면도 고르면 하나만 적용된다고 알린다", () => {
-    const both = (reductions: unknown[]) => draw(form("2027-06-01", [{ ...LAND, reductions }])).container.textContent ?? "";
-    expect(both([PRL(), { type: "self_farming", farmingYears: "10" }])).toContain("5년 한도로 줄어드는 금액과 농어촌특별세는 비교하지 않습니다");
-    cleanup();
-    expect(both([PRL()])).not.toContain("비교하지 않습니다");
-  });
   it("결과 카드 — 규정 · 감면세액, 확인 못 한 요건은 사유", async () => {
     const ok = await single(form("2026-12-01", [{ ...LAND, reductions: [PRL({ prlRule: "prior" })] }], { filedFrom2027: "yes" }));
     const { container } = render(<TransferTaxResultView result={ok} onReset={vi.fn()} onBack={vi.fn()} />);
