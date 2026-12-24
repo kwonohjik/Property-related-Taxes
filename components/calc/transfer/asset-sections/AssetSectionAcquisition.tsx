@@ -8,6 +8,8 @@ import { isParcelCarryoverUnsupported } from "@/lib/calc/parcel-carryover-scope"
 import { PARCEL_APPURTENANT_UNSUPPORTED_MESSAGE } from "@/lib/calc/companion-parcels";
 import { isParcelBurdenedGiftUnsupported } from "@/lib/calc/parcel-burdened-gift-scope";
 import { PARCEL_BURDENED_GIFT_UNSUPPORTED_MESSAGE } from "@/lib/calc/parcel-burdened-gift-scope";
+import { isParcelFamilyBusinessUnsupported } from "@/lib/calc/parcel-family-business-scope";
+import { PARCEL_FAMILY_BUSINESS_UNSUPPORTED_MESSAGE } from "@/lib/calc/parcel-family-business-scope";
 import { PARCEL_CARRYOVER_NOTICE } from "@/lib/calc/parcel-carryover-scope";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { useState } from "react";
@@ -298,6 +300,14 @@ export function AssetSectionAcquisition({
             <ToneCard tone="amber">
               <p className="text-xs text-amber-900 dark:text-amber-200" data-testid="parcel-burdened-gift-unsupported">
                 {PARCEL_BURDENED_GIFT_UNSUPPORTED_MESSAGE}
+              </p>
+            </ToneCard>
+          )}
+          {isParcelFamilyBusinessUnsupported(asset) && (
+            // 다필지 × 가업상속공제(§97의2④) — ⑧·⑫가 막는다. 위와 같은 이유로 토글은 숨기지 않는다.
+            <ToneCard tone="amber">
+              <p className="text-xs text-amber-900 dark:text-amber-200" data-testid="parcel-family-business-unsupported">
+                {PARCEL_FAMILY_BUSINESS_UNSUPPORTED_MESSAGE}
               </p>
             </ToneCard>
           )}
