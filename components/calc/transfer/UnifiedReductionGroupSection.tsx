@@ -115,6 +115,7 @@ export function GroupCategorySection({
   onAssetInheritedPresaleChange,
   redevMember,
   onRedevCompletionDateChange,
+  splitLandDate973,
 }: {
   category: ReductionCategory;
   isOpen: boolean;
@@ -159,6 +160,8 @@ export function GroupCategorySection({
   assetId?: string;
   /** Round 10 (2026-05-06): 자산 취득일 — PHD 자동 활성화 권장 판정 */
   acquisitionDate?: string;
+  /** 토지·건물 취득일이 다른 주택의 토지 취득일 — §97의3 안분 E 칸 안내 */
+  splitLandDate973?: string;
   /** 양도일 — 임대 기간 미리보기용 + §99의3 양도시 기준시가 조회 referenceDate */
   transferDate?: string;
   /** 양도물건(asset) 지번 주소 — §99의3 기준시가 Vworld 자동조회 소스 */
@@ -356,6 +359,7 @@ export function GroupCategorySection({
                       assetContractDate={assetContractDate}
                       acquisitionCause={assetAcquisitionCause}
                       isRightToMoveIn={assetKind === "right_to_move_in"}
+                      splitLandDate={splitLandDate973}
                     />
                   )}
                   {/* §97의5 입력 폼 */}

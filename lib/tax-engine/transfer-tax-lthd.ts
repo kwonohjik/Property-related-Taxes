@@ -41,7 +41,6 @@ import {
 import { isMultiHouseLthdExclusionEra } from "./data/lthd-multi-house-exclusion-era";
 import { resolveLTHDStartDate } from "./transfer-tax-lthd-start";
 import { calcFbLatterLongTermHolding } from "./transfer-tax-lthd-fb-latter";
-import { deriveSplitLthdEcho } from "./transfer-tax-split-display";
 import { meetsTable2ResidenceRequirement } from "./transfer-tax-exemption";
 import { appurtenantCardHouseHoldingMonths } from "./land-only-owner-household";
 import { landOnlyAppurtenantHouseYears } from "./land-only-owner-household";
@@ -56,6 +55,8 @@ import type { SplitPartResult } from "./types/transfer-split-gain.types";
 import type { UsageConversionDetail } from "./types/transfer-result.types";
 import type { FbLthdSliceDetail } from "./types/fb-lthd.types";
 import { applyRental97Lthd } from "./transfer-tax-lthd-rental97";
+import { applyRental97ToSplit } from "./transfer-tax-lthd-rental97-split";
+import { splitLthdEchoWithRental97 } from "./transfer-tax-lthd-rental97-split";
 import { lthdAfterSameRateParts, lthdOfSamePieceParts } from "./lthd-same-piece";
 
 export interface LongTermHoldingResult {
@@ -469,10 +470,27 @@ export function calcLongTermHoldingDeduction(
     //   값이라(0.6799999999999999) applyRate면 파트 공제액이 1원 과소가 된다(실측 652,799,999 ↔ 652,800,000).
     // 토지·건물 공제율이 같으면 합계 × 율 — 절사 잔액은 건물이 받는다(`lthd-same-piece.ts`). 소유하지 않는 파트는 0이라 영향이 없다.
     // 배율 초과 부수토지 파트(아래 `nb`)는 묶지 않는다 — §104①8호로 따로 과세되는 몫이라 토지·건물 잔액을 옮기지 않는다.
-    const [landDed, buildingDed] = lthdOfSamePieceParts([
+    const [landGeneralDed, buildingGeneralDed] = lthdOfSamePieceParts([
       { taxableGain: ownsLand ? landTaxableGain : 0, rate: landRate },
       { taxableGain: ownsBuilding ? buildingTaxableGain : 0, rate: buildingRate },
     ]);
+
+    // L-2' 임대 특례(§97의3·§97의4) — 파트별 일반 공제율 위에 적용한다. 종전에는 이 분기가 아래 L-2'보다 먼저 return해 특례가 조용히 빠졌다.
+    const rental97 = applyRental97ToSplit({
+      input,
+      selfOwns,
+      land: { taxableGain: landTaxableGain, rate: landRate },
+      building: { taxableGain: buildingTaxableGain, rate: buildingRate },
+      generalDeduction: landGeneralDed + buildingGeneralDed,
+      useTable2,
+    });
+    const landDed = rental97.applied?.land.deduction ?? landGeneralDed;
+    const buildingDed = rental97.applied?.building.deduction ?? buildingGeneralDed;
+    for (const key of ["land", "building"] as const) {
+      const echo = rental97.applied?.[key].rental97;
+      if (echo) splitDetail[key].rental97Lthd = echo;
+      else delete splitDetail[key].rental97Lthd;
+    }
 
     // SplitPartResult 에 공제율·공제액 채우기 (참조 수정)
     // 과세 양도차익도 함께 역기입 — 소비자(파트별 세율 §104⑤)가 `gain`(안분 전)과
@@ -521,7 +539,7 @@ export function calcLongTermHoldingDeduction(
           : holdOnlyRate(landAppurtenantLthd.houseHoldingYears);
       Object.assign(
         splitDetail.land,
-        deriveSplitLthdEcho({ totalRate: landRate, holdingOnlyRate: landHoldOnlyRate, deduction: landDed }),
+        splitLthdEchoWithRental97({ baseRate: landRate, holdingOnlyRate: landHoldOnlyRate, deduction: landDed, rental97: splitDetail.land.rental97Lthd }),
       );
     }
     if (landAppurtenantLthd) splitDetail.land.appurtenantLthd = landAppurtenantLthd;
@@ -529,7 +547,7 @@ export function calcLongTermHoldingDeduction(
     if (ownsBuilding) {
       Object.assign(
         splitDetail.building,
-        deriveSplitLthdEcho({ totalRate: buildingRate, holdingOnlyRate: holdOnlyRate(splitDetail.building.holdingYears), deduction: buildingDed }),
+        splitLthdEchoWithRental97({ baseRate: buildingRate, holdingOnlyRate: holdOnlyRate(splitDetail.building.holdingYears), deduction: buildingDed, rental97: splitDetail.building.rental97Lthd }),
       );
     }
 
@@ -555,6 +573,7 @@ export function calcLongTermHoldingDeduction(
       deduction: landDed + buildingDed + nbDed,
       rate: 0, // 단일 공제율 없음 (혼합) — splitDetail.land/building.longTermRate 참조
       holdingPeriod: { years: anchorHolding.years, months: anchorHolding.months },
+      rental97LthdDetail: rental97.detail,
     };
   }
 

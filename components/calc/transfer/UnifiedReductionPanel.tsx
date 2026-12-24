@@ -16,6 +16,7 @@
  *   - native checkbox/radio 신규 작성 금지 (RadioCardGroup 정책)
  */
 
+import { rental973SplitLandDate } from "@/lib/calc/rental-97-3-split-land-date";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { AssetForm, AssetReductionForm } from "@/lib/stores/calc-wizard-store";
 import type { RentalReductionFormVariant } from "@/lib/stores/calc-wizard-asset-reduction";
@@ -525,6 +526,7 @@ export function UnifiedReductionPanel({ asset, assetIndex = 0, transferDate, onC
           assetHo={asset.addressHo || undefined}
           assetPhdSnapshot={assetPhdSnapshot}
           redevMember={redevMemberNewHouseScope(asset)}
+          splitLandDate973={rental973SplitLandDate(asset)}
           onRedevCompletionDateChange={(v) => onChange({ redevCompletionDate: v })}
         />
       ))}

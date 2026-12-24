@@ -4,6 +4,7 @@
  * `transfer-tax.ts` 800줄 정책 분리 — 순서(특칙 재할당 → step push → 고지)와 로직은 그대로 옮겼다.
  * `calcLongTermHoldingDeduction`의 결과(공제액·율)를 받아 §98의2 특칙으로 덮어쓸 수 있는 값을 돌려준다.
  */
+import { clearSplitRental97 } from "./transfer-tax-lthd-rental97-split";
 import { applyRate } from "./tax-utils";
 import { resolveTable2SubjectResidenceMonths } from "./one-house/residence-months";
 import { meetsTable2ResidenceRequirement } from "./transfer-tax-exemption";
@@ -91,7 +92,7 @@ export function applyLthd982AndPushSteps(a: Lthd982StepArgs): Lthd982StepResult 
       // US-16 / Q-2 (a) — §97의3 특례를 적용한 장특(임대분 70% 혼합)과 §98의2 표2 중 큰 쪽 하나를 쓴다.
       // 두 조문의 우선순위 규정이 없고 §97의3③은 신청 형식이다(`transfer-tax-lthd-rental97.ts` Q-1 (a)와 같은 논리).
       const r97 = a.rental97LthdDetail;
-      const rental97Applied = (r97 as { specialApplied?: boolean } | undefined)?.specialApplied === true && !a.usageConversionDetail && !a.fbLthdFormula && !a.splitDetail;
+      const rental97Applied = (r97 as { specialApplied?: boolean } | undefined)?.specialApplied === true && !a.usageConversionDetail && !a.fbLthdFormula;
       if (rental97Applied && longTermHoldingDeduction > deduction982) {
         lthd982Echo = { outcome: "rental97_kept", ...holdingColumn, appliedDeduction: longTermHoldingDeduction, rental97Deduction: longTermHoldingDeduction };
         a.warnings.push(
@@ -103,8 +104,9 @@ export function applyLthd982AndPushSteps(a: Lthd982StepArgs): Lthd982StepResult 
         longTermHoldingDeduction = deduction982;
         longTermHoldingRate = rate982;
         lthd982Applied = true;
+        clearSplitRental97(a.splitDetail);
         lthd982Echo = { outcome: "table2_holding", ...holdingColumn, appliedDeduction: deduction982, rental97Deduction: rental97Before };
-        if (r97 && !a.usageConversionDetail && !a.fbLthdFormula && !a.splitDetail) {
+        if (r97?.isEligible && !a.usageConversionDetail && !a.fbLthdFormula) {
           // 결과 카드가 엔진이 공제하지 않은 §97의3 공제액을 「적용」으로 그리지 않게 사본을 맞춘다.
           rental97LthdDetail = { ...r97, ...(r97.effectCategory === "long_term_holding_special" ? { specialApplied: false } : {}), replacedBy982Deduction: deduction982 } as unknown as Rental97Result;
         }

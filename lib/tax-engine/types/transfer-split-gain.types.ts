@@ -201,8 +201,17 @@ export interface SplitPartResult {
    */
   taxableGainAfterProration?: number;
   holdingYears: number;
+  /** §95② 공제율. 조특법 §97의3·§97의4를 적용한 파트도 **일반 공제율**이다 — 특례분은 `rental97Lthd`가 싣는다. */
   longTermRate: number;
   longTermDeduction: number;
+  /**
+   * [echo] 조특법 §97의3·§97의4를 이 파트에 적용한 내역(`transfer-tax-lthd-rental97-split.ts`) — 표시 전용. 적용하지 않았으면 없다.
+   * - `special`(§97의3): 공제액 = 임대기간 분 × `rate` + 그 밖의 양도차익 × `longTermRate`(= `nonRentalDeduction`)
+   * - `additional`(§97의4): 공제액 = 양도차익 × (`longTermRate` + `rate`)
+   */
+  rental97Lthd?:
+    | { kind: "special"; rate: number; rentalGain: number; nonRentalGain: number; nonRentalDeduction: number }
+    | { kind: "additional"; rate: number };
   /**
    * 장기보유특별공제의 **보유기간분·거주기간분 분해 echo**(표시 전용·세액 불변 — E-1). 소유 파트에만 채운다
    * (`selfOwns`로 제외된 파트·구 `resultData`는 `undefined`). 공제율은 `longTermRate`와 같은 **분수**(0.4 = 40%)

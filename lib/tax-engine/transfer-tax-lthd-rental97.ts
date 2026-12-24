@@ -18,6 +18,7 @@
  */
 import { applyFairMarketRatio } from "./tax-utils";
 import { applyRentalGainShare } from "./transfer-reductions/rental-97-shared-helpers";
+import type { Rental97IneligibleReason } from "./transfer-reductions/types";
 import type { Rental97Result } from "./transfer-reductions/types";
 
 /** 공제율 → 공제액 — `transfer-tax-lthd.ts`의 `applyLthdRate`와 같은 정본(D10-06). */
@@ -29,6 +30,17 @@ const applyLthdRate = applyFairMarketRatio;
  */
 export function shouldApplyRental973Special(deductionWithSpecial: number, deductionWithoutSpecial: number): boolean {
   return deductionWithSpecial >= deductionWithoutSpecial;
+}
+
+/** §97의4① 단서 배제 사유 — 일반 경로와 토지·건물 분리 경로(`transfer-tax-lthd-rental97-split.ts`)가 같은 문구를 쓴다. */
+export function table2ProvisoExcludedReason(): Rental97IneligibleReason {
+  return {
+    code: "TABLE2_PROVISO_EXCLUDED",
+    message:
+      "1세대1주택 장기보유특별공제 표2(소득세법 §95② 단서) 적용 대상이므로 " +
+      "§97의4 추가공제율을 가산하지 않습니다 (조특법 §97의4① 단서).",
+    legalBasis: "조특법 §97의4① 단서 · 소득세법 §95② 단서",
+  };
 }
 
 export type Rental97LthdOutcome =
@@ -108,15 +120,7 @@ export function applyRental97Lthd(args: {
         rental97LthdDetail: {
           ...rental97Eval,
           isEligible: false,
-          ineligibleReasons: [
-            {
-              code: "TABLE2_PROVISO_EXCLUDED",
-              message:
-                "1세대1주택 장기보유특별공제 표2(소득세법 §95② 단서) 적용 대상이므로 " +
-                "§97의4 추가공제율을 가산하지 않습니다 (조특법 §97의4① 단서).",
-              legalBasis: "조특법 §97의4① 단서 · 소득세법 §95② 단서",
-            },
-          ],
+          ineligibleReasons: [table2ProvisoExcludedReason()],
           baseLthdRate: rate,
           gainApplied: taxableGain,
           deductionApplied: applyLthdRate(taxableGain, rate),

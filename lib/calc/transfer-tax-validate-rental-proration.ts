@@ -22,6 +22,7 @@ import { engineStdPriceAtTransfer } from "./engine-std-price-at-transfer";
 import { rental97EffectiveStartString } from "./rental-97-effective-start";
 import { rental973DeemedStartString } from "./rental-97-effective-start";
 import { rental973MergedDecedentStart } from "./rental-97-3-inheritance";
+import { rental973SplitLandDate } from "./rental-97-3-split-land-date";
 
 type ProrationReduction = Extract<AssetReductionForm, { type: "rental_97_3" | "rental_97_5" }>;
 
@@ -71,18 +72,24 @@ export function rentalProrationIssue(args: {
    */
   // V-14 — §97의3 상속 합산이면 안분 개시일 = 피상속인 의제 개시일(엔진 `effectiveRentalStartDate`와 같은 축 · Q-3 Y).
   const prorationStart = (r.type === "rental_97_3" ? rental973MergedDecedentStart(r, asset) : undefined) ?? start;
+  // §97의3 토지·건물 분리 — 두 취득일 중 이른 날보다 임대개시가 늦으면 안분한다(엔진 `rental-97-3.ts` 단계 7과 같은 축).
+  const landDate = r.type === "rental_97_3" ? rental973SplitLandDate(asset) : undefined;
+  const firstAcqDate = landDate && landDate < asset.acquisitionDate ? landDate : asset.acquisitionDate;
   const prorationNeeded =
     !wholeGain &&
     (r.rentalContinuesToTransfer === false ||
-      (r.type !== "rental_97_5" && !!prorationStart && !!asset.acquisitionDate && prorationStart > asset.acquisitionDate));
+      (r.type !== "rental_97_5" && !!prorationStart && !!firstAcqDate && prorationStart > firstAcqDate));
   if (!prorationNeeded) return null;
 
+  // 취득일이 다르면 자산 카드의 취득시 기준시가(한 시점 값)로 대신하지 않는다 — 엔진 라우터(`landDateDiffers`)와 같은 규칙.
   const hasAcqStd =
     parseAmount(r.stdPriceAtAcquisition || "") > 0 ||
-    (!redevHiddenStd.acq && parseAmount(asset.standardPriceAtAcq || "") > 0);
+    (!landDate && !redevHiddenStd.acq && parseAmount(asset.standardPriceAtAcq || "") > 0);
   const hasTransferStd =
     parseAmount(r.stdPriceAtTransfer || "") > 0 || engineStdPriceAtTransfer(form, assetIndex) > 0;
   if (hasAcqStd && hasTransferStd) return null;
+  if (landDate && !hasAcqStd)
+    return fieldError(`reduction.${r.type}.stdPriceAtAcquisition`, `${label} 적용: 토지와 건물의 취득일이 달라 안분에 쓸 취득 당시 기준시가를 감면 카드에 입력하세요 — 토지는 토지 취득일, 건물은 건물 취득일 기준시가의 합계입니다. 자동 안분은 수행하지 않습니다.`);
 
   const prorationMsg =
     `${label} 적용: 안분 산식의 취득 당시·양도 당시 기준시가를 입력하세요 ` +
