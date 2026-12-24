@@ -90,7 +90,9 @@ export function buildMainTaxSteps(ctx: {
     `${bgParts!.map(line).join(" + ")} = ${won(total)}`;
   const steps: AcquisitionCalculationStep[] = [];
   // 취득세 본세 세율 표현부(선두 "과세표준 × " 제외) — 과세표준값·결과값 인라인 조립용.
-  const bonseRateExpr = corpSurchargeResult.isSurcharged
+  const bonseRateExpr = corpSurchargeResult.isSurcharged && corpSurchargeResult.isSection15Proviso
+    ? `§15① 단서 세율 ${(finalRate * 100).toFixed(4).replace(/\.?0+$/, "")}% (세율특례 + 대도시 법인 중과 — 본문 계산 세율의 300%)`
+    : corpSurchargeResult.isSurcharged
     ? `중과세율 ${(finalRate * 100).toFixed(1)}% (${CORP_SURCHARGE_TYPE_LABELS[corpSurchargeResult.surchargeType]})`
     : surchargeDecision.isSurcharged
       ? `중과세율 ${(finalRate * 100).toFixed(1)}%`

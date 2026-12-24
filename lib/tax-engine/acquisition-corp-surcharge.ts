@@ -133,6 +133,8 @@ export interface CorpSurchargeResult {
    * §15와 §13② 동시 적용 시 특례 산식 변경에 사용
    */
   isCorpMetroContext: boolean;
+  /** §15① 단서 세율(특례 + §13② → 본문 계산 세율 × 300%)로 정해진 경우 — 계산 과정 표시용 */
+  isSection15Proviso?: boolean;
 }
 
 /**

@@ -77,9 +77,9 @@ describe("§13⑦ 카드 표시 — 필드 유지", () => {
     expect(body.isCorpMetroSurcharge).toBe(true);
     expect(r.totalTax).toBe(186_000_000);
   });
-  it("(i) 진짜 §13②(과밀억제 + 5년) 별장 2026 + 공유물분할 → 98,000,000 불변(현행값 고정)", () => {
+  it("(i) 진짜 §13②(과밀억제 + 5년) 별장 2026 + 공유물분할 → 26,000,000 (운영 예규 법13-5 2호로 §13② 비해당 · 별장은 2023.3.14. 이후 사치성 아님 — 종전 98,000,000은 §13② 본문 8%)", () => {
     const { r } = run(corp({ ...SPLIT, isMetropolitanCongestion: true, isWithin5YearsOfEstablishment: true }));
-    expect(r.totalTax).toBe(98_000_000);
+    expect(r.totalTax).toBe(26_000_000);
   });
   it("(j) 부담부증여 별장 2023-03-01(계약일) 켬 → 유지 · 174,600,000", () => {
     const { body, r } = run(corp({
