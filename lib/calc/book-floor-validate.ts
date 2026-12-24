@@ -6,9 +6,11 @@
  */
 import {
   BOOK_FLOOR_AMOUNT_MISSING_MESSAGE,
+  effectiveAssetBasis,
   isBookFloorRow,
   type EvaluationDeltaRow,
 } from "@/lib/tax-engine/property-valuation/evaluation-delta";
+import { evaluateAccountCalc } from "@/lib/tax-engine/property-valuation/account-valuation";
 import { hasSection55BookFloorRule } from "@/lib/tax-engine/property-valuation/section-55-book-floor-era";
 import { parseISO } from "@/lib/tax-engine/utc-date";
 
@@ -30,15 +32,19 @@ export function bookFloorIssue(row: EvaluationDeltaRow, valuationDateISO?: strin
       ? { field: "assetValuationBasis", message: LIABILITY_BASIS_MESSAGE }
       : null;
   }
-  if (row.assetValuationBasis === "unset") {
+  if (effectiveAssetBasis(row) === "unset") {
     return { field: "assetValuationBasis", message: ASSET_VALUATION_BASIS_UNSET_MESSAGE };
   }
   if (!isBookFloorRow(row)) return null;
   // 2004.1.1. 전 평가기준일은 후단이 없다 — 화면도 두 칸을 숨긴다(남은 값은 엔진이 쓰지 않는다)
   if (!hasSection55BookFloorRule(valuationDateISO ? parseISO(valuationDateISO) : undefined)) return null;
+  // 계정 계산 행은 도출값과 비교한다. 입력이 모자라면 `accountCalcIssue`가 먼저 알린다
+  const calculated = row.calc ? evaluateAccountCalc(row.calc, valuationDateISO) : undefined;
+  if (calculated?.status === "incomplete") return null;
+  const evaluationAmount = calculated?.value ?? row.evaluationAmount;
   const floor = row.bookFloor?.statutoryBookAmount;
   if (floor === undefined) return { field: "bookFloor", message: BOOK_FLOOR_AMOUNT_MISSING_MESSAGE };
-  if (row.evaluationAmount < floor && row.bookFloor?.justification === undefined) {
+  if (evaluationAmount < floor && row.bookFloor?.justification === undefined) {
     return { field: "bookFloor", message: BOOK_FLOOR_JUSTIFICATION_MISSING_MESSAGE };
   }
   return null;

@@ -24,6 +24,7 @@ import { unlistedV2PremiumEraError } from "@/lib/calc/inheritance-validate-unlis
 import { resolveUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { validateBookFloorRows } from "@/lib/calc/book-floor-validate";
+import { validateAccountCalcRows } from "@/lib/calc/account-calc-validate";
 import { validateCorpTaxReservedRows } from "@/lib/calc/corp-tax-reserved-validate";
 import { validateGoodwillInputs } from "@/lib/calc/goodwill-inputs-validate";
 
@@ -133,6 +134,14 @@ export function buildStockValuationResult(
             ) ??
             stockSmeReasonLargeSizeError(item) ??
             unlistedV2LinkedInjectionRowError(item) ??
+            // 계정과목별 평가액 계산 (⑧ validateUnlistedStockV2와 같은 술어·문구)
+            validateAccountCalcRows(
+              item.unlistedStockValuationV2?.netAssetValueRaw?.evaluationDeltaRows,
+              resolveUnlistedV2EvaluationDate(item.unlistedStockValuationV2?.evaluationDate, premiumDate)
+                ?.toISOString()
+                .slice(0, 10),
+              item.name,
+            ) ??
             // PR-0b — 평가 방법(D-10)·§55① 장부가액 하한 (⑧ validateUnlistedStockV2와 같은 술어·문구)
             validateBookFloorRows(
               item.unlistedStockValuationV2?.netAssetValueRaw?.evaluationDeltaRows,

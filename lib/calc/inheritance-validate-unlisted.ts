@@ -22,6 +22,7 @@ import { unlistedV2EvaluationDateMismatch } from "@/lib/calc/unlisted-valuation-
 import { unlistedV2EvaluationDateMismatchMessage } from "@/lib/calc/unlisted-valuation-mode";
 import { validatePayablePvRows } from "@/lib/calc/payable-pv-validate";
 import { validateBookFloorRows } from "@/lib/calc/book-floor-validate";
+import { validateAccountCalcRows } from "@/lib/calc/account-calc-validate";
 import { validateCorpTaxReservedRows } from "@/lib/calc/corp-tax-reserved-validate";
 import { validateGoodwillInputs } from "@/lib/calc/goodwill-inputs-validate";
 import { hasSection56PaidInRule } from "@/lib/tax-engine/property-valuation/section-56-paid-in-era";
@@ -397,6 +398,9 @@ export function validateUnlistedStockV2(
     if (liabilityCount > 30) {
       return `비상장주식 "${item.name}" — 부채 평가차액 행은 30개를 초과할 수 없습니다.`;
     }
+    // 계정과목별 평가액 계산 — ⑫ superRefine과 같은 leaf·문구
+    const calcErr = validateAccountCalcRows(deltaRows, effectiveEvaluationDate?.toISOString().slice(0, 10), item.name);
+    if (calcErr) return calcErr;
     // G-4 — 부채 행 현가할인(상증령 §58②, 2010.2.18.~) — ⑫ superRefine과 같은 leaf·문구. 평가기준일은 V2 입력 → 상속개시일·증여일
     const payableErr = validatePayablePvRows(
       deltaRows,

@@ -9,7 +9,7 @@ export function bookFloorAppliedNote(rows: readonly EvaluationDeltaResultRow[]):
   if (applied.length === 0) return null;
   const items = applied.map(
     (r) =>
-      `「${r.accountName}」 입력 평가액 ${(r.enteredEvaluationAmount ?? 0).toLocaleString("ko-KR")}원 → 장부가액 ${r.evaluationAmount.toLocaleString("ko-KR")}원`,
+      `「${r.accountName}」 ${r.calc ? "계산" : "입력"} 평가액 ${(r.enteredEvaluationAmount ?? 0).toLocaleString("ko-KR")}원 → 장부가액 ${r.evaluationAmount.toLocaleString("ko-KR")}원`,
   );
   return `※ 장부가액 하한 적용(상증령 §55① 후단 — 정당한 사유 없음): ${items.join(" · ")}`;
 }

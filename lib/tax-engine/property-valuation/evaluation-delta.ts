@@ -28,6 +28,7 @@ import {
 } from "../property-valuation-payable";
 import { parseISO } from "../utc-date";
 import { hasSection55BookFloorRule } from "./section-55-book-floor-era";
+import { accountCalcSide, evaluateAccountCalc, isAccountCalcFloorKind, type AccountCalc } from "./account-valuation";
 
 /**
  * 자산 행의 평가 방법 (D-10 — 새 자산 행은 선택 필수).
@@ -84,6 +85,11 @@ export interface EvaluationDeltaRow {
   assetValuationBasis?: AssetValuationBasis;
   /** `assetValuationBasis === "supplementary"`인 자산 행의 §55① 후단 장부가액 하한 입력 */
   bookFloor?: BookFloorSpec;
+  /**
+   * 계정과목별 평가액 계산 입력. 있으면 `evaluationAmount` 입력을 무시하고 `resolveEvaluationDelta`가 도출하며,
+   * 자산 행의 평가 방법(`assetValuationBasis`)도 계정 종류가 정한다(`effectiveAssetBasis`). 미입력 = 평가액 직접 입력.
+   */
+  calc?: AccountCalc;
   // 차액(evaluationAmount − bookAmount)은 derive — 자동 계산
 }
 
@@ -91,16 +97,26 @@ export interface EvaluationDeltaRow {
 interface BookFloorEcho {
   /** 장부가액 하한이 실제로 평가액을 바꾼 행 (`evaluationAmount` = §55① 장부가액) */
   bookFloorApplied?: true;
-  /** 하한 적용 시 사용자가 입력한 원래 평가액 */
+  /** 하한 적용 시 원래 평가액(사용자 입력 또는 계정 계산값) */
   enteredEvaluationAmount?: number;
+  /** 계정 계산 입력이 모자라 평가액을 0으로 둔 행(표시 전용 — 엔진 strict는 throw) */
+  calcIncomplete?: true;
 }
 
 /** 반환 행 — 차액 derive + 장부가액 하한 적용 echo */
 export type EvaluationDeltaResultRow = EvaluationDeltaRow & BookFloorEcho & { delta: number };
 
 /** §55① 후단 장부가액 하한 대상 행인가 — 자산 행 + 평가 방법 「보충적(§60③·§66)」 */
-export function isBookFloorRow(row: Pick<EvaluationDeltaRow, "category" | "assetValuationBasis">): boolean {
-  return row.category === "asset" && row.assetValuationBasis === "supplementary";
+export function isBookFloorRow(row: Pick<EvaluationDeltaRow, "category" | "assetValuationBasis" | "calc">): boolean {
+  return row.category === "asset" && effectiveAssetBasis(row) === "supplementary";
+}
+
+/** 자산 행의 평가 방법 — 계정 계산을 고른 행은 계정 종류가 정한다(저장된 `assetValuationBasis`를 보지 않는다) */
+export function effectiveAssetBasis(
+  row: Pick<EvaluationDeltaRow, "assetValuationBasis" | "calc">,
+): AssetValuationBasis | undefined {
+  if (!row.calc) return row.assetValuationBasis;
+  return isAccountCalcFloorKind(row.calc.kind) ? "supplementary" : "other";
 }
 
 /**
@@ -136,6 +152,30 @@ function withDelta(rows: EvaluationDeltaRow[]): EvaluationDeltaResultRow[] {
     ...row,
     delta: row.evaluationAmount - row.bookAmount,
   }));
+}
+
+/**
+ * 계정 계산을 고른 행의 `evaluationAmount`를 도출값으로 바꾼 사본 — 부채 현가·장부가액 하한보다 먼저 건다.
+ * 입력이 모자라면 `strict`(엔진 계산)는 throw, 표시는 0 + `calcIncomplete`(장부가액으로 채우지 않는다).
+ */
+function withAccountCalc(
+  rows: EvaluationDeltaRow[],
+  valuationDate: Date | string | undefined,
+  strict: boolean,
+): Array<EvaluationDeltaRow & BookFloorEcho> {
+  return rows.map((row) => {
+    if (!row.calc) return row;
+    const matched = accountCalcSide(row.calc.kind) === row.category;
+    const out = evaluateAccountCalc(row.calc, valuationDate);
+    if (matched && out.status === "computed") return { ...row, evaluationAmount: out.value };
+    if (strict) {
+      throw new TaxCalculationError(
+        TaxErrorCode.INVALID_INPUT,
+        `평가차액 "${row.accountName}" — ${out.status === "incomplete" ? out.message : "계정 종류가 자산·부채 구분과 맞지 않습니다."}`,
+      );
+    }
+    return { ...row, evaluationAmount: 0, calcIncomplete: true };
+  });
 }
 
 /**
@@ -175,13 +215,13 @@ function toEvaluationDate(v: Date | string | undefined): Date | undefined {
  * - 사유 미선택은 ⑧·⑫가 막는다 — 엔진은 「없음」과 같게 계산한다(입증은 납세자 몫).
  */
 function withBookFloor(
-  rows: EvaluationDeltaRow[],
+  rows: Array<EvaluationDeltaRow & BookFloorEcho>,
   valuationDate: Date | string | undefined,
   strict: boolean,
 ): Array<EvaluationDeltaRow & BookFloorEcho> {
   if (!hasSection55BookFloorRule(toEvaluationDate(valuationDate))) return rows;
   return rows.map((row) => {
-    if (!isBookFloorRow(row)) return row;
+    if (row.calcIncomplete || !isBookFloorRow(row)) return row;
     const floor = row.bookFloor?.statutoryBookAmount;
     if (floor === undefined) {
       if (strict) {
@@ -222,8 +262,10 @@ export function resolveEvaluationDelta(input: {
   /** true(엔진 계산): 현가 방식 행을 도출할 수 없거나 §55① 장부가액이 비면 throw. 표시용 호출은 생략 */
   strict?: boolean;
 }): EvaluationDeltaResult {
-  const assetRowsRaw = withBookFloor(input.assetDeltaRows ?? [], input.valuationDate, input.strict === true);
-  const liabilityRowsRaw = withPayablePv(input.liabilityDeltaRows ?? [], input.valuationDate, input.strict === true);
+  const strict = input.strict === true;
+  const calculated = (rows: EvaluationDeltaRow[] | undefined) => withAccountCalc(rows ?? [], input.valuationDate, strict);
+  const assetRowsRaw = withBookFloor(calculated(input.assetDeltaRows), input.valuationDate, strict);
+  const liabilityRowsRaw = withPayablePv(calculated(input.liabilityDeltaRows), input.valuationDate, strict);
   const hasRows = assetRowsRaw.length > 0 || liabilityRowsRaw.length > 0;
 
   if (hasRows) {
