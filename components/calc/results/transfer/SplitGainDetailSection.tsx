@@ -82,6 +82,7 @@ import {
   splitRateHoldingLines,
   summarizeSplitGain,
 } from "@/lib/tax-engine/transfer-tax-split-display";
+import { splitPartLthdRateText } from "@/lib/tax-engine/transfer-tax-split-display";
 import { formatLumpRate } from "./split-acq-text";
 import { cn } from "@/lib/utils";
 import { BG_NOT_OWNED_NOTE } from "@/lib/calc/bg-owner-split-result";
@@ -388,8 +389,8 @@ export function SplitGainDetailSection({
               <span className="col-span-3 text-caption text-muted-foreground leading-snug" data-testid="split-card-house-basis-rate">{houseBasisNote}</span>
             )}
             <span className="text-muted-foreground">장특공제율</span>
-            {hideLand ? <NotOwnedCell /> : <span className={colCls(landIsOwned)}>{(splitDetail.land.longTermRate * 100).toFixed(0)}%</span>}
-            {hideBuilding ? <NotOwnedCell /> : <span className={colCls(buildingIsOwned)}>{(splitDetail.building.longTermRate * 100).toFixed(0)}%</span>}
+            {hideLand ? <NotOwnedCell /> : <span className={colCls(landIsOwned)}>{splitPartLthdRateText(splitDetail.land)}</span>}
+            {hideBuilding ? <NotOwnedCell /> : <span className={colCls(buildingIsOwned)}>{splitPartLthdRateText(splitDetail.building)}</span>}
             <span className="text-muted-foreground">장특공제액</span>
             {hideLand ? <NotOwnedCell /> : <span className={colCls(landIsOwned)}>{splitDetail.land.longTermDeduction.toLocaleString("ko-KR")}</span>}
             {hideBuilding ? <NotOwnedCell /> : <span className={colCls(buildingIsOwned)}>{splitDetail.building.longTermDeduction.toLocaleString("ko-KR")}</span>}

@@ -130,6 +130,11 @@ export interface Rental97VacancyPeriod {
  */
 export interface Rental97EvaluationInput extends PeriodCheckContext {
   id: Rental97ArticleId;
+  /**
+   * §97의3 — 토지·건물을 모두 소유한 분리 자산의 **토지** 취득일(`acquisitionDate`는 건물). 임대기간 분 안분(조특령 §97의3⑤)에만 쓴다.
+   * 없거나 건물 취득일과 같으면 종전과 같다.
+   */
+  landAcquisitionDate?: Date;
   /** 세무서 사업자 등록 (소법 §168) — §97의3·§97의5 임대개시 인정 요건 (조특령 §97의3④·§97의5③) */
   isTaxRegistered?: boolean;
   /**
@@ -457,6 +462,31 @@ export interface RentalLthdEffect {
    * `transfer-tax-lthd-982-step.ts`가 결과 사본에 덧붙인다. 대체하지 않았으면 undefined. 결과 카드 표시·신고서 코드 판정 전용.
    */
   replacedBy982Deduction?: number;
+  /**
+   * [echo] 토지·건물 분리 자산 — 파트별 적용 내역(`transfer-tax-lthd-rental97-split.ts`). 소유 파트만, 토지 → 건물 순서.
+   * 파트마다 일반 공제율(자산의 보유기간별)이 달라 `baseLthdRate` 하나로 쓰지 않는다. 결과 카드 표시 전용.
+   */
+  splitParts?: Rental97SplitPartEcho[];
+  /**
+   * [echo] 토지·건물 취득일이 다른 주택에 임대기간 분 안분을 적용했다 — 취득일 기준시가를 두 파트의 취득일 값 합계로 본 계산이라
+   * 결과 카드가 「확인 필요」를 적는다(정면 해석례 없음).
+   */
+  splitProrationAssumed?: boolean;
+}
+
+export interface Rental97SplitPartEcho {
+  part: "land" | "building";
+  /** 과세대상 양도차익(음수 clamp 후) */
+  gain: number;
+  /** §97의3 — 임대기간 분·그 밖의 양도차익. §97의4는 undefined */
+  rentalGain?: number;
+  nonRentalGain?: number;
+  /** 그 파트의 §95② 공제율(보유기간별) */
+  baseRate: number;
+  /** 적용한 공제액 */
+  deduction: number;
+  /** 적힌 율로 곱한 값과의 차이 — 공제율이 같은 파트의 절사 잔액을 뒤 파트가 받는다(`lthd-same-piece.ts`) */
+  remainder: number;
 }
 
 /** §97 본문/단서·§97의2·§97의5 — 산출세액 단계(STEP 7) 효과 */

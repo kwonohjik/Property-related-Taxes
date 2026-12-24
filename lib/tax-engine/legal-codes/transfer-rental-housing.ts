@@ -226,3 +226,6 @@ export const RENTAL_HOUSE_COUNT_EXCLUSION = {
   RENTAL_97: "조특법 §97②",
   RENTAL_97_2: "조특법 §97의2②",
 } as const;
+
+/** 주택과 부수토지의 소유자가 다르면 주택부분만 조특법 §97의3 특례 대상 — 법규과-3289(2023.12.28.)이 인용한 기획재정부 회신 */
+export const RENTAL_97_LAND_OWNER_DIFFERS = "기획재정부 조세정책과-2527(2023.12.27.) · 서면-2022-법규재산-1310";

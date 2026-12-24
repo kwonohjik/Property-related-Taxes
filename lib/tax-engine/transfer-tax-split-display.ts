@@ -13,9 +13,11 @@
  *
  * 설계: docs/02-design/features/transfer-split-acq-result-display.engine.design.md §4
  */
+import { applyFairMarketRatio } from "./tax-utils";
 import { applyRateFraction } from "./tax-utils";
 import { lthdRemainderText } from "./lthd-same-piece";
 import { TRANSFER } from "./legal-codes";
+import { TRANSFER_REDUCTION_ARTICLE } from "./legal-codes/transfer";
 import { LTHD_TABLE2_RESIDENCE_MIN_YEARS } from "./data/lthd-table2-era";
 import type { ParcelPartLabel } from "./transfer-tax-parcel-rate-parts";
 import type { SplitGainResult, SplitPartResult } from "./types/transfer-split-gain.types";
@@ -571,14 +573,51 @@ function guardOk(a: Pick<SplitLthdDisplayArgs, "sd" | "longTermHoldingDeduction"
 }
 
 /**
+ * 파트 하나의 장특 산식(「= 공제액」까지) — 조특법 §97의3·§97의4를 적용한 파트는 두 항(임대기간 분·그 밖) 또는 가산율로 푼다.
+ * 단건 step·다건 명세서 자산 행이 함께 쓴다(혼합율 하나로 적으면 산식이 공제액을 만들지 못한다).
+ */
+export function splitPartLthdExpr(p: SplitPartResult): string {
+  const base = Math.max(p.taxableGainAfterProration ?? p.gain, 0);
+  const r = p.rental97Lthd;
+  if (r?.kind === "special") {
+    const special = applyFairMarketRatio(r.rentalGain, r.rate);
+    const rest = applyFairMarketRatio(r.nonRentalGain, p.longTermRate);
+    const remainder = p.longTermDeduction - special - rest; // 같은 공제율 파트끼리 절사 잔액을 뒤 파트가 받는다(`lthd-same-piece.ts`)
+    return (
+      `(임대기간 분 양도차익 ${won(r.rentalGain)} × ${pct(r.rate)}%` +
+      (r.nonRentalGain > 0 ? ` + 그 밖의 양도차익 ${won(r.nonRentalGain)} × ${pct(p.longTermRate)}%` : "") +
+      (remainder > 0 ? ` + 절사 잔액 ${won(remainder)}` : "") +
+      `) = ${won(p.longTermDeduction)}`
+    );
+  }
+  const ratePct = pct(p.longTermRate) + (r?.kind === "additional" ? pct(r.rate) : 0);
+  return `${won(base)} × ${ratePct}%${lthdRemainderText(base, ratePct, p.longTermDeduction)} = ${won(p.longTermDeduction)}`;
+}
+
+/** 「장특공제율」 칸 — 임대 특례를 적용한 파트는 율이 하나가 아니다. */
+export function splitPartLthdRateText(p: Pick<SplitPartResult, "longTermRate" | "rental97Lthd">): string {
+  const r = p.rental97Lthd;
+  if (r?.kind === "special") return `임대분 ${pct(r.rate)}%` + (r.nonRentalGain > 0 ? ` · 그 밖 ${pct(p.longTermRate)}%` : "");
+  return `${pct(p.longTermRate) + (r?.kind === "additional" ? pct(r.rate) : 0)}%`;
+}
+
+/** 임대 특례를 적용한 파트의 공제율 근거 꼬리 — 없으면 일반 근거 그대로다. */
+function rental97Reason(p: SplitPartResult, base: string): string {
+  const r = p.rental97Lthd;
+  if (r?.kind === "special") {
+    return `${TRANSFER_REDUCTION_ARTICLE.RENTAL_97_3} 특례` + (r.nonRentalGain > 0 ? ` — 그 밖의 양도차익의 일반 공제율: ${base}` : "");
+  }
+  return r?.kind === "additional" ? `${base} + ${TRANSFER_REDUCTION_ARTICLE.RENTAL_97_4} 추가공제율 ${pct(r.rate)}%` : base;
+}
+
+/**
  * 「장기보유특별공제」 step 문구 — 파트별 `과세 양도차익 × 공제율 = 공제액`의 합.
  * 종전의 `× 0%`·건물 보유연수 하나(`보유기간 N년 M개월`) 꼬리는 쓰지 않는다. 가드 실패 시 `null`.
  */
 export function buildSplitLthdFormula(a: SplitLthdDisplayArgs): string | null {
   if (!guardOk(a)) return null;
   const items = ownedParts(a.sd).map(([key, p]) => {
-    const base = Math.max(p.taxableGainAfterProration ?? p.gain, 0);
-    return `${PART_LABEL[key]}분 ${won(base)} × ${pct(p.longTermRate)}%${lthdRemainderText(base, pct(p.longTermRate), p.longTermDeduction)} = ${won(p.longTermDeduction)} (${partReason(p, a)})`;
+    return `${PART_LABEL[key]}분 ${splitPartLthdExpr(p)} (${rental97Reason(p, partReason(p, a))})`;
   });
   const nb = a.sd.nonBusinessLandPart;
   if (nb) {
@@ -636,7 +675,15 @@ export function buildSplitLthdSubFormulas(
     holdAmount += hold;
     resAmount += res;
     const ap = p.appurtenantLthd;
-    if (p.holdingYears < 3) {
+    const r97 = p.rental97Lthd?.kind === "special" ? p.rental97Lthd : undefined;
+    if (r97) {
+      // §97의3 특례율은 거주기간별 공제율이 아니다 — 임대기간 분은 전부 보유분, 거주분은 그 밖의 양도차익 몫만(엔진 `splitLthdEchoWithRental97`).
+      const law = TRANSFER_REDUCTION_ARTICLE.RENTAL_97_3;
+      holdItems.push(`${label} ${won(hold)} (임대기간 분 ${won(r97.rentalGain)} × ${pct(r97.rate)}% — ${law} 특례` +
+        (r97.nonRentalGain > 0 ? `, 그 밖의 양도차익 ${won(r97.nonRentalGain)}은 보유기간 공제율 ${pct(p.holdingDeductionRate!)}%)` : ")"));
+      resItems.push(`${label} ${won(res)} (` +
+        (r97.nonRentalGain > 0 ? `그 밖의 양도차익만 — 거주기간 공제율 ${pct(p.residenceDeductionRate!)}%)` : `${law} 특례 공제율만 적용)`));
+    } else if (p.holdingYears < 3) {
       const why = `보유 ${p.holdingYears}년 — 3년 미만은 공제 없음`;
       holdItems.push(`${label} ${won(hold)} (${why})`);
       resItems.push(`${label} ${won(res)} (${why})`);

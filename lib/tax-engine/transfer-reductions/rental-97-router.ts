@@ -34,6 +34,8 @@ export interface Rental97EngineContext {
   /** 임대기간 안분용 — 자산-수준 기준시가 (총액 원) */
   stdPriceAtAcquisition?: number;
   stdPriceAtTransfer?: number;
+  /** §97의3 — 토지·건물을 모두 소유한 분리 자산의 토지 취득일(안분 전용). 호출자는 split 장특 경로뿐이다. */
+  landAcquisitionDate?: Date;
   /** 세액감면 계열 전용 */
   calculatedTax?: number;
   /** §97의5 — 「소득세법」 §90① 감면세액 산식 입력 (양도소득금액·기본공제·과세표준) */
@@ -56,6 +58,10 @@ function isRentalVariant(r: TransferReduction): r is RentalReductionVariant {
 /** Phase 1 stub(type만 오던 시절) 또는 본 필드 미입력 항목은 평가 제외 — 시한 검증만 받던 기존 동작 보존 */
 function hasSubstantiveFields(r: RentalReductionVariant): boolean {
   return r.registrationDate !== undefined || r.rentalStartDate !== undefined;
+}
+
+function landDateDiffers(ctx: Rental97EngineContext): boolean {
+  return !!ctx.landAcquisitionDate && !!ctx.acquisitionDate && ctx.landAcquisitionDate.getTime() !== ctx.acquisitionDate.getTime();
 }
 
 function buildInput(r: RentalReductionVariant, ctx: Rental97EngineContext): Rental97EvaluationInput {
@@ -90,6 +96,9 @@ function buildInput(r: RentalReductionVariant, ctx: Rental97EngineContext): Rent
     case "rental_97_3":
       return {
         ...base,
+        // 토지·건물 취득일이 다르면 자산 카드의 취득시 기준시가(한 시점 값)를 E로 대신 쓰지 않는다 — E는 각 취득일 값의 합계다(⑧과 같은 규칙).
+        stdPriceAtAcquisition: landDateDiffers(ctx) ? r.stdPriceAtAcquisition : base.stdPriceAtAcquisition,
+        landAcquisitionDate: ctx.landAcquisitionDate,
         officialPriceAtStart: r.officialPriceAtStart,
         isNationalHousingScale: r.isNationalHousingScale,
         // PR-B — 대통령령 제29241호 부칙 §2② 사용자 확인. ⚠️ 명시 매핑.

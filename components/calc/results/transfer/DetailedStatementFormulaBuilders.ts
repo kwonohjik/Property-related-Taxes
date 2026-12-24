@@ -24,6 +24,8 @@ import { ALLOCATION_DENOMINATOR_ZERO_FULL_NOTICE, ALLOCATION_NONPOSITIVE_DENOMIN
 import { selfBuiltPenaltyBasisFormula } from "@/lib/tax-engine/transfer-tax-self-built-display";
 import type { PerPropertyBreakdown } from "@/lib/tax-engine/types/transfer-aggregate.types";
 import { lossOffsetPartName } from "@/lib/tax-engine/transfer-tax-split-display";
+import { splitPartLthdExpr } from "@/lib/tax-engine/transfer-tax-split-display";
+import { sumSplitLthdAmounts } from "@/lib/tax-engine/transfer-tax-split-display";
 import type { LossOffsetGiverPart } from "@/lib/tax-engine/transfer-tax-split-display";
 import { lthdRemainderText } from "@/lib/tax-engine/lthd-same-piece";
 import { resolveBreakdownLthdExclusionLabel } from "./filing-form-codes";
@@ -179,6 +181,17 @@ export function buildLthFormula(
   // RO2612 r2-transfer-changed-02 — 가업상속공제 자산(§95④ 후단)은 부분별 공제율이라 «공제액 ÷ 과세대상양도차익» 혼합율 하나로 적지 않는다(단건 명세서·FB 카드와 같은 축).
   const fbSlices = p.fbLthdDetail?.basis === "slice_gain" ? p.fbLthdDetail : undefined;
   if (fbSlices) return fbSliceLthFormula(fbSlices, p.longTermHoldingDeduction);
+  // 토지·건물 분리 + 조특법 §97의3·§97의4 — 파트·임대분마다 공제율이 달라 혼합율 하나로 적지 않는다(단건 step과 같은 산식).
+  const sd = p.splitDetail;
+  if (sd && (sd.land.rental97Lthd || sd.building.rental97Lthd) && sumSplitLthdAmounts(sd, p.longTermHoldingDeduction)) {
+    const nb = sd.nonBusinessLandPart?.longTermDeduction ?? 0;
+    const terms = [
+      ...(sd.selfOwns !== "building_only" ? [`토지분 ${splitPartLthdExpr(sd.land)}`] : []),
+      ...(sd.selfOwns !== "land_only" ? [`건물분 ${splitPartLthdExpr(sd.building)}`] : []),
+      ...(nb > 0 ? [`배율초과 부수토지분 ${fmt(nb)}`] : []),
+    ];
+    return `${terms.join(" + ")} → 합계 ${fmt(p.longTermHoldingDeduction)}`;
+  }
   // 과세대상양도차익 — 자산별 정본 leaf(`assetTaxableGain`). 종전 인라인 `차손이면 transferGain`은 배율 초과분 이익 자산의 분모를 차손으로 잡았다(R-c10-02).
   const lth = p.longTermHoldingDeduction;
   const taxable = assetTaxableGain(p);

@@ -254,6 +254,42 @@ export function Rental97DetailCard({ detail, effectLabel, calculatedTax, aggrega
           )}
         </div>
 
+        {/* 토지·건물 분리 자산 — 파트마다 일반 공제율이 달라 파트별로 푼다 */}
+        {lthdEffect.splitParts && (
+          <div className="rounded bg-white/70 dark:bg-white/5 border border-violet-100 dark:border-violet-800/30 p-2.5 text-xs space-y-1.5" data-testid="rental97-split-parts">
+            <p className="text-xs font-semibold text-violet-800 dark:text-violet-300">
+              {specialHypothetical ? "특례 적용 시 " : ""}장기보유특별공제 산출근거 (토지·건물별)
+            </p>
+            <p className="text-muted-foreground">
+              {lthdEffect.overrideRate !== undefined
+                ? "임대기간 분 양도차익 × 특례 공제율 + 그 밖의 양도차익 × 토지·건물 각각의 일반 공제율"
+                : "양도차익 × (토지·건물 각각의 일반 공제율 + 추가 공제율)"}
+            </p>
+            {lthdEffect.splitParts.map((p) => (
+              <p key={p.part} className="font-mono font-semibold text-violet-900 dark:text-violet-200">
+                {p.part === "land" ? "토지 " : "건물 "}
+                {lthdEffect.overrideRate !== undefined
+                  ? `${formatN(p.rentalGain ?? 0)} × ${formatRate(lthdEffect.overrideRate)}` +
+                    ((p.nonRentalGain ?? 0) > 0 ? ` + ${formatN(p.nonRentalGain!)} × ${formatRate(p.baseRate)}` : "")
+                  : `${formatN(p.gain)} × (${formatRate(p.baseRate)} + ${p.baseRate > 0 ? formatRate(lthdEffect.additionalRate ?? 0) : "0%"})`}
+                {p.remainder > 0 ? ` + 절사 잔액 ${formatN(p.remainder)}` : ""}
+                {` = ${formatN(p.deduction)}`}
+              </p>
+            ))}
+            {specialNotApplied && (
+              <p className="text-muted-foreground">
+                적용한 장기보유특별공제(일반 공제율) = {formatN(lthdEffect.deductionWithoutSpecial!)}
+              </p>
+            )}
+          </div>
+        )}
+        {lthdEffect.splitProrationAssumed && (
+          <p className="text-micro text-violet-700 dark:text-violet-400" data-testid="rental97-split-proration-assumed">
+            ※ 토지와 건물의 취득일이 달라, 안분의 취득일 기준시가를 각 취득일 기준시가의 합계로 보고 하나의 비율을 두 파트에 적용했습니다 — 이 방법을 정한
+            규정·해석례를 찾지 못해 확인이 필요합니다.
+          </p>
+        )}
+
         {/* 산출근거 — 라벨 산식 + 값 대입 (§77의2 카드와 동일 규약) */}
         {hasLthdEcho && (
           <div className="rounded bg-white/70 dark:bg-white/5 border border-violet-100 dark:border-violet-800/30 p-2.5 text-xs space-y-1.5">
