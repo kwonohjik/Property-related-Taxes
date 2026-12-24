@@ -167,7 +167,7 @@ export function computeRedevelopmentSplit(
   // ─ Step B′: 「소득세법」 §97②2호 단서 (2026-12-23 B안) ─
   // 가목(환산취득가액 + 개산공제) < 나목(자본적지출·양도비 합계)이면 나목을 필요경비로 한다 — 환산취득가액·개산공제를 빼지 않고
   // 나목 전액을 인가 전 분 필요경비 자리(택일의 실비 쪽)에 둔다. 그러면 아래 Step C와 각 분기(수령의 나목·청산금분 안분 포함)가
-  // 단독 신고(`computeAptReceive` receiveOnly)와 같은 모양으로 흐른다. 나목은 오케스트레이터가 환산 · 부담부증여 아님일 때만 싣는다.
+  // 단독 신고(`computeAptReceive` receiveOnly)와 같은 모양으로 흐른다. 나목은 오케스트레이터가 환산일 때만 싣는다.
   const conversionProviso = compareRedevConversionProviso(
     input.conversionProvisoDirectSide,
     oldAcquisitionPrice,
@@ -223,7 +223,7 @@ export function computeRedevelopmentSplit(
       carryoverGiftTaxApplied,
       carryoverGiftTaxCap,
       carryoverGiftTaxExpense: input.carryoverGiftTaxExpense,
-      conversionProvisoEligible: input.debtFraction === undefined && valuationMeta?.method.startsWith("estimated") === true,
+      conversionProvisoEligible: valuationMeta?.method.startsWith("estimated") === true,
     }));
   }
 
@@ -271,7 +271,7 @@ interface BranchArgs {
   carryoverGiftTaxCap?: number;
   /** 증여세 한도를 나목 기준으로 다시 잡기 위한 한도 전 값 — 단독 신고 §97②2호 단서 전용. */
   carryoverGiftTaxExpense?: number;
-  /** §97②2호 단서 비교 대상 — §166③ 환산이고 부담부증여가 아닐 때만. */
+  /** §97②2호 단서 비교 대상 — §166③ 환산일 때만. */
   conversionProvisoEligible?: boolean;
 }
 

@@ -49,6 +49,7 @@ import {
  */
 export interface SecuritiesTaxParams {
   marketType: StockTransferInput["marketType"];
+  otherAssetKind?: StockTransferInput["otherAssetKind"];
   isKOTCTrading: boolean;
   /**
    * 미제공 시 과거 거래일 경고 생략 (C-09 게이트 건너뜀).
@@ -126,6 +127,11 @@ export function calcSecuritiesTransactionTax(
 ): SecuritiesTransactionTaxResult {
   const { marketType, isKOTCTrading, transferDate } = params;
   const isOnMarket = params.isOnMarketTransaction ?? true; // 3중 패턴 default
+
+  // 시설물이용권(회원권) — 이용권은 주권이 아니라 증권거래세가 없다. 주주회원권은 주권이라 아래 비상장 세율을 따른다.
+  if (marketType === "other_asset" && params.otherAssetKind === "facility_right") {
+    return { ...buildZeroResult(), rateReference: "시설물이용권 — 증권거래세 과세대상 아님" };
+  }
 
   // ── STEP 1: 기타자산 = 비상장주식 ──────────────────────────────
   // 증권거래세법 §2 본문은 「주권 또는 지분의 양도」를 과세대상으로 하고 소득세법상 분류를 묻지 않는다.

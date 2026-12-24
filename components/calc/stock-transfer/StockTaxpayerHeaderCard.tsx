@@ -23,6 +23,8 @@ interface StockTaxpayerHeaderCardProps {
   securityCode?: string;
   brokerage?: string;
   transferDate: string;
+  /** 이름 줄의 라벨 (회원권이면 「회원권」) */
+  nameLabel?: string;
 }
 
 function formatDate(dateStr: string): string {
@@ -44,6 +46,7 @@ export function StockTaxpayerHeaderCard({
   securityCode,
   brokerage,
   transferDate,
+  nameLabel = "종목명",
 }: StockTaxpayerHeaderCardProps) {
   const { profile, loading, mode } = useUserProfile();
   const { activeClientId } = useProfessionalStore();
@@ -119,7 +122,7 @@ export function StockTaxpayerHeaderCard({
           {/* 종목 정보 */}
           <div className="space-y-1">
             <div className="flex gap-2">
-              <span className="text-slate-600 dark:text-slate-400 w-20 shrink-0">종목명</span>
+              <span className="text-slate-600 dark:text-slate-400 w-20 shrink-0">{nameLabel}</span>
               <span className="font-medium text-slate-800 dark:text-slate-200">
                 {securityName || "—"}
                 {securityCode && (

@@ -16,6 +16,7 @@ import { BgPreDeemedThreeWayRows } from "@/components/calc/results/transfer/BgPr
 import { BgNecessaryExpenseRow, BUNDLE_CARD_EXPENSE_IDS } from "@/components/calc/results/transfer/BgNecessaryExpenseRow";
 import { BgRedevSuccessorExpenseRow } from "@/components/calc/results/transfer/BgNecessaryExpenseRow";
 import { BgRedevFilingExpenseRows } from "@/components/calc/results/transfer/BgRedevFilingExpenseRows";
+import { BgRedevSec166ProvisoRows } from "@/components/calc/results/transfer/BgRedevSec166ProvisoRows";
 import { BgPreDeemedPartsRows } from "@/components/calc/results/transfer/BgPreDeemedAcqRows";
 import type {
   TransferBurdenedGiftAcquisitionMethodUsed,
@@ -76,13 +77,17 @@ export function BgBundleCardAcqRows({
                   ? "토지·건물별 — 의제취득일 전 파트는 ①②③ 중 큰 금액"
                   : b.preDeemed?.basis === "deemed_std"
                     ? "의제취득일 기준시가"
-                    : methodLabels[b.acquisitionMethodUsed]}
+                    : c.redevSec166
+                      ? "환산취득가액 · 시행령 §166③"
+                      : methodLabels[b.acquisitionMethodUsed]}
               </td>
             </tr>
             {b.preDeemed?.basis === "three_way" ? (
               <BgPreDeemedThreeWayRows bg={b} isRedev={c.redevFilingAcquisition !== undefined} redevSec166={c.redevSec166} />
             ) : b.preDeemed?.basis === "three_way_parts" ? (
               <BgPreDeemedPartsRows bg={b} methodLabels={methodLabels} />
+            ) : c.redevSec166?.provisoApplied ? (
+              <BgRedevSec166ProvisoRows proviso={c.redevSec166.provisoApplied} />
             ) : (
               <tr data-testid="bg-bundle-card-acquisition">
                 <td className="py-1 pr-2 pl-3">
@@ -93,7 +98,7 @@ export function BgBundleCardAcqRows({
                       ? `${acqName} = ${basis.name}${share} ${fmt(basis.value)} × 채무비율 ${rate}`
                       : `${acqName} (채무비율 ${rate})`}
                 </td>
-                <td className="text-right font-mono tabular-nums whitespace-nowrap">{fmt(acqOf(b))}</td>
+                <td className="text-right font-mono tabular-nums whitespace-nowrap">{fmt(c.redevSec166?.acquisition ?? acqOf(b))}</td>
               </tr>
             )}
             {/* 필요경비 — 실비·개산공제·환산 단서 나목 모두(재개발 카드는 아래 신고서 필요경비 줄이 맡고, 파트별 3자 max는 파트 줄이 이미 있다) */}

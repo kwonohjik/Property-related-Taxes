@@ -7,6 +7,7 @@
 
 import type { StockTransferInput, StockTransferResult } from "./types/stock-transfer.types";
 import { evaluateMarketSample, isMarketSampleAllowedMarket } from "./stock-valuation-market-sample";
+import { isFacilityRight } from "./stock-facility-right";
 import { adjustShareCountAndCost } from "./stock-capital-adjustments";
 import { resolveStockDeemedDate } from "./stock-deemed-acquisition-date";
 
@@ -58,6 +59,7 @@ export function buildPr2Detail(
       acquisitionDateLabel: isDeemedApplied ? "의제취득일" : isDonorSample ? "증여자 취득일" : "취득일",
       acquisitionMarketSamplePrice: input.acquisitionMarketSamplePrice,
       acquisitionMarketSampleDate: input.acquisitionMarketSampleDate,
+      isAppraisal: isFacilityRight(input) && input.facilityEstimateBasis === "appraisal",
     });
     if (msResult.acquisitionApplied) {
       marketSampleDetail = {
@@ -65,6 +67,7 @@ export function buildPr2Detail(
         acquisitionPerShare: msResult.acquisitionPerShare,
         acquisitionDeltaDays: msResult.acquisitionDeltaDays,
         acquisitionOverThreeMonths: msResult.acquisitionOverThreeMonths,
+        ...(isFacilityRight(input) && input.facilityEstimateBasis === "appraisal" ? { isAppraisal: true } : {}),
         warnings: msResult.warnings,
       };
       warningsDelta.push(...msResult.warnings);

@@ -243,9 +243,9 @@ describe("SS §104①9호 집합 단일 소스", () => {
 
   it("SS-3: 🔑 집합의 원소는 실제로 9호 세율을 탄다 — 같은 과세표준에서 비-9호보다 정확히 10%p 높다", () => {
     const BASE = 300_000_000;
-    const plain = applyStockTaxRate(BASE, "other_asset_block_shareholder", false, false);
+    const plain = applyStockTaxRate(BASE, "other_asset_block_shareholder", false, false, new Date("2026-01-01"));
     for (const cat of NBL_HEAVY_CORP_CATEGORIES) {
-      const nbl = applyStockTaxRate(BASE, cat, false, false);
+      const nbl = applyStockTaxRate(BASE, cat, false, false, new Date("2026-01-01"));
       expect(Math.round((nbl.appliedRate - plain.appliedRate) * 100)).toBe(10);
       expect(nbl.calculatedTax).toBeGreaterThan(plain.calculatedTax);
     }

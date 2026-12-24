@@ -25,6 +25,8 @@ import { CapitalAdjustmentsBlock } from "@/components/calc/stock-transfer/Capita
 import { AcquisitionLotsMatrix } from "@/components/calc/stock-transfer/AcquisitionLotsMatrix";
 import { ForeignStockPriceBlock } from "@/components/calc/stock-transfer/ForeignStockPriceBlock";
 import { ExitTaxHoldingsBlock } from "@/components/calc/stock-transfer/ExitTaxHoldingsBlock";
+import { MembershipPriceBlock } from "@/components/calc/stock-transfer/MembershipPriceBlock";
+import { isFacilityRight } from "@/lib/tax-engine/stock-transfer/stock-facility-right";
 import { RelatedPartyPriceBlock } from "@/components/calc/stock-transfer/RelatedPartyPriceBlock";
 import { AcquisitionAddBackCards } from "@/components/calc/stock-transfer/AcquisitionAddBackCards";
 import { evaluateStockTaxedGiftForm } from "@/lib/calc/stock-taxed-gift-163-10-form";
@@ -179,6 +181,9 @@ export function Step2({ form, onChange, isMultiFiling = false }: Step2Props) {
   if (form.marketType === "exit_tax") {
     return <ExitTaxHoldingsBlock form={form} onChange={onChange} />;
   }
+
+  // 회원권 — 1건 총액과 시가표준액만 받는다(주식수·교환·보충평가 칸은 body에 실리지 않는다)
+  if (isFacilityRight(form)) return <MembershipPriceBlock form={form} onChange={onChange} />;
 
   return (
     <div className="space-y-8">

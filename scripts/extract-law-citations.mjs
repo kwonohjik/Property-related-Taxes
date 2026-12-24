@@ -26,7 +26,7 @@ const CONFIG = {
     ROOTS: ["components/calc/stock-transfer"],
     RESULTS_DIRS: [],
     RESULTS_FILES: [
-      "StockTransferTaxResultView.tsx", "StockTransferTaxResultViewHelpers.tsx",
+      "StockTransferTaxResultView.tsx", "StockTransferExemptResult.tsx", "StockTransferTaxResultViewHelpers.tsx",
       "PostListingDetailCard.tsx", "StockTransferPenaltySection.tsx",
       "ListedStockBesshiResultSection.tsx", "UnlistedStockBesshiResultSection.tsx",
       "ForeignStockResultCard.tsx", "UnlistedStockSimpleValuationSection.tsx",

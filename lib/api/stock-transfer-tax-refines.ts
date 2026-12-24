@@ -18,6 +18,8 @@ import { refineStockFamilyBusiness } from "./stock-transfer-tax-refines-family-b
 import { refineStockRelatedPartyPrice } from "./stock-transfer-tax-schema-related-party-price";
 import { refineStockTaxedGift } from "./stock-transfer-tax-schema-taxed-gift";
 import { refineSplitAcquisition } from "./stock-transfer-split-acquisition-schema";
+import { refineFacilityRight } from "./stock-transfer-tax-refines-facility";
+import { isFacilityRight } from "@/lib/tax-engine/stock-transfer/stock-facility-right";
 import { isSection94_4Asset } from "@/lib/tax-engine/stock-transfer/stock-deemed-acquisition-date";
 import { isPreDeemedLotBeforePpiSeries, PRE_DEEMED_LOT_BEFORE_PPI_MESSAGE } from "@/lib/tax-engine/stock-transfer/stock-pre-deemed-acquisition";
 import {
@@ -145,6 +147,12 @@ export function addStockRefines(
         path: ["filingViolation"],
         message: "부정행위·국제거래 가산세는 신고 위반(과소신고 또는 무신고)이 전제됩니다. 신고 위반 여부를 선택하세요.",
       });
+    }
+
+    // 회원권(시설물이용권) — 아래는 모두 주식 전용 규칙이다. 필요한 입력·차단은 ⑧과 같은 leaf가 정한다.
+    if (isFacilityRight(data)) {
+      refineFacilityRight(data as Record<string, unknown>, ctx);
+      return;
     }
 
     /**

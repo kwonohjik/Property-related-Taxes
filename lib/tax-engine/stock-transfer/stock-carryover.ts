@@ -19,10 +19,11 @@
  *
  * ⚠️ 이 되돌림을 빼면 「배제됐는데 세율만 소급」하는 과소과세가 된다(계획서 P-2).
  *
- * ## ⚠️ 기타자산은 대상이 아니다
+ * ## ⚠️ 기타자산은 **나목(시설물이용권)만** 대상이다
  *
- * 영 §163의2①이 확장하는 자산은 §94①**2호가목**과 §94①**4호나목**(= **시설물이용권**)인데,
- * 이 엔진의 기타자산은 4호 **다목·라목**이다(계획서 §1.2).
+ * 영 §163의2①이 확장하는 자산은 §94①**2호가목**과 §94①**4호나목**(= **시설물이용권**)이다.
+ * 4호 **다목·라목** 주식은 대상이 아니다(계획서 §1.2). 나목은 주식(3호)과 기간이 다르다 —
+ * 1년이 아니라 부동산과 같은 10년(2023.1.1. 전 증여분 5년)이고, 2025.1.1. 증여분 게이트도 없다.
  *
  * Layer 2 (Pure Engine): DB 직접 호출 없음. 세액 계산 함수는 매개변수로 주입받는다.
  */
@@ -30,6 +31,8 @@
 import { actualAcquisitionPerShare } from "./stock-actual-acquisition";
 import { isCarryoverRelationExcluded } from "../carryover-donor-death";
 import { isStockCarryoverEra, isWithinCarryoverPeriod } from "../data/carryover-scope-era";
+import { isFacilityRight } from "./stock-facility-right";
+import { isWithinFacilityCarryoverPeriod } from "./stock-facility-right-carryover";
 import { isBookLostAtAcquisition } from "./gift-acquisition-163-9";
 import { isGiftLikeEstimationBlocked } from "./gift-acquisition-163-9";
 import { assertStockRelatedPartyAcquisitionBeforeCarryoverReset } from "./stock-related-party-adjust";
@@ -55,7 +58,7 @@ export const MAX_CARRYOVER_ITEMS = 10;
  * §97의2① 대상 여부. **다섯 축을 모두 통과해야 한다.**
  *
  *   ⓐ 취득원인이 `carryover_gift`     — 사용자의 §97의2① 해당 **선언**
- *   ⓑ 기타자산이 아닐 것              — 영 §163의2①(계획서 §1.2)
+ *   ⓑ 기타자산이 아닐 것              — 영 §163의2①(계획서 §1.2). 나목 시설물이용권은 별도 기간으로 판정
  *   ⓒ 증여일 ≥ 2025-01-01             — 부칙 제20615호 §8 「시행 이후 **증여받는 자산**부터」
  *   ⓓ 양도일 − 증여일 ≤ **1년**        — §97의2① 괄호(주식은 10년이 아니다)
  *   ⓔ **관계 요건**                    — 배우자 사별 제외 · 직계존비속 양도 당시 사망 제외 ·
@@ -69,6 +72,13 @@ export const MAX_CARRYOVER_ITEMS = 10;
  */
 export function isStockCarryoverEligible(input: StockTransferInput): boolean {
   if (input.acquisitionCause !== "carryover_gift") return false;
+  if (isFacilityRight(input)) {
+    return (
+      input.donorAcquisitionDate !== undefined &&
+      isWithinFacilityCarryoverPeriod(input.acquisitionDate, input.transferDate) &&
+      !isCarryoverRelationExcluded(input.donorRelation, input.donorDeceased, input.transferDate)
+    );
+  }
   if (input.marketType === "other_asset") return false; // ⓑ
   if (!input.donorAcquisitionDate) return false;
   if (!isStockCarryoverEra(input.acquisitionDate)) return false; // ⓒ
@@ -366,6 +376,7 @@ function buildStockScenarioABase(
       acquisitionMarketSamplePrice: input.donorAcquisitionMarketSamplePrice,
       acquisitionMarketSampleDate: input.donorAcquisitionMarketSampleDate,
       acquisitionStdPriceOverridePerShare: input.donorAcquisitionStdPrice ?? 0,
+      ...(isFacilityRight(input) ? { facilityStdPriceAtAcquisition: input.donorAcquisitionStdPrice } : {}),
       expenseMode: "estimated",
       carryoverGiftTaxExpense: giftTaxIncluded,
       carryoverOutcome: "applied",
@@ -402,6 +413,7 @@ function buildStockScenarioABase(
           acquisitionDatePriceAvg1Month: donorStd,
           // 취득측 보충평가(비상장·거래정지)를 우회하고 이 값을 취득기준시가로 확정한다
           acquisitionStdPriceOverridePerShare: donorStd,
+          ...(isFacilityRight(input) ? { facilityStdPriceAtAcquisition: donorStd } : {}),
         }
       : {}),
     // ①2호 — 환산 모드에서도 증여자 자본적지출은 **나목(자본적지출+양도비)** 의 일부다.

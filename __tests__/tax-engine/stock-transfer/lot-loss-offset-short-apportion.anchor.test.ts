@@ -40,8 +40,8 @@ function run(lots: Lot[], o: Partial<StockTransferInput> = {}) {
 function expectedTax(taxBase: number, shortNet: number, totalNet: number): number {
   const shortBase = Math.floor((taxBase * shortNet) / totalNet);
   const t =
-    (shortBase > 0 ? applyStockTaxRate(shortBase, "listed_major", false, true).calculatedTax : 0) +
-    (taxBase - shortBase > 0 ? applyStockTaxRate(taxBase - shortBase, "listed_major", false, false).calculatedTax : 0);
+    (shortBase > 0 ? applyStockTaxRate(shortBase, "listed_major", false, true, new Date("2026-01-01")).calculatedTax : 0) +
+    (taxBase - shortBase > 0 ? applyStockTaxRate(taxBase - shortBase, "listed_major", false, false, new Date("2026-01-01")).calculatedTax : 0);
   return Math.floor(t / 10) * 10;
 }
 

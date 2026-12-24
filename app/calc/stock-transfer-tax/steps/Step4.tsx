@@ -31,6 +31,7 @@ import type { ForeignStockResult } from "@/lib/tax-engine/stock-transfer/types/f
 import type { ExitTaxResult } from "@/lib/tax-engine/stock-transfer/types/exit-tax.types";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
 import type { StockAggregateMeta } from "@/components/calc/stock-transfer/StockFilingFormTableHelpers";
+import { isFacilityRight } from "@/lib/tax-engine/stock-transfer/stock-facility-right";
 import { effectiveTransferDate } from "@/lib/calc/stock-effective-transfer-date";
 
 interface Step4Props {
@@ -52,7 +53,10 @@ interface Step4Props {
 }
 
 export function Step4({ result, form, error, isLoading, onCalculate, aggregate, aggregateSummary }: Step4Props) {
-  const shareCount = parseInt(form.shareCount || "0", 10);
+  // 회원권은 1건 총액이라 주식 전용 값(주식수·장부분실 액면가·행-수준 평가·종목코드·시세 조회)이 없다 —
+  // 주식에서 바꾼 폼에 남은 값이 결과에 「역산 1주당 단가」 등으로 새지 않게 한다
+  const isFacility = isFacilityRight(form);
+  const shareCount = isFacility ? 0 : parseInt(form.shareCount || "0", 10);
 
   // 결과 화면 진입 시 자동 계산 — result/error/loading 모두 비어 있을 때 1회 실행.
   // 사용자 액션(다음·결과 보기·사이드바 4 클릭)으로 step 3 도달 시 즉시 결과 표시.
@@ -76,15 +80,15 @@ export function Step4({ result, form, error, isLoading, onCalculate, aggregate, 
     isFraudulent: form.isFraudulent,
     isInternationalTransaction: form.isInternationalTransaction,
     transferActualInputMode: form.transferActualInputMode || "total",
-    unlistedValuationMode: form.unlistedValuationMode || "simple",
-    acqFaceValueOnly: form.acqFaceValueOnly === true,
+    unlistedValuationMode: isFacility ? "simple" : form.unlistedValuationMode || "simple",
+    acqFaceValueOnly: !isFacility && form.acqFaceValueOnly === true,
     perShareTransferPrice: parseAmount(form.perShareTransferPrice),
     securityName: form.securityName,
-    securityCode: form.securityCode,
+    securityCode: isFacility ? "" : form.securityCode,
     brokerage: form.brokerage,
     transferDate: effectiveTransferDate(form), // 분할 = 가장 이른 매도 lot 일자(엔진 양도일)
     accountNumberMasked: form.accountNumberMasked,
-    kiwoomLastFetchedAt: form.kiwoomLastFetchedAt,
+    kiwoomLastFetchedAt: isFacility ? undefined : form.kiwoomLastFetchedAt,
   };
 
   /**

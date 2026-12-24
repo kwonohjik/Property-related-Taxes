@@ -16,6 +16,8 @@ import {
 } from "@/lib/tax-engine/legal-codes/stock";
 import { resolveThresholdFromDate } from "./stock-rate-tables";
 import { isStockCarryoverEra, isWithinCarryoverPeriod } from "../data/carryover-scope-era";
+import { isFacilityRight } from "./stock-facility-right";
+import { isWithinFacilityCarryoverPeriod } from "./stock-facility-right-carryover";
 import { resolveStockDeemedDate } from "./stock-deemed-acquisition-date";
 
 // ============================================================
@@ -73,10 +75,13 @@ export function calcHoldingPeriod(input: StockTransferInput): HoldingPeriodResul
       //   ⓐ 증여일 ≥ 2025-01-01 (부칙 법률 제20615호 §8 — "시행 이후 **증여받는** 자산부터")
       //   ⓑ 양도일부터 소급 **1년** 이내 증여 (§97의2① 괄호 — 주식은 10년이 아니라 1년)
       // 게이트를 못 넘으면 §97의2①에 해당하지 않으므로 본문 원칙(수증일)으로 돌아간다.
+      // 시설물이용권(§94①4호 나목)은 주식 게이트 대신 10년(2023.1.1. 전 증여 5년) 기간을 쓴다.
       if (
         donorAcquisitionDate &&
-        isStockCarryoverEra(acquisitionDate) &&
-        isWithinCarryoverPeriod(acquisitionDate, transferDate, "stock")
+        (isFacilityRight(input)
+          ? isWithinFacilityCarryoverPeriod(acquisitionDate, transferDate)
+          : isStockCarryoverEra(acquisitionDate) &&
+            isWithinCarryoverPeriod(acquisitionDate, transferDate, "stock"))
       ) {
         startDate = donorAcquisitionDate;
         appliedRule = STOCK.SECTION_104_2_2_GIFT_START;

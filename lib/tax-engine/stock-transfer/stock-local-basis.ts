@@ -7,23 +7,25 @@
  * 국세 9호 표와 지방 9호 표로 구한 세액의 **차이만** 종전 산출세액에 더한다 — 두 표가 같으면 차이가 0이라 종전 값과 같다.
  */
 import { LOCAL_NON_BUSINESS_ADDON_RATE } from "@/lib/tax-engine/data/local-surcharge-rate-history";
-import { BASIC_PROGRESSIVE_BRACKETS, NBL_HEAVY_CORP_BRACKETS, NBL_HEAVY_CORP_CATEGORIES } from "./stock-rate-tables";
+import { NBL_HEAVY_CORP_CATEGORIES } from "./stock-rate-tables";
+import { basicProgressiveBracketsFor, nblHeavyCorpBracketsFor, type ProgressiveBrackets } from "./stock-basic-progressive-era";
 import { applyClause168_2, floorTen } from "./stock-transfer-helpers";
 import { calcProgressiveTaxFromBrackets } from "./stock-transfer-rate-calc";
 import type { StockTransferResult } from "./types/stock-transfer.types";
 
 /** 지방 9호 표(국세 눈금) = 기본세율 + 지방 가산율. 세율은 소수 2자리라 정수(%p)를 거쳐 오차를 없앤다. */
-const LOCAL_NBL_HEAVY_CORP_BRACKETS = BASIC_PROGRESSIVE_BRACKETS.map((b) => ({
-  max: b.max,
-  rate: Math.round(b.rate * 100 + LOCAL_NON_BUSINESS_ADDON_RATE * 100) / 100,
-  deduction: b.deduction,
-})) as readonly { max?: number; rate: number; deduction: number }[];
+const localNblHeavyCorpBrackets = (transferDate: Date): ProgressiveBrackets =>
+  basicProgressiveBracketsFor(transferDate).map((b) => ({
+    max: b.max,
+    rate: Math.round(b.rate * 100 + LOCAL_NON_BUSINESS_ADDON_RATE * 100) / 100,
+    deduction: b.deduction,
+  }));
 
 /** 과세표준에 지방 9호 표를 적용한 세액 − 국세 9호 표를 적용한 세액. 9호가 아니면 0. 국세 산출세액과 **같은 함수**로 구한다(끝수 처리가 다르면 10원 어긋난다). */
-export function clause9LocalDelta(taxBase: number, taxCategory: StockTransferResult["taxCategory"]): number {
+export function clause9LocalDelta(taxBase: number, taxCategory: StockTransferResult["taxCategory"], transferDate: Date): number {
   if (!NBL_HEAVY_CORP_CATEGORIES.has(taxCategory)) return 0;
-  const taxOf = (b: typeof LOCAL_NBL_HEAVY_CORP_BRACKETS) => floorTen(calcProgressiveTaxFromBrackets(taxBase, b).tax);
-  return taxOf(LOCAL_NBL_HEAVY_CORP_BRACKETS) - taxOf(NBL_HEAVY_CORP_BRACKETS);
+  const taxOf = (b: ProgressiveBrackets) => floorTen(calcProgressiveTaxFromBrackets(taxBase, b).tax);
+  return taxOf(localNblHeavyCorpBrackets(transferDate)) - taxOf(nblHeavyCorpBracketsFor(transferDate));
 }
 
 /**
@@ -36,10 +38,11 @@ export function stockLocalBasisOf(a: {
   taxBase: number;
   taxCategory: StockTransferResult["taxCategory"];
   grossCalculatedTax: number;
+  transferDate: Date;
   clause168_2Applicable: boolean;
   priorMajorShareholderTax: number | undefined;
 }): NonNullable<StockTransferResult["localBasis"]> | undefined {
-  const delta = clause9LocalDelta(a.taxBase, a.taxCategory);
+  const delta = clause9LocalDelta(a.taxBase, a.taxCategory, a.transferDate);
   if (delta === 0) return undefined;
   const r = applyClause168_2(Math.max(0, a.grossCalculatedTax + delta), a.clause168_2Applicable, a.priorMajorShareholderTax);
   return { calculatedTax: r.calculatedTax, clause168_2Deducted: r.deducted };
@@ -52,6 +55,8 @@ export function stockLocalBasisOf(a: {
  */
 export function totalLocalBasisTax(a: {
   items: readonly StockTransferResult[];
+  /** 세율표를 고르는 양도일 — 한 과세기간이라 어느 종목의 것이어도 같다 */
+  transferDate: Date;
   totalCalculatedTax: number;
   comparative?: { itemSumTax: number; clause1Tax: number; clause2Tax: number; aggregatedTax: number; clause9TaxBase: number };
   /** 비교과세 뒤에 뺀 영 §168② 차감액 합계(국세) */
@@ -62,7 +67,7 @@ export function totalLocalBasisTax(a: {
   const itemDelta = diverged.reduce((s, r) => s + r.localBasis!.calculatedTax - r.calculatedTax, 0);
   if (!a.comparative) return Math.max(0, a.totalCalculatedTax + itemDelta);
   // 종목 합은 비교과세 식에서 상쇄된다 — 9호 버킷(합산 과세표준)의 차이만 2호에 넣고 다시 비교한다.
-  const localClause2 = a.comparative.clause2Tax + clause9LocalDelta(a.comparative.clause9TaxBase, diverged[0].taxCategory);
+  const localClause2 = a.comparative.clause2Tax + clause9LocalDelta(a.comparative.clause9TaxBase, diverged[0].taxCategory, a.transferDate);
   const localAggregated = Math.max(a.comparative.clause1Tax, localClause2);
   const localDeducted = a.items.reduce((s, r) => s + (r.localBasis?.clause168_2Deducted ?? r.clause168_2Credit?.deducted ?? 0), 0);
   return Math.max(0, floorTen(a.totalCalculatedTax + (localAggregated - a.comparative.aggregatedTax) - (localDeducted - a.clause168_2Total)));

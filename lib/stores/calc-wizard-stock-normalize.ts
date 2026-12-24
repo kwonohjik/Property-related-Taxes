@@ -24,6 +24,7 @@ import {
 } from "./calc-wizard-stock-store";
 import { normalizeExitTaxFormExtras, normalizeExitTaxHoldings } from "./calc-wizard-stock-normalize-exit";
 import { normalizeStockRelatedPartyFields } from "./calc-wizard-stock-related-party";
+import { normalizeStockFacilitySlice } from "./calc-wizard-stock-facility";
 import { normalizeStockSplitAcqFields } from "./calc-wizard-stock-split-acq";
 import { TAXED_GIFT_PROVISIONS } from "@/lib/tax-engine/stock-transfer/stock-taxed-gift-163-10";
 import { TAXED_GIFT_DIRECTIONS } from "@/lib/tax-engine/stock-transfer/stock-taxed-gift-163-10";
@@ -598,6 +599,7 @@ export function normalizeStockFormData(raw: unknown): StockTransferFormData {
     ...normalizeStockRelatedPartyFields(d),
     // ── 분할로 취득한 주식의 1주당 취득원가(영 §163①5호) — 구형 저장본은 키가 없다 → 꺼짐 ──
     ...normalizeStockSplitAcqFields(d),
+    ...normalizeStockFacilitySlice(d),
   };
   // 과세 무상주도 같은 규약 — 취득가액이 법정(액면가액)이라 추계 모드는 Step 2 라디오가 막는다.
   // 단 의제취득일 전 취득은 영 §176의2④ ①·② 비교라 추계 모드를 보존한다 — 판정에 시장·취득일·분할 여부가

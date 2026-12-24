@@ -270,19 +270,21 @@ const stockOf = (transferDate: string, ratio: number) =>
   } as StockTransferInput);
 
 describe("N-5: 주식 §104①9호 — 양도일만 본다(지정지역 개념 없음)", () => {
-  it("유예 기간 안(2009-03-16 · 2012-06-01 · 2015-12-31) 비율 60% → 9호 아님, 기본세율 93,110,000 · 고지", () => {
-    for (const d of ["2009-03-16", "2012-06-01", "2015-12-31"]) {
+  // 세액은 양도일 당시 §55① 표로 손계산(과세표준 297,500,000) — 2009년 6·16·25·35%, 2012년 6·15·24·35%(3억 초과 38%),
+  // 2014~2016년 6·15·24·35%(1.5억 초과 38%). 9호는 각 구간 +10%p.
+  it("유예 기간 안(2009-03-16 · 2012-06-01 · 2015-12-31) 비율 60% → 9호 아님, 당시 기본세율 · 고지", () => {
+    for (const [d, tax] of [["2009-03-16", 89_985_000], ["2012-06-01", 89_225_000], ["2015-12-31", 93_650_000]] as const) {
       const r = stockOf(d, 0.6);
       expect(r.taxCategory, d).toBe("other_asset_block_shareholder");
-      expect(r.calculatedTax, d).toBe(93_110_000);
+      expect(r.calculatedTax, d).toBe(tax);
       expect(r.warnings?.some((w) => /9호.*유예 기간/.test(w)), d).toBe(true);
     }
   });
-  it("기간 밖(2009-03-15 · 2016-01-01) 비율 60% → 9호 122,860,000 · 고지 없음", () => {
-    for (const d of ["2009-03-15", "2016-01-01"]) {
+  it("기간 밖(2009-03-15 · 2016-01-01) 비율 60% → 9호(당시 기본세율 + 10%p) · 고지 없음", () => {
+    for (const [d, tax] of [["2009-03-15", 119_735_000], ["2016-01-01", 123_400_000]] as const) {
       const r = stockOf(d, 0.6);
       expect(r.taxCategory, d).toBe("other_asset_block_shareholder_nbl");
-      expect(r.calculatedTax, d).toBe(122_860_000);
+      expect(r.calculatedTax, d).toBe(tax);
       expect(r.warnings?.some((w) => /9호.*유예 기간/.test(w)), d).toBeFalsy();
     }
   });

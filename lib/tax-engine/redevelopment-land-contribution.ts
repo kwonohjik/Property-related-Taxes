@@ -116,7 +116,7 @@ export interface RedevLandContribInput {
    * 한도는 인가 전 분 양도차익이고 넘친 몫은 버린다(`redevelopment-split.ts` Step C와 같은 규약). 미전달 = 산입 없음.
    */
   carryoverGiftTaxExpense?: number;
-  /** 「소득세법」 §97②2호 단서 나목(자본적지출·양도비 합계) — 오케스트레이터가 환산 · 부담부증여 아님일 때만 싣는다(2026-12-23 B안). */
+  /** 「소득세법」 §97②2호 단서 나목(자본적지출·양도비 합계) — 오케스트레이터가 환산일 때만 싣는다(2026-12-23 B안). */
   conversionProvisoDirectSide?: number;
 }
 

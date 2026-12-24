@@ -158,20 +158,15 @@ describe("BDX-3 ④ 안내 — 인가 전 필요경비가 실비인 모드: 재�
 });
 
 // 2026-12-23 B안 — 개산공제 모드는 자산 전체의 필요경비가 개산공제뿐이다(「소득세법」 §97②2호). 일반 양도 환산은 같은 호 단서 비교에 쓰도록
-// 인가 전 지출까지 이 칸에 넣게 하고, 부담부증여는 단서 비교가 없어 쓰이지 않는다고 알린다(기준시가 모드는 칸을 숨기고 노랑 안내).
+// 인가 전 지출까지 이 칸에 넣게 한다. 부담부증여 환산도 2026-12-24부터 같은 비교를 한다(기준시가 모드는 칸을 숨기고 노랑 안내).
 describe("BDX-4 ④ 안내 — 인가 전 필요경비가 개산공제인 모드", () => {
   it.each([
     ["일반 양도 완공 아파트 · 환산", genAptEst()],
     ["일반 양도 원조합원 입주권 · 환산", genRightEst()],
+    ["부담부증여 완공 아파트 · K-5", apt({ bgAcquisitionMethod: "converted" })],
   ] as const)("%s — 단서 비교용으로 인가 전 지출까지 넣는다", (_l, a) => {
     const t = notice(a);
     expect(t).toContain(LUMP);
-    expect(t).not.toContain(ACTUAL);
-  });
-
-  it("부담부증여 완공 아파트 · K-5 — 단서 비교가 없어 쓰이지 않는다", () => {
-    const t = notice(apt({ bgAcquisitionMethod: "converted" }));
-    expect(t).toContain("단서 비교가 계산에 반영되지 않으므로");
     expect(t).not.toContain(ACTUAL);
   });
 

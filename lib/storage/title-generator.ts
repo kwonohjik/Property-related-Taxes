@@ -1,3 +1,4 @@
+import { isFacilityRight } from "@/lib/tax-engine/stock-transfer/stock-facility-right";
 import type { LocalTaxType } from "./types";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
@@ -268,7 +269,8 @@ export function generateTitle(
     // 다종목 합산은 저장 taxType이 같아 라벨만으로는 단건과 구분 불가 → "(다종목)" 병기
     // (부동산 다건의 "(다건)"과 같은 층위 — :141).
     const itemCount = extractStockItemCount(inputData);
-    const label2 = itemCount !== null ? `${label} (다종목)` : label;
+    const label2 =
+      itemCount !== null ? `${label} (다종목)` : isFacilityRight(inputData) ? "회원권 양도세" : label;
     const name =
       securityName && itemCount !== null && itemCount > 1
         ? `${securityName} 외 ${itemCount - 1}건`

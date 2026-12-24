@@ -26,6 +26,7 @@ import type { ExitTaxInput, ExitTaxResult } from "./types/exit-tax.types";
 import { calculateForeignStockTaxResolved } from "./foreign-stock-resolved";
 import { calculateExitTax } from "./exit-tax";
 import { classifyStockTransfer } from "./stock-classification";
+import { isFacilityRight } from "./stock-facility-right";
 import { isSection94_4Category } from "./stock-classification";
 import { calcHoldingPeriod, calcBasicDeduction, floorTaxBase, floorTen, applyDeemedAcquisitionDate, buildAppliedThreshold, buildPriorAggregation, isSplitMode } from "./stock-transfer-helpers";
 import { applyClause168_2 } from "./stock-transfer-helpers";
@@ -37,7 +38,8 @@ import {
   isElectronicFilingCreditApplicable,
 } from "../data/electronic-filing-credit-scope";
 import { stockRevisedFilingNotice } from "../data/revised-filing-notice";
-import { NBL_HEAVY_CORP_BRACKETS, NBL_HEAVY_CORP_CATEGORIES } from "./stock-rate-tables";
+import { NBL_HEAVY_CORP_CATEGORIES } from "./stock-rate-tables";
+import { nblHeavyCorpBracketsFor } from "./stock-basic-progressive-era";
 import { stockLocalBasisOf } from "./stock-local-basis";
 import { applyStockTaxRate } from "./stock-transfer-rate-calc";
 import { finalizeStockTax } from "./stock-transfer-finalize";
@@ -329,13 +331,17 @@ export function calculateStockTransferTaxInternal(input: StockTransferInput): St
 
   if (input.carryoverOutcome === "applied") {
     warnings.push(
-      "§97의2① 이월과세 적용 — 취득가액을 증여자 취득 당시 금액으로 승계하고, " +
-        "세율 보유기간도 증여자 취득일부터 계산합니다(§104②2호).",
+      isFacilityRight(input)
+        ? "§97의2① 이월과세 적용 — 취득가액을 증여자 취득 당시 금액으로 계산했습니다."
+        : "§97의2① 이월과세 적용 — 취득가액을 증여자 취득 당시 금액으로 승계하고, " +
+            "세율 보유기간도 증여자 취득일부터 계산합니다(§104②2호).",
     );
   } else if (input.carryoverOutcome === "excluded") {
     warnings.push(
       "§97의2② — 이월과세를 적용하지 않습니다(적용 시 결정세액이 더 적거나 요건 미충족). " +
-        "취득가액은 증여 당시 평가액이고 세율 보유기간도 증여받은 날부터 계산합니다.",
+        (isFacilityRight(input)
+          ? "취득가액은 증여 당시 평가액입니다."
+          : "취득가액은 증여 당시 평가액이고 세율 보유기간도 증여받은 날부터 계산합니다."),
     );
   }
 
@@ -492,6 +498,7 @@ export function calculateStockTransferTaxInternal(input: StockTransferInput): St
       classification.taxCategory,
       input.isSmallMediumEnterprise,
       isShortTermHolding,
+      input.transferDate,
       classification.isExempt, // 비과세 분기에서도 산식 echo
     );
   }
@@ -533,7 +540,7 @@ export function calculateStockTransferTaxInternal(input: StockTransferInput): St
   // STEP 10~12: Finalize (가산세·공제·지방세)
   // ──────────────────────────────────────────────────────────
   const localBasis = stockLocalBasisOf({
-    taxBase, taxCategory: classification.taxCategory, grossCalculatedTax,
+    taxBase, taxCategory: classification.taxCategory, grossCalculatedTax, transferDate: input.transferDate,
     clause168_2Applicable: isClause168_2Applicable, priorMajorShareholderTax: input.priorMajorShareholderTax,
   });
   const finalizeResult = finalizeStockTax(calculatedTax, input, 0, localBasis?.calculatedTax);
@@ -581,7 +588,7 @@ export function calculateStockTransferTaxInternal(input: StockTransferInput): St
     ? computeCross89Adjustment({
         clause8TaxBase: input.crossClause8TaxBase ?? 0,
         clause9TaxBase: taxBase,
-        nbl89Brackets: NBL_HEAVY_CORP_BRACKETS,
+        nbl89Brackets: nblHeavyCorpBracketsFor(input.transferDate),
       })
     : undefined;
 

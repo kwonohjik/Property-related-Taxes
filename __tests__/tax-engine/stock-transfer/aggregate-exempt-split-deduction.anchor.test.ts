@@ -333,7 +333,7 @@ describe("SPLIT-ECHO (#28): split 단일세율 경로의 echo 가 실제 계산�
     expect(r.taxCategory).toBe("unlisted_non_major");
 
     // 비대주주는 lot 에 따라 세율이 갈리지 않는다 → 정본과 동일한 세율·누진공제를 echo 해야 한다.
-    const canonical = applyStockTaxRate(r.taxBase, r.taxCategory, false, false);
+    const canonical = applyStockTaxRate(r.taxBase, r.taxCategory, false, false, new Date("2026-01-01"));
     expect(r.appliedRate).toBe(canonical.appliedRate);
     expect(r.progressiveDeduction).toBe(canonical.progressiveDeduction);
   });
@@ -360,7 +360,7 @@ describe("SPLIT-ECHO (#28): split 단일세율 경로의 echo 가 실제 계산�
     expect(r.lotMatchingDetail).toBeDefined();
     expect(r.taxCategory).toBe("other_asset_heavy_re");
 
-    const canonical = applyStockTaxRate(r.taxBase, r.taxCategory, false, false);
+    const canonical = applyStockTaxRate(r.taxBase, r.taxCategory, false, false, new Date("2026-01-01"));
     expect(r.calculatedTax).toBe(Math.floor(canonical.calculatedTax / 10) * 10);
     expect(r.appliedRate).toBe(canonical.appliedRate);
     // §55 누진공제가 있는 구간인데 종전에는 undefined 였다 → 결과뷰 산식 항등식이 깨졌다.
