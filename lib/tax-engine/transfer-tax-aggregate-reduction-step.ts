@@ -272,7 +272,7 @@ export function aggregateReductions(args: AggregateReductionArgs): AggregateRedu
     }
     if (all > 0) lowRateShare.set("public_expropriation", low / all);
   }
-  const { cappedByType: annuallyCapped, capInfoByType } = applyAnnualLimits(rawByType, limitGroups, lowRateShare);
+  const { cappedByType: annuallyCapped, capInfoByType } = applyAnnualLimits(rawByType, limitGroups, lowRateShare, input.priorReductionUsage);
 
   // §133 5년 누적 한도 추가 capping
   const { fiveYearCappedByType, fiveYearCapInfoByType } = applyFiveYearLimits(
