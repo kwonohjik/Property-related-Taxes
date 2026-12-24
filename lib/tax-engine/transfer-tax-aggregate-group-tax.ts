@@ -15,6 +15,8 @@ import { calcTax, parseRatesFromMap, type TransferTaxInput } from "./transfer-ta
 import { toLocalRates } from "./transfer-tax-rate-calc";
 import { hasPartialNonBusinessLand, resolveSplitAwareTax } from "./transfer-tax-split-rate";
 import type { SplitRatePart, SplitPartRateContext } from "./transfer-tax-split-rate";
+import { splitPartKeyOf } from "./transfer-tax-split-part-seeds";
+import type { SplitPartKey } from "./transfer-tax-split-part-seeds";
 import { publicExpropriationReducedPart } from "./public-expropriation-reduction";
 import type { MultiHouseSurchargeResult } from "./multi-house-surcharge";
 import { clauseBucketKey } from "./transfer-tax-rate-calc";
@@ -65,6 +67,10 @@ const RATE_GROUP_ORDER: readonly RateGroup[] = [
   "unregistered",
 ];
 
+/** 필지별 세율 파트의 세율군 — 파트에 적용된 §104① 호 그대로다(토지 전용이라 단기 · 비사업용 · 기본세율뿐). */
+const parcelClauseGroup = (clause: NonNullable<SplitRatePart["rateClause"]>): RateGroup =>
+  clause === "104-1-2" || clause === "104-1-3" ? "short_term" : clause === "104-1-8" ? "non_business_land" : "progressive";
+
 /**
  * 세율군을 넘는 버킷의 세액을 **세율군별 과세표준 비율**로 나눈다(표시 전용 — 계획서 D-3).
  * 단수(나머지)는 버킷 안 과세표준이 가장 큰 세율군이 받는다(같으면 `RATE_GROUP_ORDER`).
@@ -108,6 +114,7 @@ export function aggregateSplitContextOf(
     transferIncome: income,
     basicDeduction: basic,
     splitDetail: record.result.splitDetail,
+    ...(record.result.parcelRateParts ? { parcelRateParts: record.result.parcelRateParts } : {}),
     parsedRates,
     taxRateInput: record.correctedSingleInput,
     // houses[] 정밀 중과 판정 — 단건 엔진이 낸 **그 판정**을 그대로 넘긴다 (2026-08-13 F01).
@@ -143,7 +150,7 @@ export function aggregateByGroup(
   partLongResidence?: readonly (readonly number[] | undefined)[],
 ): {
   /** 자산별 파트 종류 → 파트가 받은 장기거주주택 초과분 — 감면 귀속의 C에서 뺀다(계획서 Q-10). */
-  assetPartLongResidence: Partial<Record<SplitRatePart["kind"], number>>[];
+  assetPartLongResidence: Partial<Record<SplitPartKey, number>>[];
   groupTaxes: GroupTaxResult[];
   /**
    * 파트가 있는 자산(토지·건물 분리취득 · 한 필지 중 일부만 비사업용)의 **자산 단독 세액**.
@@ -195,11 +202,11 @@ export function aggregateByGroup(
    * 자산별 **파트 종류 → 호 버킷 식별자**(파트가 있는 자산만). 감면소득이 어느 파트 것인지 확정된 자산
    * (§77 한 파트만 요건 충족 — 5B)을 그 파트의 호로 귀속하는 데 쓴다(Q-F2a — 감면 M-8).
    */
-  assetPartClauseKeys: Partial<Record<SplitRatePart["kind"], string[]>>[];
+  assetPartClauseKeys: Partial<Record<SplitPartKey, string[]>>[];
   /** 자산별 파트 종류 → 세액 계산에서 그 파트가 받은 기본공제(파트 내부 배분 후) — 감면 귀속의 C. */
-  assetPartBasic: Partial<Record<SplitRatePart["kind"], number>>[];
+  assetPartBasic: Partial<Record<SplitPartKey, number>>[];
   /** 자산별 파트 종류 → 파트 소득(과세표준 + 파트 기본공제) — 감면소득을 파트에 귀속하는 데 쓴다. */
-  assetPartIncome: Partial<Record<SplitRatePart["kind"], number>>[];
+  assetPartIncome: Partial<Record<SplitPartKey, number>>[];
   /**
    * §104⑦3호·4호에 모두 해당하는 주택(주택 3채 이상 + 산입 조합원입주권·분양권)을 4호 버킷(`right:`)에 넣은 결과,
    * 3호에만 해당하는 주택과 **합산하지 않게 된** 경우 true — 확인 필요 고지용(`bucketIdOf`). 세액 무영향.
@@ -217,10 +224,10 @@ export function aggregateByGroup(
   const groupMap = new Map<RateGroup, number[]>();
   const clauseTaxes = new Map<string, ClauseTaxEcho>();
   const assetClauseKeySets = records.map(() => new Set<string>());
-  const assetPartClauseKeySets = records.map(() => new Map<SplitRatePart["kind"], Set<string>>());
-  const assetPartBasic = records.map((): Partial<Record<SplitRatePart["kind"], number>> => ({}));
-  const assetPartIncome = records.map((): Partial<Record<SplitRatePart["kind"], number>> => ({}));
-  const assetPartLongResidence = records.map((): Partial<Record<SplitRatePart["kind"], number>> => ({}));
+  const assetPartClauseKeySets = records.map(() => new Map<SplitPartKey, Set<string>>());
+  const assetPartBasic = records.map((): Partial<Record<SplitPartKey, number>> => ({}));
+  const assetPartIncome = records.map((): Partial<Record<SplitPartKey, number>> => ({}));
+  const assetPartLongResidence = records.map((): Partial<Record<SplitPartKey, number>> => ({}));
   records.forEach((r, i) => {
     if (r.result.isExempt) return;
     const list = groupMap.get(r.rateGroup) ?? [];
@@ -332,8 +339,8 @@ export function aggregateByGroup(
     mhResult?: MultiHouseSurchargeResult;
     /** 파트가 나온 자산 — 세율군 안분·호 버킷 echo(`assetClauseKeys`)용. */
     assetIdx: number;
-    /** 파트 종류(파트가 있는 자산만) — `assetPartClauseKeys` echo용. */
-    partKind?: SplitRatePart["kind"];
+    /** 파트(파트가 있는 자산만) — `key`는 `assetPartClauseKeys` echo용, `index`는 `lossParts`와 같은 순서, 소득·기본공제는 세율군 표시용. */
+    part?: { kind: SplitRatePart["kind"]; key: SplitPartKey; index: number; income: number; basic: number; perParcelClause?: SplitRatePart["rateClause"] };
   };
   const units: ClausePart[] = [];
   records.forEach((r, i) => {
@@ -341,10 +348,11 @@ export function aggregateByGroup(
     const a = assetTaxOf(i);
     const mhResult = r.result.multiHouseSurchargeEvaluation;
     if (a.parts) {
-      for (const p of a.parts) {
-        assetPartBasic[i][p.kind] = (assetPartBasic[i][p.kind] ?? 0) + p.allocatedBasicDeduction;
-        assetPartIncome[i][p.kind] = (assetPartIncome[i][p.kind] ?? 0) + p.taxBase + p.allocatedBasicDeduction;
-        if (p.longResidenceBasic) assetPartLongResidence[i][p.kind] = (assetPartLongResidence[i][p.kind] ?? 0) + p.longResidenceBasic;
+      a.parts.forEach((p, index) => {
+        const key = splitPartKeyOf(p);
+        assetPartBasic[i][key] = (assetPartBasic[i][key] ?? 0) + p.allocatedBasicDeduction;
+        assetPartIncome[i][key] = (assetPartIncome[i][key] ?? 0) + p.taxBase + p.allocatedBasicDeduction;
+        if (p.longResidenceBasic) assetPartLongResidence[i][key] = (assetPartLongResidence[i][key] ?? 0) + p.longResidenceBasic;
         units.push({
           taxBase: p.taxBase,
           calculatedTax: p.calculatedTax,
@@ -356,9 +364,12 @@ export function aggregateByGroup(
           surchargeReliefRate: p.surchargeReliefRate,
           mhResult,
           assetIdx: i,
-          partKind: p.kind,
+          part: {
+            kind: p.kind, key, index, income: p.taxBase + p.allocatedBasicDeduction, basic: p.allocatedBasicDeduction,
+            ...(p.label ? { perParcelClause: p.rateClause } : {}),
+          },
         });
-      }
+      });
     } else {
       units.push({
         taxBase: a.taxBase,
@@ -381,18 +392,25 @@ export function aggregateByGroup(
 
   /**
    * 세율군 표시 — 부분 비사업용 토지의 사업용 파트는 비사업용 세율군이 아니다(분리 신고와 같은 줄에 싣는다).
+   * 다필지 필지별 파트는 파트마다 적용된 호로 정한다 — 자산의 `rateGroup`은 가장 이른 취득일 하나로 정한 값이라 늦게 취득한 필지와 맞지 않는다.
    * 표시 전용이다 — 호 버킷과 세액은 이 분류를 읽지 않고, `rateGroup`(통산·기본공제 축)도 그대로다.
    */
   const unitGroupOf = (u: ClausePart): RateGroup =>
-    u.partKind === "land" &&
-    records[u.assetIdx].rateGroup === "non_business_land" &&
-    hasPartialNonBusinessLand(records[u.assetIdx].correctedSingleInput)
-      ? "progressive"
-      : records[u.assetIdx].rateGroup;
+    u.part?.perParcelClause
+      ? parcelClauseGroup(u.part.perParcelClause)
+      : u.part?.kind === "land" &&
+          records[u.assetIdx].rateGroup === "non_business_land" &&
+          hasPartialNonBusinessLand(records[u.assetIdx].correctedSingleInput)
+        ? "progressive"
+        : records[u.assetIdx].rateGroup;
   const splitGroupAssets = new Set(units.filter((u) => unitGroupOf(u) !== records[u.assetIdx].rateGroup).map((u) => u.assetIdx));
-  for (const i of splitGroupAssets) groupMap.set("progressive", [...(groupMap.get("progressive") ?? []), i]);
-  const partKindInGroup = (i: number, group: RateGroup): SplitRatePart["kind"] | undefined =>
-    splitGroupAssets.has(i) ? (group === "non_business_land" ? "non_business_land" : "land") : undefined;
+  const unitsInGroup = (i: number, group: RateGroup) => units.filter((u) => u.assetIdx === i && unitGroupOf(u) === group);
+  for (const i of splitGroupAssets) {
+    const own = records[i].rateGroup;
+    for (const g of new Set(units.filter((u) => u.assetIdx === i).map(unitGroupOf))) {
+      if (g !== own) groupMap.set(g, [...(groupMap.get(g) ?? []), i]);
+    }
+  }
 
   /**
    * 버킷 식별자 — `clauseBucketKey`(`short_term` 분기·`computeSplitPartTax`와 **같은 규약**)에
@@ -503,9 +521,9 @@ export function aggregateByGroup(
     clauseTaxes.set(id, { key, tax: bucketTax, taxBase: bucketBase });
     for (const p of members) {
       assetClauseKeySets[p.assetIdx].add(id);
-      if (p.partKind) {
-        const byKind = assetPartClauseKeySets[p.assetIdx];
-        byKind.set(p.partKind, (byKind.get(p.partKind) ?? new Set<string>()).add(id));
+      if (p.part) {
+        const byKey = assetPartClauseKeySets[p.assetIdx];
+        byKey.set(p.part.key, (byKey.get(p.part.key) ?? new Set<string>()).add(id));
       }
     }
 
@@ -544,18 +562,12 @@ export function aggregateByGroup(
 
   const out: GroupTaxResult[] = [];
   for (const [group, idxList] of groupMap) {
-    const grossOf = (i: number) => {
-      const kind = partKindInGroup(i, group);
-      return kind ? (records[i].lossParts?.find((p) => p.kind === kind)?.income ?? 0) : records[i].income;
-    };
-    const incomeOf = (i: number) => {
-      const kind = partKindInGroup(i, group);
-      return kind ? (assetPartIncome[i][kind] ?? 0) : incomeAfterOffset[i];
-    };
-    const basicOf = (i: number) => {
-      const kind = partKindInGroup(i, group);
-      return kind ? (assetPartBasic[i][kind] ?? 0) : allocatedBasic[i];
-    };
+    /** 자산이 여러 세율군에 걸치면 그 군에 든 파트 몫만, 아니면 자산 전체 값 */
+    const sumParts = (i: number, pick: (part: NonNullable<ClausePart["part"]>) => number, whole: number) =>
+      splitGroupAssets.has(i) ? unitsInGroup(i, group).reduce((s, u) => s + (u.part ? pick(u.part) : 0), 0) : whole;
+    const grossOf = (i: number) => sumParts(i, (p) => records[i].lossParts?.[p.index]?.income ?? 0, records[i].income);
+    const incomeOf = (i: number) => sumParts(i, (p) => p.income, incomeAfterOffset[i]);
+    const basicOf = (i: number) => sumParts(i, (p) => p.basic, allocatedBasic[i]);
     const groupGrossGain = idxList.reduce((s, i) => s + Math.max(0, grossOf(i)), 0);
     const groupGrossLoss = idxList.reduce((s, i) => s + Math.max(0, -grossOf(i)), 0);
     const groupIncomeAmount = idxList.reduce((s, i) => s + incomeOf(i), 0);

@@ -182,7 +182,7 @@ export function computeGroupsAndComparison(
   } = aggregateByGroup(records, incomeArray, allocatedBasic, partBasic, basis, longResidenceBasic, partLongResidence);
   // 감면세액 산식의 C에는 장기거주주택 초과분을 넣지 않는다(계획서 Q-10) — 없으면 종전 값 그대로다.
   const assetPartBasic = assetPartBasicAll.map((byKind, i) =>
-    Object.fromEntries(Object.entries(byKind).map(([k, v]) => [k, v - (assetPartLongResidence[i][k as keyof typeof byKind] ?? 0)])) as typeof byKind,
+    Object.fromEntries(Object.entries(byKind).map(([k, v]) => [k, (v ?? 0) - (assetPartLongResidence[i][k as keyof typeof byKind] ?? 0)])) as typeof byKind,
   );
   const calculatedTaxByGroups = groupTaxes.reduce((s, g) => s + g.groupCalculatedTax, 0);
   /**

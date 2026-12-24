@@ -23,7 +23,8 @@ import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { ALLOCATION_DENOMINATOR_ZERO_FULL_NOTICE, ALLOCATION_NONPOSITIVE_DENOMINATOR_BELOW_FULL_RATE_NOTICE } from "@/lib/tax-engine/transfer-reductions/new-99-3";
 import { selfBuiltPenaltyBasisFormula } from "@/lib/tax-engine/transfer-tax-self-built-display";
 import type { PerPropertyBreakdown } from "@/lib/tax-engine/types/transfer-aggregate.types";
-import { LOSS_OFFSET_PART_LABEL } from "@/lib/tax-engine/transfer-tax-split-display";
+import { lossOffsetPartName } from "@/lib/tax-engine/transfer-tax-split-display";
+import type { LossOffsetGiverPart } from "@/lib/tax-engine/transfer-tax-split-display";
 import { lthdRemainderText } from "@/lib/tax-engine/lthd-same-piece";
 import { resolveBreakdownLthdExclusionLabel } from "./filing-form-codes";
 import { resolveLthdFilingKind } from "./filing-form-codes";
@@ -197,7 +198,7 @@ export function buildLthFormula(
 export function buildIncomeFormula(
   p: PerPropertyBreakdown,
   lossGiven = 0,
-  givenParts: (keyof typeof LOSS_OFFSET_PART_LABEL)[] = [],
+  givenParts: LossOffsetGiverPart[] = [],
 ): string {
   const lth = p.longTermHoldingDeduction;
   // 과세대상양도차익 — 자산별 정본 leaf(`assetTaxableGain`). 종전 인라인 `차익이면 min(gross, …) · 차손이면 gross`는 과세분이 따로 정해진 차손 자산에서 좌변이 우변을 만들지 못했다(R-c10-02).
@@ -215,7 +216,7 @@ export function buildIncomeFormula(
   // **이익 자산**이 자기 파트(대개 건물) 차손을 다른 자산에 준 경우 — 토지·건물은 통산에서 각각의 자산이라(국심2007중3718) 그 차손이
   //   신고 전체의 같은 세율 자산부터 공제된다(영 §167의2①). 자산 양도소득금액(파트 합)에서 이미 뺀 몫이므로 되돌려 더한다(계획서 P2 Q-3).
   if (lossGiven > 0 && p.income > 0) {
-    const who = givenParts.length > 0 ? givenParts.map((k) => LOSS_OFFSET_PART_LABEL[k]).join("·") : "파트";
+    const who = givenParts.length > 0 ? givenParts.map(lossOffsetPartName).join("·") : "파트";
     const recv = received > 0 ? ` − 결손금 통산 ${fmt(received)}` : "";
     return `${base} + ${fmt(lossGiven)}(${who} 양도차손 중 다른 자산의 양도소득금액에서 공제된 몫)${recv} = ${fmt(p.incomeAfterOffset)}`;
   }

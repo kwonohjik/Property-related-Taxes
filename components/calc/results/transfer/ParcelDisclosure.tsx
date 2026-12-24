@@ -73,6 +73,13 @@ export function ParcelDisclosure({
               </tr>
             )}
             <Row label="양도소득금액" value={formatKRW(pr.transferIncome)} highlight />
+            {pr.rateBasis && (
+              <tr>
+                <td colSpan={2} className="px-4 py-1.5 text-caption text-muted-foreground" data-testid="parcel-rate-basis">
+                  세율(필지 취득일 기준): {pr.rateBasis}
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
         {/*

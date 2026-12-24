@@ -20,6 +20,7 @@
  * | CP-14 | §69 자경감면 × 다필지 |
  * | CP-15 | 토지 세율 수동 지정(둘째 자산 전용 칸) × 다필지 = 비다필지 |
  * | CP-17 | 비사업용 × 양도 시기(구 §95② 배제 · 2016년 기산 단서 · 부분 비사업용 파트 분리) × 다필지 = 비다필지 |
+ * | CP-18 | 비사업용 중과 배제(2009.3.16.~2012.12.31. 취득)를 필지별로 — 첫째 = 둘째 = 필지를 자산 2장으로 |
  * | CP-16 | 다필지 토지를 주택으로 바꾼 둘째 자산 — 공익수용 환산 보상액을 그대로 요구한다 |
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -96,7 +97,8 @@ describe("CP-1 첫째 위치 = 둘째 위치", () => {
     ["CP-5 총 양도비 1천만", two(), { totalTransferExpense: "10,000,000" }, 153_644_000, [395_000_000, 99_540_000, 100_000_000, 5_000_000]],
     ["환산", two(EST), {}, 156_178_400, [398_200_000, 100_404_000, 100_000_000, 1_800_000]],
     ["환산 + 총 양도비 5천만(§97②2호 단서)", two({ ...EST, standardPricePerSqmAtAcq: "10000" }), { totalTransferExpense: "50,000,000" }, 159_980_000, [435_000_000, 107_700_000, 40_000_000, 25_000_000]],
-    ["단기 필지", two({ acquisitionDate: "2025-08-01" }), {}, 178_050_000, [400_000_000, 48_000_000, 100_000_000, 0]],
+    // 필지별 세율: 237,500,000 × 50% + (160,000,000 + 112,000,000) × 38% − 19,940,000 (종전 178,050,000 — 단기 필지에도 기본세율)
+    ["단기 필지", two({ acquisitionDate: "2025-08-01" }), {}, 202_170_000, [400_000_000, 48_000_000, 100_000_000, 0]],
     ["손실 필지", two({ acquisitionPrice: "400000000" }), {}, 44_470_000, [60_000_000, 48_000_000, 440_000_000, 0]],
     ["전체 손실", two({ acquisitionPrice: "500000000" }, { acquisitionPrice: "300000000" }), {}, 0, [-300_000_000, 0, 800_000_000, 0]],
     ["상속 2015", { ...SAME_DAY, ...INH }, {}, 161_860_000, [400_000_000, 88_000_000, 100_000_000, 0]],
@@ -300,6 +302,17 @@ describe("CP-3b 토글을 켜기 전에 넣은 자산 단위 값은 전송되지
     expect(wire.inheritedAcquisition).toBeUndefined();
     expect(wire.fixedAcquisitionPrice).toBeUndefined();
   });
+});
+
+it("CP-18 비사업용 중과 배제도 필지별 — 첫째 = 둘째 = 필지를 자산 2장으로(종전 156,740,000: 2015년 필지까지 배제)", async () => {
+  const N = { isNonBusinessLand: true };
+  const asset = L({ ...N, ...two() });
+  const lots = [L({ ...N, actualSalePrice: "300,000,000", fixedSalePrice: "300,000,000", fixedAcquisitionPrice: "60,000,000", acquisitionArea: "60", transferArea: "60", standardPriceAtTransfer: "300000000" }),
+    L({ ...N, addressJibun: "서울 강남구 테스트동 5-2", acquisitionDate: "2010-01-01", actualSalePrice: "200,000,000", fixedSalePrice: "200,000,000", fixedAcquisitionPrice: "40,000,000", acquisitionArea: "40", transferArea: "40", standardPriceAtTransfer: "200000000" })];
+  const other = { ...OTHER, ...N };
+  const [first, second, cards] = [await det(mk([asset, other])), await det(mk([other, asset])), await det(mk([...lots, other]))];
+  expect([first, second]).toEqual([cards, cards]);
+  expect(first).toBe(170_170_000); // (187,200,000 + 160,000,000 − 2,500,000) × 50% − 25,940,000 + 112,000,000 × 35% − 15,440,000
 });
 
 it("CP-16 다필지를 켠 토지를 주택으로 바꾼 둘째 자산 — 공익수용 환산의 보상액을 ⑧이 요구한다(토글 잔재면 통과했다)", () => {

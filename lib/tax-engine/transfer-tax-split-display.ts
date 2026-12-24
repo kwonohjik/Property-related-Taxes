@@ -17,6 +17,7 @@ import { applyRateFraction } from "./tax-utils";
 import { lthdRemainderText } from "./lthd-same-piece";
 import { TRANSFER } from "./legal-codes";
 import { LTHD_TABLE2_RESIDENCE_MIN_YEARS } from "./data/lthd-table2-era";
+import type { ParcelPartLabel } from "./transfer-tax-parcel-rate-parts";
 import type { SplitGainResult, SplitPartResult } from "./types/transfer-split-gain.types";
 
 export type SplitPartKey = "land" | "building";
@@ -27,12 +28,17 @@ const PART_LABEL: Record<SplitPartKey, string> = { land: "토지", building: "�
 /** 다건 통산 표에서 차손을 준 파트의 이름(`LossOffsetRow.fromPart`) — 4뷰가 같은 어휘를 쓴다. */
 export const LOSS_OFFSET_PART_LABEL = { land: "토지", building: "건물", non_business_land: "배율 초과 토지" } as const;
 
+/** 주는 파트 — 토지·건물 파트 종류이거나, 다필지면 필지 이름(「필지 1」) 그대로다. */
+export type LossOffsetGiverPart = keyof typeof LOSS_OFFSET_PART_LABEL | ParcelPartLabel;
+export const lossOffsetPartName = (part: LossOffsetGiverPart): string =>
+  part in LOSS_OFFSET_PART_LABEL ? LOSS_OFFSET_PART_LABEL[part as keyof typeof LOSS_OFFSET_PART_LABEL] : part;
+
 /**
  * 다건 통산 표의 주는 쪽 — 토지·건물 분리 자산의 파트이면 「a 건물」(계획서 `transfer-split-part-loss-offset-p2.plan.md` Q-3).
  * 토지·건물은 §102② 통산에서 각각의 자산이다(조세심판원 국심2007중3718).
  */
-export function lossOffsetGiverText(label: string, part: keyof typeof LOSS_OFFSET_PART_LABEL | undefined): string {
-  return part ? `${label} ${LOSS_OFFSET_PART_LABEL[part]}` : label;
+export function lossOffsetGiverText(label: string, part: LossOffsetGiverPart | undefined): string {
+  return part ? `${label} ${lossOffsetPartName(part)}` : label;
 }
 
 /**

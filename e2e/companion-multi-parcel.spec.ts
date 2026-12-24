@@ -3,6 +3,7 @@
  *
  *   CMP-1. 둘째 토지에서 토글을 켜고 필지 2개를 입력 → 계산 · request body `companionAssets[0].parcels` 2건 · 200
  *   CMP-2. 둘째 자산 필지의 취득가액을 비우고 「다음」 → 「자산 2: 필지 1: …」
+ *   CMP-3. 단건 토지에 단기 필지 + 장기 필지 → 필지 카드에 필지마다 다른 세율 문구
  * 세액은 DB 세율에 따라 달라 단언하지 않는다(vitest anchor `companion-multi-parcel.anchor.test.ts`가 mock 세율로 고정).
  */
 import { test, expect, type Page } from "@playwright/test";
@@ -21,19 +22,19 @@ const land = (n: number, over: Record<string, unknown> = {}) => ({
   actualSalePrice: "500,000,000", fixedAcquisitionPrice: "300,000,000", standardPriceAtTransfer: "500,000,000", acquisitionArea: "100", transferArea: "100", ...over,
 });
 
-async function seed(page: Page, second: unknown) {
+async function seed(page: Page, second?: unknown, first: unknown = land(1)) {
   await page.goto("/calc/transfer-tax");
   await page.getByRole("heading", { name: "양도소득세 계산기" }).waitFor({ timeout: 120_000 });
   const formData = rosterForDeclaredCount({
-    assets: [land(1), second], transferDate: "2026-02-16", filingDate: "2026-04-30", totalTransferExpense: "0", householdHousingCount: "0", isOneHousehold: false,
+    assets: second ? [first, second] : [first], transferDate: "2026-02-16", filingDate: "2026-04-30", totalTransferExpense: "0", householdHousingCount: "0", isOneHousehold: false,
     householdNoOtherHousesConfirmed: true, householdNoPresaleRightsConfirmed: true, isRegulatedArea: false, wasRegulatedAtAcquisition: false,
-    isUnregistered: false, contractTotalPrice: "1000000000", bundledSaleMode: "actual",
+    isUnregistered: false, contractTotalPrice: second ? "1000000000" : "500000000", bundledSaleMode: "actual",
   });
   await page.evaluate((s) => sessionStorage.setItem("transfer-tax-wizard", JSON.stringify(s)), { state: { formData, pendingMigration: false }, version: 0 });
   await page.reload();
   await page.getByRole("heading", { name: "양도소득세 계산기" }).waitFor();
   await expandAssetSection(page, 3, 0);
-  await expandAssetSection(page, 3, 1);
+  if (second) await expandAssetSection(page, 3, 1);
 }
 const card = (page: Page) => page.locator('[data-asset-card-index="1"]');
 const field = (page: Page, i: number, name: string) => {
@@ -74,5 +75,22 @@ test.describe("함께 양도 둘째 자산 다필지", () => {
     await next(page).click();
     await expect(page.getByText("자산 2: 필지 1: 취득가액을 입력하세요.").first()).toBeVisible();
     await expect(field(page, 0, "acquisitionPrice")).toBeInViewport();
+  });
+
+  test("CMP-3: 단기 필지 + 장기 필지 → 필지마다 자기 취득일로 정한 세율을 보인다", async ({ page }) => {
+    const parcels = [{ ...PARCEL, acquisitionDate: "2025-08-01", acquisitionPrice: "60000000" }, { ...PARCEL, id: "p2", acquisitionDate: "2010-01-01", acquisitionPrice: "40000000", acquisitionArea: "40", transferArea: "40" }];
+    await seed(page, undefined, land(1, { parcelMode: true, parcels }));
+    const res = page.waitForResponse((r) => r.url().includes("/api/calc/transfer") && r.request().method() === "POST", { timeout: 90_000 });
+    for (let i = 0; i < 4; i++) {
+      const calc = page.getByRole("button", { name: /계산하기/ }).last();
+      if (await calc.isVisible()) { await calc.click(); break; }
+      await next(page).click();
+      await page.waitForTimeout(400);
+    }
+    expect((await res).status()).toBe(200);
+    const rows = page.getByTestId("parcel-rate-basis");
+    await expect(rows).toHaveCount(2, { timeout: 30_000 });
+    await expect(rows).toHaveText([/보유 1년 미만 — 50%/, /보유 2년 이상 — 기본세율/]);
+    await page.screenshot({ path: "test-results/cmp-3-result.png", fullPage: true });
   });
 });
