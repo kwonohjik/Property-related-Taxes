@@ -59,7 +59,7 @@ export function carryoverDebtPreliminaryUnits(
           indices: [idx],
           calculate: (cards, used) => {
             const r = aggregateCarryoverDebtAlone(cards[0], taxYear, used, rates, ratesByTransferDate);
-            return { determinedTax: r.determinedTax, reductionAmount: r.reductionAmount, ruralSurtax: r.ruralSurtax, basicDeduction: r.basicDeduction, localBasisDelta: r.localIncomeTaxDetail?.basisDelta ?? 0 };
+            return { determinedTax: r.determinedTax, reductionAmount: r.reductionAmount, ruralSurtax: r.ruralSurtax, basicDeduction: r.basicDeduction, localBasisDelta: r.localIncomeTaxDetail?.basisDelta ?? 0, reductionByType: [] }; // 감면과 함께 입력할 수 없다(`debtUnsupported`)
           },
         }]
       : [],

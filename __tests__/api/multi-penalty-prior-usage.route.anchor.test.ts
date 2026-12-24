@@ -24,6 +24,7 @@ vi.mock("@/lib/api/rate-limit", () => ({
 
 import { POST as MULTI } from "@/app/api/calc/transfer/multi/route";
 import { POST as SINGLE } from "@/app/api/calc/transfer/route";
+import { applyReductionStatutoryCap } from "@/lib/tax-engine/transfer-tax-reduction-cap";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Obj = Record<string, any>;
@@ -94,4 +95,57 @@ it("자산이 둘 — 감면이 있는 자산의 가산세만 이력으로 달�
   const [m, m0] = [penalties(await multi([land({ delayedPaymentDetails: undefined }), plain], prior)), penalties(await multi([land({ delayedPaymentDetails: undefined }), plain], []))];
   expect(m[0] - m0[0]).toBe(20_000_000); // 한도 1억 × 20%
   expect(m[1]).toBe(m0[1]);
+});
+
+/**
+ * 같은 과세기간 — §133① 후단 「감면받는 양도소득세액의 합계액은 자산양도의 순서에 따라 합산한다」.
+ * 먼저 양도한 자산이 쓴 한도는 다음 자산의 예정신고 세액에서 다시 빠지지 않는다.
+ */
+describe("같은 해에 자산을 둘 이상 양도 — 앞선 자산이 쓴 한도를 뺀다", () => {
+  const NO_DELAY = { delayedPaymentDetails: undefined };
+  const penalties = (r: Obj) => r.properties.map((p: Obj) => p.penaltyDetail.totalPenalty);
+  const later = (over: Obj = {}) => land({ ...NO_DELAY, transferDate: "2027-06-01", ...over });
+
+  it("자경 토지 두 건 — 두 번째의 기준은 감면 없는 438,060,000이다", async () => {
+    // 두 번째: (16억 − 4.8억) × 45% − 6,594만 = 438,060,000(기본공제는 첫 건이 소진) × 20%
+    const r = await multi([land(NO_DELAY), later()], []);
+    expect(r.determinedTax).toBe(840_935_000); // 확정신고 결정세액은 그대로다
+    expect(penalties(r)).toEqual([67_387_000, 87_612_000]);
+  });
+
+  it("입력 순서가 아니라 양도일 순서다", async () => {
+    expect(penalties(await multi([later(), land(NO_DELAY)], []))).toEqual([87_612_000, 67_387_000]);
+  });
+
+  it("앞선 자산에 가산세가 없어도 한도는 쓴다", async () => {
+    const r = await multi([land({ ...NO_DELAY, filingPenaltyDetails: undefined }), later()], []);
+    expect(r.properties[1].penaltyDetail.totalPenalty).toBe(87_612_000);
+  });
+
+  it("한도군이 다르면(§69 · §77) 서로 줄이지 않는다", async () => {
+    const both = await multi([land(NO_DELAY), later({ reductions: [E77] })], []);
+    const alone = await multi([land({ ...NO_DELAY, reductions: [] }), later({ reductions: [E77] })], []);
+    expect(penalties(both)[1]).toBe(penalties(alone)[1]);
+  });
+
+  it("5년 한도 — 이력 1.5억 + 첫 건 5천만원이면 두 번째는 감면이 없다", async () => {
+    const r = await multi([land(NO_DELAY), later()], usage("self_farming", 75_000_000));
+    // 첫 건 436,935,000 − 50,000,000 = 386,935,000 × 20%
+    expect(penalties(r)).toEqual([77_387_000, 87_612_000]);
+  });
+
+  it("일반건물 → 토지 — 토지·건물 카드가 쓴 §77 한도도 뺀다", async () => {
+    const gb = { ...GB, ...NO_DELAY, transferPrice: 9_000_000_000, totalPropertyTransferPrice: 9_000_000_000 };
+    const first = await multi([gb], []);
+    expect(first.reductionAmount).toBe(200_000_000); // 연 2억을 모두 쓴다(구별력)
+    const r = await multi([gb, later({ reductions: [E77] })], []);
+    expect(r.properties.at(-1).penaltyDetail.totalPenalty).toBe(87_612_000);
+  });
+
+  it("이력에 적은 같은 해 행(표시 없음)은 종전대로 어느 한도에도 넣지 않는다", () => {
+    const row = { year: 2027, type: "self_farming", amount: 60_000_000 };
+    const cap = (priorUsage: Obj[]) => applyReductionStatutoryCap({ reductionAmount: 100_000_000, reductionTypeApplied: "self_farming", transferYear: 2027, priorUsage: priorUsage as never }).cappedAmount;
+    expect(cap([row])).toBe(100_000_000);
+    expect(cap([{ ...row, earlierInSamePeriod: true }])).toBe(40_000_000);
+  });
 });

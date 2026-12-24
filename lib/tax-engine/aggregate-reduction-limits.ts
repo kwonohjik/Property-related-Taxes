@@ -334,12 +334,14 @@ export function lookupLimit(
  *
  * @param rawByType - 재계산된 원시 감면세액 Map (유형 → 금액)
  * @param groups - 한도 그룹 정의. 기본값은 DEFAULT_LIMIT_GROUPS.
+ * @param usage - 감면 이력. `earlierInSamePeriod` 행만 연간 한도에서 먼저 뺀다(그 밖의 행은 5년 한도 몫).
  * @returns {cappedByType, capInfoByType} — 한도 적용된 금액 Map + 유형별 한도 정보
  */
 export function applyAnnualLimits(
   rawByType: Map<string, number>,
   groups: readonly LimitGroup[] = DEFAULT_LIMIT_GROUPS,
   lowRateShare?: ReadonlyMap<string, number>,
+  usage: readonly PriorReductionRecord[] = [],
 ): {
   cappedByType: Map<string, number>;
   capInfoByType: Map<string, { annualLimit: number; legalBasis: string; cappedByLimit: boolean }>;
@@ -360,12 +362,12 @@ export function applyAnnualLimits(
     // §133①1호 가목 — 저율 몫 하위 한도를 그룹 한도보다 먼저 적용한다(`LimitGroup.subCaps`).
     let workRaw = rawByType;
     for (const sub of group.subCaps ?? []) {
-      if (sub.scope === "annual") workRaw = applySubCap(workRaw, sub, sub.limit, lowRateShare);
+      if (sub.scope === "annual") workRaw = applySubCap(workRaw, sub, sub.limit - earlierInSamePeriodSum(usage, sub.types), lowRateShare);
     }
 
     const totalRawOriginal = typesInGroup.reduce((s, t) => s + (rawByType.get(t) ?? 0), 0);
     const totalRaw = typesInGroup.reduce((s, t) => s + (workRaw.get(t) ?? 0), 0);
-    const totalCapped = Math.min(totalRaw, group.annualLimit);
+    const totalCapped = Math.min(totalRaw, Math.max(0, group.annualLimit - earlierInSamePeriodSum(usage, group.types)));
     const cappedByLimit = totalCapped < totalRawOriginal;
 
     if (totalRaw <= 0) {
@@ -431,7 +433,16 @@ export interface PriorReductionRecord {
   type: string;
   /** 감면세액 (원, 음수 불가) */
   amount: number;
+  /**
+   * 같은 과세기간에 **먼저 양도한 자산**의 감면세액 — §133①·② 후단 「자산양도의 순서에 따라 합산한다」.
+   * 예정신고 세액 계산(`transfer-tax-preliminary-filing.ts`)만 붙인다. 연간 한도와 5년 한도에서 모두 먼저 뺀다.
+   * 사용자가 이력에 적은 같은 해 행에는 이 표시가 없고, 종전대로 한도에 넣지 않는다.
+   */
+  earlierInSamePeriod?: true;
 }
+
+const earlierInSamePeriodSum = (records: readonly PriorReductionRecord[], types: readonly string[]): number =>
+  records.reduce((s, r) => (r.earlierInSamePeriod && types.includes(r.type) ? s + r.amount : s), 0);
 
 /** applyFiveYearLimits 반환값의 유형별 정보 */
 export interface FiveYearCapInfo {
@@ -479,13 +490,12 @@ export function applyFiveYearLimits(
   const fiveYearCappedByType = new Map<string, number>(annuallyCappedByType);
   const fiveYearCapInfoByType = new Map<string, FiveYearCapInfo>();
 
-  // 과거 4개 과세연도만 필터
+  // 과거 4개 과세연도(와 같은 과세기간에 먼저 양도한 자산)만 필터
   const minYear = transferYear - 4;
   const maxYear = transferYear - 1;
   const priorFiltered = priorReductionUsage.filter(
     (r) =>
-      r.year >= minYear &&
-      r.year <= maxYear &&
+      ((r.year >= minYear && r.year <= maxYear) || r.earlierInSamePeriod === true) &&
       r.amount > 0 &&
       // §97의10 개정규정(15%)은 2026.8.13. 양도분부터다 — 그 전 연도 이력은 모두 종전 규정분이라 합산하지 않는다(부칙 §35③).
       !(r.type === PUBLIC_RENTAL_LAND && r.year < 2026),

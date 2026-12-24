@@ -30,13 +30,17 @@
  * · **§107②** 2회 이후 예정신고를 합산 신고하면 이미 신고한 산출세액을 차감한다 —
  *   기본공제가 **앞선 신고에서 소진**된다는 것을 조문이 전제한다.
  *
+ * · **조특법 §133①·② 후단** 감면한도의 합계액은 「**자산양도의 순서에 따라** 합산한다」 —
+ *   앞선 자산이 쓴 감면한도는 다음 자산의 예정신고 감면세액에서 다시 쓸 수 없다.
+ *
  * ⇒ 양도일 오름차순으로 단건 엔진을 돌리되, 앞선 자산이 쓴 기본공제를 `annualBasicDeductionUsed`로
- *   누적해 넘긴다. 집계의 `MAX_BENEFIT` 배분(확정신고 축)과는 **다른 축**이라 서로 간섭하지 않는다.
+ *   누적해 넘기고, 앞선 자산의 감면세액은 `priorReductionUsage`에 `earlierInSamePeriod` 행으로 더한다. 집계의 `MAX_BENEFIT` 배분(확정신고 축)과는 **다른 축**이라 서로 간섭하지 않는다.
  *
  * @see docs/00-pm/transfer-review-2026-08-open-items.plan.md §F03
  */
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
 import { ratesForTransferDate, type RatesByTransferDate } from "./transfer-tax-item-rates";
+import type { PriorReductionRecord } from "./aggregate-reduction-limits";
 import type { TransferTaxInput } from "./types/transfer.types";
 
 /** 자산 index → 그 자산의 예정신고 결정세액(§107① 산출세액 − 감면세액). */
@@ -56,6 +60,7 @@ interface CalcFn {
   (input: TransferTaxInput, rates: TaxRatesMap): {
     determinedTax: number;
     reductionAmount?: number;
+    reductionTypeApplied?: string;
     basicDeduction?: number;
     ruralSurtax?: number;
     localIncomeTaxDetail?: { basisDelta: number };
@@ -80,12 +85,14 @@ interface CalcFn {
 export interface PreliminaryCardUnit {
   /** 묶음 카드의 인덱스(`properties` 기준, 오름차순 연속이 아니어도 된다) */
   indices: number[];
-  calculate: (cards: TransferTaxInput[], annualBasicDeductionUsed: number) => {
+  calculate: (cards: TransferTaxInput[], annualBasicDeductionUsed: number, priorReductionUsage: readonly PriorReductionRecord[]) => {
     determinedTax: number;
     reductionAmount: number;
     ruralSurtax: number;
     basicDeduction: number;
     localBasisDelta: number;
+    /** 유형별 감면세액(한도 적용 후) — 다음 자산의 한도에서 뺀다. */
+    reductionByType: readonly { type: string; amount: number }[];
   };
 }
 
@@ -110,6 +117,10 @@ export function computePreliminaryFilingTaxes(
 
   const result: PreliminaryFilingTaxes = new Map();
   let used = annualBasicDeductionUsed;
+  const usage: PriorReductionRecord[] = [...(priorReductionUsage ?? [])];
+  const addUsage = (at: Date, type: string, amount: number) => {
+    if (amount > 0) usage.push({ year: at.getUTCFullYear(), type, amount, earlierInSamePeriod: true });
+  };
 
   for (const { index } of order) {
     const unit = unitOf.get(index);
@@ -120,9 +131,10 @@ export function computePreliminaryFilingTaxes(
         filingPenaltyDetails: undefined,
         delayedPaymentDetails: undefined,
       }));
-      const r = unit.calculate(cards, used);
+      const r = unit.calculate(cards, used, [...usage]);
       result.set(index, { determinedTax: r.determinedTax, reductionAmount: r.reductionAmount, ruralSurtax: r.ruralSurtax, localBasisDelta: r.localBasisDelta });
       used += r.basicDeduction;
+      for (const x of r.reductionByType) addUsage(properties[index].transferDate, x.type, x.amount);
       continue;
     }
     const asset = properties[index];
@@ -134,7 +146,7 @@ export function computePreliminaryFilingTaxes(
     const single: TransferTaxInput = {
       ...asset,
       annualBasicDeductionUsed: used,
-      priorReductionUsage,
+      priorReductionUsage: [...usage],
       skipBasicDeduction: false,
       // 신고서 단위 정정은 예정신고 세액과 무관하다(집계 결정세액에 1회만 적용된다).
       amendment: undefined,
@@ -150,6 +162,7 @@ export function computePreliminaryFilingTaxes(
       localBasisDelta: r.localIncomeTaxDetail?.basisDelta ?? 0,
     });
     used += r.basicDeduction ?? 0;
+    if (r.reductionTypeApplied) addUsage(asset.transferDate, r.reductionTypeApplied, r.reductionAmount ?? 0);
   }
 
   return result;

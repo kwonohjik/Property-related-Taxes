@@ -43,6 +43,8 @@ export function applyReductionStatutoryCap(args: ReductionCapArgs): {
   const { cappedByType: annuallyCappedByType, capInfoByType } = applyAnnualLimits(
     new Map([[reductionTypeApplied, reductionAmount]]),
     limitGroups,
+    undefined,
+    priorUsage,
   );
   const { fiveYearCappedByType, fiveYearCapInfoByType } = applyFiveYearLimits(
     annuallyCappedByType,
