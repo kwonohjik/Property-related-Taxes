@@ -246,12 +246,13 @@ export async function POST(request: NextRequest) {
         preliminaryInputs,
         rates,
         filing.annualBasicDeductionUsed,
+        filing.priorReductionUsage,
         calculateTransferTax,
         ratesByTransferDate,
         // 일반건물 1건 = 예정신고 1건 — 카드 묶음을 한 번에 계산한다(`multi-gb-expansion.ts`).
         // 이월과세 × 채무 인수분 자산은 카드 1장짜리 신고 단위 집계로(단건 `carryover-debt-route.ts`와 같은 계산 · 단건 엔진은 채무 키에서 멈춘다).
         [
-          ...gbPreliminaryUnits(gbExpansion.cardUnits, data.taxYear, rates, ratesByTransferDate, gbCarryoverUnits),
+          ...gbPreliminaryUnits(gbExpansion.cardUnits, data.taxYear, rates, ratesByTransferDate, gbCarryoverUnits, filing.priorReductionUsage),
           // 일반건물 카드(채무가 파트 카드에 실린다)는 위 물건 단위가 이미 계산한다 — 카드 하나만 따로 세면 그 물건의 신고가 쪼개진다.
           ...carryoverDebtPreliminaryUnits(preliminaryInputs, data.taxYear, rates, ratesByTransferDate, new Set(gbExpansion.cardUnits.flat())),
         ],

@@ -19,7 +19,7 @@ import { shareCardSuffix } from "@/lib/tax-engine/general-building-share-id";
 import { calculateTransferTaxAggregateWithUnits } from "@/lib/tax-engine/transfer-tax-aggregate";
 import type { ExternalCarryoverUnit } from "@/lib/tax-engine/transfer-tax-aggregate";
 import { toTransferorBasisInfo } from "@/lib/tax-engine/transfer-tax-carryover-burdened-gift";
-import type { TransferTaxItemInput } from "@/lib/tax-engine/transfer-tax-aggregate";
+import type { AggregateTransferInput, TransferTaxItemInput } from "@/lib/tax-engine/transfer-tax-aggregate";
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
 import type { RatesByTransferDate } from "@/lib/tax-engine/transfer-tax-item-rates";
 import type { PreliminaryCardUnit } from "@/lib/tax-engine/transfer-tax-preliminary-filing";
@@ -196,6 +196,8 @@ export function gbPreliminaryUnits(
   rates: TaxRatesMap,
   ratesByTransferDate?: RatesByTransferDate,
   carryoverUnits: readonly ExternalCarryoverUnit[] = [],
+  /** 직전 4개 과세기간 감면 이력 — 예정신고 감면세액에도 5년 한도(조특법 §133)가 걸린다. */
+  priorReductionUsage: AggregateTransferInput["priorReductionUsage"] = [],
 ): PreliminaryCardUnit[] {
   return cardUnits.map((indices) => ({
     indices,
@@ -213,6 +215,7 @@ export function gbPreliminaryUnits(
           taxYear,
           properties: cards as unknown as TransferTaxItemInput[],
           annualBasicDeductionUsed,
+          priorReductionUsage,
           basicDeductionAllocation: "PARTS_HIGHEST_RATE",
         },
         rates,

@@ -67,6 +67,7 @@ interface CalcFn {
  *
  * @param properties 신고에 담긴 전 자산(가산세 대상이 아닌 자산도 **기본공제를 소진**하므로 전부 넣는다)
  * @param annualBasicDeductionUsed 이 신고 이전에 이미 사용한 기본공제(폼 입력)
+ * @param priorReductionUsage 직전 4개 과세기간 감면 이력 — 예정신고 감면세액에도 5년 한도(조특법 §133)가 걸린다
  * @param calculateTransferTax 단건 엔진(주입 — 순환 import 회피)
  */
 /**
@@ -92,6 +93,7 @@ export function computePreliminaryFilingTaxes(
   properties: readonly TransferTaxInput[],
   rates: TaxRatesMap,
   annualBasicDeductionUsed: number,
+  priorReductionUsage: TransferTaxInput["priorReductionUsage"],
   calculateTransferTax: CalcFn,
   /** E-14n — 자산별 양도일 세율. 예정신고는 그 건만의 신고라 양도일 세율이 곧 단건 세율이다. */
   ratesByTransferDate?: RatesByTransferDate,
@@ -132,6 +134,7 @@ export function computePreliminaryFilingTaxes(
     const single: TransferTaxInput = {
       ...asset,
       annualBasicDeductionUsed: used,
+      priorReductionUsage,
       skipBasicDeduction: false,
       // 신고서 단위 정정은 예정신고 세액과 무관하다(집계 결정세액에 1회만 적용된다).
       amendment: undefined,
