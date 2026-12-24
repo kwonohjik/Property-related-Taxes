@@ -240,6 +240,7 @@ export async function POST(request: NextRequest) {
         // 부담부증여(소령 §159) — 지분별 info 는 지분 payload 안에 있다. 물건 단위 증여세·§159 명세는 `burdenedGiftWholeInfo`(④ 축 B 전용).
         //   🔴 이 조건 없이 info 를 안 넘기면 지분이 일반 양도로 계산된다(종전 결함 — 채무 전액이 양도차익).
         data.transferType === "burdened_gift" ? { wholeInfo: data.burdenedGiftWholeInfo, date: transferDate } : undefined,
+        engineInput.filedFrom2027,
       );
       return okJson(
         { data: { mode: "bundled" as const, apportionment, aggregated, ...(transferBurdenedGiftBreakdown ? { transferBurdenedGiftBreakdown } : {}) } },

@@ -13,6 +13,7 @@ import { Amendment2027NoticeCard } from "@/components/calc/transfer/Amendment202
 import { UnifiedReductionPanel } from "@/components/calc/transfer/UnifiedReductionPanel";
 import { ALL_LIMIT_GROUP_TYPES } from "@/lib/tax-engine/aggregate-reduction-limits";
 import { REDUCTION_TYPE_LABELS } from "@/lib/tax-engine/transfer-reduction-type-labels";
+import { PublicRentalLandFields } from "@/components/calc/transfer/PublicRentalLandFields";
 import { isGbClaimRouteAllowedForAssetKind } from "@/lib/tax-engine/transfer-reductions";
 import { selfFarmingOwnYearsSufficient } from "@/lib/calc/self-farming-own-years";
 import { selfFarmingDecedentAggregable } from "@/lib/calc/self-farming-own-years";
@@ -30,6 +31,8 @@ function AssetReductionBlock({
   assetIndex,
   transferDate,
   noticeDateFallback,
+  filedFrom2027,
+  onFiledChange,
   onChange,
 }: {
   asset: AssetForm;
@@ -37,6 +40,9 @@ function AssetReductionBlock({
   transferDate: string;
   /** §77 사업인정고시일 칸의 표시 fallback(행 값이 비었을 때) — ④·⑧과 같은 leaf(`reductionNoticeDateOf`). 저장하지 않는다(mirror-pattern). */
   noticeDateFallback: string;
+  /** 2027.1.1. 이후 예정 · 확정신고 여부 — 신고 단위 값(중과 완화 질문과 공용). §97의10 부칙 §59② 선택에 쓴다. */
+  filedFrom2027: TransferFormData["filedFrom2027"];
+  onFiledChange: (v: Exclude<TransferFormData["filedFrom2027"], "">) => void;
   onChange: (patch: Partial<AssetForm>) => void;
 }) {
   const reductions = asset.reductions ?? [];
@@ -53,6 +59,7 @@ function AssetReductionBlock({
   const expropriation = reductions.find((r) => r.type === "public_expropriation");
   const gbDesignated = reductions.find((r) => r.type === "gb_designated_land");
   const replacementLand = reductions.find((r) => r.type === "replacement_land_comp");
+  const publicRentalLand = reductions.find((r) => r.type === "public_rental_land");
   // §77 감면율 2025.3.14 개정 — 2025.1.1 이후 양도분 상향(현금 15·채권 20/35/45%, 연간 2억).
   // 문자열 ISO(YYYY-MM-DD) 사전순 비교. 미입력("") → 개정 전 표기.
   const expropriationAmended2025 = (transferDate ?? "") >= "2025-01-01";
@@ -455,6 +462,19 @@ function AssetReductionBlock({
         </div>
       )}
 
+      {/* 공공매입임대주택 건설용 토지 §97의10 서브패널 */}
+      {publicRentalLand && publicRentalLand.type === "public_rental_land" && (
+        <PublicRentalLandFields
+          name={`${assetIndex}`}
+          hasOtherReduction={reductions.length > 1}
+          value={publicRentalLand}
+          transferDate={transferDate}
+          filedFrom2027={filedFrom2027}
+          onChange={(patch) => updateReduction("public_rental_land", patch)}
+          onFiledChange={onFiledChange}
+        />
+      )}
+
       {/* Round 8 (2026-05-06): 별도 ReductionExpansion 패널 폐지 — UnifiedReductionPanel로 통합 */}
     </div>
   );
@@ -600,12 +620,12 @@ export function Step5({
         자산별로 해당 감면을 선택하세요. 조특법 §127⑦ 중복배제에 따라 감면세액이 큰 것 하나만 적용됩니다.
       </p>
 
-      {/* 감면 조문 인벤토리 안내 — 개수는 ALL_REDUCTION_IDS(24)와 일치시킬 것 (D9-08) */}
+      {/* 감면 조문 인벤토리 안내 — 개수는 ALL_REDUCTION_IDS(25)와 일치시킬 것 (D9-08) */}
       <div className="rounded-md border border-sky-200 bg-sky-50 dark:border-sky-900 dark:bg-sky-950/30 px-4 py-3 text-xs text-sky-900 dark:text-sky-200 space-y-1">
         <p className="font-semibold">📋 적용 가능한 감면·과세특례 조문</p>
         <p>
-          자경농지 §69 · 공익수용 §77 시리즈 (4개), 장기임대 §97 시리즈 (6개), 신축 §99 시리즈 (4개),
-          미분양 §98 시리즈 + §99의2 (10개) — <strong>총 24개 조문</strong>을 지원합니다.
+          자경농지 §69 · 공익수용 §77 시리즈 · 공공매입임대 건설용 토지 §97의10 (5개), 장기임대 §97 시리즈 (6개), 신축 §99 시리즈 (4개),
+          미분양 §98 시리즈 + §99의2 (10개) — <strong>총 25개 조문</strong>을 지원합니다.
         </p>
         <p className="text-sky-700 dark:text-sky-400">
           조문별 시한·요건이 충족되지 않으면 해당 항목은 사유와 함께 선택이 제한됩니다.
@@ -614,7 +634,7 @@ export function Step5({
 
       {/* 자산별 감면 선택 */}
       <SectionHeader title="자산별 감면·공제" description="조특법 §127⑦ — 유리한 감면이 자동 선택됩니다" />
-      <Amendment2027NoticeCard form={form} ids={["public_rental_land", "purchased_rental_apartment"]} />
+      <Amendment2027NoticeCard form={form} ids={["purchased_rental_apartment"]} />
       {form.assets.map((asset, i) => (
         <AssetReductionBlock
           key={asset.assetId || i}
@@ -624,6 +644,8 @@ export function Step5({
           transferDate={form.transferDate ?? ""}
           // 축 B 지분 카드는 ② 양도정보가 숨어 자기 고시일 칸이 없다 — 첫 카드 값을 보여 준다(C9). 표시 전용, store에 쓰지 않는다.
           noticeDateFallback={reductionNoticeDateOf(form, i)}
+          filedFrom2027={form.filedFrom2027}
+          onFiledChange={(filedFrom2027) => onChange({ filedFrom2027 })}
           onChange={(patch) => updateAsset(i, patch)}
         />
       ))}

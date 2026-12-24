@@ -159,7 +159,7 @@ const TAX_AMOUNT_TRACK_IDS: ReadonlyArray<string> = [
   // §97 시리즈 (§97의3은 장특공제 대체라 세액감면 트랙이 아니다)
   "rental_97_main", "rental_97_proviso", "rental_97_2", "rental_97_5",
   // standalone
-  "self_farming", "public_expropriation", "gb_designated_land", "replacement_land_comp",
+  "self_farming", "public_expropriation", "gb_designated_land", "replacement_land_comp", "public_rental_land",
   // legacy (폼 마이그레이션 전 저장분)
   "self_farming_inherited", "self_farming_incorp",
   "long_term_rental", "new_housing", "unsold_housing",

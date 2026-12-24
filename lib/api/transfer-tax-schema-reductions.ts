@@ -1,5 +1,5 @@
 /**
- * 양도소득세 감면(reductions) Zod 스키마 (⑫) — 24개 조문 discriminatedUnion
+ * 양도소득세 감면(reductions) Zod 스키마 (⑫) — 25개 조문 discriminatedUnion
  *
  * transfer-tax-schema-sub.ts 800줄 정책 분리 (P2, 2026-06-11).
  * 외부 import 호환은 transfer-tax-schema-sub.ts re-export 유지.
@@ -102,6 +102,12 @@ export const reductionSchema = z.discriminatedUnion("type", [
     releasedDate: z.string().date().optional(),
     freeEconZone: z.boolean().optional(),
     residedFromAcqToTrigger: z.boolean(),
+  }),
+  // 조특법 §97의10 — 공공매입임대주택 건설 목적 토지. 신고 시기(부칙 §59②)는 신고 단위 값(`filedFrom2027`)이라 여기에 없다 — ⑭가 행에 싣는다.
+  z.object({
+    type: z.literal("public_rental_land"),
+    buyerQualified: z.enum(["yes", "no", "unknown"]),
+    applyAmended: z.boolean().optional(),
   }),
   // 조특법 §77의2 — 대토보상 과세특례 (40% 세액감면)
   z.object({

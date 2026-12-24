@@ -7,6 +7,7 @@
 import { amendment2027FormFacts } from "./amendment-2027-form-notices";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { toOptionalDate } from "@/lib/api/date-coerce";
+import { isPublicRentalLandRetroPeriod } from "@/lib/tax-engine/public-rental-land-reduction";
 import { extendedFilingDeadline, getFilingDeadline, isAllBurdenedGift } from "./filing-deadline";
 import { isRetroSurchargeReliefPeriod, isSurchargeReliefPeriod, type SurchargeReliefAnswer } from "@/lib/tax-engine/data/multi-house-surcharge-rate-history";
 
@@ -28,12 +29,25 @@ export function surchargeReliefPayload(
   form: TransferFormData,
   index: number,
 ): { surchargeReliefHouse?: SurchargeReliefAnswer; filedFrom2027?: SurchargeReliefAnswer } {
-  if (!surchargeReliefAssetIndexes(form).includes(index)) return {};
-  const house = form.assets[index]?.surchargeReliefHouse;
+  const asked = surchargeReliefAssetIndexes(form).includes(index);
+  const house = asked ? form.assets[index]?.surchargeReliefHouse : undefined;
+  // 축 B 일반건물은 지분이 최상위 body(0번) 안에 실린다 — 0번은 어느 자산의 §97의10이든 신고 시기를 싣는다.
+  const filedForLand = asksFiledFrom2027ForLand(form, index) || (index === 0 && form.assets.some((_, i) => asksFiledFrom2027ForLand(form, i)));
+  const filed = (asked && asksFiledFrom2027(form)) || filedForLand;
   return {
     ...(house ? { surchargeReliefHouse: house } : {}),
-    ...(form.filedFrom2027 && asksFiledFrom2027(form) ? { filedFrom2027: form.filedFrom2027 } : {}),
+    ...(form.filedFrom2027 && filed ? { filedFrom2027: form.filedFrom2027 } : {}),
   };
+}
+
+/** 조특법 §97의10(부칙 §59②) — 2026.8.13.~12.31. 양도 토지에 감면을 골랐으면 같은 신고 시기 답을 쓴다. */
+export function asksFiledFrom2027ForLand(form: TransferFormData, index: number): boolean {
+  const transferDate = toOptionalDate(form.transferDate);
+  return (
+    !!transferDate &&
+    isPublicRentalLandRetroPeriod(transferDate) &&
+    (form.assets[index]?.reductions ?? []).some((r) => r.type === "public_rental_land" && r.prlQualified === "yes")
+  );
 }
 
 /** 2026년 귀속 양도소득의 확정신고 기간(소득세법 §110①) */
@@ -49,6 +63,18 @@ const FINAL_RETURN_2026 = { from: "2027-05-01", until: "2027-05-31" };
 export function filedFrom2027Issue(form: TransferFormData): { field: "filedFrom2027"; message: string } | undefined {
   if (form.filedFrom2027 !== "yes" || form.amendmentMode || !form.filingDate || form.filingDate < "2027-01-01" || !asksFiledFrom2027(form)) return undefined;
   if (surchargeReliefAssetIndexes(form).every((i) => form.assets[i].surchargeReliefHouse === "no")) return undefined;
+  return lateFilingIssue(form, "완화 가산율");
+}
+
+/** ⑧ 같은 모순을 §97의10 토지에서 — 질문이 감면 단계에 있어 그 단계 검증이 부른다. */
+export function publicRentalLandFiledIssue(form: TransferFormData, index: number): { field: "filedFrom2027"; message: string } | undefined {
+  if (form.filedFrom2027 !== "yes" || form.amendmentMode || !form.filingDate || form.filingDate < "2027-01-01" || !asksFiledFrom2027ForLand(form, index)) return undefined;
+  // 종전 규정(10%)을 골랐으면 신고 시기가 세액을 바꾸지 않는다.
+  if (form.assets[index].reductions?.some((r) => r.type === "public_rental_land" && r.prlRule === "prior")) return undefined;
+  return lateFilingIssue(form, "개정규정 감면율(15%)");
+}
+
+function lateFilingIssue(form: TransferFormData, what: string): { field: "filedFrom2027"; message: string } | undefined {
   const preliminary = getFilingDeadline(form.transferDate, isAllBurdenedGift(form.assets));
   const onTime =
     (!!preliminary && form.filingDate <= extendedFilingDeadline(preliminary)) ||
@@ -57,7 +83,7 @@ export function filedFrom2027Issue(form: TransferFormData): { field: "filedFrom2
   return {
     field: "filedFrom2027",
     message:
-      `신고일(${form.filingDate})은 예정신고기한이 지났고 확정신고 기간(2027.5.1.~5.31.)도 아니어서 기한후신고입니다. 기한후신고에는 완화 가산율을 적용하지 않습니다 — ` +
+      `신고일(${form.filingDate})은 예정신고기한이 지났고 확정신고 기간(2027.5.1.~5.31.)도 아니어서 기한후신고입니다. 기한후신고에는 ${what}을 적용하지 않습니다 — ` +
       "확정신고를 할 예정이면 그 날짜를 넣거나 신고일을 비우고, 아니면 「아니오」로 답하세요. 수정신고·경정청구를 계산하는 중이면 당초 신고일을 넣거나 비우세요.",
   };
 }

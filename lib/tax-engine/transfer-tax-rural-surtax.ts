@@ -106,6 +106,8 @@ export const RURAL_SURTAX_TABLE: Record<string, "exempt" | "taxable" | "self_cul
   // 과세 — 비과세 열거에 없다
   replacement_land_comp: "taxable", // §77의2 대토보상
   gb_designated_land: "taxable", // §77의3 개발제한구역
+  public_rental_land: "taxable", // §97의10 공공매입임대 건설용 토지 (농특세령 §4 비열거 · 2026.1.2. 시행본)
+  public_rental_land_prior: "taxable",
   long_term_rental: "taxable", // §97 (legacy 경로)
   rental_97_main: "taxable",
   rental_97_proviso: "taxable",

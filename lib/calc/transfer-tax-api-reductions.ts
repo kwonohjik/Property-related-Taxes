@@ -162,6 +162,14 @@ export function toEngineReductions(
         residedFromAcqToTrigger: r.gbResided,
       };
     }
+    if (r.type === "public_rental_land") {
+      return {
+        type: "public_rental_land" as const,
+        buyerQualified: r.prlQualified || ("unknown" as const),
+        // 선택(부칙 §59②)은 질문이 뜨는 때만 엔진이 읽는다 — 그 밖의 양도일 · 답에서는 무시된다.
+        ...(r.prlRule ? { applyAmended: r.prlRule === "amended" } : {}),
+      };
+    }
     if (r.type === "replacement_land_comp") {
       return {
         type: "replacement_land_comp" as const,

@@ -65,6 +65,8 @@ export function reductionEligibleIncome(
     case "public_expropriation":
       return partWiseEligibleIncome ?? fullTransferIncome;
     case "gb_designated_land":
+    case "public_rental_land":
+    case "public_rental_land_prior":
       return fullTransferIncome;
     case "replacement_land_comp":
       return replacementEligibleIncome ?? reducibleIncome;
@@ -211,6 +213,9 @@ export function eligibleIncomeBasisText(
       return `양도소득금액 전액 ${v} (자산 전부가 감면 대상 — 조세특례제한법 §77)`;
     case "gb_designated_land":
       return `양도소득금액 전액 ${v} (자산 전부가 감면 대상 — 조세특례제한법 §77의3)`;
+    case "public_rental_land":
+    case "public_rental_land_prior":
+      return `토지 양도소득금액 전액 ${v} (조세특례제한법 §97의10)`;
     case "replacement_land_comp":
       return `대토보상분 감면 대상 양도소득금액 ${v} (조세특례제한법 §77의2)`;
     case "self_farming":

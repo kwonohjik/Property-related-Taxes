@@ -22,6 +22,7 @@ import { rentalHousingPathApplies } from "@/lib/tax-engine/transfer-reductions/t
 import { toRentalHousingExceptionApi } from "./transfer-tax-api-rental-housing";
 import { axisBEffectiveAsset } from "./axis-b-effective-asset";
 import { reductionNoticeDateOf } from "./axis-b-reduction-notice-date";
+import { asksFiledFrom2027ForLand, publicRentalLandFiledIssue } from "./surcharge-relief-scope";
 import { isAxisBShareCard } from "./axis-b-reduction-notice-date";
 import { canCalcReductionPhd } from "@/lib/tax-engine/transfer-reductions";
 import { reductionPhdProvisoIssue } from "./reduction-phd-same-sum";
@@ -249,6 +250,13 @@ export function validateStep2Reductions(step: number, form: TransferFormData): V
           if (!r.gbDesignationDate) return fail(fieldError("reduction.gb_designated_land.gbDesignationDate", "개발제한구역 지정일을 선택하세요."));
           if (!r.gbTriggerDate) return fail(fieldError("reduction.gb_designated_land.gbTriggerDate", r.gbBranch === "released" ? "사업인정고시일을 선택하세요." : "매수청구·협의매수일을 선택하세요."));
           if (r.gbBranch === "released" && !r.gbReleasedDate) return fail(fieldError("reduction.gb_designated_land.gbReleasedDate", "개발제한구역 해제일을 선택하세요."));
+        }
+        if (r.type === "public_rental_land") {
+          if (!r.prlQualified) return fail(fieldError("reduction.public_rental_land.prlQualified", "공공매입임대주택 건설용 토지 감면: 양수인·토지 용도·거주자 요건을 모두 충족하는지 선택하세요. 확인하지 못했으면 「모릅니다」를 고르세요."));
+          const filedIssue = publicRentalLandFiledIssue(form, ai);
+          if (filedIssue) return fail(fieldError(filedIssue.field, filedIssue.message));
+          if (!r.prlRule && form.filedFrom2027 === "yes" && asksFiledFrom2027ForLand(form, ai))
+            return fail(fieldError("reduction.public_rental_land.prlRule", "공공매입임대주택 건설용 토지 감면: 개정규정(15%)과 종전 규정(10%) 중 적용할 규정을 선택하세요(법률 제22152호 부칙 제59조 ②)."));
         }
         if (r.type === "replacement_land_comp") {
           if (parseAmount(r.rlLandComp || "0") <= 0)

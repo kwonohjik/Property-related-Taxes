@@ -175,6 +175,7 @@ export function handleMultiParcelBranch(
     //   §77의2(대토보상)·§77의3(개발제한구역)·§97 시리즈·하이브리드를 다필지로 신청하면
     //   세액은 반영되는데 상세 카드·조문 근거가 통째로 사라졌다.
     gbDesignatedLandDetail: mpGbDetail,
+    publicRentalLandDetail: mpRentalLandDetail,
     replacementLandDetail: mpReplacementDetail,
     rental97TaxDetail: mpRental97TaxDetail,
     hybridTaxDetail: mpHybridTaxDetail,
@@ -363,6 +364,7 @@ export function handleMultiParcelBranch(
     publicExpropriationDetail: mpExproDetail,
     selfFarmingReductionDetail: mpSelfFarmingDetail,
     gbDesignatedLandDetail: mpGbDetail,
+    publicRentalLandDetail: mpRentalLandDetail,
     replacementLandDetail: mpReplacementDetail,
     rental97TaxDetail: mpRental97TaxDetail,
     ...mpHybridEcho,

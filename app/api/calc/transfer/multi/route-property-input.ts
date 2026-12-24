@@ -369,7 +369,7 @@ export function toMultiEngineItem(
         }
       : undefined,
     // 감면 매핑 — 단건 route와 공용 (rental §97 시리즈 Date 변환 포함, 2026-06-11)
-    reductions: mapReductionsToEngine(p.reductions),
+    reductions: mapReductionsToEngine(p.reductions, p.filedFrom2027),
     // ⑭ NBL 정밀판정: 단건 route와 동일 공용 헬퍼 (raw 평면 → nested + Date)
     nonBusinessLandDetails: buildNblEngineInput(p.nonBusinessLandRaw),
     // ⑭ 이월과세 배제(시나리오 B) 채택 시 NBL 소유기간 기산은 수증일 — 단건 route와 같은 leaf (NBL2611-R23)

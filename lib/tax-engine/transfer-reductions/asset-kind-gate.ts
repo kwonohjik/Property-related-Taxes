@@ -65,6 +65,13 @@ const NEW_UNSOLD_HOUSING_KINDS = new Set<ReductionAssetKind>([
 const SELF_FARMING_KINDS = new Set<ReductionAssetKind>(["land"]);
 
 /**
+ * 조특법 §97의10① — 「주택 건설을 위한 **토지**를 양도함으로써 발생하는 소득」. 토지분 소득이 따로 계산되는 자산만 연다:
+ * 토지 · 일반건물(토지 카드와 건물 카드로 나뉘고 건물 카드에서는 뺀다 — `reductionsForCard`).
+ * 주택 · 집합상가는 자산 하나로 계산돼 토지분을 뽑을 수 없다.
+ */
+const PUBLIC_RENTAL_LAND_KINDS = new Set<ReductionAssetKind>(["land", "general_building"]);
+
+/**
  * 조특법 §77의3① **§17 경로**(토지매수의 청구) 허용 자산.
  *
  * §77의3①은 「해당 토지등을 같은 법 **제17조**에 따른 토지매수의 청구 **또는** 같은 법
@@ -239,6 +246,7 @@ export function assetKindGateMessage(id: string, assetKind: ReductionAssetKind):
   // §69는 반대 방향 게이트다 — 「토지 전용」이라 주택 문구를 쓰면 사유가 거꾸로 안내된다.
   if (id === "self_farming")
     return "자경농지 감면(조특법 §69)은 토지 양도에만 적용됩니다. 자산 종류를 확인하거나 감면 선택을 해제하세요.";
+  if (id === "public_rental_land") return `${PUBLIC_RENTAL_LAND_KIND_REASON} 감면 선택을 해제하세요.`;
   // §98 시리즈 6조문 × 조합원 경로·분양권은 「주택 양도」 문구가 사유와 맞지 않는다(US-44) — 엔진 고지와 같은 문구.
   const articleReason = assetKindGateReason(id, assetKind);
   if (articleReason) return `${articleReason} 감면 선택을 해제하세요.`;
@@ -275,6 +283,11 @@ export function isGbClaimRouteAllowedForAssetKind(assetKind: ReductionAssetKind)
 export function hasArticleExceptionInCategory(category: ReductionCategory, assetKind: ReductionAssetKind): boolean {
   return category === "rental" && assetKind === "right_to_move_in";
 }
+
+/** §97의10을 고를 수 없는 자산의 사유 — ⑤ 비활성 문구 · ⑧ · ⑫ 공용 */
+export const PUBLIC_RENTAL_LAND_KIND_REASON =
+  "공공매입임대주택 건설용 토지 감면(조특법 §97의10)은 토지분 소득에만 적용되어 토지 · 일반건물 자산에서만 고를 수 있습니다. " +
+  "주택과 그 토지를 함께 양도했으면 「함께 양도」에서 토지를 별도 자산으로 입력하세요.";
 
 /** 카테고리 단위 게이트 — UI 카테고리 활성/카운터 판정용 */
 export function isReductionCategoryAllowedForAssetKind(
@@ -313,6 +326,7 @@ export function isReductionAllowedForAssetKind(
 ): boolean {
   // 조문 단위 예외가 카테고리 판정보다 먼저다 — standalone은 카테고리로 묶이지만 §69만 토지 전용이다.
   if (id === "self_farming") return SELF_FARMING_KINDS.has(assetKind);
+  if (id === "public_rental_land") return PUBLIC_RENTAL_LAND_KINDS.has(assetKind);
   // §98 시리즈 6조문 × 조합원 경로·분양권 — 미분양주택 정의상 성립 불가 (위 UNSOLD_98_SERIES_HOUSING_ONLY_IDS 주석)
   if (UNSOLD_98_SERIES_HOUSING_ONLY_IDS.has(id) || UNSOLD_SPONSOR_FIRST_CONTRACT_EXTRA_IDS.has(id)) return UNSOLD_98_SERIES_ALLOWED_KINDS.has(assetKind);
   // §97의3 × 조합원입주권 — 자동말소 뒤 인가로 입주권이 된 경우만(G-7). 요건은 ⑧·⑫의 `rental973RightToMoveInBlockReason`.

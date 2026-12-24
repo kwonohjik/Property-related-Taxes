@@ -1,5 +1,5 @@
 /**
- * 양도세 감면 24개 조문 — 공통 타입
+ * 양도세 감면 25개 조문 — 공통 타입
  *
  * 🔴 **2026-09-02 정정** — 종전 헤더는 「Phase 1 (골격) 단계: 모든 조문 stub은 동일 시그니처를
  * 따른다. 각 stub은 `evaluate()` 단일 함수를 export — 시한 검증만 수행하고 후속 단계는 미구현」
@@ -7,7 +7,7 @@
  *   · 통합 stub `evaluateReduction`은 호출부 0건 dead code여서 **삭제**했다(D9-04 · `index.ts:13`).
  *   · 조문별 evaluator는 시그니처가 서로 다르다(`evaluateRental973` · `resolveHouseCountExclusion`
  *     · `resolveSpecialHouseExclusions` 등 — 진입점 목록은 `index.ts` 헤더가 정본).
- *   · `metadata.ts` 기준 **24개 조문 전부 `isFullyImplemented: true`**다.
+ *   · `metadata.ts` 기준 **25개 조문 전부 `isFullyImplemented: true`**다.
  * 같은 「Phase 1 골격」 허위 서술이 Step5 배너에도 복제돼 있었다(D9-08에서 제거).
  *
  * 매핑 감사: docs/02-design/features/transfer-reduction-mapping-audit.md
@@ -17,7 +17,7 @@
 import type { ReductionEffectCategory } from "../legal-codes/transfer";
 import type { AptTransferDeadlineExtension } from "../rental-article/rules";
 
-/** 24개 조문 식별자 (rental 6 + new_housing 4 + unsold_housing 10 + standalone 4) */
+/** 25개 조문 식별자 (rental 6 + new_housing 4 + unsold_housing 10 + standalone 5) */
 export type TransferReductionId =
   // 장기임대 §97 시리즈 (6)
   | "rental_97_main"
@@ -42,13 +42,14 @@ export type TransferReductionId =
   | "unsold_98_8"
   | "unsold_98_9"
   | "unsold_99_2"
-  // 별도 (4)
+  // 별도 (5)
   | "self_farming"
   | "public_expropriation"
   | "gb_designated_land"
-  | "replacement_land_comp";
+  | "replacement_land_comp"
+  | "public_rental_land";
 
-/** 24개 조문 카테고리 분류 — UI 펼침 그룹 매핑 */
+/** 25개 조문 카테고리 분류 — UI 펼침 그룹 매핑 */
 export type ReductionCategory =
   | "rental"           // 장기임대 §97 시리즈
   | "new_housing"      // 신축 §99·§99의3·§99의4

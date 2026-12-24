@@ -130,6 +130,8 @@ export interface SharePieceContext {
   totalTransferPrice: number;
   /** 첫 지분의 조특법 감면(⑭ 변환 완료본). 둘째 지분부터는 `share.reductions`. */
   primaryReductions?: TransferReduction[];
+  /** 2027.1.1. 이후 예정 · 확정신고 여부(신고 단위) — 둘째 지분부터의 조특법 §97의10 감면 행에 싣는다. */
+  filedFrom2027?: TransferTaxItemInput["filedFrom2027"];
   /** 부담부증여 묶음 여부 — 있으면 지분율로 §159 A·C를 줄인다. */
   burdened?: { wholeInfo?: BurdenedGiftInfo; date: Date };
 }
@@ -193,7 +195,7 @@ export function buildSharePiece(
   const items = buildProperties(tagged, built.nonBusinessRatio, swap, {
     land: gated.unregisteredLand as boolean | undefined,
     building: gated.unregisteredBuilding as boolean | undefined,
-  }, idx === 0 ? primaryReductions : mapReductionsToEngine(share.reductions ?? []), gated.nonHeirBequest as boolean | undefined);
+  }, idx === 0 ? primaryReductions : mapReductionsToEngine(share.reductions ?? [], ctx.filedFrom2027), gated.nonHeirBequest as boolean | undefined);
   const bd = built.burdenedGiftBreakdown;
   const gbAssetBurdenedGift =
     carryoverApplied !== undefined && bd
@@ -487,12 +489,14 @@ export function calculateGeneralBuildingFractional(
    * 계획서 `docs/00-pm/gb-burdened-gift-silent-drop.plan.md` PR-3.
    */
   burdened?: { wholeInfo?: BurdenedGiftInfo; date: Date },
+  /** 2027.1.1. 이후 예정 · 확정신고 여부(신고 단위) — 둘째 지분부터의 §97의10 감면 행이 읽는다. */
+  filedFrom2027?: TransferTaxItemInput["filedFrom2027"],
 ): GeneralBuildingRouteResult {
   const allProperties: TransferTaxItemInput[] = [];
   // (1) 지분 양도가액 — 마지막 지분이 잔액 흡수(`shareTransferPrices`).
   const sharePrices = shareTransferPrices(shares, totalTransferPrice);
 
-  const pieceCtx: SharePieceContext = { transferDate, totalTransferPrice, primaryReductions, burdened };
+  const pieceCtx: SharePieceContext = { transferDate, totalTransferPrice, primaryReductions, burdened, filedFrom2027 };
   const { piecesB, piecesA, drafts, firstIsCarryover } = buildShareScenarioPieces(shares, pieceCtx, sharePrices, String);
 
   // (5) aggregate는 **1회만** — 기본공제 250만원(법 §103①)·§104⑤ 비교과세가 전 지분에 1번 적용된다.

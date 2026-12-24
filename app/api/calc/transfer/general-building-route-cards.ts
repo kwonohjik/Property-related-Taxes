@@ -156,7 +156,9 @@ export function reductionsForCard(
    *    여기 도달하지 않지만, 도달하면 **좁은 쪽(제외)** 으로 남긴다.
    */
   return reductions.filter(
-    (r) => !(r.type === "gb_designated_land" && r.branch === "in_zone" && r.purchaseRoute !== "negotiated"),
+    (r) =>
+      r.type !== "public_rental_land" && // 조특법 §97의10① — «주택 건설을 위한 토지»의 소득만
+      !(r.type === "gb_designated_land" && r.branch === "in_zone" && r.purchaseRoute !== "negotiated"),
   );
 }
 

@@ -459,7 +459,7 @@ export function buildCompanionEngineInputs(
     //    전용 매퍼를 두면 variant가 늘 때마다 한쪽만 갱신되어 「같은 감면인데 자산1과 자산2의
     //    세액이 다르다」가 된다(F14 실측: §77의3 감면율 40%↔25%, §97 임대 전액 소실,
     //    §99의4·§98의9는 `.getTime is not a function` 500).
-    reductions: [...mapReductionsToEngine(c.reductions ?? []), ...(shareCountExclusion?.reductions ?? [])],
+    reductions: [...mapReductionsToEngine(c.reductions ?? [], c.filedFrom2027), ...(shareCountExclusion?.reductions ?? [])],
     // §99의4·§98의9 「취득 전 보유」 순서 기준일 — 축 B 주택 지분이 주 자산 선언을 받을 때만 첫 지분 날짜(NH-07 · Q-27). 그 밖에는 엔진이 자기 취득일로 본다.
     houseCountExclusionAcquisitionDate: shareCountExclusion?.reductions.length ? shareCountExclusion.generalHouseAcquisitionDate : undefined,
     // ⑭ §77 직접 경작 토지 — 농특세령 §4①1호 괄호 (D11-02).

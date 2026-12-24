@@ -107,13 +107,14 @@ describe("주택이 아닌 자산 · 감면", () => {
     expect(ids(form("2028-01-01", { asset: { assetKind: "general_building", gbHouseToCommercialConversion: true } }))).toEqual(["usage_conversion"]);
   });
   it("비사업용 토지 표지는 2028년부터 · 정밀판정 중이면 결과 화면에 맡긴다", () => {
-    expect(ids(land("2027-12-31", { isNonBusinessLand: true }))).toEqual(["public_rental_land"]);
-    expect(ids(land("2028-01-01", { isNonBusinessLand: true }))).toEqual(["public_rental_land", "non_business_land"]);
-    expect(ids(land("2028-01-01", { isNonBusinessLand: true, nblUseDetailedJudgment: true }))).toEqual(["public_rental_land"]);
+    expect(ids(land("2027-12-31", { isNonBusinessLand: true }))).toEqual([]);
+    expect(ids(land("2028-01-01", { isNonBusinessLand: true }))).toEqual(["non_business_land"]);
+    expect(ids(land("2028-01-01", { isNonBusinessLand: true, nblUseDetailedJudgment: true }))).toEqual([]);
   });
   it("세액감면 · §97의3은 고지하고 차감형(§99의3)은 고지하지 않는다", () => {
     const withReduction = (type: string, asset = {}) => ids(form("2027-06-01", { householdHousingCount: "3", asset: { reductions: [{ type }], ...asset } }));
-    expect(ids(land("2027-06-01", { reductions: [{ type: "self_farming" }] }))).toEqual(["local_tax_reduction", "public_rental_land"]);
+    expect(ids(land("2027-06-01", { reductions: [{ type: "self_farming" }] }))).toEqual(["local_tax_reduction"]);
+    expect(ids(land("2027-06-01", { reductions: [{ type: "public_rental_land" }] }))).toEqual(["local_tax_reduction"]);
     expect(withReduction("rental_97_3")).toEqual(["purchased_rental_apartment"]);
     expect(withReduction("new_99_3")).toEqual([]);
     expect(withReduction("unsold_98_3")).toEqual([]);
@@ -126,12 +127,12 @@ describe("주택이 아닌 자산 · 감면", () => {
     expect(right("yes", "2000000000")).toEqual(["long_residence_deduction"]);
   });
   it("함께 양도 — 자산마다 보고 같은 항목은 한 번만 싣는다", () => {
-    const f = form("2027-06-01", {
+    const f = form("2028-06-01", {
       assetSplitMode: "companion", bundledSaleMode: "actual", contractTotalPrice: "2600000000",
       asset: { actualSalePrice: "2000000000" },
-      more: [{ assetKind: "land", actualSalePrice: "300000000" }, { assetKind: "land", actualSalePrice: "300000000" }],
+      more: [{ assetKind: "land", isNonBusinessLand: true, actualSalePrice: "300000000" }, { assetKind: "land", isNonBusinessLand: true, actualSalePrice: "300000000" }],
     });
-    expect(ids(f)).toEqual(["public_rental_land"]);
+    expect(ids(f)).toEqual(["long_residence_deduction", "non_business_land"]);
   });
   it("양도일이 비었거나 국외 부동산이면 없다", () => {
     expect(ids(form(""))).toEqual([]);

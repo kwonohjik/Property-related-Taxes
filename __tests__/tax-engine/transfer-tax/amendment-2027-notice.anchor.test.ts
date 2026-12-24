@@ -73,16 +73,13 @@ describe("단건 — 발동 경계", () => {
     expect(text("2027-06-01")).toContain("2주택 5%p·3주택 이상 10%p");
     expect(text("2028-06-01")).toContain("2주택 10%p·3주택 이상 15%p");
   });
-  it("토지: 2026-08-12 없음 → 2026-08-13부터 공공매입임대 고지, 2029-01-01 없음", () => {
-    expect(ids(calc(land("2026-08-12")))).toEqual([]);
-    expect(ids(calc(land("2026-08-13")))).toEqual(["public_rental_land"]);
-    expect(ids(calc(land("2028-12-31")))).toEqual(["public_rental_land"]);
-    expect(ids(calc(land("2029-01-01")))).toEqual([]);
+  it("토지: 공공매입임대 감면은 반영했으므로(PR-7) 미반영 고지가 없다", () => {
+    for (const d of ["2026-08-13", "2027-06-01", "2028-12-31"]) expect(ids(calc(land(d)))).toEqual([]);
   });
   it("비사업용 토지: 2028-01-01부터 고지하고 세액은 종전 그대로다", () => {
     const at = (d: string) => calc(land(d, { isNonBusinessLand: true }));
-    expect(ids(at("2027-12-31"))).toEqual(["public_rental_land"]);
-    expect(ids(at("2028-01-01"))).toEqual(["public_rental_land", "non_business_land"]);
+    expect(ids(at("2027-12-31"))).toEqual([]);
+    expect(ids(at("2028-01-01"))).toEqual(["non_business_land"]);
     expect(at("2028-01-01").calculatedTax).toBe(at("2027-12-31").calculatedTax);
   });
   it("상가 건물 2027·2028년 양도에는 고지가 없다", () => {
@@ -141,14 +138,14 @@ describe("집계(다건·일괄 공용) — 자산별 고지를 한 번씩만 �
     calculateTransferTaxAggregate(
       {
         taxYear: D(transferDate).getUTCFullYear(),
-        properties: [twoHouses(transferDate), twoHouses(transferDate), land(transferDate)].map((o, i) => ({
+        properties: [twoHouses(transferDate), twoHouses(transferDate), land(transferDate, { isNonBusinessLand: true })].map((o, i) => ({
           ...baseTransferInput(o), propertyId: `p${i}`, propertyLabel: `양도 ${i + 1}번`,
         })),
         annualBasicDeductionUsed: 0, basicDeductionAllocation: "FIRST", priorReductionUsage: [],
       } as unknown as AggregateTransferInput,
       loadFallbackTransferRates(D(transferDate)),
     );
-  it("2027년 — 같은 항목은 하나", () => expect(ids(agg("2027-06-01"))).toEqual(["surcharge_relief", "public_rental_land"]));
+  it("2028년 — 같은 항목은 하나", () => expect(ids(agg("2028-06-01"))).toEqual(["surcharge_relief", "non_business_land"]));
   it("2025년 — 키가 없다", () => expect("lawChangeNotices" in agg("2025-06-01")).toBe(false));
 });
 

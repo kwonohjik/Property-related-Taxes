@@ -27,11 +27,11 @@ import {
 } from "@/lib/tax-engine/transfer-reductions/metadata";
 
 describe("D9-08 감면 조문 인벤토리 개수", () => {
-  it("D9-08-1: ALL_REDUCTION_IDS는 24개다 (주석·UI 문구의 정본)", () => {
-    expect(ALL_REDUCTION_IDS.length).toBe(24);
+  it("D9-08-1: ALL_REDUCTION_IDS는 25개다 (주석·UI 문구의 정본)", () => {
+    expect(ALL_REDUCTION_IDS.length).toBe(25);
   });
 
-  it("D9-08-2: 카테고리 내역은 rental 6 + new_housing 4 + unsold_housing 10 + standalone 4", () => {
+  it("D9-08-2: 카테고리 내역은 rental 6 + new_housing 4 + unsold_housing 10 + standalone 5", () => {
     const byCategory: Record<string, number> = {};
     for (const id of ALL_REDUCTION_IDS) {
       const category = REDUCTION_METADATA[id].category;
@@ -41,7 +41,7 @@ describe("D9-08 감면 조문 인벤토리 개수", () => {
       rental: 6,
       new_housing: 4,
       unsold_housing: 10,
-      standalone: 4,
+      standalone: 5, // 2026-12-24 §97의10 추가
     });
   });
 

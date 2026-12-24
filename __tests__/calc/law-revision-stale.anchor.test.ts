@@ -83,6 +83,12 @@ describe("단건", () => {
     expect(singleResult(o).rateSurchargeStatutoryExcluded).toBe(true);
     expect(needsLawRevisionRecalc(single("2026-11-30", o))).toBe(false);
   });
+  it("공공매입임대 토지 감면을 «계산하지 않는다»고 고지한 2026년 토지 결과 → true (PR-7에서 계산한다)", () => {
+    const o = twoHouses("2026-11-30", { isRegulatedArea: false });
+    const old = (extra: object) => rec({ transferDate: "2026-11-30" }, { ...stored({ mode: "single", result: { ...singleResult(o), lawChangeNotices: [{ id: "public_rental_land" }] } }), ...extra });
+    expect(needsLawRevisionRecalc(old({ lawRevisionLevel: 6 }))).toBe(true);
+    expect(needsLawRevisionRecalc(old({ lawRevisionLevel: CURRENT_LAW_REVISION_LEVEL }))).toBe(false);
+  });
   it("전액 비과세 → false", () => {
     const o = exemptHouse("2027-06-01");
     expect(singleResult(o).isExempt).toBe(true);

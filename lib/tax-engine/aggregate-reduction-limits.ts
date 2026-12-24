@@ -17,6 +17,7 @@
  *   - 조특법 §127⑦ — 감면 중복배제 (자산 내, 본 모듈과 별개)
  */
 
+import { PUBLIC_RENTAL_LAND } from "./public-rental-land-reduction";
 import { safeMultiplyThenDivide } from "./tax-utils";
 
 /** 감면 유형별 한도 그룹 정의 */
@@ -157,6 +158,12 @@ const INVOLUNTARY_TYPES = [
 ] as const;
 
 /**
+ * 2027.1.1. 시행 §133② — §97의10(개정규정 15% 적용분)이 더해진다. 2026년 양도도 부칙 §59②로 개정규정을 적용받으면 들어온다(부칙 §35①).
+ * 종전 규정(10%) 적용분은 유형 id가 달라(`public_rental_land_prior`) 어느 한도군에도 들지 않는다(부칙 §35③).
+ */
+const INVOLUNTARY_TYPES_2026 = [...INVOLUNTARY_TYPES, PUBLIC_RENTAL_LAND] as const;
+
+/**
  * 2025 개정 **전** §133① 한도 금액 — 양도일(연도) 기준이다(조특법 부칙 제13560호·제15227호 제2조③ «시행 이후 양도하는 경우부터 적용»).
  * 자경농지(§69) 단독 기준이며, §77 계열 100% 감면분도 같은 나목·다목에 열거돼 같다(계획서 `docs/00-pm/self-farming-history-rows.plan.md` §2).
  *
@@ -205,7 +212,7 @@ export function buildLimitGroups(transferYear: number): readonly LimitGroup[] {
         fiveYearTypes: [...SELF_FARMING_TYPES, IN_KIND_CONTRIBUTION],
       },
       {
-        types: INVOLUNTARY_TYPES,
+        types: transferYear >= 2026 ? INVOLUNTARY_TYPES_2026 : INVOLUNTARY_TYPES,
         annualLimit: 200_000_000,
         fiveYearLimit: 300_000_000,
         legalBasis: "조특법 §133②",
@@ -293,7 +300,7 @@ export function lowRateCeiling(transferYear: number): number {
  * `__tests__/tax-engine/transfer/prior-reduction-usage-coverage.anchor.test.ts`
  */
 export const ALL_LIMIT_GROUP_TYPES: readonly string[] = [
-  ...new Set([...buildLimitGroups(2024), ...buildLimitGroups(2025)].flatMap((g) => g.types)),
+  ...new Set([...buildLimitGroups(2024), ...buildLimitGroups(2025), ...buildLimitGroups(2027)].flatMap((g) => g.types)),
 ];
 
 /** 유형별 한도 조회 결과 */
@@ -476,7 +483,12 @@ export function applyFiveYearLimits(
   const minYear = transferYear - 4;
   const maxYear = transferYear - 1;
   const priorFiltered = priorReductionUsage.filter(
-    (r) => r.year >= minYear && r.year <= maxYear && r.amount > 0,
+    (r) =>
+      r.year >= minYear &&
+      r.year <= maxYear &&
+      r.amount > 0 &&
+      // §97의10 개정규정(15%)은 2026.8.13. 양도분부터다 — 그 전 연도 이력은 모두 종전 규정분이라 합산하지 않는다(부칙 §35③).
+      !(r.type === PUBLIC_RENTAL_LAND && r.year < 2026),
   );
 
   for (const group of groups) {

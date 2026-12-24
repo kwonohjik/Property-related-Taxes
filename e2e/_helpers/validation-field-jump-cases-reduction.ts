@@ -402,6 +402,10 @@ const REPLACEMENT_LAND = table("replacement_land_comp", standalone("replacement_
   { name: "대토 보상액", prop: "rlLandComp", message: /^대토\(토지\) 보상액/, patch: { rlLandComp: "0" } },
 ]);
 
+const PUBLIC_RENTAL_LAND = table("public_rental_land", standalone("public_rental_land"), { prlQualified: "yes" }, { assetKind: "land" }, [
+  { name: "요건", prop: "prlQualified", message: /^공공매입임대주택 건설용 토지 감면: 양수인/, patch: { prlQualified: "" } },
+]);
+
 export const REDUCTION_FIELD_JUMP_CASES: FieldJumpCase[] = [
   ...NEW_99_3,
   ...NEW_99,
@@ -421,4 +425,5 @@ export const REDUCTION_FIELD_JUMP_CASES: FieldJumpCase[] = [
   ...PUBLIC_EXPROPRIATION,
   ...GB_DESIGNATED,
   ...REPLACEMENT_LAND,
+  ...PUBLIC_RENTAL_LAND,
 ];

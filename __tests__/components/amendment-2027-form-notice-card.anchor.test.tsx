@@ -54,7 +54,7 @@ describe("Step4 · Step5 배선", () => {
   });
   it("Step5 — 토지 · 매입임대는 감면 영역", () => {
     const land = render(<Step5 form={form({ transferDate: "2027-06-01" }, { assetKind: "land" })} onChange={noop} />);
-    expect(shown(land.container)).toEqual(["public_rental_land"]);
+    expect(shown(land.container)).toEqual([]); // 공공매입임대 토지 감면은 PR-7에서 계산한다
     cleanup();
     const house = render(<Step5 form={form({ transferDate: "2027-06-01" }, { reductions: [{ type: "rental_97_4", rentalYears: "" }] })} onChange={noop} />);
     expect(shown(house.container)).toEqual(["purchased_rental_apartment"]);

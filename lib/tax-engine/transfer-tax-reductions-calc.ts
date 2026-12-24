@@ -26,6 +26,12 @@ function reducibleBuckets(
 
 import type { ParsedRates } from "./transfer-tax-helpers";
 import {
+  calculatePublicRentalLandReduction,
+  PUBLIC_RENTAL_LAND,
+  PUBLIC_RENTAL_LAND_PRIOR,
+  type PublicRentalLandResult,
+} from "./public-rental-land-reduction";
+import {
   type NewHousingReductionInput,
   type NewHousingReductionResult,
   determineNewHousingReduction,
@@ -199,6 +205,7 @@ export function calcReductions(
   newHousingReductionDetail?: NewHousingReductionResult;
   publicExpropriationDetail?: PublicExpropriationReductionResult;
   gbDesignatedLandDetail?: GbDesignatedLandResult;
+  publicRentalLandDetail?: PublicRentalLandResult;
   replacementLandDetail?: ReplacementLandResult;
   selfFarmingReductionDetail?: SelfFarmingReductionResult;
   rental97TaxDetail?: Rental97Result;
@@ -245,6 +252,7 @@ export function calcReductions(
   let newHousingReductionDetail: NewHousingReductionResult | undefined;
   let publicExpropriationDetail: PublicExpropriationReductionResult | undefined;
   let gbDesignatedLandDetail: GbDesignatedLandResult | undefined;
+  let publicRentalLandDetail: PublicRentalLandResult | undefined;
   let replacementLandDetail: ReplacementLandResult | undefined;
   let selfFarmingReductionDetail: SelfFarmingReductionResult | undefined;
 
@@ -422,6 +430,22 @@ export function calcReductions(
     }
   }
 
+  // R-6b: 공공매입임대주택 건설용 토지 감면 (조특법 §97의10)
+  for (const reduction of reductions) {
+    if (reduction.type !== "public_rental_land") continue;
+    if (!transferDate || transferIncome === undefined || basicDeduction === undefined || taxBase === undefined) continue;
+    const result = calculatePublicRentalLandReduction({ ...reduction, transferDate, calculatedTax, transferIncome, basicDeduction, taxBase });
+    publicRentalLandDetail = result;
+    if (result.isEligible && result.reductionAmount > 0) {
+      candidates.push({
+        amount: result.reductionAmount,
+        type: result.rule === "amended" ? PUBLIC_RENTAL_LAND : PUBLIC_RENTAL_LAND_PRIOR,
+        reducibleIncome: result.reducibleIncome,
+        reducibleIncomeBuckets: reducibleBuckets([{ income: transferIncome, rate: result.reductionRate }]),
+      });
+    }
+  }
+
   // R-7: 대토보상 과세특례 (조특법 §77의2, 40% 세액감면 모드)
   for (const reduction of reductions) {
     if (reduction.type !== "replacement_land_comp") continue;
@@ -576,6 +600,7 @@ export function calcReductions(
     newHousingReductionDetail,
     publicExpropriationDetail,
     gbDesignatedLandDetail,
+    publicRentalLandDetail,
     replacementLandDetail,
     selfFarmingReductionDetail,
     rental97TaxDetail,

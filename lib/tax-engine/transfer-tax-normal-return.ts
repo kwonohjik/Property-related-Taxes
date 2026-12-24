@@ -162,6 +162,7 @@ export function buildNormalTransferTaxResult(args: NormalReturnArgs): TransferTa
     // 결과에 실리지 않았다(TransferTaxResult가 optional이라 TS가 못 잡는다). 그 결과
     // 상세 카드·다건 breakdown·별지84호 부표 1 ⑲가 모두 undefined를 받았다.
     gbDesignatedLandDetail,
+    publicRentalLandDetail,
     replacementLandDetail,
     selfFarmingReductionDetail,
     rental97TaxDetail,
@@ -280,6 +281,7 @@ export function buildNormalTransferTaxResult(args: NormalReturnArgs): TransferTa
     newHousingReductionDetail,
     publicExpropriationDetail,
     gbDesignatedLandDetail,
+    publicRentalLandDetail,
     replacementLandDetail,
     selfFarmingReductionDetail,
     rental97LthdDetail,
