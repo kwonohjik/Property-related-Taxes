@@ -14,13 +14,13 @@ import { parcelEffectiveMethod } from "./multi-parcel-sec163-9";
 import { parcelBeforeDeemedDate } from "./transfer-tax-api-parcels";
 import { LAND_PRE_DEEMED_STD_AT_TRANSFER_REQUIRED_MESSAGE } from "@/lib/tax-engine/transfer-split-part-cause";
 
-/** 다필지 자산 검증 — 다필지 모드일 때(A12: 컴패니언은 호출부에서 먼저 차단된다). */
-export function validateParcelMode(primary: AssetForm, formTransferDate?: string): string | null {
+/** 다필지 자산 검증 — 첫 자산·함께 양도 자산 공용. `prefix`는 둘째 이후 자산의 「자산 N: 」(첫 자산은 빈 문자열). */
+export function validateParcelMode(primary: AssetForm, formTransferDate?: string, prefix = ""): string | null {
   const parcels = primary.parcels ?? [];
-  if (parcels.length === 0) return fieldError("parcels", "필지를 최소 1개 추가하세요.");
+  if (parcels.length === 0) return fieldError("parcels", `${prefix}필지를 최소 1개 추가하세요.`);
   for (let i = 0; i < parcels.length; i++) {
     const p = parcels[i];
-    const label = `필지 ${i + 1}`;
+    const label = `${prefix}필지 ${i + 1}`;
     const scenario = p.areaScenario ?? "partial";
 
     if (!p.useDayAfterReplotting && !p.acquisitionDate)

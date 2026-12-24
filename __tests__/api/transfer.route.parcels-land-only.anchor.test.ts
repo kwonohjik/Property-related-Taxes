@@ -22,7 +22,7 @@ import { POST } from "@/app/api/calc/transfer/route";
 import { preloadTaxRates } from "@/lib/db/tax-rates";
 import { bodyOf } from "../calc/_helpers/split-carryover-c-form";
 import { aForm } from "../calc/_helpers/split-carryover-a-form";
-import { PARCELS_LAND_ONLY_MESSAGE } from "@/lib/api/transfer-tax-schema-required-refines";
+import { PARCELS_LAND_ONLY_MESSAGE } from "@/lib/api/transfer-tax-schema-parcel-refines";
 beforeEach(() => { vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates() as never); });
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type B = Record<string, any>;

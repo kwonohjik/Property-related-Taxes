@@ -127,7 +127,8 @@ export function addCompanionAcquisitionCauseRefines(
         // 엔진도 파트 가액으로 계산한다(자산 전체 값은 세액에 쓰이지 않는다). 그 화면에는 자산 전체 취득가액 칸이 없어 요구하면
         // 「⑧ 통과 ↔ ⑫ 400」 막다른 길이었다. 아래 증여 갈래의 D2 면제(`isBuildingCauseMixCompanion`)와 같은 형태 — 주 자산 ⑫도 요구하지 않는다.
         // 계획서: docs/00-pm/companion-split-fixed-acq-price.plan.md
-        if (c.isSeparateAcquisition !== true && (!c.fixedAcquisitionPrice || c.fixedAcquisitionPrice <= 0)) {
+        // 다필지는 취득가액을 필지 칸이 정한다(필지마다 `parcelSchema`가 요구한다) — 아래 증여·상속도 같다.
+        if (!c.parcels?.length && c.isSeparateAcquisition !== true && (!c.fixedAcquisitionPrice || c.fixedAcquisitionPrice <= 0)) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             path: ["companionAssets", i, "fixedAcquisitionPrice"],
@@ -159,7 +160,7 @@ export function addCompanionAcquisitionCauseRefines(
        */
       const gbLandPartPrice = (c.generalBuildingValuation as { landAcquisitionPrice?: number } | undefined)?.landAcquisitionPrice ?? 0;
       const mixedUsePartsValuation = c.assetKind === "mixed_use_house" && c.mixedUse !== undefined;
-      const giftPriceFromOtherSource = c.burdenedGiftInfo !== undefined || gbLandPartPrice > 0 || mixedUsePartsValuation;
+      const giftPriceFromOtherSource = !!c.parcels?.length || c.burdenedGiftInfo !== undefined || gbLandPartPrice > 0 || mixedUsePartsValuation;
       if (!isBuildingCauseMixCompanion(c) && !giftPriceFromOtherSource && (!c.fixedAcquisitionPrice || c.fixedAcquisitionPrice <= 0)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
@@ -263,6 +264,7 @@ function isBuildingCauseMixCompanion(c: CompanionAsset): boolean {
 const CLAUSE_A_KINDS = new Set(["housing", "land", "building", "presale_right", "commercial_building"]);
 function refineCompanionInheritedValue(c: CompanionAsset, i: number, ctx: z.RefinementCtx): void {
   if (!CLAUSE_A_KINDS.has(c.assetKind)) return;
+  if (c.parcels?.length) return; // 다필지 — 평가액은 필지 칸(`parcels[].acquisitionPrice`)이다
   // D2 — 건물 상속·증여 + 토지 매매(overlay `purchase`)는 건물 평가액을 건물 파트 취득가액(`buildingAcquisitionPrice`)으로 받는다.
   // 파트 완결(토지·건물 가액)은 `refineSplitAcquisitionInputs`가 요구하고, 자산 단위 ①②는 오히려 leaf Y7이 막는다(한 쌍).
   if (isBuildingCauseMixCompanion(c)) return;
