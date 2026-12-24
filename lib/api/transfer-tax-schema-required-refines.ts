@@ -8,6 +8,8 @@
  */
 import { isParcelCarryoverRequest } from "@/lib/calc/parcel-carryover-scope";
 import { PARCEL_CARRYOVER_UNSUPPORTED_MESSAGE } from "@/lib/calc/parcel-carryover-scope";
+import { isParcelBurdenedGiftRequest } from "@/lib/calc/parcel-burdened-gift-scope";
+import { PARCEL_BURDENED_GIFT_UNSUPPORTED_MESSAGE } from "@/lib/calc/parcel-burdened-gift-scope";
 import { householdBuildingResidenceOverflow, redevCompletionDateRequiredForHolding } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
 import { redevCompletionAfterTransfer } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
 import { REDEV_COMPLETION_AFTER_TRANSFER_MESSAGE } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
@@ -625,6 +627,7 @@ export function refinePropertyRequiredInputs(
   refineMixedUsePresence(data, ctx); // MU-7 (2차 점검)
   refineMixedUseNoCarryover(data, ctx); // 겸용 × 이월과세 거부 (⑧ `isMixedCarryoverUnsupported`와 같은 술어·문구)
   refineParcelNoCarryover(data as Parameters<typeof refineParcelNoCarryover>[0], ctx); // 다필지 × 이월과세 거부 (⑧ `isParcelCarryoverUnsupported`)
+  refineParcelNoBurdenedGift(data as Parameters<typeof isParcelBurdenedGiftRequest>[0], ctx); // 다필지 × 부담부증여 거부 (⑧ `isParcelBurdenedGiftUnsupported`)
   refineParcelLandOnly(data as Parameters<typeof refineParcelLandOnly>[0], ctx); // 다필지는 토지만 (④ `parcelModeActive`·⑤ 토글과 같은 범위)
   refineHouseholdRequiredInputs(data, ctx); // O3·O4·H-3·유예 나목·M2 (2차 점검)
   refineGbValuationPresent(data as Parameters<typeof refineGbValuationPresent>[0], ctx); // 일반건물 서브객체 필수 (gb-without-valuation-subobject)
@@ -673,6 +676,11 @@ function refineParcelNoCarryover(data: { parcels?: ReadonlyArray<unknown>; acqui
   if (isParcelCarryoverRequest(data)) {
     ctx.addIssue({ code: "custom", path: ["acquisitionCause"], message: PARCEL_CARRYOVER_UNSUPPORTED_MESSAGE });
   }
+}
+
+/** 다필지 × 부담부증여 거부 — 필지 취득가액에 §159①1호 채무비율이 빠진다(근거·실측은 `parcel-burdened-gift-scope.ts`). ⑧과 같은 문구. */
+function refineParcelNoBurdenedGift(data: Parameters<typeof isParcelBurdenedGiftRequest>[0], ctx: z.RefinementCtx): void {
+  if (isParcelBurdenedGiftRequest(data)) ctx.addIssue({ code: "custom", path: ["transferType"], message: PARCEL_BURDENED_GIFT_UNSUPPORTED_MESSAGE });
 }
 
 /** 다필지(여러 필지) 계산은 토지만 지원한다 — ④·⑤와 같은 범위. */
