@@ -34,6 +34,8 @@ import { isMixedUseSplitTransfer } from "@/lib/tax-engine/data/mixed-use-split-e
 import { mixedUseExtensionError } from "./house-footprint-extension";
 import { mixedPhdDirectPriceOpen } from "./mixed-use-phd-same-sum";
 import { mixedPhdProvisoMessage } from "./mixed-use-phd-same-sum";
+import { isSec164_8DirectPriceTooLow } from "@/lib/tax-engine/sec164-7-proviso";
+import { SEC164_8_DIRECT_PRICE_TOO_LOW_MESSAGE } from "@/lib/tax-engine/sec164-7-proviso";
 
 /**
  * 겸용 공통 앞부분 — 건물 취득일 · 토지 취득일 · 면적. `validateMixedUseAsset`과 부담부증여 전용 검증(`validateMixedUseBurdenedGift`)이 **같은 함수**를 쓴다.
@@ -331,7 +333,11 @@ export function mixedUsePhdFieldError(
   const proviso = mixedPhdProvisoMessage(asset, formTransferDate ?? "", isFractionalSplit);
   if (proviso) {
     if (!mixedPhdDirectPriceOpen(asset, formTransferDate ?? "", isFractionalSplit)) return fieldError("usePreHousingDisclosure", `${label}: ${proviso}`);
-    if (!(parseAmount(asset.mixedAcqHousingPrice) > 0)) return fieldError("mixedAcqHousingPrice", `${label}: ${proviso}`);
+    const direct = parseAmount(asset.mixedPhdProvisoHousingPrice);
+    if (!(direct > 0)) return fieldError("mixedPhdProvisoHousingPrice", `${label}: ${proviso}`);
+    if (isSec164_8DirectPriceTooLow(direct, parseAmount(asset.phdFirstDisclosureHousingPrice))) {
+      return fieldError("mixedPhdProvisoHousingPrice", `${label}: ${SEC164_8_DIRECT_PRICE_TOO_LOW_MESSAGE}.`);
+    }
   }
   return null;
 }

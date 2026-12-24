@@ -20,6 +20,8 @@ const ASSET = {
   phdFirstDisclosureDate: "2005-04-30", phdFirstDisclosureHousingPrice: "200000000",
   phdLandPricePerSqmAtAcq: "1400000", phdLandPricePerSqmAtFirst: "1400000", phdBuildingStdPriceAtAcq: "40000000", phdBuildingStdPriceAtFirst: "40000000",
   phdBuildingStdPriceAtTransfer: "100000000",
+  // 취득일을 바꾸기 전에 넣은 공시가격이 남은 상태 — 준용 가액으로 쓰지 않고 빈 전용 칸으로 보낸다
+  mixedAcqHousingPrice: "180000000",
 };
 
 test("오류 → 준용 가액 칸 → 입력 → 결과에 직접 입력 표시", async ({ page }) => {
@@ -47,6 +49,15 @@ test("오류 → 준용 가액 칸 → 입력 → 결과에 직접 입력 표시
   await page.getByRole("button", { name: /§164⑧을 준용해야/ }).click();
   const input = page.getByLabel("취득당시 주택가액(§164⑧ 준용)");
   await expect(input).toBeFocused();
+
+  await expect(input).toHaveValue("");
+
+  // 절반보다 작은 값은 막는다
+  await input.pressSequentially("99999999");
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+  await page.getByRole("button", { name: /최초공시 개별주택가격의 절반보다 작습니다/ }).click();
+  await expect(input).toBeFocused();
+  await input.press("ControlOrMeta+a");
 
   // 최초공시 가격을 그대로 넣으면 확인 안내가 뜬다
   await input.pressSequentially("200000000");

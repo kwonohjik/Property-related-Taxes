@@ -23,6 +23,8 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { analyzeMixedBgOfForm } from "@/lib/calc/burdened-gift-mixed-use-preview";
 import { mixedAcqStdTotal, mixedTransferStdTotal } from "@/lib/calc/burdened-gift-mixed-use-scope";
+import { MIXED_PHD_DIRECT_PRICE_LABEL } from "@/lib/calc/mixed-use-phd-same-sum";
+import { mixedAcqHousingPriceField } from "@/lib/calc/mixed-use-phd-same-sum";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 
 const fmt = (n: number) => n.toLocaleString("ko-KR");
@@ -33,6 +35,7 @@ const MISSING_LABEL: Record<string, string> = {
   mixedTransferLandPricePerSqm: "양도시 개별공시지가",
   mixedTransferCommercialBuildingPrice: "양도시 상가건물 기준시가",
   mixedAcqHousingPrice: "취득시 개별주택공시가격",
+  mixedPhdProvisoHousingPrice: MIXED_PHD_DIRECT_PRICE_LABEL,
   mixedAcqLandPricePerSqm: "취득시 개별공시지가",
   mixedAcqCommercialBuildingPrice: "취득시 상가건물 기준시가",
 };
@@ -53,12 +56,14 @@ interface Props {
   asset: AssetForm;
   /** 폼-전역 양도일 = 증여일 */
   transferDate?: string;
+  /** 지분 분할 취득(축 B) — 담보 승을 물건 전체로 판정한다(④⑧과 같은 값) */
+  fractionalSplit?: boolean;
 }
 
-export function BurdenedGiftMixedUsePanel({ asset, transferDate }: Props) {
+export function BurdenedGiftMixedUsePanel({ asset, transferDate, fractionalSplit }: Props) {
   const isMarket = asset.bgValuationMode === "sangjeungbeop_market";
   const t = mixedTransferStdTotal(asset);
-  const a = mixedAcqStdTotal(asset, transferDate ?? "");
+  const a = mixedAcqStdTotal(asset, transferDate ?? "", mixedAcqHousingPriceField(asset, transferDate ?? "", fractionalSplit));
   const missing = [...t.missing, ...a.missing];
   // 엔진 leaf — 입력이 끝나 이슈가 없을 때만 값이 있다(자동으로 메우지 않는다).
   const prepared = analyzeMixedBgOfForm(asset, undefined, transferDate ?? "")?.prepared;

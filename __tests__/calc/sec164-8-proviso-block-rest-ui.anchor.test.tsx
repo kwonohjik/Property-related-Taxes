@@ -4,6 +4,7 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { BurdenedGiftMixedUsePanel } from "@/components/calc/transfer/BurdenedGiftMixedUsePanel";
 import { HouseValuationSection } from "@/components/calc/transfer/inheritance/HouseValuationSection";
 import { MixedUsePreHousingDisclosureSection } from "@/components/calc/transfer/mixed-use/MixedUsePreHousingDisclosureSection";
 import { ReductionPhdInput } from "@/components/calc/transfer/ReductionPhdInput";
@@ -62,29 +63,59 @@ describe("겸용주택 — 2005.4.30. 전 상속·증여의 준용 가액 칸", 
         transferDate={TD}
       />,
     );
-  it("칸이 나오고 입력하면 취득시 개별주택가격 필드에 저장한다 · 조회·계산 버튼은 카드에 없다", () => {
+  it("칸이 나오고 입력하면 전용 필드에 저장한다 · 조회·계산 버튼은 카드에 없다", () => {
     const patches: Partial<AssetForm>[] = [];
     show({}, (p) => patches.push(p));
     fireEvent.change(screen.getByLabelText(LABEL), { target: { value: "197983501" } });
-    expect(patches).toContainEqual({ mixedAcqHousingPrice: "197983501" });
+    expect(patches).toContainEqual({ mixedPhdProvisoHousingPrice: "197983501" });
     const card = screen.getByTestId("mixed-phd-same-sum-notice").parentElement!;
-    expect(card.querySelector('[data-field="mixedAcqHousingPrice"]')).not.toBeNull();
+    expect(card.querySelector('[data-field="mixedPhdProvisoHousingPrice"]')).not.toBeNull();
     expect(card.querySelectorAll("button")).toHaveLength(0);
   });
   it("값을 넣어도 칸이 남는다 / 최초공시 가격과 같을 때만 확인 안내", () => {
-    show({ mixedAcqHousingPrice: "197983501" });
+    show({ mixedPhdProvisoHousingPrice: "197983501" });
     expect(screen.getByLabelText(LABEL)).toBeTruthy();
     expect(screen.queryByTestId("mixed-phd-direct-same-as-first")).toBeNull();
     cleanup();
-    show({ mixedAcqHousingPrice: "200000000" });
+    show({ mixedPhdProvisoHousingPrice: "200000000" });
     expect(screen.getByTestId("mixed-phd-direct-same-as-first").textContent).toContain("전기 합계와 취득당시 합계가 같을 때만");
+    expect(screen.queryByTestId("mixed-phd-direct-above-first")).toBeNull();
+    cleanup();
+    show({ mixedPhdProvisoHousingPrice: "200000001" });
+    expect(screen.queryByTestId("mixed-phd-direct-same-as-first")).toBeNull();
+    expect(screen.getByTestId("mixed-phd-direct-above-first").textContent).toContain("전기 합계가 취득당시 합계보다 클 때만");
+  });
+  it("부담부증여 합계 카드 — 준용 가액 칸을 읽고, 비면 그 칸 이름으로 알린다", () => {
+    const panel = (over: Record<string, unknown>) =>
+      render(
+        <BurdenedGiftMixedUsePanel
+          asset={
+            {
+              ...makeDefaultAsset(1), assetKind: "housing", acquisitionDate: "2005-04-09", isMixedUseHouse: true, ...INHERIT,
+              transferType: "burdened_gift", bgValuationMode: "sangjeungbeop_market", bgMarketValueAtTransfer: "1500000000", bgMortgageDebtAmount: "600000000",
+              residentialFloorArea: "100", nonResidentialFloorArea: "100", mixedUseTotalLandArea: "200", buildingFootprintArea: "100",
+              mixedAcqLandPricePerSqm: "1400000", mixedAcqCommercialBuildingPrice: "50000000",
+              usePreHousingDisclosure: true, phdFirstDisclosureDate: "2005-04-30", phdFirstDisclosureHousingPrice: "200000000",
+              phdLandPricePerSqmAtAcq: "1400000", phdLandPricePerSqmAtFirst: "1400000", phdBuildingStdPriceAtAcq: "40000000", phdBuildingStdPriceAtFirst: "40000000",
+              ...over,
+            } as unknown as AssetForm
+          }
+          transferDate={TD}
+        />,
+      );
+    panel({ mixedPhdProvisoHousingPrice: "197983501" });
+    // 197,983,501 + 상가 부수토지 1.4억 + 상가건물 5천만
+    expect(screen.getByTestId("bg-mixed-std-total-acq").textContent).toBe("387,983,501");
+    cleanup();
+    panel({ mixedAcqHousingPrice: "180000000" });
+    expect(screen.getByTestId("bg-mixed-valuation-missing").textContent).toContain(LABEL);
   });
   it.each<[string, Record<string, unknown>]>([
     ["매매", { acquisitionCause: "purchase", useEstimatedAcquisition: true }],
     ["2005.4.30. 이후 상속", { acquisitionDate: "2005-06-01", inheritanceStartDate: "2005-06-01", phdFirstDisclosureDate: "2006-04-28" }],
     ["합계가 다름", { phdBuildingStdPriceAtFirst: "50000000" }],
   ])("%s → 칸이 없다(남은 값이 있어도)", (_n, over) => {
-    show({ mixedAcqHousingPrice: "197983501", ...over });
+    show({ mixedPhdProvisoHousingPrice: "197983501", ...over });
     expect(screen.queryByLabelText(LABEL)).toBeNull();
   });
 });

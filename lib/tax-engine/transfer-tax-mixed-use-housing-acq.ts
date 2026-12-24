@@ -23,6 +23,8 @@ import { multiplyByArea } from "./area-utils";
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
 import { needsSec164_8 } from "./sec164-7-proviso";
 import { sec164_8UnsupportedMessage } from "./sec164-7-proviso";
+import { isSec164_8DirectPriceTooLow } from "./sec164-7-proviso";
+import { SEC164_8_DIRECT_PRICE_TOO_LOW_MESSAGE } from "./sec164-7-proviso";
 
 // ──────────────────────────────────────────────────────────────
 // 3. 주택부분 환산취득가액 (STEP 3, §97 또는 §164⑦ PHD)
@@ -203,7 +205,7 @@ export function calcHousingEstimatedAcq(
     };
     let phdResult = calcPreHousingDisclosureGain(housingTransferPrice, phdInput);
     // §164⑦ 산식 괄호 단서 — 두 합계가 같으면 §164⑧ 준용. 전기 자료를 받지 않으므로 막는다(⑧ `mixedPhdProvisoMessage` 거울).
-    // 2005.4.30. 전 상속·증여는 미공시 환산을 끌 수 없어(R-1) 사용자가 준용해 구한 가액을 취득시 개별주택가격 칸으로 받는다.
+    // 2005.4.30. 전 상속·증여는 미공시 환산을 끌 수 없어(R-1) 사용자가 준용해 구한 가액을 취득시 개별주택가격 자리로 받는다(④가 전용 칸 값을 싣는다).
     //   `inheritedValuesAsIs`는 §163⑨ 자산 합계 비교의 ①② 후보 계산에서만 켜진다(의제취득일 전은 규칙 §80①2호라 여기 오지 않는다).
     //   그 밖의 경로는 화면에 이 칸이 없어 남은 값일 수 있으므로 쓰지 않고 막는다.
     if (
@@ -218,6 +220,9 @@ export function calcHousingEstimatedAcq(
       const direct = asset.acquisitionStandardPrice.housingPrice ?? 0;
       if (asset.inheritedValuesAsIs !== true || !(direct > 0)) {
         throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, sec164_8UnsupportedMessage());
+      }
+      if (isSec164_8DirectPriceTooLow(direct, asset.preHousingDisclosure.firstDisclosureHousingPrice)) {
+        throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, SEC164_8_DIRECT_PRICE_TOO_LOW_MESSAGE);
       }
       phdResult = calcPreHousingDisclosureGain(housingTransferPrice, { ...phdInput, acquisitionHousingPriceDirect: direct });
     }

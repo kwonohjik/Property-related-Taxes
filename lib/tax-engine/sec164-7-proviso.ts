@@ -115,3 +115,15 @@ export function sec164_8UnsupportedMessage(clause: "§164⑥" | "§164⑦" = "§
     `이 화면은 준용 가액을 계산하지 않습니다`
   );
 }
+
+/**
+ * 직접 받은 준용 가액의 하한 — 준용 가액 = 최초공시 가격 × S ÷ (S + (S − P) × 월수 비율), 전기 합계 P > 0 · 월수 비율 ≤ 1이라
+ * 분모가 2S보다 작다. 그래서 가액은 늘 최초공시 가격의 절반보다 크다(전기 자료 없이 알 수 있는 범위는 여기까지다).
+ */
+export function isSec164_8DirectPriceTooLow(directPrice: number, firstDisclosureHousingPrice: number): boolean {
+  return directPrice < Math.floor(firstDisclosureHousingPrice / 2);
+}
+
+export const SEC164_8_DIRECT_PRICE_TOO_LOW_MESSAGE =
+  "입력한 §164⑧ 준용 가액이 최초공시 개별주택가격의 절반보다 작습니다 — 소득세법 시행규칙 §80①1호 가목 산식으로는 절반보다 큰 금액만 나옵니다. " +
+  "건물 전체(지분 100%) 기준으로 산정한 가액인지 확인하세요";

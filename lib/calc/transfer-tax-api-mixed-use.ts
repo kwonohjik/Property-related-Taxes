@@ -45,6 +45,7 @@ import { resolveHouseholdHousingCount } from "./household-house-count";
 import { isMixedBurdenedGift, resolveMixedBgAcquisition } from "./burdened-gift-mixed-use-scope";
 import { isMixedBgDeemedValueUsed } from "./burdened-gift-mixed-use-scope";
 import { mixedSec163_9CompareOf } from "./mixed-use-sec163-9";
+import { mixedAcqHousingPriceField } from "./mixed-use-phd-same-sum";
 import { applyRatio } from "@/lib/tax-engine/tax-utils";
 import { buildMixedSaleSplitFields } from "./transfer-tax-api-mixed-use-sale-split";
 import type { MixedUseAssetInput } from "@/lib/tax-engine/types/transfer-mixed-use.types";
@@ -203,7 +204,7 @@ export function buildMixedUsePayload(primary: AssetForm, form: TransferFormData)
       housingPrice:
         isPerPart && !partNeeds?.housingPriceAtAcq
           ? undefined
-          : parseAmount(primary.mixedAcqHousingPrice) || undefined,
+          : parseAmount(primary[mixedAcqHousingPriceField(primary, form.transferDate, axisB)]) || undefined,
       commercialBuildingPrice: mixedAcqCommercialBuildingStd(primary),
       landPricePerSqm: mixedAcqLandPricePerSqm(primary, form.transferDate),
       // B0 — 건물 취득일 기준 공시지가. 필수 술어가 참일 때만 키를 싣는다(거짓이면 키 자체 없음 — Q20 규약).
