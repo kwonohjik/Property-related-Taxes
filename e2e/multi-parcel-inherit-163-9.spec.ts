@@ -6,6 +6,7 @@
  *          §164④ 4,777,600 입력 → 200 · 필지 취득가액 4,777,600(§164④ 채택) · 결과 필지 내역에 「← 큰 금액」
  *   MPE-2. 매매 — 선택지(「취득가액 산정 방식」) 그대로 · 고정 문구·카드 없음
  *   MPE-3. 다필지 — 자산 카드 「④ 자본적 지출, 필요경비」 칸 대신 「필지 카드마다 입력」 안내(계획서 parcel-asset-expense-hidden.plan.md)
+ *   MPE-4. 이월과세(증여) + 다필지 — 토글 안 안내 · 다음 단계로 가면 ⑧ 차단 문구(계획서 parcel-carryover-gift.plan.md Q-1 a)
  * 세액은 DB 세율에 따라 달라 단언하지 않는다(vitest anchor가 mock 세율로 고정 — 111,722,272).
  */
 import { test, expect, type Page } from "@playwright/test";
@@ -90,5 +91,15 @@ test.describe("다필지 상속 토지 — 평가액 고정 · §163⑨ 단서 1
     await expect(sec4.getByTestId("parcel-asset-expense-notice")).toBeVisible();
     await expect(sec4.locator('[data-field="capitalExpenditure"]')).toHaveCount(0);
     await expect(sec4).toContainText("필지 카드에서 입력");
+  });
+
+  test("MPE-4: 이월과세 + 다필지 — 안내 · ⑧ 차단", async ({ page }) => {
+    await seed(page, land({ acquisitionCause: "carryover_gift", acquisitionDate: "2015-01-01", inheritanceStartDate: "", decedentAcquisitionDate: "", parcels: [{ ...PARCEL, acquisitionDate: "2015-01-01", acquisitionMethod: "actual" }] }));
+    const c = card(page);
+    await expect(c.getByTestId("parcel-carryover-unsupported")).toBeVisible();
+    await c.getByTestId("parcel-carryover-unsupported").screenshot({ path: "test-results/mpe-4-notice.png" });
+    // 단계 목록 버튼은 막지 않고 「!」 표시만 한다 — 첫 단계의 「다음」이 ⑧ 오류를 띄운다.
+    await page.getByRole("main").getByRole("button", { name: "다음" }).click();
+    await expect(page.getByText("여러 필지로 나눠 계산하는 토지는 이월과세(증여) 취득을 지원하지 않습니다", { exact: false }).first()).toBeVisible();
   });
 });

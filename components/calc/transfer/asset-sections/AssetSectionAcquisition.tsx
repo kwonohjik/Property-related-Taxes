@@ -4,6 +4,9 @@
  * ③ 취득정보 — 취득원인 세부·신축 부수토지·세율 오버라이드·다필지·겸용 확장·상업용/일반건물/재개발 블록.
  * CompanionAssetCard L535–640 JSX를 그대로 이동.
  */
+import { isParcelCarryoverUnsupported } from "@/lib/calc/parcel-carryover-scope";
+import { PARCEL_CARRYOVER_NOTICE } from "@/lib/calc/parcel-carryover-scope";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { useState } from "react";
 import type { AssetForm, ParcelFormItem } from "@/lib/stores/calc-wizard-store";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
@@ -280,6 +283,14 @@ export function AssetSectionAcquisition({
             });
           }}
         >
+          {isParcelCarryoverUnsupported(asset) && (
+            // 다필지 × 이월과세 — ⑧·⑫가 막는다. 토글은 숨기지 않는다(저장된 폼이 「화면에 없는 칸」 dead-end가 되지 않게 · 계획서 parcel-carryover-gift Q-1 a).
+            <ToneCard tone="amber">
+              <p className="text-xs text-amber-900 dark:text-amber-200" data-testid="parcel-carryover-unsupported">
+                {PARCEL_CARRYOVER_NOTICE}
+              </p>
+            </ToneCard>
+          )}
           <ParcelListInput
             parcels={asset.parcels ?? []}
             totalTransferPrice={parseAmount(asset.actualSalePrice || "0")}
