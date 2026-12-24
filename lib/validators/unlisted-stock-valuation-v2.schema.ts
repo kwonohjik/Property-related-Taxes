@@ -24,6 +24,8 @@ import { accountCalcIssue } from "@/lib/calc/account-calc-validate";
 import { accountCalcSchema } from "@/lib/validators/account-calc.schema";
 import { goodwillInputsIssue } from "@/lib/calc/goodwill-inputs-validate";
 import { netAssetOnlyReasonsIssue } from "@/lib/tax-engine/property-valuation/net-asset-only-reasons";
+import { NET_ASSET_ADJUSTMENT_CELLS } from "@/lib/tax-engine/property-valuation/net-asset-adjustment-rows";
+import { netAssetAdjustmentRowsIssue } from "@/lib/calc/net-asset-adjustment-validate";
 import { corpTaxReservedRowsIssue } from "@/lib/calc/corp-tax-reserved-validate";
 import { findLinkedInjectionConflicts } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
 import { linkedInjectionConflictMessage } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
@@ -149,7 +151,7 @@ export const unlistedNetAssetCalculationSchema = z.object({
   bsTotalAssets: z.number().nonnegative(),
   assetValuationDelta: z.number(),
   corpTaxReservedAmount: z.number(),
-  paidInCapitalIncrease: z.number().nonnegative(),
+  paidInCapitalIncrease: z.number(), // 유상감자는 음수(서식 작성방법 「△」)
   otherEarnedRights: z.number().nonnegative(),
   prepaidExpenses: z.number().nonnegative(),
   preGiftRetainedEarnings: z.number().nonnegative(),
@@ -182,6 +184,27 @@ export const unlistedNetAssetCalculationSchema = z.object({
     .optional()
     .superRefine((rows, ctx) => {
       const issue = corpTaxReservedRowsIssue(rows);
+      if (!issue) return;
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: issue.index === undefined ? [] : [issue.index, ...(issue.field ? [issue.field] : [])],
+        message: issue.message,
+      });
+    }),
+  // ⑤·⑥·⑩~⑰ 칸별 행 — 선언하지 않으면 z.object가 지워 총액(0)으로 계산된다. 형식은 ⑧과 같은 leaf가 막는다.
+  adjustmentRows: z
+    .array(
+      z.object({
+        rowId: z.string().min(1),
+        cell: z.enum(NET_ASSET_ADJUSTMENT_CELLS),
+        accountName: z.string(),
+        amount: z.number(),
+        excludedAmount: z.number().optional(),
+      }),
+    )
+    .optional()
+    .superRefine((rows, ctx) => {
+      const issue = netAssetAdjustmentRowsIssue(rows);
       if (!issue) return;
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

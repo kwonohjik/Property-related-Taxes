@@ -16,12 +16,12 @@
  * PDF: ~/Downloads/비상장주식 평가 사례.pdf page=8 좌측 (사례 6)
  */
 
+import { Fragment } from "react";
 import type { UnlistedNetAssetCalculation } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
-import { withResolvedEvaluationDelta } from "@/lib/tax-engine/property-valuation/evaluation-delta";
+import { withResolvedNetAssetRows } from "@/lib/tax-engine/property-valuation/net-asset-adjustment-rows";
 import type { CrossHoldingDeltaSource } from "@/lib/tax-engine/property-valuation/evaluation-delta";
 import {
   resolveCorpTaxReserved,
-  withResolvedCorpTaxReserved,
   type CorpTaxReservedResolution,
 } from "@/lib/tax-engine/property-valuation/corp-tax-reserved";
 import { fmt, SectionTitle } from "./BesshiSharedAtoms";
@@ -31,6 +31,9 @@ import {
   BESSHI_P2_ASSET_ROWS,
   BESSHI_P2_LIABILITY_ROWS,
   BESSHI_P2_RESERVE_ROWS,
+  BESSHI_P2_ADJUSTMENT_ROWS,
+  besshiAdjustmentGroups,
+  besshiNetAssetRowRef,
   sumNetAssetRows,
 } from "./besshi-form-constants";
 
@@ -54,7 +57,8 @@ export function Page2NetAssetTable({
   // ② 평가차액: 행 단위 입력 시 resolveEvaluationDelta 보정값으로 치환 (raw.assetValuationDelta 직접 사용 시 행 모드 stale)
   //   + 10% 초과 보유주식 주입액(엔진 STEP 6과 같은 ②) — 빠지면 다+라≠마(U-13)
   //   + ③ 유보금액 행 단위 입력이면 「포함」 행 합(PR-0c — 엔진 net-asset-calc와 같은 함수)
-  const eff = withResolvedCorpTaxReserved(withResolvedEvaluationDelta(raw, crossHolding, evaluationDate));
+  //   + ⑤~⑰ 칸별 행 단위 입력이면 행 합
+  const eff = withResolvedNetAssetRows(raw, crossHolding, evaluationDate);
   const reserve = resolveCorpTaxReserved(raw);
   // 화면·PDF·엔진(`net-asset-calc`) 동일 부호 — ⑮은 가산
   const assetSubtotal = sumNetAssetRows(BESSHI_P2_ASSET_ROWS, eff);
@@ -86,7 +90,7 @@ export function Page2NetAssetTable({
               cellNum={row.cellNum}
               label={row.label}
               amount={eff[row.field] ?? 0}
-              refText={row.field === "corpTaxReservedAmount" && reserve.source === "rows" ? BESSHI_P2_RESERVE_ROWS.ref : row.ref}
+              refText={besshiNetAssetRowRef(row, raw)}
               testid={row.cellNum}
             />
           ))}
@@ -110,7 +114,7 @@ export function Page2NetAssetTable({
                 cellNum={row.cellNum}
                 label={row.label}
                 amount={amount}
-                refText={row.ref}
+                refText={besshiNetAssetRowRef(row, raw)}
                 testid={testid}
               />
             );
@@ -124,6 +128,7 @@ export function Page2NetAssetTable({
         </tbody>
       </table>
       {reserve.source === "rows" && <ReserveRowsSpecTable reserve={reserve} />}
+      <AdjustmentRowsSpecTable raw={raw} />
     </section>
   );
 }
@@ -170,6 +175,48 @@ function ReserveRowsSpecTable({ reserve }: { reserve: CorpTaxReservedResolution 
             <td className="border border-black p-1" />
             <td className={amt} data-testid="p2-reserve-amount">{renderDelta(reserve.amount)}</td>
           </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** ⑤~⑰ 행 명세 (별지 서식 외 부속). PDF `AdjustmentRowsPdf`와 같은 열·문구 */
+function AdjustmentRowsSpecTable({ raw }: { raw: UnlistedNetAssetCalculation }) {
+  const groups = besshiAdjustmentGroups(raw);
+  if (groups.length === 0) return null;
+  const R = BESSHI_P2_ADJUSTMENT_ROWS;
+  const amt = "border border-black p-1 text-right font-mono tabular-nums whitespace-nowrap w-32";
+  return (
+    <div className="mb-3" data-testid="p2-adjustment-rows">
+      <p className="text-micro font-bold mb-1">{R.title}</p>
+      <table className="w-full border-collapse border border-black text-micro">
+        <thead>
+          <tr className="bg-gray-50 font-bold print:bg-gray-50">
+            {R.columns.map((c) => (
+              <th key={c} className="border border-black p-1">{c}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {groups.map((g) => (
+            <Fragment key={g.cell}>
+              {g.rows.map((r) => (
+                <tr key={r.rowId} className="print:break-inside-avoid">
+                  <td className="border border-black p-1 text-center font-mono w-10">{g.cellNum}</td>
+                  <td className="border border-black p-1">{r.accountName}</td>
+                  <td className={amt}>{fmt(r.amount)}</td>
+                  <td className={amt}>{r.excludedAmount ? fmt(r.excludedAmount) : ""}</td>
+                  <td className={amt}>{fmt(r.counted)}</td>
+                </tr>
+              ))}
+              <tr className="bg-yellow-50 font-bold print:bg-yellow-50 dark:bg-yellow-950/40 print:break-inside-avoid">
+                <td className="border border-black p-1 text-center font-mono">{g.cellNum}</td>
+                <td className="border border-black p-1" colSpan={3}>{g.name} {R.totalLabel}</td>
+                <td className={amt} data-testid={`p2-adjustment-total-${g.cell}`}>{fmt(g.total)}</td>
+              </tr>
+            </Fragment>
+          ))}
         </tbody>
       </table>
     </div>
