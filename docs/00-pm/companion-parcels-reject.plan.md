@@ -1,6 +1,6 @@
 # 함께 양도 자산의 `parcels` — ⑫ 침묵 strip — 계획서
 
-- 작성: 2026-12-24 · 상태: **v0.1 — 실측 완료 · Q-1 사용자 결정 대기**
+- 작성: 2026-12-24 · 상태: **대체됨 — Q-1에서 사용자가 b(지원) 선택(2026-12-24) → `companion-multi-parcel-support.plan.md`**
 - 출발점: `parcel-non-land-api-reject.plan.md` 리뷰 LOW-2(「`companionAssets[].parcels`는 에러 없이 조용히 버려진다」) · 사용자 지시 「남은 것 1번 수정 계획서」
 - 검증 깊이: L2(세액 불변 — 이미 버리던 값을 거부로 바꿈 · **API 직접 호출 전용**)
 
