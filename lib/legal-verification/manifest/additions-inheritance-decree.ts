@@ -299,6 +299,18 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    id: "VALUATION.FOREIGN_CURRENCY",
+    citation: "상증령 §58의4",
+    keywords: ["외화자산 및 부채의 평가", "기준환율 또는 재정환율에 따라 환산한 가액"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "VALUATION.STRUCTURE",
+    citation: "상증령 §51④",
+    keywords: ["시설물 및 구축물", "재취득가액등", "감가상각비상당액", "재취득가액등을 산정하기 어려운 경우"],
+    keywordMode: "ALL",
+  },
+  {
     id: "INH_DECREE.INTANGIBLE_PROPERTY",
     citation: "상증령 §59",
     keywords: [

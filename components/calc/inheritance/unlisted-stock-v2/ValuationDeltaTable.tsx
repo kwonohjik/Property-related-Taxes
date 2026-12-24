@@ -29,6 +29,12 @@ import { Button } from "@/components/ui/button";
 import { PayablePvDialog } from "./PayablePvDialog";
 import { PayablePvBreakdownCard } from "./PayablePvBreakdownCard";
 import { BookFloorRowFields } from "./BookFloorRowFields";
+import { accountCalcIssue } from "@/lib/calc/account-calc-validate";
+import { AccountCalcDialog } from "./account-calc/AccountCalcDialog";
+import { AccountCalcBreakdownCard } from "./account-calc/AccountCalcBreakdown";
+import { AccountMethodGuide } from "./account-calc/AccountMethodGuide";
+import { ACCOUNT_CALC_LABEL } from "./account-calc/account-calc-options";
+import { parseISO } from "@/lib/tax-engine/utc-date";
 import type { OtherUnlistedHolding } from "@/lib/tax-engine/property-valuation/other-unlisted-holdings";
 import { selectCrossHoldingInjectionTargets } from "@/lib/tax-engine/property-valuation/cross-holding-equations";
 import { findLinkedInjectionConflicts } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
@@ -75,6 +81,24 @@ export interface ValuationDeltaTableProps {
   holdingSectionId?: string;
   /** 평가기준일(입력 → 상속개시일·증여일) — 부채 현가 방식 행(상증령 §58②) 평가액 도출 */
   evaluationDate?: Date | string;
+  /** 건물 기준시가 계산서 제목의 세목(상속·증여) */
+  taxKind?: "inheritance" | "gift";
+}
+
+/** 계정 계산 행의 평가액 — 읽기 전용. 옆 칸(CurrencyInput)과 같은 라벨·상자 높이 */
+function DerivedAmount({ amount, testId }: { amount: number; testId: string }) {
+  return (
+    <div className="space-y-1.5">
+      <span className="block text-sm font-medium">평가액</span>
+      <div
+        className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-mono tabular-nums text-right text-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
+        data-testid={testId}
+        aria-label="평가액 (자동 계산)"
+      >
+        {amount.toLocaleString("ko-KR")}
+      </div>
+    </div>
+  );
 }
 
 const PAYABLE_METHOD_LABEL = {
@@ -108,7 +132,9 @@ export function ValuationDeltaTable({
   otherUnlistedHoldings = [],
   holdingSectionId,
   evaluationDate,
+  taxKind = "inheritance",
 }: ValuationDeltaTableProps) {
+  const [calcDialogRowId, setCalcDialogRowId] = useState<string | null>(null);
   const [pvDialogRowId, setPvDialogRowId] = useState<string | null>(null);
   // 행 단위 입력 모드 — derived from rows.length > 0
   // 사용자가 명시적으로 OFF 시 행이 보존되어 있어도 fallback 모드로 (DM3 정정)
@@ -117,7 +143,12 @@ export function ValuationDeltaTable({
   const [discardOpen, setDiscardOpen] = useState(false);
   /** 사용자가 실제로 넣은 값이 있는가 — 계정과목 또는 금액. 빈 행만 있으면 false. */
   const hasRowData = evaluationDeltaRows.some(
-    (r) => (r.accountName ?? "").trim() !== "" || r.bookAmount > 0 || r.evaluationAmount > 0,
+    (r) =>
+      (r.accountName ?? "").trim() !== "" ||
+      r.bookAmount > 0 ||
+      r.evaluationAmount > 0 ||
+      r.calc !== undefined ||
+      isPayablePvMethod(r.valuationMethod),
   );
   const inputMode = inputModeUserPreference || hasRows;
 
@@ -140,7 +171,26 @@ export function ValuationDeltaTable({
   const evaluationDelta = resolved.evaluationDelta;
   const derivedLiabilityAmount = new Map(resolved.liabilityRows.map((r) => [r.rowId, r.evaluationAmount]));
   // 자산 행 적용액(§55① 후단 장부가액 하한 반영) — 엔진 도출값. 입력 평가액 칸은 사용자 입력 그대로 둔다
+  // 행 모드를 끌 때 총액 칸으로 옮길 금액 — 계정 계산이 끝나지 않은 행은 평가액이 임시 0이라 차액(−장부)을 옮기지 않는다.
+  // 총액 모드는 ⑧·⑫의 계정 계산 검사를 거치지 않으므로 그대로 옮기면 틀린 차액이 막히지 않는다.
+  const incompleteRows = [...resolved.assetRows, ...resolved.liabilityRows].filter((r) => r.calcIncomplete);
+  const carriedDelta = incompleteRows.reduce((sum, r) => sum - (r.category === "asset" ? r.delta : -r.delta), resolved.evaluationDelta);
   const resolvedAssetRow = new Map(resolved.assetRows.map((r) => [r.rowId, r]));
+  const calcDialogRow = evaluationDeltaRows.find((r) => r.rowId === calcDialogRowId);
+  const evaluationDay = typeof evaluationDate === "string" && evaluationDate ? parseISO(evaluationDate) : evaluationDate;
+  const evaluationISO =
+    evaluationDay instanceof Date && !Number.isNaN(evaluationDay.getTime()) ? evaluationDay.toISOString().slice(0, 10) : undefined;
+  /** 계정 계산 행의 미완성 안내 — ⑧·⑫와 같은 문구 */
+  function calcError(row: EvaluationDeltaRow) {
+    const issue = accountCalcIssue(row, evaluationISO);
+    return issue ? (
+      <ToneCard tone="rose" className="py-2">
+        <p data-testid={`delta-calc-error-${row.rowId}`} role="alert" className="text-caption">
+          {issue.message}
+        </p>
+      </ToneCard>
+    ) : null;
+  }
   const pvDialogRow = liabilityRows.find((r) => r.rowId === pvDialogRowId);
 
   // 보유주식 연결 — 렌더 중 계산(저장값은 지우지 않는다: 삭제된 보유주식 id는 「연결 안 함」으로 보일 뿐)
@@ -183,7 +233,7 @@ export function ValuationDeltaTable({
    */
   function discardRows() {
     // 파기와 함께 «지금 계산된 평가차액»을 총액 모드로 이월한다 — 값이 0으로 증발하지 않게.
-    onDiscardToTotal(evaluationDelta);
+    onDiscardToTotal(carriedDelta);
   }
 
   function toggleInputMode(next: boolean) {
@@ -292,6 +342,22 @@ export function ValuationDeltaTable({
               const conflictMessage = conflictMessageByRowId.get(row.rowId);
               return (
                 <div key={row.rowId} className="space-y-1">
+                  <div className="flex items-center justify-end gap-1.5">
+                    {row.calc && (
+                      <span className="text-micro text-amber-800 dark:text-amber-200">
+                        {ACCOUNT_CALC_LABEL[row.calc.kind]} — 평가액 자동 계산
+                      </span>
+                    )}
+                    <Button
+                      type="button"
+                      variant="modalLauncher"
+                      size="xs"
+                      onClick={() => setCalcDialogRowId(row.rowId)}
+                      data-testid={`delta-calc-open-${row.rowId}`}
+                    >
+                      평가액 계산
+                    </Button>
+                  </div>
                   <div className="grid grid-cols-[1fr_1fr_1fr_5rem_auto] items-center gap-1.5 py-0.5">
                     <input
                       type="text"
@@ -300,15 +366,22 @@ export function ValuationDeltaTable({
                       placeholder="계정과목"
                       className="text-caption border border-sky-300 rounded px-1.5 py-0.5"
                     />
-                    <CurrencyInput
-                      label="평가액"
-                      value={String(row.evaluationAmount || "")}
-                      onChange={(v) =>
-                        updateRow(row.rowId, { evaluationAmount: Number(v.replace(/,/g, "")) || 0 })
-                      }
-                      placeholder="상증법"
-                      hideUnit
-                    />
+                    {row.calc ? (
+                      <DerivedAmount
+                        amount={resolvedAssetRow.get(row.rowId)?.enteredEvaluationAmount ?? resolvedAssetRow.get(row.rowId)?.evaluationAmount ?? 0}
+                        testId={`delta-calc-derived-${row.rowId}`}
+                      />
+                    ) : (
+                      <CurrencyInput
+                        label="평가액"
+                        value={String(row.evaluationAmount || "")}
+                        onChange={(v) =>
+                          updateRow(row.rowId, { evaluationAmount: Number(v.replace(/,/g, "")) || 0 })
+                        }
+                        placeholder="상증법"
+                        hideUnit
+                      />
+                    )}
                     <CurrencyInput
                       label="장부"
                       value={String(row.bookAmount || "")}
@@ -335,6 +408,7 @@ export function ValuationDeltaTable({
                       ×
                     </button>
                   </div>
+                  {calcError(row)}
                   <BookFloorRowFields
                     row={row}
                     resolvedRow={resolvedAssetRow.get(row.rowId)}
@@ -372,6 +446,8 @@ export function ValuationDeltaTable({
                 </div>
               );
             })}
+
+            <AccountMethodGuide category="asset" />
 
             <div className="border-t border-sky-300 pt-1 mt-1 flex justify-between text-caption font-bold text-sky-900 dark:text-sky-200">
               <span>① 자산 합계</span>
@@ -416,13 +492,34 @@ export function ValuationDeltaTable({
                       {PAYABLE_METHOD_LABEL[row.valuationMethod as keyof typeof PAYABLE_METHOD_LABEL]} — 평가액 자동 계산
                     </span>
                   )}
+                  {row.calc && (
+                    <span className="text-micro text-amber-800 dark:text-amber-200">
+                      {ACCOUNT_CALC_LABEL[row.calc.kind]} — 평가액 자동 계산
+                    </span>
+                  )}
+                  <Button
+                    type="button"
+                    variant="modalLauncher"
+                    size="xs"
+                    onClick={() => setCalcDialogRowId(row.rowId)}
+                    disabled={isPv}
+                    title={isPv ? "「현재가치 할인」을 「직접 입력」으로 바꾸면 쓸 수 있습니다" : undefined}
+                    data-testid={`delta-calc-open-${row.rowId}`}
+                  >
+                    평가액 계산
+                  </Button>
                   <Button
                     type="button"
                     variant="modalLauncher"
                     size="xs"
                     onClick={() => setPvDialogRowId(row.rowId)}
+                    disabled={row.calc !== undefined && !isPv}
                     data-testid={`payable-pv-open-${row.rowId}`}
-                    title="입회금·보증금 등 장기 채무의 현재가치 할인 (상증령 §58②)"
+                    title={
+                      row.calc && !isPv
+                        ? "「평가액 계산」을 「직접 입력」으로 바꾸면 쓸 수 있습니다"
+                        : "입회금·보증금 등 장기 채무의 현재가치 할인 (상증령 §58②)"
+                    }
                   >
                     현재가치 할인
                   </Button>
@@ -437,18 +534,11 @@ export function ValuationDeltaTable({
                     placeholder="계정과목"
                     className="text-caption border border-rose-300 rounded px-1.5 py-0.5"
                   />
-                  {isPv ? (
-                    // 옆 칸(CurrencyInput 「장부」)과 같은 라벨·상자 높이 — 라벨이 없으면 상자가 위로 떠 줄이 어긋난다
-                    <div className="space-y-1.5">
-                      <span className="block text-sm font-medium">평가액</span>
-                      <div
-                        className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-mono tabular-nums text-right text-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
-                        data-testid={`payable-derived-${row.rowId}`}
-                        aria-label="평가액 (자동 계산)"
-                      >
-                        {evaluationAmount.toLocaleString("ko-KR")}
-                      </div>
-                    </div>
+                  {isPv || row.calc ? (
+                    <DerivedAmount
+                      amount={evaluationAmount}
+                      testId={isPv ? `payable-derived-${row.rowId}` : `delta-calc-derived-${row.rowId}`}
+                    />
                   ) : (
                   <CurrencyInput
                     label="평가액"
@@ -485,9 +575,12 @@ export function ValuationDeltaTable({
                     ×
                   </button>
                 </div>
+                {calcError(row)}
                 </div>
               );
             })}
+
+            <AccountMethodGuide category="liability" />
 
             <div className="border-t border-rose-300 pt-1 mt-1 flex justify-between text-caption font-bold text-rose-900 dark:text-rose-200">
               <span>② 부채 합계</span>
@@ -498,6 +591,8 @@ export function ValuationDeltaTable({
           </div>
 
           <PayablePvBreakdownCard liabilityRows={liabilityRows} evaluationDate={evaluationDate} />
+
+          <AccountCalcBreakdownCard rows={evaluationDeltaRows} evaluationDate={evaluationDate} />
 
           {/* 평가차액 (자산 − 부채) */}
           <div className="rounded border-2 border-emerald-400 bg-emerald-100/80 p-3 flex justify-between items-center dark:bg-emerald-900/40">
@@ -549,6 +644,17 @@ export function ValuationDeltaTable({
         </div>
       )}
 
+      {calcDialogRow && (
+        <AccountCalcDialog
+          open
+          onOpenChange={(o) => !o && setCalcDialogRowId(null)}
+          row={calcDialogRow}
+          evaluationDate={evaluationDate}
+          taxKind={taxKind}
+          onChange={(patch) => updateRow(calcDialogRow.rowId, patch)}
+        />
+      )}
+
       {pvDialogRow && (
         <PayablePvDialog
           open
@@ -565,8 +671,12 @@ export function ValuationDeltaTable({
         onOpenChange={setDiscardOpen}
         title="행 단위 입력을 폐기할까요?"
         description={`입력한 계정과목 ${evaluationDeltaRows.length}행이 모두 삭제되고 총액 직접 입력 모드로 돌아갑니다. 현재 계산된 평가차액은 총액 칸으로 이월됩니다 — 총액 칸이 ${
-          evaluationDelta < 0 ? `△${Math.abs(evaluationDelta).toLocaleString("ko-KR")}` : evaluationDelta.toLocaleString("ko-KR")
+          carriedDelta < 0 ? `△${Math.abs(carriedDelta).toLocaleString("ko-KR")}` : carriedDelta.toLocaleString("ko-KR")
         }원으로 바뀝니다.${
+          incompleteRows.length > 0
+            ? ` 「평가액 계산」 입력이 끝나지 않은 ${incompleteRows.length}행의 차액은 이 금액에 들어 있지 않습니다.`
+            : ""
+        }${
           // 충돌 행의 차액도 총액으로 옮겨진다 — 총액 모드는 ⑧·⑫가 막지 않으므로 이중 가산을 알린다(조용히 빼지 않는다)
           linkedConflicts.length > 0
             ? ` ${[...conflictMessageByRowId.values()].join(" ")} 이 행의 차액까지 총액 칸으로 옮기면 총액 모드에서는 계산이 막히지 않아 그 차액이 두 번 더해집니다.`

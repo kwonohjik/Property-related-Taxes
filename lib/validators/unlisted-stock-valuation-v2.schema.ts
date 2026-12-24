@@ -20,6 +20,8 @@ import { SME_REASON_LARGE_SIZE_MESSAGE } from "@/lib/tax-engine/property-valuati
 import { premiumEraInputIssues } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
 import { payablePvIssue } from "@/lib/calc/payable-pv-validate";
 import { bookFloorIssue } from "@/lib/calc/book-floor-validate";
+import { accountCalcIssue } from "@/lib/calc/account-calc-validate";
+import { accountCalcSchema } from "@/lib/validators/account-calc.schema";
 import { goodwillInputsIssue } from "@/lib/calc/goodwill-inputs-validate";
 import { corpTaxReservedRowsIssue } from "@/lib/calc/corp-tax-reserved-validate";
 import { findLinkedInjectionConflicts } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
@@ -137,6 +139,8 @@ export const evaluationDeltaRowSchema = z.object({
       justification: z.enum(["justified", "not_justified"]).optional(),
     })
     .optional(),
+  // 계정과목별 평가액 계산 — 선언하지 않으면 z.object가 조용히 지워 수기 평가액(0)으로 계산된다.
+  calc: accountCalcSchema.optional(),
 });
 
 /** 순자산가액 계산 입력 — 별지 2~3쪽 (§55① + §17의2) */
@@ -494,6 +498,15 @@ export const unlistedStockValuationV2Schema = z
     // G-4 — 부채 평가차액 행 현가할인(상증령 §58②) 입력·시행일(2010.2.18.) — ⑧과 같은 leaf·문구
     const evalISO = input.evaluationDate.toISOString().slice(0, 10);
     (input.netAssetValueRaw.evaluationDeltaRows ?? []).forEach((row, i) => {
+      // 계정과목별 평가액 계산 — ⑧과 같은 leaf·문구
+      const calcIssue = accountCalcIssue(row, evalISO);
+      if (calcIssue) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["netAssetValueRaw", "evaluationDeltaRows", i, "calc"],
+          message: calcIssue.message,
+        });
+      }
       const issue = payablePvIssue(row, evalISO);
       if (issue) {
         ctx.addIssue({

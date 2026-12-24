@@ -390,6 +390,7 @@ export function UnlistedStockV2Card({
         otherUnlistedHoldings={input.otherUnlistedHoldings}
         holdingSectionId={holdingSectionId}
         evaluationDate={effectiveInput.evaluationDate}
+        taxKind={taxKind}
       />
 
       {/* 6. 자산총액·부채총액 (별지 2쪽) — ② 평가차액은 위 ValuationDeltaTable 결과 자동 반영 */}

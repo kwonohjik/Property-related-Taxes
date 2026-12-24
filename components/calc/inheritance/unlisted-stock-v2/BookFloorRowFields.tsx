@@ -19,8 +19,10 @@ import type { AssetValuationBasis } from "@/lib/tax-engine/property-valuation/ev
 import type { BookFloorJustification } from "@/lib/tax-engine/property-valuation/evaluation-delta";
 import type { EvaluationDeltaRow } from "@/lib/tax-engine/property-valuation/evaluation-delta";
 import type { EvaluationDeltaResultRow } from "@/lib/tax-engine/property-valuation/evaluation-delta";
+import { effectiveAssetBasis } from "@/lib/tax-engine/property-valuation/evaluation-delta";
 import { hasSection55BookFloorRule } from "@/lib/tax-engine/property-valuation/section-55-book-floor-era";
 import { parseISO } from "@/lib/tax-engine/utc-date";
+import { NO_FLOOR_REASON } from "./account-calc/account-calc-options";
 
 const BASIS_OPTIONS: { value: Exclude<AssetValuationBasis, "unset">; label: string }[] = [
   { value: "supplementary", label: "보충적 §60③·§66" },
@@ -50,7 +52,9 @@ export function BookFloorRowFields({ row, resolvedRow, evaluationDate, onPatch }
   const iso = toISO(evaluationDate);
   const ruleInForce = hasSection55BookFloorRule(iso ? parseISO(iso) : undefined);
   const issue = bookFloorIssue(row, iso);
-  const basis = row.assetValuationBasis;
+  const basis = effectiveAssetBasis(row);
+  // 계정 계산 행의 하한 적용 전 평가액(도출값). 직접 입력 행은 입력값과 같다
+  const evaluationAmount = resolvedRow?.enteredEvaluationAmount ?? resolvedRow?.evaluationAmount ?? row.evaluationAmount;
   const floor = row.bookFloor?.statutoryBookAmount;
 
   function selectBasis(next: Exclude<AssetValuationBasis, "unset">) {
@@ -60,6 +64,12 @@ export function BookFloorRowFields({ row, resolvedRow, evaluationDate, onPatch }
 
   return (
     <div className="space-y-1.5 pl-1" data-testid={`delta-floor-${row.rowId}`}>
+      {row.calc && NO_FLOOR_REASON[row.calc.kind] && (
+        <p className="text-micro text-sky-800 dark:text-sky-200" data-testid={`delta-calc-nofloor-${row.rowId}`}>
+          {NO_FLOOR_REASON[row.calc.kind]}
+        </p>
+      )}
+      {!row.calc && (
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-caption text-sky-800 dark:text-sky-200">평가 방법</span>
         <RadioCardGroup<Exclude<AssetValuationBasis, "unset">>
@@ -72,6 +82,7 @@ export function BookFloorRowFields({ row, resolvedRow, evaluationDate, onPatch }
           options={BASIS_OPTIONS.map((o) => ({ ...o, testId: `delta-basis-${row.rowId}-${o.value}` }))}
         />
       </div>
+      )}
       {basis === undefined && (
         <p className="text-micro text-slate-600 dark:text-slate-400" data-testid={`delta-basis-legacy-${row.rowId}`}>
           평가 방법 미지정(이전 입력) — 장부가액 하한 없이 계산합니다. 보충적 평가 자산이면 「보충적」을 고르세요.
@@ -118,7 +129,7 @@ export function BookFloorRowFields({ row, resolvedRow, evaluationDate, onPatch }
               options={JUSTIFICATION_OPTIONS.map((o) => ({ ...o, testId: `delta-floor-reason-${row.rowId}-${o.value}` }))}
             />
           </div>
-          {floor !== undefined && row.evaluationAmount >= floor && (
+          {floor !== undefined && evaluationAmount >= floor && (
             <p className="text-micro text-amber-800 dark:text-amber-200">
               평가액이 장부가액 이상이면 사유와 관계없이 평가액을 씁니다.
             </p>
@@ -128,7 +139,7 @@ export function BookFloorRowFields({ row, resolvedRow, evaluationDate, onPatch }
               className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-mono tabular-nums text-right text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200"
               data-testid={`delta-floor-applied-${row.rowId}`}
             >
-              적용액 {resolvedRow.evaluationAmount.toLocaleString("ko-KR")}원 — 장부가액 하한 적용(입력 평가액{" "}
+              적용액 {resolvedRow.evaluationAmount.toLocaleString("ko-KR")}원 — 장부가액 하한 적용({row.calc ? "계산" : "입력"} 평가액{" "}
               {(resolvedRow.enteredEvaluationAmount ?? 0).toLocaleString("ko-KR")}원)
             </div>
           )}
