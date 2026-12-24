@@ -20,7 +20,8 @@ import { SaleSplitUnenteredNotice } from "@/components/calc/results/transfer/Sal
 import { isSaleSplitActual, saleSplitUnenteredNotice } from "@/components/calc/results/transfer/sale-split-unentered-notice";
 import { GbPreDeemedAcquisitionBlock } from "@/components/calc/results/transfer/GbPreDeemedAcquisitionBlock";
 import { PreDeemedPurchaseResultCard } from "@/components/calc/results/transfer/PreDeemedPurchaseResultCard";
-import type { GbBlockView, GbShareBlockView } from "@/components/calc/results/transfer/gb-result-block-views";
+import type { GbBlockView } from "@/components/calc/results/transfer/gb-result-block-views";
+import { shareName } from "@/components/calc/results/transfer/gb-result-block-views";
 import type { GbPreDeemedEcho } from "@/lib/tax-engine/types/general-building.types";
 import type { GbSec1639Basis } from "@/lib/tax-engine/types/general-building.types";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes";
@@ -53,9 +54,6 @@ interface InheritUnit {
   /** 파트 취득가액에 들어 있는 상속·증여 취득세 등 부대비용(3차 C-1 · 카드 echo) — 라벨(「상속개시일 평가액」)과 값이 어긋나 보이지 않게 덧붙인다. */
   incidental: (kind: "land" | "building") => number | undefined;
 }
-
-const shareName = (s: GbShareBlockView) =>
-  `${s.label} (지분 ${(s.ownershipRatio * 100).toLocaleString("ko-KR", { maximumFractionDigits: 2 })}%)`;
 
 /** §99-164-10 환산주택가격 카드 — `name`은 지분 분할에서 어느 지분 것인지(「자산 1 (지분 50%)」). */
 function ConvertedHousingCard({ c, name }: { c: NonNullable<GbBlockView["detail"]["convertedHousing"]>; name?: string }) {
