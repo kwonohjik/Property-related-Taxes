@@ -240,6 +240,15 @@ export function calculateBundledTransfer(
         ),
         acquisitionPrice: a.allocatedAcquisitionPrice,
         expenses: a.allocatedExpenses,
+        /**
+         * ⑭ 의제취득일 전 상속·증여 ③(환산, 영 §176조의2④)의 양도가액 = **이 자산의 §166⑥ 안분 양도가액**이다(계약 총액이 아니다).
+         * 컴패니언은 `bundled-split-helpers.ts`가 leaf에 안분 양도가액을 넘긴다. 주 자산은 `engine-input.ts`가 계약 총액으로 만든
+         * `inheritedAcquisition.transferPrice`가 남아 엔진(`inheritance-acquisition-helpers.ts` — base 값 우선)이 그 값으로 3자 max를 골랐다
+         * (계획서 building-std-pre-deemed-key.plan.md §1.6 · PR-A · 사용자 결정 Q-5 a). `transferPrice`는 pre-deemed 모드에만 있다.
+         */
+        ...(engineInput.inheritedAcquisition?.transferPrice !== undefined && {
+          inheritedAcquisition: { ...engineInput.inheritedAcquisition, transferPrice: a.allocatedSalePrice },
+        }),
         ...(engineInput.redevelopment ? { redevelopment: withRedevCommonExpense(engineInput.redevelopment, a.allocatedCommonExpense) } : {}),
         propertyId: "primary",
         propertyLabel: a.assetLabel,
