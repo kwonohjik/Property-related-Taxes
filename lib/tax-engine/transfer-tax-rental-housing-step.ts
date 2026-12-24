@@ -57,7 +57,7 @@ import { applyRentalHousingReductions } from "./transfer-tax-rental-housing-redu
 import { RENTAL_HOUSING_INCOME_DEDUCTION_ORDER_NOTICE, finalizeRentalHousingIncomeDeduction, resolveRentalHousingIncomeDeduction } from "./transfer-tax-rental-housing-income-deduction";
 import { buildRentalLthdParts } from "./transfer-tax-rental-housing-lthd-parts";
 import { rentalLandHoldingResidence } from "./transfer-tax-rental-housing-lthd-parts";
-import { LTHD_HOLDING_STEP_LABEL } from "./transfer-tax-lthd-steps";
+import { pushRentalLthdDisplaySteps } from "./transfer-tax-rental-housing-lthd-parts";
 import { resolveExemptionRequirementResidenceMonths } from "./one-house/residence-months";
 import {
   rentalResidenceProvisoLabel,
@@ -512,22 +512,17 @@ export function runRentalHousingExceptionStep(
   // 실제 적용한 장특표 기준(A=표2 · B=표1 — `gain95Applied`). 표1 고정이면 A2의 신고서·명세서가 52%가 아닌 20%를 찍는다(S06-8).
   const rheLongTermDeduction =
     (gain95Applied > 0 ? housingGain - gain95Applied : 0) + (nbl?.longTermDeduction ?? 0) + (laterLand?.longTermDeduction ?? 0);
-  /**
-   * [표시 전용 · 세액 불변] 시나리오 B(RH-B1 `table-1` · RH-B2 `mixed`)의 보고 장특은 표1 금액이다 — 거주 기간분이 없다.
-   * 이 조기반환 경로는 일반 경로의 표지(sub-step·`lthdTable2OneHouseAxis`)를 싣지 않아, 화면이 옛 결과로 보고 「거주 ≥ 24개월 = 표2」로
-   * 추정해 표1 금액을 표2 비율로 나눴다(실측 이미지 #24: 명세서 보유 77,750,001 · 거주 15,549,999 · 다건 신고서도 같음 — 계획서
-   * `rh-b-lthd-residence-split-display.plan.md`). 보유 sub-step만 내면 화면은 표1로 읽는다(`lthd-split-display.ts` `isTable2Applied`).
-   * A(`table-2`)는 대상이 아니다 — 보유 sub-step만 내면 표2 결과가 표1로 읽힌다.
-   */
-  if (rhe.appliedTable !== "table-2" && rheLongTermDeduction > 0) {
-    steps.push({
-      label: LTHD_HOLDING_STEP_LABEL,
-      formula: `장기보유특별공제 ${rheLongTermDeduction.toLocaleString("ko-KR")} 전액 보유 기간분 (§95② 표1 — 거주기간분 없음)`,
-      amount: rheLongTermDeduction,
-      legalBasis: TRANSFER.LONG_TERM_DEDUCTION,
-      sub: true,
-    });
-  }
+  // [표시 전용 · 세액 불변] 장특 표지 step — B는 보유 sub-step(표1), A는 본 step + 보유·거주 sub-step(표2). 규약은 헬퍼 주석.
+  pushRentalLthdDisplaySteps(steps, {
+    appliedTable: rhe.appliedTable,
+    total: rheLongTermDeduction,
+    table1Extra: (nbl?.longTermDeduction ?? 0) + (laterLand?.longTermDeduction ?? 0),
+    housingGain,
+    holdYears,
+    liveYears,
+    transferDate: effectiveInput.transferDate,
+    partsSplit: rhe.formulaTrace.partsLthd ? splitDetail : undefined,
+  });
 
   const {
     reductionResult, rheReductionAmount, rheSurtaxVerdict, reductionNotice, lthdNotice,
