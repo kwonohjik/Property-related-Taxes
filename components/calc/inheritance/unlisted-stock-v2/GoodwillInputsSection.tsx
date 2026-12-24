@@ -28,6 +28,7 @@ import { hasSection55_3_2Proviso } from "@/lib/tax-engine/property-valuation/goo
 import { hasSection59_2PersonalPeriod } from "@/lib/tax-engine/property-valuation/goodwill-section-55-3-2";
 import { PRE2020_PROVISO_UNSUPPORTED_MESSAGE } from "@/lib/tax-engine/property-valuation/goodwill-section-55-3-2";
 import { evaluateUnlistedStockV2 } from "@/lib/tax-engine/property-valuation/unlisted-orchestrator";
+import { netAssetOnlyReasonsOf } from "@/lib/tax-engine/property-valuation/net-asset-only-reasons";
 import { goodwillInputsIssue } from "@/lib/calc/goodwill-inputs-validate";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { VALUATION } from "@/lib/tax-engine/legal-codes";
@@ -57,11 +58,14 @@ export function GoodwillInputsSection({ input, onChange }: GoodwillInputsSection
   const autoLt3y = isSection54_4_2ByBusinessStart(
     resolveSection54_4_2ByBusinessStart(input.businessStartDate, evaluationDate),
   );
-  const isLt3y = resolveGoodwillExclusionReason(input.netAssetOnlyReason, autoLt3y) === "lt3y";
+  const isLt3y = resolveGoodwillExclusionReason(netAssetOnlyReasonsOf(input), autoLt3y) === "lt3y";
   const provisoVisible = isLt3y && hasSection55_3_2Proviso(evaluationDate);
   const provisoOn = provisoVisible && g?.section55_3_2Proviso === true;
   const personalEra = hasSection59_2PersonalPeriod(evaluationDate);
   const issue = goodwillInputsIssue(input, evaluationDate);
+  const intangibleCalcWithoutA =
+    g?.purchasedIntangibleNet === undefined &&
+    (input.netAssetValueRaw.evaluationDeltaRows ?? []).some((r) => r.calc?.kind === "intangible");
 
   // 법인 사업연도 순손익액(참고값 — D-16 「법인 부분 세무조정 금액은 참고값」)
   const corporateIncomes = useMemo(() => {
@@ -93,7 +97,7 @@ export function GoodwillInputsSection({ input, onChange }: GoodwillInputsSection
         <FieldCard
           label="아. 매입 무체재산권(감가상각 후)"
           unit="원"
-          hint={`매입한 무체재산권으로서 영업권에 포함해 평가하는 것의 평가기준일까지 감가상각비를 뺀 금액(${VALUATION.UNLISTED_GOODWILL_PURCHASED_INTANGIBLE}) — 장부가액이 순자산에 남아 있어 영업권 계산액(사)에서 뺍니다. 없으면 비워 둡니다.`}
+          hint={`매입한 무체재산권 중 영업권에 포함해 평가하는 것의 금액(${VALUATION.UNLISTED_GOODWILL_PURCHASED_INTANGIBLE}) — 감가상각비를 뺀 금액으로, 순자산에 들어 있어 영업권 계산액(사)에서 뺍니다. 없으면 비워 둡니다.`}
         >
           <CurrencyInput
             label="아. 매입 무체재산권(감가상각 후)"
@@ -104,6 +108,12 @@ export function GoodwillInputsSection({ input, onChange }: GoodwillInputsSection
             onChange={(v) => patch({ purchasedIntangibleNet: v.trim() === "" ? undefined : parseAmount(v) })}
           />
         </FieldCard>
+        {intangibleCalcWithoutA && (
+          <p data-testid="goodwill-intangible-notice" className="text-caption text-amber-800 dark:text-amber-200">
+            ② 평가차액에 무체재산권을 계산한 행이 있습니다. 영업권에 포함해 평가하는 권리라면 ①과 ②를 합해 자산에 들어간
+            금액을 「아」에 넣습니다. 특허권 등 따로 평가하는 권리는 넣지 않습니다.
+          </p>
+        )}
 
         {provisoVisible && (
           <ToggleCard

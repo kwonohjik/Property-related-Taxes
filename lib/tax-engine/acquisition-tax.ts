@@ -59,10 +59,12 @@ import {
   assessCorpSurcharge,
 } from "./acquisition-corp-surcharge";
 import { demoteOutrankedCorpSurcharge } from "./acquisition-corp-surcharge";
+import { applySection15ProvisoToCorp, isLuxuryOutrankingSpecial, resolveCoOwnershipSplitMetroException, section15LuxuryOutrankNotice } from "./acquisition-corp-special-rate";
+import { annotateOutrankedProvisoMessage, section15ProvisoRuralNotice } from "./acquisition-corp-special-rate";
 import {
   assessSelfCultivationReduction,
 } from "./acquisition-self-cultivation-reduction";
-import { ACQUISITION } from "./legal-codes";
+import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
 import { resolveNationalHousingScaleArea } from "./acquisition-rural-vacant-reduction";
 import { resolveNatHousingScope, natHousingScopeForExcess } from "./acquisition-nat-housing-scope";
 import { resolveHouseCount } from "./house-count/index";
@@ -78,6 +80,7 @@ import type {
   BurdenedGiftBreakdown,
 } from "./types/acquisition.types";
 import type { HouseCountResult } from "./house-count/types";
+import { isLuxuryReductionExcluded } from "./acquisition-surcharge/luxury";
 
 // ============================================================
 // 메인 계산 함수
@@ -252,7 +255,7 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
     );
     legalBasis.push(ACQUISITION.HOUSING_SHARE_BASIS_13427_APPLICATION);
   }
-  const rawBasicRateDecision = decideTaxRate({
+  const decidedBasicRate = decideTaxRate({
     propertyType: effectiveInput.propertyType,
     acquisitionCause: effectiveInput.acquisitionCause,
     acquisitionValue: taxBase,
@@ -260,6 +263,16 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
     pre16855HousingRate: housingRateEra.era !== undefined,
     nonprofitBusinessOperator: isNonprofitBusinessOperatorInput(input),
   });
+  // 공유물·합유물 분할(§15①4호)의 표준세율은 §11①5호·6호 1천분의 23 — 매매 표준세율(4% 등)이 아니다(사용자 결정 2026-12-24).
+  // 부담부증여 분리 경로·간주취득은 §15① 특례를 적용하지 않으므로 그대로 둔다. 주택도 5호다 — §11①8호는 「제7호나목에도 불구하고」라
+  // 7호나목만 밀어내고 5호를 밀어내지 않는다. (분할이 「유상거래」인지는 따로 정하지 않았다 — §13의2① 적용 여부는 확인 필요로 남김)
+  const isCoSplitStandardRate = input.specialRateType === "co_ownership_split"
+    && !(effectiveInput.acquisitionCause === "burdened_gift" && taxBaseResult.breakdown)
+    && !effectiveInput.acquisitionCause.startsWith("deemed_");
+  const rawBasicRateDecision = isCoSplitStandardRate
+    ? { ...decidedBasicRate, appliedRate: ACQUISITION_CONST.CO_OWNERSHIP_SPLIT_RATE, rateType: "basic" as const, legalBasis: ACQUISITION.RATE_CO_OWNERSHIP_SPLIT }
+    : decidedBasicRate;
+  if (isCoSplitStandardRate) legalBasis.push(ACQUISITION.RATE_CO_OWNERSHIP_SPLIT, ACQUISITION.RATE_JOINT_OWNERSHIP_SPLIT);
   if (rawBasicRateDecision.legalBasis === ACQUISITION.NONPROFIT_GRATUITOUS_RATE) {
     legalBasis.push(ACQUISITION.NONPROFIT_GRATUITOUS_RATE, ACQUISITION.NONPROFIT_BUSINESS_SCOPE);
   }
@@ -286,9 +299,23 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
     warnings.push(...corpSurchargeResult.warnings);
   }
 
+  // 부담부증여는 유상분·무상분 법인 중과를 `acquisition-tax-burdened`가 따로 판정하고 §15 특례를 반영하지 않는다 —
+  // 아래 §15① 단서·운영 예규 정리는 단일 세율 경로에서만 한다(고지·적용 세율이 실제 세액과 어긋나지 않게).
+  const isSingleRatePath = !(effectiveInput.acquisitionCause === "burdened_gift" && taxBaseResult.breakdown);
+  // 공유물분할(§15①4호) × §13② — 운영 예규 법13-5 2호로 §13② 비해당(세율특례 판정·종전 §13②·§13⑦ 판단보다 먼저)
+  const coSplitException = isSingleRatePath && input.acquiredBy === "corporation"
+    ? resolveCoOwnershipSplitMetroException(corpSurchargeResult, input.specialRateType, {
+        userMarkedCorpMetro: input.isCorpMetroSurcharge,
+        luxuryApplies: isLuxuryReductionExcluded(input, timingResult.acquisitionDate),
+      })
+    : { corp: corpSurchargeResult };
+  corpSurchargeResult = coSplitException.corp;
+  if (coSplitException.notice) warnings.push(coSplitException.notice);
+
   // §13① 적용 시: isCorpMetroSurcharge는 §13② 기준이므로 별도 판단
   // corpSurchargeResult.isCorpMetroContext가 true이면 §15 특례 시 (basicRate - 2%) × 3 산식
-  const effectiveCorpMetro = input.isCorpMetroSurcharge || corpSurchargeResult.isCorpMetroContext;
+  const effectiveCorpMetro =
+    (coSplitException.ignoreUserMetro ? false : input.isCorpMetroSurcharge) || corpSurchargeResult.isCorpMetroContext;
   const effectiveHqSurcharge = corpSurchargeResult.excludesSpecialRate;
 
   // [E-6] 부칙 제6조 적용 시 종전 세율 — 개인 4주택 이상 4%(종전 §11④2호) · 대도시 법인 주택
@@ -393,7 +420,9 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
     isRegulatedArea: input.isRegulatedArea,
     isLuxuryProperty: input.isLuxuryProperty,
     luxuryType: input.luxuryType,
-    basicRate: effectiveBasicRate,
+    // §13⑤·⑦의 기준은 언제나 §11·§12 표준세율 — §15① 특례·단서 세율을 넣지 않는다(사용자 결정 2026-12-24).
+    // 특례 세율과의 비교는 아래 최종 세율에서 §16⑤ 높은 세율로 한다.
+    basicRate: basicRateDecision.appliedRate,
     isFirstHome: input.isFirstHome,
     isMetropolitan: input.isMetropolitan,
     // 지특법 §36의3 연혁 — 종전 ①(2022.6.20. 이전 취득) 소득 요건 · ①1호 300만원(2025.1.1.~)
@@ -454,12 +483,27 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
   // 더 높은 세율을 최종 세율로 적용한다(중복 적용이 아니라 max).
   // (기존 코드는 corp 세율을 무조건 우선해 §13의2①(법인주택 12%)·§13⑦(사치성) 등
   //  더 높은 중과를 침묵 override하는 결함이 있었음.)
+  // §15① 단서 — 세율특례 + 순수 §13②는 본문 계산 세율 × 300%(§16⑤ 높은 세율로 §13② 본문 세율을 고르지 않는다)
+  if (isSingleRatePath) corpSurchargeResult = applySection15ProvisoToCorp(corpSurchargeResult, specialRateResult);
   const nonCorpRate = resolveFinalRate(effectiveBasicRate, surchargeDecision);
   corpSurchargeResult = demoteOutrankedCorpSurcharge(corpSurchargeResult, nonCorpRate);
   const finalRate =
     corpSurchargeResult.isSurcharged && corpSurchargeResult.surchargeRate !== undefined
       ? corpSurchargeResult.surchargeRate
       : nonCorpRate;
+  // 밀어내기 뒤에도 단서 세율이 최종일 때만 농특세 고지 · 더 높은 중과가 최종이면 특례 문구에 그 세율을 덧붙인다
+  const provisoRuralNotice = section15ProvisoRuralNotice(corpSurchargeResult, specialRateType);
+  if (provisoRuralNotice) warnings.push(provisoRuralNotice);
+  const shownSpecialRate = isSingleRatePath ? annotateOutrankedProvisoMessage(warnings, specialRateResult, finalRate) : specialRateResult;
+  // §15① 세율특례 × 사치성(§13⑤·⑦) — §13⑤·⑦ 세율(표준세율 기준)이 §15① 세율보다 높아 §16⑤로 최종 세율이 된 경우의 고지
+  const luxuryOutranksSpecial = isSingleRatePath && isLuxuryOutrankingSpecial(specialRateResult, surchargeDecision, finalRate);
+  if (luxuryOutranksSpecial) {
+    warnings.push(section15LuxuryOutrankNotice({
+      standardRate: basicRateDecision.appliedRate, specialRate: specialRateResult.appliedRate, finalRate,
+      isLuxuryCorp: surchargeDecision.appliedBranch === "luxury_corp", specialType: specialRateType,
+    }));
+    legalBasis.push(ACQUISITION.RATE_APPLICATION_HIGHEST);
+  }
 
   // 농특세 서민주택 scope(시행령 §4⑤) — 한 번만 정하고 본세 경로·감면 선택에는 전달만 한다.
   // 국민주택 규모 판정 면적 — §16 증축은 증축 후 전체 연면적(Q-1)
@@ -581,6 +625,7 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
     // §15① 특례는 특례 전 §11·§12 세율 — §151①1호 본문의 기준이 §11·§12 세율이다.
     basicRate: specialRateResult.isApplied ? specialRateResult.basicRate : effectiveBasicRate,
     isSpecialRate: specialRateResult.isApplied,
+    isCoOwnershipSplit: isCoSplitStandardRate,
   };
   const mainAdditional = burdenedAdditional ?? deemedBucketAdditional ?? calcTaxWithAdditional(
     taxBase,
@@ -598,6 +643,7 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
   // [R3-09] 농특세법 §4 10호: 지특법 §6① 적용대상 농지·임야 취득세는 농특세 비과세.
   //   자경농지 감면 요건 충족 시 농특세를 0으로 처리(감면이 아니라 비과세 — totalTax에서 제외).
   // 농특세법 §4 10호의4: 지방세법 §15①1호~3호(환매·상속 특례·적격합병) 취득세는 농특세 비과세.
+  //   더 높은 중과 세율(§13의2·§13⑤⑦)이 §16⑤로 최종 세율이어도 특례 대상 취득이면 그대로 비과세(사치성 경로는 확인 필요 고지).
   const isRuralExemptSpecialRate =
     specialRateResult.isApplied &&
     (specialRateType === "redemption" ||
@@ -664,7 +710,7 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
   // ── 계산 과정 정리 · P2 상세 결과 구성 · 반환 객체 (acquisition-tax-result.ts) ──
   return assembleAcquisitionResult({
     input, effectiveInput, targetDate, steps, warnings, legalBasis, taxBaseResult, taxBase, basicRateDecision,
-    corpSurchargeResult, surchargeDecision, specialRateResult, specialRateType, selfCultivResult, shareRateBasis,
+    corpSurchargeResult, surchargeDecision, specialRateResult: shownSpecialRate, specialRateType, selfCultivResult, shareRateBasis,
     finalRate, acquisitionTax, ruralSpecialTax, additional, totalTax, surchargeTypeForEdu, reduction, timingResult,
     housingRateEra, transitional17473, pre17473, resolvedHouseCount, houseCountDetail,
     deemedDetailResult, burdenedGiftBreakdown, burdenedParts, burdenedLuxury, burdenedCorp, natHousingEcho: natResolution.echo,

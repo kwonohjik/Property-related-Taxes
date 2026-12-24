@@ -1,0 +1,78 @@
+/**
+ * E2E: 함께 양도 둘째 자산(토지)의 다필지. 계획서: docs/00-pm/companion-multi-parcel-support.plan.md §5
+ *
+ *   CMP-1. 둘째 토지에서 토글을 켜고 필지 2개를 입력 → 계산 · request body `companionAssets[0].parcels` 2건 · 200
+ *   CMP-2. 둘째 자산 필지의 취득가액을 비우고 「다음」 → 「자산 2: 필지 1: …」
+ * 세액은 DB 세율에 따라 달라 단언하지 않는다(vitest anchor `companion-multi-parcel.anchor.test.ts`가 mock 세율로 고정).
+ */
+import { test, expect, type Page } from "@playwright/test";
+import { makeDefaultAsset } from "../lib/stores/calc-wizard-asset-factory";
+import { expandAssetSection } from "./_helpers/expandAssetSection";
+import { rosterForDeclaredCount } from "./_helpers/roster-for-declared-count";
+
+const PARCEL = {
+  id: "p1", acquisitionDate: "2015-01-01", acquisitionMethod: "actual", acquisitionPrice: "", acquisitionArea: "60", transferArea: "60",
+  standardPricePerSqmAtAcq: "", standardPricePerSqmAtTransfer: "", expenses: "0", capitalExpenditure: "0", transferExpense: "0",
+  useDayAfterReplotting: false, replottingConfirmDate: "", useExchangeLandReduction: false, entitlementArea: "", allocatedArea: "", priorLandArea: "",
+  compensationPerSqm: "", compensationBasisStdPrice: "", areaScenario: "same",
+};
+const land = (n: number, over: Record<string, unknown> = {}) => ({
+  ...makeDefaultAsset(n), assetId: `a${n}`, addressJibun: `서울 강남구 테스트동 ${n}-1`, assetKind: "land", landNature: "standalone", acquisitionCause: "purchase", acquisitionDate: "2015-01-01",
+  actualSalePrice: "500,000,000", fixedAcquisitionPrice: "300,000,000", standardPriceAtTransfer: "500,000,000", acquisitionArea: "100", transferArea: "100", ...over,
+});
+
+async function seed(page: Page, second: unknown) {
+  await page.goto("/calc/transfer-tax");
+  await page.getByRole("heading", { name: "양도소득세 계산기" }).waitFor({ timeout: 120_000 });
+  const formData = rosterForDeclaredCount({
+    assets: [land(1), second], transferDate: "2026-02-16", filingDate: "2026-04-30", totalTransferExpense: "0", householdHousingCount: "0", isOneHousehold: false,
+    householdNoOtherHousesConfirmed: true, householdNoPresaleRightsConfirmed: true, isRegulatedArea: false, wasRegulatedAtAcquisition: false,
+    isUnregistered: false, contractTotalPrice: "1000000000", bundledSaleMode: "actual",
+  });
+  await page.evaluate((s) => sessionStorage.setItem("transfer-tax-wizard", JSON.stringify(s)), { state: { formData, pendingMigration: false }, version: 0 });
+  await page.reload();
+  await page.getByRole("heading", { name: "양도소득세 계산기" }).waitFor();
+  await expandAssetSection(page, 3, 0);
+  await expandAssetSection(page, 3, 1);
+}
+const card = (page: Page) => page.locator('[data-asset-card-index="1"]');
+const field = (page: Page, i: number, name: string) => {
+  const f = card(page).locator(`[data-field="parcels.${i}.${name}"]`);
+  return f.locator("input").or(f.and(page.locator("input"))).first();
+};
+const next = (page: Page) => page.getByRole("main").getByRole("button", { name: "다음" });
+
+test.describe("함께 양도 둘째 자산 다필지", () => {
+  test.setTimeout(240_000);
+
+  test("CMP-1: 토글 ON → 필지 2개 입력 → 계산", async ({ page }) => {
+    await seed(page, land(2, { parcels: [PARCEL, { ...PARCEL, id: "p2", acquisitionDate: "2010-01-01", acquisitionArea: "40", transferArea: "40" }] }));
+    await card(page).getByRole("switch", { name: /여러 필지를 각각 다른 시기에 취득했나요/ }).click();
+    await field(page, 0, "acquisitionPrice").fill("60000000");
+    await field(page, 1, "acquisitionPrice").fill("40000000");
+    await card(page).screenshot({ path: "test-results/cmp-1-card.png" });
+    const res = page.waitForResponse((r) => r.url().includes("/api/calc/transfer") && r.request().method() === "POST", { timeout: 90_000 });
+    for (let i = 0; i < 4; i++) {
+      const calc = page.getByRole("button", { name: /계산하기/ }).last();
+      if (await calc.isVisible()) { await calc.click(); break; }
+      await next(page).click();
+      await page.waitForTimeout(400);
+    }
+    const r = await res;
+    expect(r.status()).toBe(200);
+    const body = r.request().postDataJSON();
+    expect(body.parcels).toBeUndefined();
+    expect(body.companionAssets[0].parcels.map((p: Record<string, unknown>) => [p.acquisitionDate, p.acquisitionPrice, p.transferArea])).toEqual([["2015-01-01", 60_000_000, 60], ["2010-01-01", 40_000_000, 40]]);
+    // 신고서 표 — 둘째 자산 열의 취득가액이 필지 합계(1억)다.
+    await expect(page.getByRole("columnheader", { name: /자산 2/ }).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("row", { name: /^취득가액/ }).first()).toContainText("100,000,000");
+    await page.screenshot({ path: "test-results/cmp-1-result.png", fullPage: true });
+  });
+
+  test("CMP-2: 둘째 자산 필지 취득가액 빈칸 → 자산 이름이 붙은 오류", async ({ page }) => {
+    await seed(page, land(2, { parcelMode: true, parcels: [PARCEL] }));
+    await next(page).click();
+    await expect(page.getByText("자산 2: 필지 1: 취득가액을 입력하세요.").first()).toBeVisible();
+    await expect(field(page, 0, "acquisitionPrice")).toBeInViewport();
+  });
+});

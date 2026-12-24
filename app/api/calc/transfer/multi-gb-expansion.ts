@@ -19,7 +19,7 @@ import { shareCardSuffix } from "@/lib/tax-engine/general-building-share-id";
 import { calculateTransferTaxAggregateWithUnits } from "@/lib/tax-engine/transfer-tax-aggregate";
 import type { ExternalCarryoverUnit } from "@/lib/tax-engine/transfer-tax-aggregate";
 import { toTransferorBasisInfo } from "@/lib/tax-engine/transfer-tax-carryover-burdened-gift";
-import type { AggregateTransferInput, TransferTaxItemInput } from "@/lib/tax-engine/transfer-tax-aggregate";
+import type { TransferTaxItemInput } from "@/lib/tax-engine/transfer-tax-aggregate";
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
 import type { RatesByTransferDate } from "@/lib/tax-engine/transfer-tax-item-rates";
 import type { PreliminaryCardUnit } from "@/lib/tax-engine/transfer-tax-preliminary-filing";
@@ -196,12 +196,10 @@ export function gbPreliminaryUnits(
   rates: TaxRatesMap,
   ratesByTransferDate?: RatesByTransferDate,
   carryoverUnits: readonly ExternalCarryoverUnit[] = [],
-  /** 직전 4개 과세기간 감면 이력 — 예정신고 감면세액에도 5년 한도(조특법 §133)가 걸린다. */
-  priorReductionUsage: AggregateTransferInput["priorReductionUsage"] = [],
 ): PreliminaryCardUnit[] {
   return cardUnits.map((indices) => ({
     indices,
-    calculate: (cards, annualBasicDeductionUsed) => {
+    calculate: (cards, annualBasicDeductionUsed, priorReductionUsage) => {
       // 예정신고 세액 계산은 가산세·정정 입력을 벗긴 카드로 한다(`computePreliminaryFilingTaxes`) — A 카드도 같게.
       const local = carryoverUnits
         .filter((u) => indices.includes(u.start))
@@ -215,14 +213,14 @@ export function gbPreliminaryUnits(
           taxYear,
           properties: cards as unknown as TransferTaxItemInput[],
           annualBasicDeductionUsed,
-          priorReductionUsage,
+          priorReductionUsage: [...priorReductionUsage],
           basicDeductionAllocation: "PARTS_HIGHEST_RATE",
         },
         rates,
         ratesByTransferDate,
         local,
       ).result;
-      return { determinedTax: r.determinedTax, reductionAmount: r.reductionAmount, ruralSurtax: r.ruralSurtax, basicDeduction: r.basicDeduction, localBasisDelta: r.localIncomeTaxDetail?.basisDelta ?? 0 };
+      return { determinedTax: r.determinedTax, reductionAmount: r.reductionAmount, ruralSurtax: r.ruralSurtax, basicDeduction: r.basicDeduction, localBasisDelta: r.localIncomeTaxDetail?.basisDelta ?? 0, reductionByType: r.reductionBreakdown.map((b) => ({ type: b.type, amount: b.cappedAggregateReduction })) };
     },
   }));
 }

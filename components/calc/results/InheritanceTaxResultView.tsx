@@ -20,6 +20,7 @@ import { HeirAllocationSummaryTable } from "@/components/calc/results/HeirAlloca
 import { FilingForm9CoverSection } from "@/components/calc/inheritance/filing-form-9/FilingForm9CoverSection";
 import { BesshiBuppyo2Section } from "@/components/calc/inheritance/besshi-buppyo-2";
 import { DeductionBesshiFormsSection } from "@/components/calc/inheritance/deduction-besshi";
+import { BesshiBuppyo4Section } from "@/components/calc/inheritance/besshi-buppyo-4";
 import { InheritanceFilingFormTable } from "@/components/calc/results/InheritanceFilingFormTable";
 import { CorporateExemptionSection } from "@/components/calc/results/CorporateExemptionSection";
 import { ExemptionSummaryCard } from "@/components/calc/exemption/ExemptionSummaryCard";
@@ -352,6 +353,13 @@ export function InheritanceTaxResultView({
             decedentName={decedentName}
             decedentResidentNumber={decedentResidentNumber}
           />
+        </PrintSection>
+      )}
+
+      {/* 별지 제9호서식 부표 4 — 상속개시전 처분재산·채무 사용처 소명 (갑·을, A4 가로) */}
+      {result.presumedInheritanceDetail && (
+        <PrintSection id="besshi-buppyo-4" selectedIds={selectedPrintIds}>
+          <BesshiBuppyo4Section result={result} deathDate={deathDate} />
         </PrintSection>
       )}
 

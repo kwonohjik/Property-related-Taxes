@@ -22,7 +22,7 @@
  *   5. 이재구호금품 (§46 2호)
  *   6. 국가유공자 보훈급여 (§46 6호)
  *   7. 공익신탁 이익 (§46 1호)
- *   8. 장애인 신탁 (§52의2) — 5억 한도 (생존 중 평생 합산)
+ *   8. 장애인 신탁 (§52의2) — 5억 한도 (생존 중 평생 합산 · 2027.1.1. 이후 증여분 10억)
  */
 
 import { EXEMPTION } from "./legal-codes";
@@ -231,8 +231,16 @@ export const INHERITANCE_EXEMPTION_RULES: ExemptionRule[] = [
 // 증여세 비과세 룰 8종
 // ============================================================
 
-/** 장애인 신탁 과세가액 불산입 한도 (§52의2③): 5억원 (생존 중 평생 합산) */
+/** 장애인 신탁 과세가액 불산입 한도 (§52의2③): 5억원 (생존 중 평생 합산) — 2026.12.31. 이전 증여분 */
 export const DISABLED_TRUST_LIMIT = 500_000_000;
+
+/**
+ * 증여일의 §52의2③ 한도 — 2027.1.1. 이후 증여받거나 타익신탁을 설정하는 경우부터 10억원(법률 제22150호 부칙 제7조).
+ * 시행 전에 증여받은 재산가액도 합산하므로 이미 쓴 금액은 한도가 바뀌어도 그대로 뺀다. 증여일을 모르면 종전 한도다.
+ */
+export function disabledTrustLimitAt(giftDate: string | undefined): number {
+  return giftDate !== undefined && giftDate >= "2027-01-01" ? 1_000_000_000 : DISABLED_TRUST_LIMIT;
+}
 
 export const GIFT_EXEMPTION_RULES: ExemptionRule[] = [
   {
@@ -363,12 +371,12 @@ export const GIFT_EXEMPTION_RULES: ExemptionRule[] = [
     limitType: "fixed",
     limitAmount: DISABLED_TRUST_LIMIT,
     riskLevel: "high",
-    riskNote: "신탁 해지 시 남은 원금 즉시 증여세 과세 (§52의2④); 5억 초과분 일반 과세",
+    riskNote: "신탁 해지 시 남은 원금 즉시 증여세 과세 (§52의2④); 한도 초과분 일반 과세",
     requirements: [
       "수증자가 장애인복지법 또는 국가유공자법상 장애인",
       "증여재산을 신탁업자에게 신탁",
       "수익자 = 장애인 본인",
-      "생존 중(평생) 합산 5억원 이내 (§52의2③)",
+      "생존 중(평생) 합산 5억원 이내 — 2027.1.1. 이후 증여분은 10억원 (§52의2③)",
     ],
     exclusions: [
       "신탁 해지 후 잔존 원금",

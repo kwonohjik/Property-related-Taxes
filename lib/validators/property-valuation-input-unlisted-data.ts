@@ -26,7 +26,7 @@ export const unlistedStockDataSchema = z.object({
   netIncomeY3: z.number().optional(),
   /**
    * 순자산가치 (회사 전체) — 음수 허용.
-   * 0 이하인 경우 엔진(`calcPerShareNetAssetValue`)에서 `Math.max(0, …)`로 0 처리 (상증령 §55① 후단).
+   * 0 이하인 경우 엔진(`calcPerShareNetAssetValue`)에서 `Math.max(0, …)`로 0 처리 (상증령 §55① 전단).
    * → UI에서 음수를 그대로 입력받고 계산 단계에서만 0 귀결하므로 nonnegative 제약 해제.
    */
   netAssetValue: z.number(),

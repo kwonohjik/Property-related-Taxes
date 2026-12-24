@@ -2,7 +2,7 @@
  * 재산평가 입력 Zod 스키마
  * 상속·증여 API Route에서 입력 검증에 사용
  */
-import { presumedEraIssue } from "@/lib/tax-engine/presumed-inheritance";
+import { passbookEchoIssue, presumedEraIssue, presumedItemIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { z } from "zod";
 import { unlistedStockDataSchema } from "./property-valuation-input-unlisted-data";
 
@@ -256,12 +256,42 @@ export const debtItemSchema = z.object({
 });
 
 // ── PresumedInheritanceItem 스키마 (Phase A §15) ──
+const passbookPeriodTotalsSchema = z.object({
+  withdrawal: z.number().int().nonnegative(),
+  deposit: z.number().int().nonnegative(),
+  separateDeposit: z.number().int().nonnegative(),
+  netWithdrawal: z.number().int().nonnegative(),
+});
+
+/** 채무의 채권자 구분 — 부표 4 기입용, 세액 영향 없음 */
+const presumedLenderSchema = z.enum(["institution", "other"]);
+
 export const presumedInheritanceItemSchema = z.object({
   id: z.string().min(1),
   category: z.enum(["real_estate", "deposit", "other_asset", "financial_debt"]),
   amountWithin1Y: z.number().nonnegative(),
   amountWithin2Y: z.number().nonnegative(),
   verifiedUseAmount: z.number().nonnegative(),
+  // 1년 2억만 발동할 때의 1년 이내분 확인 금액 — 조건·상한은 inheritanceTaxInputSchema superRefine(presumedItemIssue)
+  verifiedUseAmountWithin1Y: z.number().nonnegative().optional(),
+  // 재산별 명세 — 날짜·금액 오류는 superRefine(presumedItemIssue). 여기 없으면 조용히 지워진다
+  rows: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        name: z.string(),
+        receivedDate: z.string(),
+        amount: z.number().nonnegative(),
+        verifiedUseAmount: z.number().nonnegative(),
+        lender: presumedLenderSchema.optional(),
+      }),
+    )
+    .optional(),
+  lumpLender: presumedLenderSchema.optional(),
+  // 통장 거래내역 산출 근거 echo (상증령 §11①2호)
+  passbook: z
+    .object({ deathDate: z.string(), within1Y: passbookPeriodTotalsSchema, within2Y: passbookPeriodTotalsSchema })
+    .optional(),
   heirAllocations: z.array(heirAllocationSchema).optional(),
 });
 
@@ -560,6 +590,13 @@ export const inheritanceTaxInputSchema = z.object({
   // §15 상속추정 시기 — ⑧ validateInheritanceTaxInput과 같은 술어(presumedEraIssue)
   const presumedEraErr = presumedEraIssue(d.deathDate, d.presumedItems?.length ?? 0);
   if (presumedEraErr) ctx.addIssue({ code: "custom", path: ["presumedItems"], message: presumedEraErr });
+  const passbookErr = passbookEchoIssue(d.deathDate, d.presumedItems);
+  if (passbookErr) ctx.addIssue({ code: "custom", path: ["presumedItems"], message: passbookErr });
+  // §15 확인 금액 상한·1년 이내분 — ⑧ validatePresumedItem·단계 진행과 같은 술어
+  for (const it of d.presumedItems ?? []) {
+    const itemErr = presumedItemIssue(it, d.deathDate);
+    if (itemErr) ctx.addIssue({ code: "custom", path: ["presumedItems"], message: itemErr });
+  }
   // 사전증여 상속인 여부 — 상속세 합산기간(상증법 §13① 1호 10년·2호 5년)을 가른다. 엔진은
   // `isHeir ? 10 : 5`로 읽어 비우면 5년이 됐다(2026-09-30). 화면은 항상 싣는다(prior-gift meta).
   // 공용 `priorGiftSchema`는 증여 route도 쓰고 거기서는 엔진이 읽지 않으므로 여기서만 요구한다.

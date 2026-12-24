@@ -36,6 +36,8 @@ import {
   buildSurtaxAndLocalTaxItems,
 } from "./DetailedStatementFormulaBuilders";
 import { applyRedevelopmentOverrides } from "./DetailedStatementRedevOverrides";
+import { redevLabelContext } from "./DetailedStatementRedevOverrides";
+import { TRANSFER_REDUCTION_ARTICLE } from "@/lib/tax-engine/legal-codes/transfer";
 import { findStepByLabel, buildPerAssetWithFormula } from "./DetailedStatementLeaf";
 import type { StatementItem } from "./DetailedStatementConfig";
 import type { SplitGainResult } from "@/lib/tax-engine/types/transfer-split-gain.types";
@@ -45,6 +47,10 @@ import { splitCarryoverDateText, splitCarryoverRateDateText, splitCauseDateText,
 import { localTaxablePenaltyOf } from "@/components/calc/results/transfer/local-income-tax-display";
 import { assetOfProperty } from "./sale-split-unentered-notice";
 import { isGbPartCard } from "./gb-part-card";
+
+/** 엔진 재개발 장특 특례 단계 라벨 앞부분(적용된 경우만) — `lib/tax-engine/transfer-tax-redevelopment-steps.ts`. */
+const REDEV_RENTAL_SPECIAL_APPLIED_97_3 = "장기보유특별공제 특례 — 장기일반민간임대주택";
+const REDEV_RENTAL_SPECIAL_APPLIED_97_4 = "장기보유특별공제 특례 — 장기임대주택 추가공제율";
 
 /** 후반 단계 — `items` 에 **append 만** 한다(반환 없음 · out 0 실측). */
 export function appendLateStageItems(
@@ -264,19 +270,22 @@ export function appendLateStageItems(
   // result.redevelopmentDetail 존재 시 1단계 양도차익 산정 그룹 항목에 perAsset[] 3분할 부착.
   // 합계값은 기존 단건 합계 그대로 유지 → 32-항목 합계 anchor 회귀 0.
   if (!isAggregate && result.redevelopmentDetail) {
-    // subject 도출: assetKind="right_to_move_in" 또는 redevSubject="right" → "right"
-    const redevSubject: "apt" | "right" =
-      primary?.assetKind === "right_to_move_in" || primary?.redevSubject === "right"
-        ? "right"
-        : "apt";
-    // settlementDirection 도출 (R-5 right+receive 분기 라벨 분기용)
-    const redevSettlementDir: "pay" | "receive" | undefined =
-      primary?.redevSettlementDirection === "pay" || primary?.redevSettlementDirection === "receive"
-        ? primary.redevSettlementDirection
-        : undefined;
+    // subject·settlementDirection 도출(R-5 right+receive 분기 라벨) — 합산 명세서 재개발 자산 행과 같은 규칙(`redevLabelContext`).
+    const { subject: redevSubject, settlementDirection: redevSettlementDir } = redevLabelContext(primary);
     // 이월과세 A 채택이면 `redevelopmentDetail`이 A의 분할이다 — 인가 전 분 종전 취득가액을 「증여자」로 적는다.
     const carryoverDonor = result.carryoverTaxationDetail?.adoptedScenario === "A";
     applyRedevelopmentOverrides(items, result.redevelopmentDetail, totalTransferPrice, redevSubject, redevSettlementDir, result.lthdExclusionReason, carryoverDonor);
+    // 조특법 §97의3·§97의4 특례를 적용한 재개발 결과 — 분기별 공제액(아래 자산 행)은 이미 특례가 반영된 값인데 머리 행은 일반 §166⑤ 문구뿐이었다.
+    //   엔진 특례 단계(적용된 경우만 — 「미적용」·「미가산」 안내 단계는 제외)의 산식을 덧붙이고 근거에 특례 조문을 더한다.
+    const special = findStepByLabel(result.steps, REDEV_RENTAL_SPECIAL_APPLIED_97_3, REDEV_RENTAL_SPECIAL_APPLIED_97_4);
+    const ltItem = items.get("ltDeduction");
+    if (special && ltItem) {
+      const article = special.label.includes(REDEV_RENTAL_SPECIAL_APPLIED_97_3)
+        ? `${TRANSFER_REDUCTION_ARTICLE.RENTAL_97_3}①`
+        : `${TRANSFER_REDUCTION_ARTICLE.RENTAL_97_4}①`;
+      ltItem.formula = `${ltItem.formula} · ${article} 특례 — ${special.formula}`;
+      ltItem.legalBasis = `${ltItem.legalBasis} · ${article}`;
+    }
   }
 
 }

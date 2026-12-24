@@ -14,6 +14,7 @@ import { PresumedInheritanceInput } from "./PresumedInheritanceInput";
 import { CollapsibleEstateGroup } from "./CollapsibleEstateGroup";
 import {
   sumEstateItemsValuation,
+  hasPresumedNeedsInput,
   sumPresumedItems,
 } from "@/lib/stores/inheritance-summary";
 import type { FormState, FormSet } from "./shared";
@@ -141,6 +142,7 @@ export function Step1({ form, set }: { form: FormState; set: FormSet }) {
         description="상속개시 전 2년 이내 처분·인출·차입 중 사용처가 객관적으로 불분명한 금액 (1년 이내 2억 OR 2년 이내 5억 임계)."
         count={form.presumedItems.length}
         totalAmount={presumedTotal}
+        summaryNote={hasPresumedNeedsInput(form.presumedItems, form.deathDate || undefined) ? "입력 필요 항목 제외" : undefined}
       >
         <PresumedInheritanceInput
           items={form.presumedItems}

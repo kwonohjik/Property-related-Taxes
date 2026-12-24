@@ -71,7 +71,7 @@ describe("U-02 V2 — 자본잠식 + 영업권: 하한은 영업권 합산 후",
     expect(deep.netAssetBeforeGoodwillRaw).toBe(-400_000_000);
     expect(deep.netAssetTotal).toBe(0);
     expect(deep.netAssetZeroFloorApplied).toBe(true);
-    expect(deep.warnings.some((w) => w.includes("§55① 후단"))).toBe(true);
+    expect(deep.warnings.some((w) => w.includes("§55① 전단"))).toBe(true);
   });
 
   it("§55③ 단서 3호(계속결손법인) — 영업권을 합산하지 않으므로 ③ = max(0, 다) = 0", () => {

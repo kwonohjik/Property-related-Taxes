@@ -10,8 +10,9 @@
  *   임계 미달 시 해당 카테고리는 소명대상 아님 (addedAmount=0).
  *
  * 추정상속재산 가산액 산식:
- *   소명대상     = 1Y + 2Y (임계 발동 시)
- *   미소명      = 소명대상 - verifiedUseAmount
+ *   소명대상     = 2년 5억 발동 시 1Y + 2Y, 1년 2억만 발동 시 1Y
+ *   1Y·2Y 금액   = 합계 칸 + 재산별 명세(받은 날로 기간 구분 — §11①1호 「실제 수입한 금액」)
+ *   미소명      = 소명대상 - 그 기간의 사용처 확인금액 (1년 2억만 발동하면 1년 이내분만 — §15①1호·§11④ 문언, 직접 다룬 해석례 없음)
  *   기준차감액   = Min(소명대상 × 20%, 2억)
  *   추정상속재산 = max(0, 미소명 - 기준차감액)
  *
@@ -35,9 +36,12 @@
  */
 
 import { INH } from "./legal-codes";
+import { passbookPeriod } from "./passbook-withdrawal";
+import { isRealIsoDate } from "./utc-date";
 import type {
   PresumedInheritanceItem,
   PresumedInheritanceItemResult,
+  PresumedRowPeriod,
   CalculationStep,
 } from "./types/inheritance-gift.types";
 
@@ -75,6 +79,28 @@ export function presumedEraIssue(
   );
 }
 
+/**
+ * 통장 거래내역 산출 근거(`passbook`)가 지금 입력과 맞지 않으면 오류 문구, 맞으면 null — ⑧·단계 진행·⑫가 같은 술어를 쓴다.
+ * 상속개시일이 바뀌면 1년·2년 기간이 달라져 금액이 틀리므로 다시 계산하게 한다.
+ */
+export function passbookEchoIssue(
+  deathDate: string | undefined,
+  items: readonly PresumedInheritanceItem[] | undefined,
+): string | null {
+  for (const it of items ?? []) {
+    if (!it.passbook) continue;
+    const { within1Y, within2Y } = it.passbook;
+    if (deathDate && it.passbook.deathDate !== deathDate) {
+      return `추정상속재산의 통장 인출액은 상속개시일 ${it.passbook.deathDate} 기준으로 계산한 금액입니다. 상속개시일이 ${deathDate}(으)로 바뀌어 1년·2년 기간이 달라졌으니 통장 거래내역을 다시 불러오거나, 「통장 산출 근거 지우고 금액만 쓰기」를 누르고 금액을 직접 고치세요.`;
+    }
+    const between = Math.max(0, within2Y.netWithdrawal - within1Y.netWithdrawal);
+    if (it.category !== "deposit" || it.amountWithin1Y < within1Y.netWithdrawal || it.amountWithin2Y < between) {
+      return "추정상속재산에 입력한 금액이 통장 거래내역으로 계산한 인출액보다 적습니다. 통장 거래내역을 다시 불러오거나, 「통장 산출 근거 지우고 금액만 쓰기」를 누르세요.";
+    }
+  }
+  return null;
+}
+
 // ────────────────────────────────────────────────────
 // 카테고리 라벨 (breakdown 표시용)
 // ────────────────────────────────────────────────────
@@ -86,6 +112,136 @@ const CATEGORY_LABEL: Record<string, string> = {
   financial_debt: "채무 부담",
 };
 
+const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
+
+/** 명세 행의 받은 날(채무는 부담한 날)이 어느 기간인가 — 경계는 통장 기능과 같은 `passbookPeriod`(상속개시일 당일은 넣지 않음) */
+export function presumedRowPeriod(receivedDate: string, deathDate: string | undefined): PresumedRowPeriod {
+  if (!deathDate || !isRealIsoDate(deathDate) || !isRealIsoDate(receivedDate)) return "unknown";
+  const period = passbookPeriod(deathDate);
+  if (receivedDate > period.to) return "on_or_after_death";
+  if (receivedDate >= period.from1Y) return "within_1y";
+  return receivedDate >= period.from2Y ? "within_2y" : "before_2y";
+}
+
+/**
+ * 합계 칸 + 재산별 명세를 기간별로 합한 금액 — 엔진·화면·검증이 함께 쓴다. 기간 밖 행은 금액과 확인 금액이 모두 빠진다.
+ *
+ * 합계 칸의 확인 금액은 어느 기간분인지 적혀 있지 않다. 1년 2억만 발동해 소명대상이 1년 이내분뿐인데 합계 칸의 1년 이내분·
+ * 1년 초과~2년분·확인 금액이 모두 있으면 1년 이내분을 묻는다(`needsSplit`). 한쪽 기간이 0이면 확인 금액은 모두 다른 쪽 기간분이다.
+ */
+export function resolvePresumedAmounts(item: PresumedInheritanceItem, deathDate: string | undefined) {
+  const rows = (item.rows ?? []).map((row) => ({ ...row, period: presumedRowPeriod(row.receivedDate, deathDate) }));
+  const sumRows = (period: PresumedRowPeriod, key: "amount" | "verifiedUseAmount") =>
+    rows.reduce((s, r) => (r.period === period ? s + r[key] : s), 0);
+
+  const amountWithin1Y = item.amountWithin1Y + sumRows("within_1y", "amount");
+  const amountWithin2Y = item.amountWithin2Y + sumRows("within_2y", "amount");
+  const rowsVerified1Y = sumRows("within_1y", "verifiedUseAmount");
+  const triggered1Y = amountWithin1Y >= THRESHOLD_1Y;
+  const triggered2Y = amountWithin1Y + amountWithin2Y >= THRESHOLD_2Y;
+  const needsSplit = triggered1Y && !triggered2Y && item.amountWithin1Y > 0 && item.amountWithin2Y > 0 && item.verifiedUseAmount > 0;
+  const lumpVerified1Y = needsSplit ? item.verifiedUseAmountWithin1Y : item.amountWithin1Y > 0 ? item.verifiedUseAmount : 0;
+
+  return {
+    rows,
+    amountWithin1Y,
+    amountWithin2Y,
+    verifiedUseAmount: item.verifiedUseAmount + rowsVerified1Y + sumRows("within_2y", "verifiedUseAmount"),
+    /** 1년 2억만 발동했을 때 뺄 확인 금액 — undefined면 합계 칸의 1년 이내분을 아직 입력하지 않았다 */
+    verifiedWithin1Y: lumpVerified1Y === undefined ? undefined : lumpVerified1Y + rowsVerified1Y,
+    triggered1Y,
+    triggered2Y,
+    needsSplit,
+  };
+}
+
+/** 합계 칸의 확인 금액이 어느 기간분인지 물어야 하는가 (`resolvePresumedAmounts` 참조) */
+export function needsVerifiedSplit(item: PresumedInheritanceItem, deathDate: string | undefined): boolean {
+  return resolvePresumedAmounts(item, deathDate).needsSplit;
+}
+
+/** 항목 금액·명세 오류 문구, 없으면 null — ⑧·단계 진행·⑫가 같은 술어를 쓴다. */
+export function presumedItemIssue(item: PresumedInheritanceItem, deathDate: string | undefined): string | null {
+  const category = `추정상속재산 「${CATEGORY_LABEL[item.category] ?? item.category}」`;
+  const rows = item.rows ?? [];
+  const isDebt = item.category === "financial_debt";
+  if (rows.length > 0 && !deathDate) return `${category} 명세의 기간을 나누려면 상속개시일을 입력하세요.`;
+  for (const [i, row] of rows.entries()) {
+    const name = `${category} 명세 ${i + 1}번째 행${row.name ? `(${row.name})` : ""}`;
+    if (!isRealIsoDate(row.receivedDate)) return `${name}의 ${isDebt ? "부담한 날" : "받은 날"}을 입력하세요. 쓰지 않는 행이면 지우세요.`;
+    if (!(row.amount > 0)) return `${name}의 ${isDebt ? "부담한 금액" : "받은 금액"}을 입력하세요. 쓰지 않는 행이면 지우세요.`;
+    if (row.verifiedUseAmount < 0) return `${name}의 사용처 확인 금액은 0 이상이어야 합니다.`;
+    if (row.verifiedUseAmount > row.amount) {
+      return `${name}의 사용처 확인 금액 ${won(row.verifiedUseAmount)}이 ${isDebt ? "부담한 금액" : "받은 금액"} ${won(row.amount)}보다 많습니다.`;
+    }
+  }
+
+  const name = rows.length > 0 ? `${category} 합계 금액 칸` : category;
+  const { amountWithin1Y: y1, amountWithin2Y: y2, verifiedUseAmount: verified, verifiedUseAmountWithin1Y: verified1Y } = item;
+  if (y1 < 0 || y2 < 0 || verified < 0) return `${name}의 금액은 0 이상이어야 합니다.`;
+  if (verified > y1 + y2) {
+    return `${name}의 사용처 확인 금액 ${won(verified)}이 처분·인출·부담 금액 합계 ${won(y1 + y2)}보다 많습니다.`;
+  }
+  if (!needsVerifiedSplit(item, deathDate)) return null;
+  if (verified1Y === undefined) {
+    return `${name}의 사용처 확인 금액 중 1년 이내분을 입력하세요. 2년 이내 합계가 5억원에 못 미쳐 1년 이내 금액만 소명대상이므로, 1년 이내분의 확인 금액만 뺍니다. 없으면 0을 입력하세요.`;
+  }
+  if (verified1Y < 0 || verified1Y > Math.min(verified, y1)) {
+    return `${name}의 1년 이내분 확인 금액 ${won(verified1Y)}은 사용처 확인 금액 ${won(verified)}과 1년 이내 금액 ${won(y1)}을 넘을 수 없습니다.`;
+  }
+  if (verified - verified1Y > y2) {
+    return `${name}의 1년 초과~2년 이내분 확인 금액 ${won(verified - verified1Y)}(사용처 확인 금액에서 1년 이내분을 뺀 금액)이 1년 초과~2년 이내 금액 ${won(y2)}보다 많습니다.`;
+  }
+  return null;
+}
+
+/** 금액이나 명세가 들어 있는가 — 빈 항목에는 이유 문구를 띄우지 않는다 */
+export function hasPresumedAmount(r: PresumedInheritanceItemResult): boolean {
+  return r.amountWithin1Y + r.amountWithin2Y > 0 || (r.rows?.length ?? 0) > 0;
+}
+
+/** 제외 이유·빠진 금액 안내 — 편집 창·목록 표·결과표가 함께 쓴다. 첫 줄이 판정 이유이고, 덧붙일 말이 없으면 빈 배열. */
+export function presumedReasonLines(r: PresumedInheritanceItemResult): string[] {
+  const { amountWithin1Y: y1, amountWithin2Y: y2 } = r;
+  const triggered2Y = y1 + y2 >= THRESHOLD_2Y;
+  const lines: string[] = [];
+  if (r.outcome === "below_threshold") {
+    lines.push(`1년 이내 ${won(y1)}이 2억원에 못 미치고, 2년 이내 합계 ${won(y1 + y2)}이 5억원에 못 미쳐 추정하지 않습니다.`);
+  }
+  if (r.outcome === "needs_split") lines.push("1년 이내분의 사용처 확인 금액을 입력해야 계산할 수 있습니다.");
+  if (r.outcome === "fully_verified") lines.push("사용처가 모두 확인되어 더할 금액이 없습니다.");
+  if (r.outcome === "below_base") {
+    lines.push(
+      r.baseDeductionApplied
+        ? `미소명 ${won(r.unverifiedAmount)}이 기준금액 ${won(r.baseDeduction)} 이하라 더할 금액이 없습니다.`
+        : `미소명 ${won(r.unverifiedAmount)}이 기준금액 ${won(r.baseDeduction)}에 못 미쳐 추정하지 않습니다.`,
+    );
+  }
+  if (r.thresholdTriggered && r.outcome !== "needs_split" && y2 > 0 && !triggered2Y) {
+    lines.push(`2년 이내 합계가 5억원에 못 미쳐 1년 초과~2년 이내 금액 ${won(y2)}은 소명대상이 아닙니다.`);
+    const excluded = r.verifiedUseAmount - r.verifiedApplied;
+    if (excluded > 0) lines.push(`그래서 1년 초과~2년 이내분의 사용처 확인 금액 ${won(excluded)}은 빼지 않습니다.`);
+  }
+
+  // 명세에서 빠진 행
+  const isDebt = r.category === "financial_debt";
+  const verb = isDebt ? "부담한 채무" : "받은 돈";
+  const outOf = (period: PresumedRowPeriod) => {
+    const hit = (r.rows ?? []).filter((row) => row.period === period);
+    return hit.length > 0 ? `${hit.length}건 ${won(hit.reduce((s, row) => s + row.amount, 0))}` : null;
+  };
+  const before = outOf("before_2y");
+  if (before) lines.push(`상속개시일 전 2년보다 앞서 ${verb} ${before}은 넣지 않았습니다.`);
+  const after = outOf("on_or_after_death");
+  if (after) {
+    lines.push(
+      `상속개시일 당일 이후에 ${verb} ${after}은 넣지 않았습니다.` +
+        (isDebt ? "" : " 남아 있는 현금·예금은 상속재산에 넣었는지 확인하세요."),
+    );
+  }
+  return lines;
+}
+
 // ────────────────────────────────────────────────────
 // 단일 항목 평가
 // ────────────────────────────────────────────────────
@@ -93,7 +249,7 @@ const CATEGORY_LABEL: Record<string, string> = {
 /**
  * 추정상속재산 단일 항목 평가.
  *
- * @param item PresumedInheritanceItem (category, amountWithin1Y, amountWithin2Y, verifiedUseAmount)
+ * @param item PresumedInheritanceItem (category, amountWithin1Y, amountWithin2Y, verifiedUseAmount, verifiedUseAmountWithin1Y?, rows?)
  * @param deathDate 상속개시일(YYYY-MM-DD). 2003.1.1. 전이면 기준금액을 차감하지 않는다. 미입력(화면 입력 중)은 현행 산식.
  * @returns PresumedInheritanceItemResult — 임계 발동 여부·미소명·기준차감·가산액
  */
@@ -103,26 +259,36 @@ export function evaluatePresumedItem(
 ): PresumedInheritanceItemResult {
   const label = CATEGORY_LABEL[item.category] ?? item.category;
   const baseDeductionApplied = !deathDate || deathDate >= PRESUMED_BASE_DEDUCTION_FROM;
-  const total = item.amountWithin1Y + item.amountWithin2Y;
+  const amounts = resolvePresumedAmounts(item, deathDate);
+  const { amountWithin1Y, amountWithin2Y, verifiedUseAmount, triggered1Y, triggered2Y } = amounts;
+  const total = amountWithin1Y + amountWithin2Y;
+  const echo = {
+    amountWithin1Y,
+    amountWithin2Y,
+    verifiedUseAmount,
+    ...(amounts.rows.length > 0 ? { rows: amounts.rows } : {}),
+    ...(item.lumpLender ? { lumpLender: item.lumpLender } : {}),
+  };
 
   // 임계 판정
-  const triggered1Y = item.amountWithin1Y >= THRESHOLD_1Y;
-  const triggered2Y = total >= THRESHOLD_2Y;
   const thresholdTriggered = triggered1Y || triggered2Y;
 
   if (!thresholdTriggered) {
     return {
       id: item.id,
       category: item.category,
+      ...echo,
+      outcome: "below_threshold",
       thresholdTriggered: false,
       scrutinyAmount: 0,
+      verifiedApplied: 0,
       unverifiedAmount: 0,
       baseDeduction: 0,
       baseDeductionApplied,
       addedAmount: 0,
       breakdown: [
         {
-          label: `${label} — 소명대상 미발동 (1년 ${item.amountWithin1Y.toLocaleString("ko-KR")} < 2억, 2년 합 ${total.toLocaleString("ko-KR")} < 5억)`,
+          label: `${label} — 소명대상 미발동 (1년 ${amountWithin1Y.toLocaleString("ko-KR")} < 2억, 2년 합 ${total.toLocaleString("ko-KR")} < 5억)`,
           amount: 0,
           lawRef: INH.PRESUMPTION,
         },
@@ -132,8 +298,26 @@ export function evaluatePresumedItem(
 
   // §15①1호·시행령 §11①1호: 소명대상은 발동한 기간에 따라 결정된다.
   // 2년 5억 임계 발동 시 2년 전액(1년+1~2년증분), 1년 2억 임계만 발동 시 1년 처분액만.
-  const scrutinyAmount = triggered2Y ? total : item.amountWithin1Y;
-  const unverifiedAmount = Math.max(0, scrutinyAmount - item.verifiedUseAmount);
+  const scrutinyAmount = triggered2Y ? total : amountWithin1Y;
+  const verifiedApplied = triggered2Y ? verifiedUseAmount : amounts.verifiedWithin1Y;
+  if (verifiedApplied === undefined) {
+    // 화면 입력 중에만 온다(⑧·⑫가 계산을 막는다) — 어느 기간분인지 모르는 확인 금액으로 산입액을 만들지 않는다
+    return {
+      id: item.id,
+      category: item.category,
+      ...echo,
+      outcome: "needs_split",
+      thresholdTriggered: true,
+      scrutinyAmount,
+      verifiedApplied: 0,
+      unverifiedAmount: 0,
+      baseDeduction: 0,
+      baseDeductionApplied,
+      addedAmount: 0,
+      breakdown: [{ label: `${label} — 1년 이내분의 사용처 확인 금액 입력 필요`, amount: 0, lawRef: INH.PRESUMPTION }],
+    };
+  }
+  const unverifiedAmount = Math.max(0, scrutinyAmount - verifiedApplied);
   const baseDeduction = Math.min(
     Math.floor(scrutinyAmount * BASE_DEDUCTION_RATE),
     BASE_DEDUCTION_MAX,
@@ -151,12 +335,15 @@ export function evaluatePresumedItem(
       amount: scrutinyAmount,
       lawRef: INH.PRESUMPTION,
       note: triggered2Y
-        ? `1년 ${item.amountWithin1Y.toLocaleString("ko-KR")} + 2년 ${item.amountWithin2Y.toLocaleString("ko-KR")}`
-        : `1년 처분액 ${item.amountWithin1Y.toLocaleString("ko-KR")} (2년 합 5억 미달 → 1~2년분 ${item.amountWithin2Y.toLocaleString("ko-KR")} 제외)`,
+        ? `1년 ${amountWithin1Y.toLocaleString("ko-KR")} + 2년 ${amountWithin2Y.toLocaleString("ko-KR")}`
+        : `1년 처분액 ${amountWithin1Y.toLocaleString("ko-KR")} (2년 합 5억 미달 → 1~2년분 ${amountWithin2Y.toLocaleString("ko-KR")} 제외)`,
     },
     {
       label: "사용처 확인 금액",
-      amount: -item.verifiedUseAmount,
+      amount: -verifiedApplied,
+      ...(verifiedUseAmount > verifiedApplied
+        ? { note: `1년 이내분만 뺌 — 1년 초과~2년분 ${(verifiedUseAmount - verifiedApplied).toLocaleString("ko-KR")} 제외` }
+        : {}),
     },
     {
       label: "미소명 금액",
@@ -187,8 +374,11 @@ export function evaluatePresumedItem(
   return {
     id: item.id,
     category: item.category,
+    ...echo,
+    outcome: unverifiedAmount === 0 ? "fully_verified" : addedAmount === 0 ? "below_base" : "added",
     thresholdTriggered: true,
     scrutinyAmount,
+    verifiedApplied,
     unverifiedAmount,
     baseDeduction,
     baseDeductionApplied,

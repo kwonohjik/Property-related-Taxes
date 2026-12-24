@@ -63,6 +63,7 @@ import { isGbNonActualPart } from "./transfer-per-asset-summary-helpers";
 import { isPlainLumpSumAsset } from "./transfer-per-asset-summary-helpers";
 import { canApportion } from "./transfer-per-asset-summary-helpers";
 import { computeApportionedSaleMap } from "./transfer-per-asset-summary-helpers";
+import { buyerPaidTaxOn } from "./calc-wizard-asset-buyer-paid-tax";
 import { relatedPartySummaryPrices } from "./transfer-per-asset-summary-related-party";
 import { assetResultEchoOf } from "./transfer-per-asset-result-echo";
 import { singleAcqFallback } from "./transfer-per-asset-single-acq";
@@ -271,6 +272,11 @@ export function computeTransferPerAssetSummary(
     const rpSale = i === 0 ? rpAdj?.sale : undefined;
     if (rpSale !== undefined) salePrice = rpSale;
     const rpAcq = i === 0 ? rpAdj?.acq : undefined;
+    // 매수자 부담세액 합산 — 계산 전에는 매매대금, 계산 후에는 엔진이 쓴 합산 양도가액
+    const buyerPaidOn = i === 0 && buyerPaidTaxOn(formData);
+    const buyerPaid = i === 0 ? singleResult?.buyerPaidTaxAddition : undefined;
+    if (buyerPaid) salePrice = buyerPaid.adjustedTransferPrice;
+    const saleAdjustNote = buyerPaid ? "매수자 부담세액 합산" : buyerPaidOn && !result ? "매매대금 · 부담세액은 계산 후 합산" : rpSale !== undefined ? "가격 조정 반영" : undefined;
 
     /**
      * §166 재개발·입주권 — 계산 후 합계 취득가액·필요경비 (C1-04).
@@ -435,8 +441,8 @@ export function computeTransferPerAssetSummary(
       acqPending = false;
       depAlreadyDeducted = true;
     } else if (acqPrice === 0 && isSingle) {
-      // 단건 fallback 체인 (상속의제 → 계산 결과 환산 → 환산 프리뷰) — `transfer-per-asset-single-acq.ts`(분리 · 원문 그대로).
-      const fb = singleAcqFallback(a, { hasResult: !!result, singleResult, canPreviewEstimated, transferDate: formData.transferDate, rpSale });
+      // 단건 fallback 체인 (상속의제 → 계산 결과 환산 → 환산 프리뷰) — `transfer-per-asset-single-acq.ts`(분리 · 원문 그대로). 매수자 부담세액 합산이면 계산 전 환산 프리뷰를 막는다 — 환산 분자는 합산 양도가액이라 계산 전에는 모른다.
+      const fb = singleAcqFallback(a, { hasResult: !!result, singleResult, canPreviewEstimated: canPreviewEstimated && !(buyerPaidOn && !result), transferDate: formData.transferDate, rpSale });
       acqPrice = fb.acqPrice;
       if (fb.pending) acqPending = true;
     } else if (acqPrice === 0 && !result && visibleAssetAcqFlags(a).useEst) {
@@ -483,6 +489,7 @@ export function computeTransferPerAssetSummary(
       // 엔진이 자산별로 **실제 차감한** 필요경비 — 안분 결과(`allocatedExpenses`)는 입력 경비만
       // 담고 개산공제(§163⑥)는 그 뒤 단건 엔진이 더하므로, 추계 자산에서 0으로 보였다(F-14).
       expense = gbBundledBgCards?.n ? gbBundledBgCards.exp : (bundledEcho?.exp ?? bundledMatch.allocatedExpenses) + (purchased?.exp ?? 0);
+      if (bundledEcho) expensePending = false; // 다필지 환산 필지의 개산공제까지 확정된 값이다
     } else if (bundledCards) {
       // 자산카드 분해(일반건물) — 카드별 필요경비 합(개산공제 포함).
       expense = bundledCards.exp;
@@ -600,7 +607,7 @@ export function computeTransferPerAssetSummary(
       acqPending,
       expensePending,
       saleIsApportioned,
-      ...(saleTransferNote ? { saleTransferNote } : rpSale !== undefined ? { saleTransferNote: "가격 조정 반영" } : {}),
+      ...(saleTransferNote ? { saleTransferNote } : saleAdjustNote ? { saleTransferNote: saleAdjustNote } : {}),
       ...(rpAcq !== undefined ? { acqNote: "가격 조정 반영" } : {}),
       ownershipRatio: ratio,
     };

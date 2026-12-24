@@ -23,6 +23,9 @@ import { bookFloorIssue } from "@/lib/calc/book-floor-validate";
 import { accountCalcIssue } from "@/lib/calc/account-calc-validate";
 import { accountCalcSchema } from "@/lib/validators/account-calc.schema";
 import { goodwillInputsIssue } from "@/lib/calc/goodwill-inputs-validate";
+import { netAssetOnlyReasonsIssue } from "@/lib/tax-engine/property-valuation/net-asset-only-reasons";
+import { NET_ASSET_ADJUSTMENT_CELLS } from "@/lib/tax-engine/property-valuation/net-asset-adjustment-rows";
+import { netAssetAdjustmentRowsIssue } from "@/lib/calc/net-asset-adjustment-validate";
 import { corpTaxReservedRowsIssue } from "@/lib/calc/corp-tax-reserved-validate";
 import { findLinkedInjectionConflicts } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
 import { linkedInjectionConflictMessage } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
@@ -148,7 +151,7 @@ export const unlistedNetAssetCalculationSchema = z.object({
   bsTotalAssets: z.number().nonnegative(),
   assetValuationDelta: z.number(),
   corpTaxReservedAmount: z.number(),
-  paidInCapitalIncrease: z.number().nonnegative(),
+  paidInCapitalIncrease: z.number(), // 유상감자는 음수(서식 작성방법 「△」)
   otherEarnedRights: z.number().nonnegative(),
   prepaidExpenses: z.number().nonnegative(),
   preGiftRetainedEarnings: z.number().nonnegative(),
@@ -181,6 +184,27 @@ export const unlistedNetAssetCalculationSchema = z.object({
     .optional()
     .superRefine((rows, ctx) => {
       const issue = corpTaxReservedRowsIssue(rows);
+      if (!issue) return;
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: issue.index === undefined ? [] : [issue.index, ...(issue.field ? [issue.field] : [])],
+        message: issue.message,
+      });
+    }),
+  // ⑤·⑥·⑩~⑰ 칸별 행 — 선언하지 않으면 z.object가 지워 총액(0)으로 계산된다. 형식은 ⑧과 같은 leaf가 막는다.
+  adjustmentRows: z
+    .array(
+      z.object({
+        rowId: z.string().min(1),
+        cell: z.enum(NET_ASSET_ADJUSTMENT_CELLS),
+        accountName: z.string(),
+        amount: z.number(),
+        excludedAmount: z.number().optional(),
+      }),
+    )
+    .optional()
+    .superRefine((rows, ctx) => {
+      const issue = netAssetAdjustmentRowsIssue(rows);
       if (!issue) return;
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -236,6 +260,8 @@ export const unlistedStockValuationV2Schema = z
     ownedShares: z.number().int().positive(),
     isRealEstateHeavy: z.boolean(),
     netAssetOnlyReason: unlistedNetAssetOnlyReasonSchema.optional(),
+    // §54④ 사유 여러 개 — 선언하지 않으면 z.object가 지운다. 빈 배열(미선택)은 아래 superRefine이 막는다.
+    netAssetOnlyReasons: z.array(unlistedNetAssetOnlyReasonSchema).max(5).optional(),
     fiscalYears: z.tuple([
       fiscalYearAdjustmentSchema,
       fiscalYearAdjustmentSchema,
@@ -635,6 +661,11 @@ export const unlistedStockValuationV2Schema = z
           });
         }
       });
+    }
+    // §54④ 사유 미선택 — ⑧·평가 도구와 같은 leaf·문구
+    const reasonsIssue = netAssetOnlyReasonsIssue(input, input.evaluationDate);
+    if (reasonsIssue) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["netAssetOnlyReasons"], message: reasonsIssue });
     }
     // PR-0d — 영업권 보완 입력(「아」 정수 · 2020.2.11. 전 단서 차단 · 개인사업 기간 금액 미입력) — ⑧과 같은 leaf·문구
     const goodwillIssue = goodwillInputsIssue(input, input.evaluationDate);

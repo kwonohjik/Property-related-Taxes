@@ -23,7 +23,7 @@ export function isMultiParcelLand(asset: ParcelAsset): boolean {
 
 /**
  * 상속·증여 다필지 토지 — 자산 단위 §163⑨ 입력을 보내지도, 띄우지도, 요구하지도 않는다.
- * 부담부증여는 빼 둔다 — §159①1호 A를 의제취득일 전 3자 max로 정하는 경로(`isBgPreDeemedAsset`)가 따로 있고 이번에 실측하지 않았다(범위 밖).
+ * 부담부증여는 빼 둔다 — §159①1호 A를 의제취득일 전 3자 max로 정하는 경로(`isBgPreDeemedAsset`)가 따로 있다. 다필지 × 부담부증여 자체는 ⑧·⑫가 막는다(`parcel-burdened-gift-scope.ts`).
  */
 export function multiParcelIgnoresAssetSec163_9(asset: ParcelAsset & Pick<AssetForm, "acquisitionCause" | "transferType">): boolean {
   return isSec163_9Cause(asset.acquisitionCause) && asset.transferType !== "burdened_gift" && isMultiParcelLand(asset);

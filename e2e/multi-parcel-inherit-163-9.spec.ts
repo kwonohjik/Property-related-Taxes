@@ -7,6 +7,8 @@
  *   MPE-2. 매매 — 선택지(「취득가액 산정 방식」) 그대로 · 고정 문구·카드 없음
  *   MPE-3. 다필지 — 자산 카드 「④ 자본적 지출, 필요경비」 칸 대신 「필지 카드마다 입력」 안내(계획서 parcel-asset-expense-hidden.plan.md)
  *   MPE-4. 이월과세(증여) + 다필지 — 토글 안 안내 · 다음 단계로 가면 ⑧ 차단 문구(계획서 parcel-carryover-gift.plan.md Q-1 a)
+ *   MPE-5. 부담부증여 + 다필지 — 토글 안 안내 · 「다음」이면 ⑧ 차단 문구(계획서 companion-multi-parcel-support.plan.md Q-2 a)
+ *   MPE-6. 가업상속공제(§97의2④) + 다필지 — 토글 안 안내 · 「다음」이면 ⑧ 차단 문구(계획서 companion-multi-parcel-support.plan.md §9)
  * 세액은 DB 세율에 따라 달라 단언하지 않는다(vitest anchor가 mock 세율로 고정 — 111,722,272).
  */
 import { test, expect, type Page } from "@playwright/test";
@@ -101,5 +103,30 @@ test.describe("다필지 상속 토지 — 평가액 고정 · §163⑨ 단서 1
     // 단계 목록 버튼은 막지 않고 「!」 표시만 한다 — 첫 단계의 「다음」이 ⑧ 오류를 띄운다.
     await page.getByRole("main").getByRole("button", { name: "다음" }).click();
     await expect(page.getByText("여러 필지로 나눠 계산하는 토지는 이월과세(증여) 취득을 지원하지 않습니다", { exact: false }).first()).toBeVisible();
+  });
+
+  test("MPE-5: 부담부증여 + 다필지 — 안내 · ⑧ 차단", async ({ page }) => {
+    await seed(page, land({ acquisitionCause: "purchase", transferType: "burdened_gift", acquisitionDate: "2015-01-01", inheritanceStartDate: "", decedentAcquisitionDate: "", parcels: [{ ...PARCEL, acquisitionDate: "2015-01-01", acquisitionMethod: "actual" }] }));
+    const notice = card(page).getByTestId("parcel-burdened-gift-unsupported");
+    await expect(notice).toBeVisible();
+    await notice.screenshot({ path: "test-results/mpe-5-notice.png" });
+    const message = page.getByText("여러 필지로 나눠 계산하는 토지는 부담부증여를 지원하지 않습니다", { exact: false });
+    await expect(message).toHaveCount(1);
+    await page.getByRole("main").getByRole("button", { name: "다음" }).click();
+    await expect(message.nth(1)).toBeVisible(); // 안내 카드 말고 ⑧ 오류가 하나 더
+  });
+
+  test("MPE-6: 가업상속공제 + 다필지 — 안내 · ⑧ 차단", async ({ page }) => {
+    await seed(page, land({
+      acquisitionDate: "2015-01-01", inheritanceStartDate: "2015-01-01", decedentAcquisitionDate: "2000-01-01", parcels: [{ ...PARCEL, acquisitionDate: "2015-01-01", acquisitionMethod: "actual" }],
+      familyBusinessInheritance: { decedentAcquisitionPrice: 100_000_000, inheritanceMarketValue: 300_000_000, fbDeductionAppliedRate: 0.5, inheritanceDate: "2015-01-01" },
+    }));
+    const notice = card(page).getByTestId("parcel-family-business-unsupported");
+    await expect(notice).toBeVisible();
+    await notice.screenshot({ path: "test-results/mpe-6-notice.png" });
+    const message = page.getByText("여러 필지로 나눠 계산하는 토지는 가업상속공제 의제 취득가액", { exact: false });
+    await expect(message).toHaveCount(1);
+    await page.getByRole("main").getByRole("button", { name: "다음" }).click();
+    await expect(message.nth(1)).toBeVisible(); // 안내 카드 말고 ⑧ 오류가 하나 더
   });
 });

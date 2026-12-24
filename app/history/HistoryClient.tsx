@@ -8,7 +8,7 @@ import { clientRepository } from "@/lib/storage/client-repository";
 import { useUserProfile } from "@/lib/storage/use-user-profile";
 import { useProfessionalStore } from "@/lib/stores/professional-store";
 import { enterAmendment, enterRefundClaim, classifyAmendableTransfer } from "@/lib/calc/transfer-amendment-entry";
-import { canAggregateFromHistory } from "@/lib/calc/transfer-aggregate-entry";
+import { aggregateBlockedReason, canAggregateFromHistory } from "@/lib/calc/transfer-aggregate-entry";
 import { isLegacyStockAggregateSuspect } from "@/lib/calc/stock-legacy-aggregate-suspect";
 import { canStockAggregateFromHistory } from "@/lib/calc/stock-aggregate-entry";
 import { resumeCalculationRecord } from "@/lib/calc/history-resume-entry";
@@ -556,6 +556,11 @@ export function HistoryClient() {
                   >
                     합산
                   </button>
+                )}
+                {aggregateBlockedReason(record) && (
+                  <span className="text-caption text-muted-foreground" data-testid={`merge-blocked-${record.id}`}>
+                    {aggregateBlockedReason(record)}
+                  </span>
                 )}
                 {classifyAmendableTransfer(record) !== null && (
                     <>

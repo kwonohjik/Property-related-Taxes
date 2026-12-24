@@ -10,6 +10,7 @@ const re = new RegExp(`^${config.matcher[0]}$`);
 describe("PX — proxy matcher", () => {
   it.each([
     ["/api/unlisted-stock-ai/extract", false],
+    ["/api/passbook-ai/read", false],
     ["/api/one-house-ai/extract", true],
     ["/api/calc/inheritance", true],
     ["/tools/stock-valuation", true],

@@ -11,6 +11,7 @@
  * Date 변환은 호출부(route.ts)가 `toDate`로 끝낸 값을 인자로 받는다 —
  * 이 모듈은 `toOptionalDate`만 자체 호출한다(`lib/api/date-coerce.ts` 필수 경로).
  */
+import { toEngineParcels } from "./route-parcels";
 import { toEngineAppurtenantExcessFacts } from "@/lib/api/appurtenant-excess-coerce";
 import { toEngineOneHouseExemptionProviso } from "@/lib/api/exemption-proviso-coerce";
 import { toEngineFinalHouseRestart } from "@/lib/api/final-house-restart-coerce";
@@ -457,11 +458,7 @@ export function buildTransferEngineInput(
         }
       : undefined,
     // 다필지 분리 계산 (환지·합병 등) — 문자열 날짜 → Date 변환
-    parcels: data.parcels?.map((p) => ({
-      ...p,
-      acquisitionDate: new Date(p.acquisitionDate),
-      replottingConfirmDate: p.replottingConfirmDate ? new Date(p.replottingConfirmDate) : undefined,
-    })),
+    parcels: toEngineParcels(data.parcels),
     // 신고불성실·지연납부 가산세 (선택)
     //
     // 🔴 G-05 ⑭ — `lateFiling` 은 이 spread 를 타고 그대로 엔진에 닿는다. 날짜를 여기서
@@ -634,6 +631,17 @@ export function withCommonExpenseInDeclaredChannel<
   const declared = item.capitalExpenditure !== undefined || item.transferExpense !== undefined;
   if (!declared && !item.useEstimatedAcquisition && !item.burdenedGiftInfo) return item;
   return { ...item, transferExpense: (item.transferExpense ?? 0) + commonExpense };
+}
+
+/**
+ * 주 자산·컴패니언 공용 — 다필지는 엔진이 필지 칸만 읽으므로 몫을 내부 필드로 넘겨 필지에 나눈다(계획서 parcel-bundled-common-expense Q-1 a ·
+ * 빠지면 몫이 사라진다 — 실측 155,140,000 vs 153,644,000). 그 밖은 위 규칙 그대로.
+ */
+export function withAllocatedCommonExpense<T extends Parameters<typeof withCommonExpenseInDeclaredChannel>[0] & { parcels?: readonly unknown[]; parcelCommonTransferExpense?: number }>(
+  item: T,
+  commonExpense: number | undefined,
+): T {
+  return item.parcels?.length ? { ...item, parcelCommonTransferExpense: commonExpense } : withCommonExpenseInDeclaredChannel(item, commonExpense);
 }
 
 /**

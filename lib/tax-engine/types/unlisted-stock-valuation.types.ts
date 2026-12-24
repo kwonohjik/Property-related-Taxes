@@ -25,6 +25,7 @@ export type UnlistedNetAssetOnlyReason =
  * 라벨 단일 출처: lib/tax-engine/data/stock-premium-exclusion-labels.ts
  */
 export type { StockPremiumExclusionReason } from "./stock-premium-exclusion.types";
+import type { NetAssetAdjustmentRow } from "@/lib/tax-engine/property-valuation/net-asset-adjustment-rows";
 import type {
   StockPremiumExclusionReason,
   Section53_8_2Input,
@@ -93,7 +94,7 @@ export interface UnlistedNetAssetCalculation {
   bsTotalAssets: number;            // ① 재무상태표상 자산가액
   assetValuationDelta: number;      // ② 평가차액 (§60·§66 평가가액 − 장부)
   corpTaxReservedAmount: number;    // ③ 법인세법상 유보금액
-  paidInCapitalIncrease: number;    // ④ 유상증자 등
+  paidInCapitalIncrease: number;    // ④ 유상증자 등 (유상감자는 음수)
   otherEarnedRights: number;        // ⑤ 평가기준일 현재 지급받을 권리 확정 가액 (§17의2 1호)
   prepaidExpenses: number;          // ⑥ 선급비용 + 법인세령 §24①2호바목 무형자산 (§17의2 2호 — 자산 차감)
   preGiftRetainedEarnings: number;  // ⑦ 증자일 전의 잉여금 유보액 (차감)
@@ -105,12 +106,12 @@ export interface UnlistedNetAssetCalculation {
   localIncomeTax: number;           // ⑫ 지방소득세 (§17의2 3호 가)
   dividendPayable: number;          // ⑬ 평가기준일 현재 확정 배당금·상여금 (§17의2 3호 나)
   retirementProvision: number;      // ⑭ 임원·사용인 전원 퇴직 시 퇴직급여 추계액 (§17의2 3호 다)
-  otherProvision: number;           // ⑮ 기타 충당금 중 비용 확정분 (§17의2 4호 가)
+  otherProvision: number;           // ⑮ 기타 — 재무상태표 부채에 없는 지급의무 확정액 등 (§17의2 3호 나 · 4호 단서 가)
   reserveExcluded: number;          // ⑯ 제준비금 부채 차감 (§17의2 4호 본문)
   allowanceExcluded: number;        // ⑰ 제충당금 부채 차감 (§17의2 4호 본문)
   deferredTaxAdjustment: number;    // ⑱ 기타 (이연법인세대 등)
 
-  // 보험사업 단서 — §17의2 4호 나·다 (F-11 후속, optional)
+  // 보험사업 단서 — §17의2 4호 나·다 (⑨에 들어 있지 않은 금액만, optional)
   insuranceReservePolicy?: number;
   insuranceExtraordinaryReserve?: number;
   insuranceSurrenderReserve?: number;
@@ -134,6 +135,8 @@ export interface UnlistedNetAssetCalculation {
    * 행이 있으면 ③ = 「포함」 행 합(`resolveCorpTaxReserved`), 없으면 `corpTaxReservedAmount` 총액.
    */
   corpTaxReservedRows?: import("@/lib/tax-engine/property-valuation/corp-tax-reserved").CorpTaxReservedRow[];
+  /** ⑤·⑥·⑩~⑰ 칸별 행 단위 입력 — 행이 있는 칸은 총액 대신 행 합(`withResolvedNetAssetAdjustments`) */
+  adjustmentRows?: NetAssetAdjustmentRow[];
 }
 
 /** 비상장주식 V2 평가 입력 (별지 부표3 양식 1:1 매핑) */
@@ -167,7 +170,9 @@ export interface UnlistedStockValuationInput {
    */
   isSection22MajorShareholder?: boolean;
 
-  /** §54④ 순자산 단독 평가 사유 (5종) */
+  /** §54④ 순자산 단독 평가 사유 — 해당하는 사유 전부(정본). 빈 배열 = 켰지만 미선택(⑧·⑫ 차단). 읽기는 `netAssetOnlyReasonsOf` */
+  netAssetOnlyReasons?: UnlistedNetAssetOnlyReason[];
+  /** §54④ 단일 사유 — 저장분·이력·PDF 자동 입력 호환용. 직접 읽지 말고 `netAssetOnlyReasonsOf`를 쓴다 */
   netAssetOnlyReason?: UnlistedNetAssetOnlyReason;
 
   /** 3개년 사업연도 가산·차감 (인덱스 0=1년전 ×3, 1=2년전 ×2, 2=3년전 ×1) */
@@ -355,10 +360,10 @@ export interface UnlistedGoodwillResult {
 /** 비상장주식 V2 평가 결과 (별지 부표3 1쪽 ③~⑨ 매핑) */
 export interface UnlistedStockValuationResult {
   // === 1쪽 3.1주당 가액의 평가 (③~⑨) ===
-  netAssetTotal: number;               // ③ 순자산가액 (영업권 포함 후) = max(0, 다 + 라) — §55① 후단·§55③
+  netAssetTotal: number;               // ③ 순자산가액 (영업권 포함 후) = max(0, 다 + 라) — §55① 전단·§55③
   /** 다. 영업권 포함 전 순자산가액 사실값(가 − 나, 음수 가능) — ③ 산출근거 표시용 echo */
   netAssetBeforeGoodwillRaw?: number;
-  /** §55① 후단 — 영업권 합산 후 순자산가액이 0 이하라 0으로 처리했는지 (echo) */
+  /** §55① 전단 — 영업권 합산 후 순자산가액이 0 이하라 0으로 처리했는지 (echo) */
   netAssetZeroFloorApplied?: boolean;
   netAssetPerShare: number;            // ④ 1주당 순자산가액
   netIncomePerShare: number;           // ⑤ 1주당 최근 3년 순손익가치

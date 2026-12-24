@@ -78,11 +78,11 @@ describe("PC 다필지 × 이월과세(증여) 차단", () => {
       expect(JSON.stringify(r.json)).toContain(PARCEL_CARRYOVER_UNSUPPORTED_MESSAGE);
     }
   });
-  it("PC-5 과차단 방지 — 필지 0개 · 함께 양도 둘째 자산의 저장된 다필지는 막지 않는다", () => {
+  it("PC-5 과차단 방지 — 필지 0개는 막지 않는다 · 함께 양도 둘째 자산은 첫 자산과 같게 막는다(둘째 자산도 다필지를 쓰게 되어 반전)", () => {
     expect(issuesOf(form({ parcelMode: true, parcels: [] } as never)).some((m) => m.includes(PARCEL_CARRYOVER_UNSUPPORTED_MESSAGE))).toBe(false);
     const f = form({ acquisitionCause: "purchase", fixedAcquisitionPrice: "100,000,000", carryover: undefined } as never, true);
     f.assets = [f.assets[1], { ...f.assets[0], acquisitionCause: "carryover_gift", carryover: CO(), parcelMode: true, parcels: [PARCEL()] } as AssetForm];
-    expect(issuesOf(f).some((m) => m.includes(PARCEL_CARRYOVER_UNSUPPORTED_MESSAGE))).toBe(false);
+    expect(issuesOf(f).some((m) => m.includes(PARCEL_CARRYOVER_UNSUPPORTED_MESSAGE))).toBe(true);
   });
   it("PC-3 다필지 끄면 이월과세 A 그대로 — 결정세액 80,190,000", async () => {
     const r = await post(await bodyOf(form({})));

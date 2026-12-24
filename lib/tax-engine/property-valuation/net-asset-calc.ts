@@ -12,7 +12,7 @@
  *
  * §55③: 영업권 가산 + 단서 1·2·3호 자동 배제 (별도 모듈 goodwill.ts에서 처리)
  *
- * 🔑 §55① 후단 0원 하한은 여기서 걸지 않는다 — §55③ 「제1항을 적용할 때 … 영업권평가액은 해당 법인의
+ * 🔑 §55① 전단 0원 하한은 여기서 걸지 않는다 — §55③ 「제1항을 적용할 때 … 영업권평가액은 해당 법인의
  *    자산가액에 이를 합산한다」이므로 하한은 **영업권을 합산한 뒤**의 순자산가액(③)에 건다
  *    (사용자 결정 Q-1 2026-11-28 · 오케스트레이터 ③). 「다」는 사실(음수 가능) 그대로 돌려준다.
  *
@@ -25,6 +25,7 @@
  */
 
 import { resolveCorpTaxReserved } from "./corp-tax-reserved";
+import { withResolvedNetAssetAdjustments } from "./net-asset-adjustment-rows";
 import type { UnlistedNetAssetCalculation } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 
 export interface NetAssetCalcResult {
@@ -46,8 +47,10 @@ export interface NetAssetCalcResult {
  *   영업권 포함 전 순자산가액 다 = 489,351,700원
  */
 export function calcNetAssetTotal(
-  input: UnlistedNetAssetCalculation,
+  raw: UnlistedNetAssetCalculation,
 ): NetAssetCalcResult {
+  // ⑤·⑥·⑩~⑰ — 행 단위 입력 칸은 행 합
+  const input = withResolvedNetAssetAdjustments(raw);
   // 자산총액 (가)
   // §17의2 1호 (자산 가산): ⑤ otherEarnedRights (지급받을 권리 확정 가액)
   // §17의2 2호 (자산 차감): ⑥ prepaidExpenses (선급비용 + 법인세령 §24①2호바목 무형자산)
@@ -62,10 +65,11 @@ export function calcNetAssetTotal(
 
   // 부채총액 (나)
   // §17의2 3호 (부채 가산): ⑩~⑭ 법인세·농특세·지방세·배당금·퇴직급여추계
-  // §17의2 3호 가 추가: ⑮ 기타 충당금 중 비용 확정분 (단서 가)
+  // ⑮: 재무상태표 부채(⑨)에 없는 지급의무 확정액(§17의2 3호 나). ⑨에 이미 있는 비용 확정 충당금은 ⑰에서 빼지 않으면
+  //    그대로 부채로 남는다(4호 단서 가 「그렇지 않다」 = 차감하지 않음) — ⑮에 또 넣으면 이중 계상이다.
   // §17의2 4호 본문 (부채 차감): ⑯ 제준비금 + ⑰ 제충당금
   // ⑱ deferredTaxAdjustment: 기타 (이연법인세대 등) — 차감 (2025.07.10 양식 ⑲소계 −⑱; §17의2 본칙 미명시·양식 단일근거)
-  // 보험사업 단서 (§17의2 4호 나·다): F-11 후속, 가산 처리
+  // 보험사업 단서 (§17의2 4호 나·다): ⑨에 들어 있지 않은 준비금만 받는 칸 — ⑨에 있으면 넣지 않는다(이중 계상)
   const totalLiabilities =
     input.bsTotalLiabilities +
     input.corporateTaxPayable +
@@ -81,7 +85,7 @@ export function calcNetAssetTotal(
     (input.insuranceExtraordinaryReserve ?? 0) +
     (input.insuranceSurrenderReserve ?? 0);
 
-  // 다. 영업권 포함 전 순자산가액 (사실값 — §55① 후단 하한은 영업권 합산 후 ③에서)
+  // 다. 영업권 포함 전 순자산가액 (사실값 — §55① 전단 하한은 영업권 합산 후 ③에서)
   const netAssetBeforeGoodwill = totalAssets - totalLiabilities;
 
   return {

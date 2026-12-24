@@ -37,6 +37,7 @@ import { redevSubjectPatchForAssetKind } from "./AssetAreaRedevelopment";
 import { housingFlagResetPatchForAssetKind } from "./housing-flag-reset";
 import { originAnswerResetPatchForAssetKind } from "./housing-flag-reset";
 import { splitAcquisitionResetPatchForAssetKind } from "./housing-flag-reset";
+import { parcelModeResetPatchForAssetKind } from "./housing-flag-reset";
 import { genericScopeEntryClearPatch } from "@/lib/calc/transfer-generic-scope-entry";
 import { addressUnitsResolvedPatch } from "@/lib/calc/phd-housing-term";
 import { SuccessorRightTypeToggle } from "../SuccessorRightTypeToggle";
@@ -174,6 +175,7 @@ export function AssetSectionBasic({
                     ...originAnswerResetPatchForAssetKind(asset, opt.value),
                     // 토지·건물 취득일 분리 칸도 주택·건물 화면의 것이다 — 토지로 바꾸면 끌 수단이 없는 잔재가 비사업용 토지의 위기 취득 배제를 정한다.
                     ...splitAcquisitionResetPatchForAssetKind(asset, opt.value),
+                    ...parcelModeResetPatchForAssetKind(asset, opt.value),
                   };
                   // 상속·증여가 재개발·입주권·겸용에서 일반 범위로 들어오면 그쪽 라디오가 켠 산정 방식 플래그를 비운다(복원과 같은 규칙 — #2594 V-1).
                   onChange({ ...next, ...genericScopeEntryClearPatch(asset, { ...asset, ...next }) });

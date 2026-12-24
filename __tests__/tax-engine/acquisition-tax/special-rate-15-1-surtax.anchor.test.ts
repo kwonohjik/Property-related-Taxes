@@ -117,16 +117,16 @@ describe("§15①3호 적격합병 — 농특세 비과세 + 교육세는 §11 �
 });
 
 describe("§15①4호~7호 — 교육세는 §11 세율 기준 · 농특세 §4 10호의4 범위 밖", () => {
-  it("4호 공유물분할 토지 5억: 교육세 (4%−2%)×20% = 2,000,000 · 농특세는 이 비과세 대상이 아니다", () => {
+  it("4호 공유물분할 토지 5억: 표준세율 §11①5호 2.3% → 취득세 0.3% 1,500,000 · 교육세 (2.3%−2%)×20% = 300,000 · 농특세는 이 비과세 대상이 아니다(2% × 10% = 1,000,000)", () => {
     const r = run({
       propertyType: "land",
       acquisitionCause: "purchase",
       reportedPrice: 500_000_000,
       specialRateType: "co_ownership_split",
     });
-    expect(r.acquisitionTax).toBe(10_000_000);
-    expect(r.localEducationTax).toBe(2_000_000);
-    expect(r.ruralSpecialTax).toBeGreaterThan(0);
+    expect(r.acquisitionTax).toBe(1_500_000);
+    expect(r.localEducationTax).toBe(300_000);
+    expect(r.ruralSpecialTax).toBe(1_000_000);
   });
 
   it("5호 건축물 이전(원시 2.8%) 건물 5억: 취득세 0.8% · 교육세 (2.8%−2%)×20% = 800,000", () => {

@@ -99,7 +99,10 @@ describe("F-12 다건 키 분류", () => {
     // 파트 이월과세 3키도 ⑭가 단건과 같은 합성기로 옮긴다(트랙 CO-PART · Q-4 b) — 다건 전용 거부 없음. 남은 거부 규칙은 아래 `rejected` 순회가 본다.
     expect(issues({ landCarryoverPart: {}, buildingCarryoverPart: {}, carryoverGiftEvent: {} })).toEqual([]);
     expect(issues({ acquisitionCause: "carryover_gift" })).toEqual([]);
-    const scalar = new Set(["transferType", "acquisitionCause", "companionAssets", "parcels", "reductions", "propertyType"]);
+    // 매수자 부담 양도소득세 합산 — 켠 값(true)만 거부한다
+    expect(issues({ buyerPaysTransferTax: true })).toEqual(["buyerPaysTransferTax"]);
+    expect(issues({ buyerPaysTransferTax: false })).toEqual([]);
+    const scalar = new Set(["transferType", "acquisitionCause", "companionAssets", "parcels", "reductions", "propertyType", "buyerPaysTransferTax"]);
     for (const k of rejected) {
       if (scalar.has(k)) continue;
       expect(issues({ [k]: {} })).toEqual([k]);

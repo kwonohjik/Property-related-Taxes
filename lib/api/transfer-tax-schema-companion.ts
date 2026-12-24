@@ -22,6 +22,7 @@ import { sec163_9AcquisitionShape } from "./transfer-tax-schema-sec163-9-shape";
 // ⑫ 분리취득 축 — 단건·컴패니언 공용 shape (leaf라 TDZ 안전).
 import { splitAcquisitionShape } from "./transfer-tax-schema-split";
 import { relatedPartyPriceShape } from "./transfer-tax-schema-related-party-price";
+import { parcelSchema } from "./transfer-tax-schema-parcel";
 import { nonBusinessLandRawSchema } from "./transfer-tax-schema-nbl";
 
 // ─── 일괄양도 안분 — 상속 보충적평가액 입력 스키마 ───────────────
@@ -65,6 +66,8 @@ export const sameAdjustmentPeriodSchema = z.object({
 });
 
 export const companionAssetSchema = z.object({
+  /** ⑫ 다필지 토지 — 주 자산과 같은 스키마·상한. 있으면 자산 단위 취득가액 대신 필지 칸을 읽는다(계획서 companion-multi-parcel-support.plan.md). */
+  parcels: z.array(parcelSchema).max(10).optional(),
   /**
    * ⑫ 토지·건물 **분리취득** 축 (N-6(A), 2026-08-23) — 단건과 **같은 shape**을 spread한다.
    *

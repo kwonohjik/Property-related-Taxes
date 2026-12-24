@@ -257,17 +257,21 @@ export function resolvePre17473Rate(args: {
 export function withOutrankedPre17473Exception<T extends { exceptions?: string[] }>(
   decision: T,
   exception: string | undefined,
-  corp: { isSurcharged: boolean; surchargeType: string },
+  corp: { isSurcharged: boolean; surchargeType: string; isSection15Proviso?: boolean },
   appliedRate: number,
 ): T {
-  // 종전 §13② 세율이 `demoteOutrankedCorpSurcharge`로 내려간 경우만(적용 세율이 아님)
-  const outranked = !corp.isSurcharged && corp.surchargeType.startsWith("pre17473_metro_corp");
-  if (!outranked || !exception || !decision.exceptions?.includes(exception)) return decision;
+  // 종전 §13② 세율이 `demoteOutrankedCorpSurcharge`로 내려간 경우(적용 세율이 아님) ·
+  // 세율특례와 함께 해당해 §15① 단서 세율로 바뀐 경우
+  const isPre17473Corp = corp.surchargeType.startsWith("pre17473_metro_corp");
+  const outranked = !corp.isSurcharged && isPre17473Corp;
+  const proviso = corp.isSurcharged && isPre17473Corp && corp.isSection15Proviso === true;
+  if ((!outranked && !proviso) || !exception || !decision.exceptions?.includes(exception)) return decision;
   const pct = `${(appliedRate * 100).toFixed(4).replace(/\.?0+$/, "")}%`;
+  const suffix = proviso
+    ? `세율특례와 함께 해당하여 ${ACQUISITION.SPECIAL_RATE_WITH_METRO_CORP} 세율(본문 계산 세율의 300% = ${pct}) 적용`
+    : `사치성 중과 세율(${pct})이 더 높아 그 세율 적용(${ACQUISITION.RATE_APPLICATION_HIGHEST})`;
   return {
     ...decision,
-    exceptions: decision.exceptions.map((e) =>
-      e === exception ? `${e} — 사치성 중과 세율(${pct})이 더 높아 그 세율 적용(${ACQUISITION.RATE_APPLICATION_HIGHEST})` : e,
-    ),
+    exceptions: decision.exceptions.map((e) => (e === exception ? `${e} — ${suffix}` : e)),
   };
 }

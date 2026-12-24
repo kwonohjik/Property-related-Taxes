@@ -38,6 +38,7 @@ export type PrintSectionId =
   | "filing-form-9"
   | "besshi-buppyo-2"
   | "deduction-besshi"
+  | "besshi-buppyo-4"
   | "valuation-detail"
   | "building-std-report"
   | "unlisted-stock-besshi"
@@ -73,6 +74,7 @@ export const INHERITANCE_PRINT_SECTIONS: PrintSectionGroup[] = [
         label: "부표3·별지5호·별지1호 (채무·공과·장례·영농·가업)",
         channel: SCREEN_PDF,
       },
+      { id: "besshi-buppyo-4", label: "별지 제9호서식 부표4 (처분재산·채무 사용처 소명)", channel: SCREEN_PDF },
     ],
   },
   {

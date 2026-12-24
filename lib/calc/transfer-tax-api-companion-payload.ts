@@ -9,6 +9,9 @@
  * ⚠️ **명시 필드 매핑**(spread 아님)이라 신규 엔진 필드는 여기 추가하지 않으면 **침묵 strip**된다
  *    (memory `feedback_explicit_prop_mapping_strip`). ⑫ Zod(`companionAssetSchema`)도 함께 넓힐 것.
  */
+import { companionParcelsPayload } from "./companion-parcels";
+import { parcelNormalizedAsset } from "./companion-parcels";
+import { multiParcelIgnoresAssetSec163_9 } from "./multi-parcel-sec163-9";
 import { inheritedPresalePayload } from "./unsold-98-inherited-presale";
 import { redevPreApprovalAcqMode } from "./redev-pre-approval-acq-mode";
 import { isBgPreDeemedAsset } from "./bg-pre-deemed";
@@ -113,7 +116,7 @@ export function fixedAcquisitionPriceRaw(asset: AssetForm): number | undefined {
  * @param totalTransferExpense 폼-수준 총 양도비 (B3) — 자산-수준 transferExpense가 0이면 ratio 안분으로 자동 사용.
  */
 export function buildAssetPayload(
-  asset: AssetForm,
+  rawAsset: AssetForm,
   bundledSaleMode: "actual" | "apportioned",
   transferDate: string,
   totalContractPrice?: number,
@@ -142,6 +145,7 @@ export function buildAssetPayload(
    */
   axisBShareNoticeDate?: string,
 ) {
+  const asset = parcelNormalizedAsset(rawAsset); // 다필지면 필지 칸이 대신하는 자산 단위 칸을 비운다(첫 자산과 같은 규칙)
   const reductions = toEngineReductions(asset.reductions ?? [], asset, axisBShareNoticeDate ?? asset.expropriationNoticeDate);
 
   /**
@@ -189,7 +193,7 @@ export function buildAssetPayload(
   const shareInCompanion = fractional && !axisB;
 
   const inheritanceValuation =
-    asset.acquisitionCause === "inheritance" && !effectiveBuildingCauseMix(asset) // D2: 건물 평가액은 파트 가액(CP-1 면제와 한 쌍)
+    asset.acquisitionCause === "inheritance" && !effectiveBuildingCauseMix(asset) && !multiParcelIgnoresAssetSec163_9(asset) // D2: 건물 평가액은 파트 가액(CP-1 면제와 한 쌍) · 다필지는 필지 칸
       ? {
           inheritanceDate: asset.inheritanceDate || asset.acquisitionDate,
           assetKind: deriveEngineInheritanceAssetKind(asset),
@@ -513,7 +517,7 @@ export function buildAssetPayload(
     //    같은 농지를 주 자산에 두면 0원 / 컴패니언에 두면 감면세액 × 20%가 부과됐다.
     isSelfCultivatedExpropriatedLand: toSelfCultivatedExpropriatedLand(asset.reductions),
     inheritanceValuation,
-    ...buildCompanionInheritedAcquisitionBlock(asset, transferDate, ratio, fractional),
+    ...(multiParcelIgnoresAssetSec163_9(asset) ? {} : buildCompanionInheritedAcquisitionBlock(asset, transferDate, ratio, fractional)),
     fixedAcquisitionPrice,
     // 세대 단위 — form.isOneHousehold(토글) 사용. asset.isOneHousehold는 UI 미동기화(기본 false)라
     // companion 주택이 일괄양도에서 항상 1세대1주택 비과세 미적용되던 버그 정정.
@@ -605,5 +609,6 @@ export function buildAssetPayload(
       };
     })(),
     ...buildCompanionLandAreaBlock(asset),
+    ...companionParcelsPayload(asset, fractional, ratio),
   };
 }

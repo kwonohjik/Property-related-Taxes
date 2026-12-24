@@ -70,6 +70,8 @@ export const SECTION_55_3_2_PROVISO_NOTICE =
   "법인전환하여 그 법인이 사업용 무형자산을 계속 사용하고 개인·법인 사업기간 합계가 3년 이상이면 영업권을 합산합니다 " +
   "— 해당하면 영업권 입력에서 「§55③2호 단서 해당」을 켜세요";
 
+const isProvisoReason = (r: UnlistedNetAssetOnlyReason) => r === "real_estate_80" || r === "stock_holding_80";
+
 const OVERLAP_HO: Partial<Record<UnlistedNetAssetOnlyReason, string>> = {
   real_estate_80: "3호",
   stock_holding_80: "5호",
@@ -82,32 +84,35 @@ const OVERLAP_HO: Partial<Record<UnlistedNetAssetOnlyReason, string>> = {
  * 그 전이면 「단서 판정 없이」가 아니라 단서 자체가 없다. 6호는 단서가 없는 무조건 사유다.
  */
 export function section54_4_2OverlapNote(
-  userReason: UnlistedNetAssetOnlyReason | undefined,
+  reasons: readonly UnlistedNetAssetOnlyReason[],
   evaluationDate: Date | undefined,
   /** PR-0d — §55③2호 단서 적용 중(영업권 합산) */
   goodwillProvisoOn = false,
 ): string | null {
-  const ho = userReason ? OVERLAP_HO[userReason] : undefined;
+  const ho = reasons.flatMap((r) => OVERLAP_HO[r] ?? []).join("·");
   if (!ho) return null;
-  if (userReason === "remaining_3y") {
+  // 단서가 있는 사유(3·5호)만 — 6호는 단서가 없다
+  const provisoHo = reasons.flatMap((r) => (isProvisoReason(r) ? (OVERLAP_HO[r] ?? []) : [])).join("·");
+  if (!provisoHo) {
     return goodwillProvisoOn
       ? `선택한 순자산가치 사유(${ho})와 2호가 함께 해당 — 둘 다 무조건 순자산가치 · 영업권은 2호 단서로 합산`
       : `선택한 순자산가치 사유(${ho})와 2호가 함께 해당 — 둘 다 무조건 순자산가치 · 영업권은 2호로 합산 안 함`;
   }
   return hasSection54_4Proviso(evaluationDate)
-    ? `선택한 순자산가치 사유(${ho})와 2호가 함께 해당 — 2호 우선(${ho} 단서 판정 없이 순자산가치)`
-    : `선택한 순자산가치 사유(${ho})와 2호가 함께 해당 — 평가기준일이 2026.2.27. 전이라 ${ho} 단서가 없어 어느 쪽이든 순자산가치`;
+    ? `선택한 순자산가치 사유(${ho})와 2호가 함께 해당 — 2호 우선(${provisoHo} 단서 판정 없이 순자산가치)`
+    : `선택한 순자산가치 사유(${ho})와 2호가 함께 해당 — 평가기준일이 2026.2.27. 전이라 ${provisoHo} 단서가 없어 어느 쪽이든 순자산가치`;
 }
 
 /** 2호 자동 판정의 appliedRules·warnings 문구 (오케스트레이터 전용 · 문구는 상수로 조립) */
 export function section54_4_2Notices(args: {
   period: Section54_4_2BusinessPeriod;
-  userReason?: UnlistedNetAssetOnlyReason;
+  reasons?: readonly UnlistedNetAssetOnlyReason[];
   goodwillExcludedByLaw?: string;
   /** 평가기준일 — 3·5호 단서 연혁(2026.2.27.) 판정 */
   evaluationDate?: Date;
 }): { appliedRules: string[]; warnings: string[] } {
-  const { period, userReason } = args;
+  const { period, reasons = [] } = args;
+  const provisoReasons = reasons.filter(isProvisoReason).join("·");
   const appliedRules: string[] = [];
   const warnings: string[] = [];
   const law = VALUATION.UNLISTED_NET_ASSET_ONLY_BUSINESS_PERIOD;
@@ -120,14 +125,14 @@ export function section54_4_2Notices(args: {
       `${law} — 사업개시 후 3년 미만(사업개시일 ${start}, 3년 만료일 ${end} · ${PERIOD_CALCULATION_4}) → 순자산가치 단독 (무조건)`,
     );
   }
-  if (isSection54_4_2ByBusinessStart(period) && (userReason === "real_estate_80" || userReason === "stock_holding_80")) {
+  if (isSection54_4_2ByBusinessStart(period) && provisoReasons) {
     appliedRules.push(
       hasSection54_4Proviso(args.evaluationDate)
-        ? `${law} 우선 — 선택한 사유 ${userReason}의 단서(가중평균 < 순자산) 판정 없이 순자산가치 단독`
-        : `${law}·선택한 사유 ${userReason} 모두 순자산가치 단독 — 평가기준일 2026.2.27. 전이라 ${userReason}의 단서 없음`,
+        ? `${law} 우선 — 선택한 사유 ${provisoReasons}의 단서(가중평균 < 순자산) 판정 없이 순자산가치 단독`
+        : `${law}·선택한 사유 ${provisoReasons} 모두 순자산가치 단독 — 평가기준일 2026.2.27. 전이라 ${provisoReasons}의 단서 없음`,
     );
   }
-  if (userReason === "lt3y" && period.status === "three_years_or_more") {
+  if (reasons.includes("lt3y") && period.status === "three_years_or_more") {
     warnings.push(
       `${law} — 사업개시일(${start}) 기준 3년 이상(3년 만료일 ${end}). 휴업·폐업 중인 법인이거나 사업개시일` +
         "(처음 재화·용역을 공급한 날, 폐업 후 재개한 법인은 재개 후 처음 공급한 날)이 다른 경우에만 2호 — 확인 필요",

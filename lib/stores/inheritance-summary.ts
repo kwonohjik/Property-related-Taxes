@@ -85,6 +85,8 @@ export interface InheritanceSummary {
   estimatedTax: number | null;
   // ─── 보조 메타 (사이드바 fine-print용) ───
   presumedAdded: number; // §15 가산 합계
+  /** §15 항목 중 1년 이내분 확인 금액이 비어 합계에서 빠진 것이 있는지 */
+  presumedNeedsInput: boolean;
   totalDebts: number; // 채무·공과 합계 (장례 한도 적용 전)
   funeralApplied: number; // 장례 한도 적용 후 금액
   priorGiftTotal: number; // 사전증여 가산가액 (§13 합산 기간 안만)
@@ -143,6 +145,11 @@ export function sumPresumedItems(items: PresumedInheritanceItem[], deathDate?: s
   return items.reduce((s, it) => s + evaluatePresumedItem(it, deathDate).addedAmount, 0);
 }
 
+/** 1년 이내분 확인 금액이 비어 합계에서 빠진 추정상속재산이 있는지 */
+export function hasPresumedNeedsInput(items: PresumedInheritanceItem[], deathDate?: string): boolean {
+  return items.some((it) => evaluatePresumedItem(it, deathDate).outcome === "needs_split");
+}
+
 // ────────────────────────────────────────────────────
 // 메인 selector
 // ────────────────────────────────────────────────────
@@ -160,6 +167,8 @@ export function computeInheritanceSummary(
 
   // ── 추정상속재산 §15 가산 ──
   const presumedAdded = sumPresumedItems(form.presumedItems, form.deathDate || undefined);
+
+  const presumedNeedsInput = hasPresumedNeedsInput(form.presumedItems, form.deathDate || undefined);
 
   // ── 채무·공과·장례 ──
   let totalDebts = 0;
@@ -261,6 +270,7 @@ export function computeInheritanceSummary(
     taxBase,
     estimatedTax,
     presumedAdded,
+    presumedNeedsInput,
     totalDebts,
     funeralApplied,
     priorGiftTotal,

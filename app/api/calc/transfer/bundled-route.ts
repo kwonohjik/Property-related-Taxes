@@ -28,7 +28,7 @@ import { ROW_COUNT_EXCLUSION_TYPES } from "@/lib/calc/house-count-exclusion-rows
 import { resolveHceGeneralHouseAcquisitionDate } from "@/lib/tax-engine/transfer-tax-precalc";
 import { buildGbCompanionItems, type GbBgCarryoverUnitDraft } from "./general-building-part-cards";
 import { withRedevCommonExpense } from "./engine-input";
-import { withCommonExpenseInDeclaredChannel } from "./engine-input";
+import { withAllocatedCommonExpense } from "./engine-input";
 import { withMixedUseCommonExpense } from "./engine-input";
 import { attachGbCarryoverUnits, toGbCarryoverUnits } from "./bundled-gb-carryover-units";
 import { toTransferorBasisInfo } from "@/lib/tax-engine/transfer-tax-carryover-burdened-gift";
@@ -321,10 +321,7 @@ export function calculateBundledTransfer(
         }, onGbDetail, onGbCarryoverUnit);
       }
       // 총 양도비 몫을 엔진이 읽는 칸에 — 겸용·일반건물은 위에서 각자 처리했다(Q-5 · 컴패니언과 같은 leaf).
-      //   다필지 주 자산은 필지 칸만 읽으므로 엔진 내부 필드로 넘겨 필지에 나눈다(계획서 parcel-bundled-common-expense Q-1 a · 종전 몫 소실).
-      const plainPrimary = primaryItem.parcels?.length
-        ? { ...primaryItem, parcelCommonTransferExpense: a.allocatedCommonExpense }
-        : withCommonExpenseInDeclaredChannel(primaryItem, a.allocatedCommonExpense);
+      const plainPrimary = withAllocatedCommonExpense(primaryItem, a.allocatedCommonExpense);
       return reverseUnit ? splitReversePrimaryLand(plainPrimary, reverseUnit, transferDate) : [plainPrimary];
     }
     // 컴패니언 자산 빌드 + 한도 초과 split — bundled-split-helpers.ts로 추출

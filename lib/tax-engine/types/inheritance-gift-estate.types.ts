@@ -1044,6 +1044,45 @@ export type PresumedCategory =
   | "other_asset"      // 기타재산
   | "financial_debt";  // 채무 부담 §15①2호 (금융기관 차입금·임대보증금 등 전체 — 키 이름과 달리 금융기관에 한정되지 않음)
 
+/** 통장 거래내역으로 계산한 한 기간의 합계 (상증령 §11①2호) */
+export interface PassbookPeriodTotals {
+  /** 출금액 합계 */
+  withdrawal: number;
+  /** 입금액 합계 */
+  deposit: number;
+  /** 입금액 중 별도 조성된 금전 (인출한 돈의 재입금이 아닌 것) */
+  separateDeposit: number;
+  /** 소명대상 = 출금 − (입금 − 별도 조성), 음수면 0 */
+  netWithdrawal: number;
+}
+
+/** 통장 거래내역 계산 결과 echo — 거래내역 원본은 저장하지 않는다 */
+export interface PassbookBreakdown {
+  /** 기간을 센 기준 상속개시일 (YYYY-MM-DD) — 지금 상속개시일과 다르면 다시 계산해야 한다 */
+  deathDate: string;
+  within1Y: PassbookPeriodTotals;
+  within2Y: PassbookPeriodTotals;
+}
+
+/** 채무의 채권자 구분 — institution 국가·지자체·금융기관(부담채무Ⅰ) · other 그 밖의 채권자(부담채무Ⅱ). 별지 제9호서식 부표 4 기입용이고 세액에 쓰지 않는다 */
+export type PresumedLender = "institution" | "other";
+
+/** 재산별 명세 1행 = 받은 돈 1건 (계약금·중도금·잔금은 각각 1행) */
+export interface PresumedDisposalRow {
+  id: string;
+  /** 재산명 — 채무는 채권자·종류 */
+  name: string;
+  /** 받은 날 (YYYY-MM-DD) — 채무는 부담한 날 */
+  receivedDate: string;
+  amount: number;
+  verifiedUseAmount: number;
+  /** 채권자 구분 — 채무만. 고르지 않아도 계산한다 */
+  lender?: PresumedLender;
+}
+
+/** 명세 행의 기간 — within_1y·within_2y(1년 초과~2년)만 합산한다. unknown = 날짜 미입력 */
+export type PresumedRowPeriod = "within_1y" | "within_2y" | "before_2y" | "on_or_after_death" | "unknown";
+
 export interface PresumedInheritanceItem {
   id: string;
   category: PresumedCategory;
@@ -1051,20 +1090,50 @@ export interface PresumedInheritanceItem {
   amountWithin1Y: number;
   /** 1년 초과 ~ 2년 이내 처분·인출·차입 금액 (원) */
   amountWithin2Y: number;
-  /** 사용처가 객관적으로 확인된 금액 */
+  /** 사용처가 객관적으로 확인된 금액 (1년 이내분 + 1년 초과~2년 이내분) */
   verifiedUseAmount: number;
+  /**
+   * 그중 1년 이내분의 확인 금액 — 1년 2억만 발동해 소명대상이 1년 이내분뿐인데 1년 초과~2년분에도 금액이 있을 때만 묻는다
+   * (`needsVerifiedSplit`). 0도 입력값이고, 묻지 않는 조건에서는 남은 값을 쓰지 않는다.
+   */
+  verifiedUseAmountWithin1Y?: number;
+  /** 재산별 명세 — 위 합계 칸 금액에 더한다. 기간은 상속개시일과 받은 날로 매번 다시 나눈다 */
+  rows?: PresumedDisposalRow[];
+  /** 합계 칸에 넣은 채무의 채권자 구분 — 채무만 */
+  lumpLender?: PresumedLender;
+  /** 통장 거래내역으로 계산했을 때의 산출 근거 (현금·예금·유가증권만). 금액 칸 = 이 금액 + 사용자가 더한 유가증권 처분액 */
+  passbook?: PassbookBreakdown;
   /** 상속인별 분배 (선택) */
   heirAllocations?: HeirAllocation[];
 }
 
+/**
+ * 추정 판정 결과 — below_threshold 1년 2억·2년 5억 미만 · needs_split 1년 이내분 확인액 미입력(화면 입력 중에만, 계산은 ⑧·⑫가 막는다)
+ * · fully_verified 전액 확인 · below_base 미소명이 기준금액 이하(2002.12.31. 이전은 미만) · added 산입
+ */
+export type PresumedOutcome = "below_threshold" | "needs_split" | "fully_verified" | "below_base" | "added";
+
 export interface PresumedInheritanceItemResult {
   id: string;
   category: PresumedCategory;
+  outcome: PresumedOutcome;
   /** 임계 발동 여부 (1년 2억 OR 2년 5억) */
   thresholdTriggered: boolean;
-  /** 소명대상 합계 = 1Y + 2Y (임계 미만 시 0) */
+  /** 1년 이내 금액 (합계 칸 + 명세) */
+  amountWithin1Y: number;
+  /** 1년 초과~2년 이내 금액 (합계 칸 + 명세) */
+  amountWithin2Y: number;
+  /** 2년 이내분의 사용처 확인 금액 (합계 칸 + 명세) — 실제로 뺀 금액은 verifiedApplied */
+  verifiedUseAmount: number;
+  /** 명세 행별 기간 판정 — 명세가 있을 때만 */
+  rows?: (PresumedDisposalRow & { period: PresumedRowPeriod })[];
+  /** 합계 칸 채무의 채권자 구분 (입력 그대로) */
+  lumpLender?: PresumedLender;
+  /** 소명대상 — 2년 5억 발동 시 1Y + 2Y, 1년 2억만 발동 시 1Y, 임계 미만 시 0 */
   scrutinyAmount: number;
-  /** 미소명 = 소명대상 − 확인금액 */
+  /** 소명대상에서 실제로 뺀 확인 금액 — 1년 2억만 발동하면 1년 이내분만 */
+  verifiedApplied: number;
+  /** 미소명 = 소명대상 − verifiedApplied */
   unverifiedAmount: number;
   /** 기준금액 Min(처분금액 × 20%, 2억) — 2003.1.1. 이후 상속개시는 이 금액을 차감한다 */
   baseDeduction: number;

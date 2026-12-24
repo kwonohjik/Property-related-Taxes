@@ -70,6 +70,12 @@ export function InheritanceSidebar({
           />
         )}
 
+        {summary.presumedNeedsInput && (
+          <p className="text-xs text-amber-800 dark:text-amber-300" data-testid="sidebar-presumed-needs-input">
+            추정상속재산 중 1년 이내분의 사용처 확인 금액이 빈 항목은 합계에서 빠져 있습니다.
+          </p>
+        )}
+
         {/* 사전증여 가산 (corporate 행 1건 이상 시 § 3의2② 보조 라벨) */}
         {summary.priorGiftTotal > 0 && (
           <Row

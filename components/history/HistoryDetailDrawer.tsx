@@ -8,7 +8,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { buildBackup } from "@/lib/storage/backup-export";
 import { downloadJson, formatIsoStamp } from "@/lib/utils/file-download";
 import { enterAmendment, enterRefundClaim, classifyAmendableTransfer } from "@/lib/calc/transfer-amendment-entry";
-import { canAggregateFromHistory } from "@/lib/calc/transfer-aggregate-entry";
+import { aggregateBlockedReason, canAggregateFromHistory } from "@/lib/calc/transfer-aggregate-entry";
 import { canStockAggregateFromHistory } from "@/lib/calc/stock-aggregate-entry";
 import { resumeCalculationRecord } from "@/lib/calc/history-resume-entry";
 import { oneHouseVerdictLabel } from "@/lib/calc/one-house-judgment-verdict";
@@ -412,6 +412,11 @@ export function HistoryDetailDrawer({
             >
               {record.taxType === "stock_transfer" ? "합산신고로 재계산" : "다건 합산으로 재계산"}
             </button>
+          )}
+          {aggregateBlockedReason(record) && (
+            <p className="text-caption text-muted-foreground" data-testid="drawer-merge-blocked">
+              {aggregateBlockedReason(record)}
+            </p>
           )}
           {route &&
             classifyAmendableTransfer(record) !== null && (

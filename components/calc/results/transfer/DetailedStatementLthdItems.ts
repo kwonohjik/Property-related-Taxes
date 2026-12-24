@@ -65,6 +65,8 @@ interface LthdItemsArgs {
    */
   acqDateOf: (propertyId: string) => string;
   transferDateOf: (propertyId: string) => string;
+  /** 다건·묶음 재개발 자산 행의 분기 라벨 주체·방향 — 그 양도건 자신의 폼 자산에서(`redevLabelContext`). */
+  redevContextOf?: (propertyId: string) => { subject: "apt" | "right"; settlementDirection?: "pay" | "receive" };
 }
 
 /** 다건 명세서 장특 줄의 자산별 적용 표 묶음 이름 — 부표1 ⑯ 코드 종류와 1:1(`Record`라 종류가 늘면 컴파일러가 누락을 잡는다). */
@@ -94,7 +96,7 @@ export function setLongTermDeductionItems(
   items: Map<string, StatementItem>,
   args: LthdItemsArgs,
 ): void {
-  const { result, isAggregate, properties, primary, transferDate, residenceMs, residenceMsOf, acqDateOf, transferDateOf } =
+  const { result, isAggregate, properties, primary, transferDate, residenceMs, residenceMsOf, acqDateOf, transferDateOf, redevContextOf } =
     args;
 
   // 겸용주택은 주택분(표2 가능·보유+거주)과 비주택분(상가, 표1·보유만)이 공제율 체계가 달라
@@ -135,7 +137,7 @@ export function setLongTermDeductionItems(
       ? buildPerAssetWithFormula(
           properties,
           (p) => p.longTermHoldingDeduction,
-          (p) => `${buildLthFormula(p)}${lthdConversionFormulaTail(p)}`,
+          (p) => `${buildLthFormula(p, p.redevelopmentDetail ? redevContextOf?.(p.propertyId) : undefined)}${lthdConversionFormulaTail(p)}`,
         )
       : undefined,
     note: isAggregate ? lthdConversionRowNote(properties) : undefined,

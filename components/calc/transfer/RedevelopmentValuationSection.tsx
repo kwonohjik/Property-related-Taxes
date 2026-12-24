@@ -161,7 +161,8 @@ export function RedevelopmentValuationSection({ asset, onChange, isFractionalSpl
      *
      * 방향 판정·산식 모두 엔진의 단일 소스를 그대로 호출한다.
      */
-    const actualTransferPrice = parseAmount(asset.actualSalePrice);
+    // 매수자 부담 양도소득세를 더하는 계산은 양도가액이 계산 뒤에 정해진다 — 매매대금으로 미리 보이지 않는다
+    const actualTransferPrice = asset.buyerPaysTransferTax === true ? 0 : parseAmount(asset.actualSalePrice);
     const salePriceTotal = computeSalePriceTotal(
       rights,
       settlement,
@@ -194,6 +195,7 @@ export function RedevelopmentValuationSection({ asset, onChange, isFractionalSpl
     asset.redevSettlementAmount,
     asset.redevSettlementDirection,
     asset.actualSalePrice,
+    asset.buyerPaysTransferTax,
   ]);
 
   /**
@@ -616,6 +618,9 @@ function LandContribValuationContent({ asset, onChange, preview, isFractionalSpl
               인가후 양도차익 = 양도가액 − 분양가({preview.settlementDirection === "receive" ? "권리가액 − 수령 청산금" : "권리가액 + 납부 청산금"}) ={" "}
               <strong>{fmt(preview.postApprovalGain)}</strong>
             </p>
+          )}
+          {asset.buyerPaysTransferTax === true && (
+            <p className="text-amber-700 dark:text-amber-300">인가후 양도차익 = 계산 후 표시 (매수자 부담세액을 더한 양도가액으로 계산합니다)</p>
           )}
           <div className="mt-1 rounded border border-rose-200 bg-rose-50/70 p-1 text-micro text-rose-700 dark:text-rose-300 dark:bg-rose-950/40">
             인가후 분 장기보유특별공제 = 0 — 소득세법 §95② 본문 괄호

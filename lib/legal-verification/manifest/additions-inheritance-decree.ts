@@ -84,6 +84,16 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
     ],
     keywordMode: "ALL",
   },
+  // ── §15 상속추정 통장·위탁자계좌 순인출액(§11①2호) — KoreanLaw MST 290845 실독(2026-12-24) ──
+  {
+    id: "INH.PRESUMPTION_PASSBOOK_NET",
+    citation: "상증령 §11",
+    keywords: [
+      "인출한 금전등의 합계액에서 당해 기간중 예입된 금전등의 합계액을 차감한 금전등으로 하되",
+      "당해 통장 또는 위탁자계좌등에서 인출한 금전등이 아닌 것을 제외한다",
+    ],
+    keywordMode: "ALL",
+  },
   // ── 재산취득자금 등의 증여추정 — KoreanLaw MST 290845 실독(2026-12-03) ──
   {
     id: "INH.GIFT_PRESUMED_ACQUISITION_FUND_DECREE",
@@ -267,6 +277,8 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
       "제54조제4항제2호에 해당하는 경우",
       // U-10 F — §55③1호 「제54조제4항제1호 또는 제3호에 해당하는 경우」(화면 영업권 배제 라벨)
       "제54조제4항제1호 또는 제3호에 해당하는 경우",
+      // §55① 전단 0원 하한(VALUATION.UNLISTED_NET_ASSET_ZERO_FLOOR)
+      "순자산가액이 0원 이하인 경우에는 0원으로 한다",
       // PR-0b — §55① 후단 장부가액 하한·정당한 사유 단서(VALUATION.UNLISTED_NET_ASSET_BOOK_FLOOR)
       "법 제60조제3항 및 법 제66조의 규정에 의하여 평가한 가액이 장부가액",
       "장부가액보다 적은 정당한 사유가 있는 경우",
@@ -498,7 +510,7 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
   {
     id: "INH_RULE.NET_ASSET_CALC",
     citation: "상증칙 §17의2",
-    keywords: ["무형고정자산ㆍ준비금ㆍ충당금등", "지급받을 권리가 확정된 가액", "선급비용"],
+    keywords: ["무형고정자산ㆍ준비금ㆍ충당금등", "지급받을 권리가 확정된 가액", "선급비용", "기타 지급의무가 확정된 금액", "충당금중 평가기준일 현재 비용으로 확정된 것"],
     keywordMode: "ALL",
   },
   {

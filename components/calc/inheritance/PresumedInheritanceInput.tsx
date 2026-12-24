@@ -14,7 +14,10 @@
  *   - 채무 부담: 2년 1,000M, 확인 658M → 142M 가산
  *
  * 임계 자동 판정: 1년 ≥ 2억 OR 2년 ≥ 5억 → 발동. Min(처분금액 × 20%, 2억) 차감.
+ *   1년 2억만 발동하면 소명대상이 1년 이내분이라 확인 금액도 1년 이내분만 뺀다 → 그때만 「1년 이내분」 칸을 묻는다.
  *   추정상속재산 가산 = max(0, 미소명 − 기준차감)
+ *
+ * 편집 창 내용은 `presumed/PresumedItemEditor.tsx`(재산별 명세 + 합계 칸 + 계산).
  */
 
 import { useState } from "react";
@@ -23,9 +26,12 @@ import type {
   Heir,
   PresumedCategory,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
-import { evaluatePresumedItem } from "@/lib/tax-engine/presumed-inheritance";
-import { CurrencyInput, parseAmount, formatKRW } from "@/components/calc/inputs/CurrencyInput";
-import { HeirAllocationInput } from "./HeirAllocationInput";
+import { evaluatePresumedItem, hasPresumedAmount, presumedReasonLines } from "@/lib/tax-engine/presumed-inheritance";
+import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
+import { PRESUMED_CATEGORY_META } from "./presumed/presumed-category-meta";
+import { PresumedItemEditor } from "./presumed/PresumedItemEditor";
+import { PassbookImportDialog } from "./passbook/PassbookImportDialog";
+import { usePassbookImport } from "./passbook/usePassbookImport";
 import {
   Dialog,
   DialogContent,
@@ -40,47 +46,6 @@ interface PresumedInheritanceInputProps {
   deathDate?: string;
   onChange: (items: PresumedInheritanceItem[]) => void;
 }
-
-/**
- * 카테고리별 정적 스타일 매핑 — Tailwind dynamic class purge 차단 (feedback_tailwind_static_tone_mapping).
- */
-const CATEGORY_META: Record<
-  PresumedCategory,
-  { label: string; hint: string; buttonClass: string; chipClass: string }
-> = {
-  real_estate: {
-    label: "부동산 및 부동산권리 처분",
-    hint: "토지·건물·아파트 등 부동산 및 권리의 처분가액 중 상속개시일 전 1년·2년 이내에 실제로 받은 금액을 받은 날 기준으로 나눠 입력합니다(시행령 §11①1호). 계약금·중도금을 2년보다 앞서 받았다면 그 금액은 넣지 않습니다. 사용처가 확인된 금액은 「사용처 확인 금액」 칸에 따로 입력합니다.",
-    buttonClass:
-      "border-amber-300 bg-amber-50/60 text-amber-700 hover:bg-amber-100 dark:bg-amber-950/30 dark:text-amber-300 dark:hover:bg-amber-900/40",
-    chipClass:
-      "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300",
-  },
-  deposit: {
-    label: "현금·예금·유가증권 인출·처분액",
-    hint: "현금·예금·적금 인출액과 주식·채권 등 유가증권 처분액의 합계를 입력합니다(§11⑤1호 단일 종류). 통장·위탁자계좌는 기간 중 출금 합계에서 입금 합계를 빼되, 그 통장·계좌에서 출금한 돈이 아닌 입금(따로 마련한 돈)은 빼지 않습니다. 사용처가 확인된 금액은 「사용처 확인 금액」 칸에 따로 입력합니다.",
-    buttonClass:
-      "border-sky-300 bg-sky-50/60 text-sky-700 hover:bg-sky-100 dark:bg-sky-950/30 dark:text-sky-300 dark:hover:bg-sky-900/40",
-    chipClass:
-      "bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300",
-  },
-  other_asset: {
-    label: "그 밖의 기타재산 처분",
-    hint: "영업권·회원권 등 그 밖의 기타재산의 처분가액 중 상속개시일 전 1년·2년 이내에 실제로 받은 금액을 받은 날 기준으로 나눠 입력합니다(시행령 §11①1호). 계약금·중도금을 2년보다 앞서 받았다면 그 금액은 넣지 않습니다. 사용처가 확인된 금액은 「사용처 확인 금액」 칸에 따로 입력합니다. 유가증권은 위 「현금·예금·유가증권」에 입력합니다(§11⑤1호).",
-    buttonClass:
-      "border-violet-300 bg-violet-50/60 text-violet-700 hover:bg-violet-100 dark:bg-violet-950/30 dark:text-violet-300 dark:hover:bg-violet-900/40",
-    chipClass:
-      "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300",
-  },
-  financial_debt: {
-    label: "채무 부담",
-    hint: "금융기관 차입금뿐 아니라 임대보증금 등 피상속인이 부담한 채무를 모두 합친 금액을 입력합니다(§15①2호). 사용처가 확인된 금액은 「사용처 확인 금액」 칸에 따로 입력합니다.",
-    buttonClass:
-      "border-rose-300 bg-rose-50/60 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/30 dark:text-rose-300 dark:hover:bg-rose-900/40",
-    chipClass:
-      "bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300",
-  },
-};
 
 let nextId = 0;
 const newId = () => `presumed_${Date.now()}_${++nextId}`;
@@ -112,7 +77,7 @@ function PresumedTable({ items, deathDate, selectedId, onSelect }: PresumedTable
         </thead>
         <tbody>
           {items.map((it) => {
-            const meta = CATEGORY_META[it.category];
+            const meta = PRESUMED_CATEGORY_META[it.category];
             const result = evaluatePresumedItem(it, deathDate);
             const hasAllocation = (it.heirAllocations?.length ?? 0) > 0;
             const handleKeyDown = (e: React.KeyboardEvent<HTMLTableRowElement>) => {
@@ -141,6 +106,11 @@ function PresumedTable({ items, deathDate, selectedId, onSelect }: PresumedTable
                   <span className={`inline-flex items-center text-micro px-1.5 py-0.5 rounded-full ${meta.chipClass}`}>
                     {meta.label}
                   </span>
+                  {hasPresumedAmount(result) && result.outcome !== "added" && (
+                    <p className="mt-0.5 text-caption text-muted-foreground" data-testid={`presumed-reason-${it.category}`}>
+                      {presumedReasonLines(result)[0]}
+                    </p>
+                  )}
                 </td>
                 <td className="pl-2 py-1.5 text-xs">
                   <span
@@ -154,7 +124,9 @@ function PresumedTable({ items, deathDate, selectedId, onSelect }: PresumedTable
                   </span>
                 </td>
                 <td className="pr-2 py-1.5 text-xs text-right font-mono tabular-nums whitespace-nowrap">
-                  {result.addedAmount > 0 ? (
+                  {result.outcome === "needs_split" ? (
+                    <span className="font-sans text-amber-800 dark:text-amber-300">입력 필요</span>
+                  ) : result.addedAmount > 0 ? (
                     result.addedAmount.toLocaleString("ko-KR")
                   ) : (
                     <span className="text-gray-600 dark:text-gray-400">0</span>
@@ -182,89 +154,6 @@ function PresumedTable({ items, deathDate, selectedId, onSelect }: PresumedTable
 }
 
 // ============================================================
-// 편집 모달 내용 (3입력 + 결과 미리보기 + 협의분할)
-// ============================================================
-
-interface PresumedItemEditorProps {
-  item: PresumedInheritanceItem;
-  deathDate?: string;
-  heirs: Heir[];
-  onUpdate: (patch: Partial<PresumedInheritanceItem>) => void;
-}
-
-function PresumedItemEditor({ item, deathDate, heirs, onUpdate }: PresumedItemEditorProps) {
-  const meta = CATEGORY_META[item.category];
-  const result = evaluatePresumedItem(item, deathDate);
-
-  return (
-    <div className="space-y-3">
-      <p className="text-xs text-muted-foreground">{meta.hint}</p>
-
-      <div className="grid grid-cols-3 gap-2">
-        <div>
-          <label className="text-xs text-muted-foreground">1년 이내</label>
-          <CurrencyInput
-            label=""
-            value={item.amountWithin1Y > 0 ? String(item.amountWithin1Y) : ""}
-            onChange={(v) => onUpdate({ amountWithin1Y: parseAmount(v) })}
-            placeholder="0"
-            hideUnit
-          />
-        </div>
-        <div>
-          <label className="text-xs text-muted-foreground">1년 초과~2년 이내</label>
-          <CurrencyInput
-            label=""
-            value={item.amountWithin2Y > 0 ? String(item.amountWithin2Y) : ""}
-            onChange={(v) => onUpdate({ amountWithin2Y: parseAmount(v) })}
-            placeholder="0"
-            hideUnit
-          />
-        </div>
-        <div>
-          <label className="text-xs text-muted-foreground">사용처 확인 금액</label>
-          <CurrencyInput
-            label=""
-            value={item.verifiedUseAmount > 0 ? String(item.verifiedUseAmount) : ""}
-            onChange={(v) => onUpdate({ verifiedUseAmount: parseAmount(v) })}
-            placeholder="0"
-            hideUnit
-          />
-        </div>
-      </div>
-
-      {result.thresholdTriggered && (
-        <div className="text-xs px-2 py-1.5 rounded bg-white dark:bg-slate-900 border border-border space-y-0.5">
-          <div>소명대상 {formatKRW(result.scrutinyAmount)} − 확인 {formatKRW(item.verifiedUseAmount)} = 미소명 {formatKRW(result.unverifiedAmount)}</div>
-          {result.baseDeductionApplied ? (
-            <div>− 기준차감 {formatKRW(result.baseDeduction)} (처분액의 20%와 2억원 중 작은 금액)</div>
-          ) : (
-            <div>
-              기준금액 {formatKRW(result.baseDeduction)} (처분액의 20%와 2억원 중 작은 금액) —{" "}
-              {result.unverifiedAmount < result.baseDeduction
-                ? "미소명이 기준금액에 못 미쳐 추정하지 않습니다"
-                : "2002.12.31. 이전 상속개시라 차감하지 않고 미소명 전액을 더합니다"}
-            </div>
-          )}
-          <div className="font-semibold pt-0.5 border-t border-border">
-            추정상속재산 가산 = {formatKRW(result.addedAmount)}
-          </div>
-        </div>
-      )}
-
-      {result.addedAmount > 0 && (
-        <HeirAllocationInput
-          allocations={item.heirAllocations}
-          expectedTotal={result.addedAmount}
-          heirs={heirs}
-          onChange={(allocs) => onUpdate({ heirAllocations: allocs })}
-        />
-      )}
-    </div>
-  );
-}
-
-// ============================================================
 // 메인
 // ============================================================
 
@@ -275,6 +164,9 @@ export function PresumedInheritanceInput({
   onChange,
 }: PresumedInheritanceInputProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const [passbookOpen, setPassbookOpen] = useState(false);
+  const passbook = usePassbookImport(deathDate); // 편집 창을 닫았다 열어도 올린 거래내역이 남게 여기서 들고 있는다
 
   const selectedIndex = items.findIndex((it) => it.id === selectedId);
   const selectedItem = selectedIndex >= 0 ? items[selectedIndex] : null;
@@ -303,15 +195,16 @@ export function PresumedInheritanceInput({
     if (selectedId === removedId) setSelectedId(null);
   };
 
-  const total = items.reduce((s, it) => s + evaluatePresumedItem(it, deathDate).addedAmount, 0);
+  const results = items.map((it) => evaluatePresumedItem(it, deathDate));
+  const total = results.reduce((s, r) => s + r.addedAmount, 0);
 
   return (
     <div className="space-y-3">
       {/* 카테고리별 추가 버튼 (카테고리당 1건 — 이미 있으면 disabled) */}
       <div className="flex flex-wrap gap-2">
-        {(Object.keys(CATEGORY_META) as PresumedCategory[]).map((cat) => {
+        {(Object.keys(PRESUMED_CATEGORY_META) as PresumedCategory[]).map((cat) => {
           const exists = !!items.find((it) => it.category === cat);
-          const meta = CATEGORY_META[cat];
+          const meta = PRESUMED_CATEGORY_META[cat];
           return (
             <button
               key={cat}
@@ -350,7 +243,7 @@ export function PresumedInheritanceInput({
         <DialogContent className="sm:max-w-[min(50.4rem,calc(100%-2rem))] w-full p-0" showCloseButton={false}>
           <DialogHeader className="px-4 pt-4 pb-0">
             <DialogTitle>
-              {selectedItem ? `${CATEGORY_META[selectedItem.category].label} 편집` : "추정상속재산 편집"}
+              {selectedItem ? `${PRESUMED_CATEGORY_META[selectedItem.category].label} 편집` : "추정상속재산 편집"}
             </DialogTitle>
           </DialogHeader>
           <div
@@ -363,6 +256,17 @@ export function PresumedInheritanceInput({
                 deathDate={deathDate}
                 heirs={heirs}
                 onUpdate={(patch) => update(selectedIndex, patch)}
+                onOpenPassbook={() => setPassbookOpen(true)}
+              />
+            )}
+            {selectedItem?.category === "deposit" && deathDate && (
+              <PassbookImportDialog
+                open={passbookOpen}
+                onOpenChange={setPassbookOpen}
+                state={passbook}
+                item={selectedItem}
+                deathDate={deathDate}
+                onApply={(patch) => update(selectedIndex, patch)}
               />
             )}
           </div>
@@ -389,6 +293,7 @@ export function PresumedInheritanceInput({
       {items.length > 0 && (
         <div className="text-xs text-muted-foreground px-2 border-t border-border pt-2">
           추정상속재산 합계 가산액 = <span className="font-semibold">{formatKRW(total)}</span>
+          {results.some((r) => r.outcome === "needs_split") && " (입력 필요 항목은 빠져 있습니다)"}
         </div>
       )}
     </div>

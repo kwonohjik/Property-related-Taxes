@@ -18,6 +18,8 @@
  * 799 → 697줄 (2026-08-07, 상가 3블록 위임 — 트리거 800 직하라 여유분 확보).
  */
 
+import { PARCEL_APPURTENANT_UNSUPPORTED_MESSAGE } from "./companion-parcels";
+import { isMultiParcelLand } from "./multi-parcel-sec163-9";
 import { validateHousingExcessGrace } from "./transfer-tax-validate-housing-excess-grace";
 import { buildingStdTransferPartsError } from "./building-std-two-parts";
 import { derivedSaleStdKind } from "./building-std-two-parts";
@@ -46,6 +48,9 @@ import { validateSplitLandExprAsset } from "./transfer-tax-validate-expropriatio
 import { validateRentalHousingException } from "./transfer-tax-validate-rental-exception";
 import { validateDepreciation } from "./transfer-tax-validate-depreciation";
 import { validateRelatedPartyPrice } from "./transfer-tax-validate-related-party-price";
+import { validateBuyerPaidTax } from "./buyer-paid-tax-form";
+import { buildTransferTaxRequestBody } from "./transfer-tax-api";
+import { buyerPaidTaxOn } from "@/lib/stores/calc-wizard-asset-buyer-paid-tax";
 import { validateHousingExcessSplitInputs } from "./transfer-tax-validate-housing-excess";
 import { footprintExtensionError } from "./house-footprint-extension";
 import { appurtenantCardsZoneError } from "./transfer-tax-validate-housing-excess";
@@ -329,6 +334,10 @@ export function validateAssetEntry(
         );
       }
     }
+    // Q-1 a — 주택부수토지 카드 × 다필지는 배율 이내·초과로 나눌 때 필지 목록이 양쪽에 복제된다(⑫ `refineBundleParcels`와 같은 문구).
+    //   첫 자산이 부수토지인 구성은 위 역방향 차단이 받는다.
+    if (index > 0 && hasHousingInBundle && a.landNature === "appurtenant" && isMultiParcelLand(a))
+      return fieldError("landNature", `${label}: ${PARCEL_APPURTENANT_UNSUPPORTED_MESSAGE}`);
     // #18 하위 1 — 부수토지로 선언한 토지는 면적이 있어야 배율 이내인지(비과세·표2 대상)와 12억 고가주택 판정 합계를 가를 수 있다.
     //   ④(`transfer-tax-api-companion-payload.ts`)가 `areaM2`로 싣는 식과 **같은 식**(양도면적 우선, 없으면 취득면적)이다 — 3중 패턴.
     if (hasHousingInBundle && a.landNature === "appurtenant") {
@@ -496,6 +505,9 @@ export function validateAssetEntry(
   if (index === 0) {
     const relatedPartyError = validateRelatedPartyPrice(form, label);
     if (relatedPartyError) return relatedPartyError;
+    // ⑧ 매수자 부담 양도소득세 합산 — 범위·미응답. ⑫·route와 같은 술어(`buyerPaidTaxIssue`)
+    const buyerPaidError = validateBuyerPaidTax(form, label, buildTransferTaxRequestBody);
+    if (buyerPaidError) return buyerPaidError;
   }
 
   // ⑧ 겸용주택 양도가액 안분 방식(계약서 구분·감정가액) — ⑤ `MixedUseSaleSplitSection`·④와 같은 범위 술어
@@ -540,7 +552,8 @@ export function validateAssetEntry(
     undefined,
     // §161 취득 뒤 하락했다가 회복한 입력을 12억 이하에서만 연다 — 물건 양도가액은 ④가 보내는 값과 같은 단건 계약 총액이다.
     // 함께양도 묶음·부담부증여는 12억 판정가가 엔진/route에서 정해져 ⑧이 모른다 → 미전달(열지 않는다).
-    form.assets.length === 1 && a.transferType !== "burdened_gift" && parseAmount(form.contractTotalPrice) > 0
+    // 매수자 부담세액을 더하면 매매대금이 판정가가 아니다 → 미전달.
+    form.assets.length === 1 && a.transferType !== "burdened_gift" && !buyerPaidTaxOn(form) && parseAmount(form.contractTotalPrice) > 0
       ? { transferPrice: parseAmount(form.contractTotalPrice) }
       : undefined,
     rf.provisoReason,

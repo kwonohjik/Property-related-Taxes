@@ -23,6 +23,7 @@ import { MULTI_FAMILY_BUSINESS_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-tran
 import { MULTI_COMPANION_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { MULTI_RELATED_PARTY_PRICE_UNSUPPORTED_MESSAGE } from "@/lib/calc/related-party-price-scope";
 import { RELATED_PARTY_PRICE_BODY_KEYS } from "@/lib/calc/related-party-price-scope";
+import { MULTI_BUYER_PAID_TAX_UNSUPPORTED_MESSAGE } from "@/lib/calc/buyer-paid-tax-scope";
 import { MULTI_NON_HOUSING_USE_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { MULTI_NON_RESIDENT_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { MULTI_DEMOLISHED_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
@@ -102,6 +103,8 @@ export const MULTI_REJECT_RULES: Record<string, (v: unknown, data?: Record<strin
   //   나머지 8키는 상대방 없이는 효과가 없다(아래 무효과 목록).
   rpSaleCounterparty: (v) => (v !== undefined && v !== null && v !== "none" ? MULTI_RELATED_PARTY_PRICE_UNSUPPORTED_MESSAGE : null),
   rpAcqCounterparty: (v) => (v !== undefined && v !== null && v !== "none" ? MULTI_RELATED_PARTY_PRICE_UNSUPPORTED_MESSAGE : null),
+  // 매수자 부담 양도소득세 합산 — 단건 route만 양도가액에 더한다. 받아서 무시하면 매매대금만으로 계산된다.
+  buyerPaysTransferTax: (v) => (v === true ? MULTI_BUYER_PAID_TAX_UNSUPPORTED_MESSAGE : null),
 };
 
 /**
@@ -109,6 +112,7 @@ export const MULTI_REJECT_RULES: Record<string, (v: unknown, data?: Record<strin
  * 근거를 적지 못하는 키는 여기에 넣지 말고 ⑭에 매핑하거나 거부 규칙에 넣는다.
  */
 export const MULTI_IGNORED_KEYS: Record<string, string> = {
+  buyerPaidTaxScope: "`buyerPaysTransferTax`가 거부되므로 단독으로 효과 없음",
   // 특수관계인 가격 조정의 나머지 입력 — 상대방 키(`rpSaleCounterparty`·`rpAcqCounterparty`)가 거부되므로 단독으로는 아무 효과가 없다(leaf가 상대방 none이면 조정 안 함).
   ...Object.fromEntries(
     RELATED_PARTY_PRICE_BODY_KEYS.filter((k) => k !== "rpSaleCounterparty" && k !== "rpAcqCounterparty").map((k) => [

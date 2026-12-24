@@ -5,6 +5,11 @@
  * CompanionAssetCard L535–640 JSX를 그대로 이동.
  */
 import { isParcelCarryoverUnsupported } from "@/lib/calc/parcel-carryover-scope";
+import { PARCEL_APPURTENANT_UNSUPPORTED_MESSAGE } from "@/lib/calc/companion-parcels";
+import { isParcelBurdenedGiftUnsupported } from "@/lib/calc/parcel-burdened-gift-scope";
+import { PARCEL_BURDENED_GIFT_UNSUPPORTED_MESSAGE } from "@/lib/calc/parcel-burdened-gift-scope";
+import { isParcelFamilyBusinessUnsupported } from "@/lib/calc/parcel-family-business-scope";
+import { PARCEL_FAMILY_BUSINESS_UNSUPPORTED_MESSAGE } from "@/lib/calc/parcel-family-business-scope";
 import { PARCEL_CARRYOVER_NOTICE } from "@/lib/calc/parcel-carryover-scope";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { useState } from "react";
@@ -242,11 +247,10 @@ export function AssetSectionAcquisition({
       )}
 
       {/* 합병 후 분할 양도 취득시 기준시가 안내 (집행기준 99-164-4·5) — 취득일이 같으면 토글을 안 쓰므로 토글 밖에 둔다 */}
-      {asset.assetKind === "land" && isFirst && <ParcelMergeStdPriceHint />}
+      {asset.assetKind === "land" && <ParcelMergeStdPriceHint />}
 
-      {/* 다필지 토글 (토지 전용) — A12: 첫 자산 한정.
-          컴패니언은 ④⑫에 parcels 채널이 없어 입력이 통째로 사라진다(⑧도 함께 차단한다). */}
-      {asset.assetKind === "land" && isFirst && (
+      {/* 다필지 토글 (토지 전용) — 함께 양도 둘째 이후 자산·지분 카드도 같다(계획서 companion-multi-parcel-support.plan.md). */}
+      {asset.assetKind === "land" && (
         <ToggleCard
           tone="sky"
           title="여러 필지를 각각 다른 시기에 취득했나요? (환지·합병)"
@@ -288,6 +292,30 @@ export function AssetSectionAcquisition({
             <ToneCard tone="amber">
               <p className="text-xs text-amber-900 dark:text-amber-200" data-testid="parcel-carryover-unsupported">
                 {PARCEL_CARRYOVER_NOTICE}
+              </p>
+            </ToneCard>
+          )}
+          {isParcelBurdenedGiftUnsupported(asset) && (
+            // 다필지 × 부담부증여 — ⑧·⑫가 막는다. 위와 같은 이유로 토글은 숨기지 않는다(계획서 companion-multi-parcel-support Q-2 a).
+            <ToneCard tone="amber">
+              <p className="text-xs text-amber-900 dark:text-amber-200" data-testid="parcel-burdened-gift-unsupported">
+                {PARCEL_BURDENED_GIFT_UNSUPPORTED_MESSAGE}
+              </p>
+            </ToneCard>
+          )}
+          {isParcelFamilyBusinessUnsupported(asset) && (
+            // 다필지 × 가업상속공제(§97의2④) — ⑧·⑫가 막는다. 위와 같은 이유로 토글은 숨기지 않는다.
+            <ToneCard tone="amber">
+              <p className="text-xs text-amber-900 dark:text-amber-200" data-testid="parcel-family-business-unsupported">
+                {PARCEL_FAMILY_BUSINESS_UNSUPPORTED_MESSAGE}
+              </p>
+            </ToneCard>
+          )}
+          {!isFirst && splitMode !== "fractional" && asset.landNature === "appurtenant" && (
+            // 주택부수토지 카드 × 다필지 — 묶음에 주택이 있으면 ⑧·⑫가 막는다(Q-1 a).
+            <ToneCard tone="amber">
+              <p className="text-xs text-amber-900 dark:text-amber-200" data-testid="parcel-appurtenant-unsupported">
+                {PARCEL_APPURTENANT_UNSUPPORTED_MESSAGE}
               </p>
             </ToneCard>
           )}
