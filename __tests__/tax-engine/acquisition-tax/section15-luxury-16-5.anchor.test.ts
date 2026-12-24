@@ -89,7 +89,7 @@ describe("고지 — 기준 세율·§16⑤·확인 필요, 1~3호만 농특세 
     const w = run({ ...golf, specialRateType: "corp_merger" }).warnings.join("\n");
     expect(w).toContain("§11·§12 표준세율(4%)을 기준으로 하고");
     expect(w).toContain("§15① 세율(2%)과 비교해 지방세법 §16⑤에 따라 높은 세율 12%를 적용했습니다");
-    expect(w).toContain("직접 답한 해석례가 없어 확인 필요");
+    expect(w).toContain("두 해석 모두 §13⑤·§16⑤와의 관계는 밝히지 않아 확인 필요");
     expect(w).toContain("비과세(「농어촌특별세법」 §4 10호의4)를 그대로 적용했습니다 — 사치성 중과 세율로 정한 취득세에도 이 비과세가 미치는지는 확인 필요");
     expect(w).not.toContain("특례 세율에 §13⑤ 중과분을 더하는 방식");
   });
@@ -237,13 +237,13 @@ describe("D2·D3 — 법인 주택 공유물분할: §11①5호라 §13② 괄�
     propertyType: "housing", acquisitionCause: "purchase", acquiredBy: "corporation",
     reportedPrice: 1_000_000_000, balancePaymentDate: "2026-06-10", specialRateType: "co_ownership_split",
   } as unknown as AcquisitionTaxInput;
-  it.each([["과밀억제 + 5년", metro], ["§13② 직접 표시", { isCorpMetroSurcharge: true }]] as const)("%s → 특례 상세 2.3% → 0.3% · 법13-5 고지 · 최종 세율은 §13의2① 12%(종전 그대로 — 적용 여부 확인 필요)", (_, extra) => {
+  it.each([["과밀억제 + 5년", metro], ["§13② 직접 표시", { isCorpMetroSurcharge: true }]] as const)("%s → 특례 상세 2.3% → 0.3% · 법13-5 고지 · §13의2① 미적용이라 최종 세율도 0.3%", (_, extra) => {
     const r = calcAcquisitionTax({ ...corpHouse, ...extra });
     expect(r.specialRateDetail?.message).not.toMatch(/§13②\(대도시 법인\) 동시 적용/);
     expect(r.specialRateDetail?.appliedRate).toBeCloseTo(0.003, 10);
     expect(r.warnings.join("\n")).toMatch(/법13-5/);
-    expect(r.appliedRate).toBeCloseTo(0.12, 10);
-    expect(r.totalTax).toBe(134_000_000);
+    expect(r.appliedRate).toBeCloseTo(0.003, 10);
+    expect(r.totalTax).toBe(5_600_000);
   });
 });
 
@@ -253,9 +253,9 @@ describe("⑥ 사이드바 예상 세율 — 공유물분할은 매매 표준세
     expect(computeAcquisitionSummary(form).estimatedBaseRate).toBe("2.3% (공유물분할 표준세율)");
     expect(computeAcquisitionSummary({ ...form, specialRateType: "" }).estimatedBaseRate).toBe("4%");
   });
-  it("개인 1주택 주택 → 2.3% · 조정 3주택 중과 라벨은 그대로(§13의2① 경로 불변)", () => {
+  it("개인 1주택·조정 3주택 주택 모두 2.3%(§13의2① 미적용)", () => {
     const house: FormState = { ...form, propertyType: "housing", acquiredBy: "individual", houseCountAfter: "1" };
     expect(computeAcquisitionSummary(house).estimatedBaseRate).toBe("2.3% (공유물분할 표준세율)");
-    expect(computeAcquisitionSummary({ ...house, houseCountAfter: "3", isRegulatedArea: true }).estimatedBaseRate).toBe("12% (조정 3주택+)");
+    expect(computeAcquisitionSummary({ ...house, houseCountAfter: "3", isRegulatedArea: true }).estimatedBaseRate).toBe("2.3% (공유물분할 표준세율)");
   });
 });
