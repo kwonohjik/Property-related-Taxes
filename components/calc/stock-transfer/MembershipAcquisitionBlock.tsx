@@ -13,6 +13,7 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { DateInput } from "@/components/ui/date-input";
 import { facilityCause } from "@/lib/calc/stock-facility-right-form";
 import { facilitySelectedCause } from "@/lib/calc/stock-facility-right-form";
+import { withFacilityDateReset } from "@/lib/calc/stock-facility-std-price-form";
 import { facilityCarryoverYears } from "@/lib/tax-engine/stock-transfer/stock-facility-right-carryover";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
 
@@ -23,7 +24,9 @@ interface Props {
 
 const DATE_LABEL = { purchase: "취득일", inheritance: "상속개시일", gift: "증여받은 날" } as const;
 
-export function MembershipAcquisitionBlock({ form, onChange }: Props) {
+export function MembershipAcquisitionBlock({ form, onChange: emit }: Props) {
+  // 날짜·취득 원인이 바뀌면 그 날짜에 딸린 산식 입력(취득 당시 국세청장 고시가액·직접 넣은 지수)을 함께 비운다
+  const onChange = (patch: Partial<StockTransferFormData>) => emit(withFacilityDateReset(form, patch));
   const selected = facilitySelectedCause(form);
   const isCarryover = facilityCause(form) === "carryover_gift";
   const nearRelation = form.donorRelation === "spouse" || form.donorRelation === "lineal";

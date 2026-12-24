@@ -27,6 +27,7 @@ import { calculateForeignStockTaxResolved } from "./foreign-stock-resolved";
 import { calculateExitTax } from "./exit-tax";
 import { classifyStockTransfer } from "./stock-classification";
 import { isFacilityRight } from "./stock-facility-right";
+import { withFacilityStdPrice } from "./stock-facility-std-price";
 import { isSection94_4Category } from "./stock-classification";
 import { calcHoldingPeriod, calcBasicDeduction, floorTaxBase, floorTen, applyDeemedAcquisitionDate, buildAppliedThreshold, buildPriorAggregation, isSplitMode } from "./stock-transfer-helpers";
 import { applyClause168_2 } from "./stock-transfer-helpers";
@@ -114,7 +115,9 @@ export function calculateStockTransferTax(
     return calculateStockTransferTaxInternal(resolved);
   };
   // §97의2④ 가업상속공제 자산 — 의제 취득가액은 이월과세 해소 **앞**에서 확정한다(본문 강제 · `stock-family-business.ts`).
-  const result = calculateStockFamilyBusiness(input as StockTransferInput, run) ?? run(input as StockTransferInput);
+  // 회원권 기준시가 산식은 그보다도 앞이다 — 증여자 기준시가를 이월과세 비교가 읽는다.
+  const single = withFacilityStdPrice(input as StockTransferInput);
+  const result = calculateStockFamilyBusiness(single, run) ?? run(single);
   return withStockAmendment2027Notices((input as StockTransferInput).transferDate, result);
 }
 
@@ -653,6 +656,7 @@ export function calculateStockTransferTaxInternal(input: StockTransferInput): St
     swapComparison,
 
     valuationDetail,
+    ...(input.facilityStdPriceDetail ? { facilityStdPriceDetail: input.facilityStdPriceDetail } : {}),
     marketSampleDetail,
     capitalAdjustmentsDetail,
     ...(preDeemed?.detail ? { preDeemedAcquisitionDetail: preDeemed.detail } : {}),

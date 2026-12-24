@@ -13,6 +13,10 @@ import { FACILITY_CARRYOVER_TRANSFER_MIN_DATE } from "@/lib/tax-engine/stock-tra
 import { FACILITY_DONOR_CAPEX_TRANSFER_MIN_DATE } from "@/lib/tax-engine/stock-transfer/stock-facility-right";
 import { isWithinFacilityCarryoverPeriod } from "@/lib/tax-engine/stock-transfer/stock-facility-right-carryover";
 import { isCarryoverRelationExcluded } from "@/lib/tax-engine/carryover-donor-death";
+import { STOCK_FACILITY_RIGHT } from "@/lib/tax-engine/legal-codes/stock-facility-right";
+import { facilityStdPriceUse } from "@/lib/tax-engine/stock-transfer/stock-facility-std-price";
+import { isPreFacilityRegime } from "@/lib/tax-engine/stock-transfer/stock-facility-std-price";
+import { facilityStdPriceSourceIssues } from "./stock-facility-std-price-issues";
 
 export interface FacilityRightIssue {
   field: string;
@@ -115,8 +119,17 @@ export function facilityRightIssues(body: Record<string, unknown>): FacilityRigh
   if (!positive("transferTotalPrice")) add(2, "transferTotalPrice", "양도가액을 입력하세요");
 
   const mode = body.acquisitionMode;
+  // 산식으로 구하는 칸은 직접 입력을 요구하지 않는다 — 대신 산식의 원재료를 검사한다
+  const source = body.facilityStdPriceSource as { method?: string } | undefined;
+  const stdUse = facilityStdPriceUse(body);
   const requireStd = (key: string, label: string) => {
-    if (!positive(key)) add(2, key, `${label} 시가표준액을 입력하세요 (소득세법 시행령 §165⑧3호)`);
+    if (source && (key !== "facilityStdPriceAtTransfer" || source.method === "sale_price")) return;
+    if (positive(key)) return;
+    // 2009.2.4. 전 취득분은 고시된 시가표준액이 없고 부칙으로 구한 기준시가를 쓴다
+    const holderDate = key === "donorAcquisitionStdPrice" ? donorDate : acquisitionDate;
+    if (key !== "facilityStdPriceAtTransfer" && holderDate && isPreFacilityRegime(holderDate))
+      add(2, key, `${label} 기준시가를 입력하세요 (${STOCK_FACILITY_RIGHT.ADDENDUM_PRE_2009})`);
+    else add(2, key, `${label} 시가표준액을 입력하세요 (소득세법 시행령 §165⑧3호)`);
   };
   if (mode !== "actual" && cause !== "purchase")
     add(2, "acquisitionMode", "상속·증여받은 회원권의 취득가액은 상속개시일·증여일 평가액입니다 (소득세법 시행령 §163⑨)");
@@ -144,6 +157,9 @@ export function facilityRightIssues(body: Record<string, unknown>): FacilityRigh
         add(2, "donorAcquisitionMarketSamplePrice", "증여자 취득 당시 매매사례가액 또는 감정가액을 입력하세요");
     } else add(2, "donorAcquisitionMethod", "증여자 취득가액 산정 방식을 선택하세요");
   }
+
+  if (source && !stdUse) add(2, "facilityStdPriceSource", "시가표준액을 쓰지 않는 취득가액 산정 방식에는 산식 입력을 받지 않습니다");
+  if (source && stdUse) for (const i of facilityStdPriceSourceIssues(body, stdUse)) add(2, i.field, i.message);
 
   // ── 3단계: 필요경비·신고 ──
   if (isCarryover) {

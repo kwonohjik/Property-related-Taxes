@@ -10,6 +10,7 @@ import { appendStockFilingBody } from "./stock-transfer-tax-api-filing";
 import { facilityAcquisitionMode } from "./stock-facility-right-form";
 import { facilityCause } from "./stock-facility-right-form";
 import { facilityDonorMethod } from "./stock-facility-right-form";
+import { buildFacilityStdPriceSource } from "./stock-facility-std-price-form";
 import { parseIntOrUndef } from "./stock-transfer-tax-api-parse";
 import { parseIntOrZero } from "./stock-transfer-tax-api-parse";
 
@@ -76,6 +77,15 @@ export function buildFacilityRightApiBody(form: StockTransferFormData): Record<s
     body.facilityStdPriceAtTransfer = parseIntOrUndef(form.facilityStdPriceAtTransfer);
   if (acquisitionMode === "sale_case" || donorMethod === "sale_case")
     body.facilityEstimateBasis = form.facilityEstimateBasis || "sale_case"; // 3중 패턴 default
+
+  // 산식으로 구하면 원재료만 보낸다 — 직접 입력 칸에 남은 값은 보내지 않는다(미완성이어도 보내 ⑧이 빠진 값을 짚게 한다)
+  const source = buildFacilityStdPriceSource(form);
+  if (source) {
+    body.facilityStdPriceSource = source;
+    delete body.facilityStdPriceAtAcquisition;
+    delete body.donorAcquisitionStdPrice;
+    if (source.method === "sale_price") delete body.facilityStdPriceAtTransfer;
+  }
 
   appendStockFilingBody(body, form);
   return body;

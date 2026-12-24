@@ -16,6 +16,8 @@ import { coerceDates } from "@/lib/api/date-coerce";
 import { STOCK_DATE_FIELDS } from "@/lib/api/stock-transfer-date-fields";
 import { buildEngineInput } from "@/lib/api/stock-transfer-engine-input";
 import { calculateStockTransferTax } from "@/lib/tax-engine/stock-transfer/stock-transfer-tax";
+import { calculateStockTransferTaxAggregate } from "@/lib/tax-engine/stock-transfer/stock-transfer-tax";
+import { stockFilingAnnotationLines } from "@/components/calc/stock-transfer/stock-filing-annotations";
 import { StockTransferTaxResultView } from "@/components/calc/results/StockTransferTaxResultView";
 import { generateTitle } from "@/lib/storage/title-generator";
 import { facilitySummaryRows } from "@/lib/calc/stock-facility-right-form";
@@ -149,13 +151,60 @@ describe("2·3단계", () => {
     expect(screen.queryByLabelText("취득 당시 시가표준액")).toBeNull();
   });
 
-  it("U-13 취득 당시 시가표준액이 없을 때의 산식 — 2009.2.4. 전 취득이면 부칙 산식도 보인다", () => {
-    const { unmount } = render(<Harness step={Step2 as typeof Step1} initial={form()} />);
-    expect(text()).toContain("소득세법 시행규칙 §81③ 1호");
-    expect(text()).not.toContain("제21301호");
-    unmount();
+  it("U-13 산식으로 구하기 — 교재 사례를 화면에서 입력해 합계 15,732,660", () => {
+    render(
+      <Harness
+        step={Step2 as typeof Step1}
+        initial={form({ acquisitionDate: "2009-06-01", transferTotalPrice: "300,000,000", facilityStdPriceAtAcquisition: "", facilityStdPriceAtTransfer: "250,000,000", facilityFirstNoticeDate: "2009-09-01" })}
+      />,
+    );
+    expect(radio("direct")!.checked).toBe(true);
+    fireEvent.click(radio("formula")!);
+    expect(screen.queryByLabelText("취득 당시 시가표준액")).toBeNull();
+    expect(screen.queryByTestId("facility-std-price-preview")).toBeNull();
+    fireEvent.click(document.querySelector('input[name="facilityHasTransferStd"][value="yes"]')!);
+    fireEvent.change(screen.getByLabelText("최초 고시 시가표준액"), { target: { value: "180,000,000" } });
+    expect(screen.getByTestId("facility-std-price-preview").textContent).toBe(
+      "취득 당시 시가표준액 = 최초 고시 시가표준액 180,000,000 × 취득월(2009.6.) 생산자물가지수 91.75최초 고시월(2009.9.) 생산자물가지수 93.42 = 176,782,273",
+    );
+    const r = run(latest.form);
+    expect(r.finalTax + r.localIncomeTax).toBe(15_732_660);
+  });
+
+  it("U-15 양도 당시 시가표준액이 없으면 그 칸 대신 산정값을 보인다", () => {
+    render(
+      <Harness
+        step={Step2 as typeof Step1}
+        initial={form({ acquisitionDate: "2015-03-10", facilityStdPriceMode: "formula", facilityHasTransferStd: "no", facilitySalePrice: "100,000,000", facilitySaleDate: "2010-06-15" })}
+      />,
+    );
+    expect(screen.queryByLabelText("양도 당시 시가표준액")).toBeNull();
+    const preview = screen.getByTestId("facility-std-price-preview").textContent;
+    expect(preview).toContain("101,873,633");
+    expect(preview).toContain("128,323,097");
+  });
+
+  it("U-16 2009.2.4. 전 취득은 「기준시가」라 부르고 골프회원권 여부를 묻는다", () => {
     render(<Harness step={Step2 as typeof Step1} initial={form({ acquisitionDate: "2005-03-02" })} />);
-    expect(text()).toContain("대통령령 제21301호 부칙 제22조");
+    expect(screen.getByLabelText("취득 당시 기준시가")).toBeTruthy();
+    fireEvent.click(radio("formula")!);
+    expect(text()).toContain("골프회원권입니까");
+    expect(text()).not.toContain("양도 당시 시가표준액이 있습니까");
+    expect(text()).not.toContain("국세청장이 고시한 가액이 있습니까");
+    fireEvent.click(document.querySelector('input[name="facilityIsGolf"][value="yes"]')!);
+    expect(text()).toContain("취득 당시 국세청장이 고시한 가액이 있습니까");
+    fireEvent.click(document.querySelector('input[name="facilityHasNtsAtAcquisition"][value="yes"]')!);
+    expect(screen.getByLabelText("2009.2.4. 당시 국세청장 고시가액")).toBeTruthy();
+  });
+
+  it("U-17 지수 표에 없는 달이면 필요한 지수 칸을 모두 보인다", () => {
+    render(
+      <Harness
+        step={Step2 as typeof Step1}
+        initial={form({ acquisitionDate: "2015-03-10", transferDate: "2026-12-10", facilityStdPriceMode: "formula", facilityHasTransferStd: "no", facilitySalePrice: "100,000,000", facilitySaleDate: "2010-06-15" })}
+      />,
+    );
+    for (const m of ["분양월", "취득월", "양도월"]) expect(screen.getByLabelText(`${m} 생산자물가지수`)).toBeTruthy();
   });
 
   it("U-6 주주회원권은 산정 방식을 묻지 않는다", () => {
@@ -219,6 +268,38 @@ describe("결과·이력", () => {
     expect(text()).toContain("이월과세를 적용");
     expect(text()).not.toContain("세율 보유기간도");
     expect(text()).not.toContain("1주당");
+  });
+
+  const formula: F = { acquisitionDate: "2009-06-01", transferTotalPrice: "300,000,000", facilityStdPriceAtAcquisition: "", facilityStdPriceAtTransfer: "250,000,000", facilityStdPriceMode: "formula", facilityHasTransferStd: "yes", facilityFirstNoticePrice: "180,000,000", facilityFirstNoticeDate: "2009-09-01" };
+
+  it("U-18 결과 — 산정 산식 카드와 신고서 주석", () => {
+    const r = renderResult(form(formula));
+    expect(screen.getByTestId("facility-std-price").textContent).toContain("= 176,782,273");
+    const note = stockFilingAnnotationLines(r).find((l) => l.startsWith("12-1."));
+    expect(note).toContain("최초 고시 시가표준액 180,000,000 × (취득월(2009.6.) 생산자물가지수 91.75 / 최초 고시월(2009.9.) 생산자물가지수 93.42) = 176,782,273 (소득세법 시행규칙 §81③ 1호)");
+    expect(stockFilingAnnotationLines(r).some((l) => l.startsWith("12-2."))).toBe(false);
+  });
+
+  it("U-19 이월과세를 적용하지 않아도 증여자 산식을 비교용으로 보인다", () => {
+    const r = renderResult(form({ ...carry, ...formula, acquisitionDate: "2024-05-01", donorAcquisitionDate: "2009-06-01", donorAcquisitionMethod: "estimated", acquisitionTotalPrice: "150,000,000", acquisitionMode: "actual" }));
+    expect(r.carryoverDetail?.outcome).toBe("excluded");
+    expect(screen.getByTestId("facility-std-price").textContent).toContain("결정세액 비교에만 썼습니다");
+    expect(stockFilingAnnotationLines(r).some((l) => l.startsWith("12-1."))).toBe(false);
+  });
+
+  it("U-20 다건이면 산식을 쓴 종목마다 카드가 나온다", () => {
+    const input = (f: F) => {
+      const p = addStockRefines(stockTransferInputSchema).safeParse(JSON.parse(JSON.stringify(buildStockTransferApiBody(form(f)))));
+      if (!p.success) throw new Error(JSON.stringify(p.error.issues));
+      return buildEngineInput(coerceDates(p.data as Record<string, unknown>, [...STOCK_DATE_FIELDS]));
+    };
+    const aggregated = calculateStockTransferTaxAggregate([input(formula), input({})]);
+    const aggregate = { items: aggregated.items, aggregated };
+    render(
+      <StockTransferTaxResultView result={aggregate.items[1]} aggregate={aggregate} shareCount={0} transferActualInputMode="total" securityName="회원권" transferDate="2026-02-16" />,
+    );
+    expect(screen.getAllByTestId("facility-std-price")).toHaveLength(1);
+    expect(text()).toContain("종목 1 — 취득 당시 시가표준액 산식");
   });
 
   it("U-12 이력 제목", () => {

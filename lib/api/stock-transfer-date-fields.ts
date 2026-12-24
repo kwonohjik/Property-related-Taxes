@@ -27,6 +27,8 @@ export const STOCK_DATE_FIELDS = [
   "donorAcquisitionDate",
   // §97의2①1호 나목 — 증여자 매매사례 거래일
   "donorAcquisitionMarketSampleDate",
+  // 회원권 취득 당시 기준시가 산식 — 최초 고시일·분양일
+  "facilityStdPriceSource.baseDate",
   "preMergerAcquisitionDate",
   // F-09/F-10/F-14/F-23 (2026-05-19) — 판정 기준일 override
   "judgmentDateOverride",
