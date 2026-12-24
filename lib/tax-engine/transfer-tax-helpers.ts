@@ -22,6 +22,7 @@ import {
   calculateProration,
 } from "./tax-utils";
 import { lumpSumDeductionRatioOf } from "./tax-utils";
+import { areaSplitShareOf } from "./tax-utils";
 import { TaxRateNotFoundError } from "./tax-errors";
 import { resolveHighValueHouseThreshold } from "./one-house/threshold";
 import { TRANSFER } from "./legal-codes";
@@ -233,6 +234,18 @@ interface TransferGainResult {
 }
 
 /**
+ * 개산공제(소령 §163⑥) — 「취득당시 … 기준시가 × 3/100」은 그 토지 한 필지의 공제액이다. 함께 양도 배율 분리 카드(`areaSplitShare`)는
+ * 기준시가가 두 카드에 복제돼 오므로 한 필지 공제액을 먼저 구한 뒤 이 카드 몫으로 나눈다(두 카드 합 = 한 필지 공제액 ·
+ * 계획서 split-pre-deemed-inherited-land-double-deduction.plan.md Q-6 (a)). 분리 카드가 아니면 종전과 같다.
+ */
+function lumpSumDeductionOfCard(input: TransferTaxInput, rate: number): number {
+  return areaSplitShareOf(
+    computeEstimatedDeduction(input.standardPriceAtAcquisition ?? 0, rate, lumpSumDeductionRatioOf(input)),
+    input.areaSplitShare,
+  );
+}
+
+/**
  * 소득세법 §97② 2호 본문/단서 적용 — 필요경비 결정.
  * - 실가 모드: capExp + trExp 직접 차감 (legacy `expenses` fallback)
  * - 환산/감정가액 모드 (본문): 개산공제만 인정
@@ -357,11 +370,7 @@ export function calcTransferGain(input: TransferTaxInput): TransferGainResult {
       input.standardPriceAtAcquisition ?? 0,
       conv.denominator,
     );
-    const deduction = computeEstimatedDeduction(
-      input.standardPriceAtAcquisition ?? 0,
-      estimatedDeductionRate,
-      lumpSumDeductionRatioOf(input),
-    );
+    const deduction = lumpSumDeductionOfCard(input, estimatedDeductionRate);
     acquisitionCostBase = estimated;
     estimatedBase = estimated;
     estimatedDeduction = deduction;
@@ -369,11 +378,7 @@ export function calcTransferGain(input: TransferTaxInput): TransferGainResult {
   } else if (input.acquisitionMethod === "appraisal") {
     // 감정가액 모드: 소득세법 시행령 §163⑥에 따라 환산취득가와 동일하게 개산공제 자동 적용.
     const appraisal = input.appraisalValue ?? input.acquisitionPrice;
-    const deduction = computeEstimatedDeduction(
-      input.standardPriceAtAcquisition ?? 0,
-      estimatedDeductionRate,
-      lumpSumDeductionRatioOf(input),
-    );
+    const deduction = lumpSumDeductionOfCard(input, estimatedDeductionRate);
     acquisitionCostBase = appraisal;
     estimatedBase = appraisal;
     estimatedDeduction = deduction;
@@ -383,11 +388,7 @@ export function calcTransferGain(input: TransferTaxInput): TransferGainResult {
     // §163⑫(§97①1호나목 매매사례가액)·§97②2호·§163⑥에 따라 환산취득가·감정가액과
     // 동일하게 필요경비 개산공제(취득시 기준시가 × 3%)를 자동 적용한다.
     const salesCase = input.similarSalesValue ?? input.acquisitionPrice;
-    const deduction = computeEstimatedDeduction(
-      input.standardPriceAtAcquisition ?? 0,
-      estimatedDeductionRate,
-      lumpSumDeductionRatioOf(input),
-    );
+    const deduction = lumpSumDeductionOfCard(input, estimatedDeductionRate);
     acquisitionCostBase = salesCase;
     estimatedBase = salesCase;
     estimatedDeduction = deduction;
