@@ -6,7 +6,8 @@
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
+import { toPosix } from "@/__tests__/_helpers/posix-path";
 import {
   surchargeHoldingStartOfPrimary,
   isSurchargeSuppressedForPrimary,
@@ -215,7 +216,7 @@ describe("역grep — 게이트가 한 leaf로 모였다", () => {
       .flatMap((d) => walk(join(root, d)))
       .filter((f) => !f.endsWith("transfer-tax-api-helpers.ts"))
       .filter((f) => /isMultiHouseSurchargeSuppressed\(/.test(readFileSync(f, "utf8")))
-      .map((f) => f.replace(root + "/", ""));
+      .map((f) => toPosix(relative(root, f)));
     expect(hits).toEqual(["lib/calc/surcharge-holding-start.ts"]);
   });
   it("R-2 meetsSurchargeSuspensionHolding( 직접 호출이 app·components에 없다", () => {

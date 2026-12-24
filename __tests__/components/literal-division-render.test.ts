@@ -28,12 +28,13 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { toPosix } from "@/__tests__/_helpers/posix-path";
 
 const ROOT = "components/calc";
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
-    const p = join(dir, name);
+    const p = toPosix(join(dir, name));
     if (statSync(p).isDirectory()) walk(p, out);
     else if (p.endsWith(".ts") || p.endsWith(".tsx")) out.push(p);
   }

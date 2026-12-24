@@ -39,6 +39,7 @@
 import { describe, it, expect } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { toPosix } from "@/__tests__/_helpers/posix-path";
 
 const REPO_ROOT = join(__dirname, "..", "..");
 /** 프로덕션 소스 루트 — 테스트는 제외한다(테스트가 부르는 것은 도달 가능이 아니다) */
@@ -64,7 +65,7 @@ function stripComments(src: string): string {
 }
 
 const FILES = PRODUCTION_ROOTS.flatMap((r) => walk(join(REPO_ROOT, r))).map((f) => ({
-  path: relative(REPO_ROOT, f),
+  path: toPosix(relative(REPO_ROOT, f)),
   src: stripComments(readFileSync(f, "utf-8")),
 }));
 

@@ -6,6 +6,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import { render, cleanup } from "@testing-library/react";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { toPosix } from "@/__tests__/_helpers/posix-path";
 import { RelatedCorpFields } from "@/components/calc/deemed-gift/related-corp-form";
 import { DeemedGiftResultView } from "@/components/calc/results/DeemedGiftResultView";
 import { RelatedCorpResultSection } from "@/components/calc/results/RelatedCorpResultSection";
@@ -58,7 +59,7 @@ describe("해석례 표기는 GIFT_RULING 상수와 같다 (리터럴 금지)", 
 describe("T-g1 ⑭ 게이트는 단일 술어 — 인라인 `exclusionTypes…length === 0` 재도입 금지", () => {
   function walk(dir: string, out: string[] = []): string[] {
     for (const name of readdirSync(dir)) {
-      const p = join(dir, name);
+      const p = toPosix(join(dir, name));
       if (statSync(p).isDirectory()) walk(p, out);
       else if (/\.(ts|tsx)$/.test(p)) out.push(p);
     }

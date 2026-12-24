@@ -20,6 +20,7 @@ import { describe, it, expect } from "vitest";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import ts from "typescript";
+import { toPosix } from "@/__tests__/_helpers/posix-path";
 
 const ROOT = path.resolve(__dirname, "../..");
 const HAS_KOREAN = /[가-힣]/;
@@ -44,7 +45,7 @@ function walk(dir: string, out: string[], skipDir: RegExp = /^$/): string[] {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) {
-      if (!/node_modules|__tests__|\.next|^api$/.test(e.name) && !skipDir.test(path.relative(ROOT, p))) walk(p, out, skipDir);
+      if (!/node_modules|__tests__|\.next|^api$/.test(e.name) && !skipDir.test(toPosix(path.relative(ROOT, p)))) walk(p, out, skipDir);
     } else if (/\.tsx?$/.test(e.name)) out.push(p);
   }
   return out;
@@ -72,7 +73,7 @@ function scanSinks(file: string): Set<string> {
   const found = new Set<string>();
   if (!HAS_KOREAN.test(text)) return found;
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
-  const rel = path.relative(ROOT, file);
+  const rel = toPosix(path.relative(ROOT, file));
   const visit = (n: ts.Node) => {
     let args: readonly ts.Node[] | null = null;
     if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === "push" && SINK_NAME.test(n.expression.expression.getText(sf))) args = n.arguments;
@@ -96,7 +97,7 @@ function scanUi(file: string): Set<string> {
   const found = new Set<string>();
   if (!HAS_KOREAN.test(text)) return found;
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
-  const rel = path.relative(ROOT, file);
+  const rel = toPosix(path.relative(ROOT, file));
   const visit = (n: ts.Node) => {
     let t: string | null = null;
     if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isJsxText(n) || ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n)) t = n.text;
@@ -120,7 +121,7 @@ function scanTerms(file: string): Set<string> {
   const found = new Set<string>();
   if (!HAS_KOREAN.test(text) || !INTERNAL_TERM.test(text)) return found;
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
-  const rel = path.relative(ROOT, file);
+  const rel = toPosix(path.relative(ROOT, file));
   const visit = (n: ts.Node) => {
     let t: string | null = null;
     if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isJsxText(n) || ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n)) t = n.text;

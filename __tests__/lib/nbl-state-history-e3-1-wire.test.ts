@@ -15,6 +15,7 @@ import { readFileSync } from "node:fs";
 import { statSync } from "node:fs";
 import { join } from "node:path";
 import { relative } from "node:path";
+import { toPosix } from "@/__tests__/_helpers/posix-path";
 
 const REPO_ROOT = join(__dirname, "..", "..");
 const PRODUCTION_ROOTS = ["lib", "app", "components"];
@@ -35,7 +36,7 @@ function stripComments(src: string): string {
 }
 
 const FILES = PRODUCTION_ROOTS.flatMap((r) => walk(join(REPO_ROOT, r))).map((f) => ({
-  path: relative(REPO_ROOT, f),
+  path: toPosix(relative(REPO_ROOT, f)),
   src: stripComments(readFileSync(f, "utf-8")),
 }));
 const src = (p: string) => FILES.find((f) => f.path === p)!.src;
