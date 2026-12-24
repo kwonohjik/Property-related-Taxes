@@ -177,12 +177,16 @@ describe("시나리오 B — 보고 장특(표1)은 전액 보유 기간분 · �
   });
 });
 
-describe("[대조] 시나리오 A(표2)는 보유 sub-step만 내지 않는다", () => {
-  it("RH-A2 15억 · 거주 48개월 — 보유 sub-step 없음 · 거주 기간분 유지 · 세액 22,709,500 불변", async () => {
+describe("[대조] 시나리오 A(표2)는 보유 sub-step **하나만** 내지 않는다 — 보유·거주 sub-step 둘(계획서 one-house-display-remaining-4 §1.4 · 2026-12-24 P4-Q1 (a)로 의도적 전환)", () => {
+  it("RH-A2 15억 · 거주 48개월 — 보유·거주 sub-step 둘 · 거주 기간분 유지 · 세액 22,709,500 불변", async () => {
     const { res, filing, statement } = await single(formA() as never);
     expect(res.rentalHousingExceptionDetail?.scenarioId).toBe("RH-A2");
     expect(res.totalTax).toBe(22_709_500);
-    expect(res.steps.some((s: { label: string }) => s.label === LTHD_HOLDING_STEP_LABEL)).toBe(false);
+    const hold = res.steps.filter((s: { label: string }) => s.label === LTHD_HOLDING_STEP_LABEL);
+    const live = res.steps.filter((s: { label: string }) => s.label === LTHD_RESIDENCE_STEP_LABEL);
+    expect(hold).toHaveLength(1);
+    expect(live).toHaveLength(1);
+    expect(live[0].amount).toBeGreaterThan(0);
     expect(filing.residence).toBeGreaterThan(0);
     expect(statement.residence).toBeGreaterThan(0);
   });

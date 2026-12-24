@@ -30,6 +30,7 @@ import { resolveTaxCreditRuralSurtax, HYBRID_ARTICLE } from "./transfer-tax-rura
 import { ruralSurtaxUnknownStep } from "./transfer-tax-rural-surtax";
 import { ruralSurtaxDeductionBasis } from "./rural-surtax-basis";
 import { filingRateEcho } from "./transfer-tax-rate-clause";
+import { resolveLthdTable2OneHouseAxis } from "./lthd-table2-subject";
 
 // ============================================================
 // H-MP: handleMultiParcelBranch — 다필지 분리 계산 (소령 §166)
@@ -333,6 +334,13 @@ export function handleMultiParcelBranch(
     penaltyBase: 0, // 다필지 분기: 가산세는 §114조의2 건물 한정으로 토지 다필지 경로에 미적용
     longTermHoldingDeduction: mpLtd,
     longTermHoldingRate: mpTaxableGain > 0 ? mpLtd / mpTaxableGain : 0,
+    /**
+     * [표시 전용 · 세액 불변] 표2 「1주택」 축 표지 — 일반 반환과 같은 리졸버(일반 경로는 `deemedOneHouseBy155`를 넘기지만 이 분기는 그보다 먼저 반환한다).
+     * 다필지는 토지 전용이라 공제율은 언제나 표1(`multi-parcel-transfer.ts` `table1RateAt`)이다. 종전에는 표지도 sub-step도 없어 화면이 옛 결과로 보고
+     * 화면 거주 ≥ 24개월이면 「1세대1주택 표2 적용」·보유/거주 재안분(13,000,000 → 10,000,000 / 3,000,000)을 그렸다(계획서
+     * `one-house-display-remaining-4.plan.md` §2 · 사용자 결정 2026-12-24 P4-Q3 (a)). 표지가 있으면 화면 대체 판정이 꺼진다 — 값(true/false)은 소비처가 토지 결과에서 읽지 않는다.
+     */
+    lthdTable2OneHouseAxis: resolveLthdTable2OneHouseAxis(effectiveInput, undefined),
     lthdStartDate: rawInput.acquisitionDate, // 다필지: 용도변경 분기 적용 안 됨, 당초 취득일
     basicDeduction: mpBasicDeduction,
     taxBase: mpTaxBase,
