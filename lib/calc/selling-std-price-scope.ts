@@ -100,8 +100,8 @@ function purchaseEstimatedFieldShown(asset: AssetForm): boolean {
   );
 }
 
-/** 의제취득일(1985.1.1.) 전 상속·증여 — ③ 환산 분모 칸(`PreDeemedConversionFields`) */
-function preDeemedConversionFieldShown(asset: AssetForm): boolean {
+/** 의제취득일(1985.1.1.) 전 상속·증여 — ③ 환산 분모 칸(`PreDeemedConversionFields`). 상가 판매 블록(`DerivedSaleStdKey`)·⑧(`transfer-tax-validate-asset`)도 이 술어로 그 칸을 찾는다. */
+export function preDeemedConversionFieldShown(asset: AssetForm): boolean {
   if (asset.transferType === "burdened_gift" || effectiveBuildingCauseMix(asset)) return false;
   if (asset.acquisitionCause === "gift") return isGiftPreDeemedConversionAsset(asset);
   if (asset.acquisitionCause !== "inheritance") return false;

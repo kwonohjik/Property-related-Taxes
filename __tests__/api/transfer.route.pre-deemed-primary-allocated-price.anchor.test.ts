@@ -53,7 +53,8 @@ const CB: Loose = {
   addressJibun: "서울 강남구 테스트동 4-1", assetKind: "commercial_building", acquisitionCause: "inheritance", acquisitionDate: "1983-07-26",
   inheritanceStartDate: "1983-07-26", decedentAcquisitionDate: "1970-01-01", transferType: "regular", standardPriceAtTransfer: "600000000",
   standardPriceAtAcq: "200000000", publishedValueAtInheritance: "700000000",
-  cbExclusiveArea: "50", cbSharedArea: "20", cbLandArea: "100", cbUnitPriceAtFirstOrAcq: "10000000", cbLandPricePerSqmAtAcq: "500000",
+  // 양도시 기준시가 600M = 호별고시가 7,500,000 × 80㎡(V-9 PR-B — 총액만 있으면 ⑧이 막는다) · 최초 고시 다목 700M = 8,750,000 × 80㎡(종전 10,000,000 × 70㎡와 같은 값)
+  cbExclusiveArea: "50", cbSharedArea: "30", cbUnitPriceAtTransfer: "7500000", cbLandArea: "100", cbUnitPriceAtFirstOrAcq: "8750000", cbLandPricePerSqmAtAcq: "500000",
   cbLandPricePerSqmAtFirst: "700000", cbBuildingStdPriceAtAcq: "30000000", cbBuildingStdPriceAtFirst: "40000000", cbAcqBuildingStdBy164_5: true,
 };
 const LAND: Loose = {

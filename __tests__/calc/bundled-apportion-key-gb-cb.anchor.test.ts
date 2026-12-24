@@ -221,12 +221,9 @@ describe("[K9] 일반건물 지분 1/2(나머지 타인) · 함께 양도 — �
   });
 });
 
-describe("[K10] 빼는 경로 — gb·cb 칸을 고쳐도 키를 다시 쓰지 않는다 (종전 위젯 · ③ 환산 분모 총액 보존)", () => {
+describe("[K10] 빼는 경로 — 부담부증여: gb·cb 칸을 고쳐도 키를 다시 쓰지 않는다 (종전 위젯)", () => {
   it.each([
     ["상가 부담부증여(Q-4 a)", { ...CB, transferType: "burdened_gift" }, { cbUnitPriceAtTransfer: "3000000" }],
-    ["상가 의제취득일 전 증여(③ 분모 칸)", { ...CB, acquisitionCause: "gift", acquisitionDate: "1980-01-01" }, { cbUnitPriceAtTransfer: "3000000" }],
-    ["상가 의제취득일 전 상속", { ...CB, acquisitionCause: "inheritance", acquisitionDate: "1980-01-01", inheritanceStartDate: "1980-01-01" }, { cbExclusiveArea: "100" }],
-    ["일반건물 의제취득일 전 상속", { ...GB, acquisitionCause: "inheritance", acquisitionDate: "1980-01-01", inheritanceStartDate: "1980-01-01" }, { gbLandArea: "100" }],
   ] as [string, Partial<AssetForm>, Partial<AssetForm>][])("%s", (_n, base, patch) => {
     const a = { ...makeDefaultAsset(1), ...base, standardPriceAtTransfer: "340000000" } as AssetForm;
     expect({ ...a, ...withBuildingStdTotals(a, patch) }.standardPriceAtTransfer).toBe("340000000");
@@ -237,23 +234,40 @@ describe("[K10] 빼는 경로 — gb·cb 칸을 고쳐도 키를 다시 쓰지 �
   });
 });
 
+/**
+ * V-9 PR-B(계획서 building-std-pre-deemed-key §4.4 · Q-1 a) — 의제취득일 전 상속·증여 상가와 의제취득일 전 상속 일반건물도 파생한다.
+ * 안분 키와 ③ 환산 분모는 같은 「양도당시의 기준시가」라 한 칸(합계)이다. 종전 K10은 이 세 줄에서 「총액 340,000,000 보존」을 단언했다.
+ */
+describe("[K10′] 의제취득일 전 상속·증여 상가 · 의제취득일 전 상속 일반건물 — 칸 합계로 키(= ③ 분모)를 다시 쓴다 (종전: 340,000,000 보존)", () => {
+  it.each([
+    ["상가 의제취득일 전 증여", { ...CB, acquisitionCause: "gift", acquisitionDate: "1980-01-01" }, CB_PARTS, "450000000"],
+    ["상가 의제취득일 전 상속", { ...CB, acquisitionCause: "inheritance", acquisitionDate: "1980-01-01", inheritanceStartDate: "1980-01-01" }, CB_PARTS, "450000000"],
+    ["일반건물 의제취득일 전 상속", { ...GB, acquisitionCause: "inheritance", acquisitionDate: "1980-01-01", inheritanceStartDate: "1980-01-01" }, GB_PARTS, "500000000"],
+  ] as [string, Partial<AssetForm>, Partial<AssetForm>[], string][])("%s", (_n, base, parts, want) => {
+    expect(typed({ ...base, standardPriceAtTransfer: "340000000" }, parts).standardPriceAtTransfer).toBe(want);
+  });
+});
+
 describe("[K11] 판정이 「제외」 → 「파생」으로 바뀌는 패치(날짜·취득원인·양도유형) — 그 패치에서 키를 다시 쓴다 (수정 전: 키 \"\" 그대로 → ⑧ 「전에 저장한 값」)", () => {
+  // V-9 PR-B 뒤 「제외」는 부담부증여뿐이다 — 의제취득일 전 상속(1980)도 처음부터 파생하므로 「1980 → 2005」 줄은 패치 전 값도 합계다
+  // (종전 기대값: 패치 전 "" → 뒤 합계 · 지금: 패치 전·뒤 모두 합계). 「제외 → 파생」 전환은 부담부증여 → 일반 양도 줄이 지킨다.
   it.each([
     ["일반건물 상속 1980 → 2005", { ...GB, acquisitionCause: "inheritance", acquisitionDate: "1980-01-01", inheritanceStartDate: "1980-01-01" }, GB_PARTS,
-      [{ acquisitionDate: "2005-06-01" }, { inheritanceStartDate: "2005-06-01" }], "500000000"],
-    ["상가 부담부증여 → 일반 양도", { ...CB, transferType: "burdened_gift" }, CB_PARTS, [{ transferType: "regular" }], "450000000"],
+      [{ acquisitionDate: "2005-06-01" }, { inheritanceStartDate: "2005-06-01" }], "500000000", "500000000"],
+    ["상가 부담부증여 → 일반 양도", { ...CB, transferType: "burdened_gift" }, CB_PARTS, [{ transferType: "regular" }], "", "450000000"],
+    ["일반건물 부담부증여 → 일반 양도", { ...GB, transferType: "burdened_gift" }, GB_PARTS, [{ transferType: "regular" }], "", "500000000"],
     ["상가 상속 1980 → 2005", { ...CB, acquisitionCause: "inheritance", acquisitionDate: "1980-01-01", inheritanceStartDate: "1980-01-01" }, CB_PARTS,
-      [{ acquisitionDate: "2005-06-01", inheritanceStartDate: "2005-06-01" }], "450000000"],
-  ] as [string, Partial<AssetForm>, Partial<AssetForm>[], Partial<AssetForm>[], string][])("%s", (_n, base, parts, flips, want) => {
+      [{ acquisitionDate: "2005-06-01", inheritanceStartDate: "2005-06-01" }], "450000000", "450000000"],
+  ] as [string, Partial<AssetForm>, Partial<AssetForm>[], Partial<AssetForm>[], string, string][])("%s", (_n, base, parts, flips, beforeWant, want) => {
     const before = typed(base, parts);
-    expect(before.standardPriceAtTransfer).toBe("");
+    expect(before.standardPriceAtTransfer).toBe(beforeWant);
     const after = typed(before, flips);
     expect(after.standardPriceAtTransfer).toBe(want);
     expect(derivedSaleStdKeyError(after, "자산")).toBeNull();
   });
   it("대조 — 판정이 바뀌어도 칸이 덜 찼으면 저장값을 그대로 둔다(빈 값으로 덮지 않음 · ⑧이 빠진 칸을 지목)", () => {
-    const a = typed({ ...GB, acquisitionCause: "inheritance", acquisitionDate: "1980-01-01", inheritanceStartDate: "1980-01-01", standardPriceAtTransfer: "340000000" },
-      [{ gbLandArea: "100" }, { acquisitionDate: "2005-06-01", inheritanceStartDate: "2005-06-01" }]);
+    // 종전 시료는 의제취득일 전 상속(1980 → 2005) 전환이었다 — V-9 PR-B 뒤 그 판정은 바뀌지 않아 부담부증여 → 일반 양도로 같은 성질을 본다.
+    const a = typed({ ...GB, transferType: "burdened_gift", standardPriceAtTransfer: "340000000" }, [{ gbLandArea: "100" }, { transferType: "regular" }]);
     expect(a.standardPriceAtTransfer).toBe("340000000");
     expect(derivedSaleStdKeyError(a, "자산")).toContain("양도시 토지 공시지가(원/㎡)를 입력하세요");
   });

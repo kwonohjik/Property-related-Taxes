@@ -84,16 +84,20 @@ describe("판매 블록 — 일반건물·상가 안분 키", () => {
     expect(screen.getByTestId("sale-derived-std-legacy").textContent).toContain("300,000,000원");
   });
 
-  it("D5 대조 — 건물(토지 제외)은 두 칸 블록 · 토지·의제취득일 전 상속 상가는 종전 StandardPriceInput", () => {
+  it("D5 대조 — 건물(토지 제외)은 두 칸 블록 · 토지는 종전 StandardPriceInput · 의제취득일 전 상속 상가는 읽기 전용 합계(V-9 PR-B)", () => {
     mount(asset({ assetKind: "building", acquisitionArea: "100", transferArea: "100" }));
     expect(screen.queryByTestId("sale-std-total-transfer")).not.toBeNull();
     cleanup();
     const land = mount(asset({ assetKind: "land" }));
     expect(land.container.querySelector('[data-field="standardPriceAtTransfer"]')).not.toBeNull();
     cleanup();
+    // 종전 기대값: 종전 StandardPriceInput(standardPriceAtTransfer 칸 있음 · 합계 없음). V-9 PR-B 뒤: 호별고시가 칸은 ③ 의제취득일 전 환산 칸에 있고
+    // 판매 블록은 같은 필드를 다시 그리지 않는다(같은 사실은 한 칸 · building-std-pre-deemed-key Q-1 a).
     const pd = mount(asset({ ...CB, acquisitionCause: "inheritance", acquisitionDate: "1980-01-01", inheritanceStartDate: "1980-01-01" }));
-    expect(pd.container.querySelector('[data-field="standardPriceAtTransfer"]')).not.toBeNull();
-    expect(screen.queryByTestId("sale-derived-std-total")).toBeNull();
+    expect(pd.container.querySelector('[data-field="standardPriceAtTransfer"]')).toBeNull();
+    expect(pd.container.querySelectorAll("input").length).toBe(0);
+    expect(screen.getByTestId("sale-derived-std-total-value").textContent).toBe("450,000,000원");
+    expect(screen.getByTestId("sale-derived-std-elsewhere").textContent).toContain("③ 의제취득일 전 환산 칸");
   });
 });
 

@@ -44,9 +44,11 @@ interface Props {
   onChange: (patch: Partial<AssetForm>) => void;
   /** 양도일 — PreDeemedInputs의 1990 토지 환산 계산에 필요 */
   transferDate?: string;
+  /** 축 B 둘째 이후 지분 카드 — 의제취득일 전 상가 ③ 분모를 이 카드의 총액 칸으로 받는다(`PreDeemedConversionFields` · 계획서 building-std-pre-deemed-key §14.8). */
+  shareCard?: boolean;
 }
 
-export function InheritedAcquisitionDeemedSection({ asset, onChange, transferDate }: Props) {
+export function InheritedAcquisitionDeemedSection({ asset, onChange, transferDate, shareCard }: Props) {
   // inheritanceStartDate가 없으면 acquisitionDate로 fallback
   // (CompanionAssetCard에서 동기화하지만 기존 세션 데이터 호환)
   const effectiveDate = asset.inheritanceStartDate || asset.acquisitionDate;
@@ -90,7 +92,7 @@ export function InheritedAcquisitionDeemedSection({ asset, onChange, transferDat
 
       {/* 분기별 입력 */}
       {mode === "pre-deemed" && (
-        <PreDeemedInputs asset={asset} onChange={onChange} transferDate={transferDate} />
+        <PreDeemedInputs asset={asset} onChange={onChange} transferDate={transferDate} shareCard={shareCard} />
       )}
       {mode === "post-deemed" && (
         <PostDeemedInputs asset={asset} onChange={onChange} transferDate={transferDate} />
