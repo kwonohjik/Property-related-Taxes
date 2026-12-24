@@ -260,3 +260,44 @@ describe("[R12] 신축 건물 × 일괄양도 안분 · 환산 잔재 — 두 �
     expect(json.data.aggregated.determinedTax).toBe(199_785_000);
   });
 });
+
+// 리뷰 후속(§13.4) — §164⑨ 1호(공익수용)·2호(공매·경락) 게이트도 같은 leaf를 본다. ④가 환산을 보내지 않으므로(엔진 특례 미발동)
+// ⑤가 칸을 열고 ⑧이 보상가액·공매가액을 요구하면 「값을 넣어도 쓰이지 않는 필수 칸」이 된다.
+describe("[R13] 이월과세·신축 토지 × 공익수용·공매 — 환산 잔재가 있어도 보상가액·공매가액을 요구하지 않는다", () => {
+  const EXPR = { transferCause: "public_expropriation" } as Partial<AssetForm>;
+  const AUC = { isAuctionTransfer: true } as Partial<AssetForm>;
+  const cases: [string, Partial<AssetForm>, number][] = [["이월과세", CO, 169_060_000], ["신축", NEWC, 165_060_000]];
+  for (const [cause, base, tax] of cases) {
+    for (const [track, t] of [["공익수용", EXPR], ["공매·경락", AUC]] as const) {
+      it(`${cause} × ${track} — 잔재 없음 · 환산 · 환산 + 숨은 기준시가 모두 ⑧ 통과 · ${tax.toLocaleString()}`, async () => {
+        // 수정 전: 잔재 두 행에서 ⑧ compensationPerSqm(공익수용) · auctionPrice(공매) 차단
+        for (const r of [{}, RESIDUES[0][1], RESIDUES[1][1]]) {
+          const f = form({ ...base, ...t, ...r });
+          expect(firstIssue(f), JSON.stringify(r)).toBeNull();
+          const { tax: got, body } = await determined(f);
+          expect(got).toBe(tax);
+          expect(body.compensationPerSqm).toBeUndefined();
+        }
+      });
+    }
+  }
+  it("이월과세 주택 × 공익수용 — 주택 총액 트랙도 요구하지 않는다 · 169,060,000 (수정 전: 잔재 두 행에서 ⑧ housingCompensationTotal 차단)", async () => {
+    for (const r of [{}, RESIDUES[0][1], RESIDUES[1][1]]) {
+      const f = form({ ...CO, assetKind: "housing", ...EXPR, ...r });
+      expect(firstIssue(f), JSON.stringify(r)).toBeNull();
+      expect((await determined(f)).tax).toBe(169_060_000);
+    }
+  });
+  it("대조 — 이월과세 일반 기준시가 환산(④가 환산을 보낸다) + 자산 플래그는 지금대로 보상가액을 요구한다", () => {
+    const G = { ...CO, carryover: { ...CO.carryover!, useEstimatedAcquisition: true, estimationMode: "general", donorAcquisitionPrice: "", donorStandardPriceAtAcquisition: "100000000", donorStandardPriceAtTransfer: "300000000" } } as Partial<AssetForm>;
+    expect(firstIssue(form({ ...G, ...EXPR, ...RESIDUES[1][1] }))?.field).toBe("compensationPerSqm");
+    expect(firstIssue(form({ ...G, ...AUC, ...RESIDUES[1][1] }))?.field).toBe("auctionPrice");
+    // 자산 플래그 없이는 지금도 닫혀 있다 — 이 갈래를 플래그 없이 여는지는 확인 필요(계획서 §13.4 · 바꾸지 않았다)
+    expect(firstIssue(form({ ...G, ...EXPR }))).toBeNull();
+  });
+  it("대조 — 매매 토지 환산 × 공익수용은 지금대로 보상가액을 요구한다 · 상가 이월과세 환산 토글(보인다)도 지금대로", () => {
+    const P = { ...CO, acquisitionCause: "purchase", acquisitionDate: "2005-06-01", carryover: { ...CARRYOVER_DEFAULTS } } as Partial<AssetForm>;
+    expect(firstIssue(form({ ...P, ...EXPR, ...RESIDUES[1][1] }))?.field).toBe("compensationPerSqm");
+    expect(firstIssue(form({ ...CO, assetKind: "commercial_building", ...EXPR, ...RESIDUES[1][1] }))?.field).toBe("compensationPerSqm");
+  });
+});

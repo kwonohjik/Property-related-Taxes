@@ -24,6 +24,8 @@ import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stor
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { rosterForDeclaredCount } from "@/__tests__/calc/_helpers/roster-for-declared-count";
 import { runSingle } from "./_helpers/single-multi-route-parity";
+import { ExpropriationBlock } from "@/components/calc/transfer/ExpropriationBlock";
+import { AuctionBlock } from "@/components/calc/transfer/AuctionBlock";
 
 beforeEach(() => { vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates() as never); });
 afterEach(cleanup);
@@ -77,4 +79,50 @@ describe("매매 → 환산취득가 → 이월과세(증여)", () => {
     expect(s.body.acquisitionMethod).toBe("actual");
     expect((s.r as Record<string, number>).determinedTax).toBe(169_060_000);
   }, 60_000);
+});
+
+// 리뷰 후속(§13.4) — ⑤ §164⑨ 칸도 같은 leaf: ④가 환산을 보내지 않는 잔재 자산에는 보상가액(원/㎡)·공매 토글을 열지 않는다(⑧과 같은 판정).
+describe("⑤ 공익수용·공매 블록 — 이월과세·신축 토지의 환산 잔재로 칸을 열지 않는다", () => {
+  const base = {
+    ...makeDefaultAsset(1), assetKind: "land", acquisitionDate: "2015-06-01", actualSalePrice: "800000000", acquisitionArea: "100", transferArea: "100",
+    transferType: "regular", useEstimatedAcquisition: true, standardPriceAtAcq: "100000000", standardPriceAtTransfer: "300000000",
+  } as AssetForm;
+  const show = (a: AssetForm) => {
+    const { unmount } = render(
+      <>
+        <ExpropriationBlock asset={{ ...a, transferCause: "public_expropriation" }} onChange={() => {}} transferDate="2026-02-16" />
+        <AuctionBlock asset={a} onChange={() => {}} transferDate="2026-02-16" />
+      </>,
+    );
+    const r = [
+      document.querySelectorAll("[data-field=compensationPerSqm]").length + document.querySelectorAll("[data-field=housingCompensationTotal]").length,
+      screen.queryAllByText(/공매·경락으로 양도했나요/).length,
+    ];
+    unmount();
+    return r;
+  };
+  it("매매(대조) 열림 · 이월과세·신축 닫힘", () => {
+    expect(show({ ...base, acquisitionCause: "purchase" })).toEqual([1, 1]);
+    // 수정 전: 두 원인 모두 [1, 1]
+    expect(show({ ...base, acquisitionCause: "carryover_gift" })).toEqual([0, 0]);
+    expect(show({ ...base, acquisitionCause: "newConstruction" })).toEqual([0, 0]);
+    // 주택 — 총액 칸·공매 토글: 매매 열림 · 이월과세 닫힘(수정 전 [1, 1])
+    expect(show({ ...base, assetKind: "housing", acquisitionCause: "purchase" })).toEqual([1, 1]);
+    expect(show({ ...base, assetKind: "housing", acquisitionCause: "carryover_gift" })).toEqual([0, 0]);
+  });
+  it("신축 건물 × 토지 취득일 분리 — 토지분 보상 총액 칸도 잔재로 열지 않는다(매매 대조는 열림)", () => {
+    const split = (cause: string) => {
+      const a = {
+        ...base, assetKind: "building", acquisitionCause: cause, occupancyApprovalDate: "2015-06-01", fixedAcquisitionPrice: "200000000",
+        hasSeperateLandAcquisitionDate: true, landAcquisitionDate: "2010-01-01", landAcquisitionPrice: "100000000", transferCause: "public_expropriation",
+      } as AssetForm;
+      const { unmount } = render(<ExpropriationBlock asset={a} onChange={() => {}} transferDate="2026-02-16" />);
+      const n = document.querySelectorAll("[data-field=splitLandCompensationTotal]").length;
+      unmount();
+      return n;
+    };
+    expect(split("purchase")).toBe(1);
+    // 수정 전 1
+    expect(split("newConstruction")).toBe(0);
+  });
 });
