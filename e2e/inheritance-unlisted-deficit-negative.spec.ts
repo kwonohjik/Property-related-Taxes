@@ -83,7 +83,7 @@ test.describe("비상장 간편: 결손·순자산 음수 직접 입력", () => 
 
     await expect(netAsset).toHaveValue("-50,000,000");
     await expect(
-      page.getByText(/음수 순자산 → 자기자본 0으로 처리 \(상증법 §55① 후단\)/),
+      page.getByText(/음수 순자산 → 영업권 계산의 자기자본은 0으로 봅니다\. .*\(상증령 §55① 전단\)/),
     ).toBeVisible();
   });
 });

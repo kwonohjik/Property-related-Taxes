@@ -25,6 +25,7 @@
  * Design: docs/02-design/features/inheritance-unlisted-stock-valuation.engine.design.md
  */
 
+import { VALUATION } from "@/lib/tax-engine/legal-codes";
 import type {
   UnlistedStockValuationInput,
   UnlistedStockValuationResult,
@@ -231,7 +232,7 @@ export function evaluateUnlistedStockV2(
   }
   if (goodwillProviso.pre2020Unsupported) warnings.push(PRE2020_PROVISO_UNSUPPORTED_MESSAGE);
 
-  // ③ = max(0, 다 + 라) — 상증령 §55① 후단 0원 하한은 §55③에 따라 영업권을 합산한 «뒤»에 건다(Q-1).
+  // ③ = max(0, 다 + 라) — 상증령 §55① 전단 0원 하한은 §55③에 따라 영업권을 합산한 «뒤»에 건다(Q-1).
   //   §55③ 단서 1~3호는 calcGoodwill이 goodwillFinal 0 → max(0, 다).
   const netAssetBeforeFloor = netAssetResult.netAssetBeforeGoodwill + goodwill.goodwillFinal;
   const netAssetZeroFloorApplied = netAssetBeforeFloor < 0;
@@ -468,7 +469,7 @@ export function evaluateUnlistedStockV2(
     appliedRules.push("상증령 §59③ — 영업권 가중평균 순손익액도 추정이익 기준 적용");
   }
   if (netAssetZeroFloorApplied) {
-    warnings.push("영업권 포함 순자산가액이 0 이하 — §55① 후단 0 처리");
+    warnings.push(`영업권 포함 순자산가액이 0 이하 — ${VALUATION.UNLISTED_NET_ASSET_ZERO_FLOOR} 0 처리`);
   }
   if (weightedNegativeFloored) {
     warnings.push("1주당 최근 3년간 순손익액 가중평균액이 음수 — §56① 후단에 따라 0으로 처리");

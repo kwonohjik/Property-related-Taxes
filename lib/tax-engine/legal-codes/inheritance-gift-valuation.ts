@@ -64,6 +64,8 @@ export const VALUATION = {
   UNLISTED_NET_ASSET_ONLY_BUSINESS_PERIOD: "상증령 §54 ④ 2호",
   /** 상증령 §55 ① — 순자산가액 산식 (자산−부채, 0 이하 시 0, 장부가액 하한) */
   UNLISTED_NET_ASSET_FORMULA: "상증령 §55 ①",
+  /** 상증령 §55 ① 전단 — 순자산가액이 0원 이하이면 0원 (영업권 합산 뒤에 건다) */
+  UNLISTED_NET_ASSET_ZERO_FLOOR: "상증령 §55① 전단",
   /** 상증령 §55 ① 후단 — §60③·§66 평가액이 장부가액(취득가액 − 감가상각비)보다 적으면 장부가액(정당한 사유 제외, 2004.1.1.~) */
   UNLISTED_NET_ASSET_BOOK_FLOOR: "상증령 §55①후단",
   /**

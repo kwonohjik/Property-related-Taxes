@@ -12,7 +12,7 @@
  * PR-2 (3년치 순손익 입력):
  *  - weightedNetIncome 단일 칸 → netIncomeY1/Y2/Y3 3칸으로 교체
  *  - 연도별 결손(적자): 토글 없이 음수 직접 입력 (CurrencyInput allowNegative). signed 값 store 저장.
- *  - 음수 순자산도 직접 입력 — 엔진에서 0 처리 (상증령 §55① 후단).
+ *  - 음수 순자산도 직접 입력 — 엔진에서 0 처리 (상증령 §55① 전단).
  *  - 가중평균 미리보기: calcCompanyWeightedNetIncome3Y import (single-source)
  */
 
@@ -621,7 +621,7 @@ export function UnlistedStockSimpleFields({
 
       {/* ③ 순자산가치 입력 */}
       <SimpleSectionCard num={3} tone="violet" title="순자산가치 입력" testid="simple-section-net-asset">
-        {/* 순자산가치 — 음수 직접 입력 허용, 0 이하는 엔진에서 0 처리 (§55① 후단) */}
+        {/* 순자산가치 — 음수 직접 입력 허용, 0 이하는 엔진에서 0 처리 (§55① 전단) */}
         <FieldCard
           label="순자산가치 (회사 전체, 영업권 포함 전)"
           required
@@ -639,7 +639,7 @@ export function UnlistedStockSimpleFields({
         </FieldCard>
         {data?.netAssetValue != null && data.netAssetValue < 0 && (
           <p className="text-caption text-amber-700 dark:text-amber-400 pl-1">
-            음수 순자산 → 자기자본 0으로 처리 (상증법 §55① 후단). 영업권이 있으면 영업권만 가산됩니다.
+            음수 순자산 → 영업권 계산의 자기자본은 0으로 봅니다. 영업권을 더한 뒤에도 0원 이하이면 순자산가액은 0원입니다 (상증령 §55① 전단).
           </p>
         )}
         {/* 영업권 자동 가산 안내 — 순손익 3년치 입력 시(미리계산 가능)에만 노출 */}

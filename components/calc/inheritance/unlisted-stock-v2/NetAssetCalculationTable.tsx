@@ -8,7 +8,7 @@
  * 산식:
  *   자산총액 (가) = ① + ② + ③ + ④ + ⑤ − ⑥ − ⑦ → ⑧ 소계
  *   부채총액 (나) = ⑨ + ⑩ + ⑪ + ⑫ + ⑬ + ⑭ + ⑮ − ⑯ − ⑰ − ⑱ → ⑲ 소계  (2025.07.10 양식)
- *   영업권 포함 전 순자산가액 (다) = ⑧ − ⑲ (0 이하 시 0)
+ *   영업권 포함 전 순자산가액 (다) = ⑧ − ⑲ (음수 가능 — 0원 하한은 영업권 합산 뒤)
  *
  * Plan: docs/00-pm/inheritance-unlisted-stock-valuation-besshi-4-buppyo-3.plan.md
  */
@@ -66,6 +66,8 @@ interface LiabilityRow {
   cellNum: string;
   sign: "+" | "−";
   description?: string;
+  /** 넣을 금액·넣지 않을 금액 안내 — 행 아래 전체 폭 */
+  note?: string;
 }
 
 const ASSET_ROWS: AssetRow[] = [
@@ -85,9 +87,9 @@ const LIABILITY_ROWS: LiabilityRow[] = [
   { key: "localIncomeTax", label: "지방소득세", cellNum: "⑫", sign: "+", description: "§17의2 3호 가" },
   { key: "dividendPayable", label: "확정 배당금·상여금", cellNum: "⑬", sign: "+", description: "§17의2 3호 나" },
   { key: "retirementProvision", label: "퇴직급여 추계액", cellNum: "⑭", sign: "+", description: "§17의2 3호 다 — 전원 퇴직 가정" },
-  { key: "otherProvision", label: "기타 (충당금 중 평가기준일 현재 비용으로 확정된 것)", cellNum: "⑮", sign: "+", description: "§17의2 4호 단서 가 — 모든 법인 적용 (보험법인 한정 아님)" },
+  { key: "otherProvision", label: "기타 (충당금 중 평가기준일 현재 비용으로 확정된 것)", cellNum: "⑮", sign: "+", description: "§17의2 3호 나·4호 단서 가", note: "사망에 따라 지급이 확정된 퇴직수당금·공로금 등 지급의무가 확정됐지만 재무상태표 부채(⑨)에 없는 금액을 넣습니다. 비용으로 확정된 충당금이 ⑨에 이미 있고 ⑰에서 빼지 않았다면 넣지 않습니다." },
   { key: "reserveExcluded", label: "제준비금", cellNum: "⑯", sign: "−", description: "§17의2 4호 본문 — 부채 차감" },
-  { key: "allowanceExcluded", label: "제충당금", cellNum: "⑰", sign: "−", description: "§17의2 4호 본문 — 부채 차감" },
+  { key: "allowanceExcluded", label: "제충당금", cellNum: "⑰", sign: "−", description: "§17의2 4호 본문 — 부채 차감", note: "비용으로 확정된 충당금은 제외합니다. 퇴직급여충당금은 퇴직보험예치금·국민연금전환금을 빼기 전 금액을 넣습니다. ② 평가차액에서 채권을 대손충당금 차감 전 금액으로 평가했다면 그 대손충당금은 넣지 않습니다." },
   { key: "deferredTaxAdjustment", label: "이연법인세대 등", cellNum: "⑱", sign: "−" },
 ];
 
@@ -185,7 +187,7 @@ export function NetAssetCalculationTable({
       (effectiveRaw.insuranceReservePolicy ?? 0) +
       (effectiveRaw.insuranceExtraordinaryReserve ?? 0) +
       (effectiveRaw.insuranceSurrenderReserve ?? 0);
-    // 다 = 사실값(음수 가능) — §55① 후단 0원 하한은 영업권 합산 뒤 ③에서 건다(§55③ · Q-1)
+    // 다 = 사실값(음수 가능) — §55① 전단 0원 하한은 영업권 합산 뒤 ③에서 건다(§55③ · Q-1)
     const n = a - l;
     return { totalAssets: a, totalLiabilities: l, netAssetBeforeGoodwill: n };
   }, [effectiveRaw]);
@@ -204,7 +206,7 @@ export function NetAssetCalculationTable({
       }
     >
       <p className="text-caption text-violet-700 dark:text-violet-300/80">
-        자산총액 ⑧ − 부채총액 ⑲ = 다.영업권 포함 전 순자산가액 (§55① 후단 — 0 이하 시 0)
+        자산총액 ⑧ − 부채총액 ⑲ = 다.영업권 포함 전 순자산가액 (영업권을 더한 뒤 0원 이하이면 0원 — §55① 전단)
       </p>
 
       {/* 자산총액 표 */}
@@ -276,25 +278,32 @@ export function NetAssetCalculationTable({
       <div className="rounded border border-rose-200 bg-rose-50/60 p-2 space-y-1 dark:bg-rose-950/40">
         <p className="text-caption font-semibold text-rose-800 dark:text-rose-200">나. 부채총액</p>
         {LIABILITY_ROWS.map((row) => (
-          <div key={row.key} className="grid grid-cols-[16rem_1fr] items-center gap-2 py-0.5">
-            <div className="text-caption">
-              <span className={`font-mono ${row.sign === "+" ? "text-rose-700 dark:text-rose-300" : "text-emerald-700 dark:text-emerald-300"}`}>
-                {row.cellNum} {row.sign}
-              </span>{" "}
-              {row.label}
-              {row.description && (
-                <span className="block text-micro text-gray-600 dark:text-gray-400">({row.description})</span>
-              )}
+          <div key={row.key}>
+            <div className="grid grid-cols-[16rem_1fr] items-center gap-2 py-0.5">
+              <div className="text-caption">
+                <span className={`font-mono ${row.sign === "+" ? "text-rose-700 dark:text-rose-300" : "text-emerald-700 dark:text-emerald-300"}`}>
+                  {row.cellNum} {row.sign}
+                </span>{" "}
+                {row.label}
+                {row.description && (
+                  <span className="block text-micro text-gray-600 dark:text-gray-400">({row.description})</span>
+                )}
+              </div>
+              <CurrencyInput
+                label={row.label}
+                hideLabel
+                allowNegative={SIGNED_NET_ASSET_KEYS.has(row.key)}
+                value={String(netAssetValueRaw[row.key] || "")}
+                onChange={(v) => update(row.key, parseAmount(v))}
+                placeholder="0"
+                hideUnit
+              />
             </div>
-            <CurrencyInput
-              label={row.label}
-              hideLabel
-              allowNegative={SIGNED_NET_ASSET_KEYS.has(row.key)}
-              value={String(netAssetValueRaw[row.key] || "")}
-              onChange={(v) => update(row.key, parseAmount(v))}
-              placeholder="0"
-              hideUnit
-            />
+            {row.note && (
+              <p data-testid={`net-asset-note-${row.key}`} className="pb-1 text-micro text-gray-600 dark:text-gray-400">
+                {row.note}
+              </p>
+            )}
           </div>
         ))}
         <div className="border-t border-rose-300 pt-1 mt-1 flex justify-between text-caption font-bold text-rose-900 dark:text-rose-200">
@@ -303,19 +312,23 @@ export function NetAssetCalculationTable({
         </div>
       </div>
 
-      {/* PR-M: 보험법인 부채 가산 (§17의2 4호 단서 나·다) */}
+      {/* PR-M: 보험법인 준비금 (§17의2 4호 단서 나·다 — 부채에서 차감하지 않는 준비금) */}
       <ToggleCard
         lawLinks="상증법"
         tone="violet"
         title="보험사업·보험회사 여부"
-        description="해당 시 책임준비금·비상위험준비금·해약환급금준비금을 부채에 가산 (§17의2 4호 단서 나·다)"
+        description="책임준비금·비상위험준비금·해약환급금준비금은 부채에서 빼지 않습니다 (§17의2 4호 단서 나·다). 재무상태표 부채(⑨)에 들어 있지 않은 금액만 넣습니다"
         checked={insuranceCompanyOpen}
         onCheckedChange={toggleInsuranceCompany}
         variant="card"
       >
         <div className="space-y-1.5">
           <p className="text-caption text-violet-700 dark:text-violet-300/80">
-            ※ 일반 충당금 ⑮ (§17의2 4호 단서 가)는 모든 법인 적용. 본 토글은 보험사업법인·보험회사에 한정 적용.
+            ※ 재무상태표 부채(⑨)에 이미 들어 있는 준비금을 여기에 또 넣으면 두 번 더해집니다. ⑯ 제준비금에도 넣지 않습니다.
+          </p>
+          <p data-testid="insurance-reserve-equity-notice" className="text-caption text-amber-700 dark:text-amber-300">
+            확인 필요: 이익처분으로 자본에 적립한 비상위험준비금·해약환급금준비금(법인세법 §31②·§32①)을 부채에 더하는지는
+            법령·해석에서 확인하지 못했습니다.
           </p>
           <div className="grid grid-cols-[24rem_1fr] items-center gap-2 py-0.5">
             <div className="text-caption">

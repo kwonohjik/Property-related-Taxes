@@ -99,7 +99,7 @@ const NET_ASSET_ONLY_OPTIONS: RadioCardOption<UnlistedNetAssetOnlyReason>[] = [
   {
     value: "stock_holding_80",
     label: "5호 — 주식 등 가액 80% 이상",
-    description: "법인 자산총액 중 주식 등 가액 80% 이상 (KoreanLaw 검증: 4호 삭제 → 5호)",
+    description: "법인 자산총액 중 주식 등 가액 80% 이상",
     hint: "가중평균 < 1주당 순자산가치인 경우만 순자산가치 적용 (단서)",
   },
   {
@@ -551,7 +551,7 @@ export function CorporateInfoSection({
               순자산가치만 평가 — 사유 선택 (상증령 §54④)
             </p>
             <p className="text-caption text-rose-700 dark:text-rose-300">
-              ※ KoreanLaw 검증: 4호 삭제 → 5호 (주식 80%). 1·2·6호 무조건 / 3·5호 단서 (가중평균 &lt; 순자산일 때만)
+              1·2·6호는 조건 없이 순자산가치로 평가합니다. 3·5호는 가중평균한 가액이 1주당 순자산가치보다 낮을 때만 순자산가치로 평가합니다.
             </p>
             <RadioCardGroup<UnlistedNetAssetOnlyReason>
               name="v2-netAssetOnlyReason"
