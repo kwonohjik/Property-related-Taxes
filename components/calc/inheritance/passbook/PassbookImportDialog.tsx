@@ -17,6 +17,7 @@ import type { PresumedInheritanceItem } from "@/lib/tax-engine/types/inheritance
 import { PassbookColumnMapper } from "./PassbookColumnMapper";
 import { PassbookDepositTable } from "./PassbookDepositTable";
 import { PassbookFormula } from "./PassbookFormula";
+import { PassbookScanList, downloadTable } from "./PassbookScanList";
 import type { PassbookImportState } from "./usePassbookImport";
 
 const UNIT_LABEL: Record<number, string> = { 1: "원", 1000: "천원", 1000000: "백만원" };
@@ -25,7 +26,7 @@ const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 function warningsOf(state: PassbookImportState): string[] {
   const { statement, result } = state;
   if (!result) return [];
-  const out: string[] = [];
+  const out: string[] = state.tables.flatMap(({ table }) => (table.notes ?? []).map((n) => `${table.source}: ${n}`));
   for (const a of statement.accounts) {
     if (a.balanceMismatches.length > 0) {
       const m = a.balanceMismatches[0];
@@ -85,7 +86,7 @@ export function PassbookImportDialog({
   const other2Y = Math.max(0, item.amountWithin2Y - prev2Y);
   const needsMode = !prev && other1Y + other2Y > 0;
   const keepOther = !needsMode || mode === "add";
-  const canApply = !!result && !state.needsMapping && state.confirmed && (!needsMode || mode !== "");
+  const canApply = !!result && !state.needsMapping && state.scans.length === 0 && state.confirmed && (!needsMode || mode !== "");
 
   const apply = () => {
     if (!result) return;
@@ -108,7 +109,7 @@ export function PassbookImportDialog({
           <ToneCard tone="sky" sectionNum={1} title="거래내역 파일">
             <p className="text-xs text-muted-foreground">
               피상속인 명의의 모든 통장·증권계좌 거래내역을 함께 올리세요(엑셀·CSV·글자가 있는 PDF). 필요한 기간: {period.from2Y} ~ {period.to} (1년 이내는 {period.from1Y}부터).
-              파일은 이 브라우저 안에서만 읽고 서버로 보내지 않습니다.
+              파일은 이 브라우저 안에서만 읽고 서버로 보내지 않습니다(스캔 PDF에서 「AI로 읽기」를 누를 때만 예외).
             </p>
             <Button type="button" variant="outline" size="sm" disabled={state.loading} onClick={() => inputRef.current?.click()} data-testid="passbook-pick">
               {state.loading ? "읽는 중…" : "파일 선택(여러 개)"}
@@ -132,6 +133,9 @@ export function PassbookImportDialog({
                     <span className="truncate">{table.source === fileName.replace(/\.[^.]+$/, "") ? fileName : table.source}</span>
                     <span className="flex shrink-0 items-center gap-2">
                       {map && <span className="text-muted-foreground">단위 {UNIT_LABEL[map.unit]}</span>}
+                      {table.fromScan && (
+                        <Button type="button" variant="outline" size="xs" onClick={() => void downloadTable(table)} data-testid="passbook-scan-download">엑셀로 받아 고치기</Button>
+                      )}
                       {map && (
                         <Button type="button" variant="outline" size="xs" onClick={() => state.setMap(table.key, null)}>열 다시 지정</Button>
                       )}
@@ -141,6 +145,7 @@ export function PassbookImportDialog({
                 ))}
               </ul>
             )}
+            <PassbookScanList state={state} />
             {tables.filter((t) => !t.map).map(({ table }) => (
               <PassbookColumnMapper key={table.key} table={table} onSubmit={(map) => state.setMap(table.key, map)} />
             ))}
@@ -173,6 +178,16 @@ export function PassbookImportDialog({
                 {(warnings.length > 0 || statement.unreadable.length > 0) && (
                   <div className="space-y-1 text-xs text-amber-800 dark:text-amber-300" data-testid="passbook-warnings">
                     {warnings.map((w) => <p key={w}>· {w}</p>)}
+                    {statement.accounts.filter((a) => a.balanceMismatches.length > 1).map((a) => (
+                      <details key={a.id}>
+                        <summary>· {a.name}: 잔액이 맞지 않는 줄 {a.balanceMismatches.length}건 — 눌러서 확인하세요.</summary>
+                        <ul className="mt-1 max-h-40 space-y-0.5 overflow-y-auto pl-3">
+                          {a.balanceMismatches.map((m, i) => (
+                            <li key={i}>{m.date}: 계산한 잔액 {won(m.expected)}, 파일의 잔액 {won(m.actual)}</li>
+                          ))}
+                        </ul>
+                      </details>
+                    ))}
                     {statement.unreadable.length > 0 && (
                       <details>
                         <summary>· 읽지 못해 계산에서 빠진 행 {statement.unreadable.length}건 — 눌러서 확인하세요.</summary>
