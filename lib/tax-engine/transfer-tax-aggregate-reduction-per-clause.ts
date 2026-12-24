@@ -6,7 +6,7 @@
 
 import { applyRate, safeMultiplyThenDivide } from "./tax-utils";
 import type { TransferTaxResult } from "./transfer-tax";
-import type { SplitPartKey } from "./transfer-tax-split-part-seeds";
+import type { SplitPartKey } from "./transfer-tax-split-part-key";
 import type { ReducibleIncomeBucket } from "./types/transfer-result.types";
 import type { ReductionClauseRow, TransferTaxItemInput } from "./types/transfer-aggregate.types";
 import type { ClauseTaxEcho } from "./transfer-tax-aggregate-group-tax";
@@ -161,11 +161,13 @@ function wholeAssetPartSlicesOf(
   if (ctx.assetClauseKeys[i].length <= 1) return undefined;
   const { result } = record;
   if (!WHOLE_ASSET_PART_TYPES.has(result.reductionTypeApplied ?? "")) return undefined;
-  if (result.publicExpropriationDetail?.partWise) return undefined;
+  const partWise = result.publicExpropriationDetail?.partWise;
+  // 다필지는 요건을 채운 필지마다 소득 전부가 감면대상이라 그 필지들만 같은 방식으로 나눈다.
+  if (partWise && !partWise.parcels) return undefined;
   const byKind = ctx.assetPartClauseKeys?.[i] ?? {};
   // §155⑳ 특례 자산의 주택분·배율 초과분 파트는 재지 않았다.
   if (byKind.housing) return undefined;
-  const kinds = (Object.keys(byKind) as PartKind[]).sort();
+  const kinds = (Object.keys(byKind) as PartKind[]).filter((k) => !partWise?.parcels || partWise.parcels.eligibleKeys.includes(k)).sort();
   if (kinds.some((k) => byKind[k]?.length !== 1)) return undefined;
   const buckets = bucketsOfRecord(record);
   const incomeOf = (k: PartKind) => ctx.assetPartIncome?.[i]?.[k] ?? 0;
@@ -184,8 +186,11 @@ export function reductionSpansClauses(i: number, record: AggregateAssetRecord, c
 }
 
 /** §77 감면소득이 생긴 파트 종류(5B `partWise`). */
-export const reducedPartKindsOf = (partWise: { eligiblePart: "land" | "building" }): readonly PartKind[] =>
-  partWise.eligiblePart === "land" ? ["land", "non_business_land"] : ["building"];
+type ReducedPart = Pick<NonNullable<NonNullable<TransferTaxResult["publicExpropriationDetail"]>["partWise"]>, "eligiblePart" | "parcels">;
+export const reducedPartKindsOf = (partWise: ReducedPart): readonly PartKind[] =>
+  partWise.parcels
+    ? partWise.parcels.eligibleKeys
+    : partWise.eligiblePart === "land" ? ["land", "non_business_land"] : ["building"];
 const partBasicOfKinds = (kinds: readonly PartKind[], basicByKind: Partial<Record<PartKind, number>>) =>
   kinds.reduce((s, k) => s + (basicByKind[k] ?? 0), 0);
 

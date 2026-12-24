@@ -5,6 +5,9 @@ import type { TransferTaxInput } from "./types/transfer.types";
 import type { SplitGainResult } from "./types/transfer-split-gain.types";
 import { clauseBucketKey, provisoMergeId } from "./transfer-tax-rate-clause";
 import type { SplitPartRateResult, SplitRatePart } from "./transfer-tax-split-rate";
+import { splitPartKeyOf } from "./transfer-tax-split-part-key";
+import type { SplitPartKey } from "./transfer-tax-split-part-key";
+import type { ParcelRatePart } from "./transfer-tax-parcel-rate-parts";
 
 /**
  * 조특법 §77① 감면율 — 경계는 **2025-01-01 양도분**이다.
@@ -99,7 +102,24 @@ export interface PublicExpropriationReductionInput {
    * 5B — 토지·건물을 따로 취득한 자산의 파트별 취득일·양도소득금액. 주면 「소급 2년 이전 취득」 요건을 파트마다 판정한다
    * (`acquisitionDate`보다 우선). 미제공이면 종전대로 `acquisitionDate` 하나로 자산 전체를 판정한다.
    */
-  parts?: PublicExpropriationParts;
+  parts?: PublicExpropriationParts | ParcelExpropriationParts;
+}
+
+/**
+ * 다필지 — 필지마다 취득일이 달라 「소급 2년 이전 취득」 요건 충족이 갈린 자산(사용자 결정 2026-12-25). 충족한 필지의 소득만 감면대상이다.
+ * 갈리지 않으면 만들지 않는다(`buildParcelExpropriationParts`) — 종전대로 `acquisitionDate` 하나로 판정한다.
+ */
+export interface ParcelExpropriationParts {
+  parcels: {
+    /** 요건을 채운 필지의 양도소득금액 합(다른 필지의 차손을 통산한 뒤) */
+    eligibleIncome: number;
+    /** 요건을 채운 세율 파트의 키 — 다건 집계가 감면소득의 소속 파트를 찾는다 */
+    eligibleKeys: SplitPartKey[];
+    /** 표시 이름 — 「필지 1·3」 */
+    eligibleName: string;
+    excludedName: string;
+    clauseBasis?: PartClauseBasis;
+  };
 }
 
 /** 5B 파트 입력 — `income`은 그 파트의 양도소득금액(과세 양도차익 − 장기보유특별공제) */
@@ -123,6 +143,11 @@ export interface PartClauseBasis {
   basicDeduction: number;
   /** 과세표준에서 장기거주주택 초과분이 빠졌는가 — C에는 넣지 않되 (B − C) ÷ D가 1을 넘지 않게 한다(계획서 Q-10) */
   hasLongResidenceExcess?: boolean;
+  /**
+   * 다필지 — 감면 필지가 둘 이상의 호에 걸칠 때 호마다의 값(위 값은 그 합). 보상이 한 가지(현금 또는 채권)면 호마다 감면세액을 구해 더한다.
+   * 현금·채권이 섞이면 필지별 보상 구성을 알 수 없어 합계로 한 번 계산한다.
+   */
+  clauses?: { calculatedTax: number; taxBase: number; basicDeduction: number; income: number }[];
 }
 
 export interface PublicExpropriationReductionResult {
@@ -163,7 +188,9 @@ export interface PublicExpropriationReductionResult {
    * `breakdown`의 현금·채권분 소득은 `eligibleIncome`을, 기본공제는 `basicDeductionOnExcluded`를 뺀 나머지를 기준으로 한다.
    */
   partWise?: {
-    eligiblePart: "land" | "building";
+    eligiblePart: "land" | "building" | "parcels";
+    /** 다필지(`eligiblePart === "parcels"`) — 요건을 채운 파트의 키와 표시 이름 */
+    parcels?: Pick<ParcelExpropriationParts["parcels"], "eligibleKeys" | "eligibleName" | "excludedName">;
     /** 감면대상 파트의 양도소득금액 */
     eligibleIncome: number;
     /** 감면 제외 파트의 양도소득금액(= 자산 양도소득금액 − 감면대상분) */
@@ -172,6 +199,8 @@ export interface PublicExpropriationReductionResult {
     basicDeductionOnExcluded: number;
     /** 감면대상 파트가 속한 호의 산출세액·과세표준 — 있으면 §90①의 A·D로 쓴다(호별 산정, Q-F2c). */
     clauseBasis?: PartClauseBasis;
+    /** 다필지 — 감면 필지가 둘 이상의 호에 걸쳐 호마다 구한 감면세액(합 = `rawReductionAmount`) */
+    clauseReductions?: { calculatedTax: number; taxBase: number; reducibleIncome: number; amount: number }[];
   };
 }
 
@@ -208,9 +237,7 @@ export function calculatePublicExpropriationReduction(
 
   // 조특법 §77①: 사업인정고시일(고시 전 양도 시 양도일)부터 소급 2년 이전에 취득한 토지등에 한정.
   // acquisitionDate 미제공 시 검증 불가로 통과(하위호환) — 메인 파이프라인은 자산 취득일을 전달한다.
-  const acqBaselineDate =
-    input.transferDate < input.businessApprovalDate ? input.transferDate : input.businessApprovalDate;
-  const acqCutoff = subYears(acqBaselineDate, 2);
+  const acqCutoff = expropriationAcqCutoff(input.transferDate, input.businessApprovalDate);
   let failsAcqRequirement = input.acquisitionDate !== undefined && input.acquisitionDate > acqCutoff;
   // 5B — 문언 「2년 이전에 취득한 토지등을 양도함으로써 발생하는 소득」을 토지·건물 각각에 적용한다(2026-10-11 사용자 결정 —
   //   파트별 판정을 정면으로 다룬 해석례 없음, 확인 필요 고지). 한 파트만 충족하면 그 파트의 양도소득금액만 감면대상이고,
@@ -219,17 +246,25 @@ export function calculatePublicExpropriationReduction(
   let basicDeductionInput = input.basicDeduction;
   let partWise: PublicExpropriationReductionResult["partWise"];
   if (input.parts) {
-    const landOk = input.parts.land.acquisitionDate <= acqCutoff;
-    const buildingOk = input.parts.building.acquisitionDate <= acqCutoff;
-    failsAcqRequirement = !landOk && !buildingOk;
-    if (landOk !== buildingOk) {
-      const eligiblePart = landOk ? "land" : "building";
-      const eligibleIncome = Math.min(Math.max(0, input.parts[eligiblePart].income), input.transferIncome);
+    let eligible: { part: "land" | "building" | "parcels"; income: number; clauseBasis?: PartClauseBasis } | undefined;
+    if ("parcels" in input.parts) {
+      // 다필지 — 필지별 판정은 `buildParcelRateParts`가 같은 기준일로 마쳤다(갈린 자산만 온다).
+      const p = input.parts.parcels;
+      failsAcqRequirement = false;
+      eligible = { part: "parcels", income: p.eligibleIncome, clauseBasis: p.clauseBasis };
+    } else {
+      const landOk = input.parts.land.acquisitionDate <= acqCutoff;
+      const buildingOk = input.parts.building.acquisitionDate <= acqCutoff;
+      failsAcqRequirement = !landOk && !buildingOk;
+      if (landOk !== buildingOk) eligible = { part: landOk ? "land" : "building", ...input.parts[landOk ? "land" : "building"] };
+    }
+    if (eligible) {
+      const eligibleIncome = Math.min(Math.max(0, eligible.income), input.transferIncome);
       const excludedIncome = input.transferIncome - eligibleIncome;
       const basicDeductionOnExcluded = Math.min(Math.max(0, input.basicDeduction), excludedIncome);
       transferIncome = eligibleIncome;
       basicDeductionInput = input.basicDeduction - basicDeductionOnExcluded;
-      const clauseBasis = input.parts[eligiblePart].clauseBasis;
+      const clauseBasis = eligible.clauseBasis;
       if (clauseBasis && clauseBasis.taxBase > 0) {
         basicDeductionInput = Math.min(
           clauseBasis.hasLongResidenceExcess ? Math.max(clauseBasis.basicDeduction, eligibleIncome - clauseBasis.taxBase) : clauseBasis.basicDeduction,
@@ -237,7 +272,10 @@ export function calculatePublicExpropriationReduction(
         );
       }
       partWise = {
-        eligiblePart,
+        eligiblePart: eligible.part,
+        ...("parcels" in input.parts
+          ? { parcels: { eligibleKeys: input.parts.parcels.eligibleKeys, eligibleName: input.parts.parcels.eligibleName, excludedName: input.parts.parcels.excludedName } }
+          : {}),
         eligibleIncome,
         excludedIncome,
         basicDeductionOnExcluded:
@@ -369,11 +407,23 @@ export function calculatePublicExpropriationReduction(
   // ── ④ 감면세액 = 산출세액 × 감면대상소득금액 / 과세표준 ──
   //   감면대상 파트의 호가 따로 있으면 그 호의 산출세액·과세표준(호별 산정 — Q-F2c).
   const basis = partWise?.clauseBasis;
-  const rawReductionAmount = safeMultiplyThenDivide(
-    basis?.calculatedTax ?? input.calculatedTax,
-    reducibleIncome,
-    basis?.taxBase ?? input.taxBase,
-  );
+  const clauseReductions =
+    basis?.clauses && (onlyCash || onlyBond)
+      ? basis.clauses
+          .filter((c) => c.taxBase > 0)
+          .map((c) => {
+            const reducible = applyRate(Math.max(0, c.income - c.basicDeduction), onlyCash ? cashRate : bondRate);
+            return { calculatedTax: c.calculatedTax, taxBase: c.taxBase, reducibleIncome: reducible, amount: safeMultiplyThenDivide(c.calculatedTax, reducible, c.taxBase) };
+          })
+      : undefined;
+  if (partWise && clauseReductions) partWise.clauseReductions = clauseReductions;
+  const rawReductionAmount = clauseReductions
+    ? clauseReductions.reduce((s, c) => s + c.amount, 0)
+    : safeMultiplyThenDivide(
+        basis?.calculatedTax ?? input.calculatedTax,
+        reducibleIncome,
+        basis?.taxBase ?? input.taxBase,
+      );
 
   // ── ⑤ 연간 한도(조특법 §133② — 양도연도별) capping ──
   const cappedByAnnualLimit = rawReductionAmount > annualLimit;
@@ -457,8 +507,9 @@ export function buildPublicExpropriationParts(
     useLandCause ? input.landDecedentAcquisitionDate : input.decedentAcquisitionDate,
     input.nonHeirBequest,
   )!;
-  const landBasis = partClauseBasisOf(partTax, ["land", "non_business_land"], input.transferDate);
-  const buildingBasis = partClauseBasisOf(partTax, ["building"], input.transferDate);
+  const isKind = (...kinds: SplitRatePart["kind"][]) => (i: number) => kinds.includes(partTax!.parts[i].kind);
+  const landBasis = partClauseBasisOf(partTax, isKind("land", "non_business_land"), input.transferDate);
+  const buildingBasis = partClauseBasisOf(partTax, isKind("building"), input.transferDate);
   return {
     land: { acquisitionDate: landDate, income: income(splitDetail.land), ...(landBasis ? { clauseBasis: landBasis } : {}) },
     building: {
@@ -486,25 +537,66 @@ export function publicExpropriationReducedPart(
   if (r.cashCompensation + r.bondCompensation <= 0 || input.transferDate > PUBLIC_EXPROPRIATION_SUNSET) return undefined;
   const parts = buildPublicExpropriationParts(input, splitDetail);
   if (!parts) return undefined;
-  const acqCutoff = subYears(input.transferDate < r.businessApprovalDate ? input.transferDate : r.businessApprovalDate, 2);
+  const acqCutoff = expropriationAcqCutoff(input.transferDate, r.businessApprovalDate);
   const landOk = parts.land.acquisitionDate <= acqCutoff;
   const buildingOk = parts.building.acquisitionDate <= acqCutoff;
   return landOk === buildingOk ? undefined : landOk ? "land" : "building";
 }
 
+/** §77① 「사업인정고시일(고시 전 양도면 양도일)부터 소급하여 2년」이 되는 날 — 이날까지 취득한 토지등이 감면대상이다. */
+const expropriationAcqCutoff = (transferDate: Date, businessApprovalDate: Date): Date =>
+  subYears(transferDate < businessApprovalDate ? transferDate : businessApprovalDate, 2);
+
 /**
- * 파트 종류(`kinds`)가 속한 §104⑤2호 호 버킷의 산출세액·과세표준 합.
+ * 다필지 — 필지 취득일이 §77① 취득 시기 요건을 채우는지 가르는 술어. 이 감면을 신청하지 않았거나 받을 수 없는 자산(미등기 §129② ·
+ * 보상액 없음 · 일몰 후)이면 `undefined`(필지를 가를 이유가 없다). 상속·유증의 취득일은 자산 단위 판정과 같은 규칙이다(§77⑨).
+ */
+export function parcelExpropriationEligibility(input: TransferTaxInput): ((parcelAcquisitionDate: Date) => boolean) | undefined {
+  const r = input.reductions?.find((x) => x.type === "public_expropriation");
+  if (!r || r.type !== "public_expropriation" || input.isUnregistered) return undefined;
+  if (r.cashCompensation + r.bondCompensation <= 0 || input.transferDate > PUBLIC_EXPROPRIATION_SUNSET) return undefined;
+  const cutoff = expropriationAcqCutoff(input.transferDate, r.businessApprovalDate);
+  return (date) => inheritedAcquisitionDate(input.acquisitionCause, date, input.decedentAcquisitionDate, input.nonHeirBequest)! <= cutoff;
+}
+
+/**
+ * 다필지 §77 입력 — 필지별 판정이 갈린 자산(`ParcelRatePart.expropriationEligible`)만 만든다. 소득은 세액 계산이 차손을 통산한 뒤의 값이다.
+ * 감면 필지가 둘 이상의 호에 걸치면 그 호들의 산출세액·과세표준 합을 쓴다 — 감면이 없는 필지만 속한 호(단기세율 등)는 빠진다.
+ */
+export function buildParcelExpropriationParts(
+  rateParts: readonly ParcelRatePart[] | undefined,
+  partTax: SplitPartRateResult | undefined,
+  transferDate: Date,
+): ParcelExpropriationParts | undefined {
+  if (!partTax || !rateParts?.some((p) => p.expropriationEligible !== undefined)) return undefined;
+  const isEligible = (i: number) => rateParts[i].expropriationEligible === true;
+  const nameOf = (want: boolean) => `필지 ${[...new Set(rateParts.filter((p) => p.expropriationEligible === want).flatMap((p) => p.parcelNos))].join("·")}`;
+  const clauseBasis = partClauseBasisOf(partTax, isEligible, transferDate, true);
+  return {
+    parcels: {
+      eligibleIncome: partTax.parts.reduce((s, p, i) => s + (isEligible(i) ? p.income : 0), 0),
+      eligibleKeys: rateParts.filter((_, i) => isEligible(i)).map(splitPartKeyOf),
+      eligibleName: nameOf(true),
+      excludedName: nameOf(false),
+      ...(clauseBasis ? { clauseBasis } : {}),
+    },
+  };
+}
+
+/**
+ * 감면 파트(`isOwn`)가 속한 §104⑤2호 호 버킷의 산출세액·과세표준 합.
  *
  * 자산 세액이 파트별 세율 합계(§104⑤2호)이고 파트가 둘 이상의 호에 걸칠 때만 낸다 — 합산 누진(1호)이 이기거나
  * 모든 파트가 한 호면 호별 = 자산 전체라 산정할 것이 없다(다건의 「전체 누진 채택 시 합산 유지」 F-9 Q-2와 같다). 파트가 둘 이상의 호에 걸치면
- * (주택 토지 + 배율 초과분) 귀속할 수 없어 내지 않는다. 키는 `evaluateSplitPartTax`의 묶음과 같은
+ * (주택 토지 + 배율 초과분) 귀속할 수 없어 내지 않는다(`allowSeveral`이면 그 호들의 합 — 다필지). 키는 `evaluateSplitPartTax`의 묶음과 같은
  * `provisoMergeId(clauseBucketKey(…, 파트 순번, …), …, 양도일, 파트 순번)`이다 — 파트 배열은 그 묶음의 순서 그대로다
  * (§104⑤2호 단서 시행 전 양도의 복수 호 파트는 따로 — `transfer-tax-rate-clause.ts` `provisoMergeId`).
  */
 function partClauseBasisOf(
   partTax: SplitPartRateResult | undefined,
-  kinds: readonly SplitRatePart["kind"][],
+  isOwn: (index: number) => boolean,
   transferDate: Date,
+  allowSeveral = false,
 ): PartClauseBasis | undefined {
   // §155⑳ 특례 자산(주택분 파트)은 토지·건물 귀속이 성립하지 않는다.
   if (!partTax || partTax.chosen !== "per_asset" || partTax.parts.some((p) => p.kind === "housing")) return undefined;
@@ -513,17 +605,29 @@ function partClauseBasisOf(
   );
   // 모든 파트가 한 호면 그 호 = 자산 전체라 종전 산식과 같다 — 싣지 않는다(카드의 「호별 산정」 안내가 틀려진다).
   if (new Set(keys).size <= 1) return undefined;
-  const own = new Set(keys.filter((_, i) => kinds.includes(partTax.parts[i].kind)));
-  if (own.size !== 1) return undefined;
-  const [key] = own;
+  const own = new Set(keys.filter((_, i) => isOwn(i)));
+  if (allowSeveral ? own.size === 0 : own.size !== 1) return undefined;
+  const clauses =
+    own.size > 1
+      ? [...own].map((key) => {
+          const sum = (pick: (p: SplitRatePart) => number, only: boolean) => partTax.parts.reduce((s, p, i) => s + (keys[i] === key && (!only || isOwn(i)) ? pick(p) : 0), 0);
+          return {
+            calculatedTax: sum((p) => p.calculatedTax, false),
+            taxBase: sum((p) => p.taxBase, false),
+            basicDeduction: sum((p) => p.allocatedBasicDeduction, true),
+            income: sum((p) => p.income, true),
+          };
+        })
+      : undefined;
   return partTax.parts.reduce<PartClauseBasis>(
     (acc, p, i) => ({
-      calculatedTax: acc.calculatedTax + (keys[i] === key ? p.calculatedTax : 0),
-      taxBase: acc.taxBase + (keys[i] === key ? p.taxBase : 0),
-      basicDeduction: acc.basicDeduction + (kinds.includes(p.kind) ? p.allocatedBasicDeduction - (p.longResidenceBasic ?? 0) : 0),
+      calculatedTax: acc.calculatedTax + (own.has(keys[i]) ? p.calculatedTax : 0),
+      taxBase: acc.taxBase + (own.has(keys[i]) ? p.taxBase : 0),
+      basicDeduction: acc.basicDeduction + (isOwn(i) ? p.allocatedBasicDeduction - (p.longResidenceBasic ?? 0) : 0),
+      ...(acc.clauses ? { clauses: acc.clauses } : {}),
       ...(acc.hasLongResidenceExcess || p.longResidenceBasic ? { hasLongResidenceExcess: true } : {}),
     }),
-    { calculatedTax: 0, taxBase: 0, basicDeduction: 0 },
+    { calculatedTax: 0, taxBase: 0, basicDeduction: 0, ...(clauses ? { clauses } : {}) },
   );
 }
 
@@ -570,12 +674,29 @@ export const NON_HEIR_BEQUEST_77_NOTE =
   "상속개시일로 판정했습니다 — 조세특례제한법에는 상속에 유증을 포함한다는 규정이 없다는 조세심판원 판단(조심2021구1132 · " +
   "조심2023중10792, 자경농지 사안)을 따랐습니다. 이 조문에 대한 정면 해석은 확인하지 못했습니다 — 확인 필요";
 
+/** 감면대상 · 감면 제외 파트의 표시 이름 — 「토지분」·「건물분」, 다필지면 「필지 1·3」·「필지 2」. */
+export function expropriationPartNames(
+  pw: Pick<NonNullable<PublicExpropriationReductionResult["partWise"]>, "eligiblePart" | "parcels">,
+): { eligible: string; excluded: string } {
+  if (pw.parcels) return { eligible: pw.parcels.eligibleName, excluded: pw.parcels.excludedName };
+  return pw.eligiblePart === "land" ? { eligible: "토지분", excluded: "건물분" } : { eligible: "건물분", excluded: "토지분" };
+}
+
 /** 5B 고지 — 파트별 판정으로 감면대상을 한 파트로 한정했을 때. 결과 조립(`transfer-tax-normal-return.ts`)이 경고에 싣는다. */
 export function publicExpropriationPartWiseNotice(
   detail: Pick<PublicExpropriationReductionResult, "isEligible" | "partWise"> | undefined,
 ): string | null {
   const pw = detail?.isEligible ? detail.partWise : undefined;
   if (!pw) return null;
+  const { eligible, excluded } = expropriationPartNames(pw);
+  if (pw.parcels) {
+    return (
+      `필지마다 취득일이 달라 「조세특례제한법」 제77조 제1항의 「사업인정고시일부터 소급하여 2년 이전에 취득한 토지등」 요건을 필지별로 판정했습니다 — ` +
+      `요건을 충족한 ${eligible}의 양도소득금액만 감면대상으로 하고, ${excluded}은(는) 감면하지 않았습니다` +
+      `(기본공제는 「소득세법」 제103조 제2항에 따라 감면이 없는 필지에서 먼저 공제).` +
+      (pw.eligibleIncome === 0 ? ` ${eligible}의 양도소득금액이 0 이하(양도차손)여서 감면소득금액이 없습니다.` : "")
+    );
+  }
   const [ok, ng] = pw.eligiblePart === "land" ? ["토지", "건물"] : ["건물", "토지"];
   return (
     `토지와 건물의 취득일이 달라 「조세특례제한법」 제77조 제1항의 「사업인정고시일부터 소급하여 2년 이전에 취득한 토지등」 요건을 ` +

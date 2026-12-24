@@ -39,6 +39,7 @@ import {
 import {
   type PublicExpropriationReductionResult,
   type PublicExpropriationParts,
+  type ParcelExpropriationParts,
   calculatePublicExpropriationReduction,
   NON_HEIR_BEQUEST_77_NOTE,
 } from "./public-expropriation-reduction";
@@ -179,7 +180,7 @@ export function calcReductions(
   /** 조특법 §129② — 미등기양도자산이면 감면 전부 미적용 (D15) */
   isUnregistered?: boolean,
   /** 5B — 토지·건물 분리 자산의 §77 파트별 판정 입력(`buildPublicExpropriationParts`) */
-  publicExpropriationParts?: PublicExpropriationParts,
+  publicExpropriationParts?: PublicExpropriationParts | ParcelExpropriationParts,
   /**
    * §77①·§77의3 취득일 — 상속이면 피상속인 취득일(조특법 §77⑨·§77의3③, `expropriationAcquisitionDate`).
    * 미제공이면 `acquisitionDate`. §77의2(대토보상)·자경농지 등 다른 감면은 계속 `acquisitionDate`를 쓴다.

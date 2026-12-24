@@ -9,6 +9,7 @@
 import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
+import { expropriationPartNames } from "@/lib/tax-engine/public-expropriation-reduction";
 import { NEW_99_3_ADDENDA_6762, NEW_HOUSING_SUB_ARTICLE } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { Frac, FormulaText } from "@/components/calc/results/shared/FormulaParts";
 import { ReductionDetailWarnings } from "@/components/calc/results/transfer/ReductionDetailWarnings";
@@ -203,10 +204,10 @@ export function PublicExpropriationDetailCard({
       </div>
       {d.partWise && (
         <div className="space-y-0.5" data-testid="expropriation-part-wise">
-          <p className="text-muted-foreground">토지·건물 파트별 판정 (사업인정고시일부터 소급 2년 이전 취득 — 확인 필요)</p>
+          <p className="text-muted-foreground">{d.partWise.parcels ? "필지별 판정 (사업인정고시일부터 소급 2년 이전 취득)" : "토지·건물 파트별 판정 (사업인정고시일부터 소급 2년 이전 취득 — 확인 필요)"}</p>
           <p>
-            감면대상 {d.partWise.eligiblePart === "land" ? "토지" : "건물"}분 양도소득금액 {formatKRW(d.partWise.eligibleIncome)} · 감면 제외{" "}
-            {d.partWise.eligiblePart === "land" ? "건물" : "토지"}분 {formatKRW(d.partWise.excludedIncome)}
+            감면대상 {expropriationPartNames(d.partWise).eligible} 양도소득금액 {formatKRW(d.partWise.eligibleIncome)} · 감면 제외{" "}
+            {expropriationPartNames(d.partWise).excluded} {formatKRW(d.partWise.excludedIncome)}
             {d.partWise.basicDeductionOnExcluded > 0 && (
               <> (기본공제 −{formatKRW(d.partWise.basicDeductionOnExcluded)}는 감면 제외분에서 먼저 공제 — 「소득세법」 §103②)</>
             )}
@@ -259,17 +260,19 @@ export function PublicExpropriationDetailCard({
             {d.partWise?.clauseBasis ? (
               <>
                 <p className="text-muted-foreground">
-                  ⑤ 감면세액 = {d.partWise.eligiblePart === "land" ? "토지" : "건물"}분이 속한 호의 산출세액 ×{" "}
+                  ⑤ 감면세액 = {d.partWise.parcels ? "감면대상 필지가" : `${expropriationPartNames(d.partWise).eligible}이`} 속한 호의 산출세액 ×{" "}
                   <Frac top={RATED_REDUCIBLE_INCOME_LABEL} bottom="그 호의 과세표준" />
                 </p>
                 <p className="text-muted-foreground" data-testid="expropriation-clause-basis">
-                  토지·건물이 서로 다른 세율의 호에 속해 감면대상 파트의 호로 계산합니다(호별 산정 — 재산세과-3820)
+                  {d.partWise.parcels ? "필지가 서로 다른 세율의 호에 속해 감면대상 필지의 호로" : "토지·건물이 서로 다른 세율의 호에 속해 감면대상 파트의 호로"} 계산합니다(호별 산정 — 재산세과-3820)
                 </p>
-                <p className="font-medium">
-                  {formatKRW(d.partWise.clauseBasis.calculatedTax)} ×{" "}
-                  <Frac top={formatKRW(bd.reducibleIncome)} bottom={formatKRW(d.partWise.clauseBasis.taxBase)} />
-                  {" = "}{formatKRW(d.rawReductionAmount)}
-                </p>
+                {(d.partWise.clauseReductions ?? [{ ...d.partWise.clauseBasis, reducibleIncome: bd.reducibleIncome, amount: d.rawReductionAmount }]).map((c, i) => (
+                  <p key={i} className="font-medium" data-testid="expropriation-clause-row">
+                    {formatKRW(c.calculatedTax)} × <Frac top={formatKRW(c.reducibleIncome)} bottom={formatKRW(c.taxBase)} />
+                    {" = "}{formatKRW(c.amount)}
+                  </p>
+                ))}
+                {d.partWise.clauseReductions && <p className="font-medium">호별 합계 {formatKRW(d.rawReductionAmount)}</p>}
               </>
             ) : (
               <>

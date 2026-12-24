@@ -16,6 +16,7 @@
  */
 import { parseRatesFromMap } from "./transfer-tax";
 import { aggregateSplitContextOf } from "./transfer-tax-aggregate-group-tax";
+import { reducedPartKindsOf } from "./transfer-tax-aggregate-reduction-per-clause";
 import { splitPartBasicUnits } from "./transfer-tax-split-part-seeds";
 import type { AssetRecord, BasicDeductionEligible } from "./transfer-tax-aggregate-helpers";
 
@@ -38,14 +39,14 @@ export function expandSplitBasicUnits(records: AssetRecord[], eligible: BasicDed
     if ((r.result.reductionTypeApplied || (e.reducibleIncome ?? 0) > 0) && !partWise) return [e];
     const units = splitPartBasicUnits(aggregateSplitContextOf(r, e.income, 0, parseRatesFromMap(r.rates)));
     if (!units) return [e];
-    const reducedKinds = partWise ? (partWise.eligiblePart === "land" ? ["land", "non_business_land"] : ["building"]) : [];
+    const reducedKinds = partWise ? reducedPartKindsOf(partWise) : [];
     // 감면소득(B)은 자산 하나의 값이다 — 감면 파트가 둘 이상으로 갈리면 나눌 근거가 없다.
-    if (units.filter((u) => reducedKinds.includes(u.kind)).length > 1) return [e];
+    if (units.filter((u) => reducedKinds.includes(u.key)).length > 1) return [e];
     return units.flatMap((u, part) => {
       const idx = next++;
       partOf.set(idx, { asset: e.idx, part, parts: units.length });
       if (u.income <= 0) return [];
-      const reduced = reducedKinds.includes(u.kind);
+      const reduced = reducedKinds.includes(u.key);
       return [
         {
           ...e,

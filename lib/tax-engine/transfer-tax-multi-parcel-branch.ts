@@ -26,10 +26,13 @@ import { resolveSplitAwareTax } from "./transfer-tax-split-rate";
 import { splitPartRateClauses } from "./transfer-tax-split-part-rate-clause";
 import { hasPartialNonBusinessLand } from "./transfer-tax-split-part-seeds";
 import { buildParcelRateParts } from "./transfer-tax-parcel-rate-parts";
+import { parcelRatesDiffer } from "./transfer-tax-parcel-rate-parts";
 import { parcelRateBasisText } from "./transfer-tax-parcel-rate-parts";
 import { withNblPartNetShare } from "./transfer-tax-lthd-nbl-part";
 import { isNblLthdExclusionEra } from "./data/lthd-non-business-land-era";
 import { calcReductions } from "./transfer-tax-reductions-calc";
+import { buildParcelExpropriationParts } from "./public-expropriation-reduction";
+import { publicExpropriationPartWiseNotice } from "./public-expropriation-reduction";
 import { expropriationAcquisitionDate } from "./public-expropriation-reduction";
 import { calculateBuildingPenalty } from "./transfer-tax-building-penalty";
 import { applyReductionStatutoryCap } from "./transfer-tax-reduction-cap";
@@ -174,9 +177,10 @@ export function handleMultiParcelBranch(
   steps.push({ label: "과세표준", formula: `${mpTransferIncome.toLocaleString("ko-KR")} - ${mpBasicDeduction.toLocaleString("ko-KR")}`, amount: mpTaxBase, legalBasis: TRANSFER.TAX_BASE_CALC });
 
   const mpRateParts = buildParcelRateParts(mpResult.parcelResults, effectiveInput);
+  const mpRatesDiffer = parcelRatesDiffer(mpResult.parcelResults, effectiveInput);
   // 한 필지 중 일부만 비사업용이면 §104⑤ 후단 파트 분리 — 일반 경로 STEP 7과 같은 함수·같은 몫(장특 차감 후 `netShare`)이다.
   // 종전에는 자산 단위 `calcTax`만 불러 «전체 누진 + 비사업용분 × 10%p»로 과대했다(5억/1억 · 80%: 122,620,000 — 비다필지 107,884,000).
-  const mpTaxResult = resolveSplitAwareTax({
+  const resolveMpTax = (clause2AfterReduction: boolean) => resolveSplitAwareTax({
     taxBase: mpTaxBase,
     transferIncome: mpTransferIncome,
     basicDeduction: mpBasicDeduction,
@@ -186,10 +190,44 @@ export function handleMultiParcelBranch(
     parsedRates,
     taxRateInput: withNblPartNetShare(effectiveInput, mpResult.nblPartLthd),
     multiHouseSurchargeResult,
+    clause2AfterReduction,
   });
+  const reduceMp = (tax: ReturnType<typeof resolveMpTax>) => calcReductions(
+    tax.calculatedTax,
+    input.reductions,
+    parsedRates.selfFarmingRules,
+    input.newHousingDetails,
+    parsedRates.newHousingMatrix,
+    input.transferDate,
+    mpTransferIncome,
+    mpBasicDeduction,
+    mpTaxBase,
+    input.acquisitionDate,
+    input.standardPriceAtAcquisition,
+    input.standardPriceAtTransfer,
+    // F-6: §97의2·§97의5 시한·하이브리드 contractDate fallback — 메인 경로(finalize)와 동일 인자.
+    // (마지막 positional 인자 — 순서 어긋남 없음. 다필지=토지라 numeric 영향은 사실상 없으나 일관성 확보)
+    input.assetContractDate,
+    input.isUnregistered,
+    buildParcelExpropriationParts(mpRateParts, tax.splitPartDetail, input.transferDate), // §77 「소급 2년 이전 취득」 필지별 판정
+    expropriationAcquisitionDate(input), // §77⑨·§77의3③ — 상속 = 피상속인 취득일
+    input.nonHeirBequest, // 수유자 — §69 피상속인 경작기간 미합산 · §77 불성립 고지
+    undefined, // §97의5 감면대상 소득 — 이 경로는 합계 소득 그대로
+    input.transferCause, // §77의2① 「시행자에게 양도」 요건의 대체값 (NBL2611-C11)
+  );
+  let mpTaxResult = resolveMpTax(false);
+  let mpReductions = reduceMp(mpTaxResult);
+  // §104⑤ 본문 — 감면이 있으면 1호(합산 누진)·2호(자산별 합계) 중 감면세액을 뺀 세액이 더 큰 쪽의 산출세액이다.
+  if (mpTaxResult.splitPartDetail?.chosen === "aggregate" && mpReductions.reductionAmount > 0) {
+    const tax = resolveMpTax(true);
+    const reductions = reduceMp(tax);
+    if (tax.calculatedTax - reductions.reductionAmount > mpTaxResult.calculatedTax - mpReductions.reductionAmount) {
+      mpTaxResult = tax;
+      mpReductions = reductions;
+    }
+  }
   steps.push(buildCalculatedTaxStep(mpTaxResult, mpTaxBase));
   const mpPartRateClauses = splitPartRateClauses(mpTaxResult.splitPartDetail);
-
   const {
     reductionAmount: mpReduction,
     reductionType: mpReductionType,
@@ -208,29 +246,7 @@ export function handleMultiParcelBranch(
     replacementLandDetail: mpReplacementDetail,
     rental97TaxDetail: mpRental97TaxDetail,
     hybridTaxDetail: mpHybridTaxDetail,
-  } = calcReductions(
-    mpTaxResult.calculatedTax,
-    input.reductions,
-    parsedRates.selfFarmingRules,
-    input.newHousingDetails,
-    parsedRates.newHousingMatrix,
-    input.transferDate,
-    mpTransferIncome,
-    mpBasicDeduction,
-    mpTaxBase,
-    input.acquisitionDate,
-    input.standardPriceAtAcquisition,
-    input.standardPriceAtTransfer,
-    // F-6: §97의2·§97의5 시한·하이브리드 contractDate fallback — 메인 경로(finalize)와 동일 인자.
-    // (마지막 positional 인자 — 순서 어긋남 없음. 다필지=토지라 numeric 영향은 사실상 없으나 일관성 확보)
-    input.assetContractDate,
-    input.isUnregistered,
-    undefined, // 5B 파트별 판정 — 이 경로는 범위 밖
-    expropriationAcquisitionDate(input), // §77⑨·§77의3③ — 상속 = 피상속인 취득일
-    input.nonHeirBequest, // 수유자 — §69 피상속인 경작기간 미합산 · §77 불성립 고지
-    undefined, // §97의5 감면대상 소득 — 이 경로는 합계 소득 그대로
-    input.transferCause, // §77의2① 「시행자에게 양도」 요건의 대체값 (NBL2611-C11)
-  );
+  } = mpReductions;
   /**
    * §133 5년 누적 한도 — 형제 4경로(finalize·redevelopment·rental-housing-step·mixed-use)와
    * **같은 단일 소스**를 부른다 (CB-04).
@@ -246,6 +262,7 @@ export function handleMultiParcelBranch(
     priorUsage: input.priorReductionUsage ?? [],
   });
   const mpCappedReduction = mpCap.cappedAmount;
+  const mpExproNotice = publicExpropriationPartWiseNotice(mpExproDetail);
   if (mpCap.step) steps.push(mpCap.step);
 
   const mpDeterminedTax = truncateToWon(Math.max(0, mpTaxResult.calculatedTax - mpCappedReduction));
@@ -407,7 +424,17 @@ export function handleMultiParcelBranch(
     rental97TaxDetail: mpRental97TaxDetail,
     ...mpHybridEcho,
     penaltyDetail: mpPenaltyDetail,
-    parcelDetails: mpRateParts ? mpResult.parcelResults.map((p) => ({ ...p, rateBasis: parcelRateBasisText(p, effectiveInput) })) : mpResult.parcelResults,
+    parcelDetails: mpRateParts
+      ? mpResult.parcelResults.map((p, i) => {
+          const eligible = mpReductionTypeApplied === "public_expropriation" ? mpRateParts.find((r) => r.parcelNos.includes(i + 1))?.expropriationEligible : undefined;
+          return {
+            ...p,
+            ...(mpRatesDiffer ? { rateBasis: parcelRateBasisText(p, effectiveInput) } : {}),
+            ...(eligible === undefined ? {} : { expropriationEligible: eligible }),
+          };
+        })
+      : mpResult.parcelResults,
+    ...(mpExproNotice ? { warnings: [mpExproNotice] } : {}),
     ...(mpRateParts ? { parcelRateParts: mpRateParts } : {}),
     /**
      * A20(2026-09-02): 다필지 조기반환이 정상경로의 결과 조립을 건너뛰면서 상류 STEP의

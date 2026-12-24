@@ -193,7 +193,7 @@ export interface AssetRecord {
    * 차손 통산을 **파트 단위**로 할 비주택 토지·건물 split 자산의 파트 행(Q-F3a — `splitPartsForLossOffset`).
    * 영 §167의2① 「같은 세율을 적용받는 자산」을 파트마다 판정한다. 없으면 자산 한 행(`income`·`lossOffsetRateKey`).
    */
-  lossParts?: { kind: string; income: number; rateKey: string }[];
+  lossParts?: { kind: string; /** 다필지 필지별 파트의 키(`splitPartKeyOf`) — `kind`에는 표시 이름이 들어간다 */ key?: string; income: number; rateKey: string }[];
   /** `lossParts`의 통산 후 양도소득금액 — 다건 세액이 파트 소득 안분 가중치로 쓴다(`partIncomeWeights`). */
   lossPartIncomeAfterOffset?: number[];
   /**

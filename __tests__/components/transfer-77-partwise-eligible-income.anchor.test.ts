@@ -202,7 +202,7 @@ describe("R-c11-01 다건 — 같은 split 자산(건물만 충족) + 비사업�
 
 describe("R-c11-01 근거 문구 — 감면대상 파트별", () => {
   it("토지분만 충족(eligiblePart='land')이면 토지분만 감면대상·건물분 감면 제외로 적는다", () => {
-    const text = eligibleIncomeBasisText("public_expropriation", 120_000_000, "land");
+    const text = eligibleIncomeBasisText("public_expropriation", 120_000_000, { eligiblePart: "land" });
     expect(text).toContain("감면대상 토지분 양도소득금액 120,000,000");
     expect(text).toContain("건물분은 감면 제외");
     expect(text).not.toContain("자산 전부가 감면 대상");
