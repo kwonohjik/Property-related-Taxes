@@ -15,7 +15,7 @@ import { trustDateIssue } from "@/lib/calc/estate-item-trust-validate";
 import { validatePeriodicItem } from "@/lib/calc/estate-item-periodic-validate";
 import { validateIntangibleItem } from "@/lib/calc/estate-item-intangible-validate";
 import { validateVacancyPortion } from "@/lib/calc/estate-item-vacancy-validate";
-import { passbookEchoIssue, presumedEraIssue } from "@/lib/tax-engine/presumed-inheritance";
+import { passbookEchoIssue, presumedEraIssue, presumedItemIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { validateUnlistedStockV2 } from "@/lib/calc/inheritance-validate";
 import { validateListedStockBesshi } from "@/lib/calc/inheritance-validate";
@@ -247,6 +247,10 @@ export function collectStepErrors(step: number, form: FormState): string[] {
     if (presumedEraErr) errors.push(presumedEraErr);
     const passbookErr = passbookEchoIssue(form.deathDate || undefined, form.presumedItems);
     if (passbookErr) errors.push(passbookErr);
+    for (const it of form.presumedItems) {
+      const itemErr = presumedItemIssue(it);
+      if (itemErr) errors.push(itemErr);
+    }
   }
   if (step === 2) {
     // 방안 C — 협의분할 ON 모드일 때만 항목 검증

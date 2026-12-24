@@ -10,8 +10,8 @@
  *   임계 미달 시 해당 카테고리는 소명대상 아님 (addedAmount=0).
  *
  * 추정상속재산 가산액 산식:
- *   소명대상     = 1Y + 2Y (임계 발동 시)
- *   미소명      = 소명대상 - verifiedUseAmount
+ *   소명대상     = 2년 5억 발동 시 1Y + 2Y, 1년 2억만 발동 시 1Y
+ *   미소명      = 소명대상 - 그 기간의 사용처 확인금액 (1년 2억만 발동하면 1년 이내분만 — §15①1호·§11④ 문언, 직접 다룬 해석례 없음)
  *   기준차감액   = Min(소명대상 × 20%, 2억)
  *   추정상속재산 = max(0, 미소명 - 기준차감액)
  *
@@ -108,6 +108,67 @@ const CATEGORY_LABEL: Record<string, string> = {
   financial_debt: "채무 부담",
 };
 
+const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
+
+const triggers = (item: PresumedInheritanceItem) => ({
+  triggered1Y: item.amountWithin1Y >= THRESHOLD_1Y,
+  triggered2Y: item.amountWithin1Y + item.amountWithin2Y >= THRESHOLD_2Y,
+});
+
+/**
+ * 사용처 확인 금액이 어느 기간분인지 물어야 하는가 — 1년 2억만 발동해 소명대상이 1년 이내분뿐인데 1년 초과~2년분 금액과
+ * 확인 금액이 함께 있을 때. 1년 초과~2년분이 0이면 확인 금액은 모두 1년 이내분이라 묻지 않는다.
+ */
+export function needsVerifiedSplit(item: PresumedInheritanceItem): boolean {
+  const { triggered1Y, triggered2Y } = triggers(item);
+  return triggered1Y && !triggered2Y && item.amountWithin2Y > 0 && item.verifiedUseAmount > 0;
+}
+
+/** 항목 금액 오류 문구, 없으면 null — ⑧·단계 진행·⑫가 같은 술어를 쓴다. */
+export function presumedItemIssue(item: PresumedInheritanceItem): string | null {
+  const name = `추정상속재산 「${CATEGORY_LABEL[item.category] ?? item.category}」`;
+  const { amountWithin1Y: y1, amountWithin2Y: y2, verifiedUseAmount: verified, verifiedUseAmountWithin1Y: verified1Y } = item;
+  if (y1 < 0 || y2 < 0 || verified < 0) return `${name}의 금액은 0 이상이어야 합니다.`;
+  if (verified > y1 + y2) {
+    return `${name}의 사용처 확인 금액 ${won(verified)}이 처분·인출·부담 금액 합계 ${won(y1 + y2)}보다 많습니다.`;
+  }
+  if (!needsVerifiedSplit(item)) return null;
+  if (verified1Y === undefined) {
+    return `${name}의 사용처 확인 금액 중 1년 이내분을 입력하세요. 2년 이내 합계가 5억원에 못 미쳐 1년 이내 금액만 소명대상이므로, 1년 이내분의 확인 금액만 뺍니다. 없으면 0을 입력하세요.`;
+  }
+  if (verified1Y < 0 || verified1Y > Math.min(verified, y1)) {
+    return `${name}의 1년 이내분 확인 금액 ${won(verified1Y)}은 사용처 확인 금액 ${won(verified)}과 1년 이내 금액 ${won(y1)}을 넘을 수 없습니다.`;
+  }
+  if (verified - verified1Y > y2) {
+    return `${name}의 1년 초과~2년 이내분 확인 금액 ${won(verified - verified1Y)}(사용처 확인 금액에서 1년 이내분을 뺀 금액)이 1년 초과~2년 이내 금액 ${won(y2)}보다 많습니다.`;
+  }
+  return null;
+}
+
+/** 제외 이유·빠진 금액 안내 — 편집 창·목록 표·결과표가 함께 쓴다. 첫 줄이 판정 이유이고, 덧붙일 말이 없으면 빈 배열. */
+export function presumedReasonLines(item: PresumedInheritanceItem, r: PresumedInheritanceItemResult): string[] {
+  const { amountWithin1Y: y1, amountWithin2Y: y2 } = item;
+  if (r.outcome === "below_threshold") {
+    return [`1년 이내 ${won(y1)}이 2억원에 못 미치고, 2년 이내 합계 ${won(y1 + y2)}이 5억원에 못 미쳐 추정하지 않습니다.`];
+  }
+  if (r.outcome === "needs_split") return ["1년 이내분의 사용처 확인 금액을 입력해야 계산할 수 있습니다."];
+  const lines: string[] = [];
+  if (r.outcome === "fully_verified") lines.push("사용처가 모두 확인되어 더할 금액이 없습니다.");
+  if (r.outcome === "below_base") {
+    lines.push(
+      r.baseDeductionApplied
+        ? `미소명 ${won(r.unverifiedAmount)}이 기준금액 ${won(r.baseDeduction)} 이하라 더할 금액이 없습니다.`
+        : `미소명 ${won(r.unverifiedAmount)}이 기준금액 ${won(r.baseDeduction)}에 못 미쳐 추정하지 않습니다.`,
+    );
+  }
+  if (y2 > 0 && !triggers(item).triggered2Y) {
+    lines.push(`2년 이내 합계가 5억원에 못 미쳐 1년 초과~2년 이내 금액 ${won(y2)}은 소명대상이 아닙니다.`);
+    const excluded = item.verifiedUseAmount - r.verifiedApplied;
+    if (excluded > 0) lines.push(`그래서 1년 초과~2년 이내분의 사용처 확인 금액 ${won(excluded)}은 빼지 않습니다.`);
+  }
+  return lines;
+}
+
 // ────────────────────────────────────────────────────
 // 단일 항목 평가
 // ────────────────────────────────────────────────────
@@ -115,7 +176,7 @@ const CATEGORY_LABEL: Record<string, string> = {
 /**
  * 추정상속재산 단일 항목 평가.
  *
- * @param item PresumedInheritanceItem (category, amountWithin1Y, amountWithin2Y, verifiedUseAmount)
+ * @param item PresumedInheritanceItem (category, amountWithin1Y, amountWithin2Y, verifiedUseAmount, verifiedUseAmountWithin1Y?)
  * @param deathDate 상속개시일(YYYY-MM-DD). 2003.1.1. 전이면 기준금액을 차감하지 않는다. 미입력(화면 입력 중)은 현행 산식.
  * @returns PresumedInheritanceItemResult — 임계 발동 여부·미소명·기준차감·가산액
  */
@@ -128,16 +189,17 @@ export function evaluatePresumedItem(
   const total = item.amountWithin1Y + item.amountWithin2Y;
 
   // 임계 판정
-  const triggered1Y = item.amountWithin1Y >= THRESHOLD_1Y;
-  const triggered2Y = total >= THRESHOLD_2Y;
+  const { triggered1Y, triggered2Y } = triggers(item);
   const thresholdTriggered = triggered1Y || triggered2Y;
 
   if (!thresholdTriggered) {
     return {
       id: item.id,
       category: item.category,
+      outcome: "below_threshold",
       thresholdTriggered: false,
       scrutinyAmount: 0,
+      verifiedApplied: 0,
       unverifiedAmount: 0,
       baseDeduction: 0,
       baseDeductionApplied,
@@ -155,7 +217,25 @@ export function evaluatePresumedItem(
   // §15①1호·시행령 §11①1호: 소명대상은 발동한 기간에 따라 결정된다.
   // 2년 5억 임계 발동 시 2년 전액(1년+1~2년증분), 1년 2억 임계만 발동 시 1년 처분액만.
   const scrutinyAmount = triggered2Y ? total : item.amountWithin1Y;
-  const unverifiedAmount = Math.max(0, scrutinyAmount - item.verifiedUseAmount);
+  const split = needsVerifiedSplit(item);
+  if (split && item.verifiedUseAmountWithin1Y === undefined) {
+    // 화면 입력 중에만 온다(⑧·⑫가 계산을 막는다) — 어느 기간분인지 모르는 확인 금액으로 산입액을 만들지 않는다
+    return {
+      id: item.id,
+      category: item.category,
+      outcome: "needs_split",
+      thresholdTriggered: true,
+      scrutinyAmount,
+      verifiedApplied: 0,
+      unverifiedAmount: 0,
+      baseDeduction: 0,
+      baseDeductionApplied,
+      addedAmount: 0,
+      breakdown: [{ label: `${label} — 1년 이내분의 사용처 확인 금액 입력 필요`, amount: 0, lawRef: INH.PRESUMPTION }],
+    };
+  }
+  const verifiedApplied = split ? item.verifiedUseAmountWithin1Y! : item.verifiedUseAmount;
+  const unverifiedAmount = Math.max(0, scrutinyAmount - verifiedApplied);
   const baseDeduction = Math.min(
     Math.floor(scrutinyAmount * BASE_DEDUCTION_RATE),
     BASE_DEDUCTION_MAX,
@@ -178,7 +258,10 @@ export function evaluatePresumedItem(
     },
     {
       label: "사용처 확인 금액",
-      amount: -item.verifiedUseAmount,
+      amount: -verifiedApplied,
+      ...(split
+        ? { note: `1년 이내분만 뺌 — 1년 초과~2년분 ${(item.verifiedUseAmount - verifiedApplied).toLocaleString("ko-KR")} 제외` }
+        : {}),
     },
     {
       label: "미소명 금액",
@@ -209,8 +292,10 @@ export function evaluatePresumedItem(
   return {
     id: item.id,
     category: item.category,
+    outcome: unverifiedAmount === 0 ? "fully_verified" : addedAmount === 0 ? "below_base" : "added",
     thresholdTriggered: true,
     scrutinyAmount,
+    verifiedApplied,
     unverifiedAmount,
     baseDeduction,
     baseDeductionApplied,
