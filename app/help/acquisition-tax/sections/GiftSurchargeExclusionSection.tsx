@@ -41,7 +41,7 @@ export function GiftSurchargeExclusionSection() {
           <h3 className="text-sm font-semibold text-violet-700 mb-2 dark:text-violet-300">2호 단서 — 이혼 재산분할 (§15①6호 세율특례)</h3>
           <p className="text-xs text-muted-foreground">
             §15①6호 이혼 재산분할 세율특례가 적용되는 경우 무상취득 중과 배제.
-            재산분할 명목의 증여는 중과 12% 미적용 → 특례세율(기본세율 − 2%) 적용.
+            재산분할 명목의 증여는 중과 12% 미적용 → 특례세율(3.5% − 2% = 1.5%) 적용.
           </p>
         </div>
 

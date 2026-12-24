@@ -33,7 +33,6 @@ describe("D1 — 사치성 + §15① 각 호(대도시 아님) → §13⑤ 표�
     ["corp_merger", 0, 124_000_000],
     ["redemption", 0, 124_000_000],
     ["building_relocation", 10_000_000, 134_000_000],
-    ["divorce_division", 10_000_000, 134_000_000],
     ["timber", 10_000_000, 134_000_000],
   ] as const)(
     "%s → 12% · 본세 120,000,000 · 교육세 4,000,000 · 농특세 %i(1~3호 §4 10호의4 비과세 · 4~7호 (2% + 8%p) × 10%) · 합계 %i",
@@ -49,6 +48,15 @@ describe("D1 — 사치성 + §15① 각 호(대도시 아님) → §13⑤ 표�
       expect(r.specialRateDetail?.message).toMatch(/= 2% — 다른 중과 세율\(12%\)이 더 높아 그 세율을 적용했습니다/);
     },
   );
+  it("재산분할은 매매 입력도 무상취득 표준세율 3.5%(2026-12-25 결정) → 3.5% + 8%p = 11.5% · 115,000,000 / 3,000,000 / 10,000,000 = 128,000,000", () => {
+    const r = run({ ...golf, specialRateType: "divorce_division" });
+    expect(r.appliedRate).toBeCloseTo(0.115, 10);
+    expect(r.acquisitionTax).toBe(115_000_000);
+    expect(r.localEducationTax).toBe(3_000_000);
+    expect(r.ruralSpecialTax).toBe(10_000_000);
+    expect(r.totalTax).toBe(128_000_000);
+    expect(r.warnings.join("\n")).toMatch(NOTICE);
+  });
   it("특례 없는 골프장 매매 12% 134,000,000 불변", () => {
     const r = run({ ...golf });
     expect(r.appliedRate).toBeCloseTo(0.12, 10);
@@ -62,7 +70,6 @@ describe("D1 — 대도시 법인 + 사치성 + §15① 각 호 → §13⑦ 표�
     ["corp_merger", 0, 172_000_000],
     ["redemption", 0, 172_000_000],
     ["building_relocation", 14_000_000, 186_000_000],
-    ["divorce_division", 14_000_000, 186_000_000],
     ["timber", 14_000_000, 186_000_000],
   ] as const)(
     "%s → 16% · 본세 160,000,000 · 교육세 12,000,000(가목) · 농특세 %i · 합계 %i",
@@ -76,6 +83,14 @@ describe("D1 — 대도시 법인 + 사치성 + §15① 각 호 → §13⑦ 표�
       expect(r.warnings.join("\n")).toMatch(NOTICE);
     },
   );
+  it("재산분할은 표준세율 3.5%(2026-12-25 결정) → 3.5% × 3 + 4%p = 14.5% · 145,000,000 / 9,000,000(가목) / (2% + 11%p) × 10% = 13,000,000 · 167,000,000", () => {
+    const r = run({ ...golf, ...metro, specialRateType: "divorce_division" });
+    expect(r.appliedRate).toBeCloseTo(0.145, 10);
+    expect(r.acquisitionTax).toBe(145_000_000);
+    expect(r.localEducationTax).toBe(9_000_000);
+    expect(r.ruralSpecialTax).toBe(13_000_000);
+    expect(r.totalTax).toBe(167_000_000);
+  });
   it("특례 없는 대도시 골프장 매매 16% 186,000,000 불변 — 특례를 받아도 이보다 높아지지 않는다", () => {
     const plain = run({ ...golf, ...metro });
     const special = run({ ...golf, ...metro, specialRateType: "building_relocation" });
@@ -177,13 +192,13 @@ describe("개인 고급주택 + §15① (재산분할 등) — §13⑤ 기준은
     expect(r.appliedRate).toBeCloseTo(0.11, 10);
     expect(r.acquisitionTax).toBe(220_000_000);
   });
-  it("고급주택 + 재산분할 → 11% · 220,000,000 / 교육세 6,000,000 / 농특세 20,000,000 = 246,000,000 (종전 9% = 특례 1% + 8%p, 202,000,000)", () => {
+  it("고급주택 + 재산분할 → 무상취득 3.5% + 8%p = 11.5% · 230,000,000 / 교육세 6,000,000 / 농특세 20,000,000 = 256,000,000 (2026-12-25 결정)", () => {
     const r = calcAcquisitionTax({ ...house, specialRateType: "divorce_division" });
-    expect(r.appliedRate).toBeCloseTo(0.11, 10);
-    expect(r.acquisitionTax).toBe(220_000_000);
+    expect(r.appliedRate).toBeCloseTo(0.115, 10);
+    expect(r.acquisitionTax).toBe(230_000_000);
     expect(r.localEducationTax).toBe(6_000_000);
     expect(r.ruralSpecialTax).toBe(20_000_000);
-    expect(r.totalTax).toBe(246_000_000);
+    expect(r.totalTax).toBe(256_000_000);
     expect(r.warnings.join("\n")).toMatch(NOTICE);
   });
   it.each(["2026-06-10", "2015-06-10"])("고급주택 + 환매(§11①8호 주택 × 50% = 1.5%) %s → 11% · 220,000,000 / 6,000,000 / 농특세 0(1호 비과세) = 226,000,000 (종전 9.5%)", (d) => {
