@@ -15,17 +15,12 @@ import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 
 export type MixedSec163_9Compare = { era: "pre_deemed" | "clause"; cause: "inheritance" | "gift"; commercialOutsideClause?: boolean };
 
-/** `isFractionalSplit` — 지분 분할 취득(축 B)이면 부담부증여 담보 승을 물건 전체로 판정한다(`isMixedBgDeemedValueUsed`). 부담부증여가 아니면 읽지 않는다. */
-export function mixedSec163_9CompareOf(asset: AssetForm, isFractionalSplit?: boolean): MixedSec163_9Compare | undefined {
-  if (asset.assetKind !== "housing" || asset.isMixedUseHouse !== true) return undefined;
-  // 부담부증여 — 시가 평가 × 상속·증여 취득(소령 §163⑨ 평가액 경로)만 비교한다(단서 구간 PR-7b-7a-2 · 의제취득일 전 PR-7b-7b). 기준시가 평가는 §159①1호 괄호라
-  //   §163⑨를 쓰지 않는다(의제취득일 전이면 의제취득일 기준시가 × 채무비율 — 비교 없음).
-  const bg = isMixedBurdenedGift(asset);
-  //   시가 모드 담보 승도 괄호가 취득시 기준시가를 쓰게 해 비교하지 않는다(사용자 결정 H-1).
-  if (bg && !isMixedBgDeemedValueUsed(asset, isFractionalSplit)) return undefined;
-  const cause =
-    asset.acquisitionCause === "inheritance" ? "inheritance" : asset.acquisitionCause === "gift" ? "gift" : undefined;
-  const date = asset.acquisitionDate ?? "";
+/**
+ * 취득일·취득원인만으로 정하는 비교 구간 — ④(`mixedSec163_9CompareOf`)와 ⑫(`refineMixedSec163_9Era`)가 같이 쓴다.
+ * 의제취득일 전에는 `acquisitionByInheritance/Gift`가 꺼지므로(③ 경로) 취득원인은 반드시 `acquisitionCause`로 받는다.
+ */
+export function mixedSec163_9EraOf(date: string | undefined, acquisitionCause: string | undefined): MixedSec163_9Compare | undefined {
+  const cause = acquisitionCause === "inheritance" ? "inheritance" : acquisitionCause === "gift" ? "gift" : undefined;
   if (!cause || !date) return undefined;
   if (date < DEEMED_ACQUISITION_DATE) return { era: "pre_deemed", cause };
   // 1985.1.1. 이후 개별주택가격 최초공시 전 — §163⑨ 단서 구간(Q-18 · Q-21). 상가분은 건물 기준시가 최초 고시(일반건물 2001-01-01)
@@ -36,6 +31,17 @@ export function mixedSec163_9CompareOf(asset: AssetForm, isFractionalSplit?: boo
       : { era: "clause", cause, commercialOutsideClause: true };
   }
   return undefined;
+}
+
+/** `isFractionalSplit` — 지분 분할 취득(축 B)이면 부담부증여 담보 승을 물건 전체로 판정한다(`isMixedBgDeemedValueUsed`). 부담부증여가 아니면 읽지 않는다. */
+export function mixedSec163_9CompareOf(asset: AssetForm, isFractionalSplit?: boolean): MixedSec163_9Compare | undefined {
+  if (asset.assetKind !== "housing" || asset.isMixedUseHouse !== true) return undefined;
+  // 부담부증여 — 시가 평가 × 상속·증여 취득(소령 §163⑨ 평가액 경로)만 비교한다(단서 구간 PR-7b-7a-2 · 의제취득일 전 PR-7b-7b). 기준시가 평가는 §159①1호 괄호라
+  //   §163⑨를 쓰지 않는다(의제취득일 전이면 의제취득일 기준시가 × 채무비율 — 비교 없음).
+  const bg = isMixedBurdenedGift(asset);
+  //   시가 모드 담보 승도 괄호가 취득시 기준시가를 쓰게 해 비교하지 않는다(사용자 결정 H-1).
+  if (bg && !isMixedBgDeemedValueUsed(asset, isFractionalSplit)) return undefined;
+  return mixedSec163_9EraOf(asset.acquisitionDate, asset.acquisitionCause);
 }
 
 /** ⑤ 취득시 기준시가 칸의 시점 라벨 — 의제취득일 전이면 의제취득일 기준(§164④~⑦의 「취득당시」 = 의제취득일, PR-3·PR-4와 같다). */

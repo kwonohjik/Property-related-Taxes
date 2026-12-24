@@ -31,6 +31,7 @@ import { rentalHousingPathApplies } from "@/lib/tax-engine/transfer-reductions/t
 import { refineMixedUseBurdenedGift } from "./transfer-tax-schema-mixed-bg-refines";
 import { refineMixedUseInheritedSplitDate } from "./transfer-tax-schema-mixed-bg-refines";
 import { refineMixedMetroSelected } from "./transfer-tax-schema-mixed-metro-refine";
+import { refineMixedSec163_9Era } from "./transfer-tax-schema-mixed-era-refine";
 import { refineMixedBuildingUnitSelected } from "./transfer-tax-schema-mixed-unit-refine";
 import { refineMixedCommercialSiteInputs } from "./transfer-tax-schema-mixed-site-refine";
 import { refineDonorBuiltOuter, type DonorBuiltWire } from "./transfer-tax-schema-donor-built";
@@ -471,6 +472,7 @@ export function addPropertyRefines(
   refineMixedUseBurdenedGift(data, ctx);
   // 겸용 상속·증여 × 토지·건물 취득일 중 한쪽만 1985.1.1. 전 — 일반 양도(부담부증여는 위 collector)
   refineMixedUseInheritedSplitDate(data, ctx);
+  refineMixedSec163_9Era(data, ctx); // §163⑨ 단서 비교 구간 표시 ↔ 취득일·취득원인(단건·컴패니언 공통)
   refineMixedCommercialSiteInputs(data, ctx); // 상가 부수토지 판정의 바닥면적·용도지역(시행령 §101①2호·②) — 건물 구분보다 먼저 묻는다
   // 겸용 「수도권 여부」 미선택 — 배율이 갈리면 기본값으로 계산하지 않고 막는다(NBL2611-V4-HS06 · 단건·컴패니언 공통)
   refineMixedBuildingUnitSelected(data, ctx); // 건물 구분 → 수도권 → 용도지역 순으로 묻는다(§106②)
