@@ -16,6 +16,7 @@
  * - `foreign` — 국외주식(§94①3호다목). §104②가 12호를 열거하지 않아 이월과세는 **필요경비만** 바꾼다 —
  *   「세율 보유기간도 증여자 취득일부터」 문장을 쓰지 않고, 취득가액은 1주당이 아니라 **원화 환산 총액**
  *   (증여자 취득일 환율)으로 보인다. 숫자 끝 「원」 표기를 쓰지 않는다(국외 결과 카드 규칙).
+ * - `facility` — 회원권(§94①4호 나목). 보유기간별 세율이 없어 「세율 보유기간」 문장을 쓰지 않고, 1건 총액으로 보인다.
  */
 
 import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
@@ -24,7 +25,7 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { fmtRate } from "@/components/calc/foreign/fx-formula";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 
-export type CarryoverCardVariant = "domestic" | "foreign";
+export type CarryoverCardVariant = "domestic" | "foreign" | "facility";
 
 const wonSuffix = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 const plain = (n: number) => n.toLocaleString("ko-KR");
@@ -76,7 +77,8 @@ export function StockCarryoverComparisonCard({
   comparisonPerformed?: boolean;
 }) {
   const foreign = variant === "foreign";
-  const fmt = foreign ? plain : wonSuffix;
+  const facility = variant === "facility";
+  const fmt = foreign || facility ? plain : wonSuffix;
   const applied = detail.outcome === "applied";
   const diff = detail.appliedTotalTax - detail.excludedTotalTax;
   const hasComparison = comparisonPerformed ?? (detail.appliedTotalTax > 0 || detail.excludedTotalTax > 0);
@@ -113,6 +115,17 @@ export function StockCarryoverComparisonCard({
               <strong>이월과세를 적용하지 않았습니다.</strong> §97의2① 요건(증여받은 날과 양도일의 기간·증여자와의
               관계·입력 값 등)을 충족하지 않아 적용 여부를 비교하지 않았습니다. 취득가액은 증여받은 날의
               평가액입니다.
+            </>
+          )
+        ) : facility ? (
+          applied ? (
+            <>
+              <strong>이월과세를 적용</strong>했습니다. 취득가액을 증여자가 취득할 당시의 금액으로 계산합니다.
+            </>
+          ) : (
+            <>
+              <strong>이월과세를 적용하지 않았습니다.</strong> 적용했을 때의 결정세액이 더 적어 §97의2②3호로
+              배제되었습니다. 취득가액은 증여받은 날의 평가액입니다.
             </>
           )
         ) : applied ? (
@@ -166,8 +179,8 @@ export function StockCarryoverComparisonCard({
                 detail.giftDateValuationPerShare !== undefined && (
                   <tr className="border-b border-violet-100">
                     <td className="px-3 py-2">
-                      1주당 취득가액
-                      {detail.donorAcquisitionMethod === "sale_case" && (
+                      {facility ? "취득가액" : "1주당 취득가액"}
+                      {!facility && detail.donorAcquisitionMethod === "sale_case" && (
                         <span className="block text-caption text-violet-700 dark:text-violet-400">
                           적용: 증여자 취득일 전후 3개월 매매사례가액 (시행령 §176의2③1호)
                         </span>

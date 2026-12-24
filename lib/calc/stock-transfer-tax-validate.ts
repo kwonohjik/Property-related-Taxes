@@ -37,6 +37,8 @@ import {
 import { validateStep1Domestic } from "./stock-transfer-tax-validate-step1";
 import { validateStep2Domestic } from "./stock-transfer-tax-validate-step2";
 import { validateStockRelatedPartyFiling } from "./stock-transfer-tax-validate-related-party";
+import { facilityStepErrors } from "./stock-transfer-tax-validate-facility";
+import { isFacilityRightForm } from "./stock-facility-right-form";
 import { judgeSplitSalePeriods, splitSalePeriodMessage, splitSalePeriodFacts } from "./stock-split-sale-period-gate";
 
 export interface StockValidationError {
@@ -67,7 +69,11 @@ export function validateStep1(form: StockTransferFormData): StockValidationError
 
   // 종목명 필수 (저장·이력·신고서 표시용 메타데이터)
   if (isEmpty(form.securityName)) {
-    errors.push({ field: "securityName", message: "종목명을 입력하세요", severity: "error" });
+    errors.push({
+      field: "securityName",
+      message: isFacilityRightForm(form) ? "회원권 명칭을 입력하세요" : "종목명을 입력하세요",
+      severity: "error",
+    });
   }
 
   // 시장 분류 필수
@@ -98,6 +104,9 @@ export function validateStep1(form: StockTransferFormData): StockValidationError
     return errors;
   }
 
+  // 회원권 — 대주주·기타자산 주식·lot 검증을 건너뛴다(validate-facility.ts)
+  if (isFacilityRightForm(form)) return [...errors, ...facilityStepErrors(form, 1)];
+
   // 국내주식 본체 → validate-step1.ts (800줄 정책 분리)
   errors.push(...validateStep1Domestic(form));
 
@@ -112,6 +121,7 @@ export function validateStep2(form: StockTransferFormData): StockValidationError
   if (form.marketType === "foreign_stock") return validateStep2Foreign(form);
   // PR-4B 국외전출세 → validate-exit.ts (800줄 정책 분리)
   if (form.marketType === "exit_tax") return validateStep2ExitTax(form);
+  if (isFacilityRightForm(form)) return facilityStepErrors(form, 2);
   // 국내주식 본체 → validate-step2.ts (800줄 정책 분리)
   return validateStep2Domestic(form);
 }
@@ -125,10 +135,11 @@ export function validateStep3(form: StockTransferFormData): StockValidationError
   // PR-4B 국외전출세 → validate-exit.ts
   if (form.marketType === "exit_tax") return validateStep3ExitTax(form);
 
-  const errors: StockValidationError[] = [];
+  const isFacility = isFacilityRightForm(form);
+  const errors: StockValidationError[] = isFacility ? facilityStepErrors(form, 3) : [];
 
   // 분할 매도 건이 예정신고 기간(§105①)을 넘는가 — 신고 유형 칸에서 고친다(Step1 은 연도·대주주 축)
-  if (form.lotsMode === "split") {
+  if (!isFacility && form.lotsMode === "split") {
     for (const v of judgeSplitSalePeriods(splitSalePeriodFacts(form))) {
       if (v.code !== "preliminary_period") continue;
       errors.push({ field: "filingType", message: splitSalePeriodMessage(v), severity: "error" });
@@ -156,7 +167,7 @@ export function validateStep3(form: StockTransferFormData): StockValidationError
    * 엔진이 **조용히 0을 반환**하므로, 「입력했는데 안 잡힌다」가 되지 않게 여기서 막는다
    * (자동 fallback 금지 — 미입력은 검증 오류로 차단).
    */
-  if (amountOf(form.unpaidTax) > 0 && isEmpty(form.paymentDeadline)) {
+  if (!isFacility && amountOf(form.unpaidTax) > 0 && isEmpty(form.paymentDeadline)) {
     errors.push({
       field: "paymentDeadline",
       message: "납부지연가산세를 계산하려면 법정납부기한을 입력하세요 (경과일수 기산점입니다).",

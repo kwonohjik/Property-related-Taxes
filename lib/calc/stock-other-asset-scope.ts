@@ -32,6 +32,7 @@
  * (memory `feedback_ui_gate_two_conditions_downstream_one` ·
  *  `feedback_shared_predicate_argument_parity`)
  */
+import { isFacilityRight } from "@/lib/tax-engine/stock-transfer/stock-facility-right";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
 
 /** §94①3호 대상 시장 — 엔진 `hasSection94_3`(`stock-classification.ts:340-345`)과 같은 것. */
@@ -45,7 +46,7 @@ const SECTION_94_3_MARKETS: ReadonlySet<StockTransferFormData["marketType"]> = n
 type OtherAssetScopeForm = Pick<
   StockTransferFormData,
   "marketType" | "isQualifyingBlockShareholder" | "isHeavyRealEstateForRate"
->;
+> & { otherAssetKind?: StockTransferFormData["otherAssetKind"] };
 
 /**
  * 이 종목이 **§103①1호(부동산·기타자산) 그룹**인가.
@@ -81,6 +82,7 @@ export function isClause9Applicable(
   form: OtherAssetScopeForm & Pick<StockTransferFormData, "nblRatioOfCorpAssets">,
 ): boolean {
   if (!isOtherAssetGroup(form)) return false;
+  if (isFacilityRight(form)) return false; // 회원권(4호 나목)은 영 §167의7 대상이 아니다 — 남은 비율 값을 읽지 않는다
   const percent = Number.parseFloat(form.nblRatioOfCorpAssets);
   return Number.isFinite(percent) && percent >= 50;
 }

@@ -137,7 +137,7 @@ describe("정상경로(applyStockTaxRate) 일치 — split↔single 드리프트
         it(`전량 장기: ${cat} isSME=${isSME} base=${base} → single 경로와 동일`, () => {
           const detail = makeLotDetail([{ gain: base, short: false }]);
           const split = calcSplitModeTax(base, detail, cat, isSME);
-          const single = applyStockTaxRate(base, cat, isSME, /* isShortTerm */ false);
+          const single = applyStockTaxRate(base, cat, isSME, /* isShortTerm */ false, new Date("2026-01-01"));
           expect(split.calculatedTax).toBe(single.calculatedTax);
         });
       }
@@ -148,7 +148,7 @@ describe("정상경로(applyStockTaxRate) 일치 — split↔single 드리프트
     const base = 500_000_000;
     const detail = makeLotDetail([{ gain: base, short: true }]);
     const split = calcSplitModeTax(base, detail, "listed_major", false);
-    const single = applyStockTaxRate(base, "listed_major", false, /* isShortTerm */ true);
+    const single = applyStockTaxRate(base, "listed_major", false, /* isShortTerm */ true, new Date("2026-01-01"));
     expect(split.calculatedTax).toBe(single.calculatedTax);
     expect(split.calculatedTax).toBe(150_000_000); // floor(500M × 0.30)
   });

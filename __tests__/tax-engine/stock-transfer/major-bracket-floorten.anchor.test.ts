@@ -169,7 +169,7 @@ describe("MF-2 무작위 스윕(시드 고정) — 합계 = floorTen(f(Σ장기�
           for (const s of det.matched) if (s.isShortTerm) shortNet += s.perLotGain;
           const shortGain = Math.min(shortNet, det.totalGain);
           const sB = shortGain > 0 ? Math.floor((it.taxBase * shortGain) / det.totalGain) : 0;
-          if (sB > 0) sumS += applyStockTaxRate(sB, it.taxCategory, false, true).calculatedTax;
+          if (sB > 0) sumS += applyStockTaxRate(sB, it.taxCategory, false, true, new Date("2026-01-01")).calculatedTax;
           sumL += it.taxBase - sB;
         } else sumL += it.taxBase;
       });
@@ -276,7 +276,7 @@ describe("MF-4 군 밖 종목과 섞여도 합계 = 군 단일 절사값 + 군 �
         for (const s of det.matched) if (s.isShortTerm) shortNet += s.perLotGain;
         const shortGain = Math.min(shortNet, det.totalGain);
         const sB = shortGain > 0 ? Math.floor((it.taxBase * shortGain) / det.totalGain) : 0;
-        if (sB > 0) sumS += applyStockTaxRate(sB, it.taxCategory, false, true).calculatedTax;
+        if (sB > 0) sumS += applyStockTaxRate(sB, it.taxCategory, false, true, new Date("2026-01-01")).calculatedTax;
         sumL += it.taxBase - sB;
       } else sumL += it.taxBase;
     }

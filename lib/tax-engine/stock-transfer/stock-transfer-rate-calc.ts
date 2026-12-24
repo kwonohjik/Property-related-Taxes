@@ -6,11 +6,8 @@
  */
 
 import type { StockTransferResult } from "./types/stock-transfer.types";
-import {
-  STOCK_MAJOR_PROGRESSIVE_BRACKETS,
-  BASIC_PROGRESSIVE_BRACKETS,
-  NBL_HEAVY_CORP_BRACKETS,
-} from "./stock-rate-tables";
+import { STOCK_MAJOR_PROGRESSIVE_BRACKETS } from "./stock-rate-tables";
+import { basicProgressiveBracketsFor, nblHeavyCorpBracketsFor } from "./stock-basic-progressive-era";
 import {
   STOCK_SHORT_TERM_RATE,
   STOCK_NON_MAJOR_SME_RATE,
@@ -72,12 +69,12 @@ export function calcProgressiveTaxFromBrackets(
  * **§104①9호분(기본세율 + 10%p)까지 기본세율로** 계산해야 한다. 그래서 `taxCategory`를
  * 경유하는 `applyStockTaxRate`로는 표현할 수 없다(대표 종목이 9호면 +10%p가 섞인다).
  */
-export function applyBasicProgressiveRate(taxBase: number): {
+export function applyBasicProgressiveRate(taxBase: number, transferDate: Date): {
   rate: number;
   deduction: number;
   tax: number;
 } {
-  return calcProgressiveTaxFromBrackets(taxBase, BASIC_PROGRESSIVE_BRACKETS);
+  return calcProgressiveTaxFromBrackets(taxBase, basicProgressiveBracketsFor(transferDate));
 }
 
 /**
@@ -126,6 +123,7 @@ export function resolveStockRateKey(
     // 기타자산 — §55① 누진(§104①9호는 +10%p). §102①1호 그룹이라 주식과 섞이지 않는다.
     case "other_asset_block_shareholder":
     case "other_asset_heavy_re":
+    case "other_asset_facility_right":
       return "other_asset_progressive";
     case "other_asset_block_shareholder_nbl":
     case "other_asset_heavy_re_nbl":
@@ -171,6 +169,8 @@ export function applyStockTaxRate(
   taxCategory: StockTransferResult["taxCategory"],
   isSmallMediumEnterprise: boolean,
   isShortTermHolding: boolean,
+  /** 기타자산의 §55① 표를 고르는 양도일 — 빠뜨리면 조용히 현행표가 되므로 필수다. */
+  transferDate: Date,
   /**
    * 비과세 분기에서도 "가상의 적용 세율·산출세액"을 계산하기 위한 매핑.
    * - listed_non_major_in_market → listed_off_market_non_major (장외 비대주주 세율 동일)
@@ -215,16 +215,17 @@ export function applyStockTaxRate(
     // 기타자산 §55 누진 8단계 (§104①1호)
     // --------------------------------------------------------
     case "other_asset_block_shareholder":
-    case "other_asset_heavy_re": {
+    case "other_asset_heavy_re":
+    case "other_asset_facility_right": {
       const { rate, deduction, tax } = calcProgressiveTaxFromBrackets(
         taxBase,
-        BASIC_PROGRESSIVE_BRACKETS,
+        basicProgressiveBracketsFor(transferDate),
       );
       return {
         appliedRate: rate,
         progressiveDeduction: deduction,
         calculatedTax: tax,
-        appliedRuleRef: "소득세법 §55 누진세율 8단계",
+        appliedRuleRef: "소득세법 §55 누진세율",
         isShortTermRate: false,
       };
     }
@@ -246,7 +247,7 @@ export function applyStockTaxRate(
     case "other_asset_heavy_re_nbl": {
       const { rate, deduction, tax } = calcProgressiveTaxFromBrackets(
         taxBase,
-        NBL_HEAVY_CORP_BRACKETS,
+        nblHeavyCorpBracketsFor(transferDate),
       );
       return {
         appliedRate: rate,

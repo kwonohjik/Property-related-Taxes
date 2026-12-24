@@ -36,7 +36,7 @@ import { applyClause168_2 } from "./stock-transfer-helpers";
 import { applyStockTaxRate } from "./stock-transfer-rate-calc";
 import { finalizeStockTax } from "./stock-transfer-finalize";
 import { NBL_HEAVY_CORP_CATEGORIES } from "./stock-rate-tables";
-import { NBL_HEAVY_CORP_BRACKETS } from "./stock-rate-tables";
+import { nblHeavyCorpBracketsFor } from "./stock-basic-progressive-era";
 import { stockLocalBasisOf } from "./stock-local-basis";
 import { computeCross89Adjustment } from "@/lib/tax-engine/comparative-104-5-cross";
 import { BASIC_DEDUCTION_LIMIT } from "./stock-transfer-aggregate-deduction";
@@ -81,6 +81,7 @@ export function processOtherAssetItem(
     raw.taxCategory,
     smeFlag(input),
     raw.isShortTermHolding,
+    input.transferDate,
     raw.isExempt, // 비과세 분기 산식 echo — 호출자가 먼저 조기 반환하므로 항상 false
   );
   const grossCalculatedTax = floorTen(rateResult.calculatedTax);
@@ -98,7 +99,7 @@ export function processOtherAssetItem(
   );
   const calculatedTax = clause168_2.calculatedTax;
   const localBasis = stockLocalBasisOf({
-    taxBase, taxCategory: raw.taxCategory, grossCalculatedTax,
+    taxBase, taxCategory: raw.taxCategory, grossCalculatedTax, transferDate: input.transferDate,
     clause168_2Applicable: raw.appliedSection94 === "①4다" && !raw.isExempt, priorMajorShareholderTax: input.priorMajorShareholderTax,
   });
   const finalize = finalizeStockTax(calculatedTax, input, 0, localBasis?.calculatedTax);
@@ -145,7 +146,7 @@ export function processOtherAssetItem(
             cross1045Adjustment: computeCross89Adjustment({
               clause8TaxBase: input.crossClause8TaxBase ?? 0,
               clause9TaxBase: taxBase,
-              nbl89Brackets: NBL_HEAVY_CORP_BRACKETS,
+              nbl89Brackets: nblHeavyCorpBracketsFor(input.transferDate),
             }),
           }
         : {}),

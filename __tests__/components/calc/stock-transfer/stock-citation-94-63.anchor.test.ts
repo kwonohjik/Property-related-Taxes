@@ -13,7 +13,7 @@ const read = (path: string) => readFileSync(path, "utf8");
 describe("주식 양도세 화면의 조문 인용", () => {
   it.each([
     ["components/calc/results/StockMajorShareholderResultCard.tsx", "→ 비과세 (§94①3 가목 2) 반대해석)"],
-    ["components/calc/results/StockTransferTaxResultView.tsx", "※ §94①3 가목 2) 반대해석(비대주주의 장내 양도는 과세대상 아님)"],
+    ["components/calc/results/StockTransferExemptResult.tsx", "※ §94①3 가목 2) 반대해석(비대주주의 장내 양도는 과세대상 아님)"],
     ["components/calc/stock-transfer/TradingVenueBlock.tsx", "거래소 장내 거래 (§94①3 가목 2) · 증권거래세법 §8②)"],
     ["app/calc/stock-transfer-tax/steps/Step1.tsx", "거래 구분 · 증권거래세 (§94①3 가목 2) · 증권거래세법 §8②)"],
     ["components/calc/stock-transfer/KiwoomAutoFetchButton.tsx", "상증법 §63①1가목 괄호 · 소득세법 §99①3 준용"],
