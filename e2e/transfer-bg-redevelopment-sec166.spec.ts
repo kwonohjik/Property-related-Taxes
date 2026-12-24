@@ -4,6 +4,7 @@
  *   RB-1. K-5 — 재개발 블록 ⑤에 실가/환산 라디오 없이 §166③ 안내와 인가일 기준시가 칸이 뜨고, 결과의 인가전 취득가액이
  *         평가액 5억 × 채무비율 0.4 × 3억 ÷ 4억 = 150,000,000 · 개산공제 3,600,000 (종전: 일반 환산 120,000,000 · 실비 × r)
  *   RB-2. K-4 — ⑤ 섹션이 없다(엔진이 부담부증여 실지취득가액 안분값을 쓴다)
+ *   RB-3. K-5 + ④ 자본적지출 4억 — 나목 160,000,000 > 가목 153,600,000이라 「소득세법」 §97②2호 단서를 쓴다(결정세액 81,818,571)
  * 사람이 브라우저로 직접 한 수동 확인은 아니다(headless Playwright). 포트는 `baseURL` — 워크트리는 `E2E_PORT=<포트> npx playwright test <spec>`.
  */
 import { test, expect, type Page } from "@playwright/test";
@@ -100,6 +101,24 @@ test.describe("부담부증여 × 재개발 완공 아파트 × 환산 — §166
     const pre = (body.data?.result ?? body.result).redevelopmentDetail.preApproval;
     expect(pre.apportionedAcquisition).toBe(150_000_000);
     expect(pre.expenses).toBe(3_600_000);
+  });
+
+  test("RB-3: K-5 → ④ 자본적지출 4억이면 단서로 양도차익 360,000,000", async ({ page }) => {
+    test.setTimeout(120_000);
+    await seedAndOpen(page, seed());
+    for (const n of [1, 2, 3, 4] as const) await expandAssetSection(page, n);
+    const card = page.locator('[data-asset-card-index="0"]');
+    await expect(card.getByTestId("redev-expense-post-approval-notice")).toContainText("환산취득가액 대신 그 합계를 공제합니다");
+    const capex = card.locator('[data-field="capitalExpenditure"] input, input[data-field="capitalExpenditure"]').first();
+    await capex.fill("400000000");
+    await capex.blur();
+    await expect(capex).toHaveValue("400,000,000");
+    const res = await calculate(page);
+    const body = await res.json();
+    const result = body.data?.result ?? body.result;
+    expect(result.transferGain).toBe(360_000_000);
+    await expect(page.getByTestId("bg-redev-sec166-proviso-expense")).toContainText("160,000,000");
+    await expect(page.getByTestId("bg-redev-sec166-acquisition")).toHaveCount(0);
   });
 
   test("RB-2: K-4 → ⑤ 섹션이 없다", async ({ page }) => {

@@ -138,14 +138,15 @@ describe("PR-7b-4 재개발 완공 아파트 × 의제취득일 전 × 부담부
     expect(r.status).toBe(400);
   });
 
-  // 2026-12-23 B안 — ③(§166③ 환산)은 필요경비가 개산공제뿐이라 자본적지출·양도비를 빼지 않는다(종전 3,935,103). 부담부증여는 §97②2호 단서 비교가 없다.
-  it("M-6 경비 — ③ 채택은 종전 환산과, ① 채택은 종전 실지와 1원까지 같다(13,023,566 · 559,270)", async () => {
+  // 2026-12-24 — ③(§166③ 환산)도 §97②2호 단서를 비교한다: 자본적지출·양도비가 ③ + 개산공제보다 커서 그 금액을 공제한다(비교가 없던 종전 13,023,566).
+  it("M-6 경비 — ③ 채택은 종전 환산과, ① 채택은 종전 실지와 1원까지 같다(9,917,083 · 559,270)", async () => {
     const conv = await run({ ...MARKET, preDeemedClauseAUnconfirmed: true, ...EXPENSES });
-    const purchaseConv = await run({ ...MARKET, acquisitionCause: "purchase", bgAcquisitionMethod: "converted", ...EXPENSES });
+    // 매매 환산은 「인가전 분 필요경비」 칸이 숨어 그 값을 싣지 않는다 — 안내대로 3천만을 자본적지출 칸에 넣어 비교한다(의제취득일 전 카드는 ①·② 때문에 칸이 보인다)
+    const purchaseConv = await run({ ...MARKET, acquisitionCause: "purchase", bgAcquisitionMethod: "converted", ...EXPENSES, redevPreApprovalExpenses: "", capitalExpenditure: "180,000,000" });
     const rep = await run({ ...MARKET, publishedValueAtInheritance: "200,000,000", ...EXPENSES });
     const purchaseActual = await run({ ...MARKET, acquisitionCause: "purchase", bgAcquisitionMethod: "actual", bgActualAcquisitionTotal: "200,000,000", ...EXPENSES });
     expect([conv.issues, rep.issues]).toEqual([[], []]);
-    expect(conv.tax).toBe(13_023_566);
+    expect(conv.tax).toBe(9_917_083);
     expect(conv.tax).toBe(purchaseConv.tax);
     expect(rep.tax).toBe(559_270); // 종전 451,579 — 인가 전 분 차손을 기존건물분 상계(시행령 §166②1호 · #V6)로 갱신
     expect(rep.tax).toBe(purchaseActual.tax);

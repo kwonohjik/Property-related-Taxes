@@ -117,7 +117,8 @@ export function runRedevelopment(
   );
   /**
    * 환산(§166③)·부담부증여 기준시가 — 필요경비는 개산공제뿐이다(「소득세법」 §97②2호 본문 · 2026-12-23 사용자 결정 B).
-   * 인가 전·후 칸의 자본적지출·양도비를 비우고, 환산이면서 부담부증여가 아니면 그 합계를 같은 호 단서의 나목으로 넘긴다
+   * 인가 전·후 칸의 자본적지출·양도비를 비우고, 환산이면 그 합계를 같은 호 단서의 나목으로 넘긴다. 부담부증여도 같다(2026-12-24 사용자 결정) —
+   * 자본적지출·양도비에 채무비율이 이미 곱해져 들어오므로 가목(평가액 × 채무비율 환산 + 개산공제)과 기준이 같다
    * (가목과의 비교는 환산취득가액을 아는 분기가 한다 — `compareRedevConversionProviso`).
    */
   const lumpOnly = isRedevLumpOnlyExpense(apportionedRedevelopment, rawInput);
@@ -128,7 +129,7 @@ export function runRedevelopment(
     ? { ...apportionedRedevelopment, preApprovalExpenses: 0, postApprovalExpenses: 0 }
     : apportionedRedevelopment;
   const provisoDirectSide =
-    lumpOnly && rawInput.useEstimatedAcquisition === true && rawInput.debtFraction === undefined && directSide > 0
+    lumpOnly && rawInput.useEstimatedAcquisition === true && directSide > 0
       ? directSide
       : undefined;
   const input: RedevelopmentOrchestratorInput =

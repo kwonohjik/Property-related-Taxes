@@ -116,5 +116,5 @@
 - 바뀐 기존 기대값: V-3의 7파일 + 부담부증여 기준시가 2파일(`burdened-gift-redevelopment-apt` A-A2·K5-3, `burdened-gift-debt-ratio-precision` BD-1) + 안내 문구 4파일(`bg-expense-dup-redev-capex` BDX-4·BDX-6, `redev-legacy-expense-message-lump`, `redev-carryover-est-pre-approval-expense`, `burdened-gift-expense-notice-redev-card` BXN-1). 각 파일 주석에 종전 값과 「2026-12-23 B안」을 적었다.
 
 **남은 한계**
-- 부담부증여 × 환산(K-5)에는 §97②2호 단서 비교가 없다(단독 신고와 같은 종전 규약). 화면 안내가 「별도로 검토」를 알린다.
+- ~~부담부증여 × 환산(K-5)에는 §97②2호 단서 비교가 없다.~~ → 2026-12-24부터 비교한다(`docs/00-pm/sec164-8-remaining-limits-fix.plan.md` §11).
 - V-6 저장 이력: 환산 재개발 이력을 다시 계산하면 양도비·자본적지출이 있던 기록은 세액이 늘어난다.
