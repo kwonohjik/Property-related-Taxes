@@ -593,7 +593,7 @@ export function BurdenedGiftBlock({ asset, onChange, transferDate, isFractionalS
         <BurdenedGiftRightValuationSection asset={asset} onChange={onChange} />
       )}
 
-      {isMixed && <BurdenedGiftMixedUsePanel asset={asset} transferDate={transferDate} />}
+      {isMixed && <BurdenedGiftMixedUsePanel asset={asset} transferDate={transferDate} fractionalSplit={isFractionalSplit} />}
 
       {!isMixed && !isMarketMode && asset.assetKind !== "land" && !isRightToMoveIn && (!ownerSplit || ownerSplitGiftBuilding) && (
       <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 space-y-2 dark:bg-emerald-950/40">

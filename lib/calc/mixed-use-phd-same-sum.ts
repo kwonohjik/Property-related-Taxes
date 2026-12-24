@@ -2,8 +2,8 @@
  * 겸용주택 3-시점 환산의 §164⑦ 산식 괄호 단서(§164⑧ 준용) — ⑤ 안내·⑧ 차단의 단일 소스.
  *
  * 전기 자료를 받지 않으므로 준용 대상이면 계산하지 않는다(사용자 결정 Q-3 (a)). 엔진(`calcHousingEstimatedAcq`)도 같은 술어로 막는다.
- * 2005.4.30. 전 상속·증여는 환산을 끌 수 없어(R-1) 준용해 구한 가액을 이 패널 안의 칸(`mixedAcqHousingPrice`)으로 받는다
- * (계획서: docs/00-pm/mixed-163-9-direct-housing-price.plan.md).
+ * 2005.4.30. 전 상속·증여는 환산을 끌 수 없어(R-1) 준용해 구한 가액을 이 패널 안의 전용 칸(`mixedPhdProvisoHousingPrice`)으로 받는다
+ * (계획서: docs/00-pm/mixed-163-9-direct-housing-price.plan.md · 칸 분리: docs/00-pm/sec164-8-remaining-limits-fix.plan.md §3).
  * 합계 식은 엔진과 같다 — 보유 중 용도변경이 있으면 시점별 면적이 다르고(Case B), Case A는 상가건물 기준시가까지 더한다.
  * 계획서: docs/00-pm/sec164-7-proviso-164-8-calc.plan.md
  */
@@ -78,6 +78,20 @@ const cannotTurnOff = (asset: AssetForm, isFractionalSplit?: boolean): boolean =
 /** ⑤ 칸 노출 = ⑧ 요구 = 엔진이 읽는 조건: 준용 대상이고 환산을 끌 수 없을 때만 준용 가액을 직접 받는다. */
 export function mixedPhdDirectPriceOpen(asset: AssetForm, transferDate: string, isFractionalSplit?: boolean): boolean {
   return cannotTurnOff(asset, isFractionalSplit) && mixedPhdNeedsSec164_8(asset, transferDate);
+}
+
+/**
+ * 엔진 `acquisitionStandardPrice.housingPrice` 자리에 갈 폼 칸 — 준용 가액을 받는 상태면 전용 칸, 아니면 공시가격 칸(④ · 부담부증여 합계 표시 공용).
+ * 두 값은 뜻이 달라 서로 대신하지 않는다.
+ */
+export function mixedAcqHousingPriceField(
+  asset: AssetForm,
+  transferDate: string,
+  isFractionalSplit?: boolean,
+): "mixedPhdProvisoHousingPrice" | "mixedAcqHousingPrice" {
+  return asset.usePreHousingDisclosure === true && mixedPhdDirectPriceOpen(asset, transferDate, isFractionalSplit)
+    ? "mixedPhdProvisoHousingPrice"
+    : "mixedAcqHousingPrice";
 }
 
 export const MIXED_PHD_DIRECT_PRICE_LABEL = "취득당시 주택가액(§164⑧ 준용)";

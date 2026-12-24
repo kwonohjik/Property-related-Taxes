@@ -289,14 +289,19 @@ export function mixedTransferStdTotal(a: AssetForm): MixedStdTotal {
 }
 
 /** 취득시 4부분 기준시가 합계(정보용 — 엔진은 비교하지 않는다. 취득일이 다르면 엔진 basis와 합이 다를 수 있다 — 엔진 V-15). */
-export function mixedAcqStdTotal(a: AssetForm, transferDate: string): MixedStdTotal {
+export function mixedAcqStdTotal(
+  a: AssetForm,
+  transferDate: string,
+  /** 주택분 칸 — 준용 가액을 받는 상태면 `mixedAcqHousingPriceField`가 고른 전용 칸(그 함수는 이 파일을 불러와 여기서 부르면 순환한다) */
+  housingField: "mixedAcqHousingPrice" | "mixedPhdProvisoHousingPrice" = "mixedAcqHousingPrice",
+): MixedStdTotal {
   const areas = mixedDerivedAreasOf(a);
-  const housing = parseAmount(a.mixedAcqHousingPrice);
+  const housing = parseAmount(a[housingField]);
   const landPricePerSqm = mixedAcqLandPricePerSqm(a, transferDate);
   const commercialBuilding = mixedAcqCommercialBuildingStd(a);
   const commercialLand = multiplyByArea(landPricePerSqm, areas.commercialLandArea);
   const missing: string[] = [];
-  if (!(housing > 0)) missing.push("mixedAcqHousingPrice");
+  if (!(housing > 0)) missing.push(housingField);
   if (!(landPricePerSqm > 0)) missing.push("mixedAcqLandPricePerSqm");
   if (!(commercialBuilding > 0)) missing.push("mixedAcqCommercialBuildingPrice");
   return {

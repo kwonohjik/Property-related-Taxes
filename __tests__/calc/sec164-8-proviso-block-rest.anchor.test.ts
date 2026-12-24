@@ -115,7 +115,7 @@ describe("A. 겸용주택 3-시점 환산", () => {
     );
     expect(issue.message).toContain("「취득당시 주택가액(§164⑧ 준용)」 칸에");
     expect(issue.message).not.toContain("끄고");
-    expect(issue.field).toBe("mixedAcqHousingPrice");
+    expect(issue.field).toBe("mixedPhdProvisoHousingPrice");
   });
 
   it("날짜를 고쳐 치는 도중·빈칸이어도 던지지 않는다", () => {

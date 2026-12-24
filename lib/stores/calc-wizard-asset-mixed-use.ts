@@ -51,6 +51,7 @@ export const MIXED_USE_DEFAULTS: Pick<
   | "mixedCommercialLandCompensationTotal"
   | "mixedCommercialLandCompensationBasisTotal"
   | "mixedAcqHousingPrice"
+  | "mixedPhdProvisoHousingPrice"
   | "mixedAcqCommercialBuildingPrice"
   | "mixedAcqLandPricePerSqm"
   | "mixedAcqLandPricePerSqmAtBuildingAcq"
@@ -101,6 +102,7 @@ export const MIXED_USE_DEFAULTS: Pick<
   mixedCommercialLandCompensationTotal: "",
   mixedCommercialLandCompensationBasisTotal: "",
   mixedAcqHousingPrice: "",
+  mixedPhdProvisoHousingPrice: "",
   mixedAcqCommercialBuildingPrice: "",
   mixedAcqLandPricePerSqm: "",
   mixedAcqLandPricePerSqmAtBuildingAcq: "",
@@ -205,6 +207,7 @@ export function migrateMixedUseFields(a: Record<string, unknown>): void {
   if (!a.mixedCommercialLandCompensationBasisTotal) a.mixedCommercialLandCompensationBasisTotal = "";
   if (!a.mixedTransferLandPricePerSqm) a.mixedTransferLandPricePerSqm = "";
   if (!a.mixedAcqHousingPrice) a.mixedAcqHousingPrice = "";
+  if (!a.mixedPhdProvisoHousingPrice) a.mixedPhdProvisoHousingPrice = "";
   if (!a.mixedAcqCommercialBuildingPrice) a.mixedAcqCommercialBuildingPrice = "";
   if (!a.mixedAcqLandPricePerSqm) a.mixedAcqLandPricePerSqm = "";
   if (!a.mixedAcqLandPricePerSqmAtBuildingAcq) a.mixedAcqLandPricePerSqmAtBuildingAcq = "";

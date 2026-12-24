@@ -350,6 +350,11 @@ export interface GeneralBuildingFormSlice {
   mixedCommercialLandCompensationBasisTotal: string;
   /** 취득시 개별주택공시가격 (원, PHD 토글 ON 시 비활성) */
   mixedAcqHousingPrice: string;
+  /**
+   * 취득당시 주택가액(소득세법 시행령 §164⑧ 준용 · 원) — 2005.4.30. 전 상속·증여 겸용주택에서 두 시점 기준시가 합계가 같을 때만 받는다.
+   * 공시된 가격(`mixedAcqHousingPrice`)과 뜻이 다른 값이라 칸을 나눴다 — 한 칸이면 취득일을 바꿀 때 남은 값이 다른 뜻으로 쓰인다.
+   */
+  mixedPhdProvisoHousingPrice: string;
   /** 취득시 상가건물 기준시가 (원, 신축 시점) */
   mixedAcqCommercialBuildingPrice: string;
   /** 취득시 개별공시지가 (원/㎡) */

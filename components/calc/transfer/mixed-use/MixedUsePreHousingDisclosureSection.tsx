@@ -118,9 +118,10 @@ export function MixedUsePreHousingDisclosureSection({
   const provisoMessage = mixedPhdProvisoMessage(asset, transferDate, fractionalSplit);
   /** 2005.4.30. 전 상속·증여 — 환산을 끌 수 없어 준용 가액을 이 카드에서 직접 받는다(⑧·엔진과 같은 조건) */
   const directPriceOpen = mixedPhdDirectPriceOpen(asset, transferDate, fractionalSplit);
-  // 다른 취득원인·취득일로 넣었던 공시가격이 남았거나 최초공시 가격을 그대로 옮긴 경우 — 맞는 경우(전기 합계 = 취득당시 합계)도 있어 막지는 않는다
-  const directPrice = parseAmount(asset.mixedAcqHousingPrice);
+  // 최초공시 가격과 같거나 큰 값 — 맞는 경우(전기 합계가 취득당시 합계와 같거나 큼)도 있어 막지 않고 확인만 안내한다
+  const directPrice = parseAmount(asset.mixedPhdProvisoHousingPrice);
   const directSameAsFirst = directPriceOpen && directPrice > 0 && directPrice === parseAmount(asset.phdFirstDisclosureHousingPrice);
+  const directAboveFirst = directPriceOpen && parseAmount(asset.phdFirstDisclosureHousingPrice) > 0 && directPrice > parseAmount(asset.phdFirstDisclosureHousingPrice);
 
   return (
     <div className="space-y-4 rounded-md border border-primary/30 bg-primary/5 p-4">
@@ -353,9 +354,9 @@ export function MixedUsePreHousingDisclosureSection({
               {/* 공시가격 조회를 붙이지 않는다 — 조회되는 값은 최초공시 가격이라 준용 가액이 아니다 */}
               <CurrencyInput
                 label={MIXED_PHD_DIRECT_PRICE_LABEL}
-                value={asset.mixedAcqHousingPrice}
-                data-field="mixedAcqHousingPrice"
-                onChange={(v) => onChange({ mixedAcqHousingPrice: v })}
+                value={asset.mixedPhdProvisoHousingPrice}
+                data-field="mixedPhdProvisoHousingPrice"
+                onChange={(v) => onChange({ mixedPhdProvisoHousingPrice: v })}
                 hint="공시된 개별주택가격이 아니라 아래 산식으로 구한 가액입니다. 건물 전체(지분 100%) 기준으로 입력하세요"
               />
               <p className="text-xs">
@@ -377,6 +378,11 @@ export function MixedUsePreHousingDisclosureSection({
               {directSameAsFirst && (
                 <p className="text-xs font-semibold" data-testid="mixed-phd-direct-same-as-first">
                   최초공시 개별주택가격과 같은 금액입니다. 전기 합계와 취득당시 합계가 같을 때만 맞는 값입니다. 준용해 산정한 가액인지 확인하세요.
+                </p>
+              )}
+              {directAboveFirst && (
+                <p className="text-xs font-semibold" data-testid="mixed-phd-direct-above-first">
+                  최초공시 개별주택가격보다 큰 금액입니다. 전기 합계가 취득당시 합계보다 클 때만 나오는 값입니다. 준용해 산정한 가액인지 확인하세요.
                 </p>
               )}
             </div>
