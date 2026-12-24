@@ -8,6 +8,10 @@
  * 시료(§1.2): 증여 등기 2024-05-01 · 증여자 취득·신축 2022-01-10 · 일반 환산(증여자 취득시 기준시가 2억 · 환산 분모 3억 4천만) ·
  * 100㎡ · 양도시 ㎡당 3,000,000 · 건물분 4천만 · 토지(동반) 2020-06-01 매수 1억 · 계약 총액 10억 · 양도 2026-02-16 · §114조의2 가산세 걸림.
  * C1·C2는 이월과세 C(주 자산) + 함께 양도가 ⑧·⑫에서 막힌다는 Q-2 (a) 근거를 고정한다(§1.5 v1.1 시료).
+ * ⚠️ 가산세(penaltyTax) 15,625,000 · 14,705,882는 **현행 동작을 고정한 값이지 법령상 검증된 값이 아니다**(리뷰 후속 · 별건 결함).
+ *   엔진의 비주택 증여자 신축 base는 자산 전체 환산취득가액(부수토지 포함 · 이 시료에서 키 340M 중 300M이 토지분)인데
+ *   소득세법 §114조의2①은 「해당 건물의 … 환산취득가액」이다. 건물분만의 base는 증여자 취득 당시 토지·건물 기준시가 분리가 필요해 지금은 구할 수 없다(확인 필요).
+ *   이 파일이 지키는 것은 안분 키(양도가액 배분)와 결정세액 — 가산세 값이 바뀌어도 그 축은 그대로다.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
@@ -172,6 +176,42 @@ describe("[DB5~DB7] 대조 · 회귀 가드", () => {
     expect(firstIssue(f)).toBeNull();
     const r = await run(f, b.assetId);
     expect(r.determined).toBe(191_444_541);
+  });
+});
+
+/**
+ * 리뷰 후속 — 자산 단위 환산 플래그 잔재(`useEstimatedAcquisition: true`)가 남은 이월과세 건물. 매매·환산으로 고른 뒤 취득원인을 이월과세로 바꾸면
+ * 플래그가 남고(`giftEstimationClearPatch`는 증여·상속만 지운다), 이월과세 카드에는 그 라디오가 없어 끌 수 없다.
+ * 수정 전: 술어가 잔재를 보고 false → 판매 블록 종전 위젯 · 옛 키 300M이 ⑧을 통과 · 결정세액 191,444,541(+6,840,441). 증여자 신축이 아닌 V-5 이월과세 건물도 같았다.
+ */
+describe("[DB8] 자산 단위 환산 플래그 잔재 — 이월과세 건물은 잔재를 읽지 않는다", () => {
+  const RES = { useEstimatedAcquisition: true } as Partial<AssetForm>;
+  const NOT_BUILT = { carryover: { ...BUILT.carryover!, donorBuilt: false, donorBuiltType: "", donorBuiltDate: "" } } as Partial<AssetForm>;
+  const ACTUAL = { carryover: { ...BUILT.carryover!, useEstimatedAcquisition: false, estimationMode: null, donorAcquisitionPrice: "200000000" } } as Partial<AssetForm>;
+  for (const second of [false, true]) {
+    const where = second ? "두 번째 자산" : "주 자산";
+    const idx = second ? 1 : 0;
+    for (const [name, extra] of [["증여자 신축", {}], ["증여자 신축 아님(V-5)", NOT_BUILT], ["증여자 실가", ACTUAL]] as const) {
+      it(`DB8a ${where} · ${name} — 잔재 + 옛 키 300M → 술어 true · ⑧ 건물분 칸`, () => {
+        const b = built(second, { ...extra, ...RES, standardPricePerSqmAtTransfer: "3000000", standardPriceAtTransfer: "300000000" });
+        expect(buildingStdTransferTwoPartsApplies(b, { isNonPrimary: second })).toBe(true);
+        const issue = firstIssue(bundle(b, second));
+        expect([issue?.assetIndex, issue?.field]).toEqual([idx, "buildingStandardPriceAtTransfer"]);
+      });
+    }
+  }
+  it("DB8b 주 자산 · 잔재 — 부분 입력 → 키 340M · ⑧ 통과 · 결정세액 184,604,100 (수정 전 총액 빈칸 · ⑧ standardPriceAtTransfer)", async () => {
+    const b = typed(1, { ...BUILT, ...RES }, PARTS);
+    expect(b.standardPriceAtTransfer).toBe("340000000");
+    const f = bundle(b);
+    expect(firstIssue(f)).toBeNull();
+    const r = await run(f, b.assetId);
+    expect(r.body.standardPriceAtTransferForApportion).toBe(340_000_000);
+    expect([r.determined, r.penalty]).toEqual([184_604_100, 15_625_000]);
+  });
+  it("DB8c 대조 — 신축(본인 건축)의 잔재는 계속 범위 밖(④가 환산으로 계산 · 숨은 분모 보존)", () => {
+    const n = built(false, { acquisitionCause: "newConstruction", ...RES, standardPriceAtTransfer: "340000000" });
+    expect(buildingStdTransferTwoPartsApplies(n)).toBe(false);
   });
 });
 

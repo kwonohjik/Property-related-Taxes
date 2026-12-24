@@ -109,4 +109,19 @@ describe("판매 블록 — 건물(토지 제외) 안분 키", () => {
       cleanup();
     }
   });
+
+  // 리뷰 후속 — 매매·환산에서 이월과세로 바꾼 뒤 남은 자산 단위 환산 플래그(끌 라디오 없음)가 있어도 두 칸. 수정 전: 종전 위젯(0 · 0 · 2).
+  it("D9 이월과세 건물 + 자산 단위 환산 플래그 잔재 — 주·두 번째 자산 모두 두 칸", () => {
+    const residue = asset({
+      acquisitionCause: "carryover_gift", useEstimatedAcquisition: true,
+      carryover: { ...makeDefaultAsset(1).carryover, useEstimatedAcquisition: true, estimationMode: "general", donorBuilt: true, donorBuiltType: "new", donorBuiltDate: "2022-01-10" },
+    } as Partial<AssetForm>);
+    for (const isNonPrimary of [false, true]) {
+      const { container } = mount(residue, isNonPrimary);
+      expect(screen.queryAllByTestId("sale-land-std-transfer-persqm").length).toBe(1);
+      expect(screen.queryAllByTestId("split-building-std-transfer").length).toBe(1);
+      expect(container.querySelectorAll('[data-field="standardPriceAtTransfer"]').length).toBe(0);
+      cleanup();
+    }
+  });
 });

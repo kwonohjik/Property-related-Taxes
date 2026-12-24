@@ -86,6 +86,9 @@ function preDeemedGiftInheritBuilding(asset: AssetForm): boolean {
  *   D2 없이 남은 상속·증여의 옛 플래그(`hasStaleSplitInput`)는 ④가 「분리 없음」으로 읽으므로 범위에 넣는다.
  * - 자산 단위 환산 플래그가 켜진 경우(신축에 남은 잔재 등 — 비매매 카드에는 그 라디오가 없다): ④가 환산으로 계산하므로 숨은 환산 분모 총액을
  *   단건 모드의 면적 패치가 비우면 ⑧ 통과 · ⑫ 400이 된다. 잔재는 범위를 덜 넓히는 쪽(종전 위젯)으로 둔다.
+ *   이월과세는 예외 — 잔재를 읽지 않는다(V-10 리뷰 후속). 일반 환산의 분모는 이월과세 블록 값이고(`primaryEngineStdPriceAtTransfer`가 이월과세 일반 환산을 먼저 본다),
+ *   컴패니언 ④는 안분 키를 잔재와 무관하게 싣는다. 빼면 매매·환산 → 이월과세로 바꾼 자산(끌 라디오 없음)에서 옛 키 300M이 ⑧을 통과했다(결정세액 +6,840,441).
+ *   (주 자산 · 증여자 실가 + 잔재는 이 술어와 무관하게 수정 전부터 ⑧ 통과 · ⑫ 400 — 계획서 building-std-carryover-c-donor-built-key §13.7 별건.)
  * `opts.isNonPrimary` — 함께 양도하는 두 번째 이후 자산은 이월과세 C가 꺼진다(⑤·④와 같은 위치 인자).
  */
 export function buildingStdNonPurchaseSaleTwoPartsApplies(asset: AssetForm, opts: PosOpts = {}): boolean {
@@ -95,7 +98,7 @@ export function buildingStdNonPurchaseSaleTwoPartsApplies(asset: AssetForm, opts
     asset.transferType !== "burdened_gift" &&
     (effectiveSelfOwns(asset) ?? "both") === "both" &&
     !normalizeBuildingCauseInputs(asset).hasSeperateLandAcquisitionDate &&
-    asset.useEstimatedAcquisition !== true &&
+    (asset.acquisitionCause === "carryover_gift" || asset.useEstimatedAcquisition !== true) &&
     !preDeemedGiftInheritBuilding(asset) &&
     !effectiveCarryoverDonorSplit(asset, opts)
   );

@@ -1,6 +1,6 @@
 # 일괄양도 안분 · 이월과세 C(증여자 쪽 분리)와 증여자 신축 건물(토지 제외)의 안분 키 · 수정 계획서 (V-10)
 
-- 상태: **사용자 결정 2026-12-24 모두 (a) · 구현 §13**
+- 상태: **사용자 결정 2026-12-24 모두 (a) · 구현 §13 · 리뷰 후속 §13.7**
 - 버전: v1.1 (v1.0 검토 반영 — 「검토 반영(v1.1)」 절)
 - 날짜: 2026-12-24
 - 사용자 지시: 「별건 2건 계획서 작성해」 — 2026-12-24 사용자 결정으로 V-5 Q-3(이월과세 C·증여자 신축)이 V-5 PR 범위 밖이 되어, 이 계획서로 따로 다룬다.
@@ -430,3 +430,44 @@ v1.1 시료(검토 probe · 전체 입력 — C1 anchor는 이것을 쓴다):
 - 옛 저장 이력(증여자 신축 건물 + 함께 양도 + 안분)은 다시 계산하면 ⑧이 건물분 칸(또는 토지 공시지가 칸)을 지목해 막는다(관례).
 - 원 계획서(`building-std-remaining-fixes.plan.md`)의 §11 정정 사항은 이번 커밋에서 그 문서에 반영하지 않았다.
 - Q-3(「§166⑥ 단서」 문구 · V-11)과 Q-4(§2.B-3 이중 입력)는 별건이다. 증여자 신축 건물은 이제 `BuildingSaleStdParts.tsx:62`·`TransferStdPriceCards.tsx:117`의 「§166⑥ 단서」 hint를 본다.
+
+### 13.7 리뷰 후속 (2026-12-24 · 같은 브랜치 두 번째 커밋)
+
+리뷰 지적 2건을 다시 재 보고 처리했다.
+
+**(1) 자산 단위 환산 플래그 잔재 — 적용(고침)**
+
+- 현상(throwaway probe로 재확인 · 실행 뒤 삭제): 매매에서 「환산」을 고른 뒤 취득원인을 이월과세로 바꾸면 자산 단위 `useEstimatedAcquisition: true`가 남는다. 취득원인을 바꿀 때 지우는 `giftEstimationClearPatch`(`lib/calc/transfer-tax-split-acq-mode.ts:147`)는 증여·상속만 지우고, 그 라디오(`CompanionAcqPurchaseBlock`)는 매매·D2·건물만 이월과세에서만 그려져(`CompanionAcquisitionCauseSection.tsx:240`) 사용자가 끌 수 없다. 이 잔재가 있으면 V-5 술어가 false가 되어 판매 블록에 종전 위젯이 남고, 옛 키 300M이 ⑧을 통과해 결정세액 **191,444,541**(바른 값 184,604,100보다 +6,840,441)이었다. 증여자 신축(V-10)과 증여자 신축이 아닌 V-5 이월과세 건물, 주·두 번째 자산 모두 같았다.
+- 잔재가 계산에 주는 영향(같은 probe): 이월과세 일반 환산은 ④가 환산 분모를 이월과세 블록 값으로 싣는다(`primaryEngineStdPriceAtTransfer`가 `isCarryoverGeneral`을 `isEstimated`보다 먼저 본다 · `engine-std-price-at-transfer.ts:51`). 잔재가 있어도 키 340M이면 184,604,100, 단건은 총액 340M·빈칸·500M 모두 48,988,870으로 같다. 두 번째 자산(컴패니언)은 잔재와 무관하게 키를 싣는다. 그래서 술어 주석이 잔재를 빼는 이유(「④가 숨은 환산 분모를 쓴다」)는 이월과세에는 맞지 않는다.
+- 고친 곳: `lib/calc/building-std-two-parts.ts:101` — `asset.useEstimatedAcquisition !== true` → `(asset.acquisitionCause === "carryover_gift" || asset.useEstimatedAcquisition !== true)`. 주석 `:89-91` 추가. 신축(본인 건축)의 잔재는 종전대로 뺀다. 새 import 없음(madge는 다시 돌리지 않았다 — import 변경 없음).
+- 테스트(먼저 작성 · 소스만 되돌려 실패 확인 · 복원 뒤 `git diff`로 수정본 확인):
+  - `__tests__/calc/building-std-donor-built-apportioned-two-parts.anchor.test.ts` [DB8] 8건 — DB8a 6건(주·두 번째 × 증여자 신축 · 증여자 신축 아님(V-5) · 증여자 실가: 잔재 + 옛 키 300M → 술어 true · ⑧ 건물분 칸) · DB8b(주 자산 잔재 + 부분 입력 → 총액 340M · ⑧ 통과 · 키 340M · 결정세액 184,604,100 · 가산세 15,625,000) · DB8c(신축 잔재는 계속 false — 대조).
+  - `__tests__/components/building-sale-std-parts.anchor.test.tsx` D9 — 이월과세 건물 + 잔재: 주·두 번째 모두 두 칸(㎡당 1 · 건물분 1 · 총액 직접 칸 0).
+  - 수정 전 **8건 실패**(DB8a 6 · DB8b · D9) / 35건. DB8c는 수정 전·뒤 모두 통과(대조).
+- 뮤테이션(소스 문자열 치환 → 3개 anchor 파일 50건 실행 → 복원 · `git diff`가 수정본만 남음을 확인) — 4건 모두 잡혔다.
+
+| # | 뮤테이션 | 결과 |
+|---|---|---|
+| R-1 | 이월과세 예외 제거(수정 전으로) | 8건 실패 |
+| R-2 | 잔재 조건 통째로 제거(신축 잔재도 통과) | 2건 실패(DB8c · 기존 V8‴) |
+| R-3 | `"carryover_gift"` → `"gift"` | 8건 실패 |
+| R-4 | `||` → `&&` | 19건 실패 |
+
+- 남은 한계(별건 · 이번에 고치지 않음): **주 자산 · 이월과세 증여자 실가(일반 환산 아님) + 잔재**는 수정 전부터 ⑧ 통과 · route 400(`standardPriceAtAcquisition` 「환산취득가 사용 시 취득시 기준시가 필수」)이다. ④(`acqEstimatedLeaf`)가 이월과세에서도 자산 단위 플래그로 `acquisitionMethod: "estimated"`를 싣기 때문이다. 키 300M·340M·빈칸, 단건 모두 같고 이번 수정으로 나아지지도 나빠지지도 않았다(수정 뒤에는 옛 키면 ⑧이 먼저 건물분 칸을 지목한다). 고치려면 취득원인을 이월과세로 바꿀 때 잔재를 지우고 옛 저장값을 정리하거나, ④·⑧이 이월과세에서 자산 단위 플래그를 읽지 않게 해야 한다 — 범위가 넓어 따로 다룬다.
+
+**(2) 증여자 신축 「건물(토지 제외)」의 §114조의2 가산세 base에 부수토지가 들어감 — 결함 확인 · 코드는 고치지 않음(기록만)**
+
+- 법령(KoreanLaw MCP 「소득세법」 §114조의2① · 2026-07-01 시행본 본문): 「…해당 건물의 감정가액(…) 또는 환산취득가액(…)의 100분의 5에 해당하는 금액을 … 결정세액에 더한다.」 — base는 **해당 건물**의 환산취득가액이다.
+- 코드(`lib/tax-engine/transfer-tax-carryover-donor-penalty.ts:236-245`): 비주택 신축은 「증여자 환산취득가액 전체가 건물분이다」라며 `detail.scenarioA.acquisitionPrice`를 base로 쓴다. 주택만 토지·건물을 나눈다(`housingBase`). 그런데 「건물(토지 제외)」 자산은 부수토지를 함께 갖는다(`AssetAreaSection.tsx:320-325` U-12 — 그 라벨은 §99①1호 나목의 공시 범위이지 토지가 없다는 뜻이 아니다). 이 계획서 시료도 키 340M 중 300M이 토지분이고 base 312,500,000(= 531,250,000 × 2억 ÷ 3억 4천만)에 토지분이 들어 있다.
+- 처리: DB1·DB2·헤드라인·DB8b가 단언하는 가산세 **15,625,000 · 14,705,882는 현행 동작을 고정한 값이지 법령상 검증된 값이 아니다** — anchor 파일 머리 주석에 적었다. 그 anchor가 지키는 축은 안분 키와 결정세액이다.
+- 건물분만의 base를 구하려면 증여자 취득 당시 토지분·건물분 기준시가가 필요한데 지금 「건물(토지 제외)」 이월과세에는 그 칸이 없다(양도 당시 두 칸은 V-10으로 생겼다). 새 입력 · 14 동기화 지점 · 산식(주택 `housingBase`를 따를지) 결정이 필요해 별건으로 남긴다(확인 필요).
+- 같은 전제가 본인 신축 「건물(토지 제외)」 경로에도 있을 수 있다 — `transfer-tax-finalize.ts:348-352`는 분리 취득 건물 파트(`splitBuildingAxis`)·일체 주택(`selfBuiltAxis`)이 아니면 자산 전체 환산취득가액(`effectiveEstimatedBase`)을 base로 쓰고, `__tests__/tax-engine/transfer-tax/self-built-housing-penalty.anchor.test.ts:284` 「비주택 건물 단독 500,000,000 / 25,000,000」도 「이미 건물분」을 전제로 둔다. 그 시료에 부수토지가 있는지는 재지 않았다(확인 필요).
+- 결과 화면 안내는 넣지 않았다 — 문구·위치와 본인 신축 경로까지 묶을지 결정이 필요하다.
+
+**검증**
+
+- `npx tsc --noEmit -p .` 0건.
+- 표적: anchor 3파일 + DOM 2파일(`building-std-donor-built-apportioned-two-parts` 24 · `building-sale-std-parts` 11 · `building-std-nonpurchase-apportioned-two-parts` · `building-std-donor-built-card`) 전부 통과.
+- 회귀: `__tests__/{calc,components,api,lib,stores,tax-engine}` 5,855 파일을 150개씩 40묶음으로 실행 — 5,854 파일 통과 · 1 파일 skip, 테스트 **76,104 통과** · 10 skip · 304 todo · **실패 0**. 기대값을 바꾼 기존 테스트는 없다.
+- E2E는 이번에 추가·실행하지 않았다(술어 한 줄 · DOM anchor D9가 판매 블록을 직접 본다).
+- throwaway probe(`__tests__/calc/zz-probe-residue.test.ts`)는 실행 뒤 지웠다.
