@@ -100,7 +100,17 @@ export function setLongTermDeductionItems(
   // 겸용주택은 주택분(표2 가능·보유+거주)과 비주택분(상가, 표1·보유만)이 공제율 체계가 달라
   // 단일 blended 율로 뭉뚱그리면 부정확·난해 → mixedUseDetail이 있으면 부분별로 분리 표시.
   const mu = result.mixedUseDetail;
-  const lthStep = findStepByLabel(result.steps, "장기보유");
+  /**
+   * 합산 자산 1건(다건 1건 · 이월과세 채무 인수 단일 자산의 묶음 카드 1장) — 그 자산의 엔진 장특 단계가 단건 명세서와 같은 산식·근거다.
+   * 어댑터 결과(`aggregateToFilingResult`)에는 장특 단계가 없고 율이 「공제액 ÷ 전체 양도차익」이라, 12억 초과 고가주택은
+   * 「과세대상 양도차익 × 32%」(실제 80%)처럼 틀리게, 미등기·중과는 배제 사유 없이 「× 0%」로 찍혔다(2026-12-24 조사).
+   * 엔진 단계가 없는 자산(비과세·차손)은 종전 대체 산식 그대로다.
+   * 재개발·재건축 자산은 제외한다 — 엔진에 전체 장특 단계가 없고 「인가전 분 장기보유공제」 같은 분기 단계만 있어, 첫 분기 산식이
+   * 전체 공제액의 산식처럼 붙는다(Fable 실측: 354,240,330 행에 인가전 분 48,000,000 산식). 단건 명세서는 재개발 덮어쓰기
+   * (`DetailedStatementRedevOverrides.ts`)를 따로 쓰는데 그것은 합산 경로에서 돌지 않는다(`DetailedStatementLateStages.ts` `!isAggregate`).
+   */
+  const onlyAsset = isAggregate && properties.length === 1 && !properties[0].redevelopmentDetail ? properties[0] : undefined;
+  const lthStep = findStepByLabel(onlyAsset?.steps, "장기보유") ?? findStepByLabel(result.steps, "장기보유");
   const pct = (r: number | undefined) => `${((r ?? 0) * 100).toFixed(0)}%`;
   items.set("ltDeduction", {
     label: "장기보유특별공제",
