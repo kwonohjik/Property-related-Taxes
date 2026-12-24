@@ -4,7 +4,7 @@
  *
  * 이전에는 최종 세율을 §16⑤ 「높은 세율」로 골라 8%가 남았다(경고 문구는 이미 6%). 단서는 비주택에서 항상
  * §13② 본문보다 2%p 낮아 높은 세율을 고르면 단서가 한 번도 적용되지 않는다.
- * 공유물분할(§15①4호)은 행정안전부 운영 예규 법13-5 2호에 따라 §13② 비해당 → 본문 특례 세율만.
+ * 공유물분할(§15①4호)은 행정안전부 운영 예규 법13-5 2호에 따라 §13② 비해당 → 본문 특례 세율만(표준세율 §11①5호 2.3% → 특례 0.3%, 2026-12-24 결정).
  *
  * 법인 건물 매매 10억 · 과밀억제권역 + 설립 5년 이내 · 취득 2026-06-10.
  */
@@ -73,34 +73,38 @@ describe("§15① 단서 — 특례 + 순수 §13② → 본문 세율 × 300% =
 });
 
 describe("공유물분할(§15①4호) — 운영 예규 법13-5 2호 → §13② 비해당", () => {
-  it("본문 특례 2%만 · 본세 20,000,000 · 교육세 4,000,000(가목 아님) · 농특세 2,000,000 · 26,000,000", () => {
+  it("본문 특례 0.3%만 · 본세 3,000,000 · 교육세 600,000(가목 아님) · 농특세 2,000,000 · 5,600,000", () => {
     const r = run({ specialRateType: "co_ownership_split" });
-    expect(r.appliedRate).toBeCloseTo(0.02, 10);
-    expect(r.acquisitionTax).toBe(20_000_000);
-    expect(r.localEducationTax).toBe(4_000_000);
+    expect(r.appliedRate).toBeCloseTo(0.003, 10);
+    expect(r.acquisitionTax).toBe(3_000_000);
+    expect(r.localEducationTax).toBe(600_000);
     expect(r.ruralSpecialTax).toBe(2_000_000);
-    expect(r.totalTax).toBe(26_000_000);
+    expect(r.totalTax).toBe(5_600_000);
     expect(r.isSurcharged).toBe(false);
     expect(r.corpSurchargeDetail).toBeUndefined();
     const w = r.warnings.join("\n");
     expect(w).toMatch(/법13-5/);
     expect(w).toMatch(/확인 필요/);
   });
-  it("§13② 직접 표시(사치성 아님)도 예규를 따른다 → 2% · 26,000,000", () => {
+  it("§13② 직접 표시(사치성 아님)도 예규를 따른다 → 0.3% · 5,600,000", () => {
     const r = run({ specialRateType: "co_ownership_split", isCorpMetroSurcharge: true });
-    expect(r.appliedRate).toBeCloseTo(0.02, 10);
-    expect(r.totalTax).toBe(26_000_000);
+    expect(r.appliedRate).toBeCloseTo(0.003, 10);
+    expect(r.totalTax).toBe(5_600_000);
     expect(r.warnings.join("\n")).toMatch(/법13-5/);
   });
-  it("§13② 판정 없이 직접 표시만 + 공유물분할 → 2% · 26,000,000", () => {
+  it("§13② 판정 없이 직접 표시만 + 공유물분할 → 0.3% · 5,600,000", () => {
     const r = run({ isMetropolitanCongestion: false, isWithin5YearsOfEstablishment: false, specialRateType: "co_ownership_split", isCorpMetroSurcharge: true });
-    expect(r.appliedRate).toBeCloseTo(0.02, 10);
-    expect(r.totalTax).toBe(26_000_000);
+    expect(r.appliedRate).toBeCloseTo(0.003, 10);
+    expect(r.totalTax).toBe(5_600_000);
   });
-  it("주택 증여(시가표준 2억) + 공유물분할 → 3.5% − 2% = 1.5% · 4,000,000", () => {
+  it("주택 증여(시가표준 2억) + 공유물분할 → 공유물분할 표준세율 2.3% − 2% = 0.3%(취득 원인 입력과 무관하게 §11①5호)", () => {
     const r = run({ propertyType: "housing", acquisitionCause: "gift", reportedPrice: undefined, standardValue: 200_000_000, wholeHouseStandardValue: 200_000_000, specialRateType: "co_ownership_split" });
-    expect(r.appliedRate).toBeCloseTo(0.015, 10);
-    expect(r.totalTax).toBe(4_000_000);
+    expect(r.appliedRate).toBeCloseTo(0.003, 10);
+    expect(r.acquisitionTax).toBe(600_000);
+    // 교육세 본문 (2.3% − 2%) × 20% = 120,000 · 농특세 §5①6호 2% × 10% = 400,000 (4호는 §4 10호의4 비과세 밖)
+    expect(r.localEducationTax).toBe(120_000);
+    expect(r.ruralSpecialTax).toBe(400_000);
+    expect(r.totalTax).toBe(1_120_000);
   });
 });
 
@@ -120,10 +124,10 @@ describe("2020.8.12. 전 취득 주택 — 종전 §13²에도 §15① 단서(20
     expect(r.appliedRate).toBeCloseTo(0.045, 10);
     expect(r.totalTax).toBe(11_400_000);
   });
-  it("매매 + 공유물분할 → 예규로 §13② 비해당 · 3% − 2% = 1% · 15,000,000 (종전 괄호 7%가 아님)", () => {
+  it("매매 + 공유물분할 → 예규로 §13② 비해당 · 2.3% − 2% = 0.3% · 5,600,000 (종전 괄호 7%가 아님)", () => {
     const r = run({ ...pre, specialRateType: "co_ownership_split" });
-    expect(r.appliedRate).toBeCloseTo(0.01, 10);
-    expect(r.totalTax).toBe(15_000_000);
+    expect(r.appliedRate).toBeCloseTo(0.003, 10);
+    expect(r.totalTax).toBe(5_600_000);
     expect(r.warnings.join("\n")).toMatch(/법13-5/);
   });
   it("특례 없음 → 종전 괄호 7% · 85,000,000 불변", () => {
@@ -164,32 +168,35 @@ describe("불변 경로", () => {
     expect(r.totalTax).toBe(186_000_000);
   });
   // 사용자 결정(2026-12-24): 사치성이어도 공유물분할(지분 이내)은 운영예규 법13-5 2호로 §13② 비해당 → §13⑦(②+⑤) 불성립, §13⑤만
-  it("골프장 + 공유물분할 + §13² 직접 표시 → 예규로 §13② 비해당 · §13⑤만 10% · 112,000,000", () => {
+  // (기준 = 표준세율 §11①5호 2.3% → 10.3%, 교육세 600,000 · 농특세 10,000,000)
+  it("골프장 + 공유물분할 + §13² 직접 표시 → 예규로 §13② 비해당 · §13⑤만 10.3% · 113,600,000", () => {
     const r = run({ isLuxuryProperty: true, luxuryType: "golf_course", isCorpMetroSurcharge: true, specialRateType: "co_ownership_split" });
-    expect(r.appliedRate).toBeCloseTo(0.10, 10);
-    expect(r.totalTax).toBe(112_000_000);
+    expect(r.appliedRate).toBeCloseTo(0.103, 10);
+    expect(r.totalTax).toBe(113_600_000);
     expect(r.warnings.join("\n")).toMatch(/법13-5/);
   });
-  it("골프장 + 공유물분할 + 진짜 §13²(직접 표시 없음) → 10% · 112,000,000 · 예규 고지", () => {
+  it("골프장 + 공유물분할 + 진짜 §13²(직접 표시 없음) → 10.3% · 113,600,000 · 예규 고지", () => {
     const r = run({ isLuxuryProperty: true, luxuryType: "golf_course", specialRateType: "co_ownership_split" });
-    expect(r.appliedRate).toBeCloseTo(0.10, 10);
-    expect(r.totalTax).toBe(112_000_000);
+    expect(r.appliedRate).toBeCloseTo(0.103, 10);
+    expect(r.totalTax).toBe(113_600_000);
     const w = r.warnings.join("\n");
     expect(w).toMatch(/법13-5/);
     expect(w).toMatch(/사치성 재산 중과\(§13⑤\)만 남아/);
     expect(w).not.toMatch(/특례 세율만 적용했습니다/);
   });
   it.each(["building_relocation"] as const)(
-    "골프장 + %s + §13² → 22% · §5①6호 고지 없음 · 특례 문구에 실제 적용 세율 22% 표기",
+    "골프장 + %s + §13² → §13⑦ 표준세율 기준 16% (종전 22% = 단서 6%에 ×3 이중 적용) · §5①6호 단서 고지 없음 · 특례 문구에 실제 적용 세율 16% 표기",
     (sp) => {
       const r = run({ isLuxuryProperty: true, luxuryType: "golf_course", specialRateType: sp });
-      expect(r.appliedRate).toBeCloseTo(0.22, 10);
+      expect(r.appliedRate).toBeCloseTo(0.16, 10);
+      expect(r.totalTax).toBe(186_000_000);
       const w = r.warnings.join("\n");
       expect(w).not.toMatch(/§5①6호/);
-      expect(w).toMatch(/= 6% — 다른 중과 세율\(22%\)이 더 높아 그 세율을 적용했습니다\(지방세법 §16⑤\)/);
-      expect(r.specialRateDetail?.message).toMatch(/다른 중과 세율\(22%\)/);
+      expect(w).toMatch(/= 6% — 다른 중과 세율\(16%\)이 더 높아 그 세율을 적용했습니다\(지방세법 §16⑤\)/);
+      expect(r.specialRateDetail?.message).toMatch(/다른 중과 세율\(16%\)/);
     },
   );
+
   it("법인 주택 유상 + 환매 + §13² → 12% 유지 · 특례 문구에 12% 표기", () => {
     const r = run({ propertyType: "housing", specialRateType: "redemption" });
     expect(r.appliedRate).toBeCloseTo(0.12, 10);

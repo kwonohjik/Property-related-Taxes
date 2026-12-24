@@ -25,20 +25,21 @@ const PURE_METRO_CORP_TYPES: ReadonlySet<CorpSurchargeResult["surchargeType"]> =
 const pct = (r: number) => `${(r * 100).toFixed(4).replace(/\.?0+$/, "")}%`;
 
 /**
- * 공유물분할 + §13②(판정된 §13② · 2020.8.12. 전 취득 주택의 종전 §13② · 사용자가 직접 표시한 §13②) → §13② 비해당 처리.
+ * 공유물분할 + §13②(판정된 §13② · 대도시 법인 맥락만 남은 주택(종전 §13② 포함) · 사용자가 직접 표시한 §13②) → §13② 비해당 처리.
  * `ignoreUserMetro`이면 호출처가 사용자 표시도 §13② 판단에서 뺀다. 사치성이 걸려도 같다 — §13② 비해당이라 §13⑦(②+⑤)이 성립하지 않고 §13⑤만 남는다(사용자 결정 2026-12-24).
- * 현행 §11①8호 주택(§13② 괄호 → §13의2①1호)은 대상이 아니다 — §13의2 경로 불변.
+ * 주택도 같다 — 공유물분할 취득의 표준세율은 §11①5호이고 §11①8호(「제7호나목에도 불구하고」)가 아니라 §13② 괄호(8호 주택 → §13의2①1호)로
+ * 빠지지 않는다. §13의2(유상거래 주택 중과)를 매길지는 이 함수가 건드리지 않는다(아래 최종 세율 비교 그대로 — 확인 필요).
  */
 export function resolveCoOwnershipSplitMetroException(
   corp: CorpSurchargeResult,
   specialType: string | undefined,
-  ctx: { userMarkedCorpMetro?: boolean; pre17473Housing: boolean; onerousHousing: boolean; luxuryApplies?: boolean },
+  ctx: { userMarkedCorpMetro?: boolean; luxuryApplies?: boolean },
 ): { corp: CorpSurchargeResult; notice?: string; ignoreUserMetro?: boolean } {
   if (specialType !== "co_ownership_split") return { corp };
   const toggle = ctx.userMarkedCorpMetro === true;
   const judgedMetro = corp.isSurcharged && corp.surchargeType === "metro_corp_5yr";
-  const declaredMetro = !corp.isSurcharged &&
-    (ctx.pre17473Housing ? corp.isCorpMetroContext || toggle : toggle && !ctx.onerousHousing);
+  // 중과하지 않았지만 대도시 법인 맥락(종전 §13² 주택 · 8호 주택으로 넘긴 주택)이거나 사용자가 표시한 §13②
+  const declaredMetro = !corp.isSurcharged && (corp.isCorpMetroContext || toggle);
   if (!judgedMetro && !declaredMetro) return { corp };
   return {
     corp: {
@@ -53,9 +54,8 @@ export function resolveCoOwnershipSplitMetroException(
     ignoreUserMetro: true,
     notice:
       (ctx.luxuryApplies
-        ? `공유물·합유물 분할(§15①4호) 취득은 대도시 법인 중과(§13②) 대상에서 제외했습니다 — 사치성 재산 중과(§13⑤)만 남아 §13⑦(§13②와 §13⑤ 동시)은 적용하지 않았고, ` +
-          `§15① 본문 특례 세율에 §13⑤ 중과분을 더해 계산했습니다(특례 세율에 §13⑤ 중과분을 더하는 방식은 확인 필요). `
-        : `공유물·합유물 분할(§15①4호) 취득은 대도시 법인 중과(§13②) 대상에서 제외하고 §15① 본문 특례 세율만 적용했습니다 — `) +
+        ? `공유물·합유물 분할(§15①4호) 취득은 대도시 법인 중과(§13②) 대상에서 제외했습니다 — 사치성 재산 중과(§13⑤)만 남아 §13⑦(§13②와 §13⑤ 동시)은 적용하지 않았습니다. `
+        : `공유물·합유물 분할(§15①4호) 취득은 대도시 법인 중과(§13②) 대상에서 제외해 §15① 단서(본문 세율의 100분의 300)가 아니라 본문 특례 세율로 계산했습니다 — `) +
       `행정안전부 「지방세관계법 운영 예규」 법13-5 2호(「공유 부동산을 분할함에 따른 취득은 중과세 대상에 해당되지 아니한다」, ` +
       `당초 지분을 초과하는 부분 제외)에 따른 것입니다. 예규는 「중과세 대상에 해당되지 않는 지점」 항목 아래 있어 §13①·② 중 어느 쪽인지 ` +
       `적혀 있지 않으므로 §13② 배제로 읽은 것은 확인 필요입니다. 이 계산은 입력한 취득가액 전부를 당초 지분 이내로 보았고, ` +
@@ -94,14 +94,42 @@ export function section15ProvisoRuralNotice(corp: CorpSurchargeResult, specialTy
 }
 
 /**
- * 세율특례 + §13② 단서 세율보다 다른 중과(§13의2①1호 법인 주택·§13⑤⑦ 사치성 등)가 높아 그 세율이 최종이면
- * 특례 문구(「… 동시 적용 … = 6%」)에 실제 적용 세율을 덧붙인다 — 경고·세율특례 카드 문구가 결과 세율과 어긋나지 않게.
+ * 세율특례(본문 단독 또는 §13② 단서) 세율보다 다른 중과(§13의2①1호 법인 주택·§13⑤⑦ 사치성 등)가 높아 그 세율이 최종이면
+ * 특례 문구(「… = 2%」·「… 동시 적용 … = 6%」)에 실제 적용 세율을 덧붙인다 — 경고·세율특례 카드 문구가 결과 세율과 어긋나지 않게.
  * 경고 목록의 같은 문구는 제자리에서 바꾸고, 바꾼 특례 결과를 돌려준다.
  */
 export function annotateOutrankedProvisoMessage(warnings: string[], special: SpecialRateResult, finalRate: number): SpecialRateResult {
-  if (special.rateMode !== "special_rate_with_metro" || !(finalRate > special.appliedRate)) return special;
+  if (!special.isApplied || !(finalRate > special.appliedRate)) return special;
   const message = `${special.message} — 다른 중과 세율(${pct(finalRate)})이 더 높아 그 세율을 적용했습니다(${ACQUISITION.RATE_APPLICATION_HIGHEST}).`;
   const at = warnings.indexOf(special.message);
   if (at >= 0) warnings[at] = message;
   return { ...special, message };
+}
+
+/**
+ * 세율특례(§15①)와 사치성 중과(§13⑤·§13⑦)가 함께 해당하고 사치성 세율이 최종 세율인지.
+ * §13⑤·⑦은 §11·§12 표준세율을 기준으로 하고(§15① 특례·단서 세율을 기준으로 삼지 않는다), §15① 세율과는 §16⑤ 높은 세율로 가린다.
+ */
+export function isLuxuryOutrankingSpecial(
+  special: SpecialRateResult,
+  surcharge: { isSurcharged: boolean; appliedBranch?: string },
+  finalRate: number,
+): boolean {
+  // §13의2③(법인·다주택·증여 중과 + 사치성 — 「제16조제5항에도 불구하고」 §13의2 세율 + 8%p)은 §13⑤·⑦ 기준 세율 문제가 아니다(세율 불변)
+  return special.isApplied && surcharge.isSurcharged &&
+    (surcharge.appliedBranch === "luxury_solo" || surcharge.appliedBranch === "luxury_corp") &&
+    finalRate > special.appliedRate;
+}
+
+/** 세율특례 × 사치성 — 직접 해석례가 없어 §16⑤ 높은 세율로 계산했고, 1~3호의 농특세 비과세는 그대로 두었다는 확인 필요 고지 */
+export function section15LuxuryOutrankNotice(p: {
+  standardRate: number; specialRate: number; finalRate: number; isLuxuryCorp: boolean; specialType: SpecialRateType | undefined;
+}): string {
+  const luxury = p.isLuxuryCorp ? "§13⑦(대도시 법인과 사치성 동시)" : "§13⑤(사치성 재산)";
+  const rural = p.specialType !== undefined && RURAL_EXEMPT_SPECIAL_TYPES.has(p.specialType)
+    ? ` 농어촌특별세는 §15①1호~3호 취득으로 보아 비과세(「농어촌특별세법」 §4 10호의4)를 그대로 적용했습니다 — 사치성 중과 세율로 정한 취득세에도 이 비과세가 미치는지는 확인 필요입니다.`
+    : "";
+  return `세율특례(§15①)와 ${luxury} 중과가 함께 해당합니다 — ${luxury} 세율은 §15① 특례·단서 세율이 아니라 §11·§12 표준세율(${pct(p.standardRate)})을 기준으로 하고, ` +
+    `§15① 세율(${pct(p.specialRate)})과 비교해 ${ACQUISITION.RATE_APPLICATION_HIGHEST}에 따라 높은 세율 ${pct(p.finalRate)}를 적용했습니다. ` +
+    `이 경우의 세율에 직접 답한 해석례가 없어 확인 필요입니다.${rural}`;
 }
