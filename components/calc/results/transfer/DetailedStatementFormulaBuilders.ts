@@ -25,6 +25,7 @@ import { selfBuiltPenaltyBasisFormula } from "@/lib/tax-engine/transfer-tax-self
 import type { PerPropertyBreakdown } from "@/lib/tax-engine/types/transfer-aggregate.types";
 import { LOSS_OFFSET_PART_LABEL } from "@/lib/tax-engine/transfer-tax-split-display";
 import { lthdRemainderText } from "@/lib/tax-engine/lthd-same-piece";
+import { resolveBreakdownLthdExclusionLabel } from "./filing-form-codes";
 
 /**
  * 엔진 §95③ 12억 초과 안분 STEP formula(문자열)를 Frac 분수 표기로 변환 (PR #746 표준).
@@ -120,6 +121,9 @@ export function buildLthFormula(p: PerPropertyBreakdown): string {
     // 🔴 비과세 자산은 엔진 `transferGain`이 0이라 `<= 0` 하나로 가르면 「차손 자산」으로 찍혔다(비과세와 차손은 전혀 다른 사실 —
     //   위 `buildTaxableGainFormula`와 같은 이유). 비과세 여부를 먼저 본다.
     if (p.isExempt) return "비과세 자산 — 장특공제 미적용";
+    // 미등기·§104⑦ 중과 등 배제 사유 — 단건 명세서·엔진 단계와 같은 문구(⑯ 03과 같은 판정). 「3년 미만」처럼 읽히지 않게 먼저 본다.
+    const exclusion = resolveBreakdownLthdExclusionLabel(p);
+    if (exclusion) return `0 — ${exclusion}`;
     return p.transferGain <= 0 ? "차손 자산 — 장특공제 미적용" : "보유 3년 미만 또는 비적용 자산";
   }
   const rhBasis = rhPartialBasis(p);

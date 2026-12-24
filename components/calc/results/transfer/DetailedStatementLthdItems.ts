@@ -13,6 +13,7 @@ import { isTable2Applied } from "@/components/calc/results/transfer/lthd-split-d
 import { table2Fallback } from "@/components/calc/results/transfer/lthd-split-display";
 import { withLthdPartSteps } from "@/components/calc/results/transfer/lthd-split-display";
 import { breakdownFilingCodeSource } from "@/components/calc/results/transfer/filing-form-codes";
+import { resolveBreakdownLthdExclusionLabel } from "@/components/calc/results/transfer/filing-form-codes";
 import { resolveLthdFilingKind } from "@/components/calc/results/transfer/filing-form-codes";
 import type { LthdFilingKind } from "@/components/calc/results/transfer/filing-form-codes";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
@@ -214,12 +215,33 @@ export function setLongTermDeductionItems(
       : undefined;
   const aggSumFormula = (pick: (s: { holdingAmount: number; residenceAmount: number }) => number) =>
     `자산별 합계 — ${properties.map((p) => `${p.propertyLabel} ${pick(splitForAsset(p)).toLocaleString("ko-KR")}`).join(" + ")}`;
-  const ltHoldingPerAsset = isAggregate
-    ? properties.map((p) => ({ label: p.propertyLabel, value: splitForAsset(p).holdingAmount }))
-    : undefined;
-  const ltResidencePerAsset = isAggregate
-    ? properties.map((p) => ({ label: p.propertyLabel, value: splitForAsset(p).residenceAmount }))
-    : undefined;
+  // 다건 자산별 배제 사유(미등기·§104⑦ 중과 등) — ⑯ 03과 같은 판정 + 엔진 사유 echo. 적용 표 묶음(`groups`)에는 넣지 않는다
+  //   (넣으면 `aggTableMixed`가 켜져 공제 자산의 표 근거가 「§95② 표1·표2」로 바뀐다). 비고 꼬리 「장특 배제 — 자산명: 사유」로 붙인다.
+  const exclusionLabelOf = new Map(
+    (isAggregate ? properties : []).map((p) => [p.propertyId, resolveBreakdownLthdExclusionLabel(p)] as const),
+  );
+  const exclusionGroups = new Map<string, string[]>();
+  for (const p of properties) {
+    const label = exclusionLabelOf.get(p.propertyId);
+    if (label) exclusionGroups.set(label, [...(exclusionGroups.get(label) ?? []), p.propertyLabel]);
+  }
+  const exclusionNote =
+    exclusionGroups.size > 0
+      ? `장특 배제 — ${[...exclusionGroups].map(([label, names]) => `${names.join(", ")}: ${label}`).join(" · ")}`
+      : undefined;
+  // 공제 자산이 없고 「배제」(⑯ 03) 자산이 모두 사유를 가지면 비고는 사유만 — 단건 배제 결과처럼 사유가 먼저다.
+  const excludedAssets = properties.filter(
+    (p) => resolveLthdFilingKind(breakdownFilingCodeSource(p)) === "excluded",
+  );
+  const exclusionOnly =
+    exclusionNote !== undefined && lthdAssets.length === 0 && excludedAssets.every((p) => exclusionLabelOf.get(p.propertyId));
+  const perAssetSplit = (pick: (s: { holdingAmount: number; residenceAmount: number }) => number) =>
+    properties.map((p) => {
+      const label = exclusionLabelOf.get(p.propertyId);
+      return { label: p.propertyLabel, value: pick(splitForAsset(p)), ...(label ? { formula: `0 — ${label}` } : {}) };
+    });
+  const ltHoldingPerAsset = isAggregate ? perAssetSplit((s) => s.holdingAmount) : undefined;
+  const ltResidencePerAsset = isAggregate ? perAssetSplit((s) => s.residenceAmount) : undefined;
 
   // 보유분/거주분 — 엔진이 정식 emit한 sub-step의 산식 우선 (정확한 안분율·금액 노출).
   // sub-step 미발생 케이스(표1·차손 자산·겸용 합산 등)는 splitLtDeduction 가공값 fallback.
@@ -250,6 +272,25 @@ export function setLongTermDeductionItems(
   const lthResidenceFallbackFormula = noLthd ? NO_LTHD_FORMULA : lthResidenceTableFormula;
   // 배제 사유(미등기·중과 등)로 0원인 결과도 어느 표로 계산한 것이 아니다 — 근거는 표 없이 §95②(비고가 배제 사유를 말한다).
   const lthdPartBasis = noLthd || (lthdExclusionLabel && totalLth <= 0) ? "소득세법 §95②" : tableBasis;
+
+  const holdingBaseNote = lthdExclusionLabel
+    ? lthdExclusionLabel
+    : mixedTableNote
+      ? mixedTableNote
+    : lthd982RatePct !== undefined && !lthHoldingStep
+      ? `${TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2}① 특칙 — 표2 보유기간별 공제율 ${lthd982RatePct}% (거주분 0)`
+    : result.usageConversionDetail
+      // §95⑤ — 보유분이 표2 단독이 아니라 「비주택 기간 표1 + 주택 기간 표2」다.
+      ? `비주택 → 주택 용도변경 (§95⑤) — 비주택 ${result.usageConversionDetail.nonHousingYears}년 표1 ${result.usageConversionDetail.table1Pct}% + 주택 ${result.usageConversionDetail.housingYears}년 표2 ${result.usageConversionDetail.table2HoldingPct}%`
+      : noLthd
+        ? NO_LTHD_NOTE
+      // 「고가주택」·「(거주 ≥ 24개월)」은 쓰지 않는다 — 법문(§95② 단서)에 고가주택 한정이 없고, 2019.12.31. 이전 양도분은
+      // 거주 요건이 없으며(영 §159의3 · 대통령령 제29242호 부칙 제3조), 2020.1.1. 이후에도 상생임대(영 §155의3①)·동일세대 통산
+      // (사전-2025-법규재산-0506)으로 본인 거주 2년 미만인 표2가 있다(2026-12-24 조사 · 사용자 결정 A).
+      : useTable2
+        ? "1세대1주택 표2 적용"
+        : "표1 적용 — 거주분 0 (거주 미충족 또는 일반 자산)";
+  const holdingNote = exclusionOnly ? exclusionNote : exclusionNote ? `${holdingBaseNote} · ${exclusionNote}` : holdingBaseNote;
 
   if (mu) {
     // 겸용 — 주택분(표1/표2 보유·거주) + 비주택분(상가, 표1 보유) 분리.
@@ -378,23 +419,7 @@ export function setLongTermDeductionItems(
       value: aggLthdTotals?.holdingAmount ?? lthHoldingStep?.amount ?? lthSplit.holdingAmount,
       formula: aggLthdTotals ? aggSumFormula((s) => s.holdingAmount) : (lthHoldingStep?.formula ?? lthHoldingFallbackFormula),
       legalBasis: lthHoldingStep?.legalBasis ?? (lthd982RatePct !== undefined ? lthd982Basis : lthdPartBasis),
-      note: lthdExclusionLabel
-        ? lthdExclusionLabel
-        : mixedTableNote
-          ? mixedTableNote
-        : lthd982RatePct !== undefined && !lthHoldingStep
-          ? `${TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2}① 특칙 — 표2 보유기간별 공제율 ${lthd982RatePct}% (거주분 0)`
-        : result.usageConversionDetail
-          // §95⑤ — 보유분이 표2 단독이 아니라 「비주택 기간 표1 + 주택 기간 표2」다.
-          ? `비주택 → 주택 용도변경 (§95⑤) — 비주택 ${result.usageConversionDetail.nonHousingYears}년 표1 ${result.usageConversionDetail.table1Pct}% + 주택 ${result.usageConversionDetail.housingYears}년 표2 ${result.usageConversionDetail.table2HoldingPct}%`
-          : noLthd
-            ? NO_LTHD_NOTE
-          // 「고가주택」·「(거주 ≥ 24개월)」은 쓰지 않는다 — 법문(§95② 단서)에 고가주택 한정이 없고, 2019.12.31. 이전 양도분은
-          // 거주 요건이 없으며(영 §159의3 · 대통령령 제29242호 부칙 제3조), 2020.1.1. 이후에도 상생임대(영 §155의3①)·동일세대 통산
-          // (사전-2025-법규재산-0506)으로 본인 거주 2년 미만인 표2가 있다(2026-12-24 조사 · 사용자 결정 A).
-          : useTable2
-            ? "1세대1주택 표2 적용"
-            : "표1 적용 — 거주분 0 (거주 미충족 또는 일반 자산)",
+      note: holdingNote,
       perAsset: ltHoldingPerAsset,
     });
     items.set("ltResidencePart", {

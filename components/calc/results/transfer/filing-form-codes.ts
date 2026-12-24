@@ -16,6 +16,7 @@ import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
 import type { SpecialRateBasis } from "@/lib/tax-engine/transfer-tax-rate-clause";
 import { REDUCTION_TYPE_LABELS, UNKNOWN_REDUCTION_LABEL } from "@/lib/tax-engine/transfer-reduction-type-labels";
 import { applyRate } from "@/lib/tax-engine/tax-utils";
+import { LTHD_EXCLUSION_LABEL } from "@/lib/tax-engine/legal-codes/transfer";
 import { isTable2Applied, withLthdPartSteps } from "./lthd-split-display";
 import { assetTaxableGain } from "./exempt-gross-gain";
 import type { PerPropertyBreakdown } from "@/lib/tax-engine/types/transfer-aggregate.types";
@@ -147,6 +148,16 @@ export function breakdownFilingCodeSource(p: PerPropertyBreakdown): TransferTaxR
 /** 집계 자산 열의 ⑯ 장특 코드 — 한 자산에 표1·표2가 섞일 수 있는 토지·건물 분리·재개발은 단건처럼 01/02를 단정하지 않는다. */
 export function resolveBreakdownLthdFilingCode(p: PerPropertyBreakdown): string | undefined {
   return resolveLthdFilingCode(breakdownFilingCodeSource(p), !!(p.splitDetail || p.redevelopmentDetail));
+}
+
+/**
+ * 집계 자산의 장특 배제 사유 문구 — 위 ⑯ 03(`excluded`)과 같은 판정에 엔진 사유 echo(`lthdExclusionReason`)가 있을 때만.
+ * §98의2 특칙으로 공제가 살아난 자산은 06이 먼저라 배제로 적지 않는다. 사유 echo가 없는 자산(3년 미만·옛 결과)은 undefined.
+ */
+export function resolveBreakdownLthdExclusionLabel(p: PerPropertyBreakdown): string | undefined {
+  // API JSON을 거친 결과는 사유 없음이 null로 온다(브라우저 실측) — undefined와 같이 본다.
+  if (!p.lthdExclusionReason) return undefined;
+  return resolveLthdFilingKind(breakdownFilingCodeSource(p)) === "excluded" ? LTHD_EXCLUSION_LABEL[p.lthdExclusionReason] : undefined;
 }
 
 /** 집계 자산 열의 ㉑ 감면종류·감면율 — 단건과 같은 규칙(율 echo가 있는 조문만 율을 적는다). */
