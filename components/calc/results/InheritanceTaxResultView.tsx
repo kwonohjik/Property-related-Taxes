@@ -323,10 +323,7 @@ export function InheritanceTaxResultView({
       )}
 
       {/* 별지 제9호서식 부표 2 — 상속인별 상속재산 및 평가명세서 (A4 가로, 상속인별 N장) */}
-      {result.heirAllocationResult &&
-        heirs &&
-        heirs.length > 0 &&
-        (estateItems || priorGifts) && (
+      {heirs && availablePrintIds.has("besshi-buppyo-2") && (
           <PrintSection id="besshi-buppyo-2" selectedIds={selectedPrintIds}>
             <BesshiBuppyo2Section
               result={result}
@@ -366,7 +363,8 @@ export function InheritanceTaxResultView({
       {/* 사후관리 안내 — 배우자 분할기한 §19② · 영농 §18의3④ · 공익법인 출연 §48②1호 · 가업 §18의2⑤ */}
       <InheritancePostMgmtNotices result={result} deathDate={deathDate} filingDeadline={splitDueDates?.filing} />
 
-      {/* 재산 평가 내역 */}
+      {/* 재산 평가 내역 — 상속재산 0건(추정상속재산만)이면 실을 것이 없다 */}
+      {availablePrintIds.has("valuation-detail") && (
       <PrintSection id="valuation-detail" selectedIds={selectedPrintIds}>
       <div className="border rounded-xl overflow-hidden">
         <button
@@ -428,6 +426,7 @@ export function InheritanceTaxResultView({
         </div>
       </div>
       </PrintSection>
+      )}
 
       {/* 건물 기준시가 계산서 (모달 스냅샷 재유도 — 스냅샷 있을 때만 렌더) */}
       <PrintSection id="building-std-report" selectedIds={selectedPrintIds}>
