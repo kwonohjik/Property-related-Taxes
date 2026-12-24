@@ -71,7 +71,7 @@ function estimatePre17473HousingRateLabel(form: FormState, acqValue: number, hou
   ) {
     return `${pct(ACQUISITION_CONST.PRE_17473_FOUR_HOUSE_RATE)} (2020.8.12. 전 — 종전 4주택 이상)`;
   }
-  return `${estimateHousingRateLabel(acqValue, 1, false, false, isPre16855HousingRateForm(form, acqValue))} (2020.8.12. 전 — §13의2 없음)`;
+  return `${estimateHousingRateLabel(acqValue, 1, false, false, isPre16855HousingRateForm(form, acqValue), false, coOwnershipSplitRateLabel(form))} (2020.8.12. 전 — §13의2 없음)`;
 }
 
 /** §11①8호 연혁(2020.1.1. 전 취득·법률 제16855호 부칙 제14조) — 엔진 `resolveHousingRateEra` 단일 진실 */
@@ -128,6 +128,15 @@ function isSection28_2Excluded(form: FormState, acqValue: number): boolean {
   }).excluded;
 }
 
+/**
+ * 공유물·합유물 분할(§15①4호) 표준세율 라벨 — 엔진과 같이 §11①5호·6호 1천분의 23(부담부증여·간주취득은 엔진도 바꾸지 않는다).
+ * 매매 표준세율(4% 등)로 적으면 결과 화면(특례 전 세율 2.3%)과 갈린다.
+ */
+function coOwnershipSplitRateLabel(form: FormState): string | null {
+  if (form.specialRateType !== "co_ownership_split" || form.acquisitionCause === "burdened_gift" || isDeemedAcquisitionCause(form.acquisitionCause)) return null;
+  return `${pct(ACQUISITION_CONST.CO_OWNERSHIP_SPLIT_RATE)} (공유물분할 표준세율)`;
+}
+
 /** 주택 유상취득 예상 세율 라벨 — 중과 임계·선형보간 모두 엔진 값 사용 */
 function estimateHousingRateLabel(
   acqValue: number,
@@ -136,15 +145,17 @@ function estimateHousingRateLabel(
   isCorp: boolean,
   pre16855 = false,
   surchargeExcluded = false,
+  coSplitLabel: string | null = null,
 ): string {
   if (surchargeExcluded) {
-    return `${estimateHousingRateLabel(acqValue, 1, false, false, pre16855)} (중과 제외 §28의2)`;
+    return `${estimateHousingRateLabel(acqValue, 1, false, false, pre16855, false, coSplitLabel)} (중과 제외 §28의2)`;
   }
   if (isCorp) return `${pct(SURCHARGE_RATES.CORP)} (법인 중과)`;
   if (regulated && houseCount >= 3) return `${pct(SURCHARGE_RATES.MULTI_HOUSE_12)} (조정 3주택+)`;
   if (regulated && houseCount === 2) return `${pct(SURCHARGE_RATES.MULTI_HOUSE_8)} (조정 2주택)`;
   if (!regulated && houseCount >= 4) return `${pct(SURCHARGE_RATES.MULTI_HOUSE_12)} (비조정 4주택+)`;
   if (!regulated && houseCount >= 3) return `${pct(SURCHARGE_RATES.MULTI_HOUSE_8)} (비조정 3주택)`;
+  if (coSplitLabel) return coSplitLabel;
   if (pre16855 && isPre16855MidBracket(acqValue)) {
     return `${pct(ACQUISITION_CONST.HOUSING_RATE_PRE_16855_MID)} (2020.1.1. 전 종전 세율)`;
   }
@@ -169,6 +180,8 @@ function housingRateBasisOf(form: FormState, acqValue: number): number {
 /** 비주택 예상 세율 라벨 — 엔진 getBasicRate 단일 진실 */
 function estimateNonHousingRateLabel(form: FormState, acqValue: number): string | null {
   if (!["land", "land_farmland", "building"].includes(form.propertyType)) return null;
+  const coSplit = coOwnershipSplitRateLabel(form);
+  if (coSplit) return coSplit;
   const { rate } = getBasicRate(
     form.propertyType as PropertyObjectType,
     form.acquisitionCause as AcquisitionCause,
@@ -353,6 +366,7 @@ export function computeAcquisitionSummary(form: FormState): AcquisitionSummary {
             isCorporateHouseAcquirer(form.acquiredBy),
             isPre16855HousingRateForm(form, housingRateBasisOf(form, acqValue)),
             isSection28_2Excluded(form, acqValue),
+            coOwnershipSplitRateLabel(form),
           );
     } else {
       estimatedBaseRate = estimateNonHousingRateLabel(form, acqValue ?? 0);
@@ -398,6 +412,7 @@ export function computeAcquisitionSummary(form: FormState): AcquisitionSummary {
           isCorporateHouseAcquirer(form.acquiredBy),
           isPre16855HousingRateForm(form, housingRateBasisOf(form, acqValue)),
           isSection28_2Excluded(form, acqValue),
+          coOwnershipSplitRateLabel(form),
         );
   } else {
     estimatedBaseRate = estimateNonHousingRateLabel(form, acqValue ?? 0);

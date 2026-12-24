@@ -338,6 +338,8 @@ export interface AdditionalTaxInput {
   basicRate?: number;
   /** §15① 세율특례 적용 여부 — 본세가 특례세율로 줄어 있어 표준세율 본세를 따로 산출한다 */
   isSpecialRate?: boolean;
+  /** 공유물·합유물 분할(§11①5호·6호 표준세율) — 유상거래가 아니라 주택이어도 §11①8호 주택 교육세 산식(본세 × 50%)이 아니라 본문 (표준세율 − 2%) × 20% */
+  isCoOwnershipSplit?: boolean;
   /**
    * 농특세 서민주택 판정 — `partial`(일부만 서민주택)일 때만 6호를 서민주택이 아닌 부분 과세표준에만 매긴다.
    * 그 밖(legacy·none·all·undefined)은 면적만 보는 `isNationalHousingScale` 그대로(계획서 §5.3 — 의미를 바꾸지 않는다)
@@ -510,7 +512,7 @@ export function calcLocalEducationTax(input: AdditionalTaxInput): number {
   //   본문 계산방법(표준세율−2%)×20%로 산출한 지방교육세액 × 300% (§151①1가).
   //   ★ 법인 §11①8 주택은 §151①1가 단서로 나목(0.4%) — 단서가 없던 2020.8.12. 전 취득만 이 값으로 오고
   //   (`corpOnerousHousingEduType`), 그때 본문은 §11①8호 괄호(표준세율 본세 × 50% × 20%)다.
-  const isHousingOnerousCause =
+  const isHousingOnerousCause = !input.isCoOwnershipSplit &&
     propertyType === "housing" && ["purchase", "exchange", "auction", "in_kind_investment"].includes(acquisitionCause ?? "");
   if (surchargeType === "section13_gamok" && isHousingOnerousCause) {
     return Math.floor(applyRate(taxBase, basicRate) * 0.5 * ACQUISITION_CONST.EDU_RATE) * 3;
@@ -545,6 +547,7 @@ export function calcLocalEducationTax(input: AdditionalTaxInput): number {
   // [E-6] 종전 §11④2호 4주택 이상은 §11①8호가 아니다 → 아래 본문 (표준세율 − 2%) × 20%
   const isHousingOnerous =
     propertyType === "housing" &&
+    !input.isCoOwnershipSplit &&
     surchargeType !== "pre17473_four_house" &&
     ["purchase", "exchange", "auction", "in_kind_investment"].includes(acquisitionCause ?? "");
 
@@ -580,10 +583,11 @@ export function calcLocalEducationTaxSimple(taxBase: number): number {
 export function buildLocalEducationTaxFormula(
   surchargeType: AdditionalTaxInput["surchargeType"],
   propertyType: string,
-  acquisitionCause: string
+  acquisitionCause: string,
+  isCoOwnershipSplit = false
 ): string {
   const isHousingOnerousCause =
-    propertyType === "housing" &&
+    propertyType === "housing" && !isCoOwnershipSplit &&
     ["purchase", "exchange", "auction", "in_kind_investment"].includes(acquisitionCause);
   if (surchargeType === "section13_gamok" && isHousingOnerousCause)
     return `취득세 본세(표준세율) × 50% × 20% × 300% (§151①1가: 2020.8.12. 전 취득 — 법인 §11①8호 주택을 나목으로 보내는 단서는 ${ACQUISITION.SURCHARGE_17473_GENERAL_APPLICATION}에 따라 그 뒤 취득분부터)`;
@@ -625,6 +629,7 @@ export function calcTaxWithAdditional(
     isRuralRegion?: boolean;
     basicRate?: number;
     isSpecialRate?: boolean;
+    isCoOwnershipSplit?: boolean;
     natHousingScope?: NatHousingScope;
   }
 ): AdditionalTaxResult {
@@ -640,6 +645,7 @@ export function calcTaxWithAdditional(
     isRuralRegion: options?.isRuralRegion,
     basicRate: options?.basicRate,
     isSpecialRate: options?.isSpecialRate,
+    isCoOwnershipSplit: options?.isCoOwnershipSplit,
     natHousingScope: options?.natHousingScope,
   };
 

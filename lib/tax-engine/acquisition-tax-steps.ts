@@ -156,7 +156,7 @@ export function buildMainTaxSteps(ctx: {
               `${label}(과세표준 ${won(base)}): ${buildLocalEducationTaxFormula(part.eduSurchargeType, input.propertyType, cause)} = ${won(part.localEducationTax)}`,
             additional.localEducationTax
           )
-        : `${buildLocalEducationTaxFormula(surchargeTypeForEdu, input.propertyType, effectiveInput.acquisitionCause)} = ${additional.localEducationTax.toLocaleString("ko-KR")}`,
+        : `${buildLocalEducationTaxFormula(surchargeTypeForEdu, input.propertyType, effectiveInput.acquisitionCause, input.specialRateType === "co_ownership_split")} = ${additional.localEducationTax.toLocaleString("ko-KR")}`,
       amount: additional.localEducationTax,
       legalBasis: ACQUISITION.LOCAL_EDUCATION_TAX,
     });
