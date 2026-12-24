@@ -25,6 +25,7 @@
  */
 
 import { resolveCorpTaxReserved } from "./corp-tax-reserved";
+import { withResolvedNetAssetAdjustments } from "./net-asset-adjustment-rows";
 import type { UnlistedNetAssetCalculation } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 
 export interface NetAssetCalcResult {
@@ -46,8 +47,10 @@ export interface NetAssetCalcResult {
  *   영업권 포함 전 순자산가액 다 = 489,351,700원
  */
 export function calcNetAssetTotal(
-  input: UnlistedNetAssetCalculation,
+  raw: UnlistedNetAssetCalculation,
 ): NetAssetCalcResult {
+  // ⑤·⑥·⑩~⑰ — 행 단위 입력 칸은 행 합
+  const input = withResolvedNetAssetAdjustments(raw);
   // 자산총액 (가)
   // §17의2 1호 (자산 가산): ⑤ otherEarnedRights (지급받을 권리 확정 가액)
   // §17의2 2호 (자산 차감): ⑥ prepaidExpenses (선급비용 + 법인세령 §24①2호바목 무형자산)

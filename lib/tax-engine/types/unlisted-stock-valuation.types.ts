@@ -25,6 +25,7 @@ export type UnlistedNetAssetOnlyReason =
  * 라벨 단일 출처: lib/tax-engine/data/stock-premium-exclusion-labels.ts
  */
 export type { StockPremiumExclusionReason } from "./stock-premium-exclusion.types";
+import type { NetAssetAdjustmentRow } from "@/lib/tax-engine/property-valuation/net-asset-adjustment-rows";
 import type {
   StockPremiumExclusionReason,
   Section53_8_2Input,
@@ -93,7 +94,7 @@ export interface UnlistedNetAssetCalculation {
   bsTotalAssets: number;            // ① 재무상태표상 자산가액
   assetValuationDelta: number;      // ② 평가차액 (§60·§66 평가가액 − 장부)
   corpTaxReservedAmount: number;    // ③ 법인세법상 유보금액
-  paidInCapitalIncrease: number;    // ④ 유상증자 등
+  paidInCapitalIncrease: number;    // ④ 유상증자 등 (유상감자는 음수)
   otherEarnedRights: number;        // ⑤ 평가기준일 현재 지급받을 권리 확정 가액 (§17의2 1호)
   prepaidExpenses: number;          // ⑥ 선급비용 + 법인세령 §24①2호바목 무형자산 (§17의2 2호 — 자산 차감)
   preGiftRetainedEarnings: number;  // ⑦ 증자일 전의 잉여금 유보액 (차감)
@@ -134,6 +135,8 @@ export interface UnlistedNetAssetCalculation {
    * 행이 있으면 ③ = 「포함」 행 합(`resolveCorpTaxReserved`), 없으면 `corpTaxReservedAmount` 총액.
    */
   corpTaxReservedRows?: import("@/lib/tax-engine/property-valuation/corp-tax-reserved").CorpTaxReservedRow[];
+  /** ⑤·⑥·⑩~⑰ 칸별 행 단위 입력 — 행이 있는 칸은 총액 대신 행 합(`withResolvedNetAssetAdjustments`) */
+  adjustmentRows?: NetAssetAdjustmentRow[];
 }
 
 /** 비상장주식 V2 평가 입력 (별지 부표3 양식 1:1 매핑) */
