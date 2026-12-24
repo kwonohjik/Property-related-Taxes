@@ -16,7 +16,6 @@
 
 import { preDeemedPurchaseApplies } from "@/lib/calc/transfer-pre-deemed-purchase-form";
 import { effectiveBuildingCauseMix } from "@/lib/calc/transfer-land-part-cause";
-import { deriveSec163_9BaseDate } from "@/lib/calc/transfer-163-9-base-date";
 import { isSec163_9PreDeemed } from "@/lib/calc/transfer-163-9-base-date";
 import { inheritanceIncidentalCostPayload } from "@/lib/calc/inheritance-incidental-cost";
 import { gbInheritanceIncidentalCostOf } from "@/lib/calc/inheritance-incidental-cost";
@@ -35,9 +34,6 @@ import { burdenedGiftTransferPrice } from "@/lib/calc/burdened-gift-transfer-pri
 import { isBlockedMixedBurdenedGiftBundle } from "@/lib/calc/burdened-gift-transfer-price-scope";
 import { usesSelfComputedTransferPrice } from "@/lib/calc/burdened-gift-transfer-price-scope";
 import { burdenedGiftPerAssetTotals } from "@/lib/tax-engine/burdened-gift-totals";
-import { SHARE_ID_SEPARATOR } from "@/lib/tax-engine/general-building-share-id";
-import { cardSuffixOf } from "@/lib/tax-engine/general-building-share-id";
-import { isPurchasedPieceId } from "@/lib/tax-engine/general-building-share-id";
 import { parseRaw } from "./transfer-per-asset-direct";
 import { isParcelMode } from "./transfer-per-asset-direct";
 import { isRedevelopmentPath } from "./transfer-per-asset-direct";
@@ -50,7 +46,6 @@ import { redevPreApprovalExpensesUnused } from "@/lib/calc/redev-pre-approval-ac
 import { redevPreApprovalExpensesScenarioDependent } from "@/lib/calc/redev-pre-approval-acq-mode";
 import { withInScopeTransferExpenses } from "@/lib/calc/transfer-expense-in-scope";
 import { redevFilingTotals } from "@/components/calc/results/transfer/redev-acquisition-inverse";
-import { calculateEstimatedAcquisitionPrice } from "@/lib/tax-engine/tax-utils";
 import { applyRatio } from "@/lib/tax-engine/tax-utils";
 import { isFullFractionalBundle } from "@/lib/calc/transfer-tax-api-asset-basics";
 import { mergePrimaryBasic } from "@/lib/calc/transfer-tax-api-helpers";
@@ -58,12 +53,9 @@ import { computeEstimatedDeduction } from "@/lib/tax-engine/tax-utils";
 import { estimatedDeductionRate } from "@/lib/tax-engine/legal-codes/transfer-nbl";
 import { previewCommercialBuildingEstimated } from "@/lib/calc/transfer-estimated-preview";
 import { previewGeneralBuildingEstimated } from "@/lib/calc/transfer-estimated-preview";
-import { previewConversionDenominator } from "@/lib/calc/transfer-estimated-preview";
 import { primaryReductionsWithRows } from "@/lib/calc/house-count-exclusion-rows";
 import { depreciationSupport } from "@/lib/calc/depreciation-scope";
 import { summarizeSplitGain } from "@/lib/tax-engine/transfer-tax-split-display";
-import { purchasedPartTotals } from "./transfer-per-asset-debt-pieces";
-import { carryoverCardTotals } from "./transfer-per-asset-debt-pieces";
 import { ownershipRatioOf } from "./transfer-per-asset-summary-helpers";
 import { isLumpSumMode } from "./transfer-per-asset-summary-helpers";
 import { visibleAssetAcqFlags } from "@/lib/calc/asset-acq-mode-hidden";
@@ -71,9 +63,9 @@ import { isGbNonActualPart } from "./transfer-per-asset-summary-helpers";
 import { isPlainLumpSumAsset } from "./transfer-per-asset-summary-helpers";
 import { canApportion } from "./transfer-per-asset-summary-helpers";
 import { computeApportionedSaleMap } from "./transfer-per-asset-summary-helpers";
-import { previewStdPriceAtTransfer } from "./transfer-per-asset-summary-helpers";
 import { relatedPartySummaryPrices } from "./transfer-per-asset-summary-related-party";
-import { multiParcelIgnoresAssetSec163_9 } from "@/lib/calc/multi-parcel-sec163-9";
+import { assetResultEchoOf } from "./transfer-per-asset-result-echo";
+import { singleAcqFallback } from "./transfer-per-asset-single-acq";
 
 export interface TransferAssetSummaryRow {
   assetId: string;
@@ -211,80 +203,9 @@ export function computeTransferPerAssetSummary(
             ? previewGeneralBuildingEstimated(a, formData)
             : null
         : null;
-    // bundled 결과의 primary(주 자산) 엔트리는 route.ts에서 assetId "primary"로 하드코딩됨
-    // (companion만 실제 assetId 유지) → i===0 은 "primary"로 매칭. 미러링 누락 시
-    // 주 자산이 bundledMatch 실패 → salePending("계산 후 표시")로 잘못 빠짐.
-    const bundledAssetId = i === 0 ? "primary" : a.assetId;
-    /** 겸용 부담부증여 4부분 명세(엔진 echo) — 단건은 겸용 결과, 묶음은 자산별 슬롯. 계산 전·막힌 조합은 undefined. */
-    const bgMixedDetail = bgMixed
-      ? (bundledResult ? bundledResult.aggregated?.mixedUseBgDetailsByAsset?.[bundledAssetId] : mixedResult?.burdenedGift)
-      : undefined;
-    const bgMixedParts = bgMixedDetail ? Object.values(bgMixedDetail.perPart) : undefined;
-    const bundledMatch = bundledResult?.apportionment.apportioned.find((p) => p.assetId === bundledAssetId);
-    // 엔진이 이 자산에 **실제로 쓴** 취득가액·필요경비(E-U1 이후 분리 자산도 파트 합) — 취득·경비 두 칸이 같은 축을 읽는다.
-    const bundledProperty = bundledResult?.aggregated?.properties?.find((p) => p.propertyId === bundledAssetId);
-    // 함께 양도 — 엔진이 이 자산에 실제로 쓴 값. 한 자산이 여러 카드로 갈라지면(일반건물 `land#${id}`·`building#${id}`, 배율 초과 부수토지 `${id}__appurtenant`·`${id}__excess`) 카드 합이다.
-    const bundledCardsOfAsset = (bundledResult?.aggregated?.properties ?? []).filter(
-      (p) => !isPurchasedPieceId(p.propertyId) && (cardSuffixOf(p.propertyId) === bundledAssetId || p.propertyId.startsWith(`${bundledAssetId}__`)),
-    );
-    const bundledEcho = bundledProperty
-      ? { acq: bundledProperty.acquisitionPrice, exp: bundledProperty.necessaryExpense }
-      : bundledCardsOfAsset.length > 0
-        ? bundledCardsOfAsset.reduce((acc, p) => ({ acq: acc.acq + p.acquisitionPrice, exp: acc.exp + p.necessaryExpense }), { acq: 0, exp: 0 })
-        : null;
-    // 이월과세 채무 부분(매입분) — `${id}__purchased` 행은 같은 자산의 일부라 양도가액·취득가액·필요경비에 더한다(없으면 null).
-    const purchased = purchasedPartTotals(bundledResult, bundledAssetId);
-
-    /**
-     * **자산카드 분해 결과의 귀속** — 일반건물(§166⑥·§104의3 비사업용 분할)은 폼 자산 1건이
-     * 엔진에서 여러 자산카드로 쪼개져 돌아온다. 그때 `apportioned[].assetId`는 폼의 assetId가
-     * 아니라 **카드 ID**(`land_business`·`land_nbl`·`building` — `general-building-route-cards.ts:200`)라
-     * 위 매칭이 반드시 실패한다. 그 결과 계산을 마친 뒤에도 취득가액·필요경비가 «-»로 남았다.
-     *
-     * 폼 자산이 1건이면 카드 전부가 그 자산의 것이므로 합계로 귀속한다. 멀티 자산에서는
-     * 카드↔자산 대응이 성립하지 않으므로 적용하지 않는다(잘못된 자산에 남의 금액이 붙는다).
-     */
-    const apportionedCards =
-      isSingle && bundledResult && !bundledMatch
-        ? bundledResult.apportionment.apportioned.reduce(
-            (acc, p) => ({
-              sale: acc.sale + p.allocatedSalePrice,
-              acq: acc.acq + p.allocatedAcquisitionPrice,
-              exp: acc.exp + p.allocatedExpenses,
-            }),
-            { sale: 0, acq: 0, exp: 0 },
-          )
-        : null;
-    // 이월과세 일반건물은 취득가액·필요경비를 엔진이 실제로 차감한 집계 값에서 읽는다(안분 행은 시나리오 A 채택·채무 조각을 반영하지 못한다). 양도가액은 어느 쪽이나 같다.
-    const carryoverCards = apportionedCards ? carryoverCardTotals(bundledResult) : null;
-    const bundledCards = apportionedCards && carryoverCards ? { ...apportionedCards, ...carryoverCards } : apportionedCards;
-
-    // 축 B 일반건물 지분 — 그 지분 카드(`land#i`·`building#i`) 합 = 엔진이 실제 쓴 값(부담부증여면 §159로 정한 값). `bundledMatch`(폼 assetId)·`bundledCards`(단건 전용)가
-    // 못 잡아 부담부증여는 계산 후에도 «계산 후 표시»에 갇혔고(PR-3 실측), 일반 양도는 floor 폴백(합 ≠ 총액)·취득가액 0으로 떨어졌다(`axis-b-sidebar-nonland.plan.md` D-1).
-    // 양도가액은 안분 행 합, 취득가액·필요경비는 엔진이 실제 차감한 집계 값 합 — 안분 행은 이월과세 시나리오 A 채택·개산공제를 반영하지 못한다(`carryoverCardTotals`와 같은 이유).
-    const gbShareSuffix = `${SHARE_ID_SEPARATOR}${i}`;
-    const gbShareCards =
-      axisBBundle && bundledResult && a.assetKind === "general_building"
-        ? {
-            n: bundledResult.apportionment.apportioned.filter((p) => p.assetId.endsWith(gbShareSuffix)).length,
-            sale: bundledResult.apportionment.apportioned
-              .filter((p) => p.assetId.endsWith(gbShareSuffix))
-              .reduce((n, p) => n + p.allocatedSalePrice, 0),
-            ...(bundledResult.aggregated?.properties ?? [])
-              .filter((p) => p.propertyId.endsWith(gbShareSuffix))
-              .reduce((acc, p) => ({ acq: acc.acq + p.acquisitionPrice, exp: acc.exp + p.necessaryExpense }), { acq: 0, exp: 0 }),
-          }
-        : null;
-
-    // 일반건물 × 부담부증여 × 함께 양도(축 A) — 엔진은 자산 하나를 `land#${자산id}`·`building#${자산id}` 카드로 쪼개 돌려준다(이월과세 꼬리 `land__purchased#${자산id}` 포함).
-    // `bundledProperty`(propertyId === 자산id)는 이 모양을 못 잡고, 안분 행 취득가액은 §159 입력 전 값(0)이라 계산 후에도 취득가액·필요경비가 「-」였다.
-    // 그 자산의 카드 합 = 엔진이 §159로 실제 쓴 값이다. 축 B는 위 `gbShareCards`가 맡는다.
-    const gbBundledBgCards =
-      !axisBBundle && !isSingle && bundledMatch && a.assetKind === "general_building" && usesSelfComputedTransferPrice(a)
-        ? (bundledResult?.aggregated?.properties ?? [])
-            .filter((p) => cardSuffixOf(p.propertyId) === bundledAssetId)
-            .reduce((acc, p) => ({ n: acc.n + 1, acq: acc.acq + p.acquisitionPrice, exp: acc.exp + p.necessaryExpense }), { n: 0, acq: 0, exp: 0 })
-        : null;
+    // 결과 매칭(엔진이 이 자산에 실제로 쓴 값) — `transfer-per-asset-result-echo.ts`(분리 · 원문 그대로).
+    const { bgMixedDetail, bgMixedParts, bundledMatch, bundledProperty, bundledEcho, purchased, bundledCards, gbShareCards, gbBundledBgCards } =
+      assetResultEchoOf(i, a, { isSingle, axisBBundle, bgMixed, bundledResult, mixedResult });
 
     // ── 양도가액 ──
     let salePrice = 0;
@@ -514,81 +435,10 @@ export function computeTransferPerAssetSummary(
       acqPending = false;
       depAlreadyDeducted = true;
     } else if (acqPrice === 0 && isSingle) {
-      // 단건 fallback 체인 (상속의제 → 계산 결과 환산 → 환산 프리뷰)
-      /**
-       * A18(2026-09-02): 종전 게이트는 `a.inheritanceMode === "post-deemed" | "pre-deemed"`였는데
-       * **`inheritanceMode`는 쓰기 지점이 전 저장소에 0건인 죽은 필드였다** — factory가 null로
-       * 만들고 마이그레이션 둘이 undefined를 null로 강제하며, 유일한 읽기 지점도 로컬 파생
-       * fallback을 탔다. 도입 시 계획된 「onChange → 자동 결정」이 구현되지 않았다.
-       * ⇒ **2026-09-03에 그 필드 자체를 제거했다.** 분기는 이제 상속개시일에서 그때그때
-       *   파생된다(`InheritedAcquisitionDeemedSection.computeMode`가 유일한 산출 지점).
-       *
-       * 그 결과 상속 자산의 사이드바 취득가액이 계산 전후 모두 0이 되어 **「취득가액 -」**로
-       * 표시됐다. 결과 화면·신고서에는 값이 나오므로 같은 화면 안에서 어긋났다.
-       * 세액은 불변(표시 전용).
-       *
-       * ⚠️ 취득원인을 **`inheritance`로 좁힌다.** `isSec163_9Cause`는 `inheritance || gift`인데,
-       *    증여는 신고가액을 `fixedAcquisitionPrice`(required)에 쓰므로 상위 ⑤ 분기가 이미 값을
-       *    돌려 여기 도달조차 하지 않는다 — 그대로 쓰면 항상 0을 읽는 무의미 분기가 된다.
-       *
-       * ⚠️ 다건 축은 이 체인 자체가 `isSingle` 게이트 안이라 도달하지 않는다(별건).
-       */
-      // D2(건물 상속·증여 + 토지 매매) — 건물 평가액은 파트 칸이 정본이라 숨은 `publishedValueAtInheritance`를 읽지 않는다(미입력 = pending).
-      //
-      // 🔴 상속개시일은 `deriveSec163_9BaseDate`로 읽는다(취득일 fallback) — ④·⑤가 쓰는 같은 파생이다.
-      //    판정 메뉴 「이 결과로 세액 계산」은 `acquisitionDate`만 채우고 `inheritanceStartDate`를 비워 두는데,
-      //    종전 raw 게이트는 그 자산을 이 분기에서 떨어뜨려 계산 **후에도** 「취득가액 -」을 보였다(2026-12-21 방배동 실측).
-      // 다필지 — 자산 단위 평가액 칸은 숨겨져 있고 계산에 쓰이지 않는다. 필지 칸이 비면 그 값이 아니라 pending이어야 한다(3차 PR-F 리뷰 L-2).
-      if (a.acquisitionCause === "inheritance" && deriveSec163_9BaseDate(a) && !effectiveBuildingCauseMix(a) && !multiParcelIgnoresAssetSec163_9(a)) {
-        // 계산 결과(§163⑨ max(상증법 평가액, §164④~⑦)) 우선, 미계산 시 상증법 평가액 프리뷰
-        acqPrice =
-          singleResult?.inheritedAcquisitionDetail?.acquisitionPrice ||
-          (isSec163_9PreDeemed(a) ? 0 : parseRaw(a.publishedValueAtInheritance) + (inheritanceIncidentalCostPayload(a, 1, false).incidentalCost ?? 0));
-        /**
-         * 계산 전에는 「계산 후 표시」 — 상속 자산의 취득가액은 「없음」일 수 없다.
-         * · 의제취득일 전: ① 상증법 평가액·② §164 기준시가·③ 환산취득가액 중 큰 금액이라 엔진만 안다
-         *   (①만 보여 주면 ②·③이 더 클 때 계산에 쓰지 않는 금액을 보인다).
-         * · 의제취득일 이후 ① 미입력: 값이 아직 없다.
-         * 종전엔 둘 다 0 → 「-」로 떠 「취득가액 없음」처럼 읽혔다.
-         */
-        if (acqPrice === 0 && !result) acqPending = true;
-      } else if (singleResult?.usedEstimatedAcquisition) {
-        /**
-         * §97②2호 **단서**(swap)이면 환산취득가액은 차감되지 않는다 — 취득가액은 **0**이고
-         * 필요경비가 자본적지출 + 양도비 전액이다(`transfer-tax-helpers.ts:396`).
-         *
-         * 🔴 종전에는 swap에서도 `estimatedBase`를 실어 사이드바가 「취득가액 200,000,000 +
-         *   필요경비 230,000,000」을 나란히 보여줬다(실측 2026-09-15). 합이 430,000,000이라
-         *   실제 차감액 230,000,000과 어긋나고, 같은 화면 결과 탭(취득가액 230,000,000 ·
-         *   필요경비 –)과도 축이 달랐다. 0이면 사이드바 정책상 그 행이 표시되지 않는다.
-         *
-         * 바로 아래 상가(§164⑧) 분기는 같은 교리를 이미 적용하고 있었다 — 환산 분기만 빠졌다.
-         */
-        acqPrice = singleResult.swapApplied ? 0 : (singleResult.estimatedBase ?? 0);
-      } else if (
-        singleResult?.commercialBuildingValuationDetail &&
-        !singleResult.swapApplied
-      ) {
-        // 상가·오피스텔(§164⑧) — STEP 0.35가 `useEstimatedAcquisition`을 false로 되돌리므로
-        // `usedEstimatedAcquisition`·`estimatedBase`가 비어 위 분기에 걸리지 않는다
-        // (`transfer-tax-commercial-step.ts:136` · `transfer-tax.ts:654`). 전용 상세에서 읽는다.
-        // §97②2호 swap이 발동하면 환산취득가액 대신 실가 쪽이 채택되므로 제외한다.
-        acqPrice = singleResult.commercialBuildingValuationDetail.estimatedAcquisitionTotal;
-      } else if (canPreviewEstimated) {
-        const stdAcq = parseRaw(a.standardPriceAtAcq);
-        // ⑥ §164⑧ 동일조정기간 환산 — 사이드바 추정도 엔진과 **같은 leaf**를 쓴다.
-        //    안 쓰면 취득·양도 기준시가가 같은 구간에서 사이드바만 「양도차익 0」을 보여준다.
-        const stdTransfer = previewStdPriceAtTransfer(a, formData.transferDate);
-        // ⑥ §164⑨ 수용·공매 특례 — 엔진은 §164⑧ 값에서 한 번 더 분모를 낮춘다(같은 leaf · `previewConversionDenominator`).
-        //    종전엔 이 단계가 없어 공주 협의매도 사례에서 150,000,000(엔진 210,000,000)을 보였다.
-        const denominator = stdTransfer > 0 ? previewConversionDenominator(a, formData.transferDate, stdTransfer) : 0;
-        const sale = rpSale ?? parseRaw(a.actualSalePrice);
-        acqPrice =
-          stdAcq > 0 && denominator > 0 && sale > 0
-            ? calculateEstimatedAcquisitionPrice(sale, stdAcq, denominator)
-            : 0;
-      }
-      if (acqPrice === 0 && !result && visibleAssetAcqFlags(a).useEst) acqPending = true;
+      // 단건 fallback 체인 (상속의제 → 계산 결과 환산 → 환산 프리뷰) — `transfer-per-asset-single-acq.ts`(분리 · 원문 그대로).
+      const fb = singleAcqFallback(a, { hasResult: !!result, singleResult, canPreviewEstimated, transferDate: formData.transferDate, rpSale });
+      acqPrice = fb.acqPrice;
+      if (fb.pending) acqPending = true;
     } else if (acqPrice === 0 && !result && visibleAssetAcqFlags(a).useEst) {
       // 멀티 환산 — 프리뷰 미지원
       acqPending = true;
