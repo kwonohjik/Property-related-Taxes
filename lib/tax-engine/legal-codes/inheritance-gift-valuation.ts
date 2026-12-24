@@ -83,6 +83,8 @@ export const VALUATION = {
   UNLISTED_GOODWILL_EXCLUDE_BUSINESS_PERIOD: "상증령 §55 ③ 2호",
   /** 상증령 §55 ③ 2호 단서 가·나목 — 개인사업자 법인전환 + 사업용 무형자산 계속 사용 + 개인·법인 사업기간 합계 3년 이상 → 영업권 합산 (2015.2.3.~ · PR-0d) */
   UNLISTED_GOODWILL_BUSINESS_PERIOD_PROVISO: "상증령 §55 ③ 2호 단서",
+  /** 상증령 §55 ③ 3호 — 3년 내의 사업연도부터 계속하여 결손금이 있는 법인은 영업권 합산 안 함 */
+  UNLISTED_GOODWILL_EXCLUDE_CONTINUOUS_LOSS: "상증령 §55 ③ 3호",
   /** 상증령 §59 ② 괄호 — §55③2호 각 목 해당 시 가중평균에 개인사업자로서 사업을 영위한 기간 포함 (2020.2.11.~ · PR-0d) */
   UNLISTED_GOODWILL_PERSONAL_PERIOD: "상증령 §59 ② 괄호",
   /** 상증령 §59 ② 단서 — 매입 무체재산권(영업권 포함 평가)은 별도 평가 않되 평가액이 환산가액보다 크면 그 가액 (부표3 제5쪽 「아」 · PR-0d) */
