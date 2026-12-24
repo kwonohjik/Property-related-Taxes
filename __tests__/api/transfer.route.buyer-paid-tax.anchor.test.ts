@@ -20,6 +20,7 @@ import { POST as MULTI } from "@/app/api/calc/transfer/multi/route";
 import { POST as SURCHARGE } from "@/app/api/calc/multi-house-surcharge-judgment/route";
 import { SAME_DAY_RIGHT_NOTICE } from "@/lib/tax-engine/one-house/same-day-right";
 import { POST as ONE_HOUSE } from "@/app/api/calc/one-house-exemption/route";
+import { BUYER_PAID_TAX_RELIEF_REFERENCE_NOTE } from "@/lib/tax-engine/transfer-buyer-paid-tax-display";
 import { BUYER_PAID_TAX_MESSAGES, MULTI_BUYER_PAID_TAX_UNSUPPORTED_MESSAGE } from "@/lib/calc/buyer-paid-tax-scope";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -148,6 +149,31 @@ describe("S10·S11 가산세·비교 계산", () => {
     expect(r.localIncomePenalty.total).toBe(16_282_608);
     expect(r.totalTax).toBe(895_543_477 + 162_826_086 + 16_282_608);
   });
+  it("S10-b 납부지연가산세 — 합산하지 않고, 합산이 끝난 결정세액 전액에 붙는다", async () => {
+    const delayed = { delayedPaymentDetails: { unpaidTax: 0, unpaidTaxMode: "auto", paymentDeadline: "2026-04-30", actualPaymentDate: "2026-08-31" } };
+    const r = await calc({ ...ON, ...delayed });
+    expect(r.buyerPaidTaxAddition.buyerPaidTax).toBe(895_543_478);
+    expect([r.determinedTax, r.localIncomeTax]).toEqual([814_130_434, 81_413_043]);
+    // 국세 2026.5.1.~8.30. 122일 × 0.022% — 납부일의 전날까지(국세기본법 §47의4①1호)
+    expect(r.penaltyDetail.totalPenalty).toBe(Math.floor((814_130_434 * 122 * 22) / 100_000));
+    // 지방소득세 기한은 6.30. — 7.1.~8.31. 62일, 납부일 포함(지방세기본법 §55①1호)
+    expect(r.localIncomePenalty.total).toBe(Math.floor((81_413_043 * 62 * 22) / 100_000));
+    // 끄고 합산 양도가액을 직접 넣은 계산과 가산세·총액이 같다
+    const direct = await calc({ transferPrice: 1_395_543_478, ...delayed });
+    expect(r.penaltyDetail).toEqual(direct.penaltyDetail);
+    expect(r.localIncomePenalty).toEqual(direct.localIncomePenalty);
+    expect(r.totalTax).toBe(direct.totalTax);
+    expect(r.totalTax).toBe(895_543_477 + r.penaltyDetail.totalPenalty + r.localIncomePenalty.total);
+  });
+  it("S10-c 미납세액 직접 입력 — 가산세가 부담세액에 섞이지 않는다", async () => {
+    const r = await calc({
+      ...ON,
+      delayedPaymentDetails: { unpaidTax: 100_000_000, unpaidTaxMode: "manual", paymentDeadline: "2026-04-30", actualPaymentDate: "2026-08-31" },
+    });
+    expect(r.buyerPaidTaxAddition.buyerPaidTax).toBe(895_543_478);
+    expect(r.penaltyDetail.totalPenalty).toBe(2_684_000); // 1억 × 122일 × 0.022%
+    expect(r.totalTax).toBe(895_543_477 + 2_684_000 + r.localIncomePenalty.total);
+  });
   it("S11 완화 여부 미응답 중과 주택 — 병기 세액은 완화 대상으로 따로 푼 결과와 같다", async () => {
     const house = { ...SUR3, transferDate: "2027-06-15", transferPrice: 2_000_000_000 };
     const unknown = await calc({ ...ON, ...house });
@@ -155,6 +181,12 @@ describe("S10·S11 가산세·비교 계산", () => {
     expect(unknown.surchargeReliefReference).toBeDefined();
     expect(yes.buyerPaidTaxAddition.buyerPaidTax).not.toBe(unknown.buyerPaidTaxAddition.buyerPaidTax);
     expect(unknown.surchargeReliefReference).toMatchObject({ determinedTax: yes.determinedTax, localIncomeTax: yes.localIncomeTax, totalTax: yes.totalTax });
+    // 병기 세액의 양도가액이 본 결과와 다르다는 안내 — 병기할 때만
+    expect(unknown.warnings).toContain(BUYER_PAID_TAX_RELIEF_REFERENCE_NOTE);
+    expect(yes.warnings ?? []).not.toContain(BUYER_PAID_TAX_RELIEF_REFERENCE_NOTE);
+    const off = await calc(house);
+    expect(off.surchargeReliefReference).toBeDefined();
+    expect(off.warnings ?? []).not.toContain(BUYER_PAID_TAX_RELIEF_REFERENCE_NOTE);
   });
 });
 
