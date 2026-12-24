@@ -262,7 +262,13 @@ export function evaluatePresumedItem(
   const amounts = resolvePresumedAmounts(item, deathDate);
   const { amountWithin1Y, amountWithin2Y, verifiedUseAmount, triggered1Y, triggered2Y } = amounts;
   const total = amountWithin1Y + amountWithin2Y;
-  const echo = { amountWithin1Y, amountWithin2Y, verifiedUseAmount, ...(amounts.rows.length > 0 ? { rows: amounts.rows } : {}) };
+  const echo = {
+    amountWithin1Y,
+    amountWithin2Y,
+    verifiedUseAmount,
+    ...(amounts.rows.length > 0 ? { rows: amounts.rows } : {}),
+    ...(item.lumpLender ? { lumpLender: item.lumpLender } : {}),
+  };
 
   // 임계 판정
   const thresholdTriggered = triggered1Y || triggered2Y;

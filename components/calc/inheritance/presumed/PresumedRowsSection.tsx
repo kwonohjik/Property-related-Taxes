@@ -12,6 +12,7 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { passbookPeriod } from "@/lib/tax-engine/passbook-withdrawal";
 import { presumedRowPeriod } from "@/lib/tax-engine/presumed-inheritance";
 import type { PresumedCategory, PresumedDisposalRow } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { PresumedLenderSelect } from "./PresumedLenderSelect";
 import { PRESUMED_ROW_META, PRESUMED_ROW_PERIOD_LABEL } from "./presumed-row-meta";
 
 let nextRowId = 0;
@@ -73,6 +74,16 @@ export function PresumedRowsSection({
                         aria-label={`${i + 1}번째 행 ${meta.name}`}
                         className="w-full min-w-28 rounded-md border border-input bg-background px-2 py-2 text-sm"
                       />
+                      {category === "financial_debt" && (
+                        <div className="mt-1">
+                          <PresumedLenderSelect
+                            value={row.lender}
+                            label={`${i + 1}번째 행 채권자 구분`}
+                            onChange={(lender) => patch(row.id, { lender })}
+                            testId={`presumed-row-lender-${i}`}
+                          />
+                        </div>
+                      )}
                     </td>
                     <td className="w-40 py-1 pr-2">
                       <DateInput

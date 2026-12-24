@@ -263,6 +263,9 @@ const passbookPeriodTotalsSchema = z.object({
   netWithdrawal: z.number().int().nonnegative(),
 });
 
+/** 채무의 채권자 구분 — 부표 4 기입용, 세액 영향 없음 */
+const presumedLenderSchema = z.enum(["institution", "other"]);
+
 export const presumedInheritanceItemSchema = z.object({
   id: z.string().min(1),
   category: z.enum(["real_estate", "deposit", "other_asset", "financial_debt"]),
@@ -280,9 +283,11 @@ export const presumedInheritanceItemSchema = z.object({
         receivedDate: z.string(),
         amount: z.number().nonnegative(),
         verifiedUseAmount: z.number().nonnegative(),
+        lender: presumedLenderSchema.optional(),
       }),
     )
     .optional(),
+  lumpLender: presumedLenderSchema.optional(),
   // 통장 거래내역 산출 근거 echo (상증령 §11①2호)
   passbook: z
     .object({ deathDate: z.string(), within1Y: passbookPeriodTotalsSchema, within2Y: passbookPeriodTotalsSchema })

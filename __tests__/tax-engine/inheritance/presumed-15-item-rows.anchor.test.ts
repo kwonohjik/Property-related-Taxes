@@ -166,6 +166,18 @@ describe("[C12] 행 오류 — ⑧ · ⑫ · 단계 진행이 같은 문구로 �
     expect(collectStepErrors(1, form(p))).toContain(msg);
   });
 
+  it("⑫가 채무의 채권자 구분을 지우지 않고, 엔진이 결과에 되돌려 준다 (부표 4)", () => {
+    const p: PresumedInheritanceItem = {
+      ...item("financial_debt", [{ ...row("은행", "2023-03-10", 100), lender: "institution" }], [300, 0, 0]),
+      lumpLender: "other",
+    };
+    const r = parse(p);
+    expect(r.success && r.data.presumedItems?.[0]).toEqual(p);
+    const echoed = evaluatePresumedItem(p, DEATH);
+    expect(echoed.rows?.[0].lender).toBe("institution");
+    expect(echoed.lumpLender).toBe("other");
+  });
+
   it("⑫가 명세를 지우지 않는다 · 상속개시일이 없으면 기간을 나눌 수 없다고 알린다", () => {
     const p = item("real_estate", CASE4_REAL_ESTATE);
     const r = parse(p);

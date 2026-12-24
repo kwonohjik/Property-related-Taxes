@@ -43,6 +43,7 @@ export type {
   PresumedDisposalRow,
   PresumedInheritanceItemResult,
   PresumedRowPeriod,
+  PresumedLender,
   DebtCategory,
   DebtItem,
 } from "./inheritance-gift-estate.types";

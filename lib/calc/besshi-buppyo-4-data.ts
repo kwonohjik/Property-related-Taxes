@@ -10,33 +10,38 @@ import type {
   InheritanceTaxResult,
   PresumedCategory,
   PresumedInheritanceItemResult,
+  PresumedLender,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 export type Buppyo4AssetCode = "01" | "02" | "03";
 
-/** (갑) 가. 한 줄 — null은 서식에서 빈칸 */
-export interface Buppyo4AssetSummary {
-  code: Buppyo4AssetCode;
-  /** ② 처분(인출) 금액 합계 */
+/** (갑) 가·나 한 줄의 금액 칸 — null은 서식에서 빈칸. 칸 번호는 가. / 나. */
+export interface Buppyo4Summary {
+  /** ② 처분(인출) 금액 합계 / ⑪ 차입금액 합계 */
   amount: number | null;
-  /** ③ 1년 이내 2억·2년 이내 5억 이상 여부 */
+  /** ③ / ⑫ 1년 이내 2억·2년 이내 5억 이상 여부 */
   threshold: boolean | null;
-  /** ④ 소명금액 합계 */
+  /** ④ / ⑬ 소명금액 합계 */
   verified: number | null;
-  /** ⑤ 미소명금액 합계 */
+  /** ⑤ / ⑭ 미소명금액 합계 */
   unverified: number | null;
-  /** ⑥ 차감가액 */
+  /** ⑥ / ⑮ 차감가액 */
   deduction: number | null;
-  /** ⑦ 상속추정여부 */
+  /** ⑦ / ⑯ 상속추정여부 */
   presumed: boolean | null;
-  /** ⑧ 추정상속재산가액 */
+  /** ⑧ / ⑰ 추정상속재산가액 */
   added: number | null;
+}
+export interface Buppyo4AssetSummary extends Buppyo4Summary {
+  code: Buppyo4AssetCode;
 }
 
 /** (을) 한 줄 — 받은 돈(부담한 채무) 1건 */
 export interface Buppyo4DetailRow {
   /** ① 재산종류코드 — 채무는 없음 */
   code?: Buppyo4AssetCode;
+  /** ⑪ 금융기관등 차입여부 — 채무만, 고르지 않았으면 없음 */
+  lender?: PresumedLender;
   /** ② 재산 소재지 / ⑫ 채권자 성명(상호) */
   name: string;
   /** ③ 처분일 / ⑬ 차입일 (YYYY-MM-DD) — 합계 칸 입력분은 빈 문자열 */
@@ -53,6 +58,10 @@ export interface Buppyo4Data {
   assets: Buppyo4AssetSummary[];
   /** ⑨ 계 — 처분재산 입력이 없으면 null */
   assetTotal: number | null;
+  /** 부담채무Ⅰ — 국가·지자체·금융기관 */
+  debtInstitution: Buppyo4Summary;
+  /** 부담채무Ⅱ — 그 밖의 채권자. ⑫·⑮는 서식이 막아 둔 칸이라 항상 null */
+  debtOther: Buppyo4Summary;
   /** ⑱ 계 — 채무 입력이 없으면 null */
   debtTotal: number | null;
   /** 다. 추정상속재산가액 합계액 */
@@ -73,9 +82,11 @@ const LUMP_NAME = "기간별 합계로 입력한 금액";
 const DEPOSIT_LUMP_NAME = "예금 인출액 등 합계";
 
 const NOTE_NO_DEDUCTION =
-  "2002.12.31. 이전에 상속이 개시되어 ⑥ 차감가액을 빼지 않습니다. 미소명금액이 기준금액(처분금액의 20%와 2억원 중 적은 금액) 이상이면 전액을 추정상속재산으로 봅니다.";
-const NOTE_DEBT_LENDER =
-  "채무는 채권자가 금융기관인지 입력받지 않으므로 부담채무Ⅰ·Ⅱ 줄과 ⑪ 차입여부를 비우고 ⑱ 계만 적었습니다. ⑱은 모든 채무를 합쳐 계산한 금액입니다(상증법 §15①2호).";
+  "2002.12.31. 이전에 상속이 개시되어 차감가액(⑥·⑮)을 빼지 않습니다. 미소명금액이 기준금액(처분·차입금액의 20%와 2억원 중 적은 금액) 이상이면 전액을 추정상속재산으로 봅니다.";
+const NOTE_DEBT_NO_LENDER =
+  "채권자 구분을 고르지 않은 채무가 있어 부담채무Ⅰ·Ⅱ 줄을 비우고 ⑱ 계만 적었습니다. 추정상속재산의 채무 편집 창에서 채권자 구분을 모두 고르면 줄별로 적습니다.";
+const NOTE_DEBT_COMBINED =
+  "국가·지자체·금융기관이 아닌 채권자의 채무가 있어 ⑮~⑰은 비웠습니다. ⑫와 ⑱은 모든 채무를 합친 금액으로 판정·계산했습니다(상증법 §15①2호).";
 const NOTE_DEBT_15_2 =
   "금융기관 등이 아닌 채권자의 채무 중 상속인이 갚을 의무가 없는 것으로 추정되는 금액(상증법 §15②)은 계산에 넣지 않았습니다.";
 
@@ -92,29 +103,32 @@ function detailRows(r: PresumedInheritanceItemResult, code?: Buppyo4AssetCode): 
   const amount = reportedAmount(r);
   const includes2Y = amount === r.amountWithin1Y + r.amountWithin2Y;
   const listed = (r.rows ?? []).filter((x) => x.period === "within_1y" || (includes2Y && x.period === "within_2y"));
-  const toRow = (name: string, date: string, amt: number, verified: number): Buppyo4DetailRow => ({
+  const toRow = (name: string, date: string, amt: number, verified: number, lender?: PresumedLender): Buppyo4DetailRow => ({
     ...(code ? { code } : {}),
+    ...(lender ? { lender } : {}),
     name,
     date,
     amount: amt,
     verified: r.thresholdTriggered ? verified : null,
     unverified: r.thresholdTriggered ? amt - verified : null,
   });
-  const rows = listed.map((x) => toRow(x.name, x.receivedDate, x.amount, x.verifiedUseAmount));
+  const rows = listed.map((x) => toRow(x.name, x.receivedDate, x.amount, x.verifiedUseAmount, x.lender));
   const lump = amount - listed.reduce((s, x) => s + x.amount, 0);
   if (lump > 0) {
     const lumpVerified = r.verifiedApplied - listed.reduce((s, x) => s + x.verifiedUseAmount, 0);
-    rows.push(toRow(r.category === "deposit" ? DEPOSIT_LUMP_NAME : LUMP_NAME, "", lump, lumpVerified));
+    rows.push(toRow(r.category === "deposit" ? DEPOSIT_LUMP_NAME : LUMP_NAME, "", lump, lumpVerified, r.lumpLender));
   }
   return rows;
 }
 
-function assetSummary(code: Buppyo4AssetCode, r: PresumedInheritanceItemResult | undefined): Buppyo4AssetSummary {
-  const blank = { verified: null, unverified: null, deduction: null, presumed: null, added: null };
-  if (!r) return { code, amount: null, threshold: null, ...blank };
-  if (!r.thresholdTriggered) return { code, amount: reportedAmount(r), threshold: false, ...blank };
+const BLANK: Buppyo4Summary = {
+  amount: null, threshold: null, verified: null, unverified: null, deduction: null, presumed: null, added: null,
+};
+
+function summary(r: PresumedInheritanceItemResult | undefined): Buppyo4Summary {
+  if (!r) return BLANK;
+  if (!r.thresholdTriggered) return { ...BLANK, amount: reportedAmount(r), threshold: false };
   return {
-    code,
     amount: reportedAmount(r),
     threshold: true,
     verified: r.verifiedApplied,
@@ -122,6 +136,34 @@ function assetSummary(code: Buppyo4AssetCode, r: PresumedInheritanceItemResult |
     deduction: r.baseDeductionApplied ? r.baseDeduction : null,
     presumed: r.outcome === "added",
     added: r.addedAmount,
+  };
+}
+
+/**
+ * 부담채무Ⅰ·Ⅱ 줄 (계획서 §2-3). 법은 모든 채무를 합쳐 한 번 계산하는데(§15①2호) 서식은 채권자별로 줄을 나눈다.
+ * 모두 금융기관 등이면 Ⅰ 줄이 곧 그 계산이다. 그 밖의 채권자가 있으면 줄별 금액(⑪⑬⑭)만 적고, 줄별로 다시 계산하지 않는다.
+ */
+function debtSummaries(r: PresumedInheritanceItemResult | undefined, rows: Buppyo4DetailRow[]) {
+  const blank = { institution: BLANK, other: BLANK, notes: [] as string[] };
+  if (!r || rows.length === 0) return blank;
+  if (rows.some((x) => !x.lender)) return { ...blank, notes: [NOTE_DEBT_NO_LENDER, NOTE_DEBT_15_2] };
+  if (rows.every((x) => x.lender === "institution")) return { ...blank, institution: summary(r) };
+
+  const lineOf = (lender: PresumedLender): Buppyo4Summary => {
+    const own = rows.filter((x) => x.lender === lender);
+    if (own.length === 0) return BLANK;
+    const sum = (k: "amount" | "verified" | "unverified") => own.reduce((s, x) => s + (x[k] ?? 0), 0);
+    return {
+      ...BLANK,
+      amount: sum("amount"),
+      threshold: lender === "institution" ? r.thresholdTriggered : null,
+      ...(r.thresholdTriggered ? { verified: sum("verified"), unverified: sum("unverified") } : {}),
+    };
+  };
+  return {
+    institution: lineOf("institution"),
+    other: lineOf("other"),
+    notes: [...(r.thresholdTriggered ? [NOTE_DEBT_COMBINED] : []), NOTE_DEBT_15_2],
   };
 }
 
@@ -135,21 +177,25 @@ export function buildBuppyo4Data(result: Pick<InheritanceTaxResult, "presumedInh
   const kinds = ASSET_KINDS.map((k) => ({ ...k, result: find(k.category) }));
   const entered = kinds.flatMap((k) => (k.result ? [{ ...k, result: k.result }] : []));
   const debt = find("financial_debt");
+  const debtRows = debt ? detailRows(debt) : [];
+  const debtLines = debtSummaries(debt, debtRows);
 
   const notes = [
     ...entered.flatMap((k) => presumedReasonLines(k.result).map((line) => `${k.noteLabel}: ${line}`)),
     ...(debt ? presumedReasonLines(debt).map((line) => `부담채무: ${line}`) : []),
     ...(items.some((r) => r.thresholdTriggered && !r.baseDeductionApplied) ? [NOTE_NO_DEDUCTION] : []),
-    ...(debt ? [NOTE_DEBT_LENDER, NOTE_DEBT_15_2] : []),
+    ...debtLines.notes,
   ];
 
   return {
-    assets: kinds.map((k) => assetSummary(k.code, k.result)),
+    assets: kinds.map((k) => ({ code: k.code, ...summary(k.result) })),
     assetTotal: entered.length > 0 ? entered.reduce((s, k) => s + k.result.addedAmount, 0) : null,
+    debtInstitution: debtLines.institution,
+    debtOther: debtLines.other,
     debtTotal: debt ? debt.addedAmount : null,
     total: detail.total,
     assetRows: entered.flatMap((k) => detailRows(k.result, k.code)),
-    debtRows: debt ? detailRows(debt) : [],
+    debtRows,
     notes,
   };
 }

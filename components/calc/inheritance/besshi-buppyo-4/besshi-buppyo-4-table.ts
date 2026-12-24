@@ -3,7 +3,7 @@
  * 문구는 상증법 시행규칙 별지 제9호서식 부표 4 〈개정 2020. 3. 13.〉 원문. 열 폭(%)은 서식 원본과 다르다 —
  * 원본의 ⑯ 차입금액 칸이 좁아 백억 원대 금액이 들어가지 않으므로 금액 칸을 넓혔다(A4 가로 기준).
  */
-import type { Buppyo4AssetSummary, Buppyo4Data, Buppyo4DetailRow } from "@/lib/calc/besshi-buppyo-4-data";
+import type { Buppyo4AssetSummary, Buppyo4Data, Buppyo4DetailRow, Buppyo4Summary } from "@/lib/calc/besshi-buppyo-4-data";
 
 export const BP4 = {
   subtitleGap: "[별지 제9호서식 부표 4(갑)] (2020. 3. 13. 개정)",
@@ -141,37 +141,35 @@ const totalRow = (id: string, text: string, v: number | null): Bp4Row => ({
   cells: [label(text), shaded, shaded, shaded, shaded, shaded, shaded, amount(v)],
 });
 
+const summaryCells = (s: Buppyo4Summary): Bp4Cell[] => [
+  amount(s.amount),
+  yesNo(s.threshold),
+  amount(s.verified),
+  amount(s.unverified),
+  amount(s.deduction),
+  yesNo(s.presumed),
+  amount(s.added),
+];
+
 export const bp4GapAssetRows = (d: Buppyo4Data): Bp4Row[] => [
   ...d.assets.map((a) => ({
     id: `gap-${a.code}`,
-    cells: [
-      label(ASSET_LABEL[a.code]),
-      amount(a.amount),
-      yesNo(a.threshold),
-      amount(a.verified),
-      amount(a.unverified),
-      amount(a.deduction),
-      yesNo(a.presumed),
-      amount(a.added),
-    ],
+    cells: [label(ASSET_LABEL[a.code]), ...summaryCells(a)],
   })),
   totalRow("gap-asset-total", "⑨ 계", d.assetTotal),
 ];
 
-/** Ⅰ·Ⅱ 줄은 비운다 — 채권자가 금융기관인지 입력받지 않는다(이유는 `Buppyo4Data.notes`). Ⅱ의 ⑫·⑮는 서식이 막아 둔 칸이다. */
+/** Ⅱ의 ⑫·⑮는 서식이 막아 둔 칸이다. */
 export const bp4GapDebtRows = (d: Buppyo4Data): Bp4Row[] => [
   {
     id: "gap-debt-1",
-    cells: [
-      label("부담채무Ⅰ\n(국가, 지자체,\n금융기관으로부터 차입)"),
-      amount(null), yesNo(null), amount(null), amount(null), amount(null), yesNo(null), amount(null),
-    ],
+    cells: [label("부담채무Ⅰ\n(국가, 지자체,\n금융기관으로부터 차입)"), ...summaryCells(d.debtInstitution)],
   },
   {
     id: "gap-debt-2",
     cells: [
       label("부담채무Ⅱ\n(국가, 지자체, 금융기관이\n아닌 자로부터 차입)"),
-      amount(null), shaded, amount(null), amount(null), shaded, yesNo(null), amount(null),
+      ...summaryCells(d.debtOther).map((c, i) => (i === 1 || i === 4 ? shaded : c)),
     ],
   },
   totalRow("gap-debt-total", "⑱ 계", d.debtTotal),
@@ -200,7 +198,7 @@ export const bp4EulAssetRows = (d: Buppyo4Data): Bp4Row[] =>
 
 export const bp4EulDebtRows = (d: Buppyo4Data): Bp4Row[] =>
   padRows("eul-debt", d.debtRows, (r) => [
-    yesNo(null),
+    yesNo(r?.lender ? r.lender === "institution" : null),
     center(),
     { kind: "text", text: r?.name ?? "" },
     center(r?.date),

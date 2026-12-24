@@ -9,7 +9,7 @@ import { addHeir, fillAndVerify, fillDateAndVerify, nextSteps } from "./_helpers
 
 async function addRow(dialog: Locator, i: number, name: string, [y, m, d]: string[], amount: string, verified?: string) {
   await dialog.getByTestId("presumed-row-add").click();
-  await dialog.getByLabel(new RegExp(`^${i + 1}번째 행 (재산명|채권자)`)).fill(name);
+  await dialog.getByLabel(new RegExp(`^${i + 1}번째 행 (재산명|채권자·종류)$`)).fill(name);
   const date = dialog.getByTestId(`presumed-row-date-${i}`);
   await date.getByLabel("연도").fill(y);
   await date.getByLabel("월", { exact: true }).fill(m);
@@ -54,6 +54,8 @@ test("BP4-1: 부동산·채무 명세가 부표 4에 실리고 (갑)·(을)이 �
   await closePresumed(page, realEstate);
   const debt = await openPresumed(page, /\+ .*채무/);
   await addRow(debt, 0, "성실은행 신용대출", ["2023", "5", "1"], "12345678901");
+  await debt.getByLabel("1번째 행 채권자 구분").selectOption("institution");
+  if (process.env.SHOT) await page.getByRole("dialog").screenshot({ path: `${process.env.SHOT}/bp4-debt-dialog.png` });
   await closePresumed(page, debt);
   await nextSteps(page, 3);
   await page.getByRole("button", { name: /계산하기/ }).click();
@@ -65,9 +67,12 @@ test("BP4-1: 부동산·채무 명세가 부표 4에 실리고 (갑)·(을)이 �
     /500,000,000.*\[√\]여 \[ \]부.*200,000,000.*300,000,000.*100,000,000.*\[√\]여 \[ \]부.*200,000,000/,
   );
   // 채무 12,345,678,901 − 2억(한도) = 12,145,678,901, 다. = 200,000,000 + 12,145,678,901
+  await expect(root.getByTestId("bp4-gap-debt-1")).toContainText(
+    /12,345,678,901.*\[√\]여 \[ \]부.*0.*12,345,678,901.*200,000,000.*\[√\]여 \[ \]부.*12,145,678,901/,
+  );
   await expect(root.getByTestId("bp4-gap-debt-total")).toContainText("12,145,678,901");
   await expect(root.getByTestId("bp4-total")).toContainText("12,345,678,901 원");
-  await expect(root.getByTestId("bp4-eul-debt-0")).toContainText(/성실은행 신용대출.*2023-05-01.*12,345,678,901/);
+  await expect(root.getByTestId("bp4-eul-debt-0")).toContainText(/\[√\]여 \[ \]부.*성실은행 신용대출.*2023-05-01.*12,345,678,901/);
   // 금액이 칸 안쪽 여백을 침범하지 않는다(scrollWidth는 여백 침범을 못 잡아 글자 폭으로 잰다) · 빈 줄 높이가 눌리지 않는다
   const overflowing = await root.locator("td").evaluateAll((tds) =>
     tds
