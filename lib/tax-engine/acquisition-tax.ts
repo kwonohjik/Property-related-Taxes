@@ -265,7 +265,7 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
   });
   // 공유물·합유물 분할(§15①4호)의 표준세율은 §11①5호·6호 1천분의 23 — 매매 표준세율(4% 등)이 아니다(사용자 결정 2026-12-24).
   // 부담부증여 분리 경로·간주취득은 §15① 특례를 적용하지 않으므로 그대로 둔다. 주택도 5호다 — §11①8호는 「제7호나목에도 불구하고」라
-  // 7호나목만 밀어내고 5호를 밀어내지 않는다. (분할이 「유상거래」인지는 따로 정하지 않았다 — §13의2① 적용 여부는 확인 필요로 남김)
+  // 7호나목만 밀어내고 5호를 밀어내지 않는다. §13의2도 적용하지 않는다(`acquisition-surcharge/co-ownership-split.ts`).
   const isCoSplitStandardRate = input.specialRateType === "co_ownership_split"
     && !(effectiveInput.acquisitionCause === "burdened_gift" && taxBaseResult.breakdown)
     && !effectiveInput.acquisitionCause.startsWith("deemed_");
@@ -330,6 +330,7 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
         saleContractDate: input.saleContractDate ?? "",
         houseCount: countHousesForPre17473(input.houseCountInput, input.houseCountAfter),
         isCorpMetro: effectiveCorpMetro === true,
+        isCoOwnershipSplit: isCoSplitStandardRate,
       })
     : undefined;
   if (pre17473) {

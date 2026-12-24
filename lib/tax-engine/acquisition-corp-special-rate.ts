@@ -28,7 +28,7 @@ const pct = (r: number) => `${(r * 100).toFixed(4).replace(/\.?0+$/, "")}%`;
  * 공유물분할 + §13②(판정된 §13② · 대도시 법인 맥락만 남은 주택(종전 §13② 포함) · 사용자가 직접 표시한 §13②) → §13② 비해당 처리.
  * `ignoreUserMetro`이면 호출처가 사용자 표시도 §13② 판단에서 뺀다. 사치성이 걸려도 같다 — §13② 비해당이라 §13⑦(②+⑤)이 성립하지 않고 §13⑤만 남는다(사용자 결정 2026-12-24).
  * 주택도 같다 — 공유물분할 취득의 표준세율은 §11①5호이고 §11①8호(「제7호나목에도 불구하고」)가 아니라 §13② 괄호(8호 주택 → §13의2①1호)로
- * 빠지지 않는다. §13의2(유상거래 주택 중과)를 매길지는 이 함수가 건드리지 않는다(아래 최종 세율 비교 그대로 — 확인 필요).
+ * 빠지지 않는다. §13의2(주택 중과)를 적용하지 않는 것은 `acquisition-surcharge/co-ownership-split.ts`가 맡는다.
  */
 export function resolveCoOwnershipSplitMetroException(
   corp: CorpSurchargeResult,
@@ -121,7 +121,10 @@ export function isLuxuryOutrankingSpecial(
     finalRate > special.appliedRate;
 }
 
-/** 세율특례 × 사치성 — 직접 해석례가 없어 §16⑤ 높은 세율로 계산했고, 1~3호의 농특세 비과세는 그대로 두었다는 확인 필요 고지 */
+/**
+ * 세율특례 × 사치성 — §16⑤ 높은 세율로 계산했고, 1~3호의 농특세 비과세는 그대로 두었다는 확인 필요 고지.
+ * 합병은 운영 예규 법15-1 2호·지방세운영과-3603이 있어 「해석례가 없다」고 적지 않고 그 내용과 특례 세율을 함께 보인다(세율은 유지 — 사용자 결정 2026-12-24).
+ */
 export function section15LuxuryOutrankNotice(p: {
   standardRate: number; specialRate: number; finalRate: number; isLuxuryCorp: boolean; specialType: SpecialRateType | undefined;
 }): string {
@@ -129,7 +132,12 @@ export function section15LuxuryOutrankNotice(p: {
   const rural = p.specialType !== undefined && RURAL_EXEMPT_SPECIAL_TYPES.has(p.specialType)
     ? ` 농어촌특별세는 §15①1호~3호 취득으로 보아 비과세(「농어촌특별세법」 §4 10호의4)를 그대로 적용했습니다 — 사치성 중과 세율로 정한 취득세에도 이 비과세가 미치는지는 확인 필요입니다.`
     : "";
+  const authority = p.specialType === "corp_merger"
+    ? `다만 합병 전부터 중과세 대상이던 소멸법인의 물건(고급오락장 등)을 합병으로 취득한 경우에는 ${ACQUISITION.OPERATION_RULING_MERGER_HEAVY_PROPERTY} 2호가 ` +
+      `§15①3호 단서(특례 배제)에 해당하지 않는다고 하고, ${ACQUISITION.RULING_MERGER_LUXURY}도 §15① 세율 특례 적용대상이라고 답했습니다 — ` +
+      `이를 특례 세율로 과세하라는 뜻으로 보면 특례 세율 ${pct(p.specialRate)}만 적용됩니다. 두 해석 모두 §13⑤·§16⑤와의 관계는 밝히지 않아 확인 필요입니다.`
+    : `이 경우의 세율에 직접 답한 해석례가 없어 확인 필요입니다.`;
   return `세율특례(§15①)와 ${luxury} 중과가 함께 해당합니다 — ${luxury} 세율은 §15① 특례·단서 세율이 아니라 §11·§12 표준세율(${pct(p.standardRate)})을 기준으로 하고, ` +
     `§15① 세율(${pct(p.specialRate)})과 비교해 ${ACQUISITION.RATE_APPLICATION_HIGHEST}에 따라 높은 세율 ${pct(p.finalRate)}를 적용했습니다. ` +
-    `이 경우의 세율에 직접 답한 해석례가 없어 확인 필요입니다.${rural}`;
+    `${authority}${rural}`;
 }

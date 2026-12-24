@@ -165,6 +165,8 @@ export function resolvePre17473Rate(args: {
   saleContractDate: string;
   houseCount: { count: number; warning?: string };
   isCorpMetro: boolean;
+  /** 공유물·합유물 분할(§11①5호·6호) — 종전 §11④2호는 §11①8호 주택에만 걸려 닿지 않는다 */
+  isCoOwnershipSplit?: boolean;
 }): Pre17473Rate {
   const warnings: string[] = [];
   const isAddenda6 = args.regime === "addenda_6";
@@ -181,6 +183,14 @@ export function resolvePre17473Rate(args: {
   if (args.acquisitionCause === "burdened_gift") {
     return {
       exception: `${head}: 부담부증여 — 유상분·무상분 모두 §13의2 미적용(부분별 세율은 세액 명세)`,
+      warnings,
+      legalBasis,
+    };
+  }
+
+  if (args.isCoOwnershipSplit) {
+    return {
+      exception: `${head}: 공유물·합유물 분할 → ${ACQUISITION.RATE_CO_OWNERSHIP_SPLIT} 표준세율 ${pct(args.basicRate)}`,
       warnings,
       legalBasis,
     };
