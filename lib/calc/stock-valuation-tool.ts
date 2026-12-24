@@ -26,6 +26,7 @@ import { toOptionalDate } from "@/lib/api/date-coerce";
 import { validateBookFloorRows } from "@/lib/calc/book-floor-validate";
 import { validateAccountCalcRows } from "@/lib/calc/account-calc-validate";
 import { validateCorpTaxReservedRows } from "@/lib/calc/corp-tax-reserved-validate";
+import { validateNetAssetOnlyReasons } from "@/lib/tax-engine/property-valuation/net-asset-only-reasons";
 import { validateGoodwillInputs } from "@/lib/calc/goodwill-inputs-validate";
 
 export interface StockValuationToolItemResult {
@@ -152,6 +153,12 @@ export function buildStockValuationResult(
             ) ??
             // PR-0c — ③ 유보금액 행 (⑧ validateUnlistedStockV2와 같은 술어·문구)
             validateCorpTaxReservedRows(item.unlistedStockValuationV2?.netAssetValueRaw?.corpTaxReservedRows, item.name) ??
+            // §54④ 사유 미선택 (⑧ validateUnlistedStockV2와 같은 술어·문구)
+            validateNetAssetOnlyReasons(
+              item.unlistedStockValuationV2,
+              resolveUnlistedV2EvaluationDate(item.unlistedStockValuationV2?.evaluationDate, premiumDate),
+              item.name,
+            ) ??
             // PR-0d — 영업권 보완 입력 (⑧ validateUnlistedStockV2와 같은 술어·문구)
             validateGoodwillInputs(
               item.unlistedStockValuationV2,

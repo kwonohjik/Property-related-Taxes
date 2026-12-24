@@ -20,6 +20,10 @@ import { ToggleChip } from "@/components/calc/inputs/ToggleChip";
 import { RadioCardGroup, type RadioCardOption } from "@/components/calc/inputs/RadioCardGroup";
 import { DateInput } from "@/components/ui/date-input";
 import { CapitalChangeTable } from "./CapitalChangeTable";
+import { NetAssetOnlyReasonPanel } from "./NetAssetOnlyReasonPanel";
+import { netAssetOnlyReasonsOf } from "@/lib/tax-engine/property-valuation/net-asset-only-reasons";
+import { netAssetOnlyReasonsPatch } from "@/lib/tax-engine/property-valuation/net-asset-only-reasons";
+import { isNetAssetOnlySelected } from "@/lib/tax-engine/property-valuation/net-asset-only-reasons";
 import { Section53_8_2Fields } from "@/components/calc/inheritance/shared/Section53_8_2Fields";
 import { MaxShareholderOver50Field } from "@/components/calc/inheritance/shared/MaxShareholderOver50Field";
 import { MaxShareholderEraNotice } from "@/components/calc/inheritance/shared/MaxShareholderEraNotice";
@@ -79,36 +83,6 @@ function formatBizRegNo(raw: string): string {
   return `${digits.slice(0, 3)}-${digits.slice(3, 5)}-${digits.slice(5)}`;
 }
 
-const NET_ASSET_ONLY_OPTIONS: RadioCardOption<UnlistedNetAssetOnlyReason>[] = [
-  {
-    value: "liquidation",
-    label: "1호 — 청산절차 진행·사업계속 곤란",
-    description: "신고기한 이내 청산절차 진행 중이거나 사업주 사망 등으로 사업계속 곤란한 법인 (무조건 순자산가치)",
-  },
-  {
-    value: "lt3y",
-    label: "2호 — 사업개시 전·3년 미만·휴업·폐업",
-    description: "사업개시 전 법인, 사업개시 후 3년 미만 법인, 휴업·폐업 중인 법인 (무조건 순자산가치)",
-  },
-  {
-    value: "real_estate_80",
-    label: "3호 — 부동산 비율 80% 이상",
-    description: "법인 자산총액 중 부동산 비율 80% 이상",
-    hint: "가중평균 < 1주당 순자산가치인 경우만 순자산가치 적용 (단서)",
-  },
-  {
-    value: "stock_holding_80",
-    label: "5호 — 주식 등 가액 80% 이상",
-    description: "법인 자산총액 중 주식 등 가액 80% 이상",
-    hint: "가중평균 < 1주당 순자산가치인 경우만 순자산가치 적용 (단서)",
-  },
-  {
-    value: "remaining_3y",
-    label: "6호 — 잔여 존속기한 3년 이내",
-    description: "정관에 존속기한이 확정된 법인으로 평가기준일 현재 잔여 존속기한 3년 이내 (무조건 순자산가치)",
-  },
-];
-
 const TREASURY_PURPOSE_OPTIONS: RadioCardOption<"temporary_holding" | "cancellation">[] = [
   {
     value: "temporary_holding",
@@ -165,6 +139,8 @@ export interface CorporateInfoSectionProps {
   totalShares: number;
   ownedShares: number;
   isRealEstateHeavy: boolean;
+  netAssetOnlyReasons?: UnlistedNetAssetOnlyReason[];
+  /** 저장분·이력 호환용 단일 값 */
   netAssetOnlyReason?: UnlistedNetAssetOnlyReason;
   isMaxShareholder: boolean;
   companySize: "small" | "medium" | "large";
@@ -195,7 +171,8 @@ export interface CorporateInfoSectionProps {
     totalShares?: number;
     ownedShares?: number;
     isRealEstateHeavy?: boolean;
-    netAssetOnlyReason?: UnlistedNetAssetOnlyReason | undefined;
+    netAssetOnlyReasons?: UnlistedNetAssetOnlyReason[] | undefined;
+    netAssetOnlyReason?: undefined;
     isMaxShareholder?: boolean;
     companySize?: "small" | "medium" | "large";
     isMaxShareholderOver50?: boolean | undefined;
@@ -220,6 +197,7 @@ export function CorporateInfoSection({
   totalShares,
   ownedShares,
   isRealEstateHeavy,
+  netAssetOnlyReasons,
   netAssetOnlyReason,
   isMaxShareholder,
   companySize,
@@ -258,12 +236,14 @@ export function CorporateInfoSection({
   );
   const businessPeriodAuto = isSection54_4_2ByBusinessStart(businessPeriod);
   // §55③ 영업권 배제 라벨 — 엔진 goodwillReason과 같다: 청산·부동산 80%(1·3호)는 1호, 그 밖에는 2호
-  const goodwillExcludedBy1Ho = netAssetOnlyReason === "liquidation" || netAssetOnlyReason === "real_estate_80";
+  const reasons = netAssetOnlyReasonsOf({ netAssetOnlyReasons, netAssetOnlyReason });
+  const netAssetOnlySelected = isNetAssetOnlySelected({ netAssetOnlyReasons, netAssetOnlyReason });
+  const goodwillExcludedBy1Ho = reasons.includes("liquidation") || reasons.includes("real_estate_80");
   // PR-0d — §55③2호 단서(2015.2.3.~): 켜져 있으면 2호여도 영업권 합산(엔진 resolveGoodwillProviso와 같은 술어)
   const provisoEra = hasSection55_3_2Proviso(resolveUnlistedV2EvaluationDate(evaluationDate, evaluationDateFallback));
   const goodwillProvisoOn = !goodwillExcludedBy1Ho && provisoEra && section55_3_2Proviso === true;
   const overlapNote = section54_4_2OverlapNote(
-    netAssetOnlyReason,
+    reasons,
     resolveUnlistedV2EvaluationDate(evaluationDate, evaluationDateFallback),
     goodwillProvisoOn,
   );
@@ -482,11 +462,11 @@ export function CorporateInfoSection({
             <ToggleChip
               tone="rose"
               label="순자산가치만 평가"
-              checked={!!netAssetOnlyReason}
+              checked={netAssetOnlySelected}
               onCheckedChange={(on) =>
-                onChange({ netAssetOnlyReason: on ? "lt3y" : undefined })
+                onChange(netAssetOnlyReasonsPatch(on ? [] : undefined))
               }
-              title="상증령 §54④ — 5가지 사유 중 선택. 가중평균 대신 1주당 순자산가치 적용."
+              title="상증령 §54④ — 5가지 사유 중 해당하는 것을 모두 선택. 가중평균 대신 1주당 순자산가치 적용."
             />
             <ToggleChip
               tone="amber"
@@ -545,23 +525,12 @@ export function CorporateInfoSection({
             </p>
           </div>
         )}
-        {netAssetOnlyReason && (
-          <div className="rounded-md border border-rose-200 bg-rose-50/60 dark:border-rose-800 dark:bg-rose-900/20 p-2.5 space-y-2">
-            <p className="text-caption font-semibold text-rose-700 dark:text-rose-300">
-              순자산가치만 평가 — 사유 선택 (상증령 §54④)
-            </p>
-            <p className="text-caption text-rose-700 dark:text-rose-300">
-              1·2·6호는 조건 없이 순자산가치로 평가합니다. 3·5호는 가중평균한 가액이 1주당 순자산가치보다 낮을 때만 순자산가치로 평가합니다.
-            </p>
-            <RadioCardGroup<UnlistedNetAssetOnlyReason>
-              name="v2-netAssetOnlyReason"
-              tone="rose"
-              options={NET_ASSET_ONLY_OPTIONS}
-              value={netAssetOnlyReason ?? ""}
-              onChange={(next) => onChange({ netAssetOnlyReason: next })}
-              layout="stack"
-            />
-          </div>
+        {netAssetOnlySelected && (
+          <NetAssetOnlyReasonPanel
+            reasons={reasons}
+            autoLt3y={businessPeriodAuto}
+            onChange={(next) => onChange(netAssetOnlyReasonsPatch(next))}
+          />
         )}
         {treasuryStock && (
           <div className="rounded-md border border-emerald-200 bg-emerald-50/60 dark:border-emerald-800 dark:bg-emerald-900/20 p-2.5 space-y-2">

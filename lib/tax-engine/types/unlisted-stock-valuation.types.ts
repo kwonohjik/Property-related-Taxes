@@ -167,7 +167,9 @@ export interface UnlistedStockValuationInput {
    */
   isSection22MajorShareholder?: boolean;
 
-  /** §54④ 순자산 단독 평가 사유 (5종) */
+  /** §54④ 순자산 단독 평가 사유 — 해당하는 사유 전부(정본). 빈 배열 = 켰지만 미선택(⑧·⑫ 차단). 읽기는 `netAssetOnlyReasonsOf` */
+  netAssetOnlyReasons?: UnlistedNetAssetOnlyReason[];
+  /** §54④ 단일 사유 — 저장분·이력·PDF 자동 입력 호환용. 직접 읽지 말고 `netAssetOnlyReasonsOf`를 쓴다 */
   netAssetOnlyReason?: UnlistedNetAssetOnlyReason;
 
   /** 3개년 사업연도 가산·차감 (인덱스 0=1년전 ×3, 1=2년전 ×2, 2=3년전 ×1) */

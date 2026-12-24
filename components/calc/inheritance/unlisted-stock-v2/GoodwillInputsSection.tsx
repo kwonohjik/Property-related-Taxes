@@ -28,6 +28,7 @@ import { hasSection55_3_2Proviso } from "@/lib/tax-engine/property-valuation/goo
 import { hasSection59_2PersonalPeriod } from "@/lib/tax-engine/property-valuation/goodwill-section-55-3-2";
 import { PRE2020_PROVISO_UNSUPPORTED_MESSAGE } from "@/lib/tax-engine/property-valuation/goodwill-section-55-3-2";
 import { evaluateUnlistedStockV2 } from "@/lib/tax-engine/property-valuation/unlisted-orchestrator";
+import { netAssetOnlyReasonsOf } from "@/lib/tax-engine/property-valuation/net-asset-only-reasons";
 import { goodwillInputsIssue } from "@/lib/calc/goodwill-inputs-validate";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { VALUATION } from "@/lib/tax-engine/legal-codes";
@@ -57,7 +58,7 @@ export function GoodwillInputsSection({ input, onChange }: GoodwillInputsSection
   const autoLt3y = isSection54_4_2ByBusinessStart(
     resolveSection54_4_2ByBusinessStart(input.businessStartDate, evaluationDate),
   );
-  const isLt3y = resolveGoodwillExclusionReason(input.netAssetOnlyReason, autoLt3y) === "lt3y";
+  const isLt3y = resolveGoodwillExclusionReason(netAssetOnlyReasonsOf(input), autoLt3y) === "lt3y";
   const provisoVisible = isLt3y && hasSection55_3_2Proviso(evaluationDate);
   const provisoOn = provisoVisible && g?.section55_3_2Proviso === true;
   const personalEra = hasSection59_2PersonalPeriod(evaluationDate);
