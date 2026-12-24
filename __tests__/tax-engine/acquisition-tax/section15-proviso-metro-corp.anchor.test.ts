@@ -163,17 +163,23 @@ describe("불변 경로", () => {
     expect(r.appliedRate).toBeCloseTo(0.16, 10);
     expect(r.totalTax).toBe(186_000_000);
   });
-  it("골프장 + 공유물분할 + 진짜 §13② → 사치성 경로 그대로(예규 배제 안 함)", () => {
+  // 사용자 결정(2026-12-24): 사치성이어도 공유물분할(지분 이내)은 운영예규 법13-5 2호로 §13② 비해당 → §13⑦(②+⑤) 불성립, §13⑤만
+  it("골프장 + 공유물분할 + §13² 직접 표시 → 예규로 §13② 비해당 · §13⑤만 10% · 112,000,000", () => {
     const r = run({ isLuxuryProperty: true, luxuryType: "golf_course", isCorpMetroSurcharge: true, specialRateType: "co_ownership_split" });
-    expect(r.appliedRate).toBeCloseTo(0.22, 10);
+    expect(r.appliedRate).toBeCloseTo(0.10, 10);
+    expect(r.totalTax).toBe(112_000_000);
+    expect(r.warnings.join("\n")).toMatch(/법13-5/);
   });
-  it("골프장 + 공유물분할 + 진짜 §13²(직접 표시 없음) → 22% · 252,000,000 · 예규 고지 없음", () => {
+  it("골프장 + 공유물분할 + 진짜 §13²(직접 표시 없음) → 10% · 112,000,000 · 예규 고지", () => {
     const r = run({ isLuxuryProperty: true, luxuryType: "golf_course", specialRateType: "co_ownership_split" });
-    expect(r.appliedRate).toBeCloseTo(0.22, 10);
-    expect(r.totalTax).toBe(252_000_000);
-    expect(r.warnings.join("\n")).not.toMatch(/법13-5/);
+    expect(r.appliedRate).toBeCloseTo(0.10, 10);
+    expect(r.totalTax).toBe(112_000_000);
+    const w = r.warnings.join("\n");
+    expect(w).toMatch(/법13-5/);
+    expect(w).toMatch(/사치성 재산 중과\(§13⑤\)만 남아/);
+    expect(w).not.toMatch(/특례 세율만 적용했습니다/);
   });
-  it.each(["co_ownership_split", "building_relocation"] as const)(
+  it.each(["building_relocation"] as const)(
     "골프장 + %s + §13² → 22% · §5①6호 고지 없음 · 특례 문구에 실제 적용 세율 22% 표기",
     (sp) => {
       const r = run({ isLuxuryProperty: true, luxuryType: "golf_course", specialRateType: sp });

@@ -61,7 +61,6 @@ import {
 import { demoteOutrankedCorpSurcharge } from "./acquisition-corp-surcharge";
 import { applySection15ProvisoToCorp, resolveCoOwnershipSplitMetroException } from "./acquisition-corp-special-rate";
 import { annotateOutrankedProvisoMessage, section15ProvisoRuralNotice } from "./acquisition-corp-special-rate";
-import { isLuxuryReductionExcluded } from "./acquisition-surcharge/luxury";
 import { isLuxuryCorpProvisoHousing } from "./acquisition-surcharge/luxury";
 import {
   assessSelfCultivationReduction,
@@ -82,6 +81,7 @@ import type {
   BurdenedGiftBreakdown,
 } from "./types/acquisition.types";
 import type { HouseCountResult } from "./house-count/types";
+import { isLuxuryReductionExcluded } from "./acquisition-surcharge/luxury";
 
 // ============================================================
 // 메인 계산 함수
