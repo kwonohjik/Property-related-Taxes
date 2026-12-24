@@ -16,7 +16,7 @@
  */
 import { parseRatesFromMap } from "./transfer-tax";
 import { aggregateSplitContextOf } from "./transfer-tax-aggregate-group-tax";
-import { reducedPartKindsOf } from "./transfer-tax-aggregate-reduction-per-clause";
+import { appliedPartWiseOf, reducedPartKindsOf } from "./transfer-tax-aggregate-reduction-per-clause";
 import { splitPartBasicUnits } from "./transfer-tax-split-part-seeds";
 import type { AssetRecord, BasicDeductionEligible } from "./transfer-tax-aggregate-helpers";
 
@@ -33,9 +33,8 @@ export function expandSplitBasicUnits(records: AssetRecord[], eligible: BasicDed
   const rows = eligible.flatMap((e): BasicDeductionEligible[] => {
     const r = records[e.idx];
     if ((!r.result.splitDetail && !r.result.parcelRateParts) || r.result.rentalHousingExceptionDetail?.applied === true) return [e];
-    const partWise =
-      r.result.reductionTypeApplied === "public_expropriation" ? r.result.publicExpropriationDetail?.partWise : undefined;
-    // 감면이 있으면 §77 감면 파트가 확정된 자산만 — 소득공제형(§99의3 등)은 세액 단계의 소득이 감면 전후 둘이라 펼치지 않는다.
+    const partWise = appliedPartWiseOf(r.result);
+    // 감면이 있으면 감면 파트가 확정된 자산만 — 소득공제형(§99의3 등)은 세액 단계의 소득이 감면 전후 둘이라 펼치지 않는다.
     if ((r.result.reductionTypeApplied || (e.reducibleIncome ?? 0) > 0) && !partWise) return [e];
     const units = splitPartBasicUnits(aggregateSplitContextOf(r, e.income, 0, parseRatesFromMap(r.rates)));
     if (!units) return [e];

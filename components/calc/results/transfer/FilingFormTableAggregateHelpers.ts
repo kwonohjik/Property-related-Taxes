@@ -43,6 +43,7 @@ import { ruralPenaltyRow } from "./FilingFormTableRowDefs";
 import { resolveFilingRateCode } from "./filing-rate-code";
 import { splitPartTotalRateCode } from "./FilingFormSplitRateCode";
 import { reductionEligibleIncome } from "./reduction-eligible-income";
+import { reductionPartWiseOf } from "@/lib/tax-engine/reduction-part-wise";
 import { sumReductionEligibleIncome } from "./reduction-eligible-income";
 import { selectPriorFiledIndices } from "@/lib/calc/multi-prior-filed";
 import { baseCardId } from "@/lib/tax-engine/general-building-share-id";
@@ -319,7 +320,7 @@ export function buildAggregateRows(
         p.reducibleIncome ?? 0,
         p.replacementLandDetail?.eligibleTransferIncome,
         p.eligibleIncomeAfterLoss,
-        p.publicExpropriationDetail?.partWise?.eligibleIncome,
+        reductionPartWiseOf(p.reductionType, p)?.eligibleIncome,
       ),
     );
     setNum("reductionTargetIncome2", col, p.incomeDeductionReducible ?? 0);
