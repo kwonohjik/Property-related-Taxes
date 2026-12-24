@@ -8,6 +8,7 @@ import type { EvaluationDeltaRow } from "@/lib/tax-engine/property-valuation/eva
 afterEach(cleanup);
 
 let latest: EvaluationDeltaRow[] = [];
+let carried: number | undefined;
 function Harness({ initial }: { initial: EvaluationDeltaRow[] }) {
   const [rows, setRows] = useState(initial);
   useEffect(() => {
@@ -18,7 +19,10 @@ function Harness({ initial }: { initial: EvaluationDeltaRow[] }) {
       evaluationDeltaRows={rows}
       fallbackAssetValuationDelta={0}
       onRowsChange={setRows}
-      onDiscardToTotal={() => setRows([])}
+      onDiscardToTotal={(total) => {
+        carried = total;
+        setRows([]);
+      }}
       evaluationDate="2026-06-30"
     />
   );
@@ -89,6 +93,22 @@ describe("평가액 계산", () => {
     expect(latest[0].calc).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "지우고 직접 입력" }));
     expect(latest[0].calc).toBeUndefined();
+  });
+
+  it("계산이 끝나지 않은 행의 차액(−장부)은 총액 칸으로 옮기지 않고 확인창이 알린다", () => {
+    render(
+      <Harness
+        initial={[
+          asset({ calc: { kind: "receivable", principal: 10_000_000 } }),
+          asset({ rowId: "b", bookAmount: 100_000_000, calc: { kind: "land" } }),
+          liability({ calc: { kind: "bond" } }),
+        ]}
+      />,
+    );
+    fireEvent.click(screen.getAllByRole("switch")[0]);
+    expect(screen.getByText(/총액 칸이 100,000원으로.*끝나지 않은 2행의 차액은/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "삭제하고 총액 모드로" }));
+    expect(carried).toBe(100_000);
   });
 
   it("계산 입력만 있는 행도 행 모드를 끌 때 폐기 확인을 거친다", () => {

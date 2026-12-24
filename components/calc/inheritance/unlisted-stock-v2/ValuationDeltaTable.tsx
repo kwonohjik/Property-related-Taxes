@@ -171,6 +171,10 @@ export function ValuationDeltaTable({
   const evaluationDelta = resolved.evaluationDelta;
   const derivedLiabilityAmount = new Map(resolved.liabilityRows.map((r) => [r.rowId, r.evaluationAmount]));
   // 자산 행 적용액(§55① 후단 장부가액 하한 반영) — 엔진 도출값. 입력 평가액 칸은 사용자 입력 그대로 둔다
+  // 행 모드를 끌 때 총액 칸으로 옮길 금액 — 계정 계산이 끝나지 않은 행은 평가액이 임시 0이라 차액(−장부)을 옮기지 않는다.
+  // 총액 모드는 ⑧·⑫의 계정 계산 검사를 거치지 않으므로 그대로 옮기면 틀린 차액이 막히지 않는다.
+  const incompleteRows = [...resolved.assetRows, ...resolved.liabilityRows].filter((r) => r.calcIncomplete);
+  const carriedDelta = incompleteRows.reduce((sum, r) => sum - (r.category === "asset" ? r.delta : -r.delta), resolved.evaluationDelta);
   const resolvedAssetRow = new Map(resolved.assetRows.map((r) => [r.rowId, r]));
   const calcDialogRow = evaluationDeltaRows.find((r) => r.rowId === calcDialogRowId);
   const evaluationDay = typeof evaluationDate === "string" && evaluationDate ? parseISO(evaluationDate) : evaluationDate;
@@ -229,7 +233,7 @@ export function ValuationDeltaTable({
    */
   function discardRows() {
     // 파기와 함께 «지금 계산된 평가차액»을 총액 모드로 이월한다 — 값이 0으로 증발하지 않게.
-    onDiscardToTotal(evaluationDelta);
+    onDiscardToTotal(carriedDelta);
   }
 
   function toggleInputMode(next: boolean) {
@@ -667,8 +671,12 @@ export function ValuationDeltaTable({
         onOpenChange={setDiscardOpen}
         title="행 단위 입력을 폐기할까요?"
         description={`입력한 계정과목 ${evaluationDeltaRows.length}행이 모두 삭제되고 총액 직접 입력 모드로 돌아갑니다. 현재 계산된 평가차액은 총액 칸으로 이월됩니다 — 총액 칸이 ${
-          evaluationDelta < 0 ? `△${Math.abs(evaluationDelta).toLocaleString("ko-KR")}` : evaluationDelta.toLocaleString("ko-KR")
+          carriedDelta < 0 ? `△${Math.abs(carriedDelta).toLocaleString("ko-KR")}` : carriedDelta.toLocaleString("ko-KR")
         }원으로 바뀝니다.${
+          incompleteRows.length > 0
+            ? ` 「평가액 계산」 입력이 끝나지 않은 ${incompleteRows.length}행의 차액은 이 금액에 들어 있지 않습니다.`
+            : ""
+        }${
           // 충돌 행의 차액도 총액으로 옮겨진다 — 총액 모드는 ⑧·⑫가 막지 않으므로 이중 가산을 알린다(조용히 빼지 않는다)
           linkedConflicts.length > 0
             ? ` ${[...conflictMessageByRowId.values()].join(" ")} 이 행의 차액까지 총액 칸으로 옮기면 총액 모드에서는 계산이 막히지 않아 그 차액이 두 번 더해집니다.`

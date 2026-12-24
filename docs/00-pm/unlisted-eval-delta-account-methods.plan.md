@@ -62,9 +62,9 @@
 
 `EvaluationDeltaRow.calc?: AccountCalc` — 평평한 객체 `{ kind, …선택 필드 }`(입력 중 빈 칸 허용, sessionStorage에 Date를 넣지 않고 ISO 문자열).
 
-- 새 leaf `lib/tax-engine/property-valuation/account-valuation.ts`: `evaluateAccountCalc(calc, valuationDate) → { status:"computed", value, lines[] } | { status:"incomplete", field, message }`.
+- 새 leaf `lib/tax-engine/property-valuation/account-valuation.ts`: `evaluateAccountCalc(calc, valuationDate) → { status:"computed", value, lines[], lawRef } | { status:"incomplete", field, message }`.
 - `lines[]` = 산출근거(라벨·금액) — 모달·표 아래 카드가 같은 값을 읽는다.
-- 재사용: 현재가치는 `receivable-valuation`의 할인·임계 함수. 새 산식을 복제하지 않는다.
+- 재사용: 현재가치는 `property-valuation-receivable.ts`의 할인·임계 함수. 새 산식을 복제하지 않는다.
 - `resolveEvaluationDelta`에서 순서: **계정 계산 → 부채 현가 → 장부가액 하한 → 합계**. 별지·PDF·엔진이 모두 이 함수를 거치므로 소비처는 바꾸지 않는다.
 - 하한 대상은 `effectiveAssetBasis(row)` 한 곳에서 판정(계산을 고른 행은 kind가 정한다 — `assetValuationBasis`와 이중 출처 금지).
 - 미완성 입력: 엔진 strict = throw, 표시 = 0. ⑧·⑫는 같은 leaf `accountCalcIssue`로 차단.
@@ -91,6 +91,7 @@
 
 - V-1 `fx_asset` 하한: §58의4가 §60③ 평가인지에 대한 회신을 찾지 못했다. 영 §55① 후단 문언대로 하한 입력을 받고 «정당한 사유»를 사용자가 고른다.
 - V-2 대손충당금을 ⑰ 제충당금에도 넣으면 두 번 더해진다 → `receivable` 모달에 안내.
+- V-4 L-5 회신은 «5년 초과» 채권에 대한 것이다. 5년 이내라도 «내용이 변경된» 채권은 같은 호(칙 §18의2②1호)로 평가하므로 같게 다뤘다 — 그 채권을 직접 다룬 회신은 확인 필요.
 - V-3 채무 부존재·존재의 증명(부외채무)과 분양가액의 시가 여부는 사실판단이라 화면은 요건만 안내한다.
 
 ## 9. 화면에서 지킬 것

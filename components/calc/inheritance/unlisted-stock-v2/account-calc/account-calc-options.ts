@@ -71,7 +71,7 @@ export const ACCOUNT_CALC_FIELDS: Record<AccountCalcKind, AccountCalcFieldSpec[]
   building: [{ key: "standardValue", label: "건물 기준시가" }],
   structure: [
     { key: "replacementCost", label: "재취득가액등", hint: "다시 건축하거나 다시 취득할 때 드는 금액입니다." },
-    { key: "depreciation", label: "감가상각비상당액", hint: "설치일부터 평가기준일까지의 금액입니다(상증칙 §16④)." },
+    { key: "depreciation", label: "감가상각비상당액", hint: "설치일부터 평가기준일까지, 법인세법상 기준내용연수로 계산한 금액입니다(상증칙 §16④)." },
   ],
   presale_building: [
     { key: "saleAmount", label: "건물 분양가액" },
@@ -109,7 +109,7 @@ export const ACCOUNT_CALC_NOTE: Partial<Record<AccountCalcKind, string>> = {
     "분양가액이 시가로 인정될 때 씁니다(사실판단). 시가로 볼 수 없으면 「토지」로 전체 면적을 평가하고, 익금에 산입한 분양수입금액 중 토지분을 부채 행에 더합니다.",
   intangible:
     "영업권에 포함해 평가하는 무체재산권은 여기 넣지 않고 영업권 입력의 「아」 칸에 넣습니다. 개발비는 자산에서 빼는 항목이므로 순자산가액 표에서 뺍니다.",
-  loan: "상환기간이 5년을 넘는 장기 채무는 이 계산 대신 행의 「현재가치 할인」을 씁니다.",
+  loan: "평가기준일이 2010.2.18. 이후이고 상환기간이 5년을 넘는 장기 채무는 이 계산 대신 행의 「현재가치 할인」을 씁니다.",
   presale_income:
     "분양가액이 시가면 건물·토지 상당액을, 시가가 아니면 토지 상당액만 넣습니다. 재무상태표 부채에 이미 들어 있지 않은 금액이므로 「장부」 칸은 비워 둡니다.",
 };
@@ -117,7 +117,8 @@ export const ACCOUNT_CALC_NOTE: Partial<Record<AccountCalcKind, string>> = {
 /** 장부가액 하한을 따지지 않는 자산 계정의 이유 */
 export const NO_FLOOR_REASON: Partial<Record<AccountCalcKind, string>> = {
   deposit: "장부가액보다 적어도 정당한 사유가 있는 것으로 보아 이 평가액을 씁니다 (서면4팀-133, 2004.2.25.).",
-  receivable_pv: "장부가액보다 적어도 정당한 사유가 있는 것으로 보아 이 평가액을 씁니다 (서면4팀-133, 2004.2.25.).",
+  receivable_pv:
+    "상증칙 §18의2②1호로 평가한 채권은 장부가액보다 적어도 정당한 사유가 있는 것으로 보아 이 평가액을 씁니다 (서면4팀-133, 2004.2.25. — 5년 초과 채권 회신).",
   receivable: "회수불가능한 금액은 상증령 §58② 단서에 따라 빼므로 장부가액과 비교하지 않습니다.",
   presale_building: "분양가액(시가)으로 평가하므로 장부가액과 비교하지 않습니다.",
   presale_land: "분양가액(시가)으로 평가하므로 장부가액과 비교하지 않습니다.",

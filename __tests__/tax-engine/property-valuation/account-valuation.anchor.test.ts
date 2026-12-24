@@ -110,6 +110,8 @@ describe("담보 채권액 등(법 §66)·임대료 환산가액(법 §61⑤) �
     expect(value({ ...land, securedAmount: 150_000 })).toBe(150_000);
     expect(value({ ...land, securedAmount: 90_000 })).toBe(100_000);
     expect(value({ ...land, rentalValue: 120_000, securedAmount: 110_000 })).toBe(120_000);
+    expect(value({ kind: "building", standardValue: 100, rentalValue: 200 })).toBe(200);
+    expect(value({ kind: "structure", replacementCost: 100, rentalValue: 200 })).toBe(200);
     expect(value({ kind: "deposit", principal: 100, securedAmount: 300, rentalValue: 900 })).toBe(300);
     expect(value({ kind: "loan", principal: 100, securedAmount: 300 })).toBe(100);
   });
@@ -133,6 +135,27 @@ describe("장부가액 하한(§55① 후단)", () => {
     expect(at({ kind: "deposit", principal: 400_000 })).toBe(400_000);
     expect(at({ kind: "receivable_pv", termUndetermined: true, principal: 500_000 })).toBe(340_292);
     expect(at({ kind: "receivable", principal: 500_000, uncollectible: 200_000 })).toBe(300_000);
+  });
+});
+
+describe("장부가액 하한 — 나머지 계정·시기", () => {
+  const at = (calc: AccountCalc, valuationDate = DATE) =>
+    resolve(row("asset", calc, { bookFloor: { statutoryBookAmount: 500_000 } }), true, valuationDate).assetRows[0].evaluationAmount;
+  it("건물·구축물·외화자산은 장부가액까지 올라간다", () => {
+    expect(at({ kind: "building", standardValue: 300_000 })).toBe(500_000);
+    expect(at({ kind: "structure", replacementCost: 400_000, depreciation: 100_000 })).toBe(500_000);
+    expect(at({ kind: "fx_asset", foreignAmount: 100, exchangeRate: 1300 })).toBe(500_000);
+    expect(at({ kind: "building", standardValue: 700_000 })).toBe(700_000);
+  });
+  it("분양 중 자산·무체재산권은 장부가액보다 적어도 계산값", () => {
+    expect(at({ kind: "presale_building", saleAmount: 1_000_000, progressPct: 30 })).toBe(300_000);
+    expect(at({ kind: "presale_land", saleAmount: 200_000 })).toBe(200_000);
+    expect(at({ kind: "intangible", acquisitionCost: 400_000, depreciation: 100_000 })).toBe(300_000);
+  });
+  it("후단 시행(2004.1.1.) 전이면 하한이 없다", () => {
+    const calc: AccountCalc = { kind: "building", standardValue: 300_000 };
+    expect(at(calc, "2003-12-31")).toBe(300_000);
+    expect(at(calc, "2004-01-01")).toBe(500_000);
   });
 });
 
