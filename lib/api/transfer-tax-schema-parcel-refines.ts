@@ -7,6 +7,8 @@ import { PARCEL_CARRYOVER_UNSUPPORTED_MESSAGE } from "@/lib/calc/parcel-carryove
 import { isParcelCarryoverRequest } from "@/lib/calc/parcel-carryover-scope";
 import { PARCEL_BURDENED_GIFT_UNSUPPORTED_MESSAGE } from "@/lib/calc/parcel-burdened-gift-scope";
 import { isParcelBurdenedGiftRequest } from "@/lib/calc/parcel-burdened-gift-scope";
+import { isParcelFamilyBusinessRequest } from "@/lib/calc/parcel-family-business-scope";
+import { PARCEL_FAMILY_BUSINESS_UNSUPPORTED_MESSAGE } from "@/lib/calc/parcel-family-business-scope";
 import { PARCEL_APPURTENANT_UNSUPPORTED_MESSAGE } from "@/lib/calc/companion-parcels";
 import { reverseAppurtenantWireHouse } from "./reverse-appurtenant-wire";
 
@@ -21,6 +23,7 @@ interface ParcelRefineInput {
   acquisitionCause?: string;
   transferType?: string;
   burdenedGiftInfo?: unknown;
+  familyBusinessInheritance?: unknown;
 }
 
 /**
@@ -28,12 +31,14 @@ interface ParcelRefineInput {
  *   계획서 `docs/00-pm/parcel-non-land-api-reject.plan.md` Q-1 a.
  * - 이월과세: 다필지 분기가 §97의2를 읽지 않는다(계획서 `docs/00-pm/parcel-carryover-gift.plan.md` Q-1 a).
  * - 부담부증여: 필지 취득가액에 §159①1호 채무비율이 빠진다(근거·실측은 `parcel-burdened-gift-scope.ts`).
+ * - 가업상속공제: 다필지 분기가 §97의2④ 의제 취득가액을 읽지 않는다(근거·실측은 `parcel-family-business-scope.ts`).
  */
 export function refineParcels(data: ParcelRefineInput, ctx: z.RefinementCtx, path: Path = []): void {
   if ((data.parcels?.length ?? 0) === 0) return;
   const issue = (key: string, message: string) => ctx.addIssue({ code: "custom", path: [...path, key], message });
   if (isParcelCarryoverRequest(data)) issue("acquisitionCause", PARCEL_CARRYOVER_UNSUPPORTED_MESSAGE);
   if (isParcelBurdenedGiftRequest(data)) issue("transferType", PARCEL_BURDENED_GIFT_UNSUPPORTED_MESSAGE);
+  if (isParcelFamilyBusinessRequest(data)) issue("familyBusinessInheritance", PARCEL_FAMILY_BUSINESS_UNSUPPORTED_MESSAGE);
   if (data.propertyType !== "land") issue("parcels", PARCELS_LAND_ONLY_MESSAGE);
 }
 
