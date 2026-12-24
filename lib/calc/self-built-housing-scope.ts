@@ -22,7 +22,8 @@
  *   같은 집합인지는 parity anchor(`__tests__/calc/self-built-building-scope-parity.anchor.test.ts` · V-13)가 고정한다.
  *   환산이면 부분 칸(취득·양도 당시 토지 공시지가·건물 기준시가)을 ③(`CompanionAcqStdPriceSection` twoParts)이 이미 그리므로 `partsInAcqSection` 으로 ⑤가 다시 그리지 않는다.
  *   감정 + «구분 표시 없음»은 ③이 총액 한 칸뿐이라 ⑤가 (가) 칸을 그린다(DOM anchor `self-built-building-share-ui.anchor.test.tsx`).
- *   환산 × 영 §164⑨ 특례는 범위 밖(엔진 `unreachableReason`과 같은 조건 — 종전 base).
+ *   환산 × 영 §164⑨1호 공익수용 특례는 범위 밖(엔진 `unreachableReason`과 같은 조건 — 종전 base) — 대신 ⑤가 «토지분이 기준에 남는다 · 확인 필요» 고지를 띄운다
+ *   ({@link selfBuiltBuildingExpropriationExcluded}). 2호 공매·경락은 범위 안이다(분모 = 기준시가 합계의 차감값 — 주택과 같은 비례 규칙 · 계획서 §14.7).
  */
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { calculateBuildingPenalty } from "@/lib/tax-engine/transfer-tax-building-penalty";
@@ -89,6 +90,21 @@ function gateOpen(asset: AssetForm, transferDate: string | undefined, method: "e
  * 본인 신축 토글이 켜져 있어야 의미가 있으므로 `selfBuiltActive` 를 먼저 본다.
  */
 export function selfBuiltHousingScope(asset: AssetForm | undefined, ctx: SelfBuiltHousingScopeCtx = {}): SelfBuiltHousingScope | null {
+  const r = resolveScope(asset, ctx);
+  return r === BUILDING_EXPROPRIATION_EXCLUDED ? null : r;
+}
+
+/**
+ * 「건물(토지 제외)」 × 환산 × 영 §164⑨1호 공익수용 — 이 축이 닿지 않아 가산세 기준에 토지분이 남는 자산인가(⑤ 고지 전용 · ④⑧은 범위 밖 그대로).
+ * 다른 조건(본인 신축·매매·신축·5년 창·분리 아님·PHD 아님)은 {@link selfBuiltHousingScope} 와 같다.
+ */
+export function selfBuiltBuildingExpropriationExcluded(asset: AssetForm | undefined, ctx: SelfBuiltHousingScopeCtx = {}): boolean {
+  return resolveScope(asset, ctx) === BUILDING_EXPROPRIATION_EXCLUDED;
+}
+
+const BUILDING_EXPROPRIATION_EXCLUDED = "building_expropriation_excluded" as const;
+
+function resolveScope(asset: AssetForm | undefined, ctx: SelfBuiltHousingScopeCtx): SelfBuiltHousingScope | typeof BUILDING_EXPROPRIATION_EXCLUDED | null {
   if (!asset || !selfBuiltActive(asset)) return null;
   const building = asset.assetKind === "building";
   // 건물은 부담부증여를 받지 않는다(§10 범위 밖 · 부담부증여 블록이 총액을 건물 자리에 싣는다)
@@ -111,9 +127,9 @@ export function selfBuiltHousingScope(asset: AssetForm | undefined, ctx: SelfBui
 
   const noSplit = selfBuiltAppraisalNoSplit(asset);
   const sec164_9 = selfBuiltHousingSec164_9Kind(asset, method);
-  if (building && sec164_9) return null;
+  if (building && sec164_9 === "expropriation") return BUILDING_EXPROPRIATION_EXCLUDED;
   // 부분 칸이 ③에 있는 것은 환산뿐이다 — 감정의 ③은 취득시 기준시가 총액 한 칸(개산공제 기준)이라 «구분 표시 없음»의 (가) 칸은 이 카드가 그린다
-  const sec = sec164_9 ? { sec164_9 } : building && method === "estimated" ? { partsInAcqSection: true as const } : {};
+  const sec = { ...(sec164_9 ? { sec164_9 } : {}), ...(building && method === "estimated" ? { partsInAcqSection: true as const } : {}) };
   return method === "estimated"
     ? { method, acq: true, sale: true, directAppraisal: false, ...sec }
     : { method, acq: noSplit, sale: false, directAppraisal: !noSplit, ...sec };

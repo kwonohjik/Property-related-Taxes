@@ -19,6 +19,7 @@
  *  SB-11 결과 화면: 감정 직접 / 「구분 표시 없음」 — 제목·산식이 감정가액 (Q-8)
  *  SB-12 결과 화면 구별력: echo 없는 가산세(증축)는 카드·각주가 없고 종전 문구 그대로
  *  SB-8 은 함께 양도 결과의 자산 2 카드까지 본다
+ *  SB-14·SB-15 「건물(토지 제외)」 × 영 §164⑨ — 2호 공매·경락은 건물분 축(가산세액 8,571,428) · 1호 공익수용은 범위 밖 + ⑤ 고지(계획서 §14.7)
  *  SB-13 「건물(토지 제외)」(양쪽 소유·같은 날 · 계획서 docs/00-pm/donor-built-114-2-penalty-land-base.plan.md PR-1): 부분 칸은 ③에만 1개씩 ·
  *         body 의 selfBuiltHousing 5값 · 신고서 가산세액 7,500,000(종전 20,000,000) · 결과 카드가 「기준시가 = 토지분 + 건물분」으로 쓴다
  *
@@ -307,6 +308,45 @@ test.describe("일체 주택 본인 신축 §114조의2 base 건물분", () => {
     await expect(page.getByTestId("self-built-notice")).toContainText("토지와 함께 양도하는 건물");
     await expect(c).not.toContainText("주택공시가격");
     expect(num((await formRow(page, "가산세액"))[1])).toBe(7_500_000);
+    expect(errors).toEqual([]);
+  });
+
+  // 리뷰 후속(계획서 docs/00-pm/donor-built-114-2-penalty-land-base.plan.md §14.7)
+  test("SB-14 건물(토지 제외) × 환산 × 영 §164⑨2호 공매·경락: 카드·특례 안내(기준시가) · body selfBuiltHousing · 가산세액 8,571,428 (종전 22,857,142)", async ({ page }) => {
+    test.setTimeout(180_000);
+    const errors = trackPageErrors(page);
+    await seedWizard(page, seed([asset({ assetKind: "building", standardPriceAtAcq: "160000000", standardPriceAtTransfer: "400000000", isAuctionTransfer: true, auctionPrice: "350000000" })]));
+    await openAcq(page);
+    await expect(card(page)).toBeVisible();
+    await expect(page.getByTestId("self-built-housing-sec164-9-note")).toContainText("양도 당시 기준시가는");
+    for (const key of ["standardPricePerSqmAtAcq", "buildingStandardPriceAtAcq", "standardPricePerSqmAtTransfer", "buildingStandardPriceAtTransfer"]) {
+      await expect(page.locator(`[data-field="${key}"]`), key).toHaveCount(1);
+    }
+    const body = (await calculate(page)) as Wire;
+    expect(body.selfBuiltHousing).toMatchObject({ landStdPriceAtTransfer: 240_000_000, buildingStdPriceAtTransfer: 160_000_000 });
+    const c = page.getByTestId("self-built-penalty-card");
+    await expect(c).toBeVisible();
+    await expect(c).toContainText("양도 당시 기준시가 350,000,000 = 토지분 210,000,000 + 건물분 140,000,000");
+    await expect(page.getByTestId("self-built-notice")).toContainText("공매·경락 특례");
+    await expect(c).not.toContainText("주택공시가격");
+    expect(num((await formRow(page, "가산세액"))[1])).toBe(8_571_428);
+    expect(errors).toEqual([]);
+  });
+
+  test("SB-15 건물(토지 제외) × 환산 × 영 §164⑨1호 공익수용: 입력 카드 없음 · «토지분이 기준에 남는다 · 확인 필요» 고지 · body selfBuiltHousing 없음", async ({ page }) => {
+    test.setTimeout(180_000);
+    const errors = trackPageErrors(page);
+    await seedWizard(
+      page,
+      seed([asset({ assetKind: "building", standardPriceAtAcq: "160000000", standardPriceAtTransfer: "400000000", transferCause: "public_expropriation", compensationPerSqm: "2000000", compensationBasisStdPrice: "2200000" })]),
+    );
+    await openAcq(page);
+    await expect(card(page)).toHaveCount(0);
+    const note = page.getByTestId("self-built-building-sec164-9-1-excluded");
+    await expect(note).toBeVisible();
+    await expect(note).toContainText("확인 필요");
+    const body = (await calculate(page)) as Wire;
+    expect(body).not.toHaveProperty("selfBuiltHousing");
     expect(errors).toEqual([]);
   });
 

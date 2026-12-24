@@ -30,7 +30,8 @@
  * 「건물(토지 제외)」는 §99①1호 나목의 공시 범위일 뿐 토지가 없다는 뜻이 아니다 — 양쪽 소유·같은 날 취득이면 기준시가 = 토지분(가목) + 건물분(나목)(F-2).
  * 그래서 이 축이 그 자산도 받는다(Q-1 a). 산식은 같다(Q-2 a): H = L + N 이라 `apportionByStdPrice(H, L, N).building` = N 그대로다.
  * 다른 점 두 가지 — ① 입력이 없으면 던지지 않는다(Q-7 a — 엔진은 건물 기준시가가 나목만인지 토지분이 합쳐진 것인지 구별할 수 없다. 화면 경로는 ④가 싣고 ⑧이 요구한다).
- * ② 환산 × 영 §164⑨ 특례(공익수용·공매·경락)는 받지 않는다 — 건물의 1호 특례 분모는 ㎡당 단가 트랙이라 이 축의 «합계 × 비율» 규칙을 확인하지 않았다(종전 base 유지 · 계획서 §15 한계).
+ * ② 환산 × 영 §164⑨1호 공익수용 특례는 받지 않는다 — 건물의 1호 특례 분모는 ㎡당 단가 트랙이라 이 축의 «합계 × 비율» 규칙을 확인하지 않았다(종전 base 유지 · 계획서 §14.6 한계 1).
+ *   2호 공매·경락은 받는다 — 분모 H_T′ = min(기준시가 합계, 경락가)를 주택과 같은 비례 규칙으로 나눈다(리뷰 후속 · 계획서 §14.7).
  *
  * 순환 의존을 피하려고 `transfer-tax-carryover-donor-penalty.ts` 를 import 하지 않는다(헬퍼를 직접 쓴다).
  */
@@ -90,8 +91,10 @@ function unreachableReason(input: TransferTaxInput): string | undefined {
     return `증축은 증축한 부분 한정 base 가 따로 있어 ${FIELD} 로 받지 않습니다 — 기준시가 비례 안분이면 수학적으로 같은 값입니다(${law}).`;
   if (input.preHousingDisclosure)
     return `개별주택가격·공동주택가격 최초공시 전 환산은 토지·건물 파트가 이미 나뉘어 건물 파트가 base 입니다 — ${FIELD} 와 함께 쓸 수 없습니다(${law}).`;
-  if (isBuilding(input) && input.acquisitionMethod === "estimated" && (input.transferCause === "public_expropriation" || input.isAuctionTransfer === true))
-    return `건물(토지 제외)의 환산 × 공익수용(${TRANSFER.EXPROPRIATION_VALUATION_CLAUSE_1})·공매·경락(${TRANSFER.EXPROPRIATION_VALUATION_CLAUSE_2}) 특례는 ${FIELD} 로 받지 않습니다(${law}).`;
+  // 1호만 — 건물의 1호 특례 분모는 ㎡당 단가 × 면적 트랙(`applyExpropriationValuation`)이라 «합계 × 토지:건물 비율» 규칙이 맞는지 확인하지 않았다.
+  //   2호 공매·경락은 분모가 기준시가 합계의 차감값 min(합계, 경락가)이라 일체 주택과 같은 규칙으로 나눈다(리뷰 후속 · 계획서 §14.7). ⑤가 1호 고지를 띄운다(`selfBuiltBuildingExpropriationExcluded`).
+  if (isBuilding(input) && input.acquisitionMethod === "estimated" && input.transferCause === "public_expropriation")
+    return `건물(토지 제외)의 환산 × 공익수용 특례(${TRANSFER.EXPROPRIATION_VALUATION_CLAUSE_1})는 ${FIELD} 로 받지 않습니다 — 그 특례의 양도 당시 기준시가는 ㎡당 단가로 정해져 토지분·건물분으로 나누는 규칙을 확인하지 않았습니다(${law}).`;
   return undefined;
 }
 

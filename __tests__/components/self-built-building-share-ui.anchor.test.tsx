@@ -113,11 +113,33 @@ describe("⑤ 본인 신축 건물(토지 제외) — 부분 칸 이중 렌더 �
     expect(count("selfBuiltBuildingAppraisal")).toBe(0);
   });
 
+  // 리뷰 후속(§14.7)
+  it("환산 × 영 §164⑨2호 공매·경락: 카드가 뜨고 특례 안내는 「기준시가」로 쓴다(주택공시가격 아님) · 부분 칸 각 1개", () => {
+    render(<Harness init={{ isAuctionTransfer: true, auctionPrice: "350000000" } as Partial<AssetForm>} />);
+    expect(screen.getByTestId("self-built-housing-share")).toBeTruthy();
+    const note = screen.getByTestId("self-built-housing-sec164-9-note").textContent ?? "";
+    expect(note).toContain("양도 당시 기준시가는");
+    expect(note).not.toContain("주택공시가격");
+    expect(note).not.toContain("개별주택가격");
+    for (const f of PARTS) expect(count(f), f).toBe(1);
+    expect(screen.queryByTestId("self-built-building-sec164-9-1-excluded")).toBeNull();
+  });
+
+  it("환산 × 영 §164⑨1호 공익수용: 입력 카드는 없고 «토지분이 기준에 남는다 · 확인 필요» 고지만 뜬다", () => {
+    render(<Harness init={{ transferCause: "public_expropriation" } as Partial<AssetForm>} />);
+    expect(screen.queryByTestId("self-built-housing-share")).toBeNull();
+    const t = screen.getByTestId("self-built-building-sec164-9-1-excluded").textContent ?? "";
+    expect(t).toContain("토지분");
+    expect(t).toContain("확인 필요");
+    expect(t).toContain("§164⑨ 1호");
+  });
+
   it("🔴 구별력 — 건물만 소유(소유자 분리)·증축이면 카드가 없다", () => {
     render(<Harness init={{ selfOwns: "building_only" }} />);
     expect(screen.queryByTestId("self-built-housing-share")).toBeNull();
     cleanup();
     render(<Harness init={{ buildingType: "extension" }} />);
     expect(screen.queryByTestId("self-built-housing-share")).toBeNull();
+    expect(screen.queryByTestId("self-built-building-sec164-9-1-excluded")).toBeNull();
   });
 });
