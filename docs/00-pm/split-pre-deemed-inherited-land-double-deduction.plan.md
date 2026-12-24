@@ -1,6 +1,6 @@
 # 배율 분리(한도 내·한도 초과 두 카드) × 상속·증여 토지 취득가액(§163⑨) 이중 공제 · 수정 계획서 (V-17)
 
-- 상태: **사용자 결정 대기** (Q-1 ~ Q-7)
+- 상태: **사용자 결정 2026-12-24 모두 권장안 · 구현 §14** (Q-1~Q-7 모두 (a)) · 리뷰 반영 §14.7
 - 버전: v1.1 (검토 반영 — 「검토 반영(v1.1)」 절)
 - 날짜: 2026-12-24
 - 사용자 지시: 「수정계획서 작성해」
@@ -369,6 +369,126 @@
 - `__tests__/calc/zz-probe-v17plan-screen.test.ts` — 화면 시료 S0~S11·S9·S9c·E0·E1, route 모사·엔진 모사.
 - `__tests__/api/zz-probe-v17plan-reverse.test.ts` — 역방향 route 시료 R0~R2.
 - 사본과 출력 로그는 저장소 밖 scratchpad(`/private/tmp/claude-501/s/572645610473/scratchpad/v17plan-screen.log` · `v17plan-eng.log` · `v17plan-rev.log` · `zz-probe-v17plan-*.keep.ts`)에 남겼다.
+
+## 14. 구현 (사용자 결정 2026-12-24 「모두 권장안으로」 — Q-1~Q-7 모두 (a))
+
+브랜치 `fix/split-pre-deemed-land-double-deduction`(origin/master `224d45a41`에서 시작). 커밋 4개 — 엔진·route 몫(1) · 개산공제 몫(2, Q-6 a 「커밋 분리」) · 분수 표기 정정(3) · 이 절(4).
+
+### 14.1 바꾼 곳 (file:line — 구현 후 HEAD 기준)
+
+| 지점 | 내용 |
+|---|---|
+| `lib/tax-engine/types/transfer.types.ts:257` | `AreaSplitShare { excessRatio · part · cardAreaM2 · totalAreaM2 }` 타입 |
+| `lib/tax-engine/types/transfer.types.ts:1402` | `TransferTaxInput.areaSplitShare?` — route만 싣는 엔진 내부 필드. **Zod에 넣지 않았다**(⑫ 의도 — 클라이언트가 보낼 수 없다) |
+| `lib/tax-engine/tax-utils.ts:209` | `areaSplitShareOf(total, share)` — 초과 카드 = `Math.floor(total × excessRatio)`, 한도 내 카드 = 나머지(`bundled-companion-split.ts` 금액 안분과 같은 규칙 · Q-3 a). 몫이 없으면 total 그대로 |
+| `app/api/calc/transfer/bundled-companion-split.ts:274-284` · `:299-303` · `:330-334` | `splitCompanionIntoTwo`가 두 카드에 `areaSplitShare`를 싣는다(한도 내 카드가 없으면 싣지 않는다 — §9 첫 항). `preDeemedPurchase.actualPrice`(Q-5 a)·`appraisalValue`·`similarSalesValue`(§14.5 ①)를 금액 필드로 나눈다. 정방향·역방향이 같은 함수라 Q-7 (a)는 추가 작업 없음 |
+| 같은 파일 `:240-251` | 헤더 주석 정정 — 나누는 필드 목록 · 「기준시가 복제는 환산 비율에만 맞다 — 개산공제는 약분되지 않는다」 |
+| `lib/tax-engine/inheritance-acquisition-helpers.ts:563` | STEP 0.45 `applyResultToInput` — ①②③은 지금처럼 자산 전체 기준으로 고르고, 채택값만 카드 몫으로(Q-2 a). 채택 판정 `clauseAConfirmed`는 **자산 전체 값**으로 한다(카드 몫이 0원이 되는 극단에서 환산 모드로 새지 않게) |
+| 같은 파일 `:99-108` · `:513-533` | echo — `inheritedAcquisitionDetail.acquisitionPrice` = 카드 몫, `areaSplit { wholeAcquisitionPrice · cardAreaM2 · totalAreaM2 · part }`. 단계 산식에 「배율 한도 내 몫 = 자산 전체 ○○ × (이 카드 ○㎡) ÷ (필지 전체 ○㎡) = ○○」. ①②③ 후보(`preDeemedBreakdown`)는 자산 전체 값 그대로 |
+| `lib/tax-engine/types/inheritance-acquisition.types.ts:298` | `InheritanceAcquisitionResult.areaSplit?` echo 타입 |
+| `lib/tax-engine/transfer-tax-helpers.ts:241` · `:373` · `:381` · `:391` | Q-6 (a) — `lumpSumDeductionOfCard`: 환산·감정·매매사례 세 모드가 한 필지 개산공제(지분 축소 포함)를 구한 뒤 카드 몫으로 나눈다 |
+| `components/calc/results/transfer/InheritedAcquisitionDetailCard.tsx:72` · `:101-115` | ⑦ Q-4 (a) — 「의제 취득가액 (이 카드 몫)」 + 「배율 한도 내(초과) 몫 = 자산 전체 ○○ × 분수(이 카드 ○㎡ / 필지 전체 ○㎡)」(`FormulaText` 분수 렌더) |
+
+- 14 동기화: ①②③④⑤⑧⑨⑩⑪⑫⑬ 변경 없음(§5 표 그대로). ⑥ 사이드바는 코드 변경 없이 값이 바뀐다(카드 echo 합). ⑭ = route 분리 함수. ⑦ = 위 결과 카드.
+- 줄 수: `inheritance-acquisition-helpers.ts` 544 → 579 · `transfer-tax-helpers.ts` 578 → 579 · `bundled-companion-split.ts` 323 → 346 · `tax-utils.ts` 626 → 640 · 카드 159 → 169. 모두 700 아래.
+- madge(`--circular … lib components app`): 이 저장소에서 같은 트리를 두 번 돌려도 수가 달랐다(origin/master 스냅숏 1217·488·149·308 · HEAD 스냅숏 1217·1217·192 · 부하 75→10 구간). 같은 조건에서 나란히 돈 짝은 origin/master 1217 · HEAD 1217이다. 바뀐 import는 `./tax-utils`에서 named 하나를 더 받는 두 줄뿐이고(`git diff origin/master..HEAD -- lib app components`의 import 줄 전부), 두 파일 모두 이미 `./tax-utils`를 import하고 있어 의존 간선은 그대로다. `lib/calc/building-std-two-parts.ts`는 건드리지 않았다.
+
+### 14.2 테스트
+
+| 파일 | 건수 | 내용 |
+|---|---|---|
+| `__tests__/calc/split-pre-deemed-inherited-land.anchor.test.ts` (신규) | 14 | 화면 경로(⑧→④→route→사이드바) T-1~T-7 · T-9 · T-10(카드마다 양도가액 − 취득가액 − 필요경비 = 양도차익, 필요경비 ≥ 0 — 모든 분리 시료에 적용) · T-11 · 대조 S0·E0·S8 · V-7 감정 행 |
+| `__tests__/api/transfer.route.split-pre-deemed-inherited-land-reverse.anchor.test.ts` (신규) | 3 | T-8 역방향 R1·R2 + 대조 R0 |
+| `__tests__/components/inherited-acq-area-split-card.test.tsx` (신규) | 2 | ⑦ 카드 몫 표시 · 몫 없으면 종전 그대로 |
+| `__tests__/calc/sidebar-bundled-engine-acq.anchor.test.ts` (기대값 변경) | 1행 | 아래 §14.4 |
+
+- 수정 전 실패(소스 변경 전 같은 브랜치에서 실행): 신규 anchor 17건 중 **14건 실패**, 대조 3건(S0 · E0/S8 · R0)만 통과. 실패 값은 §1 master 값과 같다(S1 66,510,000 · S3 149,060,000 · S3i 147,380,000 · S10 161,483,376 · S11 171,857,312 · S9c·S9 120,269,519 · E1 117,700,000 · R1 카드 [200,000,000, 200,000,000] · R2 [50,000,000, 50,000,000] · T-9 카드 200,000,000 · T-11 카드 3,703,703 · 감정 카드 합 300,000,000). 카드 컴포넌트 테스트는 M-10(표시 줄 제거)으로 실패를 확인했다.
+- 1번 커밋 뒤(개산공제 몫 전): T-5 · T-6 S9 · T-7 E1 · T-7 감정 · T-11 다섯 건이 남아 실패 → 2번 커밋에서 통과(커밋 분리가 축을 실제로 가른다는 확인).
+- 최종: 위 4파일 55건 통과 · `npx tsc --noEmit -p .` 0건 · 바뀐 파일 eslint 0건.
+- 넓은 회귀: `__tests__/{calc,components,api,lib,stores,tax-engine}` 5,905파일을 150파일씩 40묶음 — **77,093건 중 3건 실패**.
+  - `formula-fraction-render-path.anchor` C · `literal-division-render` — 이 변경이 만든 결함(카드·단계 산식의 「㎡ ÷ ㎡」가 분수 표준 밖). 3번 커밋에서 「(이 카드 ○㎡) ÷ (필지 전체 ○㎡)」 괄호 피연산자 + 카드는 `FormulaText`로 고쳐 두 가드 통과.
+  - `transfer.route.fractional-bundle-ratio-sum-guard.anchor` 1건 — 부하 75(18코어) 구간의 묶음 실행에서만 실패했고 단독 실행 두 번 모두 30/30 통과. 이 변경과 무관한 시간 초과로 판단했다(확인 필요 — 실패 메시지를 남기지 못했다).
+
+### 14.3 뮤테이션 (§8 + 추가 2건 — 각각 되돌린 뒤 `git diff` 빈 것 확인)
+
+| M | 변이 | 실패한 테스트 |
+|---|---|---|
+| M-1 | `applyResultToInput` 카드 몫 제거 | 7건 — T-1 · T-2 · T-3 둘 · T-4 · T-8 둘 |
+| M-2 | 채택 전에 ①·③ 양도가액을 카드 몫으로(1-a) + 채택 뒤 몫 제거 | 9건 — T-1~T-5 · T-8 둘 · T-9 |
+| M-3 | route에서 `pre1990Land.areaSqm` 면적 안분 | 2건 — T-4 · T-5 |
+| M-4 | 개산공제 몫 제거 | 6건 — T-5 · T-6 S9 · T-7 E1 · T-7 감정 · T-11 · 기존 「배율 초과 부수토지 환산」 |
+| M-5 | 나머지를 초과 카드로 | 2건 — T-9 · T-11 |
+| M-6 | 몫 필드를 한도 내 카드에만 싣기 | 14건 |
+| M-7 | `preDeemedPurchase.actualPrice` 안분 제거 | 2건 — T-6 S9c · S9 |
+| M-8 | echo `result.acquisitionPrice` 몫 제거(세액 입력은 몫 유지) | 8건 — T-1~T-4 · T-8 둘 · T-9 |
+| M-9 (추가) | `appraisalValue` 안분 제거 | 1건 — T-7 감정 |
+| M-10 (추가) | 결과 카드 몫 줄 제거 | 1건 — 카드 컴포넌트 테스트 |
+
+### 14.4 기대값이 바뀐 기존 테스트 (의도된 변경만)
+
+- `__tests__/calc/sidebar-bundled-engine-acq.anchor.test.ts` 「배율 초과 부수토지 환산」 필요경비 합 **12,000,000 → 6,000,000** — §6 Q-6 공통 항목 그대로. 한 필지 기준시가 2억 × 3% = 6,000,000이 두 카드에 3,000,000씩. 종전 값은 카드마다 전액을 붙인 중복을 고정하고 있었다. 계산 전 사이드바(`transfer-per-asset-summary.ts:696` — 자산 전체 기준시가 × 3%)도 6,000,000이라 계산 전·후가 이제 같다.
+- 그 밖의 기존 테스트 기대값은 바꾸지 않았다(넓은 회귀에서 세액이 바뀐 기존 테스트 없음).
+
+### 14.5 계획서 밖에서 함께 고친 것 · 실측으로 닫은 것
+
+1. **감정가액·매매사례가액 복제(V-7 실측 중 발견)** — 계획서 V-7은 「T-7에 감정 행 추가」였다. 그 행을 수정 전에 돌리니 개산공제만이 아니라 **취득가액 자체가 카드마다 전액**이었다(감정 1.5억 600㎡: 카드 취득가액 합 300,000,000). 엔진 감정 분기가 `input.appraisalValue ?? input.acquisitionPrice`를 읽는데(`transfer-tax-helpers.ts:380`) route가 `appraisalValue`를 `{...base}`로 복제했기 때문이다. §2.1과 같은 종류의 누락이라 같은 함수에서 금액 필드로 나눴다(매매사례가액 `similarSalesValue`도 같은 이유로 — 매매사례는 첫째 자산만 고를 수 있어(`sidebar-bundled-engine-acq.anchor` GRID 「매매사례 — 첫째 자산만 가능」) 역방향 첫 자산 토지에서만 닿는다 · 실측은 하지 않았다). 수정 후 카드 합 150,000,000 · 개산공제 합 3,000,000. 감정의 결정세액 old→new는 재지 않았다.
+2. **V-2 축 B(지분 1/2) × 분리 × 상속 — 실측(임시 probe, 지움)**: 600㎡ 상속 2010 ① 2억 × 지분 1/2 → 카드 50,000,000씩 · echo 자산 전체 100,000,000(④가 지분을 곱해 보냄) · 결정세액 155,726,667 = 같은 입력 매매 실가(지분 1/2) 155,726,667 = 분리 없는 300㎡ 상속 155,726,667. 1980 상속 + 토지등급(③ 채택) × 지분 1/2: 카드 9,271,800 + 9,271,799 = 18,543,599 · 개산공제 208,616 + 208,615 = 417,231(= 지분 축소 뒤 한 필지 공제액). 매매 환산 × 지분 1/2: 개산공제 1,500,000 × 2 = 3,000,000(= 2억 × 1/2 × 3%). 순서(지분 → 면적 몫)가 맞다.
+3. **V-10 개산공제 echo base**: `estimatedStdPriceAtAcquisition`·`lumpBase` 소비처를 grep — 카드별 「개산공제 X = 취득시 기준시가 B × 3%」를 그리는 곳은 단건 산식(`DetailedStatementAcqExpenseFormulas.ts:46-48`·`:300-345`)과 이월과세·소유자 분리 산식뿐이고, 함께 양도 결과는 `isAggregate` 머리말을 쓴다. 브라우저(아래 4)에서 E1 명세서 필요경비 행은 자산별 금액만 있고 기준시가 × 3% 등식은 없었다 ⇒ base echo는 바꾸지 않았다. ⚠️ **이 판단은 틀렸다(리뷰 지적 — §14.7 1).** 이월과세 카드는 함께 양도 명세서의 자산별 필요경비 줄에서 `DetailedStatementGbCarryoverFormulas.ts`의 「개산공제 X = 취득시 기준시가 B × 3%」 분기를 탄다. 그 경로를 놓쳤다.
+4. **브라우저 확인**(Playwright 임시 spec — 지움 · `E2E_PORT=3102` · 워크트리 dev 서버 · 2/2 통과):
+   - S1: ④ 본문 `companionAssets[0].inheritedAcquisition`은 자산 전체 값(600㎡ · 2억) 그대로, 본문에 `areaSplitShare` 없음(route만 싣는다). 응답 카드 `__appurtenant`·`__excess` 취득가액 100,000,000씩 · echo `areaSplit` 자산 전체 200,000,000 · 300㎡/600㎡ · 결정세액 121,060,000. 결과 화면 몫 줄 2개(한도 내·한도 초과)가 분수로 렌더됨.
+   - E1: 카드 개산공제 3,000,000씩 · 결정세액 119,380,000 · 명세서 필요경비 합 6,000,000.
+   - 두 결정세액이 mock 세율 값과 같았다(이 dev 서버의 실제 세율 출처는 확인하지 않았다 — V-5).
+5. E2E spec: 계획서 §7·§12에 지정된 spec이 없어 저장소에 추가하지 않았다(위 4는 일회성 확인).
+
+### 14.6 남은 한계
+
+- **V-1** 배율 이내분·초과분 분리의 취득가액 안분을 직접 다룬 해석례 없음(면적 비율 — 서면4팀-3215 유추). 시가·감정 평가로 필지 안 가치 차이가 반영된 경우도 면적 비율로 나눈다.
+- **V-3** 부담부증여 × 배율 분리 — 리뷰 뒤 실측했다. **이 브랜치 전부터 있던 결함**이다(§14.7 2). 별건.
+- **V-5** 실제 DB 세율 세액 — 브라우저 결정세액이 mock 값과 같게 나와 세율 출처를 확인하지 못했다.
+- **③ 채택 echo 1원**: echo `inheritedAcquisitionDetail.acquisitionPrice`는 floor(자산 전체 환산액 × 몫)이고, 세액에 쓰는 카드 환산액은 하류가 카드 양도가액으로 다시 계산한다. 두 값이 1원 다를 수 있다(S11·V-2 시료는 같았다). 합산 표시 echo는 환산 채택이면 `estimatedBase`(하류 값)를 읽으므로 신고서 칸은 하류 값이다.
+- **명세서 자산별 필요경비 문구(확인 필요)**: 브라우저 E1에서 환산 카드의 자산별 필요경비가 「자산별 양도비 합계 = 3,000,000 (소득세법 §97 ① 3호)」로 적혔다 — 개산공제를 「양도비」로 부르는 문구다. 이 변경이 건드리지 않은 경로라 종전부터 같은지(master 화면) 재지 않았다. 별건 확인 필요.
+- 다필지 부수토지 컴패니언은 ⑧이 막는다(`transfer-tax-validate-asset.ts:336`) — 분리 카드에 `parcels`가 복제되는 경로는 화면에서 닿지 않는다(코드 판독).
+- 임시 파일: `__tests__/calc/zz-probe-v17-impl-v2.test.ts`(V-2) · `e2e/zz-probe-v17-split-inherited.spec.ts`(브라우저) — 둘 다 지웠다. 사본·로그는 저장소 밖 scratchpad `v17impl/`.
+
+### 14.7 리뷰 반영 (2026-12-24 — 지적 2건)
+
+| # | 지적 | 다시 확인한 것 | 처리 |
+|---|---|---|---|
+| 1 | 이월과세 × 배율 분리 × 증여자 환산 카드도 개산공제가 카드 몫으로 줄었다. 그런데 그 세액 변경이 이 절에 없고 anchor도 없다. echo `scenarioA.lumpDeductionBase`는 한 필지 기준시가라서 명세서 자산별 필요경비 줄에 성립하지 않는 등식이 그려진다 | 임시 probe(화면 경로 ⑧→④→route — 지움)로 확인했다. HEAD `922bd7c4f`에서 두 카드 모두 「개산공제 3,000,000 = 취득시 기준시가 200,000,000 × 3% — 시행령 §163⑥」이었다. 우변을 계산하면 6,000,000이다. 결정세액은 분리 없는 300㎡와 같았다(119,380,000) | **반영** — 세액은 그대로 두고 echo와 명세서 줄을 고쳤다. 세액 변경 기록과 anchor를 더했다 |
+| 2 | 부담부증여 × 배율 분리 카드가 §159 취득가액을 두 카드에 복제한다. 그래서 필요경비가 음수가 되고, 양도차익이 양도가액보다 크다 | 임시 probe(화면 경로 — 지움)로 확인했다. 입력은 주택 + 부수토지 둘 다 부담부증여 기준시가 모드다. 토지는 실가 2억, 취득시 기준시가 1억, 채무 1억이다. 600㎡: 카드마다 양도가액 50,000,000 · 취득가액 20,000,000 · 필요경비 −49,400,000 · 양도차익 79,400,000, 결정세액 39,226,000. 300㎡(분리 없음): 양도가액 100,000,000 · 취득가액 20,000,000 · 필요경비 600,000 · 양도차익 79,400,000, 결정세액 19,602,000. 이 브랜치의 소스 변경을 모두 되돌린 상태(`git apply -R`)에서도 값이 똑같았다 ⇒ 이 브랜치 전부터 있던 결함이다 | **기록만** — 이 계획서 범위(상속·증여 §163⑨) 밖이고 이 브랜치가 만든 결함이 아니다. 별건으로 처리한다(아래 「남은 한계」) |
+
+**1번 — 바꾼 곳**
+
+| 지점 | 내용 |
+|---|---|
+| `lib/tax-engine/types/transfer-carryover.types.ts:327-333` | `CarryoverScenarioADetail.lumpDeductionAreaSplit? { wholeDeduction · cardAreaM2 · totalAreaM2 · part }` echo 타입 |
+| `lib/tax-engine/transfer-tax-carryover-finish.ts:115-129` | 다음 세 가지가 모두 맞을 때만 echo를 싣는다. 시나리오 A 필요경비가 개산공제이고(`necessaryExpenseIsLumpDeduction`), 기준시가 echo가 있고, 배율 분리 카드다(`rawInput.areaSplitShare`). `wholeDeduction`은 엔진과 같은 함수로 구한 한 필지 공제액이다: `computeEstimatedDeduction(기준시가, estimatedDeductionRate(미등기·자산종류), lumpSumDeductionRatioOf)`. 이것은 `lumpSumDeductionOfCard`(`transfer-tax-helpers.ts:241`)가 몫으로 나누기 전 값이다. `lumpDeductionBase`(한 필지 기준시가)는 그대로 둔다 |
+| 같은 파일 `:10-11` | import 두 줄(`./tax-utils` `computeEstimatedDeduction` · `./legal-codes` `estimatedDeductionRate`). 두 모듈 모두 다른 엔진 파일이 이미 쓰는 leaf 묶음이다 |
+| `components/calc/results/transfer/DetailedStatementGbCarryoverFormulas.ts:54-59` | 명세서 자산별 필요경비 줄 — echo가 있으면 「개산공제 3,000,000 = 한 필지 개산공제 6,000,000 × (이 카드 300㎡) / (필지 전체 600㎡) — 한 필지 개산공제 = 취득시 기준시가 200,000,000 × 3% (시행령 §163⑥)」로 적는다. 분수 표기는 §14.1 결과 카드와 같다(괄호 피연산자 · `÷` 없음). echo가 없으면 종전 문구 그대로다 |
+
+- 세액 old → new(화면 경로 · mock 세율 · 개산공제 몫을 되돌린 상태 = 이 경로의 종전 동작). 600㎡, 증여자 취득시 기준시가 2억: **117,700,000 → 119,380,000**. 카드 필요경비 6,000,000씩 → 3,000,000씩, 사이드바 12,000,000 → 6,000,000. 900㎡, 기준시가 123,456,789: **140,418,026 → 141,455,063**. 카드 3,703,703씩 → 1,234,568 · 2,469,135. 리뷰어의 route 직접 시료(mock)는 143,033,334 → 144,713,334다(리뷰어 실측 — 나는 다시 재지 않았다). 세액은 지난 커밋들(§14.1 Q-6 a)에서 이미 바뀌었다. 이번 커밋은 그 변경을 기록하고 표시만 고친다.
+- anchor(`__tests__/calc/split-pre-deemed-inherited-land.anchor.test.ts:233-265` — 2건 추가, 파일 16건)
+  - **T-12** 600㎡: 결정세액 = 분리 없는 300㎡ = 119,380,000이다. 카드 필요경비는 3,000,000씩이고 사이드바는 6,000,000이다. echo `lumpDeductionAreaSplit`을 값 그대로 확인한다. 명세서 줄은 문자열 전체로 비교한다(등식 성립). 카드마다 양도가액 − 취득가액 − 필요경비 = 양도차익이다. 분리 없는 대조 카드는 echo가 없고 종전 등식 「개산공제 6,000,000 = 취득시 기준시가 200,000,000 × 3%」 그대로다.
+  - **T-12b** 900㎡, 기준시가 123,456,789: 한 필지 3,703,703 = 1,234,568(한도 내, 나머지) + 2,469,135(초과)다. 초과 카드 명세서 줄도 문자열 전체로 비교한다.
+- 수정 전 실패: 고치기 전 HEAD에서 T-12 · T-12b **2건 모두 실패**했다(echo 없음 — `expected undefined to deeply equal { wholeDeduction: 6000000, … }`).
+- 뮤테이션(각각 되돌린 뒤 `git status`로 원상복구 확인)
+
+| M | 변이 | 실패한 테스트 |
+|---|---|---|
+| M-11 | `lumpSumDeductionOfCard`의 몫 제거(`input.areaSplitShare` → `undefined`) | 7건 — T-5 · T-6 S9 · T-7 E1 · T-7 감정 · T-11 · **T-12 · T-12b** |
+| M-12 | 명세서가 echo를 무시(`sp` = undefined) | 2건 — T-12 · T-12b |
+| M-13 | echo `cardAreaM2`에 필지 전체 면적을 넣음 | 2건 — T-12 · T-12b |
+| M-14 | echo `wholeDeduction` × 2 | 2건 — T-12 · T-12b |
+
+- `npx tsc --noEmit -p .` 0건 · 바뀐 4파일 eslint 0건. 관련 테스트(이 계획서의 anchor 4파일 · F-6 · 명세서·이월과세 산식을 import하는 테스트) 48파일 806건 통과.
+- 넓은 회귀: `__tests__/{calc,components,api,lib,stores,tax-engine}` 5,905파일을 150파일씩 40묶음으로 돌렸다 — 40묶음 모두 exit 0, **76,774건 통과 · 실패 0**(todo 307 · skipped 14). 기존 테스트의 기대값은 바꾸지 않았다.
+- madge(`--circular … lib components app`): import 두 줄을 뺀 상태 1217 · 넣은 상태 1217(같은 부하 구간에서 나란히 실행). `lib/calc/building-std-two-parts.ts`는 건드리지 않았다.
+- 줄 수: `transfer-tax-carryover-finish.ts` 275 → 292 · `DetailedStatementGbCarryoverFormulas.ts` 77 → 81 · `transfer-carryover.types.ts` 543 → 550(타입 전용) · anchor 215 → 267.
+- E2E: 계획서에 지정된 spec이 없어 추가하지 않았다. 브라우저 확인도 이번에는 하지 않았다(명세서 줄은 위 anchor가 문자열 전체로 확인한다).
+
+**남은 한계(추가)**
+
+- **V-3 — 부담부증여 × 배율 분리(이 브랜치 전부터 있던 결함 · 별건).** 원인은 다음과 같다. §159 산정에 쓰는 `burdenedGiftInfo`(채무·증여가액·취득가액 모드)와 취득시 기준시가가 `splitCompanionIntoTwo`의 `{...base}` 때문에 두 카드에 자산 전체 값으로 복제된다. 카드 양도가액만 나뉘므로 §159 취득가액(채무/증여가액 비율)이 카드마다 전액이 된다. 그 결과 위 시료에서 필요경비가 −49,400,000으로 역산되고, 결정세액이 39,226,000으로 분리 없는 19,602,000의 두 배다. 고칠 방법은 두 가지다. (a) §159 산정(취득가액 × 채무/증여가액 · 개산공제)에도 `areaSplitShare` 몫을 적용한다. (b) ⑧·⑫에서 이 조합을 막는다. 고칠 때 위 시료로 「분리 카드 합 = 분리 없는 값」 anchor를 만든다. 사용자 결정이 필요하다.
 
 ## 검토 반영(v1.1)
 
