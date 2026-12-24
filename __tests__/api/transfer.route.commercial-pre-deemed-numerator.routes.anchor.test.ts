@@ -45,13 +45,16 @@ const CB: Obj = {
   standardPriceAtTransfer: "600000000",
   standardPriceAtAcq: "200000000",
   publishedValueAtInheritance: "300000000",
-};
-/** §164⑥ 8칸 + §164⑤ 준용 확인 — 취득당시 기준시가 509,090,909 */
-const CB8: Obj = {
+  // 양도시 기준시가 = 양도시 ㎡당 호별고시가 × (전용 + 공유)(V-9 PR-B · building-std-pre-deemed-key Q-1·Q-3 a — 총액만 있으면 ⑧이 막는다).
+  // 7,500,000 × 80㎡ = 600,000,000(위 총액 그대로). 면적 80은 600M·700M을 모두 나눠 떨어지게 고른 값이다 — 종전 50 + 20(70㎡)은 600M ÷ 70이 정수가 아니다.
   cbExclusiveArea: "50",
-  cbSharedArea: "20",
+  cbSharedArea: "30",
+  cbUnitPriceAtTransfer: "7500000",
+};
+/** §164⑥ 8칸 + §164⑤ 준용 확인 — 취득당시 기준시가 509,090,909(최초 고시 다목 = 8,750,000 × 80㎡ = 700,000,000 — 종전 10,000,000 × 70㎡와 같은 값) */
+const CB8: Obj = {
   cbLandArea: "100",
-  cbUnitPriceAtFirstOrAcq: "10000000",
+  cbUnitPriceAtFirstOrAcq: "8750000",
   cbLandPricePerSqmAtAcq: "500000",
   cbLandPricePerSqmAtFirst: "700000",
   cbBuildingStdPriceAtAcq: "30000000",
@@ -121,7 +124,7 @@ describe("일반 양도 — ③의 분자가 §164⑥ 값이다", () => {
   });
 
   it("N-3 칸을 비워도 ③이 계산된다 — 양도시 4억 → ③ 1,170,909,090 · 0 (종전 ③ 0 침묵 소실 · ② 채택 · 88,411,818)", async () => {
-    const r = await run({ ...CB8, standardPriceAtAcq: "", standardPriceAtTransfer: "400000000" });
+    const r = await run({ ...CB8, standardPriceAtAcq: "", standardPriceAtTransfer: "400000000", cbUnitPriceAtTransfer: "5000000" });
     expect(r.issues).toEqual([]);
     expect(r.pre).toMatchObject({ convertedAmount: 1_170_909_090, selectedMethod: "converted" });
     expect(r.tax).toBe(0);
@@ -226,10 +229,11 @@ describe("부담부증여", () => {
 });
 
 describe("V-1 — 양도시 기준시가가 없으면 ③이 조용히 0이 되던 것을 막는다", () => {
-  it("V-1 일반 양도 · ① + 8칸 · 양도시 비움 → ⑧ standardPriceAtTransfer (종전 통과 · ③ 0 · 88,411,818)", async () => {
-    const r = await run({ ...CB8, standardPriceAtTransfer: "" });
-    expect(r.issues.map((i) => i.field)).toEqual(["standardPriceAtTransfer"]);
-    expect(r.issues[0].message).toMatch(V1_MESSAGE);
+  it("V-1 일반 양도 · ① + 8칸 · 양도시 비움 → ⑧ cbUnitPriceAtTransfer (종전 통과 · ③ 0 · 88,411,818) · ⑫ 같은 가드", async () => {
+    // V-9 PR-B(B7): ⑧은 입력 칸이 없는 `standardPriceAtTransfer`(읽기 전용 합계) 대신 ③의 양도시 ㎡당 호별고시가 칸을 지목한다 — 종전 기대값 ["standardPriceAtTransfer"] · V1_MESSAGE.
+    const r = await run({ ...CB8, standardPriceAtTransfer: "", cbUnitPriceAtTransfer: "" });
+    expect(r.issues.map((i) => i.field)).toEqual(["cbUnitPriceAtTransfer"]);
+    expect(r.issues[0].message).toMatch(/양도시 ㎡당 호별고시가\(원\/㎡\)를 입력하세요/);
     expect(r.status).toBe(400);
     expect(JSON.stringify(r.json)).toMatch(V1_MESSAGE);
   });

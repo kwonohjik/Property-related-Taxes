@@ -67,7 +67,7 @@ const NON_PURCHASE_CAUSES: readonly AssetForm["acquisitionCause"][] = ["gift", "
  * import하지 않고 날짜·플래그만 본다 — 그 모듈들을 이 파일이 끌어오면 순환 import가 늘어(madge 4 → 33) 모듈 초기화 순서 오류가 났다
  * (`RENTAL_HOUSING_EXCEPTION_DEFAULTS` before initialization). 둘 다 원래 술어보다 넓게 뺀다 — 빠진 자산은 종전 위젯을 그대로 쓴다.
  */
-/** 의제취득일(1985.1.1.) 전 상속·증여 건물 — ③ 환산 분모 칸이 같은 필드를 총액으로 받는다(기준일은 `deriveSec163_9BaseDate`와 같다 · 재개발 분기는 건물에 없다). 일반건물·상가(`derivedSaleStdKind`)도 같은 날짜 판정을 쓴다. */
+/** 의제취득일(1985.1.1.) 전 상속·증여 건물 — ③ 환산 분모 칸이 같은 필드를 총액으로 받는다(기준일은 `deriveSec163_9BaseDate`와 같다 · 재개발 분기는 건물에 없다). */
 function preDeemedGiftInheritBuilding(asset: AssetForm): boolean {
   if (asset.acquisitionCause !== "gift" && asset.acquisitionCause !== "inheritance") return false;
   const base = asset.acquisitionCause === "gift" ? asset.acquisitionDate : asset.inheritanceStartDate || asset.acquisitionDate;
@@ -306,14 +306,15 @@ export type DerivedSaleStdKind = "gb" | "cb";
 /**
  * 안분 키를 gb·cb 칸에서 파생하는 자산인가. 빼는 경로:
  * - 부담부증여(Q-4 a): 일반건물은 판매 블록이 없고(`stdPriceAtTransferComesFromElsewhere`) 상가는 §159 분모 — 이번 범위 밖.
- * - 의제취득일 전 상속(일반건물·상가)·증여(상가): ③ 환산 분모 칸(`PreDeemedConversionFields`)이 같은 필드를 총액으로 받는다(DOM 실측 —
- *   V-5 Q-2 a와 같은 이유). 일반건물 증여는 그 칸이 없어 넣는다. 빠진 자산은 종전 위젯을 그대로 쓴다.
+ * 의제취득일 전 상속·증여 상가와 의제취득일 전 상속 일반건물도 넣는다(계획서 `docs/00-pm/building-std-pre-deemed-key.plan.md` V-9 PR-B · Q-1 a).
+ * 안분 키와 ③ 환산 분모는 같은 「양도당시의 기준시가」라 한 칸(합계)이다 — 상가는 ③ 칸이 양도시 ㎡당 호별고시가를 받고
+ * 판매 블록은 읽기 전용 합계를 보인다. 일반건물 ③ 분자·분모 칸은 계산에 쓰이지 않아 숨긴다(Q-4 a · 엔진은 gb 칸으로 파트별 계산).
+ * 모드 게이트가 없으므로 단건·구분 기재의 ③ 분모도 이 합계다 — 옛 총액은 ⑧이 모든 모드에서 막는다(Q-3 a · `transfer-tax-validate-asset`).
  */
 export function derivedSaleStdKind(asset: AssetForm): DerivedSaleStdKind | undefined {
   if (asset.transferType === "burdened_gift") return undefined;
-  if (asset.assetKind === "general_building")
-    return asset.acquisitionCause === "inheritance" && preDeemedGiftInheritBuilding(asset) ? undefined : "gb";
-  if (asset.assetKind === "commercial_building") return preDeemedGiftInheritBuilding(asset) ? undefined : "cb";
+  if (asset.assetKind === "general_building") return "gb";
+  if (asset.assetKind === "commercial_building") return "cb";
   return undefined;
 }
 
@@ -350,6 +351,7 @@ const DERIVED_STALE = "저장된 양도시 기준시가가 아래 칸으로 계�
 /**
  * ⑧ 일괄양도 안분(축 B 아님 · 부담부증여 아님)의 일반건물·상가 키 — 빠진 칸을 지목하고, 저장된 키가 기대값과 다르면(옛 저장값) 막는다(Q-3 a).
  * 호출부(`transfer-tax-validate-asset` 안분 블록)는 이것이 null이면 `standardPriceAtTransfer` 요구를 건너뛴다 — 그 칸은 화면에 없다.
+ * 의제취득일 전 상속·증여 상가는 같은 파일이 모든 모드에서도 부른다(③ 환산 분모 = 같은 합계 · V-9 PR-B).
  */
 export function derivedSaleStdKeyError(asset: AssetForm, label: string): string | null {
   const kind = derivedSaleStdKind(asset);

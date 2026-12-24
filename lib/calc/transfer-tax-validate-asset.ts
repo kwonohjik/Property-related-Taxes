@@ -29,6 +29,9 @@ import { normalizeBuildingCauseInputs } from "./transfer-land-part-cause";
 import { fieldError } from "./transfer-tax-validate-field";
 import type { IssueField } from "./transfer-tax-validate-field";
 import { sellingStdPriceIssue } from "./selling-std-price-scope";
+import { preDeemedConversionFieldShown } from "./selling-std-price-scope";
+import { collectWithFields } from "./transfer-tax-validate-field";
+import { preDeemedConversionInputError } from "./transfer-tax-validate-clause-a";
 import { parseAmount } from "@/lib/calc/number-parse";
 import {
   usesSelfComputedTransferPrice,
@@ -430,7 +433,7 @@ export function validateAssetEntry(
       //   비매매(증여·상속·이월과세·신축) 건물도 같은 술어다(V-5 · building-std-remaining-fixes §4 — 의제취득일 전·이월과세 C·증여자 신축 제외).
       const twoPartsKey = buildingStdTransferPartsError(a, label, { isNonPrimary: index > 0 });
       if (twoPartsKey) return twoPartsKey;
-      // 일반건물·상가 — 키는 gb·cb 칸에서 파생한다(V-2 · 같은 계획서 §5 · 의제취득일 전 상속 등은 `derivedSaleStdKind`가 뺀다).
+      // 일반건물·상가 — 키는 gb·cb 칸에서 파생한다(V-2 · 같은 계획서 §5 · 의제취득일 전 상속·증여도 — V-9 PR-B · 부담부증여는 `derivedSaleStdKind`가 뺀다).
       //   판매 블록에 키 입력 칸이 없으므로 아래 `standardPriceAtTransfer` 요구는 건너뛴다 — 빠진 gb·cb 칸·옛 키를 이 헬퍼가 지목한다.
       if (derivedSaleStdKind(a)) {
         const derivedKey = derivedSaleStdKeyError(a, label);
@@ -450,6 +453,11 @@ export function validateAssetEntry(
     const sellingStd = sellingStdPriceIssue(a, form.transferDate);
     if (sellingStd) return fieldError(sellingStd.field, `${label}: ${sellingStd.message}`);
   }
+
+  // ⑧ 의제취득일 전 상속·증여 상가 — ③ 환산 분모는 양도시 ㎡당 호별고시가 × (전용 + 공유)의 읽기 전용 합계다(V-9 PR-B · Q-1·Q-3 a).
+  //    모든 모드(단건·구분 기재·축 B 포함)에서 아래 취득 검증(clause-a)보다 먼저 돈다 — clause-a는 입력 칸이 없는 `standardPriceAtTransfer`를 지목한다.
+  const preDeemedCbKey = preDeemedCommercialStdKeyError(a, label, form.transferDate, index > 0);
+  if (preDeemedCbKey) return preDeemedCbKey;
 
   // 자산별 취득 정보 검증 (취득일 + 취득가 + 환산 + 1990 + 신축)
   // `index > 0` = 첫 자산 아님 ⇒ §164⑦ PHD 요구 해제 (⑤ `isNonPrimaryAsset`와 같은 술어).
@@ -545,4 +553,20 @@ export function validateAssetEntry(
   if (dateOrder) return fieldError(dateOrder.field, `${label}: ${dateOrder.message}`);
 
   return null;
+}
+
+/**
+ * 의제취득일(1985.1.1.) 전 상속·증여 상가의 ③ 환산 분모(양도시 기준시가) — 계획서 `docs/00-pm/building-std-pre-deemed-key.plan.md` §4.4.
+ * 분모는 ③ 칸의 양도시 ㎡당 호별고시가 × round2(① 전용 + 공유)를 `withBuildingStdTotals`가 쓴 합계다(안분 키와 같은 값 · 「소득세법」 §99①1호 다목).
+ * - 칸이나 저장된 합계가 하나라도 있으면: 빠진 칸·옛 총액(합계와 다른 값)을 지목한다(Q-3 a — 모드와 무관).
+ * - 모두 비었으면 ③을 비교하지 않겠다는 입력일 수 있다 — clause-a가 이 자산에 양도시 기준시가를 요구할 때만(같은 함수로 판정) 그 대신 빠진 칸을 지목한다.
+ * 부담부증여는 `derivedSaleStdKind`가 뺀다(시가 평가 부담부증여는 ③ 분모 칸을 종전대로 받는다).
+ */
+function preDeemedCommercialStdKeyError(a: AssetForm, label: string, transferDate: string | undefined, isNonPrimary: boolean): string | null {
+  if (a.assetKind !== "commercial_building" || derivedSaleStdKind(a) !== "cb" || !preDeemedConversionFieldShown(a)) return null;
+  const partsError = derivedSaleStdKeyError(a, label);
+  if (!partsError) return null;
+  if (parseAmount(a.standardPriceAtTransfer ?? "") > 0 || parseAmount(a.cbUnitPriceAtTransfer ?? "") > 0) return partsError;
+  const probe = collectWithFields(() => preDeemedConversionInputError({ ...a, standardPriceAtTransfer: "" }, label, transferDate, isNonPrimary));
+  return probe.result && probe.fieldOf(probe.result) === "standardPriceAtTransfer" ? partsError : null;
 }

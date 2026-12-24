@@ -58,6 +58,9 @@ export function PreDeemedInputs({ asset, onChange, transferDate }: Props) {
   // 부담부증여(계획서 §18) — 기준시가 평가면 ①③을 쓰지 않고 의제취득일 기준시가만 쓴다(Q-25). 양도시 기준시가는 부담부증여 칸이 받는다.
   const bgPreDeemed = isBgPreDeemedAsset(asset);
   const bgDeemedStdOnly = bgPreDeemed && !bgPreDeemedUsesThreeWay(asset);
+  // 일반건물 — 엔진이 토지·건물 파트별로 3자 max를 계산하고 ③은 일반건물 카드의 기준시가 칸으로 정한다(`general-building-pre-deemed.ts`).
+  // 아래 ③ 분자·분모 칸은 계산에 쓰이지 않아 숨긴다(V-9 PR-B · Q-4 a — 실측: 분모 4가지·분자 30M/90M 결정세액 같음).
+  const isGeneralBuilding = asset.assetKind === "general_building";
 
   // 주택 자산 + 상속개시일 < 2005-04-30: 개별주택가격 미공시 → 3-시점 보조 입력
   const inheritanceDate = asset.inheritanceStartDate || asset.acquisitionDate || "";
@@ -122,7 +125,7 @@ export function PreDeemedInputs({ asset, onChange, transferDate }: Props) {
         baseDate={inheritanceDate}
         showHouseValuation={showHouseValuation}
         // 재개발 종전자산의 ③은 §166③ 칸이 받는다 — 단 부담부증여 기준시가 평가(Q-25)는 이 칸의 의제취득일 기준시가가 취득가액의 원천이다(PR-7b-4)
-        hideFields={isRedev && !bgDeemedStdOnly}
+        hideFields={(isRedev && !bgDeemedStdOnly) || isGeneralBuilding}
         hideTransferField={bgDeemedStdOnly}
         between={
           showPre1990 && (
@@ -201,6 +204,11 @@ export function PreDeemedInputs({ asset, onChange, transferDate }: Props) {
               <Frac top="의제취득일 기준시가" bottom="양도시 기준시가" />
             </>
           )}
+        </p>
+      ) : isGeneralBuilding ? (
+        <p className="text-caption text-muted-foreground" data-testid="pre-deemed-gb-parts-note">
+          취득가액 = 토지·건물 파트마다 <b>① 상속세 신고가액</b>, <b>② 취득당시 기준시가(§164④·⑤)</b>, <b>③ 환산취득가</b> 중
+          많은 금액입니다. ③은 일반건물 카드의 취득시·양도시 기준시가 칸으로 파트별로 계산합니다.
         </p>
       ) : isRedev ? (
         <p className="text-caption text-muted-foreground" data-testid="pre-deemed-redev-166-3-note">

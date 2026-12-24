@@ -18,6 +18,8 @@ import { preDeemedAutoStdPrices } from "@/lib/calc/pre-deemed-auto-std-price";
 import { BuildingStdPriceModalButton } from "@/components/calc/building-std-price/BuildingStdPriceModalButton";
 import { stdPriceAddressOf } from "@/components/calc/transfer/asset-std-price-address";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
+import { derivedSaleStdKind } from "@/lib/calc/building-std-two-parts";
+import { PreDeemedCbTransferStd } from "./PreDeemedCbTransferStd";
 
 interface Props {
   asset: AssetForm;
@@ -43,6 +45,8 @@ export function PreDeemedConversionFields({ asset, onChange, transferDate, baseD
   // 건물(토지 제외) — 건물 기준시가는 2001.1.1. 전에 고시된 적이 없어 1985.1.1. 기준시가는 §164⑤(최초 고시 × 1985년 산정기준율)로만
   // 산정된다. 그 값이 ② §164⑤ 가액이자 ③ 분자다(사용자 결정 Q-34 a · Q-35 a — 계획서 building-163-9-proviso-164-5.plan.md §9).
   const isBuilding = asset.assetKind === "building";
+  // 상가 ③ 분모 = 양도시 ㎡당 호별고시가 × (전용 + 공유) — 안분 키와 같은 한 칸(V-9 PR-B · Q-1 a). 부담부증여는 `derivedSaleStdKind`가 뺀다(종전 칸).
+  const cbTransferStd = isCommercial && derivedSaleStdKind(asset) === "cb";
   // hint 텍스트: 자산 종류에 따라 다르게 표시
   // 토지 등급 입력이 두 칸 사이(`between` — 상속)에 있으면 「아래」, 없으면(증여 — 위 §164④ 섹션) 「위」다.
   const stdPriceHint = isLand
@@ -134,7 +138,8 @@ export function PreDeemedConversionFields({ asset, onChange, transferDate, baseD
 
       {between}
     {/* ② 양도시 기준시가 — 재개발은 숨긴다(위와 같은 이유) */}
-    {!hideFields && !hideTransferField && (
+    {!hideFields && !hideTransferField && cbTransferStd && <PreDeemedCbTransferStd asset={asset} onChange={onChange} />}
+    {!hideFields && !hideTransferField && !cbTransferStd && (
     <div className="space-y-1">
       <FieldCard
         field="standardPriceAtTransfer"
