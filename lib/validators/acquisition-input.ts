@@ -391,6 +391,8 @@ export const acquisitionTaxInputSchema = z.object({
 
   // ─── 연부취득 ───
   installments: z.array(installmentPaymentSchema).optional(),
+  /** 연부 매매계약일 — 2년 이상 분할 지급(지방세법 §6 제20호) 판정 기산일 (물건 종류 무관) */
+  installmentContractDate: dateStr.optional(),
 
   // ─── 취득자 정보 ───
   acquiredBy: acquirerTypeSchema,

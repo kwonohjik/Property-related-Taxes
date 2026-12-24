@@ -567,6 +567,9 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
     const engineInstallments = formInstallmentPayments(form);
     // reportedPrice는 회차 합산(`formReportedPrice`) — 위 과세 기본 정보에서 이미 실었다
     if (engineInstallments.length > 0) body.installments = engineInstallments;
+    // 연부 매매계약일 — 2년 판정 기산일(⑤ InstallmentPaymentsSection·⑧과 같은 칸). 주택 전용 saleContractDate와 달리 물건 종류 무관
+    const icd = strOrUndef(form.installmentContractDate ?? "");
+    if (icd) body.installmentContractDate = icd;
 
     // 마지막 회차 지급일 → balancePaymentDate 자동 설정 (취득시기 결정용)
     const lastPayment = [...form.installments]

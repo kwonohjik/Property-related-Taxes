@@ -315,6 +315,11 @@ export interface AcquisitionTaxInput extends RentalReductionInput, ReplacementRe
 
   // ─── 연부취득 ───
   installments?: InstallmentPayment[];
+  /**
+   * 연부 매매계약일(YYYY-MM-DD) — 「2년 이상 분할 지급」(지방세법 §6 제20호) 판정 기산일.
+   * 물건 종류와 무관하게 받는다(`saleContractDate`는 주택 매매 전용). 없으면 `saleContractDate`, 그것도 없으면 첫 회차.
+   */
+  installmentContractDate?: string;
 
   // ─── 취득자 정보 ───
   acquiredBy: AcquirerType;
@@ -934,7 +939,7 @@ export interface AcquisitionTaxResult {
   // ─── 연부취득 회차별 신고 스케줄 ───
   /**
    * 연부취득 회차별 신고 스케줄 (각 회차 지급일 + 60일)
-   * 연부취득인 경우에만 포함됨 (지방세법 §10의3, 시행령 §20⑤)
+   * 연부취득인 경우에만 포함됨 (지방세법 §10 단서, 시행령 §20⑤)
    */
   installmentFilingSchedule?: Array<{
     paymentDate: string;          // 회차 지급일 (YYYY-MM-DD)

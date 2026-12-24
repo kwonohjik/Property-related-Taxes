@@ -13,13 +13,14 @@
  */
 
 import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
+import { isInstallmentTwoYearsOrMore } from "./acquisition-installment-util";
 import { calcStandardPrice, shouldUseStandardPrice } from "./acquisition-standard-price";
 import type {
   AcquisitionTaxInput,
   TaxBaseResult,
 } from "./types/acquisition.types";
 
-// 연부취득이 유효한 취득 원인 목록 (유상취득만 해당 — §6 제17호)
+// 연부취득이 유효한 취득 원인 목록 (유상취득만 해당 — §6 제20호)
 const ONEROUS_CAUSES = ["purchase", "exchange", "auction", "in_kind_investment"] as const;
 type OnerousCause = typeof ONEROUS_CAUSES[number];
 
@@ -51,7 +52,7 @@ export function determineTaxBase(input: AcquisitionTaxInput): TaxBaseResult {
     return calcBurdenedGiftTaxBase(input, warnings);
   }
 
-  // ── 연부취득 (§10의3 유상승계 준용, 회차별 사실상취득가격) ──
+  // ── 연부취득 (§10 단서 연부금액, 회차별 사실상 지급액) ──
   if (input.installments && input.installments.length > 0) {
     // 비유상취득에 installments 입력된 경우 → 무시하고 일반 흐름으로 진행
     if (!isOnerousCause(input.acquisitionCause)) {
@@ -133,7 +134,7 @@ export function determineTaxBase(input: AcquisitionTaxInput): TaxBaseResult {
 }
 
 // ============================================================
-// 연부취득 과세표준 (§10의3 유상승계, 회차별)
+// 연부취득 과세표준 (§10 단서 연부금액, 회차별)
 // ============================================================
 
 function calcInstallmentTaxBase(
@@ -154,10 +155,10 @@ function calcInstallmentTaxBase(
     return calcOnerousTaxBase(input, standardPriceResult.standardValue, warnings);
   }
 
-  // 단일 회차: §6 제17호 요건(2년 이상 분할 지급) 미충족 → 일반 매매 처리
+  // 단일 회차: §6 제20호 요건(2년 이상 분할 지급) 미충족 → 일반 매매 처리
   if (installments.length === 1) {
     warnings.push(
-      `연부취득 회차가 1개입니다. §6 제17호상 연부취득은 2회 이상 분할 지급이어야 합니다. 일반 매매 과세표준으로 처리합니다.`
+      `연부취득 회차가 1개입니다. ${ACQUISITION.INSTALLMENT_DEFINITION}상 연부취득은 2회 이상 분할 지급이어야 합니다. 일반 매매 과세표준으로 처리합니다.`
     );
     const totalAmount = installments[0].amount;
     const standardPriceResult = calcStandardPrice(
@@ -172,15 +173,11 @@ function calcInstallmentTaxBase(
     );
   }
 
-  // §6 제17호: 연부취득은 2년 이상 분할 지급이어야 함
-  const firstDate = new Date(installments[0].paymentDate);
-  const lastDate = new Date(installments[installments.length - 1].paymentDate);
-  const diffYears = (lastDate.getTime() - firstDate.getTime()) / (1000 * 60 * 60 * 24 * 365.25);
-
-  if (diffYears < ACQUISITION_CONST.INSTALLMENT_MIN_PERIOD_YEARS) {
+  // §6 제20호: 연부취득은 2년 이상 분할 지급이어야 함
+  if (!isInstallmentTwoYearsOrMore(installments, input.installmentContractDate ?? input.saleContractDate)) {
     warnings.push(
-      `연부취득 기간이 2년 미만입니다 (${diffYears.toFixed(1)}년). ` +
-      `§6 제17호상 연부취득은 2년 이상 분할 지급이어야 합니다. ` +
+      `연부취득 기간이 2년 미만입니다 (계약일 또는 첫 회차부터 마지막 회차까지). ` +
+      `${ACQUISITION.INSTALLMENT_DEFINITION}상 연부취득은 2년 이상 분할 지급이어야 합니다. ` +
       `일반 매매 과세표준으로 처리합니다.`
     );
     // 2년 미만 → 합산액을 reportedPrice로 보정해 일반 흐름
@@ -224,7 +221,7 @@ function calcInstallmentTaxBase(
   warnings.push(
     `연부취득(일괄 신고 기준): ${installments.length}회차 합산 ` +
     `${totalInstallment.toLocaleString("ko-KR")}원을 과세표준으로 사용합니다. ` +
-    `각 회차마다 지급일로부터 60일 이내 별도 신고·납부 의무가 있습니다 (§10의3, 시행령 §20⑤).`
+    `각 회차마다 지급일로부터 60일 이내 별도 신고·납부 의무가 있습니다 (${ACQUISITION.INSTALLMENT}, ${ACQUISITION.INSTALLMENT_TIMING}).`
   );
 
   return {

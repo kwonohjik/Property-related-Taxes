@@ -478,7 +478,7 @@ export interface FormState extends VeteranCalamityFormFields, LocalReductionForm
   /** 개수 후 시가표준액 (CurrencyInput 문자열) */
   deemedRenovationNewStandardValue?: string;
 
-  // ─── [연부취득] §10의3 (유상승계 과세표준) ───
+  // ─── [연부취득] §10 단서 (연부금액 과세표준) ───
   /** 연부취득 여부 — 매매(purchase) + ON 시 회차 입력 섹션 활성화 */
   isInstallmentAcquisition?: boolean;
   /** 연부 매매계약일 (YYYY-MM-DD) — 2년 이상 검증 기준점 */
