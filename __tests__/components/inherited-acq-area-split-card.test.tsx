@@ -18,7 +18,12 @@ describe("배율 분리 카드 — 의제 취득가액 몫 표시", () => {
       />,
     );
     expect(screen.getByText(/의제 취득가액 \(이 카드 몫\)/)).toBeTruthy();
-    expect(screen.getByTestId("inherited-acq-area-split").textContent).toBe("배율 한도 초과 몫 = 자산 전체 200,000,000 × 면적 비율(300㎡ ÷ 600㎡)");
+    const line = screen.getByTestId("inherited-acq-area-split");
+    expect(line.textContent).toContain("배율 한도 초과 몫 = 자산 전체 200,000,000 ×");
+    // 면적 비율은 분수로 그린다(분자 = 이 카드 면적 · 분모 = 필지 전체 면적)
+    expect(line.textContent).toContain("이 카드 300㎡");
+    expect(line.textContent).toContain("필지 전체 600㎡");
+    expect(line.textContent).not.toMatch(/[÷/]/);
   });
 
   it("몫이 없으면(분리 안 된 카드) 종전 그대로", () => {

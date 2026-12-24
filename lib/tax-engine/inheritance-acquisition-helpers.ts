@@ -522,10 +522,10 @@ function withAreaSplitShare(
   };
 }
 
-/** 결과 카드·단계 산식 공용 — 「자산 전체 ○○ × 면적 비율(○㎡ ÷ ○㎡)」 */
+/** 단계 산식 — 「자산 전체 ○○ × (이 카드 ○㎡) ÷ (필지 전체 ○㎡)」(결과 화면이 분수로 그린다) */
 function areaSplitFormula(a: NonNullable<InheritanceAcquisitionResult["areaSplit"]>): string {
   const n = (v: number) => v.toLocaleString("ko-KR");
-  return `자산 전체 ${n(a.wholeAcquisitionPrice)} × 면적 비율(${n(a.cardAreaM2)}㎡ ÷ ${n(a.totalAreaM2)}㎡)`;
+  return `자산 전체 ${n(a.wholeAcquisitionPrice)} × (이 카드 ${n(a.cardAreaM2)}㎡) ÷ (필지 전체 ${n(a.totalAreaM2)}㎡)`;
 }
 
 function areaSplitPartLabel(part: "appurtenant" | "excess"): string {

@@ -106,10 +106,11 @@ export function InheritedAcquisitionDetailCard({ detail }: Props) {
         </div>
         {/* 함께 양도 배율 분리 카드 — 아래 ①②③은 자산 전체로 비교하고, 채택값을 면적 비율로 나눈 몫이 이 카드 취득가액이다 */}
         {areaSplit && (
-          <p className="text-caption text-muted-foreground" data-testid="inherited-acq-area-split">
-            {areaSplit.part === "excess" ? "배율 한도 초과" : "배율 한도 내"} 몫 = 자산 전체 {formatN(areaSplit.wholeAcquisitionPrice)} × 면적 비율(
-            {formatN(areaSplit.cardAreaM2)}㎡ ÷ {formatN(areaSplit.totalAreaM2)}㎡)
-          </p>
+          <div className="text-caption text-muted-foreground" data-testid="inherited-acq-area-split">
+            <FormulaText
+              value={`${areaSplit.part === "excess" ? "배율 한도 초과" : "배율 한도 내"} 몫 = 자산 전체 ${formatN(areaSplit.wholeAcquisitionPrice)} × (이 카드 ${formatN(areaSplit.cardAreaM2)}㎡) / (필지 전체 ${formatN(areaSplit.totalAreaM2)}㎡)`}
+            />
+          </div>
         )}
       </div>
 
