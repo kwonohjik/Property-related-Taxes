@@ -297,7 +297,7 @@ describe("DB-8 영 §164⑨1호 공익수용 — 제외는 1호가 실제로 닿
     expect(echoOf(r)?.housingSplit).toMatchObject({ transferBuilding: 40_000_000 });
     expect(echoOf(r)?.housingSplit).not.toHaveProperty("sec164_9");
   });
-  it("DB-8b 대조 — 자산 수준 환산 잔재가 켜져 1호가 실제로 닿으면(⑧이 보상액 요구 · ④ 전송) 종전 기준 그대로 · housing 미전송", async () => {
+  it("DB-8b 대조 — 자산 수준 환산 잔재가 켜져 1호가 실제로 닿으면(⑧이 보상액 요구 · ④ 전송) 자산 전체 기준 · housing 미전송", async () => {
     const empty = single(typed(1, { ...BUILT(), useEstimatedAcquisition: true, transferCause: "public_expropriation" } as Partial<AssetForm>, PARTS()));
     expect(firstIssue(empty)?.field).toBe("compensationPerSqm");
     const f = single(typed(1, { ...BUILT(), useEstimatedAcquisition: true, ...EXPR } as Partial<AssetForm>, PARTS()));
@@ -307,7 +307,7 @@ describe("DB-8 영 §164⑨1호 공익수용 — 제외는 1호가 실제로 닿
     expect(b.carryoverTaxation.donorBuilt).not.toHaveProperty("housing");
     const { status, json } = await route(b);
     expect(status, JSON.stringify(json.error)).toBe(200);
-    expect(pick(json.data.result).slice(0, 2)).toEqual([531_250_000, 26_562_500]);
+    expect(pick(json.data.result).slice(0, 2)).toEqual([442_708_333, 22_135_416]);
   });
   it("DB-8b2 대조 — 1호가 닿는 자산은 화면에 없는 구분 칸 3개를 ⑧이 요구하지 않는다(⑤·④와 같은 술어 · 양도일 전달)", () => {
     const f = single(typed(1, { ...BUILT({ donorBuiltLandPricePerSqm: "", donorBuiltLandArea: "", donorBuiltBuildingStdAtAcq: "" }), useEstimatedAcquisition: true, ...EXPR } as Partial<AssetForm>, PARTS()));
