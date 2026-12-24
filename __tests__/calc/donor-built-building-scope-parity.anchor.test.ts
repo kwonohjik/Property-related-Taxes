@@ -49,7 +49,7 @@ describe("V-13 — donorBuiltActive ∧ 건물분(split) ⇒ buildingStdTransfer
     let inScope = 0;
     for (const { label, a, isNonPrimary } of cells) {
       const split = donorBuiltBuildingTransferPartsInSection(a, { transferDate: "2026-02-16", isNonPrimary });
-      expect(split, label).toBe(donorBuiltActive(a, { transferDate: "2026-02-16", isNonPrimary }) && donorBuiltNeedsHousingSplit(a, { transferDate: "2026-02-16" }));
+      expect(split, label).toBe(donorBuiltActive(a, { transferDate: "2026-02-16", isNonPrimary }) && donorBuiltNeedsHousingSplit(a));
       if (!split) continue;
       inScope++;
       expect(buildingStdTransferTwoPartsApplies(a, { isNonPrimary }), label).toBe(true);
@@ -57,22 +57,17 @@ describe("V-13 — donorBuiltActive ∧ 건물분(split) ⇒ buildingStdTransfer
     expect(inScope).toBeGreaterThan(3);
   });
 
-  it("건물 경로 판정 — 신축만 · 부담부증여 제외 · 1호 공익수용은 1호가 엔진에 닿을 때만 고지 경로 · 주택·토지는 해당 없음", () => {
-    const ctx = { transferDate: "2026-02-16" };
-    expect(donorBuiltBuildingBase(base({}, {}))).toBe("split");
-    expect(donorBuiltBuildingBase(base({}, { donorBuiltType: "extension" }))).toBeUndefined();
-    expect(donorBuiltBuildingBase(base({}, { donorBuiltType: "" }))).toBeUndefined();
-    expect(donorBuiltBuildingBase(base({ transferType: "burdened_gift" }, {}))).toBeUndefined();
-    // 리뷰 반영(§15.7): 이월과세 화면 경로는 자산 수준 환산 플래그가 꺼져 1호(보상액)가 엔진에 닿지 않는다 — 건물분 경로(수정 전 "expropriation_excluded")
-    expect(donorBuiltBuildingBase(base({ transferCause: "public_expropriation" }, {}), ctx)).toBe("split");
-    expect(donorBuiltNeedsHousingSplit(base({ transferCause: "public_expropriation" }, {}), ctx)).toBe(true);
-    // 자산 수준 환산 잔재가 켜져 ④가 보상액을 싣는 경우만 고지 경로 — ④ `exprCompensationSendGates().perSqm`과 같은 술어
-    const live = base({ transferCause: "public_expropriation", useEstimatedAcquisition: true }, {});
-    expect(donorBuiltBuildingBase(live, ctx)).toBe("expropriation_excluded");
-    expect(donorBuiltNeedsHousingSplit(live, ctx)).toBe(false);
-    // 양도일 2009-02-04 전이면 1호가 닿지 않는다(같은 게이트)
-    expect(donorBuiltBuildingBase(live, { transferDate: "2009-02-03" })).toBe("split");
-    expect(donorBuiltBuildingBase(base({ assetKind: "housing" }, {}))).toBeUndefined();
+  it("건물 경로 판정 — 신축만 · 부담부증여 제외 · 1호 공익수용도 건물분(V-16 Q-2 a) · 주택·토지는 해당 없음", () => {
+    expect(donorBuiltBuildingBase(base({}, {}))).toBe(true);
+    expect(donorBuiltBuildingBase(base({}, { donorBuiltType: "extension" }))).toBe(false);
+    expect(donorBuiltBuildingBase(base({}, { donorBuiltType: "" }))).toBe(false);
+    expect(donorBuiltBuildingBase(base({ transferType: "burdened_gift" }, {}))).toBe(false);
+    // 영 §164⑨1호가 엔진에 닿지 않는 화면 경로와 닿는 경로(자산 수준 환산 잔재 — 종전 "expropriation_excluded") 모두 건물분 경로다
+    for (const useEstimatedAcquisition of [false, true]) {
+      const a = base({ transferCause: "public_expropriation", useEstimatedAcquisition }, {});
+      expect([donorBuiltBuildingBase(a), donorBuiltNeedsHousingSplit(a)]).toEqual([true, true]);
+    }
+    expect(donorBuiltBuildingBase(base({ assetKind: "housing" }, {}))).toBe(false);
     expect(donorBuiltNeedsHousingSplit(base({ assetKind: "housing" }, {}))).toBe(true);
     expect(donorBuiltNeedsHousingSplit(base({ assetKind: "land" }, {}))).toBe(false);
   });
