@@ -203,7 +203,7 @@ describe("가드 표(계획서 §5-1) — 전 분기", () => {
     expect(reverseAppurtenantSwapPatch(f)).toBeNull();
     const reason = reverseAppurtenantSwapBlockReason(f);
     expect(reason).toContain(label);
-    expect(reason).toContain("첫 자산에서만 반영");
+    expect(reason).toContain("둘째 자산)가 되면 반영되지 않습니다");
   });
 
   /**

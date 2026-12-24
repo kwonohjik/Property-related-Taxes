@@ -19,6 +19,7 @@
  * | CP-13 | 비사업용 정밀판정 × 다필지 — 판정이 집계 세율에 닿는다(첫째·둘째·비다필지 같음) |
  * | CP-14 | §69 자경감면 × 다필지 |
  * | CP-15 | 토지 세율 수동 지정(둘째 자산 전용 칸) × 다필지 = 비다필지 |
+ * | CP-16 | 다필지 토지를 주택으로 바꾼 둘째 자산 — 공익수용 환산 보상액을 그대로 요구한다 |
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
@@ -40,6 +41,7 @@ import { PARCEL_APPURTENANT_UNSUPPORTED_MESSAGE } from "@/lib/calc/companion-par
 import { PARCEL_BURDENED_GIFT_UNSUPPORTED_MESSAGE } from "@/lib/calc/parcel-burdened-gift-scope";
 import { PARCEL_CARRYOVER_UNSUPPORTED_MESSAGE } from "@/lib/calc/parcel-carryover-scope";
 import { PARCELS_LAND_ONLY_MESSAGE } from "@/lib/api/transfer-tax-schema-parcel-refines";
+import { parcelModeResetPatchForAssetKind } from "@/components/calc/transfer/asset-sections/housing-flag-reset";
 import { rosterForDeclaredCount } from "@/__tests__/calc/_helpers/roster-for-declared-count";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type B = Record<string, any>;
@@ -254,4 +256,33 @@ it("CP-14 §69 자경감면 — 편입일 부분감면 포함, 첫째 = 둘째",
 it("CP-15 토지 세율 수동 지정 — 둘째 자산에만 있는 칸도 다필지에서 버려지지 않는다", async () => {
   for (const [m, tax] of [["shortTermHousing70", 257_510_000], ["shortTerm60", 226_560_000], ["progressive", 161_860_000]] as const)
     for (const parcels of [{}, SAME_DAY]) expect(await det(mk([OTHER, L({ ...parcels, manualHoldingPeriodOverride: m })]))).toBe(tax);
+});
+
+describe("CP-3b 토글을 켜기 전에 넣은 자산 단위 값은 전송되지 않는다 — 깨끗한 폼과 같은 요청", () => {
+  const PURCHASE: [string, B][] = [
+    ["취득가액", { fixedAcquisitionPrice: "450,000,000" }], ["환산", { useEstimatedAcquisition: true }], ["감정가액", { isAppraisalAcquisition: true }], ["매매사례가액", { isSalesCaseAcquisition: true, similarSalesValue: "90000000" }],
+    ["취득시 기준시가", { standardPriceAtAcq: "400000000" }], ["자본적 지출", { capitalExpenditure: "77000000" }], ["양도비", { transferExpense: "5000000" }], ["이전 형식 필요경비", { directExpenses: "3000000" }],
+  ];
+  const INHERITED: [string, B][] = [
+    ["상속 평가액", { fixedAcquisitionPrice: "450,000,000", inheritanceValuationMethod: "market_value" }],
+    ["상속 보충적 평가", { inheritanceValuationMethod: "supplementary", standardPriceAtAcq: "400000000", publishedValueAtInheritance: "400000000" }],
+  ];
+  const wireOf = async (over: B) => (await bodyOf(mk([OTHER, L({ assetId: "a2", ...over })]))).companionAssets[0];
+  it.each(PURCHASE)("매매 — %s", async (_n, stale) => {
+    expect(await wireOf({ ...two(), ...stale })).toEqual(await wireOf({ ...two(), fixedAcquisitionPrice: "" }));
+  });
+  it.each(INHERITED)("상속 — %s", async (_n, stale) => {
+    const wire = await wireOf({ ...SAME_DAY, ...INH, ...stale });
+    expect(wire.parcels).toHaveLength(2);
+    expect(wire.inheritanceValuation).toBeUndefined();
+    expect(wire.inheritedAcquisition).toBeUndefined();
+    expect(wire.fixedAcquisitionPrice).toBeUndefined();
+  });
+});
+
+it("CP-16 다필지를 켠 토지를 주택으로 바꾼 둘째 자산 — 공익수용 환산의 보상액을 ⑧이 요구한다(토글 잔재면 통과했다)", () => {
+  const land = L({ ...two(), transferCause: "public_expropriation", expropriationNoticeDate: "2025-01-01", useEstimatedAcquisition: true, standardPriceAtAcq: "100000000", fixedAcquisitionPrice: "" });
+  const asks = (a: B) => messages(mk([OTHER, a], { householdHousingCount: "1" })).some((m) => m.includes("보상액 총액"));
+  expect(asks({ ...land, assetKind: "housing", ...parcelModeResetPatchForAssetKind(land as never, "housing") })).toBe(true);
+  expect(asks({ ...land, assetKind: "housing" })).toBe(false); // 잔재가 남은 폼 — 전환 patch가 필요한 이유
 });

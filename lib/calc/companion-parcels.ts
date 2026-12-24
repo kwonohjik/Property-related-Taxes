@@ -24,8 +24,6 @@ export function parcelNormalizedAsset(asset: AssetForm): AssetForm {
     fixedAcquisitionPrice: "",
     useEstimatedAcquisition: false,
     isAppraisalAcquisition: false,
-    isSalesCaseAcquisition: false,
-    standardPriceAtAcq: "",
     directExpenses: "",
     capitalExpenditure: "",
     transferExpense: "",

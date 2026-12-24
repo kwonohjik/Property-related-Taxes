@@ -101,7 +101,7 @@ export function reverseAppurtenantSwapBlockReason(form: SwapForm): string | null
   }
   const labels = firstAssetOnlyLabels(form.assets[0]);
   if (labels.length === 0) return null;
-  return `이 토지에 입력한 ${labels.join("·")}은(는) 첫 자산에서만 반영됩니다. 해당 입력을 해제하면 주택을 첫 자산으로 바꿀 수 있습니다.`;
+  return `이 토지에 입력한 ${labels.join("·")}은(는) 이 토지가 함께 양도하는 주택부수토지(둘째 자산)가 되면 반영되지 않습니다. 해당 입력을 해제하면 주택을 첫 자산으로 바꿀 수 있습니다.`;
 }
 
 /**
