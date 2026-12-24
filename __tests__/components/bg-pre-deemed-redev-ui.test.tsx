@@ -160,7 +160,7 @@ describe("PR-7b-4 ⑦ 결과 — 재개발 ③(§166③)", () => {
     cleanup();
   });
 
-  it("R-4 화면 폼 → route → 명세 카드 — 선언(③ 채택) + 경비면 명세 슬롯은 0이지만 카드는 재개발 경로 값 56,488,613을 보인다", async () => {
+  it("R-4 화면 폼 → route → 명세 카드 — 선언(③ 채택) + 경비가 더 크면 카드가 §97②2호 단서(취득가액 0 · 필요경비 64,000,000)를 말한다", async () => {
     const f = Object.assign(createDefaultTransferFormData(), {
       transferDate: "2026-02-16",
       filingDate: "2026-04-30",
@@ -186,11 +186,14 @@ describe("PR-7b-4 ⑦ 결과 — 재개발 ③(§166③)", () => {
     const r = await postTransfer(await captureBody(f));
     const result = r.result as Parameters<typeof redevSec166DisplayOf>[0] & { transferBurdenedGiftBreakdown: TransferBurdenedGiftBreakdown };
     const bgr = result.transferBurdenedGiftBreakdown;
-    expect(bgr.perAsset.land.acquisitionPrice + bgr.perAsset.building.acquisitionPrice).toBe(0);
+    expect(bgr.necessaryExpenseSwap).toBeUndefined(); // 비교는 §166 경로가 한다 — 명세는 싣지 않는다
     const display = redevSec166DisplayOf(result);
     const { container } = render(<BurdenedGiftDetailCard breakdown={bgr} propertyType="redevelopment_apt" redevSec166={display} />);
     expect(container.querySelector('[data-candidate="converted"]')?.textContent).toContain("관리처분계획 인가일 기준시가");
-    expect(container.querySelector('[data-testid="bg-pre-deemed-acquisition"]')?.textContent).toContain("56,488,613");
+    const acq = container.querySelector('[data-testid="bg-pre-deemed-acquisition"]');
+    expect(acq?.textContent).toContain("아래 필요경비로 대체(§97②2호 단서)");
+    expect(acq?.lastElementChild?.textContent).toBe("0");
+    expect(container.textContent).toContain("자본적지출·양도비 등 64,000,000이 §166③ 환산취득가액과 개산공제의 합 57,509,032보다 커서");
     cleanup();
   });
 

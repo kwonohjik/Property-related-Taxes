@@ -4,6 +4,7 @@
  */
 import { Fragment } from "react";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
+import type { RedevSec166Display } from "@/lib/calc/redev-pre-approval-acq-mode";
 import type { TransferBurdenedGiftBreakdown } from "@/lib/tax-engine/types/transfer-burdened-gift.types";
 
 const fmt = (n: number) => n.toLocaleString("ko-KR");
@@ -17,7 +18,7 @@ export function BgPreDeemedThreeWayRows({
   /** 재개발·재건축 완공 아파트(원조합원) — ③이 §166③이다(PR-7b-4 · Q-8 a) */
   isRedev?: boolean;
   /** ③ 채택 시 재개발 경로가 §166③으로 실제 계산한 값(`redevSec166DisplayOf`) — §159 명세 슬롯이 아니라 이 값으로 계산된다 */
-  redevSec166?: { acquisition: number; lumpDeduction: number };
+  redevSec166?: RedevSec166Display;
 }) {
   const p = bg.preDeemed;
   if (!p || p.basis !== "three_way") return null;
@@ -25,6 +26,9 @@ export function BgPreDeemedThreeWayRows({
   // ③(§166③)이 채택된 재개발은 재개발 경로가 평가액 × 채무비율로 §166③을 다시 계산한다 — §159 명세 슬롯은 쓰이지 않는다(§97②2호 단서면 0)
   const redevConverted = isRedev && p.selected === "converted" && redevSec166 !== undefined;
   const acquisition = redevConverted ? redevSec166.acquisition : bg.perAsset.land.acquisitionPrice + bg.perAsset.building.acquisitionPrice;
+  // §97②2호 단서(나목 채택) — 취득가액은 0이고 자본적지출·양도비가 필요경비 전체다. 재개발은 §166 경로의 비교 결과를 읽는다(명세에는 싣지 않는다).
+  const redevProviso = redevConverted ? redevSec166.provisoApplied : undefined;
+  const swapped = redevProviso !== undefined || (p.selected === "converted" && bg.necessaryExpenseSwap?.chosen === "direct" && !isRedev);
   const rate = `${(bg.debtRatio * 100).toFixed(4)}%`;
   return (
     <>
@@ -62,12 +66,15 @@ export function BgPreDeemedThreeWayRows({
         <td className="py-1 pr-2 pl-3">
           취득가액 = ①②③ 중 큰 금액 {fmt(p.wholeAcquisition ?? 0)} × 채무비율 {rate} (소득세법 시행령 §159①1호 · §163⑨ ·{" "}
           {isRedev ? "§166③" : "§176조의2④"})
+          {swapped ? " — 아래 필요경비로 대체(§97②2호 단서)" : ""}
         </td>
         <td className="text-right font-mono tabular-nums whitespace-nowrap">{fmt(acquisition)}</td>
       </tr>
       <tr>
         <td colSpan={2} className="py-1 pr-2 pl-3 text-caption text-fuchsia-700 dark:text-fuchsia-400">
-          {redevConverted
+          {redevProviso
+            ? `※ ③ 채택 — 자본적지출·양도비 등 ${fmt(redevProviso.directSide)}이 §166③ 환산취득가액과 개산공제의 합 ${fmt(redevProviso.estimatedSide)}보다 커서 그 금액을 필요경비로 썼습니다(소득세법 §97②2호 단서). 취득가액은 따로 빼지 않습니다 — 재개발·재건축 상세 참조.`
+            : redevConverted
             ? `※ ③ 채택 — 재개발 경로가 평가액 × 채무비율로 §166③을 계산하고 인가전 분 개산공제 ${fmt(redevSec166.lumpDeduction)}(취득일 기준시가 × 채무비율 × 율, 소득세법 시행령 §163⑥)를 적용합니다 — 재개발·재건축 상세 참조.`
             : p.selected === "converted"
             ? bg.necessaryExpenseSwap?.chosen === "direct"

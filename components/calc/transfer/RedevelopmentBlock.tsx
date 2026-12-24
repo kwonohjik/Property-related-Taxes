@@ -464,15 +464,15 @@ export function RedevelopmentBlock({ asset, onChange, isOneHouseSingle, judgment
           {/* 인가 전 분 필요경비가 개산공제인 경우(부담부증여 완공 아파트 기준시가·환산 · 일반 양도 환산) — 실비 칸이 쓰이지 않는다(값은 지우지 않는다). */}
           {asset.redevIsSuccessorMember !== "yes" && redevPreApprovalExpensesUnused(asset, isFractionalSplit) && (
             <ToneCard tone="amber">
-              {asset.transferType === "burdened_gift" ? (
+              {asset.transferType === "burdened_gift" && redevAcqMode !== "estimated" ? (
                 <p className="text-xs text-amber-900 dark:text-amber-200" data-testid="redev-pre-expense-lump-notice">
                   인가 전 분 필요경비는 개산공제(취득시 기준시가 × 채무비율 × 율 — 「소득세법 시행령」 제163조 제6항)로 계산합니다.
-                  부담부증여의 종전 부동산 취득가액을 기준시가 또는 환산취득가액으로 정하므로 인가 전에 쓴 실제 비용은 계산에 쓰이지 않습니다
+                  부담부증여의 종전 부동산 취득가액을 기준시가로 정하므로 인가 전에 쓴 실제 비용은 계산에 쓰이지 않습니다
                   (「소득세법 시행령」 제166조 제1항 제1호 · 「소득세법」 제97조 제2항 제2호).
                 </p>
               ) : (
                 <p className="text-xs text-amber-900 dark:text-amber-200" data-testid="redev-pre-expense-lump-notice">
-                  인가 전 분 필요경비는 개산공제(취득일 기준시가 × 율 — 「소득세법 시행령」 제163조 제6항)로 계산합니다.
+                  인가 전 분 필요경비는 개산공제(취득일 기준시가 × {asset.transferType === "burdened_gift" ? "채무비율 × " : ""}율 — 「소득세법 시행령」 제163조 제6항)로 계산합니다.
                   종전 부동산 취득가액을 환산(같은 영 제166조 제3항)으로 정하므로 필요경비는 개산공제뿐입니다(「소득세법」 제97조 제2항 제2호).
                   인가 전 지출을 포함한 자본적지출·양도비 합계가 환산취득가액과 개산공제의 합계보다 크면 같은 호 단서로 그 합계를 공제하므로,
                   그 비용은 필요경비의 「자본적 지출액」·「양도비」 칸에 넣으세요.
@@ -486,7 +486,7 @@ export function RedevelopmentBlock({ asset, onChange, isOneHouseSingle, judgment
               field="redevPreApprovalExpenses"
               hint={
                 bgPreDeemedThreeWay
-                  ? "의제취득일(1985.1.1.) 전 상속·증여 종전자산 — ①·②가 채택되면 채무비율을 곱해 공제하고, ③(§166③ 환산)이 채택되면 개산공제(시행령 §163⑥)를 적용해 이 금액은 쓰이지 않습니다 (소득세법 시행령 §166①1호)."
+                  ? "의제취득일(1985.1.1.) 전 상속·증여 종전자산 — ①·②가 채택되면 채무비율을 곱해 공제하고, ③(§166③ 환산)이 채택되면 개산공제(시행령 §163⑥)를 적용합니다 (소득세법 시행령 §166①1호). ③이 채택되어도 이 금액을 포함한 자본적지출·양도비 합계가 ③과 개산공제의 합보다 크면 그 합계를 공제합니다 (소득세법 §97②2호 단서)."
                   : redevPreApprovalExpensesScenarioDependent(asset)
                     ? REDEV_PRE_APPROVAL_SCENARIO_DEPENDENT_NOTE
                     : undefined
@@ -599,7 +599,7 @@ export function RedevelopmentBlock({ asset, onChange, isOneHouseSingle, judgment
             <p className="text-xs text-sky-800 dark:text-sky-200" data-testid="redev-bg-sec166-3-notice">
               부담부증여 취득가액 산정방식을 「환산취득가액」으로 골랐습니다 — 종전 부동산의 취득가액을 「소득세법 시행령」 제166조 제3항
               (평가액 × <Frac top="취득일 기준시가" bottom="관리처분계획 인가일 기준시가" />)으로 환산하고, 인가전 분 필요경비는 개산공제(같은 영
-              제163조 제6항)를 적용합니다. 두 값 모두 채무액 비율로 안분합니다.
+              제163조 제6항)를 적용합니다. 두 값 모두 채무액 비율로 안분합니다. 자본적지출·양도비가 두 값의 합보다 크면 그 금액을 대신 공제합니다(「소득세법」 제97조 제2항 제2호 단서).
             </p>
           ) : (
             <RadioCardGroup

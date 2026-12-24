@@ -81,7 +81,7 @@ export interface RedevelopmentSplitInput {
   burdenedGiftStdLumpBase?: number;
   /**
    * 「소득세법」 §97②2호 단서의 나목(자본적지출·양도비 합계 — 인가 전·후 몫을 모두 더한 원액). 오케스트레이터(`runRedevelopment`)가
-   * §166③ 환산 · 부담부증여 아님일 때만 싣는다. 분기는 가목(환산취득가액 + 개산공제)과 비교한다(`compareRedevConversionProviso`).
+   * §166③ 환산일 때만 싣는다(부담부증여 포함 — 채무비율을 곱한 값). 분기는 가목(환산취득가액 + 개산공제)과 비교한다(`compareRedevConversionProviso`).
    */
   conversionProvisoDirectSide?: number;
   /**

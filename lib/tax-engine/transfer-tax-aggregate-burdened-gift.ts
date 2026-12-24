@@ -89,7 +89,14 @@ export function withCardAcquisitions(
   });
   if (records.some((r) => !r.item.gbAssetBurdenedGift && !r.result.transferBurdenedGiftBreakdown)) return whole;
   // 승계조합원 카드가 단서(나목)를 골랐으면 세액에 쓰인 취득가액은 0 · 필요경비는 나목이다(§159 명세의 슬롯은 택일 전 값 · §F.5).
+  // 원조합원 × 환산(K-5) 카드도 §159 슬롯은 쓰지 않는 일반 환산값이다 — 재개발 경로가 §166③으로 계산한 값(단서면 취득가액 0 · 자본적지출·양도비)을 넣는다.
   const usedOf = (c: (typeof cards)[number]): TransferBurdenedGiftBreakdown => {
+    const sec166 = "redevSec166" in c ? c.redevSec166 : undefined;
+    if (sec166) {
+      const { land, building } = c.breakdown.perAsset;
+      const deduction = sec166.provisoApplied?.directSide ?? sec166.lumpDeduction;
+      return { ...c.breakdown, perAsset: { land: { ...land, acquisitionPrice: 0, estimatedDeduction: 0 }, building: { ...building, acquisitionPrice: sec166.acquisition, estimatedDeduction: deduction } } };
+    }
     const swap = "redevSuccessorExpense" in c ? c.redevSuccessorExpense?.swap : undefined;
     if (swap?.chosen !== "direct") return c.breakdown;
     const { land, building } = c.breakdown.perAsset;

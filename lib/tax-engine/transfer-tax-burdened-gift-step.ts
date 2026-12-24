@@ -100,7 +100,7 @@ export function runBurdenedGiftStep(
     const ownerSplit = bgOwnerSplitOf(workingInput);
     if (ownerSplit) assertBgOwnerSplitInputs(ownerSplit, rawInput.burdenedGiftInfo);
     assertBgMarketAcquisitionSource(rawInput.burdenedGiftInfo, ownershipRatio, "preDeemed" in preDeemedParam);
-    transferBurdenedGiftBreakdown = buildBurdenedGiftBreakdown({
+    const breakdownArgs: Parameters<typeof buildBurdenedGiftBreakdown>[0] = {
       landStdPriceAtTransfer: rawInput.burdenedGiftInfo.landStdPriceAtTransfer,
       buildingStdPriceAtTransfer: rawInput.burdenedGiftInfo.buildingStdPriceAtTransfer,
       landStdPriceAtAcquisition: rawInput.burdenedGiftInfo.landStdPriceAtAcquisition,
@@ -116,7 +116,8 @@ export function runBurdenedGiftStep(
       ownershipRatio,
       ...preDeemedParam,
       postDeemedAcquisition: postDeemedAcquisitionOf(inheritedStep),
-    });
+    };
+    transferBurdenedGiftBreakdown = buildBurdenedGiftBreakdown(breakdownArgs);
     // 소유자 분리 — 비소유 파트로 흘러간 안분 잔액을 증여한 파트로 접는다(`foldOwnerSplitBreakdown`).
     if (ownerSplit) transferBurdenedGiftBreakdown = foldOwnerSplitBreakdown(ownerSplit, transferBurdenedGiftBreakdown);
     /**
@@ -132,6 +133,11 @@ export function runBurdenedGiftStep(
       rawInput.redevelopment !== undefined &&
       rawInput.redevelopment.isSuccessorMember !== true &&
       transferBurdenedGiftBreakdown.acquisitionMethodUsed === "converted";
+    // §97②2호 단서(가목 ↔ 나목)도 §166 경로가 §166③ 환산취득가액으로 비교한다(`conversionProvisoComparison`). 명세의 자체 비교는 이 자산에 쓰지 않는
+    // 일반 환산 값(칸이 없어 0원)을 가목으로 써서 늘 「단서 적용」이 실린다 — 비교하지 않은 명세로 바꾼다. 승계조합원은 명세의 비교를 읽으므로 그대로다.
+    if (redevSec166Conversion && transferBurdenedGiftBreakdown.necessaryExpenseSwap) {
+      transferBurdenedGiftBreakdown = buildBurdenedGiftBreakdown({ ...breakdownArgs, capitalExpenditure: undefined, transferExpense: undefined });
+    }
     /**
      * 시가 · 환산(K-5)인데 취득시 기준시가 합이 0 — 환산 분자가 없어 취득가액이 0이 되고 양도차익이 통째로 부풀지만 막히지 않는 오답이다
      * (직접 API 실측 단건 292,800,000 → 600,000,000 · 계획서 vp2c §22 D-3i). ⑧이 화면에서 먼저 막는다(`transfer-tax-validate-bg.ts` K-5).

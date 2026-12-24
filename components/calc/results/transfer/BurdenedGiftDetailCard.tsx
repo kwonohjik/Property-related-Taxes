@@ -29,6 +29,8 @@ import { BurdenedGiftGiftTaxRows } from "@/components/calc/results/transfer/Burd
 import { CalculationWarningsCard } from "@/components/calc/results/shared/CalculationWarningsCard";
 import type { Amendment2027Notice } from "@/lib/tax-engine/data/amendment-2027-notice";
 import { redevSec166LumpRateLabel } from "@/lib/calc/redev-pre-approval-acq-mode";
+import type { RedevSec166Display } from "@/lib/calc/redev-pre-approval-acq-mode";
+import { BgRedevSec166ProvisoRows } from "@/components/calc/results/transfer/BgRedevSec166ProvisoRows";
 import {
   BG_NOT_OWNED_NOTE,
   BG_PART_LABEL,
@@ -69,7 +71,7 @@ interface Props {
    * 재개발 완공 아파트 × 환산(K-5) — 엔진이 §159 명세의 일반 환산(§176의2②2호) 대신 §166③으로 계산한 값(채무비율 안분 후).
    * 있으면 환산 행을 이것으로 바꾼다 — 명세의 일반 환산값은 계산에 쓰이지 않는다(`transfer-tax-burdened-gift-step.ts` `redevSec166Conversion`).
    */
-  redevSec166?: { acquisition: number; lumpDeduction: number; lumpDeductionBase?: number };
+  redevSec166?: RedevSec166Display;
   /**
    * 원조합원 입주권·재개발 완공 아파트(§166 자산) — 신고서 취득가액 합계(단건 `redevFilingTotals` · 묶음 엔진 표시 echo).
    * 명세의 자산별 취득가액은 인가 전 분(종전 부동산)뿐이라, 있으면 그 행을 「종전 부동산 취득가(인가 전 분)」로 부르고
@@ -261,6 +263,8 @@ export function BurdenedGiftDetailCard({ breakdown: bg, propertyType, warnings, 
             <BgPreDeemedPartsRows bg={bg} methodLabels={ACQ_METHOD_LABEL} />
           ) : bg.preDeemed?.basis === "three_way" ? (
             <BgPreDeemedThreeWayRows bg={bg} isRedev={propertyType === "redevelopment_apt"} redevSec166={redevSec166} />
+          ) : bg.acquisitionMethodUsed === "converted" && redevSec166?.provisoApplied ? (
+            <BgRedevSec166ProvisoRows proviso={redevSec166.provisoApplied} />
           ) : bg.acquisitionMethodUsed === "converted" && redevSec166 ? (
             <>
               <tr>

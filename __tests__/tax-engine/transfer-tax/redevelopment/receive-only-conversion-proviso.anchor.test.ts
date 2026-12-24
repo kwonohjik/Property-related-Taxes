@@ -124,10 +124,12 @@ describe("§97②2호 단서 — 청산금 수령분 단독 신고", () => {
     expect(r.settlement.gain).toBe(0);
   });
 
-  it("부담부증여는 비교하지 않는다 — 채무비율 안분 후 나목의 범위가 정해지지 않았다", () => {
+  // 2026-12-24 사용자 결정 — 종전에는 부담부증여를 뺐다. 금액 칸은 오케스트레이터가 채무비율을 곱해 넘기므로 여기서는 개산공제 base만 비율을 받는다
+  // (가목 60,000,000 + 1,800,000 × 1/2 = 60,900,000).
+  it("부담부증여도 비교한다", () => {
     const r = split({ debtFraction: { debt: 1, valuation: 2 } });
-    expect(r.receiveOnlyProvisoComparison).toBeUndefined();
-    expect(r.settlement.apportionedAcquisition).toBe(10_000_000);
+    expect(r.receiveOnlyProvisoComparison).toEqual({ estimatedSide: 60_900_000, directSide: 70_000_000, chosen: "direct" });
+    expect(r.settlement.apportionedAcquisition).toBe(0);
   });
 });
 

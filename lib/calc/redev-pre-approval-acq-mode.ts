@@ -68,6 +68,17 @@ export function redevPreApprovalAcqMode(asset: RedevPreApprovalAcqModeFields, is
   return asset.useEstimatedAcquisition === true ? "estimated" : "actual";
 }
 
+/** §166③ 환산의 「소득세법」 §97②2호 단서 비교(엔진 echo) — 가목(환산취득가액 + 개산공제) · 나목(자본적지출·양도비 등). */
+type RedevSec166Proviso = { estimatedSide: number; directSide: number; chosen: "estimated" | "direct" };
+
+/** `provisoApplied`가 있으면 단서를 쓴 것이다 — 취득가액·개산공제는 0이고 필요경비가 `directSide`다(채무비율을 곱한 값 · 청산금분 안분 전). */
+export interface RedevSec166Display {
+  acquisition: number;
+  lumpDeduction: number;
+  lumpDeductionBase?: number;
+  provisoApplied?: { estimatedSide: number; directSide: number };
+}
+
 /**
  * ⑦ 결과 화면 — 부담부증여 × 완공 아파트 × K-5에서 엔진이 §166③으로 계산한 값(채무비율 안분 후).
  * 있으면 부담부증여 명세 카드가 일반 환산(§176의2②2호) 행 대신 이 값을 보인다 — 명세의 일반 환산값은 계산에 쓰이지 않는다.
@@ -78,16 +89,20 @@ export function redevSec166DisplayOf(result: {
     valuationMeta?: { method: string; lumpDeductionBase?: number };
     preApproval: { apportionedAcquisition: number };
     estimatedLumpDeduction?: number;
+    conversionProvisoComparison?: RedevSec166Proviso;
+    receiveOnlyProvisoComparison?: RedevSec166Proviso;
   };
-}): { acquisition: number; lumpDeduction: number; lumpDeductionBase?: number } | undefined {
+}): RedevSec166Display | undefined {
   const d = result.redevelopmentDetail;
   if (result.transferBurdenedGiftBreakdown?.acquisitionMethodUsed !== "converted") return undefined;
   if (!d?.valuationMeta?.method.startsWith("estimated")) return undefined;
+  const proviso = d.conversionProvisoComparison ?? d.receiveOnlyProvisoComparison;
   return {
     acquisition: d.preApproval.apportionedAcquisition,
     lumpDeduction: d.estimatedLumpDeduction ?? 0,
     // 개산공제 base echo(취득일 기준시가 × 채무비율 — 엔진이 실제로 쓴 값). 구 결과에는 없다.
     ...(d.valuationMeta.lumpDeductionBase !== undefined ? { lumpDeductionBase: d.valuationMeta.lumpDeductionBase } : {}),
+    ...(proviso?.chosen === "direct" ? { provisoApplied: { estimatedSide: proviso.estimatedSide, directSide: proviso.directSide } } : {}),
   };
 }
 
