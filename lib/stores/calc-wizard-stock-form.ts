@@ -48,7 +48,6 @@ export function createInitialStockFormData(): StockTransferFormData {
     securityMetaFetchedAt: "",
 
     marketType: "",
-    ...createInitialStockFacilitySlice(),
     isMajorShareholder: false,
     selfShareRatio: "",
     selfMarketCap: "",
@@ -362,6 +361,8 @@ export function createInitialStockFormData(): StockTransferFormData {
 
     // ── 특수관계인 등 고가양도·저가양수 가격 조정 (소득세법 §96③ · 시행령 §163⑩) — 3중 패턴 default ──
     ...STOCK_RELATED_PARTY_DEFAULTS,
+    // 회원권 — 펼치기는 객체 끝에 둔다. 앞에 두면 생성이 30배쯤 느려진다(실측 0.07ms → 2.5ms)
+    ...createInitialStockFacilitySlice(),
     // 분할로 취득한 주식의 1주당 취득원가(영 §163①5호) — 토글 3중 패턴 default: false
     ...STOCK_SPLIT_ACQ_DEFAULTS,
   };
