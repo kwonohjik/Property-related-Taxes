@@ -1,7 +1,7 @@
 /**
  * InheritanceSelectedBesshiPages — 통합 결과 PDF(ResultPdfDocument)의 상속세 별지 선택 출력.
  *
- * selectedSectionIds(POST 선택 출력)에 따라 별지 5종 Page를 조건부 렌더.
+ * selectedSectionIds(POST 선택 출력)에 따라 별지 6종 Page를 조건부 렌더.
  * 데이터는 모두 화면 결과뷰와 동일 어댑터를 재사용 → dual-truth 0.
  * 저장 input_data(=raw form)에서 화면과 동일 가공(estateItems 합성·familyBusiness 매핑) 재현.
  *
@@ -11,6 +11,8 @@ import { FilingForm9PdfPage } from "./InheritanceFilingForm9PdfDocument";
 import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
 import { Buppyo2Pages } from "./InheritanceBuppyo2PdfDocument";
 import { buildBuppyo2Data } from "@/lib/calc/besshi-buppyo-2-data";
+import { Buppyo4Pages } from "./InheritanceBuppyo4PdfDocument";
+import { buildBuppyo4Data } from "@/lib/calc/besshi-buppyo-4-data";
 import { DeductionBesshiPages } from "./InheritanceDeductionBesshiPdf";
 import {
   buildBuppyo3Data,
@@ -109,6 +111,9 @@ export function InheritanceSelectedBesshiPages({
       }
     : null;
 
+  // 부표4(갑·을) — 추정상속재산이 있을 때
+  const bp4 = want("besshi-buppyo-4") ? buildBuppyo4Data(inhResult) : null;
+
   // 상장주식 평가조서(갑·을) — 종목 N (화면 ListedStockBesshiResultSection 로직 재현)
   const listed = want("listed-stock-besshi")
     ? estateItemsArr
@@ -141,6 +146,7 @@ export function InheritanceSelectedBesshiPages({
       {ff9 && <FilingForm9PdfPage data={ff9} />}
       {bp2 && <Buppyo2Pages data={bp2} />}
       {dedu && <DeductionBesshiPages bp3={dedu.bp3} b5={dedu.b5} b1={dedu.b1} />}
+      {bp4 && <Buppyo4Pages data={bp4} />}
       {listed.map((besshi, i) => (
         <ListedStockBesshiPages key={`ls-${i}`} besshi={besshi} />
       ))}

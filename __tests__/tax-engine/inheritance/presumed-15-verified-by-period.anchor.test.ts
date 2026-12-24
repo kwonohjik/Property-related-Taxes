@@ -40,7 +40,7 @@ describe("§15 1년 2억만 발동 — 1년 이내분 확인액만 차감", () =
   it("[C5] 1년분 확인액이 비면 산입액을 만들지 않고 입력 필요로 표시한다", () => {
     const r = evaluatePresumedItem(item(300, 100, 100), DEATH);
     expect([r.outcome, r.addedAmount]).toEqual(["needs_split", 0]);
-    expect(presumedReasonLines(item(300, 100, 100), r)[0]).toContain("1년 이내분의 사용처 확인 금액");
+    expect(presumedReasonLines(r)[0]).toContain("1년 이내분의 사용처 확인 금액");
   });
 
   it("[C5b·C7·C14] 2년 5억이 함께 발동하면 전액 차감 — 남아 있는 1년분 값은 무시", () => {
@@ -51,12 +51,12 @@ describe("§15 1년 2억만 발동 — 1년 이내분 확인액만 차감", () =
   });
 
   it("물을 필요가 없는 경우 — 1~2년분 0, 확인액 0, 미발동, 2년 발동", () => {
-    expect(needsVerifiedSplit(item(300, 100, 100))).toBe(true);
-    expect(needsVerifiedSplit(item(200, 299, 1))).toBe(true); // 1년 2억 이상 · 2년 5억 미만 경계
-    expect(needsVerifiedSplit(item(200, 300, 1))).toBe(false);
-    expect(needsVerifiedSplit(item(300, 0, 100))).toBe(false);
-    expect(needsVerifiedSplit(item(300, 100, 0))).toBe(false);
-    expect(needsVerifiedSplit(item(199, 100, 100))).toBe(false);
+    expect(needsVerifiedSplit(item(300, 100, 100), DEATH)).toBe(true);
+    expect(needsVerifiedSplit(item(200, 299, 1), DEATH)).toBe(true); // 1년 2억 이상 · 2년 5억 미만 경계
+    expect(needsVerifiedSplit(item(200, 300, 1), DEATH)).toBe(false);
+    expect(needsVerifiedSplit(item(300, 0, 100), DEATH)).toBe(false);
+    expect(needsVerifiedSplit(item(300, 100, 0), DEATH)).toBe(false);
+    expect(needsVerifiedSplit(item(199, 100, 100), DEATH)).toBe(false);
     expect(nums(item(300, 0, 100, 0))).toEqual([300, 100, 200, 60, 140]); // 남은 0은 무시
   });
 });
@@ -70,12 +70,12 @@ describe("[C13] 새 필드가 없는 옛 이력 — 다시 계산해도 값이 �
     [item(190, 0, 0), 0],
   ])("%#", (p, added) => {
     expect(evaluatePresumedItem(p, DEATH).addedAmount).toBe(added * M);
-    expect(presumedItemIssue(p)).toBeNull();
+    expect(presumedItemIssue(p, DEATH)).toBeNull();
   });
 });
 
 describe("§15 제외 이유 문구", () => {
-  const lines = (it: PresumedInheritanceItem, death = DEATH) => presumedReasonLines(it, evaluatePresumedItem(it, death)).join("\n");
+  const lines = (it: PresumedInheritanceItem, death = DEATH) => presumedReasonLines(evaluatePresumedItem(it, death)).join("\n");
 
   it("미발동 — 교재 사례 4 예금·주식 190", () => {
     const it4 = item(190, 0, 0);
@@ -132,7 +132,7 @@ describe("⑧ · ⑫ · 단계 진행이 같은 술어", () => {
     ["1년분 > 1년 이내 금액", item(200, 290, 480, 210)],
     ["확인액 > 합계", item(350, 0, 400)],
   ])("[C5·C5a] %s → 세 곳 모두 같은 문구로 차단, 내부 id 없음", (_n, p) => {
-    const msg = presumedItemIssue(p);
+    const msg = presumedItemIssue(p, DEATH);
     expect(msg).toContain("부동산 및 부동산 권리 처분");
     expect(msg).not.toContain("presumed_");
     expect(validateInheritanceTaxInput(input(p))).toBe(msg);
@@ -143,7 +143,7 @@ describe("⑧ · ⑫ · 단계 진행이 같은 술어", () => {
 
   it("구별력 — 0도 입력값이고, 묻지 않는 조건에서는 남은 값이 틀려도 막지 않는다", () => {
     for (const p of [item(300, 100, 100, 0), item(300, 100, 100, 100), item(300, 250, 100, 999), item(300, 0, 100, 0)]) {
-      expect(presumedItemIssue(p)).toBeNull();
+      expect(presumedItemIssue(p, DEATH)).toBeNull();
       expect(validateInheritanceTaxInput(input(p))).toBeNull();
       expect(collectStepErrors(1, form(p))).toEqual([]);
       const r = parse(p);

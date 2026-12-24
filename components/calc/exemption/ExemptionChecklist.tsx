@@ -22,6 +22,7 @@ import type {
   ExemptionCategory,
 } from "@/lib/tax-engine/exemption-rules";
 import {
+  disabledTrustLimitAt,
   getExemptionRulesByCategory,
   getExemptionTreatment,
 } from "@/lib/tax-engine/exemption-rules";
@@ -55,6 +56,7 @@ interface ExemptionRowProps {
   onAreaChange: (ruleId: string, areaM2: number | undefined) => void;
   onPatch: (ruleId: string, patch: Partial<ExemptionCheckedItem>) => void;
   isInheritance: boolean;
+  giftDate: string | undefined;
   heirs: Heir[];
   heirAllocations: HeirAllocation[] | undefined;
   onHeirAllocationsChange: (
@@ -72,6 +74,7 @@ function ExemptionRow({
   onAreaChange,
   onPatch,
   isInheritance,
+  giftDate,
   heirs,
   heirAllocations,
   onHeirAllocationsChange,
@@ -79,6 +82,7 @@ function ExemptionRow({
   const [detailsOpen, setDetailsOpen] = useState(false);
   const hasDetails = rule.requirements.length > 0 || rule.exclusions.length > 0;
   const canDistribute = isInheritance && hasDistributableHeir(heirs);
+  const limitAmount = rule.id === "gift_disabled_trust" ? disabledTrustLimitAt(giftDate) : rule.limitAmount;
 
   return (
     <div className="rounded-lg border border-sky-200/70 bg-sky-50/40 dark:border-sky-800/50 dark:bg-sky-950/20 p-3 space-y-2">
@@ -101,9 +105,9 @@ function ExemptionRow({
         <div>
           <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1">
             해당 자산 가액
-            {rule.limitType === "fixed" && rule.limitAmount && (
+            {rule.limitType === "fixed" && limitAmount && (
               <span className="ml-1 text-amber-700 dark:text-amber-400">
-                (최대 {rule.limitAmount.toLocaleString("ko-KR")})
+                (최대 {limitAmount.toLocaleString("ko-KR")})
               </span>
             )}
             {rule.limitType === "social_norm" && (
@@ -118,13 +122,16 @@ function ExemptionRow({
           />
         </div>
 
-        {/* 장애인 신탁 §52의2③ — 생존 중 평생 합산 기사용액 (5억 한도에서 차감) */}
+        {/* 장애인 신탁 §52의2③ — 생존 중 그동안 증여받은 재산가액 합계 (한도에서 차감) */}
         {rule.id === "gift_disabled_trust" && (
           <div>
             <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1">
-              기존 신탁 불산입액 (생존 중 합산)
-              <span className="ml-1 text-gray-600 dark:text-gray-400">§52의2③ · 5억 한도에서 차감</span>
+              그동안 증여받아 신탁한 재산가액 합계 (생존 중)
+              <span className="ml-1 text-gray-600 dark:text-gray-400">§52의2③ · 한도에서 차감</span>
             </label>
+            <p className="mb-1 text-xs text-gray-600 dark:text-gray-400">
+              한도를 넘어 과세된 금액과 다른 사람이 설정한 신탁(타익신탁)의 원본도 넣습니다.
+            </p>
             <CurrencyInput
               label=""
               value={
@@ -137,7 +144,7 @@ function ExemptionRow({
                   priorDisabledTrustUsed: parseInt(v.replace(/,/g, "") || "0", 10),
                 })
               }
-              placeholder="과거 장애인 신탁 불산입액 (없으면 0)"
+              placeholder="과거 재산가액 합계 (없으면 0)"
             />
           </div>
         )}
@@ -255,6 +262,7 @@ interface ExemptionGroupSectionProps {
   onAreaChange: (ruleId: string, areaM2: number | undefined) => void;
   onPatch: (ruleId: string, patch: Partial<ExemptionCheckedItem>) => void;
   isInheritance: boolean;
+  giftDate: string | undefined;
   heirs: Heir[];
   onHeirAllocationsChange: (ruleId: string, allocs: HeirAllocation[] | undefined) => void;
   tone: "sky" | "violet";
@@ -271,6 +279,7 @@ function ExemptionGroupSection({
   onAreaChange,
   onPatch,
   isInheritance,
+  giftDate,
   heirs,
   onHeirAllocationsChange,
   tone,
@@ -332,6 +341,7 @@ function ExemptionGroupSection({
               onAreaChange={onAreaChange}
               onPatch={onPatch}
               isInheritance={isInheritance}
+              giftDate={giftDate}
               heirs={heirs}
               heirAllocations={checkedMap.get(rule.id)?.heirAllocations}
               onHeirAllocationsChange={onHeirAllocationsChange}
@@ -351,6 +361,8 @@ interface ExemptionChecklistProps {
   category: ExemptionCategory;
   value: ExemptionCheckedItem[];
   onChange: (items: ExemptionCheckedItem[]) => void;
+  /** 증여일 — 시기별 한도 표시(§52의2③). 증여세 전용 */
+  giftDate?: string;
   /** 협의분할 분배 대상 상속인 (상속세 전용). 미전달 시 협의분할 토글 미노출 */
   heirs?: Heir[];
 }
@@ -359,6 +371,7 @@ export function ExemptionChecklist({
   category,
   value,
   onChange,
+  giftDate,
   heirs = [],
 }: ExemptionChecklistProps) {
   const rules = getExemptionRulesByCategory(category);
@@ -474,6 +487,7 @@ export function ExemptionChecklist({
               onAreaChange={handleAreaChange}
               onPatch={handlePatch}
               isInheritance={isInheritance}
+              giftDate={giftDate}
               heirs={heirs}
               onHeirAllocationsChange={handleHeirAllocationsChange}
               tone="sky"
@@ -492,6 +506,7 @@ export function ExemptionChecklist({
               onAreaChange={handleAreaChange}
               onPatch={handlePatch}
               isInheritance={isInheritance}
+              giftDate={giftDate}
               heirs={heirs}
               onHeirAllocationsChange={handleHeirAllocationsChange}
               tone="violet"

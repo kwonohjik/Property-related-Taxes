@@ -48,8 +48,8 @@ test("PV-1: 1년 이내분 확인 금액을 묻고, 0이면 산입액 240,000,00
 
   // 0도 입력값
   await page.locator('[data-testid^="presumed-table-row-"]').click();
-  // 다시 연 직후에는 자동 초점이 첫 칸으로 가면서 입력을 가로챈다 — 초점이 자리 잡은 뒤 넣는다
-  await expect(presumed.getByPlaceholder("0").nth(0)).toBeFocused();
+  // 다시 연 직후에는 자동 초점이 첫 단추로 가면서 입력을 가로챌 수 있다 — 초점이 자리 잡은 뒤 넣는다
+  await expect(presumed.getByTestId("presumed-row-add")).toBeFocused();
   await within1Y.fill("0");
   await expect(within1Y).toHaveValue("0");
   await expect(presumed).toContainText("추정상속재산 가산 = 240,000,000");

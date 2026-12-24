@@ -324,6 +324,13 @@ export interface CarryoverScenarioADetail {
    * (memory `feedback_engine_result_display_drift`). 단독소유면 기준시가와 같다.
    */
   lumpDeductionBase?: number;
+  /**
+   * [echo] 함께 양도 배율 분리 카드(`TransferTaxInput.areaSplitShare`)이고 필요경비가 개산공제일 때만 — 개산공제는
+   * 한 필지 공제액(`wholeDeduction` = `lumpDeductionBase` × 개산공제율)의 이 카드 면적 몫이다(`areaSplitShareOf`).
+   * `lumpDeductionBase`는 한 필지 값이라 「개산공제 = 기준시가 × 3%」만 적으면 거짓 등식이 된다 — 명세서가 몫 산식으로 그린다.
+   * 계획서 `docs/00-pm/split-pre-deemed-inherited-land-double-deduction.plan.md` §14.7.
+   */
+  lumpDeductionAreaSplit?: { wholeDeduction: number; cardAreaM2: number; totalAreaM2: number; part: "appurtenant" | "excess" };
   /** 환산 모드(기준시가 직접 입력)일 때 취득시 기준시가 echo — 환산 산식 재현용 */
   estimatedStdPriceAtAcquisition?: number;
   /** 환산 모드(기준시가 직접 입력)일 때 양도시 기준시가 echo — 환산 산식 재현용 */

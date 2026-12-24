@@ -76,6 +76,20 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    /** acquisition.ts `RATE_CO_OWNERSHIP_SPLIT` — 공유물 분할 취득 표준세율 1천분의 23(MST 282559 실독 2026-12-24 · 2011.1.1. 시행본부터 같은 문언) */
+    id: "ACQUISITION.RATE_CO_OWNERSHIP_SPLIT",
+    citation: "지방세법 §11①5호",
+    keywords: ["공유물의 분할 또는", "공유권 해소를 위한 지분이전으로 인한 취득", "1천분의 23"],
+    keywordMode: "ALL",
+  },
+  {
+    /** acquisition.ts `RATE_JOINT_OWNERSHIP_SPLIT` — 합유물·총유물 분할 취득 표준세율 1천분의 23 */
+    id: "ACQUISITION.RATE_JOINT_OWNERSHIP_SPLIT",
+    citation: "지방세법 §11①6호",
+    keywords: ["합유물 및 총유물의 분할로 인한 취득", "1천분의 23"],
+    keywordMode: "ALL",
+  },
+  {
     id: "ACQUISITION.TAX_BASE_GRATUITOUS",
     citation: "지방세법 §10의2",
     keywords: ["무상취득", "시가인정액", "상속에 따른 무상취득", "시가불인정 감정기관"],

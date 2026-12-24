@@ -567,8 +567,8 @@ describe("[P2-Anchor #P2-통합] calcAcquisitionTax P2 모듈 통합", () => {
     expect(result.selfCultivationReductionDetail?.isEligible).toBe(true);
   });
 
-  it("#E4 협의분할(공유물 분할) 토지 → 2% 적용 확인", () => {
-    // 토지 공유물 협의분할: §15①4 특례 4% - 2% = 2%
+  it("#E4 협의분할(공유물 분할) 토지 → 0.3% 적용 확인", () => {
+    // 토지 공유물 협의분할: §11①5호 표준세율 2.3% − 2% = 0.3% (사용자 결정 2026-12-24 · 종전 매매 4% 기준 2%)
     const result = calcAcquisitionTax({
       propertyType: "land",
       acquisitionCause: "purchase",
@@ -577,7 +577,7 @@ describe("[P2-Anchor #P2-통합] calcAcquisitionTax P2 모듈 통합", () => {
       specialRateType: "co_ownership_split",
       balancePaymentDate: "2026-04-01",
     });
-    expect(result.appliedRate).toBeCloseTo(0.02, 5);
+    expect(result.appliedRate).toBeCloseTo(0.003, 5);
     expect(result.specialRateDetail?.type).toBe("co_ownership_split");
   });
 

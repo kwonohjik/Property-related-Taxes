@@ -12,6 +12,7 @@
  *    (`setIncomeAndBasicDeductionItems`)로 이동 (793줄 → 800줄 정책 분리, 2026-11-08 · 동작 변경 없음).
  */
 
+import { redevLabelContext } from "./DetailedStatementRedevOverrides";
 import { redevInverseTransferPrice } from "@/lib/tax-engine/burdened-gift-totals";
 import { relatedPartyPriceViews } from "@/lib/tax-engine/related-party-price-display";
 import { buyerPaidTaxBasis, buyerPaidTaxFormula, saleDisplayPrice } from "@/lib/tax-engine/transfer-buyer-paid-tax-display";
@@ -612,6 +613,7 @@ export function buildStatementItems(
     residenceMsOf,
     acqDateOf,
     transferDateOf,
+    redevContextOf: (pid) => redevLabelContext(assetOf(pid)),
   });
 
   // ── 4단계: 양도소득금액·기본공제 ────────────────────────────

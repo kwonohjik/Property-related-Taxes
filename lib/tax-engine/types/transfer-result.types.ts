@@ -624,6 +624,8 @@ export interface TransferTaxResult {
   preDeemedPurchaseDetail?: PreDeemedPurchaseDetail;
   /** 다필지 계산 상세 결과 (parcels 제공 시만 포함) */
   parcelDetails?: ParcelResult[];
+  /** 필지마다 세율 판정이 갈린 다필지 자산의 세율 파트 — 다건 집계가 같은 파트로 세율·기본공제·차손을 다시 정한다. 갈리지 않으면 없다. */
+  parcelRateParts?: import("../transfer-tax-parcel-rate-parts").ParcelRatePart[];
   /** 토지/건물 분리 계산 상세 (landAcquisitionDate 제공 시) — 각 양도차익·장특 내역 표시용 */
   splitDetail?: SplitGainResult;
   /** 개별주택가격 미공시 취득 환산 상세 (preHousingDisclosure 제공 시) — 안분비율·산식 표시용 */

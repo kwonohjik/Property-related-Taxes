@@ -31,7 +31,7 @@ import { BUYER_PAID_TAX_MESSAGES, MULTI_BUYER_PAID_TAX_UNSUPPORTED_MESSAGE } fro
 import { validateBuyerPaidTax } from "@/lib/calc/buyer-paid-tax-form";
 import { validateMultiSupportedMode } from "@/lib/calc/multi-transfer-tax-validate";
 import { aggregateBlockedReason, canAggregateFromHistory, selectAggregateCandidates } from "@/lib/calc/transfer-aggregate-entry";
-import { buyerPaidTaxPdfLines } from "@/lib/tax-engine/transfer-buyer-paid-tax-display";
+import { BUYER_PAID_TAX_RELIEF_REFERENCE_NOTE, buyerPaidTaxPdfLines } from "@/lib/tax-engine/transfer-buyer-paid-tax-display";
 import { computeTransferPerAssetSummary } from "@/lib/stores/transfer-per-asset-summary";
 import { makeDefaultAsset, migrateAsset } from "@/lib/stores/calc-wizard-asset-factory";
 import { createDefaultTransferFormData, useCalcWizardStore } from "@/lib/stores/calc-wizard-store";
@@ -197,6 +197,15 @@ describe("⑥⑦ 표시", () => {
     expect(r.isExempt).toBe(true);
     view(r, f);
     expect(screen.getByTestId("buyer-paid-tax-card").textContent).toContain("더할 금액이 없습니다");
+  });
+  it("완화 여부 미응답 중과 주택 — 병기 세액의 양도가액이 다르다는 안내가 화면에 뜬다", async () => {
+    const f = form({ ...ON, assetKind: "housing", acquisitionDate: "2015-01-01", actualSalePrice: "2000000000", fixedAcquisitionPrice: "500000000" }, {
+      transferDate: "2027-06-15", contractTotalPrice: "2000000000", isOneHousehold: true, householdHousingCount: "3", isRegulatedArea: true,
+    } as Partial<TransferFormData>);
+    const r = await calc(f);
+    expect(r.surchargeReliefReference).toBeDefined();
+    view(r, f);
+    expect(document.body.textContent).toContain(BUYER_PAID_TAX_RELIEF_REFERENCE_NOTE);
   });
   it("입주권(토지 출자·청산금 납부) — 신고서·사이드바가 합산 양도가액", async () => {
     const f = form({

@@ -61,11 +61,25 @@ export function ParcelDisclosure({
             )}
             <Row label="양도차익" value={formatKRW(pr.transferGain)} />
             <Row
-              label={`장기보유특별공제 (${(pr.longTermHoldingRate * 100).toFixed(0)}%)`}
+              label={pr.lthdBasis ? "장기보유특별공제" : `장기보유특별공제 (${(pr.longTermHoldingRate * 100).toFixed(0)}%)`}
               value={pr.longTermHoldingDeduction > 0 ? `- ${formatKRW(pr.longTermHoldingDeduction)}` : "해당없음"}
               sub
             />
+            {pr.lthdBasis && (
+              <tr>
+                <td colSpan={2} className="px-4 py-1.5 text-caption text-muted-foreground" data-testid="parcel-lthd-basis">
+                  {pr.lthdBasis}
+                </td>
+              </tr>
+            )}
             <Row label="양도소득금액" value={formatKRW(pr.transferIncome)} highlight />
+            {pr.rateBasis && (
+              <tr>
+                <td colSpan={2} className="px-4 py-1.5 text-caption text-muted-foreground" data-testid="parcel-rate-basis">
+                  세율(필지 취득일 기준): {pr.rateBasis}
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
         {/*

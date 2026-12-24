@@ -1,6 +1,6 @@
 # 이월과세(증여)·신축(자가건축) 자산에 남은 「자산 단위 취득가액 산정 방식」 플래그 — ⑧ 통과 · ⑫ 400 또는 조용한 세액 차이 · 수정 계획서 (결함 3)
 
-- 상태: **사용자 결정 대기** (Q-1 ~ Q-10)
+- 상태: **사용자 결정 2026-12-24 모두 권장안 · 구현 §13** (Q-1~Q-10 — Q-6만 (b), 나머지 (a)) · 리뷰 후속 §13.4
 - 버전: v1.1 (2026-12-24 — 적대적 검토 6건 반영 · 「검토 반영(v1.1)」 절)
 - 날짜: 2026-12-24
 - 사용자 지시: 「수정계획서 작성해」
@@ -428,3 +428,82 @@ export function visibleAssetAcqFlags(asset: Pick<AssetForm, "assetKind" | "isMix
 - (v1.1) probe P3 `__tests__/calc/zz-probe-d3rev-main.test.ts` — §1.5 ⑥ 표(`isLumpSumMode` mock 유무) · §1.2 단건 route 재확인(수정 전 169,060,000 · 400 · 133,060,000 · 236,010,000 · 400 `appraisalValue` / leaf mock 뒤 모두 169,060,000) · §4.5 신축 건물 안분(400 · 186,387,000 · 202,410,000 · 199,785,000). 이 probe의 단건 폼은 `addressJibun`이 비어 ⑧이 주소에서 멈췄다 — ⑧ 통과 여부는 P1 값을 쓴다. 워크트리 `802493714`에서 돌렸다.
 - (v1.1) probe P4 `__tests__/components/zz-probe-d3rev-m3-*.test.tsx` — C3 두 anchor 복사본 + M3 leaf mock(§7.1 C3).
 - 열린 PR 확인: `git diff --stat origin/master...origin/<branch>` — #4735(`building-std-two-parts.ts`·`CompanionSaleModeBlock.tsx`·`transfer-tax-validate-asset.ts` 등) · #4736(`bundled-route.ts`만) · #4737(`building-std-two-parts.ts`·`selling-std-price-scope.ts`·`transfer-tax-validate-asset.ts`·화면 컴포넌트). 이 계획이 고치는 파일(`acq-estimated-leaf.ts`·`multi-transfer-property-payload.ts`·`transfer-per-asset-summary-helpers.ts`·`transfer-tax-validate.ts`·새 leaf)은 셋 다 건드리지 않는다. #4736의 주 자산 ③ 양도가액 변경은 의제취득일 전 상속·증여 경로라 이 시료(이월과세 2023 · 신축 2015)와 닿지 않는다(코드 판독).
+
+## 13. 구현 (사용자 결정 2026-12-24 「모두 권장안으로」)
+
+결정: Q-1 (a) · Q-2 (a) · Q-3 (a) · Q-4 (a) · Q-5 (a) · **Q-6 (b)** · Q-7 (a) · Q-8 (a) · Q-9 (a) · Q-10 (a). 브랜치 `fix/carryover-stale-estimated-flag`(origin/master `9fca33b61`에서 분기). 착수 전에 인용한 file:line을 모두 다시 열었다 — 고친 파일의 줄은 계획서와 같았다(`transfer-per-asset-summary.ts:172`·`:590-591` · `transfer-per-asset-direct.ts:149` · `transfer-tax-validate.ts:445` · `building-std-two-parts.ts:101` · `multi-transfer-property-payload.ts:180-182` · `acq-estimated-leaf.ts:57-63`).
+
+### 13.1 바꾼 곳 (줄은 구현 커밋 기준)
+
+| 층 | 파일:줄 | 내용 |
+|---|---|---|
+| 새 leaf | `lib/calc/asset-acq-mode-hidden.ts:15` `causeHidesAssetAcqMode` · `:23` `visibleAssetAcqFlags` | 일반 범위(`giftEstimationGenericScope`) × 이월과세(증여)·신축(자가건축). 상가는 환산만 그대로 읽는다(Q-3 a). import는 타입 1개 + `transfer-tax-validate-gift-163-9.ts`(그 파일도 타입 import 1개)뿐 |
+| ④ 단건 | `lib/calc/acq-estimated-leaf.ts:59` | 감정·매매사례·환산 세 플래그를 `visibleAssetAcqFlags`로 읽는다 |
+| ④ 다건 | `lib/calc/multi-transfer-property-payload.ts:182-185` | 같은 함수로 3플래그(Q-4 a — `acqEstimatedLeaf`로 통째로 바꾸지 않았다) |
+| ⑥ | `lib/stores/transfer-per-asset-summary-helpers.ts:59` `isLumpSumMode` · `lib/stores/transfer-per-asset-summary.ts:165` 환산 프리뷰 게이트 · `:442` 다건 「계산 후 표시」 · `lib/stores/transfer-per-asset-single-acq.ts:105` 단건 「계산 후 표시」 · `lib/stores/transfer-per-asset-direct.ts:150` 매매사례 취득가액 | 네 곳 모두 같은 함수 |
+| ⑧ | `lib/calc/transfer-tax-validate.ts:448` | 컴패니언 매매사례 제한의 첫 조건을 `!visibleAssetAcqFlags(…).salesCase`로 |
+| ⑤⑧ 두 칸 술어 | `lib/calc/building-std-two-parts.ts:102` | `(causeHidesAssetAcqMode(asset) \|\| asset.useEstimatedAcquisition !== true)` (Q-6 b) · 주석 `:88-92` 고침 |
+| 분리(Q-10 a · 별도 커밋) | `lib/stores/transfer-per-asset-summary.ts` 761 → 611줄 | 결과 매칭 블록 → `lib/stores/transfer-per-asset-result-echo.ts`(102줄 · `assetResultEchoOf`), 단건 취득가액 fallback 체인 → `lib/stores/transfer-per-asset-single-acq.ts`(107줄 · `singleAcqFallback`). 원문을 그대로 옮겼고 테스트는 고치지 않았다 |
+
+엔진·⑨~⑭·⑤ 위젯·①②③(저장값)은 바꾸지 않았다. 남은 플래그는 지우지 않는다 — 매매로 돌아가면 고른 방식이 살아난다.
+
+### 13.2 테스트
+
+- 새 anchor `__tests__/calc/cause-hidden-acq-mode-residue.anchor.test.ts` 38건(R1~R12 · R11 · C1 · C2 · C5) · 화면 anchor `__tests__/calc/cause-hidden-acq-mode-residue.render.test.tsx` 1건(§7.2 — 매매 → 환산 클릭 → 이월과세 클릭 · 플래그 남음 · 라디오 0개 · ⑧ 통과 · route 200 · 169,060,000).
+- **수정 전 실패**: 소스(lib)만 되돌리고 두 파일을 돌리면 39건 중 **32건 실패**(통과 7건은 잔재 없음 기준값 4건 · C1 환산 잔재 · C2 매매 · C5 상가 환산 토글 — 수정 전후 같아야 하는 대조). 화면 anchor는 `expected 'estimated' to be 'actual'`로 실패.
+- 수정 전 실측값(anchor 머리 주석에 기록): 이월과세 토지·주택 환산 400 · 환산 + 숨은 기준시가 133,060,000 · 감정·매매사례 + 1.5억 236,010,000 · 감정(값 없음) 400 → 모두 169,060,000. 신축 토지 400 · 142,766,667 · 181,410,000 → 165,060,000. 다건 400 · 146,366,000 · 259,611,000 → 185,966,000. 함께 양도 주 자산 400 · 396,435,000 · 508,935,000 → 436,935,000. 두 번째 자산 매매사례 잔재 ⑧ 「첫 번째 자산에서만」 → 통과 · 436,935,000. 상가 이월과세 감정·매매사례 236,010,000 → 169,060,000. 이월과세 일반 기준시가 환산 + 감정·매매사례 잔재 234,750,000 → 133,060,000(이 시료는 증여일 평가액 4억이라 §1.2 조사 시료의 194,010,000과 다르다). 신축 건물 안분 옛 키 3억: ⑧ 통과 · ⑫ 400 → ⑧ `buildingStandardPriceAtTransfer` · 두 칸 입력 199,785,000. ⑥(§1.5 표 그대로) → 잔재 없음 행과 같음.
+- **기대값을 바꾼 기존 테스트 2건**(Q-6 b로 전제가 사라짐 — 「④가 잔재로 환산 계산」):
+  - `__tests__/calc/building-std-nonpurchase-apportioned-two-parts.anchor.test.ts` V8‴: 술어 false · 면적 패치 뒤 총액 340,000,000 유지 → **술어 true · 면적 패치 뒤 총액 "" · `acqEstimatedLeaf().isEstimated` false**.
+  - `__tests__/calc/building-std-donor-built-apportioned-two-parts.anchor.test.ts` DB8c(계획서 C6에 없던 같은 전제의 짝): 신축 잔재 술어 false → **true**.
+- 뮤테이션(각각 원복 · `git diff` 일치 확인 · 대상 6파일 113건): M1 9건 실패(R6·R10 신축·R12·V8‴·DB8c) · M2 32건 · M3 8건(C3 두 파일 — 계획서 P4와 같은 8건) · M4 1건(C5) · M5 4건(R7) · M6a 3건 · M6b 1건 · M6c 1건 · M6d 2건(R10) · M7 1건(R9) · M8 19건(R3·R4 등) · M9 4건(R12·V8‴·DB8c). **12개 모두 잡혔다.** M6a~d는 분리 커밋 뒤 새 위치에서 다시 돌려 같은 결과.
+- 회귀: 관련 491파일(carryover·신축·acq-estimated·pre1990·successor·redev·commercial·per-asset·two-parts 등) 전부 통과. 분리 뒤 사이드바 관련 76파일 1,448건 통과. 전체 `__tests__/{calc,components,api,lib,stores,tax-engine}` 5,894파일을 150개씩 40회 — **실패 0**(5,893파일 통과 · 1파일 기존 skip · 76,679건 통과). `npx tsc --noEmit -p .` 0건.
+- E2E `e2e/carryover-stale-acq-mode-flag.spec.ts`(§7.3): 매매 토지 환산 + 기준시가 시드 → 「이월과세(증여)」 클릭 → 플래그 남음 · 라디오 0개 → 이월과세 블록 값 주입 → 계산 → 요청 본문 `["actual", false, undefined]`. 수정 후 통과(`E2E_PORT=3102 … --retries=0 --workers=1`) · 소스를 되돌리면 `["estimated", true, 100000000]`으로 실패.
+- madge(`--circular --extensions ts,tsx --ts-config tsconfig.json lib components app`): 기본 1,213 → 1,214(수정 커밋) → 1,217(분리 커밋). 늘어난 4개는 모두 `import type` 간선(새 leaf의 `AssetForm` · 분리 파일의 `TransferAPIResult`)으로 닫히는 고리다. 타입 import를 빼고 센 런타임 고리(`.madgerc` `skipTypeImports`)는 **126 → 126 → 126** — 늘지 않았다.
+
+### 13.3 남은 한계
+
+- Q-5: 엔진 방어선(`buildInputB`·`inputABase`)은 없다 — API를 직접 부르면 잔재가 여전히 세액을 바꾼다(V-7).
+- Q-7: 1990 래치 F3·F4는 별건.
+- Q-9: 다건 완성도 `calcPropertyCompletion`(`lib/calc/multi-transfer-tax-validate.ts:107`)은 원시 `useEstimatedAcquisition`을 읽는다 — 표시 전용(배지·탭).
+- V-15: 감정 잔재 + 자산 단위 `fixedAcquisitionPrice` 칸 값이 있으면 ⑥ 취득가액은 그 칸 값(1.5억)을 보인다(필요경비 pending만 풀린다 — anchor R10 마지막 행이 고정). 신축은 그 칸이 신축비용이라 맞다.
+- V-14: 세 원시 플래그의 소비처 전수는 확인하지 않았다 — 이번에 고친 곳은 §4.2 목록뿐이다.
+- V-5(상가 × 이월과세 × 환산 토글 ON의 법령·엔진 동작)·V-10(P4 B)·V-1·V-3·V-4는 그대로 확인 필요.
+- 브라우저 확인은 Playwright E2E 1건(§7.3)으로만 했다. 다건 화면·사이드바 표시는 jsdom·순수 함수 anchor로만 확인했다.
+
+### 13.4 리뷰 후속 — §164⑨ 공익수용·공매 칸(⑤)과 검증(⑧)도 남은 환산 플래그를 읽고 있었다
+
+**리뷰 지적(확인함)**: §5의 「⑤ = ④ = ⑧이 남은 플래그를 읽지 않는다」가 §164⑨ 게이트에서는 지켜지지 않았다. ⑧ 어댑터 `exprFactsFromAsset`(`lib/calc/transfer-tax-validate-expropriation.ts` 구 `:50`)이 원시 `useEstimatedAcquisition`을 그대로 넘겼고, 같은 사실을 ⑤ 칸 노출(`isExprPerSqmShown`) · ⑧ 필수 검사(원/㎡·주택 총액·토지분 총액·공매) · ④ 보상액 전송 게이트(`exprCompensationSendGates`)가 썼다. ⑤ `ExpropriationBlock.tsx` 구 `:73`·`:76`과 `AuctionBlock.tsx` 구 `:54`도 원시 플래그를 직접 읽었다. 이 PR 뒤 ④는 이월과세(증여자 실가)·신축 자산에 환산을 보내지 않으므로(엔진 `applyExpropriationValuation`은 `!useEstimatedAcquisition`이면 null) 남은 플래그로 칸이 열리고 ⑧이 값을 요구해도 그 값은 계산에 쓰이지 않았다.
+
+수정 전 실측(anchor로 고정 — 시료는 §13.2와 같다 · 양도원인 공익수용 또는 공매·경락 토글):
+
+| 자산 | 잔재 | 수정 전 ⑧ | 수정 후 |
+|---|---|---|---|
+| 이월과세 토지 × 공익수용 | 환산 / 환산 + 숨은 기준시가 | `compensationPerSqm` 차단 | 통과 · 169,060,000(잔재 없음과 같음) |
+| 이월과세 토지 × 공매·경락 | 같음 | `auctionPrice` 차단 | 통과 · 169,060,000 |
+| 신축 토지 × 공익수용 / 공매·경락 | 같음 | `compensationPerSqm` / `auctionPrice` 차단 | 통과 · 165,060,000 |
+| 이월과세 주택 × 공익수용 | 같음 | `housingCompensationTotal` 차단 | 통과 · 169,060,000 |
+| ⑤ 이월과세·신축 토지 · 이월과세 주택 | 환산 | 원/㎡(또는 주택 총액) 칸·공매 토글 보임 | 숨김(매매 대조는 보임) |
+| ⑤ 신축 건물 × 토지 취득일 분리 | 환산 | 토지분 보상 총액 칸 보임 | 숨김(매매 대조는 보임) |
+
+**리뷰 처방을 그대로 쓰지 않은 부분**: 처방은 「`visibleAssetAcqFlags(asset).useEst`로 바꾼다」였다. 그대로 바꾸면 회귀 확인에서 `__tests__/components/carryover-donor-built-164-9-results.ui.anchor.test.tsx` 7건이 깨졌다(수용·공매 가산세 기준 75,000,000 → 56,250,000 · 특례 문구 사라짐). 이 시료는 이월과세 「증여자 취득가액 모름 · 일반 기준시가 환산」(`isCarryoverGeneralEstimation`)이다. 이 갈래에서는 ④가 최상위 `useEstimatedAcquisition: true`를 보내고(`transfer-tax-api.ts:419` `isCarryoverGeneral ? true`) 엔진이 §164⑨ 특례를 실제로 건다. 즉 자산 플래그를 읽는 것이 「잔재를 읽는 것」이 아니라 ④와 같은 판정이다. 그래서 게이트 함수를 하나 두고 이 갈래만 종전대로 둔다.
+
+| 층 | 파일:줄 | 내용 |
+|---|---|---|
+| 새 함수 | `lib/calc/transfer-tax-validate-expropriation.ts:46` `exprUsesEstimated` | `isCarryoverGeneralEstimation(asset) ? 원시 플래그 : visibleAssetAcqFlags(asset).useEst` |
+| ⑧ · ④ 전송 게이트 · ⑤ `isExprPerSqmShown` | 같은 파일 `:64`(`exprFactsFromAsset`) | 위 함수를 쓴다 |
+| ⑤ | `components/calc/transfer/ExpropriationBlock.tsx:75-79` · `components/calc/transfer/AuctionBlock.tsx:56` | 원시 플래그 대신 같은 함수 |
+
+엔진·⑨~⑭·①②③은 바꾸지 않았다. ⑫ 어댑터(`lib/api/transfer-tax-schema-required-refines-2a.ts:189`)는 이월과세를 환산으로 보지 않는다(⑧보다 좁음 — 막다른 길 없음, 종전과 같다). 신축은 ④가 이제 `false`를 보내 ⑫도 요구하지 않는다.
+
+테스트:
+- 기존 anchor 파일에 [R13] 7건(`__tests__/calc/cause-hidden-acq-mode-residue.anchor.test.ts:266-`) · 화면 anchor 파일에 ⑤ 2건(`__tests__/calc/cause-hidden-acq-mode-residue.render.test.tsx:85-`). [R13] 대조 3건: 매매 토지 환산 × 수용은 지금대로 `compensationPerSqm` 요구 · 상가 이월과세 환산 토글(보인다 — Q-3 a)도 지금대로 요구 · 이월과세 일반 기준시가 환산 + 자산 플래그는 `compensationPerSqm`·`auctionPrice`를 지금대로 요구하고, 자산 플래그가 없으면 지금처럼 닫혀 있다.
+- **수정 전 실패**: 소스 3파일만 되돌리고 두 anchor 파일 + 위 donor-built 파일을 돌리면 57건 중 **7건 실패**(R13 5건 · ⑤ 2건). 대조와 donor-built 파일은 수정 전후 모두 통과.
+- 뮤테이션(각각 원복 · `git diff` 일치 확인 · 대상 3파일): MX1 ⑧ 어댑터를 원시 플래그로 → 6건 실패 · MX2 `ExpropriationBlock`의 `useEst`를 원시 플래그로 → 2건 · MX3 `AuctionBlock` → 1건 · MX4 `:79` 토지분 총액 게이트만 → 1건(처음에는 0건이라 ⑤ 신축 건물 분리 행을 추가했다) · MX5 `:76` 주택 총액 게이트만 → 1건 · MX6 리뷰 처방 그대로(`visibleAssetAcqFlags`만) → 8건(donor-built 7건 + 대조 1건) · MX7 일반 기준시가 환산이면 플래그 없이도 연다 → 1건(대조 「플래그 없으면 닫힘」 — 처음에는 0건이라 추가했다). **7개 모두 잡혔다.**
+- madge(`--circular … lib components app`): 수정 전 1,217 → 수정 후 1,217, 고리 목록도 같다(정렬 diff 0줄). 새 import는 `transfer-tax-validate-expropriation.ts` → `asset-acq-mode-hidden.ts`(leaf) · `carryover-general-estimation.ts`, 컴포넌트 2개 → `transfer-tax-validate-expropriation.ts`(이미 import하던 파일).
+- `npx tsc --noEmit -p .` 0건. 기대값을 바꾼 기존 테스트 없음.
+- 회귀: §164⑨ 관련 237파일(`ExpropriationBlock`·`AuctionBlock`·`validate-expropriation`·`isAuctionTransfer`·`public_expropriation` 등을 읽는 테스트) 통과(위 donor-built 7건은 처방 그대로일 때만 실패 — 현재 통과). 전체 `__tests__/{calc,components,api,lib,stores,tax-engine}` 5,894파일을 150개씩 40회 — 76,664건 통과 · 24건 실패(12파일, 모두 `Test timed out in 5000ms` · 같은 기계에서 다른 세션의 vitest가 돌아 load 60~87) → 그 12파일만 다시 돌려 **322건 모두 통과**. 1파일 기존 skip.
+- E2E `e2e/carryover-stale-acq-mode-flag.spec.ts`(§7.3) 다시 통과(`E2E_PORT=3102 … --retries=0 --workers=1`). 공익수용·공매 화면 E2E는 새로 만들지 않았다 — ⑤는 jsdom 화면 anchor 2건으로만 확인했다.
+
+남은 한계(이번에 고치지 않음 · 확인 필요):
+- **이월과세 일반 기준시가 환산 × §164⑨는 자산 플래그가 있어야 칸이 열린다** — 그 플래그는 이월과세 화면에 라디오가 없어 사용자가 켤 수 없다(매매에서 켜고 원인을 바꾼 잔재로만 생긴다). 플래그가 없으면 ④가 환산을 보내 엔진이 특례를 걸 수 있는데도 ⑤가 칸을 열지 않아 보상액이 실리지 않는다(이 PR 전부터 같다 · 위 대조가 「닫힘」을 고정). 플래그 없이 `isCarryoverGeneralEstimation`만으로 여는지는 사용자 결정이 필요하다 — 열면 수용·공매 양도분에 새 필수 칸이 생기고 세액이 바뀐다. donor-built 테스트(`carryover-donor-built-164-9-results.ui.anchor.test.tsx:126` 주석 「자산 단위 환산 토글이 켜져야 … 칸이 열리고」)도 이 플래그를 전제로 한다.
+- **같은 부류의 다른 소비처(관찰 · V-14)**: 신축 건물 × 토지 취득일 분리 × 남은 환산 플래그에서 ⑧ `transfer-tax-validate-split.ts:311-321`(`effectivePartAcqMode` → `requiresAcqStdPricePart`)이 `buildingStandardPriceAtAcq`를 요구한다(잔재 없음은 `buildingAcquisitionPrice`부터 묻는다 — throwaway probe, 지움). 파트 방식 fallback이 원시 플래그를 읽는 것으로 보이나 ④·엔진에서 그 값이 쓰이는지는 재지 않았다 — 확인 필요.

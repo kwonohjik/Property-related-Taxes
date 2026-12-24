@@ -12,6 +12,7 @@
 
 import type { StatementItem } from "./DetailedStatementHelpers";
 import type { RedevelopmentResult } from "@/lib/tax-engine/types/transfer-redevelopment.types";
+import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import type { LthdExclusionReason } from "@/lib/tax-engine/legal-codes/transfer";
 import { LTHD_EXCLUSION_LABEL } from "@/lib/tax-engine/legal-codes/transfer";
 import { REDEVELOPMENT } from "@/lib/tax-engine/legal-codes/transfer-house";
@@ -489,3 +490,16 @@ function applyLthdExclusionOverride(
   }
 }
 
+/**
+ * 재개발 분기 라벨의 주체·청산금 방향 — 폼 자산에서 도출(단건 덮어쓰기와 합산 명세서 재개발 자산 행이 같은 규칙을 쓴다).
+ * 주체: `right_to_move_in` 자산 또는 `redevSubject = "right"` → 입주권. 방향: 입력이 「납부」·「수령」일 때만.
+ */
+export function redevLabelContext(
+  asset: Pick<AssetForm, "assetKind" | "redevSubject" | "redevSettlementDirection"> | undefined,
+): { subject: "apt" | "right"; settlementDirection: "pay" | "receive" | undefined } {
+  const dir = asset?.redevSettlementDirection;
+  return {
+    subject: asset?.assetKind === "right_to_move_in" || asset?.redevSubject === "right" ? "right" : "apt",
+    settlementDirection: dir === "pay" || dir === "receive" ? dir : undefined,
+  };
+}

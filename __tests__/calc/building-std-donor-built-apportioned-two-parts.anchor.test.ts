@@ -214,9 +214,11 @@ describe("[DB8] 자산 단위 환산 플래그 잔재 — 이월과세 건물은
     expect(r.body.standardPriceAtTransferForApportion).toBe(340_000_000);
     expect([r.determined, r.penalty]).toEqual([184_604_100, 2_343_750]);
   });
-  it("DB8c 대조 — 신축(본인 건축)의 잔재는 계속 범위 밖(④가 환산으로 계산 · 숨은 분모 보존)", () => {
+  // 2026-12-24 기대값 변경(계획서 carryover-actual-stale-estimated-flag Q-6 b): 종전 「신축 잔재는 범위 밖(false) — ④가 환산으로 계산」 → true.
+  //   신축(자가건축) 화면에도 자산 단위 산정 방식 라디오가 없고 ④가 잔재를 읽지 않게 됐다(Q-1 a) — 이월과세와 같은 쪽이다.
+  it("DB8c 신축(본인 건축)의 잔재도 이월과세처럼 범위 안 — ④가 잔재를 읽지 않는다", () => {
     const n = built(false, { acquisitionCause: "newConstruction", ...RES, standardPriceAtTransfer: "340000000" });
-    expect(buildingStdTransferTwoPartsApplies(n)).toBe(false);
+    expect(buildingStdTransferTwoPartsApplies(n)).toBe(true);
   });
 });
 

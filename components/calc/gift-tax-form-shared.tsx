@@ -614,6 +614,7 @@ export function Step2({
     <div className="space-y-6">
       <ExemptionChecklist
         category="gift"
+        giftDate={form.giftDate || undefined}
         value={form.exemptionItems}
         onChange={(items) => set({ exemptionItems: items })}
       />

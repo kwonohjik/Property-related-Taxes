@@ -6,6 +6,7 @@
 
 import { applyRate, safeMultiplyThenDivide } from "./tax-utils";
 import type { TransferTaxResult } from "./transfer-tax";
+import type { SplitPartKey } from "./transfer-tax-split-part-seeds";
 import type { ReducibleIncomeBucket } from "./types/transfer-result.types";
 import type { ReductionClauseRow, TransferTaxItemInput } from "./types/transfer-aggregate.types";
 import type { ClauseTaxEcho } from "./transfer-tax-aggregate-group-tax";
@@ -103,7 +104,8 @@ export interface PerClauseContext {
   capToTaxBase?: boolean;
 }
 
-export type PartKind = "land" | "building" | "non_business_land" | "housing";
+/** 파트 식별자 — 토지·건물 파트는 종류, 다필지 필지별 세율 파트는 종류 + 필지 이름(`splitPartKeyOf`). */
+export type PartKind = SplitPartKey;
 
 /**
  * 감면 자산이 §90① A·D를 읽을 **호 버킷**.

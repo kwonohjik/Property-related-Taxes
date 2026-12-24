@@ -263,6 +263,9 @@ const passbookPeriodTotalsSchema = z.object({
   netWithdrawal: z.number().int().nonnegative(),
 });
 
+/** 채무의 채권자 구분 — 부표 4 기입용, 세액 영향 없음 */
+const presumedLenderSchema = z.enum(["institution", "other"]);
+
 export const presumedInheritanceItemSchema = z.object({
   id: z.string().min(1),
   category: z.enum(["real_estate", "deposit", "other_asset", "financial_debt"]),
@@ -271,6 +274,20 @@ export const presumedInheritanceItemSchema = z.object({
   verifiedUseAmount: z.number().nonnegative(),
   // 1년 2억만 발동할 때의 1년 이내분 확인 금액 — 조건·상한은 inheritanceTaxInputSchema superRefine(presumedItemIssue)
   verifiedUseAmountWithin1Y: z.number().nonnegative().optional(),
+  // 재산별 명세 — 날짜·금액 오류는 superRefine(presumedItemIssue). 여기 없으면 조용히 지워진다
+  rows: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        name: z.string(),
+        receivedDate: z.string(),
+        amount: z.number().nonnegative(),
+        verifiedUseAmount: z.number().nonnegative(),
+        lender: presumedLenderSchema.optional(),
+      }),
+    )
+    .optional(),
+  lumpLender: presumedLenderSchema.optional(),
   // 통장 거래내역 산출 근거 echo (상증령 §11①2호)
   passbook: z
     .object({ deathDate: z.string(), within1Y: passbookPeriodTotalsSchema, within2Y: passbookPeriodTotalsSchema })
@@ -577,7 +594,7 @@ export const inheritanceTaxInputSchema = z.object({
   if (passbookErr) ctx.addIssue({ code: "custom", path: ["presumedItems"], message: passbookErr });
   // §15 확인 금액 상한·1년 이내분 — ⑧ validatePresumedItem·단계 진행과 같은 술어
   for (const it of d.presumedItems ?? []) {
-    const itemErr = presumedItemIssue(it);
+    const itemErr = presumedItemIssue(it, d.deathDate);
     if (itemErr) ctx.addIssue({ code: "custom", path: ["presumedItems"], message: itemErr });
   }
   // 사전증여 상속인 여부 — 상속세 합산기간(상증법 §13① 1호 10년·2호 5년)을 가른다. 엔진은

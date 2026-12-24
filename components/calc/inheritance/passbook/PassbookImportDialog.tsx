@@ -217,6 +217,12 @@ export function PassbookImportDialog({
                 <PassbookFormula breakdown={result.breakdown} />
               </ToneCard>
 
+              {item.rows && (
+                <p className="text-xs text-muted-foreground" data-testid="passbook-rows-kept">
+                  유가증권 처분 명세 {item.rows.length}건은 바꾸지 않고 그대로 둡니다.
+                </p>
+              )}
+
               {needsMode && (
                 <RadioCardGroup
                   name="passbook-apply-mode"
@@ -228,7 +234,7 @@ export function PassbookImportDialog({
                   onChange={setMode}
                   options={[
                     { value: "add", label: `이미 입력한 ${won(other1Y + other2Y)}에 더하기`, testId: "passbook-mode-add" },
-                    { value: "replace", label: "지우고 통장 계산 결과로 바꾸기", testId: "passbook-mode-replace" },
+                    { value: "replace", label: "합계 칸 금액을 지우고 통장 계산 결과로 바꾸기", testId: "passbook-mode-replace" },
                   ]}
                 />
               )}

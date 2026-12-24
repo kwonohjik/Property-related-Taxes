@@ -32,6 +32,20 @@ import type { AssetForm, ParcelFormItem } from "@/lib/stores/calc-wizard-asset";
 import { fieldError } from "./transfer-tax-validate-field";
 import { normalizeBuildingCauseInputs } from "./transfer-land-part-cause";
 import { preDeemedExprFacts } from "./expropriation-pre-deemed-facts";
+import { visibleAssetAcqFlags } from "./asset-acq-mode-hidden";
+import { isCarryoverGeneralEstimation } from "./carryover-general-estimation";
+
+/**
+ * §164⑨ 게이트의 「환산」 사실 — ⑧ 어댑터 · ④ 전송 게이트 · ⑤ `ExpropriationBlock`·`AuctionBlock`이 같은 함수를 본다.
+ *
+ * 이월과세(증여)·신축(자가건축)에 남은 자산 단위 환산 플래그는 읽지 않는다 — ④가 엔진에 환산을 보내지 않아 특례가 발동하지 않는데
+ * 칸을 열고 요구하면 「넣어도 쓰이지 않는 필수 칸」이 된다(`visibleAssetAcqFlags` · 계획서 carryover-actual-stale-estimated-flag §13.4).
+ * 이월과세 「증여자 취득가액 모름 · 일반 기준시가 환산」은 예외 — ④가 최상위 환산을 보내 엔진이 특례를 건다(`isCarryoverGeneralEstimation`).
+ * 그 갈래는 종전대로 자산 플래그를 읽는다(그 플래그 없이 칸을 여는지는 확인 필요 — 같은 절).
+ */
+export function exprUsesEstimated(asset: AssetForm): boolean {
+  return isCarryoverGeneralEstimation(asset) ? !!asset.useEstimatedAcquisition : visibleAssetAcqFlags(asset).useEst;
+}
 
 /**
  * ⑧ 어댑터 — `AssetForm` → 게이트 사실. 판정은 `expropriation-required-gate.ts`가 한다
@@ -47,7 +61,7 @@ function exprFactsFromAsset(asset: AssetForm, formTransferDate: string | undefin
     isMixedUse: asset.assetKind === "housing" && !!asset.isMixedUseHouse,
     transferCause: asset.transferCause,
     transferDate: formTransferDate,
-    useEstimatedAcquisition: !!asset.useEstimatedAcquisition,
+    useEstimatedAcquisition: exprUsesEstimated(asset),
     parcelMode: !!asset.parcelMode,
     // 화면에 없는 stale 분리 입력(상속·증여 호스트)은 「분리 없음」 — ④가 보내지 않는 축을 ⑧이 읽으면 막다른 오류가 된다.
     separateLandAcquisition: splitActive,

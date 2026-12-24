@@ -3,6 +3,7 @@ import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { preDeemedExprFacts } from "@/lib/calc/expropriation-pre-deemed-facts";
+import { exprUsesEstimated } from "@/lib/calc/transfer-tax-validate-expropriation";
 import {
   isAuctionEligibleAssetKind,
   EXPR_VALUATION_MIN_TRANSFER_DATE,
@@ -51,7 +52,8 @@ export function AuctionBlock({
   const show =
     isAuctionEligibleAssetKind(asset.assetKind) &&
     // 의제취득일 전 상속·증여 ③도 환산이라 2호가 분모에 걸린다(Q-10 A) — ⑧ `exprAuctionGate`와 같은 사실.
-    (asset.useEstimatedAcquisition || preDeemedExprFacts(asset, transferDate, false).preDeemedConversion) &&
+    //   환산 사실은 ⑧ 어댑터와 같은 함수 — 이월과세·신축의 잔재 플래그는 ④가 무시하므로 읽지 않는다.
+    (exprUsesEstimated(asset) || preDeemedExprFacts(asset, transferDate, false).preDeemedConversion) &&
     !unsupportedPath &&
     !!transferDate &&
     transferDate >= EXPR_VALUATION_MIN_TRANSFER_DATE;

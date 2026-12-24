@@ -135,6 +135,24 @@ test.describe("통장 거래내역 → 추정상속재산", () => {
     await expect(page.getByTestId("passbook-dialog")).toBeHidden();
     await expect(within1Y).toHaveValue((net + 500_000_000).toLocaleString("ko-KR"));
 
+    // 유가증권 처분 명세는 통장을 다시 적용해도 그대로 남아 따로 더해진다
+    await editor.getByTestId("presumed-row-add").click();
+    await editor.getByLabel("1번째 행 재산명").fill("주식");
+    const received = editor.getByTestId("presumed-row-date-0");
+    await received.getByLabel("연도").fill("2022");
+    await received.getByLabel("월", { exact: true }).fill("12");
+    await received.getByLabel("일", { exact: true }).fill("10");
+    await editor.getByTestId("presumed-row-amount-0").fill("120000000");
+    await page.getByTestId("passbook-open").click();
+    await expect(page.getByTestId("passbook-rows-kept")).toContainText("유가증권 처분 명세 1건은 바꾸지 않고 그대로 둡니다");
+    await expect(page.getByTestId("passbook-apply-mode")).toHaveCount(0);
+    if ((await confirm.getAttribute("aria-checked")) !== "true") await confirm.click();
+    await page.getByTestId("passbook-apply").click();
+    await expect(page.getByTestId("passbook-dialog")).toBeHidden();
+    await expect(within1Y).toHaveValue((net + 500_000_000).toLocaleString("ko-KR"));
+    await expect(editor.getByTestId("presumed-row-period-0")).toHaveText("1년 이내");
+    await expect(editor.getByTestId("presumed-period-totals")).toContainText(`1년 이내 ${(net + 620_000_000).toLocaleString("ko-KR")}`);
+
     await page.getByRole("dialog").getByRole("button", { name: "닫기" }).click();
     await page.getByRole("button", { name: "이전", exact: true }).click();
     await fillDateAndVerify(page, { year: "2023", month: "5", day: "1" });

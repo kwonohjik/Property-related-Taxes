@@ -17,8 +17,6 @@
 import { addDays } from "./utc-date";
 import { TRANSFER } from "./legal-codes";
 import {
-  applyRate,
-  calculateHoldingPeriod,
   safeMultiplyThenDivide,
   computeEstimatedDeduction,
 } from "./tax-utils";
@@ -27,7 +25,8 @@ import type { TransferTaxInput } from "./types/transfer.types";
 import type { ExpropriationValuationDetail } from "./transfer-tax-expropriation-valuation";
 import { estimatedDeductionRate } from "./legal-codes/transfer-nbl";
 import { multiplyByArea } from "@/lib/tax-engine/area-utils";
-import { table1RateAt } from "./data/lthd-table1-era";
+import { resolveParcelLthd, sumParcelNblParts, type ParcelLthd } from "./multi-parcel-lthd";
+import type { NblPartLthdDetail } from "./types/transfer-result.types";
 import { resolveParcelSec163_9, type ParcelSec163_9Detail } from "./multi-parcel-sec163-9";
 
 // ============================================================
@@ -146,8 +145,14 @@ export interface ParcelResult {
   longTermHoldingRate: number;
   /** 장기보유특별공제액 (원) */
   longTermHoldingDeduction: number;
+  /** 비사업용 토지 연혁(2016.1.1. 전 양도 배제 · 2016년 양도 기산 단서)이 걸린 필지의 공제 근거 문구 — 있을 때만 */
+  lthdBasis?: string;
   /** 양도소득금액 (원) = transferGain - longTermHoldingDeduction */
   transferIncome: number;
+  /** 한 필지 중 일부만 비사업용일 때 두 부분의 양도소득금액(합 = `transferIncome`) — 필지별 세율 파트의 재료 */
+  nblPartIncome?: { nonBusiness: number; business: number };
+  /** 필지 취득일로 정한 적용 세율 문구 — 필지마다 세율 판정이 갈린 자산에만 있다(표시 전용 · `parcelRateBasisText`) */
+  rateBasis?: string;
   /** 환산 방식에서의 취득기준시가 합계 (standardAtAcq, 표시용) */
   standardAtAcq?: number;
   /**
@@ -216,6 +221,8 @@ export interface MultiParcelInput {
    * 종전에는 필지 칸만 읽어 이 몫이 사라졌다(계획서 docs/00-pm/parcel-bundled-common-expense.plan.md F-1 · Q-1 a).
    */
   commonTransferExpense?: number;
+  /** 비사업용 면적비율(정밀판정 반영 후) — 1이면 전량, 비사업용이 아니면 없다. 필지별 장기보유특별공제 규칙이 갈린다. */
+  nonBusinessLandRatio?: number;
 }
 
 export interface MultiParcelResult {
@@ -229,6 +236,8 @@ export interface MultiParcelResult {
   totalLongTermHoldingDeduction: number;
   /** 총 양도소득금액 (원) */
   totalTransferIncome: number;
+  /** 부분 비사업용 자산의 파트별 장기보유특별공제 합계 — 두 파트의 공제 규칙이 갈릴 때만 */
+  nblPartLthd?: NblPartLthdDetail;
   /** 경고 메시지 (양도손실 필지 발생 등) */
   warnings: string[];
 }
@@ -258,16 +267,6 @@ function resolveEffectiveAcquisitionDate(parcel: ParcelInput): {
   };
 }
 
-/**
- * 일반 토지 장기보유특별공제율 계산.
- * 표1 — 양도일 시행본(2019-01-01 전 단계표, 이후 연 2%·30% 한도). 3년 미만이면 0%.
- * 미등기이면 항상 0%.
- */
-function calcLandLongTermRate(holdingYears: number, isUnregistered: boolean, transferDate?: Date): number {
-  if (isUnregistered) return 0;
-  return table1RateAt(holdingYears, transferDate);
-}
-
 // ============================================================
 // 메인 함수: calculateMultiParcelTransfer
 // ============================================================
@@ -289,6 +288,8 @@ function calcLandLongTermRate(holdingYears: number, isUnregistered: boolean, tra
  */
 export function calculateMultiParcelTransfer(input: MultiParcelInput): MultiParcelResult {
   const { totalTransferPrice, transferDate, parcels } = input;
+
+  const parcelLthds: ParcelLthd[] = [];
 
   // P-1: 총 양도 면적 합산 (면적 안분 분모)
   const totalArea = parcels.reduce((sum, p) => sum + p.transferArea, 0);
@@ -470,10 +471,16 @@ export function calculateMultiParcelTransfer(input: MultiParcelInput): MultiParc
     // P-4: 장기보유특별공제 (보유기간 기산일: effectiveAcquisitionDate 익일)
     // 장기보유특별공제는 §95②상 **양도차익에 공제율을 곱한 금액**이므로 차손 필지에는 없다.
     // (차손에 공제율을 곱하면 손실이 줄어 통산액이 왜곡된다.)
-    const holding = calculateHoldingPeriod(effectiveAcquisitionDate, transferDate);
-    const holdingYears = holding.years;
-    const longTermHoldingRate = calcLandLongTermRate(holdingYears, parcel.isUnregistered ?? false, transferDate);
-    const longTermHoldingDeduction = rawGain > 0 ? applyRate(rawGain, longTermHoldingRate) : 0;
+    // 표1(미등기 0%) + 비사업용 토지 연혁은 `multi-parcel-lthd.ts`.
+    const lthd = resolveParcelLthd({
+      gain: rawGain,
+      acquisitionDate: effectiveAcquisitionDate,
+      transferDate,
+      isUnregistered: parcel.isUnregistered ?? false,
+      nonBusinessLandRatio: input.nonBusinessLandRatio,
+    });
+    parcelLthds.push(lthd);
+    const { holdingYears, rate: longTermHoldingRate, deduction: longTermHoldingDeduction } = lthd;
 
     // 양도소득금액 — 차손 필지는 음수 그대로 넘겨 합산 단계에서 통산된다.
     const transferIncome = rawGain > 0 ? Math.max(0, rawGain - longTermHoldingDeduction) : rawGain;
@@ -495,7 +502,11 @@ export function calculateMultiParcelTransfer(input: MultiParcelInput): MultiParc
       holdingYears,
       longTermHoldingRate,
       longTermHoldingDeduction,
+      ...(lthd.basis ? { lthdBasis: lthd.basis } : {}),
       transferIncome,
+      ...(lthd.nblParts
+        ? { nblPartIncome: { nonBusiness: lthd.nblParts.nonBusinessGain - lthd.nblParts.nonBusinessDeduction, business: lthd.nblParts.businessGain - lthd.nblParts.businessDeduction } }
+        : {}),
       standardAtAcq,
       standardAtTransfer,
       effectiveAcquisitionArea,
@@ -524,8 +535,10 @@ export function calculateMultiParcelTransfer(input: MultiParcelInput): MultiParc
     parcelResults.reduce((sum, r) => sum + r.transferIncome, 0),
   );
 
+  const nblPartLthd = sumParcelNblParts(parcelLthds, transferDate);
   return {
     parcelResults,
+    ...(nblPartLthd ? { nblPartLthd } : {}),
     totalTransferPrice,
     totalTransferGain,
     totalLongTermHoldingDeduction,

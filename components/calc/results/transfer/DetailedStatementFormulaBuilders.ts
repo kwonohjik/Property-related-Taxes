@@ -23,9 +23,15 @@ import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { ALLOCATION_DENOMINATOR_ZERO_FULL_NOTICE, ALLOCATION_NONPOSITIVE_DENOMINATOR_BELOW_FULL_RATE_NOTICE } from "@/lib/tax-engine/transfer-reductions/new-99-3";
 import { selfBuiltPenaltyBasisFormula } from "@/lib/tax-engine/transfer-tax-self-built-display";
 import type { PerPropertyBreakdown } from "@/lib/tax-engine/types/transfer-aggregate.types";
-import { LOSS_OFFSET_PART_LABEL } from "@/lib/tax-engine/transfer-tax-split-display";
+import { lossOffsetPartName } from "@/lib/tax-engine/transfer-tax-split-display";
+import type { LossOffsetGiverPart } from "@/lib/tax-engine/transfer-tax-split-display";
 import { lthdRemainderText } from "@/lib/tax-engine/lthd-same-piece";
 import { resolveBreakdownLthdExclusionLabel } from "./filing-form-codes";
+import { resolveLthdFilingKind } from "./filing-form-codes";
+import { breakdownFilingCodeSource } from "./filing-form-codes";
+import { TRANSFER_REDUCTION_ARTICLE } from "@/lib/tax-engine/legal-codes/transfer";
+import { buildRedevPerAssetForLthd } from "./DetailedStatementRedevelopmentBuilders";
+import type { RedevBranch } from "./DetailedStatementRedevelopmentBuilders";
 
 /**
  * 엔진 §95③ 12억 초과 안분 STEP formula(문자열)를 Frac 분수 표기로 변환 (PR #746 표준).
@@ -115,8 +121,49 @@ function fbSliceLthFormula(d: NonNullable<PerPropertyBreakdown["fbLthdDetail"]>,
   return `${terms.join(" + ")} = ${fmt(lth)}${cap} (가업상속공제 적용분·비적용분 부분별 공제 — ${TRANSFER_FB_LTHD.SLICE_DEDUCTION})`;
 }
 
+/** 분기 행 라벨 `${prefix} (${legal})`에서 끝의 조문 괄호 하나를 짝 맞춰 떼어 낸다 — legal 안에 괄호가 겹쳐도(「(§166⑤1호 (취득일~인가일 기산))」) 통째로. */
+function stripTrailingParenGroup(label: string): string {
+  if (!label.endsWith(")")) return label;
+  let depth = 0;
+  for (let i = label.length - 1; i >= 0; i--) {
+    if (label[i] === ")") depth++;
+    else if (label[i] === "(" && --depth === 0) return label.slice(0, i).trimEnd();
+  }
+  return label;
+}
+
+/**
+ * 재개발·재건축 자산의 합산 명세서 자산 행 — 분기마다 보유기간·공제율이 달라(영 §166⑤) 「공제액 ÷ 과세대상 양도차익」 한 율은
+ * 법정 공제율표에 없는 혼합 율이다(실측 축 B 지분 「× 54.9%」 = 분기 60%·60%·16%). 단건 명세서의 분기별 행(`buildRedevPerAssetForLthd`)과
+ * 같은 라벨·값으로 한 줄에 쓴다. 분기 행 수가 2면 입주권(인가후 기존건물분 제외 — 그 빌더의 규약)이다.
+ * 율은 공제액이 있고 정수 %일 때만 적는다 — 양도차익 없는·미신고 분기(0원)나 조특법 §97의3 임대분 혼합 율(예 0.675)은 금액만(Fable 실측).
+ */
+function redevLthdSummaryFormula(
+  p: PerPropertyBreakdown,
+  redev: NonNullable<PerPropertyBreakdown["redevelopmentDetail"]>,
+  ctx?: { subject: "apt" | "right"; settlementDirection?: "pay" | "receive" },
+): string {
+  const rows = buildRedevPerAssetForLthd(redev, ctx?.subject, ctx?.settlementDirection);
+  const branches: RedevBranch[] = rows.length === 2 ? ["preApproval", "settlement"] : ["preApproval", "postApprovalExistingHouse", "settlement"];
+  const terms = rows.map((r, i) => {
+    const pct = redev[branches[i]].lthdRate * 100;
+    const value = Number(r.value);
+    const rate = value > 0 && Math.abs(pct - Math.round(pct)) < 1e-9 ? ` ${Math.round(pct)}%` : "";
+    return `${stripTrailingParenGroup(r.label)}${rate} ${fmt(value)}`;
+  });
+  const sum = rows.reduce((s, r) => s + Number(r.value), 0);
+  const total = p.longTermHoldingDeduction;
+  // 조특법 §97의3·§97의4 특례 반영 자산 — 신고서 ⑯ 04·05와 같은 판정(`resolveLthdFilingKind`).
+  const kind = resolveLthdFilingKind(breakdownFilingCodeSource(p), true);
+  const special = kind === "rental_97_3" ? ` · ${TRANSFER_REDUCTION_ARTICLE.RENTAL_97_3}① 특례 반영` : kind === "rental_97_4" ? ` · ${TRANSFER_REDUCTION_ARTICLE.RENTAL_97_4}① 추가공제율 반영` : "";
+  return `분기별 공제액 합 — ${terms.join(" + ")} = ${fmt(sum)}${sum === total ? "" : ` → ${fmt(total)}`} (분기마다 보유기간·공제율 상이 — 소득세법 시행령 §166⑤${special})`;
+}
+
 /** 장특공제 = 과세대상양도차익 × 율 */
-export function buildLthFormula(p: PerPropertyBreakdown): string {
+export function buildLthFormula(
+  p: PerPropertyBreakdown,
+  redevCtx?: { subject: "apt" | "right"; settlementDirection?: "pay" | "receive" },
+): string {
   if (p.longTermHoldingDeduction === 0) {
     // 🔴 비과세 자산은 엔진 `transferGain`이 0이라 `<= 0` 하나로 가르면 「차손 자산」으로 찍혔다(비과세와 차손은 전혀 다른 사실 —
     //   위 `buildTaxableGainFormula`와 같은 이유). 비과세 여부를 먼저 본다.
@@ -126,6 +173,7 @@ export function buildLthFormula(p: PerPropertyBreakdown): string {
     if (exclusion) return `0 — ${exclusion}`;
     return p.transferGain <= 0 ? "차손 자산 — 장특공제 미적용" : "보유 3년 미만 또는 비적용 자산";
   }
+  if (p.redevelopmentDetail) return redevLthdSummaryFormula(p, p.redevelopmentDetail, redevCtx);
   const rhBasis = rhPartialBasis(p);
   if (rhBasis) return rhPartialLthFormula(rhBasis, p.longTermHoldingDeduction);
   // RO2612 r2-transfer-changed-02 — 가업상속공제 자산(§95④ 후단)은 부분별 공제율이라 «공제액 ÷ 과세대상양도차익» 혼합율 하나로 적지 않는다(단건 명세서·FB 카드와 같은 축).
@@ -150,7 +198,7 @@ export function buildLthFormula(p: PerPropertyBreakdown): string {
 export function buildIncomeFormula(
   p: PerPropertyBreakdown,
   lossGiven = 0,
-  givenParts: (keyof typeof LOSS_OFFSET_PART_LABEL)[] = [],
+  givenParts: LossOffsetGiverPart[] = [],
 ): string {
   const lth = p.longTermHoldingDeduction;
   // 과세대상양도차익 — 자산별 정본 leaf(`assetTaxableGain`). 종전 인라인 `차익이면 min(gross, …) · 차손이면 gross`는 과세분이 따로 정해진 차손 자산에서 좌변이 우변을 만들지 못했다(R-c10-02).
@@ -168,7 +216,7 @@ export function buildIncomeFormula(
   // **이익 자산**이 자기 파트(대개 건물) 차손을 다른 자산에 준 경우 — 토지·건물은 통산에서 각각의 자산이라(국심2007중3718) 그 차손이
   //   신고 전체의 같은 세율 자산부터 공제된다(영 §167의2①). 자산 양도소득금액(파트 합)에서 이미 뺀 몫이므로 되돌려 더한다(계획서 P2 Q-3).
   if (lossGiven > 0 && p.income > 0) {
-    const who = givenParts.length > 0 ? givenParts.map((k) => LOSS_OFFSET_PART_LABEL[k]).join("·") : "파트";
+    const who = givenParts.length > 0 ? givenParts.map(lossOffsetPartName).join("·") : "파트";
     const recv = received > 0 ? ` − 결손금 통산 ${fmt(received)}` : "";
     return `${base} + ${fmt(lossGiven)}(${who} 양도차손 중 다른 자산의 양도소득금액에서 공제된 몫)${recv} = ${fmt(p.incomeAfterOffset)}`;
   }

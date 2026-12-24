@@ -48,7 +48,19 @@ export function lthdRulesDifferByNblPart(input: TransferTaxInput): boolean {
  * 소득을 나누는 몫이다. 파트별 장특이 없으면 입력을 그대로 둔다.
  */
 export function withNblPartNetShare(input: TransferTaxInput, detail: NblPartLthdDetail | undefined): TransferTaxInput {
-  return detail?.netShare ? { ...input, nonBusinessLandPartShare: detail.netShare } : input;
+  return detail?.netShare ? { ...input, ...nblNetShareFields(detail.netShare) } : input;
+}
+
+/**
+ * 몫을 세율 판정 입력 칸으로 — 몫이 전부면(다필지의 차손 필지가 그 밖의 파트 소득을 모두 없앤 경우) 나눌 파트가 없으므로 전량 비사업용으로 둔다.
+ * 다건 집계(`transfer-tax-aggregate-asset-records.ts`)가 같은 함수를 쓴다.
+ */
+export function nblNetShareFields(
+  share: NonNullable<NblPartLthdDetail["netShare"]>,
+): Pick<TransferTaxInput, "nonBusinessLandAreaRatio" | "nonBusinessLandPartShare"> {
+  return share.numerator >= share.denominator
+    ? { nonBusinessLandAreaRatio: 1, nonBusinessLandPartShare: undefined }
+    : { nonBusinessLandPartShare: share };
 }
 
 const pct = (rate: number): string => `${Number((rate * 100).toFixed(2))}%`;
