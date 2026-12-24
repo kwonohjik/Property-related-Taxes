@@ -14,6 +14,7 @@ import { stockFamilyBusinessInputSchema } from "./stock-transfer-family-business
 import { stockRelatedPartyPriceShape } from "./stock-transfer-tax-schema-related-party-price";
 import { stockTaxedGiftAdjustmentSchema } from "./stock-transfer-tax-schema-taxed-gift";
 import { splitAcquisitionSchema } from "./stock-transfer-split-acquisition-schema";
+import { toOptionalDate } from "./date-coerce";
 
 
 /**
@@ -218,6 +219,23 @@ export const stockTransferInputSchema = z.object({
   facilityStdPriceAtAcquisition: z.number().int().positive().optional(),
   facilityStdPriceAtTransfer: z.number().int().positive().optional(),
   facilityEstimateBasis: z.enum(["sale_case", "appraisal"]).optional(),
+  // 취득 당시 기준시가 산식 입력 — 빠진 값의 판정과 문구는 `facilityRightIssues`(⑧·⑫ 공용)가 맡아 여기서는 모두 선택이다
+  facilityStdPriceSource: z
+    .object({
+      method: z.enum(["first_notice", "sale_price", "nts_ratio", "non_golf_2009", "nts_first_notice"]).optional(),
+      baseAmount: z.number().int().nonnegative().optional(),
+      // 날짜 변환(`coerceDates`)은 route의 try 밖이라 잘못된 날짜를 여기서 막지 않으면 500이 된다
+      baseDate: z
+        .union([z.string(), z.date()])
+        .refine((v) => toOptionalDate(v) !== undefined, "날짜를 확인하세요")
+        .optional(),
+      ntsAtAcquisition: z.number().int().nonnegative().optional(),
+      ntsAt2009: z.number().int().nonnegative().optional(),
+      manualIndexBase: z.number().nonnegative().optional(),
+      manualIndexAcquisition: z.number().nonnegative().optional(),
+      manualIndexTransfer: z.number().nonnegative().optional(),
+    })
+    .optional(),
 
   // 대주주 판정 (시행령 §157) — 2-step
   isMajorShareholder: z.boolean(),

@@ -13,6 +13,7 @@ import { coerceDates } from "@/lib/api/date-coerce";
 import { STOCK_DATE_FIELDS } from "@/lib/api/stock-transfer-date-fields";
 import { buildEngineInput } from "@/lib/api/stock-transfer-engine-input";
 import { calculateStockTransferTax } from "@/lib/tax-engine/stock-transfer/stock-transfer-tax";
+import { withFacilityDateReset } from "@/lib/calc/stock-facility-std-price-form";
 import { isClause9Applicable } from "@/lib/calc/stock-other-asset-scope";
 import { isStockFbCardVisible } from "@/lib/calc/stock-family-business";
 
@@ -146,6 +147,153 @@ describe("폼 → 엔진", () => {
   });
 });
 
+/** 교재: 이택스 골프회원권 — 최초 고시 전 취득(소칙 §81③1호) */
+const etax: F = {
+  acquisitionDate: "2009-06-01",
+  transferTotalPrice: "300,000,000",
+  facilityStdPriceAtAcquisition: "",
+  facilityStdPriceAtTransfer: "250,000,000",
+  facilityStdPriceMode: "formula",
+  facilityHasTransferStd: "yes",
+  facilityFirstNoticePrice: "180,000,000",
+  facilityFirstNoticeDate: "2009-09-01",
+};
+const sale: F = {
+  ...etax,
+  acquisitionDate: "2015-03-10",
+  transferTotalPrice: "200,000,000",
+  facilityStdPriceAtTransfer: "",
+  facilityHasTransferStd: "no",
+  facilitySalePrice: "100,000,000",
+  facilitySaleDate: "2010-06-15",
+};
+const ntsRatio: F = {
+  ...etax,
+  acquisitionDate: "2005-03-02",
+  facilityIsGolf: "yes",
+  facilityHasNtsAtAcquisition: "yes",
+  facilityStd2009Price: "200,000,000",
+  facilityNtsAtAcquisition: "120,000,000",
+  facilityNtsAt2009: "160,000,000",
+};
+const nonGolf: F = {
+  ...etax,
+  acquisitionDate: "2000-06-20",
+  transferTotalPrice: "200,000,000",
+  facilityStdPriceAtTransfer: "150,000,000",
+  facilityIsGolf: "no",
+  facilityStd2009Price: "100,000,000",
+  facilityStd2009NoticeDate: "2009-01-01",
+};
+const ntsFirst: F = {
+  ...etax,
+  acquisitionDate: "1990-03-05",
+  facilityIsGolf: "yes",
+  facilityHasNtsAtAcquisition: "no",
+  facilityNtsFirstNoticePrice: "100,000,000",
+  facilityNtsFirstNoticeDate: "1998-06-01",
+};
+/** 표의 마지막 달(2026.10) 뒤에 양도 — 지수 3개를 모두 직접 넣는다 */
+const manual: F = {
+  ...sale,
+  transferDate: "2026-12-10",
+  filingDate: "2027-02-28",
+  facilityIndexBase: "100",
+  facilityIndexAcquisition: "110.5",
+  facilityIndexTransfer: "130.25",
+};
+const donorFormula: F = {
+  ...carry,
+  donorAcquisitionDate: "2009-06-01",
+  donorAcquisitionMethod: "estimated",
+  donorAcquisitionStdPrice: "1",
+  acquisitionTotalPrice: "290,000,000",
+  transferTotalPrice: "300,000,000",
+  facilityStdPriceAtTransfer: "250,000,000",
+  facilityStdPriceMode: "formula",
+  facilityHasTransferStd: "yes",
+  facilityFirstNoticePrice: "180,000,000",
+  facilityFirstNoticeDate: "2009-09-01",
+};
+
+describe("취득 당시 기준시가 산식", () => {
+  it.each([
+    ["소칙 §81③1호", etax, 14_302_420],
+    ["소칙 §81③2호", sale, 4_395_670],
+    ["부칙 §22①", ntsRatio, 25_160_000],
+    ["부칙 §22②", nonGolf, 14_929_470],
+    ["부칙 §22③", ntsFirst, 61_091_970],
+  ])("W-20 %s — 저장된 폼을 다시 열어도 같다", (_n, patch, tax) => {
+    const f = form(patch as F);
+    expect(run(f).finalTax).toBe(tax);
+    expect(run(normalizeStockFormData(JSON.parse(JSON.stringify(f)))).finalTax).toBe(tax);
+  });
+
+  it("W-21 원재료만 보낸다 — 직접 입력 칸에 남은 값은 싣지 않는다", () => {
+    const body = wire(form({ ...sale, facilityStdPriceAtAcquisition: "1", facilityStdPriceAtTransfer: "2" }));
+    expect(body.facilityStdPriceSource).toEqual({ method: "sale_price", baseAmount: 100_000_000, baseDate: "2010-06-15" });
+    expect("facilityStdPriceAtAcquisition" in body).toBe(false);
+    expect("facilityStdPriceAtTransfer" in body).toBe(false);
+  });
+
+  it("W-22 산식을 끄거나 실지거래가액이면 산식 입력을 보내지 않는다 (S11)", () => {
+    expect("facilityStdPriceSource" in wire(form({ ...etax, facilityStdPriceMode: "direct" }))).toBe(false);
+    expect("facilityStdPriceSource" in wire(form({ ...etax, ...actual }))).toBe(false);
+    expect("facilityStdPriceSource" in wire(form({ ...carry, facilityStdPriceMode: "formula" }))).toBe(false);
+  });
+
+  it("W-23 이월과세 — 증여자 취득일로 구하고 증여자 직접 입력값은 보내지 않는다", () => {
+    const f = form(donorFormula);
+    expect("donorAcquisitionStdPrice" in wire(f)).toBe(false);
+    const r = run(f);
+    expect(r.carryoverDetail?.outcome).toBe("applied");
+    expect(r.acquisitionPrice).toBe(212_138_727);
+    expect(r.facilityStdPriceDetail?.subject).toBe("donor");
+  });
+
+  it("W-24 표에 없는 달 — 지수를 직접 넣어 계산하고, 표에 다 있으면 남은 지수는 보내지 않는다", () => {
+    expect(run(form(manual)).facilityStdPriceDetail).toMatchObject({ indexSource: "manual", atTransfer: 130_250_000 });
+    const inTable = wire(form({ ...manual, transferDate: "2026-10-10" })).facilityStdPriceSource as object;
+    expect("manualIndexBase" in inTable).toBe(false);
+  });
+
+  it("W-25 산식이 생기기 전 이력은 직접 입력으로 열린다", () => {
+    const old = JSON.parse(JSON.stringify(form())) as Record<string, unknown>;
+    for (const k of Object.keys(old)) if (/^facility(StdPriceMode|Has|Is|First|Sale|Std2009|Nts|Index)/.test(k)) delete old[k];
+    const f = normalizeStockFormData(old);
+    expect(f.facilityStdPriceMode).toBe("direct");
+    expect(run(f).finalTax).toBe(38_884_000);
+  });
+
+  it("W-26 날짜가 바뀌면 그 날짜에 딸린 값만 비운다 (S15)", () => {
+    const f = form({ ...ntsRatio, facilityIndexBase: "1" });
+    const next = { ...f, ...withFacilityDateReset(f, { acquisitionDate: "2004-01-01" }) };
+    expect(next).toMatchObject({ facilityNtsAtAcquisition: "", facilityHasNtsAtAcquisition: "", facilityIndexBase: "", facilityIsGolf: "yes", facilityStd2009Price: "200,000,000" });
+    expect(stepErrors(next).map((e) => e.field)).toContain("facilityStdPriceSource.method");
+    const moved = withFacilityDateReset(f, { transferDate: "2026-03-01" });
+    expect(moved).toMatchObject({ facilityIndexBase: "" });
+    expect("facilityNtsAtAcquisition" in moved).toBe(false);
+    expect(withFacilityDateReset(f, { donorDeceased: true })).toEqual({ donorDeceased: true });
+  });
+
+  it("W-27 직접 호출 — 섞어 보내거나 잘못된 날짜·산식·지수면 막는다", () => {
+    const post = (f: F, patch: Record<string, unknown>, source: Record<string, unknown> = {}) => {
+      const body = wire(form(f));
+      const p = schema.safeParse({ ...body, ...patch, facilityStdPriceSource: { ...(body.facilityStdPriceSource as object), ...source } });
+      return p.success ? [] : p.error.issues.map((i) => i.path.join("."));
+    };
+    expect(post(etax, {})).toEqual([]);
+    expect(post(etax, { facilityStdPriceAtAcquisition: 1 })).toContain("facilityStdPriceSource");
+    expect(post(donorFormula, { donorAcquisitionStdPrice: 1 })).toContain("facilityStdPriceSource");
+    expect(post(etax, {}, { baseDate: "2009-13-40" })).toContain("facilityStdPriceSource.baseDate");
+    expect(post(ntsRatio, {}, { baseDate: "2009-13-40" })).toContain("facilityStdPriceSource.baseDate");
+    expect(post(etax, {}, { method: "non_golf_2009" })).toContain("facilityStdPriceSource.method");
+    expect(post(ntsRatio, {}, { method: "first_notice" })).toContain("facilityStdPriceSource.method");
+    expect(post(etax, {}, { manualIndexBase: 100 })).toContain("facilityStdPriceSource.manualIndexBase");
+    expect(post(actual, {}, { method: "first_notice" })).toContain("facilityStdPriceSource");
+  });
+});
+
 describe("⑧ ↔ ⑫", () => {
   const cases: Array<[string, F, string | null]> = [
     ["기준 사례", {}, null],
@@ -176,6 +324,34 @@ describe("⑧ ↔ ⑫", () => {
     ["2017.7.1. 전 이월과세 양도", { ...carry, acquisitionDate: "2015-01-01", transferDate: "2017-06-30" }, "transferDate"],
     ["2024년 전 양도 + 증여자 자본적지출", { ...carry, acquisitionDate: "2021-01-01", transferDate: "2023-12-31", donorCapitalExpenditure: "1,000" }, "donorCapitalExpenditure"],
     ["증여세만 있고 과세가액 없음", { ...carry, giftTaxAmount: "10,000,000" }, "giftTaxableValue"],
+    ["산식 1호", etax, null],
+    ["산식 2호", sale, null],
+    ["산식 부칙 ①", ntsRatio, null],
+    ["산식 부칙 ②", nonGolf, null],
+    ["산식 부칙 ③", ntsFirst, null],
+    ["산식 지수 직접 입력", manual, null],
+    ["산식 증여자", donorFormula, null],
+    ["산식 매매사례 — 양도 당시 값 불필요", { ...sale, acquisitionMode: "sale_case", acquisitionMarketSamplePrice: "1,000" }, null],
+    ["산식 경계 — 2009.4.14. 양도", { ...etax, acquisitionDate: "2009-02-04", transferDate: "2009-04-14", facilityFirstNoticeDate: "2009-04-01", filingDate: "2009-06-30" }, null],
+    ["산식 — 2009.4.14. 전 양도", { ...etax, acquisitionDate: "2009-02-04", transferDate: "2009-04-13", facilityFirstNoticeDate: "2009-04-01", filingDate: "2009-06-30" }, "facilityStdPriceSource.method"],
+    ["산식 2호 경계 — 2009.4.14. 양도", { ...sale, acquisitionDate: "2009-02-04", transferDate: "2009-04-14", facilitySaleDate: "2008-06-15", filingDate: "2009-06-30" }, null],
+    ["산식 2호 — 2009.4.14. 전 양도", { ...sale, acquisitionDate: "2009-02-04", transferDate: "2009-04-13", facilitySaleDate: "2008-06-15", filingDate: "2009-06-30" }, "facilityStdPriceSource.method"],
+    ["산식 — 양도 당시 유무 미응답", { ...etax, facilityHasTransferStd: "" }, "facilityStdPriceSource.method"],
+    ["산식 — 골프 여부 미응답", { ...ntsRatio, facilityIsGolf: "" }, "facilityStdPriceSource.method"],
+    ["산식 — 국세청장 고시 유무 미응답", { ...ntsRatio, facilityHasNtsAtAcquisition: "" }, "facilityStdPriceSource.method"],
+    ["산식 — 금액 0", { ...etax, facilityFirstNoticePrice: "0" }, "facilityStdPriceSource.baseAmount"],
+    ["산식 — 날짜 없음", { ...etax, facilityFirstNoticeDate: "" }, "facilityStdPriceSource.baseDate"],
+    ["산식 — 최초 고시일이 취득일과 같음", { ...etax, facilityFirstNoticeDate: "2009-06-01" }, "facilityStdPriceSource.baseDate"],
+    ["산식 — 최초 고시일이 양도일 뒤", { ...etax, facilityFirstNoticeDate: "2026-02-17" }, "facilityStdPriceSource.baseDate"],
+    ["산식 — 분양일이 취득일 뒤", { ...sale, facilitySaleDate: "2015-03-11" }, "facilityStdPriceSource.baseDate"],
+    ["산식 — 2009.2.4. 뒤 고시", { ...nonGolf, facilityStd2009NoticeDate: "2009-02-05" }, "facilityStdPriceSource.baseDate"],
+    ["산식 — 국세청장 최초 고시일이 취득일 이전", { ...ntsFirst, facilityNtsFirstNoticeDate: "1990-03-05" }, "facilityStdPriceSource.baseDate"],
+    ["산식 — 취득 당시 국세청장 고시가액 없음", { ...ntsRatio, facilityNtsAtAcquisition: "" }, "facilityStdPriceSource.ntsAtAcquisition"],
+    ["산식 — 2009.2.4. 국세청장 고시가액 없음", { ...ntsRatio, facilityNtsAt2009: "" }, "facilityStdPriceSource.ntsAt2009"],
+    ["산식 — 지수 일부만 입력", { ...manual, facilityIndexAcquisition: "" }, "facilityStdPriceSource.manualIndexAcquisition"],
+    ["산식 — 지수 소수점 누락", { ...manual, facilityIndexTransfer: "12000" }, "facilityStdPriceSource.manualIndexTransfer"],
+    ["산식 — 지수 소수 셋째 자리", { ...manual, facilityIndexBase: "100.123" }, "facilityStdPriceSource.manualIndexBase"],
+    ["산식 1호인데 양도 당시 시가표준액 없음", { ...etax, facilityStdPriceAtTransfer: "" }, "facilityStdPriceAtTransfer"],
     ["미납세액 + 납부기한 없음", { unpaidTax: "1,000" }, "paymentDeadline"],
   ];
 

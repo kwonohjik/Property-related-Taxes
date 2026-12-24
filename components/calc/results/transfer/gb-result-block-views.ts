@@ -39,6 +39,10 @@ export interface GbBlockView {
   shares?: GbShareBlockView[];
 }
 
+/** 지분 이름 「자산 1 (지분 60%)」 — 결과 블록 머리와 「양도가액 안분」 표 지분 머리 행이 같은 글자를 쓴다. */
+export const shareName = (s: Pick<GbShareBlockEcho, "label" | "ownershipRatio">) =>
+  `${s.label} (지분 ${(s.ownershipRatio * 100).toLocaleString("ko-KR", { maximumFractionDigits: 2 })}%)`;
+
 /** 지분 하나의 블록 뷰 — 파트 값·추계 여부는 그 지분 카드(`#key`)에서 읽는다(`gb-fractional-result-blocks.plan.md` D-3). */
 export interface GbShareBlockView extends GbShareBlockEcho {
   key: string;

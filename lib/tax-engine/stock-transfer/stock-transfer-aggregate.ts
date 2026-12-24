@@ -35,6 +35,7 @@ import {
   type SecuritiesTransactionTaxTotal,
 } from "./securities-transaction-tax";
 import { resolveStockCarryover } from "./stock-carryover";
+import { withFacilityStdPrice } from "./stock-facility-std-price";
 import { totalLocalBasisTax } from "./stock-local-basis";
 import { resolveAggregateFamilyBusiness } from "./stock-family-business";
 import { resolveSplitRateResult } from "./lot-allocation-tax";
@@ -235,10 +236,12 @@ export interface StockAggregateFilingOptions {
  *   - 각 종목 그대로 합산 (기본공제 중복 가능 — 단건 계산 보조용)
  */
 export function calculateStockTransferTaxAggregate(
-  inputs: AggregateStockItemInput[],
+  rawInputs: AggregateStockItemInput[],
   deductionMode: "each_item" | "aggregate" = "aggregate",
   filing: StockAggregateFilingOptions = {},
 ): StockTransferAggregateResult {
+  // 회원권 기준시가 산식 — 이월과세 비교가 읽으므로 가장 앞에서 채운다(단건 입구와 같은 함수)
+  const inputs = rawInputs.map((i) => (isForeignStockItem(i) ? i : withFacilityStdPrice(i)));
   /**
    * §97의2① 이월과세 — **여기가 ②3호 비교의 기준점**이다.
    *

@@ -28,14 +28,14 @@ export function MembershipExpenseBlock({ form, onChange }: Props) {
       <ToneCard tone="emerald" title="필요경비">
         {mode === "sale_case" ? (
           <p className="text-xs leading-relaxed text-emerald-800 dark:text-emerald-200">
-            매매사례가액·감정가액으로 취득가액을 정하면 필요경비는 개산공제(취득 당시 시가표준액의 1%)입니다
+            매매사례가액·감정가액으로 취득가액을 정하면 필요경비는 개산공제(취득 당시 기준시가의 1%)입니다
             (소득세법 §97②2호 · 시행령 §163⑥4호).
           </p>
         ) : (
           <>
             {mode === "estimated" && (
               <p className="text-xs leading-relaxed text-emerald-800 dark:text-emerald-200">
-                개산공제(취득 당시 시가표준액의 1%)를 적용합니다. 아래 금액이 환산취득가액과 개산공제의 합계보다 크면 그
+                개산공제(취득 당시 기준시가의 1%)를 적용합니다. 아래 금액이 환산취득가액과 개산공제의 합계보다 크면 그
                 금액을 필요경비로 합니다 (소득세법 §97②2호 단서).
               </p>
             )}

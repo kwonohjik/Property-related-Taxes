@@ -25,6 +25,7 @@ export function buildEngineInput(coerced: Record<string, unknown>): StockTransfe
     facilityStdPriceAtAcquisition: coerced.facilityStdPriceAtAcquisition as number | undefined,
     facilityStdPriceAtTransfer: coerced.facilityStdPriceAtTransfer as number | undefined,
     facilityEstimateBasis: coerced.facilityEstimateBasis as StockTransferInput["facilityEstimateBasis"],
+    facilityStdPriceSource: coerced.facilityStdPriceSource as StockTransferInput["facilityStdPriceSource"],
     isMajorShareholder: coerced.isMajorShareholder as boolean,
     selfShareRatio: coerced.selfShareRatio as number,
     selfMarketCap: coerced.selfMarketCap as number,

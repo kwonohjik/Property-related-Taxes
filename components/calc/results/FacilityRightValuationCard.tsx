@@ -11,10 +11,12 @@ export function FacilityRightValuationCard({ result }: { result: StockTransferRe
   const d = result.valuationDetail;
   const sample = result.marketSampleDetail;
   if (!d || result.estimatedDeduction === undefined) return null;
+  // 2009.2.4. 전 취득분은 부칙으로 구한 값이라 고시된 시가표준액이 아니라 기준시가다
+  const acqStdName = `취득 당시 ${result.facilityAcquiredBefore2009 ? "기준시가" : "시가표준액"}`;
   const deduction = (stdPrice: number | undefined) =>
     stdPrice !== undefined && (
       <p>
-        개산공제 = 취득 당시 시가표준액 {n(stdPrice)} × 1% = <strong>{n(result.estimatedDeduction ?? 0)}</strong>
+        개산공제 = {acqStdName} {n(stdPrice)} × 1% = <strong>{n(result.estimatedDeduction ?? 0)}</strong>
       </p>
     );
 
@@ -28,7 +30,7 @@ export function FacilityRightValuationCard({ result }: { result: StockTransferRe
           <p>
             환산취득가액 = 양도가액 {n(result.transferPrice)} ×{" "}
             <Frac
-              top={`취득 당시 시가표준액 ${n(d.conversionAcqStdPerShare ?? 0)}`}
+              top={`${acqStdName} ${n(d.conversionAcqStdPerShare ?? 0)}`}
               bottom={`양도 당시 시가표준액 ${n(d.conversionTransferStd ?? 0)}`}
             />{" "}
             = <strong>{n(result.acquisitionPrice)}</strong>

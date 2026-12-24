@@ -6,6 +6,7 @@
  * | ID | 무엇을 고정하는가 |
  * |---|---|
  * | M-1 | 기준 사례(환산): 화면 입력이 요청 본문에 실리고 합계 42,772,400이 나온다. 이력 제목이 「회원권 양도세」이고 「편집」으로 열면 입력이 되살아난다 |
+ * | M-3 | 취득 당시 시가표준액이 없으면 산식으로 구한다(소칙 §81③1호): 원재료만 본문에 실리고 합계 15,732,660 · 이력에서 열면 산식 입력이 되살아난다 |
  * | M-2 | 직계존비속 증여(이월과세): 증여자 취득일·취득가액을 묻고 비교 카드가 뜬다 |
  */
 import { test, expect, type Locator, type Page } from "@playwright/test";
@@ -71,7 +72,7 @@ test("M-1: 환산취득가액 기준 사례 — 계산·이력 저장·다시 �
   await money(page, "양도 당시 시가표준액").fill("390000000");
   await next(page);
 
-  await expect(page.getByText(/개산공제\(취득 당시 시가표준액의 1%\)를 적용합니다/)).toBeVisible();
+  await expect(page.getByText(/개산공제\(취득 당시 기준시가의 1%\)를 적용합니다/)).toBeVisible();
   await fillDate(card(page, "신고일"), "2026-04-30");
 
   const body = await calculate(page);
@@ -122,4 +123,49 @@ test("M-2: 직계존비속 증여 — 이월과세 비교", async ({ page }) => 
   expect(body).toMatchObject({ acquisitionCause: "carryover_gift", donorRelation: "lineal" });
   await expect(page.getByText(/이월과세를 적용/).first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole("row", { name: /11\. 취득가액.*200,000,000/ }).first()).toBeVisible();
+});
+
+test("M-3: 최초 고시 전 취득 — 산식으로 구한 시가표준액으로 환산", async ({ page }) => {
+  test.setTimeout(120_000);
+  await gotoMembership(page);
+
+  await page.getByTestId("membership-name").fill("골프회원권 산식");
+  await fillDate(card(page, "취득일"), "2009-06-01");
+  await fillDate(card(page, "양도일"), "2026-02-16");
+  await next(page);
+
+  await money(page, "양도가액").fill("300000000");
+  await page.getByRole("radio", { name: /환산취득가액/ }).click();
+  await page.getByRole("radio", { name: /산식으로 구하기/ }).click();
+  await page.getByRole("radiogroup", { name: "양도 당시 시가표준액이 있습니까" }).getByRole("radio", { name: "있음" }).click();
+  await money(page, "최초 고시 시가표준액").fill("180000000");
+  await fillDate(card(page, "시가표준액 최초 고시일"), "2009-09-01");
+  await expect(page.getByTestId("facility-std-price-preview")).toContainText("176,782,273");
+  await money(page, "양도 당시 시가표준액").fill("250000000");
+  await next(page);
+
+  await fillDate(card(page, "신고일"), "2026-04-30");
+  const body = await calculate(page);
+  expect(body.facilityStdPriceSource).toEqual({
+    method: "first_notice",
+    baseAmount: 180_000_000,
+    baseDate: "2009-09-01",
+  });
+  expect(body).not.toHaveProperty("facilityStdPriceAtAcquisition");
+
+  await expect(page.getByTestId("facility-std-price")).toContainText("176,782,273", { timeout: 60_000 });
+  await expect(page.getByRole("row", { name: /31\. 총 납부세액.*15,732,660/ }).first()).toBeVisible();
+
+  await waitForCalculationSaved(page, "골프회원권 산식");
+  await page.goto("/history");
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "편집" }).first().click();
+  await expect(page.getByTestId("membership-name")).toHaveValue("골프회원권 산식", { timeout: 30_000 });
+  await next(page);
+  await expect(page.getByRole("radio", { name: /산식으로 구하기/ })).toBeChecked();
+  await expect(money(page, "최초 고시 시가표준액")).toHaveValue("180,000,000");
+  await expect(page.getByTestId("facility-std-price-preview")).toContainText("176,782,273");
+  await next(page);
+  await calculate(page);
+  await expect(page.getByRole("row", { name: /31\. 총 납부세액.*15,732,660/ }).first()).toBeVisible({ timeout: 60_000 });
 });

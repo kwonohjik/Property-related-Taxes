@@ -13,8 +13,6 @@ import type { BundledApportionmentResult } from "@/lib/tax-engine/bundled-sale-a
 import type { AggregateTransferResult } from "@/lib/tax-engine/transfer-tax-aggregate";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
-import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
-import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { FilingFormTable } from "@/components/calc/results/transfer/FilingFormTable";
 import { DetailedCalculationStatementCard } from "@/components/calc/results/transfer/DetailedCalculationStatementCard";
 import { filingFormAnnotations } from "@/components/calc/results/transfer/filing-annotations";
@@ -30,6 +28,7 @@ import { isSaleSplitActual } from "@/components/calc/results/transfer/sale-split
 import { assetOfProperty } from "@/components/calc/results/transfer/sale-split-unentered-notice";
 import { isPhdApartment } from "@/components/calc/results/transfer/phd-housing-term";
 import { GbResultBlocks } from "@/components/calc/results/transfer/GbResultBlocks";
+import { BundledAllocationTable } from "@/components/calc/results/BundledAllocationTable";
 import { gbBlockViewsOf } from "@/components/calc/results/transfer/gb-result-block-views";
 import { MixedUseBgBundleAssetCard } from "@/components/calc/results/mixed-use/MixedUseBgBundleAssetCard";
 import { mixedBgBundleViewsOf } from "@/components/calc/results/mixed-use/mixed-bg-bundle-views";
@@ -389,57 +388,7 @@ export function BundledAllocationCard({ apportionment, aggregated, ownershipMap,
 
       {/* 안분 결과 — 축 B 전 지분 청산금 수령 단독 신고는 안분이 없다(양도가액 = 지분별 수령액 직접 입력). */}
       {!receiveOnlyShares && (
-      <div className="rounded-lg border bg-card p-4 shadow-sm">
-        <div className="flex items-center justify-between mb-3">
-          {/* 지분마다 한 행인 축 B는 양도가액이 「총양도가 × 지분율」이다 — 기준시가 안분(영 §166⑥)이 아니라 기준시가 열(0원)·조문 배지를 그리지 않는다(`shareOnlyAllocation`). */}
-          <h3 className="font-semibold text-base">{shareOnlyAllocation ? "양도가액 지분 배분" : "양도가액 안분"}</h3>
-          {!shareOnlyAllocation && <LawArticleModal legalBasis={apportionment.legalBasis} />}
-        </div>
-        <table className="w-full">
-          <thead>
-            <tr className="border-b text-xs text-muted-foreground">
-              <th className="pb-1 pr-2 text-left font-normal">구분</th>
-              {!hideStdColumn && <th className="pb-1 pr-2 text-right font-normal">기준시가</th>}
-              <th className="pb-1 pr-2 text-right font-normal">{shareOnlyAllocation ? "지분율" : "비율"}</th>
-              <th className="pb-1 text-right font-normal">{shareOnlyAllocation ? "양도가액" : "안분 양도가액"}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {apportionment.apportioned.map((a) => (
-              <tr key={a.assetId} className="border-b last:border-0 text-sm">
-                <td className="py-1.5 pr-2">{a.assetLabel}</td>
-                {!hideStdColumn && (
-                  <td className="py-1.5 pr-2 text-right font-mono tabular-nums">
-                    {formatKRW(a.standardPriceAtTransfer)}
-                  </td>
-                )}
-                <td className="py-1.5 pr-2 text-right text-muted-foreground">
-                  {(a.displayRatio * 100).toFixed(2)}%
-                </td>
-                <td className="py-1.5 text-right font-mono tabular-nums font-medium">
-                  {formatKRW(a.allocatedSalePrice)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr className="font-semibold text-sm">
-              <td className="pt-2 pr-2">합계</td>
-              {!hideStdColumn && (
-                <td className="pt-2 pr-2 text-right font-mono tabular-nums">
-                  {/* 행에 그린 기준시가의 합 — 엔진 `totalStandardAtTransfer`는 안분 분모(구분 기재 아닌 자산만)라
-                      전부 구분 기재(실가)면 0이 되어 「600,000 + 400,000 = 0」으로 찍혔다. */}
-                  {formatKRW(apportionment.apportioned.reduce((s, a) => s + a.standardPriceAtTransfer, 0))}
-                </td>
-              )}
-              <td className="pt-2 pr-2 text-right">100%</td>
-              <td className="pt-2 text-right font-mono tabular-nums">
-                {formatKRW(apportionment.apportioned.reduce((s, a) => s + a.allocatedSalePrice, 0))}
-              </td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
+      <BundledAllocationTable apportionment={apportionment} aggregated={aggregated} shareOnlyAllocation={shareOnlyAllocation} hideStdColumn={hideStdColumn} />
       )}
 
       {/* 일반건물 결과 카드 블록 6종 — 일반건물 한 물건분씩. 함께 양도는 자산마다 소제목 아래 반복한다(`gb-bundled-result-blocks.plan.md`). */}
